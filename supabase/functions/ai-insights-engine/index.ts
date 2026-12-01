@@ -308,7 +308,11 @@ async function sendFcmAndInAppNotification(
   }
 
   const firstName = formatFirstName(settings?.display_name);
-  const title = `✨ ${firstName ? `${firstName}, ` : ""}${insight.title}`;
+  const rawTitle = String(insight.title || "Günlük AI Özeti").trim();
+  const hasNameInTitle = Boolean(
+    firstName && rawTitle.toLocaleLowerCase("tr-TR").includes(firstName.toLocaleLowerCase("tr-TR"))
+  );
+  const title = `✨ ${firstName && !hasNameInTitle ? `${firstName}, ` : ""}${rawTitle}`;
   const shortBody = String(insight.summary || "").trim().slice(0, 140);
   const fullBody = `${String(insight.summary || "").trim()}\n\n💡 Öneri: ${String(insight.action_tip || "").trim()}`.trim();
   const inAppBody = `${insight.summary} Öneri: ${insight.action_tip}`.slice(0, 320);
@@ -350,7 +354,7 @@ async function sendFcmAndInAppNotification(
                   title,
                   short_body: shortBody,
                   full_body: fullBody,
-                  summary_text: forceTest ? "Günlük AI Özeti (Test)" : "Günlük AI Özeti",
+                  summary_text: forceTest ? "AI Özeti (Test)" : "AI Özeti",
                   tab: "weekly",
                   mode: "daily",
                   focus_card: "ai-daily-insight-card",
@@ -618,7 +622,7 @@ Kullanıcının Beğenmediği İçgörüler (bu tarz yaklaşım/tekrardan kaçı
 Tam olarak şu geçerli JSON şemasını döndür:
 {
   "category": "uyku | antrenman | toparlanma | genel",
-  "title": "En fazla 5-6 kelimelik kısa dikkat çekici başlık",
+  "title": "En fazla 5-6 kelimelik kısa dikkat çekici konu başlığı (başlık içine sporcunun adını yazma)",
   "summary": "Sayıları listeleyip tekrar etmeden uyku, HRV, aktivite ve antrenman yükü ilişkilerini yorumlayan en fazla 2-3 cümlelik net, motive edici özet",
   "action_tip": "Bugün uygulanabilecek tek cümlelik somut aksiyon önerisi"
 }`;

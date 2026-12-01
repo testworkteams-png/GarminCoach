@@ -73,9 +73,6 @@ jobs:
             rsvg-convert -w "$sz" -h "$sz" /tmp/icon_fg.svg -o "$RES_DIR/mipmap-$dens/ic_launcher_foreground.png"
           done
 
-          # Notification large colored icon
-          rsvg-convert -w 256 -h 256 icon.svg -o "$RES_DIR/drawable-nodpi/ic_notif_large.png"
-
           # Adaptive icon background + accent color
           cat <<'XML' > "$RES_DIR/values/ic_launcher_background.xml"
           <?xml version="1.0" encoding="utf-8"?>
@@ -268,8 +265,6 @@ jobs:
           import android.content.Context;
           import android.content.Intent;
           import android.content.SharedPreferences;
-          import android.graphics.Bitmap;
-          import android.graphics.BitmapFactory;
           import android.graphics.Color;
           import android.os.Build;
           import androidx.core.app.NotificationCompat;
@@ -355,14 +350,6 @@ jobs:
                   nm.createNotificationChannel(ch);
               }
 
-              private static Bitmap loadLargeIcon(Context ctx) {
-                  try {
-                      return BitmapFactory.decodeResource(ctx.getResources(), R.drawable.ic_notif_large);
-                  } catch (Throwable ignored) {
-                      return null;
-                  }
-              }
-
               private static PendingIntent buildOpenAppPendingIntent(Context ctx, int reqCode, String routeJson) {
                   Intent i = new Intent(ctx, MainActivity.class);
                   i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -426,15 +413,12 @@ jobs:
                       .setStyle(new NotificationCompat.BigTextStyle()
                           .bigText(safeFull)
                           .setBigContentTitle(safeTitle)
-                          .setSummaryText(summaryText != null && !summaryText.isEmpty() ? summaryText : "Günlük AI Özeti"))
+                          .setSummaryText(summaryText != null && !summaryText.isEmpty() ? summaryText : "AI Özeti"))
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
                       .setAutoCancel(true)
                       .setContentIntent(tapPi)
                       .addAction(0, "👍 Faydalı", upPi)
                       .addAction(0, "👎 Geliştirilmeli", downPi);
-
-                  Bitmap large = loadLargeIcon(ctx);
-                  if (large != null) b.setLargeIcon(large);
 
                   notifySafely(ctx, notifId, b);
               }
@@ -501,15 +485,12 @@ jobs:
                       .setStyle(new NotificationCompat.BigTextStyle()
                           .bigText(fullSb.toString())
                           .setBigContentTitle(title)
-                          .setSummaryText("İlaç & Takviye Takibi"))
+                          .setSummaryText("İlaç Takibi"))
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
                       .setAutoCancel(true)
                       .setContentIntent(tapPi)
                       .addAction(0, "✅ Aldım", takenPi)
                       .addAction(0, "⏭ Atla", skipPi);
-
-                  Bitmap large = loadLargeIcon(ctx);
-                  if (large != null) b.setLargeIcon(large);
 
                   notifySafely(ctx, notifId, b);
               }
@@ -540,13 +521,10 @@ jobs:
                       .setStyle(new NotificationCompat.BigTextStyle()
                           .bigText(safeFull)
                           .setBigContentTitle(safeTitle)
-                          .setSummaryText(summaryText != null && !summaryText.isEmpty() ? summaryText : "GarminCoach Pro"))
+                          .setSummaryText(summaryText != null && !summaryText.isEmpty() ? summaryText : "Rapor"))
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
                       .setAutoCancel(true)
                       .setContentIntent(tapPi);
-
-                  Bitmap large = loadLargeIcon(ctx);
-                  if (large != null) b.setLargeIcon(large);
 
                   notifySafely(ctx, notifId, b);
               }
@@ -569,9 +547,6 @@ jobs:
                       .setAutoCancel(true)
                       .setTimeoutAfter(success ? 3500 : 8000)
                       .setPriority(NotificationCompat.PRIORITY_LOW);
-
-                  Bitmap large = loadLargeIcon(ctx);
-                  if (large != null) b.setLargeIcon(large);
 
                   notifySafely(ctx, notifId, b);
               }

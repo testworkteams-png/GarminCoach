@@ -58,7 +58,7 @@
 | Fonksiyon | Güncel Sürüm | Görev & Optimizasyon Notları |
 | :--- | :---: | :--- |
 | `garmin-coach-engine` | `v28` | Garmin Connect senkronu (Training Readiness + `trainingstatus/aggregated` `recovery_time_min` çekimi, HTTP 401 token yenileme+tekrar deneme, koruyucu `telemetry_extra` birleştirme, SSRF domain doğrulama), `x-cron-secret` doğrulaması, atomik antrenman bildirimi kilidi, data-only FCM (`workouts_reports` kanalı + `full_body`/`summary_text`), dinamik CORS (`getCorsHeaders`), 45 dk bellek içi `garminBearerCache`, `yeniAntrenmanKontrol` için `onlyActivities: true`, 30 saatlik hava/AQI slotları (`hourly_slots`) + şehir önbellek kontrolü, günlük/haftalık/aylık rapor & koç soru-cevap (`askCoach`). |
-| `ai-insights-engine` | `v6` | Günlük Active Intelligence kartı (`toIstanbulDateStr`, dinamik CORS + `x-notif-action-token`, `x-cron-secret`, sızdırmaz `cronDispatch`/`health`, data-only FCM `AI_INSIGHT` + `sendTestPush` test bildirimi, Android arka plan butonları için HMAC-SHA256 `nativeQuickAction` (`ai_feedback` & `med_taken`), FCM geçersiz token devre dışı bırakma, `ai_insights` + `activity_id` önbellek dönüşü). |
+| `ai-insights-engine` | `v7` | Günlük Active Intelligence kartı (`toIstanbulDateStr`, dinamik CORS + `x-notif-action-token`, `x-cron-secret`, sızdırmaz `cronDispatch`/`health`, data-only FCM `AI_INSIGHT` + çift isim koruma + kısa `summary_text` + `sendTestPush` test bildirimi, Android arka plan butonları için HMAC-SHA256 `nativeQuickAction` (`ai_feedback` & `med_taken`), FCM geçersiz token devre dışı bırakma, `ai_insights` + `activity_id` önbellek dönüşü). |
 | `parse-scale-screenshot` | `v6` | Honor/Huawei tartı görseli OCR (`x-goog-api-key` + `thinkingBudget: 0` + `+03:00` zaman damgası düzeltmesi + HTTP `415`/boyut koruması) & `analyzeBodyComposition` (`notifications` önbellek kontrolü). |
 | `parse-lab-report` | `v8` | E-Nabız/hastane kan tahlili PDF OCR (`num()` operatör temizliği, `ref_high` birleştirme, `lab_results` `reportIds` filtresi), eczane ilaç etiketi OCR ve birleşik laboratuvar özeti. |
 
@@ -90,6 +90,8 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v71` (`ai-insights-engine v7`, `garmin-coach-engine v28`, `GarminCoach-Pro.apk` Bildirim Cilası):**
+  - **Çift İsim & Çift Simge Düzeltmesi:** `ai-insights-engine` başlık oluşturucuda `firstName` zaten AI başlığında varsa tekrar eklenmeyecek koruma + kısa `summary_text` (`AI Özeti`) eklendi; Android `GarminNotifHelper.java` içinden sağ üstte ikinci kez logo çıkaran `setLargeIcon(...)` kaldırıldı ve `summaryText` etiketleri kısaltıldı.
 - **`v71` (`ai-insights-engine v6`, `garmin-coach-engine v28`, `GarminCoach-Pro.apk` Native Zengin Bildirim + Firebase FCM):**
   - **Özel Uygulama İkonu & Bildirim Simgesi:** `build-android-apk.yml` içine `icon.svg` kaynağından Android `mipmap-*` launcher ikonları, adaptive foreground, renkli büyük bildirim logosu (`ic_notif_large`) ve şeffaf/beyaz durum çubuğu vektör simgesi (`ic_stat_garmincoach.xml`) üretimi eklendi; `capacitor.config.json` güncellendi.
   - **Firebase FCM (Data-Only) & Genişletilebilir Bildirimler (`BigTextStyle`):** `GarminFirebaseMessagingService` + `GarminNotifHelper` ile 4 bildirim kanalı (`ai_insights`, `medications`, `workouts_reports`, `reminders`) ve aşağı çekildiğinde tam metni gösteren `BigTextStyle` yapısı kuruldu; `ai-insights-engine` ve `garmin-coach-engine` data-only FCM gönderecek şekilde güncellendi.
