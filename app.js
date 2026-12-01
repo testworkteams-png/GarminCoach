@@ -4079,12 +4079,64 @@ window.selectMuscle = function (name, val) {
   document.getElementById("selected-muscle-badge").textContent = `${name}: %${val} Yük`;
 };
 
+const ACTIVITY_TYPE_META = {
+  strength_training: { icon: "🏋️", label: "Kuvvet" },
+  walking: { icon: "🚶", label: "Yürüyüş" },
+  running: { icon: "🏃", label: "Koşu" },
+  indoor_rowing: { icon: "🚣", label: "Kürek" },
+  rowing: { icon: "🚣", label: "Kürek" },
+  meditation: { icon: "🧘", label: "Meditasyon" },
+  breathwork: { icon: "🧘", label: "Nefes" },
+  yoga: { icon: "🧘", label: "Yoga" },
+  cycling: { icon: "🚴", label: "Bisiklet" },
+  indoor_cycling: { icon: "🚴", label: "Bisiklet" },
+  swimming: { icon: "🏊", label: "Yüzme" },
+  lap_swimming: { icon: "🏊", label: "Yüzme" },
+  open_water_swimming: { icon: "🏊", label: "Yüzme" },
+  hiking: { icon: "🥾", label: "Doğa Yürüyüşü" },
+  elliptical: { icon: "🏃", label: "Eliptik" },
+  hiit: { icon: "🔥", label: "HIIT" },
+  cardio: { icon: "🔥", label: "Kardiyo" }
+};
+
+function getActivityTypeMeta(type) {
+  const key = String(type || "other").toLowerCase();
+  if (ACTIVITY_TYPE_META[key]) return ACTIVITY_TYPE_META[key];
+  const fallback = key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  return { icon: "⚡", label: fallback || "Diğer" };
+}
+
 window.filterActivities = function (mode, btn) {
   state.activityFilter = mode;
-  btn.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
-  btn.classList.add("active");
+  if (btn?.parentElement) {
+    btn.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+    btn.classList.add("active");
+  }
   renderWorkouts();
 };
+
+function renderActivityFilterChips() {
+  const wrap = document.getElementById("activity-filter-chips");
+  if (!wrap) return;
+  const counts = new Map();
+  state.activities.forEach((a) => {
+    const key = String(a.activity_type || "other");
+    counts.set(key, (counts.get(key) || 0) + 1);
+  });
+  if (state.activityFilter !== "ALL" && !counts.has(state.activityFilter)) {
+    state.activityFilter = "ALL";
+  }
+  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  const chips = [
+    `<button type="button" class="chip ${state.activityFilter === "ALL" ? "active" : ""}" onclick="filterActivities('ALL', this)">Tümü (${state.activities.length})</button>`,
+    ...sorted.map(([key, cnt]) => {
+      const meta = getActivityTypeMeta(key);
+      const active = state.activityFilter === key ? "active" : "";
+      return `<button type="button" class="chip ${active}" onclick="filterActivities('${escJsAttr(key)}', this)">${meta.icon} ${escapeHtml(meta.label)} (${cnt})</button>`;
+    })
+  ];
+  wrap.innerHTML = chips.join("");
+}
 
 function renderWorkouts() {
   const listView = document.getElementById("workouts-list-view");
@@ -4093,11 +4145,12 @@ function renderWorkouts() {
   if (listView) listView.classList.toggle("hidden", isDetail);
   if (detailView) detailView.classList.toggle("hidden", !isDetail);
 
+  renderActivityFilterChips();
+
   const listEl = document.getElementById("activity-list");
   const filtered = state.activities.filter((a) => {
-    if (state.activityFilter === "CARDIO") return a.activity_type !== "strength_training";
-    if (state.activityFilter === "STRENGTH") return a.activity_type === "strength_training";
-    return true;
+    if (state.activityFilter === "ALL") return true;
+    return String(a.activity_type || "other") === state.activityFilter;
   });
 
   if (!filtered.length) {
@@ -4120,8 +4173,9 @@ function renderWorkouts() {
   listEl.innerHTML = filtered
     .map((a) => {
       const selected = a.activity_id === state.selectedActivityId;
-      const km = a.distance_meters && Number(a.distance_meters) > 0 ? `${(Number(a.distance_meters) / 1000).toFixed(2)} km` : "Kuvvet";
-      const icon = a.activity_type === "strength_training" ? "🏋️" : a.activity_type === "running" ? "🏃" : "🚶";
+      const meta = getActivityTypeMeta(a.activity_type);
+      const km = a.distance_meters && Number(a.distance_meters) > 0 ? `${(Number(a.distance_meters) / 1000).toFixed(2)} km` : meta.label;
+      const icon = meta.icon;
       return `
       <div class="activity-item ${selected ? "selected" : ""}" onclick="selectActivity(${a.activity_id})">
         <div>

@@ -190,8 +190,8 @@
 
       <!-- MOBILE QUICK SUB-MODULE CHIPS -->
       <div class="mobile-subtabs" aria-label="Kokpit Alt Modülleri">
-        <button type="button" class="chip" data-tab="weekly">📊 Raporlar</button>
         <button type="button" class="chip" data-tab="workouts">🏋️ Antrenman</button>
+        <button type="button" class="chip" data-tab="weekly">📊 Raporlar</button>
         <button type="button" class="chip" data-tab="archive">🗂️ 30G Arşiv</button>
       </div>
 
@@ -705,10 +705,8 @@
                 <button class="btn btn-primary btn-sm" onclick="triggerEngine('sonAntrenmaniManuelAnalizEt')">⚡ Analiz Et</button>
               </div>
             </div>
-            <div class="chip-group" style="margin-bottom:12px;">
+            <div class="chip-group" id="activity-filter-chips" style="margin-bottom:12px;">
               <button class="chip active" onclick="filterActivities('ALL', this)">Tümü</button>
-              <button class="chip" onclick="filterActivities('CARDIO', this)">Yürüyüş / Koşu</button>
-              <button class="chip" onclick="filterActivities('STRENGTH', this)">Kuvvet (Dambıl)</button>
             </div>
             <div class="activity-list" id="activity-list"></div>
           </div>

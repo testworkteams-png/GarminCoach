@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v73` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v74` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -90,6 +90,9 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v74` (Mobil Alt Modül Sıralaması & Dinamik Aktivite Filtreleri):**
+  - `.mobile-subtabs` içindeki çip sırası `🏋️ Antrenman` → `📊 Raporlar` → `🗂️ 30G Arşiv` olarak güncellendi.
+  - `#tab-workouts` içindeki `#activity-filter-chips` başlıkları `state.activities` içindeki gerçek `activity_type` değerlerinden sayı ve ikonlarıyla (`Tümü`, `🏋️ Kuvvet`, `🚶 Yürüyüş`, `🚣 Kürek`, `🧘 Meditasyon` vb.) dinamik üretilir hale getirildi; liste ikon ve etiketleri de `getActivityTypeMeta` ile eşleştirildi.
 - **`v73` (Bağışıklık Radarı Açılış Kadran Selamlaması):**
   - Uygulama ilk açıldığında `#immunity-needle`, `#immunity-dial-val` ve `#immunity-needle-dot` açılış ekranı (`hideBootSplash`) kalkarken `0% → %100 → güncel risk` değerine akıcı bir kadran selamlama (needle sweep) animasyonu yapar (`prefers-reduced-motion` uyumlu).
 - **`v72` (Açılış Ekranı Animasyonlu Nabız Logosu):**
