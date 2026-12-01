@@ -212,8 +212,14 @@ function setupTabs() {
       if (target === "health") {
         requestAnimationFrame(() => window.GarminLabs?.onTabShown?.());
       }
-      if (target === "workouts" && state.map) {
-        setTimeout(() => state.map.invalidateSize(), 160);
+      if (target === "workouts") {
+        if (state.workoutViewMode === "detail") {
+          state.workoutViewMode = "list";
+          renderWorkouts();
+        }
+        if (state.map) {
+          setTimeout(() => state.map.invalidateSize(), 160);
+        }
       }
     });
   });
@@ -1112,6 +1118,8 @@ function computeImmunityRadar(bios, acts, settings) {
     score,
     level,
     badgeCls,
+    verdictTitle,
+    verdictSub,
     signals,
     cards,
     baseDays: hist.length,
@@ -1119,6 +1127,15 @@ function computeImmunityRadar(bios, acts, settings) {
     workoutDampened,
   };
 }
+
+window.toggleImmunityAccordion = function (forceOpen) {
+  const card = document.getElementById("immunity-radar-card");
+  const btn = document.getElementById("immunity-acc-toggle");
+  if (!card) return;
+  const nextOpen = typeof forceOpen === "boolean" ? forceOpen : !card.classList.contains("is-open");
+  card.classList.toggle("is-open", nextOpen);
+  if (btn) btn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+};
 
 function renderImmunityRadar(s) {
   const card = document.getElementById("immunity-radar-card");
@@ -1134,6 +1151,15 @@ function renderImmunityRadar(s) {
   if (innerBadge) {
     innerBadge.textContent = `%${radar.score} · ${radar.level}`;
     innerBadge.className = `badge mono ${radar.badgeCls}`;
+  }
+  const actionNote = document.getElementById("immunity-action-note");
+  if (actionNote) {
+    let shortReq = "Rutin antrenman ve normal tempoya uygun.";
+    if (radar.score >= 75) shortReq = "Ağır antrenmanı iptal et; dinlenme ve sıvı takibi yap.";
+    else if (radar.score >= 50) shortReq = "Yoğun yükü ertele; Z2 hafif yürüyüş ve erken uyku seç.";
+    else if (radar.score >= 25) shortReq = "Kontrollü tempo, ekstra su ve kaliteli uyku önerilir.";
+    else if (radar.workoutDampened) shortReq = "Antrenman yorgunluğu normal; uyku ve sıvı ile toparlan.";
+    actionNote.textContent = shortReq;
   }
   const dialVal = document.getElementById("immunity-dial-val");
   if (dialVal) dialVal.textContent = `%${radar.score}`;
@@ -3979,6 +4005,12 @@ window.filterActivities = function (mode, btn) {
 };
 
 function renderWorkouts() {
+  const listView = document.getElementById("workouts-list-view");
+  const detailView = document.getElementById("workouts-detail-view");
+  const isDetail = state.workoutViewMode === "detail";
+  if (listView) listView.classList.toggle("hidden", isDetail);
+  if (detailView) detailView.classList.toggle("hidden", !isDetail);
+
   const listEl = document.getElementById("activity-list");
   const filtered = state.activities.filter((a) => {
     if (state.activityFilter === "CARDIO") return a.activity_type !== "strength_training";
@@ -3987,7 +4019,10 @@ function renderWorkouts() {
   });
 
   if (!filtered.length) {
-    listEl.innerHTML = `<p class="card-sub">Bu filtrede antrenman kaydı yok.</p>`;
+    if (listEl) listEl.innerHTML = `<p class="card-sub">Bu filtrede antrenman kaydı yok.</p>`;
+    if (listView) listView.classList.remove("hidden");
+    if (detailView) detailView.classList.add("hidden");
+    state.workoutViewMode = "list";
     document.getElementById("selected-act-title").textContent = "Henüz antrenman kaydı yok";
     document.getElementById("selected-act-sub").textContent = "Garmin saatinizden senkronize edildiğinde veya '+ Antrenman Kaydet' ile eklendiğinde burada görünür.";
     document.getElementById("selected-act-kpis").innerHTML = "";
@@ -4036,10 +4071,9 @@ function renderWorkouts() {
 
   const ai = act.ai_post_workout_analysis || {};
   const cmp = act.session_comparison || {};
-  const waterInfo = cmp.water_ml ? `💧 Önerilen Su: ~${Math.max(200, Math.round(Number(cmp.water_ml) / 50) * 50)} ml (~${Math.max(1, Math.round(Number(cmp.water_ml) / 250))} bardak)` : "";
   const bbInfo = cmp.bb_impact != null ? ` · 🔋 Enerji Etkisi: ${cmp.bb_impact}` : "";
   document.getElementById("selected-act-ai").innerHTML = `
-    <div class="coach-block"><h4>Seans Değerlendirmesi</h4><p>${escapeHtml(ai.summary || "--")} ${escapeHtml(waterInfo + bbInfo)}</p></div>
+    <div class="coach-block"><h4>Seans Değerlendirmesi</h4><p>${escapeHtml(ai.summary || "--")}${escapeHtml(bbInfo)}</p></div>
     <div class="coach-block" style="border-left-color:var(--cyan);"><h4>Geçmiş Seans Kıyaslaması &amp; Öne Çıkan</h4><p>${escapeHtml(cmp.verdict || ai.highlight || "--")}</p></div>
     ${ai.recovery_plan ? `<div class="coach-block" style="border-left-color:var(--emerald);"><h4>Toparlanma Planı</h4><p>${escapeHtml(ai.recovery_plan)}</p></div>` : ""}
     <div class="coach-block" style="border-left-color:var(--purple);"><h4>Sonraki Adım</h4><p>${escapeHtml(ai.next_step || "--")}</p></div>
@@ -4531,11 +4565,14 @@ function renderRehydrationCard(act) {
   const dailyBadge = document.getElementById("rehydration-daily-badge");
   if (!panel || !act) return;
 
-  const rawWater = Number(act.session_comparison?.water_ml);
+  const rawSweat = Number(act.session_comparison?.water_ml);
+  const rawRehyd = Number(act.session_comparison?.rehyd_ml);
   const durMin = Math.max(1, Math.round(Number(act.duration_seconds || 1800) / 60));
   const avgHr = Number(act.avg_hr || 105);
-  const estMl = rawWater > 0 ? Math.round(rawWater) : Math.round(durMin * (avgHr >= 135 ? 8 : 5.5));
-  const targetMl = Math.max(200, Math.round(estMl / 50) * 50);
+  const sweatMl = rawSweat > 0 ? Math.round(rawSweat) : Math.max(150, Math.round(durMin * (avgHr >= 135 ? 8 : 5.5)));
+  const targetMl = rawRehyd > 0
+    ? Math.max(200, Math.round(rawRehyd / 50) * 50)
+    : Math.max(200, Math.round((sweatMl * 1.5) / 50) * 50);
   const glasses = Math.max(1, Math.round((targetMl / 250) * 2) / 2);
   const needsElectrolyte = targetMl >= 600 || durMin >= 60;
 
@@ -4545,9 +4582,12 @@ function renderRehydrationCard(act) {
 
   panel.innerHTML = `
     <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 14px; border-radius:12px; background:var(--panel-soft); border:1px solid var(--border);">
-      <div style="display:flex; align-items:baseline; gap:8px;">
-        <strong class="mono" style="font-size:18px; color:var(--emerald);">~${targetMl} ml</strong>
-        <span class="card-sub">· ${glasses} su bardağı (250 ml)</span>
+      <div style="display:flex; flex-direction:column; gap:2px;">
+        <div style="display:flex; align-items:baseline; gap:8px;">
+          <strong class="mono" style="font-size:18px; color:var(--emerald);">~${targetMl} ml</strong>
+          <span class="card-sub">· ${glasses} su bardağı (250 ml)</span>
+        </div>
+        <span class="card-sub">Tahmini ter kaybı: ~${sweatMl} ml (%150 telafi hedefi)</span>
       </div>
       <span class="card-sub">${
         needsElectrolyte
@@ -4560,7 +4600,18 @@ function renderRehydrationCard(act) {
 
 window.selectActivity = function (id) {
   state.selectedActivityId = id;
+  state.workoutViewMode = "detail";
   renderWorkouts();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  setTimeout(() => {
+    try { state.map?.invalidateSize?.(); } catch (_) {}
+  }, 150);
+};
+
+window.closeWorkoutDetail = function () {
+  state.workoutViewMode = "list";
+  renderWorkouts();
+  window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
 window.switchCeoMode = function (mode) {
@@ -5200,6 +5251,7 @@ window.openNotificationItem = async function (id) {
 
   if (n.activity_id) {
     state.selectedActivityId = Number(n.activity_id);
+    state.workoutViewMode = "detail";
     renderWorkouts();
   }
   if (n.type === "MONTHLY_CEO" || n.payload?.mode === "monthly") {
@@ -5782,6 +5834,7 @@ async function initNativePushIfAvailable() {
           }
           if (data.activity_id) {
             state.selectedActivityId = Number(data.activity_id);
+            state.workoutViewMode = "detail";
             renderWorkouts();
           }
           if (data.mode === "monthly" || data.type === "MONTHLY_CEO") {
@@ -6200,9 +6253,51 @@ function initPullToRefresh() {
       return;
     }
 
+    const haversineKm = (lat1, lon1, lat2, lon2) => {
+      const toRad = (v) => (v * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    };
+
+    const refreshLiveLocationOnPullIfNeeded = async () => {
+      const manualCity = String(state.settings?.manual_city_override || "").trim();
+      if (manualCity || !("geolocation" in navigator)) return null;
+      const pos = await new Promise((resolve) => {
+        navigator.geolocation.getCurrentPosition(
+          (p) => resolve(p),
+          () => resolve(null),
+          { enableHighAccuracy: false, timeout: 4500, maximumAge: 0 }
+        );
+      });
+      if (!pos?.coords) return null;
+      const newLat = Number(pos.coords.latitude);
+      const newLon = Number(pos.coords.longitude);
+      if (!Number.isFinite(newLat) || !Number.isFinite(newLon)) return null;
+      const curLat = Number(state.settings?.active_lat);
+      const curLon = Number(state.settings?.active_lon);
+      const movedKm = Number.isFinite(curLat) && Number.isFinite(curLon) ? haversineKm(curLat, curLon, newLat, newLon) : Infinity;
+      if (movedKm < 1.0) return null;
+      const live_city = await reverseGeocodeClientTr(newLat, newLon);
+      const res = await apiCall({
+        action: "havaVeKonumGuncelle",
+        live_lat: newLat,
+        live_lon: newLon,
+        live_city,
+        live_accuracy: Math.round(pos.coords.accuracy || 0),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json?.ok !== false) {
+        return { updated: true, city: json?.loc?.active_city || live_city || "Yeni Konum" };
+      }
+      return null;
+    };
+
     try {
+      const locRes = await refreshLiveLocationOnPullIfNeeded().catch(() => null);
       await loadAllData();
-      showToast("✓ Veriler güncellendi");
+      showToast(locRes?.updated ? `📍 Konum ve veriler güncellendi: ${locRes.city}` : "✓ Veriler güncellendi");
     } catch (_) {
       showToast("Yenileme tamamlanamadı.");
     } finally {
@@ -6249,6 +6344,12 @@ function initCapacitorBackButton() {
       const alertsDrawer = document.getElementById("alerts-drawer");
       if (alertsDrawer && !alertsDrawer.classList.contains("hidden")) {
         alertsDrawer.classList.add("hidden");
+        return;
+      }
+
+      const workoutsActive = document.getElementById("tab-workouts")?.classList.contains("active");
+      if (workoutsActive && state.workoutViewMode === "detail") {
+        window.closeWorkoutDetail?.();
         return;
       }
 

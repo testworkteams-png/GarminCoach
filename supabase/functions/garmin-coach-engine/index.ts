@@ -1997,8 +1997,8 @@ async function analyzeAndNotifyWorkout(
   const durMin = Math.max(1, Math.round((latest.duration_seconds || 0) / 60));
   const distKm = latest.distance_meters ? Number((Number(latest.distance_meters) / 1000).toFixed(2)) : 0;
   const waterMl = Number(latest.session_comparison?.water_ml || Math.max(150, Math.round(durMin * 6.5 + Number(latest.calories || 0) * 0.45)));
-  const rehydMl = Math.round(waterMl * 1.5);
-  const cups = Math.max(1, Math.round(rehydMl / 200));
+  const rehydMl = Math.max(200, Math.round((waterMl * 1.5) / 50) * 50);
+  const cups = Math.max(1, Math.round((rehydMl / 250) * 2) / 2);
 
   let comparison: Record<string, any> = {
     ...(latest.session_comparison || {}),
@@ -2026,14 +2026,15 @@ async function analyzeAndNotifyWorkout(
   const firstName = formatAthleteFirstName(displayName);
 
   const prompt = `${firstName ? `Sporcu Adı: ${firstName}. Antrenmanı ${firstName}'in ilk bakışta anlayacağı` : "Antrenmanı sporcunun ilk bakışta anlayacağı"} sade, samimi, sıcak bir Türkçe ile analiz et (jargon kullanma${firstName ? `, uygun yerde ${firstName} diye hitap edebilirsin` : ""}).
-Aktivite: ${latest.activity_name} (${latest.activity_type}), süre ${durMin} dk, mesafe ${distKm} km, kalori ${latest.calories ?? "--"} kcal, ort nabız ${latest.avg_hr ?? "--"} atım/dk, maks nabız ${latest.max_hr ?? "--"} atım/dk, nabız bölgeleri (${zonesTxt}), dayanıklılık etkisi ${latest.aerobic_te ?? "-"}, güç etkisi ${latest.anaerobic_te ?? "-"}, yük ${latest.training_load ?? "-"}, tahmini su ihtiyacı ${rehydMl} ml (~${cups} bardak).
+Aktivite: ${latest.activity_name} (${latest.activity_type}), süre ${durMin} dk, mesafe ${distKm} km, kalori ${latest.calories ?? "--"} kcal, ort nabız ${latest.avg_hr ?? "--"} atım/dk, maks nabız ${latest.max_hr ?? "--"} atım/dk, nabız bölgeleri (${zonesTxt}), dayanıklılık etkisi ${latest.aerobic_te ?? "-"}, güç etkisi ${latest.anaerobic_te ?? "-"}, yük ${latest.training_load ?? "-"}.
 Önceki kıyas: ${comparison.verdict || "Yok"}
-JSON döndür: {"summary":"1-2 cümle net özet","highlight":"En güçlü kazanım / dikkat çeken detay","recovery_plan":"Toparlanma ve su/uyku planı","next_step":"Bir sonraki gün için net öneri"}`;
+Önemli: Sıvı/su miktarı ayrı bir kartta gösterildiği için summary ve recovery_plan içinde kesin ml veya bardak sayısı YAZMA.
+JSON döndür: {"summary":"1-2 cümle net özet","highlight":"En güçlü kazanım / dikkat çeken detay","recovery_plan":"Uyku, beslenme ve esneme/dinlenme odaklı toparlanma planı (ml/bardak sayısı yazma)","next_step":"Bir sonraki gün için net öneri"}`;
 
   const aiWorkout = (await geminiApiCagir(prompt, 0.25, undefined, geminiKey)) || {
     summary: `${firstName ? `${firstName}, ` : ""}${latest.activity_name} tamamlandı (${durMin} dk${distKm > 0 ? `, ${distKm} km` : ""}, ort. ${latest.avg_hr ?? "--"} atım/dk).`,
     highlight: comparison.verdict || `Dayanıklılık etkisi ${latest.aerobic_te ?? "-"} · Güç etkisi ${latest.anaerobic_te ?? "-"} ile verimli bir seans.`,
-    recovery_plan: `Kaybedilen sıvıyı yerine koymak için yaklaşık ${cups} bardak (${rehydMl} ml) su iç ve akşam uykunu koru.`,
+    recovery_plan: "Kas onarımı için protein ağırlıklı öğün al, hafif esneme yap ve akşam uykunu koru.",
     next_step: "Yarın vücudun toparlanma puanına göre hafif yürüyüş veya normal antrenman seçebilirsin.",
   };
 

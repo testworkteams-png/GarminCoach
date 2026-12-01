@@ -228,32 +228,42 @@
 
       <!-- TAB 1: ANA EKRAN (GÜNCEL VERİLER) -->
       <section id="tab-dashboard" class="tab-panel active">
-        <!-- Immunity Radar Card (Always Open) -->
-        <div class="card immunity-card-panel" id="immunity-radar-card">
-          <div class="immunity-head-row">
-            <div class="immunity-head-info">
-              <div class="card-title immunity-panel-title">🛡️ Bağışıklık Radarı</div>
-              <div class="card-sub" id="immunity-meta-sub">14 günlük kişisel baz çizgisine göre günlük tarama</div>
-              <div class="immunity-head-badge-wrap">
-                <span class="badge badge-ok mono" id="immunity-inner-badge">%-- · Güvende</span>
+        <!-- Immunity Radar Accordion (Collapsed by default) -->
+        <div class="card immunity-card-panel immunity-accordion" id="immunity-radar-card">
+          <button type="button" class="immunity-acc-toggle" id="immunity-acc-toggle" onclick="toggleImmunityAccordion()" aria-expanded="false" aria-controls="immunity-acc-body">
+            <div class="immunity-head-row">
+              <div class="immunity-head-info">
+                <div class="card-title immunity-panel-title">🛡️ Bağışıklık Radarı</div>
+                <div class="immunity-head-badge-wrap">
+                  <span class="badge badge-ok mono" id="immunity-inner-badge">%-- · Güvende</span>
+                </div>
+                <div class="immunity-action-note" id="immunity-action-note">Günlük tarama hazırlanıyor...</div>
+              </div>
+              <div class="immunity-head-right">
+                <div class="immunity-gauge-box" aria-label="Bağışıklık Radarı 180 Derece Kadran">
+                  <svg viewBox="0 0 150 86" width="136" height="78">
+                    <path d="M 15 74 A 60 60 0 0 1 42 23" fill="none" stroke="#10b981" stroke-width="11" stroke-linecap="round" opacity="0.9" />
+                    <path d="M 47 20 A 60 60 0 0 1 75 14" fill="none" stroke="#f59e0b" stroke-width="11" opacity="0.9" />
+                    <path d="M 80 14 A 60 60 0 0 1 108 23" fill="none" stroke="#fb923c" stroke-width="11" opacity="0.9" />
+                    <path d="M 113 27 A 60 60 0 0 1 135 74" fill="none" stroke="#ef4444" stroke-width="11" stroke-linecap="round" opacity="0.9" />
+                    <g id="immunity-needle" transform="rotate(-76 75 74)">
+                      <line x1="75" y1="74" x2="75" y2="24" stroke="#f8fafc" stroke-width="2.6" stroke-linecap="round" />
+                      <circle cx="75" cy="74" r="4.5" fill="#10b981" id="immunity-needle-dot" />
+                    </g>
+                  </svg>
+                  <div class="immunity-gauge-val mono" id="immunity-dial-val">%--</div>
+                </div>
+                <span class="immunity-acc-chevron" aria-hidden="true"></span>
               </div>
             </div>
-            <div class="immunity-gauge-box" aria-label="Bağışıklık Radarı 180 Derece Kadran">
-              <svg viewBox="0 0 150 86" width="136" height="78">
-                <path d="M 15 74 A 60 60 0 0 1 42 23" fill="none" stroke="#10b981" stroke-width="11" stroke-linecap="round" opacity="0.9" />
-                <path d="M 47 20 A 60 60 0 0 1 75 14" fill="none" stroke="#f59e0b" stroke-width="11" opacity="0.9" />
-                <path d="M 80 14 A 60 60 0 0 1 108 23" fill="none" stroke="#fb923c" stroke-width="11" opacity="0.9" />
-                <path d="M 113 27 A 60 60 0 0 1 135 74" fill="none" stroke="#ef4444" stroke-width="11" stroke-linecap="round" opacity="0.9" />
-                <g id="immunity-needle" transform="rotate(-76 75 74)">
-                  <line x1="75" y1="74" x2="75" y2="24" stroke="#f8fafc" stroke-width="2.6" stroke-linecap="round" />
-                  <circle cx="75" cy="74" r="4.5" fill="#10b981" id="immunity-needle-dot" />
-                </g>
-              </svg>
-              <div class="immunity-gauge-val mono" id="immunity-dial-val">%--</div>
+          </button>
+          <div class="immunity-acc-body" id="immunity-acc-body">
+            <div class="immunity-acc-inner">
+              <div class="card-sub immunity-meta-sub" id="immunity-meta-sub">14 günlük kişisel baz çizgisine göre günlük tarama</div>
+              <div class="immunity-signals-row hidden" id="immunity-signals-row"></div>
+              <div class="immunity-grid" id="immunity-cards-grid"></div>
             </div>
           </div>
-          <div class="immunity-signals-row hidden" id="immunity-signals-row"></div>
-          <div class="immunity-grid" id="immunity-cards-grid"></div>
         </div>
 
         <div class="card card-glow home-bars-card home-bars-accordion mt-18" id="home-bars-card">
@@ -676,12 +686,12 @@
 
       <!-- TAB 2: WORKOUT LAB & ANATOMICAL HEATMAP -->
       <section id="tab-workouts" class="tab-panel">
-        <div class="grid-2">
+        <div id="workouts-list-view">
           <div class="card">
             <div class="card-header">
               <div>
                 <div class="card-title">Antrenman Geçmişi</div>
-                <div class="card-sub">5–6 km açık hava kardiyo ve 2–8 kg dambıl kuvvet</div>
+                <div class="card-sub">İncelemek istediğiniz seansa dokunun</div>
               </div>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
                 <button class="btn btn-cyan btn-sm" onclick="openWorkoutModal()">+ Seans Ekle</button>
@@ -695,6 +705,13 @@
             </div>
             <div class="activity-list" id="activity-list"></div>
           </div>
+        </div>
+
+        <div id="workouts-detail-view" class="hidden">
+          <div class="workout-detail-topbar" style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" onclick="closeWorkoutDetail()">← Antrenman Geçmişine Dön</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="triggerEngine('sonAntrenmaniManuelAnalizEt')">⚡ Bu Seansı Analiz Et</button>
+          </div>
 
           <div class="card">
             <div class="card-header">
@@ -706,7 +723,6 @@
             <div class="act-kpi-grid" id="selected-act-kpis"></div>
             <div id="selected-act-ai" class="mt-16"></div>
           </div>
-        </div>
 
         <div class="card mt-18">
           <div class="card-header">
@@ -807,6 +823,7 @@
             </div>
           </div>
           <div class="table-wrap" id="strength-sets-table"></div>
+        </div>
         </div>
       </section>
 

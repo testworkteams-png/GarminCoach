@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v64` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v65` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,13 +27,13 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v64"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v65"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
 ### Sekme Yapısı (`index.html`)
 1. **`#tab-dashboard` (`🏠 Ana Ekran`)**:
-   - **Kart `🛡️ Bağışıklık Radarı` (`#immunity-radar-card`):** Ana ekranın en üstünde her zaman açık durumdadır; üst satırda başlık, 14G kişisel baz açıklaması, durum rozeti (`GÜVENDE` / `HAFİF SİNYAL` / `DİKKAT / RİSK` / `YÜKSEK RİSK`) ve sağında 180 derecelik 4 renkli ibreli kadran (`#immunity-needle` + `#immunity-dial-val`) bulunur. 14 günlük kişisel medyan bazlarına göre 3 bağımsız sistemi (Isı & Solunum, Kalp & Otonom, Gece Onarım) değerlendirir; tek metrik tavan koruması, 2+ gün süreklilik çarpanı ve son 36 saatlik ağır antrenman filtresiyle **4 kartlık 2×2 grid** (`🌡️ Isı & Solunum`, `💓 Kalp & Otonom`, `🔋 Gece Onarım`, `🧭 Ayırıcı Karar`) sunar.
+   - **Akordeon `🛡️ Bağışıklık Radarı` (`#immunity-radar-card`):** Varsayılan kapalı akordeon durumundadır; kapalı halinde yalnızca başlık, risk oranı + durum rozeti (`GÜVENDE` / `HAFİF SİNYAL` / `DİKKAT / RİSK` / `YÜKSEK RİSK`), kısa gereklilik/aksiyon yazısı (`#immunity-action-note`) ve sağında 180 derecelik 4 renkli ibreli kadran (`#immunity-needle` + `#immunity-dial-val`) görünür. Açıldığında 14G kişisel medyan bazlarına göre 3 bağımsız sistemi (Isı & Solunum, Kalp & Otonom, Gece Onarım) değerlendiren **4 kartlık 2×2 grid** (`🌡️ Isı & Solunum`, `💓 Kalp & Otonom`, `🔋 Gece Onarım`, `🧭 Ayırıcı Karar`) listelenir.
    - **Akordeon `⌚ Güncel Biyometri & Kondisyon` (`#home-bars-card`):** Varsayılan kapalı durumdadır; kapalı halinde yalnızca başlık ve `☀️ Günlük Rapor →` butonu görünür. Açıldığında **12'li Stacked Progress Bar Kokpiti (`#home-live-grid`)** listelenir:
      - *Toparlanma & Sinir Sistemi (5 bar):* `😴 Uyku`, `💓 HRV`, `🫀 Dinlenik Nabız`, `🔋 Body Battery`, `🧘 Stres Seviyesi`.
      - *Kondisyon, Sağlık & Günlük Hareket (7 bar):* `🏃 VO₂ Maks` (boş günlerde geriye dönük en güncel kayıt), `🏆 Dayanıklılık Puanı`, `🧬 Sağlık Yaşı`, `🫁 Solunum & Pulse Ox`, `⚡ Bugün (Anlık)` (güncel adım + toplam/aktif kcal + hedef %), `🪜 Çıkılan Kat` (kat/hedef + tırmanış metre + iniş + hedef %; tıklanınca `⚡ Hareket` slaytında `🪜 Kat & Tırmanış` 14G grafiğini açar), `👣 Dünün Kapanışı`.
@@ -90,6 +90,12 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v65` (`pg_cron jobid=6 → */2 * * * *`):**
+  - `#tab-workouts` Master-Detail akışına geçirildi: varsayılan olarak sadece Antrenman Geçmişi listesi (`#workouts-list-view`), aktiviteye tıklanınca yalnızca o aktivitenin detayı (`#workouts-detail-view`) ve `← Antrenman Geçmişine Dön` butonu açılır.
+  - Antrenman sonrası su/sıvı hedefi tekilleştirildi: `Seans Değerlendirmesi` satırındaki ek su metni kaldırıldı, `garmin-coach-engine` Gemini prompt'u ml/bardak tekrarı yapmayacak şekilde güncellendi ve `💧 Antrenman Sonrası Sıvı İhtiyacı` kartı tek kaynak (`rehyd_ml` / `%150` telafi, 250 ml bardak) olarak sabitlendi.
+  - Pull-to-refresh (`onEnd`) akışına sessiz GPS kontrolü eklendi; manuel şehir seçili değilse ve konum 1 km'den fazla değiştiyse `havaVeKonumGuncelle` ile yeni şehir ve hava/AQI otomatik güncellenir.
+  - `🛡️ Bağışıklık Radarı` (`#immunity-radar-card`) varsayılan kapalı akordeona dönüştürüldü (kapalıyken oran, gereklilik/aksiyon özeti ve 180° ibreli kadran görünür; açılınca 4'lü detay grid'i açılır).
+  - `pg_cron` üzerindeki `garmin_workout_check` zamanlayıcısı `*/10 * * * *` yerine `*/2 * * * *` (2 dakikada bir) olarak sıkılaştırıldı.
 - **`garmin-coach-engine v24` / `parse-scale-screenshot v5` / `parse-lab-report v7` / `ai-insights-engine v4`:** Google API'de `gemini-2.5-flash*` ve `gemini-2.0-flash` modellerinin `HTTP 404` dönmesi nedeniyle Huawei Sağlık tartı ekran görüntüsü ayrıştırma hatası giderildi; tüm 4 Edge Function aktif Gemini 3 Flash ailesine (`gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.8-flash`) geçirildi ve yeniden dağıtıldı.
 - **`v64`:** `🛡️ Bağışıklık Radarı` (`#immunity-radar-card`) akordeondan çıkarılıp her zaman açık karta dönüştürüldü; başlığın yanına 180 derecelik 4 renkli ibreli durum kadranı (`#immunity-needle`, `#immunity-dial-val`) eklendi.
 - **`712a6d9` (`v63`):** Ana ekranın en üstüne varsayılan kapalı **`🛡️ Bağışıklık Radarı`** (`#immunity-radar-card`) akordeonu eklendi; 14G kişisel medyan bazları, tek-sistem yanlış alarm koruması, 2G süreklilik çarpanı ve 36 saatlik ağır antrenman yorgunluğu filtresiyle günlük hastalık risk yüzdesini hesaplar ve açıldığında 4 kart (`🌡️ Isı & Solunum`, `💓 Kalp & Otonom`, `🔋 Gece Onarım`, `🧭 Ayırıcı Karar`) sunar.
