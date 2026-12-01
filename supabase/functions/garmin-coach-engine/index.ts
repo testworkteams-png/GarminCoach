@@ -1443,7 +1443,8 @@ async function syncFromGarminForUser(
       fitnessAge: any = null,
       dailyHr: any = null,
       bbReport: any = null,
-      dailyStress: any = null;
+      dailyStress: any = null,
+      trainingReadinessRes: any = null;
     let devicesRes: { status: number; data: any } = { status: 0, data: null };
     let lastUsedRes: { status: number; data: any } = { status: 0, data: null };
     let deviceInfoRes: { status: number; data: any } = { status: 0, data: null };
@@ -1456,7 +1457,7 @@ async function syncFromGarminForUser(
       vo2RangeBase.setUTCDate(vo2RangeBase.getUTCDate() - 30);
       const vo2StartStr = vo2RangeBase.toISOString().slice(0, 10);
 
-      [sleepArr, hrv, summary, acts, vo2, vo2Latest, vo2Range, enduranceRes, fitnessAge, dailyHr, bbReport, dailyStress, devicesRes, lastUsedRes, deviceInfoRes, sensorsRes] = await Promise.all([
+      [sleepArr, hrv, summary, acts, vo2, vo2Latest, vo2Range, enduranceRes, fitnessAge, dailyHr, bbReport, dailyStress, trainingReadinessRes, devicesRes, lastUsedRes, deviceInfoRes, sensorsRes] = await Promise.all([
         safeGet(`/sleep-service/sleep/dailySleepSummariesByDate?startDate=${todayStr}&endDate=${todayStr}`),
         safeGet(`/hrv-service/hrv/${todayStr}`),
         safeGet(`/usersummary-service/usersummary/daily?calendarDate=${todayStr}`),
@@ -1469,6 +1470,7 @@ async function syncFromGarminForUser(
         safeGet(`/wellness-service/wellness/dailyHeartRate?date=${todayStr}`),
         safeGet(`/wellness-service/wellness/bodyBattery/reports/daily?startDate=${todayStr}&endDate=${todayStr}`),
         safeGet(`/wellness-service/wellness/dailyStress/${todayStr}`),
+        safeGet(`/metrics-service/metrics/trainingreadiness/${todayStr}`),
         safeGetSt(`/device-service/deviceregistration/devices`),
         safeGetSt(`/device-service/deviceservice/last-used`),
         safeGetSt(`/device-service/deviceservice/device-info/all`),
@@ -1688,6 +1690,38 @@ async function syncFromGarminForUser(
       }
     }
 
+    const trList = Array.isArray(trainingReadinessRes)
+      ? [...trainingReadinessRes].filter((x: any) => x && typeof x === "object")
+      : trainingReadinessRes && typeof trainingReadinessRes === "object"
+        ? [trainingReadinessRes]
+        : [];
+    trList.sort((a: any, b: any) => {
+      const ta = new Date(a.timestamp || a.timestampLocal || 0).getTime();
+      const tb = new Date(b.timestamp || b.timestampLocal || 0).getTime();
+      return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0);
+    });
+    const trLatest = trList[0] || null;
+    const rawTrTs = trLatest?.timestamp
+      ? (/[zZ]|[+-]\d{2}:\d{2}$/.test(String(trLatest.timestamp)) ? String(trLatest.timestamp) : `${String(trLatest.timestamp).replace(" ", "T")}Z`)
+      : trLatest?.timestampLocal
+        ? (/[zZ]|[+-]\d{2}:\d{2}$/.test(String(trLatest.timestampLocal)) ? String(trLatest.timestampLocal) : `${String(trLatest.timestampLocal).replace(" ", "T")}+03:00`)
+        : null;
+    const trRecMin = trLatest?.recoveryTime != null && Number.isFinite(Number(trLatest.recoveryTime))
+      ? Math.max(0, Math.round(Number(trLatest.recoveryTime)))
+      : null;
+    const trainingReadinessDetail = trLatest
+      ? {
+          score: trLatest.score != null && Number.isFinite(Number(trLatest.score)) ? Math.round(Number(trLatest.score)) : null,
+          level: trLatest.level ?? null,
+          recovery_time_min: trRecMin,
+          recovery_time_hours: trRecMin != null ? Number((trRecMin / 60).toFixed(1)) : null,
+          feedback: trLatest.feedbackShort ?? null,
+          acwr_pct: trLatest.acwrFactorPercent ?? null,
+          acute_load: trLatest.acuteLoad ?? null,
+          timestamp: rawTrTs,
+        }
+      : null;
+
     const telemetryExtra = {
       bb_current: summary?.bodyBatteryMostRecentValue ?? (bbSeries.length ? bbSeries[bbSeries.length - 1].bb : null),
       bb_during_sleep: summary?.bodyBatteryDuringSleep ?? null,
@@ -1752,6 +1786,7 @@ async function syncFromGarminForUser(
         min: summary?.lowestRespirationValue ?? null,
         latest: summary?.latestRespirationValue ?? null,
       },
+      training_readiness: trainingReadinessDetail,
     };
 
     const patch: Record<string, any> = {
@@ -2041,7 +2076,8 @@ async function syncFromGarminForUser(
             (Array.isArray(acts) && acts.length > 0) ||
             vo2 ||
             enduranceRes ||
-            fitnessAge
+            fitnessAge ||
+            trainingReadinessRes
         );
 
     if (!hasAnyCoreData) {

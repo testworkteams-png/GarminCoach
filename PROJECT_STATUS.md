@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v68` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v69` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v68"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v69"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -57,7 +57,7 @@
 ### Aktif Edge Functions (`verify_jwt: false`, `import_map: deno.json`)
 | Fonksiyon | Güncel Sürüm | Görev & Optimizasyon Notları |
 | :--- | :---: | :--- |
-| `garmin-coach-engine` | `v25` | Garmin Connect senkronu (HTTP 401 token yenileme+tekrar deneme, koruyucu `telemetry_extra` birleştirme, SSRF domain doğrulama), `x-cron-secret` doğrulaması, atomik antrenman bildirimi kilidi, dinamik CORS (`getCorsHeaders`), 45 dk bellek içi `garminBearerCache`, `yeniAntrenmanKontrol` için `onlyActivities: true`, 30 saatlik hava/AQI slotları (`hourly_slots`) + şehir önbellek kontrolü, günlük/haftalık/aylık rapor & koç soru-cevap (`askCoach`). |
+| `garmin-coach-engine` | `v26` | Garmin Connect senkronu (Training Readiness & `recovery_time_min` çekimi, HTTP 401 token yenileme+tekrar deneme, koruyucu `telemetry_extra` birleştirme, SSRF domain doğrulama), `x-cron-secret` doğrulaması, atomik antrenman bildirimi kilidi, dinamik CORS (`getCorsHeaders`), 45 dk bellek içi `garminBearerCache`, `yeniAntrenmanKontrol` için `onlyActivities: true`, 30 saatlik hava/AQI slotları (`hourly_slots`) + şehir önbellek kontrolü, günlük/haftalık/aylık rapor & koç soru-cevap (`askCoach`). |
 | `ai-insights-engine` | `v5` | Günlük Active Intelligence kartı (`toIstanbulDateStr`, dinamik CORS, `x-cron-secret` doğrulaması, sızdırmaz `cronDispatch`/`health`, FCM geçersiz token devre dışı bırakma, `ai_insights` + `activity_id` önbellek dönüşü). |
 | `parse-scale-screenshot` | `v6` | Honor/Huawei tartı görseli OCR (`x-goog-api-key` + `thinkingBudget: 0` + `+03:00` zaman damgası düzeltmesi + HTTP `415`/boyut koruması) & `analyzeBodyComposition` (`notifications` önbellek kontrolü). |
 | `parse-lab-report` | `v8` | E-Nabız/hastane kan tahlili PDF OCR (`num()` operatör temizliği, `ref_high` birleştirme, `lab_results` `reportIds` filtresi), eczane ilaç etiketi OCR ve birleşik laboratuvar özeti. |
@@ -90,6 +90,7 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v69` (`garmin-coach-engine v26`):** `⏱️ Antrenmana Hazır Olma` barı yerel tahmin yerine doğrudan Garmin Connect'in `/metrics-service/metrics/trainingreadiness/{date}` endpoint'inden gelen gerçek `recoveryTime` (dakika) ve Training Readiness `score` verisini (`telemetry_extra.training_readiness`) esas alacak şekilde güncellendi; ölçüm zamanından (`timestamp`) bu yana geçen süre düşülerek kalan saat/dakika gösterilir (veri yoksa yerel formül yalnızca fallback olarak çalışır).
 - **Backend Güvenlik Sıkılaştırma & Hata Düzeltmeleri (`garmin-coach-engine v25`, `ai-insights-engine v5`, `parse-scale-screenshot v6`, `parse-lab-report v8`):**
   - **Kimlik Doğrulama, CORS & Ağ Güvenliği:** Tüm 4 Edge Function dinamik origin doğrulayan `getCorsHeaders(req)` yapısına geçirildi; Gemini çağrıları `?key=` URL parametresi yerine `x-goog-api-key` başlığına ve `thinkingConfig: { thinkingBudget: 0 }` + `!p?.thought` filtresine taşındı. `garmin-coach-engine` üzerinde legacy parola hash atlama (`resolveLegacyAppAuth` / `bootstrapOwnerAuth`), `health`/`authStatus` PII ve anahtar sızıntısı kaldırıldı, `SUPABASE_ANON_KEY` fail-closed hale getirildi ve Garmin API URL'leri `isAllowedGarminBaseUrl` (`https://*.garmin.com`) ile sınırlandı.
   - **Zamanlayıcı Koruması (`verifyCronSecret`):** `garmin-coach-engine` ve `ai-insights-engine` `x-cron-secret` doğrulaması ve PII içermeyen özet dönüşü eklendi; `yeniAntrenmanKontrol` atomik `post_workout_notified_at` kilidine alındı. Vault gizli anahtarı, `verify_cron_secret` RPC ve `pg_cron` başlık güncellemesi için `supabase/migrations/20261201000000_security_cron_secret_and_notifications.sql` eklendi.
