@@ -1444,7 +1444,8 @@ async function syncFromGarminForUser(
       dailyHr: any = null,
       bbReport: any = null,
       dailyStress: any = null,
-      trainingReadinessRes: any = null;
+      trainingStatusRes: any = null;
+    let trainingReadinessSt: { status: number; data: any } = { status: 0, data: null };
     let devicesRes: { status: number; data: any } = { status: 0, data: null };
     let lastUsedRes: { status: number; data: any } = { status: 0, data: null };
     let deviceInfoRes: { status: number; data: any } = { status: 0, data: null };
@@ -1457,7 +1458,7 @@ async function syncFromGarminForUser(
       vo2RangeBase.setUTCDate(vo2RangeBase.getUTCDate() - 30);
       const vo2StartStr = vo2RangeBase.toISOString().slice(0, 10);
 
-      [sleepArr, hrv, summary, acts, vo2, vo2Latest, vo2Range, enduranceRes, fitnessAge, dailyHr, bbReport, dailyStress, trainingReadinessRes, devicesRes, lastUsedRes, deviceInfoRes, sensorsRes] = await Promise.all([
+      [sleepArr, hrv, summary, acts, vo2, vo2Latest, vo2Range, enduranceRes, fitnessAge, dailyHr, bbReport, dailyStress, trainingReadinessSt, trainingStatusRes, devicesRes, lastUsedRes, deviceInfoRes, sensorsRes] = await Promise.all([
         safeGet(`/sleep-service/sleep/dailySleepSummariesByDate?startDate=${todayStr}&endDate=${todayStr}`),
         safeGet(`/hrv-service/hrv/${todayStr}`),
         safeGet(`/usersummary-service/usersummary/daily?calendarDate=${todayStr}`),
@@ -1470,7 +1471,8 @@ async function syncFromGarminForUser(
         safeGet(`/wellness-service/wellness/dailyHeartRate?date=${todayStr}`),
         safeGet(`/wellness-service/wellness/bodyBattery/reports/daily?startDate=${todayStr}&endDate=${todayStr}`),
         safeGet(`/wellness-service/wellness/dailyStress/${todayStr}`),
-        safeGet(`/metrics-service/metrics/trainingreadiness/${todayStr}`),
+        safeGetSt(`/metrics-service/metrics/trainingreadiness/${todayStr}`),
+        safeGet(`/metrics-service/metrics/trainingstatus/aggregated/${todayStr}`),
         safeGetSt(`/device-service/deviceregistration/devices`),
         safeGetSt(`/device-service/deviceservice/last-used`),
         safeGetSt(`/device-service/deviceservice/device-info/all`),
@@ -1481,6 +1483,7 @@ async function syncFromGarminForUser(
         if (stressFallback) dailyStress = stressFallback;
       }
     }
+    const trainingReadinessRes = trainingReadinessSt.data;
     const devices = devicesRes.data;
     const lastUsed = lastUsedRes.data;
     const deviceInfoAll = deviceInfoRes.data;
@@ -1589,6 +1592,10 @@ async function syncFromGarminForUser(
       summary_device_keys: summary && typeof summary === "object"
         ? Object.keys(summary).filter((k) => /dev|watch|unit|bat|source/i.test(k))
         : [],
+      training_readiness_status: trainingReadinessSt.status,
+      has_training_readiness: Boolean(trainingReadinessRes),
+      has_training_status: Boolean(trainingStatusRes),
+      training_status_keys: trainingStatusRes && typeof trainingStatusRes === "object" ? Object.keys(trainingStatusRes).slice(0, 12) : [],
       act_meta_checked: false,
       act_meta_keys: [] as string[],
       act_top_keys: [] as string[],
@@ -1709,6 +1716,9 @@ async function syncFromGarminForUser(
     const trRecMin = trLatest?.recoveryTime != null && Number.isFinite(Number(trLatest.recoveryTime))
       ? Math.max(0, Math.round(Number(trLatest.recoveryTime)))
       : null;
+    const tsLatestStatus = trainingStatusRes?.mostRecentTrainingStatus?.latestTrainingStatusData
+      ? Object.values(trainingStatusRes.mostRecentTrainingStatus.latestTrainingStatusData)[0] as any
+      : null;
     const trainingReadinessDetail = trLatest
       ? {
           score: trLatest.score != null && Number.isFinite(Number(trLatest.score)) ? Math.round(Number(trLatest.score)) : null,
@@ -1720,7 +1730,18 @@ async function syncFromGarminForUser(
           acute_load: trLatest.acuteLoad ?? null,
           timestamp: rawTrTs,
         }
-      : null;
+      : tsLatestStatus && (tsLatestStatus.recoveryTime != null || tsLatestStatus.acuteTrainingLoadDTO)
+        ? {
+            score: null,
+            level: tsLatestStatus.trainingStatusFeedbackPhrase ?? null,
+            recovery_time_min: tsLatestStatus.recoveryTime != null ? Math.max(0, Math.round(Number(tsLatestStatus.recoveryTime))) : null,
+            recovery_time_hours: tsLatestStatus.recoveryTime != null ? Number((Number(tsLatestStatus.recoveryTime) / 60).toFixed(1)) : null,
+            feedback: tsLatestStatus.trainingStatusFeedbackPhrase ?? null,
+            acwr_pct: tsLatestStatus.acuteTrainingLoadDTO?.dailyAcuteChronicWorkloadRatio ?? null,
+            acute_load: tsLatestStatus.acuteTrainingLoadDTO?.dailyTrainingLoadAcute ?? null,
+            timestamp: tsLatestStatus.calendarDate ? `${tsLatestStatus.calendarDate}T08:00:00+03:00` : null,
+          }
+        : null;
 
     const telemetryExtra = {
       bb_current: summary?.bodyBatteryMostRecentValue ?? (bbSeries.length ? bbSeries[bbSeries.length - 1].bb : null),
@@ -2401,6 +2422,9 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
       redFlagsCount: redFlags.length,
       morningNotified,
       garminSynced: garminSync.synced,
+      trStatus: garminSync.device_debug?.training_readiness_status ?? null,
+      hasTr: garminSync.device_debug?.has_training_readiness ?? false,
+      hasTs: garminSync.device_debug?.has_training_status ?? false,
       city: loc.active_city,
     },
   });
