@@ -613,6 +613,42 @@ function renderHomeLiveCockpit(latest) {
   const stressVal = latest.stress_avg != null ? Number(latest.stress_avg) : null;
   const stressStatus = stressVal == null ? "Veri yok" : stressVal <= 25 ? "Düşük" : stressVal <= 50 ? "Orta" : "Yüksek";
 
+  // Antrenmana hazır olma süresi (saat)
+  const lastAct = Array.isArray(state.activities) && state.activities.length ? state.activities[0] : null;
+  const rScoreNum = latest.readiness_score != null ? Number(latest.readiness_score) : null;
+  let recBaseH = 24;
+  let recRemH = 0;
+  let recElapsedH = null;
+  if (lastAct?.start_time_local) {
+    const startMs = new Date(lastAct.start_time_local).getTime();
+    const durSec = Number(lastAct.duration_seconds || 0);
+    const endMs = Number.isFinite(startMs) ? startMs + durSec * 1000 : NaN;
+    if (Number.isFinite(endMs)) {
+      recElapsedH = Math.max(0, (Date.now() - endMs) / 3600000);
+      const load = Number(lastAct.training_load || 0);
+      const ana = Number(lastAct.anaerobic_te || 0);
+      const durMin = Math.round(durSec / 60);
+      recBaseH = load > 0
+        ? Math.min(72, Math.max(8, Math.round(load * 0.35 + ana * 4)))
+        : Math.min(48, Math.max(8, Math.round(durMin * 0.4)));
+      let rem = Math.max(0, recBaseH - recElapsedH);
+      if (rScoreNum != null && rScoreNum >= 80 && (sleepScore == null || sleepScore >= 75)) {
+        rem *= 0.85;
+      } else if (rScoreNum != null && rScoreNum < 55) {
+        rem = Math.max(rem, Math.round((60 - rScoreNum) * 0.4));
+      }
+      recRemH = Math.max(0, Math.round(rem));
+    }
+  } else if (rScoreNum != null && rScoreNum < 55) {
+    recRemH = Math.round((60 - rScoreNum) * 0.4);
+  }
+  const recValText = recRemH === 0 ? "Şimdi Hazır" : `${recRemH} sa sonra`;
+  const recMetaText = recRemH === 0
+    ? (recElapsedH != null ? `Tam toparlanma · Son seans ${Math.round(recElapsedH)} sa önce` : "Tam toparlanma")
+    : `${lastAct?.activity_name ? `${String(lastAct.activity_name).slice(0, 22)} · ` : ""}Hazırlık ${rScoreNum ?? "--"}/100`;
+  const recPct = recRemH === 0 ? 100 : clampPct(((recBaseH - recRemH) / Math.max(1, recBaseH)) * 100, 12, 95);
+  const recColor = recRemH === 0 ? "#10b981" : recRemH <= 8 ? "#0ea5e9" : recRemH <= 20 ? "#f59e0b" : "#ef4444";
+
   const allBio = Array.isArray(state.biometrics) && state.biometrics.length ? state.biometrics : [latest];
 
   const vo2Rec = allBio.find((r) => r && r.vo2_max != null) || latest;
@@ -761,6 +797,14 @@ function renderHomeLiveCockpit(latest) {
       meta: stressStatus,
       pct: stressVal != null ? clampPct(stressVal, 8, 100) : 10,
       color: "#f59e0b",
+    },
+    {
+      key: "recovery_time",
+      label: "⏱️ Antrenmana Hazır Olma",
+      val: recValText,
+      meta: recMetaText,
+      pct: recPct,
+      color: recColor,
     },
   ];
 
@@ -1234,6 +1278,10 @@ window.openDailyReportView = function () {
 };
 
 window.focusHomeMetric = function (key) {
+  if (key === "recovery_time") {
+    window.openDailyReportView?.();
+    return;
+  }
   const carousel = document.getElementById("lab-carousel-section");
   if (!carousel) return;
   const map = {
