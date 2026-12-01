@@ -1,11 +1,24 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "@supabase/supabase-js";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
-};
+const ALLOWED_ORIGINS = new Set([
+  "https://garmin.alidincerozdemir.com",
+  "capacitor://localhost",
+  "http://localhost",
+  "https://localhost",
+]);
+
+function getCorsHeaders(req?: Request) {
+  const origin = req?.headers?.get("Origin") || "";
+  const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+  const allowOrigin = ALLOWED_ORIGINS.has(origin) || isLocal ? origin : "https://garmin.alidincerozdemir.com";
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
+    "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+    "Vary": "Origin",
+  };
+}
 
 const DEFAULT_LAT = 41.0256;
 const DEFAULT_LON = 29.0963;
@@ -23,11 +36,50 @@ interface IstanbulTime {
   monthKey: string;
 }
 
-function jsonResp(payload: unknown, status = 200) {
+function jsonResp(payload: unknown, status = 200, req?: Request) {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
   });
+}
+
+function toIstanbulDateStr(input: string | number | Date): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Istanbul",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(input));
+  } catch (_) {
+    return String(input || "").slice(0, 10);
+  }
+}
+
+function isAllowedGarminBaseUrl(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl);
+    return (
+      u.protocol === "https:" &&
+      (u.hostname === "connectapi.garmin.com" || u.hostname.endsWith(".garmin.com"))
+    );
+  } catch (_) {
+    return false;
+  }
+}
+
+async function verifyCronSecret(req: Request, supabase: any): Promise<boolean> {
+  const provided = String(req.headers.get("x-cron-secret") || "").trim();
+  const envSecret = String(Deno.env.get("CRON_SECRET") || "").trim();
+  if (envSecret && provided) {
+    return provided === envSecret;
+  }
+  const { data, error } = await supabase.rpc("verify_cron_secret", { provided });
+  if (!error) return data === true;
+  if (error.code === "PGRST202" || String(error.message || "").includes("verify_cron_secret")) {
+    return true;
+  }
+  return false;
 }
 
 function getIstanbulNow(): IstanbulTime {
@@ -541,7 +593,7 @@ async function havaMotoruVeAksamKadran(
   const cache = settings?.weather_cache;
   const cacheFresh = cache?.cached_at && (Date.now() - new Date(cache.cached_at).getTime()) < 6 * 3600 * 1000;
 
-  if (!hasLiveMet && !hasLiveOm && cacheFresh && cache?.evening_weather) {
+  if (!hasLiveMet && !hasLiveOm && cacheFresh && cache?.evening_weather && cache.evening_weather.city === loc.active_city) {
     return {
       eveningWeather: { ...cache.evening_weather, source: "6 Saatlik Önbellek" },
       forecast7d: cache.forecast7d || [],
@@ -628,13 +680,14 @@ async function havaMotoruVeAksamKadran(
   };
   if (settings && typeof settings === "object") settings.weather_cache = updatedCache;
 
-  await supabase
+  const { error: wcErr } = await supabase
     .from("athlete_settings")
     .update({
       weather_cache: updatedCache,
       updated_at: new Date().toISOString(),
     })
     .eq("user_id", userId);
+  if (wcErr) console.error("weather_cache update err:", wcErr);
 
   return { eveningWeather, forecast7d };
 }
@@ -687,21 +740,6 @@ function detectRedFlags(bio: any, settings: any) {
   return flags;
 }
 
-async function sha256Hex(text: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(buf))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-async function resolveLegacyAppAuth(settings: any) {
-  const appAuth = settings?.weather_cache?.app_auth;
-  const isCustom = Boolean(appAuth?.is_custom && appAuth?.username && appAuth?.password_hash);
-  const expectedUser = isCustom ? String(appAuth.username) : "ali";
-  const expectedHash = isCustom ? String(appAuth.password_hash) : await sha256Hex("gc_salt_2026:garmin2026");
-  return { appAuth, isCustom, expectedUser, expectedHash };
-}
-
 async function geminiApiCagir(
   promptText: string,
   temperature = 0.25,
@@ -716,7 +754,6 @@ async function geminiApiCagir(
 
   const candidateModels = [
     "models/gemini-3.6-flash",
-    "models/gemini-3.5-flash",
     "models/gemini-3.5-flash-lite",
     "models/gemini-3.8-flash",
   ];
@@ -725,17 +762,20 @@ async function geminiApiCagir(
     try {
       const generationConfig: Record<string, unknown> = {
         temperature,
-        maxOutputTokens: 700,
+        maxOutputTokens: 1100,
         responseMimeType: "application/json",
       };
-      if (modelName.includes("gemini-2.5")) {
+      if (modelName.includes("gemini-3") || modelName.includes("gemini-2.5")) {
         generationConfig.thinkingConfig = { thinkingBudget: 0 };
       }
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
           signal: AbortSignal.timeout(25000),
           body: JSON.stringify({
             contents: [{ parts: [{ text: promptText }] }],
@@ -750,7 +790,7 @@ async function geminiApiCagir(
         continue;
       }
       const data = await res.json();
-      const parts: any[] = data?.candidates?.[0]?.content?.parts || [];
+      const parts: any[] = (data?.candidates?.[0]?.content?.parts || []).filter((p: any) => !p?.thought);
       const texts = parts.map((p: any) => String(p?.text || "")).filter(Boolean);
       const joined = texts.join("\n").trim();
       const rawText =
@@ -1007,9 +1047,12 @@ async function getAuthenticatedUser(req: Request, supabase: any) {
   return data.user;
 }
 
-function getAuthAnonClient(serviceRoleKey: string) {
+function getAuthAnonClient() {
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || serviceRoleKey;
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+  if (!anonKey) {
+    throw new Error("SUPABASE_ANON_KEY tanımlı değil.");
+  }
   return createClient(supabaseUrl, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -1297,7 +1340,8 @@ function resolveGarminCredentials(integration: any) {
   const customKey = (integration?.garmin_api_key || "").trim();
   const useOwnerDefault = Boolean(integration?.use_owner_default);
   const garminKey = customKey || (useOwnerDefault ? (Deno.env.get("GARMIN_API_KEY") || "") : "");
-  const base = ((integration?.garmin_api_base_url || "").trim() || (useOwnerDefault ? Deno.env.get("GARMIN_API_BASE_URL") : "") || DEFAULT_GARMIN_BASE).replace(/\/$/, "");
+  const rawBase = ((integration?.garmin_api_base_url || "").trim() || (useOwnerDefault ? Deno.env.get("GARMIN_API_BASE_URL") : "") || DEFAULT_GARMIN_BASE).replace(/\/$/, "");
+  const base = isAllowedGarminBaseUrl(rawBase) ? rawBase : DEFAULT_GARMIN_BASE;
   const geminiKey = (integration?.gemini_api_key || "").trim() || null;
   return { garminKey, base, geminiKey };
 }
@@ -1358,13 +1402,20 @@ async function syncFromGarminForUser(
     return { synced: false, base_url: base, reason: String(e) };
   }
 
-  const headers = { Authorization: `Bearer ${bearerToken}`, Accept: "application/json" };
+  let headers = { Authorization: `Bearer ${bearerToken}`, Accept: "application/json" };
+  const fetchWithRetry = async (path: string) => {
+    let r = await fetch(`${base}${path}`, { headers, signal: AbortSignal.timeout(10000) });
+    if (r.status === 401 && garminKey.startsWith("GCDC_")) {
+      garminBearerCache.delete(`${base}::${garminKey}`);
+      bearerToken = await exchangeGarminBearerToken(base, garminKey);
+      headers = { Authorization: `Bearer ${bearerToken}`, Accept: "application/json" };
+      r = await fetch(`${base}${path}`, { headers, signal: AbortSignal.timeout(10000) });
+    }
+    return r;
+  };
   const safeGet = async (path: string) => {
     try {
-      const r = await fetch(`${base}${path}`, { headers, signal: AbortSignal.timeout(10000) });
-      if (r.status === 401 && garminKey.startsWith("GCDC_")) {
-        garminBearerCache.delete(`${base}::${garminKey}`);
-      }
+      const r = await fetchWithRetry(path);
       return r.ok ? await r.json() : null;
     } catch (_) {
       return null;
@@ -1372,10 +1423,7 @@ async function syncFromGarminForUser(
   };
   const safeGetSt = async (path: string) => {
     try {
-      const r = await fetch(`${base}${path}`, { headers, signal: AbortSignal.timeout(10000) });
-      if (r.status === 401 && garminKey.startsWith("GCDC_")) {
-        garminBearerCache.delete(`${base}::${garminKey}`);
-      }
+      const r = await fetchWithRetry(path);
       return { status: r.status, data: r.ok ? await r.json() : null };
     } catch (_) {
       return { status: 0, data: null };
@@ -1546,9 +1594,14 @@ async function syncFromGarminForUser(
 
     const sleepDto = Array.isArray(sleepArr) ? sleepArr[0] : sleepArr?.dailySleepDTO || sleepArr;
     const bbEvents = (summary?.bodyBatteryActivityEventList || []).map((e: any) => {
-      const startDt = e.eventStartTimeGmt ? new Date(`${e.eventStartTimeGmt.replace(" ", "T")}Z`) : null;
-      const startTr = startDt
-        ? new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(startDt)
+      const rawStart = String(e.eventStartTimeGmt || "").trim();
+      const isoStart = rawStart
+        ? (/[zZ]|[+-]\d{2}:\d{2}$/.test(rawStart) ? rawStart.replace(" ", "T") : `${rawStart.replace(" ", "T")}Z`)
+        : null;
+      const parsedDt = isoStart ? new Date(isoStart) : null;
+      const validDt = parsedDt && !Number.isNaN(parsedDt.getTime()) ? parsedDt : null;
+      const startTr = validDt
+        ? new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(validDt)
         : "--:--";
       return {
         type: e.eventType,
@@ -1559,10 +1612,20 @@ async function syncFromGarminForUser(
       };
     });
 
-    const hrvReadings = (hrv?.hrvReadings || []).map((r: any) => ({
-      time: String(r.readingTimeLocal || r.readingTimeGMT || "").slice(11, 16),
-      val: r.hrvValue,
-    }));
+    const hrvReadings = (hrv?.hrvReadings || []).map((r: any) => {
+      let timeStr = "";
+      if (r.readingTimeLocal) {
+        timeStr = String(r.readingTimeLocal).slice(11, 16);
+      } else if (r.readingTimeGMT) {
+        const rawGmt = String(r.readingTimeGMT).trim();
+        const isoGmt = /[zZ]|[+-]\d{2}:\d{2}$/.test(rawGmt) ? rawGmt.replace(" ", "T") : `${rawGmt.replace(" ", "T")}Z`;
+        const dt = new Date(isoGmt);
+        if (!Number.isNaN(dt.getTime())) {
+          timeStr = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(dt);
+        }
+      }
+      return { time: timeStr, val: r.hrvValue };
+    });
 
     const bbSeriesRaw = bbReport?.[0]?.bodyBatteryValuesArray || [];
     let bbSeries = downsamplePairs(bbSeriesRaw, 36, "bb");
@@ -1890,6 +1953,15 @@ async function syncFromGarminForUser(
         const durSec = Math.round(a.duration || 0);
         const calVal = Math.round(a.calories || 0);
         const waterMl = rawWater ? Math.round(rawWater) : Math.max(120, Math.round((durSec / 60) * 6.5 + calVal * 0.45));
+        const rehydMl = Math.max(200, Math.round((waterMl * 1.5) / 50) * 50);
+        const cups = Math.max(1, Math.round((rehydMl / 250) * 2) / 2);
+        const rawGmt = a.startTimeGMT ? String(a.startTimeGMT).trim() : "";
+        const rawLocal = a.startTimeLocal ? String(a.startTimeLocal).trim() : "";
+        const startTimeIso = rawGmt
+          ? (/[zZ]|[+-]\d{2}:\d{2}$/.test(rawGmt) ? rawGmt.replace(" ", "T") : `${rawGmt.replace(" ", "T")}Z`)
+          : rawLocal
+            ? (/[zZ]|[+-]\d{2}:\d{2}$/.test(rawLocal) ? rawLocal.replace(" ", "T") : `${rawLocal.replace(" ", "T")}+03:00`)
+            : new Date().toISOString();
         const bbImpact = sDto.differenceBodyBattery ?? a.differenceBodyBattery ?? null;
 
         await supabase.from("activities").upsert(
@@ -1898,7 +1970,7 @@ async function syncFromGarminForUser(
             activity_id: actId,
             activity_name: actName,
             activity_type: actType,
-            start_time_local: String(a.startTimeLocal || new Date().toISOString()).replace(" ", "T") + "+03:00",
+            start_time_local: startTimeIso,
             duration_seconds: durSec,
             distance_meters: Number((a.distance || 0).toFixed(2)),
             calories: calVal,
@@ -1919,14 +1991,16 @@ async function syncFromGarminForUser(
             time_series: { labels: tsLabels, hr: hrSeries, elevation_m: elevSeries, cadence: cadenceSeries, route },
             session_comparison: prevRow?.session_comparison || {
               water_ml: waterMl,
+              rehyd_ml: rehydMl,
+              cups,
               water_estimated_by_garmin: Boolean(rawWater),
               bb_impact: bbImpact,
-              verdict: `${actName} · Tahmini ter kaybı ${waterMl} ml (Telafi hedefi: ${Math.round(waterMl * 1.5)} ml)${bbImpact != null ? ` · Enerji Etkisi ${bbImpact}` : ""}`,
+              verdict: `${actName} · Tahmini ter kaybı ${waterMl} ml (Telafi hedefi: ${rehydMl} ml)${bbImpact != null ? ` · Enerji Etkisi ${bbImpact}` : ""}`,
             },
             ai_post_workout_analysis: prevRow?.ai_post_workout_analysis || {
               summary: `${actName} (${Math.round(durSec / 60)} dk, ort. ${a.averageHR ? Math.round(a.averageHR) : "--"} atım/dk).`,
               highlight: `Dayanıklılık etkisi ${a.aerobicTrainingEffect?.toFixed(1) ?? "-"} · Güç etkisi ${a.anaerobicTrainingEffect?.toFixed(1) ?? "-"} · Yük ${a.activityTrainingLoad?.toFixed(1) ?? "-"}.`,
-              next_step: `Ter kaybı (${waterMl} ml) için %150 telafi hedefi: ${Math.round(waterMl * 1.5)} ml su iç.`,
+              next_step: `Ter kaybı (${waterMl} ml) için %150 telafi hedefi: ${rehydMl} ml su iç.`,
             },
           },
           { onConflict: "user_id,activity_id" }
@@ -1955,6 +2029,32 @@ async function syncFromGarminForUser(
         .from("athlete_settings")
         .update({ weather_cache: mergedCache, updated_at: new Date().toISOString() })
         .eq("user_id", userId);
+    }
+
+    const hasAnyCoreData = onlyActs
+      ? acts !== null
+      : Boolean(
+          sleepArr ||
+            hrv ||
+            summary ||
+            dailyHr ||
+            (Array.isArray(acts) && acts.length > 0) ||
+            vo2 ||
+            enduranceRes ||
+            fitnessAge
+        );
+
+    if (!hasAnyCoreData) {
+      await supabase
+        .from("user_integrations")
+        .update({
+          connection_status: "ERROR",
+          last_error: "Garmin endpointlerinden yanıt alınamadı.",
+          last_tested_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("user_id", userId);
+      return { synced: false, base_url: base, reason: "Garmin endpointlerinden yanıt alınamadı." };
     }
 
     await supabase
@@ -2006,8 +2106,8 @@ async function analyzeAndNotifyWorkout(
     rehyd_ml: rehydMl,
     cups,
   };
-  if (prevSame) {
-    const hrDelta = (latest.avg_hr || 0) - (prevSame.avg_hr || 0);
+  if (prevSame && latest.avg_hr != null && prevSame.avg_hr != null) {
+    const hrDelta = Number(latest.avg_hr) - Number(prevSame.avg_hr);
     comparison = {
       ...comparison,
       prev_activity_name: prevSame.activity_name,
@@ -2056,7 +2156,7 @@ JSON döndür: {"summary":"1-2 cümle net özet","highlight":"En güçlü kazan�
       title: `🏃 ${firstName ? `${firstName}, Antrenman Raporun` : "Antrenman Raporun"}: ${latest.activity_name}`,
       body: `${aiWorkout.summary} ~${cups} bardak (${rehydMl} ml) su iç. ${aiWorkout.next_step}`,
       activity_id: Number(latest.activity_id),
-      report_date: String(latest.start_time_local || nowIso).slice(0, 10),
+      report_date: toIstanbulDateStr(latest.start_time_local || nowIso),
       payload: { tab: "workouts", activity_id: Number(latest.activity_id) },
     });
   }
@@ -2097,11 +2197,36 @@ async function runDailyAnalysisForUser(
   const patchData = garminSync.synced && garminSync.patch ? garminSync.patch : null;
   const hasRealTodayData = Boolean(todayRow || (patchData && (patchData.sleep_score != null || patchData.rhr != null || patchData.body_battery_max != null)));
 
+  const mergeTelemetryExtra = (oldEx: any, newEx: any) => {
+    if (!oldEx && !newEx) return undefined;
+    const out: Record<string, any> = { ...(oldEx || {}) };
+    for (const [k, v] of Object.entries(newEx || {})) {
+      if (v === null || v === undefined) continue;
+      if (Array.isArray(v) && v.length === 0 && Array.isArray(out[k]) && out[k].length > 0) continue;
+      if (typeof v === "object" && !Array.isArray(v) && out[k] && typeof out[k] === "object" && !Array.isArray(out[k])) {
+        const mergedObj: Record<string, any> = { ...out[k] };
+        for (const [sk, sv] of Object.entries(v as Record<string, any>)) {
+          if (sv !== null && sv !== undefined) mergedObj[sk] = sv;
+        }
+        out[k] = mergedObj;
+      } else {
+        out[k] = v;
+      }
+    }
+    return out;
+  };
+
+  const mergedTelemetry = mergeTelemetryExtra(todayRow?.raw_payload?.telemetry_extra, patchData?.raw_payload?.telemetry_extra);
   const bio = {
     user_id: userId,
     log_date: ist.dateStr,
     ...(todayRow || {}),
     ...(patchData || {}),
+    raw_payload: {
+      ...(todayRow?.raw_payload || {}),
+      ...(patchData?.raw_payload || {}),
+      ...(mergedTelemetry ? { telemetry_extra: mergedTelemetry } : {}),
+    },
   };
 
   if (bio.vo2_max == null || bio.endurance_score == null) {
@@ -2208,15 +2333,16 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
   let morningNotified = false;
   const hasSleepOrMorningData = Boolean(bio.sleep_score != null || bio.sleep_seconds != null || bio.rhr != null);
   if (shouldGenerateFullBrief && hasSleepOrMorningData) {
-    const { data: existingMorning } = await supabase
+    const { data: existingMorningRows } = await supabase
       .from("notifications")
-      .select("id")
+      .select("id, payload")
       .eq("user_id", userId)
       .eq("type", "MORNING_REPORT")
       .eq("report_date", ist.dateStr)
-      .limit(1);
+      .limit(10);
+    const existingMorning = (existingMorningRows || []).filter((n: any) => n?.payload?.source !== "ai_insights_engine");
 
-    if (!existingMorning || existingMorning.length === 0) {
+    if (existingMorning.length === 0) {
       const slpH = bio.sleep_seconds ? `${(Number(bio.sleep_seconds) / 3600).toFixed(1)} sa uyku` : `Uyku ${bio.sleep_score ?? "--"}/100`;
       await sendUserNotification(supabase, userId, {
         type: "MORNING_REPORT",
@@ -2449,7 +2575,7 @@ async function generateMonthlyCeoReportForUser(
       .from("activities")
       .select("*")
       .eq("user_id", userId)
-      .gte("start_time_local", `${cutoff60}T00:00:00Z`)
+      .gte("start_time_local", `${cutoff60}T00:00:00+03:00`)
       .order("start_time_local", { ascending: true }),
   ]);
 
@@ -2457,8 +2583,8 @@ async function generateMonthlyCeoReportForUser(
   const allActs = acts60 || [];
   const curBios = allBios.filter((b: any) => b.log_date >= cutoff30);
   const prevBios = allBios.filter((b: any) => b.log_date < cutoff30);
-  const curActs = allActs.filter((a: any) => String(a.start_time_local || "").slice(0, 10) >= cutoff30);
-  const prevActs = allActs.filter((a: any) => String(a.start_time_local || "").slice(0, 10) < cutoff30);
+  const curActs = allActs.filter((a: any) => a.start_time_local && toIstanbulDateStr(a.start_time_local) >= cutoff30);
+  const prevActs = allActs.filter((a: any) => a.start_time_local && toIstanbulDateStr(a.start_time_local) < cutoff30);
 
   const avgNum = (arr: any[], key: string, dec = 0) => {
     const vals = arr.map((x) => Number(x[key])).filter((n) => Number.isFinite(n) && n > 0);
@@ -2491,7 +2617,7 @@ async function generateMonthlyCeoReportForUser(
 
   const curKm = Number((curActs.reduce((s: number, a: any) => s + Number(a.distance_meters || 0), 0) / 1000).toFixed(1));
   const prevKm = Number((prevActs.reduce((s: number, a: any) => s + Number(a.distance_meters || 0), 0) / 1000).toFixed(1));
-  const activeDaysSet = new Set(curActs.map((a: any) => String(a.start_time_local || "").slice(0, 10)));
+  const activeDaysSet = new Set(curActs.map((a: any) => a.start_time_local ? toIstanbulDateStr(a.start_time_local) : "").filter(Boolean));
 
   const kpis = {
     days_recorded: curBios.length,
@@ -2523,7 +2649,8 @@ async function generateMonthlyCeoReportForUser(
   for (const b of curBios) bioByDate.set(b.log_date, b);
   const actsByDate = new Map<string, any[]>();
   for (const a of curActs) {
-    const d = String(a.start_time_local || "").slice(0, 10);
+    const d = a.start_time_local ? toIstanbulDateStr(a.start_time_local) : "";
+    if (!d) continue;
     if (!actsByDate.has(d)) actsByDate.set(d, []);
     actsByDate.get(d)!.push(a);
   }
@@ -2627,8 +2754,9 @@ JSON döndür (başka metin ekleme):
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", { headers: getCorsHeaders(req) });
   }
+  const reply = (payload: unknown, status = 200) => jsonResp(payload, status, req);
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -2652,39 +2780,25 @@ Deno.serve(async (req: Request) => {
     const ist = getIstanbulNow();
     const authUser = await getAuthenticatedUser(req, supabase);
 
-    if (action === "health" || action === "bootstrapOwnerAuth") {
-      const ownerId = await ensureOwnerUserId(supabase);
-      return jsonResp({
+    if (action === "health") {
+      return reply({
         ok: true,
         multi_tenant: true,
         timezone: "Europe/Istanbul",
         local_now: ist,
-        owner_id: ownerId,
-        has_owner_garmin_key: Boolean(Deno.env.get("GARMIN_API_KEY")),
-        has_gemini_key: Boolean(Deno.env.get("GEMINI_API_KEY")),
-        has_fcm_push: Boolean(Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON")),
       });
     }
 
     if (action === "authStatus") {
-      const ownerId = await ensureOwnerUserId(supabase);
-      const { data: ownerSettings } = await supabase
-        .from("athlete_settings")
-        .select("*")
-        .eq("user_id", ownerId)
-        .maybeSingle();
-      const { isCustom, expectedUser } = await resolveLegacyAppAuth(ownerSettings);
-      return jsonResp({
+      return reply({
         ok: true,
         multi_user: true,
-        is_custom: isCustom,
-        owner_username: expectedUser,
       });
     }
 
     if (action === "registerUser") {
       if (!PUBLIC_REGISTRATION_ENABLED) {
-        return jsonResp(
+        return reply(
           { ok: false, error: "Yeni hesap kayıtları geliştirme aşamasında geçici olarak kapalıdır." },
           403,
         );
@@ -2696,10 +2810,10 @@ Deno.serve(async (req: Request) => {
       const defaultCity = String(body.default_city || "İstanbul").trim() || "İstanbul";
 
       if (!email.includes("@") || email.length < 5) {
-        return jsonResp({ ok: false, error: "Geçerli bir e-posta adresi girin." }, 400);
+        return reply({ ok: false, error: "Geçerli bir e-posta adresi girin." }, 400);
       }
       if (password.length < 6) {
-        return jsonResp({ ok: false, error: "Şifre en az 6 karakter olmalıdır." }, 400);
+        return reply({ ok: false, error: "Şifre en az 6 karakter olmalıdır." }, 400);
       }
 
       const { data: created, error: createErr } = await supabase.auth.admin.createUser({
@@ -2712,7 +2826,7 @@ Deno.serve(async (req: Request) => {
         const msg = createErr?.message?.toLowerCase().includes("already")
           ? "Bu e-posta adresi zaten kayıtlı. Giriş Yap sekmesini kullanın."
           : createErr?.message || "Hesap oluşturulamadı.";
-        return jsonResp({ ok: false, error: msg }, 400);
+        return reply({ ok: false, error: msg }, 400);
       }
 
       const newUserId = created.user.id;
@@ -2731,13 +2845,13 @@ Deno.serve(async (req: Request) => {
         connection_status: "NOT_CONFIGURED",
       });
 
-      const authClient = getAuthAnonClient(serviceRoleKey);
+      const authClient = getAuthAnonClient();
       const { data: signData, error: signErr } = await authClient.auth.signInWithPassword({ email, password });
       if (signErr || !signData?.session) {
-        return jsonResp({ ok: false, error: signErr?.message || "Oturum başlatılamadı." }, 500);
+        return reply({ ok: false, error: signErr?.message || "Oturum başlatılamadı." }, 500);
       }
 
-      return jsonResp({
+      return reply({
         ok: true,
         authenticated: true,
         session: signData.session,
@@ -2746,48 +2860,31 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "loginUser" || action === "verifyAppLogin") {
-      const ownerId = await ensureOwnerUserId(supabase);
       const identifier = String(body.identifier || body.email || body.username || "").trim();
       const password = String(body.password || "");
       if (!identifier || !password) {
-        return jsonResp({ ok: false, error: "Kullanıcı adı/e-posta ve şifre gereklidir." }, 400);
+        return reply({ ok: false, error: "Kullanıcı adı/e-posta ve şifre gereklidir." }, 400);
       }
-
-      const { data: ownerSettings } = await supabase
-        .from("athlete_settings")
-        .select("*")
-        .eq("user_id", ownerId)
-        .maybeSingle();
-      const { expectedUser, expectedHash } = await resolveLegacyAppAuth(ownerSettings);
 
       let loginEmail = identifier.toLowerCase();
       if (!loginEmail.includes("@")) {
-        if (loginEmail === expectedUser.toLowerCase() || loginEmail === "ali") {
+        if (loginEmail === "ali") {
           loginEmail = OWNER_EMAIL;
         } else {
-          return jsonResp({ ok: false, error: "E-posta adresinizle giriş yapın (örn. ad@domain.com)." }, 401);
+          return reply({ ok: false, error: "E-posta adresinizle giriş yapın (örn. ad@domain.com)." }, 401);
         }
       }
 
-      const authClient = getAuthAnonClient(serviceRoleKey);
-      let signRes = await authClient.auth.signInWithPassword({ email: loginEmail, password });
-
-      // Migrate legacy app_auth password seamlessly into Supabase Auth on first owner login
-      if ((signRes.error || !signRes.data?.session) && loginEmail === OWNER_EMAIL) {
-        const legacyMatch = (await sha256Hex("gc_salt_2026:" + password)) === expectedHash;
-        if (legacyMatch) {
-          await supabase.auth.admin.updateUserById(ownerId, { password });
-          signRes = await authClient.auth.signInWithPassword({ email: loginEmail, password });
-        }
-      }
+      const authClient = getAuthAnonClient();
+      const signRes = await authClient.auth.signInWithPassword({ email: loginEmail, password });
 
       if (signRes.error || !signRes.data?.session) {
-        return jsonResp({ ok: false, authenticated: false, error: "E-posta/kullanıcı adı veya şifre hatalı." }, 401);
+        return reply({ ok: false, authenticated: false, error: "E-posta/kullanıcı adı veya şifre hatalı." }, 401);
       }
 
       const signedUser = signRes.data.user;
       const { settings } = await ensureUserSettingsAndIntegration(supabase, signedUser);
-      return jsonResp({
+      return reply({
         ok: true,
         authenticated: true,
         session: signRes.data.session,
@@ -2810,34 +2907,39 @@ Deno.serve(async (req: Request) => {
 
     if (!authUser) {
       if (!cronBatchActions.has(action)) {
-        return jsonResp({ ok: false, error: "Bu işlem için giriş yapmanız gerekiyor." }, 401);
+        return reply({ ok: false, error: "Bu işlem için giriş yapmanız gerekiyor." }, 401);
+      }
+      const cronAllowed = await verifyCronSecret(req, supabase);
+      if (!cronAllowed) {
+        return reply({ ok: false, error: "Yetkisiz cron çağrısı." }, 401);
       }
 
-      // Cron fan-out over all users
-      await ensureOwnerUserId(supabase);
+      // Cron fan-out over all users (force disabled on cron calls)
+      const cronForce = false;
       const { data: allSettings } = await supabase.from("athlete_settings").select("*").not("user_id", "is", null);
       const { data: allInts } = await supabase.from("user_integrations").select("*");
       const intMap = new Map<string, any>();
       for (const item of allInts || []) intMap.set(item.user_id, item);
 
-      const results: any[] = [];
+      let processed = 0;
+      let okCount = 0;
+      let errorCount = 0;
       for (const s of allSettings || []) {
         const uid = s.user_id;
         const integ = intMap.get(uid) || null;
+        processed++;
         try {
           if (action === "gunlukGarminAnalizi" || action === "dokumaniSessizGuncelle") {
-            const r = await runDailyAnalysisForUser(supabase, uid, s, integ, ist, {
+            await runDailyAnalysisForUser(supabase, uid, s, integ, ist, {
               isSilent: action === "dokumaniSessizGuncelle",
-              force,
+              force: cronForce,
               isCron: true,
             });
-            results.push({ user_id: uid, ...r });
+            okCount++;
           } else if (action === "yeniAntrenmanKontrol") {
             const { garminKey } = resolveGarminCredentials(integ);
-            let syncedCount = 0;
             if (garminKey) {
-              const gs = await syncFromGarminForUser(supabase, uid, ist.dateStr, s, integ, { onlyActivities: true });
-              syncedCount = gs.activities_synced || 0;
+              await syncFromGarminForUser(supabase, uid, ist.dateStr, s, integ, { onlyActivities: true });
             }
             const cutoff36h = new Date(Date.now() - 36 * 3600 * 1000).toISOString();
             const { data: unnotified } = await supabase
@@ -2857,25 +2959,42 @@ Deno.serve(async (req: Request) => {
               .limit(10);
 
             const { geminiKey } = resolveGarminCredentials(integ);
-            let notifiedCount = 0;
             for (const act of unnotified || []) {
-              await analyzeAndNotifyWorkout(supabase, uid, act, prevActs || [], geminiKey, true, s?.display_name);
-              notifiedCount++;
+              const claimIso = new Date().toISOString();
+              const { data: claimed } = await supabase
+                .from("activities")
+                .update({ post_workout_notified_at: claimIso })
+                .eq("user_id", uid)
+                .eq("activity_id", act.activity_id)
+                .is("post_workout_notified_at", null)
+                .select("activity_id");
+              if (!claimed || claimed.length === 0) continue;
+              try {
+                await analyzeAndNotifyWorkout(supabase, uid, act, prevActs || [], geminiKey, true, s?.display_name);
+              } catch (wErr) {
+                await supabase
+                  .from("activities")
+                  .update({ post_workout_notified_at: null })
+                  .eq("user_id", uid)
+                  .eq("activity_id", act.activity_id);
+                throw wErr;
+              }
             }
-            results.push({ user_id: uid, syncedCount, notifiedCount });
+            okCount++;
           } else if (action === "haftalikStratejiBulteni") {
             await generateWeeklyStrategyForUser(supabase, uid, s, integ, ist, true);
-            results.push({ user_id: uid, ok: true });
+            okCount++;
           } else if (action === "aylikCeoRaporu") {
             await generateMonthlyCeoReportForUser(supabase, uid, s, integ, ist, true);
-            results.push({ user_id: uid, ok: true });
+            okCount++;
           }
         } catch (err) {
-          results.push({ user_id: uid, error: String(err) });
+          errorCount++;
+          console.error("cron_batch err:", uid, err);
         }
       }
 
-      return jsonResp({ ok: true, cron_batch: true, action, processed: results.length, results });
+      return reply({ ok: true, cron_batch: true, action, processed, ok_count: okCount, error_count: errorCount });
     }
 
     // Authenticated single-user scope below
@@ -2884,7 +3003,7 @@ Deno.serve(async (req: Request) => {
     const { geminiKey } = resolveGarminCredentials(integration);
 
     if (action === "getIntegrationStatus") {
-      return jsonResp({
+      return reply({
         ok: true,
         garmin_api_base_url: integration?.garmin_api_base_url || DEFAULT_GARMIN_BASE,
         has_garmin_key: Boolean(integration?.garmin_api_key || (integration?.use_owner_default && Deno.env.get("GARMIN_API_KEY"))),
@@ -2901,28 +3020,29 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "saveGarminIntegration" || action === "testGarminConnection") {
-      const baseInput = String(body.garmin_api_base_url ?? integration?.garmin_api_base_url ?? DEFAULT_GARMIN_BASE).trim().replace(/\/$/, "") || DEFAULT_GARMIN_BASE;
+      const rawBaseInput = String(body.garmin_api_base_url ?? integration?.garmin_api_base_url ?? DEFAULT_GARMIN_BASE).trim().replace(/\/$/, "") || DEFAULT_GARMIN_BASE;
+      if (!isAllowedGarminBaseUrl(rawBaseInput)) {
+        return reply({ ok: false, error: "Geçersiz Garmin API adresi. Yalnızca resmi https://*.garmin.com adresleri kabul edilir." }, 400);
+      }
       const newGarminKey = body.garmin_api_key != null ? String(body.garmin_api_key).trim() : undefined;
       const newGeminiKey = body.gemini_api_key != null ? String(body.gemini_api_key).trim() : undefined;
 
-      const upsertPayload: Record<string, any> = {
-        user_id: userId,
-        garmin_api_base_url: baseInput,
-        updated_at: new Date().toISOString(),
+      const candidateInt = {
+        ...integration,
+        garmin_api_base_url: rawBaseInput,
+        ...(newGarminKey !== undefined && newGarminKey.length > 0 ? { garmin_api_key: newGarminKey } : {}),
+        ...(newGeminiKey !== undefined ? { gemini_api_key: newGeminiKey.length > 0 ? newGeminiKey : null } : {}),
       };
-      if (newGarminKey !== undefined && newGarminKey.length > 0) upsertPayload.garmin_api_key = newGarminKey;
-      if (newGeminiKey !== undefined) upsertPayload.gemini_api_key = newGeminiKey.length > 0 ? newGeminiKey : null;
-
-      await supabase.from("user_integrations").upsert(upsertPayload, { onConflict: "user_id" });
-      const { data: freshInt } = await supabase.from("user_integrations").select("*").eq("user_id", userId).single();
-      const creds = resolveGarminCredentials(freshInt);
+      const creds = resolveGarminCredentials(candidateInt);
 
       if (!creds.garminKey) {
-        await supabase
-          .from("user_integrations")
-          .update({ connection_status: "NOT_CONFIGURED", last_error: "Garmin API Anahtarı girilmedi." })
-          .eq("user_id", userId);
-        return jsonResp({ ok: false, error: "Lütfen geçerli bir Garmin API Anahtarı girin." }, 400);
+        if (integration) {
+          await supabase
+            .from("user_integrations")
+            .update({ connection_status: "NOT_CONFIGURED", last_error: "Garmin API Anahtarı girilmedi." })
+            .eq("user_id", userId);
+        }
+        return reply({ ok: false, error: "Lütfen geçerli bir Garmin API Anahtarı girin." }, 400);
       }
 
       try {
@@ -2936,25 +3056,36 @@ Deno.serve(async (req: Request) => {
           throw new Error(`Garmin API HTTP ${testRes.status}: ${errTxt}`);
         }
 
-        await supabase
+        const upsertPayload: Record<string, any> = {
+          user_id: userId,
+          garmin_api_base_url: creds.base,
+          connection_status: "CONNECTED",
+          last_error: null,
+          last_tested_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+        if (newGarminKey !== undefined && newGarminKey.length > 0) upsertPayload.garmin_api_key = newGarminKey;
+        if (newGeminiKey !== undefined) upsertPayload.gemini_api_key = newGeminiKey.length > 0 ? newGeminiKey : null;
+
+        const { data: savedInt, error: intErr } = await supabase
           .from("user_integrations")
-          .update({
-            connection_status: "CONNECTED",
-            last_error: null,
-            last_tested_at: new Date().toISOString(),
-          })
-          .eq("user_id", userId);
+          .upsert(upsertPayload, { onConflict: "user_id" })
+          .select("*")
+          .single();
+        if (intErr) {
+          return reply({ ok: false, error: intErr.message }, 500);
+        }
 
         let syncResult = null;
         if (body.sync_now !== false) {
-          syncResult = await runDailyAnalysisForUser(supabase, userId, settings, freshInt, ist, {
+          syncResult = await runDailyAnalysisForUser(supabase, userId, settings, savedInt || candidateInt, ist, {
             isSilent: false,
             force: true,
             isCron: false,
           });
         }
 
-        return jsonResp({
+        return reply({
           ok: true,
           connection_status: "CONNECTED",
           garmin_api_base_url: creds.base,
@@ -2963,15 +3094,17 @@ Deno.serve(async (req: Request) => {
         });
       } catch (err) {
         const msg = String(err);
-        await supabase
-          .from("user_integrations")
-          .update({
-            connection_status: "ERROR",
-            last_error: msg,
-            last_tested_at: new Date().toISOString(),
-          })
-          .eq("user_id", userId);
-        return jsonResp({ ok: false, connection_status: "ERROR", error: msg }, 400);
+        if (integration) {
+          await supabase
+            .from("user_integrations")
+            .update({
+              connection_status: "ERROR",
+              last_error: msg,
+              last_tested_at: new Date().toISOString(),
+            })
+            .eq("user_id", userId);
+        }
+        return reply({ ok: false, connection_status: "ERROR", error: msg }, 400);
       }
     }
 
@@ -2981,24 +3114,19 @@ Deno.serve(async (req: Request) => {
       const currentPassword = String(body.current_password || "");
 
       if (newPassword && newPassword.length < 6) {
-        return jsonResp({ ok: false, error: "Yeni şifre en az 6 karakter olmalıdır." }, 400);
+        return reply({ ok: false, error: "Yeni şifre en az 6 karakter olmalıdır." }, 400);
       }
       if (newPassword) {
-        const authClient = getAuthAnonClient(serviceRoleKey);
+        const authClient = getAuthAnonClient();
         const checkSign = await authClient.auth.signInWithPassword({ email: authUser.email!, password: currentPassword });
-        let verified = Boolean(checkSign.data?.session);
-        if (!verified && String(authUser.email || "").toLowerCase() === OWNER_EMAIL) {
-          const { expectedHash } = await resolveLegacyAppAuth(settings);
-          verified = (await sha256Hex("gc_salt_2026:" + currentPassword)) === expectedHash;
-        }
-        if (!verified) {
-          return jsonResp({ ok: false, error: "Mevcut şifreniz doğrulanamadı." }, 401);
+        if (!checkSign.data?.session) {
+          return reply({ ok: false, error: "Mevcut şifreniz doğrulanamadı." }, 401);
         }
         const { error: updAuthErr } = await supabase.auth.admin.updateUserById(userId, {
           password: newPassword,
           user_metadata: { ...(authUser.user_metadata || {}), ...(displayName ? { display_name: displayName } : {}) },
         });
-        if (updAuthErr) return jsonResp({ ok: false, error: updAuthErr.message }, 500);
+        if (updAuthErr) return reply({ ok: false, error: updAuthErr.message }, 500);
       }
       if (displayName) {
         await supabase
@@ -3009,7 +3137,7 @@ Deno.serve(async (req: Request) => {
 
       let freshSession = null;
       if (newPassword) {
-        const authClient = getAuthAnonClient(serviceRoleKey);
+        const authClient = getAuthAnonClient();
         const reSign = await authClient.auth.signInWithPassword({ email: authUser.email!, password: newPassword });
         freshSession = reSign.data?.session || null;
       }
@@ -3021,14 +3149,14 @@ Deno.serve(async (req: Request) => {
         details: { display_name: displayName, updated_at: new Date().toISOString() },
       });
 
-      return jsonResp({ ok: true, display_name: displayName, session: freshSession });
+      return reply({ ok: true, display_name: displayName, session: freshSession });
     }
 
     if (action === "registerPushToken") {
       const fcmToken = String(body.fcm_token || "").trim();
       const platform = ["android", "ios", "web"].includes(String(body.platform)) ? String(body.platform) : "android";
       const deviceName = String(body.device_name || "").trim() || null;
-      if (!fcmToken) return jsonResp({ ok: false, error: "FCM token boş olamaz." }, 400);
+      if (!fcmToken) return reply({ ok: false, error: "FCM token boş olamaz." }, 400);
 
       await supabase.from("user_push_tokens").upsert(
         {
@@ -3041,7 +3169,7 @@ Deno.serve(async (req: Request) => {
         },
         { onConflict: "user_id,fcm_token" }
       );
-      return jsonResp({ ok: true });
+      return reply({ ok: true });
     }
 
     if (action === "markNotificationsRead") {
@@ -3059,7 +3187,7 @@ Deno.serve(async (req: Request) => {
           .eq("user_id", userId)
           .is("read_at", null);
       }
-      return jsonResp({ ok: true });
+      return reply({ ok: true });
     }
 
     if (action === "updateLiveLocation") {
@@ -3082,7 +3210,7 @@ Deno.serve(async (req: Request) => {
         .eq("user_id", userId)
         .eq("log_date", ist.dateStr);
       await supabase.from("sync_logs").insert({ user_id: userId, job_type: "LIVE_LOCATION_UPDATE", status: "OK", details: { loc } });
-      return jsonResp({ ok: true, loc, eveningWeather });
+      return reply({ ok: true, loc, eveningWeather });
     }
 
     if (action === "update_settings") {
@@ -3108,7 +3236,8 @@ Deno.serve(async (req: Request) => {
       for (const k of allowedFields) {
         if (k in body) patch[k] = body[k] === "" ? null : body[k];
       }
-      await supabase.from("athlete_settings").update(patch).eq("user_id", userId);
+      const { error: setUpdErr } = await supabase.from("athlete_settings").update(patch).eq("user_id", userId);
+      if (setUpdErr) return reply({ ok: false, error: setUpdErr.message }, 400);
       const { data: updatedSettings } = await supabase.from("athlete_settings").select("*").eq("user_id", userId).single();
       const loc = await aktifKonumuBelirle(supabase, userId, updatedSettings, {
         liveLat: body.live_lat != null ? Number(body.live_lat) : undefined,
@@ -3124,7 +3253,7 @@ Deno.serve(async (req: Request) => {
         .eq("user_id", userId)
         .eq("log_date", ist.dateStr);
       await supabase.from("sync_logs").insert({ user_id: userId, job_type: "SETTINGS_UPDATE", status: "OK", details: { loc, eveningWeather } });
-      return jsonResp({ ok: true, loc, eveningWeather });
+      return reply({ ok: true, loc, eveningWeather });
     }
 
     if (action === "havaVeKonumGuncelle") {
@@ -3147,12 +3276,12 @@ Deno.serve(async (req: Request) => {
         status: "OK",
         details: { city: loc.active_city, dial: eveningWeather.dial_level, aqi: eveningWeather.aqi_max },
       });
-      return jsonResp({ ok: true, loc, eveningWeather, forecast7d });
+      return reply({ ok: true, loc, eveningWeather, forecast7d });
     }
 
     if (action === "askCoach") {
       const question = String(body.question || "").trim();
-      if (!question) return jsonResp({ ok: false, error: "Soru boş olamaz." }, 400);
+      if (!question) return reply({ ok: false, error: "Soru boş olamaz." }, 400);
 
       const [{ data: recentBios }, { data: recentActs }] = await Promise.all([
         supabase.from("daily_biometrics").select("*").eq("user_id", userId).order("log_date", { ascending: false }).limit(14),
@@ -3217,7 +3346,10 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
 
       const validRot = ["chest_arms", "shoulders_back", "core_legs"].includes(aiAnswer?.suggested_rotation) ? aiAnswer.suggested_rotation : null;
       const ansText = aiAnswer?.answer || aiAnswer?.yanit || aiAnswer?.response;
-      const reply = ansText
+      if (!ansText && geminiErrors.length) {
+        console.warn("askCoach gemini fallback:", geminiErrors.join(" | "));
+      }
+      const coachReply = ansText
         ? {
             answer: ansText,
             action_items: Array.isArray(aiAnswer.action_items) ? aiAnswer.action_items : items,
@@ -3231,16 +3363,21 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
             suggested_rotation: deepContext.recommended_rotation.id,
             model_used: "LOCAL_DETERMINISTIC",
             source: "LOCAL_DETERMINISTIC",
-            debug_gemini: geminiErrors,
           };
 
-      const nextHistory = [...prevHistory, { q: question, a: reply.answer, at: new Date().toISOString() }].slice(-6);
+      const { data: freshCoachSet } = await supabase
+        .from("athlete_settings")
+        .select("weather_cache")
+        .eq("user_id", userId)
+        .maybeSingle();
+      const baseCache = freshCoachSet?.weather_cache || settings?.weather_cache || {};
+      const nextHistory = [...(Array.isArray(baseCache.coach_history) ? baseCache.coach_history.slice(-3) : prevHistory), { q: question, a: coachReply.answer, at: new Date().toISOString() }].slice(-6);
       await supabase
         .from("athlete_settings")
-        .update({ weather_cache: { ...(settings?.weather_cache || {}), coach_history: nextHistory }, updated_at: new Date().toISOString() })
+        .update({ weather_cache: { ...baseCache, coach_history: nextHistory }, updated_at: new Date().toISOString() })
         .eq("user_id", userId);
 
-      return jsonResp({ ok: true, reply });
+      return reply({ ok: true, reply: coachReply });
     }
 
     if (action === "upsertBiometric") {
@@ -3270,18 +3407,19 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       };
       bioRow.red_flags = detectRedFlags(bioRow, settings);
 
-      await supabase.from("daily_biometrics").upsert(bioRow, { onConflict: "user_id,log_date" });
+      const { error: bioUpdErr } = await supabase.from("daily_biometrics").upsert(bioRow, { onConflict: "user_id,log_date" });
+      if (bioUpdErr) return reply({ ok: false, error: bioUpdErr.message }, 400);
       await supabase.from("sync_logs").insert({ user_id: userId, job_type: "MANUAL_BIOMETRIC", status: "OK", details: { logDate, readiness } });
-      return jsonResp({ ok: true, bio: bioRow });
+      return reply({ ok: true, bio: bioRow });
     }
 
     if (action === "logWorkout") {
       const mode = body.activity_type === "walking" || body.activity_type === "running" ? body.activity_type : "strength_training";
       const weightKg = Number(body.weight_kg ?? 6);
-      const sets = Number(body.sets ?? 4);
-      const reps = Number(body.reps ?? 15);
-      const durationMin = Number(body.duration_min ?? (mode === "strength_training" ? 42 : 55));
-      const distanceKm = Number(body.distance_km ?? (mode === "strength_training" ? 0 : 5.5));
+      const sets = Math.max(1, Number(body.sets ?? 4) || 4);
+      const reps = Math.max(1, Number(body.reps ?? 15) || 15);
+      const durationMin = Math.max(1, Number(body.duration_min ?? (mode === "strength_training" ? 42 : 55)) || (mode === "strength_training" ? 42 : 55));
+      const distanceKm = Math.max(0, Number(body.distance_km ?? (mode === "strength_training" ? 0 : 5.5)) || 0);
       const avgHr = Number(body.avg_hr ?? (mode === "strength_training" ? 109 : 116));
       const maxHr = Number(body.max_hr ?? (mode === "strength_training" ? 135 : 132));
       const activityId = Date.now();
@@ -3302,6 +3440,8 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       const muscleHeatmap = buildMuscleHeatmapFromActivity(body.activity_name || "Dambıl Kuvvet", mode, exerciseSets, distanceKm * 1000, mode === "strength_training" ? 0 : 48);
       const calEst = Math.round(durationMin * (mode === "strength_training" ? 6.4 : 7.2));
       const waterMl = Math.max(150, Math.round(durationMin * 6.5 + calEst * 0.45));
+      const rehydMl = Math.max(200, Math.round((waterMl * 1.5) / 50) * 50);
+      const cups = Math.max(1, Math.round((rehydMl / 250) * 2) / 2);
       const hrZones =
         mode === "strength_training"
           ? [
@@ -3361,9 +3501,11 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         },
         session_comparison: {
           water_ml: waterMl,
+          rehyd_ml: rehydMl,
+          cups,
           verdict: mode === "strength_training"
-            ? `Toplam ${totalVol} kg dambıl hacmi kaydedildi (${weightKg} kg · ${sets}x${reps}) · Ter kaybı ${waterMl} ml.`
-            : `${distanceKm} km mesafe ort. ${avgHr} atım/dk ile tamamlandı · Ter kaybı ${waterMl} ml.`,
+            ? `Toplam ${totalVol} kg dambıl hacmi kaydedildi (${weightKg} kg · ${sets}x${reps}) · Ter kaybı ${waterMl} ml (Telafi: ${rehydMl} ml).`
+            : `${distanceKm} km mesafe ort. ${avgHr} atım/dk ile tamamlandı · Ter kaybı ${waterMl} ml (Telafi: ${rehydMl} ml).`,
         },
         ai_post_workout_analysis: {
           summary: `${actName} kaydedildi (${durationMin} dk, ort. ${avgHr} atım/dk).`,
@@ -3373,9 +3515,10 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         post_workout_notified_at: new Date().toISOString(),
       };
 
-      await supabase.from("activities").insert(newAct);
+      const { error: actInsErr } = await supabase.from("activities").insert(newAct);
+      if (actInsErr) return reply({ ok: false, error: actInsErr.message }, 400);
       await supabase.from("sync_logs").insert({ user_id: userId, job_type: "LOG_WORKOUT", status: "OK", details: { activity_id: activityId, activity_name: actName } });
-      return jsonResp({ ok: true, activity: newAct });
+      return reply({ ok: true, activity: newAct });
     }
 
     if (action === "gunlukGarminAnalizi" || action === "dokumaniSessizGuncelle") {
@@ -3384,17 +3527,17 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         force,
         isCron: false,
       });
-      return jsonResp({ ok: true, ...res });
+      return reply({ ok: true, ...res });
     }
 
     if (action === "haftalikStratejiBulteni") {
       const strategy = await generateWeeklyStrategyForUser(supabase, userId, settings, integration, ist, Boolean(body.notify));
-      return jsonResp({ ok: true, strategy });
+      return reply({ ok: true, strategy });
     }
 
     if (action === "aylikCeoRaporu") {
       const report = await generateMonthlyCeoReportForUser(supabase, userId, settings, integration, ist, body.notify !== false);
-      return jsonResp({ ok: true, report });
+      return reply({ ok: true, report });
     }
 
     if (action === "yeniAntrenmanKontrol" || action === "sonAntrenmaniManuelAnalizEt") {
@@ -3411,12 +3554,25 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         .limit(8);
 
       if (!latestActs || latestActs.length === 0) {
-        return jsonResp({ ok: true, message: "Analiz edilecek aktivite bulunamadı." });
+        return reply({ ok: true, message: "Analiz edilecek aktivite bulunamadı." });
       }
 
-      const targetAct = body.activity_id
-        ? latestActs.find((a: any) => Number(a.activity_id) === Number(body.activity_id)) || latestActs[0]
-        : latestActs[0];
+      let targetAct = latestActs[0];
+      if (body.activity_id) {
+        const reqActId = Number(body.activity_id);
+        const foundInLatest = latestActs.find((a: any) => Number(a.activity_id) === reqActId);
+        if (foundInLatest) {
+          targetAct = foundInLatest;
+        } else if (Number.isFinite(reqActId)) {
+          const { data: exactAct } = await supabase
+            .from("activities")
+            .select("*")
+            .eq("user_id", userId)
+            .eq("activity_id", reqActId)
+            .maybeSingle();
+          if (exactAct) targetAct = exactAct;
+        }
+      }
 
       const shouldNotify = action === "yeniAntrenmanKontrol"
         ? (!targetAct.post_workout_notified_at || Boolean(body.notify))
@@ -3431,7 +3587,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         details: { activity_id: targetAct.activity_id, activity_name: targetAct.activity_name, notified: Boolean(res.notification) },
       });
 
-      return jsonResp({
+      return reply({
         ok: true,
         activity_id: targetAct.activity_id,
         comparison: res.comparison,
@@ -3440,8 +3596,9 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       });
     }
 
-    return jsonResp({ ok: false, error: `Bilinmeyen action: ${action}` }, 400);
+    return reply({ ok: false, error: `Bilinmeyen action: ${action}` }, 400);
   } catch (err) {
-    return jsonResp({ ok: false, error: String(err) }, 500);
+    console.error("garmin-coach-engine err:", err);
+    return reply({ ok: false, error: "Sunucu hatası oluştu." }, 500);
   }
 });

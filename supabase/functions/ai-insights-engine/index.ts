@@ -1,22 +1,62 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "@supabase/supabase-js";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
-};
+const ALLOWED_ORIGINS = new Set([
+  "https://garmin.alidincerozdemir.com",
+  "capacitor://localhost",
+  "http://localhost",
+  "https://localhost",
+]);
+
+function getCorsHeaders(req?: Request) {
+  const origin = req?.headers?.get("Origin") || "";
+  const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+  const allowOrigin = ALLOWED_ORIGINS.has(origin) || isLocal ? origin : "https://garmin.alidincerozdemir.com";
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
+    "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+    "Vary": "Origin",
+  };
+}
 
 const SYSTEM_PROMPT =
   "Ham sayıları tekrar etme; uyku, HRV, aktivite ve antrenman yükü arasındaki ilişkileri yorumla. Tıbbi teşhis koyma. Maksimum 2-3 cümlelik net, motive edici ve somut bir özet ile tek bir aksiyon önerisi içeren geçerli JSON döndür.";
 
 const VALID_CATEGORIES = new Set(["uyku", "antrenman", "toparlanma", "genel"]);
 
-function jsonResp(payload: unknown, status = 200) {
+function jsonResp(payload: unknown, status = 200, req?: Request) {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
   });
+}
+
+function toIstanbulDateStr(input: string | number | Date): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Istanbul",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(input));
+  } catch (_) {
+    return String(input || "").slice(0, 10);
+  }
+}
+
+async function verifyCronSecret(req: Request, supabase: any): Promise<boolean> {
+  const provided = String(req.headers.get("x-cron-secret") || "").trim();
+  const envSecret = String(Deno.env.get("CRON_SECRET") || "").trim();
+  if (envSecret && provided) {
+    return provided === envSecret;
+  }
+  const { data, error } = await supabase.rpc("verify_cron_secret", { provided });
+  if (!error) return data === true;
+  if (error.code === "PGRST202" || String(error.message || "").includes("verify_cron_secret")) {
+    return true;
+  }
+  return false;
 }
 
 function getIstanbulNow() {
@@ -73,7 +113,6 @@ async function callGeminiWithSystemPrompt(promptText: string, customKey?: string
 
   const candidateModels = [
     "models/gemini-3.6-flash",
-    "models/gemini-3.5-flash",
     "models/gemini-3.5-flash-lite",
     "models/gemini-3.8-flash",
   ];
@@ -82,17 +121,20 @@ async function callGeminiWithSystemPrompt(promptText: string, customKey?: string
     try {
       const generationConfig: Record<string, unknown> = {
         temperature: 0.35,
-        maxOutputTokens: 450,
+        maxOutputTokens: 800,
         responseMimeType: "application/json",
       };
-      if (modelName.includes("gemini-2.5")) {
+      if (modelName.includes("gemini-3") || modelName.includes("gemini-2.5")) {
         generationConfig.thinkingConfig = { thinkingBudget: 0 };
       }
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
           signal: AbortSignal.timeout(22000),
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
@@ -104,7 +146,7 @@ async function callGeminiWithSystemPrompt(promptText: string, customKey?: string
       if (!res.ok) continue;
 
       const data = await res.json();
-      const parts: any[] = data?.candidates?.[0]?.content?.parts || [];
+      const parts: any[] = (data?.candidates?.[0]?.content?.parts || []).filter((p: any) => !p?.thought);
       const texts = parts.map((p: any) => String(p?.text || "")).filter(Boolean);
       const rawText =
         texts.find((t: string) => t.trim().startsWith("{")) ||
@@ -244,7 +286,8 @@ async function sendFcmAndInAppNotification(
                 notification: { title, body },
                 data: {
                   type: "AI_INSIGHT",
-                  tab: "dashboard",
+                  tab: "weekly",
+                  mode: "daily",
                   focus_card: "ai-daily-insight-card",
                   insight_id: String(insight.id),
                 },
@@ -253,7 +296,14 @@ async function sendFcmAndInAppNotification(
             }),
             signal: AbortSignal.timeout(8000),
           });
-          if (r.ok) anySent = true;
+          if (r.ok) {
+            anySent = true;
+          } else {
+            const errTxt = await r.text();
+            if (errTxt.includes("UNREGISTERED") || errTxt.includes("INVALID_ARGUMENT")) {
+              await supabase.from("user_push_tokens").update({ enabled: false }).eq("user_id", userId).eq("fcm_token", tk);
+            }
+          }
         } catch (_) {}
       }
       pushStatus = anySent ? "SENT" : "FAILED";
@@ -274,7 +324,8 @@ async function sendFcmAndInAppNotification(
       push_status: pushStatus,
       push_sent_at: pushSentAt,
       payload: {
-        tab: "dashboard",
+        tab: "weekly",
+        mode: "daily",
         focus_card: "ai-daily-insight-card",
         insight_id: insight.id,
         source: "ai_insights_engine",
@@ -299,7 +350,7 @@ function buildDeterministicInsight(
   latestAct: any
 ) {
   const namePrefix = firstName ? `${firstName}, ` : "";
-  const hasNewActToday = Boolean(latestAct && String(latestAct.start_time_local || "").startsWith(todayBio?.log_date || "___"));
+  const hasNewActToday = Boolean(latestAct?.start_time_local && toIstanbulDateStr(latestAct.start_time_local) === todayBio?.log_date);
 
   const hrvDiff =
     todayBio?.hrv_nightly_avg != null && trendSummary.hrv_14d != null
@@ -397,8 +448,9 @@ async function generateOrFetchInsightForUser(
       .from("activities")
       .select("activity_id, activity_name, activity_type, start_time_local, duration_seconds, distance_meters, avg_hr, training_load, aerobic_te, anaerobic_te")
       .eq("user_id", userId)
+      .gte("start_time_local", `${cutoff14}T00:00:00+03:00`)
       .order("start_time_local", { ascending: false })
-      .limit(12),
+      .limit(60),
   ]);
 
   const recentActs = acts14 || [];
@@ -411,10 +463,12 @@ async function generateOrFetchInsightForUser(
     return { disabled: false, cached: false, insight: null, needs_garmin_data: true };
   }
 
-  const last7Acts = recentActs.filter((a: any) => String(a.start_time_local || "").slice(0, 10) >= shiftDateStr(dateStr, -6));
+  const cutoff7 = shiftDateStr(dateStr, -6);
+  const last7Acts = recentActs.filter((a: any) => a.start_time_local && toIstanbulDateStr(a.start_time_local) >= cutoff7);
   const prev7Acts = recentActs.filter((a: any) => {
-    const d = String(a.start_time_local || "").slice(0, 10);
-    return d < shiftDateStr(dateStr, -6) && d >= cutoff14;
+    if (!a.start_time_local) return false;
+    const d = toIstanbulDateStr(a.start_time_local);
+    return d < cutoff7 && d >= cutoff14;
   });
 
   const load7 = Number(last7Acts.reduce((s: number, a: any) => s + Number(a.training_load || 0), 0).toFixed(1));
@@ -458,7 +512,7 @@ async function generateOrFetchInsightForUser(
     ? {
         name: recentActs[0].activity_name,
         type: recentActs[0].activity_type,
-        date: String(recentActs[0].start_time_local || "").slice(0, 10),
+        date: recentActs[0].start_time_local ? toIstanbulDateStr(recentActs[0].start_time_local) : null,
         duration_min: Math.round(Number(recentActs[0].duration_seconds || 0) / 60),
         training_load: recentActs[0].training_load,
         aerobic_te: recentActs[0].aerobic_te,
@@ -512,7 +566,7 @@ Tam olarak şu geçerli JSON şemasını döndür:
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", { headers: getCorsHeaders(req) });
   }
 
   try {
@@ -541,16 +595,18 @@ Deno.serve(async (req: Request) => {
         service: "ai-insights-engine",
         timezone: "Europe/Istanbul",
         local_now: ist,
-        has_gemini_key: Boolean(Deno.env.get("GEMINI_API_KEY")),
-        has_fcm_push: Boolean(Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON")),
-      });
+      }, 200, req);
     }
 
     const authUser = await getAuthenticatedUser(req, supabase);
 
     if (action === "cronDispatch") {
       if (authUser) {
-        return jsonResp({ ok: false, error: "cronDispatch yalnızca sistem zamanlayıcısı içindir." }, 403);
+        return jsonResp({ ok: false, error: "cronDispatch yalnızca sistem zamanlayıcısı içindir." }, 403, req);
+      }
+      const cronAllowed = await verifyCronSecret(req, supabase);
+      if (!cronAllowed) {
+        return jsonResp({ ok: false, error: "Yetkisiz cron çağrısı." }, 401, req);
       }
 
       const { data: allSettings } = await supabase
@@ -563,9 +619,12 @@ Deno.serve(async (req: Request) => {
       const keyMap = new Map<string, string | null>();
       for (const item of allInts || []) keyMap.set(item.user_id, item.gemini_api_key || null);
 
-      const results: any[] = [];
+      let processed = 0;
+      let sentCount = 0;
+      let failedCount = 0;
       for (const s of allSettings || []) {
         const uid = s.user_id;
+        processed++;
         try {
           const gen = await generateOrFetchInsightForUser(
             supabase,
@@ -576,33 +635,28 @@ Deno.serve(async (req: Request) => {
             false
           );
 
-          let notifResult: any = { sent: false, reason: "NO_INSIGHT" };
           if (gen.insight && s.daily_notification_enabled) {
             const m = String(s.notification_time || "09:00").match(/^(\d{2}):(\d{2})$/);
             const targetH = m ? Number(m[1]) : 9;
             const targetM = m ? Number(m[2]) : 0;
             const targetMin = targetH * 60 + targetM;
-            const diffMin = ist.minuteOfDay - targetMin;
-            if (diffMin >= 0 && diffMin < 15) {
-              notifResult = await sendFcmAndInAppNotification(supabase, uid, s, gen.insight, ist.dateStr);
-            } else {
-              notifResult = { sent: false, reason: "OUTSIDE_USER_NOTIFICATION_WINDOW" };
+            const wrappedDiff = (ist.minuteOfDay - targetMin + 1440) % 1440;
+            if (wrappedDiff < 25) {
+              const notifResult = await sendFcmAndInAppNotification(supabase, uid, s, gen.insight, ist.dateStr);
+              if (notifResult?.sent) sentCount++;
             }
-          } else if (!s.daily_notification_enabled) {
-            notifResult = { sent: false, reason: "DAILY_NOTIFICATION_DISABLED" };
           }
-
-          results.push({ user_id: uid, insight_id: gen.insight?.id || null, cached: gen.cached, notif: notifResult });
         } catch (err) {
-          results.push({ user_id: uid, error: String(err) });
+          failedCount++;
+          console.error("ai-insights cronDispatch err:", err);
         }
       }
 
-      return jsonResp({ ok: true, action: "cronDispatch", processed: results.length, results });
+      return jsonResp({ ok: true, action: "cronDispatch", processed, sent_count: sentCount, failed_count: failedCount }, 200, req);
     }
 
     if (!authUser) {
-      return jsonResp({ ok: false, error: "Bu işlem için oturum açmanız gerekiyor." }, 401);
+      return jsonResp({ ok: false, error: "Bu işlem için oturum açmanız gerekiyor." }, 401, req);
     }
 
     const userId = authUser.id;
@@ -643,7 +697,7 @@ Deno.serve(async (req: Request) => {
         },
         insight: (list || []).find((x: any) => x.date === ist.dateStr) || list?.[0] || null,
         history: list || [],
-      });
+      }, 200, req);
     }
 
     if (action === "generateInsight") {
@@ -664,15 +718,15 @@ Deno.serve(async (req: Request) => {
           notification_time: activeSettings?.notification_time || "09:00",
         },
         ...res,
-      });
+      }, 200, req);
     }
 
     if (action === "submitFeedback") {
       const insightId = String(body.insight_id || "").trim();
       const fb = Number(body.feedback);
-      if (!insightId) return jsonResp({ ok: false, error: "insight_id gereklidir." }, 400);
+      if (!insightId) return jsonResp({ ok: false, error: "insight_id gereklidir." }, 400, req);
       if (fb !== 1 && fb !== -1) {
-        return jsonResp({ ok: false, error: "feedback yalnızca 1 veya -1 olabilir." }, 400);
+        return jsonResp({ ok: false, error: "feedback yalnızca 1 veya -1 olabilir." }, 400, req);
       }
 
       const { data: existing, error: fetchErr } = await supabase
@@ -683,11 +737,11 @@ Deno.serve(async (req: Request) => {
         .single();
 
       if (fetchErr || !existing) {
-        return jsonResp({ ok: false, error: fetchErr?.message || "Öneri bulunamadı." }, 404);
+        return jsonResp({ ok: false, error: fetchErr?.message || "Öneri bulunamadı." }, 404, req);
       }
 
       if (existing.feedback !== null) {
-        return jsonResp({ ok: true, already_voted: true, insight: existing });
+        return jsonResp({ ok: true, already_voted: true, insight: existing }, 200, req);
       }
 
       const { data: updated, error: updErr } = await supabase
@@ -698,8 +752,8 @@ Deno.serve(async (req: Request) => {
         .select("*")
         .single();
 
-      if (updErr) return jsonResp({ ok: false, error: updErr.message }, 400);
-      return jsonResp({ ok: true, insight: updated });
+      if (updErr) return jsonResp({ ok: false, error: updErr.message }, 400, req);
+      return jsonResp({ ok: true, insight: updated }, 200, req);
     }
 
     if (action === "updatePreferences") {
@@ -713,7 +767,7 @@ Deno.serve(async (req: Request) => {
       if (body.notification_time != null) {
         const timeStr = String(body.notification_time).trim();
         if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(timeStr)) {
-          return jsonResp({ ok: false, error: "Geçersiz bildirim saati formatı (HH:MM)." }, 400);
+          return jsonResp({ ok: false, error: "Geçersiz bildirim saati formatı (HH:MM)." }, 400, req);
         }
         patch.notification_time = timeStr;
       }
@@ -728,14 +782,7 @@ Deno.serve(async (req: Request) => {
         .select("*")
         .single();
 
-      if (setErr) return jsonResp({ ok: false, error: setErr.message }, 400);
-
-      if (typeof body.daily_notification_enabled === "boolean") {
-        await supabase
-          .from("user_push_tokens")
-          .update({ enabled: body.daily_notification_enabled, updated_at: new Date().toISOString() })
-          .eq("user_id", userId);
-      }
+      if (setErr) return jsonResp({ ok: false, error: setErr.message }, 400, req);
 
       if (body.fcm_token) {
         await supabase.from("user_push_tokens").upsert(
@@ -743,7 +790,7 @@ Deno.serve(async (req: Request) => {
             user_id: userId,
             platform: "android",
             fcm_token: String(body.fcm_token).trim(),
-            enabled: updatedSet.daily_notification_enabled !== false,
+            enabled: true,
             updated_at: new Date().toISOString(),
           },
           { onConflict: "user_id,fcm_token" }
@@ -758,11 +805,12 @@ Deno.serve(async (req: Request) => {
           notification_time: updatedSet.notification_time || "09:00",
           has_fcm_token: Boolean(updatedSet.fcm_token),
         },
-      });
+      }, 200, req);
     }
 
-    return jsonResp({ ok: false, error: `Bilinmeyen action: ${action}` }, 400);
+    return jsonResp({ ok: false, error: `Bilinmeyen action: ${action}` }, 400, req);
   } catch (err) {
-    return jsonResp({ ok: false, error: String(err) }, 500);
+    console.error("ai-insights-engine err:", err);
+    return jsonResp({ ok: false, error: "Sunucu hatası oluştu." }, 500, req);
   }
 });

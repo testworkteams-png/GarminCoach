@@ -1,11 +1,24 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "@supabase/supabase-js";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+const ALLOWED_ORIGINS = new Set([
+  "https://garmin.alidincerozdemir.com",
+  "capacitor://localhost",
+  "http://localhost",
+  "https://localhost",
+]);
+
+function getCorsHeaders(req?: Request) {
+  const origin = req?.headers?.get("Origin") || "";
+  const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+  const allowOrigin = ALLOWED_ORIGINS.has(origin) || isLocal ? origin : "https://garmin.alidincerozdemir.com";
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
 
 const EXTRACTION_PROMPT = `Sen Huawei Health (Honor Scale 2 / akıllı tartı) ekran görüntüsünden yalnızca sayısal vücut kompozisyonu metriklerini çıkaran katı bir veri ayrıştırıcısın.
 Ekrandaki Türkçe veya İngilizce etiketlerden aşağıdaki alanları oku:
@@ -39,7 +52,6 @@ Yalnızca şu JSON şemasına birebir uyan geçerli JSON nesnesi döndür:
 
 const CANDIDATE_MODELS = [
   "models/gemini-3.6-flash",
-  "models/gemini-3.5-flash",
   "models/gemini-3.5-flash-lite",
   "models/gemini-3.8-flash",
 ];
@@ -57,11 +69,24 @@ Kurallar:
   "actions": ["2-3 somut, uygulanabilir beslenme/hidrasyon/antrenman önerisi"]
 }`;
 
-function jsonResp(payload: unknown, status = 200) {
+function jsonResp(payload: unknown, status = 200, req?: Request) {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
   });
+}
+
+function toIstanbulDateStr(input: string | number | Date): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Istanbul",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(input));
+  } catch (_) {
+    return new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10);
+  }
 }
 
 async function getAuthenticatedUser(req: Request, supabase: any) {
@@ -95,7 +120,11 @@ function toBoundedInt(val: unknown, min: number, max: number): number | null {
 function sanitizeParsedMetrics(raw: any) {
   let measuredAt: string | null = null;
   if (typeof raw?.measured_at === "string" && raw.measured_at.trim()) {
-    const dt = new Date(raw.measured_at.trim());
+    let rawTs = raw.measured_at.trim().replace(" ", "T");
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(rawTs)) {
+      rawTs = rawTs.length === 16 ? `${rawTs}:00+03:00` : `${rawTs}+03:00`;
+    }
+    const dt = new Date(rawTs);
     if (!Number.isNaN(dt.getTime())) measuredAt = dt.toISOString();
   }
 
@@ -128,7 +157,7 @@ async function resolveGeminiApiKey(supabase: any, userId: string): Promise<strin
   );
 }
 
-async function callGeminiJson(apiKey: string, parts: unknown[], temperature = 0.1, timeoutMs = 28000, maxOutputTokens = 600) {
+async function callGeminiJson(apiKey: string, parts: unknown[], temperature = 0.1, timeoutMs = 28000, maxOutputTokens = 900) {
   const debugErrors: string[] = [];
   for (const modelName of CANDIDATE_MODELS) {
     try {
@@ -137,14 +166,17 @@ async function callGeminiJson(apiKey: string, parts: unknown[], temperature = 0.
         maxOutputTokens,
         responseMimeType: "application/json",
       };
-      if (modelName.includes("gemini-2.5")) {
+      if (modelName.includes("gemini-3") || modelName.includes("gemini-2.5")) {
         generationConfig.thinkingConfig = { thinkingBudget: 0 };
       }
       const gemRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
           signal: AbortSignal.timeout(timeoutMs),
           body: JSON.stringify({
             contents: [{ parts }],
@@ -286,7 +318,7 @@ function enrichRecordForAi(rec: any) {
   };
 }
 
-async function handleAnalyzeBodyComposition(supabase: any, authUser: any, body: any) {
+async function handleAnalyzeBodyComposition(supabase: any, authUser: any, body: any, req?: Request) {
   const [recRes, athRes] = await Promise.all([
     supabase
       .from("body_composition")
@@ -298,11 +330,11 @@ async function handleAnalyzeBodyComposition(supabase: any, authUser: any, body: 
   ]);
 
   if (recRes.error) {
-    return jsonResp({ ok: false, error: recRes.error.message }, 500);
+    return jsonResp({ ok: false, error: recRes.error.message }, 500, req);
   }
   const records = Array.isArray(recRes.data) ? recRes.data : [];
   if (records.length === 0) {
-    return jsonResp({ ok: false, error: "Yorumlamak için önce en az bir vücut ölçümü kaydedin." }, 400);
+    return jsonResp({ ok: false, error: "Yorumlamak için önce en az bir vücut ölçümü kaydedin." }, 400, req);
   }
 
   const latest = records[0];
@@ -366,7 +398,7 @@ async function handleAnalyzeBodyComposition(supabase: any, authUser: any, body: 
         bmi: cp.bmi ?? latest.bmi,
       },
       model_used: "cached-body-commentary",
-    });
+    }, 200, req);
   }
 
   const apiKey = await resolveGeminiApiKey(supabase, authUser.id);
@@ -375,7 +407,8 @@ async function handleAnalyzeBodyComposition(supabase: any, authUser: any, body: 
         apiKey,
         [{ text: `${BODY_ANALYSIS_PROMPT}\n\nVERİ:\n${JSON.stringify(context)}` }],
         0.35,
-        10000
+        18000,
+        900
       )
     : { ok: false as const, parsed: null, modelName: null, debugErrors: ["NO_GEMINI_KEY"] };
 
@@ -396,7 +429,7 @@ async function handleAnalyzeBodyComposition(supabase: any, authUser: any, body: 
   const highlights = parsedHighlights.length > 0 ? parsedHighlights : fallback.highlights;
   const actions = parsedActions.length > 0 ? parsedActions : fallback.actions;
 
-  const reportDate = new Date(latest.measured_at || Date.now()).toISOString().slice(0, 10);
+  const reportDate = toIstanbulDateStr(latest.measured_at || Date.now());
   const payloadObj = {
     tab: "body",
     kind: "body_ai_commentary",
@@ -425,7 +458,7 @@ async function handleAnalyzeBodyComposition(supabase: any, authUser: any, body: 
       .eq("id", savedNotifId)
       .eq("user_id", authUser.id);
     if (updErr) {
-      return jsonResp({ ok: false, error: `Bildirim güncelleme hatası: ${updErr.message}` }, 500);
+      return jsonResp({ ok: false, error: `Bildirim güncelleme hatası: ${updErr.message}` }, 500, req);
     }
   } else {
     const { data: insertedNotif, error: notifErr } = await supabase
@@ -442,7 +475,7 @@ async function handleAnalyzeBodyComposition(supabase: any, authUser: any, body: 
       .select("id")
       .single();
     if (notifErr) {
-      return jsonResp({ ok: false, error: `Bildirim kaydı hatası: ${notifErr.message}` }, 500);
+      return jsonResp({ ok: false, error: `Bildirim kaydı hatası: ${notifErr.message}` }, 500, req);
     }
     savedNotifId = insertedNotif?.id || null;
   }
@@ -461,15 +494,15 @@ async function handleAnalyzeBodyComposition(supabase: any, authUser: any, body: 
       bmi: latest.bmi,
     },
     model_used: gem.modelName || "smart-physiology-fallback",
-  });
+  }, 200, req);
 }
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", { headers: getCorsHeaders(req) });
   }
   if (req.method !== "POST") {
-    return jsonResp({ ok: false, error: "Yalnızca POST desteklenir." }, 405);
+    return jsonResp({ ok: false, error: "Yalnızca POST desteklenir." }, 405, req);
   }
 
   try {
@@ -481,36 +514,37 @@ Deno.serve(async (req: Request) => {
 
     const authUser = await getAuthenticatedUser(req, supabase);
     if (!authUser) {
-      return jsonResp({ ok: false, error: "Oturum doğrulaması gereklidir." }, 401);
+      return jsonResp({ ok: false, error: "Oturum doğrulaması gereklidir." }, 401, req);
     }
 
     const body = await req.json().catch(() => ({}));
     if (body?.action === "analyzeBodyComposition") {
-      return await handleAnalyzeBodyComposition(supabase, authUser, body);
+      return await handleAnalyzeBodyComposition(supabase, authUser, body, req);
     }
 
     let base64Data = String(body.image_base64 || "").trim();
-    let mimeType = String(body.mime_type || "image/jpeg").trim();
+    let mimeType = String(body.mime_type || "image/jpeg").trim().toLowerCase();
 
-    const dataUrlMatch = base64Data.match(/^data:([^;]+);base64,(.+)$/);
+    const dataUrlMatch = base64Data.match(/^data:([^;]+);base64,(.+)$/s);
     if (dataUrlMatch) {
-      mimeType = dataUrlMatch[1];
-      base64Data = dataUrlMatch[2];
+      mimeType = dataUrlMatch[1].trim().toLowerCase();
+      base64Data = dataUrlMatch[2].replace(/\s+/g, "");
     }
 
     if (!base64Data || base64Data.length < 100) {
-      return jsonResp({ ok: false, error: "Geçerli bir ekran görüntüsü verisi bulunamadı." }, 400);
+      return jsonResp({ ok: false, error: "Geçerli bir ekran görüntüsü verisi bulunamadı." }, 400, req);
     }
-    if (!["image/jpeg", "image/png", "image/webp", "image/heic"].includes(mimeType)) {
-      mimeType = "image/jpeg";
+    if (!["image/jpeg", "image/jpg", "image/png", "image/webp", "image/heic"].includes(mimeType)) {
+      return jsonResp({ ok: false, error: `Desteklenmeyen görsel türü: ${mimeType}` }, 415, req);
     }
+    if (mimeType === "image/jpg") mimeType = "image/jpeg";
     if (base64Data.length > 7_000_000) {
-      return jsonResp({ ok: false, error: "Görsel boyutu çok büyük (maks ~5 MB)." }, 413);
+      return jsonResp({ ok: false, error: "Görsel boyutu çok büyük (maks ~5 MB)." }, 413, req);
     }
 
     const apiKey = await resolveGeminiApiKey(supabase, authUser.id);
     if (!apiKey) {
-      return jsonResp({ ok: false, error: "GEMINI_API_KEY tanımlı değil." }, 500);
+      return jsonResp({ ok: false, error: "GEMINI_API_KEY tanımlı değil." }, 500, req);
     }
 
     const gem = await callGeminiJson(
@@ -522,7 +556,7 @@ Deno.serve(async (req: Request) => {
 
     if (gem.ok && gem.parsed) {
       const metrics = sanitizeParsedMetrics(gem.parsed);
-      return jsonResp({ ok: true, data: metrics, model_used: gem.modelName });
+      return jsonResp({ ok: true, data: metrics, model_used: gem.modelName }, 200, req);
     }
 
     console.warn("parseScaleScreenshot failed:", gem.debugErrors);
@@ -530,11 +564,12 @@ Deno.serve(async (req: Request) => {
       {
         ok: false,
         error: "Ekran görüntüsündeki değerler okunamadı. Lütfen değerleri manuel girin veya daha net bir görüntü seçin.",
-        debug: gem.debugErrors,
       },
-      422
+      422,
+      req
     );
   } catch (err) {
-    return jsonResp({ ok: false, error: String(err) }, 500);
+    console.error("parseScaleScreenshot err:", err);
+    return jsonResp({ ok: false, error: "Sunucu hatası oluştu." }, 500, req);
   }
 });

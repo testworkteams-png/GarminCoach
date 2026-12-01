@@ -57,10 +57,10 @@
 ### Aktif Edge Functions (`verify_jwt: false`, `import_map: deno.json`)
 | Fonksiyon | Güncel Sürüm | Görev & Optimizasyon Notları |
 | :--- | :---: | :--- |
-| `garmin-coach-engine` | `v24` | Garmin Connect senkronu, 45 dk bellek içi `garminBearerCache`, `yeniAntrenmanKontrol` için `onlyActivities: true`, bugün `00:00–23:00` + yarın `00:00–05:00` (30 saat) anlık hava/AQI/nem/UV slotları (`hourly_slots`) + `sunrise`/`sunset`, tüm `fitness_age_detail` bileşenleri (`vigorous_minutes`, `rhr_value`, `body_fat_value`, `bmi_value`, `potential_age`) + `endurance_detail` & `dailyStress` desteği, günlük/haftalık/aylık rapor & koç soru-cevap (`askCoach`). |
-| `ai-insights-engine` | `v4` | Günlük Active Intelligence kartı; önce `ai_insights` + son 1 `activity_id` kontrolü ile aynı gün hızlı önbellek dönüşü (`cached: true`). |
-| `parse-scale-screenshot` | `v5` | Honor/Huawei tartı görseli OCR + `analyzeBodyComposition` (`notifications` önbellek kontrolü LLM çağrısı öncesinde çalışır). |
-| `parse-lab-report` | `v7` | E-Nabız/hastane kan tahlili PDF OCR, eczane ilaç etiketi OCR ve birleşik laboratuvar özeti. |
+| `garmin-coach-engine` | `v25` | Garmin Connect senkronu (HTTP 401 token yenileme+tekrar deneme, koruyucu `telemetry_extra` birleştirme, SSRF domain doğrulama), `x-cron-secret` doğrulaması, atomik antrenman bildirimi kilidi, dinamik CORS (`getCorsHeaders`), 45 dk bellek içi `garminBearerCache`, `yeniAntrenmanKontrol` için `onlyActivities: true`, 30 saatlik hava/AQI slotları (`hourly_slots`) + şehir önbellek kontrolü, günlük/haftalık/aylık rapor & koç soru-cevap (`askCoach`). |
+| `ai-insights-engine` | `v5` | Günlük Active Intelligence kartı (`toIstanbulDateStr`, dinamik CORS, `x-cron-secret` doğrulaması, sızdırmaz `cronDispatch`/`health`, FCM geçersiz token devre dışı bırakma, `ai_insights` + `activity_id` önbellek dönüşü). |
+| `parse-scale-screenshot` | `v6` | Honor/Huawei tartı görseli OCR (`x-goog-api-key` + `thinkingBudget: 0` + `+03:00` zaman damgası düzeltmesi + HTTP `415`/boyut koruması) & `analyzeBodyComposition` (`notifications` önbellek kontrolü). |
+| `parse-lab-report` | `v8` | E-Nabız/hastane kan tahlili PDF OCR (`num()` operatör temizliği, `ref_high` birleştirme, `lab_results` `reportIds` filtresi), eczane ilaç etiketi OCR ve birleşik laboratuvar özeti. |
 
 ### Aktif `pg_cron` Zamanlayıcıları *(Dokunulmamalı)*
 | `jobid` | Adı | Takvim | Hedef Action |
@@ -69,7 +69,7 @@
 | `2` | `garmin_silent_sync` | `*/30 * * * *` | `dokumaniSessizGuncelle` |
 | `4` | `garmin_weekly_strategy` | `0 17 * * 0` | `haftalikStratejiBulteni` |
 | `5` | `garmin_monthly_ceo_report` | `0 18 1 * *` | `aylikCeoRaporu` |
-| `6` | `garmin_workout_check` | `*/10 * * * *` | `yeniAntrenmanKontrol` (`onlyActivities: true`) |
+| `6` | `garmin_workout_check` | `*/2 * * * *` | `yeniAntrenmanKontrol` (`onlyActivities: true`) |
 | `7` | `ai_insights_daily_dispatch` | `*/15 * * * *` | `ai-insights-engine` → `cronDispatch` |
 
 ### Token & Maliyet Optimizasyon Kuralları
@@ -90,6 +90,10 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **Backend Güvenlik Sıkılaştırma & Hata Düzeltmeleri (`garmin-coach-engine v25`, `ai-insights-engine v5`, `parse-scale-screenshot v6`, `parse-lab-report v8`):**
+  - **Kimlik Doğrulama, CORS & Ağ Güvenliği:** Tüm 4 Edge Function dinamik origin doğrulayan `getCorsHeaders(req)` yapısına geçirildi; Gemini çağrıları `?key=` URL parametresi yerine `x-goog-api-key` başlığına ve `thinkingConfig: { thinkingBudget: 0 }` + `!p?.thought` filtresine taşındı. `garmin-coach-engine` üzerinde legacy parola hash atlama (`resolveLegacyAppAuth` / `bootstrapOwnerAuth`), `health`/`authStatus` PII ve anahtar sızıntısı kaldırıldı, `SUPABASE_ANON_KEY` fail-closed hale getirildi ve Garmin API URL'leri `isAllowedGarminBaseUrl` (`https://*.garmin.com`) ile sınırlandı.
+  - **Zamanlayıcı Koruması (`verifyCronSecret`):** `garmin-coach-engine` ve `ai-insights-engine` `x-cron-secret` doğrulaması ve PII içermeyen özet dönüşü eklendi; `yeniAntrenmanKontrol` atomik `post_workout_notified_at` kilidine alındı. Vault gizli anahtarı, `verify_cron_secret` RPC ve `pg_cron` başlık güncellemesi için `supabase/migrations/20261201000000_security_cron_secret_and_notifications.sql` eklendi.
+  - **Senkronizasyon & Ayrıştırma Düzeltmeleri:** Garmin HTTP 401 token yenileme+tekrar deneme, `telemetry_extra` koruyucu birleştirme, `MORNING_REPORT` `ai_insights_engine` kaynak çakışma kontrolü, hava önbelleğinde şehir eşleşme kontrolü, İstanbul saat dilimi (`toIstanbulDateStr`) düzeltmeleri, `logWorkout`/`upsertBiometric`/`update_settings` hata kontrolleri, `lab-reports` operatör (`<`/`>`) ve `ref_high` temizliği ile tartı zaman damgası `+03:00` düzeltmesi uygulandı.
 - **`v68` (Uçtan Uca Denetim & Hata Giderme):**
   - **Oturum, Güvenlik & Çekirdek:** `sb.auth.onAuthStateChange` (`TOKEN_REFRESHED`) senkronizasyonu ve `getSession()` önceliği ile yenileme sonrası beklenmedik çıkış giderildi; `loadAllData`/`autoSyncGarminOnLaunch` çıkış yarış koruması, `escapeHtml` tek tırnak (`&#39;`) + `escJsAttr` XSS koruması, `showToast` zamanlayıcı temizliği ve `renderCorrelationMatrix` null koruması (`Number(null)=0` düzeltmesi) eklendi.
   - **v65–v67 Düzeltmeleri:** Kochler rotasyon & PR kartları `#workouts-list-view` içine taşındı; `"⚡ Bu Seansı Analiz Et"` seçili `activity_id`'yi gönderir hale getirildi; Leaflet haritası yalnızca detay görünümü açıkken başlatılıp önce `invalidateSize` sonra `fitBounds` çalıştırır hale getirildi; indoor aktivitelerde `activityElev` chart sızıntısı kapatıldı; `getIstanbulHour()`/`getIstanbulTodayIso()` saat dilimi düzeltmeleri, pull-to-refresh paralel yenileme + `touchcancel` + `GARMIN_GPS` koruması, `v67` toparlanma süresi edge-case düzeltmeleri ve Capacitor geri tuşu tüm modallara genişletildi.
