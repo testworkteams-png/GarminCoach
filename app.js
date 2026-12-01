@@ -1138,6 +1138,71 @@ function computeImmunityRadar(bios, acts, settings) {
   };
 }
 
+let _immunitySweepState = "idle"; // "idle" | "pending" | "running" | "done"
+let _immunitySweepTarget = { score: 0, angle: -82, color: "#10b981" };
+let _immunitySweepRaf = null;
+
+function getImmunityDotColor(score) {
+  return score >= 75 ? "#ef4444" : score >= 50 ? "#fb923c" : score >= 25 ? "#f59e0b" : "#10b981";
+}
+
+function applyImmunityDialFrame(scoreVal) {
+  const clamped = Math.min(100, Math.max(0, Number(scoreVal) || 0));
+  const angle = -82 + (clamped / 100) * 164;
+  const dialVal = document.getElementById("immunity-dial-val");
+  if (dialVal) dialVal.textContent = `%${Math.round(clamped)}`;
+  const needle = document.getElementById("immunity-needle");
+  if (needle) needle.setAttribute("transform", `rotate(${angle.toFixed(1)} 75 74)`);
+  const needleDot = document.getElementById("immunity-needle-dot");
+  if (needleDot) needleDot.setAttribute("fill", getImmunityDotColor(clamped));
+}
+
+function startImmunityGaugeSweep() {
+  if (_immunitySweepState === "running" || _immunitySweepState === "done") return;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    _immunitySweepState = "done";
+    applyImmunityDialFrame(_immunitySweepTarget.score);
+    return;
+  }
+  _immunitySweepState = "running";
+  if (_immunitySweepRaf) cancelAnimationFrame(_immunitySweepRaf);
+  const upMs = 460;
+  const holdMs = 80;
+  const downMs = 580;
+  const totalMs = upMs + holdMs + downMs;
+  const startTs = performance.now();
+
+  const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+
+  const tick = (now) => {
+    const elapsed = now - startTs;
+    if (elapsed < upMs) {
+      applyImmunityDialFrame(100 * easeInOutCubic(elapsed / upMs));
+      _immunitySweepRaf = requestAnimationFrame(tick);
+      return;
+    }
+    if (elapsed < upMs + holdMs) {
+      applyImmunityDialFrame(100);
+      _immunitySweepRaf = requestAnimationFrame(tick);
+      return;
+    }
+    if (elapsed < totalMs) {
+      const p = (elapsed - upMs - holdMs) / downMs;
+      const target = _immunitySweepTarget.score;
+      applyImmunityDialFrame(100 + (target - 100) * easeOutCubic(p));
+      _immunitySweepRaf = requestAnimationFrame(tick);
+      return;
+    }
+    _immunitySweepRaf = null;
+    _immunitySweepState = "done";
+    applyImmunityDialFrame(_immunitySweepTarget.score);
+  };
+
+  applyImmunityDialFrame(0);
+  _immunitySweepRaf = requestAnimationFrame(tick);
+}
+
 function renderImmunityRadar(s) {
   const card = document.getElementById("immunity-radar-card");
   if (!card) return;
@@ -1162,18 +1227,22 @@ function renderImmunityRadar(s) {
     else if (radar.workoutDampened) shortReq = "Antrenman yorgunluğu normal; uyku ve sıvı ile toparlan.";
     actionNote.textContent = shortReq;
   }
-  const dialVal = document.getElementById("immunity-dial-val");
-  if (dialVal) dialVal.textContent = `%${radar.score}`;
-  const needle = document.getElementById("immunity-needle");
-  if (needle) {
-    const clampedScore = Math.min(100, Math.max(0, radar.score));
-    const angle = -82 + (clampedScore / 100) * 164;
-    needle.setAttribute("transform", `rotate(${angle.toFixed(1)} 75 74)`);
-  }
-  const needleDot = document.getElementById("immunity-needle-dot");
-  if (needleDot) {
-    const dotColor = radar.score >= 75 ? "#ef4444" : radar.score >= 50 ? "#fb923c" : radar.score >= 25 ? "#f59e0b" : "#10b981";
-    needleDot.setAttribute("fill", dotColor);
+  const clampedScore = Math.min(100, Math.max(0, radar.score));
+  const angle = -82 + (clampedScore / 100) * 164;
+  const dotColor = getImmunityDotColor(radar.score);
+  _immunitySweepTarget = { score: clampedScore, angle, color: dotColor };
+
+  if (_immunitySweepState === "idle") {
+    const splash = document.getElementById("app-boot-splash");
+    const splashVisible = Boolean(splash && !splash.classList.contains("hidden"));
+    if (splashVisible && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+      _immunitySweepState = "pending";
+      applyImmunityDialFrame(0);
+    } else {
+      startImmunityGaugeSweep();
+    }
+  } else if (_immunitySweepState === "done") {
+    applyImmunityDialFrame(clampedScore);
   }
   const metaSub = document.getElementById("immunity-meta-sub");
   if (metaSub) {
@@ -6048,6 +6117,11 @@ function hideBootSplash() {
   if (!splash || splash.classList.contains("hidden")) return;
   splash.classList.add("fade-out");
   setTimeout(() => splash.classList.add("hidden"), 260);
+  if (_immunitySweepState === "pending") {
+    setTimeout(() => {
+      if (_immunitySweepState === "pending") startImmunityGaugeSweep();
+    }, 180);
+  }
 }
 
 let _authListenerAttached = false;

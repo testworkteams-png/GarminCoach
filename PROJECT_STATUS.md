@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v72` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v73` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v72"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v73"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -90,6 +90,8 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v73` (Bağışıklık Radarı Açılış Kadran Selamlaması):**
+  - Uygulama ilk açıldığında `#immunity-needle`, `#immunity-dial-val` ve `#immunity-needle-dot` açılış ekranı (`hideBootSplash`) kalkarken `0% → %100 → güncel risk` değerine akıcı bir kadran selamlama (needle sweep) animasyonu yapar (`prefers-reduced-motion` uyumlu).
 - **`v72` (Açılış Ekranı Animasyonlu Nabız Logosu):**
   - `#app-boot-splash` yükleme ekranındaki eski `GC` kutusu yerine `icon.svg` tabanlı yeni logo yerleştirildi; dışındaki zümrüt-camgöbeği gradyan çember döndürülüp ortadaki EKG nabız çizgisine akıcı nabız tarama animasyonu (`bootEcgSweep`) ve `@media (prefers-reduced-motion: reduce)` desteği eklendi.
 - **`v71` (`ai-insights-engine v7`, `garmin-coach-engine v28`, `GarminCoach-Pro.apk` Bildirim Cilası):**
