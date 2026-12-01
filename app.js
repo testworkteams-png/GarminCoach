@@ -4128,11 +4128,11 @@ function renderActivityFilterChips() {
   }
   const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   const chips = [
-    `<button type="button" class="chip ${state.activityFilter === "ALL" ? "active" : ""}" onclick="filterActivities('ALL', this)">Tümü (${state.activities.length})</button>`,
+    `<button type="button" class="chip ${state.activityFilter === "ALL" ? "active" : ""}" data-filter="ALL" onclick="filterActivities(this.dataset.filter, this)">Tümü (${state.activities.length})</button>`,
     ...sorted.map(([key, cnt]) => {
       const meta = getActivityTypeMeta(key);
       const active = state.activityFilter === key ? "active" : "";
-      return `<button type="button" class="chip ${active}" onclick="filterActivities('${escJsAttr(key)}', this)">${meta.icon} ${escapeHtml(meta.label)} (${cnt})</button>`;
+      return `<button type="button" class="chip ${active}" data-filter="${escapeHtml(key)}" onclick="filterActivities(this.dataset.filter, this)">${meta.icon} ${escapeHtml(meta.label)} (${cnt})</button>`;
     })
   ];
   wrap.innerHTML = chips.join("");
