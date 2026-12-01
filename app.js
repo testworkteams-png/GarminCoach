@@ -436,23 +436,12 @@ function renderTopbar() {
     if (w && effTemp != null) {
       const icon = effProb >= 50 ? "🌧" : effProb >= 25 ? "🌦" : (nowHr >= 20 || nowHr < 6) ? "🌙" : "☀️";
       const tempVal = Math.round(Number(effTemp));
-      weatherPill.textContent = `${icon} ${tempVal}°C`;
-      weatherPill.title = `${w.city || s?.active_city || ""} · Hissedilen ${effFeels ?? tempVal}°C · Yağış %${effProb}`;
+      const feelsVal = effFeels != null ? Math.round(Number(effFeels)) : null;
+      weatherPill.textContent = feelsVal != null ? `${icon} ${tempVal}°C · Hiss. ${feelsVal}°C` : `${icon} ${tempVal}°C`;
+      weatherPill.title = `${w.city || s?.active_city || ""} · Gerçek ${tempVal}°C · Hissedilen ${feelsVal ?? tempVal}°C · Yağış %${effProb}`;
       weatherPill.classList.remove("hidden");
     } else {
       weatherPill.classList.add("hidden");
-    }
-  }
-  const readinessPill = document.getElementById("pill-readiness");
-  if (readinessPill) {
-    if (latest && latest.readiness_score != null) {
-      const sc = Math.round(Number(latest.readiness_score));
-      const cls = sc >= 75 ? "pill-score-ok" : sc >= 55 ? "pill-score-warn" : "pill-score-crit";
-      readinessPill.className = `pill mono ${cls}`;
-      readinessPill.textContent = `⚡ ${sc}`;
-      readinessPill.title = `Günlük Hazırlık Skoru: ${sc}/100`;
-    } else {
-      readinessPill.className = "pill mono hidden";
     }
   }
 }
@@ -1632,10 +1621,6 @@ function renderDashboard() {
   const humText = curHumidity != null ? `%${Math.round(Number(curHumidity))}` : "--";
   const uvText = curUv != null ? Number(curUv).toFixed(1).replace(/\.0$/, "") : "--";
 
-  const sumTimeEl = document.getElementById("weather-sum-time");
-  if (sumTimeEl) sumTimeEl.textContent = `🕒 ${nowTimeStr}`;
-  const sumTempEl = document.getElementById("weather-sum-temp");
-  if (sumTempEl) sumTempEl.textContent = `🌡️ ${curTemp !== "--" ? `${curTemp}°C` : "--°C"}`;
   const sumAqiEl = document.getElementById("weather-sum-aqi");
   if (sumAqiEl) {
     sumAqiEl.textContent = `${curAqi} AQI · ${curDialLbl}`;

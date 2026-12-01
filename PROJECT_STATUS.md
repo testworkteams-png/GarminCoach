@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v65` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v66` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v65"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v66"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -90,6 +90,7 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v66`:** Üst başlıktaki sağdaki hazırlık puanı hapı (`#pill-readiness`) kaldırılarak sıcaklık hapına (`#pill-weather`) gerçek + hissedilen sıcaklık (`4°C · Hiss. 1°C`) eklendi; `🌤️ Yürüyüş & AQI` akordeon başlığındaki saat ve sıcaklık çipleri kaldırıldı.
 - **`v65` (`pg_cron jobid=6 → */2 * * * *`):**
   - `#tab-workouts` Master-Detail akışına geçirildi: varsayılan olarak sadece Antrenman Geçmişi listesi (`#workouts-list-view`), aktiviteye tıklanınca yalnızca o aktivitenin detayı (`#workouts-detail-view`) ve `← Antrenman Geçmişine Dön` butonu açılır.
   - Antrenman sonrası su/sıvı hedefi tekilleştirildi: `Seans Değerlendirmesi` satırındaki ek su metni kaldırıldı, `garmin-coach-engine` Gemini prompt'u ml/bardak tekrarı yapmayacak şekilde güncellendi ve `💧 Antrenman Sonrası Sıvı İhtiyacı` kartı tek kaynak (`rehyd_ml` / `%150` telafi, 250 ml bardak) olarak sabitlendi.
