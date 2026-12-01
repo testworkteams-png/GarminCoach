@@ -194,6 +194,8 @@
     tableFilter: "all",
     overviewAi: null,
     aiLoading: false,
+    aiLoadingTarget: null,
+    aiRequestSeq: 0,
     aiError: null,
     aiAttemptedKeys: new Set(),
     activeCat: "all",
@@ -213,7 +215,12 @@
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function escJsAttr(s) {
+    return esc(String(s ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'"));
   }
 
   function toast(msg) {
@@ -457,9 +464,7 @@
   // ---------- Render: Report Switcher ----------
   function renderReportSwitcher() {
     const sw = document.getElementById("lab-report-switcher");
-    const count = document.getElementById("lab-count");
     const sec = document.getElementById("hl-carousel-section");
-    if (count) count.textContent = `${st.reports.length} rapor`;
 
     if (st.selectedReportId !== "all" && !st.reports.some((r) => r.id === st.selectedReportId)) {
       st.selectedReportId = "all";
@@ -499,21 +504,22 @@
 
     const isAll = st.selectedReportId === "all";
     const rp = isAll ? null : st.reports.find((r) => r.id === st.selectedReportId);
+    const scopeKey = st.selectedReportId || "all";
     if (scopeEl) scopeEl.textContent = isAll ? "Birleşik" : `${fmtDate(rp?.report_date)}`;
-    if (btnEl) btnEl.disabled = st.aiLoading;
+    if (btnEl) btnEl.disabled = st.aiLoading && st.aiLoadingTarget === scopeKey;
 
     if (!st.reports.length) {
       textEl.textContent = "Yorum için önce en az bir tahlil ekle.";
       return;
     }
-    if (st.aiLoading) {
-      textEl.textContent = "⏳ Yapay zeka tahlilleri yorumluyor (yaklaşık 2–3 sn)...";
-      return;
-    }
 
     const cachedText = isAll ? st.overviewAi?.summary : rp?.ai_summary;
-    if (cachedText) {
+    if (cachedText && !(st.aiLoading && st.aiLoadingTarget === scopeKey)) {
       textEl.textContent = cachedText;
+      return;
+    }
+    if (st.aiLoading && st.aiLoadingTarget === scopeKey) {
+      textEl.textContent = "⏳ Yapay zeka tahlilleri yorumluyor (yaklaşık 2–3 sn)...";
       return;
     }
     if (st.aiError) {
@@ -524,15 +530,18 @@
   }
 
   async function ensureAiSummary(force) {
-    if (!st.auth?.authenticated || !st.reports.length || st.aiLoading) return;
+    if (!st.auth?.authenticated || !st.reports.length) return;
     const scopeKey = st.selectedReportId || "all";
+    if (st.aiLoading && st.aiLoadingTarget === scopeKey && !force) return;
     const isAll = scopeKey === "all";
     const rp = isAll ? null : st.reports.find((r) => r.id === scopeKey);
     const hasCached = isAll ? Boolean(st.overviewAi?.summary) : Boolean(rp?.ai_summary);
     if (!force && (hasCached || st.aiAttemptedKeys.has(scopeKey))) return;
 
+    const reqSeq = ++st.aiRequestSeq;
     st.aiAttemptedKeys.add(scopeKey);
     st.aiLoading = true;
+    st.aiLoadingTarget = scopeKey;
     st.aiError = null;
     renderAiBox();
     syncHlCarouselHeight();
@@ -554,9 +563,12 @@
       }
       if (force) toast("✨ Tahlil AI yorumu güncellendi.");
     } catch (err) {
-      st.aiError = err?.message || "AI yorumu alınamadı";
+      if (st.aiRequestSeq === reqSeq) st.aiError = err?.message || "AI yorumu alınamadı";
     } finally {
-      st.aiLoading = false;
+      if (st.aiRequestSeq === reqSeq) {
+        st.aiLoading = false;
+        st.aiLoadingTarget = null;
+      }
       renderAiBox();
       requestAnimationFrame(syncHlCarouselHeight);
     }
@@ -625,7 +637,7 @@
         const arrow = pt.flag === "high" ? "▲ Yüksek" : "▼ Düşük";
         const deltaTxt = item.prev ? `Önceki: ${item.prev.value} · ${fmtDelta(item.delta, "")}` : `Ref: ${refText(pt)}`;
         return `
-        <button type="button" class="lab-focus-card ${pt.flag} ${active}" onclick="selectLabBiomarker('${esc(item.name)}', true)">
+        <button type="button" class="lab-focus-card ${pt.flag} ${active}" onclick="selectLabBiomarker('${escJsAttr(item.name)}', true)">
           <div class="lab-focus-top">
             <span class="lab-focus-name">${esc(item.name)}</span>
             <span class="lab-focus-flag">${arrow}</span>
@@ -678,7 +690,7 @@
           const act = s.name === st.selectedTest ? "active" : "";
           const fl = s.isAbnormal ? ` ${s.latest.flag}` : "";
           const cnt = s.points.length >= 2 ? ` <em>(${s.points.length})</em>` : "";
-          return `<button type="button" class="lab-param-pill ${act}${fl}" onclick="selectLabBiomarker('${esc(s.name)}')">${esc(s.name)}${cnt}</button>`;
+          return `<button type="button" class="lab-param-pill ${act}${fl}" onclick="selectLabBiomarker('${escJsAttr(s.name)}')">${esc(s.name)}${cnt}</button>`;
         })
         .join("");
     }
@@ -864,7 +876,7 @@
         const fl = r.flag;
         const stTxt = fl === "high" ? "▲ Yüksek" : fl === "low" ? "▼ Düşük" : fl === "ok" ? "✓" : "";
         const dateTd = isAll ? `<td class="mono">${fmtShortDate(r.date)}</td>` : "";
-        return `<tr class="lab-${fl}" onclick="selectLabBiomarker('${esc(r.name)}', true)" style="cursor:pointer;"><td>${esc(r.name)}</td><td class="mono"><b>${r.value}</b> ${esc(r.unit || "")}</td><td class="mono">${esc(refText(r))}</td>${dateTd}<td>${stTxt}</td></tr>`;
+        return `<tr class="lab-${fl}" onclick="selectLabBiomarker('${escJsAttr(r.name)}', true)" style="cursor:pointer;"><td>${esc(r.name)}</td><td class="mono"><b>${r.value}</b> ${esc(r.unit || "")}</td><td class="mono">${esc(refText(r))}</td>${dateTd}<td>${stTxt}</td></tr>`;
       })
       .join("");
 
@@ -909,11 +921,13 @@
   }
 
   async function removeReport(id) {
+    if (!st.sb || !st.auth?.userId) return;
     if (!id || !window.confirm("Bu tahlil raporu ve tüm değerleri silinsin mi?")) return;
     const { error } = await st.sb.from("lab_reports").delete().eq("id", id).eq("user_id", st.auth.userId);
     if (error) return toast("Silinemedi: " + error.message);
     st.reports = st.reports.filter((r) => r.id !== id);
     if (st.selectedReportId === id) st.selectedReportId = "all";
+    st.overviewAi = null;
     st.aiAttemptedKeys.delete("all");
     buildBiomarkerSeries();
     renderAll();
@@ -938,7 +952,9 @@
       const g = (c) => tr.querySelector(c)?.value.trim();
       const n = (c) => {
         const v = g(c);
-        return v === "" || v === undefined ? null : Number(String(v).replace(",", "."));
+        if (v === "" || v === undefined) return null;
+        const parsed = Number(String(v).replace(",", "."));
+        return Number.isFinite(parsed) ? parsed : null;
       };
       const name = g(".lab-in-name");
       const raw = g(".lab-in-raw") || name;
@@ -1042,6 +1058,7 @@
         throw e2;
       }
       st.selectedReportId = rep.id;
+      st.overviewAi = null;
       st.aiAttemptedKeys.delete("all");
       st.aiAttemptedKeys.delete(rep.id);
       closeModal();
@@ -1422,6 +1439,10 @@
 
   window.selectLabBiomarker = function (name, jumpToChart) {
     if (!name) return;
+    const curList = filteredSeries();
+    if (!curList.some((s) => s.name === name)) {
+      st.activeCat = "all";
+    }
     st.selectedTest = name;
     renderSummary();
     renderTrend();
@@ -1469,6 +1490,9 @@
     reset,
     refresh,
     checkNativeSharedPdf,
-    onTabShown: () => requestAnimationFrame(syncHlCarouselHeight),
+    onTabShown: () => requestAnimationFrame(() => {
+      syncHlCarouselHeight();
+      try { st.chart?.resize?.(); } catch (_) {}
+    }),
   };
 })();

@@ -700,12 +700,35 @@
             </div>
             <div class="activity-list" id="activity-list"></div>
           </div>
+
+          <div class="grid-2 mt-18">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">🔄 Kochler 3'lü Rotasyon & 48s Kas Toparlanma</div>
+                  <div class="card-sub">Kas soğuma yüzdesine göre sıradaki önerilen kuvvet bloğu</div>
+                </div>
+                <span class="badge badge-ok" id="kochler-next-badge">Hazır</span>
+              </div>
+              <div id="kochler-rotation-panel"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">🏆 Hareket PR & İlerleyici Yüklenme (Progressive Overload)</div>
+                  <div class="card-sub">Garmin /exerciseSets geçmişine göre rekorlar ve sıradaki hedef</div>
+                </div>
+              </div>
+              <div class="table-wrap" id="pr-overload-table"></div>
+            </div>
+          </div>
         </div>
 
         <div id="workouts-detail-view" class="hidden">
           <div class="workout-detail-topbar" style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; flex-wrap:wrap;">
             <button type="button" class="btn btn-sm" onclick="closeWorkoutDetail()">← Antrenman Geçmişine Dön</button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="triggerEngine('sonAntrenmaniManuelAnalizEt')">⚡ Bu Seansı Analiz Et</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="triggerEngine('sonAntrenmaniManuelAnalizEt', { activity_id: state.selectedActivityId })">⚡ Bu Seansı Analiz Et</button>
           </div>
 
           <div class="card">
@@ -784,29 +807,6 @@
               <canvas id="activityElevChart"></canvas>
             </div>
             <div class="drift-strip" id="cardiac-drift-strip"></div>
-          </div>
-        </div>
-
-        <div class="grid-2 mt-18">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <div class="card-title">🔄 Kochler 3'lü Rotasyon & 48s Kas Toparlanma</div>
-                <div class="card-sub">Kas soğuma yüzdesine göre sıradaki önerilen kuvvet bloğu</div>
-              </div>
-              <span class="badge badge-ok" id="kochler-next-badge">Hazır</span>
-            </div>
-            <div id="kochler-rotation-panel"></div>
-          </div>
-
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <div class="card-title">🏆 Hareket PR & İlerleyici Yüklenme (Progressive Overload)</div>
-                <div class="card-sub">Garmin /exerciseSets geçmişine göre rekorlar ve sıradaki hedef</div>
-              </div>
-            </div>
-            <div class="table-wrap" id="pr-overload-table"></div>
           </div>
         </div>
 
@@ -1389,8 +1389,8 @@
           <form id="auth-settings-form" class="form-grid" onsubmit="saveAppCredentials(event)">
             <div class="field"><label for="inp-auth-username">Görünen Ad</label><input id="inp-auth-username" type="text" required minlength="2" autocomplete="name" placeholder="Adınız" /></div>
             <div class="field"><label for="inp-auth-current-pass">Mevcut Şifre</label><input id="inp-auth-current-pass" type="password" autocomplete="current-password" placeholder="Şifre değiştirmek için mevcut şifreniz" /></div>
-            <div class="field"><label for="inp-auth-new-pass">Yeni Şifre (En az 6 karakter)</label><input id="inp-auth-new-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="En az 6 karakter" /></div>
-            <div class="field"><label for="inp-auth-confirm-pass">Yeni Şifre (Tekrar)</label><input id="inp-auth-confirm-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="Yeni şifreyi tekrar girin" /></div>
+            <div class="field"><label for="inp-auth-new-pass">Yeni Şifre (En az 6 karakter)</label><input id="inp-auth-new-pass" type="password" minlength="6" autocomplete="new-password" placeholder="En az 6 karakter" /></div>
+            <div class="field"><label for="inp-auth-confirm-pass">Yeni Şifre (Tekrar)</label><input id="inp-auth-confirm-pass" type="password" minlength="6" autocomplete="new-password" placeholder="Yeni şifreyi tekrar girin" /></div>
             <div style="grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:10px; margin-top:6px;">
               <button type="submit" class="btn btn-primary">🔐 Bilgileri ve Şifreyi Güncelle</button>
               <button type="button" class="btn" onclick="logoutApp()">🔒 Oturumu Kapat</button>

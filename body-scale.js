@@ -1356,7 +1356,8 @@
   }
 
   async function processScaleBase64(base64, mimeType = "image/jpeg") {
-    if (!base64) return;
+    if (!base64 || moduleState.parsing) return;
+    moduleState.parsing = true;
     openScaleModal({}, "screenshot_ai");
     const loadingEl = document.getElementById("scale-ai-loading");
     const saveBtn = document.getElementById("btn-scale-save");
@@ -1379,7 +1380,7 @@
         },
         body: JSON.stringify({ image_base64: base64, mime_type: mimeType }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.ok || !json.data) {
         throw new Error(json.error || "Görsel ayrıştırılamadı.");
       }
@@ -1390,12 +1391,13 @@
       if (loadingEl) loadingEl.classList.add("hidden");
       toast(`Okuma hatası: ${err.message} · Değerleri elle girebilirsiniz.`);
     } finally {
+      moduleState.parsing = false;
       if (saveBtn) saveBtn.disabled = false;
     }
   }
 
   async function handleScreenshotSelected(file) {
-    if (!file) return;
+    if (!file || moduleState.parsing) return;
     openScaleModal({}, "screenshot_ai");
     const loadingEl = document.getElementById("scale-ai-loading");
     const saveBtn = document.getElementById("btn-scale-save");
@@ -1442,7 +1444,8 @@
     const measuredInput = document.getElementById("sc-measured-at")?.value;
     let measuredAtIso = new Date().toISOString();
     if (measuredInput) {
-      const dt = new Date(`${measuredInput}:00+03:00`);
+      const normalized = measuredInput.length > 16 ? `${measuredInput}+03:00` : `${measuredInput}:00+03:00`;
+      const dt = new Date(normalized);
       if (!Number.isNaN(dt.getTime())) measuredAtIso = dt.toISOString();
     }
 
@@ -1620,14 +1623,17 @@
 
     if (notifId && moduleState.sbClient && moduleState.auth?.userId) {
       try {
-        await moduleState.sbClient
+        const { error } = await moduleState.sbClient
           .from("notifications")
           .update({ read_at: new Date().toISOString() })
           .eq("id", notifId)
           .eq("user_id", moduleState.auth.userId);
-      } catch (_) {}
-      await window.refreshNotifications?.();
-      toast("🔔 Vücut YZ yorumu Bildirimler altına alındı.");
+        if (error) throw error;
+        await window.refreshNotifications?.();
+        toast("🔔 Vücut YZ yorumu Bildirimler altına alındı.");
+      } catch (err) {
+        toast(`Bildirim güncellenemedi: ${err?.message || err}`);
+      }
     }
   }
 
@@ -1706,7 +1712,7 @@
           height_cm: hM ? Math.round(hM * 100) : null,
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.ok || !json.analysis) {
         throw new Error(json.error || "YZ yorumu oluşturulamadı.");
       }

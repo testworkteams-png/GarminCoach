@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v67` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v68` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v67"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v68"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -90,6 +90,10 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v68` (Uçtan Uca Denetim & Hata Giderme):**
+  - **Oturum, Güvenlik & Çekirdek:** `sb.auth.onAuthStateChange` (`TOKEN_REFRESHED`) senkronizasyonu ve `getSession()` önceliği ile yenileme sonrası beklenmedik çıkış giderildi; `loadAllData`/`autoSyncGarminOnLaunch` çıkış yarış koruması, `escapeHtml` tek tırnak (`&#39;`) + `escJsAttr` XSS koruması, `showToast` zamanlayıcı temizliği ve `renderCorrelationMatrix` null koruması (`Number(null)=0` düzeltmesi) eklendi.
+  - **v65–v67 Düzeltmeleri:** Kochler rotasyon & PR kartları `#workouts-list-view` içine taşındı; `"⚡ Bu Seansı Analiz Et"` seçili `activity_id`'yi gönderir hale getirildi; Leaflet haritası yalnızca detay görünümü açıkken başlatılıp önce `invalidateSize` sonra `fitBounds` çalıştırır hale getirildi; indoor aktivitelerde `activityElev` chart sızıntısı kapatıldı; `getIstanbulHour()`/`getIstanbulTodayIso()` saat dilimi düzeltmeleri, pull-to-refresh paralel yenileme + `touchcancel` + `GARMIN_GPS` koruması, `v67` toparlanma süresi edge-case düzeltmeleri ve Capacitor geri tuşu tüm modallara genişletildi.
+  - **Modüller, CSS & SW:** `lab-reports.js` stale `overviewAi` önbellek temizliği, kategori sıfırlama, AI yarış kilidi (`aiLoadingTarget`) ve `NaN` koruması; `health-meds.js` `#lab-parse-overlay` iptal/hata handler izolasyonu, `PRN` saat validasyonu, `.ics` gece yarısı taşma düzeltmesi ve `toggleTaken` kilidi; `body-scale.js` `parsing` kilidi ve `{ error }` kontrolü; `ai-insights.js` bildirim tıklama filtresi; `theme-engine.js` çıkışta ayar sıfırlama ve `(0,0)` koordinat koruması; `styles.css` tanımsız değişkenler, `.toast` `z-index: 9800`, aydınlık tema kontrastı; `sw.js` offline `503` Response dönüşü.
 - **`v67`:** `⌚ Güncel Biyometri & Kondisyon` (`#home-live-grid`) içindeki *Toparlanma & Sinir Sistemi* grubuna **⏱️ Antrenmana Hazır Olma** barı eklendi (son aktivite yükü, geçen süre ve güncel hazırlık/uyku puanına göre kalan toparlanma saatini hesaplar; tıklanınca `☀️ Günlük Rapor`'u açar).
 - **`v66`:** Üst başlıktaki sağdaki hazırlık puanı hapı (`#pill-readiness`) kaldırılarak sıcaklık hapına (`#pill-weather`) gerçek + hissedilen sıcaklık (`4°C · Hiss. 1°C`) eklendi; `🌤️ Yürüyüş & AQI` akordeon başlığındaki saat ve sıcaklık çipleri kaldırıldı.
 - **`v65` (`pg_cron jobid=6 → */2 * * * *`):**

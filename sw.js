@@ -1,4 +1,4 @@
-const CACHE_NAME = "garmincoach-shell-v67";
+const CACHE_NAME = "garmincoach-shell-v68";
 const SHARE_CACHE_NAME = "garmincoach-share-temp-v1";
 const SHARE_IMAGE_KEY = "./__shared-scale-image";
 const SHARE_PDF_KEY = "./__shared-lab-pdf";
@@ -9,8 +9,10 @@ self.addEventListener("install", (event) => {
     caches.open(CACHE_NAME).then((cache) =>
       Promise.all(
         SHELL_ASSETS.map(async (asset) => {
-          const res = await fetch(new Request(asset, { cache: "no-cache" }));
-          if (res.ok) await cache.put(asset, res.clone());
+          try {
+            const res = await fetch(new Request(asset, { cache: "no-cache" }));
+            if (res.ok) await cache.put(asset, res.clone());
+          } catch (_) {}
         })
       )
     ).then(() => self.skipWaiting())
@@ -58,7 +60,7 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   if (url.origin === self.location.origin) {
     event.respondWith(
-      fetch(event.request, { cache: "no-cache" })
+      fetch(event.request)
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
@@ -67,7 +69,13 @@ self.addEventListener("fetch", (event) => {
           return res;
         })
         .catch(() =>
-          caches.match(event.request).then((r) => r || (event.request.mode === "navigate" ? caches.match("./index.html") : undefined))
+          caches.match(event.request).then(
+            (r) =>
+              r ||
+              (event.request.mode === "navigate"
+                ? caches.match("./index.html").then((idx) => idx || new Response("Çevrimdışı", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } }))
+                : new Response("Çevrimdışı", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } }))
+          )
         )
     );
   }

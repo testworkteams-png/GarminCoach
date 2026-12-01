@@ -52,16 +52,18 @@
       }
     } catch (_) {}
 
+    if (!token) throw new Error("Oturum bulunamadı.");
+
     const res = await fetch(AI_ENGINE_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         apikey: SUPABASE_PUBLISHABLE_KEY,
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify(payload),
     });
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
     if (!res.ok || json.ok === false) {
       throw new Error(json.error || `HTTP ${res.status}`);
     }
@@ -77,7 +79,7 @@
     try {
       localNotifs.addListener("localNotificationActionPerformed", (action) => {
         const extra = action?.notification?.extra || {};
-        if (!extra.focus_card || extra.focus_card === "ai-daily-insight-card") {
+        if (extra.focus_card === "ai-daily-insight-card" || extra.type === "AI_INSIGHT") {
           setTimeout(() => window.focusAiInsightCard(), 180);
         }
       });
@@ -310,7 +312,7 @@
 
     renderSettingsControls();
 
-    if (!auth?.authenticated) return;
+    if (!auth?.authenticated || moduleState.loading) return;
 
     if (moduleState.prefs.ai_insights_enabled === false) {
       moduleState.insight = null;

@@ -30,6 +30,9 @@
     editingId: null,
     scanDrafts: [],
     scanning: false,
+    scanCancelled: false,
+    scanAbortCtrl: null,
+    togglingKeys: new Set(),
     listenerAttached: false,
     progTimer: null,
     progVal: 0,
@@ -321,27 +324,35 @@
     if (!st.sb || !st.auth?.userId) return;
     const date = st.selectedDate || todayStr();
     if (date > todayStr()) return toast("Gelecek tarih için işaretleme yapılamaz.");
-    const existing = st.logs.find((l) => l.medication_id === medId && l.log_date === date && l.time_slot === slot);
-    if (existing) {
-      const { error } = await st.sb.from("medication_logs").delete().eq("id", existing.id).eq("user_id", st.auth.userId);
-      if (error) return toast("Geri alınamadı: " + error.message);
-      st.logs = st.logs.filter((l) => l.id !== existing.id);
-    } else {
-      const { data, error } = await st.sb
-        .from("medication_logs")
-        .insert({ user_id: st.auth.userId, medication_id: medId, log_date: date, time_slot: slot })
-        .select()
-        .single();
-      if (error) return toast("Kaydedilemedi: " + error.message);
-      st.logs.push(data);
-      toast("✓ Alındı olarak işaretlendi");
+    const lockKey = `${medId}_${date}_${slot}`;
+    if (st.togglingKeys.has(lockKey)) return;
+    st.togglingKeys.add(lockKey);
+    try {
+      const existing = st.logs.find((l) => l.medication_id === medId && l.log_date === date && l.time_slot === slot);
+      if (existing) {
+        const { error } = await st.sb.from("medication_logs").delete().eq("id", existing.id).eq("user_id", st.auth.userId);
+        if (error) return toast("Geri alınamadı: " + error.message);
+        st.logs = st.logs.filter((l) => l.id !== existing.id);
+      } else {
+        const { data, error } = await st.sb
+          .from("medication_logs")
+          .insert({ user_id: st.auth.userId, medication_id: medId, log_date: date, time_slot: slot })
+          .select()
+          .single();
+        if (error) return toast("Kaydedilemedi: " + error.message);
+        st.logs.push(data);
+        toast("✓ Alındı olarak işaretlendi");
+      }
+      renderToday();
+      renderWeek();
+      syncReminders();
+    } finally {
+      st.togglingKeys.delete(lockKey);
     }
-    renderToday();
-    renderWeek();
-    syncReminders();
   }
 
   async function toggleActive(id) {
+    if (!st.sb || !st.auth?.userId) return;
     const m = st.meds.find((x) => x.id === id);
     if (!m) return;
     const next = m.active === false;
@@ -353,6 +364,7 @@
   }
 
   async function toggleReminder(id) {
+    if (!st.sb || !st.auth?.userId) return;
     const m = st.meds.find((x) => x.id === id);
     if (!m) return;
     const next = m.reminder_enabled === false;
@@ -365,6 +377,7 @@
   }
 
   async function removeMed(id) {
+    if (!st.sb || !st.auth?.userId) return;
     const m = st.meds.find((x) => x.id === id);
     if (!m || !window.confirm(`"${m.name}" ve tüm geçmiş kayıtları silinsin mi?`)) return;
     const { error } = await st.sb.from("medications").delete().eq("id", id).eq("user_id", st.auth.userId);
@@ -446,13 +459,17 @@
     if (!st.sb || !st.auth?.userId) return;
     const name = document.getElementById("med-name")?.value.trim();
     if (!name) return toast("İlaç/takviye adı zorunlu.");
-    const times = parseTimes(document.getElementById("med-times")?.value);
-    if (!times || !times.length) return toast("Saatleri 09:00, 21:00 biçiminde yaz.");
+    const asNeeded = Boolean(document.getElementById("med-as-needed")?.checked);
+    const rawTimes = document.getElementById("med-times")?.value;
+    const parsedTimes = parseTimes(rawTimes);
+    if (!asNeeded && (!parsedTimes || !parsedTimes.length)) {
+      return toast("Saatleri 09:00, 21:00 biçiminde yaz.");
+    }
+    const times = parsedTimes && parsedTimes.length ? parsedTimes : [];
     const startDate = document.getElementById("med-start-date")?.value || todayStr();
     const durVal = document.getElementById("med-duration")?.value.trim();
     const dur = durVal ? Math.max(1, Math.min(365, Math.round(Number(durVal)))) : null;
     const endDate = calcEndDate(startDate, dur);
-    const asNeeded = Boolean(document.getElementById("med-as-needed")?.checked);
     const remEnabled = Boolean(document.getElementById("med-reminder")?.checked);
 
     const row = {
@@ -509,9 +526,60 @@
     });
   }
 
+  function restoreLabOverlayHandlers() {
+    const cancelBtn = document.getElementById("btn-lab-parse-cancel");
+    const errBtns = document.getElementById("lab-parse-err-btns");
+    if (cancelBtn) cancelBtn.onclick = null;
+    if (errBtns && errBtns.children.length >= 3) {
+      errBtns.children[0].onclick = null;
+      errBtns.children[1].onclick = null;
+      errBtns.children[2].onclick = null;
+    }
+  }
+
+  function cancelMedScan() {
+    st.scanCancelled = true;
+    if (st.scanAbortCtrl) {
+      try { st.scanAbortCtrl.abort(); } catch (_) {}
+      st.scanAbortCtrl = null;
+    }
+    if (st.progTimer) {
+      clearInterval(st.progTimer);
+      st.progTimer = null;
+    }
+    st.scanning = false;
+    document.getElementById("lab-parse-overlay")?.classList.remove("open");
+    restoreLabOverlayHandlers();
+    toast("Etiket okuma iptal edildi.");
+  }
+
+  function applyMedOverlayHandlers() {
+    const cancelBtn = document.getElementById("btn-lab-parse-cancel");
+    const errBtns = document.getElementById("lab-parse-err-btns");
+    if (cancelBtn) cancelBtn.onclick = cancelMedScan;
+    if (errBtns && errBtns.children.length >= 3) {
+      errBtns.children[0].onclick = () => {
+        document.getElementById("lab-parse-overlay")?.classList.remove("open");
+        restoreLabOverlayHandlers();
+      };
+      errBtns.children[1].onclick = () => {
+        document.getElementById("lab-parse-overlay")?.classList.remove("open");
+        restoreLabOverlayHandlers();
+        openModal();
+      };
+      errBtns.children[2].onclick = () => {
+        document.getElementById("lab-parse-overlay")?.classList.remove("open");
+        restoreLabOverlayHandlers();
+        triggerPhotoScan();
+      };
+    }
+  }
+
   function showMedScanProgress(pct, step, subText, doneCount, errMsg) {
+    if (st.scanCancelled) return;
     const overlay = document.getElementById("lab-parse-overlay");
     if (!overlay) return;
+    applyMedOverlayHandlers();
     const icon = document.getElementById("lab-parse-icon");
     const title = document.getElementById("lab-parse-title");
     const meta = document.getElementById("lab-parse-filemeta");
@@ -597,19 +665,19 @@
           <div class="field" style="grid-column:1/-1;"><label>Talimat / Not</label><input class="ms-notes" type="text" value="${esc(item.notes || "")}" /></div>
           <div style="grid-column:1/-1; display:flex; gap:14px; flex-wrap:wrap;">
             <label class="med-check-row"><input class="ms-prn" type="checkbox" ${item.as_needed ? "checked" : ""} /><span>⚡ Gerektiğinde</span></label>
-            <label class="med-check-row"><input class="ms-rem" type="checkbox" ${item.as_needed ? "" : "checked"} /><span>🔔 Hatırlatıcı</span></label>
+            <label class="med-check-row"><input class="ms-rem" type="checkbox" ${!item.as_needed && item.reminder_enabled !== false ? "checked" : ""} /><span>🔔 Hatırlatıcı</span></label>
           </div>
         </div>
       </div>`)
       .join("");
   }
 
-  function collectScanDrafts() {
+  function collectScanDrafts(keepEmpty = false) {
     const out = [];
     document.querySelectorAll("#med-scan-list .med-scan-card").forEach((card) => {
       const g = (c) => card.querySelector(c)?.value.trim() || "";
       const name = g(".ms-name");
-      if (!name) return;
+      if (!name && !keepEmpty) return;
       const times = parseTimes(g(".ms-times")) || ["09:00"];
       const startDate = g(".ms-start") || todayStr();
       const durVal = g(".ms-dur");
@@ -675,10 +743,13 @@
     if (!file || st.scanning) return;
     if (!st.auth?.authenticated) return toast("Önce giriş yapmalısın.");
     st.scanning = true;
+    st.scanCancelled = false;
+    st.scanAbortCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     st.progVal = 12;
     showMedScanProgress(14, 1, file.name || "Etiket fotoğrafı");
 
     st.progTimer = setInterval(() => {
+      if (st.scanCancelled) return;
       const rem = 90 - st.progVal;
       if (rem <= 0.4) return;
       st.progVal += Math.max(0.4, rem * 0.08);
@@ -687,6 +758,7 @@
 
     try {
       const base64 = await resizeMedPhoto(file);
+      if (st.scanCancelled) return;
       const token = await getToken();
       if (!token) throw new Error("Oturum bulunamadı.");
       showMedScanProgress(26, 2);
@@ -695,8 +767,10 @@
         method: "POST",
         headers: { "Content-Type": "application/json", apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${token}` },
         body: JSON.stringify({ action: "parseMedicationLabel", file_base64: base64, mime_type: "image/jpeg" }),
+        ...(st.scanAbortCtrl ? { signal: st.scanAbortCtrl.signal } : {}),
       });
       const json = await res.json().catch(() => ({}));
+      if (st.scanCancelled) return;
       if (!res.ok || !json.ok || !Array.isArray(json.items) || !json.items.length) {
         throw new Error(json.error || "Etiket okunamadı.");
       }
@@ -705,14 +779,18 @@
       st.progTimer = null;
       showMedScanProgress(100, 5, null, json.items.length);
       await new Promise((r) => setTimeout(r, 380));
+      if (st.scanCancelled) return;
       document.getElementById("lab-parse-overlay")?.classList.remove("open");
+      restoreLabOverlayHandlers();
       openScanModal(json.items);
     } catch (err) {
+      if (st.scanCancelled || err?.name === "AbortError") return;
       clearInterval(st.progTimer);
       st.progTimer = null;
       showMedScanProgress(st.progVal, 2, null, null, err.message || "Etiket okunamadı.");
     } finally {
       if (st.progTimer) { clearInterval(st.progTimer); st.progTimer = null; }
+      st.scanAbortCtrl = null;
       st.scanning = false;
     }
   }
@@ -767,8 +845,9 @@
 
       times.forEach((slot, si) => {
         const [hh, mm] = slot.split(":");
-        const endH = String(Number(hh)).padStart(2, "0");
-        const endM = String(Math.min(59, Number(mm) + 15)).padStart(2, "0");
+        const endTotalMin = Number(hh) * 60 + Number(mm) + 15;
+        const endH = String(Math.floor(endTotalMin / 60) % 24).padStart(2, "0");
+        const endM = String(endTotalMin % 60).padStart(2, "0");
         events.push([
           "BEGIN:VEVENT",
           `UID:gc-med-${mi}-${si}-${Date.now()}@garmincoach`,
@@ -921,7 +1000,7 @@
   window.pickMedPhotoSource = pickMedPhotoSource;
   window.closeMedScanModal = closeScanModal;
   window.removeMedScanRow = function (i) {
-    st.scanDrafts = collectScanDrafts();
+    st.scanDrafts = collectScanDrafts(true);
     st.scanDrafts.splice(i, 1);
     renderScanDrafts();
   };

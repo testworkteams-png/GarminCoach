@@ -557,8 +557,9 @@
   }
 
   async function fetchLiveWeatherForTheme(settings) {
-    const lat = Number(settings?.active_lat);
-    const lon = Number(settings?.active_lon);
+    const hasCoords = settings?.active_lat != null && settings?.active_lat !== "" && settings?.active_lon != null && settings?.active_lon !== "";
+    const lat = hasCoords ? Number(settings.active_lat) : NaN;
+    const lon = hasCoords ? Number(settings.active_lon) : NaN;
     const city = settings?.active_city || settings?.default_city || null;
 
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
@@ -576,11 +577,15 @@
       return { ...cached.weather, city: city || cached.weather.city };
     }
 
+    let timeoutId = null;
     try {
       const url =
         `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
         `&current=temperature_2m,weather_code,wind_speed_10m,is_day,cloud_cover&timezone=Europe%2FIstanbul`;
-      const res = await fetch(url, { signal: AbortSignal.timeout(5500) });
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      if (ctrl) timeoutId = setTimeout(() => ctrl.abort(), 5500);
+      const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+      if (timeoutId) clearTimeout(timeoutId);
       if (res.ok) {
         const json = await res.json();
         const cur = json?.current;
@@ -873,6 +878,12 @@
   }
 
   async function refreshFromSettings(settings) {
+    if (settings === null) {
+      lastSettings = null;
+      lastWeather = null;
+      applyCurrentTheme();
+      return;
+    }
     lastSettings = settings || lastSettings;
     applyCurrentTheme();
     const fetched = await fetchLiveWeatherForTheme(lastSettings);

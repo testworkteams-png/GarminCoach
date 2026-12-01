@@ -92,11 +92,14 @@ async function apiCall(payload) {
   });
 }
 
+let toastTimer = null;
 function showToast(msg) {
   const el = document.getElementById("toast");
+  if (!el) return;
   el.textContent = msg;
   el.classList.add("show");
-  setTimeout(() => el.classList.remove("show"), 3600);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 3600);
 }
 
 function escapeHtml(str) {
@@ -104,7 +107,8 @@ function escapeHtml(str) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function fmtDuration(sec) {
@@ -238,6 +242,21 @@ function getIstanbulTodayIso() {
   }
 }
 
+function getIstanbulHour() {
+  try {
+    const h = Number(
+      new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Europe/Istanbul",
+        hour: "2-digit",
+        hour12: false,
+      }).format(new Date())
+    );
+    return Number.isFinite(h) ? h % 24 : new Date().getHours();
+  } catch (_) {
+    return new Date().getHours();
+  }
+}
+
 async function autoSyncGarminOnLaunch() {
   if (!state.auth.authenticated || !state.auth.userId) return;
   if (state._autoSyncInFlight) return;
@@ -284,12 +303,14 @@ async function autoSyncGarminOnLaunch() {
 
   try {
     const res = await apiCall({ action: "gunlukGarminAnalizi", silent: true, force: true });
+    if (!state.auth.authenticated || state.auth.userId !== uid) return;
     const data = await res.json().catch(() => null);
     if (res.ok && data?.ok !== false) {
       const [bioRes, actRes] = await Promise.all([
         sb.from("daily_biometrics").select("*").eq("user_id", uid).order("log_date", { ascending: false }).limit(365),
         sb.from("activities").select("*").eq("user_id", uid).order("start_time_local", { ascending: false }).limit(200),
       ]);
+      if (!state.auth.authenticated || state.auth.userId !== uid) return;
       if (Array.isArray(bioRes.data)) state.biometrics = bioRes.data;
       if (Array.isArray(actRes.data)) state.activities = actRes.data;
       renderAll();
@@ -318,6 +339,8 @@ async function loadAllData() {
     apiCall({ action: "getIntegrationStatus" }).then((r) => r.json()).catch(() => null),
   ]);
 
+  if (!state.auth.authenticated || state.auth.userId !== uid) return;
+
   state.settings = settingsRes.data || null;
   state.biometrics = bioRes.data || [];
   state.activities = actRes.data || [];
@@ -336,8 +359,6 @@ async function loadAllData() {
   window.GarminMeds?.initForUser(state.auth, sb);
   window.GarminLabs?.initForUser(state.auth, sb);
   renderAll();
-  renderNotifications();
-  renderMonthly();
   updateGarminOnboardingBanner();
 
   if (!state._autoGpsChecked && state.settings && !state.settings.manual_city_override && state.settings.location_source === "DEFAULT") {
@@ -426,7 +447,7 @@ function renderTopbar() {
   const weatherPill = document.getElementById("pill-weather");
   const w = latest?.evening_weather || null;
   if (weatherPill) {
-    const nowHr = new Date().getHours();
+    const nowHr = getIstanbulHour();
     const liveSlot = Array.isArray(w?.hourly_slots)
       ? w.hourly_slots.find((sl) => (sl?.day_offset ?? 0) === 0 && parseInt(String(sl?.hour || "").slice(0, 2), 10) === nowHr)
       : null;
@@ -619,6 +640,7 @@ function renderHomeLiveCockpit(latest) {
   let recBaseH = 24;
   let recRemH = 0;
   let recElapsedH = null;
+  let recLowReadinessOnly = false;
   if (lastAct?.start_time_local) {
     const startMs = new Date(lastAct.start_time_local).getTime();
     const durSec = Number(lastAct.duration_seconds || 0);
@@ -629,11 +651,15 @@ function renderHomeLiveCockpit(latest) {
       const ana = Number(lastAct.anaerobic_te || 0);
       const durMin = Math.round(durSec / 60);
       recBaseH = load > 0
-        ? Math.min(72, Math.max(8, Math.round(load * 0.35 + ana * 4)))
-        : Math.min(48, Math.max(8, Math.round(durMin * 0.4)));
+        ? Math.min(72, Math.max(4, Math.round(load * 0.35 + ana * 4)))
+        : Math.min(48, Math.max(2, Math.round(durMin * 0.35)));
       let rem = Math.max(0, recBaseH - recElapsedH);
       if (rScoreNum != null && rScoreNum >= 80 && (sleepScore == null || sleepScore >= 75)) {
         rem *= 0.85;
+      } else if (rem === 0 && rScoreNum != null && rScoreNum < 55) {
+        rem = Math.round((60 - rScoreNum) * 0.4);
+        recBaseH = Math.max(recBaseH, rem);
+        recLowReadinessOnly = true;
       } else if (rScoreNum != null && rScoreNum < 55) {
         rem = Math.max(rem, Math.round((60 - rScoreNum) * 0.4));
       }
@@ -641,11 +667,15 @@ function renderHomeLiveCockpit(latest) {
     }
   } else if (rScoreNum != null && rScoreNum < 55) {
     recRemH = Math.round((60 - rScoreNum) * 0.4);
+    recBaseH = Math.max(12, recRemH);
+    recLowReadinessOnly = true;
   }
   const recValText = recRemH === 0 ? "Şimdi Hazır" : `${recRemH} sa sonra`;
   const recMetaText = recRemH === 0
     ? (recElapsedH != null ? `Tam toparlanma · Son seans ${Math.round(recElapsedH)} sa önce` : "Tam toparlanma")
-    : `${lastAct?.activity_name ? `${String(lastAct.activity_name).slice(0, 22)} · ` : ""}Hazırlık ${rScoreNum ?? "--"}/100`;
+    : recLowReadinessOnly
+      ? `Düşük hazırlık puanı (${rScoreNum ?? "--"}/100) · Dinlenme önerilir`
+      : `${lastAct?.activity_name ? `${String(lastAct.activity_name).slice(0, 22)} · ` : ""}Hazırlık ${rScoreNum ?? "--"}/100`;
   const recPct = recRemH === 0 ? 100 : clampPct(((recBaseH - recRemH) / Math.max(1, recBaseH)) * 100, 12, 95);
   const recColor = recRemH === 0 ? "#10b981" : recRemH <= 8 ? "#0ea5e9" : recRemH <= 20 ? "#f59e0b" : "#ef4444";
 
@@ -1161,15 +1191,6 @@ function computeImmunityRadar(bios, acts, settings) {
   };
 }
 
-window.toggleImmunityAccordion = function (forceOpen) {
-  const card = document.getElementById("immunity-radar-card");
-  const btn = document.getElementById("immunity-acc-toggle");
-  if (!card) return;
-  const nextOpen = typeof forceOpen === "boolean" ? forceOpen : !card.classList.contains("is-open");
-  card.classList.toggle("is-open", nextOpen);
-  if (btn) btn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
-};
-
 function renderImmunityRadar(s) {
   const card = document.getElementById("immunity-radar-card");
   if (!card) return;
@@ -1598,10 +1619,7 @@ function renderDashboard() {
 
   // All-Day Live AQI Semicircle Gauge & Forward-Looking 6-Hour Strip (Now + 5h)
   const w = latest.evening_weather || {};
-  const nowDt = new Date();
-  const nowHour = nowDt.getHours();
-  const nowMin = nowDt.getMinutes();
-  const nowTimeStr = `${String(nowHour).padStart(2, "0")}:${String(nowMin).padStart(2, "0")}`;
+  const nowHour = getIstanbulHour();
   const dialByAqi = (val) => (val > 75 ? "KIRMIZI" : val > 50 ? "TURUNCU" : val > 25 ? "SARI" : "YEŞİL");
   const badgeClsFor = (lvl) =>
     lvl === "YEŞİL" ? "badge-ok" : lvl === "SARI" ? "badge-warn" : lvl === "TURUNCU" ? "badge-orange" : "badge-crit";
@@ -1877,7 +1895,11 @@ function renderActiveIntelligence3x(latest) {
   let workoutMsg = "Henüz kaydedilmiş antrenman bulunamadı.";
   let workoutBadge = "Beklemede";
   if (lastAct) {
-    const waterMl = Math.max(200, Math.round((Number(lastAct.session_comparison?.water_ml || 250)) / 50) * 50);
+    const rawSweatMl = Number(lastAct.session_comparison?.water_ml || 250);
+    const rawRehydMl = Number(lastAct.session_comparison?.rehyd_ml);
+    const waterMl = rawRehydMl > 0
+      ? Math.max(200, Math.round(rawRehydMl / 50) * 50)
+      : Math.max(200, Math.round((rawSweatMl * 1.5) / 50) * 50);
     const waterCups = Math.max(1, Math.round((waterMl / 250) * 2) / 2);
     const dist = Number(lastAct.distance_meters || 0);
     const durMin = Math.max(1, Number(lastAct.duration_seconds || 0) / 60);
@@ -1887,7 +1909,7 @@ function renderActiveIntelligence3x(latest) {
       : lastAct.training_load != null
         ? ` Antrenman yükü: ${lastAct.training_load}.`
         : "";
-    workoutBadge = String(lastAct.start_time_local || "").slice(5, 16).replace("T", " ");
+    workoutBadge = fmtIstanbulDateTime(lastAct.start_time_local);
     workoutMsg = `${lastAct.activity_name} (${fmtDuration(lastAct.duration_seconds)}, ort. ${lastAct.avg_hr ?? "--"} atım/dk). Toparlanma için ~${waterMl} ml (${waterCups} bardak) su içmen yeterli.${efNote}`;
   }
 
@@ -1945,7 +1967,12 @@ function renderCorrelationMatrix() {
   const pairsList = [
     {
       title: "Gece Stresi → Gece Toparlanması",
-      res: computePearsonCorr(rows.map((d) => [Number(d.sleep_stress_avg), Number(d.hrv_nightly_avg)])),
+      res: computePearsonCorr(
+        rows.map((d) => [
+          d.sleep_stress_avg != null ? Number(d.sleep_stress_avg) : NaN,
+          d.hrv_nightly_avg != null ? Number(d.hrv_nightly_avg) : NaN,
+        ])
+      ),
       goodSign: -1,
       getInsight: (r) => {
         if (r <= -0.35) return "Gece stresin düştükçe vücudun gece daha iyi toparlanıyor. Akşam sakinliği doğrudan fayda sağlıyor.";
@@ -1955,7 +1982,12 @@ function renderCorrelationMatrix() {
     },
     {
       title: "Gece Enerji Şarjı → Sabah Zindeliği",
-      res: computePearsonCorr(rows.map((d) => [Number(d.body_battery_charged ?? d.body_battery_max), Number(d.readiness_score)])),
+      res: computePearsonCorr(
+        rows.map((d) => {
+          const bbVal = d.body_battery_charged ?? d.body_battery_max;
+          return [bbVal != null ? Number(bbVal) : NaN, d.readiness_score != null ? Number(d.readiness_score) : NaN];
+        })
+      ),
       goodSign: 1,
       getInsight: (r) => {
         if (r >= 0.35) return "Gece enerjin ne kadar iyi dolarsa sabah zindeliğin de o kadar yüksek oluyor.";
@@ -1965,7 +1997,9 @@ function renderCorrelationMatrix() {
     },
     {
       title: "Uyku Süresi → Sabah Zindeliği",
-      res: computePearsonCorr(rows.map((d) => [d.sleep_seconds != null ? d.sleep_seconds / 3600 : NaN, Number(d.readiness_score)])),
+      res: computePearsonCorr(
+        rows.map((d) => [d.sleep_seconds != null ? d.sleep_seconds / 3600 : NaN, d.readiness_score != null ? Number(d.readiness_score) : NaN])
+      ),
       goodSign: 1,
       getInsight: (r) => {
         if (r >= 0.35) return "Uyku süren uzadıkça sabah kendini daha zinde ve hazır hissediyorsun.";
@@ -1976,7 +2010,10 @@ function renderCorrelationMatrix() {
     {
       title: "Günlük Adım → Ertesi Sabah Nabzı",
       res: computePearsonCorr(
-        rows.slice(0, -1).map((d, i) => [Number(d.steps), Number(rows[i + 1]?.rhr)])
+        rows.slice(0, -1).map((d, i) => [
+          d.steps != null ? Number(d.steps) : NaN,
+          rows[i + 1]?.rhr != null ? Number(rows[i + 1].rhr) : NaN,
+        ])
       ),
       goodSign: -1,
       getInsight: (r) => {
@@ -3973,7 +4010,7 @@ function renderTrendChart() {
 
   state.charts.trend = new Chart(ctx, {
     type: "line",
-    data: { labels: last14.map((d) => d.log_date.slice(5)), datasets },
+    data: { labels: last14.map((d) => String(d.log_date || "").slice(5)), datasets },
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -3995,7 +4032,7 @@ function renderTrendChart() {
 function renderDualAnatomySvg(heatmap) {
   const hm = heatmap || {};
   const col = (v) => (!v ? "#1e293b" : v >= 85 ? "#ef4444" : v >= 60 ? "#f59e0b" : "#00e5a3");
-  const clickAttr = (name) => `onclick="selectMuscle('${name}', ${hm[name] || 0})"`;
+  const clickAttr = (name) => `onclick="selectMuscle('${escapeHtml(name)}', ${Number(hm[name]) || 0})"`;
   return `
   <div class="anatomy-svgs">
     <svg width="135" height="215" viewBox="0 0 140 220" aria-label="Ön Anatomi">
@@ -4148,78 +4185,96 @@ function renderWorkouts() {
 
   renderRehydrationCard(act);
 
-  // Connect+ 5: HR-Zone Color-Gradient GPS Map + Dark / Topo 3D Layer
+  // Connect+ 5: HR-Zone Color-Gradient GPS Map + Dark / Topo 3D Layer (only initialize/fit when detail view is visible)
   const route = act.time_series?.route;
   const ts = act.time_series || {};
   const hrSeries = Array.isArray(ts.hr) ? ts.hr : [];
-  if (!state.map && document.getElementById("activity-map")) {
-    state.map = L.map("activity-map").setView([act.start_lat || 41.0256, act.start_lon || 29.0963], 14);
-    applyMapTileLayer();
-  }
-  if (state.map) {
-    if (state.routeLayer) state.map.removeLayer(state.routeLayer);
-    if (Array.isArray(route) && route.length > 1) {
-      const fg = L.featureGroup();
-      const totalPts = route.length;
-      const colorForHr = (hr) => {
-        const v = Number(hr ?? act.avg_hr ?? 120);
-        if (v >= 152) return "#ef4444";
-        if (v >= 135) return "#f59e0b";
-        if (v >= 115) return "#00e5a3";
-        return "#38bdf8";
-      };
-      const hrAtPointIdx = (ptIdx) => {
-        if (!hrSeries.length) return act.avg_hr ?? 120;
-        const hIdx = Math.min(hrSeries.length - 1, Math.floor((ptIdx / Math.max(1, totalPts - 1)) * hrSeries.length));
-        return hrSeries[hIdx];
-      };
+  if (isDetail) {
+    if (!state.map && document.getElementById("activity-map")) {
+      state.map = L.map("activity-map").setView([act.start_lat || 41.0256, act.start_lon || 29.0963], 14);
+      applyMapTileLayer();
+    }
+    if (state.map) {
+      if (state.routeLayer) state.map.removeLayer(state.routeLayer);
+      state._pendingRouteBounds = null;
+      if (Array.isArray(route) && route.length > 1) {
+        const fg = L.featureGroup();
+        const totalPts = route.length;
+        const colorForHr = (hr) => {
+          const v = Number(hr ?? act.avg_hr ?? 120);
+          if (v >= 152) return "#ef4444";
+          if (v >= 135) return "#f59e0b";
+          if (v >= 115) return "#00e5a3";
+          return "#38bdf8";
+        };
+        const hrAtPointIdx = (ptIdx) => {
+          if (!hrSeries.length) return act.avg_hr ?? 120;
+          const hIdx = Math.min(hrSeries.length - 1, Math.floor((ptIdx / Math.max(1, totalPts - 1)) * hrSeries.length));
+          return hrSeries[hIdx];
+        };
 
-      let curColor = colorForHr(hrAtPointIdx(0));
-      let segCoords = [route[0], route[1]];
-      for (let i = 1; i < totalPts - 1; i++) {
-        const nextColor = colorForHr(hrAtPointIdx(i));
-        if (nextColor === curColor) {
-          segCoords.push(route[i + 1]);
-        } else {
+        let curColor = colorForHr(hrAtPointIdx(0));
+        let segCoords = [route[0], route[1]];
+        for (let i = 1; i < totalPts - 1; i++) {
+          const nextColor = colorForHr(hrAtPointIdx(i));
+          if (nextColor === curColor) {
+            segCoords.push(route[i + 1]);
+          } else {
+            L.polyline(segCoords, { color: curColor, weight: 5, opacity: 0.92 }).addTo(fg);
+            curColor = nextColor;
+            segCoords = [route[i], route[i + 1]];
+          }
+        }
+        if (segCoords.length > 1) {
           L.polyline(segCoords, { color: curColor, weight: 5, opacity: 0.92 }).addTo(fg);
-          curColor = nextColor;
-          segCoords = [route[i], route[i + 1]];
         }
-      }
-      if (segCoords.length > 1) {
-        L.polyline(segCoords, { color: curColor, weight: 5, opacity: 0.92 }).addTo(fg);
-      }
 
-      L.circleMarker(route[0], { radius: 7, color: "#00e5a3", fillColor: "#00e5a3", fillOpacity: 1 })
-        .bindTooltip("🟢 Başlangıç")
-        .addTo(fg);
-      L.circleMarker(route[totalPts - 1], { radius: 7, color: "#0f172a", fillColor: "#f8fafc", fillOpacity: 1 })
-        .bindTooltip("🏁 Bitiş")
-        .addTo(fg);
+        L.circleMarker(route[0], { radius: 7, color: "#00e5a3", fillColor: "#00e5a3", fillOpacity: 1 })
+          .bindTooltip("🟢 Başlangıç")
+          .addTo(fg);
+        L.circleMarker(route[totalPts - 1], { radius: 7, color: "#0f172a", fillColor: "#f8fafc", fillOpacity: 1 })
+          .bindTooltip("🏁 Bitiş")
+          .addTo(fg);
 
-      if (hrSeries.length) {
-        let peakVal = -1;
-        let peakIdx = 0;
-        hrSeries.forEach((v, idx) => {
-          if (Number(v) > peakVal) { peakVal = Number(v); peakIdx = idx; }
+        if (hrSeries.length) {
+          let peakVal = -1;
+          let peakIdx = 0;
+          hrSeries.forEach((v, idx) => {
+            if (Number(v) > peakVal) { peakVal = Number(v); peakIdx = idx; }
+          });
+          if (peakVal > 0) {
+            const rIdx = Math.min(totalPts - 1, Math.round((peakIdx / Math.max(1, hrSeries.length - 1)) * (totalPts - 1)));
+            L.circleMarker(route[rIdx], { radius: 7, color: "#fff", weight: 2, fillColor: "#ef4444", fillOpacity: 1 })
+              .bindTooltip(`🔥 Tepe Nabız: ${peakVal} atım/dk`)
+              .addTo(fg);
+          }
+        }
+
+        state.routeLayer = fg.addTo(state.map);
+        state._pendingRouteBounds = fg.getBounds();
+        requestAnimationFrame(() => {
+          setTimeout(() => {
+            try {
+              state.map?.invalidateSize?.(true);
+              if (state._pendingRouteBounds) state.map.fitBounds(state._pendingRouteBounds, { padding: [24, 24] });
+            } catch (_) {}
+          }, 60);
         });
-        if (peakVal > 0) {
-          const rIdx = Math.min(totalPts - 1, Math.round((peakIdx / Math.max(1, hrSeries.length - 1)) * (totalPts - 1)));
-          L.circleMarker(route[rIdx], { radius: 7, color: "#fff", weight: 2, fillColor: "#ef4444", fillOpacity: 1 })
-            .bindTooltip(`🔥 Tepe Nabız: ${peakVal} atım/dk`)
-            .addTo(fg);
-        }
+      } else {
+        const lat = act.start_lat || 41.0256;
+        const lon = act.start_lon || 29.0963;
+        state.routeLayer = L.circleMarker([lat, lon], { radius: 9, color: "#38bdf8", fillColor: "#00e5a3", fillOpacity: 0.7 })
+          .bindTooltip("🏋️ İç Mekan Aktivitesi (GPS Rotası Yok)")
+          .addTo(state.map);
+        requestAnimationFrame(() => {
+          setTimeout(() => {
+            try {
+              state.map?.invalidateSize?.(true);
+              state.map?.setView?.([lat, lon], 14);
+            } catch (_) {}
+          }, 60);
+        });
       }
-
-      state.routeLayer = fg.addTo(state.map);
-      state.map.fitBounds(fg.getBounds(), { padding: [24, 24] });
-    } else {
-      const lat = act.start_lat || 41.0256;
-      const lon = act.start_lon || 29.0963;
-      state.routeLayer = L.circleMarker([lat, lon], { radius: 9, color: "#38bdf8", fillColor: "#00e5a3", fillOpacity: 0.7 })
-        .bindTooltip("🏋️ İç Mekan Aktivitesi (GPS Rotası Yok)")
-        .addTo(state.map);
-      state.map.setView([lat, lon], 14);
     }
   }
 
@@ -4300,6 +4355,10 @@ function renderWorkouts() {
       });
       renderCardiacDriftAndClimb(act, hrSeries, elevArr, gain);
     } else {
+      if (state.charts.activityElev) {
+        state.charts.activityElev.destroy();
+        state.charts.activityElev = null;
+      }
       elevCard.style.display = "none";
       const driftBox = document.getElementById("cardiac-drift-strip");
       if (driftBox) driftBox.innerHTML = "";
@@ -4614,7 +4673,7 @@ function renderRehydrationCard(act) {
   }
 
   panel.innerHTML = `
-    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 14px; border-radius:12px; background:var(--panel-soft); border:1px solid var(--border);">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 14px; border-radius:12px; background:var(--bg-surface); border:1px solid var(--border);">
       <div style="display:flex; flex-direction:column; gap:2px;">
         <div style="display:flex; align-items:baseline; gap:8px;">
           <strong class="mono" style="font-size:18px; color:var(--emerald);">~${targetMl} ml</strong>
@@ -4636,9 +4695,6 @@ window.selectActivity = function (id) {
   state.workoutViewMode = "detail";
   renderWorkouts();
   window.scrollTo({ top: 0, behavior: "smooth" });
-  setTimeout(() => {
-    try { state.map?.invalidateSize?.(); } catch (_) {}
-  }, 150);
 };
 
 window.closeWorkoutDetail = function () {
@@ -4768,7 +4824,7 @@ function renderWeekly() {
   document.getElementById("weekly-schedule-cards").innerHTML = sched
     .map((row, i) => {
       const wDay = fc[i] || {};
-      const isToday = row.day.toLowerCase() === todayDayTr.toLowerCase();
+      const isToday = String(row?.day || "").toLocaleLowerCase("tr-TR") === todayDayTr.toLocaleLowerCase("tr-TR");
       return `
       <div class="day-card ${isToday ? "today-card" : ""}">
         <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -5283,6 +5339,7 @@ window.openNotificationItem = async function (id) {
   if (tabBtn) tabBtn.click();
 
   if (n.activity_id) {
+    state.activityFilter = "ALL";
     state.selectedActivityId = Number(n.activity_id);
     state.workoutViewMode = "detail";
     renderWorkouts();
@@ -5325,7 +5382,7 @@ function updateGarminOnboardingBanner() {
 window.renderArchive = function () {
   const q = (document.getElementById("archive-search")?.value || "").trim().toLowerCase();
   const filtered = state.biometrics.filter((b) =>
-    !q || b.log_date.includes(q) || (b.readiness_status || "").toLowerCase().includes(q) || (b.ai_daily_brief?.headline || "").toLowerCase().includes(q)
+    !q || String(b.log_date || "").includes(q) || (b.readiness_status || "").toLowerCase().includes(q) || (b.ai_daily_brief?.headline || "").toLowerCase().includes(q)
   );
 
   const rolling30 = filtered.slice(0, 30);
@@ -5498,11 +5555,13 @@ window.saveGarminIntegration = async function (ev) {
   }
 };
 
-window.triggerEngine = async function (action, force = false) {
+window.triggerEngine = async function (action, extraOrForce = false) {
   try {
     showToast(`Çalıştırılıyor: ${action}...`);
-    const res = await apiCall({ action, force });
-    const json = await res.json();
+    const extra = typeof extraOrForce === "object" && extraOrForce !== null ? extraOrForce : { force: Boolean(extraOrForce) };
+    const payload = { action, force: extra.force ?? false, ...extra };
+    const res = await apiCall(payload);
+    const json = await res.json().catch(() => ({}));
     if (!res.ok || json.ok === false) throw new Error(json.error || `HTTP ${res.status}`);
     await loadAllData();
     if (action === "aylikCeoRaporu") switchCeoMode("monthly");
@@ -5707,12 +5766,12 @@ window.submitCoachChat = async function (ev) {
 
 window.openWorkoutModal = () => document.getElementById("workout-modal").classList.add("open");
 window.openBiometricModal = () => {
-  document.getElementById("b-date").value = new Date().toISOString().slice(0, 10);
+  document.getElementById("b-date").value = getIstanbulTodayIso();
   document.getElementById("biometric-modal").classList.add("open");
 };
 window.closeModals = () => {
-  document.getElementById("workout-modal").classList.remove("open");
-  document.getElementById("biometric-modal").classList.remove("open");
+  document.getElementById("workout-modal")?.classList.remove("open");
+  document.getElementById("biometric-modal")?.classList.remove("open");
   window.GarminBodyScale?.closeScaleModal?.();
   window.GarminBodyScale?.closeQuickAddSheet?.();
 };
@@ -5738,14 +5797,18 @@ window.submitWorkoutModal = async (ev) => {
   };
   closeModals();
   showToast("Antrenman kaydediliyor...");
-  const res = await apiCall(payload);
-  const json = await res.json();
-  if (json.ok) {
+  try {
+    const res = await apiCall(payload);
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || json.ok === false || !json.activity?.activity_id) {
+      throw new Error(json.error || `HTTP ${res.status}`);
+    }
+    state.activityFilter = "ALL";
     state.selectedActivityId = json.activity.activity_id;
     await loadAllData();
     showToast("Antrenman ve kas haritası güncellendi!");
-  } else {
-    showToast(`Hata: ${json.error}`);
+  } catch (err) {
+    showToast(`Hata: ${err.message}`);
   }
 };
 
@@ -5762,13 +5825,16 @@ window.submitBiometricModal = async (ev) => {
   };
   closeModals();
   showToast("Biyometri kaydediliyor...");
-  const res = await apiCall(payload);
-  const json = await res.json();
-  if (json.ok) {
+  try {
+    const res = await apiCall(payload);
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || json.ok === false || !json.bio) {
+      throw new Error(json.error || `HTTP ${res.status}`);
+    }
     await loadAllData();
     showToast(`Hazırlık skoru hesaplandı: ${json.bio.readiness_score}/100`);
-  } else {
-    showToast(`Hata: ${json.error}`);
+  } catch (err) {
+    showToast(`Hata: ${err.message}`);
   }
 };
 
@@ -5779,7 +5845,7 @@ window.exportCsv = function () {
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `GarminCoach_GunlukVeriler_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `GarminCoach_GunlukVeriler_${getIstanbulTodayIso()}.csv`;
   a.click();
 };
 
@@ -5866,6 +5932,7 @@ async function initNativePushIfAvailable() {
             document.querySelector(`[data-tab="${targetTab}"]`)?.click();
           }
           if (data.activity_id) {
+            state.activityFilter = "ALL";
             state.selectedActivityId = Number(data.activity_id);
             state.workoutViewMode = "detail";
             renderWorkouts();
@@ -5976,10 +6043,51 @@ function hideBootSplash() {
   setTimeout(() => splash.classList.add("hidden"), 260);
 }
 
+let _authListenerAttached = false;
+function attachAuthStateListener() {
+  if (_authListenerAttached || !sb?.auth?.onAuthStateChange) return;
+  _authListenerAttached = true;
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === "TOKEN_REFRESHED" && session?.access_token && session?.refresh_token) {
+      state.auth.accessToken = session.access_token;
+      state.auth.refreshToken = session.refresh_token;
+      const saved = getSavedAuthSession();
+      const remember = saved ? Boolean(saved.remembered) : true;
+      saveAuthSession(
+        {
+          access_token: session.access_token,
+          refresh_token: session.refresh_token,
+          user: {
+            id: state.auth.userId || session.user?.id || null,
+            email: state.auth.email || session.user?.email || null,
+            display_name: state.auth.username || session.user?.user_metadata?.display_name || "Sporcu",
+          },
+        },
+        remember
+      );
+    }
+  });
+}
+
 async function initAuthGate() {
+  attachAuthStateListener();
   const overlay = document.getElementById("auth-gate-overlay");
   const bootSub = document.getElementById("boot-splash-text");
   const saved = getSavedAuthSession();
+
+  try {
+    const { data: liveData } = await sb.auth.getSession();
+    const liveSess = liveData?.session;
+    if (liveSess?.access_token && liveSess?.refresh_token && (saved || localStorage.length > 0)) {
+      if (saved || liveSess.user) {
+        if (bootSub) bootSub.textContent = "Oturum doğrulanıyor...";
+        const remember = saved ? Boolean(saved.remembered) : true;
+        await completeAuthSuccess({ session: liveSess, user: liveSess.user }, remember);
+        hideBootSplash();
+        return;
+      }
+    }
+  } catch (_) {}
 
   if (saved?.access_token && saved?.refresh_token) {
     if (bootSub) bootSub.textContent = "Oturum doğrulanıyor...";
@@ -6158,6 +6266,7 @@ window.logoutApp = async function () {
   state.integration = null;
   state.syncLogs = [];
   state.selectedActivityId = null;
+  state.workoutViewMode = "list";
   state._autoGpsChecked = false;
   state._pushInitialized = false;
 
@@ -6185,7 +6294,6 @@ window.logoutApp = async function () {
   window.GarminBodyScale?.reset();
   window.GarminMeds?.reset();
   window.GarminLabs?.reset();
-  renderNotifications();
   renderAll();
   updateAuthUiLabels();
 
@@ -6225,7 +6333,7 @@ function initPullToRefresh() {
         pulling = false;
         return;
       }
-      if (e.target.closest("#activity-map, .leaflet-container, .modal-backdrop.open, .bottom-sheet-backdrop.open, .bottom-sheet, #scale-review-modal, #notif-drawer, #alerts-drawer, .lab-carousel-track, .lab-carousel-nav, .hourly-strip, .table-wrap, input, textarea, select")) {
+      if (e.target.closest("#activity-map, .leaflet-container, .modal-backdrop.open, .bottom-sheet-backdrop.open, .bottom-sheet, #scale-review-modal, #notif-drawer, #alerts-drawer, #auth-gate-overlay, #app-boot-splash, #rolling-doc-list, .lab-carousel-track, .lab-carousel-nav, .hourly-strip, .table-wrap, input, textarea, select")) {
         pulling = false;
         return;
       }
@@ -6296,20 +6404,21 @@ function initPullToRefresh() {
 
     const refreshLiveLocationOnPullIfNeeded = async () => {
       const manualCity = String(state.settings?.manual_city_override || "").trim();
-      if (manualCity || !("geolocation" in navigator)) return null;
+      if (manualCity || state.settings?.location_source === "GARMIN_GPS" || !("geolocation" in navigator)) return null;
       const pos = await new Promise((resolve) => {
         navigator.geolocation.getCurrentPosition(
           (p) => resolve(p),
           () => resolve(null),
-          { enableHighAccuracy: false, timeout: 4500, maximumAge: 0 }
+          { enableHighAccuracy: false, timeout: 4500, maximumAge: 30000 }
         );
       });
       if (!pos?.coords) return null;
       const newLat = Number(pos.coords.latitude);
       const newLon = Number(pos.coords.longitude);
       if (!Number.isFinite(newLat) || !Number.isFinite(newLon)) return null;
-      const curLat = Number(state.settings?.active_lat);
-      const curLon = Number(state.settings?.active_lon);
+      const hasCur = state.settings?.active_lat != null && state.settings?.active_lon != null;
+      const curLat = hasCur ? Number(state.settings.active_lat) : NaN;
+      const curLon = hasCur ? Number(state.settings.active_lon) : NaN;
       const movedKm = Number.isFinite(curLat) && Number.isFinite(curLon) ? haversineKm(curLat, curLon, newLat, newLon) : Infinity;
       if (movedKm < 1.0) return null;
       const live_city = await reverseGeocodeClientTr(newLat, newLon);
@@ -6328,9 +6437,16 @@ function initPullToRefresh() {
     };
 
     try {
-      const locRes = await refreshLiveLocationOnPullIfNeeded().catch(() => null);
-      await loadAllData();
-      showToast(locRes?.updated ? `📍 Konum ve veriler güncellendi: ${locRes.city}` : "✓ Veriler güncellendi");
+      const [, locRes] = await Promise.all([
+        loadAllData(),
+        refreshLiveLocationOnPullIfNeeded().catch(() => null),
+      ]);
+      if (locRes?.updated) {
+        await loadAllData();
+        showToast(`📍 Konum ve veriler güncellendi: ${locRes.city}`);
+      } else {
+        showToast("✓ Veriler güncellendi");
+      }
     } catch (_) {
       showToast("Yenileme tamamlanamadı.");
     } finally {
@@ -6341,7 +6457,7 @@ function initPullToRefresh() {
   };
 
   document.addEventListener("touchend", onEnd, { passive: true });
-  document.addEventListener("touchcancel", onEnd, { passive: true });
+  document.addEventListener("touchcancel", resetIndicator, { passive: true });
 }
 
 function initCapacitorBackButton() {
@@ -6358,13 +6474,23 @@ function initCapacitorBackButton() {
 
   try {
     capApp.addListener("backButton", () => {
-      const hasOpenModal =
-        document.getElementById("workout-modal")?.classList.contains("open") ||
-        document.getElementById("biometric-modal")?.classList.contains("open") ||
-        document.getElementById("scale-review-modal")?.classList.contains("open") ||
-        document.getElementById("quick-add-sheet")?.classList.contains("open");
+      const openModalIds = [
+        "workout-modal",
+        "biometric-modal",
+        "scale-review-modal",
+        "quick-add-sheet",
+        "body-metric-modal",
+        "body-ai-modal",
+        "lab-modal",
+        "lab-parse-overlay",
+        "med-modal",
+        "med-scan-modal",
+        "med-scan-source-sheet",
+      ];
+      const hasOpenModal = openModalIds.some((id) => document.getElementById(id)?.classList.contains("open"));
       if (hasOpenModal) {
         window.closeModals?.();
+        openModalIds.forEach((id) => document.getElementById(id)?.classList.remove("open"));
         return;
       }
 
