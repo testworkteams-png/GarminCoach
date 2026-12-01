@@ -695,16 +695,17 @@
       <section id="tab-workouts" class="tab-panel">
         <div id="workouts-list-view">
           <div class="card">
-            <div class="card-header">
+            <div class="card-header workouts-card-head">
               <div>
                 <div class="card-title">Antrenman Geçmişi</div>
                 <div class="card-sub">İncelemek istediğiniz seansa dokunun</div>
               </div>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button class="btn btn-cyan btn-sm" onclick="openWorkoutModal()">+ Seans Ekle</button>
-                <button class="btn btn-primary btn-sm" onclick="triggerEngine('sonAntrenmaniManuelAnalizEt')">⚡ Analiz Et</button>
+              <div class="workouts-head-actions">
+                <button type="button" class="btn btn-cyan btn-xs" onclick="openWorkoutModal()">+ Ekle</button>
+                <button type="button" class="btn btn-primary btn-xs" onclick="triggerEngine('sonAntrenmaniManuelAnalizEt')">⚡ Analiz</button>
               </div>
             </div>
+            <div id="activity-mix-wrap" class="activity-mix-wrap hidden"></div>
             <div class="chip-group" id="activity-filter-chips" style="margin-bottom:12px;">
               <button class="chip active" onclick="filterActivities('ALL', this)">Tümü</button>
             </div>

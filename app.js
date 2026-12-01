@@ -28,6 +28,7 @@ const state = {
   syncLogs: [],
   selectedActivityId: null,
   activityFilter: "ALL",
+  activityMixMode: "count",
   trendMode: "hrv",
   hrvChartMode: "night",
   hrChartMode: "intraday",
@@ -4079,31 +4080,39 @@ window.selectMuscle = function (name, val) {
   document.getElementById("selected-muscle-badge").textContent = `${name}: %${val} Yük`;
 };
 
+const ACTIVITY_FALLBACK_COLORS = ["#38bdf8", "#00e5a3", "#f59e0b", "#a78bfa", "#f43f5e", "#06b6d4"];
+
 const ACTIVITY_TYPE_META = {
-  strength_training: { icon: "🏋️", label: "Kuvvet" },
-  walking: { icon: "🚶", label: "Yürüyüş" },
-  running: { icon: "🏃", label: "Koşu" },
-  indoor_rowing: { icon: "🚣", label: "Kürek" },
-  rowing: { icon: "🚣", label: "Kürek" },
-  meditation: { icon: "🧘", label: "Meditasyon" },
-  breathwork: { icon: "🧘", label: "Nefes" },
-  yoga: { icon: "🧘", label: "Yoga" },
-  cycling: { icon: "🚴", label: "Bisiklet" },
-  indoor_cycling: { icon: "🚴", label: "Bisiklet" },
-  swimming: { icon: "🏊", label: "Yüzme" },
-  lap_swimming: { icon: "🏊", label: "Yüzme" },
-  open_water_swimming: { icon: "🏊", label: "Yüzme" },
-  hiking: { icon: "🥾", label: "Doğa Yürüyüşü" },
-  elliptical: { icon: "🏃", label: "Eliptik" },
-  hiit: { icon: "🔥", label: "HIIT" },
-  cardio: { icon: "🔥", label: "Kardiyo" }
+  strength_training: { icon: "🏋️", label: "Kuvvet", color: "#00e5a3" },
+  walking: { icon: "🚶", label: "Yürüyüş", color: "#38bdf8" },
+  running: { icon: "🏃", label: "Koşu", color: "#22c55e" },
+  indoor_rowing: { icon: "🚣", label: "Kürek", color: "#f59e0b" },
+  rowing: { icon: "🚣", label: "Kürek", color: "#f59e0b" },
+  meditation: { icon: "🧘", label: "Meditasyon", color: "#a78bfa" },
+  breathwork: { icon: "🧘", label: "Nefes", color: "#a78bfa" },
+  yoga: { icon: "🧘", label: "Yoga", color: "#a78bfa" },
+  cycling: { icon: "🚴", label: "Bisiklet", color: "#f43f5e" },
+  indoor_cycling: { icon: "🚴", label: "Bisiklet", color: "#f43f5e" },
+  swimming: { icon: "🏊", label: "Yüzme", color: "#06b6d4" },
+  lap_swimming: { icon: "🏊", label: "Yüzme", color: "#06b6d4" },
+  open_water_swimming: { icon: "🏊", label: "Yüzme", color: "#06b6d4" },
+  hiking: { icon: "🥾", label: "Doğa Yürüyüşü", color: "#84cc16" },
+  elliptical: { icon: "🏃", label: "Eliptik", color: "#fb923c" },
+  hiit: { icon: "🔥", label: "HIIT", color: "#ef4444" },
+  cardio: { icon: "🔥", label: "Kardiyo", color: "#ef4444" }
 };
 
 function getActivityTypeMeta(type) {
   const key = String(type || "other").toLowerCase();
   if (ACTIVITY_TYPE_META[key]) return ACTIVITY_TYPE_META[key];
   const fallback = key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-  return { icon: "⚡", label: fallback || "Diğer" };
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  return {
+    icon: "⚡",
+    label: fallback || "Diğer",
+    color: ACTIVITY_FALLBACK_COLORS[hash % ACTIVITY_FALLBACK_COLORS.length]
+  };
 }
 
 window.filterActivities = function (mode, btn) {
@@ -4112,6 +4121,16 @@ window.filterActivities = function (mode, btn) {
     btn.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
     btn.classList.add("active");
   }
+  renderWorkouts();
+};
+
+window.toggleActivityFilter = function (mode) {
+  state.activityFilter = state.activityFilter === mode ? "ALL" : mode;
+  renderWorkouts();
+};
+
+window.toggleActivityMixMode = function () {
+  state.activityMixMode = state.activityMixMode === "duration" ? "count" : "duration";
   renderWorkouts();
 };
 
@@ -4138,6 +4157,91 @@ function renderActivityFilterChips() {
   wrap.innerHTML = chips.join("");
 }
 
+function renderActivityMixWheel() {
+  const wrap = document.getElementById("activity-mix-wrap");
+  if (!wrap) return;
+  if (!state.activities.length) {
+    wrap.classList.add("hidden");
+    wrap.innerHTML = "";
+    return;
+  }
+  wrap.classList.remove("hidden");
+
+  const stats = new Map();
+  let totalDuration = 0;
+  state.activities.forEach((a) => {
+    const key = String(a.activity_type || "other");
+    const dur = Math.max(0, Number(a.duration_seconds) || 0);
+    totalDuration += dur;
+    const prev = stats.get(key) || { key, count: 0, durationSec: 0 };
+    prev.count += 1;
+    prev.durationSec += dur;
+    stats.set(key, prev);
+  });
+
+  const isDur = state.activityMixMode === "duration" && totalDuration > 0;
+  const total = isDur ? totalDuration : state.activities.length;
+  const items = [...stats.values()]
+    .map((it) => ({
+      ...it,
+      val: isDur ? it.durationSec : it.count,
+      meta: getActivityTypeMeta(it.key)
+    }))
+    .sort((a, b) => b.val - a.val || b.count - a.count);
+
+  const r = 38;
+  const circ = 2 * Math.PI * r;
+  const hasSelected = state.activityFilter !== "ALL" && items.some((it) => it.key === state.activityFilter);
+  let offset = 0;
+
+  const segments = items.map((it) => {
+    const frac = total > 0 ? it.val / total : 0;
+    const segLen = frac * circ;
+    const isSel = hasSelected && state.activityFilter === it.key;
+    const opacity = hasSelected && !isSel ? "0.32" : "1";
+    const sw = isSel ? "13" : "11";
+    const dash = `${segLen.toFixed(2)} ${(circ - segLen).toFixed(2)}`;
+    const dashOff = (-offset).toFixed(2);
+    offset += segLen;
+    return `<circle class="activity-wheel-seg${isSel ? " active" : ""}" cx="50" cy="50" r="${r}" fill="none" stroke="${it.meta.color}" stroke-width="${sw}" stroke-dasharray="${dash}" stroke-dashoffset="${dashOff}" opacity="${opacity}" data-filter="${escapeHtml(it.key)}" onclick="toggleActivityFilter(this.dataset.filter)"><title>${escapeHtml(it.meta.label)}: %${Math.round(frac * 100)}</title></circle>`;
+  }).join("");
+
+  let centerVal = isDur ? fmtDuration(totalDuration) : String(state.activities.length);
+  let centerLbl = isDur ? "SÜRE ⇄" : "SEANS ⇄";
+  if (hasSelected) {
+    const selItem = items.find((it) => it.key === state.activityFilter);
+    const selPct = total > 0 ? Math.round(((selItem?.val || 0) / total) * 100) : 0;
+    centerVal = `%${selPct}`;
+    centerLbl = `${escapeHtml(selItem.meta.label)} ⇄`;
+  }
+
+  const legend = items.map((it) => {
+    const pct = total > 0 ? Math.round((it.val / total) * 100) : 0;
+    const isSel = state.activityFilter === it.key;
+    const subVal = isDur ? fmtDuration(it.durationSec) : String(it.count);
+    return `<button type="button" class="activity-mix-item${isSel ? " active" : ""}" data-filter="${escapeHtml(it.key)}" onclick="toggleActivityFilter(this.dataset.filter)">
+      <span class="activity-mix-dot" style="background:${it.meta.color};"></span>
+      <span class="activity-mix-name">${escapeHtml(it.meta.label)}</span>
+      <span class="activity-mix-pct mono">%${pct}</span>
+      <span class="activity-mix-sub mono">(${escapeHtml(subVal)})</span>
+    </button>`;
+  }).join("");
+
+  wrap.innerHTML = `
+    <div class="activity-wheel-box">
+      <svg class="activity-wheel-svg" viewBox="0 0 100 100" aria-label="Aktivite dağılım tekerleği">
+        <circle class="activity-wheel-track" cx="50" cy="50" r="${r}" fill="none" stroke-width="11"></circle>
+        <g transform="rotate(-90 50 50)">${segments}</g>
+      </svg>
+      <button type="button" class="activity-wheel-center" onclick="toggleActivityMixMode()" title="Seans % / Süre % geçişi">
+        <span class="activity-wheel-val mono">${escapeHtml(centerVal)}</span>
+        <span class="activity-wheel-lbl">${centerLbl}</span>
+      </button>
+    </div>
+    <div class="activity-mix-legend">${legend}</div>
+  `;
+}
+
 function renderWorkouts() {
   const listView = document.getElementById("workouts-list-view");
   const detailView = document.getElementById("workouts-detail-view");
@@ -4146,6 +4250,7 @@ function renderWorkouts() {
   if (detailView) detailView.classList.toggle("hidden", !isDetail);
 
   renderActivityFilterChips();
+  renderActivityMixWheel();
 
   const listEl = document.getElementById("activity-list");
   const filtered = state.activities.filter((a) => {

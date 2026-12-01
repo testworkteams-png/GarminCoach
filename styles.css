@@ -596,6 +596,14 @@ html[data-theme="weather_sunny"] .pill-score-crit {
   border-radius: 9px;
 }
 
+.btn-xs {
+  padding: 4px 9px;
+  font-size: 11px;
+  border-radius: 8px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
 .chip-group {
   display: flex;
   flex-wrap: wrap;
@@ -6374,5 +6382,192 @@ html[data-theme="weather_sunny"] .immunity-signal-chip.crit {
   }
   .immunity-card {
     padding: 9px 10px;
+  }
+}
+
+/* Antrenman Geçmişi Kompakt Başlık & Aktivite Dağılım Tekerleği */
+.workouts-card-head {
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.workouts-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.activity-mix-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border);
+}
+
+.activity-wheel-box {
+  position: relative;
+  width: 82px;
+  height: 82px;
+  flex-shrink: 0;
+}
+
+.activity-wheel-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.activity-wheel-track {
+  stroke: rgba(255, 255, 255, 0.07);
+}
+
+.activity-wheel-seg {
+  cursor: pointer;
+  transition: opacity 0.18s ease, stroke-width 0.18s ease;
+}
+
+.activity-wheel-center {
+  position: absolute;
+  inset: 14px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  text-align: center;
+}
+
+.activity-wheel-val {
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--text);
+}
+
+.activity-wheel-lbl {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-top: 2px;
+  max-width: 50px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-mix-legend {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.activity-mix-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: left;
+  min-width: 0;
+}
+
+.activity-mix-item:hover,
+.activity-mix-item.active {
+  border-color: rgba(0, 229, 163, 0.42);
+  background: rgba(0, 229, 163, 0.08);
+  color: var(--text);
+}
+
+.activity-mix-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.activity-mix-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.activity-mix-pct {
+  font-weight: 800;
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.activity-mix-sub {
+  font-size: 10px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+html[data-theme="weather_sunny"] .activity-mix-wrap {
+  background: rgba(15, 23, 42, 0.03);
+}
+
+html[data-theme="weather_sunny"] .activity-wheel-track {
+  stroke: rgba(15, 23, 42, 0.08);
+}
+
+html[data-theme="weather_sunny"] .activity-mix-item {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+html[data-theme="weather_sunny"] .activity-mix-item.active,
+html[data-theme="weather_sunny"] .activity-mix-item:hover {
+  background: rgba(0, 229, 163, 0.12);
+  border-color: rgba(5, 150, 105, 0.4);
+}
+
+@media (max-width: 480px) {
+  .activity-mix-wrap {
+    gap: 10px;
+    padding: 9px 10px;
+  }
+  .activity-wheel-box {
+    width: 74px;
+    height: 74px;
+  }
+  .activity-wheel-center {
+    inset: 12px;
+  }
+  .activity-wheel-val {
+    font-size: 12.5px;
+  }
+  .activity-mix-legend {
+    gap: 5px;
+  }
+  .activity-mix-item {
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+  .activity-mix-sub {
+    display: none;
   }
 }
