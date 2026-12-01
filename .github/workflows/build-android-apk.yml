@@ -35,7 +35,131 @@ jobs:
       - name: Add Android Capacitor platform
         run: npx cap add android
 
-      - name: Add Android permissions and Share Intent to AndroidManifest.xml
+      - name: Generate Android launcher and notification icons
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+
+          RES_DIR="android/app/src/main/res"
+          mkdir -p "$RES_DIR/drawable" "$RES_DIR/drawable-nodpi" "$RES_DIR/values"
+
+          # Launcher icons (mipmap-*)
+          for pair in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+            dens="${pair%%:*}"
+            sz="${pair##*:}"
+            mkdir -p "$RES_DIR/mipmap-$dens"
+            rsvg-convert -w "$sz" -h "$sz" icon.svg -o "$RES_DIR/mipmap-$dens/ic_launcher.png"
+            rsvg-convert -w "$sz" -h "$sz" icon.svg -o "$RES_DIR/mipmap-$dens/ic_launcher_round.png"
+          done
+
+          # Adaptive icon foreground with 108dp safe-zone padding
+          python3 - <<'PY'
+          from pathlib import Path
+          raw = Path("icon.svg").read_text(encoding="utf-8")
+          inner = raw.split(">", 1)[1].rsplit("</svg>", 1)[0]
+          # Strip full-bleed background rect so adaptive icon background color shines cleanly
+          lines = [ln for ln in inner.splitlines() if 'width="512" height="512"' not in ln]
+          fg_svg = (
+              '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-128 -128 768 768">\n'
+              + "\n".join(lines)
+              + "\n</svg>\n"
+          )
+          Path("/tmp/icon_fg.svg").write_text(fg_svg, encoding="utf-8")
+          PY
+          for pair in "mdpi:108" "hdpi:162" "xhdpi:216" "xxhdpi:324" "xxxhdpi:432"; do
+            dens="${pair%%:*}"
+            sz="${pair##*:}"
+            mkdir -p "$RES_DIR/mipmap-$dens"
+            rsvg-convert -w "$sz" -h "$sz" /tmp/icon_fg.svg -o "$RES_DIR/mipmap-$dens/ic_launcher_foreground.png"
+          done
+
+          # Notification large colored icon
+          rsvg-convert -w 256 -h 256 icon.svg -o "$RES_DIR/drawable-nodpi/ic_notif_large.png"
+
+          # Adaptive icon background + accent color
+          cat <<'XML' > "$RES_DIR/values/ic_launcher_background.xml"
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#050811</color>
+          </resources>
+          XML
+
+          python3 - <<'PY'
+          from pathlib import Path
+          colors_path = Path("android/app/src/main/res/values/colors.xml")
+          if colors_path.exists():
+              txt = colors_path.read_text(encoding="utf-8")
+              if 'name="notif_accent"' not in txt:
+                  txt = txt.replace("</resources>", '    <color name="notif_accent">#00E5A3</color>\n</resources>')
+              colors_path.write_text(txt, encoding="utf-8")
+          else:
+              colors_path.write_text(
+                  '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="notif_accent">#00E5A3</color>\n</resources>\n',
+                  encoding="utf-8",
+              )
+          PY
+
+          # Pure white monochrome status bar icon (24dp VectorDrawable matching icon.svg)
+          cat <<'XML' > "$RES_DIR/drawable/ic_stat_garmincoach.xml"
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="512"
+              android:viewportHeight="512">
+              <path
+                  android:pathData="M256,80 A176,176 0 1,1 103.6,168"
+                  android:strokeColor="#FFFFFFFF"
+                  android:strokeWidth="36"
+                  android:strokeLineCap="round"
+                  android:fillColor="#00000000" />
+              <path
+                  android:pathData="M148,264 L194,264 L218,208 L252,318 L280,246 L302,264 L364,264"
+                  android:strokeColor="#FFFFFFFF"
+                  android:strokeWidth="30"
+                  android:strokeLineCap="round"
+                  android:strokeLineJoin="round"
+                  android:fillColor="#00000000" />
+          </vector>
+          XML
+
+      - name: Configure Firebase and Gradle dependencies
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_B64" | tr -d '\n\r ' | base64 -d > android/app/google-services.json
+            echo "google-services.json written ($(wc -c < android/app/google-services.json) bytes)."
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON_B64 secret is empty; APK will build without google-services.json."
+          fi
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root_gradle = Path("android/build.gradle")
+          rg_txt = root_gradle.read_text(encoding="utf-8")
+          if "com.google.gms:google-services" not in rg_txt:
+              rg_txt = rg_txt.replace(
+                  "dependencies {",
+                  "dependencies {\n        classpath 'com.google.gms:google-services:4.4.2'",
+                  1,
+              )
+              root_gradle.write_text(rg_txt, encoding="utf-8")
+
+          app_gradle = Path("android/app/build.gradle")
+          ag_txt = app_gradle.read_text(encoding="utf-8")
+          if "com.google.firebase:firebase-messaging" not in ag_txt:
+              ag_txt = ag_txt.replace(
+                  "dependencies {",
+                  "dependencies {\n    implementation 'com.google.firebase:firebase-messaging:24.0.3'",
+                  1,
+              )
+          if "com.google.gms.google-services" not in ag_txt:
+              ag_txt += "\nif (file('google-services.json').exists()) {\n    apply plugin: 'com.google.gms.google-services'\n}\n"
+          app_gradle.write_text(ag_txt, encoding="utf-8")
+          PY
+
+      - name: Update AndroidManifest.xml with permissions, share intents, FCM and receivers
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -43,6 +167,8 @@ jobs:
           xml = manifest_path.read_text(encoding="utf-8")
           perms = [
               "android.permission.CAMERA",
+              "android.permission.INTERNET",
+              "android.permission.WAKE_LOCK",
               "android.permission.POST_NOTIFICATIONS",
               "android.permission.SCHEDULE_EXACT_ALARM",
               "android.permission.RECEIVE_BOOT_COMPLETED",
@@ -83,32 +209,892 @@ jobs:
               ])
               xml = xml.replace("</activity>", pdf_filter, 1)
 
+          if "GarminFirebaseMessagingService" not in xml and "</application>" in xml:
+              app_extra = "\n".join([
+                  '        <meta-data',
+                  '            android:name="com.google.firebase.messaging.default_notification_icon"',
+                  '            android:resource="@drawable/ic_stat_garmincoach" />',
+                  '        <meta-data',
+                  '            android:name="com.google.firebase.messaging.default_notification_color"',
+                  '            android:resource="@color/notif_accent" />',
+                  '        <meta-data',
+                  '            android:name="com.google.firebase.messaging.default_notification_channel_id"',
+                  '            android:value="workouts_reports" />',
+                  '',
+                  '        <service',
+                  '            android:name=".GarminFirebaseMessagingService"',
+                  '            android:exported="false">',
+                  '            <intent-filter>',
+                  '                <action android:name="com.google.firebase.MESSAGING_EVENT" />',
+                  '            </intent-filter>',
+                  '        </service>',
+                  '',
+                  '        <receiver',
+                  '            android:name=".GarminNotifActionReceiver"',
+                  '            android:exported="false" />',
+                  '',
+                  '        <receiver',
+                  '            android:name=".GarminMedAlarmReceiver"',
+                  '            android:exported="false" />',
+                  '',
+                  '        <receiver',
+                  '            android:name=".GarminBootReceiver"',
+                  '            android:exported="true">',
+                  '            <intent-filter>',
+                  '                <action android:name="android.intent.action.BOOT_COMPLETED" />',
+                  '                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />',
+                  '            </intent-filter>',
+                  '        </receiver>',
+                  '    </application>',
+              ])
+              xml = xml.replace("</application>", app_extra, 1)
+
           manifest_path.write_text(xml, encoding="utf-8")
           print(manifest_path.read_text(encoding="utf-8"))
           PY
 
-      - name: Configure MainActivity for native image share
+      - name: Write native Android notification, FCM, alarm and share classes
         run: |
-          cat <<'JAVA' > android/app/src/main/java/com/testworkteams/garmincoach/MainActivity.java
+          JAVA_DIR="android/app/src/main/java/com/testworkteams/garmincoach"
+          mkdir -p "$JAVA_DIR"
+
+          cat <<'JAVA' > "$JAVA_DIR/GarminNotifHelper.java"
           package com.testworkteams.garmincoach;
 
+          import android.app.AlarmManager;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.graphics.Bitmap;
+          import android.graphics.BitmapFactory;
+          import android.graphics.Color;
+          import android.os.Build;
+          import androidx.core.app.NotificationCompat;
+          import androidx.core.app.NotificationManagerCompat;
+          import java.io.BufferedReader;
+          import java.io.InputStream;
+          import java.io.InputStreamReader;
+          import java.io.OutputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.nio.charset.StandardCharsets;
+          import java.text.SimpleDateFormat;
+          import java.util.Calendar;
+          import java.util.Date;
+          import java.util.Locale;
+          import java.util.TimeZone;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          public final class GarminNotifHelper {
+              public static final String PREFS_NAME = "garmincoach_native_notif";
+              public static final String KEY_ACTION_TOKEN = "notif_action_token";
+              public static final String KEY_FCM_TOKEN = "fcm_token";
+              public static final String KEY_MED_REMINDERS = "med_reminders_json";
+
+              public static final String CHANNEL_AI_INSIGHTS = "ai_insights";
+              public static final String CHANNEL_MEDICATIONS = "medications";
+              public static final String CHANNEL_WORKOUTS = "workouts_reports";
+              public static final String CHANNEL_REMINDERS = "reminders";
+
+              public static final int MED_ALARM_BASE_ID = 303000;
+              public static final int MED_ALARM_MAX_COUNT = 200;
+
+              private static final String SUPABASE_AI_URL = "https://htooqswstuuzslvrgxsx.supabase.co/functions/v1/ai-insights-engine";
+              private static final String SUPABASE_APIKEY = "sb_publishable_5_1RDXV8unnW9ttkHEA_HQ_n8fJrt4I";
+
+              private GarminNotifHelper() {}
+
+              public static SharedPreferences prefs(Context ctx) {
+                  return ctx.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+              }
+
+              public static void saveActionToken(Context ctx, String token) {
+                  if (token == null || token.trim().isEmpty()) return;
+                  prefs(ctx).edit().putString(KEY_ACTION_TOKEN, token.trim()).apply();
+              }
+
+              public static void clearActionToken(Context ctx) {
+                  prefs(ctx).edit().remove(KEY_ACTION_TOKEN).apply();
+              }
+
+              public static String getActionToken(Context ctx) {
+                  return prefs(ctx).getString(KEY_ACTION_TOKEN, "");
+              }
+
+              public static void saveFcmToken(Context ctx, String token) {
+                  if (token == null || token.trim().isEmpty()) return;
+                  prefs(ctx).edit().putString(KEY_FCM_TOKEN, token.trim()).apply();
+              }
+
+              public static String getFcmToken(Context ctx) {
+                  return prefs(ctx).getString(KEY_FCM_TOKEN, "");
+              }
+
+              public static void ensureChannels(Context ctx) {
+                  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+                  NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (nm == null) return;
+
+                  createChannel(nm, CHANNEL_AI_INSIGHTS, "Günlük AI Özeti", "Günlük yapay zeka sağlık ve performans özetleri", Color.parseColor("#00E5A3"));
+                  createChannel(nm, CHANNEL_MEDICATIONS, "İlaç & Takviye Hatırlatıcıları", "Günlük ilaç ve vitamin doz hatırlatmaları", Color.parseColor("#38BDF8"));
+                  createChannel(nm, CHANNEL_WORKOUTS, "Antrenman & CEO Raporları", "Antrenman sonrası analizler, sabah, haftalık ve aylık raporlar", Color.parseColor("#00E5A3"));
+                  createChannel(nm, CHANNEL_REMINDERS, "Tartı & Diğer Hatırlatıcılar", "Tartılma ve genel hatırlatıcı bildirimleri", Color.parseColor("#38BDF8"));
+              }
+
+              private static void createChannel(NotificationManager nm, String id, String name, String desc, int color) {
+                  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+                  NotificationChannel ch = new NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH);
+                  ch.setDescription(desc);
+                  ch.enableLights(true);
+                  ch.setLightColor(color);
+                  ch.enableVibration(true);
+                  nm.createNotificationChannel(ch);
+              }
+
+              private static Bitmap loadLargeIcon(Context ctx) {
+                  try {
+                      return BitmapFactory.decodeResource(ctx.getResources(), R.drawable.ic_notif_large);
+                  } catch (Throwable ignored) {
+                      return null;
+                  }
+              }
+
+              private static PendingIntent buildOpenAppPendingIntent(Context ctx, int reqCode, String routeJson) {
+                  Intent i = new Intent(ctx, MainActivity.class);
+                  i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                  if (routeJson != null && !routeJson.isEmpty()) {
+                      i.putExtra("garmin_notif_route", routeJson);
+                  }
+                  int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+                  return PendingIntent.getActivity(ctx, reqCode, i, flags);
+              }
+
+              public static void showAiInsightNotification(
+                  Context ctx,
+                  int notifId,
+                  String title,
+                  String shortBody,
+                  String fullBody,
+                  String summaryText,
+                  String insightId,
+                  String routeJson
+              ) {
+                  ensureChannels(ctx);
+                  String safeTitle = (title != null && !title.isEmpty()) ? title : "✨ Günlük AI Özeti";
+                  String safeFull = (fullBody != null && !fullBody.isEmpty()) ? fullBody : shortBody;
+                  String safeShort = (shortBody != null && !shortBody.isEmpty()) ? shortBody : safeFull;
+
+                  PendingIntent tapPi = buildOpenAppPendingIntent(ctx, notifId + 10000, routeJson);
+
+                  Intent upIntent = new Intent(ctx, GarminNotifActionReceiver.class);
+                  upIntent.setAction(GarminNotifActionReceiver.ACTION_AI_FEEDBACK);
+                  upIntent.putExtra("notif_id", notifId);
+                  upIntent.putExtra("insight_id", insightId != null ? insightId : "");
+                  upIntent.putExtra("feedback", 1);
+                  upIntent.putExtra("title", safeTitle);
+                  upIntent.putExtra("full_body", safeFull);
+                  PendingIntent upPi = PendingIntent.getBroadcast(
+                      ctx,
+                      notifId * 10 + 1,
+                      upIntent,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+
+                  Intent downIntent = new Intent(ctx, GarminNotifActionReceiver.class);
+                  downIntent.setAction(GarminNotifActionReceiver.ACTION_AI_FEEDBACK);
+                  downIntent.putExtra("notif_id", notifId);
+                  downIntent.putExtra("insight_id", insightId != null ? insightId : "");
+                  downIntent.putExtra("feedback", -1);
+                  downIntent.putExtra("title", safeTitle);
+                  downIntent.putExtra("full_body", safeFull);
+                  PendingIntent downPi = PendingIntent.getBroadcast(
+                      ctx,
+                      notifId * 10 + 2,
+                      downIntent,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+
+                  NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_AI_INSIGHTS)
+                      .setSmallIcon(R.drawable.ic_stat_garmincoach)
+                      .setColor(Color.parseColor("#00E5A3"))
+                      .setContentTitle(safeTitle)
+                      .setContentText(safeShort)
+                      .setStyle(new NotificationCompat.BigTextStyle()
+                          .bigText(safeFull)
+                          .setBigContentTitle(safeTitle)
+                          .setSummaryText(summaryText != null && !summaryText.isEmpty() ? summaryText : "Günlük AI Özeti"))
+                      .setPriority(NotificationCompat.PRIORITY_HIGH)
+                      .setAutoCancel(true)
+                      .setContentIntent(tapPi)
+                      .addAction(0, "👍 Faydalı", upPi)
+                      .addAction(0, "👎 Geliştirilmeli", downPi);
+
+                  Bitmap large = loadLargeIcon(ctx);
+                  if (large != null) b.setLargeIcon(large);
+
+                  notifySafely(ctx, notifId, b);
+              }
+
+              public static void showMedicationNotification(
+                  Context ctx,
+                  int notifId,
+                  String medId,
+                  String medName,
+                  String kindIcon,
+                  String slot,
+                  String dose,
+                  String purpose,
+                  String notes,
+                  String logDate
+              ) {
+                  ensureChannels(ctx);
+                  String iconPrefix = (kindIcon != null && !kindIcon.isEmpty()) ? kindIcon + " " : "💊 ";
+                  String safeName = (medName != null && !medName.isEmpty()) ? medName : "İlaç / Takviye";
+                  String title = iconPrefix + safeName + " · " + slot + " dozu";
+
+                  StringBuilder shortSb = new StringBuilder();
+                  shortSb.append(slot).append(" dozu");
+                  if (dose != null && !dose.isEmpty()) shortSb.append(" · ").append(dose);
+                  if (purpose != null && !purpose.isEmpty()) shortSb.append(" · ").append(purpose);
+
+                  StringBuilder fullSb = new StringBuilder();
+                  fullSb.append("⏰ Saat: ").append(slot);
+                  if (dose != null && !dose.isEmpty()) fullSb.append("\n💊 Doz: ").append(dose);
+                  if (purpose != null && !purpose.isEmpty()) fullSb.append("\n🎯 Amaç: ").append(purpose);
+                  if (notes != null && !notes.isEmpty()) fullSb.append("\n📝 Not: ").append(notes);
+
+                  PendingIntent tapPi = buildOpenAppPendingIntent(ctx, notifId + 20000, "{\"tab\":\"health\"}");
+
+                  Intent takenIntent = new Intent(ctx, GarminNotifActionReceiver.class);
+                  takenIntent.setAction(GarminNotifActionReceiver.ACTION_MED_TAKEN);
+                  takenIntent.putExtra("notif_id", notifId);
+                  takenIntent.putExtra("medication_id", medId != null ? medId : "");
+                  takenIntent.putExtra("med_name", safeName);
+                  takenIntent.putExtra("time_slot", slot != null ? slot : "09:00");
+                  takenIntent.putExtra("log_date", logDate != null && !logDate.isEmpty() ? logDate : todayIstanbulDate());
+                  PendingIntent takenPi = PendingIntent.getBroadcast(
+                      ctx,
+                      notifId * 10 + 3,
+                      takenIntent,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+
+                  Intent skipIntent = new Intent(ctx, GarminNotifActionReceiver.class);
+                  skipIntent.setAction(GarminNotifActionReceiver.ACTION_MED_SKIP);
+                  skipIntent.putExtra("notif_id", notifId);
+                  PendingIntent skipPi = PendingIntent.getBroadcast(
+                      ctx,
+                      notifId * 10 + 4,
+                      skipIntent,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+
+                  NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_MEDICATIONS)
+                      .setSmallIcon(R.drawable.ic_stat_garmincoach)
+                      .setColor(Color.parseColor("#38BDF8"))
+                      .setContentTitle(title)
+                      .setContentText(shortSb.toString())
+                      .setStyle(new NotificationCompat.BigTextStyle()
+                          .bigText(fullSb.toString())
+                          .setBigContentTitle(title)
+                          .setSummaryText("İlaç & Takviye Takibi"))
+                      .setPriority(NotificationCompat.PRIORITY_HIGH)
+                      .setAutoCancel(true)
+                      .setContentIntent(tapPi)
+                      .addAction(0, "✅ Aldım", takenPi)
+                      .addAction(0, "⏭ Atla", skipPi);
+
+                  Bitmap large = loadLargeIcon(ctx);
+                  if (large != null) b.setLargeIcon(large);
+
+                  notifySafely(ctx, notifId, b);
+              }
+
+              public static void showGenericRichNotification(
+                  Context ctx,
+                  int notifId,
+                  String channelId,
+                  String title,
+                  String shortBody,
+                  String fullBody,
+                  String summaryText,
+                  String routeJson
+              ) {
+                  ensureChannels(ctx);
+                  String ch = (channelId != null && !channelId.isEmpty()) ? channelId : CHANNEL_WORKOUTS;
+                  String safeTitle = (title != null && !title.isEmpty()) ? title : "GarminCoach Pro";
+                  String safeFull = (fullBody != null && !fullBody.isEmpty()) ? fullBody : shortBody;
+                  String safeShort = (shortBody != null && !shortBody.isEmpty()) ? shortBody : safeFull;
+
+                  PendingIntent tapPi = buildOpenAppPendingIntent(ctx, notifId + 30000, routeJson);
+
+                  NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, ch)
+                      .setSmallIcon(R.drawable.ic_stat_garmincoach)
+                      .setColor(Color.parseColor("#00E5A3"))
+                      .setContentTitle(safeTitle)
+                      .setContentText(safeShort)
+                      .setStyle(new NotificationCompat.BigTextStyle()
+                          .bigText(safeFull)
+                          .setBigContentTitle(safeTitle)
+                          .setSummaryText(summaryText != null && !summaryText.isEmpty() ? summaryText : "GarminCoach Pro"))
+                      .setPriority(NotificationCompat.PRIORITY_HIGH)
+                      .setAutoCancel(true)
+                      .setContentIntent(tapPi);
+
+                  Bitmap large = loadLargeIcon(ctx);
+                  if (large != null) b.setLargeIcon(large);
+
+                  notifySafely(ctx, notifId, b);
+              }
+
+              public static void showActionResultAndAutoCancel(
+                  Context ctx,
+                  int notifId,
+                  String channelId,
+                  String title,
+                  String message,
+                  boolean success
+              ) {
+                  ensureChannels(ctx);
+                  NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, channelId)
+                      .setSmallIcon(R.drawable.ic_stat_garmincoach)
+                      .setColor(Color.parseColor(success ? "#00E5A3" : "#F59E0B"))
+                      .setContentTitle(title)
+                      .setContentText(message)
+                      .setOnlyAlertOnce(true)
+                      .setAutoCancel(true)
+                      .setTimeoutAfter(success ? 3500 : 8000)
+                      .setPriority(NotificationCompat.PRIORITY_LOW);
+
+                  Bitmap large = loadLargeIcon(ctx);
+                  if (large != null) b.setLargeIcon(large);
+
+                  notifySafely(ctx, notifId, b);
+              }
+
+              private static void notifySafely(Context ctx, int notifId, NotificationCompat.Builder b) {
+                  try {
+                      NotificationManagerCompat.from(ctx).notify(notifId, b.build());
+                  } catch (SecurityException ignored) {
+                  }
+              }
+
+              public static void scheduleMedReminders(Context ctx, String jsonArrayStr) {
+                  prefs(ctx).edit().putString(KEY_MED_REMINDERS, jsonArrayStr != null ? jsonArrayStr : "[]").apply();
+                  rescheduleMedRemindersFromPrefs(ctx);
+              }
+
+              public static void cancelAllMedReminders(Context ctx) {
+                  prefs(ctx).edit().putString(KEY_MED_REMINDERS, "[]").apply();
+                  cancelScheduledAlarms(ctx);
+              }
+
+              private static void cancelScheduledAlarms(Context ctx) {
+                  AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                  if (am == null) return;
+                  for (int idx = 0; idx < MED_ALARM_MAX_COUNT; idx++) {
+                      Intent i = new Intent(ctx, GarminMedAlarmReceiver.class);
+                      PendingIntent pi = PendingIntent.getBroadcast(
+                          ctx,
+                          MED_ALARM_BASE_ID + idx,
+                          i,
+                          PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
+                      );
+                      if (pi != null) {
+                          am.cancel(pi);
+                          pi.cancel();
+                      }
+                  }
+              }
+
+              public static void rescheduleMedRemindersFromPrefs(Context ctx) {
+                  ensureChannels(ctx);
+                  cancelScheduledAlarms(ctx);
+                  String raw = prefs(ctx).getString(KEY_MED_REMINDERS, "[]");
+                  AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                  if (am == null || raw == null || raw.isEmpty()) return;
+
+                  try {
+                      JSONArray arr = new JSONArray(raw);
+                      long nowMs = System.currentTimeMillis();
+                      int count = Math.min(arr.length(), MED_ALARM_MAX_COUNT);
+                      for (int i = 0; i < count; i++) {
+                          JSONObject item = arr.optJSONObject(i);
+                          if (item == null) continue;
+                          int alarmId = item.optInt("id", MED_ALARM_BASE_ID + i);
+                          String slot = item.optString("slot", "09:00");
+                          String startDate = item.optString("start_date", "");
+                          String endDate = item.optString("end_date", "");
+                          boolean takenToday = item.optBoolean("taken_today", false);
+
+                          long triggerAt = computeNextTriggerMs(slot, startDate, endDate, takenToday, nowMs);
+                          if (triggerAt <= 0) continue;
+
+                          Intent intent = new Intent(ctx, GarminMedAlarmReceiver.class);
+                          intent.putExtra("alarm_id", alarmId);
+                          intent.putExtra("med_id", item.optString("med_id", ""));
+                          intent.putExtra("name", item.optString("name", "İlaç"));
+                          intent.putExtra("icon", item.optString("icon", "💊"));
+                          intent.putExtra("slot", slot);
+                          intent.putExtra("dose", item.optString("dose", ""));
+                          intent.putExtra("purpose", item.optString("purpose", ""));
+                          intent.putExtra("notes", item.optString("notes", ""));
+                          intent.putExtra("start_date", startDate);
+                          intent.putExtra("end_date", endDate);
+
+                          scheduleSingleAlarm(ctx, am, alarmId, triggerAt, intent);
+                      }
+                  } catch (Throwable ignored) {
+                  }
+              }
+
+              public static void scheduleSingleAlarm(Context ctx, AlarmManager am, int alarmId, long triggerAtMs, Intent intent) {
+                  PendingIntent pi = PendingIntent.getBroadcast(
+                      ctx,
+                      alarmId,
+                      intent,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                      if (am.canScheduleExactAlarms()) {
+                          am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                      } else {
+                          am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                      }
+                  } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                      am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                  } else {
+                      am.setExact(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                  }
+              }
+
+              public static long computeNextTriggerMs(String slot, String startDate, String endDate, boolean takenToday, long nowMs) {
+                  try {
+                      String[] parts = slot.split(":");
+                      int hh = Integer.parseInt(parts[0]);
+                      int mm = Integer.parseInt(parts[1]);
+
+                      Calendar cal = Calendar.getInstance();
+                      cal.setTimeInMillis(nowMs);
+                      cal.set(Calendar.HOUR_OF_DAY, hh);
+                      cal.set(Calendar.MINUTE, mm);
+                      cal.set(Calendar.SECOND, 0);
+                      cal.set(Calendar.MILLISECOND, 0);
+
+                      if (cal.getTimeInMillis() <= nowMs + 5000L || takenToday) {
+                          cal.add(Calendar.DAY_OF_YEAR, 1);
+                      }
+
+                      SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+                      String nextDateStr = df.format(new Date(cal.getTimeInMillis()));
+                      if (startDate != null && !startDate.isEmpty() && nextDateStr.compareTo(startDate) < 0) {
+                          Date sDt = df.parse(startDate);
+                          if (sDt != null) {
+                              Calendar sCal = Calendar.getInstance();
+                              sCal.setTime(sDt);
+                              sCal.set(Calendar.HOUR_OF_DAY, hh);
+                              sCal.set(Calendar.MINUTE, mm);
+                              sCal.set(Calendar.SECOND, 0);
+                              sCal.set(Calendar.MILLISECOND, 0);
+                              cal = sCal;
+                              nextDateStr = startDate;
+                          }
+                      }
+                      if (endDate != null && !endDate.isEmpty() && nextDateStr.compareTo(endDate) > 0) {
+                          return -1L;
+                      }
+                      return cal.getTimeInMillis();
+                  } catch (Throwable ignored) {
+                      return -1L;
+                  }
+              }
+
+              public static String todayIstanbulDate() {
+                  SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+                  df.setTimeZone(TimeZone.getTimeZone("Europe/Istanbul"));
+                  return df.format(new Date());
+              }
+
+              public static boolean postQuickAction(Context ctx, JSONObject payload) {
+                  String token = getActionToken(ctx);
+                  if (token == null || token.isEmpty()) return false;
+                  HttpURLConnection conn = null;
+                  try {
+                      URL url = new URL(SUPABASE_AI_URL);
+                      conn = (HttpURLConnection) url.openConnection();
+                      conn.setRequestMethod("POST");
+                      conn.setConnectTimeout(10000);
+                      conn.setReadTimeout(12000);
+                      conn.setDoOutput(true);
+                      conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+                      conn.setRequestProperty("apikey", SUPABASE_APIKEY);
+                      conn.setRequestProperty("x-notif-action-token", token);
+
+                      byte[] out = payload.toString().getBytes(StandardCharsets.UTF_8);
+                      try (OutputStream os = conn.getOutputStream()) {
+                          os.write(out);
+                      }
+
+                      int code = conn.getResponseCode();
+                      InputStream is = (code >= 200 && code < 300) ? conn.getInputStream() : conn.getErrorStream();
+                      StringBuilder resp = new StringBuilder();
+                      if (is != null) {
+                          try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+                              String line;
+                              while ((line = br.readLine()) != null) resp.append(line);
+                          }
+                      }
+                      if (code >= 200 && code < 300) {
+                          JSONObject resObj = new JSONObject(resp.toString());
+                          return resObj.optBoolean("ok", false);
+                      }
+                      return false;
+                  } catch (Throwable ignored) {
+                      return false;
+                  } finally {
+                      if (conn != null) conn.disconnect();
+                  }
+              }
+          }
+          JAVA
+
+          cat <<'JAVA' > "$JAVA_DIR/GarminFirebaseMessagingService.java"
+          package com.testworkteams.garmincoach;
+
+          import com.google.firebase.messaging.FirebaseMessagingService;
+          import com.google.firebase.messaging.RemoteMessage;
+          import java.util.Map;
+          import org.json.JSONObject;
+
+          public class GarminFirebaseMessagingService extends FirebaseMessagingService {
+
+              @Override
+              public void onNewToken(String token) {
+                  super.onNewToken(token);
+                  GarminNotifHelper.saveFcmToken(this, token);
+                  if (token != null && !token.isEmpty()) {
+                      MainActivity.evalJsIfAlive("window.onNativeFcmToken && window.onNativeFcmToken(" + JSONObject.quote(token) + ");");
+                  }
+              }
+
+              @Override
+              public void onMessageReceived(RemoteMessage remoteMessage) {
+                  super.onMessageReceived(remoteMessage);
+                  if (remoteMessage == null) return;
+
+                  Map<String, String> data = remoteMessage.getData();
+                  String type = data != null ? data.get("type") : null;
+                  String title = data != null ? data.get("title") : null;
+                  String shortBody = data != null ? data.get("short_body") : null;
+                  String fullBody = data != null ? data.get("full_body") : null;
+                  String summaryText = data != null ? data.get("summary_text") : null;
+                  String channel = data != null ? data.get("channel") : null;
+                  String insightId = data != null ? data.get("insight_id") : "";
+
+                  if ((title == null || title.isEmpty()) && remoteMessage.getNotification() != null) {
+                      title = remoteMessage.getNotification().getTitle();
+                  }
+                  if ((fullBody == null || fullBody.isEmpty()) && remoteMessage.getNotification() != null) {
+                      fullBody = remoteMessage.getNotification().getBody();
+                  }
+                  if (shortBody == null || shortBody.isEmpty()) {
+                      shortBody = fullBody;
+                  }
+
+                  int notifId = 202699;
+                  if (data != null && data.get("notif_id") != null) {
+                      try {
+                          notifId = Integer.parseInt(data.get("notif_id"));
+                      } catch (NumberFormatException ignored) {}
+                  }
+
+                  String routeJson = "{}";
+                  try {
+                      JSONObject route = new JSONObject();
+                      if (data != null) {
+                          if (data.containsKey("type")) route.put("type", data.get("type"));
+                          if (data.containsKey("tab")) route.put("tab", data.get("tab"));
+                          if (data.containsKey("mode")) route.put("mode", data.get("mode"));
+                          if (data.containsKey("focus_card")) route.put("focus_card", data.get("focus_card"));
+                          if (data.containsKey("activity_id")) route.put("activity_id", data.get("activity_id"));
+                          if (data.containsKey("insight_id")) route.put("insight_id", data.get("insight_id"));
+                      }
+                      routeJson = route.toString();
+                  } catch (Throwable ignored) {}
+
+                  if ("AI_INSIGHT".equals(type)) {
+                      GarminNotifHelper.showAiInsightNotification(
+                          this,
+                          notifId,
+                          title,
+                          shortBody,
+                          fullBody,
+                          summaryText,
+                          insightId,
+                          routeJson
+                      );
+                  } else {
+                      GarminNotifHelper.showGenericRichNotification(
+                          this,
+                          notifId,
+                          channel,
+                          title,
+                          shortBody,
+                          fullBody,
+                          summaryText,
+                          routeJson
+                      );
+                  }
+              }
+          }
+          JAVA
+
+          cat <<'JAVA' > "$JAVA_DIR/GarminNotifActionReceiver.java"
+          package com.testworkteams.garmincoach;
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import androidx.core.app.NotificationManagerCompat;
+          import java.util.concurrent.Executors;
+          import org.json.JSONObject;
+
+          public class GarminNotifActionReceiver extends BroadcastReceiver {
+              public static final String ACTION_AI_FEEDBACK = "com.testworkteams.garmincoach.ACTION_AI_FEEDBACK";
+              public static final String ACTION_MED_TAKEN = "com.testworkteams.garmincoach.ACTION_MED_TAKEN";
+              public static final String ACTION_MED_SKIP = "com.testworkteams.garmincoach.ACTION_MED_SKIP";
+
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  if (intent == null || intent.getAction() == null) return;
+                  final String action = intent.getAction();
+                  final int notifId = intent.getIntExtra("notif_id", 202601);
+
+                  if (ACTION_MED_SKIP.equals(action)) {
+                      try {
+                          NotificationManagerCompat.from(context).cancel(notifId);
+                      } catch (Throwable ignored) {}
+                      return;
+                  }
+
+                  final PendingResult pr = goAsync();
+                  final Context appCtx = context.getApplicationContext();
+
+                  if (ACTION_AI_FEEDBACK.equals(action)) {
+                      final String insightId = intent.getStringExtra("insight_id");
+                      final int feedback = intent.getIntExtra("feedback", 1);
+                      Executors.newSingleThreadExecutor().execute(() -> {
+                          try {
+                              JSONObject body = new JSONObject();
+                              body.put("action", "nativeQuickAction");
+                              body.put("kind", "ai_feedback");
+                              body.put("insight_id", insightId != null ? insightId : "");
+                              body.put("feedback", feedback);
+
+                              boolean ok = GarminNotifHelper.postQuickAction(appCtx, body);
+                              if (ok) {
+                                  String label = feedback == 1 ? "Faydalı 👍" : "Geliştirilmeli 👎";
+                                  GarminNotifHelper.showActionResultAndAutoCancel(
+                                      appCtx,
+                                      notifId,
+                                      GarminNotifHelper.CHANNEL_AI_INSIGHTS,
+                                      "✅ Geri Bildirim Kaydedildi",
+                                      "Değerlendirmeniz kaydedildi: " + label,
+                                      true
+                                  );
+                                  MainActivity.evalJsIfAlive(
+                                      "window.GarminAiInsights && window.GarminAiInsights.refreshFromServerSilent && window.GarminAiInsights.refreshFromServerSilent();"
+                                  );
+                              } else {
+                                  GarminNotifHelper.showActionResultAndAutoCancel(
+                                      appCtx,
+                                      notifId,
+                                      GarminNotifHelper.CHANNEL_AI_INSIGHTS,
+                                      "⚠️ Kaydedilemedi",
+                                      "Bağlantı veya oturum anahtarı eksik; uygulamayı açıp tekrar deneyin.",
+                                      false
+                                  );
+                              }
+                          } catch (Throwable ignored) {
+                          } finally {
+                              pr.finish();
+                          }
+                      });
+                      return;
+                  }
+
+                  if (ACTION_MED_TAKEN.equals(action)) {
+                      final String medId = intent.getStringExtra("medication_id");
+                      final String medName = intent.getStringExtra("med_name");
+                      final String slot = intent.getStringExtra("time_slot");
+                      final String logDate = intent.getStringExtra("log_date");
+                      Executors.newSingleThreadExecutor().execute(() -> {
+                          try {
+                              JSONObject body = new JSONObject();
+                              body.put("action", "nativeQuickAction");
+                              body.put("kind", "med_taken");
+                              body.put("medication_id", medId != null ? medId : "");
+                              body.put("time_slot", slot != null ? slot : "09:00");
+                              body.put("log_date", logDate != null ? logDate : GarminNotifHelper.todayIstanbulDate());
+
+                              boolean ok = GarminNotifHelper.postQuickAction(appCtx, body);
+                              if (ok) {
+                                  String safeName = (medName != null && !medName.isEmpty()) ? medName : "İlaç";
+                                  GarminNotifHelper.showActionResultAndAutoCancel(
+                                      appCtx,
+                                      notifId,
+                                      GarminNotifHelper.CHANNEL_MEDICATIONS,
+                                      "✅ Doz İşaretlendi",
+                                      safeName + " (" + (slot != null ? slot : "") + ") alındı olarak kaydedildi.",
+                                      true
+                                  );
+                                  MainActivity.evalJsIfAlive(
+                                      "window.GarminMeds && window.GarminMeds.refresh && window.GarminMeds.refresh();"
+                                  );
+                              } else {
+                                  GarminNotifHelper.showActionResultAndAutoCancel(
+                                      appCtx,
+                                      notifId,
+                                      GarminNotifHelper.CHANNEL_MEDICATIONS,
+                                      "⚠️ İşaretlenemedi",
+                                      "İnternet veya oturum anahtarı eksik; uygulamayı açıp kontrol edin.",
+                                      false
+                                  );
+                              }
+                          } catch (Throwable ignored) {
+                          } finally {
+                              pr.finish();
+                          }
+                      });
+                      return;
+                  }
+
+                  pr.finish();
+              }
+          }
+          JAVA
+
+          cat <<'JAVA' > "$JAVA_DIR/GarminMedAlarmReceiver.java"
+          package com.testworkteams.garmincoach;
+
+          import android.app.AlarmManager;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+
+          public class GarminMedAlarmReceiver extends BroadcastReceiver {
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  if (intent == null) return;
+                  int alarmId = intent.getIntExtra("alarm_id", GarminNotifHelper.MED_ALARM_BASE_ID);
+                  String medId = intent.getStringExtra("med_id");
+                  String name = intent.getStringExtra("name");
+                  String icon = intent.getStringExtra("icon");
+                  String slot = intent.getStringExtra("slot");
+                  String dose = intent.getStringExtra("dose");
+                  String purpose = intent.getStringExtra("purpose");
+                  String notes = intent.getStringExtra("notes");
+                  String startDate = intent.getStringExtra("start_date");
+                  String endDate = intent.getStringExtra("end_date");
+                  String today = GarminNotifHelper.todayIstanbulDate();
+
+                  if (endDate != null && !endDate.isEmpty() && today.compareTo(endDate) > 0) {
+                      return;
+                  }
+
+                  GarminNotifHelper.showMedicationNotification(
+                      context,
+                      alarmId,
+                      medId,
+                      name,
+                      icon,
+                      slot != null ? slot : "09:00",
+                      dose,
+                      purpose,
+                      notes,
+                      today
+                  );
+
+                  // Schedule next day's dose if still within end_date
+                  long nextMs = GarminNotifHelper.computeNextTriggerMs(
+                      slot != null ? slot : "09:00",
+                      startDate,
+                      endDate,
+                      true,
+                      System.currentTimeMillis()
+                  );
+                  if (nextMs > 0) {
+                      AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                      if (am != null) {
+                          Intent nextIntent = new Intent(context, GarminMedAlarmReceiver.class);
+                          nextIntent.putExtras(intent);
+                          GarminNotifHelper.scheduleSingleAlarm(context, am, alarmId, nextMs, nextIntent);
+                      }
+                  }
+              }
+          }
+          JAVA
+
+          cat <<'JAVA' > "$JAVA_DIR/GarminBootReceiver.java"
+          package com.testworkteams.garmincoach;
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+
+          public class GarminBootReceiver extends BroadcastReceiver {
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  if (intent == null) return;
+                  String act = intent.getAction();
+                  if (Intent.ACTION_BOOT_COMPLETED.equals(act) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(act)) {
+                      GarminNotifHelper.rescheduleMedRemindersFromPrefs(context.getApplicationContext());
+                  }
+              }
+          }
+          JAVA
+
+          cat <<'JAVA' > "$JAVA_DIR/MainActivity.java"
+          package com.testworkteams.garmincoach;
+
+          import android.Manifest;
           import android.content.ClipData;
           import android.content.Intent;
+          import android.content.pm.PackageManager;
           import android.graphics.Bitmap;
           import android.graphics.BitmapFactory;
           import android.net.Uri;
+          import android.os.Build;
           import android.os.Bundle;
           import android.util.Base64;
           import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
           import com.getcapacitor.BridgeActivity;
+          import com.google.firebase.messaging.FirebaseMessaging;
           import java.io.ByteArrayOutputStream;
           import java.io.InputStream;
+          import java.lang.ref.WeakReference;
           import java.util.concurrent.Executors;
+          import org.json.JSONObject;
 
           public class MainActivity extends BridgeActivity {
+              private static volatile WeakReference<MainActivity> activeInstance = new WeakReference<>(null);
               private volatile String pendingSharedBase64 = null;
               private volatile String pendingSharedPdfBase64 = null;
+              private volatile String pendingNotifRouteJson = null;
+
+              public static void evalJsIfAlive(final String js) {
+                  final MainActivity act = activeInstance.get();
+                  if (act == null || act.getBridge() == null || act.getBridge().getWebView() == null) return;
+                  final WebView wv = act.getBridge().getWebView();
+                  wv.post(() -> wv.evaluateJavascript(js, null));
+              }
 
               public class ShareBridge {
                   @JavascriptInterface
@@ -126,13 +1112,73 @@ jobs:
                   }
               }
 
+              public class NotifBridge {
+                  @JavascriptInterface
+                  public void saveActionToken(String token) {
+                      GarminNotifHelper.saveActionToken(MainActivity.this, token);
+                  }
+
+                  @JavascriptInterface
+                  public void clearActionToken() {
+                      GarminNotifHelper.clearActionToken(MainActivity.this);
+                  }
+
+                  @JavascriptInterface
+                  public String getFcmToken() {
+                      return GarminNotifHelper.getFcmToken(MainActivity.this);
+                  }
+
+                  @JavascriptInterface
+                  public boolean isFcmAvailable() {
+                      String tk = GarminNotifHelper.getFcmToken(MainActivity.this);
+                      return tk != null && !tk.isEmpty();
+                  }
+
+                  @JavascriptInterface
+                  public void scheduleMedReminders(String jsonArrayStr) {
+                      GarminNotifHelper.scheduleMedReminders(MainActivity.this, jsonArrayStr);
+                  }
+
+                  @JavascriptInterface
+                  public void cancelAllMedReminders() {
+                      GarminNotifHelper.cancelAllMedReminders(MainActivity.this);
+                  }
+
+                  @JavascriptInterface
+                  public String consumePendingNotifRoute() {
+                      String val = pendingNotifRouteJson;
+                      pendingNotifRouteJson = null;
+                      return val;
+                  }
+
+                  @JavascriptInterface
+                  public void requestNotificationPermission() {
+                      runOnUiThread(MainActivity.this::requestPostNotifPermissionIfNeeded);
+                  }
+              }
+
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
+                  activeInstance = new WeakReference<>(this);
+                  GarminNotifHelper.ensureChannels(this);
+
                   if (getBridge() != null && getBridge().getWebView() != null) {
-                      getBridge().getWebView().addJavascriptInterface(new ShareBridge(), "GarminNativeShare");
+                      WebView wv = getBridge().getWebView();
+                      wv.addJavascriptInterface(new ShareBridge(), "GarminNativeShare");
+                      wv.addJavascriptInterface(new NotifBridge(), "GarminNativeNotif");
                   }
+
+                  requestPostNotifPermissionIfNeeded();
+                  fetchFcmTokenAsync();
                   handleShareIntent(getIntent());
+                  handleNotifRouteIntent(getIntent());
+              }
+
+              @Override
+              public void onResume() {
+                  super.onResume();
+                  activeInstance = new WeakReference<>(this);
               }
 
               @Override
@@ -140,6 +1186,40 @@ jobs:
                   super.onNewIntent(intent);
                   setIntent(intent);
                   handleShareIntent(intent);
+                  handleNotifRouteIntent(intent);
+              }
+
+              private void requestPostNotifPermissionIfNeeded() {
+                  if (Build.VERSION.SDK_INT >= 33) {
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                          != PackageManager.PERMISSION_GRANTED) {
+                          ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 4401);
+                      }
+                  }
+              }
+
+              private void fetchFcmTokenAsync() {
+                  try {
+                      FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+                          if (!task.isSuccessful()) return;
+                          String token = task.getResult();
+                          if (token != null && !token.isEmpty()) {
+                              GarminNotifHelper.saveFcmToken(MainActivity.this, token);
+                              evalJsIfAlive("window.onNativeFcmToken && window.onNativeFcmToken(" + JSONObject.quote(token) + ");");
+                          }
+                      });
+                  } catch (Throwable ignored) {
+                  }
+              }
+
+              private void handleNotifRouteIntent(Intent intent) {
+                  if (intent == null) return;
+                  String route = intent.getStringExtra("garmin_notif_route");
+                  if (route != null && !route.trim().isEmpty()) {
+                      pendingNotifRouteJson = route;
+                      intent.removeExtra("garmin_notif_route");
+                      evalJsIfAlive("window.handleNativeNotifRoute && window.handleNativeNotifRoute();");
+                  }
               }
 
               @SuppressWarnings("deprecation")

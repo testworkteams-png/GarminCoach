@@ -67,6 +67,11 @@
     if (!res.ok || json.ok === false) {
       throw new Error(json.error || `HTTP ${res.status}`);
     }
+    if (json?.native_action_token) {
+      try {
+        window.GarminNativeNotif?.saveActionToken?.(json.native_action_token);
+      } catch (_) {}
+    }
     return json;
   }
 
@@ -95,10 +100,26 @@
       moduleState.prefs.daily_notification_enabled !== false;
 
     const hintEl = document.getElementById("ai-notif-cap-hint");
+    const fcmActive = Boolean(window.GarminNativeNotif?.isFcmAvailable?.());
+
+    if (fcmActive) {
+      if (localNotifs) {
+        try {
+          await localNotifs.cancel({ notifications: [{ id: DAILY_NOTIF_ID }] });
+        } catch (_) {}
+      }
+      if (hintEl) {
+        hintEl.textContent = enabled
+          ? `🔥 Firebase Push aktif: Her gün ${moduleState.prefs.notification_time} saatinde taze Günlük AI Özeti (Faydalı / Geliştirilmeli butonlu) cihazınıza iletilir.`
+          : "🔕 Günlük AI bildirimleri kapalı.";
+      }
+      return;
+    }
+
     if (!localNotifs) {
       if (hintEl) {
         hintEl.textContent = enabled
-          ? `🌐 Web sürümündesiniz: ${moduleState.prefs.notification_time} saati uygulama içi bildirim zamanlayıcısına kaydedildi. Android APK'da cihaz alarmı aktif olur.`
+          ? `🌐 Web sürümündesiniz: ${moduleState.prefs.notification_time} saati uygulama içi bildirim zamanlayıcısına kaydedildi. Android APK'da Firebase Push aktif olur.`
           : "🔕 Günlük AI bildirimleri kapalı.";
       }
       return;
@@ -130,23 +151,29 @@
       const hour = m ? Number(m[1]) : 9;
       const minute = m ? Number(m[2]) : 0;
 
-      const bodyText = insight?.title
-        ? `${insight.title} — ${insight.action_tip || "Detayı görmek için dokun."}`
+      const shortBody = insight?.summary
+        ? String(insight.summary).trim().slice(0, 140)
         : "Bugünkü Garmin verilerine göre hazırlanan yapay zeka özetin seni bekliyor.";
+      const fullBody = insight?.summary
+        ? `${String(insight.summary).trim()}${insight.action_tip ? `\n\n💡 Öneri: ${String(insight.action_tip).trim()}` : ""}`
+        : shortBody;
 
       await localNotifs.schedule({
         notifications: [
           {
             id: DAILY_NOTIF_ID,
-            title: "✨ Active Intelligence · Günlük AI Özeti",
-            body: bodyText.slice(0, 220),
+            title: insight?.title ? `✨ ${insight.title}` : "✨ Active Intelligence · Günlük AI Özeti",
+            body: shortBody,
+            largeBody: fullBody,
+            summaryText: "Günlük AI Özeti",
             schedule: {
               on: { hour, minute },
               repeats: true,
               allowWhileIdle: true,
             },
             extra: {
-              tab: "dashboard",
+              tab: "weekly",
+              mode: "daily",
               focus_card: "ai-daily-insight-card",
             },
           },
@@ -506,10 +533,47 @@
     }, 150);
   };
 
+  async function refreshFromServerSilent() {
+    if (!moduleState.auth?.authenticated) return;
+    try {
+      const json = await aiApiCall({ action: "getLatestInsight" });
+      if (json.insight) {
+        moduleState.insight = json.insight;
+        renderInsightCard();
+      }
+    } catch (_) {}
+  }
+
+  hostObj.sendTestAiNotification = async function () {
+    if (!moduleState.auth?.authenticated) {
+      toast("Önce giriş yapın.");
+      return;
+    }
+    const btn = document.getElementById("btn-test-ai-push");
+    if (btn) btn.disabled = true;
+    try {
+      const json = await aiApiCall({ action: "sendTestPush" });
+      if (!json.fcm_configured) {
+        toast("⚠️ Sunucuda FIREBASE_SERVICE_ACCOUNT_JSON henüz tanımlı değil.");
+      } else if (!json.token_count) {
+        toast("⚠️ Kayıtlı Android bildirim token'ı yok. APK'yı açıp bildirim izni verin.");
+      } else if (json.sent_count > 0) {
+        toast(`🔔 Test AI bildirimi gönderildi (${json.sent_count} cihaz). Bildirim panelini aşağı çekip deneyin!`);
+      } else {
+        toast("⚠️ Bildirim gönderilemedi; cihaz token'ını yenilemek için APK'yı yeniden başlatın.");
+      }
+    } catch (err) {
+      toast(`Test bildirimi hatası: ${err.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  };
+
   hostObj.GarminAiInsights = {
     initForUser,
     reset,
     refresh: () => hostObj.refreshAiInsight(true),
+    refreshFromServerSilent,
     syncLocalDailyNotification,
     getState: () => moduleState,
   };

@@ -6,5 +6,11 @@
   "server": {
     "url": "https://garmin.alidincerozdemir.com",
     "androidScheme": "https"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_garmincoach",
+      "iconColor": "#00E5A3"
+    }
   }
 }

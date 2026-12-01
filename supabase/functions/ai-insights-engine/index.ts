@@ -14,7 +14,7 @@ function getCorsHeaders(req?: Request) {
   const allowOrigin = ALLOWED_ORIGINS.has(origin) || isLocal ? origin : "https://garmin.alidincerozdemir.com";
   return {
     "Access-Control-Allow-Origin": allowOrigin,
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret, x-notif-action-token",
     "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
     "Vary": "Origin",
   };
@@ -180,6 +180,59 @@ function b64UrlEncode(input: Uint8Array | string): string {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+function b64UrlDecodeToStr(b64: string): string | null {
+  try {
+    const pad = b64.length % 4 === 0 ? "" : "=".repeat(4 - (b64.length % 4));
+    const std = b64.replace(/-/g, "+").replace(/_/g, "/") + pad;
+    const bin = atob(std);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  } catch (_) {
+    return null;
+  }
+}
+
+async function getActionHmacKey(): Promise<CryptoKey | null> {
+  const secret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  if (!secret) return null;
+  const raw = new TextEncoder().encode(`${secret}:garmincoach-notif-action-v1`);
+  return crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+}
+
+async function signNotifActionToken(userId: string): Promise<string | null> {
+  const key = await getActionHmacKey();
+  if (!key || !userId) return null;
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(userId));
+  return `${b64UrlEncode(userId)}.${b64UrlEncode(new Uint8Array(sig))}`;
+}
+
+function constantTimeEq(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function verifyNotifActionToken(token: string): Promise<string | null> {
+  const parts = String(token || "").trim().split(".");
+  if (parts.length !== 2) return null;
+  const userId = b64UrlDecodeToStr(parts[0]);
+  if (!userId || !/^[0-9a-f-]{36}$/i.test(userId)) return null;
+  const expected = await signNotifActionToken(userId);
+  if (!expected) return null;
+  const expParts = expected.split(".");
+  return constantTimeEq(parts[1], expParts[1]) ? userId : null;
+}
+
+function deterministicNotifId(seed: string): string {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) {
+    h = (Math.imul(31, h) + seed.charCodeAt(i)) | 0;
+  }
+  return String(202600 + (Math.abs(h) % 900));
+}
+
 async function getFcmAccessToken(serviceAccountJson: string): Promise<{ token: string; projectId: string } | null> {
   try {
     const sa = JSON.parse(serviceAccountJson);
@@ -233,30 +286,37 @@ async function sendFcmAndInAppNotification(
   userId: string,
   settings: any,
   insight: any,
-  dateStr: string
+  dateStr: string,
+  forceTest = false
 ) {
-  if (!settings?.daily_notification_enabled || !settings?.ai_insights_enabled) {
+  if (!forceTest && (!settings?.daily_notification_enabled || !settings?.ai_insights_enabled)) {
     return { sent: false, reason: "DISABLED_BY_USER" };
   }
 
-  const { data: existingNotifs } = await supabase
-    .from("notifications")
-    .select("id")
-    .eq("user_id", userId)
-    .eq("report_date", dateStr)
-    .contains("payload", { source: "ai_insights_engine" })
-    .limit(1);
+  if (!forceTest) {
+    const { data: existingNotifs } = await supabase
+      .from("notifications")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("report_date", dateStr)
+      .contains("payload", { source: "ai_insights_engine" })
+      .limit(1);
 
-  if (existingNotifs && existingNotifs.length > 0) {
-    return { sent: false, reason: "ALREADY_SENT_TODAY" };
+    if (existingNotifs && existingNotifs.length > 0) {
+      return { sent: false, reason: "ALREADY_SENT_TODAY" };
+    }
   }
 
   const firstName = formatFirstName(settings?.display_name);
   const title = `✨ ${firstName ? `${firstName}, ` : ""}${insight.title}`;
-  const body = `${insight.summary} Öneri: ${insight.action_tip}`.slice(0, 240);
+  const shortBody = String(insight.summary || "").trim().slice(0, 140);
+  const fullBody = `${String(insight.summary || "").trim()}\n\n💡 Öneri: ${String(insight.action_tip || "").trim()}`.trim();
+  const inAppBody = `${insight.summary} Öneri: ${insight.action_tip}`.slice(0, 320);
 
   let pushStatus: "IN_APP_ONLY" | "SENT" | "FAILED" = "IN_APP_ONLY";
   let pushSentAt: string | null = null;
+  let sentCount = 0;
+  let failedCount = 0;
 
   const { data: pushRows } = await supabase
     .from("user_push_tokens")
@@ -271,10 +331,11 @@ async function sendFcmAndInAppNotification(
   }
 
   const fcmSa = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
+  const fcmConfigured = Boolean(fcmSa);
   if (fcmSa && tokenSet.size > 0) {
     const auth = await getFcmAccessToken(fcmSa);
     if (auth) {
-      let anySent = false;
+      const notifIdStr = deterministicNotifId(`ai:${dateStr}:${insight.id}`);
       for (const tk of tokenSet) {
         try {
           const r = await fetch(`https://fcm.googleapis.com/v1/projects/${auth.projectId}/messages:send`, {
@@ -283,13 +344,18 @@ async function sendFcmAndInAppNotification(
             body: JSON.stringify({
               message: {
                 token: tk,
-                notification: { title, body },
                 data: {
                   type: "AI_INSIGHT",
+                  channel: "ai_insights",
+                  title,
+                  short_body: shortBody,
+                  full_body: fullBody,
+                  summary_text: forceTest ? "Günlük AI Özeti (Test)" : "Günlük AI Özeti",
                   tab: "weekly",
                   mode: "daily",
                   focus_card: "ai-daily-insight-card",
-                  insight_id: String(insight.id),
+                  insight_id: String(insight.id || ""),
+                  notif_id: notifIdStr,
                 },
                 android: { priority: "high" },
               },
@@ -297,20 +363,34 @@ async function sendFcmAndInAppNotification(
             signal: AbortSignal.timeout(8000),
           });
           if (r.ok) {
-            anySent = true;
+            sentCount++;
           } else {
+            failedCount++;
             const errTxt = await r.text();
             if (errTxt.includes("UNREGISTERED") || errTxt.includes("INVALID_ARGUMENT")) {
               await supabase.from("user_push_tokens").update({ enabled: false }).eq("user_id", userId).eq("fcm_token", tk);
             }
           }
-        } catch (_) {}
+        } catch (_) {
+          failedCount++;
+        }
       }
-      pushStatus = anySent ? "SENT" : "FAILED";
-      if (anySent) pushSentAt = new Date().toISOString();
+      pushStatus = sentCount > 0 ? "SENT" : "FAILED";
+      if (sentCount > 0) pushSentAt = new Date().toISOString();
     } else {
       pushStatus = "FAILED";
+      failedCount = tokenSet.size;
     }
+  }
+
+  if (forceTest) {
+    return {
+      sent: sentCount > 0,
+      sent_count: sentCount,
+      failed_count: failedCount,
+      token_count: tokenSet.size,
+      fcm_configured: fcmConfigured,
+    };
   }
 
   const { data: inserted } = await supabase
@@ -319,7 +399,7 @@ async function sendFcmAndInAppNotification(
       user_id: userId,
       type: "MORNING_REPORT",
       title,
-      body,
+      body: inAppBody,
       report_date: dateStr,
       push_status: pushStatus,
       push_sent_at: pushSentAt,
@@ -334,7 +414,14 @@ async function sendFcmAndInAppNotification(
     .select("*")
     .single();
 
-  return { sent: true, notification: inserted };
+  return {
+    sent: true,
+    sent_count: sentCount,
+    failed_count: failedCount,
+    token_count: tokenSet.size,
+    fcm_configured: fcmConfigured,
+    notification: inserted,
+  };
 }
 
 function avgNums(arr: any[], key: string): number | null {
@@ -598,6 +685,79 @@ Deno.serve(async (req: Request) => {
       }, 200, req);
     }
 
+    if (action === "nativeQuickAction") {
+      const actionToken = String(req.headers.get("x-notif-action-token") || body.action_token || "").trim();
+      const verifiedUserId = await verifyNotifActionToken(actionToken);
+      if (!verifiedUserId) {
+        return jsonResp({ ok: false, error: "Geçersiz veya eksik bildirim aksiyon anahtarı." }, 401, req);
+      }
+
+      const kind = String(body.kind || "").trim();
+      if (kind === "ai_feedback") {
+        const insightId = String(body.insight_id || "").trim();
+        const fb = Number(body.feedback);
+        if (!insightId || (fb !== 1 && fb !== -1)) {
+          return jsonResp({ ok: false, error: "Geçersiz insight_id veya feedback." }, 400, req);
+        }
+        const { data: existing, error: fetchErr } = await supabase
+          .from("ai_insights")
+          .select("id, feedback")
+          .eq("id", insightId)
+          .eq("user_id", verifiedUserId)
+          .maybeSingle();
+        if (fetchErr || !existing) {
+          return jsonResp({ ok: false, error: "Öneri kaydı bulunamadı." }, 404, req);
+        }
+        const { error: updErr } = await supabase
+          .from("ai_insights")
+          .update({ feedback: fb })
+          .eq("id", insightId)
+          .eq("user_id", verifiedUserId);
+        if (updErr) return jsonResp({ ok: false, error: updErr.message }, 400, req);
+        return jsonResp({ ok: true, kind: "ai_feedback", feedback: fb }, 200, req);
+      }
+
+      if (kind === "med_taken") {
+        const medicationId = String(body.medication_id || "").trim();
+        const logDate = String(body.log_date || ist.dateStr).trim();
+        const timeSlot = String(body.time_slot || "").trim();
+        if (
+          !medicationId ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(logDate) ||
+          !/^([01]\d|2[0-3]):[0-5]\d$/.test(timeSlot)
+        ) {
+          return jsonResp({ ok: false, error: "Geçersiz ilaç dozu parametreleri." }, 400, req);
+        }
+
+        const { data: medRow } = await supabase
+          .from("medications")
+          .select("id")
+          .eq("id", medicationId)
+          .eq("user_id", verifiedUserId)
+          .maybeSingle();
+        if (!medRow) {
+          return jsonResp({ ok: false, error: "İlaç kaydı bulunamadı." }, 404, req);
+        }
+
+        const { error: logErr } = await supabase
+          .from("medication_logs")
+          .upsert(
+            {
+              user_id: verifiedUserId,
+              medication_id: medicationId,
+              log_date: logDate,
+              time_slot: timeSlot,
+              taken_at: new Date().toISOString(),
+            },
+            { onConflict: "medication_id,log_date,time_slot", ignoreDuplicates: true }
+          );
+        if (logErr) return jsonResp({ ok: false, error: logErr.message }, 400, req);
+        return jsonResp({ ok: true, kind: "med_taken", medication_id: medicationId, log_date: logDate, time_slot: timeSlot }, 200, req);
+      }
+
+      return jsonResp({ ok: false, error: `Bilinmeyen quick action türü: ${kind}` }, 400, req);
+    }
+
     const authUser = await getAuthenticatedUser(req, supabase);
 
     if (action === "cronDispatch") {
@@ -679,17 +839,21 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "getLatestInsight") {
-      const { data: list } = await supabase
-        .from("ai_insights")
-        .select("*")
-        .eq("user_id", userId)
-        .order("date", { ascending: false })
-        .order("created_at", { ascending: false })
-        .limit(5);
+      const [{ data: list }, nativeActionToken] = await Promise.all([
+        supabase
+          .from("ai_insights")
+          .select("*")
+          .eq("user_id", userId)
+          .order("date", { ascending: false })
+          .order("created_at", { ascending: false })
+          .limit(5),
+        signNotifActionToken(userId),
+      ]);
 
       return jsonResp({
         ok: true,
         today: ist.dateStr,
+        native_action_token: nativeActionToken,
         preferences: {
           ai_insights_enabled: activeSettings?.ai_insights_enabled !== false,
           daily_notification_enabled: activeSettings?.daily_notification_enabled !== false,
@@ -701,17 +865,21 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "generateInsight") {
-      const res = await generateOrFetchInsightForUser(
-        supabase,
-        userId,
-        activeSettings,
-        integ?.gemini_api_key || null,
-        ist.dateStr,
-        Boolean(body.force)
-      );
+      const [res, nativeActionToken] = await Promise.all([
+        generateOrFetchInsightForUser(
+          supabase,
+          userId,
+          activeSettings,
+          integ?.gemini_api_key || null,
+          ist.dateStr,
+          Boolean(body.force)
+        ),
+        signNotifActionToken(userId),
+      ]);
       return jsonResp({
         ok: true,
         today: ist.dateStr,
+        native_action_token: nativeActionToken,
         preferences: {
           ai_insights_enabled: activeSettings?.ai_insights_enabled !== false,
           daily_notification_enabled: activeSettings?.daily_notification_enabled !== false,
@@ -797,14 +965,45 @@ Deno.serve(async (req: Request) => {
         );
       }
 
+      const nativeActionToken = await signNotifActionToken(userId);
       return jsonResp({
         ok: true,
+        native_action_token: nativeActionToken,
         preferences: {
           ai_insights_enabled: updatedSet.ai_insights_enabled !== false,
           daily_notification_enabled: updatedSet.daily_notification_enabled !== false,
           notification_time: updatedSet.notification_time || "09:00",
           has_fcm_token: Boolean(updatedSet.fcm_token),
         },
+      }, 200, req);
+    }
+
+    if (action === "sendTestPush") {
+      const gen = await generateOrFetchInsightForUser(
+        supabase,
+        userId,
+        { ...activeSettings, ai_insights_enabled: true },
+        integ?.gemini_api_key || null,
+        ist.dateStr,
+        false
+      );
+      const insightObj = gen.insight || {
+        id: `test-${ist.dateStr}`,
+        title: "Günlük AI Özeti Hazır",
+        summary: "Garmin biyometrik verilerin ve toparlanma eğrin analiz edildi; bugünkü yük dengen kontrol altında.",
+        action_tip: "Bildirimi aşağı çekip Faydalı veya Geliştirilmeli butonlarıyla deneyimini oylayabilirsin.",
+      };
+      const pushRes = await sendFcmAndInAppNotification(
+        supabase,
+        userId,
+        activeSettings,
+        insightObj,
+        ist.dateStr,
+        true
+      );
+      return jsonResp({
+        ok: true,
+        ...pushRes,
       }, 200, req);
     }
 

@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v70` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v71` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -57,8 +57,8 @@
 ### Aktif Edge Functions (`verify_jwt: false`, `import_map: deno.json`)
 | Fonksiyon | Güncel Sürüm | Görev & Optimizasyon Notları |
 | :--- | :---: | :--- |
-| `garmin-coach-engine` | `v27` | Garmin Connect senkronu (Training Readiness + `trainingstatus/aggregated` `recovery_time_min` çekimi, HTTP 401 token yenileme+tekrar deneme, koruyucu `telemetry_extra` birleştirme, SSRF domain doğrulama), `x-cron-secret` doğrulaması, atomik antrenman bildirimi kilidi, dinamik CORS (`getCorsHeaders`), 45 dk bellek içi `garminBearerCache`, `yeniAntrenmanKontrol` için `onlyActivities: true`, 30 saatlik hava/AQI slotları (`hourly_slots`) + şehir önbellek kontrolü, günlük/haftalık/aylık rapor & koç soru-cevap (`askCoach`). |
-| `ai-insights-engine` | `v5` | Günlük Active Intelligence kartı (`toIstanbulDateStr`, dinamik CORS, `x-cron-secret` doğrulaması, sızdırmaz `cronDispatch`/`health`, FCM geçersiz token devre dışı bırakma, `ai_insights` + `activity_id` önbellek dönüşü). |
+| `garmin-coach-engine` | `v28` | Garmin Connect senkronu (Training Readiness + `trainingstatus/aggregated` `recovery_time_min` çekimi, HTTP 401 token yenileme+tekrar deneme, koruyucu `telemetry_extra` birleştirme, SSRF domain doğrulama), `x-cron-secret` doğrulaması, atomik antrenman bildirimi kilidi, data-only FCM (`workouts_reports` kanalı + `full_body`/`summary_text`), dinamik CORS (`getCorsHeaders`), 45 dk bellek içi `garminBearerCache`, `yeniAntrenmanKontrol` için `onlyActivities: true`, 30 saatlik hava/AQI slotları (`hourly_slots`) + şehir önbellek kontrolü, günlük/haftalık/aylık rapor & koç soru-cevap (`askCoach`). |
+| `ai-insights-engine` | `v6` | Günlük Active Intelligence kartı (`toIstanbulDateStr`, dinamik CORS + `x-notif-action-token`, `x-cron-secret`, sızdırmaz `cronDispatch`/`health`, data-only FCM `AI_INSIGHT` + `sendTestPush` test bildirimi, Android arka plan butonları için HMAC-SHA256 `nativeQuickAction` (`ai_feedback` & `med_taken`), FCM geçersiz token devre dışı bırakma, `ai_insights` + `activity_id` önbellek dönüşü). |
 | `parse-scale-screenshot` | `v6` | Honor/Huawei tartı görseli OCR (`x-goog-api-key` + `thinkingBudget: 0` + `+03:00` zaman damgası düzeltmesi + HTTP `415`/boyut koruması) & `analyzeBodyComposition` (`notifications` önbellek kontrolü). |
 | `parse-lab-report` | `v8` | E-Nabız/hastane kan tahlili PDF OCR (`num()` operatör temizliği, `ref_high` birleştirme, `lab_results` `reportIds` filtresi), eczane ilaç etiketi OCR ve birleşik laboratuvar özeti. |
 
@@ -90,6 +90,10 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v71` (`ai-insights-engine v6`, `garmin-coach-engine v28`, `GarminCoach-Pro.apk` Native Zengin Bildirim + Firebase FCM):**
+  - **Özel Uygulama İkonu & Bildirim Simgesi:** `build-android-apk.yml` içine `icon.svg` kaynağından Android `mipmap-*` launcher ikonları, adaptive foreground, renkli büyük bildirim logosu (`ic_notif_large`) ve şeffaf/beyaz durum çubuğu vektör simgesi (`ic_stat_garmincoach.xml`) üretimi eklendi; `capacitor.config.json` güncellendi.
+  - **Firebase FCM (Data-Only) & Genişletilebilir Bildirimler (`BigTextStyle`):** `GarminFirebaseMessagingService` + `GarminNotifHelper` ile 4 bildirim kanalı (`ai_insights`, `medications`, `workouts_reports`, `reminders`) ve aşağı çekildiğinde tam metni gösteren `BigTextStyle` yapısı kuruldu; `ai-insights-engine` ve `garmin-coach-engine` data-only FCM gönderecek şekilde güncellendi.
+  - **Uygulamayı Açmadan Bildirim Üzerinden İşaretleme:** `GarminNotifActionReceiver` + HMAC-SHA256 imzalı `nativeQuickAction` (`ai-insights-engine`) eklendi. Günlük AI Özeti bildiriminde **`👍 Faydalı` / `👎 Geliştirilmeli`**, İlaç Takibi bildirimlerinde (`GarminMedAlarmReceiver` + `GarminBootReceiver`) **`✅ Aldım` / `⏭ Atla`** butonları uygulama açılmadan arka planda çalışır. Ayarlar'a **`🔔 Test Bildirimi Gönder`** (`sendTestPush`) butonu eklendi.
 - **`v70`:** Garmin Personal API'nin `trainingreadiness` ve `trainingstatus` uçlarını dışa açmaması (`HTTP 404`) nedeniyle tahmini değer gösteren `⏱️ Antrenmana Hazır Olma` satırı `#home-live-grid` içinden kaldırıldı (*Toparlanma & Sinir Sistemi* tekrar 5 bar).
 - **`v69` (`garmin-coach-engine v26`):** `⏱️ Antrenmana Hazır Olma` barı yerel tahmin yerine doğrudan Garmin Connect'in `/metrics-service/metrics/trainingreadiness/{date}` endpoint'inden gelen gerçek `recoveryTime` (dakika) ve Training Readiness `score` verisini (`telemetry_extra.training_readiness`) esas alacak şekilde güncellendi; ölçüm zamanından (`timestamp`) bu yana geçen süre düşülerek kalan saat/dakika gösterilir (veri yoksa yerel formül yalnızca fallback olarak çalışır).
 - **Backend Güvenlik Sıkılaştırma & Hata Düzeltmeleri (`garmin-coach-engine v25`, `ai-insights-engine v5`, `parse-scale-screenshot v6`, `parse-lab-report v8`):**

@@ -5818,6 +5818,7 @@ function saveAuthSession(session, remember) {
 function clearAuthSession() {
   try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (_) {}
   try { sessionStorage.removeItem(AUTH_STORAGE_KEY); } catch (_) {}
+  try { window.GarminNativeNotif?.clearActionToken?.(); } catch (_) {}
 }
 
 function setAuthError(msg) {
@@ -5837,10 +5838,80 @@ function updateAuthUiLabels() {
   if (pillUser) pillUser.textContent = state.auth.username || "Sporcu";
 }
 
+async function registerFcmTokenToServer(fcmToken) {
+  if (!fcmToken || !state.auth.authenticated) return;
+  try {
+    await apiCall({
+      action: "registerPushToken",
+      fcm_token: String(fcmToken).trim(),
+      platform: window.Capacitor?.getPlatform?.() || "android",
+      device_name: navigator.userAgent.slice(0, 80),
+    });
+  } catch (_) {}
+}
+
+window.onNativeFcmToken = function (token) {
+  if (token) registerFcmTokenToServer(token);
+};
+
+window.handleNativeNotifRoute = function () {
+  const raw = window.GarminNativeNotif?.consumePendingNotifRoute?.();
+  if (!raw) return;
+  let data = {};
+  try {
+    data = JSON.parse(raw) || {};
+  } catch (_) {
+    return;
+  }
+  const runRoute = () => {
+    const isDailyPush =
+      data.type === "MORNING_REPORT" ||
+      data.type === "AI_INSIGHT" ||
+      data.focus_card === "ai-daily-insight-card";
+    const targetTab = isDailyPush ? "weekly" : data.tab;
+    if (targetTab) {
+      document.querySelector(`[data-tab="${targetTab}"]`)?.click();
+    }
+    if (data.activity_id) {
+      state.activityFilter = "ALL";
+      state.selectedActivityId = Number(data.activity_id);
+      state.workoutViewMode = "detail";
+      renderWorkouts();
+    }
+    if (data.mode === "monthly" || data.type === "MONTHLY_CEO") {
+      switchCeoMode("monthly");
+    } else if (data.mode === "weekly" || data.type === "WEEKLY_CEO") {
+      switchCeoMode("weekly");
+    } else if (isDailyPush || data.mode === "daily") {
+      switchCeoMode("daily");
+    }
+    if (isDailyPush || data.focus_card === "ai-daily-insight-card") {
+      setTimeout(() => window.focusAiInsightCard?.(), 180);
+    }
+  };
+  if (state.auth.authenticated) {
+    loadAllData().then(runRoute).catch(runRoute);
+  }
+};
+
 async function initNativePushIfAvailable() {
   if (state._pushInitialized) return;
+  if (!state.auth.authenticated) return;
+
+  const nativeNotif = window.GarminNativeNotif;
+  if (nativeNotif) {
+    state._pushInitialized = true;
+    try {
+      nativeNotif.requestNotificationPermission?.();
+      const tk = nativeNotif.getFcmToken?.();
+      if (tk) await registerFcmTokenToServer(tk);
+    } catch (_) {}
+    window.handleNativeNotifRoute?.();
+    return;
+  }
+
   const push = window.Capacitor?.Plugins?.PushNotifications;
-  if (!push || !state.auth.authenticated) return;
+  if (!push) return;
   state._pushInitialized = true;
   try {
     let perm = await push.checkPermissions();
@@ -5851,14 +5922,7 @@ async function initNativePushIfAvailable() {
 
     push.addListener("registration", async (token) => {
       if (!token?.value) return;
-      try {
-        await apiCall({
-          action: "registerPushToken",
-          fcm_token: token.value,
-          platform: window.Capacitor?.getPlatform?.() || "android",
-          device_name: navigator.userAgent.slice(0, 80),
-        });
-      } catch (_) {}
+      await registerFcmTokenToServer(token.value);
     });
 
     push.addListener("pushNotificationReceived", () => {

@@ -907,12 +907,58 @@
     const hintEl = document.getElementById("med-reminder-hint");
     attachNotifListener();
     const ln = window.Capacitor?.Plugins?.LocalNotifications;
+    const nativeNotif = window.GarminNativeNotif;
     const today = todayStr();
     const eligible = activeMeds().filter((m) => {
       if (m.as_needed || m.reminder_enabled === false) return false;
       const effEnd = m.end_date || calcEndDate(m.start_date, m.duration_days);
       return !effEnd || effEnd >= today;
     });
+
+    if (nativeNotif && typeof nativeNotif.scheduleMedReminders === "function") {
+      if (hintEl) hintEl.classList.remove("hidden");
+      try {
+        nativeNotif.requestNotificationPermission?.();
+        if (ln) {
+          const pending = await ln.getPending().catch(() => ({ notifications: [] }));
+          const old = (pending.notifications || []).filter((n) => n.id >= NOTIF_BASE_ID && n.id < NOTIF_BASE_ID + 1000);
+          if (old.length) await ln.cancel({ notifications: old.map((n) => ({ id: n.id })) });
+        }
+
+        const nativeItems = [];
+        let idx = 0;
+        eligible.forEach((m) => {
+          const effEnd = m.end_date || calcEndDate(m.start_date, m.duration_days) || "";
+          const icon = (KIND_META[m.kind] || KIND_META.supplement).icon;
+          slotsOf(m).forEach((slot) => {
+            if (idx >= 199) return;
+            nativeItems.push({
+              id: NOTIF_BASE_ID + idx++,
+              med_id: m.id,
+              name: m.name,
+              icon,
+              slot,
+              dose: m.dose || "",
+              purpose: m.purpose || "",
+              notes: m.notes || "",
+              start_date: m.start_date || "",
+              end_date: effEnd,
+              taken_today: isTaken(m.id, today, slot),
+            });
+          });
+        });
+
+        nativeNotif.scheduleMedReminders(JSON.stringify(nativeItems));
+        if (hintEl) {
+          hintEl.textContent = nativeItems.length
+            ? `✅ ${nativeItems.length} doz hatırlatıcısı (Aldım / Atla butonlu) cihaza kuruldu.`
+            : "Aktif doz hatırlatıcısı yok.";
+        }
+      } catch (err) {
+        if (hintEl) hintEl.textContent = "Bildirim zamanlama uyarısı: " + (err.message || err);
+      }
+      return;
+    }
 
     if (!ln) {
       if (hintEl) hintEl.classList.add("hidden");
@@ -945,10 +991,19 @@
           const effEnd = m.end_date || calcEndDate(m.start_date, m.duration_days);
           if (effEnd && effEnd < nextDs) return;
 
+          const shortText = `${slot} dozu${m.dose ? " · " + m.dose : ""}${m.purpose ? " · " + m.purpose : ""}`;
+          const fullText = [
+            `⏰ Saat: ${slot}`,
+            m.dose ? `💊 Doz: ${m.dose}` : "",
+            m.purpose ? `🎯 Amaç: ${m.purpose}` : "",
+            m.notes ? `📝 Not: ${m.notes}` : "",
+          ].filter(Boolean).join("\n");
           notifications.push({
             id: NOTIF_BASE_ID + idx++,
             title: `${(KIND_META[m.kind] || KIND_META.supplement).icon} ${m.name}`,
-            body: `${slot} dozu${m.dose ? " · " + m.dose : ""}${m.purpose ? " · " + m.purpose : ""}`,
+            body: shortText,
+            largeBody: fullText,
+            summaryText: "İlaç & Takviye Takibi",
             schedule: { at, allowWhileIdle: true },
             extra: { tab: "health" },
           });

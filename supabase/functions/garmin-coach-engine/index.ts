@@ -889,6 +889,14 @@ async function getFcmAccessToken(serviceAccountJson: string): Promise<{ token: s
   }
 }
 
+function deterministicReportNotifId(seed: string): string {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) {
+    h = (Math.imul(31, h) + seed.charCodeAt(i)) | 0;
+  }
+  return String(404000 + (Math.abs(h) % 900));
+}
+
 async function sendUserNotification(
   supabase: any,
   userId: string,
@@ -915,11 +923,27 @@ async function sendUserNotification(
     const auth = await getFcmAccessToken(fcmSa);
     if (auth) {
       let anySent = false;
+      const summaryLabels: Record<string, string> = {
+        MORNING_REPORT: "Sabah Hazırlık Raporu",
+        WORKOUT_REPORT: "Antrenman Raporu",
+        WEEKLY_CEO: "Haftalık Strateji Bülteni",
+        MONTHLY_CEO: "Aylık CEO Raporu",
+        HEALTH_ALERT: "Sağlık & Toparlanma Uyarısı",
+      };
+      const fullBody = String(notif.body || "").trim();
+      const shortBody = fullBody.slice(0, 140);
       const flatData: Record<string, string> = {
         type: notif.type,
+        channel: "workouts_reports",
+        title: String(notif.title || "GarminCoach Pro"),
+        short_body: shortBody,
+        full_body: fullBody,
+        summary_text: summaryLabels[notif.type] || "GarminCoach Pro",
+        notif_id: deterministicReportNotifId(`${notif.type}:${notif.activity_id ?? notif.report_date ?? notif.title}`),
         ...(notif.activity_id != null ? { activity_id: String(notif.activity_id) } : {}),
         ...(notif.report_date ? { report_date: String(notif.report_date) } : {}),
         ...(notif.payload?.tab ? { tab: String(notif.payload.tab) } : {}),
+        ...(notif.payload?.mode ? { mode: String(notif.payload.mode) } : {}),
       };
       for (const tk of tokens) {
         try {
@@ -932,7 +956,6 @@ async function sendUserNotification(
             body: JSON.stringify({
               message: {
                 token: tk.fcm_token,
-                notification: { title: notif.title, body: notif.body },
                 data: flatData,
                 android: { priority: "high" },
               },

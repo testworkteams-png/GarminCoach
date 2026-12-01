@@ -1156,6 +1156,8 @@
             id: WEIGH_IN_NOTIF_ID,
             title: "⚖️ Tartılma Zamanı (Honor Scale 2)",
             body: "Sabah tartını yapıp ekran görüntüsünü ＋ menüsünden ekleyebilirsin.",
+            largeBody: "Sabah aç karnına tartını yapıp Honor Scale 2 ekran görüntüsünü ＋ menüsünden veya Paylaş butonundan doğrudan GarminCoach Pro'ya aktarabilirsin.",
+            summaryText: "Vücut Kompozisyonu",
             schedule: { at: nextDate, allowWhileIdle: true },
             extra: { tab: "body" },
           },
