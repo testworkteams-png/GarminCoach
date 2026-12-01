@@ -23,9 +23,21 @@
 <body>
   <div id="ptr-indicator" class="ptr-indicator" aria-hidden="true">↓ Yenilemek için çek</div>
   <div id="app-boot-splash" class="app-boot-splash" role="status" aria-live="polite">
-    <div class="boot-logo-wrap">
-      <div class="boot-spinner" aria-hidden="true"></div>
-      <div class="brand-mark boot-mark">GC</div>
+    <div class="boot-logo-wrap" aria-hidden="true">
+      <svg class="boot-logo-svg" viewBox="48 48 416 416" focusable="false">
+        <circle cx="256" cy="256" r="176" fill="#050811" stroke="#1e293b" stroke-width="26" />
+        <path class="boot-ecg-base" d="M148 264h46l24-56 34 110 28-72 22 18h62" fill="none" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
+        <path class="boot-ecg-live" pathLength="100" d="M148 264h46l24-56 34 110 28-72 22 18h62" fill="none" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <svg class="boot-ring-svg" viewBox="48 48 416 416" focusable="false">
+        <defs>
+          <linearGradient id="boot-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#00e5a3" />
+            <stop offset="100%" stop-color="#38bdf8" />
+          </linearGradient>
+        </defs>
+        <circle cx="256" cy="256" r="176" fill="none" stroke="url(#boot-ring-grad)" stroke-width="26" stroke-linecap="round" stroke-dasharray="580 1106" transform="rotate(-90 256 256)" />
+      </svg>
     </div>
     <div class="boot-title">GarminCoach</div>
     <div class="boot-sub" id="boot-splash-text">Verileriniz hazırlanıyor...</div>

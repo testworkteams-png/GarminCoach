@@ -2296,6 +2296,14 @@ html[data-theme="weather_sunny"] .notif-clear-btn:hover {
 
 @media (prefers-reduced-motion: reduce) {
   .theme-ambient-layer { display: none !important; }
+  .boot-ring-svg,
+  .boot-ecg-live,
+  .boot-logo-wrap::before {
+    animation: none !important;
+  }
+  .boot-ecg-live {
+    stroke-dashoffset: 0;
+  }
 }
 
 /* Özel Gün Kutlama Bandı & Ayar Çipleri */
@@ -3067,21 +3075,47 @@ html[data-theme="weather_sunny"] .ptr-indicator {
 
 .boot-logo-wrap {
   position: relative;
-  width: 78px;
-  height: 78px;
+  width: 92px;
+  height: 92px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.boot-spinner {
+.boot-logo-wrap::before {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 229, 163, 0.22) 0%, rgba(56, 189, 248, 0.12) 45%, transparent 72%);
+  pointer-events: none;
+  animation: bootHaloPulse 1.65s ease-in-out infinite;
+}
+
+.boot-logo-svg,
+.boot-ring-svg {
   position: absolute;
   inset: 0;
-  border-radius: 50%;
-  border: 3px solid rgba(148, 163, 184, 0.16);
-  border-top-color: var(--emerald);
-  border-right-color: var(--cyan);
-  animation: bootSpin 0.85s linear infinite;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.boot-ring-svg {
+  animation: bootSpin 1s linear infinite;
+  will-change: transform;
+}
+
+.boot-ecg-base {
+  stroke: rgba(241, 245, 249, 0.2);
+}
+
+.boot-ecg-live {
+  stroke: #f1f5f9;
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: 100;
+  filter: drop-shadow(0 0 6px rgba(0, 229, 163, 0.58));
+  animation: bootEcgSweep 1.65s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 @keyframes bootSpin {
@@ -3090,10 +3124,38 @@ html[data-theme="weather_sunny"] .ptr-indicator {
   }
 }
 
-.boot-mark {
-  width: 52px;
-  height: 52px;
-  font-size: 18px;
+@keyframes bootEcgSweep {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0.92;
+  }
+  44% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  56% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  90% {
+    stroke-dashoffset: -100;
+    opacity: 0.92;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0.92;
+  }
+}
+
+@keyframes bootHaloPulse {
+  0%, 100% {
+    transform: scale(0.95);
+    opacity: 0.65;
+  }
+  42%, 52% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
 }
 
 .boot-title {
