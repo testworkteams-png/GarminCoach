@@ -38,9 +38,10 @@ Yalnızca şu JSON şemasına birebir uyan geçerli JSON nesnesi döndür:
 }`;
 
 const CANDIDATE_MODELS = [
-  "models/gemini-2.5-flash-lite",
-  "models/gemini-2.5-flash",
-  "models/gemini-2.0-flash",
+  "models/gemini-3.6-flash",
+  "models/gemini-3.5-flash",
+  "models/gemini-3.5-flash-lite",
+  "models/gemini-3.8-flash",
 ];
 
 const BODY_ANALYSIS_PROMPT = `Sen kanıta dayalı spor fizyolojisi ve vücut kompozisyonu koçusun. Kullanıcının boy, kilo ve akıllı tartı (Honor Scale 2) verilerini analiz et.
@@ -524,6 +525,7 @@ Deno.serve(async (req: Request) => {
       return jsonResp({ ok: true, data: metrics, model_used: gem.modelName });
     }
 
+    console.warn("parseScaleScreenshot failed:", gem.debugErrors);
     return jsonResp(
       {
         ok: false,

@@ -74,10 +74,10 @@ Bu çalışma alanındaki her yeni oturumda aşağıdaki kurallar otomatik olara
 ### Aktif Edge Functions (`verify_jwt: false`, `import_map: deno.json`)
 | Fonksiyon | Güncel Sürüm | Görev & Optimizasyon Notları |
 | :--- | :---: | :--- |
-| `garmin-coach-engine` | `v23` | Garmin Connect senkronu, 45 dk bellek içi `garminBearerCache`, `yeniAntrenmanKontrol` için `onlyActivities: true`, bugün `00:00–23:00` + yarın `00:00–05:00` (30 saat) anlık hava/AQI/nem/UV slotları (`hourly_slots`) + `sunrise`/`sunset`, tüm `fitness_age_detail` bileşenleri (`vigorous_minutes`, `rhr_value`, `body_fat_value`, `bmi_value`, `potential_age`) + `endurance_detail` & `dailyStress` desteği, günlük/haftalık/aylık rapor & koç soru-cevap (`askCoach`). |
-| `ai-insights-engine` | `v3` | Günlük Active Intelligence kartı; önce `ai_insights` + son 1 `activity_id` kontrolü ile aynı gün hızlı önbellek dönüşü (`cached: true`). |
-| `parse-scale-screenshot` | `v4` | Honor/Huawei tartı görseli OCR + `analyzeBodyComposition` (`notifications` önbellek kontrolü LLM çağrısı öncesinde çalışır). |
-| `parse-lab-report` | `v6` | E-Nabız/hastane kan tahlili PDF OCR, eczane ilaç etiketi OCR ve birleşik laboratuvar özeti. |
+| `garmin-coach-engine` | `v24` | Garmin Connect senkronu, 45 dk bellek içi `garminBearerCache`, `yeniAntrenmanKontrol` için `onlyActivities: true`, bugün `00:00–23:00` + yarın `00:00–05:00` (30 saat) anlık hava/AQI/nem/UV slotları (`hourly_slots`) + `sunrise`/`sunset`, tüm `fitness_age_detail` bileşenleri (`vigorous_minutes`, `rhr_value`, `body_fat_value`, `bmi_value`, `potential_age`) + `endurance_detail` & `dailyStress` desteği, günlük/haftalık/aylık rapor & koç soru-cevap (`askCoach`). |
+| `ai-insights-engine` | `v4` | Günlük Active Intelligence kartı; önce `ai_insights` + son 1 `activity_id` kontrolü ile aynı gün hızlı önbellek dönüşü (`cached: true`). |
+| `parse-scale-screenshot` | `v5` | Honor/Huawei tartı görseli OCR + `analyzeBodyComposition` (`notifications` önbellek kontrolü LLM çağrısı öncesinde çalışır). |
+| `parse-lab-report` | `v7` | E-Nabız/hastane kan tahlili PDF OCR, eczane ilaç etiketi OCR ve birleşik laboratuvar özeti. |
 
 ### Aktif `pg_cron` Zamanlayıcıları *(Dokunulmamalı)*
 | `jobid` | Adı | Takvim | Hedef Action |
@@ -90,7 +90,7 @@ Bu çalışma alanındaki her yeni oturumda aşağıdaki kurallar otomatik olara
 | `7` | `ai_insights_daily_dispatch` | `*/15 * * * *` | `ai-insights-engine` → `cronDispatch` |
 
 ### Token & Maliyet Optimizasyon Kuralları
-- **Gemini modelleri:** Tüm Edge Function'larda yalnızca geçerli Flash ailesi (`models/gemini-2.5-flash-lite`, `models/gemini-2.5-flash`, `models/gemini-2.0-flash`) kullanılır; Gemini 2.5 çağrılarında `thinkingConfig: { thinkingBudget: 0 }` ve işleme özel `maxOutputTokens` sınırları (450–2400) aktiftir.
+- **Gemini modelleri:** Tüm Edge Function'larda aktif Gemini 3 Flash ailesi (`models/gemini-3.6-flash`, `models/gemini-3.5-flash`, `models/gemini-3.5-flash-lite`, `models/gemini-3.8-flash`) ve işleme özel `maxOutputTokens` sınırları (450–2400) kullanılır.
 - **Garmin API & Bearer Cache:** `garminBearerCache` (45 dk TTL, HTTP 401'de sıfırlanır) gereksiz token değişimlerini önler.
 - **Ön Yüz Tekilleştirme:**
   - `app.js` → `autoSyncGarminOnLaunch()`: Bugünün kaydı son `15 dakika` içinde güncellenmişse (`daily_biometrics[0].updated_at`) açılışta tekrar `gunlukGarminAnalizi` tetiklemez; 10 dk `sessionStorage` bekleme süresine uyar.
@@ -107,6 +107,7 @@ Bu çalışma alanındaki her yeni oturumda aşağıdaki kurallar otomatik olara
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`garmin-coach-engine v24` / `parse-scale-screenshot v5` / `parse-lab-report v7` / `ai-insights-engine v4`:** Google API'de `gemini-2.5-flash*` ve `gemini-2.0-flash` modellerinin `HTTP 404` dönmesi nedeniyle Huawei Sağlık tartı ekran görüntüsü ayrıştırma hatası giderildi; tüm 4 Edge Function aktif Gemini 3 Flash ailesine (`gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.8-flash`) geçirildi ve yeniden dağıtıldı.
 - **`v64`:** `🛡️ Bağışıklık Radarı` (`#immunity-radar-card`) akordeondan çıkarılıp her zaman açık karta dönüştürüldü; başlığın yanına 180 derecelik 4 renkli ibreli durum kadranı (`#immunity-needle`, `#immunity-dial-val`) eklendi.
 - **`712a6d9` (`v63`):** Ana ekranın en üstüne varsayılan kapalı **`🛡️ Bağışıklık Radarı`** (`#immunity-radar-card`) akordeonu eklendi; 14G kişisel medyan bazları, tek-sistem yanlış alarm koruması, 2G süreklilik çarpanı ve 36 saatlik ağır antrenman yorgunluğu filtresiyle günlük hastalık risk yüzdesini hesaplar ve açıldığında 4 kart (`🌡️ Isı & Solunum`, `💓 Kalp & Otonom`, `🔋 Gece Onarım`, `🧭 Ayırıcı Karar`) sunar.
 - **`617625d` (`v62`):** `🔬 Biyometri, Enerji & Akıllı Özet` karusel bölümü (`#lab-carousel-section`) varsayılan kapalı akordeona alındı (kapalıyken yalnızca başlık ve `13 Kart` rozeti görünür; üstteki 12 bar satırından biri tıklandığında otomatik açılıp ilgili slayta gider).

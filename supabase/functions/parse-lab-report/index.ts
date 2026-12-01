@@ -24,9 +24,10 @@ Asla uydurma veya tahmin etme; okunamayanı atla. Yalnızca şu şemaya uyan ge�
 {"report_date": string|null, "lab_name": string|null, "results": [{"name": string, "raw_name": string|null, "value": number, "unit": string|null, "ref_low": number|null, "ref_high": number|null}]}`;
 
 const MODELS = [
-  "models/gemini-2.5-flash",
-  "models/gemini-2.5-flash-lite",
-  "models/gemini-2.0-flash",
+  "models/gemini-3.6-flash",
+  "models/gemini-3.5-flash",
+  "models/gemini-3.5-flash-lite",
+  "models/gemini-3.8-flash",
 ];
 
 function buildGenConfig(modelName: string, temperature: number, maxOutputTokens: number) {
