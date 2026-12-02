@@ -6571,3 +6571,465 @@ html[data-theme="weather_sunny"] .activity-mix-item:hover {
     display: none;
   }
 }
+
+/* ============================================================================
+   ANA EKRAN (#tab-dashboard) MAT ENSTRÜMAN TASARIMI (v77)
+   ============================================================================ */
+
+/* 1. Mat Yüzeyler & Kart Hiyerarşisi (Glassmorphism & Neon Glow Kaldırılır) */
+#tab-dashboard > .card {
+  background: #0d1321;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+#tab-dashboard > .card + .card,
+#tab-dashboard > .card.mt-18 {
+  margin-top: 12px;
+}
+
+#tab-dashboard #immunity-radar-card {
+  background: #101829;
+  border-color: rgba(148, 163, 184, 0.18);
+  padding: 14px 16px;
+}
+
+#tab-dashboard .card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+#tab-dashboard .dash-title-ic {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#tab-dashboard .dash-icon {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+#tab-dashboard .dash-btn-ic {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  display: block;
+}
+
+#tab-dashboard .dash-row-ic {
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  margin-right: 7px;
+  vertical-align: -2px;
+}
+
+/* 2. Sakin Durum Rozetleri & İkincil Aksiyon Butonları */
+#tab-dashboard .badge {
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: none;
+}
+
+#tab-dashboard .home-bars-report-btn,
+#tab-dashboard .dash-subtle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  color: var(--text-secondary);
+  border-radius: 8px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+#tab-dashboard .home-bars-report-btn:hover,
+#tab-dashboard .dash-subtle-btn:hover {
+  background: rgba(148, 163, 184, 0.18);
+  border-color: rgba(148, 163, 184, 0.3);
+  color: var(--text);
+}
+
+#tab-dashboard .immunity-signal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 6px;
+}
+
+#tab-dashboard .immunity-signal-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+/* 3. Anlık 4'lü Hayati Özet Şeridi (#home-vitals-strip) */
+#tab-dashboard .home-vitals-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+#tab-dashboard .home-vitals-strip:empty {
+  display: none;
+}
+
+#tab-dashboard .home-bars-accordion.is-open .home-vitals-strip {
+  display: none;
+}
+
+#tab-dashboard .vital-tile {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 11px;
+  padding: 10px 10px 8px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: border-color 0.16s ease, background 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#tab-dashboard .vital-tile:hover {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+#tab-dashboard .vital-tile:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+#tab-dashboard .vital-tile-lbl {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+#tab-dashboard .vital-tile-val {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+#tab-dashboard .vital-tile-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#tab-dashboard .vital-tile-bar {
+  display: block;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  margin-top: 4px;
+  overflow: hidden;
+}
+
+#tab-dashboard .vital-tile-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+@media (max-width: 420px) {
+  #tab-dashboard .home-vitals-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+/* 4. 12'li Biyometri Satırları (İnce Bar + İnce Çizgi Ayırıcı) */
+#tab-dashboard .home-bars-section-title {
+  color: var(--text-muted);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+}
+
+#tab-dashboard .home-bar-row {
+  padding: 8px 4px;
+  border-radius: 8px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+}
+
+#tab-dashboard .home-bar-row:last-child {
+  border-bottom: none;
+}
+
+#tab-dashboard .home-bar-label {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+#tab-dashboard .home-bar-track {
+  height: 4px;
+  background: rgba(148, 163, 184, 0.12);
+}
+
+/* 5. Yürüyüş & Hava (#evening-weather-card) */
+#tab-dashboard .weather-acc-top-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+#tab-dashboard .weather-sum-inline {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+#tab-dashboard .weather-accordion.is-open .weather-sum-inline {
+  display: none;
+}
+
+#tab-dashboard .weather-aqi-bar-track {
+  height: 5px;
+  gap: 3px;
+  padding: 0;
+  background: transparent;
+}
+
+#tab-dashboard .weather-aqi-bar-marker {
+  width: 10px;
+  height: 10px;
+  border-width: 2px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+#tab-dashboard .hour-pill {
+  background: rgba(255, 255, 255, 0.025);
+  border-color: rgba(148, 163, 184, 0.14);
+  box-shadow: none;
+}
+
+#tab-dashboard .hour-pill.is-current {
+  border-color: rgba(56, 189, 248, 0.6);
+  background: rgba(56, 189, 248, 0.09);
+  box-shadow: none;
+}
+
+#tab-dashboard .hour-pill.best {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.09);
+  box-shadow: none;
+}
+
+#tab-dashboard .hour-pill.is-current.best {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: rgba(245, 158, 11, 0.11);
+  box-shadow: none;
+}
+
+#tab-dashboard .best-slot-banner {
+  background: rgba(16, 185, 129, 0.07);
+  border: 1px solid rgba(16, 185, 129, 0.22);
+  border-left: 3px solid var(--emerald);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+#tab-dashboard .best-slot-kicker {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--emerald);
+  margin-right: 6px;
+}
+
+/* 6. Karusel (#lab-carousel-section) — Kart İçinde Kart Kaldırılır */
+#tab-dashboard .lab-carousel-slide > .card {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(148, 163, 184, 0.1);
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+#tab-dashboard .lab-carousel-tab {
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  background: transparent;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  color: var(--text-secondary);
+}
+
+#tab-dashboard .lab-carousel-tab:hover {
+  background: rgba(148, 163, 184, 0.08);
+  color: var(--text);
+}
+
+#tab-dashboard .lab-carousel-tab.active {
+  background: rgba(248, 250, 252, 0.1);
+  border-color: rgba(248, 250, 252, 0.28);
+  color: var(--text);
+}
+
+#tab-dashboard .lab-carousel-dot.active {
+  background: var(--text);
+}
+
+/* 7. Aydınlık Tema (weather_sunny) Tam Uyum */
+html[data-theme="weather_sunny"] #tab-dashboard > .card {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.14);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .home-bars-report-btn,
+html[data-theme="weather_sunny"] #tab-dashboard .dash-subtle-btn {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .home-bars-report-btn:hover,
+html[data-theme="weather_sunny"] #tab-dashboard .dash-subtle-btn:hover {
+  background: #e2e8f0;
+  border-color: rgba(15, 23, 42, 0.24);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .vital-tile {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.09);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .vital-tile:hover {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.18);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .vital-tile-bar {
+  background: rgba(15, 23, 42, 0.09);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .home-bar-row {
+  border-bottom-color: rgba(15, 23, 42, 0.07);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .home-bar-track {
+  background: rgba(15, 23, 42, 0.09);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .weather-sum-inline {
+  color: #334155;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .weather-aqi-bar-track {
+  background: transparent;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .weather-aqi-bar-marker {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .hour-pill {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .hour-pill.is-current {
+  border-color: #0284c7;
+  background: rgba(2, 132, 199, 0.09);
+  box-shadow: none;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .hour-pill.best {
+  border-color: #d97706;
+  background: rgba(217, 119, 6, 0.09);
+  box-shadow: none;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .hour-pill.is-current.best {
+  border-color: #d97706;
+  background: rgba(217, 119, 6, 0.12);
+  box-shadow: none;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .best-slot-banner {
+  background: rgba(6, 95, 70, 0.07);
+  border-color: rgba(6, 95, 70, 0.22);
+  border-left-color: #059669;
+  color: #064e3b;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .best-slot-kicker {
+  color: #059669;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-slide > .card {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab {
+  background: transparent;
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #334155;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab:hover {
+  background: rgba(15, 23, 42, 0.05);
+  color: #0f172a;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab.active {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-dot.active {
+  background: #0f172a;
+}

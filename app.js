@@ -591,12 +591,34 @@ function fmtSleepHoursCompact(sec) {
   return `${h}s ${m}dk`;
 }
 
+const DASH_METRIC_ICONS = {
+  sleep: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+  hrv: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+  hr: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
+  bb: '<rect x="2" y="7" width="16" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/>',
+  stress: '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5-2 4-2 4 2 4 2"/>',
+  vo2: '<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>',
+  endurance: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  fitness_age: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/>',
+  resp_spo2: '<path d="M12 3v9"/><path d="M6 12c-2 0-3 1.5-3 4s1.5 5 3.5 5S10 19.5 10 16v-2"/><path d="M18 12c2 0 3 1.5 3 4s-1.5 5-3.5 5S14 19.5 14 16v-2"/>',
+  today_live: '<path d="M4 17v-5l4-4 4 4 4-4 4 4v5"/><line x1="2" y1="20" x2="22" y2="20"/>',
+  floors: '<polyline points="3 17 9 17 9 11 15 11 15 5 21 5"/>',
+  steps: '<circle cx="12" cy="12" r="9"/><polyline points="9 12 11 14 15 10"/>',
+};
+
+function renderDashIcon(key) {
+  const path = DASH_METRIC_ICONS[key] || DASH_METRIC_ICONS.hrv;
+  return `<svg class="dash-row-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+}
+
 function renderHomeLiveCockpit(latest) {
   const liveGridEl = document.getElementById("home-live-grid");
+  const vitalsStripEl = document.getElementById("home-vitals-strip");
   const metaEl = document.getElementById("home-live-meta");
   const s = state.settings || {};
 
   if (!latest) {
+    if (vitalsStripEl) vitalsStripEl.innerHTML = "";
     if (metaEl) metaEl.textContent = "İlk Garmin saat verisi bekleniyor";
     if (liveGridEl) {
       liveGridEl.innerHTML = `<p class="card-sub">Güncel biyometri verisi için sağ üstten <strong>↻ Senkronize Et</strong> butonuna basın veya Ayarlar'dan Garmin bağlantısını yapın.</p>`;
@@ -731,7 +753,7 @@ function renderHomeLiveCockpit(latest) {
   const renderBarRow = (row) => `
     <button type="button" class="home-bar-row" onclick="focusHomeMetric('${escapeHtml(row.key)}')">
       <div class="home-bar-head">
-        <span class="home-bar-label">${escapeHtml(row.label)}</span>
+        <span class="home-bar-label">${renderDashIcon(row.key)}${escapeHtml(row.label)}</span>
         <span class="home-bar-value">
           <strong class="mono">${escapeHtml(row.val)}</strong>
           ${row.meta ? ` <span class="home-bar-meta">(${escapeHtml(row.meta)})</span>` : ""}
@@ -743,18 +765,66 @@ function renderHomeLiveCockpit(latest) {
       </div>
     </button>`;
 
+  if (vitalsStripEl) {
+    const vitals = [
+      {
+        key: "sleep",
+        label: "Uyku",
+        val: fmtSleepHoursCompact(latest.sleep_seconds),
+        sub: `Skor ${sleepScore ?? "--"}`,
+        pct: sleepScore != null ? clampPct(sleepScore, 8, 100) : 12,
+        color: "#818cf8",
+      },
+      {
+        key: "hrv",
+        label: "HRV",
+        val: hrvVal != null ? `${hrvVal} ms` : "--",
+        sub: hrvStatus,
+        pct: hrvVal != null ? clampPct((hrvVal / 95) * 100, 12, 100) : 12,
+        color: "#10b981",
+      },
+      {
+        key: "bb",
+        label: "Body Battery",
+        val: bbNum != null ? `${bbNum}` : "--",
+        sub: `Maks ${latest.body_battery_max ?? "--"}`,
+        pct: bbNum != null ? clampPct(bbNum, 8, 100) : 10,
+        color: "#38bdf8",
+      },
+      {
+        key: "today_live",
+        label: "Adım",
+        val: todaySteps.toLocaleString("tr-TR"),
+        sub: `Hedef %${todayStepPct}`,
+        pct: clampPct(todayStepPct, 8, 100),
+        color: "#10b981",
+      },
+    ];
+    vitalsStripEl.innerHTML = vitals
+      .map(
+        (v) => `
+      <button type="button" class="vital-tile" onclick="focusHomeMetric('${escapeHtml(v.key)}')">
+        <span class="vital-tile-lbl">${escapeHtml(v.label)}</span>
+        <strong class="vital-tile-val mono">${escapeHtml(v.val)}</strong>
+        <span class="vital-tile-sub">${escapeHtml(v.sub)}</span>
+        <span class="vital-tile-bar"><span class="vital-tile-fill" style="width:${v.pct}%; background:${v.color};"></span></span>
+      </button>`
+      )
+      .join("");
+  }
+
   const group1 = [
     {
       key: "sleep",
-      label: "😴 Uyku",
+      label: "Uyku",
       val: fmtSleepHoursCompact(latest.sleep_seconds),
       meta: `Skor: ${sleepScore ?? "--"}`,
       pct: sleepScore != null ? clampPct(sleepScore, 8, 100) : 12,
-      color: "#6366f1",
+      color: "#818cf8",
     },
     {
       key: "hrv",
-      label: "💗 HRV",
+      label: "HRV",
       val: hrvVal != null ? `${hrvVal} ms` : "--",
       meta: `${hrvStatus} · Baz: ${baseLow}–${baseHigh}`,
       pct: hrvVal != null ? clampPct((hrvVal / 95) * 100, 12, 100) : 12,
@@ -762,23 +832,23 @@ function renderHomeLiveCockpit(latest) {
     },
     {
       key: "hr",
-      label: "🫀 Dinlenik Nabız",
+      label: "Dinlenik Nabız",
       val: rhrVal != null ? `${rhrVal} bpm` : "--",
       meta: latest.min_hr && latest.max_hr ? `Dinlenik · ${latest.min_hr}–${latest.max_hr}` : "Dinlenik",
       pct: rhrVal != null ? clampPct(((95 - rhrVal) / 55) * 100, 18, 100) : 15,
-      color: "#ec4899",
+      color: "#38bdf8",
     },
     {
       key: "bb",
-      label: "🔋 Body Battery",
+      label: "Body Battery",
       val: bbNum != null ? `${bbNum} / 100` : "--",
       meta: `Sabah Maks: ${latest.body_battery_max ?? "--"}`,
       pct: bbNum != null ? clampPct(bbNum, 8, 100) : 10,
-      color: "#0ea5e9",
+      color: "#38bdf8",
     },
     {
       key: "stress",
-      label: "🧘 Stres Seviyesi",
+      label: "Stres Seviyesi",
       val: stressVal != null ? `${stressVal} / 100` : "--",
       meta: stressStatus,
       pct: stressVal != null ? clampPct(stressVal, 8, 100) : 10,
@@ -789,7 +859,7 @@ function renderHomeLiveCockpit(latest) {
   const group2 = [
     {
       key: "vo2",
-      label: "🏃 VO₂ Maks",
+      label: "VO₂ Maks",
       val: vo2Val != null ? String(vo2Val).replace(".", ",") : "--",
       meta: `${vo2Status} · ${shortVo2Date}`,
       pct: vo2Val != null ? clampPct(((vo2Val - 25) / 40) * 100, 18, 100) : 15,
@@ -797,53 +867,53 @@ function renderHomeLiveCockpit(latest) {
     },
     {
       key: "endurance",
-      label: "🏆 Dayanıklılık Puanı",
+      label: "Dayanıklılık Puanı",
       val: endVal != null ? endVal.toLocaleString("tr-TR") : "--",
       meta: endTierText,
       pct: endVal != null ? clampPct(((endVal - 3000) / 5500) * 100, 16, 100) : 15,
-      color: "#f97316",
+      color: "#f59e0b",
     },
     {
       key: "fitness_age",
-      label: "🧬 Sağlık Yaşı",
+      label: "Sağlık Yaşı",
       val: fitAge != null ? `${String(fitAge).replace(".", ",")} Yaş` : "--",
       meta: `Gerçek Yaş: ${chronoAge}${ageDiffText}`,
       pct: fitAge != null ? clampPct(((chronoAge + 10 - Number(fitAge)) / 20) * 100, 22, 100) : 20,
-      color: "#0d9488",
+      color: "#14b8a6",
     },
     {
       key: "resp_spo2",
-      label: "🫁 Solunum & Pulse Ox",
+      label: "Solunum & Pulse Ox",
       val: spo2Status,
       meta: respSubParts.join(" · "),
       pct: spo2Val != null ? clampPct(spo2Val, 20, 100) : 88,
-      color: "#06b6d4",
-    },
-    {
-      key: "today_live",
-      label: "⚡ Bugün (Anlık)",
-      val: `${todaySteps.toLocaleString("tr-TR")} adım`,
-      meta: `${todayCalText} · Hedef %${todayStepPct}`,
-      pct: clampPct(todayStepPct, 8, 100),
       color: "#38bdf8",
     },
     {
+      key: "today_live",
+      label: "Bugün (Anlık)",
+      val: `${todaySteps.toLocaleString("tr-TR")} adım`,
+      meta: `${todayCalText} · Hedef %${todayStepPct}`,
+      pct: clampPct(todayStepPct, 8, 100),
+      color: "#10b981",
+    },
+    {
       key: "floors",
-      label: "🪜 Çıkılan Kat",
+      label: "Çıkılan Kat",
       val: todayFloorsNum != null ? `${String(todayFloorsNum).replace(".", ",")} / ${todayFloorGoal} kat` : "--",
       meta: todayFloorMetaParts.join(" · "),
       pct: todayFloorsNum != null ? clampPct((todayFloorsNum / Math.max(1, todayFloorGoal)) * 100, 8, 100) : 10,
-      color: "#a78bfa",
+      color: "#818cf8",
     },
     ...(prev
       ? [
           {
             key: "steps",
-            label: "👣 Dünün Kapanışı",
+            label: "Dünün Kapanışı",
             val: `${closingSteps.toLocaleString("tr-TR")} adım`,
             meta: `${closingTotalKcal != null ? `${Number(closingTotalKcal).toLocaleString("tr-TR")} kcal` : "-- kcal"} · ${closingFloors} kat · Hedef %${closingStepPct}`,
             pct: clampPct(closingStepPct, 8, 100),
-            color: "#22c55e",
+            color: "#14b8a6",
           },
         ]
       : []),
@@ -1100,25 +1170,25 @@ function computeImmunityRadar(bios, acts, settings) {
 
   const cards = [
     {
-      title: "🌡️ Isı & Solunum",
+      title: "Isı & Solunum",
       status: stA,
       val: `${tempStr} · ${respStr}`,
       sub: `SpO₂ ${spo2Str} · Baz solunum ${baseResp.toFixed(1)}/dk`,
     },
     {
-      title: "💓 Kalp & Otonom",
+      title: "Kalp & Otonom",
       status: stB,
       val: `RHR ${curRhr ?? "--"} · HRV ${curHrv ?? "--"}`,
       sub: `14G baz: RHR ${Math.round(baseRhr)} (${rhrDiffStr}) · HRV ${Math.round(baseHrv)} (${hrvDiffStr})`,
     },
     {
-      title: "🔋 Gece Onarım",
+      title: "Gece Onarım",
       status: stC,
       val: `Stres ${curStress ?? "--"} · Şarj +${curBbCharge ?? "--"}`,
       sub: `7G uyku borcu ${sleepDebtH.toFixed(1)} sa · Baz stres ${Math.round(baseStress)}`,
     },
     {
-      title: "🧭 Ayırıcı Karar",
+      title: "Ayırıcı Karar",
       status: stD,
       val: verdictTitle,
       sub: verdictSub,
@@ -1256,7 +1326,7 @@ function renderImmunityRadar(s) {
     if (radar.signals.length > 0 && radar.score >= 25) {
       sigRow.classList.remove("hidden");
       sigRow.innerHTML = radar.signals
-        .map((sg) => `<span class="immunity-signal-chip ${sg.crit ? "crit" : ""}">⚠️ ${escapeHtml(sg.label)}</span>`)
+        .map((sg) => `<span class="immunity-signal-chip ${sg.crit ? "crit" : ""}"><span class="immunity-signal-dot" aria-hidden="true"></span>${escapeHtml(sg.label)}</span>`)
         .join("");
     } else {
       sigRow.classList.add("hidden");
@@ -1400,7 +1470,7 @@ function clearLabCarouselEmpty() {
   setText("intraday-rhr-badge", "7G RHR: --");
   setHtml("lab-hr-kpis", "");
 
-  setText("bb-current-badge", "🔋 --");
+  setText("bb-current-badge", "--");
   setHtml("bb-events-list", `<p class="card-sub">Henüz Body Battery verisi yok.</p>`);
 
   setText("lab-stress-badge", "--");
@@ -1726,8 +1796,8 @@ function renderDashboard() {
   document.getElementById("evening-weather-stats").innerHTML = `
     <div class="mini-box"><div class="mini-box-lbl">Sıcaklık / Hissedilen</div><div class="mini-box-val mono">${curTemp}° / ${curFeels}°</div></div>
     <div class="mini-box"><div class="mini-box-lbl">Rüzgar / Yağış</div><div class="mini-box-val mono">${curWind} km/s · %${curPrecip}</div></div>
-    <div class="mini-box"><div class="mini-box-lbl">Gün Doğumu / Batımı</div><div class="mini-box-val mono">🌅 ${w.sunrise ?? "--"} · 🌇 ${w.sunset ?? "--"}</div></div>
-    <div class="mini-box"><div class="mini-box-lbl">Nem / UV İndeksi</div><div class="mini-box-val mono">💧 ${humText} · ☀️ UV ${uvText}</div></div>
+    <div class="mini-box"><div class="mini-box-lbl">Gün Doğumu / Batımı</div><div class="mini-box-val mono">${w.sunrise ?? "--"} · ${w.sunset ?? "--"}</div></div>
+    <div class="mini-box"><div class="mini-box-lbl">Nem / UV İndeksi</div><div class="mini-box-val mono">${humText} · UV ${uvText}</div></div>
   `;
 
   const scoreSlot = (sl) =>
@@ -1741,9 +1811,13 @@ function renderDashboard() {
     const p = scoreSlot(sl);
     if (p < bestPenalty) { bestPenalty = p; bestSlot = sl; }
   }
+  const sumInlineEl = document.getElementById("weather-sum-inline");
+  if (sumInlineEl) {
+    sumInlineEl.textContent = `${curTemp}° · ${bestSlot ? `En iyi ${bestSlot.hour}` : curDialLbl}`;
+  }
   const bestBanner = document.getElementById("best-walk-slot-banner");
   if (bestBanner && bestSlot) {
-    bestBanner.innerHTML = `🎯 <strong>Altın Saat (${escapeHtml(bestSlot.hour)}):</strong> AQI ${bestSlot.aqi} (${escapeHtml(bestSlot.dial_level || curDialLbl)}) · Rüzgar ${bestSlot.wind_kmh ?? "--"} km/s · ${bestSlot.temp_c}°C (Yağış %${bestSlot.precip_prob})`;
+    bestBanner.innerHTML = `<span class="best-slot-kicker">En Uygun Saat</span> <strong>${escapeHtml(bestSlot.hour)}</strong> · AQI ${bestSlot.aqi} (${escapeHtml(bestSlot.dial_level || curDialLbl)}) · ${bestSlot.temp_c}°C · Rüzgar ${bestSlot.wind_kmh ?? "--"} km/s · Yağış %${bestSlot.precip_prob}`;
   }
   document.getElementById("hourly-walk-strip").innerHTML = slots
     .map((slot, idx) => {
@@ -1752,21 +1826,21 @@ function renderDashboard() {
       const isTomorrowStart = slot.day_offset === 1 && slot.hour === "00:00";
       const dotCol = slot.aqi <= 25 ? "#10b981" : slot.aqi <= 50 ? "#f59e0b" : slot.aqi <= 75 ? "#fb923c" : "#ef4444";
       const tagsHtml = isCurrent || isBest || isTomorrowStart
-        ? `<div class="hour-pill-tags">${isCurrent ? '<span class="hour-tag now">ŞİMDİ</span>' : ""}${isTomorrowStart ? '<span class="hour-tag next">YARIN</span>' : ""}${isBest ? '<span class="hour-tag gold">★ ALTIN</span>' : ""}</div>`
+        ? `<div class="hour-pill-tags">${isCurrent ? '<span class="hour-tag now">ŞİMDİ</span>' : ""}${isTomorrowStart ? '<span class="hour-tag next">YARIN</span>' : ""}${isBest ? '<span class="hour-tag gold">EN İYİ</span>' : ""}</div>`
         : "";
       return `
       <div class="hour-pill ${isCurrent ? "is-current" : ""} ${isBest ? "best" : ""}">
         ${tagsHtml}
         <div class="mono" style="font-weight:700;">${escapeHtml(slot.hour)}</div>
         <div class="mono" style="color:var(--text-secondary); margin:2px 0;">${slot.temp_c}°C</div>
-        <div style="font-size:10px; color:var(--text-muted);">💧%${slot.precip_prob} · ${slot.wind_kmh ?? "--"}km</div>
+        <div style="font-size:10px; color:var(--text-muted);">Yağış %${slot.precip_prob} · ${slot.wind_kmh ?? "--"}km</div>
         <div style="font-size:10.5px; color:${dotCol}; font-weight:700;">● ${slot.aqi}</div>
       </div>`;
     })
     .join("");
 
   document.getElementById("evening-clothing-advice").innerHTML =
-    `<div class="clothing-side-title">🧥 Giyim Tavsiyesi</div><div class="clothing-side-text">${escapeHtml(w.clothing_advice || "Hafif katmanlı yürüyüş kıyafeti.")}</div>`;
+    `<div class="clothing-side-title">Giyim Tavsiyesi</div><div class="clothing-side-text">${escapeHtml(w.clothing_advice || "Hafif katmanlı yürüyüş kıyafeti.")}</div>`;
 
   // 6 Baseline Corridors (Compact Mobile-First)
   const rhrWarn = s.rhr_warn_threshold ?? 51;
@@ -2810,7 +2884,7 @@ function renderLabBbSlide(latest) {
 
   const bbBadge = document.getElementById("bb-current-badge");
   if (bbBadge) {
-    bbBadge.textContent = `🔋 Kalan: ${bbCur}/100 · Uyku +${te.bb_during_sleep ?? "--"}`;
+    bbBadge.textContent = `Kalan: ${bbCur}/100 · Uyku +${te.bb_during_sleep ?? "--"}`;
     bbBadge.className = `badge ${hasBbCur && bbCurNum >= 40 ? "badge-ok" : hasBbCur && bbCurNum >= 20 ? "badge-warn" : "badge-crit"}`;
   }
 
