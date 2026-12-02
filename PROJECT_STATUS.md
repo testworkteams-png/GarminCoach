@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v77` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v78` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v77"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v78"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -91,6 +91,11 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v78` (`unslop` + `emilkowalski/skills` Kurulumu, Ortak Kabuk & Global Yüzey + Hareket Yenilemesi):**
+  - Çalışma alanına `.agents/skills/` altına ücretsiz açık kaynak `emilkowalski/skills` (`emil-design-eng`, `animate`, `apple-design` vb.) ve `heydamir/unslop` (`unslop`) kuruldu.
+  - Arka plandaki çift radial neon parlama (`--bg-glow-1/2`) ve global `.card` cam efekti (`backdrop-filter: blur`) kaldırılarak mat yüzey sistemine (`#090c14` / `#111726`, aydınlık temada `#f3f5f8` / `#ffffff`) geçildi.
+  - `.telemetry-ribbon` kutudan sade alt çizgili başlığa indirgendi; sahte yanıp sönen `Supabase Canlı` noktası kaldırıldı; `.sidebar`, `.telemetry-ribbon`, `.mobile-subtabs` ve `.mobile-nav` (ve `.mobile-nav-fab`) emojileri tek-renk satır içi SVG ikonlara geçirildi; `app.js` ve `theme-engine.js` kabuk metinleri temizlendi.
+  - `emil-design-eng` doğrultusunda `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`, `<200ms` etkileşim/çekmece geçişleri, `:active` `scale(0.97)` dokunma geri bildirimi ve `prefers-reduced-motion` desteği eklendi.
 - **`v77` (Açık Kaynak Tasarım Skill Kurulumu & Ana Ekran `#tab-dashboard` Mat Enstrüman Yenilemesi):**
   - Çalışma alanına Antigravity keşif yapısıyla uyumlu ücretsiz açık kaynak `.agents/skills/impeccable/` (`pbakaus/impeccable`) ve `.agents/skills/frontend-design/` (`anthropics/skills`) kuruldu.
   - Yalnızca `#tab-dashboard` içinde glassmorphism (`backdrop-filter: blur`), neon parlamalar ve kart içi gölgeler kaldırılarak mat enstrüman yüzeylerine (`#0d1321` / aydınlık temada `#ffffff`), tek-renk (`stroke="currentColor"`) satır içi SVG ikonlara ve sakin 3-tonlu biyometri paletine geçildi.

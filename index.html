@@ -103,10 +103,12 @@
     <!-- DESKTOP LEFT COMMAND RAIL -->
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-mark">GC</div>
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        </div>
         <div>
           <div class="brand-name">GarminCoach</div>
-          <div class="brand-tag" id="brand-watch-label" onclick="openWatchSettings()" style="cursor:pointer;" title="Saat modelini düzenlemek için tıklayın">⌚ Garmin Saat Bağlanıyor</div>
+          <div class="brand-tag" id="brand-watch-label" onclick="openWatchSettings()" style="cursor:pointer;" title="Saat modelini düzenlemek için tıklayın">Garmin Saat Bağlanıyor</div>
         </div>
       </div>
 
@@ -119,20 +121,20 @@
       </div>
 
       <nav class="side-nav" aria-label="Ana Navigasyon">
-        <button type="button" class="nav-btn active" data-tab="dashboard">🏠 Ana Ekran</button>
-        <button type="button" class="nav-btn" data-tab="body">⚖️ Vücut</button>
-        <button type="button" class="nav-btn nav-btn-add" onclick="openQuickAddSheet()">＋ Hızlı Ekle</button>
-        <button type="button" class="nav-btn" data-tab="health">🩺 Sağlık</button>
-        <button type="button" class="nav-btn" data-tab="settings">⚙️ Ayarlar</button>
+        <button type="button" class="nav-btn active" data-tab="dashboard"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Ana Ekran</span></button>
+        <button type="button" class="nav-btn" data-tab="body"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 10a3 3 0 0 1 6 0"/><line x1="12" y1="10" x2="14" y2="8"/></svg><span>Vücut</span></button>
+        <button type="button" class="nav-btn nav-btn-add" onclick="openQuickAddSheet()"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Hızlı Ekle</span></button>
+        <button type="button" class="nav-btn" data-tab="health"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg><span>Sağlık</span></button>
+        <button type="button" class="nav-btn" data-tab="settings"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Ayarlar</span></button>
         <div class="side-nav-divider">Kokpit Modülleri</div>
-        <button type="button" class="nav-btn" data-tab="workouts">🏋️ Antrenman &amp; Kas</button>
-        <button type="button" class="nav-btn" data-tab="weekly">📊 Raporlar (Gün/Hafta/Ay/Yıl)</button>
-        <button type="button" class="nav-btn" data-tab="archive">🗂️ 30G Doküman &amp; Arşiv</button>
+        <button type="button" class="nav-btn" data-tab="workouts"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Antrenman &amp; Kas</span></button>
+        <button type="button" class="nav-btn" data-tab="weekly"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Raporlar (Gün/Hafta/Ay/Yıl)</span></button>
+        <button type="button" class="nav-btn" data-tab="archive"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>30G Doküman &amp; Arşiv</span></button>
       </nav>
 
       <div class="side-actions">
-        <button class="btn btn-primary" onclick="triggerEngine('gunlukGarminAnalizi', true)">↻ Garmin & Hava Senkron</button>
-        <button class="btn btn-cyan" onclick="openWorkoutModal()">+ Antrenman Kaydet</button>
+        <button class="btn btn-primary" onclick="triggerEngine('gunlukGarminAnalizi', true)"><svg class="ribbon-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>Garmin &amp; Hava Senkron</span></button>
+        <button class="btn btn-cyan" onclick="openWorkoutModal()"><svg class="ribbon-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Antrenman Kaydet</span></button>
       </div>
     </aside>
 
@@ -146,11 +148,11 @@
           </div>
           <div class="ribbon-actions">
             <div class="notif-wrap">
-              <button type="button" class="btn btn-sm alerts-toggle-btn hidden" id="btn-alerts-toggle" onclick="toggleAlertsDrawer()" title="Aktif Fizyolojik İkazlar"><span id="alerts-btn-icon">⚠️</span><span class="hide-sm"> İkazlar</span> <span id="alerts-count-badge" class="badge badge-warn" style="padding:1px 6px; font-size:10px;">0</span></button>
+              <button type="button" class="btn btn-sm alerts-toggle-btn hidden" id="btn-alerts-toggle" onclick="toggleAlertsDrawer()" title="Aktif Fizyolojik İkazlar"><span id="alerts-btn-icon" aria-hidden="true"><svg class="ribbon-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span><span class="hide-sm">İkazlar</span> <span id="alerts-count-badge" class="badge badge-warn" style="padding:1px 6px; font-size:10px;">0</span></button>
               <div id="alerts-drawer" class="notif-drawer alerts-drawer hidden">
                 <div class="notif-drawer-head">
-                  <strong id="alerts-drawer-title">⚠️ İkazlar</strong>
-                  <button type="button" class="btn btn-sm" id="btn-alerts-drawer-ack" onclick="acknowledgeRedFlags()">✓ Anladım</button>
+                  <strong id="alerts-drawer-title">İkazlar</strong>
+                  <button type="button" class="btn btn-sm" id="btn-alerts-drawer-ack" onclick="acknowledgeRedFlags()">Anladım</button>
                 </div>
                 <div id="alerts-drawer-list" class="notif-list">
                   <p class="card-sub">Aktif ikaz yok.</p>
@@ -158,13 +160,13 @@
               </div>
             </div>
             <div class="notif-wrap">
-              <button type="button" class="btn btn-sm notif-bell-btn" id="btn-notif-bell" onclick="toggleNotifDrawer()" title="Bildirim Gelen Kutusu">🔔 <span id="notif-unread-badge" class="badge badge-crit hidden" style="padding:1px 6px; font-size:10px;">0</span></button>
+              <button type="button" class="btn btn-sm notif-bell-btn" id="btn-notif-bell" onclick="toggleNotifDrawer()" title="Bildirim Gelen Kutusu" aria-label="Bildirimler"><svg class="ribbon-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="notif-unread-badge" class="badge badge-crit hidden" style="padding:1px 6px; font-size:10px;">0</span></button>
               <div id="notif-drawer" class="notif-drawer hidden">
                 <div class="notif-drawer-head">
-                  <strong>🔔 Bildirimler</strong>
+                  <strong>Bildirimler</strong>
                   <div class="notif-head-actions">
-                    <button type="button" class="btn btn-sm" id="btn-notif-read-all" onclick="markAllNotifsRead()" title="Tümünü okundu işaretle">✓ Oku</button>
-                    <button type="button" class="btn btn-sm notif-clear-btn" id="btn-notif-clear-all" onclick="clearAllNotifications()" title="Tüm bildirimleri temizle">🗑 Temizle</button>
+                    <button type="button" class="btn btn-sm" id="btn-notif-read-all" onclick="markAllNotifsRead()" title="Tümünü okundu işaretle">Okundu</button>
+                    <button type="button" class="btn btn-sm notif-clear-btn" id="btn-notif-clear-all" onclick="clearAllNotifications()" title="Tüm bildirimleri temizle">Temizle</button>
                   </div>
                 </div>
                 <div id="notif-list" class="notif-list">
@@ -172,27 +174,26 @@
                 </div>
               </div>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" onclick="triggerEngine('gunlukGarminAnalizi', true)" title="Senkronize Et">↻ <span class="hide-sm">Senkronize Et</span></button>
-            <button type="button" class="btn btn-sm" onclick="logoutApp()" title="Oturumu Kapat / Çıkış Yap">🔒<span class="hide-sm"> <span id="pill-auth-user">Hesabım</span> · Çıkış</span></button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="triggerEngine('gunlukGarminAnalizi', true)" title="Senkronize Et" aria-label="Senkronize Et"><svg class="ribbon-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span class="hide-sm">Senkronize Et</span></button>
+            <button type="button" class="btn btn-sm" onclick="logoutApp()" title="Oturumu Kapat / Çıkış Yap" aria-label="Çıkış Yap"><svg class="ribbon-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span class="hide-sm"> <span id="pill-auth-user">Hesabım</span> · Çıkış</span></button>
           </div>
         </div>
         <div class="ribbon-sub-meta">
-          <span class="pill pill-live"><span class="dot"></span> Supabase Canlı</span>
-          <span class="pill" id="mobile-watch-pill" onclick="openWatchSettings()" style="cursor:pointer;" title="Saat modelini düzenlemek için tıklayın">⌚ Garmin Saat</span>
+          <span class="pill" id="mobile-watch-pill" onclick="openWatchSettings()" style="cursor:pointer;" title="Saat modelini düzenlemek için tıklayın">Garmin Saat</span>
           <span class="pill mono" id="pill-datetime"><span id="pill-date">--.--</span> · <span id="pill-clock">--:--</span></span>
-          <span class="pill hidden" id="pill-weather" onclick="scrollToWeatherCard()" style="cursor:pointer;" title="Hava durumu detayları">🌤 --°</span>
+          <span class="pill hidden" id="pill-weather" onclick="scrollToWeatherCard()" style="cursor:pointer;" title="Hava durumu detayları">--°</span>
         </div>
         <div class="ribbon-context">
-          <span class="pill" id="pill-location" onclick="detectLiveBrowserGps()" style="cursor:pointer;" title="Cihazın canlı GPS konumunu yenilemek için tıklayın">📍 Yükleniyor...</span>
-          <span class="pill" id="pill-theme" onclick="openThemeSettings()" style="cursor:pointer;" title="Aktif Tema (Özel Gün & Canlı Hava) · Değiştirmek için tıklayın">🎨 Otomatik</span>
+          <span class="pill" id="pill-location" onclick="detectLiveBrowserGps()" style="cursor:pointer;" title="Cihazın canlı GPS konumunu yenilemek için tıklayın">Konum...</span>
+          <span class="pill" id="pill-theme" onclick="openThemeSettings()" style="cursor:pointer;" title="Aktif Tema (Özel Gün & Canlı Hava) · Değiştirmek için tıklayın">Otomatik</span>
         </div>
       </header>
 
       <!-- MOBILE QUICK SUB-MODULE CHIPS -->
       <div class="mobile-subtabs" aria-label="Kokpit Alt Modülleri">
-        <button type="button" class="chip" data-tab="workouts">🏋️ Antrenman</button>
-        <button type="button" class="chip" data-tab="weekly">📊 Raporlar</button>
-        <button type="button" class="chip" data-tab="archive">🗂️ 30G Arşiv</button>
+        <button type="button" class="chip" data-tab="workouts"><svg class="subtab-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Antrenman</span></button>
+        <button type="button" class="chip" data-tab="weekly"><svg class="subtab-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Raporlar</span></button>
+        <button type="button" class="chip" data-tab="archive"><svg class="subtab-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>30G Arşiv</span></button>
       </div>
 
       <!-- SPECIAL DAY / HOLIDAY THEME BANNER -->
@@ -1599,13 +1600,13 @@
     </main>
   </div>
 
-  <!-- MOBILE BOTTOM NAV (5-ÖĞELİ CAM EFEKTLİ) -->
+  <!-- MOBILE BOTTOM NAV (5-ÖĞELİ) -->
   <nav class="mobile-nav" aria-label="Mobil Menü">
-    <button type="button" class="active" data-tab="dashboard">🏠<span>Ana Ekran</span></button>
-    <button type="button" data-tab="body">⚖️<span>Vücut</span></button>
-    <button type="button" class="mobile-nav-fab" onclick="openQuickAddSheet()" aria-label="Hızlı Ekle">＋</button>
-    <button type="button" data-tab="health">🩺<span>Sağlık</span></button>
-    <button type="button" data-tab="settings">⚙️<span>Ayarlar</span></button>
+    <button type="button" class="active" data-tab="dashboard"><svg class="mnav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Ana Ekran</span></button>
+    <button type="button" data-tab="body"><svg class="mnav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 10a3 3 0 0 1 6 0"/><line x1="12" y1="10" x2="14" y2="8"/></svg><span>Vücut</span></button>
+    <button type="button" class="mobile-nav-fab" onclick="openQuickAddSheet()" aria-label="Hızlı Ekle"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+    <button type="button" data-tab="health"><svg class="mnav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg><span>Sağlık</span></button>
+    <button type="button" data-tab="settings"><svg class="mnav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Ayarlar</span></button>
   </nav>
 
   <!-- GİZLİ EKRAN GÖRÜNTÜSÜ DOSYA SEÇİCİSİ -->

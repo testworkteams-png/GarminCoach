@@ -400,13 +400,13 @@ function renderTopbar() {
   window.__GC_FIRST_NAME = firstName;
 
   const sideNameEl = document.getElementById("side-athlete-name");
-  if (sideNameEl) sideNameEl.textContent = firstName ? `👋 Merhaba, ${firstName}` : "Sporcu Profili";
+  if (sideNameEl) sideNameEl.textContent = firstName ? `Merhaba, ${firstName}` : "Sporcu Profili";
   const authPillEl = document.getElementById("pill-auth-user");
   if (authPillEl && firstName) authPillEl.textContent = firstName;
 
   const dev = s?.weather_cache?.garmin_device || null;
   const watchName = dev?.name || null;
-  const watchTxt = watchName ? `⌚ ${watchName}` : "⌚ Garmin Saat (Ayarla)";
+  const watchTxt = watchName ? watchName : "Garmin Saat (Ayarla)";
   const brandWatchEl = document.getElementById("brand-watch-label");
   if (brandWatchEl) brandWatchEl.textContent = watchTxt;
   const mobileWatchEl = document.getElementById("mobile-watch-pill");
@@ -432,7 +432,7 @@ function renderTopbar() {
     const srcLabel = srcMap[s.location_source] || "Varsayılan";
     const locEl = document.getElementById("pill-location");
     if (locEl) {
-      locEl.textContent = `📍 ${s.active_city || s.default_city || "--"}`;
+      locEl.textContent = s.active_city || s.default_city || "--";
       locEl.title = `Konum Kaynağı: ${srcLabel} · Yenilemek için tıklayın`;
     }
   }
@@ -456,10 +456,9 @@ function renderTopbar() {
     const effFeels = liveSlot?.feels_like_c ?? w?.feels_like_c;
     const effProb = Number(liveSlot?.precip_prob ?? w?.precip_prob ?? 0);
     if (w && effTemp != null) {
-      const icon = effProb >= 50 ? "🌧" : effProb >= 25 ? "🌦" : (nowHr >= 20 || nowHr < 6) ? "🌙" : "☀️";
       const tempVal = Math.round(Number(effTemp));
       const feelsVal = effFeels != null ? Math.round(Number(effFeels)) : null;
-      weatherPill.textContent = feelsVal != null ? `${icon} ${tempVal}°C · Hiss. ${feelsVal}°C` : `${icon} ${tempVal}°C`;
+      weatherPill.textContent = feelsVal != null ? `${tempVal}°C · Hiss. ${feelsVal}°C` : `${tempVal}°C`;
       weatherPill.title = `${w.city || s?.active_city || ""} · Gerçek ${tempVal}°C · Hissedilen ${feelsVal ?? tempVal}°C · Yağış %${effProb}`;
       weatherPill.classList.remove("hidden");
     } else {
@@ -1591,13 +1590,13 @@ function renderDashboard() {
       alertsBtn.classList.toggle("alerts-critical", isCritical);
       alertsBtn.classList.toggle("alerts-acked", isAcked);
     }
-    if (alertsBtnIcon) alertsBtnIcon.textContent = isCritical ? "🚨" : "⚠️";
+    if (alertsBtnIcon) alertsBtnIcon.classList.toggle("is-critical", isCritical);
     if (alertsCountBadge) {
       alertsCountBadge.className = `badge ${isCritical ? "badge-crit" : "badge-warn"}`;
       alertsCountBadge.textContent = String(flags.length);
     }
     if (alertsDrawerTitle) {
-      alertsDrawerTitle.textContent = isCritical ? "🚨 Kritik İkazlar" : "⚠️ İkazlar";
+      alertsDrawerTitle.textContent = isCritical ? "Kritik İkazlar" : "İkazlar";
     }
     if (alertsDrawerAckBtn) {
       alertsDrawerAckBtn.classList.toggle("hidden", isAcked);
@@ -6589,9 +6588,9 @@ window.logoutApp = async function () {
   clearRedAlertUi();
   window.__GC_FIRST_NAME = "";
   const brandEl = document.getElementById("brand-watch-label");
-  if (brandEl) brandEl.textContent = "⌚ Garmin Saat Bağlanıyor";
+  if (brandEl) brandEl.textContent = "Garmin Saat Bağlanıyor";
   const mWatchEl = document.getElementById("mobile-watch-pill");
-  if (mWatchEl) mWatchEl.textContent = "⌚ Garmin Saat";
+  if (mWatchEl) mWatchEl.textContent = "Garmin Saat";
   const sideNameEl = document.getElementById("side-athlete-name");
   if (sideNameEl) sideNameEl.textContent = "Sporcu Profili";
   const titleEl = document.getElementById("page-title");
@@ -6599,7 +6598,7 @@ window.logoutApp = async function () {
   const subEl = document.getElementById("side-athlete-sub");
   if (subEl) subEl.textContent = "Profil yükleniyor...";
   const locEl = document.getElementById("pill-location");
-  if (locEl) locEl.textContent = "📍 Yükleniyor...";
+  if (locEl) locEl.textContent = "Konum...";
   const chipEl = document.getElementById("side-readiness-chip");
   if (chipEl) chipEl.textContent = "--/100";
 

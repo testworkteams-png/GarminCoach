@@ -1,17 +1,17 @@
 :root {
-  --bg: #04070f;
-  --bg-surface: #090e1c;
-  --bg-card: rgba(13, 19, 36, 0.78);
-  --bg-card-solid: #0d1324;
-  --bg-hover: rgba(25, 36, 66, 0.85);
+  --bg: #090c14;
+  --bg-surface: #0e131f;
+  --bg-card: #111726;
+  --bg-card-solid: #111726;
+  --bg-hover: #182034;
   --border: rgba(148, 163, 184, 0.13);
-  --border-glow: rgba(0, 229, 163, 0.35);
+  --border-glow: rgba(16, 185, 129, 0.35);
   --text: #f8fafc;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
   --text-dim: #64748b;
-  --emerald: #00e5a3;
-  --emerald-soft: rgba(0, 229, 163, 0.14);
+  --emerald: #10b981;
+  --emerald-soft: rgba(16, 185, 129, 0.14);
   --cyan: #38bdf8;
   --cyan-soft: rgba(56, 189, 248, 0.14);
   --purple: #a78bfa;
@@ -22,11 +22,12 @@
   --orange-soft: rgba(251, 146, 60, 0.15);
   --red: #ef4444;
   --red-soft: rgba(239, 68, 68, 0.15);
-  --bg-glow-1: rgba(0, 229, 163, 0.11);
-  --bg-glow-2: rgba(56, 189, 248, 0.10);
+  --bg-glow-1: transparent;
+  --bg-glow-2: transparent;
   --radius: 20px;
   --radius-sm: 13px;
-  --shadow: 0 16px 40px rgba(0, 0, 0, 0.52);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 * {
@@ -36,17 +37,14 @@
 }
 
 html, body {
-  background:
-    radial-gradient(ellipse 80% 50% at 85% -10%, var(--bg-glow-1), transparent),
-    radial-gradient(ellipse 70% 45% at 10% -5%, var(--bg-glow-2), transparent),
-    var(--bg);
+  background: var(--bg);
   color: var(--text);
   font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   line-height: 1.5;
   min-height: 100vh;
   max-width: 100%;
   overflow-x: clip;
-  transition: background-color 0.35s ease, color 0.25s ease;
+  transition: background-color 0.25s ease, color 0.2s ease;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -7032,4 +7030,336 @@ html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab.active {
 
 html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-dot.active {
   background: #0f172a;
+}
+
+/* ============================================================================
+   GLOBAL KABUK, YÜZEY & MİKRO-ETKİLEŞİM YENİLEMESİ (v78 · unslop + emil-design-eng)
+   ============================================================================ */
+
+/* Global Kart Yüzeyleri */
+.card {
+  background: var(--bg-card-solid);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+
+.card-glow {
+  border-color: var(--border);
+}
+
+/* Desktop Sidebar & SVG İkonlar */
+.sidebar {
+  background: #0c101b;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-right: 1px solid var(--border);
+}
+
+.brand-mark {
+  background: #161f33;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  box-shadow: none;
+  border-radius: 11px;
+}
+
+.brand-tag {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.nav-btn {
+  gap: 10px;
+  border-radius: 10px;
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 120ms var(--ease-out);
+}
+
+.nav-btn.active {
+  background: rgba(248, 250, 252, 0.08);
+  border-color: rgba(248, 250, 252, 0.12);
+  color: var(--text);
+  box-shadow: none;
+}
+
+.nav-btn-add {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(16, 185, 129, 0.24);
+  color: #34d399;
+}
+
+.nav-btn-add:hover {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.36);
+  color: #6ee7b7;
+}
+
+.nav-ic {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.subtab-ic {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.mnav-ic {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.ribbon-ic {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: block;
+}
+
+#alerts-btn-icon.is-critical {
+  color: var(--red);
+}
+
+/* Üst Başlık (.telemetry-ribbon) */
+.telemetry-ribbon {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 4px 0 12px;
+  margin-bottom: 14px;
+  gap: 8px;
+}
+
+.ribbon-context {
+  padding-top: 0;
+  border-top: none;
+  gap: 6px;
+}
+
+.telemetry-ribbon .pill,
+#mobile-watch-pill {
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  background: rgba(148, 163, 184, 0.08);
+  border-color: rgba(148, 163, 184, 0.12);
+  color: var(--text-secondary);
+}
+
+/* Mobil Alt Modül Çipleri */
+.mobile-subtabs .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9px;
+  padding: 6px 11px;
+  background: rgba(148, 163, 184, 0.07);
+  border-color: rgba(148, 163, 184, 0.14);
+  color: var(--text-secondary);
+}
+
+/* Mobil Alt Menü & FAB */
+.mobile-nav {
+  background: rgba(9, 12, 20, 0.94);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  backdrop-filter: saturate(160%) blur(14px);
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  padding: 7px 6px calc(8px + env(safe-area-inset-bottom));
+}
+
+.mobile-nav button {
+  gap: 3px;
+  color: var(--text-muted);
+  transition: color 150ms var(--ease-out), transform 120ms var(--ease-out);
+}
+
+.mobile-nav button.active {
+  color: var(--text);
+}
+
+.mobile-nav button.mobile-nav-fab {
+  width: 44px;
+  height: 44px;
+  margin: -12px auto 0;
+  background: #f8fafc;
+  color: #090c14;
+  border: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+/* Düz Butonlar */
+.btn {
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 120ms var(--ease-out);
+}
+
+.btn-primary {
+  background: #10b981;
+  color: #04130d;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  box-shadow: none;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #059669;
+  color: #ffffff;
+  filter: none;
+}
+
+.btn-cyan {
+  background: rgba(56, 189, 248, 0.1);
+  border-color: rgba(56, 189, 248, 0.24);
+  color: #7dd3fc;
+}
+
+/* Emil Kowalski (emil-design-eng) Hareket & Dokunma Katmanı */
+.chip,
+.vital-tile,
+.home-bar-row {
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 120ms var(--ease-out);
+}
+
+.btn:active:not(:disabled),
+.chip:active:not(:disabled),
+.vital-tile:active:not(:disabled),
+.home-bar-row:active:not(:disabled),
+.mobile-nav button:active:not(:disabled),
+.nav-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.mobile-nav button.mobile-nav-fab:active:not(:disabled) {
+  transform: scale(0.93);
+}
+
+@keyframes gcTabIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.tab-panel.active {
+  animation: gcTabIn 130ms var(--ease-out);
+}
+
+@keyframes gcPopoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.notif-drawer:not(.hidden) {
+  transform-origin: top right;
+  animation: gcPopoverIn 170ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-panel.active,
+  .notif-drawer:not(.hidden) {
+    animation: none;
+  }
+  .btn,
+  .chip,
+  .vital-tile,
+  .home-bar-row,
+  .mobile-nav button,
+  .nav-btn {
+    transition: none;
+  }
+  .btn:active:not(:disabled),
+  .chip:active:not(:disabled),
+  .vital-tile:active:not(:disabled),
+  .home-bar-row:active:not(:disabled),
+  .mobile-nav button:active:not(:disabled),
+  .nav-btn:active:not(:disabled),
+  .mobile-nav button.mobile-nav-fab:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Aydınlık Tema (weather_sunny) Gün Işığı Revizyonu */
+html[data-theme="weather_sunny"] {
+  --bg: #f3f5f8;
+  --bg-surface: #e8ecf2;
+  --bg-card: #ffffff;
+  --bg-card-solid: #ffffff;
+  --border: rgba(15, 23, 42, 0.09);
+  --text: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --emerald: #059669;
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.03);
+}
+
+html[data-theme="weather_sunny"] .sidebar {
+  background: #ffffff;
+  border-right-color: rgba(15, 23, 42, 0.09);
+}
+
+html[data-theme="weather_sunny"] .brand-mark {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+html[data-theme="weather_sunny"] .nav-btn.active {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.1);
+  color: #0f172a;
+}
+
+html[data-theme="weather_sunny"] .telemetry-ribbon {
+  background: transparent;
+  border-bottom-color: rgba(15, 23, 42, 0.09);
+  box-shadow: none;
+}
+
+html[data-theme="weather_sunny"] .telemetry-ribbon .pill,
+html[data-theme="weather_sunny"] #mobile-watch-pill {
+  background: rgba(15, 23, 42, 0.045);
+  border-color: rgba(15, 23, 42, 0.09);
+  color: #334155;
+}
+
+html[data-theme="weather_sunny"] .mobile-nav {
+  background: rgba(255, 255, 255, 0.94);
+  border-top-color: rgba(15, 23, 42, 0.09);
+}
+
+html[data-theme="weather_sunny"] .mobile-nav button.active {
+  color: #0f172a;
+}
+
+html[data-theme="weather_sunny"] .mobile-nav button.mobile-nav-fab {
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
+}
+
+html[data-theme="weather_sunny"] .mobile-subtabs .chip {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.1);
+  color: #334155;
+}
+
+html[data-theme="weather_sunny"] .modal-card,
+html[data-theme="weather_sunny"] .notif-drawer,
+html[data-theme="weather_sunny"] #alerts-drawer {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
 }

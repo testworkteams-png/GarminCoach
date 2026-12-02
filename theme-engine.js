@@ -727,7 +727,7 @@
     const ist = getIstanbulParts(new Date());
     const pillEl = document.getElementById("pill-theme");
     if (pillEl) {
-      pillEl.textContent = `${active.icon} ${active.badgeLabel || active.shortLabel}`;
+      pillEl.textContent = active.badgeLabel || active.shortLabel;
     }
 
     const firstName = typeof window !== "undefined" && window.__GC_FIRST_NAME ? String(window.__GC_FIRST_NAME) : "";
