@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v81` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v82` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v81"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v82"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -91,6 +91,11 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v82` (Bütünsel Tasarımcı Taraması — Font, Grafit Renk Rampası, Grafik & Kadran Kalibrasyonu, Modal/Sheet Temizliği):**
+  - **Tipografi (`index.html`, `styles.css`):** Google Fonts `Plus Jakarta Sans` + `JetBrains Mono` yerine İsviçre spor-tıp enstrümanı karakteri için `IBM Plex Sans` + `IBM Plex Mono` (`400/500/600`) yüklendi; tüm `font-weight: 800` bağırışları `600` seviyesine, tüm `text-transform: uppercase` etiketleri cümle düzenine indirildi (`app.js` dahil).
+  - **Grafit-Mürekkep Nötr Rampa & Neon Temizliği (`styles.css`, `app.js`, `theme-engine.js`):** Lacivertimsi arka plan `#0b0d11` / `#12151c` mat grafit tonuna, tüm kalan `#00e5a3` / `rgba(0, 229, 163, ...)` vurguları sakin `#34c78a` (`--emerald`) / `#56a8f5` (`--cyan`) tonlarına çekildi. Birincil CTA butonları (`.btn-primary`, `.auth-submit`) koyu temada `#eef0f5` / `#0b0d11` ve `weather_sunny` aydınlık temada `#0f172a` / `#ffffff` oldu; `#app-boot-splash` ve `#auth-gate-overlay` üzerindeki radyal parlama/gradyanlar kaldırıldı.
+  - **Grafikler & Kadranlar (`app.js`, `theme-engine.js`, `index.html`, `body-scale.js`):** Tüm `Chart.js` grafiklerine tema duyarlı `applyChartDesignDefaults()` eklendi (`IBM Plex Sans`, ince ızgara, düz mat tooltip, sıfır nokta gürültüsü). Bağışıklık 180°, AQI 180°, Sabah Hazırlık çift halkası ve Vücut metrik kadranları inceltilmiş yaylar, kalibrasyon çentik yayı ve sivrilen hassas ibrelerle yenilendi.
+  - **Modallar, Bottom Sheet'ler & Banner'lar (`index.html`, `styles.css`, `app.js`, `body-scale.js`, `health-meds.js`, `lab-reports.js`, `theme-engine.js`):** Kalan arayüz emojileri ve dekoratif `AI`/`Hızlı`/`Aktif` etiketleri kaldırılıp tek-renk satır içi SVG ikonlara geçirildi; modal açılışına `180ms` ölçek + şeffaflık, bottom sheet'lere `260ms cubic-bezier(0.32, 0.72, 0, 1)` çekmece geçişi ve `prefers-reduced-motion` desteği eklendi.
 - **`v81` (Raporlar `#tab-weekly`, Arşiv `#tab-archive` & Ayarlar `#tab-settings` Mat Enstrüman Yenilemesi):**
   - Son 3 sekme içindeki `.ai-insight-hero-card` yeşil gradyanı, `card-glow` parlamaları, arayüz emojileri ve teknik jargon sızıntıları (`Ayarlar!B2`, `GunlukVeriler`, `pg_cron`, `Upsert`, `Performance Dashboard`) temizlendi (`ai-insights.js`, `theme-engine.js` DOM metinleri dahil; cihaz yerel push bildirim başlıkları korundu).
   - Rapor mod çipleri, `.coach-block`, `.corridor-card`, `.yearly-month-card` mat yüzeylere, ayar satırları temiz ayırıcılara ve `:focus-visible` yeşil odak halkalarına geçirildi (`v77 → v81` tüm uygulama tam mat enstrüman diline hizalandı).

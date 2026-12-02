@@ -698,7 +698,7 @@
       if (a1 > a0) {
         const isCurrent = activeBand && activeBand.label === b.label;
         paths.push(
-          `<path d="${describeArc(cx, cy, r, a0, a1)}" fill="none" stroke="${b.color}" stroke-width="11" stroke-linecap="round" opacity="${val === null || isCurrent ? "1" : "0.78"}" />`
+          `<path d="${describeArc(cx, cy, r, a0, a1)}" fill="none" stroke="${b.color}" stroke-width="9" stroke-linecap="round" opacity="${val === null || isCurrent ? "1" : "0.78"}" />`
         );
       }
     });
@@ -718,7 +718,7 @@
       const base1Y = cy + (r - 16) * uy + 6 * ty;
       const base2X = cx + (r - 16) * ux - 6 * tx;
       const base2Y = cy + (r - 16) * uy - 6 * ty;
-      pointerSvg = `<polygon points="${tipX.toFixed(1)},${tipY.toFixed(1)} ${base1X.toFixed(1)},${base1Y.toFixed(1)} ${base2X.toFixed(1)},${base2Y.toFixed(1)}" fill="#ffffff" stroke="rgba(15,23,42,0.45)" stroke-width="1.5" stroke-linejoin="round" />`;
+      pointerSvg = `<polygon class="body-gauge-pointer" points="${tipX.toFixed(1)},${tipY.toFixed(1)} ${base1X.toFixed(1)},${base1Y.toFixed(1)} ${base2X.toFixed(1)},${base2Y.toFixed(1)}" />`;
     }
 
     const displayVal = val !== null ? fmtTr(val, metric.decimals) : "--";
@@ -1364,7 +1364,7 @@
     const loadingEl = document.getElementById("scale-ai-loading");
     const saveBtn = document.getElementById("btn-scale-save");
     if (loadingEl) {
-      loadingEl.textContent = "⏳ Honor Scale 2 ekran görüntüsü yapay zeka ile okunuyor (görsel sunucuya kaydedilmez)...";
+      loadingEl.textContent = "Honor Scale 2 ekran görüntüsü yapay zeka ile okunuyor (görsel sunucuya kaydedilmez)...";
       loadingEl.classList.remove("hidden");
     }
     if (saveBtn) saveBtn.disabled = true;
@@ -1404,7 +1404,7 @@
     const loadingEl = document.getElementById("scale-ai-loading");
     const saveBtn = document.getElementById("btn-scale-save");
     if (loadingEl) {
-      loadingEl.textContent = "⏳ Görsel hazırlanıyor...";
+      loadingEl.textContent = "Görsel hazırlanıyor...";
       loadingEl.classList.remove("hidden");
     }
     if (saveBtn) saveBtn.disabled = true;

@@ -39,7 +39,7 @@
       name: "Klasik Garmin Koyu",
       shortLabel: "Klasik Koyu",
       icon: "⚡",
-      themeColor: "#04070f",
+      themeColor: "#0b0d11",
       particles: "none",
       bannerTitle: "Klasik Performans Kokpiti",
       bannerDesc: "Yüksek kontrastlı standart gece kokpiti.",
@@ -747,7 +747,7 @@
         const iconEl = document.getElementById("theme-banner-icon");
         const titleEl = document.getElementById("theme-banner-title");
         const descEl = document.getElementById("theme-banner-desc");
-        if (iconEl) iconEl.textContent = active.icon;
+        if (iconEl) iconEl.setAttribute("aria-label", active.name || "Özel Gün");
         if (titleEl) {
           const baseTitle = active.bannerTitle || active.name;
           titleEl.textContent = firstName && active.id !== "kasim10" ? `${firstName}, ${baseTitle}` : baseTitle;
@@ -777,7 +777,7 @@
     if (upcomingEl) {
       const nextHol = getNextUpcomingHoliday(new Date());
       if (nextHol) {
-        upcomingEl.textContent = `Sıradaki özel gün: ${nextHol.theme.icon} ${nextHol.theme.name} · ${nextHol.daysLeft} gün sonra (${nextHol.startDateStr})`;
+        upcomingEl.textContent = `Sıradaki özel gün: ${nextHol.theme.name} · ${nextHol.daysLeft} gün sonra (${nextHol.startDateStr})`;
       }
     }
 
@@ -815,7 +815,6 @@
           const t = THEME_CATALOG[id];
           const activeCls = overrideMode === id ? "active" : "";
           return `<button type="button" class="theme-chip ${activeCls}" onclick="setAppThemeOverride('${id}')">
-            <span>${t.icon}</span>
             <span>${escapeStr(t.shortLabel)}</span>
           </button>`;
         })
@@ -828,7 +827,6 @@
           const t = THEME_CATALOG[id];
           const activeCls = overrideMode === id ? "active" : "";
           return `<button type="button" class="theme-chip ${activeCls}" onclick="setAppThemeOverride('${id}')">
-            <span>${t.icon}</span>
             <span>${escapeStr(t.shortLabel)}</span>
           </button>`;
         })
@@ -867,6 +865,9 @@
     const active = resolveCurrentTheme(new Date(), lastWeather);
 
     document.documentElement.dataset.theme = active.id;
+    if (typeof window.applyChartDesignDefaults === "function") {
+      window.applyChartDesignDefaults();
+    }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme && active.themeColor) {
       metaTheme.setAttribute("content", active.themeColor);

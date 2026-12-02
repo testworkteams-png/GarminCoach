@@ -10,13 +10,13 @@
       window.location.replace(window.location.href.replace(/^http:/i, "https:"));
     }
   </script>
-  <meta name="theme-color" content="#04070f" />
+  <meta name="theme-color" content="#0b0d11" />
   <title>GarminCoach Elite · Biyometri & Performans OS</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -25,18 +25,12 @@
   <div id="app-boot-splash" class="app-boot-splash" role="status" aria-live="polite">
     <div class="boot-logo-wrap" aria-hidden="true">
       <svg class="boot-logo-svg" viewBox="48 48 416 416" focusable="false">
-        <circle cx="256" cy="256" r="176" fill="#050811" stroke="#1e293b" stroke-width="26" />
-        <path class="boot-ecg-base" d="M148 264h46l24-56 34 110 28-72 22 18h62" fill="none" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
-        <path class="boot-ecg-live" pathLength="100" d="M148 264h46l24-56 34 110 28-72 22 18h62" fill="none" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="256" cy="256" r="176" fill="#0e1117" stroke="#222733" stroke-width="22" />
+        <path class="boot-ecg-base" d="M148 264h46l24-56 34 110 28-72 22 18h62" fill="none" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" />
+        <path class="boot-ecg-live" pathLength="100" d="M148 264h46l24-56 34 110 28-72 22 18h62" fill="none" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
       <svg class="boot-ring-svg" viewBox="48 48 416 416" focusable="false">
-        <defs>
-          <linearGradient id="boot-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#00e5a3" />
-            <stop offset="100%" stop-color="#38bdf8" />
-          </linearGradient>
-        </defs>
-        <circle cx="256" cy="256" r="176" fill="none" stroke="url(#boot-ring-grad)" stroke-width="26" stroke-linecap="round" stroke-dasharray="580 1106" transform="rotate(-90 256 256)" />
+        <circle cx="256" cy="256" r="176" fill="none" stroke="#eef0f5" stroke-width="22" stroke-linecap="round" stroke-dasharray="480 1106" transform="rotate(-90 256 256)" />
       </svg>
     </div>
     <div class="boot-title">GarminCoach</div>
@@ -199,42 +193,42 @@
       <!-- SPECIAL DAY / HOLIDAY THEME BANNER -->
       <div id="theme-holiday-banner" class="alert-banner theme-holiday-banner hidden">
         <div style="display:flex; align-items:flex-start; gap:12px; flex:1; min-width:240px;">
-          <span id="theme-banner-icon" style="font-size:24px; flex-shrink:0;">🎉</span>
+          <span id="theme-banner-icon" class="banner-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
           <div>
-            <div id="theme-banner-title" style="font-weight:800; color:var(--text);">Özel Gün Teması</div>
+            <div id="theme-banner-title" style="font-weight:600; color:var(--text);">Özel Gün Teması</div>
             <div id="theme-banner-desc" class="card-sub" style="color:var(--text-secondary);">Özel gün teması aktif.</div>
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-          <button type="button" class="btn btn-sm" onclick="openThemeSettings()">🎨 Temalar</button>
+          <button type="button" class="btn btn-sm" onclick="openThemeSettings()">Temalar</button>
           <button type="button" class="btn btn-sm" onclick="dismissHolidayBanner()" title="Bugünlük gizle">✕</button>
         </div>
       </div>
 
       <!-- GARMIN SETUP ONBOARDING BANNER -->
-      <div id="garmin-setup-banner" class="alert-banner hidden" style="border-color:rgba(56,189,248,0.45); background:rgba(56,189,248,0.09);">
+      <div id="garmin-setup-banner" class="alert-banner hidden" style="border-color:rgba(86,168,245,0.38); background:rgba(86,168,245,0.08);">
         <div style="display:flex; align-items:flex-start; gap:12px; flex:1; min-width:240px;">
-          <span style="font-size:22px; flex-shrink:0;">🔌</span>
+          <span class="banner-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><polyline points="12 9 12 12 14 13.5"/><path d="M9 2h6"/><path d="M9 22h6"/></svg></span>
           <div>
-            <div style="font-weight:800; color:var(--text);">Garmin Saat Bağlantısı Bekleniyor</div>
+            <div style="font-weight:600; color:var(--text);">Garmin Saat Bağlantısı Bekleniyor</div>
             <div class="card-sub" style="color:var(--text-secondary);">Kendi Garmin API anahtarınızı bağladığınızda sabah uyku özetiniz, antrenman sonrası raporunuz ve aylık CEO bilançonuz otomatik akmaya başlar.</div>
           </div>
         </div>
-        <button type="button" class="btn btn-cyan btn-sm" style="flex-shrink:0;" onclick="openGarminSetupTab()">⚙️ Şimdi Bağla</button>
+        <button type="button" class="btn btn-cyan btn-sm" style="flex-shrink:0;" onclick="openGarminSetupTab()">Şimdi Bağla</button>
       </div>
 
       <!-- RED ALERT BANNER -->
       <div id="red-alert-banner" class="alert-banner hidden">
         <div style="display:flex; align-items:flex-start; gap:12px; flex:1; min-width:240px;">
-          <span id="red-alert-icon" style="font-size:22px; flex-shrink:0;">⚠️</span>
+          <span id="red-alert-icon" class="banner-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
           <div>
-            <div id="red-alert-title" style="font-weight:800;">Fizyolojik Dikkat Uyarısı</div>
+            <div id="red-alert-title" style="font-weight:600;">Fizyolojik Dikkat Uyarısı</div>
             <div id="red-alert-text" class="alert-flag-list"></div>
           </div>
         </div>
         <div class="alert-banner-actions">
           <span id="red-alert-badge" class="badge badge-warn">Kontrollü Tempo</span>
-          <button type="button" class="btn btn-sm alert-ack-btn" id="btn-red-alert-ack" onclick="acknowledgeRedFlags()" title="Uyarıyı kapat ve üstteki İkazlar menüsüne al">✓ Anladım</button>
+          <button type="button" class="btn btn-sm alert-ack-btn" id="btn-red-alert-ack" onclick="acknowledgeRedFlags()" title="Uyarıyı kapat ve üstteki İkazlar menüsüne al">Anladım</button>
         </div>
       </div>
 
@@ -254,14 +248,16 @@
               <div class="immunity-head-right">
                 <div class="immunity-gauge-box" aria-label="Bağışıklık Radarı 180 Derece Kadran">
                   <svg viewBox="0 0 150 86" width="136" height="78">
-                    <path d="M 15 74 A 60 60 0 0 1 135 74" fill="none" stroke="rgba(148, 163, 184, 0.14)" stroke-width="8" stroke-linecap="round" />
-                    <path d="M 15 74 A 60 60 0 0 1 42 23" fill="none" stroke="#10b981" stroke-width="8" stroke-linecap="round" opacity="0.92" />
-                    <path d="M 47 20 A 60 60 0 0 1 75 14" fill="none" stroke="#f59e0b" stroke-width="8" opacity="0.92" />
-                    <path d="M 80 14 A 60 60 0 0 1 108 23" fill="none" stroke="#fb923c" stroke-width="8" opacity="0.92" />
-                    <path d="M 113 27 A 60 60 0 0 1 135 74" fill="none" stroke="#ef4444" stroke-width="8" stroke-linecap="round" opacity="0.92" />
+                    <path d="M 15 74 A 60 60 0 0 1 135 74" fill="none" stroke="rgba(148, 163, 184, 0.14)" stroke-width="6.5" stroke-linecap="round" />
+                    <path class="dial-ticks" d="M 25 74 A 50 50 0 0 1 125 74" fill="none" stroke-width="2" stroke-dasharray="1.5 7.2" />
+                    <path d="M 15 74 A 60 60 0 0 1 42 23" fill="none" stroke="#34c78a" stroke-width="6.5" stroke-linecap="round" opacity="0.92" />
+                    <path d="M 47 20 A 60 60 0 0 1 75 14" fill="none" stroke="#e5a238" stroke-width="6.5" opacity="0.92" />
+                    <path d="M 80 14 A 60 60 0 0 1 108 23" fill="none" stroke="#e07b39" stroke-width="6.5" opacity="0.92" />
+                    <path d="M 113 27 A 60 60 0 0 1 135 74" fill="none" stroke="#e55353" stroke-width="6.5" stroke-linecap="round" opacity="0.92" />
                     <g id="immunity-needle" transform="rotate(-76 75 74)">
-                      <line x1="75" y1="74" x2="75" y2="24" stroke="#f8fafc" stroke-width="2.6" stroke-linecap="round" />
-                      <circle cx="75" cy="74" r="4.5" fill="#10b981" id="immunity-needle-dot" />
+                      <polygon class="dial-needle-blade" points="75,21 77.6,74 72.4,74" />
+                      <circle class="dial-needle-hub" cx="75" cy="74" r="5" />
+                      <circle cx="75" cy="74" r="2.8" fill="#34c78a" id="immunity-needle-dot" />
                     </g>
                   </svg>
                   <div class="immunity-gauge-val mono" id="immunity-dial-val">%--</div>
@@ -328,19 +324,21 @@
               <div class="aqi-dial-row">
                 <div class="aqi-gauge-box">
                   <svg viewBox="0 0 210 122" width="210" height="122">
-                    <path d="M 20 102 A 85 85 0 0 1 190 102" fill="none" stroke="rgba(148, 163, 184, 0.14)" stroke-width="10" stroke-linecap="round" />
+                    <path d="M 20 102 A 85 85 0 0 1 190 102" fill="none" stroke="rgba(148, 163, 184, 0.14)" stroke-width="8" stroke-linecap="round" />
+                    <path class="dial-ticks" d="M 33 102 A 72 72 0 0 1 177 102" fill="none" stroke-width="2" stroke-dasharray="1.5 9" />
                     <!-- 4 segments: Yeşil, Sarı, Turuncu, Kırmızı -->
-                    <path d="M 20 102 A 85 85 0 0 1 58 31" fill="none" stroke="#10b981" stroke-width="10" stroke-linecap="round" opacity="0.9" />
-                    <path d="M 65 27 A 85 85 0 0 1 105 17" fill="none" stroke="#f59e0b" stroke-width="10" opacity="0.9" />
-                    <path d="M 112 17 A 85 85 0 0 1 152 31" fill="none" stroke="#fb923c" stroke-width="10" opacity="0.9" />
-                    <path d="M 158 36 A 85 85 0 0 1 190 102" fill="none" stroke="#ef4444" stroke-width="10" stroke-linecap="round" opacity="0.9" />
+                    <path d="M 20 102 A 85 85 0 0 1 58 31" fill="none" stroke="#34c78a" stroke-width="8" stroke-linecap="round" opacity="0.92" />
+                    <path d="M 65 27 A 85 85 0 0 1 105 17" fill="none" stroke="#e5a238" stroke-width="8" opacity="0.92" />
+                    <path d="M 112 17 A 85 85 0 0 1 152 31" fill="none" stroke="#e07b39" stroke-width="8" opacity="0.92" />
+                    <path d="M 158 36 A 85 85 0 0 1 190 102" fill="none" stroke="#e55353" stroke-width="8" stroke-linecap="round" opacity="0.92" />
                     <g id="aqi-needle" transform="rotate(-65 105 102)">
-                      <line x1="105" y1="102" x2="105" y2="28" stroke="#f8fafc" stroke-width="3" stroke-linecap="round" />
-                      <circle cx="105" cy="102" r="6" fill="#00e5a3" />
+                      <polygon class="dial-needle-blade" points="105,25 108.2,102 101.8,102" />
+                      <circle class="dial-needle-hub" cx="105" cy="102" r="6" />
+                      <circle cx="105" cy="102" r="3.2" fill="#34c78a" />
                     </g>
                   </svg>
                   <div class="aqi-gauge-center">
-                    <div class="mono" style="font-size:20px; font-weight:800;" id="aqi-dial-val">-- AQI</div>
+                    <div class="mono" style="font-size:20px; font-weight:600;" id="aqi-dial-val">-- AQI</div>
                     <div id="aqi-dial-badge" class="badge badge-ok">--</div>
                   </div>
                 </div>
@@ -893,39 +891,39 @@
               <div class="ring-visual-row">
                 <div class="dual-ring">
                   <svg viewBox="0 0 174 174">
-                    <circle class="ring-track" cx="87" cy="87" r="72" stroke-width="12" />
-                    <circle class="ring-fill" id="ring-readiness" cx="87" cy="87" r="72" stroke-width="12" stroke="#10b981" stroke-dasharray="452.39" stroke-dashoffset="452.39" />
-                    <circle class="ring-track" cx="87" cy="87" r="54" stroke-width="8" />
-                    <circle class="ring-fill" id="ring-bb" cx="87" cy="87" r="54" stroke-width="8" stroke="#38bdf8" stroke-dasharray="339.29" stroke-dashoffset="339.29" />
+                    <circle class="ring-track" cx="87" cy="87" r="72" stroke-width="9.5" />
+                    <circle class="ring-fill" id="ring-readiness" cx="87" cy="87" r="72" stroke-width="9.5" stroke="#34c78a" stroke-dasharray="452.39" stroke-dashoffset="452.39" />
+                    <circle class="ring-track" cx="87" cy="87" r="54" stroke-width="6.5" />
+                    <circle class="ring-fill" id="ring-bb" cx="87" cy="87" r="54" stroke-width="6.5" stroke="#56a8f5" stroke-dasharray="339.29" stroke-dashoffset="339.29" />
                   </svg>
                   <div class="dual-ring-center">
                     <div class="dual-ring-score mono" id="readiness-score">--</div>
-                    <div class="dual-ring-sub" id="readiness-status-label">OPTİMAL</div>
+                    <div class="dual-ring-sub" id="readiness-status-label">Optimal</div>
                     <div class="dual-ring-bb mono" id="bb-ring-label">BB --</div>
                   </div>
                 </div>
                 <svg class="ring-connectors-svg" viewBox="0 0 34 174" aria-hidden="true">
-                  <g id="ring-arrow-readiness" stroke="#10b981" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="-18" cy="52" r="3.2" fill="#10b981" stroke="none" />
+                  <g id="ring-arrow-readiness" stroke="#34c78a" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="-18" cy="52" r="3" fill="#34c78a" stroke="none" />
                     <path d="M -18 52 L 6 38 L 31 38" />
                     <path d="M 26 34 L 31 38 L 26 42" />
                   </g>
-                  <g id="ring-arrow-bb" stroke="#38bdf8" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="-35" cy="112" r="3.2" fill="#38bdf8" stroke="none" />
+                  <g id="ring-arrow-bb" stroke="#56a8f5" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="-35" cy="112" r="3" fill="#56a8f5" stroke="none" />
                     <path d="M -35 112 L 6 132 L 31 132" />
                     <path d="M 26 128 L 31 132 L 26 136" />
                   </g>
                 </svg>
                 <div class="ring-legend-box">
                   <div class="ring-legend-item" id="ring-legend-card-readiness">
-                    <span class="ring-legend-dot" id="ring-legend-dot-readiness" style="background:#10b981;"></span>
+                    <span class="ring-legend-dot" id="ring-legend-dot-readiness" style="background:#34c78a;"></span>
                     <div class="ring-legend-body">
                       <div class="ring-legend-title">Dış Halka · Hazırlık <strong class="mono" id="ring-legend-val-readiness">--/100</strong></div>
                       <div class="ring-legend-desc">Uyku, HRV, nabız ve enerji bileşimi</div>
                     </div>
                   </div>
                   <div class="ring-legend-item" id="ring-legend-card-bb">
-                    <span class="ring-legend-dot" id="ring-legend-dot-bb" style="background:#38bdf8;"></span>
+                    <span class="ring-legend-dot" id="ring-legend-dot-bb" style="background:#56a8f5;"></span>
                     <div class="ring-legend-body">
                       <div class="ring-legend-title">İç Halka · Body Battery <strong class="mono" id="ring-legend-val-bb">--/100</strong></div>
                       <div class="ring-legend-desc">Sabah en yüksek enerji rezervi</div>
@@ -1620,43 +1618,43 @@
       <div class="bottom-sheet-handle"></div>
       <div class="card-header" style="margin-bottom:12px;">
         <div>
-          <div class="card-title">＋ Hızlı Ölçüm &amp; Veri Ekle</div>
-          <div class="card-sub">Honor Scale 2 tartı verisi ekle (Faz 1 aktif)</div>
+          <div class="card-title">Hızlı Ölçüm &amp; Veri Ekle</div>
+          <div class="card-sub">Vücut ölçümü, kan tahlili veya ilaç kaydı ekle</div>
         </div>
-        <button type="button" class="btn btn-sm" onclick="closeQuickAddSheet()">✕</button>
+        <button type="button" class="btn btn-sm" onclick="closeQuickAddSheet()" aria-label="Kapat">✕</button>
       </div>
       <div class="quick-actions-list">
         <button type="button" class="quick-action-item" onclick="triggerScaleScreenshotUpload()">
-          <span class="quick-action-icon">📷</span>
+          <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>
           <div class="quick-action-body">
             <strong>Tartı Ekran Görüntüsü Yükle</strong>
-            <span>Huawei Health / Honor Scale 2 ekranını AI ile oku · görsel saklanmaz</span>
+            <span>Huawei Health / Honor Scale 2 ekranını oku · görsel saklanmaz</span>
           </div>
-          <span class="badge badge-ok">AI</span>
+          <span class="quick-action-chevron" aria-hidden="true">›</span>
         </button>
         <button type="button" class="quick-action-item" onclick="openManualScaleModal()">
-          <span class="quick-action-icon">✏️</span>
+          <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
           <div class="quick-action-body">
             <strong>Manuel Tartı Ekle</strong>
             <span>Kilo, yağ %, kas ve diğer kompozisyon verilerini elle gir</span>
           </div>
-          <span class="badge badge-info">Hızlı</span>
+          <span class="quick-action-chevron" aria-hidden="true">›</span>
         </button>
         <button type="button" class="quick-action-item" onclick="triggerLabUpload()">
-          <span class="quick-action-icon">📄</span>
+          <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
           <div class="quick-action-body">
             <strong>Tahlil Yükle (PDF/Foto)</strong>
-            <span>Kan tahlili ve laboratuvar raporunu AI ile oku · dosya saklanmaz</span>
+            <span>Kan tahlili ve laboratuvar raporunu oku · dosya saklanmaz</span>
           </div>
-          <span class="badge badge-ok">AI</span>
+          <span class="quick-action-chevron" aria-hidden="true">›</span>
         </button>
         <button type="button" class="quick-action-item" onclick="openMedModal()">
-          <span class="quick-action-icon">💊</span>
+          <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></span>
           <div class="quick-action-body">
             <strong>İlaç / Vitamin Ekle</strong>
             <span>Doz saatleri, günlük "aldım" işaretleme ve hatırlatma</span>
           </div>
-          <span class="badge badge-ok">Aktif</span>
+          <span class="quick-action-chevron" aria-hidden="true">›</span>
         </button>
       </div>
     </div>
@@ -1667,12 +1665,12 @@
     <div class="modal-card modal-card-wide">
       <div class="card-header">
         <div>
-          <div class="card-title">⚖️ Kontrol Et &amp; Kaydet <span class="badge badge-info" id="scale-modal-source-badge" style="margin-left:6px;">Manuel</span></div>
+          <div class="card-title">Kontrol Et &amp; Kaydet <span class="badge badge-info" id="scale-modal-source-badge" style="margin-left:6px;">Manuel</span></div>
           <div class="card-sub">Görsel kaydedilmez; onayladığında yalnızca sayısal değerler Supabase ve Garmin sırasına yazılır</div>
         </div>
-        <button type="button" class="btn btn-sm" onclick="closeScaleReviewModal()">✕</button>
+        <button type="button" class="btn btn-sm" onclick="closeScaleReviewModal()" aria-label="Kapat">✕</button>
       </div>
-      <div id="scale-ai-loading" class="auth-hint-box hidden" style="margin-bottom:12px;">⏳ Okunuyor...</div>
+      <div id="scale-ai-loading" class="auth-hint-box hidden" style="margin-bottom:12px;">Okunuyor...</div>
       <form class="form-grid" onsubmit="submitScaleReviewModal(event)">
         <div class="field" style="grid-column:1 / -1;"><label for="sc-measured-at">Ölçüm Tarihi &amp; Saati</label><input id="sc-measured-at" type="datetime-local" required /></div>
         <div class="field"><label for="sc-weight">Kilo (kg) *</label><input id="sc-weight" type="number" step="0.01" min="20" max="300" required placeholder="Örn. 76.4" /></div>
@@ -1687,7 +1685,7 @@
         <div class="field"><label for="sc-protein">Protein (%)</label><input id="sc-protein" type="number" step="0.1" min="4" max="45" placeholder="Örn. 19.2" /></div>
         <div style="grid-column:1 / -1; display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
           <button type="button" class="btn" onclick="closeScaleReviewModal()">İptal</button>
-          <button type="submit" class="btn btn-primary" id="btn-scale-save">💾 Kaydet</button>
+          <button type="submit" class="btn btn-primary" id="btn-scale-save">Kaydet</button>
         </div>
       </form>
     </div>
@@ -1756,7 +1754,7 @@
   <div class="modal-backdrop" id="lab-parse-overlay" role="dialog" aria-modal="true" aria-labelledby="lab-parse-title">
     <div class="modal-card lab-parse-card">
       <div class="lab-parse-top">
-        <div class="lab-parse-icon" id="lab-parse-icon">📄</div>
+        <div class="lab-parse-icon" id="lab-parse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>
         <div class="lab-parse-headings">
           <div class="card-title" id="lab-parse-title">Tahlil Raporu Okunuyor</div>
           <div class="card-sub mono" id="lab-parse-filemeta">PDF hazırlanıyor...</div>
@@ -1777,8 +1775,8 @@
         <button type="button" class="btn btn-sm" id="btn-lab-parse-cancel" onclick="cancelLabParsing()">İptal</button>
         <div class="lab-parse-err-btns hidden" id="lab-parse-err-btns">
           <button type="button" class="btn btn-sm" onclick="closeLabParseOverlay()">Kapat</button>
-          <button type="button" class="btn btn-sm" onclick="closeLabParseOverlay(); openLabModal();">✏️ Elle Ekle</button>
-          <button type="button" class="btn btn-sm btn-primary" onclick="closeLabParseOverlay(); triggerLabUpload();">📄 Tekrar Seç</button>
+          <button type="button" class="btn btn-sm" onclick="closeLabParseOverlay(); openLabModal();">Elle Ekle</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="closeLabParseOverlay(); triggerLabUpload();">Tekrar Seç</button>
         </div>
       </div>
     </div>
@@ -1789,10 +1787,10 @@
     <div class="modal-card modal-card-wide">
       <div class="card-header">
         <div>
-          <div class="card-title">🩸 Tahlil Kontrol Et &amp; Kaydet <span class="badge badge-info" id="lab-modal-source" style="margin-left:6px;">Manuel</span></div>
+          <div class="card-title">Tahlil Kontrol Et &amp; Kaydet <span class="badge badge-info" id="lab-modal-source" style="margin-left:6px;">Manuel</span></div>
           <div class="card-sub">Değerleri düzelt; yanlış satırları sil. Dosya kaydedilmez, yalnızca sayılar saklanır.</div>
         </div>
-        <button type="button" class="btn btn-sm" onclick="closeLabModal()">✕</button>
+        <button type="button" class="btn btn-sm" onclick="closeLabModal()" aria-label="Kapat">✕</button>
       </div>
       <form onsubmit="submitLabModal(event)">
         <div class="form-grid">
@@ -1806,10 +1804,10 @@
           </table>
         </div>
         <div style="display:flex; justify-content:space-between; gap:8px; margin-top:12px;">
-          <button type="button" class="btn btn-sm" onclick="addLabDraftRow()">＋ Satır Ekle</button>
+          <button type="button" class="btn btn-sm" onclick="addLabDraftRow()">+ Satır Ekle</button>
           <div style="display:flex; gap:8px;">
             <button type="button" class="btn" onclick="closeLabModal()">İptal</button>
-            <button type="submit" class="btn btn-primary" id="lab-save-btn">💾 Kaydet</button>
+            <button type="submit" class="btn btn-primary" id="lab-save-btn">Kaydet</button>
           </div>
         </div>
       </form>
@@ -1825,27 +1823,27 @@
       <div class="bottom-sheet-handle"></div>
       <div class="card-header" style="margin-bottom:12px;">
         <div>
-          <div class="card-title">📷 İlaç Etiketi Tara (AI)</div>
+          <div class="card-title">İlaç Etiketi Tara</div>
           <div class="card-sub">Fotoğraf veritabanında saklanmaz, yalnızca okunur</div>
         </div>
-        <button type="button" class="btn btn-sm" onclick="closeMedScanSourceSheet()">✕</button>
+        <button type="button" class="btn btn-sm" onclick="closeMedScanSourceSheet()" aria-label="Kapat">✕</button>
       </div>
       <div class="quick-actions-list">
         <button type="button" class="quick-action-item" onclick="pickMedPhotoSource('camera')">
-          <span class="quick-action-icon">📸</span>
+          <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>
           <div class="quick-action-body">
             <strong>Kamera ile Çek</strong>
             <span>Etiketi veya kutuyu doğrudan arka kamerayla çek</span>
           </div>
-          <span class="badge badge-ok">Kamera</span>
+          <span class="quick-action-chevron" aria-hidden="true">›</span>
         </button>
         <button type="button" class="quick-action-item" onclick="pickMedPhotoSource('gallery')">
-          <span class="quick-action-icon">🖼</span>
+          <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></span>
           <div class="quick-action-body">
             <strong>Galeriden Seç</strong>
             <span>Daha önce çektiğin etiket fotoğrafını yükle</span>
           </div>
-          <span class="badge badge-info">Galeri</span>
+          <span class="quick-action-chevron" aria-hidden="true">›</span>
         </button>
       </div>
     </div>
@@ -1859,15 +1857,15 @@
           <div class="card-title" id="med-modal-title">İlaç / Takviye Ekle</div>
           <div class="card-sub">Hazır şablon seç veya bilgileri doldur · Saatleri virgülle ayır</div>
         </div>
-        <button type="button" class="btn btn-sm" onclick="closeMedModal()">✕</button>
+        <button type="button" class="btn btn-sm" onclick="closeMedModal()" aria-label="Kapat">✕</button>
       </div>
       <div class="med-preset-strip" id="med-preset-strip">
-        <button type="button" class="med-preset-chip" onclick="applyMedPreset('d3')">🍊 D3 2000 IU</button>
-        <button type="button" class="med-preset-chip" onclick="applyMedPreset('folat')">🧬 Folat (B9)</button>
-        <button type="button" class="med-preset-chip" onclick="applyMedPreset('b12')">💉 B12 1000 mcg</button>
-        <button type="button" class="med-preset-chip" onclick="applyMedPreset('mag')">🪨 Magnezyum</button>
-        <button type="button" class="med-preset-chip" onclick="applyMedPreset('omega3')">🐟 Omega-3</button>
-        <button type="button" class="med-preset-chip" onclick="applyMedPreset('demir')">🩸 Demir</button>
+        <button type="button" class="med-preset-chip" onclick="applyMedPreset('d3')">D3 2000 IU</button>
+        <button type="button" class="med-preset-chip" onclick="applyMedPreset('folat')">Folat (B9)</button>
+        <button type="button" class="med-preset-chip" onclick="applyMedPreset('b12')">B12 1000 mcg</button>
+        <button type="button" class="med-preset-chip" onclick="applyMedPreset('mag')">Magnezyum</button>
+        <button type="button" class="med-preset-chip" onclick="applyMedPreset('omega3')">Omega-3</button>
+        <button type="button" class="med-preset-chip" onclick="applyMedPreset('demir')">Demir</button>
       </div>
       <form class="form-grid" onsubmit="submitMedModal(event)">
         <div class="field" style="grid-column:1 / -1;"><label for="med-name">İlaç / Takviye Adı *</label><input id="med-name" type="text" required maxlength="80" placeholder="Örn. Arveles 25 mg veya D3 Vitamini" /></div>
@@ -1885,12 +1883,12 @@
         <div class="field"><label for="med-duration">Süre (Gün)</label><input id="med-duration" type="number" min="1" max="365" placeholder="Boş = Sürekli" /></div>
         <div class="field" style="grid-column:1 / -1;"><label for="med-notes">Kullanım Talimatı</label><input id="med-notes" type="text" maxlength="140" placeholder="Örn. tok karnına 1 bardak su ile" /></div>
         <div style="grid-column:1 / -1; display:flex; flex-direction:column; gap:8px; margin-top:4px;">
-          <label class="med-check-row"><input id="med-as-needed" type="checkbox" /><span>⚡ Gerektiğinde kullan (günlük alarm kurma)</span></label>
-          <label class="med-check-row"><input id="med-reminder" type="checkbox" checked /><span>🔔 Uygulama hatırlatıcısı açık</span></label>
+          <label class="med-check-row"><input id="med-as-needed" type="checkbox" /><span>Gerektiğinde kullan (günlük alarm kurma)</span></label>
+          <label class="med-check-row"><input id="med-reminder" type="checkbox" checked /><span>Uygulama hatırlatıcısı açık</span></label>
         </div>
         <div style="grid-column:1 / -1; display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
           <button type="button" class="btn" onclick="closeMedModal()">İptal</button>
-          <button type="submit" class="btn btn-primary">💾 Kaydet</button>
+          <button type="submit" class="btn btn-primary">Kaydet</button>
         </div>
       </form>
     </div>
@@ -1901,16 +1899,16 @@
     <div class="modal-card modal-card-wide">
       <div class="card-header">
         <div>
-          <div class="card-title">📷 Etiket Kontrol Et &amp; Kaydet <span class="badge badge-info" style="margin-left:6px;">🤖 AI</span></div>
+          <div class="card-title">Etiket Kontrol Et &amp; Kaydet <span class="badge badge-info" style="margin-left:6px;">Otomatik Okuma</span></div>
           <div class="card-sub" id="med-scan-sub">Fotoğraf saklanmaz · Bilgileri kontrol et, gerekirse düzenle</div>
         </div>
-        <button type="button" class="btn btn-sm" onclick="closeMedScanModal()">✕</button>
+        <button type="button" class="btn btn-sm" onclick="closeMedScanModal()" aria-label="Kapat">✕</button>
       </div>
       <div id="med-scan-list" class="med-scan-list"></div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px; flex-wrap:wrap;">
         <button type="button" class="btn" onclick="closeMedScanModal()">İptal</button>
-        <button type="button" class="btn" id="btn-med-scan-cal" onclick="submitMedScan(true)">📅 Kaydet + Takvime Ekle</button>
-        <button type="button" class="btn btn-primary" id="btn-med-scan-save" onclick="submitMedScan(false)">💾 Kaydet</button>
+        <button type="button" class="btn" id="btn-med-scan-cal" onclick="submitMedScan(true)">Kaydet + Takvime Ekle</button>
+        <button type="button" class="btn btn-primary" id="btn-med-scan-save" onclick="submitMedScan(false)">Kaydet</button>
       </div>
     </div>
   </div>

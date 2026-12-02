@@ -508,7 +508,7 @@ function computeClientReadinessComponents(bio) {
   else rhrScore = Math.max(10, 30 - (rhrVal - rhrExt) * 4);
 
   return [
-    { label: "Body Battery Maks (%30)", raw: `${bb}/100`, score: bb, color: "#00e5a3" },
+    { label: "Body Battery Maks (%30)", raw: `${bb}/100`, score: bb, color: "#34c78a" },
     { label: "Uyku Skoru (%30)", raw: `${slp}/100`, score: slp, color: "#38bdf8" },
     { label: "Kalp Dengesi · HRV (%25)", raw: `${hrvVal} puan`, score: hrvScore, color: "#a78bfa" },
     { label: "Dinlenik Nabız (%15)", raw: `${rhrVal} atım/dk`, score: rhrScore, color: "#f59e0b" },
@@ -530,7 +530,7 @@ function renderSleepDebtAndBedtime(targetId = "sleep-debt-box") {
     recentSleep.reduce((s, d) => s + (targetH - Number(d.sleep_seconds) / 3600), 0)
   );
   const bedtime = netDebtH >= 4 ? "22:15" : netDebtH >= 2 ? "22:45" : "23:15";
-  const statusClr = netDebtH >= 4 ? "#f59e0b" : netDebtH >= 2 ? "#38bdf8" : "#00e5a3";
+  const statusClr = netDebtH >= 4 ? "#f59e0b" : netDebtH >= 2 ? "#38bdf8" : "#34c78a";
   box.innerHTML = `
     <div>
       😴 <strong>7G Uyku Ort:</strong> <span class="mono">${avgH.toFixed(1)} sa</span> ·
@@ -919,10 +919,10 @@ function renderHomeLiveCockpit(latest) {
   ];
 
   liveGridEl.innerHTML = `
-    <div class="home-bars-section-title">TOPARLANMA &amp; SİNİR SİSTEMİ</div>
+    <div class="home-bars-section-title">Toparlanma &amp; Sinir Sistemi</div>
     ${group1.map(renderBarRow).join("")}
     <div class="home-bars-divider"></div>
-    <div class="home-bars-section-title">KONDİSYON, SAĞLIK &amp; GÜNLÜK HAREKET</div>
+    <div class="home-bars-section-title">Kondisyon, Sağlık &amp; Günlük Hareket</div>
     ${group2.map(renderBarRow).join("")}`;
 }
 
@@ -1209,11 +1209,11 @@ function computeImmunityRadar(bios, acts, settings) {
 }
 
 let _immunitySweepState = "idle"; // "idle" | "pending" | "running" | "done"
-let _immunitySweepTarget = { score: 0, angle: -82, color: "#10b981" };
+let _immunitySweepTarget = { score: 0, angle: -82, color: "#34c78a" };
 let _immunitySweepRaf = null;
 
 function getImmunityDotColor(score) {
-  return score >= 75 ? "#ef4444" : score >= 50 ? "#fb923c" : score >= 25 ? "#f59e0b" : "#10b981";
+  return score >= 75 ? "#e55353" : score >= 50 ? "#e07b39" : score >= 25 ? "#e5a238" : "#34c78a";
 }
 
 function applyImmunityDialFrame(scoreVal) {
@@ -1565,7 +1565,7 @@ function renderDashboard() {
       banner.classList.toggle("hidden", isAcked);
       banner.classList.toggle("alert-warn", !isCritical);
     }
-    if (iconEl) iconEl.textContent = isCritical ? "🚨" : "⚠️";
+    if (iconEl) iconEl.classList.toggle("is-critical", isCritical);
     if (titleEl) {
       titleEl.textContent = isCritical
         ? `Kritik Toparlanma Alarmı · ${flags.length} Eşik Aşıldı`
@@ -1627,8 +1627,8 @@ function renderDashboard() {
   ringR.style.strokeDashoffset = String(c1 * (1 - score / 100));
   ringBB.style.strokeDashoffset = String(c2 * (1 - bbMax / 100));
 
-  const ringColor = score >= 80 ? "#00e5a3" : score >= 60 ? "#22c55e" : score >= 45 ? "#f59e0b" : "#ef4444";
-  const bbColor = "#38bdf8";
+  const ringColor = score >= 80 ? "#34c78a" : score >= 60 ? "#28b47b" : score >= 45 ? "#e5a238" : "#e55353";
+  const bbColor = "#56a8f5";
   ringR.style.stroke = ringColor;
   ringBB.style.stroke = bbColor;
 
@@ -1655,7 +1655,7 @@ function renderDashboard() {
     legBbVal.style.color = bbColor;
   }
 
-  const readinessTrMap = { OPTIMAL: "OPTİMAL", MODERATE: "ORTA", LOW: "DÜŞÜK", CRITICAL: "KRİTİK" };
+  const readinessTrMap = { OPTIMAL: "Optimal", MODERATE: "Orta", LOW: "Düşük", CRITICAL: "Kritik" };
   const rawStatus = latest.readiness_status || (score >= 80 ? "OPTIMAL" : score >= 60 ? "MODERATE" : score >= 45 ? "LOW" : "CRITICAL");
   document.getElementById("readiness-score").textContent = score;
   const stLbl = document.getElementById("readiness-status-label");
@@ -1688,7 +1688,7 @@ function renderDashboard() {
   document.getElementById("sleep-hypnogram").innerHTML = `
     <div style="width:${(deep / totalS) * 100}%; background:#6366f1;" title="Derin"></div>
     <div style="width:${(light / totalS) * 100}%; background:#38bdf8;" title="Hafif"></div>
-    <div style="width:${(rem / totalS) * 100}%; background:#00e5a3;" title="REM"></div>
+    <div style="width:${(rem / totalS) * 100}%; background:#34c78a;" title="REM"></div>
     <div style="width:${(awake / totalS) * 100}%; background:#f59e0b;" title="Uyanık"></div>
   `;
   document.getElementById("sleep-legend").innerHTML = `
@@ -1905,7 +1905,7 @@ function renderDashboard() {
         </div>
         <div class="corridor-val mono">${escapeHtml(c.val)}</div>
         <div class="corridor-track">
-          <div class="corridor-marker" style="left:${c.pos}%; border-color:${c.ok ? "#00e5a3" : "#f59e0b"}"></div>
+          <div class="corridor-marker" style="left:${c.pos}%; border-color:${c.ok ? "#34c78a" : "#f59e0b"}"></div>
         </div>
         <div class="corridor-meta">${escapeHtml(c.meta)}</div>
       </div>`
@@ -2015,7 +2015,7 @@ function renderActiveIntelligence3x(latest) {
   const nightMsg = `Kalan enerjin ${bbCur}/100 · Bugün zamanının %${highStressPct}'i stresli geçti. ${remSteps > 0 ? `10.000 adım hedefine ${remSteps.toLocaleString("tr-TR")} adım kaldı (dışarısı ${w.temp_c ?? "--"}°C, ${aqiPlainTr}). ` : "Günlük 10.000 adım hedefini tamamladın! "}22:30 öncesi ekranı bırakıp 7,5+ saat uykuya hazırlan.`;
 
   box.innerHTML = `
-    <div class="intel-card" style="border-top:3px solid #00e5a3;">
+    <div class="intel-card" style="border-top:3px solid #34c78a;">
       <div class="intel-card-head">
         <div class="intel-card-title">🌅 Sabah Durumu</div>
         <span class="badge badge-ok mono">Hazırlık ${latest.readiness_score ?? "--"}/100</span>
@@ -2120,7 +2120,7 @@ function renderCorrelationMatrix() {
       const absR = Math.abs(r);
       const strength = absR >= 0.6 ? "Güçlü Etki" : absR >= 0.35 ? "Orta Etki" : absR >= 0.2 ? "Zayıf Etki" : "Belirgin Etki Yok";
       const aligned = r * item.goodSign > 0;
-      const color = absR < 0.2 ? "#94a3b8" : aligned ? "#00e5a3" : "#f59e0b";
+      const color = absR < 0.2 ? "#94a3b8" : aligned ? "#34c78a" : "#f59e0b";
       return `
         <div class="corr-card">
           <div class="corr-head">
@@ -2179,7 +2179,7 @@ function renderAcwrAndEf() {
 
   let acwrStatus = "Sweet Spot (Optimal)";
   let acwrCls = "badge-ok";
-  let acwrColor = "#00e5a3";
+  let acwrColor = "#34c78a";
   if (acwr < 0.8) {
     acwrStatus = "Düşük Yüklenme (<0.80)";
     acwrCls = "badge-info";
@@ -2224,7 +2224,7 @@ function renderAcwrAndEf() {
           ? `Son: ${escapeHtml(cardioActs[0].activity_name)} (${cardioActs[0].avg_hr} atım/dk)`
           : "Kardiyo yürüyüş/koşu verisi bekleniyor"
       }</div>
-      <div class="card-sub mono" style="margin-top:8px; color:${efDelta != null && efDelta >= 0 ? "#00e5a3" : "#f59e0b"};">
+      <div class="card-sub mono" style="margin-top:8px; color:${efDelta != null && efDelta >= 0 ? "#34c78a" : "#f59e0b"};">
         ${efDelta != null ? `Önceki seansa göre: ${efDelta >= 0 ? "+" : ""}${efDelta.toFixed(3)} ${efDelta >= 0 ? "↑ Form artışı" : "↓"}` : "Kıyaslama için 2+ kardiyo seansı gerekli"}
       </div>
     </div>
@@ -2238,7 +2238,7 @@ function renderAcwrAndEf() {
 }
 
 const CUSTOM_METRIC_META = {
-  hrv_nightly_avg: { label: "Kalp Dengesi · HRV (puan)", color: "#00e5a3", get: (d) => d.hrv_nightly_avg },
+  hrv_nightly_avg: { label: "Kalp Dengesi · HRV (puan)", color: "#34c78a", get: (d) => d.hrv_nightly_avg },
   readiness_score: { label: "Sabah Hazırlık Skoru", color: "#38bdf8", get: (d) => d.readiness_score },
   body_battery_max: { label: "Body Battery Maks", color: "#22d3ee", get: (d) => d.body_battery_max },
   sleep_score: { label: "Uyku Skoru", color: "#a78bfa", get: (d) => d.sleep_score },
@@ -2517,7 +2517,7 @@ function renderLabSleepSlide(latest) {
         label: "Derin + REM",
         val: restorativePct != null ? `%${restorativePct}` : "--",
         sub: totalStages > 0 ? `${fmtSleepHoursCompact(deep + rem)} onarıcı` : "Evre verisi yok",
-        color: "#00e5a3",
+        color: "#34c78a",
       },
       {
         label: "Gece Uyku Stresi",
@@ -2538,7 +2538,7 @@ function renderLabSleepSlide(latest) {
       hypEl.innerHTML = `
         <div style="width:${(deep / totalStages) * 100}%; background:#6366f1;" title="Derin"></div>
         <div style="width:${(light / totalStages) * 100}%; background:#38bdf8;" title="Hafif"></div>
-        <div style="width:${(rem / totalStages) * 100}%; background:#00e5a3;" title="REM"></div>
+        <div style="width:${(rem / totalStages) * 100}%; background:#34c78a;" title="REM"></div>
         <div style="width:${(awake / totalStages) * 100}%; background:#f59e0b;" title="Uyanık"></div>`;
     }
     if (legEl) {
@@ -2578,8 +2578,8 @@ function renderLabSleepSlide(latest) {
           label: "Uyku Skoru",
           order: 0,
           data: last14.map((d) => (d.sleep_score != null ? Number(d.sleep_score) : null)),
-          borderColor: "#00e5a3",
-          backgroundColor: "rgba(0,229,163,0.12)",
+          borderColor: "#34c78a",
+          backgroundColor: "rgba(52, 199, 138,0.12)",
           tension: 0.35,
           pointRadius: 2.5,
           spanGaps: true,
@@ -2605,7 +2605,7 @@ function renderLabSleepSlide(latest) {
       scales: {
         x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
         y: { position: "left", min: 0, max: 11, ticks: { color: "#818cf8" }, grid: { color: "rgba(148,163,184,0.08)" } },
-        y1: { position: "right", min: 30, max: 100, ticks: { color: "#00e5a3" }, grid: { drawOnChartArea: false } },
+        y1: { position: "right", min: 30, max: 100, ticks: { color: "#34c78a" }, grid: { drawOnChartArea: false } },
       },
     },
   });
@@ -2643,7 +2643,7 @@ function renderLabHrvSlide(latest) {
         label: "Dün Gece",
         val: hrvVal != null ? `${hrvVal} ms` : "--",
         sub: hrvStatusTr,
-        color: "#00e5a3",
+        color: "#34c78a",
       },
       {
         label: "7G Ort",
@@ -2672,7 +2672,7 @@ function renderLabHrvSlide(latest) {
       bands: [
         { label: `Düşük <${lowUpper}`, min: minScale, max: lowUpper, color: "#ef4444" },
         { label: `Sınırda`, min: lowUpper, max: lowBand, color: "#f59e0b" },
-        { label: `Dengeli ${lowBand}–${highBand}`, min: lowBand, max: highBand, color: "#00e5a3" },
+        { label: `Dengeli ${lowBand}–${highBand}`, min: lowBand, max: highBand, color: "#34c78a" },
         { label: "Yüksek", min: highBand, max: maxScale, color: "#38bdf8" },
       ],
       nextTargetText:
@@ -2693,8 +2693,8 @@ function renderLabHrvSlide(latest) {
           {
             label: "Gece HRV (ms)",
             data: last14.map((d) => d.hrv_nightly_avg),
-            borderColor: "#00e5a3",
-            backgroundColor: "rgba(0,229,163,0.14)",
+            borderColor: "#34c78a",
+            backgroundColor: "rgba(52, 199, 138,0.14)",
             fill: true,
             tension: 0.35,
             pointRadius: 2.5,
@@ -2717,7 +2717,7 @@ function renderLabHrvSlide(latest) {
         plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12 } } },
         scales: {
           x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
-          y: { ticks: { color: "#00e5a3" }, grid: { color: "rgba(148,163,184,0.08)" } },
+          y: { ticks: { color: "#34c78a" }, grid: { color: "rgba(148,163,184,0.08)" } },
         },
       },
     });
@@ -2731,8 +2731,8 @@ function renderLabHrvSlide(latest) {
           {
             label: "5-Dk HRV (ms)",
             data: hrvReadings.map((r) => r.val),
-            borderColor: "#00e5a3",
-            backgroundColor: "rgba(0,229,163,0.14)",
+            borderColor: "#34c78a",
+            backgroundColor: "rgba(52, 199, 138,0.14)",
             fill: true,
             tension: 0.35,
             pointRadius: 1,
@@ -2745,7 +2745,7 @@ function renderLabHrvSlide(latest) {
         plugins: { legend: { display: false } },
         scales: {
           x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
-          y: { ticks: { color: "#00e5a3" }, grid: { color: "rgba(148,163,184,0.08)" } },
+          y: { ticks: { color: "#34c78a" }, grid: { color: "rgba(148,163,184,0.08)" } },
         },
       },
     });
@@ -2779,7 +2779,7 @@ function renderLabHrSlide(latest) {
         label: "Dinlenik Nabız",
         val: rhrVal != null ? `${rhrVal} bpm` : "--",
         sub: diff != null ? `Baz ${baseRhr} (${diff > 0 ? `+${diff}` : diff})` : `Baz ${baseRhr}`,
-        color: rhrVal != null && rhrVal <= baseRhr + 2 ? "#00e5a3" : "#f59e0b",
+        color: rhrVal != null && rhrVal <= baseRhr + 2 ? "#34c78a" : "#f59e0b",
       },
       {
         label: "7G Ortalama",
@@ -2879,7 +2879,7 @@ function renderLabBbSlide(latest) {
   const bbCurNum = Number(bbCur);
   const hasBbCur = bbCur !== "--" && Number.isFinite(bbCurNum);
   const bbStatusTr = hasBbCur ? (bbCurNum >= 50 ? "İyi seviye" : bbCurNum >= 25 ? "Orta seviye" : "Düşük — dinlen") : "--";
-  const bbColor = hasBbCur ? (bbCurNum >= 50 ? "#00e5a3" : bbCurNum >= 25 ? "#f59e0b" : "#ef4444") : "var(--text)";
+  const bbColor = hasBbCur ? (bbCurNum >= 50 ? "#34c78a" : bbCurNum >= 25 ? "#f59e0b" : "#ef4444") : "var(--text)";
 
   const bbBadge = document.getElementById("bb-current-badge");
   if (bbBadge) {
@@ -2912,8 +2912,8 @@ function renderLabBbSlide(latest) {
             label: "Gece Şarjı (+)",
             order: 1,
             data: last14.map((d) => (d.body_battery_charged != null ? Number(d.body_battery_charged) : null)),
-            backgroundColor: "rgba(0,229,163,0.42)",
-            borderColor: "#00e5a3",
+            backgroundColor: "rgba(52, 199, 138,0.42)",
+            borderColor: "#34c78a",
             borderWidth: 1,
             borderRadius: 5,
           },
@@ -3100,7 +3100,7 @@ function renderLabStressSlide(latest) {
   if (barEl) {
     barEl.innerHTML = `
       <div style="width:${rPct}%; background:#38bdf8;" title="Dinlenme"></div>
-      <div style="width:${lPct}%; background:#00e5a3;" title="Düşük Stres"></div>
+      <div style="width:${lPct}%; background:#34c78a;" title="Düşük Stres"></div>
       <div style="width:${mPct}%; background:#f59e0b;" title="Orta Stres"></div>
       <div style="width:${hPct}%; background:#ef4444;" title="Yüksek Stres"></div>
       <div style="width:${aPct}%; background:#a78bfa;" title="Aktivite"></div>
@@ -3171,7 +3171,7 @@ function renderLabStressSlide(latest) {
           {
             label: "Düşük %",
             data: chartDays.map((d) => Math.round(Number(d?.raw_payload?.telemetry_extra?.stress_breakdown?.low_pct ?? 0))),
-            backgroundColor: "rgba(0,229,163,0.82)",
+            backgroundColor: "rgba(52, 199, 138,0.82)",
           },
           {
             label: "Orta %",
@@ -3255,7 +3255,7 @@ function renderLabVo2Slide(latest) {
   const vo2Bands = [
     { label: "Zayıf", min: 25, max: 35, color: "#ef4444" },
     { label: "Orta", min: 35, max: 42, color: "#f59e0b" },
-    { label: "İyi", min: 42, max: 47, color: "#00e5a3" },
+    { label: "İyi", min: 42, max: 47, color: "#34c78a" },
     { label: "Mükemmel", min: 47, max: 52, color: "#38bdf8" },
     { label: "Üstün", min: 52, max: 62, color: "#a78bfa" },
   ];
@@ -3298,7 +3298,7 @@ function renderLabVo2Slide(latest) {
         label: "Güncel VO₂",
         val: vo2Val != null ? String(vo2Val).replace(".", ",") : "--",
         sub: vo2Status,
-        color: "#00e5a3",
+        color: "#34c78a",
       },
       {
         label: "Son Güncelleme",
@@ -3387,7 +3387,7 @@ function renderLabEnduranceSlide(latest) {
     { label: "Başlangıç", min: Math.max(2000, t1 - 1600), max: t1, color: "#94a3b8" },
     { label: "Ara", min: t1, max: t2, color: "#38bdf8" },
     { label: "İyi", min: t2, max: t3, color: "#f97316" },
-    { label: "Üstün", min: t3, max: t4, color: "#00e5a3" },
+    { label: "Üstün", min: t3, max: t4, color: "#34c78a" },
     { label: "Elit", min: t4, max: t4 + 1300, color: "#a78bfa" },
   ];
   let nextText = "";
@@ -3441,7 +3441,7 @@ function renderLabEnduranceSlide(latest) {
         label: "Ort Aerobik TE",
         val: avgTe != null ? avgTe.toFixed(1) : "--",
         sub: "Son 14 gün seansları",
-        color: "#00e5a3",
+        color: "#34c78a",
       },
     ]);
   }
@@ -3481,7 +3481,7 @@ function renderLabEnduranceSlide(latest) {
     }
 
     if (contribList?.length) {
-      const barColors = ["#f97316", "#38bdf8", "#00e5a3", "#a78bfa", "#f59e0b"];
+      const barColors = ["#f97316", "#38bdf8", "#34c78a", "#a78bfa", "#f59e0b"];
       contribEl.innerHTML = `
         <div class="lab-contrib-box">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
@@ -3574,7 +3574,7 @@ function renderLabFitAgeSlide(latest) {
         label: "Sağlık Yaşı",
         val: fitAge != null ? `${String(fitAge).replace(".", ",")} Yaş` : "--",
         sub: diff != null ? `${diff >= 0 ? "-" : "+"}${String(Math.abs(diff)).replace(".", ",")} yaş fark` : "--",
-        color: "#00e5a3",
+        color: "#34c78a",
       },
       {
         label: "Ulaşılabilir Hedef",
@@ -3622,7 +3622,7 @@ function renderLabFitAgeSlide(latest) {
       label: "Dinlenik Nabız Katkısı",
       right: `${rhrVal != null ? `${rhrVal} bpm` : "--"} (${fa.rhr_target != null ? `Hedef ≤${rhrTarget}` : `Baz ${baseRhr}`})`,
       pct: rhrPct,
-      color: "#00e5a3",
+      color: "#34c78a",
     },
   ];
 
@@ -3739,7 +3739,7 @@ function renderLabRespSpo2Slide(latest) {
         label: "Gece Solunumu",
         val: latest.sleep_respiration_avg != null ? `${String(latest.sleep_respiration_avg).replace(".", ",")} dk⁻¹` : "--",
         sub: `Normal <${respWarn} nefes/dk`,
-        color: "#00e5a3",
+        color: "#34c78a",
       },
       {
         label: "Gündüz Solunumu",
@@ -3889,7 +3889,7 @@ function renderLabMoveSlide(latest) {
         label: "Toplam Metabolizma",
         val: totalKcal != null ? `${Number(totalKcal).toLocaleString("tr-TR")} kcal` : "--",
         sub: `BMR ${met.bmr_kcal ?? "--"} + Aktif ${activeKcal ?? "--"} kcal`,
-        color: "#00e5a3",
+        color: "#34c78a",
       },
       {
         label: "Çıkılan Kat & Rakım",
@@ -3938,8 +3938,8 @@ function renderLabMoveSlide(latest) {
               const asc = d.raw_payload?.telemetry_extra?.floors?.ascended ?? null;
               return asc != null ? Number(asc) : null;
             }),
-            backgroundColor: last14.map((d) => (d.log_date === selDate ? "rgba(0,229,163,0.75)" : "rgba(167,139,250,0.52)")),
-            borderColor: last14.map((d) => (d.log_date === selDate ? "#00e5a3" : "#a78bfa")),
+            backgroundColor: last14.map((d) => (d.log_date === selDate ? "rgba(52, 199, 138,0.75)" : "rgba(167,139,250,0.52)")),
+            borderColor: last14.map((d) => (d.log_date === selDate ? "#34c78a" : "#a78bfa")),
             borderWidth: 1,
             borderRadius: 5,
             yAxisID: "y",
@@ -3982,8 +3982,8 @@ function renderLabMoveSlide(latest) {
             label: "Adım",
             order: 1,
             data: last14.map((d) => (d.steps != null ? Number(d.steps) : null)),
-            backgroundColor: last14.map((d) => (d.log_date === selDate ? "rgba(0,229,163,0.75)" : "rgba(56,189,248,0.4)")),
-            borderColor: last14.map((d) => (d.log_date === selDate ? "#00e5a3" : "#38bdf8")),
+            backgroundColor: last14.map((d) => (d.log_date === selDate ? "rgba(52, 199, 138,0.75)" : "rgba(56,189,248,0.4)")),
+            borderColor: last14.map((d) => (d.log_date === selDate ? "#34c78a" : "#38bdf8")),
             borderWidth: 1,
             borderRadius: 5,
             yAxisID: "y",
@@ -4040,8 +4040,8 @@ function renderTrendChart() {
       {
         label: "Kalp Dengesi · HRV (puan)",
         data: last14.map((d) => d.hrv_nightly_avg),
-        borderColor: "#00e5a3",
-        backgroundColor: "rgba(0,229,163,0.14)",
+        borderColor: "#34c78a",
+        backgroundColor: "rgba(52, 199, 138,0.14)",
         tension: 0.35,
         fill: true,
         yAxisID: "y",
@@ -4059,8 +4059,8 @@ function renderTrendChart() {
       {
         label: "Sabah Hazırlık",
         data: last14.map((d) => d.readiness_score),
-        borderColor: "#00e5a3",
-        backgroundColor: "rgba(0,229,163,0.14)",
+        borderColor: "#34c78a",
+        backgroundColor: "rgba(52, 199, 138,0.14)",
         tension: 0.35,
         fill: true,
         yAxisID: "y",
@@ -4103,7 +4103,7 @@ function renderTrendChart() {
       plugins: { legend: { labels: { color: "#cbd5e1" } } },
       scales: {
         x: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } },
-        y: { position: "left", ticks: { color: "#00e5a3" }, grid: { color: "rgba(148,163,184,0.08)" } },
+        y: { position: "left", ticks: { color: "#34c78a" }, grid: { color: "rgba(148,163,184,0.08)" } },
         y1: {
           display: state.trendMode !== "readiness",
           position: "right",
@@ -4117,7 +4117,7 @@ function renderTrendChart() {
 
 function renderDualAnatomySvg(heatmap) {
   const hm = heatmap || {};
-  const col = (v) => (!v ? "#1e293b" : v >= 85 ? "#ef4444" : v >= 60 ? "#f59e0b" : "#00e5a3");
+  const col = (v) => (!v ? "#1e293b" : v >= 85 ? "#ef4444" : v >= 60 ? "#f59e0b" : "#34c78a");
   const clickAttr = (name) => `onclick="selectMuscle('${escapeHtml(name)}', ${Number(hm[name]) || 0})"`;
   return `
   <div class="anatomy-svgs">
@@ -4421,7 +4421,7 @@ function renderWorkouts() {
       (z) => `
       <div style="margin-bottom:8px;">
         <div class="bar-row-head"><span>${escapeHtml(z.zone)} · ${escapeHtml(z.label)}</span><strong class="mono">%${z.pct} (${Math.round((z.seconds || 0) / 60)} dk)</strong></div>
-        <div class="bar-track"><div class="bar-fill" style="width:${z.pct}%; background:${z.zone === "Z2" ? "#00e5a3" : z.zone === "Z3" ? "#f59e0b" : z.zone === "Z4" ? "#ef4444" : "#38bdf8"}"></div></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${z.pct}%; background:${z.zone === "Z2" ? "#34c78a" : z.zone === "Z3" ? "#f59e0b" : z.zone === "Z4" ? "#ef4444" : "#38bdf8"}"></div></div>
       </div>`
     )
     .join("");
@@ -4447,7 +4447,7 @@ function renderWorkouts() {
           const v = Number(hr ?? act.avg_hr ?? 120);
           if (v >= 152) return "#ef4444";
           if (v >= 135) return "#f59e0b";
-          if (v >= 115) return "#00e5a3";
+          if (v >= 115) return "#34c78a";
           return "#38bdf8";
         };
         const hrAtPointIdx = (ptIdx) => {
@@ -4472,7 +4472,7 @@ function renderWorkouts() {
           L.polyline(segCoords, { color: curColor, weight: 5, opacity: 0.92 }).addTo(fg);
         }
 
-        L.circleMarker(route[0], { radius: 7, color: "#00e5a3", fillColor: "#00e5a3", fillOpacity: 1 })
+        L.circleMarker(route[0], { radius: 7, color: "#34c78a", fillColor: "#34c78a", fillOpacity: 1 })
           .bindTooltip("🟢 Başlangıç")
           .addTo(fg);
         L.circleMarker(route[totalPts - 1], { radius: 7, color: "#0f172a", fillColor: "#f8fafc", fillOpacity: 1 })
@@ -4506,7 +4506,7 @@ function renderWorkouts() {
       } else {
         const lat = act.start_lat || 41.0256;
         const lon = act.start_lon || 29.0963;
-        state.routeLayer = L.circleMarker([lat, lon], { radius: 9, color: "#38bdf8", fillColor: "#00e5a3", fillOpacity: 0.7 })
+        state.routeLayer = L.circleMarker([lat, lon], { radius: 9, color: "#38bdf8", fillColor: "#34c78a", fillOpacity: 0.7 })
           .bindTooltip("🏋️ İç Mekan Aktivitesi (GPS Rotası Yok)")
           .addTo(state.map);
         requestAnimationFrame(() => {
@@ -4676,7 +4676,7 @@ function renderCardiacDriftAndClimb(act, hrSeries, elevArr, gainM) {
   box.innerHTML = `
     <div class="mini-box">
       <div class="mini-box-lbl">Kardiyak Sürüklenme</div>
-      <div class="mini-box-val mono" style="color:${driftGood ? "#00e5a3" : "#f59e0b"};">${driftPct >= 0 ? "+" : ""}${driftPct.toFixed(1)}%</div>
+      <div class="mini-box-val mono" style="color:${driftGood ? "#34c78a" : "#f59e0b"};">${driftPct >= 0 ? "+" : ""}${driftPct.toFixed(1)}%</div>
       <div class="card-sub">İlk ${Math.round(avg1)} → Son ${Math.round(avg2)} atım/dk (${driftGood ? "Dayanıklılık İyi" : "Yorgunluk/Isı"})</div>
     </div>
     <div class="mini-box">
@@ -5042,7 +5042,7 @@ function renderWeekly() {
       type: "bar",
       data: {
         labels: zList.map((z) => z.zone),
-        datasets: [{ label: "Dakika", data: zList.map((z) => z.minutes), backgroundColor: ["#64748b", "#00e5a3", "#38bdf8", "#f59e0b", "#ef4444"], borderRadius: 8 }],
+        datasets: [{ label: "Dakika", data: zList.map((z) => z.minutes), backgroundColor: ["#64748b", "#34c78a", "#38bdf8", "#f59e0b", "#ef4444"], borderRadius: 8 }],
       },
       options: {
         responsive: true,
@@ -5382,8 +5382,8 @@ function renderYearly() {
           {
             label: "Ort. Hazırlık",
             data: monthlyStats.map((m) => (m.avgReadiness != null ? Math.round(m.avgReadiness) : null)),
-            borderColor: "#00e5a3",
-            backgroundColor: "rgba(0,229,163,0.12)",
+            borderColor: "#34c78a",
+            backgroundColor: "rgba(52, 199, 138,0.12)",
             fill: true,
             tension: 0.3,
             spanGaps: true,
@@ -6951,8 +6951,57 @@ function initLabCarousel() {
   updateLabCarouselUi(0);
 }
 
+function applyChartDesignDefaults() {
+  if (typeof window === "undefined" || !window.Chart || !window.Chart.defaults) return;
+  const ChartRef = window.Chart;
+  const isLight = document.documentElement?.dataset?.theme === "weather_sunny";
+  if (ChartRef.defaults.font) {
+    ChartRef.defaults.font.family = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
+    ChartRef.defaults.font.size = 11;
+    ChartRef.defaults.font.weight = 400;
+  }
+  ChartRef.defaults.color = isLight ? "#475569" : "#7a8296";
+  ChartRef.defaults.borderColor = isLight ? "rgba(15, 23, 42, 0.07)" : "rgba(238, 240, 245, 0.06)";
+  if (ChartRef.defaults.elements?.line) {
+    ChartRef.defaults.elements.line.borderWidth = 1.75;
+    ChartRef.defaults.elements.line.tension = 0.3;
+  }
+  if (ChartRef.defaults.elements?.point) {
+    ChartRef.defaults.elements.point.radius = 0;
+    ChartRef.defaults.elements.point.hoverRadius = 4;
+    ChartRef.defaults.elements.point.hoverBorderWidth = 1.5;
+  }
+  if (ChartRef.defaults.plugins?.tooltip) {
+    Object.assign(ChartRef.defaults.plugins.tooltip, {
+      backgroundColor: isLight ? "#ffffff" : "#161a23",
+      titleColor: isLight ? "#0f172a" : "#eef0f5",
+      bodyColor: isLight ? "#334155" : "#a3a9b8",
+      borderColor: isLight ? "rgba(15, 23, 42, 0.12)" : "rgba(238, 240, 245, 0.12)",
+      borderWidth: 1,
+      padding: 10,
+      cornerRadius: 8,
+      displayColors: true,
+      boxWidth: 8,
+      boxHeight: 8,
+      boxPadding: 4,
+    });
+  }
+  if (ChartRef.defaults.plugins?.legend?.labels) {
+    Object.assign(ChartRef.defaults.plugins.legend.labels, {
+      usePointStyle: true,
+      pointStyle: "circle",
+      boxWidth: 7,
+      boxHeight: 7,
+      padding: 12,
+      color: isLight ? "#334155" : "#a3a9b8",
+    });
+  }
+}
+window.applyChartDesignDefaults = applyChartDesignDefaults;
+
 document.addEventListener("DOMContentLoaded", () => {
   window.GarminThemeEngine?.init();
+  applyChartDesignDefaults();
   setupTabs();
   initLabCarousel();
   startIstanbulClock();
