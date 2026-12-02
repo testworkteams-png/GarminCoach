@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v80` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v81` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v80"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v81"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -91,6 +91,9 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v81` (Raporlar `#tab-weekly`, Arşiv `#tab-archive` & Ayarlar `#tab-settings` Mat Enstrüman Yenilemesi):**
+  - Son 3 sekme içindeki `.ai-insight-hero-card` yeşil gradyanı, `card-glow` parlamaları, arayüz emojileri ve teknik jargon sızıntıları (`Ayarlar!B2`, `GunlukVeriler`, `pg_cron`, `Upsert`, `Performance Dashboard`) temizlendi (`ai-insights.js`, `theme-engine.js` DOM metinleri dahil; cihaz yerel push bildirim başlıkları korundu).
+  - Rapor mod çipleri, `.coach-block`, `.corridor-card`, `.yearly-month-card` mat yüzeylere, ayar satırları temiz ayırıcılara ve `:focus-visible` yeşil odak halkalarına geçirildi (`v77 → v81` tüm uygulama tam mat enstrüman diline hizalandı).
 - **`v80` (Vücut `#tab-body` & Sağlık `#tab-health` Mat Enstrüman Yenilemesi):**
   - `#tab-body`, `#body-ai-modal` ve `#tab-health` içindeki emojiler kaldırılıp satır içi SVG ikonlara ve sade başlıklara geçildi (`body-scale.js`, `health-meds.js`, `lab-reports.js` DOM metinleri dahil; cihaz yerel bildirimleri ve `.ics` çıktısı korundu).
   - Mor AI yorum butonu (`.body-ai-trigger-btn`) ve gradyan tahlil kutusu (`.lab-ai-box`) kaldırılarak mat yüzey sistemine alındı; kart/çip dokunma tepkileri ve `weather_sunny` aydınlık tema kuralları eklendi.

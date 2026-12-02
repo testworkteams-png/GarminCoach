@@ -789,7 +789,7 @@
     if (classicBtn) classicBtn.classList.toggle("btn-primary", overrideMode === "classic");
     if (calmBtn) {
       calmBtn.classList.toggle("btn-cyan", calmOn);
-      calmBtn.textContent = calmOn ? "🌙 Sakin Mod: Efektler Kapalı" : "✨ Sakin Mod: Efektler Açık";
+      calmBtn.textContent = calmOn ? "Sakin Mod: Efektler Kapalı" : "Sakin Mod: Efektler Açık";
     }
 
     renderPreviewGrids(overrideMode);

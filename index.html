@@ -843,10 +843,10 @@
       <!-- TAB 3: RAPORLAR (GÜN / HAFTA / AY / YIL) -->
       <section id="tab-weekly" class="tab-panel">
         <div class="chip-group report-mode-tabs" style="margin-bottom:14px;">
-          <button type="button" class="chip active" id="ceo-btn-daily" onclick="switchCeoMode('daily')">☀️ Günlük Rapor</button>
-          <button type="button" class="chip" id="ceo-btn-weekly" onclick="switchCeoMode('weekly')">📅 Haftalık Rapor</button>
-          <button type="button" class="chip" id="ceo-btn-monthly" onclick="switchCeoMode('monthly')">📈 Aylık Rapor</button>
-          <button type="button" class="chip" id="ceo-btn-yearly" onclick="switchCeoMode('yearly')">🏆 Yıllık Rapor</button>
+          <button type="button" class="chip active" id="ceo-btn-daily" onclick="switchCeoMode('daily')">Günlük Rapor</button>
+          <button type="button" class="chip" id="ceo-btn-weekly" onclick="switchCeoMode('weekly')">Haftalık Rapor</button>
+          <button type="button" class="chip" id="ceo-btn-monthly" onclick="switchCeoMode('monthly')">Aylık Rapor</button>
+          <button type="button" class="chip" id="ceo-btn-yearly" onclick="switchCeoMode('yearly')">Yıllık Rapor</button>
         </div>
 
         <div id="ceo-daily-view">
@@ -854,11 +854,11 @@
           <div class="card ai-insight-hero-card ai-accordion" id="ai-daily-insight-card">
             <button type="button" class="ai-acc-head" id="ai-acc-toggle" aria-expanded="false" aria-controls="ai-acc-body" onclick="toggleAiInsightAccordion()">
               <span class="ai-acc-head-top">
-                <span class="ai-acc-label">✨ Günlük AI Özeti</span>
+                <span class="ai-acc-label">Günlük Özet</span>
                 <span class="badge badge-info" id="ai-insight-cat-badge">Hazırlanıyor</span>
                 <span class="ai-acc-chevron" aria-hidden="true"></span>
               </span>
-              <span class="ai-insight-title" id="ai-insight-title">Günlük AI Özeti yükleniyor...</span>
+              <span class="ai-insight-title" id="ai-insight-title">Günlük özet yükleniyor...</span>
               <span class="ai-acc-short" id="ai-insight-short">Verileriniz inceleniyor.</span>
             </button>
             <div class="ai-acc-body" id="ai-acc-body" role="region" aria-labelledby="ai-acc-toggle">
@@ -868,20 +868,20 @@
                 <div class="ai-feedback-row hidden" id="ai-insight-feedback-row">
                   <span class="card-sub" id="ai-insight-fb-status">Bu içgörü faydalı oldu mu?</span>
                   <div style="display:flex; gap:8px;">
-                    <button type="button" class="ai-fb-btn" id="btn-ai-fb-up" onclick="rateAiInsight(1)">👍 Faydalı</button>
-                    <button type="button" class="ai-fb-btn" id="btn-ai-fb-down" onclick="rateAiInsight(-1)">👎 Geliştir</button>
+                    <button type="button" class="ai-fb-btn" id="btn-ai-fb-up" onclick="rateAiInsight(1)">Faydalı</button>
+                    <button type="button" class="ai-fb-btn" id="btn-ai-fb-down" onclick="rateAiInsight(-1)">Geliştir</button>
                   </div>
                 </div>
                 <div class="ai-acc-foot">
                   <span class="card-sub"><span class="mono" id="ai-insight-date-badge">--</span> · Son 14 günlük trend analizi</span>
-                  <button type="button" class="btn btn-sm" id="btn-ai-refresh" onclick="refreshAiInsight(true)" title="İçgörüyü Yenile">↻ Yenile</button>
+                  <button type="button" class="btn btn-sm" id="btn-ai-refresh" onclick="refreshAiInsight(true)" title="İçgörüyü Yenile"><svg class="rp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>Yenile</span></button>
                 </div>
               </div>
             </div>
           </div>
 
           <!-- Hero Dual-Ring Readiness + Sleep Architecture -->
-          <div class="card card-glow mt-18">
+          <div class="card mt-18">
             <div class="card-header">
               <div>
                 <div class="card-title">Sabah Hazırlık &amp; Body Battery Halkası</div>
@@ -894,7 +894,7 @@
                 <div class="dual-ring">
                   <svg viewBox="0 0 174 174">
                     <circle class="ring-track" cx="87" cy="87" r="72" stroke-width="12" />
-                    <circle class="ring-fill" id="ring-readiness" cx="87" cy="87" r="72" stroke-width="12" stroke="#00e5a3" stroke-dasharray="452.39" stroke-dashoffset="452.39" />
+                    <circle class="ring-fill" id="ring-readiness" cx="87" cy="87" r="72" stroke-width="12" stroke="#10b981" stroke-dasharray="452.39" stroke-dashoffset="452.39" />
                     <circle class="ring-track" cx="87" cy="87" r="54" stroke-width="8" />
                     <circle class="ring-fill" id="ring-bb" cx="87" cy="87" r="54" stroke-width="8" stroke="#38bdf8" stroke-dasharray="339.29" stroke-dashoffset="339.29" />
                   </svg>
@@ -905,8 +905,8 @@
                   </div>
                 </div>
                 <svg class="ring-connectors-svg" viewBox="0 0 34 174" aria-hidden="true">
-                  <g id="ring-arrow-readiness" stroke="#00e5a3" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="-18" cy="52" r="3.2" fill="#00e5a3" stroke="none" />
+                  <g id="ring-arrow-readiness" stroke="#10b981" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="-18" cy="52" r="3.2" fill="#10b981" stroke="none" />
                     <path d="M -18 52 L 6 38 L 31 38" />
                     <path d="M 26 34 L 31 38 L 26 42" />
                   </g>
@@ -918,7 +918,7 @@
                 </svg>
                 <div class="ring-legend-box">
                   <div class="ring-legend-item" id="ring-legend-card-readiness">
-                    <span class="ring-legend-dot" id="ring-legend-dot-readiness" style="background:#00e5a3;"></span>
+                    <span class="ring-legend-dot" id="ring-legend-dot-readiness" style="background:#10b981;"></span>
                     <div class="ring-legend-body">
                       <div class="ring-legend-title">Dış Halka · Hazırlık <strong class="mono" id="ring-legend-val-readiness">--/100</strong></div>
                       <div class="ring-legend-desc">Uyku, HRV, nabız ve enerji bileşimi</div>
@@ -954,14 +954,14 @@
             <div class="card-header">
               <div>
                 <div class="card-title" id="ai-headline">Günün Performans Koçu Reçetesi</div>
-                <div class="card-sub" id="ai-source-tag">Gemini 3.6 Flash AI &amp; Deterministik Koç</div>
+                <div class="card-sub" id="ai-source-tag">Kişisel Performans Koçu</div>
               </div>
               <span class="badge badge-info" id="today-weekday-badge">--</span>
             </div>
             <div id="ai-daily-blocks"></div>
 
             <div class="coach-chat-box">
-              <div class="card-title" style="font-size:13px;">💬 Canlı AI Performans Koçuna Sor</div>
+              <div class="card-title" style="font-size:13px;">Performans Koçuna Sor</div>
               <div class="chip-group mt-12">
                 <button class="chip" onclick="askCoachPreset('Bugün hangi Kochler rotasyonuna girmeliyim?')">Kochler rotasyonu</button>
                 <button class="chip" onclick="askCoachPreset('Son 7 günlük uyku borcum ve HRV trendime göre bu akşam nasıl yükleneyim?')">Uyku borcu &amp; HRV</button>
@@ -977,7 +977,7 @@
 
           <!-- Connect+ 2: Performance Dashboard (ACWR, Aerobic Efficiency Ef & Custom Chart Builder) -->
           <div class="section-divider">
-            <h2>📈 Performans Laboratuvarı &amp; Çapraz Metrik Oluşturucu</h2>
+            <h2>Performans Laboratuvarı &amp; Çapraz Metrik</h2>
             <span class="badge badge-ok mono" id="perf-acwr-badge">ACWR --</span>
           </div>
 
@@ -986,7 +986,7 @@
           <div class="card mt-18">
             <div class="card-header">
               <div>
-                <div class="card-title">Çapraz Metrik Grafik Oluşturucu (Performance Dashboard)</div>
+                <div class="card-title">Çapraz Metrik Grafik Oluşturucu</div>
                 <div class="card-sub">İki farklı biyometrik veriyi çift eksende üst üste çizdirip trend kırılımlarını keşfet</div>
               </div>
               <div class="chip-group">
@@ -1041,13 +1041,13 @@
         </div>
 
         <div id="ceo-weekly-view" class="hidden">
-          <div class="card card-glow">
+          <div class="card">
             <div class="card-header">
               <div>
                 <div class="card-title">Haftalık Yönetici Kokpiti &amp; Strateji Bülteni</div>
                 <div class="card-sub" id="weekly-date-label">Hafta başlangıcı: --</div>
               </div>
-              <button class="btn btn-primary btn-sm" onclick="triggerEngine('haftalikStratejiBulteni')">📊 Bülteni Yenile</button>
+              <button class="btn btn-primary btn-sm" onclick="triggerEngine('haftalikStratejiBulteni')"><svg class="rp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>Bülteni Yenile</span></button>
             </div>
             <p id="weekly-exec-summary" style="font-size:13.5px; color:var(--text-secondary);"></p>
             <div class="grid-3 mt-16" id="weekly-wow-grid"></div>
@@ -1085,15 +1085,15 @@
         </div>
 
         <div id="ceo-monthly-view" class="hidden">
-          <div class="card card-glow">
+          <div class="card">
             <div class="card-header">
               <div>
-                <div class="card-title">📊 Aylık Yönetici (CEO) Performans Bilançosu</div>
+                <div class="card-title">Aylık Performans Bilançosu</div>
                 <div class="card-sub" id="monthly-period-label">Son 30 gün ile önceki 30 gün kıyaslaması</div>
               </div>
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <span class="badge badge-info" id="monthly-trajectory-badge">--</span>
-                <button type="button" class="btn btn-primary btn-sm" onclick="triggerEngine('aylikCeoRaporu', true)">🔄 Aylık CEO Raporunu Oluştur</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="triggerEngine('aylikCeoRaporu', true)"><svg class="rp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>Aylık Raporu Oluştur</span></button>
               </div>
             </div>
             <p id="monthly-ceo-headline" style="font-size:14.5px; font-weight:700; color:var(--text); margin-bottom:14px;"></p>
@@ -1105,7 +1105,7 @@
             <div class="card">
               <div class="card-header">
                 <div>
-                  <div class="card-title">🗓️ Son 30 Günlük Tutarlılık Takvimi</div>
+                  <div class="card-title">Son 30 Günlük Tutarlılık Takvimi</div>
                   <div class="card-sub">Hangi günler aktif kalıp nasıl toparlandığının aylık haritası</div>
                 </div>
               </div>
@@ -1121,7 +1121,7 @@
             <div class="card">
               <div class="card-header">
                 <div>
-                  <div class="card-title">💡 Ayın Kazanımı, Riski &amp; 3 Yönetici Aksiyonu</div>
+                  <div class="card-title">Ayın Kazanımı, Riski &amp; 3 Aksiyon</div>
                   <div class="card-sub">Neredeyiz? Nereye gidiyoruz? Önümüzdeki 30 gün için net plan</div>
                 </div>
               </div>
@@ -1131,10 +1131,10 @@
         </div>
 
         <div id="ceo-yearly-view" class="hidden">
-          <div class="card card-glow">
+          <div class="card">
             <div class="card-header">
               <div>
-                <div class="card-title">🏆 Yıllık Performans &amp; Biyometri Bilançosu</div>
+                <div class="card-title">Yıllık Performans &amp; Biyometri Bilançosu</div>
                 <div class="card-sub" id="yearly-period-label">Son 12 aylık biyometri ve antrenman özeti</div>
               </div>
               <span class="badge badge-ok mono" id="yearly-sample-badge">-- gün</span>
@@ -1146,7 +1146,7 @@
           <div class="card mt-18">
             <div class="card-header">
               <div>
-                <div class="card-title">📈 Aylık Ortalamalar Trendi (Hazırlık · Uyku · HRV · RHR)</div>
+                <div class="card-title">Aylık Ortalamalar Trendi (Hazırlık · Uyku · HRV · RHR)</div>
                 <div class="card-sub">Aylara göre toparlanma ve kalp dengesi seyri</div>
               </div>
             </div>
@@ -1158,7 +1158,7 @@
           <div class="card mt-18">
             <div class="card-header">
               <div>
-                <div class="card-title">🗓️ Ay-Ay Yıllık Kırılım</div>
+                <div class="card-title">Ay-Ay Yıllık Kırılım</div>
                 <div class="card-sub">Her ayın ortalama biyometri, toplam adım ve antrenman karnesi</div>
               </div>
             </div>
@@ -1172,12 +1172,12 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <div class="card-title">Arşiv Kontrol Paneli (30 Günlük Kayan Pencere + PostgreSQL Veritabanı)</div>
-              <div class="card-sub">Eski Google Dokümanlar & Google E-Tablolar GunlukVeriler sekmesinin sınırsız karşılığı</div>
+              <div class="card-title">Arşiv Kontrol Paneli</div>
+              <div class="card-sub">30 günlük özet akışı ve tüm biyometri kayıtları</div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn btn-cyan btn-sm" onclick="openBiometricModal()">+ Günlük Veri Ekle</button>
-              <button class="btn btn-sm" onclick="exportCsv()">⬇ CSV İndir</button>
+              <button class="btn btn-sm" onclick="openBiometricModal()"><svg class="rp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Günlük Veri Ekle</span></button>
+              <button class="btn btn-sm" onclick="exportCsv()"><svg class="rp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>CSV İndir</span></button>
             </div>
           </div>
           <div class="field" style="max-width:340px;">
@@ -1190,7 +1190,7 @@
             <div class="card-header">
               <div>
                 <div class="card-title">30 Günlük Kayan Doküman Penceresi</div>
-                <div class="card-sub">En yeni üstte · Upsert</div>
+                <div class="card-sub">En yeni kayıt üstte</div>
               </div>
             </div>
             <div id="rolling-doc-list" style="max-height:540px; overflow-y:auto;"></div>
@@ -1199,7 +1199,7 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <div class="card-title">Sınırsız Biyometri Tablosu (GunlukVeriler)</div>
+                <div class="card-title">Sınırsız Biyometri Tablosu</div>
                 <div class="card-sub">Tüm geçmiş kayıtlar</div>
               </div>
             </div>
@@ -1214,14 +1214,14 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <div class="card-title">Hibrit Konum & Kişisel Eşikler (Ayarlar!B2)</div>
-                <div class="card-sub">1. Canlı Cihaz GPS (Tarayıcı/Telefon) → 2. Son Garmin GPS Koordinatı → 3. Manuel Şehir</div>
+                <div class="card-title">Hibrit Konum &amp; Kişisel Eşikler</div>
+                <div class="card-sub">Canlı Cihaz GPS · Son Garmin GPS · Manuel Şehir</div>
               </div>
             </div>
             <div id="settings-gps-readout" class="best-slot-banner" style="margin-top:0; margin-bottom:12px;">Konum bilgisi yükleniyor...</div>
             <div class="chip-group" style="margin-bottom:12px;">
-              <button type="button" class="chip" onclick="detectLiveBrowserGps()">📡 Canlı Cihaz GPS (Otomatik)</button>
-              <button type="button" class="chip" onclick="useLatestGarminGps()">⌚ Son Garmin Saat GPS</button>
+              <button type="button" class="chip" onclick="detectLiveBrowserGps()">Canlı Cihaz GPS</button>
+              <button type="button" class="chip" onclick="useLatestGarminGps()">Son Garmin GPS</button>
               <button type="button" class="chip" onclick="quickSetCity('Kadıköy')">Kadıköy</button>
               <button type="button" class="chip" onclick="quickSetCity('Beşiktaş')">Beşiktaş</button>
               <button type="button" class="chip" onclick="quickSetCity('Ankara')">Ankara</button>
@@ -1241,7 +1241,7 @@
               <div class="field"><label for="inp-temp-warn">Deri Sıcaklığı (+°C)</label><input id="inp-temp-warn" type="number" step="0.1" /></div>
               <div class="field"><label for="inp-spo2-warn">SpO2 Uyarı (%)</label><input id="inp-spo2-warn" type="number" /></div>
               <div style="grid-column:1 / -1; margin-top:6px;">
-                <button type="submit" class="btn btn-primary">💾 Kaydet & Canlı Havayı Yenile</button>
+                <button type="submit" class="btn btn-primary">Kaydet &amp; Havayı Yenile</button>
               </div>
             </form>
           </div>
@@ -1249,16 +1249,16 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <div class="card-title">Otomasyon Tetikleyicileri & Sistem Günlüğü</div>
-                <div class="card-sub">pg_cron + garmin-coach-engine (11 Garmin Endpoint Hazır)</div>
+                <div class="card-title">Otomasyon &amp; Sistem Günlüğü</div>
+                <div class="card-sub">Senkronizasyon ve rapor zamanlayıcı kayıtları</div>
               </div>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
-              <button class="btn btn-sm" onclick="triggerEngine('gunlukGarminAnalizi', true)">☀️ Sabah Raporu &amp; Sync</button>
-              <button class="btn btn-sm" onclick="triggerEngine('yeniAntrenmanKontrol', true)">🏃 Yeni Antrenman Kontrol</button>
-              <button class="btn btn-sm" onclick="triggerEngine('haftalikStratejiBulteni')">📅 Haftalık Rapor</button>
-              <button class="btn btn-sm" onclick="triggerEngine('aylikCeoRaporu', true)">📈 Aylık CEO Raporu</button>
-              <button class="btn btn-sm" onclick="triggerEngine('havaVeKonumGuncelle')">🌤️ Hava Yenile</button>
+              <button class="btn btn-sm" onclick="triggerEngine('gunlukGarminAnalizi', true)">Sabah Raporu &amp; Sync</button>
+              <button class="btn btn-sm" onclick="triggerEngine('yeniAntrenmanKontrol', true)">Yeni Antrenman Kontrol</button>
+              <button class="btn btn-sm" onclick="triggerEngine('haftalikStratejiBulteni')">Haftalık Rapor</button>
+              <button class="btn btn-sm" onclick="triggerEngine('aylikCeoRaporu', true)">Aylık CEO Raporu</button>
+              <button class="btn btn-sm" onclick="triggerEngine('havaVeKonumGuncelle')">Hava Yenile</button>
             </div>
             <div class="table-wrap" style="max-height:310px; overflow-y:auto;" id="sync-logs-table"></div>
           </div>
@@ -1267,25 +1267,25 @@
         <div class="card mt-18" id="ai-insights-settings-card">
           <div class="card-header">
             <div>
-              <div class="card-title">🤖 Active Intelligence &amp; Günlük Bildirim Ayarları</div>
+              <div class="card-title">Günlük Özet &amp; Bildirim Ayarları</div>
               <div class="card-sub">Yapay zeka özet üretimi ve günlük bildirim zamanlaması kullanıcı tercihine göre anında yönetilir</div>
             </div>
-            <span class="badge badge-ok">AI + APK</span>
+            <span class="badge badge-ok">Bildirimler</span>
           </div>
           <div class="toggle-list">
             <div class="toggle-row">
               <div>
-                <div style="font-weight:700; font-size:13.5px;">✨ AI Günlük Analizleri</div>
+                <div style="font-weight:700; font-size:13.5px;">Günlük Analizler</div>
                 <div class="card-sub">Son 14 günlük trend, uyku, kalp dengesi ve yük ilişkisine göre günde bir kez özet üretir</div>
               </div>
-              <label class="toggle-switch" aria-label="AI Günlük Analizleri">
+              <label class="toggle-switch" aria-label="Günlük Analizler">
                 <input type="checkbox" id="toggle-ai-insights" checked onchange="saveAiInsightPreferences()" />
                 <span class="toggle-slider"></span>
               </label>
             </div>
             <div class="toggle-row">
               <div>
-                <div style="font-weight:700; font-size:13.5px;">🔔 Günlük Bildirimler</div>
+                <div style="font-weight:700; font-size:13.5px;">Günlük Bildirimler</div>
                 <div class="card-sub">Kapatıldığında veritabanı güncellenir ve cihazda zamanlanmış bildirimler anında iptal edilir</div>
               </div>
               <label class="toggle-switch" aria-label="Günlük Bildirimler">
@@ -1295,22 +1295,22 @@
             </div>
             <div class="toggle-row" id="ai-notif-time-row">
               <div>
-                <div style="font-weight:700; font-size:13.5px;">⏰ Günlük Bildirim Saati</div>
-                <div class="card-sub">Belirlenen saatte günün AI özet başlığı bildirim olarak düşer (tıklayınca AI kartı açılır)</div>
+                <div style="font-weight:700; font-size:13.5px;">Günlük Bildirim Saati</div>
+                <div class="card-sub">Belirlenen saatte günün özeti bildirim olarak düşer (tıklayınca ilgili kart açılır)</div>
               </div>
               <input type="time" id="inp-notif-time" class="time-input-compact mono" value="09:00" onchange="saveAiInsightPreferences()" />
             </div>
           </div>
           <div id="ai-notif-cap-hint" class="auth-hint-box" style="margin-top:12px;">Bildirim zamanlayıcısı kontrol ediliyor...</div>
           <div style="margin-top:10px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm" id="btn-test-ai-push" onclick="sendTestAiNotification()">🔔 Test Bildirimi Gönder</button>
+            <button type="button" class="btn btn-sm" id="btn-test-ai-push" onclick="sendTestAiNotification()">Test Bildirimi Gönder</button>
           </div>
         </div>
 
         <div class="card mt-18" id="scale-settings-card">
           <div class="card-header">
             <div>
-              <div class="card-title">⚖️ Tartı &amp; Garmin Senkronizasyonu (Honor Scale 2)</div>
+              <div class="card-title">Tartı &amp; Garmin Senkronizasyonu</div>
               <div class="card-sub">Ölçümler sunucuda otomatik senkron kuyruğuna alınır; arayüzde Garmin şifresi saklanmaz</div>
             </div>
             <span class="badge badge-info" id="scale-settings-badge">Hazır</span>
@@ -1318,7 +1318,7 @@
           <div class="toggle-list">
             <div class="toggle-row">
               <div>
-                <div style="font-weight:700; font-size:13.5px;">☁️ Garmin Connect'e Otomatik Aktar</div>
+                <div style="font-weight:700; font-size:13.5px;">Garmin Connect'e Otomatik Aktar</div>
                 <div class="card-sub">Açıkken senkron servisi bekleyen Honor Scale 2 ölçümlerini otomatik olarak Garmin Connect'e aktarır</div>
               </div>
               <label class="toggle-switch" aria-label="Garmin Connect Otomatik Aktar">
@@ -1328,7 +1328,7 @@
             </div>
             <div class="toggle-row">
               <div>
-                <div style="font-weight:700; font-size:13.5px;">⏰ Tartılma Hatırlatıcısı</div>
+                <div style="font-weight:700; font-size:13.5px;">Tartılma Hatırlatıcısı</div>
                 <div class="card-sub">Son seçilen gün aralığında ölçüm yapılmışsa o gün bildirim gönderilmez</div>
               </div>
               <label class="toggle-switch" aria-label="Tartılma Hatırlatıcısı">
@@ -1338,7 +1338,7 @@
             </div>
             <div class="toggle-row" id="scale-reminder-options">
               <div>
-                <div style="font-weight:700; font-size:13.5px;">📅 Hatırlatma Periyodu &amp; Saati</div>
+                <div style="font-weight:700; font-size:13.5px;">Hatırlatma Periyodu &amp; Saati</div>
                 <div class="card-sub">Kaç günde bir ve hangi saatte hatırlatma almak istediğinizi seçin</div>
               </div>
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -1355,14 +1355,14 @@
           <div id="scale-reminder-hint" class="auth-hint-box" style="margin-top:12px;">Hatırlatıcı zamanlayıcısı kontrol ediliyor...</div>
           <div id="scale-sync-status-box" class="auth-hint-box" style="margin-top:10px;">Aktarım durumu yükleniyor...</div>
           <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:12px;">
-            <button type="button" class="btn btn-sm" id="btn-retry-scale-sync" onclick="retryPendingScaleSync()">↻ Bekleyen Aktarımları Kontrol Et</button>
+            <button type="button" class="btn btn-sm" id="btn-retry-scale-sync" onclick="retryPendingScaleSync()">Bekleyen Aktarımları Kontrol Et</button>
           </div>
         </div>
 
         <div class="card mt-18" id="theme-settings-card">
           <div class="card-header">
             <div>
-              <div class="card-title">🎨 Dinamik Tema Motoru (Bayram, Özel Gün &amp; Canlı Hava)</div>
+              <div class="card-title">Dinamik Tema Motoru</div>
               <div class="card-sub">Dini ve resmi bayramlarda takvime göre, diğer günlerde bulunduğunuz konumun canlı hava durumuna ve gün ışığına göre otomatik uyum sağlar</div>
             </div>
             <span class="badge badge-ok" id="settings-theme-badge">Otomatik</span>
@@ -1370,20 +1370,20 @@
           <div id="theme-active-summary" class="auth-hint-box" style="margin-bottom:10px;">Tema motoru yükleniyor...</div>
           <div id="theme-upcoming-info" class="card-sub" style="margin-bottom:12px;"></div>
           <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
-            <button type="button" id="btn-theme-auto" class="btn btn-primary btn-sm" onclick="setAppThemeOverride('auto')">✨ Otomatik (Özel Gün + Canlı Hava)</button>
-            <button type="button" id="btn-theme-classic" class="btn btn-sm" onclick="setAppThemeOverride('classic')">⚡ Klasik Garmin Koyu</button>
-            <button type="button" id="btn-theme-calm" class="btn btn-sm" onclick="toggleCalmThemeMode()">✨ Sakin Mod: Efektler Açık</button>
+            <button type="button" id="btn-theme-auto" class="btn btn-primary btn-sm" onclick="setAppThemeOverride('auto')">Otomatik (Özel Gün + Hava)</button>
+            <button type="button" id="btn-theme-classic" class="btn btn-sm" onclick="setAppThemeOverride('classic')">Klasik Koyu</button>
+            <button type="button" id="btn-theme-calm" class="btn btn-sm" onclick="toggleCalmThemeMode()">Sakin Mod: Efektler Açık</button>
           </div>
-          <div class="card-sub" style="margin-bottom:6px; font-weight:700;">🇹🇷 Türkiye Özel Günleri (Canlı Önizleme)</div>
+          <div class="card-sub" style="margin-bottom:6px; font-weight:700;">Türkiye Özel Günleri</div>
           <div id="theme-preview-holidays" class="theme-chip-grid" style="margin-bottom:14px;"></div>
-          <div class="card-sub" style="margin-bottom:6px; font-weight:700;">🌤️ Hava Durumu Temaları (Canlı Önizleme)</div>
+          <div class="card-sub" style="margin-bottom:6px; font-weight:700;">Hava Durumu Temaları</div>
           <div id="theme-preview-weather" class="theme-chip-grid"></div>
         </div>
 
         <div class="card mt-18" id="garmin-integration-card">
           <div class="card-header">
             <div>
-              <div class="card-title">🔌 Kişisel Garmin API &amp; AI Koç Bağlantım</div>
+              <div class="card-title">Kişisel Garmin API Bağlantısı</div>
               <div class="card-sub">Her kullanıcı kendi Garmin API anahtarını bağlayarak verilerini ve otomatik bildirimlerini bağımsız yönetir</div>
             </div>
             <span class="badge badge-warn mono" id="settings-garmin-status-badge">Kurulum Bekliyor</span>
@@ -1394,7 +1394,7 @@
             <div class="field"><label for="inp-garmin-key">Garmin API Anahtarı</label><input id="inp-garmin-key" type="password" placeholder="GCDC_... (mevcut anahtarı korumak için boş bırakın)" /></div>
             <div class="field" style="grid-column:1 / -1;"><label for="inp-gemini-key">Kişisel Gemini AI Anahtarı (Opsiyonel)</label><input id="inp-gemini-key" type="password" placeholder="Boş bırakılırsa uygulamanın ortak yapay zeka koçu kullanılır" /></div>
             <div style="grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:10px; margin-top:4px;">
-              <button type="submit" id="btn-save-garmin" class="btn btn-primary">🔌 Bağlantıyı Test Et, Kaydet &amp; Veriyi Çek</button>
+              <button type="submit" id="btn-save-garmin" class="btn btn-primary">Bağlantıyı Test Et ve Kaydet</button>
             </div>
           </form>
         </div>
@@ -1402,7 +1402,7 @@
         <div class="card mt-18">
           <div class="card-header">
             <div>
-              <div class="card-title">🔐 Hesap &amp; Şifre Ayarları</div>
+              <div class="card-title">Hesap &amp; Şifre Ayarları</div>
               <div class="card-sub">Çoklu kullanıcı oturum yönetimi ve güvenli şifre güncelleme</div>
             </div>
             <span class="badge badge-info mono" id="settings-auth-badge">Aktif Oturum</span>
@@ -1413,8 +1413,8 @@
             <div class="field"><label for="inp-auth-new-pass">Yeni Şifre (En az 6 karakter)</label><input id="inp-auth-new-pass" type="password" minlength="6" autocomplete="new-password" placeholder="En az 6 karakter" /></div>
             <div class="field"><label for="inp-auth-confirm-pass">Yeni Şifre (Tekrar)</label><input id="inp-auth-confirm-pass" type="password" minlength="6" autocomplete="new-password" placeholder="Yeni şifreyi tekrar girin" /></div>
             <div style="grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:10px; margin-top:6px;">
-              <button type="submit" class="btn btn-primary">🔐 Bilgileri ve Şifreyi Güncelle</button>
-              <button type="button" class="btn" onclick="logoutApp()">🔒 Oturumu Kapat</button>
+              <button type="submit" class="btn btn-primary">Bilgileri ve Şifreyi Güncelle</button>
+              <button type="button" class="btn" onclick="logoutApp()">Oturumu Kapat</button>
             </div>
           </form>
         </div>

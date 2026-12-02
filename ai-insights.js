@@ -110,8 +110,8 @@
       }
       if (hintEl) {
         hintEl.textContent = enabled
-          ? `🔥 Firebase Push aktif: Her gün ${moduleState.prefs.notification_time} saatinde taze Günlük AI Özeti (Faydalı / Geliştirilmeli butonlu) cihazınıza iletilir.`
-          : "🔕 Günlük AI bildirimleri kapalı.";
+          ? `Firebase Push aktif: Her gün ${moduleState.prefs.notification_time} saatinde günlük özet (Faydalı / Geliştir butonlu) cihazınıza iletilir.`
+          : "Günlük özet bildirimleri kapalı.";
       }
       return;
     }
@@ -119,8 +119,8 @@
     if (!localNotifs) {
       if (hintEl) {
         hintEl.textContent = enabled
-          ? `🌐 Web sürümündesiniz: ${moduleState.prefs.notification_time} saati uygulama içi bildirim zamanlayıcısına kaydedildi. Android APK'da Firebase Push aktif olur.`
-          : "🔕 Günlük AI bildirimleri kapalı.";
+          ? `Web sürümündesiniz: ${moduleState.prefs.notification_time} saati uygulama içi bildirim zamanlayıcısına kaydedildi. Android APK'da Firebase Push aktif olur.`
+          : "Günlük özet bildirimleri kapalı.";
       }
       return;
     }
@@ -131,7 +131,7 @@
 
       if (!enabled) {
         if (hintEl) {
-          hintEl.textContent = "🔕 Günlük bildirimler kapalı · Cihazdaki tüm zamanlı AI bildirimleri iptal edildi.";
+          hintEl.textContent = "Günlük bildirimler kapalı · Cihazdaki tüm zamanlı bildirimler iptal edildi.";
         }
         return;
       }
@@ -142,7 +142,7 @@
       }
       if (perm.display !== "granted") {
         if (hintEl) {
-          hintEl.textContent = "⚠️ Android bildirim izni verilmedi. Cihaz ayarlarından bildirim iznini açın.";
+          hintEl.textContent = "Android bildirim izni verilmedi. Cihaz ayarlarından bildirim iznini açın.";
         }
         return;
       }
@@ -181,11 +181,11 @@
       });
 
       if (hintEl) {
-        hintEl.textContent = `📱 Android cihaz alarmı aktif: Her gün ${moduleState.prefs.notification_time} saatinde bildirim gönderilir.`;
+        hintEl.textContent = `Android cihaz alarmı aktif: Her gün ${moduleState.prefs.notification_time} saatinde bildirim gönderilir.`;
       }
     } catch (err) {
       if (hintEl) {
-        hintEl.textContent = `⚠️ Cihaz bildirimi ayarlanamadı: ${err?.message || err}`;
+        hintEl.textContent = `Cihaz bildirimi ayarlanamadı: ${err?.message || err}`;
       }
     }
   }
@@ -265,12 +265,12 @@
 
     if (moduleState.prefs.ai_insights_enabled === false) {
       if (catBadge) {
-        catBadge.textContent = "⏸️ Kapalı";
+        catBadge.textContent = "Kapalı";
         catBadge.className = "badge badge-warn";
       }
       if (dateBadge) dateBadge.textContent = "Pasif";
-      titleEl.textContent = "AI Günlük Analizleri Devre Dışı";
-      setText("Ayarlar sekmesindeki 'AI Günlük Analizleri' anahtarını açtığınızda uyku, toparlanma ve antrenman yükünüzün günlük yapay zeka özeti burada görünür.");
+      titleEl.textContent = "Günlük Analizler Devre Dışı";
+      setText("Ayarlar sekmesindeki 'Günlük Analizler' anahtarını açtığınızda uyku, toparlanma ve antrenman yükünüzün günlük özeti burada görünür.");
       if (tipEl) tipEl.classList.add("hidden");
       if (fbRow) fbRow.classList.add("hidden");
       return;
@@ -278,10 +278,10 @@
 
     if (moduleState.loading && !moduleState.insight) {
       if (catBadge) {
-        catBadge.textContent = "✨ Hazırlanıyor";
+        catBadge.textContent = "Hazırlanıyor";
         catBadge.className = "badge badge-info";
       }
-      titleEl.textContent = "Günlük AI Özeti hazırlanıyor...";
+      titleEl.textContent = "Günlük özet hazırlanıyor...";
       setText("Bugünkü biyometrik verileriniz ve son 14 günlük trendiniz analiz ediliyor.");
       if (tipEl) tipEl.classList.add("hidden");
       if (fbRow) fbRow.classList.add("hidden");
@@ -291,12 +291,12 @@
     const ins = moduleState.insight;
     if (!ins) {
       if (catBadge) {
-        catBadge.textContent = "📡 Veri Bekleniyor";
+        catBadge.textContent = "Veri Bekleniyor";
         catBadge.className = "badge badge-info";
       }
       if (dateBadge) dateBadge.textContent = "--";
       titleEl.textContent = "Henüz Garmin Verisi Bulunmuyor";
-      setText("Garmin API bağlantınızı yapıp ilk verinizi senkronize ettiğinizde günlük Active Intelligence özeti otomatik olarak oluşturulacaktır.");
+      setText("Garmin API bağlantınızı yapıp ilk verinizi senkronize ettiğinizde günlük özet otomatik olarak oluşturulacaktır.");
       if (tipEl) tipEl.classList.add("hidden");
       if (fbRow) fbRow.classList.add("hidden");
       return;
@@ -304,19 +304,19 @@
 
     const meta = CAT_LABELS[ins.category] || CAT_LABELS.genel;
     if (catBadge) {
-      catBadge.textContent = `${meta.icon} ${meta.text}`;
+      catBadge.textContent = meta.text;
       catBadge.className = `badge ${meta.cls}`;
     }
     if (dateBadge) {
       const m = String(ins.date || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
       dateBadge.textContent = m ? `${m[3]}.${m[2]}.${m[1]}` : (ins.date || "--.--.----");
     }
-    titleEl.textContent = ins.title || "Günlük AI Özeti";
+    titleEl.textContent = ins.title || "Günlük Özet";
     setText(ins.summary || "--");
 
     if (tipEl) {
       tipEl.classList.remove("hidden");
-      tipEl.innerHTML = `<strong>💡 Günün Önerisi:</strong> ${esc(ins.action_tip || "--")}`;
+      tipEl.innerHTML = `<strong>Günün Önerisi:</strong> ${esc(ins.action_tip || "--")}`;
     }
 
     const alreadyVoted = ins.feedback === 1 || ins.feedback === -1;
