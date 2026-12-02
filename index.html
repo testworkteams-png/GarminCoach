@@ -706,8 +706,8 @@
                 <div class="card-sub">İncelemek istediğiniz seansa dokunun</div>
               </div>
               <div class="workouts-head-actions">
-                <button type="button" class="btn btn-cyan btn-xs" onclick="openWorkoutModal()">+ Ekle</button>
-                <button type="button" class="btn btn-primary btn-xs" onclick="triggerEngine('sonAntrenmaniManuelAnalizEt')">⚡ Analiz</button>
+                <button type="button" class="btn btn-xs" onclick="openWorkoutModal()"><svg class="wk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Ekle</span></button>
+                <button type="button" class="btn btn-primary btn-xs" onclick="triggerEngine('sonAntrenmaniManuelAnalizEt')"><svg class="wk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>Analiz</span></button>
               </div>
             </div>
             <div id="activity-mix-wrap" class="activity-mix-wrap hidden"></div>
@@ -721,7 +721,7 @@
             <div class="card">
               <div class="card-header">
                 <div>
-                  <div class="card-title">🔄 Kochler 3'lü Rotasyon & 48s Kas Toparlanma</div>
+                  <div class="card-title">Kochler 3'lü Rotasyon &amp; 48s Toparlanma</div>
                   <div class="card-sub">Kas soğuma yüzdesine göre sıradaki önerilen kuvvet bloğu</div>
                 </div>
                 <span class="badge badge-ok" id="kochler-next-badge">Hazır</span>
@@ -732,8 +732,8 @@
             <div class="card">
               <div class="card-header">
                 <div>
-                  <div class="card-title">🏆 Hareket PR & İlerleyici Yüklenme (Progressive Overload)</div>
-                  <div class="card-sub">Garmin /exerciseSets geçmişine göre rekorlar ve sıradaki hedef</div>
+                  <div class="card-title">Hareket PR &amp; İlerleyici Yüklenme</div>
+                  <div class="card-sub">Kayıtlı set geçmişine göre rekorlar ve sıradaki hedef</div>
                 </div>
               </div>
               <div class="table-wrap" id="pr-overload-table"></div>
@@ -743,14 +743,14 @@
 
         <div id="workouts-detail-view" class="hidden">
           <div class="workout-detail-topbar" style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm" onclick="closeWorkoutDetail()">← Antrenman Geçmişine Dön</button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="triggerEngine('sonAntrenmaniManuelAnalizEt', { activity_id: state.selectedActivityId })">⚡ Bu Seansı Analiz Et</button>
+            <button type="button" class="btn btn-sm" onclick="closeWorkoutDetail()"><svg class="wk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg><span>Antrenman Geçmişi</span></button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="triggerEngine('sonAntrenmaniManuelAnalizEt', { activity_id: state.selectedActivityId })"><svg class="wk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>Seansı Analiz Et</span></button>
           </div>
 
           <div class="card">
             <div class="card-header">
               <div>
-                <div class="card-title" id="selected-act-title">Antrenman Özeti & Delta Kıyaslama</div>
+                <div class="card-title" id="selected-act-title">Antrenman Özeti &amp; Delta Kıyaslama</div>
                 <div class="card-sub" id="selected-act-sub">Seans seçin</div>
               </div>
             </div>
@@ -761,7 +761,7 @@
         <div class="card mt-18">
           <div class="card-header">
             <div>
-              <div class="card-title">💧 Antrenman Sonrası Sıvı İhtiyacı</div>
+              <div class="card-title" style="display:inline-flex; align-items:center; gap:7px;"><svg class="wk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg><span>Antrenman Sonrası Sıvı İhtiyacı</span></div>
               <div class="card-sub">Antrenman sonrası önerilen su miktarı</div>
             </div>
             <span class="badge badge-info mono" id="rehydration-daily-badge">~-- ml</span>
@@ -773,8 +773,8 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <div class="card-title">Çift Yönlü Anatomik Kas Haritası (Ön & Arka)</div>
-                <div class="card-sub">Göğüs, Omuz, Sırt, Ön Kol, Core & Bacak yük yoğunluğu</div>
+                <div class="card-title">Anatomik Kas Yükü (Ön &amp; Arka)</div>
+                <div class="card-sub">Göğüs, Omuz, Sırt, Ön Kol, Core &amp; Bacak yük yoğunluğu</div>
               </div>
               <span class="badge badge-info" id="selected-muscle-badge">Kas seçin</span>
             </div>
@@ -784,18 +784,20 @@
           <div class="card">
             <div class="card-header map-toolbar">
               <div>
-                <div class="card-title">GPS Rota Haritası & Z1–Z5 Kalp Hızı Bölgeleri</div>
-                <div class="card-sub">Nabız renk gradyanı + Dark Sokak / Topo 3D / Uydu katman</div>
+                <div class="card-title">GPS Rota Haritası &amp; Z1–Z5 Kalp Hızı Bölgeleri</div>
+                <div class="card-sub">Nabız bölgesi renklendirmesi · Sokak / Topo / Uydu</div>
               </div>
-              <button type="button" class="btn btn-sm" id="btn-map-layer" onclick="toggleMapLayer()">🗻 Topo 3D Görünüm</button>
+              <button type="button" class="btn btn-sm" id="btn-map-layer" onclick="toggleMapLayer()">Topo 3D</button>
             </div>
             <div id="activity-map"></div>
             <div class="hr-legend-strip" id="map-hr-legend">
               <span><i class="hr-dot" style="background:#38bdf8;"></i>Z1 (&lt;115 atım/dk)</span>
-              <span><i class="hr-dot" style="background:#00e5a3;"></i>Z2 (115–134)</span>
+              <span><i class="hr-dot" style="background:#10b981;"></i>Z2 (115–134)</span>
               <span><i class="hr-dot" style="background:#f59e0b;"></i>Z3 (135–151)</span>
               <span><i class="hr-dot" style="background:#ef4444;"></i>Z4+ (&ge;152)</span>
-              <span>🟢 Başlangıç · 🏁 Bitiş · 🔥 Tepe Nabız</span>
+              <span><i class="hr-dot" style="background:#10b981;"></i>Başlangıç</span>
+              <span><i class="hr-dot" style="background:#f8fafc;"></i>Bitiş</span>
+              <span><i class="hr-dot" style="background:#ef4444;"></i>Tepe Nabız</span>
             </div>
             <div id="hr-zones-bars" class="mt-16"></div>
           </div>
@@ -804,7 +806,7 @@
         <div class="grid-2 mt-18">
           <div class="card">
             <div class="card-header">
-              <div class="card-title">Aktivite İçi Nabız & Kadans Zaman Serisi (/details)</div>
+              <div class="card-title">Nabız &amp; Kadans Zaman Serisi</div>
             </div>
             <div class="chart-wrap">
               <canvas id="activitySeriesChart"></canvas>
@@ -814,8 +816,8 @@
           <div class="card" id="elev-profile-card">
             <div class="card-header">
               <div>
-                <div class="card-title">⛰️ Yükseklik (Rakım) & Nabız Kesit Profili</div>
-                <div class="card-sub">Garmin /details direkt rakım (m) + nabız tepkisi</div>
+                <div class="card-title">Yükseklik &amp; Nabız Profili</div>
+                <div class="card-sub">Rakım değişimi (m) ve nabız tepkisi</div>
               </div>
               <span class="badge badge-info mono" id="elev-gain-badge">-- m Tırmanış</span>
             </div>
@@ -829,7 +831,7 @@
         <div class="card mt-18" id="strength-sets-card">
           <div class="card-header">
             <div>
-              <div class="card-title">Kuvvet Setleri & Hacim Dökümü (/exerciseSets)</div>
+              <div class="card-title">Kuvvet Setleri &amp; Hacim Dökümü</div>
               <div class="card-sub">6–10 kg dambıl set / tekrar / toplam tonaj</div>
             </div>
           </div>

@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v78` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v79` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v78"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v79"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -91,6 +91,9 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v79` (Antrenman & Kas `#tab-workouts` Mat Enstrüman & Kategori Nokta Sistemi):**
+  - `#tab-workouts` (Liste + Detay) içindeki emojiler ve API uç adı sızdıran teknik alt etiketler (`/details`, `/exerciseSets`) kaldırılıp satır içi SVG ikonlar ile sadeleştirildi.
+  - `#activity-filter-chips`, `#activity-mix-wrap` ve `#activity-list` satırları arasında renk noktalı (`.act-type-dot`) tek görsel dil kuruldu; neon `#00e5a3` vurguları sakin `#10b981` tonuna, `.coach-block` ve `.mini-box` blokları mat kenarlıklı yüzeylere geçirildi (aydınlık `weather_sunny` teması dahil).
 - **`v78` (`unslop` + `emilkowalski/skills` Kurulumu, Ortak Kabuk & Global Yüzey + Hareket Yenilemesi):**
   - Çalışma alanına `.agents/skills/` altına ücretsiz açık kaynak `emilkowalski/skills` (`emil-design-eng`, `animate`, `apple-design` vb.) ve `heydamir/unslop` (`unslop`) kuruldu.
   - Arka plandaki çift radial neon parlama (`--bg-glow-1/2`) ve global `.card` cam efekti (`backdrop-filter: blur`) kaldırılarak mat yüzey sistemine (`#090c14` / `#111726`, aydınlık temada `#f3f5f8` / `#ffffff`) geçildi.

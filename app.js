@@ -4153,17 +4153,17 @@ window.selectMuscle = function (name, val) {
   document.getElementById("selected-muscle-badge").textContent = `${name}: %${val} Yük`;
 };
 
-const ACTIVITY_FALLBACK_COLORS = ["#38bdf8", "#00e5a3", "#f59e0b", "#a78bfa", "#f43f5e", "#06b6d4"];
+const ACTIVITY_FALLBACK_COLORS = ["#38bdf8", "#10b981", "#f59e0b", "#818cf8", "#f43f5e", "#06b6d4"];
 
 const ACTIVITY_TYPE_META = {
-  strength_training: { icon: "🏋️", label: "Kuvvet", color: "#00e5a3" },
+  strength_training: { icon: "🏋️", label: "Kuvvet", color: "#10b981" },
   walking: { icon: "🚶", label: "Yürüyüş", color: "#38bdf8" },
   running: { icon: "🏃", label: "Koşu", color: "#22c55e" },
   indoor_rowing: { icon: "🚣", label: "Kürek", color: "#f59e0b" },
   rowing: { icon: "🚣", label: "Kürek", color: "#f59e0b" },
-  meditation: { icon: "🧘", label: "Meditasyon", color: "#a78bfa" },
-  breathwork: { icon: "🧘", label: "Nefes", color: "#a78bfa" },
-  yoga: { icon: "🧘", label: "Yoga", color: "#a78bfa" },
+  meditation: { icon: "🧘", label: "Meditasyon", color: "#818cf8" },
+  breathwork: { icon: "🧘", label: "Nefes", color: "#818cf8" },
+  yoga: { icon: "🧘", label: "Yoga", color: "#818cf8" },
   cycling: { icon: "🚴", label: "Bisiklet", color: "#f43f5e" },
   indoor_cycling: { icon: "🚴", label: "Bisiklet", color: "#f43f5e" },
   swimming: { icon: "🏊", label: "Yüzme", color: "#06b6d4" },
@@ -4220,11 +4220,11 @@ function renderActivityFilterChips() {
   }
   const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   const chips = [
-    `<button type="button" class="chip ${state.activityFilter === "ALL" ? "active" : ""}" data-filter="ALL" onclick="filterActivities(this.dataset.filter, this)">Tümü (${state.activities.length})</button>`,
+    `<button type="button" class="chip ${state.activityFilter === "ALL" ? "active" : ""}" data-filter="ALL" onclick="filterActivities(this.dataset.filter, this)"><span>Tümü</span> <span class="chip-count mono">${state.activities.length}</span></button>`,
     ...sorted.map(([key, cnt]) => {
       const meta = getActivityTypeMeta(key);
       const active = state.activityFilter === key ? "active" : "";
-      return `<button type="button" class="chip ${active}" data-filter="${escapeHtml(key)}" onclick="filterActivities(this.dataset.filter, this)">${meta.icon} ${escapeHtml(meta.label)} (${cnt})</button>`;
+      return `<button type="button" class="chip ${active}" data-filter="${escapeHtml(key)}" onclick="filterActivities(this.dataset.filter, this)"><span class="act-type-dot" style="background:${meta.color};"></span><span>${escapeHtml(meta.label)}</span> <span class="chip-count mono">${cnt}</span></button>`;
     })
   ];
   wrap.innerHTML = chips.join("");
@@ -4353,11 +4353,10 @@ function renderWorkouts() {
       const selected = a.activity_id === state.selectedActivityId;
       const meta = getActivityTypeMeta(a.activity_type);
       const km = a.distance_meters && Number(a.distance_meters) > 0 ? `${(Number(a.distance_meters) / 1000).toFixed(2)} km` : meta.label;
-      const icon = meta.icon;
       return `
       <div class="activity-item ${selected ? "selected" : ""}" onclick="selectActivity(${a.activity_id})">
         <div>
-          <div style="font-weight:700; font-size:13.5px;">${icon} ${escapeHtml(a.activity_name)}</div>
+          <div class="act-row-title"><span class="act-type-dot" style="background:${meta.color};"></span><span>${escapeHtml(a.activity_name)}</span></div>
           <div class="card-sub">${escapeHtml(fmtIstanbulDateTime(a.start_time_local))} · ${escapeHtml(a.location_name || fallbackCity)}</div>
         </div>
         <div style="text-align:right;">
@@ -4385,12 +4384,12 @@ function renderWorkouts() {
 
   const ai = act.ai_post_workout_analysis || {};
   const cmp = act.session_comparison || {};
-  const bbInfo = cmp.bb_impact != null ? ` · 🔋 Enerji Etkisi: ${cmp.bb_impact}` : "";
+  const bbInfo = cmp.bb_impact != null ? ` · Enerji Etkisi: ${cmp.bb_impact}` : "";
   document.getElementById("selected-act-ai").innerHTML = `
     <div class="coach-block"><h4>Seans Değerlendirmesi</h4><p>${escapeHtml(ai.summary || "--")}${escapeHtml(bbInfo)}</p></div>
-    <div class="coach-block" style="border-left-color:var(--cyan);"><h4>Geçmiş Seans Kıyaslaması &amp; Öne Çıkan</h4><p>${escapeHtml(cmp.verdict || ai.highlight || "--")}</p></div>
-    ${ai.recovery_plan ? `<div class="coach-block" style="border-left-color:var(--emerald);"><h4>Toparlanma Planı</h4><p>${escapeHtml(ai.recovery_plan)}</p></div>` : ""}
-    <div class="coach-block" style="border-left-color:var(--purple);"><h4>Sonraki Adım</h4><p>${escapeHtml(ai.next_step || "--")}</p></div>
+    <div class="coach-block"><h4>Geçmiş Seans Kıyaslaması &amp; Öne Çıkan</h4><p>${escapeHtml(cmp.verdict || ai.highlight || "--")}</p></div>
+    ${ai.recovery_plan ? `<div class="coach-block"><h4>Toparlanma Planı</h4><p>${escapeHtml(ai.recovery_plan)}</p></div>` : ""}
+    <div class="coach-block"><h4>Sonraki Adım</h4><p>${escapeHtml(ai.next_step || "--")}</p></div>
   `;
 
   // Dual Anatomy Muscle Heatmap
@@ -4406,7 +4405,7 @@ function renderWorkouts() {
                 ([m, val]) => `
             <div>
               <div class="bar-row-head"><span>${escapeHtml(m)}</span><strong class="mono">%${val}</strong></div>
-              <div class="bar-track"><div class="bar-fill" style="width:${val}%; background:${val >= 85 ? "#ef4444" : val >= 60 ? "#f59e0b" : "#00e5a3"}"></div></div>
+              <div class="bar-track"><div class="bar-fill" style="width:${val}%; background:${val >= 85 ? "#ef4444" : val >= 60 ? "#f59e0b" : "#10b981"}"></div></div>
             </div>`
               )
               .join("")
@@ -4778,13 +4777,13 @@ function renderKochlerRotationAndPRs() {
       ${rotData
         .map(
           (r) => `
-        <div class="mini-box" style="border-color:${r.id === bestRot.id ? "rgba(0,229,163,0.45)" : "var(--border)"};">
+        <div class="mini-box" style="border-color:${r.id === bestRot.id ? "rgba(16,185,129,0.45)" : "var(--border)"};">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
             <strong style="font-size:12px;">${escapeHtml(r.title)}</strong>
             <span class="badge ${r.minRec >= 85 ? "badge-ok" : "badge-warn"} mono">%${r.avgRec}</span>
           </div>
           <div class="card-sub" style="margin:4px 0 8px;">${escapeHtml(r.note)}</div>
-          <div class="badge ${r.id === bestRot.id ? "badge-ok" : "badge-info"}" style="width:100%; text-align:center;">${r.id === bestRot.id ? "✓ Sıradaki Önerilen" : "Toparlanıyor"}</div>
+          <div class="badge ${r.id === bestRot.id ? "badge-ok" : "badge-info"}" style="width:100%; text-align:center;">${r.id === bestRot.id ? "Sıradaki Önerilen" : "Toparlanıyor"}</div>
         </div>`
         )
         .join("")}
@@ -4793,7 +4792,7 @@ function renderKochlerRotationAndPRs() {
       ${muscles6
         .map((m) => {
           const rec = recoveryMap[m];
-          const col = rec.pct >= 90 ? "#00e5a3" : rec.pct >= 65 ? "#f59e0b" : "#ef4444";
+          const col = rec.pct >= 90 ? "#10b981" : rec.pct >= 65 ? "#f59e0b" : "#ef4444";
           return `
           <div class="mini-box" style="padding:7px 9px;">
             <div class="bar-row-head" style="font-size:11px;"><span>${escapeHtml(m)}</span><strong class="mono" style="color:${col};">%${rec.pct}</strong></div>
@@ -4865,20 +4864,20 @@ function applyMapTileLayer() {
           url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
           attr: "&copy; Esri Topographic",
           className: "",
-          nextBtn: "🛰️ Uydu Görünümü",
+          nextBtn: "Uydu",
         }
       : mode === "sat"
       ? {
           url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
           attr: "&copy; Esri World Imagery",
           className: "",
-          nextBtn: "🌑 Dark Görünüm",
+          nextBtn: "Koyu Harita",
         }
       : {
           url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
           attr: "&copy; Esri · OpenStreetMap",
           className: "map-tiles-dark",
-          nextBtn: "🗻 Topo 3D Görünüm",
+          nextBtn: "Topo 3D",
         };
   state.tileLayer = L.tileLayer(cfg.url, {
     attribution: cfg.attr,
