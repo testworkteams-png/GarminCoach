@@ -437,15 +437,17 @@ function renderTopbar() {
     }
   }
   const shortDate = (d) => fmtDateDmy(d).slice(0, 5);
+  const dateEl = document.getElementById("pill-date");
   if (latest) {
-    document.getElementById("pill-date").textContent = shortDate(latest.log_date);
+    if (dateEl) dateEl.textContent = shortDate(latest.log_date);
     document.getElementById("side-readiness-chip").textContent = `${latest.readiness_score ?? "--"}/100`;
   } else {
-    document.getElementById("pill-date").textContent = shortDate(new Date());
+    if (dateEl) dateEl.textContent = shortDate(new Date());
     document.getElementById("side-readiness-chip").textContent = "--/100";
   }
 
   const weatherPill = document.getElementById("pill-weather");
+  const sepWeather = document.getElementById("ribbon-sep-weather");
   const w = latest?.evening_weather || null;
   if (weatherPill) {
     const nowHr = getIstanbulHour();
@@ -458,11 +460,13 @@ function renderTopbar() {
     if (w && effTemp != null) {
       const tempVal = Math.round(Number(effTemp));
       const feelsVal = effFeels != null ? Math.round(Number(effFeels)) : null;
-      weatherPill.textContent = feelsVal != null ? `${tempVal}°C · Hiss. ${feelsVal}°C` : `${tempVal}°C`;
+      weatherPill.textContent = feelsVal != null ? `${tempVal}°C (Hiss. ${feelsVal}°C)` : `${tempVal}°C`;
       weatherPill.title = `${w.city || s?.active_city || ""} · Gerçek ${tempVal}°C · Hissedilen ${feelsVal ?? tempVal}°C · Yağış %${effProb}`;
       weatherPill.classList.remove("hidden");
+      sepWeather?.classList.remove("hidden");
     } else {
       weatherPill.classList.add("hidden");
+      sepWeather?.classList.add("hidden");
     }
   }
 }

@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v82` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v83` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v82"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v83"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -91,6 +91,9 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v83` (Üst Başlık `.telemetry-ribbon` Sadeleştirmesi):**
+  - 3 satırlık 9 kutulu üst başlık 2 satırlık çerçevesiz yapıya indirildi (~70px dikey alan kazancı): `Fenix 9 · Site, Ümraniye · 7°C (Hiss. 2°C)` tek satırda nokta ayırıcılı (`.ribbon-meta-line`) gösterilir, çelişen ikinci hava/tema kutusu (`Yağmurlu · 6°C`) ve gereksiz canlı saat kutusu kaldırıldı (`pill-date`, `pill-clock`, `pill-theme` DOM bağlamları gizli olarak korundu).
+  - Sağ üst aksiyonlarda `↻` butonundaki parlak beyaz dolgu kaldırılarak tüm ikonlar sakin eşit ağırlığa getirildi; `⚠️ 1` ikaz butonundaki iç rozet çerçevesi kaldırıldı ve Çıkış butonu mobilden (`hide-sm`) kaldırılarak yanlışlıkla çıkış engellendi.
 - **`v82` (Bütünsel Tasarımcı Taraması — Font, Grafit Renk Rampası, Grafik & Kadran Kalibrasyonu, Modal/Sheet Temizliği):**
   - **Tipografi (`index.html`, `styles.css`):** Google Fonts `Plus Jakarta Sans` + `JetBrains Mono` yerine İsviçre spor-tıp enstrümanı karakteri için `IBM Plex Sans` + `IBM Plex Mono` (`400/500/600`) yüklendi; tüm `font-weight: 800` bağırışları `600` seviyesine, tüm `text-transform: uppercase` etiketleri cümle düzenine indirildi (`app.js` dahil).
   - **Grafit-Mürekkep Nötr Rampa & Neon Temizliği (`styles.css`, `app.js`, `theme-engine.js`):** Lacivertimsi arka plan `#0b0d11` / `#12151c` mat grafit tonuna, tüm kalan `#00e5a3` / `rgba(0, 229, 163, ...)` vurguları sakin `#34c78a` (`--emerald`) / `#56a8f5` (`--cyan`) tonlarına çekildi. Birincil CTA butonları (`.btn-primary`, `.auth-submit`) koyu temada `#eef0f5` / `#0b0d11` ve `weather_sunny` aydınlık temada `#0f172a` / `#ffffff` oldu; `#app-boot-splash` ve `#auth-gate-overlay` üzerindeki radyal parlama/gradyanlar kaldırıldı.
