@@ -7,12 +7,12 @@
 
   const CAT_TABS = [
     { key: "all", label: "Tümü" },
-    { key: "abnormal", label: "⚠️ Sınır Dışı" },
-    { key: "multi", label: "📈 Trend (2+)" },
-    { key: "vitamin", label: "💊 Vitamin & Demir" },
-    { key: "lipid", label: "🫀 Kolesterol & Şeker" },
-    { key: "organ", label: "🧪 Organ & Tiroid" },
-    { key: "hemogram", label: "🩸 Kan Sayımı" },
+    { key: "abnormal", label: "Sınır Dışı" },
+    { key: "multi", label: "Trend (2+)" },
+    { key: "vitamin", label: "Vitamin & Demir" },
+    { key: "lipid", label: "Kolesterol & Şeker" },
+    { key: "organ", label: "Organ & Tiroid" },
+    { key: "hemogram", label: "Kan Sayımı" },
   ];
 
   const PRIORITY_BONUS = {
@@ -519,11 +519,11 @@
       return;
     }
     if (st.aiLoading && st.aiLoadingTarget === scopeKey) {
-      textEl.textContent = "⏳ Yapay zeka tahlilleri yorumluyor (yaklaşık 2–3 sn)...";
+      textEl.textContent = "Tahliller yorumlanıyor (yaklaşık 2–3 sn)...";
       return;
     }
     if (st.aiError) {
-      textEl.textContent = `⚠️ ${st.aiError} (Sağ üstten ↻ ile tekrar deneyebilirsin)`;
+      textEl.textContent = `${st.aiError} (Sağ üstten yenile ile tekrar deneyebilirsin)`;
       return;
     }
     textEl.textContent = "Yorum hazırlanıyor...";
@@ -982,7 +982,7 @@
     if (l) l.value = st.draft.lab_name || "";
     const badge = document.getElementById("lab-modal-source");
     if (badge) {
-      badge.textContent = st.draft.source === "ai" ? "🤖 AI · Standart Format" : "✏️ Manuel";
+      badge.textContent = st.draft.source === "ai" ? "Otomatik Okuma" : "Manuel";
       badge.className = `badge ${st.draft.source === "ai" ? "badge-info" : "badge-ok"}`;
     }
   }

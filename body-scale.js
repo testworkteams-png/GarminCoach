@@ -506,7 +506,7 @@
         badgeEl.className = "badge badge-info";
         badgeEl.textContent = "Kayıt Yok";
       }
-      gridEl.innerHTML = `<p class="card-sub" style="grid-column:1/-1;">Henüz vücut ölçümü kaydı yok. <strong>📷 Tara</strong> veya <strong>✏️ Ekle</strong> ile Honor Scale 2 verisini ekleyebilirsin.</p>`;
+      gridEl.innerHTML = `<p class="card-sub" style="grid-column:1/-1;">Henüz vücut ölçümü kaydı yok. <strong>Tara</strong> veya <strong>Ekle</strong> ile Honor Scale 2 verisini ekleyebilirsin.</p>`;
       return;
     }
 
@@ -518,7 +518,7 @@
     }
 
     if (metaEl) {
-      metaEl.textContent = `${fmtDateShort(latest.measured_at)} · ${latest.source === "screenshot_ai" ? "📷 AI Tarama" : "✏️ Manuel"}`;
+      metaEl.textContent = `${fmtDateShort(latest.measured_at)} · ${latest.source === "screenshot_ai" ? "Görsel Tarama" : "Manuel"}`;
     }
 
     if (badgeEl) {
@@ -997,7 +997,7 @@
           <div class="body-history-main">
             <div class="body-history-top">
               <span class="mono body-history-date">${esc(fmtDateShort(r.measured_at))}</span>
-              <span class="body-source-tag">${r.source === "screenshot_ai" ? "📷 AI Görsel" : "✏️ Manuel"}</span>
+              <span class="body-source-tag">${r.source === "screenshot_ai" ? "Görsel" : "Manuel"}</span>
             </div>
             <div class="body-history-metrics">${metrics.join(" · ") || "--"}</div>
             ${
@@ -1008,7 +1008,7 @@
           </div>
           <div class="body-history-actions">
             ${statusBadge}
-            <button type="button" class="btn btn-sm body-del-btn" onclick="deleteBodyComposition('${esc(r.id)}')" title="Kaydı Sil">🗑</button>
+            <button type="button" class="btn btn-sm body-del-btn" onclick="deleteBodyComposition('${esc(r.id)}')" title="Kaydı Sil">Sil</button>
           </div>
         </div>`;
       })
@@ -1316,7 +1316,7 @@
     moduleState.modalSource = source === "screenshot_ai" ? "screenshot_ai" : "manual";
     const srcBadge = document.getElementById("scale-modal-source-badge");
     if (srcBadge) {
-      srcBadge.textContent = moduleState.modalSource === "screenshot_ai" ? "📷 AI Görsel Okuma" : "✏️ Manuel Giriş";
+      srcBadge.textContent = moduleState.modalSource === "screenshot_ai" ? "Görsel Okuma" : "Manuel Giriş";
       srcBadge.className = `badge ${moduleState.modalSource === "screenshot_ai" ? "badge-info" : "badge-ok"}`;
     }
 
@@ -1573,7 +1573,7 @@
     const ackBtn = document.getElementById("btn-body-ai-ack");
     if (!bodyEl) return;
 
-    if (titleEl) titleEl.textContent = analysis?.title || "✨ Vücut Kompozisyonu YZ Yorumu";
+    if (titleEl) titleEl.textContent = analysis?.title || "Vücut Kompozisyonu Yorumu";
 
     const metaParts = [];
     if (analysis?.height_cm) metaParts.push(`Tahmini Boy ~${analysis.height_cm} cm`);
@@ -1604,12 +1604,12 @@
 
     if (hintEl) {
       hintEl.textContent = fromHistory
-        ? "🔔 Bildirimler geçmişinden açıldı."
-        : "🔔 Bu yorum Bildirimler altına da kaydedilir.";
+        ? "Bildirimler geçmişinden açıldı."
+        : "Bu yorum Bildirimler altına da kaydedilir.";
     }
     if (ackBtn) {
       ackBtn.disabled = false;
-      ackBtn.textContent = fromHistory ? "Kapat" : "✓ Okudum · Bildirimlere Al";
+      ackBtn.textContent = fromHistory ? "Kapat" : "Okudum · Bildirimlere Al";
     }
   }
 
@@ -1684,12 +1684,12 @@
 
     if (!isAuto) {
       moduleState.activeAiNotificationId = null;
-      if (titleEl) titleEl.textContent = "✨ Vücut Kompozisyonu YZ Yorumu";
+      if (titleEl) titleEl.textContent = "Vücut Kompozisyonu Yorumu";
       if (metaEl) metaEl.textContent = "Boy, kilo ve son tartı verilerine göre analiz hazırlanıyor";
       if (bodyEl) {
-        bodyEl.innerHTML = `<div class="body-ai-loading">⏳ Boy, kilo ve vücut kompozisyonu verilerin yapay zeka ile yorumlanıyor...</div>`;
+        bodyEl.innerHTML = `<div class="body-ai-loading">Boy, kilo ve vücut kompozisyonu verilerin yorumlanıyor...</div>`;
       }
-      if (hintEl) hintEl.textContent = "🔔 Hazır olunca Bildirimler altına da kaydedilecek.";
+      if (hintEl) hintEl.textContent = "Hazır olunca Bildirimler altına da kaydedilecek.";
       if (ackBtn) {
         ackBtn.disabled = true;
         ackBtn.textContent = "Hazırlanıyor...";
@@ -1727,7 +1727,7 @@
       moduleState.activeAiNotificationId = null;
       if (!isAuto) {
         if (bodyEl) {
-          bodyEl.innerHTML = `<p class="card-sub" style="color:var(--red);">⚠️ ${esc(err.message)}</p>`;
+          bodyEl.innerHTML = `<p class="card-sub" style="color:var(--red);">${esc(err.message)}</p>`;
         }
         if (hintEl) hintEl.textContent = "Lütfen daha sonra tekrar deneyin.";
         if (ackBtn) {

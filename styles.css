@@ -7570,3 +7570,198 @@ html[data-theme="weather_sunny"] #tab-workouts .mini-box {
     transform: none;
   }
 }
+
+/* ============================================================================
+   VÜCUT (#tab-body) & SAĞLIK (#tab-health) YENİLEMESİ (v80 · unslop + emil-design-eng)
+   ============================================================================ */
+
+/* 1. İkonlar & Ortak Rozetler */
+.bh-ic {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  display: block;
+}
+
+#tab-body .card-title,
+#tab-health .card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+#tab-body .badge,
+#tab-health .badge {
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+/* 2. Mor AI Butonu & Gradyan Tahlil Kutusu Kaldırılır */
+.body-ai-trigger-btn {
+  background: rgba(148, 163, 184, 0.1);
+  border-color: rgba(148, 163, 184, 0.2);
+  color: var(--text-secondary);
+}
+
+.body-ai-trigger-btn:hover:not(:disabled) {
+  background: rgba(148, 163, 184, 0.18);
+  border-color: rgba(148, 163, 184, 0.32);
+  color: var(--text);
+}
+
+.body-ai-summary {
+  border-color: var(--border);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.lab-ai-box {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+/* 3. Vücut & Sağlık Kart İçi Yüzeyler + Dokunma Hissi */
+#tab-body .body-param-card,
+#tab-body .body-history-item {
+  background: rgba(255, 255, 255, 0.02);
+  border-color: rgba(148, 163, 184, 0.11);
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 120ms var(--ease-out);
+}
+
+#tab-body .body-param-card:hover,
+#tab-body .body-history-item:hover {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+#tab-body .body-param-card:active,
+#tab-body .body-history-item:active {
+  transform: scale(0.985);
+}
+
+#tab-health .lab-carousel-slide > .card {
+  background: var(--bg-card-solid);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+#tab-health .lab-carousel-tab {
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  background: transparent;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  color: var(--text-secondary);
+}
+
+#tab-health .lab-carousel-tab:hover {
+  background: rgba(148, 163, 184, 0.08);
+  color: var(--text);
+}
+
+#tab-health .lab-carousel-tab.active {
+  background: rgba(248, 250, 252, 0.11);
+  border-color: rgba(248, 250, 252, 0.26);
+  color: var(--text);
+}
+
+#tab-health .lab-carousel-dot.active {
+  background: var(--text);
+}
+
+#tab-health .lab-rep-pill,
+#tab-health .lab-cat-pill,
+#tab-health .lab-mini-filter {
+  border-radius: 8px;
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 120ms var(--ease-out);
+}
+
+#tab-health .lab-rep-pill:active,
+#tab-health .lab-cat-pill:active,
+#tab-health .lab-mini-filter:active {
+  transform: scale(0.97);
+}
+
+#tab-health .med-row,
+#tab-health .med-item {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(148, 163, 184, 0.11);
+  border-radius: 11px;
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+
+/* 4. Aydınlık Tema (weather_sunny) Tam Uyum */
+html[data-theme="weather_sunny"] .body-ai-trigger-btn {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+}
+
+html[data-theme="weather_sunny"] .body-ai-trigger-btn:hover:not(:disabled) {
+  background: #e2e8f0;
+  border-color: rgba(15, 23, 42, 0.24);
+}
+
+html[data-theme="weather_sunny"] .body-ai-summary,
+html[data-theme="weather_sunny"] .lab-ai-box {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.09);
+}
+
+html[data-theme="weather_sunny"] #tab-body .body-param-card,
+html[data-theme="weather_sunny"] #tab-body .body-history-item {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.09);
+}
+
+html[data-theme="weather_sunny"] #tab-body .body-param-card:hover,
+html[data-theme="weather_sunny"] #tab-body .body-history-item:hover {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.16);
+}
+
+html[data-theme="weather_sunny"] #tab-health .lab-carousel-tab {
+  background: transparent;
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #334155;
+}
+
+html[data-theme="weather_sunny"] #tab-health .lab-carousel-tab.active {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+
+html[data-theme="weather_sunny"] #tab-health .lab-carousel-dot.active {
+  background: #0f172a;
+}
+
+html[data-theme="weather_sunny"] #tab-health .med-row,
+html[data-theme="weather_sunny"] #tab-health .med-item {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.09);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #tab-body .body-param-card,
+  #tab-body .body-history-item,
+  #tab-health .lab-rep-pill,
+  #tab-health .lab-cat-pill,
+  #tab-health .lab-mini-filter,
+  #tab-health .med-row,
+  #tab-health .med-item {
+    transition: none;
+  }
+  #tab-body .body-param-card:active,
+  #tab-body .body-history-item:active,
+  #tab-health .lab-rep-pill:active,
+  #tab-health .lab-cat-pill:active,
+  #tab-health .lab-mini-filter:active {
+    transform: none;
+  }
+}

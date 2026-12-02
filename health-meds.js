@@ -160,7 +160,7 @@
     }
 
     if (!rows.length) {
-      listEl.innerHTML = `<div class="auth-hint-box">${isToday ? "Bugün için düzenli ilaç/takviye yok. 📷 Etiket Tara veya ＋ Elle Ekle ile ekle." : "Bu tarih için planlı doz yok."}</div>`;
+      listEl.innerHTML = `<div class="auth-hint-box">${isToday ? "Bugün için düzenli ilaç/takviye yok. Etiket Tara veya Elle Ekle ile ekle." : "Bu tarih için planlı doz yok."}</div>`;
     } else {
       const now = nowHHMM();
       listEl.innerHTML = rows
@@ -172,7 +172,7 @@
             <button type="button" class="med-check" ${isFuture ? "disabled title='Gelecek tarih işaretlenemez'" : ""} aria-label="${r.taken ? "Geri al" : "Aldım"}"
               onclick="toggleMedTaken('${r.med.id}','${esc(r.slot)}')">${r.taken ? "✓" : ""}</button>
             <div class="med-row-body">
-              <strong>${meta.icon} ${esc(r.med.name)}</strong>
+              <strong>${esc(r.med.name)}</strong>
               <span>${esc(r.med.dose || meta.label)}</span>
             </div>
             <span class="mono med-time">${esc(r.slot)}</span>
@@ -192,7 +192,7 @@
             <button type="button" class="med-check" ${isFuture ? "disabled" : ""} aria-label="${takenPrn ? "Geri al" : "Aldım"}"
               onclick="toggleMedTaken('${m.id}','PRN')">${takenPrn ? "✓" : ""}</button>
             <div class="med-row-body">
-              <strong>⚡ ${esc(m.name)}</strong>
+              <strong>${esc(m.name)}</strong>
               <span>${esc(m.dose || "Gerektiğinde")}</span>
             </div>
             <span class="badge badge-info" style="font-size:10px;">Gerektiğinde</span>
@@ -259,17 +259,17 @@
         const meta = KIND_META[m.kind] || KIND_META.supplement;
         const remOn = m.reminder_enabled !== false && !m.as_needed;
         const effEnd = m.end_date || calcEndDate(m.start_date, m.duration_days);
-        const slotTxt = m.as_needed ? "⚡ Gerektiğinde" : `🕒 ${slotsOf(m).map(esc).join(", ")}`;
-        const durChip = effEnd ? `<span class="med-meta-chip">📆 ${fmtDateTr(m.start_date || todayStr())}–${fmtDateTr(effEnd)}</span>` : "";
+        const slotTxt = m.as_needed ? "Gerektiğinde" : slotsOf(m).map(esc).join(", ");
+        const durChip = effEnd ? `<span class="med-meta-chip">${fmtDateTr(m.start_date || todayStr())}–${fmtDateTr(effEnd)}</span>` : "";
         const doseChip = m.dose ? `<span class="med-meta-chip">${esc(m.dose)}</span>` : "";
-        const purpChip = m.purpose ? `<span class="med-meta-chip">🎯 ${esc(m.purpose)}</span>` : "";
+        const purpChip = m.purpose ? `<span class="med-meta-chip">${esc(m.purpose)}</span>` : "";
         const remBtn = !m.as_needed
-          ? `<button type="button" class="btn btn-sm med-rem-btn ${remOn ? "on" : ""}" onclick="toggleMedReminder('${m.id}')" title="${remOn ? "Hatırlatıcıyı kapat" : "Hatırlatıcıyı aç"}">${remOn ? "🔔 Bildirim" : "🔕 Kapalı"}</button>`
+          ? `<button type="button" class="btn btn-sm med-rem-btn ${remOn ? "on" : ""}" onclick="toggleMedReminder('${m.id}')" title="${remOn ? "Hatırlatıcıyı kapat" : "Hatırlatıcıyı aç"}">${remOn ? "Bildirim Açık" : "Bildirim Kapalı"}</button>`
           : "";
         return `
         <div class="med-item ${m.active === false ? "inactive" : ""}">
           <div class="med-item-top">
-            <strong class="med-item-name">${meta.icon} ${esc(m.name)}</strong>
+            <strong class="med-item-name">${esc(m.name)}</strong>
             <span class="badge badge-info" style="white-space:nowrap; flex-shrink:0;">${esc(meta.label)}</span>
           </div>
           <div class="med-meta-chips">
@@ -282,12 +282,12 @@
           <div class="med-item-foot">
             <div class="med-foot-left">
               ${remBtn}
-              <button type="button" class="btn btn-sm" onclick="exportMedToCalendar('${m.id}')" title="Telefon Takvimine Ekle (.ics)">📅 Takvim</button>
+              <button type="button" class="btn btn-sm" onclick="exportMedToCalendar('${m.id}')" title="Telefon Takvimine Ekle (.ics)">Takvim</button>
             </div>
             <div class="med-foot-right">
-              <button type="button" class="btn btn-sm" onclick="toggleMedActive('${m.id}')" title="${m.active === false ? "Başlat" : "Durdur"}">${m.active === false ? "▶" : "⏸"}</button>
-              <button type="button" class="btn btn-sm" onclick="openMedModal('${m.id}')" title="Düzenle">✏️</button>
-              <button type="button" class="btn btn-sm" onclick="deleteMed('${m.id}')" title="Sil">🗑</button>
+              <button type="button" class="btn btn-sm" onclick="toggleMedActive('${m.id}')" title="${m.active === false ? "Başlat" : "Durdur"}">${m.active === false ? "Başlat" : "Duraklat"}</button>
+              <button type="button" class="btn btn-sm" onclick="openMedModal('${m.id}')" title="Düzenle">Düzenle</button>
+              <button type="button" class="btn btn-sm" onclick="deleteMed('${m.id}')" title="Sil">Sil</button>
             </div>
           </div>
         </div>`;
@@ -645,8 +645,8 @@
       .map((item, i) => `
       <div class="med-scan-card" data-i="${i}">
         <div class="med-scan-card-head">
-          <strong>${(KIND_META[item.kind] || KIND_META.medication).icon} İlaç #${i + 1}</strong>
-          <button type="button" class="btn btn-sm" onclick="removeMedScanRow(${i})">✕ Kaldır</button>
+          <strong>${esc((KIND_META[item.kind] || KIND_META.medication).label)} #${i + 1}</strong>
+          <button type="button" class="btn btn-sm" onclick="removeMedScanRow(${i})">Kaldır</button>
         </div>
         <div class="med-scan-grid">
           <div class="field" style="grid-column:1/-1;"><label>İlaç / Takviye Adı *</label><input class="ms-name" type="text" value="${esc(item.name)}" /></div>
@@ -664,8 +664,8 @@
           <div class="field"><label>Süre (Gün)</label><input class="ms-dur" type="number" min="1" max="365" value="${item.duration_days ?? ""}" placeholder="Sürekli" /></div>
           <div class="field" style="grid-column:1/-1;"><label>Talimat / Not</label><input class="ms-notes" type="text" value="${esc(item.notes || "")}" /></div>
           <div style="grid-column:1/-1; display:flex; gap:14px; flex-wrap:wrap;">
-            <label class="med-check-row"><input class="ms-prn" type="checkbox" ${item.as_needed ? "checked" : ""} /><span>⚡ Gerektiğinde</span></label>
-            <label class="med-check-row"><input class="ms-rem" type="checkbox" ${!item.as_needed && item.reminder_enabled !== false ? "checked" : ""} /><span>🔔 Hatırlatıcı</span></label>
+            <label class="med-check-row"><input class="ms-prn" type="checkbox" ${item.as_needed ? "checked" : ""} /><span>Gerektiğinde</span></label>
+            <label class="med-check-row"><input class="ms-rem" type="checkbox" ${!item.as_needed && item.reminder_enabled !== false ? "checked" : ""} /><span>Hatırlatıcı</span></label>
           </div>
         </div>
       </div>`)
