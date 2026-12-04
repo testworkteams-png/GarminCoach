@@ -469,6 +469,49 @@ function renderTopbar() {
       sepWeather?.classList.add("hidden");
     }
   }
+
+  const syncEl = document.getElementById("pill-sync-time");
+  const sepSync = document.getElementById("ribbon-sep-sync");
+  if (syncEl) {
+    const rawUpdated = latest?.updated_at;
+    const ms = rawUpdated ? Date.parse(rawUpdated) : NaN;
+    if (Number.isFinite(ms)) {
+      const diffMs = Date.now() - ms;
+      let stampText = "";
+      if (diffMs >= 0 && diffMs < 120000) {
+        stampText = "Az önce";
+      } else {
+        const dt = new Date(ms);
+        const hm = dt.toLocaleTimeString("tr-TR", {
+          timeZone: "Europe/Istanbul",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        });
+        const istDay = (d) =>
+          d.toLocaleDateString("en-CA", {
+            timeZone: "Europe/Istanbul",
+          });
+        if (istDay(dt) === istDay(new Date())) {
+          stampText = `Güncel ${hm}`;
+        } else {
+          const dm = dt.toLocaleDateString("tr-TR", {
+            timeZone: "Europe/Istanbul",
+            day: "2-digit",
+            month: "2-digit",
+          });
+          stampText = `${dm} ${hm}`;
+        }
+      }
+      syncEl.textContent = stampText;
+      syncEl.title = `Son Garmin senkronu: ${new Date(ms).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}`;
+      syncEl.classList.remove("hidden");
+      sepSync?.classList.remove("hidden");
+    } else {
+      syncEl.classList.add("hidden");
+      sepSync?.classList.add("hidden");
+    }
+  }
 }
 
 window.scrollToWeatherCard = function () {
@@ -612,6 +655,118 @@ const DASH_METRIC_ICONS = {
 function renderDashIcon(key) {
   const path = DASH_METRIC_ICONS[key] || DASH_METRIC_ICONS.hrv;
   return `<svg class="dash-row-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+}
+
+function triggerHapticTap(ms = 8) {
+  try {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(ms);
+    }
+  } catch (_) {}
+}
+
+function buildMiniSparklineSvg(values, color) {
+  const pts = (Array.isArray(values) ? values : [])
+    .map((v) => (v == null || v === "" ? NaN : Number(v)))
+    .filter((n) => Number.isFinite(n));
+  if (pts.length < 2) return "";
+  const w = 56;
+  const h = 20;
+  const padX = 2.5;
+  const padY = 3;
+  const min = Math.min(...pts);
+  const max = Math.max(...pts);
+  const span = max - min || 1;
+  const coords = pts.map((val, idx) => {
+    const x = padX + (idx / (pts.length - 1)) * (w - padX * 2);
+    const y = h - padY - ((val - min) / span) * (h - padY * 2);
+    return [Number(x.toFixed(1)), Number(y.toFixed(1))];
+  });
+  const poly = coords.map(([x, y]) => `${x},${y}`).join(" ");
+  const [lx, ly] = coords[coords.length - 1];
+  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" focusable="false"><polyline fill="none" stroke="${escapeHtml(color)}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" points="${poly}" /><circle cx="${lx}" cy="${ly}" r="2.2" fill="${escapeHtml(color)}" /></svg>`;
+}
+
+function renderReadinessHero(latest) {
+  const scoreEl = document.getElementById("hero-readiness-score");
+  const badgeEl = document.getElementById("hero-readiness-badge");
+  const verdictEl = document.getElementById("hero-readiness-verdict");
+  const chipsEl = document.getElementById("hero-readiness-chips");
+  const arcEl = document.getElementById("hero-readiness-arc");
+  if (!scoreEl || !badgeEl || !verdictEl || !arcEl) return;
+
+  const circumference = 2 * Math.PI * 36;
+  if (!latest) {
+    scoreEl.textContent = "--";
+    badgeEl.textContent = "Veri Bekleniyor";
+    badgeEl.className = "badge badge-info";
+    verdictEl.textContent = "Garmin saatiniz senkronlandığında günlük hazırlık puanınız ve koç öneriniz burada görünür.";
+    if (chipsEl) chipsEl.innerHTML = "";
+    arcEl.style.strokeDashoffset = circumference.toFixed(2);
+    arcEl.style.stroke = "#56a8f5";
+    return;
+  }
+
+  const score = Math.max(0, Math.min(100, Math.round(Number(latest.readiness_score ?? 0))));
+  const ringColor = score >= 80 ? "#34c78a" : score >= 60 ? "#56a8f5" : score >= 45 ? "#e5a238" : "#e55353";
+  const badgeMeta =
+    score >= 80
+      ? { text: "Yeşil Işık", cls: "badge-ok" }
+      : score >= 60
+        ? { text: "Kontrollü", cls: "badge-info" }
+        : score >= 45
+          ? { text: "Toparlanma", cls: "badge-warn" }
+          : { text: "Dinlenme", cls: "badge-crit" };
+
+  scoreEl.textContent = String(score);
+  badgeEl.textContent = badgeMeta.text;
+  badgeEl.className = `badge ${badgeMeta.cls}`;
+  arcEl.style.stroke = ringColor;
+  arcEl.style.strokeDashoffset = (circumference * (1 - score / 100)).toFixed(2);
+
+  const s = state.settings || {};
+  const te = latest.raw_payload?.telemetry_extra || {};
+  const flags = Array.isArray(latest.red_flags) ? latest.red_flags : [];
+  const hrvVal = latest.hrv_nightly_avg != null ? Number(latest.hrv_nightly_avg) : null;
+  const baseLow = Number(s.base_hrv_min ?? te.hrv_baseline?.balancedLow ?? 59);
+  const hrvRaw = String(latest.hrv_status || "").toUpperCase();
+  const hrvStatusMap = { BALANCED: "Dengeli", UNBALANCED: "Dengesiz", LOW: "Düşük", POOR: "Zayıf" };
+  const hrvStatus = hrvStatusMap[hrvRaw] || (hrvVal == null ? "" : hrvVal >= baseLow ? "Dengeli" : "Dengesiz");
+
+  let verdict = "";
+  if (flags.length > 0 && flags[0]?.message) {
+    const rawMsg = String(flags[0].message).replace(/\s+/g, " ").trim();
+    const shortMsg = rawMsg.length > 74 ? `${rawMsg.slice(0, 71).trim()}...` : rawMsg;
+    verdict = `${shortMsg} Bugün tempoyu kontrollü tut.`;
+  } else if (score >= 80) {
+    verdict = "Toparlanma ve sinir sistemi dengeli; planlı yüksek veya tempolu antrenman için hazırsın.";
+  } else if (score >= 65 && hrvStatus === "Dengesiz") {
+    verdict = "Hazırlık iyi ama HRV dengesiz; bugün kontrollü Z2 tempo ve kaliteli uyku öncelikli.";
+  } else if (score >= 60) {
+    verdict = "Orta düzey toparlanma; planlı antrenmanı kontrollü şiddette tutup sıvı alımını koru.";
+  } else if (score >= 45) {
+    verdict = "Vücut toparlanma istiyor; hafif yürüyüş, esneme ve erken uyku daha verimli olur.";
+  } else {
+    verdict = "Düşük toparlanma; ağır yüklenmeden kaçın, aktif dinlenme ve uykuya odaklan.";
+  }
+  verdictEl.textContent = verdict;
+
+  if (chipsEl) {
+    const chips = [];
+    if (latest.rhr != null) chips.push(`RHR ${latest.rhr} bpm`);
+    if (latest.stress_avg != null) chips.push(`Stres ${latest.stress_avg}`);
+    const recMin = te.recovery_time_min ?? te.training_readiness?.recoveryTime ?? null;
+    if (recMin != null && Number(recMin) > 0) {
+      chips.push(`Toparlanma ${Math.max(1, Math.round(Number(recMin) / 60))}s`);
+    } else if (latest.body_battery_max != null) {
+      chips.push(`BB Maks ${latest.body_battery_max}`);
+    }
+    chipsEl.innerHTML = chips
+      .slice(0, 3)
+      .map((txt) => `<span class="readiness-hero-chip">${escapeHtml(txt)}</span>`)
+      .join("");
+  }
 }
 
 function renderHomeLiveCockpit(latest) {
@@ -768,6 +923,59 @@ function renderHomeLiveCockpit(latest) {
       </div>
     </button>`;
 
+  const sleepColor =
+    sleepScore == null
+      ? "#64748b"
+      : sleepScore >= 80
+        ? "#34c78a"
+        : sleepScore >= 60
+          ? "#56a8f5"
+          : sleepScore >= 45
+            ? "#e5a238"
+            : "#e55353";
+  const hrvColor =
+    hrvVal == null
+      ? "#64748b"
+      : hrvStatus === "Dengeli"
+        ? "#34c78a"
+        : hrvStatus === "Dengesiz" || hrvStatus === "Sınırda"
+          ? "#e5a238"
+          : "#e55353";
+  const bbColor =
+    bbNum == null ? "#64748b" : bbNum >= 60 ? "#56a8f5" : bbNum >= 30 ? "#e5a238" : "#e55353";
+  const stepColor = todayStepPct >= 80 ? "#34c78a" : todayStepPct >= 35 ? "#56a8f5" : "#94a3b8";
+
+  const chrono7 = allBio.slice(0, 7).reverse();
+  const sleepSpark = buildMiniSparklineSvg(
+    chrono7.map((d) => (d?.sleep_seconds != null ? Number(d.sleep_seconds) / 3600 : null)),
+    sleepColor
+  );
+  const hrvSpark = buildMiniSparklineSvg(
+    chrono7.map((d) => (d?.hrv_nightly_avg != null ? Number(d.hrv_nightly_avg) : null)),
+    hrvColor
+  );
+  const bbSpark = buildMiniSparklineSvg(
+    chrono7.map((d) => (d?.body_battery_max != null ? Number(d.body_battery_max) : null)),
+    bbColor
+  );
+  const stepSpark = buildMiniSparklineSvg(
+    chrono7.map((d) => (d?.steps != null ? Number(d.steps) : null)),
+    stepColor
+  );
+
+  const hrvPrev = prev?.hrv_nightly_avg != null ? Number(prev.hrv_nightly_avg) : null;
+  const hrvDeltaTxt =
+    hrvVal != null && hrvPrev != null && hrvVal !== hrvPrev
+      ? `${hrvVal > hrvPrev ? "↑" : "↓"}${Math.abs(Math.round(hrvVal - hrvPrev))}`
+      : "";
+  const sleepPrevSec = prev?.sleep_seconds != null ? Number(prev.sleep_seconds) : null;
+  const sleepNowSec = latest.sleep_seconds != null ? Number(latest.sleep_seconds) : null;
+  const sleepDiffMin = sleepNowSec != null && sleepPrevSec != null ? Math.round((sleepNowSec - sleepPrevSec) / 60) : 0;
+  const sleepDeltaTxt =
+    Math.abs(sleepDiffMin) >= 10
+      ? `${sleepDiffMin > 0 ? "↑" : "↓"}${Math.abs(sleepDiffMin)}dk`
+      : "";
+
   if (vitalsStripEl) {
     const vitals = [
       {
@@ -775,41 +983,62 @@ function renderHomeLiveCockpit(latest) {
         label: "Uyku",
         val: fmtSleepHoursCompact(latest.sleep_seconds),
         sub: `Skor ${sleepScore ?? "--"}`,
+        subColor: sleepScore != null && sleepScore < 60 ? sleepColor : "var(--text-muted)",
+        delta: sleepDeltaTxt,
         pct: sleepScore != null ? clampPct(sleepScore, 8, 100) : 12,
-        color: "#818cf8",
+        color: sleepColor,
+        sparkSvg: sleepSpark,
       },
       {
         key: "hrv",
         label: "HRV",
         val: hrvVal != null ? `${hrvVal} ms` : "--",
         sub: hrvStatus,
+        subColor: hrvStatus !== "Dengeli" && hrvStatus !== "Veri yok" ? hrvColor : "var(--text-muted)",
+        delta: hrvDeltaTxt,
         pct: hrvVal != null ? clampPct((hrvVal / 95) * 100, 12, 100) : 12,
-        color: "#10b981",
+        color: hrvColor,
+        sparkSvg: hrvSpark,
       },
       {
         key: "bb",
         label: "Body Battery",
         val: bbNum != null ? `${bbNum}` : "--",
         sub: `Maks ${latest.body_battery_max ?? "--"}`,
+        subColor: bbNum != null && bbNum < 30 ? bbColor : "var(--text-muted)",
+        delta: "",
         pct: bbNum != null ? clampPct(bbNum, 8, 100) : 10,
-        color: "#38bdf8",
+        color: bbColor,
+        sparkSvg: bbSpark,
       },
       {
         key: "today_live",
         label: "Adım",
         val: todaySteps.toLocaleString("tr-TR"),
         sub: `Hedef %${todayStepPct}`,
+        subColor: "var(--text-muted)",
+        delta: "",
         pct: clampPct(todayStepPct, 8, 100),
-        color: "#10b981",
+        color: stepColor,
+        sparkSvg: stepSpark,
       },
     ];
     vitalsStripEl.innerHTML = vitals
       .map(
         (v) => `
       <button type="button" class="vital-tile" onclick="focusHomeMetric('${escapeHtml(v.key)}')">
-        <span class="vital-tile-lbl">${escapeHtml(v.label)}</span>
-        <strong class="vital-tile-val mono">${escapeHtml(v.val)}</strong>
-        <span class="vital-tile-sub">${escapeHtml(v.sub)}</span>
+        <div class="vital-tile-top">
+          <span class="vital-tile-lbl">${renderDashIcon(v.key)}<span>${escapeHtml(v.label)}</span></span>
+          <span class="vital-tile-chev" aria-hidden="true">›</span>
+        </div>
+        <div class="vital-tile-mid">
+          <strong class="vital-tile-val">${escapeHtml(v.val)}</strong>
+          ${v.sparkSvg ? `<span class="vital-tile-spark" aria-hidden="true">${v.sparkSvg}</span>` : ""}
+        </div>
+        <div class="vital-tile-foot">
+          <span class="vital-tile-sub" style="color:${v.subColor};">${escapeHtml(v.sub)}</span>
+          ${v.delta ? `<span class="vital-tile-delta">${escapeHtml(v.delta)}</span>` : ""}
+        </div>
         <span class="vital-tile-bar"><span class="vital-tile-fill" style="width:${v.pct}%; background:${v.color};"></span></span>
       </button>`
       )
@@ -823,7 +1052,7 @@ function renderHomeLiveCockpit(latest) {
       val: fmtSleepHoursCompact(latest.sleep_seconds),
       meta: `Skor: ${sleepScore ?? "--"}`,
       pct: sleepScore != null ? clampPct(sleepScore, 8, 100) : 12,
-      color: "#818cf8",
+      color: sleepColor,
     },
     {
       key: "hrv",
@@ -831,7 +1060,7 @@ function renderHomeLiveCockpit(latest) {
       val: hrvVal != null ? `${hrvVal} ms` : "--",
       meta: `${hrvStatus} · Baz: ${baseLow}–${baseHigh}`,
       pct: hrvVal != null ? clampPct((hrvVal / 95) * 100, 12, 100) : 12,
-      color: "#10b981",
+      color: hrvColor,
     },
     {
       key: "hr",
@@ -934,6 +1163,7 @@ window.toggleHomeBarsAccordion = function (forceOpen) {
   const card = document.getElementById("home-bars-card");
   const btn = document.getElementById("home-bars-acc-toggle");
   if (!card) return;
+  triggerHapticTap(8);
   const nextOpen = typeof forceOpen === "boolean" ? forceOpen : !card.classList.contains("is-open");
   card.classList.toggle("is-open", nextOpen);
   if (btn) btn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
@@ -943,6 +1173,7 @@ window.toggleImmunityAccordion = function (forceOpen) {
   const card = document.getElementById("immunity-radar-card");
   const btn = document.getElementById("immunity-acc-toggle");
   if (!card) return;
+  triggerHapticTap(8);
   const nextOpen = typeof forceOpen === "boolean" ? forceOpen : !card.classList.contains("is-open");
   card.classList.toggle("is-open", nextOpen);
   if (btn) btn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
@@ -1226,7 +1457,7 @@ function applyImmunityDialFrame(scoreVal) {
   const dialVal = document.getElementById("immunity-dial-val");
   if (dialVal) dialVal.textContent = `%${Math.round(clamped)}`;
   const needle = document.getElementById("immunity-needle");
-  if (needle) needle.setAttribute("transform", `rotate(${angle.toFixed(1)} 75 74)`);
+  if (needle) needle.setAttribute("transform", `rotate(${angle.toFixed(1)} 75 70)`);
   const needleDot = document.getElementById("immunity-needle-dot");
   if (needleDot) needleDot.setAttribute("fill", getImmunityDotColor(clamped));
 }
@@ -1286,11 +1517,20 @@ function renderImmunityRadar(s) {
     return;
   }
   card.classList.remove("hidden");
+  const isElevated = radar.score >= 25;
+  card.classList.toggle("is-elevated", isElevated);
+  card.classList.toggle("is-compact", !isElevated);
+
+  const compactScore = document.getElementById("immunity-compact-score");
+  if (compactScore) {
+    compactScore.textContent = `%${radar.score}`;
+    compactScore.style.color = getImmunityDotColor(radar.score);
+  }
 
   const innerBadge = document.getElementById("immunity-inner-badge");
   if (innerBadge) {
-    innerBadge.textContent = `%${radar.score} · ${radar.level}`;
-    innerBadge.className = `badge mono ${radar.badgeCls}`;
+    innerBadge.textContent = radar.level;
+    innerBadge.className = `badge ${radar.badgeCls}`;
   }
   const actionNote = document.getElementById("immunity-action-note");
   if (actionNote) {
@@ -1359,6 +1599,7 @@ window.toggleWeatherAccordion = function (forceOpen) {
   const card = document.getElementById("evening-weather-card");
   const btn = document.getElementById("weather-acc-toggle");
   if (!card) return;
+  triggerHapticTap(8);
   const nextOpen = typeof forceOpen === "boolean" ? forceOpen : !card.classList.contains("is-open");
   card.classList.toggle("is-open", nextOpen);
   if (btn) btn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
@@ -1368,6 +1609,7 @@ window.toggleLabCarouselAccordion = function (forceOpen) {
   const section = document.getElementById("lab-carousel-section");
   const btn = document.getElementById("lab-acc-toggle");
   if (!section) return;
+  triggerHapticTap(8);
   const nextOpen = typeof forceOpen === "boolean" ? forceOpen : !section.classList.contains("is-open");
   section.classList.toggle("is-open", nextOpen);
   if (btn) btn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
@@ -1388,9 +1630,29 @@ window.openDailyReportView = function () {
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
+window.openLabDirectSlide = function (slideIndex) {
+  const carousel = document.getElementById("lab-carousel-section");
+  if (!carousel) return;
+  triggerHapticTap(8);
+  window.toggleLabCarouselAccordion?.(true);
+  window.goToLabSlide?.(slideIndex);
+  carousel.scrollIntoView({ behavior: "smooth", block: "start" });
+  const targetCard = carousel.querySelector(`.lab-carousel-slide[data-slide="${slideIndex}"] > .card`);
+  if (targetCard) {
+    targetCard.classList.remove("lab-slide-pulse");
+    void targetCard.offsetWidth;
+    targetCard.classList.add("lab-slide-pulse");
+    clearTimeout(targetCard._pulseTimer);
+    targetCard._pulseTimer = setTimeout(() => {
+      targetCard.classList.remove("lab-slide-pulse");
+    }, 980);
+  }
+};
+
 window.focusHomeMetric = function (key) {
   const carousel = document.getElementById("lab-carousel-section");
   if (!carousel) return;
+  triggerHapticTap(8);
   const map = {
     sleep: { slide: 0 },
     hrv: { slide: 1 },
@@ -1511,6 +1773,7 @@ function clearLabCarouselEmpty() {
 function renderDashboard() {
   const latest = state.biometrics[0];
   const s = state.settings || {};
+  renderReadinessHero(latest);
   renderImmunityRadar(s);
   renderHomeLiveCockpit(latest);
   if (!latest) {
@@ -1816,7 +2079,8 @@ function renderDashboard() {
   }
   const sumInlineEl = document.getElementById("weather-sum-inline");
   if (sumInlineEl) {
-    sumInlineEl.textContent = `${curTemp}° · ${bestSlot ? `En iyi ${bestSlot.hour}` : curDialLbl}`;
+    const roundedCurTemp = Number.isFinite(Number(curTemp)) ? Math.round(Number(curTemp)) : curTemp;
+    sumInlineEl.textContent = `${roundedCurTemp}°C · ${bestSlot ? `En iyi ${bestSlot.hour}` : curDialLbl}`;
   }
   const bestBanner = document.getElementById("best-walk-slot-banner");
   if (bestBanner && bestSlot) {

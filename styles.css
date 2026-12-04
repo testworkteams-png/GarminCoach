@@ -8266,3 +8266,528 @@ html[data-theme="weather_sunny"] .ribbon-meta-btn:hover {
 html[data-theme="weather_sunny"] .ribbon-sep {
   color: #94a3b8;
 }
+
+/* ============================================================================
+   v84 — ANA EKRAN PROFESYONEL UX & ENSTRÜMAN YENİLEMESİ
+   ============================================================================ */
+
+/* 1. Üst Başlık: Simetrik Aksiyon Butonları, Köşe Bildirim Rozeti & Senkron Damgası */
+.ribbon-actions .notif-bell-btn {
+  position: relative;
+  width: 34px;
+  padding: 0;
+  justify-content: center;
+}
+
+#notif-unread-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--red);
+  color: #ffffff;
+  border: 1.5px solid #0b0d11;
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+
+#notif-unread-badge.hidden {
+  display: none;
+}
+
+.ribbon-sync-stamp {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* 2. Ana Ekran Flex Düzeni & Adaptif Kart Sıralaması */
+#tab-dashboard.active {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#tab-dashboard > .card,
+#tab-dashboard > .card.mt-18 {
+  margin-top: 0;
+}
+
+#tab-dashboard #immunity-radar-card.is-elevated {
+  order: -1;
+  border-color: rgba(229, 162, 56, 0.36);
+}
+
+/* 3. Sabah Hazırlık & Günlük Karar Hero Kartı */
+#tab-dashboard .readiness-hero-card {
+  background: #111622;
+  border: 1px solid rgba(238, 240, 245, 0.11);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.readiness-hero-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.readiness-hero-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.readiness-hero-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.readiness-hero-verdict {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  margin: 8px 0 11px;
+}
+
+.readiness-hero-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.readiness-hero-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.readiness-hero-chip {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.readiness-hero-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(148, 163, 184, 0.10);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  color: var(--text-secondary);
+  border-radius: 8px;
+  padding: 4px 9px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 120ms var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.readiness-hero-link:hover {
+  background: rgba(148, 163, 184, 0.18);
+  border-color: rgba(148, 163, 184, 0.3);
+  color: var(--text);
+}
+
+.readiness-hero-link:active {
+  transform: scale(0.97);
+}
+
+.readiness-hero-ring-btn {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 120ms var(--ease-out);
+}
+
+.readiness-hero-ring-btn:active {
+  transform: scale(0.96);
+}
+
+.readiness-hero-ring-btn:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+
+.readiness-hero-ring-svg {
+  display: block;
+}
+
+.readiness-ring-track {
+  stroke: rgba(148, 163, 184, 0.14);
+}
+
+.readiness-ring-arc {
+  transition: stroke-dashoffset 450ms cubic-bezier(0.22, 1, 0.36, 1), stroke 250ms ease;
+}
+
+.readiness-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.readiness-ring-num {
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--text);
+}
+
+.readiness-ring-denom {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+
+/* 4. Biyometri & Kondisyon Başlığı ve 2x2 Sparkline Kartlar */
+#home-bars-card .home-bars-acc-toggle {
+  justify-content: space-between;
+}
+
+.home-bars-acc-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.home-bars-count-pill {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#tab-dashboard .home-vitals-strip {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+@media (min-width: 760px) {
+  #tab-dashboard .home-vitals-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+#tab-dashboard .vital-tile {
+  padding: 12px 12px 10px;
+  border-radius: 12px;
+  gap: 6px;
+}
+
+.vital-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+}
+
+#tab-dashboard .vital-tile-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+#tab-dashboard .vital-tile-lbl .dash-row-ic {
+  width: 13px;
+  height: 13px;
+  margin-right: 0;
+  vertical-align: 0;
+}
+
+.vital-tile-chev {
+  font-size: 14px;
+  line-height: 1;
+  color: var(--text-dim);
+  transition: transform 150ms var(--ease-out), color 150ms var(--ease-out);
+}
+
+#tab-dashboard .vital-tile:hover .vital-tile-chev {
+  color: var(--text-secondary);
+  transform: translateX(1px);
+}
+
+.vital-tile-mid {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 24px;
+}
+
+#tab-dashboard .vital-tile-val {
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.vital-tile-spark {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+}
+
+.vital-tile-spark svg {
+  display: block;
+  width: 54px;
+  height: 20px;
+}
+
+.vital-tile-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+}
+
+.vital-tile-delta {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 5. Bağışıklık Radarı: Kompakt Güven Şeridi & Çakışmasız Kadran */
+.immunity-title-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.immunity-head-badge-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 0;
+}
+
+.immunity-compact-score {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+#immunity-radar-card.immunity-accordion.is-compact:not(.is-open) .immunity-gauge-box {
+  display: none;
+}
+
+#immunity-radar-card.immunity-accordion.is-open .immunity-compact-score,
+#immunity-radar-card.immunity-accordion.is-elevated .immunity-compact-score {
+  display: none;
+}
+
+#immunity-radar-card .immunity-gauge-val {
+  bottom: 2px;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  #immunity-radar-card .immunity-gauge-box {
+    width: 116px;
+    height: 74px;
+  }
+  #immunity-radar-card .immunity-gauge-box svg {
+    width: 116px;
+    height: 74px;
+  }
+}
+
+/* 6. Detaylı Analiz Hızlı Atlama Çipleri */
+.lab-quick-jump {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-top: 10px;
+  padding-bottom: 2px;
+}
+
+.lab-quick-jump::-webkit-scrollbar {
+  display: none;
+}
+
+#lab-carousel-section.is-open .lab-quick-jump {
+  display: none;
+}
+
+.lab-quick-chip {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(238, 240, 245, 0.04);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 120ms var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lab-quick-chip:hover {
+  background: rgba(238, 240, 245, 0.09);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: var(--text);
+}
+
+.lab-quick-chip:active {
+  transform: scale(0.96);
+}
+
+/* 7. Mobil Alt Bar Aktif Çizgisi & Rafine (+) Butonu */
+.mobile-nav button {
+  position: relative;
+}
+
+.mobile-nav button.active:not(.mobile-nav-fab)::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 20px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: var(--text);
+}
+
+.mobile-nav button.mobile-nav-fab {
+  background: #1c2333;
+  color: #eef0f5;
+  border: 1px solid rgba(238, 240, 245, 0.22);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+/* 8. Aydınlık Tema (weather_sunny) v84 Karşılıkları */
+html[data-theme="weather_sunny"] #notif-unread-badge {
+  border-color: #ffffff;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .readiness-hero-card {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+html[data-theme="weather_sunny"] .readiness-ring-track {
+  stroke: rgba(15, 23, 42, 0.10);
+}
+
+html[data-theme="weather_sunny"] .readiness-hero-chip {
+  background: rgba(15, 23, 42, 0.045);
+  border-color: rgba(15, 23, 42, 0.11);
+  color: #475569;
+}
+
+html[data-theme="weather_sunny"] .readiness-hero-link {
+  background: rgba(15, 23, 42, 0.05);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #334155;
+}
+
+html[data-theme="weather_sunny"] .readiness-hero-link:hover {
+  background: rgba(15, 23, 42, 0.09);
+  color: #0f172a;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .vital-tile {
+  background: rgba(15, 23, 42, 0.03);
+  border-color: rgba(15, 23, 42, 0.10);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .vital-tile:hover {
+  background: rgba(15, 23, 42, 0.055);
+  border-color: rgba(15, 23, 42, 0.2);
+}
+
+html[data-theme="weather_sunny"] .lab-quick-chip {
+  background: rgba(15, 23, 42, 0.04);
+  border-color: rgba(15, 23, 42, 0.11);
+  color: #334155;
+}
+
+html[data-theme="weather_sunny"] .lab-quick-chip:hover {
+  background: rgba(15, 23, 42, 0.08);
+  color: #0f172a;
+}
+
+html[data-theme="weather_sunny"] .mobile-nav button.active:not(.mobile-nav-fab)::before {
+  background: #0f172a;
+}
+
+html[data-theme="weather_sunny"] .mobile-nav button.mobile-nav-fab {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: rgba(15, 23, 42, 0.15);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .readiness-ring-arc,
+  .readiness-hero-ring-btn,
+  .readiness-hero-link,
+  .lab-quick-chip {
+    transition: none;
+  }
+}
