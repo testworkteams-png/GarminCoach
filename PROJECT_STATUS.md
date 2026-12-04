@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v84` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v85` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v84"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v85"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -92,6 +92,9 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v85` (Üst Sağ Profil Menüsü & Alt Bar Antrenman Geçişi):**
+  - Üst başlığın sağ köşesine baş harfli dairesel **Profil Avatarı** (`#btn-profile-menu`) eklendi; altında sporcu özeti (`Ad · Saat · Hazırlık`), **Raporlar** (`weekly`), **30G Arşiv** (`archive`), **Ayarlar** (`settings`) ve **Oturumu Kapat** yer alır (mobilde aşağıdan açılan Bottom Sheet, masaüstünde sağ üst Popover).
+  - Üstteki mobil 3'lü çip şeridi (`.mobile-subtabs`) kaldırılarak dikey alan boşaltıldı; mobil alt barın (`.mobile-nav`) 5. öğesi `Ayarlar` yerine **`Antrenman`** (`data-tab="workouts"`) yapıldı.
 - **`v84` (Ana Ekran Profesyonel UX & Enstrüman Yenilemesi):**
   - **Günlük Hazırlık Hero Kartı (`#home-readiness-hero`):** Ana ekranın en üstüne mevcut `readiness_score` verisini kullanan 100 üzerinden halka göstergeli, durum rozetli, tek satır deterministik koç kararlı ve özet çipli (`RHR`, `Stres`, `Toparlanma`/`BB Maks`) Hero kartı eklendi (`renderReadinessHero`).
   - **2×2 Sparkline Biyometri Kartları & Duruma Duyarlı Renkler (`#home-vitals-strip`):** Uyku, HRV, Body Battery ve Adım kutuları dar ekranda ferah 2×2 ızgaraya alındı; her kartın içine sıfır ek kütüphanesiz 7 günlük satır içi SVG trend çizgisi (`buildMiniSparklineSvg`), dünkü fark (`↑`/`↓`) ve tutarlı durum renkleri (`HRV Dengesiz` → amber vb.) eklendi.

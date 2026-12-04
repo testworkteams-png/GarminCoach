@@ -171,6 +171,16 @@ function getUserFirstName() {
   return first ? first.charAt(0).toUpperCase() + first.slice(1) : "";
 }
 
+function getUserInitials() {
+  const raw = String(state.settings?.display_name || state.auth?.username || "").trim();
+  if (!raw || raw.toLowerCase() === "sporcu") return "S";
+  const parts = raw.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toLocaleUpperCase("tr-TR");
+  }
+  return parts[0].charAt(0).toLocaleUpperCase("tr-TR") || "S";
+}
+
 function getTimeGreeting(name) {
   let hr = new Date().getHours();
   try {
@@ -200,6 +210,12 @@ function setupTabs() {
       document.querySelectorAll(".tab-panel").forEach((p) =>
         p.classList.toggle("active", p.id === `tab-${target}`)
       );
+      const isProfileTab = target === "weekly" || target === "archive" || target === "settings";
+      document.getElementById("btn-profile-menu")?.classList.toggle("is-active-section", isProfileTab);
+      document.querySelectorAll("[data-profile-tab]").forEach((el) =>
+        el.classList.toggle("active", el.getAttribute("data-profile-tab") === target)
+      );
+      window.closeProfileMenu?.();
       const titleEl = document.getElementById("page-title");
       if (titleEl && TAB_TITLES[target]) {
         const fn = getUserFirstName();
@@ -401,8 +417,16 @@ function renderTopbar() {
 
   const sideNameEl = document.getElementById("side-athlete-name");
   if (sideNameEl) sideNameEl.textContent = firstName ? `Merhaba, ${firstName}` : "Sporcu Profili";
+  const fullDisplayName = String(state.settings?.display_name || "").trim();
   const authPillEl = document.getElementById("pill-auth-user");
-  if (authPillEl && firstName) authPillEl.textContent = firstName;
+  if (authPillEl) {
+    authPillEl.textContent = fullDisplayName && fullDisplayName.toLowerCase() !== "sporcu" ? fullDisplayName : firstName || "Hesabım";
+  }
+  const initials = getUserInitials();
+  const avatarInitEl = document.getElementById("profile-avatar-initials");
+  if (avatarInitEl) avatarInitEl.textContent = initials;
+  const headInitEl = document.getElementById("profile-head-initials");
+  if (headInitEl) headInitEl.textContent = initials;
 
   const dev = s?.weather_cache?.garmin_device || null;
   const watchName = dev?.name || null;
@@ -411,6 +435,10 @@ function renderTopbar() {
   if (brandWatchEl) brandWatchEl.textContent = watchTxt;
   const mobileWatchEl = document.getElementById("mobile-watch-pill");
   if (mobileWatchEl) mobileWatchEl.textContent = watchTxt;
+  const profileSubEl = document.getElementById("profile-head-sub");
+  if (profileSubEl) {
+    profileSubEl.textContent = `${watchName || "Garmin Saat"} · Hazırlık ${latest?.readiness_score ?? "--"}/100`;
+  }
 
   const dashPanel = document.getElementById("tab-dashboard");
   const titleEl = document.getElementById("page-title");
@@ -5740,7 +5768,41 @@ function renderNotifications() {
     .join("");
 }
 
+window.closeProfileMenu = function () {
+  const panel = document.getElementById("profile-menu-panel");
+  const backdrop = document.getElementById("profile-menu-backdrop");
+  const btn = document.getElementById("btn-profile-menu");
+  panel?.classList.add("hidden");
+  backdrop?.classList.add("hidden");
+  btn?.setAttribute("aria-expanded", "false");
+};
+
+window.toggleProfileMenu = function () {
+  const panel = document.getElementById("profile-menu-panel");
+  if (!panel) return;
+  const willOpen = panel.classList.contains("hidden");
+  document.getElementById("notif-drawer")?.classList.add("hidden");
+  document.getElementById("alerts-drawer")?.classList.add("hidden");
+  if (!willOpen) {
+    window.closeProfileMenu();
+    return;
+  }
+  triggerHapticTap(8);
+  panel.classList.remove("hidden");
+  document.getElementById("profile-menu-backdrop")?.classList.remove("hidden");
+  document.getElementById("btn-profile-menu")?.setAttribute("aria-expanded", "true");
+};
+
+window.openProfileTab = function (tabName) {
+  window.closeProfileMenu();
+  triggerHapticTap(8);
+  const btn = document.querySelector(`.nav-btn[data-tab="${tabName}"]`) || document.querySelector(`[data-tab="${tabName}"]`);
+  btn?.click();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
 window.toggleNotifDrawer = function () {
+  window.closeProfileMenu?.();
   document.getElementById("alerts-drawer")?.classList.add("hidden");
   const drawer = document.getElementById("notif-drawer");
   if (!drawer) return;
@@ -5748,6 +5810,7 @@ window.toggleNotifDrawer = function () {
 };
 
 window.toggleAlertsDrawer = function () {
+  window.closeProfileMenu?.();
   document.getElementById("notif-drawer")?.classList.add("hidden");
   const drawer = document.getElementById("alerts-drawer");
   if (!drawer) return;
@@ -6913,7 +6976,7 @@ function initPullToRefresh() {
         pulling = false;
         return;
       }
-      if (e.target.closest("#activity-map, .leaflet-container, .modal-backdrop.open, .bottom-sheet-backdrop.open, .bottom-sheet, #scale-review-modal, #notif-drawer, #alerts-drawer, #auth-gate-overlay, #app-boot-splash, #rolling-doc-list, .lab-carousel-track, .lab-carousel-nav, .hourly-strip, .table-wrap, input, textarea, select")) {
+      if (e.target.closest("#activity-map, .leaflet-container, .modal-backdrop.open, .bottom-sheet-backdrop.open, .bottom-sheet, #scale-review-modal, #notif-drawer, #alerts-drawer, #profile-menu-panel, #profile-menu-backdrop, #auth-gate-overlay, #app-boot-splash, #rolling-doc-list, .lab-carousel-track, .lab-carousel-nav, .hourly-strip, .table-wrap, input, textarea, select")) {
         pulling = false;
         return;
       }
@@ -7071,6 +7134,12 @@ function initCapacitorBackButton() {
       if (hasOpenModal) {
         window.closeModals?.();
         openModalIds.forEach((id) => document.getElementById(id)?.classList.remove("open"));
+        return;
+      }
+
+      const profilePanel = document.getElementById("profile-menu-panel");
+      if (profilePanel && !profilePanel.classList.contains("hidden")) {
+        window.closeProfileMenu?.();
         return;
       }
 
@@ -7278,6 +7347,11 @@ document.addEventListener("DOMContentLoaded", () => {
   initAuthGate();
   setTimeout(hideBootSplash, 10000);
   document.addEventListener("click", (e) => {
+    const profilePanel = document.getElementById("profile-menu-panel");
+    const profileWrap = document.getElementById("profile-menu-wrap");
+    if (profilePanel && !profilePanel.classList.contains("hidden") && profileWrap && !profileWrap.contains(e.target)) {
+      window.closeProfileMenu?.();
+    }
     const notifDrawer = document.getElementById("notif-drawer");
     if (notifDrawer && !notifDrawer.classList.contains("hidden") && !notifDrawer.parentElement?.contains(e.target)) {
       notifDrawer.classList.add("hidden");
@@ -7285,6 +7359,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const alertsDrawer = document.getElementById("alerts-drawer");
     if (alertsDrawer && !alertsDrawer.classList.contains("hidden") && !alertsDrawer.parentElement?.contains(e.target)) {
       alertsDrawer.classList.add("hidden");
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      window.closeProfileMenu?.();
     }
   });
   if ("serviceWorker" in navigator) {
