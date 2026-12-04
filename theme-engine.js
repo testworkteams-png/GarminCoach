@@ -39,7 +39,7 @@
       name: "Klasik Garmin Koyu",
       shortLabel: "Klasik Koyu",
       icon: "⚡",
-      themeColor: "#0b0d11",
+      themeColor: "#131412",
       particles: "none",
       bannerTitle: "Klasik Performans Kokpiti",
       bannerDesc: "Yüksek kontrastlı standart gece kokpiti.",
@@ -167,7 +167,7 @@
       name: "Güneşli · Gün Işığı Modu",
       shortLabel: "Güneşli (Yüksek Kontrast)",
       icon: "☀️",
-      themeColor: "#cbd5e1",
+      themeColor: "#f1f2ee",
       particles: "none",
     },
     weather_night: {

@@ -9752,3 +9752,589 @@ html[data-theme="weather_sunny"] .profile-menu-item.active .profile-item-ic {
     transition: none;
   }
 }
+
+/* ============================================================================
+   v87 — TÜM UYGULAMA TİTANYUM KRONOMETRE YAYILIMI
+   ============================================================================ */
+
+/* 1. Global Yüzeyler, Butonlar, Rozetler, Formlar & Tablolar */
+.card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.btn {
+  background: var(--bg-card);
+  border-color: var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: rgba(236, 234, 226, 0.24);
+  color: var(--text);
+}
+
+.btn-primary {
+  background: #eceae2;
+  color: #131412;
+  border-color: #eceae2;
+  box-shadow: none;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #ffffff;
+  color: #131412;
+}
+
+.btn-cyan {
+  background: var(--accent-soft);
+  border-color: rgba(212, 148, 58, 0.32);
+  color: var(--accent);
+}
+
+.btn-cyan:hover:not(:disabled) {
+  background: rgba(212, 148, 58, 0.22);
+  border-color: rgba(212, 148, 58, 0.48);
+  color: var(--text);
+}
+
+.badge-ok {
+  background: rgba(91, 168, 125, 0.14);
+  border-color: rgba(91, 168, 125, 0.30);
+  color: #7cc49b;
+}
+
+.badge-info {
+  background: var(--accent-soft);
+  border-color: rgba(212, 148, 58, 0.32);
+  color: #e4ad5c;
+}
+
+.badge-warn {
+  background: rgba(212, 148, 58, 0.16);
+  border-color: rgba(212, 148, 58, 0.34);
+  color: #e4ad5c;
+}
+
+.badge-orange {
+  background: rgba(212, 120, 58, 0.16);
+  border-color: rgba(212, 120, 58, 0.34);
+  color: #e3955f;
+}
+
+.badge-crit {
+  background: rgba(204, 88, 76, 0.16);
+  border-color: rgba(204, 88, 76, 0.34);
+  color: #e07b70;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,
+textarea {
+  background: #141512;
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  border-radius: 10px;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(212, 148, 58, 0.16);
+  outline: none;
+}
+
+table th {
+  color: var(--text-muted);
+  font-weight: 500;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+table td {
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.toast {
+  background: #1c1d1a;
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* 2. Sidebar, Boot Splash, Auth Gate, Çekmeceler & Modallar */
+.brand-mark {
+  background: #1c1d1a;
+  border: 1px solid var(--border-strong);
+  color: var(--accent);
+  box-shadow: none;
+}
+
+.brand-tag {
+  color: var(--text-muted);
+}
+
+.athlete-chip {
+  background: var(--bg-surface);
+  border-color: var(--border);
+}
+
+.nav-btn.active {
+  background: var(--accent-soft);
+  color: var(--text);
+  border-color: rgba(212, 148, 58, 0.28);
+}
+
+.nav-btn.active .nav-ic {
+  color: var(--accent);
+}
+
+#app-boot-splash {
+  background: var(--bg);
+}
+
+.boot-ecg-live {
+  stroke: var(--accent);
+}
+
+.boot-ecg-base {
+  stroke: rgba(236, 234, 226, 0.14);
+}
+
+#auth-gate-overlay {
+  background: var(--bg);
+}
+
+.auth-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: none;
+}
+
+.auth-logo {
+  background: #22241f;
+  border-color: var(--border-strong);
+  color: var(--accent);
+}
+
+.auth-submit {
+  background: #eceae2;
+  color: #131412;
+  border-color: #eceae2;
+  box-shadow: none;
+}
+
+.auth-submit:hover {
+  background: #ffffff;
+}
+
+.notif-drawer,
+.alerts-drawer {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.quick-action-icon {
+  background: #22241f;
+  border-color: var(--border);
+  color: var(--text-secondary);
+}
+
+.quick-action-item:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.dial-ticks {
+  stroke: rgba(236, 234, 226, 0.22);
+}
+
+.dial-needle-blade {
+  fill: #eceae2;
+}
+
+.dial-needle-hub {
+  fill: var(--bg-surface);
+  stroke: #eceae2;
+}
+
+.body-gauge-pointer {
+  fill: #eceae2;
+  stroke: rgba(19, 20, 18, 0.65);
+}
+
+/* 3. Vücut (#tab-body) */
+#tab-body .body-hero-weight,
+#tab-body .body-bmi-val,
+#tab-body .body-param-val {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+#tab-body .body-param-card,
+#tab-body .body-history-item,
+#tab-body .body-ai-summary,
+#tab-body .body-gauge-card,
+#tab-body .body-history-chart-card {
+  background: var(--bg-card);
+  border-color: var(--border);
+}
+
+#tab-body .body-param-card:hover,
+#tab-body .body-history-item:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.body-ai-trigger-btn {
+  background: var(--accent-soft);
+  border-color: rgba(212, 148, 58, 0.30);
+  color: var(--accent);
+}
+
+.body-ai-trigger-btn:hover:not(:disabled) {
+  background: rgba(212, 148, 58, 0.22);
+  border-color: rgba(212, 148, 58, 0.46);
+  color: var(--text);
+}
+
+.body-range-btn.active,
+.body-detail-tab.active {
+  background: var(--accent-soft);
+  border-color: rgba(212, 148, 58, 0.34);
+  color: var(--text);
+}
+
+/* 4. Sağlık (#tab-health) */
+#tab-health .lab-carousel-tab,
+#tab-health .lab-rep-pill,
+#tab-health .lab-cat-pill,
+#tab-health .lab-mini-filter {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-secondary);
+}
+
+#tab-health .lab-carousel-tab.active,
+#tab-health .lab-rep-pill.active,
+#tab-health .lab-cat-pill.active,
+#tab-health .lab-mini-filter.active {
+  background: var(--accent-soft);
+  border-color: rgba(212, 148, 58, 0.34);
+  color: var(--text);
+}
+
+#tab-health .lab-ai-box,
+#tab-health .lab-result-row,
+#tab-health .med-row,
+#tab-health .med-item,
+#tab-health .med-manage-acc {
+  background: var(--bg-card);
+  border-color: var(--border);
+}
+
+#tab-health .med-day-pill.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+#tab-health .med-check-btn.done,
+#tab-health .med-dose-btn.taken {
+  background: rgba(91, 168, 125, 0.16);
+  border-color: rgba(91, 168, 125, 0.42);
+  color: #7cc49b;
+}
+
+#tab-health .lab-kpi-val {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 5. Antrenman & Kas (#tab-workouts) */
+#tab-workouts #activity-filter-chips .chip {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-secondary);
+}
+
+#tab-workouts #activity-filter-chips .chip.active {
+  background: var(--accent-soft);
+  border-color: rgba(212, 148, 58, 0.36);
+  color: var(--text);
+}
+
+#tab-workouts .activity-mix-wrap,
+#tab-workouts .activity-item,
+#tab-workouts .coach-block,
+#tab-workouts .mini-box {
+  background: var(--bg-card);
+  border-color: var(--border);
+}
+
+#tab-workouts .activity-item:hover,
+#tab-workouts .activity-mix-item:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+#tab-workouts .activity-mix-item.active,
+#tab-workouts .activity-item.selected {
+  background: var(--accent-soft);
+  border-color: rgba(212, 148, 58, 0.38);
+}
+
+#tab-workouts .mini-box-val,
+#tab-workouts .wk-stat-val {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 6. Raporlar (#tab-weekly) */
+.ai-insight-hero-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: none;
+}
+
+#tab-weekly .report-mode-tabs .chip {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-secondary);
+}
+
+#tab-weekly .report-mode-tabs .chip.active {
+  background: #eceae2;
+  border-color: #eceae2;
+  color: #131412;
+}
+
+#tab-weekly #readiness-score {
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+#tab-weekly .coach-block,
+#tab-weekly .corridor-card,
+#tab-weekly .yearly-month-card,
+#tab-weekly .kpi-card,
+#tab-weekly .mini-box {
+  background: var(--bg-card);
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+#tab-weekly .kpi-val,
+#tab-weekly .yearly-kpi-val {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 7. 30G Arşiv (#tab-archive) & Ayarlar (#tab-settings) */
+#tab-archive .rolling-doc-row,
+#tab-archive .archive-day-card,
+#tab-settings .settings-section,
+#tab-settings .theme-option-card {
+  background: var(--bg-card);
+  border-color: var(--border);
+}
+
+#tab-settings .theme-option-card.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+#tab-settings input:focus-visible,
+#tab-settings select:focus-visible,
+#tab-weekly select:focus-visible,
+#tab-weekly input:focus-visible,
+#tab-archive input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* 8. Aydınlık Tema (weather_sunny — Mat Alüminyum) Tam Yayılım */
+html[data-theme="weather_sunny"] .card {
+  background: var(--bg-surface);
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+html[data-theme="weather_sunny"] .btn {
+  background: #f6f7f4;
+  border-color: var(--border-strong);
+  color: var(--text-secondary);
+}
+
+html[data-theme="weather_sunny"] .btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+html[data-theme="weather_sunny"] .btn-primary,
+html[data-theme="weather_sunny"] .auth-submit {
+  background: #161714;
+  border-color: #161714;
+  color: #f1f2ee;
+}
+
+html[data-theme="weather_sunny"] .btn-primary:hover:not(:disabled),
+html[data-theme="weather_sunny"] .auth-submit:hover {
+  background: #282a25;
+}
+
+html[data-theme="weather_sunny"] .btn-cyan {
+  background: var(--accent-soft);
+  border-color: rgba(168, 109, 28, 0.28);
+  color: var(--accent);
+}
+
+html[data-theme="weather_sunny"] .badge-ok {
+  background: rgba(38, 120, 78, 0.11);
+  border-color: rgba(38, 120, 78, 0.26);
+  color: #1e6340;
+}
+
+html[data-theme="weather_sunny"] .badge-info,
+html[data-theme="weather_sunny"] .badge-warn {
+  background: var(--accent-soft);
+  border-color: rgba(168, 109, 28, 0.26);
+  color: #8a5610;
+}
+
+html[data-theme="weather_sunny"] .badge-crit {
+  background: rgba(184, 63, 53, 0.11);
+  border-color: rgba(184, 63, 53, 0.26);
+  color: #9e2f26;
+}
+
+html[data-theme="weather_sunny"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html[data-theme="weather_sunny"] select,
+html[data-theme="weather_sunny"] textarea {
+  background: #f8f9f6;
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+html[data-theme="weather_sunny"] .brand-mark,
+html[data-theme="weather_sunny"] .auth-logo,
+html[data-theme="weather_sunny"] .quick-action-icon {
+  background: #e9ebe5;
+  border-color: var(--border-strong);
+  color: var(--accent);
+}
+
+html[data-theme="weather_sunny"] .nav-btn.active {
+  background: var(--accent-soft);
+  border-color: rgba(168, 109, 28, 0.24);
+  color: var(--text);
+}
+
+html[data-theme="weather_sunny"] .nav-btn.active .nav-ic {
+  color: var(--accent);
+}
+
+html[data-theme="weather_sunny"] #app-boot-splash,
+html[data-theme="weather_sunny"] #auth-gate-overlay {
+  background: var(--bg);
+}
+
+html[data-theme="weather_sunny"] .auth-card,
+html[data-theme="weather_sunny"] .notif-drawer,
+html[data-theme="weather_sunny"] .alerts-drawer,
+html[data-theme="weather_sunny"] .ai-insight-hero-card,
+html[data-theme="weather_sunny"] .toast {
+  background: #ffffff;
+  border-color: var(--border-strong);
+  color: var(--text);
+  box-shadow: 0 12px 32px rgba(22, 23, 20, 0.12);
+}
+
+html[data-theme="weather_sunny"] .dial-ticks {
+  stroke: rgba(22, 23, 20, 0.22);
+}
+
+html[data-theme="weather_sunny"] .dial-needle-blade {
+  fill: #161714;
+}
+
+html[data-theme="weather_sunny"] .dial-needle-hub {
+  fill: #ffffff;
+  stroke: #161714;
+}
+
+html[data-theme="weather_sunny"] .body-gauge-pointer {
+  fill: #161714;
+  stroke: rgba(255, 255, 255, 0.85);
+}
+
+html[data-theme="weather_sunny"] #tab-body .body-param-card,
+html[data-theme="weather_sunny"] #tab-body .body-history-item,
+html[data-theme="weather_sunny"] #tab-body .body-ai-summary,
+html[data-theme="weather_sunny"] #tab-body .body-gauge-card,
+html[data-theme="weather_sunny"] #tab-body .body-history-chart-card,
+html[data-theme="weather_sunny"] #tab-health .lab-ai-box,
+html[data-theme="weather_sunny"] #tab-health .lab-result-row,
+html[data-theme="weather_sunny"] #tab-health .med-row,
+html[data-theme="weather_sunny"] #tab-health .med-item,
+html[data-theme="weather_sunny"] #tab-health .med-manage-acc,
+html[data-theme="weather_sunny"] #tab-workouts .activity-mix-wrap,
+html[data-theme="weather_sunny"] #tab-workouts .activity-item,
+html[data-theme="weather_sunny"] #tab-workouts .coach-block,
+html[data-theme="weather_sunny"] #tab-workouts .mini-box,
+html[data-theme="weather_sunny"] #tab-weekly .coach-block,
+html[data-theme="weather_sunny"] #tab-weekly .corridor-card,
+html[data-theme="weather_sunny"] #tab-weekly .yearly-month-card,
+html[data-theme="weather_sunny"] #tab-weekly .kpi-card,
+html[data-theme="weather_sunny"] #tab-weekly .mini-box,
+html[data-theme="weather_sunny"] #tab-archive .rolling-doc-row,
+html[data-theme="weather_sunny"] #tab-archive .archive-day-card,
+html[data-theme="weather_sunny"] #tab-settings .settings-section,
+html[data-theme="weather_sunny"] #tab-settings .theme-option-card {
+  background: #f8f9f6;
+  border-color: var(--border);
+}
+
+html[data-theme="weather_sunny"] #tab-workouts #activity-filter-chips .chip.active,
+html[data-theme="weather_sunny"] #tab-workouts .activity-mix-item.active,
+html[data-theme="weather_sunny"] #tab-workouts .activity-item.selected,
+html[data-theme="weather_sunny"] #tab-health .lab-carousel-tab.active,
+html[data-theme="weather_sunny"] #tab-health .lab-rep-pill.active,
+html[data-theme="weather_sunny"] #tab-health .lab-cat-pill.active,
+html[data-theme="weather_sunny"] #tab-health .lab-mini-filter.active,
+html[data-theme="weather_sunny"] #tab-health .med-day-pill.active,
+html[data-theme="weather_sunny"] .body-range-btn.active,
+html[data-theme="weather_sunny"] .body-detail-tab.active,
+html[data-theme="weather_sunny"] #tab-settings .theme-option-card.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+html[data-theme="weather_sunny"] #tab-weekly .report-mode-tabs .chip.active {
+  background: #161714;
+  border-color: #161714;
+  color: #f1f2ee;
+}
+
+html[data-theme="weather_sunny"] .body-ai-trigger-btn {
+  background: var(--accent-soft);
+  border-color: rgba(168, 109, 28, 0.28);
+  color: var(--accent);
+}

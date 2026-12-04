@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v86` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v87` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v86"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v87"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -88,6 +88,8 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v87` (Tüm Uygulama Titanyum Kronometre Yayılımı):**
+  - `v86` Titanyum Kronometre tasarım dili (`#131412` Karbon-Titanyum / aydınlık `weather_sunny` temasında Mat Alüminyum `#f1f2ee`, tek **Alpin Kehribar `#d4943a`** vurgu, `Barlow Condensed` kronometre rakamları ve mineral `#5ba87d` / `#d4943a` / `#cc584c` semantik palet) uygulamanın kalan tüm sekmelerine (`#tab-body`, `#tab-health`, `#tab-workouts`, `#tab-weekly`, `#tab-archive`, `#tab-settings`), açılış (`#app-boot-splash`), giriş (`#auth-gate-overlay`), modallar, çekmeceler, `Chart.js` varsayılanlarına (`applyChartDesignDefaults`), `theme-engine.js`, `body-scale.js` ve `lab-reports.js` modüllerine yayıldı.
 - **`v86` (Titanyum Kronometre — Özgün "Unslop" Tasarım Yenilemesi):**
   - Lacivert-slate kart yığını ve iç içe kartlar kaldırılarak **Karbon-Titanyum** palete (`#131412` / `#181916`, aydınlık `weather_sunny` temasında Mat Alüminyum `#f1f2ee`), tek **Alpin Kehribar (`#d4943a`)** vurgusuna ve `Barlow Condensed` + `IBM Plex Sans/Mono` tipografi ölçeğine geçildi.
   - Üst başlıkta selamlama yerine Türkçe tarih (`4 Aralık, Cuma` — `getDashboardDateTitle`) ve sağa yaslı senkron saati; altında çerçevesiz `58px` hazırlık skoru + **25-çentikli kalibre saat bezel cetveli (`#hero-readiness-ruler`)** eklendi.

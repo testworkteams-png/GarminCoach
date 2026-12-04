@@ -777,27 +777,27 @@
     const pts = s.points;
     const last = s.latest;
     const isSunny = document.documentElement.dataset.theme === "weather_sunny";
-    const tickColor = isSunny ? "#334155" : "#9fb0c8";
-    const gridColor = isSunny ? "rgba(15, 23, 42, 0.08)" : "rgba(148, 163, 184, 0.12)";
+    const tickColor = isSunny ? "#52544d" : "#9e9c93";
+    const gridColor = isSunny ? "rgba(22, 23, 20, 0.08)" : "rgba(236, 234, 226, 0.08)";
 
     if (st.chart) st.chart.destroy();
     const datasets = [
       {
         label: `${s.name}${last.unit ? " (" + last.unit + ")" : ""}`,
         data: pts.map((p) => p.value),
-        borderColor: "#10b981",
-        backgroundColor: "rgba(16, 185, 129, 0.16)",
-        pointBackgroundColor: pts.map((p) => (p.flag === "high" ? "#ef4444" : p.flag === "low" ? "#f59e0b" : "#10b981")),
+        borderColor: "#5ba87d",
+        backgroundColor: "rgba(91, 168, 125, 0.14)",
+        pointBackgroundColor: pts.map((p) => (p.flag === "high" ? "#cc584c" : p.flag === "low" ? "#d4943a" : "#5ba87d")),
         tension: 0.25,
         pointRadius: 5,
         fill: true,
       },
     ];
     if (last.ref_high != null) {
-      datasets.push({ label: "Üst sınır", data: pts.map(() => last.ref_high), borderColor: "rgba(239, 68, 68, 0.65)", borderDash: [5, 4], pointRadius: 0, fill: false });
+      datasets.push({ label: "Üst sınır", data: pts.map(() => last.ref_high), borderColor: "rgba(204, 88, 76, 0.65)", borderDash: [5, 4], pointRadius: 0, fill: false });
     }
     if (last.ref_low != null) {
-      datasets.push({ label: "Alt sınır", data: pts.map(() => last.ref_low), borderColor: "rgba(245, 158, 11, 0.65)", borderDash: [5, 4], pointRadius: 0, fill: false });
+      datasets.push({ label: "Alt sınır", data: pts.map(() => last.ref_low), borderColor: "rgba(212, 148, 58, 0.65)", borderDash: [5, 4], pointRadius: 0, fill: false });
     }
 
     st.chart = new window.Chart(canvas.getContext("2d"), {

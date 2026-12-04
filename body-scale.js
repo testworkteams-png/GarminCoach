@@ -292,7 +292,7 @@
             bands: [
               { to: Number((0.34 * w).toFixed(1)), label: "Düşük", color: "#4f8df9" },
               { to: Number((0.42 * w).toFixed(1)), label: "Normal", color: "#22c55e" },
-              { to: Number((0.50 * w).toFixed(1)), label: "Yüksek", color: "#10b981" },
+              { to: Number((0.50 * w).toFixed(1)), label: "Yüksek", color: "#5ba87d" },
               { to: Number((0.58 * w).toFixed(1)), label: "Atletik", color: "#06b6d4" },
             ],
           };
@@ -303,7 +303,7 @@
           bands: [
             { to: 24, label: "Düşük", color: "#4f8df9" },
             { to: 31, label: "Normal", color: "#22c55e" },
-            { to: 38, label: "Yüksek", color: "#10b981" },
+            { to: 38, label: "Yüksek", color: "#5ba87d" },
             { to: 46, label: "Atletik", color: "#06b6d4" },
           ],
         };
@@ -341,7 +341,7 @@
         bands: [
           { to: 1350, label: "Düşük", color: "#4f8df9" },
           { to: 1850, label: "Normal", color: "#22c55e" },
-          { to: 2400, label: "Yüksek", color: "#10b981" },
+          { to: 2400, label: "Yüksek", color: "#5ba87d" },
         ],
       }),
     },
@@ -395,7 +395,7 @@
         bands: [
           { to: 16, label: "Düşük", color: "#f97316" },
           { to: 20, label: "Sağlıklı", color: "#22c55e" },
-          { to: 28, label: "Yüksek", color: "#10b981" },
+          { to: 28, label: "Yüksek", color: "#5ba87d" },
         ],
       }),
     },
@@ -416,7 +416,7 @@
             bands: [
               { to: Number((0.72 * w).toFixed(1)), label: "Düşük", color: "#f97316" },
               { to: Number((0.85 * w).toFixed(1)), label: "Sağlıklı", color: "#22c55e" },
-              { to: Number((0.95 * w).toFixed(1)), label: "Yüksek", color: "#10b981" },
+              { to: Number((0.95 * w).toFixed(1)), label: "Yüksek", color: "#5ba87d" },
             ],
           };
         }
@@ -426,7 +426,7 @@
           bands: [
             { to: 48, label: "Düşük", color: "#f97316" },
             { to: 64, label: "Sağlıklı", color: "#22c55e" },
-            { to: 76, label: "Yüksek", color: "#10b981" },
+            { to: 76, label: "Yüksek", color: "#5ba87d" },
           ],
         };
       },
@@ -444,7 +444,7 @@
         min: 18,
         max: 75,
         bands: [
-          { to: 32, label: "Genç", color: "#10b981" },
+          { to: 32, label: "Genç", color: "#5ba87d" },
           { to: 45, label: "Normal", color: "#22c55e" },
           { to: 58, label: "Yüksek", color: "#f97316" },
           { to: 75, label: "Çok yüksek", color: "#ef4444" },

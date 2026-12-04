@@ -1876,8 +1876,8 @@ function renderDashboard() {
   ringR.style.strokeDashoffset = String(c1 * (1 - score / 100));
   ringBB.style.strokeDashoffset = String(c2 * (1 - bbMax / 100));
 
-  const ringColor = score >= 80 ? "#34c78a" : score >= 60 ? "#28b47b" : score >= 45 ? "#e5a238" : "#e55353";
-  const bbColor = "#56a8f5";
+  const ringColor = score >= 80 ? "#5ba87d" : score >= 45 ? "#d4943a" : "#cc584c";
+  const bbColor = "#c29b61";
   ringR.style.stroke = ringColor;
   ringBB.style.stroke = bbColor;
 
@@ -7251,8 +7251,8 @@ function applyChartDesignDefaults() {
     ChartRef.defaults.font.size = 11;
     ChartRef.defaults.font.weight = 400;
   }
-  ChartRef.defaults.color = isLight ? "#475569" : "#7a8296";
-  ChartRef.defaults.borderColor = isLight ? "rgba(15, 23, 42, 0.07)" : "rgba(238, 240, 245, 0.06)";
+  ChartRef.defaults.color = isLight ? "#52544d" : "#6e6c64";
+  ChartRef.defaults.borderColor = isLight ? "rgba(22, 23, 20, 0.08)" : "rgba(236, 234, 226, 0.06)";
   if (ChartRef.defaults.elements?.line) {
     ChartRef.defaults.elements.line.borderWidth = 1.75;
     ChartRef.defaults.elements.line.tension = 0.3;
@@ -7264,10 +7264,10 @@ function applyChartDesignDefaults() {
   }
   if (ChartRef.defaults.plugins?.tooltip) {
     Object.assign(ChartRef.defaults.plugins.tooltip, {
-      backgroundColor: isLight ? "#ffffff" : "#161a23",
-      titleColor: isLight ? "#0f172a" : "#eef0f5",
-      bodyColor: isLight ? "#334155" : "#a3a9b8",
-      borderColor: isLight ? "rgba(15, 23, 42, 0.12)" : "rgba(238, 240, 245, 0.12)",
+      backgroundColor: isLight ? "#ffffff" : "#181916",
+      titleColor: isLight ? "#161714" : "#eceae2",
+      bodyColor: isLight ? "#52544d" : "#9e9c93",
+      borderColor: isLight ? "rgba(22, 23, 20, 0.14)" : "rgba(236, 234, 226, 0.14)",
       borderWidth: 1,
       padding: 10,
       cornerRadius: 8,
@@ -7284,7 +7284,7 @@ function applyChartDesignDefaults() {
       boxWidth: 7,
       boxHeight: 7,
       padding: 12,
-      color: isLight ? "#334155" : "#a3a9b8",
+      color: isLight ? "#52544d" : "#9e9c93",
     });
   }
 }
