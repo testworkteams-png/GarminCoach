@@ -10,7 +10,7 @@
   "plugins": {
     "LocalNotifications": {
       "smallIcon": "ic_stat_garmincoach",
-      "iconColor": "#00E5A3"
+      "iconColor": "#00E5FF"
     }
   }
 }

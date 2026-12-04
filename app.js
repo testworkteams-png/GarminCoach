@@ -24,6 +24,7 @@ const state = {
   weekly: null,
   monthly: null,
   notifications: [],
+  hydrationTodayMl: 0,
   integration: null,
   syncLogs: [],
   selectedActivityId: null,
@@ -363,7 +364,7 @@ async function loadAllData() {
   if (!state.auth.authenticated || !state.auth.userId) return;
   const uid = state.auth.userId;
 
-  const [settingsRes, bioRes, actRes, weekRes, monthRes, notifRes, logsRes, intRes] = await Promise.all([
+  const [settingsRes, bioRes, actRes, weekRes, monthRes, notifRes, logsRes, intRes, hydRes] = await Promise.all([
     sb.from("athlete_settings").select("*").eq("user_id", uid).maybeSingle(),
     sb.from("daily_biometrics").select("*").eq("user_id", uid).order("log_date", { ascending: false }).limit(365),
     sb.from("activities").select("*").eq("user_id", uid).order("start_time_local", { ascending: false }).limit(200),
@@ -372,6 +373,7 @@ async function loadAllData() {
     sb.from("notifications").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(25),
     sb.from("sync_logs").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(20),
     apiCall({ action: "getIntegrationStatus" }).then((r) => r.json()).catch(() => null),
+    sb.from("hydration_logs").select("amount_ml").eq("user_id", uid).eq("log_date", getIstanbulTodayIso()).then((r) => r, () => ({ data: [] })),
   ]);
 
   if (!state.auth.authenticated || state.auth.userId !== uid) return;
@@ -386,6 +388,7 @@ async function loadAllData() {
   state.monthly = monthRes.data?.[0] || null;
   state.notifications = notifRes.data || [];
   state.syncLogs = logsRes.data || [];
+  state.hydrationTodayMl = (hydRes?.data || []).reduce((s, r) => s + (Number(r.amount_ml) || 0), 0);
   if (intRes?.ok) state.integration = intRes;
 
   window.GarminThemeEngine?.refreshFromSettings(state.settings);
@@ -5177,6 +5180,9 @@ function renderRehydrationCard(act) {
     dailyBadge.textContent = `~${targetMl} ml (${glasses} bardak)`;
   }
 
+  const todayHydrationMl = Number(state.hydrationTodayMl || 0);
+  const actIdLiteral = act.activity_id != null && Number.isFinite(Number(act.activity_id)) ? Number(act.activity_id) : "null";
+
   panel.innerHTML = `
     <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 14px; border-radius:12px; background:var(--bg-surface); border:1px solid var(--border);">
       <div style="display:flex; flex-direction:column; gap:2px;">
@@ -5184,13 +5190,16 @@ function renderRehydrationCard(act) {
           <strong class="mono" style="font-size:18px; color:var(--emerald);">~${targetMl} ml</strong>
           <span class="card-sub">· ${glasses} su bardağı (250 ml)</span>
         </div>
-        <span class="card-sub">Tahmini ter kaybı: ~${sweatMl} ml (%150 telafi hedefi)</span>
+        <span class="card-sub">Tahmini ter kaybı: ~${sweatMl} ml (%150 telafi hedefi) · Bugün kaydedilen: <strong class="mono">${todayHydrationMl} ml</strong></span>
       </div>
-      <span class="card-sub">${
-        needsElectrolyte
-          ? "Uzun/yoğun seans: suya ek 1 şişe doğal maden suyu ekleyebilirsin."
-          : "Antrenman sonrası yudum yudum su içmen toparlanma için yeterli."
-      }</span>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span class="card-sub">${
+          needsElectrolyte
+            ? "Uzun/yoğun seans: suya ek 1 şişe doğal maden suyu ekleyebilirsin."
+            : "Antrenman sonrası yudum yudum su içmen toparlanma için yeterli."
+        }</span>
+        <button type="button" class="btn btn-xs" onclick="window.addHydrationFromUi(${actIdLiteral})">+250 ml</button>
+      </div>
     </div>
   `;
 }
@@ -6451,6 +6460,148 @@ window.onNativeFcmToken = function (token) {
   if (token) registerFcmTokenToServer(token);
 };
 
+const WORKOUT_NOTIF_ACTION_TYPE_ID = "WORKOUT_REPORT_ACTIONS";
+
+async function refreshHydrationToday() {
+  if (!state.auth.authenticated || !state.auth.userId) return state.hydrationTodayMl || 0;
+  try {
+    const { data, error } = await sb
+      .from("hydration_logs")
+      .select("amount_ml")
+      .eq("user_id", state.auth.userId)
+      .eq("log_date", getIstanbulTodayIso());
+    if (!error && Array.isArray(data)) {
+      state.hydrationTodayMl = data.reduce((s, r) => s + (Number(r.amount_ml) || 0), 0);
+      if (state.workoutViewMode === "detail" && state.selectedActivityId) {
+        const activeAct = state.activities.find((a) => a.activity_id === state.selectedActivityId);
+        if (activeAct) renderRehydrationCard(activeAct);
+      }
+    }
+  } catch (_) {}
+  return state.hydrationTodayMl || 0;
+}
+window.refreshHydrationSilent = refreshHydrationToday;
+
+async function addHydrationMl(amountMl = 250, activityId = null, source = "app") {
+  const ml = Math.max(50, Math.min(2000, Math.round(Number(amountMl) || 250)));
+  const logDate = getIstanbulTodayIso();
+  const parsedActId = activityId != null && Number.isFinite(Number(activityId)) && Number(activityId) > 0 ? Math.trunc(Number(activityId)) : null;
+
+  if (state.auth.authenticated && state.auth.userId) {
+    try {
+      const { error } = await sb.from("hydration_logs").insert({
+        user_id: state.auth.userId,
+        log_date: logDate,
+        amount_ml: ml,
+        activity_id: parsedActId,
+        source: source === "notif_action" ? "notif_action" : "app",
+      });
+      if (!error) {
+        const total = await refreshHydrationToday();
+        showToast(`💧 +${ml} ml su kaydedildi (Bugün: ${total} ml)`);
+        return total;
+      }
+    } catch (_) {}
+  }
+
+  const todayKey = `gc_hydration_${logDate}`;
+  let total = ml;
+  try {
+    total = (Number(localStorage.getItem(todayKey)) || 0) + ml;
+    localStorage.setItem(todayKey, String(total));
+  } catch (_) {}
+  showToast(`💧 +${ml} ml su kaydedildi (Bugün: ${total} ml — yerel takip)`);
+  return total;
+}
+window.addHydrationFromUi = (activityId) => addHydrationMl(250, activityId, "app");
+
+function openWorkoutDetailFromNotif(activityId) {
+  document.querySelector('[data-tab="workouts"]')?.click();
+  if (activityId) {
+    state.activityFilter = "ALL";
+    state.selectedActivityId = Number(activityId);
+    state.workoutViewMode = "detail";
+    renderWorkouts();
+  }
+}
+
+async function registerWorkoutLocalNotificationActions() {
+  if (state._workoutLocalNotifReady) return;
+  const ln = window.Capacitor?.Plugins?.LocalNotifications;
+  if (!ln) return;
+  state._workoutLocalNotifReady = true;
+  try {
+    if (typeof ln.registerActionTypes === "function") {
+      await ln.registerActionTypes({
+        types: [
+          {
+            id: WORKOUT_NOTIF_ACTION_TYPE_ID,
+            actions: [
+              { id: "ADD_WATER_250", title: "💧 250 ml Ekle" },
+              { id: "VIEW_DETAILS", title: "Detayları Gör", foreground: true },
+            ],
+          },
+        ],
+      });
+    }
+    if (typeof ln.addListener === "function") {
+      ln.addListener("localNotificationActionPerformed", (action) => {
+        const extra = action?.notification?.extra || {};
+        if (extra.type !== "WORKOUT_REPORT" && extra.tab !== "workouts") return;
+        const actionId = action?.actionId || "tap";
+        if (actionId === "ADD_WATER_250") {
+          addHydrationMl(250, extra.activity_id || null, "notif_action");
+          return;
+        }
+        const runOpen = () => openWorkoutDetailFromNotif(extra.activity_id);
+        if (state.auth.authenticated) {
+          loadAllData().then(runOpen).catch(runOpen);
+        } else {
+          runOpen();
+        }
+      });
+    }
+  } catch (_) {}
+}
+
+async function showWorkoutReportLocalNotification(data) {
+  const ln = window.Capacitor?.Plugins?.LocalNotifications;
+  if (!ln || typeof ln.schedule !== "function") return false;
+  try {
+    let perm = await ln.checkPermissions?.();
+    if (perm?.display === "prompt") {
+      perm = await ln.requestPermissions?.();
+    }
+    if (perm && perm.display !== "granted") return false;
+    await registerWorkoutLocalNotificationActions();
+    const fullBody = String(data?.full_body || data?.body || "").trim();
+    const shortBody = String(data?.short_body || fullBody.split("\n")[0] || fullBody).slice(0, 140);
+    const notifId = Number(data?.notif_id) || Math.floor(405000 + (Date.now() % 90000));
+    await ln.schedule({
+      notifications: [
+        {
+          id: notifId,
+          title: String(data?.title || "⚡ Antrenman Raporu"),
+          body: shortBody,
+          largeBody: fullBody,
+          summaryText: String(data?.summary_text || "Antrenman Raporu"),
+          iconColor: "#00E5FF",
+          actionTypeId: WORKOUT_NOTIF_ACTION_TYPE_ID,
+          extra: {
+            type: "WORKOUT_REPORT",
+            tab: "workouts",
+            activity_id: data?.activity_id ? Number(data.activity_id) : null,
+            rehyd_ml: data?.rehyd_ml ? Number(data.rehyd_ml) : null,
+          },
+        },
+      ],
+    });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 window.handleNativeNotifRoute = function () {
   const raw = window.GarminNativeNotif?.consumePendingNotifRoute?.();
   if (!raw) return;
@@ -6458,6 +6609,10 @@ window.handleNativeNotifRoute = function () {
   try {
     data = JSON.parse(raw) || {};
   } catch (_) {
+    return;
+  }
+  if (data.action_id === "ADD_WATER_250") {
+    addHydrationMl(250, data.activity_id || null, "notif_action");
     return;
   }
   const runRoute = () => {
@@ -6470,10 +6625,7 @@ window.handleNativeNotifRoute = function () {
       document.querySelector(`[data-tab="${targetTab}"]`)?.click();
     }
     if (data.activity_id) {
-      state.activityFilter = "ALL";
-      state.selectedActivityId = Number(data.activity_id);
-      state.workoutViewMode = "detail";
-      renderWorkouts();
+      openWorkoutDetailFromNotif(data.activity_id);
     }
     if (data.mode === "monthly" || data.type === "MONTHLY_CEO") {
       switchCeoMode("monthly");
@@ -6492,6 +6644,7 @@ window.handleNativeNotifRoute = function () {
 };
 
 async function initNativePushIfAvailable() {
+  registerWorkoutLocalNotificationActions();
   if (state._pushInitialized) return;
   if (!state.auth.authenticated) return;
 
@@ -6522,7 +6675,11 @@ async function initNativePushIfAvailable() {
       await registerFcmTokenToServer(token.value);
     });
 
-    push.addListener("pushNotificationReceived", () => {
+    push.addListener("pushNotificationReceived", (notification) => {
+      const data = notification?.data || {};
+      if (data.type === "WORKOUT_REPORT") {
+        showWorkoutReportLocalNotification(data);
+      }
       loadAllData().catch(() => {});
     });
 

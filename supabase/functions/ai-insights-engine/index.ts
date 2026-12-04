@@ -759,6 +759,40 @@ Deno.serve(async (req: Request) => {
         return jsonResp({ ok: true, kind: "med_taken", medication_id: medicationId, log_date: logDate, time_slot: timeSlot }, 200, req);
       }
 
+      if (kind === "add_water") {
+        const amountMl = Math.round(Number(body.amount_ml || 250));
+        if (!Number.isFinite(amountMl) || amountMl < 50 || amountMl > 2000) {
+          return jsonResp({ ok: false, error: "Geçersiz su miktarı." }, 400, req);
+        }
+        const logDate = String(body.log_date || ist.dateStr).trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(logDate)) {
+          return jsonResp({ ok: false, error: "Geçersiz tarih formatı." }, 400, req);
+        }
+        const rawActId = body.activity_id != null && String(body.activity_id).trim() !== "" ? Number(body.activity_id) : null;
+        const activityId = rawActId != null && Number.isFinite(rawActId) && rawActId > 0 ? Math.trunc(rawActId) : null;
+
+        const { error: insErr } = await supabase
+          .from("hydration_logs")
+          .insert({
+            user_id: verifiedUserId,
+            log_date: logDate,
+            amount_ml: amountMl,
+            activity_id: activityId,
+            source: "notif_action",
+          });
+        if (insErr) return jsonResp({ ok: false, error: insErr.message }, 400, req);
+
+        const { data: dayRows, error: sumErr } = await supabase
+          .from("hydration_logs")
+          .select("amount_ml")
+          .eq("user_id", verifiedUserId)
+          .eq("log_date", logDate);
+        if (sumErr) return jsonResp({ ok: false, error: sumErr.message }, 400, req);
+
+        const todayTotalMl = (dayRows || []).reduce((acc: number, r: any) => acc + (Number(r.amount_ml) || 0), 0);
+        return jsonResp({ ok: true, kind: "add_water", amount_ml: amountMl, log_date: logDate, today_total_ml: todayTotalMl }, 200, req);
+      }
+
       return jsonResp({ ok: false, error: `Bilinmeyen quick action türü: ${kind}` }, 400, req);
     }
 

@@ -87,11 +87,11 @@ jobs:
           if colors_path.exists():
               txt = colors_path.read_text(encoding="utf-8")
               if 'name="notif_accent"' not in txt:
-                  txt = txt.replace("</resources>", '    <color name="notif_accent">#00E5A3</color>\n</resources>')
+                  txt = txt.replace("</resources>", '    <color name="notif_accent">#00E5FF</color>\n</resources>')
               colors_path.write_text(txt, encoding="utf-8")
           else:
               colors_path.write_text(
-                  '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="notif_accent">#00E5A3</color>\n</resources>\n',
+                  '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="notif_accent">#00E5FF</color>\n</resources>\n',
                   encoding="utf-8",
               )
           PY
@@ -336,7 +336,7 @@ jobs:
 
                   createChannel(nm, CHANNEL_AI_INSIGHTS, "Günlük AI Özeti", "Günlük yapay zeka sağlık ve performans özetleri", Color.parseColor("#00E5A3"));
                   createChannel(nm, CHANNEL_MEDICATIONS, "İlaç & Takviye Hatırlatıcıları", "Günlük ilaç ve vitamin doz hatırlatmaları", Color.parseColor("#38BDF8"));
-                  createChannel(nm, CHANNEL_WORKOUTS, "Antrenman & CEO Raporları", "Antrenman sonrası analizler, sabah, haftalık ve aylık raporlar", Color.parseColor("#00E5A3"));
+                  createChannel(nm, CHANNEL_WORKOUTS, "Antrenman & CEO Raporları", "Antrenman sonrası analizler, sabah, haftalık ve aylık raporlar", Color.parseColor("#00E5FF"));
                   createChannel(nm, CHANNEL_REMINDERS, "Tartı & Diğer Hatırlatıcılar", "Tartılma ve genel hatırlatıcı bildirimleri", Color.parseColor("#38BDF8"));
               }
 
@@ -495,6 +495,65 @@ jobs:
                   notifySafely(ctx, notifId, b);
               }
 
+              private static int parseColorOrDefault(String hex, String fallback) {
+                  try {
+                      if (hex != null && hex.trim().startsWith("#")) {
+                          return Color.parseColor(hex.trim());
+                      }
+                  } catch (Throwable ignored) {}
+                  return Color.parseColor(fallback);
+              }
+
+              public static void showWorkoutReportNotification(
+                  Context ctx,
+                  int notifId,
+                  String title,
+                  String shortBody,
+                  String fullBody,
+                  String summaryText,
+                  String activityId,
+                  String colorHex,
+                  String routeJson
+              ) {
+                  ensureChannels(ctx);
+                  String safeTitle = (title != null && !title.isEmpty()) ? title : "⚡ Antrenman Raporu";
+                  String safeFull = (fullBody != null && !fullBody.isEmpty()) ? fullBody : shortBody;
+                  String safeShort = (shortBody != null && !shortBody.isEmpty()) ? shortBody : safeFull;
+
+                  PendingIntent tapPi = buildOpenAppPendingIntent(ctx, notifId + 30000, routeJson);
+                  PendingIntent detailsPi = buildOpenAppPendingIntent(ctx, notifId + 35000, routeJson);
+
+                  Intent waterIntent = new Intent(ctx, GarminNotifActionReceiver.class);
+                  waterIntent.setAction(GarminNotifActionReceiver.ACTION_ADD_WATER);
+                  waterIntent.putExtra("notif_id", notifId);
+                  waterIntent.putExtra("activity_id", activityId != null ? activityId : "");
+                  waterIntent.putExtra("amount_ml", 250);
+                  waterIntent.putExtra("log_date", todayIstanbulDate());
+                  PendingIntent waterPi = PendingIntent.getBroadcast(
+                      ctx,
+                      notifId * 10 + 5,
+                      waterIntent,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+
+                  NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_WORKOUTS)
+                      .setSmallIcon(R.drawable.ic_stat_garmincoach)
+                      .setColor(parseColorOrDefault(colorHex, "#00E5FF"))
+                      .setContentTitle(safeTitle)
+                      .setContentText(safeShort)
+                      .setStyle(new NotificationCompat.BigTextStyle()
+                          .bigText(safeFull)
+                          .setBigContentTitle(safeTitle)
+                          .setSummaryText(summaryText != null && !summaryText.isEmpty() ? summaryText : "Antrenman Raporu"))
+                      .setPriority(NotificationCompat.PRIORITY_HIGH)
+                      .setAutoCancel(true)
+                      .setContentIntent(tapPi)
+                      .addAction(0, "💧 250 ml Ekle", waterPi)
+                      .addAction(0, "Detayları Gör", detailsPi);
+
+                  notifySafely(ctx, notifId, b);
+              }
+
               public static void showGenericRichNotification(
                   Context ctx,
                   int notifId,
@@ -503,6 +562,7 @@ jobs:
                   String shortBody,
                   String fullBody,
                   String summaryText,
+                  String colorHex,
                   String routeJson
               ) {
                   ensureChannels(ctx);
@@ -515,7 +575,7 @@ jobs:
 
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, ch)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
-                      .setColor(Color.parseColor("#00E5A3"))
+                      .setColor(parseColorOrDefault(colorHex, "#00E5FF"))
                       .setContentTitle(safeTitle)
                       .setContentText(safeShort)
                       .setStyle(new NotificationCompat.BigTextStyle()
@@ -540,7 +600,7 @@ jobs:
                   ensureChannels(ctx);
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, channelId)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
-                      .setColor(Color.parseColor(success ? "#00E5A3" : "#F59E0B"))
+                      .setColor(Color.parseColor(success ? "#00E5FF" : "#F59E0B"))
                       .setContentTitle(title)
                       .setContentText(message)
                       .setOnlyAlertOnce(true)
@@ -694,9 +754,9 @@ jobs:
                   return df.format(new Date());
               }
 
-              public static boolean postQuickAction(Context ctx, JSONObject payload) {
+              public static JSONObject postQuickActionJson(Context ctx, JSONObject payload) {
                   String token = getActionToken(ctx);
-                  if (token == null || token.isEmpty()) return false;
+                  if (token == null || token.isEmpty()) return null;
                   HttpURLConnection conn = null;
                   try {
                       URL url = new URL(SUPABASE_AI_URL);
@@ -724,15 +784,19 @@ jobs:
                           }
                       }
                       if (code >= 200 && code < 300) {
-                          JSONObject resObj = new JSONObject(resp.toString());
-                          return resObj.optBoolean("ok", false);
+                          return new JSONObject(resp.toString());
                       }
-                      return false;
+                      return null;
                   } catch (Throwable ignored) {
-                      return false;
+                      return null;
                   } finally {
                       if (conn != null) conn.disconnect();
                   }
+              }
+
+              public static boolean postQuickAction(Context ctx, JSONObject payload) {
+                  JSONObject res = postQuickActionJson(ctx, payload);
+                  return res != null && res.optBoolean("ok", false);
               }
           }
           JAVA
@@ -768,6 +832,8 @@ jobs:
                   String fullBody = data != null ? data.get("full_body") : null;
                   String summaryText = data != null ? data.get("summary_text") : null;
                   String channel = data != null ? data.get("channel") : null;
+                  String colorHex = data != null ? data.get("color") : null;
+                  String activityId = data != null ? data.get("activity_id") : "";
                   String insightId = data != null ? data.get("insight_id") : "";
 
                   if ((title == null || title.isEmpty()) && remoteMessage.getNotification() != null) {
@@ -812,6 +878,18 @@ jobs:
                           insightId,
                           routeJson
                       );
+                  } else if ("WORKOUT_REPORT".equals(type)) {
+                      GarminNotifHelper.showWorkoutReportNotification(
+                          this,
+                          notifId,
+                          title,
+                          shortBody,
+                          fullBody,
+                          summaryText,
+                          activityId,
+                          colorHex,
+                          routeJson
+                      );
                   } else {
                       GarminNotifHelper.showGenericRichNotification(
                           this,
@@ -821,6 +899,7 @@ jobs:
                           shortBody,
                           fullBody,
                           summaryText,
+                          colorHex,
                           routeJson
                       );
                   }
@@ -842,6 +921,7 @@ jobs:
               public static final String ACTION_AI_FEEDBACK = "com.testworkteams.garmincoach.ACTION_AI_FEEDBACK";
               public static final String ACTION_MED_TAKEN = "com.testworkteams.garmincoach.ACTION_MED_TAKEN";
               public static final String ACTION_MED_SKIP = "com.testworkteams.garmincoach.ACTION_MED_SKIP";
+              public static final String ACTION_ADD_WATER = "com.testworkteams.garmincoach.ACTION_ADD_WATER";
 
               @Override
               public void onReceive(Context context, Intent intent) {
@@ -937,6 +1017,53 @@ jobs:
                                       GarminNotifHelper.CHANNEL_MEDICATIONS,
                                       "⚠️ İşaretlenemedi",
                                       "İnternet veya oturum anahtarı eksik; uygulamayı açıp kontrol edin.",
+                                      false
+                                  );
+                              }
+                          } catch (Throwable ignored) {
+                          } finally {
+                              pr.finish();
+                          }
+                      });
+                      return;
+                  }
+
+                  if (ACTION_ADD_WATER.equals(action)) {
+                      final String activityId = intent.getStringExtra("activity_id");
+                      final int amountMl = intent.getIntExtra("amount_ml", 250);
+                      final String logDate = intent.getStringExtra("log_date");
+                      Executors.newSingleThreadExecutor().execute(() -> {
+                          try {
+                              JSONObject body = new JSONObject();
+                              body.put("action", "nativeQuickAction");
+                              body.put("kind", "add_water");
+                              body.put("amount_ml", amountMl);
+                              body.put("log_date", logDate != null && !logDate.isEmpty() ? logDate : GarminNotifHelper.todayIstanbulDate());
+                              if (activityId != null && !activityId.isEmpty()) {
+                                  body.put("activity_id", activityId);
+                              }
+
+                              JSONObject res = GarminNotifHelper.postQuickActionJson(appCtx, body);
+                              if (res != null && res.optBoolean("ok", false)) {
+                                  int totalMl = res.optInt("today_total_ml", amountMl);
+                                  GarminNotifHelper.showActionResultAndAutoCancel(
+                                      appCtx,
+                                      notifId,
+                                      GarminNotifHelper.CHANNEL_WORKOUTS,
+                                      "💧 +" + amountMl + " ml Su Eklendi",
+                                      "Bugün toplam " + totalMl + " ml kaydedildi.",
+                                      true
+                                  );
+                                  MainActivity.evalJsIfAlive(
+                                      "window.refreshHydrationSilent && window.refreshHydrationSilent();"
+                                  );
+                              } else {
+                                  GarminNotifHelper.showActionResultAndAutoCancel(
+                                      appCtx,
+                                      notifId,
+                                      GarminNotifHelper.CHANNEL_WORKOUTS,
+                                      "⚠️ Su Kaydedilemedi",
+                                      "İnternet veya oturum anahtarı eksik; uygulamayı açıp tekrar deneyin.",
                                       false
                                   );
                               }

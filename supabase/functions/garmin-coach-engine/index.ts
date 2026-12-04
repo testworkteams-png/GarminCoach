@@ -931,19 +931,31 @@ async function sendUserNotification(
         HEALTH_ALERT: "Sağlık & Toparlanma Uyarısı",
       };
       const fullBody = String(notif.body || "").trim();
-      const shortBody = fullBody.slice(0, 140);
+      const firstLine = fullBody.split("\n")[0]?.trim() || "";
+      const shortBody = (firstLine || fullBody).slice(0, 140);
       const flatData: Record<string, string> = {
         type: notif.type,
         channel: "workouts_reports",
         title: String(notif.title || "GarminCoach Pro"),
         short_body: shortBody,
         full_body: fullBody,
+        color: "#00E5FF",
         summary_text: summaryLabels[notif.type] || "GarminCoach Pro",
         notif_id: deterministicReportNotifId(`${notif.type}:${notif.activity_id ?? notif.report_date ?? notif.title}`),
         ...(notif.activity_id != null ? { activity_id: String(notif.activity_id) } : {}),
         ...(notif.report_date ? { report_date: String(notif.report_date) } : {}),
         ...(notif.payload?.tab ? { tab: String(notif.payload.tab) } : {}),
         ...(notif.payload?.mode ? { mode: String(notif.payload.mode) } : {}),
+        ...(notif.payload?.rehyd_ml != null ? { rehyd_ml: String(notif.payload.rehyd_ml) } : {}),
+        ...(notif.type === "WORKOUT_REPORT"
+          ? {
+              action_type: "WORKOUT_REPORT_ACTIONS",
+              actions_json: JSON.stringify([
+                { id: "ADD_WATER_250", title: "💧 250 ml Ekle", amount_ml: 250 },
+                { id: "VIEW_DETAILS", title: "Detayları Gör" },
+              ]),
+            }
+          : {}),
       };
       for (const tk of tokens) {
         try {
@@ -2258,6 +2270,16 @@ function formatAthleteFirstName(displayName?: string | null): string | null {
   return first.charAt(0).toUpperCase() + first.slice(1);
 }
 
+function getWorkoutEmoji(activityType?: string | null, activityName?: string | null): string {
+  const key = `${activityType || ""} ${activityName || ""}`.toLowerCase();
+  if (/row|kürek|kurek|kayak|paddle/.test(key)) return "🚣";
+  if (/run|koş|kosu|treadmill|trail/.test(key)) return "🏃";
+  if (/walk|hik|yürüy|yuruy/.test(key)) return "🚶";
+  if (/strength|weight|kuvvet|ağırlık|agirlik|dumbbell/.test(key)) return "💪";
+  if (/swim|yüz|yuz/.test(key)) return "🏊";
+  return "⚡";
+}
+
 async function analyzeAndNotifyWorkout(
   supabase: any,
   userId: string,
@@ -2299,11 +2321,14 @@ async function analyzeAndNotifyWorkout(
     : "bilinmiyor";
   const firstName = formatAthleteFirstName(displayName);
 
-  const prompt = `${firstName ? `Sporcu Adı: ${firstName}. Antrenmanı ${firstName}'in ilk bakışta anlayacağı` : "Antrenmanı sporcunun ilk bakışta anlayacağı"} sade, samimi, sıcak bir Türkçe ile analiz et (jargon kullanma${firstName ? `, uygun yerde ${firstName} diye hitap edebilirsin` : ""}).
+  const prompt = `${firstName ? `Sporcu Adı: ${firstName}. Antrenmanı sporcunun` : "Antrenmanı sporcunun"} ilk bakışta anlayacağı sade, samimi, net bir Türkçe ile analiz et (jargon kullanma${firstName ? `; ${firstName} adını en fazla bir kez kullan` : ""}).
 Aktivite: ${latest.activity_name} (${latest.activity_type}), süre ${durMin} dk, mesafe ${distKm} km, kalori ${latest.calories ?? "--"} kcal, ort nabız ${latest.avg_hr ?? "--"} atım/dk, maks nabız ${latest.max_hr ?? "--"} atım/dk, nabız bölgeleri (${zonesTxt}), dayanıklılık etkisi ${latest.aerobic_te ?? "-"}, güç etkisi ${latest.anaerobic_te ?? "-"}, yük ${latest.training_load ?? "-"}.
 Önceki kıyas: ${comparison.verdict || "Yok"}
-Önemli: Sıvı/su miktarı ayrı bir kartta gösterildiği için summary ve recovery_plan içinde kesin ml veya bardak sayısı YAZMA.
-JSON döndür: {"summary":"1-2 cümle net özet","highlight":"En güçlü kazanım / dikkat çeken detay","recovery_plan":"Uyku, beslenme ve esneme/dinlenme odaklı toparlanma planı (ml/bardak sayısı yazma)","next_step":"Bir sonraki gün için net öneri"}`;
+Kurallar:
+- "summary" alanı bildirimde gösterilecek; en fazla 1-2 kısa, vurucu kondisyon cümlesi yaz.
+- "summary" ve "next_step" içinde cinsiyet, ten rengi veya ZWJ içeren birleşik emoji KESİNLİKLE kullanma (mümkünse hiç emoji ekleme).
+- Sıvı/su miktarı ayrı bir satırda gösterildiği için summary ve recovery_plan içinde kesin ml veya bardak sayısı YAZMA.
+JSON döndür: {"summary":"1-2 kısa vurucu kondisyon cümlesi","highlight":"En güçlü kazanım / dikkat çeken detay","recovery_plan":"Uyku, beslenme ve esneme/dinlenme odaklı toparlanma planı (ml/bardak sayısı yazma)","next_step":"Kısa toparlanma / bir sonraki adım önerisi"}`;
 
   const aiWorkout = (await geminiApiCagir(prompt, 0.25, undefined, geminiKey)) || {
     summary: `${firstName ? `${firstName}, ` : ""}${latest.activity_name} tamamlandı (${durMin} dk${distKm > 0 ? `, ${distKm} km` : ""}, ort. ${latest.avg_hr ?? "--"} atım/dk).`,
@@ -2323,15 +2348,33 @@ JSON döndür: {"summary":"1-2 cümle net özet","highlight":"En güçlü kazan�
     .eq("user_id", userId)
     .eq("activity_id", latest.activity_id);
 
+  const workoutEmoji = getWorkoutEmoji(latest.activity_type, latest.activity_name);
+  const metricParts: string[] = [];
+  if (durMin > 0) metricParts.push(`⏳ ${durMin} dk`);
+  if (latest.avg_hr != null && Number(latest.avg_hr) > 0) metricParts.push(`❤ ${Math.round(Number(latest.avg_hr))} bpm`);
+  if (latest.calories != null && Number(latest.calories) > 0) metricParts.push(`🔥 ${Math.round(Number(latest.calories))} kcal`);
+  const metricsLine = metricParts.join(" • ");
+  const summaryText = String(aiWorkout.summary || "").trim();
+  const recoveryTip = String(aiWorkout.next_step || "").trim();
+  const hydrationLine = `💧 ~${cups} bardak (${rehydMl} ml) su iç.${recoveryTip ? ` ${recoveryTip}` : ""}`;
+  const notifBody = [
+    metricsLine,
+    metricsLine ? "" : null,
+    summaryText,
+    hydrationLine,
+  ]
+    .filter((line): line is string => line !== null && (line === "" || line.length > 0))
+    .join("\n");
+
   let notification = null;
   if (sendPush) {
     notification = await sendUserNotification(supabase, userId, {
       type: "WORKOUT_REPORT",
-      title: `🏃 ${firstName ? `${firstName}, Antrenman Raporun` : "Antrenman Raporun"}: ${latest.activity_name}`,
-      body: `${aiWorkout.summary} ~${cups} bardak (${rehydMl} ml) su iç. ${aiWorkout.next_step}`,
+      title: `${workoutEmoji} ${latest.activity_name}`,
+      body: notifBody,
       activity_id: Number(latest.activity_id),
       report_date: toIstanbulDateStr(latest.start_time_local || nowIso),
-      payload: { tab: "workouts", activity_id: Number(latest.activity_id) },
+      payload: { tab: "workouts", activity_id: Number(latest.activity_id), rehyd_ml: rehydMl },
     });
   }
 

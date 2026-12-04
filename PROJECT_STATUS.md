@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v88` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v89` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -50,13 +50,13 @@
 ### Kullanılan Başlıca Tablolar
 - **Profil & Entegrasyon:** `athlete_settings`, `user_integrations`, `user_push_tokens`, `user_settings`
 - **Garmin Biyometri & Raporlar:** `daily_biometrics`, `activities`, `weekly_strategies`, `monthly_reports`, `ai_insights`, `notifications`, `sync_logs`
-- **Vücut, İlaç & Tahlil:** `body_composition`, `medications`, `medication_logs`, `lab_reports`, `lab_results`, `lab_ai_overview`
+- **Vücut, İlaç & Tahlil:** `body_composition`, `medications`, `medication_logs`, `hydration_logs`, `lab_reports`, `lab_results`, `lab_ai_overview`
 
 ### Aktif Edge Functions (`verify_jwt: false`, `import_map: deno.json`)
 | Fonksiyon | Güncel Sürüm | Görev & Optimizasyon Notları |
 | :--- | :---: | :--- |
-| `garmin-coach-engine` | `v31` | Garmin Connect senkronu (Training Readiness + `trainingstatus/aggregated` `recovery_time_min` çekimi, HTTP 401 token yenileme+tekrar deneme, `user_integrations` üzerinde 22 saatlik kalıcı DB Bearer token önbelleği + JWT `exp` ayrıştırma, `HTTP 5xx/429` 4x backoff retry + Cloudflare `ct`/`cf-ray` teşhisi, `onlyActivities` için 15 dk token 500 soğuma koruması, `saveGarminIntegration` 500 durumunda yeni `GCDC_` anahtarını kaybetmeden saklama, koruyucu `telemetry_extra` birleştirme, SSRF domain doğrulama), `x-cron-secret` doğrulaması, atomik antrenman bildirimi kilidi, data-only FCM (`workouts_reports` kanalı + `full_body`/`summary_text`), dinamik CORS (`getCorsHeaders`), `yeniAntrenmanKontrol` için `onlyActivities: true`, 30 saatlik hava/AQI slotları (`hourly_slots`) + şehir önbellek kontrolü, günlük/haftalık/aylık rapor & koç soru-cevap (`askCoach`). |
-| `ai-insights-engine` | `v7` | Günlük Active Intelligence kartı (`toIstanbulDateStr`, dinamik CORS + `x-notif-action-token`, `x-cron-secret`, sızdırmaz `cronDispatch`/`health`, data-only FCM `AI_INSIGHT` + çift isim koruma + kısa `summary_text` + `sendTestPush` test bildirimi, Android arka plan butonları için HMAC-SHA256 `nativeQuickAction` (`ai_feedback` & `med_taken`), FCM geçersiz token devre dışı bırakma, `ai_insights` + `activity_id` önbellek dönüşü). |
+| `garmin-coach-engine` | `v32` | Garmin Connect senkronu (Training Readiness + `trainingstatus/aggregated` `recovery_time_min` çekimi, HTTP 401 token yenileme+tekrar deneme, `user_integrations` üzerinde 22 saatlik kalıcı DB Bearer token önbelleği + JWT `exp` ayrıştırma, `HTTP 5xx/429` 4x backoff retry + Cloudflare `ct`/`cf-ray` teşhisi, `onlyActivities` için 15 dk token 500 soğuma koruması, `saveGarminIntegration` 500 durumunda yeni `GCDC_` anahtarını kaybetmeden saklama, koruyucu `telemetry_extra` birleştirme, SSRF domain doğrulama), `x-cron-secret` doğrulaması, atomik antrenman bildirimi kilidi, Garmin uyumlu tek-karakterli aktivite emojili & 3-bölümlü çok satırlı antrenman raporu + `color: "#00E5FF"` ve `WORKOUT_REPORT_ACTIONS` içeren data-only FCM (`workouts_reports` kanalı + `full_body`/`summary_text`), dinamik CORS (`getCorsHeaders`), `yeniAntrenmanKontrol` için `onlyActivities: true`, 30 saatlik hava/AQI slotları (`hourly_slots`) + şehir önbellek kontrolü, günlük/haftalık/aylık rapor & koç soru-cevap (`askCoach`). |
+| `ai-insights-engine` | `v9` | Günlük Active Intelligence kartı (`toIstanbulDateStr`, dinamik CORS + `x-notif-action-token`, `x-cron-secret`, sızdırmaz `cronDispatch`/`health`, data-only FCM `AI_INSIGHT` + çift isim koruma + kısa `summary_text` + `sendTestPush` test bildirimi, Android arka plan butonları için HMAC-SHA256 `nativeQuickAction` (`ai_feedback`, `med_taken` ve `hydration_logs` destekli `add_water`), FCM geçersiz token devre dışı bırakma, `ai_insights` + `activity_id` önbellek dönüşü). |
 | `parse-scale-screenshot` | `v6` | Honor/Huawei tartı görseli OCR (`x-goog-api-key` + `thinkingBudget: 0` + `+03:00` zaman damgası düzeltmesi + HTTP `415`/boyut koruması) & `analyzeBodyComposition` (`notifications` önbellek kontrolü). |
 | `parse-lab-report` | `v8` | E-Nabız/hastane kan tahlili PDF OCR (`num()` operatör temizliği, `ref_high` birleştirme, `lab_results` `reportIds` filtresi), eczane ilaç etiketi OCR ve birleşik laboratuvar özeti. |
 
@@ -88,6 +88,11 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v89` (`garmin-coach-engine v32` & `ai-insights-engine v9` — Uçtan Uca Garmin/Android Antrenman Bildirimleri & Hidrasyon Takibi):**
+  - **Veritabanı & Arka Uç (`hydration_logs`, `ai-insights-engine v9`):** Kullanıcı bazlı RLS politikalarına sahip `public.hydration_logs` tablosu oluşturuldu (`20261204000001_hydration_logs.sql`); `ai-insights-engine` `nativeQuickAction` uç noktasına günlük toplam su miktarını dönen `kind: "add_water"` aksiyonu eklendi ve canlıya alındı.
+  - **Başlık, Dinamik Emoji & 3 Bölümlü Gövde (`garmin-coach-engine`):** `Ali, Antrenman Raporun:` tekrarı kaldırılarak `{emoji} {Aktivite Adı}` formatına geçildi; Garmin saatlerde kutucuk (`□`) oluşmaması için yalnızca tek karakterli temel emojiler (`🚣`, `🏃`, `🚶`, `💪`, `🏊`, `⚡`) eşleştirildi (`getWorkoutEmoji`). Bildirim gövdesi `⏳ {süre} dk • ❤ {ort_nabız} bpm • 🔥 {kalori} kcal\n\n{1-2 cümle AI özeti}\n💧 ~{cups} bardak ({rehydMl} ml) su iç. {toparlanma}` düzenine geçirildi; Gemini promptu bileşik emoji kullanmayacak şekilde güncellendi.
+  - **Native Android & Garmin Saat Butonları (`build-android-apk.yml`, `capacitor.config.json`):** `notif_accent`, `CHANNEL_WORKOUTS`, `LocalNotifications.iconColor` ve FCM `data.color` `#00E5FF` yapıldı; `GarminNotifHelper.showWorkoutReportNotification`, `GarminFirebaseMessagingService` `WORKOUT_REPORT` dalı ve `GarminNotifActionReceiver.ACTION_ADD_WATER` (`💧 250 ml Ekle` + `Detayları Gör`) eklendi.
+  - **Ön Yüz & CI/CD (`app.js`, `deploy-edge-functions.yml`):** `app.js` `public.hydration_logs` tablosuna bağlandı (`addHydrationMl`, `refreshHydrationToday`, `renderRehydrationCard` içinde bugünkü toplam su + `+250 ml` butonu); Edge Function'ların otomatik dağıtımı için `.github/workflows/deploy-edge-functions.yml` eklendi.
 - **`v88` (Sabah Hazırlık & Body Battery Çift Halka Renk Ayrıştırması):**
   - Dış Halka (Hazırlık — duruma duyarlı `#5ba87d` / `#d4943a` / `#d4783a` / `#cc584c`) ile İç Halka (Body Battery — soğuk mineral Çelik Mavisi `#5b9bd5`) net biçimde ayrıştırıldı; iç halka oku (`#ring-arrow-bb`), sol kenarlığı, nokta/değer rozeti ve `BB` etiketi `bbColor` ile birebir senkronize edildi.
   - Alt 4 bileşen çubuğu (`computeClientReadinessComponents`) halkalarla tutarlı mineral tonlara (`#5b9bd5`, `#8f88d6`, `#5ba87d`, `#d4943a`) güncellendi.
