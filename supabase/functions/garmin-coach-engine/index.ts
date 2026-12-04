@@ -1371,30 +1371,104 @@ function resolveGarminCredentials(integration: any) {
 
 const garminBearerCache = new Map<string, { token: string; exp: number }>();
 
-async function exchangeGarminBearerToken(base: string, garminKey: string) {
-  let bearerToken = garminKey;
-  if (garminKey.startsWith("GCDC_")) {
-    const cacheKey = `${base}::${garminKey}`;
+function parseJwtExpMs(token: string): number | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded));
+    return typeof payload?.exp === "number" && Number.isFinite(payload.exp) ? payload.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+async function exchangeGarminBearerToken(
+  base: string,
+  garminKey: string,
+  opts?: { supabase?: any; userId?: string; integration?: any; forceRefresh?: boolean }
+) {
+  if (!garminKey.startsWith("GCDC_")) return garminKey;
+
+  const cacheKey = `${base}::${garminKey}`;
+  if (!opts?.forceRefresh) {
     const cached = garminBearerCache.get(cacheKey);
     if (cached && Date.now() < cached.exp) {
       return cached.token;
     }
-    const tokenRes = await fetch(`${base}/personalapitoken-service/personal-api/personal-api-key/token`, {
-      method: "POST",
-      headers: {
-        Authorization: `ApiKey ${garminKey}`,
-        Accept: "text/plain",
-      },
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!tokenRes.ok) {
-      const errTxt = await tokenRes.text();
-      throw new Error(`Garmin Token HTTP ${tokenRes.status}: ${errTxt.slice(0, 160)}`);
+    const dbToken = String(opts?.integration?.garmin_bearer_token || "").trim();
+    const dbExpMs = opts?.integration?.garmin_bearer_expires_at
+      ? Date.parse(opts.integration.garmin_bearer_expires_at)
+      : NaN;
+    if (dbToken && Number.isFinite(dbExpMs) && dbExpMs > Date.now() + 2 * 60 * 1000) {
+      garminBearerCache.set(cacheKey, { token: dbToken, exp: dbExpMs });
+      return dbToken;
     }
-    bearerToken = (await tokenRes.text()).trim();
-    garminBearerCache.set(cacheKey, { token: bearerToken, exp: Date.now() + 45 * 60 * 1000 });
   }
-  return bearerToken;
+
+  const delays = [0, 600, 1400, 2600];
+  let lastError: Error | null = null;
+
+  for (let i = 0; i < delays.length; i++) {
+    if (delays[i] > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delays[i]));
+    }
+    let tokenRes: Response;
+    try {
+      tokenRes = await fetch(`${base}/personalapitoken-service/personal-api/personal-api-key/token`, {
+        method: "POST",
+        headers: {
+          Authorization: `ApiKey ${garminKey}`,
+          Accept: "text/plain",
+          "Content-Length": "0",
+        },
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch (fetchErr) {
+      lastError = fetchErr instanceof Error ? fetchErr : new Error(String(fetchErr));
+      if (i === delays.length - 1) throw lastError;
+      continue;
+    }
+
+    if (tokenRes.ok) {
+      const bearerToken = (await tokenRes.text()).trim();
+      const jwtExpMs = parseJwtExpMs(bearerToken);
+      const safeExpMs = Math.max(
+        Date.now() + 30 * 60 * 1000,
+        Math.min((jwtExpMs ?? Date.now() + 20 * 60 * 60 * 1000) - 10 * 60 * 1000, Date.now() + 22 * 60 * 60 * 1000)
+      );
+      const expIso = new Date(safeExpMs).toISOString();
+      garminBearerCache.set(cacheKey, { token: bearerToken, exp: safeExpMs });
+      if (opts?.integration) {
+        opts.integration.garmin_bearer_token = bearerToken;
+        opts.integration.garmin_bearer_expires_at = expIso;
+      }
+      if (opts?.supabase && opts?.userId) {
+        try {
+          await opts.supabase
+            .from("user_integrations")
+            .update({ garmin_bearer_token: bearerToken, garmin_bearer_expires_at: expIso })
+            .eq("user_id", opts.userId);
+        } catch {
+          // Best-effort DB token cache write
+        }
+      }
+      return bearerToken;
+    }
+
+    const errTxt = (await tokenRes.text()).trim();
+    const diag =
+      errTxt ||
+      `ct=${tokenRes.headers.get("content-type") || "-"}, ray=${tokenRes.headers.get("cf-ray") || "-"}`;
+    const err = new Error(`Garmin Token HTTP ${tokenRes.status} (${i + 1}/${delays.length}): ${diag.slice(0, 180)}`);
+    lastError = err;
+    if (!(tokenRes.status >= 500 || tokenRes.status === 429) || i === delays.length - 1) {
+      throw err;
+    }
+  }
+
+  throw lastError || new Error("Garmin Token exchange failed");
 }
 
 async function syncFromGarminForUser(
@@ -1416,7 +1490,7 @@ async function syncFromGarminForUser(
 
   let bearerToken = "";
   try {
-    bearerToken = await exchangeGarminBearerToken(base, garminKey);
+    bearerToken = await exchangeGarminBearerToken(base, garminKey, { supabase, userId, integration });
   } catch (e) {
     await supabase
       .from("user_integrations")
@@ -1430,7 +1504,12 @@ async function syncFromGarminForUser(
     let r = await fetch(`${base}${path}`, { headers, signal: AbortSignal.timeout(10000) });
     if (r.status === 401 && garminKey.startsWith("GCDC_")) {
       garminBearerCache.delete(`${base}::${garminKey}`);
-      bearerToken = await exchangeGarminBearerToken(base, garminKey);
+      bearerToken = await exchangeGarminBearerToken(base, garminKey, {
+        supabase,
+        userId,
+        integration,
+        forceRefresh: true,
+      });
       headers = { Authorization: `Bearer ${bearerToken}`, Accept: "application/json" };
       r = await fetch(`${base}${path}`, { headers, signal: AbortSignal.timeout(10000) });
     }
@@ -3129,7 +3208,13 @@ Deno.serve(async (req: Request) => {
       }
 
       try {
-        const bearer = await exchangeGarminBearerToken(creds.base, creds.garminKey);
+        const keyChanged = Boolean(newGarminKey && newGarminKey.length > 0 && newGarminKey !== integration?.garmin_api_key);
+        const bearer = await exchangeGarminBearerToken(creds.base, creds.garminKey, {
+          supabase,
+          userId,
+          integration: candidateInt,
+          forceRefresh: keyChanged,
+        });
         const testRes = await fetch(`${creds.base}/usersummary-service/usersummary/daily?calendarDate=${ist.dateStr}`, {
           headers: { Authorization: `Bearer ${bearer}`, Accept: "application/json" },
           signal: AbortSignal.timeout(10000),

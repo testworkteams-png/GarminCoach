@@ -58,7 +58,7 @@
 ### Aktif Edge Functions (`verify_jwt: false`, `import_map: deno.json`)
 | Fonksiyon | Güncel Sürüm | Görev & Optimizasyon Notları |
 | :--- | :---: | :--- |
-| `garmin-coach-engine` | `v28` | Garmin Connect senkronu (Training Readiness + `trainingstatus/aggregated` `recovery_time_min` çekimi, HTTP 401 token yenileme+tekrar deneme, koruyucu `telemetry_extra` birleştirme, SSRF domain doğrulama), `x-cron-secret` doğrulaması, atomik antrenman bildirimi kilidi, data-only FCM (`workouts_reports` kanalı + `full_body`/`summary_text`), dinamik CORS (`getCorsHeaders`), 45 dk bellek içi `garminBearerCache`, `yeniAntrenmanKontrol` için `onlyActivities: true`, 30 saatlik hava/AQI slotları (`hourly_slots`) + şehir önbellek kontrolü, günlük/haftalık/aylık rapor & koç soru-cevap (`askCoach`). |
+| `garmin-coach-engine` | `v30` | Garmin Connect senkronu (Training Readiness + `trainingstatus/aggregated` `recovery_time_min` çekimi, HTTP 401 token yenileme+tekrar deneme, `user_integrations` üzerinde 22 saatlik kalıcı DB Bearer token önbelleği + JWT `exp` ayrıştırma, `HTTP 5xx/429` 4x backoff retry + Cloudflare `ct`/`cf-ray` teşhisi, koruyucu `telemetry_extra` birleştirme, SSRF domain doğrulama), `x-cron-secret` doğrulaması, atomik antrenman bildirimi kilidi, data-only FCM (`workouts_reports` kanalı + `full_body`/`summary_text`), dinamik CORS (`getCorsHeaders`), `yeniAntrenmanKontrol` için `onlyActivities: true`, 30 saatlik hava/AQI slotları (`hourly_slots`) + şehir önbellek kontrolü, günlük/haftalık/aylık rapor & koç soru-cevap (`askCoach`). |
 | `ai-insights-engine` | `v7` | Günlük Active Intelligence kartı (`toIstanbulDateStr`, dinamik CORS + `x-notif-action-token`, `x-cron-secret`, sızdırmaz `cronDispatch`/`health`, data-only FCM `AI_INSIGHT` + çift isim koruma + kısa `summary_text` + `sendTestPush` test bildirimi, Android arka plan butonları için HMAC-SHA256 `nativeQuickAction` (`ai_feedback` & `med_taken`), FCM geçersiz token devre dışı bırakma, `ai_insights` + `activity_id` önbellek dönüşü). |
 | `parse-scale-screenshot` | `v6` | Honor/Huawei tartı görseli OCR (`x-goog-api-key` + `thinkingBudget: 0` + `+03:00` zaman damgası düzeltmesi + HTTP `415`/boyut koruması) & `analyzeBodyComposition` (`notifications` önbellek kontrolü). |
 | `parse-lab-report` | `v8` | E-Nabız/hastane kan tahlili PDF OCR (`num()` operatör temizliği, `ref_high` birleştirme, `lab_results` `reportIds` filtresi), eczane ilaç etiketi OCR ve birleşik laboratuvar özeti. |
@@ -75,7 +75,7 @@
 
 ### Token & Maliyet Optimizasyon Kuralları
 - **Gemini modelleri:** Tüm Edge Function'larda aktif Gemini 3 Flash ailesi (`models/gemini-3.6-flash`, `models/gemini-3.5-flash`, `models/gemini-3.5-flash-lite`, `models/gemini-3.8-flash`) ve işleme özel `maxOutputTokens` sınırları (450–2400) kullanılır.
-- **Garmin API & Bearer Cache:** `garminBearerCache` (45 dk TTL, HTTP 401'de sıfırlanır) gereksiz token değişimlerini önler.
+- **Garmin API & Bearer Cache:** Çift katmanlı önbellek (`garminBearerCache` RAM + `user_integrations` DB üzerinde `garmin_bearer_token` / `garmin_bearer_expires_at`, JWT `exp` uyumlu 22 saate kadar TTL, HTTP 401'de zorunlu yenileme) ve `HTTP 5xx/429` hatalarında 4x backoff retry (`0/600/1400/2600 ms`) gereksiz token değişimlerini önler.
 - **Ön Yüz Tekilleştirme:**
   - `app.js` → `autoSyncGarminOnLaunch()`: Bugünün kaydı son `15 dakika` içinde güncellenmişse (`daily_biometrics[0].updated_at`) açılışta tekrar `gunlukGarminAnalizi` tetiklemez; 10 dk `sessionStorage` bekleme süresine uyar.
   - `ai-insights.js` → `initForUser()`: Bugünün AI özeti bellekte varsa ek `generateInsight` isteği atmaz.
@@ -91,6 +91,9 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`garmin-coach-engine v30` (22 Saatlik Kalıcı DB Bearer Token Önbelleği & Token Retry/Teşhis):**
+  - `user_integrations` tablosuna `garmin_bearer_token` ve `garmin_bearer_expires_at` kolonları eklendi (`add_garmin_bearer_cache_to_user_integrations` migration).
+  - `exchangeGarminBearerToken` içine JWT `exp` ayrıştırma (`parseJwtExpMs`), RAM + veritabanı çift katmanlı 22 saatlik Bearer token önbelleği (HTTP 401'de zorunlu yenileme), `HTTP 5xx/429` için 4x backoff retry (`0/600/1400/2600 ms`) ve boş 500 yanıtları için `content-type` / `cf-ray` teşhis loglaması eklendi.
 - **`v83` (Üst Başlık `.telemetry-ribbon` Sadeleştirmesi):**
   - 3 satırlık 9 kutulu üst başlık 2 satırlık çerçevesiz yapıya indirildi (~70px dikey alan kazancı): `Fenix 9 · Site, Ümraniye · 7°C (Hiss. 2°C)` tek satırda nokta ayırıcılı (`.ribbon-meta-line`) gösterilir, çelişen ikinci hava/tema kutusu (`Yağmurlu · 6°C`) ve gereksiz canlı saat kutusu kaldırıldı (`pill-date`, `pill-clock`, `pill-theme` DOM bağlamları gizli olarak korundu).
   - Sağ üst aksiyonlarda `↻` butonundaki parlak beyaz dolgu kaldırılarak tüm ikonlar sakin eşit ağırlığa getirildi; `⚠️ 1` ikaz butonundaki iç rozet çerçevesi kaldırıldı ve Çıkış butonu mobilden (`hide-sm`) kaldırılarak yanlışlıkla çıkış engellendi.
