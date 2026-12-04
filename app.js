@@ -601,10 +601,10 @@ function computeClientReadinessComponents(bio) {
   else rhrScore = Math.max(10, 30 - (rhrVal - rhrExt) * 4);
 
   return [
-    { label: "Body Battery Maks (%30)", raw: `${bb}/100`, score: bb, color: "#34c78a" },
-    { label: "Uyku Skoru (%30)", raw: `${slp}/100`, score: slp, color: "#38bdf8" },
-    { label: "Kalp Dengesi · HRV (%25)", raw: `${hrvVal} puan`, score: hrvScore, color: "#a78bfa" },
-    { label: "Dinlenik Nabız (%15)", raw: `${rhrVal} atım/dk`, score: rhrScore, color: "#f59e0b" },
+    { label: "Body Battery Maks (%30)", raw: `${bb}/100`, score: bb, color: "#5b9bd5" },
+    { label: "Uyku Skoru (%30)", raw: `${slp}/100`, score: slp, color: "#8f88d6" },
+    { label: "Kalp Dengesi · HRV (%25)", raw: `${hrvVal} puan`, score: hrvScore, color: "#5ba87d" },
+    { label: "Dinlenik Nabız (%15)", raw: `${rhrVal} atım/dk`, score: rhrScore, color: "#d4943a" },
   ];
 }
 
@@ -1876,8 +1876,8 @@ function renderDashboard() {
   ringR.style.strokeDashoffset = String(c1 * (1 - score / 100));
   ringBB.style.strokeDashoffset = String(c2 * (1 - bbMax / 100));
 
-  const ringColor = score >= 80 ? "#5ba87d" : score >= 45 ? "#d4943a" : "#cc584c";
-  const bbColor = "#c29b61";
+  const ringColor = score >= 80 ? "#5ba87d" : score >= 60 ? "#d4943a" : score >= 45 ? "#d4783a" : "#cc584c";
+  const bbColor = "#5b9bd5";
   ringR.style.stroke = ringColor;
   ringBB.style.stroke = bbColor;
 
@@ -1888,6 +1888,14 @@ function renderDashboard() {
     arrowReadGroup.setAttribute("stroke", ringColor);
     const arrowDot = arrowReadGroup.querySelector("circle");
     if (arrowDot) arrowDot.setAttribute("fill", ringColor);
+  }
+  const legBbCard = document.getElementById("ring-legend-card-bb");
+  if (legBbCard) legBbCard.style.borderLeftColor = bbColor;
+  const arrowBbGroup = document.getElementById("ring-arrow-bb");
+  if (arrowBbGroup) {
+    arrowBbGroup.setAttribute("stroke", bbColor);
+    const arrowBbDot = arrowBbGroup.querySelector("circle");
+    if (arrowBbDot) arrowBbDot.setAttribute("fill", bbColor);
   }
   const legReadDot = document.getElementById("ring-legend-dot-readiness");
   if (legReadDot) legReadDot.style.background = ringColor;
@@ -1910,7 +1918,11 @@ function renderDashboard() {
   const stLbl = document.getElementById("readiness-status-label");
   stLbl.textContent = readinessTrMap[rawStatus] || rawStatus;
   stLbl.style.color = ringColor;
-  document.getElementById("bb-ring-label").textContent = `BB ${bbMax}`;
+  const bbRingLbl = document.getElementById("bb-ring-label");
+  if (bbRingLbl) {
+    bbRingLbl.textContent = `BB ${bbMax}`;
+    bbRingLbl.style.color = bbColor;
+  }
 
   const badge = document.getElementById("readiness-badge");
   badge.textContent = score >= 80 ? "Yeşil Işık" : score >= 60 ? "Kontrollü" : "Toparlanma";

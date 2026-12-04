@@ -10338,3 +10338,36 @@ html[data-theme="weather_sunny"] .body-ai-trigger-btn {
   border-color: rgba(168, 109, 28, 0.28);
   color: var(--accent);
 }
+
+/* ============================================================================
+   v88 — SABAH HAZIRLIK & BODY BATTERY ÇİFT HALKA RENK AYRIŞTIRMA
+   ============================================================================ */
+
+.ring-track {
+  stroke: rgba(236, 234, 226, 0.08);
+}
+
+.ring-legend-item {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left-width: 2.5px;
+  border-left-style: solid;
+  border-left-color: #5ba87d;
+}
+
+#ring-legend-card-bb {
+  border-left-color: #5b9bd5;
+}
+
+.dual-ring-bb {
+  color: #5b9bd5;
+}
+
+html[data-theme="weather_sunny"] .ring-track {
+  stroke: rgba(22, 23, 20, 0.09);
+}
+
+html[data-theme="weather_sunny"] .ring-legend-item {
+  background: #f8f9f6;
+  border-color: var(--border);
+}
