@@ -9118,3 +9118,637 @@ html[data-theme="weather_sunny"] .profile-logout-btn:hover {
     animation: none;
   }
 }
+
+/* ============================================================================
+   v86 — TİTANYUM KRONOMETRE (UNSLOP ÖZGÜN TASARIM SİSTEMİ)
+   ============================================================================ */
+
+/* 1. Karbon-Titanyum Palet & Kronometre Tipografisi */
+:root {
+  --bg: #131412;
+  --bg-surface: #181916;
+  --bg-card: #1c1d1a;
+  --bg-card-solid: #1c1d1a;
+  --bg-hover: #242521;
+  --border: rgba(236, 234, 226, 0.08);
+  --border-strong: rgba(236, 234, 226, 0.16);
+  --text: #eceae2;
+  --text-secondary: #9e9c93;
+  --text-muted: #6e6c64;
+  --text-dim: #4b4a44;
+  --accent: #d4943a;
+  --accent-soft: rgba(212, 148, 58, 0.14);
+  --emerald: #5ba87d;
+  --cyan: #d4943a;
+  --amber: #d4943a;
+  --orange: #d4783a;
+  --red: #cc584c;
+  --font-display: 'Barlow Condensed', 'IBM Plex Sans', sans-serif;
+}
+
+::selection {
+  background: rgba(212, 148, 58, 0.28);
+  color: #eceae2;
+}
+
+/* 2. Üst Başlık & Kabuk (Karbon-Titanyum Yüzeyler) */
+.sidebar {
+  background: #10110f;
+  border-right: 1px solid var(--border);
+}
+
+.telemetry-ribbon {
+  padding: 4px 0 14px;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+
+.ribbon-title {
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+
+.ribbon-actions .ribbon-icon-btn {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+.ribbon-actions .ribbon-icon-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.ribbon-actions .profile-avatar-btn {
+  background: #22241f;
+  border: 1px solid rgba(236, 234, 226, 0.14);
+  color: var(--text);
+}
+
+.ribbon-actions .profile-avatar-btn:hover:not(:disabled) {
+  background: #2b2d27;
+  border-color: var(--border-strong);
+}
+
+.ribbon-actions .profile-avatar-btn.is-active-section {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+#notif-unread-badge {
+  background: var(--red);
+  border-color: var(--bg);
+}
+
+.ribbon-meta-line {
+  gap: 8px;
+}
+
+.ribbon-sync-stamp {
+  margin-left: auto;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+#ribbon-sep-sync {
+  display: none;
+}
+
+/* Mobil Alt Bar & Ortadaki Ekle Butonu */
+.mobile-nav {
+  background: rgba(19, 20, 18, 0.96);
+  border-top: 1px solid var(--border);
+  padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+}
+
+.mobile-nav button.active:not(.mobile-nav-fab) {
+  color: var(--text);
+}
+
+.mobile-nav button.active:not(.mobile-nav-fab)::before {
+  top: -8px;
+  background: var(--accent);
+}
+
+.mobile-nav button.mobile-nav-fab {
+  width: 38px;
+  height: 38px;
+  margin: 0 auto;
+  border-radius: 11px;
+  background: var(--accent);
+  color: #131412;
+  border: none;
+  box-shadow: none;
+}
+
+/* Profil Menüsü Karbon-Titanyum Yüzeyi */
+.profile-menu-panel,
+.modal-card,
+.bottom-sheet {
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
+}
+
+.profile-head-avatar {
+  background: #22241f;
+  border-color: var(--border-strong);
+}
+
+.profile-menu-item.active {
+  background: var(--accent-soft);
+  border-color: rgba(212, 148, 58, 0.34);
+}
+
+.profile-menu-item.active .profile-item-ic {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: rgba(212, 148, 58, 0.36);
+}
+
+/* 3. Ana Ekran (#tab-dashboard) — Kart Duvarının Yıkımı */
+#tab-dashboard.active {
+  gap: 0;
+}
+
+/* Bölüm 1: Çerçevesiz Günlük Hazırlık Kronometresi */
+#tab-dashboard #home-readiness-hero.readiness-hero-card {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0 0 22px;
+  margin: 0;
+}
+
+.readiness-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.readiness-hero-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.readiness-hero-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.readiness-status-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.readiness-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+#tab-dashboard .readiness-hero-link {
+  background: transparent;
+  border: none;
+  padding: 4px 0;
+  border-radius: 0;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+#tab-dashboard .readiness-hero-link:hover {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text);
+}
+
+.readiness-hero-figure-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.readiness-figure-btn {
+  display: inline-flex;
+  align-items: baseline;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.readiness-big-num {
+  font-family: var(--font-display);
+  font-size: 58px;
+  font-weight: 600;
+  line-height: 0.9;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.readiness-big-denom {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-left: 4px;
+}
+
+#tab-dashboard .readiness-hero-chips {
+  display: flex;
+  gap: 18px;
+  align-items: flex-end;
+  flex-wrap: nowrap;
+}
+
+.readiness-stat-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.readiness-stat-col span {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.readiness-stat-col strong {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 25-Çentikli Kalibre Saat Bezel Cetveli */
+.readiness-tick-ruler {
+  display: grid;
+  grid-template-columns: repeat(25, minmax(0, 1fr));
+  align-items: end;
+  gap: 4px;
+  height: 22px;
+  margin-bottom: 14px;
+}
+
+.rtick {
+  width: 2px;
+  height: 10px;
+  justify-self: center;
+  border-radius: 1px;
+  background: rgba(236, 234, 226, 0.12);
+  transition: background-color 220ms var(--ease-out), height 220ms var(--ease-out);
+}
+
+.rtick.is-major {
+  height: 16px;
+}
+
+.rtick.is-pointer {
+  height: 22px;
+  width: 2.5px;
+}
+
+#tab-dashboard .readiness-hero-verdict {
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: var(--text-secondary);
+  margin: 0;
+  max-width: 58ch;
+}
+
+/* Bölüm 2: Kıl Çizgili 2x2 Biyometri Matrisi (İç İçe Kart Yok) */
+#tab-dashboard #home-bars-card.home-bars-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: none;
+  padding: 0;
+  margin: 20px 0 8px;
+  overflow: hidden;
+}
+
+#home-bars-card .home-bars-acc-head {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+#tab-dashboard .card-title {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+#tab-dashboard .home-vitals-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin-top: 0;
+  background: var(--border);
+}
+
+@media (min-width: 760px) {
+  #tab-dashboard .home-vitals-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+#tab-dashboard .vital-tile {
+  background: var(--bg-surface);
+  border: none;
+  border-radius: 0;
+  padding: 16px;
+  gap: 6px;
+  box-shadow: none;
+  transition: background-color 140ms var(--ease-out);
+}
+
+#tab-dashboard .vital-tile:hover {
+  background: var(--bg-hover);
+  border-color: transparent;
+}
+
+#tab-dashboard .vital-tile:active:not(:disabled) {
+  transform: none;
+  background: #272823;
+}
+
+#tab-dashboard .vital-tile-lbl {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+#tab-dashboard .vital-tile-val {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.05;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+#tab-dashboard .vital-tile-sub {
+  font-size: 12px;
+  font-weight: 500;
+  margin-top: 2px;
+}
+
+#home-bars-card .home-bars-acc-inner {
+  padding: 0 16px;
+}
+
+#home-bars-card.is-open .home-bars-acc-inner {
+  padding: 14px 16px 16px;
+}
+
+/* Bölüm 3: Sessiz Kıl Çizgili Alt Bölümler */
+#tab-dashboard #immunity-radar-card,
+#tab-dashboard #evening-weather-card,
+#tab-dashboard #lab-carousel-section {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 16px 2px;
+  margin: 0;
+}
+
+#tab-dashboard #lab-carousel-section {
+  border-bottom: none;
+}
+
+#tab-dashboard #immunity-radar-card.is-elevated {
+  order: -1;
+  background: rgba(212, 148, 58, 0.08);
+  border: 1px solid rgba(212, 148, 58, 0.34);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+/* Sade Chevronlar (Yuvarlak Kutu Yok) */
+#tab-dashboard .home-bars-acc-chevron,
+#tab-dashboard .immunity-acc-chevron,
+#tab-dashboard .weather-acc-chevron,
+#tab-dashboard .lab-acc-chevron {
+  background: transparent;
+  width: 20px;
+  height: 20px;
+  border-radius: 0;
+}
+
+#tab-dashboard .home-bars-acc-chevron::before,
+#tab-dashboard .immunity-acc-chevron::before,
+#tab-dashboard .weather-acc-chevron::before,
+#tab-dashboard .lab-acc-chevron::before {
+  border-right-width: 1.75px;
+  border-bottom-width: 1.75px;
+  border-color: var(--text-muted);
+}
+
+#tab-dashboard .is-open .home-bars-acc-chevron::before,
+#tab-dashboard .is-open .immunity-acc-chevron::before,
+#tab-dashboard .is-open .weather-acc-chevron::before,
+#tab-dashboard .is-open .lab-acc-chevron::before {
+  border-color: var(--accent);
+}
+
+/* Yürüyüş & Hava + Bağışıklık Mineral Tonları */
+#tab-dashboard .weather-aqi-bar-seg.seg-green { background: #5ba87d; }
+#tab-dashboard .weather-aqi-bar-seg.seg-yellow { background: #d4943a; }
+#tab-dashboard .weather-aqi-bar-seg.seg-orange { background: #d4783a; }
+#tab-dashboard .weather-aqi-bar-seg.seg-red { background: #cc584c; }
+
+#tab-dashboard #weather-sum-aqi,
+#tab-dashboard #immunity-inner-badge,
+#tab-dashboard #lab-carousel-count-badge {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+#tab-dashboard .lab-quick-jump {
+  margin-top: 12px;
+}
+
+#tab-dashboard .lab-quick-chip {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+#tab-dashboard .lab-quick-chip:hover {
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+#tab-dashboard #immunity-radar-card.is-open .immunity-acc-inner,
+#tab-dashboard #evening-weather-card.is-open .weather-acc-inner,
+#tab-dashboard #lab-carousel-section.is-open .lab-acc-inner {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  margin-top: 12px;
+}
+
+/* 4. Aydınlık Tema (weather_sunny) — Mat Alüminyum Karşılığı */
+html[data-theme="weather_sunny"] {
+  --bg: #f1f2ee;
+  --bg-surface: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-solid: #ffffff;
+  --bg-hover: #eaece6;
+  --border: rgba(22, 23, 20, 0.10);
+  --border-strong: rgba(22, 23, 20, 0.20);
+  --text: #161714;
+  --text-secondary: #52544d;
+  --text-muted: #787a72;
+  --text-dim: #9d9f96;
+  --accent: #a86d1c;
+  --accent-soft: rgba(168, 109, 28, 0.11);
+  --emerald: #26784e;
+  --cyan: #a86d1c;
+  --amber: #a86d1c;
+  --red: #b83f35;
+}
+
+html[data-theme="weather_sunny"] .sidebar {
+  background: #e9ebe5;
+  border-right-color: var(--border);
+}
+
+html[data-theme="weather_sunny"] .ribbon-actions .ribbon-icon-btn {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+html[data-theme="weather_sunny"] .ribbon-actions .ribbon-icon-btn:hover:not(:disabled) {
+  background: rgba(22, 23, 20, 0.06);
+  color: var(--text);
+}
+
+html[data-theme="weather_sunny"] .ribbon-actions .profile-avatar-btn {
+  background: #e4e6df;
+  border-color: rgba(22, 23, 20, 0.14);
+  color: var(--text);
+}
+
+html[data-theme="weather_sunny"] .ribbon-actions .profile-avatar-btn.is-active-section {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+html[data-theme="weather_sunny"] #notif-unread-badge {
+  border-color: var(--bg);
+}
+
+html[data-theme="weather_sunny"] .mobile-nav {
+  background: rgba(241, 242, 238, 0.96);
+  border-top-color: var(--border);
+}
+
+html[data-theme="weather_sunny"] .mobile-nav button.active:not(.mobile-nav-fab)::before {
+  background: var(--accent);
+}
+
+html[data-theme="weather_sunny"] .mobile-nav button.mobile-nav-fab {
+  background: #161714;
+  color: #f1f2ee;
+  border: none;
+  box-shadow: none;
+}
+
+html[data-theme="weather_sunny"] .rtick {
+  background: rgba(22, 23, 20, 0.14);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .readiness-hero-link {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard #home-bars-card.home-bars-card {
+  background: var(--bg-surface);
+  border-color: var(--border);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .home-vitals-strip {
+  background: var(--border);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .vital-tile {
+  background: var(--bg-surface);
+  border: none;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .vital-tile:hover {
+  background: var(--bg-hover);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .lab-quick-chip {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-secondary);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .lab-quick-chip:hover {
+  background: var(--bg-surface);
+  color: var(--text);
+}
+
+html[data-theme="weather_sunny"] .profile-menu-item.active {
+  background: var(--accent-soft);
+  border-color: rgba(168, 109, 28, 0.28);
+}
+
+html[data-theme="weather_sunny"] .profile-menu-item.active .profile-item-ic {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: rgba(168, 109, 28, 0.30);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rtick {
+    transition: none;
+  }
+}

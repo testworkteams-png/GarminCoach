@@ -200,6 +200,25 @@ function getTimeGreeting(name) {
   return name ? `${base}, ${name}` : "Ana Ekran";
 }
 
+function getDashboardDateTitle() {
+  try {
+    const parts = new Intl.DateTimeFormat("tr-TR", {
+      timeZone: "Europe/Istanbul",
+      day: "numeric",
+      month: "long",
+      weekday: "long",
+    }).formatToParts(new Date());
+    const day = parts.find((p) => p.type === "day")?.value || "";
+    const month = parts.find((p) => p.type === "month")?.value || "";
+    const weekday = parts.find((p) => p.type === "weekday")?.value || "";
+    const cap = (s) => (s ? s.charAt(0).toLocaleUpperCase("tr-TR") + s.slice(1) : "");
+    if (day && month && weekday) {
+      return `${day} ${cap(month)}, ${cap(weekday)}`;
+    }
+  } catch (_) {}
+  return "Günlük özet";
+}
+
 function setupTabs() {
   document.querySelectorAll("[data-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -218,8 +237,7 @@ function setupTabs() {
       window.closeProfileMenu?.();
       const titleEl = document.getElementById("page-title");
       if (titleEl && TAB_TITLES[target]) {
-        const fn = getUserFirstName();
-        titleEl.textContent = target === "dashboard" && fn ? getTimeGreeting(fn) : TAB_TITLES[target];
+        titleEl.textContent = target === "dashboard" ? getDashboardDateTitle() : TAB_TITLES[target];
       }
       if (target === "dashboard") {
         requestAnimationFrame(syncLabCarouselHeight);
@@ -442,8 +460,8 @@ function renderTopbar() {
 
   const dashPanel = document.getElementById("tab-dashboard");
   const titleEl = document.getElementById("page-title");
-  if (titleEl && dashPanel?.classList.contains("active") && firstName) {
-    titleEl.textContent = getTimeGreeting(firstName);
+  if (titleEl && dashPanel?.classList.contains("active")) {
+    titleEl.textContent = getDashboardDateTitle();
   }
 
   if (s) {
@@ -521,7 +539,7 @@ function renderTopbar() {
             timeZone: "Europe/Istanbul",
           });
         if (istDay(dt) === istDay(new Date())) {
-          stampText = `Güncel ${hm}`;
+          stampText = hm;
         } else {
           const dm = dt.toLocaleDateString("tr-TR", {
             timeZone: "Europe/Istanbul",
@@ -694,64 +712,51 @@ function triggerHapticTap(ms = 8) {
   } catch (_) {}
 }
 
-function buildMiniSparklineSvg(values, color) {
-  const pts = (Array.isArray(values) ? values : [])
-    .map((v) => (v == null || v === "" ? NaN : Number(v)))
-    .filter((n) => Number.isFinite(n));
-  if (pts.length < 2) return "";
-  const w = 56;
-  const h = 20;
-  const padX = 2.5;
-  const padY = 3;
-  const min = Math.min(...pts);
-  const max = Math.max(...pts);
-  const span = max - min || 1;
-  const coords = pts.map((val, idx) => {
-    const x = padX + (idx / (pts.length - 1)) * (w - padX * 2);
-    const y = h - padY - ((val - min) / span) * (h - padY * 2);
-    return [Number(x.toFixed(1)), Number(y.toFixed(1))];
-  });
-  const poly = coords.map(([x, y]) => `${x},${y}`).join(" ");
-  const [lx, ly] = coords[coords.length - 1];
-  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" focusable="false"><polyline fill="none" stroke="${escapeHtml(color)}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" points="${poly}" /><circle cx="${lx}" cy="${ly}" r="2.2" fill="${escapeHtml(color)}" /></svg>`;
-}
-
 function renderReadinessHero(latest) {
   const scoreEl = document.getElementById("hero-readiness-score");
   const badgeEl = document.getElementById("hero-readiness-badge");
   const verdictEl = document.getElementById("hero-readiness-verdict");
   const chipsEl = document.getElementById("hero-readiness-chips");
-  const arcEl = document.getElementById("hero-readiness-arc");
-  if (!scoreEl || !badgeEl || !verdictEl || !arcEl) return;
+  const rulerEl = document.getElementById("hero-readiness-ruler");
+  if (!scoreEl || !badgeEl || !verdictEl || !rulerEl) return;
 
-  const circumference = 2 * Math.PI * 36;
+  const totalTicks = 25;
+  const renderRuler = (activeCount, color) => {
+    const html = [];
+    for (let i = 0; i < totalTicks; i++) {
+      const isMajor = i % 6 === 0;
+      const isFilled = i < activeCount;
+      const isPointer = activeCount > 0 && i === activeCount - 1;
+      const cls = `rtick${isMajor ? " is-major" : ""}${isFilled ? " is-filled" : ""}${isPointer ? " is-pointer" : ""}`;
+      const st = isFilled ? ` style="background:${color};"` : "";
+      html.push(`<span class="${cls}"${st}></span>`);
+    }
+    rulerEl.innerHTML = html.join("");
+  };
+
   if (!latest) {
     scoreEl.textContent = "--";
-    badgeEl.textContent = "Veri Bekleniyor";
-    badgeEl.className = "badge badge-info";
-    verdictEl.textContent = "Garmin saatiniz senkronlandığında günlük hazırlık puanınız ve koç öneriniz burada görünür.";
+    badgeEl.innerHTML = `<span class="readiness-dot" style="background:#6e6c64"></span><span>Veri bekleniyor</span>`;
+    verdictEl.textContent = "Saat senkronlandığında günlük hazırlık ve öneri burada görünür";
     if (chipsEl) chipsEl.innerHTML = "";
-    arcEl.style.strokeDashoffset = circumference.toFixed(2);
-    arcEl.style.stroke = "#56a8f5";
+    renderRuler(0, "#6e6c64");
     return;
   }
 
   const score = Math.max(0, Math.min(100, Math.round(Number(latest.readiness_score ?? 0))));
-  const ringColor = score >= 80 ? "#34c78a" : score >= 60 ? "#56a8f5" : score >= 45 ? "#e5a238" : "#e55353";
-  const badgeMeta =
+  const toneColor = score >= 80 ? "#5ba87d" : score >= 45 ? "#d4943a" : "#cc584c";
+  const badgeLabel =
     score >= 80
-      ? { text: "Yeşil Işık", cls: "badge-ok" }
+      ? "Yeşil ışık"
       : score >= 60
-        ? { text: "Kontrollü", cls: "badge-info" }
+        ? "Kontrollü"
         : score >= 45
-          ? { text: "Toparlanma", cls: "badge-warn" }
-          : { text: "Dinlenme", cls: "badge-crit" };
+          ? "Toparlanma"
+          : "Dinlenme";
 
   scoreEl.textContent = String(score);
-  badgeEl.textContent = badgeMeta.text;
-  badgeEl.className = `badge ${badgeMeta.cls}`;
-  arcEl.style.stroke = ringColor;
-  arcEl.style.strokeDashoffset = (circumference * (1 - score / 100)).toFixed(2);
+  badgeEl.innerHTML = `<span class="readiness-dot" style="background:${toneColor}"></span><span>${badgeLabel}</span>`;
+  renderRuler(Math.round((score / 100) * totalTicks), toneColor);
 
   const s = state.settings || {};
   const te = latest.raw_payload?.telemetry_extra || {};
@@ -764,35 +769,35 @@ function renderReadinessHero(latest) {
 
   let verdict = "";
   if (flags.length > 0 && flags[0]?.message) {
-    const rawMsg = String(flags[0].message).replace(/\s+/g, " ").trim();
+    const rawMsg = String(flags[0].message).replace(/\s+/g, " ").trim().replace(/\.$/, "");
     const shortMsg = rawMsg.length > 74 ? `${rawMsg.slice(0, 71).trim()}...` : rawMsg;
-    verdict = `${shortMsg} Bugün tempoyu kontrollü tut.`;
+    verdict = `${shortMsg} · Tempoyu kontrollü tut`;
   } else if (score >= 80) {
-    verdict = "Toparlanma ve sinir sistemi dengeli; planlı yüksek veya tempolu antrenman için hazırsın.";
+    verdict = "Toparlanma ve sinir sistemi dengeli; tempolu antrenmana uygun";
   } else if (score >= 65 && hrvStatus === "Dengesiz") {
-    verdict = "Hazırlık iyi ama HRV dengesiz; bugün kontrollü Z2 tempo ve kaliteli uyku öncelikli.";
+    verdict = "Hazırlık iyi ancak HRV dengesiz; Z2 tempo ve erken uyku önerilir";
   } else if (score >= 60) {
-    verdict = "Orta düzey toparlanma; planlı antrenmanı kontrollü şiddette tutup sıvı alımını koru.";
+    verdict = "Orta düzey toparlanma; planlı antrenmanda kontrollü şiddet koru";
   } else if (score >= 45) {
-    verdict = "Vücut toparlanma istiyor; hafif yürüyüş, esneme ve erken uyku daha verimli olur.";
+    verdict = "Vücut toparlanma istiyor; hafif yürüyüş ve esneme daha verimli";
   } else {
-    verdict = "Düşük toparlanma; ağır yüklenmeden kaçın, aktif dinlenme ve uykuya odaklan.";
+    verdict = "Düşük toparlanma; ağır yüklenmeden kaçınıp dinlenmeye odaklan";
   }
   verdictEl.textContent = verdict;
 
   if (chipsEl) {
-    const chips = [];
-    if (latest.rhr != null) chips.push(`RHR ${latest.rhr} bpm`);
-    if (latest.stress_avg != null) chips.push(`Stres ${latest.stress_avg}`);
+    const cols = [];
+    if (latest.rhr != null) cols.push({ lbl: "RHR", val: `${latest.rhr}` });
+    if (latest.stress_avg != null) cols.push({ lbl: "Stres", val: `${latest.stress_avg}` });
     const recMin = te.recovery_time_min ?? te.training_readiness?.recoveryTime ?? null;
     if (recMin != null && Number(recMin) > 0) {
-      chips.push(`Toparlanma ${Math.max(1, Math.round(Number(recMin) / 60))}s`);
+      cols.push({ lbl: "Toparl.", val: `${Math.max(1, Math.round(Number(recMin) / 60))}s` });
     } else if (latest.body_battery_max != null) {
-      chips.push(`BB Maks ${latest.body_battery_max}`);
+      cols.push({ lbl: "BB maks", val: `${latest.body_battery_max}` });
     }
-    chipsEl.innerHTML = chips
+    chipsEl.innerHTML = cols
       .slice(0, 3)
-      .map((txt) => `<span class="readiness-hero-chip">${escapeHtml(txt)}</span>`)
+      .map((c) => `<div class="readiness-stat-col"><span>${escapeHtml(c.lbl)}</span><strong>${escapeHtml(c.val)}</strong></div>`)
       .join("");
   }
 }
@@ -953,56 +958,31 @@ function renderHomeLiveCockpit(latest) {
 
   const sleepColor =
     sleepScore == null
-      ? "#64748b"
+      ? "#6e6c64"
       : sleepScore >= 80
-        ? "#34c78a"
-        : sleepScore >= 60
-          ? "#56a8f5"
-          : sleepScore >= 45
-            ? "#e5a238"
-            : "#e55353";
+        ? "#5ba87d"
+        : sleepScore >= 45
+          ? "#d4943a"
+          : "#cc584c";
   const hrvColor =
     hrvVal == null
-      ? "#64748b"
+      ? "#6e6c64"
       : hrvStatus === "Dengeli"
-        ? "#34c78a"
+        ? "#5ba87d"
         : hrvStatus === "Dengesiz" || hrvStatus === "Sınırda"
-          ? "#e5a238"
-          : "#e55353";
+          ? "#d4943a"
+          : "#cc584c";
   const bbColor =
-    bbNum == null ? "#64748b" : bbNum >= 60 ? "#56a8f5" : bbNum >= 30 ? "#e5a238" : "#e55353";
-  const stepColor = todayStepPct >= 80 ? "#34c78a" : todayStepPct >= 35 ? "#56a8f5" : "#94a3b8";
-
-  const chrono7 = allBio.slice(0, 7).reverse();
-  const sleepSpark = buildMiniSparklineSvg(
-    chrono7.map((d) => (d?.sleep_seconds != null ? Number(d.sleep_seconds) / 3600 : null)),
-    sleepColor
-  );
-  const hrvSpark = buildMiniSparklineSvg(
-    chrono7.map((d) => (d?.hrv_nightly_avg != null ? Number(d.hrv_nightly_avg) : null)),
-    hrvColor
-  );
-  const bbSpark = buildMiniSparklineSvg(
-    chrono7.map((d) => (d?.body_battery_max != null ? Number(d.body_battery_max) : null)),
-    bbColor
-  );
-  const stepSpark = buildMiniSparklineSvg(
-    chrono7.map((d) => (d?.steps != null ? Number(d.steps) : null)),
-    stepColor
-  );
+    bbNum == null ? "#6e6c64" : bbNum >= 60 ? "#5ba87d" : bbNum >= 30 ? "#d4943a" : "#cc584c";
+  const stepColor = todayStepPct >= 80 ? "#5ba87d" : todayStepPct >= 35 ? "#d4943a" : "#6e6c64";
 
   const hrvPrev = prev?.hrv_nightly_avg != null ? Number(prev.hrv_nightly_avg) : null;
-  const hrvDeltaTxt =
-    hrvVal != null && hrvPrev != null && hrvVal !== hrvPrev
-      ? `${hrvVal > hrvPrev ? "↑" : "↓"}${Math.abs(Math.round(hrvVal - hrvPrev))}`
-      : "";
+  const hrvDiff = hrvVal != null && hrvPrev != null ? Math.round(hrvVal - hrvPrev) : 0;
+  const hrvDeltaTxt = hrvDiff !== 0 ? ` · ${hrvDiff > 0 ? "+" : ""}${hrvDiff} ms` : "";
   const sleepPrevSec = prev?.sleep_seconds != null ? Number(prev.sleep_seconds) : null;
   const sleepNowSec = latest.sleep_seconds != null ? Number(latest.sleep_seconds) : null;
   const sleepDiffMin = sleepNowSec != null && sleepPrevSec != null ? Math.round((sleepNowSec - sleepPrevSec) / 60) : 0;
-  const sleepDeltaTxt =
-    Math.abs(sleepDiffMin) >= 10
-      ? `${sleepDiffMin > 0 ? "↑" : "↓"}${Math.abs(sleepDiffMin)}dk`
-      : "";
+  const sleepDeltaTxt = Math.abs(sleepDiffMin) >= 10 ? ` · ${sleepDiffMin > 0 ? "+" : ""}${sleepDiffMin}dk dün` : "";
 
   if (vitalsStripEl) {
     const vitals = [
@@ -1010,64 +990,38 @@ function renderHomeLiveCockpit(latest) {
         key: "sleep",
         label: "Uyku",
         val: fmtSleepHoursCompact(latest.sleep_seconds),
-        sub: `Skor ${sleepScore ?? "--"}`,
-        subColor: sleepScore != null && sleepScore < 60 ? sleepColor : "var(--text-muted)",
-        delta: sleepDeltaTxt,
-        pct: sleepScore != null ? clampPct(sleepScore, 8, 100) : 12,
-        color: sleepColor,
-        sparkSvg: sleepSpark,
+        sub: `Skor ${sleepScore ?? "--"}${sleepDeltaTxt}`,
+        subColor: sleepScore != null && sleepScore < 60 ? sleepColor : "var(--text-secondary)",
       },
       {
         key: "hrv",
         label: "HRV",
         val: hrvVal != null ? `${hrvVal} ms` : "--",
-        sub: hrvStatus,
-        subColor: hrvStatus !== "Dengeli" && hrvStatus !== "Veri yok" ? hrvColor : "var(--text-muted)",
-        delta: hrvDeltaTxt,
-        pct: hrvVal != null ? clampPct((hrvVal / 95) * 100, 12, 100) : 12,
-        color: hrvColor,
-        sparkSvg: hrvSpark,
+        sub: `${hrvStatus}${hrvDeltaTxt}`,
+        subColor: hrvStatus !== "Dengeli" && hrvStatus !== "Veri yok" ? hrvColor : "var(--text-secondary)",
       },
       {
         key: "bb",
         label: "Body Battery",
         val: bbNum != null ? `${bbNum}` : "--",
-        sub: `Maks ${latest.body_battery_max ?? "--"}`,
-        subColor: bbNum != null && bbNum < 30 ? bbColor : "var(--text-muted)",
-        delta: "",
-        pct: bbNum != null ? clampPct(bbNum, 8, 100) : 10,
-        color: bbColor,
-        sparkSvg: bbSpark,
+        sub: `Sabah maks ${latest.body_battery_max ?? "--"}`,
+        subColor: bbNum != null && bbNum < 30 ? bbColor : "var(--text-secondary)",
       },
       {
         key: "today_live",
         label: "Adım",
         val: todaySteps.toLocaleString("tr-TR"),
         sub: `Hedef %${todayStepPct}`,
-        subColor: "var(--text-muted)",
-        delta: "",
-        pct: clampPct(todayStepPct, 8, 100),
-        color: stepColor,
-        sparkSvg: stepSpark,
+        subColor: "var(--text-secondary)",
       },
     ];
     vitalsStripEl.innerHTML = vitals
       .map(
         (v) => `
       <button type="button" class="vital-tile" onclick="focusHomeMetric('${escapeHtml(v.key)}')">
-        <div class="vital-tile-top">
-          <span class="vital-tile-lbl">${renderDashIcon(v.key)}<span>${escapeHtml(v.label)}</span></span>
-          <span class="vital-tile-chev" aria-hidden="true">›</span>
-        </div>
-        <div class="vital-tile-mid">
-          <strong class="vital-tile-val">${escapeHtml(v.val)}</strong>
-          ${v.sparkSvg ? `<span class="vital-tile-spark" aria-hidden="true">${v.sparkSvg}</span>` : ""}
-        </div>
-        <div class="vital-tile-foot">
-          <span class="vital-tile-sub" style="color:${v.subColor};">${escapeHtml(v.sub)}</span>
-          ${v.delta ? `<span class="vital-tile-delta">${escapeHtml(v.delta)}</span>` : ""}
-        </div>
-        <span class="vital-tile-bar"><span class="vital-tile-fill" style="width:${v.pct}%; background:${v.color};"></span></span>
+        <span class="vital-tile-lbl">${escapeHtml(v.label)}</span>
+        <strong class="vital-tile-val">${escapeHtml(v.val)}</strong>
+        <span class="vital-tile-sub" style="color:${v.subColor};">${escapeHtml(v.sub)}</span>
       </button>`
       )
       .join("");
@@ -1476,7 +1430,7 @@ let _immunitySweepTarget = { score: 0, angle: -82, color: "#34c78a" };
 let _immunitySweepRaf = null;
 
 function getImmunityDotColor(score) {
-  return score >= 75 ? "#e55353" : score >= 50 ? "#e07b39" : score >= 25 ? "#e5a238" : "#34c78a";
+  return score >= 75 ? "#cc584c" : score >= 50 ? "#d4783a" : score >= 25 ? "#d4943a" : "#5ba87d";
 }
 
 function applyImmunityDialFrame(scoreVal) {
@@ -1562,11 +1516,11 @@ function renderImmunityRadar(s) {
   }
   const actionNote = document.getElementById("immunity-action-note");
   if (actionNote) {
-    let shortReq = "Rutin antrenman ve normal tempoya uygun.";
-    if (radar.score >= 75) shortReq = "Ağır antrenmanı iptal et; dinlenme ve sıvı takibi yap.";
-    else if (radar.score >= 50) shortReq = "Yoğun yükü ertele; Z2 hafif yürüyüş ve erken uyku seç.";
-    else if (radar.score >= 25) shortReq = "Kontrollü tempo, ekstra su ve kaliteli uyku önerilir.";
-    else if (radar.workoutDampened) shortReq = "Antrenman yorgunluğu normal; uyku ve sıvı ile toparlan.";
+    let shortReq = "Rutin antrenman ve normal tempoya uygun";
+    if (radar.score >= 75) shortReq = "Ağır antrenmanı iptal et; dinlenme ve sıvı takibi yap";
+    else if (radar.score >= 50) shortReq = "Yoğun yükü ertele; Z2 hafif yürüyüş ve erken uyku seç";
+    else if (radar.score >= 25) shortReq = "Kontrollü tempo, ekstra su ve kaliteli uyku önerilir";
+    else if (radar.workoutDampened) shortReq = "Antrenman yorgunluğu normal; uyku ve sıvı ile toparlan";
     actionNote.textContent = shortReq;
   }
   const clampedScore = Math.min(100, Math.max(0, radar.score));

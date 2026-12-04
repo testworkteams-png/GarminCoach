@@ -10,13 +10,13 @@
       window.location.replace(window.location.href.replace(/^http:/i, "https:"));
     }
   </script>
-  <meta name="theme-color" content="#0b0d11" />
-  <title>GarminCoach Elite · Biyometri & Performans OS</title>
+  <meta name="theme-color" content="#131412" />
+  <title>GarminCoach · Biyometri Kronometresi</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -278,39 +278,32 @@
 
       <!-- TAB 1: ANA EKRAN (GÜNCEL VERİLER) -->
       <section id="tab-dashboard" class="tab-panel active">
-        <!-- Morning Readiness & Daily Decision Hero -->
-        <div class="card readiness-hero-card" id="home-readiness-hero">
-          <div class="readiness-hero-main">
-            <div class="readiness-hero-left">
-              <div class="readiness-hero-head">
-                <span class="card-title"><span class="dash-title-ic"><svg class="dash-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Günlük Hazırlık</span></span>
-                <span class="badge badge-ok" id="hero-readiness-badge">--</span>
-              </div>
-              <p class="readiness-hero-verdict" id="hero-readiness-verdict">Günlük hazırlık özeti hazırlanıyor...</p>
-              <div class="readiness-hero-foot">
-                <div class="readiness-hero-chips" id="hero-readiness-chips"></div>
-                <button type="button" class="readiness-hero-link" onclick="openDailyReportView()"><span>Günlük Rapor</span><svg class="dash-btn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
-              </div>
+        <!-- Frameless Chronometer Readiness Band -->
+        <div class="readiness-hero-card" id="home-readiness-hero">
+          <div class="readiness-hero-top">
+            <div class="readiness-hero-title-group">
+              <span class="readiness-hero-label">Günlük hazırlık</span>
+              <span class="readiness-status-inline" id="hero-readiness-badge">--</span>
             </div>
-            <button type="button" class="readiness-hero-ring-btn" onclick="openDailyReportView()" aria-label="Günlük Hazırlık Raporunu Aç">
-              <svg class="readiness-hero-ring-svg" viewBox="0 0 88 88" width="84" height="84" aria-hidden="true">
-                <circle class="readiness-ring-track" cx="44" cy="44" r="36" fill="none" stroke-width="6.5" />
-                <circle class="readiness-ring-arc" id="hero-readiness-arc" cx="44" cy="44" r="36" fill="none" stroke="#34c78a" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="226.19" stroke-dashoffset="226.19" transform="rotate(-90 44 44)" />
-              </svg>
-              <div class="readiness-ring-center">
-                <strong class="readiness-ring-num" id="hero-readiness-score">--</strong>
-                <span class="readiness-ring-denom">/100</span>
-              </div>
-            </button>
+            <button type="button" class="readiness-hero-link" onclick="openDailyReportView()">Raporu aç</button>
           </div>
+          <div class="readiness-hero-figure-row">
+            <button type="button" class="readiness-figure-btn" onclick="openDailyReportView()" aria-label="Günlük Hazırlık Raporunu Aç">
+              <strong class="readiness-big-num" id="hero-readiness-score">--</strong>
+              <span class="readiness-big-denom">/ 100</span>
+            </button>
+            <div class="readiness-hero-chips" id="hero-readiness-chips"></div>
+          </div>
+          <div class="readiness-tick-ruler" id="hero-readiness-ruler" aria-hidden="true"></div>
+          <p class="readiness-hero-verdict" id="hero-readiness-verdict">Günlük hazırlık özeti hazırlanıyor</p>
         </div>
 
         <div class="card home-bars-card home-bars-accordion" id="home-bars-card">
           <div class="home-bars-acc-head">
             <button type="button" class="home-bars-acc-toggle" id="home-bars-acc-toggle" onclick="toggleHomeBarsAccordion()" aria-expanded="false" aria-controls="home-bars-acc-body">
-              <span class="card-title"><span class="dash-title-ic"><svg class="dash-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span><span>Biyometri &amp; Kondisyon</span></span>
+              <span class="card-title"><span>Biyometri</span></span>
               <span class="home-bars-acc-right">
-                <span class="home-bars-count-pill">12 Metrik</span>
+                <span class="home-bars-count-pill">12 metrik</span>
                 <span class="home-bars-acc-chevron" aria-hidden="true"></span>
               </span>
             </button>
@@ -330,13 +323,13 @@
             <div class="immunity-head-row">
               <div class="immunity-head-info">
                 <div class="immunity-title-line">
-                  <div class="card-title immunity-panel-title"><span class="dash-title-ic"><svg class="dash-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span>Bağışıklık Radarı</span></div>
+                  <div class="card-title immunity-panel-title"><span>Bağışıklık radarı</span></div>
                   <div class="immunity-head-badge-wrap">
                     <span class="immunity-compact-score" id="immunity-compact-score">%--</span>
                     <span class="badge badge-ok" id="immunity-inner-badge">Güvende</span>
                   </div>
                 </div>
-                <div class="immunity-action-note" id="immunity-action-note">Günlük tarama hazırlanıyor...</div>
+                <div class="immunity-action-note" id="immunity-action-note">Günlük tarama hazırlanıyor</div>
               </div>
               <div class="immunity-head-right">
                 <div class="immunity-gauge-box" aria-label="Bağışıklık Radarı 180 Derece Kadran">
@@ -374,7 +367,7 @@
             <button type="button" class="weather-acc-toggle" id="weather-acc-toggle" onclick="toggleWeatherAccordion()" aria-expanded="false" aria-controls="weather-acc-body">
               <div class="weather-acc-summary" id="weather-acc-summary">
                 <div class="weather-acc-top-row">
-                  <span class="card-title weather-acc-title"><span class="dash-title-ic"><svg class="dash-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span><span>Yürüyüş &amp; Hava</span></span>
+                  <span class="card-title weather-acc-title"><span>Yürüyüş ve hava</span></span>
                   <span class="weather-sum-inline mono" id="weather-sum-inline">--°</span>
                 </div>
                 <div class="weather-aqi-bar-row" aria-label="Hava Kalitesi Çubuğu">
@@ -431,9 +424,9 @@
         <div class="card lab-carousel-section lab-carousel-accordion mt-18" id="lab-carousel-section">
           <div class="lab-acc-head">
             <button type="button" class="lab-acc-toggle" id="lab-acc-toggle" onclick="toggleLabCarouselAccordion()" aria-expanded="false" aria-controls="lab-acc-body">
-              <span class="card-title lab-acc-title"><span class="dash-title-ic"><svg class="dash-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span><span>Detaylı Analiz &amp; Grafikler</span></span>
+              <span class="card-title lab-acc-title"><span>Detaylı grafikler</span></span>
               <span class="lab-acc-right">
-                <span class="badge badge-info mono" id="lab-carousel-count-badge">13 Kart</span>
+                <span class="badge badge-info mono" id="lab-carousel-count-badge">13</span>
                 <span class="lab-acc-chevron" aria-hidden="true"></span>
               </span>
             </button>

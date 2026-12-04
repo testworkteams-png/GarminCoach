@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v85` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v86` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,20 +27,16 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v85"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v86"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
 ### Sekme Yapısı (`index.html`)
 1. **`#tab-dashboard` (`Ana Ekran`)**:
-   - **Tasarım Sistemi (`v77`–`v84`):** `#tab-dashboard` kapsayıcısında mat enstrüman yüzeyleri (`#0d1321` / aydınlık temada `#ffffff`), tek-renk (`stroke="currentColor"`) satır içi SVG ikonografi, `IBM Plex Sans`/`Mono` (`tabular-nums`) tipografi ve sakin 3-tonlu biyometri paleti kullanılır.
-   - **Hero Kart `Günlük Hazırlık` (`#home-readiness-hero`):** Ana ekranın en üstünde her zaman açık durumdadır; sağda 100 üzerinden ilerleme halkası (`#hero-readiness-arc` + `#hero-readiness-score`), solda durum rozeti (`Yeşil Işık` / `Kontrollü` / `Toparlanma` / `Dinlenme`), tek satırlık deterministik koç kararı (`#hero-readiness-verdict`), özet çipler (`RHR`, `Stres`, `Toparlanma`/`BB Maks`) ve `Günlük Rapor →` bağlantısı bulunur.
-   - **Akordeon `Biyometri & Kondisyon` (`#home-bars-card`):** Varsayılan kapalı akordeondur; başlık sağında `12 Metrik` ve hizalı açma oku (`⌄`) yer alır. Kapalı halinde altında **2×2 Sparkline Biyometri Kartları (`#home-vitals-strip`: Uyku, HRV, Body Battery, Adım)** görünür — her kartta duruma duyarlı renk barı, dünkü fark (`↑`/`↓`) ve 7 günlük satır içi SVG sparkline trend çizgisi bulunur (tıklanınca ilgili karusel slaytına gider; akordeon açıldığında gizlenir). Açıldığında **12'li Stacked Progress Bar Kokpiti (`#home-live-grid`)** listelenir:
-     - *Toparlanma & Sinir Sistemi (5 bar):* `Uyku`, `HRV`, `Dinlenik Nabız`, `Body Battery`, `Stres Seviyesi`.
-     - *Kondisyon, Sağlık & Günlük Hareket (7 bar):* `VO₂ Maks` (boş günlerde geriye dönük en güncel kayıt), `Dayanıklılık Puanı`, `Sağlık Yaşı`, `Solunum & Pulse Ox`, `Bugün (Anlık)` (güncel adım + toplam/aktif kcal + hedef %), `Çıkılan Kat` (kat/hedef + tırmanış metre + iniş + hedef %; tıklanınca `Hareket` slaytında `Kat & Tırmanış` 14G grafiğini açar), `Dünün Kapanışı`.
-   - **Adaptif Akordeon `Bağışıklık Radarı` (`#immunity-radar-card`):** Risk `< %25` (`Güvende`) iken kadranı gizleyip kompakt tek satırlık güven şeridi (`.is-compact`) olarak yer alır; risk `≥ %25` olduğunda (`.is-elevated`) CSS `order: -1` ile otomatik en üste çıkar ve 180 derecelik 4 renkli ibreli kadranı (`#immunity-needle` + `#immunity-dial-val`) gösterir. Açıldığında 14G kişisel medyan bazlarına göre 3 bağımsız sistemi (Isı & Solunum, Kalp & Otonom, Gece Onarım) değerlendiren **4 kartlık 2×2 grid** (`Isı & Solunum`, `Kalp & Otonom`, `Gece Onarım`, `Ayırıcı Karar`) listelenir.
-   - **Akordeon `Yürüyüş & Hava` (`#evening-weather-card`):** Varsayılan kapalı akordeon durumundadır; kapalı halinde başlık (`Yürüyüş & Hava`), yuvarlanmış güncel sıcaklık/en iyi saat özeti (`#weather-sum-inline`) ve 4 renkli yatay AQI barı (`#weather-sum-aqi-marker` + `#weather-sum-aqi`) görünür. Açıldığında mevcut saate göre güncellenen AQI kadranı + `Giyim Tavsiyesi` kutusu (`.aqi-dial-row`), canlı 4'lü hava KPI kartları (`Sıcaklık / Hissedilen`, `Rüzgar / Yağış`, `Gün Doğumu / Batımı`, `Nem / UV İndeksi`), ileriye dönük En Uygun Saat bandı (`#best-walk-slot-banner`) ve şimdi + 5 saat ileri (toplam 6 saat, gece yarısını geçerse yarının ilk saatlerine taşan ve dar ekranda yatay kaydırılabilen) saatlik şerit (`#hourly-walk-strip` — mevcut saat `.is-current`, yarın başlangıcı `YARIN`, en uygun saat `.best`) listelenir.
-   - **Akordeon `Detaylı Analiz & Grafikler` (`#lab-carousel-section`):** Varsayılan kapalı akordeon durumundadır; kapalı halinde başlık, `13 Kart` rozeti ve altında yatay kaydırılabilir **Hızlı Grafik Kısayolları (`.lab-quick-jump`)** görünür (tıklanınca akordeon açılıp ilgili slayta kayar). Açıldığında **13 Slaytlı Karusel** listelenir: `Uyku`, `HRV`, `Nabız`, `Body Battery`, `Stres`, `VO₂ Maks`, `Dayanıklılık`, `Sağlık Yaşı`, `Solunum & SpO₂`, `Hareket`, `Trend Lab`, `Akıllı Özet`, `Vücut Tepkileri`.
+   - **Tasarım Sistemi (`v86` — Titanyum Kronometre):** Lacivert-slate kart yığını ve iç içe kartlar kaldırılarak Karbon-Titanyum koyu zemin (`#131412` / `#181916`, aydınlık `weather_sunny` temasında Mat Alüminyum `#f1f2ee` / `#ffffff`), kemik beyazı metin (`#eceae2`) ve **Alpin Kehribar (`#d4943a`)** tek vurgu rengine geçildi; büyük kronometre rakamlarında `Barlow Condensed`, metin ve ölçümlerde `IBM Plex Sans / Mono` kullanılır.
+   - **Çerçevesiz Hazırlık Kronometresi (`#home-readiness-hero`):** Üst başlıkta selamlama yerine Türkçe tarih (`4 Aralık, Cuma`), altında kutusuz `58px` hazırlık skoru (`#hero-readiness-score`), sağda kutusuz özet sütunları (`RHR`, `Stres`, `Toparl.`/`BB maks`), saat bezelinden gelen **25-çentikli kalibre cetvel (`#hero-readiness-ruler`)** ve tek satırlık karar (`#hero-readiness-verdict`) yer alır.
+   - **Kıl Çizgili Biyometri Matrisi (`#home-bars-card`):** İç içe kartlar kaldırılarak `1px` kıl çizgileriyle ayrılmış **2×2 saf tipografik biyometri matrisi (`#home-vitals-strip`: Uyku, HRV, Body Battery, Adım)** kuruludur. Açıldığında 12'li detay barları (`#home-live-grid`) listelenir.
+   - **Sessiz Alt Bölümler (`#immunity-radar-card`, `#evening-weather-card`, `#lab-carousel-section`):** Kutusuz yatay çizgili akordeonlar olarak sıralanır; bağışıklık riski `≥ %25` olduğunda (`is-elevated`) otomatik üste çıkar, kapalı `Detaylı grafikler` altında `.lab-quick-jump` kısayol çipleri ve açıldığında 13 slaytlı karusel sunulur.
 2. **`#tab-body` (`⚖️ Vücut`)**: Güncel kilo/VKİ göstergesi, temel kilo metrikleri, vücut yapısı pasta grafiği, metrik tıklandığında geçmiş trend grafiği ve bildirimlere kaydedilen read-once YZ vücut yorumu.
 3. **`#tab-health` (`🩺 Sağlık`)**: İlaç/Takviye düzenleme ve kan tahlili sonuç arşivi.
 4. **`#tab-workouts` (`🏋️ Antrenman & Kas`)**: Antrenman geçmişi, anatomik kas ısı haritası, Z1–Z5 nabız bölgeleri, ter/sıvı telafisi.
@@ -92,6 +88,10 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v86` (Titanyum Kronometre — Özgün "Unslop" Tasarım Yenilemesi):**
+  - Lacivert-slate kart yığını ve iç içe kartlar kaldırılarak **Karbon-Titanyum** palete (`#131412` / `#181916`, aydınlık `weather_sunny` temasında Mat Alüminyum `#f1f2ee`), tek **Alpin Kehribar (`#d4943a`)** vurgusuna ve `Barlow Condensed` + `IBM Plex Sans/Mono` tipografi ölçeğine geçildi.
+  - Üst başlıkta selamlama yerine Türkçe tarih (`4 Aralık, Cuma` — `getDashboardDateTitle`) ve sağa yaslı senkron saati; altında çerçevesiz `58px` hazırlık skoru + **25-çentikli kalibre saat bezel cetveli (`#hero-readiness-ruler`)** eklendi.
+  - 2×2 biyometri matrisi (`#home-vitals-strip`) ikon/sparkline/alt bar kalabalığından arındırılıp `1px` kıl çizgileriyle ayrılmış saf tipografik hücrelere indirildi; alt akordeonlar çerçevesiz çizgili bölümlere, orta `+` butonu ise `38px` kehribar donanım tuşuna dönüştürüldü.
 - **`v85` (Üst Sağ Profil Menüsü & Alt Bar Antrenman Geçişi):**
   - Üst başlığın sağ köşesine baş harfli dairesel **Profil Avatarı** (`#btn-profile-menu`) eklendi; altında sporcu özeti (`Ad · Saat · Hazırlık`), **Raporlar** (`weekly`), **30G Arşiv** (`archive`), **Ayarlar** (`settings`) ve **Oturumu Kapat** yer alır (mobilde aşağıdan açılan Bottom Sheet, masaüstünde sağ üst Popover).
   - Üstteki mobil 3'lü çip şeridi (`.mobile-subtabs`) kaldırılarak dikey alan boşaltıldı; mobil alt barın (`.mobile-nav`) 5. öğesi `Ayarlar` yerine **`Antrenman`** (`data-tab="workouts"`) yapıldı.
