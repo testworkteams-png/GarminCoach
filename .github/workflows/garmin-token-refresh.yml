@@ -1,0 +1,31 @@
+name: Garmin Token Refresh
+
+on:
+  workflow_dispatch:
+    inputs:
+      force_refresh:
+        description: 'Force refresh even if token is still valid'
+        required: false
+        default: 'true'
+        type: string
+  schedule:
+    - cron: '0 */6 * * *'
+
+jobs:
+  refresh-garmin-token:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Refresh Garmin Bearer tokens in Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          FORCE_REFRESH: ${{ github.event_name == 'workflow_dispatch' && inputs.force_refresh || 'false' }}
+        run: python scripts/refresh_garmin_token.py

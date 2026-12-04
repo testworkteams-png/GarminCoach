@@ -1488,6 +1488,21 @@ async function syncFromGarminForUser(
     };
   }
 
+  const hasValidDbBearer =
+    Boolean(String(integration?.garmin_bearer_token || "").trim()) &&
+    Number.isFinite(Date.parse(integration?.garmin_bearer_expires_at || "")) &&
+    Date.parse(integration.garmin_bearer_expires_at) > Date.now() + 2 * 60 * 1000;
+  const lastUpdatedMs = integration?.updated_at ? Date.parse(integration.updated_at) : NaN;
+  const inToken500Cooldown =
+    Boolean(opts?.onlyActivities) &&
+    !hasValidDbBearer &&
+    String(integration?.last_error || "").includes("Garmin Token HTTP 500") &&
+    Number.isFinite(lastUpdatedMs) &&
+    Date.now() - lastUpdatedMs < 15 * 60 * 1000;
+  if (inToken500Cooldown) {
+    return { synced: false, base_url: base, reason: "Garmin token 500 soğuma penceresi (15 dk)" };
+  }
+
   let bearerToken = "";
   try {
     bearerToken = await exchangeGarminBearerToken(base, garminKey, { supabase, userId, integration });
@@ -3262,13 +3277,46 @@ Deno.serve(async (req: Request) => {
         });
       } catch (err) {
         const msg = String(err);
+        const nowIso = new Date().toISOString();
+        if (
+          action === "saveGarminIntegration" &&
+          newGarminKey &&
+          newGarminKey.startsWith("GCDC_") &&
+          msg.includes("Garmin Token HTTP 500")
+        ) {
+          const fallbackUpsert: Record<string, any> = {
+            user_id: userId,
+            garmin_api_base_url: creds.base,
+            garmin_api_key: newGarminKey,
+            garmin_bearer_token: null,
+            garmin_bearer_expires_at: null,
+            connection_status: "ERROR",
+            last_error: `Anahtar kaydedildi (token arka plan servisi bekliyor): ${msg}`,
+            last_tested_at: nowIso,
+            updated_at: nowIso,
+          };
+          if (newGeminiKey !== undefined) {
+            fallbackUpsert.gemini_api_key = newGeminiKey.length > 0 ? newGeminiKey : null;
+          }
+          await supabase.from("user_integrations").upsert(fallbackUpsert, { onConflict: "user_id" });
+          return reply(
+            {
+              ok: false,
+              key_saved: true,
+              connection_status: "ERROR",
+              error:
+                "Yeni Garmin API anahtarınız güvenle kaydedildi. Garmin bulut kısıtı nedeniyle token yenileme arka plan servisinden tamamlanacak.",
+            },
+            400
+          );
+        }
         if (integration) {
           await supabase
             .from("user_integrations")
             .update({
               connection_status: "ERROR",
               last_error: msg,
-              last_tested_at: new Date().toISOString(),
+              last_tested_at: nowIso,
             })
             .eq("user_id", userId);
         }
