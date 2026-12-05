@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v97` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v98` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v97"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v98"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -39,7 +39,7 @@
    - **Sessiz Alt Bölümler (`#immunity-radar-card`, `#evening-weather-card`, `#lab-carousel-section`):** Kutusuz yatay çizgili akordeonlar olarak sıralanır; bağışıklık riski `≥ %25` olduğunda (`is-elevated`) otomatik üste çıkar, kapalı `Detaylı grafikler` altında `.lab-quick-jump` kısayol çipleri ve açıldığında 13 slaytlı karusel sunulur.
 2. **`#tab-body` (`⚖️ Vücut`)**: Güncel kilo/VKİ göstergesi, temel kilo metrikleri, vücut yapısı pasta grafiği, metrik tıklandığında geçmiş trend grafiği ve bildirimlere kaydedilen read-once YZ vücut yorumu.
 3. **`#tab-health` (`🩺 Sağlık`)**: İlaç/Takviye düzenleme ve kan tahlili sonuç arşivi.
-4. **`#tab-workouts` (`🏋️ Antrenman & Kas`)**: Antrenman geçmişi, anatomik kas ısı haritası, Z1–Z5 nabız bölgeleri, ter/sıvı telafisi.
+4. **`#tab-workouts` (`Antrenman & Kas`)**: `Geçmiş · Kas & Plan · Rekorlar` 3'lü alt sekmeli Titanyum Kronometre kokpiti; haftalık süre/yük/150 dk aktif bölge barı, 7G ritim şeridi, branşa özel seans listesi/detayı (kürek split, kuvvet tonaj & anatomik harita, açık hava GPS harita + kardiyak sürüklenme), 7G/28G yük dengesi, 48s kas soğuma ve branş/kuvvet PR vitrini.
 5. **`#tab-weekly` (`📊 Raporlar`)**: `Günlük · Haftalık · Aylık · Yıllık` alt sekmeli strateji/CEO rapor kokpiti (Sabah Hazırlık skoru, Body Battery halkası, CEO brifingleri).
 6. **`#tab-archive` (`🗂️ 30G Doküman & Arşiv`)** & **`#tab-settings` (`⚙️ Ayarlar`)**.
 
@@ -88,6 +88,11 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v98` (Antrenman Sekmesi `#tab-workouts` Titanyum Kronometre Yeniden Mimarisi):**
+  - `#tab-workouts` 3 odaklı alt sekmeye (`Geçmiş` · `Kas & Plan` · `Rekorlar`) bölündü (`#wk-sub-nav`, `switchWorkoutSubTab`).
+  - **Geçmiş & Haftalık Ritim (`renderWorkoutWeeklyHero`):** Çerçevesiz haftalık süre/seans/yük bandı, Fitbit tarzı 150 dk aktif bölge barı, Apple Fitness 7 günlük `Pzt–Paz` nokta şeridi, WHOOP tarzı tıklanabilir sonraki antrenman öneri bandı, tekleşmiş oransal branş çubuğu (`#wk-mix-bar`) + yatay kaydırılabilir filtre çipleri ve tarih gruplu kutusuz seans satırları (kürek `500m split`, kuvvet `kg` hacim, yürüyüş `dk/km` tempo + delta).
+  - **Kas & Plan / Rekorlar:** 7G/28G ACWR yük dengesi cetveli (`renderWorkoutLoadBalance`), 48 saatlik ön/arka kas toparlanma haritası, tek dokunuşla modal ön-dolduran `Kaydet` aksiyonlu Kochler rotasyon listesi (`openWorkoutModalPreset`), branş rekorları matrisi (`#wk-cardio-prs`) ve mobilde taşmayan kuvvet PR satırları (`#pr-overload-table`).
+  - **Branşa Duyarlı Seans Detayı:** `data-sport-mode` ile iç mekan seanslarında (kürek, kuvvet, meditasyon) gereksiz GPS haritası gizlendi; yürüyüşte harita, kuvvette anatomik kas/setler, kürekte `500m split` & nabız bölgeleri öne çıkarıldı; `0.0–5.0` Aerobik/Anaerobik Etki barları (`#wk-te-band`), tek satır `+250 ml` sıvı telafisi ve daraltılabilir editöryal seans özeti eklendi.
 - **`v97` (`garmin-coach-engine v33` — Uyanınca Tek Sabah Raporu & Saatsiz Gün Koruması):**
   - `athlete_settings.last_morning_notif_date` sütunu eklendi (`20261205000001_morning_wake_report_lock.sql`) ve ana kullanıcı için `daily_notification_enabled = false` yapılarak ayrı `AI_INSIGHT` push bildirimi kapatıldı (uygulama içi AI özet kartı aktif).
   - `garmin-coach-engine` (`v33`) içine `evaluateWakeSleepCompletion` eklendi: saat takılmayan/uyku kaydı olmayan günlerde (`NO_SLEEP_RECORD`) veya uyku henüz bitmeden/kesinleşmeden sabah raporu ve bildirimi üretilmez; uyanma kesinleştiği ilk senkronda günde 1 kez atomik `last_morning_notif_date` kilidiyle `MORNING_REPORT` gönderilir.

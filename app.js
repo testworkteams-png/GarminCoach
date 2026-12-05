@@ -28,6 +28,9 @@ const state = {
   integration: null,
   syncLogs: [],
   selectedActivityId: null,
+  workoutViewMode: "list",
+  workoutSubTab: "history",
+  workoutAiExpanded: false,
   activityFilter: "ALL",
   activityMixMode: "count",
   trendMode: "hrv",
@@ -256,6 +259,8 @@ function setupTabs() {
         if (state.workoutViewMode === "detail") {
           state.workoutViewMode = "list";
           renderWorkouts();
+        } else {
+          window.switchWorkoutSubTab?.(state.workoutSubTab || "history");
         }
         if (state.map) {
           setTimeout(() => state.map.invalidateSize(), 160);
@@ -4489,15 +4494,28 @@ function renderTrendChart() {
   });
 }
 
-function renderDualAnatomySvg(heatmap) {
+function renderDualAnatomySvg(heatmap, mode = "load") {
   const hm = heatmap || {};
-  const col = (v) => (!v ? "#1e293b" : v >= 85 ? "#ef4444" : v >= 60 ? "#f59e0b" : "#34c78a");
-  const clickAttr = (name) => `onclick="selectMuscle('${escapeHtml(name)}', ${Number(hm[name]) || 0})"`;
+  const isRecovery = mode === "recovery";
+  const col = (v) => {
+    const n = Number(v);
+    if (isRecovery) {
+      if (!Number.isFinite(n)) return "#252722";
+      if (n >= 85) return "#5ba87d";
+      if (n >= 55) return "#d4943a";
+      return "#cc584c";
+    }
+    if (!n) return "#252722";
+    if (n >= 85) return "#cc584c";
+    if (n >= 60) return "#d4943a";
+    return "#5ba87d";
+  };
+  const clickAttr = (name) => `onclick="selectMuscle('${escapeHtml(name)}', ${Number(hm[name]) || 0}, '${isRecovery ? "recovery" : "load"}')"`;
   return `
   <div class="anatomy-svgs">
-    <svg width="135" height="215" viewBox="0 0 140 220" aria-label="Ön Anatomi">
-      <text x="70" y="13" text-anchor="middle" fill="#64748b" font-size="10" font-weight="700">ÖN (ANTERİOR)</text>
-      <circle cx="70" cy="30" r="12" fill="#334155"/>
+    <svg width="128" height="202" viewBox="0 0 140 220" aria-label="Ön Anatomi">
+      <text x="70" y="13" text-anchor="middle" fill="#7a7870" font-size="10" font-weight="600" letter-spacing="0.06em">ÖN</text>
+      <circle cx="70" cy="30" r="11" fill="#2c2e29"/>
       <ellipse class="muscle-part" ${clickAttr("Omuz")} cx="38" cy="58" rx="13" ry="10" fill="${col(hm["Omuz"])}"/>
       <ellipse class="muscle-part" ${clickAttr("Omuz")} cx="102" cy="58" rx="13" ry="10" fill="${col(hm["Omuz"])}"/>
       <rect class="muscle-part" ${clickAttr("Göğüs")} x="49" y="50" width="20" height="24" rx="6" fill="${col(hm["Göğüs"])}"/>
@@ -4508,9 +4526,9 @@ function renderDualAnatomySvg(heatmap) {
       <rect class="muscle-part" ${clickAttr("Bacak")} x="48" y="123" width="19" height="82" rx="8" fill="${col(hm["Bacak"])}"/>
       <rect class="muscle-part" ${clickAttr("Bacak")} x="73" y="123" width="19" height="82" rx="8" fill="${col(hm["Bacak"])}"/>
     </svg>
-    <svg width="135" height="215" viewBox="0 0 140 220" aria-label="Arka Anatomi">
-      <text x="70" y="13" text-anchor="middle" fill="#64748b" font-size="10" font-weight="700">ARKA (POSTERİOR)</text>
-      <circle cx="70" cy="30" r="12" fill="#334155"/>
+    <svg width="128" height="202" viewBox="0 0 140 220" aria-label="Arka Anatomi">
+      <text x="70" y="13" text-anchor="middle" fill="#7a7870" font-size="10" font-weight="600" letter-spacing="0.06em">ARKA</text>
+      <circle cx="70" cy="30" r="11" fill="#2c2e29"/>
       <ellipse class="muscle-part" ${clickAttr("Omuz")} cx="38" cy="58" rx="13" ry="10" fill="${col(hm["Omuz"])}"/>
       <ellipse class="muscle-part" ${clickAttr("Omuz")} cx="102" cy="58" rx="13" ry="10" fill="${col(hm["Omuz"])}"/>
       <polygon class="muscle-part" ${clickAttr("Sırt")} points="48,50 92,50 84,92 56,92" fill="${col(hm["Sırt"])}"/>
@@ -4523,30 +4541,36 @@ function renderDualAnatomySvg(heatmap) {
   </div>`;
 }
 
-window.selectMuscle = function (name, val) {
-  document.getElementById("selected-muscle-badge").textContent = `${name}: %${val} Yük`;
+window.selectMuscle = function (name, val, mode = "load") {
+  if (mode === "recovery") {
+    const el = document.getElementById("wk-plan-recovery-badge");
+    if (el) el.textContent = `${name}: %${val} hazır`;
+    return;
+  }
+  const badge = document.getElementById("selected-muscle-badge");
+  if (badge) badge.textContent = `${name}: %${val} yük`;
 };
 
-const ACTIVITY_FALLBACK_COLORS = ["#38bdf8", "#10b981", "#f59e0b", "#818cf8", "#f43f5e", "#06b6d4"];
+const ACTIVITY_FALLBACK_COLORS = ["#5b9bd5", "#5ba87d", "#d4943a", "#968fd8", "#cc584c", "#4ea8b8"];
 
 const ACTIVITY_TYPE_META = {
-  strength_training: { icon: "🏋️", label: "Kuvvet", color: "#10b981" },
-  walking: { icon: "🚶", label: "Yürüyüş", color: "#38bdf8" },
-  running: { icon: "🏃", label: "Koşu", color: "#22c55e" },
-  indoor_rowing: { icon: "🚣", label: "Kürek", color: "#f59e0b" },
-  rowing: { icon: "🚣", label: "Kürek", color: "#f59e0b" },
-  meditation: { icon: "🧘", label: "Meditasyon", color: "#818cf8" },
-  breathwork: { icon: "🧘", label: "Nefes", color: "#818cf8" },
-  yoga: { icon: "🧘", label: "Yoga", color: "#818cf8" },
-  cycling: { icon: "🚴", label: "Bisiklet", color: "#f43f5e" },
-  indoor_cycling: { icon: "🚴", label: "Bisiklet", color: "#f43f5e" },
-  swimming: { icon: "🏊", label: "Yüzme", color: "#06b6d4" },
-  lap_swimming: { icon: "🏊", label: "Yüzme", color: "#06b6d4" },
-  open_water_swimming: { icon: "🏊", label: "Yüzme", color: "#06b6d4" },
-  hiking: { icon: "🥾", label: "Doğa Yürüyüşü", color: "#84cc16" },
-  elliptical: { icon: "🏃", label: "Eliptik", color: "#fb923c" },
-  hiit: { icon: "🔥", label: "HIIT", color: "#ef4444" },
-  cardio: { icon: "🔥", label: "Kardiyo", color: "#ef4444" }
+  strength_training: { group: "strength", label: "Kuvvet", color: "#5ba87d" },
+  walking: { group: "walk", label: "Yürüyüş", color: "#5b9bd5" },
+  running: { group: "run", label: "Koşu", color: "#5ba87d" },
+  indoor_rowing: { group: "rowing", label: "Kürek", color: "#d4943a" },
+  rowing: { group: "rowing", label: "Kürek", color: "#d4943a" },
+  meditation: { group: "mindful", label: "Meditasyon", color: "#968fd8" },
+  breathwork: { group: "mindful", label: "Nefes", color: "#968fd8" },
+  yoga: { group: "mindful", label: "Yoga", color: "#968fd8" },
+  cycling: { group: "cycling", label: "Bisiklet", color: "#cc584c" },
+  indoor_cycling: { group: "cycling", label: "Bisiklet", color: "#cc584c" },
+  swimming: { group: "swim", label: "Yüzme", color: "#4ea8b8" },
+  lap_swimming: { group: "swim", label: "Yüzme", color: "#4ea8b8" },
+  open_water_swimming: { group: "swim", label: "Yüzme", color: "#4ea8b8" },
+  hiking: { group: "walk", label: "Doğa Yürüyüşü", color: "#7cc49b" },
+  elliptical: { group: "run", label: "Eliptik", color: "#d4943a" },
+  hiit: { group: "strength", label: "HIIT", color: "#cc584c" },
+  cardio: { group: "run", label: "Kardiyo", color: "#d4943a" },
 };
 
 function getActivityTypeMeta(type) {
@@ -4556,11 +4580,240 @@ function getActivityTypeMeta(type) {
   let hash = 0;
   for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
   return {
-    icon: "⚡",
+    group: "other",
     label: fallback || "Diğer",
-    color: ACTIVITY_FALLBACK_COLORS[hash % ACTIVITY_FALLBACK_COLORS.length]
+    color: ACTIVITY_FALLBACK_COLORS[hash % ACTIVITY_FALLBACK_COLORS.length],
   };
 }
+
+function getActivityTypeSvg(type) {
+  const grp = getActivityTypeMeta(type).group;
+  if (grp === "strength") {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11"/><path d="M17.5 6.5v11"/><path d="M3 9v6"/><path d="M21 9v6"/><path d="M6.5 12h11"/></svg>`;
+  }
+  if (grp === "rowing") {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 17c2.5-1.5 5-1.5 7.5 0s5 1.5 7.5 0 4-1.5 5 0"/><path d="m7 14 7-9"/><path d="m12 6 3 2"/><circle cx="16.5" cy="4.5" r="1.5"/></svg>`;
+  }
+  if (grp === "mindful") {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20c4.4 0 8-3.6 8-8 0-3.2-2-6.2-5-7.4-.9 1.6-2.4 2.8-3 5.4-.6-2.6-2.1-3.8-3-5.4-3 1.2-5 4.2-5 7.4 0 4.4 3.6 8 8 8Z"/></svg>`;
+  }
+  if (grp === "cycling") {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm-3 11.5V14l-3-3 4-3 2 3h2"/></svg>`;
+  }
+  if (grp === "swim") {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/><path d="m7 14 3.5-4.5L15 12l2.5-2.5"/><circle cx="16" cy="6" r="1.5"/></svg>`;
+  }
+  if (grp === "walk" || grp === "run") {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="5" r="1.8"/><path d="m9 20 2-6 3 2v4"/><path d="m7 12 3-3 3 1 3 3"/></svg>`;
+  }
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`;
+}
+
+function isMindfulActivity(type) {
+  const key = String(type || "").toLowerCase();
+  return key === "meditation" || key === "breathwork" || key === "yoga";
+}
+
+function getWorkoutSportMode(act) {
+  const key = String(act?.activity_type || "").toLowerCase();
+  if (isMindfulActivity(key)) return "mindful";
+  if (key === "strength_training") return "strength";
+  if (key === "indoor_rowing" || key === "rowing") return "rowing";
+  return "cardio";
+}
+
+function fmtRowingSplit500(durSec, distM) {
+  const sec = Number(durSec || 0);
+  const meters = Number(distM || 0);
+  if (sec <= 0 || meters < 100) return null;
+  const splitSec = Math.round(sec / (meters / 500));
+  const m = Math.floor(splitSec / 60);
+  const s = splitSec % 60;
+  return `${m}:${String(s).padStart(2, "0")} /500m`;
+}
+
+function fmtPaceMinKm(durSec, distM) {
+  const sec = Number(durSec || 0);
+  const meters = Number(distM || 0);
+  if (sec <= 0 || meters < 200) return null;
+  const paceSec = Math.round(sec / (meters / 1000));
+  const m = Math.floor(paceSec / 60);
+  const s = paceSec % 60;
+  return `${m}:${String(s).padStart(2, "0")} /km`;
+}
+
+function getActivityTotalVolumeKg(act) {
+  const sets = Array.isArray(act?.exercise_sets) ? act.exercise_sets : [];
+  return Math.round(sets.reduce((sum, s) => sum + Number(s?.volume_kg || 0), 0));
+}
+
+function computeActiveZoneMinutes(act) {
+  const zones = Array.isArray(act?.hr_zones) ? act.hr_zones : [];
+  let sec = 0;
+  for (const z of zones) {
+    if (z?.zone === "Z2" || z?.zone === "Z3" || z?.zone === "Z4" || z?.zone === "Z5") {
+      sec += Number(z.seconds || 0);
+    }
+  }
+  if (sec > 0) return Math.round(sec / 60);
+  if (!isMindfulActivity(act?.activity_type) && Number(act?.avg_hr || 0) >= 112) {
+    return Math.round(Number(act?.duration_seconds || 0) / 60);
+  }
+  return 0;
+}
+
+function getIstanbulIsoForDate(isoStr) {
+  if (!isoStr) return "";
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Istanbul",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(isoStr));
+  } catch (_) {
+    return String(isoStr).slice(0, 10);
+  }
+}
+
+function getIstanbulClockStr(isoStr) {
+  if (!isoStr) return "--:--";
+  try {
+    return new Intl.DateTimeFormat("tr-TR", {
+      timeZone: "Europe/Istanbul",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(new Date(isoStr));
+  } catch (_) {
+    return String(isoStr).slice(11, 16) || "--:--";
+  }
+}
+
+function shiftIsoDate(isoDate, deltaDays) {
+  const dt = new Date(`${isoDate}T12:00:00Z`);
+  dt.setUTCDate(dt.getUTCDate() + deltaDays);
+  return dt.toISOString().slice(0, 10);
+}
+
+function getMondayOfWeekIso(isoDate) {
+  const dt = new Date(`${isoDate}T12:00:00Z`);
+  const day = dt.getUTCDay();
+  const offset = day === 0 ? -6 : 1 - day;
+  dt.setUTCDate(dt.getUTCDate() + offset);
+  return dt.toISOString().slice(0, 10);
+}
+
+function getIstanbulDateGroupLabel(isoStr, todayIso) {
+  const d = getIstanbulIsoForDate(isoStr);
+  if (!d) return "Daha önce";
+  if (d === todayIso) return "Bugün";
+  if (d === shiftIsoDate(todayIso, -1)) return "Dün";
+  const weekStart = getMondayOfWeekIso(todayIso);
+  if (d >= weekStart) return "Bu hafta";
+  if (d >= shiftIsoDate(weekStart, -7)) return "Geçen hafta";
+  return "Daha önce";
+}
+
+function getActivityCardMetrics(act, prevSame) {
+  const mode = getWorkoutSportMode(act);
+  const durMin = Math.max(1, Math.round(Number(act?.duration_seconds || 0) / 60));
+  const distM = Number(act?.distance_meters || 0);
+  const hrTxt = act?.avg_hr != null ? `${Math.round(Number(act.avg_hr))} bpm` : null;
+  const loadTxt = act?.training_load != null ? `Yük ${Math.round(Number(act.training_load))}` : null;
+
+  let primary = `${durMin} dk`;
+  const subParts = [];
+  let deltaText = "";
+  let deltaGood = true;
+
+  if (mode === "rowing") {
+    primary = distM > 0 ? `${(distM / 1000).toFixed(2)} km` : `${durMin} dk`;
+    const split = fmtRowingSplit500(act?.duration_seconds, distM);
+    if (split) subParts.push(split);
+    else subParts.push(`${durMin} dk`);
+    if (hrTxt) subParts.push(hrTxt);
+    if (prevSame && act?.duration_seconds && distM >= 100 && prevSame.distance_meters >= 100) {
+      const curSp = Number(act.duration_seconds) / (distM / 500);
+      const prevSp = Number(prevSame.duration_seconds) / (Number(prevSame.distance_meters) / 500);
+      const diff = Math.round(curSp - prevSp);
+      if (Math.abs(diff) >= 2) {
+        deltaText = `${diff < 0 ? "↓" : "↑"} ${Math.abs(diff)} sn/500m`;
+        deltaGood = diff < 0;
+      }
+    }
+  } else if (mode === "strength") {
+    const volKg = getActivityTotalVolumeKg(act);
+    primary = volKg > 0 ? `${volKg.toLocaleString("tr-TR")} kg` : `${durMin} dk`;
+    if (volKg > 0) subParts.push(`${durMin} dk`);
+    if (hrTxt) subParts.push(hrTxt);
+    if (loadTxt) subParts.push(loadTxt);
+    if (prevSame && act?.avg_hr != null && prevSame.avg_hr != null) {
+      const hrDiff = Math.round(Number(act.avg_hr) - Number(prevSame.avg_hr));
+      if (Math.abs(hrDiff) >= 3) {
+        deltaText = `${hrDiff < 0 ? "↓" : "↑"} ${Math.abs(hrDiff)} bpm`;
+        deltaGood = hrDiff <= 0;
+      }
+    }
+  } else if (mode === "mindful") {
+    primary = `${durMin} dk`;
+    if (hrTxt) subParts.push(`Ort. ${hrTxt}`);
+    subParts.push("Zihin & nefes");
+  } else {
+    primary = distM > 0 ? `${(distM / 1000).toFixed(2)} km` : `${durMin} dk`;
+    const pace = fmtPaceMinKm(act?.duration_seconds, distM);
+    if (pace) subParts.push(pace);
+    else subParts.push(`${durMin} dk`);
+    if (hrTxt) subParts.push(hrTxt);
+    if (prevSame && act?.avg_hr != null && prevSame.avg_hr != null) {
+      const hrDiff = Math.round(Number(act.avg_hr) - Number(prevSame.avg_hr));
+      if (Math.abs(hrDiff) >= 3) {
+        deltaText = `${hrDiff < 0 ? "↓" : "↑"} ${Math.abs(hrDiff)} bpm`;
+        deltaGood = hrDiff <= 0;
+      }
+    }
+  }
+
+  return {
+    primary,
+    sub: subParts.join(" · ") || `${durMin} dk`,
+    deltaText,
+    deltaGood,
+  };
+}
+
+function getTrainingEffectLabel(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n <= 0) return "Veri yok";
+  if (n < 1.0) return "Etki yok";
+  if (n < 2.0) return "Hafif";
+  if (n < 3.0) return "Koruyucu";
+  if (n < 4.0) return "Geliştirici";
+  return "Yüksek";
+}
+
+window.switchWorkoutSubTab = function (sub) {
+  const valid = sub === "plan" || sub === "records" ? sub : "history";
+  state.workoutSubTab = valid;
+  document.querySelectorAll("#wk-sub-nav .wk-sub-btn").forEach((btn) => {
+    const active = btn.getAttribute("data-wk-sub") === valid;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  ["history", "plan", "records"].forEach((key) => {
+    document.getElementById(`wk-panel-${key}`)?.classList.toggle("hidden", key !== valid);
+  });
+};
+
+window.toggleWorkoutAiExpand = function () {
+  state.workoutAiExpanded = !state.workoutAiExpanded;
+  const sumEl = document.getElementById("wk-ai-summary-text");
+  const extraEl = document.getElementById("wk-ai-extra");
+  const btn = document.getElementById("btn-wk-ai-expand");
+  if (sumEl) sumEl.classList.toggle("is-clamped", !state.workoutAiExpanded);
+  if (extraEl) extraEl.classList.toggle("hidden", !state.workoutAiExpanded);
+  if (btn) btn.textContent = state.workoutAiExpanded ? "Daha az" : "Devamını gör";
+};
 
 window.filterActivities = function (mode, btn) {
   state.activityFilter = mode;
@@ -4599,93 +4852,168 @@ function renderActivityFilterChips() {
       const meta = getActivityTypeMeta(key);
       const active = state.activityFilter === key ? "active" : "";
       return `<button type="button" class="chip ${active}" data-filter="${escapeHtml(key)}" onclick="filterActivities(this.dataset.filter, this)"><span class="act-type-dot" style="background:${meta.color};"></span><span>${escapeHtml(meta.label)}</span> <span class="chip-count mono">${cnt}</span></button>`;
-    })
+    }),
   ];
   wrap.innerHTML = chips.join("");
 }
 
-function renderActivityMixWheel() {
-  const wrap = document.getElementById("activity-mix-wrap");
-  if (!wrap) return;
+function renderWorkoutMixBar() {
+  const bar = document.getElementById("wk-mix-bar");
+  if (!bar) return;
   if (!state.activities.length) {
-    wrap.classList.add("hidden");
-    wrap.innerHTML = "";
+    bar.innerHTML = "";
     return;
   }
-  wrap.classList.remove("hidden");
-
-  const stats = new Map();
-  let totalDuration = 0;
+  const counts = new Map();
   state.activities.forEach((a) => {
     const key = String(a.activity_type || "other");
-    const dur = Math.max(0, Number(a.duration_seconds) || 0);
-    totalDuration += dur;
-    const prev = stats.get(key) || { key, count: 0, durationSec: 0 };
-    prev.count += 1;
-    prev.durationSec += dur;
-    stats.set(key, prev);
+    counts.set(key, (counts.get(key) || 0) + 1);
   });
+  const total = state.activities.length;
+  const hasFilter = state.activityFilter !== "ALL" && counts.has(state.activityFilter);
+  const segments = [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([key, cnt]) => {
+      const meta = getActivityTypeMeta(key);
+      const pct = Math.max(4, (cnt / total) * 100);
+      const muted = hasFilter && state.activityFilter !== key ? "is-muted" : "";
+      const active = hasFilter && state.activityFilter === key ? "is-active" : "";
+      return `<button type="button" class="wk-mix-seg ${muted} ${active}" style="width:${pct.toFixed(1)}%; background:${meta.color};" data-filter="${escapeHtml(key)}" onclick="toggleActivityFilter(this.dataset.filter)" title="${escapeHtml(meta.label)}: ${cnt} seans"></button>`;
+    });
+  bar.innerHTML = segments.join("");
+}
 
-  const isDur = state.activityMixMode === "duration" && totalDuration > 0;
-  const total = isDur ? totalDuration : state.activities.length;
-  const items = [...stats.values()]
-    .map((it) => ({
-      ...it,
-      val: isDur ? it.durationSec : it.count,
-      meta: getActivityTypeMeta(it.key)
-    }))
-    .sort((a, b) => b.val - a.val || b.count - a.count);
+function renderWorkoutWeeklyHero(recoveryInfo) {
+  const todayIso = getIstanbulTodayIso();
+  const mondayIso = getMondayOfWeekIso(todayIso);
+  const sundayIso = shiftIsoDate(mondayIso, 6);
 
-  const r = 38;
-  const circ = 2 * Math.PI * r;
-  const hasSelected = state.activityFilter !== "ALL" && items.some((it) => it.key === state.activityFilter);
-  let offset = 0;
+  const weekActs = state.activities.filter((a) => {
+    const d = getIstanbulIsoForDate(a.start_time_local);
+    return d >= mondayIso && d <= sundayIso;
+  });
+  const sportActs = weekActs.filter((a) => !isMindfulActivity(a.activity_type));
+  const totalSec = sportActs.reduce((s, a) => s + Number(a.duration_seconds || 0), 0);
+  const totalLoad = Math.round(sportActs.reduce((s, a) => s + Number(a.training_load || 0), 0));
+  const activeZoneMin = sportActs.reduce((s, a) => s + computeActiveZoneMinutes(a), 0);
 
-  const segments = items.map((it) => {
-    const frac = total > 0 ? it.val / total : 0;
-    const segLen = frac * circ;
-    const isSel = hasSelected && state.activityFilter === it.key;
-    const opacity = hasSelected && !isSel ? "0.32" : "1";
-    const sw = isSel ? "13" : "11";
-    const dash = `${segLen.toFixed(2)} ${(circ - segLen).toFixed(2)}`;
-    const dashOff = (-offset).toFixed(2);
-    offset += segLen;
-    return `<circle class="activity-wheel-seg${isSel ? " active" : ""}" cx="50" cy="50" r="${r}" fill="none" stroke="${it.meta.color}" stroke-width="${sw}" stroke-dasharray="${dash}" stroke-dashoffset="${dashOff}" opacity="${opacity}" data-filter="${escapeHtml(it.key)}" onclick="toggleActivityFilter(this.dataset.filter)"><title>${escapeHtml(it.meta.label)}: %${Math.round(frac * 100)}</title></circle>`;
-  }).join("");
+  const rangeEl = document.getElementById("wk-hero-range");
+  if (rangeEl) rangeEl.textContent = `${fmtDateDmy(mondayIso).slice(0, 5)} – ${fmtDateDmy(sundayIso).slice(0, 5)}`;
 
-  let centerVal = isDur ? fmtDuration(totalDuration) : String(state.activities.length);
-  let centerLbl = isDur ? "SÜRE ⇄" : "SEANS ⇄";
-  if (hasSelected) {
-    const selItem = items.find((it) => it.key === state.activityFilter);
-    const selPct = total > 0 ? Math.round(((selItem?.val || 0) / total) * 100) : 0;
-    centerVal = `%${selPct}`;
-    centerLbl = `${escapeHtml(selItem.meta.label)} ⇄`;
+  const timeEl = document.getElementById("wk-hero-time");
+  if (timeEl) timeEl.textContent = totalSec > 0 ? fmtDuration(totalSec) : "0 dk";
+
+  const sesEl = document.getElementById("wk-hero-sessions");
+  if (sesEl) {
+    const mindCnt = weekActs.length - sportActs.length;
+    sesEl.textContent = mindCnt > 0 ? `${sportActs.length} seans · ${mindCnt} zihin` : `${sportActs.length} seans`;
   }
 
-  const legend = items.map((it) => {
-    const pct = total > 0 ? Math.round((it.val / total) * 100) : 0;
-    const isSel = state.activityFilter === it.key;
-    const subVal = isDur ? fmtDuration(it.durationSec) : String(it.count);
-    return `<button type="button" class="activity-mix-item${isSel ? " active" : ""}" data-filter="${escapeHtml(it.key)}" onclick="toggleActivityFilter(this.dataset.filter)">
-      <span class="activity-mix-dot" style="background:${it.meta.color};"></span>
-      <span class="activity-mix-name">${escapeHtml(it.meta.label)}</span>
-      <span class="activity-mix-pct mono">%${pct}</span>
-      <span class="activity-mix-sub mono">(${escapeHtml(subVal)})</span>
-    </button>`;
-  }).join("");
+  const loadEl = document.getElementById("wk-hero-load");
+  if (loadEl) loadEl.textContent = String(totalLoad);
 
-  wrap.innerHTML = `
-    <div class="activity-wheel-box">
-      <svg class="activity-wheel-svg" viewBox="0 0 100 100" aria-label="Aktivite dağılım tekerleği">
-        <circle class="activity-wheel-track" cx="50" cy="50" r="${r}" fill="none" stroke-width="11"></circle>
-        <g transform="rotate(-90 50 50)">${segments}</g>
-      </svg>
-      <button type="button" class="activity-wheel-center" onclick="toggleActivityMixMode()" title="Seans % / Süre % geçişi">
-        <span class="activity-wheel-val mono">${escapeHtml(centerVal)}</span>
-        <span class="activity-wheel-lbl">${centerLbl}</span>
-      </button>
+  const azmEl = document.getElementById("wk-hero-azm");
+  if (azmEl) azmEl.textContent = String(activeZoneMin);
+
+  const azmFill = document.getElementById("wk-azm-bar-fill");
+  if (azmFill) azmFill.style.width = `${Math.min(100, Math.round((activeZoneMin / 150) * 100))}%`;
+
+  const azmMeta = document.getElementById("wk-azm-meta");
+  if (azmMeta) azmMeta.textContent = `${activeZoneMin} / 150 dk aktif bölge`;
+
+  const dayNames = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+  const stripEl = document.getElementById("wk-week-strip");
+  if (stripEl) {
+    const cols = [];
+    for (let i = 0; i < 7; i++) {
+      const dIso = shiftIsoDate(mondayIso, i);
+      const dayActs = weekActs.filter((a) => getIstanbulIsoForDate(a.start_time_local) === dIso);
+      const dayMin = Math.round(dayActs.reduce((s, a) => s + Number(a.duration_seconds || 0), 0) / 60);
+      const isToday = dIso === todayIso;
+      const dots = dayActs.slice(0, 3).map((a) => `<span class="wk-day-dot" style="background:${getActivityTypeMeta(a.activity_type).color};"></span>`).join("");
+      cols.push(`
+        <div class="wk-day-cell ${isToday ? "is-today" : ""} ${dayActs.length ? "has-act" : ""}">
+          <span class="wk-day-lbl">${dayNames[i]}</span>
+          <div class="wk-day-dots">${dots || `<span class="wk-day-empty"></span>`}</div>
+          <span class="wk-day-min mono">${dayMin > 0 ? `${dayMin}d` : "–"}</span>
+        </div>`);
+    }
+    stripEl.innerHTML = cols.join("");
+  }
+
+  const nextTextEl = document.getElementById("wk-next-text");
+  if (nextTextEl) {
+    const latestBio = state.biometrics?.[0];
+    const readiness = latestBio?.readiness_score != null ? Number(latestBio.readiness_score) : null;
+    if (readiness != null && readiness < 55) {
+      nextTextEl.innerHTML = `Hazırlık <strong>${readiness}/100</strong> · Bugün hafif yürüyüş veya esneme önerilir`;
+    } else if (recoveryInfo?.bestRot) {
+      nextTextEl.innerHTML = `Sıradaki öneri: <strong>${escapeHtml(recoveryInfo.bestRot.title)}</strong> · %${recoveryInfo.bestScore} hazır`;
+    } else {
+      nextTextEl.textContent = "Kas toparlanma planını incele";
+    }
+  }
+}
+
+function renderWorkoutLoadBalance() {
+  const box = document.getElementById("wk-load-balance");
+  if (!box) return;
+  const todayIso = getIstanbulTodayIso();
+  const cut7 = shiftIsoDate(todayIso, -6);
+  const cut35 = shiftIsoDate(todayIso, -34);
+
+  const sportActs = state.activities.filter((a) => !isMindfulActivity(a.activity_type) && Number(a.training_load || 0) > 0);
+  const load7 = Math.round(
+    sportActs
+      .filter((a) => getIstanbulIsoForDate(a.start_time_local) >= cut7)
+      .reduce((s, a) => s + Number(a.training_load || 0), 0)
+  );
+  const prev28Acts = sportActs.filter((a) => {
+    const d = getIstanbulIsoForDate(a.start_time_local);
+    return d < cut7 && d >= cut35;
+  });
+  const avgWeekly28 = prev28Acts.length
+    ? Math.round(prev28Acts.reduce((s, a) => s + Number(a.training_load || 0), 0) / 4)
+    : load7;
+
+  const ratio = avgWeekly28 > 0 ? Number((load7 / avgWeekly28).toFixed(2)) : 1.0;
+  let statusTxt = "Optimal denge";
+  let statusCls = "is-ok";
+  let descTxt = "Son 7 günlük yükün 4 haftalık tabanla uyumlu; gelişim için ideal bölgedesin.";
+  if (sportActs.length < 3) {
+    statusTxt = "Veri toplanıyor";
+    statusCls = "";
+    descTxt = "Yük oranı için son birkaç haftadan spor aktivitesi verisi birikiyor.";
+  } else if (ratio < 0.75) {
+    statusTxt = "Düşük yük";
+    statusCls = "is-warn";
+    descTxt = "Son 7 gün normal haftalık yükünün altında; bugün tempolu bir seans ekleyebilirsin.";
+  } else if (ratio > 1.35) {
+    statusTxt = "Yüksek yük";
+    statusCls = "is-high";
+    descTxt = "Haftalık yükün tabanın üzerine çıktı; dinlenme veya hafif yürüyüşle sindirmek iyi olur.";
+  }
+
+  const markerPct = Math.min(96, Math.max(4, (ratio / 1.8) * 100));
+  box.innerHTML = `
+    <div class="wk-load-top">
+      <div>
+        <div class="wk-section-title">7G / 28G yük dengesi</div>
+        <div class="wk-section-sub">${escapeHtml(descTxt)}</div>
+      </div>
+      <span class="wk-load-pill ${statusCls}">${escapeHtml(statusTxt)}</span>
     </div>
-    <div class="activity-mix-legend">${legend}</div>
+    <div class="wk-load-nums">
+      <div><span>Son 7 gün</span><strong class="mono">${load7}</strong></div>
+      <div><span>4H haftalık ort.</span><strong class="mono">${avgWeekly28}</strong></div>
+      <div><span>Yük oranı</span><strong class="mono">${ratio.toFixed(2)}×</strong></div>
+    </div>
+    <div class="wk-load-scale" aria-hidden="true">
+      <span class="wk-ls-low" style="width:41.5%"></span>
+      <span class="wk-ls-opt" style="width:33.5%"></span>
+      <span class="wk-ls-high" style="width:25%"></span>
+      <span class="wk-ls-dot" style="left:${markerPct.toFixed(1)}%"></span>
+    </div>
   `;
 }
 
@@ -4696,8 +5024,15 @@ function renderWorkouts() {
   if (listView) listView.classList.toggle("hidden", isDetail);
   if (detailView) detailView.classList.toggle("hidden", !isDetail);
 
+  const histBadge = document.getElementById("wk-seg-history-badge");
+  if (histBadge) histBadge.textContent = String(state.activities.length);
+
+  const recoveryInfo = renderKochlerRotationAndPRs();
+  renderWorkoutWeeklyHero(recoveryInfo);
+  renderWorkoutLoadBalance();
+  renderWorkoutMixBar();
   renderActivityFilterChips();
-  renderActivityMixWheel();
+  window.switchWorkoutSubTab(state.workoutSubTab || "history");
 
   const listEl = document.getElementById("activity-list");
   const filtered = state.activities.filter((a) => {
@@ -4706,14 +5041,12 @@ function renderWorkouts() {
   });
 
   if (!filtered.length) {
-    if (listEl) listEl.innerHTML = `<p class="card-sub">Bu filtrede antrenman kaydı yok.</p>`;
+    if (listEl) {
+      listEl.innerHTML = `<div class="wk-empty-state">Bu filtrede antrenman kaydı yok. Sağ üstteki <strong>+ Ekle</strong> ile yeni seans kaydedebilirsin.</div>`;
+    }
     if (listView) listView.classList.remove("hidden");
     if (detailView) detailView.classList.add("hidden");
     state.workoutViewMode = "list";
-    document.getElementById("selected-act-title").textContent = "Henüz antrenman kaydı yok";
-    document.getElementById("selected-act-sub").textContent = "Garmin saatinizden senkronize edildiğinde veya '+ Antrenman Kaydet' ile eklendiğinde burada görünür.";
-    document.getElementById("selected-act-kpis").innerHTML = "";
-    document.getElementById("selected-act-ai").innerHTML = "";
     return;
   }
 
@@ -4721,200 +5054,374 @@ function renderWorkouts() {
     state.selectedActivityId = filtered[0].activity_id;
   }
 
+  const todayIso = getIstanbulTodayIso();
   const fallbackCity = state.settings?.default_city || state.settings?.active_city || "--";
+  const allByDate = state.activities;
+
+  let lastGroup = "";
   listEl.innerHTML = filtered
     .map((a) => {
       const selected = a.activity_id === state.selectedActivityId;
       const meta = getActivityTypeMeta(a.activity_type);
-      const km = a.distance_meters && Number(a.distance_meters) > 0 ? `${(Number(a.distance_meters) / 1000).toFixed(2)} km` : meta.label;
-      return `
-      <div class="activity-item ${selected ? "selected" : ""}" onclick="selectActivity(${a.activity_id})">
-        <div>
-          <div class="act-row-title"><span class="act-type-dot" style="background:${meta.color};"></span><span>${escapeHtml(a.activity_name)}</span></div>
-          <div class="card-sub">${escapeHtml(fmtIstanbulDateTime(a.start_time_local))} · ${escapeHtml(a.location_name || fallbackCity)}</div>
+      const prevSame = allByDate.find(
+        (x) => x.activity_id !== a.activity_id &&
+               String(x.activity_type || "") === String(a.activity_type || "") &&
+               new Date(x.start_time_local).getTime() < new Date(a.start_time_local).getTime()
+      );
+      const m = getActivityCardMetrics(a, prevSame);
+      const grp = getIstanbulDateGroupLabel(a.start_time_local, todayIso);
+      const grpHead = grp !== lastGroup ? `<div class="wk-group-head">${escapeHtml(grp)}</div>` : "";
+      lastGroup = grp;
+      const clock = getIstanbulClockStr(a.start_time_local);
+      const dStr = fmtDateDmy(getIstanbulIsoForDate(a.start_time_local)).slice(0, 5);
+      const locTxt = !isMindfulActivity(a.activity_type) && a.location_name ? ` · ${escapeHtml(a.location_name)}` : (!isMindfulActivity(a.activity_type) && fallbackCity !== "--" ? ` · ${escapeHtml(fallbackCity)}` : "");
+
+      return `${grpHead}
+      <button type="button" class="wk-row ${selected ? "is-selected" : ""}" onclick="selectActivity(${a.activity_id})">
+        <span class="wk-row-ic" style="color:${meta.color};">${getActivityTypeSvg(a.activity_type)}</span>
+        <div class="wk-row-main">
+          <div class="wk-row-title">${escapeHtml(a.activity_name)}</div>
+          <div class="wk-row-meta">${escapeHtml(dStr)} · ${escapeHtml(clock)}${locTxt}</div>
         </div>
-        <div style="text-align:right;">
-          <div class="mono" style="font-weight:700; color:var(--emerald);">${escapeHtml(km)}</div>
-          <div class="card-sub">${fmtDuration(a.duration_seconds)} · ${a.avg_hr ?? "--"} atım/dk</div>
+        <div class="wk-row-right">
+          <div class="wk-row-val mono">${escapeHtml(m.primary)}</div>
+          <div class="wk-row-sub mono">${escapeHtml(m.sub)}</div>
+          ${m.deltaText ? `<div class="wk-row-delta ${m.deltaGood ? "is-good" : "is-warn"} mono">${escapeHtml(m.deltaText)}</div>` : ""}
         </div>
-      </div>`;
+      </button>`;
     })
     .join("");
 
   const act = state.activities.find((a) => a.activity_id === state.selectedActivityId) || filtered[0];
   if (!act) return;
 
+  const actMeta = getActivityTypeMeta(act.activity_type);
+  const sportMode = getWorkoutSportMode(act);
+  const adaptiveEl = document.getElementById("wk-detail-adaptive-sections");
+  if (adaptiveEl) adaptiveEl.setAttribute("data-sport-mode", sportMode);
+
+  const prevSameAct = state.activities.find(
+    (x) => x.activity_id !== act.activity_id &&
+           String(x.activity_type || "") === String(act.activity_type || "") &&
+           new Date(x.start_time_local).getTime() < new Date(act.start_time_local).getTime()
+  );
+
+  const typeRowEl = document.getElementById("wk-detail-type-row");
+  if (typeRowEl) {
+    typeRowEl.innerHTML = `<span class="wk-detail-badge" style="color:${actMeta.color};">${getActivityTypeSvg(act.activity_type)}<span>${escapeHtml(actMeta.label)}</span></span><span class="wk-detail-stamp mono">${escapeHtml(fmtIstanbulDateTime(act.start_time_local))}</span>`;
+  }
   document.getElementById("selected-act-title").textContent = act.activity_name;
-  document.getElementById("selected-act-sub").textContent =
-    `${fmtIstanbulDateTime(act.start_time_local)} · Dayanıklılık Etkisi ${act.aerobic_te ?? "-"} / Güç ${act.anaerobic_te ?? "-"}`;
+  document.getElementById("selected-act-sub").textContent = act.location_name
+    ? `${act.location_name} · Seans özeti`
+    : "Seans özeti";
 
-  const distKm = act.distance_meters && Number(act.distance_meters) > 0 ? `${(Number(act.distance_meters) / 1000).toFixed(2)} km` : "Evde Kuvvet";
-  document.getElementById("selected-act-kpis").innerHTML = `
-    <div class="mini-box"><div class="mini-box-lbl">Süre</div><div class="mini-box-val mono">${fmtDuration(act.duration_seconds)}</div></div>
-    <div class="mini-box"><div class="mini-box-lbl">Mesafe / Mod</div><div class="mini-box-val mono">${escapeHtml(distKm)}</div></div>
-    <div class="mini-box"><div class="mini-box-lbl">Ort / Maks Nabız</div><div class="mini-box-val mono">${act.avg_hr ?? "--"} / ${act.max_hr ?? "--"}</div></div>
-    <div class="mini-box"><div class="mini-box-lbl">Kalori / Yük</div><div class="mini-box-val mono">${act.calories ?? "--"} · ${act.training_load ?? "--"}</div></div>
-  `;
-
-  const ai = act.ai_post_workout_analysis || {};
-  const cmp = act.session_comparison || {};
-  const bbInfo = cmp.bb_impact != null ? ` · Enerji Etkisi: ${cmp.bb_impact}` : "";
-  document.getElementById("selected-act-ai").innerHTML = `
-    <div class="coach-block"><h4>Seans Değerlendirmesi</h4><p>${escapeHtml(ai.summary || "--")}${escapeHtml(bbInfo)}</p></div>
-    <div class="coach-block"><h4>Geçmiş Seans Kıyaslaması &amp; Öne Çıkan</h4><p>${escapeHtml(cmp.verdict || ai.highlight || "--")}</p></div>
-    ${ai.recovery_plan ? `<div class="coach-block"><h4>Toparlanma Planı</h4><p>${escapeHtml(ai.recovery_plan)}</p></div>` : ""}
-    <div class="coach-block"><h4>Sonraki Adım</h4><p>${escapeHtml(ai.next_step || "--")}</p></div>
-  `;
-
-  // Dual Anatomy Muscle Heatmap
-  const hm = act.muscle_heatmap || {};
-  const entries = Object.entries(hm);
-  document.getElementById("muscle-heatmap-box").innerHTML = `
-    ${renderDualAnatomySvg(hm)}
-    <div class="formula-bars">
-      ${
-        entries.length
-          ? entries
-              .map(
-                ([m, val]) => `
-            <div>
-              <div class="bar-row-head"><span>${escapeHtml(m)}</span><strong class="mono">%${val}</strong></div>
-              <div class="bar-track"><div class="bar-fill" style="width:${val}%; background:${val >= 85 ? "#ef4444" : val >= 60 ? "#f59e0b" : "#10b981"}"></div></div>
-            </div>`
-              )
-              .join("")
-          : `<p class="card-sub">Bu seans için kas haritası verisi yok.</p>`
+  // Delta banner vs previous same-type session
+  const deltaEl = document.getElementById("wk-detail-delta");
+  if (deltaEl) {
+    const cmpVerdict = act.session_comparison?.verdict || "";
+    if (prevSameAct) {
+      const hrD = act.avg_hr != null && prevSameAct.avg_hr != null ? Math.round(Number(act.avg_hr) - Number(prevSameAct.avg_hr)) : null;
+      const durD = Math.round((Number(act.duration_seconds || 0) - Number(prevSameAct.duration_seconds || 0)) / 60);
+      const parts = [];
+      if (hrD != null && hrD !== 0) parts.push(`Nabız ${hrD > 0 ? `+${hrD}` : hrD} bpm`);
+      if (durD !== 0) parts.push(`Süre ${durD > 0 ? `+${durD}` : durD} dk`);
+      if (sportMode === "rowing" && act.distance_meters >= 100 && prevSameAct.distance_meters >= 100) {
+        const spD = Math.round(Number(act.duration_seconds) / (Number(act.distance_meters) / 500) - Number(prevSameAct.duration_seconds) / (Number(prevSameAct.distance_meters) / 500));
+        if (spD !== 0) parts.push(`500m Split ${spD > 0 ? `+${spD}` : spD} sn`);
       }
-    </div>
-  `;
+      if (parts.length || cmpVerdict) {
+        deltaEl.classList.remove("hidden");
+        deltaEl.textContent = `Önceki ${actMeta.label} seansına göre: ${parts.join(" · ") || cmpVerdict}`;
+      } else {
+        deltaEl.classList.add("hidden");
+      }
+    } else {
+      deltaEl.classList.add("hidden");
+    }
+  }
 
-  // HR Zones
-  const zones = Array.isArray(act.hr_zones) ? act.hr_zones : [];
-  document.getElementById("hr-zones-bars").innerHTML = zones
-    .map(
-      (z) => `
-      <div style="margin-bottom:8px;">
-        <div class="bar-row-head"><span>${escapeHtml(z.zone)} · ${escapeHtml(z.label)}</span><strong class="mono">%${z.pct} (${Math.round((z.seconds || 0) / 60)} dk)</strong></div>
-        <div class="bar-track"><div class="bar-fill" style="width:${z.pct}%; background:${z.zone === "Z2" ? "#34c78a" : z.zone === "Z3" ? "#f59e0b" : z.zone === "Z4" ? "#ef4444" : "#38bdf8"}"></div></div>
-      </div>`
-    )
+  // Sport-adaptive 4-cell KPI Matrix
+  const distKmVal = act.distance_meters && Number(act.distance_meters) > 0 ? `${(Number(act.distance_meters) / 1000).toFixed(2)} km` : null;
+  const volKgVal = getActivityTotalVolumeKg(act);
+  const rowSplit = fmtRowingSplit500(act.duration_seconds, act.distance_meters);
+  const walkPace = fmtPaceMinKm(act.duration_seconds, act.distance_meters);
+  const azmAct = computeActiveZoneMinutes(act);
+
+  let kpiCells = [];
+  if (sportMode === "rowing") {
+    kpiCells = [
+      { lbl: "Mesafe", val: distKmVal || "--" },
+      { lbl: "Ort. 500m", val: rowSplit || fmtDuration(act.duration_seconds) },
+      { lbl: "Süre", val: fmtDuration(act.duration_seconds) },
+      { lbl: "Ort / Maks Nabız", val: `${act.avg_hr ?? "--"} / ${act.max_hr ?? "--"}` },
+    ];
+  } else if (sportMode === "strength") {
+    kpiCells = [
+      { lbl: "Süre", val: fmtDuration(act.duration_seconds) },
+      { lbl: "Toplam Hacim", val: volKgVal > 0 ? `${volKgVal.toLocaleString("tr-TR")} kg` : `${act.calories ?? "--"} kcal` },
+      { lbl: "Ort / Maks Nabız", val: `${act.avg_hr ?? "--"} / ${act.max_hr ?? "--"}` },
+      { lbl: "Kalori / Yük", val: `${act.calories ?? "--"} · ${act.training_load ?? "--"}` },
+    ];
+  } else if (sportMode === "mindful") {
+    kpiCells = [
+      { lbl: "Süre", val: fmtDuration(act.duration_seconds) },
+      { lbl: "Ort. Nabız", val: act.avg_hr != null ? `${act.avg_hr} bpm` : "--" },
+      { lbl: "Maks Nabız", val: act.max_hr != null ? `${act.max_hr} bpm` : "--" },
+      { lbl: "Yük Etkisi", val: act.training_load != null ? String(act.training_load) : "Dinlendirici" },
+    ];
+  } else {
+    kpiCells = [
+      { lbl: "Mesafe", val: distKmVal || "--" },
+      { lbl: "Tempo", val: walkPace || fmtDuration(act.duration_seconds) },
+      { lbl: "Süre · Aktif dk", val: `${fmtDuration(act.duration_seconds)}${azmAct > 0 ? ` · ${azmAct}d` : ""}` },
+      { lbl: "Ort / Maks Nabız", val: `${act.avg_hr ?? "--"} / ${act.max_hr ?? "--"}` },
+    ];
+  }
+
+  document.getElementById("selected-act-kpis").innerHTML = kpiCells
+    .map((c) => `<div class="wk-kpi-cell"><div class="wk-kpi-lbl">${escapeHtml(c.lbl)}</div><div class="wk-kpi-val mono">${escapeHtml(c.val)}</div></div>`)
     .join("");
 
-  renderRehydrationCard(act);
+  // Training Effect (Aerobic / Anaerobic + Load)
+  const teBand = document.getElementById("wk-te-band");
+  if (teBand) {
+    const aer = act.aerobic_te != null ? Number(act.aerobic_te) : null;
+    const ana = act.anaerobic_te != null ? Number(act.anaerobic_te) : null;
+    const loadVal = act.training_load != null ? Number(act.training_load) : null;
+    if (sportMode !== "mindful" && (aer != null || ana != null || loadVal != null)) {
+      teBand.classList.remove("hidden");
+      const aerPct = aer != null ? Math.min(100, Math.round((aer / 5) * 100)) : 0;
+      const anaPct = ana != null ? Math.min(100, Math.round((ana / 5) * 100)) : 0;
+      teBand.innerHTML = `
+        <div class="wk-section-head">
+          <div>
+            <div class="wk-section-title">Antrenman etkisi</div>
+            <div class="wk-section-sub">Aerobik ve anaerobik yüklenme (0.0–5.0)</div>
+          </div>
+          ${loadVal != null ? `<span class="badge badge-info mono">Yük ${loadVal}</span>` : ""}
+        </div>
+        <div class="wk-te-grid">
+          <div class="wk-te-item">
+            <div class="wk-te-head"><span>Aerobik</span><strong class="mono">${aer != null ? aer.toFixed(1) : "--"} · ${getTrainingEffectLabel(aer)}</strong></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${aerPct}%; background:#5ba87d;"></div></div>
+          </div>
+          <div class="wk-te-item">
+            <div class="wk-te-head"><span>Anaerobik</span><strong class="mono">${ana != null ? ana.toFixed(1) : "--"} · ${getTrainingEffectLabel(ana)}</strong></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${anaPct}%; background:#d4943a;"></div></div>
+          </div>
+        </div>
+      `;
+    } else {
+      teBand.classList.add("hidden");
+      teBand.innerHTML = "";
+    }
+  }
 
-  // Connect+ 5: HR-Zone Color-Gradient GPS Map + Dark / Topo 3D Layer (only initialize/fit when detail view is visible)
+  // Rehydration (hidden for mindful sessions)
+  const rehydSec = document.getElementById("rehydration-section");
+  if (rehydSec) {
+    if (sportMode === "mindful") {
+      rehydSec.classList.add("hidden");
+    } else {
+      rehydSec.classList.remove("hidden");
+      renderRehydrationCard(act);
+    }
+  }
+
+  // Editorial AI Coach Summary (clamped + expandable)
+  const aiSec = document.getElementById("wk-ai-section");
+  const aiBox = document.getElementById("selected-act-ai");
+  const ai = act.ai_post_workout_analysis || {};
+  const cmp = act.session_comparison || {};
+  const bbInfo = cmp.bb_impact != null ? ` Enerji etkisi: ${cmp.bb_impact}.` : "";
+  const summaryFull = [ai.summary, bbInfo.trim()].filter(Boolean).join(" ").trim();
+  const hasExtra = Boolean(ai.highlight || ai.recovery_plan || ai.next_step);
+  if (aiSec && aiBox) {
+    if (summaryFull || hasExtra) {
+      aiSec.classList.remove("hidden");
+      state.workoutAiExpanded = false;
+      aiBox.innerHTML = `
+        <div class="wk-ai-head">
+          <span class="wk-ai-title">Seans değerlendirmesi</span>
+        </div>
+        <p class="wk-ai-text is-clamped" id="wk-ai-summary-text">${escapeHtml(summaryFull || ai.highlight || "--")}</p>
+        <div class="wk-ai-extra hidden" id="wk-ai-extra">
+          ${ai.highlight && ai.highlight !== summaryFull ? `<div class="wk-ai-note"><strong>Öne çıkan:</strong> ${escapeHtml(ai.highlight)}</div>` : ""}
+          ${ai.recovery_plan ? `<div class="wk-ai-note"><strong>Toparlanma:</strong> ${escapeHtml(ai.recovery_plan)}</div>` : ""}
+          ${ai.next_step ? `<div class="wk-ai-note"><strong>Sonraki adım:</strong> ${escapeHtml(ai.next_step)}</div>` : ""}
+        </div>
+        ${hasExtra ? `<button type="button" class="lab-ai-expand-btn" id="btn-wk-ai-expand" onclick="toggleWorkoutAiExpand()">Devamını gör</button>` : ""}
+      `;
+    } else {
+      aiSec.classList.add("hidden");
+    }
+  }
+
+  // Muscle Heatmap (hidden for mindful sessions)
+  const muscleCard = document.getElementById("wk-muscle-card");
+  const hm = act.muscle_heatmap || {};
+  const entries = Object.entries(hm);
+  if (muscleCard) {
+    if (sportMode === "mindful" || !entries.length) {
+      muscleCard.classList.add("hidden");
+    } else {
+      muscleCard.classList.remove("hidden");
+      document.getElementById("muscle-heatmap-box").innerHTML = `
+        ${renderDualAnatomySvg(hm, "load")}
+        <div class="formula-bars">
+          ${entries
+            .map(
+              ([m, val]) => `
+            <div>
+              <div class="bar-row-head"><span>${escapeHtml(m)}</span><strong class="mono">%${val}</strong></div>
+              <div class="bar-track"><div class="bar-fill" style="width:${val}%; background:${val >= 85 ? "#cc584c" : val >= 60 ? "#d4943a" : "#5ba87d"}"></div></div>
+            </div>`
+            )
+            .join("")}
+        </div>`;
+    }
+  }
+
+  // HR Zones (standalone section, independent of GPS map)
+  const zones = Array.isArray(act.hr_zones) ? act.hr_zones : [];
+  const zonesCard = document.getElementById("wk-zones-card");
+  const zonesStrip = document.getElementById("wk-zones-strip");
+  const zonesBars = document.getElementById("hr-zones-bars");
+  const zoneColor = (z) => (z === "Z2" ? "#5ba87d" : z === "Z3" ? "#d4943a" : z === "Z4" || z === "Z5" ? "#cc584c" : "#5b9bd5");
+  if (zonesCard) {
+    if (zones.length > 0 && zones.some((z) => Number(z.pct || 0) > 0)) {
+      zonesCard.classList.remove("hidden");
+      if (zonesStrip) {
+        zonesStrip.innerHTML = zones
+          .filter((z) => Number(z.pct || 0) > 0)
+          .map((z) => `<span class="wk-zone-seg" style="width:${z.pct}%; background:${zoneColor(z.zone)};" title="${escapeHtml(z.zone)} %${z.pct}"></span>`)
+          .join("");
+      }
+      if (zonesBars) {
+        zonesBars.innerHTML = zones
+          .map(
+            (z) => `
+            <div class="wk-zone-row">
+              <div class="bar-row-head"><span>${escapeHtml(z.zone)} · ${escapeHtml(z.label)}</span><strong class="mono">%${z.pct} (${Math.round((z.seconds || 0) / 60)} dk)</strong></div>
+              <div class="bar-track"><div class="bar-fill" style="width:${z.pct}%; background:${zoneColor(z.zone)}"></div></div>
+            </div>`
+          )
+          .join("");
+      }
+    } else {
+      zonesCard.classList.add("hidden");
+    }
+  }
+
+  // GPS Map (ONLY shown when a real outdoor route with > 1 coordinate exists)
   const route = act.time_series?.route;
   const ts = act.time_series || {};
   const hrSeries = Array.isArray(ts.hr) ? ts.hr : [];
-  if (isDetail) {
-    if (!state.map && document.getElementById("activity-map")) {
+  const mapCard = document.getElementById("wk-map-card");
+  const hasRealRoute = Array.isArray(route) && route.length > 1 && sportMode === "cardio";
+  if (mapCard) {
+    mapCard.classList.toggle("hidden", !hasRealRoute);
+  }
+  if (isDetail && hasRealRoute && document.getElementById("activity-map")) {
+    if (!state.map) {
       state.map = L.map("activity-map").setView([act.start_lat || 41.0256, act.start_lon || 29.0963], 14);
       applyMapTileLayer();
     }
     if (state.map) {
       if (state.routeLayer) state.map.removeLayer(state.routeLayer);
       state._pendingRouteBounds = null;
-      if (Array.isArray(route) && route.length > 1) {
-        const fg = L.featureGroup();
-        const totalPts = route.length;
-        const colorForHr = (hr) => {
-          const v = Number(hr ?? act.avg_hr ?? 120);
-          if (v >= 152) return "#ef4444";
-          if (v >= 135) return "#f59e0b";
-          if (v >= 115) return "#34c78a";
-          return "#38bdf8";
-        };
-        const hrAtPointIdx = (ptIdx) => {
-          if (!hrSeries.length) return act.avg_hr ?? 120;
-          const hIdx = Math.min(hrSeries.length - 1, Math.floor((ptIdx / Math.max(1, totalPts - 1)) * hrSeries.length));
-          return hrSeries[hIdx];
-        };
+      const fg = L.featureGroup();
+      const totalPts = route.length;
+      const colorForHr = (hr) => {
+        const v = Number(hr ?? act.avg_hr ?? 120);
+        if (v >= 152) return "#cc584c";
+        if (v >= 135) return "#d4943a";
+        if (v >= 115) return "#5ba87d";
+        return "#5b9bd5";
+      };
+      const hrAtPointIdx = (ptIdx) => {
+        if (!hrSeries.length) return act.avg_hr ?? 120;
+        const hIdx = Math.min(hrSeries.length - 1, Math.floor((ptIdx / Math.max(1, totalPts - 1)) * hrSeries.length));
+        return hrSeries[hIdx];
+      };
 
-        let curColor = colorForHr(hrAtPointIdx(0));
-        let segCoords = [route[0], route[1]];
-        for (let i = 1; i < totalPts - 1; i++) {
-          const nextColor = colorForHr(hrAtPointIdx(i));
-          if (nextColor === curColor) {
-            segCoords.push(route[i + 1]);
-          } else {
-            L.polyline(segCoords, { color: curColor, weight: 5, opacity: 0.92 }).addTo(fg);
-            curColor = nextColor;
-            segCoords = [route[i], route[i + 1]];
-          }
-        }
-        if (segCoords.length > 1) {
+      let curColor = colorForHr(hrAtPointIdx(0));
+      let segCoords = [route[0], route[1]];
+      for (let i = 1; i < totalPts - 1; i++) {
+        const nextColor = colorForHr(hrAtPointIdx(i));
+        if (nextColor === curColor) {
+          segCoords.push(route[i + 1]);
+        } else {
           L.polyline(segCoords, { color: curColor, weight: 5, opacity: 0.92 }).addTo(fg);
+          curColor = nextColor;
+          segCoords = [route[i], route[i + 1]];
         }
-
-        L.circleMarker(route[0], { radius: 7, color: "#34c78a", fillColor: "#34c78a", fillOpacity: 1 })
-          .bindTooltip("🟢 Başlangıç")
-          .addTo(fg);
-        L.circleMarker(route[totalPts - 1], { radius: 7, color: "#0f172a", fillColor: "#f8fafc", fillOpacity: 1 })
-          .bindTooltip("🏁 Bitiş")
-          .addTo(fg);
-
-        if (hrSeries.length) {
-          let peakVal = -1;
-          let peakIdx = 0;
-          hrSeries.forEach((v, idx) => {
-            if (Number(v) > peakVal) { peakVal = Number(v); peakIdx = idx; }
-          });
-          if (peakVal > 0) {
-            const rIdx = Math.min(totalPts - 1, Math.round((peakIdx / Math.max(1, hrSeries.length - 1)) * (totalPts - 1)));
-            L.circleMarker(route[rIdx], { radius: 7, color: "#fff", weight: 2, fillColor: "#ef4444", fillOpacity: 1 })
-              .bindTooltip(`🔥 Tepe Nabız: ${peakVal} atım/dk`)
-              .addTo(fg);
-          }
-        }
-
-        state.routeLayer = fg.addTo(state.map);
-        state._pendingRouteBounds = fg.getBounds();
-        requestAnimationFrame(() => {
-          setTimeout(() => {
-            try {
-              state.map?.invalidateSize?.(true);
-              if (state._pendingRouteBounds) state.map.fitBounds(state._pendingRouteBounds, { padding: [24, 24] });
-            } catch (_) {}
-          }, 60);
-        });
-      } else {
-        const lat = act.start_lat || 41.0256;
-        const lon = act.start_lon || 29.0963;
-        state.routeLayer = L.circleMarker([lat, lon], { radius: 9, color: "#38bdf8", fillColor: "#34c78a", fillOpacity: 0.7 })
-          .bindTooltip("🏋️ İç Mekan Aktivitesi (GPS Rotası Yok)")
-          .addTo(state.map);
-        requestAnimationFrame(() => {
-          setTimeout(() => {
-            try {
-              state.map?.invalidateSize?.(true);
-              state.map?.setView?.([lat, lon], 14);
-            } catch (_) {}
-          }, 60);
-        });
       }
+      if (segCoords.length > 1) {
+        L.polyline(segCoords, { color: curColor, weight: 5, opacity: 0.92 }).addTo(fg);
+      }
+
+      L.circleMarker(route[0], { radius: 6, color: "#5ba87d", fillColor: "#5ba87d", fillOpacity: 1 })
+        .bindTooltip("Başlangıç")
+        .addTo(fg);
+      L.circleMarker(route[totalPts - 1], { radius: 6, color: "#131412", fillColor: "#eceae2", fillOpacity: 1 })
+        .bindTooltip("Bitiş")
+        .addTo(fg);
+
+      if (hrSeries.length) {
+        let peakVal = -1;
+        let peakIdx = 0;
+        hrSeries.forEach((v, idx) => {
+          if (Number(v) > peakVal) { peakVal = Number(v); peakIdx = idx; }
+        });
+        if (peakVal > 0) {
+          const rIdx = Math.min(totalPts - 1, Math.round((peakIdx / Math.max(1, hrSeries.length - 1)) * (totalPts - 1)));
+          L.circleMarker(route[rIdx], { radius: 6, color: "#fff", weight: 2, fillColor: "#cc584c", fillOpacity: 1 })
+            .bindTooltip(`Tepe Nabız: ${peakVal} atım/dk`)
+            .addTo(fg);
+        }
+      }
+
+      state.routeLayer = fg.addTo(state.map);
+      state._pendingRouteBounds = fg.getBounds();
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          try {
+            state.map?.invalidateSize?.(true);
+            if (state._pendingRouteBounds) state.map.fitBounds(state._pendingRouteBounds, { padding: [24, 24] });
+          } catch (_) {}
+        }, 60);
+      });
     }
   }
 
   // Time Series Chart (HR & Cadence)
+  const seriesCard = document.getElementById("wk-series-card");
   const sCtx = document.getElementById("activitySeriesChart");
-  if (state.charts.activitySeries) state.charts.activitySeries.destroy();
+  if (state.charts.activitySeries) {
+    state.charts.activitySeries.destroy();
+    state.charts.activitySeries = null;
+  }
   const datasets = [];
-  if (Array.isArray(ts.hr) && ts.hr.length) datasets.push({ label: "Nabız (atım/dk)", data: ts.hr, borderColor: "#ef4444", tension: 0.35 });
-  if (Array.isArray(ts.cadence) && ts.cadence.length) datasets.push({ label: "Kadans (spm)", data: ts.cadence, borderColor: "#38bdf8", tension: 0.35 });
+  if (Array.isArray(ts.hr) && ts.hr.length) datasets.push({ label: "Nabız (atım/dk)", data: ts.hr, borderColor: "#cc584c", tension: 0.3 });
+  if (Array.isArray(ts.cadence) && ts.cadence.length) datasets.push({ label: "Kadans (spm)", data: ts.cadence, borderColor: "#5b9bd5", tension: 0.3 });
 
-  state.charts.activitySeries = new Chart(sCtx, {
-    type: "line",
-    data: { labels: ts.labels || [], datasets },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { labels: { color: "#cbd5e1" } } },
-      scales: {
-        x: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } },
-        y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } },
+  if (seriesCard) seriesCard.classList.toggle("hidden", datasets.length === 0);
+  if (datasets.length && sCtx) {
+    state.charts.activitySeries = new Chart(sCtx, {
+      type: "line",
+      data: { labels: ts.labels || [], datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: "#9e9c93" } } },
+        scales: {
+          x: { ticks: { color: "#7a7870" }, grid: { color: "rgba(236,234,226,0.06)" } },
+          y: { ticks: { color: "#7a7870" }, grid: { color: "rgba(236,234,226,0.06)" } },
+        },
       },
-    },
-  });
+    });
+  }
 
   // Elevation & HR Cross-Section Chart
   const elevArr = Array.isArray(ts.elevation_m) ? ts.elevation_m : [];
@@ -4922,8 +5429,10 @@ function renderWorkouts() {
   const elevBadge = document.getElementById("elev-gain-badge");
   const eCtx = document.getElementById("activityElevChart");
   if (elevCard && eCtx) {
-    if (elevArr.length > 1) {
-      elevCard.style.display = "block";
+    const validElev = elevArr.filter((v) => v != null && Number.isFinite(Number(v)));
+    const elevSpread = validElev.length > 1 ? Math.max(...validElev) - Math.min(...validElev) : 0;
+    if (elevArr.length > 1 && (elevSpread > 0.5 || Number(act.elevation_gain || 0) > 0) && sportMode === "cardio") {
+      elevCard.classList.remove("hidden");
       let gain = act.elevation_gain != null ? Number(act.elevation_gain) : 0;
       if (!gain) {
         for (let i = 1; i < elevArr.length; i++) {
@@ -4937,8 +5446,8 @@ function renderWorkouts() {
         {
           label: "Rakım (m)",
           data: elevArr,
-          borderColor: "#a78bfa",
-          backgroundColor: "rgba(167,139,250,0.2)",
+          borderColor: "#968fd8",
+          backgroundColor: "rgba(150,143,216,0.16)",
           fill: true,
           tension: 0.35,
           pointRadius: 0,
@@ -4949,7 +5458,7 @@ function renderWorkouts() {
         elevDatasets.push({
           label: "Nabız (atım/dk)",
           data: hrSeries,
-          borderColor: "#f43f5e",
+          borderColor: "#cc584c",
           borderDash: [4, 3],
           tension: 0.35,
           pointRadius: 0,
@@ -4962,11 +5471,11 @@ function renderWorkouts() {
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: "#cbd5e1" } } },
+          plugins: { legend: { labels: { color: "#9e9c93" } } },
           scales: {
-            x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
-            y: { position: "left", ticks: { color: "#a78bfa" }, grid: { color: "rgba(148,163,184,0.08)" } },
-            y1: { position: "right", display: hrSeries.length > 0, ticks: { color: "#f43f5e" }, grid: { drawOnChartArea: false } },
+            x: { ticks: { color: "#7a7870", maxTicksLimit: 8 }, grid: { color: "rgba(236,234,226,0.06)" } },
+            y: { position: "left", ticks: { color: "#968fd8" }, grid: { color: "rgba(236,234,226,0.06)" } },
+            y1: { position: "right", display: hrSeries.length > 0, ticks: { color: "#cc584c" }, grid: { drawOnChartArea: false } },
           },
         },
       });
@@ -4976,43 +5485,41 @@ function renderWorkouts() {
         state.charts.activityElev.destroy();
         state.charts.activityElev = null;
       }
-      elevCard.style.display = "none";
+      elevCard.classList.add("hidden");
       const driftBox = document.getElementById("cardiac-drift-strip");
       if (driftBox) driftBox.innerHTML = "";
     }
   }
 
-  // Exercise Sets Table
+  // Exercise Sets (mobile-safe stacked rows)
   const sets = Array.isArray(act.exercise_sets) ? act.exercise_sets : [];
   const setsCard = document.getElementById("strength-sets-card");
-  if (sets.length > 0) {
-    setsCard.style.display = "block";
-    document.getElementById("strength-sets-table").innerHTML = `
-      <table>
-        <thead><tr><th>Egzersiz</th><th>Kas</th><th>Set x Tekrar</th><th>Ağırlık</th><th>Hacim</th></tr></thead>
-        <tbody>
-          ${sets
-            .map((s) => {
-              const sc = Math.max(1, Number(s.sets || 1));
-              const rawR = Number(s.reps || 15);
-              const perSet = sc > 1 && rawR >= sc * 4 ? Math.round(rawR / sc) : rawR;
-              const totR = s.total_reps || (rawR >= sc * 4 ? rawR : sc * perSet);
-              return `<tr>
-                <td><strong>${escapeHtml(s.exercise)}</strong></td>
-                <td><span class="badge badge-info">${escapeHtml(s.muscle)}</span></td>
-                <td class="mono">${sc} x ${perSet} <span class="card-sub">(${totR} top.)</span></td>
-                <td class="mono">${s.weight_kg} kg</td>
-                <td class="mono" style="color:var(--emerald);">${s.volume_kg} kg</td>
-              </tr>`;
-            })
-            .join("")}
-        </tbody>
-      </table>`;
-  } else {
-    setsCard.style.display = "none";
+  if (setsCard) {
+    if (sets.length > 0) {
+      setsCard.classList.remove("hidden");
+      document.getElementById("strength-sets-table").innerHTML = sets
+        .map((s) => {
+          const sc = Math.max(1, Number(s.sets || 1));
+          const rawR = Number(s.reps || 15);
+          const perSet = sc > 1 && rawR >= sc * 4 ? Math.round(rawR / sc) : rawR;
+          const totR = s.total_reps || (rawR >= sc * 4 ? rawR : sc * perSet);
+          return `
+          <div class="wk-set-row">
+            <div class="wk-set-left">
+              <div class="wk-set-name">${escapeHtml(s.exercise)}</div>
+              <div class="wk-set-sub">${escapeHtml(s.muscle)} · ${sc} × ${perSet} (${totR} tekrar)</div>
+            </div>
+            <div class="wk-set-right">
+              <div class="wk-set-vol mono">${s.volume_kg > 0 ? `${s.volume_kg} kg` : `${totR} tek.`}</div>
+              <div class="wk-set-wt mono">${s.weight_kg > 0 ? `${s.weight_kg} kg` : "Vücut ağ."}</div>
+            </div>
+          </div>`;
+        })
+        .join("");
+    } else {
+      setsCard.classList.add("hidden");
+    }
   }
-
-  renderKochlerRotationAndPRs();
 }
 
 function renderCardiacDriftAndClimb(act, hrSeries, elevArr, gainM) {
@@ -5048,19 +5555,19 @@ function renderCardiacDriftAndClimb(act, hrSeries, elevArr, gainM) {
   const paceMinKm = Number(act.duration_seconds || 0) / 60 / distKm;
 
   box.innerHTML = `
-    <div class="mini-box">
-      <div class="mini-box-lbl">Kardiyak Sürüklenme</div>
-      <div class="mini-box-val mono" style="color:${driftGood ? "#34c78a" : "#f59e0b"};">${driftPct >= 0 ? "+" : ""}${driftPct.toFixed(1)}%</div>
-      <div class="card-sub">İlk ${Math.round(avg1)} → Son ${Math.round(avg2)} atım/dk (${driftGood ? "Dayanıklılık İyi" : "Yorgunluk/Isı"})</div>
+    <div class="wk-drift-cell">
+      <div class="wk-kpi-lbl">Kardiyak sürüklenme</div>
+      <div class="wk-kpi-val mono" style="color:${driftGood ? "#5ba87d" : "#d4943a"};">${driftPct >= 0 ? "+" : ""}${driftPct.toFixed(1)}%</div>
+      <div class="card-sub">İlk ${Math.round(avg1)} → Son ${Math.round(avg2)} bpm</div>
     </div>
-    <div class="mini-box">
-      <div class="mini-box-lbl">Yokuş Nabız Maliyeti</div>
-      <div class="mini-box-val mono" style="color:var(--cyan);">${climbDelta != null ? `${climbDelta >= 0 ? "+" : ""}${Math.round(climbDelta)} atım/dk` : "--"}</div>
-      <div class="card-sub">Yokuş ${avgClimb ? Math.round(avgClimb) : "--"} · Düz ${avgFlat ? Math.round(avgFlat) : "--"} atım/dk</div>
+    <div class="wk-drift-cell">
+      <div class="wk-kpi-lbl">Yokuş nabız maliyeti</div>
+      <div class="wk-kpi-val mono" style="color:var(--cyan);">${climbDelta != null ? `${climbDelta >= 0 ? "+" : ""}${Math.round(climbDelta)} bpm` : "--"}</div>
+      <div class="card-sub">Yokuş ${avgClimb ? Math.round(avgClimb) : "--"} · Düz ${avgFlat ? Math.round(avgFlat) : "--"}</div>
     </div>
-    <div class="mini-box">
-      <div class="mini-box-lbl">Tempo & Tırmanış</div>
-      <div class="mini-box-val mono" style="color:var(--purple);">${paceMinKm.toFixed(1)} dk/km</div>
+    <div class="wk-drift-cell">
+      <div class="wk-kpi-lbl">Tempo &amp; tırmanış</div>
+      <div class="wk-kpi-val mono">${paceMinKm.toFixed(1)} dk/km</div>
       <div class="card-sub">+${Math.round(gainM || 0)} m toplam tırmanış</div>
     </div>
   `;
@@ -5099,11 +5606,31 @@ const KOCHLER_ROTATIONS = [
   },
 ];
 
+window.openWorkoutModalPreset = function (rotId) {
+  const rot = KOCHLER_ROTATIONS.find((r) => r.id === rotId);
+  const typeEl = document.getElementById("w-type");
+  if (typeEl) typeEl.value = "strength_training";
+  window.toggleWorkoutFields?.();
+  if (rot) {
+    const wEl = document.getElementById("w-weight");
+    const sEl = document.getElementById("w-sets");
+    const rEl = document.getElementById("w-reps");
+    if (wEl) wEl.value = String(rot.weight);
+    if (sEl) sEl.value = String(rot.sets);
+    if (rEl) rEl.value = String(rot.reps);
+  }
+  window.openWorkoutModal?.();
+};
+
 function renderKochlerRotationAndPRs() {
   const panel = document.getElementById("kochler-rotation-panel");
   const nextBadge = document.getElementById("kochler-next-badge");
   const prBox = document.getElementById("pr-overload-table");
-  if (!panel || !prBox) return;
+  const anatomyBox = document.getElementById("wk-plan-anatomy");
+  const planBadge = document.getElementById("wk-seg-plan-badge");
+  const recBadge = document.getElementById("wk-plan-recovery-badge");
+  const cardioPrBox = document.getElementById("wk-cardio-prs");
+  const recSegBadge = document.getElementById("wk-seg-records-badge");
 
   const nowMs = Date.now();
   const muscleLastMs = {};
@@ -5123,12 +5650,16 @@ function renderKochlerRotationAndPRs() {
   }
 
   const recoveryMap = {};
+  const recoveryPctMap = {};
   for (const m of muscles6) {
     if (!muscleLastMs[m]) {
       recoveryMap[m] = { pct: 100, hrs: null };
+      recoveryPctMap[m] = 100;
     } else {
       const hrs = Math.max(0, (nowMs - muscleLastMs[m]) / 3600000);
-      recoveryMap[m] = { pct: Math.min(100, Math.round((hrs / 48) * 100)), hrs: Math.round(hrs) };
+      const pct = Math.min(100, Math.round((hrs / 48) * 100));
+      recoveryMap[m] = { pct, hrs: Math.round(hrs) };
+      recoveryPctMap[m] = pct;
     }
   }
 
@@ -5139,46 +5670,128 @@ function renderKochlerRotationAndPRs() {
     const minRec = Math.min(...r.muscles.map((m) => recoveryMap[m]?.pct ?? 100));
     if (avgRec > bestScore) { bestScore = avgRec; bestRot = r; }
     return { ...r, avgRec, minRec };
-  });
+  }).sort((a, b) => (a.id === bestRot.id ? -1 : b.id === bestRot.id ? 1 : b.avgRec - a.avgRec));
 
   if (nextBadge) {
-    nextBadge.textContent = `Sıradaki: ${bestRot.title} (%${bestScore})`;
-    nextBadge.className = `badge ${bestScore >= 85 ? "badge-ok" : "badge-warn"}`;
+    nextBadge.textContent = `%${bestScore} hazır`;
+    nextBadge.className = `badge ${bestScore >= 85 ? "badge-ok" : "badge-warn"} mono`;
+  }
+  if (planBadge) planBadge.textContent = `%${bestScore}`;
+  if (recBadge) {
+    const readyCount = muscles6.filter((m) => recoveryMap[m].pct >= 85).length;
+    recBadge.textContent = `${readyCount}/6 kas hazır`;
+    recBadge.className = `badge ${readyCount >= 4 ? "badge-ok" : "badge-warn"} mono`;
   }
 
-  panel.innerHTML = `
-    <div class="rotation-grid">
-      ${rotData
-        .map(
-          (r) => `
-        <div class="mini-box" style="border-color:${r.id === bestRot.id ? "rgba(16,185,129,0.45)" : "var(--border)"};">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
-            <strong style="font-size:12px;">${escapeHtml(r.title)}</strong>
-            <span class="badge ${r.minRec >= 85 ? "badge-ok" : "badge-warn"} mono">%${r.avgRec}</span>
-          </div>
-          <div class="card-sub" style="margin:4px 0 8px;">${escapeHtml(r.note)}</div>
-          <div class="badge ${r.id === bestRot.id ? "badge-ok" : "badge-info"}" style="width:100%; text-align:center;">${r.id === bestRot.id ? "Sıradaki Önerilen" : "Toparlanıyor"}</div>
-        </div>`
-        )
-        .join("")}
-    </div>
-    <div class="muscle-cool-list">
-      ${muscles6
-        .map((m) => {
-          const rec = recoveryMap[m];
-          const col = rec.pct >= 90 ? "#10b981" : rec.pct >= 65 ? "#f59e0b" : "#ef4444";
-          return `
-          <div class="mini-box" style="padding:7px 9px;">
-            <div class="bar-row-head" style="font-size:11px;"><span>${escapeHtml(m)}</span><strong class="mono" style="color:${col};">%${rec.pct}</strong></div>
-            <div class="bar-track"><div class="bar-fill" style="width:${rec.pct}%; background:${col};"></div></div>
-            <div class="card-sub" style="font-size:10px;">${rec.hrs != null ? `${rec.hrs} sa önce` : "Tam hazır"}</div>
-          </div>`;
-        })
-        .join("")}
-    </div>
-  `;
+  if (anatomyBox) {
+    anatomyBox.innerHTML = `
+      ${renderDualAnatomySvg(recoveryPctMap, "recovery")}
+      <div class="wk-plan-bars">
+        ${muscles6
+          .map((m) => {
+            const rec = recoveryMap[m];
+            const col = rec.pct >= 85 ? "#5ba87d" : rec.pct >= 55 ? "#d4943a" : "#cc584c";
+            return `
+            <div class="wk-plan-bar-row">
+              <div class="bar-row-head">
+                <span>${escapeHtml(m)}</span>
+                <span class="mono" style="color:${col};">%${rec.pct} <small style="color:var(--text-muted);">(${rec.hrs != null ? `${rec.hrs} sa` : "Hazır"})</small></span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:${rec.pct}%; background:${col};"></div></div>
+            </div>`;
+          })
+          .join("")}
+      </div>
+    `;
+  }
 
-  // Feature 2: PR & Progressive Overload Table
+  if (panel) {
+    panel.innerHTML = rotData
+      .map((r) => {
+        const isBest = r.id === bestRot.id;
+        return `
+        <div class="wk-rot-row ${isBest ? "is-recommended" : ""}">
+          <div class="wk-rot-main">
+            <div class="wk-rot-title-line">
+              <strong class="wk-rot-title">${escapeHtml(r.title)}</strong>
+              ${isBest ? `<span class="wk-rot-rec-tag">Sıradaki</span>` : ""}
+            </div>
+            <div class="wk-rot-sub">${escapeHtml(r.note)}</div>
+          </div>
+          <div class="wk-rot-right">
+            <span class="wk-rot-pct mono ${r.minRec >= 85 ? "is-ok" : "is-warn"}">%${r.avgRec}</span>
+            <button type="button" class="btn btn-sm ${isBest ? "btn-primary" : ""}" onclick="openWorkoutModalPreset('${escapeHtml(r.id)}')">Kaydet</button>
+          </div>
+        </div>`;
+      })
+      .join("");
+  }
+
+  // Sport-specific branch records (Rowing, Walking/Running, Load)
+  const rowingActs = state.activities.filter((a) => getWorkoutSportMode(a) === "rowing");
+  const walkRunActs = state.activities.filter((a) => {
+    const k = String(a.activity_type || "").toLowerCase();
+    return k === "walking" || k === "running" || k === "hiking";
+  });
+  const sportActs = state.activities.filter((a) => !isMindfulActivity(a.activity_type));
+
+  const bestRowSplitAct = rowingActs
+    .filter((a) => Number(a.distance_meters || 0) >= 300 && Number(a.duration_seconds || 0) > 0)
+    .sort((a, b) => (Number(a.duration_seconds) / Number(a.distance_meters)) - (Number(b.duration_seconds) / Number(b.distance_meters)))[0] || null;
+  const longestRowAct = [...rowingActs].sort((a, b) => Number(b.distance_meters || 0) - Number(a.distance_meters || 0))[0] || null;
+  const longestWalkAct = [...walkRunActs].sort((a, b) => Number(b.distance_meters || 0) - Number(a.distance_meters || 0))[0] || null;
+  const peakLoadAct = [...sportActs].sort((a, b) => Number(b.training_load || 0) - Number(a.training_load || 0))[0] || null;
+
+  const branchRecords = [];
+  if (bestRowSplitAct) {
+    branchRecords.push({
+      id: bestRowSplitAct.activity_id,
+      lbl: "En hızlı 500m kürek",
+      val: fmtRowingSplit500(bestRowSplitAct.duration_seconds, bestRowSplitAct.distance_meters) || "--",
+      sub: `${(Number(bestRowSplitAct.distance_meters) / 1000).toFixed(2)} km · ${fmtDateDmy(getIstanbulIsoForDate(bestRowSplitAct.start_time_local))}`,
+    });
+  }
+  if (longestRowAct && Number(longestRowAct.distance_meters || 0) > 0) {
+    branchRecords.push({
+      id: longestRowAct.activity_id,
+      lbl: "En uzun kürek",
+      val: `${(Number(longestRowAct.distance_meters) / 1000).toFixed(2)} km`,
+      sub: `${fmtDuration(longestRowAct.duration_seconds)} · ${fmtDateDmy(getIstanbulIsoForDate(longestRowAct.start_time_local))}`,
+    });
+  }
+  if (longestWalkAct && Number(longestWalkAct.distance_meters || 0) > 0) {
+    branchRecords.push({
+      id: longestWalkAct.activity_id,
+      lbl: "En uzun yürüyüş",
+      val: `${(Number(longestWalkAct.distance_meters) / 1000).toFixed(2)} km`,
+      sub: `${fmtPaceMinKm(longestWalkAct.duration_seconds, longestWalkAct.distance_meters) || fmtDuration(longestWalkAct.duration_seconds)} · ${fmtDateDmy(getIstanbulIsoForDate(longestWalkAct.start_time_local))}`,
+    });
+  }
+  if (peakLoadAct && Number(peakLoadAct.training_load || 0) > 0) {
+    branchRecords.push({
+      id: peakLoadAct.activity_id,
+      lbl: "En yüksek seans yükü",
+      val: String(Math.round(Number(peakLoadAct.training_load))),
+      sub: `${peakLoadAct.activity_name} · ${fmtDateDmy(getIstanbulIsoForDate(peakLoadAct.start_time_local))}`,
+    });
+  }
+
+  if (cardioPrBox) {
+    cardioPrBox.innerHTML = branchRecords.length
+      ? branchRecords
+          .map(
+            (r) => `
+          <button type="button" class="wk-pr-cell" onclick="selectActivity(${r.id})">
+            <div class="wk-kpi-lbl">${escapeHtml(r.lbl)}</div>
+            <div class="wk-pr-cell-val mono">${escapeHtml(r.val)}</div>
+            <div class="wk-pr-cell-sub">${escapeHtml(r.sub)}</div>
+          </button>`
+          )
+          .join("")
+      : `<div class="wk-empty-state">Branş rekorları aktivite eklendikçe otomatik oluşur.</div>`;
+  }
+
+  // Strength Exercise PRs
   const prMap = new Map();
   for (const a of state.activities) {
     const sets = Array.isArray(a.exercise_sets) ? a.exercise_sets : [];
@@ -5201,31 +5814,36 @@ function renderKochlerRotationAndPRs() {
           bestPerSet: perSet,
           bestTotReps: totR,
           bestVol: vol,
-          lastDate: fmtIstanbulDateTime(a.start_time_local).slice(0, 10),
+          lastDate: fmtDateDmy(getIstanbulIsoForDate(a.start_time_local)),
         });
       }
     }
   }
 
-  const prs = Array.from(prMap.values());
-  prBox.innerHTML = prs.length
-    ? `
-      <table>
-        <thead><tr><th>Hareket</th><th>Rekor (SetxTekrar)</th><th>En Yüksek Hacim</th><th>Sıradaki Hedef</th></tr></thead>
-        <tbody>
-          ${prs
-            .map(
-              (p) => `<tr>
-                <td><strong>${escapeHtml(p.name)}</strong><div class="card-sub">${escapeHtml(p.muscle)} · ${escapeHtml(p.lastDate)}</div></td>
-                <td class="mono">${p.bestSets} x ${p.bestPerSet} (${p.bestWeight > 0 ? `${p.bestWeight} kg` : "Vücut Ağırlığı"})</td>
-                <td class="mono" style="color:var(--emerald);">${p.bestVol > 0 ? `${p.bestVol} kg` : `${p.bestTotReps} tekrar`}</td>
-                <td><span class="badge badge-info mono">${p.bestVol > 0 ? `Hedef ${p.bestVol + 30} kg (+2 tekrar)` : `Hedef ${p.bestTotReps + 4} toplam tekrar`}</span></td>
-              </tr>`
-            )
-            .join("")}
-        </tbody>
-      </table>`
-    : `<p class="card-sub">Kuvvet seti geçmişi eklendikçe PR ve sıradaki yük hedefi otomatik oluşur.</p>`;
+  const prs = Array.from(prMap.values()).sort((a, b) => b.bestVol - a.bestVol || b.bestTotReps - a.bestTotReps);
+  if (recSegBadge) recSegBadge.textContent = String(prs.length + branchRecords.length);
+
+  if (prBox) {
+    prBox.innerHTML = prs.length
+      ? prs
+          .map(
+            (p) => `
+          <div class="wk-pr-row">
+            <div class="wk-pr-left">
+              <div class="wk-pr-name">${escapeHtml(p.name)}</div>
+              <div class="wk-pr-sub">${escapeHtml(p.muscle)} · ${p.bestSets} × ${p.bestPerSet} (${p.bestWeight > 0 ? `${p.bestWeight} kg` : "Vücut ağ."}) · ${escapeHtml(p.lastDate)}</div>
+            </div>
+            <div class="wk-pr-right">
+              <div class="wk-pr-vol mono">${p.bestVol > 0 ? `${p.bestVol} kg` : `${p.bestTotReps} tek.`}</div>
+              <div class="wk-pr-next mono">${p.bestVol > 0 ? `Hedef ${p.bestVol + 30} kg` : `Hedef ${p.bestTotReps + 4} tek.`}</div>
+            </div>
+          </div>`
+          )
+          .join("")
+      : `<div class="wk-empty-state">Kuvvet seti geçmişi eklendikçe PR ve sıradaki yük hedefi otomatik oluşur.</div>`;
+  }
+
+  return { bestRot, bestScore, recoveryMap };
 }
 
 function applyMapTileLayer() {
@@ -5283,7 +5901,6 @@ function renderRehydrationCard(act) {
     ? Math.max(200, Math.round(rawRehyd / 50) * 50)
     : Math.max(200, Math.round((sweatMl * 1.5) / 50) * 50);
   const glasses = Math.max(1, Math.round((targetMl / 250) * 2) / 2);
-  const needsElectrolyte = targetMl >= 600 || durMin >= 60;
 
   if (dailyBadge) {
     dailyBadge.textContent = `~${targetMl} ml (${glasses} bardak)`;
@@ -5293,22 +5910,12 @@ function renderRehydrationCard(act) {
   const actIdLiteral = act.activity_id != null && Number.isFinite(Number(act.activity_id)) ? Number(act.activity_id) : "null";
 
   panel.innerHTML = `
-    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 14px; border-radius:12px; background:var(--bg-surface); border:1px solid var(--border);">
-      <div style="display:flex; flex-direction:column; gap:2px;">
-        <div style="display:flex; align-items:baseline; gap:8px;">
-          <strong class="mono" style="font-size:18px; color:var(--emerald);">~${targetMl} ml</strong>
-          <span class="card-sub">· ${glasses} su bardağı (250 ml)</span>
-        </div>
-        <span class="card-sub">Tahmini ter kaybı: ~${sweatMl} ml (%150 telafi hedefi) · Bugün kaydedilen: <strong class="mono">${todayHydrationMl} ml</strong></span>
+    <div class="wk-rehyd-strip">
+      <div class="wk-rehyd-copy">
+        <div class="wk-rehyd-main"><strong class="mono">~${targetMl} ml</strong> <span class="card-sub">· ${glasses} bardak öneri</span></div>
+        <div class="card-sub">Ter kaybı ~${sweatMl} ml · Bugün içilen: <strong class="mono">${todayHydrationMl} ml</strong></div>
       </div>
-      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-        <span class="card-sub">${
-          needsElectrolyte
-            ? "Uzun/yoğun seans: suya ek 1 şişe doğal maden suyu ekleyebilirsin."
-            : "Antrenman sonrası yudum yudum su içmen toparlanma için yeterli."
-        }</span>
-        <button type="button" class="btn btn-xs" onclick="window.addHydrationFromUi(${actIdLiteral})">+250 ml</button>
-      </div>
+      <button type="button" class="btn btn-sm" onclick="window.addHydrationFromUi(${actIdLiteral})">+250 ml</button>
     </div>
   `;
 }
@@ -6390,6 +6997,9 @@ window.askCoachPreset = function (q) {
 window.applyAiSuggestedRotation = function () {
   const wTabBtn = document.querySelector('[data-tab="workouts"]');
   if (wTabBtn) wTabBtn.click();
+  state.workoutViewMode = "list";
+  window.switchWorkoutSubTab?.("plan");
+  renderWorkouts();
   setTimeout(() => {
     document.getElementById("kochler-rotation-panel")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, 150);

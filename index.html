@@ -800,146 +800,241 @@
       </section>
 
       <!-- TAB 2: WORKOUT LAB & ANATOMICAL HEATMAP -->
+      <!-- TAB 2: ANTRENMAN & KAS (v98 — TİTANYUM KRONOMETRE KOKPİTİ) -->
       <section id="tab-workouts" class="tab-panel">
         <div id="workouts-list-view">
-          <div class="card">
-            <div class="card-header workouts-card-head">
-              <div>
-                <div class="card-title">Antrenman Geçmişi</div>
-                <div class="card-sub">İncelemek istediğiniz seansa dokunun</div>
-              </div>
-              <div class="workouts-head-actions">
-                <button type="button" class="btn btn-xs" onclick="openWorkoutModal()"><svg class="wk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Ekle</span></button>
-                <button type="button" class="btn btn-primary btn-xs" onclick="triggerEngine('sonAntrenmaniManuelAnalizEt')"><svg class="wk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>Analiz</span></button>
-              </div>
-            </div>
-            <div id="activity-mix-wrap" class="activity-mix-wrap hidden"></div>
-            <div class="chip-group" id="activity-filter-chips" style="margin-bottom:12px;">
-              <button class="chip active" onclick="filterActivities('ALL', this)">Tümü</button>
-            </div>
-            <div class="activity-list" id="activity-list"></div>
+          <div class="wk-sub-nav" id="wk-sub-nav" role="tablist" aria-label="Antrenman Modülleri">
+            <button type="button" class="wk-sub-btn active" role="tab" aria-selected="true" data-wk-sub="history" onclick="switchWorkoutSubTab('history')">
+              <span>Geçmiş</span>
+              <span class="wk-seg-badge mono" id="wk-seg-history-badge">--</span>
+            </button>
+            <button type="button" class="wk-sub-btn" role="tab" aria-selected="false" data-wk-sub="plan" onclick="switchWorkoutSubTab('plan')">
+              <span>Kas &amp; Plan</span>
+              <span class="wk-seg-badge mono" id="wk-seg-plan-badge">--</span>
+            </button>
+            <button type="button" class="wk-sub-btn" role="tab" aria-selected="false" data-wk-sub="records" onclick="switchWorkoutSubTab('records')">
+              <span>Rekorlar</span>
+              <span class="wk-seg-badge mono" id="wk-seg-records-badge">--</span>
+            </button>
           </div>
 
-          <div class="grid-2 mt-18">
-            <div class="card">
-              <div class="card-header">
+          <!-- PANEL 1: GEÇMİŞ & HAFTALIK RİTİM -->
+          <div id="wk-panel-history" class="wk-sub-panel">
+            <div class="wk-hero-band" id="wk-weekly-hero">
+              <div class="wk-hero-top">
+                <div class="wk-hero-title-group">
+                  <span class="wk-hero-label">Bu hafta</span>
+                  <span class="wk-hero-range mono" id="wk-hero-range">--</span>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm wk-add-btn" onclick="openWorkoutModal()">
+                  <svg class="wk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  <span>Ekle</span>
+                </button>
+              </div>
+
+              <div class="wk-hero-figures">
+                <div class="wk-hero-main">
+                  <strong class="wk-hero-num" id="wk-hero-time">0 dk</strong>
+                  <span class="wk-hero-sessions mono" id="wk-hero-sessions">0 seans</span>
+                </div>
+                <div class="wk-hero-stats">
+                  <div class="wk-stat-col">
+                    <span>Yük</span>
+                    <strong id="wk-hero-load">0</strong>
+                  </div>
+                  <div class="wk-stat-col">
+                    <span>Aktif dk</span>
+                    <strong id="wk-hero-azm">0</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="wk-azm-wrap">
+                <div class="wk-azm-track" aria-label="Haftalık aktif bölge dakikası">
+                  <div class="wk-azm-fill" id="wk-azm-bar-fill" style="width:0%"></div>
+                </div>
+                <span class="wk-azm-meta mono" id="wk-azm-meta">0 / 150 dk hedef</span>
+              </div>
+
+              <div class="wk-week-strip" id="wk-week-strip" aria-label="Haftalık aktivite ritmi"></div>
+
+              <button type="button" class="wk-next-strip" id="wk-next-banner" onclick="switchWorkoutSubTab('plan')">
+                <span class="wk-next-text" id="wk-next-text">Sıradaki antrenman önerisi hesaplanıyor...</span>
+                <span class="wk-next-chev" aria-hidden="true">›</span>
+              </button>
+            </div>
+
+            <div class="wk-filter-band">
+              <div class="wk-mix-bar" id="wk-mix-bar" aria-label="Branş dağılım çubuğu"></div>
+              <div class="wk-filter-chips" id="activity-filter-chips">
+                <button type="button" class="chip active" onclick="filterActivities('ALL', this)">Tümü</button>
+              </div>
+            </div>
+
+            <div class="wk-feed" id="activity-list"></div>
+          </div>
+
+          <!-- PANEL 2: KAS & PLAN -->
+          <div id="wk-panel-plan" class="wk-sub-panel hidden">
+            <div class="wk-load-band" id="wk-load-balance"></div>
+
+            <div class="wk-section">
+              <div class="wk-section-head">
                 <div>
-                  <div class="card-title">Kochler 3'lü Rotasyon &amp; 48s Toparlanma</div>
-                  <div class="card-sub">Kas soğuma yüzdesine göre sıradaki önerilen kuvvet bloğu</div>
+                  <div class="wk-section-title">48 saatlik kas toparlanması</div>
+                  <div class="wk-section-sub">Ön ve arka kas gruplarının güncel hazır olma durumu</div>
+                </div>
+                <span class="badge badge-ok mono" id="wk-plan-recovery-badge">--</span>
+              </div>
+              <div id="wk-plan-anatomy" class="wk-plan-anatomy"></div>
+            </div>
+
+            <div class="wk-section">
+              <div class="wk-section-head">
+                <div>
+                  <div class="wk-section-title">Kochler 3'lü rotasyon</div>
+                  <div class="wk-section-sub">Kas soğuma yüzdesine göre sıradaki kuvvet bloğu</div>
                 </div>
                 <span class="badge badge-ok" id="kochler-next-badge">Hazır</span>
               </div>
-              <div id="kochler-rotation-panel"></div>
+              <div id="kochler-rotation-panel" class="wk-rot-list"></div>
             </div>
+          </div>
 
-            <div class="card">
-              <div class="card-header">
+          <!-- PANEL 3: REKORLAR (PR) -->
+          <div id="wk-panel-records" class="wk-sub-panel hidden">
+            <div class="wk-section">
+              <div class="wk-section-head">
                 <div>
-                  <div class="card-title">Hareket PR &amp; İlerleyici Yüklenme</div>
-                  <div class="card-sub">Kayıtlı set geçmişine göre rekorlar ve sıradaki hedef</div>
+                  <div class="wk-section-title">Branş rekorları</div>
+                  <div class="wk-section-sub">Kürek, yürüyüş, koşu ve seans yükü zirveleri</div>
                 </div>
               </div>
-              <div class="table-wrap" id="pr-overload-table"></div>
+              <div id="wk-cardio-prs" class="wk-pr-matrix"></div>
+            </div>
+
+            <div class="wk-section">
+              <div class="wk-section-head">
+                <div>
+                  <div class="wk-section-title">Hareket PR &amp; ilerleyici yüklenme</div>
+                  <div class="wk-section-sub">Kayıtlı set geçmişine göre en iyi hacim ve sıradaki hedef</div>
+                </div>
+              </div>
+              <div id="pr-overload-table" class="wk-pr-list"></div>
             </div>
           </div>
         </div>
 
         <div id="workouts-detail-view" class="hidden">
-          <div class="workout-detail-topbar" style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm" onclick="closeWorkoutDetail()"><svg class="wk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg><span>Antrenman Geçmişi</span></button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="triggerEngine('sonAntrenmaniManuelAnalizEt', { activity_id: state.selectedActivityId })"><svg class="wk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>Seansı Analiz Et</span></button>
+          <div class="wk-detail-topbar">
+            <button type="button" class="btn btn-sm" onclick="closeWorkoutDetail()">
+              <svg class="wk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+              <span>Geçmiş</span>
+            </button>
+            <button type="button" class="btn btn-sm" onclick="triggerEngine('sonAntrenmaniManuelAnalizEt', { activity_id: state.selectedActivityId })" title="Seansı yeniden analiz et">
+              <svg class="wk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+              <span>Yenile</span>
+            </button>
           </div>
 
-          <div class="card">
-            <div class="card-header">
+          <div class="wk-detail-hero">
+            <div class="wk-detail-type-row" id="wk-detail-type-row"></div>
+            <h2 class="wk-detail-title" id="selected-act-title">Antrenman Özeti</h2>
+            <div class="wk-detail-sub" id="selected-act-sub">Seans seçin</div>
+            <div class="wk-detail-delta hidden" id="wk-detail-delta"></div>
+            <div class="wk-kpi-matrix" id="selected-act-kpis"></div>
+          </div>
+
+          <div class="wk-section hidden" id="wk-te-band"></div>
+
+          <div class="wk-section" id="rehydration-section">
+            <div class="wk-section-head">
               <div>
-                <div class="card-title" id="selected-act-title">Antrenman Özeti &amp; Delta Kıyaslama</div>
-                <div class="card-sub" id="selected-act-sub">Seans seçin</div>
+                <div class="wk-section-title">Sıvı telafisi</div>
+                <div class="wk-section-sub">Seans sonrası önerilen su alımı</div>
+              </div>
+              <span class="badge badge-info mono" id="rehydration-daily-badge">~-- ml</span>
+            </div>
+            <div id="rehydration-panel"></div>
+          </div>
+
+          <div class="wk-ai-box hidden" id="wk-ai-section">
+            <div id="selected-act-ai"></div>
+          </div>
+
+          <div id="wk-detail-adaptive-sections" class="wk-detail-adaptive">
+            <div class="wk-section hidden" id="wk-map-card">
+              <div class="wk-section-head map-toolbar">
+                <div>
+                  <div class="wk-section-title">GPS rota haritası</div>
+                  <div class="wk-section-sub">Nabız bölgesi renklendirmesi</div>
+                </div>
+                <button type="button" class="btn btn-sm" id="btn-map-layer" onclick="toggleMapLayer()">Topo 3D</button>
+              </div>
+              <div id="activity-map"></div>
+              <div class="hr-legend-strip" id="map-hr-legend">
+                <span><i class="hr-dot" style="background:#5b9bd5;"></i>Z1 (&lt;115)</span>
+                <span><i class="hr-dot" style="background:#5ba87d;"></i>Z2 (115–134)</span>
+                <span><i class="hr-dot" style="background:#d4943a;"></i>Z3 (135–151)</span>
+                <span><i class="hr-dot" style="background:#cc584c;"></i>Z4+ (&ge;152)</span>
               </div>
             </div>
-            <div class="act-kpi-grid" id="selected-act-kpis"></div>
-            <div id="selected-act-ai" class="mt-16"></div>
-          </div>
 
-        <div class="card mt-18">
-          <div class="card-header">
-            <div>
-              <div class="card-title" style="display:inline-flex; align-items:center; gap:7px;"><svg class="wk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg><span>Antrenman Sonrası Sıvı İhtiyacı</span></div>
-              <div class="card-sub">Antrenman sonrası önerilen su miktarı</div>
-            </div>
-            <span class="badge badge-info mono" id="rehydration-daily-badge">~-- ml</span>
-          </div>
-          <div id="rehydration-panel"></div>
-        </div>
-
-        <div class="grid-2 mt-18">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <div class="card-title">Anatomik Kas Yükü (Ön &amp; Arka)</div>
-                <div class="card-sub">Göğüs, Omuz, Sırt, Ön Kol, Core &amp; Bacak yük yoğunluğu</div>
+            <div class="wk-section" id="wk-muscle-card">
+              <div class="wk-section-head">
+                <div>
+                  <div class="wk-section-title">Anatomik kas yükü</div>
+                  <div class="wk-section-sub">Ön ve arka kas gruplarının seans yoğunluğu</div>
+                </div>
+                <span class="badge badge-info" id="selected-muscle-badge">Kas seçin</span>
               </div>
-              <span class="badge badge-info" id="selected-muscle-badge">Kas seçin</span>
+              <div class="anatomy-wrap" id="muscle-heatmap-box"></div>
             </div>
-            <div class="anatomy-wrap" id="muscle-heatmap-box"></div>
-          </div>
 
-          <div class="card">
-            <div class="card-header map-toolbar">
-              <div>
-                <div class="card-title">GPS Rota Haritası &amp; Z1–Z5 Kalp Hızı Bölgeleri</div>
-                <div class="card-sub">Nabız bölgesi renklendirmesi · Sokak / Topo / Uydu</div>
+            <div class="wk-section" id="wk-zones-card">
+              <div class="wk-section-head">
+                <div>
+                  <div class="wk-section-title">Nabız bölgeleri (Z1–Z5)</div>
+                  <div class="wk-section-sub">Kalp atım dağılımı ve süreler</div>
+                </div>
               </div>
-              <button type="button" class="btn btn-sm" id="btn-map-layer" onclick="toggleMapLayer()">Topo 3D</button>
+              <div class="wk-zones-strip" id="wk-zones-strip"></div>
+              <div id="hr-zones-bars"></div>
             </div>
-            <div id="activity-map"></div>
-            <div class="hr-legend-strip" id="map-hr-legend">
-              <span><i class="hr-dot" style="background:#38bdf8;"></i>Z1 (&lt;115 atım/dk)</span>
-              <span><i class="hr-dot" style="background:#10b981;"></i>Z2 (115–134)</span>
-              <span><i class="hr-dot" style="background:#f59e0b;"></i>Z3 (135–151)</span>
-              <span><i class="hr-dot" style="background:#ef4444;"></i>Z4+ (&ge;152)</span>
-              <span><i class="hr-dot" style="background:#10b981;"></i>Başlangıç</span>
-              <span><i class="hr-dot" style="background:#f8fafc;"></i>Bitiş</span>
-              <span><i class="hr-dot" style="background:#ef4444;"></i>Tepe Nabız</span>
-            </div>
-            <div id="hr-zones-bars" class="mt-16"></div>
-          </div>
-        </div>
 
-        <div class="grid-2 mt-18">
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">Nabız &amp; Kadans Zaman Serisi</div>
-            </div>
-            <div class="chart-wrap">
-              <canvas id="activitySeriesChart"></canvas>
-            </div>
-          </div>
-
-          <div class="card" id="elev-profile-card">
-            <div class="card-header">
-              <div>
-                <div class="card-title">Yükseklik &amp; Nabız Profili</div>
-                <div class="card-sub">Rakım değişimi (m) ve nabız tepkisi</div>
+            <div class="wk-section" id="wk-series-card">
+              <div class="wk-section-head">
+                <div class="wk-section-title">Nabız &amp; kadans zaman serisi</div>
               </div>
-              <span class="badge badge-info mono" id="elev-gain-badge">-- m Tırmanış</span>
+              <div class="chart-wrap">
+                <canvas id="activitySeriesChart"></canvas>
+              </div>
             </div>
-            <div class="chart-wrap">
-              <canvas id="activityElevChart"></canvas>
-            </div>
-            <div class="drift-strip" id="cardiac-drift-strip"></div>
-          </div>
-        </div>
 
-        <div class="card mt-18" id="strength-sets-card">
-          <div class="card-header">
-            <div>
-              <div class="card-title">Kuvvet Setleri &amp; Hacim Dökümü</div>
-              <div class="card-sub">6–10 kg dambıl set / tekrar / toplam tonaj</div>
+            <div class="wk-section" id="elev-profile-card">
+              <div class="wk-section-head">
+                <div>
+                  <div class="wk-section-title">Yükseklik &amp; kardiyak sürüklenme</div>
+                  <div class="wk-section-sub">Rakım değişimi (m) ve nabız tepkisi</div>
+                </div>
+                <span class="badge badge-info mono" id="elev-gain-badge">-- m Tırmanış</span>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="activityElevChart"></canvas>
+              </div>
+              <div class="drift-strip" id="cardiac-drift-strip"></div>
+            </div>
+
+            <div class="wk-section" id="strength-sets-card">
+              <div class="wk-section-head">
+                <div>
+                  <div class="wk-section-title">Kuvvet setleri &amp; hacim dökümü</div>
+                  <div class="wk-section-sub">Hareket bazlı set, tekrar ve toplam tonaj</div>
+                </div>
+              </div>
+              <div id="strength-sets-table" class="wk-sets-list"></div>
             </div>
           </div>
-          <div class="table-wrap" id="strength-sets-table"></div>
-        </div>
         </div>
       </section>
 

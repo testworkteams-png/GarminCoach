@@ -12680,3 +12680,913 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
 #tab-health .med-manage-body {
   padding: 6px 0 12px;
 }
+
+/* =====================================================================
+   v98: ANTRENMAN KOKPİTİ (#tab-workouts — Titanyum Kronometre Mimarisi)
+   ===================================================================== */
+
+.wk-ic {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+/* 1. 3'lü Segmented Alt Navigasyon */
+.wk-sub-nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 4px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+}
+
+.wk-sub-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.wk-sub-btn:hover { color: var(--text); }
+
+.wk-sub-btn.active {
+  background: #23251f;
+  border-color: rgba(236, 234, 226, 0.14);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.wk-seg-badge {
+  font-size: 10.5px;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: rgba(236, 234, 226, 0.06);
+  color: var(--text-muted);
+}
+
+.wk-sub-btn.active .wk-seg-badge {
+  background: rgba(212, 148, 58, 0.16);
+  color: #e4ac5a;
+}
+
+.wk-sub-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.wk-sub-panel.hidden { display: none; }
+
+/* 2. Çerçevesiz Haftalık Hero Bandı */
+.wk-hero-band {
+  padding: 2px 0 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.wk-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.wk-hero-title-group {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wk-hero-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.wk-hero-range {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.wk-add-btn {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.wk-hero-figures {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.wk-hero-main {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.wk-hero-num {
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 0.92;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.wk-hero-sessions {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.wk-hero-stats {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.wk-stat-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.wk-stat-col span {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.wk-stat-col strong {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Fitbit Aktif Bölge Çubuğu */
+.wk-azm-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.wk-azm-track {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(236, 234, 226, 0.08);
+  overflow: hidden;
+}
+
+.wk-azm-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #5ba87d;
+  transition: width 240ms var(--ease-out);
+}
+
+.wk-azm-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* Apple Fitness 7G Ritim Şeridi */
+.wk-week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.wk-day-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 2px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.wk-day-cell.is-today {
+  border-color: rgba(212, 148, 58, 0.55);
+  background: rgba(212, 148, 58, 0.08);
+}
+
+.wk-day-lbl {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.wk-day-cell.is-today .wk-day-lbl { color: var(--accent); }
+
+.wk-day-dots {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 8px;
+}
+
+.wk-day-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.wk-day-empty {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(236, 234, 226, 0.14);
+}
+
+.wk-day-min {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.wk-day-cell.has-act .wk-day-min { color: var(--text-secondary); }
+
+/* WHOOP Sıradaki Öneri Şeridi */
+.wk-next-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(212, 148, 58, 0.28);
+  background: rgba(212, 148, 58, 0.06);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wk-next-strip strong { color: var(--text); font-weight: 600; }
+
+.wk-next-chev {
+  font-size: 16px;
+  color: var(--accent);
+  line-height: 1;
+}
+
+/* 3. Birleşik Oran Çubuğu & Kaydırılabilir Filtre Şeridi */
+.wk-filter-band {
+  padding: 12px 0 8px;
+}
+
+.wk-mix-bar {
+  display: flex;
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  overflow: hidden;
+  gap: 2px;
+  margin-bottom: 10px;
+  background: rgba(236, 234, 226, 0.06);
+}
+
+.wk-mix-seg {
+  border: none;
+  padding: 0;
+  height: 100%;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: opacity 150ms var(--ease-out);
+}
+
+.wk-mix-seg.is-muted { opacity: 0.26; }
+
+.wk-filter-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+}
+
+.wk-filter-chips::-webkit-scrollbar { display: none; }
+
+#tab-workouts .wk-filter-chips .chip {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 6px 11px;
+  font-size: 12px;
+  border-radius: 9px;
+}
+
+/* 4. Tarih Gruplu Kutusuz Seans Akışı */
+.wk-feed {
+  display: flex;
+  flex-direction: column;
+}
+
+.wk-group-head {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  padding: 14px 2px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.wk-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 4px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 130ms var(--ease-out);
+}
+
+.wk-row:hover { background: rgba(236, 234, 226, 0.03); }
+.wk-row:active { background: rgba(236, 234, 226, 0.06); }
+.wk-row.is-selected { background: rgba(212, 148, 58, 0.07); }
+
+.wk-row-ic {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.wk-row-ic svg { width: 16px; height: 16px; }
+
+.wk-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wk-row-title {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wk-row-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wk-row-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.wk-row-val {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.wk-row-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.wk-row-delta {
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.wk-row-delta.is-good { color: #7cc49b; }
+.wk-row-delta.is-warn { color: #e4ac5a; }
+
+.wk-empty-state {
+  padding: 20px 8px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* 5. Bölümler, Kas & Plan ve Rekorlar */
+.wk-section {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.wk-section:last-child { border-bottom: none; }
+.wk-section.hidden { display: none; }
+
+.wk-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.wk-section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.wk-section-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.wk-load-band {
+  padding: 4px 0 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.wk-load-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.wk-load-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgba(236, 234, 226, 0.08);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.wk-load-pill.is-ok { background: rgba(91, 168, 125, 0.16); color: #7cc49b; }
+.wk-load-pill.is-warn { background: rgba(212, 148, 58, 0.16); color: #e4ac5a; }
+.wk-load-pill.is-high { background: rgba(204, 88, 76, 0.16); color: #e2786d; }
+
+.wk-load-nums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.wk-load-nums > div {
+  padding: 9px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-right: 1px solid var(--border);
+}
+
+.wk-load-nums > div:last-child { border-right: none; }
+.wk-load-nums span { font-size: 10.5px; color: var(--text-muted); }
+.wk-load-nums strong { font-size: 16px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+
+.wk-load-scale {
+  position: relative;
+  display: flex;
+  height: 6px;
+  border-radius: 999px;
+  overflow: visible;
+  gap: 2px;
+}
+
+.wk-ls-low { background: rgba(212, 148, 58, 0.35); border-radius: 999px 0 0 999px; }
+.wk-ls-opt { background: rgba(91, 168, 125, 0.55); }
+.wk-ls-high { background: rgba(204, 88, 76, 0.45); border-radius: 0 999px 999px 0; }
+
+.wk-ls-dot {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--text);
+  border: 2px solid #131412;
+  transform: translate(-50%, -50%);
+}
+
+.wk-plan-anatomy {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: center;
+}
+
+.wk-plan-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wk-plan-bar-row .bar-row-head {
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+
+.wk-rot-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.wk-rot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.wk-rot-row.is-recommended {
+  background: rgba(91, 168, 125, 0.06);
+}
+
+.wk-rot-main { flex: 1; min-width: 0; }
+
+.wk-rot-title-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.wk-rot-title { font-size: 13.5px; font-weight: 600; color: var(--text); }
+
+.wk-rot-rec-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(91, 168, 125, 0.18);
+  color: #7cc49b;
+}
+
+.wk-rot-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+
+.wk-rot-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.wk-rot-pct { font-size: 13.5px; font-weight: 600; }
+.wk-rot-pct.is-ok { color: #7cc49b; }
+.wk-rot-pct.is-warn { color: #e4ac5a; }
+
+/* Rekorlar Matrisi ve Listesi */
+.wk-pr-matrix {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+}
+
+.wk-pr-cell {
+  border: none;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  text-align: left;
+  padding: 12px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.wk-pr-cell:hover { background: rgba(236, 234, 226, 0.03); }
+
+.wk-pr-cell-val {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.wk-pr-cell-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wk-pr-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.wk-pr-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+.wk-pr-left { flex: 1; min-width: 0; }
+.wk-pr-name { font-size: 13.5px; font-weight: 500; color: var(--text); }
+.wk-pr-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+.wk-pr-right { text-align: right; flex-shrink: 0; }
+.wk-pr-vol { font-size: 14px; font-weight: 600; color: #7cc49b; }
+.wk-pr-next { font-size: 11px; color: var(--accent); margin-top: 2px; }
+
+/* 6. Seans Detay Görünümü */
+.wk-detail-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.wk-detail-hero {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.wk-detail-type-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.wk-detail-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.wk-detail-badge svg { width: 15px; height: 15px; }
+
+.wk-detail-stamp { font-size: 11.5px; color: var(--text-muted); }
+
+.wk-detail-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.wk-detail-sub {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.wk-detail-delta {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.wk-kpi-matrix {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+}
+
+.wk-kpi-cell {
+  padding: 10px 8px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.wk-kpi-lbl {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+
+.wk-kpi-val {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.wk-te-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.wk-te-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+
+.wk-te-head span { color: var(--text-secondary); }
+.wk-te-head strong { font-size: 12px; color: var(--text); }
+
+.wk-rehyd-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+}
+
+.wk-rehyd-main strong { font-size: 16px; color: #7cc49b; }
+
+.wk-ai-box {
+  padding: 14px 0 14px 14px;
+  border-left: 2px solid var(--accent);
+  border-bottom: 1px solid var(--border);
+}
+
+.wk-ai-box.hidden { display: none; }
+.wk-ai-title { font-size: 13px; font-weight: 600; color: var(--text); }
+
+.wk-ai-text {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.wk-ai-text.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.wk-ai-extra { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.wk-ai-extra.hidden { display: none; }
+.wk-ai-note { font-size: 12.5px; line-height: 1.45; color: var(--text-secondary); }
+.wk-ai-note strong { color: var(--text); }
+
+.wk-zones-strip {
+  display: flex;
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  gap: 2px;
+  margin-bottom: 12px;
+}
+
+.wk-zone-seg { height: 100%; border-radius: 999px; }
+.wk-zone-row { margin-bottom: 8px; }
+.wk-zone-row:last-child { margin-bottom: 0; }
+
+.wk-sets-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.wk-set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+.wk-set-name { font-size: 13px; font-weight: 500; color: var(--text); }
+.wk-set-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+.wk-set-right { text-align: right; flex-shrink: 0; }
+.wk-set-vol { font-size: 13.5px; font-weight: 600; color: #7cc49b; }
+.wk-set-wt { font-size: 11px; color: var(--text-muted); }
+
+/* Branşa duyarlı detay bölüm sıralaması */
+.wk-detail-adaptive { display: flex; flex-direction: column; }
+.wk-detail-adaptive[data-sport-mode="cardio"] #wk-map-card { order: 1; }
+.wk-detail-adaptive[data-sport-mode="cardio"] #wk-zones-card { order: 2; }
+.wk-detail-adaptive[data-sport-mode="cardio"] #wk-series-card { order: 3; }
+.wk-detail-adaptive[data-sport-mode="cardio"] #elev-profile-card { order: 4; }
+.wk-detail-adaptive[data-sport-mode="cardio"] #wk-muscle-card { order: 5; }
+
+.wk-detail-adaptive[data-sport-mode="strength"] #wk-muscle-card { order: 1; }
+.wk-detail-adaptive[data-sport-mode="strength"] #strength-sets-card { order: 2; }
+.wk-detail-adaptive[data-sport-mode="strength"] #wk-zones-card { order: 3; }
+.wk-detail-adaptive[data-sport-mode="strength"] #wk-series-card { order: 4; }
+
+.wk-detail-adaptive[data-sport-mode="rowing"] #wk-zones-card { order: 1; }
+.wk-detail-adaptive[data-sport-mode="rowing"] #wk-series-card { order: 2; }
+.wk-detail-adaptive[data-sport-mode="rowing"] #wk-muscle-card { order: 3; }
+
+.wk-detail-adaptive[data-sport-mode="mindful"] #wk-zones-card { order: 1; }
+.wk-detail-adaptive[data-sport-mode="mindful"] #wk-series-card { order: 2; }
+
+.wk-drift-cell {
+  padding: 10px 8px;
+  border-radius: 9px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+}
+
+/* Mobil ve Aydınlık Tema Uyumu */
+@media (max-width: 600px) {
+  .wk-kpi-matrix { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wk-plan-anatomy { grid-template-columns: 1fr; justify-items: center; }
+  .wk-plan-bars { width: 100%; }
+  .wk-te-grid { grid-template-columns: 1fr; gap: 10px; }
+}
+
+html[data-theme="weather_sunny"] .wk-sub-btn.active {
+  background: #ffffff;
+  border-color: rgba(22, 23, 20, 0.14);
+  color: #161714;
+}
+
+html[data-theme="weather_sunny"] .wk-row:hover { background: rgba(22, 23, 20, 0.03); }
+html[data-theme="weather_sunny"] .wk-row.is-selected { background: rgba(212, 148, 58, 0.12); }
+html[data-theme="weather_sunny"] .wk-rot-row.is-recommended { background: rgba(91, 168, 125, 0.10); }
+html[data-theme="weather_sunny"] .wk-ls-dot { border-color: #f1f2ee; }
+html[data-theme="weather_sunny"] .wk-row-delta.is-good,
+html[data-theme="weather_sunny"] .wk-pr-vol,
+html[data-theme="weather_sunny"] .wk-set-vol,
+html[data-theme="weather_sunny"] .wk-rot-pct.is-ok,
+html[data-theme="weather_sunny"] .wk-rehyd-main strong { color: #2d7a52; }
+html[data-theme="weather_sunny"] .wk-row-delta.is-warn,
+html[data-theme="weather_sunny"] .wk-rot-pct.is-warn { color: #a86b15; }
