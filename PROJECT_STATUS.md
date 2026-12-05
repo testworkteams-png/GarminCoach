@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v90` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v91` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v90"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v91"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -88,6 +88,8 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v91` (Ana Ekran Üst Bandı & Biyometri Matrisi Kompakt Ölçekleme):**
+  - Üst başlık bandı (`.telemetry-ribbon`, `.ribbon-title`), **Günlük hazırlık** skoru (`58px` → `44px`), 25-çentikli bezel cetveli (`22px` → `16px`), yan özet sütunları ve **Biyometri** 2×2 matris hücreleri (`30px` → `24px` rakamlar, daha sıkı iç boşluklar) orantılı biçimde küçültülerek alt açılır panellerle uyumlu kompakt ölçeğe getirildi.
 - **`v90` (Titanyum Kronometre: Ana Ekran Açılır Paneller & Koyu Hava Tema Kilidi):**
   - **Koyu Hava Tema Kilidi (`styles.css`):** `weather_night`, `weather_cloudy`, `weather_fog`, `weather_rain`, `weather_snow` ve `weather_wind` temaları Karbon-Titanyum nötr paletine (`#131412` / `#181916` / `#eceae2`) ve Alpin Kehribar (`#d4943a`) tek vurgusuna kilitlendi; akordeon dokunma odak çerçevesi (`:focus-visible`) yalnızca klavye navigasyonuna sınırlandı.
   - **Yürüyüş & Hava Saha Enstrümanı (`index.html`, `app.js`, `styles.css`):** İbreli kadran ve iç içe mavi/yeşil kutular kaldırılarak çerçevesiz anlık sıcaklık (`#weather-hero-temp`) + AQI okuması (`#aqi-dial-val`), 25-çentikli kalibre AQI cetveli (`#weather-aqi-ruler`), kutusuz editöryal giyim notu (`#evening-clothing-advice`), `1px` kıl çizgili 2×2/4×1 metrik matrisi (`#evening-weather-stats`), tek satır sakin en uygun pencere özeti (`#best-walk-slot-banner`) ve kıl çizgili yatay zaman şeridi (`.hourly-rail` / `.hour-col`) kuruldu.

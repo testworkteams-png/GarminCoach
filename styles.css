@@ -11100,3 +11100,143 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
     transition: none;
   }
 }
+
+/* ============================================================================
+   v91 — ANA EKRAN ÜST BANDI & BİYOMETRİ MATRİSİ KOMPAKT ÖLÇEKLEME
+   ============================================================================ */
+
+/* 1. Üst Başlık Bandı */
+.telemetry-ribbon {
+  padding: 2px 0 10px;
+  gap: 3px;
+  margin-bottom: 14px;
+}
+
+.ribbon-title {
+  font-size: 18px;
+}
+
+/* 2. Günlük Hazırlık Bandı */
+#tab-dashboard #home-readiness-hero.readiness-hero-card {
+  padding: 0 0 14px;
+}
+
+#tab-dashboard .readiness-hero-top {
+  margin-bottom: 8px;
+}
+
+#tab-dashboard .readiness-hero-figure-row {
+  margin-bottom: 10px;
+  gap: 12px;
+}
+
+#tab-dashboard .readiness-big-num {
+  font-size: 44px;
+  line-height: 0.92;
+}
+
+#tab-dashboard .readiness-big-denom {
+  font-size: 12px;
+}
+
+#tab-dashboard .readiness-hero-chips {
+  gap: 14px;
+}
+
+#tab-dashboard .readiness-stat-col {
+  gap: 2px;
+}
+
+#tab-dashboard .readiness-stat-col span {
+  font-size: 10.5px;
+}
+
+#tab-dashboard .readiness-stat-col strong {
+  font-size: 17px;
+}
+
+#tab-dashboard .readiness-tick-ruler {
+  height: 16px;
+  margin-bottom: 10px;
+  gap: 3px;
+}
+
+#tab-dashboard .rtick {
+  height: 7px;
+}
+
+#tab-dashboard .rtick.is-major {
+  height: 11px;
+}
+
+#tab-dashboard .rtick.is-pointer {
+  height: 16px;
+  width: 2px;
+}
+
+#tab-dashboard .readiness-hero-verdict {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* 3. Biyometri 2x2 Matris Kartı */
+#tab-dashboard #home-bars-card.home-bars-card {
+  margin: 14px 0 6px;
+  border-radius: 12px;
+}
+
+#home-bars-card .home-bars-acc-head {
+  padding: 10px 14px;
+}
+
+#tab-dashboard .vital-tile {
+  padding: 11px 13px;
+  gap: 3px;
+}
+
+#tab-dashboard .vital-tile-lbl {
+  font-size: 11.5px;
+}
+
+#tab-dashboard .vital-tile-val {
+  font-size: 24px;
+  line-height: 1.05;
+}
+
+#tab-dashboard .vital-tile-sub {
+  font-size: 11.5px;
+  margin-top: 1px;
+}
+
+/* 4. Alt Bölümlerle Ölçek Uyumu */
+#tab-dashboard #immunity-radar-card,
+#tab-dashboard #evening-weather-card,
+#tab-dashboard #lab-carousel-section {
+  padding: 13px 2px;
+}
+
+#tab-dashboard .weather-hero-temp,
+#tab-dashboard .weather-hero-aqi {
+  font-size: 38px;
+}
+
+#tab-dashboard .weather-aqi-ruler {
+  height: 16px;
+}
+
+#tab-dashboard .wtick {
+  height: 7px;
+}
+
+#tab-dashboard .wtick.is-major {
+  height: 11px;
+}
+
+#tab-dashboard .wtick.is-pointer {
+  height: 16px;
+  width: 2px;
+}
+
+#tab-dashboard .weather-metric-val {
+  font-size: 22px;
+}
