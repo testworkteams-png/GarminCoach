@@ -128,6 +128,7 @@
   function renderToday() {
     const listEl = document.getElementById("med-today-list");
     const badgeEl = document.getElementById("med-today-badge");
+    const segBadge = document.getElementById("health-seg-med-badge");
     const dayTitleEl = document.getElementById("med-selected-day-title");
     const prnWrap = document.getElementById("med-prn-wrap");
     const prnList = document.getElementById("med-prn-list");
@@ -149,6 +150,7 @@
       listEl.innerHTML = `<div class="auth-hint-box">Giriş yaptıktan sonra ilaç ve takviye takibini kullanabilirsin.</div>`;
       if (prnWrap) prnWrap.classList.add("hidden");
       if (badgeEl) { badgeEl.className = "badge badge-info mono"; badgeEl.textContent = "--"; }
+      if (segBadge) { segBadge.className = "health-seg-badge mono"; segBadge.textContent = "—"; }
       return;
     }
 
@@ -158,26 +160,39 @@
       badgeEl.textContent = rows.length ? `${done}/${rows.length}` : "Boş";
       badgeEl.className = `badge mono ${!rows.length ? "badge-info" : done === rows.length ? "badge-ok" : "badge-warn"}`;
     }
+    if (segBadge) {
+      segBadge.textContent = rows.length ? `${done}/${rows.length}` : "—";
+      segBadge.className = `health-seg-badge mono ${!rows.length ? "" : done === rows.length ? "is-ok" : "is-warn"}`;
+    }
 
     if (!rows.length) {
-      listEl.innerHTML = `<div class="auth-hint-box">${isToday ? "Bugün için düzenli ilaç/takviye yok. Etiket Tara veya Elle Ekle ile ekle." : "Bu tarih için planlı doz yok."}</div>`;
+      listEl.innerHTML = `<div class="auth-hint-box">${isToday ? "Bugün için düzenli ilaç/takviye yok. Etiket Tara veya Ekle ile ekle." : "Bu tarih için planlı doz yok."}</div>`;
     } else {
       const now = nowHHMM();
-      listEl.innerHTML = rows
-        .map((r) => {
-          const meta = KIND_META[r.med.kind] || KIND_META.supplement;
-          const late = isToday && !r.taken && r.slot < now;
-          return `
-          <div class="med-row ${r.taken ? "taken" : ""} ${late ? "late" : ""}">
-            <button type="button" class="med-check" ${isFuture ? "disabled title='Gelecek tarih işaretlenemez'" : ""} aria-label="${r.taken ? "Geri al" : "Aldım"}"
-              onclick="toggleMedTaken('${r.med.id}','${esc(r.slot)}')">${r.taken ? "✓" : ""}</button>
-            <div class="med-row-body">
-              <strong>${esc(r.med.name)}</strong>
-              <span>${esc(r.med.dose || meta.label)}</span>
-            </div>
-            <span class="mono med-time">${esc(r.slot)}</span>
-          </div>`;
-        })
+      const groups = [
+        { title: "Sabah", items: rows.filter((r) => r.slot < "12:00") },
+        { title: "Öğle", items: rows.filter((r) => r.slot >= "12:00" && r.slot < "18:00") },
+        { title: "Akşam", items: rows.filter((r) => r.slot >= "18:00") },
+      ].filter((g) => g.items.length > 0);
+
+      const renderMedRow = (r) => {
+        const meta = KIND_META[r.med.kind] || KIND_META.supplement;
+        const late = isToday && !r.taken && r.slot < now;
+        const timeText = late ? `Gecikti · ${esc(r.slot)}` : esc(r.slot);
+        return `
+        <div class="med-row ${r.taken ? "taken" : ""} ${late ? "late" : ""}">
+          <button type="button" class="med-check" ${isFuture ? "disabled title='Gelecek tarih işaretlenemez'" : ""} aria-label="${r.taken ? "Geri al" : "Aldım"}"
+            onclick="toggleMedTaken('${r.med.id}','${esc(r.slot)}')">${r.taken ? "✓" : ""}</button>
+          <div class="med-row-body">
+            <strong>${esc(r.med.name)}</strong>
+            <span>${esc(r.med.dose || meta.label)}</span>
+          </div>
+          <span class="mono med-time ${late ? "is-late" : ""}">${timeText}</span>
+        </div>`;
+      };
+
+      listEl.innerHTML = groups
+        .map((g) => `<div class="med-period-group"><div class="med-period-head">${g.title}</div><div class="med-period-rows">${g.items.map(renderMedRow).join("")}</div></div>`)
         .join("");
     }
 

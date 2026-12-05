@@ -1575,132 +1575,141 @@
         </details>
       </section>
 
-      <!-- TAB 7: SAĞLIK (FAZ 2 YAKINDA) -->
+      <!-- TAB 7: SAĞLIK (v95 — TRİYAJ, VÜCUT SİSTEMLERİ & SAKİN İLAÇ AKIŞI) -->
       <section id="tab-health" class="tab-panel">
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <div class="card-title"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg><span>Kan Tahlillerim</span></div>
-              <div class="card-sub">Sonuçlarını ve değişimi tek ekranda takip et</div>
-            </div>
-            <span class="badge badge-info mono" id="lab-badge" style="white-space:nowrap; flex-shrink:0;">--</span>
-          </div>
-          <div class="lab-actions">
-            <button type="button" class="btn btn-primary" onclick="triggerLabUpload()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>PDF / Fotoğraf Yükle</span></button>
-            <button type="button" class="btn" onclick="openLabModal()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Elle Ekle</span></button>
-          </div>
-          <div id="lab-upload-status" class="auth-hint-box hidden" style="margin-top:10px;"></div>
-          <div class="lab-report-switcher" id="lab-report-switcher"></div>
+        <div class="health-sub-nav" id="health-sub-nav" role="tablist" aria-label="Sağlık Modülleri">
+          <button type="button" class="health-sub-btn active" role="tab" aria-selected="true" data-health-sub="labs" onclick="switchHealthSubTab('labs')">
+            <span>Kan Tahlili</span>
+            <span class="health-seg-badge mono" id="health-seg-lab-badge">--</span>
+          </button>
+          <button type="button" class="health-sub-btn" role="tab" aria-selected="false" data-health-sub="meds" onclick="switchHealthSubTab('meds')">
+            <span>İlaç &amp; Takviye</span>
+            <span class="health-seg-badge mono" id="health-seg-med-badge">--</span>
+          </button>
         </div>
 
-        <div class="lab-carousel-section hidden" id="hl-carousel-section">
-          <div class="lab-carousel-header">
-            <div class="lab-carousel-nav" id="hl-carousel-nav">
-              <button type="button" class="lab-carousel-tab active" data-slide="0" onclick="goToHlSlide(0)">Özet &amp; Yorum</button>
-              <button type="button" class="lab-carousel-tab" data-slide="1" onclick="goToHlSlide(1)">Trend &amp; Grafik</button>
-              <button type="button" class="lab-carousel-tab" data-slide="2" onclick="goToHlSlide(2)">Tam Tablo</button>
-            </div>
-            <div class="lab-carousel-controls">
-              <span class="badge badge-info mono" id="hl-carousel-counter">1 / 3</span>
-              <button type="button" class="btn btn-sm lab-carousel-arrow" onclick="moveHlCarousel(-1)" aria-label="Önceki kart">‹</button>
-              <button type="button" class="btn btn-sm lab-carousel-arrow" onclick="moveHlCarousel(1)" aria-label="Sonraki kart">›</button>
-            </div>
-          </div>
-
-          <div class="lab-carousel-track" id="hl-carousel-track">
-            <div class="lab-carousel-slide">
-              <div class="card">
-                <div class="lab-ai-box" id="lab-ai-box">
-                  <div class="lab-ai-head">
-                    <span class="lab-ai-title">Tahlil Özeti</span>
-                    <span class="badge badge-info mono" id="lab-ai-scope">Birleşik</span>
-                    <button type="button" class="btn btn-sm" id="btn-lab-ai-refresh" onclick="refreshLabAiSummary(true)" title="Yorumu yenile" aria-label="Yorumu yenile" style="margin-left:auto; padding:4px 8px;"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></button>
-                  </div>
-                  <p class="lab-ai-text" id="lab-ai-text">Tahlil verileri inceleniyor...</p>
-                </div>
-                <div id="lab-summary" style="margin-top:12px;"></div>
+        <!-- PANEL 1: KAN TAHLİLİ -->
+        <div id="health-panel-labs" class="health-sub-panel">
+          <div class="health-triage-hero" id="lab-triage-hero">
+            <div class="health-triage-top">
+              <div class="health-triage-title-group">
+                <span class="health-triage-label">Kan tahlilleri</span>
+                <span class="health-status-inline" id="lab-badge">--</span>
+              </div>
+              <div class="health-triage-actions">
+                <button type="button" class="btn btn-primary btn-sm" onclick="triggerLabUpload()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>PDF / Foto</span></button>
+                <button type="button" class="btn btn-sm" onclick="openLabModal()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Elle</span></button>
               </div>
             </div>
 
-            <div class="lab-carousel-slide">
-              <div class="card">
-                <div class="lab-cat-strip" id="lab-cat-strip"></div>
-                <div class="lab-param-pills" id="lab-param-pills"></div>
-                <div class="lab-trend-toolbar">
-                  <select id="lab-test-select" class="lab-select" aria-label="Test seç"></select>
-                  <span class="card-sub" id="lab-trend-info"></span>
+            <div class="health-triage-figures">
+              <div class="health-hero-main">
+                <strong class="health-hero-num" id="lab-hero-inrange">--</strong>
+                <span class="health-hero-denom" id="lab-hero-total">/ -- normal</span>
+              </div>
+              <div class="health-hero-stats">
+                <div class="health-stat-col">
+                  <span>Dikkat</span>
+                  <strong id="lab-hero-abn">--</strong>
                 </div>
-                <div id="lab-chart-box" style="height:210px; margin-top:10px;"><canvas id="lab-trend-chart"></canvas></div>
-                <div id="lab-single-gauge" class="hidden" style="margin-top:10px;"></div>
+                <div class="health-stat-col">
+                  <span>Rapor</span>
+                  <strong id="lab-hero-reports">--</strong>
+                </div>
               </div>
             </div>
 
-            <div class="lab-carousel-slide">
-              <div class="card">
-                <div class="lab-table-toolbar">
-                  <div class="lab-search-wrap">
-                    <span class="lab-search-icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
-                    <input id="lab-table-search" class="lab-search-input" type="text" autocomplete="off" placeholder="Test ara (LDL, B12, HGB...)" oninput="filterLabTable(this.value)" />
-                    <button type="button" class="lab-search-clear hidden" id="btn-lab-search-clear" onclick="filterLabTable('')" aria-label="Aramayı temizle">✕</button>
-                  </div>
-                  <div class="lab-table-filters" id="lab-table-filters">
-                    <button type="button" class="lab-mini-filter active" data-f="all" onclick="setLabTableFilter('all')">Tümü</button>
-                    <button type="button" class="lab-mini-filter" data-f="abnormal" onclick="setLabTableFilter('abnormal')">Sınır Dışı</button>
-                  </div>
-                  <button type="button" class="btn btn-sm hidden" id="btn-delete-selected-report" onclick="deleteSelectedLabReport()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Sil</span></button>
-                </div>
-                <div id="lab-full-table-wrap" class="lab-table-wrap" style="margin-top:10px;"></div>
+            <div class="health-hero-bar" id="lab-hero-bar" aria-label="Referans dağılım çubuğu">
+              <span class="hbar-ok" style="width:0%"></span>
+              <span class="hbar-low" style="width:0%"></span>
+              <span class="hbar-high" style="width:0%"></span>
+            </div>
+
+            <div class="health-switcher-row">
+              <div class="lab-report-switcher" id="lab-report-switcher"></div>
+              <button type="button" class="btn btn-sm health-del-rep-btn hidden" id="btn-delete-selected-report" onclick="deleteSelectedLabReport()" title="Seçili raporu sil" aria-label="Seçili raporu sil"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+            </div>
+            <div id="lab-upload-status" class="auth-hint-box hidden" style="margin-top:10px;"></div>
+          </div>
+
+          <!-- Editöryal Klinik Özet -->
+          <div class="lab-ai-box hidden" id="lab-ai-box">
+            <div class="lab-ai-head">
+              <span class="lab-ai-title">Klinik özet</span>
+              <span class="badge badge-info mono" id="lab-ai-scope">Birleşik</span>
+              <button type="button" class="btn btn-sm lab-ai-refresh-btn" id="btn-lab-ai-refresh" onclick="refreshLabAiSummary(true)" title="Yorumu yenile" aria-label="Yorumu yenile"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></button>
+            </div>
+            <p class="lab-ai-text is-clamped" id="lab-ai-text">Tahlil verileri inceleniyor...</p>
+            <button type="button" class="lab-ai-expand-btn hidden" id="btn-lab-ai-expand" onclick="toggleLabAiExpand()">Devamını gör</button>
+          </div>
+
+          <!-- Bölüm A: Önce Dikkat Gerektirenler -->
+          <div class="health-section hidden" id="lab-attention-section">
+            <div class="health-section-head">
+              <span class="health-section-title">Dikkat gerektirenler</span>
+              <span class="health-section-meta mono" id="lab-attention-count">0</span>
+            </div>
+            <div id="lab-summary"></div>
+          </div>
+
+          <!-- Bölüm B: Arama, Hızlı Filtre & Vücut Sistemleri -->
+          <div class="health-section hidden" id="lab-systems-section">
+            <div class="health-filter-toolbar">
+              <div class="lab-search-wrap">
+                <span class="lab-search-icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+                <input id="lab-table-search" class="lab-search-input" type="text" autocomplete="off" placeholder="Test ara (B12, LDL, TSH...)" oninput="filterLabTable(this.value)" />
+                <button type="button" class="lab-search-clear hidden" id="btn-lab-search-clear" onclick="filterLabTable('')" aria-label="Aramayı temizle">✕</button>
+              </div>
+              <div class="lab-table-filters" id="lab-table-filters">
+                <button type="button" class="lab-mini-filter active" data-f="all" onclick="setLabTableFilter('all')">Tümü</button>
+                <button type="button" class="lab-mini-filter" data-f="abnormal" onclick="setLabTableFilter('abnormal')">Sınır Dışı</button>
+                <button type="button" class="lab-mini-filter" data-f="multi" onclick="setLabTableFilter('multi')">Trend 2+</button>
               </div>
             </div>
-          </div>
-
-          <div class="lab-carousel-footer">
-            <div class="lab-carousel-dots" id="hl-carousel-dots">
-              <button type="button" class="lab-carousel-dot active" onclick="goToHlSlide(0)" aria-label="Özet ve AI"></button>
-              <button type="button" class="lab-carousel-dot" onclick="goToHlSlide(1)" aria-label="Trend ve Grafik"></button>
-              <button type="button" class="lab-carousel-dot" onclick="goToHlSlide(2)" aria-label="Tam Tablo"></button>
-            </div>
-            <span class="lab-carousel-hint">Kaydırarak geç</span>
+            <div id="lab-systems-list" class="hl-systems-list"></div>
           </div>
         </div>
 
-        <div class="card" id="med-card">
-          <div class="card-header">
-            <div>
-              <div class="card-title"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg><span>İlaç &amp; Takviye Takvimi</span></div>
-              <div class="card-sub" id="med-adherence">Henüz veri yok</div>
+        <!-- PANEL 2: İLAÇ & TAKVİYE -->
+        <div id="health-panel-meds" class="health-sub-panel hidden">
+          <div class="med-hero-band" id="med-card">
+            <div class="health-triage-top">
+              <div>
+                <div class="health-triage-label">Günlük plan</div>
+                <div class="card-sub" id="med-adherence">Henüz veri yok</div>
+              </div>
+              <div class="health-triage-actions">
+                <span class="badge badge-info mono" id="med-today-badge">--</span>
+                <button type="button" class="btn btn-primary btn-sm" onclick="triggerMedPhotoScan()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Etiket Tara</span></button>
+                <button type="button" class="btn btn-sm" onclick="openMedModal()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Ekle</span></button>
+              </div>
             </div>
-            <span class="badge badge-info mono" id="med-today-badge" style="white-space:nowrap; flex-shrink:0;">--</span>
+            <div class="med-week-strip" id="med-week-strip"></div>
+            <div class="med-selected-head" id="med-selected-day-title">Bugünün Planı</div>
+            <div class="med-today-list" id="med-today-list"></div>
+            <div class="med-prn-section hidden" id="med-prn-wrap">
+              <div class="med-period-head">Gerektiğinde</div>
+              <div class="med-today-list" id="med-prn-list"></div>
+            </div>
           </div>
-          <div class="lab-actions" style="margin-bottom:12px;">
-            <button type="button" class="btn btn-primary" onclick="triggerMedPhotoScan()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Etiket Tara</span></button>
-            <button type="button" class="btn" onclick="openMedModal()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Elle Ekle</span></button>
-          </div>
-          <div class="med-week-strip" id="med-week-strip" style="margin-top:0; margin-bottom:12px;"></div>
-          <div class="card-sub" id="med-selected-day-title" style="margin-bottom:8px; font-weight:700;">Bugünün Planı</div>
-          <div class="med-today-list" id="med-today-list"></div>
-          <div class="med-prn-section hidden" id="med-prn-wrap">
-            <div class="card-sub" style="margin:12px 0 6px; font-weight:700;">Gerektiğinde Kullanılanlar</div>
-            <div class="med-today-list" id="med-prn-list"></div>
-          </div>
-        </div>
 
-        <details class="card med-manage-acc" id="med-manage-acc">
-          <summary class="med-manage-sum">
-            <div>
-              <div class="card-title">İlaçları Yönet</div>
-              <div class="card-sub">Talimat, bildirim, takvim ve düzenleme</div>
+          <details class="med-manage-acc" id="med-manage-acc">
+            <summary class="med-manage-sum">
+              <div>
+                <div class="card-title">İlaçları yönet</div>
+                <div class="card-sub">Talimat, bildirim, takvim ve düzenleme</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                <span class="badge badge-info mono" id="med-count" style="white-space:nowrap;">0 kayıt</span>
+                <span class="med-manage-chev" aria-hidden="true"></span>
+              </div>
+            </summary>
+            <div class="med-manage-body">
+              <div class="med-list" id="med-list"></div>
+              <div class="card-sub hidden" id="med-reminder-hint" style="margin-top:10px;"></div>
             </div>
-            <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-              <span class="badge badge-info mono" id="med-count" style="white-space:nowrap;">0 kayıt</span>
-              <span class="med-manage-chev" aria-hidden="true"></span>
-            </div>
-          </summary>
-          <div class="med-manage-body">
-            <div class="med-list" id="med-list"></div>
-            <div class="card-sub hidden" id="med-reminder-hint" style="margin-top:10px;"></div>
-          </div>
-        </details>
+          </details>
+        </div>
       </section>
     </main>
   </div>
@@ -1883,6 +1892,51 @@
           <button type="button" class="btn btn-sm" onclick="closeLabParseOverlay(); openLabModal();">Elle Ekle</button>
           <button type="button" class="btn btn-sm btn-primary" onclick="closeLabParseOverlay(); triggerLabUpload();">Tekrar Seç</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BİYOBELİRTEÇ DERİN İNCELEME ÇEKMECESİ (v95) -->
+  <div class="bottom-sheet-backdrop" id="lab-detail-sheet" onclick="if(event.target===this)closeLabDetailSheet()">
+    <div class="bottom-sheet lab-detail-sheet-card" role="dialog" aria-modal="true" aria-labelledby="lab-detail-name">
+      <div class="bottom-sheet-handle"></div>
+      <div class="lab-detail-head">
+        <div class="lab-detail-title-wrap">
+          <div class="lab-detail-cat-row">
+            <span class="lab-detail-cat" id="lab-detail-cat">Sistem</span>
+            <span class="lab-detail-alias" id="lab-detail-alias"></span>
+          </div>
+          <h3 class="lab-detail-name" id="lab-detail-name">--</h3>
+        </div>
+        <button type="button" class="btn btn-sm" onclick="closeLabDetailSheet()" aria-label="Kapat">✕</button>
+      </div>
+
+      <div class="lab-detail-hero-row">
+        <div class="lab-detail-val-wrap">
+          <strong class="lab-detail-val" id="lab-detail-val">--</strong>
+          <span class="lab-detail-unit" id="lab-detail-unit"></span>
+        </div>
+        <div class="lab-detail-status-wrap">
+          <span class="lab-detail-status" id="lab-detail-status">Normal</span>
+          <span class="lab-detail-meta mono" id="lab-detail-meta">--</span>
+        </div>
+      </div>
+
+      <div id="lab-detail-gauge" class="lab-detail-gauge-box"></div>
+
+      <div class="lab-detail-explain-box" id="lab-detail-explain">
+        <span class="lab-detail-explain-lbl">Bu değer ne işe yarar?</span>
+        <p id="lab-detail-explain-text">--</p>
+      </div>
+
+      <div id="lab-detail-chart-wrap" class="lab-detail-chart-wrap hidden">
+        <div class="lab-detail-subhead">Geçmiş trend</div>
+        <div class="lab-detail-canvas-box"><canvas id="lab-detail-chart"></canvas></div>
+      </div>
+
+      <div class="lab-detail-history-wrap">
+        <div class="lab-detail-subhead">Ölçüm geçmişi</div>
+        <div id="lab-detail-history" class="lab-detail-history"></div>
       </div>
     </div>
   </div>

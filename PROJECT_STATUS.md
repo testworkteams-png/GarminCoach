@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v94` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v95` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v94"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v95"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -88,6 +88,11 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v95` (Sağlık Sekmesi `#tab-health` Tasarım Direktörü Yeniden Mimarisi — Triyaj, Vücut Sistemleri & İlaç Akışı):**
+  - `#tab-health` iki odaklı alt görünüme (`Kan Tahlili` / `İlaç & Takviye`, `#health-sub-nav`) ayrıldı; eski 3 slaytlı karusel, oklar, 12'li parametre hap duvarı ve çıplak tablo kaldırıldı.
+  - **Triyaj Bandı & Klinik Özet:** Çerçevesiz büyük normal/toplam sayacı (`#lab-hero-inrange` / `#lab-hero-total`), oransal referans dağılım barı (`#lab-hero-bar`), temiz rapor seçici (`#lab-report-switcher`) ve 3 satırda daralan editöryal klinik özet (`#lab-ai-box`, `Devamını gör`) eklendi.
+  - **Önce Dikkat Gerektirenler & Vücut Sistemleri (`lab-reports.js`):** 38 biyobelirteç için sade Türkçe sözlük (`BIOMARKER_GUIDE`), satır içi konum spektrumu (`buildInlineSpectrumHtml`), 6 vücut sistemine (`SYSTEM_GROUPS`) göre açılır/kapanır akordeonlar (`#lab-systems-list`) ve tıklandığında tam boy referans ölçeği, açıklama, geçmiş grafik (`#lab-detail-chart`) ve ölçüm tarihçesi sunan `#lab-detail-sheet` çekmecesi eklendi.
+  - **Sakin İlaç Akışı (`health-meds.js`):** Günlük dozlar `Sabah` / `Öğle` / `Akşam` zaman dilimlerine ayrıldı; gecikme göstergesi sakinleştirildi ve üst segmente anlık tamamlanma rozeti (`#health-seg-med-badge`) bağlandı.
 - **`v94` (Samsung S26 Ultra / Mobil Tek Ekran Kapalı Ana Ekran Sığdırma Kalibrasyonu):**
   - `@media (max-width: 520px)` kapsamına eklenen kompakt dikey ritim ile kapalı haldeki tüm ana ekran bölümleri (`#telemetry-ribbon`, `#home-readiness-hero`, `#home-bars-card` 2×2 matris, `#immunity-radar-card`, `#evening-weather-card`, `#lab-carousel-section`) kaydırmaya gerek kalmadan ve `.mobile-nav` alt barıyla çakışmadan tek ekrana sığdırıldı.
   - `.ribbon-title` tek satırda taşmadan kırpılacak şekilde (`clamp(15px, 4.1vw, 17px)`, `white-space: nowrap`) ayarlanarak `"5 Aralık, Cumartesi"` başlığının 2 satıra bölünmesi önlendi; `.main-area` alt boşluğu `calc(68px + env(safe-area-inset-bottom))` olarak sıkılaştırıldı.

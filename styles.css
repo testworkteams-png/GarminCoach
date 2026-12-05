@@ -11783,3 +11783,900 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
     height: 6px;
   }
 }
+
+/* ============================================================================
+   v95 — SAĞLIK SEKMESİ (#tab-health): TRİYAJ, VÜCUT SİSTEMLERİ & İLAÇ AKIŞI
+   ============================================================================ */
+
+#tab-health.active {
+  gap: 0;
+}
+
+/* 1. 2-Segmentli Mod Geçiş Çubuğu */
+.health-sub-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+}
+
+.health-sub-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.health-sub-btn:hover {
+  color: var(--text);
+}
+
+.health-sub-btn.active {
+  background: #23251f;
+  border-color: rgba(236, 234, 226, 0.14);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.health-seg-badge {
+  font-size: 11px;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: rgba(236, 234, 226, 0.06);
+  color: var(--text-muted);
+}
+
+.health-seg-badge.is-ok {
+  background: rgba(91, 168, 125, 0.14);
+  color: #7cc49b;
+}
+
+.health-seg-badge.is-warn {
+  background: rgba(212, 148, 58, 0.16);
+  color: #e4ac5a;
+}
+
+.health-sub-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.health-sub-panel.hidden {
+  display: none;
+}
+
+/* 2. Çerçevesiz Sağlık Triyaj Bandı */
+.health-triage-hero {
+  padding: 2px 0 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.health-triage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.health-triage-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.health-triage-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.health-status-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.health-triage-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.health-triage-actions .btn-sm {
+  height: 31px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+
+.health-triage-figures {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.health-hero-main {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.health-hero-num {
+  font-family: var(--font-display);
+  font-size: 42px;
+  font-weight: 600;
+  line-height: 0.92;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.health-hero-denom {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.health-hero-stats {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.health-stat-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.health-stat-col span {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.health-stat-col strong {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Oransal Referans Dağılım Çubuğu */
+.health-hero-bar {
+  display: flex;
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  overflow: hidden;
+  gap: 2px;
+  background: rgba(236, 234, 226, 0.08);
+  margin-bottom: 12px;
+}
+
+.health-hero-bar .hbar-ok {
+  background: #5ba87d;
+  border-radius: 999px;
+}
+
+.health-hero-bar .hbar-low {
+  background: #d4943a;
+  border-radius: 999px;
+}
+
+.health-hero-bar .hbar-high {
+  background: #cc584c;
+  border-radius: 999px;
+}
+
+.health-switcher-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.health-switcher-row .lab-report-switcher {
+  margin-top: 0;
+  padding-bottom: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+#tab-health .lab-rep-pill {
+  padding: 5px 11px;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+#tab-health .lab-rep-pill.active {
+  background: #23251f;
+  border-color: rgba(212, 148, 58, 0.42);
+  color: var(--text);
+}
+
+.rep-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.rep-dot.is-ok { background: #5ba87d; }
+.rep-dot.is-warn { background: #d4943a; }
+
+.health-del-rep-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.health-del-rep-btn:hover {
+  color: var(--red);
+  border-color: rgba(204, 88, 76, 0.35);
+}
+
+/* 3. Editöryal Klinik Özet */
+#tab-health .lab-ai-box {
+  margin: 14px 0 0;
+  padding: 10px 0 12px 14px;
+  border-radius: 0;
+  border: none;
+  border-left: 2px solid var(--accent);
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+}
+
+#tab-health .lab-ai-head {
+  margin-bottom: 6px;
+}
+
+#tab-health .lab-ai-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.lab-ai-refresh-btn {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 7px;
+}
+
+#tab-health .lab-ai-text {
+  font-size: 13px;
+  line-height: 1.52;
+  color: var(--text-secondary);
+}
+
+#tab-health .lab-ai-text.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.lab-ai-expand-btn {
+  margin-top: 6px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.lab-ai-expand-btn:hover {
+  color: var(--text);
+}
+
+/* 4. Bölümler & Standart Biyobelirteç Satırı (.bm-row) */
+.health-section {
+  padding: 16px 0 4px;
+}
+
+.health-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.health-section-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.health-section-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.health-all-ok-strip {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(91, 168, 125, 0.28);
+  background: rgba(91, 168, 125, 0.08);
+  color: #9ed4b6;
+  font-size: 12.5px;
+}
+
+.bm-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.bm-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 4px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 130ms var(--ease-out);
+}
+
+.bm-row:hover {
+  background: rgba(236, 234, 226, 0.03);
+}
+
+.bm-row:active {
+  background: rgba(236, 234, 226, 0.06);
+}
+
+.bm-row-left {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bm-row-title-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bm-row-name {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bm-row-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bm-row-spec-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.bm-spec-track {
+  position: relative;
+  width: 96px;
+  max-width: 44%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(236, 234, 226, 0.10);
+  flex-shrink: 0;
+}
+
+.bm-spec-safe {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: rgba(91, 168, 125, 0.42);
+}
+
+.bm-spec-dot {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid #131412;
+  background: #5ba87d;
+}
+
+.bm-spec-dot.is-low { background: #d4943a; }
+.bm-spec-dot.is-high { background: #cc584c; }
+
+.bm-row-ref {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.bm-row-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.bm-row-val-line {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+}
+
+.bm-row-val {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.bm-row.is-high .bm-row-val { color: #e2786d; }
+.bm-row.is-low .bm-row-val { color: #e4ac5a; }
+
+.bm-row-unit {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.bm-row-status-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bm-row-status {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.bm-row-status.is-ok { color: #7cc49b; }
+.bm-row-status.is-low { color: #e4ac5a; }
+.bm-row-status.is-high { color: #e2786d; }
+
+.bm-row-delta {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+/* 5. Arama, Filtre & Vücut Sistemleri Akordeonları */
+.health-filter-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+#tab-health .lab-search-input {
+  height: 36px;
+  border-radius: 9px;
+  background: var(--bg-surface);
+  font-size: 13px;
+}
+
+#tab-health .lab-mini-filter {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+#tab-health .lab-mini-filter.active {
+  background: #23251f;
+  border-color: rgba(212, 148, 58, 0.42);
+  color: var(--text);
+}
+
+.hl-systems-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.hl-sys-acc {
+  border-bottom: 1px solid var(--border);
+}
+
+.hl-sys-sum {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 2px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hl-sys-sum::-webkit-details-marker {
+  display: none;
+}
+
+.hl-sys-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hl-sys-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.hl-sys-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.hl-sys-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.hl-sys-pill {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.hl-sys-pill.is-ok { color: #7cc49b; }
+.hl-sys-pill.is-warn { color: #e4ac5a; }
+
+.hl-sys-chev {
+  position: relative;
+  width: 18px;
+  height: 18px;
+}
+
+.hl-sys-chev::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  border-right: 1.75px solid var(--text-muted);
+  border-bottom: 1.75px solid var(--text-muted);
+  transform: translate(-50%, -65%) rotate(45deg);
+  transition: transform 160ms var(--ease-out), border-color 160ms var(--ease-out);
+}
+
+.hl-sys-acc[open] .hl-sys-chev::before {
+  border-color: var(--accent);
+  transform: translate(-50%, -35%) rotate(-135deg);
+}
+
+.hl-sys-body {
+  padding-bottom: 10px;
+}
+
+/* 6. Biyobelirteç Derin İnceleme Çekmecesi (#lab-detail-sheet) */
+.lab-detail-sheet-card {
+  max-height: 88vh;
+  overflow-y: auto;
+}
+
+@media (min-width: 720px) {
+  #lab-detail-sheet {
+    align-items: center;
+    padding: 20px;
+  }
+  .lab-detail-sheet-card {
+    max-width: 560px;
+    border-radius: 20px;
+    margin: 0 auto;
+  }
+}
+
+.lab-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.lab-detail-cat-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 3px;
+}
+
+.lab-detail-cat {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.lab-detail-alias {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.lab-detail-name {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.lab-detail-hero-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.lab-detail-val-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.lab-detail-val {
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 0.92;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.lab-detail-unit {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.lab-detail-status-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.lab-detail-status {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.lab-detail-status.is-ok { color: #7cc49b; }
+.lab-detail-status.is-low { color: #e4ac5a; }
+.lab-detail-status.is-high { color: #e2786d; }
+
+.lab-detail-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.lab-detail-gauge-box {
+  margin-bottom: 14px;
+}
+
+.lab-detail-explain-box {
+  padding: 10px 12px;
+  border-left: 2px solid var(--accent);
+  background: rgba(236, 234, 226, 0.03);
+  border-radius: 0 8px 8px 0;
+  margin-bottom: 14px;
+}
+
+.lab-detail-explain-lbl {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+
+.lab-detail-explain-box p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.lab-detail-subhead {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.lab-detail-chart-wrap {
+  margin-bottom: 16px;
+}
+
+.lab-detail-canvas-box {
+  height: 170px;
+  position: relative;
+}
+
+.lab-detail-history {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.lab-detail-hist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+}
+
+.lab-detail-hist-row > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.lab-detail-hist-row > div:first-child span {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.lab-detail-hist-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+/* 7. İlaç & Takviye Akışı (#health-panel-meds) */
+.med-hero-band {
+  padding: 2px 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+#tab-health .med-week-strip {
+  margin: 10px 0 12px;
+  gap: 5px;
+}
+
+#tab-health .med-day {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 7px 2px;
+}
+
+#tab-health .med-day.selected {
+  border-color: var(--accent);
+  background: rgba(212, 148, 58, 0.12);
+}
+
+.med-selected-head {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.med-period-group {
+  margin-bottom: 10px;
+}
+
+.med-period-head {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin: 4px 0 6px;
+}
+
+.med-period-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#tab-health .med-row {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+#tab-health .med-row.late {
+  border-color: rgba(212, 148, 58, 0.36);
+}
+
+#tab-health .med-row.taken {
+  opacity: 0.62;
+  border-color: rgba(91, 168, 125, 0.35);
+}
+
+#tab-health .med-time.is-late {
+  color: #e4ac5a;
+  font-weight: 500;
+}
+
+#tab-health .med-manage-acc {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding: 6px 2px;
+}
+
+#tab-health .med-manage-sum {
+  padding: 10px 0;
+}
+
+#tab-health .med-manage-body {
+  padding: 6px 0 12px;
+}

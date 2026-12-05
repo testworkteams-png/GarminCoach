@@ -5,15 +5,55 @@
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5_1RDXV8unnW9ttkHEA_HQ_n8fJrt4I";
   const PARSE_URL = `${SUPABASE_URL}/functions/v1/parse-lab-report`;
 
-  const CAT_TABS = [
-    { key: "all", label: "Tümü" },
-    { key: "abnormal", label: "Sınır Dışı" },
-    { key: "multi", label: "Trend (2+)" },
-    { key: "vitamin", label: "Vitamin & Demir" },
-    { key: "lipid", label: "Kolesterol & Şeker" },
-    { key: "organ", label: "Organ & Tiroid" },
-    { key: "hemogram", label: "Kan Sayımı" },
+  const SYSTEM_GROUPS = [
+    { key: "vitamin", title: "Vitamin & Demir", sub: "Enerji, bağışıklık ve depolar" },
+    { key: "lipid", title: "Kalp, Kolesterol & Şeker", sub: "Damar ve metabolizma" },
+    { key: "organ", title: "Karaciğer, Böbrek & İltihap", sub: "Organ sağlığı" },
+    { key: "tiroid", title: "Tiroid & Hormon", sub: "Metabolik denge" },
+    { key: "hemogram", title: "Kan Sayımı", sub: "Oksijen ve savunma" },
+    { key: "other", title: "Diğer Testler", sub: "Ek laboratuvar ölçümleri" },
   ];
+
+  const BIOMARKER_GUIDE = {
+    "Vitamin D (25-OH)": { alias: "Kemik & bağışıklık", desc: "Kemik gücü, bağışıklık yanıtı, kas toparlanması ve uyku kalitesi için temel vitamin." },
+    "Vitamin B12": { alias: "Sinir & enerji", desc: "Sinir iletimi, kırmızı kan hücresi üretimi ve zihinsel zindelik için gereklidir." },
+    "Folat (B9)": { alias: "Hücre yenilenmesi", desc: "DNA sentezi, kan üretimi ve B12 ile birlikte homosistein dengesi için çalışır." },
+    Ferritin: { alias: "Demir deposu", desc: "Vücudun kullanılabilir demir rezervini gösterir; düşüklüğü dayanıklılık ve yorgunluğu doğrudan etkiler." },
+    Demir: { alias: "Dolaşımdaki demir", desc: "Oksijen taşınması ve enerji metabolizmasında rol alan anlık serum demir düzeyi." },
+    "Demir Bağlama (TDBK)": { alias: "Demir taşıma kapasitesi", desc: "Kandaki proteinlerin demir bağlama kapasitesini ölçer; demir eksikliğinde genellikle yükselir." },
+    Magnezyum: { alias: "Kas & sinir dengesi", desc: "Kas gevşemesi, kalp ritmi, enerji üretimi ve derin uyku toparlanmasında görev alır." },
+    Kalsiyum: { alias: "Kemik & kas kasılması", desc: "Kemik mineral yoğunluğu, kas kasılması ve sinir iletimi için temel elektrolit." },
+    "LDL Kolesterol": { alias: "Kötü kolesterol", desc: "Damar duvarında plak birikimi riskini yansıtan temel kardiyovasküler yük göstergesi." },
+    "HDL Kolesterol": { alias: "Koruyucu kolesterol", desc: "Fazla kolesterolü damarlardan karaciğere taşıyan koruyucu lipid fraksiyonu." },
+    "Total Kolesterol": { alias: "Toplam kolesterol", desc: "HDL, LDL ve diğer lipid bileşenlerinin toplam dolaşım düzeyi." },
+    Trigliserid: { alias: "Kan yağı / enerji", desc: "Öğünler ve karbonhidrat tüketimiyle ilişkili dolaşımdaki yağ; metabolik sağlığı yansıtır." },
+    "Glukoz (Açlık)": { alias: "Açlık kan şekeri", desc: "Açlık sonrası bazal kan şekeri; insülin duyarlılığı ve metabolik esneklik göstergesi." },
+    HbA1c: { alias: "3 aylık şeker ortalaması", desc: "Son 2–3 aylık ortalama kan şekeri seyrini yansıtan uzun vadeli glisemik gösterge." },
+    TSH: { alias: "Tiroid uyarıcı hormon", desc: "Metabolizma hızını, enerji düzeyini ve dinlenik nabzı düzenleyen tiroid kontrol hormonu." },
+    "Serbest T4": { alias: "Ana tiroid hormonu", desc: "Tiroid bezinin ürettiği ve dokularda aktif T3'e dönüşen temel metabolik hormon." },
+    "Serbest T3": { alias: "Aktif tiroid hormonu", desc: "Hücresel enerji ve ısı üretimini doğrudan yöneten aktif tiroid hormonu." },
+    ALT: { alias: "Karaciğer enzimi", desc: "Karaciğer hücre sağlığını ve yüklenmesini gösteren en hassas karaciğer göstergesi." },
+    AST: { alias: "Karaciğer & kas enzimi", desc: "Karaciğer yanında ağır antrenman sonrası kas hasarında da yükselebilen enzim." },
+    GGT: { alias: "Safra & karaciğer", desc: "Safra yolları ve karaciğer stresine duyarlı enzim göstergesi." },
+    ALP: { alias: "Safra & kemik enzimi", desc: "Karaciğer safra akışı ve kemik yapım hızı hakkında bilgi verir." },
+    "Bilirubin (Total)": { alias: "Safra pigmenti", desc: "Alyuvar yıkımı ve karaciğerin safra temizleme kapasitesini gösterir." },
+    Albümin: { alias: "Temel kan proteini", desc: "Karaciğer protein sentezi, beslenme durumu ve sıvı dengesi göstergesi." },
+    Kreatinin: { alias: "Böbrek süzme göstergesi", desc: "Böbreklerin atık temizleme hızını yansıtır; yüksek kas kütlesinde bir miktar yüksek olabilir." },
+    eGFR: { alias: "Böbrek süzme hızı", desc: "Böbreklerin dakikada kanı temizleme kapasitesini gösteren tahmini süzme oranı." },
+    Üre: { alias: "Protein & sıvı dengesi", desc: "Böbrek fonksiyonu, hidrasyon düzeyi ve protein metabolizması hakkında bilgi verir." },
+    "Ürik Asit": { alias: "Pürin metabolizması", desc: "Hücre yenilenmesi ve beslenme kaynaklı pürin yıkım ürünü; eklem ve böbrek sağlığıyla ilişkilidir." },
+    CRP: { alias: "İltihap göstergesi", desc: "Vücuttaki enfeksiyon, doku stresi veya sistemik inflamasyonu erken gösteren protein." },
+    Sodyum: { alias: "Sıvı & elektrolit", desc: "Vücut sıvı hacmi, tansiyon ve sinir-kas uyarılabilirliğini koruyan ana elektrolit." },
+    Potasyum: { alias: "Kalp & kas elektroliti", desc: "Kalp ritmi, kas kasılması ve hücresel sıvı dengesi için kritik mineral." },
+    "Hemoglobin (HGB)": { alias: "Oksijen taşıyıcı", desc: "Kırmızı kan hücrelerinde oksijen taşıyan protein; aerobik kapasiteyi doğrudan etkiler." },
+    "Hematokrit (HCT)": { alias: "Alyuvar yoğunluğu", desc: "Kan hacminin yüzde kaçının oksijen taşıyan kırmızı kan hücrelerinden oluştuğunu gösterir." },
+    "Lökosit (WBC)": { alias: "Beyaz kan hücresi", desc: "Bağışıklık sisteminin enfeksiyonlara ve strese karşı ilk savunma hücreleri." },
+    "Eritrosit (RBC)": { alias: "Kırmızı kan hücresi", desc: "Akciğerlerden kaslara ve dokulara oksijen taşıyan hücrelerin sayısı." },
+    "Trombosit (PLT)": { alias: "Pıhtılaşma hücresi", desc: "Damar onarımı ve kanın pıhtılaşmasından sorumlu kan pulcukları." },
+    MCV: { alias: "Alyuvar boyutu", desc: "Kırmızı kan hücrelerinin ortalama hacmi; B12/folat ve demir dengesi hakkında ipucu verir." },
+    RDW: { alias: "Alyuvar boyut dağılımı", desc: "Kırmızı kan hücreleri arasındaki boyut farkını ölçer; erken besin eksikliklerinde yükselir." },
+    "Kreatin Kinaz (CK)": { alias: "Kas yükü enzimi", desc: "Yoğun kuvvet veya dayanıklılık antrenmanı sonrası kas lifi onarım yükünü gösterir." },
+  };
 
   const PRIORITY_BONUS = {
     "Vitamin D (25-OH)": 35,
@@ -189,7 +229,10 @@
     reports: [],
     series: [],
     selectedReportId: "all",
-    slideIdx: 0,
+    healthSubTab: "labs",
+    aiExpanded: false,
+    detailTest: null,
+    detailChart: null,
     tableQuery: "",
     tableFilter: "all",
     overviewAi: null,
@@ -198,10 +241,8 @@
     aiRequestSeq: 0,
     aiError: null,
     aiAttemptedKeys: new Set(),
-    activeCat: "all",
     selectedTest: null,
     draft: null,
-    chart: null,
     parsing: false,
     pendingSharedFile: null,
     pendingSharedLabel: null,
@@ -368,111 +409,201 @@
     return token;
   }
 
-  // ---------- Carousel Engine (#hl-carousel-track) ----------
-  function syncHlCarouselHeight() {
-    const track = document.getElementById("hl-carousel-track");
-    if (!track) return;
-    const slides = track.querySelectorAll(".lab-carousel-slide");
-    if (!slides.length) return;
-    const idx = Math.max(0, Math.min(slides.length - 1, Number(st.slideIdx) || 0));
-    const card = slides[idx]?.querySelector(".card") || slides[idx];
-    if (!card) return;
-    const h = Math.round(card.offsetHeight);
-    if (h > 40) track.style.height = `${h + 2}px`;
+  // ---------- Sub-Tab & Modern Biomarker Helpers ----------
+  function switchHealthSubTab(tab) {
+    const clean = tab === "meds" ? "meds" : "labs";
+    st.healthSubTab = clean;
+    document.querySelectorAll("#health-sub-nav .health-sub-btn").forEach((btn) => {
+      const isAct = btn.getAttribute("data-health-sub") === clean;
+      btn.classList.toggle("active", isAct);
+      btn.setAttribute("aria-selected", isAct ? "true" : "false");
+    });
+    document.getElementById("health-panel-labs")?.classList.toggle("hidden", clean !== "labs");
+    document.getElementById("health-panel-meds")?.classList.toggle("hidden", clean !== "meds");
   }
 
-  function updateHlCarouselUi(idx) {
-    const track = document.getElementById("hl-carousel-track");
-    if (!track) return;
-    const slides = track.querySelectorAll(".lab-carousel-slide");
-    const total = slides.length;
-    if (!total) return;
+  function toggleLabAiExpand() {
+    st.aiExpanded = !st.aiExpanded;
+    const textEl = document.getElementById("lab-ai-text");
+    const btn = document.getElementById("btn-lab-ai-expand");
+    if (textEl) textEl.classList.toggle("is-clamped", !st.aiExpanded);
+    if (btn) btn.textContent = st.aiExpanded ? "Daralt" : "Devamını gör";
+  }
 
-    const clamped = Math.max(0, Math.min(total - 1, Number(idx) || 0));
-    st.slideIdx = clamped;
+  function getScopedItems() {
+    const isAll = st.selectedReportId === "all";
+    const rp = isAll ? null : st.reports.find((r) => r.id === st.selectedReportId);
+    if (isAll) {
+      return st.series.map((s) => ({
+        name: s.name,
+        category: s.category || "other",
+        pt: s.latest,
+        prev: s.prev,
+        delta: s.delta,
+        pointsCount: s.points.length,
+        isAbnormal: s.isAbnormal,
+        score: s.score,
+      }));
+    }
+    if (!rp) return [];
+    return (rp.results || []).map((r) => {
+      const sr = st.series.find((x) => x.name === r.test_name);
+      const older = (sr?.points || []).filter((p) => p.date < rp.report_date);
+      const prev = older.length ? older[older.length - 1] : null;
+      const delta = prev ? Number(r.value) - Number(prev.value) : null;
+      const fl = flagOf(r);
+      const isAbn = fl === "low" || fl === "high";
+      let score = PRIORITY_BONUS[r.test_name] || 10;
+      if (LOW_PRIORITY_HEMO.has(r.test_name)) score = 1;
+      if (isAbn) score += 100;
+      return {
+        name: r.test_name,
+        category: r.category || sr?.category || "other",
+        pt: {
+          ...r,
+          value: Number(r.value),
+          ref_low: r.ref_low != null ? Number(r.ref_low) : null,
+          ref_high: r.ref_high != null ? Number(r.ref_high) : null,
+          flag: fl,
+          date: rp.report_date,
+          lab_name: rp.lab_name || "",
+        },
+        prev,
+        delta,
+        pointsCount: sr ? sr.points.length : 1,
+        isAbnormal: isAbn,
+        score,
+      };
+    });
+  }
 
-    const counter = document.getElementById("hl-carousel-counter");
-    if (counter) counter.textContent = `${clamped + 1} / ${total}`;
+  function buildInlineSpectrumHtml(pt) {
+    const lo = pt.ref_low != null ? Number(pt.ref_low) : null;
+    const hi = pt.ref_high != null ? Number(pt.ref_high) : null;
+    if (lo == null && hi == null) return "";
+    const val = Number(pt.value);
+    const spanLo = lo != null ? lo : 0;
+    const spanHi = hi != null ? hi : Math.max(val * 1.4, spanLo + 10);
+    const span = Math.max(spanHi - spanLo, 1e-6);
+    const pad = span * 0.28;
+    const minPlot = spanLo - pad;
+    const maxPlot = spanHi + pad;
+    const pct = (v) => Math.min(96, Math.max(4, ((v - minPlot) / (maxPlot - minPlot)) * 100));
+    const safeLeft = lo != null ? pct(lo) : 4;
+    const safeRight = hi != null ? pct(hi) : 96;
+    const dotPct = pct(val);
+    const fl = pt.flag || "ok";
+    return `<div class="bm-spec-track" aria-hidden="true">
+      <span class="bm-spec-safe" style="left:${safeLeft.toFixed(1)}%; width:${Math.max(6, safeRight - safeLeft).toFixed(1)}%;"></span>
+      <span class="bm-spec-dot is-${fl}" style="left:${dotPct.toFixed(1)}%;"></span>
+    </div>`;
+  }
 
-    const nav = document.getElementById("hl-carousel-nav");
-    if (nav) {
-      nav.querySelectorAll(".lab-carousel-tab").forEach((btn, i) => btn.classList.toggle("active", i === clamped));
-      const activeTab = nav.querySelector(`.lab-carousel-tab[data-slide="${clamped}"]`);
-      if (activeTab) {
-        const targetLeft = Math.max(0, activeTab.offsetLeft - (nav.clientWidth - activeTab.offsetWidth) / 2);
-        nav.scrollTo({ left: targetLeft, behavior: "smooth" });
+  function renderBiomarkerRowHtml(item) {
+    const pt = item.pt;
+    const fl = pt.flag || "none";
+    const guide = BIOMARKER_GUIDE[item.name];
+    const alias = guide?.alias || "";
+    const statusLabel = fl === "high" ? "Yüksek" : fl === "low" ? "Düşük" : fl === "ok" ? "Normal" : "Ölçüldü";
+    const specHtml = buildInlineSpectrumHtml(pt);
+    const deltaStr = item.delta != null && Math.abs(item.delta) > 1e-6 ? fmtDelta(item.delta, "") : "";
+    const metaParts = [];
+    if (alias) metaParts.push(alias);
+    if (item.pointsCount >= 2) metaParts.push(`${item.pointsCount} ölçüm`);
+    metaParts.push(fmtShortDate(pt.date));
+    const refStr = refText(pt);
+
+    return `<button type="button" class="bm-row is-${fl}" onclick="openLabDetailSheet('${escJsAttr(item.name)}')">
+      <div class="bm-row-left">
+        <div class="bm-row-title-line">
+          <span class="bm-row-name">${esc(item.name)}</span>
+        </div>
+        <div class="bm-row-meta">${esc(metaParts.join(" · "))}</div>
+        ${specHtml ? `<div class="bm-row-spec-wrap">${specHtml}<span class="bm-row-ref mono">Ref ${esc(refStr)}</span></div>` : ""}
+      </div>
+      <div class="bm-row-right">
+        <div class="bm-row-val-line">
+          <strong class="bm-row-val mono">${pt.value}</strong>
+          ${pt.unit ? `<span class="bm-row-unit">${esc(pt.unit)}</span>` : ""}
+        </div>
+        <div class="bm-row-status-line">
+          <span class="bm-row-status is-${fl}">${statusLabel}</span>
+          ${deltaStr ? `<span class="bm-row-delta mono">${esc(deltaStr)}</span>` : ""}
+        </div>
+      </div>
+    </button>`;
+  }
+
+  // ---------- Render: Triage Hero & Report Switcher ----------
+  function renderTriageHero() {
+    const inRangeEl = document.getElementById("lab-hero-inrange");
+    const totalEl = document.getElementById("lab-hero-total");
+    const abnEl = document.getElementById("lab-hero-abn");
+    const repEl = document.getElementById("lab-hero-reports");
+    const barEl = document.getElementById("lab-hero-bar");
+    const badge = document.getElementById("lab-badge");
+    const segBadge = document.getElementById("health-seg-lab-badge");
+
+    if (!st.auth?.authenticated || !st.reports.length) {
+      if (inRangeEl) inRangeEl.textContent = "--";
+      if (totalEl) totalEl.textContent = "/ -- normal";
+      if (abnEl) abnEl.textContent = "--";
+      if (repEl) repEl.textContent = st.auth?.authenticated ? "0" : "--";
+      if (barEl) barEl.innerHTML = `<span class="hbar-ok" style="width:0%"></span>`;
+      if (badge) {
+        badge.className = "health-status-inline";
+        badge.textContent = st.auth?.authenticated ? "Rapor bekleniyor" : "--";
       }
+      if (segBadge) {
+        segBadge.textContent = "--";
+        segBadge.className = "health-seg-badge mono";
+      }
+      return;
     }
 
-    document.querySelectorAll("#hl-carousel-dots .lab-carousel-dot").forEach((dot, i) => dot.classList.toggle("active", i === clamped));
-    syncHlCarouselHeight();
-  }
+    const items = getScopedItems();
+    const total = items.length;
+    const lowCount = items.filter((i) => i.pt.flag === "low").length;
+    const highCount = items.filter((i) => i.pt.flag === "high").length;
+    const abnCount = lowCount + highCount;
+    const okCount = Math.max(0, total - abnCount);
 
-  function goToHlSlide(idx) {
-    const track = document.getElementById("hl-carousel-track");
-    if (!track) return;
-    const slides = track.querySelectorAll(".lab-carousel-slide");
-    if (!slides.length) return;
-    const clamped = Math.max(0, Math.min(slides.length - 1, Number(idx) || 0));
-    const left = Math.max(0, slides[clamped].offsetLeft - slides[0].offsetLeft);
-    track.scrollTo({ left, behavior: "smooth" });
-    updateHlCarouselUi(clamped);
-    if (clamped === 1 && st.chart) {
-      try { st.chart.resize(); } catch (_) {}
+    if (inRangeEl) inRangeEl.textContent = String(okCount);
+    if (totalEl) totalEl.textContent = `/ ${total} normal`;
+    if (abnEl) abnEl.textContent = String(abnCount);
+    if (repEl) repEl.textContent = String(st.reports.length);
+
+    if (barEl && total > 0) {
+      const okPct = (okCount / total) * 100;
+      const lowPct = (lowCount / total) * 100;
+      const highPct = (highCount / total) * 100;
+      barEl.innerHTML = `<span class="hbar-ok" style="width:${okPct.toFixed(1)}%"></span><span class="hbar-low" style="width:${lowPct.toFixed(1)}%"></span><span class="hbar-high" style="width:${highPct.toFixed(1)}%"></span>`;
+    }
+
+    if (badge) {
+      const dotColor = abnCount ? "#d4943a" : "#5ba87d";
+      const txt = abnCount ? `${abnCount} değer dikkat` : "Tümü normal";
+      badge.innerHTML = `<span class="readiness-dot" style="background:${dotColor};"></span><span>${txt}</span>`;
+    }
+
+    if (segBadge) {
+      segBadge.textContent = abnCount ? `${abnCount} dikkat` : `${okCount}/${total}`;
+      segBadge.className = `health-seg-badge mono ${abnCount ? "is-warn" : "is-ok"}`;
     }
   }
 
-  function moveHlCarousel(delta) {
-    const track = document.getElementById("hl-carousel-track");
-    if (!track) return;
-    const total = track.querySelectorAll(".lab-carousel-slide").length;
-    if (!total) return;
-    goToHlSlide(((st.slideIdx || 0) + Number(delta || 0) + total) % total);
-  }
-
-  function initHlCarousel() {
-    const track = document.getElementById("hl-carousel-track");
-    if (!track || track.dataset.bound === "1") return;
-    track.dataset.bound = "1";
-
-    let rafId = 0;
-    track.addEventListener("scroll", () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => {
-        const slides = track.querySelectorAll(".lab-carousel-slide");
-        if (!slides.length) return;
-        const base = slides[0].offsetLeft;
-        const cur = track.scrollLeft;
-        let best = 0;
-        let bestDist = Infinity;
-        for (let i = 0; i < slides.length; i++) {
-          const d = Math.abs(slides[i].offsetLeft - base - cur);
-          if (d < bestDist) { bestDist = d; best = i; }
-        }
-        if (best !== st.slideIdx) updateHlCarouselUi(best);
-      });
-    }, { passive: true });
-
-    if (typeof ResizeObserver !== "undefined") {
-      const ro = new ResizeObserver(() => syncHlCarouselHeight());
-      track.querySelectorAll(".lab-carousel-slide > .card").forEach((c) => ro.observe(c));
-    }
-    window.addEventListener("resize", syncHlCarouselHeight);
-    updateHlCarouselUi(0);
-  }
-
-  // ---------- Render: Report Switcher ----------
   function renderReportSwitcher() {
     const sw = document.getElementById("lab-report-switcher");
-    const sec = document.getElementById("hl-carousel-section");
+    const delBtn = document.getElementById("btn-delete-selected-report");
 
     if (st.selectedReportId !== "all" && !st.reports.some((r) => r.id === st.selectedReportId)) {
       st.selectedReportId = "all";
     }
 
-    if (sec) sec.classList.toggle("hidden", !st.reports.length);
-    if (!sw) return;
+    const isSingle = st.selectedReportId !== "all" && st.reports.some((r) => r.id === st.selectedReportId);
+    if (delBtn) delBtn.classList.toggle("hidden", !isSingle);
 
+    if (!sw) return;
     if (!st.auth?.authenticated) {
       sw.innerHTML = `<div class="auth-hint-box" style="width:100%;">Giriş yaptıktan sonra tahlillerini ekleyebilirsin.</div>`;
       return;
@@ -482,25 +613,33 @@
       return;
     }
 
-    const allPill = `<button type="button" class="lab-rep-pill ${st.selectedReportId === "all" ? "active" : ""}" onclick="selectLabReport('all')">✨ Tümü · ${st.reports.length} rapor</button>`;
+    const allPill = `<button type="button" class="lab-rep-pill ${st.selectedReportId === "all" ? "active" : ""}" onclick="selectLabReport('all')">Tümü · ${st.reports.length}</button>`;
     const repPills = st.reports
       .map((rp) => {
         const abn = rp.results.filter((r) => ["low", "high"].includes(flagOf(r))).length;
         const act = st.selectedReportId === rp.id ? "active" : "";
-        const warnCls = abn ? "has-warn" : "";
         const labTxt = shortLab(rp.lab_name);
-        return `<button type="button" class="lab-rep-pill ${warnCls} ${act}" onclick="selectLabReport('${esc(rp.id)}')">${fmtShortDate(rp.report_date)}${labTxt ? " · " + esc(labTxt) : ""} · ${abn ? "⚠️" + abn : "✓"}</button>`;
+        const dotHtml = abn ? `<span class="rep-dot is-warn" title="${abn} sınır dışı"></span>` : `<span class="rep-dot is-ok"></span>`;
+        return `<button type="button" class="lab-rep-pill ${act}" onclick="selectLabReport('${esc(rp.id)}')">${dotHtml}<span>${fmtShortDate(rp.report_date)}${labTxt ? " · " + esc(labTxt) : ""}</span></button>`;
       })
       .join("");
     sw.innerHTML = allPill + repPills;
   }
 
-  // ---------- Render: AI Comment & Slide 0 Summary ----------
+  // ---------- Render: Editorial AI Summary ----------
   function renderAiBox() {
+    const box = document.getElementById("lab-ai-box");
     const scopeEl = document.getElementById("lab-ai-scope");
     const textEl = document.getElementById("lab-ai-text");
     const btnEl = document.getElementById("btn-lab-ai-refresh");
-    if (!textEl) return;
+    const expBtn = document.getElementById("btn-lab-ai-expand");
+    if (!textEl || !box) return;
+
+    if (!st.auth?.authenticated || !st.reports.length) {
+      box.classList.add("hidden");
+      return;
+    }
+    box.classList.remove("hidden");
 
     const isAll = st.selectedReportId === "all";
     const rp = isAll ? null : st.reports.find((r) => r.id === st.selectedReportId);
@@ -508,25 +647,23 @@
     if (scopeEl) scopeEl.textContent = isAll ? "Birleşik" : `${fmtDate(rp?.report_date)}`;
     if (btnEl) btnEl.disabled = st.aiLoading && st.aiLoadingTarget === scopeKey;
 
-    if (!st.reports.length) {
-      textEl.textContent = "Yorum için önce en az bir tahlil ekle.";
-      return;
+    const cachedText = isAll ? st.overviewAi?.summary : rp?.ai_summary;
+    let displayStr = "Yorum hazırlanıyor...";
+    if (cachedText && !(st.aiLoading && st.aiLoadingTarget === scopeKey)) {
+      displayStr = cachedText;
+    } else if (st.aiLoading && st.aiLoadingTarget === scopeKey) {
+      displayStr = "Tahliller yorumlanıyor (yaklaşık 2–3 sn)...";
+    } else if (st.aiError) {
+      displayStr = `${st.aiError} (Yenile ikonuyla tekrar deneyebilirsin)`;
     }
 
-    const cachedText = isAll ? st.overviewAi?.summary : rp?.ai_summary;
-    if (cachedText && !(st.aiLoading && st.aiLoadingTarget === scopeKey)) {
-      textEl.textContent = cachedText;
-      return;
+    textEl.textContent = displayStr;
+    const needsExpand = displayStr.length > 170;
+    textEl.classList.toggle("is-clamped", needsExpand && !st.aiExpanded);
+    if (expBtn) {
+      expBtn.classList.toggle("hidden", !needsExpand);
+      expBtn.textContent = st.aiExpanded ? "Daralt" : "Devamını gör";
     }
-    if (st.aiLoading && st.aiLoadingTarget === scopeKey) {
-      textEl.textContent = "Tahliller yorumlanıyor (yaklaşık 2–3 sn)...";
-      return;
-    }
-    if (st.aiError) {
-      textEl.textContent = `${st.aiError} (Sağ üstten yenile ile tekrar deneyebilirsin)`;
-      return;
-    }
-    textEl.textContent = "Yorum hazırlanıyor...";
   }
 
   async function ensureAiSummary(force) {
@@ -544,7 +681,6 @@
     st.aiLoadingTarget = scopeKey;
     st.aiError = null;
     renderAiBox();
-    syncHlCarouselHeight();
 
     try {
       const token = await getToken();
@@ -561,7 +697,7 @@
       } else if (rp) {
         rp.ai_summary = json.summary;
       }
-      if (force) toast("✨ Tahlil AI yorumu güncellendi.");
+      if (force) toast("Klinik özet güncellendi.");
     } catch (err) {
       if (st.aiRequestSeq === reqSeq) st.aiError = err?.message || "AI yorumu alınamadı";
     } finally {
@@ -570,327 +706,270 @@
         st.aiLoadingTarget = null;
       }
       renderAiBox();
-      requestAnimationFrame(syncHlCarouselHeight);
     }
   }
 
-  function renderSummary() {
+  // ---------- Render: Section A (Attention) & Section B (Systems) ----------
+  function renderAttentionSection() {
+    const sec = document.getElementById("lab-attention-section");
     const el = document.getElementById("lab-summary");
-    const badge = document.getElementById("lab-badge");
-    if (!el) return;
+    const countEl = document.getElementById("lab-attention-count");
+    if (!sec || !el) return;
+
     if (!st.auth?.authenticated || !st.reports.length) {
-      if (badge) { badge.className = "badge badge-info"; badge.textContent = st.auth?.authenticated ? "Boş" : "--"; }
+      sec.classList.add("hidden");
       el.innerHTML = "";
       return;
     }
 
-    const isAll = st.selectedReportId === "all";
-    const rp = isAll ? null : st.reports.find((r) => r.id === st.selectedReportId);
+    sec.classList.remove("hidden");
+    const items = getScopedItems();
+    const abnormal = items.filter((i) => i.isAbnormal);
+    abnormal.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, "tr"));
 
-    let abnormalCards = [];
-    let metaText = "";
+    if (countEl) countEl.textContent = abnormal.length ? `${abnormal.length} değer` : "Temiz";
 
-    if (isAll) {
-      const multiCount = st.series.filter((s) => s.points.length >= 2).length;
-      abnormalCards = st.series
-        .filter((s) => s.isAbnormal)
-        .map((s) => ({
-          name: s.name,
-          pt: s.latest,
-          prev: s.prev,
-          delta: s.delta,
-        }));
-      metaText = `<strong>${st.series.length}</strong> standart test · <strong>${multiCount}</strong> çoklu tarih trendi`;
-    } else if (rp) {
-      abnormalCards = rp.results
-        .filter((r) => ["low", "high"].includes(flagOf(r)))
-        .map((r) => {
-          const sr = st.series.find((x) => x.name === r.test_name);
-          const older = (sr?.points || []).filter((p) => p.date < rp.report_date);
-          const prev = older.length ? older[older.length - 1] : null;
-          const delta = prev ? Number(r.value) - Number(prev.value) : null;
-          return {
-            name: r.test_name,
-            pt: { ...r, value: Number(r.value), flag: flagOf(r), date: rp.report_date },
-            prev,
-            delta,
-          };
+    if (!abnormal.length) {
+      el.innerHTML = `<div class="health-all-ok-strip">Tüm değerler referans aralığında.</div>`;
+      return;
+    }
+
+    el.innerHTML = `<div class="bm-list">${abnormal.map(renderBiomarkerRowHtml).join("")}</div>`;
+  }
+
+  function renderSystemsSection() {
+    const sec = document.getElementById("lab-systems-section");
+    const listEl = document.getElementById("lab-systems-list");
+    if (!sec || !listEl) return;
+
+    if (!st.auth?.authenticated || !st.reports.length) {
+      sec.classList.add("hidden");
+      listEl.innerHTML = "";
+      return;
+    }
+
+    sec.classList.remove("hidden");
+    const allItems = getScopedItems();
+    const q = st.tableQuery.trim().toLocaleLowerCase("tr-TR");
+    const filter = st.tableFilter || "all";
+
+    if (q || filter !== "all") {
+      let filtered = allItems;
+      if (filter === "abnormal") filtered = filtered.filter((i) => i.isAbnormal);
+      else if (filter === "multi") filtered = filtered.filter((i) => i.pointsCount >= 2);
+      if (q) {
+        filtered = filtered.filter((i) => {
+          const alias = BIOMARKER_GUIDE[i.name]?.alias || "";
+          return i.name.toLocaleLowerCase("tr-TR").includes(q) || alias.toLocaleLowerCase("tr-TR").includes(q);
         });
-      metaText = `<strong>${fmtDate(rp.report_date)}</strong> · ${esc(shortLab(rp.lab_name) || "Rapor")} · ${rp.results.length} değer`;
-    }
-
-    if (badge) {
-      badge.className = `badge mono ${abnormalCards.length ? "badge-warn" : "badge-ok"}`;
-      badge.textContent = abnormalCards.length ? `${abnormalCards.length} sınır dışı` : "Tümü normal";
-    }
-
-    const headHtml = `<div class="lab-latest-head">${metaText}</div>`;
-    if (!abnormalCards.length) {
-      el.innerHTML = headHtml + `<div class="auth-hint-box">✓ ${isAll ? "Tüm testlerin en güncel ölçümleri referans aralığında." : `${fmtDate(rp.report_date)} tarihli rapordaki tüm değerler (${rp.results.length} test) referans aralığında.`}</div>`;
+      }
+      filtered.sort((a, b) => (a.isAbnormal === b.isAbnormal ? b.score - a.score : a.isAbnormal ? -1 : 1) || a.name.localeCompare(b.name, "tr"));
+      if (!filtered.length) {
+        listEl.innerHTML = `<p class="card-sub" style="padding:12px 0;">Eşleşen test bulunamadı.</p>`;
+        return;
+      }
+      listEl.innerHTML = `<div class="bm-list">${filtered.map(renderBiomarkerRowHtml).join("")}</div>`;
       return;
     }
 
-    const cardsHtml = abnormalCards
-      .map((item) => {
-        const pt = item.pt;
-        const active = st.selectedTest === item.name ? "active" : "";
-        const arrow = pt.flag === "high" ? "▲ Yüksek" : "▼ Düşük";
-        const deltaTxt = item.prev ? `Önceki: ${item.prev.value} · ${fmtDelta(item.delta, "")}` : `Ref: ${refText(pt)}`;
-        return `
-        <button type="button" class="lab-focus-card ${pt.flag} ${active}" onclick="selectLabBiomarker('${escJsAttr(item.name)}', true)">
-          <div class="lab-focus-top">
-            <span class="lab-focus-name">${esc(item.name)}</span>
-            <span class="lab-focus-flag">${arrow}</span>
+    const byGroup = new Map();
+    SYSTEM_GROUPS.forEach((g) => byGroup.set(g.key, []));
+    allItems.forEach((item) => {
+      const k = byGroup.has(item.category) ? item.category : "other";
+      byGroup.get(k).push(item);
+    });
+
+    const sectionsHtml = SYSTEM_GROUPS.map((g) => {
+      const items = byGroup.get(g.key) || [];
+      if (!items.length) return "";
+      items.sort((a, b) => (a.isAbnormal === b.isAbnormal ? b.score - a.score : a.isAbnormal ? -1 : 1) || a.name.localeCompare(b.name, "tr"));
+      const abn = items.filter((i) => i.isAbnormal).length;
+      const ok = items.length - abn;
+      const statusBadge = abn
+        ? `<span class="hl-sys-pill is-warn mono">${abn} dikkat</span>`
+        : `<span class="hl-sys-pill is-ok mono">${ok}/${items.length}</span>`;
+      return `<details class="hl-sys-acc" data-sys="${g.key}">
+        <summary class="hl-sys-sum">
+          <div class="hl-sys-head-left">
+            <span class="hl-sys-title">${esc(g.title)}</span>
+            <span class="hl-sys-sub">${esc(g.sub)}</span>
           </div>
-          <div class="lab-focus-val mono">${pt.value} <small>${esc(pt.unit || "")}</small></div>
-          <div class="lab-focus-sub">${esc(deltaTxt)} · ${fmtDate(pt.date)}</div>
-        </button>`;
-      })
-      .join("");
+          <div class="hl-sys-head-right">
+            ${statusBadge}
+            <span class="hl-sys-chev" aria-hidden="true"></span>
+          </div>
+        </summary>
+        <div class="hl-sys-body">
+          <div class="bm-list">${items.map(renderBiomarkerRowHtml).join("")}</div>
+        </div>
+      </details>`;
+    }).join("");
 
-    el.innerHTML = headHtml + `<div class="lab-focus-grid">${cardsHtml}</div>`;
+    listEl.innerHTML = sectionsHtml;
   }
 
-  // ---------- Render: Slide 1 Trend & Charts ----------
-  function filteredSeries() {
-    if (st.activeCat === "abnormal") return st.series.filter((s) => s.isAbnormal);
-    if (st.activeCat === "multi") return st.series.filter((s) => s.points.length >= 2);
-    if (st.activeCat === "organ") return st.series.filter((s) => s.category === "organ" || s.category === "tiroid");
-    if (st.activeCat === "all") return st.series;
-    return st.series.filter((s) => s.category === st.activeCat);
+  // ---------- Deep Dive Biomarker Sheet (#lab-detail-sheet) ----------
+  function closeLabDetailSheet() {
+    document.getElementById("lab-detail-sheet")?.classList.remove("open");
+    st.detailTest = null;
+    if (st.detailChart) {
+      try { st.detailChart.destroy(); } catch (_) {}
+      st.detailChart = null;
+    }
   }
 
-  function renderTrend() {
-    const strip = document.getElementById("lab-cat-strip");
-    const pills = document.getElementById("lab-param-pills");
-    const sel = document.getElementById("lab-test-select");
-    if (!sel) return;
+  function openLabDetailSheet(name) {
+    const s = st.series.find((x) => x.name === name);
+    const sheet = document.getElementById("lab-detail-sheet");
+    if (!s || !sheet) return;
 
-    if (!st.series.length) {
-      if (st.chart) { st.chart.destroy(); st.chart = null; }
-      return;
+    st.detailTest = name;
+    st.selectedTest = name;
+    const pt = s.latest;
+    const fl = pt.flag || "none";
+    const guide = BIOMARKER_GUIDE[name];
+    const sysObj = SYSTEM_GROUPS.find((g) => g.key === s.category) || SYSTEM_GROUPS[SYSTEM_GROUPS.length - 1];
+
+    const catEl = document.getElementById("lab-detail-cat");
+    const aliasEl = document.getElementById("lab-detail-alias");
+    const nameEl = document.getElementById("lab-detail-name");
+    const valEl = document.getElementById("lab-detail-val");
+    const unitEl = document.getElementById("lab-detail-unit");
+    const statusEl = document.getElementById("lab-detail-status");
+    const metaEl = document.getElementById("lab-detail-meta");
+    const gaugeEl = document.getElementById("lab-detail-gauge");
+    const explainEl = document.getElementById("lab-detail-explain-text");
+    const chartWrap = document.getElementById("lab-detail-chart-wrap");
+    const histEl = document.getElementById("lab-detail-history");
+
+    if (catEl) catEl.textContent = sysObj.title;
+    if (aliasEl) {
+      aliasEl.textContent = guide?.alias ? `· ${guide.alias}` : "";
+    }
+    if (nameEl) nameEl.textContent = s.name;
+    if (valEl) valEl.textContent = String(pt.value);
+    if (unitEl) unitEl.textContent = pt.unit || "";
+    if (statusEl) {
+      statusEl.className = `lab-detail-status is-${fl}`;
+      statusEl.textContent = fl === "high" ? "Üst sınırın üzerinde" : fl === "low" ? "Alt sınırın altında" : fl === "ok" ? "Referans aralığında" : "Ölçüm kaydedildi";
+    }
+    if (metaEl) {
+      const labTxt = shortLab(pt.lab_name);
+      metaEl.textContent = `${fmtDate(pt.date)}${labTxt ? " · " + labTxt : ""}`;
     }
 
-    if (strip) {
-      strip.innerHTML = CAT_TABS
-        .map((c) => `<button type="button" class="lab-cat-chip ${st.activeCat === c.key ? "active" : ""}" onclick="setLabCategory('${c.key}')">${c.label}</button>`)
-        .join("");
+    if (gaugeEl) {
+      const lo = pt.ref_low;
+      const hi = pt.ref_high;
+      if (lo == null && hi == null) {
+        gaugeEl.innerHTML = `<div class="card-sub">Bu test için sayısal referans aralığı belirtilmemiş.</div>`;
+      } else {
+        const spanLo = lo != null ? lo : 0;
+        const spanHi = hi != null ? hi : Math.max(pt.value * 1.4, spanLo + 10);
+        const span = Math.max(spanHi - spanLo, 1e-6);
+        const pad = span * 0.25;
+        const minPlot = spanLo - pad;
+        const maxPlot = spanHi + pad;
+        const pctOf = (v) => Math.min(97, Math.max(3, ((v - minPlot) / (maxPlot - minPlot)) * 100));
+        const okLeft = lo != null ? pctOf(lo) : 3;
+        const okRight = hi != null ? pctOf(hi) : 97;
+        const pinPct = pctOf(pt.value);
+        gaugeEl.innerHTML = `
+          <div class="lab-gauge-track">
+            <div class="lab-gauge-safe" style="left:${okLeft.toFixed(1)}%; width:${Math.max(4, okRight - okLeft).toFixed(1)}%;"></div>
+            <div class="lab-gauge-pin ${fl}" style="left:${pinPct.toFixed(1)}%;"></div>
+          </div>
+          <div class="lab-gauge-bounds mono">
+            <span>${lo != null ? "Alt: " + lo : ""}</span>
+            <span>Ref: ${esc(refText(pt))} ${esc(pt.unit)}</span>
+            <span>${hi != null ? "Üst: " + hi : ""}</span>
+          </div>`;
+      }
     }
 
-    let list = filteredSeries();
-    if (!list.length) list = st.series;
-    if (!st.selectedTest || !list.some((s) => s.name === st.selectedTest)) {
-      st.selectedTest = list[0].name;
+    if (explainEl) {
+      explainEl.textContent = guide?.desc || "Laboratuvar panelinde takip edilen biyobelirteç. Trend değişimini geçmiş ölçümlerle kıyaslayarak değerlendirebilirsin.";
     }
 
-    if (pills) {
-      pills.innerHTML = list
-        .slice(0, 12)
-        .map((s) => {
-          const act = s.name === st.selectedTest ? "active" : "";
-          const fl = s.isAbnormal ? ` ${s.latest.flag}` : "";
-          const cnt = s.points.length >= 2 ? ` <em>(${s.points.length})</em>` : "";
-          return `<button type="button" class="lab-param-pill ${act}${fl}" onclick="selectLabBiomarker('${escJsAttr(s.name)}')">${esc(s.name)}${cnt}</button>`;
+    if (st.detailChart) {
+      try { st.detailChart.destroy(); } catch (_) {}
+      st.detailChart = null;
+    }
+
+    if (chartWrap) {
+      if (s.points.length >= 2 && window.Chart) {
+        chartWrap.classList.remove("hidden");
+        const canvas = document.getElementById("lab-detail-chart");
+        if (canvas) {
+          const pts = s.points;
+          const tickColor = "#9e9c93";
+          const gridColor = "rgba(236, 234, 226, 0.08)";
+          const datasets = [
+            {
+              label: `${s.name}${pt.unit ? " (" + pt.unit + ")" : ""}`,
+              data: pts.map((p) => p.value),
+              borderColor: "#5ba87d",
+              backgroundColor: "rgba(91, 168, 125, 0.14)",
+              pointBackgroundColor: pts.map((p) => (p.flag === "high" ? "#cc584c" : p.flag === "low" ? "#d4943a" : "#5ba87d")),
+              tension: 0.25,
+              pointRadius: 5,
+              fill: true,
+            },
+          ];
+          if (pt.ref_high != null) {
+            datasets.push({ label: "Üst sınır", data: pts.map(() => pt.ref_high), borderColor: "rgba(204, 88, 76, 0.65)", borderDash: [5, 4], pointRadius: 0, fill: false });
+          }
+          if (pt.ref_low != null) {
+            datasets.push({ label: "Alt sınır", data: pts.map(() => pt.ref_low), borderColor: "rgba(212, 148, 58, 0.65)", borderDash: [5, 4], pointRadius: 0, fill: false });
+          }
+          st.detailChart = new window.Chart(canvas.getContext("2d"), {
+            type: "line",
+            data: { labels: pts.map((p) => fmtDate(p.date)), datasets },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { labels: { color: tickColor, boxWidth: 10, font: { size: 11 } } } },
+              scales: {
+                x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { color: gridColor } },
+                y: { ticks: { color: tickColor, font: { size: 10 } }, grid: { color: gridColor } },
+              },
+            },
+          });
+        }
+      } else {
+        chartWrap.classList.add("hidden");
+      }
+    }
+
+    if (histEl) {
+      const descPts = [...s.points].reverse();
+      histEl.innerHTML = descPts
+        .map((p) => {
+          const pf = p.flag || "none";
+          const stTxt = pf === "high" ? "Yüksek" : pf === "low" ? "Düşük" : pf === "ok" ? "Normal" : "—";
+          return `<div class="lab-detail-hist-row">
+            <div>
+              <strong class="mono">${fmtDate(p.date)}</strong>
+              <span>${esc(shortLab(p.lab_name) || "Laboratuvar")}</span>
+            </div>
+            <div class="lab-detail-hist-right">
+              <strong class="mono">${p.value} ${esc(p.unit || "")}</strong>
+              <span class="bm-row-status is-${pf}">${stTxt}</span>
+            </div>
+          </div>`;
         })
         .join("");
     }
 
-    sel.innerHTML = list
-      .map((s) => `<option value="${esc(s.name)}">${esc(s.name)} (${s.latest.value} ${esc(s.latest.unit)}${s.points.length > 1 ? " · " + s.points.length + " ölçüm" : ""})</option>`)
-      .join("");
-    sel.value = st.selectedTest;
-
-    drawSelectedBiomarker();
-  }
-
-  function renderSingleGauge(s) {
-    const gauge = document.getElementById("lab-single-gauge");
-    if (!gauge) return;
-    const pt = s.latest;
-    const lo = pt.ref_low, hi = pt.ref_high;
-    if (lo == null && hi == null) {
-      gauge.innerHTML = `<div class="lab-gauge-card">
-        <div class="lab-gauge-row"><strong>${esc(s.name)}</strong><span class="mono">${pt.value} ${esc(pt.unit)}</span></div>
-        <div class="card-sub">${fmtDate(pt.date)} · ${esc(shortLab(pt.lab_name))} · Referans aralığı belirtilmemiş</div>
-      </div>`;
-      gauge.classList.remove("hidden");
-      return;
-    }
-
-    const spanLo = lo != null ? lo : 0;
-    const spanHi = hi != null ? hi : Math.max(pt.value * 1.4, spanLo + 10);
-    const span = Math.max(spanHi - spanLo, 1e-6);
-    const pad = span * 0.25;
-    const minPlot = spanLo - pad;
-    const maxPlot = spanHi + pad;
-    const pctOf = (v) => Math.min(97, Math.max(3, ((v - minPlot) / (maxPlot - minPlot)) * 100));
-
-    const okLeft = lo != null ? pctOf(lo) : 3;
-    const okRight = hi != null ? pctOf(hi) : 97;
-    const pinPct = pctOf(pt.value);
-    const statusCls = pt.flag === "high" ? "high" : pt.flag === "low" ? "low" : "ok";
-    const statusTxt = pt.flag === "high" ? "Üst sınırın üzerinde" : pt.flag === "low" ? "Alt sınırın altında" : "Referans aralığında";
-
-    gauge.innerHTML = `
-      <div class="lab-gauge-card">
-        <div class="lab-gauge-row">
-          <div>
-            <strong>${esc(s.name)}</strong>
-            <span class="lab-gauge-status ${statusCls}">${statusTxt}</span>
-          </div>
-          <div class="mono" style="font-size:16px; font-weight:800;">${pt.value} <small style="font-weight:500;">${esc(pt.unit)}</small></div>
-        </div>
-        <div class="lab-gauge-track">
-          <div class="lab-gauge-safe" style="left:${okLeft.toFixed(1)}%; width:${Math.max(4, okRight - okLeft).toFixed(1)}%;"></div>
-          <div class="lab-gauge-pin ${statusCls}" style="left:${pinPct.toFixed(1)}%;"></div>
-        </div>
-        <div class="lab-gauge-bounds mono">
-          <span>${lo != null ? "Alt: " + lo : ""}</span>
-          <span>Ref: ${esc(refText(pt))} ${esc(pt.unit)}</span>
-          <span>${hi != null ? "Üst: " + hi : ""}</span>
-        </div>
-        <div class="card-sub" style="margin-top:6px;">Tek ölçüm: ${fmtDate(pt.date)} · ${esc(shortLab(pt.lab_name))}</div>
-      </div>`;
-    gauge.classList.remove("hidden");
-  }
-
-  function drawSelectedBiomarker() {
-    const s = st.series.find((x) => x.name === st.selectedTest);
-    const chartBox = document.getElementById("lab-chart-box");
-    const gauge = document.getElementById("lab-single-gauge");
-    const info = document.getElementById("lab-trend-info");
-    const canvas = document.getElementById("lab-trend-chart");
-    if (!s) return;
-
-    if (s.points.length < 2) {
-      if (st.chart) { st.chart.destroy(); st.chart = null; }
-      if (chartBox) chartBox.classList.add("hidden");
-      renderSingleGauge(s);
-      if (info) info.textContent = `1 ölçüm · Ref: ${refText(s.latest)}`;
-      return;
-    }
-
-    if (gauge) gauge.classList.add("hidden");
-    if (chartBox) chartBox.classList.remove("hidden");
-    if (!canvas || !window.Chart) return;
-
-    const pts = s.points;
-    const last = s.latest;
-    const isSunny = document.documentElement.dataset.theme === "weather_sunny";
-    const tickColor = isSunny ? "#52544d" : "#9e9c93";
-    const gridColor = isSunny ? "rgba(22, 23, 20, 0.08)" : "rgba(236, 234, 226, 0.08)";
-
-    if (st.chart) st.chart.destroy();
-    const datasets = [
-      {
-        label: `${s.name}${last.unit ? " (" + last.unit + ")" : ""}`,
-        data: pts.map((p) => p.value),
-        borderColor: "#5ba87d",
-        backgroundColor: "rgba(91, 168, 125, 0.14)",
-        pointBackgroundColor: pts.map((p) => (p.flag === "high" ? "#cc584c" : p.flag === "low" ? "#d4943a" : "#5ba87d")),
-        tension: 0.25,
-        pointRadius: 5,
-        fill: true,
-      },
-    ];
-    if (last.ref_high != null) {
-      datasets.push({ label: "Üst sınır", data: pts.map(() => last.ref_high), borderColor: "rgba(204, 88, 76, 0.65)", borderDash: [5, 4], pointRadius: 0, fill: false });
-    }
-    if (last.ref_low != null) {
-      datasets.push({ label: "Alt sınır", data: pts.map(() => last.ref_low), borderColor: "rgba(212, 148, 58, 0.65)", borderDash: [5, 4], pointRadius: 0, fill: false });
-    }
-
-    st.chart = new window.Chart(canvas.getContext("2d"), {
-      type: "line",
-      data: { labels: pts.map((p) => fmtDate(p.date)), datasets },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: tickColor, boxWidth: 12 } } },
-        scales: {
-          x: { ticks: { color: tickColor }, grid: { color: gridColor } },
-          y: { ticks: { color: tickColor }, grid: { color: gridColor } },
-        },
-      },
-    });
-
-    if (info) {
-      const deltaStr = s.delta ? ` · ${fmtDelta(s.delta, last.unit)}` : "";
-      info.textContent = `${pts.length} ölçüm · Son: ${last.value} ${last.unit} (önceki: ${s.prev.value}${deltaStr})`;
-    }
-  }
-
-  // ---------- Render: Slide 2 Full Table ----------
-  function renderFullTable() {
-    const wrap = document.getElementById("lab-full-table-wrap");
-    const delBtn = document.getElementById("btn-delete-selected-report");
-    if (!wrap) return;
-
-    const isAll = st.selectedReportId === "all";
-    const rp = isAll ? null : st.reports.find((r) => r.id === st.selectedReportId);
-    if (delBtn) delBtn.classList.toggle("hidden", isAll || !rp);
-
-    if (!st.reports.length) {
-      wrap.innerHTML = "";
-      return;
-    }
-
-    const q = st.tableQuery.trim().toLocaleLowerCase("tr-TR");
-    let rows = isAll
-      ? st.series.map((s) => ({
-          name: s.name,
-          value: s.latest.value,
-          unit: s.latest.unit,
-          ref_low: s.latest.ref_low,
-          ref_high: s.latest.ref_high,
-          flag: s.latest.flag,
-          date: s.latest.date,
-        }))
-      : (rp?.results || []).map((r) => ({
-          name: r.test_name,
-          value: r.value,
-          unit: r.unit,
-          ref_low: r.ref_low,
-          ref_high: r.ref_high,
-          flag: flagOf(r),
-          date: rp.report_date,
-        }));
-
-    if (st.tableFilter === "abnormal") {
-      rows = rows.filter((r) => r.flag === "high" || r.flag === "low");
-    }
-    if (q) {
-      rows = rows.filter((r) => r.name.toLocaleLowerCase("tr-TR").includes(q));
-    }
-
-    const rank = (f) => (f === "high" || f === "low" ? 0 : f === "ok" ? 1 : 2);
-    rows.sort((a, b) => rank(a.flag) - rank(b.flag) || a.name.localeCompare(b.name, "tr"));
-
-    if (!rows.length) {
-      wrap.innerHTML = `<p class="card-sub">Eşleşen test bulunamadı.</p>`;
-      return;
-    }
-
-    const bodyHtml = rows
-      .map((r) => {
-        const fl = r.flag;
-        const stTxt = fl === "high" ? "▲ Yüksek" : fl === "low" ? "▼ Düşük" : fl === "ok" ? "✓" : "";
-        const dateTd = isAll ? `<td class="mono">${fmtShortDate(r.date)}</td>` : "";
-        return `<tr class="lab-${fl}" onclick="selectLabBiomarker('${escJsAttr(r.name)}', true)" style="cursor:pointer;"><td>${esc(r.name)}</td><td class="mono"><b>${r.value}</b> ${esc(r.unit || "")}</td><td class="mono">${esc(refText(r))}</td>${dateTd}<td>${stTxt}</td></tr>`;
-      })
-      .join("");
-
-    const dateTh = isAll ? "<th>Tarih</th>" : "";
-    wrap.innerHTML = `<table class="lab-table"><thead><tr><th>Test</th><th>Sonuç</th><th>Referans</th>${dateTh}<th></th></tr></thead><tbody>${bodyHtml}</tbody></table>`;
+    sheet.classList.add("open");
   }
 
   function renderAll() {
+    renderTriageHero();
     renderReportSwitcher();
     renderAiBox();
-    renderSummary();
-    renderTrend();
-    renderFullTable();
-    requestAnimationFrame(syncHlCarouselHeight);
+    renderAttentionSection();
+    renderSystemsSection();
   }
 
   // ---------- Data ----------
@@ -1366,15 +1445,11 @@
     st.auth = auth || null;
     st.sb = sb || null;
     bindInput();
-    initHlCarousel();
-    const selEl = document.getElementById("lab-test-select");
-    if (selEl && selEl.dataset.bound !== "1") {
-      selEl.dataset.bound = "1";
-      selEl.addEventListener("change", (e) => {
-        st.selectedTest = e.target.value;
-        renderSummary();
-        renderTrend();
-        requestAnimationFrame(syncHlCarouselHeight);
+    switchHealthSubTab(st.healthSubTab || "labs");
+    if (!window.__GC_LAB_ESC_BOUND) {
+      window.__GC_LAB_ESC_BOUND = true;
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape" && st.detailTest) closeLabDetailSheet();
       });
     }
     buildBiomarkerSeries();
@@ -1400,20 +1475,26 @@
     st.series = [];
     st.selectedReportId = "all";
     st.selectedTest = null;
-    st.activeCat = "all";
+    st.aiExpanded = false;
     st.tableQuery = "";
     st.tableFilter = "all";
     st.overviewAi = null;
     st.aiLoading = false;
     st.aiError = null;
     st.aiAttemptedKeys.clear();
+    closeLabDetailSheet();
     closeModal();
-    if (st.chart) { st.chart.destroy(); st.chart = null; }
     renderAll();
   }
 
+  window.switchHealthSubTab = switchHealthSubTab;
+  window.toggleLabAiExpand = toggleLabAiExpand;
+  window.openLabDetailSheet = openLabDetailSheet;
+  window.closeLabDetailSheet = closeLabDetailSheet;
+
   window.selectLabReport = function (id) {
     st.selectedReportId = id || "all";
+    st.aiExpanded = false;
     st.aiError = null;
     renderAll();
     ensureAiSummary(false);
@@ -1426,28 +1507,11 @@
     ensureAiSummary(Boolean(force));
   };
 
-  window.setLabCategory = function (cat) {
-    st.activeCat = cat || "all";
-    const list = filteredSeries();
-    if (list.length && !list.some((s) => s.name === st.selectedTest)) {
-      st.selectedTest = list[0].name;
-    }
-    renderSummary();
-    renderTrend();
-    requestAnimationFrame(syncHlCarouselHeight);
-  };
+  window.setLabCategory = function () {};
 
-  window.selectLabBiomarker = function (name, jumpToChart) {
+  window.selectLabBiomarker = function (name) {
     if (!name) return;
-    const curList = filteredSeries();
-    if (!curList.some((s) => s.name === name)) {
-      st.activeCat = "all";
-    }
-    st.selectedTest = name;
-    renderSummary();
-    renderTrend();
-    if (jumpToChart) goToHlSlide(1);
-    requestAnimationFrame(syncHlCarouselHeight);
+    openLabDetailSheet(name);
   };
 
   window.filterLabTable = function (q) {
@@ -1455,8 +1519,7 @@
     const inp = document.getElementById("lab-table-search");
     if (inp && inp.value !== st.tableQuery) inp.value = st.tableQuery;
     document.getElementById("btn-lab-search-clear")?.classList.toggle("hidden", !st.tableQuery.trim());
-    renderFullTable();
-    requestAnimationFrame(syncHlCarouselHeight);
+    renderSystemsSection();
   };
 
   window.setLabTableFilter = function (f) {
@@ -1464,8 +1527,7 @@
     document.querySelectorAll("#lab-table-filters .lab-mini-filter").forEach((b) => {
       b.classList.toggle("active", b.getAttribute("data-f") === st.tableFilter);
     });
-    renderFullTable();
-    requestAnimationFrame(syncHlCarouselHeight);
+    renderSystemsSection();
   };
 
   window.deleteSelectedLabReport = function () {
@@ -1476,8 +1538,8 @@
 
   window.closeLabParseOverlay = closeLabParseOverlay;
   window.cancelLabParsing = cancelLabParsing;
-  window.goToHlSlide = goToHlSlide;
-  window.moveHlCarousel = moveHlCarousel;
+  window.goToHlSlide = () => {};
+  window.moveHlCarousel = () => {};
   window.triggerLabUpload = triggerUpload;
   window.openLabModal = () => openModal();
   window.closeLabModal = closeModal;
@@ -1491,8 +1553,7 @@
     refresh,
     checkNativeSharedPdf,
     onTabShown: () => requestAnimationFrame(() => {
-      syncHlCarouselHeight();
-      try { st.chart?.resize?.(); } catch (_) {}
+      try { st.detailChart?.resize?.(); } catch (_) {}
     }),
   };
 })();
