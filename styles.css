@@ -10371,3 +10371,732 @@ html[data-theme="weather_sunny"] .ring-legend-item {
   background: #f8f9f6;
   border-color: var(--border);
 }
+
+/* ============================================================================
+   v90 — TİTANYUM KRONOMETRE: AÇILIR PANELLER & HAVA TEMA KİLİDİ
+   ============================================================================ */
+
+/* 1. Koyu Hava Temalarını Karbon-Titanyum Paletine Kilitle */
+html[data-theme="weather_night"],
+html[data-theme="weather_cloudy"],
+html[data-theme="weather_fog"],
+html[data-theme="weather_rain"],
+html[data-theme="weather_snow"],
+html[data-theme="weather_wind"] {
+  --bg: #131412;
+  --bg-surface: #181916;
+  --bg-card: #1c1d1a;
+  --bg-card-solid: #1c1d1a;
+  --bg-hover: #242521;
+  --border: rgba(236, 234, 226, 0.08);
+  --border-strong: rgba(236, 234, 226, 0.16);
+  --text: #eceae2;
+  --text-secondary: #9e9c93;
+  --text-muted: #6e6c64;
+  --text-dim: #4b4a44;
+  --accent: #d4943a;
+  --accent-soft: rgba(212, 148, 58, 0.14);
+  --emerald: #5ba87d;
+  --cyan: #d4943a;
+  --amber: #d4943a;
+  --orange: #d4783a;
+  --red: #cc584c;
+  --bg-glow-1: transparent;
+  --bg-glow-2: transparent;
+}
+
+/* Akordeon Odak Halkası (Dokunmatik/fare tıklamasında mavi çerçeve yok) */
+.weather-acc-toggle:focus,
+.immunity-acc-toggle:focus,
+.lab-acc-toggle:focus,
+.home-bars-acc-toggle:focus {
+  outline: none;
+}
+
+.weather-acc-toggle:focus-visible,
+.immunity-acc-toggle:focus-visible,
+.lab-acc-toggle:focus-visible,
+.home-bars-acc-toggle:focus-visible {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+/* 2. Açık Panellerin İçini Çerçevesiz Kıl Çizgili Yapıya Al */
+#tab-dashboard #immunity-radar-card.is-open .immunity-acc-inner,
+#tab-dashboard #evening-weather-card.is-open .weather-acc-inner,
+#tab-dashboard #lab-carousel-section.is-open .lab-acc-inner {
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding: 14px 0 4px;
+  margin-top: 10px;
+}
+
+#tab-dashboard .weather-aqi-bar-marker {
+  background: #eceae2;
+  border: 2px solid var(--bg);
+  box-shadow: none;
+}
+
+/* 3. Yürüyüş & Hava — Saha Enstrümanı & Kalibre AQI Cetveli */
+#tab-dashboard .weather-inner-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+#tab-dashboard .weather-source-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+#tab-dashboard .weather-refresh-link {
+  background: transparent;
+  border: none;
+  padding: 4px 0;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: color 140ms var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+
+#tab-dashboard .weather-refresh-link:hover {
+  color: var(--text);
+}
+
+#tab-dashboard .weather-refresh-link svg {
+  width: 13px;
+  height: 13px;
+}
+
+#tab-dashboard .weather-field-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+#tab-dashboard .weather-hero-temp-block,
+#tab-dashboard .weather-hero-aqi-block {
+  display: flex;
+  flex-direction: column;
+}
+
+#tab-dashboard .weather-hero-aqi-block {
+  align-items: flex-end;
+  text-align: right;
+}
+
+#tab-dashboard .weather-field-label {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+#tab-dashboard .weather-hero-figure {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+#tab-dashboard .weather-hero-figure-right {
+  justify-content: flex-end;
+}
+
+#tab-dashboard .weather-hero-temp,
+#tab-dashboard .weather-hero-aqi {
+  font-family: var(--font-display);
+  font-size: 46px;
+  font-weight: 600;
+  line-height: 0.92;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+#tab-dashboard .weather-hero-unit {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-left: 4px;
+}
+
+#tab-dashboard .weather-hero-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+#tab-dashboard .weather-aqi-status-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+#tab-dashboard .weather-aqi-ruler-wrap {
+  margin-bottom: 4px;
+}
+
+#tab-dashboard .weather-aqi-ruler {
+  display: grid;
+  grid-template-columns: repeat(25, minmax(0, 1fr));
+  align-items: end;
+  gap: 4px;
+  height: 20px;
+}
+
+#tab-dashboard .wtick {
+  width: 2px;
+  height: 9px;
+  justify-self: center;
+  border-radius: 1px;
+  background: rgba(236, 234, 226, 0.12);
+  transition: background-color 220ms var(--ease-out), height 220ms var(--ease-out);
+}
+
+#tab-dashboard .wtick.is-major {
+  height: 14px;
+}
+
+#tab-dashboard .wtick.is-pointer {
+  height: 20px;
+  width: 2.5px;
+}
+
+#tab-dashboard .weather-aqi-ruler-scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+#tab-dashboard .weather-clothing-note {
+  margin-top: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  border-left: none;
+  border-right: none;
+  border-bottom: none;
+  border-radius: 0;
+}
+
+#tab-dashboard .weather-clothing-label {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+#tab-dashboard .weather-clothing-text {
+  font-size: 13px;
+  line-height: 1.48;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+#tab-dashboard .weather-matrix {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+@media (min-width: 720px) {
+  #tab-dashboard .weather-matrix {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+#tab-dashboard .weather-metric-cell {
+  background: var(--bg);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+@media (max-width: 719px) {
+  #tab-dashboard .weather-metric-cell:nth-child(odd) {
+    padding-left: 0;
+  }
+  #tab-dashboard .weather-metric-cell:nth-child(even) {
+    padding-right: 0;
+  }
+}
+
+@media (min-width: 720px) {
+  #tab-dashboard .weather-metric-cell:first-child {
+    padding-left: 0;
+  }
+  #tab-dashboard .weather-metric-cell:last-child {
+    padding-right: 0;
+  }
+}
+
+#tab-dashboard .weather-metric-lbl {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+#tab-dashboard .weather-metric-val {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.05;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+#tab-dashboard .weather-metric-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+#tab-dashboard .weather-best-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 14px 0 10px;
+  margin-top: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+#tab-dashboard .weather-best-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+#tab-dashboard .weather-best-time {
+  color: var(--text);
+  font-weight: 500;
+}
+
+#tab-dashboard .weather-best-meta {
+  color: var(--text-muted);
+}
+
+#tab-dashboard .hourly-rail {
+  display: flex;
+  overflow-x: auto;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+#tab-dashboard .hourly-rail::-webkit-scrollbar {
+  display: none;
+}
+
+#tab-dashboard .hour-col {
+  flex: 1 0 88px;
+  min-width: 88px;
+  position: relative;
+  padding: 11px 10px 12px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  scroll-snap-align: start;
+  background: transparent;
+}
+
+#tab-dashboard .hour-col:last-child {
+  border-right: none;
+}
+
+#tab-dashboard .hour-col::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: transparent;
+}
+
+#tab-dashboard .hour-col.is-current::before {
+  background: rgba(236, 234, 226, 0.35);
+}
+
+#tab-dashboard .hour-col.best::before {
+  background: var(--accent);
+}
+
+#tab-dashboard .hour-col.best {
+  background: rgba(212, 148, 58, 0.055);
+}
+
+#tab-dashboard .hour-col-flag {
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.2;
+  min-height: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+#tab-dashboard .hour-col-flag.is-best {
+  color: var(--accent);
+}
+
+#tab-dashboard .hour-col-flag.is-now {
+  color: var(--text-secondary);
+}
+
+#tab-dashboard .hour-col-time {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+#tab-dashboard .hour-col.is-current .hour-col-time,
+#tab-dashboard .hour-col.best .hour-col-time {
+  color: var(--text);
+  font-weight: 500;
+}
+
+#tab-dashboard .hour-col-temp {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.05;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  margin: 2px 0;
+}
+
+#tab-dashboard .hour-col-meta {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+#tab-dashboard .hour-col-aqi {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+#tab-dashboard .hour-aqi-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* 4. Bağışıklık Radarı — Kıl Çizgili 2x2 Matris & Çakışmasız Kadran */
+#tab-dashboard .immunity-gauge-box {
+  height: 82px;
+}
+
+#tab-dashboard .immunity-gauge-box svg {
+  margin-bottom: 8px;
+}
+
+#tab-dashboard .immunity-gauge-val {
+  bottom: 0;
+  font-size: 13px;
+  line-height: 1;
+}
+
+#tab-dashboard .immunity-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+#tab-dashboard .immunity-card {
+  background: var(--bg);
+  border: none;
+  border-radius: 0;
+  padding: 12px;
+  gap: 4px;
+}
+
+#tab-dashboard .immunity-card:nth-child(odd) {
+  padding-left: 0;
+}
+
+#tab-dashboard .immunity-card:nth-child(even) {
+  padding-right: 0;
+}
+
+#tab-dashboard .immunity-card.st-warn,
+#tab-dashboard .immunity-card.st-orange,
+#tab-dashboard .immunity-card.st-crit {
+  background: var(--bg);
+  border-color: transparent;
+}
+
+#tab-dashboard .immunity-card-dot {
+  width: 7px;
+  height: 7px;
+  background: #5ba87d;
+}
+
+#tab-dashboard .immunity-card-dot.warn { background: #d4943a; }
+#tab-dashboard .immunity-card-dot.orange { background: #d4783a; }
+#tab-dashboard .immunity-card-dot.crit { background: #cc584c; }
+
+#tab-dashboard .immunity-card-title {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+#tab-dashboard .immunity-card-val {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.15;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+#tab-dashboard .immunity-card-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+#tab-dashboard .immunity-signal-chip {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  font-weight: 500;
+  border-radius: 6px;
+}
+
+#tab-dashboard .immunity-signal-chip.crit {
+  background: var(--bg-surface);
+  border-color: rgba(204, 88, 76, 0.34);
+  color: var(--text);
+}
+
+#tab-dashboard .immunity-signal-chip.crit .immunity-signal-dot {
+  color: #cc584c;
+}
+
+/* 5. Detaylı Grafikler — Kart-İçinde-Kart Temizliği */
+#tab-dashboard .lab-carousel-slide > .card {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 14px 0 4px;
+}
+
+#tab-dashboard .lab-carousel-nav {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0;
+  gap: 4px;
+}
+
+#tab-dashboard .lab-carousel-tab {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 7px 10px 9px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+#tab-dashboard .lab-carousel-tab:hover {
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+#tab-dashboard .lab-carousel-tab.active {
+  background: transparent;
+  border-color: transparent;
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+
+#tab-dashboard .lab-kpi-grid {
+  gap: 1px;
+  background: var(--border);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+#tab-dashboard .lab-kpi-grid .mini-box {
+  background: var(--bg);
+  border: none;
+  border-radius: 0;
+  padding: 10px 8px;
+}
+
+#tab-dashboard .lab-kpi-grid .mini-box-val {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+#tab-dashboard .lab-insight-note,
+#tab-dashboard .lab-compare-strip,
+#tab-dashboard .sleep-debt-banner {
+  background: var(--bg-surface);
+  border: none;
+  border-left: 2px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  color: var(--text-secondary);
+}
+
+#tab-dashboard .lab-scale-wrap,
+#tab-dashboard .lab-contrib-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+#tab-dashboard .lab-scale-marker {
+  box-shadow: none;
+  border-color: var(--accent);
+}
+
+#tab-dashboard .chip-group .chip {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+#tab-dashboard .chip-group .chip.active {
+  background: var(--accent-soft);
+  border-color: rgba(212, 148, 58, 0.36);
+  color: var(--text);
+}
+
+#tab-dashboard .lab-carousel-dot.active {
+  background: var(--accent);
+}
+
+#tab-dashboard .home-bars-section-title {
+  color: var(--text-muted);
+  font-size: 11.5px;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+/* 6. Aydınlık Tema (weather_sunny) Tam Uyum */
+html[data-theme="weather_sunny"] #tab-dashboard .weather-metric-cell,
+html[data-theme="weather_sunny"] #tab-dashboard .immunity-card,
+html[data-theme="weather_sunny"] #tab-dashboard .lab-kpi-grid .mini-box {
+  background: var(--bg);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .wtick {
+  background: rgba(22, 23, 20, 0.14);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .hour-col.is-current::before {
+  background: rgba(22, 23, 20, 0.35);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .hour-col.best {
+  background: rgba(168, 109, 28, 0.06);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .weather-aqi-bar-marker {
+  background: #161714;
+  border-color: #f1f2ee;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .weather-best-line {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .weather-clothing-note {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-secondary);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .lab-insight-note,
+html[data-theme="weather_sunny"] #tab-dashboard .lab-compare-strip,
+html[data-theme="weather_sunny"] #tab-dashboard .sleep-debt-banner,
+html[data-theme="weather_sunny"] #tab-dashboard .lab-scale-wrap,
+html[data-theme="weather_sunny"] #tab-dashboard .lab-contrib-box {
+  background: #ffffff;
+  color: var(--text-secondary);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-slide > .card {
+  background: transparent;
+  border: none;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-muted);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab.active {
+  background: transparent;
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-dot.active {
+  background: var(--accent);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .chip-group .chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card {
+  background: transparent;
+  border-color: var(--border);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated {
+  background: rgba(168, 109, 28, 0.08);
+  border-color: rgba(168, 109, 28, 0.34);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #tab-dashboard .wtick {
+    transition: none;
+  }
+}

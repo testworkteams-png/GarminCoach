@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v89` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v90` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v88"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v90"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -88,6 +88,10 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v90` (Titanyum Kronometre: Ana Ekran Açılır Paneller & Koyu Hava Tema Kilidi):**
+  - **Koyu Hava Tema Kilidi (`styles.css`):** `weather_night`, `weather_cloudy`, `weather_fog`, `weather_rain`, `weather_snow` ve `weather_wind` temaları Karbon-Titanyum nötr paletine (`#131412` / `#181916` / `#eceae2`) ve Alpin Kehribar (`#d4943a`) tek vurgusuna kilitlendi; akordeon dokunma odak çerçevesi (`:focus-visible`) yalnızca klavye navigasyonuna sınırlandı.
+  - **Yürüyüş & Hava Saha Enstrümanı (`index.html`, `app.js`, `styles.css`):** İbreli kadran ve iç içe mavi/yeşil kutular kaldırılarak çerçevesiz anlık sıcaklık (`#weather-hero-temp`) + AQI okuması (`#aqi-dial-val`), 25-çentikli kalibre AQI cetveli (`#weather-aqi-ruler`), kutusuz editöryal giyim notu (`#evening-clothing-advice`), `1px` kıl çizgili 2×2/4×1 metrik matrisi (`#evening-weather-stats`), tek satır sakin en uygun pencere özeti (`#best-walk-slot-banner`) ve kıl çizgili yatay zaman şeridi (`.hourly-rail` / `.hour-col`) kuruldu.
+  - **Bağışıklık Radarı & Detaylı Grafikler (`index.html`, `app.js`, `styles.css`):** Açılır panellerdeki iç kartlar kıl çizgili matrise ve alt çizgili sekmelere dönüştürüldü, bağışıklık kadranındaki `%--` değeri ibre altından ayrıldı ve seviye etiketleri cümle düzenine çekildi.
 - **`v89` (`garmin-coach-engine v32` & `ai-insights-engine v9` — Uçtan Uca Garmin/Android Antrenman Bildirimleri & Hidrasyon Takibi):**
   - **Veritabanı & Arka Uç (`hydration_logs`, `ai-insights-engine v9`):** Kullanıcı bazlı RLS politikalarına sahip `public.hydration_logs` tablosu oluşturuldu (`20261204000001_hydration_logs.sql`); `ai-insights-engine` `nativeQuickAction` uç noktasına günlük toplam su miktarını dönen `kind: "add_water"` aksiyonu eklendi ve canlıya alındı.
   - **Başlık, Dinamik Emoji & 3 Bölümlü Gövde (`garmin-coach-engine`):** `Ali, Antrenman Raporun:` tekrarı kaldırılarak `{emoji} {Aktivite Adı}` formatına geçildi; Garmin saatlerde kutucuk (`□`) oluşmaması için yalnızca tek karakterli temel emojiler (`🚣`, `🏃`, `🚶`, `💪`, `🏊`, `⚡`) eşleştirildi (`getWorkoutEmoji`). Bildirim gövdesi `⏳ {süre} dk • ❤ {ort_nabız} bpm • 🔥 {kalori} kcal\n\n{1-2 cümle AI özeti}\n💧 ~{cups} bardak ({rehydMl} ml) su iç. {toparlanma}` düzenine geçirildi; Gemini promptu bileşik emoji kullanmayacak şekilde güncellendi.

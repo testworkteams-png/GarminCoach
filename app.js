@@ -1342,16 +1342,16 @@ function computeImmunityRadar(bios, acts, settings) {
     score = Math.min(68, score);
   }
 
-  let level = "GÜVENDE";
+  let level = "Güvende";
   let badgeCls = "badge-ok";
   if (score >= 75) {
-    level = "YÜKSEK RİSK";
+    level = "Yüksek risk";
     badgeCls = "badge-crit";
   } else if (score >= 50) {
-    level = "DİKKAT / RİSK";
+    level = "Dikkat";
     badgeCls = "badge-orange";
   } else if (score >= 25) {
-    level = "HAFİF SİNYAL";
+    level = "Hafif sinyal";
     badgeCls = "badge-warn";
   }
 
@@ -1963,12 +1963,17 @@ function renderDashboard() {
   `;
   renderSleepDebtAndBedtime();
 
-  // All-Day Live AQI Semicircle Gauge & Forward-Looking 6-Hour Strip (Now + 5h)
+  // All-Day Live AQI Calibrated Ruler & Forward-Looking 6-Hour Rail (Now + 5h)
   const w = latest.evening_weather || {};
   const nowHour = getIstanbulHour();
   const dialByAqi = (val) => (val > 75 ? "KIRMIZI" : val > 50 ? "TURUNCU" : val > 25 ? "SARI" : "YEŞİL");
-  const badgeClsFor = (lvl) =>
-    lvl === "YEŞİL" ? "badge-ok" : lvl === "SARI" ? "badge-warn" : lvl === "TURUNCU" ? "badge-orange" : "badge-crit";
+  const aqiLevelMeta = (aqiVal, rawLvl) => {
+    const n = Number(aqiVal);
+    if ((Number.isFinite(n) && n > 75) || rawLvl === "KIRMIZI") return { label: "Yüksek", color: "#cc584c", cls: "badge-crit" };
+    if ((Number.isFinite(n) && n > 50) || rawLvl === "TURUNCU") return { label: "Hassas", color: "#d4783a", cls: "badge-orange" };
+    if ((Number.isFinite(n) && n > 25) || rawLvl === "SARI") return { label: "Orta", color: "#d4943a", cls: "badge-warn" };
+    return { label: "İyi", color: "#5ba87d", cls: "badge-ok" };
+  };
 
   const rawSlots = Array.isArray(w.hourly_slots) ? w.hourly_slots : [];
   const slotByAbsHour = new Map();
@@ -1988,7 +1993,6 @@ function renderDashboard() {
   const fbPrecip = w.precip_prob ?? 10;
   const fbAqi = Number(w.aqi_max ?? 25);
   const fbPm25 = w.pm25_max ?? null;
-  const fbDial = w.dial_level || dialByAqi(fbAqi);
 
   const slots = [];
   let lastKnown = slotByAbsHour.get(nowHour) || null;
@@ -2029,14 +2033,15 @@ function renderDashboard() {
   const curWind = currentSlot?.wind_kmh ?? w.wind_kmh ?? "--";
   const curPrecip = currentSlot?.precip_prob ?? w.precip_prob ?? 0;
   const curDialLbl = currentSlot?.dial_level || w.dial_level || dialByAqi(curAqi);
+  const curAqiMeta = aqiLevelMeta(curAqi, curDialLbl);
 
   const humText = curHumidity != null ? `%${Math.round(Number(curHumidity))}` : "--";
   const uvText = curUv != null ? Number(curUv).toFixed(1).replace(/\.0$/, "") : "--";
 
   const sumAqiEl = document.getElementById("weather-sum-aqi");
   if (sumAqiEl) {
-    sumAqiEl.textContent = `${curAqi} AQI · ${curDialLbl}`;
-    sumAqiEl.className = `badge mono weather-aqi-bar-val ${badgeClsFor(curDialLbl)}`;
+    sumAqiEl.textContent = `${curAqi} AQI · ${curAqiMeta.label}`;
+    sumAqiEl.className = `badge mono weather-aqi-bar-val ${curAqiMeta.cls}`;
   }
   const sumAqiMarkerEl = document.getElementById("weather-sum-aqi-marker");
   if (sumAqiMarkerEl) {
@@ -2044,24 +2049,71 @@ function renderDashboard() {
     sumAqiMarkerEl.style.left = `${markerPct}%`;
   }
 
-  document.getElementById("weather-source-label").textContent = `${w.city || s.active_city || s.default_city || "--"} · ${w.source || "MET Norway + Open-Meteo AQI"}`;
+  const sourceEl = document.getElementById("weather-source-label");
+  if (sourceEl) {
+    sourceEl.textContent = `${w.city || s.active_city || s.default_city || "--"} · ${w.source || "MET Norway · Open-Meteo AQI"}`;
+  }
 
-  // Map AQI 0..100 to -82deg..+82deg
-  const clampedAqi = Math.min(100, Math.max(0, curAqi));
-  const angle = -82 + (clampedAqi / 100) * 164;
-  document.getElementById("aqi-needle").setAttribute("transform", `rotate(${angle.toFixed(1)} 105 102)`);
-  document.getElementById("aqi-dial-val").textContent = `${curAqi} AQI`;
+  const heroTempEl = document.getElementById("weather-hero-temp");
+  if (heroTempEl) heroTempEl.textContent = curTemp !== "--" ? `${curTemp}°` : "--°";
+  const heroFeelsEl = document.getElementById("weather-hero-feels");
+  if (heroFeelsEl) heroFeelsEl.textContent = `Hissedilen ${curFeels !== "--" ? `${curFeels}°` : "--°"}`;
+
+  const dialValEl = document.getElementById("aqi-dial-val");
+  if (dialValEl) dialValEl.textContent = Number.isFinite(curAqi) ? String(curAqi) : "--";
 
   const dialBadge = document.getElementById("aqi-dial-badge");
-  dialBadge.textContent = `${curDialLbl} · PM2.5 ${curPm25}`;
-  dialBadge.className = `badge ${badgeClsFor(curDialLbl)}`;
+  if (dialBadge) {
+    dialBadge.className = "weather-aqi-status-inline";
+    dialBadge.innerHTML = `<span class="readiness-dot" style="background:${curAqiMeta.color}"></span><span>${curAqiMeta.label}</span>`;
+  }
 
-  document.getElementById("evening-weather-stats").innerHTML = `
-    <div class="mini-box"><div class="mini-box-lbl">Sıcaklık / Hissedilen</div><div class="mini-box-val mono">${curTemp}° / ${curFeels}°</div></div>
-    <div class="mini-box"><div class="mini-box-lbl">Rüzgar / Yağış</div><div class="mini-box-val mono">${curWind} km/s · %${curPrecip}</div></div>
-    <div class="mini-box"><div class="mini-box-lbl">Gün Doğumu / Batımı</div><div class="mini-box-val mono">${w.sunrise ?? "--"} · ${w.sunset ?? "--"}</div></div>
-    <div class="mini-box"><div class="mini-box-lbl">Nem / UV İndeksi</div><div class="mini-box-val mono">${humText} · UV ${uvText}</div></div>
-  `;
+  const heroPmEl = document.getElementById("weather-hero-pm");
+  if (heroPmEl) heroPmEl.textContent = `PM2.5 ${curPm25}`;
+
+  const aqiRulerEl = document.getElementById("weather-aqi-ruler");
+  if (aqiRulerEl) {
+    const totalAqiTicks = 25;
+    const clampedAqi = Math.min(100, Math.max(0, Number.isFinite(curAqi) ? curAqi : 0));
+    const activeCount = Math.max(1, Math.min(totalAqiTicks, Math.round((clampedAqi / 100) * totalAqiTicks)));
+    const tickHtml = [];
+    for (let i = 0; i < totalAqiTicks; i++) {
+      const isMajor = i % 6 === 0;
+      const isFilled = i < activeCount;
+      const isPointer = i === activeCount - 1;
+      const zoneColor = i < 6 ? "#5ba87d" : i < 12 ? "#d4943a" : i < 18 ? "#d4783a" : "#cc584c";
+      const cls = `wtick${isMajor ? " is-major" : ""}${isFilled ? " is-filled" : ""}${isPointer ? " is-pointer" : ""}`;
+      const st = isFilled ? ` style="background:${zoneColor};"` : "";
+      tickHtml.push(`<span class="${cls}"${st}></span>`);
+    }
+    aqiRulerEl.innerHTML = tickHtml.join("");
+  }
+
+  const statsEl = document.getElementById("evening-weather-stats");
+  if (statsEl) {
+    statsEl.innerHTML = `
+      <div class="weather-metric-cell">
+        <span class="weather-metric-lbl">Rüzgar</span>
+        <strong class="weather-metric-val">${curWind}</strong>
+        <span class="weather-metric-sub mono">km/s</span>
+      </div>
+      <div class="weather-metric-cell">
+        <span class="weather-metric-lbl">Yağış olasılığı</span>
+        <strong class="weather-metric-val">%${curPrecip}</strong>
+        <span class="weather-metric-sub mono">Anlık saat</span>
+      </div>
+      <div class="weather-metric-cell">
+        <span class="weather-metric-lbl">Gün doğumu / batımı</span>
+        <strong class="weather-metric-val">${w.sunrise ?? "--"}</strong>
+        <span class="weather-metric-sub mono">Batım ${w.sunset ?? "--"}</span>
+      </div>
+      <div class="weather-metric-cell">
+        <span class="weather-metric-lbl">Nem ve UV</span>
+        <strong class="weather-metric-val">${humText}</strong>
+        <span class="weather-metric-sub mono">UV ${uvText}</span>
+      </div>
+    `;
+  }
 
   const scoreSlot = (sl) =>
     (sl.aqi ?? 30) * 1.2 +
@@ -2077,34 +2129,54 @@ function renderDashboard() {
   const sumInlineEl = document.getElementById("weather-sum-inline");
   if (sumInlineEl) {
     const roundedCurTemp = Number.isFinite(Number(curTemp)) ? Math.round(Number(curTemp)) : curTemp;
-    sumInlineEl.textContent = `${roundedCurTemp}°C · ${bestSlot ? `En iyi ${bestSlot.hour}` : curDialLbl}`;
+    sumInlineEl.textContent = `${roundedCurTemp}°C · ${bestSlot ? `En iyi ${bestSlot.hour}` : curAqiMeta.label}`;
   }
   const bestBanner = document.getElementById("best-walk-slot-banner");
   if (bestBanner && bestSlot) {
-    bestBanner.innerHTML = `<span class="best-slot-kicker">En Uygun Saat</span> <strong>${escapeHtml(bestSlot.hour)}</strong> · AQI ${bestSlot.aqi} (${escapeHtml(bestSlot.dial_level || curDialLbl)}) · ${bestSlot.temp_c}°C · Rüzgar ${bestSlot.wind_kmh ?? "--"} km/s · Yağış %${bestSlot.precip_prob}`;
+    const bestMeta = aqiLevelMeta(bestSlot.aqi, bestSlot.dial_level || curDialLbl);
+    bestBanner.innerHTML = `<span class="weather-best-dot" style="background:${bestMeta.color}"></span><span class="weather-best-lbl">En uygun pencere</span><strong class="weather-best-time mono">${escapeHtml(bestSlot.hour)}</strong><span class="weather-best-meta mono">${bestSlot.temp_c}° · AQI ${bestSlot.aqi} · %${bestSlot.precip_prob} yağış</span>`;
   }
-  document.getElementById("hourly-walk-strip").innerHTML = slots
-    .map((slot, idx) => {
-      const isCurrent = idx === 0;
-      const isBest = slot === bestSlot;
-      const isTomorrowStart = slot.day_offset === 1 && slot.hour === "00:00";
-      const dotCol = slot.aqi <= 25 ? "#10b981" : slot.aqi <= 50 ? "#f59e0b" : slot.aqi <= 75 ? "#fb923c" : "#ef4444";
-      const tagsHtml = isCurrent || isBest || isTomorrowStart
-        ? `<div class="hour-pill-tags">${isCurrent ? '<span class="hour-tag now">ŞİMDİ</span>' : ""}${isTomorrowStart ? '<span class="hour-tag next">YARIN</span>' : ""}${isBest ? '<span class="hour-tag gold">EN İYİ</span>' : ""}</div>`
-        : "";
-      return `
-      <div class="hour-pill ${isCurrent ? "is-current" : ""} ${isBest ? "best" : ""}">
-        ${tagsHtml}
-        <div class="mono" style="font-weight:700;">${escapeHtml(slot.hour)}</div>
-        <div class="mono" style="color:var(--text-secondary); margin:2px 0;">${slot.temp_c}°C</div>
-        <div style="font-size:10px; color:var(--text-muted);">Yağış %${slot.precip_prob} · ${slot.wind_kmh ?? "--"}km</div>
-        <div style="font-size:10.5px; color:${dotCol}; font-weight:700;">● ${slot.aqi}</div>
-      </div>`;
-    })
-    .join("");
+  const stripEl = document.getElementById("hourly-walk-strip");
+  if (stripEl) {
+    stripEl.innerHTML = slots
+      .map((slot, idx) => {
+        const isCurrent = idx === 0;
+        const isBest = slot === bestSlot;
+        const isTomorrowStart = slot.day_offset === 1 && slot.hour === "00:00";
+        const slotMeta = aqiLevelMeta(slot.aqi, slot.dial_level);
+        let flagText = "&nbsp;";
+        let flagCls = "";
+        if (isCurrent && isBest) {
+          flagText = "Şimdi · En iyi";
+          flagCls = "is-best";
+        } else if (isBest) {
+          flagText = "En iyi";
+          flagCls = "is-best";
+        } else if (isCurrent) {
+          flagText = "Şimdi";
+          flagCls = "is-now";
+        } else if (isTomorrowStart) {
+          flagText = "Yarın";
+          flagCls = "is-next";
+        }
+        const windShort = slot.wind_kmh != null ? Math.round(Number(slot.wind_kmh)) : "--";
+        return `
+        <div class="hour-col ${isCurrent ? "is-current" : ""} ${isBest ? "best" : ""}">
+          <span class="hour-col-flag ${flagCls}">${flagText}</span>
+          <span class="hour-col-time mono">${escapeHtml(slot.hour)}</span>
+          <strong class="hour-col-temp">${slot.temp_c}°</strong>
+          <span class="hour-col-meta mono">%${slot.precip_prob} · ${windShort} km/s</span>
+          <span class="hour-col-aqi mono"><span class="hour-aqi-dot" style="background:${slotMeta.color}"></span>${slot.aqi}</span>
+        </div>`;
+      })
+      .join("");
+  }
 
-  document.getElementById("evening-clothing-advice").innerHTML =
-    `<div class="clothing-side-title">Giyim Tavsiyesi</div><div class="clothing-side-text">${escapeHtml(w.clothing_advice || "Hafif katmanlı yürüyüş kıyafeti.")}</div>`;
+  const adviceEl = document.getElementById("evening-clothing-advice");
+  if (adviceEl) {
+    adviceEl.innerHTML =
+      `<div class="weather-clothing-label">Giyim önerisi</div><div class="weather-clothing-text">${escapeHtml(w.clothing_advice || "Hafif katmanlı yürüyüş kıyafeti")}</div>`;
+  }
 
   // 6 Baseline Corridors (Compact Mobile-First)
   const rhrWarn = s.rhr_warn_threshold ?? 51;

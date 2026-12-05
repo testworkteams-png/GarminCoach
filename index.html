@@ -386,36 +386,46 @@
           </div>
           <div class="weather-acc-body" id="weather-acc-body">
             <div class="weather-acc-inner">
-              <div class="card-header weather-inner-header">
-                <div class="card-sub" id="weather-source-label">MET Norway + Open-Meteo AQI</div>
-                <button type="button" class="btn btn-sm dash-subtle-btn" onclick="triggerEngine('havaVeKonumGuncelle')"><svg class="dash-btn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>Yenile</span></button>
+              <div class="weather-inner-header">
+                <div class="weather-source-meta" id="weather-source-label">MET Norway · Open-Meteo AQI</div>
+                <button type="button" class="weather-refresh-link" onclick="triggerEngine('havaVeKonumGuncelle')" title="Hava ve AQI verisini yenile">
+                  <svg class="dash-btn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                  <span>Yenile</span>
+                </button>
               </div>
-              <div class="aqi-dial-row">
-                <div class="aqi-gauge-box">
-                  <svg viewBox="0 0 210 122" width="210" height="122">
-                    <path d="M 20 102 A 85 85 0 0 1 190 102" fill="none" stroke="rgba(236, 234, 226, 0.12)" stroke-width="8" stroke-linecap="round" />
-                    <path class="dial-ticks" d="M 33 102 A 72 72 0 0 1 177 102" fill="none" stroke-width="2" stroke-dasharray="1.5 9" />
-                    <!-- 4 segments: Yeşil, Sarı, Turuncu, Kırmızı -->
-                    <path d="M 20 102 A 85 85 0 0 1 58 31" fill="none" stroke="#5ba87d" stroke-width="8" stroke-linecap="round" opacity="0.92" />
-                    <path d="M 65 27 A 85 85 0 0 1 105 17" fill="none" stroke="#d4943a" stroke-width="8" opacity="0.92" />
-                    <path d="M 112 17 A 85 85 0 0 1 152 31" fill="none" stroke="#d4783a" stroke-width="8" opacity="0.92" />
-                    <path d="M 158 36 A 85 85 0 0 1 190 102" fill="none" stroke="#cc584c" stroke-width="8" stroke-linecap="round" opacity="0.92" />
-                    <g id="aqi-needle" transform="rotate(-65 105 102)">
-                      <polygon class="dial-needle-blade" points="105,25 108.2,102 101.8,102" />
-                      <circle class="dial-needle-hub" cx="105" cy="102" r="6" />
-                      <circle cx="105" cy="102" r="3.2" fill="#5ba87d" />
-                    </g>
-                  </svg>
-                  <div class="aqi-gauge-center">
-                    <div class="mono" style="font-size:20px; font-weight:600;" id="aqi-dial-val">-- AQI</div>
-                    <div id="aqi-dial-badge" class="badge badge-ok">--</div>
+              <div class="weather-field-hero">
+                <div class="weather-hero-temp-block">
+                  <span class="weather-field-label">Anlık sıcaklık</span>
+                  <div class="weather-hero-figure">
+                    <strong class="weather-hero-temp" id="weather-hero-temp">--°</strong>
                   </div>
+                  <span class="weather-hero-sub" id="weather-hero-feels">Hissedilen --°</span>
                 </div>
-                <div class="clothing-box clothing-side-box" id="evening-clothing-advice">--</div>
+                <div class="weather-hero-aqi-block">
+                  <span class="weather-aqi-status-inline" id="aqi-dial-badge">--</span>
+                  <div class="weather-hero-figure weather-hero-figure-right">
+                    <strong class="weather-hero-aqi" id="aqi-dial-val">--</strong>
+                    <span class="weather-hero-unit mono">AQI</span>
+                  </div>
+                  <span class="weather-hero-sub mono" id="weather-hero-pm">PM2.5 --</span>
+                </div>
               </div>
-              <div class="weather-kpis mt-12" id="evening-weather-stats"></div>
-              <div class="best-slot-banner" id="best-walk-slot-banner"></div>
-              <div class="hourly-strip" id="hourly-walk-strip"></div>
+              <div class="weather-aqi-ruler-wrap">
+                <div class="weather-aqi-ruler" id="weather-aqi-ruler" aria-label="AQI Kalibre Ölçeği"></div>
+                <div class="weather-aqi-ruler-scale mono" aria-hidden="true">
+                  <span>0 İyi</span>
+                  <span>25 Orta</span>
+                  <span>50 Hassas</span>
+                  <span>75+ Yüksek</span>
+                </div>
+              </div>
+              <div class="weather-clothing-note" id="evening-clothing-advice">
+                <div class="weather-clothing-label">Giyim önerisi</div>
+                <div class="weather-clothing-text">--</div>
+              </div>
+              <div class="weather-matrix" id="evening-weather-stats"></div>
+              <div class="weather-best-line" id="best-walk-slot-banner"></div>
+              <div class="hourly-rail" id="hourly-walk-strip"></div>
             </div>
           </div>
         </div>
