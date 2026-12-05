@@ -25,6 +25,7 @@
     loading: false,
     voting: false,
     listenerAttached: false,
+    actionTokenSynced: false,
   };
 
   function esc(str) {
@@ -70,6 +71,7 @@
     if (json?.native_action_token) {
       try {
         window.GarminNativeNotif?.saveActionToken?.(json.native_action_token);
+        moduleState.actionTokenSynced = true;
       } catch (_) {}
     }
     return json;
@@ -345,6 +347,9 @@
       moduleState.insight = null;
       renderInsightCard();
       await syncLocalDailyNotification(null);
+      if (!moduleState.actionTokenSynced && window.GarminNativeNotif?.saveActionToken) {
+        aiApiCall({ action: "getLatestInsight" }).catch(() => {});
+      }
       return;
     }
 
@@ -362,6 +367,9 @@
     if (moduleState.insight && moduleState.insight.date === todayIso) {
       renderInsightCard();
       await syncLocalDailyNotification(moduleState.insight);
+      if (!moduleState.actionTokenSynced && window.GarminNativeNotif?.saveActionToken) {
+        aiApiCall({ action: "getLatestInsight" }).catch(() => {});
+      }
       return;
     }
 
@@ -382,6 +390,7 @@
       } catch (_) {}
     } finally {
       moduleState.loading = false;
+    moduleState.actionTokenSynced = false;
       renderInsightCard();
       await syncLocalDailyNotification(moduleState.insight);
     }
@@ -391,6 +400,7 @@
     moduleState.auth = null;
     moduleState.insight = null;
     moduleState.loading = false;
+    moduleState.actionTokenSynced = false;
     moduleState.prefs = {
       ai_insights_enabled: true,
       daily_notification_enabled: true,
@@ -424,6 +434,7 @@
       toast(`AI özet hatası: ${err.message}`);
     } finally {
       moduleState.loading = false;
+    moduleState.actionTokenSynced = false;
       if (btn) btn.disabled = false;
       renderInsightCard();
     }

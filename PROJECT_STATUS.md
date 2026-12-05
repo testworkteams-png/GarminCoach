@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v98` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v99` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v98"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v99"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -88,6 +88,9 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v99` (Bildirim Hızlı Aksiyon Anahtarı / `Su İç` Hatası Düzeltmesi):**
+  - `app.js` içinde `saveAuthSession()` çağrılarında `clearAuthSession()` yerine yalnızca yerel web depolamasını temizleyen `clearLocalAuthStorage()` kullanıldı; böylece `TOKEN_REFRESHED` ve giriş yenilemelerinde Android `SharedPreferences` içindeki `notif_action_token` anahtarının silinmesi önlendi (`clearActionToken()` yalnızca gerçek çıkış veya geçersiz oturum temizliğinde çalışır).
+  - `ai-insights.js` içine `actionTokenSynced` takibi eklendi; `ai_insights_enabled === false` veya bugünün özeti önbellekte olsa dahi Android native köprüsü mevcutsa `getLatestInsight` üzerinden aksiyon anahtarının senkronize edilmesi garanti altına alındı.
 - **`v98` (Antrenman Sekmesi `#tab-workouts` Titanyum Kronometre Yeniden Mimarisi):**
   - `#tab-workouts` 3 odaklı alt sekmeye (`Geçmiş` · `Kas & Plan` · `Rekorlar`) bölündü (`#wk-sub-nav`, `switchWorkoutSubTab`).
   - **Geçmiş & Haftalık Ritim (`renderWorkoutWeeklyHero`):** Çerçevesiz haftalık süre/seans/yük bandı, Fitbit tarzı 150 dk aktif bölge barı, Apple Fitness 7 günlük `Pzt–Paz` nokta şeridi, WHOOP tarzı tıklanabilir sonraki antrenman öneri bandı, tekleşmiş oransal branş çubuğu (`#wk-mix-bar`) + yatay kaydırılabilir filtre çipleri ve tarih gruplu kutusuz seans satırları (kürek `500m split`, kuvvet `kg` hacim, yürüyüş `dk/km` tempo + delta).

@@ -7136,8 +7136,13 @@ function getSavedAuthSession() {
   return null;
 }
 
+function clearLocalAuthStorage() {
+  try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (_) {}
+  try { sessionStorage.removeItem(AUTH_STORAGE_KEY); } catch (_) {}
+}
+
 function saveAuthSession(session, remember) {
-  clearAuthSession();
+  clearLocalAuthStorage();
   const store = remember ? localStorage : sessionStorage;
   try {
     store.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
@@ -7145,8 +7150,7 @@ function saveAuthSession(session, remember) {
 }
 
 function clearAuthSession() {
-  try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (_) {}
-  try { sessionStorage.removeItem(AUTH_STORAGE_KEY); } catch (_) {}
+  clearLocalAuthStorage();
   try { window.GarminNativeNotif?.clearActionToken?.(); } catch (_) {}
 }
 
