@@ -505,23 +505,33 @@ function renderTopbar() {
   const liveSlot = Array.isArray(w?.hourly_slots)
     ? w.hourly_slots.find((sl) => (sl?.day_offset ?? 0) === 0 && parseInt(String(sl?.hour || "").slice(0, 2), 10) === nowHr)
     : null;
-  const effTemp = liveSlot?.temp_c ?? w?.temp_c;
-  const effFeels = liveSlot?.feels_like_c ?? w?.feels_like_c;
-  const effWind = liveSlot?.wind_kmh ?? w?.wind_kmh;
+  const liveThemeWeather = window.GarminThemeEngine?.getLiveWeather?.() || null;
+  const effTemp = liveSlot?.temp_c ?? w?.temp_c ?? liveThemeWeather?.temp_c;
+  const effFeels = liveSlot?.feels_like_c ?? w?.feels_like_c ?? liveThemeWeather?.feels_like_c;
+  const effWind = liveSlot?.wind_kmh ?? w?.wind_kmh ?? liveThemeWeather?.wind_kmh;
   const effProb = Number(liveSlot?.precip_prob ?? w?.precip_prob ?? 0);
   const effAqi = liveSlot?.aqi ?? w?.aqi_max;
+  const hasGarminTemp = (liveSlot?.temp_c ?? w?.temp_c) != null;
+  const sourceTag = hasGarminTemp ? "garmin" : liveThemeWeather ? "live" : "";
 
   const ribbonTempEl = document.getElementById("ribbon-weather-temp");
   const ribbonCondEl = document.getElementById("ribbon-weather-cond");
   const ribbonMetaEl = document.getElementById("ribbon-weather-meta");
 
-  if (w && effTemp != null) {
+  if (effTemp != null) {
     const tempVal = Math.round(Number(effTemp));
     const feelsVal = effFeels != null ? Math.round(Number(effFeels)) : null;
-    if (ribbonTempEl) ribbonTempEl.textContent = `${tempVal}°`;
+    if (ribbonTempEl) {
+      ribbonTempEl.textContent = `${tempVal}°`;
+      if (sourceTag) ribbonTempEl.dataset.source = sourceTag;
+    }
 
-    if (ribbonCondEl && (!ribbonCondEl.textContent || ribbonCondEl.textContent === "Hava yükleniyor")) {
-      ribbonCondEl.textContent = effProb >= 55 ? "Yağışlı" : Number(effWind) >= 24 ? "Rüzgarlı" : "Açık";
+    if (ribbonCondEl) {
+      const garminCond = effProb >= 55 ? "Yağışlı" : Number(effWind) >= 24 ? "Rüzgarlı" : "Açık";
+      ribbonCondEl.dataset.garminCond = garminCond;
+      if (!ribbonCondEl.textContent || ribbonCondEl.textContent === "Hava yükleniyor") {
+        ribbonCondEl.textContent = garminCond;
+      }
     }
 
     if (ribbonMetaEl) {
@@ -531,11 +541,20 @@ function renderTopbar() {
       else if (effWind != null) metaParts.push(`${Math.round(Number(effWind))} km/s`);
       if (effAqi != null) metaParts.push(`AQI ${Math.round(Number(effAqi))}`);
       ribbonMetaEl.textContent = metaParts.join(" · ") || "--";
+      if (sourceTag) ribbonMetaEl.dataset.source = sourceTag;
     }
   } else {
-    if (ribbonTempEl) ribbonTempEl.textContent = "--°";
-    if (ribbonMetaEl) ribbonMetaEl.textContent = "--";
+    if (ribbonTempEl) {
+      ribbonTempEl.textContent = "--°";
+      delete ribbonTempEl.dataset.source;
+    }
+    if (ribbonMetaEl) {
+      ribbonMetaEl.textContent = "--";
+      delete ribbonMetaEl.dataset.source;
+    }
   }
+
+  window.GarminThemeEngine?.syncRibbonDisplay?.();
 
   const syncEl = document.getElementById("pill-sync-time");
   const sepSync = document.getElementById("ribbon-sep-sync");

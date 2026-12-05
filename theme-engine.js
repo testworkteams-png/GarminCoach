@@ -4,7 +4,7 @@
   const OVERRIDE_KEY = "garmincoach_theme_override_v1";
   const CALM_KEY = "garmincoach_theme_calm_v1";
   const BANNER_DISMISS_KEY = "garmincoach_theme_banner_dismiss_v1";
-  const WEATHER_CACHE_KEY = "garmincoach_weather_theme_cache_v1";
+  const WEATHER_CACHE_KEY = "garmincoach_weather_theme_cache_v2";
   const WEATHER_TTL_MS = 20 * 60 * 1000;
 
   // Resmi Diyanet İşleri Başkanlığı takvim tarihleri (1. gün başlangıç tarihleri; birden fazla Ramazan içeren yıllar dahil)
@@ -206,6 +206,15 @@
       themeColor: "#04121c",
       particles: "rain",
     },
+    weather_storm: {
+      id: "weather_storm",
+      category: "weather",
+      name: "Sağanak & Fırtına",
+      shortLabel: "Fırtına",
+      icon: "⛈️",
+      themeColor: "#0a101c",
+      particles: "rain",
+    },
     weather_snow: {
       id: "weather_snow",
       category: "weather",
@@ -229,6 +238,7 @@
   const RIBBON_ATMO_ICONS = {
     weather_snow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"/><line x1="4.2" y1="7.5" x2="19.8" y2="16.5"/><line x1="19.8" y1="7.5" x2="4.2" y2="16.5"/><polyline points="9.5 5 12 7.5 14.5 5"/><polyline points="9.5 19 12 16.5 14.5 19"/></svg>',
     weather_rain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 15H7a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17.2 8a3.5 3.5 0 0 1 .3 7z"/><line x1="9" y1="18" x2="8" y2="21"/><line x1="13" y1="18" x2="12" y2="21"/><line x1="17" y1="18" x2="16" y2="21"/></svg>',
+    weather_storm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 15H7a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17.2 8a3.5 3.5 0 0 1 .3 7z"/><polyline points="13 15 10.5 19 13.5 19 11.5 22.5"/></svg>',
     weather_cloudy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 18H7a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17.2 11a3.5 3.5 0 0 1 .3 7z"/></svg>',
     weather_fog: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 13H7.5a3.5 3.5 0 0 1-.4-6.98 4.8 4.8 0 0 1 9.35.98A3 3 0 0 1 17 13z"/><line x1="5" y1="16.5" x2="19" y2="16.5"/><line x1="7" y1="20" x2="17" y2="20"/></svg>',
     weather_wind: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2"/><path d="M12.59 19.41A2 2 0 1 0 14 16H2"/><path d="M17.73 7.73A2.5 2.5 0 1 1 19.5 12H2"/></svg>',
@@ -241,6 +251,7 @@
   const PREVIEW_WEATHER_LABELS = {
     weather_snow: "Kar yağışlı",
     weather_rain: "Yağmurlu",
+    weather_storm: "Sağanak & Fırtına",
     weather_cloudy: "Bulutlu",
     weather_fog: "Sisli",
     weather_wind: "Rüzgarlı",
@@ -286,19 +297,40 @@
         } else {
           condText = wmo;
         }
-      } else if (!isHoliday && overrideMode === "classic") {
-        condText = "Sade mod";
+      } else if (overrideMode === "classic") {
+        condText = "Sade görünüm";
+      } else if (condEl.dataset.garminCond) {
+        condText = condEl.dataset.garminCond;
+      } else {
+        condText = isHoliday ? "Canlı hava bekleniyor" : "Açık";
       }
-      if (condText) {
-        condEl.textContent = condText;
-      } else if (!condEl.textContent || condEl.textContent === "Hava yükleniyor") {
-        condEl.textContent = isHoliday ? "Canlı hava bekleniyor" : "Açık";
-      }
+      condEl.textContent = condText;
     }
 
     const tempEl = document.getElementById("ribbon-weather-temp");
-    if (tempEl && (tempEl.textContent === "--°" || !tempEl.textContent) && weather?.temp_c != null) {
-      tempEl.textContent = `${Math.round(Number(weather.temp_c))}°`;
+    if (tempEl && weather?.temp_c != null) {
+      const hasGarmin = tempEl.dataset.source === "garmin";
+      const curText = tempEl.textContent;
+      if (!hasGarmin || curText === "--°" || !curText) {
+        tempEl.textContent = `${Math.round(Number(weather.temp_c))}°`;
+        if (!hasGarmin) tempEl.dataset.source = "live";
+      }
+    }
+
+    const metaEl = document.getElementById("ribbon-weather-meta");
+    if (metaEl && weather) {
+      const hasGarmin = metaEl.dataset.source === "garmin";
+      const curMeta = metaEl.textContent;
+      if (!hasGarmin || curMeta === "--" || !curMeta) {
+        const parts = [];
+        if (weather.feels_like_c != null) parts.push(`Hiss. ${Math.round(Number(weather.feels_like_c))}°`);
+        if (weather.wind_kmh != null) parts.push(`${Math.round(Number(weather.wind_kmh))} km/s`);
+        if (weather.humidity != null) parts.push(`%${Math.round(Number(weather.humidity))} nem`);
+        if (parts.length > 0) {
+          metaEl.textContent = parts.join(" · ");
+          if (!hasGarmin) metaEl.dataset.source = "live";
+        }
+      }
     }
 
     const holEl = document.getElementById("ribbon-holiday-tag");
@@ -323,15 +355,155 @@
       this.mode = "classic";
       this.atmoId = "classic";
       this.calm = false;
+      this.weatherCtx = { weather_code: null, is_day: 1, wind_kmh: 0 };
+      this.sprites = null;
       this.rafId = null;
       this.lastTs = 0;
       this.elapsed = 0;
       this.entities = [];
       this.splashes = [];
+      this.ripples = [];
+      this.stormClouds = [];
+      this.flashAlpha = 0;
+      this.flashDouble = false;
+      this.nextFlashAt = 7;
       this.shootingStar = null;
       this.nextShootAt = 8;
       this.resizeObs = null;
       this.bound = false;
+    }
+
+    makeOffscreen(w, h, drawFn) {
+      if (typeof document === "undefined") return null;
+      const c = document.createElement("canvas");
+      const scale = Math.min(this.dpr || 1, 2);
+      c.width = Math.max(1, Math.round(w * scale));
+      c.height = Math.max(1, Math.round(h * scale));
+      const g = c.getContext("2d");
+      if (g) {
+        g.setTransform(scale, 0, 0, scale, 0, 0);
+        drawFn(g, w, h);
+      }
+      return c;
+    }
+
+    ensureSprites() {
+      if (this.sprites || typeof document === "undefined") return;
+      const buildSnowOrb = (rgb) =>
+        this.makeOffscreen(32, 32, (g) => {
+          const rad = g.createRadialGradient(16, 16, 0, 16, 16, 15);
+          rad.addColorStop(0, `rgba(${rgb}, 0.98)`);
+          rad.addColorStop(0.32, `rgba(${rgb}, 0.72)`);
+          rad.addColorStop(0.7, `rgba(${rgb}, 0.18)`);
+          rad.addColorStop(1, `rgba(${rgb}, 0)`);
+          g.fillStyle = rad;
+          g.beginPath();
+          g.arc(16, 16, 15, 0, Math.PI * 2);
+          g.fill();
+        });
+
+      const buildSnowCrystal = (rgb) =>
+        this.makeOffscreen(40, 40, (g) => {
+          const halo = g.createRadialGradient(20, 20, 0, 20, 20, 19);
+          halo.addColorStop(0, `rgba(${rgb}, 0.42)`);
+          halo.addColorStop(0.45, `rgba(${rgb}, 0.12)`);
+          halo.addColorStop(1, `rgba(${rgb}, 0)`);
+          g.fillStyle = halo;
+          g.beginPath();
+          g.arc(20, 20, 19, 0, Math.PI * 2);
+          g.fill();
+
+          g.save();
+          g.translate(20, 20);
+          g.strokeStyle = `rgba(${rgb}, 0.95)`;
+          g.lineCap = "round";
+          g.lineWidth = 1.25;
+          for (let i = 0; i < 6; i++) {
+            g.save();
+            g.rotate((i * Math.PI) / 3);
+            g.beginPath();
+            g.moveTo(0, 0);
+            g.lineTo(0, -13);
+            g.moveTo(0, -7);
+            g.lineTo(-3.2, -10.2);
+            g.moveTo(0, -7);
+            g.lineTo(3.2, -10.2);
+            g.stroke();
+            g.restore();
+          }
+          g.fillStyle = `rgba(255,255,255,0.98)`;
+          g.beginPath();
+          g.arc(0, 0, 1.6, 0, Math.PI * 2);
+          g.fill();
+          g.restore();
+        });
+
+      const buildCloud = (coreRgb, edgeRgb) =>
+        this.makeOffscreen(128, 72, (g) => {
+          const rad = g.createRadialGradient(64, 34, 4, 64, 36, 58);
+          rad.addColorStop(0, `rgba(${coreRgb}, 0.92)`);
+          rad.addColorStop(0.48, `rgba(${edgeRgb}, 0.56)`);
+          rad.addColorStop(0.82, `rgba(${edgeRgb}, 0.16)`);
+          rad.addColorStop(1, `rgba(${edgeRgb}, 0)`);
+          g.save();
+          g.translate(64, 36);
+          g.scale(1, 0.56);
+          g.translate(-64, -36);
+          g.fillStyle = rad;
+          g.beginPath();
+          g.arc(64, 36, 58, 0, Math.PI * 2);
+          g.fill();
+          g.restore();
+        });
+
+      const buildMist = (rgb) =>
+        this.makeOffscreen(160, 48, (g) => {
+          const hg = g.createLinearGradient(0, 24, 160, 24);
+          hg.addColorStop(0, `rgba(${rgb}, 0)`);
+          hg.addColorStop(0.28, `rgba(${rgb}, 0.72)`);
+          hg.addColorStop(0.5, `rgba(${rgb}, 0.95)`);
+          hg.addColorStop(0.72, `rgba(${rgb}, 0.72)`);
+          hg.addColorStop(1, `rgba(${rgb}, 0)`);
+          g.fillStyle = hg;
+          g.fillRect(0, 8, 160, 32);
+
+          const vg = g.createLinearGradient(0, 0, 0, 48);
+          vg.addColorStop(0, "rgba(0,0,0,1)");
+          vg.addColorStop(0.32, "rgba(0,0,0,0)");
+          vg.addColorStop(0.68, "rgba(0,0,0,0)");
+          vg.addColorStop(1, "rgba(0,0,0,1)");
+          g.globalCompositeOperation = "destination-out";
+          g.fillStyle = vg;
+          g.fillRect(0, 0, 160, 48);
+          g.globalCompositeOperation = "source-over";
+        });
+
+      const buildBokeh = (rgb) =>
+        this.makeOffscreen(24, 24, (g) => {
+          const rad = g.createRadialGradient(12, 12, 0, 12, 12, 11);
+          rad.addColorStop(0, `rgba(${rgb}, 0.96)`);
+          rad.addColorStop(0.35, `rgba(${rgb}, 0.55)`);
+          rad.addColorStop(1, `rgba(${rgb}, 0)`);
+          g.fillStyle = rad;
+          g.beginPath();
+          g.arc(12, 12, 11, 0, Math.PI * 2);
+          g.fill();
+        });
+
+      this.sprites = {
+        snowOrb: buildSnowOrb("238,247,255"),
+        snowOrbGold: buildSnowOrb("246,214,142"),
+        snowCrystal: buildSnowCrystal("232,245,255"),
+        snowCrystalGold: buildSnowCrystal("246,214,142"),
+        cloudLight: buildCloud("232,239,246", "196,208,220"),
+        cloudDark: buildCloud("154,168,184", "114,128,146"),
+        mistBand: buildMist("216,226,232"),
+        mistViolet: buildMist("174,142,216"),
+        bokehAmber: buildBokeh("238,184,96"),
+        bokehCrimson: buildBokeh("226,96,90"),
+        bokehViolet: buildBokeh("182,142,232"),
+        bokehStar: buildBokeh("244,246,240"),
+      };
     }
 
     bind() {
@@ -364,7 +536,7 @@
       const stage = this.canvas.parentElement;
       const rect = stage ? stage.getBoundingClientRect() : this.canvas.getBoundingClientRect();
       const w = Math.max(1, Math.round(rect.width || 360));
-      const h = Math.max(1, Math.round(rect.height || 104));
+      const h = Math.max(1, Math.round(rect.height || 112));
       const dpr = Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, 2);
       if (w === this.width && h === this.height && dpr === this.dpr) return;
       this.width = w;
@@ -373,6 +545,7 @@
       this.canvas.width = Math.round(w * dpr);
       this.canvas.height = Math.round(h * dpr);
       if (this.ctx) this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.ensureSprites();
       this.seedEntities();
       this.drawFrame(0);
     }
@@ -380,6 +553,7 @@
     resolveAtmoEffect(atmoId) {
       if (atmoId === "weather_snow" || atmoId === "yilbasi") return "snow";
       if (atmoId === "weather_rain") return "rain";
+      if (atmoId === "weather_storm") return "storm";
       if (atmoId === "weather_cloudy") return "cloudy";
       if (atmoId === "weather_fog") return "fog";
       if (atmoId === "weather_wind") return "wind";
@@ -390,8 +564,16 @@
       return "none";
     }
 
-    setMode(atmoId, calm) {
+    setMode(atmoId, calm, weather) {
       this.bind();
+      this.ensureSprites();
+      if (weather && typeof weather === "object") {
+        this.weatherCtx = {
+          weather_code: weather.weather_code != null ? Number(weather.weather_code) : null,
+          is_day: weather.is_day != null ? Number(weather.is_day) : 1,
+          wind_kmh: Number(weather.wind_kmh ?? weather.wind_speed_10m ?? 0),
+        };
+      }
       const nextEffect = this.resolveAtmoEffect(atmoId);
       const changed = nextEffect !== this.mode || atmoId !== this.atmoId;
       this.atmoId = atmoId || "classic";
@@ -399,8 +581,13 @@
       this.calm = Boolean(calm);
       if (changed) {
         this.splashes = [];
+        this.ripples = [];
+        this.stormClouds = [];
+        this.flashAlpha = 0;
+        this.flashDouble = false;
+        this.nextFlashAt = this.elapsed + 5 + Math.random() * 6;
         this.shootingStar = null;
-        this.nextShootAt = 6 + Math.random() * 6;
+        this.nextShootAt = this.elapsed + 6 + Math.random() * 6;
         this.seedEntities();
       }
       this.syncPlayState();
@@ -442,82 +629,99 @@
 
     seedEntities() {
       const W = Math.max(240, this.width || 360);
-      const H = Math.max(88, this.height || 104);
+      const H = Math.max(96, this.height || 112);
       const list = [];
+      this.stormClouds = [];
 
       if (this.mode === "snow") {
         const isYilbasi = this.atmoId === "yilbasi";
-        const count = 64;
+        const count = Math.max(56, Math.min(88, Math.round(W * 0.16)));
         for (let i = 0; i < count; i++) {
-          const tier = i < 24 ? 0 : i < 48 ? 1 : 2;
-          const r = tier === 0 ? 0.75 + Math.random() * 0.45 : tier === 1 ? 1.4 + Math.random() * 0.8 : 2.5 + Math.random() * 1.1;
+          const ratio = i / count;
+          const tier = ratio < 0.44 ? 0 : ratio < 0.80 ? 1 : 2;
           list.push({
             tier,
             x: Math.random() * W,
             y: Math.random() * H,
-            r,
-            vy: tier === 0 ? 11 + Math.random() * 7 : tier === 1 ? 18 + Math.random() * 11 : 28 + Math.random() * 14,
-            amp: tier === 0 ? 5 : tier === 1 ? 11 : 17,
-            freq1: 0.7 + Math.random() * 0.7,
-            freq2: 1.5 + Math.random() * 0.9,
+            r: tier === 0 ? 0.8 + Math.random() * 0.55 : tier === 1 ? 5 + Math.random() * 3.5 : 9 + Math.random() * 5,
+            vy: tier === 0 ? 14 + Math.random() * 8 : tier === 1 ? 22 + Math.random() * 11 : 30 + Math.random() * 13,
+            windFactor: tier === 0 ? 0.5 : tier === 1 ? 0.9 : 1.25,
+            amp: tier === 0 ? 4 : tier === 1 ? 9 : 14,
+            freq: 0.75 + Math.random() * 0.85,
             phase: Math.random() * Math.PI * 2,
-            alpha: tier === 0 ? 0.34 + Math.random() * 0.2 : tier === 1 ? 0.56 + Math.random() * 0.24 : 0.78 + Math.random() * 0.18,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 0.9,
+            alpha: tier === 0 ? 0.42 + Math.random() * 0.26 : tier === 1 ? 0.68 + Math.random() * 0.22 : 0.80 + Math.random() * 0.16,
             gold: isYilbasi && i % 5 === 0,
           });
         }
-      } else if (this.mode === "rain") {
-        const count = 56;
+      } else if (this.mode === "rain" || this.mode === "storm") {
+        const isStorm = this.mode === "storm";
+        const count = isStorm ? 94 : 68;
         for (let i = 0; i < count; i++) {
-          const near = i >= 36;
+          const near = i >= Math.round(count * 0.58);
           list.push({
             near,
-            x: Math.random() * (W + 40) - 20,
+            x: Math.random() * (W + 70) - 20,
             y: Math.random() * H,
-            len: near ? 15 + Math.random() * 8 : 9 + Math.random() * 6,
-            vy: near ? 290 + Math.random() * 90 : 190 + Math.random() * 60,
-            vx: near ? -56 : -38,
-            lw: near ? 1.15 : 0.75,
-            alpha: near ? 0.34 + Math.random() * 0.2 : 0.16 + Math.random() * 0.12,
+            len: near ? (isStorm ? 22 : 16) + Math.random() * 9 : 10 + Math.random() * 6,
+            vy: near ? (isStorm ? 410 : 320) + Math.random() * 95 : (isStorm ? 270 : 215) + Math.random() * 60,
+            vx: near ? (isStorm ? -105 : -62) : isStorm ? -74 : -42,
+            lw: near ? (isStorm ? 1.35 : 1.15) : 0.78,
+            alpha: near ? 0.42 + Math.random() * 0.22 : 0.20 + Math.random() * 0.14,
           });
         }
+        if (isStorm) {
+          for (let i = 0; i < 6; i++) {
+            this.stormClouds.push({
+              x: (i / 6) * (W + 140) - 70,
+              y: 12 + (i % 2) * 14,
+              w: 118 + (i % 3) * 26,
+              h: 52 + (i % 2) * 14,
+              vx: 9 + (i % 3) * 3.5,
+              alpha: 0.28 + (i % 2) * 0.08,
+            });
+          }
+        }
       } else if (this.mode === "cloudy") {
-        const count = 7;
+        const count = 8;
         for (let i = 0; i < count; i++) {
           const near = i >= 4;
-          const lobes = [];
-          const lobeCount = 4 + (i % 3);
-          for (let j = 0; j < lobeCount; j++) {
-            lobes.push({
-              ox: (j - (lobeCount - 1) / 2) * (near ? 24 : 18) + (Math.random() - 0.5) * 10,
-              oy: (Math.random() - 0.5) * 10,
-              rx: near ? 36 + Math.random() * 20 : 28 + Math.random() * 16,
-              ry: near ? 16 + Math.random() * 7 : 13 + Math.random() * 6,
+          const puffs = [];
+          const puffCount = 3 + (i % 2);
+          for (let j = 0; j < puffCount; j++) {
+            puffs.push({
+              ox: (j - (puffCount - 1) / 2) * (near ? 26 : 20),
+              oy: j === 1 ? -6 : 2,
+              w: near ? 96 + (j % 2) * 18 : 74 + (j % 2) * 14,
+              h: near ? 50 : 38,
+              dark: j === puffCount - 1 && near,
             });
           }
           list.push({
             near,
             x: (i / count) * (W + 180) - 90,
-            y: 16 + ((i * 29) % Math.max(26, H - 44)),
-            vx: near ? 7 + Math.random() * 4 : 3.5 + Math.random() * 2.5,
-            alpha: near ? 0.095 : 0.058,
-            lobes,
+            y: 18 + ((i * 25) % Math.max(28, H - 46)),
+            vx: near ? 8.5 + Math.random() * 4 : 4 + Math.random() * 2.5,
+            alpha: near ? 0.28 + Math.random() * 0.08 : 0.18 + Math.random() * 0.06,
+            puffs,
           });
         }
       } else if (this.mode === "fog") {
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < 7; i++) {
           list.push({
             kind: "band",
-            x: (i * 0.23) * W,
-            y: 14 + (i / 4) * (H - 28),
-            w: W * (0.65 + (i % 2) * 0.25),
-            h: 22 + (i % 3) * 8,
+            x: (i * 0.19) * W,
+            y: 10 + (i / 6) * (H - 22),
+            w: W * (0.58 + (i % 3) * 0.18),
+            h: 26 + (i % 3) * 9,
             dir: i % 2 === 0 ? 1 : -1,
-            speed: 5 + i * 1.4,
-            phase: i * 1.3,
-            alpha: 0.055 + (i % 3) * 0.018,
+            speed: 5.5 + (i % 3) * 2.2,
+            phase: i * 1.15,
+            alpha: 0.16 + (i % 3) * 0.04,
           });
         }
-        for (let i = 0; i < 22; i++) {
+        for (let i = 0; i < 24; i++) {
           list.push({
             kind: "mote",
             x: Math.random() * W,
@@ -525,80 +729,96 @@
             r: 0.9 + Math.random() * 1.3,
             vx: 6 + Math.random() * 8,
             phase: Math.random() * Math.PI * 2,
-            alpha: 0.16 + Math.random() * 0.18,
+            alpha: 0.22 + Math.random() * 0.20,
           });
         }
       } else if (this.mode === "wind") {
-        for (let i = 0; i < 8; i++) {
+        for (let i = 0; i < 10; i++) {
           list.push({
             kind: "streak",
-            x: Math.random() * (W + 140) - 140,
-            y: 12 + ((i * 19) % Math.max(24, H - 24)),
-            len: 55 + Math.random() * 75,
-            vx: 110 + Math.random() * 90,
-            curve: (Math.random() - 0.5) * 14,
-            alpha: 0.14 + Math.random() * 0.14,
+            x: Math.random() * (W + 160) - 160,
+            y: 12 + ((i * 17) % Math.max(26, H - 24)),
+            len: 64 + Math.random() * 88,
+            vx: 130 + Math.random() * 95,
+            curve: (Math.random() - 0.5) * 16,
+            alpha: 0.18 + Math.random() * 0.16,
           });
         }
-        for (let i = 0; i < 22; i++) {
+        for (let i = 0; i < 28; i++) {
           list.push({
             kind: "dust",
             x: Math.random() * W,
             y: Math.random() * H,
-            r: 0.7 + Math.random() * 1.0,
-            vx: 75 + Math.random() * 85,
-            vy: (Math.random() - 0.5) * 12,
-            alpha: 0.22 + Math.random() * 0.22,
+            r: 0.8 + Math.random() * 1.1,
+            vx: 85 + Math.random() * 95,
+            vy: (Math.random() - 0.5) * 14,
+            alpha: 0.28 + Math.random() * 0.24,
           });
         }
       } else if (this.mode === "sunny") {
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < 5; i++) {
           list.push({
             kind: "ray",
-            angle: 2.15 + i * 0.16,
-            width: 34 + i * 12,
-            phase: i * 1.4,
-            alpha: 0.065 + (i % 2) * 0.025,
+            angle: 2.08 + i * 0.14,
+            width: 32 + i * 11,
+            phase: i * 1.25,
+            alpha: 0.08 + (i % 2) * 0.03,
           });
         }
-        for (let i = 0; i < 20; i++) {
+        for (let i = 0; i < 24; i++) {
           list.push({
             kind: "mote",
-            x: W * (0.28 + Math.random() * 0.72),
+            x: W * (0.22 + Math.random() * 0.78),
             y: Math.random() * H,
-            r: 0.75 + Math.random() * 1.15,
+            size: 5 + Math.random() * 5,
             vx: -4 - Math.random() * 6,
             vy: 3 + Math.random() * 5,
             phase: Math.random() * Math.PI * 2,
-            alpha: 0.22 + Math.random() * 0.28,
+            alpha: 0.34 + Math.random() * 0.30,
           });
         }
       } else if (this.mode === "night") {
-        for (let i = 0; i < 48; i++) {
+        for (let i = 0; i < 56; i++) {
           list.push({
             x: Math.random() * W,
-            y: Math.random() * (H * 0.84),
-            r: i % 7 === 0 ? 1.35 : 0.65 + Math.random() * 0.6,
+            y: Math.random() * (H * 0.86),
+            r: i % 8 === 0 ? 1.55 : 0.65 + Math.random() * 0.7,
+            sparkle: i % 11 === 0,
             phase: Math.random() * Math.PI * 2,
-            speed: 1.1 + Math.random() * 2.2,
+            speed: 1.0 + Math.random() * 2.2,
             warm: i % 4 === 0,
-            alpha: 0.35 + Math.random() * 0.55,
+            alpha: 0.42 + Math.random() * 0.52,
           });
         }
       } else if (this.mode === "holiday") {
         const isReligious = this.atmoId === "ramazan" || this.atmoId === "kurban";
         const isHalloween = this.atmoId === "halloween";
-        const count = 30;
+        const count = 34;
         for (let i = 0; i < count; i++) {
           list.push({
+            kind: isHalloween && i < 3 ? "mist" : "bokeh",
             x: Math.random() * W,
             y: Math.random() * H,
-            r: 0.9 + Math.random() * 1.5,
+            w: W * 0.65,
+            h: 28,
+            dir: i % 2 === 0 ? 1 : -1,
+            size: 5.5 + Math.random() * 6.5,
             vy: -(7 + Math.random() * 11),
+            vx: 5 + Math.random() * 4,
             sway: 6 + Math.random() * 8,
             phase: Math.random() * Math.PI * 2,
-            alpha: 0.28 + Math.random() * 0.42,
-            tone: isReligious ? (i % 3 === 0 ? "star" : "amber") : isHalloween ? (i % 3 === 0 ? "amber" : "violet") : i % 3 === 0 ? "crimson" : "amber",
+            alpha: isHalloween && i < 3 ? 0.14 : 0.42 + Math.random() * 0.36,
+            tone: isReligious
+              ? i % 3 === 0
+                ? "bokehStar"
+                : "bokehAmber"
+              : isHalloween
+              ? i % 3 === 0
+                ? "bokehAmber"
+                : "bokehViolet"
+              : i % 3 === 0
+              ? "bokehCrimson"
+              : "bokehAmber",
           });
         }
       }
@@ -613,172 +833,256 @@
       ctx.clearRect(0, 0, W, H);
       if (this.mode === "none") return;
 
+      this.ensureSprites();
+      const sp = this.sprites || {};
       const t = this.elapsed;
 
       if (this.mode === "snow") {
+        const globalWind = Math.sin(t * 0.45) * 18 + Math.sin(t * 0.21) * 9;
         for (const p of this.entities) {
           if (dt > 0) {
             p.y += p.vy * dt;
-            if (p.y > H + 6) {
-              p.y = -6;
+            p.x += globalWind * p.windFactor * dt;
+            p.rot += p.vrot * dt;
+            if (p.y > H + 12) {
+              p.y = -12;
               p.x = Math.random() * W;
             }
+            if (p.x < -14) p.x += W + 28;
+            if (p.x > W + 14) p.x -= W + 28;
           }
-          const swayX = p.x + Math.sin(t * p.freq1 + p.phase) * p.amp + Math.sin(t * p.freq2 + p.phase * 1.7) * (p.amp * 0.35);
-          const drawX = ((swayX % (W + 12)) + (W + 12)) % (W + 12) - 6;
-          const edgeFade = p.y > H * 0.78 ? Math.max(0.15, 1 - (p.y - H * 0.78) / (H * 0.24)) : 1;
-          const a = p.alpha * edgeFade * (0.85 + 0.15 * Math.sin(t * 2.2 + p.phase));
+          const swayX = p.x + Math.sin(t * p.freq + p.phase) * p.amp;
+          const drawX = ((swayX % (W + 24)) + (W + 24)) % (W + 24) - 12;
+          const edgeFade = p.y > H * 0.80 ? Math.max(0.18, 1 - (p.y - H * 0.80) / (H * 0.22)) : 1;
+          const a = p.alpha * edgeFade * (0.86 + 0.14 * Math.sin(t * 2.1 + p.phase));
+          ctx.globalAlpha = Math.max(0, Math.min(1, a));
 
-          if (p.tier === 2) {
-            const g = ctx.createRadialGradient(drawX, p.y, 0, drawX, p.y, p.r * 1.5);
-            const col = p.gold ? `232,190,118` : `244,244,240`;
-            g.addColorStop(0, `rgba(${col},${a.toFixed(3)})`);
-            g.addColorStop(0.55, `rgba(${col},${(a * 0.52).toFixed(3)})`);
-            g.addColorStop(1, `rgba(${col},0)`);
-            ctx.fillStyle = g;
-            ctx.beginPath();
-            ctx.arc(drawX, p.y, p.r * 1.5, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            ctx.fillStyle = p.gold ? `rgba(232,190,118,${a.toFixed(3)})` : `rgba(238,242,246,${a.toFixed(3)})`;
+          if (p.tier === 0) {
+            ctx.fillStyle = p.gold ? "#f6d68e" : "#eef7ff";
             ctx.beginPath();
             ctx.arc(drawX, p.y, p.r, 0, Math.PI * 2);
             ctx.fill();
+          } else if (p.tier === 1 && sp.snowOrb) {
+            const img = p.gold && sp.snowOrbGold ? sp.snowOrbGold : sp.snowOrb;
+            ctx.drawImage(img, drawX - p.r * 0.5, p.y - p.r * 0.5, p.r, p.r);
+          } else if (sp.snowCrystal) {
+            const img = p.gold && sp.snowCrystalGold ? sp.snowCrystalGold : sp.snowCrystal;
+            ctx.save();
+            ctx.translate(drawX, p.y);
+            ctx.rotate(p.rot);
+            ctx.drawImage(img, -p.r * 0.5, -p.r * 0.5, p.r, p.r);
+            ctx.restore();
           }
         }
-      } else if (this.mode === "rain") {
+        ctx.globalAlpha = 1;
+
+        const frostGrad = ctx.createLinearGradient(0, H - 3, 0, H);
+        frostGrad.addColorStop(0, "rgba(214,236,255,0)");
+        frostGrad.addColorStop(1, "rgba(214,236,255,0.16)");
+        ctx.fillStyle = frostGrad;
+        ctx.fillRect(0, H - 3, W, 3);
+      } else if (this.mode === "rain" || this.mode === "storm") {
+        const isStorm = this.mode === "storm";
+        if (isStorm && sp.cloudDark) {
+          for (const sc of this.stormClouds) {
+            if (dt > 0) {
+              sc.x += sc.vx * dt;
+              if (sc.x > W + 90) sc.x = -sc.w - 40;
+            }
+            ctx.globalAlpha = sc.alpha;
+            ctx.drawImage(sp.cloudDark, sc.x, sc.y - sc.h * 0.5, sc.w, sc.h);
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        ctx.lineCap = "round";
         for (const p of this.entities) {
           if (dt > 0) {
             p.x += p.vx * dt;
             p.y += p.vy * dt;
             if (p.y >= H - 2) {
-              if (p.near && this.splashes.length < 18 && Math.random() < 0.45) {
-                this.splashes.push({ x: p.x, y: H - 2, vx: -12 + Math.random() * 24, vy: -(18 + Math.random() * 20), life: 0.24, max: 0.24 });
-                this.splashes.push({ x: p.x, y: H - 2, vx: -18 + Math.random() * 36, vy: -(14 + Math.random() * 16), life: 0.22, max: 0.22 });
+              if (p.near && this.splashes.length < 22 && Math.random() < (isStorm ? 0.6 : 0.45)) {
+                this.splashes.push({ x: p.x, y: H - 2, vx: -15 + Math.random() * 30, vy: -(22 + Math.random() * 22), life: 0.25, max: 0.25 });
+                this.splashes.push({ x: p.x, y: H - 2, vx: -20 + Math.random() * 40, vy: -(16 + Math.random() * 18), life: 0.22, max: 0.22 });
+                if (this.ripples.length < 10) {
+                  this.ripples.push({ x: p.x, y: H - 2, r: 1.5, maxR: 8 + Math.random() * 5, life: 0.28, max: 0.28 });
+                }
               }
-              p.y = -p.len - Math.random() * 14;
-              p.x = Math.random() * (W + 50);
+              p.y = -p.len - Math.random() * 16;
+              p.x = Math.random() * (W + 75);
             }
           }
           const dx = (p.vx / p.vy) * p.len;
-          const grad = ctx.createLinearGradient(p.x - dx, p.y - p.len, p.x, p.y);
-          grad.addColorStop(0, "rgba(186,214,232,0)");
-          grad.addColorStop(1, `rgba(202,226,240,${p.alpha.toFixed(3)})`);
-          ctx.strokeStyle = grad;
+          const tailX = p.x - dx;
+          const tailY = p.y - p.len;
+          ctx.strokeStyle = isStorm
+            ? `rgba(198,220,248,${(p.alpha * 0.72).toFixed(3)})`
+            : `rgba(196,226,244,${(p.alpha * 0.68).toFixed(3)})`;
           ctx.lineWidth = p.lw;
           ctx.beginPath();
-          ctx.moveTo(p.x - dx, p.y - p.len);
+          ctx.moveTo(tailX, tailY);
           ctx.lineTo(p.x, p.y);
           ctx.stroke();
+
+          ctx.fillStyle = isStorm
+            ? `rgba(226,238,255,${Math.min(1, p.alpha * 1.15).toFixed(3)})`
+            : `rgba(222,240,252,${Math.min(1, p.alpha * 1.1).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.near ? 0.9 : 0.6, 0, Math.PI * 2);
+          ctx.fill();
         }
+
         for (let i = this.splashes.length - 1; i >= 0; i--) {
-          const sp = this.splashes[i];
+          const s = this.splashes[i];
           if (dt > 0) {
-            sp.x += sp.vx * dt;
-            sp.y += sp.vy * dt;
-            sp.vy += 120 * dt;
-            sp.life -= dt;
+            s.x += s.vx * dt;
+            s.y += s.vy * dt;
+            s.vy += 135 * dt;
+            s.life -= dt;
           }
-          if (sp.life <= 0) {
+          if (s.life <= 0) {
             this.splashes.splice(i, 1);
             continue;
           }
-          const a = (sp.life / sp.max) * 0.42;
-          ctx.fillStyle = `rgba(206,228,242,${a.toFixed(3)})`;
+          const a = (s.life / s.max) * 0.56;
+          ctx.fillStyle = `rgba(216,236,250,${a.toFixed(3)})`;
           ctx.beginPath();
-          ctx.arc(sp.x, sp.y, 1, 0, Math.PI * 2);
+          ctx.arc(s.x, s.y, 1.05, 0, Math.PI * 2);
           ctx.fill();
         }
+
+        for (let i = this.ripples.length - 1; i >= 0; i--) {
+          const rp = this.ripples[i];
+          if (dt > 0) rp.life -= dt;
+          if (rp.life <= 0) {
+            this.ripples.splice(i, 1);
+            continue;
+          }
+          const prog = 1 - rp.life / rp.max;
+          const rad = rp.r + (rp.maxR - rp.r) * prog;
+          const a = (rp.life / rp.max) * 0.38;
+          ctx.strokeStyle = `rgba(212,234,250,${a.toFixed(3)})`;
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.ellipse(rp.x, rp.y, rad, Math.max(1, rad * 0.24), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        if (isStorm && dt > 0) {
+          if (t >= this.nextFlashAt) {
+            this.flashAlpha = 0.18;
+            this.flashDouble = true;
+            this.nextFlashAt = t + 6 + Math.random() * 7;
+          }
+          if (this.flashAlpha > 0) {
+            ctx.fillStyle = `rgba(216,232,255,${this.flashAlpha.toFixed(3)})`;
+            ctx.fillRect(0, 0, W, H);
+            this.flashAlpha -= dt * 0.85;
+            if (this.flashAlpha <= 0.02 && this.flashDouble) {
+              this.flashDouble = false;
+              this.flashAlpha = 0.12;
+            } else if (this.flashAlpha <= 0) {
+              this.flashAlpha = 0;
+            }
+          }
+        }
       } else if (this.mode === "cloudy") {
+        if (this.weatherCtx.weather_code === 2) {
+          const haloX = W * 0.86;
+          const haloY = H * 0.20;
+          const isDay = this.weatherCtx.is_day === 1;
+          const halo = ctx.createRadialGradient(haloX, haloY, 2, haloX, haloY, 58);
+          halo.addColorStop(0, isDay ? "rgba(244,204,126,0.22)" : "rgba(202,220,248,0.18)");
+          halo.addColorStop(1, "rgba(202,220,248,0)");
+          ctx.fillStyle = halo;
+          ctx.fillRect(W * 0.55, 0, W * 0.45, H);
+        }
+
         for (const c of this.entities) {
           if (dt > 0) {
             c.x += c.vx * dt;
-            if (c.x > W + 110) c.x = -110;
+            if (c.x > W + 115) c.x = -115;
           }
-          for (const l of c.lobes) {
-            const cx = c.x + l.ox;
-            const cy = c.y + l.oy;
-            ctx.save();
-            ctx.translate(cx, cy);
-            ctx.scale(1, l.ry / l.rx);
-            const g = ctx.createRadialGradient(0, 0, 0, 0, 0, l.rx);
-            g.addColorStop(0, `rgba(220,226,232,${c.alpha.toFixed(3)})`);
-            g.addColorStop(0.55, `rgba(200,208,216,${(c.alpha * 0.55).toFixed(3)})`);
-            g.addColorStop(1, "rgba(200,208,216,0)");
-            ctx.fillStyle = g;
-            ctx.beginPath();
-            ctx.arc(0, 0, l.rx, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
+          for (const pf of c.puffs) {
+            const img = pf.dark && sp.cloudDark ? sp.cloudDark : sp.cloudLight;
+            if (!img) continue;
+            ctx.globalAlpha = c.alpha;
+            ctx.drawImage(img, c.x + pf.ox - pf.w * 0.5, c.y + pf.oy - pf.h * 0.5, pf.w, pf.h);
           }
         }
+        ctx.globalAlpha = 1;
       } else if (this.mode === "fog") {
+        const horiz = ctx.createLinearGradient(0, H * 0.5, 0, H);
+        horiz.addColorStop(0, "rgba(210,220,224,0)");
+        horiz.addColorStop(1, "rgba(210,220,224,0.12)");
+        ctx.fillStyle = horiz;
+        ctx.fillRect(0, H * 0.5, W, H * 0.5);
+
         for (const e of this.entities) {
-          if (e.kind === "band") {
+          if (e.kind === "band" && sp.mistBand) {
             if (dt > 0) {
               e.x += e.dir * e.speed * dt;
               if (e.dir > 0 && e.x > W + 40) e.x = -e.w - 40;
               if (e.dir < 0 && e.x + e.w < -40) e.x = W + 40;
             }
             const breathe = 0.78 + 0.22 * Math.sin(t * 0.55 + e.phase);
-            const g = ctx.createLinearGradient(e.x, e.y, e.x + e.w, e.y);
-            g.addColorStop(0, "rgba(218,224,226,0)");
-            g.addColorStop(0.5, `rgba(218,224,226,${(e.alpha * breathe).toFixed(3)})`);
-            g.addColorStop(1, "rgba(218,224,226,0)");
-            ctx.fillStyle = g;
-            ctx.fillRect(e.x, e.y - e.h / 2, e.w, e.h);
-          } else {
+            ctx.globalAlpha = e.alpha * breathe;
+            ctx.drawImage(sp.mistBand, e.x, e.y - e.h * 0.5, e.w, e.h);
+          } else if (e.kind === "mote") {
             if (dt > 0) {
               e.x += e.vx * dt;
               if (e.x > W + 8) e.x = -8;
             }
             const y = e.y + Math.sin(t * 0.8 + e.phase) * 3;
-            ctx.fillStyle = `rgba(226,230,228,${e.alpha.toFixed(3)})`;
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = `rgba(226,232,234,${e.alpha.toFixed(3)})`;
             ctx.beginPath();
             ctx.arc(e.x, y, e.r, 0, Math.PI * 2);
             ctx.fill();
           }
         }
+        ctx.globalAlpha = 1;
       } else if (this.mode === "wind") {
+        const gust = 0.85 + 0.35 * Math.sin(t * 0.6);
         for (const e of this.entities) {
           if (e.kind === "streak") {
             if (dt > 0) {
-              e.x += e.vx * dt;
+              e.x += e.vx * gust * dt;
               if (e.x > W + 40) {
                 e.x = -e.len - 20;
                 e.y = 10 + Math.random() * Math.max(20, H - 20);
               }
             }
             const g = ctx.createLinearGradient(e.x, e.y, e.x + e.len, e.y);
-            g.addColorStop(0, "rgba(214,226,232,0)");
-            g.addColorStop(0.5, `rgba(214,226,232,${e.alpha.toFixed(3)})`);
-            g.addColorStop(1, "rgba(214,226,232,0)");
+            g.addColorStop(0, "rgba(214,232,238,0)");
+            g.addColorStop(0.5, `rgba(214,232,238,${e.alpha.toFixed(3)})`);
+            g.addColorStop(1, "rgba(214,232,238,0)");
             ctx.strokeStyle = g;
-            ctx.lineWidth = 1.1;
+            ctx.lineWidth = 1.2;
             ctx.beginPath();
             ctx.moveTo(e.x, e.y);
             ctx.quadraticCurveTo(e.x + e.len * 0.5, e.y + e.curve, e.x + e.len, e.y);
             ctx.stroke();
           } else {
             if (dt > 0) {
-              e.x += e.vx * dt;
+              e.x += e.vx * gust * dt;
               e.y += e.vy * dt;
               if (e.x > W + 8) e.x = -8;
               if (e.y < 4 || e.y > H - 4) e.vy *= -1;
             }
-            ctx.fillStyle = `rgba(220,232,236,${e.alpha.toFixed(3)})`;
+            ctx.fillStyle = `rgba(224,238,242,${e.alpha.toFixed(3)})`;
             ctx.beginPath();
             ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
             ctx.fill();
           }
         }
       } else if (this.mode === "sunny") {
-        const sunX = W * 0.92;
-        const sunY = -H * 0.15;
-        const glow = ctx.createRadialGradient(sunX, H * 0.08, 4, sunX, H * 0.08, Math.max(W * 0.42, 160));
-        glow.addColorStop(0, "rgba(235,184,96,0.22)");
-        glow.addColorStop(0.45, "rgba(212,148,58,0.08)");
-        glow.addColorStop(1, "rgba(212,148,58,0)");
+        const sunX = W * 0.90;
+        const sunY = -H * 0.14;
+        const glow = ctx.createRadialGradient(sunX, H * 0.08, 4, sunX, H * 0.08, Math.max(W * 0.44, 175));
+        glow.addColorStop(0, "rgba(244,196,104,0.28)");
+        glow.addColorStop(0.45, "rgba(218,154,60,0.10)");
+        glow.addColorStop(1, "rgba(218,154,60,0)");
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, W, H);
 
@@ -789,48 +1093,78 @@
             const ex = sunX + Math.cos(e.angle) * len;
             const ey = sunY + Math.sin(e.angle) * len;
             const g = ctx.createLinearGradient(sunX, sunY, ex, ey);
-            g.addColorStop(0, `rgba(240,196,112,${(e.alpha * breathe).toFixed(3)})`);
-            g.addColorStop(1, "rgba(240,196,112,0)");
+            g.addColorStop(0, `rgba(246,204,118,${(e.alpha * breathe).toFixed(3)})`);
+            g.addColorStop(1, "rgba(246,204,118,0)");
             ctx.strokeStyle = g;
             ctx.lineWidth = e.width;
             ctx.beginPath();
             ctx.moveTo(sunX, sunY);
             ctx.lineTo(ex, ey);
             ctx.stroke();
-          } else {
+          } else if (sp.bokehAmber) {
             if (dt > 0) {
               e.x += e.vx * dt;
               e.y += e.vy * dt;
-              if (e.y > H + 6 || e.x < W * 0.2) {
-                e.x = W * (0.45 + Math.random() * 0.55);
-                e.y = -4;
+              if (e.y > H + 8 || e.x < W * 0.15) {
+                e.x = W * (0.42 + Math.random() * 0.58);
+                e.y = -6;
               }
             }
-            const a = e.alpha * (0.6 + 0.4 * Math.sin(t * 1.8 + e.phase));
-            ctx.fillStyle = `rgba(244,210,138,${a.toFixed(3)})`;
-            ctx.beginPath();
-            ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.globalAlpha = e.alpha * (0.62 + 0.38 * Math.sin(t * 1.8 + e.phase));
+            ctx.drawImage(sp.bokehAmber, e.x - e.size * 0.5, e.y - e.size * 0.5, e.size, e.size);
           }
         }
+        ctx.globalAlpha = 1;
       } else if (this.mode === "night") {
+        const moonX = W * 0.87;
+        const moonY = H * 0.24;
+        const mHalo = ctx.createRadialGradient(moonX, moonY, 2, moonX, moonY, 36);
+        mHalo.addColorStop(0, "rgba(216,228,250,0.22)");
+        mHalo.addColorStop(1, "rgba(216,228,250,0)");
+        ctx.fillStyle = mHalo;
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, 36, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.fillStyle = "rgba(232,240,255,0.42)";
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.beginPath();
+        ctx.arc(moonX + 3.6, moonY - 2.2, 6.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
         for (const s of this.entities) {
-          const a = s.alpha * (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase)));
-          ctx.fillStyle = s.warm ? `rgba(242,226,196,${a.toFixed(3)})` : `rgba(218,228,244,${a.toFixed(3)})`;
+          const a = s.alpha * (0.48 + 0.52 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase)));
+          const col = s.warm ? `rgba(246,230,198,${a.toFixed(3)})` : `rgba(222,232,250,${a.toFixed(3)})`;
+          ctx.fillStyle = col;
           ctx.beginPath();
           ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
           ctx.fill();
+          if (s.sparkle) {
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 0.7;
+            ctx.beginPath();
+            ctx.moveTo(s.x - 4, s.y);
+            ctx.lineTo(s.x + 4, s.y);
+            ctx.moveTo(s.x, s.y - 4);
+            ctx.lineTo(s.x, s.y + 4);
+            ctx.stroke();
+          }
         }
         if (dt > 0 && !this.shootingStar && t >= this.nextShootAt) {
           this.shootingStar = {
             x: W * (0.55 + Math.random() * 0.35),
             y: 8 + Math.random() * (H * 0.28),
-            vx: -240,
-            vy: 85,
+            vx: -250,
+            vy: 88,
             life: 0.45,
             max: 0.45,
           };
-          this.nextShootAt = t + 9 + Math.random() * 6;
+          this.nextShootAt = t + 7 + Math.random() * 6;
         }
         if (this.shootingStar) {
           const sh = this.shootingStar;
@@ -842,12 +1176,12 @@
           if (sh.life <= 0) {
             this.shootingStar = null;
           } else {
-            const a = (sh.life / sh.max) * 0.72;
+            const a = (sh.life / sh.max) * 0.80;
             const g = ctx.createLinearGradient(sh.x, sh.y, sh.x - sh.vx * 0.14, sh.y - sh.vy * 0.14);
-            g.addColorStop(0, `rgba(244,242,235,${a.toFixed(3)})`);
-            g.addColorStop(1, "rgba(244,242,235,0)");
+            g.addColorStop(0, `rgba(244,244,238,${a.toFixed(3)})`);
+            g.addColorStop(1, "rgba(244,244,238,0)");
             ctx.strokeStyle = g;
-            ctx.lineWidth = 1.25;
+            ctx.lineWidth = 1.35;
             ctx.beginPath();
             ctx.moveTo(sh.x, sh.y);
             ctx.lineTo(sh.x - sh.vx * 0.14, sh.y - sh.vy * 0.14);
@@ -855,35 +1189,48 @@
           }
         }
       } else if (this.mode === "memorial") {
-        const g = ctx.createRadialGradient(W * 0.86, H * 0.48, 2, W * 0.86, H * 0.48, 42);
-        g.addColorStop(0, "rgba(212,148,58,0.22)");
-        g.addColorStop(1, "rgba(212,148,58,0)");
+        const g = ctx.createRadialGradient(W * 0.86, H * 0.48, 2, W * 0.86, H * 0.48, 46);
+        g.addColorStop(0, "rgba(218,154,60,0.26)");
+        g.addColorStop(1, "rgba(218,154,60,0)");
         ctx.fillStyle = g;
-        ctx.fillRect(W * 0.65, 0, W * 0.35, H);
+        ctx.fillRect(W * 0.62, 0, W * 0.38, H);
       } else if (this.mode === "holiday") {
+        if (this.atmoId === "ramazan" || this.atmoId === "kurban") {
+          const hx = W * 0.88;
+          const hy = H * 0.24;
+          const hGlow = ctx.createRadialGradient(hx, hy, 2, hx, hy, 38);
+          hGlow.addColorStop(0, "rgba(232,184,96,0.24)");
+          hGlow.addColorStop(1, "rgba(232,184,96,0)");
+          ctx.fillStyle = hGlow;
+          ctx.beginPath();
+          ctx.arc(hx, hy, 38, 0, Math.PI * 2);
+          ctx.fill();
+        }
         for (const p of this.entities) {
+          if (p.kind === "mist" && sp.mistViolet) {
+            if (dt > 0) {
+              p.x += p.dir * p.vx * dt;
+              if (p.dir > 0 && p.x > W + 40) p.x = -p.w - 40;
+              if (p.dir < 0 && p.x + p.w < -40) p.x = W + 40;
+            }
+            ctx.globalAlpha = p.alpha * (0.78 + 0.22 * Math.sin(t * 0.6 + p.phase));
+            ctx.drawImage(sp.mistViolet, p.x, p.y - p.h * 0.5, p.w, p.h);
+            continue;
+          }
           if (dt > 0) {
             p.y += p.vy * dt;
-            if (p.y < -6) {
-              p.y = H + 6;
+            if (p.y < -8) {
+              p.y = H + 8;
               p.x = Math.random() * W;
             }
           }
           const dx = p.x + Math.sin(t * 1.1 + p.phase) * p.sway;
-          const a = p.alpha * (0.6 + 0.4 * Math.sin(t * 2 + p.phase));
-          const col =
-            p.tone === "crimson"
-              ? `216,96,88`
-              : p.tone === "violet"
-              ? `176,136,226`
-              : p.tone === "star"
-              ? `238,240,234`
-              : `228,174,88`;
-          ctx.fillStyle = `rgba(${col},${a.toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(dx, p.y, p.r, 0, Math.PI * 2);
-          ctx.fill();
+          const img = sp[p.tone] || sp.bokehAmber;
+          if (!img) continue;
+          ctx.globalAlpha = p.alpha * (0.62 + 0.38 * Math.sin(t * 2 + p.phase));
+          ctx.drawImage(img, dx - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
         }
+        ctx.globalAlpha = 1;
       }
     }
   }
@@ -1166,7 +1513,9 @@
     let themeId = "weather_cloudy";
     if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
       themeId = "weather_snow";
-    } else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95) {
+    } else if (code >= 95) {
+      themeId = "weather_storm";
+    } else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
       themeId = "weather_rain";
     } else if (code === 45 || code === 48) {
       themeId = "weather_fog";
@@ -1245,7 +1594,7 @@
     try {
       const url =
         `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-        `&current=temperature_2m,weather_code,wind_speed_10m,is_day,cloud_cover&timezone=Europe%2FIstanbul`;
+        `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day,cloud_cover&timezone=Europe%2FIstanbul`;
       const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
       if (ctrl) timeoutId = setTimeout(() => ctrl.abort(), 5500);
       const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
@@ -1257,6 +1606,8 @@
           const weather = {
             city,
             temp_c: cur.temperature_2m != null ? Number(cur.temperature_2m) : null,
+            feels_like_c: cur.apparent_temperature != null ? Number(cur.apparent_temperature) : null,
+            humidity: cur.relative_humidity_2m != null ? Number(cur.relative_humidity_2m) : null,
             weather_code: Number(cur.weather_code),
             wind_kmh: Number(cur.wind_speed_10m ?? 0),
             is_day: Number(cur.is_day ?? 1),
@@ -1377,7 +1728,7 @@
     const holGrid = document.getElementById("theme-preview-holidays");
     const wGrid = document.getElementById("theme-preview-weather");
     const holidayIds = ["ramazan", "kurban", "cumhuriyet", "nisan23", "mayis19", "agustos30", "kasim10", "yilbasi", "halloween"];
-    const weatherIds = ["weather_sunny", "weather_night", "weather_cloudy", "weather_fog", "weather_rain", "weather_snow", "weather_wind"];
+    const weatherIds = ["weather_sunny", "weather_night", "weather_cloudy", "weather_fog", "weather_rain", "weather_storm", "weather_snow", "weather_wind"];
 
     if (holGrid) {
       holGrid.innerHTML = holidayIds
@@ -1446,9 +1797,16 @@
 
     renderAmbientParticles();
     updateRibbonAtmosphere(active, overrideMode, lastWeather);
-    ribbonAtmoStage.setMode(active.id, isCalmMode());
+    ribbonAtmoStage.setMode(active.id, isCalmMode(), lastWeather);
     updateBannerAndSettingsUi(active, overrideMode);
     return active;
+  }
+
+  function syncRibbonDisplay() {
+    if (typeof document === "undefined") return;
+    const overrideMode = getOverride();
+    const active = resolveCurrentTheme(new Date(), lastWeather);
+    updateRibbonAtmosphere(active, overrideMode, lastWeather);
   }
 
   async function refreshFromSettings(settings) {
@@ -1514,6 +1872,8 @@
     getNextUpcomingHoliday,
     resolveCurrentTheme,
     applyCurrentTheme,
+    syncRibbonDisplay,
+    getLiveWeather: () => lastWeather,
     setOverride,
     setCalmMode,
     isCalmMode,

@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v92` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v93` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v92"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v93"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -88,6 +88,10 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v93` (Antigravity Kar, Fırtına & Sprite Tabanlı Canlı Atmosferik Üst Başlık):**
+  - `theme-engine.js` içindeki `RibbonAtmoStage` offscreen sprite önbelleğine (`makeOffscreen`, `ensureSprites`) geçirildi: kare başına `createRadialGradient` baskısı sıfırlandı; Antigravity tarzı dönen 6 kollu kristal kar taneleri + buz halesi + alt buz parıltısı (`snow`), yağmur damlası sıçrama & su halkası (`rain`), şimşek parlamalı yeni **`weather_storm`** (`Sağanak & Fırtına`) modu, parçalı bulutluda güneş/ay halesiyle süzülen hacimli bulutlar (`cloudy`), 7 katmanlı sis şeritleri (`fog`), hilalli gece (`night`) ve özel gün efektleri eklendi.
+  - `.ribbon-atmo-scrim` baskın karanlık perdesi hafifletilerek efekt görünürlüğü artırıldı; çift katmanlı `text-shadow` ve buzlu cam ikon butonlarıyla okunabilirlik güçlendirildi; `#telemetry-ribbon` dikey alanı (`min-height: 116px`, mobilde `108px`) büyütüldü.
+  - Open-Meteo sorgusuna `apparent_temperature` ve `relative_humidity_2m` eklendi (`WEATHER_CACHE_KEY` v2); `app.js` ve `syncRibbonDisplay()` önizleme sonrası metin takılma hatasını giderip Garmin/canlı hava fallback akışını senkronize etti.
 - **`v92` (Canlı Atmosferik Üst Başlık — Canvas 2D Hava & Özel Gün Sahnesi):**
   - `theme-engine.js` ana sayfa temasını kalıcı olarak Karbon-Titanyum (`classic`) üzerinde sabitledi; tam ekran parçacık katmanı (`#theme-ambient-layer`) ve tam sayfa özel gün banner'ı devre dışı bırakılarak tüm görsel atmosfer `#telemetry-ribbon` içine taşındı.
   - `.telemetry-ribbon` altına canlı konum hava özeti şeridi (`#ribbon-weather-bar`: SVG hava ikonu, sıcaklık, WMO koşul metni, hissedilen/rüzgar/yağış/AQI ve özel gün etiketi) ile arka planda HiDPI 60fps Canvas 2D sahnesi (`RibbonAtmoStage`) eklendi: 3 katmanlı kar + salınım, eğik yağmur + alt çizgi sıçraması, paralaks çok loblu bulut, sis şeritleri, rüzgar akış çizgileri, güneş ışınları, titreşen yıldızlar + kayan yıldız ve özel gün kıvılcımları.
