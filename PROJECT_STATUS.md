@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v95` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v96` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v95"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v96"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -88,6 +88,7 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v96` (Mobil Alt Navigasyon Sıralaması):** `.mobile-nav` 5'li alt çubuk yerleşimi `Ana Ekran` · `Antrenman` · `+` · `Vücut` · `Sağlık` sırasına güncellendi.
 - **`v95` (Sağlık Sekmesi `#tab-health` Tasarım Direktörü Yeniden Mimarisi — Triyaj, Vücut Sistemleri & İlaç Akışı):**
   - `#tab-health` iki odaklı alt görünüme (`Kan Tahlili` / `İlaç & Takviye`, `#health-sub-nav`) ayrıldı; eski 3 slaytlı karusel, oklar, 12'li parametre hap duvarı ve çıplak tablo kaldırıldı.
   - **Triyaj Bandı & Klinik Özet:** Çerçevesiz büyük normal/toplam sayacı (`#lab-hero-inrange` / `#lab-hero-total`), oransal referans dağılım barı (`#lab-hero-bar`), temiz rapor seçici (`#lab-report-switcher`) ve 3 satırda daralan editöryal klinik özet (`#lab-ai-box`, `Devamını gör`) eklendi.
