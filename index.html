@@ -24,72 +24,171 @@
   <div id="ptr-indicator" class="ptr-indicator" aria-hidden="true">↓ Yenilemek için çek</div>
   <div id="app-boot-splash" class="app-boot-splash" role="status" aria-live="polite">
     <div class="boot-logo-wrap" aria-hidden="true">
-      <svg class="boot-logo-svg" viewBox="48 48 416 416" focusable="false">
-        <circle cx="256" cy="256" r="176" fill="#181916" stroke="#2b2d27" stroke-width="22" />
-        <path class="boot-ecg-base" d="M148 264h46l24-56 34 110 28-72 22 18h62" fill="none" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" />
-        <path class="boot-ecg-live" pathLength="100" d="M148 264h46l24-56 34 110 28-72 22 18h62" fill="none" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" />
+      <svg class="boot-dial-svg" viewBox="48 48 416 416" focusable="false">
+        <circle class="boot-dial-bg" cx="256" cy="256" r="186" fill="#181916" stroke="#2d3029" stroke-width="10" />
+        <g class="boot-dial-ticks" stroke="#52564c" stroke-width="5" stroke-linecap="round">
+          <line x1="256" y1="72" x2="256" y2="90" transform="rotate(30 256 256)" />
+          <line x1="256" y1="72" x2="256" y2="90" transform="rotate(60 256 256)" />
+          <line x1="256" y1="72" x2="256" y2="90" transform="rotate(120 256 256)" />
+          <line x1="256" y1="72" x2="256" y2="90" transform="rotate(150 256 256)" />
+          <line x1="256" y1="72" x2="256" y2="90" transform="rotate(210 256 256)" />
+          <line x1="256" y1="72" x2="256" y2="90" transform="rotate(240 256 256)" />
+          <line x1="256" y1="72" x2="256" y2="90" transform="rotate(300 256 256)" />
+          <line x1="256" y1="72" x2="256" y2="90" transform="rotate(330 256 256)" />
+        </g>
+        <g class="boot-dial-cardinals" stroke="#eceae2" stroke-opacity="0.72" stroke-width="8" stroke-linecap="round">
+          <line x1="442" y1="256" x2="416" y2="256" />
+          <line x1="256" y1="442" x2="256" y2="416" />
+          <line x1="70" y1="256" x2="96" y2="256" />
+        </g>
+        <line class="boot-index-12" x1="256" y1="62" x2="256" y2="90" stroke="#d4943a" stroke-width="12" stroke-linecap="round" />
+        <path class="boot-ecg-base" d="M158 264 H202 L226 206 L256 312 L286 228 L308 264 H354" fill="none" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <svg class="boot-inner-svg" viewBox="48 48 416 416" focusable="false">
+        <circle class="boot-inner-ring" cx="256" cy="256" r="130" fill="none" stroke="#52564c" stroke-opacity="0.45" stroke-width="4" stroke-linecap="round" stroke-dasharray="4 14" />
       </svg>
       <svg class="boot-ring-svg" viewBox="48 48 416 416" focusable="false">
-        <circle cx="256" cy="256" r="176" fill="none" stroke="#d4943a" stroke-width="22" stroke-linecap="round" stroke-dasharray="480 1106" transform="rotate(-90 256 256)" />
+        <circle class="boot-arc" cx="256" cy="256" r="176" fill="none" stroke="#d4943a" stroke-width="14" stroke-linecap="round" stroke-dasharray="310 1106" transform="rotate(-90 256 256)" />
+        <circle class="boot-arc-pip" cx="256" cy="80" r="8" fill="#e6b15c" />
+      </svg>
+      <svg class="boot-pulse-svg" viewBox="48 48 416 416" focusable="false">
+        <path class="boot-ecg-live" pathLength="100" d="M158 264 H202 L226 206 L256 312 L286 228 L308 264 H354" fill="none" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
     </div>
-    <div class="boot-title">GarminCoach</div>
+    <div class="boot-wordmark">
+      <div class="boot-title">GarminCoach</div>
+    </div>
     <div class="boot-sub" id="boot-splash-text">Verileriniz hazırlanıyor...</div>
+    <div class="boot-cal-track" aria-hidden="true">
+      <div class="boot-cal-bar"></div>
+    </div>
   </div>
   <div id="theme-ambient-layer" class="theme-ambient-layer" aria-hidden="true"></div>
   <!-- MULTI-USER AUTHENTICATION GATE OVERLAY -->
   <div id="auth-gate-overlay" class="auth-gate-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="auth-gate-title">
-    <div class="auth-card">
+    <div class="auth-shell">
       <div class="auth-brand">
-        <div class="auth-logo">GC</div>
+        <div class="auth-logo" aria-hidden="true">
+          <svg viewBox="0 0 512 512" focusable="false">
+            <defs>
+              <linearGradient id="authGcAmber" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#e6b15c" />
+                <stop offset="100%" stop-color="#c98528" />
+              </linearGradient>
+            </defs>
+            <circle class="auth-logo-dial" cx="256" cy="256" r="186" fill="#181916" stroke="#2d3029" stroke-width="12" />
+            <g class="auth-logo-ticks" stroke="#52564c" stroke-width="6" stroke-linecap="round">
+              <line x1="256" y1="74" x2="256" y2="92" transform="rotate(30 256 256)" />
+              <line x1="256" y1="74" x2="256" y2="92" transform="rotate(60 256 256)" />
+              <line x1="256" y1="74" x2="256" y2="92" transform="rotate(120 256 256)" />
+              <line x1="256" y1="74" x2="256" y2="92" transform="rotate(150 256 256)" />
+              <line x1="256" y1="74" x2="256" y2="92" transform="rotate(210 256 256)" />
+              <line x1="256" y1="74" x2="256" y2="92" transform="rotate(240 256 256)" />
+              <line x1="256" y1="74" x2="256" y2="92" transform="rotate(300 256 256)" />
+              <line x1="256" y1="74" x2="256" y2="92" transform="rotate(330 256 256)" />
+            </g>
+            <g class="auth-logo-cardinals" stroke="#eceae2" stroke-opacity="0.72" stroke-width="9" stroke-linecap="round">
+              <line x1="440" y1="256" x2="414" y2="256" />
+              <line x1="256" y1="440" x2="256" y2="414" />
+              <line x1="72" y1="256" x2="98" y2="256" />
+            </g>
+            <line class="auth-logo-12" x1="256" y1="62" x2="256" y2="92" stroke="#d4943a" stroke-width="14" stroke-linecap="round" />
+            <circle cx="256" cy="256" r="148" fill="none" stroke="url(#authGcAmber)" stroke-width="15" stroke-linecap="round" stroke-dasharray="685 930" transform="rotate(-90 256 256)" />
+            <path class="auth-logo-pulse" d="M158 264 H202 L226 206 L256 312 L286 228 L308 264 H354" fill="none" stroke="#eceae2" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
         <h1 id="auth-gate-title" class="auth-title">GarminCoach</h1>
         <p id="auth-default-hint" class="auth-subtitle">Tekrar hoş geldin</p>
-      </div>
-
-      <div class="auth-tabs" id="auth-tabs">
-        <button type="button" id="auth-tab-login" class="auth-tab active" onclick="switchAuthMode('login')">Giriş</button>
-        <button type="button" id="auth-tab-register" class="auth-tab" onclick="switchAuthMode('register')">Kayıt Ol</button>
-      </div>
-
-      <div id="auth-error-msg" class="auth-error-box hidden" role="alert"></div>
-
-      <form id="auth-login-form" class="auth-form" onsubmit="submitAppLogin(event)">
-        <label class="auth-field">
-          <span class="sr-only">E-posta veya kullanıcı adı</span>
-          <input id="login-username" type="text" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="E-posta veya kullanıcı adı" />
-        </label>
-        <label class="auth-field auth-field-pass">
-          <span class="sr-only">Şifre</span>
-          <input id="login-password" type="password" required autocomplete="current-password" placeholder="Şifre" />
-          <button type="button" class="auth-pass-toggle" onclick="toggleAuthPassword('login-password', this)" aria-label="Şifreyi göster">Göster</button>
-        </label>
-        <label class="auth-remember-row">
-          <input id="login-remember" type="checkbox" checked />
-          <span>Beni hatırla</span>
-        </label>
-        <button type="submit" id="auth-login-btn" class="auth-submit">Giriş Yap</button>
-      </form>
-
-      <form id="auth-register-form" class="auth-form hidden" onsubmit="submitUserRegister(event)">
-        <label class="auth-field"><span class="sr-only">Ad Soyad</span><input id="reg-name" type="text" required autocomplete="name" placeholder="Ad Soyad" /></label>
-        <label class="auth-field"><span class="sr-only">E-posta</span><input id="reg-email" type="email" required autocomplete="email" placeholder="E-posta" /></label>
-        <label class="auth-field auth-field-pass">
-          <span class="sr-only">Şifre</span>
-          <input id="reg-password" type="password" required minlength="6" autocomplete="new-password" placeholder="Şifre (en az 6 karakter)" />
-          <button type="button" class="auth-pass-toggle" onclick="toggleAuthPassword('reg-password', this)" aria-label="Şifreyi göster">Göster</button>
-        </label>
-        <div class="auth-row-2">
-          <label class="auth-field"><span class="sr-only">Doğum yılı</span><input id="reg-birth" type="number" value="1990" min="1940" max="2015" placeholder="Doğum yılı" /></label>
-          <label class="auth-field"><span class="sr-only">Şehir</span><input id="reg-city" type="text" value="İstanbul" placeholder="Şehir" /></label>
+        <div class="auth-bezel-divider" aria-hidden="true">
+          <span class="auth-btick is-major"></span>
+          <span class="auth-btick"></span>
+          <span class="auth-btick"></span>
+          <span class="auth-btick"></span>
+          <span class="auth-btick"></span>
+          <span class="auth-btick is-major"></span>
+          <span class="auth-btick"></span>
+          <span class="auth-btick"></span>
+          <span class="auth-btick"></span>
+          <span class="auth-btick"></span>
+          <span class="auth-btick is-center"></span>
+          <span class="auth-btick"></span>
+          <span class="auth-btick"></span>
+          <span class="auth-btick"></span>
+          <span class="auth-btick"></span>
+          <span class="auth-btick is-major"></span>
+          <span class="auth-btick"></span>
+          <span class="auth-btick"></span>
+          <span class="auth-btick"></span>
+          <span class="auth-btick"></span>
+          <span class="auth-btick is-major"></span>
         </div>
-        <label class="auth-remember-row">
-          <input id="reg-remember" type="checkbox" checked />
-          <span>Beni hatırla</span>
-        </label>
-        <button type="submit" id="auth-reg-btn" class="auth-submit">Hesap Oluştur</button>
-      </form>
+      </div>
 
-      <p class="auth-foot">Verilerin şifreli bağlantıyla korunur</p>
+      <div class="auth-card">
+        <div class="auth-tabs" id="auth-tabs">
+          <button type="button" id="auth-tab-login" class="auth-tab active" onclick="switchAuthMode('login')">Giriş</button>
+          <button type="button" id="auth-tab-register" class="auth-tab" onclick="switchAuthMode('register')">Kayıt Ol</button>
+        </div>
+
+        <div id="auth-error-msg" class="auth-error-box hidden" role="alert"></div>
+
+        <form id="auth-login-form" class="auth-form" onsubmit="submitAppLogin(event)">
+          <label class="auth-field">
+            <span class="auth-field-label">E-posta veya kullanıcı adı</span>
+            <input id="login-username" type="text" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ornek@eposta.com" />
+          </label>
+          <label class="auth-field auth-field-pass">
+            <span class="auth-field-label">Şifre</span>
+            <span class="auth-pass-input-wrap">
+              <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••" />
+              <button type="button" class="auth-pass-toggle" onclick="toggleAuthPassword('login-password', this)" aria-label="Şifreyi göster">Göster</button>
+            </span>
+          </label>
+          <label class="auth-remember-row">
+            <input id="login-remember" type="checkbox" checked />
+            <span>Beni hatırla</span>
+          </label>
+          <button type="submit" id="auth-login-btn" class="auth-submit">Giriş Yap</button>
+        </form>
+
+        <form id="auth-register-form" class="auth-form hidden" onsubmit="submitUserRegister(event)">
+          <label class="auth-field">
+            <span class="auth-field-label">Ad Soyad</span>
+            <input id="reg-name" type="text" required autocomplete="name" placeholder="Adın ve soyadın" />
+          </label>
+          <label class="auth-field">
+            <span class="auth-field-label">E-posta</span>
+            <input id="reg-email" type="email" required autocomplete="email" placeholder="ornek@eposta.com" />
+          </label>
+          <label class="auth-field auth-field-pass">
+            <span class="auth-field-label">Şifre</span>
+            <span class="auth-pass-input-wrap">
+              <input id="reg-password" type="password" required minlength="6" autocomplete="new-password" placeholder="En az 6 karakter" />
+              <button type="button" class="auth-pass-toggle" onclick="toggleAuthPassword('reg-password', this)" aria-label="Şifreyi göster">Göster</button>
+            </span>
+          </label>
+          <div class="auth-row-2">
+            <label class="auth-field">
+              <span class="auth-field-label">Doğum yılı</span>
+              <input id="reg-birth" type="number" value="1990" min="1940" max="2015" placeholder="1990" />
+            </label>
+            <label class="auth-field">
+              <span class="auth-field-label">Şehir</span>
+              <input id="reg-city" type="text" value="İstanbul" placeholder="İstanbul" />
+            </label>
+          </div>
+          <label class="auth-remember-row">
+            <input id="reg-remember" type="checkbox" checked />
+            <span>Beni hatırla</span>
+          </label>
+          <button type="submit" id="auth-reg-btn" class="auth-submit">Hesap Oluştur</button>
+        </form>
+      </div>
+
+      <p class="auth-foot">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span>Verilerin şifreli bağlantıyla korunur</span>
+      </p>
     </div>
   </div>
 
@@ -98,7 +197,11 @@
     <aside class="sidebar">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <svg width="24" height="24" viewBox="0 0 512 512" fill="none">
+            <line x1="256" y1="64" x2="256" y2="98" stroke="#d4943a" stroke-width="34" stroke-linecap="round" />
+            <circle cx="256" cy="256" r="154" stroke="#d4943a" stroke-width="28" stroke-linecap="round" stroke-dasharray="712 968" transform="rotate(-90 256 256)" />
+            <path d="M152 264 H198 L224 202 L256 316 L288 226 L312 264 H360" stroke="currentColor" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
         </div>
         <div>
           <div class="brand-name">GarminCoach</div>

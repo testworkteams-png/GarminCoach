@@ -13590,3 +13590,596 @@ html[data-theme="weather_sunny"] .wk-rot-pct.is-ok,
 html[data-theme="weather_sunny"] .wk-rehyd-main strong { color: #2d7a52; }
 html[data-theme="weather_sunny"] .wk-row-delta.is-warn,
 html[data-theme="weather_sunny"] .wk-rot-pct.is-warn { color: #a86b15; }
+
+/* ============================================================================
+   v100 — CHRONO PULSE LOGO, BOOT SPLASH & LOGIN REDESIGN
+   ============================================================================ */
+:root {
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* 1. Açılış & Oturum Doğrulama Ekranı (#app-boot-splash) */
+#app-boot-splash {
+  background:
+    radial-gradient(520px 360px at 50% 42%, rgba(236, 234, 226, 0.04) 0%, rgba(236, 234, 226, 0) 70%),
+    var(--bg);
+  gap: 14px;
+  padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+  transition: opacity 260ms var(--ease-out), transform 260ms var(--ease-out);
+}
+
+#app-boot-splash.fade-out {
+  opacity: 0;
+  transform: scale(1.015);
+  pointer-events: none;
+}
+
+.boot-logo-wrap {
+  width: 108px;
+  height: 108px;
+  margin-bottom: 2px;
+}
+
+.boot-dial-svg,
+.boot-inner-svg,
+.boot-ring-svg,
+.boot-pulse-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.boot-inner-svg {
+  animation: bootInnerCounter 11s linear infinite reverse;
+  will-change: transform;
+}
+
+.boot-ring-svg {
+  animation: bootBezelSweep 2.2s linear infinite;
+  will-change: transform;
+}
+
+.boot-index-12 {
+  animation: bootIndexBeat 1.75s var(--ease-out) infinite;
+}
+
+#app-boot-splash .boot-ecg-base {
+  stroke: rgba(236, 234, 226, 0.14);
+}
+
+#app-boot-splash .boot-ecg-live {
+  stroke: #eceae2;
+  stroke-dasharray: 42 100;
+  stroke-dashoffset: 100;
+  animation: bootPulseTrace 1.75s var(--ease-out) infinite;
+}
+
+.boot-wordmark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.boot-title {
+  font-family: "Barlow Condensed", "IBM Plex Sans", sans-serif;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.05;
+  color: var(--text);
+}
+
+.boot-sub {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: var(--text-secondary);
+  min-height: 18px;
+  text-align: center;
+}
+
+.boot-cal-track {
+  width: 116px;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(236, 234, 226, 0.10);
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.boot-cal-bar {
+  width: 44px;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent, #d4943a);
+  animation: bootCalGlide 1.5s var(--ease-in-out) infinite;
+  will-change: transform;
+}
+
+@keyframes bootBezelSweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes bootInnerCounter {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes bootPulseTrace {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0.35;
+  }
+  45% {
+    stroke-dashoffset: 24;
+    opacity: 1;
+  }
+  85% {
+    stroke-dashoffset: -42;
+    opacity: 0.85;
+  }
+  100% {
+    stroke-dashoffset: -42;
+    opacity: 0;
+  }
+}
+
+@keyframes bootIndexBeat {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  48% {
+    opacity: 1;
+  }
+}
+
+@keyframes bootCalGlide {
+  0% {
+    transform: translateX(-44px);
+  }
+  100% {
+    transform: translateX(116px);
+  }
+}
+
+/* 2. Giriş Ekranı (#auth-gate-overlay) */
+#auth-gate-overlay {
+  background: var(--bg);
+  padding: 28px 20px calc(28px + env(safe-area-inset-bottom));
+}
+
+#auth-gate-overlay::before {
+  content: "";
+  position: fixed;
+  width: min(620px, 128vw);
+  height: min(620px, 128vw);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -52%);
+  border-radius: 50%;
+  border: 1px solid rgba(236, 234, 226, 0.025);
+  box-shadow: inset 0 0 0 56px rgba(236, 234, 226, 0.012);
+  pointer-events: none;
+}
+
+.auth-shell {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 392px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  animation: authShellIn 280ms var(--ease-out) both;
+}
+
+@keyframes authShellIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+#auth-gate-overlay .auth-brand {
+  margin-bottom: 22px;
+  gap: 0;
+}
+
+#auth-gate-overlay .auth-logo {
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border-radius: 18px;
+  background: #181916;
+  border: 1px solid rgba(236, 234, 226, 0.12);
+  margin-bottom: 14px;
+  overflow: hidden;
+  display: block;
+}
+
+#auth-gate-overlay .auth-logo svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#auth-gate-overlay .auth-title {
+  font-family: "Barlow Condensed", "IBM Plex Sans", sans-serif;
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.05;
+  color: var(--text);
+}
+
+#auth-gate-overlay .auth-subtitle {
+  margin-top: 6px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+.auth-bezel-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.auth-btick {
+  width: 1px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(236, 234, 226, 0.16);
+}
+
+.auth-btick.is-major {
+  height: 10px;
+  background: rgba(236, 234, 226, 0.32);
+}
+
+.auth-btick.is-center {
+  width: 2px;
+  height: 14px;
+  background: var(--accent, #d4943a);
+}
+
+#auth-gate-overlay .auth-card {
+  max-width: none;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  padding: 24px 22px 22px;
+  box-shadow: none;
+  animation: none;
+}
+
+#auth-gate-overlay .auth-tabs {
+  background: #131412;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 3px;
+  margin-bottom: 18px;
+}
+
+#auth-gate-overlay .auth-tab {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+}
+
+#auth-gate-overlay .auth-tab.active {
+  background: #22241f;
+  color: var(--text);
+  border-color: rgba(212, 148, 58, 0.32);
+}
+
+#auth-gate-overlay .auth-form {
+  gap: 14px;
+}
+
+#auth-gate-overlay .auth-field-label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin: 0 0 6px 2px;
+}
+
+#auth-gate-overlay .auth-pass-input-wrap {
+  position: relative;
+  display: block;
+}
+
+#auth-gate-overlay .auth-field input {
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: #131412;
+  color: var(--text);
+  font-size: 15px;
+  transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+}
+
+#auth-gate-overlay .auth-field input::placeholder {
+  color: rgba(236, 234, 226, 0.36);
+}
+
+#auth-gate-overlay .auth-field input:focus {
+  border-color: var(--accent, #d4943a);
+  background: #10110f;
+  box-shadow: 0 0 0 3px rgba(212, 148, 58, 0.14);
+}
+
+#auth-gate-overlay .auth-field-pass input {
+  padding-right: 72px;
+}
+
+#auth-gate-overlay .auth-pass-toggle {
+  right: 6px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 8px;
+  transition: color 150ms ease;
+}
+
+#auth-gate-overlay .auth-pass-toggle:hover {
+  color: var(--accent, #d4943a);
+}
+
+#auth-gate-overlay .auth-remember-row {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 0 0 2px 2px;
+}
+
+#auth-gate-overlay .auth-remember-row input {
+  accent-color: var(--accent, #d4943a);
+  width: 15px;
+  height: 15px;
+}
+
+#auth-gate-overlay .auth-submit {
+  height: 48px;
+  border-radius: 10px;
+  background: #eceae2;
+  color: #131412;
+  border: 1px solid #eceae2;
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: none;
+  transition: transform 130ms var(--ease-out), background-color 160ms ease, opacity 160ms ease;
+}
+
+#auth-gate-overlay .auth-submit:hover {
+  background: #ffffff;
+  box-shadow: none;
+}
+
+#auth-gate-overlay .auth-submit.is-loading::after {
+  border-color: rgba(19, 20, 18, 0.22);
+  border-top-color: #131412;
+}
+
+#auth-gate-overlay .auth-error-box {
+  background: rgba(204, 88, 76, 0.12);
+  border: 1px solid rgba(204, 88, 76, 0.34);
+  color: #e89187;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+
+.auth-foot {
+  margin: 20px auto 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.auth-foot svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  opacity: 0.78;
+}
+
+/* 3. Aydınlık Tema (weather_sunny) Uyumu */
+html[data-theme="weather_sunny"] #app-boot-splash {
+  background:
+    radial-gradient(520px 360px at 50% 42%, rgba(22, 23, 20, 0.03) 0%, rgba(22, 23, 20, 0) 70%),
+    var(--bg);
+}
+
+html[data-theme="weather_sunny"] #app-boot-splash .boot-dial-bg {
+  fill: #ffffff;
+  stroke: rgba(22, 23, 20, 0.12);
+}
+
+html[data-theme="weather_sunny"] #app-boot-splash .boot-dial-ticks {
+  stroke: rgba(22, 23, 20, 0.24);
+}
+
+html[data-theme="weather_sunny"] #app-boot-splash .boot-dial-cardinals {
+  stroke: #161714;
+  stroke-opacity: 0.55;
+}
+
+html[data-theme="weather_sunny"] #app-boot-splash .boot-index-12 {
+  stroke: #a86d1c;
+}
+
+html[data-theme="weather_sunny"] #app-boot-splash .boot-arc {
+  stroke: #a86d1c;
+}
+
+html[data-theme="weather_sunny"] #app-boot-splash .boot-arc-pip {
+  fill: #c6862a;
+}
+
+html[data-theme="weather_sunny"] #app-boot-splash .boot-ecg-base {
+  stroke: rgba(22, 23, 20, 0.12);
+}
+
+html[data-theme="weather_sunny"] #app-boot-splash .boot-ecg-live {
+  stroke: #161714;
+}
+
+html[data-theme="weather_sunny"] .boot-cal-track {
+  background: rgba(22, 23, 20, 0.10);
+}
+
+html[data-theme="weather_sunny"] .boot-cal-bar {
+  background: #a86d1c;
+}
+
+html[data-theme="weather_sunny"] #auth-gate-overlay {
+  background: var(--bg);
+}
+
+html[data-theme="weather_sunny"] #auth-gate-overlay::before {
+  border-color: rgba(22, 23, 20, 0.045);
+  box-shadow: inset 0 0 0 56px rgba(22, 23, 20, 0.015);
+}
+
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo {
+  background: #ffffff;
+  border-color: rgba(22, 23, 20, 0.12);
+}
+
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-dial {
+  fill: #ffffff;
+  stroke: rgba(22, 23, 20, 0.12);
+}
+
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-ticks {
+  stroke: rgba(22, 23, 20, 0.24);
+}
+
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-cardinals {
+  stroke: #161714;
+  stroke-opacity: 0.55;
+}
+
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-12 {
+  stroke: #a86d1c;
+}
+
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-pulse {
+  stroke: #161714;
+}
+
+html[data-theme="weather_sunny"] .auth-btick {
+  background: rgba(22, 23, 20, 0.16);
+}
+
+html[data-theme="weather_sunny"] .auth-btick.is-major {
+  background: rgba(22, 23, 20, 0.34);
+}
+
+html[data-theme="weather_sunny"] .auth-btick.is-center {
+  background: #a86d1c;
+}
+
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-card {
+  background: #ffffff;
+  border-color: rgba(22, 23, 20, 0.12);
+  box-shadow: 0 12px 32px rgba(22, 23, 20, 0.06);
+}
+
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-tabs {
+  background: #f1f2ee;
+  border-color: rgba(22, 23, 20, 0.08);
+}
+
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-tab.active {
+  background: #ffffff;
+  color: #161714;
+  border-color: rgba(168, 109, 28, 0.28);
+}
+
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-field input {
+  background: #f7f8f5;
+  border-color: rgba(22, 23, 20, 0.14);
+  color: #161714;
+}
+
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-field input::placeholder {
+  color: rgba(22, 23, 20, 0.38);
+}
+
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-field input:focus {
+  background: #ffffff;
+  border-color: #a86d1c;
+  box-shadow: 0 0 0 3px rgba(168, 109, 28, 0.14);
+}
+
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-submit {
+  background: #161714;
+  color: #f8f9f6;
+  border-color: #161714;
+}
+
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-submit:hover {
+  background: #272924;
+}
+
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-submit.is-loading::after {
+  border-color: rgba(248, 249, 246, 0.28);
+  border-top-color: #f8f9f6;
+}
+
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-error-box {
+  background: rgba(185, 58, 48, 0.08);
+  border-color: rgba(185, 58, 48, 0.26);
+  color: #a6342b;
+}
+
+/* 4. Mobil Kompakt Düzen & Reduced Motion */
+@media (max-width: 520px) {
+  #auth-gate-overlay {
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+  }
+  #auth-gate-overlay .auth-card {
+    padding: 20px 16px 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-inner-svg,
+  .boot-ring-svg,
+  .boot-index-12,
+  #app-boot-splash .boot-ecg-live,
+  .boot-cal-bar,
+  .auth-shell {
+    animation: none !important;
+  }
+  #app-boot-splash .boot-ecg-live {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+  }
+  .boot-cal-bar {
+    transform: translateX(36px);
+  }
+}
