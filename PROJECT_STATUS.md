@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v93` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v94` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v93"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v94"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -88,6 +88,9 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v94` (Samsung S26 Ultra / Mobil Tek Ekran Kapalı Ana Ekran Sığdırma Kalibrasyonu):**
+  - `@media (max-width: 520px)` kapsamına eklenen kompakt dikey ritim ile kapalı haldeki tüm ana ekran bölümleri (`#telemetry-ribbon`, `#home-readiness-hero`, `#home-bars-card` 2×2 matris, `#immunity-radar-card`, `#evening-weather-card`, `#lab-carousel-section`) kaydırmaya gerek kalmadan ve `.mobile-nav` alt barıyla çakışmadan tek ekrana sığdırıldı.
+  - `.ribbon-title` tek satırda taşmadan kırpılacak şekilde (`clamp(15px, 4.1vw, 17px)`, `white-space: nowrap`) ayarlanarak `"5 Aralık, Cumartesi"` başlığının 2 satıra bölünmesi önlendi; `.main-area` alt boşluğu `calc(68px + env(safe-area-inset-bottom))` olarak sıkılaştırıldı.
 - **`v93` (Antigravity Kar, Fırtına & Sprite Tabanlı Canlı Atmosferik Üst Başlık):**
   - `theme-engine.js` içindeki `RibbonAtmoStage` offscreen sprite önbelleğine (`makeOffscreen`, `ensureSprites`) geçirildi: kare başına `createRadialGradient` baskısı sıfırlandı; Antigravity tarzı dönen 6 kollu kristal kar taneleri + buz halesi + alt buz parıltısı (`snow`), yağmur damlası sıçrama & su halkası (`rain`), şimşek parlamalı yeni **`weather_storm`** (`Sağanak & Fırtına`) modu, parçalı bulutluda güneş/ay halesiyle süzülen hacimli bulutlar (`cloudy`), 7 katmanlı sis şeritleri (`fog`), hilalli gece (`night`) ve özel gün efektleri eklendi.
   - `.ribbon-atmo-scrim` baskın karanlık perdesi hafifletilerek efekt görünürlüğü artırıldı; çift katmanlı `text-shadow` ve buzlu cam ikon butonlarıyla okunabilirlik güçlendirildi; `#telemetry-ribbon` dikey alanı (`min-height: 116px`, mobilde `108px`) büyütüldü.

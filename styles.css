@@ -11606,3 +11606,180 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
     font-size: 10.5px;
   }
 }
+
+/* ============================================================================
+   v94 — SAMSUNG S26 ULTRA / MOBİL TEK EKRAN KAPALI ANA EKRAN KALİBRASYONU
+   ============================================================================ */
+
+@media (max-width: 520px) {
+  .main-area {
+    padding: 10px 13px calc(68px + env(safe-area-inset-bottom));
+  }
+
+  .mobile-nav {
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  }
+
+  .mobile-nav button.mobile-nav-fab {
+    width: 36px;
+    height: 36px;
+  }
+
+  #telemetry-ribbon.telemetry-ribbon {
+    padding: 10px 12px 9px;
+    min-height: 98px;
+    gap: 5px;
+    margin-bottom: 11px;
+    border-radius: 15px;
+  }
+
+  #telemetry-ribbon .ribbon-top {
+    gap: 6px;
+  }
+
+  #telemetry-ribbon .ribbon-heading {
+    min-width: 0;
+    flex: 1;
+  }
+
+  #telemetry-ribbon .ribbon-title {
+    font-size: clamp(15px, 4.1vw, 17px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.18;
+  }
+
+  #telemetry-ribbon .ribbon-actions {
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  #telemetry-ribbon .ribbon-actions .ribbon-icon-btn {
+    height: 31px;
+    min-width: 31px;
+    padding: 0 7px;
+    border-radius: 8px;
+  }
+
+  #telemetry-ribbon .ribbon-actions .profile-avatar-btn {
+    width: 31px;
+    height: 31px;
+    min-width: 31px;
+    padding: 0;
+  }
+
+  #telemetry-ribbon .ribbon-meta-btn,
+  #telemetry-ribbon .ribbon-sync-stamp {
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+
+  #telemetry-ribbon .ribbon-weather-bar {
+    padding-top: 8px;
+    margin-top: 2px;
+  }
+
+  #telemetry-ribbon .ribbon-weather-temp {
+    font-size: 20px;
+  }
+
+  #telemetry-ribbon .ribbon-weather-cond {
+    font-size: 12px;
+  }
+
+  #telemetry-ribbon .ribbon-weather-meta {
+    font-size: 11px;
+  }
+
+  #tab-dashboard #home-readiness-hero.readiness-hero-card {
+    padding: 0 0 11px;
+  }
+
+  #tab-dashboard .readiness-hero-top {
+    margin-bottom: 6px;
+  }
+
+  #tab-dashboard .readiness-hero-figure-row {
+    margin-bottom: 8px;
+  }
+
+  #tab-dashboard .readiness-big-num {
+    font-size: 40px;
+  }
+
+  #tab-dashboard .readiness-stat-col strong {
+    font-size: 16px;
+  }
+
+  #tab-dashboard .readiness-tick-ruler {
+    height: 14px;
+    margin-bottom: 7px;
+  }
+
+  #tab-dashboard .rtick {
+    height: 6px;
+  }
+
+  #tab-dashboard .rtick.is-major {
+    height: 10px;
+  }
+
+  #tab-dashboard .rtick.is-pointer {
+    height: 14px;
+  }
+
+  #tab-dashboard .readiness-hero-verdict {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  #tab-dashboard #home-bars-card.home-bars-card {
+    margin: 11px 0 4px;
+  }
+
+  #home-bars-card .home-bars-acc-head {
+    padding: 9px 13px;
+  }
+
+  #tab-dashboard .vital-tile {
+    padding: 9px 12px;
+    gap: 2px;
+  }
+
+  #tab-dashboard .vital-tile-lbl {
+    font-size: 11px;
+  }
+
+  #tab-dashboard .vital-tile-val {
+    font-size: 22px;
+  }
+
+  #tab-dashboard .vital-tile-sub {
+    font-size: 11px;
+    margin-top: 1px;
+  }
+
+  #tab-dashboard #immunity-radar-card,
+  #tab-dashboard #evening-weather-card,
+  #tab-dashboard #lab-carousel-section {
+    padding: 10px 2px;
+  }
+
+  #tab-dashboard #lab-carousel-section {
+    padding: 10px 2px 6px;
+  }
+
+  #tab-dashboard #immunity-radar-card .immunity-action-note {
+    font-size: 11.5px;
+    line-height: 1.3;
+  }
+
+  #tab-dashboard #evening-weather-card .weather-acc-summary {
+    gap: 6px;
+  }
+
+  #tab-dashboard #evening-weather-card .weather-aqi-bar-track {
+    height: 6px;
+  }
+}
