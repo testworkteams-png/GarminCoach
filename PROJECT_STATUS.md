@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v91` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v92` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v91"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v92"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -88,6 +88,10 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v92` (Canlı Atmosferik Üst Başlık — Canvas 2D Hava & Özel Gün Sahnesi):**
+  - `theme-engine.js` ana sayfa temasını kalıcı olarak Karbon-Titanyum (`classic`) üzerinde sabitledi; tam ekran parçacık katmanı (`#theme-ambient-layer`) ve tam sayfa özel gün banner'ı devre dışı bırakılarak tüm görsel atmosfer `#telemetry-ribbon` içine taşındı.
+  - `.telemetry-ribbon` altına canlı konum hava özeti şeridi (`#ribbon-weather-bar`: SVG hava ikonu, sıcaklık, WMO koşul metni, hissedilen/rüzgar/yağış/AQI ve özel gün etiketi) ile arka planda HiDPI 60fps Canvas 2D sahnesi (`RibbonAtmoStage`) eklendi: 3 katmanlı kar + salınım, eğik yağmur + alt çizgi sıçraması, paralaks çok loblu bulut, sis şeritleri, rüzgar akış çizgileri, güneş ışınları, titreşen yıldızlar + kayan yıldız ve özel gün kıvılcımları.
+  - `.ribbon-atmo-scrim` ve yüksek kontrastlı metin/ikon katmanlaması ile tüm verilerin okunurluğu korundu; Ayarlar (`#theme-settings-card`) metinleri **Üst Başlık Atmosfer Motoru** olarak güncellendi.
 - **`v91` (Ana Ekran Üst Bandı & Biyometri Matrisi Kompakt Ölçekleme):**
   - Üst başlık bandı (`.telemetry-ribbon`, `.ribbon-title`), **Günlük hazırlık** skoru (`58px` → `44px`), 25-çentikli bezel cetveli (`22px` → `16px`), yan özet sütunları ve **Biyometri** 2×2 matris hücreleri (`30px` → `24px` rakamlar, daha sıkı iç boşluklar) orantılı biçimde küçültülerek alt açılır panellerle uyumlu kompakt ölçeğe getirildi.
 - **`v90` (Titanyum Kronometre: Ana Ekran Açılır Paneller & Koyu Hava Tema Kilidi):**

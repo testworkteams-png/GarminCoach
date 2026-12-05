@@ -497,26 +497,44 @@ function renderTopbar() {
 
   const weatherPill = document.getElementById("pill-weather");
   const sepWeather = document.getElementById("ribbon-sep-weather");
+  if (weatherPill) weatherPill.classList.add("hidden");
+  if (sepWeather) sepWeather.classList.add("hidden");
+
   const w = latest?.evening_weather || null;
-  if (weatherPill) {
-    const nowHr = getIstanbulHour();
-    const liveSlot = Array.isArray(w?.hourly_slots)
-      ? w.hourly_slots.find((sl) => (sl?.day_offset ?? 0) === 0 && parseInt(String(sl?.hour || "").slice(0, 2), 10) === nowHr)
-      : null;
-    const effTemp = liveSlot?.temp_c ?? w?.temp_c;
-    const effFeels = liveSlot?.feels_like_c ?? w?.feels_like_c;
-    const effProb = Number(liveSlot?.precip_prob ?? w?.precip_prob ?? 0);
-    if (w && effTemp != null) {
-      const tempVal = Math.round(Number(effTemp));
-      const feelsVal = effFeels != null ? Math.round(Number(effFeels)) : null;
-      weatherPill.textContent = feelsVal != null ? `${tempVal}°C (Hiss. ${feelsVal}°C)` : `${tempVal}°C`;
-      weatherPill.title = `${w.city || s?.active_city || ""} · Gerçek ${tempVal}°C · Hissedilen ${feelsVal ?? tempVal}°C · Yağış %${effProb}`;
-      weatherPill.classList.remove("hidden");
-      sepWeather?.classList.remove("hidden");
-    } else {
-      weatherPill.classList.add("hidden");
-      sepWeather?.classList.add("hidden");
+  const nowHr = getIstanbulHour();
+  const liveSlot = Array.isArray(w?.hourly_slots)
+    ? w.hourly_slots.find((sl) => (sl?.day_offset ?? 0) === 0 && parseInt(String(sl?.hour || "").slice(0, 2), 10) === nowHr)
+    : null;
+  const effTemp = liveSlot?.temp_c ?? w?.temp_c;
+  const effFeels = liveSlot?.feels_like_c ?? w?.feels_like_c;
+  const effWind = liveSlot?.wind_kmh ?? w?.wind_kmh;
+  const effProb = Number(liveSlot?.precip_prob ?? w?.precip_prob ?? 0);
+  const effAqi = liveSlot?.aqi ?? w?.aqi_max;
+
+  const ribbonTempEl = document.getElementById("ribbon-weather-temp");
+  const ribbonCondEl = document.getElementById("ribbon-weather-cond");
+  const ribbonMetaEl = document.getElementById("ribbon-weather-meta");
+
+  if (w && effTemp != null) {
+    const tempVal = Math.round(Number(effTemp));
+    const feelsVal = effFeels != null ? Math.round(Number(effFeels)) : null;
+    if (ribbonTempEl) ribbonTempEl.textContent = `${tempVal}°`;
+
+    if (ribbonCondEl && (!ribbonCondEl.textContent || ribbonCondEl.textContent === "Hava yükleniyor")) {
+      ribbonCondEl.textContent = effProb >= 55 ? "Yağışlı" : Number(effWind) >= 24 ? "Rüzgarlı" : "Açık";
     }
+
+    if (ribbonMetaEl) {
+      const metaParts = [];
+      if (feelsVal != null) metaParts.push(`Hiss. ${feelsVal}°`);
+      if (effProb >= 30) metaParts.push(`%${Math.round(effProb)} yağış`);
+      else if (effWind != null) metaParts.push(`${Math.round(Number(effWind))} km/s`);
+      if (effAqi != null) metaParts.push(`AQI ${Math.round(Number(effAqi))}`);
+      ribbonMetaEl.textContent = metaParts.join(" · ") || "--";
+    }
+  } else {
+    if (ribbonTempEl) ribbonTempEl.textContent = "--°";
+    if (ribbonMetaEl) ribbonMetaEl.textContent = "--";
   }
 
   const syncEl = document.getElementById("pill-sync-time");

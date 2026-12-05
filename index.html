@@ -134,8 +134,12 @@
 
     <!-- MAIN CONTENT -->
     <main class="main-area">
-      <!-- TOP TELEMETRY RIBBON -->
-      <header class="telemetry-ribbon">
+      <!-- TOP TELEMETRY RIBBON (LIVE ATMOSPHERIC STAGE) -->
+      <header class="telemetry-ribbon" id="telemetry-ribbon" data-atmo="classic">
+        <div class="ribbon-atmo-stage" aria-hidden="true">
+          <canvas id="ribbon-weather-canvas" class="ribbon-weather-canvas"></canvas>
+          <div class="ribbon-atmo-scrim"></div>
+        </div>
         <div class="ribbon-top">
           <div class="ribbon-heading">
             <div class="ribbon-title" id="page-title">Günlük Özet</div>
@@ -231,6 +235,18 @@
           <span class="hidden" id="pill-date" aria-hidden="true"></span>
           <span class="hidden" id="pill-clock" aria-hidden="true"></span>
           <span class="hidden" id="pill-theme" aria-hidden="true"></span>
+        </div>
+        <div class="ribbon-weather-bar" id="ribbon-weather-bar" role="button" tabindex="0" onclick="scrollToWeatherCard()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();scrollToWeatherCard();}" title="Hava ve yürüyüş detaylarını aç">
+          <div class="ribbon-weather-main">
+            <span class="ribbon-weather-ic" id="ribbon-weather-ic" aria-hidden="true"></span>
+            <strong class="ribbon-weather-temp" id="ribbon-weather-temp">--°</strong>
+            <span class="ribbon-weather-cond" id="ribbon-weather-cond">Hava yükleniyor</span>
+            <span class="ribbon-holiday-tag hidden" id="ribbon-holiday-tag"></span>
+          </div>
+          <div class="ribbon-weather-right">
+            <span class="ribbon-weather-meta mono" id="ribbon-weather-meta">--</span>
+            <span class="ribbon-weather-chev" aria-hidden="true">›</span>
+          </div>
         </div>
       </header>
 
@@ -1449,17 +1465,17 @@
         <div class="card mt-18" id="theme-settings-card">
           <div class="card-header">
             <div>
-              <div class="card-title">Dinamik Tema Motoru</div>
-              <div class="card-sub">Dini ve resmi bayramlarda takvime göre, diğer günlerde bulunduğunuz konumun canlı hava durumuna ve gün ışığına göre otomatik uyum sağlar</div>
+              <div class="card-title">Üst Başlık Atmosfer Motoru</div>
+              <div class="card-sub">Ana tema Karbon-Titanyum olarak sabit kalır; yalnızca üst başlık bandı canlı hava durumuna ve özel günlere göre atmosferik efektlerle güncellenir</div>
             </div>
             <span class="badge badge-ok" id="settings-theme-badge">Otomatik</span>
           </div>
-          <div id="theme-active-summary" class="auth-hint-box" style="margin-bottom:10px;">Tema motoru yükleniyor...</div>
+          <div id="theme-active-summary" class="auth-hint-box" style="margin-bottom:10px;">Atmosfer motoru yükleniyor...</div>
           <div id="theme-upcoming-info" class="card-sub" style="margin-bottom:12px;"></div>
           <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
-            <button type="button" id="btn-theme-auto" class="btn btn-primary btn-sm" onclick="setAppThemeOverride('auto')">Otomatik (Özel Gün + Hava)</button>
-            <button type="button" id="btn-theme-classic" class="btn btn-sm" onclick="setAppThemeOverride('classic')">Klasik Koyu</button>
-            <button type="button" id="btn-theme-calm" class="btn btn-sm" onclick="toggleCalmThemeMode()">Sakin Mod: Efektler Açık</button>
+            <button type="button" id="btn-theme-auto" class="btn btn-primary btn-sm" onclick="setAppThemeOverride('auto')">Otomatik (Canlı Hava + Özel Gün)</button>
+            <button type="button" id="btn-theme-classic" class="btn btn-sm" onclick="setAppThemeOverride('classic')">Sade Başlık</button>
+            <button type="button" id="btn-theme-calm" class="btn btn-sm" onclick="toggleCalmThemeMode()">Efektler: Açık</button>
           </div>
           <div class="card-sub" style="margin-bottom:6px; font-weight:700;">Türkiye Özel Günleri</div>
           <div id="theme-preview-holidays" class="theme-chip-grid" style="margin-bottom:14px;"></div>

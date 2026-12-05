@@ -11240,3 +11240,284 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
 #tab-dashboard .weather-metric-val {
   font-size: 22px;
 }
+
+/* ============================================================================
+   v92 — CANLI ATMOSFERİK ÜST BAŞLIK (.telemetry-ribbon)
+   ============================================================================ */
+
+#theme-ambient-layer {
+  display: none !important;
+}
+
+#telemetry-ribbon.telemetry-ribbon {
+  position: relative;
+  overflow: visible;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  padding: 12px 14px 10px;
+  margin-bottom: 14px;
+  gap: 6px;
+  background: #171815;
+}
+
+@media (max-width: 520px) {
+  #telemetry-ribbon.telemetry-ribbon {
+    padding: 11px 12px 9px;
+  }
+}
+
+.ribbon-atmo-stage {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  background: linear-gradient(155deg, #1b1c18 0%, #141512 100%);
+  transition: background 320ms var(--ease-out);
+}
+
+.ribbon-weather-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ribbon-atmo-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(95deg, rgba(16, 17, 15, 0.64) 0%, rgba(16, 17, 15, 0.26) 56%, rgba(16, 17, 15, 0.52) 100%),
+    linear-gradient(180deg, rgba(16, 17, 15, 0.14) 0%, rgba(16, 17, 15, 0.44) 100%);
+}
+
+/* Mod Bazlı Gökyüzü Tonları (Yalnızca Üst Başlık Bandı) */
+#telemetry-ribbon[data-atmo="weather_snow"] .ribbon-atmo-stage,
+#telemetry-ribbon[data-atmo="yilbasi"] .ribbon-atmo-stage {
+  background: linear-gradient(145deg, #1d2530 0%, #151a20 55%, #131517 100%);
+}
+
+#telemetry-ribbon[data-atmo="weather_snow"],
+#telemetry-ribbon[data-atmo="yilbasi"] {
+  border-color: rgba(206, 224, 242, 0.14);
+}
+
+#telemetry-ribbon[data-atmo="weather_rain"] .ribbon-atmo-stage {
+  background: linear-gradient(145deg, #162129 0%, #12191e 55%, #131514 100%);
+}
+
+#telemetry-ribbon[data-atmo="weather_rain"] {
+  border-color: rgba(154, 194, 218, 0.14);
+}
+
+#telemetry-ribbon[data-atmo="weather_cloudy"] .ribbon-atmo-stage {
+  background: linear-gradient(145deg, #1f2225 0%, #181a1c 58%, #141514 100%);
+}
+
+#telemetry-ribbon[data-atmo="weather_fog"] .ribbon-atmo-stage {
+  background: linear-gradient(145deg, #212321 0%, #191b1a 60%, #141513 100%);
+}
+
+#telemetry-ribbon[data-atmo="weather_wind"] .ribbon-atmo-stage {
+  background: linear-gradient(145deg, #192124 0%, #151a1b 58%, #141513 100%);
+}
+
+#telemetry-ribbon[data-atmo="weather_sunny"] .ribbon-atmo-stage {
+  background: linear-gradient(135deg, #211d16 0%, #2a2115 58%, #191612 100%);
+}
+
+#telemetry-ribbon[data-atmo="weather_sunny"] {
+  border-color: rgba(212, 148, 58, 0.22);
+}
+
+#telemetry-ribbon[data-atmo="weather_night"] .ribbon-atmo-stage {
+  background: linear-gradient(145deg, #131722 0%, #12141b 58%, #131412 100%);
+}
+
+#telemetry-ribbon[data-atmo="cumhuriyet"] .ribbon-atmo-stage,
+#telemetry-ribbon[data-atmo="nisan23"] .ribbon-atmo-stage,
+#telemetry-ribbon[data-atmo="mayis19"] .ribbon-atmo-stage,
+#telemetry-ribbon[data-atmo="agustos30"] .ribbon-atmo-stage {
+  background: linear-gradient(140deg, #251716 0%, #1d1614 55%, #151412 100%);
+}
+
+#telemetry-ribbon[data-atmo="ramazan"] .ribbon-atmo-stage,
+#telemetry-ribbon[data-atmo="kurban"] .ribbon-atmo-stage {
+  background: linear-gradient(140deg, #16211c 0%, #161a16 55%, #141512 100%);
+}
+
+#telemetry-ribbon[data-atmo="kasim10"] .ribbon-atmo-stage {
+  background: linear-gradient(145deg, #171716 0%, #121311 100%);
+}
+
+#telemetry-ribbon[data-atmo="halloween"] .ribbon-atmo-stage {
+  background: linear-gradient(140deg, #1e1726 0%, #181519 60%, #141412 100%);
+}
+
+/* İçerik Katmanlama & Okunabilirlik */
+.telemetry-ribbon .ribbon-top {
+  position: relative;
+  z-index: 3;
+}
+
+.telemetry-ribbon .ribbon-meta-line {
+  position: relative;
+  z-index: 2;
+}
+
+.telemetry-ribbon .ribbon-title {
+  color: #f4f2eb;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.48);
+}
+
+.telemetry-ribbon .ribbon-meta-btn,
+.telemetry-ribbon .ribbon-sync-stamp {
+  color: rgba(236, 234, 226, 0.72);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.48);
+}
+
+.telemetry-ribbon .ribbon-meta-btn:hover {
+  color: #f4f2eb;
+}
+
+.telemetry-ribbon .ribbon-actions .ribbon-icon-btn {
+  background: rgba(19, 20, 18, 0.40);
+  border: 1px solid rgba(236, 234, 226, 0.10);
+  color: rgba(236, 234, 226, 0.86);
+}
+
+.telemetry-ribbon .ribbon-actions .ribbon-icon-btn:hover:not(:disabled) {
+  background: rgba(19, 20, 18, 0.64);
+  border-color: rgba(236, 234, 226, 0.22);
+  color: #f4f2eb;
+}
+
+.telemetry-ribbon .ribbon-actions .profile-avatar-btn {
+  background: rgba(28, 30, 26, 0.78);
+  border-color: rgba(236, 234, 226, 0.18);
+  color: #f4f2eb;
+}
+
+/* Alt Hava Durumu Şeridi */
+.ribbon-weather-bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 9px;
+  margin-top: 2px;
+  border-top: 1px solid rgba(236, 234, 226, 0.09);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ribbon-weather-bar:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.ribbon-weather-bar:focus-visible {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.ribbon-weather-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ribbon-weather-ic {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(236, 234, 226, 0.88);
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.45));
+}
+
+.ribbon-weather-ic svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.ribbon-weather-temp {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1;
+  color: #f4f2eb;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+
+.ribbon-weather-cond {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: rgba(236, 234, 226, 0.90);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+
+.ribbon-holiday-tag {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: rgba(212, 148, 58, 0.16);
+  border: 1px solid rgba(212, 148, 58, 0.34);
+  color: #e8bb75;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ribbon-weather-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ribbon-weather-meta {
+  font-size: 11px;
+  color: rgba(236, 234, 226, 0.72);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+
+.ribbon-weather-chev {
+  font-size: 14px;
+  line-height: 1;
+  color: rgba(236, 234, 226, 0.56);
+  transition: transform 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.ribbon-weather-bar:hover .ribbon-weather-chev {
+  color: #f4f2eb;
+  transform: translateX(2px);
+}
+
+@media (max-width: 390px) {
+  .ribbon-weather-temp {
+    font-size: 20px;
+  }
+  .ribbon-weather-cond {
+    font-size: 12px;
+  }
+  .ribbon-weather-meta {
+    font-size: 10.5px;
+  }
+}
