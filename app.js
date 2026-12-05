@@ -338,7 +338,7 @@ async function autoSyncGarminOnLaunch() {
   } catch (_) {}
 
   try {
-    const res = await apiCall({ action: "gunlukGarminAnalizi", silent: true, force: true });
+    const res = await apiCall({ action: "gunlukGarminAnalizi", silent: true });
     if (!state.auth.authenticated || state.auth.userId !== uid) return;
     const data = await res.json().catch(() => null);
     if (res.ok && data?.ok !== false) {
@@ -6223,7 +6223,11 @@ window.triggerEngine = async function (action, extraOrForce = false) {
     if (!res.ok || json.ok === false) throw new Error(json.error || `HTTP ${res.status}`);
     await loadAllData();
     if (action === "aylikCeoRaporu") switchCeoMode("monthly");
-    showToast(`Tamamlandı: ${action}`);
+    if (action === "gunlukGarminAnalizi" && json.wake_ready === false) {
+      showToast("Veriler güncellendi · Sabah raporu uyku kaydı kesinleşince hazırlanır");
+    } else {
+      showToast(`Tamamlandı: ${action}`);
+    }
   } catch (err) {
     showToast(`Hata (${action}): ${err.message}`);
   }

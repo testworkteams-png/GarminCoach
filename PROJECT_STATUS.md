@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v96` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v97` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v96"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v97"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -55,7 +55,7 @@
 ### Aktif Edge Functions (`verify_jwt: false`, `import_map: deno.json`)
 | Fonksiyon | Güncel Sürüm | Görev & Optimizasyon Notları |
 | :--- | :---: | :--- |
-| `garmin-coach-engine` | `v32` | Garmin Connect senkronu (Training Readiness + `trainingstatus/aggregated` `recovery_time_min` çekimi, HTTP 401 token yenileme+tekrar deneme, `user_integrations` üzerinde 22 saatlik kalıcı DB Bearer token önbelleği + JWT `exp` ayrıştırma, `HTTP 5xx/429` 4x backoff retry + Cloudflare `ct`/`cf-ray` teşhisi, `onlyActivities` için 15 dk token 500 soğuma koruması, `saveGarminIntegration` 500 durumunda yeni `GCDC_` anahtarını kaybetmeden saklama, koruyucu `telemetry_extra` birleştirme, SSRF domain doğrulama), `x-cron-secret` doğrulaması, atomik antrenman bildirimi kilidi, Garmin uyumlu tek-karakterli aktivite emojili & 3-bölümlü çok satırlı antrenman raporu + `color: "#00E5FF"` ve `WORKOUT_REPORT_ACTIONS` içeren data-only FCM (`workouts_reports` kanalı + `full_body`/`summary_text`), dinamik CORS (`getCorsHeaders`), `yeniAntrenmanKontrol` için `onlyActivities: true`, 30 saatlik hava/AQI slotları (`hourly_slots`) + şehir önbellek kontrolü, günlük/haftalık/aylık rapor & koç soru-cevap (`askCoach`). |
+| `garmin-coach-engine` | `v33` | Garmin Connect senkronu (Training Readiness + `trainingstatus/aggregated` `recovery_time_min` çekimi, HTTP 401 token yenileme+tekrar deneme, `user_integrations` üzerinde 22 saatlik kalıcı DB Bearer token önbelleği + JWT `exp` ayrıştırma, `HTTP 5xx/429` 4x backoff retry + Cloudflare `ct`/`cf-ray` teşhisi, `onlyActivities` için 15 dk token 500 soğuma koruması, `saveGarminIntegration` 500 durumunda yeni `GCDC_` anahtarını kaybetmeden saklama, koruyucu `telemetry_extra` birleştirme, SSRF domain doğrulama), uyanma/uyku-kesinleşme kontrolü (`evaluateWakeSleepCompletion`: saatsiz günlerde rapor/bildirim üretmez) + `athlete_settings.last_morning_notif_date` üzerinde atomik sabah bildirimi kilidi, `x-cron-secret` doğrulaması, atomik antrenman bildirimi kilidi, Garmin uyumlu tek-karakterli aktivite emojili & 3-bölümlü çok satırlı antrenman raporu + `color: "#00E5FF"` ve `WORKOUT_REPORT_ACTIONS` içeren data-only FCM (`workouts_reports` kanalı + `full_body`/`summary_text`), dinamik CORS (`getCorsHeaders`), `yeniAntrenmanKontrol` için `onlyActivities: true`, 30 saatlik hava/AQI slotları (`hourly_slots`) + şehir önbellek kontrolü, günlük/haftalık/aylık rapor & koç soru-cevap (`askCoach`). |
 | `ai-insights-engine` | `v9` | Günlük Active Intelligence kartı (`toIstanbulDateStr`, dinamik CORS + `x-notif-action-token`, `x-cron-secret`, sızdırmaz `cronDispatch`/`health`, data-only FCM `AI_INSIGHT` + çift isim koruma + kısa `summary_text` + `sendTestPush` test bildirimi, Android arka plan butonları için HMAC-SHA256 `nativeQuickAction` (`ai_feedback`, `med_taken` ve `hydration_logs` destekli `add_water`), FCM geçersiz token devre dışı bırakma, `ai_insights` + `activity_id` önbellek dönüşü). |
 | `parse-scale-screenshot` | `v6` | Honor/Huawei tartı görseli OCR (`x-goog-api-key` + `thinkingBudget: 0` + `+03:00` zaman damgası düzeltmesi + HTTP `415`/boyut koruması) & `analyzeBodyComposition` (`notifications` önbellek kontrolü). |
 | `parse-lab-report` | `v8` | E-Nabız/hastane kan tahlili PDF OCR (`num()` operatör temizliği, `ref_high` birleştirme, `lab_results` `reportIds` filtresi), eczane ilaç etiketi OCR ve birleşik laboratuvar özeti. |
@@ -88,6 +88,10 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v97` (`garmin-coach-engine v33` — Uyanınca Tek Sabah Raporu & Saatsiz Gün Koruması):**
+  - `athlete_settings.last_morning_notif_date` sütunu eklendi (`20261205000001_morning_wake_report_lock.sql`) ve ana kullanıcı için `daily_notification_enabled = false` yapılarak ayrı `AI_INSIGHT` push bildirimi kapatıldı (uygulama içi AI özet kartı aktif).
+  - `garmin-coach-engine` (`v33`) içine `evaluateWakeSleepCompletion` eklendi: saat takılmayan/uyku kaydı olmayan günlerde (`NO_SLEEP_RECORD`) veya uyku henüz bitmeden/kesinleşmeden sabah raporu ve bildirimi üretilmez; uyanma kesinleştiği ilk senkronda günde 1 kez atomik `last_morning_notif_date` kilidiyle `MORNING_REPORT` gönderilir.
+  - `app.js` açılış senkronundan gereksiz `force: true` kaldırıldı ve `triggerEngine` içinde `wake_ready === false` durumu için açıklayıcı toast mesajı eklendi.
 - **`v96` (Mobil Alt Navigasyon Sıralaması):** `.mobile-nav` 5'li alt çubuk yerleşimi `Ana Ekran` · `Antrenman` · `+` · `Vücut` · `Sağlık` sırasına güncellendi.
 - **`v95` (Sağlık Sekmesi `#tab-health` Tasarım Direktörü Yeniden Mimarisi — Triyaj, Vücut Sistemleri & İlaç Akışı):**
   - `#tab-health` iki odaklı alt görünüme (`Kan Tahlili` / `İlaç & Takviye`, `#health-sub-nav`) ayrıldı; eski 3 slaytlı karusel, oklar, 12'li parametre hap duvarı ve çıplak tablo kaldırıldı.

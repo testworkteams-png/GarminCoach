@@ -1929,6 +1929,10 @@ async function syncFromGarminForUser(
       sleep_insights: {
         feedback: sleepDto?.sleepScoreFeedback ?? null,
         insight: sleepDto?.sleepScoreInsight ?? null,
+        confirmation_type: sleepDto?.sleepWindowConfirmationType ?? null,
+        sleep_end_gmt: sleepDto?.sleepEndTimestampGMT ?? null,
+        sleep_end_local: sleepDto?.sleepEndTimestampLocal ?? null,
+        sleep_start_gmt: sleepDto?.sleepStartTimestampGMT ?? null,
       },
       waking_respiration: {
         avg: summary?.avgWakingRespirationValue ?? null,
@@ -2381,6 +2385,72 @@ JSON döndür: {"summary":"1-2 kısa vurucu kondisyon cümlesi","highlight":"En 
   return { comparison, ai_post_workout_analysis: aiWorkout, notification };
 }
 
+function evaluateWakeSleepCompletion(bio: any): { ready: boolean; reason: string } {
+  const sleepSec = Number(bio?.sleep_seconds || 0);
+  const sleepScore =
+    bio?.sleep_score != null && Number.isFinite(Number(bio.sleep_score))
+      ? Number(bio.sleep_score)
+      : null;
+  const hrvNightly =
+    bio?.hrv_nightly_avg != null && Number.isFinite(Number(bio.hrv_nightly_avg))
+      ? Number(bio.hrv_nightly_avg)
+      : null;
+  const sleepIns = bio?.raw_payload?.telemetry_extra?.sleep_insights || {};
+  const bbAtWake = bio?.raw_payload?.telemetry_extra?.bb_at_wake ?? null;
+  const confRaw = String(sleepIns?.confirmation_type || "").trim().toUpperCase();
+  const sleepEndRaw = sleepIns?.sleep_end_gmt ?? sleepIns?.sleep_end_local ?? null;
+
+  // 1) Saati takmadan uyunan veya uyku kaydı oluşmamış günler -> rapor oluşturma
+  if (!Number.isFinite(sleepSec) || sleepSec < 1800 || sleepScore == null || sleepScore <= 0) {
+    return { ready: false, reason: "NO_SLEEP_RECORD" };
+  }
+
+  // 2) Garmin uyku kaydı henüz kesinleşmediyse veya kolda değilse bekle
+  if (
+    confRaw === "OFF_WRIST" ||
+    confRaw === "UNCONFIRMED" ||
+    confRaw === "ENHANCED_TENTATIVE" ||
+    confRaw === "TENTATIVE"
+  ) {
+    return { ready: false, reason: `SLEEP_${confRaw}` };
+  }
+
+  // 3) Uyku bitiş zamanını çözümle (ms / sn / ISO)
+  let parsedEndMs = NaN;
+  if (typeof sleepEndRaw === "number" && Number.isFinite(sleepEndRaw)) {
+    parsedEndMs = sleepEndRaw > 1e12 ? sleepEndRaw : sleepEndRaw * 1000;
+  } else if (typeof sleepEndRaw === "string" && sleepEndRaw.trim()) {
+    const asNum = Number(sleepEndRaw);
+    parsedEndMs = Number.isFinite(asNum)
+      ? (asNum > 1e12 ? asNum : asNum * 1000)
+      : Date.parse(sleepEndRaw);
+  }
+  const minsSinceWake = Number.isFinite(parsedEndMs) ? (Date.now() - parsedEndMs) / 60000 : null;
+  if (minsSinceWake != null && minsSinceWake < -5) {
+    return { ready: false, reason: "SLEEP_NOT_ENDED" };
+  }
+
+  const confFinal = confRaw.includes("CONFIRMED") || confRaw.includes("FINAL");
+  const hasWakeSignal = confFinal || bbAtWake != null || sleepEndRaw != null;
+
+  if (!hasWakeSignal && hrvNightly == null) {
+    return { ready: false, reason: "AWAITING_WAKE_SIGNAL" };
+  }
+
+  // 4) Gece HRV uyanmadan hemen sonra birkaç dakika geç düşebilir:
+  // uyanıştan sonraki ilk 35 dk içinde HRV yoksa bir sonraki senkronu bekle.
+  if (hrvNightly == null) {
+    if (minsSinceWake != null && minsSinceWake < 35) {
+      return { ready: false, reason: "AWAITING_HRV_AFTER_WAKE" };
+    }
+    if (!confFinal && bbAtWake == null) {
+      return { ready: false, reason: "AWAITING_HRV_AND_WAKE" };
+    }
+  }
+
+  return { ready: true, reason: confFinal ? `WAKE_${confRaw}` : "WAKE_SLEEP_COMPLETE" };
+}
+
 async function runDailyAnalysisForUser(
   supabase: any,
   userId: string,
@@ -2470,15 +2540,19 @@ async function runDailyAnalysisForUser(
   const readinessStatus = getReadinessStatus(readiness);
   const redFlags = detectRedFlags(bio, settings);
 
-  const hrvMissing = bio.hrv_nightly_avg == null;
+  const wakeStatus = evaluateWakeSleepCompletion(bio);
   const alreadyReportedToday =
     settings?.last_daily_report_date === ist.dateStr ||
     Boolean(todayRow?.ai_daily_brief?.headline);
+  const alreadyNotifiedToday = settings?.last_morning_notif_date === ist.dateStr;
   let shouldGenerateFullBrief = false;
 
-  if (hasRealTodayData) {
-    if (!opts.isSilent && (!hrvMissing || ist.hour >= 13 || opts.force)) shouldGenerateFullBrief = true;
-    else if (opts.isSilent && !alreadyReportedToday && (!hrvMissing || ist.hour >= 13)) shouldGenerateFullBrief = true;
+  if (hasRealTodayData && wakeStatus.ready) {
+    if (!alreadyReportedToday) {
+      shouldGenerateFullBrief = true;
+    } else if (!opts.isCron && !opts.isSilent && opts.force) {
+      shouldGenerateFullBrief = true;
+    }
   }
 
   const firstName = formatAthleteFirstName(settings?.display_name);
@@ -2508,7 +2582,7 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
       .from("athlete_settings")
       .update({ last_daily_report_date: ist.dateStr, pending_hrv_report_date: null, updated_at: new Date().toISOString() })
       .eq("user_id", userId);
-  } else if (hasRealTodayData && hrvMissing && ist.hour < 13) {
+  } else if (hasRealTodayData && !wakeStatus.ready && bio.hrv_nightly_avg == null && ist.hour < 14) {
     await supabase
       .from("athlete_settings")
       .update({ pending_hrv_report_date: ist.dateStr, updated_at: new Date().toISOString() })
@@ -2546,25 +2620,24 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
     );
   }
 
-  // Send Morning Report notification once sleep/morning data arrives today
+  // Send Morning Report notification once per day after finalized wake/sleep data arrives
   let morningNotified = false;
-  const hasSleepOrMorningData = Boolean(bio.sleep_score != null || bio.sleep_seconds != null || bio.rhr != null);
-  if (shouldGenerateFullBrief && hasSleepOrMorningData) {
-    const { data: existingMorningRows } = await supabase
-      .from("notifications")
-      .select("id, payload")
+  if (wakeStatus.ready && !alreadyNotifiedToday && Boolean(aiDailyBrief?.headline)) {
+    const { data: claimedMorning } = await supabase
+      .from("athlete_settings")
+      .update({ last_morning_notif_date: ist.dateStr, updated_at: new Date().toISOString() })
       .eq("user_id", userId)
-      .eq("type", "MORNING_REPORT")
-      .eq("report_date", ist.dateStr)
-      .limit(10);
-    const existingMorning = (existingMorningRows || []).filter((n: any) => n?.payload?.source !== "ai_insights_engine");
+      .or(`last_morning_notif_date.is.null,last_morning_notif_date.neq.${ist.dateStr}`)
+      .select("user_id")
+      .maybeSingle();
 
-    if (existingMorning.length === 0) {
+    if (claimedMorning) {
       const slpH = bio.sleep_seconds ? `${(Number(bio.sleep_seconds) / 3600).toFixed(1)} sa uyku` : `Uyku ${bio.sleep_score ?? "--"}/100`;
+      const hrvPart = bio.hrv_nightly_avg != null ? `, HRV ${bio.hrv_nightly_avg}` : "";
       await sendUserNotification(supabase, userId, {
         type: "MORNING_REPORT",
         title: `☀️ ${firstName ? `${firstName}, Sabah Raporun` : "Sabah Raporun"} Hazır · Hazırlık ${readiness}/100`,
-        body: `${aiDailyBrief?.headline || "Günlük durum özeti hazır."} (${slpH}, Dinlenik nabız ${bio.rhr ?? "--"} atım/dk, Enerji ${bio.body_battery_max ?? "--"}/100).`,
+        body: `${aiDailyBrief?.headline || "Günlük durum özeti hazır."} (${slpH}, Nabız ${bio.rhr ?? "--"}${hrvPart}, Enerji ${bio.body_battery_max ?? "--"}/100).`,
         report_date: ist.dateStr,
         payload: { tab: "dashboard" },
       });
@@ -2581,6 +2654,8 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
       readinessStatus,
       redFlagsCount: redFlags.length,
       morningNotified,
+      wakeReady: wakeStatus.ready,
+      wakeReason: wakeStatus.reason,
       garminSynced: garminSync.synced,
       trStatus: garminSync.device_debug?.training_readiness_status ?? null,
       hasTr: garminSync.device_debug?.has_training_readiness ?? false,
@@ -2593,6 +2668,8 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
     log_date: ist.dateStr,
     readiness_score: readiness,
     readiness_status: readinessStatus,
+    wake_ready: wakeStatus.ready,
+    wake_reason: wakeStatus.reason,
     evening_weather: eveningWeather,
     red_flags: redFlags,
     red_alert_triggered: redAlertTriggered,
