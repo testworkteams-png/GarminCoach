@@ -10,7 +10,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 DEFAULT_GARMIN_BASE = "https://personal.connectapi.garmin.com"
-FRESH_THRESHOLD_SEC = 8 * 3600
+FRESH_THRESHOLD_SEC = 14 * 3600
+WARN_SILENT_THRESHOLD_SEC = 2 * 3600
 
 
 def require_env(name: str) -> str:
@@ -100,7 +101,7 @@ def supabase_request(
 
 def exchange_garmin_token(base_url: str, garmin_key: str) -> str:
     url = f"{base_url}/personalapitoken-service/personal-api/personal-api-key/token"
-    delays = [0.0, 1.0, 2.5]
+    delays = [0.0, 2.0, 5.0, 10.0, 18.0]
     last_err: Optional[Exception] = None
 
     for idx, delay in enumerate(delays):
@@ -112,6 +113,7 @@ def exchange_garmin_token(base_url: str, garmin_key: str) -> str:
             headers={
                 "Authorization": f"ApiKey {garmin_key}",
                 "Accept": "text/plain",
+                "User-Agent": "GarminCoachApp/1.0",
                 "Content-Length": "0",
             },
             method="POST",
@@ -119,8 +121,8 @@ def exchange_garmin_token(base_url: str, garmin_key: str) -> str:
         try:
             with urllib.request.urlopen(req, timeout=15) as resp:
                 token = resp.read().decode("utf-8").strip()
-                if not token:
-                    raise RuntimeError("Garmin token yanıtı boş geldi.")
+                if not token or token.count(".") != 2:
+                    raise RuntimeError("Garmin token yanıtı geçersiz veya boş geldi.")
                 return token
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", errors="replace").strip()
@@ -143,16 +145,16 @@ def main() -> int:
     service_key = require_env("SUPABASE_SERVICE_ROLE_KEY")
     force_refresh = os.getenv("FORCE_REFRESH", "").strip().lower() in ("1", "true", "yes")
 
-    rows: List[Dict[str, Any]] = (
-        supabase_request(
-            supabase_url,
-            service_key,
-            "POST",
-            "/rest/v1/rpc/get_user_integration_secrets",
-            {"p_user_id": None},
-        )
-        or []
+    raw_rows = supabase_request(
+        supabase_url,
+        service_key,
+        "POST",
+        "/rest/v1/rpc/get_user_integration_secrets",
+        {"p_user_id": None},
     )
+    if not isinstance(raw_rows, list):
+        raise RuntimeError(f"get_user_integration_secrets beklenmeyen yanıt tipi: {type(raw_rows).__name__}")
+    rows: List[Dict[str, Any]] = raw_rows
 
     processed = 0
     ok_count = 0
@@ -204,19 +206,26 @@ def main() -> int:
             fail_count += 1
             err_msg = str(exc)[:220]
             print(f"[FAIL] user={uid[:8]}... {err_msg}", file=sys.stderr)
-            try:
-                supabase_request(
-                    supabase_url,
-                    service_key,
-                    "PATCH",
-                    f"/rest/v1/user_integrations?user_id=eq.{urllib.parse.quote(uid)}",
-                    {
-                        "last_error": err_msg,
-                        "updated_at": now_iso,
-                    },
+            remaining_sec = (exp_dt - now).total_seconds() if exp_dt is not None else -1.0
+            if remaining_sec > WARN_SILENT_THRESHOLD_SEC:
+                print(
+                    f"[INFO] user={uid[:8]}... existing token still valid for {remaining_sec / 3600:.1f}h; keeping CONNECTED status and triggering fallback retry.",
+                    file=sys.stderr,
                 )
-            except Exception as patch_exc:
-                print(f"[WARN] user={uid[:8]}... error update failed: {type(patch_exc).__name__}", file=sys.stderr)
+            else:
+                try:
+                    supabase_request(
+                        supabase_url,
+                        service_key,
+                        "PATCH",
+                        f"/rest/v1/user_integrations?user_id=eq.{urllib.parse.quote(uid)}",
+                        {
+                            "last_error": err_msg,
+                            "updated_at": now_iso,
+                        },
+                    )
+                except Exception as patch_exc:
+                    print(f"[WARN] user={uid[:8]}... error update failed: {type(patch_exc).__name__}", file=sys.stderr)
 
     if processed == 0:
         print("[WARN] Kayıtlı GCDC_ Garmin API anahtarı bulunamadı; atlandı.")

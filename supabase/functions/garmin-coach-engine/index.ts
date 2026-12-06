@@ -1597,9 +1597,27 @@ async function syncFromGarminForUser(
           userId,
           integration,
           forceRefresh: true,
-        }).finally(() => {
-          refreshInFlight = null;
-        });
+        })
+          .catch(async (refreshErr) => {
+            if (integration) {
+              integration.garmin_bearer_token = null;
+              integration.garmin_bearer_expires_at = null;
+            }
+            try {
+              await supabase
+                .from("user_integrations")
+                .update({
+                  garmin_bearer_token: null,
+                  garmin_bearer_expires_at: null,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq("user_id", userId);
+            } catch (_) {}
+            throw refreshErr;
+          })
+          .finally(() => {
+            refreshInFlight = null;
+          });
       }
       bearerToken = await refreshInFlight;
       r = await fetch(`${base}${path}`, {
