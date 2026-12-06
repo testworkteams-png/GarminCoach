@@ -67,6 +67,7 @@ jobs:
         run: |
           mkdir -p www
           cp index.html styles.css theme-engine.js ai-insights.js body-scale.js health-meds.js lab-reports.js app.js manifest.json icon.svg sw.js www/
+          cp -r vendor www/
 
       - name: Install npm dependencies
         run: npm install
@@ -261,6 +262,7 @@ jobs:
       - name: Update AndroidManifest.xml with permissions, share intents, FCM and receivers
         run: |
           python3 - <<'PY'
+          import re
           from pathlib import Path
           manifest_path = Path("android/app/src/main/AndroidManifest.xml")
           xml = manifest_path.read_text(encoding="utf-8")
@@ -285,6 +287,15 @@ jobs:
                   xml = xml.replace("    <application", block, 1)
               else:
                   xml = xml.replace("<application", "\n".join(missing) + "\n<application", 1)
+
+          for attr, val in [("android:allowBackup", "false"), ("android:usesCleartextTraffic", "false")]:
+              if re.search(rf'{re.escape(attr)}\s*=', xml):
+                  xml = re.sub(rf'{re.escape(attr)}\s*=\s*"[^"]*"', f'{attr}="{val}"', xml, count=1)
+              else:
+                  xml = xml.replace("<application", f'<application\n        {attr}="{val}"', 1)
+
+          assert 'android:allowBackup="false"' in xml, "allowBackup=false missing"
+          assert 'android:usesCleartextTraffic="false"' in xml, "usesCleartextTraffic=false missing"
 
           if "android.intent.action.SEND" not in xml and "</activity>" in xml:
               share_filter = "\n".join([
