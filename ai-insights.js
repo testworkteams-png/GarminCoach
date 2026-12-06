@@ -112,7 +112,7 @@
       }
       if (hintEl) {
         hintEl.textContent = enabled
-          ? `Firebase Push aktif: Her gün ${moduleState.prefs.notification_time} saatinde günlük özet (Faydalı / Geliştir butonlu) cihazınıza iletilir.`
+          ? `Firebase Push aktif: Her gün ${moduleState.prefs.notification_time} saatinde günlük özet (Faydalı / Geliştir / Okundu butonlu) cihazınıza iletilir.`
           : "Günlük özet bildirimleri kapalı.";
       }
       return;

@@ -241,6 +241,10 @@ jobs:
                   '            android:exported="false" />',
                   '',
                   '        <receiver',
+                  '            android:name=".GarminSnoozeAlarmReceiver"',
+                  '            android:exported="false" />',
+                  '',
+                  '        <receiver',
                   '            android:name=".GarminBootReceiver"',
                   '            android:exported="true">',
                   '            <intent-filter>',
@@ -295,6 +299,7 @@ jobs:
               public static final String KEY_ACTION_TOKEN = "notif_action_token";
               public static final String KEY_FCM_TOKEN = "fcm_token";
               public static final String KEY_MED_REMINDERS = "med_reminders_json";
+              public static final String KEY_WEIGH_IN_REMINDER = "weigh_in_reminder_json";
 
               public static final String CHANNEL_AI_INSIGHTS = "ai_insights";
               public static final String CHANNEL_MEDICATIONS = "medications";
@@ -303,6 +308,10 @@ jobs:
 
               public static final int MED_ALARM_BASE_ID = 303000;
               public static final int MED_ALARM_MAX_COUNT = 200;
+              public static final int MED_SNOOZE_BASE_ID = 304000;
+              public static final int REPORT_SNOOZE_BASE_ID = 305000;
+              public static final int WEIGH_IN_ALARM_ID = 404001;
+              public static final int WEIGH_IN_SNOOZE_ALARM_ID = 404002;
 
               private static final String SUPABASE_AI_URL = "https://htooqswstuuzslvrgxsx.supabase.co/functions/v1/ai-insights-engine";
               private static final String SUPABASE_APIKEY = "sb_publishable_5_1RDXV8unnW9ttkHEA_HQ_n8fJrt4I";
@@ -366,6 +375,94 @@ jobs:
                   return PendingIntent.getActivity(ctx, reqCode, i, flags);
               }
 
+              private static int actionReqBase(int notifId) {
+                  return (Math.abs(notifId) % 10000000) * 20;
+              }
+
+              private static NotificationCompat.Action buildWatchAction(String label, PendingIntent pi, int semanticAction) {
+                  return new NotificationCompat.Action.Builder(0, label, pi)
+                      .setShowsUserInterface(false)
+                      .setSemanticAction(semanticAction)
+                      .build();
+              }
+
+              private static PendingIntent buildMarkReadPi(
+                  Context ctx,
+                  int notifId,
+                  int offset,
+                  String notificationId,
+                  String type
+              ) {
+                  Intent i = new Intent(ctx, GarminNotifActionReceiver.class);
+                  i.setAction(GarminNotifActionReceiver.ACTION_MARK_READ);
+                  i.putExtra("notif_id", notifId);
+                  i.putExtra("notification_id", notificationId != null ? notificationId : "");
+                  i.putExtra("type", type != null ? type : "");
+                  return PendingIntent.getBroadcast(
+                      ctx,
+                      actionReqBase(notifId) + offset,
+                      i,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+              }
+
+              private static PendingIntent buildWaterPi(
+                  Context ctx,
+                  int notifId,
+                  int offset,
+                  int amountMl,
+                  String activityId,
+                  String notificationId
+              ) {
+                  Intent i = new Intent(ctx, GarminNotifActionReceiver.class);
+                  i.setAction(GarminNotifActionReceiver.ACTION_ADD_WATER);
+                  i.putExtra("notif_id", notifId);
+                  i.putExtra("amount_ml", amountMl);
+                  i.putExtra("activity_id", activityId != null ? activityId : "");
+                  i.putExtra("notification_id", notificationId != null ? notificationId : "");
+                  i.putExtra("log_date", todayIstanbulDate());
+                  return PendingIntent.getBroadcast(
+                      ctx,
+                      actionReqBase(notifId) + offset,
+                      i,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+              }
+
+              private static PendingIntent buildReportSnoozePi(
+                  Context ctx,
+                  int notifId,
+                  int offset,
+                  String type,
+                  String channel,
+                  String title,
+                  String shortBody,
+                  String fullBody,
+                  String summaryText,
+                  String colorHex,
+                  String routeJson,
+                  String notificationId
+              ) {
+                  Intent i = new Intent(ctx, GarminNotifActionReceiver.class);
+                  i.setAction(GarminNotifActionReceiver.ACTION_REPORT_SNOOZE);
+                  i.putExtra("notif_id", notifId);
+                  i.putExtra("type", type != null ? type : "");
+                  i.putExtra("channel", channel != null ? channel : CHANNEL_WORKOUTS);
+                  i.putExtra("title", title != null ? title : "");
+                  i.putExtra("short_body", shortBody != null ? shortBody : "");
+                  i.putExtra("full_body", fullBody != null ? fullBody : "");
+                  i.putExtra("summary_text", summaryText != null ? summaryText : "");
+                  i.putExtra("color", colorHex != null ? colorHex : "#00E5FF");
+                  i.putExtra("route_json", routeJson != null ? routeJson : "{}");
+                  i.putExtra("notification_id", notificationId != null ? notificationId : "");
+                  return PendingIntent.getBroadcast(
+                      ctx,
+                      actionReqBase(notifId) + offset,
+                      i,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+              }
+
               public static void showAiInsightNotification(
                   Context ctx,
                   int notifId,
@@ -374,7 +471,8 @@ jobs:
                   String fullBody,
                   String summaryText,
                   String insightId,
-                  String routeJson
+                  String routeJson,
+                  String notificationId
               ) {
                   ensureChannels(ctx);
                   String safeTitle = (title != null && !title.isEmpty()) ? title : "✨ Günlük AI Özeti";
@@ -387,12 +485,13 @@ jobs:
                   upIntent.setAction(GarminNotifActionReceiver.ACTION_AI_FEEDBACK);
                   upIntent.putExtra("notif_id", notifId);
                   upIntent.putExtra("insight_id", insightId != null ? insightId : "");
+                  upIntent.putExtra("notification_id", notificationId != null ? notificationId : "");
                   upIntent.putExtra("feedback", 1);
                   upIntent.putExtra("title", safeTitle);
                   upIntent.putExtra("full_body", safeFull);
                   PendingIntent upPi = PendingIntent.getBroadcast(
                       ctx,
-                      notifId * 10 + 1,
+                      actionReqBase(notifId) + 1,
                       upIntent,
                       PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
                   );
@@ -401,15 +500,18 @@ jobs:
                   downIntent.setAction(GarminNotifActionReceiver.ACTION_AI_FEEDBACK);
                   downIntent.putExtra("notif_id", notifId);
                   downIntent.putExtra("insight_id", insightId != null ? insightId : "");
+                  downIntent.putExtra("notification_id", notificationId != null ? notificationId : "");
                   downIntent.putExtra("feedback", -1);
                   downIntent.putExtra("title", safeTitle);
                   downIntent.putExtra("full_body", safeFull);
                   PendingIntent downPi = PendingIntent.getBroadcast(
                       ctx,
-                      notifId * 10 + 2,
+                      actionReqBase(notifId) + 2,
                       downIntent,
                       PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
                   );
+
+                  PendingIntent readPi = buildMarkReadPi(ctx, notifId, 3, notificationId, "MORNING_REPORT");
 
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_AI_INSIGHTS)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
@@ -423,8 +525,9 @@ jobs:
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
                       .setAutoCancel(true)
                       .setContentIntent(tapPi)
-                      .addAction(0, "👍 Faydalı", upPi)
-                      .addAction(0, "👎 Geliştirilmeli", downPi);
+                      .addAction(buildWatchAction("Faydalı", upPi, NotificationCompat.Action.SEMANTIC_ACTION_THUMBS_UP))
+                      .addAction(buildWatchAction("Geliştir", downPi, NotificationCompat.Action.SEMANTIC_ACTION_THUMBS_DOWN))
+                      .addAction(buildWatchAction("Okundu", readPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ));
 
                   notifySafely(ctx, notifId, b);
               }
@@ -444,15 +547,17 @@ jobs:
                   ensureChannels(ctx);
                   String iconPrefix = (kindIcon != null && !kindIcon.isEmpty()) ? kindIcon + " " : "💊 ";
                   String safeName = (medName != null && !medName.isEmpty()) ? medName : "İlaç / Takviye";
-                  String title = iconPrefix + safeName + " · " + slot + " dozu";
+                  String safeSlot = (slot != null && !slot.isEmpty()) ? slot : "09:00";
+                  String safeLogDate = (logDate != null && !logDate.isEmpty()) ? logDate : todayIstanbulDate();
+                  String title = iconPrefix + safeName + " · " + safeSlot + " dozu";
 
                   StringBuilder shortSb = new StringBuilder();
-                  shortSb.append(slot).append(" dozu");
+                  shortSb.append(safeSlot).append(" dozu");
                   if (dose != null && !dose.isEmpty()) shortSb.append(" · ").append(dose);
                   if (purpose != null && !purpose.isEmpty()) shortSb.append(" · ").append(purpose);
 
                   StringBuilder fullSb = new StringBuilder();
-                  fullSb.append("⏰ Saat: ").append(slot);
+                  fullSb.append("⏰ Saat: ").append(safeSlot);
                   if (dose != null && !dose.isEmpty()) fullSb.append("\n💊 Doz: ").append(dose);
                   if (purpose != null && !purpose.isEmpty()) fullSb.append("\n🎯 Amaç: ").append(purpose);
                   if (notes != null && !notes.isEmpty()) fullSb.append("\n📝 Not: ").append(notes);
@@ -464,12 +569,30 @@ jobs:
                   takenIntent.putExtra("notif_id", notifId);
                   takenIntent.putExtra("medication_id", medId != null ? medId : "");
                   takenIntent.putExtra("med_name", safeName);
-                  takenIntent.putExtra("time_slot", slot != null ? slot : "09:00");
-                  takenIntent.putExtra("log_date", logDate != null && !logDate.isEmpty() ? logDate : todayIstanbulDate());
+                  takenIntent.putExtra("time_slot", safeSlot);
+                  takenIntent.putExtra("log_date", safeLogDate);
                   PendingIntent takenPi = PendingIntent.getBroadcast(
                       ctx,
-                      notifId * 10 + 3,
+                      actionReqBase(notifId) + 4,
                       takenIntent,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+
+                  Intent snoozeIntent = new Intent(ctx, GarminNotifActionReceiver.class);
+                  snoozeIntent.setAction(GarminNotifActionReceiver.ACTION_MED_SNOOZE);
+                  snoozeIntent.putExtra("notif_id", notifId);
+                  snoozeIntent.putExtra("med_id", medId != null ? medId : "");
+                  snoozeIntent.putExtra("name", safeName);
+                  snoozeIntent.putExtra("icon", kindIcon != null ? kindIcon : "💊");
+                  snoozeIntent.putExtra("slot", safeSlot);
+                  snoozeIntent.putExtra("dose", dose != null ? dose : "");
+                  snoozeIntent.putExtra("purpose", purpose != null ? purpose : "");
+                  snoozeIntent.putExtra("notes", notes != null ? notes : "");
+                  snoozeIntent.putExtra("log_date", safeLogDate);
+                  PendingIntent snoozePi = PendingIntent.getBroadcast(
+                      ctx,
+                      actionReqBase(notifId) + 5,
+                      snoozeIntent,
                       PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
                   );
 
@@ -478,7 +601,7 @@ jobs:
                   skipIntent.putExtra("notif_id", notifId);
                   PendingIntent skipPi = PendingIntent.getBroadcast(
                       ctx,
-                      notifId * 10 + 4,
+                      actionReqBase(notifId) + 6,
                       skipIntent,
                       PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
                   );
@@ -495,8 +618,9 @@ jobs:
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
                       .setAutoCancel(true)
                       .setContentIntent(tapPi)
-                      .addAction(0, "✅ Aldım", takenPi)
-                      .addAction(0, "⏭ Atla", skipPi);
+                      .addAction(buildWatchAction("Aldım", takenPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ))
+                      .addAction(buildWatchAction("15 dk Ertele", snoozePi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE))
+                      .addAction(buildWatchAction("Atla", skipPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
 
                   notifySafely(ctx, notifId, b);
               }
@@ -519,7 +643,8 @@ jobs:
                   String summaryText,
                   String activityId,
                   String colorHex,
-                  String routeJson
+                  String routeJson,
+                  String notificationId
               ) {
                   ensureChannels(ctx);
                   String safeTitle = (title != null && !title.isEmpty()) ? title : "⚡ Antrenman Raporu";
@@ -527,20 +652,9 @@ jobs:
                   String safeShort = (shortBody != null && !shortBody.isEmpty()) ? shortBody : safeFull;
 
                   PendingIntent tapPi = buildOpenAppPendingIntent(ctx, notifId + 30000, routeJson);
-                  PendingIntent detailsPi = buildOpenAppPendingIntent(ctx, notifId + 35000, routeJson);
-
-                  Intent waterIntent = new Intent(ctx, GarminNotifActionReceiver.class);
-                  waterIntent.setAction(GarminNotifActionReceiver.ACTION_ADD_WATER);
-                  waterIntent.putExtra("notif_id", notifId);
-                  waterIntent.putExtra("activity_id", activityId != null ? activityId : "");
-                  waterIntent.putExtra("amount_ml", 250);
-                  waterIntent.putExtra("log_date", todayIstanbulDate());
-                  PendingIntent waterPi = PendingIntent.getBroadcast(
-                      ctx,
-                      notifId * 10 + 5,
-                      waterIntent,
-                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                  );
+                  PendingIntent water250Pi = buildWaterPi(ctx, notifId, 7, 250, activityId, notificationId);
+                  PendingIntent water500Pi = buildWaterPi(ctx, notifId, 8, 500, activityId, notificationId);
+                  PendingIntent readPi = buildMarkReadPi(ctx, notifId, 9, notificationId, "WORKOUT_REPORT");
 
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_WORKOUTS)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
@@ -554,8 +668,47 @@ jobs:
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
                       .setAutoCancel(true)
                       .setContentIntent(tapPi)
-                      .addAction(0, "💧 250 ml Ekle", waterPi)
-                      .addAction(0, "Detayları Gör", detailsPi);
+                      .addAction(buildWatchAction("+250 ml Su", water250Pi, NotificationCompat.Action.SEMANTIC_ACTION_NONE))
+                      .addAction(buildWatchAction("+500 ml Su", water500Pi, NotificationCompat.Action.SEMANTIC_ACTION_NONE))
+                      .addAction(buildWatchAction("Okundu", readPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ));
+
+                  notifySafely(ctx, notifId, b);
+              }
+
+              public static void showMorningReportNotification(
+                  Context ctx,
+                  int notifId,
+                  String title,
+                  String shortBody,
+                  String fullBody,
+                  String summaryText,
+                  String colorHex,
+                  String routeJson,
+                  String notificationId
+              ) {
+                  ensureChannels(ctx);
+                  String safeTitle = (title != null && !title.isEmpty()) ? title : "☀️ Sabah Raporun Hazır";
+                  String safeFull = (fullBody != null && !fullBody.isEmpty()) ? fullBody : shortBody;
+                  String safeShort = (shortBody != null && !shortBody.isEmpty()) ? shortBody : safeFull;
+
+                  PendingIntent tapPi = buildOpenAppPendingIntent(ctx, notifId + 30000, routeJson);
+                  PendingIntent water250Pi = buildWaterPi(ctx, notifId, 10, 250, "", notificationId);
+                  PendingIntent readPi = buildMarkReadPi(ctx, notifId, 11, notificationId, "MORNING_REPORT");
+
+                  NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_WORKOUTS)
+                      .setSmallIcon(R.drawable.ic_stat_garmincoach)
+                      .setColor(parseColorOrDefault(colorHex, "#00E5FF"))
+                      .setContentTitle(safeTitle)
+                      .setContentText(safeShort)
+                      .setStyle(new NotificationCompat.BigTextStyle()
+                          .bigText(safeFull)
+                          .setBigContentTitle(safeTitle)
+                          .setSummaryText(summaryText != null && !summaryText.isEmpty() ? summaryText : "Sabah Hazırlık Raporu"))
+                      .setPriority(NotificationCompat.PRIORITY_HIGH)
+                      .setAutoCancel(true)
+                      .setContentIntent(tapPi)
+                      .addAction(buildWatchAction("+250 ml Su", water250Pi, NotificationCompat.Action.SEMANTIC_ACTION_NONE))
+                      .addAction(buildWatchAction("Okundu", readPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ));
 
                   notifySafely(ctx, notifId, b);
               }
@@ -569,7 +722,9 @@ jobs:
                   String fullBody,
                   String summaryText,
                   String colorHex,
-                  String routeJson
+                  String routeJson,
+                  String type,
+                  String notificationId
               ) {
                   ensureChannels(ctx);
                   String ch = (channelId != null && !channelId.isEmpty()) ? channelId : CHANNEL_WORKOUTS;
@@ -578,6 +733,21 @@ jobs:
                   String safeShort = (shortBody != null && !shortBody.isEmpty()) ? shortBody : safeFull;
 
                   PendingIntent tapPi = buildOpenAppPendingIntent(ctx, notifId + 30000, routeJson);
+                  PendingIntent readPi = buildMarkReadPi(ctx, notifId, 12, notificationId, type);
+                  PendingIntent snoozePi = buildReportSnoozePi(
+                      ctx,
+                      notifId,
+                      13,
+                      type,
+                      ch,
+                      safeTitle,
+                      safeShort,
+                      safeFull,
+                      summaryText != null && !summaryText.isEmpty() ? summaryText : "Rapor",
+                      colorHex,
+                      routeJson,
+                      notificationId
+                  );
 
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, ch)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
@@ -590,7 +760,75 @@ jobs:
                           .setSummaryText(summaryText != null && !summaryText.isEmpty() ? summaryText : "Rapor"))
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
                       .setAutoCancel(true)
-                      .setContentIntent(tapPi);
+                      .setContentIntent(tapPi)
+                      .addAction(buildWatchAction("Okundu", readPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ))
+                      .addAction(buildWatchAction("1 Saat Ertele", snoozePi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE));
+
+                  notifySafely(ctx, notifId, b);
+              }
+
+              public static void showWeighInNotification(
+                  Context ctx,
+                  int notifId,
+                  String title,
+                  String shortBody,
+                  String fullBody
+              ) {
+                  ensureChannels(ctx);
+                  String safeTitle = (title != null && !title.isEmpty()) ? title : "Tartılma Zamanı (Honor Scale 2)";
+                  String safeFull = (fullBody != null && !fullBody.isEmpty()) ? fullBody : "Sabah tartını yapıp ekran görüntüsünü ekleyebilirsin.";
+                  String safeShort = (shortBody != null && !shortBody.isEmpty()) ? shortBody : safeFull;
+
+                  PendingIntent tapPi = buildOpenAppPendingIntent(ctx, notifId + 25000, "{\"tab\":\"body\"}");
+
+                  Intent doneIntent = new Intent(ctx, GarminNotifActionReceiver.class);
+                  doneIntent.setAction(GarminNotifActionReceiver.ACTION_WEIGH_IN_DONE);
+                  doneIntent.putExtra("notif_id", notifId);
+                  PendingIntent donePi = PendingIntent.getBroadcast(
+                      ctx,
+                      actionReqBase(notifId) + 14,
+                      doneIntent,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+
+                  Intent snoozeIntent = new Intent(ctx, GarminNotifActionReceiver.class);
+                  snoozeIntent.setAction(GarminNotifActionReceiver.ACTION_WEIGH_IN_SNOOZE);
+                  snoozeIntent.putExtra("notif_id", notifId);
+                  snoozeIntent.putExtra("title", safeTitle);
+                  snoozeIntent.putExtra("short_body", safeShort);
+                  snoozeIntent.putExtra("full_body", safeFull);
+                  PendingIntent snoozePi = PendingIntent.getBroadcast(
+                      ctx,
+                      actionReqBase(notifId) + 15,
+                      snoozeIntent,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+
+                  Intent skipIntent = new Intent(ctx, GarminNotifActionReceiver.class);
+                  skipIntent.setAction(GarminNotifActionReceiver.ACTION_WEIGH_IN_SKIP);
+                  skipIntent.putExtra("notif_id", notifId);
+                  PendingIntent skipPi = PendingIntent.getBroadcast(
+                      ctx,
+                      actionReqBase(notifId) + 16,
+                      skipIntent,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+
+                  NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_REMINDERS)
+                      .setSmallIcon(R.drawable.ic_stat_garmincoach)
+                      .setColor(Color.parseColor("#38BDF8"))
+                      .setContentTitle(safeTitle)
+                      .setContentText(safeShort)
+                      .setStyle(new NotificationCompat.BigTextStyle()
+                          .bigText(safeFull)
+                          .setBigContentTitle(safeTitle)
+                          .setSummaryText("Vücut Kompozisyonu"))
+                      .setPriority(NotificationCompat.PRIORITY_HIGH)
+                      .setAutoCancel(true)
+                      .setContentIntent(tapPi)
+                      .addAction(buildWatchAction("Tartıldım", donePi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ))
+                      .addAction(buildWatchAction("1 Saat Ertele", snoozePi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE))
+                      .addAction(buildWatchAction("Bugün Atla", skipPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
 
                   notifySafely(ctx, notifId, b);
               }
@@ -604,17 +842,181 @@ jobs:
                   boolean success
               ) {
                   ensureChannels(ctx);
+                  try {
+                      NotificationManagerCompat.from(ctx).cancel(notifId);
+                  } catch (Throwable ignored) {}
+
+                  if (success) {
+                      int confirmId = (Math.abs(notifId) % 900000) + 900000;
+                      NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, channelId)
+                          .setSmallIcon(R.drawable.ic_stat_garmincoach)
+                          .setColor(Color.parseColor("#00E5FF"))
+                          .setContentTitle(title)
+                          .setContentText(message)
+                          .setLocalOnly(true)
+                          .setSilent(true)
+                          .setOnlyAlertOnce(true)
+                          .setAutoCancel(true)
+                          .setTimeoutAfter(3500)
+                          .setPriority(NotificationCompat.PRIORITY_LOW);
+                      notifySafely(ctx, confirmId, b);
+                      return;
+                  }
+
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, channelId)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
-                      .setColor(Color.parseColor(success ? "#00E5FF" : "#F59E0B"))
+                      .setColor(Color.parseColor("#F59E0B"))
                       .setContentTitle(title)
                       .setContentText(message)
                       .setOnlyAlertOnce(true)
                       .setAutoCancel(true)
-                      .setTimeoutAfter(success ? 3500 : 8000)
+                      .setTimeoutAfter(8000)
                       .setPriority(NotificationCompat.PRIORITY_LOW);
 
                   notifySafely(ctx, notifId, b);
+              }
+
+              public static void scheduleMedSnoozeAlarm(Context ctx, int origNotifId, Intent srcIntent, int delayMinutes) {
+                  AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                  if (am == null || srcIntent == null) return;
+                  int snoozeId = MED_SNOOZE_BASE_ID + (Math.abs(origNotifId) % 900);
+                  long triggerAt = System.currentTimeMillis() + Math.max(1, delayMinutes) * 60000L;
+                  Intent i = new Intent(ctx, GarminSnoozeAlarmReceiver.class);
+                  i.putExtra("snooze_kind", "med");
+                  i.putExtra("orig_notif_id", origNotifId);
+                  i.putExtra("med_id", srcIntent.getStringExtra("med_id"));
+                  i.putExtra("name", srcIntent.getStringExtra("name"));
+                  i.putExtra("icon", srcIntent.getStringExtra("icon"));
+                  i.putExtra("slot", srcIntent.getStringExtra("slot"));
+                  i.putExtra("dose", srcIntent.getStringExtra("dose"));
+                  i.putExtra("purpose", srcIntent.getStringExtra("purpose"));
+                  i.putExtra("notes", srcIntent.getStringExtra("notes"));
+                  i.putExtra("log_date", srcIntent.getStringExtra("log_date"));
+                  scheduleSingleAlarm(ctx, am, snoozeId, triggerAt, i);
+              }
+
+              public static void cancelMedSnoozeAlarm(Context ctx, int origNotifId) {
+                  AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                  if (am == null) return;
+                  int snoozeId = MED_SNOOZE_BASE_ID + (Math.abs(origNotifId) % 900);
+                  Intent i = new Intent(ctx, GarminSnoozeAlarmReceiver.class);
+                  PendingIntent pi = PendingIntent.getBroadcast(
+                      ctx,
+                      snoozeId,
+                      i,
+                      PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
+                  );
+                  if (pi != null) {
+                      am.cancel(pi);
+                      pi.cancel();
+                  }
+              }
+
+              public static void scheduleReportSnoozeAlarm(Context ctx, int origNotifId, Intent srcIntent, int delayMinutes) {
+                  AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                  if (am == null || srcIntent == null) return;
+                  int snoozeId = REPORT_SNOOZE_BASE_ID + (Math.abs(origNotifId) % 900);
+                  long triggerAt = System.currentTimeMillis() + Math.max(1, delayMinutes) * 60000L;
+                  Intent i = new Intent(ctx, GarminSnoozeAlarmReceiver.class);
+                  i.putExtra("snooze_kind", "report");
+                  i.putExtra("orig_notif_id", origNotifId);
+                  i.putExtra("type", srcIntent.getStringExtra("type"));
+                  i.putExtra("channel", srcIntent.getStringExtra("channel"));
+                  i.putExtra("title", srcIntent.getStringExtra("title"));
+                  i.putExtra("short_body", srcIntent.getStringExtra("short_body"));
+                  i.putExtra("full_body", srcIntent.getStringExtra("full_body"));
+                  i.putExtra("summary_text", srcIntent.getStringExtra("summary_text"));
+                  i.putExtra("color", srcIntent.getStringExtra("color"));
+                  i.putExtra("route_json", srcIntent.getStringExtra("route_json"));
+                  i.putExtra("notification_id", srcIntent.getStringExtra("notification_id"));
+                  scheduleSingleAlarm(ctx, am, snoozeId, triggerAt, i);
+              }
+
+              public static void scheduleWeighInReminder(Context ctx, long triggerAtMs, String title, String shortBody, String fullBody) {
+                  ensureChannels(ctx);
+                  try {
+                      JSONObject obj = new JSONObject();
+                      obj.put("trigger_at_ms", triggerAtMs);
+                      obj.put("title", title != null ? title : "Tartılma Zamanı (Honor Scale 2)");
+                      obj.put("short_body", shortBody != null ? shortBody : "");
+                      obj.put("full_body", fullBody != null ? fullBody : "");
+                      prefs(ctx).edit().putString(KEY_WEIGH_IN_REMINDER, obj.toString()).apply();
+                  } catch (Throwable ignored) {}
+                  AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                  if (am == null || triggerAtMs <= System.currentTimeMillis() + 5000L) return;
+                  Intent i = new Intent(ctx, GarminSnoozeAlarmReceiver.class);
+                  i.putExtra("snooze_kind", "weigh_in");
+                  i.putExtra("orig_notif_id", WEIGH_IN_ALARM_ID);
+                  i.putExtra("title", title != null ? title : "Tartılma Zamanı (Honor Scale 2)");
+                  i.putExtra("short_body", shortBody != null ? shortBody : "");
+                  i.putExtra("full_body", fullBody != null ? fullBody : "");
+                  scheduleSingleAlarm(ctx, am, WEIGH_IN_ALARM_ID, triggerAtMs, i);
+              }
+
+              public static void scheduleWeighInSnoozeAlarm(Context ctx, String title, String shortBody, String fullBody, int delayMinutes) {
+                  AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                  if (am == null) return;
+                  long triggerAt = System.currentTimeMillis() + Math.max(1, delayMinutes) * 60000L;
+                  Intent i = new Intent(ctx, GarminSnoozeAlarmReceiver.class);
+                  i.putExtra("snooze_kind", "weigh_in");
+                  i.putExtra("orig_notif_id", WEIGH_IN_ALARM_ID);
+                  i.putExtra("title", title != null ? title : "Tartılma Zamanı (Honor Scale 2)");
+                  i.putExtra("short_body", shortBody != null ? shortBody : "");
+                  i.putExtra("full_body", fullBody != null ? fullBody : "");
+                  scheduleSingleAlarm(ctx, am, WEIGH_IN_SNOOZE_ALARM_ID, triggerAt, i);
+              }
+
+              public static void cancelWeighInSnoozeAlarm(Context ctx) {
+                  AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                  if (am == null) return;
+                  Intent i = new Intent(ctx, GarminSnoozeAlarmReceiver.class);
+                  PendingIntent pi = PendingIntent.getBroadcast(
+                      ctx,
+                      WEIGH_IN_SNOOZE_ALARM_ID,
+                      i,
+                      PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
+                  );
+                  if (pi != null) {
+                      am.cancel(pi);
+                      pi.cancel();
+                  }
+              }
+
+              public static void cancelWeighInReminder(Context ctx) {
+                  prefs(ctx).edit().remove(KEY_WEIGH_IN_REMINDER).apply();
+                  cancelWeighInSnoozeAlarm(ctx);
+                  AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                  if (am == null) return;
+                  Intent i = new Intent(ctx, GarminSnoozeAlarmReceiver.class);
+                  PendingIntent pi = PendingIntent.getBroadcast(
+                      ctx,
+                      WEIGH_IN_ALARM_ID,
+                      i,
+                      PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
+                  );
+                  if (pi != null) {
+                      am.cancel(pi);
+                      pi.cancel();
+                  }
+              }
+
+              public static void rescheduleWeighInReminderFromPrefs(Context ctx) {
+                  String raw = prefs(ctx).getString(KEY_WEIGH_IN_REMINDER, "");
+                  if (raw == null || raw.isEmpty()) return;
+                  try {
+                      JSONObject obj = new JSONObject(raw);
+                      long triggerAt = obj.optLong("trigger_at_ms", 0L);
+                      if (triggerAt <= System.currentTimeMillis() + 5000L) return;
+                      AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                      if (am == null) return;
+                      Intent i = new Intent(ctx, GarminSnoozeAlarmReceiver.class);
+                      i.putExtra("snooze_kind", "weigh_in");
+                      i.putExtra("orig_notif_id", WEIGH_IN_ALARM_ID);
+                      i.putExtra("title", obj.optString("title", "Tartılma Zamanı (Honor Scale 2)"));
+                      i.putExtra("short_body", obj.optString("short_body", ""));
+                      i.putExtra("full_body", obj.optString("full_body", ""));
+                      scheduleSingleAlarm(ctx, am, WEIGH_IN_ALARM_ID, triggerAt, i);
+                  } catch (Throwable ignored) {}
               }
 
               private static void notifySafely(Context ctx, int notifId, NotificationCompat.Builder b) {
@@ -841,6 +1243,7 @@ jobs:
                   String colorHex = data != null ? data.get("color") : null;
                   String activityId = data != null ? data.get("activity_id") : "";
                   String insightId = data != null ? data.get("insight_id") : "";
+                  String notificationId = data != null ? data.get("notification_id") : "";
 
                   if ((title == null || title.isEmpty()) && remoteMessage.getNotification() != null) {
                       title = remoteMessage.getNotification().getTitle();
@@ -869,6 +1272,7 @@ jobs:
                           if (data.containsKey("focus_card")) route.put("focus_card", data.get("focus_card"));
                           if (data.containsKey("activity_id")) route.put("activity_id", data.get("activity_id"));
                           if (data.containsKey("insight_id")) route.put("insight_id", data.get("insight_id"));
+                          if (data.containsKey("notification_id")) route.put("notification_id", data.get("notification_id"));
                       }
                       routeJson = route.toString();
                   } catch (Throwable ignored) {}
@@ -882,7 +1286,8 @@ jobs:
                           fullBody,
                           summaryText,
                           insightId,
-                          routeJson
+                          routeJson,
+                          notificationId
                       );
                   } else if ("WORKOUT_REPORT".equals(type)) {
                       GarminNotifHelper.showWorkoutReportNotification(
@@ -894,7 +1299,20 @@ jobs:
                           summaryText,
                           activityId,
                           colorHex,
-                          routeJson
+                          routeJson,
+                          notificationId
+                      );
+                  } else if ("MORNING_REPORT".equals(type)) {
+                      GarminNotifHelper.showMorningReportNotification(
+                          this,
+                          notifId,
+                          title,
+                          shortBody,
+                          fullBody,
+                          summaryText,
+                          colorHex,
+                          routeJson,
+                          notificationId
                       );
                   } else {
                       GarminNotifHelper.showGenericRichNotification(
@@ -906,7 +1324,9 @@ jobs:
                           fullBody,
                           summaryText,
                           colorHex,
-                          routeJson
+                          routeJson,
+                          type,
+                          notificationId
                       );
                   }
               }
@@ -926,27 +1346,115 @@ jobs:
           public class GarminNotifActionReceiver extends BroadcastReceiver {
               public static final String ACTION_AI_FEEDBACK = "com.testworkteams.garmincoach.ACTION_AI_FEEDBACK";
               public static final String ACTION_MED_TAKEN = "com.testworkteams.garmincoach.ACTION_MED_TAKEN";
+              public static final String ACTION_MED_SNOOZE = "com.testworkteams.garmincoach.ACTION_MED_SNOOZE";
               public static final String ACTION_MED_SKIP = "com.testworkteams.garmincoach.ACTION_MED_SKIP";
               public static final String ACTION_ADD_WATER = "com.testworkteams.garmincoach.ACTION_ADD_WATER";
+              public static final String ACTION_MARK_READ = "com.testworkteams.garmincoach.ACTION_MARK_READ";
+              public static final String ACTION_REPORT_SNOOZE = "com.testworkteams.garmincoach.ACTION_REPORT_SNOOZE";
+              public static final String ACTION_WEIGH_IN_DONE = "com.testworkteams.garmincoach.ACTION_WEIGH_IN_DONE";
+              public static final String ACTION_WEIGH_IN_SNOOZE = "com.testworkteams.garmincoach.ACTION_WEIGH_IN_SNOOZE";
+              public static final String ACTION_WEIGH_IN_SKIP = "com.testworkteams.garmincoach.ACTION_WEIGH_IN_SKIP";
 
               @Override
               public void onReceive(Context context, Intent intent) {
                   if (intent == null || intent.getAction() == null) return;
                   final String action = intent.getAction();
                   final int notifId = intent.getIntExtra("notif_id", 202601);
+                  final Context appCtx = context.getApplicationContext();
 
                   if (ACTION_MED_SKIP.equals(action)) {
                       try {
                           NotificationManagerCompat.from(context).cancel(notifId);
                       } catch (Throwable ignored) {}
+                      GarminNotifHelper.cancelMedSnoozeAlarm(appCtx, notifId);
+                      return;
+                  }
+
+                  if (ACTION_MED_SNOOZE.equals(action)) {
+                      String medName = intent.getStringExtra("name");
+                      String safeName = (medName != null && !medName.isEmpty()) ? medName : "İlaç";
+                      GarminNotifHelper.scheduleMedSnoozeAlarm(appCtx, notifId, intent, 15);
+                      GarminNotifHelper.showActionResultAndAutoCancel(
+                          appCtx,
+                          notifId,
+                          GarminNotifHelper.CHANNEL_MEDICATIONS,
+                          "15 dk ertelendi",
+                          safeName + " için hatırlatıcı 15 dakika sonraya kuruldu.",
+                          true
+                      );
+                      return;
+                  }
+
+                  if (ACTION_REPORT_SNOOZE.equals(action)) {
+                      String ch = intent.getStringExtra("channel");
+                      String safeCh = (ch != null && !ch.isEmpty()) ? ch : GarminNotifHelper.CHANNEL_WORKOUTS;
+                      GarminNotifHelper.scheduleReportSnoozeAlarm(appCtx, notifId, intent, 60);
+                      GarminNotifHelper.showActionResultAndAutoCancel(
+                          appCtx,
+                          notifId,
+                          safeCh,
+                          "1 saat ertelendi",
+                          "Bildirim 60 dakika sonra tekrar gösterilecek.",
+                          true
+                      );
+                      return;
+                  }
+
+                  if (ACTION_WEIGH_IN_DONE.equals(action) || ACTION_WEIGH_IN_SKIP.equals(action)) {
+                      try {
+                          NotificationManagerCompat.from(context).cancel(notifId);
+                      } catch (Throwable ignored) {}
+                      GarminNotifHelper.cancelWeighInSnoozeAlarm(appCtx);
+                      return;
+                  }
+
+                  if (ACTION_WEIGH_IN_SNOOZE.equals(action)) {
+                      String wTitle = intent.getStringExtra("title");
+                      String wShort = intent.getStringExtra("short_body");
+                      String wFull = intent.getStringExtra("full_body");
+                      GarminNotifHelper.scheduleWeighInSnoozeAlarm(appCtx, wTitle, wShort, wFull, 60);
+                      GarminNotifHelper.showActionResultAndAutoCancel(
+                          appCtx,
+                          notifId,
+                          GarminNotifHelper.CHANNEL_REMINDERS,
+                          "1 saat ertelendi",
+                          "Tartılma hatırlatıcısı 60 dakika sonraya kuruldu.",
+                          true
+                      );
+                      return;
+                  }
+
+                  if (ACTION_MARK_READ.equals(action)) {
+                      try {
+                          NotificationManagerCompat.from(context).cancel(notifId);
+                      } catch (Throwable ignored) {}
+                      final String notificationId = intent.getStringExtra("notification_id");
+                      final String type = intent.getStringExtra("type");
+                      final PendingResult pr = goAsync();
+                      Executors.newSingleThreadExecutor().execute(() -> {
+                          try {
+                              JSONObject body = new JSONObject();
+                              body.put("action", "nativeQuickAction");
+                              body.put("kind", "mark_read");
+                              body.put("notification_id", notificationId != null ? notificationId : "");
+                              body.put("type", type != null ? type : "");
+                              boolean ok = GarminNotifHelper.postQuickAction(appCtx, body);
+                              if (ok) {
+                                  MainActivity.evalJsIfAlive("window.refreshNotifications && window.refreshNotifications();");
+                              }
+                          } catch (Throwable ignored) {
+                          } finally {
+                              pr.finish();
+                          }
+                      });
                       return;
                   }
 
                   final PendingResult pr = goAsync();
-                  final Context appCtx = context.getApplicationContext();
 
                   if (ACTION_AI_FEEDBACK.equals(action)) {
                       final String insightId = intent.getStringExtra("insight_id");
+                      final String notificationId = intent.getStringExtra("notification_id");
                       final int feedback = intent.getIntExtra("feedback", 1);
                       Executors.newSingleThreadExecutor().execute(() -> {
                           try {
@@ -954,28 +1462,30 @@ jobs:
                               body.put("action", "nativeQuickAction");
                               body.put("kind", "ai_feedback");
                               body.put("insight_id", insightId != null ? insightId : "");
+                              body.put("notification_id", notificationId != null ? notificationId : "");
                               body.put("feedback", feedback);
 
                               boolean ok = GarminNotifHelper.postQuickAction(appCtx, body);
                               if (ok) {
-                                  String label = feedback == 1 ? "Faydalı 👍" : "Geliştirilmeli 👎";
+                                  String label = feedback == 1 ? "Faydalı" : "Geliştirilmeli";
                                   GarminNotifHelper.showActionResultAndAutoCancel(
                                       appCtx,
                                       notifId,
                                       GarminNotifHelper.CHANNEL_AI_INSIGHTS,
-                                      "✅ Geri Bildirim Kaydedildi",
+                                      "Geri Bildirim Kaydedildi",
                                       "Değerlendirmeniz kaydedildi: " + label,
                                       true
                                   );
                                   MainActivity.evalJsIfAlive(
                                       "window.GarminAiInsights && window.GarminAiInsights.refreshFromServerSilent && window.GarminAiInsights.refreshFromServerSilent();"
                                   );
+                                  MainActivity.evalJsIfAlive("window.refreshNotifications && window.refreshNotifications();");
                               } else {
                                   GarminNotifHelper.showActionResultAndAutoCancel(
                                       appCtx,
                                       notifId,
                                       GarminNotifHelper.CHANNEL_AI_INSIGHTS,
-                                      "⚠️ Kaydedilemedi",
+                                      "Kaydedilemedi",
                                       "Bağlantı veya oturum anahtarı eksik; uygulamayı açıp tekrar deneyin.",
                                       false
                                   );
@@ -993,6 +1503,7 @@ jobs:
                       final String medName = intent.getStringExtra("med_name");
                       final String slot = intent.getStringExtra("time_slot");
                       final String logDate = intent.getStringExtra("log_date");
+                      GarminNotifHelper.cancelMedSnoozeAlarm(appCtx, notifId);
                       Executors.newSingleThreadExecutor().execute(() -> {
                           try {
                               JSONObject body = new JSONObject();
@@ -1009,7 +1520,7 @@ jobs:
                                       appCtx,
                                       notifId,
                                       GarminNotifHelper.CHANNEL_MEDICATIONS,
-                                      "✅ Doz İşaretlendi",
+                                      "Doz İşaretlendi",
                                       safeName + " (" + (slot != null ? slot : "") + ") alındı olarak kaydedildi.",
                                       true
                                   );
@@ -1021,7 +1532,7 @@ jobs:
                                       appCtx,
                                       notifId,
                                       GarminNotifHelper.CHANNEL_MEDICATIONS,
-                                      "⚠️ İşaretlenemedi",
+                                      "İşaretlenemedi",
                                       "İnternet veya oturum anahtarı eksik; uygulamayı açıp kontrol edin.",
                                       false
                                   );
@@ -1036,6 +1547,7 @@ jobs:
 
                   if (ACTION_ADD_WATER.equals(action)) {
                       final String activityId = intent.getStringExtra("activity_id");
+                      final String notificationId = intent.getStringExtra("notification_id");
                       final int amountMl = intent.getIntExtra("amount_ml", 250);
                       final String logDate = intent.getStringExtra("log_date");
                       Executors.newSingleThreadExecutor().execute(() -> {
@@ -1048,6 +1560,9 @@ jobs:
                               if (activityId != null && !activityId.isEmpty()) {
                                   body.put("activity_id", activityId);
                               }
+                              if (notificationId != null && !notificationId.isEmpty()) {
+                                  body.put("notification_id", notificationId);
+                              }
 
                               JSONObject res = GarminNotifHelper.postQuickActionJson(appCtx, body);
                               if (res != null && res.optBoolean("ok", false)) {
@@ -1056,19 +1571,20 @@ jobs:
                                       appCtx,
                                       notifId,
                                       GarminNotifHelper.CHANNEL_WORKOUTS,
-                                      "💧 +" + amountMl + " ml Su Eklendi",
+                                      "+" + amountMl + " ml Su Eklendi",
                                       "Bugün toplam " + totalMl + " ml kaydedildi.",
                                       true
                                   );
                                   MainActivity.evalJsIfAlive(
                                       "window.refreshHydrationSilent && window.refreshHydrationSilent();"
                                   );
+                                  MainActivity.evalJsIfAlive("window.refreshNotifications && window.refreshNotifications();");
                               } else {
                                   GarminNotifHelper.showActionResultAndAutoCancel(
                                       appCtx,
                                       notifId,
                                       GarminNotifHelper.CHANNEL_WORKOUTS,
-                                      "⚠️ Su Kaydedilemedi",
+                                      "Su Kaydedilemedi",
                                       "İnternet veya oturum anahtarı eksik; uygulamayı açıp tekrar deneyin.",
                                       false
                                   );
@@ -1082,6 +1598,115 @@ jobs:
                   }
 
                   pr.finish();
+              }
+          }
+          JAVA
+
+          cat <<'JAVA' > "$JAVA_DIR/GarminSnoozeAlarmReceiver.java"
+          package com.testworkteams.garmincoach;
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+
+          public class GarminSnoozeAlarmReceiver extends BroadcastReceiver {
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  if (intent == null) return;
+                  String kind = intent.getStringExtra("snooze_kind");
+                  int origNotifId = intent.getIntExtra("orig_notif_id", GarminNotifHelper.WEIGH_IN_ALARM_ID);
+
+                  if ("med".equals(kind)) {
+                      GarminNotifHelper.showMedicationNotification(
+                          context,
+                          origNotifId,
+                          intent.getStringExtra("med_id"),
+                          intent.getStringExtra("name"),
+                          intent.getStringExtra("icon"),
+                          intent.getStringExtra("slot") != null ? intent.getStringExtra("slot") : "09:00",
+                          intent.getStringExtra("dose"),
+                          intent.getStringExtra("purpose"),
+                          intent.getStringExtra("notes"),
+                          intent.getStringExtra("log_date")
+                      );
+                      return;
+                  }
+
+                  if ("weigh_in".equals(kind)) {
+                      GarminNotifHelper.showWeighInNotification(
+                          context,
+                          origNotifId,
+                          intent.getStringExtra("title"),
+                          intent.getStringExtra("short_body"),
+                          intent.getStringExtra("full_body")
+                      );
+                      return;
+                  }
+
+                  if ("report".equals(kind)) {
+                      String type = intent.getStringExtra("type");
+                      String channel = intent.getStringExtra("channel");
+                      String title = intent.getStringExtra("title");
+                      String shortBody = intent.getStringExtra("short_body");
+                      String fullBody = intent.getStringExtra("full_body");
+                      String summaryText = intent.getStringExtra("summary_text");
+                      String colorHex = intent.getStringExtra("color");
+                      String routeJson = intent.getStringExtra("route_json");
+                      String notificationId = intent.getStringExtra("notification_id");
+
+                      if ("MORNING_REPORT".equals(type)) {
+                          GarminNotifHelper.showMorningReportNotification(
+                              context,
+                              origNotifId,
+                              title,
+                              shortBody,
+                              fullBody,
+                              summaryText,
+                              colorHex,
+                              routeJson,
+                              notificationId
+                          );
+                      } else if ("WORKOUT_REPORT".equals(type)) {
+                          GarminNotifHelper.showWorkoutReportNotification(
+                              context,
+                              origNotifId,
+                              title,
+                              shortBody,
+                              fullBody,
+                              summaryText,
+                              "",
+                              colorHex,
+                              routeJson,
+                              notificationId
+                          );
+                      } else if ("AI_INSIGHT".equals(type)) {
+                          GarminNotifHelper.showAiInsightNotification(
+                              context,
+                              origNotifId,
+                              title,
+                              shortBody,
+                              fullBody,
+                              summaryText,
+                              "",
+                              routeJson,
+                              notificationId
+                          );
+                      } else {
+                          GarminNotifHelper.showGenericRichNotification(
+                              context,
+                              origNotifId,
+                              channel,
+                              title,
+                              shortBody,
+                              fullBody,
+                              summaryText,
+                              colorHex,
+                              routeJson,
+                              type,
+                              notificationId
+                          );
+                      }
+                  }
               }
           }
           JAVA
@@ -1161,6 +1786,7 @@ jobs:
                   String act = intent.getAction();
                   if (Intent.ACTION_BOOT_COMPLETED.equals(act) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(act)) {
                       GarminNotifHelper.rescheduleMedRemindersFromPrefs(context.getApplicationContext());
+                      GarminNotifHelper.rescheduleWeighInReminderFromPrefs(context.getApplicationContext());
                   }
               }
           }
@@ -1250,6 +1876,21 @@ jobs:
                   @JavascriptInterface
                   public void cancelAllMedReminders() {
                       GarminNotifHelper.cancelAllMedReminders(MainActivity.this);
+                  }
+
+                  @JavascriptInterface
+                  public void scheduleWeighInReminder(long triggerAtMs, String title, String shortBody, String fullBody) {
+                      GarminNotifHelper.scheduleWeighInReminder(MainActivity.this, triggerAtMs, title, shortBody, fullBody);
+                  }
+
+                  @JavascriptInterface
+                  public void cancelWeighInReminder() {
+                      GarminNotifHelper.cancelWeighInReminder(MainActivity.this);
+                  }
+
+                  @JavascriptInterface
+                  public boolean hasWatchActionsSupport() {
+                      return true;
                   }
 
                   @JavascriptInterface

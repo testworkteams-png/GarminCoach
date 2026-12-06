@@ -912,6 +912,23 @@ async function sendUserNotification(
   let pushStatus: "IN_APP_ONLY" | "SENT" | "FAILED" = "IN_APP_ONLY";
   let pushSentAt: string | null = null;
 
+  const { data: preInserted } = await supabase
+    .from("notifications")
+    .insert({
+      user_id: userId,
+      type: notif.type,
+      title: notif.title,
+      body: notif.body,
+      payload: notif.payload || {},
+      activity_id: notif.activity_id ?? null,
+      report_date: notif.report_date ?? null,
+      push_status: "IN_APP_ONLY",
+      push_sent_at: null,
+    })
+    .select("*")
+    .single();
+  let inserted: any = preInserted || null;
+
   const { data: tokens } = await supabase
     .from("user_push_tokens")
     .select("id, fcm_token, platform")
@@ -941,6 +958,7 @@ async function sendUserNotification(
         full_body: fullBody,
         color: "#00E5FF",
         summary_text: summaryLabels[notif.type] || "GarminCoach Pro",
+        notification_id: inserted?.id ? String(inserted.id) : "",
         notif_id: deterministicReportNotifId(`${notif.type}:${notif.activity_id ?? notif.report_date ?? notif.title}`),
         ...(notif.activity_id != null ? { activity_id: String(notif.activity_id) } : {}),
         ...(notif.report_date ? { report_date: String(notif.report_date) } : {}),
@@ -951,8 +969,9 @@ async function sendUserNotification(
           ? {
               action_type: "WORKOUT_REPORT_ACTIONS",
               actions_json: JSON.stringify([
-                { id: "ADD_WATER_250", title: "💧 250 ml Ekle", amount_ml: 250 },
-                { id: "VIEW_DETAILS", title: "Detayları Gör" },
+                { id: "ADD_WATER_250", title: "+250 ml Su", amount_ml: 250 },
+                { id: "ADD_WATER_500", title: "+500 ml Su", amount_ml: 500 },
+                { id: "MARK_READ", title: "Okundu" },
               ]),
             }
           : {}),
@@ -991,21 +1010,19 @@ async function sendUserNotification(
     }
   }
 
-  const { data: inserted } = await supabase
-    .from("notifications")
-    .insert({
-      user_id: userId,
-      type: notif.type,
-      title: notif.title,
-      body: notif.body,
-      payload: notif.payload || {},
-      activity_id: notif.activity_id ?? null,
-      report_date: notif.report_date ?? null,
-      push_status: pushStatus,
-      push_sent_at: pushSentAt,
-    })
-    .select("*")
-    .single();
+  if (inserted?.id && pushStatus !== "IN_APP_ONLY") {
+    const { data: updated } = await supabase
+      .from("notifications")
+      .update({
+        push_status: pushStatus,
+        push_sent_at: pushSentAt,
+      })
+      .eq("id", inserted.id)
+      .eq("user_id", userId)
+      .select("*")
+      .single();
+    if (updated) inserted = updated;
+  }
 
   return inserted;
 }

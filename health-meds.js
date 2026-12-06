@@ -966,7 +966,7 @@
         nativeNotif.scheduleMedReminders(JSON.stringify(nativeItems));
         if (hintEl) {
           hintEl.textContent = nativeItems.length
-            ? `✅ ${nativeItems.length} doz hatırlatıcısı (Aldım / Atla butonlu) cihaza kuruldu.`
+            ? `✅ ${nativeItems.length} doz hatırlatıcısı (Aldım / 15 dk Ertele / Atla butonlu) cihaza kuruldu.`
             : "Aktif doz hatırlatıcısı yok.";
         }
       } catch (err) {

@@ -7354,8 +7354,9 @@ async function registerWorkoutLocalNotificationActions() {
           {
             id: WORKOUT_NOTIF_ACTION_TYPE_ID,
             actions: [
-              { id: "ADD_WATER_250", title: "💧 250 ml Ekle" },
-              { id: "VIEW_DETAILS", title: "Detayları Gör", foreground: true },
+              { id: "ADD_WATER_250", title: "+250 ml Su" },
+              { id: "ADD_WATER_500", title: "+500 ml Su" },
+              { id: "MARK_READ", title: "Okundu" },
             ],
           },
         ],
@@ -7366,8 +7367,14 @@ async function registerWorkoutLocalNotificationActions() {
         const extra = action?.notification?.extra || {};
         if (extra.type !== "WORKOUT_REPORT" && extra.tab !== "workouts") return;
         const actionId = action?.actionId || "tap";
-        if (actionId === "ADD_WATER_250") {
-          addHydrationMl(250, extra.activity_id || null, "notif_action");
+        if (actionId === "ADD_WATER_250" || actionId === "ADD_WATER_500") {
+          addHydrationMl(actionId === "ADD_WATER_500" ? 500 : 250, extra.activity_id || null, "notif_action");
+          return;
+        }
+        if (actionId === "MARK_READ") {
+          if (extra.notification_id) {
+            apiCall({ action: "markNotificationsRead", notification_id: extra.notification_id }).catch(() => {});
+          }
           return;
         }
         const runOpen = () => openWorkoutDetailFromNotif(extra.activity_id);
@@ -7428,8 +7435,8 @@ window.handleNativeNotifRoute = function () {
   } catch (_) {
     return;
   }
-  if (data.action_id === "ADD_WATER_250") {
-    addHydrationMl(250, data.activity_id || null, "notif_action");
+  if (data.action_id === "ADD_WATER_250" || data.action_id === "ADD_WATER_500") {
+    addHydrationMl(data.action_id === "ADD_WATER_500" ? 500 : 250, data.activity_id || null, "notif_action");
     return;
   }
   const runRoute = () => {

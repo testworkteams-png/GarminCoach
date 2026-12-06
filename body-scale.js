@@ -1124,6 +1124,42 @@
     }
 
     const localNotifs = window.Capacitor?.Plugins?.LocalNotifications;
+    const nativeNotif = window.GarminNativeNotif;
+
+    if (nativeNotif && typeof nativeNotif.scheduleWeighInReminder === "function") {
+      try {
+        if (localNotifs) {
+          await localNotifs.cancel({ notifications: [{ id: WEIGH_IN_NOTIF_ID }] });
+        }
+      } catch (_) {}
+
+      if (!enabled) {
+        try {
+          nativeNotif.cancelWeighInReminder?.();
+        } catch (_) {}
+        if (hintEl) hintEl.textContent = "🔕 Tartılma hatırlatıcısı kapalı · Cihaz alarmı iptal edildi.";
+        return;
+      }
+
+      try {
+        nativeNotif.requestNotificationPermission?.();
+        nativeNotif.scheduleWeighInReminder(
+          nextDate.getTime(),
+          "Tartılma Zamanı (Honor Scale 2)",
+          "Sabah tartını yapıp ekran görüntüsünü ekleyebilirsin.",
+          "Sabah aç karnına tartını yapıp Honor Scale 2 ekran görüntüsünü ＋ menüsünden veya Paylaş butonundan doğrudan GarminCoach Pro'ya aktarabilirsin."
+        );
+        if (hintEl) {
+          hintEl.textContent =
+            skippedTodayReason ||
+            `✅ APK Hatırlatıcısı kuruldu (Tartıldım / 1 Saat Ertele / Bugün Atla butonlu): ${fmtChartDay(nextDate.toISOString())} saat ${timeStr} (${intervalDays} günde bir).`;
+        }
+      } catch (err) {
+        if (hintEl) hintEl.textContent = `Bildirim zamanlama uyarısı: ${err.message || err}`;
+      }
+      return;
+    }
+
     if (!localNotifs) {
       if (hintEl) {
         hintEl.textContent = !enabled

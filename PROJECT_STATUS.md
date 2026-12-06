@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v101` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v102` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v101"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v102"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -55,8 +55,8 @@
 ### Aktif Edge Functions (`verify_jwt: false`, `import_map: deno.json`)
 | Fonksiyon | Güncel Sürüm | Görev & Optimizasyon Notları |
 | :--- | :---: | :--- |
-| `garmin-coach-engine` | `v33` | Garmin Connect senkronu (Training Readiness + `trainingstatus/aggregated` `recovery_time_min` çekimi, HTTP 401 token yenileme+tekrar deneme, `user_integrations` üzerinde 22 saatlik kalıcı DB Bearer token önbelleği + JWT `exp` ayrıştırma, `HTTP 5xx/429` 4x backoff retry + Cloudflare `ct`/`cf-ray` teşhisi, `onlyActivities` için 15 dk token 500 soğuma koruması, `saveGarminIntegration` 500 durumunda yeni `GCDC_` anahtarını kaybetmeden saklama, koruyucu `telemetry_extra` birleştirme, SSRF domain doğrulama), uyanma/uyku-kesinleşme kontrolü (`evaluateWakeSleepCompletion`: saatsiz günlerde rapor/bildirim üretmez) + `athlete_settings.last_morning_notif_date` üzerinde atomik sabah bildirimi kilidi, `x-cron-secret` doğrulaması, atomik antrenman bildirimi kilidi, Garmin uyumlu tek-karakterli aktivite emojili & 3-bölümlü çok satırlı antrenman raporu + `color: "#00E5FF"` ve `WORKOUT_REPORT_ACTIONS` içeren data-only FCM (`workouts_reports` kanalı + `full_body`/`summary_text`), dinamik CORS (`getCorsHeaders`), `yeniAntrenmanKontrol` için `onlyActivities: true`, 30 saatlik hava/AQI slotları (`hourly_slots`) + şehir önbellek kontrolü, günlük/haftalık/aylık rapor & koç soru-cevap (`askCoach`). |
-| `ai-insights-engine` | `v9` | Günlük Active Intelligence kartı (`toIstanbulDateStr`, dinamik CORS + `x-notif-action-token`, `x-cron-secret`, sızdırmaz `cronDispatch`/`health`, data-only FCM `AI_INSIGHT` + çift isim koruma + kısa `summary_text` + `sendTestPush` test bildirimi, Android arka plan butonları için HMAC-SHA256 `nativeQuickAction` (`ai_feedback`, `med_taken` ve `hydration_logs` destekli `add_water`), FCM geçersiz token devre dışı bırakma, `ai_insights` + `activity_id` önbellek dönüşü). |
+| `garmin-coach-engine` | `v34` | Garmin Connect senkronu (Training Readiness + `trainingstatus/aggregated` `recovery_time_min` çekimi, HTTP 401 token yenileme+tekrar deneme, `user_integrations` üzerinde 22 saatlik kalıcı DB Bearer token önbelleği + JWT `exp` ayrıştırma, `HTTP 5xx/429` 4x backoff retry + Cloudflare `ct`/`cf-ray` teşhisi, `onlyActivities` için 15 dk token 500 soğuma koruması, `saveGarminIntegration` 500 durumunda yeni `GCDC_` anahtarını kaybetmeden saklama, koruyucu `telemetry_extra` birleştirme, SSRF domain doğrulama), uyanma/uyku-kesinleşme kontrolü (`evaluateWakeSleepCompletion`: saatsiz günlerde rapor/bildirim üretmez) + `athlete_settings.last_morning_notif_date` üzerinde atomik sabah bildirimi kilidi, `x-cron-secret` doğrulaması, atomik antrenman bildirimi kilidi, Garmin uyumlu tek-karakterli aktivite emojili & 3-bölümlü çok satırlı antrenman raporu + `color: "#00E5FF"`, `notification_id` UUID ve watch-first `WORKOUT_REPORT_ACTIONS` (`+250 ml Su`, `+500 ml Su`, `Okundu`) içeren data-only FCM (`workouts_reports` kanalı + `full_body`/`summary_text`), dinamik CORS (`getCorsHeaders`), `yeniAntrenmanKontrol` için `onlyActivities: true`, 30 saatlik hava/AQI slotları (`hourly_slots`) + şehir önbellek kontrolü, günlük/haftalık/aylık rapor & koç soru-cevap (`askCoach`). |
+| `ai-insights-engine` | `v10` | Günlük Active Intelligence kartı (`toIstanbulDateStr`, dinamik CORS + `x-notif-action-token`, `x-cron-secret`, sızdırmaz `cronDispatch`/`health`, `notification_id` UUID ile data-only FCM `AI_INSIGHT` + çift isim koruma + kısa `summary_text` + `sendTestPush` test koruması, Android saat/arka plan butonları için HMAC-SHA256 `nativeQuickAction` (`ai_feedback`, `med_taken`, `add_water`, `mark_read` + otomatik okundu işaretleme), FCM geçersiz token devre dışı bırakma, `ai_insights` + `activity_id` önbellek dönüşü). |
 | `parse-scale-screenshot` | `v6` | Honor/Huawei tartı görseli OCR (`x-goog-api-key` + `thinkingBudget: 0` + `+03:00` zaman damgası düzeltmesi + HTTP `415`/boyut koruması) & `analyzeBodyComposition` (`notifications` önbellek kontrolü). |
 | `parse-lab-report` | `v8` | E-Nabız/hastane kan tahlili PDF OCR (`num()` operatör temizliği, `ref_high` birleştirme, `lab_results` `reportIds` filtresi), eczane ilaç etiketi OCR ve birleşik laboratuvar özeti. |
 
@@ -88,6 +88,11 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v102` (Garmin Saat & Android Watch-First Etkileşimli Bildirim Sistemi — `garmin-coach-engine v34`, `ai-insights-engine v10`):**
+  - **Tüm Bildirim Türlerinde Saat Aksiyonları (`.github/workflows/build-android-apk.yml`):** `NotificationCompat.Action.Builder` ile `setShowsUserInterface(false)` ve `SEMANTIC_ACTION_*` bayrakları eklenerek Garmin saatlerde `Kapat` altında emojisiz, kısa Türkçe arka plan butonları sunuldu: İlaç & Takviye (`Aldım` / `15 dk Ertele` / `Atla`), Antrenman Raporu (`+250 ml Su` / `+500 ml Su` / `Okundu`), Sabah Raporu (`+250 ml Su` / `Okundu`), Günlük AI Özeti (`Faydalı` / `Geliştir` / `Okundu`), Haftalık/Aylık CEO & Sağlık Uyarısı (`Okundu` / `1 Saat Ertele`) ve Tartılma Hatırlatıcısı (`Tartıldım` / `1 Saat Ertele` / `Bugün Atla`).
+  - **Saatte Çift Titreşimsiz Onay & Erteleme Altyapısı:** `GarminNotifHelper.showActionResultAndAutoCancel()` başarı durumunda orijinal bildirimi saatten kaldırıp telefon-yerel sessiz bildirim (`.setLocalOnly(true).setSilent(true)`) gösterir; yeni `GarminSnoozeAlarmReceiver` ve `GarminBootReceiver` üzerinden ilaç (15 dk), rapor (60 dk) ve tartılma (60 dk) ertelemeleri yönetilir.
+  - **Backend `notification_id` & `mark_read` Desteği:** `ai-insights-engine v10` ve `garmin-coach-engine v34` FCM veri yüküne gerçek `notifications.id` UUID'sini (`notification_id`) ekler; `nativeQuickAction` üzerinden `mark_read` desteği, `test-*` test push koruması ve su/feedback aksiyonlarında otomatik okundu işaretleme sağlar.
+  - **Ön Yüz Köprüleri:** `body-scale.js` (`scheduleWeighInReminder` / `cancelWeighInReminder`), `health-meds.js`, `ai-insights.js` ve `app.js` (`+500 ml Su` / `Okundu` fallback aksiyonları) güncellendi.
 - **`v101` (Dış Alan Yürüyüş Uygunluk Bayrağı):**
   - `#evening-weather-card` içindeki `Giyim önerisi` satırının sağ üst köşesine (`#evening-clothing-advice` → `.weather-clothing-head` / `#outdoor-walk-flag`) anlık saat hava/AQI verilerini değerlendiren kompakt durum bayrağı eklendi (`evaluateOutdoorWalk` — `app.js`, `index.html`, `styles.css`).
   - AQI, hissedilen/gerçek sıcaklık, yağış olasılığı, rüzgar hızı ve UV eşiklerine göre 3 durum üretir: `Dış yürüyüş önerilir` (yeşil), `Koşullu önerilir` (kehribar) ve `Dış yürüyüş önerilmez` (kırmızı); gerekçeyi `title` / `aria-label` niteliğinde taşır, hava verisi yoksa gizlenir ve `weather_sunny` aydınlık teması dahil Titanyum Kronometre paletiyle uyumludur.

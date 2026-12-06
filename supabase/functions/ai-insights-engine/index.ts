@@ -24,6 +24,58 @@ const SYSTEM_PROMPT =
   "Ham sayıları tekrar etme; uyku, HRV, aktivite ve antrenman yükü arasındaki ilişkileri yorumla. Tıbbi teşhis koyma. Maksimum 2-3 cümlelik net, motive edici ve somut bir özet ile tek bir aksiyon önerisi içeren geçerli JSON döndür.";
 
 const VALID_CATEGORIES = new Set(["uyku", "antrenman", "toparlanma", "genel"]);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const VALID_NOTIF_TYPES = new Set([
+  "MORNING_REPORT",
+  "WORKOUT_REPORT",
+  "WEEKLY_CEO",
+  "MONTHLY_CEO",
+  "HEALTH_ALERT",
+  "AI_INSIGHT",
+]);
+
+async function markNotificationReadSafe(
+  supabase: any,
+  userId: string,
+  notificationId?: unknown,
+  fallbackType?: unknown
+): Promise<boolean> {
+  const nowIso = new Date().toISOString();
+  const rawId = String(notificationId || "").trim();
+  if (UUID_RE.test(rawId)) {
+    const { data, error } = await supabase
+      .from("notifications")
+      .update({ read_at: nowIso })
+      .eq("id", rawId)
+      .eq("user_id", userId)
+      .is("read_at", null)
+      .select("id");
+    return !error && Array.isArray(data) && data.length > 0;
+  }
+
+  const rawType = String(fallbackType || "").trim();
+  if (!VALID_NOTIF_TYPES.has(rawType)) return false;
+
+  const { data: latestUnread } = await supabase
+    .from("notifications")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("type", rawType)
+    .is("read_at", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!latestUnread?.id) return false;
+  const { data, error } = await supabase
+    .from("notifications")
+    .update({ read_at: nowIso })
+    .eq("id", latestUnread.id)
+    .eq("user_id", userId)
+    .is("read_at", null)
+    .select("id");
+  return !error && Array.isArray(data) && data.length > 0;
+}
 
 function jsonResp(payload: unknown, status = 200, req?: Request) {
   return new Response(JSON.stringify(payload), {
@@ -322,6 +374,33 @@ async function sendFcmAndInAppNotification(
   let sentCount = 0;
   let failedCount = 0;
 
+  let inserted: any = null;
+  if (!forceTest) {
+    const { data: preInserted } = await supabase
+      .from("notifications")
+      .insert({
+        user_id: userId,
+        type: "MORNING_REPORT",
+        title,
+        body: inAppBody,
+        report_date: dateStr,
+        push_status: "IN_APP_ONLY",
+        push_sent_at: null,
+        payload: {
+          tab: "weekly",
+          mode: "daily",
+          focus_card: "ai-daily-insight-card",
+          insight_id: insight.id,
+          source: "ai_insights_engine",
+        },
+      })
+      .select("*")
+      .single();
+    inserted = preInserted || null;
+  }
+
+  const notificationIdStr = !forceTest && inserted?.id ? String(inserted.id) : "";
+
   const { data: pushRows } = await supabase
     .from("user_push_tokens")
     .select("id, fcm_token")
@@ -359,6 +438,7 @@ async function sendFcmAndInAppNotification(
                   mode: "daily",
                   focus_card: "ai-daily-insight-card",
                   insight_id: String(insight.id || ""),
+                  notification_id: notificationIdStr,
                   notif_id: notifIdStr,
                 },
                 android: { priority: "high" },
@@ -397,26 +477,19 @@ async function sendFcmAndInAppNotification(
     };
   }
 
-  const { data: inserted } = await supabase
-    .from("notifications")
-    .insert({
-      user_id: userId,
-      type: "MORNING_REPORT",
-      title,
-      body: inAppBody,
-      report_date: dateStr,
-      push_status: pushStatus,
-      push_sent_at: pushSentAt,
-      payload: {
-        tab: "weekly",
-        mode: "daily",
-        focus_card: "ai-daily-insight-card",
-        insight_id: insight.id,
-        source: "ai_insights_engine",
-      },
-    })
-    .select("*")
-    .single();
+  if (inserted?.id) {
+    const { data: updatedNotif } = await supabase
+      .from("notifications")
+      .update({
+        push_status: pushStatus,
+        push_sent_at: pushSentAt,
+      })
+      .eq("id", inserted.id)
+      .eq("user_id", userId)
+      .select("*")
+      .single();
+    if (updatedNotif) inserted = updatedNotif;
+  }
 
   return {
     sent: true,
@@ -697,11 +770,24 @@ Deno.serve(async (req: Request) => {
       }
 
       const kind = String(body.kind || "").trim();
+      if (kind === "mark_read") {
+        const marked = await markNotificationReadSafe(
+          supabase,
+          verifiedUserId,
+          body.notification_id,
+          body.type
+        );
+        return jsonResp({ ok: true, kind: "mark_read", marked }, 200, req);
+      }
+
       if (kind === "ai_feedback") {
         const insightId = String(body.insight_id || "").trim();
         const fb = Number(body.feedback);
         if (!insightId || (fb !== 1 && fb !== -1)) {
           return jsonResp({ ok: false, error: "Geçersiz insight_id veya feedback." }, 400, req);
+        }
+        if (insightId.startsWith("test-")) {
+          return jsonResp({ ok: true, kind: "ai_feedback", feedback: fb, test: true }, 200, req);
         }
         const { data: existing, error: fetchErr } = await supabase
           .from("ai_insights")
@@ -718,6 +804,9 @@ Deno.serve(async (req: Request) => {
           .eq("id", insightId)
           .eq("user_id", verifiedUserId);
         if (updErr) return jsonResp({ ok: false, error: updErr.message }, 400, req);
+        if (body.notification_id) {
+          await markNotificationReadSafe(supabase, verifiedUserId, body.notification_id, "MORNING_REPORT");
+        }
         return jsonResp({ ok: true, kind: "ai_feedback", feedback: fb }, 200, req);
       }
 
@@ -790,6 +879,9 @@ Deno.serve(async (req: Request) => {
         if (sumErr) return jsonResp({ ok: false, error: sumErr.message }, 400, req);
 
         const todayTotalMl = (dayRows || []).reduce((acc: number, r: any) => acc + (Number(r.amount_ml) || 0), 0);
+        if (body.notification_id) {
+          await markNotificationReadSafe(supabase, verifiedUserId, body.notification_id);
+        }
         return jsonResp({ ok: true, kind: "add_water", amount_ml: amountMl, log_date: logDate, today_total_ml: todayTotalMl }, 200, req);
       }
 
