@@ -14,7 +14,7 @@ const TAB_TITLES = {
   workouts: "Antrenman & Anatomik Kas Laboratuvarı",
   weekly: "Raporlar · Günlük, Haftalık, Aylık & Yıllık",
   archive: "30 Günlük Kayan Doküman & Sınırsız E-Tablo",
-  settings: "Hibrit Konum, Garmin API & Otomasyon Merkezi",
+  settings: "Ayarlar · Cihazlar, Bildirimler & Hesap",
 };
 
 const state = {
@@ -30,6 +30,7 @@ const state = {
   selectedActivityId: null,
   workoutViewMode: "list",
   workoutSubTab: "history",
+  settingsSubTab: "general",
   workoutAiExpanded: false,
   activityFilter: "ALL",
   activityMixMode: "count",
@@ -255,6 +256,9 @@ function setupTabs() {
       if (target === "health") {
         requestAnimationFrame(() => window.GarminLabs?.onTabShown?.());
       }
+      if (target === "settings") {
+        requestAnimationFrame(() => window.switchSettingsSubTab?.(state.settingsSubTab || "general"));
+      }
       if (target === "workouts") {
         if (state.workoutViewMode === "detail") {
           state.workoutViewMode = "list";
@@ -426,6 +430,7 @@ function renderAll() {
 
 window.openWatchSettings = function () {
   document.querySelector('.nav-btn[data-tab="settings"]')?.click();
+  window.switchSettingsSubTab?.("general");
   setTimeout(() => {
     const inp = document.getElementById("inp-watch-model");
     if (inp) {
@@ -6721,6 +6726,7 @@ window.openNotificationItem = async function (id) {
 window.openGarminSetupTab = function () {
   const settingsBtn = document.querySelector('[data-tab="settings"]');
   if (settingsBtn) settingsBtn.click();
+  window.switchSettingsSubTab?.("connections");
   setTimeout(() => {
     document.getElementById("garmin-integration-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, 150);
@@ -6781,27 +6787,126 @@ window.renderArchive = function () {
     </table>`;
 };
 
+window.switchSettingsSubTab = function (sub) {
+  const valid =
+    sub === "connections" || sub === "notifications" || sub === "account" ? sub : "general";
+  state.settingsSubTab = valid;
+  document.querySelectorAll("#settings-sub-nav .st-sub-btn").forEach((btn) => {
+    const active = btn.getAttribute("data-settings-sub") === valid;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  ["general", "connections", "notifications", "account"].forEach((key) => {
+    document.getElementById(`st-panel-${key}`)?.classList.toggle("hidden", key !== valid);
+  });
+};
+
+function formatSyncJobLabel(jobType) {
+  const map = {
+    gunlukGarminAnalizi: "Sabah analizi",
+    dokumaniSessizGuncelle: "Sessiz senkron",
+    yeniAntrenmanKontrol: "Antrenman kontrolü",
+    haftalikStratejiBulteni: "Haftalık bülten",
+    aylikCeoRaporu: "Aylık rapor",
+    havaVeKonumGuncelle: "Hava ve konum",
+    update_settings: "Ayar güncelleme",
+    saveGarminIntegration: "Garmin bağlantısı",
+    sonAntrenmaniManuelAnalizEt: "Seans analizi",
+  };
+  return map[jobType] || String(jobType || "--");
+}
+
+function formatSyncLogTime(isoStr) {
+  const raw = String(isoStr || "");
+  if (!raw) return "--";
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw.slice(0, 16).replace("T", " ");
+  try {
+    return new Intl.DateTimeFormat("tr-TR", {
+      timeZone: "Europe/Istanbul",
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(d);
+  } catch (_) {
+    return raw.slice(0, 16).replace("T", " ");
+  }
+}
+
 function renderSettings() {
   const s = state.settings;
+  const integ = state.integration;
+  const activeUser = s?.display_name || state.auth.username || "Sporcu";
+  const heroAvatarEl = document.getElementById("settings-hero-avatar");
+  const heroNameEl = document.getElementById("settings-hero-name");
+  const heroEmailEl = document.getElementById("settings-hero-email");
+  const heroWatchEl = document.getElementById("settings-hero-watch");
+  const heroCityEl = document.getElementById("settings-hero-city");
+  const heroDotEl = document.getElementById("settings-hero-garmin-dot");
+  const heroGarminTxtEl = document.getElementById("settings-hero-garmin-text");
+  const segConnDotEl = document.getElementById("st-seg-conn-dot");
+
+  if (heroAvatarEl) heroAvatarEl.textContent = getUserInitials();
+  if (heroNameEl) heroNameEl.textContent = activeUser;
+  if (heroEmailEl) heroEmailEl.textContent = state.auth.email || "";
+  if (heroWatchEl) heroWatchEl.textContent = s?.weather_cache?.garmin_device?.name || "Garmin Saat";
+  if (heroCityEl) heroCityEl.textContent = s?.active_city || s?.default_city || "Konum --";
+
+  const connState =
+    integ?.connection_status === "CONNECTED"
+      ? "ok"
+      : integ?.connection_status === "ERROR"
+      ? "error"
+      : integ?.has_garmin_key
+      ? "warn"
+      : "idle";
+  const connLabel =
+    connState === "ok"
+      ? "Garmin bağlı"
+      : connState === "error"
+      ? "Garmin hatası"
+      : connState === "warn"
+      ? "Doğrulama bekliyor"
+      : "Kurulum bekliyor";
+
+  if (heroDotEl) heroDotEl.dataset.state = connState;
+  if (segConnDotEl) segConnDotEl.dataset.state = connState;
+  if (heroGarminTxtEl) heroGarminTxtEl.textContent = connLabel;
+
   if (s) {
     document.getElementById("inp-city").value = s.manual_city_override || "";
     const watchEl = document.getElementById("inp-watch-model");
     if (watchEl && document.activeElement !== watchEl) {
       watchEl.value = s.weather_cache?.garmin_device?.name || "";
     }
-    document.getElementById("inp-birth").value = s.birth_year ?? 1990;
-    document.getElementById("inp-rhr-base").value = s.base_rhr ?? 46;
-    document.getElementById("inp-rhr-warn").value = s.rhr_warn_threshold ?? 51;
-    document.getElementById("inp-hrv-min").value = s.base_hrv_min ?? 59;
-    document.getElementById("inp-hrv-warn").value = s.hrv_warn_threshold ?? 48;
-    document.getElementById("inp-resp-warn").value = s.resp_warn_threshold ?? 18.0;
-    document.getElementById("inp-stress-warn").value = s.sleep_stress_threshold ?? 23;
-    document.getElementById("inp-temp-warn").value = s.skin_temp_deviation_threshold ?? 0.4;
-    document.getElementById("inp-spo2-warn").value = s.spo2_warn_threshold ?? 91;
+    const birthVal = s.birth_year ?? 1990;
+    const rhrBase = s.base_rhr ?? 46;
+    const rhrWarn = s.rhr_warn_threshold ?? 51;
+    const hrvMin = s.base_hrv_min ?? 59;
+    const hrvWarn = s.hrv_warn_threshold ?? 48;
+    const respWarn = s.resp_warn_threshold ?? 18.0;
+    const stressWarn = s.sleep_stress_threshold ?? 23;
+    const tempWarn = s.skin_temp_deviation_threshold ?? 0.4;
+    const spo2Warn = s.spo2_warn_threshold ?? 91;
+
+    document.getElementById("inp-birth").value = birthVal;
+    document.getElementById("inp-rhr-base").value = rhrBase;
+    document.getElementById("inp-rhr-warn").value = rhrWarn;
+    document.getElementById("inp-hrv-min").value = hrvMin;
+    document.getElementById("inp-hrv-warn").value = hrvWarn;
+    document.getElementById("inp-resp-warn").value = respWarn;
+    document.getElementById("inp-stress-warn").value = stressWarn;
+    document.getElementById("inp-temp-warn").value = tempWarn;
+    document.getElementById("inp-spo2-warn").value = spo2Warn;
+
+    const threshSumEl = document.getElementById("st-thresholds-summary");
+    if (threshSumEl) {
+      threshSumEl.textContent = `RHR ${rhrBase}/${rhrWarn} · HRV ${hrvMin}/${hrvWarn} · SpO₂ %${spo2Warn}`;
+    }
 
     const authUserEl = document.getElementById("inp-auth-username");
     const authBadgeEl = document.getElementById("settings-auth-badge");
-    const activeUser = s.display_name || state.auth.username || "Sporcu";
     if (authUserEl && document.activeElement !== authUserEl) {
       authUserEl.value = activeUser;
     }
@@ -6813,21 +6918,26 @@ function renderSettings() {
     const gpsReadoutEl = document.getElementById("settings-gps-readout");
     if (gpsReadoutEl) {
       const srcMap = {
-        LIVE_GPS: "Canlı Cihaz GPS",
-        GARMIN_GPS: "Son Garmin Saat GPS",
+        LIVE_GPS: "Canlı cihaz GPS",
+        GARMIN_GPS: "Son Garmin saat GPS",
         GPS_ACTIVITY: "Garmin GPS",
-        MANUAL: "Manuel Şehir",
+        MANUAL: "Manuel şehir",
         DEFAULT: "Varsayılan",
       };
       const srcTxt = srcMap[s.location_source] || s.location_source || "Varsayılan";
-      const latTxt = s.active_lat != null ? Number(s.active_lat).toFixed(5) : "--";
-      const lonTxt = s.active_lon != null ? Number(s.active_lon).toFixed(5) : "--";
+      const latTxt = s.active_lat != null ? Number(s.active_lat).toFixed(4) : "--";
+      const lonTxt = s.active_lon != null ? Number(s.active_lon).toFixed(4) : "--";
       const liveAcc = s.weather_cache?.live_gps?.accuracy ? ` · ±${s.weather_cache.live_gps.accuracy}m` : "";
-      gpsReadoutEl.innerHTML = `<strong>Aktif Konum:</strong> ${escapeHtml(s.active_city || s.default_city || "Belirlenmedi")} · <span class="mono">${latTxt}, ${lonTxt}</span> · Kaynak: <strong>${escapeHtml(srcTxt)}</strong>${escapeHtml(liveAcc)}`;
+      gpsReadoutEl.innerHTML = `<div class="st-loc-main"><strong>${escapeHtml(s.active_city || s.default_city || "Belirlenmedi")}</strong><span>${escapeHtml(srcTxt)}${escapeHtml(liveAcc)}</span></div><span class="st-loc-coords mono">${latTxt}, ${lonTxt}</span>`;
     }
+
+    const activeManual = String(s.manual_city_override || "").trim().toLowerCase();
+    document.querySelectorAll(".st-city-chip").forEach((chip) => {
+      const label = chip.textContent.trim().toLowerCase();
+      chip.classList.toggle("is-active", Boolean(activeManual && activeManual === label));
+    });
   }
 
-  const integ = state.integration;
   const baseEl = document.getElementById("inp-garmin-base");
   const gBadge = document.getElementById("settings-garmin-status-badge");
   const gHint = document.getElementById("settings-garmin-hint");
@@ -6838,7 +6948,7 @@ function renderSettings() {
     const connected = integ.connection_status === "CONNECTED";
     const hasErr = integ.connection_status === "ERROR";
     gBadge.textContent = connected
-      ? "Bağlı & Aktif"
+      ? "Bağlı"
       : hasErr
       ? "Bağlantı Hatası"
       : integ.has_garmin_key
@@ -6847,33 +6957,241 @@ function renderSettings() {
     gBadge.className = `badge ${connected ? "badge-ok" : hasErr ? "badge-crit" : "badge-warn"} mono`;
   }
   if (gHint && integ) {
+    gHint.dataset.state = connState;
     if (integ.connection_status === "CONNECTED") {
-      gHint.innerHTML = `✅ Garmin API bağlı (<strong>${escapeHtml(integ.garmin_key_hint || "Anahtar kayıtlı")}</strong>)${integ.has_personal_gemini_key ? " · Kişisel Gemini anahtarı aktif" : " · Ortak AI koçu aktif"}.`;
+      gHint.innerHTML = `Garmin API bağlı (<strong>${escapeHtml(integ.garmin_key_hint || "Anahtar kayıtlı")}</strong>)${integ.has_personal_gemini_key ? " · Kişisel Gemini anahtarı aktif" : " · Ortak AI koçu aktif"}`;
     } else if (integ.connection_status === "ERROR") {
-      gHint.innerHTML = `⚠️ Son bağlantı denemesi başarısız: <strong>${escapeHtml(integ.last_error || "API yanıt vermedi")}</strong>`;
+      gHint.innerHTML = `Son bağlantı denemesi başarısız: <strong>${escapeHtml(integ.last_error || "API yanıt vermedi")}</strong>`;
     } else if (integ.has_garmin_key) {
-      gHint.innerHTML = `🔑 Anahtar kayıtlı (${escapeHtml(integ.garmin_key_hint || "Kasa")}). Bağlantıyı test edip ilk veriyi çekmek için butona basın.`;
+      gHint.innerHTML = `Anahtar kayıtlı (${escapeHtml(integ.garmin_key_hint || "Kasa")}). Bağlantıyı test edip ilk veriyi çekmek için butona basın.`;
     } else {
       gHint.textContent = "Sabah uyku raporları, anlık nabız/enerji ve otomatik antrenman analizleri için kendi Garmin API bilgilerinizi girin.";
     }
   }
 
-  document.getElementById("sync-logs-table").innerHTML = `
-    <table>
-      <thead><tr><th>Zaman</th><th>Görev</th><th>Durum</th></tr></thead>
-      <tbody>
-        ${state.syncLogs
-          .map(
-            (l) => `<tr>
-              <td class="mono">${String(l.created_at).slice(0, 19).replace("T", " ")}</td>
-              <td class="mono">${escapeHtml(l.job_type)}</td>
-              <td><span class="badge ${l.status === "OK" ? "badge-ok" : "badge-info"}">${escapeHtml(l.status)}</span></td>
-            </tr>`
-          )
-          .join("")}
-      </tbody>
-    </table>`;
+  const logs = Array.isArray(state.syncLogs) ? state.syncLogs : [];
+  const logsCountEl = document.getElementById("st-logs-count");
+  if (logsCountEl) {
+    logsCountEl.textContent = logs.length ? `Son ${logs.length} kayıt` : "Kayıt yok";
+  }
+
+  const logsTableEl = document.getElementById("sync-logs-table");
+  if (logsTableEl) {
+    logsTableEl.innerHTML = logs.length
+      ? `<table>
+          <thead><tr><th>Zaman</th><th>Görev</th><th>Durum</th></tr></thead>
+          <tbody>
+            ${logs
+              .map(
+                (l) => `<tr>
+                  <td class="mono">${escapeHtml(formatSyncLogTime(l.created_at))}</td>
+                  <td title="${escapeHtml(l.job_type)}">${escapeHtml(formatSyncJobLabel(l.job_type))}</td>
+                  <td><span class="badge ${l.status === "OK" ? "badge-ok" : l.status === "ERROR" ? "badge-crit" : "badge-info"}">${escapeHtml(l.status)}</span></td>
+                </tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>`
+      : `<div class="st-logs-empty">Henüz senkronizasyon kaydı bulunmuyor.</div>`;
+  }
+
+  updateSettingsDirtyState();
 }
+
+const DEFAULT_BIOMETRIC_THRESHOLDS = {
+  base_rhr: 46,
+  rhr_warn_threshold: 51,
+  base_hrv_min: 59,
+  hrv_warn_threshold: 48,
+  resp_warn_threshold: 18.0,
+  sleep_stress_threshold: 23,
+  skin_temp_deviation_threshold: 0.4,
+  spo2_warn_threshold: 91,
+};
+
+window.updateSettingsDirtyState = function () {
+  const s = state.settings;
+  const rhrBaseEl = document.getElementById("inp-rhr-base");
+  const rhrWarnEl = document.getElementById("inp-rhr-warn");
+  const hrvMinEl = document.getElementById("inp-hrv-min");
+  const hrvWarnEl = document.getElementById("inp-hrv-warn");
+  const spo2WarnEl = document.getElementById("inp-spo2-warn");
+  const threshSumEl = document.getElementById("st-thresholds-summary");
+
+  if (threshSumEl && rhrBaseEl && rhrWarnEl && hrvMinEl && hrvWarnEl && spo2WarnEl) {
+    threshSumEl.textContent = `RHR ${rhrBaseEl.value || "--"}/${rhrWarnEl.value || "--"} · HRV ${hrvMinEl.value || "--"}/${hrvWarnEl.value || "--"} · SpO₂ %${spo2WarnEl.value || "--"}`;
+  }
+
+  const dirtyEl = document.getElementById("st-form-dirty-note");
+  if (!dirtyEl || !s) return;
+
+  const curCity = (document.getElementById("inp-city")?.value || "").trim();
+  const savedCity = (s.manual_city_override || "").trim();
+  const curWatch = (document.getElementById("inp-watch-model")?.value || "").trim();
+  const savedWatch = (s.weather_cache?.garmin_device?.name || "").trim();
+
+  const numPairs = [
+    ["inp-birth", s.birth_year ?? 1990],
+    ["inp-rhr-base", s.base_rhr ?? DEFAULT_BIOMETRIC_THRESHOLDS.base_rhr],
+    ["inp-rhr-warn", s.rhr_warn_threshold ?? DEFAULT_BIOMETRIC_THRESHOLDS.rhr_warn_threshold],
+    ["inp-hrv-min", s.base_hrv_min ?? DEFAULT_BIOMETRIC_THRESHOLDS.base_hrv_min],
+    ["inp-hrv-warn", s.hrv_warn_threshold ?? DEFAULT_BIOMETRIC_THRESHOLDS.hrv_warn_threshold],
+    ["inp-resp-warn", s.resp_warn_threshold ?? DEFAULT_BIOMETRIC_THRESHOLDS.resp_warn_threshold],
+    ["inp-stress-warn", s.sleep_stress_threshold ?? DEFAULT_BIOMETRIC_THRESHOLDS.sleep_stress_threshold],
+    ["inp-temp-warn", s.skin_temp_deviation_threshold ?? DEFAULT_BIOMETRIC_THRESHOLDS.skin_temp_deviation_threshold],
+    ["inp-spo2-warn", s.spo2_warn_threshold ?? DEFAULT_BIOMETRIC_THRESHOLDS.spo2_warn_threshold],
+  ];
+
+  const hasNumChange = numPairs.some(([id, savedVal]) => {
+    const el = document.getElementById(id);
+    return el ? Number(el.value) !== Number(savedVal) : false;
+  });
+
+  const isDirty = curCity !== savedCity || curWatch !== savedWatch || hasNumChange;
+  dirtyEl.classList.toggle("hidden", !isDirty);
+};
+
+window.resetBiometricThresholds = function () {
+  const fieldMap = {
+    "inp-rhr-base": DEFAULT_BIOMETRIC_THRESHOLDS.base_rhr,
+    "inp-rhr-warn": DEFAULT_BIOMETRIC_THRESHOLDS.rhr_warn_threshold,
+    "inp-hrv-min": DEFAULT_BIOMETRIC_THRESHOLDS.base_hrv_min,
+    "inp-hrv-warn": DEFAULT_BIOMETRIC_THRESHOLDS.hrv_warn_threshold,
+    "inp-resp-warn": DEFAULT_BIOMETRIC_THRESHOLDS.resp_warn_threshold,
+    "inp-stress-warn": DEFAULT_BIOMETRIC_THRESHOLDS.sleep_stress_threshold,
+    "inp-temp-warn": DEFAULT_BIOMETRIC_THRESHOLDS.skin_temp_deviation_threshold,
+    "inp-spo2-warn": DEFAULT_BIOMETRIC_THRESHOLDS.spo2_warn_threshold,
+  };
+  Object.entries(fieldMap).forEach(([id, val]) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  });
+  window.updateSettingsDirtyState();
+  showToast("Eşikler varsayılan değerlere çekildi · Uygulamak için kaydedin");
+};
+
+function downloadTextBlob(filename, mimeType, content) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+window.exportUserHealthData = async function (format) {
+  const isCsv = format === "csv";
+  const btn = document.getElementById(isCsv ? "btn-export-csv" : "btn-export-json");
+  if (btn) btn.disabled = true;
+  const dateTag = getIstanbulTodayIso();
+
+  try {
+    if (isCsv) {
+      const bios = Array.isArray(state.biometrics) ? state.biometrics : [];
+      if (!bios.length) {
+        showToast("Dışa aktarılacak biyometri verisi bulunamadı");
+        return;
+      }
+      const cols = [
+        "log_date",
+        "readiness_score",
+        "sleep_score",
+        "sleep_hours",
+        "rhr",
+        "hrv_nightly_avg",
+        "body_battery_max",
+        "sleep_stress_avg",
+        "spo2_avg",
+        "respiration_avg",
+        "steps",
+        "active_kilocalories",
+        "vo2_max",
+        "endurance_score",
+      ];
+      const csvCell = (val) => {
+        const str = val == null ? "" : String(val);
+        return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+      };
+      const rows = bios.map((b) =>
+        [
+          b.log_date,
+          b.readiness_score,
+          b.sleep_score,
+          b.sleep_seconds != null ? Number((b.sleep_seconds / 3600).toFixed(2)) : (b.sleep_hours ?? ""),
+          b.rhr,
+          b.hrv_nightly_avg,
+          b.body_battery_max,
+          b.sleep_stress_avg,
+          b.spo2_avg,
+          b.sleep_respiration_avg ?? b.respiration_avg ?? "",
+          b.steps,
+          b.active_kilocalories,
+          b.vo2_max,
+          b.endurance_score,
+        ]
+          .map(csvCell)
+          .join(",")
+      );
+      const csvContent = "\uFEFF" + [cols.join(","), ...rows].join("\n");
+      downloadTextBlob(`garmincoach-biyometri-${dateTag}.csv`, "text/csv;charset=utf-8", csvContent);
+      showToast(`${bios.length} günlük biyometri CSV olarak indirildi`);
+      return;
+    }
+
+    const uid = state.auth.userId;
+    const safeFetch = (table) =>
+      uid
+        ? sb.from(table).select("*").eq("user_id", uid).then((r) => r.data || [], () => [])
+        : Promise.resolve([]);
+    const [bodyComposition, medications, labReports, labResults] = await Promise.all([
+      safeFetch("body_composition"),
+      safeFetch("medications"),
+      safeFetch("lab_reports"),
+      safeFetch("lab_results"),
+    ]);
+
+    const s = state.settings || {};
+    const exportPayload = {
+      exported_at: new Date().toISOString(),
+      app: "GarminCoach Pro",
+      profile: {
+        display_name: s.display_name || state.auth.username || null,
+        birth_year: s.birth_year ?? null,
+        watch_model: s.weather_cache?.garmin_device?.name || null,
+        active_city: s.active_city || s.default_city || null,
+        thresholds: {
+          base_rhr: s.base_rhr ?? null,
+          rhr_warn_threshold: s.rhr_warn_threshold ?? null,
+          base_hrv_min: s.base_hrv_min ?? null,
+          hrv_warn_threshold: s.hrv_warn_threshold ?? null,
+          resp_warn_threshold: s.resp_warn_threshold ?? null,
+          sleep_stress_threshold: s.sleep_stress_threshold ?? null,
+          skin_temp_deviation_threshold: s.skin_temp_deviation_threshold ?? null,
+          spo2_warn_threshold: s.spo2_warn_threshold ?? null,
+        },
+      },
+      biometrics: state.biometrics || [],
+      activities: state.activities || [],
+      body_composition: bodyComposition,
+      medications: medications,
+      lab_reports: labReports,
+      lab_results: labResults,
+    };
+    downloadTextBlob(
+      `garmincoach-veriler-${dateTag}.json`,
+      "application/json;charset=utf-8",
+      JSON.stringify(exportPayload, null, 2)
+    );
+    showToast("Sağlık verileri JSON yedeği olarak indirildi");
+  } catch (err) {
+    showToast(`Dışa aktarma hatası: ${err.message}`);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
 
 window.saveGarminIntegration = async function (ev) {
   ev.preventDefault();

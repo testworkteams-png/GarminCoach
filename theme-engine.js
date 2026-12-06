@@ -1690,8 +1690,8 @@
     if (summaryEl) {
       summaryEl.innerHTML =
         overrideMode === "auto"
-          ? `<strong>Otomatik Üst Başlık Atmosferi:</strong> ${escapeStr(active.reason || active.name)}`
-          : `<strong>Manuel Başlık Önizlemesi:</strong> ${escapeStr(active.name)} (Canlı hava/takvim moduna dönmek için <em>Otomatik</em> butonuna basın)`;
+          ? `<strong>Otomatik atmosfer:</strong> ${escapeStr(active.reason || active.name)}`
+          : `<strong>Manuel önizleme:</strong> ${escapeStr(active.name)} · Canlı moda dönmek için Otomatik seçin`;
     }
 
     const upcomingEl = document.getElementById("theme-upcoming-info");
@@ -1859,6 +1859,9 @@
     if (typeof document === "undefined") return;
     const btn = document.querySelector('[data-tab="settings"]');
     if (btn) btn.click();
+    if (typeof window.switchSettingsSubTab === "function") {
+      window.switchSettingsSubTab("general");
+    }
     setTimeout(() => {
       document.getElementById("theme-settings-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 140);

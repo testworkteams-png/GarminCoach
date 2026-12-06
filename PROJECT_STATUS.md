@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v102` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v103` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v102"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v103"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -41,7 +41,7 @@
 3. **`#tab-health` (`🩺 Sağlık`)**: İlaç/Takviye düzenleme ve kan tahlili sonuç arşivi.
 4. **`#tab-workouts` (`Antrenman & Kas`)**: `Geçmiş · Kas & Plan · Rekorlar` 3'lü alt sekmeli Titanyum Kronometre kokpiti; haftalık süre/yük/150 dk aktif bölge barı, 7G ritim şeridi, branşa özel seans listesi/detayı (kürek split, kuvvet tonaj & anatomik harita, açık hava GPS harita + kardiyak sürüklenme), 7G/28G yük dengesi, 48s kas soğuma ve branş/kuvvet PR vitrini.
 5. **`#tab-weekly` (`📊 Raporlar`)**: `Günlük · Haftalık · Aylık · Yıllık` alt sekmeli strateji/CEO rapor kokpiti (Sabah Hazırlık skoru, Body Battery halkası, CEO brifingleri).
-6. **`#tab-archive` (`🗂️ 30G Doküman & Arşiv`)** & **`#tab-settings` (`⚙️ Ayarlar`)**.
+6. **`#tab-archive` (`🗂️ 30G Doküman & Arşiv`)** & **`#tab-settings` (`Ayarlar`)**: Çerçevesiz kimlik/cihaz durumu şeridi (`#settings-identity-band`), 4'lü segmentli alt sekme çubuğu (`Genel · Bağlantılar · Bildirimler · Hesap`), tek katmanlı kıl çizgili ayar grupları, açılır fizyolojik eşikler & 17 sahneli atmosfer önizlemesi, Garmin/Honor Scale 2 bağlantıları ve açılır sistem/senkron günlüğü (`#st-system-acc`).
 
 ---
 
@@ -88,6 +88,10 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v103` (Ayarlar Sekmesi `#tab-settings` Titanyum Kronometre Yeniden Mimarisi):**
+  - Eski 7 kartlık yığın, mavi `.auth-hint-box` kutuları, iç içe yuvarlak toggle kutuları ve emojili durum metinleri kaldırılarak `max-width: 820px` tek sütunlu, yüksek okunabilirlikli Titanyum Kronometre & `weather_sunny` Mat Alüminyum ayar düzenine geçildi (`index.html`, `styles.css`, `app.js`, `body-scale.js`, `theme-engine.js`).
+  - **Üst Kimlik & Durum Şeridi + 4'lü Segmentli Alt Sekme (`#settings-sub-nav`):** Çerçevesiz kullanıcı/saat/Garmin/konum özeti + `Şimdi eşitle` aksiyonu ve `Genel · Bağlantılar · Bildirimler · Hesap` alt sekmeleri (`switchSettingsSubTab`) eklendi.
+  - **Progresif Açılım & Temiz Formlar:** 8 fizyolojik eşik (`#st-thresholds-acc`, `atım/dk`, `puan`, `n/dk`, `%`, `+°C` iç birim ekleri + tek tık `resetBiometricThresholds` sıfırlama), canlı kaydedilmemiş değişiklik göstergesi (`updateSettingsDirtyState`), 17 atmosfer önizleme çipi (`#st-theme-preview-acc`), API anahtarı içermeyen CSV/JSON veri dışa aktarma (`exportUserHealthData`) ve manuel görevler + Türkçe etiketli sistem günlüğü (`#st-system-acc`, `formatSyncJobLabel`) eklendi; tüm mevcut form ve kontrol ID'leri sıfır gerilemeyle korundu.
 - **Android APK Release İmzalama & Otomatik GitHub Releases (`.github/workflows/build-android-apk.yml`):**
   - GitHub Secrets (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) üzerinden sabit PKCS12 Release Keystore ile `./gradlew assembleRelease` imzalı APK derlemesine geçildi; her çalışmada `versionCode` (`100 + GITHUB_RUN_NUMBER`) ve `versionName` (`1.0.<run_number>` veya manuel girdi) otomatik artırılır.
   - `apksigner` imza doğrulaması eklendi ve imzalı `GarminCoach-Pro-v*.apk` varlığı otomatik olarak **GitHub Releases**'a (`--latest`) yüklenerek **Obtainium** üzerinden sıfır ek izinli tek tıkla güncelleme akışı kuruldu; native dosyalar (`.github/workflows/build-android-apk.yml`, `capacitor.config.json`, `package.json`, `icon.svg`) değiştiğinde `main` push'uyla da otomatik tetiklenir.

@@ -1512,215 +1512,480 @@
         </div>
       </section>
 
-      <!-- TAB 5: SETTINGS & COMMAND CENTER -->
+      <!-- TAB 5: AYARLAR (v103 — TİTANYUM KRONOMETRE YENİDEN MİMARİSİ) -->
       <section id="tab-settings" class="tab-panel">
-        <div class="grid-2">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <div class="card-title">Hibrit Konum &amp; Kişisel Eşikler</div>
-                <div class="card-sub">Canlı Cihaz GPS · Son Garmin GPS · Manuel Şehir</div>
+        <div class="st-shell">
+          <!-- ÇERÇEVESİZ KİMLİK VE DURUM ŞERİDİ -->
+          <div class="st-identity-band" id="settings-identity-band">
+            <div class="st-identity-left">
+              <div class="st-avatar mono" id="settings-hero-avatar" aria-hidden="true">--</div>
+              <div class="st-identity-copy">
+                <div class="st-identity-title-row">
+                  <h2 class="st-identity-name" id="settings-hero-name">Sporcu</h2>
+                  <span class="st-identity-email mono" id="settings-hero-email"></span>
+                </div>
+                <div class="st-identity-meta">
+                  <span class="st-meta-item" id="settings-hero-watch">Garmin Saat</span>
+                  <span class="st-meta-sep" aria-hidden="true">·</span>
+                  <span class="st-meta-item st-meta-status">
+                    <span class="st-dot" id="settings-hero-garmin-dot" aria-hidden="true"></span>
+                    <span id="settings-hero-garmin-text">Kontrol ediliyor</span>
+                  </span>
+                  <span class="st-meta-sep" aria-hidden="true">·</span>
+                  <span class="st-meta-item" id="settings-hero-city">Konum --</span>
+                </div>
               </div>
             </div>
-            <div id="settings-gps-readout" class="best-slot-banner" style="margin-top:0; margin-bottom:12px;">Konum bilgisi yükleniyor...</div>
-            <div class="chip-group" style="margin-bottom:12px;">
-              <button type="button" class="chip" onclick="detectLiveBrowserGps()">Canlı Cihaz GPS</button>
-              <button type="button" class="chip" onclick="useLatestGarminGps()">Son Garmin GPS</button>
-              <button type="button" class="chip" onclick="quickSetCity('Kadıköy')">Kadıköy</button>
-              <button type="button" class="chip" onclick="quickSetCity('Beşiktaş')">Beşiktaş</button>
-              <button type="button" class="chip" onclick="quickSetCity('Ankara')">Ankara</button>
-              <button type="button" class="chip" onclick="quickSetCity('İzmir')">İzmir</button>
-              <button type="button" class="chip" onclick="quickSetCity('Antalya')">Antalya</button>
-            </div>
-            <form id="settings-form" class="form-grid" onsubmit="saveSettings(event)">
-              <div class="field"><label for="inp-city">Manuel Şehir Override</label><input id="inp-city" placeholder="Boş bırakılırsa canlı GPS konumu kullanılır" /></div>
-              <div class="field"><label for="inp-watch-model">Kullanılan Saat Modeli</label><input id="inp-watch-model" placeholder="Örn. Garmin Fenix 7 Pro, Venu 3, Forerunner 965" /></div>
-              <div class="field"><label for="inp-birth">Doğum Yılı</label><input id="inp-birth" type="number" /></div>
-              <div class="field"><label for="inp-rhr-base">Normal Nabız (atım/dk)</label><input id="inp-rhr-base" type="number" /></div>
-              <div class="field"><label for="inp-rhr-warn">Nabız Uyarı Eşiği (atım/dk)</label><input id="inp-rhr-warn" type="number" /></div>
-              <div class="field"><label for="inp-hrv-min">Normal Kalp Dengesi Alt (puan)</label><input id="inp-hrv-min" type="number" /></div>
-              <div class="field"><label for="inp-hrv-warn">Kalp Dengesi Uyarı Eşiği (puan)</label><input id="inp-hrv-warn" type="number" /></div>
-              <div class="field"><label for="inp-resp-warn">Gece Solunum Eşiği</label><input id="inp-resp-warn" type="number" step="0.1" /></div>
-              <div class="field"><label for="inp-stress-warn">Uyku Stresi Eşiği</label><input id="inp-stress-warn" type="number" /></div>
-              <div class="field"><label for="inp-temp-warn">Deri Sıcaklığı (+°C)</label><input id="inp-temp-warn" type="number" step="0.1" /></div>
-              <div class="field"><label for="inp-spo2-warn">SpO2 Uyarı (%)</label><input id="inp-spo2-warn" type="number" /></div>
-              <div style="grid-column:1 / -1; margin-top:6px;">
-                <button type="submit" class="btn btn-primary">Kaydet &amp; Havayı Yenile</button>
-              </div>
+            <button type="button" class="btn btn-sm st-sync-btn" onclick="triggerEngine('gunlukGarminAnalizi', false)">
+              <svg class="st-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+              <span>Şimdi eşitle</span>
+            </button>
+          </div>
+
+          <!-- 4'LÜ SEGMENTLİ ALT SEKME ÇUBUĞU -->
+          <div class="st-sub-nav" id="settings-sub-nav" role="tablist" aria-label="Ayarlar Kategorileri">
+            <button type="button" class="st-sub-btn active" role="tab" aria-selected="true" data-settings-sub="general" onclick="switchSettingsSubTab('general')">
+              <span>Genel</span>
+            </button>
+            <button type="button" class="st-sub-btn" role="tab" aria-selected="false" data-settings-sub="connections" onclick="switchSettingsSubTab('connections')">
+              <span>Bağlantılar</span>
+              <span class="st-dot st-seg-dot" id="st-seg-conn-dot" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="st-sub-btn" role="tab" aria-selected="false" data-settings-sub="notifications" onclick="switchSettingsSubTab('notifications')">
+              <span>Bildirimler</span>
+            </button>
+            <button type="button" class="st-sub-btn" role="tab" aria-selected="false" data-settings-sub="account" onclick="switchSettingsSubTab('account')">
+              <span>Hesap</span>
+            </button>
+          </div>
+
+          <!-- PANEL 1: GENEL -->
+          <div id="st-panel-general" class="st-sub-panel">
+            <form id="settings-form" class="st-form-stack" onsubmit="saveSettings(event)" oninput="updateSettingsDirtyState()">
+              <!-- Grup A: Konum ve hava kaynağı -->
+              <section class="st-group">
+                <header class="st-group-head">
+                  <div>
+                    <h3 class="st-group-title">Konum ve hava kaynağı</h3>
+                    <p class="st-group-sub">Hava durumu, yürüyüş penceresi ve atmosfer için</p>
+                  </div>
+                </header>
+                <div class="st-group-body">
+                  <div id="settings-gps-readout" class="st-loc-readout">Konum bilgisi yükleniyor...</div>
+                  <div class="st-action-row">
+                    <button type="button" class="btn btn-sm st-loc-btn" onclick="detectLiveBrowserGps()">
+                      <svg class="st-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>
+                      <span>Canlı cihaz GPS</span>
+                    </button>
+                    <button type="button" class="btn btn-sm st-loc-btn" onclick="useLatestGarminGps()">
+                      <svg class="st-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><polyline points="12 9 12 12 14 13.5"/><path d="M9 2h6"/><path d="M9 22h6"/></svg>
+                      <span>Garmin saat GPS</span>
+                    </button>
+                  </div>
+                  <div class="field st-city-field">
+                    <label for="inp-city">Manuel şehir</label>
+                    <input id="inp-city" placeholder="Boş bırakılırsa GPS kullanılır" />
+                  </div>
+                  <div class="st-city-chips" aria-label="Hızlı şehir seçimi">
+                    <button type="button" class="st-city-chip" onclick="quickSetCity('Kadıköy')">Kadıköy</button>
+                    <button type="button" class="st-city-chip" onclick="quickSetCity('Beşiktaş')">Beşiktaş</button>
+                    <button type="button" class="st-city-chip" onclick="quickSetCity('Ankara')">Ankara</button>
+                    <button type="button" class="st-city-chip" onclick="quickSetCity('İzmir')">İzmir</button>
+                    <button type="button" class="st-city-chip" onclick="quickSetCity('Antalya')">Antalya</button>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Grup B: Sporcu profili ve uyarı eşikleri -->
+              <section class="st-group">
+                <header class="st-group-head">
+                  <div>
+                    <h3 class="st-group-title">Sporcu profili ve eşikler</h3>
+                    <p class="st-group-sub">Kullanılan saat modeli, doğum yılı ve biyometri alarm sınırları</p>
+                  </div>
+                </header>
+                <div class="st-group-body st-group-body-flush-bottom">
+                  <div class="st-form-2col">
+                    <div class="field">
+                      <label for="inp-watch-model">Saat modeli</label>
+                      <input id="inp-watch-model" placeholder="Örn. Garmin Fenix 7 Pro, Venu 3" />
+                    </div>
+                    <div class="field">
+                      <label for="inp-birth">Doğum yılı</label>
+                      <input id="inp-birth" type="number" inputmode="numeric" />
+                    </div>
+                  </div>
+                </div>
+
+                <details class="st-disclosure" id="st-thresholds-acc">
+                  <summary class="st-disclosure-sum">
+                    <div class="st-disclosure-copy">
+                      <span class="st-disclosure-title">Biyometri uyarı eşikleri</span>
+                      <span class="st-disclosure-meta mono" id="st-thresholds-summary">RHR 46/51 · HRV 59/48 · SpO₂ %91</span>
+                    </div>
+                    <svg class="st-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                  </summary>
+                  <div class="st-disclosure-body">
+                    <div class="st-threshold-pairs">
+                      <div class="st-threshold-pair">
+                        <div class="st-pair-label">Dinlenik nabız</div>
+                        <div class="st-pair-fields">
+                          <div class="field">
+                            <label for="inp-rhr-base">Normal</label>
+                            <div class="st-field-unit-wrap">
+                              <input id="inp-rhr-base" type="number" inputmode="numeric" />
+                              <span class="st-unit">atım/dk</span>
+                            </div>
+                          </div>
+                          <div class="field">
+                            <label for="inp-rhr-warn">Uyarı</label>
+                            <div class="st-field-unit-wrap">
+                              <input id="inp-rhr-warn" type="number" inputmode="numeric" />
+                              <span class="st-unit">atım/dk</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="st-threshold-pair">
+                        <div class="st-pair-label">Kalp dengesi (HRV)</div>
+                        <div class="st-pair-fields">
+                          <div class="field">
+                            <label for="inp-hrv-min">Alt sınır</label>
+                            <div class="st-field-unit-wrap">
+                              <input id="inp-hrv-min" type="number" inputmode="numeric" />
+                              <span class="st-unit">puan</span>
+                            </div>
+                          </div>
+                          <div class="field">
+                            <label for="inp-hrv-warn">Uyarı</label>
+                            <div class="st-field-unit-wrap">
+                              <input id="inp-hrv-warn" type="number" inputmode="numeric" />
+                              <span class="st-unit">puan</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="st-threshold-pair">
+                        <div class="st-pair-label">Solunum ve oksijen</div>
+                        <div class="st-pair-fields">
+                          <div class="field">
+                            <label for="inp-resp-warn">Gece solunum</label>
+                            <div class="st-field-unit-wrap">
+                              <input id="inp-resp-warn" type="number" step="0.1" inputmode="decimal" />
+                              <span class="st-unit">n/dk</span>
+                            </div>
+                          </div>
+                          <div class="field">
+                            <label for="inp-spo2-warn">SpO₂ uyarı</label>
+                            <div class="st-field-unit-wrap">
+                              <input id="inp-spo2-warn" type="number" inputmode="numeric" />
+                              <span class="st-unit">%</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="st-threshold-pair">
+                        <div class="st-pair-label">Uyku stresi ve deri ısısı</div>
+                        <div class="st-pair-fields">
+                          <div class="field">
+                            <label for="inp-stress-warn">Uyku stresi</label>
+                            <div class="st-field-unit-wrap">
+                              <input id="inp-stress-warn" type="number" inputmode="numeric" />
+                              <span class="st-unit">puan</span>
+                            </div>
+                          </div>
+                          <div class="field">
+                            <label for="inp-temp-warn">Deri sıcaklığı</label>
+                            <div class="st-field-unit-wrap">
+                              <input id="inp-temp-warn" type="number" step="0.1" inputmode="decimal" />
+                              <span class="st-unit">+°C</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="st-thresholds-foot">
+                      <span class="st-thresholds-note">14 günlük kişisel baz oluşmadığında bu sınırlar kullanılır</span>
+                      <button type="button" class="btn btn-sm" onclick="resetBiometricThresholds()">Varsayılanlara dön</button>
+                    </div>
+                  </div>
+                </details>
+
+                <footer class="st-group-foot">
+                  <span id="st-form-dirty-note" class="st-dirty-note hidden" role="status">
+                    <span class="st-dot" data-state="warn" aria-hidden="true"></span>
+                    <span>Kaydedilmemiş değişiklik var</span>
+                  </span>
+                  <button type="submit" id="btn-save-settings" class="btn btn-primary st-save-btn">Değişiklikleri kaydet</button>
+                </footer>
+              </section>
             </form>
+
+            <!-- Grup C: Üst başlık görünümü -->
+            <section class="st-group" id="theme-settings-card">
+              <header class="st-group-head">
+                <div>
+                  <h3 class="st-group-title">Üst başlık atmosferi</h3>
+                  <p class="st-group-sub">Ana arayüz Karbon-Titanyum kalır; yalnızca üst şerit hava ve özel günlere göre değişir</p>
+                </div>
+                <span class="badge badge-ok" id="settings-theme-badge">Otomatik</span>
+              </header>
+              <div class="st-group-body st-group-body-flush-bottom">
+                <div id="theme-active-summary" class="st-status-note">Atmosfer motoru yükleniyor...</div>
+                <p id="theme-upcoming-info" class="st-upcoming-line"></p>
+                <div class="st-theme-modes">
+                  <button type="button" id="btn-theme-auto" class="btn btn-primary btn-sm" onclick="setAppThemeOverride('auto')">Otomatik</button>
+                  <button type="button" id="btn-theme-classic" class="btn btn-sm" onclick="setAppThemeOverride('classic')">Sade başlık</button>
+                  <button type="button" id="btn-theme-calm" class="btn btn-sm" onclick="toggleCalmThemeMode()">Efektler: Açık</button>
+                </div>
+              </div>
+              <details class="st-disclosure" id="st-theme-preview-acc">
+                <summary class="st-disclosure-sum">
+                  <div class="st-disclosure-copy">
+                    <span class="st-disclosure-title">Atmosfer önizlemesi</span>
+                    <span class="st-disclosure-meta mono">17 sahne</span>
+                  </div>
+                  <svg class="st-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </summary>
+                <div class="st-disclosure-body">
+                  <div class="st-preview-label">Türkiye özel günleri</div>
+                  <div id="theme-preview-holidays" class="theme-chip-grid st-preview-grid"></div>
+                  <div class="st-preview-label st-preview-label-mt">Hava durumu efektleri</div>
+                  <div id="theme-preview-weather" class="theme-chip-grid"></div>
+                </div>
+              </details>
+            </section>
           </div>
 
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <div class="card-title">Otomasyon &amp; Sistem Günlüğü</div>
-                <div class="card-sub">Senkronizasyon ve rapor zamanlayıcı kayıtları</div>
+          <!-- PANEL 2: BAĞLANTILAR -->
+          <div id="st-panel-connections" class="st-sub-panel hidden">
+            <section class="st-group" id="garmin-integration-card">
+              <header class="st-group-head">
+                <div>
+                  <h3 class="st-group-title">Garmin Connect API</h3>
+                  <p class="st-group-sub">Uyku, nabız, antrenman ve hava senkronizasyonu için kişisel anahtar</p>
+                </div>
+                <span class="badge badge-warn mono" id="settings-garmin-status-badge">Kurulum Bekliyor</span>
+              </header>
+              <div class="st-group-body">
+                <div id="settings-garmin-hint" class="st-status-note">Bağlantı durumu kontrol ediliyor...</div>
+                <form id="garmin-integration-form" class="st-form-2col" onsubmit="saveGarminIntegration(event)">
+                  <div class="field">
+                    <label for="inp-garmin-base">API adresi</label>
+                    <input id="inp-garmin-base" type="url" required placeholder="https://personal.connectapi.garmin.com" />
+                  </div>
+                  <div class="field">
+                    <label for="inp-garmin-key">Garmin API anahtarı</label>
+                    <input id="inp-garmin-key" type="password" placeholder="Mevcut anahtarı korumak için boş bırakın" />
+                  </div>
+                  <div class="field st-col-span-2">
+                    <label for="inp-gemini-key">Kişisel Gemini AI anahtarı (opsiyonel)</label>
+                    <input id="inp-gemini-key" type="password" placeholder="Boş bırakılırsa uygulamanın ortak yapay zeka koçu kullanılır" />
+                  </div>
+                  <div class="st-col-span-2 st-form-actions">
+                    <button type="submit" id="btn-save-garmin" class="btn btn-primary">Test et ve kaydet</button>
+                  </div>
+                </form>
               </div>
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
-              <button class="btn btn-sm" onclick="triggerEngine('gunlukGarminAnalizi', true)">Sabah Raporu &amp; Sync</button>
-              <button class="btn btn-sm" onclick="triggerEngine('yeniAntrenmanKontrol', true)">Yeni Antrenman Kontrol</button>
-              <button class="btn btn-sm" onclick="triggerEngine('haftalikStratejiBulteni')">Haftalık Rapor</button>
-              <button class="btn btn-sm" onclick="triggerEngine('aylikCeoRaporu', true)">Aylık CEO Raporu</button>
-              <button class="btn btn-sm" onclick="triggerEngine('havaVeKonumGuncelle')">Hava Yenile</button>
-            </div>
-            <div class="table-wrap" style="max-height:310px; overflow-y:auto;" id="sync-logs-table"></div>
-          </div>
-        </div>
+            </section>
 
-        <div class="card mt-18" id="ai-insights-settings-card">
-          <div class="card-header">
-            <div>
-              <div class="card-title">Günlük Özet &amp; Bildirim Ayarları</div>
-              <div class="card-sub">Yapay zeka özet üretimi ve günlük bildirim zamanlaması kullanıcı tercihine göre anında yönetilir</div>
-            </div>
-            <span class="badge badge-ok">Bildirimler</span>
-          </div>
-          <div class="toggle-list">
-            <div class="toggle-row">
-              <div>
-                <div style="font-weight:700; font-size:13.5px;">Günlük Analizler</div>
-                <div class="card-sub">Son 14 günlük trend, uyku, kalp dengesi ve yük ilişkisine göre günde bir kez özet üretir</div>
+            <section class="st-group" id="scale-settings-card">
+              <header class="st-group-head">
+                <div>
+                  <h3 class="st-group-title">Honor Scale 2 aktarımı</h3>
+                  <p class="st-group-sub">Vücut ölçümlerini Garmin Connect hesabına otomatik aktarır</p>
+                </div>
+                <span class="badge badge-info" id="scale-settings-badge">Hazır</span>
+              </header>
+              <div class="toggle-list st-toggle-list">
+                <div class="toggle-row">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Garmin Connect'e otomatik aktar</div>
+                    <div class="st-toggle-sub">Yeni tartı ölçümleri arka planda aktarım kuyruğuna alınır</div>
+                  </div>
+                  <label class="toggle-switch" aria-label="Garmin Connect Otomatik Aktar">
+                    <input type="checkbox" id="toggle-scale-auto-sync" checked onchange="saveScaleSettings()" />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
               </div>
-              <label class="toggle-switch" aria-label="Günlük Analizler">
-                <input type="checkbox" id="toggle-ai-insights" checked onchange="saveAiInsightPreferences()" />
-                <span class="toggle-slider"></span>
-              </label>
-            </div>
-            <div class="toggle-row">
-              <div>
-                <div style="font-weight:700; font-size:13.5px;">Günlük Bildirimler</div>
-                <div class="card-sub">Kapatıldığında veritabanı güncellenir ve cihazda zamanlanmış bildirimler anında iptal edilir</div>
+              <div class="st-group-body">
+                <div id="scale-sync-status-box" class="st-status-note">Aktarım durumu yükleniyor...</div>
+                <div class="st-form-actions">
+                  <button type="button" class="btn btn-sm" id="btn-retry-scale-sync" onclick="retryPendingScaleSync()">Bekleyen aktarımları kontrol et</button>
+                </div>
               </div>
-              <label class="toggle-switch" aria-label="Günlük Bildirimler">
-                <input type="checkbox" id="toggle-daily-notif" checked onchange="saveAiInsightPreferences()" />
-                <span class="toggle-slider"></span>
-              </label>
-            </div>
-            <div class="toggle-row" id="ai-notif-time-row">
-              <div>
-                <div style="font-weight:700; font-size:13.5px;">Günlük Bildirim Saati</div>
-                <div class="card-sub">Belirlenen saatte günün özeti bildirim olarak düşer (tıklayınca ilgili kart açılır)</div>
-              </div>
-              <input type="time" id="inp-notif-time" class="time-input-compact mono" value="09:00" onchange="saveAiInsightPreferences()" />
-            </div>
+            </section>
           </div>
-          <div id="ai-notif-cap-hint" class="auth-hint-box" style="margin-top:12px;">Bildirim zamanlayıcısı kontrol ediliyor...</div>
-          <div style="margin-top:10px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm" id="btn-test-ai-push" onclick="sendTestAiNotification()">Test Bildirimi Gönder</button>
-          </div>
-        </div>
 
-        <div class="card mt-18" id="scale-settings-card">
-          <div class="card-header">
-            <div>
-              <div class="card-title">Tartı &amp; Garmin Senkronizasyonu</div>
-              <div class="card-sub">Ölçümler sunucuda otomatik senkron kuyruğuna alınır; arayüzde Garmin şifresi saklanmaz</div>
-            </div>
-            <span class="badge badge-info" id="scale-settings-badge">Hazır</span>
-          </div>
-          <div class="toggle-list">
-            <div class="toggle-row">
-              <div>
-                <div style="font-weight:700; font-size:13.5px;">Garmin Connect'e Otomatik Aktar</div>
-                <div class="card-sub">Açıkken senkron servisi bekleyen Honor Scale 2 ölçümlerini otomatik olarak Garmin Connect'e aktarır</div>
+          <!-- PANEL 3: BİLDİRİMLER -->
+          <div id="st-panel-notifications" class="st-sub-panel hidden">
+            <section class="st-group" id="ai-insights-settings-card">
+              <header class="st-group-head">
+                <div>
+                  <h3 class="st-group-title">Günlük analiz ve bildirim</h3>
+                  <p class="st-group-sub">Yapay zeka özeti ve sabah bildirimi tercihleri</p>
+                </div>
+                <span class="badge badge-ok">Bildirimler</span>
+              </header>
+              <div class="toggle-list st-toggle-list">
+                <div class="toggle-row">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Günlük analizler</div>
+                    <div class="st-toggle-sub">Son 14 günlük trende göre günde bir kez özet üretir</div>
+                  </div>
+                  <label class="toggle-switch" aria-label="Günlük Analizler">
+                    <input type="checkbox" id="toggle-ai-insights" checked onchange="saveAiInsightPreferences()" />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <div class="toggle-row">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Günlük bildirimler</div>
+                    <div class="st-toggle-sub">Kapatıldığında zamanlanmış cihaz bildirimleri iptal edilir</div>
+                  </div>
+                  <label class="toggle-switch" aria-label="Günlük Bildirimler">
+                    <input type="checkbox" id="toggle-daily-notif" checked onchange="saveAiInsightPreferences()" />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <div class="toggle-row" id="ai-notif-time-row">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Bildirim saati</div>
+                    <div class="st-toggle-sub">Günlük özet bildiriminin iletileceği saat</div>
+                  </div>
+                  <input type="time" id="inp-notif-time" class="time-input-compact mono" value="09:00" onchange="saveAiInsightPreferences()" />
+                </div>
               </div>
-              <label class="toggle-switch" aria-label="Garmin Connect Otomatik Aktar">
-                <input type="checkbox" id="toggle-scale-auto-sync" checked onchange="saveScaleSettings()" />
-                <span class="toggle-slider"></span>
-              </label>
-            </div>
-            <div class="toggle-row">
-              <div>
-                <div style="font-weight:700; font-size:13.5px;">Tartılma Hatırlatıcısı</div>
-                <div class="card-sub">Son seçilen gün aralığında ölçüm yapılmışsa o gün bildirim gönderilmez</div>
+              <div class="st-group-body">
+                <div id="ai-notif-cap-hint" class="st-status-note">Bildirim zamanlayıcısı kontrol ediliyor...</div>
+                <div class="st-form-actions">
+                  <button type="button" class="btn btn-sm" id="btn-test-ai-push" onclick="sendTestAiNotification()">Test bildirimi gönder</button>
+                </div>
               </div>
-              <label class="toggle-switch" aria-label="Tartılma Hatırlatıcısı">
-                <input type="checkbox" id="toggle-weigh-reminder" checked onchange="saveScaleSettings()" />
-                <span class="toggle-slider"></span>
-              </label>
-            </div>
-            <div class="toggle-row" id="scale-reminder-options">
-              <div>
-                <div style="font-weight:700; font-size:13.5px;">Hatırlatma Periyodu &amp; Saati</div>
-                <div class="card-sub">Kaç günde bir ve hangi saatte hatırlatma almak istediğinizi seçin</div>
-              </div>
-              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <select id="inp-weigh-interval" class="time-input-compact" onchange="saveScaleSettings()" aria-label="Tartılma Periyodu">
-                  <option value="2">Her 2 günde bir</option>
-                  <option value="3" selected>Her 3 günde bir</option>
-                  <option value="5">Her 5 günde bir</option>
-                  <option value="7">Her 7 günde bir</option>
-                </select>
-                <input type="time" id="inp-weigh-time" class="time-input-compact mono" value="08:00" onchange="saveScaleSettings()" aria-label="Tartılma Saati" />
-              </div>
-            </div>
-          </div>
-          <div id="scale-reminder-hint" class="auth-hint-box" style="margin-top:12px;">Hatırlatıcı zamanlayıcısı kontrol ediliyor...</div>
-          <div id="scale-sync-status-box" class="auth-hint-box" style="margin-top:10px;">Aktarım durumu yükleniyor...</div>
-          <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:12px;">
-            <button type="button" class="btn btn-sm" id="btn-retry-scale-sync" onclick="retryPendingScaleSync()">Bekleyen Aktarımları Kontrol Et</button>
-          </div>
-        </div>
+            </section>
 
-        <div class="card mt-18" id="theme-settings-card">
-          <div class="card-header">
-            <div>
-              <div class="card-title">Üst Başlık Atmosfer Motoru</div>
-              <div class="card-sub">Ana tema Karbon-Titanyum olarak sabit kalır; yalnızca üst başlık bandı canlı hava durumuna ve özel günlere göre atmosferik efektlerle güncellenir</div>
-            </div>
-            <span class="badge badge-ok" id="settings-theme-badge">Otomatik</span>
+            <section class="st-group" id="scale-reminder-card">
+              <header class="st-group-head">
+                <div>
+                  <h3 class="st-group-title">Tartılma hatırlatıcısı</h3>
+                  <p class="st-group-sub">Seçilen aralıkta ölçüm yapıldıysa o gün bildirim gönderilmez</p>
+                </div>
+              </header>
+              <div class="toggle-list st-toggle-list">
+                <div class="toggle-row">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Hatırlatıcıyı aç</div>
+                    <div class="st-toggle-sub">Düzenli tartım takibi için yerel cihaz bildirimi kurar</div>
+                  </div>
+                  <label class="toggle-switch" aria-label="Tartılma Hatırlatıcısı">
+                    <input type="checkbox" id="toggle-weigh-reminder" checked onchange="saveScaleSettings()" />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <div class="toggle-row" id="scale-reminder-options">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Periyot ve saat</div>
+                    <div class="st-toggle-sub">Hatırlatma aralığı ve bildirim saati</div>
+                  </div>
+                  <div class="st-inline-controls">
+                    <select id="inp-weigh-interval" class="time-input-compact" onchange="saveScaleSettings()" aria-label="Tartılma Periyodu">
+                      <option value="2">Her 2 günde bir</option>
+                      <option value="3" selected>Her 3 günde bir</option>
+                      <option value="5">Her 5 günde bir</option>
+                      <option value="7">Her 7 günde bir</option>
+                    </select>
+                    <input type="time" id="inp-weigh-time" class="time-input-compact mono" value="08:00" onchange="saveScaleSettings()" aria-label="Tartılma Saati" />
+                  </div>
+                </div>
+              </div>
+              <div class="st-group-body">
+                <div id="scale-reminder-hint" class="st-status-note">Hatırlatıcı zamanlayıcısı kontrol ediliyor...</div>
+              </div>
+            </section>
           </div>
-          <div id="theme-active-summary" class="auth-hint-box" style="margin-bottom:10px;">Atmosfer motoru yükleniyor...</div>
-          <div id="theme-upcoming-info" class="card-sub" style="margin-bottom:12px;"></div>
-          <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
-            <button type="button" id="btn-theme-auto" class="btn btn-primary btn-sm" onclick="setAppThemeOverride('auto')">Otomatik (Canlı Hava + Özel Gün)</button>
-            <button type="button" id="btn-theme-classic" class="btn btn-sm" onclick="setAppThemeOverride('classic')">Sade Başlık</button>
-            <button type="button" id="btn-theme-calm" class="btn btn-sm" onclick="toggleCalmThemeMode()">Efektler: Açık</button>
-          </div>
-          <div class="card-sub" style="margin-bottom:6px; font-weight:700;">Türkiye Özel Günleri</div>
-          <div id="theme-preview-holidays" class="theme-chip-grid" style="margin-bottom:14px;"></div>
-          <div class="card-sub" style="margin-bottom:6px; font-weight:700;">Hava Durumu Efektleri</div>
-          <div id="theme-preview-weather" class="theme-chip-grid"></div>
-        </div>
 
-        <div class="card mt-18" id="garmin-integration-card">
-          <div class="card-header">
-            <div>
-              <div class="card-title">Kişisel Garmin API Bağlantısı</div>
-              <div class="card-sub">Her kullanıcı kendi Garmin API anahtarını bağlayarak verilerini ve otomatik bildirimlerini bağımsız yönetir</div>
-            </div>
-            <span class="badge badge-warn mono" id="settings-garmin-status-badge">Kurulum Bekliyor</span>
-          </div>
-          <div id="settings-garmin-hint" class="auth-hint-box" style="margin-bottom:12px;">Bağlantı durumu kontrol ediliyor...</div>
-          <form id="garmin-integration-form" class="form-grid" onsubmit="saveGarminIntegration(event)">
-            <div class="field"><label for="inp-garmin-base">Garmin API Adresi (Base URL)</label><input id="inp-garmin-base" type="url" required placeholder="https://personal.connectapi.garmin.com" /></div>
-            <div class="field"><label for="inp-garmin-key">Garmin API Anahtarı</label><input id="inp-garmin-key" type="password" placeholder="GCDC_... (mevcut anahtarı korumak için boş bırakın)" /></div>
-            <div class="field" style="grid-column:1 / -1;"><label for="inp-gemini-key">Kişisel Gemini AI Anahtarı (Opsiyonel)</label><input id="inp-gemini-key" type="password" placeholder="Boş bırakılırsa uygulamanın ortak yapay zeka koçu kullanılır" /></div>
-            <div style="grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:10px; margin-top:4px;">
-              <button type="submit" id="btn-save-garmin" class="btn btn-primary">Bağlantıyı Test Et ve Kaydet</button>
-            </div>
-          </form>
-        </div>
+          <!-- PANEL 4: HESAP -->
+          <div id="st-panel-account" class="st-sub-panel hidden">
+            <section class="st-group">
+              <header class="st-group-head">
+                <div>
+                  <h3 class="st-group-title">Hesap ve şifre</h3>
+                  <p class="st-group-sub">Görünen ad, parola güvenliği ve oturum yönetimi</p>
+                </div>
+                <span class="badge badge-info mono" id="settings-auth-badge">Aktif Oturum</span>
+              </header>
+              <div class="st-group-body">
+                <form id="auth-settings-form" class="st-form-2col" onsubmit="saveAppCredentials(event)">
+                  <div class="field">
+                    <label for="inp-auth-username">Görünen ad</label>
+                    <input id="inp-auth-username" type="text" required minlength="2" autocomplete="name" placeholder="Adınız" />
+                  </div>
+                  <div class="field">
+                    <label for="inp-auth-current-pass">Mevcut şifre</label>
+                    <input id="inp-auth-current-pass" type="password" autocomplete="current-password" placeholder="Şifre değiştirmek için girin" />
+                  </div>
+                  <div class="field">
+                    <label for="inp-auth-new-pass">Yeni şifre</label>
+                    <input id="inp-auth-new-pass" type="password" minlength="6" autocomplete="new-password" placeholder="En az 6 karakter" />
+                  </div>
+                  <div class="field">
+                    <label for="inp-auth-confirm-pass">Yeni şifre (tekrar)</label>
+                    <input id="inp-auth-confirm-pass" type="password" minlength="6" autocomplete="new-password" placeholder="Yeni şifreyi tekrar girin" />
+                  </div>
+                  <div class="st-col-span-2 st-account-actions">
+                    <button type="submit" class="btn btn-primary">Bilgileri güncelle</button>
+                    <button type="button" class="btn st-logout-btn" onclick="logoutApp()">Oturumu kapat</button>
+                  </div>
+                </form>
+              </div>
+            </section>
 
-        <div class="card mt-18">
-          <div class="card-header">
-            <div>
-              <div class="card-title">Hesap &amp; Şifre Ayarları</div>
-              <div class="card-sub">Çoklu kullanıcı oturum yönetimi ve güvenli şifre güncelleme</div>
-            </div>
-            <span class="badge badge-info mono" id="settings-auth-badge">Aktif Oturum</span>
+            <section class="st-group">
+              <header class="st-group-head">
+                <div>
+                  <h3 class="st-group-title">Veri ve gizlilik</h3>
+                  <p class="st-group-sub">API anahtarları dahil edilmeden sağlık verilerinizi indirin</p>
+                </div>
+              </header>
+              <div class="st-export-row">
+                <div class="st-toggle-copy">
+                  <div class="st-toggle-title">Kişisel verileri dışa aktar</div>
+                  <div class="st-toggle-sub">Günlük biyometri tablosu (CSV) veya tam sağlık yedeği (JSON)</div>
+                </div>
+                <div class="st-export-actions">
+                  <button type="button" class="btn btn-sm" id="btn-export-csv" onclick="exportUserHealthData('csv')">CSV</button>
+                  <button type="button" class="btn btn-sm" id="btn-export-json" onclick="exportUserHealthData('json')">JSON</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="st-group">
+              <details class="st-disclosure st-disclosure-group" id="st-system-acc">
+                <summary class="st-disclosure-sum">
+                  <div class="st-disclosure-copy">
+                    <span class="st-disclosure-title">Senkronizasyon ve sistem günlüğü</span>
+                    <span class="st-disclosure-meta mono" id="st-logs-count">-- kayıt</span>
+                  </div>
+                  <svg class="st-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </summary>
+                <div class="st-disclosure-body">
+                  <div class="st-sys-subhead">Manuel görevler</div>
+                  <div class="st-sys-actions">
+                    <button type="button" class="btn btn-sm" onclick="triggerEngine('gunlukGarminAnalizi', true)">Sabah analizi</button>
+                    <button type="button" class="btn btn-sm" onclick="triggerEngine('yeniAntrenmanKontrol', true)">Antrenman kontrolü</button>
+                    <button type="button" class="btn btn-sm" onclick="triggerEngine('haftalikStratejiBulteni')">Haftalık bülten</button>
+                    <button type="button" class="btn btn-sm" onclick="triggerEngine('aylikCeoRaporu', true)">Aylık rapor</button>
+                    <button type="button" class="btn btn-sm" onclick="triggerEngine('havaVeKonumGuncelle')">Hava yenile</button>
+                  </div>
+                  <div class="table-wrap st-logs-wrap" id="sync-logs-table"></div>
+                </div>
+              </details>
+            </section>
           </div>
-          <form id="auth-settings-form" class="form-grid" onsubmit="saveAppCredentials(event)">
-            <div class="field"><label for="inp-auth-username">Görünen Ad</label><input id="inp-auth-username" type="text" required minlength="2" autocomplete="name" placeholder="Adınız" /></div>
-            <div class="field"><label for="inp-auth-current-pass">Mevcut Şifre</label><input id="inp-auth-current-pass" type="password" autocomplete="current-password" placeholder="Şifre değiştirmek için mevcut şifreniz" /></div>
-            <div class="field"><label for="inp-auth-new-pass">Yeni Şifre (En az 6 karakter)</label><input id="inp-auth-new-pass" type="password" minlength="6" autocomplete="new-password" placeholder="En az 6 karakter" /></div>
-            <div class="field"><label for="inp-auth-confirm-pass">Yeni Şifre (Tekrar)</label><input id="inp-auth-confirm-pass" type="password" minlength="6" autocomplete="new-password" placeholder="Yeni şifreyi tekrar girin" /></div>
-            <div style="grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:10px; margin-top:6px;">
-              <button type="submit" class="btn btn-primary">Bilgileri ve Şifreyi Güncelle</button>
-              <button type="button" class="btn" onclick="logoutApp()">Oturumu Kapat</button>
-            </div>
-          </form>
         </div>
       </section>
 

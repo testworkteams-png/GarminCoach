@@ -1056,6 +1056,8 @@
         .filter(Boolean)
         .sort()
         .reverse()[0];
+      statusBox.dataset.state =
+        errorRecs.length > 0 ? "error" : pendingRecs.length > 0 ? "warn" : syncedRecs.length > 0 ? "ok" : "idle";
       const parts = [
         `<strong>Garmin'de:</strong> ${syncedRecs.length}`,
         `<strong>Bekleyen:</strong> ${pendingRecs.length}`,
@@ -1072,8 +1074,8 @@
     if (retryBtn) {
       retryBtn.textContent =
         errorRecs.length > 0
-          ? `↻ Hatalı Kayıtları Tekrar Kuyruğa Al (${errorRecs.length})`
-          : "↻ Bekleyen Aktarımları Kontrol Et";
+          ? `Hatalı kayıtları tekrar dene (${errorRecs.length})`
+          : "Bekleyen aktarımları kontrol et";
     }
   }
 
