@@ -2,9 +2,26 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Sürüm adı (boş bırakılırsa 1.0.<run_number> kullanılır)'
+        required: false
+        type: string
+      release_notes:
+        description: 'GitHub Release açıklaması (opsiyonel)'
+        required: false
+        type: string
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/build-android-apk.yml'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'icon.svg'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -12,6 +29,28 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Determine release version
+        env:
+          RAW_VER: ${{ github.event.inputs.version_name }}
+        run: |
+          VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          CLEAN_VER="${RAW_VER#v}"
+          CLEAN_VER="$(printf '%s' "$CLEAN_VER" | tr -d '[:space:]')"
+          if [ -n "$CLEAN_VER" ]; then
+            VERSION_NAME="$CLEAN_VER"
+          else
+            VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
+          fi
+          RELEASE_TAG="v${VERSION_NAME}"
+          APK_FILENAME="GarminCoach-Pro-${RELEASE_TAG}.apk"
+          {
+            echo "VERSION_CODE=${VERSION_CODE}"
+            echo "VERSION_NAME=${VERSION_NAME}"
+            echo "RELEASE_TAG=${RELEASE_TAG}"
+            echo "APK_FILENAME=${APK_FILENAME}"
+          } >> "$GITHUB_ENV"
+          echo "Resolved release: tag=${RELEASE_TAG}, versionCode=${VERSION_CODE}, versionName=${VERSION_NAME}, asset=${APK_FILENAME}"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -160,6 +199,63 @@ jobs:
           if "com.google.gms.google-services" not in ag_txt:
               ag_txt += "\nif (file('google-services.json').exists()) {\n    apply plugin: 'com.google.gms.google-services'\n}\n"
           app_gradle.write_text(ag_txt, encoding="utf-8")
+          PY
+
+      - name: Configure release signing and versioning
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_B64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::Missing one or more Android release signing secrets (ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD)."
+            exit 1
+          fi
+
+          printf '%s' "$ANDROID_KEYSTORE_B64" | tr -d '\n\r ' | base64 -d > android/app/release-keystore.p12
+          chmod 600 android/app/release-keystore.p12
+
+          keytool -list -keystore android/app/release-keystore.p12 -storetype PKCS12 -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS"
+
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          version_code = os.environ["VERSION_CODE"]
+          version_name = os.environ["VERSION_NAME"]
+
+          app_gradle = Path("android/app/build.gradle")
+          txt = app_gradle.read_text(encoding="utf-8")
+
+          txt, vc_count = re.subn(r'versionCode\s+\d+', f'versionCode {version_code}', txt, count=1)
+          assert vc_count == 1, "versionCode not found in android/app/build.gradle"
+
+          txt, vn_count = re.subn(r'versionName\s+"[^"]*"', f'versionName "{version_name}"', txt, count=1)
+          assert vn_count == 1, "versionName not found in android/app/build.gradle"
+
+          signing_block = """    signingConfigs {
+                  release {
+                      storeFile file('release-keystore.p12')
+                      storeType 'PKCS12'
+                      storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                      keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                      keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+                  }
+              }"""
+
+          assert "signingConfigs" not in txt, "signingConfigs already present unexpectedly"
+          assert "android {" in txt, "android { block not found"
+          txt = txt.replace("android {", "android {\n" + signing_block, 1)
+
+          bt_match = re.search(r'(buildTypes\s*\{\s*release\s*\{)', txt)
+          assert bt_match, "buildTypes { release { block not found"
+          txt = txt[:bt_match.end()] + "\n            signingConfig signingConfigs.release" + txt[bt_match.end():]
+
+          assert "signingConfigs.release" in txt, "signingConfig signingConfigs.release missing after patch"
+          app_gradle.write_text(txt, encoding="utf-8")
+          print(f"Patched android/app/build.gradle -> versionCode={version_code}, versionName={version_name}")
           PY
 
       - name: Update AndroidManifest.xml with permissions, share intents, FCM and receivers
@@ -2084,20 +2180,65 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
-      - name: Build Debug APK
+      - name: Build Signed Release APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
+
+      - name: Verify APK signature
+        run: |
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "::error::Release APK not found at $APK_PATH"
+            exit 1
+          fi
+          APKSIGNER="$(ls -1d ${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found in Android SDK build-tools"
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs "$APK_PATH"
+          rm -f android/app/release-keystore.p12
 
       - name: Copy APK artifact
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk GarminCoach-Pro.apk
-          ls -lh GarminCoach-Pro.apk
+          cp android/app/build/outputs/apk/release/app-release.apk "$APK_FILENAME"
+          cp android/app/build/outputs/apk/release/app-release.apk GarminCoach-Pro.apk
+          ls -lh "$APK_FILENAME" GarminCoach-Pro.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: GarminCoach-Pro-APK
-          path: GarminCoach-Pro.apk
+          path: ${{ env.APK_FILENAME }}
           retention-days: 14
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CUSTOM_NOTES: ${{ github.event.inputs.release_notes }}
+        run: |
+          if [ -n "$CUSTOM_NOTES" ]; then
+            NOTES="$CUSTOM_NOTES"
+          else
+            COMMIT_MSG="$(git log -1 --pretty=%s)"
+            NOTES="Sabit Release Keystore ile imzalı GarminCoach Pro ${RELEASE_TAG} (versionCode: ${VERSION_CODE}).
+
+          Son değişiklik: ${COMMIT_MSG}
+
+          Obtainium ile takip ediyorsanız tek dokunuşla güncelleyebilirsiniz."
+          fi
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$APK_FILENAME" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$APK_FILENAME" \
+              --title "GarminCoach Pro $RELEASE_TAG" \
+              --notes "$NOTES" \
+              --latest
+          fi

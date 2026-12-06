@@ -6,3 +6,7 @@ supabase/.env
 .DS_Store
 node_modules/
 .agents/
+*.jks
+*.keystore
+*.p12
+*.pfx
