@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v103` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v105` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,8 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v103"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v105"`, `vendor/` dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `vendor/` & `vercel.json` | Yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css` (SHA-384 SRI) + `Content-Security-Policy` & güvenlik HTTP başlıkları |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -48,27 +49,28 @@
 ## 3. Supabase Veritabanı, Edge Functions & Zamanlayıcılar
 
 ### Kullanılan Başlıca Tablolar
-- **Profil & Entegrasyon:** `athlete_settings`, `user_integrations`, `user_push_tokens`, `user_settings`
-- **Garmin Biyometri & Raporlar:** `daily_biometrics`, `activities`, `weekly_strategies`, `monthly_reports`, `ai_insights`, `notifications`, `sync_logs`
+- **Profil & Entegrasyon:** `athlete_settings`, `user_integrations` (`garmin_api_key_enc` / `gemini_api_key_enc` PGP AES-256 şifreli), `user_push_tokens`, `user_settings`
+- **Garmin Biyometri & Raporlar:** `daily_biometrics`, `activities`, `weekly_strategies`, `monthly_reports`, `ai_insights`, `notifications`, `sync_logs`, `ai_rate_limits`
 - **Vücut, İlaç & Tahlil:** `body_composition`, `medications`, `medication_logs`, `hydration_logs`, `lab_reports`, `lab_results`, `lab_ai_overview`
 
 ### Aktif Edge Functions (`verify_jwt: false`, `import_map: deno.json`)
 | Fonksiyon | Güncel Sürüm | Görev & Optimizasyon Notları |
 | :--- | :---: | :--- |
-| `garmin-coach-engine` | `v34` | Garmin Connect senkronu (Training Readiness + `trainingstatus/aggregated` `recovery_time_min` çekimi, HTTP 401 token yenileme+tekrar deneme, `user_integrations` üzerinde 22 saatlik kalıcı DB Bearer token önbelleği + JWT `exp` ayrıştırma, `HTTP 5xx/429` 4x backoff retry + Cloudflare `ct`/`cf-ray` teşhisi, `onlyActivities` için 15 dk token 500 soğuma koruması, `saveGarminIntegration` 500 durumunda yeni `GCDC_` anahtarını kaybetmeden saklama, koruyucu `telemetry_extra` birleştirme, SSRF domain doğrulama), uyanma/uyku-kesinleşme kontrolü (`evaluateWakeSleepCompletion`: saatsiz günlerde rapor/bildirim üretmez) + `athlete_settings.last_morning_notif_date` üzerinde atomik sabah bildirimi kilidi, `x-cron-secret` doğrulaması, atomik antrenman bildirimi kilidi, Garmin uyumlu tek-karakterli aktivite emojili & 3-bölümlü çok satırlı antrenman raporu + `color: "#00E5FF"`, `notification_id` UUID ve watch-first `WORKOUT_REPORT_ACTIONS` (`+250 ml Su`, `+500 ml Su`, `Okundu`) içeren data-only FCM (`workouts_reports` kanalı + `full_body`/`summary_text`), dinamik CORS (`getCorsHeaders`), `yeniAntrenmanKontrol` için `onlyActivities: true`, 30 saatlik hava/AQI slotları (`hourly_slots`) + şehir önbellek kontrolü, günlük/haftalık/aylık rapor & koç soru-cevap (`askCoach`). |
-| `ai-insights-engine` | `v10` | Günlük Active Intelligence kartı (`toIstanbulDateStr`, dinamik CORS + `x-notif-action-token`, `x-cron-secret`, sızdırmaz `cronDispatch`/`health`, `notification_id` UUID ile data-only FCM `AI_INSIGHT` + çift isim koruma + kısa `summary_text` + `sendTestPush` test koruması, Android saat/arka plan butonları için HMAC-SHA256 `nativeQuickAction` (`ai_feedback`, `med_taken`, `add_water`, `mark_read` + otomatik okundu işaretleme), FCM geçersiz token devre dışı bırakma, `ai_insights` + `activity_id` önbellek dönüşü). |
-| `parse-scale-screenshot` | `v6` | Honor/Huawei tartı görseli OCR (`x-goog-api-key` + `thinkingBudget: 0` + `+03:00` zaman damgası düzeltmesi + HTTP `415`/boyut koruması) & `analyzeBodyComposition` (`notifications` önbellek kontrolü). |
-| `parse-lab-report` | `v8` | E-Nabız/hastane kan tahlili PDF OCR (`num()` operatör temizliği, `ref_high` birleştirme, `lab_results` `reportIds` filtresi), eczane ilaç etiketi OCR ve birleşik laboratuvar özeti. |
+| `garmin-coach-engine` | `v36` | Garmin Connect senkronu (Vault `x-cron-secret` fail-closed cron doğrulaması, PGP-şifreli `get_user_integration_secrets`/`set_user_integration_keys` RPC entegrasyonu, günlük AI kota limitleri `consume_ai_quota` / HTTP `429`, sıkı `ALLOWED_GARMIN_HOSTS` SSRF koruması, 401 refresh kilidi, paralel hava/AQI, 50 dk FCM önbelleği, GMT/yerel uyku uyanma düzeltmesi, atomik `HEALTH_ALERT` kilidi). |
+| `ai-insights-engine` | `v12` | Günlük Active Intelligence kartı (Vault `x-cron-secret` fail-closed doğrulaması, `v2` iptal edilebilir Vault HMAC bildirim tokenları + `revokeNotifActionTokens`, `cronDispatch` bildirim penceresi ön filtrelemesi, zorlamalı özetlerde günlük AI kota kontrolü, `get_user_integration_secrets`, hafif profil sorgusu). |
+| `parse-scale-screenshot` | `v9` | Honor/Huawei tartı görseli OCR (PGP-şifreli `get_user_integration_secrets`, `scale_analyze` 10/gün ve `scale_parse` 20/gün `consume_ai_quota` kota sınırı, `verifyBase64ImageMagic` dosya başlığı doğrulaması). |
+| `parse-lab-report` | `v11` | E-Nabız/hastane kan tahlili PDF OCR (PGP-şifreli `get_user_integration_secrets`, `lab_summary_force` 10/gün, `med_label_parse` 20/gün ve `lab_parse` 20/gün kota sınırı, `verifyBase64FileMagic` PDF/görsel doğrulaması). |
 
 ### Aktif `pg_cron` Zamanlayıcıları *(Dokunulmamalı)*
 | `jobid` | Adı | Takvim | Hedef Action |
 | :---: | :--- | :--- | :--- |
-| `1` | `garmin_morning_analysis` | `45 4 * * *` | `gunlukGarminAnalizi` |
-| `2` | `garmin_silent_sync` | `*/30 * * * *` | `dokumaniSessizGuncelle` |
-| `4` | `garmin_weekly_strategy` | `0 17 * * 0` | `haftalikStratejiBulteni` |
-| `5` | `garmin_monthly_ceo_report` | `0 18 1 * *` | `aylikCeoRaporu` |
-| `6` | `garmin_workout_check` | `*/2 * * * *` | `yeniAntrenmanKontrol` (`onlyActivities: true`) |
-| `7` | `ai_insights_daily_dispatch` | `*/15 * * * *` | `ai-insights-engine` → `cronDispatch` |
+| `1` | `garmin_morning_analysis` | `45 4 * * *` | `gunlukGarminAnalizi` (`x-cron-secret` Vault başlığı) |
+| `2` | `garmin_silent_sync` | `*/30 * * * *` | `dokumaniSessizGuncelle` (`x-cron-secret` Vault başlığı) |
+| `4` | `garmin_weekly_strategy` | `0 17 * * 0` | `haftalikStratejiBulteni` (`x-cron-secret` Vault başlığı) |
+| `5` | `garmin_monthly_ceo_report` | `0 18 1 * *` | `aylikCeoRaporu` (`x-cron-secret` Vault başlığı) |
+| `6` | `garmin_workout_check` | `*/2 * * * *` | `yeniAntrenmanKontrol` (`onlyActivities: true`, `x-cron-secret` Vault başlığı) |
+| `7` | `ai_insights_daily_dispatch` | `*/15 * * * *` | `ai-insights-engine` → `cronDispatch` (`x-cron-secret` Vault başlığı) |
+| `8` | `garmin_sync_logs_cleanup` | `0 3 * * 0` | Haftalık `sync_logs` (30g) + `ai_rate_limits` (14g) temizliği |
 
 ### Token & Maliyet Optimizasyon Kuralları
 - **Gemini modelleri:** Tüm Edge Function'larda aktif Gemini 3 Flash ailesi (`models/gemini-3.6-flash`, `models/gemini-3.5-flash`, `models/gemini-3.5-flash-lite`, `models/gemini-3.8-flash`) ve işleme özel `maxOutputTokens` sınırları (450–2400) kullanılır.
@@ -88,6 +90,15 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v105` (Vault Cron Sırrı, İptal Edilebilir Aksiyon Tokenları, PGP Anahtar Şifreleme, AI Kota Sınırı, Yerel Vendor + CSP & Ölü CSS Temizliği — Migrasyon `20261206000002`, `garmin-coach-engine v36`, `ai-insights-engine v12`, `parse-scale-screenshot v9`, `parse-lab-report v11`):**
+  - **Veritabanı & Güvenlik (`20261206000002_vault_cron_enc_ratelimit_and_cleanup.sql`):** `vault.secrets` (`cron_secret`, `notif_action_hmac_secret`, `integration_enc_key`) kuruldu; `pg_net` uzantısı `public` şemasından `extensions` şemasına taşındı; 6 aktif HTTP `pg_cron` görevine (`1, 2, 4, 5, 6, 7`) `x-cron-secret` Vault başlığı eklendi ve haftalık temizlik görevi (`jobid: 8`, `garmin_sync_logs_cleanup`, `0 3 * * 0` — `sync_logs` 30g + `ai_rate_limits` 14g) tanımlandı. `user_integrations` API anahtarları PGP AES-256 (`garmin_api_key_enc`, `gemini_api_key_enc`) sütunlarına taşınıp düz metin sütunları sıfırlandı (`set_user_integration_keys` / `get_user_integration_secrets` RPC'leri). `athlete_settings.notif_token_version` ve `public.ai_rate_limits` (`consume_ai_quota` RPC) eklendi.
+  - **Edge Functions & Token Yenileme (`v36`/`v12`/`v9`/`v11`, `scripts/refresh_garmin_token.py`):** 4 Edge Function dağıtıldı (`verify_jwt: false`, `import_map: deno.json`); tüm cron doğrulamaları fail-closed Vault kontrolüne geçirildi; `ai-insights-engine` `v2` iptal edilebilir Vault HMAC tokenlara ve `cronDispatch` pencere ön filtrelemesine geçildi; tüm AI çağrıları günlük kullanıcı kotalarıyla (`HTTP 429`) korundu. `scripts/refresh_garmin_token.py` şifreli `get_user_integration_secrets` RPC'sine bağlandı.
+  - **Ön Yüz, Yerel Vendor Kütüphaneleri & Performans (`vendor/`, `index.html`, `vercel.json`, `sw.js` `v105`, `app.js`, `ai-insights.js`, `styles.css`):** `@supabase/supabase-js@2.49.4`, `chart.js@4.4.4` ve `leaflet@1.9.4` (JS/CSS) `vendor/` altına indirilip SHA-384 SRI ile bağlandı; `index.html` ve `vercel.json` katı `Content-Security-Policy` + güvenlik başlıklarıyla güncellendi; `sw.js` `v105` `vendor/` varlıklarını önbelleğe alıp `cdn.jsdelivr.net`/`unpkg.com` hedeflerini kaldırdı. `logoutApp()` çıkışta `revokeNotifActionTokens` tetikler; `loadAllData()` açılışta son 14 günlük `daily_biometrics` yükleyip kalan 350 günü arka planda (`loadRemainingBiometrics`) getirir. `styles.css` içinden ölü `.theme-ambient-layer` parçacıkları/animasyonları, kullanılmayan 15 koyu tema bloğu ve gereksiz `v90` kilidi temizlendi (`-369` net satır, tüm `weather_sunny` kuralları korundu).
+- **`v104` (Kapsamlı Güvenlik Sıkılaştırması, Hata Düzeltmeleri & Performans Optimizasyonu — Migrasyon `20261206000001`, `garmin-coach-engine v35`, `ai-insights-engine v11`, `parse-scale-screenshot v8`, `parse-lab-report v10`):**
+  - **Veritabanı (`20261206000001_security_hardening_and_indexes.sql`):** `anon`/`authenticated` rolleri için gereksiz `TRUNCATE/REFERENCES/TRIGGER` ve `anon` tablo yetkileri kaldırıldı; `notifications` `UPDATE` izni yalnızca `read_at` sütununa kısıtlandı; `medications`, `medication_logs`, `lab_reports` ve `lab_results` RLS kuralları `TO authenticated` + üst kayıt sahipliği (`EXISTS`) denetimine alındı; `notifications_type_check` içine `'AI_INSIGHT'` eklendi ve 5 eksik bileşik/GIN indeks oluşturuldu.
+  - **Edge Functions & Python Betikleri (`scripts/sync_scale_to_garmin.py`, `scripts/refresh_garmin_token.py`):** 4 Edge Function yeniden dağıtıldı (`verify_jwt: false`, `import_map: deno.json`); zaman sabitli cron doğrulaması (`constantTimeEq`), sıkı `ALLOWED_GARMIN_HOSTS` SSRF koruması, 401 refresh kilidi, FCM OAuth2 token önbelleği, GMT/yerel uyku uyanma düzeltmesi, atomik `HEALTH_ALERT` kilidi ve görsel/PDF magic-byte + boyut limitleri eklendi; tartı senkron betiğine `TARGET_USER_ID` çok kullanıcılı güvenlik kilidi getirildi.
+  - **Ön Yüz Güvenliği & Çıkış Temizliği (`app.js`, `body-scale.js`, `health-meds.js`, `lab-reports.js`, `ai-insights.js`, `theme-engine.js`, `index.html`):** HTML/nitelik kaçışları (`'` dahil) ve olay delegasyonu (`data-*`) ile inline `onclick` enjeksiyon riskleri kapatıldı; özel `authStorageAdapter` ile "Beni hatırla" kapalıyken `sessionStorage` izolasyonu sağlandı; `logoutApp()` yerel oturumu, önbellekleri, grafikleri, haritayı ve hassas DOM/form verilerini tamamen temizler; CSV formül enjeksiyonu, `inp-garmin-base` URL doğrulaması, `VALID_TABS` kontrolü, Android geri tuşu (`#lab-detail-sheet`) ve `restoreLabOverlayHandlers()` düzeltildi.
+  - **Performans & `sw.js` `v104`:** Aktivite liste sorgularından `time_series` çıkarılıp detayda tembel yüklendi (`ensureActivityTimeSeries`); Leaflet kütüphanesi yalnızca açık hava rotasında dinamik yüklenir (`ensureLeafletLoaded`); inaktif sekme render'ı `state._dirtyTabs` ile ertelendi; `RibbonAtmoStage` `IntersectionObserver` + 30 FPS sınırı ve 2-pass yağmur çizimiyle optimize edildi; `Intl` biçimleyiciler önbelleklendi, arama girdileri debounce edildi, `styles.css` üzerinde gereksiz `backdrop-filter` kuralları kaldırılıp uzun listelere `content-visibility: auto` eklendi ve `sw.js` `v104` CDN Cache-First + SWR + Share TTL (`10 dk`) stratejisine yükseltildi.
 - **`v103` (Ayarlar Sekmesi `#tab-settings` Titanyum Kronometre Yeniden Mimarisi):**
   - Eski 7 kartlık yığın, mavi `.auth-hint-box` kutuları, iç içe yuvarlak toggle kutuları ve emojili durum metinleri kaldırılarak `max-width: 820px` tek sütunlu, yüksek okunabilirlikli Titanyum Kronometre & `weather_sunny` Mat Alüminyum ayar düzenine geçildi (`index.html`, `styles.css`, `app.js`, `body-scale.js`, `theme-engine.js`).
   - **Üst Kimlik & Durum Şeridi + 4'lü Segmentli Alt Sekme (`#settings-sub-nav`):** Çerçevesiz kullanıcı/saat/Garmin/konum özeti + `Şimdi eşitle` aksiyonu ve `Genel · Bağlantılar · Bildirimler · Hesap` alt sekmeleri (`switchSettingsSubTab`) eklendi.

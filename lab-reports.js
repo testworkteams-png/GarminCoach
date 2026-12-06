@@ -270,14 +270,14 @@
 
   function fmtDate(d) {
     if (!d) return "--";
-    const [y, m, day] = String(d).slice(0, 10).split("-");
-    return `${day}.${m}.${y}`;
+    const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}.${m[2]}.${m[1]}` : esc(String(d));
   }
 
   function fmtShortDate(d) {
     if (!d) return "--";
-    const [, m, day] = String(d).slice(0, 10).split("-");
-    return `${day}.${m}`;
+    const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}.${m[2]}` : esc(String(d));
   }
 
   function shortLab(name) {
@@ -513,7 +513,7 @@
     metaParts.push(fmtShortDate(pt.date));
     const refStr = refText(pt);
 
-    return `<button type="button" class="bm-row is-${fl}" onclick="openLabDetailSheet('${escJsAttr(item.name)}')">
+    return `<button type="button" class="bm-row is-${fl}" data-lab-action="open-detail" data-lab-test="${esc(item.name)}">
       <div class="bm-row-left">
         <div class="bm-row-title-line">
           <span class="bm-row-name">${esc(item.name)}</span>
@@ -523,7 +523,7 @@
       </div>
       <div class="bm-row-right">
         <div class="bm-row-val-line">
-          <strong class="bm-row-val mono">${pt.value}</strong>
+          <strong class="bm-row-val mono">${esc(pt.value)}</strong>
           ${pt.unit ? `<span class="bm-row-unit">${esc(pt.unit)}</span>` : ""}
         </div>
         <div class="bm-row-status-line">
@@ -613,14 +613,14 @@
       return;
     }
 
-    const allPill = `<button type="button" class="lab-rep-pill ${st.selectedReportId === "all" ? "active" : ""}" onclick="selectLabReport('all')">Tümü · ${st.reports.length}</button>`;
+    const allPill = `<button type="button" class="lab-rep-pill ${st.selectedReportId === "all" ? "active" : ""}" data-lab-action="select-report" data-report-id="all">Tümü · ${st.reports.length}</button>`;
     const repPills = st.reports
       .map((rp) => {
         const abn = rp.results.filter((r) => ["low", "high"].includes(flagOf(r))).length;
         const act = st.selectedReportId === rp.id ? "active" : "";
         const labTxt = shortLab(rp.lab_name);
         const dotHtml = abn ? `<span class="rep-dot is-warn" title="${abn} sınır dışı"></span>` : `<span class="rep-dot is-ok"></span>`;
-        return `<button type="button" class="lab-rep-pill ${act}" onclick="selectLabReport('${esc(rp.id)}')">${dotHtml}<span>${fmtShortDate(rp.report_date)}${labTxt ? " · " + esc(labTxt) : ""}</span></button>`;
+        return `<button type="button" class="lab-rep-pill ${act}" data-lab-action="select-report" data-report-id="${esc(rp.id)}">${dotHtml}<span>${fmtShortDate(rp.report_date)}${labTxt ? " · " + esc(labTxt) : ""}</span></button>`;
       })
       .join("");
     sw.innerHTML = allPill + repPills;
@@ -1015,13 +1015,14 @@
 
   // ---------- Draft modal ----------
   function rowHtml(r, i) {
+    const safeNum = (v) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) ? String(Number(v)) : "");
     return `<tr data-i="${i}">
       <td><input type="text" class="lab-in-name" value="${esc(r.name)}" /><input type="hidden" class="lab-in-raw" value="${esc(r.raw_name || r.name)}" /></td>
-      <td><input type="number" step="any" class="lab-in-value" value="${r.value ?? ""}" /></td>
+      <td><input type="number" step="any" class="lab-in-value" value="${safeNum(r.value)}" /></td>
       <td><input type="text" class="lab-in-unit" value="${esc(r.unit || "")}" /></td>
-      <td><input type="number" step="any" class="lab-in-lo" value="${r.ref_low ?? ""}" /></td>
-      <td><input type="number" step="any" class="lab-in-hi" value="${r.ref_high ?? ""}" /></td>
-      <td><button type="button" class="btn btn-sm" onclick="removeLabDraftRow(${i})">✕</button></td>
+      <td><input type="number" step="any" class="lab-in-lo" value="${safeNum(r.ref_low)}" /></td>
+      <td><input type="number" step="any" class="lab-in-hi" value="${safeNum(r.ref_high)}" /></td>
+      <td><button type="button" class="btn btn-sm" data-lab-action="remove-draft-row" data-draft-idx="${i}">✕</button></td>
     </tr>`;
   }
 
@@ -1179,7 +1180,10 @@
           c.width = w;
           c.height = h;
           c.getContext("2d").drawImage(img, 0, 0, w, h);
-          resolve(c.toDataURL("image/jpeg", 0.88).split(",")[1] || "");
+          const out = c.toDataURL("image/jpeg", 0.88).split(",")[1] || "";
+          c.width = 0;
+          c.height = 0;
+          resolve(out);
         };
         img.src = String(reader.result || "");
       };
@@ -1419,15 +1423,44 @@
   function bindShareResumeListeners() {
     if (window.__GC_LAB_SHARE_BOUND) return;
     window.__GC_LAB_SHARE_BOUND = true;
+    let lastResumeCheckAt = 0;
+    const checkWithGuard = () => {
+      const now = Date.now();
+      if (now - lastResumeCheckAt < 500) return;
+      lastResumeCheckAt = now;
+      checkNativeSharedPdf();
+    };
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") checkNativeSharedPdf();
+      if (document.visibilityState === "visible") checkWithGuard();
     });
-    window.addEventListener("focus", () => checkNativeSharedPdf());
+    window.addEventListener("focus", checkWithGuard);
     try {
       window.Capacitor?.Plugins?.App?.addListener?.("appStateChange", (state) => {
-        if (state?.isActive) checkNativeSharedPdf();
+        if (state?.isActive) checkWithGuard();
       });
     } catch (_) {}
+  }
+
+  function bindDelegatedLabListeners() {
+    if (st.delegatedBound) return;
+    st.delegatedBound = true;
+    ["lab-report-switcher", "lab-summary", "lab-systems-list", "lab-draft-body"].forEach((cid) => {
+      const container = document.getElementById(cid);
+      if (!container) return;
+      container.addEventListener("click", (ev) => {
+        const btn = ev.target?.closest?.("[data-lab-action]");
+        if (!btn) return;
+        const action = btn.getAttribute("data-lab-action");
+        if (action === "open-detail") {
+          openLabDetailSheet(btn.getAttribute("data-lab-test") || "");
+        } else if (action === "select-report") {
+          window.selectLabReport(btn.getAttribute("data-report-id") || "all");
+        } else if (action === "remove-draft-row") {
+          const idx = Number(btn.getAttribute("data-draft-idx"));
+          if (Number.isInteger(idx) && idx >= 0) removeRow(idx);
+        }
+      });
+    });
   }
 
   bindShareResumeListeners();
@@ -1445,6 +1478,7 @@
     st.auth = auth || null;
     st.sb = sb || null;
     bindInput();
+    bindDelegatedLabListeners();
     switchHealthSubTab(st.healthSubTab || "labs");
     if (!window.__GC_LAB_ESC_BOUND) {
       window.__GC_LAB_ESC_BOUND = true;
@@ -1479,9 +1513,24 @@
     st.tableQuery = "";
     st.tableFilter = "all";
     st.overviewAi = null;
+    st.aiRequestSeq += 1;
     st.aiLoading = false;
+    st.aiLoadingTarget = null;
     st.aiError = null;
     st.aiAttemptedKeys.clear();
+    st.pendingSharedFile = null;
+    st.pendingSharedLabel = null;
+    st.parsing = false;
+    if (st.parseAbort) {
+      try { st.parseAbort.abort(); } catch (_) {}
+      st.parseAbort = null;
+    }
+    if (st.filterTimer) {
+      clearTimeout(st.filterTimer);
+      st.filterTimer = null;
+    }
+    stopProgressTimer();
+    closeLabParseOverlay();
     closeLabDetailSheet();
     closeModal();
     renderAll();
@@ -1519,7 +1568,11 @@
     const inp = document.getElementById("lab-table-search");
     if (inp && inp.value !== st.tableQuery) inp.value = st.tableQuery;
     document.getElementById("btn-lab-search-clear")?.classList.toggle("hidden", !st.tableQuery.trim());
-    renderSystemsSection();
+    if (st.filterTimer) clearTimeout(st.filterTimer);
+    st.filterTimer = setTimeout(() => {
+      st.filterTimer = null;
+      renderSystemsSection();
+    }, 150);
   };
 
   window.setLabTableFilter = function (f) {

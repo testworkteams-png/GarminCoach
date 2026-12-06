@@ -512,6 +512,7 @@
       if (!this.canvas) return;
       this.ctx = this.canvas.getContext("2d");
       this.bound = true;
+      this.isVisible = true;
 
       const stage = this.canvas.parentElement;
       const onResize = () => this.measure();
@@ -521,8 +522,23 @@
       } else if (typeof window !== "undefined") {
         window.addEventListener("resize", onResize);
       }
+      if (typeof IntersectionObserver !== "undefined" && (stage || this.canvas)) {
+        this.visObs = new IntersectionObserver(
+          (entries) => {
+            const entry = entries && entries[0];
+            this.isVisible = Boolean(entry ? entry.isIntersecting : true);
+            if (!this.isVisible) {
+              this.stop();
+            } else {
+              this.syncPlayState();
+            }
+          },
+          { threshold: 0.05 }
+        );
+        this.visObs.observe(stage || this.canvas);
+      }
       document.addEventListener("visibilitychange", () => {
-        if (document.hidden) {
+        if (document.hidden || !this.isVisible) {
           this.stop();
         } else {
           this.syncPlayState();
@@ -606,11 +622,21 @@
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
       this.drawFrame(0);
-      if (prefersReduced || this.calm || this.mode === "memorial" || (typeof document !== "undefined" && document.hidden)) {
+      if (
+        prefersReduced ||
+        this.calm ||
+        this.mode === "memorial" ||
+        this.isVisible === false ||
+        (typeof document !== "undefined" && document.hidden)
+      ) {
         return;
       }
       this.lastTs = performance.now();
       const loop = (now) => {
+        if (now - this.lastTs < 32) {
+          this.rafId = requestAnimationFrame(loop);
+          return;
+        }
         const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTs) / 1000));
         this.lastTs = now;
         this.elapsed += dt;
@@ -896,6 +922,8 @@
         }
 
         ctx.lineCap = "round";
+        const nearDrops = [];
+        const farDrops = [];
         for (const p of this.entities) {
           if (dt > 0) {
             p.x += p.vx * dt;
@@ -912,25 +940,37 @@
               p.x = Math.random() * (W + 75);
             }
           }
-          const dx = (p.vx / p.vy) * p.len;
-          const tailX = p.x - dx;
-          const tailY = p.y - p.len;
+          if (p.near) nearDrops.push(p);
+          else farDrops.push(p);
+        }
+
+        const strokeBatch = (drops, lw, alphaMul) => {
+          if (!drops.length) return;
           ctx.strokeStyle = isStorm
-            ? `rgba(198,220,248,${(p.alpha * 0.72).toFixed(3)})`
-            : `rgba(196,226,244,${(p.alpha * 0.68).toFixed(3)})`;
-          ctx.lineWidth = p.lw;
+            ? `rgba(198,220,248,${(alphaMul * 0.72).toFixed(3)})`
+            : `rgba(196,226,244,${(alphaMul * 0.68).toFixed(3)})`;
+          ctx.lineWidth = lw;
           ctx.beginPath();
-          ctx.moveTo(tailX, tailY);
-          ctx.lineTo(p.x, p.y);
+          for (const p of drops) {
+            const dx = (p.vx / p.vy) * p.len;
+            ctx.moveTo(p.x - dx, p.y - p.len);
+            ctx.lineTo(p.x, p.y);
+          }
           ctx.stroke();
 
           ctx.fillStyle = isStorm
-            ? `rgba(226,238,255,${Math.min(1, p.alpha * 1.15).toFixed(3)})`
-            : `rgba(222,240,252,${Math.min(1, p.alpha * 1.1).toFixed(3)})`;
+            ? `rgba(226,238,255,${Math.min(1, alphaMul * 1.15).toFixed(3)})`
+            : `rgba(222,240,252,${Math.min(1, alphaMul * 1.1).toFixed(3)})`;
           ctx.beginPath();
-          ctx.arc(p.x, p.y, p.near ? 0.9 : 0.6, 0, Math.PI * 2);
+          const rad = drops[0].near ? 0.9 : 0.6;
+          for (const p of drops) {
+            ctx.moveTo(p.x + rad, p.y);
+            ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+          }
           ctx.fill();
-        }
+        };
+        strokeBatch(farDrops, 0.85, 0.48);
+        strokeBatch(nearDrops, 1.2, 0.82);
 
         for (let i = this.splashes.length - 1; i >= 0; i--) {
           const s = this.splashes[i];
@@ -1245,20 +1285,21 @@
     return String(n).padStart(2, "0");
   }
 
+  const ISTANBUL_PARTS_FMT = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Istanbul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+
   function getIstanbulParts(dateInput) {
     const dt = dateInput instanceof Date ? dateInput : new Date(dateInput || Date.now());
     try {
-      const fmt = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "Europe/Istanbul",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      });
       const parts = {};
-      fmt.formatToParts(dt).forEach((p) => {
+      ISTANBUL_PARTS_FMT.formatToParts(dt).forEach((p) => {
         if (p.type !== "literal") parts[p.type] = p.value;
       });
       const year = Number(parts.year);
@@ -1721,7 +1762,18 @@
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function bindThemeGridDelegation(gridEl) {
+    if (!gridEl || gridEl.dataset.delegated === "1") return;
+    gridEl.dataset.delegated = "1";
+    gridEl.addEventListener("click", (ev) => {
+      const btn = ev.target?.closest?.("[data-theme-id]");
+      if (!btn) return;
+      setOverride(btn.getAttribute("data-theme-id") || "auto");
+    });
   }
 
   function renderPreviewGrids(overrideMode) {
@@ -1731,11 +1783,12 @@
     const weatherIds = ["weather_sunny", "weather_night", "weather_cloudy", "weather_fog", "weather_rain", "weather_storm", "weather_snow", "weather_wind"];
 
     if (holGrid) {
+      bindThemeGridDelegation(holGrid);
       holGrid.innerHTML = holidayIds
         .map((id) => {
           const t = THEME_CATALOG[id];
           const activeCls = overrideMode === id ? "active" : "";
-          return `<button type="button" class="theme-chip ${activeCls}" onclick="setAppThemeOverride('${id}')">
+          return `<button type="button" class="theme-chip ${activeCls}" data-theme-id="${escapeStr(id)}">
             <span>${escapeStr(t.shortLabel)}</span>
           </button>`;
         })
@@ -1743,11 +1796,12 @@
     }
 
     if (wGrid) {
+      bindThemeGridDelegation(wGrid);
       wGrid.innerHTML = weatherIds
         .map((id) => {
           const t = THEME_CATALOG[id];
           const activeCls = overrideMode === id ? "active" : "";
-          return `<button type="button" class="theme-chip ${activeCls}" onclick="setAppThemeOverride('${id}')">
+          return `<button type="button" class="theme-chip ${activeCls}" data-theme-id="${escapeStr(id)}">
             <span>${escapeStr(t.shortLabel)}</span>
           </button>`;
         })
@@ -1829,6 +1883,7 @@
     applyCurrentTheme();
     if (!hourlyTimer && typeof setInterval === "function") {
       hourlyTimer = setInterval(() => {
+        if ((typeof document !== "undefined" && document.hidden) || !lastSettings) return;
         refreshFromSettings(lastSettings);
       }, 15 * 60 * 1000);
     }

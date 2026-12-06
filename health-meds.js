@@ -38,12 +38,15 @@
     progVal: 0,
   };
 
+  const TR_WEEKDAY_FMT = new Intl.DateTimeFormat("tr-TR", { weekday: "short" });
+
   function esc(s) {
     return String(s ?? "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function toast(msg) {
@@ -70,8 +73,8 @@
 
   function fmtDateTr(dateStr) {
     if (!dateStr) return "";
-    const [y, m, d] = String(dateStr).slice(0, 10).split("-");
-    return `${d}.${m}.${y}`;
+    const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}.${m[2]}.${m[1]}` : esc(String(dateStr));
   }
 
   function calcEndDate(startDate, durationDays) {
@@ -182,7 +185,7 @@
         return `
         <div class="med-row ${r.taken ? "taken" : ""} ${late ? "late" : ""}">
           <button type="button" class="med-check" ${isFuture ? "disabled title='Gelecek tarih işaretlenemez'" : ""} aria-label="${r.taken ? "Geri al" : "Aldım"}"
-            onclick="toggleMedTaken('${r.med.id}','${esc(r.slot)}')">${r.taken ? "✓" : ""}</button>
+            data-med-action="toggle-taken" data-med-id="${esc(r.med.id)}" data-med-slot="${esc(r.slot)}">${r.taken ? "✓" : ""}</button>
           <div class="med-row-body">
             <strong>${esc(r.med.name)}</strong>
             <span>${esc(r.med.dose || meta.label)}</span>
@@ -205,7 +208,7 @@
           return `
           <div class="med-row ${takenPrn ? "taken" : ""}">
             <button type="button" class="med-check" ${isFuture ? "disabled" : ""} aria-label="${takenPrn ? "Geri al" : "Aldım"}"
-              onclick="toggleMedTaken('${m.id}','PRN')">${takenPrn ? "✓" : ""}</button>
+              data-med-action="toggle-taken" data-med-id="${esc(m.id)}" data-med-slot="PRN">${takenPrn ? "✓" : ""}</button>
             <div class="med-row-body">
               <strong>${esc(m.name)}</strong>
               <span>${esc(m.dose || "Gerektiğinde")}</span>
@@ -246,10 +249,10 @@
       const pct = p ? Math.round((t / p) * 100) : null;
       const cls = isFuture ? "future" : pct === null ? "none" : pct >= 100 ? "full" : pct > 0 ? "part" : "miss";
       const selCls = ds === selDate ? "selected" : "";
-      const wd = new Intl.DateTimeFormat("tr-TR", { weekday: "short" }).format(d);
+      const wd = TR_WEEKDAY_FMT.format(d);
       const numDay = d.getDate();
       const valTxt = isFuture ? (p ? `${p} doz` : "–") : (pct === null ? "–" : `${pct}%`);
-      return `<button type="button" class="med-day ${cls} ${selCls}" onclick="selectMedDate('${ds}')" title="${fmtDateTr(ds)}: ${t}/${p}"><span>${esc(wd)} ${numDay}</span><b>${valTxt}</b></button>`;
+      return `<button type="button" class="med-day ${cls} ${selCls}" data-med-action="select-date" data-med-date="${esc(ds)}" title="${fmtDateTr(ds)}: ${t}/${p}"><span>${esc(wd)} ${numDay}</span><b>${valTxt}</b></button>`;
     });
 
     el.innerHTML = cells.join("");
@@ -279,7 +282,7 @@
         const doseChip = m.dose ? `<span class="med-meta-chip">${esc(m.dose)}</span>` : "";
         const purpChip = m.purpose ? `<span class="med-meta-chip">${esc(m.purpose)}</span>` : "";
         const remBtn = !m.as_needed
-          ? `<button type="button" class="btn btn-sm med-rem-btn ${remOn ? "on" : ""}" onclick="toggleMedReminder('${m.id}')" title="${remOn ? "Hatırlatıcıyı kapat" : "Hatırlatıcıyı aç"}">${remOn ? "Bildirim Açık" : "Bildirim Kapalı"}</button>`
+          ? `<button type="button" class="btn btn-sm med-rem-btn ${remOn ? "on" : ""}" data-med-action="toggle-reminder" data-med-id="${esc(m.id)}" title="${remOn ? "Hatırlatıcıyı kapat" : "Hatırlatıcıyı aç"}">${remOn ? "Bildirim Açık" : "Bildirim Kapalı"}</button>`
           : "";
         return `
         <div class="med-item ${m.active === false ? "inactive" : ""}">
@@ -297,12 +300,12 @@
           <div class="med-item-foot">
             <div class="med-foot-left">
               ${remBtn}
-              <button type="button" class="btn btn-sm" onclick="exportMedToCalendar('${m.id}')" title="Telefon Takvimine Ekle (.ics)">Takvim</button>
+              <button type="button" class="btn btn-sm" data-med-action="export-ics" data-med-id="${esc(m.id)}" title="Telefon Takvimine Ekle (.ics)">Takvim</button>
             </div>
             <div class="med-foot-right">
-              <button type="button" class="btn btn-sm" onclick="toggleMedActive('${m.id}')" title="${m.active === false ? "Başlat" : "Durdur"}">${m.active === false ? "Başlat" : "Duraklat"}</button>
-              <button type="button" class="btn btn-sm" onclick="openMedModal('${m.id}')" title="Düzenle">Düzenle</button>
-              <button type="button" class="btn btn-sm" onclick="deleteMed('${m.id}')" title="Sil">Sil</button>
+              <button type="button" class="btn btn-sm" data-med-action="toggle-active" data-med-id="${esc(m.id)}" title="${m.active === false ? "Başlat" : "Durdur"}">${m.active === false ? "Başlat" : "Duraklat"}</button>
+              <button type="button" class="btn btn-sm" data-med-action="edit-med" data-med-id="${esc(m.id)}" title="Düzenle">Düzenle</button>
+              <button type="button" class="btn btn-sm" data-med-action="delete-med" data-med-id="${esc(m.id)}" title="Sil">Sil</button>
             </div>
           </div>
         </div>`;
@@ -322,8 +325,8 @@
     const since = new Date();
     since.setDate(since.getDate() - 30);
     const [medRes, logRes] = await Promise.all([
-      st.sb.from("medications").select("*").eq("user_id", uid).order("created_at", { ascending: true }),
-      st.sb.from("medication_logs").select("*").eq("user_id", uid).gte("log_date", ymd(since)),
+      st.sb.from("medications").select("*").eq("user_id", uid).order("created_at", { ascending: true }).limit(200),
+      st.sb.from("medication_logs").select("*").eq("user_id", uid).gte("log_date", ymd(since)).limit(1000),
     ]);
     if (medRes.error) {
       toast("İlaç listesi alınamadı: " + medRes.error.message);
@@ -483,7 +486,8 @@
     const times = parsedTimes && parsedTimes.length ? parsedTimes : [];
     const startDate = document.getElementById("med-start-date")?.value || todayStr();
     const durVal = document.getElementById("med-duration")?.value.trim();
-    const dur = durVal ? Math.max(1, Math.min(365, Math.round(Number(durVal)))) : null;
+    const durNum = durVal ? Number(durVal) : NaN;
+    const dur = Number.isFinite(durNum) && durNum >= 1 ? Math.max(1, Math.min(365, Math.round(durNum))) : null;
     const endDate = calcEndDate(startDate, dur);
     const remEnabled = Boolean(document.getElementById("med-reminder")?.checked);
 
@@ -533,7 +537,10 @@
           c.width = w;
           c.height = h;
           c.getContext("2d").drawImage(img, 0, 0, w, h);
-          resolve(c.toDataURL("image/jpeg", 0.88).split(",")[1] || "");
+          const out = c.toDataURL("image/jpeg", 0.88).split(",")[1] || "";
+          c.width = 0;
+          c.height = 0;
+          resolve(out);
         };
         img.src = String(reader.result || "");
       };
@@ -544,11 +551,17 @@
   function restoreLabOverlayHandlers() {
     const cancelBtn = document.getElementById("btn-lab-parse-cancel");
     const errBtns = document.getElementById("lab-parse-err-btns");
-    if (cancelBtn) cancelBtn.onclick = null;
+    if (cancelBtn) cancelBtn.onclick = () => window.cancelLabParsing?.();
     if (errBtns && errBtns.children.length >= 3) {
-      errBtns.children[0].onclick = null;
-      errBtns.children[1].onclick = null;
-      errBtns.children[2].onclick = null;
+      errBtns.children[0].onclick = () => window.closeLabParseOverlay?.();
+      errBtns.children[1].onclick = () => {
+        window.closeLabParseOverlay?.();
+        window.openLabModal?.();
+      };
+      errBtns.children[2].onclick = () => {
+        window.closeLabParseOverlay?.();
+        window.triggerLabUpload?.();
+      };
     }
   }
 
@@ -657,11 +670,14 @@
     }
     const today = todayStr();
     listEl.innerHTML = st.scanDrafts
-      .map((item, i) => `
+      .map((item, i) => {
+        const safeDurNum = item.duration_days != null && item.duration_days !== "" ? Number(item.duration_days) : NaN;
+        const safeDur = Number.isFinite(safeDurNum) && safeDurNum >= 1 ? Math.max(1, Math.min(365, Math.round(safeDurNum))) : "";
+        return `
       <div class="med-scan-card" data-i="${i}">
         <div class="med-scan-card-head">
           <strong>${esc((KIND_META[item.kind] || KIND_META.medication).label)} #${i + 1}</strong>
-          <button type="button" class="btn btn-sm" onclick="removeMedScanRow(${i})">Kaldır</button>
+          <button type="button" class="btn btn-sm" data-med-action="remove-scan-row" data-scan-idx="${i}">Kaldır</button>
         </div>
         <div class="med-scan-grid">
           <div class="field" style="grid-column:1/-1;"><label>İlaç / Takviye Adı *</label><input class="ms-name" type="text" value="${esc(item.name)}" /></div>
@@ -676,14 +692,15 @@
             </select>
           </div>
           <div class="field"><label>Başlangıç</label><input class="ms-start" type="date" value="${esc(item.start_date || today)}" /></div>
-          <div class="field"><label>Süre (Gün)</label><input class="ms-dur" type="number" min="1" max="365" value="${item.duration_days ?? ""}" placeholder="Sürekli" /></div>
+          <div class="field"><label>Süre (Gün)</label><input class="ms-dur" type="number" min="1" max="365" value="${safeDur}" placeholder="Sürekli" /></div>
           <div class="field" style="grid-column:1/-1;"><label>Talimat / Not</label><input class="ms-notes" type="text" value="${esc(item.notes || "")}" /></div>
           <div style="grid-column:1/-1; display:flex; gap:14px; flex-wrap:wrap;">
             <label class="med-check-row"><input class="ms-prn" type="checkbox" ${item.as_needed ? "checked" : ""} /><span>Gerektiğinde</span></label>
             <label class="med-check-row"><input class="ms-rem" type="checkbox" ${!item.as_needed && item.reminder_enabled !== false ? "checked" : ""} /><span>Hatırlatıcı</span></label>
           </div>
         </div>
-      </div>`)
+      </div>`;
+      })
       .join("");
   }
 
@@ -696,7 +713,8 @@
       const times = parseTimes(g(".ms-times")) || ["09:00"];
       const startDate = g(".ms-start") || todayStr();
       const durVal = g(".ms-dur");
-      const dur = durVal ? Math.max(1, Math.min(365, Math.round(Number(durVal)))) : null;
+      const durNum = durVal ? Number(durVal) : NaN;
+      const dur = Number.isFinite(durNum) && durNum >= 1 ? Math.max(1, Math.min(365, Math.round(durNum))) : null;
       const prn = Boolean(card.querySelector(".ms-prn")?.checked);
       const rem = Boolean(card.querySelector(".ms-rem")?.checked);
       out.push({
@@ -853,14 +871,22 @@
     const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
 
     list.forEach((m, mi) => {
-      const start = (m.start_date || todayStr()).replace(/-/g, "");
-      const count = m.duration_days ? Math.max(1, Number(m.duration_days)) : 30;
+      const baseDate = /^\d{4}-\d{2}-\d{2}$/.test(String(m.start_date || "")) ? String(m.start_date).slice(0, 10) : todayStr();
+      const start = baseDate.replace(/-/g, "");
+      const endDateBase = addDays(baseDate, 1).replace(/-/g, "");
+      const count = m.duration_days ? Math.max(1, Number(m.duration_days) || 1) : 30;
       const times = m.as_needed ? ["09:00"] : slotsOf(m);
       const desc = [m.purpose, m.dose, m.notes].filter(Boolean).join(" · ");
 
       times.forEach((slot, si) => {
-        const [hh, mm] = slot.split(":");
-        const endTotalMin = Number(hh) * 60 + Number(mm) + 15;
+        const [hhRaw, mmRaw] = String(slot || "09:00").split(":");
+        const hhNum = Math.max(0, Math.min(23, Number(hhRaw) || 0));
+        const mmNum = Math.max(0, Math.min(59, Number(mmRaw) || 0));
+        const hh = String(hhNum).padStart(2, "0");
+        const mm = String(mmNum).padStart(2, "0");
+        const endTotalMin = hhNum * 60 + mmNum + 15;
+        const crossesMidnight = endTotalMin >= 1440;
+        const endDateStr = crossesMidnight ? endDateBase : start;
         const endH = String(Math.floor(endTotalMin / 60) % 24).padStart(2, "0");
         const endM = String(endTotalMin % 60).padStart(2, "0");
         events.push([
@@ -868,7 +894,7 @@
           `UID:gc-med-${mi}-${si}-${Date.now()}@garmincoach`,
           `DTSTAMP:${stamp}`,
           `DTSTART:${start}T${hh}${mm}00`,
-          `DTEND:${start}T${endH}${endM}00`,
+          `DTEND:${endDateStr}T${endH}${endM}00`,
           m.as_needed ? "" : `RRULE:FREQ=DAILY;COUNT=${count}`,
           `SUMMARY:${icsEscape(`💊 ${m.name}${m.dose ? " (" + m.dose + ")" : ""}`)}`,
           desc ? `DESCRIPTION:${icsEscape(desc)}` : "",
@@ -918,11 +944,27 @@
     } catch (_) {}
   }
 
-  async function syncReminders() {
+  async function syncReminders(cancelOnly = false) {
     const hintEl = document.getElementById("med-reminder-hint");
     attachNotifListener();
     const ln = window.Capacitor?.Plugins?.LocalNotifications;
     const nativeNotif = window.GarminNativeNotif;
+
+    if (cancelOnly) {
+      try {
+        if (nativeNotif && typeof nativeNotif.scheduleMedReminders === "function") {
+          nativeNotif.scheduleMedReminders("[]");
+        }
+        if (ln) {
+          const pending = await ln.getPending().catch(() => ({ notifications: [] }));
+          const old = (pending.notifications || []).filter((n) => n.id >= NOTIF_BASE_ID && n.id < NOTIF_BASE_ID + 1000);
+          if (old.length) await ln.cancel({ notifications: old.map((n) => ({ id: n.id })) });
+        }
+      } catch (_) {}
+      if (hintEl) hintEl.classList.add("hidden");
+      return;
+    }
+
     const today = todayStr();
     const eligible = activeMeds().filter((m) => {
       if (m.as_needed || m.reminder_enabled === false) return false;
@@ -1031,11 +1073,46 @@
     }
   }
 
+  function bindDelegatedMedListeners() {
+    if (st.delegatedBound) return;
+    st.delegatedBound = true;
+    const containers = ["med-today-list", "med-prn-list", "med-week-strip", "med-list", "med-scan-list"];
+    containers.forEach((cid) => {
+      const container = document.getElementById(cid);
+      if (!container) return;
+      container.addEventListener("click", (ev) => {
+        const btn = ev.target?.closest?.("[data-med-action]");
+        if (!btn) return;
+        const action = btn.getAttribute("data-med-action");
+        const medId = btn.getAttribute("data-med-id");
+        if (action === "toggle-taken") {
+          toggleTaken(medId, btn.getAttribute("data-med-slot") || "09:00");
+        } else if (action === "select-date") {
+          window.selectMedDate(btn.getAttribute("data-med-date"));
+        } else if (action === "toggle-reminder") {
+          toggleReminder(medId);
+        } else if (action === "export-ics") {
+          window.exportMedToCalendar(medId);
+        } else if (action === "toggle-active") {
+          toggleActive(medId);
+        } else if (action === "edit-med") {
+          openModal(medId);
+        } else if (action === "delete-med") {
+          removeMed(medId);
+        } else if (action === "remove-scan-row") {
+          const idx = Number(btn.getAttribute("data-scan-idx"));
+          if (Number.isInteger(idx) && idx >= 0) window.removeMedScanRow(idx);
+        }
+      });
+    });
+  }
+
   async function initForUser(auth, sb) {
     st.auth = auth || null;
     st.sb = sb || null;
     st.selectedDate = st.selectedDate || todayStr();
     bindPhotoInput();
+    bindDelegatedMedListeners();
     renderAll();
     if (!auth?.authenticated || !auth?.userId || !sb) return;
     await refresh();
@@ -1046,9 +1123,20 @@
     st.meds = [];
     st.logs = [];
     st.selectedDate = todayStr();
+    st.scanCancelled = true;
+    st.scanning = false;
+    if (st.scanAbortCtrl) {
+      try { st.scanAbortCtrl.abort(); } catch (_) {}
+      st.scanAbortCtrl = null;
+    }
+    if (st.progTimer) {
+      clearInterval(st.progTimer);
+      st.progTimer = null;
+    }
     closeModal();
     closeScanModal();
     renderAll();
+    syncReminders(true);
   }
 
   window.selectMedDate = function (ds) {

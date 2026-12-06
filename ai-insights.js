@@ -28,12 +28,20 @@
     actionTokenSynced: false,
   };
 
+  const ISTANBUL_ISO_FMT = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Istanbul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+
   function esc(str) {
     return String(str ?? "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function toast(msg) {
@@ -355,12 +363,7 @@
 
     let todayIso = "";
     try {
-      todayIso = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "Europe/Istanbul",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      }).format(new Date());
+      todayIso = ISTANBUL_ISO_FMT.format(new Date());
     } catch (_) {
       todayIso = new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10);
     }
@@ -390,7 +393,6 @@
       } catch (_) {}
     } finally {
       moduleState.loading = false;
-    moduleState.actionTokenSynced = false;
       renderInsightCard();
       await syncLocalDailyNotification(moduleState.insight);
     }
@@ -400,10 +402,11 @@
     moduleState.auth = null;
     moduleState.insight = null;
     moduleState.loading = false;
+    moduleState.voting = false;
     moduleState.actionTokenSynced = false;
     moduleState.prefs = {
-      ai_insights_enabled: true,
-      daily_notification_enabled: true,
+      ai_insights_enabled: false,
+      daily_notification_enabled: false,
       notification_time: "09:00",
     };
     renderSettingsControls();
@@ -434,7 +437,6 @@
       toast(`AI özet hatası: ${err.message}`);
     } finally {
       moduleState.loading = false;
-    moduleState.actionTokenSynced = false;
       if (btn) btn.disabled = false;
       renderInsightCard();
     }
@@ -580,9 +582,20 @@
     }
   };
 
+  async function revokeTokens() {
+    if (!moduleState.auth?.authenticated) return false;
+    try {
+      await aiApiCall({ action: "revokeNotifActionTokens" });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   hostObj.GarminAiInsights = {
     initForUser,
     reset,
+    revokeTokens,
     refresh: () => hostObj.refreshAiInsight(true),
     refreshFromServerSilent,
     syncLocalDailyNotification,

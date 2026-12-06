@@ -2,10 +2,44 @@ const SUPABASE_URL = "https://htooqswstuuzslvrgxsx.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5_1RDXV8unnW9ttkHEA_HQ_n8fJrt4I";
 const ENGINE_URL = `${SUPABASE_URL}/functions/v1/garmin-coach-engine`;
 const AUTH_STORAGE_KEY = "garmincoach_sb_session_v1";
+const REMEMBER_PREF_KEY = "garmincoach_remember_pref_v1";
 const PUBLIC_REGISTRATION_ENABLED = false;
 const ALERT_ACK_STORAGE_KEY = "garmincoach_ack_alerts_v1";
+const ALLOWED_GARMIN_HOSTS = new Set(["personal.connectapi.garmin.com", "connectapi.garmin.com"]);
+const ACTIVITY_LIST_COLS =
+  "activity_id,activity_name,activity_type,start_time_local,duration_seconds,distance_meters,calories,avg_hr,max_hr,avg_speed,avg_cadence,elevation_gain,aerobic_te,anaerobic_te,training_load,start_lat,start_lon,location_name,hr_zones,exercise_sets,muscle_heatmap,session_comparison,ai_post_workout_analysis,created_at,user_id,post_workout_notified_at";
 
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const authStorageAdapter = {
+  getItem(key) {
+    try {
+      const pref = localStorage.getItem(REMEMBER_PREF_KEY);
+      if (pref === "0") return sessionStorage.getItem(key);
+      return localStorage.getItem(key) ?? sessionStorage.getItem(key);
+    } catch (_) {
+      return null;
+    }
+  },
+  setItem(key, value) {
+    try {
+      const pref = localStorage.getItem(REMEMBER_PREF_KEY);
+      if (pref === "0") {
+        sessionStorage.setItem(key, value);
+        localStorage.removeItem(key);
+      } else {
+        localStorage.setItem(key, value);
+        sessionStorage.removeItem(key);
+      }
+    } catch (_) {}
+  },
+  removeItem(key) {
+    try { localStorage.removeItem(key); } catch (_) {}
+    try { sessionStorage.removeItem(key); } catch (_) {}
+  },
+};
+
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth: { storage: authStorageAdapter },
+});
 
 const TAB_TITLES = {
   dashboard: "Ana Ekran · Güncel Biyometri",
@@ -16,6 +50,57 @@ const TAB_TITLES = {
   archive: "30 Günlük Kayan Doküman & Sınırsız E-Tablo",
   settings: "Ayarlar · Cihazlar, Bildirimler & Hesap",
 };
+const VALID_TABS = new Set(Object.keys(TAB_TITLES));
+
+const IST_DT_FMT = new Intl.DateTimeFormat("tr-TR", {
+  timeZone: "Europe/Istanbul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+const IST_DATE_TR_FMT = new Intl.DateTimeFormat("tr-TR", {
+  timeZone: "Europe/Istanbul",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+const IST_HOUR_EN_FMT = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Istanbul",
+  hour: "2-digit",
+  hour12: false,
+});
+const IST_DASH_TITLE_FMT = new Intl.DateTimeFormat("tr-TR", {
+  timeZone: "Europe/Istanbul",
+  day: "numeric",
+  month: "long",
+  weekday: "long",
+});
+const IST_ISO_EN_FMT = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Istanbul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+const IST_CLOCK_TR_FMT = new Intl.DateTimeFormat("tr-TR", {
+  timeZone: "Europe/Istanbul",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+const IST_WEEKDAY_LONG_TR_FMT = new Intl.DateTimeFormat("tr-TR", {
+  timeZone: "Europe/Istanbul",
+  weekday: "long",
+});
+const IST_SYNC_LOG_FMT = new Intl.DateTimeFormat("tr-TR", {
+  timeZone: "Europe/Istanbul",
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 const state = {
   settings: null,
@@ -44,6 +129,10 @@ const state = {
   ceoMode: "daily",
   _activeAlertSig: null,
   _labSlideIndex: 0,
+  _activeTab: "dashboard",
+  _dirtyTabs: new Set(),
+  _loadAllPromise: null,
+  _pushListenersBound: false,
   charts: {
     trend: null,
     activitySeries: null,
@@ -128,45 +217,20 @@ function fmtIstanbulDateTime(isoStr) {
   if (!isoStr) return "--";
   const dt = new Date(isoStr);
   if (Number.isNaN(dt.getTime())) return String(isoStr).slice(0, 16).replace("T", " ");
-  return new Intl.DateTimeFormat("tr-TR", {
-    timeZone: "Europe/Istanbul",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  })
-    .format(dt)
-    .replace(",", "");
+  return IST_DT_FMT.format(dt).replace(",", "");
 }
 
 function fmtDateDmy(val) {
   if (!val) return "--.--.----";
   if (val instanceof Date) {
-    return new Intl.DateTimeFormat("tr-TR", {
-      timeZone: "Europe/Istanbul",
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    }).format(val);
+    return IST_DATE_TR_FMT.format(val);
   }
   const m = String(val).match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m ? `${m[3]}.${m[2]}.${m[1]}` : String(val);
 }
 
 function startIstanbulClock() {
-  const tick = () => {
-    const t = new Intl.DateTimeFormat("tr-TR", {
-      timeZone: "Europe/Istanbul",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(new Date());
-    const el = document.getElementById("pill-clock");
-    if (el) el.textContent = t;
-  };
-  tick();
-  setInterval(tick, 15000);
+  // #pill-clock is hidden in header; kept as no-op for compatibility without background timer.
 }
 
 function getUserFirstName() {
@@ -189,11 +253,7 @@ function getUserInitials() {
 function getTimeGreeting(name) {
   let hr = new Date().getHours();
   try {
-    const p = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Europe/Istanbul",
-      hour: "2-digit",
-      hour12: false,
-    }).formatToParts(new Date());
+    const p = IST_HOUR_EN_FMT.formatToParts(new Date());
     const hObj = p.find((x) => x.type === "hour");
     if (hObj) hr = Number(hObj.value) % 24;
   } catch (_) {}
@@ -207,12 +267,7 @@ function getTimeGreeting(name) {
 
 function getDashboardDateTitle() {
   try {
-    const parts = new Intl.DateTimeFormat("tr-TR", {
-      timeZone: "Europe/Istanbul",
-      day: "numeric",
-      month: "long",
-      weekday: "long",
-    }).formatToParts(new Date());
+    const parts = IST_DASH_TITLE_FMT.formatToParts(new Date());
     const day = parts.find((p) => p.type === "day")?.value || "";
     const month = parts.find((p) => p.type === "month")?.value || "";
     const weekday = parts.find((p) => p.type === "weekday")?.value || "";
@@ -228,6 +283,8 @@ function setupTabs() {
   document.querySelectorAll("[data-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const target = btn.getAttribute("data-tab");
+      if (!VALID_TABS.has(target)) return;
+      state._activeTab = target;
       document.querySelectorAll("[data-tab]").forEach((b) =>
         b.classList.toggle("active", b.getAttribute("data-tab") === target)
       );
@@ -244,6 +301,7 @@ function setupTabs() {
       if (titleEl && TAB_TITLES[target]) {
         titleEl.textContent = target === "dashboard" ? getDashboardDateTitle() : TAB_TITLES[target];
       }
+      renderTabIfDirty(target);
       if (target === "dashboard") {
         requestAnimationFrame(syncLabCarouselHeight);
       }
@@ -276,12 +334,7 @@ function setupTabs() {
 
 function getIstanbulTodayIso() {
   try {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Europe/Istanbul",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date());
+    return IST_ISO_EN_FMT.format(new Date());
   } catch (_) {
     return new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10);
   }
@@ -289,13 +342,7 @@ function getIstanbulTodayIso() {
 
 function getIstanbulHour() {
   try {
-    const h = Number(
-      new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Europe/Istanbul",
-        hour: "2-digit",
-        hour12: false,
-      }).format(new Date())
-    );
+    const h = Number(IST_HOUR_EN_FMT.format(new Date()));
     return Number.isFinite(h) ? h % 24 : new Date().getHours();
   } catch (_) {
     return new Date().getHours();
@@ -353,11 +400,18 @@ async function autoSyncGarminOnLaunch() {
     if (res.ok && data?.ok !== false) {
       const [bioRes, actRes] = await Promise.all([
         sb.from("daily_biometrics").select("*").eq("user_id", uid).order("log_date", { ascending: false }).limit(365),
-        sb.from("activities").select("*").eq("user_id", uid).order("start_time_local", { ascending: false }).limit(200),
+        sb.from("activities").select(ACTIVITY_LIST_COLS).eq("user_id", uid).order("start_time_local", { ascending: false }).limit(200),
       ]);
       if (!state.auth.authenticated || state.auth.userId !== uid) return;
       if (Array.isArray(bioRes.data)) state.biometrics = bioRes.data;
-      if (Array.isArray(actRes.data)) state.activities = actRes.data;
+      if (Array.isArray(actRes.data)) {
+        const prevTsMap = new Map(
+          (state.activities || []).filter((a) => a.time_series !== undefined).map((a) => [a.activity_id, a.time_series])
+        );
+        state.activities = actRes.data.map((a) =>
+          prevTsMap.has(a.activity_id) ? { ...a, time_series: prevTsMap.get(a.activity_id) } : a
+        );
+      }
       renderAll();
     } else if (metaEl && prevMeta) {
       metaEl.textContent = prevMeta;
@@ -369,63 +423,122 @@ async function autoSyncGarminOnLaunch() {
   }
 }
 
+async function loadRemainingBiometrics(uid) {
+  if (!uid || !state.auth.authenticated || state.auth.userId !== uid) return;
+  try {
+    const { data, error } = await sb
+      .from("daily_biometrics")
+      .select("*")
+      .eq("user_id", uid)
+      .order("log_date", { ascending: false })
+      .range(14, 364);
+    if (error || !Array.isArray(data) || data.length === 0) return;
+    if (!state.auth.authenticated || state.auth.userId !== uid) return;
+    const seen = new Set((state.biometrics || []).map((b) => b.log_date));
+    const extra = data.filter((b) => b?.log_date && !seen.has(b.log_date));
+    if (!extra.length) return;
+    state.biometrics = [...(state.biometrics || []), ...extra].sort((a, b) =>
+      String(b.log_date || "").localeCompare(String(a.log_date || ""))
+    );
+    ["dashboard", "weekly", "archive"].forEach((t) => state._dirtyTabs.add(t));
+    const curTab = state._activeTab || "dashboard";
+    if (curTab === "weekly" || curTab === "archive") {
+      renderTabContent(curTab);
+    } else if (curTab === "dashboard" && document.getElementById("lab-carousel-section")?.classList.contains("is-open")) {
+      renderDashboard();
+    }
+  } catch (_) {}
+}
+
 async function loadAllData() {
   if (!state.auth.authenticated || !state.auth.userId) return;
+  if (state._loadAllPromise) return state._loadAllPromise;
   const uid = state.auth.userId;
 
-  const [settingsRes, bioRes, actRes, weekRes, monthRes, notifRes, logsRes, intRes, hydRes] = await Promise.all([
-    sb.from("athlete_settings").select("*").eq("user_id", uid).maybeSingle(),
-    sb.from("daily_biometrics").select("*").eq("user_id", uid).order("log_date", { ascending: false }).limit(365),
-    sb.from("activities").select("*").eq("user_id", uid).order("start_time_local", { ascending: false }).limit(200),
-    sb.from("weekly_strategies").select("*").eq("user_id", uid).order("week_start_date", { ascending: false }).limit(1),
-    sb.from("monthly_reports").select("*").eq("user_id", uid).order("month_key", { ascending: false }).limit(1),
-    sb.from("notifications").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(25),
-    sb.from("sync_logs").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(20),
-    apiCall({ action: "getIntegrationStatus" }).then((r) => r.json()).catch(() => null),
-    sb.from("hydration_logs").select("amount_ml").eq("user_id", uid).eq("log_date", getIstanbulTodayIso()).then((r) => r, () => ({ data: [] })),
-  ]);
+  const task = (async () => {
+    const [settingsRes, bioRes, actRes, weekRes, monthRes, notifRes, logsRes, intRes, hydRes] = await Promise.all([
+      sb.from("athlete_settings").select("*").eq("user_id", uid).maybeSingle(),
+      sb.from("daily_biometrics").select("*").eq("user_id", uid).order("log_date", { ascending: false }).limit(14),
+      sb.from("activities").select(ACTIVITY_LIST_COLS).eq("user_id", uid).order("start_time_local", { ascending: false }).limit(200),
+      sb.from("weekly_strategies").select("*").eq("user_id", uid).order("week_start_date", { ascending: false }).limit(1),
+      sb.from("monthly_reports").select("*").eq("user_id", uid).order("month_key", { ascending: false }).limit(1),
+      sb.from("notifications").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(25),
+      sb.from("sync_logs").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(20),
+      apiCall({ action: "getIntegrationStatus" }).then((r) => r.json()).catch(() => null),
+      sb.from("hydration_logs").select("amount_ml").eq("user_id", uid).eq("log_date", getIstanbulTodayIso()).then((r) => r, () => ({ data: [] })),
+    ]);
 
-  if (!state.auth.authenticated || state.auth.userId !== uid) return;
+    if (!state.auth.authenticated || state.auth.userId !== uid) return;
 
-  state.settings = settingsRes.data || null;
-  state.biometrics = bioRes.data || [];
-  state.activities = actRes.data || [];
-  if (state.activities.length > 0 && !state.activities.some((a) => a.activity_id === state.selectedActivityId)) {
-    state.selectedActivityId = state.activities[0].activity_id;
+    const prevTsMap = new Map(
+      (state.activities || []).filter((a) => a.time_series !== undefined).map((a) => [a.activity_id, a.time_series])
+    );
+    state.settings = settingsRes.data || null;
+    state.biometrics = bioRes.data || [];
+    state.activities = (actRes.data || []).map((a) =>
+      prevTsMap.has(a.activity_id) ? { ...a, time_series: prevTsMap.get(a.activity_id) } : a
+    );
+    if (state.activities.length > 0 && !state.activities.some((a) => a.activity_id === state.selectedActivityId)) {
+      state.selectedActivityId = state.activities[0].activity_id;
+    }
+    state.weekly = weekRes.data?.[0] || null;
+    state.monthly = monthRes.data?.[0] || null;
+    state.notifications = notifRes.data || [];
+    state.syncLogs = logsRes.data || [];
+    state.hydrationTodayMl = (hydRes?.data || []).reduce((s, r) => s + (Number(r.amount_ml) || 0), 0);
+    if (intRes?.ok) state.integration = intRes;
+
+    window.GarminThemeEngine?.refreshFromSettings(state.settings);
+    window.GarminAiInsights?.initForUser(state.settings, state.auth, sb);
+    window.GarminBodyScale?.initForUser(state.auth, sb);
+    window.GarminMeds?.initForUser(state.auth, sb);
+    window.GarminLabs?.initForUser(state.auth, sb);
+    renderAll();
+    updateGarminOnboardingBanner();
+    loadRemainingBiometrics(uid);
+
+    if (!state._autoGpsChecked && state.settings && !state.settings.manual_city_override && state.settings.location_source === "DEFAULT") {
+      state._autoGpsChecked = true;
+      detectLiveBrowserGps(true);
+    }
+
+    autoSyncGarminOnLaunch();
+  })();
+
+  state._loadAllPromise = task;
+  try {
+    await task;
+  } finally {
+    if (state._loadAllPromise === task) state._loadAllPromise = null;
   }
-  state.weekly = weekRes.data?.[0] || null;
-  state.monthly = monthRes.data?.[0] || null;
-  state.notifications = notifRes.data || [];
-  state.syncLogs = logsRes.data || [];
-  state.hydrationTodayMl = (hydRes?.data || []).reduce((s, r) => s + (Number(r.amount_ml) || 0), 0);
-  if (intRes?.ok) state.integration = intRes;
+}
 
-  window.GarminThemeEngine?.refreshFromSettings(state.settings);
-  window.GarminAiInsights?.initForUser(state.settings, state.auth, sb);
-  window.GarminBodyScale?.initForUser(state.auth, sb);
-  window.GarminMeds?.initForUser(state.auth, sb);
-  window.GarminLabs?.initForUser(state.auth, sb);
-  renderAll();
-  updateGarminOnboardingBanner();
+function renderTabContent(tab) {
+  state._dirtyTabs.delete(tab);
+  if (tab === "dashboard") renderDashboard();
+  else if (tab === "workouts") renderWorkouts();
+  else if (tab === "weekly") {
+    renderWeekly();
+    if (state.ceoMode === "monthly") renderMonthly();
+    else if (state.ceoMode === "yearly") renderYearly();
+    else if (state.ceoMode === "daily") {
+      try { renderCustomCompareChart(); } catch (_) {}
+    }
+  } else if (tab === "archive") renderArchive(true);
+  else if (tab === "settings") renderSettings();
+}
 
-  if (!state._autoGpsChecked && state.settings && !state.settings.manual_city_override && state.settings.location_source === "DEFAULT") {
-    state._autoGpsChecked = true;
-    detectLiveBrowserGps(true);
+function renderTabIfDirty(tab) {
+  if (state._dirtyTabs.has(tab)) {
+    renderTabContent(tab);
   }
-
-  autoSyncGarminOnLaunch();
 }
 
 function renderAll() {
   renderTopbar();
-  renderDashboard();
-  renderWorkouts();
-  renderWeekly();
-  renderMonthly();
-  renderYearly();
   renderNotifications();
-  renderArchive();
-  renderSettings();
+  ["dashboard", "workouts", "weekly", "archive", "settings"].forEach((t) => state._dirtyTabs.add(t));
+  renderTabContent(state._activeTab || "dashboard");
 }
 
 window.openWatchSettings = function () {
@@ -546,10 +659,10 @@ function renderTopbar() {
 
     if (ribbonMetaEl) {
       const metaParts = [];
-      if (feelsVal != null) metaParts.push(`Hiss. ${feelsVal}°`);
-      if (effProb >= 30) metaParts.push(`%${Math.round(effProb)} yağış`);
-      else if (effWind != null) metaParts.push(`${Math.round(Number(effWind))} km/s`);
-      if (effAqi != null) metaParts.push(`AQI ${Math.round(Number(effAqi))}`);
+      if (feelsVal != null && Number.isFinite(feelsVal)) metaParts.push(`Hiss. ${feelsVal}°`);
+      if (Number.isFinite(effProb) && effProb >= 30) metaParts.push(`%${Math.round(effProb)} yağış`);
+      else if (effWind != null && Number.isFinite(Number(effWind))) metaParts.push(`${Math.round(Number(effWind))} km/s`);
+      if (effAqi != null && Number.isFinite(Number(effAqi))) metaParts.push(`AQI ${Math.round(Number(effAqi))}`);
       ribbonMetaEl.textContent = metaParts.join(" · ") || "--";
       if (sourceTag) ribbonMetaEl.dataset.source = sourceTag;
     }
@@ -1648,9 +1761,7 @@ window.toggleLabCarouselAccordion = function (forceOpen) {
   if (nextOpen) {
     requestAnimationFrame(() => {
       syncLabCarouselHeight();
-      try {
-        Object.values(state.charts || {}).forEach((c) => c?.resize?.());
-      } catch (_) {}
+      resizeActiveLabSlideChart(state._labSlideIndex || 0);
     });
     setTimeout(syncLabCarouselHeight, 320);
   }
@@ -2113,7 +2224,8 @@ function renderDashboard() {
   const fbUv = w.uv_index ?? null;
   const fbWind = w.wind_kmh ?? 12;
   const fbPrecip = w.precip_prob ?? 10;
-  const fbAqi = Number(w.aqi_max ?? 25);
+  const rawFbAqi = Number(w.aqi_max);
+  const fbAqi = Number.isFinite(rawFbAqi) ? rawFbAqi : 25;
   const fbPm25 = w.pm25_max ?? null;
 
   const slots = [];
@@ -2125,10 +2237,16 @@ function renderDashboard() {
     const found = slotByAbsHour.get(absHr);
     if (found) {
       lastKnown = found;
-      slots.push({ ...found, day_offset: dayOffset });
+      const foundAqiNum = Number(found.aqi);
+      slots.push({
+        ...found,
+        aqi: Number.isFinite(foundAqiNum) ? foundAqiNum : fbAqi,
+        day_offset: dayOffset,
+      });
     } else {
       const ref = lastKnown || {};
-      const refAqi = Number(ref.aqi ?? fbAqi);
+      const rawRefAqi = Number(ref.aqi);
+      const refAqi = Number.isFinite(rawRefAqi) ? rawRefAqi : fbAqi;
       slots.push({
         hour: `${String(h).padStart(2, "0")}:00`,
         day_offset: dayOffset,
@@ -2146,7 +2264,8 @@ function renderDashboard() {
   }
 
   const currentSlot = slots[0];
-  const curAqi = Number(currentSlot?.aqi ?? w.aqi_max ?? 25);
+  const rawCurAqi = Number(currentSlot?.aqi ?? w.aqi_max);
+  const curAqi = Number.isFinite(rawCurAqi) ? rawCurAqi : 25;
   const curPm25 = currentSlot?.pm25 ?? w.pm25_max ?? "--";
   const curTemp = currentSlot?.temp_c ?? w.temp_c ?? "--";
   const curFeels = currentSlot?.feels_like_c ?? w.feels_like_c ?? curTemp;
@@ -2157,17 +2276,17 @@ function renderDashboard() {
   const curDialLbl = currentSlot?.dial_level || w.dial_level || dialByAqi(curAqi);
   const curAqiMeta = aqiLevelMeta(curAqi, curDialLbl);
 
-  const humText = curHumidity != null ? `%${Math.round(Number(curHumidity))}` : "--";
-  const uvText = curUv != null ? Number(curUv).toFixed(1).replace(/\.0$/, "") : "--";
+  const humText = curHumidity != null && Number.isFinite(Number(curHumidity)) ? `%${Math.round(Number(curHumidity))}` : "--";
+  const uvText = curUv != null && Number.isFinite(Number(curUv)) ? Number(curUv).toFixed(1).replace(/\.0$/, "") : "--";
 
   const sumAqiEl = document.getElementById("weather-sum-aqi");
   if (sumAqiEl) {
-    sumAqiEl.textContent = `${curAqi} AQI · ${curAqiMeta.label}`;
+    sumAqiEl.textContent = `${Number.isFinite(curAqi) ? curAqi : "--"} AQI · ${curAqiMeta.label}`;
     sumAqiEl.className = `badge mono weather-aqi-bar-val ${curAqiMeta.cls}`;
   }
   const sumAqiMarkerEl = document.getElementById("weather-sum-aqi-marker");
   if (sumAqiMarkerEl) {
-    const markerPct = Math.min(97, Math.max(3, curAqi));
+    const markerPct = Number.isFinite(curAqi) ? Math.min(97, Math.max(3, curAqi)) : 25;
     sumAqiMarkerEl.style.left = `${markerPct}%`;
   }
 
@@ -2216,7 +2335,7 @@ function renderDashboard() {
     statsEl.innerHTML = `
       <div class="weather-metric-cell">
         <span class="weather-metric-lbl">Rüzgar</span>
-        <strong class="weather-metric-val">${curWind}</strong>
+        <strong class="weather-metric-val">${escapeHtml(curWind)}</strong>
         <span class="weather-metric-sub mono">km/s</span>
       </div>
       <div class="weather-metric-cell">
@@ -2256,7 +2375,7 @@ function renderDashboard() {
   const bestBanner = document.getElementById("best-walk-slot-banner");
   if (bestBanner && bestSlot) {
     const bestMeta = aqiLevelMeta(bestSlot.aqi, bestSlot.dial_level || curDialLbl);
-    bestBanner.innerHTML = `<span class="weather-best-dot" style="background:${bestMeta.color}"></span><span class="weather-best-lbl">En uygun pencere</span><strong class="weather-best-time mono">${escapeHtml(bestSlot.hour)}</strong><span class="weather-best-meta mono">${bestSlot.temp_c}° · AQI ${bestSlot.aqi} · %${bestSlot.precip_prob} yağış</span>`;
+    bestBanner.innerHTML = `<span class="weather-best-dot" style="background:${bestMeta.color}"></span><span class="weather-best-lbl">En uygun pencere</span><strong class="weather-best-time mono">${escapeHtml(bestSlot.hour)}</strong><span class="weather-best-meta mono">${escapeHtml(bestSlot.temp_c)}° · AQI ${escapeHtml(bestSlot.aqi)} · %${escapeHtml(bestSlot.precip_prob)} yağış</span>`;
   }
   const stripEl = document.getElementById("hourly-walk-strip");
   if (stripEl) {
@@ -2281,14 +2400,14 @@ function renderDashboard() {
           flagText = "Yarın";
           flagCls = "is-next";
         }
-        const windShort = slot.wind_kmh != null ? Math.round(Number(slot.wind_kmh)) : "--";
+        const windShort = slot.wind_kmh != null && Number.isFinite(Number(slot.wind_kmh)) ? Math.round(Number(slot.wind_kmh)) : "--";
         return `
         <div class="hour-col ${isCurrent ? "is-current" : ""} ${isBest ? "best" : ""}">
           <span class="hour-col-flag ${flagCls}">${flagText}</span>
           <span class="hour-col-time mono">${escapeHtml(slot.hour)}</span>
-          <strong class="hour-col-temp">${slot.temp_c}°</strong>
-          <span class="hour-col-meta mono">%${slot.precip_prob} · ${windShort} km/s</span>
-          <span class="hour-col-aqi mono"><span class="hour-aqi-dot" style="background:${slotMeta.color}"></span>${slot.aqi}</span>
+          <strong class="hour-col-temp">${escapeHtml(slot.temp_c)}°</strong>
+          <span class="hour-col-meta mono">%${escapeHtml(slot.precip_prob)} · ${escapeHtml(windShort)} km/s</span>
+          <span class="hour-col-aqi mono"><span class="hour-aqi-dot" style="background:${slotMeta.color}"></span>${escapeHtml(slot.aqi)}</span>
         </div>`;
       })
       .join("");
@@ -2746,7 +2865,11 @@ window.renderCustomCompareChart = function () {
   const m2 = CUSTOM_METRIC_META[x2Key] || CUSTOM_METRIC_META.sleep_stress_avg;
 
   const last14 = [...state.biometrics].slice(0, 14).reverse();
-  if (state.charts.customCompare) state.charts.customCompare.destroy();
+  if (state.charts.customCompare) {
+    state.charts.customCompare.destroy();
+    state.charts.customCompare = null;
+  }
+  if (typeof Chart === "undefined") return;
 
   state.charts.customCompare = new Chart(ctx, {
     type: chartType,
@@ -2902,7 +3025,11 @@ function renderMiniKpiBoxes(items) {
 function renderLabChart(chartKey, canvasId, config) {
   const ctx = document.getElementById(canvasId);
   if (!ctx) return;
-  if (state.charts[chartKey]) state.charts[chartKey].destroy();
+  if (state.charts[chartKey]) {
+    state.charts[chartKey].destroy();
+    state.charts[chartKey] = null;
+  }
+  if (typeof Chart === "undefined") return;
   state.charts[chartKey] = new Chart(ctx, config);
 }
 
@@ -4505,8 +4632,11 @@ window.switchTrendMode = function (mode, btn) {
 function renderTrendChart() {
   const last14 = [...state.biometrics].slice(0, 14).reverse();
   const ctx = document.getElementById("hrvRhrChart");
-  if (!ctx) return;
-  if (state.charts.trend) state.charts.trend.destroy();
+  if (state.charts.trend) {
+    state.charts.trend.destroy();
+    state.charts.trend = null;
+  }
+  if (!ctx || typeof Chart === "undefined") return;
 
   let datasets = [];
   if (state.trendMode === "hrv") {
@@ -4760,12 +4890,7 @@ function computeActiveZoneMinutes(act) {
 function getIstanbulIsoForDate(isoStr) {
   if (!isoStr) return "";
   try {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Europe/Istanbul",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date(isoStr));
+    return IST_ISO_EN_FMT.format(new Date(isoStr));
   } catch (_) {
     return String(isoStr).slice(0, 10);
   }
@@ -4774,12 +4899,7 @@ function getIstanbulIsoForDate(isoStr) {
 function getIstanbulClockStr(isoStr) {
   if (!isoStr) return "--:--";
   try {
-    return new Intl.DateTimeFormat("tr-TR", {
-      timeZone: "Europe/Istanbul",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }).format(new Date(isoStr));
+    return IST_CLOCK_TR_FMT.format(new Date(isoStr));
   } catch (_) {
     return String(isoStr).slice(11, 16) || "--:--";
   }
@@ -5171,8 +5291,9 @@ function renderWorkouts() {
       const dStr = fmtDateDmy(getIstanbulIsoForDate(a.start_time_local)).slice(0, 5);
       const locTxt = !isMindfulActivity(a.activity_type) && a.location_name ? ` · ${escapeHtml(a.location_name)}` : (!isMindfulActivity(a.activity_type) && fallbackCity !== "--" ? ` · ${escapeHtml(fallbackCity)}` : "");
 
+      const safeId = Number.isFinite(Number(a.activity_id)) ? Number(a.activity_id) : 0;
       return `${grpHead}
-      <button type="button" class="wk-row ${selected ? "is-selected" : ""}" onclick="selectActivity(${a.activity_id})">
+      <button type="button" class="wk-row ${selected ? "is-selected" : ""}" onclick="selectActivity(${safeId})">
         <span class="wk-row-ic" style="color:${meta.color};">${getActivityTypeSvg(a.activity_type)}</span>
         <div class="wk-row-main">
           <div class="wk-row-title">${escapeHtml(a.activity_name)}</div>
@@ -5383,23 +5504,34 @@ function renderWorkouts() {
   const zonesStrip = document.getElementById("wk-zones-strip");
   const zonesBars = document.getElementById("hr-zones-bars");
   const zoneColor = (z) => (z === "Z2" ? "#5ba87d" : z === "Z3" ? "#d4943a" : z === "Z4" || z === "Z5" ? "#cc584c" : "#5b9bd5");
+  const clampPct = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
+  };
   if (zonesCard) {
     if (zones.length > 0 && zones.some((z) => Number(z.pct || 0) > 0)) {
       zonesCard.classList.remove("hidden");
       if (zonesStrip) {
         zonesStrip.innerHTML = zones
           .filter((z) => Number(z.pct || 0) > 0)
-          .map((z) => `<span class="wk-zone-seg" style="width:${z.pct}%; background:${zoneColor(z.zone)};" title="${escapeHtml(z.zone)} %${z.pct}"></span>`)
+          .map((z) => {
+            const p = clampPct(z.pct);
+            return `<span class="wk-zone-seg" style="width:${p}%; background:${zoneColor(z.zone)};" title="${escapeHtml(z.zone)} %${p}"></span>`;
+          })
           .join("");
       }
       if (zonesBars) {
         zonesBars.innerHTML = zones
           .map(
-            (z) => `
+            (z) => {
+              const p = clampPct(z.pct);
+              const min = Math.round((Number(z.seconds) || 0) / 60);
+              return `
             <div class="wk-zone-row">
-              <div class="bar-row-head"><span>${escapeHtml(z.zone)} · ${escapeHtml(z.label)}</span><strong class="mono">%${z.pct} (${Math.round((z.seconds || 0) / 60)} dk)</strong></div>
-              <div class="bar-track"><div class="bar-fill" style="width:${z.pct}%; background:${zoneColor(z.zone)}"></div></div>
-            </div>`
+              <div class="bar-row-head"><span>${escapeHtml(z.zone)} · ${escapeHtml(z.label)}</span><strong class="mono">%${p} (${min} dk)</strong></div>
+              <div class="bar-track"><div class="bar-fill" style="width:${p}%; background:${zoneColor(z.zone)}"></div></div>
+            </div>`;
+            }
           )
           .join("");
       }
@@ -5408,7 +5540,10 @@ function renderWorkouts() {
     }
   }
 
-  // GPS Map (ONLY shown when a real outdoor route with > 1 coordinate exists)
+  // GPS Map & Time Series (lazy-fetch time_series and Leaflet only when viewing detail)
+  if (isDetail && act.time_series === undefined) {
+    ensureActivityTimeSeries(act.activity_id);
+  }
   const route = act.time_series?.route;
   const ts = act.time_series || {};
   const hrSeries = Array.isArray(ts.hr) ? ts.hr : [];
@@ -5418,75 +5553,85 @@ function renderWorkouts() {
     mapCard.classList.toggle("hidden", !hasRealRoute);
   }
   if (isDetail && hasRealRoute && document.getElementById("activity-map")) {
-    if (!state.map) {
-      state.map = L.map("activity-map").setView([act.start_lat || 41.0256, act.start_lon || 29.0963], 14);
-      applyMapTileLayer();
-    }
-    if (state.map) {
-      if (state.routeLayer) state.map.removeLayer(state.routeLayer);
-      state._pendingRouteBounds = null;
-      const fg = L.featureGroup();
-      const totalPts = route.length;
-      const colorForHr = (hr) => {
-        const v = Number(hr ?? act.avg_hr ?? 120);
-        if (v >= 152) return "#cc584c";
-        if (v >= 135) return "#d4943a";
-        if (v >= 115) return "#5ba87d";
-        return "#5b9bd5";
-      };
-      const hrAtPointIdx = (ptIdx) => {
-        if (!hrSeries.length) return act.avg_hr ?? 120;
-        const hIdx = Math.min(hrSeries.length - 1, Math.floor((ptIdx / Math.max(1, totalPts - 1)) * hrSeries.length));
-        return hrSeries[hIdx];
-      };
+    if (typeof L === "undefined") {
+      ensureLeafletLoaded()
+        .then(() => {
+          if (state.workoutViewMode === "detail" && Number(state.selectedActivityId) === Number(act.activity_id)) {
+            renderWorkouts();
+          }
+        })
+        .catch(() => {});
+    } else {
+      if (!state.map) {
+        state.map = L.map("activity-map").setView([act.start_lat || 41.0256, act.start_lon || 29.0963], 14);
+        applyMapTileLayer();
+      }
+      if (state.map) {
+        if (state.routeLayer) state.map.removeLayer(state.routeLayer);
+        state._pendingRouteBounds = null;
+        const fg = L.featureGroup();
+        const totalPts = route.length;
+        const colorForHr = (hr) => {
+          const v = Number(hr ?? act.avg_hr ?? 120);
+          if (v >= 152) return "#cc584c";
+          if (v >= 135) return "#d4943a";
+          if (v >= 115) return "#5ba87d";
+          return "#5b9bd5";
+        };
+        const hrAtPointIdx = (ptIdx) => {
+          if (!hrSeries.length) return act.avg_hr ?? 120;
+          const hIdx = Math.min(hrSeries.length - 1, Math.floor((ptIdx / Math.max(1, totalPts - 1)) * hrSeries.length));
+          return hrSeries[hIdx];
+        };
 
-      let curColor = colorForHr(hrAtPointIdx(0));
-      let segCoords = [route[0], route[1]];
-      for (let i = 1; i < totalPts - 1; i++) {
-        const nextColor = colorForHr(hrAtPointIdx(i));
-        if (nextColor === curColor) {
-          segCoords.push(route[i + 1]);
-        } else {
+        let curColor = colorForHr(hrAtPointIdx(0));
+        let segCoords = [route[0], route[1]];
+        for (let i = 1; i < totalPts - 1; i++) {
+          const nextColor = colorForHr(hrAtPointIdx(i));
+          if (nextColor === curColor) {
+            segCoords.push(route[i + 1]);
+          } else {
+            L.polyline(segCoords, { color: curColor, weight: 5, opacity: 0.92 }).addTo(fg);
+            curColor = nextColor;
+            segCoords = [route[i], route[i + 1]];
+          }
+        }
+        if (segCoords.length > 1) {
           L.polyline(segCoords, { color: curColor, weight: 5, opacity: 0.92 }).addTo(fg);
-          curColor = nextColor;
-          segCoords = [route[i], route[i + 1]];
         }
-      }
-      if (segCoords.length > 1) {
-        L.polyline(segCoords, { color: curColor, weight: 5, opacity: 0.92 }).addTo(fg);
-      }
 
-      L.circleMarker(route[0], { radius: 6, color: "#5ba87d", fillColor: "#5ba87d", fillOpacity: 1 })
-        .bindTooltip("Başlangıç")
-        .addTo(fg);
-      L.circleMarker(route[totalPts - 1], { radius: 6, color: "#131412", fillColor: "#eceae2", fillOpacity: 1 })
-        .bindTooltip("Bitiş")
-        .addTo(fg);
+        L.circleMarker(route[0], { radius: 6, color: "#5ba87d", fillColor: "#5ba87d", fillOpacity: 1 })
+          .bindTooltip("Başlangıç")
+          .addTo(fg);
+        L.circleMarker(route[totalPts - 1], { radius: 6, color: "#131412", fillColor: "#eceae2", fillOpacity: 1 })
+          .bindTooltip("Bitiş")
+          .addTo(fg);
 
-      if (hrSeries.length) {
-        let peakVal = -1;
-        let peakIdx = 0;
-        hrSeries.forEach((v, idx) => {
-          if (Number(v) > peakVal) { peakVal = Number(v); peakIdx = idx; }
+        if (hrSeries.length) {
+          let peakVal = -1;
+          let peakIdx = 0;
+          hrSeries.forEach((v, idx) => {
+            if (Number(v) > peakVal) { peakVal = Number(v); peakIdx = idx; }
+          });
+          if (peakVal > 0) {
+            const rIdx = Math.min(totalPts - 1, Math.round((peakIdx / Math.max(1, hrSeries.length - 1)) * (totalPts - 1)));
+            L.circleMarker(route[rIdx], { radius: 6, color: "#fff", weight: 2, fillColor: "#cc584c", fillOpacity: 1 })
+              .bindTooltip(`Tepe Nabız: ${peakVal} atım/dk`)
+              .addTo(fg);
+          }
+        }
+
+        state.routeLayer = fg.addTo(state.map);
+        state._pendingRouteBounds = fg.getBounds();
+        requestAnimationFrame(() => {
+          setTimeout(() => {
+            try {
+              state.map?.invalidateSize?.(true);
+              if (state._pendingRouteBounds) state.map.fitBounds(state._pendingRouteBounds, { padding: [24, 24] });
+            } catch (_) {}
+          }, 60);
         });
-        if (peakVal > 0) {
-          const rIdx = Math.min(totalPts - 1, Math.round((peakIdx / Math.max(1, hrSeries.length - 1)) * (totalPts - 1)));
-          L.circleMarker(route[rIdx], { radius: 6, color: "#fff", weight: 2, fillColor: "#cc584c", fillOpacity: 1 })
-            .bindTooltip(`Tepe Nabız: ${peakVal} atım/dk`)
-            .addTo(fg);
-        }
       }
-
-      state.routeLayer = fg.addTo(state.map);
-      state._pendingRouteBounds = fg.getBounds();
-      requestAnimationFrame(() => {
-        setTimeout(() => {
-          try {
-            state.map?.invalidateSize?.(true);
-            if (state._pendingRouteBounds) state.map.fitBounds(state._pendingRouteBounds, { padding: [24, 24] });
-          } catch (_) {}
-        }, 60);
-      });
     }
   }
 
@@ -5502,7 +5647,7 @@ function renderWorkouts() {
   if (Array.isArray(ts.cadence) && ts.cadence.length) datasets.push({ label: "Kadans (spm)", data: ts.cadence, borderColor: "#5b9bd5", tension: 0.3 });
 
   if (seriesCard) seriesCard.classList.toggle("hidden", datasets.length === 0);
-  if (datasets.length && sCtx) {
+  if (datasets.length && sCtx && typeof Chart !== "undefined") {
     state.charts.activitySeries = new Chart(sCtx, {
       type: "line",
       data: { labels: ts.labels || [], datasets },
@@ -5536,44 +5681,26 @@ function renderWorkouts() {
         }
       }
       if (elevBadge) elevBadge.textContent = `+${Math.round(gain)} m Tırmanış`;
-      if (state.charts.activityElev) state.charts.activityElev.destroy();
-      const elevDatasets = [
-        {
-          label: "Rakım (m)",
-          data: elevArr,
-          borderColor: "#968fd8",
-          backgroundColor: "rgba(150,143,216,0.16)",
-          fill: true,
-          tension: 0.35,
-          pointRadius: 0,
-          yAxisID: "y",
-        },
-      ];
-      if (hrSeries.length) {
-        elevDatasets.push({
-          label: "Nabız (atım/dk)",
-          data: hrSeries,
-          borderColor: "#cc584c",
-          borderDash: [4, 3],
-          tension: 0.35,
-          pointRadius: 0,
-          yAxisID: "y1",
+      if (state.charts.activityElev) {
+        state.charts.activityElev.destroy();
+        state.charts.activityElev = null;
+      }
+      if (typeof Chart !== "undefined") {
+        state.charts.activityElev = new Chart(eCtx, {
+          type: "line",
+          data: { labels: ts.labels || elevArr.map((_, i) => `#${i + 1}`), datasets: elevDatasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: "#9e9c93" } } },
+            scales: {
+              x: { ticks: { color: "#7a7870", maxTicksLimit: 8 }, grid: { color: "rgba(236,234,226,0.06)" } },
+              y: { position: "left", ticks: { color: "#968fd8" }, grid: { color: "rgba(236,234,226,0.06)" } },
+              y1: { position: "right", display: hrSeries.length > 0, ticks: { color: "#cc584c" }, grid: { drawOnChartArea: false } },
+            },
+          },
         });
       }
-      state.charts.activityElev = new Chart(eCtx, {
-        type: "line",
-        data: { labels: ts.labels || elevArr.map((_, i) => `#${i + 1}`), datasets: elevDatasets },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: "#9e9c93" } } },
-          scales: {
-            x: { ticks: { color: "#7a7870", maxTicksLimit: 8 }, grid: { color: "rgba(236,234,226,0.06)" } },
-            y: { position: "left", ticks: { color: "#968fd8" }, grid: { color: "rgba(236,234,226,0.06)" } },
-            y1: { position: "right", display: hrSeries.length > 0, ticks: { color: "#cc584c" }, grid: { drawOnChartArea: false } },
-          },
-        },
-      });
       renderCardiacDriftAndClimb(act, hrSeries, elevArr, gain);
     } else {
       if (state.charts.activityElev) {
@@ -5874,14 +6001,15 @@ function renderKochlerRotationAndPRs() {
   if (cardioPrBox) {
     cardioPrBox.innerHTML = branchRecords.length
       ? branchRecords
-          .map(
-            (r) => `
-          <button type="button" class="wk-pr-cell" onclick="selectActivity(${r.id})">
+          .map((r) => {
+            const safePrId = Number.isFinite(Number(r.id)) ? Number(r.id) : 0;
+            return `
+          <button type="button" class="wk-pr-cell" onclick="selectActivity(${safePrId})">
             <div class="wk-kpi-lbl">${escapeHtml(r.lbl)}</div>
             <div class="wk-pr-cell-val mono">${escapeHtml(r.val)}</div>
             <div class="wk-pr-cell-sub">${escapeHtml(r.sub)}</div>
-          </button>`
-          )
+          </button>`;
+          })
           .join("")
       : `<div class="wk-empty-state">Branş rekorları aktivite eklendikçe otomatik oluşur.</div>`;
   }
@@ -5942,7 +6070,7 @@ function renderKochlerRotationAndPRs() {
 }
 
 function applyMapTileLayer() {
-  if (!state.map) return;
+  if (!state.map || typeof L === "undefined") return;
   if (state.tileLayer) state.map.removeLayer(state.tileLayer);
   const mode = state.mapLayerMode || "dark";
   const cfg =
@@ -6015,10 +6143,74 @@ function renderRehydrationCard(act) {
   `;
 }
 
+let _leafletLoadPromise = null;
+function ensureLeafletLoaded() {
+  if (typeof L !== "undefined") return Promise.resolve();
+  if (_leafletLoadPromise) return _leafletLoadPromise;
+  _leafletLoadPromise = new Promise((resolve, reject) => {
+    if (!document.querySelector('link[href*="leaflet.min.css"]')) {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "./vendor/leaflet.min.css";
+      link.integrity = "sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H";
+      link.crossOrigin = "anonymous";
+      document.head.appendChild(link);
+    }
+    const existingScript = document.querySelector('script[src*="leaflet.min.js"]');
+    if (existingScript) {
+      if (typeof L !== "undefined") { resolve(); return; }
+      existingScript.addEventListener("load", () => resolve(), { once: true });
+      existingScript.addEventListener("error", () => reject(new Error("Leaflet yüklenemedi.")), { once: true });
+      return;
+    }
+    const sc = document.createElement("script");
+    sc.src = "./vendor/leaflet.min.js";
+    sc.integrity = "sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH";
+    sc.crossOrigin = "anonymous";
+    sc.async = true;
+    sc.onload = () => resolve();
+    sc.onerror = () => {
+      _leafletLoadPromise = null;
+      reject(new Error("Leaflet yüklenemedi."));
+    };
+    document.head.appendChild(sc);
+  });
+  return _leafletLoadPromise;
+}
+
+const _tsLoadingIds = new Set();
+async function ensureActivityTimeSeries(activityId) {
+  const numId = Number(activityId);
+  if (!Number.isFinite(numId) || !state.auth.authenticated || !state.auth.userId) return;
+  const act = (state.activities || []).find((a) => Number(a.activity_id) === numId);
+  if (!act || act.time_series !== undefined || _tsLoadingIds.has(numId)) return;
+  _tsLoadingIds.add(numId);
+  try {
+    const { data, error } = await sb
+      .from("activities")
+      .select("time_series")
+      .eq("user_id", state.auth.userId)
+      .eq("activity_id", numId)
+      .maybeSingle();
+    if (!error) {
+      act.time_series = data?.time_series || null;
+      if (state.workoutViewMode === "detail" && Number(state.selectedActivityId) === numId) {
+        renderWorkouts();
+      }
+    }
+  } catch (_) {
+  } finally {
+    _tsLoadingIds.delete(numId);
+  }
+}
+
 window.selectActivity = function (id) {
-  state.selectedActivityId = id;
+  const numId = Number(id);
+  if (!Number.isFinite(numId)) return;
+  state.selectedActivityId = numId;
   state.workoutViewMode = "detail";
   renderWorkouts();
+  ensureActivityTimeSeries(numId);
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
@@ -6119,33 +6311,38 @@ function renderWeekly() {
   const zList = w.zone_distribution || [];
   const zCtx = document.getElementById("weeklyZonesChart");
   if (zCtx) {
-    if (state.charts.weeklyZones) state.charts.weeklyZones.destroy();
-    state.charts.weeklyZones = new Chart(zCtx, {
-      type: "bar",
-      data: {
-        labels: zList.map((z) => z.zone),
-        datasets: [{ label: "Dakika", data: zList.map((z) => z.minutes), backgroundColor: ["#64748b", "#34c78a", "#38bdf8", "#f59e0b", "#ef4444"], borderRadius: 8 }],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: { x: { ticks: { color: "#cbd5e1" }, grid: { display: false } }, y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } } },
-      },
-    });
+    if (state.charts.weeklyZones) {
+      state.charts.weeklyZones.destroy();
+      state.charts.weeklyZones = null;
+    }
+    if (typeof Chart !== "undefined") {
+      state.charts.weeklyZones = new Chart(zCtx, {
+        type: "bar",
+        data: {
+          labels: zList.map((z) => z.zone),
+          datasets: [{ label: "Dakika", data: zList.map((z) => z.minutes), backgroundColor: ["#64748b", "#34c78a", "#38bdf8", "#f59e0b", "#ef4444"], borderRadius: 8 }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { ticks: { color: "#cbd5e1" }, grid: { display: false } }, y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } } },
+        },
+      });
+    }
   }
 
   const cs = w.cardio_vs_strength || {};
   document.getElementById("weekly-cardio-strength").innerHTML = `
     <div class="weather-kpis">
-      <div class="mini-box"><div class="mini-box-lbl">Kardiyo</div><div class="mini-box-val mono">${cs.cardio_sessions ?? 0} seans · ${cs.cardio_minutes ?? 0} dk</div></div>
-      <div class="mini-box"><div class="mini-box-lbl">Kuvvet (Dambıl)</div><div class="mini-box-val mono">${cs.strength_sessions ?? 0} seans · ${cs.strength_minutes ?? 0} dk</div></div>
+      <div class="mini-box"><div class="mini-box-lbl">Kardiyo</div><div class="mini-box-val mono">${escapeHtml(cs.cardio_sessions ?? 0)} seans · ${escapeHtml(cs.cardio_minutes ?? 0)} dk</div></div>
+      <div class="mini-box"><div class="mini-box-lbl">Kuvvet (Dambıl)</div><div class="mini-box-val mono">${escapeHtml(cs.strength_sessions ?? 0)} seans · ${escapeHtml(cs.strength_minutes ?? 0)} dk</div></div>
     </div>
   `;
 
   const sched = w.weekly_schedule || [];
   const fc = w.weather_forecast_7d || [];
-  const todayDayTr = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", weekday: "long" }).format(new Date());
+  const todayDayTr = IST_WEEKDAY_LONG_TR_FMT.format(new Date());
   document.getElementById("weekly-schedule-cards").innerHTML = sched
     .map((row, i) => {
       const wDay = fc[i] || {};
@@ -6159,7 +6356,7 @@ function renderWeekly() {
         <div style="font-size:11.5px; color:var(--emerald); font-weight:700;">${escapeHtml(row.focus)}</div>
         <div style="font-size:12px; color:var(--text-secondary); flex:1;">${escapeHtml(row.plan)}</div>
         <div class="mono" style="font-size:11px; color:var(--text-muted); border-top:1px solid var(--border); padding-top:6px;">
-          ${wDay.temp_max != null ? `${wDay.temp_min}–${wDay.temp_max}°C · 💧%${wDay.precip_prob}` : "--"}
+          ${wDay.temp_max != null ? `${escapeHtml(wDay.temp_min)}–${escapeHtml(wDay.temp_max)}°C · 💧%${escapeHtml(wDay.precip_prob)}` : "--"}
         </div>
       </div>`;
     })
@@ -6216,7 +6413,7 @@ function renderMonthly() {
     const sign = item.delta > 0 ? "+" : "";
     const arrow = st === "IMPROVING" ? "↑ Gelişiyor" : st === "DECLINING" ? "↓ Geriliyor" : "→ Stabil";
     const cls = st === "IMPROVING" ? "badge-ok" : st === "DECLINING" ? "badge-warn" : "badge-info";
-    return `<span class="badge ${cls}">${arrow} (${sign}${item.delta} ${unit})</span>`;
+    return `<span class="badge ${cls}">${arrow} (${escapeHtml(sign)}${escapeHtml(item.delta)} ${escapeHtml(unit)})</span>`;
   };
 
   const kpiCards = [
@@ -6248,8 +6445,8 @@ function renderMonthly() {
             const tooltip = `${d.date}: Hazırlık ${d.readiness_score ?? "--"}, ${d.workouts_count || 0} antrenman${d.workout_names?.length ? ` (${d.workout_names.join(", ")})` : ""}`;
             return `
             <div class="heatmap-cell ${cls}" title="${escapeHtml(tooltip)}">
-              <strong class="mono">${d.day_num}</strong>
-              <span style="font-size:10px; opacity:0.9;">${d.workouts_count > 0 ? `🏃${d.workouts_count}` : d.readiness_score != null ? `${d.readiness_score}` : "·"}</span>
+              <strong class="mono">${escapeHtml(d.day_num)}</strong>
+              <span style="font-size:10px; opacity:0.9;">${d.workouts_count > 0 ? `🏃${escapeHtml(d.workouts_count)}` : d.readiness_score != null ? `${escapeHtml(d.readiness_score)}` : "·"}</span>
             </div>`;
           })
           .join("")
@@ -6536,16 +6733,31 @@ function renderNotifications() {
     return;
   }
 
+  if (listEl.dataset.delegated !== "1") {
+    listEl.dataset.delegated = "1";
+    listEl.addEventListener("click", (ev) => {
+      const delBtn = ev.target?.closest?.("[data-notif-del]");
+      if (delBtn) {
+        window.deleteNotificationItem?.(ev, delBtn.getAttribute("data-notif-del") || "");
+        return;
+      }
+      const item = ev.target?.closest?.("[data-notif-id]");
+      if (item) {
+        window.openNotificationItem?.(item.getAttribute("data-notif-id") || "");
+      }
+    });
+  }
+
   listEl.innerHTML = list
     .map((n) => {
       const timeStr = fmtIstanbulDateTime(n.created_at);
       return `
-      <div class="notif-item ${n.read_at ? "" : "unread"}" onclick="openNotificationItem('${escapeHtml(n.id)}')">
+      <div class="notif-item ${n.read_at ? "" : "unread"}" data-notif-id="${escapeHtml(n.id)}">
         <div class="notif-item-head">
           <strong class="notif-item-title">${escapeHtml(n.title)}</strong>
           <div class="notif-item-meta">
             <span class="card-sub mono" style="font-size:10px; white-space:nowrap;">${escapeHtml(timeStr)}</span>
-            <button type="button" class="notif-del-btn" onclick="deleteNotificationItem(event, '${escapeHtml(n.id)}')" title="Bildirimi sil" aria-label="Bildirimi sil">×</button>
+            <button type="button" class="notif-del-btn" data-notif-del="${escapeHtml(n.id)}" title="Bildirimi sil" aria-label="Bildirimi sil">×</button>
           </div>
         </div>
         <div class="card-sub" style="color:var(--text-secondary); line-height:1.4;">${escapeHtml(n.body)}</div>
@@ -6692,9 +6904,10 @@ window.openNotificationItem = async function (id) {
   document.getElementById("notif-drawer")?.classList.add("hidden");
 
   const isDailyReport = n.type === "MORNING_REPORT" || n.payload?.focus_card === "ai-daily-insight-card";
-  const targetTab = isDailyReport
+  const rawTab = isDailyReport
     ? "weekly"
     : n.payload?.tab || (n.type === "WORKOUT_REPORT" ? "workouts" : n.type === "WEEKLY_CEO" || n.type === "MONTHLY_CEO" ? "weekly" : "dashboard");
+  const targetTab = VALID_TABS.has(rawTab) ? rawTab : "dashboard";
   const tabBtn = document.querySelector(`[data-tab="${targetTab}"]`);
   if (tabBtn) tabBtn.click();
 
@@ -6703,6 +6916,7 @@ window.openNotificationItem = async function (id) {
     state.selectedActivityId = Number(n.activity_id);
     state.workoutViewMode = "detail";
     renderWorkouts();
+    ensureActivityTimeSeries(n.activity_id);
   }
   if (n.type === "MONTHLY_CEO" || n.payload?.mode === "monthly") {
     switchCeoMode("monthly");
@@ -6740,7 +6954,8 @@ function updateGarminOnboardingBanner() {
   banner.classList.toggle("hidden", !needsSetup);
 }
 
-window.renderArchive = function () {
+let _archiveDebounceTimer = null;
+function renderArchiveNow() {
   const q = (document.getElementById("archive-search")?.value || "").trim().toLowerCase();
   const filtered = state.biometrics.filter((b) =>
     !q || String(b.log_date || "").includes(q) || (b.readiness_status || "").toLowerCase().includes(q) || (b.ai_daily_brief?.headline || "").toLowerCase().includes(q)
@@ -6752,11 +6967,11 @@ window.renderArchive = function () {
       (b) => `
       <div class="doc-entry">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <strong class="mono">${b.log_date}</strong>
-          <span class="badge ${b.readiness_score >= 80 ? "badge-ok" : b.readiness_score >= 60 ? "badge-info" : "badge-warn"}">Hazırlık ${b.readiness_score}/100</span>
+          <strong class="mono">${escapeHtml(b.log_date)}</strong>
+          <span class="badge ${b.readiness_score >= 80 ? "badge-ok" : b.readiness_score >= 60 ? "badge-info" : "badge-warn"}">Hazırlık ${escapeHtml(b.readiness_score ?? "--")}/100</span>
         </div>
         <div class="card-sub" style="margin-top:4px;">
-          BB ${b.body_battery_max ?? "--"} · Uyku ${b.sleep_score ?? "--"} · Kalp Dengesi ${b.hrv_nightly_avg ?? "--"} puan · Nabız ${b.rhr ?? "--"} atım/dk · Solunum ${b.sleep_respiration_avg ?? "--"} · Stres ${b.sleep_stress_avg ?? "--"}
+          BB ${escapeHtml(b.body_battery_max ?? "--")} · Uyku ${escapeHtml(b.sleep_score ?? "--")} · Kalp Dengesi ${escapeHtml(b.hrv_nightly_avg ?? "--")} puan · Nabız ${escapeHtml(b.rhr ?? "--")} atım/dk · Solunum ${escapeHtml(b.sleep_respiration_avg ?? "--")} · Stres ${escapeHtml(b.sleep_stress_avg ?? "--")}
         </div>
         <div style="font-size:12.5px; margin-top:4px; color:var(--text-secondary);">${escapeHtml(b.ai_daily_brief?.headline || "")}</div>
       </div>`
@@ -6770,21 +6985,31 @@ window.renderArchive = function () {
         ${filtered
           .map(
             (b) => `<tr>
-              <td class="mono">${b.log_date}</td>
-              <td class="mono"><strong>${b.readiness_score ?? "--"}</strong></td>
-              <td class="mono">${b.body_battery_max ?? "--"}</td>
-              <td class="mono">${b.sleep_score ?? "--"}</td>
-              <td class="mono">${b.hrv_nightly_avg ?? "--"} puan</td>
-              <td class="mono">${b.rhr ?? "--"} atım/dk</td>
-              <td class="mono">${b.sleep_respiration_avg ?? "--"}</td>
-              <td class="mono">${b.sleep_stress_avg ?? "--"}</td>
-              <td class="mono">%${b.spo2_avg ?? "--"}</td>
-              <td class="mono">${b.steps ?? "--"}</td>
+              <td class="mono">${escapeHtml(b.log_date)}</td>
+              <td class="mono"><strong>${escapeHtml(b.readiness_score ?? "--")}</strong></td>
+              <td class="mono">${escapeHtml(b.body_battery_max ?? "--")}</td>
+              <td class="mono">${escapeHtml(b.sleep_score ?? "--")}</td>
+              <td class="mono">${escapeHtml(b.hrv_nightly_avg ?? "--")} puan</td>
+              <td class="mono">${escapeHtml(b.rhr ?? "--")} atım/dk</td>
+              <td class="mono">${escapeHtml(b.sleep_respiration_avg ?? "--")}</td>
+              <td class="mono">${escapeHtml(b.sleep_stress_avg ?? "--")}</td>
+              <td class="mono">%${escapeHtml(b.spo2_avg ?? "--")}</td>
+              <td class="mono">${escapeHtml(b.steps ?? "--")}</td>
             </tr>`
           )
           .join("")}
       </tbody>
     </table>`;
+}
+
+window.renderArchive = function (immediate = false) {
+  if (immediate === true) {
+    clearTimeout(_archiveDebounceTimer);
+    renderArchiveNow();
+    return;
+  }
+  clearTimeout(_archiveDebounceTimer);
+  _archiveDebounceTimer = setTimeout(renderArchiveNow, 150);
 };
 
 window.switchSettingsSubTab = function (sub) {
@@ -6822,13 +7047,7 @@ function formatSyncLogTime(isoStr) {
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return raw.slice(0, 16).replace("T", " ");
   try {
-    return new Intl.DateTimeFormat("tr-TR", {
-      timeZone: "Europe/Istanbul",
-      day: "2-digit",
-      month: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(d);
+    return IST_SYNC_LOG_FMT.format(d);
   } catch (_) {
     return raw.slice(0, 16).replace("T", " ");
   }
@@ -7112,7 +7331,8 @@ window.exportUserHealthData = async function (format) {
         "endurance_score",
       ];
       const csvCell = (val) => {
-        const str = val == null ? "" : String(val);
+        let str = val == null ? "" : String(val);
+        if (/^[=+\-@\t\r]/.test(str)) str = "'" + str;
         return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
       };
       const rows = bios.map((b) =>
@@ -7199,6 +7419,20 @@ window.saveGarminIntegration = async function (ev) {
   const garminKey = document.getElementById("inp-garmin-key").value.trim();
   const geminiKey = document.getElementById("inp-gemini-key").value.trim();
   const btn = document.getElementById("btn-save-garmin");
+
+  if (baseUrl) {
+    try {
+      const parsed = new URL(baseUrl);
+      if (parsed.protocol !== "https:" || !ALLOWED_GARMIN_HOSTS.has(parsed.hostname) || parsed.username || parsed.password || parsed.port) {
+        showToast("Geçersiz Garmin API URL'si. Yalnızca resmi garmin.com HTTPS adresi kullanılabilir.");
+        return;
+      }
+    } catch (_) {
+      showToast("Geçersiz Garmin API URL biçimi.");
+      return;
+    }
+  }
+
   if (btn) btn.disabled = true;
 
   try {
@@ -7350,19 +7584,39 @@ window.quickSetCity = async function (city) {
 window.saveSettings = async function (ev) {
   ev.preventDefault();
   const watchModel = (document.getElementById("inp-watch-model")?.value || "").trim();
+  const numField = (id, label, min, max, isInt = true) => {
+    const raw = String(document.getElementById(id)?.value || "").trim().replace(",", ".");
+    if (!raw) return { ok: true, val: null };
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < min || n > max) {
+      return { ok: false, err: `${label} alanı ${min}–${max} aralığında olmalıdır.` };
+    }
+    return { ok: true, val: isInt ? Math.round(n) : Number(n.toFixed(2)) };
+  };
+  const checks = [
+    ["birth_year", numField("inp-birth", "Doğum yılı", 1920, 2020, true)],
+    ["base_rhr", numField("inp-rhr-base", "Normal RHR", 30, 120, true)],
+    ["rhr_warn_threshold", numField("inp-rhr-warn", "RHR uyarı eşiği", 35, 150, true)],
+    ["base_hrv_min", numField("inp-hrv-min", "HRV alt sınırı", 5, 200, true)],
+    ["hrv_warn_threshold", numField("inp-hrv-warn", "HRV uyarı eşiği", 5, 200, true)],
+    ["resp_warn_threshold", numField("inp-resp-warn", "Solunum uyarı eşiği", 8, 40, false)],
+    ["sleep_stress_threshold", numField("inp-stress-warn", "Uyku stresi eşiği", 5, 100, true)],
+    ["skin_temp_deviation_threshold", numField("inp-temp-warn", "Deri sıcaklığı eşiği", 0.1, 5, false)],
+    ["spo2_warn_threshold", numField("inp-spo2-warn", "SpO₂ uyarı eşiği", 70, 100, true)],
+  ];
+  for (const [, r] of checks) {
+    if (!r.ok) {
+      showToast(r.err);
+      return;
+    }
+  }
   const payload = {
     action: "update_settings",
     manual_city_override: document.getElementById("inp-city").value.trim() || null,
-    birth_year: Number(document.getElementById("inp-birth").value),
-    base_rhr: Number(document.getElementById("inp-rhr-base").value),
-    rhr_warn_threshold: Number(document.getElementById("inp-rhr-warn").value),
-    base_hrv_min: Number(document.getElementById("inp-hrv-min").value),
-    hrv_warn_threshold: Number(document.getElementById("inp-hrv-warn").value),
-    resp_warn_threshold: Number(document.getElementById("inp-resp-warn").value),
-    sleep_stress_threshold: Number(document.getElementById("inp-stress-warn").value),
-    skin_temp_deviation_threshold: Number(document.getElementById("inp-temp-warn").value),
-    spo2_warn_threshold: Number(document.getElementById("inp-spo2-warn").value),
   };
+  for (const [k, r] of checks) {
+    if (r.val !== null) payload[k] = r.val;
+  }
   try {
     showToast("Ayarlar ve konum güncelleniyor...");
     const res = await apiCall(payload);
@@ -7520,13 +7774,14 @@ window.submitBiometricModal = async (ev) => {
 
 window.exportCsv = function () {
   const headers = ["log_date", "readiness_score", "body_battery_max", "sleep_score", "hrv_nightly_avg", "rhr", "sleep_respiration_avg", "sleep_stress_avg", "skin_temp_deviation", "spo2_avg", "steps"];
-  const rows = state.biometrics.map((b) => headers.map((h) => b[h] ?? "").join(","));
-  const csv = [headers.join(","), ...rows].join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `GarminCoach_GunlukVeriler_${getIstanbulTodayIso()}.csv`;
-  a.click();
+  const csvCell = (val) => {
+    let str = val == null ? "" : String(val);
+    if (/^[=+\-@\t\r]/.test(str)) str = "'" + str;
+    return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+  };
+  const rows = state.biometrics.map((b) => headers.map((h) => csvCell(b[h])).join(","));
+  const csv = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+  downloadTextBlob(`GarminCoach_GunlukVeriler_${getIstanbulTodayIso()}.csv`, "text/csv;charset=utf-8", csv);
 };
 
 function getSavedAuthSession() {
@@ -7551,6 +7806,7 @@ function clearLocalAuthStorage() {
 
 function saveAuthSession(session, remember) {
   clearLocalAuthStorage();
+  try { localStorage.setItem(REMEMBER_PREF_KEY, remember ? "1" : "0"); } catch (_) {}
   const store = remember ? localStorage : sessionStorage;
   try {
     store.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
@@ -7559,6 +7815,7 @@ function saveAuthSession(session, remember) {
 
 function clearAuthSession() {
   clearLocalAuthStorage();
+  try { localStorage.removeItem(REMEMBER_PREF_KEY); } catch (_) {}
   try { window.GarminNativeNotif?.clearActionToken?.(); } catch (_) {}
 }
 
@@ -7657,6 +7914,7 @@ function openWorkoutDetailFromNotif(activityId) {
     state.selectedActivityId = Number(activityId);
     state.workoutViewMode = "detail";
     renderWorkouts();
+    ensureActivityTimeSeries(activityId);
   }
 }
 
@@ -7762,7 +8020,8 @@ window.handleNativeNotifRoute = function () {
       data.type === "MORNING_REPORT" ||
       data.type === "AI_INSIGHT" ||
       data.focus_card === "ai-daily-insight-card";
-    const targetTab = isDailyPush ? "weekly" : data.tab;
+    const rawTab = isDailyPush ? "weekly" : data.tab;
+    const targetTab = rawTab && VALID_TABS.has(rawTab) ? rawTab : null;
     if (targetTab) {
       document.querySelector(`[data-tab="${targetTab}"]`)?.click();
     }
@@ -7812,44 +8071,49 @@ async function initNativePushIfAvailable() {
     }
     if (perm.receive !== "granted") return;
 
-    push.addListener("registration", async (token) => {
-      if (!token?.value) return;
-      await registerFcmTokenToServer(token.value);
-    });
+    if (!state._pushListenersBound) {
+      state._pushListenersBound = true;
+      push.addListener("registration", async (token) => {
+        if (!token?.value) return;
+        await registerFcmTokenToServer(token.value);
+      });
 
-    push.addListener("pushNotificationReceived", (notification) => {
-      const data = notification?.data || {};
-      if (data.type === "WORKOUT_REPORT") {
-        showWorkoutReportLocalNotification(data);
-      }
-      loadAllData().catch(() => {});
-    });
+      push.addListener("pushNotificationReceived", (notification) => {
+        const data = notification?.data || {};
+        if (data.type === "WORKOUT_REPORT") {
+          showWorkoutReportLocalNotification(data);
+        }
+        loadAllData().catch(() => {});
+      });
 
-    push.addListener("pushNotificationActionPerformed", (action) => {
-      const data = action?.notification?.data || {};
-      loadAllData()
-        .then(() => {
-          const isDailyPush = data.type === "MORNING_REPORT" || data.type === "AI_INSIGHT" || data.focus_card === "ai-daily-insight-card";
-          const targetTab = isDailyPush ? "weekly" : data.tab;
-          if (targetTab) {
-            document.querySelector(`[data-tab="${targetTab}"]`)?.click();
-          }
-          if (data.activity_id) {
-            state.activityFilter = "ALL";
-            state.selectedActivityId = Number(data.activity_id);
-            state.workoutViewMode = "detail";
-            renderWorkouts();
-          }
-          if (data.mode === "monthly" || data.type === "MONTHLY_CEO") {
-            switchCeoMode("monthly");
-          } else if (data.mode === "weekly" || data.type === "WEEKLY_CEO") {
-            switchCeoMode("weekly");
-          } else if (isDailyPush || data.mode === "daily") {
-            switchCeoMode("daily");
-          }
-        })
-        .catch(() => {});
-    });
+      push.addListener("pushNotificationActionPerformed", (action) => {
+        const data = action?.notification?.data || {};
+        loadAllData()
+          .then(() => {
+            const isDailyPush = data.type === "MORNING_REPORT" || data.type === "AI_INSIGHT" || data.focus_card === "ai-daily-insight-card";
+            const rawTab = isDailyPush ? "weekly" : data.tab;
+            const targetTab = rawTab && VALID_TABS.has(rawTab) ? rawTab : null;
+            if (targetTab) {
+              document.querySelector(`[data-tab="${targetTab}"]`)?.click();
+            }
+            if (data.activity_id) {
+              state.activityFilter = "ALL";
+              state.selectedActivityId = Number(data.activity_id);
+              state.workoutViewMode = "detail";
+              renderWorkouts();
+              ensureActivityTimeSeries(data.activity_id);
+            }
+            if (data.mode === "monthly" || data.type === "MONTHLY_CEO") {
+              switchCeoMode("monthly");
+            } else if (data.mode === "weekly" || data.type === "WEEKLY_CEO") {
+              switchCeoMode("weekly");
+            } else if (isDailyPush || data.mode === "daily") {
+              switchCeoMode("daily");
+            }
+          })
+          .catch(() => {});
+      });
+    }
 
     await push.register();
   } catch (_) {}
@@ -7861,15 +8125,20 @@ async function completeAuthSuccess(sessionData, remember) {
     throw new Error("Geçersiz oturum yanıtı.");
   }
 
-  const { data: sbData, error: sbErr } = await sb.auth.setSession({
-    access_token: rawSess.access_token,
-    refresh_token: rawSess.refresh_token,
-  });
-  if (sbErr || !sbData?.session) {
-    throw new Error(sbErr?.message || "Oturum doğrulanamadı.");
+  try { localStorage.setItem(REMEMBER_PREF_KEY, remember ? "1" : "0"); } catch (_) {}
+
+  let activeSess = rawSess;
+  if (!sessionData?._alreadyLive) {
+    const { data: sbData, error: sbErr } = await sb.auth.setSession({
+      access_token: rawSess.access_token,
+      refresh_token: rawSess.refresh_token,
+    });
+    if (sbErr || !sbData?.session) {
+      throw new Error(sbErr?.message || "Oturum doğrulanamadı.");
+    }
+    activeSess = sbData.session;
   }
 
-  const activeSess = sbData.session;
   const u = sessionData?.user || activeSess.user || {};
   const displayName =
     u.display_name ||
@@ -7990,7 +8259,7 @@ async function initAuthGate() {
       if (saved || liveSess.user) {
         if (bootSub) bootSub.textContent = "Oturum doğrulanıyor...";
         const remember = saved ? Boolean(saved.remembered) : true;
-        await completeAuthSuccess({ session: liveSess, user: liveSess.user }, remember);
+        await completeAuthSuccess({ session: liveSess, user: liveSess.user, _alreadyLive: true }, remember);
         hideBootSplash();
         return;
       }
@@ -8154,9 +8423,49 @@ window.saveAppCredentials = async function (ev) {
 
 window.logoutApp = async function () {
   try {
-    await sb.auth.signOut();
+    await window.GarminAiInsights?.revokeTokens?.().catch(() => {});
+  } catch (_) {}
+  try {
+    await sb.auth.signOut().catch(() => sb.auth.signOut({ scope: "local" }).catch(() => {}));
   } catch (_) {}
   clearAuthSession();
+  try {
+    [localStorage, sessionStorage].forEach((store) => {
+      if (!store) return;
+      [ALERT_ACK_STORAGE_KEY, "garmincoach_weather_theme_cache_v2", "garmincoach.aiInsightExpanded"].forEach((k) => {
+        try { store.removeItem(k); } catch (_) {}
+      });
+      const toRemove = [];
+      for (let i = 0; i < store.length; i++) {
+        const k = store.key(i);
+        if (k && (k.startsWith("gc_hydration_") || k.startsWith("garmin_auto_sync_") || k.startsWith("sb-"))) {
+          toRemove.push(k);
+        }
+      }
+      toRemove.forEach((k) => { try { store.removeItem(k); } catch (_) {} });
+    });
+  } catch (_) {}
+  if ("caches" in window) {
+    caches.delete("garmincoach-share-temp-v1").catch(() => {});
+  }
+
+  Object.keys(state.charts || {}).forEach((k) => {
+    const ch = state.charts[k];
+    if (ch && typeof ch.destroy === "function") {
+      try { ch.destroy(); } catch (_) {}
+    }
+    state.charts[k] = null;
+  });
+  if (state.routeLayer && state.map) {
+    try { state.map.removeLayer(state.routeLayer); } catch (_) {}
+  }
+  if (state.map) {
+    try { state.map.remove(); } catch (_) {}
+  }
+  state.routeLayer = null;
+  state.tileLayer = null;
+  state.map = null;
+
   state.auth = {
     authenticated: false,
     userId: null,
@@ -8171,15 +8480,32 @@ window.logoutApp = async function () {
   state.weekly = null;
   state.monthly = null;
   state.notifications = [];
+  state.hydrationTodayMl = 0;
   state.integration = null;
   state.syncLogs = [];
   state.selectedActivityId = null;
   state.workoutViewMode = "list";
   state._autoGpsChecked = false;
   state._pushInitialized = false;
+  state._loadAllPromise = null;
+  state._dirtyTabs = new Set(["dashboard", "workouts", "weekly", "archive", "settings"]);
 
   document.getElementById("notif-drawer")?.classList.add("hidden");
+  document.getElementById("alerts-drawer")?.classList.add("hidden");
   document.getElementById("garmin-setup-banner")?.classList.add("hidden");
+  const coachReply = document.getElementById("coach-chat-reply");
+  if (coachReply) coachReply.innerHTML = "";
+  const coachQ = document.getElementById("coach-question-input");
+  if (coachQ) coachQ.value = "";
+  ["inp-garmin-key", "inp-gemini-key", "archive-search"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.value = "";
+  });
+  ["rolling-doc-list", "biometrics-archive-table", "wk-list"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = "";
+  });
+
   clearRedAlertUi();
   window.__GC_FIRST_NAME = "";
   const brandEl = document.getElementById("brand-watch-label");
@@ -8368,6 +8694,14 @@ function initPullToRefresh() {
   document.addEventListener("touchcancel", resetIndicator, { passive: true });
 }
 
+let _lastSwUpdateCheckAt = 0;
+function triggerThrottledSwUpdate() {
+  const now = Date.now();
+  if (now - _lastSwUpdateCheckAt < 30 * 60 * 1000) return;
+  _lastSwUpdateCheckAt = now;
+  window.__GC_SW_REG?.update?.().catch(() => {});
+}
+
 function initCapacitorBackButton() {
   const capApp = window.Capacitor?.Plugins?.App;
   if (!capApp || typeof capApp.addListener !== "function") return;
@@ -8375,7 +8709,7 @@ function initCapacitorBackButton() {
   try {
     capApp.addListener("appStateChange", ({ isActive }) => {
       if (isActive) {
-        window.__GC_SW_REG?.update?.().catch(() => {});
+        triggerThrottledSwUpdate();
       }
     });
   } catch (_) {}
@@ -8389,6 +8723,7 @@ function initCapacitorBackButton() {
         "quick-add-sheet",
         "body-metric-modal",
         "body-ai-modal",
+        "lab-detail-sheet",
         "lab-modal",
         "lab-parse-overlay",
         "med-modal",
@@ -8398,6 +8733,13 @@ function initCapacitorBackButton() {
       const hasOpenModal = openModalIds.some((id) => document.getElementById(id)?.classList.contains("open"));
       if (hasOpenModal) {
         window.closeModals?.();
+        window.closeLabDetailSheet?.();
+        window.GarminMeds?.closeModal?.();
+        window.GarminMeds?.closeScanModal?.();
+        window.GarminBodyScale?.closeBodyMetricModal?.();
+        window.GarminBodyScale?.closeScaleModal?.();
+        window.closeLabModal?.();
+        window.closeLabParseOverlay?.();
         openModalIds.forEach((id) => document.getElementById(id)?.classList.remove("open"));
         return;
       }
@@ -8440,9 +8782,33 @@ function initCapacitorBackButton() {
   } catch (_) {}
 }
 
+const LAB_SLIDE_CHART_KEYS = [
+  "labSleep",
+  "hrvNight",
+  "intradayHr",
+  "bbIntraday",
+  "labStress",
+  "labVo2",
+  "labEndurance",
+  "labFitAge",
+  "labRespSpo2",
+  "labMove",
+  "trend",
+];
+
+function resizeActiveLabSlideChart(idx) {
+  const key = LAB_SLIDE_CHART_KEYS[idx];
+  if (!key) return;
+  try {
+    state.charts?.[key]?.resize?.();
+  } catch (_) {}
+}
+
 function syncLabCarouselHeight() {
+  const section = document.getElementById("lab-carousel-section");
+  if (!section || !section.classList.contains("is-open")) return;
   const track = document.getElementById("lab-carousel-track");
-  if (!track) return;
+  if (!track || track.offsetParent === null) return;
   const slides = track.querySelectorAll(".lab-carousel-slide");
   if (!slides.length) return;
   const idx = Math.max(0, Math.min(slides.length - 1, Number(state._labSlideIndex) || 0));
@@ -8498,9 +8864,7 @@ window.goToLabSlide = function (idx) {
   const left = Math.max(0, slides[clamped].offsetLeft - slides[0].offsetLeft);
   track.scrollTo({ left, behavior: "smooth" });
   updateLabCarouselUi(clamped);
-  try {
-    Object.values(state.charts || {}).forEach((c) => c?.resize?.());
-  } catch (_) {}
+  resizeActiveLabSlideChart(clamped);
 };
 
 window.moveLabCarousel = function (delta) {
@@ -8548,7 +8912,11 @@ function initLabCarousel() {
     const ro = new ResizeObserver(() => syncLabCarouselHeight());
     track.querySelectorAll(".lab-carousel-slide > .card").forEach((card) => ro.observe(card));
   }
-  window.addEventListener("resize", syncLabCarouselHeight);
+  let _resizeDebTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(_resizeDebTimer);
+    _resizeDebTimer = setTimeout(syncLabCarouselHeight, 150);
+  });
 
   updateLabCarouselUi(0);
 }
@@ -8643,12 +9011,13 @@ document.addEventListener("DOMContentLoaded", () => {
       .register("./sw.js", { updateViaCache: "none" })
       .then((reg) => {
         window.__GC_SW_REG = reg;
+        _lastSwUpdateCheckAt = Date.now();
         reg.update().catch(() => {});
       })
       .catch(() => {});
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) {
-        window.__GC_SW_REG?.update?.().catch(() => {});
+        triggerThrottledSwUpdate();
       }
     });
   }

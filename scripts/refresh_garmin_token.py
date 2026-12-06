@@ -20,6 +20,9 @@ def require_env(name: str) -> str:
     return val
 
 
+ALLOWED_GARMIN_HOSTS = {"personal.connectapi.garmin.com", "connectapi.garmin.com"}
+
+
 def is_allowed_garmin_base(raw_url: str) -> str:
     cleaned = (raw_url or "").strip().rstrip("/")
     if not cleaned:
@@ -27,8 +30,17 @@ def is_allowed_garmin_base(raw_url: str) -> str:
     try:
         parsed = urllib.parse.urlparse(cleaned)
         host = (parsed.hostname or "").lower()
-        if parsed.scheme == "https" and (host == "connectapi.garmin.com" or host.endswith(".garmin.com")):
-            return cleaned
+        if (
+            parsed.scheme == "https"
+            and parsed.port is None
+            and not parsed.username
+            and not parsed.password
+            and parsed.path in ("", "/")
+            and not parsed.query
+            and not parsed.fragment
+            and host in ALLOWED_GARMIN_HOSTS
+        ):
+            return f"https://{host}"
     except Exception:
         pass
     return DEFAULT_GARMIN_BASE
@@ -134,8 +146,9 @@ def main() -> int:
         supabase_request(
             supabase_url,
             service_key,
-            "GET",
-            "/rest/v1/user_integrations?select=user_id,garmin_api_key,garmin_api_base_url,garmin_bearer_expires_at,connection_status",
+            "POST",
+            "/rest/v1/rpc/get_user_integration_secrets",
+            {"p_user_id": None},
         )
         or []
     )

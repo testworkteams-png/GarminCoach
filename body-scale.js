@@ -31,12 +31,47 @@
     escListenerAttached: false,
   };
 
+  const TR_DATE_SHORT_FMT = new Intl.DateTimeFormat("tr-TR", {
+    timeZone: "Europe/Istanbul",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const TR_CHART_DAY_FMT = new Intl.DateTimeFormat("tr-TR", {
+    timeZone: "Europe/Istanbul",
+    day: "2-digit",
+    month: "2-digit",
+  });
+  const TR_DAY_MONTH_LONG_FMT = new Intl.DateTimeFormat("tr-TR", {
+    timeZone: "Europe/Istanbul",
+    day: "numeric",
+    month: "long",
+  });
+  const IST_DAY_MONTH_SHORT_FMT = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Istanbul",
+    day: "numeric",
+    month: "numeric",
+  });
+  const IST_LOCAL_INPUT_FMT = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Istanbul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const TR_NUM_FMT_CACHE = new Map();
+
   function esc(str) {
     return String(str ?? "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function toast(msg) {
@@ -49,57 +84,41 @@
     if (!isoStr) return "--";
     const dt = new Date(isoStr);
     if (Number.isNaN(dt.getTime())) return String(isoStr).slice(0, 10);
-    return new Intl.DateTimeFormat("tr-TR", {
-      timeZone: "Europe/Istanbul",
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(dt);
+    return TR_DATE_SHORT_FMT.format(dt);
   }
 
   function fmtChartDay(isoStr) {
     if (!isoStr) return "--";
     const dt = new Date(isoStr);
     if (Number.isNaN(dt.getTime())) return String(isoStr).slice(5, 10);
-    return new Intl.DateTimeFormat("tr-TR", {
-      timeZone: "Europe/Istanbul",
-      day: "2-digit",
-      month: "2-digit",
-    }).format(dt);
+    return TR_CHART_DAY_FMT.format(dt);
   }
 
   function fmtTr(val, decimals = 1) {
     if (val === null || val === undefined || val === "") return "--";
     const num = Number(val);
     if (!Number.isFinite(num)) return "--";
-    return new Intl.NumberFormat("tr-TR", {
-      minimumFractionDigits: decimals,
-      maximumFractionDigits: decimals,
-    }).format(num);
+    const dec = Math.max(0, Math.min(6, Number(decimals) || 0));
+    let fmt = TR_NUM_FMT_CACHE.get(dec);
+    if (!fmt) {
+      fmt = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+      TR_NUM_FMT_CACHE.set(dec, fmt);
+    }
+    return fmt.format(num);
   }
 
   function fmtDayMonthLong(isoStr) {
     if (!isoStr) return "--";
     const dt = new Date(isoStr);
     if (Number.isNaN(dt.getTime())) return String(isoStr).slice(0, 10);
-    return new Intl.DateTimeFormat("tr-TR", {
-      timeZone: "Europe/Istanbul",
-      day: "numeric",
-      month: "long",
-    }).format(dt);
+    return TR_DAY_MONTH_LONG_FMT.format(dt);
   }
 
   function fmtDayMonthShort(isoStr) {
     if (!isoStr) return "--";
     const dt = new Date(isoStr);
     if (Number.isNaN(dt.getTime())) return String(isoStr).slice(5, 10);
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Europe/Istanbul",
-      day: "numeric",
-      month: "numeric",
-    }).formatToParts(dt);
+    const parts = IST_DAY_MONTH_SHORT_FMT.formatToParts(dt);
     const m = {};
     for (const p of parts) m[p.type] = p.value;
     return `${Number(m.day)}/${Number(m.month)}`;
@@ -108,15 +127,7 @@
   function toLocalDatetimeInputValue(dateObjOrIso) {
     const dt = dateObjOrIso ? new Date(dateObjOrIso) : new Date();
     const safeDt = Number.isNaN(dt.getTime()) ? new Date() : dt;
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Europe/Istanbul",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }).formatToParts(safeDt);
+    const parts = IST_LOCAL_INPUT_FMT.formatToParts(safeDt);
     const m = {};
     for (const p of parts) m[p.type] = p.value;
     const hh = m.hour === "24" ? "00" : m.hour;
@@ -173,6 +184,8 @@
           ctx.drawImage(img, 0, 0, w, h);
           const dataUrl = canvas.toDataURL("image/jpeg", 0.86);
           const base64 = dataUrl.split(",")[1] || "";
+          canvas.width = 0;
+          canvas.height = 0;
           resolve({ base64, mimeType: "image/jpeg" });
         };
         img.src = String(reader.result || "");
@@ -498,6 +511,7 @@
     if (!gridEl) return;
 
     const latest = moduleState.records[0];
+    moduleState._donutRenderedKey = latest ? `${latest.id}:${latest.updated_at || latest.measured_at || ""}` : "empty";
     if (!latest) {
       if (heroWeightEl) heroWeightEl.textContent = "--";
       if (heroDeltaEl) heroDeltaEl.innerHTML = "";
@@ -546,7 +560,7 @@
         const statusColor = band ? band.color : "var(--text-dim)";
 
         return `
-        <button type="button" class="body-param-tile" onclick="openBodyMetricModal('${esc(m.key)}')">
+        <button type="button" class="body-param-tile" data-body-action="open-metric" data-metric="${esc(m.key)}">
           <div class="body-param-lbl" title="${esc(m.label)}">${esc(m.label)}</div>
           <div class="body-param-main">
             <span class="body-param-val mono">${esc(valText)}</span>
@@ -572,6 +586,7 @@
     }
 
     const latest = moduleState.records[0];
+    moduleState._donutRenderedKey = latest ? `${latest.id}:${latest.updated_at || latest.measured_at || ""}` : "empty";
     if (!latest || latest.weight_kg == null) {
       layoutEl.classList.add("hidden");
       if (emptyEl) {
@@ -914,7 +929,7 @@
       tabsEl.innerHTML = visible
         .map(
           (m) => `
-        <button type="button" class="body-detail-tab${m.key === metric.key ? " active" : ""}" data-metric="${esc(m.key)}" onclick="openBodyMetricModal('${esc(m.key)}')">${esc(m.tabLabel)}</button>`
+        <button type="button" class="body-detail-tab${m.key === metric.key ? " active" : ""}" data-body-action="open-metric" data-metric="${esc(m.key)}">${esc(m.tabLabel)}</button>`
         )
         .join("");
 
@@ -1008,7 +1023,7 @@
           </div>
           <div class="body-history-actions">
             ${statusBadge}
-            <button type="button" class="btn btn-sm body-del-btn" onclick="deleteBodyComposition('${esc(r.id)}')" title="Kaydı Sil">Sil</button>
+            <button type="button" class="btn btn-sm body-del-btn" data-body-action="delete-record" data-record-id="${esc(r.id)}" title="Kaydı Sil">Sil</button>
           </div>
         </div>`;
       })
@@ -1309,11 +1324,43 @@
     });
   }
 
+  function bindDelegatedBodyListeners() {
+    if (moduleState.delegatedBound) return;
+    moduleState.delegatedBound = true;
+    ["body-latest-grid", "body-detail-tabs", "body-history-list"].forEach((cid) => {
+      const container = document.getElementById(cid);
+      if (!container) return;
+      container.addEventListener("click", (ev) => {
+        const btn = ev.target?.closest?.("[data-body-action]");
+        if (!btn) return;
+        const action = btn.getAttribute("data-body-action");
+        if (action === "open-metric") {
+          openBodyMetricModal(btn.getAttribute("data-metric") || "weight_kg");
+        } else if (action === "delete-record") {
+          deleteRecord(btn.getAttribute("data-record-id") || "");
+        }
+      });
+    });
+  }
+
+  async function cancelWeighInRemindersOnly() {
+    try {
+      window.GarminNativeNotif?.cancelWeighInReminder?.();
+    } catch (_) {}
+    try {
+      const localNotifs = window.Capacitor?.Plugins?.LocalNotifications;
+      if (localNotifs) {
+        await localNotifs.cancel({ notifications: [{ id: WEIGH_IN_NOTIF_ID }] });
+      }
+    } catch (_) {}
+  }
+
   async function initForUser(auth, sbClient) {
     moduleState.auth = auth || null;
     moduleState.sbClient = sbClient || null;
     bindFileInputOnce();
     bindGlobalEscOnce();
+    bindDelegatedBodyListeners();
     if (!auth?.authenticated || !auth?.userId || !sbClient) return;
     await refresh();
     await consumeSharedScaleImageIfAny();
@@ -1325,6 +1372,14 @@
     moduleState.records = [];
     moduleState.activeAiNotificationId = null;
     moduleState.analyzingAi = false;
+    moduleState.parsing = false;
+    moduleState._donutRenderedKey = null;
+    moduleState.settings = {
+      garmin_auto_sync_scale: false,
+      weigh_in_reminder_enabled: false,
+      weigh_in_interval_days: 3,
+      weigh_in_reminder_time: "08:00",
+    };
     if (moduleState.donutChart) {
       moduleState.donutChart.destroy();
       moduleState.donutChart = null;
@@ -1333,6 +1388,7 @@
       moduleState.detailChart.destroy();
       moduleState.detailChart = null;
     }
+    cancelWeighInRemindersOnly();
     closeQuickAddSheet();
     closeScaleModal();
     closeBodyMetricModal();
@@ -1395,8 +1451,8 @@
     if (input) input.click();
   }
 
-  async function processScaleBase64(base64, mimeType = "image/jpeg") {
-    if (!base64 || moduleState.parsing) return;
+  async function processScaleBase64(base64, mimeType = "image/jpeg", alreadyLocked = false) {
+    if (!base64 || (!alreadyLocked && moduleState.parsing)) return;
     moduleState.parsing = true;
     openScaleModal({}, "screenshot_ai");
     const loadingEl = document.getElementById("scale-ai-loading");
@@ -1438,6 +1494,7 @@
 
   async function handleScreenshotSelected(file) {
     if (!file || moduleState.parsing) return;
+    moduleState.parsing = true;
     openScaleModal({}, "screenshot_ai");
     const loadingEl = document.getElementById("scale-ai-loading");
     const saveBtn = document.getElementById("btn-scale-save");
@@ -1447,13 +1504,17 @@
     }
     if (saveBtn) saveBtn.disabled = true;
 
+    let handoff = false;
     try {
       const { base64, mimeType } = await fileToResizedJpegBase64(file);
-      await processScaleBase64(base64, mimeType);
+      handoff = true;
+      await processScaleBase64(base64, mimeType, true);
     } catch (err) {
       if (loadingEl) loadingEl.classList.add("hidden");
       if (saveBtn) saveBtn.disabled = false;
       toast(`Okuma hatası: ${err.message} · Değerleri elle girebilirsiniz.`);
+    } finally {
+      if (!handoff) moduleState.parsing = false;
     }
   }
 
@@ -1782,7 +1843,11 @@
   }
 
   function onTabShown() {
-    renderStructureDonut();
+    const latest = moduleState.records[0];
+    const desiredKey = latest ? `${latest.id}:${latest.updated_at || latest.measured_at || ""}` : "empty";
+    if (!moduleState.donutChart || moduleState._donutRenderedKey !== desiredKey) {
+      renderStructureDonut();
+    }
     if (moduleState.donutChart) {
       try {
         moduleState.donutChart.resize();

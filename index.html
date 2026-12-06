@@ -11,13 +11,15 @@
     }
   </script>
   <meta name="theme-color" content="#131412" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://server.arcgisonline.com; connect-src 'self' https://htooqswstuuzslvrgxsx.supabase.co wss://htooqswstuuzslvrgxsx.supabase.co https://api.open-meteo.com https://api.bigdatacloud.net https://photon.komoot.io https://server.arcgisonline.com; worker-src 'self'; object-src 'none'; base-uri 'self';" />
   <title>GarminCoach · Biyometri Kronometresi</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="preconnect" href="https://htooqswstuuzslvrgxsx.supabase.co" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -1612,7 +1614,7 @@
                     </div>
                     <div class="field">
                       <label for="inp-birth">Doğum yılı</label>
-                      <input id="inp-birth" type="number" inputmode="numeric" />
+                      <input id="inp-birth" type="number" min="1920" max="2020" inputmode="numeric" />
                     </div>
                   </div>
                 </div>
@@ -1633,14 +1635,14 @@
                           <div class="field">
                             <label for="inp-rhr-base">Normal</label>
                             <div class="st-field-unit-wrap">
-                              <input id="inp-rhr-base" type="number" inputmode="numeric" />
+                              <input id="inp-rhr-base" type="number" min="30" max="120" inputmode="numeric" />
                               <span class="st-unit">atım/dk</span>
                             </div>
                           </div>
                           <div class="field">
                             <label for="inp-rhr-warn">Uyarı</label>
                             <div class="st-field-unit-wrap">
-                              <input id="inp-rhr-warn" type="number" inputmode="numeric" />
+                              <input id="inp-rhr-warn" type="number" min="35" max="150" inputmode="numeric" />
                               <span class="st-unit">atım/dk</span>
                             </div>
                           </div>
@@ -1653,14 +1655,14 @@
                           <div class="field">
                             <label for="inp-hrv-min">Alt sınır</label>
                             <div class="st-field-unit-wrap">
-                              <input id="inp-hrv-min" type="number" inputmode="numeric" />
+                              <input id="inp-hrv-min" type="number" min="5" max="200" inputmode="numeric" />
                               <span class="st-unit">puan</span>
                             </div>
                           </div>
                           <div class="field">
                             <label for="inp-hrv-warn">Uyarı</label>
                             <div class="st-field-unit-wrap">
-                              <input id="inp-hrv-warn" type="number" inputmode="numeric" />
+                              <input id="inp-hrv-warn" type="number" min="5" max="200" inputmode="numeric" />
                               <span class="st-unit">puan</span>
                             </div>
                           </div>
@@ -1673,14 +1675,14 @@
                           <div class="field">
                             <label for="inp-resp-warn">Gece solunum</label>
                             <div class="st-field-unit-wrap">
-                              <input id="inp-resp-warn" type="number" step="0.1" inputmode="decimal" />
+                              <input id="inp-resp-warn" type="number" min="8" max="40" step="0.1" inputmode="decimal" />
                               <span class="st-unit">n/dk</span>
                             </div>
                           </div>
                           <div class="field">
                             <label for="inp-spo2-warn">SpO₂ uyarı</label>
                             <div class="st-field-unit-wrap">
-                              <input id="inp-spo2-warn" type="number" inputmode="numeric" />
+                              <input id="inp-spo2-warn" type="number" min="70" max="100" inputmode="numeric" />
                               <span class="st-unit">%</span>
                             </div>
                           </div>
@@ -1693,14 +1695,14 @@
                           <div class="field">
                             <label for="inp-stress-warn">Uyku stresi</label>
                             <div class="st-field-unit-wrap">
-                              <input id="inp-stress-warn" type="number" inputmode="numeric" />
+                              <input id="inp-stress-warn" type="number" min="5" max="100" inputmode="numeric" />
                               <span class="st-unit">puan</span>
                             </div>
                           </div>
                           <div class="field">
                             <label for="inp-temp-warn">Deri sıcaklığı</label>
                             <div class="st-field-unit-wrap">
-                              <input id="inp-temp-warn" type="number" step="0.1" inputmode="decimal" />
+                              <input id="inp-temp-warn" type="number" min="0.1" max="5" step="0.1" inputmode="decimal" />
                               <span class="st-unit">+°C</span>
                             </div>
                           </div>
@@ -2589,14 +2591,13 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="theme-engine.js"></script>
-  <script src="ai-insights.js"></script>
-  <script src="body-scale.js"></script>
-  <script src="health-meds.js"></script>
-  <script src="lab-reports.js"></script>
-  <script src="app.js"></script>
+  <script defer src="./vendor/supabase.min.js" integrity="sha384-2zrRDgDHSYB/GN3nFW3fsZXoxEhKIr3N2h63Tc6DEOB9JJdFIu8xMJT2Cph/gBil" crossorigin="anonymous"></script>
+  <script defer src="./vendor/chart.umd.min.js" integrity="sha384-NrKB+u6Ts6AtkIhwPixiKTzgSKNblyhlk0Sohlgar9UHUBzai/sgnNNWWd291xqt" crossorigin="anonymous"></script>
+  <script defer src="theme-engine.js"></script>
+  <script defer src="ai-insights.js"></script>
+  <script defer src="body-scale.js"></script>
+  <script defer src="health-meds.js"></script>
+  <script defer src="lab-reports.js"></script>
+  <script defer src="app.js"></script>
 </body>
 </html>

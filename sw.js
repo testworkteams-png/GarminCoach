@@ -1,8 +1,56 @@
-const CACHE_NAME = "garmincoach-shell-v103";
+const CACHE_NAME = "garmincoach-shell-v105";
+const CDN_CACHE_NAME = "garmincoach-cdn-v1";
 const SHARE_CACHE_NAME = "garmincoach-share-temp-v1";
 const SHARE_IMAGE_KEY = "./__shared-scale-image";
 const SHARE_PDF_KEY = "./__shared-lab-pdf";
-const SHELL_ASSETS = ["./", "./index.html", "./styles.css", "./theme-engine.js", "./ai-insights.js", "./body-scale.js", "./health-meds.js", "./lab-reports.js", "./app.js", "./manifest.json", "./icon.svg"];
+const SHARE_MAX_BYTES = 10 * 1024 * 1024;
+const SHARE_TTL_MS = 10 * 60 * 1000;
+const ALLOWED_SHARE_MIMES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+  "application/pdf",
+]);
+const CDN_HOSTS = new Set([
+  "fonts.googleapis.com",
+  "fonts.gstatic.com",
+]);
+const SHELL_ASSETS = [
+  "./index.html",
+  "./styles.css",
+  "./vendor/supabase.min.js",
+  "./vendor/chart.umd.min.js",
+  "./vendor/leaflet.min.js",
+  "./vendor/leaflet.min.css",
+  "./theme-engine.js",
+  "./ai-insights.js",
+  "./body-scale.js",
+  "./health-meds.js",
+  "./lab-reports.js",
+  "./app.js",
+  "./manifest.json",
+  "./icon.svg",
+];
+
+async function purgeExpiredShareEntries() {
+  try {
+    const cache = await caches.open(SHARE_CACHE_NAME);
+    const keys = await cache.keys();
+    const now = Date.now();
+    await Promise.all(
+      keys.map(async (req) => {
+        const resp = await cache.match(req);
+        const ts = Number(resp?.headers?.get("X-Cached-At") || 0);
+        if (!ts || now - ts > SHARE_TTL_MS) {
+          await cache.delete(req);
+        }
+      })
+    );
+  } catch (_) {}
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -20,10 +68,13 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
+  const keep = new Set([CACHE_NAME, SHARE_CACHE_NAME, CDN_CACHE_NAME]);
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== SHARE_CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k))))
+      .then(() => purgeExpiredShareEntries())
+      .then(() => self.clients.claim())
   );
 });
 
@@ -38,17 +89,25 @@ self.addEventListener("fetch", (event) => {
       (async () => {
         let isPdf = false;
         try {
+          await purgeExpiredShareEntries();
           const formData = await event.request.formData();
           const file = formData.get("scale_image");
           if (file && typeof file.arrayBuffer === "function") {
-            isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
-            const cache = await caches.open(SHARE_CACHE_NAME);
-            await cache.put(
-              isPdf ? SHARE_PDF_KEY : SHARE_IMAGE_KEY,
-              new Response(file, {
-                headers: { "Content-Type": file.type || (isPdf ? "application/pdf" : "image/jpeg") },
-              })
-            );
+            const mime = String(file.type || "").toLowerCase();
+            isPdf = mime === "application/pdf" || /\.pdf$/i.test(file.name || "");
+            const mimeAllowed = ALLOWED_SHARE_MIMES.has(mime) || isPdf;
+            if (mimeAllowed && Number(file.size || 0) > 0 && Number(file.size || 0) <= SHARE_MAX_BYTES) {
+              const cache = await caches.open(SHARE_CACHE_NAME);
+              await cache.put(
+                isPdf ? SHARE_PDF_KEY : SHARE_IMAGE_KEY,
+                new Response(file, {
+                  headers: {
+                    "Content-Type": mime || (isPdf ? "application/pdf" : "image/jpeg"),
+                    "X-Cached-At": String(Date.now()),
+                  },
+                })
+              );
+            }
           }
         } catch (_) {}
         return Response.redirect(isPdf ? "./index.html?shared_lab=1" : "./index.html?shared_scale=1", 303);
@@ -58,25 +117,66 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (event.request.method !== "GET") return;
-  if (url.origin === self.location.origin) {
+
+  if (CDN_HOSTS.has(url.hostname)) {
     event.respondWith(
-      fetch(event.request)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
-          }
-          return res;
+      caches.open(CDN_CACHE_NAME).then((cache) =>
+        cache.match(event.request).then((cached) => {
+          if (cached) return cached;
+          return fetch(event.request).then((res) => {
+            if (res && res.ok) {
+              cache.put(event.request, res.clone()).catch(() => {});
+            }
+            return res;
+          });
         })
-        .catch(() =>
-          caches.match(event.request).then(
-            (r) =>
-              r ||
-              (event.request.mode === "navigate"
-                ? caches.match("./index.html").then((idx) => idx || new Response("Çevrimdışı", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } }))
-                : new Response("Çevrimdışı", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } }))
-          )
-        )
+      )
+    );
+    return;
+  }
+
+  if (url.origin === self.location.origin) {
+    if (event.request.mode === "navigate") {
+      event.respondWith(
+        (async () => {
+          const ac = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const timer = ac ? setTimeout(() => ac.abort(), 2000) : null;
+          try {
+            const res = await fetch(event.request, ac ? { signal: ac.signal } : undefined);
+            if (timer) clearTimeout(timer);
+            if (res && res.ok && url.search === "") {
+              const copy = res.clone();
+              event.waitUntil(caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {}));
+            }
+            return res;
+          } catch (_) {
+            if (timer) clearTimeout(timer);
+            const cached = (await caches.match(event.request)) || (await caches.match("./index.html"));
+            return cached || new Response("Çevrimdışı", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+          }
+        })()
+      );
+      return;
+    }
+
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(event.request).then((cached) => {
+          const netFetch = fetch(event.request)
+            .then((res) => {
+              if (res && res.ok && url.search === "") {
+                cache.put(event.request, res.clone()).catch(() => {});
+              }
+              return res;
+            })
+            .catch(() => cached || new Response("Çevrimdışı", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } }));
+          if (cached) {
+            event.waitUntil(netFetch.catch(() => {}));
+            return cached;
+          }
+          return netFetch;
+        })
+      )
     );
   }
 });

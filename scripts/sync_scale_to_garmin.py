@@ -1,6 +1,8 @@
 import inspect
+import math
 import os
 import sys
+import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set
 
@@ -19,7 +21,8 @@ def to_float(val: Any) -> Optional[float]:
     if val is None or val == "":
         return None
     try:
-        return float(val)
+        num = float(val)
+        return num if math.isfinite(num) else None
     except (TypeError, ValueError):
         return None
 
@@ -28,7 +31,8 @@ def to_int(val: Any) -> Optional[int]:
     if val is None or val == "":
         return None
     try:
-        return int(round(float(val)))
+        num = float(val)
+        return int(round(num)) if math.isfinite(num) else None
     except (TypeError, ValueError):
         return None
 
@@ -82,17 +86,35 @@ def main() -> int:
         return 1
 
     supabase = create_client(supabase_url, supabase_key)
+    target_user_id = os.getenv("TARGET_USER_ID", "").strip()
+    if target_user_id:
+        try:
+            target_user_id = str(uuid.UUID(target_user_id))
+        except ValueError:
+            print("[HATA] Geçersiz TARGET_USER_ID UUID formatı.", file=sys.stderr)
+            return 1
+
     disabled_users = get_disabled_auto_sync_users(supabase)
 
-    pending_resp = (
+    query = (
         supabase.table("body_composition")
         .select("*")
         .eq("garmin_synced", False)
-        .order("measured_at", desc=False)
-        .execute()
     )
+    if target_user_id:
+        query = query.eq("user_id", target_user_id)
+    pending_resp = query.order("measured_at", desc=False).execute()
     all_pending: List[Dict[str, Any]] = pending_resp.data or []
     eligible = [r for r in all_pending if str(r.get("user_id") or "") not in disabled_users]
+
+    if not target_user_id:
+        distinct_users = {str(r.get("user_id") or "").strip() for r in eligible if r.get("user_id")}
+        if len(distinct_users) > 1:
+            print(
+                "[HATA] Güvenlik gereği TARGET_USER_ID tanımlanmadan birden fazla kullanıcının verisi tek Garmin hesabına aktarılamaz.",
+                file=sys.stderr,
+            )
+            return 1
 
     if not eligible:
         print(
@@ -107,8 +129,12 @@ def main() -> int:
     except Exception as exc:
         err_msg = f"Garmin Connect giriş hatası: {str(exc)[:420]}"
         print(f"[HATA] {err_msg}", file=sys.stderr)
-        for row in eligible:
-            supabase.table("body_composition").update({"garmin_sync_error": err_msg}).eq("id", row["id"]).execute()
+        try:
+            row_ids = [r["id"] for r in eligible if r.get("id") is not None]
+            if row_ids:
+                supabase.table("body_composition").update({"garmin_sync_error": err_msg}).in_("id", row_ids).execute()
+        except Exception as db_exc:
+            print(f"[WARN] Giriş hatası DB'ye yazılamadı: {type(db_exc).__name__}", file=sys.stderr)
         return 1
 
     success_count = 0
@@ -133,7 +159,10 @@ def main() -> int:
             error_count += 1
             err_msg = str(exc)[:500]
             print(f"[HATA] {rec_id}: {err_msg}", file=sys.stderr)
-            supabase.table("body_composition").update({"garmin_sync_error": err_msg}).eq("id", rec_id).execute()
+            try:
+                supabase.table("body_composition").update({"garmin_sync_error": err_msg}).eq("id", rec_id).execute()
+            except Exception as db_exc:
+                print(f"[WARN] {rec_id} hata kaydı yazılamadı: {type(db_exc).__name__}", file=sys.stderr)
 
     print(f"Tamamlandı -> Başarılı: {success_count}, Hatalı: {error_count}")
     return 0 if error_count == 0 else 1

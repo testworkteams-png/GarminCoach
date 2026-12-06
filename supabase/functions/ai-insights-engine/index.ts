@@ -99,16 +99,17 @@ function toIstanbulDateStr(input: string | number | Date): string {
 
 async function verifyCronSecret(req: Request, supabase: any): Promise<boolean> {
   const provided = String(req.headers.get("x-cron-secret") || "").trim();
+  if (provided.length < 16) return false;
   const envSecret = String(Deno.env.get("CRON_SECRET") || "").trim();
-  if (envSecret && provided) {
-    return provided === envSecret;
-  }
-  const { data, error } = await supabase.rpc("verify_cron_secret", { provided });
-  if (!error) return data === true;
-  if (error.code === "PGRST202" || String(error.message || "").includes("verify_cron_secret")) {
+  if (envSecret && constantTimeEq(provided, envSecret)) {
     return true;
   }
-  return false;
+  const { data, error } = await supabase.rpc("verify_cron_secret", { provided });
+  if (error) {
+    console.warn("verify_cron_secret rpc err:", error.message || error);
+    return false;
+  }
+  return data === true;
 }
 
 function getIstanbulNow() {
@@ -218,7 +219,8 @@ async function callGeminiWithSystemPrompt(promptText: string, customKey?: string
       if (parsed && typeof parsed === "object" && parsed.title && parsed.summary && parsed.action_tip) {
         return parsed;
       }
-    } catch (_) {
+    } catch (gemErr) {
+      console.warn("ai-insights gemini attempt failed:", modelName, String(gemErr).slice(0, 140));
       continue;
     }
   }
@@ -245,18 +247,37 @@ function b64UrlDecodeToStr(b64: string): string | null {
   }
 }
 
-async function getActionHmacKey(): Promise<CryptoKey | null> {
-  const secret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-  if (!secret) return null;
-  const raw = new TextEncoder().encode(`${secret}:garmincoach-notif-action-v1`);
-  return crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+let cachedActionHmacKey: { key: CryptoKey; expMs: number } | null = null;
+
+async function getActionHmacKey(supabase: any): Promise<CryptoKey | null> {
+  if (cachedActionHmacKey && Date.now() < cachedActionHmacKey.expMs) {
+    return cachedActionHmacKey.key;
+  }
+  let secret = String(Deno.env.get("NOTIF_ACTION_HMAC_SECRET") || "").trim();
+  if (!secret && supabase) {
+    try {
+      const { data } = await supabase.rpc("get_vault_secret", { p_name: "notif_action_hmac_secret" });
+      if (data) secret = String(data).trim();
+    } catch (_) {}
+  }
+  if (!secret || secret.length < 32) return null;
+  const raw = new TextEncoder().encode(`${secret}:garmincoach-notif-action-v2`);
+  const key = await crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  cachedActionHmacKey = { key, expMs: Date.now() + 10 * 60 * 1000 };
+  return key;
 }
 
-async function signNotifActionToken(userId: string): Promise<string | null> {
-  const key = await getActionHmacKey();
+async function signNotifActionToken(supabase: any, userId: string, tokenVersion = 1): Promise<string | null> {
+  const key = await getActionHmacKey(supabase);
   if (!key || !userId) return null;
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(userId));
-  return `${b64UrlEncode(userId)}.${b64UrlEncode(new Uint8Array(sig))}`;
+  const payload = {
+    u: userId,
+    v: Number(tokenVersion) || 1,
+    exp: Math.floor(Date.now() / 1000) + 30 * 86400,
+  };
+  const payloadB64 = b64UrlEncode(JSON.stringify(payload));
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`v2.${payloadB64}`));
+  return `v2.${payloadB64}.${b64UrlEncode(new Uint8Array(sig))}`;
 }
 
 function constantTimeEq(a: string, b: string): boolean {
@@ -266,15 +287,37 @@ function constantTimeEq(a: string, b: string): boolean {
   return diff === 0;
 }
 
-async function verifyNotifActionToken(token: string): Promise<string | null> {
+async function verifyNotifActionToken(supabase: any, token: string): Promise<string | null> {
   const parts = String(token || "").trim().split(".");
-  if (parts.length !== 2) return null;
-  const userId = b64UrlDecodeToStr(parts[0]);
-  if (!userId || !/^[0-9a-f-]{36}$/i.test(userId)) return null;
-  const expected = await signNotifActionToken(userId);
-  if (!expected) return null;
-  const expParts = expected.split(".");
-  return constantTimeEq(parts[1], expParts[1]) ? userId : null;
+  if (parts.length !== 3 || parts[0] !== "v2") return null;
+  const key = await getActionHmacKey(supabase);
+  if (!key) return null;
+  const expectedSig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`v2.${parts[1]}`));
+  const expectedSigB64 = b64UrlEncode(new Uint8Array(expectedSig));
+  if (!constantTimeEq(parts[2], expectedSigB64)) return null;
+
+  const decoded = b64UrlDecodeToStr(parts[1]);
+  if (!decoded) return null;
+  let parsed: any = null;
+  try {
+    parsed = JSON.parse(decoded);
+  } catch (_) {
+    return null;
+  }
+  const userId = String(parsed?.u || "");
+  const ver = Number(parsed?.v);
+  const exp = Number(parsed?.exp);
+  if (!UUID_RE.test(userId)) return null;
+  if (!Number.isInteger(ver) || ver < 1) return null;
+  if (!Number.isFinite(exp) || exp <= Math.floor(Date.now() / 1000)) return null;
+
+  const { data: settingsRow } = await supabase
+    .from("athlete_settings")
+    .select("notif_token_version")
+    .eq("user_id", userId)
+    .maybeSingle();
+  const currentVer = Number(settingsRow?.notif_token_version ?? 1);
+  return currentVer === ver ? userId : null;
 }
 
 function deterministicNotifId(seed: string): string {
@@ -285,7 +328,12 @@ function deterministicNotifId(seed: string): string {
   return String(202600 + (Math.abs(h) % 900));
 }
 
+let cachedFcmToken: { token: string; projectId: string; expMs: number } | null = null;
+
 async function getFcmAccessToken(serviceAccountJson: string): Promise<{ token: string; projectId: string } | null> {
+  if (cachedFcmToken && Date.now() < cachedFcmToken.expMs) {
+    return { token: cachedFcmToken.token, projectId: cachedFcmToken.projectId };
+  }
   try {
     const sa = JSON.parse(serviceAccountJson);
     if (!sa?.client_email || !sa?.private_key || !sa?.project_id) return null;
@@ -327,7 +375,13 @@ async function getFcmAccessToken(serviceAccountJson: string): Promise<{ token: s
     });
     if (!tokenRes.ok) return null;
     const tokenJson = await tokenRes.json();
-    return tokenJson?.access_token ? { token: tokenJson.access_token, projectId: sa.project_id } : null;
+    if (!tokenJson?.access_token) return null;
+    cachedFcmToken = {
+      token: tokenJson.access_token,
+      projectId: sa.project_id,
+      expMs: Date.now() + 50 * 60 * 1000,
+    };
+    return { token: tokenJson.access_token, projectId: sa.project_id };
   } catch (_) {
     return null;
   }
@@ -380,7 +434,7 @@ async function sendFcmAndInAppNotification(
       .from("notifications")
       .insert({
         user_id: userId,
-        type: "MORNING_REPORT",
+        type: "AI_INSIGHT",
         title,
         body: inAppBody,
         report_date: dateStr,
@@ -419,8 +473,8 @@ async function sendFcmAndInAppNotification(
     const auth = await getFcmAccessToken(fcmSa);
     if (auth) {
       const notifIdStr = deterministicNotifId(`ai:${dateStr}:${insight.id}`);
-      for (const tk of tokenSet) {
-        try {
+      const results = await Promise.allSettled(
+        Array.from(tokenSet).map(async (tk) => {
           const r = await fetch(`https://fcm.googleapis.com/v1/projects/${auth.projectId}/messages:send`, {
             method: "POST",
             headers: { Authorization: `Bearer ${auth.token}`, "Content-Type": "application/json" },
@@ -447,17 +501,21 @@ async function sendFcmAndInAppNotification(
             signal: AbortSignal.timeout(8000),
           });
           if (r.ok) {
-            sentCount++;
-          } else {
-            failedCount++;
-            const errTxt = await r.text();
-            if (errTxt.includes("UNREGISTERED") || errTxt.includes("INVALID_ARGUMENT")) {
-              await supabase.from("user_push_tokens").update({ enabled: false }).eq("user_id", userId).eq("fcm_token", tk);
+            return true;
+          }
+          const errTxt = await r.text();
+          if (errTxt.includes("UNREGISTERED") || errTxt.includes("INVALID_ARGUMENT")) {
+            await supabase.from("user_push_tokens").update({ enabled: false }).eq("user_id", userId).eq("fcm_token", tk);
+            if (settings?.fcm_token === tk) {
+              await supabase.from("athlete_settings").update({ fcm_token: null }).eq("user_id", userId);
             }
           }
-        } catch (_) {
-          failedCount++;
-        }
+          return false;
+        })
+      );
+      for (const res of results) {
+        if (res.status === "fulfilled" && res.value === true) sentCount++;
+        else failedCount++;
       }
       pushStatus = sentCount > 0 ? "SENT" : "FAILED";
       if (sentCount > 0) pushSentAt = new Date().toISOString();
@@ -764,7 +822,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "nativeQuickAction") {
       const actionToken = String(req.headers.get("x-notif-action-token") || body.action_token || "").trim();
-      const verifiedUserId = await verifyNotifActionToken(actionToken);
+      const verifiedUserId = await verifyNotifActionToken(supabase, actionToken);
       if (!verifiedUserId) {
         return jsonResp({ ok: false, error: "Geçersiz veya eksik bildirim aksiyon anahtarı." }, 401, req);
       }
@@ -789,6 +847,9 @@ Deno.serve(async (req: Request) => {
         if (insightId.startsWith("test-")) {
           return jsonResp({ ok: true, kind: "ai_feedback", feedback: fb, test: true }, 200, req);
         }
+        if (!UUID_RE.test(insightId)) {
+          return jsonResp({ ok: false, error: "Geçersiz insight_id formatı." }, 400, req);
+        }
         const { data: existing, error: fetchErr } = await supabase
           .from("ai_insights")
           .select("id, feedback")
@@ -798,14 +859,23 @@ Deno.serve(async (req: Request) => {
         if (fetchErr || !existing) {
           return jsonResp({ ok: false, error: "Öneri kaydı bulunamadı." }, 404, req);
         }
+        if (existing.feedback !== null) {
+          if (body.notification_id) {
+            await markNotificationReadSafe(supabase, verifiedUserId, body.notification_id, "AI_INSIGHT");
+          }
+          return jsonResp({ ok: true, kind: "ai_feedback", already_voted: true, feedback: existing.feedback }, 200, req);
+        }
         const { error: updErr } = await supabase
           .from("ai_insights")
           .update({ feedback: fb })
           .eq("id", insightId)
           .eq("user_id", verifiedUserId);
-        if (updErr) return jsonResp({ ok: false, error: updErr.message }, 400, req);
+        if (updErr) {
+          console.error("nativeQuickAction ai_feedback err:", updErr);
+          return jsonResp({ ok: false, error: "Geri bildirim kaydedilemedi." }, 400, req);
+        }
         if (body.notification_id) {
-          await markNotificationReadSafe(supabase, verifiedUserId, body.notification_id, "MORNING_REPORT");
+          await markNotificationReadSafe(supabase, verifiedUserId, body.notification_id, "AI_INSIGHT");
         }
         return jsonResp({ ok: true, kind: "ai_feedback", feedback: fb }, 200, req);
       }
@@ -815,7 +885,7 @@ Deno.serve(async (req: Request) => {
         const logDate = String(body.log_date || ist.dateStr).trim();
         const timeSlot = String(body.time_slot || "").trim();
         if (
-          !medicationId ||
+          !UUID_RE.test(medicationId) ||
           !/^\d{4}-\d{2}-\d{2}$/.test(logDate) ||
           !/^([01]\d|2[0-3]):[0-5]\d$/.test(timeSlot)
         ) {
@@ -901,18 +971,43 @@ Deno.serve(async (req: Request) => {
 
       const { data: allSettings } = await supabase
         .from("athlete_settings")
-        .select("*")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token")
         .not("user_id", "is", null)
-        .eq("ai_insights_enabled", true);
+        .eq("ai_insights_enabled", true)
+        .eq("daily_notification_enabled", true);
 
-      const { data: allInts } = await supabase.from("user_integrations").select("user_id, gemini_api_key");
+      const eligibleSettings = (allSettings || []).filter((s: any) => {
+        const m = String(s.notification_time || "09:00").match(/^(\d{2}):(\d{2})$/);
+        const targetH = m ? Number(m[1]) : 9;
+        const targetM = m ? Number(m[2]) : 0;
+        const targetMin = targetH * 60 + targetM;
+        const diff = (ist.minuteOfDay - targetMin + 1440) % 1440;
+        return diff >= 0 && diff < 25;
+      });
+
+      if (eligibleSettings.length === 0) {
+        return jsonResp(
+          {
+            ok: true,
+            action: "cronDispatch",
+            processed: 0,
+            skipped_outside_window: (allSettings || []).length,
+            sent_count: 0,
+            failed_count: 0,
+          },
+          200,
+          req
+        );
+      }
+
+      const { data: allInts } = await supabase.rpc("get_user_integration_secrets", { p_user_id: null });
       const keyMap = new Map<string, string | null>();
       for (const item of allInts || []) keyMap.set(item.user_id, item.gemini_api_key || null);
 
       let processed = 0;
       let sentCount = 0;
       let failedCount = 0;
-      for (const s of allSettings || []) {
+      for (const s of eligibleSettings) {
         const uid = s.user_id;
         processed++;
         try {
@@ -926,15 +1021,8 @@ Deno.serve(async (req: Request) => {
           );
 
           if (gen.insight && s.daily_notification_enabled) {
-            const m = String(s.notification_time || "09:00").match(/^(\d{2}):(\d{2})$/);
-            const targetH = m ? Number(m[1]) : 9;
-            const targetM = m ? Number(m[2]) : 0;
-            const targetMin = targetH * 60 + targetM;
-            const wrappedDiff = (ist.minuteOfDay - targetMin + 1440) % 1440;
-            if (wrappedDiff < 25) {
-              const notifResult = await sendFcmAndInAppNotification(supabase, uid, s, gen.insight, ist.dateStr);
-              if (notifResult?.sent) sentCount++;
-            }
+            const notifResult = await sendFcmAndInAppNotification(supabase, uid, s, gen.insight, ist.dateStr);
+            if (notifResult?.sent) sentCount++;
           }
         } catch (err) {
           failedCount++;
@@ -950,10 +1038,15 @@ Deno.serve(async (req: Request) => {
     }
 
     const userId = authUser.id;
-    const [{ data: settings }, { data: integ }] = await Promise.all([
-      supabase.from("athlete_settings").select("*").eq("user_id", userId).maybeSingle(),
-      supabase.from("user_integrations").select("gemini_api_key").eq("user_id", userId).maybeSingle(),
+    const [{ data: settings }, { data: integRows }] = await Promise.all([
+      supabase
+        .from("athlete_settings")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version")
+        .eq("user_id", userId)
+        .maybeSingle(),
+      supabase.rpc("get_user_integration_secrets", { p_user_id: userId }),
     ]);
+    const integ = Array.isArray(integRows) ? integRows[0] || null : integRows || null;
 
     let activeSettings = settings;
     if (!activeSettings) {
@@ -968,6 +1061,20 @@ Deno.serve(async (req: Request) => {
       activeSettings = inserted;
     }
 
+    const tokenVer = Number(activeSettings?.notif_token_version ?? 1) || 1;
+
+    if (action === "revokeNotifActionTokens") {
+      const nextVer = tokenVer + 1;
+      const { error: revErr } = await supabase
+        .from("athlete_settings")
+        .update({ notif_token_version: nextVer, updated_at: new Date().toISOString() })
+        .eq("user_id", userId);
+      if (revErr) {
+        return jsonResp({ ok: false, error: "Aksiyon anahtarı iptal edilemedi." }, 500, req);
+      }
+      return jsonResp({ ok: true, notif_token_version: nextVer }, 200, req);
+    }
+
     if (action === "getLatestInsight") {
       const [{ data: list }, nativeActionToken] = await Promise.all([
         supabase
@@ -977,7 +1084,7 @@ Deno.serve(async (req: Request) => {
           .order("date", { ascending: false })
           .order("created_at", { ascending: false })
           .limit(5),
-        signNotifActionToken(userId),
+        signNotifActionToken(supabase, userId, tokenVer),
       ]);
 
       return jsonResp({
@@ -995,6 +1102,17 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "generateInsight") {
+      const forceGen = Boolean(body.force);
+      if (forceGen) {
+        const { data: qData } = await supabase.rpc("consume_ai_quota", {
+          p_user_id: userId,
+          p_action: "generateInsight_force",
+          p_limit: 10,
+        });
+        if (qData && qData.allowed === false) {
+          return jsonResp({ ok: false, error: "Günlük AI özeti yenileme sınırına (10) ulaşıldı." }, 429, req);
+        }
+      }
       const [res, nativeActionToken] = await Promise.all([
         generateOrFetchInsightForUser(
           supabase,
@@ -1002,9 +1120,9 @@ Deno.serve(async (req: Request) => {
           activeSettings,
           integ?.gemini_api_key || null,
           ist.dateStr,
-          Boolean(body.force)
+          forceGen
         ),
-        signNotifActionToken(userId),
+        signNotifActionToken(supabase, userId, tokenVer),
       ]);
       return jsonResp({
         ok: true,
@@ -1022,7 +1140,9 @@ Deno.serve(async (req: Request) => {
     if (action === "submitFeedback") {
       const insightId = String(body.insight_id || "").trim();
       const fb = Number(body.feedback);
-      if (!insightId) return jsonResp({ ok: false, error: "insight_id gereklidir." }, 400, req);
+      if (!UUID_RE.test(insightId)) {
+        return jsonResp({ ok: false, error: "Geçersiz insight_id formatı." }, 400, req);
+      }
       if (fb !== 1 && fb !== -1) {
         return jsonResp({ ok: false, error: "feedback yalnızca 1 veya -1 olabilir." }, 400, req);
       }
@@ -1095,7 +1215,7 @@ Deno.serve(async (req: Request) => {
         );
       }
 
-      const nativeActionToken = await signNotifActionToken(userId);
+      const nativeActionToken = await signNotifActionToken(supabase, userId, updatedSet?.notif_token_version ?? tokenVer);
       return jsonResp({
         ok: true,
         native_action_token: nativeActionToken,

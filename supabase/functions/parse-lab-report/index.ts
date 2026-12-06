@@ -305,18 +305,96 @@ function sanitize(raw: any) {
   };
 }
 
-async function handleAnalyzeSummary(supabase: any, authUser: any, body: any, apiKey: string, req?: Request) {
+async function resolveLabGeminiKey(supabase: any, userId: string): Promise<string | null> {
+  const { data } = await supabase.rpc("get_user_integration_secrets", { p_user_id: userId });
+  const userInt = Array.isArray(data) ? data[0] : data;
+  return (userInt?.gemini_api_key && String(userInt.gemini_api_key).trim()) || Deno.env.get("GEMINI_API_KEY") || null;
+}
+
+async function consumeLabQuota(supabase: any, userId: string, action: string, limit: number): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.rpc("consume_ai_quota", {
+      p_user_id: userId,
+      p_action: action,
+      p_limit: limit,
+    });
+    if (error) return true;
+    return data?.allowed !== false;
+  } catch (_) {
+    return true;
+  }
+}
+
+function parseDataUrlSafe(rawInput: string, defaultMime: string): { ok: true; data: string; mime: string } | { ok: false; error: string; status: number } {
+  const trimmed = String(rawInput || "").trim();
+  if (trimmed.length > 15_000_000) {
+    return { ok: false, error: "Dosya çok büyük (maks ~10 MB).", status: 413 };
+  }
+  let data = trimmed;
+  let mime = defaultMime;
+  if (data.startsWith("data:")) {
+    const commaIdx = data.indexOf(",");
+    if (commaIdx <= 5 || commaIdx > 80) {
+      return { ok: false, error: "Geçersiz dosya veri biçimi.", status: 400 };
+    }
+    const header = data.slice(5, commaIdx);
+    const semiIdx = header.indexOf(";");
+    if (semiIdx <= 0 || !header.slice(semiIdx + 1).includes("base64")) {
+      return { ok: false, error: "Geçersiz base64 başlığı.", status: 400 };
+    }
+    mime = header.slice(0, semiIdx).trim().toLowerCase();
+    data = data.slice(commaIdx + 1).replace(/\s+/g, "");
+  }
+  if (mime === "image/jpg") mime = "image/jpeg";
+  return { ok: true, data, mime };
+}
+
+function verifyBase64FileMagic(b64: string, mime: string): boolean {
+  try {
+    const sample = b64.slice(0, 32);
+    const bin = atob(sample);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    if (mime === "application/pdf") return bytes.length >= 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
+    if (mime === "image/jpeg") return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    if (mime === "image/png") return bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+    if (mime === "image/webp") {
+      return bytes.length >= 12 &&
+        bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+        bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+    }
+    if (mime === "image/heic") {
+      return bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
+    }
+    return false;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function handleAnalyzeSummary(supabase: any, authUser: any, body: any, req?: Request) {
   const reportId = body.report_id ? String(body.report_id).trim() : null;
   const force = Boolean(body.force);
 
   const [repRes, medRes] = await Promise.all([
     supabase.from("lab_reports").select("id, report_date, lab_name, ai_summary").eq("user_id", authUser.id).order("report_date", { ascending: false }).limit(30),
-    supabase.from("medications").select("name, dose, kind").eq("user_id", authUser.id).eq("active", true),
+    supabase.from("medications").select("name, dose, kind").eq("user_id", authUser.id).eq("active", true).limit(200),
   ]);
 
-  if (repRes.error) return jsonResp({ ok: false, error: repRes.error.message }, 500, req);
+  if (repRes.error) {
+    console.error("lab_reports select err:", repRes.error);
+    return jsonResp({ ok: false, error: "Laboratuvar raporları okunamadı." }, 500, req);
+  }
   const reports = repRes.data || [];
   if (!reports.length) return jsonResp({ ok: true, summary: null, cached: false }, 200, req);
+
+  if (reportId) {
+    const targetRep = reports.find((r: any) => r.id === reportId);
+    if (!targetRep) return jsonResp({ ok: false, error: "Rapor bulunamadı." }, 404, req);
+    if (!force && targetRep.ai_summary) {
+      return jsonResp({ ok: true, summary: targetRep.ai_summary, cached: true }, 200, req);
+    }
+  }
 
   const reportIds = reports.map((r: any) => r.id);
   const resRes = await supabase
@@ -326,18 +404,15 @@ async function handleAnalyzeSummary(supabase: any, authUser: any, body: any, api
     .in("report_id", reportIds)
     .limit(3000);
 
-  if (resRes.error) return jsonResp({ ok: false, error: resRes.error.message }, 500, req);
+  if (resRes.error) {
+    console.error("lab_results select err:", resRes.error);
+    return jsonResp({ ok: false, error: "Tahlil sonuçları okunamadı." }, 500, req);
+  }
   const results = resRes.data || [];
   const activeMeds = medRes.data || [];
   const fingerprint = `${reportIds.slice().sort().join(",")}#${results.length}::${activeMeds.map((m: any) => `${m.name}:${m.dose || ""}`).sort().join(",")}`;
 
-  if (reportId) {
-    const targetRep = reports.find((r: any) => r.id === reportId);
-    if (!targetRep) return jsonResp({ ok: false, error: "Rapor bulunamadı." }, 404, req);
-    if (!force && targetRep.ai_summary) {
-      return jsonResp({ ok: true, summary: targetRep.ai_summary, cached: true }, 200, req);
-    }
-  } else if (!force) {
+  if (!reportId && !force) {
     const { data: ov } = await supabase
       .from("lab_ai_overview")
       .select("fingerprint, summary")
@@ -347,6 +422,16 @@ async function handleAnalyzeSummary(supabase: any, authUser: any, body: any, api
       return jsonResp({ ok: true, summary: ov.summary, cached: true }, 200, req);
     }
   }
+
+  if (force) {
+    const sumQuota = await consumeLabQuota(supabase, authUser.id, "lab_summary_force", 10);
+    if (!sumQuota) {
+      return jsonResp({ ok: false, error: "Günlük tahlil özeti yenileme sınırına (10) ulaşıldı." }, 429, req);
+    }
+  }
+
+  const apiKey = await resolveLabGeminiKey(supabase, authUser.id);
+  if (!apiKey) return jsonResp({ ok: false, error: "GEMINI_API_KEY tanımlı değil." }, 500, req);
 
   const byReport = new Map<string, any[]>();
   for (const r of results) {
@@ -422,7 +507,10 @@ Görev: Kullanıcının tüm tahlil geçmişini ve takviyelerini birlikte değer
 Yalnızca şu JSON şemasını döndür: {"summary": "3-4 cümlelik akıcı Türkçe yorum"}`;
   }
 
+  const summaryDeadline = Date.now() + 50000;
   for (const modelName of MODELS) {
+    const remaining = summaryDeadline - Date.now();
+    if (remaining < 3000) break;
     try {
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`,
@@ -432,7 +520,7 @@ Yalnızca şu JSON şemasını döndür: {"summary": "3-4 cümlelik akıcı Tür
             "Content-Type": "application/json",
             "x-goog-api-key": apiKey,
           },
-          signal: AbortSignal.timeout(35000),
+          signal: AbortSignal.timeout(Math.min(35000, remaining)),
           body: JSON.stringify({
             contents: [{ parts: [{ text: focusPrompt }] }],
             generationConfig: buildGenConfig(modelName, 0.3, 900),
@@ -469,7 +557,9 @@ Yalnızca şu JSON şemasını döndür: {"summary": "3-4 cümlelik akıcı Tür
         if (ovErr) console.error("lab_ai_overview upsert err:", ovErr);
       }
       return jsonResp({ ok: true, summary: text, cached: false, fingerprint, model_used: modelName }, 200, req);
-    } catch (_) {}
+    } catch (sumErr) {
+      console.warn("analyzeSummary gemini err:", modelName, String(sumErr).slice(0, 140));
+    }
   }
 
   return jsonResp({ ok: false, error: "AI özeti şu an oluşturulamadı." }, 502, req);
@@ -529,22 +619,24 @@ function sanitizeMedItems(raw: any) {
 }
 
 async function handleParseMedicationLabel(body: any, apiKey: string, req?: Request) {
-  let data = String(body.file_base64 || "").trim();
-  let mime = String(body.mime_type || "image/jpeg").trim().toLowerCase();
-  const m = data.match(/^data:([^;]+);base64,(.+)$/s);
-  if (m) {
-    mime = m[1].trim().toLowerCase();
-    data = m[2].replace(/\s+/g, "");
-  }
+  const parsedData = parseDataUrlSafe(String(body.file_base64 || ""), String(body.mime_type || "image/jpeg").trim().toLowerCase());
+  if (!parsedData.ok) return jsonResp({ ok: false, error: parsedData.error }, parsedData.status, req);
+  let data = parsedData.data;
+  const mime = parsedData.mime;
   if (!data || data.length < 100) return jsonResp({ ok: false, error: "Geçerli fotoğraf verisi bulunamadı." }, 400, req);
-  if (mime === "image/jpg") mime = "image/jpeg";
   if (!["image/jpeg", "image/png", "image/webp", "image/heic"].includes(mime)) {
     return jsonResp({ ok: false, error: "Yalnızca görsel (JPG/PNG/WEBP/HEIC) desteklenir." }, 415, req);
   }
   if (data.length > 14_000_000) return jsonResp({ ok: false, error: "Görsel çok büyük (maks ~10 MB)." }, 413, req);
+  if (!verifyBase64FileMagic(data, mime)) {
+    return jsonResp({ ok: false, error: "Görsel içeriği belirtilen dosya türüyle uyuşmuyor." }, 400, req);
+  }
 
   const debug: string[] = [];
+  const medDeadline = Date.now() + 50000;
   for (const modelName of MODELS) {
+    const remaining = medDeadline - Date.now();
+    if (remaining < 3000) break;
     try {
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`,
@@ -554,7 +646,7 @@ async function handleParseMedicationLabel(body: any, apiKey: string, req?: Reque
             "Content-Type": "application/json",
             "x-goog-api-key": apiKey,
           },
-          signal: AbortSignal.timeout(40000),
+          signal: AbortSignal.timeout(Math.min(40000, remaining)),
           body: JSON.stringify({
             contents: [{ parts: [{ text: MED_LABEL_PROMPT }, { inline_data: { mime_type: mime, data } }] }],
             generationConfig: buildGenConfig(modelName, 0.1, 1600),
@@ -607,38 +699,50 @@ Deno.serve(async (req: Request) => {
     const authUser = await getAuthenticatedUser(req, supabase);
     if (!authUser) return jsonResp({ ok: false, error: "Oturum doğrulaması gereklidir." }, 401, req);
 
+    const contentLen = Number(req.headers.get("content-length") || 0);
+    if (Number.isFinite(contentLen) && contentLen > 20_000_000) {
+      return jsonResp({ ok: false, error: "İstek boyutu çok büyük (maks ~15 MB)." }, 413, req);
+    }
+
     const body = await req.json().catch(() => ({}));
-    const { data: userInt } = await supabase
-      .from("user_integrations")
-      .select("gemini_api_key")
-      .eq("user_id", authUser.id)
-      .maybeSingle();
-    const apiKey = (userInt?.gemini_api_key && String(userInt.gemini_api_key).trim()) || Deno.env.get("GEMINI_API_KEY");
+    if (body.action === "analyzeSummary") {
+      return await handleAnalyzeSummary(supabase, authUser, body, req);
+    }
+
+    const apiKey = await resolveLabGeminiKey(supabase, authUser.id);
     if (!apiKey) return jsonResp({ ok: false, error: "GEMINI_API_KEY tanımlı değil." }, 500, req);
 
-    if (body.action === "analyzeSummary") {
-      return await handleAnalyzeSummary(supabase, authUser, body, apiKey, req);
-    }
     if (body.action === "parseMedicationLabel") {
+      const medQuota = await consumeLabQuota(supabase, authUser.id, "med_label_parse", 20);
+      if (!medQuota) {
+        return jsonResp({ ok: false, error: "Günlük ilaç etiketi okuma sınırına (20) ulaşıldı." }, 429, req);
+      }
       return await handleParseMedicationLabel(body, apiKey, req);
     }
 
-    let data = String(body.file_base64 || "").trim();
-    let mime = String(body.mime_type || "application/pdf").trim().toLowerCase();
-    const m = data.match(/^data:([^;]+);base64,(.+)$/s);
-    if (m) {
-      mime = m[1].trim().toLowerCase();
-      data = m[2].replace(/\s+/g, "");
-    }
+    const parsedData = parseDataUrlSafe(String(body.file_base64 || ""), String(body.mime_type || "application/pdf").trim().toLowerCase());
+    if (!parsedData.ok) return jsonResp({ ok: false, error: parsedData.error }, parsedData.status, req);
+    let data = parsedData.data;
+    const mime = parsedData.mime;
     if (!data || data.length < 100) return jsonResp({ ok: false, error: "Geçerli dosya verisi bulunamadı." }, 400, req);
-    if (mime === "image/jpg") mime = "image/jpeg";
     if (!["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic"].includes(mime)) {
       return jsonResp({ ok: false, error: "Yalnızca PDF veya görsel desteklenir." }, 415, req);
     }
     if (data.length > 14_000_000) return jsonResp({ ok: false, error: "Dosya çok büyük (maks ~10 MB)." }, 413, req);
+    if (!verifyBase64FileMagic(data, mime)) {
+      return jsonResp({ ok: false, error: "Dosya içeriği belirtilen dosya türüyle uyuşmuyor." }, 400, req);
+    }
+
+    const labQuota = await consumeLabQuota(supabase, authUser.id, "lab_parse", 20);
+    if (!labQuota) {
+      return jsonResp({ ok: false, error: "Günlük tahlil belgesi okuma sınırına (20) ulaşıldı." }, 429, req);
+    }
 
     const debug: string[] = [];
+    const labDeadline = Date.now() + 55000;
     for (const modelName of MODELS) {
+      const remaining = labDeadline - Date.now();
+      if (remaining < 3000) break;
       try {
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`,
@@ -648,7 +752,7 @@ Deno.serve(async (req: Request) => {
               "Content-Type": "application/json",
               "x-goog-api-key": apiKey,
             },
-            signal: AbortSignal.timeout(50000),
+            signal: AbortSignal.timeout(Math.min(50000, remaining)),
             body: JSON.stringify({
               contents: [{ parts: [{ text: PROMPT }, { inline_data: { mime_type: mime, data } }] }],
               generationConfig: buildGenConfig(modelName, 0.1, 4096),
@@ -687,6 +791,7 @@ Deno.serve(async (req: Request) => {
         debug.push(`${modelName}:ERR:${String(e).slice(0, 80)}`);
       }
     }
+    data = "";
     console.warn("parse-lab-report PDF failed:", debug);
     return jsonResp(
       { ok: false, error: "Rapordaki değerler okunamadı. Daha net bir dosya deneyin veya değerleri elle girin." },

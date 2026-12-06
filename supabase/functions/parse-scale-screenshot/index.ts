@@ -144,11 +144,8 @@ function sanitizeParsedMetrics(raw: any) {
 }
 
 async function resolveGeminiApiKey(supabase: any, userId: string): Promise<string | null> {
-  const { data: userInt } = await supabase
-    .from("user_integrations")
-    .select("gemini_api_key")
-    .eq("user_id", userId)
-    .maybeSingle();
+  const { data } = await supabase.rpc("get_user_integration_secrets", { p_user_id: userId });
+  const userInt = Array.isArray(data) ? data[0] : data;
 
   return (
     (userInt?.gemini_api_key && String(userInt.gemini_api_key).trim()) ||
@@ -157,9 +154,49 @@ async function resolveGeminiApiKey(supabase: any, userId: string): Promise<strin
   );
 }
 
+async function consumeScaleQuota(supabase: any, userId: string, action: string, limit: number): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.rpc("consume_ai_quota", {
+      p_user_id: userId,
+      p_action: action,
+      p_limit: limit,
+    });
+    if (error) return true;
+    return data?.allowed !== false;
+  } catch (_) {
+    return true;
+  }
+}
+
+function verifyBase64ImageMagic(b64: string, mime: string): boolean {
+  try {
+    const sample = b64.slice(0, 32);
+    const bin = atob(sample);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    if (mime === "image/jpeg") return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    if (mime === "image/png") return bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+    if (mime === "image/webp") {
+      return bytes.length >= 12 &&
+        bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+        bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+    }
+    if (mime === "image/heic") {
+      return bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
+    }
+    return false;
+  } catch (_) {
+    return false;
+  }
+}
+
 async function callGeminiJson(apiKey: string, parts: unknown[], temperature = 0.1, timeoutMs = 28000, maxOutputTokens = 900) {
   const debugErrors: string[] = [];
+  const deadline = Date.now() + 45000;
   for (const modelName of CANDIDATE_MODELS) {
+    const remaining = deadline - Date.now();
+    if (remaining < 2500) break;
+    const reqTimeout = Math.min(timeoutMs, remaining);
     try {
       const generationConfig: Record<string, unknown> = {
         temperature,
@@ -177,7 +214,7 @@ async function callGeminiJson(apiKey: string, parts: unknown[], temperature = 0.
             "Content-Type": "application/json",
             "x-goog-api-key": apiKey,
           },
-          signal: AbortSignal.timeout(timeoutMs),
+          signal: AbortSignal.timeout(reqTimeout),
           body: JSON.stringify({
             contents: [{ parts }],
             generationConfig,
@@ -330,7 +367,8 @@ async function handleAnalyzeBodyComposition(supabase: any, authUser: any, body: 
   ]);
 
   if (recRes.error) {
-    return jsonResp({ ok: false, error: recRes.error.message }, 500, req);
+    console.error("body_composition select err:", recRes.error);
+    return jsonResp({ ok: false, error: "Vücut ölçümleri okunamadı." }, 500, req);
   }
   const records = Array.isArray(recRes.data) ? recRes.data : [];
   if (records.length === 0) {
@@ -401,6 +439,11 @@ async function handleAnalyzeBodyComposition(supabase: any, authUser: any, body: 
     }, 200, req);
   }
 
+  const quotaAllowed = await consumeScaleQuota(supabase, authUser.id, "scale_analyze", 10);
+  if (!quotaAllowed) {
+    return jsonResp({ ok: false, error: "Günlük vücut analizi AI sınırına (10) ulaşıldı." }, 429, req);
+  }
+
   const apiKey = await resolveGeminiApiKey(supabase, authUser.id);
   const gem = apiKey
     ? await callGeminiJson(
@@ -458,7 +501,8 @@ async function handleAnalyzeBodyComposition(supabase: any, authUser: any, body: 
       .eq("id", savedNotifId)
       .eq("user_id", authUser.id);
     if (updErr) {
-      return jsonResp({ ok: false, error: `Bildirim güncelleme hatası: ${updErr.message}` }, 500, req);
+      console.error("notifications update err:", updErr);
+      return jsonResp({ ok: false, error: "Bildirim güncellenemedi." }, 500, req);
     }
   } else {
     const { data: insertedNotif, error: notifErr } = await supabase
@@ -475,7 +519,8 @@ async function handleAnalyzeBodyComposition(supabase: any, authUser: any, body: 
       .select("id")
       .single();
     if (notifErr) {
-      return jsonResp({ ok: false, error: `Bildirim kaydı hatası: ${notifErr.message}` }, 500, req);
+      console.error("notifications insert err:", notifErr);
+      return jsonResp({ ok: false, error: "Bildirim kaydedilemedi." }, 500, req);
     }
     savedNotifId = insertedNotif?.id || null;
   }
@@ -517,29 +562,54 @@ Deno.serve(async (req: Request) => {
       return jsonResp({ ok: false, error: "Oturum doğrulaması gereklidir." }, 401, req);
     }
 
+    const contentLen = Number(req.headers.get("content-length") || 0);
+    if (Number.isFinite(contentLen) && contentLen > 10_500_000) {
+      return jsonResp({ ok: false, error: "İstek boyutu çok büyük (maks ~10 MB)." }, 413, req);
+    }
+
     const body = await req.json().catch(() => ({}));
     if (body?.action === "analyzeBodyComposition") {
       return await handleAnalyzeBodyComposition(supabase, authUser, body, req);
     }
 
-    let base64Data = String(body.image_base64 || "").trim();
+    const rawInput = String(body.image_base64 || "").trim();
+    if (rawInput.length > 7_500_000) {
+      return jsonResp({ ok: false, error: "Görsel boyutu çok büyük (maks ~5 MB)." }, 413, req);
+    }
+    let base64Data = rawInput;
     let mimeType = String(body.mime_type || "image/jpeg").trim().toLowerCase();
 
-    const dataUrlMatch = base64Data.match(/^data:([^;]+);base64,(.+)$/s);
-    if (dataUrlMatch) {
-      mimeType = dataUrlMatch[1].trim().toLowerCase();
-      base64Data = dataUrlMatch[2].replace(/\s+/g, "");
+    if (base64Data.startsWith("data:")) {
+      const commaIdx = base64Data.indexOf(",");
+      if (commaIdx <= 5 || commaIdx > 80) {
+        return jsonResp({ ok: false, error: "Geçersiz görsel veri biçimi." }, 400, req);
+      }
+      const header = base64Data.slice(5, commaIdx);
+      const semiIdx = header.indexOf(";");
+      if (semiIdx <= 0 || !header.slice(semiIdx + 1).includes("base64")) {
+        return jsonResp({ ok: false, error: "Geçersiz base64 başlığı." }, 400, req);
+      }
+      mimeType = header.slice(0, semiIdx).trim().toLowerCase();
+      base64Data = base64Data.slice(commaIdx + 1).replace(/\s+/g, "");
     }
 
     if (!base64Data || base64Data.length < 100) {
       return jsonResp({ ok: false, error: "Geçerli bir ekran görüntüsü verisi bulunamadı." }, 400, req);
     }
-    if (!["image/jpeg", "image/jpg", "image/png", "image/webp", "image/heic"].includes(mimeType)) {
+    if (mimeType === "image/jpg") mimeType = "image/jpeg";
+    if (!["image/jpeg", "image/png", "image/webp", "image/heic"].includes(mimeType)) {
       return jsonResp({ ok: false, error: `Desteklenmeyen görsel türü: ${mimeType}` }, 415, req);
     }
-    if (mimeType === "image/jpg") mimeType = "image/jpeg";
     if (base64Data.length > 7_000_000) {
       return jsonResp({ ok: false, error: "Görsel boyutu çok büyük (maks ~5 MB)." }, 413, req);
+    }
+    if (!verifyBase64ImageMagic(base64Data, mimeType)) {
+      return jsonResp({ ok: false, error: "Görsel içeriği belirtilen dosya türüyle uyuşmuyor." }, 400, req);
+    }
+
+    const parseQuotaAllowed = await consumeScaleQuota(supabase, authUser.id, "scale_parse", 20);
+    if (!parseQuotaAllowed) {
+      return jsonResp({ ok: false, error: "Günlük tartı görseli okuma sınırına (20) ulaşıldı." }, 429, req);
     }
 
     const apiKey = await resolveGeminiApiKey(supabase, authUser.id);
