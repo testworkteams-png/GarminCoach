@@ -10596,10 +10596,75 @@ html[data-theme="weather_wind"] {
   border-radius: 0;
 }
 
+#tab-dashboard .weather-clothing-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
 #tab-dashboard .weather-clothing-label {
   font-size: 11.5px;
   color: var(--text-muted);
-  margin-bottom: 4px;
+  margin-bottom: 0;
+  flex-shrink: 0;
+}
+
+#tab-dashboard .weather-walk-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#tab-dashboard .weather-walk-flag[hidden] {
+  display: none;
+}
+
+#tab-dashboard .weather-walk-flag-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+#tab-dashboard .weather-walk-flag.is-yes {
+  background: rgba(91, 168, 125, 0.12);
+  border-color: rgba(91, 168, 125, 0.28);
+  color: #7cc49b;
+}
+
+#tab-dashboard .weather-walk-flag.is-yes .weather-walk-flag-dot {
+  background: #5ba87d;
+}
+
+#tab-dashboard .weather-walk-flag.is-caution {
+  background: rgba(212, 148, 58, 0.14);
+  border-color: rgba(212, 148, 58, 0.30);
+  color: #e4ad5c;
+}
+
+#tab-dashboard .weather-walk-flag.is-caution .weather-walk-flag-dot {
+  background: #d4943a;
+}
+
+#tab-dashboard .weather-walk-flag.is-no {
+  background: rgba(204, 88, 76, 0.14);
+  border-color: rgba(204, 88, 76, 0.32);
+  color: #e07b70;
+}
+
+#tab-dashboard .weather-walk-flag.is-no .weather-walk-flag-dot {
+  background: #cc584c;
 }
 
 #tab-dashboard .weather-clothing-text {
@@ -11047,6 +11112,36 @@ html[data-theme="weather_sunny"] #tab-dashboard .weather-clothing-note {
   background: transparent;
   border-color: var(--border);
   color: var(--text-secondary);
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-yes {
+  background: rgba(38, 120, 78, 0.10);
+  border-color: rgba(38, 120, 78, 0.24);
+  color: #1e6340;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-yes .weather-walk-flag-dot {
+  background: #26784e;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-caution {
+  background: rgba(168, 109, 28, 0.10);
+  border-color: rgba(168, 109, 28, 0.26);
+  color: #8a5610;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-caution .weather-walk-flag-dot {
+  background: #a86d1c;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-no {
+  background: rgba(184, 63, 53, 0.10);
+  border-color: rgba(184, 63, 53, 0.26);
+  color: #9e2f26;
+}
+
+html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-no .weather-walk-flag-dot {
+  background: #b83f35;
 }
 
 html[data-theme="weather_sunny"] #tab-dashboard .lab-insight-note,

@@ -1797,6 +1797,81 @@ function clearLabCarouselEmpty() {
   setHtml("correlation-matrix-grid", `<p class="card-sub">Etki analizi için en az 3 günlük kayıt gerekir.</p>`);
 }
 
+function evaluateOutdoorWalk({ aqi, dialLevel, precipProb, windKmh, feelsC, tempC, uvIndex } = {}) {
+  const numOrNull = (v) => {
+    if (v === null || v === undefined || v === "" || v === "--") return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  const aqiN = numOrNull(aqi);
+  const precipN = numOrNull(precipProb);
+  const windN = numOrNull(windKmh);
+  const uvN = numOrNull(uvIndex);
+  const effTemp = numOrNull(feelsC) ?? numOrNull(tempC);
+
+  if (aqiN == null && effTemp == null && precipN == null && windN == null) return null;
+
+  const hardReasons = [];
+  if ((aqiN != null && aqiN > 75) || dialLevel === "KIRMIZI") {
+    hardReasons.push(`Hava kalitesi yüksek (AQI ${aqiN ?? "--"})`);
+  }
+  if (precipN != null && precipN >= 60) {
+    hardReasons.push(`Yüksek yağış riski (%${Math.round(precipN)})`);
+  }
+  if (windN != null && windN >= 35) {
+    hardReasons.push(`Şiddetli rüzgar (${Math.round(windN)} km/s)`);
+  }
+  if (effTemp != null && effTemp <= 0) {
+    hardReasons.push(`Donma soğuğu (${Math.round(effTemp)}°)`);
+  }
+  if (effTemp != null && effTemp >= 34) {
+    hardReasons.push(`Aşırı sıcak (${Math.round(effTemp)}°)`);
+  }
+
+  const warnReasons = [];
+  if ((aqiN != null && aqiN > 50 && aqiN <= 75) || (dialLevel === "TURUNCU" && !(aqiN != null && aqiN > 75))) {
+    warnReasons.push(`Hassas hava (AQI ${aqiN ?? "--"})`);
+  }
+  if (precipN != null && precipN >= 40 && precipN < 60) {
+    warnReasons.push(`Yağış olasılığı (%${Math.round(precipN)})`);
+  }
+  if (windN != null && windN >= 22 && windN < 35) {
+    warnReasons.push(`Kuvvetli rüzgar (${Math.round(windN)} km/s)`);
+  }
+  if (effTemp != null && effTemp > 0 && effTemp < 6) {
+    warnReasons.push(`Soğuk hava (${Math.round(effTemp)}°)`);
+  }
+  if (effTemp != null && effTemp >= 30 && effTemp < 34) {
+    warnReasons.push(`Yüksek sıcaklık (${Math.round(effTemp)}°)`);
+  }
+  if (uvN != null && uvN >= 8) {
+    warnReasons.push(`Yüksek UV (${Number(uvN).toFixed(1).replace(/\.0$/, "")})`);
+  }
+
+  if (hardReasons.length > 0 || warnReasons.length >= 2) {
+    return {
+      status: "no",
+      cls: "is-no",
+      label: "Dış yürüyüş önerilmez",
+      reason: [...hardReasons, ...warnReasons].join(" · "),
+    };
+  }
+  if (warnReasons.length === 1) {
+    return {
+      status: "caution",
+      cls: "is-caution",
+      label: "Koşullu önerilir",
+      reason: warnReasons[0],
+    };
+  }
+  return {
+    status: "yes",
+    cls: "is-yes",
+    label: "Dış yürüyüş önerilir",
+    reason: "Hava ve AQI açık hava yürüyüşü için uygun",
+  };
+}
+
 function renderDashboard() {
   const latest = state.biometrics[0];
   const s = state.settings || {};
@@ -2216,8 +2291,23 @@ function renderDashboard() {
 
   const adviceEl = document.getElementById("evening-clothing-advice");
   if (adviceEl) {
+    const hasWeatherData = rawSlots.length > 0 || w.temp_c != null || w.aqi_max != null;
+    const walkEval = hasWeatherData
+      ? evaluateOutdoorWalk({
+          aqi: curAqi,
+          dialLevel: curDialLbl,
+          precipProb: curPrecip,
+          windKmh: curWind,
+          feelsC: curFeels,
+          tempC: curTemp,
+          uvIndex: curUv,
+        })
+      : null;
+    const flagHtml = walkEval
+      ? `<span class="weather-walk-flag ${walkEval.cls}" id="outdoor-walk-flag" title="${escapeHtml(walkEval.reason)}" aria-label="${escapeHtml(`${walkEval.label}: ${walkEval.reason}`)}"><span class="weather-walk-flag-dot" aria-hidden="true"></span><span>${escapeHtml(walkEval.label)}</span></span>`
+      : `<span class="weather-walk-flag" id="outdoor-walk-flag" hidden></span>`;
     adviceEl.innerHTML =
-      `<div class="weather-clothing-label">Giyim önerisi</div><div class="weather-clothing-text">${escapeHtml(w.clothing_advice || "Hafif katmanlı yürüyüş kıyafeti")}</div>`;
+      `<div class="weather-clothing-head"><div class="weather-clothing-label">Giyim önerisi</div>${flagHtml}</div><div class="weather-clothing-text" id="weather-clothing-text">${escapeHtml(w.clothing_advice || "Hafif katmanlı yürüyüş kıyafeti")}</div>`;
   }
 
   // 6 Baseline Corridors (Compact Mobile-First)

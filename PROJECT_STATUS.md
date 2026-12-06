@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v100` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v101` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v100"`) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v101"`) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
@@ -88,6 +88,9 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v101` (Dış Alan Yürüyüş Uygunluk Bayrağı):**
+  - `#evening-weather-card` içindeki `Giyim önerisi` satırının sağ üst köşesine (`#evening-clothing-advice` → `.weather-clothing-head` / `#outdoor-walk-flag`) anlık saat hava/AQI verilerini değerlendiren kompakt durum bayrağı eklendi (`evaluateOutdoorWalk` — `app.js`, `index.html`, `styles.css`).
+  - AQI, hissedilen/gerçek sıcaklık, yağış olasılığı, rüzgar hızı ve UV eşiklerine göre 3 durum üretir: `Dış yürüyüş önerilir` (yeşil), `Koşullu önerilir` (kehribar) ve `Dış yürüyüş önerilmez` (kırmızı); gerekçeyi `title` / `aria-label` niteliğinde taşır, hava verisi yoksa gizlenir ve `weather_sunny` aydınlık teması dahil Titanyum Kronometre paletiyle uyumludur.
 - **`v100` (Titanyum Kronometre Marka Logosu, Oturum Doğrulama Animasyonu & Giriş Ekranı Yenilemesi):**
   - **Yeni Marka Logosu ("Chrono Pulse Bezel"):** `icon.svg`, `manifest.json` (`#131412`), `build-android-apk.yml` (`ic_launcher_background` `#131412` + `ic_stat_garmincoach.xml` monokrom silüet) ve yan menü `.brand-mark` SVG'si Karbon-Titanyum kadran, 12 saat indeks çentikleri, Alpin Kehribar 265° kronograf yayı ve merkez nabız çizgisiyle yenilendi.
   - **Oturum Doğrulama & Açılış Sahnesi (`#app-boot-splash`):** 4 katmanlı senkronize SVG kalibrasyon kadranı (ters yönde dönen kesikli iç halka, saat 12 indeks noktalı tarama yayı, canlı nabız çizimi), `Barlow Condensed` başlık, `IBM Plex Mono` durum satırı (`#boot-splash-text`) ve Alpin Kehribar kalibrasyon şeridi (`.boot-cal-track` / `.boot-cal-bar`) eklendi; `prefers-reduced-motion` ve `weather_sunny` aydınlık tema destekleri tanımlandı.
