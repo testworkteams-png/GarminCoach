@@ -90,7 +90,8 @@ def supabase_request(
     }
     if data is not None:
         headers["Content-Type"] = "application/json"
-        headers["Prefer"] = "return=minimal"
+        if method.upper() in ("PATCH", "PUT"):
+            headers["Prefer"] = "return=minimal"
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     with urllib.request.urlopen(req, timeout=20) as resp:
         raw = resp.read().decode("utf-8").strip()
