@@ -72,14 +72,15 @@
 | `jobid` | Adı | Takvim | Hedef Action |
 | :---: | :--- | :--- | :--- |
 | `1` | `garmin_morning_analysis` | `45 4 * * *` | `gunlukGarminAnalizi` (`x-cron-secret` Vault başlığı) |
-| `2` | `garmin_silent_sync` | `*/30 * * * *` | `dokumaniSessizGuncelle` (`x-cron-secret` Vault başlığı) |
+| `2` | `garmin_silent_sync` | `*/30 * * * *` | **Pasif** (`active = false`, Migrasyon `20261207000007`) — yerini `9` aldı; `dokumaniSessizGuncelle` |
 | `4` | `garmin_weekly_strategy` | `0 17 * * 0` | `haftalikStratejiBulteni` (`x-cron-secret` Vault başlığı) |
 | `5` | `garmin_monthly_ceo_report` | `0 18 1 * *` | `aylikCeoRaporu` (`x-cron-secret` Vault başlığı) |
-| `6` | `garmin_workout_check` | `*/2 * * * *` | `yeniAntrenmanKontrol` (`onlyActivities: true`, `x-cron-secret` Vault başlığı) |
+| `6` | `garmin_workout_check` | `*/2 * * * *` | **Pasif** (`active = false`, Migrasyon `20261207000007`) — yerini `9` aldı; `yeniAntrenmanKontrol` |
 | `7` | `ai_insights_daily_dispatch` | `*/15 * * * *` | `ai-insights-engine` → `cronDispatch` (`x-cron-secret` Vault başlığı) |
 | `8` | `garmin_sync_logs_cleanup` | `0 3 * * 0` | Haftalık `sync_logs` (30g) + `ai_rate_limits` (14g) temizliği |
+| `9` | `garmin_sync_probe` | `*/5 * * * *` | `garminSyncProbe` — değişince senkronla yoklaması (`x-cron-secret` çalışma anında Vault `cron_secret`'tan okunur, 60 sn zaman aşımı) |
 
-> `garminSyncProbe` eylemi (`garmin-coach-engine v44`) hazırdır ancak henüz bir cron görevine bağlanmamıştır; `2` ve `6` numaralı görevlerin yerine `*/5` yoklama görevine geçiş kullanıcı onayı bekliyor.
+> Geri alma: `select cron.alter_job(job_id := 2, active := true); select cron.alter_job(job_id := 6, active := true); select cron.unschedule('garmin_sync_probe');`
 > HTTP görevleri (`1, 2, 4, 5, 6, 7`) `net.http_post(..., timeout_milliseconds := 60000)` ile çalışır (Migrasyon `20261207000005`). `pg_net` varsayılanı 5 sn olduğundan, 8–31 sn süren `garmin_silent_sync` tamamlansa da sahte zaman aşımı yazıyordu.
 
 ### Token & Maliyet Optimizasyon Kuralları
@@ -104,6 +105,7 @@
   - **Ölçüm:** Sessiz senkron (30 dk, ~18 Garmin isteği) + antrenman kontrolü (2 dk) kullanıcı başına günde ~1.300 Garmin isteği yapıyordu; saatin 3 saat eşitlenmediği bir aralıkta 9 tam senkron + 97 antrenman kontrolü aynı veriyi çekti. `device-service` uçları (`last-used`, `deviceregistration/devices`, `device-info/all`) bu hesapta `404` döner; `usersummary-service/usersummary/daily` yanıtındaki `lastSyncTimestampGMT` saatin son yükleme zamanını verir.
   - **Veritabanı (`20261207000006_garmin_sync_probe_columns.sql`):** `user_integrations.garmin_last_device_sync_at` (her tam senkronda `lastSyncTimestampGMT` ile güncellenir) ve `auto_sync_last_full_at` sütunları.
   - **Edge Function (`garmin-coach-engine v44`):** `syncFromGarminForUser(..., { probeOnly: true })` tek istek yoklaması; yeni `garminSyncProbe` cron eylemi yalnızca yeni yükleme varsa tam analiz yapar (`trigger: device_sync`), sabah raporu gitmemişse 30 dk (`morning_safety`), gün içinde 3 sa (`safety_net`) güvenlik ağı, yoklama hatasında 30 dk (`probe_failed`); gece yalnızca antrenman listesi; Health Connect kullanıcıları 30 dk (`hc_interval`). Antrenman bildirimi `notifyNewWorkoutsForUser` ortak fonksiyonuna taşındı (`yeniAntrenmanKontrol` davranışı aynı).
+  - **Cron Geçişi (`20261207000007_garmin_sync_probe_cron.sql`):** Yeni `jobid 9` `garmin_sync_probe` (`*/5`) eklendi; `2` (`garmin_silent_sync`) ve `6` (`garmin_workout_check`) silinmeden pasife alındı. Diğer görevler değişmedi.
   - **Canlı Doğrulama:** İlk elle tetiklemede 2 kullanıcı için tam analiz (`device_sync`, 12,3 sn), ikinci tetiklemede ikisi de atlandı (`skipped_no_change: 2`, 1,2 sn).
   - **Otomatik Dağıtım (`.github/workflows/deploy-edge-functions.yml`):** `SUPABASE_ACCESS_TOKEN` repository secret'ı eklendi (yalnızca proje ayarları okuma + Edge Functions yazma yetkili, kapsamı tek proje); CLI etkileşimsiz onay için `--yes` bayrağı eklendi. `supabase/functions/**` push'ları artık dört fonksiyonu otomatik dağıtır; tek fonksiyon için `workflow_dispatch` (`function_name`) kullanılır. `garmin-coach-engine v44` bu yolla dağıtıldı.
 - **Migrasyon `20261207000005` (Cron HTTP Zaman Aşımı 5 sn → 60 sn — yalnızca veritabanı, ön yüz/`sw.js` değişmedi):**
