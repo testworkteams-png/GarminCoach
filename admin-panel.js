@@ -70,15 +70,22 @@
     const data = _state.overview;
     if (!root || !data) return;
 
-    const sum = data.summary || {};
     const users = Array.isArray(data.users) ? data.users : [];
     const invites = Array.isArray(data.invites) ? data.invites : [];
+    const rawSum = data.summary || {};
+    const sum = {
+      total_users: rawSum.total_users ?? users.length,
+      active_users: rawSum.active_users ?? users.filter((u) => u.is_active !== false).length,
+      connected_devices: rawSum.connected_devices ?? users.filter((u) => u.connection_status === "CONNECTED").length,
+      active_invites: rawSum.active_invites ?? invites.filter((c) => c.is_active && Number(c.used_count || 0) < Number(c.max_uses || 1)).length,
+    };
 
     const focusLabels = { sport: "Spor", health: "Sağlık", daily: "Günlük" };
     const statusLabels = { CONNECTED: "Bağlı", ERROR: "Hata", NOT_CONFIGURED: "Kurulum Bekliyor" };
 
-    const usersHtml = users
-      .map((u) => {
+    const usersHtml = users.length
+      ? users
+          .map((u) => {
         const gSymbol = u.gender === "female" ? " ♀" : u.gender === "male" ? " ♂" : "";
         const gCls = u.gender === "female" ? "is-female" : u.gender === "male" ? "is-male" : "";
         const stCls = u.connection_status === "CONNECTED" ? "badge-ok" : u.connection_status === "ERROR" ? "badge-crit" : "badge-warn";
@@ -111,8 +118,9 @@
           ${u.last_error ? `<div class="admin-user-err">${esc(u.last_error)}</div>` : ""}
           <div class="admin-user-foot mono">Son güncelleme: ${esc(fmtDateShort(u.updated_at))}${u.active_city ? ` · ${esc(u.active_city)}` : ""}</div>
         </div>`;
-      })
-      .join("");
+          })
+          .join("")
+      : `<p class="card-sub">Kayıtlı kullanıcı bulunamadı.</p>`;
 
     const invitesHtml = invites.length
       ? invites
@@ -312,7 +320,7 @@
   }
 
   async function saveUserProfile(ev) {
-    ev.preventDefault();
+    ev?.preventDefault?.();
     const target_user_id = document.getElementById("adm-edit-uid")?.value;
     if (!target_user_id) return;
     try {
@@ -337,7 +345,7 @@
   }
 
   async function saveUserGarmin(ev) {
-    ev.preventDefault();
+    ev?.preventDefault?.();
     const target_user_id = document.getElementById("adm-edit-uid")?.value;
     const garmin_api_key = document.getElementById("adm-edit-garmin-key")?.value?.trim();
     const gemini_raw = document.getElementById("adm-edit-gemini-key")?.value;

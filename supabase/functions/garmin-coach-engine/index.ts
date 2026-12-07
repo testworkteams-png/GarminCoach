@@ -4121,12 +4121,28 @@ Deno.serve(async (req: Request) => {
       }
 
       if (action === "adminListOverview") {
-        const [{ data: usersPage }, { data: allSettings }, allInts, { data: invites }] = await Promise.all([
+        const [
+          { data: usersPage, error: authErr },
+          { data: allSettings, error: settingsErr },
+          allInts,
+          { data: invites, error: invitesErr },
+        ] = await Promise.all([
           supabase.auth.admin.listUsers({ page: 1, perPage: 200 }),
           supabase.from("athlete_settings").select("*").order("updated_at", { ascending: false }),
           getUserIntegrationSecrets(supabase, null),
           supabase.from("invite_codes").select("*").order("created_at", { ascending: false }).limit(100),
         ]);
+
+        if (settingsErr) {
+          console.error("adminListOverview athlete_settings err:", settingsErr);
+          return reply({ ok: false, error: `Kullanıcı listesi alınamadı: ${settingsErr.message}` }, 500);
+        }
+        if (authErr) {
+          console.warn("adminListOverview listUsers warn:", authErr.message || authErr);
+        }
+        if (invitesErr) {
+          console.warn("adminListOverview invites warn:", invitesErr.message || invitesErr);
+        }
 
         const authMap = new Map<string, any>();
         for (const u of usersPage?.users || []) authMap.set(u.id, u);
