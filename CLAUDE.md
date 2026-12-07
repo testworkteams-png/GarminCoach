@@ -19,7 +19,7 @@ Bu depo **VitalArc** (eski adıyla GarminCoach Pro) projesidir. Her yeni oturumd
 - **Tasarım Sistemi:** "Titanyum Kronometre" — Karbon-Titanyum koyu zemin (`#131412` / `#181916`), `weather_sunny` aydınlık temasında Mat Alüminyum (`#f1f2ee` / `#ffffff`), kemik beyazı metin (`#eceae2`), tek vurgu Alpin Kehribar (`#d4943a`), tipografi `Barlow Condensed` + `IBM Plex Sans / Mono`.
 
 ## 3. Dosya Haritası
-- `index.html`, `styles.css`, `sw.js`, `manifest.json`, `vercel.json`, `vendor/` (yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css`)
+- `index.html`, `styles.css`, `sw.js`, `manifest.json`, `vendor/` (yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css`)
 - **JS Modülleri:** `app.js`, `body-scale.js`, `health-meds.js`, `lab-reports.js`, `ai-insights.js`, `theme-engine.js`, `profile-device.js`, `health-connect.js`, `menstrual-cycle.js`, `admin-panel.js`, `entitlements.js`, `app-updater.js`
 - **Otomasyon / Betikler:** `.github/workflows/` (`build-android-apk.yml`, `deploy-edge-functions.yml`, `garmin-token-refresh.yml`, `garmin-scale-sync.yml`), `scripts/` (`refresh_garmin_token.py`, `sync_scale_to_garmin.py`)
 - **Edge Functions (`supabase/functions/<ad>/index.ts` + `deno.json`):** `garmin-coach-engine`, `ai-insights-engine`, `parse-scale-screenshot`, `parse-lab-report`

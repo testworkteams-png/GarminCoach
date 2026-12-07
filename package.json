@@ -1,7 +1,7 @@
 {
-  "name": "garmin-coach-pro",
+  "name": "vitalarc",
   "version": "1.0.0",
-  "description": "GarminCoach Pro - Web, PWA & Android APK Performans Kokpiti",
+  "description": "VitalArc - Web, PWA & Android APK biyometri uygulaması",
   "scripts": {
     "dev": "python3 -m http.server 8080",
     "cap:init": "npx cap add android",

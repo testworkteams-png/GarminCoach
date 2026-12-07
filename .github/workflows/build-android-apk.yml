@@ -3772,16 +3772,6 @@ jobs:
                   }
 
                   @JavascriptInterface
-                  public boolean openObtainium(String addDeepLink, String fallbackUrl) {
-                      return openExternalUrl(fallbackUrl);
-                  }
-
-                  @JavascriptInterface
-                  public boolean openObtainiumAdd(String addDeepLink, String fallbackUrl) {
-                      return openExternalUrl(fallbackUrl);
-                  }
-
-                  @JavascriptInterface
                   public boolean openExternalUrl(String url) {
                       if (url == null || url.trim().isEmpty()) return false;
                       try {

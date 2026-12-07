@@ -1,7 +1,7 @@
 (function () {
   const DEFAULT_REPO_URL = "https://github.com/testworkteams-png/GarminCoach";
   const DISMISS_STORAGE_KEY = "vitalarc_update_dismiss_v1";
-  const WEB_BUILD_VERSION = "v128";
+  const WEB_BUILD_VERSION = "v129";
   window.__VITALARC_SW_VERSION = WEB_BUILD_VERSION;
 
   const _state = {
@@ -607,7 +607,5 @@
     openVersionSettings,
     dismissBanner,
     renderSettingsCard,
-    openObtainiumUpdate: startUpdate,
-    openObtainiumAdd: startUpdate,
   };
 })();

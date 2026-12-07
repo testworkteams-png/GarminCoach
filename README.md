@@ -3,7 +3,7 @@
 Garmin (ve Android Health Connect üzerinden Samsung) saat verilerini günlük hazırlık, toparlanma, antrenman, vücut kompozisyonu ve sağlık takibine dönüştüren kişisel biyometri uygulaması. Eski adı **GarminCoach Pro**.
 
 - **Canlı Web / PWA:** https://vitalarc.alidincerozdemir.com
-- **Android APK:** [GitHub Releases](https://github.com/testworkteams-png/GarminCoach/releases/latest) (uygulama içinden veya Obtainium ile güncellenir)
+- **Android APK:** [GitHub Releases](https://github.com/testworkteams-png/GarminCoach/releases/latest) (uygulama içinden tek dokunuşla güncellenir)
 
 > Güncel sürümler, Edge Function sürümleri, `pg_cron` zamanlayıcıları, açık işler ve sürüm geçmişi için tek doğru kaynak **[`PROJECT_STATUS.md`](PROJECT_STATUS.md)** dosyasıdır. Ajan çalışma kuralları: [`CLAUDE.md`](CLAUDE.md) (Claude Code) ve [`GEMINI.md`](GEMINI.md) (Antigravity).
 

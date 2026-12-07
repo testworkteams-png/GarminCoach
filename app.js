@@ -1082,7 +1082,7 @@ function renderHomeLiveCockpit(latest) {
     if (vitalsStripEl) vitalsStripEl.innerHTML = "";
     if (metaEl) metaEl.textContent = "İlk Garmin saat verisi bekleniyor";
     if (liveGridEl) {
-      liveGridEl.innerHTML = `<p class="card-sub">Güncel biyometri verisi için sağ üstten <strong>↻ Senkronize Et</strong> butonuna basın veya Ayarlar'dan Garmin bağlantısını yapın.</p>`;
+      liveGridEl.innerHTML = `<p class="card-sub">Henüz biyometri verisi yok. Ayarlar → Bağlantılar bölümünden saat bağlantını yap; veriler bağlantıdan sonra birkaç dakika içinde otomatik gelir.</p>`;
     }
     return;
   }

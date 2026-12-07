@@ -3828,14 +3828,6 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    if (action === "authStatus") {
-      return reply({
-        ok: true,
-        multi_user: true,
-        invite_required: !PUBLIC_REGISTRATION_ENABLED,
-      });
-    }
-
     if (action === "checkAppUpdate") {
       const [{ data: relCfg }, latestRel] = await Promise.all([
         supabase.from("app_runtime_config").select("*").eq("id", "android_release").maybeSingle(),
