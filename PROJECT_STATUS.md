@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `vitalarc-shell-v113` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `vitalarc-shell-v114` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`, `appId: "com.testworkteams.garmincoach"` yerinde yükseltme uyumlu) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -32,8 +32,8 @@
 | `menstrual-cycle.js` | Kadın sağlığı döngü takibi (`menstrual_cycles`), faz hesaplama, ana ekran döngü kartı, Sağlık sekmesi `Döngü` paneli ve luteal faz düzeltme bağlamı |
 | `admin-panel.js` | Uygulama içi Yönetici Paneli (`#tab-admin`), davet kodu/linki üretme (`invite_codes` segment seçimi dahil), kullanıcı yönetimi/segment yükseltme, Android APK sürüm kuralı & uzaktan Garmin API anahtarı tanımlama/test |
 | `entitlements.js` | 3 kademeli segmentasyon motoru (`free` Temel / `plus` Plus / `pro` Pro), kilitli özellik önizleme katmanları (`.plan-lock-overlay`), `#plan-upgrade-modal` ve Hesap sekmesi plan kartı |
-| `app-updater.js` | Native Android `VitalArcApp` köprüsü üzerinden APK sürüm & Obtainium kontrolü, `#app-update-banner`, `#app-force-update-modal` ve `obtainium://` akıllı yönlendirme |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v113"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `app-updater.js` | Native Android `VitalArcApp` ve eski APK (`≤v1.0.24`) köprü sinyalleri üzerinden APK sürüm & Obtainium kontrolü, `#app-update-banner`, `#app-force-update-modal`, Capacitor harici link yönlendirmesi ve `obtainium://` akıllı yönlendirme |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v114"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `vendor/` & `vercel.json` | Yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css` (SHA-384 SRI) + `Content-Security-Policy` & güvenlik HTTP başlıkları |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
@@ -88,7 +88,7 @@
 ---
 
 ## 4. Geliştirme ve Yayınlama Kuralları (Yeni Sohbet Kılavuzu)
-1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v113` → `vitalarc-shell-v114`).
+1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v114` → `vitalarc-shell-v115`).
 2. **Edge Function Dağıtımı:** Supabase MCP `deploy_edge_function` çağrılarında her zaman `import_map_path: "deno.json"` (içeriği `deno.json` ile birlikte) ve `verify_jwt: false` parametrelerini verin.
 3. **Doğrulama:** Push öncesinde JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`) ile sözdizimi/smoke testi ve HTML `id` eşleşme kontrolü çalıştırın; GitHub Pages yayını (~18 sn) sonrası `https://vitalarc.alidincerozdemir.com/sw.js` üzerinden yeni sürümü doğrulayın.
 4. **Sohbet Hijyeni:** Antigravity'de yeni bir özellik eklerken yeni sohbet açıp *"PROJECT_STATUS.md dosyasını oku, ..."* diyerek başlamak gereksiz bağlam ve token tüketimini önler.
@@ -96,6 +96,9 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v114` (Eski Android APK (`≤v1.0.24`) Sürüm Tespiti & Obtainium/APK Yönlendirmesi — `app-updater.js`, `sw.js`):**
+  - **Eski APK Algılama (`app-updater.js`):** `VitalArcApp` köprüsü bulunmayan `v1.0.24` ve öncesi Android APK'larda `GarminNativeShare` / `GarminNativeNotif` / `VitalArcHealthConnect` / Capacitor Android native bayrakları algılanarak `isAndroidNative: true, isLegacyApk: true` (`≤1.0.24` / kod `124` veya `≤1.0.21` / kod `120`) olarak işaretlenir; böylece mevcut eski APK açıldığında `#app-update-banner` ve Ayarlar sürüm kartı (`v1.0.25+` güncellemesi) görünür hale gelir, masaüstü/mobil web tarayıcıları ise gizli kalmaya devam eder.
+  - **Capacitor Harici Bağlantı & Yeniden Kontrol (`app-updater.js`, `sw.js` `vitalarc-shell-v114`):** `VitalArcApp` olmayan eski WebView'lerde `window.open` yerine `window.location.href` üzerinden Capacitor `Intent.ACTION_VIEW` tetikleyen `openExternalFallback()` ve banner'da yedek `APK İndir` butonu eklendi; ayrıca `visibilitychange` üzerinde `15 dk` aralıklı otomatik sürüm yenilemesi tanımlandı.
 - **`v113` (Yönetim Paneli Canlı Konum Güncelleme & Akordeon/Bağışıklık Radarı Akıcı Açılış İyileştirmesi — `garmin-coach-engine v43`, `app.js`, `admin-panel.js`, `index.html`, `styles.css`, `sw.js`):**
   - **Canlı Konum & Yönetim Paneli (`garmin-coach-engine v43`, `app.js`, `admin-panel.js`):** `shouldAutoRefreshLiveGps()` ile canlı GPS konumu `30 dk`'dan eskiyse uygulama açılışında ve ön plana dönüşte (`visibilitychange`, 15 dk aralıkla) sessizce tazelenir (`updateLiveLocation`; sessiz modda hata alırsa önceki `GARMIN_GPS` konumuna düşmez). `adminListOverview` artık `location_source` ve `location_updated_at` alanlarını döner; yönetim kartında son senkron zamanı ile aktif konum (`📍 ... (Canlı GPS · ...)`) ayrı gösterilir.
   - **Akıcı Akordeon & Bağışıklık Radarı (`index.html`, `styles.css`, `sw.js` `vitalarc-shell-v113`):** 4 ana ekran akordeonunun (`.acc-smooth-pad`) iç dolgu/kenarlık animasyonları sabitlenip sadece GPU dostu `opacity` + `translateY` + `grid-template-rows 280ms var(--ease-out)` kullanıldı; Bağışıklık Radarı kadranı (`#immunity-radar-card .immunity-gauge-box`) ve hızlı atlama çipleri (`#lab-carousel-section .lab-quick-jump`) sıfır yükseklik sıçramasıyla akıcı açılır ve `prefers-reduced-motion: reduce` desteği eklendi.

@@ -9,6 +9,8 @@
     installed: null,
     remote: null,
     checking: false,
+    lastCheckedAt: 0,
+    visBound: false,
   };
 
   function esc(v) {
@@ -23,26 +25,56 @@
   function getInstalledInfo() {
     let info = {
       isAndroidNative: false,
+      isLegacyApk: false,
       packageName: "com.testworkteams.garmincoach",
       versionCode: 0,
       versionName: null,
       obtainiumInstalled: false,
       obtainiumPackage: null,
     };
+    let parsedNative = false;
     try {
       const raw = window.VitalArcApp?.getAppInfoJson?.();
       if (raw) {
         const parsed = JSON.parse(raw);
         info = {
           isAndroidNative: true,
+          isLegacyApk: false,
           packageName: parsed.packageName || "com.testworkteams.garmincoach",
           versionCode: Number(parsed.versionCode || 0),
           versionName: parsed.versionName || null,
           obtainiumInstalled: Boolean(parsed.obtainiumInstalled),
           obtainiumPackage: parsed.obtainiumPackage || null,
         };
+        parsedNative = true;
       }
     } catch (_) {}
+
+    if (!parsedNative) {
+      const hasLegacyBridge = Boolean(
+        window.GarminNativeShare || window.GarminNativeNotif || window.VitalArcHealthConnect
+      );
+      let hasCapacitorAndroid = false;
+      try {
+        hasCapacitorAndroid = Boolean(
+          window.Capacitor?.isNativePlatform?.() &&
+            (!window.Capacitor?.getPlatform || window.Capacitor.getPlatform() === "android")
+        );
+      } catch (_) {}
+      if (hasLegacyBridge || hasCapacitorAndroid) {
+        const hasHealthConnect = Boolean(window.VitalArcHealthConnect);
+        info = {
+          isAndroidNative: true,
+          isLegacyApk: true,
+          packageName: "com.testworkteams.garmincoach",
+          versionCode: hasHealthConnect ? 124 : 120,
+          versionName: hasHealthConnect ? "≤1.0.24" : "≤1.0.21",
+          obtainiumInstalled: false,
+          obtainiumPackage: null,
+        };
+      }
+    }
+
     _state.installed = info;
     return info;
   }
@@ -112,6 +144,17 @@
     document.getElementById("app-update-banner")?.classList.add("hidden");
   }
 
+  function openExternalFallback(url) {
+    if (!url) return;
+    const info = _state.installed || getInstalledInfo();
+    if (info.isAndroidNative) {
+      window.location.href = url;
+      return;
+    }
+    const w = window.open(url, "_blank", "noopener");
+    if (!w) window.location.href = url;
+  }
+
   function openObtainiumUpdate() {
     const links = buildObtainiumLinks(_state.remote?.obtainium_repo_url, _state.remote?.apk_url);
     if (window.VitalArcApp?.openObtainium) {
@@ -119,7 +162,7 @@
       if (!launched) _state.toast?.("Obtainium veya indirme bağlantısı açılamadı.");
       return;
     }
-    window.open(links.redirectUrl, "_blank", "noopener");
+    openExternalFallback(links.redirectUrl);
   }
 
   function openObtainiumAdd() {
@@ -129,7 +172,7 @@
       if (!launched) _state.toast?.("Obtainium bağlantısı açılamadı.");
       return;
     }
-    window.open(links.redirectUrl, "_blank", "noopener");
+    openExternalFallback(links.redirectUrl);
   }
 
   function openApkDownload() {
@@ -138,7 +181,7 @@
       window.VitalArcApp.openExternalUrl(links.apkUrl);
       return;
     }
-    window.open(links.apkUrl, "_blank", "noopener");
+    openExternalFallback(links.apkUrl);
   }
 
   function renderUpdateUi(opts) {
@@ -160,6 +203,11 @@
     const minCode = Number(remote.min_required_version_code || 0);
     const isForce = minCode > 0 && info.versionCode < minCode;
     const hasUpdate = latestCode > 0 && info.versionCode < latestCode;
+    const installedLabel = info.isLegacyApk
+      ? `Eski APK (${info.versionName || `#${info.versionCode}`})`
+      : info.versionName
+      ? `v${info.versionName}`
+      : `#${info.versionCode}`;
 
     if (isForce && forceModal) {
       bannerEl?.classList.add("hidden");
@@ -172,7 +220,11 @@
           "Güvenlik ve uyumluluk için uygulamanın yeni sürümüne geçmeniz gerekiyor.";
       }
       if (verEl) {
-        const curLabel = info.versionName ? `v${info.versionName} (#${info.versionCode})` : `#${info.versionCode}`;
+        const curLabel = info.isLegacyApk
+          ? installedLabel
+          : info.versionName
+          ? `v${info.versionName} (#${info.versionCode})`
+          : `#${info.versionCode}`;
         const minLabel = remote.min_required_version_name
           ? `v${remote.min_required_version_name} (#${minCode})`
           : `#${minCode}`;
@@ -204,17 +256,26 @@
     }
 
     const verLabel = remote.latest_version_name ? `v${remote.latest_version_name}` : `#${latestCode}`;
-    const btnLabel = info.obtainiumInstalled ? "Obtainium'da Güncelle" : "Obtainium'a Ekle / İndir";
+    const btnLabel = info.obtainiumInstalled
+      ? "Obtainium'da Güncelle"
+      : info.isLegacyApk
+      ? "Obtainium ile Güncelle"
+      : "Obtainium'a Ekle / İndir";
+    const apkFallbackBtn =
+      info.isLegacyApk || !info.obtainiumInstalled
+        ? `<button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.openApkDownload()">APK İndir</button>`
+        : "";
     bannerEl.innerHTML = `
       <div class="app-update-banner-main">
         <span class="badge badge-info mono">${esc(verLabel)}</span>
         <div class="app-update-banner-copy">
           <strong>Yeni VitalArc sürümü hazır</strong>
-          <span>Yüklü: ${esc(info.versionName ? `v${info.versionName}` : `#${info.versionCode}`)} · Obtainium üzerinden tek dokunuşla güncelleyebilirsiniz.</span>
+          <span>Yüklü: ${esc(installedLabel)} · Obtainium üzerinden tek dokunuşla güncelleyebilirsiniz.</span>
         </div>
       </div>
       <div class="app-update-banner-actions">
         <button type="button" class="btn btn-primary btn-sm" onclick="window.VitalArcUpdater.openObtainiumUpdate()">${esc(btnLabel)}</button>
+        ${apkFallbackBtn}
         <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.dismissBanner()">Daha sonra</button>
       </div>
     `;
@@ -229,7 +290,9 @@
     const latestCode = Number(remote?.latest_version_code || 0);
     const hasUpdate = info.isAndroidNative && info.versionCode > 0 && latestCode > info.versionCode;
 
-    const installedText = info.isAndroidNative
+    const installedText = info.isLegacyApk
+      ? `Eski Android APK (${info.versionName || "≤1.0.24"})`
+      : info.isAndroidNative
       ? `${info.versionName ? `v${info.versionName}` : "APK"} (Kod: ${info.versionCode})`
       : "Web / PWA (Tarayıcı)";
     const latestText = remote?.latest_version_name
@@ -237,7 +300,9 @@
       : _state.checking
       ? "Kontrol ediliyor..."
       : "--";
-    const obtStatus = info.isAndroidNative
+    const obtStatus = info.isLegacyApk
+      ? "Bu APK sürümünde doğrudan Obtainium köprüsü yok — v1.0.25+ kurulduğunda otomatik algılanır."
+      : info.isAndroidNative
       ? info.obtainiumInstalled
         ? `Obtainium kurulu (${info.obtainiumPackage})`
         : "Obtainium algılanmadı — tek dokunuşla kur/ekle"
@@ -302,6 +367,7 @@
       if (opts?.manual) _state.toast?.("Sürüm bilgisi alınamadı.");
     } finally {
       _state.checking = false;
+      _state.lastCheckedAt = Date.now();
       renderUpdateUi(opts);
     }
     return _state.remote;
@@ -313,6 +379,18 @@
     if (cfg?.toast) _state.toast = cfg.toast;
     getInstalledInfo();
     renderSettingsCard();
+    if (!_state.visBound && typeof document !== "undefined") {
+      _state.visBound = true;
+      document.addEventListener("visibilitychange", () => {
+        if (
+          document.visibilityState === "visible" &&
+          !_state.checking &&
+          Date.now() - _state.lastCheckedAt > 15 * 60 * 1000
+        ) {
+          checkNow({ manual: false });
+        }
+      });
+    }
     checkNow({ manual: false });
   }
 
