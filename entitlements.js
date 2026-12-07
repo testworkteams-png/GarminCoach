@@ -138,11 +138,18 @@
     return (TIERS[normalizeTier(tier)] || TIERS.free).label;
   }
 
+  function tierSymbolLabel(tier) {
+    const t = normalizeTier(tier);
+    if (t === "pro") return "✦ PRO";
+    if (t === "plus") return "◆ PLUS";
+    return "TEMEL";
+  }
+
   function tierBadgeHtml(tier, extraClass) {
     const t = normalizeTier(tier);
     const info = TIERS[t];
     const cls = extraClass ? ` ${extraClass}` : "";
-    return `<span class="plan-badge ${info.badgeClass}${cls}">${esc(info.label.toUpperCase())}</span>`;
+    return `<span class="plan-badge ${info.badgeClass}${cls}">${esc(tierSymbolLabel(t))}</span>`;
   }
 
   function can(featureOrMinTier) {
@@ -262,17 +269,38 @@
   }
 
   function applyUiLocks() {
+    const badgeCls = TIERS[_effectiveTier].badgeClass;
+    const badgeTxt = tierSymbolLabel(_effectiveTier);
+    const badgeTitle = `Aktif Plan: ${TIERS[_effectiveTier].label} · Plan detaylarını aç`;
+
+    const ribbon = document.getElementById("telemetry-ribbon");
+    if (ribbon) {
+      ribbon.setAttribute("data-tier", _effectiveTier);
+    }
+    const ribbonBadge = document.getElementById("ribbon-plan-badge");
+    if (ribbonBadge) {
+      ribbonBadge.className = `ribbon-tier-pill ${badgeCls}`;
+      ribbonBadge.textContent = badgeTxt;
+      ribbonBadge.title = badgeTitle;
+      ribbonBadge.setAttribute("aria-label", badgeTitle);
+    }
+    const profileBadge = document.getElementById("profile-plan-badge");
+    if (profileBadge) {
+      profileBadge.className = `plan-badge ${badgeCls}`;
+      profileBadge.textContent = badgeTxt;
+    }
+
     // Side & Settings badges
     const sideBadge = document.getElementById("side-plan-badge");
     if (sideBadge) {
-      sideBadge.className = `plan-badge ${TIERS[_effectiveTier].badgeClass}`;
-      sideBadge.textContent = TIERS[_effectiveTier].label.toUpperCase();
+      sideBadge.className = `plan-badge ${badgeCls}`;
+      sideBadge.textContent = badgeTxt;
       sideBadge.title = `Aktif Plan: ${TIERS[_effectiveTier].label}`;
     }
     const settingsBadge = document.getElementById("settings-plan-badge");
     if (settingsBadge) {
-      settingsBadge.className = `plan-badge ${TIERS[_effectiveTier].badgeClass}`;
-      settingsBadge.textContent = TIERS[_effectiveTier].label.toUpperCase();
+      settingsBadge.className = `plan-badge ${badgeCls}`;
+      settingsBadge.textContent = badgeTxt;
     }
 
     // Plus modülleri
@@ -357,7 +385,7 @@
       </div>
       <div class="plan-compare-grid">${tierCards}</div>
       <div class="plan-upgrade-foot">
-        <span>Hesabınızı <strong>${esc(tierLabel(req))}</strong> segmentine yükseltmek için yöneticinizle iletişime geçebilirsiniz.</span>
+        <span>${!featureOrTier && _effectiveTier === "pro" ? "Tüm <strong>Pro</strong> özellikler hesabınızda aktif." : `Hesabınızı <strong>${esc(tierLabel(req))}</strong> segmentine yükseltmek için yöneticinizle iletişime geçebilirsiniz.`}</span>
         <button type="button" class="btn btn-primary btn-sm" onclick="window.VitalArcPlan.closeUpgradeModal()">Tamam</button>
       </div>
     `;

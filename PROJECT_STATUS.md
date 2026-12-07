@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `vitalarc-shell-v116` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `vitalarc-shell-v117` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`, `appId: "com.testworkteams.garmincoach"` yerinde yükseltme uyumlu) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -33,7 +33,7 @@
 | `admin-panel.js` | Uygulama içi Yönetici Paneli (`#tab-admin`), davet kodu/linki üretme (`invite_codes` segment seçimi dahil), kullanıcı yönetimi/segment yükseltme, Android APK sürüm kuralı & uzaktan Garmin API anahtarı tanımlama/test |
 | `entitlements.js` | 3 kademeli segmentasyon motoru (`free` Temel / `plus` Plus / `pro` Pro), kilitli özellik önizleme katmanları (`.plan-lock-overlay`), `#plan-upgrade-modal` ve Hesap sekmesi plan kartı |
 | `app-updater.js` | Native Android `VitalArcApp.startSelfUpdate` & eski APK (`≤v1.0.25`) algılamalı uygulama içi doğrudan APK indirici (`%0–%100` ilerleme), `FileProvider` sistem kurulum tetikleyici, `#app-update-banner` ve `#app-force-update-modal` |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v116"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v117"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `vendor/` & `vercel.json` | Yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css` (SHA-384 SRI) + `Content-Security-Policy` & güvenlik HTTP başlıkları |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
@@ -88,7 +88,7 @@
 ---
 
 ## 4. Geliştirme ve Yayınlama Kuralları (Yeni Sohbet Kılavuzu)
-1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v116` → `vitalarc-shell-v117`).
+1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v117` → `vitalarc-shell-v118`).
 2. **Edge Function Dağıtımı:** Supabase MCP `deploy_edge_function` çağrılarında her zaman `import_map_path: "deno.json"` (içeriği `deno.json` ile birlikte) ve `verify_jwt: false` parametrelerini verin.
 3. **Doğrulama:** Push öncesinde JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`) ile sözdizimi/smoke testi ve HTML `id` eşleşme kontrolü çalıştırın; GitHub Pages yayını (~18 sn) sonrası `https://vitalarc.alidincerozdemir.com/sw.js` üzerinden yeni sürümü doğrulayın.
 4. **Sohbet Hijyeni:** Antigravity'de yeni bir özellik eklerken yeni sohbet açıp *"PROJECT_STATUS.md dosyasını oku, ..."* diyerek başlamak gereksiz bağlam ve token tüketimini önler.
@@ -96,6 +96,9 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v117` (Segment Metalik Çerçeve/Rozet Sistemi & Profil Menüsü Sürüm İmza Detayı — `index.html`, `entitlements.js`, `app-updater.js`, `styles.css`, `sw.js`):**
+  - **Segment Çerçevesi & Rozeti (`entitlements.js`, `index.html`, `styles.css`):** `#telemetry-ribbon[data-tier]` ve profil avatar çerçevesi segmente göre Mat Bronz (`free` → `TEMEL`), Titanyum Gümüş/Safir (`plus` → `◆ PLUS`) ve Alpin Altın (`pro` → `✦ PRO`) metalik saat kasası kenarlığıyla renklendirildi; tarih yanında tıklanabilir `#ribbon-plan-badge` ve profil menüsünde `#profile-plan-badge` eklendi.
+  - **Sürüm İmzası (`app-updater.js`, `index.html`, `sw.js` `vitalarc-shell-v117`):** Profil menüsü altına (`#profile-version-tag`) ve masaüstü yan menü altına (`#side-version-tag`) tıklanınca doğrudan `Ayarlar → Hesap → Uygulama Sürümü` bölümüne açılan ince monospace sürüm imzası (`VitalArc v1.0.26` / `VitalArc Web · v117`) eklendi.
 - **`v116` / APK `v1.0.26` (Obtainium Bağımlılığı Kaldırıldı — Uygulama İçi Doğrudan APK İndirme & Kurulum `self-updater` — `.github/workflows/build-android-apk.yml`, `app-updater.js`, `index.html`, `admin-panel.js`, `styles.css`, `sw.js`):**
   - **Native Android Öz-Güncelleyici (`.github/workflows/build-android-apk.yml`):** `AndroidManifest.xml` içine `REQUEST_INSTALL_PACKAGES` eklendi, Obtainium `<queries>` girdileri kaldırıldı ve `res/xml/file_paths.xml` içine `<cache-path name="apk_updates" path="updates/" />` tanımlandı. `MainActivity.java` içindeki `AppUpdateBridge` artık GitHub Release APK dosyasını HTTPS doğrulaması + ZIP/APK sihirli bayt kontrolüyle uygulama önbelleğine indirip `%0–%100` canlı ilerlemeyi `VitalArcUpdater.onNativeUpdateState` üzerinden yayınlar; ilk kurulumda `canRequestPackageInstalls()` yoksa ayarlar ekranına yönlendirip `onResume()` ile otomatik devam eder ve Android `FileProvider` paket yükleyicisini doğrudan açar.
   - **Tek Butonlu Ön Yüz Deneyimi (`app-updater.js`, `index.html`, `admin-panel.js`, `styles.css`, `sw.js` `vitalarc-shell-v116`):** Banner, Ayarlar sürüm kartı ve zorunlu güncelleme modalındaki Obtainium referansları kaldırılarak **`Şimdi Güncelle`** (`startUpdate()`) + canlı ilerleme çubuğu (`.updater-progress-wrap`) + **`İptal`** (`cancelUpdate()`) akışına geçildi; `≤v1.0.25` APKs için `v1.0.26` geçişinde doğrudan APK indirme yedek yolu korundu.

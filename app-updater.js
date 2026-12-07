@@ -1,6 +1,7 @@
 (function () {
   const DEFAULT_REPO_URL = "https://github.com/testworkteams-png/GarminCoach";
   const DISMISS_STORAGE_KEY = "vitalarc_update_dismiss_v1";
+  const WEB_BUILD_VERSION = "v117";
 
   const _state = {
     engineUrl: "",
@@ -247,6 +248,7 @@
     const dl = _state.download;
     const isActiveDl = dl.state === "downloading" || dl.state === "verifying";
 
+    renderVersionTags();
     renderSettingsCard();
 
     const bannerEl = document.getElementById("app-update-banner");
@@ -375,7 +377,43 @@
     bannerEl.classList.remove("hidden");
   }
 
+  function renderVersionTags() {
+    const info = _state.installed || getInstalledInfo();
+    const remote = _state.remote;
+    const latestCode = Number(remote?.latest_version_code || 0);
+    const hasUpdate = Boolean(info.isAndroidNative && info.versionCode > 0 && latestCode > info.versionCode);
+
+    let baseText = `VitalArc Web · ${WEB_BUILD_VERSION}`;
+    if (info.isAndroidNative && info.versionName && !info.isLegacyApk) {
+      baseText = `VitalArc v${info.versionName}`;
+    } else if (info.isAndroidNative && info.isLegacyApk) {
+      baseText = `VitalArc ${info.versionName || "APK"}`;
+    }
+    const label = hasUpdate ? `${baseText} · Güncelleme var` : baseText;
+
+    ["profile-version-tag", "side-version-tag"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = label;
+      el.classList.toggle("has-update", hasUpdate);
+    });
+  }
+
+  function openVersionSettings() {
+    window.closeProfileMenu?.();
+    if (typeof window.openProfileTab === "function") {
+      window.openProfileTab("settings");
+    } else {
+      document.querySelector('[data-tab="settings"]')?.click();
+    }
+    window.switchSettingsSubTab?.("account");
+    setTimeout(() => {
+      document.getElementById("st-app-version-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+  }
+
   function renderSettingsCard() {
+    renderVersionTags();
     const host = document.getElementById("st-app-version-card");
     if (!host) return;
     const info = _state.installed || getInstalledInfo();
@@ -477,6 +515,7 @@
     _state.publishableKey = cfg?.publishableKey || _state.publishableKey || "";
     if (cfg?.toast) _state.toast = cfg.toast;
     getInstalledInfo();
+    renderVersionTags();
     renderSettingsCard();
     if (!_state.visBound && typeof document !== "undefined") {
       _state.visBound = true;
@@ -501,6 +540,7 @@
     cancelUpdate,
     onNativeUpdateState,
     openApkDownload,
+    openVersionSettings,
     dismissBanner,
     renderSettingsCard,
     openObtainiumUpdate: startUpdate,
