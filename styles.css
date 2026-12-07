@@ -17785,3 +17785,50 @@ html[data-theme="weather_sunny"] .adm-note {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* v121 — Yumuşak akordeon & karusel açılışı
+   Eski geçiş 280 ms "expo-out" eğrisiydi; hareketin çoğu ilk ~80 ms'de bittiği için sert görünüyordu.
+   Açılış: 460 ms yumuşak yavaşlama + içerik hafif gecikmeli belirir. Kapanış: 300 ms, daha kısa ve sakin. */
+:root {
+  --acc-ease-open: cubic-bezier(0.32, 0.72, 0, 1);
+  --acc-ease-close: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.home-bars-acc-body,
+.immunity-acc-body,
+.weather-acc-body,
+.lab-acc-body {
+  transition: grid-template-rows 300ms var(--acc-ease-close);
+}
+
+.home-bars-accordion.is-open .home-bars-acc-body,
+.immunity-accordion.is-open .immunity-acc-body,
+.weather-accordion.is-open .weather-acc-body,
+.lab-carousel-accordion.is-open .lab-acc-body {
+  transition: grid-template-rows 460ms var(--acc-ease-open);
+}
+
+#tab-dashboard .acc-smooth-pad {
+  transform: translateY(-10px) scale(0.985);
+  transform-origin: top center;
+  transition: opacity 180ms ease, transform 300ms var(--acc-ease-close);
+}
+
+#tab-dashboard .is-open .acc-smooth-pad {
+  transform: translateY(0) scale(1);
+  transition: opacity 340ms ease 90ms, transform 480ms var(--acc-ease-open) 40ms;
+}
+
+.lab-carousel-track {
+  transition: height 380ms var(--acc-ease-open);
+}
+
+.immunity-acc-chevron,
+.lab-acc-chevron,
+.weather-acc-chevron,
+.home-bars-acc-chevron {
+  transition:
+    transform 380ms var(--acc-ease-open),
+    background-color 180ms ease,
+    color 180ms ease;
+}

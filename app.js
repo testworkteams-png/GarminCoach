@@ -1880,11 +1880,13 @@ window.toggleLabCarouselAccordion = function (forceOpen) {
   section.classList.toggle("is-open", nextOpen);
   if (btn) btn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
   if (nextOpen) {
-    requestAnimationFrame(() => {
+    // Yükseklik hemen ayarlanır; grafik yeniden çizimi açılış animasyonu bittikten sonra yapılır (açılırken sıçrama olmasın)
+    requestAnimationFrame(syncLabCarouselHeight);
+    clearTimeout(section._accSettleTimer);
+    section._accSettleTimer = setTimeout(() => {
       syncLabCarouselHeight();
       resizeActiveLabSlideChart(state._labSlideIndex || 0);
-    });
-    setTimeout(syncLabCarouselHeight, 320);
+    }, 460);
   }
 };
 
