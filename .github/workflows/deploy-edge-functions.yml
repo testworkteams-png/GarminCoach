@@ -59,9 +59,9 @@ jobs:
           if [ "$TARGET_FN" = "all" ]; then
             for fn in garmin-coach-engine ai-insights-engine parse-scale-screenshot parse-lab-report; do
               echo "Deploying $fn..."
-              supabase functions deploy "$fn" --project-ref htooqswstuuzslvrgxsx --no-verify-jwt
+              supabase functions deploy "$fn" --project-ref htooqswstuuzslvrgxsx --no-verify-jwt --yes
             done
           else
             echo "Deploying $TARGET_FN..."
-            supabase functions deploy "$TARGET_FN" --project-ref htooqswstuuzslvrgxsx --no-verify-jwt
+            supabase functions deploy "$TARGET_FN" --project-ref htooqswstuuzslvrgxsx --no-verify-jwt --yes
           fi
