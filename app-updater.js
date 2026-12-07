@@ -79,48 +79,16 @@
     return info;
   }
 
-  function buildObtainiumConfigJson(repoUrl) {
-    const cleanRepo = String(repoUrl || DEFAULT_REPO_URL).replace(/\/+$/, "");
-    return {
-      id: "com.testworkteams.garmincoach",
-      url: cleanRepo,
-      author: "testworkteams-png",
-      name: "VitalArc",
-      preferredApkIndex: 0,
-      additionalSettings: JSON.stringify({
-        includePrereleases: false,
-        fallbackToOlderReleases: true,
-        filterReleaseTitlesByRegEx: "",
-        verifyLatestTag: false,
-        sortMethodChoice: "date",
-        useLatestAssetDateAsReleaseDate: false,
-        releaseTitleAsVersion: false,
-        trackOnly: false,
-        versionExtractionRegEx: "",
-        matchGroupToUse: "",
-        versionDetection: true,
-        useVersionCodeAsOSVersion: false,
-        apkFilterRegEx: "VitalArc.*\\.apk",
-        invertAPKFilter: false,
-        autoApkFilterByArch: true,
-        appName: "VitalArc",
-        appAuthor: "Ali Dinçer Özdemir",
-        shizukuPretendOrInstall: false,
-        exemptFromBackgroundUpdates: false,
-        skipUpdateNotifications: false,
-        about: "VitalArc Sağlık & Performans Kokpiti",
-      }),
-    };
-  }
-
   function buildObtainiumLinks(repoUrl, apkUrl) {
-    const cfgStr = JSON.stringify(buildObtainiumConfigJson(repoUrl));
-    const deepLink = `obtainium://app/${encodeURIComponent(cfgStr)}`;
-    const redirectUrl = `https://apps.obtainium.imranr.dev/redirect?r=${encodeURIComponent(`obtainium://app/${cfgStr}`)}`;
+    const cleanRepo = String(repoUrl || DEFAULT_REPO_URL).replace(/\/+$/, "");
+    const addDeepLink = `obtainium://add/${cleanRepo}`;
+    const addRedirectUrl = `https://apps.obtainium.imranr.dev/redirect?r=${encodeURIComponent(addDeepLink)}`;
     return {
-      deepLink,
-      redirectUrl,
-      apkUrl: apkUrl || `${String(repoUrl || DEFAULT_REPO_URL).replace(/\/+$/, "")}/releases/latest`,
+      addDeepLink,
+      addRedirectUrl,
+      deepLink: addDeepLink,
+      redirectUrl: addRedirectUrl,
+      apkUrl: apkUrl || `${cleanRepo}/releases/latest`,
     };
   }
 
@@ -156,23 +124,30 @@
   }
 
   function openObtainiumUpdate() {
+    const info = _state.installed || getInstalledInfo();
     const links = buildObtainiumLinks(_state.remote?.obtainium_repo_url, _state.remote?.apk_url);
-    if (window.VitalArcApp?.openObtainium) {
-      const launched = window.VitalArcApp.openObtainium(links.deepLink, links.apkUrl);
-      if (!launched) _state.toast?.("Obtainium veya indirme bağlantısı açılamadı.");
+    if (info.obtainiumInstalled && window.VitalArcApp?.openObtainiumAdd) {
+      const launched = window.VitalArcApp.openObtainiumAdd(links.addDeepLink, links.addRedirectUrl);
+      if (launched) return;
+      const fallback = window.VitalArcApp?.openObtainium?.(links.addDeepLink, links.addRedirectUrl);
+      if (!fallback) _state.toast?.("Obtainium veya indirme bağlantısı açılamadı.");
       return;
     }
-    openExternalFallback(links.redirectUrl);
+    if (window.VitalArcApp?.openExternalUrl) {
+      window.VitalArcApp.openExternalUrl(links.addRedirectUrl);
+      return;
+    }
+    openExternalFallback(links.addRedirectUrl);
   }
 
   function openObtainiumAdd() {
     const links = buildObtainiumLinks(_state.remote?.obtainium_repo_url, _state.remote?.apk_url);
     if (window.VitalArcApp?.openObtainiumAdd) {
-      const launched = window.VitalArcApp.openObtainiumAdd(links.deepLink, links.redirectUrl);
+      const launched = window.VitalArcApp.openObtainiumAdd(links.addDeepLink, links.addRedirectUrl);
       if (!launched) _state.toast?.("Obtainium bağlantısı açılamadı.");
       return;
     }
-    openExternalFallback(links.redirectUrl);
+    openExternalFallback(links.addRedirectUrl);
   }
 
   function openApkDownload() {
@@ -325,10 +300,7 @@
           ${_state.checking ? "Kontrol ediliyor..." : "Güncellemeleri Denetle"}
         </button>
         <button type="button" class="btn btn-primary btn-sm" onclick="window.VitalArcUpdater.openObtainiumUpdate()">
-          ${info.obtainiumInstalled ? "Obtainium'u Aç" : "Obtainium ile İndir"}
-        </button>
-        <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.openObtainiumAdd()">
-          Obtainium'a Ekle
+          ${info.obtainiumInstalled ? "Obtainium'da Güncelle" : "Obtainium ile Aç"}
         </button>
         <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.openApkDownload()">
           APK İndir
