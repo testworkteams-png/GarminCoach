@@ -4309,6 +4309,8 @@ Deno.serve(async (req: Request) => {
             device_model: s.device_model || s.weather_cache?.garmin_device?.name || null,
             adaptive_baselines: s.adaptive_baselines !== false,
             active_city: s.active_city || s.default_city || null,
+            location_source: s.location_source || "DEFAULT",
+            location_updated_at: s.weather_cache?.live_gps?.updated_at || null,
             provider: integ?.provider || "garmin",
             allow_system_gemini: integ?.allow_system_gemini !== false,
             has_garmin_key: hasPersonalGarmin || hasOwnerKey,

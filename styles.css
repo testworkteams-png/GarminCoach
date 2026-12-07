@@ -15753,3 +15753,173 @@ html[data-theme="weather_sunny"] .app-update-banner {
     grid-template-columns: 1fr;
   }
 }
+
+/* Smooth Accordion & Carousel Polish + Admin Location Footer (v113) */
+.home-bars-acc-body,
+.immunity-acc-body,
+.weather-acc-body,
+.lab-acc-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 280ms var(--ease-out);
+}
+
+.home-bars-accordion.is-open .home-bars-acc-body,
+.immunity-accordion.is-open .immunity-acc-body,
+.weather-accordion.is-open .weather-acc-body,
+.lab-carousel-accordion.is-open .lab-acc-body {
+  grid-template-rows: 1fr;
+}
+
+#tab-dashboard .home-bars-acc-inner,
+#tab-dashboard .immunity-acc-inner,
+#tab-dashboard .weather-acc-inner,
+#tab-dashboard .lab-acc-inner,
+#tab-dashboard .home-bars-accordion.is-open .home-bars-acc-inner,
+#tab-dashboard .immunity-accordion.is-open .immunity-acc-inner,
+#tab-dashboard #immunity-radar-card.is-open .immunity-acc-inner,
+#tab-dashboard .weather-accordion.is-open .weather-acc-inner,
+#tab-dashboard #evening-weather-card.is-open .weather-acc-inner,
+#tab-dashboard .lab-carousel-accordion.is-open .lab-acc-inner,
+#tab-dashboard #lab-carousel-section.is-open .lab-acc-inner {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  opacity: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+#tab-dashboard .acc-smooth-pad {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 220ms var(--ease-out), transform 260ms var(--ease-out);
+}
+
+#tab-dashboard .is-open .acc-smooth-pad {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+#tab-dashboard #home-bars-card .acc-smooth-pad {
+  padding-top: 12px;
+}
+
+#tab-dashboard #immunity-radar-card .acc-smooth-pad,
+#tab-dashboard #evening-weather-card .acc-smooth-pad,
+#tab-dashboard #lab-carousel-section .acc-smooth-pad {
+  margin-top: 10px;
+  padding: 14px 0 4px;
+  border-top: 1px solid var(--border);
+}
+
+#immunity-radar-card .immunity-gauge-box {
+  display: block;
+  max-width: 140px;
+  max-height: 86px;
+  opacity: 1;
+  transform: scale(1);
+  transform-origin: right center;
+  overflow: hidden;
+  transition:
+    max-width 280ms var(--ease-out),
+    max-height 280ms var(--ease-out),
+    opacity 200ms var(--ease-out),
+    transform 260ms var(--ease-out);
+}
+
+#immunity-radar-card.immunity-accordion.is-compact:not(.is-open) .immunity-gauge-box {
+  display: block;
+  max-width: 0;
+  max-height: 0;
+  opacity: 0;
+  transform: scale(0.92);
+  pointer-events: none;
+  margin: 0;
+}
+
+#immunity-radar-card .immunity-compact-score {
+  display: inline-block;
+  max-width: 64px;
+  opacity: 1;
+  overflow: hidden;
+  vertical-align: middle;
+  transition: max-width 220ms var(--ease-out), opacity 180ms var(--ease-out);
+}
+
+#immunity-radar-card.immunity-accordion.is-open .immunity-compact-score,
+#immunity-radar-card.immunity-accordion.is-elevated .immunity-compact-score {
+  display: inline-block;
+  max-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#lab-carousel-section .lab-quick-jump {
+  display: flex;
+  max-height: 44px;
+  opacity: 1;
+  overflow-x: auto;
+  overflow-y: hidden;
+  transition:
+    max-height 220ms var(--ease-out),
+    opacity 180ms var(--ease-out),
+    margin-top 220ms var(--ease-out);
+}
+
+#lab-carousel-section.is-open .lab-quick-jump {
+  display: flex;
+  max-height: 0;
+  opacity: 0;
+  margin-top: 0;
+  padding-bottom: 0;
+  pointer-events: none;
+}
+
+.lab-carousel-track {
+  transition: height 260ms var(--ease-out);
+}
+
+.immunity-acc-chevron,
+.lab-acc-chevron,
+.weather-acc-chevron,
+.home-bars-acc-chevron {
+  transition:
+    transform 240ms var(--ease-out),
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+.admin-user-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+}
+
+.admin-user-loc {
+  color: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-bars-acc-body,
+  .immunity-acc-body,
+  .weather-acc-body,
+  .lab-acc-body,
+  .lab-carousel-track,
+  #lab-carousel-section .lab-quick-jump {
+    transition-duration: 0.01ms !important;
+  }
+  #tab-dashboard .acc-smooth-pad,
+  #immunity-radar-card .immunity-gauge-box,
+  #immunity-radar-card .immunity-compact-score,
+  .immunity-acc-chevron,
+  .lab-acc-chevron,
+  .weather-acc-chevron,
+  .home-bars-acc-chevron {
+    transform: none !important;
+    transition: opacity 120ms ease !important;
+  }
+}

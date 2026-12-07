@@ -541,7 +541,7 @@ async function loadAllData() {
     updateGarminOnboardingBanner();
     loadRemainingBiometrics(uid);
 
-    if (!state._autoGpsChecked && state.settings && !state.settings.manual_city_override && state.settings.location_source === "DEFAULT") {
+    if (!state._autoGpsChecked && shouldAutoRefreshLiveGps(state.settings)) {
       state._autoGpsChecked = true;
       detectLiveBrowserGps(true);
     }
@@ -555,6 +555,14 @@ async function loadAllData() {
   } finally {
     if (state._loadAllPromise === task) state._loadAllPromise = null;
   }
+}
+
+function shouldAutoRefreshLiveGps(settings) {
+  if (!settings || String(settings.manual_city_override || "").trim().length > 0) return false;
+  if (settings.location_source === "DEFAULT") return true;
+  const gpsIso = settings.weather_cache?.live_gps?.updated_at;
+  const gpsMs = gpsIso ? Date.parse(gpsIso) : NaN;
+  return !Number.isFinite(gpsMs) || Date.now() - gpsMs > 30 * 60 * 1000;
 }
 
 function renderTabContent(tab) {
@@ -7865,19 +7873,30 @@ async function reverseGeocodeClientTr(lat, lon) {
 
 window.detectLiveBrowserGps = async function (silent = false) {
   if (!("geolocation" in navigator)) {
-    if (!silent) showToast("Tarayıcı GPS desteklemiyor; son Garmin GPS kullanılıyor.");
-    await useLatestGarminGps(silent);
+    if (!silent) {
+      showToast("Tarayıcı GPS desteklemiyor; son Garmin GPS kullanılıyor.");
+      await useLatestGarminGps(false);
+    }
     return;
+  }
+  state._lastAutoGpsAttemptAt = Date.now();
+  if (silent && navigator.permissions?.query) {
+    try {
+      const perm = await navigator.permissions.query({ name: "geolocation" });
+      if (perm.state === "denied") return;
+    } catch (_) {}
   }
   if (!silent) showToast("Cihazın canlı GPS konumu alınıyor...");
   navigator.geolocation.getCurrentPosition(
     async (pos) => {
       try {
-        document.getElementById("inp-city").value = "";
+        if (!silent) {
+          const cityInp = document.getElementById("inp-city");
+          if (cityInp) cityInp.value = "";
+        }
         const live_city = await reverseGeocodeClientTr(pos.coords.latitude, pos.coords.longitude);
         const res = await apiCall({
-          action: "update_settings",
-          manual_city_override: null,
+          action: "updateLiveLocation",
           live_lat: pos.coords.latitude,
           live_lon: pos.coords.longitude,
           live_city,
@@ -7892,10 +7911,12 @@ window.detectLiveBrowserGps = async function (silent = false) {
       }
     },
     async () => {
-      if (!silent) showToast("Tarayıcı konum izni verilmedi; son Garmin GPS konumuna geçildi.");
-      await useLatestGarminGps(silent);
+      if (!silent) {
+        showToast("Tarayıcı konum izni verilmedi; son Garmin GPS konumuna geçildi.");
+        await useLatestGarminGps(false);
+      }
     },
-    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    { enableHighAccuracy: !silent, timeout: silent ? 8000 : 10000, maximumAge: silent ? 30000 : 15000 }
   );
 };
 
@@ -9568,6 +9589,13 @@ document.addEventListener("DOMContentLoaded", () => {
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) {
         triggerThrottledSwUpdate();
+        if (
+          state.auth.authenticated &&
+          shouldAutoRefreshLiveGps(state.settings) &&
+          Date.now() - (state._lastAutoGpsAttemptAt || 0) > 15 * 60 * 1000
+        ) {
+          detectLiveBrowserGps(true);
+        }
       }
     });
   }

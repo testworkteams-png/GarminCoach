@@ -107,6 +107,15 @@
           : "AI Kapalı";
         const effTier = u.effective_tier || u.plan_tier || "free";
         const expTag = u.plan_expires_at ? ` · Bitiş ${String(u.plan_expires_at).slice(0, 10)}` : "";
+        const locSrc = String(u.location_source || "DEFAULT");
+        const locTag =
+          locSrc === "LIVE_GPS"
+            ? (u.location_updated_at ? `Canlı GPS · ${fmtDateShort(u.location_updated_at)}` : "Canlı GPS")
+            : locSrc === "MANUAL"
+            ? "Manuel"
+            : locSrc === "GARMIN_GPS"
+            ? "Saat GPS"
+            : "Varsayılan";
 
         return `
         <div class="admin-user-card ${u.is_active ? "" : "is-disabled"}">
@@ -130,7 +139,10 @@
             <span class="admin-chip">${esc(aiTxt)}</span>
           </div>
           ${u.last_error ? `<div class="admin-user-err">${esc(u.last_error)}</div>` : ""}
-          <div class="admin-user-foot mono">Son güncelleme: ${esc(fmtDateShort(u.updated_at))}${u.active_city ? ` · ${esc(u.active_city)}` : ""}</div>
+          <div class="admin-user-foot mono">
+            <span>Son senkron: ${esc(fmtDateShort(u.updated_at))}</span>
+            ${u.active_city ? `<span class="admin-user-loc">📍 ${esc(u.active_city)} (${esc(locTag)})</span>` : ""}
+          </div>
         </div>`;
           })
           .join("")

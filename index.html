@@ -582,8 +582,10 @@
           <div class="home-vitals-strip" id="home-vitals-strip" aria-label="Günlük Temel Biyometri Özeti"></div>
           <div class="home-bars-acc-body" id="home-bars-acc-body">
             <div class="home-bars-acc-inner">
-              <div class="card-sub home-bars-meta" id="home-live-meta">Son senkron verileri yükleniyor...</div>
-              <div id="home-live-grid" class="home-bars-wrap"></div>
+              <div class="acc-smooth-pad">
+                <div class="card-sub home-bars-meta" id="home-live-meta">Son senkron verileri yükleniyor...</div>
+                <div id="home-live-grid" class="home-bars-wrap"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -625,9 +627,11 @@
           </button>
           <div class="immunity-acc-body" id="immunity-acc-body">
             <div class="immunity-acc-inner">
-              <div class="card-sub immunity-meta-sub" id="immunity-meta-sub">14 günlük kişisel baz çizgisine göre günlük tarama</div>
-              <div class="immunity-signals-row hidden" id="immunity-signals-row"></div>
-              <div class="immunity-grid" id="immunity-cards-grid"></div>
+              <div class="acc-smooth-pad">
+                <div class="card-sub immunity-meta-sub" id="immunity-meta-sub">14 günlük kişisel baz çizgisine göre günlük tarama</div>
+                <div class="immunity-signals-row hidden" id="immunity-signals-row"></div>
+                <div class="immunity-grid" id="immunity-cards-grid"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -657,6 +661,7 @@
           </div>
           <div class="weather-acc-body" id="weather-acc-body">
             <div class="weather-acc-inner">
+              <div class="acc-smooth-pad">
               <div class="weather-inner-header">
                 <div class="weather-source-meta" id="weather-source-label">MET Norway · Open-Meteo AQI</div>
                 <button type="button" class="weather-refresh-link" onclick="triggerEngine('havaVeKonumGuncelle')" title="Hava ve AQI verisini yenile">
@@ -700,6 +705,7 @@
               <div class="weather-matrix" id="evening-weather-stats"></div>
               <div class="weather-best-line" id="best-walk-slot-banner"></div>
               <div class="hourly-rail" id="hourly-walk-strip"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -727,6 +733,7 @@
           </div>
           <div class="lab-acc-body" id="lab-acc-body">
             <div class="lab-acc-inner">
+              <div class="acc-smooth-pad">
               <div class="lab-carousel-header lab-carousel-inner-bar">
                 <div class="lab-carousel-controls">
                   <span class="badge badge-info mono" id="lab-carousel-counter">1 / 13</span>
@@ -1052,6 +1059,7 @@
             </div>
             <span class="lab-carousel-hint">Kaydırarak geç</span>
           </div>
+              </div>
             </div>
           </div>
         </div>
