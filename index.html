@@ -265,7 +265,7 @@
               <span class="auth-field-label">Saat Markası</span>
               <select id="reg-device-brand" onchange="toggleRegDeviceFields()">
                 <option value="garmin">Garmin (Aktif Senkron)</option>
-                <option value="samsung">Samsung Galaxy Watch (Faz 2 · Yakında)</option>
+                <option value="samsung">Samsung Galaxy Watch (Health Connect · Aktif)</option>
                 <option value="fitbit">Google Fitbit (Faz 2 · Yakında)</option>
               </select>
             </label>
@@ -291,7 +291,7 @@
             </div>
 
             <div id="reg-phase2-note" class="reg-phase2-note hidden">
-              Samsung Galaxy Watch ve Google Fitbit doğrudan senkronizasyonu <strong>Faz 2</strong>'de açılacaktır. Şimdi hesabını oluşturup sağlık, ilaç, vücut ve döngü takibine hemen başlayabilirsin.
+              Samsung Galaxy Watch verileri telefondaki <strong>Samsung Health → Android Health Connect</strong> üzerinden alınır. Hesabını oluşturduktan sonra <strong>VitalArc Android APK</strong> içinden tek dokunuşla bağlayabilirsin.
             </div>
 
             <label class="auth-remember-row">
@@ -507,8 +507,8 @@
         <div style="display:flex; align-items:flex-start; gap:12px; flex:1; min-width:240px;">
           <span class="banner-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><polyline points="12 9 12 12 14 13.5"/><path d="M9 2h6"/><path d="M9 22h6"/></svg></span>
           <div>
-            <div style="font-weight:600; color:var(--text);">Garmin Saat Bağlantısı Bekleniyor</div>
-            <div class="card-sub" style="color:var(--text-secondary);">Kendi Garmin API anahtarınızı bağladığınızda sabah uyku özetiniz, antrenman sonrası raporunuz ve aylık CEO bilançonuz otomatik akmaya başlar.</div>
+            <div id="garmin-setup-banner-title" style="font-weight:600; color:var(--text);">Garmin Saat Bağlantısı Bekleniyor</div>
+            <div id="garmin-setup-banner-sub" class="card-sub" style="color:var(--text-secondary);">Kendi Garmin API anahtarınızı bağladığınızda sabah uyku özetiniz, antrenman sonrası raporunuz ve aylık CEO bilançonuz otomatik akmaya başlar.</div>
           </div>
         </div>
         <button type="button" class="btn btn-cyan btn-sm" style="flex-shrink:0;" onclick="openGarminSetupTab()">Şimdi Bağla</button>
@@ -1967,6 +1967,44 @@
 
           <!-- PANEL 2: BAĞLANTILAR -->
           <div id="st-panel-connections" class="st-sub-panel hidden">
+            <section class="st-group hidden" id="hc-integration-card">
+              <header class="st-group-head">
+                <div>
+                  <h3 class="st-group-title">Android Health Connect</h3>
+                  <p class="st-group-sub">Samsung Health (Galaxy Watch) uyku, nabız, adım, antrenman ve vücut kompozisyonu eşitlemesi</p>
+                </div>
+                <span class="badge badge-warn mono" id="settings-hc-status-badge">Kontrol Ediliyor</span>
+              </header>
+              <div class="st-group-body">
+                <div id="settings-hc-hint" class="st-status-note">Health Connect durumu kontrol ediliyor...</div>
+                <div class="st-form-actions" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
+                  <button type="button" id="btn-hc-connect" class="btn btn-primary" onclick="window.VitalArcHC?.requestPermissions?.()">Health Connect'i Bağla</button>
+                  <button type="button" id="btn-hc-sync-now" class="btn btn-cyan" onclick="window.VitalArcHC?.syncNow?.({ days: 14, silent: false })">Şimdi Senkronize Et (14G)</button>
+                  <button type="button" id="btn-hc-open-settings" class="btn" onclick="window.VitalArcHC?.openSettings?.()">Health Connect Ayarları</button>
+                </div>
+
+                <form id="hc-gemini-form" class="st-form-2col" style="margin-top:16px;" onsubmit="window.VitalArcHC?.savePersonalGeminiKey?.(event)">
+                  <div class="field st-col-span-2">
+                    <label for="inp-hc-gemini-key">Kişisel Gemini AI anahtarı (opsiyonel)</label>
+                    <input id="inp-hc-gemini-key" type="password" placeholder="Boş bırakılırsa uygulamanın ortak yapay zeka koçu kullanılır" />
+                    <div id="hc-gemini-hint" class="st-status-note" style="margin-top:6px;"></div>
+                  </div>
+                  <div class="st-col-span-2 st-form-actions">
+                    <button type="submit" id="btn-save-hc-gemini" class="btn btn-sm">Gemini Anahtarını Kaydet</button>
+                  </div>
+                </form>
+
+                <details class="reg-guide-details" style="margin-top:14px;">
+                  <summary>Samsung Galaxy Watch verileri nasıl bağlanır? (Adım adım)</summary>
+                  <ol class="reg-guide-list">
+                    <li>Telefonda <strong>Samsung Health → Ayarlar → Health Connect → Uygulama izinleri</strong> bölümünden Samsung Health'in veri yazmasına izin verin.</li>
+                    <li>Yukarıdaki <strong>Health Connect'i Bağla</strong> butonuna basıp VitalArc'a okuma izinlerini verin.</li>
+                    <li>Samsung arka plan kısıtlamasından etkilenmemek için telefon <strong>Ayarlar → Uygulamalar → VitalArc → Pil → Kısıtlanmamış (Unrestricted)</strong> seçeneğini işaretleyin.</li>
+                  </ol>
+                </details>
+              </div>
+            </section>
+
             <section class="st-group" id="garmin-integration-card">
               <header class="st-group-head">
                 <div>
@@ -2909,6 +2947,7 @@
   <script defer src="./vendor/chart.umd.min.js" integrity="sha384-NrKB+u6Ts6AtkIhwPixiKTzgSKNblyhlk0Sohlgar9UHUBzai/sgnNNWWd291xqt" crossorigin="anonymous"></script>
   <script defer src="theme-engine.js"></script>
   <script defer src="profile-device.js"></script>
+  <script defer src="health-connect.js"></script>
   <script defer src="menstrual-cycle.js"></script>
   <script defer src="admin-panel.js"></script>
   <script defer src="ai-insights.js"></script>

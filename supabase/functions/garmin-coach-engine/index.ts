@@ -15,7 +15,7 @@ function getCorsHeaders(req?: Request) {
   const allowOrigin = ALLOWED_ORIGINS.has(origin) || isLocal ? origin : "https://vitalarc.alidincerozdemir.com";
   return {
     "Access-Control-Allow-Origin": allowOrigin,
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret, x-hc-sync-token",
     "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
     "Vary": "Origin",
   };
@@ -1105,6 +1105,186 @@ function b64UrlEncode(input: Uint8Array | string): string {
   let bin = "";
   for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+const HC_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function hcB64UrlDecodeToStr(b64: string): string | null {
+  try {
+    const pad = b64.length % 4 === 0 ? "" : "=".repeat(4 - (b64.length % 4));
+    const std = b64.replace(/-/g, "+").replace(/_/g, "/") + pad;
+    const bin = atob(std);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  } catch (_) {
+    return null;
+  }
+}
+
+let cachedHcSyncHmacKey: { key: CryptoKey; expMs: number } | null = null;
+
+async function getHcSyncHmacKey(supabase: any): Promise<CryptoKey | null> {
+  if (cachedHcSyncHmacKey && Date.now() < cachedHcSyncHmacKey.expMs) {
+    return cachedHcSyncHmacKey.key;
+  }
+  let secret = String(Deno.env.get("NOTIF_ACTION_HMAC_SECRET") || "").trim();
+  if (!secret && supabase) {
+    try {
+      const { data } = await supabase.rpc("get_vault_secret", { p_name: "notif_action_hmac_secret" });
+      if (data) secret = String(data).trim();
+    } catch (_) {}
+  }
+  if (!secret || secret.length < 32) return null;
+  const raw = new TextEncoder().encode(`${secret}:vitalarc-hc-sync-v1`);
+  const key = await crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  cachedHcSyncHmacKey = { key, expMs: Date.now() + 10 * 60 * 1000 };
+  return key;
+}
+
+async function signHcSyncToken(supabase: any, userId: string, tokenVersion = 1): Promise<string | null> {
+  const key = await getHcSyncHmacKey(supabase);
+  if (!key || !userId) return null;
+  const payload = {
+    u: userId,
+    v: Number(tokenVersion) || 1,
+    exp: Math.floor(Date.now() / 1000) + 30 * 86400,
+  };
+  const payloadB64 = b64UrlEncode(JSON.stringify(payload));
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`hc1.${payloadB64}`));
+  return `hc1.${payloadB64}.${b64UrlEncode(new Uint8Array(sig))}`;
+}
+
+async function verifyHcSyncToken(supabase: any, token: string): Promise<string | null> {
+  const parts = String(token || "").trim().split(".");
+  if (parts.length !== 3 || parts[0] !== "hc1") return null;
+  const key = await getHcSyncHmacKey(supabase);
+  if (!key) return null;
+  const expectedSig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`hc1.${parts[1]}`));
+  const expectedSigB64 = b64UrlEncode(new Uint8Array(expectedSig));
+  if (!constantTimeEq(parts[2], expectedSigB64)) return null;
+
+  const decoded = hcB64UrlDecodeToStr(parts[1]);
+  if (!decoded) return null;
+  let parsed: any = null;
+  try {
+    parsed = JSON.parse(decoded);
+  } catch (_) {
+    return null;
+  }
+  const userId = String(parsed?.u || "");
+  const ver = Number(parsed?.v);
+  const exp = Number(parsed?.exp);
+  if (!HC_UUID_RE.test(userId)) return null;
+  if (!Number.isInteger(ver) || ver < 1) return null;
+  if (!Number.isFinite(exp) || exp <= Math.floor(Date.now() / 1000)) return null;
+
+  const { data: settingsRow } = await supabase
+    .from("athlete_settings")
+    .select("notif_token_version,is_active")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!settingsRow || settingsRow.is_active === false) return null;
+  const currentVer = Number(settingsRow?.notif_token_version ?? 1);
+  return currentVer === ver ? userId : null;
+}
+
+function estimateHealthConnectSleepScore(day: {
+  sleep_seconds?: number | null;
+  deep_sleep_seconds?: number | null;
+  light_sleep_seconds?: number | null;
+  rem_sleep_seconds?: number | null;
+  awake_seconds?: number | null;
+}): number | null {
+  const sleepSec = Number(day?.sleep_seconds || 0);
+  if (!Number.isFinite(sleepSec) || sleepSec < 1800) return null;
+  const deep = Math.max(0, Number(day?.deep_sleep_seconds || 0));
+  const rem = Math.max(0, Number(day?.rem_sleep_seconds || 0));
+  const light = Math.max(0, Number(day?.light_sleep_seconds || 0));
+  const awake = Math.max(0, Number(day?.awake_seconds || 0));
+
+  const durScore = Math.min(60, (Math.min(sleepSec, 30600) / 28800) * 60);
+  const stageTotal = deep + rem + light;
+  const restorativeScore = stageTotal > 0
+    ? Math.min(25, (((deep + rem) / Math.max(1, stageTotal)) / 0.42) * 25)
+    : 16;
+  const awakeRatio = awake / Math.max(1, sleepSec + awake);
+  const continuityScore = awakeRatio <= 0.03
+    ? 15
+    : Math.max(0, 15 - ((awakeRatio - 0.03) / 0.17) * 15);
+
+  return Math.max(25, Math.min(98, Math.round(durScore + restorativeScore + continuityScore)));
+}
+
+function deterministicHcActivityId(seed: string): number {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < seed.length; i++) {
+    const ch = seed.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ (ch + i), 0x85ebca6b) >>> 0;
+  }
+  const combined = ((BigInt(h1) << 12n) ^ BigInt(h2)) % 999999999999n;
+  return Number(8000000000000n + combined);
+}
+
+const VALID_HC_ACTIVITY_TYPES = new Set([
+  "running",
+  "walking",
+  "cycling",
+  "swimming",
+  "strength_training",
+  "indoor_rowing",
+  "yoga",
+  "hiking",
+  "hiit",
+  "elliptical",
+  "pilates",
+  "other",
+]);
+
+const HC_ACTIVITY_DEFAULT_NAMES: Record<string, string> = {
+  running: "Koşu",
+  walking: "Yürüyüş",
+  cycling: "Bisiklet",
+  swimming: "Yüzme",
+  strength_training: "Kuvvet Antrenmanı",
+  indoor_rowing: "Kürek",
+  yoga: "Yoga",
+  hiking: "Doğa Yürüyüşü",
+  hiit: "HIIT Antrenmanı",
+  elliptical: "Eliptik",
+  pilates: "Pilates",
+  other: "Antrenman",
+};
+
+function resolveHcActivityTypeAndName(rawTypeSlug: any, exerciseTypeNum: any, rawTitle: any): { type: string; name: string } {
+  const slug = String(rawTypeSlug || "").trim().toLowerCase();
+  let actType = VALID_HC_ACTIVITY_TYPES.has(slug) ? slug : "";
+  if (!actType) {
+    const code = Number(exerciseTypeNum);
+    const numMap: Record<number, string> = {
+      8: "cycling",
+      9: "cycling",
+      24: "elliptical",
+      37: "hiking",
+      36: "hiit",
+      52: "pilates",
+      55: "indoor_rowing",
+      56: "running",
+      57: "running",
+      70: "strength_training",
+      73: "swimming",
+      74: "swimming",
+      79: "walking",
+      81: "strength_training",
+      83: "yoga",
+    };
+    actType = numMap[code] || "other";
+  }
+  const cleanTitle = typeof rawTitle === "string" ? rawTitle.replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 120) : "";
+  const actName = cleanTitle || HC_ACTIVITY_DEFAULT_NAMES[actType] || "Antrenman";
+  return { type: actType, name: actName };
 }
 
 let cachedFcmToken: { token: string; projectId: string; expMs: number } | null = null;
@@ -2812,8 +2992,10 @@ async function runDailyAnalysisForUser(
 
   const loc = await aktifKonumuBelirle(supabase, userId, settings);
   const { eveningWeather } = await havaMotoruVeAksamKadran(supabase, userId, settings, loc, ist.dateStr);
-  const garminSync = await syncFromGarminForUser(supabase, userId, ist.dateStr, settings, integration);
-  const { geminiKey, allowSystemGemini } = resolveGarminCredentials(integration);
+  const { garminKey, geminiKey, allowSystemGemini, provider } = resolveGarminCredentials(integration);
+  const garminSync = provider === "garmin" && garminKey
+    ? await syncFromGarminForUser(supabase, userId, ist.dateStr, settings, integration)
+    : { synced: false, patch: null };
 
   const [{ data: todayRow }, { data: recent14Bios }, cycleRes] = await Promise.all([
     supabase
@@ -3005,10 +3187,11 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
     if (claimedMorning) {
       const slpH = bio.sleep_seconds ? `${(Number(bio.sleep_seconds) / 3600).toFixed(1)} sa uyku` : `Uyku ${bio.sleep_score ?? "--"}/100`;
       const hrvPart = bio.hrv_nightly_avg != null ? `, HRV ${bio.hrv_nightly_avg}` : "";
+      const bbPart = bio.body_battery_max != null ? `, Enerji ${bio.body_battery_max}/100` : "";
       await sendUserNotification(supabase, userId, {
         type: "MORNING_REPORT",
         title: `☀️ ${firstName ? `${firstName}, Sabah Raporun` : "Sabah Raporun"} Hazır · Hazırlık ${readiness}/100`,
-        body: `${aiDailyBrief?.headline || "Günlük durum özeti hazır."} (${slpH}, Nabız ${bio.rhr ?? "--"}${hrvPart}, Enerji ${bio.body_battery_max ?? "--"}/100).`,
+        body: `${aiDailyBrief?.headline || "Günlük durum özeti hazır."} (${slpH}, Nabız ${bio.rhr ?? "--"}${hrvPart}${bbPart}).`,
         report_date: ist.dateStr,
         payload: { tab: "dashboard" },
       });
@@ -3790,46 +3973,56 @@ Deno.serve(async (req: Request) => {
       "aylikCeoRaporu",
     ]);
 
+    let hcTokenUser: { id: string } | null = null;
     if (!authUser) {
-      if (!cronBatchActions.has(action)) {
-        return reply({ ok: false, error: "Bu işlem için giriş yapmanız gerekiyor." }, 401);
-      }
-      const cronAllowed = await verifyCronSecret(req, supabase);
-      if (!cronAllowed) {
-        return reply({ ok: false, error: "Yetkisiz cron çağrısı." }, 401);
-      }
-
-      // Cron fan-out over all users (force disabled on cron calls)
-      const cronForce = false;
-      const { data: allSettings } = await supabase.from("athlete_settings").select("*").not("user_id", "is", null);
-      const allInts = await getUserIntegrationSecrets(supabase, null);
-      const intMap = new Map<string, any>();
-      for (const item of allInts || []) intMap.set(item.user_id, item);
-
-      let processed = 0;
-      let okCount = 0;
-      let errorCount = 0;
-      for (const s of allSettings || []) {
-        if (s.is_active === false) continue;
-        const uid = s.user_id;
-        const integ = intMap.get(uid) || null;
-        const { garminKey: userGarminKey, geminiKey: userGeminiKey, allowSystemGemini: userAllowSys } = resolveGarminCredentials(integ);
-        if (!userGarminKey && (action === "gunlukGarminAnalizi" || action === "dokumaniSessizGuncelle" || action === "yeniAntrenmanKontrol")) {
-          continue;
+      if (action === "ingestHealthConnect") {
+        const hcTok = String(req.headers.get("x-hc-sync-token") || "").trim();
+        const hcUid = hcTok ? await verifyHcSyncToken(supabase, hcTok) : null;
+        if (!hcUid) {
+          return reply({ ok: false, error: "Geçersiz veya süresi dolmuş Health Connect senkron anahtarı." }, 401);
         }
-        processed++;
-        try {
-          if (action === "gunlukGarminAnalizi" || action === "dokumaniSessizGuncelle") {
-            await runDailyAnalysisForUser(supabase, uid, s, integ, ist, {
-              isSilent: action === "dokumaniSessizGuncelle",
-              force: cronForce,
-              isCron: true,
-            });
-            okCount++;
-          } else if (action === "yeniAntrenmanKontrol") {
-            if (userGarminKey) {
-              await syncFromGarminForUser(supabase, uid, ist.dateStr, s, integ, { onlyActivities: true });
-            }
+        hcTokenUser = { id: hcUid };
+      } else {
+        if (!cronBatchActions.has(action)) {
+          return reply({ ok: false, error: "Bu işlem için giriş yapmanız gerekiyor." }, 401);
+        }
+        const cronAllowed = await verifyCronSecret(req, supabase);
+        if (!cronAllowed) {
+          return reply({ ok: false, error: "Yetkisiz cron çağrısı." }, 401);
+        }
+
+        // Cron fan-out over all users (force disabled on cron calls)
+        const cronForce = false;
+        const { data: allSettings } = await supabase.from("athlete_settings").select("*").not("user_id", "is", null);
+        const allInts = await getUserIntegrationSecrets(supabase, null);
+        const intMap = new Map<string, any>();
+        for (const item of allInts || []) intMap.set(item.user_id, item);
+
+        let processed = 0;
+        let okCount = 0;
+        let errorCount = 0;
+        for (const s of allSettings || []) {
+          if (s.is_active === false) continue;
+          const uid = s.user_id;
+          const integ = intMap.get(uid) || null;
+          const { garminKey: userGarminKey, geminiKey: userGeminiKey, allowSystemGemini: userAllowSys, provider: userProvider } = resolveGarminCredentials(integ);
+          const isHcConnected = userProvider === "health_connect" && integ?.connection_status === "CONNECTED";
+          if (!userGarminKey && !isHcConnected && (action === "gunlukGarminAnalizi" || action === "dokumaniSessizGuncelle" || action === "yeniAntrenmanKontrol")) {
+            continue;
+          }
+          processed++;
+          try {
+            if (action === "gunlukGarminAnalizi" || action === "dokumaniSessizGuncelle") {
+              await runDailyAnalysisForUser(supabase, uid, s, integ, ist, {
+                isSilent: action === "dokumaniSessizGuncelle",
+                force: cronForce,
+                isCron: true,
+              });
+              okCount++;
+            } else if (action === "yeniAntrenmanKontrol") {
+              if (userProvider === "garmin" && userGarminKey) {
+                await syncFromGarminForUser(supabase, uid, ist.dateStr, s, integ, { onlyActivities: true });
+              }
             const cutoff36h = new Date(Date.now() - 36 * 3600 * 1000).toISOString();
             const { data: unnotified } = await supabase
               .from("activities")
@@ -3886,11 +4079,16 @@ Deno.serve(async (req: Request) => {
       }
 
       return reply({ ok: true, cron_batch: true, action, processed, ok_count: okCount, error_count: errorCount });
+      }
     }
 
     // Authenticated single-user scope below
-    const userId = authUser.id;
-    const { settings, integration } = await ensureUserSettingsAndIntegration(supabase, authUser);
+    const effectiveUser = authUser || hcTokenUser!;
+    if (!authUser && action !== "ingestHealthConnect") {
+      return reply({ ok: false, error: "Bu işlem için oturum açmanız gerekiyor." }, 401);
+    }
+    const userId = effectiveUser.id;
+    const { settings, integration } = await ensureUserSettingsAndIntegration(supabase, effectiveUser);
     if (settings?.is_active === false) {
       return reply({ ok: false, error: "Hesabınız yönetici tarafından pasife alınmıştır." }, 403);
     }
@@ -4072,11 +4270,22 @@ Deno.serve(async (req: Request) => {
           if (uErr) return reply({ ok: false, error: uErr.message || "Kullanıcı ayarları güncellenemedi." }, 400);
         }
 
+        const adminIntPatch: Record<string, any> = {};
+        if (settingsPatch.device_brand) {
+          adminIntPatch.provider = settingsPatch.device_brand === "samsung"
+            ? "health_connect"
+            : settingsPatch.device_brand === "fitbit"
+            ? "fitbit"
+            : "garmin";
+        }
         if (typeof body.allow_system_gemini === "boolean") {
+          adminIntPatch.allow_system_gemini = body.allow_system_gemini;
+        }
+        if (Object.keys(adminIntPatch).length > 0) {
+          adminIntPatch.updated_at = new Date().toISOString();
           await supabase
             .from("user_integrations")
-            .update({ allow_system_gemini: body.allow_system_gemini, updated_at: new Date().toISOString() })
-            .eq("user_id", targetUid);
+            .upsert({ user_id: targetUid, ...adminIntPatch }, { onConflict: "user_id" });
         }
         return reply({ ok: true });
       }
@@ -4501,6 +4710,12 @@ Deno.serve(async (req: Request) => {
       if (setUpdErr) {
         console.error("update_settings err:", setUpdErr);
         return reply({ ok: false, error: "Ayarlar güncellenemedi. Girilen değerleri kontrol edin." }, 400);
+      }
+      if ("device_brand" in patch && ["garmin", "samsung", "fitbit", "other"].includes(String(patch.device_brand))) {
+        const mappedProv = patch.device_brand === "samsung" ? "health_connect" : patch.device_brand === "fitbit" ? "fitbit" : "garmin";
+        await supabase
+          .from("user_integrations")
+          .upsert({ user_id: userId, provider: mappedProv, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
       }
       const { data: updatedSettings } = await supabase.from("athlete_settings").select("*").eq("user_id", userId).single();
       const loc = await aktifKonumuBelirle(supabase, userId, updatedSettings, {
@@ -4928,6 +5143,401 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         comparison: res.comparison,
         ai_post_workout_analysis: res.ai_post_workout_analysis,
         notification: res.notification,
+      });
+    }
+
+    if (action === "issueHealthConnectSyncToken") {
+      const tokenVer = Number(settings?.notif_token_version ?? 1) || 1;
+      const token = await signHcSyncToken(supabase, userId, tokenVer);
+      if (!token) {
+        return reply({ ok: false, error: "Health Connect senkron tokenı üretilemedi." }, 500);
+      }
+      return reply({ ok: true, token });
+    }
+
+    if (action === "saveGeminiKey") {
+      const newGeminiKey = body.gemini_api_key != null ? String(body.gemini_api_key).trim() : "";
+      await saveUserIntegrationKeys(supabase, userId, {
+        geminiKey: newGeminiKey.length > 0 ? newGeminiKey : null,
+        updateGemini: true,
+      });
+      return reply({
+        ok: true,
+        has_personal_gemini_key: newGeminiKey.length > 0,
+        gemini_key_hint: maskKeyHint(newGeminiKey || null),
+      });
+    }
+
+    if (action === "ingestHealthConnect") {
+      const clampOptNum = (raw: any, min: number, max: number, roundInt = false): number | null => {
+        if (raw == null || raw === "") return null;
+        const n = Number(raw);
+        if (!Number.isFinite(n)) return null;
+        const cl = Math.min(max, Math.max(min, n));
+        return roundInt ? Math.round(cl) : cl;
+      };
+
+      const rawDays = Array.isArray(body.days) ? body.days.slice(0, 35) : [];
+      const rawActs = Array.isArray(body.activities) ? body.activities.slice(0, 60) : [];
+      const rawBodyRecs = Array.isArray(body.body_records) ? body.body_records.slice(0, 30) : [];
+      const rawMenstrual = Array.isArray(body.menstrual_dates) ? body.menstrual_dates.slice(0, 20) : [];
+      const sourceApp = typeof body.source_app === "string" ? body.source_app.trim().slice(0, 120) : "Health Connect";
+
+      const { data: cyclesForHc } = settings?.gender === "female"
+        ? await supabase
+            .from("menstrual_cycles")
+            .select("start_date,end_date,flow_intensity")
+            .eq("user_id", userId)
+            .order("start_date", { ascending: false })
+            .limit(6)
+        : { data: [] };
+
+      const validDayDates = rawDays
+        .map((d: any) => String(d?.log_date || "").slice(0, 10))
+        .filter((d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+
+      const existingBioMap = new Map<string, any>();
+      if (validDayDates.length > 0) {
+        const { data: exBios } = await supabase
+          .from("daily_biometrics")
+          .select("*")
+          .eq("user_id", userId)
+          .in("log_date", validDayDates);
+        for (const row of exBios || []) existingBioMap.set(row.log_date, row);
+      }
+
+      let syncedDays = 0;
+      for (const day of rawDays) {
+        const logDate = String(day?.log_date || "").slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(logDate)) continue;
+
+        const existing = existingBioMap.get(logDate) || {};
+        const sleepSec = clampOptNum(day.sleep_seconds, 0, 86400, true);
+        const deepSec = clampOptNum(day.deep_sleep_seconds, 0, 86400, true);
+        const lightSec = clampOptNum(day.light_sleep_seconds, 0, 86400, true);
+        const remSec = clampOptNum(day.rem_sleep_seconds, 0, 86400, true);
+        const awakeSec = clampOptNum(day.awake_seconds, 0, 86400, true);
+        const rhr = clampOptNum(day.rhr, 25, 220, true);
+        const minHr = clampOptNum(day.min_hr, 25, 220, true);
+        const maxHr = clampOptNum(day.max_hr, 30, 240, true);
+        const hrv = clampOptNum(day.hrv_nightly_avg, 3, 300, true);
+        const spo2Avg = clampOptNum(day.spo2_avg, 50, 100, false);
+        const spo2Min = clampOptNum(day.spo2_min, 50, 100, true);
+        const respAvg = clampOptNum(day.sleep_respiration_avg, 5, 60, false);
+        const skinTemp = clampOptNum(day.skin_temp_deviation, -6, 6, false);
+        const vo2 = clampOptNum(day.vo2_max, 10, 95, false);
+        const steps = clampOptNum(day.steps, 0, 200000, true);
+        const activeKcal = clampOptNum(day.active_kilocalories, 0, 15000, true);
+        const totalKcal = clampOptNum(day.total_kilocalories, 0, 20000, true);
+        const bmrKcal = clampOptNum(day.bmr_kcal, 400, 6000, true);
+        const floorsAsc = clampOptNum(day.floors_ascended, 0, 500, true);
+
+        const computedSleepScore = sleepSec != null && sleepSec >= 1800
+          ? estimateHealthConnectSleepScore({
+              sleep_seconds: sleepSec,
+              deep_sleep_seconds: deepSec,
+              light_sleep_seconds: lightSec,
+              rem_sleep_seconds: remSec,
+              awake_seconds: awakeSec,
+            })
+          : null;
+
+        const sleepScore = computedSleepScore ?? (existing.sleep_score != null ? Number(existing.sleep_score) : null);
+        const effHrv = hrv ?? (existing.hrv_nightly_avg != null ? Number(existing.hrv_nightly_avg) : null);
+        const effRhr = rhr ?? (existing.rhr != null ? Number(existing.rhr) : null);
+        const readiness = (sleepScore != null || effHrv != null || effRhr != null)
+          ? calculateReadinessScore(existing.body_battery_max ?? null, sleepScore, effHrv, effRhr, settings)
+          : (existing.readiness_score ?? 0);
+        const readinessStatus = getReadinessStatus(readiness);
+
+        const prevEx = existing.raw_payload?.telemetry_extra || {};
+        const nextEx: Record<string, any> = {
+          ...prevEx,
+          source: "health_connect",
+          source_app: sourceApp,
+        };
+        if (sleepSec != null && sleepSec >= 1800) {
+          nextEx.sleep_insights = {
+            ...(prevEx.sleep_insights || {}),
+            confirmation_type: "HEALTH_CONNECT_CONFIRMED",
+            sleep_start_gmt: day.sleep_start_gmt || prevEx.sleep_insights?.sleep_start_gmt || null,
+            sleep_end_gmt: day.sleep_end_gmt || prevEx.sleep_insights?.sleep_end_gmt || null,
+          };
+        }
+        if (floorsAsc != null) {
+          nextEx.floors = {
+            ...(prevEx.floors || {}),
+            ascended: floorsAsc,
+            descended: prevEx.floors?.descended ?? 0,
+            goal: prevEx.floors?.goal ?? 10,
+          };
+        }
+        if (totalKcal != null || bmrKcal != null || activeKcal != null) {
+          nextEx.metabolism = {
+            ...(prevEx.metabolism || {}),
+            ...(totalKcal != null ? { total_kcal: totalKcal } : {}),
+            ...(bmrKcal != null ? { bmr_kcal: bmrKcal } : {}),
+            ...(activeKcal != null ? { active_kcal: activeKcal } : {}),
+          };
+        }
+
+        const mergedRow: Record<string, any> = {
+          ...existing,
+          user_id: userId,
+          log_date: logDate,
+          ...(sleepSec != null ? { sleep_seconds: sleepSec } : {}),
+          ...(deepSec != null ? { deep_sleep_seconds: deepSec } : {}),
+          ...(lightSec != null ? { light_sleep_seconds: lightSec } : {}),
+          ...(remSec != null ? { rem_sleep_seconds: remSec } : {}),
+          ...(awakeSec != null ? { awake_seconds: awakeSec } : {}),
+          ...(sleepScore != null ? { sleep_score: sleepScore } : {}),
+          ...(rhr != null ? { rhr } : {}),
+          ...(minHr != null ? { min_hr: minHr } : {}),
+          ...(maxHr != null ? { max_hr: maxHr } : {}),
+          ...(hrv != null ? { hrv_nightly_avg: hrv } : {}),
+          ...(spo2Avg != null ? { spo2_avg: Number(spo2Avg.toFixed(1)) } : {}),
+          ...(spo2Min != null ? { spo2_min: spo2Min } : {}),
+          ...(respAvg != null ? { sleep_respiration_avg: Number(respAvg.toFixed(1)) } : {}),
+          ...(skinTemp != null ? { skin_temp_deviation: Number(skinTemp.toFixed(2)) } : {}),
+          ...(vo2 != null ? { vo2_max: Number(vo2.toFixed(1)) } : {}),
+          ...(steps != null ? { steps } : {}),
+          ...(activeKcal != null ? { active_kilocalories: activeKcal } : {}),
+          readiness_score: readiness,
+          readiness_status: readinessStatus,
+          raw_payload: {
+            ...(existing.raw_payload || {}),
+            telemetry_extra: nextEx,
+          },
+          updated_at: new Date().toISOString(),
+        };
+        const dayCycleCtx = computeMenstrualPhaseContext(cyclesForHc || [], settings, logDate);
+        mergedRow.red_flags = detectRedFlags(mergedRow, settings, dayCycleCtx);
+
+        const { error: dayUpErr } = await supabase.from("daily_biometrics").upsert(mergedRow, { onConflict: "user_id,log_date" });
+        if (!dayUpErr) syncedDays++;
+      }
+
+      if (syncedDays > 0) {
+        const { data: recent14 } = await supabase
+          .from("daily_biometrics")
+          .select("log_date,rhr,hrv_nightly_avg")
+          .eq("user_id", userId)
+          .order("log_date", { ascending: false })
+          .limit(14);
+        await calibrateAdaptiveBaselinesIfNeeded(supabase, userId, settings, recent14 || []);
+      }
+
+      let syncedActivities = 0;
+      const userMaxHr = Math.max(150, Math.min(205, 220 - Number(settings?.birth_year ? (new Date().getUTCFullYear() - Number(settings.birth_year)) : 35)));
+      const actCandidates = rawActs
+        .map((a: any) => {
+          const startIso = String(a?.start_time_local || "").trim();
+          if (!startIso) return null;
+          const uidSeed = String(a?.hc_uid || `${startIso}|${a?.activity_type || a?.exercise_type || "workout"}`);
+          const actId = deterministicHcActivityId(`${userId}:${uidSeed}`);
+          return { raw: a, startIso, actId };
+        })
+        .filter(Boolean) as Array<{ raw: any; startIso: string; actId: number }>;
+
+      const exActMap = new Map<number, any>();
+      if (actCandidates.length > 0) {
+        const { data: exActs } = await supabase
+          .from("activities")
+          .select("activity_id,post_workout_notified_at,ai_post_workout_analysis,session_comparison")
+          .eq("user_id", userId)
+          .in("activity_id", actCandidates.map((c) => c.actId));
+        for (const ea of exActs || []) exActMap.set(Number(ea.activity_id), ea);
+      }
+
+      for (const item of actCandidates) {
+        const a = item.raw;
+        const { type: actType, name: actName } = resolveHcActivityTypeAndName(a.activity_type, a.exercise_type, a.activity_name);
+        const durSec = clampOptNum(a.duration_seconds, 1, 86400, true) ?? 60;
+        const distM = clampOptNum(a.distance_meters, 0, 500000, false) ?? 0;
+        const calVal = clampOptNum(a.calories, 0, 20000, true) ?? 0;
+        const elevGain = clampOptNum(a.elevation_gain, 0, 20000, false) ?? 0;
+        const avgHr = clampOptNum(a.avg_hr, 30, 230, true);
+        const maxHr = clampOptNum(a.max_hr, 30, 240, true);
+        const avgSpeed = durSec > 0 && distM > 0 ? Number((distM / durSec).toFixed(3)) : 0;
+
+        const rawHrSeries = Array.isArray(a.hr_series)
+          ? a.hr_series.slice(0, 240).map((v: any) => clampOptNum(v, 30, 240, true)).filter((v: any) => v != null) as number[]
+          : [];
+        const rawRoute = Array.isArray(a.route)
+          ? a.route
+              .slice(0, 500)
+              .filter((p: any) => Array.isArray(p) && p.length >= 2 && Number.isFinite(Number(p[0])) && Number.isFinite(Number(p[1])))
+              .map((p: any) => [Number(Number(p[0]).toFixed(5)), Number(Number(p[1]).toFixed(5))])
+          : null;
+
+        let hrZones: any[] | null = null;
+        if (rawHrSeries.length >= 4) {
+          const zCounts = [0, 0, 0, 0, 0];
+          for (const hr of rawHrSeries) {
+            const pct = hr / userMaxHr;
+            if (pct < 0.60) zCounts[0]++;
+            else if (pct < 0.70) zCounts[1]++;
+            else if (pct < 0.80) zCounts[2]++;
+            else if (pct < 0.90) zCounts[3]++;
+            else zCounts[4]++;
+          }
+          const tot = rawHrSeries.length;
+          const zoneLabels = ["Toparlanma", "Aerobik Baz", "Tempo", "Eşik", "VO2Max"];
+          hrZones = zCounts.map((c, idx) => ({
+            zone: `Z${idx + 1}`,
+            label: zoneLabels[idx],
+            seconds: Math.round((c / tot) * durSec),
+            pct: Math.round((c / tot) * 100),
+          }));
+        }
+
+        const tsLabels = rawHrSeries.length > 0
+          ? rawHrSeries.map((_, i) => `${Math.round((i / Math.max(1, rawHrSeries.length - 1)) * Math.round(durSec / 60))} dk`)
+          : [];
+
+        const muscleHeatmap = buildMuscleHeatmapFromActivity(actName, actType, null, distM, elevGain);
+        const waterMl = Math.max(120, Math.round((durSec / 60) * 6.5 + calVal * 0.45));
+        const rehydMl = Math.max(200, Math.round((waterMl * 1.5) / 50) * 50);
+        const cups = Math.max(1, Math.round((rehydMl / 250) * 2) / 2);
+        const prevAct = exActMap.get(item.actId);
+
+        const { error: actUpErr } = await supabase.from("activities").upsert(
+          {
+            user_id: userId,
+            activity_id: item.actId,
+            activity_name: actName,
+            activity_type: actType,
+            start_time_local: item.startIso,
+            duration_seconds: durSec,
+            distance_meters: Number(distM.toFixed(2)),
+            calories: calVal,
+            avg_hr: avgHr,
+            max_hr: maxHr,
+            avg_speed: avgSpeed,
+            avg_cadence: 0,
+            elevation_gain: Number(elevGain.toFixed(2)),
+            start_lat: rawRoute?.[0]?.[0] ?? null,
+            start_lon: rawRoute?.[0]?.[1] ?? null,
+            location_name: rawRoute?.length ? (settings?.active_city || null) : null,
+            hr_zones: hrZones,
+            muscle_heatmap: muscleHeatmap,
+            time_series: { labels: tsLabels, hr: rawHrSeries, elevation_m: [], cadence: [], route: rawRoute },
+            session_comparison: prevAct?.session_comparison || {
+              water_ml: waterMl,
+              rehyd_ml: rehydMl,
+              cups,
+              water_estimated_by_garmin: false,
+              verdict: `${actName} · Tahmini ter kaybı ${waterMl} ml (Telafi hedefi: ${rehydMl} ml)`,
+            },
+            ai_post_workout_analysis: prevAct?.ai_post_workout_analysis || {
+              summary: `${actName} (${Math.round(durSec / 60)} dk${avgHr ? `, ort. ${avgHr} atım/dk` : ""}).`,
+              highlight: distM > 0 ? `${(distM / 1000).toFixed(2)} km · ${calVal} kcal (Health Connect)` : `${calVal} kcal (Health Connect)`,
+              next_step: `Ter kaybı (${waterMl} ml) için %150 telafi hedefi: ${rehydMl} ml su iç.`,
+            },
+          },
+          { onConflict: "user_id,activity_id" }
+        );
+        if (!actUpErr) syncedActivities++;
+      }
+
+      let syncedBody = 0;
+      if (rawBodyRecs.length > 0) {
+        const { data: existingHcBody } = await supabase
+          .from("body_composition")
+          .select("measured_at")
+          .eq("user_id", userId)
+          .eq("source", "health_connect")
+          .order("measured_at", { ascending: false })
+          .limit(60);
+        const existingTimes = (existingHcBody || []).map((r: any) => Date.parse(r.measured_at)).filter((t: number) => Number.isFinite(t));
+        const heightCm = settings?.height_cm ? Number(settings.height_cm) : null;
+
+        for (const rec of rawBodyRecs) {
+          const measuredAt = String(rec?.measured_at || "").trim();
+          const measuredMs = Date.parse(measuredAt);
+          if (!Number.isFinite(measuredMs)) continue;
+          const weightKg = clampOptNum(rec.weight_kg, 25, 300, false);
+          if (weightKg == null) continue;
+          const dup = existingTimes.some((t: number) => Math.abs(t - measuredMs) < 5 * 60 * 1000);
+          if (dup) continue;
+
+          const bmiVal = clampOptNum(rec.bmi, 10, 80, false) ?? (heightCm ? Number((weightKg / Math.pow(heightCm / 100, 2)).toFixed(1)) : null);
+          const { error: bodyInsErr } = await supabase.from("body_composition").insert({
+            user_id: userId,
+            measured_at: new Date(measuredMs).toISOString(),
+            weight_kg: Number(weightKg.toFixed(2)),
+            bmi: bmiVal != null ? Number(bmiVal.toFixed(1)) : null,
+            body_fat_pct: clampOptNum(rec.body_fat_pct, 2, 70, false),
+            muscle_mass_kg: clampOptNum(rec.muscle_mass_kg, 5, 150, false),
+            bone_mass_kg: clampOptNum(rec.bone_mass_kg, 0.5, 15, false),
+            body_water_pct: clampOptNum(rec.body_water_pct, 20, 85, false),
+            bmr_kcal: clampOptNum(rec.bmr_kcal, 500, 5000, true),
+            source: "health_connect",
+            garmin_synced: true,
+            garmin_synced_at: new Date().toISOString(),
+          });
+          if (!bodyInsErr) {
+            syncedBody++;
+            existingTimes.push(measuredMs);
+          }
+        }
+      }
+
+      let syncedCycles = 0;
+      const validCycleDates = [...new Set(
+        rawMenstrual
+          .map((d: any) => String(d || "").slice(0, 10))
+          .filter((d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+      )].slice(0, 12);
+      for (const sd of validCycleDates) {
+        const { error: cycErr } = await supabase
+          .from("menstrual_cycles")
+          .upsert(
+            { user_id: userId, start_date: sd, source: "health_connect", updated_at: new Date().toISOString() },
+            { onConflict: "user_id,start_date", ignoreDuplicates: true }
+          );
+        if (!cycErr) syncedCycles++;
+      }
+
+      const nowIso = new Date().toISOString();
+      await supabase
+        .from("user_integrations")
+        .upsert(
+          {
+            user_id: userId,
+            provider: "health_connect",
+            connection_status: "CONNECTED",
+            last_error: null,
+            last_tested_at: nowIso,
+            updated_at: nowIso,
+          },
+          { onConflict: "user_id" }
+        );
+
+      let dailyResult: any = null;
+      if (body.run_daily_analysis !== false) {
+        const updatedInteg = { ...(integration || {}), provider: "health_connect", connection_status: "CONNECTED" };
+        dailyResult = await runDailyAnalysisForUser(supabase, userId, settings, updatedInteg, ist, {
+          isSilent: Boolean(body.silent),
+          force: false,
+          isCron: false,
+        });
+      }
+
+      await supabase.from("sync_logs").insert({
+        user_id: userId,
+        job_type: "HEALTH_CONNECT_SYNC",
+        status: "OK",
+        details: { syncedDays, syncedActivities, syncedBody, syncedCycles, sourceApp, silent: Boolean(body.silent) },
+      });
+
+      return reply({
+        ok: true,
+        synced_days: syncedDays,
+        synced_activities: syncedActivities,
+        synced_body: syncedBody,
+        synced_cycles: syncedCycles,
+        daily_analysis: dailyResult,
       });
     }
 

@@ -66,7 +66,7 @@ jobs:
       - name: Prepare web bundle (www)
         run: |
           mkdir -p www
-          cp index.html styles.css theme-engine.js profile-device.js menstrual-cycle.js admin-panel.js ai-insights.js body-scale.js health-meds.js lab-reports.js app.js manifest.json icon.svg sw.js www/
+          cp index.html styles.css theme-engine.js profile-device.js health-connect.js menstrual-cycle.js admin-panel.js ai-insights.js body-scale.js health-meds.js lab-reports.js app.js manifest.json icon.svg sw.js www/
           cp -r vendor www/
 
       - name: Install npm dependencies
@@ -177,7 +177,15 @@ jobs:
           fi
 
           python3 - <<'PY'
+          import re
           from pathlib import Path
+
+          vars_gradle = Path("android/variables.gradle")
+          if vars_gradle.exists():
+              vg_txt = vars_gradle.read_text(encoding="utf-8")
+              vg_txt = re.sub(r"compileSdkVersion\s*=\s*\d+", "compileSdkVersion = 35", vg_txt)
+              vg_txt = re.sub(r"minSdkVersion\s*=\s*\d+", "minSdkVersion = 26", vg_txt)
+              vars_gradle.write_text(vg_txt, encoding="utf-8")
 
           root_gradle = Path("android/build.gradle")
           rg_txt = root_gradle.read_text(encoding="utf-8")
@@ -187,14 +195,39 @@ jobs:
                   "dependencies {\n        classpath 'com.google.gms:google-services:4.4.2'",
                   1,
               )
-              root_gradle.write_text(rg_txt, encoding="utf-8")
+          if "kotlin-gradle-plugin" not in rg_txt:
+              rg_txt = rg_txt.replace(
+                  "dependencies {",
+                  "dependencies {\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.25'",
+                  1,
+              )
+          root_gradle.write_text(rg_txt, encoding="utf-8")
 
           app_gradle = Path("android/app/build.gradle")
           ag_txt = app_gradle.read_text(encoding="utf-8")
-          if "com.google.firebase:firebase-messaging" not in ag_txt:
+          if "kotlin-android" not in ag_txt:
+              ag_txt = ag_txt.replace(
+                  "apply plugin: 'com.android.application'",
+                  "apply plugin: 'com.android.application'\napply plugin: 'kotlin-android'",
+                  1,
+              )
+          if "kotlinOptions" not in ag_txt and "android {" in ag_txt:
+              ag_txt = ag_txt.replace(
+                  "android {",
+                  "android {\n    compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n    }\n    kotlinOptions {\n        jvmTarget = '17'\n    }",
+                  1,
+              )
+          extra_deps = [
+              "implementation 'com.google.firebase:firebase-messaging:24.0.3'",
+              "implementation 'androidx.health.connect:connect-client:1.1.0'",
+              "implementation 'androidx.work:work-runtime-ktx:2.9.1'",
+              "implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'",
+          ]
+          missing_deps = [d for d in extra_deps if d.split("'")[1] not in ag_txt]
+          if missing_deps:
               ag_txt = ag_txt.replace(
                   "dependencies {",
-                  "dependencies {\n    implementation 'com.google.firebase:firebase-messaging:24.0.3'",
+                  "dependencies {\n    " + "\n    ".join(missing_deps),
                   1,
               )
           if "com.google.gms.google-services" not in ag_txt:
@@ -275,18 +308,53 @@ jobs:
               "android.permission.RECEIVE_BOOT_COMPLETED",
               "android.permission.ACCESS_COARSE_LOCATION",
               "android.permission.ACCESS_FINE_LOCATION",
+              "android.permission.health.READ_STEPS",
+              "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
+              "android.permission.health.READ_TOTAL_CALORIES_BURNED",
+              "android.permission.health.READ_BASAL_METABOLIC_RATE",
+              "android.permission.health.READ_FLOORS_CLIMBED",
+              "android.permission.health.READ_HEART_RATE",
+              "android.permission.health.READ_RESTING_HEART_RATE",
+              "android.permission.health.READ_HEART_RATE_VARIABILITY",
+              "android.permission.health.READ_SLEEP",
+              "android.permission.health.READ_OXYGEN_SATURATION",
+              "android.permission.health.READ_RESPIRATORY_RATE",
+              "android.permission.health.READ_SKIN_TEMPERATURE",
+              "android.permission.health.READ_VO2_MAX",
+              "android.permission.health.READ_EXERCISE",
+              "android.permission.health.READ_DISTANCE",
+              "android.permission.health.READ_ELEVATION_GAINED",
+              "android.permission.health.READ_WEIGHT",
+              "android.permission.health.READ_BODY_FAT",
+              "android.permission.health.READ_LEAN_BODY_MASS",
+              "android.permission.health.READ_BONE_MASS",
+              "android.permission.health.READ_BODY_WATER_MASS",
+              "android.permission.health.READ_MENSTRUATION",
+              "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND",
+              "android.permission.health.READ_HEALTH_DATA_HISTORY",
           ]
           missing = [
               f'    <uses-permission android:name="{p}" />'
               for p in perms
-              if p not in xml
+              if f'"{p}"' not in xml
           ]
-          if missing:
-              block = "\n".join(missing) + "\n\n    <application"
+          queries_block = ""
+          if "com.google.android.apps.healthdata" not in xml:
+              queries_block = "\n".join([
+                  '    <queries>',
+                  '        <package android:name="com.google.android.apps.healthdata" />',
+                  '        <intent>',
+                  '            <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />',
+                  '        </intent>',
+                  '    </queries>',
+              ])
+          if missing or queries_block:
+              inject_parts = [p for p in ["\n".join(missing), queries_block] if p]
+              block = "\n".join(inject_parts) + "\n\n    <application"
               if "    <application" in xml:
                   xml = xml.replace("    <application", block, 1)
               else:
-                  xml = xml.replace("<application", "\n".join(missing) + "\n<application", 1)
+                  xml = xml.replace("<application", "\n".join(inject_parts) + "\n<application", 1)
 
           for attr, val in [("android:allowBackup", "false"), ("android:usesCleartextTraffic", "false")]:
               if re.search(rf'{re.escape(attr)}\s*=', xml):
@@ -359,6 +427,25 @@ jobs:
                   '                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />',
                   '            </intent-filter>',
                   '        </receiver>',
+                  '',
+                  '        <activity',
+                  '            android:name=".PermissionsRationaleActivity"',
+                  '            android:exported="true">',
+                  '            <intent-filter>',
+                  '                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />',
+                  '            </intent-filter>',
+                  '        </activity>',
+                  '',
+                  '        <activity-alias',
+                  '            android:name=".ViewPermissionUsageActivity"',
+                  '            android:exported="true"',
+                  '            android:targetActivity=".PermissionsRationaleActivity"',
+                  '            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">',
+                  '            <intent-filter>',
+                  '                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />',
+                  '                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />',
+                  '            </intent-filter>',
+                  '        </activity-alias>',
                   '    </application>',
               ])
               xml = xml.replace("</application>", app_extra, 1)
@@ -2321,6 +2408,884 @@ jobs:
           }
           JAVA
 
+          cat <<'KOTLIN' > "$JAVA_DIR/PermissionsRationaleActivity.kt"
+          package com.testworkteams.garmincoach
+
+          import android.app.AlertDialog
+          import android.os.Bundle
+          import androidx.appcompat.app.AppCompatActivity
+
+          class PermissionsRationaleActivity : AppCompatActivity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  AlertDialog.Builder(this)
+                      .setTitle("VitalArc · Health Connect Gizliliği")
+                      .setMessage(
+                          "VitalArc, yalnızca izin verdiğiniz uyku, nabız, HRV, adım, SpO₂, deri sıcaklığı, egzersiz, vücut kompozisyonu ve regl döngüsü verilerini Health Connect üzerinden salt-okunur olarak okur ve şifreli bağlantıyla kişisel sağlık hesabınıza eşitler. Verileriniz üçüncü taraflarla paylaşılmaz."
+                      )
+                      .setPositiveButton("Anladım") { _, _ -> finish() }
+                      .setOnCancelListener { finish() }
+                      .show()
+              }
+          }
+          KOTLIN
+
+          cat <<'KOTLIN' > "$JAVA_DIR/HealthConnectHelper.kt"
+          package com.testworkteams.garmincoach
+
+          import android.content.Context
+          import android.content.Intent
+          import android.net.Uri
+          import androidx.activity.result.ActivityResultLauncher
+          import androidx.health.connect.client.HealthConnectClient
+          import androidx.health.connect.client.HealthConnectFeatures
+          import androidx.health.connect.client.permission.HealthPermission
+          import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+          import androidx.health.connect.client.records.BasalMetabolicRateRecord
+          import androidx.health.connect.client.records.BodyFatRecord
+          import androidx.health.connect.client.records.BodyWaterMassRecord
+          import androidx.health.connect.client.records.BoneMassRecord
+          import androidx.health.connect.client.records.DistanceRecord
+          import androidx.health.connect.client.records.ElevationGainedRecord
+          import androidx.health.connect.client.records.ExerciseRouteResult
+          import androidx.health.connect.client.records.ExerciseSessionRecord
+          import androidx.health.connect.client.records.FloorsClimbedRecord
+          import androidx.health.connect.client.records.HeartRateRecord
+          import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
+          import androidx.health.connect.client.records.LeanBodyMassRecord
+          import androidx.health.connect.client.records.MenstruationPeriodRecord
+          import androidx.health.connect.client.records.OxygenSaturationRecord
+          import androidx.health.connect.client.records.RespiratoryRateRecord
+          import androidx.health.connect.client.records.RestingHeartRateRecord
+          import androidx.health.connect.client.records.SkinTemperatureRecord
+          import androidx.health.connect.client.records.SleepSessionRecord
+          import androidx.health.connect.client.records.StepsRecord
+          import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
+          import androidx.health.connect.client.records.Vo2MaxRecord
+          import androidx.health.connect.client.records.WeightRecord
+          import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
+          import androidx.health.connect.client.request.AggregateRequest
+          import androidx.health.connect.client.request.ReadRecordsRequest
+          import androidx.health.connect.client.time.TimeRangeFilter
+          import androidx.work.Constraints
+          import androidx.work.ExistingPeriodicWorkPolicy
+          import androidx.work.NetworkType
+          import androidx.work.PeriodicWorkRequestBuilder
+          import androidx.work.WorkManager
+          import kotlinx.coroutines.CoroutineScope
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.launch
+          import kotlinx.coroutines.runBlocking
+          import kotlinx.coroutines.withContext
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.io.OutputStreamWriter
+          import java.net.HttpURLConnection
+          import java.net.URL
+          import java.time.Instant
+          import java.time.LocalDate
+          import java.time.LocalDateTime
+          import java.time.LocalTime
+          import java.time.Period
+          import java.time.ZoneId
+          import java.util.concurrent.TimeUnit
+          import kotlin.math.abs
+          import kotlin.math.roundToInt
+          import kotlin.math.roundToLong
+
+          object HealthConnectHelper {
+              private const val PREFS_NAME = "vitalarc_hc_prefs"
+              private const val KEY_BG_TOKEN = "hc_sync_token"
+              private const val KEY_BG_URL = "hc_sync_url"
+              private const val KEY_BG_ENABLED = "hc_bg_enabled"
+              private const val KEY_LAST_BG_AT = "hc_last_bg_at"
+              private const val KEY_LAST_BG_ERR = "hc_last_bg_err"
+              private const val BG_WORK_NAME = "vitalarc_hc_periodic_sync"
+              private val IST_ZONE: ZoneId = ZoneId.of("Europe/Istanbul")
+
+              private val BASE_PERMS: Set<String> = setOf(
+                  HealthPermission.getReadPermission(StepsRecord::class),
+                  HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
+                  HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
+                  HealthPermission.getReadPermission(BasalMetabolicRateRecord::class),
+                  HealthPermission.getReadPermission(FloorsClimbedRecord::class),
+                  HealthPermission.getReadPermission(HeartRateRecord::class),
+                  HealthPermission.getReadPermission(RestingHeartRateRecord::class),
+                  HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class),
+                  HealthPermission.getReadPermission(SleepSessionRecord::class),
+                  HealthPermission.getReadPermission(OxygenSaturationRecord::class),
+                  HealthPermission.getReadPermission(RespiratoryRateRecord::class),
+                  HealthPermission.getReadPermission(Vo2MaxRecord::class),
+                  HealthPermission.getReadPermission(ExerciseSessionRecord::class),
+                  HealthPermission.getReadPermission(DistanceRecord::class),
+                  HealthPermission.getReadPermission(ElevationGainedRecord::class),
+                  HealthPermission.getReadPermission(WeightRecord::class),
+                  HealthPermission.getReadPermission(BodyFatRecord::class),
+                  HealthPermission.getReadPermission(LeanBodyMassRecord::class),
+                  HealthPermission.getReadPermission(BoneMassRecord::class),
+                  HealthPermission.getReadPermission(BodyWaterMassRecord::class),
+                  HealthPermission.getReadPermission(MenstruationPeriodRecord::class)
+              )
+
+              private val CORE_CHECK_PERMS: Set<String> = setOf(
+                  HealthPermission.getReadPermission(StepsRecord::class),
+                  HealthPermission.getReadPermission(SleepSessionRecord::class),
+                  HealthPermission.getReadPermission(HeartRateRecord::class)
+              )
+
+              private fun isFeatureAvailable(client: HealthConnectClient, feature: Int): Boolean {
+                  return try {
+                      client.features.getFeatureStatus(feature) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+                  } catch (_: Throwable) {
+                      false
+                  }
+              }
+
+              private fun getRequestablePermissions(client: HealthConnectClient): Set<String> {
+                  val out = BASE_PERMS.toMutableSet()
+                  if (isFeatureAvailable(client, HealthConnectFeatures.FEATURE_SKIN_TEMPERATURE)) {
+                      out.add(HealthPermission.getReadPermission(SkinTemperatureRecord::class))
+                  }
+                  if (isFeatureAvailable(client, HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND)) {
+                      out.add(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)
+                  }
+                  if (isFeatureAvailable(client, HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY)) {
+                      out.add(HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY)
+                  }
+                  return out
+              }
+
+              @JvmStatic
+              fun getStatusJson(context: Context): String {
+                  val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                  val bgToken = prefs.getString(KEY_BG_TOKEN, null)
+                  val bgEnabled = prefs.getBoolean(KEY_BG_ENABLED, false) && !bgToken.isNullOrBlank()
+                  val lastBgAt = prefs.getLong(KEY_LAST_BG_AT, 0L)
+                  val lastBgErr = prefs.getString(KEY_LAST_BG_ERR, null)
+
+                  val sdkCodeRaw = try {
+                      HealthConnectClient.getSdkStatus(context)
+                  } catch (_: Throwable) {
+                      HealthConnectClient.SDK_UNAVAILABLE
+                  }
+
+                  val (sdkCode, sdkStatus) = when (sdkCodeRaw) {
+                      HealthConnectClient.SDK_AVAILABLE -> 3 to "AVAILABLE"
+                      HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> 2 to "UPDATE_REQUIRED"
+                      else -> 1 to "UNAVAILABLE"
+                  }
+
+                  var grantedCount = 0
+                  var totalPerms = BASE_PERMS.size
+                  var hasCore = false
+
+                  if (sdkCode == 3) {
+                      try {
+                          val client = HealthConnectClient.getOrCreate(context)
+                          val reqPerms = getRequestablePermissions(client)
+                          totalPerms = reqPerms.size
+                          val granted = runBlocking { client.permissionController.getGrantedPermissions() }
+                          grantedCount = reqPerms.count { granted.contains(it) }
+                          hasCore = CORE_CHECK_PERMS.any { granted.contains(it) }
+                      } catch (_: Throwable) {}
+                  }
+
+                  val obj = JSONObject()
+                  obj.put("sdk_code", sdkCode)
+                  obj.put("sdk_status", sdkStatus)
+                  obj.put("granted_count", grantedCount)
+                  obj.put("total_permissions", totalPerms)
+                  obj.put("has_core_permissions", hasCore)
+                  obj.put("background_sync_configured", bgEnabled)
+                  obj.put("last_bg_sync_at", if (lastBgAt > 0L) lastBgAt else JSONObject.NULL)
+                  obj.put("last_bg_sync_error", if (!lastBgErr.isNullOrBlank()) lastBgErr else JSONObject.NULL)
+                  return obj.toString()
+              }
+
+              @JvmStatic
+              fun launchPermissionRequest(context: Context, launcher: ActivityResultLauncher<Set<String>>?): Boolean {
+                  if (launcher == null) return false
+                  val sdkCode = try {
+                      HealthConnectClient.getSdkStatus(context)
+                  } catch (_: Throwable) {
+                      HealthConnectClient.SDK_UNAVAILABLE
+                  }
+                  if (sdkCode == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED) {
+                      openSettings(context)
+                      return false
+                  }
+                  if (sdkCode != HealthConnectClient.SDK_AVAILABLE) {
+                      return false
+                  }
+                  CoroutineScope(Dispatchers.IO).launch {
+                      try {
+                          val client = HealthConnectClient.getOrCreate(context)
+                          val perms = getRequestablePermissions(client)
+                          withContext(Dispatchers.Main) {
+                              launcher.launch(perms)
+                          }
+                      } catch (_: Throwable) {}
+                  }
+                  return true
+              }
+
+              @JvmStatic
+              fun onPermissionCallback(context: Context, @Suppress("UNUSED_PARAMETER") granted: Set<String>?) {
+                  CoroutineScope(Dispatchers.IO).launch {
+                      val statusStr = getStatusJson(context)
+                      withContext(Dispatchers.Main) {
+                          MainActivity.evalJsIfAlive(
+                              "window.VitalArcHC && window.VitalArcHC.onNativePermissionResult && window.VitalArcHC.onNativePermissionResult(" + JSONObject.quote(statusStr) + ");"
+                          )
+                      }
+                  }
+              }
+
+              @JvmStatic
+              fun openSettings(context: Context) {
+                  try {
+                      val sdkCode = HealthConnectClient.getSdkStatus(context)
+                      if (sdkCode == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED) {
+                          val playIntent = Intent(Intent.ACTION_VIEW).apply {
+                              setPackage("com.android.vending")
+                              data = Uri.parse("market://details?id=com.google.android.apps.healthdata&url=healthconnect%3A%2F%2Fonboarding")
+                              putExtra("overlay", true)
+                              putExtra("callerId", context.packageName)
+                              addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                          }
+                          context.startActivity(playIntent)
+                          return
+                      }
+                      val hcIntent = Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS).apply {
+                          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                      }
+                      context.startActivity(hcIntent)
+                  } catch (_: Throwable) {
+                      try {
+                          val fallback = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                              data = Uri.fromParts("package", context.packageName, null)
+                              addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                          }
+                          context.startActivity(fallback)
+                      } catch (_: Throwable) {}
+                  }
+              }
+
+              @JvmStatic
+              fun readDataAsync(context: Context, daysBack: Int, callbackId: String) {
+                  CoroutineScope(Dispatchers.IO).launch {
+                      try {
+                          val jsonStr = readHealthPayload(context, daysBack)
+                          withContext(Dispatchers.Main) {
+                              MainActivity.evalJsIfAlive(
+                                  "window.VitalArcHC && window.VitalArcHC.onNativeReadResult && window.VitalArcHC.onNativeReadResult(" +
+                                      JSONObject.quote(callbackId) + "," + JSONObject.quote(jsonStr) + ",null);"
+                              )
+                          }
+                      } catch (t: Throwable) {
+                          val msg = t.message ?: "Health Connect okuma hatası"
+                          withContext(Dispatchers.Main) {
+                              MainActivity.evalJsIfAlive(
+                                  "window.VitalArcHC && window.VitalArcHC.onNativeReadResult && window.VitalArcHC.onNativeReadResult(" +
+                                      JSONObject.quote(callbackId) + ",null," + JSONObject.quote(msg) + ");"
+                              )
+                          }
+                      }
+                  }
+              }
+
+              @JvmStatic
+              fun configureBackgroundSync(context: Context, hcToken: String?, endpointUrl: String?, enabled: Boolean) {
+                  val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                  if (!enabled || hcToken.isNullOrBlank() || endpointUrl.isNullOrBlank()) {
+                      clearBackgroundSync(context)
+                      return
+                  }
+                  prefs.edit()
+                      .putString(KEY_BG_TOKEN, hcToken.trim())
+                      .putString(KEY_BG_URL, endpointUrl.trim())
+                      .putBoolean(KEY_BG_ENABLED, true)
+                      .remove(KEY_LAST_BG_ERR)
+                      .apply()
+
+                  val constraints = Constraints.Builder()
+                      .setRequiredNetworkType(NetworkType.CONNECTED)
+                      .build()
+                  val req = PeriodicWorkRequestBuilder<HealthConnectSyncWorker>(1, TimeUnit.HOURS)
+                      .setConstraints(constraints)
+                      .build()
+                  WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                      BG_WORK_NAME,
+                      ExistingPeriodicWorkPolicy.UPDATE,
+                      req
+                  )
+              }
+
+              @JvmStatic
+              fun clearBackgroundSync(context: Context) {
+                  context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                      .remove(KEY_BG_TOKEN)
+                      .remove(KEY_BG_URL)
+                      .putBoolean(KEY_BG_ENABLED, false)
+                      .remove(KEY_LAST_BG_AT)
+                      .remove(KEY_LAST_BG_ERR)
+                      .apply()
+                  try {
+                      WorkManager.getInstance(context).cancelUniqueWork(BG_WORK_NAME)
+                  } catch (_: Throwable) {}
+              }
+
+              suspend fun postPayloadToBackend(context: Context, daysBack: Int): Pair<Boolean, String?> {
+                  val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                  val token = prefs.getString(KEY_BG_TOKEN, null)
+                  val urlStr = prefs.getString(KEY_BG_URL, null)
+                  if (token.isNullOrBlank() || urlStr.isNullOrBlank()) {
+                      return false to "NO_TOKEN"
+                  }
+                  val client = try {
+                      if (HealthConnectClient.getSdkStatus(context) != HealthConnectClient.SDK_AVAILABLE) {
+                          return false to "HC_UNAVAILABLE"
+                      }
+                      HealthConnectClient.getOrCreate(context)
+                  } catch (_: Throwable) {
+                      return false to "HC_INIT_ERR"
+                  }
+
+                  val granted = try {
+                      client.permissionController.getGrantedPermissions()
+                  } catch (_: Throwable) {
+                      emptySet<String>()
+                  }
+                  if (!granted.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)) {
+                      return false to "BG_PERMISSION_MISSING"
+                  }
+
+                  val payloadJson = readHealthPayload(context, daysBack)
+                  val reqObj = JSONObject(payloadJson)
+                  reqObj.put("action", "ingestHealthConnect")
+                  reqObj.put("silent", true)
+                  reqObj.put("run_daily_analysis", true)
+
+                  var conn: HttpURLConnection? = null
+                  return try {
+                      val url = URL(urlStr)
+                      conn = (url.openConnection() as HttpURLConnection).apply {
+                          requestMethod = "POST"
+                          connectTimeout = 15000
+                          readTimeout = 30000
+                          doOutput = true
+                          setRequestProperty("Content-Type", "application/json")
+                          setRequestProperty("x-hc-sync-token", token)
+                      }
+                      OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { w ->
+                          w.write(reqObj.toString())
+                          w.flush()
+                      }
+                      val code = conn.responseCode
+                      if (code in 200..299) {
+                          prefs.edit()
+                              .putLong(KEY_LAST_BG_AT, System.currentTimeMillis())
+                              .remove(KEY_LAST_BG_ERR)
+                              .apply()
+                          true to null
+                      } else if (code == 401 || code == 403) {
+                          val errMsg = "Oturum doğrulaması yenilenmeli (HTTP $code)"
+                          prefs.edit().putString(KEY_LAST_BG_ERR, errMsg).apply()
+                          false to "AUTH_$code"
+                      } else {
+                          val errMsg = "Sunucu yanıtı HTTP $code"
+                          prefs.edit().putString(KEY_LAST_BG_ERR, errMsg).apply()
+                          false to "HTTP_$code"
+                      }
+                  } catch (e: Throwable) {
+                      val errMsg = e.message?.take(80) ?: "Ağ hatası"
+                      prefs.edit().putString(KEY_LAST_BG_ERR, errMsg).apply()
+                      false to errMsg
+                  } finally {
+                      conn?.disconnect()
+                  }
+              }
+
+              private fun mapExerciseType(exType: Int): String = when (exType) {
+                  ExerciseSessionRecord.EXERCISE_TYPE_RUNNING,
+                  ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL -> "running"
+                  ExerciseSessionRecord.EXERCISE_TYPE_WALKING -> "walking"
+                  ExerciseSessionRecord.EXERCISE_TYPE_BIKING,
+                  ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY -> "cycling"
+                  ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL,
+                  ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_OPEN_WATER -> "swimming"
+                  ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
+                  ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING,
+                  ExerciseSessionRecord.EXERCISE_TYPE_CALISTHENICS -> "strength_training"
+                  ExerciseSessionRecord.EXERCISE_TYPE_ROWING,
+                  ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE -> "indoor_rowing"
+                  ExerciseSessionRecord.EXERCISE_TYPE_YOGA -> "yoga"
+                  ExerciseSessionRecord.EXERCISE_TYPE_HIKING -> "hiking"
+                  ExerciseSessionRecord.EXERCISE_TYPE_HIGH_INTENSITY_INTERVAL_TRAINING -> "hiit"
+                  ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL -> "elliptical"
+                  ExerciseSessionRecord.EXERCISE_TYPE_PILATES -> "pilates"
+                  else -> "other"
+              }
+
+              private data class DayAcc(
+                  var steps: Long? = null,
+                  var activeKcal: Double? = null,
+                  var totalKcal: Double? = null,
+                  var bmrKcal: Double? = null,
+                  var floors: Double? = null,
+                  val rhrVals: MutableList<Long> = mutableListOf(),
+                  val hrVals: MutableList<Long> = mutableListOf(),
+                  val hrvVals: MutableList<Double> = mutableListOf(),
+                  val spo2Vals: MutableList<Double> = mutableListOf(),
+                  val respVals: MutableList<Double> = mutableListOf(),
+                  val skinTempVals: MutableList<Double> = mutableListOf(),
+                  var vo2Max: Double? = null,
+                  var sleepSec: Long = 0L,
+                  var deepSec: Long = 0L,
+                  var lightSec: Long = 0L,
+                  var remSec: Long = 0L,
+                  var awakeSec: Long = 0L,
+                  var sleepStart: Instant? = null,
+                  var sleepEnd: Instant? = null
+              )
+
+              suspend fun readHealthPayload(context: Context, daysBackRaw: Int): String {
+                  val client = HealthConnectClient.getOrCreate(context)
+                  val granted = client.permissionController.getGrantedPermissions()
+                  val daysBack = daysBackRaw.coerceIn(1, 30)
+
+                  val today = LocalDate.now(IST_ZONE)
+                  val startDate = today.minusDays((daysBack - 1).toLong())
+                  val startInstant = startDate.atStartOfDay(IST_ZONE).toInstant()
+                  val endInstant = Instant.now()
+                  val startLocalDt = LocalDateTime.of(startDate, LocalTime.MIN)
+                  val endLocalDt = LocalDateTime.of(today, LocalTime.now(IST_ZONE))
+                  val sysFilter = TimeRangeFilter.between(startInstant, endInstant)
+
+                  val dayMap = linkedMapOf<String, DayAcc>()
+                  for (i in 0 until daysBack) {
+                      val dStr = startDate.plusDays(i.toLong()).toString()
+                      dayMap[dStr] = DayAcc()
+                  }
+                  fun accFor(inst: Instant): DayAcc? {
+                      val dStr = inst.atZone(IST_ZONE).toLocalDate().toString()
+                      return dayMap[dStr]
+                  }
+
+                  val origins = mutableSetOf<String>()
+                  fun trackOrigin(orig: DataOrigin?) {
+                      val pkg = orig?.packageName ?: return
+                      if (pkg.isNotBlank()) origins.add(pkg)
+                  }
+
+                  // 1. Daily totals via AggregateGroupByPeriod (steps, calories, floors)
+                  val periodMetrics = mutableSetOf<androidx.health.connect.client.aggregate.AggregateMetric<*>>()
+                  if (granted.contains(HealthPermission.getReadPermission(StepsRecord::class))) {
+                      periodMetrics.add(StepsRecord.COUNT_TOTAL)
+                  }
+                  if (granted.contains(HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class))) {
+                      periodMetrics.add(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)
+                  }
+                  if (granted.contains(HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class))) {
+                      periodMetrics.add(TotalCaloriesBurnedRecord.ENERGY_TOTAL)
+                  }
+                  if (granted.contains(HealthPermission.getReadPermission(FloorsClimbedRecord::class))) {
+                      periodMetrics.add(FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL)
+                  }
+                  if (periodMetrics.isNotEmpty() && endLocalDt.isAfter(startLocalDt)) {
+                      try {
+                          val buckets = client.aggregateGroupByPeriod(
+                              AggregateGroupByPeriodRequest(
+                                  metrics = periodMetrics,
+                                  timeRangeFilter = TimeRangeFilter.between(startLocalDt, endLocalDt),
+                                  timeRangeSlicer = Period.ofDays(1)
+                              )
+                          )
+                          for (b in buckets) {
+                              val dKey = b.startTime.toLocalDate().toString()
+                              val acc = dayMap[dKey] ?: continue
+                              b.result[StepsRecord.COUNT_TOTAL]?.let { acc.steps = it }
+                              b.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories?.let { acc.activeKcal = it }
+                              b.result[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories?.let { acc.totalKcal = it }
+                              b.result[FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL]?.let { acc.floors = it }
+                          }
+                      } catch (_: Throwable) {}
+                  }
+
+                  // 2. Sleep sessions (assigned to wake-up Istanbul date)
+                  if (granted.contains(HealthPermission.getReadPermission(SleepSessionRecord::class))) {
+                      try {
+                          val sleepFilter = TimeRangeFilter.between(startInstant.minusSeconds(18 * 3600L), endInstant)
+                          val resp = client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, sleepFilter))
+                          for (rec in resp.records) {
+                              trackOrigin(rec.metadata.dataOrigin)
+                              val acc = accFor(rec.endTime) ?: continue
+                              val totalDur = (rec.endTime.epochSecond - rec.startTime.epochSecond).coerceAtLeast(0L)
+                              var deep = 0L
+                              var light = 0L
+                              var rem = 0L
+                              var awake = 0L
+                              for (st in rec.stages) {
+                                  val sDur = (st.endTime.epochSecond - st.startTime.epochSecond).coerceAtLeast(0L)
+                                  when (st.stage) {
+                                      SleepSessionRecord.STAGE_TYPE_DEEP -> deep += sDur
+                                      SleepSessionRecord.STAGE_TYPE_LIGHT,
+                                      SleepSessionRecord.STAGE_TYPE_SLEEPING -> light += sDur
+                                      SleepSessionRecord.STAGE_TYPE_REM -> rem += sDur
+                                      SleepSessionRecord.STAGE_TYPE_AWAKE,
+                                      SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED,
+                                      SleepSessionRecord.STAGE_TYPE_OUT_OF_BED -> awake += sDur
+                                  }
+                              }
+                              val netSleep = if (deep + light + rem > 0L) deep + light + rem else (totalDur - awake).coerceAtLeast(0L)
+                              acc.sleepSec += netSleep
+                              acc.deepSec += deep
+                              acc.lightSec += light
+                              acc.remSec += rem
+                              acc.awakeSec += awake
+                              val curStart = acc.sleepStart
+                              if (curStart == null || rec.startTime.isBefore(curStart)) acc.sleepStart = rec.startTime
+                              val curEnd = acc.sleepEnd
+                              if (curEnd == null || rec.endTime.isAfter(curEnd)) acc.sleepEnd = rec.endTime
+                          }
+                      } catch (_: Throwable) {}
+                  }
+
+                  // 3. Resting HR, Heart Rate, HRV, SpO2, Respiration, Skin Temp, VO2Max, BMR
+                  if (granted.contains(HealthPermission.getReadPermission(RestingHeartRateRecord::class))) {
+                      try {
+                          val resp = client.readRecords(ReadRecordsRequest(RestingHeartRateRecord::class, sysFilter))
+                          for (rec in resp.records) {
+                              trackOrigin(rec.metadata.dataOrigin)
+                              accFor(rec.time)?.rhrVals?.add(rec.beatsPerMinute)
+                          }
+                      } catch (_: Throwable) {}
+                  }
+                  if (granted.contains(HealthPermission.getReadPermission(HeartRateRecord::class))) {
+                      try {
+                          val resp = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, sysFilter))
+                          for (rec in resp.records) {
+                              trackOrigin(rec.metadata.dataOrigin)
+                              for (s in rec.samples) {
+                                  accFor(s.time)?.hrVals?.add(s.beatsPerMinute)
+                              }
+                          }
+                      } catch (_: Throwable) {}
+                  }
+                  if (granted.contains(HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class))) {
+                      try {
+                          val resp = client.readRecords(ReadRecordsRequest(HeartRateVariabilityRmssdRecord::class, sysFilter))
+                          for (rec in resp.records) {
+                              trackOrigin(rec.metadata.dataOrigin)
+                              accFor(rec.time)?.hrvVals?.add(rec.heartRateVariabilityMillis)
+                          }
+                      } catch (_: Throwable) {}
+                  }
+                  if (granted.contains(HealthPermission.getReadPermission(OxygenSaturationRecord::class))) {
+                      try {
+                          val resp = client.readRecords(ReadRecordsRequest(OxygenSaturationRecord::class, sysFilter))
+                          for (rec in resp.records) {
+                              trackOrigin(rec.metadata.dataOrigin)
+                              accFor(rec.time)?.spo2Vals?.add(rec.percentage.value)
+                          }
+                      } catch (_: Throwable) {}
+                  }
+                  if (granted.contains(HealthPermission.getReadPermission(RespiratoryRateRecord::class))) {
+                      try {
+                          val resp = client.readRecords(ReadRecordsRequest(RespiratoryRateRecord::class, sysFilter))
+                          for (rec in resp.records) {
+                              trackOrigin(rec.metadata.dataOrigin)
+                              accFor(rec.time)?.respVals?.add(rec.rate)
+                          }
+                      } catch (_: Throwable) {}
+                  }
+                  if (granted.contains(HealthPermission.getReadPermission(SkinTemperatureRecord::class))) {
+                      try {
+                          val resp = client.readRecords(ReadRecordsRequest(SkinTemperatureRecord::class, sysFilter))
+                          for (rec in resp.records) {
+                              trackOrigin(rec.metadata.dataOrigin)
+                              val acc = accFor(rec.endTime) ?: accFor(rec.startTime) ?: continue
+                              for (d in rec.deltas) {
+                                  acc.skinTempVals.add(d.delta.inCelsius)
+                              }
+                          }
+                      } catch (_: Throwable) {}
+                  }
+                  if (granted.contains(HealthPermission.getReadPermission(Vo2MaxRecord::class))) {
+                      try {
+                          val resp = client.readRecords(ReadRecordsRequest(Vo2MaxRecord::class, sysFilter))
+                          for (rec in resp.records) {
+                              trackOrigin(rec.metadata.dataOrigin)
+                              accFor(rec.time)?.vo2Max = rec.vo2MillilitersPerMinuteKilogram
+                          }
+                      } catch (_: Throwable) {}
+                  }
+                  if (granted.contains(HealthPermission.getReadPermission(BasalMetabolicRateRecord::class))) {
+                      try {
+                          val resp = client.readRecords(ReadRecordsRequest(BasalMetabolicRateRecord::class, sysFilter))
+                          for (rec in resp.records) {
+                              trackOrigin(rec.metadata.dataOrigin)
+                              accFor(rec.time)?.bmrKcal = rec.basalMetabolicRate.inKilocaloriesPerDay
+                          }
+                      } catch (_: Throwable) {}
+                  }
+
+                  val daysJson = JSONArray()
+                  for ((dStr, acc) in dayMap) {
+                      val hasAny = acc.steps != null ||
+                          acc.activeKcal != null ||
+                          acc.totalKcal != null ||
+                          acc.floors != null ||
+                          acc.sleepSec >= 1800 ||
+                          acc.rhrVals.isNotEmpty() ||
+                          acc.hrVals.isNotEmpty() ||
+                          acc.hrvVals.isNotEmpty() ||
+                          acc.spo2Vals.isNotEmpty() ||
+                          acc.respVals.isNotEmpty() ||
+                          acc.skinTempVals.isNotEmpty() ||
+                          acc.vo2Max != null
+                      if (!hasAny) continue
+
+                      val dObj = JSONObject()
+                      dObj.put("log_date", dStr)
+                      acc.steps?.let { dObj.put("steps", it) }
+                      acc.activeKcal?.let { dObj.put("active_kilocalories", it.roundToInt()) }
+                      acc.totalKcal?.let { dObj.put("total_kilocalories", it.roundToInt()) }
+                      acc.bmrKcal?.let { dObj.put("bmr_kcal", it.roundToInt()) }
+                      acc.floors?.let { dObj.put("floors_ascended", it.roundToInt()) }
+                      if (acc.rhrVals.isNotEmpty()) {
+                          dObj.put("rhr", acc.rhrVals.average().roundToInt())
+                      }
+                      if (acc.hrVals.isNotEmpty()) {
+                          acc.hrVals.minOrNull()?.let { dObj.put("min_hr", it) }
+                          acc.hrVals.maxOrNull()?.let { dObj.put("max_hr", it) }
+                      }
+                      if (acc.hrvVals.isNotEmpty()) {
+                          dObj.put("hrv_nightly_avg", acc.hrvVals.average().roundToInt())
+                      }
+                      if (acc.spo2Vals.isNotEmpty()) {
+                          dObj.put("spo2_avg", (acc.spo2Vals.average() * 10.0).roundToInt() / 10.0)
+                          acc.spo2Vals.minOrNull()?.let { dObj.put("spo2_min", it.roundToInt()) }
+                      }
+                      if (acc.respVals.isNotEmpty()) {
+                          dObj.put("sleep_respiration_avg", (acc.respVals.average() * 10.0).roundToInt() / 10.0)
+                      }
+                      if (acc.skinTempVals.isNotEmpty()) {
+                          dObj.put("skin_temp_deviation", (acc.skinTempVals.average() * 100.0).roundToInt() / 100.0)
+                      }
+                      acc.vo2Max?.let { dObj.put("vo2_max", (it * 10.0).roundToInt() / 10.0) }
+                      if (acc.sleepSec >= 1800) {
+                          dObj.put("sleep_seconds", acc.sleepSec)
+                          if (acc.deepSec > 0L) dObj.put("deep_sleep_seconds", acc.deepSec)
+                          if (acc.lightSec > 0L) dObj.put("light_sleep_seconds", acc.lightSec)
+                          if (acc.remSec > 0L) dObj.put("rem_sleep_seconds", acc.remSec)
+                          if (acc.awakeSec > 0L) dObj.put("awake_seconds", acc.awakeSec)
+                          acc.sleepStart?.let { dObj.put("sleep_start_gmt", it.toString()) }
+                          acc.sleepEnd?.let { dObj.put("sleep_end_gmt", it.toString()) }
+                      }
+                      daysJson.put(dObj)
+                  }
+
+                  // 4. Exercise Sessions
+                  val actsJson = JSONArray()
+                  if (granted.contains(HealthPermission.getReadPermission(ExerciseSessionRecord::class))) {
+                      try {
+                          val exResp = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, sysFilter))
+                          for (ex in exResp.records.sortedByDescending { it.startTime }.take(35)) {
+                              trackOrigin(ex.metadata.dataOrigin)
+                              val sessFilter = TimeRangeFilter.between(ex.startTime, ex.endTime)
+                              val durSec = (ex.endTime.epochSecond - ex.startTime.epochSecond).coerceAtLeast(1L)
+
+                              var distM = 0.0
+                              var kcal = 0
+                              var elevM = 0.0
+                              val aggMetrics = mutableSetOf<androidx.health.connect.client.aggregate.AggregateMetric<*>>()
+                              if (granted.contains(HealthPermission.getReadPermission(DistanceRecord::class))) {
+                                  aggMetrics.add(DistanceRecord.DISTANCE_TOTAL)
+                              }
+                              if (granted.contains(HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class))) {
+                                  aggMetrics.add(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)
+                              }
+                              if (granted.contains(HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class))) {
+                                  aggMetrics.add(TotalCaloriesBurnedRecord.ENERGY_TOTAL)
+                              }
+                              if (granted.contains(HealthPermission.getReadPermission(ElevationGainedRecord::class))) {
+                                  aggMetrics.add(ElevationGainedRecord.ELEVATION_GAINED_TOTAL)
+                              }
+                              if (aggMetrics.isNotEmpty() && ex.endTime.isAfter(ex.startTime)) {
+                                  try {
+                                      val agg = client.aggregate(AggregateRequest(metrics = aggMetrics, timeRangeFilter = sessFilter))
+                                      distM = agg[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0
+                                      val actK = agg[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
+                                      val totK = agg[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories
+                                      kcal = (actK ?: totK ?: 0.0).roundToInt()
+                                      elevM = agg[ElevationGainedRecord.ELEVATION_GAINED_TOTAL]?.inMeters ?: 0.0
+                                  } catch (_: Throwable) {}
+                              }
+
+                              var avgHr: Int? = null
+                              var maxHr: Int? = null
+                              val hrSeriesArr = JSONArray()
+                              if (granted.contains(HealthPermission.getReadPermission(HeartRateRecord::class)) && ex.endTime.isAfter(ex.startTime)) {
+                                  try {
+                                      val hrResp = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, sessFilter))
+                                      val allSamples = hrResp.records.flatMap { it.samples }.sortedBy { it.time }
+                                      if (allSamples.isNotEmpty()) {
+                                          avgHr = allSamples.map { it.beatsPerMinute }.average().roundToInt()
+                                          maxHr = allSamples.maxOf { it.beatsPerMinute }.toInt()
+                                          val step = maxOf(1, allSamples.size / 36)
+                                          for (idx in allSamples.indices step step) {
+                                              hrSeriesArr.put(allSamples[idx].beatsPerMinute)
+                                              if (hrSeriesArr.length() >= 36) break
+                                          }
+                                      }
+                                  } catch (_: Throwable) {}
+                              }
+
+                              val routeArr = JSONArray()
+                              try {
+                                  val rr = ex.exerciseRouteResult
+                                  if (rr is ExerciseRouteResult.Data) {
+                                      val pts = rr.exerciseRoute.route
+                                      val step = maxOf(1, pts.size / 120)
+                                      for (idx in pts.indices step step) {
+                                          val pt = pts[idx]
+                                          val pair = JSONArray()
+                                          pair.put((pt.latitude * 100000.0).roundToLong() / 100000.0)
+                                          pair.put((pt.longitude * 100000.0).roundToLong() / 100000.0)
+                                          routeArr.put(pair)
+                                          if (routeArr.length() >= 120) break
+                                      }
+                                  }
+                              } catch (_: Throwable) {}
+
+                              val aObj = JSONObject()
+                              aObj.put("hc_uid", ex.metadata.id)
+                              aObj.put("exercise_type", ex.exerciseType)
+                              aObj.put("activity_type", mapExerciseType(ex.exerciseType))
+                              ex.title?.takeIf { it.isNotBlank() }?.let { aObj.put("activity_name", it) }
+                              aObj.put("start_time_local", ex.startTime.toString())
+                              aObj.put("duration_seconds", durSec)
+                              aObj.put("distance_meters", (distM * 100.0).roundToLong() / 100.0)
+                              aObj.put("calories", kcal)
+                              aObj.put("elevation_gain", (elevM * 100.0).roundToLong() / 100.0)
+                              avgHr?.let { aObj.put("avg_hr", it) }
+                              maxHr?.let { aObj.put("max_hr", it) }
+                              if (hrSeriesArr.length() > 0) aObj.put("hr_series", hrSeriesArr)
+                              if (routeArr.length() > 0) aObj.put("route", routeArr)
+                              actsJson.put(aObj)
+                          }
+                      } catch (_: Throwable) {}
+                  }
+
+                  // 5. Body Composition Records (Weight + Fat% + Muscle + Bone + Water% + BMR within ±10 min)
+                  val bodyJson = JSONArray()
+                  if (granted.contains(HealthPermission.getReadPermission(WeightRecord::class))) {
+                      try {
+                          val wRecs = client.readRecords(ReadRecordsRequest(WeightRecord::class, sysFilter)).records
+                          val fatRecs = if (granted.contains(HealthPermission.getReadPermission(BodyFatRecord::class))) {
+                              try { client.readRecords(ReadRecordsRequest(BodyFatRecord::class, sysFilter)).records } catch (_: Throwable) { emptyList() }
+                          } else emptyList()
+                          val leanRecs = if (granted.contains(HealthPermission.getReadPermission(LeanBodyMassRecord::class))) {
+                              try { client.readRecords(ReadRecordsRequest(LeanBodyMassRecord::class, sysFilter)).records } catch (_: Throwable) { emptyList() }
+                          } else emptyList()
+                          val boneRecs = if (granted.contains(HealthPermission.getReadPermission(BoneMassRecord::class))) {
+                              try { client.readRecords(ReadRecordsRequest(BoneMassRecord::class, sysFilter)).records } catch (_: Throwable) { emptyList() }
+                          } else emptyList()
+                          val waterRecs = if (granted.contains(HealthPermission.getReadPermission(BodyWaterMassRecord::class))) {
+                              try { client.readRecords(ReadRecordsRequest(BodyWaterMassRecord::class, sysFilter)).records } catch (_: Throwable) { emptyList() }
+                          } else emptyList()
+                          val bmrRecs = if (granted.contains(HealthPermission.getReadPermission(BasalMetabolicRateRecord::class))) {
+                              try { client.readRecords(ReadRecordsRequest(BasalMetabolicRateRecord::class, sysFilter)).records } catch (_: Throwable) { emptyList() }
+                          } else emptyList()
+
+                          val tolMs = 10 * 60 * 1000L
+                          for (w in wRecs.sortedByDescending { it.time }.take(25)) {
+                              trackOrigin(w.metadata.dataOrigin)
+                              val wtMs = w.time.toEpochMilli()
+                              val wtKg = w.weight.inKilograms
+                              val bObj = JSONObject()
+                              bObj.put("measured_at", w.time.toString())
+                              bObj.put("weight_kg", (wtKg * 100.0).roundToInt() / 100.0)
+                              fatRecs.minByOrNull { abs(it.time.toEpochMilli() - wtMs) }
+                                  ?.takeIf { abs(it.time.toEpochMilli() - wtMs) <= tolMs }
+                                  ?.let { bObj.put("body_fat_pct", (it.percentage.value * 10.0).roundToInt() / 10.0) }
+                              leanRecs.minByOrNull { abs(it.time.toEpochMilli() - wtMs) }
+                                  ?.takeIf { abs(it.time.toEpochMilli() - wtMs) <= tolMs }
+                                  ?.let { bObj.put("muscle_mass_kg", (it.mass.inKilograms * 100.0).roundToInt() / 100.0) }
+                              boneRecs.minByOrNull { abs(it.time.toEpochMilli() - wtMs) }
+                                  ?.takeIf { abs(it.time.toEpochMilli() - wtMs) <= tolMs }
+                                  ?.let { bObj.put("bone_mass_kg", (it.mass.inKilograms * 100.0).roundToInt() / 100.0) }
+                              waterRecs.minByOrNull { abs(it.time.toEpochMilli() - wtMs) }
+                                  ?.takeIf { abs(it.time.toEpochMilli() - wtMs) <= tolMs && wtKg > 0.0 }
+                                  ?.let {
+                                      val pct = ((it.mass.inKilograms / wtKg) * 100.0 * 10.0).roundToInt() / 10.0
+                                      bObj.put("body_water_pct", pct)
+                                  }
+                              bmrRecs.minByOrNull { abs(it.time.toEpochMilli() - wtMs) }
+                                  ?.takeIf { abs(it.time.toEpochMilli() - wtMs) <= tolMs }
+                                  ?.let { bObj.put("bmr_kcal", it.basalMetabolicRate.inKilocaloriesPerDay.roundToInt()) }
+                              bodyJson.put(bObj)
+                          }
+                      } catch (_: Throwable) {}
+                  }
+
+                  // 6. Menstruation Periods
+                  val cycleArr = JSONArray()
+                  if (granted.contains(HealthPermission.getReadPermission(MenstruationPeriodRecord::class))) {
+                      try {
+                          val mFilter = TimeRangeFilter.between(Instant.now().minusSeconds(90L * 86400L), endInstant)
+                          val mResp = client.readRecords(ReadRecordsRequest(MenstruationPeriodRecord::class, mFilter))
+                          val seen = mutableSetOf<String>()
+                          for (rec in mResp.records.sortedByDescending { it.startTime }) {
+                              trackOrigin(rec.metadata.dataOrigin)
+                              val dStr = rec.startTime.atZone(IST_ZONE).toLocalDate().toString()
+                              if (seen.add(dStr)) cycleArr.put(dStr)
+                          }
+                      } catch (_: Throwable) {}
+                  }
+
+                  val sourceApp = when {
+                      origins.any { it.contains("shealth", ignoreCase = true) || it.contains("samsung", ignoreCase = true) } ->
+                          "Samsung Health / Health Connect"
+                      origins.isNotEmpty() -> "Health Connect (${origins.first()})"
+                      else -> "Health Connect"
+                  }
+
+                  val root = JSONObject()
+                  root.put("source_app", sourceApp)
+                  root.put("days", daysJson)
+                  root.put("activities", actsJson)
+                  root.put("body_records", bodyJson)
+                  root.put("menstrual_dates", cycleArr)
+                  return root.toString()
+              }
+          }
+          KOTLIN
+
+          cat <<'KOTLIN' > "$JAVA_DIR/HealthConnectSyncWorker.kt"
+          package com.testworkteams.garmincoach
+
+          import android.content.Context
+          import androidx.work.CoroutineWorker
+          import androidx.work.WorkerParameters
+
+          class HealthConnectSyncWorker(
+              appContext: Context,
+              workerParams: WorkerParameters
+          ) : CoroutineWorker(appContext, workerParams) {
+              override suspend fun doWork(): Result {
+                  val (ok, err) = HealthConnectHelper.postPayloadToBackend(applicationContext, 2)
+                  if (ok) return Result.success()
+                  return when {
+                      err == "NO_TOKEN" || err == "HC_UNAVAILABLE" || err == "BG_PERMISSION_MISSING" -> Result.success()
+                      err != null && err.startsWith("AUTH_") -> Result.failure()
+                      else -> Result.retry()
+                  }
+              }
+          }
+          KOTLIN
+
           cat <<'JAVA' > "$JAVA_DIR/MainActivity.java"
           package com.testworkteams.garmincoach;
 
@@ -2336,13 +3301,16 @@ jobs:
           import android.util.Base64;
           import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
+          import androidx.activity.result.ActivityResultLauncher;
           import androidx.core.app.ActivityCompat;
           import androidx.core.content.ContextCompat;
+          import androidx.health.connect.client.PermissionController;
           import com.getcapacitor.BridgeActivity;
           import com.google.firebase.messaging.FirebaseMessaging;
           import java.io.ByteArrayOutputStream;
           import java.io.InputStream;
           import java.lang.ref.WeakReference;
+          import java.util.Set;
           import java.util.concurrent.Executors;
           import org.json.JSONObject;
 
@@ -2351,6 +3319,7 @@ jobs:
               private volatile String pendingSharedBase64 = null;
               private volatile String pendingSharedPdfBase64 = null;
               private volatile String pendingNotifRouteJson = null;
+              private ActivityResultLauncher<Set<String>> hcPermLauncher = null;
 
               public static void evalJsIfAlive(final String js) {
                   final MainActivity act = activeInstance.get();
@@ -2440,9 +3409,50 @@ jobs:
                   }
               }
 
+              public class HealthConnectBridge {
+                  @JavascriptInterface
+                  public String getStatusJson() {
+                      return HealthConnectHelper.getStatusJson(MainActivity.this);
+                  }
+
+                  @JavascriptInterface
+                  public void requestPermissions() {
+                      runOnUiThread(() -> {
+                          boolean launched = HealthConnectHelper.launchPermissionRequest(MainActivity.this, hcPermLauncher);
+                          if (!launched) {
+                              HealthConnectHelper.onPermissionCallback(MainActivity.this, null);
+                          }
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public void openHealthConnectSettings() {
+                      runOnUiThread(() -> HealthConnectHelper.openSettings(MainActivity.this));
+                  }
+
+                  @JavascriptInterface
+                  public void readDataAsync(int days, String callbackId) {
+                      HealthConnectHelper.readDataAsync(MainActivity.this, days, callbackId);
+                  }
+
+                  @JavascriptInterface
+                  public void configureBackgroundSync(String hcToken, String endpointUrl, boolean enabled) {
+                      HealthConnectHelper.configureBackgroundSync(MainActivity.this, hcToken, endpointUrl, enabled);
+                  }
+
+                  @JavascriptInterface
+                  public void clearBackgroundSync() {
+                      HealthConnectHelper.clearBackgroundSync(MainActivity.this);
+                  }
+              }
+
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
+                  hcPermLauncher = registerForActivityResult(
+                      PermissionController.createRequestPermissionResultContract(),
+                      granted -> HealthConnectHelper.onPermissionCallback(MainActivity.this, granted)
+                  );
                   activeInstance = new WeakReference<>(this);
                   GarminNotifHelper.ensureChannels(this);
 
@@ -2450,6 +3460,7 @@ jobs:
                       WebView wv = getBridge().getWebView();
                       wv.addJavascriptInterface(new ShareBridge(), "GarminNativeShare");
                       wv.addJavascriptInterface(new NotifBridge(), "GarminNativeNotif");
+                      wv.addJavascriptInterface(new HealthConnectBridge(), "VitalArcHealthConnect");
                   }
 
                   requestPostNotifPermissionIfNeeded();

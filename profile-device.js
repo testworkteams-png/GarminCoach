@@ -46,8 +46,10 @@
       { id: "Garmin Saat", label: "Diğer Garmin Saati", note: "Otomatik sensör algılama", caps: CAPS_LIFESTYLE },
     ],
     samsung: [
-      { id: "Samsung Galaxy Watch 7", label: "Galaxy Watch 7 / Ultra", note: "Faz 2 — Health Connect", caps: CAPS_SAMSUNG },
-      { id: "Samsung Galaxy Watch 6", label: "Galaxy Watch 6 / 5", note: "Faz 2 — Health Connect", caps: CAPS_SAMSUNG },
+      { id: "Samsung Galaxy Watch 8", label: "Galaxy Watch 8 / Ultra", note: "Health Connect · Aktif", caps: CAPS_SAMSUNG },
+      { id: "Samsung Galaxy Watch 7", label: "Galaxy Watch 7 / Ultra", note: "Health Connect · Aktif", caps: CAPS_SAMSUNG },
+      { id: "Samsung Galaxy Watch 6", label: "Galaxy Watch 6 / 5 / 4", note: "Health Connect · Aktif", caps: CAPS_SAMSUNG },
+      { id: "Samsung Galaxy Fit 3", label: "Galaxy Fit 3 / Diğer Samsung", note: "Health Connect · Aktif", caps: CAPS_SAMSUNG },
     ],
     fitbit: [
       { id: "Google Pixel Watch 3", label: "Pixel Watch 3 / 2", note: "Faz 2 — Fitbit / Google Health", caps: CAPS_FITBIT },

@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `vitalarc-shell-v109` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `vitalarc-shell-v110` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`, `appId: "com.testworkteams.garmincoach"` yerinde yükseltme uyumlu) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,10 +27,11 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `profile-device.js` | Çoklu cihaz yetenek kataloğu (Garmin / Samsung / Fitbit Faz 2), odak profil sıralaması (`sport`/`health`/`daily`) ve cinsiyet rozeti yardımcıları |
+| `profile-device.js` | Çoklu cihaz yetenek kataloğu (Garmin / Samsung Health Connect / Fitbit Faz 2), odak profil sıralaması (`sport`/`health`/`daily`) ve cinsiyet rozeti yardımcıları |
+| `health-connect.js` | Android Health Connect (`window.VitalArcHealthConnect`) köprüsü, izin akışı, 14G manuel + saatlik arka plan senkronu, kişisel Gemini anahtarı kaydı & `#hc-integration-card` |
 | `menstrual-cycle.js` | Kadın sağlığı döngü takibi (`menstrual_cycles`), faz hesaplama, ana ekran döngü kartı, Sağlık sekmesi `Döngü` paneli ve luteal faz düzeltme bağlamı |
 | `admin-panel.js` | Uygulama içi Yönetici Paneli (`#tab-admin`), davet kodu/linki üretme (`invite_codes`), kullanıcı yönetimi ve uzaktan Garmin API anahtarı tanımlama/test |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v109"`, `vendor/` ve yeni modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v110"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `vendor/` & `vercel.json` | Yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css` (SHA-384 SRI) + `Content-Security-Policy` & güvenlik HTTP başlıkları |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
@@ -59,7 +60,7 @@
 ### Aktif Edge Functions (`verify_jwt: false`, `import_map: deno.json`)
 | Fonksiyon | Güncel Sürüm | Görev & Optimizasyon Notları |
 | :--- | :---: | :--- |
-| `garmin-coach-engine` | `v39` | Çoklu kullanıcı davetiye kayıt (`authStatus`, `validateInviteCode`, atomik `invite_codes` + `registerUser`), admin işlemleri (`adminListOverview`, `adminCreateInvite`, `adminRevokeInvite`, `adminUpdateUser`, `adminSetUserIntegration`), `vitalarc.alidincerozdemir.com` davet/CORS desteği + `VitalArcApp/1.0` User-Agent, cihaz yetenek şablonları & 5 günlük otomatik baz kalibrasyonu (`adaptive_baselines`), kadın sağlığı Garmin `menshealth` senkronu + luteal faz `+0.35°C` toleransı, Vault `x-cron-secret` fail-closed cron doğrulaması, PGP-şifreli `get_user_integration_secrets`/`set_user_integration_keys`, günlük AI kota limitleri `consume_ai_quota` / HTTP `429`. |
+| `garmin-coach-engine` | `v40` | Çoklu kullanıcı davetiye kayıt (`authStatus`, `validateInviteCode`, atomik `invite_codes` + `registerUser`), Android Health Connect alımı (`ingestHealthConnect`, uyku skoru kestirimi, `issueHealthConnectSyncToken` / `x-hc-sync-token` revocable HMAC token, `saveGeminiKey`, `provider` cron/günlük analiz uyumu), admin işlemleri (`adminListOverview`, `adminCreateInvite`, `adminRevokeInvite`, `adminUpdateUser`, `adminSetUserIntegration`), `vitalarc.alidincerozdemir.com` davet/CORS desteği + `VitalArcApp/1.0` User-Agent, cihaz yetenek şablonları & 5 günlük otomatik baz kalibrasyonu (`adaptive_baselines`), kadın sağlığı Garmin `menshealth` senkronu + luteal faz `+0.35°C` toleransı, Vault `x-cron-secret` fail-closed cron doğrulaması, PGP-şifreli `get_user_integration_secrets`/`set_user_integration_keys`, günlük AI kota limitleri `consume_ai_quota` / HTTP `429`. |
 | `ai-insights-engine` | `v14` | `vitalarc.alidincerozdemir.com` CORS desteği, `allow_system_gemini` ve `is_active` kontrolü, `focus_mode` / `gender` / `menstrual_cycles` faz bağlamı enjeksiyonu, Vault `x-cron-secret`, `v2` iptal edilebilir Vault HMAC bildirim tokenları + `revokeNotifActionTokens`, `cronDispatch` bildirim penceresi ön filtrelemesi. |
 | `parse-scale-screenshot` | `v10` | `vitalarc.alidincerozdemir.com` CORS desteği, Honor/Huawei tartı görseli OCR (PGP-şifreli `get_user_integration_secrets`, `scale_analyze` 10/gün ve `scale_parse` 20/gün `consume_ai_quota` kota sınırı, `verifyBase64ImageMagic` dosya başlığı doğrulaması). |
 | `parse-lab-report` | `v12` | `vitalarc.alidincerozdemir.com` CORS desteği, E-Nabız/hastane kan tahlili PDF OCR (PGP-şifreli `get_user_integration_secrets`, `lab_summary_force` 10/gün, `med_label_parse` 20/gün ve `lab_parse` 20/gün kota sınırı, `verifyBase64FileMagic` PDF/görsel doğrulaması). |
@@ -85,7 +86,7 @@
 ---
 
 ## 4. Geliştirme ve Yayınlama Kuralları (Yeni Sohbet Kılavuzu)
-1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v109` → `vitalarc-shell-v110`).
+1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v110` → `vitalarc-shell-v111`).
 2. **Edge Function Dağıtımı:** Supabase MCP `deploy_edge_function` çağrılarında her zaman `import_map_path: "deno.json"` (içeriği `deno.json` ile birlikte) ve `verify_jwt: false` parametrelerini verin.
 3. **Doğrulama:** Push öncesinde JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`) ile sözdizimi/smoke testi ve HTML `id` eşleşme kontrolü çalıştırın; GitHub Pages yayını (~18 sn) sonrası `https://vitalarc.alidincerozdemir.com/sw.js` üzerinden yeni sürümü doğrulayın.
 4. **Sohbet Hijyeni:** Antigravity'de yeni bir özellik eklerken yeni sohbet açıp *"PROJECT_STATUS.md dosyasını oku, ..."* diyerek başlamak gereksiz bağlam ve token tüketimini önler.
@@ -93,6 +94,10 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v110` (Faz 2 — Samsung Galaxy Watch & Android Health Connect Entegrasyonu — Migrasyon `20261207000002`, `garmin-coach-engine v40`, `health-connect.js`, `profile-device.js`, `index.html`, `app.js`, `sw.js`, `.github/workflows/build-android-apk.yml`):**
+  - **Veritabanı (`20261207000002_health_connect_sources.sql`):** `body_composition_source_check` (`'screenshot_ai','manual','health_connect'`) ve `menstrual_cycles_source_check` (`'manual','garmin','health_connect'`) CHECK kısıtları eklendi.
+  - **Backend (`garmin-coach-engine v40`):** `ingestHealthConnect` (uyku/HRV/RHR/SpO₂/solunum/deri ısısı/VO₂/adım/kat/kalori günlük biyometrisi + uyku skor kestirimi + Z1-Z5 & kas haritası/GPS aktivite + BIA vücut kompozisyonu + regl döngüsü), `issueHealthConnectSyncToken` / `x-hc-sync-token` iptal edilebilir Vault HMAC senkron tokenı, `saveGeminiKey`, `update_settings` & `adminUpdateUser` içinde `device_brand` → `provider` senkronu, ve Garmin dışı kullanıcılar için `runDailyAnalysisForUser` / `cron` uyumu eklendi.
+  - **Ön Yüz & Android APK (`sw.js` `vitalarc-shell-v110`, `.github/workflows/build-android-apk.yml`):** `health-connect.js`, `#hc-integration-card` (Samsung için Garmin kartı yerine Health Connect bağlama, 14G senkron, arka plan senkron durumu ve opsiyonel kişisel Gemini anahtarı), `compileSdkVersion = 35`, `minSdkVersion = 26`, Kotlin `1.9.25`, `androidx.health.connect:connect-client:1.1.0`, `work-runtime-ktx:2.9.1`, `PermissionsRationaleActivity.kt`, `HealthConnectHelper.kt`, `HealthConnectSyncWorker.kt` ve `MainActivity.java` `VitalArcHealthConnect` köprüsü eklendi.
 - **`v109` (Marka & Özel Alan Adı Geçişi: GarminCoach Pro → `VitalArc` / `vitalarc.alidincerozdemir.com` — `CNAME`, `manifest.json`, `capacitor.config.json`, `index.html`, `app.js`, `admin-panel.js`, `body-scale.js`, `health-meds.js`, `sw.js`, `.github/workflows/build-android-apk.yml`, `garmin-coach-engine v39`, `ai-insights-engine v14`, `parse-scale-screenshot v10`, `parse-lab-report v12`):**
   - Özel alan adı `vitalarc.alidincerozdemir.com` (`CNAME`, `capacitor.config.json` `server.url`, `index.html` HTTPS yönlendirmesi, `admin-panel.js` davet linkleri) ve marka adı `VitalArc` (`manifest.json`, `index.html` başlık/açılış/sidebar, `app.js` dışa aktarım, `body-scale.js` bildirim metinleri, `health-meds.js` ICS `PRODID`) olarak güncellendi.
   - Obtainium ile mevcut Android APK kurulumlarının silinmeden yerinde güncellenmesi için `capacitor.config.json` içindeki `appId: "com.testworkteams.garmincoach"` korundu; `.github/workflows/build-android-apk.yml` `VitalArc` APK/Release çıktısına geçirildi ve `www/` kopyasına `profile-device.js`, `menstrual-cycle.js`, `admin-panel.js` eklendi.

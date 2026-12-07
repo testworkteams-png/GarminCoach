@@ -358,6 +358,11 @@ async function autoSyncGarminOnLaunch() {
   if (!state.auth.authenticated || !state.auth.userId) return;
   if (state._autoSyncInFlight) return;
 
+  const isHc = Boolean(window.VitalArcHC?.isHealthConnectUser?.());
+  if (isHc && !window.VitalArcHC?.isNativeAvailable?.()) {
+    return;
+  }
+
   const COOLDOWN_MS = 10 * 60 * 1000;
   const MIN_RETRY_MS = 60 * 1000;
   const uid = state.auth.userId;
@@ -384,6 +389,24 @@ async function autoSyncGarminOnLaunch() {
         sessionStorage.setItem(storageKey, String(Date.now()));
       }
     } catch (_) {}
+    return;
+  }
+
+  if (isHc) {
+    const hcStatus = window.VitalArcHC?.getStatus?.();
+    if (!hcStatus?.has_core_permissions && !(hcStatus?.granted_count > 0)) return;
+    state._autoSyncInFlight = true;
+    try {
+      if (typeof sessionStorage !== "undefined") {
+        sessionStorage.setItem(storageKey, String(Date.now()));
+      }
+    } catch (_) {}
+    try {
+      await window.VitalArcHC.syncNow({ days: 7, silent: true });
+    } catch (_) {
+    } finally {
+      state._autoSyncInFlight = false;
+    }
     return;
   }
 
@@ -494,6 +517,16 @@ async function loadAllData() {
     if (intRes?.ok) state.integration = intRes;
 
     window.GarminThemeEngine?.refreshFromSettings(state.settings);
+    window.VitalArcHC?.init?.({
+      getSettings: () => state.settings,
+      getIntegration: () => state.integration,
+      getAuth: () => state.auth,
+      apiCall,
+      loadAllData,
+      toast: showToast,
+      escapeHtml,
+      engineUrl: ENGINE_URL,
+    });
     window.GarminAiInsights?.initForUser(state.settings, state.auth, sb);
     window.GarminBodyScale?.initForUser(state.auth, sb);
     window.GarminMeds?.initForUser(state.auth, sb);
@@ -7071,20 +7104,48 @@ window.openGarminSetupTab = function () {
   const settingsBtn = document.querySelector('[data-tab="settings"]');
   if (settingsBtn) settingsBtn.click();
   window.switchSettingsSubTab?.("connections");
+  const isHc = Boolean(window.VitalArcHC?.isHealthConnectUser?.());
   setTimeout(() => {
-    document.getElementById("garmin-integration-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    document
+      .getElementById(isHc ? "hc-integration-card" : "garmin-integration-card")
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, 150);
 };
 
 function updateGarminOnboardingBanner() {
   const banner = document.getElementById("garmin-setup-banner");
   if (!banner) return;
-  const brand = state.settings?.device_brand || "garmin";
+  const titleEl = document.getElementById("garmin-setup-banner-title");
+  const subEl = document.getElementById("garmin-setup-banner-sub");
+  const brand = String(state.settings?.device_brand || "garmin").toLowerCase();
+  const integ = state.integration;
+  const isHc = brand === "samsung" || integ?.provider === "health_connect";
+
+  if (isHc) {
+    const nativeOk = Boolean(window.VitalArcHC?.isNativeAvailable?.());
+    const hcStatus = nativeOk ? window.VitalArcHC?.getStatus?.() : null;
+    const isConnected = integ?.connection_status === "CONNECTED" && (!nativeOk || hcStatus?.has_core_permissions);
+    banner.classList.toggle("hidden", isConnected);
+    if (!isConnected) {
+      if (titleEl) titleEl.textContent = "Samsung / Health Connect Bağlantısı Bekleniyor";
+      if (subEl) {
+        subEl.textContent = nativeOk
+          ? "Galaxy Watch uyku, nabız, adım ve antrenman verilerini çekmek için Health Connect okuma izni verin."
+          : "Health Connect verileri yalnızca telefon içinde saklanır. Senkron için VitalArc Android APK üzerinden giriş yapıp izin verin.";
+      }
+    }
+    return;
+  }
+
   if (brand !== "garmin") {
     banner.classList.add("hidden");
     return;
   }
-  const integ = state.integration;
+  if (titleEl) titleEl.textContent = "Garmin Saat Bağlantısı Bekleniyor";
+  if (subEl) {
+    subEl.textContent =
+      "Kendi Garmin API anahtarınızı bağladığınızda sabah uyku özetiniz, antrenman sonrası raporunuz ve aylık CEO bilançonuz otomatik akmaya başlar.";
+  }
   const needsSetup = Boolean(integ && !integ.has_garmin_key && integ.connection_status !== "CONNECTED");
   banner.classList.toggle("hidden", !needsSetup);
 }
@@ -7171,6 +7232,7 @@ function formatSyncJobLabel(jobType) {
     havaVeKonumGuncelle: "Hava ve konum",
     update_settings: "Ayar güncelleme",
     saveGarminIntegration: "Garmin bağlantısı",
+    HEALTH_CONNECT_SYNC: "Health Connect",
     sonAntrenmaniManuelAnalizEt: "Seans analizi",
   };
   return map[jobType] || String(jobType || "--");
@@ -7226,25 +7288,45 @@ function renderSettings(force = false) {
   if (heroAvatarEl) heroAvatarEl.textContent = getUserInitials();
   if (heroNameEl) heroNameEl.textContent = activeUser;
   if (heroEmailEl) heroEmailEl.textContent = state.auth.email || "";
-  if (heroWatchEl) heroWatchEl.textContent = s?.device_model || s?.weather_cache?.garmin_device?.name || "Garmin Saat";
+  if (heroWatchEl) heroWatchEl.textContent = s?.device_model || s?.weather_cache?.garmin_device?.name || (s?.device_brand === "samsung" ? "Samsung Galaxy Watch" : "Garmin Saat");
   if (heroCityEl) heroCityEl.textContent = s?.active_city || s?.default_city || "Konum --";
 
-  const connState =
-    integ?.connection_status === "CONNECTED"
-      ? "ok"
-      : integ?.connection_status === "ERROR"
-      ? "error"
-      : integ?.has_garmin_key
-      ? "warn"
-      : "idle";
-  const connLabel =
-    connState === "ok"
-      ? "Garmin bağlı"
-      : connState === "error"
-      ? "Garmin hatası"
-      : connState === "warn"
-      ? "Doğrulama bekliyor"
-      : "Kurulum bekliyor";
+  const isHc = Boolean(window.VitalArcHC?.isHealthConnectUser?.());
+  const hcStatus = isHc && window.VitalArcHC?.isNativeAvailable?.() ? window.VitalArcHC.getStatus() : null;
+  let connState;
+  let connLabel;
+  if (isHc) {
+    if (hcStatus && hcStatus.has_core_permissions) {
+      connState = "ok";
+      connLabel = "Health Connect bağlı";
+    } else if (integ?.connection_status === "CONNECTED") {
+      connState = "ok";
+      connLabel = window.VitalArcHC?.isNativeAvailable?.() ? "Health Connect izni bekliyor" : "Health Connect bağlı (APK)";
+    } else if (window.VitalArcHC?.isNativeAvailable?.()) {
+      connState = "warn";
+      connLabel = "Health Connect izni bekliyor";
+    } else {
+      connState = "idle";
+      connLabel = "Android APK gerekli";
+    }
+  } else {
+    connState =
+      integ?.connection_status === "CONNECTED"
+        ? "ok"
+        : integ?.connection_status === "ERROR"
+        ? "error"
+        : integ?.has_garmin_key
+        ? "warn"
+        : "idle";
+    connLabel =
+      connState === "ok"
+        ? "Garmin bağlı"
+        : connState === "error"
+        ? "Garmin hatası"
+        : connState === "warn"
+        ? "Doğrulama bekliyor"
+        : "Kurulum bekliyor";
+  }
 
   if (heroDotEl) heroDotEl.dataset.state = connState;
   if (segConnDotEl) segConnDotEl.dataset.state = connState;
@@ -7334,6 +7416,10 @@ function renderSettings(force = false) {
       chip.classList.toggle("is-active", Boolean(activeManual && activeManual === label));
     });
   }
+
+  document.getElementById("hc-integration-card")?.classList.toggle("hidden", !isHc);
+  document.getElementById("garmin-integration-card")?.classList.toggle("hidden", isHc);
+  if (isHc) window.VitalArcHC?.renderConnectionCard?.();
 
   const baseEl = document.getElementById("inp-garmin-base");
   const gBadge = document.getElementById("settings-garmin-status-badge");
@@ -7672,6 +7758,16 @@ window.saveGarminIntegration = async function (ev) {
 
 window.triggerEngine = async function (action, extraOrForce = false) {
   try {
+    if (
+      action === "gunlukGarminAnalizi" &&
+      window.VitalArcHC?.isHealthConnectUser?.() &&
+      window.VitalArcHC?.isNativeAvailable?.()
+    ) {
+      return await window.VitalArcHC.syncNow({
+        days: 14,
+        silent: typeof extraOrForce === "object" && extraOrForce !== null ? Boolean(extraOrForce.silent) : false,
+      });
+    }
     showToast(`Çalıştırılıyor: ${action}...`);
     const extra = typeof extraOrForce === "object" && extraOrForce !== null ? extraOrForce : { force: Boolean(extraOrForce) };
     const payload = { action, force: extra.force ?? false, ...extra };
@@ -8496,7 +8592,13 @@ window.toggleRegDeviceFields = function () {
   const garminWrap = document.getElementById("reg-garmin-key-wrap");
   const phase2Note = document.getElementById("reg-phase2-note");
   if (garminWrap) garminWrap.classList.toggle("hidden", brand !== "garmin");
-  if (phase2Note) phase2Note.classList.toggle("hidden", brand === "garmin");
+  if (phase2Note) {
+    phase2Note.classList.toggle("hidden", brand === "garmin");
+    phase2Note.innerHTML =
+      brand === "samsung"
+        ? "Samsung Galaxy Watch verileri telefondaki <strong>Samsung Health → Android Health Connect</strong> üzerinden alınır. Hesabını oluşturduktan sonra <strong>VitalArc Android APK</strong> içinden tek dokunuşla bağlayabilirsin."
+        : "Google Fitbit doğrudan senkronizasyonu <strong>Faz 2</strong>'de açılacaktır. Şimdi hesabını oluşturup sağlık, ilaç, vücut ve döngü takibine hemen başlayabilirsin.";
+  }
   if (modelSel && window.GarminProfile?.DEVICE_CATALOG) {
     const models = window.GarminProfile.DEVICE_CATALOG[brand] || [];
     const curVal = modelSel.value;
@@ -8821,6 +8923,9 @@ window.logoutApp = async function () {
     await window.GarminAiInsights?.revokeTokens?.().catch(() => {});
   } catch (_) {}
   try {
+    window.VitalArcHC?.clearOnLogout?.();
+  } catch (_) {}
+  try {
     await sb.auth.signOut().catch(() => sb.auth.signOut({ scope: "local" }).catch(() => {}));
   } catch (_) {}
   clearAuthSession();
@@ -8895,7 +9000,7 @@ window.logoutApp = async function () {
   if (coachReply) coachReply.innerHTML = "";
   const coachQ = document.getElementById("coach-question-input");
   if (coachQ) coachQ.value = "";
-  ["inp-garmin-key", "inp-gemini-key", "archive-search"].forEach((id) => {
+  ["inp-garmin-key", "inp-gemini-key", "inp-hc-gemini-key", "archive-search"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.value = "";
   });
