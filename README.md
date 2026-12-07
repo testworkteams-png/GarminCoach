@@ -1,31 +1,32 @@
-# GarminCoach Pro (Web + PWA + Android APK + Supabase)
+# VitalArc
 
-Eski Google Apps Script (`Kod.gs`) + Google E-Tablo + Google Doküman mimarisinin **Supabase PostgreSQL + Edge Functions + pg_cron + OLED Dark Mode Web/APK** olarak baştan tasarlanmış tam sürümüdür.
+Garmin (ve Android Health Connect üzerinden Samsung) saat verilerini günlük hazırlık, toparlanma, antrenman, vücut kompozisyonu ve sağlık takibine dönüştüren kişisel biyometri uygulaması. Eski adı **GarminCoach Pro**.
 
-## Mimari Özeti
-- **Veritabanı (Supabase PostgreSQL):** `athlete_settings`, `daily_biometrics`, `activities`, `weekly_strategies`, `sync_logs` tabloları + `calculate_readiness_score` fonksiyonu.
-- **Arka Plan Motoru (`garmin-coach-engine` Edge Function + `pg_cron`):**
-  - `aktifKonumuBelirle`: Manuel şehir override (`Ayarlar!B2`) → Son 5 gün GPS >15 km → Varsayılan `Ümraniye (41.0256, 29.0963)`.
-  - `havaMotoruVeAksamKadran`: MET Norway + Open-Meteo + 17:00–21:00 Avrupa AQI & PM2.5 4 bölmeli kadran (Yeşil/Sarı/Turuncu/Kırmızı) + gün batımı + katmanlı kıyafet önerisi.
-  - `gunlukGarminAnalizi` & `dokumaniSessizGuncelle`: Gece 00:00–07:30 koruması, 13:00 Akıllı HRV Bekleyicisi, Kırmızı Alarm penceresi (23:00–08:30 dışı).
-  - `haftalikStratejiBulteni`: Pazar Yönetici Kokpiti, WoW deltalar, Z1–Z5 bölgeleri, hedef karnesi, 7 günlük hava reçeteli Pazartesi–Pazar programı.
-- **Ön Yüz (Sıfır Derleme Web + PWA + Capacitor APK):** `index.html`, `styles.css`, `app.js`, `manifest.json`, `sw.js`.
+- **Canlı Web / PWA:** https://vitalarc.alidincerozdemir.com
+- **Android APK:** [GitHub Releases](https://github.com/testworkteams-png/GarminCoach/releases/latest) (uygulama içinden veya Obtainium ile güncellenir)
 
-## Supabase Gizli Anahtarlarını (Secrets) Ekleme
-Uygulama şu an canlı hava/AQI ve veritabanı motoruyla çalışmaktadır. Gerçek Garmin ve Gemini API çağrıları için Supabase Dashboard → **Edge Functions → garmin-coach-engine → Secrets** bölümüne şu anahtarları ekleyin:
-- `GARMIN_API_KEY`
-- `GARMIN_API_BASE_URL` (Garmin Personal API proxy adresiniz)
-- `GEMINI_API_KEY`
+> Güncel sürümler, Edge Function sürümleri, `pg_cron` zamanlayıcıları, açık işler ve sürüm geçmişi için tek doğru kaynak **[`PROJECT_STATUS.md`](PROJECT_STATUS.md)** dosyasıdır. Ajan çalışma kuralları: [`CLAUDE.md`](CLAUDE.md) (Claude Code) ve [`GEMINI.md`](GEMINI.md) (Antigravity).
 
-## Web / Vercel Yayına Alma
-Bu klasörü doğrudan `https://github.com/testworkteams-png/GarminCoach.git` reposuna pushlayıp Vercel'e bağlayabilirsiniz (Framework Preset: **Other**, Build Command: boş, Output Directory: `.`).
+## Mimari
+- **Ön yüz:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA (`index.html`, `styles.css`, `app.js` ve modüller, `sw.js`, `manifest.json`). Kütüphaneler `vendor/` altında yerel olarak sabitlenmiştir (Supabase JS, Chart.js, Leaflet).
+- **Android:** Capacitor kabuğu (`capacitor.config.json`, `appId: com.testworkteams.garmincoach`), canlı web adresini yükler; native köprüler (bildirim, paylaşım, Health Connect, uygulama içi güncelleme) APK workflow'unda üretilir.
+- **Arka uç:** Supabase PostgreSQL (RLS, Vault, PGP şifreli anahtar kasası) + Deno Edge Functions (`garmin-coach-engine`, `ai-insights-engine`, `parse-scale-screenshot`, `parse-lab-report`) + `pg_cron` / `pg_net` zamanlayıcıları.
+- **Tasarım sistemi:** "Titanyum Kronometre" — karbon-titanyum koyu zemin, tek vurgu Alpin Kehribar (`#d4943a`), `Barlow Condensed` + `IBM Plex Sans / Mono`.
 
-## Android APK Oluşturma (Capacitor)
-Bilgisayarınızda Node.js ve Android Studio kurulu olduğunda proje klasöründe şu komutları çalıştırın:
-```bash
-npm install
-npx cap add android
-npx cap sync android
-npx cap open android
-```
-Android Studio açıldığında **Build → Build Bundle(s) / APK(s) → Build APK(s)** adımıyla `.apk` dosyanızı alabilirsiniz.
+## Yayınlama
+| Parça | Nasıl |
+| :--- | :--- |
+| Web / PWA | `main` dalına push → GitHub Pages (`CNAME`: `vitalarc.alidincerozdemir.com`). Ön yüz değişikliğinde `sw.js` `CACHE_NAME` ve `app-updater.js` `WEB_BUILD_VERSION` birlikte artırılır. |
+| Edge Functions | `supabase/functions/**` push'u → `.github/workflows/deploy-edge-functions.yml` (tek fonksiyon: `gh workflow run deploy-edge-functions.yml -f function_name=<ad>`). |
+| Veritabanı | `supabase/migrations/YYYYMMDDNNNNNN_aciklama.sql` |
+| Android APK | `.github/workflows/build-android-apk.yml` → GitHub Release |
+| Garmin token / tartı | `garmin-token-refresh.yml` (2 saatte bir), `garmin-scale-sync.yml` (günde iki kez) |
+
+## Gizli Anahtarlar
+Kod veya git içine hiçbir anahtar yazılmaz.
+- **Supabase Edge Function secrets:** `GARMIN_API_KEY`, `GARMIN_API_BASE_URL`, `GEMINI_API_KEY` (kullanıcıya özel anahtarlar `user_integrations` içinde şifreli tutulur).
+- **Supabase Vault:** `cron_secret` (zamanlayıcıların `x-cron-secret` başlığı).
+- **GitHub repository secrets:**
+  - Edge Functions dağıtımı: `SUPABASE_ACCESS_TOKEN` (yalnızca bu projeye kısıtlı)
+  - Android APK imzası: `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `GOOGLE_SERVICES_JSON_B64`
+  - Garmin token tazeleme / tartı eşitleme: `GARMIN_EMAIL`, `GARMIN_PASSWORD`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`

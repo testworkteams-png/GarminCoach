@@ -11,6 +11,11 @@
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
 - **Güncel Service Worker Sürümü:** `vitalarc-shell-v128` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`, `appId: "com.testworkteams.garmincoach"` yerinde yükseltme uyumlu) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
+- **Güncel Android APK:** GitHub Releases `v1.0.26` (`.github/workflows/build-android-apk.yml` ile derlenir; `server.url` = `https://vitalarc.alidincerozdemir.com`)
+
+### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
+- **Eski alan adı `garmin.alidincerozdemir.com` temizliği (2026-12-07):** Nuriye'nin APK'sı (Galaxy S24+, `SM-S926B`) ≤ v1.0.21 olduğu için hâlâ eski origin'i yüklüyor (o adres GitHub Pages'te 404; uygulama yalnızca SW önbelleğinden açılıp güncelleme alamıyor). Sıra: (1) Nuriye son APK'yı kurar, yönetim panelinde satırı `v128+` / `APK 1.0.26` gösterir → (2) Natro DNS'ten `garmin` CNAME kaydı silinir (sahipsiz GitHub CNAME = subdomain takeover riski; ayrıca GitHub → Pages → Verified domains ile `alidincerozdemir.com` doğrulanabilir) → (3) 4 Edge Function CORS listesinden ve `index.html` HTTPS yönlendirmesinden `garmin.alidincerozdemir.com` kaldırılır, sürüm artırılır.
+- **Sürüm rozeti doğrulaması:** Yönetim paneli "Uygulama" hücresi Mac tarayıcısıyla doğrulandı (`client_info` geliyor); telefonlardan (`SM-S948B` → Galaxy S26 Ultra) ilk kayıt bekleniyor. Kullanıcı başına yalnızca son açılan cihaz saklanır.
 
 ---
 
@@ -27,7 +32,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `profile-device.js` | Çoklu cihaz yetenek kataloğu (Garmin / Samsung Health Connect / Fitbit Faz 2), odak profil sıralaması (`sport`/`health`/`daily`) ve cinsiyet rozeti yardımcıları |
+| `profile-device.js` | Çoklu cihaz yetenek kataloğu (Garmin / Samsung Health Connect / Fitbit — yakında), odak profil sıralaması (`sport`/`health`/`daily`) ve cinsiyet rozeti yardımcıları |
 | `health-connect.js` | Android Health Connect (`window.VitalArcHealthConnect`) köprüsü, izin akışı, 14G manuel + saatlik arka plan senkronu, kişisel Gemini anahtarı kaydı & `#hc-integration-card` |
 | `menstrual-cycle.js` | Kadın sağlığı döngü takibi (`menstrual_cycles`), faz hesaplama, ana ekran döngü kartı, Sağlık sekmesi `Döngü` paneli ve luteal faz düzeltme bağlamı |
 | `admin-panel.js` | 5 sekmeli Yönetici Paneli (`#tab-admin`: `Genel Bakış · Kullanıcılar · Davetler · Veritabanı · Sistem`), `public.admin_db_health()` RPC ile kota/trafik/tablo/cron/yavaş sorgu izleme, davet üretme/filtreleme, kullanıcı arama/yönetimi & uzaktan Garmin bağlama, Android APK sürüm kuralı |
@@ -93,9 +98,9 @@
 ---
 
 ## 4. Geliştirme ve Yayınlama Kuralları (Yeni Sohbet Kılavuzu)
-1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v128` → `vitalarc-shell-v129`).
-2. **Edge Function Dağıtımı:** Supabase MCP `deploy_edge_function` çağrılarında her zaman `import_map_path: "deno.json"` (içeriği `deno.json` ile birlikte) ve `verify_jwt: false` parametrelerini verin.
-3. **Doğrulama:** Push öncesinde JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`) ile sözdizimi/smoke testi ve HTML `id` eşleşme kontrolü çalıştırın; GitHub Pages yayını (~18 sn) sonrası `https://vitalarc.alidincerozdemir.com/sw.js` üzerinden yeni sürümü doğrulayın.
+1. **Ön Yüz Sürümü (iki yer):** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` (`vitalarc-shell-v128` → `vitalarc-shell-v129`) ve `app-updater.js` içindeki `WEB_BUILD_VERSION` (`v128` → `v129`) birlikte artırılır. `WEB_BUILD_VERSION` profil menüsü sürüm imzasını ve yönetim paneli sürüm rozetinin referansını besler.
+2. **Edge Function Dağıtımı:** Dağıtım GitHub Actions ile yapılır (`.github/workflows/deploy-edge-functions.yml`, `SUPABASE_ACCESS_TOKEN` depo secret'ı): `main` dalına `supabase/functions/**` push'u dört fonksiyonu otomatik dağıtır; tek fonksiyon için `gh workflow run deploy-edge-functions.yml -f function_name=<ad>`. Workflow `--no-verify-jwt` ve `deno.json` import map ile dağıtır; MCP `deploy_edge_function` yalnızca küçük fonksiyonlarda yedek yoldur ve aynı ayarlarla (`verify_jwt: false`, `import_map_path: "deno.json"`) kullanılır (`garmin-coach-engine` ~260 KB olduğundan MCP ile elle aktarılmaz). Dağıtım sonrası Supabase'deki fonksiyon sürümünü doğrula ve `PROJECT_STATUS.md`'ye yaz. Takılan GitHub kuyruğu için `CLAUDE.md` / `GEMINI.md` §Dağıtım kuralına bakın.
+3. **Doğrulama:** Push öncesinde JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`) ile sözdizimi/smoke testi ve HTML `id` eşleşme kontrolü çalıştırın; GitHub Pages yayını (normalde ~40 sn) sonrası `https://vitalarc.alidincerozdemir.com/sw.js` üzerinden yeni sürümü doğrulayın.
 4. **Sohbet Hijyeni:** Antigravity'de yeni bir özellik eklerken yeni sohbet açıp *"PROJECT_STATUS.md dosyasını oku, ..."* diyerek başlamak gereksiz bağlam ve token tüketimini önler.
 
 ---
