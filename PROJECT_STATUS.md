@@ -14,7 +14,7 @@
 - **Güncel Android APK:** GitHub Releases `v1.0.28` (v130 push'uyla derlenir) (`.github/workflows/build-android-apk.yml` ile derlenir; `server.url` = `https://vitalarc.alidincerozdemir.com`)
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
-- **Eski alan adı `garmin.alidincerozdemir.com` (2026-12-07):** Nuriye vitalarc adresine geçti (web v128, `SM-S926B`); v131 ile 4 Edge Function CORS listesinden ve `index.html` HTTPS yönlendirmesinden kaldırıldı. **Kalan (kullanıcı):** Natro DNS'ten `garmin` CNAME kaydını sil (sahipsiz GitHub CNAME = subdomain takeover riski); isteğe bağlı GitHub → Pages → Verified domains ile `alidincerozdemir.com` doğrula. Nuriye'nin APK v1.0.28'i kurması bekleniyor.
+- **Eski alan adı `garmin.alidincerozdemir.com` (2026-12-07):** Nuriye vitalarc adresine geçti (web v128, `SM-S926B`); v131 ile 4 Edge Function CORS listesinden ve `index.html` HTTPS yönlendirmesinden kaldırıldı. Natro DNS'ten `garmin` CNAME kaydı silindi; `alidincerozdemir.com` GitHub → Settings → Pages → Verified domains ile doğrulandı (Natro TXT `_github-pages-challenge-testworkteams-png`, silinmemeli); depo Pages ayarında **Enforce HTTPS** açıldı (http → 301 https). Kalan: Nuriye'nin APK v1.0.28'i kurması bekleniyor.
 - **Sürüm rozeti doğrulaması:** Yönetim paneli "Uygulama" hücresi Mac tarayıcısıyla doğrulandı (`client_info` geliyor); telefonlardan (`SM-S948B` → Galaxy S26 Ultra) ilk kayıt bekleniyor. Kullanıcı başına yalnızca son açılan cihaz saklanır.
 
 ---
