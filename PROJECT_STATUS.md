@@ -63,7 +63,7 @@
 ### Aktif Edge Functions (`verify_jwt: false`, `import_map: deno.json`)
 | Fonksiyon | Güncel Sürüm | Görev & Optimizasyon Notları |
 | :--- | :---: | :--- |
-| `garmin-coach-engine` | `v43` | 3 kademeli plan yetkilendirmesi (`resolveEffectiveTier`, `UPGRADE_REQUIRED` HTTP 403), `checkAppUpdate` (önbellekli GitHub Release + `app_runtime_config`), çoklu kullanıcı davetiye kayıt (`assigned_tier` dahil), Android Health Connect alımı, admin işlemleri (`adminListOverview` konum kaynağı/zamanı dahil, `adminUpdateAppReleaseConfig`, `plan_tier`/`plan_expires_at` güncelleme), Vault `x-cron-secret`, PGP-şifreli anahtar kasası ve `consume_ai_quota` kota limitleri. |
+| `garmin-coach-engine` | `v44` | `garminSyncProbe` "değişince senkronla" cron eylemi (`usersummary.lastSyncTimestampGMT` tek istek yoklaması, `garmin_last_device_sync_at` / `auto_sync_last_full_at` kapılaması, 30 dk sabah / 3 sa gün içi güvenlik ağı, ortak `notifyNewWorkoutsForUser`), 3 kademeli plan yetkilendirmesi (`resolveEffectiveTier`, `UPGRADE_REQUIRED` HTTP 403), `checkAppUpdate` (önbellekli GitHub Release + `app_runtime_config`), çoklu kullanıcı davetiye kayıt (`assigned_tier` dahil), Android Health Connect alımı, admin işlemleri (`adminListOverview` konum kaynağı/zamanı dahil, `adminUpdateAppReleaseConfig`, `plan_tier`/`plan_expires_at` güncelleme), Vault `x-cron-secret`, PGP-şifreli anahtar kasası ve `consume_ai_quota` kota limitleri. |
 | `ai-insights-engine` | `v15` | `vitalarc.alidincerozdemir.com` CORS desteği, `free` plan `cronDispatch` atlaması ve `plus+` yetkilendirmesi (`403 UPGRADE_REQUIRED`), `focus_mode`/`gender`/`menstrual_cycles` faz bağlamı ve `v2` iptal edilebilir Vault HMAC bildirim tokenları. |
 | `parse-scale-screenshot` | `v11` | `vitalarc.alidincerozdemir.com` CORS desteği, `pro` plan zorunluluğu (`403 UPGRADE_REQUIRED`), Honor/Huawei tartı görseli OCR, `consume_ai_quota` kota sınırı ve dosya başlığı doğrulaması. |
 | `parse-lab-report` | `v13` | `vitalarc.alidincerozdemir.com` CORS desteği, `pro` plan zorunluluğu (`403 UPGRADE_REQUIRED`), E-Nabız PDF/tahlil/ilaç OCR ve birleşik laboratuvar özeti. |
@@ -79,6 +79,7 @@
 | `7` | `ai_insights_daily_dispatch` | `*/15 * * * *` | `ai-insights-engine` → `cronDispatch` (`x-cron-secret` Vault başlığı) |
 | `8` | `garmin_sync_logs_cleanup` | `0 3 * * 0` | Haftalık `sync_logs` (30g) + `ai_rate_limits` (14g) temizliği |
 
+> `garminSyncProbe` eylemi (`garmin-coach-engine v44`) hazırdır ancak henüz bir cron görevine bağlanmamıştır; `2` ve `6` numaralı görevlerin yerine `*/5` yoklama görevine geçiş kullanıcı onayı bekliyor.
 > HTTP görevleri (`1, 2, 4, 5, 6, 7`) `net.http_post(..., timeout_milliseconds := 60000)` ile çalışır (Migrasyon `20261207000005`). `pg_net` varsayılanı 5 sn olduğundan, 8–31 sn süren `garmin_silent_sync` tamamlansa da sahte zaman aşımı yazıyordu.
 
 ### Token & Maliyet Optimizasyon Kuralları
@@ -99,6 +100,10 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`garmin-coach-engine v44` + Migrasyon `20261207000006` (Garmin "Değişince Senkronla" Yoklaması — ön yüz/`sw.js` değişmedi):**
+  - **Ölçüm:** Sessiz senkron (30 dk, ~18 Garmin isteği) + antrenman kontrolü (2 dk) kullanıcı başına günde ~1.300 Garmin isteği yapıyordu; saatin 3 saat eşitlenmediği bir aralıkta 9 tam senkron + 97 antrenman kontrolü aynı veriyi çekti. `device-service` uçları (`last-used`, `deviceregistration/devices`, `device-info/all`) bu hesapta `404` döner; `usersummary-service/usersummary/daily` yanıtındaki `lastSyncTimestampGMT` saatin son yükleme zamanını verir.
+  - **Veritabanı (`20261207000006_garmin_sync_probe_columns.sql`):** `user_integrations.garmin_last_device_sync_at` (her tam senkronda `lastSyncTimestampGMT` ile güncellenir) ve `auto_sync_last_full_at` sütunları.
+  - **Edge Function (`garmin-coach-engine v44`):** `syncFromGarminForUser(..., { probeOnly: true })` tek istek yoklaması; yeni `garminSyncProbe` cron eylemi yalnızca yeni yükleme varsa tam analiz yapar (`trigger: device_sync`), sabah raporu gitmemişse 30 dk (`morning_safety`), gün içinde 3 sa (`safety_net`) güvenlik ağı, yoklama hatasında 30 dk (`probe_failed`); gece yalnızca antrenman listesi; Health Connect kullanıcıları 30 dk (`hc_interval`). Antrenman bildirimi `notifyNewWorkoutsForUser` ortak fonksiyonuna taşındı (`yeniAntrenmanKontrol` davranışı aynı).
 - **Migrasyon `20261207000005` (Cron HTTP Zaman Aşımı 5 sn → 60 sn — yalnızca veritabanı, ön yüz/`sw.js` değişmedi):**
   - **Kök Neden:** Yönetim Paneli `Edge Function çağrılarının %11 zaman aşımı/hata` uyarısı veriyordu (`net._http_response`: 6 saatte 216 çağrıda 23 timeout, 0 sunucu hatası). `pg_net` varsayılan 5000 ms beklerken `garmin_silent_sync` (`dokumaniSessizGuncelle`) 8–31 sn sürüyordu; `sync_logs` `SILENT_UPDATE` kayıtları işlerin yine de tamamlandığını doğruladı (pg_net kesilen isteklerde süreyi yanıltıcı biçimde `DNS time` olarak raporlar).
   - **Düzeltme (`20261207000005_cron_http_timeout.sql`):** `cron.alter_job` ile 6 HTTP görevinin (`1, 2, 4, 5, 6, 7`) yalnızca `command` alanına `timeout_milliseconds := 60000` eklendi; takvim, `x-cron-secret` Vault başlığı, gövde ve `active` durumu korundu. İdempotent (zaten varsa atlar).

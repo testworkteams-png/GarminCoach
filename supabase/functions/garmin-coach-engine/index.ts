@@ -2006,13 +2006,78 @@ async function exchangeGarminBearerToken(
   throw lastError || new Error("Garmin Token exchange failed");
 }
 
+// Garmin "2026-12-07T14:40:12.974" (GMT, bölgesiz) veya epoch ms → ISO; geçersizse null
+function parseGarminGmtIso(raw: any): string | null {
+  if (raw == null || raw === "") return null;
+  if (typeof raw === "number" && Number.isFinite(raw)) return new Date(raw).toISOString();
+  const s = String(raw).trim();
+  const withZone = /[zZ]$|[+-]\d{2}:?\d{2}$/.test(s) ? s : `${s}Z`;
+  const ms = Date.parse(withZone);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+// Son 36 saatte bildirilmemiş antrenmanları bulur ve antrenman sonrası bildirimini gönderir (yalnızca DB + AI)
+async function notifyNewWorkoutsForUser(
+  supabase: any,
+  uid: string,
+  s: any,
+  userGeminiKey: any,
+  userAllowSys: any
+): Promise<number> {
+  const cutoff36h = new Date(Date.now() - 36 * 3600 * 1000).toISOString();
+  const { data: unnotified } = await supabase
+    .from("activities")
+    .select("activity_id,activity_name,activity_type,start_time_local,duration_seconds,distance_meters,calories,avg_hr,max_hr,aerobic_te,anaerobic_te,training_load,hr_zones,session_comparison")
+    .eq("user_id", uid)
+    .is("post_workout_notified_at", null)
+    .gte("start_time_local", cutoff36h)
+    .order("start_time_local", { ascending: false })
+    .limit(3);
+
+  if (!unnotified || unnotified.length === 0) return 0;
+
+  const { data: prevActs } = await supabase
+    .from("activities")
+    .select("activity_id,activity_name,activity_type,avg_hr,start_time_local")
+    .eq("user_id", uid)
+    .order("start_time_local", { ascending: false })
+    .limit(10);
+
+  const actCtx = buildAthletePromptContext(s);
+  let notified = 0;
+  for (const act of unnotified) {
+    const claimIso = new Date().toISOString();
+    const { data: claimed } = await supabase
+      .from("activities")
+      .update({ post_workout_notified_at: claimIso })
+      .eq("user_id", uid)
+      .eq("activity_id", act.activity_id)
+      .is("post_workout_notified_at", null)
+      .select("activity_id");
+    if (!claimed || claimed.length === 0) continue;
+    try {
+      const userCanWorkoutAi = hasPlanTier(resolveEffectiveTier(s, uid), "pro");
+      await analyzeAndNotifyWorkout(supabase, uid, act, prevActs || [], userGeminiKey, true, s?.display_name, userAllowSys, actCtx, userCanWorkoutAi);
+      notified++;
+    } catch (wErr) {
+      await supabase
+        .from("activities")
+        .update({ post_workout_notified_at: null })
+        .eq("user_id", uid)
+        .eq("activity_id", act.activity_id);
+      throw wErr;
+    }
+  }
+  return notified;
+}
+
 async function syncFromGarminForUser(
   supabase: any,
   userId: string,
   todayStr: string,
   settings: any,
   integration: any,
-  opts?: { onlyActivities?: boolean }
+  opts?: { onlyActivities?: boolean; probeOnly?: boolean }
 ) {
   const { garminKey, base } = resolveGarminCredentials(integration);
   if (!garminKey) {
@@ -2029,7 +2094,7 @@ async function syncFromGarminForUser(
     Date.parse(integration.garmin_bearer_expires_at) > Date.now() + 2 * 60 * 1000;
   const lastUpdatedMs = integration?.updated_at ? Date.parse(integration.updated_at) : NaN;
   const inToken500Cooldown =
-    Boolean(opts?.onlyActivities) &&
+    Boolean(opts?.onlyActivities || opts?.probeOnly) &&
     !hasValidDbBearer &&
     String(integration?.last_error || "").includes("Garmin Token HTTP 500") &&
     Number.isFinite(lastUpdatedMs) &&
@@ -2109,6 +2174,18 @@ async function syncFromGarminForUser(
       return { status: 0, data: null };
     }
   };
+
+  // Hafif yoklama: yalnızca günlük özetten saatin Garmin'e son yükleme zamanını okur (tek istek)
+  if (opts?.probeOnly) {
+    const st = await safeGetSt(`/usersummary-service/usersummary/daily?calendarDate=${todayStr}`);
+    return {
+      synced: false,
+      probe: true,
+      base_url: base,
+      probe_status: st.status,
+      last_device_sync_at: parseGarminGmtIso(st.data?.lastSyncTimestampGMT),
+    };
+  }
 
   try {
     const onlyActs = Boolean(opts?.onlyActivities);
@@ -2841,9 +2918,16 @@ async function syncFromGarminForUser(
       return { synced: false, base_url: base, reason: "Garmin endpointlerinden yanıt alınamadı." };
     }
 
+    const deviceSyncIso = !onlyActs ? parseGarminGmtIso(summary?.lastSyncTimestampGMT) : null;
     await supabase
       .from("user_integrations")
-      .update({ connection_status: "CONNECTED", last_error: null, last_tested_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+      .update({
+        connection_status: "CONNECTED",
+        last_error: null,
+        last_tested_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        ...(deviceSyncIso ? { garmin_last_device_sync_at: deviceSyncIso } : {}),
+      })
       .eq("user_id", userId);
 
     return {
@@ -3070,7 +3154,7 @@ async function runDailyAnalysisForUser(
   settings: any,
   integration: any,
   ist: IstanbulTime,
-  opts: { isSilent: boolean; force: boolean; isCron: boolean }
+  opts: { isSilent: boolean; force: boolean; isCron: boolean; trigger?: string }
 ) {
   if (!opts.force && (ist.hour < 7 || (ist.hour === 7 && ist.minute < 30))) {
     await supabase.from("sync_logs").insert({
@@ -3310,6 +3394,7 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
       hasTr: garminSync.device_debug?.has_training_readiness ?? false,
       hasTs: garminSync.device_debug?.has_training_status ?? false,
       city: loc.active_city,
+      ...(opts.trigger ? { trigger: opts.trigger } : {}),
     },
   });
 
@@ -4094,6 +4179,7 @@ Deno.serve(async (req: Request) => {
       "yeniAntrenmanKontrol",
       "haftalikStratejiBulteni",
       "aylikCeoRaporu",
+      "garminSyncProbe",
     ]);
 
     let hcTokenUser: { id: string } | null = null;
@@ -4121,6 +4207,20 @@ Deno.serve(async (req: Request) => {
         const intMap = new Map<string, any>();
         for (const item of allInts || []) intMap.set(item.user_id, item);
 
+        // garminSyncProbe: kullanıcı başına son cihaz yükleme / son otomatik tam analiz zamanları
+        const syncStateMap = new Map<string, { device: number; full: number }>();
+        const probeStats = { probed: 0, full_runs: 0, skipped_no_change: 0, workouts_notified: 0 };
+        if (action === "garminSyncProbe") {
+          const { data: syncRows } = await supabase
+            .from("user_integrations")
+            .select("user_id,garmin_last_device_sync_at,auto_sync_last_full_at");
+          for (const row of syncRows || []) {
+            const dev = row?.garmin_last_device_sync_at ? Date.parse(row.garmin_last_device_sync_at) : NaN;
+            const full = row?.auto_sync_last_full_at ? Date.parse(row.auto_sync_last_full_at) : NaN;
+            syncStateMap.set(row.user_id, { device: Number.isFinite(dev) ? dev : 0, full: Number.isFinite(full) ? full : 0 });
+          }
+        }
+
         let processed = 0;
         let okCount = 0;
         let errorCount = 0;
@@ -4130,7 +4230,7 @@ Deno.serve(async (req: Request) => {
           const integ = intMap.get(uid) || null;
           const { garminKey: userGarminKey, geminiKey: userGeminiKey, allowSystemGemini: userAllowSys, provider: userProvider } = resolveGarminCredentials(integ);
           const isHcConnected = userProvider === "health_connect" && integ?.connection_status === "CONNECTED";
-          if (!userGarminKey && !isHcConnected && (action === "gunlukGarminAnalizi" || action === "dokumaniSessizGuncelle" || action === "yeniAntrenmanKontrol")) {
+          if (!userGarminKey && !isHcConnected && (action === "gunlukGarminAnalizi" || action === "dokumaniSessizGuncelle" || action === "yeniAntrenmanKontrol" || action === "garminSyncProbe")) {
             continue;
           }
           processed++;
@@ -4146,49 +4246,70 @@ Deno.serve(async (req: Request) => {
               if (userProvider === "garmin" && userGarminKey) {
                 await syncFromGarminForUser(supabase, uid, ist.dateStr, s, integ, { onlyActivities: true });
               }
-            const cutoff36h = new Date(Date.now() - 36 * 3600 * 1000).toISOString();
-            const { data: unnotified } = await supabase
-              .from("activities")
-              .select("activity_id,activity_name,activity_type,start_time_local,duration_seconds,distance_meters,calories,avg_hr,max_hr,aerobic_te,anaerobic_te,training_load,hr_zones,session_comparison")
-              .eq("user_id", uid)
-              .is("post_workout_notified_at", null)
-              .gte("start_time_local", cutoff36h)
-              .order("start_time_local", { ascending: false })
-              .limit(3);
+              await notifyNewWorkoutsForUser(supabase, uid, s, userGeminiKey, userAllowSys);
+              okCount++;
+            } else if (action === "garminSyncProbe") {
+              // "Değişince senkronla": tek istekle saatin son yükleme zamanını yokla, yalnızca yeni veri varsa tam senkron yap.
+              const nowMs = Date.now();
+              const st = syncStateMap.get(uid) || { device: 0, full: 0 };
+              const inNight = ist.hour < 7 || (ist.hour === 7 && ist.minute < 30);
+              const morningPending = s?.last_daily_report_date !== ist.dateStr && ist.hour < 14;
+              const isGarmin = userProvider === "garmin" && Boolean(userGarminKey);
+              const sinceFullMin = st.full ? (nowMs - st.full) / 60000 : Infinity;
+              let runFull = false;
+              let runActs = false;
+              let trigger = "";
+              let probeDevIso: string | null = null;
 
-            if (unnotified && unnotified.length > 0) {
-              const { data: prevActs } = await supabase
-                .from("activities")
-                .select("activity_id,activity_name,activity_type,avg_hr,start_time_local")
-                .eq("user_id", uid)
-                .order("start_time_local", { ascending: false })
-                .limit(10);
-
-              const actCtx = buildAthletePromptContext(s);
-              for (const act of unnotified) {
-                const claimIso = new Date().toISOString();
-                const { data: claimed } = await supabase
-                  .from("activities")
-                  .update({ post_workout_notified_at: claimIso })
-                  .eq("user_id", uid)
-                  .eq("activity_id", act.activity_id)
-                  .is("post_workout_notified_at", null)
-                  .select("activity_id");
-                if (!claimed || claimed.length === 0) continue;
-                try {
-                  const userCanWorkoutAi = hasPlanTier(resolveEffectiveTier(s, uid), "pro");
-                  await analyzeAndNotifyWorkout(supabase, uid, act, prevActs || [], userGeminiKey, true, s?.display_name, userAllowSys, actCtx, userCanWorkoutAi);
-                } catch (wErr) {
-                  await supabase
-                    .from("activities")
-                    .update({ post_workout_notified_at: null })
-                    .eq("user_id", uid)
-                    .eq("activity_id", act.activity_id);
-                  throw wErr;
+              if (isGarmin) {
+                const probe: any = await syncFromGarminForUser(supabase, uid, ist.dateStr, s, integ, { probeOnly: true });
+                probeStats.probed++;
+                const probeOk = probe?.probe_status === 200;
+                probeDevIso = probe?.last_device_sync_at || null;
+                const devMs = probeDevIso ? Date.parse(probeDevIso) : NaN;
+                const hasNewUpload = Number.isFinite(devMs) && devMs > st.device;
+                if (inNight) {
+                  runActs = hasNewUpload; // Gece: yalnızca antrenman listesi, analiz yok
+                } else if (hasNewUpload) {
+                  runFull = true;
+                  trigger = "device_sync";
+                } else if (!probeOk && sinceFullMin >= 30) {
+                  runFull = true;
+                  trigger = "probe_failed";
+                } else if (sinceFullMin >= (morningPending ? 30 : 180)) {
+                  runFull = true;
+                  trigger = morningPending ? "morning_safety" : "safety_net";
                 }
+              } else if (isHcConnected && !inNight && sinceFullMin >= 30) {
+                runFull = true; // Health Connect verisi uygulamadan itilir; analiz eski 30 dk ritminde kalır
+                trigger = "hc_interval";
               }
-            }
-            okCount++;
+
+              if (runFull || runActs) {
+                await supabase
+                  .from("user_integrations")
+                  .update({
+                    ...(probeDevIso ? { garmin_last_device_sync_at: probeDevIso } : {}),
+                    ...(runFull ? { auto_sync_last_full_at: new Date().toISOString() } : {}),
+                  })
+                  .eq("user_id", uid);
+              }
+              if (runFull) {
+                await runDailyAnalysisForUser(supabase, uid, s, integ, ist, {
+                  isSilent: true,
+                  force: cronForce,
+                  isCron: true,
+                  trigger,
+                });
+                probeStats.full_runs++;
+              } else if (runActs) {
+                await syncFromGarminForUser(supabase, uid, ist.dateStr, s, integ, { onlyActivities: true });
+              } else {
+                probeStats.skipped_no_change++;
+              }
+              // Uygulama içi manuel senkronla gelen antrenmanlar da yakalansın diye her yoklamada (yalnızca DB sorgusu)
+              probeStats.workouts_notified += await notifyNewWorkoutsForUser(supabase, uid, s, userGeminiKey, userAllowSys);
+              okCount++;
           } else if (action === "haftalikStratejiBulteni") {
             if (!hasPlanTier(resolveEffectiveTier(s, uid), "pro")) continue;
             await generateWeeklyStrategyForUser(supabase, uid, s, integ, ist, true);
@@ -4204,7 +4325,15 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      return reply({ ok: true, cron_batch: true, action, processed, ok_count: okCount, error_count: errorCount });
+      return reply({
+        ok: true,
+        cron_batch: true,
+        action,
+        processed,
+        ok_count: okCount,
+        error_count: errorCount,
+        ...(action === "garminSyncProbe" ? { probe: probeStats } : {}),
+      });
       }
     }
 
