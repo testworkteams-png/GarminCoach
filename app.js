@@ -7188,7 +7188,29 @@ function formatSyncLogTime(isoStr) {
   }
 }
 
-function renderSettings() {
+function populateSettingsWatchSuggestions(brand) {
+  const dl = document.getElementById("watch-model-suggestions");
+  if (!dl || !window.GarminProfile?.DEVICE_CATALOG) return;
+  const b = String(brand || "garmin").toLowerCase();
+  const list = window.GarminProfile.DEVICE_CATALOG[b] || window.GarminProfile.DEVICE_CATALOG.garmin || [];
+  const nextHtml = list
+    .filter((m) => m?.id && m.id !== "Garmin Saat")
+    .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)} · ${escapeHtml(m.note || "")}</option>`)
+    .join("");
+  if (dl.dataset.brand !== b) {
+    dl.dataset.brand = b;
+    dl.innerHTML = nextHtml;
+  }
+}
+
+function isSettingsFormInteracting() {
+  if (state._settingsFormDirty) return true;
+  const form = document.getElementById("settings-form");
+  const active = document.activeElement;
+  return Boolean(form && active && form.contains(active));
+}
+
+function renderSettings(force = false) {
   const s = state.settings;
   const integ = state.integration;
   const activeUser = s?.display_name || state.auth.username || "Sporcu";
@@ -7229,26 +7251,10 @@ function renderSettings() {
   if (heroGarminTxtEl) heroGarminTxtEl.textContent = connLabel;
 
   if (s) {
-    document.getElementById("inp-city").value = s.manual_city_override || "";
-    const brandEl = document.getElementById("inp-device-brand");
-    if (brandEl) brandEl.value = s.device_brand || "garmin";
-    const watchEl = document.getElementById("inp-watch-model");
-    if (watchEl && document.activeElement !== watchEl) {
-      watchEl.value = s.device_model || s.weather_cache?.garmin_device?.name || "";
-    }
-    const genderEl = document.getElementById("inp-gender");
-    if (genderEl) genderEl.value = s.gender || "unspecified";
-    const focusEl = document.getElementById("inp-focus-mode");
-    if (focusEl) focusEl.value = s.focus_mode || "sport";
-    const heightEl = document.getElementById("inp-height");
-    if (heightEl && document.activeElement !== heightEl) heightEl.value = s.height_cm ?? "";
-    const weightEl = document.getElementById("inp-weight");
-    if (weightEl && document.activeElement !== weightEl) weightEl.value = s.weight_kg ?? "";
-    const showGEl = document.getElementById("toggle-show-gender-badge");
-    if (showGEl) showGEl.checked = s.show_gender_badge !== false;
-    const adapEl = document.getElementById("toggle-adaptive-baselines");
-    if (adapEl) adapEl.checked = Boolean(s.adaptive_baselines);
-
+    const canOverwriteForm = force || !isSettingsFormInteracting();
+    populateSettingsWatchSuggestions(
+      canOverwriteForm ? s.device_brand || "garmin" : document.getElementById("inp-device-brand")?.value || s.device_brand || "garmin"
+    );
     const birthVal = s.birth_year ?? 1990;
     const rhrBase = s.base_rhr ?? 46;
     const rhrWarn = s.rhr_warn_threshold ?? 51;
@@ -7259,15 +7265,37 @@ function renderSettings() {
     const tempWarn = s.skin_temp_deviation_threshold ?? 0.4;
     const spo2Warn = s.spo2_warn_threshold ?? 91;
 
-    document.getElementById("inp-birth").value = birthVal;
-    document.getElementById("inp-rhr-base").value = rhrBase;
-    document.getElementById("inp-rhr-warn").value = rhrWarn;
-    document.getElementById("inp-hrv-min").value = hrvMin;
-    document.getElementById("inp-hrv-warn").value = hrvWarn;
-    document.getElementById("inp-resp-warn").value = respWarn;
-    document.getElementById("inp-stress-warn").value = stressWarn;
-    document.getElementById("inp-temp-warn").value = tempWarn;
-    document.getElementById("inp-spo2-warn").value = spo2Warn;
+    if (canOverwriteForm) {
+      document.getElementById("inp-city").value = s.manual_city_override || "";
+      const brandEl = document.getElementById("inp-device-brand");
+      if (brandEl) brandEl.value = s.device_brand || "garmin";
+      const watchEl = document.getElementById("inp-watch-model");
+      if (watchEl) {
+        watchEl.value = s.device_model || s.weather_cache?.garmin_device?.name || "";
+      }
+      const genderEl = document.getElementById("inp-gender");
+      if (genderEl) genderEl.value = s.gender || "unspecified";
+      const focusEl = document.getElementById("inp-focus-mode");
+      if (focusEl) focusEl.value = s.focus_mode || "sport";
+      const heightEl = document.getElementById("inp-height");
+      if (heightEl) heightEl.value = s.height_cm != null ? String(Number(s.height_cm)) : "";
+      const weightEl = document.getElementById("inp-weight");
+      if (weightEl) weightEl.value = s.weight_kg != null ? String(Number(s.weight_kg)) : "";
+      const showGEl = document.getElementById("toggle-show-gender-badge");
+      if (showGEl) showGEl.checked = s.show_gender_badge !== false;
+      const adapEl = document.getElementById("toggle-adaptive-baselines");
+      if (adapEl) adapEl.checked = Boolean(s.adaptive_baselines);
+
+      document.getElementById("inp-birth").value = birthVal;
+      document.getElementById("inp-rhr-base").value = rhrBase;
+      document.getElementById("inp-rhr-warn").value = rhrWarn;
+      document.getElementById("inp-hrv-min").value = hrvMin;
+      document.getElementById("inp-hrv-warn").value = hrvWarn;
+      document.getElementById("inp-resp-warn").value = respWarn;
+      document.getElementById("inp-stress-warn").value = stressWarn;
+      document.getElementById("inp-temp-warn").value = tempWarn;
+      document.getElementById("inp-spo2-warn").value = spo2Warn;
+    }
 
     const threshSumEl = document.getElementById("st-thresholds-summary");
     if (threshSumEl) {
@@ -7400,14 +7428,19 @@ window.updateSettingsDirtyState = function () {
   const savedWatch = (s.device_model || s.weather_cache?.garmin_device?.name || "").trim();
   const curBrand = document.getElementById("inp-device-brand")?.value || "garmin";
   const savedBrand = s.device_brand || "garmin";
+  populateSettingsWatchSuggestions(curBrand);
   const curGender = document.getElementById("inp-gender")?.value || "unspecified";
   const savedGender = s.gender || "unspecified";
   const curFocus = document.getElementById("inp-focus-mode")?.value || "sport";
   const savedFocus = s.focus_mode || "sport";
   const curHeight = (document.getElementById("inp-height")?.value || "").trim();
-  const savedHeight = s.height_cm != null ? String(s.height_cm) : "";
   const curWeight = (document.getElementById("inp-weight")?.value || "").trim();
-  const savedWeight = s.weight_kg != null ? String(s.weight_kg) : "";
+  const sameOptNum = (rawCur, savedVal) => {
+    const clean = String(rawCur || "").trim().replace(",", ".");
+    if (!clean && (savedVal == null || savedVal === "")) return true;
+    if (!clean || savedVal == null || savedVal === "") return false;
+    return Number(clean) === Number(savedVal);
+  };
   const curShowG = document.getElementById("toggle-show-gender-badge")?.checked;
   const savedShowG = s.show_gender_badge !== false;
   const curAdap = document.getElementById("toggle-adaptive-baselines")?.checked;
@@ -7436,11 +7469,12 @@ window.updateSettingsDirtyState = function () {
     curBrand !== savedBrand ||
     curGender !== savedGender ||
     curFocus !== savedFocus ||
-    curHeight !== savedHeight ||
-    curWeight !== savedWeight ||
+    !sameOptNum(curHeight, s.height_cm) ||
+    !sameOptNum(curWeight, s.weight_kg) ||
     (curShowG != null && curShowG !== savedShowG) ||
     (curAdap != null && curAdap !== savedAdap) ||
     hasNumChange;
+  state._settingsFormDirty = isDirty;
   dirtyEl.classList.toggle("hidden", !isDirty);
 };
 
@@ -7769,7 +7803,7 @@ window.saveSettings = async function (ev) {
   };
   const checks = [
     ["birth_year", numField("inp-birth", "Doğum yılı", 1920, 2020, true)],
-    ["height_cm", numField("inp-height", "Boy (cm)", 120, 230, true)],
+    ["height_cm", numField("inp-height", "Boy (cm)", 120, 230, false)],
     ["weight_kg", numField("inp-weight", "Kilo (kg)", 30, 250, false)],
     ["base_rhr", numField("inp-rhr-base", "Normal RHR", 30, 120, true)],
     ["rhr_warn_threshold", numField("inp-rhr-warn", "RHR uyarı eşiği", 35, 150, true)],
@@ -7802,37 +7836,41 @@ window.saveSettings = async function (ev) {
   for (const [k, r] of checks) {
     if (r.val !== null) payload[k] = r.val;
   }
+  const saveBtn = document.getElementById("btn-save-settings");
+  const prevBtnText = saveBtn?.textContent || "Değişiklikleri kaydet";
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Kaydediliyor...";
+  }
   try {
-    showToast("Ayarlar ve konum güncelleniyor...");
+    showToast("Ayarlar ve profil güncelleniyor...");
     const res = await apiCall(payload);
     const json = await res.json();
     if (!res.ok || json.ok === false) throw new Error(json.error || "Kayıt hatası");
 
     const curWatch = state.settings?.weather_cache?.garmin_device?.name || "";
-    if (state.auth.userId && watchModel !== curWatch) {
+    if (state.auth.userId && !watchModel && curWatch) {
       const { data: freshRow } = await sb
         .from("athlete_settings")
         .select("weather_cache")
         .eq("user_id", state.auth.userId)
         .maybeSingle();
       const nextCache = { ...(freshRow?.weather_cache || state.settings?.weather_cache || {}) };
-      if (watchModel) {
-        nextCache.garmin_device = {
-          ...(nextCache.garmin_device || {}),
-          name: watchModel,
-          source: "user_settings",
-          updated_at: new Date().toISOString(),
-        };
-      } else {
-        delete nextCache.garmin_device;
-      }
+      delete nextCache.garmin_device;
       await sb.from("athlete_settings").update({ weather_cache: nextCache }).eq("user_id", state.auth.userId);
     }
 
+    state._settingsFormDirty = false;
     await loadAllData();
+    renderSettings(true);
     showToast(`Ayarlar kaydedildi · Konum: ${json.loc?.active_city || payload.manual_city_override || "Güncellendi"}`);
   } catch (err) {
     showToast(`Ayar hatası: ${err.message}`);
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = prevBtnText;
+    }
   }
 };
 

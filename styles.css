@@ -14249,7 +14249,13 @@ html[data-theme="weather_sunny"] #auth-gate-overlay .auth-error-box {
   padding: 9px 12px;
   font-size: 14px;
   color: var(--text);
+  touch-action: manipulation;
   transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+}
+#tab-settings input,
+#tab-settings select,
+#tab-settings button {
+  touch-action: manipulation;
 }
 
 #tab-settings .field input::placeholder {

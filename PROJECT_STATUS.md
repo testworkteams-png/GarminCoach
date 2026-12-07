@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v107` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v108` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -30,7 +30,7 @@
 | `profile-device.js` | Çoklu cihaz yetenek kataloğu (Garmin / Samsung / Fitbit Faz 2), odak profil sıralaması (`sport`/`health`/`daily`) ve cinsiyet rozeti yardımcıları |
 | `menstrual-cycle.js` | Kadın sağlığı döngü takibi (`menstrual_cycles`), faz hesaplama, ana ekran döngü kartı, Sağlık sekmesi `Döngü` paneli ve luteal faz düzeltme bağlamı |
 | `admin-panel.js` | Uygulama içi Yönetici Paneli (`#tab-admin`), davet kodu/linki üretme (`invite_codes`), kullanıcı yönetimi ve uzaktan Garmin API anahtarı tanımlama/test |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v107"`, `vendor/` ve yeni modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v108"`, `vendor/` ve yeni modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `vendor/` & `vercel.json` | Yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css` (SHA-384 SRI) + `Content-Security-Policy` & güvenlik HTTP başlıkları |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
@@ -93,6 +93,9 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v108` (Ayarlar Sporcu Profili Düzenleme & Kaydetme Kilitlenmesi Düzeltmesi + Venu 4 Desteği — `index.html`, `app.js`, `profile-device.js`, `styles.css`, `sw.js`):**
+  - `#settings-form` üzerine `novalidate`, `onchange="updateSettingsDirtyState()"` ve ondalık alanlar (`#inp-height`, `#inp-weight`, `#inp-resp-warn`, `#inp-temp-warn`) için `step="any"` eklenerek gizli `<details>` eşik alanlarının veya `.0`/`.00` veritabanı değerlerinin mobilde kaydetmeyi sessizce engellemesi giderildi.
+  - `renderSettings(force)` arka plan yenilemelerinde kullanıcının aktif veya kirli form düzenlemelerini ezmez; `#watch-model-suggestions` `<datalist>` ile marka seçimine göre model önerileri ve `Venu 4 / 4S` yetenek profili eklendi; `#tab-settings` form elemanlarına `touch-action: manipulation` tanımlandı.
 - **`v107` (Çoklu Kullanıcı Davetiye Kaydı, Odak/Cihaz Uyarlama, Kadın Sağlığı/Döngü Radarı & Uygulama İçi Yönetim Paneli — Migrasyon `20261207000001`, `garmin-coach-engine v38`, `ai-insights-engine v13`, `profile-device.js`, `menstrual-cycle.js`, `admin-panel.js`, `index.html`, `app.js`, `lab-reports.js`, `styles.css`, `sw.js`):**
   - **Veritabanı (`20261207000001_multi_user_onboarding_admin_cycle.sql`):** `athlete_settings` üzerine `role`, `is_active`, `gender`, `show_gender_badge`, `height_cm`, `weight_kg`, `focus_mode`, `device_brand`, `device_model`, `device_capabilities`, `adaptive_baselines`, `onboarding_completed`, `cycle_length_days`, `period_length_days` eklendi; owner `c4953941-0b4f-42b1-b18c-a3c8693aa32f` `role='admin'` yapıldı ve yetki/aktiflik alanları `guard_athlete_settings_admin_cols()` tetikleyicisiyle korundu. `user_integrations` üzerine `provider` + `allow_system_gemini`, ayrıca `invite_codes` ve `menstrual_cycles` tabloları RLS kurallarıyla eklendi.
   - **Backend (`garmin-coach-engine v38`, `ai-insights-engine v13`):** `?invite=` destekli davetiye doğrulama & atomik kayıt, ilk 5 günde otomatik RHR/HRV baz kalibrasyonu, `allow_system_gemini` havuz yetkisi, admin API aksiyonları (davet üretme/iptal, kullanıcı düzenleme, uzaktan Garmin API anahtarı tanımlama + test), Garmin `menshealth` senkronu, Bağışıklık Radarı ve YZ koçluk için luteal faz bağlamı eklendi.
