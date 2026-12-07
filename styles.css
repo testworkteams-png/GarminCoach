@@ -14852,3 +14852,583 @@ html[data-theme="weather_sunny"] .st-logout-btn:hover:not(:disabled) {
     transition: none;
   }
 }
+
+/* ============================================================================
+   MULTI-USER ONBOARDING, FOCUS ORDERING, GENDER BADGE, CYCLE & ADMIN PANEL
+   ============================================================================ */
+
+/* Focus-ordered Dashboard Flex Container (uniform spacing without double margins) */
+#tab-dashboard.tab-panel.active {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+#tab-dashboard > .card + .card,
+#tab-dashboard > .card.mt-18 {
+  margin-top: 0;
+}
+
+/* Subtle Gender Mini Badge */
+.athlete-name-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.gender-mini-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+.gender-mini-badge.is-female {
+  color: #f472b6;
+  border-color: rgba(244, 114, 182, 0.34);
+  background: rgba(244, 114, 182, 0.12);
+}
+.gender-mini-badge.is-male {
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.34);
+  background: rgba(56, 189, 248, 0.12);
+}
+html[data-theme="weather_sunny"] .gender-mini-badge {
+  border-color: rgba(15, 23, 42, 0.12);
+  background: rgba(15, 23, 42, 0.05);
+}
+html[data-theme="weather_sunny"] .gender-mini-badge.is-female {
+  color: #be185d;
+  border-color: rgba(190, 24, 93, 0.25);
+  background: rgba(244, 114, 182, 0.16);
+}
+html[data-theme="weather_sunny"] .gender-mini-badge.is-male {
+  color: #0369a1;
+  border-color: rgba(3, 105, 161, 0.25);
+  background: rgba(56, 189, 248, 0.16);
+}
+
+/* 3-Step Invite Registration Wizard */
+.reg-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.reg-step-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.reg-step-dot span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+}
+.reg-step-dot.active {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(52, 211, 153, 0.12);
+  color: var(--text-primary);
+}
+.reg-step-dot.active span,
+.reg-step-dot.done span {
+  background: var(--emerald);
+  color: #07120e;
+}
+.reg-step-dot.done {
+  color: var(--text-secondary);
+}
+.reg-step-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.reg-invite-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.reg-invite-row input {
+  flex: 1;
+  min-width: 0;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+}
+.reg-check-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.reg-invite-status {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+.reg-invite-status.is-valid { color: #34d399; }
+.reg-invite-status.is-invalid { color: #f87171; }
+.reg-invite-status.is-checking { color: #38bdf8; }
+
+.reg-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.reg-choice-chip {
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s, background 0.16s, color 0.16s;
+}
+.reg-choice-chip.is-selected {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(52, 211, 153, 0.14);
+  color: var(--text-primary);
+}
+
+.reg-focus-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.reg-focus-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
+  padding: 10px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.reg-focus-card strong {
+  font-size: 12.5px;
+  color: var(--text-primary);
+}
+.reg-focus-card span {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-muted);
+}
+.reg-focus-card.is-selected {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.reg-cycle-box,
+.reg-phase2-note,
+.reg-garmin-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+}
+.reg-cycle-box {
+  border-color: rgba(244, 114, 182, 0.3);
+  background: rgba(244, 114, 182, 0.06);
+}
+.reg-field-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.reg-phase2-note {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  border-color: rgba(56, 189, 248, 0.3);
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.auth-field select {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(15, 23, 42, 0.72);
+  color: var(--text-primary);
+  font-size: 13.5px;
+}
+.reg-guide-details {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.reg-guide-details summary {
+  cursor: pointer;
+  color: #38bdf8;
+  font-weight: 600;
+}
+.reg-guide-list {
+  margin: 8px 0 0 18px;
+  padding: 0;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.reg-step-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.reg-step-actions .auth-submit {
+  flex: 1;
+}
+.reg-step-actions-split .btn {
+  flex: 0 0 auto;
+}
+
+.st-inline-toggles {
+  margin-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Dashboard Cycle Card & Health Cycle Panel */
+.cycle-dash-card {
+  border-color: rgba(244, 114, 182, 0.28);
+  background: linear-gradient(145deg, rgba(244, 114, 182, 0.09), rgba(17, 24, 39, 0.72));
+}
+.cycle-dash-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cycle-dash-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cycle-dash-meta {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.cycle-dash-track,
+.cycle-progress-track {
+  margin-top: 10px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+.cycle-dash-fill,
+.cycle-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+.cycle-dash-tip {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.cycle-hero-card,
+.cycle-log-form,
+.cycle-prefs-card,
+.cycle-history-card {
+  background: var(--card-bg, rgba(17, 24, 39, 0.68));
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.09));
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+.cycle-hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.cycle-hero-eyebrow {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #f472b6;
+  font-weight: 700;
+}
+.cycle-hero-phase {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+.cycle-hero-day {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.cycle-hero-sub {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.cycle-hero-tip {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.cycle-form-title {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.cycle-symptom-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.cycle-sym-chip {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+.cycle-sym-chip.is-active {
+  border-color: rgba(244, 114, 182, 0.55);
+  background: rgba(244, 114, 182, 0.18);
+  color: var(--text-primary);
+}
+.cycle-form-actions {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+.cycle-history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.cycle-history-row:first-of-type {
+  border-top: none;
+}
+.cycle-history-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+}
+.cycle-history-meta {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* Admin Panel & Modal */
+.admin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.admin-kpi-box {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.09));
+  background: var(--card-bg, rgba(17, 24, 39, 0.65));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.admin-kpi-box span {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.admin-kpi-box strong {
+  font-size: 20px;
+  font-weight: 700;
+}
+.admin-section {
+  margin-bottom: 16px;
+}
+.admin-last-invite {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  background: rgba(52, 211, 153, 0.09);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.admin-invite-url {
+  font-size: 11.5px;
+  word-break: break-all;
+  color: var(--text-secondary);
+}
+.admin-invites-list,
+.admin-users-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.admin-invite-row,
+.admin-user-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.025);
+}
+.admin-invite-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.admin-invite-row.is-used {
+  opacity: 0.62;
+}
+.admin-invite-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-left: 8px;
+}
+.admin-invite-sub {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.admin-invite-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.admin-user-card.is-inactive {
+  opacity: 0.65;
+}
+.admin-user-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.admin-user-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.admin-user-email {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.admin-user-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.admin-chip {
+  font-size: 11.5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+}
+.admin-user-foot {
+  margin-top: 10px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.admin-user-err {
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: #fca5a5;
+}
+
+.adm-modal-backdrop:not(.hidden) {
+  display: grid;
+}
+.adm-modal-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.1);
+  margin: 16px 0 12px;
+}
+
+/* Light Theme (weather_sunny) Overrides */
+html[data-theme="weather_sunny"] .auth-field select,
+html[data-theme="weather_sunny"] .reg-choice-chip,
+html[data-theme="weather_sunny"] .reg-focus-card,
+html[data-theme="weather_sunny"] .reg-step-dot,
+html[data-theme="weather_sunny"] .admin-user-card,
+html[data-theme="weather_sunny"] .admin-invite-row,
+html[data-theme="weather_sunny"] .admin-kpi-box,
+html[data-theme="weather_sunny"] .cycle-hero-card,
+html[data-theme="weather_sunny"] .cycle-log-form,
+html[data-theme="weather_sunny"] .cycle-prefs-card,
+html[data-theme="weather_sunny"] .cycle-history-card {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+}
+html[data-theme="weather_sunny"] .cycle-dash-card {
+  background: linear-gradient(145deg, rgba(244, 114, 182, 0.14), rgba(255, 255, 255, 0.92));
+  border-color: rgba(190, 24, 93, 0.25);
+}
+html[data-theme="weather_sunny"] .reg-focus-card span,
+html[data-theme="weather_sunny"] .reg-guide-list,
+html[data-theme="weather_sunny"] .admin-kpi-box span,
+html[data-theme="weather_sunny"] .admin-user-foot {
+  color: #475569;
+}
+html[data-theme="weather_sunny"] .admin-chip,
+html[data-theme="weather_sunny"] .cycle-sym-chip {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #334155;
+}
+html[data-theme="weather_sunny"] .adm-modal-card {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+@media (max-width: 720px) {
+  .reg-focus-grid,
+  .reg-choice-grid {
+    grid-template-columns: 1fr;
+  }
+  .admin-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

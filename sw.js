@@ -1,4 +1,4 @@
-const CACHE_NAME = "garmincoach-shell-v106";
+const CACHE_NAME = "garmincoach-shell-v107";
 const CDN_CACHE_NAME = "garmincoach-cdn-v1";
 const SHARE_CACHE_NAME = "garmincoach-share-temp-v1";
 const SHARE_IMAGE_KEY = "./__shared-scale-image";
@@ -26,6 +26,9 @@ const SHELL_ASSETS = [
   "./vendor/leaflet.min.js",
   "./vendor/leaflet.min.css",
   "./theme-engine.js",
+  "./profile-device.js",
+  "./menstrual-cycle.js",
+  "./admin-panel.js",
   "./ai-insights.js",
   "./body-scale.js",
   "./health-meds.js",

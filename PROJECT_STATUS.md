@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v106` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v107` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,10 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v106"`, `vendor/` dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `profile-device.js` | Çoklu cihaz yetenek kataloğu (Garmin / Samsung / Fitbit Faz 2), odak profil sıralaması (`sport`/`health`/`daily`) ve cinsiyet rozeti yardımcıları |
+| `menstrual-cycle.js` | Kadın sağlığı döngü takibi (`menstrual_cycles`), faz hesaplama, ana ekran döngü kartı, Sağlık sekmesi `Döngü` paneli ve luteal faz düzeltme bağlamı |
+| `admin-panel.js` | Uygulama içi Yönetici Paneli (`#tab-admin`), davet kodu/linki üretme (`invite_codes`), kullanıcı yönetimi ve uzaktan Garmin API anahtarı tanımlama/test |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v107"`, `vendor/` ve yeni modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `vendor/` & `vercel.json` | Yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css` (SHA-384 SRI) + `Content-Security-Policy` & güvenlik HTTP başlıkları |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
@@ -39,25 +42,25 @@
    - **Kıl Çizgili Biyometri Matrisi (`#home-bars-card`):** İç içe kartlar kaldırılarak `1px` kıl çizgileriyle ayrılmış **2×2 saf tipografik biyometri matrisi (`#home-vitals-strip`: Uyku, HRV, Body Battery, Adım)** kuruludur. Açıldığında 12'li detay barları (`#home-live-grid`) listelenir.
    - **Sessiz Alt Bölümler (`#immunity-radar-card`, `#evening-weather-card`, `#lab-carousel-section`):** Kutusuz yatay çizgili akordeonlar olarak sıralanır; bağışıklık riski `≥ %25` olduğunda (`is-elevated`) otomatik üste çıkar, kapalı `Detaylı grafikler` altında `.lab-quick-jump` kısayol çipleri ve açıldığında 13 slaytlı karusel sunulur.
 2. **`#tab-body` (`⚖️ Vücut`)**: Güncel kilo/VKİ göstergesi, temel kilo metrikleri, vücut yapısı pasta grafiği, metrik tıklandığında geçmiş trend grafiği ve bildirimlere kaydedilen read-once YZ vücut yorumu.
-3. **`#tab-health` (`🩺 Sağlık`)**: İlaç/Takviye düzenleme ve kan tahlili sonuç arşivi.
+3. **`#tab-health` (`🩺 Sağlık`)**: Kan tahlili, İlaç/Takviye ve kadın profiller için `Döngü` (`#health-panel-cycle`) alt sekmeleri.
 4. **`#tab-workouts` (`Antrenman & Kas`)**: `Geçmiş · Kas & Plan · Rekorlar` 3'lü alt sekmeli Titanyum Kronometre kokpiti; haftalık süre/yük/150 dk aktif bölge barı, 7G ritim şeridi, branşa özel seans listesi/detayı (kürek split, kuvvet tonaj & anatomik harita, açık hava GPS harita + kardiyak sürüklenme), 7G/28G yük dengesi, 48s kas soğuma ve branş/kuvvet PR vitrini.
 5. **`#tab-weekly` (`📊 Raporlar`)**: `Günlük · Haftalık · Aylık · Yıllık` alt sekmeli strateji/CEO rapor kokpiti (Sabah Hazırlık skoru, Body Battery halkası, CEO brifingleri).
-6. **`#tab-archive` (`🗂️ 30G Doküman & Arşiv`)** & **`#tab-settings` (`Ayarlar`)**: Çerçevesiz kimlik/cihaz durumu şeridi (`#settings-identity-band`), 4'lü segmentli alt sekme çubuğu (`Genel · Bağlantılar · Bildirimler · Hesap`), tek katmanlı kıl çizgili ayar grupları, açılır fizyolojik eşikler & 17 sahneli atmosfer önizlemesi, Garmin/Honor Scale 2 bağlantıları ve açılır sistem/senkron günlüğü (`#st-system-acc`).
+6. **`#tab-archive` (`🗂️ 30G Doküman & Arşiv`)**, **`#tab-settings` (`Ayarlar`)** & **`#tab-admin` (`Yönetim Paneli` — yalnızca `role = 'admin'`)**: Çerçevesiz kimlik/cihaz durumu şeridi (`#settings-identity-band`), 4'lü segmentli alt sekme çubuğu (`Genel · Bağlantılar · Bildirimler · Hesap`), cihaz marka/model, odak modu, cinsiyet & uyarlanabilir baz ayarları; admin rolünde davet kodu/link oluşturma ve kullanıcı uzaktan Garmin bağlantı yönetimi.
 
 ---
 
 ## 3. Supabase Veritabanı, Edge Functions & Zamanlayıcılar
 
 ### Kullanılan Başlıca Tablolar
-- **Profil & Entegrasyon:** `athlete_settings`, `user_integrations` (`garmin_api_key_enc` / `gemini_api_key_enc` PGP AES-256 şifreli), `user_push_tokens`, `user_settings`
+- **Profil & Entegrasyon:** `athlete_settings`, `user_integrations` (`provider`, `allow_system_gemini`, `garmin_api_key_enc` / `gemini_api_key_enc` PGP AES-256 şifreli), `invite_codes`, `user_push_tokens`, `user_settings`
 - **Garmin Biyometri & Raporlar:** `daily_biometrics`, `activities`, `weekly_strategies`, `monthly_reports`, `ai_insights`, `notifications`, `sync_logs`, `ai_rate_limits`
-- **Vücut, İlaç & Tahlil:** `body_composition`, `medications`, `medication_logs`, `hydration_logs`, `lab_reports`, `lab_results`, `lab_ai_overview`
+- **Vücut, İlaç & Tahlil:** `body_composition`, `medications`, `medication_logs`, `hydration_logs`, `lab_reports`, `lab_results`, `lab_ai_overview`, `menstrual_cycles`
 
 ### Aktif Edge Functions (`verify_jwt: false`, `import_map: deno.json`)
 | Fonksiyon | Güncel Sürüm | Görev & Optimizasyon Notları |
 | :--- | :---: | :--- |
-| `garmin-coach-engine` | `v37` | Garmin Connect senkronu (Vault `x-cron-secret` fail-closed cron doğrulaması, PGP-şifreli `get_user_integration_secrets`/`set_user_integration_keys` RPC entegrasyonu, HTTP 401 token yenileme başarısızlığında DB bearer cache sıfırlama, günlük AI kota limitleri `consume_ai_quota` / HTTP `429`, sıkı `ALLOWED_GARMIN_HOSTS` SSRF koruması, 401 refresh kilidi, paralel hava/AQI, 50 dk FCM önbelleği, GMT/yerel uyku uyanma düzeltmesi, atomik `HEALTH_ALERT` kilidi). |
-| `ai-insights-engine` | `v12` | Günlük Active Intelligence kartı (Vault `x-cron-secret` fail-closed doğrulaması, `v2` iptal edilebilir Vault HMAC bildirim tokenları + `revokeNotifActionTokens`, `cronDispatch` bildirim penceresi ön filtrelemesi, zorlamalı özetlerde günlük AI kota kontrolü, `get_user_integration_secrets`, hafif profil sorgusu). |
+| `garmin-coach-engine` | `v38` | Çoklu kullanıcı davetiye kayıt (`authStatus`, `validateInviteCode`, atomik `invite_codes` + `registerUser`), admin işlemleri (`adminListOverview`, `adminCreateInvite`, `adminRevokeInvite`, `adminUpdateUser`, `adminSetUserIntegration`), cihaz yetenek şablonları & 5 günlük otomatik baz kalibrasyonu (`adaptive_baselines`), kadın sağlığı Garmin `menshealth` senkronu + luteal faz `+0.35°C` toleransı, Vault `x-cron-secret` fail-closed cron doğrulaması, PGP-şifreli `get_user_integration_secrets`/`set_user_integration_keys`, günlük AI kota limitleri `consume_ai_quota` / HTTP `429`. |
+| `ai-insights-engine` | `v13` | `allow_system_gemini` ve `is_active` kontrolü, `focus_mode` / `gender` / `menstrual_cycles` faz bağlamı enjeksiyonu, Vault `x-cron-secret`, `v2` iptal edilebilir Vault HMAC bildirim tokenları + `revokeNotifActionTokens`, `cronDispatch` bildirim penceresi ön filtrelemesi. |
 | `parse-scale-screenshot` | `v9` | Honor/Huawei tartı görseli OCR (PGP-şifreli `get_user_integration_secrets`, `scale_analyze` 10/gün ve `scale_parse` 20/gün `consume_ai_quota` kota sınırı, `verifyBase64ImageMagic` dosya başlığı doğrulaması). |
 | `parse-lab-report` | `v11` | E-Nabız/hastane kan tahlili PDF OCR (PGP-şifreli `get_user_integration_secrets`, `lab_summary_force` 10/gün, `med_label_parse` 20/gün ve `lab_parse` 20/gün kota sınırı, `verifyBase64FileMagic` PDF/görsel doğrulaması). |
 
@@ -90,6 +93,10 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v107` (Çoklu Kullanıcı Davetiye Kaydı, Odak/Cihaz Uyarlama, Kadın Sağlığı/Döngü Radarı & Uygulama İçi Yönetim Paneli — Migrasyon `20261207000001`, `garmin-coach-engine v38`, `ai-insights-engine v13`, `profile-device.js`, `menstrual-cycle.js`, `admin-panel.js`, `index.html`, `app.js`, `lab-reports.js`, `styles.css`, `sw.js`):**
+  - **Veritabanı (`20261207000001_multi_user_onboarding_admin_cycle.sql`):** `athlete_settings` üzerine `role`, `is_active`, `gender`, `show_gender_badge`, `height_cm`, `weight_kg`, `focus_mode`, `device_brand`, `device_model`, `device_capabilities`, `adaptive_baselines`, `onboarding_completed`, `cycle_length_days`, `period_length_days` eklendi; owner `c4953941-0b4f-42b1-b18c-a3c8693aa32f` `role='admin'` yapıldı ve yetki/aktiflik alanları `guard_athlete_settings_admin_cols()` tetikleyicisiyle korundu. `user_integrations` üzerine `provider` + `allow_system_gemini`, ayrıca `invite_codes` ve `menstrual_cycles` tabloları RLS kurallarıyla eklendi.
+  - **Backend (`garmin-coach-engine v38`, `ai-insights-engine v13`):** `?invite=` destekli davetiye doğrulama & atomik kayıt, ilk 5 günde otomatik RHR/HRV baz kalibrasyonu, `allow_system_gemini` havuz yetkisi, admin API aksiyonları (davet üretme/iptal, kullanıcı düzenleme, uzaktan Garmin API anahtarı tanımlama + test), Garmin `menshealth` senkronu, Bağışıklık Radarı ve YZ koçluk için luteal faz bağlamı eklendi.
+  - **Ön Yüz & Mobil APK (`sw.js` `v107`):** 3 adımlı davetiye kayıt sihirbazı, saat marka/model kataloğu + Faz 2 Samsung/Fitbit hazırlığı (`profile-device.js`), odak moduna (`sport`/`health`/`daily`) göre dinamik Ana Ekran kart sıralaması ve cihaza göre metrik/slayt filtreleme, küçük cinsiyet işareti (`♀`/`♂`), luteal faz `+0.35°C` ısı / `+2 bpm` RHR Bağışıklık Radarı toleransı, `#cycle-dashboard-card` + Sağlık sekmesi `Döngü` alt sekmesi (`menstrual-cycle.js`) ve `#tab-admin` Yönetim Paneli (`admin-panel.js`) yayınlandı.
 - **`v106` (Ertelenmiş İlaç Bildirimi Alındı İşaretlendiğinde Tekrar Bildirim Gelmesi Hatasının Giderilmesi — `.github/workflows/build-android-apk.yml`, `health-meds.js`, `sw.js`):**
   - **Kök Neden:** Saat veya telefondan "15 dk Ertele" (`ACTION_MED_SNOOZE`) veya Android sistem bildirimi ertelemesi seçildikten sonra APK içinden doz "Alındı" işaretlendiğinde `scheduleMedReminders()` yalnızca günlük ana alarmları (`303000..`) yeniliyor, aktif `GarminSnoozeAlarmReceiver` erteleme alarmlarını (`304000..`) ve bekleyen bildirimleri iptal etmiyordu; `GarminSnoozeAlarmReceiver` de dozun gün içinde alınıp alınmadığını doğrulamıyordu.
   - **Native Android Düzeltmesi (`GarminNotifHelper`, `GarminNotifActionReceiver`, `GarminSnoozeAlarmReceiver`, `GarminMedAlarmReceiver`, `MainActivity`):** `(med_id, slot)` bazlı `KEY_MED_SNOOZES` erteleme kaydı eklendi; `scheduleMedReminders()`, `cancelAllMedReminders()`, `ACTION_MED_TAKEN`, `ACTION_MED_SKIP` ve yeni `NotifBridge.cancelMedSnooze(medId, slot)` köprüsü üzerinden hem erteleme alarmları hem aktif/ertelenmiş tepsi bildirimleri (`NotificationManagerCompat.cancel`) iptal edilir hale getirildi. `GarminSnoozeAlarmReceiver` ve `GarminMedAlarmReceiver` tetiklemeden önce `shouldSuppressMedSnooze()` / `isMedTakenInPrefs()` kontrolüyle bugün alınmış, duraklatılmış veya silinmiş dozları bastırır.

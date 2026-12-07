@@ -411,7 +411,7 @@
 
   // ---------- Sub-Tab & Modern Biomarker Helpers ----------
   function switchHealthSubTab(tab) {
-    const clean = tab === "meds" ? "meds" : "labs";
+    const clean = tab === "meds" ? "meds" : tab === "cycle" ? "cycle" : "labs";
     st.healthSubTab = clean;
     document.querySelectorAll("#health-sub-nav .health-sub-btn").forEach((btn) => {
       const isAct = btn.getAttribute("data-health-sub") === clean;
@@ -420,6 +420,8 @@
     });
     document.getElementById("health-panel-labs")?.classList.toggle("hidden", clean !== "labs");
     document.getElementById("health-panel-meds")?.classList.toggle("hidden", clean !== "meds");
+    document.getElementById("health-panel-cycle")?.classList.toggle("hidden", clean !== "cycle");
+    if (clean === "cycle") window.GarminCycle?.renderHealthPanel?.();
   }
 
   function toggleLabAiExpand() {

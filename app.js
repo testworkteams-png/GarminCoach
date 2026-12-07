@@ -4,6 +4,7 @@ const ENGINE_URL = `${SUPABASE_URL}/functions/v1/garmin-coach-engine`;
 const AUTH_STORAGE_KEY = "garmincoach_sb_session_v1";
 const REMEMBER_PREF_KEY = "garmincoach_remember_pref_v1";
 const PUBLIC_REGISTRATION_ENABLED = false;
+const INVITE_REGISTRATION_ENABLED = true;
 const ALERT_ACK_STORAGE_KEY = "garmincoach_ack_alerts_v1";
 const ALLOWED_GARMIN_HOSTS = new Set(["personal.connectapi.garmin.com", "connectapi.garmin.com"]);
 const ACTIVITY_LIST_COLS =
@@ -49,6 +50,7 @@ const TAB_TITLES = {
   weekly: "Raporlar · Günlük, Haftalık, Aylık & Yıllık",
   archive: "30 Günlük Kayan Doküman & Sınırsız E-Tablo",
   settings: "Ayarlar · Cihazlar, Bildirimler & Hesap",
+  admin: "Yönetim · Kullanıcı & Davet Paneli",
 };
 const VALID_TABS = new Set(Object.keys(TAB_TITLES));
 
@@ -291,7 +293,7 @@ function setupTabs() {
       document.querySelectorAll(".tab-panel").forEach((p) =>
         p.classList.toggle("active", p.id === `tab-${target}`)
       );
-      const isProfileTab = target === "weekly" || target === "archive" || target === "settings";
+      const isProfileTab = target === "weekly" || target === "archive" || target === "settings" || target === "admin";
       document.getElementById("btn-profile-menu")?.classList.toggle("is-active-section", isProfileTab);
       document.querySelectorAll("[data-profile-tab]").forEach((el) =>
         el.classList.toggle("active", el.getAttribute("data-profile-tab") === target)
@@ -302,6 +304,9 @@ function setupTabs() {
         titleEl.textContent = target === "dashboard" ? getDashboardDateTitle() : TAB_TITLES[target];
       }
       renderTabIfDirty(target);
+      if (target === "admin") {
+        requestAnimationFrame(() => window.GarminAdmin?.loadOverview?.());
+      }
       if (target === "dashboard") {
         requestAnimationFrame(syncLabCarouselHeight);
       }
@@ -493,6 +498,10 @@ async function loadAllData() {
     window.GarminBodyScale?.initForUser(state.auth, sb);
     window.GarminMeds?.initForUser(state.auth, sb);
     window.GarminLabs?.initForUser(state.auth, sb);
+    window.GarminAdmin?.initForUser?.(state.settings, state.auth, apiCall);
+    try {
+      await window.GarminCycle?.initForUser?.(state.settings, state.auth, sb);
+    } catch (_) {}
     renderAll();
     updateGarminOnboardingBanner();
     loadRemainingBiometrics(uid);
@@ -561,6 +570,19 @@ function renderTopbar() {
 
   const sideNameEl = document.getElementById("side-athlete-name");
   if (sideNameEl) sideNameEl.textContent = firstName ? `Merhaba, ${firstName}` : "Sporcu Profili";
+  const gInfo = window.GarminProfile?.getGenderBadge?.(s) || { show: false };
+  ["side-gender-badge", "ribbon-gender-badge"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (gInfo.show) {
+      el.textContent = gInfo.symbol;
+      el.title = `Cinsiyet: ${gInfo.label}`;
+      el.className = `gender-mini-badge ${gInfo.cls}`;
+    } else {
+      el.textContent = "";
+      el.className = "gender-mini-badge hidden";
+    }
+  });
   const fullDisplayName = String(state.settings?.display_name || "").trim();
   const authPillEl = document.getElementById("pill-auth-user");
   if (authPillEl) {
@@ -573,15 +595,16 @@ function renderTopbar() {
   if (headInitEl) headInitEl.textContent = initials;
 
   const dev = s?.weather_cache?.garmin_device || null;
-  const watchName = dev?.name || null;
-  const watchTxt = watchName ? watchName : "Garmin Saat (Ayarla)";
+  const watchName = s?.device_model || dev?.name || null;
+  const brandLabel = s?.device_brand === "samsung" ? "Samsung Saat" : s?.device_brand === "fitbit" ? "Fitbit Saat" : "Garmin Saat";
+  const watchTxt = watchName ? watchName : `${brandLabel} (Ayarla)`;
   const brandWatchEl = document.getElementById("brand-watch-label");
   if (brandWatchEl) brandWatchEl.textContent = watchTxt;
   const mobileWatchEl = document.getElementById("mobile-watch-pill");
   if (mobileWatchEl) mobileWatchEl.textContent = watchTxt;
   const profileSubEl = document.getElementById("profile-head-sub");
   if (profileSubEl) {
-    profileSubEl.textContent = `${watchName || "Garmin Saat"} · Hazırlık ${latest?.readiness_score ?? "--"}/100`;
+    profileSubEl.textContent = `${watchName || brandLabel} · Hazırlık ${latest?.readiness_score ?? "--"}/100`;
   }
 
   const dashPanel = document.getElementById("tab-dashboard");
@@ -592,8 +615,9 @@ function renderTopbar() {
 
   if (s) {
     const age = new Date().getFullYear() - (s.birth_year || 1990);
+    const focusShort = window.GarminProfile?.getFocusProfile?.(s.focus_mode)?.shortLabel || "Spor";
     document.getElementById("side-athlete-sub").textContent =
-      `${s.birth_year ?? "--"} (${age} yaş) · ${s.base_rhr ?? 46} atım/dk · ${s.base_hrv_min ?? 59}–${s.base_hrv_max ?? 74} denge`;
+      `${age} yaş · ${s.base_rhr ?? 60} RHR · ${s.base_hrv_min ?? 45}–${s.base_hrv_max ?? 75} HRV · ${focusShort}`;
     const srcMap = {
       LIVE_GPS: "Canlı GPS",
       GARMIN_GPS: "Garmin GPS",
@@ -1147,38 +1171,80 @@ function renderHomeLiveCockpit(latest) {
   const sleepDiffMin = sleepNowSec != null && sleepPrevSec != null ? Math.round((sleepNowSec - sleepPrevSec) / 60) : 0;
   const sleepDeltaTxt = Math.abs(sleepDiffMin) >= 10 ? ` · ${sleepDiffMin > 0 ? "+" : ""}${sleepDiffMin}dk dün` : "";
 
+  const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(s, state.biometrics) || {};
+  const focusProf = window.GarminProfile?.getFocusProfile?.(s.focus_mode) || { vitalKeys: ["sleep", "hrv", "bb", "today_live"] };
+  const isBarSupported = (key) => {
+    if (key === "hrv") return caps.hrv !== false;
+    if (key === "bb") return caps.body_battery !== false;
+    if (key === "stress") return caps.stress !== false;
+    if (key === "vo2") return caps.vo2_max !== false;
+    if (key === "endurance") return caps.endurance_score !== false;
+    if (key === "fitness_age") return caps.fitness_age !== false;
+    if (key === "floors") return caps.floors !== false;
+    if (key === "resp_spo2") return caps.respiration !== false || caps.spo2 !== false;
+    return true;
+  };
+
   if (vitalsStripEl) {
-    const vitals = [
-      {
+    const vitalCatalog = {
+      sleep: {
         key: "sleep",
         label: "Uyku",
         val: fmtSleepHoursCompact(latest.sleep_seconds),
         sub: `Skor ${sleepScore ?? "--"}${sleepDeltaTxt}`,
         subColor: sleepScore != null && sleepScore < 60 ? sleepColor : "var(--text-secondary)",
       },
-      {
+      hrv: {
         key: "hrv",
         label: "HRV",
         val: hrvVal != null ? `${hrvVal} ms` : "--",
         sub: `${hrvStatus}${hrvDeltaTxt}`,
         subColor: hrvStatus !== "Dengeli" && hrvStatus !== "Veri yok" ? hrvColor : "var(--text-secondary)",
       },
-      {
+      hr: {
+        key: "hr",
+        label: "Dinlenik Nabız",
+        val: rhrVal != null ? `${rhrVal} bpm` : "--",
+        sub: "Dinlenik",
+        subColor: "var(--text-secondary)",
+      },
+      bb: {
         key: "bb",
         label: "Body Battery",
         val: bbNum != null ? `${bbNum}` : "--",
         sub: `Sabah maks ${latest.body_battery_max ?? "--"}`,
         subColor: bbNum != null && bbNum < 30 ? bbColor : "var(--text-secondary)",
       },
-      {
+      stress: {
+        key: "stress",
+        label: "Stres",
+        val: stressVal != null ? `${stressVal}` : "--",
+        sub: stressStatus,
+        subColor: "var(--text-secondary)",
+      },
+      resp_spo2: {
+        key: "resp_spo2",
+        label: "SpO₂",
+        val: spo2Val != null ? `%${Math.round(spo2Val)}` : "--",
+        sub: spo2Status,
+        subColor: "var(--text-secondary)",
+      },
+      today_live: {
         key: "today_live",
         label: "Adım",
         val: todaySteps.toLocaleString("tr-TR"),
         sub: `Hedef %${todayStepPct}`,
         subColor: "var(--text-secondary)",
       },
-    ];
-    vitalsStripEl.innerHTML = vitals
+    };
+    const orderedKeys = [...(focusProf.vitalKeys || ["sleep", "hrv", "bb", "today_live"]), "sleep", "hr", "today_live", "stress", "resp_spo2"];
+    const picked = [];
+    for (const k of orderedKeys) {
+      if (picked.length >= 4) break;
+      if (!vitalCatalog[k] || !isBarSupported(k)) continue;
+      if (!picked.some((p) => p.key === k)) picked.push(vitalCatalog[k]);
+    }
+    vitalsStripEl.innerHTML = picked
       .map(
         (v) => `
       <button type="button" class="vital-tile" onclick="focusHomeMetric('${escapeHtml(v.key)}')">
@@ -1296,12 +1362,17 @@ function renderHomeLiveCockpit(latest) {
       : []),
   ];
 
+  const visGroup1 = group1.filter((r) => isBarSupported(r.key));
+  const visGroup2 = group2.filter((r) => isBarSupported(r.key));
+  const countPill = document.querySelector("#home-bars-card .home-bars-count-pill");
+  if (countPill) countPill.textContent = `${visGroup1.length + visGroup2.length} metrik`;
+
   liveGridEl.innerHTML = `
     <div class="home-bars-section-title">Toparlanma &amp; Sinir Sistemi</div>
-    ${group1.map(renderBarRow).join("")}
+    ${visGroup1.map(renderBarRow).join("")}
     <div class="home-bars-divider"></div>
     <div class="home-bars-section-title">Kondisyon, Sağlık &amp; Günlük Hareket</div>
-    ${group2.map(renderBarRow).join("")}`;
+    ${visGroup2.map(renderBarRow).join("")}`;
 }
 
 window.toggleHomeBarsAccordion = function (forceOpen) {
@@ -1370,21 +1441,25 @@ function computeImmunityRadar(bios, acts, settings) {
     ? Math.max(0, sleep7.reduce((sum, d) => sum + (7.5 - Number(d.sleep_seconds) / 3600), 0))
     : 0;
 
+  const cycleInfo = window.GarminCycle?.getActivePhase?.() || null;
+  const isLuteal = Boolean(cycleInfo?.isLuteal);
+  const lutealTempOffset = isLuteal ? 0.35 : 0;
+
   // System A: Infection-specific (Skin temp, Respiration, SpO2)
   let sysAPts = 0;
   let highTempAlone = false;
   const signals = [];
 
   if (curTemp != null) {
-    if (curTemp >= 0.7) {
+    if (curTemp >= 0.7 + lutealTempOffset) {
       sysAPts += 34;
       highTempAlone = true;
       signals.push({ label: `Deri Isısı +${curTemp.toFixed(1)}°C`, crit: true });
-    } else if (curTemp >= 0.45) {
+    } else if (curTemp >= 0.45 + lutealTempOffset) {
       sysAPts += 22;
-      if (curTemp >= 0.6) highTempAlone = true;
+      if (curTemp >= 0.6 + lutealTempOffset) highTempAlone = true;
       signals.push({ label: `Deri Isısı +${curTemp.toFixed(1)}°C`, crit: false });
-    } else if (curTemp >= 0.3) {
+    } else if (curTemp >= 0.3 + lutealTempOffset) {
       sysAPts += 10;
       signals.push({ label: `Deri Isısı +${curTemp.toFixed(1)}°C`, crit: false });
     }
@@ -1415,14 +1490,15 @@ function computeImmunityRadar(bios, acts, settings) {
   // System B: Autonomic / Cardiac (RHR, HRV vs 14d median)
   let sysBPts = 0;
   const rhrDelta = curRhr != null ? curRhr - baseRhr : 0;
+  const effectiveRhrDelta = curRhr != null ? Math.max(0, rhrDelta - (isLuteal ? 2 : 0)) : 0;
   if (curRhr != null) {
-    if (rhrDelta >= 6) {
+    if (effectiveRhrDelta >= 6) {
       sysBPts += 24;
       signals.push({ label: `RHR ${curRhr} (+${Math.round(rhrDelta)})`, crit: true });
-    } else if (rhrDelta >= 4) {
+    } else if (effectiveRhrDelta >= 4) {
       sysBPts += 14;
       signals.push({ label: `RHR ${curRhr} (+${Math.round(rhrDelta)})`, crit: false });
-    } else if (rhrDelta >= 2.5) {
+    } else if (effectiveRhrDelta >= 2.5) {
       sysBPts += 6;
     }
   }
@@ -1585,6 +1661,7 @@ function computeImmunityRadar(bios, acts, settings) {
     baseDays: hist.length,
     multiDayTrend,
     workoutDampened,
+    lutealAdjusted: isLuteal,
   };
 }
 
@@ -1706,7 +1783,7 @@ function renderImmunityRadar(s) {
   const metaSub = document.getElementById("immunity-meta-sub");
   if (metaSub) {
     const baseTxt = radar.baseDays >= 3 ? `Son ${radar.baseDays}G kişisel medyan bazına göre` : "Kişisel eşik bazına göre";
-    metaSub.textContent = `${baseTxt}${radar.multiDayTrend ? " · 2G süreklilik aktif" : ""}`;
+    metaSub.textContent = `${baseTxt}${radar.multiDayTrend ? " · 2G süreklilik aktif" : ""}${radar.lutealAdjusted ? " · 🌸 Luteal faz ısı/RHR düzeltmesi aktif" : ""}`;
   }
 
   const sigRow = document.getElementById("immunity-signals-row");
@@ -1991,6 +2068,59 @@ function evaluateOutdoorWalk({ aqi, dialLevel, precipProb, windKmh, feelsC, temp
 function renderDashboard() {
   const latest = state.biometrics[0];
   const s = state.settings || {};
+
+  // Odak moduna göre Ana Ekran kart sırasını ayarla
+  const focusProf = window.GarminProfile?.getFocusProfile?.(s.focus_mode);
+  if (focusProf?.orders) {
+    const orderTargets = [
+      ["home-readiness-hero", focusProf.orders.readiness],
+      ["cycle-dashboard-card", focusProf.orders.cycle],
+      ["immunity-radar-card", focusProf.orders.immunity],
+      ["home-bars-card", focusProf.orders.biometrics],
+      ["evening-weather-card", focusProf.orders.weather],
+      ["lab-carousel-section", focusProf.orders.lab],
+    ];
+    orderTargets.forEach(([id, ord]) => {
+      const el = document.getElementById(id);
+      if (el && ord != null) el.style.order = String(ord);
+    });
+  }
+
+  // Cihaz yeteneklerine göre karusel slaytlarını & kısayol çiplerini filtrele
+  const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(s, state.biometrics) || {};
+  const slideCapMap = {
+    1: caps.hrv !== false,
+    3: caps.body_battery !== false,
+    4: caps.stress !== false,
+    5: caps.vo2_max !== false,
+    6: caps.endurance_score !== false,
+    7: caps.fitness_age !== false,
+    8: caps.respiration !== false || caps.spo2 !== false,
+  };
+  let visibleTabCount = 0;
+  document.querySelectorAll("#lab-carousel-nav .lab-carousel-tab").forEach((btn) => {
+    const idx = Number(btn.getAttribute("data-slide"));
+    const allowed = Object.prototype.hasOwnProperty.call(slideCapMap, idx) ? slideCapMap[idx] : true;
+    btn.classList.toggle("hidden", !allowed);
+    if (allowed) visibleTabCount++;
+  });
+  const countBadge = document.getElementById("lab-carousel-count-badge");
+  if (countBadge && visibleTabCount > 0) countBadge.textContent = String(visibleTabCount);
+  const chipMetricMap = {
+    hrv: caps.hrv !== false,
+    bb: caps.body_battery !== false,
+    stress: caps.stress !== false,
+    vo2: caps.vo2_max !== false,
+  };
+  document.querySelectorAll("#lab-quick-jump .lab-quick-chip").forEach((btn) => {
+    const oc = btn.getAttribute("onclick") || "";
+    const m = oc.match(/focusHomeMetric\('([^']+)'\)/);
+    if (m && Object.prototype.hasOwnProperty.call(chipMetricMap, m[1])) {
+      btn.classList.toggle("hidden", !chipMetricMap[m[1]]);
+    }
+  });
+
+  window.GarminCycle?.renderDashboardCard?.();
   renderReadinessHero(latest);
   renderImmunityRadar(s);
   renderHomeLiveCockpit(latest);
@@ -6949,6 +7079,11 @@ window.openGarminSetupTab = function () {
 function updateGarminOnboardingBanner() {
   const banner = document.getElementById("garmin-setup-banner");
   if (!banner) return;
+  const brand = state.settings?.device_brand || "garmin";
+  if (brand !== "garmin") {
+    banner.classList.add("hidden");
+    return;
+  }
   const integ = state.integration;
   const needsSetup = Boolean(integ && !integ.has_garmin_key && integ.connection_status !== "CONNECTED");
   banner.classList.toggle("hidden", !needsSetup);
@@ -7069,7 +7204,7 @@ function renderSettings() {
   if (heroAvatarEl) heroAvatarEl.textContent = getUserInitials();
   if (heroNameEl) heroNameEl.textContent = activeUser;
   if (heroEmailEl) heroEmailEl.textContent = state.auth.email || "";
-  if (heroWatchEl) heroWatchEl.textContent = s?.weather_cache?.garmin_device?.name || "Garmin Saat";
+  if (heroWatchEl) heroWatchEl.textContent = s?.device_model || s?.weather_cache?.garmin_device?.name || "Garmin Saat";
   if (heroCityEl) heroCityEl.textContent = s?.active_city || s?.default_city || "Konum --";
 
   const connState =
@@ -7095,10 +7230,25 @@ function renderSettings() {
 
   if (s) {
     document.getElementById("inp-city").value = s.manual_city_override || "";
+    const brandEl = document.getElementById("inp-device-brand");
+    if (brandEl) brandEl.value = s.device_brand || "garmin";
     const watchEl = document.getElementById("inp-watch-model");
     if (watchEl && document.activeElement !== watchEl) {
-      watchEl.value = s.weather_cache?.garmin_device?.name || "";
+      watchEl.value = s.device_model || s.weather_cache?.garmin_device?.name || "";
     }
+    const genderEl = document.getElementById("inp-gender");
+    if (genderEl) genderEl.value = s.gender || "unspecified";
+    const focusEl = document.getElementById("inp-focus-mode");
+    if (focusEl) focusEl.value = s.focus_mode || "sport";
+    const heightEl = document.getElementById("inp-height");
+    if (heightEl && document.activeElement !== heightEl) heightEl.value = s.height_cm ?? "";
+    const weightEl = document.getElementById("inp-weight");
+    if (weightEl && document.activeElement !== weightEl) weightEl.value = s.weight_kg ?? "";
+    const showGEl = document.getElementById("toggle-show-gender-badge");
+    if (showGEl) showGEl.checked = s.show_gender_badge !== false;
+    const adapEl = document.getElementById("toggle-adaptive-baselines");
+    if (adapEl) adapEl.checked = Boolean(s.adaptive_baselines);
+
     const birthVal = s.birth_year ?? 1990;
     const rhrBase = s.base_rhr ?? 46;
     const rhrWarn = s.rhr_warn_threshold ?? 51;
@@ -7247,7 +7397,21 @@ window.updateSettingsDirtyState = function () {
   const curCity = (document.getElementById("inp-city")?.value || "").trim();
   const savedCity = (s.manual_city_override || "").trim();
   const curWatch = (document.getElementById("inp-watch-model")?.value || "").trim();
-  const savedWatch = (s.weather_cache?.garmin_device?.name || "").trim();
+  const savedWatch = (s.device_model || s.weather_cache?.garmin_device?.name || "").trim();
+  const curBrand = document.getElementById("inp-device-brand")?.value || "garmin";
+  const savedBrand = s.device_brand || "garmin";
+  const curGender = document.getElementById("inp-gender")?.value || "unspecified";
+  const savedGender = s.gender || "unspecified";
+  const curFocus = document.getElementById("inp-focus-mode")?.value || "sport";
+  const savedFocus = s.focus_mode || "sport";
+  const curHeight = (document.getElementById("inp-height")?.value || "").trim();
+  const savedHeight = s.height_cm != null ? String(s.height_cm) : "";
+  const curWeight = (document.getElementById("inp-weight")?.value || "").trim();
+  const savedWeight = s.weight_kg != null ? String(s.weight_kg) : "";
+  const curShowG = document.getElementById("toggle-show-gender-badge")?.checked;
+  const savedShowG = s.show_gender_badge !== false;
+  const curAdap = document.getElementById("toggle-adaptive-baselines")?.checked;
+  const savedAdap = Boolean(s.adaptive_baselines);
 
   const numPairs = [
     ["inp-birth", s.birth_year ?? 1990],
@@ -7266,7 +7430,17 @@ window.updateSettingsDirtyState = function () {
     return el ? Number(el.value) !== Number(savedVal) : false;
   });
 
-  const isDirty = curCity !== savedCity || curWatch !== savedWatch || hasNumChange;
+  const isDirty =
+    curCity !== savedCity ||
+    curWatch !== savedWatch ||
+    curBrand !== savedBrand ||
+    curGender !== savedGender ||
+    curFocus !== savedFocus ||
+    curHeight !== savedHeight ||
+    curWeight !== savedWeight ||
+    (curShowG != null && curShowG !== savedShowG) ||
+    (curAdap != null && curAdap !== savedAdap) ||
+    hasNumChange;
   dirtyEl.classList.toggle("hidden", !isDirty);
 };
 
@@ -7595,6 +7769,8 @@ window.saveSettings = async function (ev) {
   };
   const checks = [
     ["birth_year", numField("inp-birth", "Doğum yılı", 1920, 2020, true)],
+    ["height_cm", numField("inp-height", "Boy (cm)", 120, 230, true)],
+    ["weight_kg", numField("inp-weight", "Kilo (kg)", 30, 250, false)],
     ["base_rhr", numField("inp-rhr-base", "Normal RHR", 30, 120, true)],
     ["rhr_warn_threshold", numField("inp-rhr-warn", "RHR uyarı eşiği", 35, 150, true)],
     ["base_hrv_min", numField("inp-hrv-min", "HRV alt sınırı", 5, 200, true)],
@@ -7610,9 +7786,18 @@ window.saveSettings = async function (ev) {
       return;
     }
   }
+  const deviceBrand = document.getElementById("inp-device-brand")?.value || "garmin";
+  const deviceCaps = window.GarminProfile?.getModelCapabilities?.(deviceBrand, watchModel) || null;
   const payload = {
     action: "update_settings",
     manual_city_override: document.getElementById("inp-city").value.trim() || null,
+    gender: document.getElementById("inp-gender")?.value || "unspecified",
+    focus_mode: document.getElementById("inp-focus-mode")?.value || "sport",
+    device_brand: deviceBrand,
+    device_model: watchModel || null,
+    ...(deviceCaps ? { device_capabilities: deviceCaps } : {}),
+    show_gender_badge: document.getElementById("toggle-show-gender-badge")?.checked !== false,
+    adaptive_baselines: Boolean(document.getElementById("toggle-adaptive-baselines")?.checked),
   };
   for (const [k, r] of checks) {
     if (r.val !== null) payload[k] = r.val;
@@ -8175,8 +8360,121 @@ async function completeAuthSuccess(sessionData, remember) {
   initNativePushIfAvailable();
 }
 
+window.setRegStep = function (step) {
+  const num = Math.max(1, Math.min(3, Number(step) || 1));
+  if (num > 1) {
+    const code = (document.getElementById("reg-invite-code")?.value || "").trim();
+    const name = (document.getElementById("reg-name")?.value || "").trim();
+    const email = (document.getElementById("reg-email")?.value || "").trim();
+    const pass = document.getElementById("reg-password")?.value || "";
+    if (!code) {
+      setAuthError("Önce yöneticiden aldığın davet kodunu gir.");
+      document.getElementById("reg-invite-code")?.focus();
+      return;
+    }
+    if (!name || !email || !email.includes("@")) {
+      setAuthError("Lütfen ad soyad ve geçerli e-posta adresini gir.");
+      return;
+    }
+    if (pass.length < 6) {
+      setAuthError("Şifren en az 6 karakter olmalıdır.");
+      document.getElementById("reg-password")?.focus();
+      return;
+    }
+  }
+  setAuthError("");
+  [1, 2, 3].forEach((n) => {
+    document.getElementById(`reg-step-${n}`)?.classList.toggle("hidden", n !== num);
+    const dot = document.querySelector(`.reg-step-dot[data-reg-step="${n}"]`);
+    if (dot) {
+      dot.classList.toggle("active", n === num);
+      dot.classList.toggle("done", n < num);
+    }
+  });
+  if (num === 3) window.toggleRegDeviceFields?.();
+};
+
+window.validateInviteCodeInput = async function () {
+  const inp = document.getElementById("reg-invite-code");
+  const statusEl = document.getElementById("reg-invite-status");
+  if (!inp || !statusEl) return false;
+  const code = inp.value.trim().toUpperCase();
+  inp.value = code;
+  if (!code) {
+    statusEl.textContent = "Uygulama davetiyelidir. Yöneticiden aldığın kodu gir.";
+    statusEl.className = "reg-invite-status";
+    return false;
+  }
+  statusEl.textContent = "Davet kodu kontrol ediliyor...";
+  statusEl.className = "reg-invite-status is-checking";
+  try {
+    const res = await fetch(ENGINE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: SUPABASE_PUBLISHABLE_KEY },
+      body: JSON.stringify({ action: "validateInviteCode", code }),
+    });
+    const json = await res.json();
+    if (res.ok && json.valid) {
+      const labelTxt = json.label ? ` (${json.label})` : "";
+      statusEl.textContent = `✓ Geçerli davetiye${labelTxt}`;
+      statusEl.className = "reg-invite-status is-valid";
+      return true;
+    }
+    statusEl.textContent = `✕ ${json.error || "Davet kodu geçersiz veya süresi dolmuş."}`;
+    statusEl.className = "reg-invite-status is-invalid";
+    return false;
+  } catch (_) {
+    statusEl.textContent = "Kod kontrol edilemedi; kayıt sırasında doğrulanacaktır.";
+    statusEl.className = "reg-invite-status";
+    return false;
+  }
+};
+
+window.selectRegGender = function (val) {
+  const clean = val === "female" || val === "male" ? val : "unspecified";
+  const hidden = document.getElementById("reg-gender");
+  if (hidden) hidden.value = clean;
+  document.querySelectorAll("[data-reg-gender]").forEach((btn) => {
+    btn.classList.toggle("is-selected", btn.getAttribute("data-reg-gender") === clean);
+  });
+  const cycleWrap = document.getElementById("reg-cycle-start-wrap");
+  if (cycleWrap) cycleWrap.classList.toggle("hidden", clean !== "female");
+  if (clean === "female") window.selectRegFocus?.("health");
+};
+
+window.selectRegFocus = function (val) {
+  const clean = val === "sport" || val === "daily" ? val : "health";
+  const hidden = document.getElementById("reg-focus-mode");
+  if (hidden) hidden.value = clean;
+  document.querySelectorAll("[data-reg-focus]").forEach((btn) => {
+    btn.classList.toggle("is-selected", btn.getAttribute("data-reg-focus") === clean);
+  });
+};
+
+window.toggleRegDeviceFields = function () {
+  const brand = document.getElementById("reg-device-brand")?.value || "garmin";
+  const modelSel = document.getElementById("reg-device-model");
+  const customInp = document.getElementById("reg-device-model-custom");
+  const garminWrap = document.getElementById("reg-garmin-key-wrap");
+  const phase2Note = document.getElementById("reg-phase2-note");
+  if (garminWrap) garminWrap.classList.toggle("hidden", brand !== "garmin");
+  if (phase2Note) phase2Note.classList.toggle("hidden", brand === "garmin");
+  if (modelSel && window.GarminProfile?.DEVICE_CATALOG) {
+    const models = window.GarminProfile.DEVICE_CATALOG[brand] || [];
+    const curVal = modelSel.value;
+    modelSel.innerHTML =
+      models.map((m) => `<option value="${escapeHtml(m.label)}">${escapeHtml(m.label)} · ${escapeHtml(m.note)}</option>`).join("") +
+      `<option value="__custom__">Diğer Model (Elle Yaz)</option>`;
+    if (curVal && Array.from(modelSel.options).some((o) => o.value === curVal)) {
+      modelSel.value = curVal;
+    }
+    if (customInp) customInp.classList.toggle("hidden", modelSel.value !== "__custom__");
+  }
+};
+
 window.switchAuthMode = function (mode) {
-  const isReg = PUBLIC_REGISTRATION_ENABLED && mode === "register";
+  const canRegister = PUBLIC_REGISTRATION_ENABLED || INVITE_REGISTRATION_ENABLED;
+  const isReg = canRegister && mode === "register";
   const tabLogin = document.getElementById("auth-tab-login");
   const tabReg = document.getElementById("auth-tab-register");
   const formLogin = document.getElementById("auth-login-form");
@@ -8184,16 +8482,23 @@ window.switchAuthMode = function (mode) {
   const hintEl = document.getElementById("auth-default-hint");
 
   const tabsWrap = document.getElementById("auth-tabs");
-  if (tabsWrap) tabsWrap.classList.toggle("hidden", !PUBLIC_REGISTRATION_ENABLED);
+  if (tabsWrap) tabsWrap.classList.toggle("hidden", !canRegister);
   if (tabsWrap) tabsWrap.classList.toggle("is-register", isReg);
   if (tabLogin) tabLogin.classList.toggle("active", !isReg);
   if (tabReg) tabReg.classList.toggle("active", isReg);
   if (formLogin) formLogin.classList.toggle("hidden", isReg);
-  if (formReg) formReg.classList.toggle("hidden", !isReg);
+  if (formReg) {
+    formReg.classList.toggle("hidden", !isReg);
+    formReg.setAttribute("novalidate", "novalidate");
+  }
   setAuthError("");
+  if (isReg) {
+    window.setRegStep(1);
+    window.toggleRegDeviceFields();
+  }
 
   if (hintEl) {
-    hintEl.textContent = isReg ? "Yeni hesabını oluştur" : "Tekrar hoş geldin";
+    hintEl.textContent = isReg ? "Davetiye ile yeni hesabını oluştur" : "Tekrar hoş geldin";
   }
 };
 
@@ -8278,7 +8583,18 @@ async function initAuthGate() {
   }
 
   if (overlay) overlay.classList.remove("hidden");
-  switchAuthMode("login");
+  let inviteCode = "";
+  try {
+    inviteCode = (new URLSearchParams(window.location.search).get("invite") || "").trim().toUpperCase();
+  } catch (_) {}
+  if (inviteCode && INVITE_REGISTRATION_ENABLED) {
+    switchAuthMode("register");
+    const invEl = document.getElementById("reg-invite-code");
+    if (invEl) invEl.value = inviteCode;
+    validateInviteCodeInput();
+  } else {
+    switchAuthMode("login");
+  }
   hideBootSplash();
 }
 
@@ -8316,15 +8632,32 @@ window.submitAppLogin = async function (ev) {
 
 window.submitUserRegister = async function (ev) {
   ev.preventDefault();
-  if (!PUBLIC_REGISTRATION_ENABLED) {
-    setAuthError("Yeni hesap kayıtları geliştirme aşamasında geçici olarak kapalıdır.");
+  if (!PUBLIC_REGISTRATION_ENABLED && !INVITE_REGISTRATION_ENABLED) {
+    setAuthError("Yeni hesap kayıtları geçici olarak kapalıdır.");
     return;
   }
-  const display_name = document.getElementById("reg-name").value.trim();
-  const email = document.getElementById("reg-email").value.trim();
-  const password = document.getElementById("reg-password").value;
-  const birthVal = document.getElementById("reg-birth").value;
-  const default_city = document.getElementById("reg-city").value.trim() || "İstanbul";
+  const invite_code = (document.getElementById("reg-invite-code")?.value || "").trim().toUpperCase();
+  const display_name = (document.getElementById("reg-name")?.value || "").trim();
+  const email = (document.getElementById("reg-email")?.value || "").trim();
+  const password = document.getElementById("reg-password")?.value || "";
+  if (!invite_code || !display_name || !email || password.length < 6) {
+    window.setRegStep(1);
+    setAuthError("Lütfen 1. adımdaki davet kodu, ad, e-posta ve en az 6 haneli şifre alanlarını doldur.");
+    return;
+  }
+  const birthVal = (document.getElementById("reg-birth") || document.getElementById("reg-birth-year"))?.value;
+  const heightVal = document.getElementById("reg-height")?.value;
+  const weightVal = document.getElementById("reg-weight")?.value;
+  const gender = document.getElementById("reg-gender")?.value || "unspecified";
+  const focus_mode = document.getElementById("reg-focus-mode")?.value || "health";
+  const default_city = (document.getElementById("reg-city")?.value || "").trim() || "İstanbul";
+  const cycle_start_date = gender === "female" ? (document.getElementById("reg-cycle-start")?.value || null) : null;
+  const cycleLenRaw = document.getElementById("reg-cycle-length")?.value;
+  const device_brand = document.getElementById("reg-device-brand")?.value || "garmin";
+  const selModel = document.getElementById("reg-device-model")?.value || "";
+  const customModel = (document.getElementById("reg-device-model-custom")?.value || "").trim();
+  const device_model = selModel === "__custom__" ? customModel : selModel;
+  const garmin_api_key = device_brand === "garmin" ? (document.getElementById("reg-garmin-key")?.value || "").trim() || null : null;
   const remember = Boolean(document.getElementById("reg-remember")?.checked);
   const btn = document.getElementById("auth-reg-btn");
   setAuthError("");
@@ -8339,21 +8672,45 @@ window.submitUserRegister = async function (ev) {
       },
       body: JSON.stringify({
         action: "registerUser",
+        invite_code,
         display_name,
         email,
         password,
-        birth_year: birthVal ? Number(birthVal) : 1990,
+        birth_year: birthVal ? Number(birthVal) : 1992,
+        height_cm: heightVal ? Number(heightVal) : null,
+        weight_kg: weightVal ? Number(weightVal) : null,
+        gender,
+        focus_mode,
         default_city,
+        cycle_start_date,
+        cycle_length_days: cycleLenRaw ? Number(cycleLenRaw) : 28,
+        device_brand,
+        device_model: device_model || null,
+        garmin_api_key,
       }),
     });
     const json = await res.json();
     if (!res.ok || !json.ok || !json.session) {
       throw new Error(json.error || "Hesap oluşturulamadı.");
     }
-    document.getElementById("reg-password").value = "";
+    if (document.getElementById("reg-password")) document.getElementById("reg-password").value = "";
+    if (document.getElementById("reg-garmin-key")) document.getElementById("reg-garmin-key").value = "";
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("invite")) {
+        url.searchParams.delete("invite");
+        window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+      }
+    } catch (_) {}
     await completeAuthSuccess(json, remember);
-    showToast("Hesabınız oluşturuldu! Şimdi Garmin API bilgilerinizi bağlayabilirsiniz.");
-    openGarminSetupTab();
+    if (garmin_api_key) {
+      showToast("Hesabın oluşturuldu! Saatin bağlandı, verilerin eşitleniyor.");
+      triggerEngine("gunlukGarminAnalizi", true).catch(() => {});
+    } else if (device_brand === "garmin") {
+      showToast("Hesabın oluşturuldu! Şimdi istersen Garmin API anahtarını ekleyebilirsin.");
+    } else {
+      showToast("Hoş geldin! Faz 2 marka desteği gelene kadar profilin ve sağlık takibin hazır.");
+    }
   } catch (err) {
     setAuthError(err.message);
   } finally {
@@ -8493,6 +8850,9 @@ window.logoutApp = async function () {
   document.getElementById("notif-drawer")?.classList.add("hidden");
   document.getElementById("alerts-drawer")?.classList.add("hidden");
   document.getElementById("garmin-setup-banner")?.classList.add("hidden");
+  ["nav-btn-admin", "profile-menu-admin", "cycle-dashboard-card", "health-sub-btn-cycle", "ribbon-gender-badge", "side-gender-badge"].forEach((id) => {
+    document.getElementById(id)?.classList.add("hidden");
+  });
   const coachReply = document.getElementById("coach-chat-reply");
   if (coachReply) coachReply.innerHTML = "";
   const coachQ = document.getElementById("coach-question-input");

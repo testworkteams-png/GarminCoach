@@ -25,7 +25,196 @@ const DEFAULT_LON = 29.0963;
 const DEFAULT_CITY = "Ümraniye";
 const DEFAULT_GARMIN_BASE = "https://personal.connectapi.garmin.com";
 const OWNER_EMAIL = "ali@garmincoach.local";
+const OWNER_UUID = "c4953941-0b4f-42b1-b18c-a3c8693aa32f";
 const PUBLIC_REGISTRATION_ENABLED = false;
+
+const DEVICE_CAPABILITY_PRESETS: Record<string, Record<string, boolean>> = {
+  garmin_pro: {
+    body_battery: true, hrv: true, skin_temp: true, spo2: true, respiration: true,
+    stress: true, vo2_max: true, endurance_score: true, fitness_age: true, floors: true,
+    training_readiness: true, gps: true,
+  },
+  garmin_lifestyle: {
+    body_battery: true, hrv: true, skin_temp: true, spo2: true, respiration: true,
+    stress: true, vo2_max: true, endurance_score: false, fitness_age: true, floors: true,
+    training_readiness: false, gps: true,
+  },
+  garmin_lily: {
+    body_battery: true, hrv: false, skin_temp: false, spo2: true, respiration: true,
+    stress: true, vo2_max: true, endurance_score: false, fitness_age: true, floors: false,
+    training_readiness: false, gps: false,
+  },
+  garmin_forerunner_mid: {
+    body_battery: true, hrv: true, skin_temp: true, spo2: true, respiration: true,
+    stress: true, vo2_max: true, endurance_score: false, fitness_age: true, floors: true,
+    training_readiness: true, gps: true,
+  },
+  samsung: {
+    body_battery: false, hrv: true, skin_temp: true, spo2: true, respiration: true,
+    stress: true, vo2_max: true, endurance_score: false, fitness_age: false, floors: true,
+    training_readiness: false, gps: true,
+  },
+  fitbit: {
+    body_battery: false, hrv: true, skin_temp: true, spo2: true, respiration: true,
+    stress: true, vo2_max: true, endurance_score: false, fitness_age: false, floors: true,
+    training_readiness: false, gps: true,
+  },
+};
+
+function inferDeviceCapabilities(brand: string, modelName?: string | null, customCaps?: any): Record<string, boolean> {
+  const b = String(brand || "garmin").toLowerCase();
+  const m = String(modelName || "").toLowerCase();
+  let base = DEVICE_CAPABILITY_PRESETS.garmin_lifestyle;
+  if (b === "samsung") base = DEVICE_CAPABILITY_PRESETS.samsung;
+  else if (b === "fitbit") base = DEVICE_CAPABILITY_PRESETS.fitbit;
+  else if (/fenix|epix|forerunner\s*(955|965|970)|marq|enduro|tactix|descent/i.test(m)) base = DEVICE_CAPABILITY_PRESETS.garmin_pro;
+  else if (/forerunner\s*(255|265|570)/i.test(m)) base = DEVICE_CAPABILITY_PRESETS.garmin_forerunner_mid;
+  else if (/lily/i.test(m)) base = DEVICE_CAPABILITY_PRESETS.garmin_lily;
+  else if (/venu|vivoactive|instinct/i.test(m)) base = DEVICE_CAPABILITY_PRESETS.garmin_lifestyle;
+
+  const out: Record<string, boolean> = { ...base };
+  if (customCaps && typeof customCaps === "object" && !Array.isArray(customCaps)) {
+    for (const [k, v] of Object.entries(customCaps)) {
+      if (typeof v === "boolean") out[k] = v;
+    }
+  }
+  return out;
+}
+
+function generateInviteCodeString(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  let suffix = "";
+  for (let i = 0; i < 6; i++) suffix += chars[bytes[i] % chars.length];
+  return `GC-${suffix}`;
+}
+
+function computeMedianNum(nums: number[]): number | null {
+  const clean = nums.filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
+  if (clean.length === 0) return null;
+  const mid = Math.floor(clean.length / 2);
+  return clean.length % 2 === 1 ? clean[mid] : (clean[mid - 1] + clean[mid]) / 2;
+}
+
+function computeMenstrualPhaseContext(cycles: any[], settings: any, refDateStr: string) {
+  if (settings?.gender !== "female") return null;
+  const sorted = (Array.isArray(cycles) ? cycles : [])
+    .filter((c) => c?.start_date)
+    .sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
+  if (sorted.length === 0) return null;
+
+  const lengths: number[] = [];
+  for (let i = 0; i < Math.min(sorted.length - 1, 6); i++) {
+    const d1 = Date.parse(`${sorted[i].start_date}T12:00:00Z`);
+    const d2 = Date.parse(`${sorted[i + 1].start_date}T12:00:00Z`);
+    const diff = Math.round((d1 - d2) / 86400000);
+    if (diff >= 18 && diff <= 45) lengths.push(diff);
+  }
+  const avgCycleLen = lengths.length > 0
+    ? Math.round(lengths.reduce((a, b) => a + b, 0) / lengths.length)
+    : Number(settings?.cycle_length_days || 28);
+  const periodLen = Math.max(2, Math.min(10, Number(settings?.period_length_days || 5)));
+
+  const latestStart = String(sorted[0].start_date).slice(0, 10);
+  const diffDays = Math.floor((Date.parse(`${refDateStr}T12:00:00Z`) - Date.parse(`${latestStart}T12:00:00Z`)) / 86400000);
+  if (!Number.isFinite(diffDays) || diffDays < 0 || diffDays > 60) return null;
+
+  const cycleDay = diffDays + 1;
+  const ovulDay = Math.max(periodLen + 3, avgCycleLen - 14);
+  let phase: "menstrual" | "follicular" | "ovulation" | "luteal" = "follicular";
+  let phaseLabel = "Foliküler Faz";
+  if (cycleDay <= periodLen) {
+    phase = "menstrual";
+    phaseLabel = "Regl Dönemi";
+  } else if (cycleDay < ovulDay - 1) {
+    phase = "follicular";
+    phaseLabel = "Foliküler Faz";
+  } else if (cycleDay <= ovulDay + 1) {
+    phase = "ovulation";
+    phaseLabel = "Yumurtlama Penceresi";
+  } else {
+    phase = "luteal";
+    phaseLabel = "Luteal Faz";
+  }
+
+  const isLuteal = phase === "luteal";
+  return {
+    cycle_day: cycleDay,
+    cycle_length: avgCycleLen,
+    period_length: periodLen,
+    phase,
+    phase_label: phaseLabel,
+    isLuteal,
+    latest_start: latestStart,
+    days_until_next: avgCycleLen - cycleDay + 1,
+    prompt_note: `Döngü Günü: ${cycleDay}/${avgCycleLen} (${phaseLabel}${isLuteal ? " — luteal fazda vücut ısısı +0.3/+0.5°C ve RHR +2-4 bpm fizyolojik olarak yükselebilir, bunu hastalık değil normal döngü tepkisi olarak değerlendir" : ""})`,
+  };
+}
+
+function buildAthletePromptContext(settings: any, cycleCtx?: any): string {
+  const focusMap: Record<string, string> = {
+    sport: "Spor & Performans (antrenman yükü, kondisyon ve toparlanma optimizasyonu)",
+    health: "Sağlık & Toparlanma (uyku, bağışıklık, stres ve koruyucu sağlık)",
+    daily: "Günlük Yaşam & Form (adım, yürüyüş, hareketlilik, uyku ve sade yaşam önerileri — ağır spor jargonundan kaçın)",
+  };
+  const focusDesc = focusMap[String(settings?.focus_mode || "sport")] || focusMap.sport;
+  const genderMap: Record<string, string> = { female: "Kadın", male: "Erkek", other: "Diğer", unspecified: "Belirtilmedi" };
+  const gLabel = genderMap[String(settings?.gender || "unspecified")] || "Belirtilmedi";
+  const parts = [
+    `Cinsiyet: ${gLabel}`,
+    settings?.height_cm ? `Boy: ${settings.height_cm} cm` : null,
+    settings?.weight_kg ? `Kilo: ${settings.weight_kg} kg` : null,
+    `Kullanıcı Odağı: ${focusDesc}`,
+    settings?.device_model ? `Saat: ${settings.device_model}` : null,
+    cycleCtx?.prompt_note || null,
+  ].filter(Boolean);
+  return parts.join(" | ");
+}
+
+async function isAdminUser(supabase: any, authUser: any): Promise<boolean> {
+  if (!authUser) return false;
+  if (authUser.id === OWNER_UUID || String(authUser.email || "").toLowerCase() === OWNER_EMAIL) return true;
+  const { data } = await supabase
+    .from("athlete_settings")
+    .select("role")
+    .eq("user_id", authUser.id)
+    .maybeSingle();
+  return data?.role === "admin";
+}
+
+async function calibrateAdaptiveBaselinesIfNeeded(supabase: any, userId: string, settings: any, recentBios: any[]) {
+  if (!settings?.adaptive_baselines) return settings;
+  const validRhr = (recentBios || []).map((b: any) => Number(b?.rhr)).filter((n: number) => Number.isFinite(n) && n >= 30 && n <= 120);
+  const validHrv = (recentBios || []).map((b: any) => Number(b?.hrv_nightly_avg)).filter((n: number) => Number.isFinite(n) && n >= 10 && n <= 220);
+  if (validRhr.length < 5 && validHrv.length < 5) return settings;
+
+  const patch: Record<string, any> = {};
+  const medRhr = validRhr.length >= 5 ? computeMedianNum(validRhr) : null;
+  if (medRhr != null) {
+    const baseRhr = Math.round(medRhr);
+    patch.base_rhr = baseRhr;
+    patch.rhr_warn_threshold = Math.min(140, baseRhr + 6);
+    patch.rhr_extreme_threshold = Math.min(150, baseRhr + 11);
+  }
+  const medHrv = validHrv.length >= 5 ? computeMedianNum(validHrv) : null;
+  if (medHrv != null) {
+    const baseMin = Math.max(12, Math.round(medHrv * 0.85));
+    const baseMax = Math.max(baseMin + 8, Math.round(medHrv * 1.15));
+    patch.base_hrv_min = baseMin;
+    patch.base_hrv_max = baseMax;
+    patch.hrv_warn_threshold = Math.max(8, Math.round(medHrv * 0.76));
+    patch.hrv_extreme_threshold = Math.max(5, Math.round(medHrv * 0.62));
+  }
+  if (Object.keys(patch).length === 0) return settings;
+
+  const changed = Object.entries(patch).some(([k, v]) => Number(settings?.[k]) !== Number(v));
+  if (!changed) return settings;
+
+  patch.updated_at = new Date().toISOString();
+  await supabase.from("athlete_settings").update(patch).eq("user_id", userId);
+  return { ...settings, ...patch };
+}
 
 interface IstanbulTime {
   dateStr: string;
@@ -769,7 +958,7 @@ async function havaMotoruVeAksamKadran(
   return { eveningWeather, forecast7d };
 }
 
-function detectRedFlags(bio: any, settings: any) {
+function detectRedFlags(bio: any, settings: any, cycleCtx?: any) {
   const flags: any[] = [];
   if (!bio) return flags;
 
@@ -799,7 +988,8 @@ function detectRedFlags(bio: any, settings: any) {
     flags.push({ metric: "SLEEP_STRESS", value: Number(bio.sleep_stress_avg), threshold: stressWarn, severity: "WARN", message: `Uyku stresi ${bio.sleep_stress_avg} (eşik ≥${stressWarn})` });
   }
 
-  const tempWarn = Number(settings?.skin_temp_deviation_threshold ?? 0.4);
+  const baseTempWarn = Number(settings?.skin_temp_deviation_threshold ?? 0.4);
+  const tempWarn = cycleCtx?.isLuteal ? Number((baseTempWarn + 0.35).toFixed(2)) : baseTempWarn;
   if (bio.skin_temp_deviation != null && Number(bio.skin_temp_deviation) >= tempWarn) {
     flags.push({ metric: "SKIN_TEMP", value: Number(bio.skin_temp_deviation), threshold: tempWarn, severity: "WARN", message: `Deri sıcaklığı +${bio.skin_temp_deviation}°C (eşik ≥+${tempWarn}°C)` });
   }
@@ -821,11 +1011,13 @@ async function geminiApiCagir(
   promptText: string,
   temperature = 0.25,
   debugOut?: string[],
-  customGeminiKey?: string | null
+  customGeminiKey?: string | null,
+  allowSystemFallback = true
 ): Promise<any | null> {
-  const apiKey = (customGeminiKey && String(customGeminiKey).trim()) || Deno.env.get("GEMINI_API_KEY");
+  const customClean = customGeminiKey && String(customGeminiKey).trim();
+  const apiKey = customClean || (allowSystemFallback ? Deno.env.get("GEMINI_API_KEY") : null);
   if (!apiKey) {
-    debugOut?.push("NO_API_KEY");
+    debugOut?.push(!customClean && !allowSystemFallback ? "SYSTEM_AI_DISABLED" : "NO_API_KEY");
     return null;
   }
 
@@ -1420,7 +1612,9 @@ function resolveGarminCredentials(integration: any) {
   const rawBase = ((integration?.garmin_api_base_url || "").trim() || (useOwnerDefault ? Deno.env.get("GARMIN_API_BASE_URL") : "") || DEFAULT_GARMIN_BASE).replace(/\/$/, "");
   const base = normalizeGarminBaseUrl(rawBase) || DEFAULT_GARMIN_BASE;
   const geminiKey = (integration?.gemini_api_key || "").trim() || null;
-  return { garminKey, base, geminiKey };
+  const allowSystemGemini = integration?.allow_system_gemini !== false;
+  const provider = String(integration?.provider || "garmin");
+  return { garminKey, base, geminiKey, allowSystemGemini, provider };
 }
 
 const garminBearerCache = new Map<string, { token: string; exp: number }>();
@@ -2297,6 +2491,34 @@ async function syncFromGarminForUser(
       }
     }
 
+    if (!onlyActs && settings?.gender === "female") {
+      try {
+        const mcStart = shiftDateStr(todayStr, -90);
+        const mensData = await safeGet(`/menshealth-service/menshealth/calendar/${mcStart}/${todayStr}`);
+        const cycleList = Array.isArray(mensData?.cycleDaySummaries)
+          ? mensData.cycleDaySummaries
+          : Array.isArray(mensData?.cycles)
+          ? mensData.cycles
+          : Array.isArray(mensData)
+          ? mensData
+          : [];
+        const starts = cycleList
+          .filter((item: any) => item?.periodStart === true || item?.cycleStart === true || (item?.startDate && !item?.cycleDay))
+          .map((item: any) => String(item.calendarDate || item.startDate || "").slice(0, 10))
+          .filter((d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+        for (const sd of [...new Set(starts)].slice(0, 4)) {
+          await supabase
+            .from("menstrual_cycles")
+            .upsert(
+              { user_id: userId, start_date: sd, source: "garmin", updated_at: new Date().toISOString() },
+              { onConflict: "user_id,start_date", ignoreDuplicates: true }
+            );
+        }
+      } catch (_) {
+        // Best-effort Garmin Women's Health sync
+      }
+    }
+
     if (!onlyActs && detectedDevice) {
       const { data: latestSet } = await supabase
         .from("athlete_settings")
@@ -2391,7 +2613,9 @@ async function analyzeAndNotifyWorkout(
   prevActs: any[],
   geminiKey: string | null,
   sendPush: boolean,
-  displayName?: string | null
+  displayName?: string | null,
+  allowSystemGemini = true,
+  athleteCtx = ""
 ) {
   const prevSame = prevActs.find((a: any) => a.activity_id !== latest.activity_id && a.activity_type === latest.activity_type);
   const durMin = Math.max(1, Math.round((latest.duration_seconds || 0) / 60));
@@ -2426,6 +2650,7 @@ async function analyzeAndNotifyWorkout(
   const firstName = formatAthleteFirstName(displayName);
 
   const prompt = `${firstName ? `Sporcu Adı: ${firstName}. Antrenmanı sporcunun` : "Antrenmanı sporcunun"} ilk bakışta anlayacağı sade, samimi, net bir Türkçe ile analiz et (jargon kullanma${firstName ? `; ${firstName} adını en fazla bir kez kullan` : ""}).
+${athleteCtx ? `Profil Bağlamı: ${athleteCtx}` : ""}
 Aktivite: ${latest.activity_name} (${latest.activity_type}), süre ${durMin} dk, mesafe ${distKm} km, kalori ${latest.calories ?? "--"} kcal, ort nabız ${latest.avg_hr ?? "--"} atım/dk, maks nabız ${latest.max_hr ?? "--"} atım/dk, nabız bölgeleri (${zonesTxt}), dayanıklılık etkisi ${latest.aerobic_te ?? "-"}, güç etkisi ${latest.anaerobic_te ?? "-"}, yük ${latest.training_load ?? "-"}.
 Önceki kıyas: ${comparison.verdict || "Yok"}
 Kurallar:
@@ -2434,7 +2659,7 @@ Kurallar:
 - Sıvı/su miktarı ayrı bir satırda gösterildiği için summary ve recovery_plan içinde kesin ml veya bardak sayısı YAZMA.
 JSON döndür: {"summary":"1-2 kısa vurucu kondisyon cümlesi","highlight":"En güçlü kazanım / dikkat çeken detay","recovery_plan":"Uyku, beslenme ve esneme/dinlenme odaklı toparlanma planı (ml/bardak sayısı yazma)","next_step":"Kısa toparlanma / bir sonraki adım önerisi"}`;
 
-  const aiWorkout = (await geminiApiCagir(prompt, 0.25, undefined, geminiKey)) || {
+  const aiWorkout = (await geminiApiCagir(prompt, 0.25, undefined, geminiKey, allowSystemGemini)) || {
     summary: `${firstName ? `${firstName}, ` : ""}${latest.activity_name} tamamlandı (${durMin} dk${distKm > 0 ? `, ${distKm} km` : ""}, ort. ${latest.avg_hr ?? "--"} atım/dk).`,
     highlight: comparison.verdict || `Dayanıklılık etkisi ${latest.aerobic_te ?? "-"} · Güç etkisi ${latest.anaerobic_te ?? "-"} ile verimli bir seans.`,
     recovery_plan: "Kas onarımı için protein ağırlıklı öğün al, hafif esneme yap ve akşam uykunu koru.",
@@ -2587,14 +2812,34 @@ async function runDailyAnalysisForUser(
   const loc = await aktifKonumuBelirle(supabase, userId, settings);
   const { eveningWeather } = await havaMotoruVeAksamKadran(supabase, userId, settings, loc, ist.dateStr);
   const garminSync = await syncFromGarminForUser(supabase, userId, ist.dateStr, settings, integration);
-  const { geminiKey } = resolveGarminCredentials(integration);
+  const { geminiKey, allowSystemGemini } = resolveGarminCredentials(integration);
 
-  const { data: todayRow } = await supabase
-    .from("daily_biometrics")
-    .select("*")
-    .eq("user_id", userId)
-    .eq("log_date", ist.dateStr)
-    .maybeSingle();
+  const [{ data: todayRow }, { data: recent14Bios }, cycleRes] = await Promise.all([
+    supabase
+      .from("daily_biometrics")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("log_date", ist.dateStr)
+      .maybeSingle(),
+    supabase
+      .from("daily_biometrics")
+      .select("log_date,rhr,hrv_nightly_avg")
+      .eq("user_id", userId)
+      .order("log_date", { ascending: false })
+      .limit(14),
+    settings?.gender === "female"
+      ? supabase
+          .from("menstrual_cycles")
+          .select("start_date,end_date,flow_intensity")
+          .eq("user_id", userId)
+          .order("start_date", { ascending: false })
+          .limit(6)
+      : Promise.resolve({ data: [] }),
+  ]);
+
+  const activeSettings = await calibrateAdaptiveBaselinesIfNeeded(supabase, userId, settings, recent14Bios || []);
+  const cycleCtx = computeMenstrualPhaseContext(cycleRes?.data || [], activeSettings, ist.dateStr);
+  const athletePromptCtx = buildAthletePromptContext(activeSettings, cycleCtx);
 
   const patchData = garminSync.synced && garminSync.patch ? garminSync.patch : null;
   const hasRealTodayData = Boolean(todayRow || (patchData && (patchData.sleep_score != null || patchData.rhr != null || patchData.body_battery_max != null)));
@@ -2651,9 +2896,9 @@ async function runDailyAnalysisForUser(
   }
 
   // Preserve baseline preview only if user has zero biometrics at all yet
-  const readiness = calculateReadinessScore(bio.body_battery_max ?? null, bio.sleep_score ?? null, bio.hrv_nightly_avg ?? null, bio.rhr ?? null, settings);
+  const readiness = calculateReadinessScore(bio.body_battery_max ?? null, bio.sleep_score ?? null, bio.hrv_nightly_avg ?? null, bio.rhr ?? null, activeSettings);
   const readinessStatus = getReadinessStatus(readiness);
-  const redFlags = detectRedFlags(bio, settings);
+  const redFlags = detectRedFlags(bio, activeSettings, cycleCtx);
 
   const wakeStatus = evaluateWakeSleepCompletion(bio);
   const alreadyReportedToday =
@@ -2679,19 +2924,20 @@ async function runDailyAnalysisForUser(
       supabase.from("activities").select("activity_name,activity_type,duration_seconds,distance_meters,avg_hr,start_time_local,muscle_heatmap,exercise_sets").eq("user_id", userId).order("start_time_local", { ascending: false }).limit(12),
     ]);
     const mergedBios = ctxBios?.length ? [{ ...bio }, ...ctxBios.filter((b: any) => b.log_date !== ist.dateStr)] : [{ ...bio }];
-    const deepContext = buildDeepAthleteContext(mergedBios, ctxActs || [], settings);
+    const deepContext = buildDeepAthleteContext(mergedBios, ctxActs || [], activeSettings);
 
-    const prompt = `Sen ${firstName ? `${firstName} (${settings?.birth_year ?? 1990} doğumlu) adlı sporcunun` : `${settings?.birth_year ?? 1990} doğumlu kullanıcının`} kişisel sağlık ve antrenman koçusun. Sade, teknik terimsiz, samimi Türkçe yaz${firstName ? ` (uygun yerde ${firstName} diye sıcak bir şekilde hitap et)` : ""}.
+    const prompt = `Sen ${firstName ? `${firstName} (${activeSettings?.birth_year ?? 1990} doğumlu) adlı sporcunun` : `${activeSettings?.birth_year ?? 1990} doğumlu kullanıcının`} kişisel sağlık ve antrenman koçusun. Sade, teknik terimsiz, samimi Türkçe yaz${firstName ? ` (uygun yerde ${firstName} diye sıcak bir şekilde hitap et)` : ""}.
+Profil & Bağlam: ${athletePromptCtx}.
 Bugün (${ist.dateStr}): Hazırlık ${readiness}/100, Maks Enerji ${bio.body_battery_max ?? "--"}/100, Uyku ${bio.sleep_score ?? "--"}/100, Gece Toparlanması ${bio.hrv_nightly_avg ?? "--"} puan, Dinlenik Nabız ${bio.rhr ?? "--"} atım/dk.
 Derin Bağlam: ${JSON.stringify(deepContext)}.
 Akşam hava penceresi (${eveningWeather.city}): ${eveningWeather.temp_c}°C, Hava Kalitesi ${eveningWeather.aqi_max} (${eveningWeather.dial_level}), gün batımı ${eveningWeather.sunset}, kıyafet: ${eveningWeather.clothing_advice}.
 Uyarılar: ${JSON.stringify(redFlags)}.
 JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "...", "strength_prescription": "...", "evening_walk_plan": "..."}`;
 
-    const aiResult = await geminiApiCagir(prompt, 0.25, undefined, geminiKey);
+    const aiResult = await geminiApiCagir(prompt, 0.25, undefined, geminiKey, allowSystemGemini);
     aiDailyBrief = aiResult?.headline
       ? { ...aiResult, source: aiResult.model_used || "models/gemini-3.6-flash" }
-      : yerelGunlukYorumOlustur({ ...bio, readiness_score: readiness }, eveningWeather, redFlags, ist, settings);
+      : yerelGunlukYorumOlustur({ ...bio, readiness_score: readiness }, eveningWeather, redFlags, ist, activeSettings);
 
     await supabase
       .from("athlete_settings")
@@ -2820,7 +3066,7 @@ async function generateWeeklyStrategyForUser(
 ) {
   const loc = await aktifKonumuBelirle(supabase, userId, settings);
   const { forecast7d } = await havaMotoruVeAksamKadran(supabase, userId, settings, loc, ist.dateStr);
-  const { geminiKey } = resolveGarminCredentials(integration);
+  const { geminiKey, allowSystemGemini } = resolveGarminCredentials(integration);
 
   const cutoff7 = shiftDateStr(ist.dateStr, -6);
   const cutoff14 = shiftDateStr(ist.dateStr, -13);
@@ -2913,11 +3159,12 @@ async function generateWeeklyStrategyForUser(
   };
 
   const firstName = formatAthleteFirstName(settings?.display_name);
-  const prompt = `Haftalık sporcu yönetici strateji kokpiti üret (${firstName ? `${firstName} için ` : ""}sade, samimi Türkçe, teknik terimsiz${firstName ? `; uygun yerde ${firstName} diye hitap et` : ""}). Konum: ${loc.active_city}. Haftalık ortalamalar: Toparlanma ${hrvCur} puan, Dinlenik Nabız ${rhrCur} atım/dk, Hazırlık ${readyCur}/100, Mesafe ${totalKm} km, Kuvvet seansı ${strengthActs.length} (${realStrengthVolume} kg).
+  const athleteCtx = buildAthletePromptContext(settings);
+  const prompt = `Haftalık sporcu yönetici strateji kokpiti üret (${firstName ? `${firstName} için ` : ""}sade, samimi Türkçe, teknik terimsiz${firstName ? `; uygun yerde ${firstName} diye hitap et` : ""}). ${athleteCtx ? `Profil: ${athleteCtx}. ` : ""}Konum: ${loc.active_city}. Haftalık ortalamalar: Toparlanma ${hrvCur} puan, Dinlenik Nabız ${rhrCur} atım/dk, Hazırlık ${readyCur}/100, Mesafe ${totalKm} km, Kuvvet seansı ${strengthActs.length} (${realStrengthVolume} kg).
 7 günlük hava tahmini: ${JSON.stringify(forecast7d)}.
 JSON döndür: {"ai_executive_summary": "...", "weekly_schedule": [{"day":"Pazartesi","focus":"...","plan":"...","intensity":"..."}]}`;
 
-  const aiResp = await geminiApiCagir(prompt, 0.25, undefined, geminiKey);
+  const aiResp = await geminiApiCagir(prompt, 0.25, undefined, geminiKey, allowSystemGemini);
   const weeklySchedule =
     Array.isArray(aiResp?.weekly_schedule) && aiResp.weekly_schedule.length === 7
       ? aiResp.weekly_schedule
@@ -2985,7 +3232,7 @@ async function generateMonthlyCeoReportForUser(
   ist: IstanbulTime,
   sendNotification: boolean
 ) {
-  const { geminiKey } = resolveGarminCredentials(integration);
+  const { geminiKey, allowSystemGemini } = resolveGarminCredentials(integration);
   const cutoff60 = shiftDateStr(ist.dateStr, -59);
   const cutoff30 = shiftDateStr(ist.dateStr, -29);
 
@@ -3126,7 +3373,7 @@ JSON döndür (başka metin ekleme):
   "ceo_actions": ["Önümüzdeki dönem için 1. somut aksiyon", "2. somut aksiyon", "3. somut aksiyon"]
 }`;
 
-  const aiCeo = await geminiApiCagir(prompt, 0.25, undefined, geminiKey);
+  const aiCeo = await geminiApiCagir(prompt, 0.25, undefined, geminiKey, allowSystemGemini);
   const ceoBrief = aiCeo?.verdict_headline
     ? { ...aiCeo, source: aiCeo.model_used || "models/gemini-3.6-flash" }
     : {
@@ -3220,26 +3467,130 @@ Deno.serve(async (req: Request) => {
       return reply({
         ok: true,
         multi_user: true,
+        invite_required: !PUBLIC_REGISTRATION_ENABLED,
+      });
+    }
+
+    if (action === "validateInviteCode") {
+      const code = String(body.code || "").trim().toUpperCase();
+      if (!code || code.length < 4) {
+        return reply({ ok: true, valid: false, error: "Geçerli bir davet kodu girin." });
+      }
+      const { data: inv } = await supabase
+        .from("invite_codes")
+        .select("id,code,label,max_uses,used_count,allow_system_gemini,default_device_brand,is_active,expires_at")
+        .eq("code", code)
+        .maybeSingle();
+
+      if (!inv || !inv.is_active) {
+        return reply({ ok: true, valid: false, error: "Davet kodu bulunamadı veya iptal edilmiş." });
+      }
+      if (inv.expires_at && Date.parse(inv.expires_at) < Date.now()) {
+        return reply({ ok: true, valid: false, error: "Davet kodunun süresi dolmuş." });
+      }
+      if (Number(inv.used_count || 0) >= Number(inv.max_uses || 1)) {
+        return reply({ ok: true, valid: false, error: "Bu davet kodunun kullanım limiti dolmuş." });
+      }
+      return reply({
+        ok: true,
+        valid: true,
+        label: inv.label || null,
+        default_device_brand: inv.default_device_brand || "garmin",
+        allow_system_gemini: inv.allow_system_gemini !== false,
       });
     }
 
     if (action === "registerUser") {
+      const inviteCode = String(body.invite_code || "").trim().toUpperCase();
+      let claimedInvite: any = null;
+
       if (!PUBLIC_REGISTRATION_ENABLED) {
-        return reply(
-          { ok: false, error: "Yeni hesap kayıtları geliştirme aşamasında geçici olarak kapalıdır." },
-          403,
-        );
+        if (!inviteCode) {
+          return reply({ ok: false, error: "Kayıt olmak için geçerli bir davet kodu gereklidir." }, 403);
+        }
+        const { data: inv } = await supabase
+          .from("invite_codes")
+          .select("*")
+          .eq("code", inviteCode)
+          .maybeSingle();
+
+        if (!inv || !inv.is_active) {
+          return reply({ ok: false, error: "Davet kodu geçersiz veya iptal edilmiş." }, 403);
+        }
+        if (inv.expires_at && Date.parse(inv.expires_at) < Date.now()) {
+          return reply({ ok: false, error: "Davet kodunun süresi dolmuş." }, 403);
+        }
+        if (Number(inv.used_count || 0) >= Number(inv.max_uses || 1)) {
+          return reply({ ok: false, error: "Bu davet kodunun kullanım limiti dolmuş." }, 403);
+        }
+
+        const { data: updatedInv, error: claimErr } = await supabase
+          .from("invite_codes")
+          .update({
+            used_count: Number(inv.used_count || 0) + 1,
+            last_used_at: new Date().toISOString(),
+          })
+          .eq("id", inv.id)
+          .eq("used_count", Number(inv.used_count || 0))
+          .eq("is_active", true)
+          .select("*")
+          .maybeSingle();
+
+        if (claimErr || !updatedInv) {
+          return reply({ ok: false, error: "Davet kodu aynı anda kullanıldı veya geçersiz. Lütfen tekrar deneyin." }, 409);
+        }
+        claimedInvite = updatedInv;
       }
+
+      const releaseInviteClaim = async () => {
+        if (!claimedInvite) return;
+        try {
+          await supabase
+            .from("invite_codes")
+            .update({ used_count: Math.max(0, Number(claimedInvite.used_count || 1) - 1) })
+            .eq("id", claimedInvite.id);
+        } catch (_) {}
+      };
+
       const email = String(body.email || "").trim().toLowerCase();
       const password = String(body.password || "");
       const displayName = String(body.display_name || "").trim() || email.split("@")[0];
-      const birthYear = body.birth_year ? Number(body.birth_year) : 1990;
-      const defaultCity = String(body.default_city || "İstanbul").trim() || "İstanbul";
+      const birthYearRaw = body.birth_year ? Number(body.birth_year) : 1990;
+      const birthYear = Number.isFinite(birthYearRaw) ? Math.min(2020, Math.max(1930, Math.round(birthYearRaw))) : 1990;
+      const defaultCity = String(body.default_city || "İstanbul").trim().slice(0, 80) || "İstanbul";
+
+      const gender = ["female", "male", "other", "unspecified"].includes(String(body.gender))
+        ? String(body.gender)
+        : "unspecified";
+      const focusMode = ["sport", "health", "daily"].includes(String(body.focus_mode))
+        ? String(body.focus_mode)
+        : "sport";
+      const deviceBrand = ["garmin", "samsung", "fitbit", "other"].includes(String(body.device_brand))
+        ? String(body.device_brand)
+        : "garmin";
+      const deviceModel = String(body.device_model || "").trim().slice(0, 80) || null;
+      const deviceCapabilities = inferDeviceCapabilities(deviceBrand, deviceModel, body.device_capabilities);
+
+      const heightNum = body.height_cm != null && body.height_cm !== "" ? Number(body.height_cm) : null;
+      const heightCm = heightNum != null && Number.isFinite(heightNum) && heightNum >= 80 && heightNum <= 250
+        ? Number(heightNum.toFixed(1))
+        : null;
+      const weightNum = body.weight_kg != null && body.weight_kg !== "" ? Number(body.weight_kg) : null;
+      const weightKg = weightNum != null && Number.isFinite(weightNum) && weightNum >= 25 && weightNum <= 300
+        ? Number(weightNum.toFixed(2))
+        : null;
+
+      const cycleLenRaw = body.cycle_length_days != null && body.cycle_length_days !== "" ? Number(body.cycle_length_days) : 28;
+      const cycleLen = Number.isFinite(cycleLenRaw) ? Math.min(45, Math.max(18, Math.round(cycleLenRaw))) : 28;
+      const periodLenRaw = body.period_length_days != null && body.period_length_days !== "" ? Number(body.period_length_days) : 5;
+      const periodLen = Number.isFinite(periodLenRaw) ? Math.min(12, Math.max(2, Math.round(periodLenRaw))) : 5;
 
       if (!email.includes("@") || email.length < 5) {
+        await releaseInviteClaim();
         return reply({ ok: false, error: "Geçerli bir e-posta adresi girin." }, 400);
       }
       if (password.length < 6) {
+        await releaseInviteClaim();
         return reply({ ok: false, error: "Şifre en az 6 karakter olmalıdır." }, 400);
       }
 
@@ -3250,6 +3601,7 @@ Deno.serve(async (req: Request) => {
         user_metadata: { display_name: displayName },
       });
       if (createErr || !created?.user) {
+        await releaseInviteClaim();
         const msg = createErr?.message?.toLowerCase().includes("already")
           ? "Bu e-posta adresi zaten kayıtlı. Giriş Yap sekmesini kullanın."
           : createErr?.message || "Hesap oluşturulamadı.";
@@ -3257,20 +3609,121 @@ Deno.serve(async (req: Request) => {
       }
 
       const newUserId = created.user.id;
+      const initWeatherCache = deviceModel
+        ? { garmin_device: { name: deviceModel, brand: deviceBrand, source: "user_settings" } }
+        : null;
+
       await supabase.from("athlete_settings").insert({
         user_id: newUserId,
         display_name: displayName,
-        birth_year: Number.isFinite(birthYear) ? birthYear : 1990,
+        birth_year: birthYear,
+        gender,
+        show_gender_badge: true,
+        height_cm: heightCm,
+        weight_kg: weightKg,
+        focus_mode: focusMode,
+        device_brand: deviceBrand,
+        device_model: deviceModel,
+        device_capabilities: deviceCapabilities,
+        adaptive_baselines: true,
+        onboarding_completed: true,
+        cycle_length_days: cycleLen,
+        period_length_days: periodLen,
+        base_rhr: 60,
+        rhr_warn_threshold: 67,
+        rhr_extreme_threshold: 73,
+        base_hrv_min: 45,
+        base_hrv_max: 75,
+        hrv_warn_threshold: 35,
+        hrv_extreme_threshold: 28,
+        weekly_routine: {},
         default_city: defaultCity,
         active_city: defaultCity,
         location_source: "DEFAULT",
+        role: "user",
+        is_active: true,
+        ...(initWeatherCache ? { weather_cache: initWeatherCache } : {}),
       });
+
+      const allowSysGemini = claimedInvite ? claimedInvite.allow_system_gemini !== false : true;
+      const providerVal = deviceBrand === "samsung" ? "health_connect" : deviceBrand === "fitbit" ? "fitbit" : "garmin";
       await supabase.from("user_integrations").insert({
         user_id: newUserId,
         use_owner_default: false,
+        provider: providerVal,
+        allow_system_gemini: allowSysGemini,
         garmin_api_base_url: DEFAULT_GARMIN_BASE,
         connection_status: "NOT_CONFIGURED",
       });
+
+      const regGarminKey = String(body.garmin_api_key || "").trim();
+      let garminConnectionStatus = "NOT_CONFIGURED";
+      if (regGarminKey && deviceBrand === "garmin") {
+        try {
+          await saveUserIntegrationKeys(supabase, newUserId, {
+            garminKey: regGarminKey,
+            updateGarmin: true,
+            geminiKey: null,
+            updateGemini: false,
+          });
+          const bearer = await exchangeGarminBearerToken(DEFAULT_GARMIN_BASE, regGarminKey, {
+            supabase,
+            userId: newUserId,
+            forceRefresh: true,
+          });
+          const testRes = await fetch(`${DEFAULT_GARMIN_BASE}/usersummary-service/usersummary/daily?calendarDate=${ist.dateStr}`, {
+            headers: { Authorization: `Bearer ${bearer}`, Accept: "application/json" },
+            signal: AbortSignal.timeout(9000),
+          });
+          garminConnectionStatus = testRes.ok ? "CONNECTED" : "ERROR";
+          await supabase
+            .from("user_integrations")
+            .update({
+              connection_status: garminConnectionStatus,
+              last_error: testRes.ok ? null : `Garmin API HTTP ${testRes.status}`,
+              last_tested_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            })
+            .eq("user_id", newUserId);
+        } catch (gErr) {
+          garminConnectionStatus = "ERROR";
+          await supabase
+            .from("user_integrations")
+            .update({
+              connection_status: "ERROR",
+              last_error: String(gErr).slice(0, 220),
+              last_tested_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            })
+            .eq("user_id", newUserId);
+        }
+      }
+
+      if (gender === "female" && /^\d{4}-\d{2}-\d{2}$/.test(String(body.cycle_start_date || "").trim())) {
+        try {
+          await supabase.from("menstrual_cycles").upsert(
+            {
+              user_id: newUserId,
+              start_date: String(body.cycle_start_date).trim(),
+              source: "manual",
+            },
+            { onConflict: "user_id,start_date" }
+          );
+        } catch (_) {}
+      }
+
+      if (weightKg != null) {
+        try {
+          const bmiVal = heightCm ? Number((weightKg / Math.pow(heightCm / 100, 2)).toFixed(1)) : null;
+          await supabase.from("body_composition").insert({
+            user_id: newUserId,
+            measured_at: new Date().toISOString(),
+            weight_kg: weightKg,
+            bmi: bmiVal,
+            source: "manual",
+          });
+        } catch (_) {}
+      }
 
       const authClient = getAuthAnonClient();
       const { data: signData, error: signErr } = await authClient.auth.signInWithPassword({ email, password });
@@ -3281,6 +3734,7 @@ Deno.serve(async (req: Request) => {
       return reply({
         ok: true,
         authenticated: true,
+        garmin_connection_status: garminConnectionStatus,
         session: signData.session,
         user: { id: newUserId, email, display_name: displayName },
       });
@@ -3311,6 +3765,9 @@ Deno.serve(async (req: Request) => {
 
       const signedUser = signRes.data.user;
       const { settings } = await ensureUserSettingsAndIntegration(supabase, signedUser);
+      if (settings?.is_active === false) {
+        return reply({ ok: false, authenticated: false, error: "Hesabınız yönetici tarafından pasife alınmıştır." }, 403);
+      }
       return reply({
         ok: true,
         authenticated: true,
@@ -3352,8 +3809,13 @@ Deno.serve(async (req: Request) => {
       let okCount = 0;
       let errorCount = 0;
       for (const s of allSettings || []) {
+        if (s.is_active === false) continue;
         const uid = s.user_id;
         const integ = intMap.get(uid) || null;
+        const { garminKey: userGarminKey, geminiKey: userGeminiKey, allowSystemGemini: userAllowSys } = resolveGarminCredentials(integ);
+        if (!userGarminKey && (action === "gunlukGarminAnalizi" || action === "dokumaniSessizGuncelle" || action === "yeniAntrenmanKontrol")) {
+          continue;
+        }
         processed++;
         try {
           if (action === "gunlukGarminAnalizi" || action === "dokumaniSessizGuncelle") {
@@ -3364,8 +3826,7 @@ Deno.serve(async (req: Request) => {
             });
             okCount++;
           } else if (action === "yeniAntrenmanKontrol") {
-            const { garminKey } = resolveGarminCredentials(integ);
-            if (garminKey) {
+            if (userGarminKey) {
               await syncFromGarminForUser(supabase, uid, ist.dateStr, s, integ, { onlyActivities: true });
             }
             const cutoff36h = new Date(Date.now() - 36 * 3600 * 1000).toISOString();
@@ -3386,7 +3847,7 @@ Deno.serve(async (req: Request) => {
                 .order("start_time_local", { ascending: false })
                 .limit(10);
 
-              const { geminiKey } = resolveGarminCredentials(integ);
+              const actCtx = buildAthletePromptContext(s);
               for (const act of unnotified) {
                 const claimIso = new Date().toISOString();
                 const { data: claimed } = await supabase
@@ -3398,7 +3859,7 @@ Deno.serve(async (req: Request) => {
                   .select("activity_id");
                 if (!claimed || claimed.length === 0) continue;
                 try {
-                  await analyzeAndNotifyWorkout(supabase, uid, act, prevActs || [], geminiKey, true, s?.display_name);
+                  await analyzeAndNotifyWorkout(supabase, uid, act, prevActs || [], userGeminiKey, true, s?.display_name, userAllowSys, actCtx);
                 } catch (wErr) {
                   await supabase
                     .from("activities")
@@ -3429,16 +3890,22 @@ Deno.serve(async (req: Request) => {
     // Authenticated single-user scope below
     const userId = authUser.id;
     const { settings, integration } = await ensureUserSettingsAndIntegration(supabase, authUser);
-    const { geminiKey } = resolveGarminCredentials(integration);
+    if (settings?.is_active === false) {
+      return reply({ ok: false, error: "Hesabınız yönetici tarafından pasife alınmıştır." }, 403);
+    }
+    const { geminiKey, allowSystemGemini } = resolveGarminCredentials(integration);
 
     if (action === "getIntegrationStatus") {
       return reply({
         ok: true,
+        provider: integration?.provider || "garmin",
+        allow_system_gemini: integration?.allow_system_gemini !== false,
+        role: settings?.role || (userId === OWNER_UUID ? "admin" : "user"),
         garmin_api_base_url: integration?.garmin_api_base_url || DEFAULT_GARMIN_BASE,
         has_garmin_key: Boolean(integration?.garmin_api_key || (integration?.use_owner_default && Deno.env.get("GARMIN_API_KEY"))),
         has_personal_garmin_key: Boolean(integration?.garmin_api_key),
         garmin_key_hint: maskKeyHint(integration?.garmin_api_key) || (integration?.use_owner_default && Deno.env.get("GARMIN_API_KEY") ? "Sistem Sahibi Kasası Aktif" : null),
-        has_gemini_key: Boolean(integration?.gemini_api_key || Deno.env.get("GEMINI_API_KEY")),
+        has_gemini_key: Boolean(integration?.gemini_api_key || (integration?.allow_system_gemini !== false && Deno.env.get("GEMINI_API_KEY"))),
         has_personal_gemini_key: Boolean(integration?.gemini_api_key),
         gemini_key_hint: maskKeyHint(integration?.gemini_api_key),
         use_owner_default: Boolean(integration?.use_owner_default),
@@ -3446,6 +3913,265 @@ Deno.serve(async (req: Request) => {
         last_error: integration?.last_error || null,
         last_tested_at: integration?.last_tested_at || null,
       });
+    }
+
+    if (action.startsWith("admin")) {
+      const adminAllowed = await isAdminUser(supabase, authUser);
+      if (!adminAllowed) {
+        return reply({ ok: false, error: "Bu işlem için yönetici yetkisi gereklidir." }, 403);
+      }
+
+      if (action === "adminListOverview") {
+        const [{ data: usersPage }, { data: allSettings }, allInts, { data: invites }] = await Promise.all([
+          supabase.auth.admin.listUsers({ page: 1, perPage: 200 }),
+          supabase.from("athlete_settings").select("*").order("updated_at", { ascending: false }),
+          getUserIntegrationSecrets(supabase, null),
+          supabase.from("invite_codes").select("*").order("created_at", { ascending: false }).limit(100),
+        ]);
+
+        const authMap = new Map<string, any>();
+        for (const u of usersPage?.users || []) authMap.set(u.id, u);
+        const intMap = new Map<string, any>();
+        for (const i of allInts || []) intMap.set(i.user_id, i);
+
+        const users = (allSettings || []).map((s: any) => {
+          const au = authMap.get(s.user_id);
+          const integ = intMap.get(s.user_id);
+          const hasPersonalGarmin = Boolean(integ?.garmin_api_key);
+          const hasOwnerKey = Boolean(integ?.use_owner_default && Deno.env.get("GARMIN_API_KEY"));
+          return {
+            user_id: s.user_id,
+            email: au?.email || null,
+            last_sign_in_at: au?.last_sign_in_at || null,
+            display_name: s.display_name || "Sporcu",
+            role: s.role || "user",
+            is_active: s.is_active !== false,
+            gender: s.gender || "unspecified",
+            birth_year: s.birth_year,
+            height_cm: s.height_cm,
+            weight_kg: s.weight_kg,
+            focus_mode: s.focus_mode || "sport",
+            device_brand: s.device_brand || "garmin",
+            device_model: s.device_model || s.weather_cache?.garmin_device?.name || null,
+            adaptive_baselines: s.adaptive_baselines !== false,
+            active_city: s.active_city || s.default_city || null,
+            provider: integ?.provider || "garmin",
+            allow_system_gemini: integ?.allow_system_gemini !== false,
+            has_garmin_key: hasPersonalGarmin || hasOwnerKey,
+            garmin_key_hint: maskKeyHint(integ?.garmin_api_key) || (hasOwnerKey ? "Sistem Sahibi Kasası" : null),
+            has_personal_gemini_key: Boolean(integ?.gemini_api_key),
+            connection_status: integ?.connection_status || "NOT_CONFIGURED",
+            last_error: integ?.last_error || null,
+            last_tested_at: integ?.last_tested_at || null,
+            updated_at: s.updated_at,
+          };
+        });
+
+        return reply({
+          ok: true,
+          summary: {
+            total_users: users.length,
+            active_users: users.filter((u: any) => u.is_active).length,
+            connected_devices: users.filter((u: any) => u.connection_status === "CONNECTED").length,
+            active_invites: (invites || []).filter((c: any) => c.is_active && Number(c.used_count || 0) < Number(c.max_uses || 1)).length,
+          },
+          users,
+          invites: invites || [],
+        });
+      }
+
+      if (action === "adminCreateInvite") {
+        const label = String(body.label || "").trim().slice(0, 80) || null;
+        const maxUsesRaw = body.max_uses != null ? Number(body.max_uses) : 1;
+        const maxUses = Number.isFinite(maxUsesRaw) ? Math.min(100, Math.max(1, Math.round(maxUsesRaw))) : 1;
+        const allowSys = body.allow_system_gemini !== false;
+        const defBrand = ["garmin", "samsung", "fitbit", "other"].includes(String(body.default_device_brand))
+          ? String(body.default_device_brand)
+          : "garmin";
+        const expDays = body.expires_days != null && body.expires_days !== "" ? Number(body.expires_days) : null;
+        const expiresAt = expDays != null && Number.isFinite(expDays) && expDays > 0
+          ? new Date(Date.now() + Math.min(365, expDays) * 86400 * 1000).toISOString()
+          : null;
+
+        const code = generateInviteCodeString();
+        const { data: createdInv, error: invErr } = await supabase
+          .from("invite_codes")
+          .insert({
+            code,
+            label,
+            created_by: userId,
+            max_uses: maxUses,
+            allow_system_gemini: allowSys,
+            default_device_brand: defBrand,
+            expires_at: expiresAt,
+          })
+          .select("*")
+          .single();
+
+        if (invErr || !createdInv) {
+          return reply({ ok: false, error: invErr?.message || "Davet kodu oluşturulamadı." }, 400);
+        }
+        return reply({
+          ok: true,
+          invite: createdInv,
+          invite_url: `https://garmin.alidincerozdemir.com/?invite=${createdInv.code}`,
+        });
+      }
+
+      if (action === "adminRevokeInvite") {
+        const inviteId = String(body.invite_id || "").trim();
+        if (!inviteId) return reply({ ok: false, error: "invite_id gereklidir." }, 400);
+        const { error: revErr } = await supabase
+          .from("invite_codes")
+          .update({ is_active: false })
+          .eq("id", inviteId);
+        if (revErr) return reply({ ok: false, error: "Davet kodu iptal edilemedi." }, 400);
+        return reply({ ok: true });
+      }
+
+      if (action === "adminUpdateUser") {
+        const targetUid = String(body.target_user_id || "").trim();
+        if (!targetUid) return reply({ ok: false, error: "target_user_id gereklidir." }, 400);
+
+        const settingsPatch: Record<string, any> = { updated_at: new Date().toISOString() };
+        if (typeof body.is_active === "boolean") {
+          if (targetUid === userId && body.is_active === false) {
+            return reply({ ok: false, error: "Kendi yönetici hesabınızı pasife alamazsınız." }, 400);
+          }
+          settingsPatch.is_active = body.is_active;
+        }
+        if (typeof body.display_name === "string" && body.display_name.trim()) {
+          settingsPatch.display_name = body.display_name.trim().slice(0, 80);
+        }
+        if (["female", "male", "other", "unspecified"].includes(String(body.gender))) {
+          settingsPatch.gender = String(body.gender);
+        }
+        if (["sport", "health", "daily"].includes(String(body.focus_mode))) {
+          settingsPatch.focus_mode = String(body.focus_mode);
+        }
+        if (["garmin", "samsung", "fitbit", "other"].includes(String(body.device_brand))) {
+          settingsPatch.device_brand = String(body.device_brand);
+        }
+        if (body.device_model !== undefined) {
+          settingsPatch.device_model = String(body.device_model || "").trim().slice(0, 80) || null;
+        }
+        if (typeof body.adaptive_baselines === "boolean") {
+          settingsPatch.adaptive_baselines = body.adaptive_baselines;
+        }
+        if (body.device_brand !== undefined || body.device_model !== undefined) {
+          settingsPatch.device_capabilities = inferDeviceCapabilities(
+            settingsPatch.device_brand || "garmin",
+            settingsPatch.device_model ?? null,
+            body.device_capabilities
+          );
+        }
+
+        if (Object.keys(settingsPatch).length > 1) {
+          const { error: uErr } = await supabase.from("athlete_settings").update(settingsPatch).eq("user_id", targetUid);
+          if (uErr) return reply({ ok: false, error: uErr.message || "Kullanıcı ayarları güncellenemedi." }, 400);
+        }
+
+        if (typeof body.allow_system_gemini === "boolean") {
+          await supabase
+            .from("user_integrations")
+            .update({ allow_system_gemini: body.allow_system_gemini, updated_at: new Date().toISOString() })
+            .eq("user_id", targetUid);
+        }
+        return reply({ ok: true });
+      }
+
+      if (action === "adminSetUserIntegration") {
+        const targetUid = String(body.target_user_id || "").trim();
+        if (!targetUid) return reply({ ok: false, error: "target_user_id gereklidir." }, 400);
+
+        const targetInt = await getUserIntegrationSecrets(supabase, targetUid);
+        const { data: targetSettings } = await supabase
+          .from("athlete_settings")
+          .select("*")
+          .eq("user_id", targetUid)
+          .maybeSingle();
+
+        const rawBase = String(body.garmin_api_base_url ?? targetInt?.garmin_api_base_url ?? DEFAULT_GARMIN_BASE).trim().replace(/\/$/, "") || DEFAULT_GARMIN_BASE;
+        const normalizedBase = normalizeGarminBaseUrl(rawBase);
+        if (!normalizedBase) {
+          return reply({ ok: false, error: "Geçersiz Garmin API adresi." }, 400);
+        }
+
+        const newGarminKey = body.garmin_api_key != null ? String(body.garmin_api_key).trim() : undefined;
+        const newGeminiKey = body.gemini_api_key != null ? String(body.gemini_api_key).trim() : undefined;
+        const candidateInt = {
+          ...(targetInt || {}),
+          garmin_api_base_url: normalizedBase,
+          ...(newGarminKey ? { garmin_api_key: newGarminKey } : {}),
+          ...(newGeminiKey !== undefined ? { gemini_api_key: newGeminiKey || null } : {}),
+        };
+        const creds = resolveGarminCredentials(candidateInt);
+        if (!creds.garminKey) {
+          return reply({ ok: false, error: "Garmin API anahtarı boş olamaz." }, 400);
+        }
+
+        try {
+          const keyChanged = Boolean(newGarminKey && newGarminKey !== targetInt?.garmin_api_key);
+          const bearer = await exchangeGarminBearerToken(creds.base, creds.garminKey, {
+            supabase,
+            userId: targetUid,
+            integration: candidateInt,
+            forceRefresh: keyChanged,
+          });
+          const testRes = await fetch(`${creds.base}/usersummary-service/usersummary/daily?calendarDate=${ist.dateStr}`, {
+            headers: { Authorization: `Bearer ${bearer}`, Accept: "application/json" },
+            signal: AbortSignal.timeout(10000),
+          });
+          if (!testRes.ok) throw new Error(`Garmin API HTTP ${testRes.status}`);
+
+          await supabase
+            .from("user_integrations")
+            .upsert(
+              {
+                user_id: targetUid,
+                garmin_api_base_url: creds.base,
+                connection_status: "CONNECTED",
+                last_error: null,
+                last_tested_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                ...(typeof body.allow_system_gemini === "boolean" ? { allow_system_gemini: body.allow_system_gemini } : {}),
+              },
+              { onConflict: "user_id" }
+            );
+
+          if (newGarminKey || newGeminiKey !== undefined) {
+            await saveUserIntegrationKeys(supabase, targetUid, {
+              garminKey: newGarminKey || null,
+              updateGarmin: Boolean(newGarminKey),
+              geminiKey: newGeminiKey !== undefined ? (newGeminiKey || null) : null,
+              updateGemini: newGeminiKey !== undefined,
+            });
+          }
+
+          let syncResult = null;
+          if (body.sync_now !== false && targetSettings) {
+            const refreshedInt = await getUserIntegrationSecrets(supabase, targetUid);
+            syncResult = await runDailyAnalysisForUser(supabase, targetUid, targetSettings, refreshedInt, ist, {
+              isSilent: false,
+              force: true,
+              isCron: false,
+            });
+          }
+
+          return reply({ ok: true, connection_status: "CONNECTED", sync_result: syncResult });
+        } catch (err) {
+          await supabase
+            .from("user_integrations")
+            .update({
+              connection_status: "ERROR",
+              last_error: String(err).slice(0, 220),
+              last_tested_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            })
+            .eq("user_id", targetUid);
+          return reply({ ok: false, error: `Garmin bağlantısı doğrulanamadı: ${String(err).slice(0, 140)}` }, 400);
+        }
+      }
     }
 
     if (action === "saveGarminIntegration" || action === "testGarminConnection") {
@@ -3727,6 +4453,18 @@ Deno.serve(async (req: Request) => {
         "manual_city_override",
         "default_city",
         "birth_year",
+        "gender",
+        "show_gender_badge",
+        "height_cm",
+        "weight_kg",
+        "focus_mode",
+        "device_brand",
+        "device_model",
+        "device_capabilities",
+        "adaptive_baselines",
+        "onboarding_completed",
+        "cycle_length_days",
+        "period_length_days",
         "base_rhr",
         "rhr_warn_threshold",
         "rhr_extreme_threshold",
@@ -3743,6 +4481,20 @@ Deno.serve(async (req: Request) => {
       const patch: Record<string, any> = { updated_at: new Date().toISOString() };
       for (const k of allowedFields) {
         if (k in body) patch[k] = body[k] === "" ? null : body[k];
+      }
+      if ("device_model" in body || "device_brand" in body) {
+        const nextBrand = String(patch.device_brand ?? settings?.device_brand ?? "garmin");
+        const nextModel = patch.device_model !== undefined ? patch.device_model : settings?.device_model;
+        if (!("device_capabilities" in body)) {
+          patch.device_capabilities = inferDeviceCapabilities(nextBrand, nextModel);
+        }
+        const existingCache = settings?.weather_cache || {};
+        if (nextModel) {
+          patch.weather_cache = {
+            ...existingCache,
+            garmin_device: { ...(existingCache.garmin_device || {}), name: nextModel, brand: nextBrand, source: "user_settings" },
+          };
+        }
       }
       const { error: setUpdErr } = await supabase.from("athlete_settings").update(patch).eq("user_id", userId);
       if (setUpdErr) {
@@ -3837,7 +4589,18 @@ Deno.serve(async (req: Request) => {
         : {};
 
       const firstName = formatAthleteFirstName(settings?.display_name);
+      const { data: coachCycles } = settings?.gender === "female"
+        ? await supabase
+            .from("menstrual_cycles")
+            .select("start_date,end_date,flow_intensity")
+            .eq("user_id", userId)
+            .order("start_date", { ascending: false })
+            .limit(6)
+        : { data: [] };
+      const coachCycleCtx = computeMenstrualPhaseContext(coachCycles || [], settings, ist.dateStr);
+      const athletePromptCtx = buildAthletePromptContext(settings, coachCycleCtx);
       const prompt = `Sen ${firstName ? `${firstName} (${settings?.birth_year ?? 1990} doğumlu) adlı sporcunun` : `sporcunun (${settings?.birth_year ?? 1990} doğumlu)`} baş performans koçusun. Sade, teknik terimsiz, samimi Türkçe yanıt ver${firstName ? ` (uygun yerde ${firstName} diye sıcak bir şekilde hitap et)` : ""}.
+Profil & Bağlam: ${athletePromptCtx}
 Bugün (${todayBio.log_date || ist.dateStr}): Hazırlık ${todayBio.readiness_score ?? "--"}/100, Toparlanma ${todayBio.hrv_nightly_avg ?? "--"} puan, Dinlenik Nabız ${todayBio.rhr ?? "--"} atım/dk, Uyku ${todayBio.sleep_score ?? "--"}/100, En Yüksek Enerji ${todayBio.body_battery_max ?? "--"}/100.
 7 Günlük Ort: Toparlanma ${avgHrv} puan, Nabız ${avgRhr} atım/dk, Uyku Ort ${deepContext.sleep_7d_avg_h ?? "--"} sa, Uyku Borcu ${deepContext.sleep_7d_debt_h} sa.
 Derin Analiz: ${JSON.stringify(deepContext)}
@@ -3848,7 +4611,7 @@ Soru: "${question}"
 JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlarına dayalı 2-4 cümle sade Türkçe koç yanıtı","action_items":["...","..."],"suggested_rotation":"chest_arms | shoulders_back | core_legs veya null"}`;
 
       const geminiErrors: string[] = [];
-      const aiAnswer = await geminiApiCagir(prompt, 0.25, geminiErrors, geminiKey);
+      const aiAnswer = await geminiApiCagir(prompt, 0.25, geminiErrors, geminiKey, allowSystemGemini);
       const qLow = question.toLowerCase();
       let fallbackAnswer = `Bugünkü Hazırlık Skorun ${todayBio.readiness_score ?? "--"}/100 (7G Ort. Toparlanma ${avgHrv} puan, Uyku Borcu ${deepContext.sleep_7d_debt_h} sa). Kas toparlanmasına göre sıradaki blok ${deepContext.recommended_rotation.title} (%${deepContext.recommended_rotation.recovery_pct} hazır). `;
       const items: string[] = [];
@@ -4148,7 +4911,8 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         ? (!targetAct.post_workout_notified_at || Boolean(body.notify))
         : Boolean(body.notify !== false);
 
-      const res = await analyzeAndNotifyWorkout(supabase, userId, targetAct, latestActs, geminiKey, shouldNotify, settings?.display_name);
+      const athleteCtx = buildAthletePromptContext(settings);
+      const res = await analyzeAndNotifyWorkout(supabase, userId, targetAct, latestActs, geminiKey, shouldNotify, settings?.display_name, allowSystemGemini, athleteCtx);
 
       await supabase.from("sync_logs").insert({
         user_id: userId,

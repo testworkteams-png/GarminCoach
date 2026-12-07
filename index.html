@@ -154,36 +154,155 @@
         </form>
 
         <form id="auth-register-form" class="auth-form hidden" onsubmit="submitUserRegister(event)">
-          <label class="auth-field">
-            <span class="auth-field-label">Ad Soyad</span>
-            <input id="reg-name" type="text" required autocomplete="name" placeholder="Adın ve soyadın" />
-          </label>
-          <label class="auth-field">
-            <span class="auth-field-label">E-posta</span>
-            <input id="reg-email" type="email" required autocomplete="email" placeholder="ornek@eposta.com" />
-          </label>
-          <label class="auth-field auth-field-pass">
-            <span class="auth-field-label">Şifre</span>
-            <span class="auth-pass-input-wrap">
-              <input id="reg-password" type="password" required minlength="6" autocomplete="new-password" placeholder="En az 6 karakter" />
-              <button type="button" class="auth-pass-toggle" onclick="toggleAuthPassword('reg-password', this)" aria-label="Şifreyi göster">Göster</button>
-            </span>
-          </label>
-          <div class="auth-row-2">
-            <label class="auth-field">
-              <span class="auth-field-label">Doğum yılı</span>
-              <input id="reg-birth" type="number" value="1990" min="1940" max="2015" placeholder="1990" />
-            </label>
-            <label class="auth-field">
-              <span class="auth-field-label">Şehir</span>
-              <input id="reg-city" type="text" value="İstanbul" placeholder="İstanbul" />
-            </label>
+          <div class="reg-steps" aria-label="Kayıt Adımları">
+            <button type="button" class="reg-step-dot active" data-reg-step="1" onclick="setRegStep(1)"><span>1</span> Hesap</button>
+            <button type="button" class="reg-step-dot" data-reg-step="2" onclick="setRegStep(2)"><span>2</span> Profil &amp; Odak</button>
+            <button type="button" class="reg-step-dot" data-reg-step="3" onclick="setRegStep(3)"><span>3</span> Saat</button>
           </div>
-          <label class="auth-remember-row">
-            <input id="reg-remember" type="checkbox" checked />
-            <span>Beni hatırla</span>
-          </label>
-          <button type="submit" id="auth-reg-btn" class="auth-submit">Hesap Oluştur</button>
+
+          <div id="reg-step-1" class="reg-step-panel">
+            <label class="auth-field">
+              <span class="auth-field-label">Davet Kodu</span>
+              <div class="reg-invite-row">
+                <input id="reg-invite-code" type="text" required autocomplete="off" placeholder="Örn. GC-8F2K9P" oninput="this.value=this.value.toUpperCase()" onblur="validateInviteCodeInput()" />
+                <button type="button" class="btn btn-sm reg-check-btn" onclick="validateInviteCodeInput()">Doğrula</button>
+              </div>
+              <span id="reg-invite-status" class="reg-invite-status">Uygulama davetiyelidir. Yöneticiden aldığın kodu gir.</span>
+            </label>
+            <label class="auth-field">
+              <span class="auth-field-label">Ad Soyad</span>
+              <input id="reg-name" type="text" required autocomplete="name" placeholder="Adın ve soyadın" />
+            </label>
+            <label class="auth-field">
+              <span class="auth-field-label">E-posta</span>
+              <input id="reg-email" type="email" required autocomplete="email" placeholder="ornek@eposta.com" />
+            </label>
+            <label class="auth-field auth-field-pass">
+              <span class="auth-field-label">Şifre</span>
+              <span class="auth-pass-input-wrap">
+                <input id="reg-password" type="password" required minlength="6" autocomplete="new-password" placeholder="En az 6 karakter" />
+                <button type="button" class="auth-pass-toggle" onclick="toggleAuthPassword('reg-password', this)" aria-label="Şifreyi göster">Göster</button>
+              </span>
+            </label>
+            <div class="reg-step-actions">
+              <button type="button" class="auth-submit" onclick="setRegStep(2)">Devam →</button>
+            </div>
+          </div>
+
+          <div id="reg-step-2" class="reg-step-panel hidden">
+            <div class="auth-row-2">
+              <label class="auth-field">
+                <span class="auth-field-label">Doğum yılı</span>
+                <input id="reg-birth" type="number" value="1992" min="1940" max="2015" placeholder="1992" />
+              </label>
+              <label class="auth-field">
+                <span class="auth-field-label">Şehir</span>
+                <input id="reg-city" type="text" value="İstanbul" placeholder="İstanbul" />
+              </label>
+            </div>
+            <div class="auth-row-2">
+              <label class="auth-field">
+                <span class="auth-field-label">Boy (cm)</span>
+                <input id="reg-height" type="number" min="120" max="230" placeholder="168" />
+              </label>
+              <label class="auth-field">
+                <span class="auth-field-label">Kilo (kg)</span>
+                <input id="reg-weight" type="number" step="0.1" min="30" max="250" placeholder="62" />
+              </label>
+            </div>
+
+            <div class="auth-field">
+              <span class="auth-field-label">Cinsiyet</span>
+              <input type="hidden" id="reg-gender" value="unspecified" />
+              <div class="reg-choice-grid" role="group" aria-label="Cinsiyet Seçimi">
+                <button type="button" class="reg-choice-chip" data-reg-gender="female" onclick="selectRegGender('female')">♀ Kadın</button>
+                <button type="button" class="reg-choice-chip" data-reg-gender="male" onclick="selectRegGender('male')">♂ Erkek</button>
+                <button type="button" class="reg-choice-chip is-selected" data-reg-gender="unspecified" onclick="selectRegGender('unspecified')">Belirtme</button>
+              </div>
+            </div>
+
+            <div id="reg-cycle-start-wrap" class="reg-cycle-box hidden">
+              <div class="auth-row-2">
+                <label class="auth-field">
+                  <span class="auth-field-label">Son Regl Başlangıcı (opsiyonel)</span>
+                  <input id="reg-cycle-start" type="date" />
+                </label>
+                <label class="auth-field">
+                  <span class="auth-field-label">Ortalama Döngü (gün)</span>
+                  <input id="reg-cycle-length" type="number" value="28" min="18" max="60" />
+                </label>
+              </div>
+              <span class="reg-field-hint">Bağışıklık Radarı luteal faz sıcaklık artışını otomatik dengeler.</span>
+            </div>
+
+            <div class="auth-field">
+              <span class="auth-field-label">Ana Odak Modu</span>
+              <input type="hidden" id="reg-focus-mode" value="health" />
+              <div class="reg-focus-grid" role="group" aria-label="Odak Seçimi">
+                <button type="button" class="reg-focus-card" data-reg-focus="sport" onclick="selectRegFocus('sport')">
+                  <strong>🏃 Spor</strong>
+                  <span>Hazırlık, HRV &amp; performans</span>
+                </button>
+                <button type="button" class="reg-focus-card is-selected" data-reg-focus="health" onclick="selectRegFocus('health')">
+                  <strong>🛡️ Sağlık</strong>
+                  <span>Bağışıklık, uyku, tahlil &amp; döngü</span>
+                </button>
+                <button type="button" class="reg-focus-card" data-reg-focus="daily" onclick="selectRegFocus('daily')">
+                  <strong>☀️ Günlük</strong>
+                  <span>Yürüyüş, hava, adım &amp; enerji</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="reg-step-actions reg-step-actions-split">
+              <button type="button" class="btn" onclick="setRegStep(1)">← Geri</button>
+              <button type="button" class="auth-submit" onclick="setRegStep(3)">Devam →</button>
+            </div>
+          </div>
+
+          <div id="reg-step-3" class="reg-step-panel hidden">
+            <label class="auth-field">
+              <span class="auth-field-label">Saat Markası</span>
+              <select id="reg-device-brand" onchange="toggleRegDeviceFields()">
+                <option value="garmin">Garmin (Aktif Senkron)</option>
+                <option value="samsung">Samsung Galaxy Watch (Faz 2 · Yakında)</option>
+                <option value="fitbit">Google Fitbit (Faz 2 · Yakında)</option>
+              </select>
+            </label>
+            <label class="auth-field">
+              <span class="auth-field-label">Saat Modeli</span>
+              <select id="reg-device-model" onchange="if(this.value==='__custom__'){document.getElementById('reg-device-model-custom')?.classList.remove('hidden');}else{document.getElementById('reg-device-model-custom')?.classList.add('hidden');}"></select>
+              <input id="reg-device-model-custom" type="text" class="hidden" placeholder="Örn. Garmin Lily 2, Venu 3S" />
+            </label>
+
+            <div id="reg-garmin-key-wrap" class="reg-garmin-box">
+              <label class="auth-field">
+                <span class="auth-field-label">Garmin API Anahtarı (opsiyonel)</span>
+                <input id="reg-garmin-key" type="password" autocomplete="off" placeholder="Şimdi yapıştırabilir veya sonra ekleyebilirsin" />
+              </label>
+              <details class="reg-guide-details">
+                <summary>Garmin API anahtarını 30 sn'de nasıl alırım?</summary>
+                <ol class="reg-guide-list">
+                  <li><strong>connect.garmin.com</strong> adresine saatinin hesabıyla giriş yap.</li>
+                  <li>Hesap / API ayarlarından oluşturduğun kişisel bağlantı anahtarını kopyala.</li>
+                  <li>İstersen yöneticin senin için daha sonra yönetim panelinden de ekleyebilir.</li>
+                </ol>
+              </details>
+            </div>
+
+            <div id="reg-phase2-note" class="reg-phase2-note hidden">
+              Samsung Galaxy Watch ve Google Fitbit doğrudan senkronizasyonu <strong>Faz 2</strong>'de açılacaktır. Şimdi hesabını oluşturup sağlık, ilaç, vücut ve döngü takibine hemen başlayabilirsin.
+            </div>
+
+            <label class="auth-remember-row">
+              <input id="reg-remember" type="checkbox" checked />
+              <span>Beni hatırla</span>
+            </label>
+            <div class="reg-step-actions reg-step-actions-split">
+              <button type="button" class="btn" onclick="setRegStep(2)">← Geri</button>
+              <button type="submit" id="auth-reg-btn" class="auth-submit">Hesabı Oluştur ve Başla</button>
+            </div>
+          </div>
         </form>
       </div>
 
@@ -213,7 +332,10 @@
 
       <div class="athlete-chip">
         <div class="athlete-chip-top">
-          <span id="side-athlete-name">Sporcu Profili</span>
+          <span class="athlete-name-wrap">
+            <span id="side-athlete-name">Sporcu Profili</span>
+            <span id="side-gender-badge" class="gender-mini-badge hidden" aria-label="Cinsiyet"></span>
+          </span>
           <span class="badge badge-ok" id="side-readiness-chip">--/100</span>
         </div>
         <div class="athlete-chip-sub" id="side-athlete-sub">Profil yükleniyor...</div>
@@ -229,6 +351,7 @@
         <button type="button" class="nav-btn" data-tab="workouts"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Antrenman &amp; Kas</span></button>
         <button type="button" class="nav-btn" data-tab="weekly"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Raporlar (Gün/Hafta/Ay/Yıl)</span></button>
         <button type="button" class="nav-btn" data-tab="archive"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>30G Doküman &amp; Arşiv</span></button>
+        <button type="button" id="nav-btn-admin" class="nav-btn hidden" data-tab="admin"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Yönetim Paneli</span></button>
       </nav>
 
       <div class="side-actions">
@@ -318,6 +441,14 @@
                     </span>
                     <span class="profile-item-chev" aria-hidden="true">›</span>
                   </button>
+                  <button type="button" id="profile-menu-admin" class="profile-menu-item hidden" role="menuitem" data-profile-tab="admin" onclick="openProfileTab('admin')">
+                    <span class="profile-item-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+                    <span class="profile-item-copy">
+                      <strong>Yönetim Paneli</strong>
+                      <span>Davet kodu, kullanıcılar ve saat bağlantıları</span>
+                    </span>
+                    <span class="profile-item-chev" aria-hidden="true">›</span>
+                  </button>
                 </div>
                 <div class="profile-menu-foot">
                   <button type="button" class="profile-logout-btn" role="menuitem" onclick="closeProfileMenu(); logoutApp();">
@@ -330,6 +461,7 @@
           </div>
         </div>
         <div class="ribbon-meta-line" aria-label="Bağlam Özeti">
+          <span id="ribbon-gender-badge" class="gender-mini-badge hidden" aria-label="Cinsiyet"></span>
           <button type="button" class="ribbon-meta-btn" id="mobile-watch-pill" onclick="openWatchSettings()" title="Saat modelini düzenlemek için tıklayın">Garmin Saat</button>
           <span class="ribbon-sep ribbon-sep-watch" aria-hidden="true">·</span>
           <button type="button" class="ribbon-meta-btn" id="pill-location" onclick="detectLiveBrowserGps()" title="Cihazın canlı GPS konumunu yenilemek için tıklayın">Konum...</button>
@@ -417,6 +549,22 @@
           </div>
           <div class="readiness-tick-ruler" id="hero-readiness-ruler" aria-hidden="true"></div>
           <p class="readiness-hero-verdict" id="hero-readiness-verdict">Günlük hazırlık özeti hazırlanıyor</p>
+        </div>
+
+        <!-- Women's Health Cycle Card (shown when gender=female) -->
+        <div class="card cycle-dash-card hidden" id="cycle-dashboard-card">
+          <div class="cycle-dash-head">
+            <span class="card-title"><span>🌸 Döngü &amp; Faz Özeti</span></span>
+            <div class="cycle-dash-actions">
+              <span class="badge badge-info mono" id="cycle-dash-badge">--</span>
+              <button type="button" class="btn btn-sm" onclick="window.GarminCycle?.openQuickLog?.()">Kayıt / Detay →</button>
+            </div>
+          </div>
+          <div class="cycle-dash-meta" id="cycle-dash-meta">Döngü günü bilgisi bekleniyor...</div>
+          <div class="cycle-dash-track">
+            <div class="cycle-dash-fill" id="cycle-dash-fill" style="width:0%"></div>
+          </div>
+          <p class="cycle-dash-tip" id="cycle-dash-tip">Son regl başlangıcını ekleyerek faz bazlı bağışıklık ve koçluk dengesini açabilirsin.</p>
         </div>
 
         <div class="card home-bars-card home-bars-accordion" id="home-bars-card">
@@ -1609,12 +1757,66 @@
                 <div class="st-group-body st-group-body-flush-bottom">
                   <div class="st-form-2col">
                     <div class="field">
+                      <label for="inp-device-brand">Saat markası</label>
+                      <select id="inp-device-brand">
+                        <option value="garmin">Garmin (Aktif)</option>
+                        <option value="samsung">Samsung Galaxy Watch (Faz 2)</option>
+                        <option value="fitbit">Google Fitbit (Faz 2)</option>
+                      </select>
+                    </div>
+                    <div class="field">
                       <label for="inp-watch-model">Saat modeli</label>
-                      <input id="inp-watch-model" placeholder="Örn. Garmin Fenix 7 Pro, Venu 3" />
+                      <input id="inp-watch-model" placeholder="Örn. Garmin Fenix 7 Pro, Venu 3, Lily 2" />
+                    </div>
+                    <div class="field">
+                      <label for="inp-gender">Cinsiyet</label>
+                      <select id="inp-gender">
+                        <option value="unspecified">Belirtilmedi</option>
+                        <option value="female">Kadın (♀)</option>
+                        <option value="male">Erkek (♂)</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="inp-focus-mode">Ana ekran odağı</label>
+                      <select id="inp-focus-mode">
+                        <option value="sport">Spor &amp; Performans</option>
+                        <option value="health">Sağlık, Uyku &amp; Bağışıklık</option>
+                        <option value="daily">Günlük Yaşam &amp; Yürüyüş</option>
+                      </select>
                     </div>
                     <div class="field">
                       <label for="inp-birth">Doğum yılı</label>
                       <input id="inp-birth" type="number" min="1920" max="2020" inputmode="numeric" />
+                    </div>
+                    <div class="field">
+                      <label for="inp-height">Boy (cm)</label>
+                      <input id="inp-height" type="number" min="120" max="230" inputmode="numeric" placeholder="168" />
+                    </div>
+                    <div class="field">
+                      <label for="inp-weight">Kilo (kg)</label>
+                      <input id="inp-weight" type="number" step="0.1" min="30" max="250" inputmode="decimal" placeholder="62" />
+                    </div>
+                  </div>
+                  <div class="toggle-list st-toggle-list st-inline-toggles">
+                    <div class="toggle-row">
+                      <div class="st-toggle-copy">
+                        <div class="st-toggle-title">Küçük cinsiyet işaretini göster (♀ / ♂)</div>
+                        <div class="st-toggle-sub">Üst şerit ve yan profil kartında zarif simge olarak görünür</div>
+                      </div>
+                      <label class="toggle-switch" aria-label="Cinsiyet İşaretini Göster">
+                        <input type="checkbox" id="toggle-show-gender-badge" checked />
+                        <span class="toggle-slider"></span>
+                      </label>
+                    </div>
+                    <div class="toggle-row">
+                      <div class="st-toggle-copy">
+                        <div class="st-toggle-title">İlk 5 günde kişisel bazları otomatik kalibre et</div>
+                        <div class="st-toggle-sub">Dinlenik nabız ve HRV eşiklerini cihaz verilerine göre uyarlar</div>
+                      </div>
+                      <label class="toggle-switch" aria-label="Otomatik Baz Kalibrasyonu">
+                        <input type="checkbox" id="toggle-adaptive-baselines" checked />
+                        <span class="toggle-slider"></span>
+                      </label>
                     </div>
                   </div>
                 </div>
@@ -1791,6 +1993,14 @@
                     <button type="submit" id="btn-save-garmin" class="btn btn-primary">Test et ve kaydet</button>
                   </div>
                 </form>
+                <details class="reg-guide-details" style="margin-top:12px;">
+                  <summary>Garmin API anahtarı nasıl alınır ve yapıştırılır?</summary>
+                  <ol class="reg-guide-list">
+                    <li>Garmin Connect hesabınızla bağladığınız kişisel API anahtarını kopyalayın.</li>
+                    <li>Üstteki <strong>Garmin API anahtarı</strong> alanına yapıştırıp <strong>Test et ve kaydet</strong> butonuna basın.</li>
+                    <li>Anahtar doğrulandığında uyku, nabız ve günlük veriler otomatik eşitlenir.</li>
+                  </ol>
+                </details>
               </div>
             </section>
 
@@ -2054,6 +2264,10 @@
             <span>İlaç &amp; Takviye</span>
             <span class="health-seg-badge mono" id="health-seg-med-badge">--</span>
           </button>
+          <button type="button" id="health-sub-btn-cycle" class="health-sub-btn hidden" role="tab" aria-selected="false" data-health-sub="cycle" onclick="switchHealthSubTab('cycle')">
+            <span>Döngü</span>
+            <span class="health-seg-badge mono" id="health-seg-cycle-badge">--</span>
+          </button>
         </div>
 
         <!-- PANEL 1: KAN TAHLİLİ -->
@@ -2178,6 +2392,16 @@
             </div>
           </details>
         </div>
+
+        <!-- PANEL 3: DÖNGÜ & KADIN SAĞLIĞI -->
+        <div id="health-panel-cycle" class="health-sub-panel hidden">
+          <div id="health-panel-cycle-body"></div>
+        </div>
+      </section>
+
+      <!-- TAB 8: YÖNETİM PANELİ (ADMİN) -->
+      <section id="tab-admin" class="tab-panel">
+        <div id="admin-panel-root" class="st-shell"></div>
       </section>
     </main>
   </div>
@@ -2589,11 +2813,103 @@
     </div>
   </div>
 
+  <!-- YÖNETİM PANELİ KULLANICI DÜZENLEME MODALI -->
+  <div class="modal-backdrop adm-modal-backdrop hidden" id="admin-user-modal" onclick="if(event.target===this)window.GarminAdmin?.closeUserModal?.()">
+    <div class="modal-card adm-modal-card">
+      <div class="card-header" style="margin-bottom:12px;">
+        <div>
+          <div class="card-title" id="adm-edit-title">Kullanıcı Düzenle</div>
+          <div class="card-sub">Profil, yetki ve saat entegrasyonunu uzaktan yönet</div>
+        </div>
+        <button type="button" class="btn btn-sm" onclick="window.GarminAdmin?.closeUserModal?.()" aria-label="Kapat">✕</button>
+      </div>
+      <input type="hidden" id="adm-edit-uid" />
+      <div class="st-form-2col">
+        <div class="field st-col-span-2">
+          <label for="adm-edit-name">Ad Soyad</label>
+          <input id="adm-edit-name" type="text" />
+        </div>
+        <div class="field">
+          <label for="adm-edit-gender">Cinsiyet</label>
+          <select id="adm-edit-gender">
+            <option value="unspecified">Belirtilmedi</option>
+            <option value="female">Kadın</option>
+            <option value="male">Erkek</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="adm-edit-focus">Odak Modu</label>
+          <select id="adm-edit-focus">
+            <option value="sport">Spor</option>
+            <option value="health">Sağlık</option>
+            <option value="daily">Günlük</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="adm-edit-brand">Saat Markası</label>
+          <select id="adm-edit-brand">
+            <option value="garmin">Garmin</option>
+            <option value="samsung">Samsung (Faz 2)</option>
+            <option value="fitbit">Fitbit (Faz 2)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="adm-edit-model">Saat Modeli</label>
+          <input id="adm-edit-model" type="text" placeholder="Örn. Garmin Lily 2" />
+        </div>
+      </div>
+      <div class="toggle-list st-toggle-list" style="margin-top:12px;">
+        <div class="toggle-row">
+          <div class="st-toggle-copy">
+            <div class="st-toggle-title">Hesap Aktif</div>
+            <div class="st-toggle-sub">Kapatılırsa kullanıcı giriş yapamaz ve cron çalışmaz</div>
+          </div>
+          <label class="toggle-switch"><input type="checkbox" id="adm-edit-active" /><span class="toggle-slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div class="st-toggle-copy">
+            <div class="st-toggle-title">Sistem Gemini AI Havuzu</div>
+            <div class="st-toggle-sub">Kullanıcı ortak AI özet ve koçluk kotasını kullanabilir</div>
+          </div>
+          <label class="toggle-switch"><input type="checkbox" id="adm-edit-sys-gemini" /><span class="toggle-slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div class="st-toggle-copy">
+            <div class="st-toggle-title">Otomatik Baz Kalibrasyonu</div>
+            <div class="st-toggle-sub">İlk 5 günde kişisel eşikleri saate göre günceller</div>
+          </div>
+          <label class="toggle-switch"><input type="checkbox" id="adm-edit-adaptive" /><span class="toggle-slider"></span></label>
+        </div>
+      </div>
+      <div class="st-form-actions" style="margin-top:12px;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.GarminAdmin?.saveUserProfile?.()">Profil &amp; Yetkileri Kaydet</button>
+      </div>
+      <div class="adm-modal-divider"></div>
+      <div class="card-sub" id="adm-edit-garmin-hint" style="margin-bottom:8px;">Bağlantı durumu</div>
+      <div class="st-form-2col">
+        <div class="field st-col-span-2">
+          <label for="adm-edit-garmin-key">Uzaktan Garmin API Anahtarı</label>
+          <input id="adm-edit-garmin-key" type="password" placeholder="Yeni Garmin anahtarı yapıştırın (isteğe bağlı)" />
+        </div>
+        <div class="field st-col-span-2">
+          <label for="adm-edit-gemini-key">Özel Gemini API Anahtarı (opsiyonel)</label>
+          <input id="adm-edit-gemini-key" type="password" placeholder="Kişisel BYOK anahtarı (opsiyonel)" />
+        </div>
+      </div>
+      <div class="st-form-actions" style="margin-top:12px;">
+        <button type="button" class="btn btn-cyan btn-sm" id="btn-adm-save-garmin" onclick="window.GarminAdmin?.saveUserGarmin?.()">Garmin Anahtarını Tanımla &amp; Test Et</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script defer src="./vendor/supabase.min.js" integrity="sha384-2zrRDgDHSYB/GN3nFW3fsZXoxEhKIr3N2h63Tc6DEOB9JJdFIu8xMJT2Cph/gBil" crossorigin="anonymous"></script>
   <script defer src="./vendor/chart.umd.min.js" integrity="sha384-NrKB+u6Ts6AtkIhwPixiKTzgSKNblyhlk0Sohlgar9UHUBzai/sgnNNWWd291xqt" crossorigin="anonymous"></script>
   <script defer src="theme-engine.js"></script>
+  <script defer src="profile-device.js"></script>
+  <script defer src="menstrual-cycle.js"></script>
+  <script defer src="admin-panel.js"></script>
   <script defer src="ai-insights.js"></script>
   <script defer src="body-scale.js"></script>
   <script defer src="health-meds.js"></script>

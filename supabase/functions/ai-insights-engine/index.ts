@@ -160,8 +160,13 @@ async function getAuthenticatedUser(req: Request, supabase: any) {
   return data.user;
 }
 
-async function callGeminiWithSystemPrompt(promptText: string, customKey?: string | null): Promise<any | null> {
-  const apiKey = (customKey && String(customKey).trim()) || Deno.env.get("GEMINI_API_KEY");
+async function callGeminiWithSystemPrompt(
+  promptText: string,
+  customKey?: string | null,
+  allowSystemFallback = true
+): Promise<any | null> {
+  const customClean = customKey && String(customKey).trim();
+  const apiKey = customClean || (allowSystemFallback ? Deno.env.get("GEMINI_API_KEY") : null);
   if (!apiKey) return null;
 
   const candidateModels = [
@@ -625,7 +630,8 @@ async function generateOrFetchInsightForUser(
   settings: any,
   customGeminiKey: string | null,
   dateStr: string,
-  force = false
+  force = false,
+  allowSystemGemini = true
 ) {
   if (!settings?.ai_insights_enabled) {
     return { disabled: true, cached: false, insight: null };
@@ -742,8 +748,39 @@ async function generateOrFetchInsightForUser(
       }
     : null;
 
+  const focusLabels: Record<string, string> = {
+    sport: "Spor & Performans",
+    health: "Sağlık & Toparlanma",
+    daily: "Günlük Yaşam & Form",
+  };
+  let cycleSummaryNote = "";
+  if (settings?.gender === "female") {
+    try {
+      const { data: cycRows } = await supabase
+        .from("menstrual_cycles")
+        .select("start_date")
+        .eq("user_id", userId)
+        .order("start_date", { ascending: false })
+        .limit(2);
+      const latestStart = cycRows?.[0]?.start_date ? String(cycRows[0].start_date).slice(0, 10) : null;
+      if (latestStart) {
+        const cLen = Number(settings?.cycle_length_days || 28);
+        const pLen = Number(settings?.period_length_days || 5);
+        const diffD = Math.floor((Date.parse(`${dateStr}T12:00:00Z`) - Date.parse(`${latestStart}T12:00:00Z`)) / 86400000);
+        if (Number.isFinite(diffD) && diffD >= 0 && diffD <= 50) {
+          const dayNum = diffD + 1;
+          const ovul = Math.max(pLen + 3, cLen - 14);
+          const ph = dayNum <= pLen ? "Regl Dönemi" : dayNum < ovul - 1 ? "Foliküler Faz" : dayNum <= ovul + 1 ? "Yumurtlama Penceresi" : "Luteal Faz";
+          cycleSummaryNote = `Döngü Bağlamı: Gün ${dayNum}/${cLen} (${ph}).`;
+        }
+      }
+    } catch (_) {}
+  }
+
   const userPrompt = `Bugünün tarihi: ${dateStr}
 ${firstName ? `Sporcunun adı: ${firstName} (doğal bir yerde adı ile hitap edebilirsin).` : ""}
+Kullanıcı Odağı: ${focusLabels[String(settings?.focus_mode || "sport")] || "Spor & Performans"}${settings?.gender === "female" ? " · Cinsiyet: Kadın" : settings?.gender === "male" ? " · Cinsiyet: Erkek" : ""}
+${cycleSummaryNote}
 Güncel Biyometrik Durum: ${JSON.stringify(todaySnapshot)}
 Son 14 Günlük Ortalamalar ve Yük Trendi: ${JSON.stringify(trendSummary)}
 En Son Aktivite: ${JSON.stringify(latestActSummary)}
@@ -758,7 +795,7 @@ Tam olarak şu geçerli JSON şemasını döndür:
   "action_tip": "Bugün uygulanabilecek tek cümlelik somut aksiyon önerisi"
 }`;
 
-  const aiOut = await callGeminiWithSystemPrompt(userPrompt, customGeminiKey);
+  const aiOut = await callGeminiWithSystemPrompt(userPrompt, customGeminiKey, allowSystemGemini);
   const fallback = buildDeterministicInsight(firstName, todayBio, trendSummary, recentActs[0]);
 
   const rawCat = String(aiOut?.category || fallback.category).toLowerCase().trim();
@@ -971,12 +1008,13 @@ Deno.serve(async (req: Request) => {
 
       const { data: allSettings } = await supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, cycle_length_days, period_length_days")
         .not("user_id", "is", null)
         .eq("ai_insights_enabled", true)
         .eq("daily_notification_enabled", true);
 
       const eligibleSettings = (allSettings || []).filter((s: any) => {
+        if (s.is_active === false) return false;
         const m = String(s.notification_time || "09:00").match(/^(\d{2}):(\d{2})$/);
         const targetH = m ? Number(m[1]) : 9;
         const targetM = m ? Number(m[2]) : 0;
@@ -1001,8 +1039,13 @@ Deno.serve(async (req: Request) => {
       }
 
       const { data: allInts } = await supabase.rpc("get_user_integration_secrets", { p_user_id: null });
-      const keyMap = new Map<string, string | null>();
-      for (const item of allInts || []) keyMap.set(item.user_id, item.gemini_api_key || null);
+      const intMap = new Map<string, { geminiKey: string | null; allowSys: boolean }>();
+      for (const item of allInts || []) {
+        intMap.set(item.user_id, {
+          geminiKey: item.gemini_api_key || null,
+          allowSys: item.allow_system_gemini !== false,
+        });
+      }
 
       let processed = 0;
       let sentCount = 0;
@@ -1011,13 +1054,15 @@ Deno.serve(async (req: Request) => {
         const uid = s.user_id;
         processed++;
         try {
+          const uInt = intMap.get(uid) || { geminiKey: null, allowSys: true };
           const gen = await generateOrFetchInsightForUser(
             supabase,
             uid,
             s,
-            keyMap.get(uid) || null,
+            uInt.geminiKey,
             ist.dateStr,
-            false
+            false,
+            uInt.allowSys
           );
 
           if (gen.insight && s.daily_notification_enabled) {
@@ -1041,12 +1086,13 @@ Deno.serve(async (req: Request) => {
     const [{ data: settings }, { data: integRows }] = await Promise.all([
       supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version, focus_mode, gender, is_active, cycle_length_days, period_length_days")
         .eq("user_id", userId)
         .maybeSingle(),
       supabase.rpc("get_user_integration_secrets", { p_user_id: userId }),
     ]);
     const integ = Array.isArray(integRows) ? integRows[0] || null : integRows || null;
+    const allowSysGemini = integ?.allow_system_gemini !== false;
 
     let activeSettings = settings;
     if (!activeSettings) {
@@ -1059,6 +1105,10 @@ Deno.serve(async (req: Request) => {
         .select("*")
         .single();
       activeSettings = inserted;
+    }
+
+    if (activeSettings?.is_active === false) {
+      return jsonResp({ ok: false, error: "Hesabınız yönetici tarafından pasife alınmıştır." }, 403, req);
     }
 
     const tokenVer = Number(activeSettings?.notif_token_version ?? 1) || 1;
@@ -1120,7 +1170,8 @@ Deno.serve(async (req: Request) => {
           activeSettings,
           integ?.gemini_api_key || null,
           ist.dateStr,
-          forceGen
+          forceGen,
+          allowSysGemini
         ),
         signNotifActionToken(supabase, userId, tokenVer),
       ]);
@@ -1235,7 +1286,8 @@ Deno.serve(async (req: Request) => {
         { ...activeSettings, ai_insights_enabled: true },
         integ?.gemini_api_key || null,
         ist.dateStr,
-        false
+        false,
+        allowSysGemini
       );
       const insightObj = gen.insight || {
         id: `test-${ist.dateStr}`,
