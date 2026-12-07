@@ -1,0 +1,34 @@
+# VitalArc — Claude Çalışma Alanı Kuralları (`CLAUDE.md`)
+
+Bu depo **VitalArc** (eski adıyla GarminCoach Pro) projesidir. Her yeni oturumda aşağıdaki kurallar geçerlidir.
+
+## 1. Dil & Proje Hafızası
+- Kullanıcıya her zaman **Türkçe** yanıt ver.
+- Güncel canlı sürümler (`sw.js`, Edge Function sürümleri, son tamamlanan işler) için işe başlamadan önce `PROJECT_STATUS.md` dosyasının **ilk ~130 satırını** oku (dosya uzun sürüm geçmişi içerdiği için tamamını okumaya gerek yoktur).
+- Her ön yüz değişikliği, yeni modül/sekme eklemesi, `sw.js` (`CACHE_NAME`) sürüm artışı, Supabase tablo/şema değişikliği veya Edge Function dağıtımının **aynı commit'i içinde** `PROJECT_STATUS.md` dosyasını mutlaka güncelle:
+  - Güncel Service Worker sürümünü (`vitalarc-shell-vXX`) ve değişen Edge Function sürümlerini güncelle.
+  - Yeni eklenen dosya, sekme, tablo, zamanlayıcı veya kuralları ilgili bölümlere ekle.
+  - **"5. Son Tamamlanan Sürümler"** listesinin en üstüne yeni sürüm özetini ekle.
+
+## 2. Temel Ortam & Mimari
+- **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı)
+- **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
+- **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
+- **Ana Kullanıcı (Owner / Admin) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor Android APK (`capacitor.config.json`, `appId: "com.testworkteams.garmincoach"` yerinde yükseltme için korunur) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`.
+- **Tasarım Sistemi:** "Titanyum Kronometre" — Karbon-Titanyum koyu zemin (`#131412` / `#181916`), `weather_sunny` aydınlık temasında Mat Alüminyum (`#f1f2ee` / `#ffffff`), kemik beyazı metin (`#eceae2`), tek vurgu Alpin Kehribar (`#d4943a`), tipografi `Barlow Condensed` + `IBM Plex Sans / Mono`.
+
+## 3. Dosya Haritası
+- `index.html`, `styles.css`, `sw.js`, `manifest.json`, `vercel.json`, `vendor/` (yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css`)
+- **JS Modülleri:** `app.js`, `body-scale.js`, `health-meds.js`, `lab-reports.js`, `ai-insights.js`, `theme-engine.js`, `profile-device.js`, `health-connect.js`, `menstrual-cycle.js`, `admin-panel.js`, `entitlements.js`, `app-updater.js`
+- **Otomasyon / Betikler:** `.github/workflows/` (`build-android-apk.yml`, `deploy-edge-functions.yml`, `garmin-token-refresh.yml`, `garmin-scale-sync.yml`), `scripts/` (`refresh_garmin_token.py`, `sync_scale_to_garmin.py`)
+- **Edge Functions (`supabase/functions/<ad>/index.ts` + `deno.json`):** `garmin-coach-engine`, `ai-insights-engine`, `parse-scale-screenshot`, `parse-lab-report`
+- **Veritabanı Migrasyonları:** `supabase/migrations/` — isimlendirme `YYYYMMDDNNNNNN_aciklama.sql` (ör. `20261207000004_admin_db_health.sql`)
+- **Diğer Ajan Kuralları:** `GEMINI.md` (Antigravity). Ortak kurallar (sürümleme, dağıtım, doğrulama) değiştiğinde `CLAUDE.md` ile senkron tut.
+
+## 4. Dağıtım, Güvenlik ve Doğrulama Kuralları
+- **Ön Yüz Sürümü (iki yer):** `index.html`, `styles.css` veya `*.js` dosyaları değiştiğinde sürümü **iki yerde birlikte** bir artır: `sw.js` → `CACHE_NAME = "vitalarc-shell-vXX"` ve `app-updater.js` → `WEB_BUILD_VERSION = "vXX"` (bu değer `window.__VITALARC_SW_VERSION` etiketini ve profil menüsü sürüm imzasını besler). Push sonrası `https://vitalarc.alidincerozdemir.com/sw.js` üzerinden canlı sürümü doğrula.
+- **Supabase Edge Functions:** Dağıtımlarda her zaman `verify_jwt: false` ve `import_map_path: "deno.json"` (`deno.json` ile birlikte) kullan.
+- **Zamanlayıcılar (`pg_cron`):** Kullanıcı açıkça istemedikçe `cron.job` zamanlayıcılarına dokunma, silme veya durdurma.
+- **Commit Öncesi Doğrulama:** JS değişikliklerinde `/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc` ile sözdizimi kontrolü ve `index.html` ↔ JS `id` eşleşme kontrolü çalıştır.
+- **Güvenlik:** API anahtarları veya gizli bilgileri koda/git'e yazma; XSS'e karşı HTML kaçışı ve `data-*` olay delegasyonu kurallarını koru.

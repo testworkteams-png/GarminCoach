@@ -35,7 +35,8 @@
 | `app-updater.js` | Native Android `VitalArcApp.startSelfUpdate` & eski APK (`≤v1.0.25`) algılamalı uygulama içi doğrudan APK indirici (`%0–%100` ilerleme), `FileProvider` sistem kurulum tetikleyici, `#app-update-banner` ve `#app-force-update-modal` |
 | `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v119"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `vendor/` & `vercel.json` | Yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css` (SHA-384 SRI) + `Content-Security-Policy` & güvenlik HTTP başlıkları |
-| `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
+| `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` dosyasının okunmasını ve her değişiklikte güncellenmesini zorunlu tutar (eski gömülü durum kopyası kaldırıldı, `CLAUDE.md` ile senkron) |
+| `CLAUDE.md` | Claude Code / Claude Desktop çalışma alanı kuralları; proje mimarisini ve `PROJECT_STATUS.md` güncelleme kurallarını otomatik yükler |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
 
 ### Sekme Yapısı (`index.html`)
