@@ -32,3 +32,10 @@ Bu depo **VitalArc** (eski adıyla GarminCoach Pro) projesidir. Her yeni oturumd
 - **Zamanlayıcılar (`pg_cron`):** Kullanıcı açıkça istemedikçe `cron.job` zamanlayıcılarına dokunma, silme veya durdurma.
 - **Commit Öncesi Doğrulama:** JS değişikliklerinde `/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc` ile sözdizimi kontrolü ve `index.html` ↔ JS `id` eşleşme kontrolü çalıştır.
 - **Güvenlik:** API anahtarları veya gizli bilgileri koda/git'e yazma; XSS'e karşı HTML kaçışı ve `data-*` olay delegasyonu kurallarını koru.
+
+## 5. İki Taraflı Geliştirme Senkronu (Claude Code ↔ Antigravity)
+Bu projede geliştirme **dönüşümlü** olarak hem Claude Code hem Antigravity ile yapılır (aynı anda değil). Güncellik her iki yönde de korunmalıdır:
+- **Oturum başında:** `git status` ve `git log --oneline -5` ile Antigravity tarafında yapılmış commit'leri veya commit edilmemiş değişiklikleri kontrol et; uzak dal öndeyse `git pull` yap. Commit edilmemiş, sana ait olmayan değişiklikleri üzerine yazma veya geri alma; önce kullanıcıya sor. Ardından `PROJECT_STATUS.md` dosyasının ilk ~130 satırını oku.
+- **Oturum sonunda:** Yapılan her değişiklik `PROJECT_STATUS.md` ile birlikte commit edilmiş olmalı; Antigravity sonraki oturumda yalnızca bu dosyaya ve git geçmişine bakarak kaldığı yerden devam edebilmelidir. Yarım kalan iş varsa `PROJECT_STATUS.md` içine not düş.
+- **Kural değişikliklerinde:** Ortak bir kural (sürümleme, dağıtım, doğrulama, güvenlik, bu senkron kuralı) eklendiğinde veya değiştiğinde `CLAUDE.md` ve `GEMINI.md` dosyalarını **aynı commit içinde** birlikte güncelle. Araca özgü kurallar yalnızca ilgili dosyada kalabilir.
+- **Tek doğru kaynak:** Proje durumu yalnızca `PROJECT_STATUS.md` içinde tutulur; `CLAUDE.md` / `GEMINI.md` içine durum kopyası yazılmaz.
