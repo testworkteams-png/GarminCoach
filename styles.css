@@ -17833,3 +17833,23 @@ html[data-theme="weather_sunny"] .adm-note {
     background-color 180ms ease,
     color 180ms ease;
 }
+
+/* v124 — Grafiklerde basılı tut & kaydır (scrub)
+   Uzun basışta Android/iOS bağlam menüsü ve metin seçimi açılmasın; scrub sırasında kart hafifçe vurgulanır. */
+.card canvas {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.card.is-scrubbing {
+  box-shadow: inset 0 0 0 1px rgba(212, 148, 58, 0.28);
+  transition: box-shadow 160ms ease;
+}
+
+html.va-chart-scrubbing,
+html.va-chart-scrubbing body {
+  -webkit-user-select: none;
+  user-select: none;
+}

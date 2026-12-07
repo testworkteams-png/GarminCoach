@@ -9606,9 +9606,183 @@ function applyChartDesignDefaults() {
 }
 window.applyChartDesignDefaults = applyChartDesignDefaults;
 
+// v124 — Grafiklerde "basılı tut & kaydır" (scrub) okuma.
+// Hızlı kaydırma karusel/sayfa kaydırması olarak kalır; parmak ~260 ms sabit tutulursa scrub modu açılır:
+// kaydırma kilitlenir, dikey kılavuz çizgi + tooltip parmağı izler, her yeni veri noktasında hafif titreşim.
+// Dinleyiciler yalnızca grafik canvas'larına bağlanır (sayfa genelinde bloklayan touchmove yok).
+const VA_SCRUB_HOLD_MS = 260;
+const VA_SCRUB_SLOP_PX = 9;
+const VA_SCRUB_LINGER_MS = 1500;
+const VA_SCRUB_SKIP_TYPES = new Set(["doughnut", "pie", "polarArea", "radar"]);
+
+function vaScrubPoint(chart, touch) {
+  const r = chart.canvas.getBoundingClientRect();
+  const area = chart.chartArea;
+  const x = Math.max(area.left, Math.min(area.right, touch.clientX - r.left));
+  const y = Math.max(area.top, Math.min(area.bottom, touch.clientY - r.top));
+  return { x, y };
+}
+
+function vaScrubShow(chart, touch) {
+  if (!chart?.chartArea) return;
+  const { x, y } = vaScrubPoint(chart, touch);
+  const els = chart.getElementsAtEventForMode({ type: "mousemove", x, y, native: null }, "index", { intersect: false, axis: "x" }, false);
+  if (!els.length) return;
+  chart.setActiveElements(els);
+  chart.tooltip?.setActiveElements(els, { x, y });
+  chart.update("none");
+  const idx = els[0].index;
+  if (chart.$vaScrubIdx !== idx) {
+    if (chart.$vaScrubIdx != null) triggerHapticTap(4);
+    chart.$vaScrubIdx = idx;
+  }
+}
+
+function vaScrubClear(chart) {
+  if (!chart || chart.$vaScrub) return;
+  try {
+    chart.setActiveElements([]);
+    chart.tooltip?.setActiveElements([], { x: 0, y: 0 });
+    vaScrubSetTooltipPosition(chart, false);
+    chart.update("none");
+  } catch (_) {}
+}
+
+// Scrub sırasında tooltip grafiğin üst kenarına sabitlenir; parmak altında kalmaz.
+function vaScrubSetTooltipPosition(chart, on) {
+  const tt = chart?.options?.plugins?.tooltip;
+  if (!tt) return;
+  if (on) {
+    if (chart.$vaPrevTooltipPos === undefined) chart.$vaPrevTooltipPos = tt.position;
+    tt.position = "vaScrubTop";
+  } else if (chart.$vaPrevTooltipPos !== undefined) {
+    tt.position = chart.$vaPrevTooltipPos;
+    chart.$vaPrevTooltipPos = undefined;
+  }
+}
+
+function bindChartScrub(canvas) {
+  if (!canvas || canvas.$vaScrubBound) return;
+  canvas.$vaScrubBound = true;
+  let hold = null;
+  const getChart = () => window.Chart?.getChart?.(canvas);
+  const cancelHold = () => {
+    if (hold) clearTimeout(hold.timer);
+    hold = null;
+  };
+  const endScrub = () => {
+    cancelHold();
+    const chart = getChart();
+    if (!chart?.$vaScrub) return;
+    chart.$vaScrub = false;
+    chart.$vaScrubIdx = null;
+    canvas.closest(".card")?.classList.remove("is-scrubbing");
+    document.documentElement.classList.remove("va-chart-scrubbing");
+    clearTimeout(chart.$vaScrubTimer);
+    chart.$vaScrubTimer = setTimeout(() => vaScrubClear(chart), VA_SCRUB_LINGER_MS);
+    chart.draw();
+  };
+
+  canvas.addEventListener(
+    "touchstart",
+    (e) => {
+      cancelHold();
+      const chart = getChart();
+      if (e.touches.length !== 1 || !chart || VA_SCRUB_SKIP_TYPES.has(chart.config.type)) {
+        endScrub();
+        return;
+      }
+      const t = e.touches[0];
+      hold = { x0: t.clientX, y0: t.clientY, last: { clientX: t.clientX, clientY: t.clientY } };
+      hold.timer = setTimeout(() => {
+        const c = getChart();
+        if (!hold || !c) return;
+        const last = hold.last;
+        hold = null;
+        c.$vaScrub = true;
+        c.$vaScrubIdx = null;
+        clearTimeout(c.$vaScrubTimer);
+        canvas.closest(".card")?.classList.add("is-scrubbing");
+        document.documentElement.classList.add("va-chart-scrubbing");
+        triggerHapticTap(10);
+        vaScrubSetTooltipPosition(c, true);
+        vaScrubShow(c, last);
+      }, VA_SCRUB_HOLD_MS);
+    },
+    { passive: true }
+  );
+
+  canvas.addEventListener(
+    "touchmove",
+    (e) => {
+      const chart = getChart();
+      if (chart?.$vaScrub) {
+        if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+        if (e.touches[0]) vaScrubShow(chart, e.touches[0]);
+        return;
+      }
+      if (hold && e.touches[0]) {
+        const t = e.touches[0];
+        if (Math.hypot(t.clientX - hold.x0, t.clientY - hold.y0) > VA_SCRUB_SLOP_PX) cancelHold();
+        else hold.last = { clientX: t.clientX, clientY: t.clientY };
+      }
+    },
+    { passive: false }
+  );
+
+  canvas.addEventListener("touchend", endScrub, { passive: true });
+  canvas.addEventListener("touchcancel", endScrub, { passive: true });
+  canvas.addEventListener("contextmenu", (e) => {
+    if (getChart()) e.preventDefault();
+  });
+}
+
+const vaChartScrubPlugin = {
+  id: "vaChartScrub",
+  afterInit(chart) {
+    if (!VA_SCRUB_SKIP_TYPES.has(chart.config.type)) bindChartScrub(chart.canvas);
+  },
+  beforeEvent(chart, args) {
+    // Scrub sırasında Chart.js'in kendi dokunma/fare işleyişi tooltip'i ezmesin
+    if (chart.$vaScrub) return false;
+  },
+  afterDatasetsDraw(chart) {
+    if (!chart.$vaScrub || !chart.chartArea) return;
+    const act = chart.getActiveElements();
+    if (!act.length) return;
+    const x = act[0].element.x;
+    const { top, bottom } = chart.chartArea;
+    const ctx = chart.ctx;
+    ctx.save();
+    ctx.strokeStyle = "rgba(212, 148, 58, 0.75)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(x, top);
+    ctx.lineTo(x, bottom);
+    ctx.stroke();
+    ctx.restore();
+  },
+};
+
+function initChartScrub() {
+  if (!window.Chart?.register || initChartScrub._done) return;
+  initChartScrub._done = true;
+  const positioners = window.Chart.Tooltip?.positioners;
+  if (positioners && !positioners.vaScrubTop) {
+    positioners.vaScrubTop = function (items) {
+      if (!items?.length || !this.chart?.chartArea) return false;
+      return { x: items[0].element.x, y: this.chart.chartArea.top, yAlign: "top" };
+    };
+  }
+  window.Chart.register(vaChartScrubPlugin);
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   window.GarminThemeEngine?.init();
   applyChartDesignDefaults();
+  initChartScrub();
   setupTabs();
   initLabCarousel();
   startIstanbulClock();
