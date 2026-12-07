@@ -1,7 +1,7 @@
 {
-  "name": "GarminCoach Pro",
-  "short_name": "GarminCoach",
-  "description": "Kişisel Garmin Biyometri, Hava Kalitesi Kadranı ve AI Performans Koçu",
+  "name": "VitalArc",
+  "short_name": "VitalArc",
+  "description": "Kişisel Biyometri, Bağışıklık Radarı, Döngü ve AI Sağlık Koçu",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

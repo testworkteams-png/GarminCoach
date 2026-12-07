@@ -117,7 +117,7 @@
     const invitesHtml = invites.length
       ? invites
           .map((inv) => {
-            const url = `https://garmin.alidincerozdemir.com/?invite=${inv.code}`;
+            const url = `https://vitalarc.alidincerozdemir.com/?invite=${inv.code}`;
             const exhausted = Number(inv.used_count || 0) >= Number(inv.max_uses || 1);
             const active = Boolean(inv.is_active && !exhausted);
             return `
@@ -269,7 +269,7 @@
     if (navigator.share) {
       try {
         await navigator.share({
-          title: "GarminCoach Pro Davetiyesi",
+          title: "VitalArc Davetiyesi",
           text: `Uygulamaya kayıt olmak için bu davet linkini kullanabilirsin (Kod: ${code}):`,
           url,
         });

@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "@supabase/supabase-js";
 
 const ALLOWED_ORIGINS = new Set([
+  "https://vitalarc.alidincerozdemir.com",
   "https://garmin.alidincerozdemir.com",
   "capacitor://localhost",
   "http://localhost",
@@ -11,7 +12,7 @@ const ALLOWED_ORIGINS = new Set([
 function getCorsHeaders(req?: Request) {
   const origin = req?.headers?.get("Origin") || "";
   const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
-  const allowOrigin = ALLOWED_ORIGINS.has(origin) || isLocal ? origin : "https://garmin.alidincerozdemir.com";
+  const allowOrigin = ALLOWED_ORIGINS.has(origin) || isLocal ? origin : "https://vitalarc.alidincerozdemir.com";
   return {
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret, x-notif-action-token",

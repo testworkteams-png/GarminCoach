@@ -7584,7 +7584,7 @@ window.exportUserHealthData = async function (format) {
     const s = state.settings || {};
     const exportPayload = {
       exported_at: new Date().toISOString(),
-      app: "GarminCoach Pro",
+      app: "VitalArc",
       profile: {
         display_name: s.display_name || state.auth.username || null,
         birth_year: s.birth_year ?? null,
@@ -8004,7 +8004,7 @@ window.exportCsv = function () {
   };
   const rows = state.biometrics.map((b) => headers.map((h) => csvCell(b[h])).join(","));
   const csv = "\uFEFF" + [headers.join(","), ...rows].join("\n");
-  downloadTextBlob(`GarminCoach_GunlukVeriler_${getIstanbulTodayIso()}.csv`, "text/csv;charset=utf-8", csv);
+  downloadTextBlob(`VitalArc_GunlukVeriler_${getIstanbulTodayIso()}.csv`, "text/csv;charset=utf-8", csv);
 };
 
 function getSavedAuthSession() {

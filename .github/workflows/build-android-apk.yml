@@ -43,7 +43,7 @@ jobs:
             VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
           fi
           RELEASE_TAG="v${VERSION_NAME}"
-          APK_FILENAME="GarminCoach-Pro-${RELEASE_TAG}.apk"
+          APK_FILENAME="VitalArc-${RELEASE_TAG}.apk"
           {
             echo "VERSION_CODE=${VERSION_CODE}"
             echo "VERSION_NAME=${VERSION_NAME}"
@@ -66,7 +66,7 @@ jobs:
       - name: Prepare web bundle (www)
         run: |
           mkdir -p www
-          cp index.html styles.css theme-engine.js ai-insights.js body-scale.js health-meds.js lab-reports.js app.js manifest.json icon.svg sw.js www/
+          cp index.html styles.css theme-engine.js profile-device.js menstrual-cycle.js admin-panel.js ai-insights.js body-scale.js health-meds.js lab-reports.js app.js manifest.json icon.svg sw.js www/
           cp -r vendor www/
 
       - name: Install npm dependencies
@@ -846,7 +846,7 @@ jobs:
               ) {
                   ensureChannels(ctx);
                   String ch = (channelId != null && !channelId.isEmpty()) ? channelId : CHANNEL_WORKOUTS;
-                  String safeTitle = (title != null && !title.isEmpty()) ? title : "GarminCoach Pro";
+                  String safeTitle = (title != null && !title.isEmpty()) ? title : "VitalArc";
                   String safeFull = (fullBody != null && !fullBody.isEmpty()) ? fullBody : shortBody;
                   String safeShort = (shortBody != null && !shortBody.isEmpty()) ? shortBody : safeFull;
 
@@ -2646,13 +2646,13 @@ jobs:
       - name: Copy APK artifact
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk "$APK_FILENAME"
-          cp android/app/build/outputs/apk/release/app-release.apk GarminCoach-Pro.apk
-          ls -lh "$APK_FILENAME" GarminCoach-Pro.apk
+          cp android/app/build/outputs/apk/release/app-release.apk VitalArc.apk
+          ls -lh "$APK_FILENAME" VitalArc.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: GarminCoach-Pro-APK
+          name: VitalArc-APK
           path: ${{ env.APK_FILENAME }}
           retention-days: 14
 
@@ -2665,7 +2665,7 @@ jobs:
             NOTES="$CUSTOM_NOTES"
           else
             COMMIT_MSG="$(git log -1 --pretty=%s)"
-            NOTES="Sabit Release Keystore ile imzalı GarminCoach Pro ${RELEASE_TAG} (versionCode: ${VERSION_CODE}).
+            NOTES="Sabit Release Keystore ile imzalı VitalArc ${RELEASE_TAG} (versionCode: ${VERSION_CODE}).
 
           Son değişiklik: ${COMMIT_MSG}
 
@@ -2676,7 +2676,7 @@ jobs:
             gh release upload "$RELEASE_TAG" "$APK_FILENAME" --clobber
           else
             gh release create "$RELEASE_TAG" "$APK_FILENAME" \
-              --title "GarminCoach Pro $RELEASE_TAG" \
+              --title "VitalArc $RELEASE_TAG" \
               --notes "$NOTES" \
               --latest
           fi

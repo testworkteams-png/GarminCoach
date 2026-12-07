@@ -1,10 +1,10 @@
 {
   "appId": "com.testworkteams.garmincoach",
-  "appName": "GarminCoach Pro",
+  "appName": "VitalArc",
   "webDir": "www",
   "bundledWebRuntime": false,
   "server": {
-    "url": "https://garmin.alidincerozdemir.com",
+    "url": "https://vitalarc.alidincerozdemir.com",
     "androidScheme": "https"
   },
   "plugins": {

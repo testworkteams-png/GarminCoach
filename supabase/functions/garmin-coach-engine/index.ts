@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "@supabase/supabase-js";
 
 const ALLOWED_ORIGINS = new Set([
+  "https://vitalarc.alidincerozdemir.com",
   "https://garmin.alidincerozdemir.com",
   "capacitor://localhost",
   "http://localhost",
@@ -11,7 +12,7 @@ const ALLOWED_ORIGINS = new Set([
 function getCorsHeaders(req?: Request) {
   const origin = req?.headers?.get("Origin") || "";
   const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
-  const allowOrigin = ALLOWED_ORIGINS.has(origin) || isLocal ? origin : "https://garmin.alidincerozdemir.com";
+  const allowOrigin = ALLOWED_ORIGINS.has(origin) || isLocal ? origin : "https://vitalarc.alidincerozdemir.com";
   return {
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
@@ -528,7 +529,7 @@ async function reverseGeocodeTr(lat: number, lon: number, fallbackName?: string 
     const phRes = await fetch(
       `https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}`,
       {
-        headers: { "User-Agent": "GarminCoachApp/1.0 (https://github.com/testworkteams-png/GarminCoach)" },
+        headers: { "User-Agent": "VitalArcApp/1.0 (https://github.com/testworkteams-png/GarminCoach)" },
         signal: AbortSignal.timeout(5000),
       }
     );
@@ -563,7 +564,7 @@ async function reverseGeocodeTr(lat: number, lon: number, fallbackName?: string 
     const nomRes = await fetch(
       `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=tr`,
       {
-        headers: { "User-Agent": "GarminCoachApp/1.0 (https://github.com/testworkteams-png/GarminCoach)" },
+        headers: { "User-Agent": "VitalArcApp/1.0 (https://github.com/testworkteams-png/GarminCoach)" },
         signal: AbortSignal.timeout(5000),
       }
     );
@@ -742,7 +743,7 @@ async function havaMotoruVeAksamKadran(
         const metRes = await fetch(
           `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${loc.active_lat.toFixed(4)}&lon=${loc.active_lon.toFixed(4)}`,
           {
-            headers: { "User-Agent": "GarminCoachApp/1.0 (https://github.com/testworkteams-png/GarminCoach)" },
+            headers: { "User-Agent": "VitalArcApp/1.0 (https://github.com/testworkteams-png/GarminCoach)" },
             signal: AbortSignal.timeout(8000),
           }
         );
@@ -1232,11 +1233,11 @@ async function sendUserNotification(
       const flatData: Record<string, string> = {
         type: notif.type,
         channel: "workouts_reports",
-        title: String(notif.title || "GarminCoach Pro"),
+        title: String(notif.title || "VitalArc"),
         short_body: shortBody,
         full_body: fullBody,
         color: "#00E5FF",
-        summary_text: summaryLabels[notif.type] || "GarminCoach Pro",
+        summary_text: summaryLabels[notif.type] || "VitalArc",
         notification_id: inserted?.id ? String(inserted.id) : "",
         notif_id: deterministicReportNotifId(`${notif.type}:${notif.activity_id ?? notif.report_date ?? notif.title}`),
         ...(notif.activity_id != null ? { activity_id: String(notif.activity_id) } : {}),
@@ -4014,7 +4015,7 @@ Deno.serve(async (req: Request) => {
         return reply({
           ok: true,
           invite: createdInv,
-          invite_url: `https://garmin.alidincerozdemir.com/?invite=${createdInv.code}`,
+          invite_url: `https://vitalarc.alidincerozdemir.com/?invite=${createdInv.code}`,
         });
       }
 

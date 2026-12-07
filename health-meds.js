@@ -914,7 +914,7 @@
     const ics = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//GarminCoach//MedSchedule//TR",
+      "PRODID:-//VitalArc//MedSchedule//TR",
       "CALSCALE:GREGORIAN",
       ...events,
       "END:VCALENDAR",
