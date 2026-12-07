@@ -2185,8 +2185,8 @@
             <section class="st-group" id="st-app-version-section">
               <header class="st-group-head">
                 <div>
-                  <h3 class="st-group-title">Uygulama Sürümü &amp; Obtainium</h3>
-                  <p class="st-group-sub">Android APK güncellemelerini tek dokunuşla denetleyin ve Obtainium üzerinden güncelleyin</p>
+                  <h3 class="st-group-title">Uygulama Sürümü &amp; Güncelleme</h3>
+                  <p class="st-group-sub">Android APK güncellemelerini uygulama içinden tek dokunuşla denetleyin ve yükleyin</p>
                 </div>
               </header>
               <div class="st-group-body" id="st-app-version-card"></div>
@@ -3003,10 +3003,11 @@
       </div>
       <p class="card-sub" id="app-force-update-msg" style="margin:6px 0 10px;"></p>
       <div class="mono" id="app-force-update-vers" style="font-size:12px; color:var(--text-muted); margin-bottom:14px;"></div>
+      <div id="app-force-update-progress" class="updater-progress-wrap hidden"></div>
       <div class="updater-actions-row">
-        <button type="button" class="btn btn-primary" id="btn-force-update-obtainium" onclick="window.VitalArcUpdater?.openObtainiumUpdate?.()">Obtainium'da Güncelle</button>
-        <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater?.openObtainiumAdd?.()">Obtainium'a Ekle</button>
-        <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater?.openApkDownload?.()">Doğrudan APK İndir</button>
+        <button type="button" class="btn btn-primary" id="btn-force-update-primary" onclick="window.VitalArcUpdater?.startUpdate?.()">Şimdi Güncelle</button>
+        <button type="button" class="btn btn-sm hidden" id="btn-force-update-cancel" onclick="window.VitalArcUpdater?.cancelUpdate?.()">İptal</button>
+        <button type="button" class="btn btn-sm" id="btn-force-update-apk" onclick="window.VitalArcUpdater?.openApkDownload?.()">Tarayıcıdan İndir</button>
       </div>
     </div>
   </div>

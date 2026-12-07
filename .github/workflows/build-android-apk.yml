@@ -323,6 +323,7 @@ jobs:
               "android.permission.RECEIVE_BOOT_COMPLETED",
               "android.permission.ACCESS_COARSE_LOCATION",
               "android.permission.ACCESS_FINE_LOCATION",
+              "android.permission.REQUEST_INSTALL_PACKAGES",
               "android.permission.health.READ_STEPS",
               "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
               "android.permission.health.READ_TOTAL_CALORIES_BURNED",
@@ -358,14 +359,8 @@ jobs:
               queries_block = "\n".join([
                   '    <queries>',
                   '        <package android:name="com.google.android.apps.healthdata" />',
-                  '        <package android:name="dev.imranr.obtainium" />',
-                  '        <package android:name="dev.imranr.obtainium.fdroid" />',
                   '        <intent>',
                   '            <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />',
-                  '        </intent>',
-                  '        <intent>',
-                  '            <action android:name="android.intent.action.VIEW" />',
-                  '            <data android:scheme="obtainium" />',
                   '        </intent>',
                   '    </queries>',
               ])
@@ -471,8 +466,44 @@ jobs:
               ])
               xml = xml.replace("</application>", app_extra, 1)
 
+          if "androidx.core.content.FileProvider" not in xml and "</application>" in xml:
+              fp_provider = "\n".join([
+                  '        <provider',
+                  '            android:name="androidx.core.content.FileProvider"',
+                  '            android:authorities="${applicationId}.fileprovider"',
+                  '            android:exported="false"',
+                  '            android:grantUriPermissions="true">',
+                  '            <meta-data',
+                  '                android:name="android.support.FILE_PROVIDER_PATHS"',
+                  '                android:resource="@xml/file_paths" />',
+                  '        </provider>',
+                  '    </application>',
+              ])
+              xml = xml.replace("</application>", fp_provider, 1)
+
+          file_paths_path = Path("android/app/src/main/res/xml/file_paths.xml")
+          file_paths_path.parent.mkdir(parents=True, exist_ok=True)
+          if file_paths_path.exists():
+              fp_xml = file_paths_path.read_text(encoding="utf-8")
+              if 'path="updates/"' not in fp_xml:
+                  entry = '    <cache-path name="apk_updates" path="updates/" />\n'
+                  if "</paths>" in fp_xml:
+                      fp_xml = fp_xml.replace("</paths>", entry + "</paths>", 1)
+                  else:
+                      fp_xml = '<?xml version="1.0" encoding="utf-8"?>\n<paths>\n' + entry + '</paths>\n'
+                  file_paths_path.write_text(fp_xml, encoding="utf-8")
+          else:
+              file_paths_path.write_text(
+                  '<?xml version="1.0" encoding="utf-8"?>\n<paths>\n    <cache-path name="apk_updates" path="updates/" />\n</paths>\n',
+                  encoding="utf-8",
+              )
+
+          assert 'android.permission.REQUEST_INSTALL_PACKAGES' in xml, "REQUEST_INSTALL_PACKAGES missing"
+          assert 'apk_updates' in file_paths_path.read_text(encoding="utf-8"), "apk_updates path missing in file_paths.xml"
+
           manifest_path.write_text(xml, encoding="utf-8")
           print(manifest_path.read_text(encoding="utf-8"))
+          print(file_paths_path.read_text(encoding="utf-8"))
           PY
 
       - name: Write native Android notification, FCM, alarm and share classes
@@ -3319,20 +3350,30 @@ jobs:
           import android.net.Uri;
           import android.os.Build;
           import android.os.Bundle;
+          import android.provider.Settings;
           import android.util.Base64;
           import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
           import androidx.activity.result.ActivityResultLauncher;
           import androidx.core.app.ActivityCompat;
           import androidx.core.content.ContextCompat;
+          import androidx.core.content.FileProvider;
           import androidx.health.connect.client.PermissionController;
           import com.getcapacitor.BridgeActivity;
           import com.google.firebase.messaging.FirebaseMessaging;
+          import java.io.BufferedInputStream;
           import java.io.ByteArrayOutputStream;
+          import java.io.File;
+          import java.io.FileOutputStream;
           import java.io.InputStream;
           import java.lang.ref.WeakReference;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.util.Locale;
           import java.util.Set;
+          import java.util.concurrent.ExecutorService;
           import java.util.concurrent.Executors;
+          import java.util.concurrent.atomic.AtomicBoolean;
           import org.json.JSONObject;
 
           public class MainActivity extends BridgeActivity {
@@ -3341,6 +3382,12 @@ jobs:
               private volatile String pendingSharedPdfBase64 = null;
               private volatile String pendingNotifRouteJson = null;
               private ActivityResultLauncher<Set<String>> hcPermLauncher = null;
+              private final ExecutorService apkUpdateExecutor = Executors.newSingleThreadExecutor();
+              private final AtomicBoolean apkDownloadInProgress = new AtomicBoolean(false);
+              private volatile boolean apkDownloadCancelRequested = false;
+              private volatile File pendingInstallApkFile = null;
+              private volatile String pendingInstallApkUrl = null;
+              private volatile boolean waitingInstallPermission = false;
 
               public static void evalJsIfAlive(final String js) {
                   final MainActivity act = activeInstance.get();
@@ -3467,20 +3514,92 @@ jobs:
                   }
               }
 
-              public class AppUpdateBridge {
-                  private String findObtainiumPackage() {
-                      PackageManager pm = getPackageManager();
-                      String[] candidates = new String[] { "dev.imranr.obtainium", "dev.imranr.obtainium.fdroid" };
-                      for (String pkg : candidates) {
-                          try {
-                              pm.getPackageInfo(pkg, 0);
-                              return pkg;
-                          } catch (Exception ignored) {
-                          }
+              private void emitUpdateState(String state, int percent, long downloadedBytes, long totalBytes, String message) {
+                  try {
+                      JSONObject obj = new JSONObject();
+                      obj.put("state", state);
+                      obj.put("percent", percent);
+                      obj.put("downloadedBytes", downloadedBytes);
+                      obj.put("totalBytes", totalBytes);
+                      if (message != null && !message.isEmpty()) {
+                          obj.put("message", message);
                       }
-                      return null;
+                      evalJsIfAlive("window.VitalArcUpdater && window.VitalArcUpdater.onNativeUpdateState(" + JSONObject.quote(obj.toString()) + ");");
+                  } catch (Exception ignored) {
                   }
+              }
 
+              private boolean isAllowedApkUrl(String url) {
+                  if (url == null) return false;
+                  String trimmed = url.trim();
+                  if (!trimmed.startsWith("https://github.com/testworkteams-png/GarminCoach/releases/download/")) {
+                      return false;
+                  }
+                  int qIdx = trimmed.indexOf('?');
+                  String pathPart = qIdx >= 0 ? trimmed.substring(0, qIdx) : trimmed;
+                  return pathPart.toLowerCase(Locale.US).endsWith(".apk");
+              }
+
+              private void launchApkInstaller(final File apkFile) {
+                  runOnUiThread(() -> {
+                      if (apkFile == null || !apkFile.exists()) {
+                          emitUpdateState("error", 0, 0L, 0L, "İndirilen APK dosyası bulunamadı.");
+                          return;
+                      }
+                      try {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+                              pendingInstallApkFile = apkFile;
+                              waitingInstallPermission = true;
+                              emitUpdateState(
+                                  "permission_required",
+                                  100,
+                                  apkFile.length(),
+                                  apkFile.length(),
+                                  "Bilinmeyen kaynaklardan kurulum izni açıldığında güncelleme otomatik devam eder."
+                              );
+                              Intent permIntent = new Intent(
+                                  Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                  Uri.parse("package:" + getPackageName())
+                              );
+                              permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                              startActivity(permIntent);
+                              return;
+                          }
+                          Uri contentUri = FileProvider.getUriForFile(
+                              MainActivity.this,
+                              getPackageName() + ".fileprovider",
+                              apkFile
+                          );
+                          Intent installIntent = new Intent(Intent.ACTION_VIEW);
+                          installIntent.setDataAndType(contentUri, "application/vnd.android.package-archive");
+                          installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                          emitUpdateState("installing", 100, apkFile.length(), apkFile.length(), null);
+                          startActivity(installIntent);
+                      } catch (Exception ex) {
+                          emitUpdateState("error", 0, 0L, 0L, "Android kurulum ekranı açılamadı.");
+                      }
+                  });
+              }
+
+              private void cleanupOldUpdateCache() {
+                  apkUpdateExecutor.execute(() -> {
+                      try {
+                          File updatesDir = new File(getCacheDir(), "updates");
+                          if (!updatesDir.exists() || !updatesDir.isDirectory()) return;
+                          File[] files = updatesDir.listFiles();
+                          if (files == null) return;
+                          for (File f : files) {
+                              if (f != null && f.isFile() && (f.getName().endsWith(".apk") || f.getName().endsWith(".part"))) {
+                                  //noinspection ResultOfMethodCallIgnored
+                                  f.delete();
+                              }
+                          }
+                      } catch (Exception ignored) {
+                      }
+                  });
+              }
+
+              public class AppUpdateBridge {
                   @JavascriptInterface
                   public String getAppInfoJson() {
                       JSONObject obj = new JSONObject();
@@ -3489,45 +3608,176 @@ jobs:
                           long vCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                               ? pInfo.getLongVersionCode()
                               : (long) pInfo.versionCode;
-                          String obtPkg = findObtainiumPackage();
+                          boolean canInstall = Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                              || getPackageManager().canRequestPackageInstalls();
                           obj.put("packageName", getPackageName());
                           obj.put("versionCode", vCode);
                           obj.put("versionName", pInfo.versionName != null ? pInfo.versionName : "");
-                          obj.put("obtainiumInstalled", obtPkg != null);
-                          obj.put("obtainiumPackage", obtPkg != null ? obtPkg : JSONObject.NULL);
+                          obj.put("supportsSelfUpdate", true);
+                          obj.put("canRequestPackageInstalls", canInstall);
                       } catch (Exception ignored) {
                       }
                       return obj.toString();
                   }
 
                   @JavascriptInterface
-                  public boolean openObtainium(String addDeepLink, String fallbackUrl) {
-                      String obtPkg = findObtainiumPackage();
-                      if (obtPkg != null) {
-                          try {
-                              Intent launchIntent = getPackageManager().getLaunchIntentForPackage(obtPkg);
-                              if (launchIntent != null) {
-                                  launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                                  startActivity(launchIntent);
-                                  return true;
-                              }
-                          } catch (Exception ignored) {
-                          }
+                  public boolean startSelfUpdate(final String apkUrl) {
+                      if (!isAllowedApkUrl(apkUrl)) {
+                          emitUpdateState("error", 0, 0L, 0L, "Geçersiz APK indirme adresi.");
+                          return false;
                       }
-                      return openObtainiumAdd(addDeepLink, fallbackUrl);
+                      final String cleanUrl = apkUrl.trim();
+                      if (pendingInstallApkFile != null
+                          && pendingInstallApkFile.exists()
+                          && cleanUrl.equals(pendingInstallApkUrl)
+                          && !apkDownloadInProgress.get()) {
+                          launchApkInstaller(pendingInstallApkFile);
+                          return true;
+                      }
+                      if (!apkDownloadInProgress.compareAndSet(false, true)) {
+                          return false;
+                      }
+                      apkDownloadCancelRequested = false;
+                      apkUpdateExecutor.execute(() -> {
+                          HttpURLConnection conn = null;
+                          InputStream in = null;
+                          FileOutputStream out = null;
+                          File partFile = null;
+                          try {
+                              emitUpdateState("downloading", 0, 0L, 0L, null);
+                              String currentUrl = cleanUrl;
+                              for (int hop = 0; hop <= 5; hop++) {
+                                  if (!currentUrl.startsWith("https://")) {
+                                      throw new SecurityException("Insecure redirect URL");
+                                  }
+                                  URL u = new URL(currentUrl);
+                                  conn = (HttpURLConnection) u.openConnection();
+                                  conn.setInstanceFollowRedirects(false);
+                                  conn.setConnectTimeout(20000);
+                                  conn.setReadTimeout(30000);
+                                  conn.setRequestProperty("User-Agent", "VitalArc-Android");
+                                  int code = conn.getResponseCode();
+                                  if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                                      String loc = conn.getHeaderField("Location");
+                                      conn.disconnect();
+                                      conn = null;
+                                      if (loc == null || loc.trim().isEmpty()) {
+                                          throw new IllegalStateException("Empty redirect");
+                                      }
+                                      currentUrl = loc.trim();
+                                      continue;
+                                  }
+                                  if (code != 200) {
+                                      throw new IllegalStateException("HTTP " + code);
+                                  }
+                                  break;
+                              }
+                              if (conn == null) {
+                                  throw new IllegalStateException("Too many redirects");
+                              }
+
+                              long totalBytes = conn.getContentLengthLong();
+                              File updatesDir = new File(getCacheDir(), "updates");
+                              if (!updatesDir.exists()) {
+                                  //noinspection ResultOfMethodCallIgnored
+                                  updatesDir.mkdirs();
+                              }
+                              partFile = new File(updatesDir, "VitalArc-update.apk.part");
+                              if (partFile.exists()) {
+                                  //noinspection ResultOfMethodCallIgnored
+                                  partFile.delete();
+                              }
+
+                              in = new BufferedInputStream(conn.getInputStream());
+                              out = new FileOutputStream(partFile);
+                              byte[] buf = new byte[16384];
+                              byte[] magic = new byte[4];
+                              int magicLen = 0;
+                              long downloaded = 0L;
+                              int lastPercent = 0;
+                              long lastEmitMs = 0L;
+                              int read;
+                              while ((read = in.read(buf)) != -1) {
+                                  if (apkDownloadCancelRequested) {
+                                      try { out.close(); } catch (Exception ignored) {}
+                                      out = null;
+                                      //noinspection ResultOfMethodCallIgnored
+                                      partFile.delete();
+                                      emitUpdateState("cancelled", 0, downloaded, totalBytes, null);
+                                      return;
+                                  }
+                                  if (magicLen < 4) {
+                                      int take = Math.min(4 - magicLen, read);
+                                      System.arraycopy(buf, 0, magic, magicLen, take);
+                                      magicLen += take;
+                                  }
+                                  out.write(buf, 0, read);
+                                  downloaded += read;
+                                  long now = System.currentTimeMillis();
+                                  int pct = totalBytes > 0
+                                      ? (int) Math.min(99L, (downloaded * 100L) / totalBytes)
+                                      : 0;
+                                  if (now - lastEmitMs >= 200L || (totalBytes > 0 && pct - lastPercent >= 2)) {
+                                      lastEmitMs = now;
+                                      lastPercent = pct;
+                                      emitUpdateState("downloading", pct, downloaded, totalBytes, null);
+                                  }
+                              }
+                              out.flush();
+                              out.close();
+                              out = null;
+
+                              emitUpdateState("verifying", 100, downloaded, Math.max(totalBytes, downloaded), null);
+
+                              boolean validZipMagic = magicLen == 4
+                                  && magic[0] == 0x50
+                                  && magic[1] == 0x4B
+                                  && magic[2] == 0x03
+                                  && magic[3] == 0x04;
+                              if (downloaded < 500_000L || !validZipMagic) {
+                                  throw new IllegalStateException("Invalid APK payload");
+                              }
+
+                              File finalFile = new File(updatesDir, "VitalArc-update.apk");
+                              if (finalFile.exists()) {
+                                  //noinspection ResultOfMethodCallIgnored
+                                  finalFile.delete();
+                              }
+                              if (!partFile.renameTo(finalFile)) {
+                                  throw new IllegalStateException("Rename failed");
+                              }
+                              partFile = null;
+                              pendingInstallApkFile = finalFile;
+                              pendingInstallApkUrl = cleanUrl;
+                              launchApkInstaller(finalFile);
+                          } catch (Exception ex) {
+                              if (partFile != null && partFile.exists()) {
+                                  //noinspection ResultOfMethodCallIgnored
+                                  partFile.delete();
+                              }
+                              emitUpdateState("error", 0, 0L, 0L, "APK indirilemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.");
+                          } finally {
+                              try { if (out != null) out.close(); } catch (Exception ignored) {}
+                              try { if (in != null) in.close(); } catch (Exception ignored) {}
+                              if (conn != null) conn.disconnect();
+                              apkDownloadInProgress.set(false);
+                          }
+                      });
+                      return true;
+                  }
+
+                  @JavascriptInterface
+                  public void cancelSelfUpdate() {
+                      apkDownloadCancelRequested = true;
+                  }
+
+                  @JavascriptInterface
+                  public boolean openObtainium(String addDeepLink, String fallbackUrl) {
+                      return openExternalUrl(fallbackUrl);
                   }
 
                   @JavascriptInterface
                   public boolean openObtainiumAdd(String addDeepLink, String fallbackUrl) {
-                      if (addDeepLink != null && !addDeepLink.trim().isEmpty()) {
-                          try {
-                              Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(addDeepLink.trim()));
-                              intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                              startActivity(intent);
-                              return true;
-                          } catch (Exception ignored) {
-                          }
-                      }
                       return openExternalUrl(fallbackUrl);
                   }
 
@@ -3563,6 +3813,7 @@ jobs:
                       wv.addJavascriptInterface(new AppUpdateBridge(), "VitalArcApp");
                   }
 
+                  cleanupOldUpdateCache();
                   requestPostNotifPermissionIfNeeded();
                   fetchFcmTokenAsync();
                   handleShareIntent(getIntent());
@@ -3573,6 +3824,20 @@ jobs:
               public void onResume() {
                   super.onResume();
                   activeInstance = new WeakReference<>(this);
+                  if (waitingInstallPermission && pendingInstallApkFile != null && pendingInstallApkFile.exists()) {
+                      waitingInstallPermission = false;
+                      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getPackageManager().canRequestPackageInstalls()) {
+                          launchApkInstaller(pendingInstallApkFile);
+                      } else {
+                          emitUpdateState(
+                              "error",
+                              100,
+                              pendingInstallApkFile.length(),
+                              pendingInstallApkFile.length(),
+                              "Kurulum izni verilmedi. İzin verip tekrar deneyin."
+                          );
+                      }
+                  }
               }
 
               @Override
@@ -3780,7 +4045,7 @@ jobs:
 
           Son değişiklik: ${COMMIT_MSG}
 
-          Obtainium ile takip ediyorsanız tek dokunuşla güncelleyebilirsiniz."
+          VitalArc uygulaması içinden tek dokunuşla doğrudan güncelleyebilirsiniz."
           fi
 
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then

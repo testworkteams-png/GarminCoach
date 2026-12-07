@@ -15439,7 +15439,7 @@ html[data-theme="weather_sunny"] .adm-modal-card {
   }
 }
 
-/* Plan Segmentation, Entitlement Lock Overlays & Obtainium Updater */
+/* Plan Segmentation, Entitlement Lock Overlays & Direct APK Updater */
 .plan-badge {
   display: inline-flex;
   align-items: center;
@@ -15709,6 +15709,37 @@ html[data-theme="weather_sunny"] .adm-modal-card {
   flex-wrap: wrap;
   margin-top: 12px;
 }
+.updater-progress-wrap {
+  width: 100%;
+  margin-top: 8px;
+}
+.updater-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.updater-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #0ea5e9);
+  transition: width 180ms ease;
+}
+.updater-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.updater-progress-err {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: #fca5a5;
+}
 .admin-kpi-sub {
   display: block;
   margin-top: 4px;
@@ -15745,6 +15776,12 @@ html[data-theme="weather_sunny"] .updater-kv {
 html[data-theme="weather_sunny"] .app-update-banner {
   background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(255, 255, 255, 0.95));
   border-color: rgba(2, 132, 199, 0.35);
+}
+html[data-theme="weather_sunny"] .updater-progress-track {
+  background: rgba(15, 23, 42, 0.12);
+}
+html[data-theme="weather_sunny"] .updater-progress-err {
+  color: #b91c1c;
 }
 
 @media (max-width: 720px) {

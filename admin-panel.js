@@ -260,7 +260,7 @@
       <section class="st-group admin-section">
         <header class="st-group-head">
           <div>
-            <h3 class="st-group-title">Android APK &amp; Obtainium Güncelleme Yönetimi</h3>
+            <h3 class="st-group-title">Android APK Güncelleme Yönetimi</h3>
             <p class="st-group-sub">GitHub son APK sürümü: ${esc(appLatest?.latest_version_name ? `v${appLatest.latest_version_name} (Kod: ${appLatest.latest_version_code || "--"})` : "Henüz yayın yok")}</p>
           </div>
         </header>
@@ -277,7 +277,7 @@
             </div>
             <div class="field st-col-span-2">
               <label for="adm-force-msg">Zorunlu Güncelleme Mesajı</label>
-              <input id="adm-force-msg" type="text" maxlength="250" placeholder="Güvenlik ve uyumluluk için lütfen Obtainium üzerinden güncelleyin." value="${esc(appRelCfg.force_update_message || "")}" />
+              <input id="adm-force-msg" type="text" maxlength="250" placeholder="Güvenlik ve uyumluluk için lütfen uygulamayı en güncel sürüme yükseltin." value="${esc(appRelCfg.force_update_message || "")}" />
             </div>
             <div class="st-col-span-2 st-form-actions">
               <button type="submit" class="btn btn-primary btn-sm" id="btn-adm-save-release">APK Sürüm Kuralını Kaydet</button>

@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `vitalarc-shell-v115` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `vitalarc-shell-v116` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`, `appId: "com.testworkteams.garmincoach"` yerinde yükseltme uyumlu) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -32,8 +32,8 @@
 | `menstrual-cycle.js` | Kadın sağlığı döngü takibi (`menstrual_cycles`), faz hesaplama, ana ekran döngü kartı, Sağlık sekmesi `Döngü` paneli ve luteal faz düzeltme bağlamı |
 | `admin-panel.js` | Uygulama içi Yönetici Paneli (`#tab-admin`), davet kodu/linki üretme (`invite_codes` segment seçimi dahil), kullanıcı yönetimi/segment yükseltme, Android APK sürüm kuralı & uzaktan Garmin API anahtarı tanımlama/test |
 | `entitlements.js` | 3 kademeli segmentasyon motoru (`free` Temel / `plus` Plus / `pro` Pro), kilitli özellik önizleme katmanları (`.plan-lock-overlay`), `#plan-upgrade-modal` ve Hesap sekmesi plan kartı |
-| `app-updater.js` | Native Android `VitalArcApp` ve eski APK (`≤v1.0.24`) köprü sinyalleri üzerinden APK sürüm & Obtainium kontrolü, `#app-update-banner`, `#app-force-update-modal`, Capacitor harici link yönlendirmesi ve `obtainium://add/...` doğrudan uygulama sayfası yönlendirmesi |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v115"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `app-updater.js` | Native Android `VitalArcApp.startSelfUpdate` & eski APK (`≤v1.0.25`) algılamalı uygulama içi doğrudan APK indirici (`%0–%100` ilerleme), `FileProvider` sistem kurulum tetikleyici, `#app-update-banner` ve `#app-force-update-modal` |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v116"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `vendor/` & `vercel.json` | Yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css` (SHA-384 SRI) + `Content-Security-Policy` & güvenlik HTTP başlıkları |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
@@ -88,7 +88,7 @@
 ---
 
 ## 4. Geliştirme ve Yayınlama Kuralları (Yeni Sohbet Kılavuzu)
-1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v115` → `vitalarc-shell-v116`).
+1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v116` → `vitalarc-shell-v117`).
 2. **Edge Function Dağıtımı:** Supabase MCP `deploy_edge_function` çağrılarında her zaman `import_map_path: "deno.json"` (içeriği `deno.json` ile birlikte) ve `verify_jwt: false` parametrelerini verin.
 3. **Doğrulama:** Push öncesinde JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`) ile sözdizimi/smoke testi ve HTML `id` eşleşme kontrolü çalıştırın; GitHub Pages yayını (~18 sn) sonrası `https://vitalarc.alidincerozdemir.com/sw.js` üzerinden yeni sürümü doğrulayın.
 4. **Sohbet Hijyeni:** Antigravity'de yeni bir özellik eklerken yeni sohbet açıp *"PROJECT_STATUS.md dosyasını oku, ..."* diyerek başlamak gereksiz bağlam ve token tüketimini önler.
@@ -96,6 +96,9 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v116` / APK `v1.0.26` (Obtainium Bağımlılığı Kaldırıldı — Uygulama İçi Doğrudan APK İndirme & Kurulum `self-updater` — `.github/workflows/build-android-apk.yml`, `app-updater.js`, `index.html`, `admin-panel.js`, `styles.css`, `sw.js`):**
+  - **Native Android Öz-Güncelleyici (`.github/workflows/build-android-apk.yml`):** `AndroidManifest.xml` içine `REQUEST_INSTALL_PACKAGES` eklendi, Obtainium `<queries>` girdileri kaldırıldı ve `res/xml/file_paths.xml` içine `<cache-path name="apk_updates" path="updates/" />` tanımlandı. `MainActivity.java` içindeki `AppUpdateBridge` artık GitHub Release APK dosyasını HTTPS doğrulaması + ZIP/APK sihirli bayt kontrolüyle uygulama önbelleğine indirip `%0–%100` canlı ilerlemeyi `VitalArcUpdater.onNativeUpdateState` üzerinden yayınlar; ilk kurulumda `canRequestPackageInstalls()` yoksa ayarlar ekranına yönlendirip `onResume()` ile otomatik devam eder ve Android `FileProvider` paket yükleyicisini doğrudan açar.
+  - **Tek Butonlu Ön Yüz Deneyimi (`app-updater.js`, `index.html`, `admin-panel.js`, `styles.css`, `sw.js` `vitalarc-shell-v116`):** Banner, Ayarlar sürüm kartı ve zorunlu güncelleme modalındaki Obtainium referansları kaldırılarak **`Şimdi Güncelle`** (`startUpdate()`) + canlı ilerleme çubuğu (`.updater-progress-wrap`) + **`İptal`** (`cancelUpdate()`) akışına geçildi; `≤v1.0.25` APKs için `v1.0.26` geçişinde doğrudan APK indirme yedek yolu korundu.
 - **`v115` (Obtainium Doğrudan Uygulama Sayfası Derin Bağlantısı `obtainium://add/...` — `app-updater.js`, `sw.js`):**
   - **Kök Neden & Düzeltme (`app-updater.js`, `sw.js` `vitalarc-shell-v115`):** Önceki `obtainium://app/<JSON>` bağlantısı Obtainium içinde her zaman *"uygulama'yı içe aktar / overwrite existing app"* onay penceresini açıp uygulamanın takip kaydını sıfırlayarak (`1.0.24 -> Bilin...`) ana listeye dönüyordu. Bağlantı `obtainium://add/https://github.com/testworkteams-png/GarminCoach` (ve `apps.obtainium.imranr.dev/redirect`) formatına geçirilerek VitalArc zaten takipteyse doğrudan uygulama detay sayfasının açılması, takipte değilse repo URL'sinin hazır doldurulması sağlandı; Ayarlar sürüm kartındaki mükerrer `Obtainium'a Ekle` butonu sadeleştirildi.
 - **`v114` (Eski Android APK (`≤v1.0.24`) Sürüm Tespiti & Obtainium/APK Yönlendirmesi — `app-updater.js`, `sw.js`):**

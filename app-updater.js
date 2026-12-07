@@ -11,6 +11,13 @@
     checking: false,
     lastCheckedAt: 0,
     visBound: false,
+    download: {
+      state: "idle",
+      percent: 0,
+      downloadedBytes: 0,
+      totalBytes: 0,
+      message: "",
+    },
   };
 
   function esc(v) {
@@ -22,15 +29,21 @@
       .replace(/'/g, "&#39;");
   }
 
+  function formatMb(bytes) {
+    const n = Number(bytes || 0);
+    if (!(n > 0)) return "";
+    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
   function getInstalledInfo() {
     let info = {
       isAndroidNative: false,
       isLegacyApk: false,
+      supportsSelfUpdate: false,
+      canRequestPackageInstalls: false,
       packageName: "com.testworkteams.garmincoach",
       versionCode: 0,
       versionName: null,
-      obtainiumInstalled: false,
-      obtainiumPackage: null,
     };
     let parsedNative = false;
     try {
@@ -40,11 +53,11 @@
         info = {
           isAndroidNative: true,
           isLegacyApk: false,
+          supportsSelfUpdate: Boolean(parsed.supportsSelfUpdate || window.VitalArcApp?.startSelfUpdate),
+          canRequestPackageInstalls: Boolean(parsed.canRequestPackageInstalls),
           packageName: parsed.packageName || "com.testworkteams.garmincoach",
           versionCode: Number(parsed.versionCode || 0),
           versionName: parsed.versionName || null,
-          obtainiumInstalled: Boolean(parsed.obtainiumInstalled),
-          obtainiumPackage: parsed.obtainiumPackage || null,
         };
         parsedNative = true;
       }
@@ -66,11 +79,11 @@
         info = {
           isAndroidNative: true,
           isLegacyApk: true,
+          supportsSelfUpdate: false,
+          canRequestPackageInstalls: false,
           packageName: "com.testworkteams.garmincoach",
           versionCode: hasHealthConnect ? 124 : 120,
           versionName: hasHealthConnect ? "≤1.0.24" : "≤1.0.21",
-          obtainiumInstalled: false,
-          obtainiumPackage: null,
         };
       }
     }
@@ -79,17 +92,9 @@
     return info;
   }
 
-  function buildObtainiumLinks(repoUrl, apkUrl) {
-    const cleanRepo = String(repoUrl || DEFAULT_REPO_URL).replace(/\/+$/, "");
-    const addDeepLink = `obtainium://add/${cleanRepo}`;
-    const addRedirectUrl = `https://apps.obtainium.imranr.dev/redirect?r=${encodeURIComponent(addDeepLink)}`;
-    return {
-      addDeepLink,
-      addRedirectUrl,
-      deepLink: addDeepLink,
-      redirectUrl: addRedirectUrl,
-      apkUrl: apkUrl || `${cleanRepo}/releases/latest`,
-    };
+  function getApkDownloadUrl() {
+    const cleanRepo = String(_state.remote?.obtainium_repo_url || DEFAULT_REPO_URL).replace(/\/+$/, "");
+    return _state.remote?.apk_url || `${cleanRepo}/releases/latest`;
   }
 
   function getDismissedInfo() {
@@ -123,45 +128,124 @@
     if (!w) window.location.href = url;
   }
 
-  function openObtainiumUpdate() {
-    const info = _state.installed || getInstalledInfo();
-    const links = buildObtainiumLinks(_state.remote?.obtainium_repo_url, _state.remote?.apk_url);
-    if (info.obtainiumInstalled && window.VitalArcApp?.openObtainiumAdd) {
-      const launched = window.VitalArcApp.openObtainiumAdd(links.addDeepLink, links.addRedirectUrl);
-      if (launched) return;
-      const fallback = window.VitalArcApp?.openObtainium?.(links.addDeepLink, links.addRedirectUrl);
-      if (!fallback) _state.toast?.("Obtainium veya indirme bağlantısı açılamadı.");
-      return;
-    }
-    if (window.VitalArcApp?.openExternalUrl) {
-      window.VitalArcApp.openExternalUrl(links.addRedirectUrl);
-      return;
-    }
-    openExternalFallback(links.addRedirectUrl);
-  }
-
-  function openObtainiumAdd() {
-    const links = buildObtainiumLinks(_state.remote?.obtainium_repo_url, _state.remote?.apk_url);
-    if (window.VitalArcApp?.openObtainiumAdd) {
-      const launched = window.VitalArcApp.openObtainiumAdd(links.addDeepLink, links.addRedirectUrl);
-      if (!launched) _state.toast?.("Obtainium bağlantısı açılamadı.");
-      return;
-    }
-    openExternalFallback(links.addRedirectUrl);
-  }
-
   function openApkDownload() {
-    const links = buildObtainiumLinks(_state.remote?.obtainium_repo_url, _state.remote?.apk_url);
+    const apkUrl = getApkDownloadUrl();
     if (window.VitalArcApp?.openExternalUrl) {
-      window.VitalArcApp.openExternalUrl(links.apkUrl);
+      window.VitalArcApp.openExternalUrl(apkUrl);
       return;
     }
-    openExternalFallback(links.apkUrl);
+    openExternalFallback(apkUrl);
+  }
+
+  function renderProgressMarkup(dl) {
+    if (!dl || dl.state === "idle" || dl.state === "cancelled") return "";
+    const pct = Math.max(0, Math.min(100, Number(dl.percent || 0)));
+    if (dl.state === "error") {
+      return `<div class="updater-progress-err">${esc(dl.message || "İndirme başarısız oldu.")}</div>`;
+    }
+    let label = "";
+    if (dl.state === "downloading") {
+      const dlMb = formatMb(dl.downloadedBytes);
+      const totMb = formatMb(dl.totalBytes);
+      const sizeStr = dlMb && totMb ? ` (${dlMb} / ${totMb})` : dlMb ? ` (${dlMb})` : "";
+      label = `İndiriliyor... %${pct}${sizeStr}`;
+    } else if (dl.state === "verifying") {
+      label = "Paket doğrulanıyor...";
+    } else if (dl.state === "permission_required") {
+      label = "Yükleme izni bekleniyor — ayarlardan izin verip geri dönün.";
+    } else if (dl.state === "installing") {
+      label = "Android kurulum ekranı açılıyor...";
+    }
+    const barPct = dl.state === "downloading" ? pct : 100;
+    return `
+      <div class="updater-progress-wrap">
+        <div class="updater-progress-track">
+          <div class="updater-progress-fill" style="width:${barPct}%;"></div>
+        </div>
+        <div class="updater-progress-meta">
+          <span>${esc(label)}</span>
+          <span class="mono">${barPct}%</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function startUpdate() {
+    const apkUrl = getApkDownloadUrl();
+    if (window.VitalArcApp?.startSelfUpdate) {
+      const started = window.VitalArcApp.startSelfUpdate(apkUrl);
+      if (started) {
+        _state.download = {
+          state: "downloading",
+          percent: 0,
+          downloadedBytes: 0,
+          totalBytes: 0,
+          message: "",
+        };
+        renderUpdateUi({ manual: true });
+      } else {
+        _state.toast?.("Güncelleme başlatılamadı — tarayıcıdan indiriliyor...");
+        openApkDownload();
+      }
+      return;
+    }
+    openApkDownload();
+    _state.toast?.("APK indiriliyor — indirme bitince açıp güncelleyin.");
+  }
+
+  function cancelUpdate() {
+    window.VitalArcApp?.cancelSelfUpdate?.();
+    _state.download = {
+      state: "idle",
+      percent: 0,
+      downloadedBytes: 0,
+      totalBytes: 0,
+      message: "",
+    };
+    renderUpdateUi({ manual: true });
+  }
+
+  function onNativeUpdateState(raw) {
+    let payload = raw;
+    if (typeof raw === "string") {
+      try {
+        payload = JSON.parse(raw);
+      } catch (_) {
+        return;
+      }
+    }
+    if (!payload || typeof payload !== "object") return;
+    const st = String(payload.state || "idle");
+    if (st === "cancelled") {
+      _state.download = {
+        state: "idle",
+        percent: 0,
+        downloadedBytes: 0,
+        totalBytes: 0,
+        message: "",
+      };
+    } else {
+      _state.download = {
+        state: st,
+        percent: Number(payload.percent || 0),
+        downloadedBytes: Number(payload.downloadedBytes || 0),
+        totalBytes: Number(payload.totalBytes || 0),
+        message: payload.message || "",
+      };
+    }
+    if (st === "permission_required") {
+      _state.toast?.("Ayarlardan VitalArc için yükleme iznini açıp geri dönün.");
+    } else if (st === "error" && payload.message) {
+      _state.toast?.(payload.message);
+    }
+    renderUpdateUi({ manual: true });
   }
 
   function renderUpdateUi(opts) {
     const info = _state.installed || getInstalledInfo();
     const remote = _state.remote;
+    const dl = _state.download;
+    const isActiveDl = dl.state === "downloading" || dl.state === "verifying";
 
     renderSettingsCard();
 
@@ -188,7 +272,9 @@
       bannerEl?.classList.add("hidden");
       const msgEl = document.getElementById("app-force-update-msg");
       const verEl = document.getElementById("app-force-update-vers");
-      const priBtn = document.getElementById("btn-force-update-obtainium");
+      const progEl = document.getElementById("app-force-update-progress");
+      const priBtn = document.getElementById("btn-force-update-primary");
+      const cancelBtn = document.getElementById("btn-force-update-cancel");
       if (msgEl) {
         msgEl.textContent =
           remote.force_update_message ||
@@ -208,8 +294,21 @@
           : `#${latestCode}`;
         verEl.textContent = `Yüklü: ${curLabel} · Zorunlu alt sınır: ${minLabel}${latestCode > 0 ? ` · Güncel: ${latLabel}` : ""}`;
       }
+      if (progEl) {
+        const markup = renderProgressMarkup(dl);
+        progEl.innerHTML = markup;
+        progEl.classList.toggle("hidden", !markup);
+      }
       if (priBtn) {
-        priBtn.textContent = info.obtainiumInstalled ? "Obtainium'da Güncelle" : "Obtainium ile Kur / Güncelle";
+        priBtn.disabled = isActiveDl;
+        priBtn.textContent = isActiveDl
+          ? "İndiriliyor..."
+          : dl.state === "error"
+          ? "Tekrar Dene"
+          : "Şimdi Güncelle";
+      }
+      if (cancelBtn) {
+        cancelBtn.classList.toggle("hidden", dl.state !== "downloading");
       }
       forceModal.classList.remove("hidden");
       return;
@@ -222,7 +321,7 @@
       return;
     }
 
-    if (!opts?.manual) {
+    if (!opts?.manual && dl.state === "idle") {
       const dis = getDismissedInfo();
       if (dis && Number(dis.versionCode) === latestCode && Date.now() - Number(dis.at || 0) < 24 * 3600 * 1000) {
         bannerEl.classList.add("hidden");
@@ -231,27 +330,46 @@
     }
 
     const verLabel = remote.latest_version_name ? `v${remote.latest_version_name}` : `#${latestCode}`;
-    const btnLabel = info.obtainiumInstalled
-      ? "Obtainium'da Güncelle"
-      : info.isLegacyApk
-      ? "Obtainium ile Güncelle"
-      : "Obtainium'a Ekle / İndir";
-    const apkFallbackBtn =
-      info.isLegacyApk || !info.obtainiumInstalled
-        ? `<button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.openApkDownload()">APK İndir</button>`
-        : "";
+    const subCopy = info.supportsSelfUpdate
+      ? `Yüklü: ${installedLabel} · Tek dokunuşla uygulama içinden indirip güncelleyebilirsiniz.`
+      : `Yüklü: ${installedLabel} · Tek seferlik APK güncellemesi; sonraki sürümler uygulama içinden otomatik kurulur.`;
+    const progressHtml = renderProgressMarkup(dl);
+    const primaryLabel = isActiveDl
+      ? "İndiriliyor..."
+      : dl.state === "error"
+      ? "Tekrar Dene"
+      : "Şimdi Güncelle";
+
+    let actionsHtml = "";
+    if (dl.state === "downloading") {
+      actionsHtml = `
+        <button type="button" class="btn btn-primary btn-sm" disabled>${esc(primaryLabel)}</button>
+        <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.cancelUpdate()">İptal</button>
+      `;
+    } else if (dl.state === "error") {
+      actionsHtml = `
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.VitalArcUpdater.startUpdate()">Tekrar Dene</button>
+        <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.openApkDownload()">Tarayıcıdan İndir</button>
+        <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.dismissBanner()">Daha sonra</button>
+      `;
+    } else {
+      actionsHtml = `
+        <button type="button" class="btn btn-primary btn-sm" ${isActiveDl ? "disabled" : ""} onclick="window.VitalArcUpdater.startUpdate()">${esc(primaryLabel)}</button>
+        <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.dismissBanner()">Daha sonra</button>
+      `;
+    }
+
     bannerEl.innerHTML = `
-      <div class="app-update-banner-main">
+      <div class="app-update-banner-main" style="flex:1 1 260px;">
         <span class="badge badge-info mono">${esc(verLabel)}</span>
-        <div class="app-update-banner-copy">
+        <div class="app-update-banner-copy" style="flex:1 1 auto;">
           <strong>Yeni VitalArc sürümü hazır</strong>
-          <span>Yüklü: ${esc(installedLabel)} · Obtainium üzerinden tek dokunuşla güncelleyebilirsiniz.</span>
+          <span>${esc(subCopy)}</span>
+          ${progressHtml}
         </div>
       </div>
       <div class="app-update-banner-actions">
-        <button type="button" class="btn btn-primary btn-sm" onclick="window.VitalArcUpdater.openObtainiumUpdate()">${esc(btnLabel)}</button>
-        ${apkFallbackBtn}
-        <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.dismissBanner()">Daha sonra</button>
+        ${actionsHtml}
       </div>
     `;
     bannerEl.classList.remove("hidden");
@@ -262,8 +380,10 @@
     if (!host) return;
     const info = _state.installed || getInstalledInfo();
     const remote = _state.remote;
+    const dl = _state.download;
     const latestCode = Number(remote?.latest_version_code || 0);
     const hasUpdate = info.isAndroidNative && info.versionCode > 0 && latestCode > info.versionCode;
+    const isActiveDl = dl.state === "downloading" || dl.state === "verifying";
 
     const installedText = info.isLegacyApk
       ? `Eski Android APK (${info.versionName || "≤1.0.24"})`
@@ -275,13 +395,21 @@
       : _state.checking
       ? "Kontrol ediliyor..."
       : "--";
-    const obtStatus = info.isLegacyApk
-      ? "Bu APK sürümünde doğrudan Obtainium köprüsü yok — v1.0.25+ kurulduğunda otomatik algılanır."
-      : info.isAndroidNative
-      ? info.obtainiumInstalled
-        ? `Obtainium kurulu (${info.obtainiumPackage})`
-        : "Obtainium algılanmadı — tek dokunuşla kur/ekle"
-      : "Android APK güncellemeleri Obtainium üzerinden yönetilir";
+    const statusText = !info.isAndroidNative
+      ? "Android APK güncellemeleri doğrudan uygulama içinden indirilir"
+      : info.supportsSelfUpdate
+      ? info.canRequestPackageInstalls
+        ? "Uygulama içi direkt güncelleme hazır — tek dokunuşla kurulur"
+        : "Uygulama içi güncelleme destekleniyor (ilk kurulumda 1 kez izin istenir)"
+      : "v1.0.26 kurulduğunda sonraki tüm güncellemeler doğrudan uygulama içinden yapılır";
+
+    const progressHtml = renderProgressMarkup(dl);
+    const primaryBtn =
+      dl.state === "downloading"
+        ? `<button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.cancelUpdate()">İndirmeyi İptal Et</button>`
+        : hasUpdate
+        ? `<button type="button" class="btn btn-primary btn-sm" ${isActiveDl ? "disabled" : ""} onclick="window.VitalArcUpdater.startUpdate()">${isActiveDl ? "İndiriliyor..." : dl.state === "error" ? "Tekrar Dene" : "Şimdi Güncelle"}</button>`
+        : "";
 
     host.innerHTML = `
       <div class="updater-settings-grid">
@@ -294,14 +422,13 @@
           <strong class="mono">${esc(latestText)} ${hasUpdate ? `<span class="badge badge-info" style="margin-left:6px;">Güncelleme Var</span>` : ""}</strong>
         </div>
       </div>
-      <div class="st-toggle-sub" style="margin-top:8px;">${esc(obtStatus)}</div>
+      <div class="st-toggle-sub" style="margin-top:8px;">${esc(statusText)}</div>
+      ${progressHtml}
       <div class="updater-actions-row">
         <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.checkNow({ manual: true })">
           ${_state.checking ? "Kontrol ediliyor..." : "Güncellemeleri Denetle"}
         </button>
-        <button type="button" class="btn btn-primary btn-sm" onclick="window.VitalArcUpdater.openObtainiumUpdate()">
-          ${info.obtainiumInstalled ? "Obtainium'da Güncelle" : "Obtainium ile Aç"}
-        </button>
+        ${primaryBtn}
         <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.openApkDownload()">
           APK İndir
         </button>
@@ -370,10 +497,13 @@
     init,
     checkNow,
     getInstalledInfo,
-    openObtainiumUpdate,
-    openObtainiumAdd,
+    startUpdate,
+    cancelUpdate,
+    onNativeUpdateState,
     openApkDownload,
     dismissBanner,
     renderSettingsCard,
+    openObtainiumUpdate: startUpdate,
+    openObtainiumAdd: startUpdate,
   };
 })();
