@@ -183,12 +183,27 @@ jobs:
           vars_gradle = Path("android/variables.gradle")
           if vars_gradle.exists():
               vg_txt = vars_gradle.read_text(encoding="utf-8")
-              vg_txt = re.sub(r"compileSdkVersion\s*=\s*\d+", "compileSdkVersion = 35", vg_txt)
+              vg_txt = re.sub(r"compileSdkVersion\s*=\s*\d+", "compileSdkVersion = 36", vg_txt)
               vg_txt = re.sub(r"minSdkVersion\s*=\s*\d+", "minSdkVersion = 26", vg_txt)
               vars_gradle.write_text(vg_txt, encoding="utf-8")
 
+          wrapper_props = Path("android/gradle/wrapper/gradle-wrapper.properties")
+          if wrapper_props.exists():
+              wp_txt = wrapper_props.read_text(encoding="utf-8")
+              wp_txt = re.sub(
+                  r"distributionUrl=.*",
+                  r"distributionUrl=https\://services.gradle.org/distributions/gradle-8.11.1-all.zip",
+                  wp_txt,
+              )
+              wrapper_props.write_text(wp_txt, encoding="utf-8")
+
           root_gradle = Path("android/build.gradle")
           rg_txt = root_gradle.read_text(encoding="utf-8")
+          rg_txt = re.sub(
+              r"com\.android\.tools\.build:gradle:[^'\"]+",
+              "com.android.tools.build:gradle:8.9.1",
+              rg_txt,
+          )
           if "com.google.gms:google-services" not in rg_txt:
               rg_txt = rg_txt.replace(
                   "dependencies {",
