@@ -481,7 +481,7 @@
           .map(
             (u) => `<li>
               <span class="adm-avatar sm">${esc(initials(u.display_name))}</span>
-              <div class="adm-mini-copy"><strong>${esc(u.display_name)}</strong><span>Giriş ${esc(fmtRel(u.last_sign_in_at))} · Senkron ${esc(fmtRel(u.updated_at))}</span></div>
+              <div class="adm-mini-copy"><strong>${esc(u.display_name)}</strong><span>Giriş ${esc(fmtRel(u.last_sign_in_at))} · Senkron ${esc(fmtRel(u.last_tested_at || u.updated_at))}</span></div>
               <span class="adm-pill is-${statusLevel(u.connection_status)}">${esc(statusLabels[u.connection_status] || u.connection_status)}</span>
             </li>`
           )
@@ -536,6 +536,29 @@
     });
   }
 
+  // Konum: şehir + kaynak/yaş; canlı GPS 6 saatten eskiyse amber ve (varsa) cihazın bildirdiği neden
+  const GPS_ERR_LABELS = {
+    denied: "konum izni kapalı",
+    timeout: "GPS zaman aşımı",
+    unavailable: "cihaz konumu alınamadı",
+    unsupported: "tarayıcı GPS desteklemiyor",
+    api_error: "konum gönderilemedi",
+  };
+  const LOC_SRC_LABELS = { LIVE_GPS: "Canlı GPS", MANUAL: "Manuel", GARMIN_GPS: "Garmin GPS", DEFAULT: "Varsayılan" };
+  function userLocationCellHtml(u) {
+    if (!u.active_city) return "";
+    const src = LOC_SRC_LABELS[u.location_source] || u.location_source || "";
+    const isLive = u.location_source === "LIVE_GPS";
+    const ageMs = isLive && u.location_updated_at ? Date.now() - new Date(u.location_updated_at).getTime() : NaN;
+    const stale = isLive && (!Number.isFinite(ageMs) || ageMs > 6 * 60 * 60 * 1000);
+    const err = u.location_error && u.location_error.code ? u.location_error : null;
+    const errNewer = err && (!u.location_updated_at || new Date(err.at) > new Date(u.location_updated_at));
+    const sub = isLive ? `${src} · ${fmtRel(u.location_updated_at)}` : src;
+    const reason = stale ? (errNewer ? `Neden: ${GPS_ERR_LABELS[err.code] || err.code} (${fmtRel(err.at)})` : "Neden: uygulama bu sürede konum göndermedi") : "";
+    const title = [u.active_city, sub, reason].filter(Boolean).join(" · ");
+    return `<div><span>Konum</span><strong class="${stale ? "adm-loc-stale" : ""}" title="${esc(title)}">${esc(u.active_city)}</strong><em class="adm-loc-sub${stale ? " is-warn" : ""}">${esc(stale && errNewer ? `${sub} · ${GPS_ERR_LABELS[err.code] || err.code}` : sub)}</em></div>`;
+  }
+
   function userRowsHtml() {
     const list = filteredUsers();
     if (!list.length) return `<div class="adm-empty">${ic("search")}<div><strong>Eşleşen kullanıcı yok</strong><p>Arama veya filtreyi değiştirin.</p></div></div>`;
@@ -563,9 +586,9 @@
             ${exp}
           </div>
           <div class="adm-urow-stats">
-            <div><span>Senkron</span><strong title="${esc(fmtDateShort(u.updated_at))}">${esc(fmtRel(u.updated_at))}</strong></div>
+            <div><span>Senkron</span><strong title="Garmin'den son başarılı veri çekme · ${esc(fmtDateShort(u.last_tested_at || u.updated_at))}">${esc(fmtRel(u.last_tested_at || u.updated_at))}</strong></div>
             <div><span>Giriş</span><strong title="${esc(fmtDateShort(u.last_sign_in_at))}">${esc(fmtRel(u.last_sign_in_at))}</strong></div>
-            ${u.active_city ? `<div><span>Konum</span><strong>${esc(u.active_city)}</strong></div>` : ""}
+            ${userLocationCellHtml(u)}
           </div>
           <button type="button" class="btn btn-sm adm-urow-btn" onclick="window.GarminAdmin.openUserModal('${esc(u.user_id)}')">Yönet</button>
           ${u.last_error ? `<div class="adm-urow-err">${ic("alert")}<span>${esc(u.last_error)}</span></div>` : ""}

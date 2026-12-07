@@ -7873,11 +7873,25 @@ async function reverseGeocodeClientTr(lat, lon) {
   return null;
 }
 
+// Sessiz (otomatik) canlı GPS denemesi başarısız olursa nedeni sunucuya bildirir; yönetim paneli "konum neden eski" sorusunu yanıtlayabilsin.
+// Aynı kod için en fazla 3 saatte bir gönderilir.
+function reportSilentGpsFailure(code) {
+  const key = `vitalarc_gps_err_${code}`;
+  try {
+    const last = Number(localStorage.getItem(key) || 0);
+    if (Date.now() - last < 3 * 60 * 60 * 1000) return;
+    localStorage.setItem(key, String(Date.now()));
+  } catch (_) {}
+  apiCall({ action: "reportLiveLocationError", code }).catch(() => {});
+}
+
 window.detectLiveBrowserGps = async function (silent = false) {
   if (!("geolocation" in navigator)) {
     if (!silent) {
       showToast("Tarayıcı GPS desteklemiyor; son Garmin GPS kullanılıyor.");
       await useLatestGarminGps(false);
+    } else {
+      reportSilentGpsFailure("unsupported");
     }
     return;
   }
@@ -7885,7 +7899,10 @@ window.detectLiveBrowserGps = async function (silent = false) {
   if (silent && navigator.permissions?.query) {
     try {
       const perm = await navigator.permissions.query({ name: "geolocation" });
-      if (perm.state === "denied") return;
+      if (perm.state === "denied") {
+        reportSilentGpsFailure("denied");
+        return;
+      }
     } catch (_) {}
   }
   if (!silent) showToast("Cihazın canlı GPS konumu alınıyor...");
@@ -7910,15 +7927,20 @@ window.detectLiveBrowserGps = async function (silent = false) {
         if (!silent) showToast(`Canlı GPS konumu: ${json.loc?.active_city || "Güncellendi"}`);
       } catch (err) {
         if (!silent) showToast(`Canlı konum hatası: ${err.message}`);
+        else reportSilentGpsFailure("api_error");
       }
     },
-    async () => {
+    async (geoErr) => {
       if (!silent) {
         showToast("Tarayıcı konum izni verilmedi; son Garmin GPS konumuna geçildi.");
         await useLatestGarminGps(false);
+      } else {
+        const code = geoErr?.code === 1 ? "denied" : geoErr?.code === 3 ? "timeout" : "unavailable";
+        reportSilentGpsFailure(code);
       }
     },
-    { enableHighAccuracy: !silent, timeout: silent ? 8000 : 10000, maximumAge: silent ? 30000 : 15000 }
+    // Sessiz modda 10 dk'ya kadar önbellekteki konum kabul edilir ve 15 sn beklenir (kapalı alanda ağ konumu yavaş gelebiliyor)
+    { enableHighAccuracy: !silent, timeout: silent ? 15000 : 10000, maximumAge: silent ? 10 * 60 * 1000 : 15000 }
   );
 };
 

@@ -737,7 +737,8 @@ async function aktifKonumuBelirle(
       accuracy: opts?.liveAccuracy ?? savedLive?.accuracy ?? null,
       updated_at: hasNewLive ? new Date().toISOString() : (savedLive?.updated_at || new Date().toISOString()),
     };
-    const nextCache = { ...(settings?.weather_cache || {}), live_gps: liveEntry };
+    const nextCache: Record<string, any> = { ...(settings?.weather_cache || {}), live_gps: liveEntry };
+    if (hasNewLive) delete nextCache.live_gps_error; // yeni konum geldi: önceki cihaz GPS hatasını temizle
     settings.weather_cache = nextCache;
     const loc = {
       active_city: resolvedCity,
@@ -4440,6 +4441,7 @@ Deno.serve(async (req: Request) => {
             active_city: s.active_city || s.default_city || null,
             location_source: s.location_source || "DEFAULT",
             location_updated_at: s.weather_cache?.live_gps?.updated_at || null,
+            location_error: s.weather_cache?.live_gps_error || null,
             provider: integ?.provider || "garmin",
             allow_system_gemini: integ?.allow_system_gemini !== false,
             has_garmin_key: hasPersonalGarmin || hasOwnerKey,
@@ -5004,6 +5006,22 @@ Deno.serve(async (req: Request) => {
         .eq("log_date", ist.dateStr);
       await supabase.from("sync_logs").insert({ user_id: userId, job_type: "LIVE_LOCATION_UPDATE", status: "OK", details: { loc } });
       return reply({ ok: true, loc, eveningWeather });
+    }
+
+    // İstemcideki sessiz canlı GPS denemesi başarısız olduğunda nedeni kaydeder (yönetim panelinde gösterilir)
+    if (action === "reportLiveLocationError") {
+      const allowedCodes = new Set(["denied", "unavailable", "timeout", "unsupported", "api_error"]);
+      const code = String(body.code || "").trim();
+      if (!allowedCodes.has(code)) {
+        return reply({ ok: false, error: "Geçersiz konum hata kodu." }, 400);
+      }
+      const { data: curSettings } = await supabase.from("athlete_settings").select("weather_cache").eq("user_id", userId).maybeSingle();
+      const nextCache = {
+        ...(curSettings?.weather_cache || settings?.weather_cache || {}),
+        live_gps_error: { code, at: new Date().toISOString() },
+      };
+      await supabase.from("athlete_settings").update({ weather_cache: nextCache }).eq("user_id", userId);
+      return reply({ ok: true });
     }
 
     if (action === "update_settings") {

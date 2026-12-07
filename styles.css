@@ -17054,6 +17054,21 @@ body.profile-menu-open .layout,
   white-space: nowrap;
 }
 
+.adm-urow-stats strong.adm-loc-stale {
+  color: var(--amber);
+}
+
+.adm-loc-sub {
+  font-size: 10.5px;
+  font-style: normal;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.adm-loc-sub.is-warn {
+  color: var(--amber);
+}
+
 .adm-urow-btn {
   justify-self: end;
 }

@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `vitalarc-shell-v119` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `vitalarc-shell-v120` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`, `appId: "com.testworkteams.garmincoach"` yerinde yükseltme uyumlu) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -33,7 +33,7 @@
 | `admin-panel.js` | 5 sekmeli Yönetici Paneli (`#tab-admin`: `Genel Bakış · Kullanıcılar · Davetler · Veritabanı · Sistem`), `public.admin_db_health()` RPC ile kota/trafik/tablo/cron/yavaş sorgu izleme, davet üretme/filtreleme, kullanıcı arama/yönetimi & uzaktan Garmin bağlama, Android APK sürüm kuralı |
 | `entitlements.js` | 3 kademeli segmentasyon motoru (`free` Temel / `plus` Plus / `pro` Pro), kilitli özellik önizleme katmanları (`.plan-lock-overlay`), `#plan-upgrade-modal` ve Hesap sekmesi plan kartı |
 | `app-updater.js` | Native Android `VitalArcApp.startSelfUpdate` & eski APK (`≤v1.0.25`) algılamalı uygulama içi doğrudan APK indirici (`%0–%100` ilerleme), `FileProvider` sistem kurulum tetikleyici, `#app-update-banner` ve `#app-force-update-modal` |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v119"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v120"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `vendor/` & `vercel.json` | Yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css` (SHA-384 SRI) + `Content-Security-Policy` & güvenlik HTTP başlıkları |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` dosyasının okunmasını ve her değişiklikte güncellenmesini zorunlu tutar (eski gömülü durum kopyası kaldırıldı); `CLAUDE.md` ile birlikte İki Taraflı Geliştirme Senkronu kuralını içerir |
 | `CLAUDE.md` | Claude Code / Claude Desktop çalışma alanı kuralları; proje mimarisini, `PROJECT_STATUS.md` güncelleme kurallarını ve Antigravity ↔ Claude Code İki Taraflı Geliştirme Senkronu kuralını otomatik yükler |
@@ -63,7 +63,7 @@
 ### Aktif Edge Functions (`verify_jwt: false`, `import_map: deno.json`)
 | Fonksiyon | Güncel Sürüm | Görev & Optimizasyon Notları |
 | :--- | :---: | :--- |
-| `garmin-coach-engine` | `v44` | `garminSyncProbe` "değişince senkronla" cron eylemi (`usersummary.lastSyncTimestampGMT` tek istek yoklaması, `garmin_last_device_sync_at` / `auto_sync_last_full_at` kapılaması, 30 dk sabah / 3 sa gün içi güvenlik ağı, ortak `notifyNewWorkoutsForUser`), 3 kademeli plan yetkilendirmesi (`resolveEffectiveTier`, `UPGRADE_REQUIRED` HTTP 403), `checkAppUpdate` (önbellekli GitHub Release + `app_runtime_config`), çoklu kullanıcı davetiye kayıt (`assigned_tier` dahil), Android Health Connect alımı, admin işlemleri (`adminListOverview` konum kaynağı/zamanı dahil, `adminUpdateAppReleaseConfig`, `plan_tier`/`plan_expires_at` güncelleme), Vault `x-cron-secret`, PGP-şifreli anahtar kasası ve `consume_ai_quota` kota limitleri. |
+| `garmin-coach-engine` | `v45` | `reportLiveLocationError` (istemci sessiz GPS hata nedeni → `weather_cache.live_gps_error`; yeni canlı konumda temizlenir), `adminListOverview` → `location_error`, `garminSyncProbe` "değişince senkronla" cron eylemi (`usersummary.lastSyncTimestampGMT` tek istek yoklaması, `garmin_last_device_sync_at` / `auto_sync_last_full_at` kapılaması, 30 dk sabah / 3 sa gün içi güvenlik ağı, ortak `notifyNewWorkoutsForUser`), 3 kademeli plan yetkilendirmesi (`resolveEffectiveTier`, `UPGRADE_REQUIRED` HTTP 403), `checkAppUpdate` (önbellekli GitHub Release + `app_runtime_config`), çoklu kullanıcı davetiye kayıt (`assigned_tier` dahil), Android Health Connect alımı, admin işlemleri (`adminListOverview` konum kaynağı/zamanı dahil, `adminUpdateAppReleaseConfig`, `plan_tier`/`plan_expires_at` güncelleme), Vault `x-cron-secret`, PGP-şifreli anahtar kasası ve `consume_ai_quota` kota limitleri. |
 | `ai-insights-engine` | `v15` | `vitalarc.alidincerozdemir.com` CORS desteği, `free` plan `cronDispatch` atlaması ve `plus+` yetkilendirmesi (`403 UPGRADE_REQUIRED`), `focus_mode`/`gender`/`menstrual_cycles` faz bağlamı ve `v2` iptal edilebilir Vault HMAC bildirim tokenları. |
 | `parse-scale-screenshot` | `v11` | `vitalarc.alidincerozdemir.com` CORS desteği, `pro` plan zorunluluğu (`403 UPGRADE_REQUIRED`), Honor/Huawei tartı görseli OCR, `consume_ai_quota` kota sınırı ve dosya başlığı doğrulaması. |
 | `parse-lab-report` | `v13` | `vitalarc.alidincerozdemir.com` CORS desteği, `pro` plan zorunluluğu (`403 UPGRADE_REQUIRED`), E-Nabız PDF/tahlil/ilaç OCR ve birleşik laboratuvar özeti. |
@@ -93,7 +93,7 @@
 ---
 
 ## 4. Geliştirme ve Yayınlama Kuralları (Yeni Sohbet Kılavuzu)
-1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v119` → `vitalarc-shell-v120`).
+1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v120` → `vitalarc-shell-v121`).
 2. **Edge Function Dağıtımı:** Supabase MCP `deploy_edge_function` çağrılarında her zaman `import_map_path: "deno.json"` (içeriği `deno.json` ile birlikte) ve `verify_jwt: false` parametrelerini verin.
 3. **Doğrulama:** Push öncesinde JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`) ile sözdizimi/smoke testi ve HTML `id` eşleşme kontrolü çalıştırın; GitHub Pages yayını (~18 sn) sonrası `https://vitalarc.alidincerozdemir.com/sw.js` üzerinden yeni sürümü doğrulayın.
 4. **Sohbet Hijyeni:** Antigravity'de yeni bir özellik eklerken yeni sohbet açıp *"PROJECT_STATUS.md dosyasını oku, ..."* diyerek başlamak gereksiz bağlam ve token tüketimini önler.
@@ -101,6 +101,11 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v120` (Yönetim Paneli Konum Tazeliği & Sessiz GPS Hata Teşhisi — `app.js`, `admin-panel.js`, `styles.css`, `app-updater.js`, `sw.js`, `garmin-coach-engine v45`):**
+  - **Kök Neden:** Yönetim panelinde `Senkron` değeri `athlete_settings.updated_at`'ten geliyordu; arka plan görevleri (`aktifKonumuBelirle`) bu satırı her çalışmada güncellediği için konum saatlerce eski olsa bile "3 dk önce" görünüyordu. Canlı konum yalnızca kullanıcının cihazından (`updateLiveLocation`) gelir; ikinci kullanıcının cihazı uygulamayı açtığı halde sessiz GPS denemesi başarısız oluyor ve neden hiçbir yere kaydedilmiyordu.
+  - **İstemci (`app.js`):** `detectLiveBrowserGps(true)` sessiz modda izin reddi / zaman aşımı / konum alınamadı / desteklenmiyor / API hatasını `reportSilentGpsFailure()` ile (kod başına 3 saatte bir) `reportLiveLocationError` eylemine bildirir; sessiz mod zaman aşımı 8 → 15 sn, `maximumAge` 30 sn → 10 dk.
+  - **Yönetim Paneli (`admin-panel.js`, `styles.css`):** `Senkron` artık Garmin'den son başarılı veri çekme (`last_tested_at`) zamanını gösterir; `Konum` hücresi kaynak + yaş (`Canlı GPS · 8 sa önce`) gösterir, canlı GPS 6 saatten eskiyse amber vurgulanır ve cihazın bildirdiği neden (`konum izni kapalı`, `GPS zaman aşımı` vb.) eklenir.
+  - **Edge Function (`garmin-coach-engine v45`):** `reportLiveLocationError` eylemi, `aktifKonumuBelirle` yeni canlı konumda `live_gps_error`'ı temizler, `adminListOverview` `location_error` döner.
 - **`garmin-coach-engine v44` + Migrasyon `20261207000006` (Garmin "Değişince Senkronla" Yoklaması — ön yüz/`sw.js` değişmedi):**
   - **Ölçüm:** Sessiz senkron (30 dk, ~18 Garmin isteği) + antrenman kontrolü (2 dk) kullanıcı başına günde ~1.300 Garmin isteği yapıyordu; saatin 3 saat eşitlenmediği bir aralıkta 9 tam senkron + 97 antrenman kontrolü aynı veriyi çekti. `device-service` uçları (`last-used`, `deviceregistration/devices`, `device-info/all`) bu hesapta `404` döner; `usersummary-service/usersummary/daily` yanıtındaki `lastSyncTimestampGMT` saatin son yükleme zamanını verir.
   - **Veritabanı (`20261207000006_garmin_sync_probe_columns.sql`):** `user_integrations.garmin_last_device_sync_at` (her tam senkronda `lastSyncTimestampGMT` ile güncellenir) ve `auto_sync_last_full_at` sütunları.
