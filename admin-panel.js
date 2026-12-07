@@ -80,6 +80,17 @@
       active_invites: rawSum.active_invites ?? invites.filter((c) => c.is_active && Number(c.used_count || 0) < Number(c.max_uses || 1)).length,
     };
 
+    const tierLabels = { free: "Temel", plus: "Plus", pro: "Pro" };
+    const tierBadge = (t) => {
+      const clean = ["free", "plus", "pro"].includes(String(t)) ? String(t) : "free";
+      return `<span class="plan-badge is-${clean}">${esc(tierLabels[clean])}</span>`;
+    };
+    const tb = rawSum.tier_breakdown || {
+      free: users.filter((u) => (u.effective_tier || "free") === "free").length,
+      plus: users.filter((u) => u.effective_tier === "plus").length,
+      pro: users.filter((u) => u.effective_tier === "pro").length,
+    };
+
     const focusLabels = { sport: "Spor", health: "Sağlık", daily: "Günlük" };
     const statusLabels = { CONNECTED: "Bağlı", ERROR: "Hata", NOT_CONFIGURED: "Kurulum Bekliyor" };
 
@@ -94,6 +105,8 @@
           : u.allow_system_gemini
           ? "Sistem AI Açık"
           : "AI Kapalı";
+        const effTier = u.effective_tier || u.plan_tier || "free";
+        const expTag = u.plan_expires_at ? ` · Bitiş ${String(u.plan_expires_at).slice(0, 10)}` : "";
 
         return `
         <div class="admin-user-card ${u.is_active ? "" : "is-disabled"}">
@@ -101,11 +114,12 @@
             <div>
               <div class="admin-user-name">
                 <strong>${esc(u.display_name)}</strong>
+                ${tierBadge(effTier)}
                 ${gSymbol ? `<span class="gender-mini-badge ${gCls}">${esc(gSymbol.trim())}</span>` : ""}
                 ${u.role === "admin" ? `<span class="badge badge-info">Admin</span>` : ""}
                 ${!u.is_active ? `<span class="badge badge-crit">Pasif</span>` : ""}
               </div>
-              <div class="admin-user-email mono">${esc(u.email || u.user_id)}</div>
+              <div class="admin-user-email mono">${esc(u.email || u.user_id)}${esc(expTag)}</div>
             </div>
             <button type="button" class="btn btn-sm" onclick="window.GarminAdmin.openUserModal('${esc(u.user_id)}')">Yönet / Bağla</button>
           </div>
@@ -131,8 +145,9 @@
             return `
             <div class="admin-invite-row ${active ? "" : "is-expired"}">
               <div class="admin-invite-info">
-                <div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                   <strong class="mono">${esc(inv.code)}</strong>
+                  ${tierBadge(inv.assigned_tier || "free")}
                   ${inv.label ? `<span class="admin-invite-label">· ${esc(inv.label)}</span>` : ""}
                 </div>
                 <div class="admin-invite-sub mono">
@@ -149,11 +164,15 @@
           .join("")
       : `<p class="card-sub">Henüz davet kodu oluşturulmadı.</p>`;
 
+    const appRelCfg = data.app_release?.config || {};
+    const appLatest = data.app_release?.latest || null;
+
     root.innerHTML = `
       <div class="admin-kpi-grid">
         <div class="admin-kpi-box">
           <span>Toplam Kullanıcı</span>
           <strong class="mono">${esc(sum.total_users ?? 0)}</strong>
+          <small class="mono admin-kpi-sub">Temel ${esc(tb.free)} · Plus ${esc(tb.plus)} · Pro ${esc(tb.pro)}</small>
         </div>
         <div class="admin-kpi-box">
           <span>Aktif Hesap</span>
@@ -173,7 +192,7 @@
         <header class="st-group-head">
           <div>
             <h3 class="st-group-title">Yeni Davet Kodu / Linki Oluştur</h3>
-            <p class="st-group-sub">Eşin veya aile üyelerin bu linki açtığında doğrudan 3 adımlı kolay kayıt ekranına yönlenir</p>
+            <p class="st-group-sub">Eşin veya aile üyelerin bu linki açtığında doğrudan seçtiğin paketle kolay kayıt ekranına yönlenir</p>
           </div>
           <button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadOverview()">Yenile</button>
         </header>
@@ -191,10 +210,18 @@
                 <option value="10">10 Kişi</option>
               </select>
             </div>
-            <div class="field st-col-span-2">
-              <label class="auth-remember-row" style="margin:0;">
+            <div class="field">
+              <label for="adm-inv-tier">Üyelik Segmenti (Paket)</label>
+              <select id="adm-inv-tier">
+                <option value="free">Temel (Free)</option>
+                <option value="plus">Plus (Analiz &amp; Radar)</option>
+                <option value="pro" selected>Pro (Tam AI &amp; OCR)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="auth-remember-row" style="margin:24px 0 0;">
                 <input id="adm-inv-gemini" type="checkbox" checked />
-                <span>Sistem AI havuzunu (ortak Gemini kotası) kullanabilsin</span>
+                <span>Sistem AI havuzunu kullanabilsin</span>
               </label>
             </div>
             <div class="st-col-span-2 st-form-actions">
@@ -210,11 +237,40 @@
         <header class="st-group-head">
           <div>
             <h3 class="st-group-title">Kayıtlı Kullanıcılar &amp; Uzaktan Saat Bağlantısı</h3>
-            <p class="st-group-sub">Kullanıcının saatini uzaktan bağlayabilir, AI kotasını veya odak ayarını düzenleyebilirsin</p>
+            <p class="st-group-sub">Kullanıcının saatini uzaktan bağlayabilir, üyelik segmentini yükseltip düşürebilirsin</p>
           </div>
         </header>
         <div class="st-group-body">
           <div class="admin-users-list">${usersHtml}</div>
+        </div>
+      </section>
+
+      <section class="st-group admin-section">
+        <header class="st-group-head">
+          <div>
+            <h3 class="st-group-title">Android APK &amp; Obtainium Güncelleme Yönetimi</h3>
+            <p class="st-group-sub">GitHub son APK sürümü: ${esc(appLatest?.latest_version_name ? `v${appLatest.latest_version_name} (Kod: ${appLatest.latest_version_code || "--"})` : "Henüz yayın yok")}</p>
+          </div>
+        </header>
+        <div class="st-group-body">
+          <form class="st-form-2col" onsubmit="window.GarminAdmin.saveAppReleaseConfig(event)">
+            <div class="field">
+              <label for="adm-min-ver-code">Zorunlu Minimum Version Code</label>
+              <input id="adm-min-ver-code" type="number" min="0" max="999999" value="${esc(appRelCfg.min_required_version_code ?? 0)}" />
+              <small class="st-field-hint">0 = Zorunlu güncelleme kapalı (yalnızca üst banner önerisi)</small>
+            </div>
+            <div class="field">
+              <label for="adm-min-ver-name">Minimum Sürüm Etiketi (opsiyonel)</label>
+              <input id="adm-min-ver-name" type="text" placeholder="Örn. 1.0.28" value="${esc(appRelCfg.min_required_version_name || "")}" />
+            </div>
+            <div class="field st-col-span-2">
+              <label for="adm-force-msg">Zorunlu Güncelleme Mesajı</label>
+              <input id="adm-force-msg" type="text" maxlength="250" placeholder="Güvenlik ve uyumluluk için lütfen Obtainium üzerinden güncelleyin." value="${esc(appRelCfg.force_update_message || "")}" />
+            </div>
+            <div class="st-col-span-2 st-form-actions">
+              <button type="submit" class="btn btn-primary btn-sm" id="btn-adm-save-release">APK Sürüm Kuralını Kaydet</button>
+            </div>
+          </form>
         </div>
       </section>
     `;
@@ -224,6 +280,7 @@
     ev.preventDefault();
     const label = document.getElementById("adm-inv-label")?.value?.trim() || "";
     const maxUses = Number(document.getElementById("adm-inv-uses")?.value || 1);
+    const assignedTier = document.getElementById("adm-inv-tier")?.value || "free";
     const allowSys = Boolean(document.getElementById("adm-inv-gemini")?.checked);
     const btn = document.getElementById("btn-adm-create-inv");
     if (btn) btn.disabled = true;
@@ -232,6 +289,7 @@
         action: "adminCreateInvite",
         label,
         max_uses: maxUses,
+        assigned_tier: assignedTier,
         allow_system_gemini: allowSys,
       });
       await loadOverview();
@@ -301,6 +359,10 @@
     document.getElementById("adm-edit-focus").value = user.focus_mode || "sport";
     document.getElementById("adm-edit-brand").value = user.device_brand || "garmin";
     document.getElementById("adm-edit-model").value = user.device_model || "";
+    const tierEl = document.getElementById("adm-edit-tier");
+    if (tierEl) tierEl.value = user.plan_tier || "free";
+    const expEl = document.getElementById("adm-edit-plan-expires");
+    if (expEl) expEl.value = user.plan_expires_at ? String(user.plan_expires_at).slice(0, 10) : "";
     document.getElementById("adm-edit-active").checked = Boolean(user.is_active);
     document.getElementById("adm-edit-sys-gemini").checked = Boolean(user.allow_system_gemini);
     document.getElementById("adm-edit-adaptive").checked = Boolean(user.adaptive_baselines);
@@ -332,6 +394,8 @@
         focus_mode: document.getElementById("adm-edit-focus")?.value,
         device_brand: document.getElementById("adm-edit-brand")?.value,
         device_model: document.getElementById("adm-edit-model")?.value?.trim(),
+        plan_tier: document.getElementById("adm-edit-tier")?.value || "free",
+        plan_expires_at: document.getElementById("adm-edit-plan-expires")?.value?.trim() || "",
         is_active: Boolean(document.getElementById("adm-edit-active")?.checked),
         allow_system_gemini: Boolean(document.getElementById("adm-edit-sys-gemini")?.checked),
         adaptive_baselines: Boolean(document.getElementById("adm-edit-adaptive")?.checked),
@@ -377,6 +441,29 @@
     }
   }
 
+  async function saveAppReleaseConfig(ev) {
+    ev?.preventDefault?.();
+    const minCode = Number(document.getElementById("adm-min-ver-code")?.value || 0);
+    const minName = document.getElementById("adm-min-ver-name")?.value?.trim() || "";
+    const forceMsg = document.getElementById("adm-force-msg")?.value?.trim() || "";
+    const btn = document.getElementById("btn-adm-save-release");
+    if (btn) btn.disabled = true;
+    try {
+      await callApi({
+        action: "adminUpdateAppReleaseConfig",
+        min_required_version_code: minCode,
+        min_required_version_name: minName,
+        force_update_message: forceMsg,
+      });
+      await loadOverview();
+      window.showToast?.("Android APK sürüm kuralı güncellendi.");
+    } catch (err) {
+      window.showToast?.(`Hata: ${err.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   window.GarminAdmin = {
     initForUser,
     loadOverview,
@@ -388,6 +475,7 @@
     closeUserModal,
     saveUserProfile,
     saveUserGarmin,
+    saveAppReleaseConfig,
     isAdmin: () => _state.isAdmin,
   };
 })();

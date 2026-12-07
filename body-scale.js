@@ -1446,6 +1446,10 @@
 
   function triggerScreenshotUpload() {
     closeQuickAddSheet();
+    if (window.VitalArcPlan && !window.VitalArcPlan.can("scale_ocr_ai")) {
+      window.VitalArcPlan.openUpgradeModal("scale_ocr_ai");
+      return;
+    }
     bindFileInputOnce();
     const input = document.getElementById("scale-screenshot-input");
     if (input) input.click();
@@ -1477,6 +1481,11 @@
         body: JSON.stringify({ image_base64: base64, mime_type: mimeType }),
       });
       const json = await res.json().catch(() => ({}));
+      if (json?.code === "UPGRADE_REQUIRED") {
+        closeScaleModal();
+        window.VitalArcPlan?.openUpgradeModal?.("scale_ocr_ai");
+        return;
+      }
       if (!res.ok || !json.ok || !json.data) {
         throw new Error(json.error || "Görsel ayrıştırılamadı.");
       }
@@ -1764,6 +1773,10 @@
 
   async function requestBodyAiCommentary(opts = {}) {
     const isAuto = Boolean(opts?.auto);
+    if (window.VitalArcPlan && !window.VitalArcPlan.can("scale_ocr_ai")) {
+      if (!isAuto) window.VitalArcPlan.openUpgradeModal("scale_ocr_ai");
+      return;
+    }
     if (!moduleState.records.length) {
       if (!isAuto) toast("Yorumlamak için önce en az bir vücut ölçümü ekleyin.");
       return;
@@ -1814,6 +1827,10 @@
         }),
       });
       const json = await res.json().catch(() => ({}));
+      if (json?.code === "UPGRADE_REQUIRED") {
+        if (!isAuto) window.VitalArcPlan?.openUpgradeModal?.("scale_ocr_ai");
+        throw new Error(json.error || "Pro plan gereklidir.");
+      }
       if (!res.ok || !json.ok || !json.analysis) {
         throw new Error(json.error || "YZ yorumu oluşturulamadı.");
       }

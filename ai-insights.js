@@ -351,6 +351,12 @@
 
     if (!auth?.authenticated || moduleState.loading) return;
 
+    if (window.VitalArcPlan && !window.VitalArcPlan.can("daily_ai")) {
+      moduleState.insight = null;
+      renderInsightCard();
+      return;
+    }
+
     if (moduleState.prefs.ai_insights_enabled === false) {
       moduleState.insight = null;
       renderInsightCard();
@@ -418,6 +424,10 @@
 
   hostObj.refreshAiInsight = async function (force = true) {
     if (!moduleState.auth?.authenticated) return;
+    if (window.VitalArcPlan && !window.VitalArcPlan.can("daily_ai")) {
+      window.VitalArcPlan.openUpgradeModal("daily_ai");
+      return;
+    }
     if (moduleState.prefs.ai_insights_enabled === false) {
       toast("Önce Ayarlar'dan AI Günlük Analizleri açın.");
       return;

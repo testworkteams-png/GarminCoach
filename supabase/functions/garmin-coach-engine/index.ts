@@ -184,6 +184,97 @@ async function isAdminUser(supabase: any, authUser: any): Promise<boolean> {
   return data?.role === "admin";
 }
 
+const TIER_RANK: Record<string, number> = { free: 0, plus: 1, pro: 2 };
+const VALID_PLAN_TIERS = new Set(["free", "plus", "pro"]);
+
+function resolveEffectiveTier(settings: any, userId?: string): "free" | "plus" | "pro" {
+  if (settings?.role === "admin" || (userId && userId === OWNER_UUID)) return "pro";
+  const raw = String(settings?.plan_tier || "free").toLowerCase();
+  const base: "free" | "plus" | "pro" = VALID_PLAN_TIERS.has(raw) ? (raw as "free" | "plus" | "pro") : "free";
+  if (base !== "free" && settings?.plan_expires_at) {
+    const expMs = Date.parse(String(settings.plan_expires_at));
+    if (Number.isFinite(expMs) && expMs < Date.now()) {
+      return "free";
+    }
+  }
+  return base;
+}
+
+function hasPlanTier(effectiveTier: string, minTier: "free" | "plus" | "pro"): boolean {
+  return (TIER_RANK[effectiveTier] ?? 0) >= (TIER_RANK[minTier] ?? 0);
+}
+
+function upgradeRequiredResp(
+  replyFn: (payload: unknown, status?: number) => Response,
+  requiredTier: "plus" | "pro",
+  featureName: string
+) {
+  const tierLabel = requiredTier === "pro" ? "Pro" : "Plus";
+  return replyFn(
+    {
+      ok: false,
+      code: "UPGRADE_REQUIRED",
+      required_tier: requiredTier,
+      error: `${featureName} için ${tierLabel} plan gereklidir.`,
+    },
+    403
+  );
+}
+
+const GITHUB_RELEASE_REPO = "testworkteams-png/GarminCoach";
+let cachedGithubRelease: { fetchedAt: number; data: any } | null = null;
+
+function parseVersionCodeFromRelease(tagName: string, bodyText: string): number {
+  const bodyMatch = String(bodyText || "").match(/versionCode\s*:\s*(\d+)/i);
+  if (bodyMatch) {
+    const n = Number(bodyMatch[1]);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  const tagParts = String(tagName || "").replace(/^v/i, "").split(".").map((x) => Number(x));
+  if (tagParts.length >= 3 && tagParts.every((n) => Number.isFinite(n))) {
+    return 100 + tagParts[2];
+  }
+  return 0;
+}
+
+async function fetchLatestGithubReleaseCached(forceRefresh = false) {
+  if (!forceRefresh && cachedGithubRelease && Date.now() - cachedGithubRelease.fetchedAt < 10 * 60 * 1000) {
+    return cachedGithubRelease.data;
+  }
+  try {
+    const res = await fetch(`https://api.github.com/repos/${GITHUB_RELEASE_REPO}/releases/latest`, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        "User-Agent": "VitalArcApp/1.0 (https://github.com/testworkteams-png/GarminCoach)",
+      },
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!res.ok) {
+      return cachedGithubRelease?.data || null;
+    }
+    const j = await res.json();
+    const tagName = String(j?.tag_name || "").trim();
+    const versionName = tagName.replace(/^v/i, "");
+    const bodyText = String(j?.body || "");
+    const versionCode = parseVersionCodeFromRelease(tagName, bodyText);
+    const assets = Array.isArray(j?.assets) ? j.assets : [];
+    const apkAsset = assets.find((a: any) => String(a?.name || "").toLowerCase().endsWith(".apk")) || null;
+    const parsed = {
+      tag_name: tagName || null,
+      latest_version_name: versionName || null,
+      latest_version_code: versionCode,
+      release_notes: bodyText.slice(0, 600),
+      published_at: j?.published_at || null,
+      release_url: j?.html_url || `https://github.com/${GITHUB_RELEASE_REPO}/releases/latest`,
+      apk_url: apkAsset?.browser_download_url || j?.html_url || `https://github.com/${GITHUB_RELEASE_REPO}/releases/latest`,
+    };
+    cachedGithubRelease = { fetchedAt: Date.now(), data: parsed };
+    return parsed;
+  } catch (_) {
+    return cachedGithubRelease?.data || null;
+  }
+}
+
 async function calibrateAdaptiveBaselinesIfNeeded(supabase: any, userId: string, settings: any, recentBios: any[]) {
   if (!settings?.adaptive_baselines) return settings;
   const validRhr = (recentBios || []).map((b: any) => Number(b?.rhr)).filter((n: number) => Number.isFinite(n) && n >= 30 && n <= 120);
@@ -2796,7 +2887,8 @@ async function analyzeAndNotifyWorkout(
   sendPush: boolean,
   displayName?: string | null,
   allowSystemGemini = true,
-  athleteCtx = ""
+  athleteCtx = "",
+  allowAiAnalysis = true
 ) {
   const prevSame = prevActs.find((a: any) => a.activity_id !== latest.activity_id && a.activity_type === latest.activity_type);
   const durMin = Math.max(1, Math.round((latest.duration_seconds || 0) / 60));
@@ -2840,7 +2932,7 @@ Kurallar:
 - Sıvı/su miktarı ayrı bir satırda gösterildiği için summary ve recovery_plan içinde kesin ml veya bardak sayısı YAZMA.
 JSON döndür: {"summary":"1-2 kısa vurucu kondisyon cümlesi","highlight":"En güçlü kazanım / dikkat çeken detay","recovery_plan":"Uyku, beslenme ve esneme/dinlenme odaklı toparlanma planı (ml/bardak sayısı yazma)","next_step":"Kısa toparlanma / bir sonraki adım önerisi"}`;
 
-  const aiWorkout = (await geminiApiCagir(prompt, 0.25, undefined, geminiKey, allowSystemGemini)) || {
+  const aiWorkout = (allowAiAnalysis ? await geminiApiCagir(prompt, 0.25, undefined, geminiKey, allowSystemGemini) : null) || {
     summary: `${firstName ? `${firstName}, ` : ""}${latest.activity_name} tamamlandı (${durMin} dk${distKm > 0 ? `, ${distKm} km` : ""}, ort. ${latest.avg_hr ?? "--"} atım/dk).`,
     highlight: comparison.verdict || `Dayanıklılık etkisi ${latest.aerobic_te ?? "-"} · Güç etkisi ${latest.anaerobic_te ?? "-"} ile verimli bir seans.`,
     recovery_plan: "Kas onarımı için protein ağırlıklı öğün al, hafif esneme yap ve akşam uykunu koru.",
@@ -3117,7 +3209,10 @@ Akşam hava penceresi (${eveningWeather.city}): ${eveningWeather.temp_c}°C, Hav
 Uyarılar: ${JSON.stringify(redFlags)}.
 JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "...", "strength_prescription": "...", "evening_walk_plan": "..."}`;
 
-    const aiResult = await geminiApiCagir(prompt, 0.25, undefined, geminiKey, allowSystemGemini);
+    const canDailyAi = hasPlanTier(resolveEffectiveTier(activeSettings, userId), "plus");
+    const aiResult = canDailyAi
+      ? await geminiApiCagir(prompt, 0.25, undefined, geminiKey, allowSystemGemini)
+      : null;
     aiDailyBrief = aiResult?.headline
       ? { ...aiResult, source: aiResult.model_used || "models/gemini-3.6-flash" }
       : yerelGunlukYorumOlustur({ ...bio, readiness_score: readiness }, eveningWeather, redFlags, ist, activeSettings);
@@ -3655,6 +3750,28 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (action === "checkAppUpdate") {
+      const [{ data: relCfg }, latestRel] = await Promise.all([
+        supabase.from("app_runtime_config").select("*").eq("id", "android_release").maybeSingle(),
+        fetchLatestGithubReleaseCached(Boolean(body.force)),
+      ]);
+      const repoUrl = relCfg?.obtainium_repo_url || `https://github.com/${GITHUB_RELEASE_REPO}`;
+      return reply({
+        ok: true,
+        latest_version_code: latestRel?.latest_version_code || 0,
+        latest_version_name: latestRel?.latest_version_name || null,
+        tag_name: latestRel?.tag_name || null,
+        min_required_version_code: Number(relCfg?.min_required_version_code || 0),
+        min_required_version_name: relCfg?.min_required_version_name || null,
+        force_update_message: relCfg?.force_update_message || null,
+        release_notes: latestRel?.release_notes || null,
+        published_at: latestRel?.published_at || null,
+        apk_url: latestRel?.apk_url || `${repoUrl}/releases/latest`,
+        release_url: latestRel?.release_url || `${repoUrl}/releases/latest`,
+        obtainium_repo_url: repoUrl,
+      });
+    }
+
     if (action === "validateInviteCode") {
       const code = String(body.code || "").trim().toUpperCase();
       if (!code || code.length < 4) {
@@ -3662,7 +3779,7 @@ Deno.serve(async (req: Request) => {
       }
       const { data: inv } = await supabase
         .from("invite_codes")
-        .select("id,code,label,max_uses,used_count,allow_system_gemini,default_device_brand,is_active,expires_at")
+        .select("id,code,label,max_uses,used_count,allow_system_gemini,default_device_brand,assigned_tier,is_active,expires_at")
         .eq("code", code)
         .maybeSingle();
 
@@ -3681,6 +3798,7 @@ Deno.serve(async (req: Request) => {
         label: inv.label || null,
         default_device_brand: inv.default_device_brand || "garmin",
         allow_system_gemini: inv.allow_system_gemini !== false,
+        assigned_tier: VALID_PLAN_TIERS.has(String(inv.assigned_tier)) ? String(inv.assigned_tier) : "free",
       });
     }
 
@@ -3797,6 +3915,10 @@ Deno.serve(async (req: Request) => {
         ? { garmin_device: { name: deviceModel, brand: deviceBrand, source: "user_settings" } }
         : null;
 
+      const assignedTier = VALID_PLAN_TIERS.has(String(claimedInvite?.assigned_tier))
+        ? String(claimedInvite.assigned_tier)
+        : "free";
+
       await supabase.from("athlete_settings").insert({
         user_id: newUserId,
         display_name: displayName,
@@ -3826,6 +3948,7 @@ Deno.serve(async (req: Request) => {
         location_source: "DEFAULT",
         role: "user",
         is_active: true,
+        plan_tier: assignedTier,
         ...(initWeatherCache ? { weather_cache: initWeatherCache } : {}),
       });
 
@@ -4053,7 +4176,8 @@ Deno.serve(async (req: Request) => {
                   .select("activity_id");
                 if (!claimed || claimed.length === 0) continue;
                 try {
-                  await analyzeAndNotifyWorkout(supabase, uid, act, prevActs || [], userGeminiKey, true, s?.display_name, userAllowSys, actCtx);
+                  const userCanWorkoutAi = hasPlanTier(resolveEffectiveTier(s, uid), "pro");
+                  await analyzeAndNotifyWorkout(supabase, uid, act, prevActs || [], userGeminiKey, true, s?.display_name, userAllowSys, actCtx, userCanWorkoutAi);
                 } catch (wErr) {
                   await supabase
                     .from("activities")
@@ -4066,9 +4190,11 @@ Deno.serve(async (req: Request) => {
             }
             okCount++;
           } else if (action === "haftalikStratejiBulteni") {
+            if (!hasPlanTier(resolveEffectiveTier(s, uid), "pro")) continue;
             await generateWeeklyStrategyForUser(supabase, uid, s, integ, ist, true);
             okCount++;
           } else if (action === "aylikCeoRaporu") {
+            if (!hasPlanTier(resolveEffectiveTier(s, uid), "pro")) continue;
             await generateMonthlyCeoReportForUser(supabase, uid, s, integ, ist, true);
             okCount++;
           }
@@ -4094,12 +4220,17 @@ Deno.serve(async (req: Request) => {
     }
     const { geminiKey, allowSystemGemini } = resolveGarminCredentials(integration);
 
+    const effectiveTier = resolveEffectiveTier(settings, userId);
+
     if (action === "getIntegrationStatus") {
       return reply({
         ok: true,
         provider: integration?.provider || "garmin",
         allow_system_gemini: integration?.allow_system_gemini !== false,
         role: settings?.role || (userId === OWNER_UUID ? "admin" : "user"),
+        plan_tier: settings?.plan_tier || "free",
+        effective_tier: effectiveTier,
+        plan_expires_at: settings?.plan_expires_at || null,
         garmin_api_base_url: integration?.garmin_api_base_url || DEFAULT_GARMIN_BASE,
         has_garmin_key: Boolean(integration?.garmin_api_key || (integration?.use_owner_default && Deno.env.get("GARMIN_API_KEY"))),
         has_personal_garmin_key: Boolean(integration?.garmin_api_key),
@@ -4126,11 +4257,15 @@ Deno.serve(async (req: Request) => {
           { data: allSettings, error: settingsErr },
           allInts,
           { data: invites, error: invitesErr },
+          { data: appRelCfg },
+          latestRel,
         ] = await Promise.all([
           supabase.auth.admin.listUsers({ page: 1, perPage: 200 }),
           supabase.from("athlete_settings").select("*").order("updated_at", { ascending: false }),
           getUserIntegrationSecrets(supabase, null),
           supabase.from("invite_codes").select("*").order("created_at", { ascending: false }).limit(100),
+          supabase.from("app_runtime_config").select("*").eq("id", "android_release").maybeSingle(),
+          fetchLatestGithubReleaseCached(false),
         ]);
 
         if (settingsErr) {
@@ -4154,6 +4289,7 @@ Deno.serve(async (req: Request) => {
           const integ = intMap.get(s.user_id);
           const hasPersonalGarmin = Boolean(integ?.garmin_api_key);
           const hasOwnerKey = Boolean(integ?.use_owner_default && Deno.env.get("GARMIN_API_KEY"));
+          const effTier = resolveEffectiveTier(s, s.user_id);
           return {
             user_id: s.user_id,
             email: au?.email || null,
@@ -4161,6 +4297,9 @@ Deno.serve(async (req: Request) => {
             display_name: s.display_name || "Sporcu",
             role: s.role || "user",
             is_active: s.is_active !== false,
+            plan_tier: s.plan_tier || "free",
+            effective_tier: effTier,
+            plan_expires_at: s.plan_expires_at || null,
             gender: s.gender || "unspecified",
             birth_year: s.birth_year,
             height_cm: s.height_cm,
@@ -4182,6 +4321,12 @@ Deno.serve(async (req: Request) => {
           };
         });
 
+        const tierBreakdown = {
+          free: users.filter((u: any) => u.effective_tier === "free").length,
+          plus: users.filter((u: any) => u.effective_tier === "plus").length,
+          pro: users.filter((u: any) => u.effective_tier === "pro").length,
+        };
+
         return reply({
           ok: true,
           summary: {
@@ -4189,9 +4334,20 @@ Deno.serve(async (req: Request) => {
             active_users: users.filter((u: any) => u.is_active).length,
             connected_devices: users.filter((u: any) => u.connection_status === "CONNECTED").length,
             active_invites: (invites || []).filter((c: any) => c.is_active && Number(c.used_count || 0) < Number(c.max_uses || 1)).length,
+            tier_breakdown: tierBreakdown,
           },
           users,
           invites: invites || [],
+          app_release: {
+            config: appRelCfg || {
+              id: "android_release",
+              min_required_version_code: 0,
+              min_required_version_name: null,
+              force_update_message: null,
+              obtainium_repo_url: `https://github.com/${GITHUB_RELEASE_REPO}`,
+            },
+            latest: latestRel || null,
+          },
         });
       }
 
@@ -4200,6 +4356,9 @@ Deno.serve(async (req: Request) => {
         const maxUsesRaw = body.max_uses != null ? Number(body.max_uses) : 1;
         const maxUses = Number.isFinite(maxUsesRaw) ? Math.min(100, Math.max(1, Math.round(maxUsesRaw))) : 1;
         const allowSys = body.allow_system_gemini !== false;
+        const assignedTier = VALID_PLAN_TIERS.has(String(body.assigned_tier))
+          ? String(body.assigned_tier)
+          : "free";
         const defBrand = ["garmin", "samsung", "fitbit", "other"].includes(String(body.default_device_brand))
           ? String(body.default_device_brand)
           : "garmin";
@@ -4217,6 +4376,7 @@ Deno.serve(async (req: Request) => {
             created_by: userId,
             max_uses: maxUses,
             allow_system_gemini: allowSys,
+            assigned_tier: assignedTier,
             default_device_brand: defBrand,
             expires_at: expiresAt,
           })
@@ -4273,6 +4433,22 @@ Deno.serve(async (req: Request) => {
         if (typeof body.adaptive_baselines === "boolean") {
           settingsPatch.adaptive_baselines = body.adaptive_baselines;
         }
+        if (VALID_PLAN_TIERS.has(String(body.plan_tier))) {
+          settingsPatch.plan_tier = String(body.plan_tier);
+        }
+        if (body.plan_expires_at !== undefined) {
+          const rawExp = String(body.plan_expires_at || "").trim();
+          if (!rawExp) {
+            settingsPatch.plan_expires_at = null;
+          } else {
+            const isoCandidate = /^\d{4}-\d{2}-\d{2}$/.test(rawExp) ? `${rawExp}T23:59:59+03:00` : rawExp;
+            const parsedMs = Date.parse(isoCandidate);
+            if (!Number.isFinite(parsedMs)) {
+              return reply({ ok: false, error: "Geçersiz plan bitiş tarihi formatı." }, 400);
+            }
+            settingsPatch.plan_expires_at = new Date(parsedMs).toISOString();
+          }
+        }
         if (body.device_brand !== undefined || body.device_model !== undefined) {
           settingsPatch.device_capabilities = inferDeviceCapabilities(
             settingsPatch.device_brand || "garmin",
@@ -4304,6 +4480,32 @@ Deno.serve(async (req: Request) => {
             .upsert({ user_id: targetUid, ...adminIntPatch }, { onConflict: "user_id" });
         }
         return reply({ ok: true });
+      }
+
+      if (action === "adminUpdateAppReleaseConfig") {
+        const minCodeRaw = Number(body.min_required_version_code ?? 0);
+        const minCode = Number.isFinite(minCodeRaw) && minCodeRaw >= 0 ? Math.min(999999, Math.round(minCodeRaw)) : 0;
+        const minName = typeof body.min_required_version_name === "string" ? body.min_required_version_name.trim().slice(0, 32) || null : null;
+        const forceMsg = typeof body.force_update_message === "string" ? body.force_update_message.trim().slice(0, 300) || null : null;
+        const { data: savedCfg, error: cfgErr } = await supabase
+          .from("app_runtime_config")
+          .upsert(
+            {
+              id: "android_release",
+              min_required_version_code: minCode,
+              min_required_version_name: minName,
+              force_update_message: forceMsg,
+              obtainium_repo_url: `https://github.com/${GITHUB_RELEASE_REPO}`,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "id" }
+          )
+          .select("*")
+          .single();
+        if (cfgErr) {
+          return reply({ ok: false, error: cfgErr.message || "Sürüm yapılandırması kaydedilemedi." }, 400);
+        }
+        return reply({ ok: true, config: savedCfg });
       }
 
       if (action === "adminSetUserIntegration") {
@@ -4775,6 +4977,9 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "askCoach") {
+      if (!hasPlanTier(effectiveTier, "pro")) {
+        return upgradeRequiredResp(reply, "pro", "AI Performans Koçu Sohbeti");
+      }
       const question = String(body.question || "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 800);
       if (!question) return reply({ ok: false, error: "Soru boş olamaz." }, 400);
       if (!(await checkAiQuota(supabase, userId, "askCoach", 30))) {
@@ -5085,6 +5290,9 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
     }
 
     if (action === "haftalikStratejiBulteni") {
+      if (!hasPlanTier(effectiveTier, "pro")) {
+        return upgradeRequiredResp(reply, "pro", "Haftalık Strateji AI Bülteni");
+      }
       if (!(await checkAiQuota(supabase, userId, "weekly_report", 6))) {
         return reply({ ok: false, error: "Günlük haftalık rapor üretme sınırına (6) ulaşıldı." }, 429);
       }
@@ -5093,6 +5301,9 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
     }
 
     if (action === "aylikCeoRaporu") {
+      if (!hasPlanTier(effectiveTier, "pro")) {
+        return upgradeRequiredResp(reply, "pro", "Aylık CEO AI Raporu");
+      }
       if (!(await checkAiQuota(supabase, userId, "monthly_report", 6))) {
         return reply({ ok: false, error: "Günlük aylık rapor üretme sınırına (6) ulaşıldı." }, 429);
       }
@@ -5102,6 +5313,9 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
 
     if (action === "yeniAntrenmanKontrol" || action === "sonAntrenmaniManuelAnalizEt") {
       if (action === "sonAntrenmaniManuelAnalizEt") {
+        if (!hasPlanTier(effectiveTier, "pro")) {
+          return upgradeRequiredResp(reply, "pro", "Antrenman Sonrası AI Analizi");
+        }
         if (!(await checkAiQuota(supabase, userId, "workout_manual", 15))) {
           return reply({ ok: false, error: "Günlük manuel antrenman analizi sınırına (15) ulaşıldı." }, 429);
         }
@@ -5144,7 +5358,8 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         : Boolean(body.notify !== false);
 
       const athleteCtx = buildAthletePromptContext(settings);
-      const res = await analyzeAndNotifyWorkout(supabase, userId, targetAct, latestActs, geminiKey, shouldNotify, settings?.display_name, allowSystemGemini, athleteCtx);
+      const canWorkoutAi = hasPlanTier(effectiveTier, "pro");
+      const res = await analyzeAndNotifyWorkout(supabase, userId, targetAct, latestActs, geminiKey, shouldNotify, settings?.display_name, allowSystemGemini, athleteCtx, canWorkoutAi);
 
       await supabase.from("sync_logs").insert({
         user_id: userId,

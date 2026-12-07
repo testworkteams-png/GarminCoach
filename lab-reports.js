@@ -666,10 +666,15 @@
       expBtn.classList.toggle("hidden", !needsExpand);
       expBtn.textContent = st.aiExpanded ? "Daralt" : "Devamını gör";
     }
+    window.VitalArcPlan?.applyUiLocks?.();
   }
 
   async function ensureAiSummary(force) {
     if (!st.auth?.authenticated || !st.reports.length) return;
+    if (window.VitalArcPlan && !window.VitalArcPlan.can("lab_ocr_ai")) {
+      if (force) window.VitalArcPlan.openUpgradeModal("lab_ocr_ai");
+      return;
+    }
     const scopeKey = st.selectedReportId || "all";
     if (st.aiLoading && st.aiLoadingTarget === scopeKey && !force) return;
     const isAll = scopeKey === "all";
@@ -1339,6 +1344,12 @@
       });
       const json = await res.json().catch(() => ({}));
       if (ac?.signal?.aborted) return;
+      if (json?.code === "UPGRADE_REQUIRED") {
+        stopProgressTimer();
+        closeLabParseOverlay();
+        window.VitalArcPlan?.openUpgradeModal?.("lab_ocr_ai");
+        return;
+      }
       if (!res.ok || !json.ok || !json.data) throw new Error(json.error || "Rapor okunamadı.");
 
       stopProgressTimer();
@@ -1377,6 +1388,10 @@
   function triggerUpload() {
     window.closeQuickAddSheet?.();
     if (!st.auth?.authenticated) return toast("Önce giriş yapmalısın.");
+    if (window.VitalArcPlan && !window.VitalArcPlan.can("lab_ocr_ai")) {
+      window.VitalArcPlan.openUpgradeModal("lab_ocr_ai");
+      return;
+    }
     bindInput();
     document.getElementById("lab-file-input")?.click();
   }

@@ -807,6 +807,14 @@
       });
       const json = await res.json().catch(() => ({}));
       if (st.scanCancelled) return;
+      if (json?.code === "UPGRADE_REQUIRED") {
+        clearInterval(st.progTimer);
+        st.progTimer = null;
+        document.getElementById("lab-parse-overlay")?.classList.remove("open");
+        restoreLabOverlayHandlers();
+        window.VitalArcPlan?.openUpgradeModal?.("med_ocr_ai");
+        return;
+      }
       if (!res.ok || !json.ok || !Array.isArray(json.items) || !json.items.length) {
         throw new Error(json.error || "Etiket okunamadı.");
       }
@@ -858,6 +866,10 @@
   function triggerPhotoScan() {
     window.closeQuickAddSheet?.();
     if (!st.auth?.authenticated) return toast("Önce giriş yapmalısın.");
+    if (window.VitalArcPlan && !window.VitalArcPlan.can("med_ocr_ai")) {
+      window.VitalArcPlan.openUpgradeModal("med_ocr_ai");
+      return;
+    }
     bindPhotoInput();
     document.getElementById("med-scan-source-sheet")?.classList.add("open");
   }

@@ -24,6 +24,19 @@ function getCorsHeaders(req?: Request) {
 const SYSTEM_PROMPT =
   "Ham sayıları tekrar etme; uyku, HRV, aktivite ve antrenman yükü arasındaki ilişkileri yorumla. Tıbbi teşhis koyma. Maksimum 2-3 cümlelik net, motive edici ve somut bir özet ile tek bir aksiyon önerisi içeren geçerli JSON döndür.";
 
+const OWNER_UUID = "c4953941-0b4f-42b1-b18c-a3c8693aa32f";
+
+function resolveEffectiveTier(settings: any, userId?: string): "free" | "plus" | "pro" {
+  if (settings?.role === "admin" || (userId && userId === OWNER_UUID)) return "pro";
+  const raw = String(settings?.plan_tier || "free").toLowerCase();
+  const base: "free" | "plus" | "pro" = raw === "pro" || raw === "plus" || raw === "free" ? raw : "free";
+  if (base !== "free" && settings?.plan_expires_at) {
+    const expMs = Date.parse(String(settings.plan_expires_at));
+    if (Number.isFinite(expMs) && expMs < Date.now()) return "free";
+  }
+  return base;
+}
+
 const VALID_CATEGORIES = new Set(["uyku", "antrenman", "toparlanma", "genel"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VALID_NOTIF_TYPES = new Set([
@@ -1009,13 +1022,14 @@ Deno.serve(async (req: Request) => {
 
       const { data: allSettings } = await supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, cycle_length_days, period_length_days")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, cycle_length_days, period_length_days")
         .not("user_id", "is", null)
         .eq("ai_insights_enabled", true)
         .eq("daily_notification_enabled", true);
 
       const eligibleSettings = (allSettings || []).filter((s: any) => {
         if (s.is_active === false) return false;
+        if (resolveEffectiveTier(s, s.user_id) === "free") return false;
         const m = String(s.notification_time || "09:00").match(/^(\d{2}):(\d{2})$/);
         const targetH = m ? Number(m[1]) : 9;
         const targetM = m ? Number(m[2]) : 0;
@@ -1087,7 +1101,7 @@ Deno.serve(async (req: Request) => {
     const [{ data: settings }, { data: integRows }] = await Promise.all([
       supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version, focus_mode, gender, is_active, cycle_length_days, period_length_days")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, cycle_length_days, period_length_days")
         .eq("user_id", userId)
         .maybeSingle(),
       supabase.rpc("get_user_integration_secrets", { p_user_id: userId }),
@@ -1153,6 +1167,18 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "generateInsight") {
+      if (resolveEffectiveTier(activeSettings, userId) === "free") {
+        return jsonResp(
+          {
+            ok: false,
+            code: "UPGRADE_REQUIRED",
+            required_tier: "plus",
+            error: "Günlük Akıllı Özet için Plus veya Pro plan gereklidir.",
+          },
+          403,
+          req
+        );
+      }
       const forceGen = Boolean(body.force);
       if (forceGen) {
         const { data: qData } = await supabase.rpc("consume_ai_quota", {

@@ -52,6 +52,19 @@ function buildGenConfig(modelName: string, temperature: number, maxOutputTokens:
   };
 }
 
+const OWNER_UUID = "c4953941-0b4f-42b1-b18c-a3c8693aa32f";
+
+function resolveEffectiveTier(settings: any, userId?: string): "free" | "plus" | "pro" {
+  if (settings?.role === "admin" || (userId && userId === OWNER_UUID)) return "pro";
+  const raw = String(settings?.plan_tier || "free").toLowerCase();
+  const base: "free" | "plus" | "pro" = raw === "pro" || raw === "plus" || raw === "free" ? raw : "free";
+  if (base !== "free" && settings?.plan_expires_at) {
+    const expMs = Date.parse(String(settings.plan_expires_at));
+    if (Number.isFinite(expMs) && expMs < Date.now()) return "free";
+  }
+  return base;
+}
+
 function jsonResp(payload: unknown, status = 200, req?: Request) {
   return new Response(JSON.stringify(payload), {
     status,
@@ -699,6 +712,27 @@ Deno.serve(async (req: Request) => {
     });
     const authUser = await getAuthenticatedUser(req, supabase);
     if (!authUser) return jsonResp({ ok: false, error: "Oturum doğrulaması gereklidir." }, 401, req);
+
+    const { data: userPlanRow } = await supabase
+      .from("athlete_settings")
+      .select("role, is_active, plan_tier, plan_expires_at")
+      .eq("user_id", authUser.id)
+      .maybeSingle();
+    if (userPlanRow?.is_active === false) {
+      return jsonResp({ ok: false, error: "Hesabınız yönetici tarafından pasife alınmıştır." }, 403, req);
+    }
+    if (resolveEffectiveTier(userPlanRow, authUser.id) !== "pro") {
+      return jsonResp(
+        {
+          ok: false,
+          code: "UPGRADE_REQUIRED",
+          required_tier: "pro",
+          error: "Tahlil & Etiket AI OCR ve Tahlil AI Özeti için Pro plan gereklidir.",
+        },
+        403,
+        req
+      );
+    }
 
     const contentLen = Number(req.headers.get("content-length") || 0);
     if (Number.isFinite(contentLen) && contentLen > 20_000_000) {

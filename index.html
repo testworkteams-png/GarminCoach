@@ -335,6 +335,7 @@
           <span class="athlete-name-wrap">
             <span id="side-athlete-name">Sporcu Profili</span>
             <span id="side-gender-badge" class="gender-mini-badge hidden" aria-label="Cinsiyet"></span>
+            <span id="side-plan-badge" class="plan-badge is-free">TEMEL</span>
           </span>
           <span class="badge badge-ok" id="side-readiness-chip">--/100</span>
         </div>
@@ -362,6 +363,7 @@
 
     <!-- MAIN CONTENT -->
     <main class="main-area">
+      <div id="app-update-banner" class="app-update-banner hidden" role="status" aria-live="polite"></div>
       <!-- TOP TELEMETRY RIBBON (LIVE ATMOSPHERIC STAGE) -->
       <header class="telemetry-ribbon" id="telemetry-ribbon" data-atmo="classic">
         <div class="ribbon-atmo-stage" aria-hidden="true">
@@ -1672,6 +1674,7 @@
               <div class="st-identity-copy">
                 <div class="st-identity-title-row">
                   <h2 class="st-identity-name" id="settings-hero-name">Sporcu</h2>
+                  <span id="settings-plan-badge" class="plan-badge is-free">TEMEL</span>
                   <span class="st-identity-email mono" id="settings-hero-email"></span>
                 </div>
                 <div class="st-identity-meta">
@@ -2161,6 +2164,26 @@
 
           <!-- PANEL 4: HESAP -->
           <div id="st-panel-account" class="st-sub-panel hidden">
+            <section class="st-group" id="st-plan-section">
+              <header class="st-group-head">
+                <div>
+                  <h3 class="st-group-title">Üyelik Planı &amp; Segment</h3>
+                  <p class="st-group-sub">Aktif paketinizin özellikleri ve limitleri</p>
+                </div>
+              </header>
+              <div class="st-group-body" id="st-plan-card-body"></div>
+            </section>
+
+            <section class="st-group" id="st-app-version-section">
+              <header class="st-group-head">
+                <div>
+                  <h3 class="st-group-title">Uygulama Sürümü &amp; Obtainium</h3>
+                  <p class="st-group-sub">Android APK güncellemelerini tek dokunuşla denetleyin ve Obtainium üzerinden güncelleyin</p>
+                </div>
+              </header>
+              <div class="st-group-body" id="st-app-version-card"></div>
+            </section>
+
             <section class="st-group">
               <header class="st-group-head">
                 <div>
@@ -2896,6 +2919,18 @@
           <label for="adm-edit-model">Saat Modeli</label>
           <input id="adm-edit-model" type="text" placeholder="Örn. Garmin Lily 2" />
         </div>
+        <div class="field">
+          <label for="adm-edit-tier">Üyelik Segmenti</label>
+          <select id="adm-edit-tier">
+            <option value="free">Temel (Free)</option>
+            <option value="plus">Plus (Analiz &amp; Radar)</option>
+            <option value="pro">Pro (Tam AI &amp; OCR)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="adm-edit-plan-expires">Plan Bitiş Tarihi (opsiyonel)</label>
+          <input id="adm-edit-plan-expires" type="date" />
+        </div>
       </div>
       <div class="toggle-list st-toggle-list" style="margin-top:12px;">
         <div class="toggle-row">
@@ -2941,6 +2976,33 @@
     </div>
   </div>
 
+  <!-- Plan Upgrade Modal -->
+  <div id="plan-upgrade-modal" class="modal-backdrop adm-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="plan-upgrade-title">
+    <div class="modal-card adm-modal-card plan-upgrade-card">
+      <div class="modal-head">
+        <h3 id="plan-upgrade-title">VitalArc Üyelik Segmentleri</h3>
+        <button type="button" class="btn-icon" onclick="window.VitalArcPlan?.closeUpgradeModal?.()" aria-label="Kapat">✕</button>
+      </div>
+      <div id="plan-upgrade-body"></div>
+    </div>
+  </div>
+
+  <!-- Mandatory APK Update Modal (non-dismissible) -->
+  <div id="app-force-update-modal" class="modal-backdrop adm-modal-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="app-force-update-title">
+    <div class="modal-card adm-modal-card">
+      <div class="modal-head">
+        <h3 id="app-force-update-title">Zorunlu Uygulama Güncellemesi</h3>
+      </div>
+      <p class="card-sub" id="app-force-update-msg" style="margin:6px 0 10px;"></p>
+      <div class="mono" id="app-force-update-vers" style="font-size:12px; color:var(--text-muted); margin-bottom:14px;"></div>
+      <div class="updater-actions-row">
+        <button type="button" class="btn btn-primary" id="btn-force-update-obtainium" onclick="window.VitalArcUpdater?.openObtainiumUpdate?.()">Obtainium'da Güncelle</button>
+        <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater?.openObtainiumAdd?.()">Obtainium'a Ekle</button>
+        <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater?.openApkDownload?.()">Doğrudan APK İndir</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script defer src="./vendor/supabase.min.js" integrity="sha384-2zrRDgDHSYB/GN3nFW3fsZXoxEhKIr3N2h63Tc6DEOB9JJdFIu8xMJT2Cph/gBil" crossorigin="anonymous"></script>
@@ -2950,6 +3012,8 @@
   <script defer src="health-connect.js"></script>
   <script defer src="menstrual-cycle.js"></script>
   <script defer src="admin-panel.js"></script>
+  <script defer src="entitlements.js"></script>
+  <script defer src="app-updater.js"></script>
   <script defer src="ai-insights.js"></script>
   <script defer src="body-scale.js"></script>
   <script defer src="health-meds.js"></script>

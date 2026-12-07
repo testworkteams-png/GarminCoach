@@ -453,6 +453,7 @@ async function autoSyncGarminOnLaunch() {
 
 async function loadRemainingBiometrics(uid) {
   if (!uid || !state.auth.authenticated || state.auth.userId !== uid) return;
+  if (window.VitalArcPlan && !window.VitalArcPlan.can("history_extended")) return;
   try {
     const { data, error } = await sb
       .from("daily_biometrics")
@@ -527,6 +528,7 @@ async function loadAllData() {
       escapeHtml,
       engineUrl: ENGINE_URL,
     });
+    window.VitalArcPlan?.initForUser?.(state.settings, state.auth);
     window.GarminAiInsights?.initForUser(state.settings, state.auth, sb);
     window.GarminBodyScale?.initForUser(state.auth, sb);
     window.GarminMeds?.initForUser(state.auth, sb);
@@ -581,6 +583,7 @@ function renderAll() {
   renderNotifications();
   ["dashboard", "workouts", "weekly", "archive", "settings"].forEach((t) => state._dirtyTabs.add(t));
   renderTabContent(state._activeTab || "dashboard");
+  window.VitalArcPlan?.applyUiLocks?.();
 }
 
 window.openWatchSettings = function () {
@@ -7290,6 +7293,8 @@ function renderSettings(force = false) {
   if (heroEmailEl) heroEmailEl.textContent = state.auth.email || "";
   if (heroWatchEl) heroWatchEl.textContent = s?.device_model || s?.weather_cache?.garmin_device?.name || (s?.device_brand === "samsung" ? "Samsung Galaxy Watch" : "Garmin Saat");
   if (heroCityEl) heroCityEl.textContent = s?.active_city || s?.default_city || "Konum --";
+  window.VitalArcUpdater?.renderSettingsCard?.();
+  window.VitalArcPlan?.applyUiLocks?.();
 
   const isHc = Boolean(window.VitalArcHC?.isHealthConnectUser?.());
   const hcStatus = isHc && window.VitalArcHC?.isNativeAvailable?.() ? window.VitalArcHC.getStatus() : null;
@@ -7596,6 +7601,10 @@ function downloadTextBlob(filename, mimeType, content) {
 }
 
 window.exportUserHealthData = async function (format) {
+  if (window.VitalArcPlan && !window.VitalArcPlan.can("archive_export")) {
+    window.VitalArcPlan.openUpgradeModal("archive_export");
+    return;
+  }
   const isCsv = format === "csv";
   const btn = document.getElementById(isCsv ? "btn-export-csv" : "btn-export-json");
   if (btn) btn.disabled = true;
@@ -7758,6 +7767,14 @@ window.saveGarminIntegration = async function (ev) {
 
 window.triggerEngine = async function (action, extraOrForce = false) {
   try {
+    if ((action === "haftalikStratejiBulteni" || action === "aylikCeoRaporu") && window.VitalArcPlan && !window.VitalArcPlan.can("ceo_reports")) {
+      window.VitalArcPlan.openUpgradeModal("ceo_reports");
+      return;
+    }
+    if (action === "sonAntrenmaniManuelAnalizEt" && window.VitalArcPlan && !window.VitalArcPlan.can("workout_ai")) {
+      window.VitalArcPlan.openUpgradeModal("workout_ai");
+      return;
+    }
     if (
       action === "gunlukGarminAnalizi" &&
       window.VitalArcHC?.isHealthConnectUser?.() &&
@@ -7773,7 +7790,13 @@ window.triggerEngine = async function (action, extraOrForce = false) {
     const payload = { action, force: extra.force ?? false, ...extra };
     const res = await apiCall(payload);
     const json = await res.json().catch(() => ({}));
-    if (!res.ok || json.ok === false) throw new Error(json.error || `HTTP ${res.status}`);
+    if (!res.ok || json.ok === false) {
+      if (json.code === "UPGRADE_REQUIRED") {
+        window.VitalArcPlan?.openUpgradeModal?.(json.required_tier || "pro");
+        return;
+      }
+      throw new Error(json.error || `HTTP ${res.status}`);
+    }
     await loadAllData();
     if (action === "aylikCeoRaporu") switchCeoMode("monthly");
     if (action === "gunlukGarminAnalizi" && json.wake_ready === false) {
@@ -7971,6 +7994,10 @@ window.saveSettings = async function (ev) {
 };
 
 window.askCoachPreset = function (q) {
+  if (window.VitalArcPlan && !window.VitalArcPlan.can("ai_coach")) {
+    window.VitalArcPlan.openUpgradeModal("ai_coach");
+    return;
+  }
   document.getElementById("coach-question-input").value = q;
   submitCoachChat(new Event("submit"));
 };
@@ -7988,6 +8015,10 @@ window.applyAiSuggestedRotation = function () {
 
 window.submitCoachChat = async function (ev) {
   ev.preventDefault();
+  if (window.VitalArcPlan && !window.VitalArcPlan.can("ai_coach")) {
+    window.VitalArcPlan.openUpgradeModal("ai_coach");
+    return;
+  }
   const inp = document.getElementById("coach-question-input");
   const q = inp.value.trim();
   if (!q) return;
@@ -7997,7 +8028,12 @@ window.submitCoachChat = async function (ev) {
   try {
     const res = await apiCall({ action: "askCoach", question: q });
     const json = await res.json();
-    if (!res.ok || json.ok === false) throw new Error(json.error || "Yanıt alınamadı");
+    if (!res.ok || json.ok === false) {
+      if (json.code === "UPGRADE_REQUIRED") {
+        window.VitalArcPlan?.openUpgradeModal?.("ai_coach");
+      }
+      throw new Error(json.error || "Yanıt alınamadı");
+    }
     const r = json.reply || {};
     const items = Array.isArray(r.action_items) && r.action_items.length
       ? `<ul style="margin:6px 0 0 18px; color:var(--emerald);">${r.action_items.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul>`
@@ -8092,6 +8128,10 @@ window.submitBiometricModal = async (ev) => {
 };
 
 window.exportCsv = function () {
+  if (window.VitalArcPlan && !window.VitalArcPlan.can("archive_export")) {
+    window.VitalArcPlan.openUpgradeModal("archive_export");
+    return;
+  }
   const headers = ["log_date", "readiness_score", "body_battery_max", "sleep_score", "hrv_nightly_avg", "rhr", "sleep_respiration_avg", "sleep_stress_avg", "skin_temp_deviation", "spo2_avg", "steps"];
   const csvCell = (val) => {
     let str = val == null ? "" : String(val);
@@ -8549,8 +8589,10 @@ window.validateInviteCodeInput = async function () {
     });
     const json = await res.json();
     if (res.ok && json.valid) {
+      const tierNames = { free: "Temel", plus: "Plus", pro: "Pro" };
+      const tierTxt = json.assigned_tier ? ` · ${tierNames[json.assigned_tier] || json.assigned_tier} Paket` : "";
       const labelTxt = json.label ? ` (${json.label})` : "";
-      statusEl.textContent = `✓ Geçerli davetiye${labelTxt}`;
+      statusEl.textContent = `✓ Geçerli davetiye${labelTxt}${tierTxt}`;
       statusEl.className = "reg-invite-status is-valid";
       return true;
     }
@@ -9481,6 +9523,11 @@ document.addEventListener("DOMContentLoaded", () => {
   initPullToRefresh();
   initCapacitorBackButton();
   initAuthGate();
+  window.VitalArcUpdater?.init?.({
+    engineUrl: ENGINE_URL,
+    publishableKey: SUPABASE_PUBLISHABLE_KEY,
+    toast: showToast,
+  });
   setTimeout(hideBootSplash, 10000);
   document.addEventListener("click", (e) => {
     const profilePanel = document.getElementById("profile-menu-panel");

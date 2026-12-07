@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `vitalarc-shell-v111` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `vitalarc-shell-v112` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`, `appId: "com.testworkteams.garmincoach"` yerinde yükseltme uyumlu) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -30,8 +30,10 @@
 | `profile-device.js` | Çoklu cihaz yetenek kataloğu (Garmin / Samsung Health Connect / Fitbit Faz 2), odak profil sıralaması (`sport`/`health`/`daily`) ve cinsiyet rozeti yardımcıları |
 | `health-connect.js` | Android Health Connect (`window.VitalArcHealthConnect`) köprüsü, izin akışı, 14G manuel + saatlik arka plan senkronu, kişisel Gemini anahtarı kaydı & `#hc-integration-card` |
 | `menstrual-cycle.js` | Kadın sağlığı döngü takibi (`menstrual_cycles`), faz hesaplama, ana ekran döngü kartı, Sağlık sekmesi `Döngü` paneli ve luteal faz düzeltme bağlamı |
-| `admin-panel.js` | Uygulama içi Yönetici Paneli (`#tab-admin`), davet kodu/linki üretme (`invite_codes`), kullanıcı yönetimi ve uzaktan Garmin API anahtarı tanımlama/test |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v111"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `admin-panel.js` | Uygulama içi Yönetici Paneli (`#tab-admin`), davet kodu/linki üretme (`invite_codes` segment seçimi dahil), kullanıcı yönetimi/segment yükseltme, Android APK sürüm kuralı & uzaktan Garmin API anahtarı tanımlama/test |
+| `entitlements.js` | 3 kademeli segmentasyon motoru (`free` Temel / `plus` Plus / `pro` Pro), kilitli özellik önizleme katmanları (`.plan-lock-overlay`), `#plan-upgrade-modal` ve Hesap sekmesi plan kartı |
+| `app-updater.js` | Native Android `VitalArcApp` köprüsü üzerinden APK sürüm & Obtainium kontrolü, `#app-update-banner`, `#app-force-update-modal` ve `obtainium://` akıllı yönlendirme |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v112"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `vendor/` & `vercel.json` | Yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css` (SHA-384 SRI) + `Content-Security-Policy` & güvenlik HTTP başlıkları |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
@@ -53,17 +55,17 @@
 ## 3. Supabase Veritabanı, Edge Functions & Zamanlayıcılar
 
 ### Kullanılan Başlıca Tablolar
-- **Profil & Entegrasyon:** `athlete_settings`, `user_integrations` (`provider`, `allow_system_gemini`, `garmin_api_key_enc` / `gemini_api_key_enc` PGP AES-256 şifreli), `invite_codes`, `user_push_tokens`, `user_settings`
+- **Profil & Entegrasyon:** `athlete_settings` (`plan_tier`, `plan_expires_at` koruma tetikleyicili), `user_integrations` (`provider`, `allow_system_gemini`, `garmin_api_key_enc` / `gemini_api_key_enc` PGP AES-256 şifreli), `invite_codes` (`assigned_tier`), `app_runtime_config` (`android_release`), `user_push_tokens`, `user_settings`
 - **Garmin Biyometri & Raporlar:** `daily_biometrics`, `activities`, `weekly_strategies`, `monthly_reports`, `ai_insights`, `notifications`, `sync_logs`, `ai_rate_limits`
 - **Vücut, İlaç & Tahlil:** `body_composition`, `medications`, `medication_logs`, `hydration_logs`, `lab_reports`, `lab_results`, `lab_ai_overview`, `menstrual_cycles`
 
 ### Aktif Edge Functions (`verify_jwt: false`, `import_map: deno.json`)
 | Fonksiyon | Güncel Sürüm | Görev & Optimizasyon Notları |
 | :--- | :---: | :--- |
-| `garmin-coach-engine` | `v41` | Çoklu kullanıcı davetiye kayıt (`authStatus`, `validateInviteCode`, atomik `invite_codes` + `registerUser`), Android Health Connect alımı (`ingestHealthConnect`, uyku skoru kestirimi, `issueHealthConnectSyncToken` / `x-hc-sync-token` revocable HMAC token, `saveGeminiKey`, `provider` cron/günlük analiz uyumu), admin işlemleri (`adminListOverview`, `adminCreateInvite`, `adminRevokeInvite`, `adminUpdateUser`, `adminSetUserIntegration`), `vitalarc.alidincerozdemir.com` davet/CORS desteği + `VitalArcApp/1.0` User-Agent, cihaz yetenek şablonları & 5 günlük otomatik baz kalibrasyonu (`adaptive_baselines`), kadın sağlığı Garmin `menshealth` senkronu + luteal faz `+0.35°C` toleransı, Vault `x-cron-secret` fail-closed cron doğrulaması, PGP-şifreli `get_user_integration_secrets`/`set_user_integration_keys`, günlük AI kota limitleri `consume_ai_quota` / HTTP `429`. |
-| `ai-insights-engine` | `v14` | `vitalarc.alidincerozdemir.com` CORS desteği, `allow_system_gemini` ve `is_active` kontrolü, `focus_mode` / `gender` / `menstrual_cycles` faz bağlamı enjeksiyonu, Vault `x-cron-secret`, `v2` iptal edilebilir Vault HMAC bildirim tokenları + `revokeNotifActionTokens`, `cronDispatch` bildirim penceresi ön filtrelemesi. |
-| `parse-scale-screenshot` | `v10` | `vitalarc.alidincerozdemir.com` CORS desteği, Honor/Huawei tartı görseli OCR (PGP-şifreli `get_user_integration_secrets`, `scale_analyze` 10/gün ve `scale_parse` 20/gün `consume_ai_quota` kota sınırı, `verifyBase64ImageMagic` dosya başlığı doğrulaması). |
-| `parse-lab-report` | `v12` | `vitalarc.alidincerozdemir.com` CORS desteği, E-Nabız/hastane kan tahlili PDF OCR (PGP-şifreli `get_user_integration_secrets`, `lab_summary_force` 10/gün, `med_label_parse` 20/gün ve `lab_parse` 20/gün kota sınırı, `verifyBase64FileMagic` PDF/görsel doğrulaması). |
+| `garmin-coach-engine` | `v42` | 3 kademeli plan yetkilendirmesi (`resolveEffectiveTier`, `UPGRADE_REQUIRED` HTTP 403), `checkAppUpdate` (önbellekli GitHub Release + `app_runtime_config`), çoklu kullanıcı davetiye kayıt (`assigned_tier` dahil), Android Health Connect alımı, admin işlemleri (`adminUpdateAppReleaseConfig`, `plan_tier`/`plan_expires_at` güncelleme), Vault `x-cron-secret`, PGP-şifreli anahtar kasası ve `consume_ai_quota` kota limitleri. |
+| `ai-insights-engine` | `v15` | `vitalarc.alidincerozdemir.com` CORS desteği, `free` plan `cronDispatch` atlaması ve `plus+` yetkilendirmesi (`403 UPGRADE_REQUIRED`), `focus_mode`/`gender`/`menstrual_cycles` faz bağlamı ve `v2` iptal edilebilir Vault HMAC bildirim tokenları. |
+| `parse-scale-screenshot` | `v11` | `vitalarc.alidincerozdemir.com` CORS desteği, `pro` plan zorunluluğu (`403 UPGRADE_REQUIRED`), Honor/Huawei tartı görseli OCR, `consume_ai_quota` kota sınırı ve dosya başlığı doğrulaması. |
+| `parse-lab-report` | `v13` | `vitalarc.alidincerozdemir.com` CORS desteği, `pro` plan zorunluluğu (`403 UPGRADE_REQUIRED`), E-Nabız PDF/tahlil/ilaç OCR ve birleşik laboratuvar özeti. |
 
 ### Aktif `pg_cron` Zamanlayıcıları *(Dokunulmamalı)*
 | `jobid` | Adı | Takvim | Hedef Action |
@@ -86,7 +88,7 @@
 ---
 
 ## 4. Geliştirme ve Yayınlama Kuralları (Yeni Sohbet Kılavuzu)
-1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v111` → `vitalarc-shell-v112`).
+1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v112` → `vitalarc-shell-v113`).
 2. **Edge Function Dağıtımı:** Supabase MCP `deploy_edge_function` çağrılarında her zaman `import_map_path: "deno.json"` (içeriği `deno.json` ile birlikte) ve `verify_jwt: false` parametrelerini verin.
 3. **Doğrulama:** Push öncesinde JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`) ile sözdizimi/smoke testi ve HTML `id` eşleşme kontrolü çalıştırın; GitHub Pages yayını (~18 sn) sonrası `https://vitalarc.alidincerozdemir.com/sw.js` üzerinden yeni sürümü doğrulayın.
 4. **Sohbet Hijyeni:** Antigravity'de yeni bir özellik eklerken yeni sohbet açıp *"PROJECT_STATUS.md dosyasını oku, ..."* diyerek başlamak gereksiz bağlam ve token tüketimini önler.
@@ -94,6 +96,11 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v112` (Android Obtainium Otomatik Güncelleme & 3 Kademeli Segmentasyon `Temel/Plus/Pro` — Migrasyon `20261207000003`, `garmin-coach-engine v42`, `ai-insights-engine v15`, `parse-scale-screenshot v11`, `parse-lab-report v13`, `entitlements.js`, `app-updater.js`, `admin-panel.js`, `index.html`, `app.js`, `styles.css`, `sw.js`, `.github/workflows/build-android-apk.yml`):**
+  - **Veritabanı (`20261207000003_plan_tiers_and_app_release_config.sql`):** `athlete_settings` tablosuna `plan_tier` (`free|plus|pro`) + `plan_expires_at` eklendi ve `guard_athlete_settings_admin_cols()` tetikleyicisiyle korundu; mevcut kullanıcılar `pro` seviyesine taşındı. `invite_codes.assigned_tier` ve `app_runtime_config` (`android_release`) tablosu oluşturuldu.
+  - **Backend Yetkilendirme & Sürüm Kontrolü (`garmin-coach-engine v42`, `ai-insights-engine v15`, `parse-scale-screenshot v11`, `parse-lab-report v13`):** Tüm AI/OCR uçları ve haftalık/aylık rapor cron'ları sunucu tarafında `resolveEffectiveTier` ile korunur (yetkisiz durumda `HTTP 403 UPGRADE_REQUIRED`); `checkAppUpdate` GitHub Releases API + `app_runtime_config` üzerinden sürüm ve minimum zorunlu APK sürümünü döner.
+  - **Android APK & Obtainium (`app-updater.js`, `.github/workflows/build-android-apk.yml`):** `MainActivity.java` içine `VitalArcApp` (`AppUpdateBridge`) ve `AndroidManifest.xml` içine Obtainium `<queries>` eklendi; uygulama içi banner (`#app-update-banner`), Ayarlar → Hesap sürüm kartı (`#st-app-version-section`) ve zorunlu güncelleme modalı (`#app-force-update-modal`) kuruldu.
+  - **Ön Yüz Segmentasyonu & Yönetim (`entitlements.js`, `admin-panel.js`, `sw.js` `vitalarc-shell-v112`):** `free`/`plus`/`pro` modül kilitleme/önizleme katmanları, `#plan-upgrade-modal`, davet oluştururken segment seçimi (`#adm-inv-tier`), kullanıcı yönetim modalında plan yükseltme/düşürme + bitiş tarihi (`#adm-edit-tier`, `#adm-edit-plan-expires`) ve Android APK sürüm kuralı yönetimi eklendi.
 - **`v111` (Yönetim Paneli Boş Gelme Hatası Düzeltmesi — `garmin-coach-engine v41`, `admin-panel.js`, `sw.js`):**
   - **Kök Neden & Backend (`garmin-coach-engine v41`):** Canlıdaki `v40` sürümünde `adminListOverview` aksiyonunun `athlete_settings` tablosunda bulunmayan `created_at` sütununu sorgulayıp `HTTP 400 (42703)` hatasıyla kullanıcı listesini boş döndürmesi ve `summary` nesnesini üretmemesi düzeltildi; `Promise.all` hata kontrolleri (`settingsErr`, `authErr`, `invitesErr`) eklendi ve yerel güncel sürüm Supabase'e dağıtıldı.
   - **Ön Yüz (`admin-panel.js`, `sw.js` `vitalarc-shell-v111`):** `renderOverview()` içinde `summary` için `users`/`invites` tabanlı yedek hesaplama ve boş kullanıcı durumu eklendi; modal butonlarından argümansız çağrılan `saveUserProfile(ev)` ve `saveUserGarmin(ev)` metodlarında `ev?.preventDefault?.()` kullanılarak `TypeError` önlendi.

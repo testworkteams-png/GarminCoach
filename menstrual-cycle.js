@@ -210,6 +210,7 @@
       return;
     }
     card.classList.remove("hidden");
+    window.VitalArcPlan?.applyUiLocks?.();
 
     const info = computePhase(_state.cycles, _state.settings);
     const badgeEl = document.getElementById("cycle-dash-badge");
