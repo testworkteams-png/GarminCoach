@@ -17871,3 +17871,32 @@ html.va-chart-scrubbing body {
 .adm-urow-stats strong.adm-ver.is-unknown {
   opacity: 0.6;
 }
+
+/* v130 — Samsung Otomatik Engelleyici güncelleme rehberi */
+.updater-samsung-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.updater-samsung-hint > span {
+  flex: 1 1 220px;
+}
+
+.updater-samsung-hint strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.updater-samsung-hint.is-warn {
+  border-color: rgba(212, 148, 58, 0.45);
+  background: rgba(212, 148, 58, 0.08);
+}

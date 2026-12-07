@@ -3615,6 +3615,7 @@ jobs:
                           obj.put("versionName", pInfo.versionName != null ? pInfo.versionName : "");
                           obj.put("supportsSelfUpdate", true);
                           obj.put("canRequestPackageInstalls", canInstall);
+                          obj.put("manufacturer", Build.MANUFACTURER != null ? Build.MANUFACTURER : "");
                       } catch (Exception ignored) {
                       }
                       return obj.toString();
@@ -3769,6 +3770,27 @@ jobs:
                   @JavascriptInterface
                   public void cancelSelfUpdate() {
                       apkDownloadCancelRequested = true;
+                  }
+
+                  // Samsung Otomatik Engelleyici için: ayarı kapatan genel bir API yok; Android'in standart güvenlik
+                  // ayarları ekranı Samsung'da "Güvenlik ve gizlilik" sayfasını açar (Otomatik Engelleyici bir dokunuş uzakta).
+                  @JavascriptInterface
+                  public boolean openSecuritySettings() {
+                      try {
+                          Intent intent = new Intent(Settings.ACTION_SECURITY_SETTINGS);
+                          intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          startActivity(intent);
+                          return true;
+                      } catch (Exception first) {
+                          try {
+                              Intent fallback = new Intent(Settings.ACTION_SETTINGS);
+                              fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                              startActivity(fallback);
+                              return true;
+                          } catch (Exception ignored) {
+                              return false;
+                          }
+                      }
                   }
 
                   @JavascriptInterface

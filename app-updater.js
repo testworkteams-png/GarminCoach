@@ -1,7 +1,7 @@
 (function () {
   const DEFAULT_REPO_URL = "https://github.com/testworkteams-png/GarminCoach";
   const DISMISS_STORAGE_KEY = "vitalarc_update_dismiss_v1";
-  const WEB_BUILD_VERSION = "v129";
+  const WEB_BUILD_VERSION = "v130";
   window.__VITALARC_SW_VERSION = WEB_BUILD_VERSION;
 
   const _state = {
@@ -60,6 +60,7 @@
           packageName: parsed.packageName || "com.testworkteams.garmincoach",
           versionCode: Number(parsed.versionCode || 0),
           versionName: parsed.versionName || null,
+          manufacturer: parsed.manufacturer || null,
         };
         parsedNative = true;
       }
@@ -139,11 +140,41 @@
     openExternalFallback(apkUrl);
   }
 
+  // v130 — Samsung Otomatik Engelleyici rehberi.
+  // Otomatik Engelleyici, Play/Galaxy Store dışındaki APK kurulumlarını engeller; uygulama kapatamaz.
+  // APK v1.0.28+ native köprüsü (openSecuritySettings) "Güvenlik ve gizlilik" ekranını açar.
+  function isSamsungDevice(info) {
+    if (/samsung/i.test(String(info?.manufacturer || ""))) return true;
+    return /Android[^;]*;\s*SM-[A-Z0-9]/i.test(navigator.userAgent || "");
+  }
+
+  function openSecuritySettings() {
+    if (window.VitalArcApp?.openSecuritySettings && window.VitalArcApp.openSecuritySettings()) return;
+    _state.toast?.("Ayarlar → Güvenlik ve gizlilik → Otomatik Engelleyici yolunu izleyin.");
+  }
+
+  function samsungBlockerHintHtml(info, dl) {
+    if (!info?.isAndroidNative || !isSamsungDevice(info)) return "";
+    const failed = dl?.state === "install_incomplete";
+    const canOpen = Boolean(window.VitalArcApp?.openSecuritySettings);
+    const lead = failed
+      ? "Kurulum tamamlanmadı. Samsung Otomatik Engelleyici açıksa APK kurulumunu engeller."
+      : "Samsung kullanıyorsan: Otomatik Engelleyici açıksa kurulum engellenir.";
+    return `
+      <div class="updater-samsung-hint${failed ? " is-warn" : ""}">
+        <span>${esc(lead)} Güncellerken <strong>Ayarlar → Güvenlik ve gizlilik → Otomatik Engelleyici</strong>'yi geçici kapat, kurulumdan sonra yeniden aç.</span>
+        ${canOpen ? `<button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.openSecuritySettings()">Güvenlik ayarlarını aç</button>` : ""}
+      </div>`;
+  }
+
   function renderProgressMarkup(dl) {
     if (!dl || dl.state === "idle" || dl.state === "cancelled") return "";
     const pct = Math.max(0, Math.min(100, Number(dl.percent || 0)));
     if (dl.state === "error") {
       return `<div class="updater-progress-err">${esc(dl.message || "İndirme başarısız oldu.")}</div>`;
+    }
+    if (dl.state === "install_incomplete") {
+      return `<div class="updater-progress-err">${esc("Kurulum tamamlanmadı — tekrar deneyebilirsiniz.")}</div>`;
     }
     let label = "";
     if (dl.state === "downloading") {
@@ -235,6 +266,7 @@
         message: payload.message || "",
       };
     }
+    if (st === "installing") _state.installingAt = Date.now();
     if (st === "permission_required") {
       _state.toast?.("Ayarlardan VitalArc için yükleme iznini açıp geri dönün.");
     } else if (st === "error" && payload.message) {
@@ -298,7 +330,7 @@
         verEl.textContent = `Yüklü: ${curLabel} · Zorunlu alt sınır: ${minLabel}${latestCode > 0 ? ` · Güncel: ${latLabel}` : ""}`;
       }
       if (progEl) {
-        const markup = renderProgressMarkup(dl);
+        const markup = renderProgressMarkup(dl) + samsungBlockerHintHtml(info, dl);
         progEl.innerHTML = markup;
         progEl.classList.toggle("hidden", !markup);
       }
@@ -306,7 +338,7 @@
         priBtn.disabled = isActiveDl;
         priBtn.textContent = isActiveDl
           ? "İndiriliyor..."
-          : dl.state === "error"
+          : dl.state === "error" || dl.state === "install_incomplete"
           ? "Tekrar Dene"
           : "Şimdi Güncelle";
       }
@@ -337,11 +369,9 @@
       ? `Yüklü: ${installedLabel} · Tek dokunuşla uygulama içinden indirip güncelleyebilirsiniz.`
       : `Yüklü: ${installedLabel} · Tek seferlik APK güncellemesi; sonraki sürümler uygulama içinden otomatik kurulur.`;
     const progressHtml = renderProgressMarkup(dl);
-    const primaryLabel = isActiveDl
-      ? "İndiriliyor..."
-      : dl.state === "error"
-      ? "Tekrar Dene"
-      : "Şimdi Güncelle";
+    const isRetry = dl.state === "error" || dl.state === "install_incomplete";
+    const primaryLabel = isActiveDl ? "İndiriliyor..." : isRetry ? "Tekrar Dene" : "Şimdi Güncelle";
+    const samsungHint = samsungBlockerHintHtml(info, dl);
 
     let actionsHtml = "";
     if (dl.state === "downloading") {
@@ -349,7 +379,7 @@
         <button type="button" class="btn btn-primary btn-sm" disabled>${esc(primaryLabel)}</button>
         <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.cancelUpdate()">İptal</button>
       `;
-    } else if (dl.state === "error") {
+    } else if (isRetry) {
       actionsHtml = `
         <button type="button" class="btn btn-primary btn-sm" onclick="window.VitalArcUpdater.startUpdate()">Tekrar Dene</button>
         <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.openApkDownload()">Tarayıcıdan İndir</button>
@@ -369,6 +399,7 @@
           <strong>Yeni VitalArc sürümü hazır</strong>
           <span>${esc(subCopy)}</span>
           ${progressHtml}
+          ${samsungHint}
         </div>
       </div>
       <div class="app-update-banner-actions">
@@ -447,7 +478,7 @@
       dl.state === "downloading"
         ? `<button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.cancelUpdate()">İndirmeyi İptal Et</button>`
         : hasUpdate
-        ? `<button type="button" class="btn btn-primary btn-sm" ${isActiveDl ? "disabled" : ""} onclick="window.VitalArcUpdater.startUpdate()">${isActiveDl ? "İndiriliyor..." : dl.state === "error" ? "Tekrar Dene" : "Şimdi Güncelle"}</button>`
+        ? `<button type="button" class="btn btn-primary btn-sm" ${isActiveDl ? "disabled" : ""} onclick="window.VitalArcUpdater.startUpdate()">${isActiveDl ? "İndiriliyor..." : dl.state === "error" || dl.state === "install_incomplete" ? "Tekrar Dene" : "Şimdi Güncelle"}</button>`
         : "";
 
     host.innerHTML = `
@@ -463,6 +494,7 @@
       </div>
       <div class="st-toggle-sub" style="margin-top:8px;">${esc(statusText)}</div>
       ${progressHtml}
+      ${hasUpdate ? samsungBlockerHintHtml(info, dl) : ""}
       <div class="updater-actions-row">
         <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.checkNow({ manual: true })">
           ${_state.checking ? "Kontrol ediliyor..." : "Güncellemeleri Denetle"}
@@ -521,6 +553,14 @@
     if (!_state.visBound && typeof document !== "undefined") {
       _state.visBound = true;
       document.addEventListener("visibilitychange", () => {
+        if (
+          document.visibilityState === "visible" &&
+          _state.download.state === "installing" &&
+          Date.now() - (_state.installingAt || 0) > 1500
+        ) {
+          _state.download = { ..._state.download, state: "install_incomplete", message: "" };
+          renderUpdateUi({ manual: true });
+        }
         if (
           document.visibilityState === "visible" &&
           !_state.checking &&
@@ -607,5 +647,6 @@
     openVersionSettings,
     dismissBanner,
     renderSettingsCard,
+    openSecuritySettings,
   };
 })();
