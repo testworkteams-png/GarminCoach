@@ -2888,9 +2888,8 @@ jobs:
                   }
 
                   val origins = mutableSetOf<String>()
-                  fun trackOrigin(orig: DataOrigin?) {
-                      val pkg = orig?.packageName ?: return
-                      if (pkg.isNotBlank()) origins.add(pkg)
+                  fun trackOrigin(pkg: String?) {
+                      if (!pkg.isNullOrBlank()) origins.add(pkg)
                   }
 
                   // 1. Daily totals via AggregateGroupByPeriod (steps, calories, floors)
@@ -2933,7 +2932,7 @@ jobs:
                           val sleepFilter = TimeRangeFilter.between(startInstant.minusSeconds(18 * 3600L), endInstant)
                           val resp = client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, sleepFilter))
                           for (rec in resp.records) {
-                              trackOrigin(rec.metadata.dataOrigin)
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
                               val acc = accFor(rec.endTime) ?: continue
                               val totalDur = (rec.endTime.epochSecond - rec.startTime.epochSecond).coerceAtLeast(0L)
                               var deep = 0L
@@ -2971,7 +2970,7 @@ jobs:
                       try {
                           val resp = client.readRecords(ReadRecordsRequest(RestingHeartRateRecord::class, sysFilter))
                           for (rec in resp.records) {
-                              trackOrigin(rec.metadata.dataOrigin)
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
                               accFor(rec.time)?.rhrVals?.add(rec.beatsPerMinute)
                           }
                       } catch (_: Throwable) {}
@@ -2980,7 +2979,7 @@ jobs:
                       try {
                           val resp = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, sysFilter))
                           for (rec in resp.records) {
-                              trackOrigin(rec.metadata.dataOrigin)
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
                               for (s in rec.samples) {
                                   accFor(s.time)?.hrVals?.add(s.beatsPerMinute)
                               }
@@ -2991,7 +2990,7 @@ jobs:
                       try {
                           val resp = client.readRecords(ReadRecordsRequest(HeartRateVariabilityRmssdRecord::class, sysFilter))
                           for (rec in resp.records) {
-                              trackOrigin(rec.metadata.dataOrigin)
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
                               accFor(rec.time)?.hrvVals?.add(rec.heartRateVariabilityMillis)
                           }
                       } catch (_: Throwable) {}
@@ -3000,7 +2999,7 @@ jobs:
                       try {
                           val resp = client.readRecords(ReadRecordsRequest(OxygenSaturationRecord::class, sysFilter))
                           for (rec in resp.records) {
-                              trackOrigin(rec.metadata.dataOrigin)
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
                               accFor(rec.time)?.spo2Vals?.add(rec.percentage.value)
                           }
                       } catch (_: Throwable) {}
@@ -3009,7 +3008,7 @@ jobs:
                       try {
                           val resp = client.readRecords(ReadRecordsRequest(RespiratoryRateRecord::class, sysFilter))
                           for (rec in resp.records) {
-                              trackOrigin(rec.metadata.dataOrigin)
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
                               accFor(rec.time)?.respVals?.add(rec.rate)
                           }
                       } catch (_: Throwable) {}
@@ -3018,7 +3017,7 @@ jobs:
                       try {
                           val resp = client.readRecords(ReadRecordsRequest(SkinTemperatureRecord::class, sysFilter))
                           for (rec in resp.records) {
-                              trackOrigin(rec.metadata.dataOrigin)
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
                               val acc = accFor(rec.endTime) ?: accFor(rec.startTime) ?: continue
                               for (d in rec.deltas) {
                                   acc.skinTempVals.add(d.delta.inCelsius)
@@ -3030,7 +3029,7 @@ jobs:
                       try {
                           val resp = client.readRecords(ReadRecordsRequest(Vo2MaxRecord::class, sysFilter))
                           for (rec in resp.records) {
-                              trackOrigin(rec.metadata.dataOrigin)
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
                               accFor(rec.time)?.vo2Max = rec.vo2MillilitersPerMinuteKilogram
                           }
                       } catch (_: Throwable) {}
@@ -3039,7 +3038,7 @@ jobs:
                       try {
                           val resp = client.readRecords(ReadRecordsRequest(BasalMetabolicRateRecord::class, sysFilter))
                           for (rec in resp.records) {
-                              trackOrigin(rec.metadata.dataOrigin)
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
                               accFor(rec.time)?.bmrKcal = rec.basalMetabolicRate.inKilocaloriesPerDay
                           }
                       } catch (_: Throwable) {}
@@ -3107,7 +3106,7 @@ jobs:
                       try {
                           val exResp = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, sysFilter))
                           for (ex in exResp.records.sortedByDescending { it.startTime }.take(35)) {
-                              trackOrigin(ex.metadata.dataOrigin)
+                              trackOrigin(ex.metadata.dataOrigin.packageName)
                               val sessFilter = TimeRangeFilter.between(ex.startTime, ex.endTime)
                               val durSec = (ex.endTime.epochSecond - ex.startTime.epochSecond).coerceAtLeast(1L)
 
@@ -3216,7 +3215,7 @@ jobs:
 
                           val tolMs = 10 * 60 * 1000L
                           for (w in wRecs.sortedByDescending { it.time }.take(25)) {
-                              trackOrigin(w.metadata.dataOrigin)
+                              trackOrigin(w.metadata.dataOrigin.packageName)
                               val wtMs = w.time.toEpochMilli()
                               val wtKg = w.weight.inKilograms
                               val bObj = JSONObject()
@@ -3253,7 +3252,7 @@ jobs:
                           val mResp = client.readRecords(ReadRecordsRequest(MenstruationPeriodRecord::class, mFilter))
                           val seen = mutableSetOf<String>()
                           for (rec in mResp.records.sortedByDescending { it.startTime }) {
-                              trackOrigin(rec.metadata.dataOrigin)
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
                               val dStr = rec.startTime.atZone(IST_ZONE).toLocalDate().toString()
                               if (seen.add(dStr)) cycleArr.put(dStr)
                           }
