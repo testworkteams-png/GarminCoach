@@ -1013,7 +1013,9 @@
         </div>
         <div class="st-col-span-2 st-form-actions">
           <button type="submit" class="btn btn-primary btn-sm" id="btn-adm-save-release">Sürüm kuralını kaydet</button>
+          <button type="button" class="btn btn-sm" id="btn-adm-test-update" onclick="window.GarminAdmin.testAppUpdateNotif()">Güncelleme bildirimini test et</button>
         </div>
+        <small class="st-field-hint st-col-span-2">Test bildirimi yalnızca senin cihazına gider: İndir · Ertele · Atla (telefon ve Garmin saat).</small>
       </form>`;
     const links = `<div class="adm-links">
       <a href="${DASHBOARD_URL}" target="_blank" rel="noopener">${ic("db")}<span>Supabase projesi</span>${ic("external", "adm-ic sm")}</a>
@@ -1214,6 +1216,24 @@
     }
   }
 
+  async function testAppUpdateNotif() {
+    const btn = document.getElementById("btn-adm-test-update");
+    if (btn) btn.disabled = true;
+    try {
+      const res = await callApi({ action: "adminTestAppUpdate" });
+      const st = res?.push_status;
+      window.showToast?.(
+        st === "SENT"
+          ? "Test güncelleme bildirimi gönderildi. Telefonu ve saati kontrol et."
+          : "Bildirim kaydedildi ama cihaza iletilemedi (push kaydı yok veya başarısız)."
+      );
+    } catch (err) {
+      window.showToast?.(`Hata: ${err.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   window.GarminAdmin = {
     initForUser,
     loadOverview,
@@ -1232,6 +1252,7 @@
     saveUserProfile,
     saveUserGarmin,
     saveAppReleaseConfig,
+    testAppUpdateNotif,
     isAdmin: () => _state.isAdmin,
   };
 })();

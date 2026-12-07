@@ -19,3 +19,6 @@ create table if not exists public.app_release_announcements (
 );
 alter table public.app_release_announcements enable row level security;
 -- Politika yok: yalnızca service role (Edge Function) erişir.
+
+-- Yeni tablolarda varsayılan yetki yok: Edge Function (service role) erişimi açıkça verilir.
+grant select, insert, update on public.app_release_announcements to service_role;

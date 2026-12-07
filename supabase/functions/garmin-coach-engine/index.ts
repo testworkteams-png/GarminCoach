@@ -243,7 +243,6 @@ async function announceAppReleaseIfNew(supabase: any, rel: any) {
   const code = Number(rel?.latest_version_code || 0);
   const name = String(rel?.latest_version_name || "").trim();
   if (!code || !name || announceCheckedCodes.has(code)) return;
-  announceCheckedCodes.add(code);
   const publishedMs = rel?.published_at ? Date.parse(rel.published_at) : NaN;
   if (!Number.isFinite(publishedMs) || Date.now() - publishedMs > 3 * 24 * 3600 * 1000) return;
   const apkUrl = String(rel?.apk_url || "");
@@ -253,7 +252,12 @@ async function announceAppReleaseIfNew(supabase: any, rel: any) {
     .from("app_release_announcements")
     .upsert({ version_code: code, version_name: name }, { onConflict: "version_code", ignoreDuplicates: true })
     .select("version_code");
-  if (lockErr || !Array.isArray(lock) || lock.length === 0) return;
+  if (lockErr) {
+    console.error("announceAppRelease lock err:", lockErr.message || lockErr);
+    return; // bir sonraki checkAppUpdate çağrısında tekrar denenir
+  }
+  announceCheckedCodes.add(code);
+  if (!Array.isArray(lock) || lock.length === 0) return; // zaten duyurulmuş
 
   const { data: rows } = await supabase
     .from("athlete_settings")
@@ -4429,6 +4433,30 @@ Deno.serve(async (req: Request) => {
       const adminAllowed = await isAdminUser(supabase, authUser);
       if (!adminAllowed) {
         return reply({ ok: false, error: "Bu işlem için yönetici yetkisi gereklidir." }, 403);
+      }
+
+      // v133 — Güncelleme bildirimini (İndir · Ertele · Atla) yalnızca yöneticinin kendi cihazına test olarak gönderir.
+      // Kod, yüklü APK'dan bir fazla gösterilir ki cihaz bildirimi bastırmasın; İndir son yayımlanan APK'yı indirir.
+      if (action === "adminTestAppUpdate") {
+        const rel = await fetchLatestGithubReleaseCached(true);
+        const apkUrl = String(rel?.apk_url || "");
+        if (!/^https:\/\/github\.com\/testworkteams-png\/GarminCoach\/releases\/download\/[^\s]+\.apk$/i.test(apkUrl)) {
+          return reply({ ok: false, error: "Son sürümün APK adresi bulunamadı." }, 400);
+        }
+        const { data: me } = await supabase.from("athlete_settings").select("client_info").eq("user_id", authUser.id).maybeSingle();
+        const installed = Number(me?.client_info?.apk_code || 0);
+        const testCode = Math.max(Number(rel?.latest_version_code || 0), installed) + 1;
+        const name = String(rel?.latest_version_name || "?");
+        const n = await sendUserNotification(supabase, authUser.id, {
+          type: "APP_UPDATE",
+          title: `[Test] VitalArc v${name} hazır`,
+          body: `Güncelleme bildirimi testi (gerçek sürüm değil).\nİndir son APK'yı (v${name}) arka planda indirir; Ertele 24 saat sonra, Atla bu test kodunu bir daha göstermez.`,
+          payload: { kind: "app_update_test", version_code: testCode, version_name: name },
+          channel: "reminders",
+          color: "#D4943A",
+          extra_data: { version_code: String(testCode), version_name: name, apk_url: apkUrl },
+        });
+        return reply({ ok: true, push_status: n?.push_status || null, test_code: testCode });
       }
 
       if (action === "adminListOverview") {
