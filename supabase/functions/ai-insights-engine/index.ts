@@ -3,7 +3,6 @@ import { createClient } from "@supabase/supabase-js";
 
 const ALLOWED_ORIGINS = new Set([
   "https://vitalarc.alidincerozdemir.com",
-  "https://garmin.alidincerozdemir.com",
   "capacitor://localhost",
   "http://localhost",
   "https://localhost",

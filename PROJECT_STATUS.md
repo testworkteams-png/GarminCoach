@@ -5,16 +5,16 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` geçiş uyumluluğu CORS'ta korunur)
+- **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `vitalarc-shell-v130` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `vitalarc-shell-v131` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`, `appId: "com.testworkteams.garmincoach"` yerinde yükseltme uyumlu) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 - **Güncel Android APK:** GitHub Releases `v1.0.28` (v130 push'uyla derlenir) (`.github/workflows/build-android-apk.yml` ile derlenir; `server.url` = `https://vitalarc.alidincerozdemir.com`)
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
-- **Eski alan adı `garmin.alidincerozdemir.com` temizliği (2026-12-07):** Nuriye'nin APK'sı (Galaxy S24+, `SM-S926B`) ≤ v1.0.21 olduğu için hâlâ eski origin'i yüklüyor (o adres GitHub Pages'te 404; uygulama yalnızca SW önbelleğinden açılıp güncelleme alamıyor). Sıra: (1) Nuriye son APK'yı (v1.0.28) kurar, yönetim panelinde satırı `v130+` / `APK 1.0.28` gösterir → (2) Natro DNS'ten `garmin` CNAME kaydı silinir (sahipsiz GitHub CNAME = subdomain takeover riski; ayrıca GitHub → Pages → Verified domains ile `alidincerozdemir.com` doğrulanabilir) → (3) 4 Edge Function CORS listesinden ve `index.html` HTTPS yönlendirmesinden `garmin.alidincerozdemir.com` kaldırılır, sürüm artırılır.
+- **Eski alan adı `garmin.alidincerozdemir.com` (2026-12-07):** Nuriye vitalarc adresine geçti (web v128, `SM-S926B`); v131 ile 4 Edge Function CORS listesinden ve `index.html` HTTPS yönlendirmesinden kaldırıldı. **Kalan (kullanıcı):** Natro DNS'ten `garmin` CNAME kaydını sil (sahipsiz GitHub CNAME = subdomain takeover riski); isteğe bağlı GitHub → Pages → Verified domains ile `alidincerozdemir.com` doğrula. Nuriye'nin APK v1.0.28'i kurması bekleniyor.
 - **Sürüm rozeti doğrulaması:** Yönetim paneli "Uygulama" hücresi Mac tarayıcısıyla doğrulandı (`client_info` geliyor); telefonlardan (`SM-S948B` → Galaxy S26 Ultra) ilk kayıt bekleniyor. Kullanıcı başına yalnızca son açılan cihaz saklanır.
 
 ---
@@ -38,7 +38,7 @@
 | `admin-panel.js` | 5 sekmeli Yönetici Paneli (`#tab-admin`: `Genel Bakış · Kullanıcılar · Davetler · Veritabanı · Sistem`), `public.admin_db_health()` RPC ile kota/trafik/tablo/cron/yavaş sorgu izleme, davet üretme/filtreleme, kullanıcı arama/yönetimi & uzaktan Garmin bağlama, Android APK sürüm kuralı |
 | `entitlements.js` | 3 kademeli segmentasyon motoru (`free` Temel / `plus` Plus / `pro` Pro), kilitli özellik önizleme katmanları (`.plan-lock-overlay`), `#plan-upgrade-modal` ve Hesap sekmesi plan kartı |
 | `app-updater.js` | Native Android `VitalArcApp.startSelfUpdate` & eski APK (`≤v1.0.25`) algılamalı uygulama içi doğrudan APK indirici (`%0–%100` ilerleme), `FileProvider` sistem kurulum tetikleyici, `#app-update-banner` ve `#app-force-update-modal` |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v130"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v131"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `vendor/` | Yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css` (SHA-384 SRI). `Content-Security-Policy` `index.html` içindeki `<meta http-equiv>` ile uygulanır (GitHub Pages özel HTTP başlığı desteklemez; `vercel.json` v129'da kaldırıldı). |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` dosyasının okunmasını ve her değişiklikte güncellenmesini zorunlu tutar (eski gömülü durum kopyası kaldırıldı); `CLAUDE.md` ile birlikte İki Taraflı Geliştirme Senkronu kuralını içerir |
 | `CLAUDE.md` | Claude Code / Claude Desktop çalışma alanı kuralları; proje mimarisini, `PROJECT_STATUS.md` güncelleme kurallarını ve Antigravity ↔ Claude Code İki Taraflı Geliştirme Senkronu kuralını otomatik yükler |
@@ -98,7 +98,7 @@
 ---
 
 ## 4. Geliştirme ve Yayınlama Kuralları (Yeni Sohbet Kılavuzu)
-1. **Ön Yüz Sürümü (iki yer):** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` (`vitalarc-shell-v130` → `vitalarc-shell-v131`) ve `app-updater.js` içindeki `WEB_BUILD_VERSION` (`v130` → `v131`) birlikte artırılır. `WEB_BUILD_VERSION` profil menüsü sürüm imzasını ve yönetim paneli sürüm rozetinin referansını besler.
+1. **Ön Yüz Sürümü (iki yer):** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` (`vitalarc-shell-v131` → `vitalarc-shell-v132`) ve `app-updater.js` içindeki `WEB_BUILD_VERSION` (`v131` → `v132`) birlikte artırılır. `WEB_BUILD_VERSION` profil menüsü sürüm imzasını ve yönetim paneli sürüm rozetinin referansını besler.
 2. **Edge Function Dağıtımı:** Dağıtım GitHub Actions ile yapılır (`.github/workflows/deploy-edge-functions.yml`, `SUPABASE_ACCESS_TOKEN` depo secret'ı): `main` dalına `supabase/functions/**` push'u dört fonksiyonu otomatik dağıtır; tek fonksiyon için `gh workflow run deploy-edge-functions.yml -f function_name=<ad>`. Workflow `--no-verify-jwt` ve `deno.json` import map ile dağıtır; MCP `deploy_edge_function` yalnızca küçük fonksiyonlarda yedek yoldur ve aynı ayarlarla (`verify_jwt: false`, `import_map_path: "deno.json"`) kullanılır (`garmin-coach-engine` ~260 KB olduğundan MCP ile elle aktarılmaz). Dağıtım sonrası Supabase'deki fonksiyon sürümünü doğrula ve `PROJECT_STATUS.md`'ye yaz. Takılan GitHub kuyruğu için `CLAUDE.md` / `GEMINI.md` §Dağıtım kuralına bakın.
 3. **Doğrulama:** Push öncesinde JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`) ile sözdizimi/smoke testi ve HTML `id` eşleşme kontrolü çalıştırın; GitHub Pages yayını (normalde ~40 sn) sonrası `https://vitalarc.alidincerozdemir.com/sw.js` üzerinden yeni sürümü doğrulayın.
 4. **Sohbet Hijyeni:** Antigravity'de yeni bir özellik eklerken yeni sohbet açıp *"PROJECT_STATUS.md dosyasını oku, ..."* diyerek başlamak gereksiz bağlam ve token tüketimini önler.
@@ -106,6 +106,7 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v131` (Eski Alan Adı Temizliği — `index.html`, 4 Edge Function):** `garmin.alidincerozdemir.com` tüm `ALLOWED_ORIGINS` listelerinden (`garmin-coach-engine`, `ai-insights-engine`, `parse-scale-screenshot`, `parse-lab-report`) ve `index.html` http→https yönlendirmesinden kaldırıldı; artık yalnızca `vitalarc.alidincerozdemir.com` kabul edilir. Push dört fonksiyonu CI ile yeniden dağıtır.
 - **`v130` / APK `v1.0.28` (Samsung Otomatik Engelleyici Güncelleme Rehberi — `app-updater.js`, `styles.css`, `.github/workflows/build-android-apk.yml`, `sw.js`):**
   - **Sorun:** Samsung One UI "Otomatik Engelleyici" (Auto Blocker) Play/Galaxy Store dışındaki APK kurulumlarını "bilinmeyen kaynak" izninden bağımsız engeller; uygulama bu ayarı kapatamaz ve Samsung bu ekran için genel bir deep link sunmaz.
   - **Native (`AppUpdateBridge`):** `getAppInfoJson` artık `manufacturer` (`Build.MANUFACTURER`) döner; yeni `openSecuritySettings()` → `Settings.ACTION_SECURITY_SETTINGS` (Samsung'da "Güvenlik ve gizlilik" ekranı; Otomatik Engelleyici bir dokunuş uzakta), açılamazsa `ACTION_SETTINGS`.
