@@ -567,9 +567,15 @@
     const m = String(model || "").trim();
     if (!m) return "";
     const up = m.toUpperCase();
-    const sfx = { 1: "", 6: "+", 8: " Ultra" };
-    let x = up.match(/^SM-S9([0-3])([168])/);
-    if (x) return `Galaxy S${22 + Number(x[1])}${sfx[x[2]]}`;
+    const sfx = { 1: "", 2: "", 6: "+", 8: " Ultra" };
+    // Amiral seri: SM-S9{nesil}{varyant} → S22 (90x) … S26 (94x) ve sonrası; 937 = S25 Edge.
+    // Varyant hanesi bilinmiyorsa nesil adı + ham kod gösterilir (yanlış ad yerine).
+    let x = up.match(/^SM-S9(\d)(\d)/);
+    if (x) {
+      const gen = 22 + Number(x[1]);
+      if (x[1] === "3" && x[2] === "7") return "Galaxy S25 Edge";
+      return x[2] in sfx ? `Galaxy S${gen}${sfx[x[2]]}` : `Galaxy S${gen} (${m})`;
+    }
     x = up.match(/^SM-G9([89])([168])/);
     if (x) return `Galaxy S${x[1] === "8" ? 20 : 21}${sfx[x[2]]}`;
     x = up.match(/^SM-S7([1-3])1/);
