@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `garmincoach-shell-v105` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `garmincoach-shell-v106` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -27,7 +27,7 @@
 | `lab-reports.js` | Kan tahlili PDF/görsel AI ayrıştırma (`parse-lab-report`), biyobelirteç eğrileri ve birleşik YZ tahlil özeti |
 | `ai-insights.js` | Günlük Active Intelligence özet kartı, beğeni geri bildirimi ve bildirim saati ayarları |
 | `theme-engine.js` | Canlı hava/özel gün tabanlı tema motoru (`weather_sunny` vb.) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v105"`, `vendor/` dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "garmincoach-shell-v106"`, `vendor/` dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `vendor/` & `vercel.json` | Yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css` (SHA-384 SRI) + `Content-Security-Policy` & güvenlik HTTP başlıkları |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
@@ -90,6 +90,10 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v106` (Ertelenmiş İlaç Bildirimi Alındı İşaretlendiğinde Tekrar Bildirim Gelmesi Hatasının Giderilmesi — `.github/workflows/build-android-apk.yml`, `health-meds.js`, `sw.js`):**
+  - **Kök Neden:** Saat veya telefondan "15 dk Ertele" (`ACTION_MED_SNOOZE`) veya Android sistem bildirimi ertelemesi seçildikten sonra APK içinden doz "Alındı" işaretlendiğinde `scheduleMedReminders()` yalnızca günlük ana alarmları (`303000..`) yeniliyor, aktif `GarminSnoozeAlarmReceiver` erteleme alarmlarını (`304000..`) ve bekleyen bildirimleri iptal etmiyordu; `GarminSnoozeAlarmReceiver` de dozun gün içinde alınıp alınmadığını doğrulamıyordu.
+  - **Native Android Düzeltmesi (`GarminNotifHelper`, `GarminNotifActionReceiver`, `GarminSnoozeAlarmReceiver`, `GarminMedAlarmReceiver`, `MainActivity`):** `(med_id, slot)` bazlı `KEY_MED_SNOOZES` erteleme kaydı eklendi; `scheduleMedReminders()`, `cancelAllMedReminders()`, `ACTION_MED_TAKEN`, `ACTION_MED_SKIP` ve yeni `NotifBridge.cancelMedSnooze(medId, slot)` köprüsü üzerinden hem erteleme alarmları hem aktif/ertelenmiş tepsi bildirimleri (`NotificationManagerCompat.cancel`) iptal edilir hale getirildi. `GarminSnoozeAlarmReceiver` ve `GarminMedAlarmReceiver` tetiklemeden önce `shouldSuppressMedSnooze()` / `isMedTakenInPrefs()` kontrolüyle bugün alınmış, duraklatılmış veya silinmiş dozları bastırır.
+  - **Ön Yüz & Önbellek (`health-meds.js`, `sw.js` `v106`):** `toggleTaken()` bugün için doz işaretlendiğinde hemen `GarminNativeNotif.cancelMedSnooze(medId, slot)` çağırır, `syncReminders()` `log_date` alanını iletir ve `cancelOnly` kolunda `cancelAllMedReminders()` kullanır.
 - **`v105` (Vault Cron Sırrı, İptal Edilebilir Aksiyon Tokenları, PGP Anahtar Şifreleme, AI Kota Sınırı, Yerel Vendor + CSP & Ölü CSS Temizliği — Migrasyon `20261206000002`, `garmin-coach-engine v36`, `ai-insights-engine v12`, `parse-scale-screenshot v9`, `parse-lab-report v11`):**
   - **Veritabanı & Güvenlik (`20261206000002_vault_cron_enc_ratelimit_and_cleanup.sql`):** `vault.secrets` (`cron_secret`, `notif_action_hmac_secret`, `integration_enc_key`) kuruldu; `pg_net` uzantısı `public` şemasından `extensions` şemasına taşındı; 6 aktif HTTP `pg_cron` görevine (`1, 2, 4, 5, 6, 7`) `x-cron-secret` Vault başlığı eklendi ve haftalık temizlik görevi (`jobid: 8`, `garmin_sync_logs_cleanup`, `0 3 * * 0` — `sync_logs` 30g + `ai_rate_limits` 14g) tanımlandı. `user_integrations` API anahtarları PGP AES-256 (`garmin_api_key_enc`, `gemini_api_key_enc`) sütunlarına taşınıp düz metin sütunları sıfırlandı (`set_user_integration_keys` / `get_user_integration_secrets` RPC'leri). `athlete_settings.notif_token_version` ve `public.ai_rate_limits` (`consume_ai_quota` RPC) eklendi.
   - **Edge Functions & Token Yenileme (`v37`/`v12`/`v9`/`v11`, `scripts/refresh_garmin_token.py`):** 4 Edge Function dağıtıldı (`verify_jwt: false`, `import_map: deno.json`); tüm cron doğrulamaları fail-closed Vault kontrolüne geçirildi; `ai-insights-engine` `v2` iptal edilebilir Vault HMAC tokenlara ve `cronDispatch` pencere ön filtrelemesine geçildi; tüm AI çağrıları günlük kullanıcı kotalarıyla (`HTTP 429`) korundu. `garmin-coach-engine v37` HTTP `401` yenileme hatasında bayat DB bearer önbelleğini sıfırlar; `scripts/refresh_garmin_token.py` şifreli `get_user_integration_secrets` RPC'sine bağlanıp `14 saat` erken yenileme tamponu + 5x backoff ve `.github/workflows/garmin-token-refresh.yml` `23 */2 * * *` takvimi + 2 yedek VM yeniden denemesiyle süreklilik sağlar.

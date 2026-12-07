@@ -359,6 +359,9 @@
           .single();
         if (error) return toast("Kaydedilemedi: " + error.message);
         st.logs.push(data);
+        if (date === todayStr() && slot !== "PRN") {
+          try { window.GarminNativeNotif?.cancelMedSnooze?.(medId, slot); } catch (_) {}
+        }
         toast("✓ Alındı olarak işaretlendi");
       }
       renderToday();
@@ -952,8 +955,12 @@
 
     if (cancelOnly) {
       try {
-        if (nativeNotif && typeof nativeNotif.scheduleMedReminders === "function") {
-          nativeNotif.scheduleMedReminders("[]");
+        if (nativeNotif) {
+          if (typeof nativeNotif.cancelAllMedReminders === "function") {
+            nativeNotif.cancelAllMedReminders();
+          } else if (typeof nativeNotif.scheduleMedReminders === "function") {
+            nativeNotif.scheduleMedReminders("[]");
+          }
         }
         if (ln) {
           const pending = await ln.getPending().catch(() => ({ notifications: [] }));
@@ -1000,6 +1007,7 @@
               notes: m.notes || "",
               start_date: m.start_date || "",
               end_date: effEnd,
+              log_date: today,
               taken_today: isTaken(m.id, today, slot),
             });
           });
