@@ -585,6 +585,7 @@ async function loadAllData() {
 
     autoSyncGarminOnLaunch();
     // Yönetim paneli sürüm/telefon rozeti için istemci bilgisini bildir (değiştiyse veya günde bir)
+    window.VitalArcUpdater?.syncUserPrefs?.(apiCall, state.settings);
     setTimeout(() => window.VitalArcUpdater?.reportClientInfo?.(apiCall, state.settings?.client_info), 4000);
   })();
 
@@ -7165,6 +7166,11 @@ window.openNotificationItem = async function (id) {
   }
   document.getElementById("notif-drawer")?.classList.add("hidden");
 
+  if (n.type === "APP_UPDATE") {
+    window.VitalArcUpdater?.openVersionSettings?.();
+    return;
+  }
+
   const isDailyReport = n.type === "MORNING_REPORT" || n.payload?.focus_card === "ai-daily-insight-card";
   const rawTab = isDailyReport
     ? "weekly"
@@ -8503,6 +8509,11 @@ window.handleNativeNotifRoute = function () {
   }
   if (data.action_id === "ADD_WATER_250" || data.action_id === "ADD_WATER_500") {
     addHydrationMl(data.action_id === "ADD_WATER_500" ? 500 : 250, data.activity_id || null, "notif_action");
+    return;
+  }
+  if (data.type === "APP_UPDATE") {
+    window.VitalArcUpdater?.checkNow?.({ manual: false });
+    window.VitalArcUpdater?.openVersionSettings?.();
     return;
   }
   const runRoute = () => {

@@ -17900,3 +17900,8 @@ html.va-chart-scrubbing body {
   border-color: rgba(212, 148, 58, 0.45);
   background: rgba(212, 148, 58, 0.08);
 }
+
+/* v132 — Uygulama sürümü kartında "Güncelleme bildirimleri" anahtarı */
+.updater-notify-row {
+  margin-top: 10px;
+}

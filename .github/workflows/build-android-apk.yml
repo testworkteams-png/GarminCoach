@@ -521,9 +521,19 @@ jobs:
           import android.content.Context;
           import android.content.Intent;
           import android.content.SharedPreferences;
+          import android.content.pm.PackageInfo;
           import android.graphics.Color;
+          import android.net.Uri;
           import android.os.Build;
           import androidx.core.app.NotificationCompat;
+          import androidx.core.content.FileProvider;
+          import androidx.work.Constraints;
+          import androidx.work.Data;
+          import androidx.work.ExistingWorkPolicy;
+          import androidx.work.NetworkType;
+          import androidx.work.OneTimeWorkRequest;
+          import androidx.work.WorkManager;
+          import java.io.File;
           import androidx.core.app.NotificationManagerCompat;
           import java.io.BufferedReader;
           import java.io.InputStream;
@@ -560,6 +570,13 @@ jobs:
               public static final String CHANNEL_MEDICATIONS = "medications";
               public static final String CHANNEL_WORKOUTS = "workouts_reports";
               public static final String CHANNEL_REMINDERS = "reminders";
+              public static final String CHANNEL_APP_UPDATES = "app_updates";
+              public static final String KEY_UPDATE_SKIP_CODE = "app_update_skip_code";
+              public static final int APP_UPDATE_NOTIF_ID = 406001;
+              public static final int APP_UPDATE_PROGRESS_ID = 406002;
+              public static final int APP_UPDATE_READY_ID = 406003;
+              public static final int APP_UPDATE_SNOOZE_ALARM_ID = 406010;
+              public static final String APP_UPDATE_WORK_NAME = "vitalarc_apk_bg_update";
 
               public static final int MED_ALARM_BASE_ID = 303000;
               public static final int MED_ALARM_MAX_COUNT = 200;
@@ -608,6 +625,7 @@ jobs:
                   createChannel(nm, CHANNEL_MEDICATIONS, "İlaç & Takviye Hatırlatıcıları", "Günlük ilaç ve vitamin doz hatırlatmaları", Color.parseColor("#38BDF8"));
                   createChannel(nm, CHANNEL_WORKOUTS, "Antrenman & CEO Raporları", "Antrenman sonrası analizler, sabah, haftalık ve aylık raporlar", Color.parseColor("#00E5FF"));
                   createChannel(nm, CHANNEL_REMINDERS, "Tartı & Diğer Hatırlatıcılar", "Tartılma ve genel hatırlatıcı bildirimleri", Color.parseColor("#38BDF8"));
+                  createChannel(nm, CHANNEL_APP_UPDATES, "Uygulama Güncellemeleri", "Yeni VitalArc Android sürümü bildirimleri (İndir · Ertele · Atla)", Color.parseColor("#D4943A"));
               }
 
               private static void createChannel(NotificationManager nm, String id, String name, String desc, int color) {
@@ -1089,6 +1107,208 @@ jobs:
 
                   notifySafely(ctx, notifId, b);
               }
+
+              // ===== v132 — Yeni APK sürümü bildirimi (telefon + Garmin saat butonları) =====
+              public static long installedVersionCode(Context ctx) {
+                  try {
+                      PackageInfo p = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+                      return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? p.getLongVersionCode() : (long) p.versionCode;
+                  } catch (Throwable ignored) {
+                      return 0L;
+                  }
+              }
+
+              public static boolean isAllowedApkUrl(String url) {
+                  if (url == null) return false;
+                  String t = url.trim();
+                  if (!t.startsWith("https://github.com/testworkteams-png/GarminCoach/releases/download/")) return false;
+                  int q = t.indexOf('?');
+                  String path = q >= 0 ? t.substring(0, q) : t;
+                  return path.toLowerCase(Locale.US).endsWith(".apk");
+              }
+
+              private static Intent appUpdateIntent(Context ctx, String action, String title, String shortBody, String fullBody,
+                                                    String versionName, long versionCode, String apkUrl) {
+                  Intent i = new Intent(ctx, GarminNotifActionReceiver.class);
+                  i.setAction(action);
+                  i.putExtra("notif_id", APP_UPDATE_NOTIF_ID);
+                  i.putExtra("title", title != null ? title : "");
+                  i.putExtra("short_body", shortBody != null ? shortBody : "");
+                  i.putExtra("full_body", fullBody != null ? fullBody : "");
+                  i.putExtra("version_name", versionName != null ? versionName : "");
+                  i.putExtra("version_code", versionCode);
+                  i.putExtra("apk_url", apkUrl != null ? apkUrl : "");
+                  return i;
+              }
+
+              public static void showAppUpdateNotification(Context ctx, String title, String shortBody, String fullBody,
+                                                           String versionName, long versionCode, String apkUrl) {
+                  ensureChannels(ctx);
+                  if (versionCode <= 0 || versionCode <= installedVersionCode(ctx)) return;
+                  if (prefs(ctx).getLong(KEY_UPDATE_SKIP_CODE, 0L) >= versionCode) return;
+                  if (!isAllowedApkUrl(apkUrl)) return;
+                  String vn = versionName != null && !versionName.isEmpty() ? versionName : String.valueOf(versionCode);
+                  String safeTitle = title != null && !title.isEmpty() ? title : "VitalArc v" + vn + " hazır";
+                  String safeFull = fullBody != null && !fullBody.isEmpty() ? fullBody : "Yeni Android sürümü yayımlandı. İndir'e dokun; indirme bitince telefonda kurulumu onayla.";
+                  String safeShort = shortBody != null && !shortBody.isEmpty() ? shortBody : safeFull;
+                  int base = actionReqBase(APP_UPDATE_NOTIF_ID);
+                  int fl = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+                  PendingIntent dlPi = PendingIntent.getBroadcast(ctx, base + 1,
+                      appUpdateIntent(ctx, GarminNotifActionReceiver.ACTION_UPDATE_DOWNLOAD, safeTitle, safeShort, safeFull, vn, versionCode, apkUrl), fl);
+                  PendingIntent snPi = PendingIntent.getBroadcast(ctx, base + 2,
+                      appUpdateIntent(ctx, GarminNotifActionReceiver.ACTION_UPDATE_SNOOZE, safeTitle, safeShort, safeFull, vn, versionCode, apkUrl), fl);
+                  PendingIntent skPi = PendingIntent.getBroadcast(ctx, base + 3,
+                      appUpdateIntent(ctx, GarminNotifActionReceiver.ACTION_UPDATE_SKIP, safeTitle, safeShort, safeFull, vn, versionCode, apkUrl), fl);
+                  PendingIntent tapPi = buildOpenAppPendingIntent(ctx, APP_UPDATE_NOTIF_ID + 30000, "{\"type\":\"APP_UPDATE\"}");
+
+                  NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_APP_UPDATES)
+                      .setSmallIcon(R.drawable.ic_stat_garmincoach)
+                      .setColor(Color.parseColor("#D4943A"))
+                      .setContentTitle(safeTitle)
+                      .setContentText(safeShort)
+                      .setStyle(new NotificationCompat.BigTextStyle().bigText(safeFull).setBigContentTitle(safeTitle).setSummaryText("Uygulama Güncellemesi"))
+                      .setPriority(NotificationCompat.PRIORITY_HIGH)
+                      .setAutoCancel(true)
+                      .setContentIntent(tapPi)
+                      .addAction(buildWatchAction("İndir", dlPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE))
+                      .addAction(buildWatchAction("Ertele", snPi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE))
+                      .addAction(buildWatchAction("Atla", skPi, NotificationCompat.Action.SEMANTIC_ACTION_DELETE));
+                  notifySafely(ctx, APP_UPDATE_NOTIF_ID, b);
+              }
+
+              public static void skipAppUpdateVersion(Context ctx, long versionCode) {
+                  if (versionCode > 0) prefs(ctx).edit().putLong(KEY_UPDATE_SKIP_CODE, versionCode).apply();
+                  cancelNotificationSafely(ctx, APP_UPDATE_NOTIF_ID);
+              }
+
+              public static void scheduleAppUpdateSnooze(Context ctx, Intent src, int delayMinutes) {
+                  AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                  if (am == null || src == null) return;
+                  Intent i = new Intent(ctx, GarminSnoozeAlarmReceiver.class);
+                  i.putExtra("snooze_kind", "app_update");
+                  i.putExtra("orig_notif_id", APP_UPDATE_NOTIF_ID);
+                  i.putExtra("title", src.getStringExtra("title"));
+                  i.putExtra("short_body", src.getStringExtra("short_body"));
+                  i.putExtra("full_body", src.getStringExtra("full_body"));
+                  i.putExtra("version_name", src.getStringExtra("version_name"));
+                  i.putExtra("version_code", src.getLongExtra("version_code", 0L));
+                  i.putExtra("apk_url", src.getStringExtra("apk_url"));
+                  scheduleSingleAlarm(ctx, am, APP_UPDATE_SNOOZE_ALARM_ID, System.currentTimeMillis() + Math.max(1, delayMinutes) * 60000L, i);
+              }
+
+              public static void enqueueAppUpdateDownload(Context ctx, Intent src) {
+                  if (src == null) return;
+                  String url = src.getStringExtra("apk_url");
+                  long code = src.getLongExtra("version_code", 0L);
+                  if (!isAllowedApkUrl(url) || code <= installedVersionCode(ctx)) {
+                      cancelNotificationSafely(ctx, APP_UPDATE_NOTIF_ID);
+                      return;
+                  }
+                  cancelNotificationSafely(ctx, APP_UPDATE_NOTIF_ID);
+                  showAppUpdateProgress(ctx, src.getStringExtra("version_name"), -1);
+                  Data d = new Data.Builder()
+                      .putString("apk_url", url.trim())
+                      .putLong("version_code", code)
+                      .putString("version_name", src.getStringExtra("version_name"))
+                      .build();
+                  OneTimeWorkRequest req = new OneTimeWorkRequest.Builder(AppUpdateDownloadWorker.class)
+                      .setInputData(d)
+                      .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                      .build();
+                  WorkManager.getInstance(ctx).enqueueUniqueWork(APP_UPDATE_WORK_NAME, ExistingWorkPolicy.KEEP, req);
+              }
+
+              public static void showAppUpdateProgress(Context ctx, String versionName, int percent) {
+                  ensureChannels(ctx);
+                  String vn = versionName != null && !versionName.isEmpty() ? " v" + versionName : "";
+                  NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_APP_UPDATES)
+                      .setSmallIcon(R.drawable.ic_stat_garmincoach)
+                      .setColor(Color.parseColor("#D4943A"))
+                      .setContentTitle("VitalArc" + vn + " indiriliyor")
+                      .setContentText(percent >= 0 ? "%" + percent : "Bağlanıyor...")
+                      .setOngoing(true)
+                      .setOnlyAlertOnce(true)
+                      .setSilent(true)
+                      .setLocalOnly(true)
+                      .setPriority(NotificationCompat.PRIORITY_LOW)
+                      .setProgress(100, Math.max(0, percent), percent < 0);
+                  notifySafely(ctx, APP_UPDATE_PROGRESS_ID, b);
+              }
+
+              public static void showAppUpdateReady(Context ctx, File apk, String versionName) {
+                  ensureChannels(ctx);
+                  cancelNotificationSafely(ctx, APP_UPDATE_PROGRESS_ID);
+                  try {
+                      Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", apk);
+                      Intent install = new Intent(Intent.ACTION_VIEW);
+                      install.setDataAndType(uri, "application/vnd.android.package-archive");
+                      install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                      PendingIntent pi = PendingIntent.getActivity(ctx, APP_UPDATE_READY_ID, install,
+                          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                      String vn = versionName != null && !versionName.isEmpty() ? " v" + versionName : "";
+                      NotificationCompat.Action installAction = new NotificationCompat.Action.Builder(0, "Kur", pi)
+                          .setShowsUserInterface(true)
+                          .build();
+                      NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_APP_UPDATES)
+                          .setSmallIcon(R.drawable.ic_stat_garmincoach)
+                          .setColor(Color.parseColor("#D4943A"))
+                          .setContentTitle("VitalArc" + vn + " kurulmaya hazır")
+                          .setContentText("Telefonda dokun ve kurulumu onayla.")
+                          .setStyle(new NotificationCompat.BigTextStyle().bigText(
+                              "İndirme tamamlandı. Telefonda bu bildirime dokun ve kurulumu onayla. Samsung'da Otomatik Engelleyici açıksa önce geçici olarak kapat."))
+                          .setPriority(NotificationCompat.PRIORITY_HIGH)
+                          .setAutoCancel(true)
+                          .setContentIntent(pi)
+                          .addAction(installAction);
+                      notifySafely(ctx, APP_UPDATE_READY_ID, b);
+                  } catch (Throwable t) {
+                      showAppUpdateFailed(ctx);
+                  }
+              }
+
+              public static void showAppUpdateFailed(Context ctx) {
+                  ensureChannels(ctx);
+                  cancelNotificationSafely(ctx, APP_UPDATE_PROGRESS_ID);
+                  PendingIntent tapPi = buildOpenAppPendingIntent(ctx, APP_UPDATE_READY_ID + 30000, "{\"type\":\"APP_UPDATE\"}");
+                  NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_APP_UPDATES)
+                      .setSmallIcon(R.drawable.ic_stat_garmincoach)
+                      .setColor(Color.parseColor("#F59E0B"))
+                      .setContentTitle("Güncelleme indirilemedi")
+                      .setContentText("Uygulamayı açıp Ayarlar → Uygulama sürümü'nden tekrar dene.")
+                      .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                      .setAutoCancel(true)
+                      .setContentIntent(tapPi);
+                  notifySafely(ctx, APP_UPDATE_READY_ID, b);
+              }
+
+              public static File appUpdateBgDir(Context ctx) {
+                  File d = new File(new File(ctx.getCacheDir(), "updates"), "bg");
+                  if (!d.exists()) {
+                      //noinspection ResultOfMethodCallIgnored
+                      d.mkdirs();
+                  }
+                  return d;
+              }
+
+              public static void cleanupStaleBgUpdates(Context ctx) {
+                  try {
+                      long installed = installedVersionCode(ctx);
+                      File[] files = appUpdateBgDir(ctx).listFiles();
+                      if (files == null) return;
+                      for (File f : files) {
+                          String n = f.getName();
+                          long code = 0L;
+                          try {
+                              code = Long.parseLong(n.replaceAll("[^0-9]", ""));
+                          } catch (Throwable ignored) {}
+                          if (n.endsWith(".part") || code <= installed) {
+                              //noinspection ResultOfMethodCallIgnored
+                              f.delete();
+                          }
+                      }
+                  } catch (Throwable ignored) {}
+              }
+
 
               public static void showActionResultAndAutoCancel(
                   Context ctx,
@@ -1928,6 +2148,23 @@ jobs:
                       routeJson = route.toString();
                   } catch (Throwable ignored) {}
 
+                  if ("APP_UPDATE".equals(type)) {
+                      long vCode = 0L;
+                      try {
+                          vCode = Long.parseLong(data != null && data.get("version_code") != null ? data.get("version_code") : "0");
+                      } catch (NumberFormatException ignored) {}
+                      GarminNotifHelper.showAppUpdateNotification(
+                          this,
+                          title,
+                          shortBody,
+                          fullBody,
+                          data != null ? data.get("version_name") : "",
+                          vCode,
+                          data != null ? data.get("apk_url") : ""
+                      );
+                      return;
+                  }
+
                   if ("AI_INSIGHT".equals(type)) {
                       GarminNotifHelper.showAiInsightNotification(
                           this,
@@ -1984,6 +2221,124 @@ jobs:
           }
           JAVA
 
+          cat <<'JAVA' > "$JAVA_DIR/AppUpdateDownloadWorker.java"
+          package com.testworkteams.garmincoach;
+
+          import android.content.Context;
+          import androidx.annotation.NonNull;
+          import androidx.work.Worker;
+          import androidx.work.WorkerParameters;
+          import java.io.BufferedInputStream;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+
+          // v132 — Bildirimdeki / Garmin saatteki "İndir" butonu: APK'yı arka planda indirir, bitince "Kur" bildirimi gösterir.
+          public class AppUpdateDownloadWorker extends Worker {
+              public AppUpdateDownloadWorker(@NonNull Context context, @NonNull WorkerParameters params) {
+                  super(context, params);
+              }
+
+              @NonNull
+              @Override
+              public Result doWork() {
+                  Context ctx = getApplicationContext();
+                  String apkUrl = getInputData().getString("apk_url");
+                  long code = getInputData().getLong("version_code", 0L);
+                  String versionName = getInputData().getString("version_name");
+                  if (!GarminNotifHelper.isAllowedApkUrl(apkUrl) || code <= GarminNotifHelper.installedVersionCode(ctx)) {
+                      GarminNotifHelper.showAppUpdateFailed(ctx);
+                      return Result.failure();
+                  }
+                  GarminNotifHelper.cleanupStaleBgUpdates(ctx);
+                  File dir = GarminNotifHelper.appUpdateBgDir(ctx);
+                  File finalFile = new File(dir, "VitalArc-" + code + ".apk");
+                  if (finalFile.exists() && finalFile.length() > 500_000L) {
+                      GarminNotifHelper.showAppUpdateReady(ctx, finalFile, versionName);
+                      return Result.success();
+                  }
+                  File part = new File(dir, "VitalArc-" + code + ".apk.part");
+                  HttpURLConnection conn = null;
+                  InputStream in = null;
+                  FileOutputStream out = null;
+                  try {
+                      String current = apkUrl.trim();
+                      for (int hop = 0; hop <= 5; hop++) {
+                          if (!current.startsWith("https://")) throw new SecurityException("Insecure redirect");
+                          conn = (HttpURLConnection) new URL(current).openConnection();
+                          conn.setInstanceFollowRedirects(false);
+                          conn.setConnectTimeout(20000);
+                          conn.setReadTimeout(30000);
+                          conn.setRequestProperty("User-Agent", "VitalArc-Android");
+                          int rc = conn.getResponseCode();
+                          if (rc >= 301 && rc <= 308 && rc != 304 && rc != 305 && rc != 306) {
+                              String loc = conn.getHeaderField("Location");
+                              conn.disconnect();
+                              conn = null;
+                              if (loc == null || loc.trim().isEmpty()) throw new IllegalStateException("Empty redirect");
+                              current = loc.trim();
+                              continue;
+                          }
+                          if (rc != 200) throw new IllegalStateException("HTTP " + rc);
+                          break;
+                      }
+                      if (conn == null) throw new IllegalStateException("Too many redirects");
+                      long total = conn.getContentLengthLong();
+                      in = new BufferedInputStream(conn.getInputStream());
+                      out = new FileOutputStream(part);
+                      byte[] buf = new byte[16384];
+                      byte[] magic = new byte[4];
+                      int magicLen = 0;
+                      long done = 0L;
+                      int lastPct = -10;
+                      int r;
+                      while ((r = in.read(buf)) != -1) {
+                          if (isStopped()) throw new IllegalStateException("Stopped");
+                          if (magicLen < 4) {
+                              int take = Math.min(4 - magicLen, r);
+                              System.arraycopy(buf, 0, magic, magicLen, take);
+                              magicLen += take;
+                          }
+                          out.write(buf, 0, r);
+                          done += r;
+                          if (total > 0) {
+                              int pct = (int) Math.min(99L, done * 100L / total);
+                              if (pct - lastPct >= 5) {
+                                  lastPct = pct;
+                                  GarminNotifHelper.showAppUpdateProgress(ctx, versionName, pct);
+                              }
+                          }
+                      }
+                      out.flush();
+                      out.close();
+                      out = null;
+                      boolean zip = magicLen == 4 && magic[0] == 0x50 && magic[1] == 0x4B && magic[2] == 0x03 && magic[3] == 0x04;
+                      if (done < 500_000L || !zip) throw new IllegalStateException("Invalid APK");
+                      if (finalFile.exists()) {
+                          //noinspection ResultOfMethodCallIgnored
+                          finalFile.delete();
+                      }
+                      if (!part.renameTo(finalFile)) throw new IllegalStateException("Rename failed");
+                      GarminNotifHelper.showAppUpdateReady(ctx, finalFile, versionName);
+                      return Result.success();
+                  } catch (Exception ex) {
+                      if (part.exists()) {
+                          //noinspection ResultOfMethodCallIgnored
+                          part.delete();
+                      }
+                      GarminNotifHelper.showAppUpdateFailed(ctx);
+                      return Result.failure();
+                  } finally {
+                      try { if (out != null) out.close(); } catch (Exception ignored) {}
+                      try { if (in != null) in.close(); } catch (Exception ignored) {}
+                      if (conn != null) conn.disconnect();
+                  }
+              }
+          }
+          JAVA
+
           cat <<'JAVA' > "$JAVA_DIR/GarminNotifActionReceiver.java"
           package com.testworkteams.garmincoach;
 
@@ -2005,6 +2360,9 @@ jobs:
               public static final String ACTION_WEIGH_IN_DONE = "com.testworkteams.garmincoach.ACTION_WEIGH_IN_DONE";
               public static final String ACTION_WEIGH_IN_SNOOZE = "com.testworkteams.garmincoach.ACTION_WEIGH_IN_SNOOZE";
               public static final String ACTION_WEIGH_IN_SKIP = "com.testworkteams.garmincoach.ACTION_WEIGH_IN_SKIP";
+              public static final String ACTION_UPDATE_DOWNLOAD = "com.testworkteams.garmincoach.ACTION_UPDATE_DOWNLOAD";
+              public static final String ACTION_UPDATE_SNOOZE = "com.testworkteams.garmincoach.ACTION_UPDATE_SNOOZE";
+              public static final String ACTION_UPDATE_SKIP = "com.testworkteams.garmincoach.ACTION_UPDATE_SKIP";
 
               @Override
               public void onReceive(Context context, Intent intent) {
@@ -2012,6 +2370,29 @@ jobs:
                   final String action = intent.getAction();
                   final int notifId = intent.getIntExtra("notif_id", 202601);
                   final Context appCtx = context.getApplicationContext();
+
+                  if (ACTION_UPDATE_DOWNLOAD.equals(action)) {
+                      GarminNotifHelper.enqueueAppUpdateDownload(appCtx, intent);
+                      return;
+                  }
+
+                  if (ACTION_UPDATE_SNOOZE.equals(action)) {
+                      GarminNotifHelper.scheduleAppUpdateSnooze(appCtx, intent, 24 * 60);
+                      GarminNotifHelper.showActionResultAndAutoCancel(
+                          appCtx,
+                          GarminNotifHelper.APP_UPDATE_NOTIF_ID,
+                          GarminNotifHelper.CHANNEL_APP_UPDATES,
+                          "Ertelendi",
+                          "Güncelleme 24 saat sonra tekrar hatırlatılacak.",
+                          true
+                      );
+                      return;
+                  }
+
+                  if (ACTION_UPDATE_SKIP.equals(action)) {
+                      GarminNotifHelper.skipAppUpdateVersion(appCtx, intent.getLongExtra("version_code", 0L));
+                      return;
+                  }
 
                   if (ACTION_MED_SKIP.equals(action)) {
                       String skipMedId = intent.getStringExtra("med_id");
@@ -2293,6 +2674,19 @@ jobs:
                           intent.getStringExtra("purpose"),
                           intent.getStringExtra("notes"),
                           logDate
+                      );
+                      return;
+                  }
+
+                  if ("app_update".equals(kind)) {
+                      GarminNotifHelper.showAppUpdateNotification(
+                          context,
+                          intent.getStringExtra("title"),
+                          intent.getStringExtra("short_body"),
+                          intent.getStringExtra("full_body"),
+                          intent.getStringExtra("version_name"),
+                          intent.getLongExtra("version_code", 0L),
+                          intent.getStringExtra("apk_url")
                       );
                       return;
                   }
@@ -4068,3 +4462,20 @@ jobs:
               --notes "$NOTES" \
               --latest
           fi
+
+      # v132 — Yeni sürümü duyur: Edge Function GitHub'daki son sürümü okur, her sürümü bir kez ve yalnızca
+      # APK'sı eski + tercihi açık kullanıcılara FCM bildirimi (İndir · Ertele · Atla) olarak gönderir.
+      # Uç nokta herkese açık "checkAppUpdate" eylemidir; publishable key gizli değildir (istemci kodunda da var).
+      - name: Announce release to outdated users
+        continue-on-error: true
+        run: |
+          sleep 20
+          for i in 1 2 3; do
+            RESP=$(curl -s -X POST "https://htooqswstuuzslvrgxsx.supabase.co/functions/v1/garmin-coach-engine" \
+              -H "Content-Type: application/json" \
+              -H "apikey: sb_publishable_5_1RDXV8unnW9ttkHEA_HQ_n8fJrt4I" \
+              -d '{"action":"checkAppUpdate","force":true}')
+            echo "$RESP" | head -c 300; echo
+            echo "$RESP" | grep -q "\"latest_version_code\":${VERSION_CODE}" && break
+            sleep 30
+          done

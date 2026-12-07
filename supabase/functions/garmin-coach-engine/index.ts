@@ -236,6 +236,55 @@ function parseVersionCodeFromRelease(tagName: string, bodyText: string): number 
   return 0;
 }
 
+// v132 — Yeni APK sürümü duyurusu: her sürüm bir kez (app_release_announcements kilidi), yalnızca APK'sı eski,
+// tercihi açık kullanıcılara FCM + bildirim merkezi. Telefon/Garmin saat butonları: İndir · Ertele · Atla.
+const announceCheckedCodes = new Set<number>();
+async function announceAppReleaseIfNew(supabase: any, rel: any) {
+  const code = Number(rel?.latest_version_code || 0);
+  const name = String(rel?.latest_version_name || "").trim();
+  if (!code || !name || announceCheckedCodes.has(code)) return;
+  announceCheckedCodes.add(code);
+  const publishedMs = rel?.published_at ? Date.parse(rel.published_at) : NaN;
+  if (!Number.isFinite(publishedMs) || Date.now() - publishedMs > 3 * 24 * 3600 * 1000) return;
+  const apkUrl = String(rel?.apk_url || "");
+  if (!/^https:\/\/github\.com\/testworkteams-png\/GarminCoach\/releases\/download\/[^\s]+\.apk$/i.test(apkUrl)) return;
+
+  const { data: lock, error: lockErr } = await supabase
+    .from("app_release_announcements")
+    .upsert({ version_code: code, version_name: name }, { onConflict: "version_code", ignoreDuplicates: true })
+    .select("version_code");
+  if (lockErr || !Array.isArray(lock) || lock.length === 0) return;
+
+  const { data: rows } = await supabase
+    .from("athlete_settings")
+    .select("user_id, client_info, app_update_notify")
+    .not("user_id", "is", null);
+  const targets = (rows || []).filter((r: any) => {
+    const ci = r?.client_info || {};
+    const installed = Number(ci.apk_code || 0);
+    return r.app_update_notify !== false && ci.platform === "android_apk" && installed > 0 && installed < code;
+  });
+
+  let sent = 0;
+  for (const t of targets) {
+    try {
+      await sendUserNotification(supabase, t.user_id, {
+        type: "APP_UPDATE",
+        title: `VitalArc v${name} hazır`,
+        body: `Yeni Android sürümü yayımlandı (yüklü: v${t.client_info?.apk_name || "?"}).\nİndir'e dokun; indirme bitince telefonda kurulumu onayla.`,
+        payload: { kind: "app_update", version_code: code, version_name: name },
+        channel: "reminders",
+        color: "#D4943A",
+        extra_data: { version_code: String(code), version_name: name, apk_url: apkUrl },
+      });
+      sent++;
+    } catch (e) {
+      console.error("announceAppRelease err:", e);
+    }
+  }
+  await supabase.from("app_release_announcements").update({ recipients: sent }).eq("version_code", code);
+}
+
 async function fetchLatestGithubReleaseCached(forceRefresh = false) {
   if (!forceRefresh && cachedGithubRelease && Date.now() - cachedGithubRelease.fetchedAt < 10 * 60 * 1000) {
     return cachedGithubRelease.data;
@@ -1452,12 +1501,15 @@ async function sendUserNotification(
   supabase: any,
   userId: string,
   notif: {
-    type: "MORNING_REPORT" | "WORKOUT_REPORT" | "WEEKLY_CEO" | "MONTHLY_CEO" | "HEALTH_ALERT";
+    type: "MORNING_REPORT" | "WORKOUT_REPORT" | "WEEKLY_CEO" | "MONTHLY_CEO" | "HEALTH_ALERT" | "APP_UPDATE";
     title: string;
     body: string;
     payload?: Record<string, any>;
     activity_id?: number | null;
     report_date?: string | null;
+    channel?: string;
+    color?: string;
+    extra_data?: Record<string, string>;
   }
 ) {
   let pushStatus: "IN_APP_ONLY" | "SENT" | "FAILED" = "IN_APP_ONLY";
@@ -1497,17 +1549,18 @@ async function sendUserNotification(
         WEEKLY_CEO: "Haftalık Strateji Bülteni",
         MONTHLY_CEO: "Aylık CEO Raporu",
         HEALTH_ALERT: "Sağlık & Toparlanma Uyarısı",
+        APP_UPDATE: "Uygulama Güncellemesi",
       };
       const fullBody = String(notif.body || "").trim();
       const firstLine = fullBody.split("\n")[0]?.trim() || "";
       const shortBody = (firstLine || fullBody).slice(0, 140);
       const flatData: Record<string, string> = {
         type: notif.type,
-        channel: "workouts_reports",
+        channel: notif.channel || "workouts_reports",
         title: String(notif.title || "VitalArc"),
         short_body: shortBody,
         full_body: fullBody,
-        color: "#00E5FF",
+        color: notif.color || "#00E5FF",
         summary_text: summaryLabels[notif.type] || "VitalArc",
         notification_id: inserted?.id ? String(inserted.id) : "",
         notif_id: deterministicReportNotifId(`${notif.type}:${notif.activity_id ?? notif.report_date ?? notif.title}`),
@@ -1526,6 +1579,7 @@ async function sendUserNotification(
               ]),
             }
           : {}),
+        ...(notif.extra_data || {}),
       };
       const results = await Promise.allSettled(
         tokens.map(async (tk: any) => {
@@ -3832,6 +3886,11 @@ Deno.serve(async (req: Request) => {
         supabase.from("app_runtime_config").select("*").eq("id", "android_release").maybeSingle(),
         fetchLatestGithubReleaseCached(Boolean(body.force)),
       ]);
+      try {
+        await announceAppReleaseIfNew(supabase, latestRel);
+      } catch (e) {
+        console.error("announceAppRelease outer err:", e);
+      }
       const repoUrl = relCfg?.obtainium_repo_url || `https://github.com/${GITHUB_RELEASE_REPO}`;
       return reply({
         ok: true,
@@ -5044,6 +5103,14 @@ Deno.serve(async (req: Request) => {
       const { error: ciErr } = await supabase.from("athlete_settings").update({ client_info: clientInfo }).eq("user_id", userId);
       if (ciErr) return reply({ ok: false, error: ciErr.message }, 500);
       return reply({ ok: true, client_info: clientInfo });
+    }
+
+    // v132 — Yeni APK sürümü bildirimi tercihi (Ayarlar → Uygulama sürümü kartı).
+    if (action === "setAppUpdateNotify") {
+      const enabled = body.enabled !== false;
+      const { error: unErr } = await supabase.from("athlete_settings").update({ app_update_notify: enabled }).eq("user_id", userId);
+      if (unErr) return reply({ ok: false, error: unErr.message }, 500);
+      return reply({ ok: true, app_update_notify: enabled });
     }
 
     if (action === "update_settings") {

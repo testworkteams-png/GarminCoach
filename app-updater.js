@@ -1,7 +1,7 @@
 (function () {
   const DEFAULT_REPO_URL = "https://github.com/testworkteams-png/GarminCoach";
   const DISMISS_STORAGE_KEY = "vitalarc_update_dismiss_v1";
-  const WEB_BUILD_VERSION = "v131";
+  const WEB_BUILD_VERSION = "v132";
   window.__VITALARC_SW_VERSION = WEB_BUILD_VERSION;
 
   const _state = {
@@ -13,6 +13,9 @@
     checking: false,
     lastCheckedAt: 0,
     visBound: false,
+    apiCall: null,
+    notifyPref: true,
+    notifySaving: false,
     download: {
       state: "idle",
       percent: 0,
@@ -495,6 +498,20 @@
       <div class="st-toggle-sub" style="margin-top:8px;">${esc(statusText)}</div>
       ${progressHtml}
       ${hasUpdate ? samsungBlockerHintHtml(info, dl) : ""}
+      ${
+        info.isAndroidNative
+          ? `<div class="toggle-row updater-notify-row">
+        <div class="st-toggle-copy">
+          <div class="st-toggle-title">Güncelleme bildirimleri</div>
+          <div class="st-toggle-sub">Yeni APK çıkınca telefona ve Garmin saate bildirim: İndir · Ertele · Atla</div>
+        </div>
+        <label class="toggle-switch" aria-label="Güncelleme bildirimleri">
+          <input type="checkbox" ${_state.notifyPref ? "checked" : ""} ${_state.notifySaving ? "disabled" : ""} onchange="window.VitalArcUpdater.setUpdateNotify(this.checked)" />
+          <span class="toggle-slider"></span>
+        </label>
+      </div>`
+          : ""
+      }
       <div class="updater-actions-row">
         <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.checkNow({ manual: true })">
           ${_state.checking ? "Kontrol ediliyor..." : "Güncellemeleri Denetle"}
@@ -616,6 +633,33 @@
     };
   }
 
+  // v132 — Ayarlardaki "Güncelleme bildirimleri" anahtarı (athlete_settings.app_update_notify).
+  function syncUserPrefs(apiCallFn, settings) {
+    if (typeof apiCallFn === "function") _state.apiCall = apiCallFn;
+    _state.notifyPref = settings?.app_update_notify !== false;
+    renderSettingsCard();
+  }
+
+  async function setUpdateNotify(enabled) {
+    const next = Boolean(enabled);
+    if (typeof _state.apiCall !== "function") return;
+    _state.notifyPref = next;
+    _state.notifySaving = true;
+    renderSettingsCard();
+    try {
+      const res = await _state.apiCall({ action: "setAppUpdateNotify", enabled: next });
+      const json = typeof res?.json === "function" ? await res.json() : res;
+      if (!json?.ok) throw new Error(json?.error || "Kaydedilemedi");
+      _state.toast?.(next ? "Güncelleme bildirimleri açıldı." : "Güncelleme bildirimleri kapatıldı.");
+    } catch (_) {
+      _state.notifyPref = !next;
+      _state.toast?.("Tercih kaydedilemedi, tekrar deneyin.");
+    } finally {
+      _state.notifySaving = false;
+      renderSettingsCard();
+    }
+  }
+
   // Sunucudaki son kayıtla karşılaştırır; sürüm/cihaz değiştiyse veya 24 saati geçtiyse gönderir.
   async function reportClientInfo(apiCallFn, currentServerInfo) {
     if (typeof apiCallFn !== "function") return;
@@ -648,5 +692,7 @@
     dismissBanner,
     renderSettingsCard,
     openSecuritySettings,
+    syncUserPrefs,
+    setUpdateNotify,
   };
 })();
