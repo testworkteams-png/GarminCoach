@@ -4442,6 +4442,7 @@ Deno.serve(async (req: Request) => {
             location_source: s.location_source || "DEFAULT",
             location_updated_at: s.weather_cache?.live_gps?.updated_at || null,
             location_error: s.weather_cache?.live_gps_error || null,
+            client_info: s.client_info || null,
             provider: integ?.provider || "garmin",
             allow_system_gemini: integ?.allow_system_gemini !== false,
             has_garmin_key: hasPersonalGarmin || hasOwnerKey,
@@ -5022,6 +5023,36 @@ Deno.serve(async (req: Request) => {
       };
       await supabase.from("athlete_settings").update({ weather_cache: nextCache }).eq("user_id", userId);
       return reply({ ok: true });
+    }
+
+    // İstemci sürüm & cihaz bilgisi (yönetim paneli sürüm rozeti). Sürüm/cihaz değişince veya günde bir gönderilir.
+    if (action === "reportClientInfo") {
+      const clean = (v: any, max: number) =>
+        String(v ?? "")
+          .replace(/[^\p{L}\p{N} ._\-+()/]/gu, "")
+          .trim()
+          .slice(0, max) || null;
+      const webRaw = String(body.web || "").trim();
+      const web = /^v\d{1,5}$/.test(webRaw) ? webRaw : null;
+      const platformRaw = String(body.platform || "").trim();
+      const platform = ["android_apk", "pwa", "browser"].includes(platformRaw) ? platformRaw : "browser";
+      const apkCodeNum = Number(body.apk_code);
+      const dev = body.device && typeof body.device === "object" ? body.device : {};
+      const clientInfo = {
+        web,
+        apk_name: platform === "android_apk" ? clean(body.apk_name, 24) : null,
+        apk_code: platform === "android_apk" && Number.isFinite(apkCodeNum) && apkCodeNum > 0 ? Math.round(apkCodeNum) : null,
+        platform,
+        device: {
+          brand: clean(dev.brand, 32),
+          model: clean(dev.model, 48),
+          os: clean(dev.os, 32),
+        },
+        at: new Date().toISOString(),
+      };
+      const { error: ciErr } = await supabase.from("athlete_settings").update({ client_info: clientInfo }).eq("user_id", userId);
+      if (ciErr) return reply({ ok: false, error: ciErr.message }, 500);
+      return reply({ ok: true, client_info: clientInfo });
     }
 
     if (action === "update_settings") {

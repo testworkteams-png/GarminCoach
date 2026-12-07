@@ -559,6 +559,76 @@
     return `<div><span>Konum</span><strong class="${stale ? "adm-loc-stale" : ""}" title="${esc(title)}">${esc(u.active_city)}</strong><em class="adm-loc-sub${stale ? " is-warn" : ""}">${esc(stale && errNewer ? `${sub} · ${GPS_ERR_LABELS[err.code] || err.code}` : sub)}</em></div>`;
   }
 
+  // v126 — Uygulama sürümü & telefon (istemci reportClientInfo ile bildirir)
+  const PLATFORM_LABELS = { android_apk: "APK", pwa: "PWA", browser: "Tarayıcı" };
+
+  // Model kodundan okunur ad: Samsung amiral/A/Z serileri formülle, diğer markalar önekle tanınır; bilinmezse ham kod.
+  function phoneDisplayName(model) {
+    const m = String(model || "").trim();
+    if (!m) return "";
+    const up = m.toUpperCase();
+    const sfx = { 1: "", 6: "+", 8: " Ultra" };
+    let x = up.match(/^SM-S9([0-3])([168])/);
+    if (x) return `Galaxy S${22 + Number(x[1])}${sfx[x[2]]}`;
+    x = up.match(/^SM-G9([89])([168])/);
+    if (x) return `Galaxy S${x[1] === "8" ? 20 : 21}${sfx[x[2]]}`;
+    x = up.match(/^SM-S7([1-3])1/);
+    if (x) return `Galaxy S${22 + Number(x[1])} FE`;
+    x = up.match(/^SM-A(\d)(\d)\d/);
+    if (x) return `Galaxy A${x[1]}${x[2]}`;
+    x = up.match(/^SM-M(\d)(\d)\d/);
+    if (x) return `Galaxy M${x[1]}${x[2]}`;
+    x = up.match(/^SM-F9([0-6])6/);
+    if (x) return `Galaxy Z Fold${Number(x[1]) + 1}`;
+    x = up.match(/^SM-F7([0-4])1/);
+    if (x) return `Galaxy Z Flip${Number(x[1]) + 2}`;
+    if (up.startsWith("SM-")) return `Samsung ${m}`;
+    if (/^PIXEL/i.test(m)) return `Google ${m}`;
+    if (/^CPH\d/.test(up)) return `OPPO ${m}`;
+    if (/^RMX\d/.test(up)) return `realme ${m}`;
+    if (/^V2\d{3}/.test(up)) return `vivo ${m}`;
+    if (/^(NE|LE|GM|HD|KB|IN|PJ|PH)\d{4}/.test(up)) return `OnePlus ${m}`;
+    if (/^(M2\d{3}|2\d{4}[0-9A-Z]{3,6}$|REDMI|POCO|MI )/.test(up)) return `Xiaomi ${m}`;
+    if (/^[A-Z]{3}-[A-Z]{1,3}\d/.test(up)) return `Huawei/Honor ${m}`;
+    return m;
+  }
+
+  function webVersionNum(v) {
+    const n = Number(String(v || "").replace(/^v/i, ""));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+
+  function userClientCellHtml(u) {
+    const ci = u.client_info;
+    if (!ci || !ci.web) {
+      return `<div><span>Uygulama</span><strong class="mono adm-ver is-unknown">—</strong><em class="adm-loc-sub">Sürüm bildirilmedi</em></div>`;
+    }
+    const cur = webVersionNum(window.__VITALARC_SW_VERSION);
+    const mine = webVersionNum(ci.web);
+    const behind = cur != null && mine != null ? cur - mine : 0;
+    const latestApk = String(_state.overview?.app_release?.latest?.latest_version_name || "").replace(/^v/i, "");
+    const apkOld = ci.platform === "android_apk" && ci.apk_name && latestApk && ci.apk_name.replace(/^v/i, "") !== latestApk;
+
+    const verTxt = behind > 0 ? `${ci.web} · ${behind} geride` : ci.web;
+    const verCls = behind > 0 ? " is-warn" : "";
+    const phone = phoneDisplayName(ci.device?.model);
+    const parts = [
+      phone || null,
+      ci.device?.os || null,
+      ci.platform === "android_apk" ? `APK ${ci.apk_name || "?"}${apkOld ? ` (güncel ${latestApk})` : ""}` : PLATFORM_LABELS[ci.platform] || null,
+    ].filter(Boolean);
+    const seenOld = ci.at && Date.now() - new Date(ci.at).getTime() > 3 * 86400000;
+    if (seenOld) parts.push(`görüldü ${fmtRel(ci.at)}`);
+    const title = [
+      `Web ${ci.web}${cur ? ` (güncel v${cur})` : ""}`,
+      ci.device?.model ? `Model kodu ${ci.device.model}` : null,
+      `Bildirim ${fmtDateShort(ci.at)}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    return `<div><span>Uygulama</span><strong class="mono adm-ver${verCls}" title="${esc(title)}">${esc(verTxt)}</strong><em class="adm-loc-sub${apkOld ? " is-warn" : ""}" title="${esc(title)}">${esc(parts.join(" · ") || "Cihaz bilinmiyor")}</em></div>`;
+  }
+
   function userRowsHtml() {
     const list = filteredUsers();
     if (!list.length) return `<div class="adm-empty">${ic("search")}<div><strong>Eşleşen kullanıcı yok</strong><p>Arama veya filtreyi değiştirin.</p></div></div>`;
@@ -589,6 +659,7 @@
             <div><span>Senkron</span><strong title="Garmin'den son başarılı veri çekme · ${esc(fmtDateShort(u.last_tested_at || u.updated_at))}">${esc(fmtRel(u.last_tested_at || u.updated_at))}</strong></div>
             <div><span>Giriş</span><strong title="${esc(fmtDateShort(u.last_sign_in_at))}">${esc(fmtRel(u.last_sign_in_at))}</strong></div>
             ${userLocationCellHtml(u)}
+            ${userClientCellHtml(u)}
           </div>
           <button type="button" class="btn btn-sm adm-urow-btn" onclick="window.GarminAdmin.openUserModal('${esc(u.user_id)}')">Yönet</button>
           ${u.last_error ? `<div class="adm-urow-err">${ic("alert")}<span>${esc(u.last_error)}</span></div>` : ""}

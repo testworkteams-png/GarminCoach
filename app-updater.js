@@ -1,7 +1,7 @@
 (function () {
   const DEFAULT_REPO_URL = "https://github.com/testworkteams-png/GarminCoach";
   const DISMISS_STORAGE_KEY = "vitalarc_update_dismiss_v1";
-  const WEB_BUILD_VERSION = "v125";
+  const WEB_BUILD_VERSION = "v126";
   window.__VITALARC_SW_VERSION = WEB_BUILD_VERSION;
 
   const _state = {
@@ -533,8 +533,71 @@
     checkNow({ manual: false });
   }
 
+  // v126 — İstemci sürüm & cihaz bilgisini toplar (yönetim paneli sürüm/telefon rozeti).
+  // Cihaz modeli: Android WebView UA'sında açıkça yazar; Chrome'da UA azaltıldığı için Client Hints ile istenir.
+  async function collectClientInfo() {
+    const info = getInstalledInfo();
+    let platform = "browser";
+    if (info.isAndroidNative) platform = "android_apk";
+    else if (window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone) platform = "pwa";
+
+    const ua = navigator.userAgent || "";
+    const device = { brand: null, model: null, os: null };
+    const android = ua.match(/Android\s+([\d.]+)(?:;\s*([^;)]+?))?(?:\s+Build\/[^;)]*)?[;)]/);
+    if (android) {
+      const m = (android[2] || "").trim();
+      // Chrome azaltılmış UA: her cihazda sabit "Android 10; K" → gerçek sürüm Client Hints'ten gelir
+      device.os = m === "K" ? null : `Android ${android[1]}`;
+      if (m && m !== "K" && !/^wv$/i.test(m) && !/^[a-z]{2}[-_][a-z]{2}$/i.test(m)) device.model = m;
+    } else if (/iPhone|iPad/.test(ua)) {
+      const ios = ua.match(/OS (\d+)[_.](\d+)/);
+      device.brand = "Apple";
+      device.model = /iPad/.test(ua) ? "iPad" : "iPhone";
+      device.os = ios ? `iOS ${ios[1]}.${ios[2]}` : "iOS";
+    } else if (/Macintosh/.test(ua)) {
+      device.os = "macOS";
+    } else if (/Windows/.test(ua)) {
+      device.os = "Windows";
+    }
+    try {
+      if ((!device.model || !device.os) && navigator.userAgentData?.getHighEntropyValues) {
+        const hi = await navigator.userAgentData.getHighEntropyValues(["model", "platformVersion"]);
+        if (hi.model) device.model = hi.model;
+        if (!device.os && hi.platform === "Android" && hi.platformVersion) device.os = `Android ${String(hi.platformVersion).split(".")[0]}`;
+      }
+    } catch (_) {}
+
+    return {
+      web: WEB_BUILD_VERSION,
+      platform,
+      apk_name: platform === "android_apk" ? info.versionName : null,
+      apk_code: platform === "android_apk" ? info.versionCode : null,
+      device,
+    };
+  }
+
+  // Sunucudaki son kayıtla karşılaştırır; sürüm/cihaz değiştiyse veya 24 saati geçtiyse gönderir.
+  async function reportClientInfo(apiCallFn, currentServerInfo) {
+    if (typeof apiCallFn !== "function") return;
+    try {
+      const ci = await collectClientInfo();
+      const prev = currentServerInfo || {};
+      const prevAt = Date.parse(prev.at || "") || 0;
+      const changed =
+        prev.web !== ci.web ||
+        prev.platform !== ci.platform ||
+        (prev.apk_name || null) !== (ci.apk_name || null) ||
+        (prev.device?.model || null) !== (ci.device.model || null) ||
+        (prev.device?.os || null) !== (ci.device.os || null);
+      if (!changed && Date.now() - prevAt < 24 * 60 * 60 * 1000) return;
+      await apiCallFn({ action: "reportClientInfo", ...ci });
+    } catch (_) {}
+  }
+
   window.VitalArcUpdater = {
     init,
+    collectClientInfo,
+    reportClientInfo,
     checkNow,
     getInstalledInfo,
     startUpdate,

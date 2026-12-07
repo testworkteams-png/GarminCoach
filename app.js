@@ -584,6 +584,8 @@ async function loadAllData() {
     }
 
     autoSyncGarminOnLaunch();
+    // Yönetim paneli sürüm/telefon rozeti için istemci bilgisini bildir (değiştiyse veya günde bir)
+    setTimeout(() => window.VitalArcUpdater?.reportClientInfo?.(apiCall, state.settings?.client_info), 4000);
   })();
 
   state._loadAllPromise = task;

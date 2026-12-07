@@ -17853,3 +17853,21 @@ html.va-chart-scrubbing body {
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* v126 — Yönetim paneli: kullanıcı satırında uygulama sürümü & telefon hücresi */
+.adm-urow-stats {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.adm-urow-stats strong.adm-ver {
+  color: var(--text-muted);
+}
+
+.adm-urow-stats strong.adm-ver.is-warn {
+  color: var(--amber);
+}
+
+.adm-urow-stats strong.adm-ver.is-unknown {
+  opacity: 0.6;
+}
