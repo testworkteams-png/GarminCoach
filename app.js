@@ -1896,13 +1896,58 @@ window.openDailyReportView = function () {
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
+// v123 — Açılmakta olan akordeona kaydırma.
+// Karusel kapalıyken sayfa kısa olduğu için scrollIntoView hedefi açılış başında kırpılıyor ve
+// kaydırma birkaç piksel sonra duruyordu. Bu yardımcı her karede hedefi ve sayfanın o anki
+// azami kaydırma değerini yeniden hesaplar; içerik uzadıkça hedefe kadar yumuşakça ilerler.
+function scrollToGrowingElement(el, { offset = 12, duration = 560 } = {}) {
+  if (!el) return;
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const targetY = () => Math.max(0, el.getBoundingClientRect().top + window.scrollY - offset);
+  const maxY = () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  if (scrollToGrowingElement._cancel) scrollToGrowingElement._cancel();
+  if (reduce) {
+    window.scrollTo(0, targetY());
+    setTimeout(() => window.scrollTo(0, targetY()), 460);
+    return;
+  }
+  const startY = window.scrollY;
+  const t0 = performance.now();
+  let rafId = 0;
+  const cancel = () => {
+    cancelAnimationFrame(rafId);
+    window.removeEventListener("touchstart", cancel, { passive: true });
+    window.removeEventListener("wheel", cancel, { passive: true });
+    scrollToGrowingElement._cancel = null;
+  };
+  window.addEventListener("touchstart", cancel, { passive: true });
+  window.addEventListener("wheel", cancel, { passive: true });
+  scrollToGrowingElement._cancel = cancel;
+  const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+  const step = (now) => {
+    const p = Math.min(1, (now - t0) / duration);
+    const goal = targetY();
+    const y = Math.min(maxY(), startY + (goal - startY) * ease(p));
+    window.scrollTo(0, y);
+    if (p < 1) {
+      rafId = requestAnimationFrame(step);
+    } else if (Math.abs(window.scrollY - goal) > 2 && now - t0 < duration + 400) {
+      // İçerik hâlâ uzuyorsa kalan farkı kısa sürede kapat
+      rafId = requestAnimationFrame(step);
+    } else {
+      cancel();
+    }
+  };
+  rafId = requestAnimationFrame(step);
+}
+
 window.openLabDirectSlide = function (slideIndex) {
   const carousel = document.getElementById("lab-carousel-section");
   if (!carousel) return;
   triggerHapticTap(8);
   window.toggleLabCarouselAccordion?.(true);
   window.goToLabSlide?.(slideIndex);
-  carousel.scrollIntoView({ behavior: "smooth", block: "start" });
+  scrollToGrowingElement(carousel);
   const targetCard = carousel.querySelector(`.lab-carousel-slide[data-slide="${slideIndex}"] > .card`);
   if (targetCard) {
     targetCard.classList.remove("lab-slide-pulse");
@@ -1944,7 +1989,7 @@ window.focusHomeMetric = function (key) {
   }
   window.toggleLabCarouselAccordion?.(true);
   window.goToLabSlide?.(cfg.slide);
-  carousel.scrollIntoView({ behavior: "smooth", block: "start" });
+  scrollToGrowingElement(carousel);
 
   const targetCard = carousel.querySelector(`.lab-carousel-slide[data-slide="${cfg.slide}"] > .card`);
   if (targetCard) {

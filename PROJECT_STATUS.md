@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `vitalarc-shell-v122` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `vitalarc-shell-v123` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`, `appId: "com.testworkteams.garmincoach"` yerinde yükseltme uyumlu) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -33,7 +33,7 @@
 | `admin-panel.js` | 5 sekmeli Yönetici Paneli (`#tab-admin`: `Genel Bakış · Kullanıcılar · Davetler · Veritabanı · Sistem`), `public.admin_db_health()` RPC ile kota/trafik/tablo/cron/yavaş sorgu izleme, davet üretme/filtreleme, kullanıcı arama/yönetimi & uzaktan Garmin bağlama, Android APK sürüm kuralı |
 | `entitlements.js` | 3 kademeli segmentasyon motoru (`free` Temel / `plus` Plus / `pro` Pro), kilitli özellik önizleme katmanları (`.plan-lock-overlay`), `#plan-upgrade-modal` ve Hesap sekmesi plan kartı |
 | `app-updater.js` | Native Android `VitalArcApp.startSelfUpdate` & eski APK (`≤v1.0.25`) algılamalı uygulama içi doğrudan APK indirici (`%0–%100` ilerleme), `FileProvider` sistem kurulum tetikleyici, `#app-update-banner` ve `#app-force-update-modal` |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v122"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v123"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `vendor/` & `vercel.json` | Yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css` (SHA-384 SRI) + `Content-Security-Policy` & güvenlik HTTP başlıkları |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` dosyasının okunmasını ve her değişiklikte güncellenmesini zorunlu tutar (eski gömülü durum kopyası kaldırıldı); `CLAUDE.md` ile birlikte İki Taraflı Geliştirme Senkronu kuralını içerir |
 | `CLAUDE.md` | Claude Code / Claude Desktop çalışma alanı kuralları; proje mimarisini, `PROJECT_STATUS.md` güncelleme kurallarını ve Antigravity ↔ Claude Code İki Taraflı Geliştirme Senkronu kuralını otomatik yükler |
@@ -93,7 +93,7 @@
 ---
 
 ## 4. Geliştirme ve Yayınlama Kuralları (Yeni Sohbet Kılavuzu)
-1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v122` → `vitalarc-shell-v123`).
+1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v123` → `vitalarc-shell-v124`).
 2. **Edge Function Dağıtımı:** Supabase MCP `deploy_edge_function` çağrılarında her zaman `import_map_path: "deno.json"` (içeriği `deno.json` ile birlikte) ve `verify_jwt: false` parametrelerini verin.
 3. **Doğrulama:** Push öncesinde JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`) ile sözdizimi/smoke testi ve HTML `id` eşleşme kontrolü çalıştırın; GitHub Pages yayını (~18 sn) sonrası `https://vitalarc.alidincerozdemir.com/sw.js` üzerinden yeni sürümü doğrulayın.
 4. **Sohbet Hijyeni:** Antigravity'de yeni bir özellik eklerken yeni sohbet açıp *"PROJECT_STATUS.md dosyasını oku, ..."* diyerek başlamak gereksiz bağlam ve token tüketimini önler.
@@ -101,6 +101,9 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v123` (Biyometri Kartından İlgili Grafiğe Doğrudan Yönlendirme — `app.js`, `app-updater.js`, `sw.js`):**
+  - Sorun: Ana ekran Biyometri karolarına (`focusHomeMetric`) veya hızlı çiplere (`openLabDirectSlide`) dokununca karusel doğru slayta geçiyor ama sayfa kaymıyordu. Karusel kapalıyken sayfa kısa olduğundan `scrollIntoView` hedefi açılış başında kırpılıyor, kaydırma ~6 px'te duruyordu.
+  - Çözüm: `scrollToGrowingElement(el)` yardımcı fonksiyonu. 560 ms rAF kaydırması her karede hedefi ve o anki azami kaydırmayı yeniden hesaplayarak açılan akordeonu takip eder. Kullanıcı dokunur veya kaydırırsa iptal olur; `prefers-reduced-motion` modunda anında konumlanır. Tarayıcıda ölçüldü: karusel ~600 ms'de ekranın üstüne (12 px) oturuyor, doğru slayt açık.
 - **`v122` (Akordeon Açılış Eğrisi İnce Ayarı — `styles.css`, `app.js`, `app-updater.js`, `sw.js`):**
   - Tarayıcıda rAF ile ölçüldü: v121 eğrisi (`0.32,0.72,0,1`) hâlâ önden yüklüydü (%50 yükseklik ≈ 80 ms). `--acc-ease-open` → `cubic-bezier(0.4, 0, 0.2, 1)`, açılış 420 ms (ölçüm: %10 → 82 ms, %50 → 157 ms, %90 → 274 ms; açılış sonrası sıçrama yok). `.acc-smooth-pad` 320 ms opaklık (80 ms gecikme) + 420 ms transform. Karusel grafik yeniden boyutlandırma zamanlayıcısı 460 → 440 ms.
 - **`v121` (Üst Bar Senkron İkonu Kaldırıldı & Yumuşak Akordeon/Karusel Açılışı — `index.html`, `styles.css`, `app.js`, `app-updater.js`, `sw.js`):**
