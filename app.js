@@ -6947,6 +6947,7 @@ window.closeProfileMenu = function () {
   panel?.classList.add("hidden");
   backdrop?.classList.add("hidden");
   btn?.setAttribute("aria-expanded", "false");
+  document.body.classList.remove("profile-menu-open");
 };
 
 window.toggleProfileMenu = function () {
@@ -6963,6 +6964,7 @@ window.toggleProfileMenu = function () {
   panel.classList.remove("hidden");
   document.getElementById("profile-menu-backdrop")?.classList.remove("hidden");
   document.getElementById("btn-profile-menu")?.setAttribute("aria-expanded", "true");
+  document.body.classList.add("profile-menu-open");
 };
 
 window.openProfileTab = function (tabName) {

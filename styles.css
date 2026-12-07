@@ -16100,3 +16100,37 @@ html[data-theme="weather_sunny"] #telemetry-ribbon.telemetry-ribbon[data-tier="p
 html[data-theme="weather_sunny"] .app-version-tag.has-update {
   color: #0284c7;
 }
+
+/* v118: Lift Profile Bottom Sheet Above Mobile Nav & Align Footer Row */
+body.profile-menu-open .layout,
+.layout:has(.profile-menu-panel:not(.hidden)) {
+  z-index: 1050;
+}
+
+.profile-menu-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+}
+
+.profile-menu-foot .profile-logout-btn {
+  width: auto;
+  padding: 8px 10px;
+}
+
+.profile-menu-foot .app-version-tag {
+  width: auto;
+  margin-top: 0;
+  padding: 6px 8px;
+  text-align: right;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .profile-menu-panel {
+    padding-bottom: calc(22px + env(safe-area-inset-bottom));
+  }
+}

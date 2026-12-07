@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `vitalarc-shell-v117` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `vitalarc-shell-v118` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`, `appId: "com.testworkteams.garmincoach"` yerinde yükseltme uyumlu) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -33,7 +33,7 @@
 | `admin-panel.js` | Uygulama içi Yönetici Paneli (`#tab-admin`), davet kodu/linki üretme (`invite_codes` segment seçimi dahil), kullanıcı yönetimi/segment yükseltme, Android APK sürüm kuralı & uzaktan Garmin API anahtarı tanımlama/test |
 | `entitlements.js` | 3 kademeli segmentasyon motoru (`free` Temel / `plus` Plus / `pro` Pro), kilitli özellik önizleme katmanları (`.plan-lock-overlay`), `#plan-upgrade-modal` ve Hesap sekmesi plan kartı |
 | `app-updater.js` | Native Android `VitalArcApp.startSelfUpdate` & eski APK (`≤v1.0.25`) algılamalı uygulama içi doğrudan APK indirici (`%0–%100` ilerleme), `FileProvider` sistem kurulum tetikleyici, `#app-update-banner` ve `#app-force-update-modal` |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v117"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v118"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `vendor/` & `vercel.json` | Yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css` (SHA-384 SRI) + `Content-Security-Policy` & güvenlik HTTP başlıkları |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
@@ -88,7 +88,7 @@
 ---
 
 ## 4. Geliştirme ve Yayınlama Kuralları (Yeni Sohbet Kılavuzu)
-1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v117` → `vitalarc-shell-v118`).
+1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v118` → `vitalarc-shell-v119`).
 2. **Edge Function Dağıtımı:** Supabase MCP `deploy_edge_function` çağrılarında her zaman `import_map_path: "deno.json"` (içeriği `deno.json` ile birlikte) ve `verify_jwt: false` parametrelerini verin.
 3. **Doğrulama:** Push öncesinde JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`) ile sözdizimi/smoke testi ve HTML `id` eşleşme kontrolü çalıştırın; GitHub Pages yayını (~18 sn) sonrası `https://vitalarc.alidincerozdemir.com/sw.js` üzerinden yeni sürümü doğrulayın.
 4. **Sohbet Hijyeni:** Antigravity'de yeni bir özellik eklerken yeni sohbet açıp *"PROJECT_STATUS.md dosyasını oku, ..."* diyerek başlamak gereksiz bağlam ve token tüketimini önler.
@@ -96,6 +96,9 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v118` (Mobil Profil Menüsü Z-Index Çakışma Düzeltmesi & Alt Satır Hizalaması — `app.js`, `styles.css`, `app-updater.js`, `index.html`, `sw.js`):**
+  - **Kök Neden & Yığın Düzeltmesi (`app.js`, `styles.css`):** `.layout` (`z-index: 1`) yığınlama bağlamı içinde kalan `#profile-menu-panel` mobilde `.mobile-nav` (`z-index: 950`) altında kalıyordu; profil menüsü açıkken `body.profile-menu-open .layout` + `:has(.profile-menu-panel:not(.hidden))` ile `.layout` `z-index: 1050` seviyesine yükseltildi ve bottom-sheet alt boşluğu artırıldı.
+  - **Alt Satır Düzeni (`styles.css`, `sw.js` `vitalarc-shell-v118`):** `.profile-menu-foot` esnek tek satır haline getirildi; solda `Oturumu Kapat`, sağda `VitalArc v1.0.26` / `VitalArc Web · v118` alt menünün üzerine binmeden net görünür hale geldi.
 - **`v117` (Segment Metalik Çerçeve/Rozet Sistemi & Profil Menüsü Sürüm İmza Detayı — `index.html`, `entitlements.js`, `app-updater.js`, `styles.css`, `sw.js`):**
   - **Segment Çerçevesi & Rozeti (`entitlements.js`, `index.html`, `styles.css`):** `#telemetry-ribbon[data-tier]` ve profil avatar çerçevesi segmente göre Mat Bronz (`free` → `TEMEL`), Titanyum Gümüş/Safir (`plus` → `◆ PLUS`) ve Alpin Altın (`pro` → `✦ PRO`) metalik saat kasası kenarlığıyla renklendirildi; tarih yanında tıklanabilir `#ribbon-plan-badge` ve profil menüsünde `#profile-plan-badge` eklendi.
   - **Sürüm İmzası (`app-updater.js`, `index.html`, `sw.js` `vitalarc-shell-v117`):** Profil menüsü altına (`#profile-version-tag`) ve masaüstü yan menü altına (`#side-version-tag`) tıklanınca doğrudan `Ayarlar → Hesap → Uygulama Sürümü` bölümüne açılan ince monospace sürüm imzası (`VitalArc v1.0.26` / `VitalArc Web · v117`) eklendi.
