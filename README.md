@@ -19,7 +19,7 @@ Garmin (ve Android Health Connect üzerinden Samsung) saat verilerini günlük h
 | Web / PWA | `main` dalına push → GitHub Pages (`CNAME`: `vitalarc.alidincerozdemir.com`). Ön yüz değişikliğinde `sw.js` `CACHE_NAME` ve `app-updater.js` `WEB_BUILD_VERSION` birlikte artırılır. |
 | Edge Functions | `supabase/functions/**` push'u → `.github/workflows/deploy-edge-functions.yml` (tek fonksiyon: `gh workflow run deploy-edge-functions.yml -f function_name=<ad>`). |
 | Veritabanı | `supabase/migrations/YYYYMMDDNNNNNN_aciklama.sql` |
-| Android APK | `.github/workflows/build-android-apk.yml` → GitHub Release |
+| Android APK | `.github/workflows/build-android-apk.yml` → GitHub Release → eski APK kullanıcılarına otomatik güncelleme bildirimi (telefon + Garmin saat: İndir · Ertele · Atla) |
 | Garmin token / tartı | `garmin-token-refresh.yml` (2 saatte bir), `garmin-scale-sync.yml` (günde iki kez) |
 
 ## Gizli Anahtarlar
