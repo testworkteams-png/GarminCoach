@@ -1,11 +1,49 @@
 (function () {
+  const OWNER_UUID = "c4953941-0b4f-42b1-b18c-a3c8693aa32f";
+  const DASHBOARD_URL = "https://supabase.com/dashboard/project/htooqswstuuzslvrgxsx";
+  const INVITE_BASE = "https://vitalarc.alidincerozdemir.com/?invite=";
+  // Supabase Free plan kotaları (org planı: free)
+  const PLAN = {
+    label: "Free",
+    db_bytes: 500 * 1024 * 1024,
+    storage_bytes: 1024 * 1024 * 1024,
+    egress_label: "5 GB",
+    mau: 50000,
+    edge_invocations_label: "500K",
+  };
+  const TABS = [
+    { id: "overview", label: "Genel Bakış", icon: "grid" },
+    { id: "users", label: "Kullanıcılar", icon: "users" },
+    { id: "invites", label: "Davetler", icon: "ticket" },
+    { id: "database", label: "Veritabanı", icon: "db" },
+    { id: "system", label: "Sistem", icon: "cog" },
+  ];
+  const TAB_KEY = "vitalarc-admin-tab";
+
   const _state = {
     isAdmin: false,
     apiCall: null,
+    sb: null,
     overview: null,
+    overviewErr: null,
+    db: null,
+    dbErr: null,
+    dbLatency: null,
+    dbLoading: false,
+    loadedAt: null,
     editingUser: null,
+    tab: "overview",
+    userQuery: "",
+    userFilter: "all",
+    inviteFilter: "active",
+    showAllTables: false,
   };
+  try {
+    const saved = sessionStorage.getItem(TAB_KEY);
+    if (saved && TABS.some((t) => t.id === saved)) _state.tab = saved;
+  } catch (_) {}
 
+  /* ---------- Yardımcılar ---------- */
   function esc(v) {
     return String(v ?? "")
       .replace(/&/g, "&amp;")
@@ -14,7 +52,36 @@
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
   }
-
+  const nf = new Intl.NumberFormat("tr-TR");
+  function fmtNum(n) {
+    const v = Number(n);
+    return Number.isFinite(v) ? nf.format(v) : "--";
+  }
+  function fmtCompact(n) {
+    const v = Number(n);
+    if (!Number.isFinite(v)) return "--";
+    if (Math.abs(v) >= 1e9) return `${(v / 1e9).toFixed(1).replace(".", ",")} Mr`;
+    if (Math.abs(v) >= 1e6) return `${(v / 1e6).toFixed(1).replace(".", ",")} Mn`;
+    if (Math.abs(v) >= 1e4) return `${(v / 1e3).toFixed(1).replace(".", ",")} B`;
+    return nf.format(v);
+  }
+  function fmtBytes(b) {
+    const v = Number(b);
+    if (!Number.isFinite(v)) return "--";
+    if (v < 1024) return `${v} B`;
+    const units = ["KB", "MB", "GB", "TB"];
+    let x = v / 1024;
+    let i = 0;
+    while (x >= 1024 && i < units.length - 1) {
+      x /= 1024;
+      i++;
+    }
+    return `${x >= 100 ? Math.round(x) : x.toFixed(1).replace(".", ",")} ${units[i]}`;
+  }
+  function fmtPct(p, digits = 1) {
+    const v = Number(p);
+    return Number.isFinite(v) ? `%${v.toFixed(digits).replace(".", ",")}` : "--";
+  }
   function fmtDateShort(iso) {
     if (!iso) return "--";
     try {
@@ -29,270 +96,841 @@
       return String(iso).slice(0, 16);
     }
   }
+  function fmtTime(d) {
+    try {
+      return new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(d);
+    } catch (_) {
+      return "";
+    }
+  }
+  function fmtRel(iso) {
+    if (!iso) return "hiç";
+    const ms = Date.now() - new Date(iso).getTime();
+    if (!Number.isFinite(ms)) return "--";
+    const fut = ms < 0;
+    const a = Math.abs(ms);
+    const m = Math.round(a / 60000);
+    let txt;
+    if (m < 1) txt = "az";
+    else if (m < 60) txt = `${m} dk`;
+    else if (m < 60 * 24) txt = `${Math.round(m / 60)} sa`;
+    else if (m < 60 * 24 * 30) txt = `${Math.round(m / 1440)} gün`;
+    else txt = `${Math.round(m / 43200)} ay`;
+    if (txt === "az") return fut ? "birazdan" : "az önce";
+    return fut ? `${txt} sonra` : `${txt} önce`;
+  }
+  function fmtDuration(fromIso) {
+    if (!fromIso) return "--";
+    const ms = Date.now() - new Date(fromIso).getTime();
+    const d = Math.floor(ms / 86400000);
+    const h = Math.floor((ms % 86400000) / 3600000);
+    return d > 0 ? `${d} g ${h} sa` : `${h} sa`;
+  }
+  function initials(name) {
+    const parts = String(name || "?").trim().split(/\s+/).slice(0, 2);
+    return parts.map((p) => p.charAt(0).toLocaleUpperCase("tr-TR")).join("") || "?";
+  }
+  function daysUntil(iso) {
+    if (!iso) return null;
+    const ms = new Date(iso).getTime() - Date.now();
+    return Number.isFinite(ms) ? Math.ceil(ms / 86400000) : null;
+  }
+  function levelFor(pct, warn = 70, crit = 90) {
+    if (!Number.isFinite(pct)) return "ok";
+    return pct >= crit ? "crit" : pct >= warn ? "warn" : "ok";
+  }
 
-  function initForUser(settings, auth, apiCallFn) {
+  const ICONS = {
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    ticket: '<path d="M3 9a3 3 0 0 0 0 6v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3a3 3 0 0 0 0-6V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M13 5v2M13 11v2M13 17v2"/>',
+    db: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/>',
+    cog: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>',
+    external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+    alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+    check: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+    search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+    chevron: '<polyline points="9 18 15 12 9 6"/>',
+  };
+  function ic(name, cls = "adm-ic") {
+    return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+  }
+
+  const tierLabels = { free: "Temel", plus: "Plus", pro: "Pro" };
+  function tierBadge(t) {
+    const clean = ["free", "plus", "pro"].includes(String(t)) ? String(t) : "free";
+    return `<span class="plan-badge is-${clean}">${esc(tierLabels[clean])}</span>`;
+  }
+  const focusLabels = { sport: "Spor", health: "Sağlık", daily: "Günlük" };
+  const statusLabels = { CONNECTED: "Bağlı", ERROR: "Hata", NOT_CONFIGURED: "Kurulum bekliyor" };
+  function statusLevel(s) {
+    return s === "CONNECTED" ? "ok" : s === "ERROR" ? "crit" : "warn";
+  }
+  function usageBar(pct, level) {
+    const w = Math.max(Number.isFinite(pct) ? Math.min(100, pct) : 0, pct > 0 ? 1.5 : 0);
+    return `<div class="adm-bar"><span class="adm-bar-fill is-${level}" style="width:${w}%"></span></div>`;
+  }
+
+  /* ---------- Başlatma & API ---------- */
+  function initForUser(settings, auth, apiCallFn, sbClient) {
     _state.apiCall = apiCallFn || null;
-    const isAdmin = settings?.role === "admin" || auth?.userId === "c4953941-0b4f-42b1-b18c-a3c8693aa32f";
+    if (sbClient) _state.sb = sbClient;
+    const isAdmin = settings?.role === "admin" || auth?.userId === OWNER_UUID;
     _state.isAdmin = Boolean(isAdmin);
-
-    const sideBtn = document.getElementById("nav-btn-admin");
-    const menuBtn = document.getElementById("profile-menu-admin");
-    if (sideBtn) sideBtn.classList.toggle("hidden", !_state.isAdmin);
-    if (menuBtn) menuBtn.classList.toggle("hidden", !_state.isAdmin);
+    document.getElementById("nav-btn-admin")?.classList.toggle("hidden", !_state.isAdmin);
+    document.getElementById("profile-menu-admin")?.classList.toggle("hidden", !_state.isAdmin);
   }
 
   async function callApi(payload) {
     if (!_state.apiCall) throw new Error("API istemcisi hazır değil.");
     const res = await _state.apiCall(payload);
     const json = await res.json();
-    if (!res.ok || !json.ok) {
-      throw new Error(json.error || `HTTP ${res.status}`);
-    }
+    if (!res.ok || !json.ok) throw new Error(json.error || `HTTP ${res.status}`);
     return json;
+  }
+
+  async function fetchDbHealth() {
+    if (!_state.sb) throw new Error("Veritabanı istemcisi hazır değil.");
+    const t0 = performance.now();
+    const { data, error } = await _state.sb.rpc("admin_db_health");
+    _state.dbLatency = Math.round(performance.now() - t0);
+    if (error) throw new Error(error.message || "Veritabanı durumu alınamadı.");
+    return data;
   }
 
   async function loadOverview() {
     if (!_state.isAdmin) return;
     const root = document.getElementById("admin-panel-root");
     if (!root) return;
-    root.innerHTML = `<div class="card"><p class="card-sub">Yönetim verileri yükleniyor...</p></div>`;
+    if (!_state.overview) root.innerHTML = renderSkeleton();
+    else setRefreshing(true);
+    _state.dbLoading = true;
+    const [ov, db] = await Promise.allSettled([callApi({ action: "adminListOverview" }), fetchDbHealth()]);
+    _state.dbLoading = false;
+    if (ov.status === "fulfilled") {
+      _state.overview = ov.value;
+      _state.overviewErr = null;
+    } else {
+      _state.overviewErr = ov.reason?.message || "Bilinmeyen hata";
+    }
+    if (db.status === "fulfilled") {
+      _state.db = db.value;
+      _state.dbErr = null;
+    } else {
+      _state.dbErr = db.reason?.message || "Bilinmeyen hata";
+    }
+    _state.loadedAt = new Date();
+    if (!_state.overview) {
+      root.innerHTML = `<div class="adm-shell"><div class="adm-empty is-crit">${ic("alert")}<div><strong>Yönetim verisi alınamadı</strong><p>${esc(_state.overviewErr)}</p></div><button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadOverview()">Tekrar dene</button></div></div>`;
+      return;
+    }
+    render();
+  }
+
+  async function refreshDb() {
+    _state.dbLoading = true;
+    renderView();
     try {
-      const data = await callApi({ action: "adminListOverview" });
-      _state.overview = data;
-      renderOverview();
+      _state.db = await fetchDbHealth();
+      _state.dbErr = null;
     } catch (err) {
-      root.innerHTML = `<div class="card"><p class="card-sub" style="color:#cc584c;">Yönetim verisi alınamadı: ${esc(err.message)}</p></div>`;
+      _state.dbErr = err.message;
+    } finally {
+      _state.dbLoading = false;
+      _state.loadedAt = new Date();
+      renderHeader();
+      renderView();
     }
   }
 
-  function renderOverview() {
+  function setRefreshing(on) {
+    document.getElementById("adm-refresh-btn")?.classList.toggle("is-spinning", on);
+  }
+
+  /* ---------- Türetilmiş veriler ---------- */
+  function getUsers() {
+    return Array.isArray(_state.overview?.users) ? _state.overview.users : [];
+  }
+  function getInvites() {
+    return Array.isArray(_state.overview?.invites) ? _state.overview.invites : [];
+  }
+  function inviteState(inv) {
+    const exhausted = Number(inv.used_count || 0) >= Number(inv.max_uses || 1);
+    const expired = inv.expires_at && new Date(inv.expires_at).getTime() < Date.now();
+    const active = Boolean(inv.is_active && !exhausted && !expired);
+    return { active, exhausted, expired };
+  }
+  function getSummary() {
+    const users = getUsers();
+    const invites = getInvites();
+    const raw = _state.overview?.summary || {};
+    return {
+      total: raw.total_users ?? users.length,
+      active: raw.active_users ?? users.filter((u) => u.is_active !== false).length,
+      connected: raw.connected_devices ?? users.filter((u) => u.connection_status === "CONNECTED").length,
+      invites: raw.active_invites ?? invites.filter((i) => inviteState(i).active).length,
+      tiers: raw.tier_breakdown || {
+        free: users.filter((u) => (u.effective_tier || "free") === "free").length,
+        plus: users.filter((u) => u.effective_tier === "plus").length,
+        pro: users.filter((u) => u.effective_tier === "pro").length,
+      },
+      signins7d: users.filter((u) => u.last_sign_in_at && Date.now() - new Date(u.last_sign_in_at).getTime() < 7 * 86400000).length,
+    };
+  }
+
+  function userIssues() {
+    const out = [];
+    for (const u of getUsers()) {
+      const name = u.display_name || u.email || "Kullanıcı";
+      if (u.connection_status === "ERROR") {
+        out.push({ level: "crit", uid: u.user_id, title: `${name} · saat bağlantı hatası`, sub: u.last_error || "Garmin bağlantısı hata veriyor." });
+      } else if (u.is_active && u.connection_status === "NOT_CONFIGURED") {
+        out.push({ level: "warn", uid: u.user_id, title: `${name} · saat bağlı değil`, sub: "Garmin anahtarı tanımlanmamış; veri akışı yok." });
+      } else if (u.is_active && u.connection_status === "CONNECTED" && u.updated_at && Date.now() - new Date(u.updated_at).getTime() > 48 * 3600000) {
+        out.push({ level: "warn", uid: u.user_id, title: `${name} · 48 saattir senkron yok`, sub: `Son senkron ${fmtRel(u.updated_at)}.` });
+      }
+      const d = daysUntil(u.plan_expires_at);
+      if (d != null && d <= 7) {
+        out.push({
+          level: d < 0 ? "crit" : "warn",
+          uid: u.user_id,
+          title: d < 0 ? `${name} · plan süresi doldu` : `${name} · plan ${d} gün içinde bitiyor`,
+          sub: `${tierLabels[u.plan_tier] || u.plan_tier} plan · bitiş ${String(u.plan_expires_at).slice(0, 10)}`,
+        });
+      }
+      if (!u.is_active) {
+        out.push({ level: "info", uid: u.user_id, title: `${name} · pasif hesap`, sub: "Giriş ve zamanlanmış görevler kapalı." });
+      }
+    }
+    const rank = { crit: 0, warn: 1, info: 2 };
+    return out.sort((a, b) => rank[a.level] - rank[b.level]);
+  }
+
+  function dbChecks() {
+    const h = _state.db;
+    if (!h) return [];
+    const out = [];
+    const db = h.database || {};
+    const conn = h.connections || {};
+    const dbPct = (Number(db.size_bytes) / PLAN.db_bytes) * 100;
+    if (dbPct >= 80) out.push({ level: dbPct >= 95 ? "crit" : "warn", title: `Veritabanı kotasının ${fmtPct(dbPct, 0)} kullanılıyor`, sub: "Eski sync_logs / bildirim kayıtlarını temizlemeyi veya planı yükseltmeyi düşünün." });
+    const connPct = conn.max ? (Number(conn.total) / Number(conn.max)) * 100 : 0;
+    if (connPct >= 75) out.push({ level: connPct >= 90 ? "crit" : "warn", title: `Bağlantı havuzu ${fmtPct(connPct, 0)} dolu`, sub: `${conn.total}/${conn.max} bağlantı açık.` });
+    if (Number(conn.idle_in_tx) > 0) out.push({ level: "warn", title: `${conn.idle_in_tx} bağlantı işlem içinde boşta`, sub: "Açık kalan transaction'lar kilit ve şişme yaratabilir." });
+    if (Number.isFinite(Number(db.cache_hit_ratio)) && Number(db.cache_hit_ratio) < 99) out.push({ level: "warn", title: `Önbellek isabeti düşük (${fmtPct(db.cache_hit_ratio)})`, sub: "Sorguların bir kısmı diskten okunuyor; indeksleri gözden geçirin." });
+    if (Number(db.deadlocks) > 0) out.push({ level: "warn", title: `${db.deadlocks} deadlock kaydı`, sub: `İstatistikler ${fmtDateShort(db.stats_reset)} tarihinden beri.` });
+    for (const t of h.tables || []) {
+      const live = Number(t.rows) || 0;
+      const dead = Number(t.dead_rows) || 0;
+      if (dead > 500 && dead / Math.max(1, live + dead) > 0.2) out.push({ level: "warn", title: `${t.name} tablosunda %${Math.round((dead / (live + dead)) * 100)} ölü satır`, sub: "Autovacuum gecikmiş olabilir." });
+    }
+    const failingCron = (h.cron || []).filter((c) => Number(c.fails_24h) > 0 || c.last_status === "failed");
+    for (const c of failingCron) out.push({ level: "crit", title: `Zamanlayıcı hatası: ${c.name}`, sub: `Son 24 saatte ${c.fails_24h} başarısız çalıştırma.` });
+    const net = h.net || {};
+    if (Number(net.total) > 0) {
+      const bad = Number(net.timeouts || 0) + Number(net.server_err || 0);
+      const badPct = (bad / Number(net.total)) * 100;
+      const netWindow = net.oldest ? `son ${fmtRel(net.oldest).replace(" önce", "")}` : "pencere yok";
+      if (badPct >= 5) out.push({ level: badPct >= 20 ? "crit" : "warn", title: `Edge Function çağrılarının ${fmtPct(badPct, 0)} zaman aşımı/hata`, sub: `pg_net ${netWindow}: ${net.timeouts || 0} zaman aşımı, ${net.server_err || 0} sunucu hatası. Cron çağrıları yanıt beklemeden kesiliyor olabilir.` });
+    }
+    const syncErr = (h.sync_jobs_24h || []).reduce((a, j) => a + Number(j.err || 0), 0);
+    if (syncErr > 0) out.push({ level: "warn", title: `Son 24 saatte ${syncErr} senkron hatası`, sub: "Kullanıcılar sekmesinden ilgili bağlantıları kontrol edin." });
+    return out;
+  }
+
+  function systemStatus() {
+    const issues = [...dbChecks(), ...userIssues().filter((i) => i.level !== "info")];
+    if (_state.dbErr) return { level: "warn", label: "DB durumu alınamadı" };
+    if (issues.some((i) => i.level === "crit")) return { level: "crit", label: "Müdahale gerekli" };
+    if (issues.length) return { level: "warn", label: `${issues.length} uyarı` };
+    return { level: "ok", label: "Tüm sistemler normal" };
+  }
+
+  /* ---------- Render: iskelet ---------- */
+  function renderSkeleton() {
+    return `<div class="adm-shell">
+      <div class="adm-skel adm-skel-head"></div>
+      <div class="adm-skel adm-skel-tabs"></div>
+      <div class="adm-kpis">${'<div class="adm-skel adm-skel-kpi"></div>'.repeat(4)}</div>
+      <div class="adm-skel adm-skel-block"></div>
+    </div>`;
+  }
+
+  function render() {
     const root = document.getElementById("admin-panel-root");
-    const data = _state.overview;
-    if (!root || !data) return;
+    if (!root) return;
+    root.innerHTML = `<div class="adm-shell">
+      <header class="adm-header" id="adm-header"></header>
+      <nav class="adm-tabs" id="adm-tabs" role="tablist" aria-label="Yönetim bölümleri"></nav>
+      <div class="adm-view" id="adm-view" role="tabpanel"></div>
+    </div>`;
+    renderHeader();
+    renderTabs();
+    renderView();
+  }
 
-    const users = Array.isArray(data.users) ? data.users : [];
-    const invites = Array.isArray(data.invites) ? data.invites : [];
-    const rawSum = data.summary || {};
-    const sum = {
-      total_users: rawSum.total_users ?? users.length,
-      active_users: rawSum.active_users ?? users.filter((u) => u.is_active !== false).length,
-      connected_devices: rawSum.connected_devices ?? users.filter((u) => u.connection_status === "CONNECTED").length,
-      active_invites: rawSum.active_invites ?? invites.filter((c) => c.is_active && Number(c.used_count || 0) < Number(c.max_uses || 1)).length,
+  function renderHeader() {
+    const el = document.getElementById("adm-header");
+    if (!el) return;
+    const st = systemStatus();
+    el.innerHTML = `
+      <div class="adm-header-main">
+        <h2 class="adm-title">Yönetim Paneli</h2>
+        <p class="adm-subtitle">Kullanıcılar, davetler, veritabanı ve uygulama sürümü tek yerde</p>
+      </div>
+      <div class="adm-header-side">
+        <span class="adm-status is-${st.level}"><span class="adm-dot"></span>${esc(st.label)}</span>
+        <span class="adm-updated mono">${_state.loadedAt ? `Güncellendi ${esc(fmtTime(_state.loadedAt))}` : ""}</span>
+        <button type="button" id="adm-refresh-btn" class="btn btn-sm adm-icon-btn" onclick="window.GarminAdmin.loadOverview()" aria-label="Verileri yenile" title="Yenile">${ic("refresh")}</button>
+      </div>`;
+  }
+
+  function renderTabs() {
+    const el = document.getElementById("adm-tabs");
+    if (!el) return;
+    const counts = {
+      users: getUsers().length,
+      invites: getInvites().filter((i) => inviteState(i).active).length,
     };
+    const dbLevel = _state.dbErr ? "warn" : dbChecks().some((c) => c.level === "crit") ? "crit" : dbChecks().length ? "warn" : null;
+    el.innerHTML = TABS.map((t) => {
+      const active = t.id === _state.tab;
+      const count = counts[t.id] != null ? `<span class="adm-tab-count">${counts[t.id]}</span>` : "";
+      const flag = t.id === "database" && dbLevel ? `<span class="adm-tab-flag is-${dbLevel}"></span>` : "";
+      return `<button type="button" role="tab" aria-selected="${active}" class="adm-tab${active ? " is-active" : ""}" onclick="window.GarminAdmin.switchTab('${t.id}')">${ic(t.icon)}<span>${esc(t.label)}</span>${count}${flag}</button>`;
+    }).join("");
+  }
 
-    const tierLabels = { free: "Temel", plus: "Plus", pro: "Pro" };
-    const tierBadge = (t) => {
-      const clean = ["free", "plus", "pro"].includes(String(t)) ? String(t) : "free";
-      return `<span class="plan-badge is-${clean}">${esc(tierLabels[clean])}</span>`;
-    };
-    const tb = rawSum.tier_breakdown || {
-      free: users.filter((u) => (u.effective_tier || "free") === "free").length,
-      plus: users.filter((u) => u.effective_tier === "plus").length,
-      pro: users.filter((u) => u.effective_tier === "pro").length,
-    };
+  function switchTab(id) {
+    if (!TABS.some((t) => t.id === id)) return;
+    _state.tab = id;
+    try {
+      sessionStorage.setItem(TAB_KEY, id);
+    } catch (_) {}
+    renderTabs();
+    renderView();
+    document.getElementById("adm-tabs")?.querySelector(".is-active")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }
 
-    const focusLabels = { sport: "Spor", health: "Sağlık", daily: "Günlük" };
-    const statusLabels = { CONNECTED: "Bağlı", ERROR: "Hata", NOT_CONFIGURED: "Kurulum Bekliyor" };
+  function renderView() {
+    const el = document.getElementById("adm-view");
+    if (!el) return;
+    const map = { overview: viewOverview, users: viewUsers, invites: viewInvites, database: viewDatabase, system: viewSystem };
+    el.innerHTML = (map[_state.tab] || viewOverview)();
+  }
 
-    const usersHtml = users.length
-      ? users
-          .map((u) => {
-        const gSymbol = u.gender === "female" ? " ♀" : u.gender === "male" ? " ♂" : "";
-        const gCls = u.gender === "female" ? "is-female" : u.gender === "male" ? "is-male" : "";
-        const stCls = u.connection_status === "CONNECTED" ? "badge-ok" : u.connection_status === "ERROR" ? "badge-crit" : "badge-warn";
-        const aiTxt = u.has_personal_gemini_key
-          ? "Kişisel AI"
-          : u.allow_system_gemini
-          ? "Sistem AI Açık"
-          : "AI Kapalı";
+  function section(title, sub, body, actions = "", extraCls = "") {
+    return `<section class="adm-card ${extraCls}">
+      <header class="adm-card-head">
+        <div><h3 class="adm-card-title">${title}</h3>${sub ? `<p class="adm-card-sub">${sub}</p>` : ""}</div>
+        ${actions ? `<div class="adm-card-actions">${actions}</div>` : ""}
+      </header>
+      <div class="adm-card-body">${body}</div>
+    </section>`;
+  }
+
+  function kpi(label, value, sub = "", extra = "") {
+    return `<div class="adm-kpi"><span class="adm-kpi-label">${label}</span><strong class="adm-kpi-value mono">${value}</strong>${sub ? `<span class="adm-kpi-sub">${sub}</span>` : ""}${extra}</div>`;
+  }
+
+  function issueList(items, emptyText) {
+    if (!items.length) return `<div class="adm-allgood">${ic("check")}<span>${esc(emptyText)}</span></div>`;
+    return `<ul class="adm-issues">${items
+      .map(
+        (i) => `<li class="adm-issue is-${i.level}">
+          <span class="adm-issue-dot"></span>
+          <div class="adm-issue-copy"><strong>${esc(i.title)}</strong><span>${esc(i.sub || "")}</span></div>
+          ${i.uid ? `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.openUserModal('${esc(i.uid)}')">Yönet</button>` : ""}
+        </li>`
+      )
+      .join("")}</ul>`;
+  }
+
+  /* ---------- Görünüm: Genel Bakış ---------- */
+  function viewOverview() {
+    const s = getSummary();
+    const total = Math.max(1, Number(s.total || 0));
+    const tb = s.tiers;
+    const tierSeg = ["pro", "plus", "free"]
+      .map((t) => {
+        const n = Number(tb[t] || 0);
+        return n ? `<span class="adm-seg is-${t}" style="flex:${n}" title="${tierLabels[t]}: ${n}"></span>` : "";
+      })
+      .join("");
+    const kpis = `<div class="adm-kpis">
+      ${kpi("Toplam kullanıcı", fmtNum(s.total), `Pro ${tb.pro || 0} · Plus ${tb.plus || 0} · Temel ${tb.free || 0}`, `<div class="adm-segbar">${tierSeg}</div>`)}
+      ${kpi("Aktif hesap", `${fmtNum(s.active)}<small>/${fmtNum(s.total)}</small>`, `Son 7 günde giriş: ${s.signins7d}`)}
+      ${kpi("Bağlı saat", `${fmtNum(s.connected)}<small>/${fmtNum(s.total)}</small>`, `${Math.round((s.connected / total) * 100)}% bağlantı oranı`)}
+      ${kpi("Aktif davet", fmtNum(s.invites), `${getInvites().length} toplam kod`)}
+    </div>`;
+
+    const issues = [...userIssues(), ...dbChecks()];
+    const attention = section(
+      "Dikkat gerektirenler",
+      issues.length ? `${issues.length} kayıt · önce kritik olanlar` : "Kullanıcı bağlantıları, planlar ve veritabanı kontrolleri",
+      issueList(issues.slice(0, 8), "Her şey yolunda — bekleyen bir aksiyon yok.")
+    );
+
+    const recent = getUsers()
+      .slice()
+      .sort((a, b) => new Date(b.last_sign_in_at || b.updated_at || 0) - new Date(a.last_sign_in_at || a.updated_at || 0))
+      .slice(0, 5);
+    const recentHtml = recent.length
+      ? `<ul class="adm-mini-list">${recent
+          .map(
+            (u) => `<li>
+              <span class="adm-avatar sm">${esc(initials(u.display_name))}</span>
+              <div class="adm-mini-copy"><strong>${esc(u.display_name)}</strong><span>Giriş ${esc(fmtRel(u.last_sign_in_at))} · Senkron ${esc(fmtRel(u.updated_at))}</span></div>
+              <span class="adm-pill is-${statusLevel(u.connection_status)}">${esc(statusLabels[u.connection_status] || u.connection_status)}</span>
+            </li>`
+          )
+          .join("")}</ul>`
+      : `<p class="adm-muted">Henüz kullanıcı yok.</p>`;
+    const activity = section("Son aktivite", "Son giriş yapan kullanıcılar", recentHtml, `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.switchTab('users')">Tümü</button>`);
+
+    let dbSnap;
+    if (_state.db) {
+      const h = _state.db;
+      const dbPct = (Number(h.database?.size_bytes) / PLAN.db_bytes) * 100;
+      const conn = h.connections || {};
+      const connPct = conn.max ? (conn.total / conn.max) * 100 : 0;
+      const sync24 = (h.sync_jobs_24h || []).reduce((a, j) => a + Number(j.total || 0), 0);
+      dbSnap = `<div class="adm-snap">
+        <div class="adm-snap-row"><span>Veritabanı alanı</span><strong class="mono">${fmtBytes(h.database?.size_bytes)} <small>/ 500 MB</small></strong></div>
+        ${usageBar(dbPct, levelFor(dbPct, 70, 90))}
+        <div class="adm-snap-row"><span>Bağlantılar</span><strong class="mono">${fmtNum(conn.total)} <small>/ ${fmtNum(conn.max)}</small></strong></div>
+        ${usageBar(connPct, levelFor(connPct, 75, 90))}
+        <div class="adm-snap-grid">
+          <div><span>Önbellek isabeti</span><strong class="mono">${fmtPct(h.database?.cache_hit_ratio)}</strong></div>
+          <div><span>Senkron (24 sa)</span><strong class="mono">${fmtNum(sync24)}</strong></div>
+          <div><span>Yanıt süresi</span><strong class="mono">${_state.dbLatency != null ? `${_state.dbLatency} ms` : "--"}</strong></div>
+        </div>
+      </div>`;
+    } else {
+      dbSnap = _state.dbErr ? `<p class="adm-muted">DB durumu alınamadı: ${esc(_state.dbErr)}</p>` : `<p class="adm-muted">Yükleniyor…</p>`;
+    }
+    const dbCard = section("Veritabanı özeti", `Supabase ${PLAN.label} plan`, dbSnap, `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.switchTab('database')">Detay</button>`);
+
+    return `${kpis}<div class="adm-grid-2">${attention}<div class="adm-stack">${dbCard}${activity}</div></div>`;
+  }
+
+  /* ---------- Görünüm: Kullanıcılar ---------- */
+  const USER_FILTERS = [
+    { id: "all", label: "Tümü", fn: () => true },
+    { id: "connected", label: "Bağlı", fn: (u) => u.connection_status === "CONNECTED" },
+    { id: "issue", label: "Sorunlu", fn: (u) => u.connection_status !== "CONNECTED" },
+    { id: "pro", label: "Pro", fn: (u) => (u.effective_tier || u.plan_tier) === "pro" },
+    { id: "plus", label: "Plus", fn: (u) => (u.effective_tier || u.plan_tier) === "plus" },
+    { id: "free", label: "Temel", fn: (u) => (u.effective_tier || u.plan_tier || "free") === "free" },
+    { id: "inactive", label: "Pasif", fn: (u) => !u.is_active },
+  ];
+
+  function filteredUsers() {
+    const q = _state.userQuery.trim().toLocaleLowerCase("tr-TR");
+    const f = USER_FILTERS.find((x) => x.id === _state.userFilter) || USER_FILTERS[0];
+    return getUsers().filter((u) => {
+      if (!f.fn(u)) return false;
+      if (!q) return true;
+      return [u.display_name, u.email, u.device_model, u.active_city].some((v) => String(v || "").toLocaleLowerCase("tr-TR").includes(q));
+    });
+  }
+
+  function userRowsHtml() {
+    const list = filteredUsers();
+    if (!list.length) return `<div class="adm-empty">${ic("search")}<div><strong>Eşleşen kullanıcı yok</strong><p>Arama veya filtreyi değiştirin.</p></div></div>`;
+    return list
+      .map((u) => {
         const effTier = u.effective_tier || u.plan_tier || "free";
-        const expTag = u.plan_expires_at ? ` · Bitiş ${String(u.plan_expires_at).slice(0, 10)}` : "";
-        const locSrc = String(u.location_source || "DEFAULT");
-        const locTag =
-          locSrc === "LIVE_GPS"
-            ? (u.location_updated_at ? `Canlı GPS · ${fmtDateShort(u.location_updated_at)}` : "Canlı GPS")
-            : locSrc === "MANUAL"
-            ? "Manuel"
-            : locSrc === "GARMIN_GPS"
-            ? "Saat GPS"
-            : "Varsayılan";
-
-        return `
-        <div class="admin-user-card ${u.is_active ? "" : "is-disabled"}">
-          <div class="admin-user-head">
-            <div>
-              <div class="admin-user-name">
-                <strong>${esc(u.display_name)}</strong>
-                ${tierBadge(effTier)}
-                ${gSymbol ? `<span class="gender-mini-badge ${gCls}">${esc(gSymbol.trim())}</span>` : ""}
-                ${u.role === "admin" ? `<span class="badge badge-info">Admin</span>` : ""}
-                ${!u.is_active ? `<span class="badge badge-crit">Pasif</span>` : ""}
-              </div>
-              <div class="admin-user-email mono">${esc(u.email || u.user_id)}${esc(expTag)}</div>
+        const lvl = statusLevel(u.connection_status);
+        const aiTxt = u.has_personal_gemini_key ? "Kişisel AI" : u.allow_system_gemini ? "Sistem AI" : "AI kapalı";
+        const d = daysUntil(u.plan_expires_at);
+        const exp = u.plan_expires_at ? `<span class="adm-tag${d != null && d <= 7 ? " is-warn" : ""}">Bitiş ${esc(String(u.plan_expires_at).slice(0, 10))}</span>` : "";
+        const gSym = u.gender === "female" ? "♀" : u.gender === "male" ? "♂" : "";
+        return `<div class="adm-urow${u.is_active ? "" : " is-disabled"}">
+          <div class="adm-urow-id">
+            <span class="adm-avatar">${esc(initials(u.display_name))}<span class="adm-avatar-dot is-${lvl}"></span></span>
+            <div class="adm-urow-name">
+              <div class="adm-urow-line"><strong>${esc(u.display_name)}</strong>${gSym ? `<span class="adm-gender">${gSym}</span>` : ""}${tierBadge(effTier)}${u.role === "admin" ? `<span class="adm-tag is-info">Admin</span>` : ""}${!u.is_active ? `<span class="adm-tag is-crit">Pasif</span>` : ""}</div>
+              <span class="adm-urow-email mono">${esc(u.email || u.user_id)}</span>
             </div>
-            <button type="button" class="btn btn-sm" onclick="window.GarminAdmin.openUserModal('${esc(u.user_id)}')">Yönet / Bağla</button>
           </div>
-          <div class="admin-user-meta">
-            <span class="badge ${stCls}">${esc(statusLabels[u.connection_status] || u.connection_status)}</span>
-            <span class="admin-chip">${esc(u.device_model || u.device_brand || "Saat")}</span>
-            <span class="admin-chip">${esc(focusLabels[u.focus_mode] || "Spor")}</span>
-            <span class="admin-chip">${esc(aiTxt)}</span>
+          <div class="adm-urow-meta">
+            <span class="adm-pill is-${lvl}">${esc(statusLabels[u.connection_status] || u.connection_status)}</span>
+            <span class="adm-tag">${esc(u.device_model || u.device_brand || "Saat")}</span>
+            <span class="adm-tag">${esc(focusLabels[u.focus_mode] || "Spor")}</span>
+            <span class="adm-tag">${esc(aiTxt)}</span>
+            ${exp}
           </div>
-          ${u.last_error ? `<div class="admin-user-err">${esc(u.last_error)}</div>` : ""}
-          <div class="admin-user-foot mono">
-            <span>Son senkron: ${esc(fmtDateShort(u.updated_at))}</span>
-            ${u.active_city ? `<span class="admin-user-loc">📍 ${esc(u.active_city)} (${esc(locTag)})</span>` : ""}
+          <div class="adm-urow-stats">
+            <div><span>Senkron</span><strong title="${esc(fmtDateShort(u.updated_at))}">${esc(fmtRel(u.updated_at))}</strong></div>
+            <div><span>Giriş</span><strong title="${esc(fmtDateShort(u.last_sign_in_at))}">${esc(fmtRel(u.last_sign_in_at))}</strong></div>
+            ${u.active_city ? `<div><span>Konum</span><strong>${esc(u.active_city)}</strong></div>` : ""}
           </div>
+          <button type="button" class="btn btn-sm adm-urow-btn" onclick="window.GarminAdmin.openUserModal('${esc(u.user_id)}')">Yönet</button>
+          ${u.last_error ? `<div class="adm-urow-err">${ic("alert")}<span>${esc(u.last_error)}</span></div>` : ""}
         </div>`;
-          })
-          .join("")
-      : `<p class="card-sub">Kayıtlı kullanıcı bulunamadı.</p>`;
+      })
+      .join("");
+  }
 
-    const invitesHtml = invites.length
-      ? invites
+  function viewUsers() {
+    const users = getUsers();
+    const chips = USER_FILTERS.map((f) => {
+      const n = users.filter(f.fn).length;
+      if (f.id !== "all" && n === 0) return "";
+      return `<button type="button" class="adm-chip${_state.userFilter === f.id ? " is-active" : ""}" onclick="window.GarminAdmin.setUserFilter('${f.id}')">${esc(f.label)} <span>${n}</span></button>`;
+    }).join("");
+    const body = `
+      <div class="adm-toolbar">
+        <label class="adm-search">${ic("search")}<input type="search" placeholder="İsim, e-posta, cihaz veya şehir ara" value="${esc(_state.userQuery)}" oninput="window.GarminAdmin.setUserQuery(this.value)" aria-label="Kullanıcı ara" /></label>
+        <div class="adm-chips">${chips}</div>
+      </div>
+      <div class="adm-urows" id="adm-urows">${userRowsHtml()}</div>`;
+    return section("Kayıtlı kullanıcılar", "Saat bağlantısını uzaktan kur, üyelik segmentini ve yetkileri yönet", body);
+  }
+
+  function setUserQuery(v) {
+    _state.userQuery = String(v || "");
+    const el = document.getElementById("adm-urows");
+    if (el) el.innerHTML = userRowsHtml();
+  }
+  function setUserFilter(id) {
+    _state.userFilter = id;
+    renderView();
+  }
+
+  /* ---------- Görünüm: Davetler ---------- */
+  function viewInvites() {
+    const invites = getInvites();
+    const activeList = invites.filter((i) => inviteState(i).active);
+    const pastList = invites.filter((i) => !inviteState(i).active);
+    const list = _state.inviteFilter === "active" ? activeList : pastList;
+    const rows = list.length
+      ? list
           .map((inv) => {
-            const url = `https://vitalarc.alidincerozdemir.com/?invite=${inv.code}`;
-            const exhausted = Number(inv.used_count || 0) >= Number(inv.max_uses || 1);
-            const active = Boolean(inv.is_active && !exhausted);
-            return `
-            <div class="admin-invite-row ${active ? "" : "is-expired"}">
-              <div class="admin-invite-info">
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                  <strong class="mono">${esc(inv.code)}</strong>
-                  ${tierBadge(inv.assigned_tier || "free")}
-                  ${inv.label ? `<span class="admin-invite-label">· ${esc(inv.label)}</span>` : ""}
-                </div>
-                <div class="admin-invite-sub mono">
-                  Kullanım: ${esc(inv.used_count)}/${esc(inv.max_uses)} · ${inv.allow_system_gemini ? "Sistem AI Açık" : "BYOK AI"} · ${active ? "Aktif" : exhausted ? "Kullanıldı" : "İptal"}
-                </div>
+            const st = inviteState(inv);
+            const url = `${INVITE_BASE}${inv.code}`;
+            const used = Number(inv.used_count || 0);
+            const max = Number(inv.max_uses || 1);
+            const stLabel = st.active ? "Aktif" : st.exhausted ? "Kullanıldı" : st.expired ? "Süresi doldu" : "İptal";
+            const stLvl = st.active ? "ok" : st.exhausted ? "info" : "muted";
+            return `<div class="adm-inv${st.active ? "" : " is-past"}">
+              <div class="adm-inv-main">
+                <div class="adm-urow-line"><strong class="mono adm-inv-code">${esc(inv.code)}</strong>${tierBadge(inv.assigned_tier || "free")}<span class="adm-pill is-${stLvl}">${stLabel}</span></div>
+                <span class="adm-inv-sub">${inv.label ? `${esc(inv.label)} · ` : ""}${inv.allow_system_gemini ? "Sistem AI" : "BYOK AI"} · ${esc(fmtDateShort(inv.created_at))}${inv.expires_at ? ` · Son ${esc(String(inv.expires_at).slice(0, 10))}` : ""}</span>
               </div>
-              <div class="admin-invite-actions">
-                ${active ? `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.copyInvite('${esc(url)}', '${esc(inv.code)}')">Link Kopyala</button>` : ""}
-                ${active ? `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.shareInvite('${esc(url)}', '${esc(inv.code)}')">Paylaş</button>` : ""}
-                ${inv.is_active ? `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.revokeInvite('${esc(inv.id)}')">İptal</button>` : ""}
+              <div class="adm-inv-usage">
+                <span class="mono">${used}/${max}</span>
+                ${usageBar((used / max) * 100, used >= max ? "info" : "ok")}
+              </div>
+              <div class="adm-inv-actions">
+                ${st.active ? `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.copyInvite('${esc(url)}', '${esc(inv.code)}')">Kopyala</button><button type="button" class="btn btn-sm" onclick="window.GarminAdmin.shareInvite('${esc(url)}', '${esc(inv.code)}')">Paylaş</button>` : ""}
+                ${inv.is_active ? `<button type="button" class="btn btn-sm adm-btn-danger" onclick="window.GarminAdmin.revokeInvite('${esc(inv.id)}')">İptal et</button>` : ""}
               </div>
             </div>`;
           })
           .join("")
-      : `<p class="card-sub">Henüz davet kodu oluşturulmadı.</p>`;
+      : `<div class="adm-empty">${ic("ticket")}<div><strong>${_state.inviteFilter === "active" ? "Aktif davet yok" : "Geçmiş davet yok"}</strong><p>${_state.inviteFilter === "active" ? "Yukarıdaki formdan yeni bir davet linki üretebilirsin." : "Kullanılan veya iptal edilen kodlar burada listelenir."}</p></div></div>`;
 
-    const appRelCfg = data.app_release?.config || {};
-    const appLatest = data.app_release?.latest || null;
+    const form = `
+      <form class="adm-inv-form" onsubmit="window.GarminAdmin.createInvite(event)">
+        <div class="field">
+          <label for="adm-inv-label">Etiket</label>
+          <input id="adm-inv-label" type="text" placeholder="Örn. Eşim - Garmin" maxlength="60" />
+        </div>
+        <div class="field">
+          <label for="adm-inv-tier">Paket</label>
+          <select id="adm-inv-tier">
+            <option value="free">Temel</option>
+            <option value="plus">Plus</option>
+            <option value="pro" selected>Pro</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="adm-inv-uses">Kullanım limiti</label>
+          <select id="adm-inv-uses">
+            <option value="1" selected>1 kişi</option>
+            <option value="3">3 kişi</option>
+            <option value="10">10 kişi</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="adm-inv-exp">Geçerlilik</label>
+          <select id="adm-inv-exp">
+            <option value="">Süresiz</option>
+            <option value="7" selected>7 gün</option>
+            <option value="30">30 gün</option>
+          </select>
+        </div>
+        <label class="adm-check">
+          <input id="adm-inv-gemini" type="checkbox" checked />
+          <span>Sistem AI havuzunu kullanabilsin</span>
+        </label>
+        <button type="submit" class="btn btn-primary" id="btn-adm-create-inv">Davet linki üret</button>
+      </form>
+      <div id="adm-last-invite-box" class="admin-last-invite hidden"></div>`;
 
-    root.innerHTML = `
-      <div class="admin-kpi-grid">
-        <div class="admin-kpi-box">
-          <span>Toplam Kullanıcı</span>
-          <strong class="mono">${esc(sum.total_users ?? 0)}</strong>
-          <small class="mono admin-kpi-sub">Temel ${esc(tb.free)} · Plus ${esc(tb.plus)} · Pro ${esc(tb.pro)}</small>
-        </div>
-        <div class="admin-kpi-box">
-          <span>Aktif Hesap</span>
-          <strong class="mono">${esc(sum.active_users ?? 0)}</strong>
-        </div>
-        <div class="admin-kpi-box">
-          <span>Bağlı Saat</span>
-          <strong class="mono">${esc(sum.connected_devices ?? 0)}</strong>
-        </div>
-        <div class="admin-kpi-box">
-          <span>Aktif Davet</span>
-          <strong class="mono">${esc(sum.active_invites ?? 0)}</strong>
-        </div>
-      </div>
+    const seg = `<div class="adm-seg-ctl" role="tablist">
+      <button type="button" class="${_state.inviteFilter === "active" ? "is-active" : ""}" onclick="window.GarminAdmin.setInviteFilter('active')">Aktif <span>${activeList.length}</span></button>
+      <button type="button" class="${_state.inviteFilter === "past" ? "is-active" : ""}" onclick="window.GarminAdmin.setInviteFilter('past')">Geçmiş <span>${pastList.length}</span></button>
+    </div>`;
 
-      <section class="st-group admin-section">
-        <header class="st-group-head">
-          <div>
-            <h3 class="st-group-title">Yeni Davet Kodu / Linki Oluştur</h3>
-            <p class="st-group-sub">Eşin veya aile üyelerin bu linki açtığında doğrudan seçtiğin paketle kolay kayıt ekranına yönlenir</p>
-          </div>
-          <button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadOverview()">Yenile</button>
-        </header>
-        <div class="st-group-body">
-          <form class="st-form-2col" onsubmit="window.GarminAdmin.createInvite(event)">
-            <div class="field">
-              <label for="adm-inv-label">Etiket (kime gönderiliyor?)</label>
-              <input id="adm-inv-label" type="text" placeholder="Örn. Eşim - Garmin" maxlength="60" />
-            </div>
-            <div class="field">
-              <label for="adm-inv-uses">Kullanım Limiti</label>
-              <select id="adm-inv-uses">
-                <option value="1" selected>1 Kişi (Tek Kullanımlık)</option>
-                <option value="3">3 Kişi</option>
-                <option value="10">10 Kişi</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="adm-inv-tier">Üyelik Segmenti (Paket)</label>
-              <select id="adm-inv-tier">
-                <option value="free">Temel (Free)</option>
-                <option value="plus">Plus (Analiz &amp; Radar)</option>
-                <option value="pro" selected>Pro (Tam AI &amp; OCR)</option>
-              </select>
-            </div>
-            <div class="field">
-              <label class="auth-remember-row" style="margin:24px 0 0;">
-                <input id="adm-inv-gemini" type="checkbox" checked />
-                <span>Sistem AI havuzunu kullanabilsin</span>
-              </label>
-            </div>
-            <div class="st-col-span-2 st-form-actions">
-              <button type="submit" class="btn btn-primary" id="btn-adm-create-inv">Davet Linki Üret</button>
-            </div>
-          </form>
-          <div id="adm-last-invite-box" class="admin-last-invite hidden"></div>
-          <div class="admin-invites-list">${invitesHtml}</div>
-        </div>
-      </section>
-
-      <section class="st-group admin-section">
-        <header class="st-group-head">
-          <div>
-            <h3 class="st-group-title">Kayıtlı Kullanıcılar &amp; Uzaktan Saat Bağlantısı</h3>
-            <p class="st-group-sub">Kullanıcının saatini uzaktan bağlayabilir, üyelik segmentini yükseltip düşürebilirsin</p>
-          </div>
-        </header>
-        <div class="st-group-body">
-          <div class="admin-users-list">${usersHtml}</div>
-        </div>
-      </section>
-
-      <section class="st-group admin-section">
-        <header class="st-group-head">
-          <div>
-            <h3 class="st-group-title">Android APK Güncelleme Yönetimi</h3>
-            <p class="st-group-sub">GitHub son APK sürümü: ${esc(appLatest?.latest_version_name ? `v${appLatest.latest_version_name} (Kod: ${appLatest.latest_version_code || "--"})` : "Henüz yayın yok")}</p>
-          </div>
-        </header>
-        <div class="st-group-body">
-          <form class="st-form-2col" onsubmit="window.GarminAdmin.saveAppReleaseConfig(event)">
-            <div class="field">
-              <label for="adm-min-ver-code">Zorunlu Minimum Version Code</label>
-              <input id="adm-min-ver-code" type="number" min="0" max="999999" value="${esc(appRelCfg.min_required_version_code ?? 0)}" />
-              <small class="st-field-hint">0 = Zorunlu güncelleme kapalı (yalnızca üst banner önerisi)</small>
-            </div>
-            <div class="field">
-              <label for="adm-min-ver-name">Minimum Sürüm Etiketi (opsiyonel)</label>
-              <input id="adm-min-ver-name" type="text" placeholder="Örn. 1.0.28" value="${esc(appRelCfg.min_required_version_name || "")}" />
-            </div>
-            <div class="field st-col-span-2">
-              <label for="adm-force-msg">Zorunlu Güncelleme Mesajı</label>
-              <input id="adm-force-msg" type="text" maxlength="250" placeholder="Güvenlik ve uyumluluk için lütfen uygulamayı en güncel sürüme yükseltin." value="${esc(appRelCfg.force_update_message || "")}" />
-            </div>
-            <div class="st-col-span-2 st-form-actions">
-              <button type="submit" class="btn btn-primary btn-sm" id="btn-adm-save-release">APK Sürüm Kuralını Kaydet</button>
-            </div>
-          </form>
-        </div>
-      </section>
-    `;
+    return (
+      section("Yeni davet", "Link açıldığında seçtiğin paketle kolay kayıt ekranı gelir", form) +
+      section("Davet kodları", "Kullanım durumu ve paylaşım", `<div class="adm-invs">${rows}</div>`, seg)
+    );
+  }
+  function setInviteFilter(f) {
+    _state.inviteFilter = f === "past" ? "past" : "active";
+    renderView();
   }
 
+  /* ---------- Görünüm: Veritabanı ---------- */
+  function humanCron(expr) {
+    const p = String(expr || "").trim().split(/\s+/);
+    if (p.length !== 5) return expr;
+    const [mi, hr, dom, mon, dow] = p;
+    const toTr = (h, m) => {
+      const hh = (Number(h) + 3) % 24;
+      return `${String(hh).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    };
+    const days = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+    let m;
+    if ((m = mi.match(/^\*\/(\d+)$/)) && hr === "*" && dom === "*" && mon === "*" && dow === "*") return `Her ${m[1]} dakikada`;
+    if (/^\d+$/.test(mi) && hr === "*" && dom === "*" && dow === "*") return `Her saat :${mi.padStart(2, "0")}`;
+    if (/^\d+$/.test(mi) && /^\d+$/.test(hr)) {
+      const t = toTr(hr, mi);
+      if (dom === "*" && mon === "*" && dow === "*") return `Her gün ${t}`;
+      if (dom === "*" && mon === "*" && /^\d$/.test(dow)) return `Her ${days[Number(dow) % 7]} ${t}`;
+      if (/^\d+$/.test(dom) && mon === "*" && dow === "*") return `Ayın ${dom}. günü ${t}`;
+    }
+    return expr;
+  }
+
+  function viewDatabase() {
+    const h = _state.db;
+    const refreshBtn = `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.refreshDb()" ${_state.dbLoading ? "disabled" : ""}>${_state.dbLoading ? "Yükleniyor…" : "Yenile"}</button><a class="btn btn-sm" href="${DASHBOARD_URL}" target="_blank" rel="noopener">Supabase ${ic("external", "adm-ic sm")}</a>`;
+    if (!h) {
+      return section(
+        "Veritabanı durumu",
+        "",
+        _state.dbErr
+          ? `<div class="adm-empty is-crit">${ic("alert")}<div><strong>Durum alınamadı</strong><p>${esc(_state.dbErr)}</p></div></div>`
+          : `<div class="adm-skel adm-skel-block"></div>`,
+        refreshBtn
+      );
+    }
+    const db = h.database || {};
+    const conn = h.connections || {};
+    const stg = h.storage || {};
+    const auth = h.auth || {};
+    const net = h.net || {};
+    const ai = h.ai_usage || {};
+
+    // 1) Kota kartları
+    const dbPct = (Number(db.size_bytes) / PLAN.db_bytes) * 100;
+    const stPct = (Number(stg.bytes) / PLAN.storage_bytes) * 100;
+    const connPct = conn.max ? (conn.total / conn.max) * 100 : 0;
+    const mauPct = (Number(auth.signins_30d || 0) / PLAN.mau) * 100;
+    const quota = (label, used, limit, pct, sub, warn = 70, crit = 90) => {
+      const lvl = levelFor(pct, warn, crit);
+      return `<div class="adm-quota">
+        <div class="adm-quota-head"><span>${label}</span><span class="adm-quota-pct is-${lvl} mono">${fmtPct(pct, pct < 10 ? 1 : 0)}</span></div>
+        <strong class="mono">${used} <small>/ ${limit}</small></strong>
+        ${usageBar(pct, lvl)}
+        <span class="adm-quota-sub">${sub}</span>
+      </div>`;
+    };
+    const quotas = `<div class="adm-quotas">
+      ${quota("Veritabanı alanı", fmtBytes(db.size_bytes), "500 MB", dbPct, `PostgreSQL ${esc(db.version || "")} · ${(h.tables || []).length} tablo`)}
+      ${quota("Dosya depolama", fmtBytes(stg.bytes), "1 GB", stPct, `${fmtNum(stg.buckets)} bucket · ${fmtNum(stg.objects)} nesne`)}
+      ${quota("Bağlantılar", fmtNum(conn.total), fmtNum(conn.max), connPct, `${fmtNum(conn.active)} aktif · ${fmtNum(conn.idle)} boşta`, 75, 90)}
+      ${quota("Aylık aktif kullanıcı", fmtNum(auth.signins_30d), "50.000", mauPct, `${fmtNum(auth.sessions)} açık oturum`)}
+    </div>
+    <p class="adm-note">${ic("alert", "adm-ic sm")}<span>Ağ çıkışı (egress, ${PLAN.egress_label}) ve Edge Function çağrı kotası (${PLAN.edge_invocations_label}/ay) SQL ile ölçülemez; güncel değerleri <a href="${DASHBOARD_URL}/usage" target="_blank" rel="noopener">Supabase Usage</a> sayfasında görebilirsin.</span></p>`;
+
+    // 2) Sağlık kontrolleri
+    const checks = dbChecks();
+    const checksCard = section("Sağlık kontrolleri", "Otomatik eşik denetimi", issueList(checks, "Tüm kontroller başarılı — kota, bağlantı, önbellek ve zamanlayıcılar normal."));
+
+    // 3) Performans
+    const totalTx = Number(db.xact_commit || 0) + Number(db.xact_rollback || 0);
+    const statsDays = db.stats_reset ? Math.max(1, (Date.now() - new Date(db.stats_reset).getTime()) / 86400000) : null;
+    const connByRole = Array.isArray(conn.by_role) && conn.by_role.length
+      ? `<div class="adm-tags-row" style="margin-top:10px;"><span class="adm-muted" style="font-size:11.5px;align-self:center;">Bağlantı dağılımı:</span>${conn.by_role.map((r) => `<span class="adm-tag mono">${esc(r.role)} · ${fmtNum(r.count)}</span>`).join("")}</div>`
+      : "";
+    const perf = `<div class="adm-metrics">
+      <div><span>Önbellek isabeti</span><strong class="mono">${fmtPct(db.cache_hit_ratio, 2)}</strong></div>
+      <div><span>İndeks isabeti</span><strong class="mono">${fmtPct(db.index_hit_ratio, 2)}</strong></div>
+      <div><span>Yanıt süresi</span><strong class="mono">${_state.dbLatency != null ? `${_state.dbLatency} ms` : "--"}</strong></div>
+      <div><span>Çalışma süresi</span><strong class="mono">${esc(fmtDuration(db.started_at))}</strong></div>
+      <div><span>İşlem (commit)</span><strong class="mono">${fmtCompact(db.xact_commit)}</strong></div>
+      <div><span>Geri alınan</span><strong class="mono">${fmtNum(db.xact_rollback)} <small>${totalTx ? fmtPct((db.xact_rollback / totalTx) * 100, 2) : ""}</small></strong></div>
+      <div><span>Deadlock</span><strong class="mono">${fmtNum(db.deadlocks)}</strong></div>
+      <div><span>Geçici dosya</span><strong class="mono">${fmtBytes(db.temp_bytes)}</strong></div>
+    </div>
+    ${connByRole}
+    <p class="adm-foot-note mono">Kümülatif sayaçlar ${esc(fmtDateShort(db.stats_reset))} tarihinden beri${statsDays ? ` (~${fmtCompact(Math.round(totalTx / statsDays))} işlem/gün)` : ""}</p>`;
+    const perfCard = section("Performans", "PostgreSQL istatistikleri", perf);
+
+    // 4) Trafik
+    const days = Array.isArray(h.sync_daily) ? h.sync_daily : [];
+    const maxDay = Math.max(1, ...days.map((d) => Number(d.ok || 0) + Number(d.skip || 0) + Number(d.err || 0)));
+    const totals = days.reduce((a, d) => ({ ok: a.ok + Number(d.ok || 0), skip: a.skip + Number(d.skip || 0), err: a.err + Number(d.err || 0) }), { ok: 0, skip: 0, err: 0 });
+    const chart = `<div class="adm-chart" role="img" aria-label="Son 14 gün senkron trafiği">
+      ${days
+        .map((d) => {
+          const ok = Number(d.ok || 0), sk = Number(d.skip || 0), er = Number(d.err || 0);
+          const tot = ok + sk + er;
+          const label = String(d.day).slice(8, 10);
+          return `<div class="adm-chart-col" title="${esc(d.day)} · ${ok} başarılı, ${sk} atlandı, ${er} hata">
+            <div class="adm-chart-stack" style="height:${(tot / maxDay) * 100}%">
+              ${er ? `<span class="is-err" style="flex:${er}"></span>` : ""}${sk ? `<span class="is-skip" style="flex:${sk}"></span>` : ""}${ok ? `<span class="is-ok" style="flex:${ok}"></span>` : ""}
+            </div>
+            <span class="adm-chart-x mono">${label}</span>
+          </div>`;
+        })
+        .join("")}
+    </div>
+    <div class="adm-legend"><span><i class="is-ok"></i>Başarılı ${fmtNum(totals.ok)}</span><span><i class="is-skip"></i>Atlandı (gece) ${fmtNum(totals.skip)}</span><span><i class="is-err"></i>Hata ${fmtNum(totals.err)}</span></div>`;
+
+    const netTotal = Number(net.total || 0);
+    const netWindow = net.oldest ? `son ${fmtRel(net.oldest).replace(" önce", "")}` : "pencere yok";
+    const traffic = `<div class="adm-metrics">
+      <div><span>Edge çağrısı (pg_net)</span><strong class="mono">${fmtNum(netTotal)}</strong><em>${esc(netWindow)}</em></div>
+      <div><span>Zaman aşımı / hata</span><strong class="mono${Number(net.timeouts || 0) + Number(net.server_err || 0) > 0 ? " is-warn" : ""}">${fmtNum(Number(net.timeouts || 0) + Number(net.server_err || 0))}</strong><em>${netTotal ? fmtPct(((Number(net.timeouts || 0) + Number(net.server_err || 0)) / netTotal) * 100, 0) : "--"}</em></div>
+      <div><span>Giriş (24 sa / 7 g)</span><strong class="mono">${fmtNum(auth.signins_24h)} / ${fmtNum(auth.signins_7d)}</strong></div>
+      <div><span>Token yenileme (24 sa)</span><strong class="mono">${fmtNum(auth.refresh_tokens_24h)}</strong></div>
+      <div><span>AI isteği (bugün / 7 g)</span><strong class="mono">${fmtNum(ai.today)} / ${fmtNum(ai.last_7d)}</strong></div>
+      <div><span>Satır okuma</span><strong class="mono">${fmtCompact(db.tup_fetched)}</strong></div>
+      <div><span>Satır yazma</span><strong class="mono">${fmtCompact(Number(db.tup_inserted || 0) + Number(db.tup_updated || 0))}</strong></div>
+      <div><span>Satır silme</span><strong class="mono">${fmtCompact(db.tup_deleted)}</strong></div>
+    </div>`;
+
+    const jobs = Array.isArray(h.sync_jobs_24h) ? h.sync_jobs_24h : [];
+    const jobsTable = jobs.length
+      ? `<div class="adm-table-wrap"><table class="adm-table">
+          <thead><tr><th>İş tipi (24 sa)</th><th class="num">Toplam</th><th class="num">Atlandı</th><th class="num">Hata</th><th class="num">Son</th></tr></thead>
+          <tbody>${jobs
+            .map((j) => `<tr><td class="mono">${esc(j.job)}</td><td class="num mono">${fmtNum(j.total)}</td><td class="num mono">${fmtNum(j.skip)}</td><td class="num mono${Number(j.err) ? " is-crit" : ""}">${fmtNum(j.err)}</td><td class="num">${esc(fmtRel(j.last_at))}</td></tr>`)
+            .join("")}</tbody></table></div>`
+      : "";
+    const aiActs = (ai.by_action || []).length
+      ? `<div class="adm-tags-row">${ai.by_action.map((a) => `<span class="adm-tag mono">${esc(a.action)} · ${fmtNum(a.count)}</span>`).join("")}</div>`
+      : "";
+    const trafficCard = section("Trafik", "Senkron, API ve kimlik doğrulama hareketi", `<h4 class="adm-sub-h">Senkron trafiği · son 14 gün</h4>${chart}${traffic}${jobsTable}${aiActs ? `<h4 class="adm-sub-h">AI kullanımı · son 7 gün</h4>${aiActs}` : ""}`);
+
+    // 5) Tablolar
+    const tables = Array.isArray(h.tables) ? h.tables : [];
+    const maxT = Math.max(1, ...tables.map((t) => Number(t.total_bytes || 0)));
+    const shown = _state.showAllTables ? tables : tables.slice(0, 8);
+    const tablesHtml = `<div class="adm-table-wrap"><table class="adm-table">
+      <thead><tr><th>Tablo</th><th class="num">Satır</th><th>Boyut</th><th class="num">İndeks</th><th class="num">Ölü satır</th><th class="num">Son vacuum</th></tr></thead>
+      <tbody>${shown
+        .map((t) => {
+          const live = Number(t.rows || 0), dead = Number(t.dead_rows || 0);
+          const deadPct = live + dead ? (dead / (live + dead)) * 100 : 0;
+          return `<tr>
+            <td class="mono">${esc(t.name)}</td>
+            <td class="num mono">${fmtNum(live)}</td>
+            <td><div class="adm-cell-bar"><span class="mono">${fmtBytes(t.total_bytes)}</span><div class="adm-bar sm"><span class="adm-bar-fill is-ok" style="width:${(Number(t.total_bytes) / maxT) * 100}%"></span></div></div></td>
+            <td class="num mono">${fmtBytes(t.index_bytes)}</td>
+            <td class="num mono${deadPct > 20 && dead > 500 ? " is-warn" : ""}">${fmtNum(dead)}</td>
+            <td class="num">${esc(t.last_vacuum ? fmtRel(t.last_vacuum) : "—")}</td>
+          </tr>`;
+        })
+        .join("")}</tbody></table></div>
+      ${tables.length > 8 ? `<button type="button" class="btn btn-sm adm-more" onclick="window.GarminAdmin.toggleTables()">${_state.showAllTables ? "Daha az göster" : `Tüm ${tables.length} tabloyu göster`}</button>` : ""}`;
+    const tablesCard = section("Tablolar", `public şeması · en büyükten küçüğe`, tablesHtml);
+
+    // 6) Zamanlayıcılar (salt okunur)
+    const cron = Array.isArray(h.cron) ? h.cron : [];
+    const cronHtml = cron.length
+      ? `<ul class="adm-cron">${cron
+          .map((c) => {
+            const lvl = !c.active ? "muted" : c.last_status === "failed" || Number(c.fails_24h) > 0 ? "crit" : c.last_status === "succeeded" ? "ok" : "warn";
+            return `<li>
+              <span class="adm-issue-dot is-${lvl}"></span>
+              <div class="adm-cron-copy"><strong class="mono">${esc(c.name)}</strong><span>${esc(humanCron(c.schedule))} · <span class="mono">${esc(c.schedule)}</span></span></div>
+              <div class="adm-cron-stats"><span>Son: ${esc(fmtRel(c.last_start))}${c.last_ms != null ? ` · ${fmtNum(c.last_ms)} ms` : ""}</span><span class="mono">${fmtNum(c.runs_24h)} çalışma${Number(c.fails_24h) ? ` · <b class="is-crit">${c.fails_24h} hata</b>` : ""}</span></div>
+            </li>`;
+          })
+          .join("")}</ul>`
+      : `<p class="adm-muted">Zamanlayıcı bulunamadı.</p>`;
+    const cronCard = section("Zamanlayıcılar", "pg_cron · salt okunur, son 24 saat", cronHtml);
+
+    // 7) Yavaş sorgular
+    const slow = Array.isArray(h.slow_queries) ? h.slow_queries : [];
+    const slowHtml = slow.length
+      ? `<ul class="adm-slow">${slow
+          .map((q) => {
+            const totMs = Number(q.total_ms || 0);
+            const totTxt = totMs >= 1000 ? `${(totMs / 1000).toFixed(1).replace(".", ",")} sn` : `${Math.round(totMs)} ms`;
+            return `<li><code>${esc(q.query)}</code><div class="adm-slow-stats mono"><span>${fmtNum(q.calls)} çağrı</span><span>ort. ${String(q.mean_ms).replace(".", ",")} ms</span><span>toplam ${totTxt}</span></div></li>`;
+          })
+          .join("")}</ul>`
+      : `<p class="adm-muted">pg_stat_statements verisi yok.</p>`;
+    const slowCard = section("En maliyetli sorgular", "Toplam çalışma süresine göre (pg_stat_statements)", slowHtml);
+
+    return `
+      ${section("Kota kullanımı", `Supabase ${PLAN.label} plan · oluşturuldu ${esc(fmtDateShort(h.generated_at))}`, quotas, refreshBtn)}
+      <div class="adm-grid-2">${checksCard}${perfCard}</div>
+      ${trafficCard}
+      ${tablesCard}
+      <div class="adm-grid-2">${cronCard}${slowCard}</div>`;
+  }
+  function toggleTables() {
+    _state.showAllTables = !_state.showAllTables;
+    renderView();
+  }
+
+  /* ---------- Görünüm: Sistem ---------- */
+  function viewSystem() {
+    const data = _state.overview || {};
+    const cfg = data.app_release?.config || {};
+    const latest = data.app_release?.latest || null;
+    const swVer = window.__VITALARC_SW_VERSION || null;
+    const info = `<div class="adm-metrics">
+      <div><span>GitHub son APK</span><strong class="mono">${esc(latest?.latest_version_name ? `v${latest.latest_version_name}` : "Yayın yok")}</strong><em>${esc(latest?.latest_version_code ? `Kod ${latest.latest_version_code}` : "")}</em></div>
+      <div><span>Zorunlu minimum</span><strong class="mono">${Number(cfg.min_required_version_code || 0) > 0 ? esc(cfg.min_required_version_name || `Kod ${cfg.min_required_version_code}`) : "Kapalı"}</strong><em>${Number(cfg.min_required_version_code || 0) > 0 ? `Kod ${esc(cfg.min_required_version_code)}` : "Yalnızca öneri banner'ı"}</em></div>
+      ${swVer ? `<div><span>Web önbellek sürümü</span><strong class="mono">${esc(swVer)}</strong></div>` : ""}
+    </div>`;
+    const form = `${info}
+      <form class="st-form-2col adm-release-form" onsubmit="window.GarminAdmin.saveAppReleaseConfig(event)">
+        <div class="field">
+          <label for="adm-min-ver-code">Zorunlu minimum version code</label>
+          <input id="adm-min-ver-code" type="number" min="0" max="999999" value="${esc(cfg.min_required_version_code ?? 0)}" />
+          <small class="st-field-hint">0 = zorunlu güncelleme kapalı</small>
+        </div>
+        <div class="field">
+          <label for="adm-min-ver-name">Minimum sürüm etiketi</label>
+          <input id="adm-min-ver-name" type="text" placeholder="Örn. 1.0.28" value="${esc(cfg.min_required_version_name || "")}" />
+        </div>
+        <div class="field st-col-span-2">
+          <label for="adm-force-msg">Zorunlu güncelleme mesajı</label>
+          <input id="adm-force-msg" type="text" maxlength="250" placeholder="Güvenlik ve uyumluluk için lütfen uygulamayı en güncel sürüme yükseltin." value="${esc(cfg.force_update_message || "")}" />
+        </div>
+        <div class="st-col-span-2 st-form-actions">
+          <button type="submit" class="btn btn-primary btn-sm" id="btn-adm-save-release">Sürüm kuralını kaydet</button>
+        </div>
+      </form>`;
+    const links = `<div class="adm-links">
+      <a href="${DASHBOARD_URL}" target="_blank" rel="noopener">${ic("db")}<span>Supabase projesi</span>${ic("external", "adm-ic sm")}</a>
+      <a href="${DASHBOARD_URL}/functions" target="_blank" rel="noopener">${ic("cog")}<span>Edge Functions & loglar</span>${ic("external", "adm-ic sm")}</a>
+      <a href="${DASHBOARD_URL}/usage" target="_blank" rel="noopener">${ic("grid")}<span>Kullanım & faturalama</span>${ic("external", "adm-ic sm")}</a>
+      <a href="https://github.com/testworkteams-png/GarminCoach/releases" target="_blank" rel="noopener">${ic("ticket")}<span>GitHub sürümleri</span>${ic("external", "adm-ic sm")}</a>
+    </div>`;
+    return section("Android APK güncelleme", "Uygulama içi güncelleyicinin zorunlu sürüm kuralı", form) + section("Hızlı bağlantılar", "Harici yönetim konsolları", links);
+  }
+
+  /* ---------- Aksiyonlar ---------- */
   async function createInvite(ev) {
     ev.preventDefault();
     const label = document.getElementById("adm-inv-label")?.value?.trim() || "";
     const maxUses = Number(document.getElementById("adm-inv-uses")?.value || 1);
     const assignedTier = document.getElementById("adm-inv-tier")?.value || "free";
+    const expDays = document.getElementById("adm-inv-exp")?.value || "";
     const allowSys = Boolean(document.getElementById("adm-inv-gemini")?.checked);
     const btn = document.getElementById("btn-adm-create-inv");
     if (btn) btn.disabled = true;
@@ -303,16 +941,18 @@
         max_uses: maxUses,
         assigned_tier: assignedTier,
         allow_system_gemini: allowSys,
+        expires_days: expDays,
       });
+      _state.inviteFilter = "active";
       await loadOverview();
       const box = document.getElementById("adm-last-invite-box");
       if (box && data.invite_url) {
         box.classList.remove("hidden");
         box.innerHTML = `
-          <div><strong>Hazır Davet Linki (${esc(data.invite.code)}):</strong></div>
+          <div><strong>Davet linki hazır · ${esc(data.invite.code)}</strong></div>
           <div class="mono admin-invite-url">${esc(data.invite_url)}</div>
-          <div class="admin-invite-actions">
-            <button type="button" class="btn btn-primary btn-sm" onclick="window.GarminAdmin.copyInvite('${esc(data.invite_url)}', '${esc(data.invite.code)}')">Linki Kopyala</button>
+          <div class="adm-inv-actions">
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.GarminAdmin.copyInvite('${esc(data.invite_url)}', '${esc(data.invite.code)}')">Linki kopyala</button>
             <button type="button" class="btn btn-sm" onclick="window.GarminAdmin.shareInvite('${esc(data.invite_url)}', '${esc(data.invite.code)}')">WhatsApp / Paylaş</button>
           </div>`;
       }
@@ -325,6 +965,7 @@
   }
 
   async function revokeInvite(inviteId) {
+    if (!window.confirm("Bu davet kodu iptal edilsin mi? Link artık çalışmayacak.")) return;
     try {
       await callApi({ action: "adminRevokeInvite", invite_id: inviteId });
       await loadOverview();
@@ -358,12 +999,11 @@
   }
 
   function openUserModal(uid) {
-    const user = _state.overview?.users?.find((u) => u.user_id === uid);
+    const user = getUsers().find((u) => u.user_id === uid);
     if (!user) return;
     _state.editingUser = user;
     const modal = document.getElementById("admin-user-modal");
     if (!modal) return;
-
     document.getElementById("adm-edit-uid").value = user.user_id;
     document.getElementById("adm-edit-title").textContent = `${user.display_name} (${user.email || ""})`;
     document.getElementById("adm-edit-name").value = user.display_name || "";
@@ -383,7 +1023,7 @@
     const gHint = document.getElementById("adm-edit-garmin-hint");
     if (gHint) {
       gHint.textContent = user.has_garmin_key
-        ? `Mevcut anahtar: ${user.garmin_key_hint || "Kayıtlı"} · Durum: ${user.connection_status}`
+        ? `Mevcut anahtar: ${user.garmin_key_hint || "Kayıtlı"} · Durum: ${statusLabels[user.connection_status] || user.connection_status}`
         : "Henüz Garmin anahtarı girilmemiş — aşağıdan uzaktan tanımlayıp eşitleyebilirsin.";
     }
     modal.classList.remove("hidden");
@@ -439,9 +1079,7 @@
         allow_system_gemini: Boolean(document.getElementById("adm-edit-sys-gemini")?.checked),
         sync_now: true,
       };
-      if (gemini_raw !== undefined && gemini_raw.trim().length > 0) {
-        payload.gemini_api_key = gemini_raw.trim();
-      }
+      if (gemini_raw !== undefined && gemini_raw.trim().length > 0) payload.gemini_api_key = gemini_raw.trim();
       await callApi(payload);
       closeUserModal();
       await loadOverview();
@@ -479,6 +1117,12 @@
   window.GarminAdmin = {
     initForUser,
     loadOverview,
+    refreshDb,
+    switchTab,
+    setUserQuery,
+    setUserFilter,
+    setInviteFilter,
+    toggleTables,
     createInvite,
     revokeInvite,
     copyInvite,

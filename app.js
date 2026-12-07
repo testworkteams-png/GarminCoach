@@ -50,7 +50,7 @@ const TAB_TITLES = {
   weekly: "Raporlar · Günlük, Haftalık, Aylık & Yıllık",
   archive: "30 Günlük Kayan Doküman & Sınırsız E-Tablo",
   settings: "Ayarlar · Cihazlar, Bildirimler & Hesap",
-  admin: "Yönetim · Kullanıcı & Davet Paneli",
+  admin: "Yönetim · Kullanıcı & Sistem Paneli",
 };
 const VALID_TABS = new Set(Object.keys(TAB_TITLES));
 
@@ -533,7 +533,7 @@ async function loadAllData() {
     window.GarminBodyScale?.initForUser(state.auth, sb);
     window.GarminMeds?.initForUser(state.auth, sb);
     window.GarminLabs?.initForUser(state.auth, sb);
-    window.GarminAdmin?.initForUser?.(state.settings, state.auth, apiCall);
+    window.GarminAdmin?.initForUser?.(state.settings, state.auth, apiCall, sb);
     try {
       await window.GarminCycle?.initForUser?.(state.settings, state.auth, sb);
     } catch (_) {}

@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `vitalarc-shell-v118` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `vitalarc-shell-v119` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`, `appId: "com.testworkteams.garmincoach"` yerinde yükseltme uyumlu) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -30,10 +30,10 @@
 | `profile-device.js` | Çoklu cihaz yetenek kataloğu (Garmin / Samsung Health Connect / Fitbit Faz 2), odak profil sıralaması (`sport`/`health`/`daily`) ve cinsiyet rozeti yardımcıları |
 | `health-connect.js` | Android Health Connect (`window.VitalArcHealthConnect`) köprüsü, izin akışı, 14G manuel + saatlik arka plan senkronu, kişisel Gemini anahtarı kaydı & `#hc-integration-card` |
 | `menstrual-cycle.js` | Kadın sağlığı döngü takibi (`menstrual_cycles`), faz hesaplama, ana ekran döngü kartı, Sağlık sekmesi `Döngü` paneli ve luteal faz düzeltme bağlamı |
-| `admin-panel.js` | Uygulama içi Yönetici Paneli (`#tab-admin`), davet kodu/linki üretme (`invite_codes` segment seçimi dahil), kullanıcı yönetimi/segment yükseltme, Android APK sürüm kuralı & uzaktan Garmin API anahtarı tanımlama/test |
+| `admin-panel.js` | 5 sekmeli Yönetici Paneli (`#tab-admin`: `Genel Bakış · Kullanıcılar · Davetler · Veritabanı · Sistem`), `public.admin_db_health()` RPC ile kota/trafik/tablo/cron/yavaş sorgu izleme, davet üretme/filtreleme, kullanıcı arama/yönetimi & uzaktan Garmin bağlama, Android APK sürüm kuralı |
 | `entitlements.js` | 3 kademeli segmentasyon motoru (`free` Temel / `plus` Plus / `pro` Pro), kilitli özellik önizleme katmanları (`.plan-lock-overlay`), `#plan-upgrade-modal` ve Hesap sekmesi plan kartı |
 | `app-updater.js` | Native Android `VitalArcApp.startSelfUpdate` & eski APK (`≤v1.0.25`) algılamalı uygulama içi doğrudan APK indirici (`%0–%100` ilerleme), `FileProvider` sistem kurulum tetikleyici, `#app-update-banner` ve `#app-force-update-modal` |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v118"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v119"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `vendor/` & `vercel.json` | Yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css` (SHA-384 SRI) + `Content-Security-Policy` & güvenlik HTTP başlıkları |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` içeriğini otomatik yükler ve her değişiklikte güncellenmesini zorunlu tutar |
 | `PROJECT_STATUS.md` | Güncel mimari, Edge Function sürümleri, `pg_cron` zamanlayıcıları ve sürüm geçmişi referansı |
@@ -48,7 +48,7 @@
 3. **`#tab-health` (`🩺 Sağlık`)**: Kan tahlili, İlaç/Takviye ve kadın profiller için `Döngü` (`#health-panel-cycle`) alt sekmeleri.
 4. **`#tab-workouts` (`Antrenman & Kas`)**: `Geçmiş · Kas & Plan · Rekorlar` 3'lü alt sekmeli Titanyum Kronometre kokpiti; haftalık süre/yük/150 dk aktif bölge barı, 7G ritim şeridi, branşa özel seans listesi/detayı (kürek split, kuvvet tonaj & anatomik harita, açık hava GPS harita + kardiyak sürüklenme), 7G/28G yük dengesi, 48s kas soğuma ve branş/kuvvet PR vitrini.
 5. **`#tab-weekly` (`📊 Raporlar`)**: `Günlük · Haftalık · Aylık · Yıllık` alt sekmeli strateji/CEO rapor kokpiti (Sabah Hazırlık skoru, Body Battery halkası, CEO brifingleri).
-6. **`#tab-archive` (`🗂️ 30G Doküman & Arşiv`)**, **`#tab-settings` (`Ayarlar`)** & **`#tab-admin` (`Yönetim Paneli` — yalnızca `role = 'admin'`)**: Çerçevesiz kimlik/cihaz durumu şeridi (`#settings-identity-band`), 4'lü segmentli alt sekme çubuğu (`Genel · Bağlantılar · Bildirimler · Hesap`), cihaz marka/model, odak modu, cinsiyet & uyarlanabilir baz ayarları; admin rolünde davet kodu/link oluşturma ve kullanıcı uzaktan Garmin bağlantı yönetimi.
+6. **`#tab-archive` (`🗂️ 30G Doküman & Arşiv`)**, **`#tab-settings` (`Ayarlar`)** & **`#tab-admin` (`Yönetim Paneli` — yalnızca `role = 'admin'`)**: Ayarlar'da çerçevesiz kimlik/cihaz durumu şeridi (`#settings-identity-band`), 4'lü segmentli alt sekme çubuğu (`Genel · Bağlantılar · Bildirimler · Hesap`); Yönetim Paneli'nde ise 5 sekmeli yapı (`Genel Bakış · Kullanıcılar · Davetler · Veritabanı · Sistem`), `public.admin_db_health()` RPC tabanlı DB kota/trafik/cron/yavaş sorgu sağlığı, kullanıcı arama/filtreleme, davet yönetimi ve APK sürüm kuralları.
 
 ---
 
@@ -88,7 +88,7 @@
 ---
 
 ## 4. Geliştirme ve Yayınlama Kuralları (Yeni Sohbet Kılavuzu)
-1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v118` → `vitalarc-shell-v119`).
+1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v119` → `vitalarc-shell-v120`).
 2. **Edge Function Dağıtımı:** Supabase MCP `deploy_edge_function` çağrılarında her zaman `import_map_path: "deno.json"` (içeriği `deno.json` ile birlikte) ve `verify_jwt: false` parametrelerini verin.
 3. **Doğrulama:** Push öncesinde JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`) ile sözdizimi/smoke testi ve HTML `id` eşleşme kontrolü çalıştırın; GitHub Pages yayını (~18 sn) sonrası `https://vitalarc.alidincerozdemir.com/sw.js` üzerinden yeni sürümü doğrulayın.
 4. **Sohbet Hijyeni:** Antigravity'de yeni bir özellik eklerken yeni sohbet açıp *"PROJECT_STATUS.md dosyasını oku, ..."* diyerek başlamak gereksiz bağlam ve token tüketimini önler.
@@ -96,6 +96,9 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v119` (Profesyonel 5 Sekmeli Yönetim Paneli & Veritabanı Sağlığı Kokpiti — Migrasyon `20261207000004`, `admin-panel.js`, `app.js`, `app-updater.js`, `styles.css`, `sw.js`):**
+  - **Veritabanı Sağlığı RPC (`20261207000004_admin_db_health.sql`):** Ön yüzden doğrudan `sb.rpc('admin_db_health')` ile çağrılan, `anon` erişimine kapalı ve içeride sahip UUID / aktif `role='admin'` doğrulaması yapan `SECURITY DEFINER` PostgreSQL fonksiyonu eklendi. Veritabanı boyutu, dosya depolama, bağlantı havuzu (rol dağılımıyla), auth oturum/yenileme sayıları, 14 günlük `sync_logs` grafiği, `ai_rate_limits`, `pg_cron` son çalışma durumları, `pg_net._http_response` zaman aşımı/hata oranları, tablo bazlı boyut/indeks/ölü satır metrikleri ve `pg_stat_statements` en maliyetli sorguları tek çağrıda döndürür.
+  - **5 Sekmeli Yönetim Arayüzü (`admin-panel.js`, `styles.css`, `app.js`, `app-updater.js`, `sw.js` `vitalarc-shell-v119`):** Yönetim paneli Titanyum Kronometre tasarım sistemine uygun şekilde `Genel Bakış`, `Kullanıcılar`, `Davetler`, `Veritabanı` ve `Sistem` sekmelerine ayrıldı; üst sistem durumu göstergesi, otomatik sağlık kontrolleri, canlı kullanıcı arama ve durum/paket filtre çipleri, aktif/geçmiş davet sekmeleri ile 14 günlük trafik grafiği ve tablo analizleri eklendi. `app.js` üzerinden `sb` istemcisi `GarminAdmin.initForUser` içine bağlandı ve `window.__VITALARC_SW_VERSION` sürümü `v119` olarak güncellendi.
 - **`v118` (Mobil Profil Menüsü Z-Index Çakışma Düzeltmesi & Alt Satır Hizalaması — `app.js`, `styles.css`, `app-updater.js`, `index.html`, `sw.js`):**
   - **Kök Neden & Yığın Düzeltmesi (`app.js`, `styles.css`):** `.layout` (`z-index: 1`) yığınlama bağlamı içinde kalan `#profile-menu-panel` mobilde `.mobile-nav` (`z-index: 950`) altında kalıyordu; profil menüsü açıkken `body.profile-menu-open .layout` + `:has(.profile-menu-panel:not(.hidden))` ile `.layout` `z-index: 1050` seviyesine yükseltildi ve bottom-sheet alt boşluğu artırıldı.
   - **Alt Satır Düzeni (`styles.css`, `sw.js` `vitalarc-shell-v118`):** `.profile-menu-foot` esnek tek satır haline getirildi; solda `Oturumu Kapat`, sağda `VitalArc v1.0.26` / `VitalArc Web · v118` alt menünün üzerine binmeden net görünür hale geldi.
