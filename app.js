@@ -281,11 +281,42 @@ function getDashboardDateTitle() {
   return "Günlük özet";
 }
 
+// v125 — Sekme başına kaydırma hafızası (iOS / Material 3 alt menü davranışı).
+// Tüm sekmeler tek pencere kaydırmasını paylaştığı için yeni sekme önceki sekmenin konumunda açılıyordu.
+// Artık: her sekme kendi konumuna döner, ilk ziyaret en üstten başlar; aktif sekmeye tekrar dokununca en üste yumuşak kaydırır.
+const tabScrollMemory = {};
+
+// Senkron konumlanır: kodla yapılan sekme geçişlerinde (ör. tartı kaydına git) çağıran taraf
+// click() sonrası kendi scrollIntoView'unu yapar ve o kazanır.
+function restoreTabScroll(target, y) {
+  window.scrollTo(0, y);
+  if (!y) return;
+  const applied = window.scrollY;
+  if (applied >= y - 1) return;
+  // İçerik henüz kısa olduğu için kırpıldıysa, arada kimse kaydırmadıysa bir kez daha dene
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (state._activeTab === target && Math.abs(window.scrollY - applied) < 2) window.scrollTo(0, y);
+    })
+  );
+}
+
 function setupTabs() {
   document.querySelectorAll("[data-tab]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", (e) => {
       const target = btn.getAttribute("data-tab");
       if (!VALID_TABS.has(target)) return;
+      const prevTab = state._activeTab;
+      if (prevTab === target) {
+        // Aktif sekmeye kullanıcı tekrar dokundu → en üste
+        if (e.isTrusted && window.scrollY > 4 && !(target === "workouts" && state.workoutViewMode === "detail")) {
+          triggerHapticTap(6);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+      } else if (prevTab) {
+        tabScrollMemory[prevTab] = window.scrollY;
+      }
       state._activeTab = target;
       document.querySelectorAll("[data-tab]").forEach((b) =>
         b.classList.toggle("active", b.getAttribute("data-tab") === target)
@@ -326,12 +357,18 @@ function setupTabs() {
         if (state.workoutViewMode === "detail") {
           state.workoutViewMode = "list";
           renderWorkouts();
+          tabScrollMemory.workouts = 0; // detaydan listeye dönüş: içerik değişti, baştan başla
+          if (prevTab === target) window.scrollTo(0, 0);
         } else {
           window.switchWorkoutSubTab?.(state.workoutSubTab || "history");
         }
         if (state.map) {
           setTimeout(() => state.map.invalidateSize(), 160);
         }
+      }
+      if (prevTab !== target) {
+        // Kullanıcı dokunuşu → sekmenin kaldığı yer; kodla geçiş (derin bağlantı) → en üst, hedefe çağıran kaydırır
+        restoreTabScroll(target, e.isTrusted ? tabScrollMemory[target] || 0 : 0);
       }
     });
   });
