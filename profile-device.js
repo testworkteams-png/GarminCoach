@@ -52,8 +52,8 @@
       { id: "Samsung Galaxy Fit 3", label: "Galaxy Fit 3 / Diğer Samsung", note: "Health Connect · Aktif", caps: CAPS_SAMSUNG },
     ],
     fitbit: [
-      { id: "Google Pixel Watch 3", label: "Pixel Watch 3 / 2", note: "Faz 2 — Fitbit / Google Health", caps: CAPS_FITBIT },
-      { id: "Fitbit Charge 6", label: "Fitbit Charge 6 / Versa 4 / Sense 2", note: "Faz 2 — Fitbit OAuth", caps: CAPS_FITBIT },
+      { id: "Google Pixel Watch 3", label: "Pixel Watch 3 / 2", note: "Yakında — Fitbit / Google Health", caps: CAPS_FITBIT },
+      { id: "Fitbit Charge 6", label: "Fitbit Charge 6 / Versa 4 / Sense 2", note: "Yakında — Fitbit bağlantısı", caps: CAPS_FITBIT },
     ],
   };
 

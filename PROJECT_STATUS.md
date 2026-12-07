@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `vitalarc-shell-v127` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `vitalarc-shell-v128` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`, `appId: "com.testworkteams.garmincoach"` yerinde yükseltme uyumlu) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 
 ---
@@ -33,7 +33,7 @@
 | `admin-panel.js` | 5 sekmeli Yönetici Paneli (`#tab-admin`: `Genel Bakış · Kullanıcılar · Davetler · Veritabanı · Sistem`), `public.admin_db_health()` RPC ile kota/trafik/tablo/cron/yavaş sorgu izleme, davet üretme/filtreleme, kullanıcı arama/yönetimi & uzaktan Garmin bağlama, Android APK sürüm kuralı |
 | `entitlements.js` | 3 kademeli segmentasyon motoru (`free` Temel / `plus` Plus / `pro` Pro), kilitli özellik önizleme katmanları (`.plan-lock-overlay`), `#plan-upgrade-modal` ve Hesap sekmesi plan kartı |
 | `app-updater.js` | Native Android `VitalArcApp.startSelfUpdate` & eski APK (`≤v1.0.25`) algılamalı uygulama içi doğrudan APK indirici (`%0–%100` ilerleme), `FileProvider` sistem kurulum tetikleyici, `#app-update-banner` ve `#app-force-update-modal` |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v127"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v128"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `vendor/` & `vercel.json` | Yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css` (SHA-384 SRI) + `Content-Security-Policy` & güvenlik HTTP başlıkları |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` dosyasının okunmasını ve her değişiklikte güncellenmesini zorunlu tutar (eski gömülü durum kopyası kaldırıldı); `CLAUDE.md` ile birlikte İki Taraflı Geliştirme Senkronu kuralını içerir |
 | `CLAUDE.md` | Claude Code / Claude Desktop çalışma alanı kuralları; proje mimarisini, `PROJECT_STATUS.md` güncelleme kurallarını ve Antigravity ↔ Claude Code İki Taraflı Geliştirme Senkronu kuralını otomatik yükler |
@@ -93,7 +93,7 @@
 ---
 
 ## 4. Geliştirme ve Yayınlama Kuralları (Yeni Sohbet Kılavuzu)
-1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v127` → `vitalarc-shell-v128`).
+1. **Service Worker Sürümü:** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` değerini mutlaka artırın (`vitalarc-shell-v128` → `vitalarc-shell-v129`).
 2. **Edge Function Dağıtımı:** Supabase MCP `deploy_edge_function` çağrılarında her zaman `import_map_path: "deno.json"` (içeriği `deno.json` ile birlikte) ve `verify_jwt: false` parametrelerini verin.
 3. **Doğrulama:** Push öncesinde JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`) ile sözdizimi/smoke testi ve HTML `id` eşleşme kontrolü çalıştırın; GitHub Pages yayını (~18 sn) sonrası `https://vitalarc.alidincerozdemir.com/sw.js` üzerinden yeni sürümü doğrulayın.
 4. **Sohbet Hijyeni:** Antigravity'de yeni bir özellik eklerken yeni sohbet açıp *"PROJECT_STATUS.md dosyasını oku, ..."* diyerek başlamak gereksiz bağlam ve token tüketimini önler.
@@ -101,6 +101,9 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v128` (Kısa Sekme Başlıkları & "Faz 2" İfadelerinin Kaldırılması — `app.js`, `index.html`, `profile-device.js`, `app-updater.js`, `sw.js`):**
+  - `TAB_TITLES` alt menü etiketleriyle eşleşen tek kelimeye indirildi (iOS HIG / Material 3): `Antrenman`, `Vücut`, `Sağlık`, `Raporlar`, `Arşiv`, `Ayarlar`, `Yönetim` (Ana Ekran tarih başlığını korur; çıkışta `Ana Ekran`). Cihaza özgü "Honor Scale 2" ve iç terim "Faz 2" başlıklardan kalktı.
+  - Kullanıcıya görünen "Faz 2" ifadeleri: Samsung seçenekleri `(Health Connect)` (zaten Android Health Connect ile destekli), Fitbit/Pixel Watch `(Yakında)`; kayıt notu ve hoş geldin bildirimi "yakında" diliyle güncellendi.
 - **`v127` (Galaxy S26 Serisi Telefon Adı — `admin-panel.js`, `app-updater.js`, `sw.js`):**
   - `phoneDisplayName()` amiral serisi formülü genelleştirildi: `SM-S9{nesil}{varyant}` → S22 (90x) … S26 (94x) ve sonrası; varyant 1/2 = temel, 6 = "+", 8 = Ultra, `SM-S937` = S25 Edge. Bilinmeyen varyantta yanlış ad yerine `Galaxy S26 (SM-S947B)` biçiminde nesil + ham kod. Ör. `SM-S948B` → Galaxy S26 Ultra.
   - **v126 canlı doğrulama:** `garmin-coach-engine v46` GitHub Actions ile dağıtıldı (ilk push tetiklemesi ve Pages derlemesi GitHub kuyruğunda ~28 dk takılı kaldı; elle yeniden tetikleme + `POST /pages/builds` ile çözüldü). İlk `client_info` kaydı Mac tarayıcısından geldi (`v126 · browser · macOS`). Not: kullanıcı başına yalnızca son açılan cihaz saklanır.

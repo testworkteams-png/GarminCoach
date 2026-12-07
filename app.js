@@ -43,14 +43,14 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, 
 });
 
 const TAB_TITLES = {
-  dashboard: "Ana Ekran · Güncel Biyometri",
-  body: "Vücut Kompozisyonu · Honor Scale 2",
-  health: "Sağlık Merkezi · Faz 2",
-  workouts: "Antrenman & Anatomik Kas Laboratuvarı",
-  weekly: "Raporlar · Günlük, Haftalık, Aylık & Yıllık",
-  archive: "30 Günlük Kayan Doküman & Sınırsız E-Tablo",
-  settings: "Ayarlar · Cihazlar, Bildirimler & Hesap",
-  admin: "Yönetim · Kullanıcı & Sistem Paneli",
+  dashboard: "Ana Ekran",
+  body: "Vücut",
+  health: "Sağlık",
+  workouts: "Antrenman",
+  weekly: "Raporlar",
+  archive: "Arşiv",
+  settings: "Ayarlar",
+  admin: "Yönetim",
 };
 const VALID_TABS = new Set(Object.keys(TAB_TITLES));
 
@@ -8770,7 +8770,7 @@ window.toggleRegDeviceFields = function () {
     phase2Note.innerHTML =
       brand === "samsung"
         ? "Samsung Galaxy Watch verileri telefondaki <strong>Samsung Health → Android Health Connect</strong> üzerinden alınır. Hesabını oluşturduktan sonra <strong>VitalArc Android APK</strong> içinden tek dokunuşla bağlayabilirsin."
-        : "Google Fitbit doğrudan senkronizasyonu <strong>Faz 2</strong>'de açılacaktır. Şimdi hesabını oluşturup sağlık, ilaç, vücut ve döngü takibine hemen başlayabilirsin.";
+        : "Google Fitbit doğrudan senkronizasyonu <strong>yakında</strong> açılacak. Şimdi hesabını oluşturup sağlık, ilaç, vücut ve döngü takibine hemen başlayabilirsin.";
   }
   if (modelSel && window.GarminProfile?.DEVICE_CATALOG) {
     const models = window.GarminProfile.DEVICE_CATALOG[brand] || [];
@@ -9022,7 +9022,7 @@ window.submitUserRegister = async function (ev) {
     } else if (device_brand === "garmin") {
       showToast("Hesabın oluşturuldu! Şimdi istersen Garmin API anahtarını ekleyebilirsin.");
     } else {
-      showToast("Hoş geldin! Faz 2 marka desteği gelene kadar profilin ve sağlık takibin hazır.");
+      showToast("Hoş geldin! Profilin ve sağlık takibin hazır; saat bağlantısı yakında eklenecek.");
     }
   } catch (err) {
     setAuthError(err.message);
