@@ -1886,7 +1886,7 @@ window.toggleLabCarouselAccordion = function (forceOpen) {
     section._accSettleTimer = setTimeout(() => {
       syncLabCarouselHeight();
       resizeActiveLabSlideChart(state._labSlideIndex || 0);
-    }, 460);
+    }, 440);
   }
 };
 

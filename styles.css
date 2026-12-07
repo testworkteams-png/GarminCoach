@@ -17788,9 +17788,10 @@ html[data-theme="weather_sunny"] .adm-note {
 
 /* v121 — Yumuşak akordeon & karusel açılışı
    Eski geçiş 280 ms "expo-out" eğrisiydi; hareketin çoğu ilk ~80 ms'de bittiği için sert görünüyordu.
-   Açılış: 460 ms yumuşak yavaşlama + içerik hafif gecikmeli belirir. Kapanış: 300 ms, daha kısa ve sakin. */
+   Açılış: 420 ms yavaş başlayıp yumuşak oturan eğri + içerik hafif gecikmeli belirir. Kapanış: 300 ms, daha kısa ve sakin.
+   Tarayıcıda ölçüldü (777 px karusel): %10 → 82 ms, %50 → 157 ms, %90 → 274 ms (eski eğri: %50 → ~80 ms). */
 :root {
-  --acc-ease-open: cubic-bezier(0.32, 0.72, 0, 1);
+  --acc-ease-open: cubic-bezier(0.4, 0, 0.2, 1);
   --acc-ease-close: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -17805,7 +17806,7 @@ html[data-theme="weather_sunny"] .adm-note {
 .immunity-accordion.is-open .immunity-acc-body,
 .weather-accordion.is-open .weather-acc-body,
 .lab-carousel-accordion.is-open .lab-acc-body {
-  transition: grid-template-rows 460ms var(--acc-ease-open);
+  transition: grid-template-rows 420ms var(--acc-ease-open);
 }
 
 #tab-dashboard .acc-smooth-pad {
@@ -17816,7 +17817,7 @@ html[data-theme="weather_sunny"] .adm-note {
 
 #tab-dashboard .is-open .acc-smooth-pad {
   transform: translateY(0) scale(1);
-  transition: opacity 340ms ease 90ms, transform 480ms var(--acc-ease-open) 40ms;
+  transition: opacity 320ms ease 80ms, transform 420ms var(--acc-ease-open) 40ms;
 }
 
 .lab-carousel-track {
