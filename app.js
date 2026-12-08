@@ -305,6 +305,14 @@ function restoreTabScroll(target, y) {
   );
 }
 
+// v157 — Sekme geçiş yönü için sıra: alt menü sırası, ardından profil menüsü sekmeleri.
+const TAB_VT_ORDER = ["dashboard", "workouts", "body", "health", "weekly", "archive", "settings", "admin"];
+let tabVtSeq = 0;
+function tabOrderIndex(tab) {
+  const i = TAB_VT_ORDER.indexOf(tab);
+  return i < 0 ? TAB_VT_ORDER.length : i;
+}
+
 function setupTabs() {
   document.querySelectorAll("[data-tab]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
@@ -322,57 +330,91 @@ function setupTabs() {
         tabScrollMemory[prevTab] = window.scrollY;
       }
       state._activeTab = target;
-      document.querySelectorAll("[data-tab]").forEach((b) =>
-        b.classList.toggle("active", b.getAttribute("data-tab") === target)
-      );
-      document.querySelectorAll(".tab-panel").forEach((p) =>
-        p.classList.toggle("active", p.id === `tab-${target}`)
-      );
-      const isProfileTab = target === "weekly" || target === "archive" || target === "settings" || target === "admin";
-      document.getElementById("btn-profile-menu")?.classList.toggle("is-active-section", isProfileTab);
-      document.querySelectorAll("[data-profile-tab]").forEach((el) =>
-        el.classList.toggle("active", el.getAttribute("data-profile-tab") === target)
-      );
-      window.closeProfileMenu?.();
-      const titleEl = document.getElementById("page-title");
-      if (titleEl && TAB_TITLES[target]) {
-        titleEl.textContent = target === "dashboard" ? getDashboardDateTitle() : TAB_TITLES[target];
-      }
-      renderTabIfDirty(target);
-      if (target === "admin") {
-        requestAnimationFrame(() => window.GarminAdmin?.loadOverview?.(false));
-      }
-      if (target === "dashboard") {
-        requestAnimationFrame(syncLabCarouselHeight);
-      }
-      if (target === "weekly") {
-        requestAnimationFrame(() => window.switchCeoMode(state.ceoMode || "daily"));
-      }
-      if (target === "body") {
-        requestAnimationFrame(() => window.GarminBodyScale?.onTabShown?.());
-      }
-      if (target === "health") {
-        requestAnimationFrame(() => window.GarminLabs?.onTabShown?.());
-      }
-      if (target === "settings") {
-        requestAnimationFrame(() => window.switchSettingsSubTab?.(state.settingsSubTab || "general"));
-      }
-      if (target === "workouts") {
-        if (state.workoutViewMode === "detail") {
-          state.workoutViewMode = "list";
-          renderWorkouts();
-          tabScrollMemory.workouts = 0; // detaydan listeye dönüş: içerik değişti, baştan başla
-          if (prevTab === target) window.scrollTo(0, 0);
-        } else {
-          window.switchWorkoutSubTab?.(state.workoutSubTab || "history");
+      const applyTab = () => {
+        document.querySelectorAll("[data-tab]").forEach((b) =>
+          b.classList.toggle("active", b.getAttribute("data-tab") === target)
+        );
+        document.querySelectorAll(".tab-panel").forEach((p) =>
+          p.classList.toggle("active", p.id === `tab-${target}`)
+        );
+        const isProfileTab = target === "weekly" || target === "archive" || target === "settings" || target === "admin";
+        document.getElementById("btn-profile-menu")?.classList.toggle("is-active-section", isProfileTab);
+        document.querySelectorAll("[data-profile-tab]").forEach((el) =>
+          el.classList.toggle("active", el.getAttribute("data-profile-tab") === target)
+        );
+        window.closeProfileMenu?.();
+        const titleEl = document.getElementById("page-title");
+        if (titleEl && TAB_TITLES[target]) {
+          titleEl.textContent = target === "dashboard" ? getDashboardDateTitle() : TAB_TITLES[target];
         }
-        if (state.map) {
-          setTimeout(() => state.map.invalidateSize(), 160);
+        renderTabIfDirty(target);
+        if (target === "admin") {
+          requestAnimationFrame(() => window.GarminAdmin?.loadOverview?.(false));
         }
+        if (target === "dashboard") {
+          requestAnimationFrame(syncLabCarouselHeight);
+        }
+        if (target === "weekly") {
+          requestAnimationFrame(() => window.switchCeoMode(state.ceoMode || "daily"));
+        }
+        if (target === "body") {
+          requestAnimationFrame(() => window.GarminBodyScale?.onTabShown?.());
+        }
+        if (target === "health") {
+          requestAnimationFrame(() => window.GarminLabs?.onTabShown?.());
+        }
+        if (target === "settings") {
+          requestAnimationFrame(() => window.switchSettingsSubTab?.(state.settingsSubTab || "general"));
+        }
+        if (target === "workouts") {
+          if (state.workoutViewMode === "detail") {
+            state.workoutViewMode = "list";
+            renderWorkouts();
+            tabScrollMemory.workouts = 0; // detaydan listeye dönüş: içerik değişti, baştan başla
+            if (prevTab === target) window.scrollTo(0, 0);
+          } else {
+            window.switchWorkoutSubTab?.(state.workoutSubTab || "history");
+          }
+          if (state.map) {
+            setTimeout(() => state.map.invalidateSize(), 160);
+          }
+        }
+        if (prevTab !== target) {
+          // Kullanıcı dokunuşu → sekmenin kaldığı yer; kodla geçiş (derin bağlantı) → en üst, hedefe çağıran kaydırır
+          restoreTabScroll(target, e.isTrusted ? tabScrollMemory[target] || 0 : 0);
+        }
+      };
+      // v157 — Hareket katmanı: kullanıcı dokunuşuyla sekme değişince yönlü View Transition (sıraya göre sağa/sola).
+      // Desteklemeyen tarayıcıda ya da "hareketi azalt" açıkken eskisi gibi anında geçer.
+      const canVt =
+        e.isTrusted &&
+        prevTab &&
+        prevTab !== target &&
+        typeof document.startViewTransition === "function" &&
+        !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      if (!canVt) {
+        applyTab();
+        return;
       }
-      if (prevTab !== target) {
-        // Kullanıcı dokunuşu → sekmenin kaldığı yer; kodla geçiş (derin bağlantı) → en üst, hedefe çağıran kaydırır
-        restoreTabScroll(target, e.isTrusted ? tabScrollMemory[target] || 0 : 0);
+      const rootEl = document.documentElement;
+      const token = String(++tabVtSeq);
+      rootEl.dataset.vtTab = tabOrderIndex(target) >= tabOrderIndex(prevTab) ? "fwd" : "back";
+      rootEl.dataset.vtSeq = token;
+      try {
+        const vt = document.startViewTransition(applyTab);
+        vt.ready.catch(() => {}); // art arda dokunuşta önceki geçiş atlanır; reddi sessizce yut
+        vt.finished
+          .catch(() => {})
+          .finally(() => {
+            if (rootEl.dataset.vtSeq === token) {
+              delete rootEl.dataset.vtTab;
+              delete rootEl.dataset.vtSeq;
+            }
+          });
+      } catch (_) {
+        delete rootEl.dataset.vtTab;
+        delete rootEl.dataset.vtSeq;
+        applyTab();
       }
     });
   });

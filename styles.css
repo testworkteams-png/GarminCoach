@@ -18583,3 +18583,58 @@ body.va-ob-open { overflow: hidden; }
 .va-goal-val { font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 1.1; color: var(--text); }
 .va-goal-sub { font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .va-goal-tile.is-warn .va-goal-val { color: var(--accent); font-size: 18px; }
+
+/* ==========================================================================
+   v157 — Hareket katmanı (yerel; kütüphanesiz)
+   1) Yönlü sekme geçişi: View Transitions API. app.js kullanıcı dokunuşunda
+      html[data-vt-tab="fwd|back"] koyar; alt menü/kenar çubuğu sabit kalır,
+      içerik sekme sırasına göre sağdan/soldan kısa bir kayışla gelir.
+   2) Katlanır menüler: <details> yüksekliği yumuşak açılır/kapanır
+      (::details-content + interpolate-size; desteklemeyen tarayıcıda anında).
+   ========================================================================== */
+.mobile-nav { view-transition-name: va-mobile-nav; }
+.sidebar { view-transition-name: va-sidebar; }
+
+html[data-vt-tab] { --va-vt-shift: 22px; }
+html[data-vt-tab="back"] { --va-vt-shift: -22px; }
+
+html[data-vt-tab]::view-transition { background: var(--bg); }
+html[data-vt-tab]::view-transition-old(root) {
+  animation: vaTabOut 150ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+html[data-vt-tab]::view-transition-new(root) {
+  animation: vaTabIn 280ms var(--ease-out) 30ms both;
+}
+html[data-vt-tab]::view-transition-old(va-mobile-nav),
+html[data-vt-tab]::view-transition-new(va-mobile-nav),
+html[data-vt-tab]::view-transition-old(va-sidebar),
+html[data-vt-tab]::view-transition-new(va-sidebar) {
+  animation-duration: 160ms;
+}
+html[data-vt-tab] .tab-panel.active { animation: none; }
+
+@keyframes vaTabOut {
+  to { opacity: 0; transform: translateX(calc(var(--va-vt-shift) * -0.6)); }
+}
+@keyframes vaTabIn {
+  from { opacity: 0; transform: translateX(var(--va-vt-shift)); }
+}
+
+@supports (interpolate-size: allow-keywords) {
+  details { interpolate-size: allow-keywords; }
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    overflow-clip-margin: 12px;
+    transition:
+      block-size 280ms var(--ease-out),
+      content-visibility 280ms allow-discrete;
+  }
+  details[open]::details-content { block-size: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  details::details-content { transition: none; }
+  html[data-vt-tab]::view-transition-old(root),
+  html[data-vt-tab]::view-transition-new(root) { animation: none; }
+}
