@@ -666,7 +666,8 @@
     const latestApk = String(_state.overview?.app_release?.latest?.latest_version_name || "").replace(/^v/i, "");
     const apkOld = ci.platform === "android_apk" && ci.apk_name && latestApk && ci.apk_name.replace(/^v/i, "") !== latestApk;
 
-    const verTxt = behind > 0 ? `${ci.web} · ${behind} geride` : ci.web;
+    // v150 — Sürüm yalnızca açılışta bildirilir; "geride" kalıcı bir takılma değil, son açılıştaki sürümdür.
+    const verTxt = behind > 0 ? `son açılış ${ci.web}` : ci.web;
     const verCls = behind > 0 ? " is-warn" : "";
     const phone = phoneDisplayName(ci.device?.model);
     const parts = [
@@ -685,7 +686,7 @@
         )}</em>`
       : "";
     const title = [
-      `Web ${ci.web}${cur ? ` (güncel v${cur})` : ""}`,
+      `Son açılışta web ${ci.web}${cur ? ` (güncel v${cur}${behind > 0 ? `, ${behind} sürüm geride; bir sonraki açılışta otomatik güncellenir` : ""})` : ""}`,
       ci.device?.model ? `Model kodu ${ci.device.model}` : null,
       `Bildirim ${fmtDateShort(ci.at)}`,
     ]

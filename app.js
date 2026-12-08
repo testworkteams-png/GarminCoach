@@ -10051,11 +10051,37 @@ document.addEventListener("DOMContentLoaded", () => {
   if ("serviceWorker" in navigator) {
     const hadController = Boolean(navigator.serviceWorker.controller);
     let swReloading = false;
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!hadController || swReloading) return;
+    let swReloadPending = false;
+    // v150 — Yeni sürüm gelince kullanıcı bir modal/sayfa formu kullanıyorsa yeniden yükleme ertelenir
+    // (yazılan veri kaybolmasın); modal kapanınca, alan odaktan çıkınca veya uygulama arka plana geçince uygulanır.
+    const isUserBusy = () => {
+      const ae = document.activeElement;
+      if (ae && (ae.isContentEditable || (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !/^(button|submit|reset|checkbox|radio|range|file)$/i.test(ae.type || "")))) {
+        return true;
+      }
+      const dialogs = document.querySelectorAll('.modal-backdrop, .bottom-sheet-backdrop, [role="dialog"], [aria-modal="true"]');
+      for (const el of dialogs) {
+        if (el.id === "auth-gate-overlay" || el.closest("#auth-gate-overlay")) continue;
+        if (el.getClientRects().length > 0) return true;
+      }
+      return false;
+    };
+    const applySwReload = () => {
+      if (!swReloadPending || swReloading) return;
+      // Arka planda form içeriği korunmalı: gizliyken de meşgulse bekle
+      if (isUserBusy()) return;
       swReloading = true;
       window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController || swReloading) return;
+      swReloadPending = true;
+      applySwReload();
     });
+    document.addEventListener("focusout", () => setTimeout(applySwReload, 400));
+    document.addEventListener("click", () => setTimeout(applySwReload, 400), true);
+    document.addEventListener("visibilitychange", applySwReload);
+    setInterval(applySwReload, 15000);
     navigator.serviceWorker
       .register("./sw.js", { updateViaCache: "none" })
       .then((reg) => {
