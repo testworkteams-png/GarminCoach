@@ -998,6 +998,29 @@ function describeRedFlag(f) {
   return `${f?.message || "Fizyolojik eşik aşıldı"}: Bugün antrenman şiddetini vücut sinyaline göre bir kademe düşür.`;
 }
 
+// v167 — İkazların hangi günün verisine ait olduğu (geri bildirim: "ikazlarda tarih olmalı").
+// İkazlar en son eşitlenen günün kaydından gelir; o gün bugün değilse açıkça yazılır.
+function alertDayInfo(logDate) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(logDate || ""));
+  if (!m) return { diff: 0, text: "" };
+  let todayStr;
+  try {
+    todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
+  } catch (_) {
+    todayStr = new Date().toISOString().slice(0, 10);
+  }
+  const diff = Math.round((Date.parse(`${todayStr}T00:00:00Z`) - Date.parse(`${m[0]}T00:00:00Z`)) / 86400000);
+  let dateTxt = m[0];
+  try {
+    dateTxt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", weekday: "long", timeZone: "UTC" }).format(
+      new Date(`${m[0]}T12:00:00Z`)
+    );
+  } catch (_) {}
+  const rel = diff <= 0 ? "Bugün" : diff === 1 ? "Dün" : `${diff} gün önce`;
+  const note = diff <= 0 ? "bugünkü ölçüm" : "bugün için henüz yeni veri yok";
+  return { diff, text: `${rel} · ${dateTxt} — ${note}` };
+}
+
 function getRedFlagsSignature(logDate, flags) {
   const parts = (flags || [])
     .map((f) => `${f?.metric || ""}:${f?.value ?? ""}:${f?.severity || ""}`)
@@ -2377,9 +2400,22 @@ function renderDashboard() {
         return { head, body, itemCrit: f?.severity === "CRITICAL" };
       });
 
+    // 2+ gün önceki veriden gelen ikaz artık "aktif" sayılmaz: büyük banner gizlenir, İkazlar menüsünde tarihiyle kalır.
+    const dayInfo = alertDayInfo(latest.log_date);
+    const isStaleAlert = dayInfo.diff >= 2;
     if (banner) {
-      banner.classList.toggle("hidden", isAcked);
+      banner.classList.toggle("hidden", isAcked || isStaleAlert);
       banner.classList.toggle("alert-warn", !isCritical);
+    }
+    const bannerDateEl = document.getElementById("red-alert-date");
+    if (bannerDateEl) {
+      bannerDateEl.textContent = dayInfo.text;
+      bannerDateEl.classList.toggle("is-stale", dayInfo.diff >= 1);
+    }
+    const drawerDateEl = document.getElementById("alerts-drawer-date");
+    if (drawerDateEl) {
+      drawerDateEl.textContent = dayInfo.text;
+      drawerDateEl.classList.toggle("is-stale", dayInfo.diff >= 1);
     }
     if (iconEl) iconEl.classList.toggle("is-critical", isCritical);
     if (titleEl) {

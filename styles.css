@@ -18676,3 +18676,17 @@ html[data-vt-tab]::view-transition-new(va-sidebar) {
   font-size: 11px;
   color: var(--text-secondary);
 }
+
+/* v167 — İkaz tarih satırı */
+.alert-date-line {
+  margin-top: 3px;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
+}
+.alert-date-line:empty {
+  display: none;
+}
+.alert-date-line.is-stale {
+  color: var(--accent, #d4943a);
+}
