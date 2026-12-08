@@ -11,7 +11,7 @@
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
 - **Güncel Service Worker Sürümü:** `vitalarc-shell-v164` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`, `appId: "com.testworkteams.garmincoach"` yerinde yükseltme uyumlu) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
-- **Güncel Android APK:** GitHub Releases `v1.0.32` (Health Connect çoklu kaynak tekilleştirme + ana kaynak seçimi; 2026-12-08 yayımlandı) (`.github/workflows/build-android-apk.yml` ile derlenir; `server.url` = `https://vitalarc.alidincerozdemir.com`)
+- **Güncel Android APK:** GitHub Releases `v1.0.33` (Health Connect "Ana + Yedek saat" modeli, en fazla 2 saat kaynağı; 2026-12-08 yayımlandı) (`.github/workflows/build-android-apk.yml` ile derlenir; `server.url` = `https://vitalarc.alidincerozdemir.com`)
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 - **v151 Samsung uçtan uca doğrulama (Faz 0, 2026-12-08):** Sistemde henüz hiç Samsung kullanıcısı yok; Galaxy Watch Ultra (`SM-L705F`) kullanan yeni davetli APK `v1.0.31` kurup Ayarlar → Android Health Connect → "Health Connect'i Bağla" yaptıktan sonra yönetim panelinden gelen veriler kontrol edilmeli: hangi metrikler geliyor (HRV, cilt ısısı, VO₂, solunum, vücut kompozisyonu), hazırlık skoru makul mü, `CAPS_SAMSUNG` (`profile-device.js` + motor `DEVICE_CAPABILITY_PRESETS.samsung`) gerçek veriye göre düzeltilmeli. İlk girişte "Seni tanıyalım" anketinin açıldığı da doğrulanmalı.
