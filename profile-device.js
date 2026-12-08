@@ -19,11 +19,11 @@
     stress: true, vo2_max: true, endurance_score: false, fitness_age: true, floors: false,
     training_readiness: false, gps: false,
   };
-  // v151 — Samsung Health, Health Connect'e Energy Score ve stres yazmaz; HRV, cilt ısısı, VO₂ ve solunum
-  // aktarımı modele/sürüme göre değişir → kapalı başlar, veri gelince resolveEffectiveCapabilities açar.
+  // v169 — Galaxy Watch Ultra doğrulaması: Energy Score/stres/HRV/solunum/cilt ısısı/kat yazılmaz,
+  // SpO₂ ve VO₂ Max gelir (RHR yoksa uyku nabzı/min_hr yedeği üretilir); eksik kalanlar veri gelince otomatik açılır.
   const CAPS_SAMSUNG = {
     body_battery: false, hrv: false, skin_temp: false, spo2: true, respiration: false,
-    stress: false, vo2_max: false, endurance_score: false, fitness_age: false, floors: true,
+    stress: false, vo2_max: true, endurance_score: false, fitness_age: false, floors: false,
     training_readiness: false, gps: true,
   };
   // v161 — Google Health (Fitbit) Health Connect'e kesin olarak adım, nabız, dinlenik nabız, uyku evreleri,

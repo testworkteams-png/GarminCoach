@@ -49,11 +49,11 @@ const DEVICE_CAPABILITY_PRESETS: Record<string, Record<string, boolean>> = {
     stress: true, vo2_max: true, endurance_score: false, fitness_age: true, floors: true,
     training_readiness: true, gps: true,
   },
-  // v151 — Samsung Health, Health Connect'e Energy Score/stres yazmaz; HRV, cilt ısısı, VO₂ ve solunum
-  // aktarımı modele/sürüme göre değişir → kapalı başlar, veri gelince istemci otomatik açar.
+  // v66 — Galaxy Watch Ultra doğrulaması: Energy Score/stres/HRV/solunum/cilt ısısı/kat yazılmaz,
+  // SpO₂ ve VO₂ Max gelir (RHR yoksa uyku nabzı/min_hr yedeği üretilir); eksik kalanlar veri gelince otomatik açılır.
   samsung: {
     body_battery: false, hrv: false, skin_temp: false, spo2: true, respiration: false,
-    stress: false, vo2_max: false, endurance_score: false, fitness_age: false, floors: true,
+    stress: false, vo2_max: true, endurance_score: false, fitness_age: false, floors: false,
     training_readiness: false, gps: true,
   },
   // v60 — Fitbit / Pixel Watch verisi Google Health → Health Connect üzerinden gelir; kesin olanlar adım, nabız,
@@ -6590,8 +6590,11 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         const lightSec = clampOptNum(day.light_sleep_seconds, 0, 86400, true);
         const remSec = clampOptNum(day.rem_sleep_seconds, 0, 86400, true);
         const awakeSec = clampOptNum(day.awake_seconds, 0, 86400, true);
-        const rhr = clampOptNum(day.rhr, 25, 220, true);
+        const rawRhr = clampOptNum(day.rhr, 25, 220, true);
         const minHr = clampOptNum(day.min_hr, 25, 220, true);
+        const estRhr = rawRhr == null && minHr != null && minHr >= 35 && minHr <= 110 ? minHr : null;
+        const rhr = rawRhr ?? estRhr;
+        const rhrEstimated = rhr != null && (Boolean(day.rhr_estimated) || estRhr != null);
         const maxHr = clampOptNum(day.max_hr, 30, 240, true);
         const hrv = clampOptNum(day.hrv_nightly_avg, 3, 300, true);
         const spo2Avg = clampOptNum(day.spo2_avg, 50, 100, false);
@@ -6629,6 +6632,8 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
           source: "health_connect",
           source_app: sourceApp,
         };
+        if (rhrEstimated) nextEx.rhr_estimated = true;
+        else if (rawRhr != null && !day.rhr_estimated) delete nextEx.rhr_estimated;
         if (sleepSec != null && sleepSec >= 1800) {
           nextEx.sleep_insights = {
             ...(prevEx.sleep_insights || {}),
@@ -6716,7 +6721,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       if (actCandidates.length > 0) {
         const { data: exActs } = await supabase
           .from("activities")
-          .select("activity_id,post_workout_notified_at,ai_post_workout_analysis,session_comparison")
+          .select("activity_id,duration_seconds,post_workout_notified_at,ai_post_workout_analysis,session_comparison")
           .eq("user_id", userId)
           .in("activity_id", actCandidates.map((c) => c.actId));
         for (const ea of exActs || []) exActMap.set(Number(ea.activity_id), ea);
@@ -6773,6 +6778,20 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         const rehydMl = Math.max(200, Math.round((waterMl * 1.5) / 50) * 50);
         const cups = Math.max(1, Math.round((rehydMl / 250) * 2) / 2);
         const prevAct = exActMap.get(item.actId);
+        const durChanged = prevAct != null && Math.abs(Number(prevAct.duration_seconds || 0) - durSec) > 60;
+        const freshSessionComp = {
+          water_ml: waterMl,
+          rehyd_ml: rehydMl,
+          cups,
+          water_estimated_by_garmin: false,
+          verdict: `${actName} · Tahmini ter kaybı ${waterMl} ml (Telafi hedefi: ${rehydMl} ml)`,
+        };
+        const freshAiPost = {
+          summary: `${actName} (${Math.round(durSec / 60)} dk${avgHr ? `, ort. ${avgHr} atım/dk` : ""}).`,
+          highlight: distM > 0 ? `${(distM / 1000).toFixed(2)} km · ${calVal} kcal (Health Connect)` : `${calVal} kcal (Health Connect)`,
+          next_step: `Ter kaybı (${waterMl} ml) için %150 telafi hedefi: ${rehydMl} ml su iç.`,
+        };
+        const prevIsDefaultHc = String(prevAct?.ai_post_workout_analysis?.highlight || "").includes("(Health Connect)");
 
         const { error: actUpErr } = await supabase.from("activities").upsert(
           {
@@ -6795,18 +6814,10 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
             hr_zones: hrZones,
             muscle_heatmap: muscleHeatmap,
             time_series: { labels: tsLabels, hr: rawHrSeries, elevation_m: [], cadence: [], route: rawRoute },
-            session_comparison: prevAct?.session_comparison || {
-              water_ml: waterMl,
-              rehyd_ml: rehydMl,
-              cups,
-              water_estimated_by_garmin: false,
-              verdict: `${actName} · Tahmini ter kaybı ${waterMl} ml (Telafi hedefi: ${rehydMl} ml)`,
-            },
-            ai_post_workout_analysis: prevAct?.ai_post_workout_analysis || {
-              summary: `${actName} (${Math.round(durSec / 60)} dk${avgHr ? `, ort. ${avgHr} atım/dk` : ""}).`,
-              highlight: distM > 0 ? `${(distM / 1000).toFixed(2)} km · ${calVal} kcal (Health Connect)` : `${calVal} kcal (Health Connect)`,
-              next_step: `Ter kaybı (${waterMl} ml) için %150 telafi hedefi: ${rehydMl} ml su iç.`,
-            },
+            session_comparison: !durChanged && prevAct?.session_comparison ? prevAct.session_comparison : freshSessionComp,
+            ai_post_workout_analysis: (durChanged && prevIsDefaultHc) || !prevAct?.ai_post_workout_analysis
+              ? freshAiPost
+              : prevAct.ai_post_workout_analysis,
           },
           { onConflict: "user_id,activity_id" }
         );

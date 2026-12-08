@@ -2896,6 +2896,7 @@ jobs:
           import androidx.health.connect.client.records.DistanceRecord
           import androidx.health.connect.client.records.ElevationGainedRecord
           import androidx.health.connect.client.records.ExerciseRouteResult
+          import androidx.health.connect.client.records.ExerciseSegment
           import androidx.health.connect.client.records.ExerciseSessionRecord
           import androidx.health.connect.client.records.FloorsClimbedRecord
           import androidx.health.connect.client.records.HeartRateRecord
@@ -3397,6 +3398,7 @@ jobs:
                       return byOrigin[key] ?: emptyList()
                   }
                   val sleepRecsAll = mutableListOf<SleepSessionRecord>()
+                  val allHrTimed = mutableListOf<Triple<String, Long, Long>>()
                   var exRecsAll: List<ExerciseSessionRecord> = emptyList()
 
                   // 1. Daily totals via AggregateGroupByPeriod (steps, calories, floors)
@@ -3459,12 +3461,14 @@ jobs:
                   }
                   if (granted.contains(HealthPermission.getReadPermission(HeartRateRecord::class))) {
                       try {
-                          val resp = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, sysFilter))
+                          val hrFilter = TimeRangeFilter.between(startInstant.minusSeconds(18 * 3600L), endInstant)
+                          val resp = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, hrFilter))
                           for (rec in resp.records) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
                               val hrPkg = rec.metadata.dataOrigin.packageName
                               addWatch(hrPkg, rec.samples.size.toLong())
                               for (s in rec.samples) {
+                                  allHrTimed.add(Triple(hrPkg, s.time.epochSecond, s.beatsPerMinute))
                                   accFor(s.time)?.hrVals?.add(hrPkg to s.beatsPerMinute)
                               }
                           }
@@ -3649,6 +3653,28 @@ jobs:
                       acc.floors?.let { dObj.put("floors_ascended", it.roundToInt()) }
                       if (rhrPick.isNotEmpty()) {
                           dObj.put("rhr", rhrPick.average().roundToInt())
+                      } else {
+                          var estRhr: Long? = null
+                          val slStart = acc.sleepStart
+                          val slEnd = acc.sleepEnd
+                          if (slStart != null && slEnd != null) {
+                              val s0 = slStart.epochSecond
+                              val e0 = slEnd.epochSecond
+                              val sleepHrPairs = allHrTimed
+                                  .filter { it.second in s0..e0 && it.third in 35L..110L }
+                                  .map { it.first to it.third }
+                              val sleepHrs = pickSrc(sleepHrPairs).sorted()
+                              if (sleepHrs.size >= 3) {
+                                  estRhr = sleepHrs[(sleepHrs.size * 0.10).toInt().coerceIn(0, sleepHrs.lastIndex)]
+                              }
+                          }
+                          if (estRhr == null) {
+                              estRhr = hrPick.filter { it in 35L..110L }.minOrNull()
+                          }
+                          if (estRhr != null) {
+                              dObj.put("rhr", estRhr)
+                              dObj.put("rhr_estimated", true)
+                          }
                       }
                       if (hrPick.isNotEmpty()) {
                           hrPick.minOrNull()?.let { dObj.put("min_hr", it) }
@@ -3707,9 +3733,67 @@ jobs:
                               if (dupIdx < 0) exKept.add(ex)
                               else if (exScore(ex) > exScore(exKept[dupIdx])) exKept[dupIdx] = ex
                           }
+                          fun mergedRangeSec(ranges: List<Pair<Long, Long>>): Long {
+                              if (ranges.isEmpty()) return 0L
+                              val sorted = ranges.sortedBy { it.first }
+                              var total = 0L
+                              var curS = sorted[0].first
+                              var curE = sorted[0].second
+                              for (i in 1 until sorted.size) {
+                                  val (ns, ne) = sorted[i]
+                                  if (ns <= curE) {
+                                      if (ne > curE) curE = ne
+                                  } else {
+                                      total += (curE - curS).coerceAtLeast(0L)
+                                      curS = ns
+                                      curE = ne
+                                  }
+                              }
+                              total += (curE - curS).coerceAtLeast(0L)
+                              return total
+                          }
+                          val pauseTypes = setOf(
+                              ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE,
+                              ExerciseSegment.EXERCISE_SEGMENT_TYPE_REST
+                          )
                           for (ex in exKept.sortedByDescending { it.startTime }.take(35)) {
                               val sessFilter = TimeRangeFilter.between(ex.startTime, ex.endTime)
-                              val durSec = (ex.endTime.epochSecond - ex.startTime.epochSecond).coerceAtLeast(1L)
+                              val s0 = ex.startTime.epochSecond
+                              val e0 = ex.endTime.epochSecond
+                              val elapsedSec = (e0 - s0).coerceAtLeast(1L)
+                              val pausedSec = mergedRangeSec(
+                                  ex.segments
+                                      .filter { it.segmentType in pauseTypes }
+                                      .map { maxOf(it.startTime.epochSecond, s0) to minOf(it.endTime.epochSecond, e0) }
+                                      .filter { it.second > it.first }
+                              )
+                              val activeSegSec = mergedRangeSec(
+                                  ex.segments
+                                      .filter { it.segmentType !in pauseTypes }
+                                      .map { maxOf(it.startTime.epochSecond, s0) to minOf(it.endTime.epochSecond, e0) }
+                                      .filter { it.second > it.first }
+                              )
+                              val segDurSec: Long? = when {
+                                  pausedSec > 0L -> (elapsedSec - pausedSec).coerceAtLeast(1L)
+                                  activeSegSec in 1L until elapsedSec -> activeSegSec
+                                  else -> null
+                              }
+                              val aggDurSec: Long? = if (ex.endTime.isAfter(ex.startTime)) {
+                                  try {
+                                      client.aggregate(
+                                          AggregateRequest(
+                                              metrics = setOf(ExerciseSessionRecord.EXERCISE_DURATION_TOTAL),
+                                              timeRangeFilter = sessFilter,
+                                              dataOriginFilter = setOf(ex.metadata.dataOrigin)
+                                          )
+                                      )[ExerciseSessionRecord.EXERCISE_DURATION_TOTAL]?.seconds
+                                  } catch (_: Throwable) { null }
+                              } else null
+                              val durSec = when {
+                                  aggDurSec != null && aggDurSec in 1L..elapsedSec -> aggDurSec
+                                  segDurSec != null && segDurSec in 1L..elapsedSec -> segDurSec
+                                  else -> elapsedSec
+                              }
 
                               var distM = 0.0
                               var kcal = 0
@@ -3800,21 +3884,24 @@ jobs:
                   val bodyJson = JSONArray()
                   if (granted.contains(HealthPermission.getReadPermission(WeightRecord::class))) {
                       try {
-                          val wRecs = client.readRecords(ReadRecordsRequest(WeightRecord::class, sysFilter)).records
+                          val bodyFilter = if (daysBack >= 7) {
+                              TimeRangeFilter.between(Instant.now().minusSeconds(180L * 86400L), endInstant)
+                          } else sysFilter
+                          val wRecs = client.readRecords(ReadRecordsRequest(WeightRecord::class, bodyFilter)).records
                           val fatRecs = if (granted.contains(HealthPermission.getReadPermission(BodyFatRecord::class))) {
-                              try { client.readRecords(ReadRecordsRequest(BodyFatRecord::class, sysFilter)).records } catch (_: Throwable) { emptyList() }
+                              try { client.readRecords(ReadRecordsRequest(BodyFatRecord::class, bodyFilter)).records } catch (_: Throwable) { emptyList() }
                           } else emptyList()
                           val leanRecs = if (granted.contains(HealthPermission.getReadPermission(LeanBodyMassRecord::class))) {
-                              try { client.readRecords(ReadRecordsRequest(LeanBodyMassRecord::class, sysFilter)).records } catch (_: Throwable) { emptyList() }
+                              try { client.readRecords(ReadRecordsRequest(LeanBodyMassRecord::class, bodyFilter)).records } catch (_: Throwable) { emptyList() }
                           } else emptyList()
                           val boneRecs = if (granted.contains(HealthPermission.getReadPermission(BoneMassRecord::class))) {
-                              try { client.readRecords(ReadRecordsRequest(BoneMassRecord::class, sysFilter)).records } catch (_: Throwable) { emptyList() }
+                              try { client.readRecords(ReadRecordsRequest(BoneMassRecord::class, bodyFilter)).records } catch (_: Throwable) { emptyList() }
                           } else emptyList()
                           val waterRecs = if (granted.contains(HealthPermission.getReadPermission(BodyWaterMassRecord::class))) {
-                              try { client.readRecords(ReadRecordsRequest(BodyWaterMassRecord::class, sysFilter)).records } catch (_: Throwable) { emptyList() }
+                              try { client.readRecords(ReadRecordsRequest(BodyWaterMassRecord::class, bodyFilter)).records } catch (_: Throwable) { emptyList() }
                           } else emptyList()
                           val bmrRecs = if (granted.contains(HealthPermission.getReadPermission(BasalMetabolicRateRecord::class))) {
-                              try { client.readRecords(ReadRecordsRequest(BasalMetabolicRateRecord::class, sysFilter)).records } catch (_: Throwable) { emptyList() }
+                              try { client.readRecords(ReadRecordsRequest(BasalMetabolicRateRecord::class, bodyFilter)).records } catch (_: Throwable) { emptyList() }
                           } else emptyList()
 
                           val tolMs = 10 * 60 * 1000L
