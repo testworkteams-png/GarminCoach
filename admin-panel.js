@@ -702,14 +702,33 @@
     if (u.connection_status === "CONNECTED" && hoursSince(lastDataAt(u)) > 24) tags.push(`<span class="adm-tag is-warn">24 saattir veri yok</span>`);
     if (Number(dh.no_sleep_nights) >= 3) tags.push(`<span class="adm-tag is-warn">3 gecedir uyku yok</span>`);
     else if (Number(dh.no_sleep_nights) >= 1) tags.push(`<span class="adm-tag">Dün gece uyku yok</span>`);
-    if (Array.isArray(dh.critical_flags_today) && dh.critical_flags_today.length) {
-      tags.push(`<span class="adm-tag is-crit" title="${esc(dh.critical_flags_today.join(" · "))}">${dh.critical_flags_today.length} kritik işaret</span>`);
-    } else if (Number(dh.red_flags_today) > 0) {
-      const msgs = Array.isArray(dh.flag_messages_today) ? dh.flag_messages_today : [];
-      tags.push(`<span class="adm-tag is-warn" title="${esc(msgs.join(" · ") || "Bugünkü gece verisinde eşik aşımı")}">${Number(dh.red_flags_today)} uyarı işareti</span>`);
+    // v145 — Sağlık işaretleri: dokununca/tıklayınca bugünkü mesajlar satırın altında açılır (dokunmatikte title çalışmaz)
+    const msgs = Array.isArray(dh.flag_messages_today) && dh.flag_messages_today.length
+      ? dh.flag_messages_today
+      : Array.isArray(dh.critical_flags_today) ? dh.critical_flags_today : [];
+    const critN = Array.isArray(dh.critical_flags_today) ? dh.critical_flags_today.length : 0;
+    const flagN = Number(dh.red_flags_today) || critN;
+    let detail = "";
+    if (flagN > 0) {
+      const open = Boolean(_state.openFlags?.[u.user_id]);
+      const label = critN ? `${critN} kritik işaret` : `${flagN} uyarı işareti`;
+      tags.push(`<button type="button" class="adm-tag adm-tag-btn ${critN ? "is-crit" : "is-warn"}" aria-expanded="${open}" onclick="window.GarminAdmin.toggleFlags('${esc(u.user_id)}')">${esc(label)} <span aria-hidden="true">${open ? "▴" : "▾"}</span></button>`);
+      if (open) {
+        const crit = new Set(Array.isArray(dh.critical_flags_today) ? dh.critical_flags_today : []);
+        const items = msgs.length
+          ? msgs.map((m) => `<li class="${crit.has(m) ? "is-crit" : ""}">${esc(m)}</li>`).join("")
+          : `<li>Ayrıntı için sayfayı yenileyin.</li>`;
+        detail = `<div class="adm-flag-detail"><strong>Bugünkü gece verisi · eşik aşımları</strong><ul>${items}</ul></div>`;
+      }
     }
     if (getResets().some((r) => r.user_id === u.user_id && r.status === "pending")) tags.push(`<span class="adm-tag is-warn">Şifre talebi</span>`);
-    return tags.length ? `<div class="adm-health">${tags.join("")}</div>` : "";
+    return tags.length ? `<div class="adm-health">${tags.join("")}</div>${detail}` : "";
+  }
+
+  function toggleFlags(uid) {
+    _state.openFlags = { ...(_state.openFlags || {}), [uid]: !_state.openFlags?.[uid] };
+    const el = document.getElementById("adm-urows");
+    if (el) el.innerHTML = userRowsHtml();
   }
 
   // v141 — Şifre sıfırlama talepleri
@@ -1418,6 +1437,7 @@
     copyResetCode,
     cancelReset,
     requestLocation,
+    toggleFlags,
     saveUserProfile,
     saveUserGarmin,
     saveAppReleaseConfig,

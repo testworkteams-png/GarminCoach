@@ -18308,3 +18308,35 @@ html[data-theme="weather_sunny"] .va-close-btn {
 @media (prefers-reduced-motion: reduce) {
   .plan-badge.has-zodiac.is-birthday { animation: none; }
 }
+
+/* v145 — Yönetim: tıklanabilir sağlık işareti rozeti ve detay listesi */
+.adm-tag-btn {
+  cursor: pointer;
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.adm-tag-btn:hover,
+.adm-tag-btn:focus-visible {
+  filter: brightness(1.15);
+  outline: none;
+}
+.adm-flag-detail {
+  grid-column: 1 / -1;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(212, 148, 58, 0.3);
+  background: rgba(212, 148, 58, 0.06);
+  font-size: 13px;
+}
+.adm-flag-detail strong {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted, #9a978c);
+  margin-bottom: 6px;
+}
+.adm-flag-detail ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.adm-flag-detail li.is-crit { color: #e0735a; }
