@@ -9072,7 +9072,28 @@ window.toggleAuthPassword = function (inputId, btn) {
   }
 };
 
+// v160 — Soğuk açılışta yeni sürüm bulunduysa açılış ekranı yeni sürüm devreye girip sayfa yenilenene
+// kadar açık kalır; kullanıcı eski sürümü bir an görüp ikinci kez açılış ekranı izlemez.
+// Yenileme, oturum doğrulaması bitene kadar (hideBootSplash çağrılana dek) bekletilir; böylece jeton
+// yenileme yarıda kesilip oturum kaybolmaz.
+let _swBootHold = null;
+let _bootHideRequested = false;
+function isBootSplashVisible() {
+  const splash = document.getElementById("app-boot-splash");
+  return Boolean(splash && !splash.classList.contains("hidden") && !splash.classList.contains("fade-out"));
+}
+
 function hideBootSplash() {
+  _bootHideRequested = true;
+  if (window.__vaApplySwReload?.()) return; // yeni sürüm hazır: açılış ekranı açıkken yenile
+  if (_swBootHold) {
+    _swBootHold.then(hideBootSplashNow);
+    return;
+  }
+  hideBootSplashNow();
+}
+
+function hideBootSplashNow() {
   const splash = document.getElementById("app-boot-splash");
   if (!splash || splash.classList.contains("hidden")) return;
   splash.classList.add("fade-out");
@@ -10110,8 +10131,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const hadController = Boolean(navigator.serviceWorker.controller);
     let swReloading = false;
     let swReloadPending = false;
-    // v150 — Yeni sürüm gelince kullanıcı bir modal/sayfa formu kullanıyorsa yeniden yükleme ertelenir
-    // (yazılan veri kaybolmasın); modal kapanınca, alan odaktan çıkınca veya uygulama arka plana geçince uygulanır.
+    // v150 — Yeni sürüm gelince kullanıcı bir modal/sayfa formu kullanıyorsa yeniden yükleme ertelenir.
     const isUserBusy = () => {
       const ae = document.activeElement;
       if (ae && (ae.isContentEditable || (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !/^(button|submit|reset|checkbox|radio|range|file)$/i.test(ae.type || "")))) {
@@ -10124,20 +10144,51 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       return false;
     };
+    // v160 — Görünür yeniden yükleme yok: açılış ekranı açıkken hemen, aksi halde yalnızca uygulama
+    // arka plandayken (sekme gizli) uygulanır. Kullanıcı ekrandayken sayfa kendiliğinden yenilenmez.
     const applySwReload = () => {
-      if (!swReloadPending || swReloading) return;
-      // Arka planda form içeriği korunmalı: gizliyken de meşgulse bekle
-      if (isUserBusy()) return;
+      if (!swReloadPending || swReloading) return false;
+      if (isBootSplashVisible()) {
+        if (!_bootHideRequested) return false; // oturum doğrulaması sürüyor; hideBootSplash tekrar çağırır
+      } else if (!document.hidden || isUserBusy()) {
+        return false;
+      }
       swReloading = true;
       window.location.reload();
+      return true;
     };
+    window.__vaApplySwReload = applySwReload;
+
+    // Soğuk açılış kapısı: güncelleme denetimi en çok 1,5 sn beklenir; yeni sürüm bulunursa açılış
+    // ekranı onun devreye girmesini (controllerchange → yenile) en çok 6 sn bekler.
+    let releaseBootHold = () => {};
+    if (hadController) {
+      _swBootHold = new Promise((resolve) => {
+        let done = false;
+        let timer = null;
+        releaseBootHold = () => {
+          if (done) return;
+          done = true;
+          if (timer) clearTimeout(timer);
+          _swBootHold = null;
+          resolve();
+        };
+        timer = setTimeout(releaseBootHold, 1500);
+        window.__vaHoldBootForUpdate = () => {
+          if (done) return;
+          if (timer) clearTimeout(timer);
+          const sub = document.getElementById("boot-splash-text");
+          if (sub) sub.textContent = "Yeni sürüm yükleniyor";
+          timer = setTimeout(releaseBootHold, 6000);
+        };
+      });
+    }
+
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!hadController || swReloading) return;
       swReloadPending = true;
       applySwReload();
     });
-    document.addEventListener("focusout", () => setTimeout(applySwReload, 400));
-    document.addEventListener("click", () => setTimeout(applySwReload, 400), true);
     document.addEventListener("visibilitychange", applySwReload);
     setInterval(applySwReload, 15000);
     navigator.serviceWorker
@@ -10145,9 +10196,15 @@ document.addEventListener("DOMContentLoaded", () => {
       .then((reg) => {
         window.__GC_SW_REG = reg;
         _lastSwUpdateCheckAt = Date.now();
-        reg.update().catch(() => {});
+        return reg.update().then(
+          () => {
+            if (hadController && (reg.installing || reg.waiting)) window.__vaHoldBootForUpdate?.();
+            else releaseBootHold();
+          },
+          () => releaseBootHold()
+        );
       })
-      .catch(() => {});
+      .catch(() => releaseBootHold());
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) {
         triggerThrottledSwUpdate();

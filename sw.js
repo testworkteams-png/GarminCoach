@@ -1,4 +1,4 @@
-const CACHE_NAME = "vitalarc-shell-v159";
+const CACHE_NAME = "vitalarc-shell-v160";
 const CDN_CACHE_NAME = "garmincoach-cdn-v1";
 const SHARE_CACHE_NAME = "garmincoach-share-temp-v1";
 const SHARE_IMAGE_KEY = "./__shared-scale-image";
@@ -62,19 +62,27 @@ async function purgeExpiredShareEntries() {
   } catch (_) {}
 }
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      Promise.all(
-        SHELL_ASSETS.map(async (asset) => {
-          try {
-            const res = await fetch(new Request(asset, { cache: "no-cache" }));
-            if (res.ok) await cache.put(asset, res.clone());
-          } catch (_) {}
-        })
-      )
-    ).then(() => self.skipWaiting())
+// v160 — Yeni sürüm hemen devreye girer: kurulumda 25 dosyayı indirmeyi beklemeden skipWaiting.
+// Kabuk dosyaları etkinleşmeden sonra arka planda önbelleğe alınır (waitUntil yok: fetch olayları
+// "activating" durumunda bekletildiği için yeniden yüklenen sayfayı yavaşlatmasın). Sayfanın kendisi
+// de ağdan gelen her kabuk dosyasını fetch işleyicisinde zaten önbelleğe yazar.
+function precacheShell() {
+  return caches.open(CACHE_NAME).then((cache) =>
+    Promise.all(
+      SHELL_ASSETS.map(async (asset) => {
+        try {
+          if (await cache.match(asset)) return;
+          const res = await fetch(new Request(asset, { cache: "no-cache" }));
+          if (res.ok) await cache.put(asset, res.clone());
+        } catch (_) {}
+      })
+    )
   );
+}
+
+self.addEventListener("install", (event) => {
+  self.skipWaiting();
+  event.waitUntil(caches.open(CACHE_NAME));
 });
 
 self.addEventListener("activate", (event) => {
@@ -85,6 +93,9 @@ self.addEventListener("activate", (event) => {
       .then((keys) => Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k))))
       .then(() => purgeExpiredShareEntries())
       .then(() => self.clients.claim())
+      .then(() => {
+        precacheShell().catch(() => {});
+      })
   );
 });
 
