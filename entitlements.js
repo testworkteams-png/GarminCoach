@@ -296,6 +296,38 @@
     }
   }
 
+  // v144 — Profil menüsü, yan panel ve Ayarlar plan rozetleri: şerit rozetiyle aynı burç madalyonu (Pro altın, Plus gümüş).
+  function renderPlanBadge(el, badgeCls, badgeTxt, baseTitle) {
+    if (!el) return;
+    const z = zodiacBadgeState();
+    if (z) {
+      const tierWord = _effectiveTier === "pro" ? "PRO" : "PLUS";
+      const bday = window.GarminProfile?.isBirthdayToday?.(window.__VA_SETTINGS) ? " is-birthday" : "";
+      el.className = `plan-badge ${badgeCls} has-zodiac is-${z.metal}${bday}`;
+      el.innerHTML = `${window.GarminProfile.zodiacSvg(z.sign, "ribbon-zodiac-glyph plan-zodiac-glyph", z.metal)}<span>${tierWord}</span>`;
+      el.dataset.zodiacOpen = "1";
+      el.setAttribute("role", "button");
+      el.setAttribute("tabindex", "0");
+      el.title = `${z.sign.name} · ${z.sign.range} — burç kartını aç`;
+    } else {
+      el.className = `plan-badge ${badgeCls}`;
+      el.textContent = badgeTxt;
+      delete el.dataset.zodiacOpen;
+      el.removeAttribute("role");
+      el.removeAttribute("tabindex");
+      if (baseTitle) el.title = baseTitle;
+      else el.removeAttribute("title");
+    }
+  }
+
+  function renderSecondaryBadges() {
+    const badgeCls = TIERS[_effectiveTier].badgeClass;
+    const badgeTxt = tierSymbolLabel(_effectiveTier);
+    renderPlanBadge(document.getElementById("profile-plan-badge"), badgeCls, badgeTxt, "");
+    renderPlanBadge(document.getElementById("side-plan-badge"), badgeCls, badgeTxt, `Aktif Plan: ${TIERS[_effectiveTier].label}`);
+    renderPlanBadge(document.getElementById("settings-plan-badge"), badgeCls, badgeTxt, "");
+  }
+
   function onRibbonBadgeClick() {
     const z = zodiacBadgeState();
     if (z && window.VitalArcZodiac?.openCard) {
@@ -323,6 +355,7 @@
         `Aktif Plan: ${TIERS[_effectiveTier].label} · Plan detaylarını aç`
       );
     }
+    renderSecondaryBadges();
   }
 
   function applyUiLocks() {
@@ -338,24 +371,8 @@
     if (ribbonBadge) {
       renderRibbonBadge(ribbonBadge, badgeCls, badgeTxt, badgeTitle);
     }
-    const profileBadge = document.getElementById("profile-plan-badge");
-    if (profileBadge) {
-      profileBadge.className = `plan-badge ${badgeCls}`;
-      profileBadge.textContent = badgeTxt;
-    }
-
-    // Side & Settings badges
-    const sideBadge = document.getElementById("side-plan-badge");
-    if (sideBadge) {
-      sideBadge.className = `plan-badge ${badgeCls}`;
-      sideBadge.textContent = badgeTxt;
-      sideBadge.title = `Aktif Plan: ${TIERS[_effectiveTier].label}`;
-    }
-    const settingsBadge = document.getElementById("settings-plan-badge");
-    if (settingsBadge) {
-      settingsBadge.className = `plan-badge ${badgeCls}`;
-      settingsBadge.textContent = badgeTxt;
-    }
+    // Profil menüsü, yan panel & Ayarlar rozetleri (burç madalyonlu)
+    renderSecondaryBadges();
 
     // Plus modülleri
     applyGate("#immunity-radar-card", "immunity_radar");

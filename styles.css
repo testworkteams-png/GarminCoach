@@ -18268,3 +18268,43 @@ html[data-theme="weather_sunny"] .va-close-btn {
 .adm-loc-btn:hover,
 .adm-loc-btn:focus-visible { border-color: #d4943a; color: #d4943a; }
 .adm-loc-btn:disabled { opacity: 0.5; cursor: default; }
+
+/* v144 — Profil menüsü / yan panel / Ayarlar plan rozetinde burç madalyonu */
+.plan-badge.has-zodiac {
+  gap: 4px;
+  padding: 2px 8px 2px 5px;
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+.plan-badge.has-zodiac:hover,
+.plan-badge.has-zodiac:focus-visible {
+  border-color: rgba(246, 205, 120, 0.85);
+  outline: none;
+}
+.plan-badge.has-zodiac:active {
+  transform: scale(0.96);
+}
+.plan-badge.has-zodiac.is-silver {
+  background: rgba(214, 228, 245, 0.1);
+  border-color: rgba(214, 228, 245, 0.42);
+  color: #dfe7f1;
+}
+.plan-zodiac-glyph {
+  width: 1.6em;
+  height: 1.6em;
+  margin: -0.25em 0;
+}
+.profile-head-name-row .plan-badge.has-zodiac {
+  font-size: 11px;
+  padding: 3px 9px 3px 6px;
+}
+.profile-head-name-row .plan-zodiac-glyph {
+  width: 18px;
+  height: 18px;
+}
+.plan-badge.has-zodiac.is-birthday {
+  animation: vaBirthdayBadgeGlow 2.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-badge.has-zodiac.is-birthday { animation: none; }
+}

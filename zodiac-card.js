@@ -176,6 +176,14 @@
       openReport();
       return;
     }
+    const badgeEl = ev.target.closest?.("[data-zodiac-open]");
+    if (badgeEl) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      window.closeProfileMenu?.();
+      openCard();
+      return;
+    }
     const actionEl = ev.target.closest?.("[data-zodiac-action]");
     if (actionEl) {
       const act = actionEl.getAttribute("data-zodiac-action");
@@ -193,6 +201,12 @@
   });
 
   document.addEventListener("keydown", (ev) => {
+    if ((ev.key === "Enter" || ev.key === " ") && ev.target?.matches?.("[data-zodiac-open]")) {
+      ev.preventDefault();
+      window.closeProfileMenu?.();
+      openCard();
+      return;
+    }
     if (ev.key === "Escape") closeAll();
   });
 
