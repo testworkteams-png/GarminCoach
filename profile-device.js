@@ -202,9 +202,100 @@
     return { id: cap[0], name: cap[1], range: cap[4], path: cap[5] };
   }
 
-  function zodiacSvg(sign, cls) {
+  // ── Metal paletleri: Pro = altın, Plus = gümüş (Temel planda burç gösterilmez) ──
+  const ZODIAC_METALS = {
+    gold: { hi: "#fff3cc", light: "#f3cf82", mid: "#d49a3f", dark: "#8a5618", deep: "#2e1c07", shade: "rgba(38,20,4,0.62)", sheen: "rgba(255,248,224,0.62)" },
+    silver: { hi: "#ffffff", light: "#e9edf2", mid: "#b7c0cb", dark: "#6c7683", deep: "#1d2228", shade: "rgba(8,12,18,0.62)", sheen: "rgba(255,255,255,0.7)" },
+  };
+
+  function metalForTier(tier) {
+    if (tier === "pro") return "gold";
+    if (tier === "plus") return "silver";
+    return null;
+  }
+
+  function ensureMetalDefs() {
+    if (typeof document === "undefined" || document.getElementById("va-metal-defs")) return;
+    const stops = (m) => {
+      const c = ZODIAC_METALS[m];
+      return {
+        line: `<stop offset="0" stop-color="${c.hi}"/><stop offset="0.38" stop-color="${c.light}"/><stop offset="0.7" stop-color="${c.mid}"/><stop offset="1" stop-color="${c.dark}"/>`,
+        rim: `<stop offset="0" stop-color="${c.hi}"/><stop offset="0.25" stop-color="${c.mid}"/><stop offset="0.5" stop-color="${c.dark}"/><stop offset="0.75" stop-color="${c.light}"/><stop offset="1" stop-color="${c.dark}"/>`,
+        face: `<stop offset="0" stop-color="${c.mid}"/><stop offset="0.62" stop-color="${c.dark}"/><stop offset="1" stop-color="${c.deep}"/>`,
+      };
+    };
+    let defs = "";
+    Object.keys(ZODIAC_METALS).forEach((m) => {
+      const st = stops(m);
+      defs +=
+        `<linearGradient id="va-${m}-line" gradientUnits="userSpaceOnUse" x1="0" y1="3" x2="0" y2="21">${st.line}</linearGradient>` +
+        `<linearGradient id="va-${m}-line-lg" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="60">${st.line}</linearGradient>` +
+        `<linearGradient id="va-${m}-rim" x1="0" y1="0" x2="1" y2="1">${st.rim}</linearGradient>` +
+        `<radialGradient id="va-${m}-face" cx="0.38" cy="0.32" r="0.78">${st.face}</radialGradient>`;
+    });
+    const holder = document.createElement("div");
+    holder.innerHTML = `<svg id="va-metal-defs" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false"><defs>${defs}<filter id="va-emboss" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0.6" dy="0.9" stdDeviation="0.5" flood-color="#000" flood-opacity="0.55"/></filter></defs></svg>`;
+    document.body.appendChild(holder.firstChild);
+  }
+
+  // Rozet ikonu: gölge + metal gövde + parlama (dökme metal hissi)
+  function zodiacSvg(sign, cls, metal) {
     if (!sign) return "";
-    return `<svg class="${cls || "zodiac-glyph"}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${sign.path}"/></svg>`;
+    const m = ZODIAC_METALS[metal] ? metal : null;
+    if (!m) {
+      return `<svg class="${cls || "zodiac-glyph"}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${sign.path}"/></svg>`;
+    }
+    ensureMetalDefs();
+    const c = ZODIAC_METALS[m];
+    return `<svg class="${cls || "zodiac-glyph"} is-${m}" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${sign.path}" stroke="${c.shade}" stroke-width="2.5" transform="translate(0.45 0.65)"/><path d="${sign.path}" stroke="url(#va-${m}-line)" stroke-width="2"/><path d="${sign.path}" stroke="${c.sheen}" stroke-width="0.6" transform="translate(-0.3 -0.35)"/></svg>`;
+  }
+
+  // Kart için ayrıntılı mitolojik figürler (64 birimlik ızgara)
+  const ZODIAC_DETAILED = {
+    capricorn:
+      "M22 14C20 8 23 3 30 3M25 15c0-5 3-8.5 8-9.5M22 14c-4 1-8 4-11 8-1 1.5 0 3 1.6 2.6l5-1.2 3 4M22 14c3 1.5 5 4.5 5 8M14 24.5l-1 5 3-2M26.5 17l5 1-4.5 2.2M19.5 19h.01M20.5 27c-1 4 0 7 3 9M27 22c4 2 8 6 10 11M23.5 36l-4 6-5 1M27 37l-1 7-4 3M23.5 36c4 4 10 5 15 4 8-1.6 14 2 15 8 1 5-3 9-8 8M37 33c6 1 12 3 16 8M45 56l-7 3 2-5-6-2 7-2M40 42c1 2 3 2 4 0M46 45c1 2 3 2 4 0M43 50c1 2 3 2 4 0",
+    sagittarius:
+      "M16 36c0-5 5-8 12-8h12c5 0 8 3 8 8 0 3-2 5-5 5H21c-3 0-5-2-5-5ZM42 41l2 8-2 6M38 41l-1 8 2 6M22 41l-3 8 2 6M26 41l1 8-2 6M16 34c-4 0-7 3-8 9M42 29l-1-11M44.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM41.5 20l12-2M41.5 20l-4.5 1.5 2-4M55 5c5 6 5 18 0 25M55 5 39 17.5 55 30M39 17.5h21M57 15l3 2.5-3 2.5",
+    aquarius:
+      "M26.5 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM14 52l4-25c.6-4 2.4-7 4-7s3.6 3 4.2 7L30 52ZM25 25l7-8M30 10l8-4 6 6c2 3 1 7-2 9l-4 2c-3 1-6-1-7-4ZM44 12l3 2M46.5 16c2 6 3 12 2 20M50 16c3 7 4 14 3 21M28 56c2-2 4-2 6 0s4 2 6 0 4-2 6 0 4 2 6 0M32 61c2-2 4-2 6 0s4 2 6 0 4-2 6 0",
+    virgo:
+      "M34 11a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM26 10c-1 6-3 9-5 11M27 16c-3 3-4 8-4 12l-5 30h24l-5-30c0-4-1-9-4-12M24 28h12M28 33l-2 25M32 33l2 25M33 19l8 6M43 31l9-24M50 12c-2 0-3-2-3-4 2 0 3 2 3 4Zm0 0c1.5-1 3-.5 3.5 1.5-1.5 1-3 .5-3.5-1.5ZM48 17c-2 0-3-2-3-4 2 0 3 2 3 4Zm0 0c1.5-1 3-.5 3.5 1.5-1.5 1-3 .5-3.5-1.5ZM46 22c-2 0-3-2-3-4 2 0 3 2 3 4Zm0 0c1.5-1 3-.5 3.5 1.5-1.5 1-3 .5-3.5-1.5Z",
+    gemini:
+      "M28.5 11a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM44.5 11a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM17 50V28c0-5 3-9 7-9s7 4 7 9v22M33 50V28c0-5 3-9 7-9s7 4 7 9v22M21 50v10M27 50v10M37 50v10M43 50v10M17 29l-5 10M47 29l5 10M29 31h6",
+  };
+
+  // Kart madalyonu: kenar halkası, kabartma zemin, metal figür ve çevre yazısı
+  function zodiacMedallionSvg(sign, metal, opts) {
+    if (!sign) return "";
+    const m = ZODIAC_METALS[metal] ? metal : "gold";
+    ensureMetalDefs();
+    const c = ZODIAC_METALS[m];
+    const uid = `vam-${Math.random().toString(36).slice(2, 8)}`;
+    const detailed = ZODIAC_DETAILED[sign.id];
+    const figPath = detailed || sign.path;
+    // 64'lük ızgarayı 56 birime, 24'lük ızgarayı 50 birime oturt
+    const scale = detailed ? 60 / 64 : 54 / 24;
+    const off = detailed ? 20 : 23;
+    const sw = detailed ? 2.1 : 1.35;
+    const label = String((opts && opts.label) || sign.name).toLocaleUpperCase("tr-TR");
+    const dots = Array.from({ length: 48 }, (_, i) => {
+      const a = (i / 48) * Math.PI * 2;
+      return `<circle cx="${(50 + Math.cos(a) * 40.5).toFixed(2)}" cy="${(50 + Math.sin(a) * 40.5).toFixed(2)}" r="0.55"/>`;
+    }).join("");
+    return `<svg class="zodiac-medallion is-${m}" viewBox="0 0 100 100" role="img" aria-label="${sign.name} madalyonu">
+      <defs><path id="${uid}-arc" d="M 50 50 m -37 0 a 37 37 0 1 1 74 0"/></defs>
+      <circle cx="50" cy="50" r="48.5" fill="url(#va-${m}-rim)"/>
+      <circle cx="50" cy="50" r="48.5" fill="none" stroke="${c.deep}" stroke-opacity="0.6" stroke-width="0.8"/>
+      <circle cx="50" cy="50" r="44" fill="url(#va-${m}-face)" stroke="${c.hi}" stroke-opacity="0.35" stroke-width="0.6"/>
+      <g fill="${c.light}" fill-opacity="0.55">${dots}</g>
+      <circle cx="50" cy="50" r="31.5" fill="none" stroke="${c.light}" stroke-opacity="0.28" stroke-width="0.5"/>
+      <text font-family="'Barlow Condensed', sans-serif" font-size="6.2" font-weight="700" letter-spacing="1.6" fill="${c.hi}" fill-opacity="0.82"><textPath href="#${uid}-arc" startOffset="50%" text-anchor="middle">${label}</textPath></text>
+      <g transform="translate(${off} ${off}) scale(${scale})" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#va-emboss)">
+        <path d="${figPath}" stroke="url(#va-${m}-line${detailed ? "-lg" : ""})" stroke-width="${sw}"/>
+        <path d="${figPath}" stroke="${c.sheen}" stroke-width="${(sw * 0.3).toFixed(2)}" transform="translate(-0.3 -0.35)"/>
+      </g>
+      <path d="M18 26a38 38 0 0 1 30-17" fill="none" stroke="#fff" stroke-opacity="0.32" stroke-width="1.2" stroke-linecap="round"/>
+    </svg>`;
   }
 
   function getZodiacBadge(settings) {
@@ -250,6 +341,46 @@
     });
   }
 
+  // ── Doğum günü & yaş yardımcıları (İstanbul takvimi; 29 Şubat → artık olmayan yıllarda 28 Şubat) ──
+  function istanbulTodayParts() {
+    try {
+      const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+      const get = (t) => Number(parts.find((p) => p.type === t)?.value);
+      return { y: get("year"), m: get("month"), d: get("day") };
+    } catch (_) {
+      const n = new Date();
+      return { y: n.getFullYear(), m: n.getMonth() + 1, d: n.getDate() };
+    }
+  }
+
+  function birthdayInYear(bd, year) {
+    const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    const d = bd.m === 2 && bd.d === 29 && !leap ? 28 : bd.d;
+    return { y: year, m: bd.m, d };
+  }
+
+  function isBirthdayToday(settings) {
+    const bd = parseBirthDate(settings && settings.birth_date);
+    if (!bd) return false;
+    const t = istanbulTodayParts();
+    const b = birthdayInYear(bd, t.y);
+    return b.m === t.m && b.d === t.d;
+  }
+
+  function getAgeInfo(settings) {
+    const bd = parseBirthDate(settings && settings.birth_date);
+    if (!bd) return null;
+    const t = istanbulTodayParts();
+    const thisYear = birthdayInYear(bd, t.y);
+    const passed = t.m > thisYear.m || (t.m === thisYear.m && t.d >= thisYear.d);
+    const age = t.y - bd.y - (passed ? 0 : 1);
+    const next = passed ? birthdayInYear(bd, t.y + 1) : thisYear;
+    const toUtc = (p) => Date.UTC(p.y, p.m - 1, p.d);
+    const isBirthday = thisYear.m === t.m && thisYear.d === t.d;
+    const daysToNext = isBirthday ? 0 : Math.round((toUtc(next) - toUtc(t)) / 86400000);
+    return { age, daysToNext, isBirthday };
+  }
+
   window.GarminProfile = {
     DEVICE_CATALOG,
     getModelCapabilities,
@@ -259,6 +390,10 @@
     getZodiacSign,
     getZodiacBadge,
     zodiacSvg,
+    zodiacMedallionSvg,
+    metalForTier,
+    isBirthdayToday,
+    getAgeInfo,
     formatBirthDateTr,
     parseBirthDateTr,
     attachBirthDateMask,

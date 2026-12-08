@@ -268,6 +268,10 @@ function getTimeGreeting(name) {
 }
 
 function getDashboardDateTitle() {
+  if (window.GarminProfile?.isBirthdayToday?.(state.settings)) {
+    const fn = getUserFirstName();
+    return fn ? `İyi ki doğdun, ${fn}` : "İyi ki doğdun";
+  }
   try {
     const parts = IST_DASH_TITLE_FMT.formatToParts(new Date());
     const day = parts.find((p) => p.type === "day")?.value || "";
@@ -654,7 +658,10 @@ function renderTopbar() {
 
   const sideNameEl = document.getElementById("side-athlete-name");
   if (sideNameEl) sideNameEl.textContent = firstName ? `Merhaba, ${firstName}` : "Sporcu Profili";
+  window.__VA_SETTINGS = s || null;
   window.VitalArcPlan?.setZodiac?.(window.GarminProfile?.getZodiacBadge?.(s) || null);
+  const ribbonBadgeEl = document.getElementById("ribbon-plan-badge");
+  if (ribbonBadgeEl) ribbonBadgeEl.classList.toggle("is-birthday", Boolean(window.GarminProfile?.isBirthdayToday?.(s)));
   const gInfo = window.GarminProfile?.getGenderBadge?.(s) || { show: false };
   ["side-gender-badge", "ribbon-gender-badge"].forEach((id) => {
     const el = document.getElementById(id);
@@ -699,7 +706,7 @@ function renderTopbar() {
   }
 
   if (s) {
-    const age = new Date().getFullYear() - (s.birth_year || 1990);
+    const age = window.GarminProfile?.getAgeInfo?.(s)?.age ?? new Date().getFullYear() - (s.birth_year || 1990);
     const focusShort = window.GarminProfile?.getFocusProfile?.(s.focus_mode)?.shortLabel || "Spor";
     document.getElementById("side-athlete-sub").textContent =
       `${age} yaş · ${s.base_rhr ?? 60} RHR · ${s.base_hrv_min ?? 45}–${s.base_hrv_max ?? 75} HRV · ${focusShort}`;

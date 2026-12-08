@@ -148,6 +148,19 @@
       bannerTitle: "Mutlu ve Huzurlu Yıllar!",
       bannerDesc: "Karlı kış gecesinin sakinliğinde sağlıklı, güçlü bir yeni yıl dileriz.",
     },
+    dogum_gunu: {
+      id: "dogum_gunu",
+      category: "holiday",
+      group: "Kişisel",
+      name: "Doğum Günü",
+      shortLabel: "Doğum Günü",
+      icon: "🎂",
+      themeColor: "#1a130a",
+      particles: "none",
+      durationDays: 1,
+      bannerTitle: "İyi ki doğdun!",
+      bannerDesc: "Yeni yaşın sağlık, güç ve huzur getirsin.",
+    },
     halloween: {
       id: "halloween",
       category: "holiday",
@@ -244,6 +257,7 @@
     weather_wind: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2"/><path d="M12.59 19.41A2 2 0 1 0 14 16H2"/><path d="M17.73 7.73A2.5 2.5 0 1 1 19.5 12H2"/></svg>',
     weather_sunny: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21.5"/><line x1="4.9" y1="4.9" x2="6.7" y2="6.7"/><line x1="17.3" y1="17.3" x2="19.1" y2="19.1"/><line x1="2.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21.5" y2="12"/><line x1="4.9" y1="19.1" x2="6.7" y2="17.3"/><line x1="17.3" y1="6.7" x2="19.1" y2="4.9"/></svg>',
     weather_night: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/><path d="M17.5 4.5v2"/><path d="M16.5 5.5h2"/></svg>',
+    dogum_gunu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21h16M5 21v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7"/><path d="M5 16c1.2 1 2.4 1 3.5 0s2.3-1 3.5 0 2.3 1 3.5 0 2.3-1 3.5 0"/><path d="M12 12V8.5"/><path d="M12 6.5c-.9-.8-.9-2 0-3.5.9 1.5.9 2.7 0 3.5Z"/></svg>',
     holiday: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 14.6 8.5 20.6 9.3 16.2 13.5 17.3 19.5 12 16.6 6.7 19.5 7.8 13.5 3.4 9.3 9.4 8.5 12 3"/></svg>',
     classic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 20 9 4 6 12 2 12"/></svg>',
   };
@@ -644,6 +658,7 @@
       if (atmoId === "weather_sunny") return "sunny";
       if (atmoId === "weather_night") return "night";
       if (atmoId === "kasim10") return "memorial";
+      if (atmoId === "dogum_gunu") return "birthday";
       if (atmoId && atmoId !== "classic") return "holiday";
       return "none";
     }
@@ -898,6 +913,38 @@
             speed: 1.0 + Math.random() * 2.2,
             warm: i % 4 === 0,
             alpha: 0.42 + Math.random() * 0.52,
+          });
+        }
+      } else if (this.mode === "birthday") {
+        const palette = ["#f6d594", "#e3a94e", "#c9843a", "#eceae2", "#d98a74", "#b9c4cf"];
+        const count = Math.max(40, Math.min(84, Math.round(W * 0.1)));
+        for (let i = 0; i < count; i++) {
+          list.push({
+            kind: "confetti",
+            x: Math.random() * W,
+            y: Math.random() * H,
+            w: 3.4 + Math.random() * 3,
+            h: 6.5 + Math.random() * 5.5,
+            vy: 16 + Math.random() * 22,
+            sway: 6 + Math.random() * 10,
+            freq: 0.8 + Math.random() * 1.2,
+            phase: Math.random() * Math.PI * 2,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 3.2,
+            flip: 2 + Math.random() * 3,
+            color: palette[i % palette.length],
+            alpha: 0.55 + Math.random() * 0.35,
+          });
+        }
+        for (let i = 0; i < 12; i++) {
+          list.push({
+            kind: "glint",
+            x: Math.random() * W,
+            y: Math.random() * H,
+            size: 5 + Math.random() * 6,
+            vy: -(6 + Math.random() * 8),
+            phase: Math.random() * Math.PI * 2,
+            alpha: 0.35 + Math.random() * 0.3,
           });
         }
       } else if (this.mode === "holiday") {
@@ -1337,6 +1384,51 @@
         g.addColorStop(1, "rgba(218,154,60,0)");
         ctx.fillStyle = g;
         ctx.fillRect(W * 0.62, 0, W * 0.38, H);
+      } else if (this.mode === "birthday") {
+        const gx = W * 0.82;
+        const gy = H * 0.35;
+        const gr = Math.max(80, H * 1.1);
+        const glow = ctx.createRadialGradient(gx, gy, 2, gx, gy, gr);
+        glow.addColorStop(0, "rgba(240,190,104,0.26)");
+        glow.addColorStop(0.5, "rgba(240,190,104,0.08)");
+        glow.addColorStop(1, "rgba(240,190,104,0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(gx - gr, 0, gr * 2, H);
+        for (const p of this.entities) {
+          if (p.kind === "glint") {
+            if (dt > 0) {
+              p.y += p.vy * dt;
+              if (p.y < -8) {
+                p.y = H + 8;
+                p.x = Math.random() * W;
+              }
+            }
+            const img = sp.bokehAmber;
+            if (!img) continue;
+            ctx.globalAlpha = p.alpha * (0.55 + 0.45 * Math.sin(t * 2.2 + p.phase));
+            ctx.drawImage(img, p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
+            continue;
+          }
+          if (dt > 0) {
+            p.y += p.vy * dt;
+            p.rot += p.vrot * dt;
+            if (p.y > H + 10) {
+              p.y = -10;
+              p.x = Math.random() * W;
+            }
+          }
+          const dx = p.x + Math.sin(t * p.freq + p.phase) * p.sway;
+          const flipScale = Math.cos(t * p.flip + p.phase);
+          ctx.save();
+          ctx.translate(dx, p.y);
+          ctx.rotate(p.rot);
+          ctx.scale(1, Math.max(0.12, Math.abs(flipScale)));
+          ctx.globalAlpha = p.alpha * (flipScale < 0 ? 0.7 : 1);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w * 0.5, -p.h * 0.5, p.w, p.h);
+          ctx.restore();
+        }
+        ctx.globalAlpha = 1;
       } else if (this.mode === "holiday") {
         if (this.atmoId === "ramazan" || this.atmoId === "kurban") {
           const hx = W * 0.88;
@@ -1882,7 +1974,7 @@
   function renderPreviewGrids(overrideMode) {
     const holGrid = document.getElementById("theme-preview-holidays");
     const wGrid = document.getElementById("theme-preview-weather");
-    const holidayIds = ["ramazan", "kurban", "cumhuriyet", "nisan23", "mayis19", "agustos30", "kasim10", "yilbasi", "halloween"];
+    const holidayIds = ["dogum_gunu", "ramazan", "kurban", "cumhuriyet", "nisan23", "mayis19", "agustos30", "kasim10", "yilbasi", "halloween"];
     const weatherIds = ["weather_sunny", "weather_night", "weather_cloudy", "weather_fog", "weather_rain", "weather_storm", "weather_snow", "weather_wind"];
 
     if (holGrid) {
@@ -1922,6 +2014,11 @@
         bannerSubtitle: chosen.bannerDesc || "Önizleme modu aktif.",
         reason: `Manuel Önizleme (${chosen.name})`,
       };
+    }
+
+    if (lastSettings && typeof window !== "undefined" && window.GarminProfile?.isBirthdayToday?.(lastSettings)) {
+      const b = THEME_CATALOG.dogum_gunu;
+      return { ...b, badgeLabel: b.shortLabel, bannerSubtitle: b.bannerDesc, reason: "Kişisel özel gün: Doğum günün" };
     }
 
     const holiday = resolveHolidayTheme(nowInput || new Date());

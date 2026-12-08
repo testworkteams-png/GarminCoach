@@ -5269,6 +5269,137 @@ Deno.serve(async (req: Request) => {
       return reply({ ok: true, loc, eveningWeather, forecast7d });
     }
 
+    if (action === "ageYearReport") {
+      const bdIso = parseIsoBirthDate(settings?.birth_date);
+      if (!bdIso) {
+        return reply({ ok: false, error: "Önce Ayarlar → Profil'den doğum tarihini gir." }, 400);
+      }
+      const [bY, bM, bD] = bdIso.split("-").map(Number);
+      const [tY, tM, tD] = ist.dateStr.split("-").map(Number);
+      const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+      const bdayIn = (y: number) => {
+        const d = bM === 2 && bD === 29 && !isLeap(y) ? 28 : bD;
+        return `${y}-${String(bM).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      };
+      // Tamamlanan son yaş yılı: önceki doğum günü → son doğum gününden bir gün öncesi
+      const thisYearBday = bdayIn(tY);
+      const lastBday = ist.dateStr >= thisYearBday ? thisYearBday : bdayIn(tY - 1);
+      const lastBdayYear = Number(lastBday.slice(0, 4));
+      const periodStart = bdayIn(lastBdayYear - 1);
+      const endDate = new Date(`${lastBday}T00:00:00Z`);
+      endDate.setUTCDate(endDate.getUTCDate() - 1);
+      const periodEnd = endDate.toISOString().slice(0, 10);
+      const newAge = lastBdayYear - bY;
+      const prevAge = newAge - 1;
+
+      const cached = settings?.weather_cache?.age_report;
+      if (!body.force && cached && cached.period_end === periodEnd && cached.birth_date === bdIso && cached.note) {
+        return reply({ ok: true, report: cached, cached: true });
+      }
+
+      const [{ data: bios }, { data: acts }] = await Promise.all([
+        supabase
+          .from("daily_biometrics")
+          .select("log_date,sleep_seconds,sleep_score,rhr,hrv_nightly_avg,steps,vo2_max,fitness_age,readiness_score")
+          .eq("user_id", userId)
+          .gte("log_date", periodStart)
+          .lte("log_date", periodEnd)
+          .order("log_date", { ascending: true })
+          .limit(400),
+        supabase
+          .from("activities")
+          .select("activity_name,activity_type,start_time_local,duration_seconds,distance_meters,calories")
+          .eq("user_id", userId)
+          .gte("start_time_local", `${periodStart}T00:00:00`)
+          .lte("start_time_local", `${periodEnd}T23:59:59`)
+          .order("start_time_local", { ascending: true })
+          .limit(2000),
+      ]);
+      const B = bios || [];
+      const A = acts || [];
+      const num = (v: any) => (v == null || v === "" ? null : Number(v));
+      const avgOf = (rows: any[], key: string, pred = (n: number) => n > 0) => {
+        const vals = rows.map((r) => num(r[key])).filter((n): n is number => n != null && Number.isFinite(n) && pred(n));
+        return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+      };
+      const round1 = (n: number | null) => (n == null ? null : Math.round(n * 10) / 10);
+      const firstWin = B.slice(0, 21);
+      const lastWin = B.slice(-21);
+      const totalKm = A.reduce((acc, a) => acc + (Number(a.distance_meters) || 0), 0) / 1000;
+      const totalHours = A.reduce((acc, a) => acc + (Number(a.duration_seconds) || 0), 0) / 3600;
+      const longest = A.reduce((best: any, a: any) => (Number(a.distance_meters) || 0) > (Number(best?.distance_meters) || 0) ? a : best, null);
+      const typeCount: Record<string, number> = {};
+      A.forEach((a: any) => {
+        const t = String(a.activity_type || "diğer");
+        typeCount[t] = (typeCount[t] || 0) + 1;
+      });
+      const topType = Object.entries(typeCount).sort((a, b) => b[1] - a[1])[0] || null;
+      const vo2Vals = B.map((r: any) => num(r.vo2_max)).filter((n): n is number => n != null && n > 0);
+      const fitAgeVals = B.map((r: any) => num(r.fitness_age)).filter((n): n is number => n != null && n > 0);
+      const stats = {
+        data_days: B.length,
+        data_from: B[0]?.log_date || null,
+        data_to: B[B.length - 1]?.log_date || null,
+        activity_count: A.length,
+        total_km: Math.round(totalKm * 10) / 10,
+        total_hours: Math.round(totalHours * 10) / 10,
+        top_activity_type: topType ? { type: topType[0], count: topType[1] } : null,
+        longest_activity: longest && Number(longest.distance_meters) > 0
+          ? { name: longest.activity_name, km: Math.round(Number(longest.distance_meters) / 100) / 10, date: String(longest.start_time_local || "").slice(0, 10) }
+          : null,
+        avg_sleep_h: round1((avgOf(B, "sleep_seconds") ?? 0) / 3600 || null),
+        avg_sleep_score: avgOf(B, "sleep_score") != null ? Math.round(avgOf(B, "sleep_score")!) : null,
+        avg_steps: avgOf(B, "steps") != null ? Math.round(avgOf(B, "steps")!) : null,
+        rhr_start: avgOf(firstWin, "rhr") != null ? Math.round(avgOf(firstWin, "rhr")!) : null,
+        rhr_end: avgOf(lastWin, "rhr") != null ? Math.round(avgOf(lastWin, "rhr")!) : null,
+        hrv_start: avgOf(firstWin, "hrv_nightly_avg") != null ? Math.round(avgOf(firstWin, "hrv_nightly_avg")!) : null,
+        hrv_end: avgOf(lastWin, "hrv_nightly_avg") != null ? Math.round(avgOf(lastWin, "hrv_nightly_avg")!) : null,
+        vo2_max_best: vo2Vals.length ? Math.max(...vo2Vals) : null,
+        fitness_age_latest: fitAgeVals.length ? fitAgeVals[fitAgeVals.length - 1] : null,
+      };
+
+      const firstName = formatAthleteFirstName(settings?.display_name);
+      let note: string | null = null;
+      if (B.length + A.length > 0 && (await checkAiQuota(supabase, userId, "ageYearReport", 3))) {
+        const prompt = `Sen ${firstName ? `${firstName} adlı kullanıcının` : "kullanıcının"} sıcak, samimi ve abartısız Türkçe konuşan sağlık ve performans koçusun. Kullanıcı ${newAge} yaşına girdi. Aşağıda ${prevAge} yaşındaki yılına ait (${periodStart} – ${periodEnd}) gerçek özet verileri var. Veri yalnızca uygulamayı kullandığı günleri kapsar (${stats.data_days} gün).
+Veriler: ${JSON.stringify(stats)}
+Görev: 3-4 cümlelik kişisel bir "yeni yaşın için" notu yaz. Gerçek rakamlardan en fazla 2-3 tanesine değin, gelişen bir şeyi takdir et, yeni yaş için tek bir somut ve uygulanabilir hedef öner. Tıbbi teşhis koyma, burç/astroloji yorumu yapma, emoji kullanma.
+JSON döndür (başka metin ekleme): {"note":"..."}`;
+        const geminiErrors: string[] = [];
+        const ai = await geminiApiCagir(prompt, 0.4, geminiErrors, geminiKey, allowSystemGemini);
+        const txt = String(ai?.note || "").trim();
+        if (txt) note = txt.slice(0, 900);
+        else if (geminiErrors.length) console.warn("ageYearReport gemini fallback:", geminiErrors.join(" | "));
+      }
+      if (!note) {
+        const parts: string[] = [];
+        parts.push(`${newAge} yaşın kutlu olsun${firstName ? `, ${firstName}` : ""}!`);
+        if (stats.activity_count) parts.push(`Geçen yaşında ${stats.activity_count} antrenmanla toplam ${stats.total_km} km yol katettin.`);
+        if (stats.rhr_start && stats.rhr_end && stats.rhr_end < stats.rhr_start) parts.push(`Dinlenik nabzın ${stats.rhr_start}'den ${stats.rhr_end} atım/dk'ya indi; kalbin daha verimli çalışıyor.`);
+        else if (stats.avg_sleep_h) parts.push(`Gecelik ortalama ${stats.avg_sleep_h} saat uyudun.`);
+        parts.push("Yeni yaşında haftada en az 3 gün düzenli hareket hedefini koru.");
+        note = parts.join(" ");
+      }
+
+      const report = {
+        birth_date: bdIso,
+        period_start: periodStart,
+        period_end: periodEnd,
+        prev_age: prevAge,
+        new_age: newAge,
+        stats,
+        note,
+        generated_at: new Date().toISOString(),
+      };
+      const { data: freshAgeSet } = await supabase.from("athlete_settings").select("weather_cache").eq("user_id", userId).maybeSingle();
+      const ageBaseCache = freshAgeSet?.weather_cache || settings?.weather_cache || {};
+      await supabase
+        .from("athlete_settings")
+        .update({ weather_cache: { ...ageBaseCache, age_report: report }, updated_at: new Date().toISOString() })
+        .eq("user_id", userId);
+      return reply({ ok: true, report, cached: false });
+    }
+
     if (action === "askCoach") {
       if (!hasPlanTier(effectiveTier, "pro")) {
         return upgradeRequiredResp(reply, "pro", "AI Performans Koçu Sohbeti");

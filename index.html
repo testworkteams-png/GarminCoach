@@ -375,7 +375,7 @@
           <div class="ribbon-heading">
             <div class="ribbon-title-row">
               <div class="ribbon-title" id="page-title">Günlük Özet</div>
-              <button type="button" id="ribbon-plan-badge" class="ribbon-tier-pill hidden" onclick="window.VitalArcPlan?.openUpgradeModal?.()" title="Üyelik Planı"></button>
+              <button type="button" id="ribbon-plan-badge" class="ribbon-tier-pill hidden" onclick="window.VitalArcPlan?.onRibbonBadgeClick?.()" title="Üyelik Planı"></button>
             </div>
           </div>
           <div class="ribbon-actions">
@@ -3012,6 +3012,28 @@
     </div>
   </div>
 
+  <!-- Zodiac Card Modal (Pro altın / Plus gümüş madalyon) -->
+  <div id="zodiac-card-modal" class="modal-backdrop adm-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="zodiac-card-title" data-zodiac-close="backdrop">
+    <div class="modal-card adm-modal-card zodiac-card">
+      <div class="modal-head">
+        <h3 id="zodiac-card-title">Burç Kartı</h3>
+        <button type="button" class="btn-icon" data-zodiac-close="btn" aria-label="Kapat">✕</button>
+      </div>
+      <div id="zodiac-card-body"></div>
+    </div>
+  </div>
+
+  <!-- Age Year Report Modal (Geçen yaşın raporu) -->
+  <div id="age-report-modal" class="modal-backdrop adm-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="age-report-title" data-zodiac-close="backdrop">
+    <div class="modal-card adm-modal-card age-report-card">
+      <div class="modal-head">
+        <h3 id="age-report-title">Geçen Yaşın Raporu</h3>
+        <button type="button" class="btn-icon" data-zodiac-close="btn" aria-label="Kapat">✕</button>
+      </div>
+      <div id="age-report-body"></div>
+    </div>
+  </div>
+
   <!-- Mandatory APK Update Modal (non-dismissible) -->
   <div id="app-force-update-modal" class="modal-backdrop adm-modal-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="app-force-update-title">
     <div class="modal-card adm-modal-card">
@@ -3039,6 +3061,7 @@
   <script defer src="menstrual-cycle.js"></script>
   <script defer src="admin-panel.js"></script>
   <script defer src="entitlements.js"></script>
+  <script defer src="zodiac-card.js"></script>
   <script defer src="app-updater.js"></script>
   <script defer src="ai-insights.js"></script>
   <script defer src="body-scale.js"></script>

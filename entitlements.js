@@ -269,13 +269,22 @@
     `;
   }
 
+  // Pro → altın, Plus → gümüş burç figürü; Temel planda burç gösterilmez
+  function zodiacBadgeState() {
+    const metal = window.GarminProfile?.metalForTier?.(_effectiveTier) || null;
+    if (!metal || !_zodiac || !window.GarminProfile?.zodiacSvg) return null;
+    return { sign: _zodiac, metal };
+  }
+
   function renderRibbonBadge(el, badgeCls, badgeTxt, badgeTitle) {
-    const zodiac = _effectiveTier === "pro" && _zodiac && window.GarminProfile?.zodiacSvg ? _zodiac : null;
-    if (zodiac) {
-      const title = `${zodiac.name} · ${zodiac.range} — ${badgeTitle}`;
-      el.className = `ribbon-tier-pill ${badgeCls} has-zodiac`;
-      el.innerHTML = `${window.GarminProfile.zodiacSvg(zodiac, "ribbon-zodiac-glyph")}<span>PRO</span>`;
-      el.dataset.zodiac = zodiac.id;
+    const z = zodiacBadgeState();
+    if (z) {
+      const tierWord = _effectiveTier === "pro" ? "PRO" : "PLUS";
+      const title = `${z.sign.name} · ${z.sign.range} — burç kartını aç`;
+      const bday = window.GarminProfile?.isBirthdayToday?.(window.__VA_SETTINGS) ? " is-birthday" : "";
+      el.className = `ribbon-tier-pill ${badgeCls} has-zodiac is-${z.metal}${bday}`;
+      el.innerHTML = `${window.GarminProfile.zodiacSvg(z.sign, "ribbon-zodiac-glyph", z.metal)}<span>${tierWord}</span>`;
+      el.dataset.zodiac = z.sign.id;
       el.title = title;
       el.setAttribute("aria-label", title);
     } else {
@@ -285,6 +294,19 @@
       el.title = badgeTitle;
       el.setAttribute("aria-label", badgeTitle);
     }
+  }
+
+  function onRibbonBadgeClick() {
+    const z = zodiacBadgeState();
+    if (z && window.VitalArcZodiac?.openCard) {
+      window.VitalArcZodiac.openCard({ sign: z.sign, metal: z.metal, tier: _effectiveTier });
+      return;
+    }
+    openUpgradeModal();
+  }
+
+  function getZodiacBadgeState() {
+    return zodiacBadgeState();
   }
 
   function setZodiac(sign) {
@@ -432,6 +454,8 @@
   window.VitalArcPlan = {
     TIERS,
     setZodiac,
+    onRibbonBadgeClick,
+    getZodiacBadgeState,
     FEATURES,
     initForUser,
     getTier,
