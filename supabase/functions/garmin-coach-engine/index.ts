@@ -4973,6 +4973,29 @@ Deno.serve(async (req: Request) => {
           steps.push({ step: label, status: r.status, samples: pks.length, body: r.ok ? undefined : txt.slice(0, 300) });
           return pks;
         };
+        // mode = "routes": yalnızca GET ile hangi servislerin bu anahtarla açık olduğunu döner (yazma yok).
+        if (body.mode === "routes") {
+          const paths = [
+            "/usersummary-service/usersummary/daily?calendarDate=2026-12-08",
+            "/weight-service/weight/dateRange?startDate=2026-12-01&endDate=2026-12-08",
+            "/weight-service/weight/latest?date=2026-12-08",
+            "/weight-service/weight/range/2026-12-01/2026-12-08?includeAll=true",
+            "/upload-service/upload",
+            "/activitylist-service/activities/search/activities?limit=1",
+            "/userprofile-service/userprofile/user-settings",
+          ];
+          const routes: any[] = [];
+          for (const pth of paths) {
+            try {
+              const r = await fetch(`${base}${pth}`, { headers: H, signal: AbortSignal.timeout(9000) });
+              const t = await r.text().catch(() => "");
+              routes.push({ path: pth.split("?")[0], status: r.status, len: t.length, err: r.ok ? undefined : t.slice(0, 120) });
+            } catch (e) {
+              routes.push({ path: pth.split("?")[0], error: String(e).slice(0, 120) });
+            }
+          }
+          return reply({ ok: true, base_host: new URL(base).host, routes });
+        }
         const before = await dayview("read_before");
         const pr = await fetch(`${base}/weight-service/user-weight`, {
           method: "POST",
