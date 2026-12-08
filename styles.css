@@ -15998,6 +15998,20 @@ html[data-theme="weather_sunny"] .updater-progress-err {
 .ribbon-tier-pill:active {
   transform: scale(0.96);
 }
+.ribbon-tier-pill.has-zodiac {
+  gap: 4px;
+  padding: 2px 8px 2px 6px;
+}
+.ribbon-zodiac-glyph {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  stroke-width: 2.1;
+  filter: drop-shadow(0 0 3px rgba(246, 213, 148, 0.45));
+}
+html[data-theme="weather_sunny"] .ribbon-zodiac-glyph {
+  filter: none;
+}
 .ribbon-tier-pill.is-free {
   background: rgba(176, 125, 79, 0.18);
   border-color: rgba(196, 146, 100, 0.44);

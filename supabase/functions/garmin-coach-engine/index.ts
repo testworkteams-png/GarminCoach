@@ -3848,6 +3848,19 @@ JSON döndür (başka metin ekleme):
   return reportPayload;
 }
 
+function parseIsoBirthDate(raw: unknown): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(raw ?? "").trim());
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  const nowYear = new Date().getUTCFullYear();
+  if (y < 1920 || y > nowYear - 8) return null;
+  return `${m[1]}-${m[2]}-${m[3]}`;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: getCorsHeaders(req) });
@@ -3997,8 +4010,9 @@ Deno.serve(async (req: Request) => {
       const email = String(body.email || "").trim().toLowerCase();
       const password = String(body.password || "");
       const displayName = String(body.display_name || "").trim() || email.split("@")[0];
-      const birthYearRaw = body.birth_year ? Number(body.birth_year) : 1990;
-      const birthYear = Number.isFinite(birthYearRaw) ? Math.min(2020, Math.max(1930, Math.round(birthYearRaw))) : 1990;
+      const birthDate = parseIsoBirthDate(body.birth_date);
+      const birthYearRaw = birthDate ? Number(birthDate.slice(0, 4)) : body.birth_year ? Number(body.birth_year) : 1990;
+      const birthYear = Number.isFinite(birthYearRaw) ? Math.min(2020, Math.max(1920, Math.round(birthYearRaw))) : 1990;
       const defaultCity = String(body.default_city || "İstanbul").trim().slice(0, 80) || "İstanbul";
 
       const gender = ["female", "male", "other", "unspecified"].includes(String(body.gender))
@@ -4063,8 +4077,10 @@ Deno.serve(async (req: Request) => {
         user_id: newUserId,
         display_name: displayName,
         birth_year: birthYear,
+        birth_date: birthDate,
         gender,
         show_gender_badge: true,
+        show_zodiac_badge: true,
         height_cm: heightCm,
         weight_kg: weightKg,
         focus_mode: focusMode,
@@ -5149,6 +5165,7 @@ Deno.serve(async (req: Request) => {
         "birth_year",
         "gender",
         "show_gender_badge",
+        "show_zodiac_badge",
         "height_cm",
         "weight_kg",
         "focus_mode",
@@ -5175,6 +5192,16 @@ Deno.serve(async (req: Request) => {
       const patch: Record<string, any> = { updated_at: new Date().toISOString() };
       for (const k of allowedFields) {
         if (k in body) patch[k] = body[k] === "" ? null : body[k];
+      }
+      if ("birth_date" in body) {
+        if (body.birth_date === "" || body.birth_date == null) {
+          patch.birth_date = null;
+        } else {
+          const bd = parseIsoBirthDate(body.birth_date);
+          if (!bd) return reply({ ok: false, error: "Doğum tarihi geçersiz. gg.aa.yyyy biçiminde gerçek bir tarih girin." }, 400);
+          patch.birth_date = bd;
+          patch.birth_year = Number(bd.slice(0, 4));
+        }
       }
       if ("device_model" in body || "device_brand" in body) {
         const nextBrand = String(patch.device_brand ?? settings?.device_brand ?? "garmin");

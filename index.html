@@ -192,8 +192,8 @@
           <div id="reg-step-2" class="reg-step-panel hidden">
             <div class="auth-row-2">
               <label class="auth-field">
-                <span class="auth-field-label">Doğum yılı</span>
-                <input id="reg-birth" type="number" value="1992" min="1940" max="2015" placeholder="1992" />
+                <span class="auth-field-label">Doğum tarihi</span>
+                <input id="reg-birth-date" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" required placeholder="gg.aa.yyyy" />
               </label>
               <label class="auth-field">
                 <span class="auth-field-label">Şehir</span>
@@ -1804,8 +1804,8 @@
                       </select>
                     </div>
                     <div class="field">
-                      <label for="inp-birth">Doğum yılı</label>
-                      <input id="inp-birth" type="number" min="1920" max="2020" inputmode="numeric" />
+                      <label for="inp-birth-date">Doğum tarihi</label>
+                      <input id="inp-birth-date" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="gg.aa.yyyy" />
                     </div>
                     <div class="field">
                       <label for="inp-height">Boy (cm)</label>
@@ -1824,6 +1824,16 @@
                       </div>
                       <label class="toggle-switch" aria-label="Cinsiyet İşaretini Göster">
                         <input type="checkbox" id="toggle-show-gender-badge" checked />
+                        <span class="toggle-slider"></span>
+                      </label>
+                    </div>
+                    <div class="toggle-row">
+                      <div class="st-toggle-copy">
+                        <div class="st-toggle-title">Pro rozetinde burç simgemi göster</div>
+                        <div class="st-toggle-sub">Doğum tarihinden hesaplanır; yalnızca süs amaçlıdır (Pro plan)</div>
+                      </div>
+                      <label class="toggle-switch" aria-label="Burç Simgesini Göster">
+                        <input type="checkbox" id="toggle-show-zodiac-badge" checked />
                         <span class="toggle-slider"></span>
                       </label>
                     </div>

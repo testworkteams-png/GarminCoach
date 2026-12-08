@@ -654,6 +654,7 @@ function renderTopbar() {
 
   const sideNameEl = document.getElementById("side-athlete-name");
   if (sideNameEl) sideNameEl.textContent = firstName ? `Merhaba, ${firstName}` : "Sporcu Profili";
+  window.VitalArcPlan?.setZodiac?.(window.GarminProfile?.getZodiacBadge?.(s) || null);
   const gInfo = window.GarminProfile?.getGenderBadge?.(s) || { show: false };
   ["side-gender-badge", "ribbon-gender-badge"].forEach((id) => {
     const el = document.getElementById(id);
@@ -7472,10 +7473,16 @@ function renderSettings(force = false) {
       if (weightEl) weightEl.value = s.weight_kg != null ? String(Number(s.weight_kg)) : "";
       const showGEl = document.getElementById("toggle-show-gender-badge");
       if (showGEl) showGEl.checked = s.show_gender_badge !== false;
+      const showZEl = document.getElementById("toggle-show-zodiac-badge");
+      if (showZEl) showZEl.checked = s.show_zodiac_badge !== false;
       const adapEl = document.getElementById("toggle-adaptive-baselines");
       if (adapEl) adapEl.checked = Boolean(s.adaptive_baselines);
 
-      document.getElementById("inp-birth").value = birthVal;
+      const birthDateEl = document.getElementById("inp-birth-date");
+      if (birthDateEl) {
+        birthDateEl.value = window.GarminProfile?.formatBirthDateTr?.(s.birth_date) || "";
+        birthDateEl.placeholder = s.birth_date ? "gg.aa.yyyy" : `gg.aa.${birthVal}`;
+      }
       document.getElementById("inp-rhr-base").value = rhrBase;
       document.getElementById("inp-rhr-warn").value = rhrWarn;
       document.getElementById("inp-hrv-min").value = hrvMin;
@@ -7634,13 +7641,16 @@ window.updateSettingsDirtyState = function () {
     if (!clean || savedVal == null || savedVal === "") return false;
     return Number(clean) === Number(savedVal);
   };
+  const curBirthDate = (document.getElementById("inp-birth-date")?.value || "").trim();
+  const savedBirthDate = window.GarminProfile?.formatBirthDateTr?.(s.birth_date) || "";
+  const curShowZ = document.getElementById("toggle-show-zodiac-badge")?.checked;
+  const savedShowZ = s.show_zodiac_badge !== false;
   const curShowG = document.getElementById("toggle-show-gender-badge")?.checked;
   const savedShowG = s.show_gender_badge !== false;
   const curAdap = document.getElementById("toggle-adaptive-baselines")?.checked;
   const savedAdap = Boolean(s.adaptive_baselines);
 
   const numPairs = [
-    ["inp-birth", s.birth_year ?? 1990],
     ["inp-rhr-base", s.base_rhr ?? DEFAULT_BIOMETRIC_THRESHOLDS.base_rhr],
     ["inp-rhr-warn", s.rhr_warn_threshold ?? DEFAULT_BIOMETRIC_THRESHOLDS.rhr_warn_threshold],
     ["inp-hrv-min", s.base_hrv_min ?? DEFAULT_BIOMETRIC_THRESHOLDS.base_hrv_min],
@@ -7665,6 +7675,8 @@ window.updateSettingsDirtyState = function () {
     !sameOptNum(curHeight, s.height_cm) ||
     !sameOptNum(curWeight, s.weight_kg) ||
     (curShowG != null && curShowG !== savedShowG) ||
+    (curShowZ != null && curShowZ !== savedShowZ) ||
+    curBirthDate !== savedBirthDate ||
     (curAdap != null && curAdap !== savedAdap) ||
     hasNumChange;
   state._settingsFormDirty = isDirty;
@@ -8058,7 +8070,6 @@ window.saveSettings = async function (ev) {
     return { ok: true, val: isInt ? Math.round(n) : Number(n.toFixed(2)) };
   };
   const checks = [
-    ["birth_year", numField("inp-birth", "Doğum yılı", 1920, 2020, true)],
     ["height_cm", numField("inp-height", "Boy (cm)", 120, 230, false)],
     ["weight_kg", numField("inp-weight", "Kilo (kg)", 30, 250, false)],
     ["base_rhr", numField("inp-rhr-base", "Normal RHR", 30, 120, true)],
@@ -8076,6 +8087,15 @@ window.saveSettings = async function (ev) {
       return;
     }
   }
+  const birthDateRaw = (document.getElementById("inp-birth-date")?.value || "").trim();
+  let birthDateParsed = null;
+  if (birthDateRaw) {
+    birthDateParsed = window.GarminProfile?.parseBirthDateTr?.(birthDateRaw) || null;
+    if (!birthDateParsed || !birthDateParsed.ok) {
+      showToast(birthDateParsed?.err || "Doğum tarihi geçersiz.");
+      return;
+    }
+  }
   const deviceBrand = document.getElementById("inp-device-brand")?.value || "garmin";
   const deviceCaps = window.GarminProfile?.getModelCapabilities?.(deviceBrand, watchModel) || null;
   const payload = {
@@ -8087,6 +8107,8 @@ window.saveSettings = async function (ev) {
     device_model: watchModel || null,
     ...(deviceCaps ? { device_capabilities: deviceCaps } : {}),
     show_gender_badge: document.getElementById("toggle-show-gender-badge")?.checked !== false,
+    show_zodiac_badge: document.getElementById("toggle-show-zodiac-badge")?.checked !== false,
+    ...(birthDateParsed ? { birth_date: birthDateParsed.iso, birth_year: birthDateParsed.year } : {}),
     adaptive_baselines: Boolean(document.getElementById("toggle-adaptive-baselines")?.checked),
   };
   for (const [k, r] of checks) {
@@ -8698,6 +8720,14 @@ window.setRegStep = function (step) {
       return;
     }
   }
+  if (num > 2) {
+    const bdRes = window.GarminProfile?.parseBirthDateTr?.(document.getElementById("reg-birth-date")?.value || "");
+    if (!bdRes || !bdRes.ok) {
+      setAuthError(bdRes?.err || "Doğum tarihini gg.aa.yyyy biçiminde gir.");
+      document.getElementById("reg-birth-date")?.focus();
+      return;
+    }
+  }
   setAuthError("");
   [1, 2, 3].forEach((n) => {
     document.getElementById(`reg-step-${n}`)?.classList.toggle("hidden", n !== num);
@@ -8969,7 +8999,12 @@ window.submitUserRegister = async function (ev) {
     setAuthError("Lütfen 1. adımdaki davet kodu, ad, e-posta ve en az 6 haneli şifre alanlarını doldur.");
     return;
   }
-  const birthVal = (document.getElementById("reg-birth") || document.getElementById("reg-birth-year"))?.value;
+  const birthRes = window.GarminProfile?.parseBirthDateTr?.(document.getElementById("reg-birth-date")?.value || "");
+  if (!birthRes || !birthRes.ok) {
+    window.setRegStep(2);
+    setAuthError(birthRes?.err || "Doğum tarihini gg.aa.yyyy biçiminde gir.");
+    return;
+  }
   const heightVal = document.getElementById("reg-height")?.value;
   const weightVal = document.getElementById("reg-weight")?.value;
   const gender = document.getElementById("reg-gender")?.value || "unspecified";
@@ -9000,7 +9035,8 @@ window.submitUserRegister = async function (ev) {
         display_name,
         email,
         password,
-        birth_year: birthVal ? Number(birthVal) : 1992,
+        birth_date: birthRes.iso,
+        birth_year: birthRes.year,
         height_cm: heightVal ? Number(heightVal) : null,
         weight_kg: weightVal ? Number(weightVal) : null,
         gender,

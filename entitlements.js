@@ -68,6 +68,7 @@
 
   let _rawTier = "free";
   let _effectiveTier = "free";
+  let _zodiac = null; // { id, name, range, path } — yalnızca Pro şerit rozetinde
   let _expiresAt = null;
   let _isExpired = false;
   let _isAdmin = false;
@@ -268,6 +269,40 @@
     `;
   }
 
+  function renderRibbonBadge(el, badgeCls, badgeTxt, badgeTitle) {
+    const zodiac = _effectiveTier === "pro" && _zodiac && window.GarminProfile?.zodiacSvg ? _zodiac : null;
+    if (zodiac) {
+      const title = `${zodiac.name} · ${zodiac.range} — ${badgeTitle}`;
+      el.className = `ribbon-tier-pill ${badgeCls} has-zodiac`;
+      el.innerHTML = `${window.GarminProfile.zodiacSvg(zodiac, "ribbon-zodiac-glyph")}<span>PRO</span>`;
+      el.dataset.zodiac = zodiac.id;
+      el.title = title;
+      el.setAttribute("aria-label", title);
+    } else {
+      el.className = `ribbon-tier-pill ${badgeCls}`;
+      el.textContent = badgeTxt;
+      delete el.dataset.zodiac;
+      el.title = badgeTitle;
+      el.setAttribute("aria-label", badgeTitle);
+    }
+  }
+
+  function setZodiac(sign) {
+    const nextId = sign ? sign.id : null;
+    const curId = _zodiac ? _zodiac.id : null;
+    _zodiac = sign || null;
+    if (nextId === curId) return;
+    const ribbonBadge = document.getElementById("ribbon-plan-badge");
+    if (ribbonBadge) {
+      renderRibbonBadge(
+        ribbonBadge,
+        TIERS[_effectiveTier].badgeClass,
+        tierSymbolLabel(_effectiveTier),
+        `Aktif Plan: ${TIERS[_effectiveTier].label} · Plan detaylarını aç`
+      );
+    }
+  }
+
   function applyUiLocks() {
     const badgeCls = TIERS[_effectiveTier].badgeClass;
     const badgeTxt = tierSymbolLabel(_effectiveTier);
@@ -279,10 +314,7 @@
     }
     const ribbonBadge = document.getElementById("ribbon-plan-badge");
     if (ribbonBadge) {
-      ribbonBadge.className = `ribbon-tier-pill ${badgeCls}`;
-      ribbonBadge.textContent = badgeTxt;
-      ribbonBadge.title = badgeTitle;
-      ribbonBadge.setAttribute("aria-label", badgeTitle);
+      renderRibbonBadge(ribbonBadge, badgeCls, badgeTxt, badgeTitle);
     }
     const profileBadge = document.getElementById("profile-plan-badge");
     if (profileBadge) {
@@ -399,6 +431,7 @@
 
   window.VitalArcPlan = {
     TIERS,
+    setZodiac,
     FEATURES,
     initForUser,
     getTier,
