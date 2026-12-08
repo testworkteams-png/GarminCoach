@@ -418,7 +418,6 @@
       <div class="adm-header-side">
         <span class="adm-status is-${st.level}"><span class="adm-dot"></span>${esc(st.label)}</span>
         <span class="adm-updated mono">${_state.loadedAt ? `Güncellendi ${esc(fmtTime(_state.loadedAt))}` : ""}</span>
-        <a class="btn btn-sm" href="admin/" title="Unikit arayüzlü yeni yönetim paneli (deneme)">Yeni panel · deneme</a>
         <button type="button" id="adm-refresh-btn" class="btn btn-sm adm-icon-btn" onclick="window.GarminAdmin.loadOverview()" aria-label="Verileri yenile" title="Yenile">${ic("refresh")}</button>
       </div>`;
   }

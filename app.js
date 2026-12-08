@@ -581,16 +581,6 @@ async function loadAllData() {
     renderAll();
     updateGarminOnboardingBanner();
     loadRemainingBiometrics(uid);
-    // v152 — Yeni (Unikit) yönetim panelindeki "Klasik panele dön" bağlantısı: /?open=admin
-    try {
-      const qs = new URLSearchParams(window.location.search);
-      if (qs.get("open") === "admin") {
-        qs.delete("open");
-        const rest = qs.toString();
-        history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`);
-        if (window.GarminAdmin?.isAdmin?.()) document.getElementById("nav-btn-admin")?.click();
-      }
-    } catch (_) {}
 
     if (!state._autoGpsChecked && shouldAutoRefreshLiveGps(state.settings)) {
       state._autoGpsChecked = true;
