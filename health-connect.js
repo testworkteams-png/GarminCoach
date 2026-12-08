@@ -84,6 +84,8 @@
   // yedek boşlukları doldurur, diğerleri yok sayılır. Seçim cihazda saklanır (APK 1.0.32: yalnız ana; 1.0.33+: ana + yedek).
   const HC_ORIGINS_KEY = "vitalarc_hc_origins";
   const HC_WATCH_KEY = "vitalarc_hc_watch_sources";
+  const HC_SYNCED_APK_PREFIX = "vitalarc_hc_synced_apk_";
+  let _apkUpgradeSyncAttempted = 0;
   const HC_SOURCE_LABELS = {
     "com.sec.android.app.shealth": "Samsung Health (Galaxy Watch)",
     "com.fitbit.FitbitMobile": "Google Health (Fitbit / Pixel Watch)",
@@ -467,6 +469,7 @@
           throw new Error(json?.error || `HTTP ${res.status}`);
         }
         await syncBackgroundConfigIfNeeded(false);
+        markSyncedApkCode(days);
         if (typeof deps.loadAllData === "function") {
           await deps.loadAllData();
         }
@@ -563,6 +566,44 @@
     }
   }
 
+  function getInstalledApkCode() {
+    try {
+      const raw = window.VitalArcApp?.getAppInfoJson?.();
+      if (!raw) return 0;
+      const parsed = JSON.parse(raw);
+      return Number(parsed?.versionCode || 0);
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  function markSyncedApkCode(days) {
+    if (Number(days || 0) < 7) return;
+    const auth = deps.getAuth?.();
+    const apkCode = getInstalledApkCode();
+    if (!auth?.userId || apkCode <= 0) return;
+    try {
+      localStorage.setItem(HC_SYNCED_APK_PREFIX + auth.userId, String(apkCode));
+    } catch (_) {}
+  }
+
+  async function autoSyncOnApkUpgradeIfNeeded() {
+    if (!isNativeAvailable() || !isHealthConnectUser()) return;
+    const auth = deps.getAuth?.();
+    if (!auth?.authenticated || !auth?.userId || typeof deps.apiCall !== "function") return;
+    const st = getStatus();
+    if (st.sdk_code !== 3 || (!st.has_core_permissions && st.granted_count === 0)) return;
+    const apkCode = getInstalledApkCode();
+    if (apkCode <= 0 || _apkUpgradeSyncAttempted === apkCode) return;
+    let prevCode = 0;
+    try {
+      prevCode = Number(localStorage.getItem(HC_SYNCED_APK_PREFIX + auth.userId) || 0);
+    } catch (_) {}
+    if (apkCode <= prevCode) return;
+    _apkUpgradeSyncAttempted = apkCode;
+    await syncNow({ days: 14, silent: true });
+  }
+
   function clearOnLogout() {
     try {
       if (isNativeAvailable() && typeof window.VitalArcHealthConnect.clearBackgroundSync === "function") {
@@ -573,7 +614,15 @@
       const keys = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && (k.startsWith("vitalarc_hc_bg_cfg_") || k === HC_ORIGINS_KEY || k === HC_WATCH_KEY)) keys.push(k);
+        if (
+          k &&
+          (k.startsWith("vitalarc_hc_bg_cfg_") ||
+            k.startsWith(HC_SYNCED_APK_PREFIX) ||
+            k === HC_ORIGINS_KEY ||
+            k === HC_WATCH_KEY)
+        ) {
+          keys.push(k);
+        }
       }
       keys.forEach((k) => {
         try { localStorage.removeItem(k); } catch (_) {}
@@ -589,6 +638,7 @@
     renderConnectionCard();
     if (isNativeAvailable() && isHealthConnectUser()) {
       syncBackgroundConfigIfNeeded(false);
+      autoSyncOnApkUpgradeIfNeeded();
     }
   }
 

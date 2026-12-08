@@ -28,6 +28,8 @@ const OWNER_EMAIL = "ali@garmincoach.local";
 const OWNER_UUID = "c4953941-0b4f-42b1-b18c-a3c8693aa32f";
 const PUBLIC_REGISTRATION_ENABLED = false;
 
+const DEVICE_CAPABILITY_PRESET_VERSION = 2;
+
 const DEVICE_CAPABILITY_PRESETS: Record<string, Record<string, boolean>> = {
   garmin_pro: {
     body_battery: true, hrv: true, skin_temp: true, spo2: true, respiration: true,
@@ -65,7 +67,7 @@ const DEVICE_CAPABILITY_PRESETS: Record<string, Record<string, boolean>> = {
   },
 };
 
-function inferDeviceCapabilities(brand: string, modelName?: string | null, customCaps?: any): Record<string, boolean> {
+function inferDeviceCapabilities(brand: string, modelName?: string | null, customCaps?: any): Record<string, any> {
   const b = String(brand || "garmin").toLowerCase();
   const m = String(modelName || "").toLowerCase();
   let base = DEVICE_CAPABILITY_PRESETS.garmin_lifestyle;
@@ -76,12 +78,27 @@ function inferDeviceCapabilities(brand: string, modelName?: string | null, custo
   else if (/lily/i.test(m)) base = DEVICE_CAPABILITY_PRESETS.garmin_lily;
   else if (/venu|vivoactive|instinct/i.test(m)) base = DEVICE_CAPABILITY_PRESETS.garmin_lifestyle;
 
-  const out: Record<string, boolean> = { ...base };
+  const out: Record<string, any> = { ...base, _preset_v: DEVICE_CAPABILITY_PRESET_VERSION };
+  const overrides: Record<string, boolean> = {};
   if (customCaps && typeof customCaps === "object" && !Array.isArray(customCaps)) {
+    const rawOv = customCaps._overrides && typeof customCaps._overrides === "object" ? customCaps._overrides : null;
+    if (rawOv) {
+      for (const [k, v] of Object.entries(rawOv)) {
+        if (typeof v === "boolean") {
+          out[k] = v;
+          overrides[k] = v;
+        }
+      }
+    }
     for (const [k, v] of Object.entries(customCaps)) {
-      if (typeof v === "boolean") out[k] = v;
+      if (k === "_preset_v" || k === "_overrides") continue;
+      if (typeof v === "boolean") {
+        out[k] = v;
+        overrides[k] = v;
+      }
     }
   }
+  if (Object.keys(overrides).length > 0) out._overrides = overrides;
   return out;
 }
 
@@ -6897,6 +6914,19 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
           },
           { onConflict: "user_id" }
         );
+
+      if (Number(settings?.device_capabilities?._preset_v || 0) < DEVICE_CAPABILITY_PRESET_VERSION) {
+        const refreshedCaps = inferDeviceCapabilities(
+          settings?.device_brand || "samsung",
+          settings?.device_model ?? null,
+          settings?.device_capabilities?._overrides
+        );
+        await supabase
+          .from("athlete_settings")
+          .update({ device_capabilities: refreshedCaps, updated_at: nowIso })
+          .eq("user_id", userId);
+        if (settings && typeof settings === "object") settings.device_capabilities = refreshedCaps;
+      }
 
       let dailyResult: any = null;
       if (body.run_daily_analysis !== false) {

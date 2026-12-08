@@ -1,4 +1,5 @@
 (function () {
+  const CAPABILITY_PRESET_VERSION = 2;
   const CAPS_PRO = {
     body_battery: true, hrv: true, skin_temp: true, spo2: true, respiration: true,
     stress: true, vo2_max: true, endurance_score: true, fitness_age: true, floors: true,
@@ -86,29 +87,56 @@
     const saved = settings?.device_capabilities && typeof settings.device_capabilities === "object"
       ? settings.device_capabilities
       : {};
-    const caps = { ...preset, ...saved };
+    const savedPresetV = Number(saved._preset_v || 0);
+    const overrides = saved._overrides && typeof saved._overrides === "object" ? saved._overrides : {};
+    const caps = savedPresetV >= CAPABILITY_PRESET_VERSION
+      ? { ...preset, ...saved, ...overrides }
+      : { ...preset, ...overrides };
+    delete caps._preset_v;
+    delete caps._overrides;
 
-    // Auto-discovery over recent biometrics: show secondary metrics when real data exists, hide if 3+ days have zero data
+    // Auto-discovery over recent biometrics: show secondary metrics when real data exists, hide if missing on HC devices
     const bios = Array.isArray(biometrics) ? biometrics.slice(0, 14) : [];
     if (bios.length > 0) {
       const hasAny = (fn) => bios.some(fn);
+      const isHcBrand = brand === "samsung" || brand === "fitbit";
+      const hasFloors = hasAny((b) => b?.raw_payload?.telemetry_extra?.floors?.ascended != null);
+      const hasHrv = hasAny((b) => b?.hrv_nightly_avg != null);
+      const hasSkinTemp = hasAny((b) => b?.skin_temp_deviation != null);
+      const hasSpo2 = hasAny((b) => b?.spo2_avg != null || b?.spo2_min != null);
+      const hasResp = hasAny((b) => b?.sleep_respiration_avg != null);
+      const hasStress = hasAny((b) => b?.stress_avg != null);
+      const hasVo2 = hasAny((b) => b?.vo2_max != null);
+      const hasBb = hasAny((b) => b?.body_battery_max != null || b?.raw_payload?.telemetry_extra?.bb_current != null);
+
       if (hasAny((b) => b?.endurance_score != null)) caps.endurance_score = true;
       else if (bios.length >= 3 && !saved.endurance_score) caps.endurance_score = false;
 
-      if (hasAny((b) => b?.raw_payload?.telemetry_extra?.floors?.ascended != null)) caps.floors = true;
+      if (hasFloors) caps.floors = true;
       else if (bios.length >= 3 && saved.floors === false) caps.floors = false;
 
-      if (hasAny((b) => b?.hrv_nightly_avg != null)) caps.hrv = true;
-      if (hasAny((b) => b?.skin_temp_deviation != null)) caps.skin_temp = true;
-      if (hasAny((b) => b?.spo2_avg != null || b?.spo2_min != null)) caps.spo2 = true;
-      if (hasAny((b) => b?.vo2_max != null)) caps.vo2_max = true;
-      if (hasAny((b) => b?.sleep_respiration_avg != null)) caps.respiration = true;
-      if (hasAny((b) => b?.stress_avg != null)) caps.stress = true;
+      if (hasHrv) caps.hrv = true;
+      if (hasSkinTemp) caps.skin_temp = true;
+      if (hasSpo2) caps.spo2 = true;
+      if (hasVo2) caps.vo2_max = true;
+      if (hasResp) caps.respiration = true;
+      if (hasStress) caps.stress = true;
       if (hasAny((b) => b?.fitness_age != null || b?.raw_payload?.telemetry_extra?.fitness_age_detail?.current_age != null)) {
         caps.fitness_age = true;
       }
-      if (hasAny((b) => b?.body_battery_max != null || b?.raw_payload?.telemetry_extra?.bb_current != null)) {
-        caps.body_battery = true;
+      if (hasBb) caps.body_battery = true;
+
+      if (isHcBrand && bios.length >= 5) {
+        if (!hasFloors && overrides.floors !== true) caps.floors = false;
+        if (!hasHrv && overrides.hrv !== true) caps.hrv = false;
+        if (!hasSkinTemp && overrides.skin_temp !== true) caps.skin_temp = false;
+        if (!hasSpo2 && overrides.spo2 !== true) caps.spo2 = false;
+        if (!hasResp && overrides.respiration !== true) caps.respiration = false;
+        if (!hasStress && overrides.stress !== true) caps.stress = false;
+        if (!hasBb && overrides.body_battery !== true) caps.body_battery = false;
+      }
+      if (isHcBrand && bios.length >= 10 && !hasVo2 && overrides.vo2_max !== true) {
+        caps.vo2_max = false;
       }
     }
     return caps;
@@ -459,6 +487,7 @@
   }
 
   window.GarminProfile = {
+    CAPABILITY_PRESET_VERSION,
     DEVICE_CATALOG,
     getModelCapabilities,
     resolveEffectiveCapabilities,
