@@ -2948,7 +2948,24 @@ jobs:
               private const val KEY_BG_ENABLED = "hc_bg_enabled"
               private const val KEY_LAST_BG_AT = "hc_last_bg_at"
               private const val KEY_LAST_BG_ERR = "hc_last_bg_err"
+              private const val KEY_PREF_SOURCE = "hc_preferred_source"
               private const val BG_WORK_NAME = "vitalarc_hc_periodic_sync"
+
+              // v1.0.32 — Birden fazla saat/uygulama Health Connect'e yazınca uyku, antrenman ve nabız ölçümleri
+              // için tercih edilen kaynak paketi (boş = otomatik). Arka plan senkronu da aynı tercihi kullanır.
+              @JvmStatic
+              fun setPreferredSource(context: Context, pkg: String?) {
+                  val clean = pkg?.trim().orEmpty()
+                  context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                      .putString(KEY_PREF_SOURCE, clean)
+                      .apply()
+              }
+
+              @JvmStatic
+              fun getPreferredSource(context: Context): String {
+                  return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                      .getString(KEY_PREF_SOURCE, "").orEmpty()
+              }
               private val IST_ZONE: ZoneId = ZoneId.of("Europe/Istanbul")
 
               private val BASE_PERMS: Set<String> = setOf(
@@ -3047,6 +3064,8 @@ jobs:
                   obj.put("background_sync_configured", bgEnabled)
                   obj.put("last_bg_sync_at", if (lastBgAt > 0L) lastBgAt else JSONObject.NULL)
                   obj.put("last_bg_sync_error", if (!lastBgErr.isNullOrBlank()) lastBgErr else JSONObject.NULL)
+                  obj.put("preferred_source", prefs.getString(KEY_PREF_SOURCE, "").orEmpty())
+                  obj.put("supports_source_pref", true)
                   return obj.toString()
               }
 
@@ -3281,13 +3300,14 @@ jobs:
                   var totalKcal: Double? = null,
                   var bmrKcal: Double? = null,
                   var floors: Double? = null,
-                  val rhrVals: MutableList<Long> = mutableListOf(),
-                  val hrVals: MutableList<Long> = mutableListOf(),
-                  val hrvVals: MutableList<Double> = mutableListOf(),
-                  val spo2Vals: MutableList<Double> = mutableListOf(),
-                  val respVals: MutableList<Double> = mutableListOf(),
-                  val skinTempVals: MutableList<Double> = mutableListOf(),
+                  val rhrVals: MutableList<Pair<String, Long>> = mutableListOf(),
+                  val hrVals: MutableList<Pair<String, Long>> = mutableListOf(),
+                  val hrvVals: MutableList<Pair<String, Double>> = mutableListOf(),
+                  val spo2Vals: MutableList<Pair<String, Double>> = mutableListOf(),
+                  val respVals: MutableList<Pair<String, Double>> = mutableListOf(),
+                  val skinTempVals: MutableList<Pair<String, Double>> = mutableListOf(),
                   var vo2Max: Double? = null,
+                  var vo2Src: String? = null,
                   var sleepSec: Long = 0L,
                   var deepSec: Long = 0L,
                   var lightSec: Long = 0L,
@@ -3323,6 +3343,17 @@ jobs:
                   val origins = mutableSetOf<String>()
                   fun trackOrigin(pkg: String?) {
                       if (!pkg.isNullOrBlank()) origins.add(pkg)
+                  }
+
+                  // v1.0.32 — Çoklu kaynak: tercih edilen paket (boş = otomatik). Ölçümlerde gün başına tek kaynak
+                  // seçilir (tercih edilen varsa o, yoksa o gün en çok örnek yazan); kaynaklar karıştırılmaz.
+                  val preferred = getPreferredSource(context)
+                  fun <T> pickSrc(items: List<Pair<String, T>>): List<T> {
+                      if (items.isEmpty()) return emptyList()
+                      val byOrigin = items.groupBy({ it.first }, { it.second })
+                      val key = if (preferred.isNotBlank() && byOrigin.containsKey(preferred)) preferred
+                          else byOrigin.maxByOrNull { it.value.size }?.key
+                      return byOrigin[key] ?: emptyList()
                   }
 
                   // 1. Daily totals via AggregateGroupByPeriod (steps, calories, floors)
@@ -3364,8 +3395,35 @@ jobs:
                       try {
                           val sleepFilter = TimeRangeFilter.between(startInstant.minusSeconds(18 * 3600L), endInstant)
                           val resp = client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, sleepFilter))
-                          for (rec in resp.records) {
+                          // v1.0.32 — Zamanda örtüşen uyku kayıtları (iki saat / telefon aynı geceyi yazınca) TOPLANMAZ:
+                          // örtüşenler bir küme olur, kümeden tek kayıt seçilir (tercih edilen kaynak > evreli > en uzun).
+                          // Örtüşmeyen kayıtlar (ör. gündüz şekerlemesi) eskisi gibi eklenir.
+                          val sortedSleep = resp.records.sortedBy { it.startTime }
+                          val sleepClusters = mutableListOf<MutableList<SleepSessionRecord>>()
+                          var clusterEnd: Instant? = null
+                          for (rec in sortedSleep) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
+                              val ce = clusterEnd
+                              if (ce != null && sleepClusters.isNotEmpty() && rec.startTime.isBefore(ce)) {
+                                  sleepClusters.last().add(rec)
+                                  if (rec.endTime.isAfter(ce)) clusterEnd = rec.endTime
+                              } else {
+                                  sleepClusters.add(mutableListOf(rec))
+                                  clusterEnd = rec.endTime
+                              }
+                          }
+                          fun sleepScore(rec: SleepSessionRecord): Double {
+                              val dur = (rec.endTime.epochSecond - rec.startTime.epochSecond).coerceAtLeast(0L).toDouble()
+                              val staged = rec.stages.any {
+                                  it.stage == SleepSessionRecord.STAGE_TYPE_DEEP ||
+                                      it.stage == SleepSessionRecord.STAGE_TYPE_REM ||
+                                      it.stage == SleepSessionRecord.STAGE_TYPE_LIGHT
+                              }
+                              val pref = preferred.isNotBlank() && rec.metadata.dataOrigin.packageName == preferred
+                              return (if (pref) 1e12 else 0.0) + (if (staged) 1e9 else 0.0) + dur
+                          }
+                          for (cluster in sleepClusters) {
+                              val rec = cluster.maxByOrNull { sleepScore(it) } ?: continue
                               val acc = accFor(rec.endTime) ?: continue
                               val totalDur = (rec.endTime.epochSecond - rec.startTime.epochSecond).coerceAtLeast(0L)
                               var deep = 0L
@@ -3404,7 +3462,7 @@ jobs:
                           val resp = client.readRecords(ReadRecordsRequest(RestingHeartRateRecord::class, sysFilter))
                           for (rec in resp.records) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
-                              accFor(rec.time)?.rhrVals?.add(rec.beatsPerMinute)
+                              accFor(rec.time)?.rhrVals?.add(rec.metadata.dataOrigin.packageName to rec.beatsPerMinute)
                           }
                       } catch (_: Throwable) {}
                   }
@@ -3413,8 +3471,9 @@ jobs:
                           val resp = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, sysFilter))
                           for (rec in resp.records) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
+                              val hrPkg = rec.metadata.dataOrigin.packageName
                               for (s in rec.samples) {
-                                  accFor(s.time)?.hrVals?.add(s.beatsPerMinute)
+                                  accFor(s.time)?.hrVals?.add(hrPkg to s.beatsPerMinute)
                               }
                           }
                       } catch (_: Throwable) {}
@@ -3424,7 +3483,7 @@ jobs:
                           val resp = client.readRecords(ReadRecordsRequest(HeartRateVariabilityRmssdRecord::class, sysFilter))
                           for (rec in resp.records) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
-                              accFor(rec.time)?.hrvVals?.add(rec.heartRateVariabilityMillis)
+                              accFor(rec.time)?.hrvVals?.add(rec.metadata.dataOrigin.packageName to rec.heartRateVariabilityMillis)
                           }
                       } catch (_: Throwable) {}
                   }
@@ -3433,7 +3492,7 @@ jobs:
                           val resp = client.readRecords(ReadRecordsRequest(OxygenSaturationRecord::class, sysFilter))
                           for (rec in resp.records) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
-                              accFor(rec.time)?.spo2Vals?.add(rec.percentage.value)
+                              accFor(rec.time)?.spo2Vals?.add(rec.metadata.dataOrigin.packageName to rec.percentage.value)
                           }
                       } catch (_: Throwable) {}
                   }
@@ -3442,7 +3501,7 @@ jobs:
                           val resp = client.readRecords(ReadRecordsRequest(RespiratoryRateRecord::class, sysFilter))
                           for (rec in resp.records) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
-                              accFor(rec.time)?.respVals?.add(rec.rate)
+                              accFor(rec.time)?.respVals?.add(rec.metadata.dataOrigin.packageName to rec.rate)
                           }
                       } catch (_: Throwable) {}
                   }
@@ -3452,8 +3511,9 @@ jobs:
                           for (rec in resp.records) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
                               val acc = accFor(rec.endTime) ?: accFor(rec.startTime) ?: continue
+                              val stPkg = rec.metadata.dataOrigin.packageName
                               for (d in rec.deltas) {
-                                  acc.skinTempVals.add(d.delta.inCelsius)
+                                  acc.skinTempVals.add(stPkg to d.delta.inCelsius)
                               }
                           }
                       } catch (_: Throwable) {}
@@ -3463,7 +3523,13 @@ jobs:
                           val resp = client.readRecords(ReadRecordsRequest(Vo2MaxRecord::class, sysFilter))
                           for (rec in resp.records) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
-                              accFor(rec.time)?.vo2Max = rec.vo2MillilitersPerMinuteKilogram
+                              val vAcc = accFor(rec.time)
+                              val vPkg = rec.metadata.dataOrigin.packageName
+                              // Tercih edilen kaynağın değeri diğerlerinin üzerine yazar; tercih yoksa ilk gelen kalır.
+                              if (vAcc != null && (vAcc.vo2Max == null || (preferred.isNotBlank() && vPkg == preferred))) {
+                                  vAcc.vo2Max = rec.vo2MillilitersPerMinuteKilogram
+                                  vAcc.vo2Src = vPkg
+                              }
                           }
                       } catch (_: Throwable) {}
                   }
@@ -3500,25 +3566,31 @@ jobs:
                       acc.totalKcal?.let { dObj.put("total_kilocalories", it.roundToInt()) }
                       acc.bmrKcal?.let { dObj.put("bmr_kcal", it.roundToInt()) }
                       acc.floors?.let { dObj.put("floors_ascended", it.roundToInt()) }
-                      if (acc.rhrVals.isNotEmpty()) {
-                          dObj.put("rhr", acc.rhrVals.average().roundToInt())
+                      val rhrPick = pickSrc(acc.rhrVals)
+                      val hrPick = pickSrc(acc.hrVals)
+                      val hrvPick = pickSrc(acc.hrvVals)
+                      val spo2Pick = pickSrc(acc.spo2Vals)
+                      val respPick = pickSrc(acc.respVals)
+                      val skinPick = pickSrc(acc.skinTempVals)
+                      if (rhrPick.isNotEmpty()) {
+                          dObj.put("rhr", rhrPick.average().roundToInt())
                       }
-                      if (acc.hrVals.isNotEmpty()) {
-                          acc.hrVals.minOrNull()?.let { dObj.put("min_hr", it) }
-                          acc.hrVals.maxOrNull()?.let { dObj.put("max_hr", it) }
+                      if (hrPick.isNotEmpty()) {
+                          hrPick.minOrNull()?.let { dObj.put("min_hr", it) }
+                          hrPick.maxOrNull()?.let { dObj.put("max_hr", it) }
                       }
-                      if (acc.hrvVals.isNotEmpty()) {
-                          dObj.put("hrv_nightly_avg", acc.hrvVals.average().roundToInt())
+                      if (hrvPick.isNotEmpty()) {
+                          dObj.put("hrv_nightly_avg", hrvPick.average().roundToInt())
                       }
-                      if (acc.spo2Vals.isNotEmpty()) {
-                          dObj.put("spo2_avg", (acc.spo2Vals.average() * 10.0).roundToInt() / 10.0)
-                          acc.spo2Vals.minOrNull()?.let { dObj.put("spo2_min", it.roundToInt()) }
+                      if (spo2Pick.isNotEmpty()) {
+                          dObj.put("spo2_avg", (spo2Pick.average() * 10.0).roundToInt() / 10.0)
+                          spo2Pick.minOrNull()?.let { dObj.put("spo2_min", it.roundToInt()) }
                       }
-                      if (acc.respVals.isNotEmpty()) {
-                          dObj.put("sleep_respiration_avg", (acc.respVals.average() * 10.0).roundToInt() / 10.0)
+                      if (respPick.isNotEmpty()) {
+                          dObj.put("sleep_respiration_avg", (respPick.average() * 10.0).roundToInt() / 10.0)
                       }
-                      if (acc.skinTempVals.isNotEmpty()) {
-                          dObj.put("skin_temp_deviation", (acc.skinTempVals.average() * 100.0).roundToInt() / 100.0)
+                      if (skinPick.isNotEmpty()) {
+                          dObj.put("skin_temp_deviation", (skinPick.average() * 100.0).roundToInt() / 100.0)
                       }
                       acc.vo2Max?.let { dObj.put("vo2_max", (it * 10.0).roundToInt() / 10.0) }
                       if (acc.sleepSec >= 1800) {
@@ -3538,8 +3610,32 @@ jobs:
                   if (granted.contains(HealthPermission.getReadPermission(ExerciseSessionRecord::class))) {
                       try {
                           val exResp = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, sysFilter))
-                          for (ex in exResp.records.sortedByDescending { it.startTime }.take(35)) {
+                          // v1.0.32 — Aynı antrenmanı iki kaynak yazınca (kısa olanın en az %50'si örtüşüyorsa) tek kayda
+                          // indirilir: tercih edilen kaynak > rotası olan > en uzun.
+                          fun exScore(e: ExerciseSessionRecord): Double {
+                              val dur = (e.endTime.epochSecond - e.startTime.epochSecond).coerceAtLeast(0L).toDouble()
+                              val pref = preferred.isNotBlank() && e.metadata.dataOrigin.packageName == preferred
+                              val hasRoute = try { e.exerciseRouteResult is ExerciseRouteResult.Data } catch (_: Throwable) { false }
+                              return (if (pref) 1e12 else 0.0) + (if (hasRoute) 1e9 else 0.0) + dur
+                          }
+                          fun overlapRatio(a: ExerciseSessionRecord, b: ExerciseSessionRecord): Double {
+                              val st = maxOf(a.startTime.epochSecond, b.startTime.epochSecond)
+                              val en = minOf(a.endTime.epochSecond, b.endTime.epochSecond)
+                              if (en <= st) return 0.0
+                              val shorter = minOf(
+                                  (a.endTime.epochSecond - a.startTime.epochSecond).coerceAtLeast(1L),
+                                  (b.endTime.epochSecond - b.startTime.epochSecond).coerceAtLeast(1L)
+                              )
+                              return (en - st).toDouble() / shorter.toDouble()
+                          }
+                          val exKept = mutableListOf<ExerciseSessionRecord>()
+                          for (ex in exResp.records.sortedBy { it.startTime }) {
                               trackOrigin(ex.metadata.dataOrigin.packageName)
+                              val dupIdx = exKept.indexOfFirst { overlapRatio(it, ex) >= 0.5 }
+                              if (dupIdx < 0) exKept.add(ex)
+                              else if (exScore(ex) > exScore(exKept[dupIdx])) exKept[dupIdx] = ex
+                          }
+                          for (ex in exKept.sortedByDescending { it.startTime }.take(35)) {
                               val sessFilter = TimeRangeFilter.between(ex.startTime, ex.endTime)
                               val durSec = (ex.endTime.epochSecond - ex.startTime.epochSecond).coerceAtLeast(1L)
 
@@ -3576,7 +3672,10 @@ jobs:
                               if (granted.contains(HealthPermission.getReadPermission(HeartRateRecord::class)) && ex.endTime.isAfter(ex.startTime)) {
                                   try {
                                       val hrResp = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, sessFilter))
-                                      val allSamples = hrResp.records.flatMap { it.samples }.sortedBy { it.time }
+                                      // v1.0.32 — Nabız serisi yalnızca antrenmanı yazan kaynaktan (yoksa tümü); iki saat karışmaz.
+                                      val sameSrc = hrResp.records.filter { it.metadata.dataOrigin.packageName == ex.metadata.dataOrigin.packageName }
+                                      val hrRecs = if (sameSrc.isNotEmpty()) sameSrc else hrResp.records
+                                      val allSamples = hrRecs.flatMap { it.samples }.sortedBy { it.time }
                                       if (allSamples.isNotEmpty()) {
                                           avgHr = allSamples.map { it.beatsPerMinute }.average().roundToInt()
                                           maxHr = allSamples.maxOf { it.beatsPerMinute }.toInt()
@@ -3701,6 +3800,10 @@ jobs:
 
                   val root = JSONObject()
                   root.put("source_app", sourceApp)
+                  val originsArr = JSONArray()
+                  for (o in origins.sorted()) originsArr.put(o)
+                  root.put("origins", originsArr)
+                  root.put("preferred_source", preferred)
                   root.put("days", daysJson)
                   root.put("activities", actsJson)
                   root.put("body_records", bodyJson)
@@ -4131,6 +4234,16 @@ jobs:
                   @JavascriptInterface
                   public void clearBackgroundSync() {
                       HealthConnectHelper.clearBackgroundSync(MainActivity.this);
+                  }
+
+                  @JavascriptInterface
+                  public void setPreferredSource(String pkg) {
+                      HealthConnectHelper.setPreferredSource(MainActivity.this, pkg);
+                  }
+
+                  @JavascriptInterface
+                  public String getPreferredSource() {
+                      return HealthConnectHelper.getPreferredSource(MainActivity.this);
                   }
               }
 

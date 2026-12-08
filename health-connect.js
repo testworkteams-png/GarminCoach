@@ -79,6 +79,107 @@
     }
   }
 
+  // v163 — Aynı anda birden çok saat (ör. Fitbit + Galaxy Watch) Health Connect'e yazıyorsa
+  // uyku / antrenman / nabız için tek ana kaynak seçilir (APK 1.0.32+; seçim cihazda saklanır).
+  const HC_ORIGINS_KEY = "vitalarc_hc_origins";
+  const HC_SOURCE_LABELS = {
+    "com.sec.android.app.shealth": "Samsung Health (Galaxy Watch)",
+    "com.fitbit.FitbitMobile": "Google Health (Fitbit / Pixel Watch)",
+    "com.google.android.apps.fitness": "Google Fit",
+    "com.google.android.apps.healthdata": "Health Connect (telefon)",
+  };
+
+  function sourceLabel(pkg) {
+    return HC_SOURCE_LABELS[pkg] || pkg;
+  }
+
+  function supportsSourcePref() {
+    return isNativeAvailable() && typeof window.VitalArcHealthConnect.setPreferredSource === "function";
+  }
+
+  function getStoredOrigins() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(HC_ORIGINS_KEY) || "[]");
+      return Array.isArray(arr) ? arr.filter((x) => typeof x === "string" && x) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function storeOrigins(list) {
+    if (!Array.isArray(list)) return;
+    const clean = list.filter((x) => typeof x === "string" && x && x !== "com.google.android.apps.healthdata");
+    try {
+      localStorage.setItem(HC_ORIGINS_KEY, JSON.stringify(clean.slice(0, 12)));
+    } catch (_) {}
+  }
+
+  function getPreferredSource(st) {
+    try {
+      if (supportsSourcePref() && typeof window.VitalArcHealthConnect.getPreferredSource === "function") {
+        return String(window.VitalArcHealthConnect.getPreferredSource() || "");
+      }
+    } catch (_) {}
+    return String(st?.preferred_source || "");
+  }
+
+  function renderSourcePicker(st, nativeOk) {
+    const box = document.getElementById("settings-hc-source");
+    if (!box) return;
+    const permsOk = nativeOk && st.sdk_code === 3 && (st.has_core_permissions || st.granted_count > 0);
+    const origins = getStoredOrigins();
+    const pref = getPreferredSource(st);
+    if (!permsOk || (origins.length < 2 && !pref)) {
+      box.classList.add("hidden");
+      box.innerHTML = "";
+      return;
+    }
+    const opts = [...origins];
+    if (pref && !opts.includes(pref)) opts.push(pref);
+    const canSet = supportsSourcePref();
+    const optionsHtml = [`<option value=""${pref ? "" : " selected"}>Otomatik (en çok veri gönderen)</option>`]
+      .concat(opts.map((pkg) => `<option value="${esc(pkg)}"${pkg === pref ? " selected" : ""}>${esc(sourceLabel(pkg))}</option>`))
+      .join("");
+    box.innerHTML = `
+      <label for="sel-hc-source">Uyku, antrenman ve nabız için ana kaynak</label>
+      <select id="sel-hc-source" data-hc-action="set-source"${canSet ? "" : " disabled"}>${optionsHtml}</select>
+      <div class="st-status-note" style="margin-top:6px;">${
+        canSet
+          ? `Telefonunda birden fazla saat uygulaması algılandı (<strong>${esc(opts.map(sourceLabel).join(", "))}</strong>). Uyku ve antrenmanlar çift sayılmaz; çakışmada seçtiğin kaynak esas alınır. Adım ve kalori Health Connect öncelik sırasına göre zaten tekilleştirilir.`
+          : "Birden fazla saat uygulaması algılandı. Ana kaynak seçimi için VitalArc uygulamasını güncelle (<strong>v1.0.32+</strong>)."
+      }</div>`;
+    box.classList.remove("hidden");
+  }
+
+  function setPreferredSource(pkg) {
+    if (!supportsSourcePref()) {
+      toast("Bu özellik için VitalArc uygulamasını güncelle (v1.0.32+).");
+      renderConnectionCard();
+      return;
+    }
+    const val = String(pkg || "");
+    try {
+      window.VitalArcHealthConnect.setPreferredSource(val);
+    } catch (e) {
+      toast(`Kaynak kaydedilemedi: ${e.message}`);
+      return;
+    }
+    toast(val ? `✓ Ana kaynak: ${sourceLabel(val)} — veriler yeniden eşitleniyor...` : "✓ Ana kaynak otomatik — veriler yeniden eşitleniyor...");
+    syncNow({ days: 14, silent: false });
+  }
+
+  let _sourceDelegated = false;
+  function bindSourceDelegation() {
+    if (_sourceDelegated) return;
+    _sourceDelegated = true;
+    document.addEventListener("change", (ev) => {
+      const el = ev.target;
+      if (el && el.dataset && el.dataset.hcAction === "set-source") {
+        setPreferredSource(el.value);
+      }
+    });
+  }
+
   function renderConnectionCard() {
     const card = document.getElementById("hc-integration-card");
     if (!card) return;
@@ -138,6 +239,8 @@
       hintEl.innerHTML = hintHtml;
       hintEl.dataset.state = st.has_core_permissions || integ?.connection_status === "CONNECTED" ? "ok" : nativeOk ? "warn" : "idle";
     }
+
+    renderSourcePicker(st, nativeOk);
 
     if (btnConnect) {
       btnConnect.disabled = !nativeOk || st.sdk_code === 1;
@@ -262,6 +365,7 @@
       try {
         if (!silent) toast("Health Connect verileri okunuyor...");
         const payload = await readNativePayloadAsync(days);
+        if (Array.isArray(payload?.origins)) storeOrigins(payload.origins);
         const res = await deps.apiCall({
           action: "ingestHealthConnect",
           days: Array.isArray(payload?.days) ? payload.days : [],
@@ -383,7 +487,7 @@
       const keys = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && k.startsWith("vitalarc_hc_bg_cfg_")) keys.push(k);
+        if (k && (k.startsWith("vitalarc_hc_bg_cfg_") || k === HC_ORIGINS_KEY)) keys.push(k);
       }
       keys.forEach((k) => {
         try { localStorage.removeItem(k); } catch (_) {}
@@ -395,6 +499,7 @@
     if (nextDeps && typeof nextDeps === "object") {
       deps = { ...deps, ...nextDeps };
     }
+    bindSourceDelegation();
     renderConnectionCard();
     if (isNativeAvailable() && isHealthConnectUser()) {
       syncBackgroundConfigIfNeeded(false);
@@ -415,5 +520,6 @@
     renderConnectionCard,
     onNativeReadResult,
     onNativePermissionResult,
+    setPreferredSource,
   };
 })();
