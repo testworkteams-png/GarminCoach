@@ -66,6 +66,9 @@ def build_garmin_kwargs(api: Garmin, row: Dict[str, Any]) -> Dict[str, Any]:
     return {k: v for k, v in non_null.items() if k in sig.parameters}
 
 
+DEFAULT_OWNER_USER_ID = "c4953941-0b4f-42b1-b18c-a3c8693aa32f"
+
+
 def get_disabled_auto_sync_users(supabase: Client) -> Set[str]:
     resp = supabase.table("user_settings").select("user_id, garmin_auto_sync_scale").execute()
     disabled: Set[str] = set()
@@ -86,13 +89,23 @@ def main() -> int:
         return 1
 
     supabase = create_client(supabase_url, supabase_key)
-    target_user_id = os.getenv("TARGET_USER_ID", "").strip()
-    if target_user_id:
-        try:
-            target_user_id = str(uuid.UUID(target_user_id))
-        except ValueError:
-            print("[HATA] Geçersiz TARGET_USER_ID UUID formatı.", file=sys.stderr)
-            return 1
+    # v168 — GARMIN_EMAIL/GARMIN_PASSWORD hesap sahibinin Garmin hesabıdır. Bu yüzden yalnızca sahibin
+    # tartı ölçümleri aktarılır; başka kullanıcının ölçümü asla bu hesaba yazılmaz (önceden tek kullanıcı
+    # bekliyorsa hangi kullanıcı olduğuna bakılmadan aktarılıyordu).
+    owner_user_id = os.getenv("OWNER_USER_ID", "").strip() or DEFAULT_OWNER_USER_ID
+    target_user_id = os.getenv("TARGET_USER_ID", "").strip() or owner_user_id
+    try:
+        target_user_id = str(uuid.UUID(target_user_id))
+        owner_user_id = str(uuid.UUID(owner_user_id))
+    except ValueError:
+        print("[HATA] Geçersiz TARGET_USER_ID / OWNER_USER_ID UUID formatı.", file=sys.stderr)
+        return 1
+    if target_user_id != owner_user_id:
+        print(
+            "[HATA] Güvenlik gereği yalnızca hesap sahibinin ölçümleri sahibin Garmin hesabına aktarılabilir.",
+            file=sys.stderr,
+        )
+        return 1
 
     disabled_users = get_disabled_auto_sync_users(supabase)
 
