@@ -340,7 +340,7 @@ function setupTabs() {
       }
       renderTabIfDirty(target);
       if (target === "admin") {
-        requestAnimationFrame(() => window.GarminAdmin?.loadOverview?.());
+        requestAnimationFrame(() => window.GarminAdmin?.loadOverview?.(false));
       }
       if (target === "dashboard") {
         requestAnimationFrame(syncLabCarouselHeight);

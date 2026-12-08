@@ -31,6 +31,9 @@
     dbLatency: null,
     dbLoading: false,
     loadedAt: null,
+    uid: null,
+    overviewAt: 0,
+    prefetchScheduled: false,
     editingUser: null,
     tab: "overview",
     userQuery: "",
@@ -178,8 +181,78 @@
     if (sbClient) _state.sb = sbClient;
     const isAdmin = settings?.role === "admin" || auth?.userId === OWNER_UUID;
     _state.isAdmin = Boolean(isAdmin);
+    // v155 — Kullanıcı değiştiyse önceki oturumun bellekteki panel verisini bırak.
+    const uid = auth?.userId || null;
+    if (uid !== _state.uid || !_state.isAdmin) {
+      _state.uid = uid;
+      _state.overview = null;
+      _state.overviewAt = 0;
+      _state.db = null;
+      _state.loadedAt = null;
+      _state.prefetchScheduled = false;
+    }
     document.getElementById("nav-btn-admin")?.classList.toggle("hidden", !_state.isAdmin);
     document.getElementById("profile-menu-admin")?.classList.toggle("hidden", !_state.isAdmin);
+    if (_state.isAdmin && !_state.prefetchScheduled) {
+      _state.prefetchScheduled = true;
+      setTimeout(() => {
+        const run = () => prefetch();
+        if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 4000 });
+        else run();
+      }, 2500);
+    }
+  }
+
+  // v155 — Yönetici için panel verisi uygulama boştayken arka planda çekilir; yalnızca bellekte tutulur.
+  function prefetch() {
+    if (!_state.isAdmin || _state.overview) return;
+    startOverview();
+    startDb();
+  }
+
+  let _ovPromise = null;
+  let _dbPromise = null;
+
+  function startOverview() {
+    if (!_ovPromise) {
+      _ovPromise = callApi({ action: "adminListOverview" })
+        .then(
+          (v) => {
+            _state.overview = v;
+            _state.overviewErr = null;
+            _state.overviewAt = Date.now();
+            _state.loadedAt = new Date();
+          },
+          (err) => {
+            _state.overviewErr = err?.message || "Bilinmeyen hata";
+          }
+        )
+        .finally(() => {
+          _ovPromise = null;
+        });
+    }
+    return _ovPromise;
+  }
+
+  function startDb() {
+    if (!_dbPromise) {
+      _state.dbLoading = true;
+      _dbPromise = fetchDbHealth()
+        .then(
+          (v) => {
+            _state.db = v;
+            _state.dbErr = null;
+          },
+          (err) => {
+            _state.dbErr = err?.message || "Bilinmeyen hata";
+          }
+        )
+        .finally(() => {
+          _state.dbLoading = false;
+          _dbPromise = null;
+        });
+    }
+    return _dbPromise;
   }
 
   async function callApi(payload) {
@@ -199,49 +272,46 @@
     return data;
   }
 
-  async function loadOverview() {
+  // v155 — Önce bellekteki veri anında gösterilir, yenisi arka planda gelir (stale-while-revalidate).
+  // Genel bakış ve DB sağlığı birbirini beklemeden ayrı ayrı çizilir.
+  // force=false (sekmeye giriş): veri 60 sn'den tazeyse yeniden çekilmez.
+  async function loadOverview(force = true) {
     if (!_state.isAdmin) return;
     const root = document.getElementById("admin-panel-root");
     if (!root) return;
-    if (!_state.overview) root.innerHTML = renderSkeleton();
-    else setRefreshing(true);
-    _state.dbLoading = true;
-    const [ov, db] = await Promise.allSettled([callApi({ action: "adminListOverview" }), fetchDbHealth()]);
-    _state.dbLoading = false;
-    if (ov.status === "fulfilled") {
-      _state.overview = ov.value;
-      _state.overviewErr = null;
+    if (_state.overview) {
+      if (!document.getElementById("adm-view")) render();
     } else {
-      _state.overviewErr = ov.reason?.message || "Bilinmeyen hata";
+      root.innerHTML = renderSkeleton();
     }
-    if (db.status === "fulfilled") {
-      _state.db = db.value;
-      _state.dbErr = null;
-    } else {
-      _state.dbErr = db.reason?.message || "Bilinmeyen hata";
-    }
-    _state.loadedAt = new Date();
-    if (!_state.overview) {
-      root.innerHTML = `<div class="adm-shell"><div class="adm-empty is-crit">${ic("alert")}<div><strong>Yönetim verisi alınamadı</strong><p>${esc(_state.overviewErr)}</p></div><button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadOverview()">Tekrar dene</button></div></div>`;
-      return;
-    }
-    render();
+    const fresh = _state.overview && Date.now() - (_state.overviewAt || 0) < 60000;
+    if (!force && fresh && !_ovPromise && !_dbPromise) return;
+
+    setRefreshing(true);
+    const ovP = startOverview().then(() => {
+      if (!_state.overview) {
+        root.innerHTML = `<div class="adm-shell"><div class="adm-empty is-crit">${ic("alert")}<div><strong>Yönetim verisi alınamadı</strong><p>${esc(_state.overviewErr)}</p></div><button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadOverview()">Tekrar dene</button></div></div>`;
+        return;
+      }
+      render();
+    });
+    const dbP = startDb().then(() => {
+      if (!_state.overview || !document.getElementById("adm-view")) return;
+      renderHeader();
+      renderTabs();
+      if (_state.tab === "overview" || _state.tab === "database") renderView();
+    });
+    await Promise.allSettled([ovP, dbP]);
+    setRefreshing(false);
   }
 
   async function refreshDb() {
     _state.dbLoading = true;
     renderView();
-    try {
-      _state.db = await fetchDbHealth();
-      _state.dbErr = null;
-    } catch (err) {
-      _state.dbErr = err.message;
-    } finally {
-      _state.dbLoading = false;
-      _state.loadedAt = new Date();
-      renderHeader();
-      renderView();
-    }
+    await startDb();
+    renderHeader();
+    renderTabs();
+    renderView();
   }
 
   function setRefreshing(on) {
@@ -418,7 +488,7 @@
       <div class="adm-header-side">
         <span class="adm-status is-${st.level}"><span class="adm-dot"></span>${esc(st.label)}</span>
         <span class="adm-updated mono">${_state.loadedAt ? `Güncellendi ${esc(fmtTime(_state.loadedAt))}` : ""}</span>
-        <button type="button" id="adm-refresh-btn" class="btn btn-sm adm-icon-btn" onclick="window.GarminAdmin.loadOverview()" aria-label="Verileri yenile" title="Yenile">${ic("refresh")}</button>
+        <button type="button" id="adm-refresh-btn" class="btn btn-sm adm-icon-btn${_ovPromise || _dbPromise ? " is-spinning" : ""}" onclick="window.GarminAdmin.loadOverview()" aria-label="Verileri yenile" title="Yenile">${ic("refresh")}</button>
       </div>`;
   }
 

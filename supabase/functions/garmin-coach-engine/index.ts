@@ -4881,25 +4881,37 @@ Deno.serve(async (req: Request) => {
       }
 
       if (action === "adminListOverview") {
+        // v59 — Tüm sorgular tek turda paralel; GitHub sürüm sorgusu en çok 900 ms beklenir,
+        // yetişmezse son duyurulan sürüm kaydı kullanılır (GitHub isteği arka planda önbelleği doldurur).
+        const sinceDate = new Date(Date.now() - 4 * 86400 * 1000).toISOString().slice(0, 10);
+        const REL_TIMEOUT = Symbol("rel_timeout");
         const [
           { data: usersPage, error: authErr },
           { data: allSettings, error: settingsErr },
           allInts,
           { data: invites, error: invitesErr },
           { data: appRelCfg },
-          latestRel,
+          relFast,
+          { data: lastAnnounced },
+          { data: recentBio },
+          { data: resetRows },
         ] = await Promise.all([
           supabase.auth.admin.listUsers({ page: 1, perPage: 200 }),
           supabase.from("athlete_settings").select("*").order("updated_at", { ascending: false }),
           getUserIntegrationSecrets(supabase, null),
           supabase.from("invite_codes").select("*").order("created_at", { ascending: false }).limit(100),
           supabase.from("app_runtime_config").select("*").eq("id", "android_release").maybeSingle(),
-          fetchLatestGithubReleaseCached(false),
-        ]);
-
-        // v141 — Veri sağlığı (son 4 gün) ve açık şifre sıfırlama talepleri
-        const sinceDate = new Date(Date.now() - 4 * 86400 * 1000).toISOString().slice(0, 10);
-        const [{ data: recentBio }, { data: resetRows }] = await Promise.all([
+          Promise.race([
+            fetchLatestGithubReleaseCached(false),
+            new Promise((resolve) => setTimeout(() => resolve(REL_TIMEOUT), 900)),
+          ]),
+          supabase
+            .from("app_release_announcements")
+            .select("version_code,version_name")
+            .order("version_code", { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+          // v141 — Veri sağlığı (son 4 gün) ve açık şifre sıfırlama talepleri
           supabase
             .from("daily_biometrics")
             .select("user_id,log_date,sleep_seconds,red_flags,updated_at")
@@ -4913,6 +4925,16 @@ Deno.serve(async (req: Request) => {
             .order("requested_at", { ascending: false })
             .limit(50),
         ]);
+        const latestRel: any = relFast !== REL_TIMEOUT
+          ? relFast
+          : lastAnnounced?.version_code
+            ? {
+                latest_version_code: Number(lastAnnounced.version_code),
+                latest_version_name: lastAnnounced.version_name || null,
+                tag_name: lastAnnounced.version_name ? `v${lastAnnounced.version_name}` : null,
+                stale: true,
+              }
+            : null;
         const bioMap = new Map<string, any[]>();
         for (const r of recentBio || []) {
           const arr = bioMap.get(r.user_id) || [];
