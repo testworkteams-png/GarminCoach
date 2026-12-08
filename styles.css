@@ -13369,14 +13369,17 @@ html[data-theme="weather_sunny"] .wk-rot-pct.is-warn { color: #a86b15; }
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
-/* 1. Açılış & Oturum Doğrulama Ekranı (#app-boot-splash) */
+/* 1. Açılış & Oturum Doğrulama Ekranı (#app-boot-splash) — v154 "Kadran imzası"
+   Tek ana hareket: kehribar yay kadranı doldurur (bekleme süresini anlatır; dönen yay, ters dönen iç halka
+   ve alt çubuk kaldırıldı). Sıra: nabız bir kez çizilir → isim geniş aralıktan yerine oturur → alt yazı.
+   İsim 0,5 sn içinde okunur; açılış uzarsa yay %95'e kadar yavaşça ilerler, nabız hafifçe atar. */
 #app-boot-splash {
   background:
     radial-gradient(520px 360px at 50% 42%, rgba(236, 234, 226, 0.04) 0%, rgba(236, 234, 226, 0) 70%),
     var(--bg);
-  gap: 14px;
+  gap: 0;
   padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
-  transition: opacity 260ms var(--ease-out), transform 260ms var(--ease-out);
+  transition: opacity 280ms var(--ease-out), transform 280ms var(--ease-out);
 }
 
 #app-boot-splash.fade-out {
@@ -13385,14 +13388,12 @@ html[data-theme="weather_sunny"] .wk-rot-pct.is-warn { color: #a86b15; }
   pointer-events: none;
 }
 
-.boot-logo-wrap {
-  width: 108px;
-  height: 108px;
-  margin-bottom: 2px;
+#app-boot-splash .boot-logo-wrap {
+  width: 104px;
+  height: 104px;
 }
 
 .boot-dial-svg,
-.boot-inner-svg,
 .boot-ring-svg,
 .boot-pulse-svg {
   position: absolute;
@@ -13402,120 +13403,131 @@ html[data-theme="weather_sunny"] .wk-rot-pct.is-warn { color: #a86b15; }
   overflow: visible;
 }
 
-.boot-inner-svg {
-  animation: bootInnerCounter 11s linear infinite reverse;
-  will-change: transform;
+#app-boot-splash .boot-ring-svg {
+  animation: none;
 }
 
-.boot-ring-svg {
-  animation: bootBezelSweep 2.2s linear infinite;
-  will-change: transform;
-}
-
-.boot-index-12 {
-  animation: bootIndexBeat 1.75s var(--ease-out) infinite;
+#app-boot-splash .boot-arc {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: bootArcFill 9s linear 0.05s forwards;
 }
 
 #app-boot-splash .boot-ecg-base {
-  stroke: rgba(236, 234, 226, 0.14);
+  stroke: rgba(236, 234, 226, 0.12);
 }
 
 #app-boot-splash .boot-ecg-live {
   stroke: #eceae2;
-  stroke-dasharray: 42 100;
+  stroke-dasharray: 100;
   stroke-dashoffset: 100;
-  animation: bootPulseTrace 1.75s var(--ease-out) infinite;
+  animation:
+    bootEcgDraw 0.7s cubic-bezier(0.4, 0, 0.2, 1) 0.12s forwards,
+    bootEcgBeat 1.6s ease-in-out 1.3s infinite;
 }
 
-.boot-wordmark {
+#app-boot-splash .boot-wordmark {
+  margin-top: 22px;
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  justify-content: center;
 }
 
-.boot-title {
+#app-boot-splash .boot-title {
   font-family: "Barlow Condensed", "IBM Plex Sans", sans-serif;
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  line-height: 1.05;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.42em;
+  /* Son harften sonraki aralık kadar sol boşluk → kelime optik olarak ortalanır */
+  padding-left: 0.42em;
   color: var(--text);
+  white-space: nowrap;
+  opacity: 0;
 }
 
-.boot-sub {
-  font-family: "IBM Plex Mono", monospace;
+#app-boot-splash .boot-title-b {
+  color: var(--accent, #d4943a);
+  font-weight: 600;
+}
+
+#app-boot-splash.is-font-ready .boot-title {
+  animation: bootTrackIn 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s forwards;
+}
+
+#app-boot-splash .boot-sub {
+  margin-top: 14px;
+  min-height: 18px;
+  font-family: "IBM Plex Sans", sans-serif;
   font-size: 12px;
   font-weight: 400;
   letter-spacing: 0.01em;
   color: var(--text-secondary);
-  min-height: 18px;
   text-align: center;
+  opacity: 0;
+  animation: bootFadeIn 0.4s ease-out 0.85s forwards;
 }
 
-.boot-cal-track {
-  width: 116px;
-  height: 2px;
-  border-radius: 999px;
-  background: rgba(236, 234, 226, 0.10);
-  overflow: hidden;
-  margin-top: 2px;
+.boot-dots i {
+  font-style: normal;
+  animation: bootDot 1.2s ease-in-out infinite;
 }
+.boot-dots i:nth-child(2) { animation-delay: 0.2s; }
+.boot-dots i:nth-child(3) { animation-delay: 0.4s; }
 
-.boot-cal-bar {
-  width: 44px;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--accent, #d4943a);
-  animation: bootCalGlide 1.5s var(--ease-in-out) infinite;
-  will-change: transform;
-}
-
-@keyframes bootBezelSweep {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes bootInnerCounter {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes bootPulseTrace {
+@keyframes bootArcFill {
   0% {
     stroke-dashoffset: 100;
-    opacity: 0.35;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
-  45% {
-    stroke-dashoffset: 24;
-    opacity: 1;
-  }
-  85% {
-    stroke-dashoffset: -42;
-    opacity: 0.85;
+  26% {
+    stroke-dashoffset: 22;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
   }
   100% {
-    stroke-dashoffset: -42;
-    opacity: 0;
+    stroke-dashoffset: 5;
   }
 }
 
-@keyframes bootIndexBeat {
+@keyframes bootEcgDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes bootEcgBeat {
   0%, 100% {
-    opacity: 0.55;
+    opacity: 1;
   }
-  48% {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes bootTrackIn {
+  from {
+    opacity: 0;
+    letter-spacing: 0.72em;
+    padding-left: 0.72em;
+  }
+  to {
+    opacity: 1;
+    letter-spacing: 0.42em;
+    padding-left: 0.42em;
+  }
+}
+
+@keyframes bootFadeIn {
+  to {
     opacity: 1;
   }
 }
 
-@keyframes bootCalGlide {
-  0% {
-    transform: translateX(-44px);
+@keyframes bootDot {
+  0%, 100% {
+    opacity: 0.2;
   }
-  100% {
-    transform: translateX(116px);
+  50% {
+    opacity: 1;
   }
 }
 
@@ -13805,24 +13817,12 @@ html[data-theme="weather_sunny"] #app-boot-splash .boot-arc {
   stroke: #a86d1c;
 }
 
-html[data-theme="weather_sunny"] #app-boot-splash .boot-arc-pip {
-  fill: #c6862a;
-}
-
 html[data-theme="weather_sunny"] #app-boot-splash .boot-ecg-base {
   stroke: rgba(22, 23, 20, 0.12);
 }
 
 html[data-theme="weather_sunny"] #app-boot-splash .boot-ecg-live {
   stroke: #161714;
-}
-
-html[data-theme="weather_sunny"] .boot-cal-track {
-  background: rgba(22, 23, 20, 0.10);
-}
-
-html[data-theme="weather_sunny"] .boot-cal-bar {
-  background: #a86d1c;
 }
 
 html[data-theme="weather_sunny"] #auth-gate-overlay {
@@ -13938,20 +13938,24 @@ html[data-theme="weather_sunny"] #auth-gate-overlay .auth-error-box {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .boot-inner-svg,
-  .boot-ring-svg,
-  .boot-index-12,
+  #app-boot-splash .boot-arc,
   #app-boot-splash .boot-ecg-live,
-  .boot-cal-bar,
+  #app-boot-splash .boot-title,
+  #app-boot-splash.is-font-ready .boot-title,
+  #app-boot-splash .boot-sub,
+  .boot-dots i,
   .auth-shell {
     animation: none !important;
   }
+  #app-boot-splash .boot-arc {
+    stroke-dashoffset: 22;
+  }
   #app-boot-splash .boot-ecg-live {
-    stroke-dasharray: none;
     stroke-dashoffset: 0;
   }
-  .boot-cal-bar {
-    transform: translateX(36px);
+  #app-boot-splash .boot-title,
+  #app-boot-splash .boot-sub {
+    opacity: 1;
   }
 }
 

@@ -46,25 +46,31 @@
         <line class="boot-index-12" x1="256" y1="62" x2="256" y2="90" stroke="#d4943a" stroke-width="12" stroke-linecap="round" />
         <path class="boot-ecg-base" d="M158 264 H202 L226 206 L256 312 L286 228 L308 264 H354" fill="none" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
-      <svg class="boot-inner-svg" viewBox="48 48 416 416" focusable="false">
-        <circle class="boot-inner-ring" cx="256" cy="256" r="130" fill="none" stroke="#52564c" stroke-opacity="0.45" stroke-width="4" stroke-linecap="round" stroke-dasharray="4 14" />
-      </svg>
       <svg class="boot-ring-svg" viewBox="48 48 416 416" focusable="false">
-        <circle class="boot-arc" cx="256" cy="256" r="176" fill="none" stroke="#d4943a" stroke-width="14" stroke-linecap="round" stroke-dasharray="310 1106" transform="rotate(-90 256 256)" />
-        <circle class="boot-arc-pip" cx="256" cy="80" r="8" fill="#e6b15c" />
+        <circle class="boot-arc" cx="256" cy="256" r="176" fill="none" stroke="#d4943a" stroke-width="14" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90 256 256)" />
       </svg>
       <svg class="boot-pulse-svg" viewBox="48 48 416 416" focusable="false">
         <path class="boot-ecg-live" pathLength="100" d="M158 264 H202 L226 206 L256 312 L286 228 L308 264 H354" fill="none" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
     </div>
     <div class="boot-wordmark">
-      <div class="boot-title">VitalArc</div>
+      <span class="sr-only">VitalArc</span>
+      <div class="boot-title" lang="en" aria-hidden="true"><span class="boot-title-a">VITAL</span><span class="boot-title-b">ARC</span></div>
     </div>
-    <div class="boot-sub" id="boot-splash-text">Verileriniz hazırlanıyor...</div>
-    <div class="boot-cal-track" aria-hidden="true">
-      <div class="boot-cal-bar"></div>
-    </div>
+    <div class="boot-sub"><span id="boot-splash-text">Verileriniz hazırlanıyor</span><span class="boot-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></div>
   </div>
+  <script>
+    // v154 — İsim animasyonu Barlow Condensed yüklenince (en geç 600 ms) başlar; yedek yazı tipi görünüp değişmez.
+    (function () {
+      var s = document.getElementById("app-boot-splash");
+      var done = function () { if (s) s.classList.add("is-font-ready"); };
+      try {
+        if (document.fonts && document.fonts.load) {
+          Promise.race([document.fonts.load('500 22px "Barlow Condensed"'), new Promise(function (r) { setTimeout(r, 600); })]).then(done, done);
+        } else done();
+      } catch (_) { done(); }
+    })();
+  </script>
   <div id="theme-ambient-layer" class="theme-ambient-layer" aria-hidden="true"></div>
   <!-- MULTI-USER AUTHENTICATION GATE OVERLAY -->
   <div id="auth-gate-overlay" class="auth-gate-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="auth-gate-title">

@@ -9075,7 +9075,7 @@ async function initAuthGate() {
     const liveSess = liveData?.session;
     if (liveSess?.access_token && liveSess?.refresh_token && (saved || localStorage.length > 0)) {
       if (saved || liveSess.user) {
-        if (bootSub) bootSub.textContent = "Oturum doğrulanıyor...";
+        if (bootSub) bootSub.textContent = "Oturum doğrulanıyor";
         const remember = saved ? Boolean(saved.remembered) : true;
         await completeAuthSuccess({ session: liveSess, user: liveSess.user, _alreadyLive: true }, remember);
         hideBootSplash();
@@ -9085,7 +9085,7 @@ async function initAuthGate() {
   } catch (_) {}
 
   if (saved?.access_token && saved?.refresh_token) {
-    if (bootSub) bootSub.textContent = "Oturum doğrulanıyor...";
+    if (bootSub) bootSub.textContent = "Oturum doğrulanıyor";
     try {
       await completeAuthSuccess(saved, Boolean(saved.remembered));
       hideBootSplash();
