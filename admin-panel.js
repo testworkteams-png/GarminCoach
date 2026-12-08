@@ -262,6 +262,18 @@
   function lastDataAt(u) {
     return u.data_health?.last_data_at || u.last_tested_at || u.updated_at || null;
   }
+  // v142 — "Uygulama açtı": last_app_open_at yoksa/eskiyse uygulamanın bıraktığı diğer izlerden (sürüm bildirimi,
+  // uygulamadan gelen canlı konum) en yenisi kullanılır; şifreli giriş yalnızca son çare.
+  function lastAppOpenAt(u) {
+    const cands = [u.last_app_open_at, u.client_info?.at];
+    if (u.location_source === "LIVE_GPS" && u.location_live_source !== "background") cands.push(u.location_updated_at);
+    let best = null;
+    for (const c of cands) {
+      const t = c ? new Date(c).getTime() : NaN;
+      if (Number.isFinite(t) && (!best || t > best.t)) best = { iso: c, t };
+    }
+    return best ? best.iso : u.last_sign_in_at || null;
+  }
   function hoursSince(iso) {
     if (!iso) return Infinity;
     const t = new Date(iso).getTime();
@@ -498,14 +510,14 @@
 
     const recent = getUsers()
       .slice()
-      .sort((a, b) => new Date(b.last_app_open_at || b.last_sign_in_at || 0) - new Date(a.last_app_open_at || a.last_sign_in_at || 0))
+      .sort((a, b) => new Date(lastAppOpenAt(b) || 0) - new Date(lastAppOpenAt(a) || 0))
       .slice(0, 5);
     const recentHtml = recent.length
       ? `<ul class="adm-mini-list">${recent
           .map(
             (u) => `<li>
               <span class="adm-avatar sm">${esc(initials(u.display_name))}</span>
-              <div class="adm-mini-copy"><strong>${esc(u.display_name)}</strong><span>Açtı ${esc(fmtRel(u.last_app_open_at || u.last_sign_in_at))} · Veri ${esc(fmtRel(lastDataAt(u)))}</span></div>
+              <div class="adm-mini-copy"><strong>${esc(u.display_name)}</strong><span>Açtı ${esc(fmtRel(lastAppOpenAt(u)))} · Veri ${esc(fmtRel(lastDataAt(u)))}</span></div>
               <span class="adm-pill is-${statusLevel(u.connection_status)}">${esc(statusLabels[u.connection_status] || u.connection_status)}</span>
             </li>`
           )
@@ -685,7 +697,8 @@
     if (Array.isArray(dh.critical_flags_today) && dh.critical_flags_today.length) {
       tags.push(`<span class="adm-tag is-crit" title="${esc(dh.critical_flags_today.join(" · "))}">${dh.critical_flags_today.length} kritik işaret</span>`);
     } else if (Number(dh.red_flags_today) > 0) {
-      tags.push(`<span class="adm-tag is-warn">${Number(dh.red_flags_today)} uyarı işareti</span>`);
+      const msgs = Array.isArray(dh.flag_messages_today) ? dh.flag_messages_today : [];
+      tags.push(`<span class="adm-tag is-warn" title="${esc(msgs.join(" · ") || "Bugünkü gece verisinde eşik aşımı")}">${Number(dh.red_flags_today)} uyarı işareti</span>`);
     }
     if (getResets().some((r) => r.user_id === u.user_id && r.status === "pending")) tags.push(`<span class="adm-tag is-warn">Şifre talebi</span>`);
     return tags.length ? `<div class="adm-health">${tags.join("")}</div>` : "";
@@ -805,7 +818,7 @@
           </div>
           <div class="adm-urow-stats">
             <div><span>Saat verisi</span><strong class="${hoursSince(lastDataAt(u)) > 24 ? "adm-loc-stale" : ""}" title="Garmin/Health Connect'ten gelen son günlük veri · ${esc(fmtDateShort(lastDataAt(u)))}">${esc(fmtRel(lastDataAt(u)))}</strong></div>
-            <div><span>Uygulama açtı</span><strong title="Uygulamayı en son kullandığı an · ${esc(fmtDateShort(u.last_app_open_at))} · Son şifreli giriş ${esc(fmtDateShort(u.last_sign_in_at))}">${esc(fmtRel(u.last_app_open_at || u.last_sign_in_at))}</strong></div>
+            <div><span>Uygulama açtı</span><strong title="Uygulamayı en son kullandığı an · ${esc(fmtDateShort(lastAppOpenAt(u)))} · Son şifreli giriş ${esc(fmtDateShort(u.last_sign_in_at))}">${esc(fmtRel(lastAppOpenAt(u)))}</strong></div>
             ${userLocationCellHtml(u)}
             ${userClientCellHtml(u)}
           </div>

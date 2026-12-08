@@ -4738,6 +4738,7 @@ Deno.serve(async (req: Request) => {
             no_sleep_nights: noSleepNights,
             red_flags_today: flags.length,
             critical_flags_today: crit.map((f: any) => String(f?.message || f?.metric || "").slice(0, 120)).filter(Boolean).slice(0, 3),
+            flag_messages_today: flags.map((f: any) => String(f?.message || f?.metric || "").slice(0, 120)).filter(Boolean).slice(0, 6),
           };
         };
 
