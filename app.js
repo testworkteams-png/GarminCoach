@@ -475,10 +475,10 @@ async function autoSyncGarminOnLaunch() {
       if (Array.isArray(bioRes.data)) state.biometrics = bioRes.data;
       if (Array.isArray(actRes.data)) {
         const prevTsMap = new Map(
-          (state.activities || []).filter((a) => a.time_series !== undefined).map((a) => [a.activity_id, a.time_series])
+          (state.activities || []).filter((a) => a.time_series !== undefined).map((a) => [a.activity_id, { time_series: a.time_series, splits: a.splits }])
         );
         state.activities = actRes.data.map((a) =>
-          prevTsMap.has(a.activity_id) ? { ...a, time_series: prevTsMap.get(a.activity_id) } : a
+          prevTsMap.has(a.activity_id) ? { ...a, ...prevTsMap.get(a.activity_id) } : a
         );
       }
       renderAll();
@@ -541,12 +541,12 @@ async function loadAllData() {
     if (!state.auth.authenticated || state.auth.userId !== uid) return;
 
     const prevTsMap = new Map(
-      (state.activities || []).filter((a) => a.time_series !== undefined).map((a) => [a.activity_id, a.time_series])
+      (state.activities || []).filter((a) => a.time_series !== undefined).map((a) => [a.activity_id, { time_series: a.time_series, splits: a.splits }])
     );
     state.settings = settingsRes.data || null;
     state.biometrics = bioRes.data || [];
     state.activities = (actRes.data || []).map((a) =>
-      prevTsMap.has(a.activity_id) ? { ...a, time_series: prevTsMap.get(a.activity_id) } : a
+      prevTsMap.has(a.activity_id) ? { ...a, ...prevTsMap.get(a.activity_id) } : a
     );
     if (state.activities.length > 0 && !state.activities.some((a) => a.activity_id === state.selectedActivityId)) {
       state.selectedActivityId = state.activities[0].activity_id;
@@ -6500,21 +6500,28 @@ async function ensureActivityTimeSeries(activityId) {
 }
 
 // Km bölümleri: DB'de yoksa motor Garmin'den bir kez çekip activities.splits'e önbelleğe alır
-const _splitsTried = new Set();
+const _splitsLoadingIds = new Set();
 async function ensureActivitySplits(act) {
   const numId = Number(act?.activity_id);
   if (!Number.isFinite(numId) || !state.auth.authenticated) return;
-  if (act.splits || _splitsTried.has(numId)) return;
-  _splitsTried.add(numId);
+  if (act.splits != null || _splitsLoadingIds.has(numId)) return;
+  _splitsLoadingIds.add(numId);
+  let result;
   try {
     const res = await apiCall({ action: "activitySplits", activity_id: numId });
     const json = await res.json().catch(() => null);
-    act.splits = json?.ok && json.splits ? json.splits : { source: "none", items: [], unavailable: true };
+    result = json?.ok && json.splits ? json.splits : { source: "none", items: [], unavailable: true };
   } catch (_) {
-    act.splits = { source: "none", items: [], unavailable: true };
+    result = { source: "none", items: [], unavailable: true };
+  } finally {
+    _splitsLoadingIds.delete(numId);
   }
+  // İstek sürerken liste yenilenmiş olabilir: güncel nesneye de yaz
+  const cur = (state.activities || []).find((a) => Number(a.activity_id) === numId);
+  act.splits = result;
+  if (cur && cur !== act && cur.splits == null) cur.splits = result;
   if (state.workoutViewMode === "detail" && Number(state.selectedActivityId) === numId) {
-    renderActivitySplits(act, getWorkoutSportMode(act));
+    renderActivitySplits(cur || act, getWorkoutSportMode(cur || act));
   }
 }
 
@@ -6547,7 +6554,9 @@ function renderActivitySplits(act, sportMode) {
   if (act.splits == null) {
     if (badge) badge.textContent = "--";
     list.innerHTML = `<div class="wk-splits-note">Km bölümleri yükleniyor…</div>`;
-    if (act.splits === null) ensureActivitySplits(act);
+    // time_series okunduysa (DB satırı geldi ya da yenilemede korundu) bölümleri motordan iste;
+    // okunmadıysa ensureActivityTimeSeries splits'i de getirip yeniden çizer
+    if (act.time_series !== undefined) ensureActivitySplits(act);
     return;
   }
   const items = Array.isArray(act.splits?.items) ? act.splits.items.filter((x) => Number(x?.pace_s_km) > 0) : [];
