@@ -422,7 +422,7 @@
                     </div>
                     <div class="profile-head-sub" id="profile-head-sub">Garmin Saat · Hazırlık --/100</div>
                   </div>
-                  <button type="button" class="btn btn-sm profile-close-btn" onclick="closeProfileMenu()" aria-label="Menüyü kapat">✕</button>
+                  <button type="button" class="va-close-btn profile-close-btn" onclick="closeProfileMenu()" aria-label="Menüyü kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
                 </div>
                 <div class="profile-menu-list">
                   <button type="button" class="profile-menu-item" role="menuitem" data-profile-tab="weekly" onclick="openProfileTab('weekly')">
@@ -507,7 +507,7 @@
         </div>
         <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
           <button type="button" class="btn btn-sm" onclick="openThemeSettings()">Temalar</button>
-          <button type="button" class="btn btn-sm" onclick="dismissHolidayBanner()" title="Bugünlük gizle">✕</button>
+          <button type="button" class="va-close-btn" onclick="dismissHolidayBanner()" title="Bugünlük gizle" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
         </div>
       </div>
 
@@ -2514,7 +2514,7 @@
           <div class="card-title">Hızlı Ölçüm &amp; Veri Ekle</div>
           <div class="card-sub">Vücut ölçümü, kan tahlili veya ilaç kaydı ekle</div>
         </div>
-        <button type="button" class="btn btn-sm" onclick="closeQuickAddSheet()" aria-label="Kapat">✕</button>
+        <button type="button" class="va-close-btn" onclick="closeQuickAddSheet()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div class="quick-actions-list">
         <button type="button" class="quick-action-item" onclick="triggerScaleScreenshotUpload()">
@@ -2561,7 +2561,7 @@
           <div class="card-title">Kontrol Et &amp; Kaydet <span class="badge badge-info" id="scale-modal-source-badge" style="margin-left:6px;">Manuel</span></div>
           <div class="card-sub">Görsel kaydedilmez; onayladığında yalnızca sayısal değerler Supabase ve Garmin sırasına yazılır</div>
         </div>
-        <button type="button" class="btn btn-sm" onclick="closeScaleReviewModal()" aria-label="Kapat">✕</button>
+        <button type="button" class="va-close-btn" onclick="closeScaleReviewModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div id="scale-ai-loading" class="auth-hint-box hidden" style="margin-bottom:12px;">Okunuyor...</div>
       <form class="form-grid" onsubmit="submitScaleReviewModal(event)">
@@ -2592,7 +2592,7 @@
           <div class="card-title">Hızlı Antrenman Kaydet</div>
           <div class="card-sub">Kuvvet (2–8 kg dambıl) veya açık hava yürüyüş/koşu</div>
         </div>
-        <button class="btn btn-sm" onclick="closeModals()">✕</button>
+        <button type="button" class="va-close-btn" onclick="closeModals()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <form class="form-grid" onsubmit="submitWorkoutModal(event)">
         <div class="field">
@@ -2624,7 +2624,7 @@
           <div class="card-title">Günlük Biyometri Kaydet / Güncelle</div>
           <div class="card-sub">Hazırlık skoru (%30 BB + %30 Uyku + %25 HRV + %15 RHR) otomatik hesaplanır</div>
         </div>
-        <button class="btn btn-sm" onclick="closeModals()">✕</button>
+        <button type="button" class="va-close-btn" onclick="closeModals()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <form class="form-grid" onsubmit="submitBiometricModal(event)">
         <div class="field"><label>Tarih</label><input id="b-date" type="date" required /></div>
@@ -2687,7 +2687,7 @@
           </div>
           <h3 class="lab-detail-name" id="lab-detail-name">--</h3>
         </div>
-        <button type="button" class="btn btn-sm" onclick="closeLabDetailSheet()" aria-label="Kapat">✕</button>
+        <button type="button" class="va-close-btn" onclick="closeLabDetailSheet()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
 
       <div class="lab-detail-hero-row">
@@ -2728,7 +2728,7 @@
           <div class="card-title">Tahlil Kontrol Et &amp; Kaydet <span class="badge badge-info" id="lab-modal-source" style="margin-left:6px;">Manuel</span></div>
           <div class="card-sub">Değerleri düzelt; yanlış satırları sil. Dosya kaydedilmez, yalnızca sayılar saklanır.</div>
         </div>
-        <button type="button" class="btn btn-sm" onclick="closeLabModal()" aria-label="Kapat">✕</button>
+        <button type="button" class="va-close-btn" onclick="closeLabModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <form onsubmit="submitLabModal(event)">
         <div class="form-grid">
@@ -2764,7 +2764,7 @@
           <div class="card-title">İlaç Etiketi Tara</div>
           <div class="card-sub">Fotoğraf veritabanında saklanmaz, yalnızca okunur</div>
         </div>
-        <button type="button" class="btn btn-sm" onclick="closeMedScanSourceSheet()" aria-label="Kapat">✕</button>
+        <button type="button" class="va-close-btn" onclick="closeMedScanSourceSheet()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div class="quick-actions-list">
         <button type="button" class="quick-action-item" onclick="pickMedPhotoSource('camera')">
@@ -2795,7 +2795,7 @@
           <div class="card-title" id="med-modal-title">İlaç / Takviye Ekle</div>
           <div class="card-sub">Hazır şablon seç veya bilgileri doldur · Saatleri virgülle ayır</div>
         </div>
-        <button type="button" class="btn btn-sm" onclick="closeMedModal()" aria-label="Kapat">✕</button>
+        <button type="button" class="va-close-btn" onclick="closeMedModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div class="med-preset-strip" id="med-preset-strip">
         <button type="button" class="med-preset-chip" onclick="applyMedPreset('d3')">D3 2000 IU</button>
@@ -2840,7 +2840,7 @@
           <div class="card-title">Etiket Kontrol Et &amp; Kaydet <span class="badge badge-info" style="margin-left:6px;">Otomatik Okuma</span></div>
           <div class="card-sub" id="med-scan-sub">Fotoğraf saklanmaz · Bilgileri kontrol et, gerekirse düzenle</div>
         </div>
-        <button type="button" class="btn btn-sm" onclick="closeMedScanModal()" aria-label="Kapat">✕</button>
+        <button type="button" class="va-close-btn" onclick="closeMedScanModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div id="med-scan-list" class="med-scan-list"></div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px; flex-wrap:wrap;">
@@ -2856,7 +2856,7 @@
     <div class="modal-card body-detail-sheet">
       <div class="body-detail-topbar">
         <div class="body-detail-tabs" id="body-detail-tabs"></div>
-        <button type="button" class="btn btn-sm body-detail-close" onclick="closeBodyMetricModal()" aria-label="Kapat">✕</button>
+        <button type="button" class="va-close-btn body-detail-close" onclick="closeBodyMetricModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div class="body-gauge-card">
         <div class="body-gauge-svg-wrap" id="body-gauge-svg-wrap"></div>
@@ -2890,7 +2890,7 @@
           <div class="card-title" id="body-ai-title">Vücut Kompozisyonu Yorumu</div>
           <div class="card-sub" id="body-ai-meta">Boy, kilo ve son tartı verilerine göre analiz</div>
         </div>
-        <button type="button" class="btn btn-sm" onclick="dismissBodyAiModal()" aria-label="Kapat">✕</button>
+        <button type="button" class="va-close-btn" onclick="dismissBodyAiModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div id="body-ai-body" class="body-ai-content"></div>
       <div class="body-ai-footer">
@@ -2908,7 +2908,7 @@
           <div class="card-title" id="adm-edit-title">Kullanıcı Düzenle</div>
           <div class="card-sub">Profil, yetki ve saat entegrasyonunu uzaktan yönet</div>
         </div>
-        <button type="button" class="btn btn-sm" onclick="window.GarminAdmin?.closeUserModal?.()" aria-label="Kapat">✕</button>
+        <button type="button" class="va-close-btn" onclick="window.GarminAdmin?.closeUserModal?.()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <input type="hidden" id="adm-edit-uid" />
       <div class="st-form-2col">
@@ -3006,7 +3006,7 @@
     <div class="modal-card adm-modal-card plan-upgrade-card">
       <div class="modal-head">
         <h3 id="plan-upgrade-title">VitalArc Üyelik Segmentleri</h3>
-        <button type="button" class="btn-icon" onclick="window.VitalArcPlan?.closeUpgradeModal?.()" aria-label="Kapat">✕</button>
+        <button type="button" class="va-close-btn" onclick="window.VitalArcPlan?.closeUpgradeModal?.()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div id="plan-upgrade-body"></div>
     </div>
@@ -3017,7 +3017,7 @@
     <div class="modal-card adm-modal-card zodiac-card">
       <div class="modal-head">
         <h3 id="zodiac-card-title">Burç Kartı</h3>
-        <button type="button" class="btn-icon" data-zodiac-close="btn" aria-label="Kapat">✕</button>
+        <button type="button" class="va-close-btn" data-zodiac-close="btn" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div id="zodiac-card-body"></div>
     </div>
@@ -3028,7 +3028,7 @@
     <div class="modal-card adm-modal-card age-report-card">
       <div class="modal-head">
         <h3 id="age-report-title">Geçen Yaşın Raporu</h3>
-        <button type="button" class="btn-icon" data-zodiac-close="btn" aria-label="Kapat">✕</button>
+        <button type="button" class="va-close-btn" data-zodiac-close="btn" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div id="age-report-body"></div>
     </div>
