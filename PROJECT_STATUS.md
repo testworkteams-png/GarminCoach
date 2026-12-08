@@ -20,6 +20,17 @@
 - **Eski alan adı `garmin.alidincerozdemir.com` (2026-12-07):** Nuriye vitalarc adresine geçti (web v128, `SM-S926B`); v131 ile 4 Edge Function CORS listesinden ve `index.html` HTTPS yönlendirmesinden kaldırıldı. Natro DNS'ten `garmin` CNAME kaydı silindi; `alidincerozdemir.com` GitHub → Settings → Pages → Verified domains ile doğrulandı (Natro TXT `_github-pages-challenge-testworkteams-png`, silinmemeli); depo Pages ayarında **Enforce HTTPS** açıldı (http → 301 https). İki kullanıcı da web v131 + APK v1.0.28'de (SM-S948B, SM-S926B; 2026-12-07 20:51) — iş kapandı.
 - **Sürüm rozeti doğrulaması:** Yönetim paneli "Uygulama" hücresi Mac tarayıcısıyla doğrulandı (`client_info` geliyor); telefonlardan (`SM-S948B` → Galaxy S26 Ultra) ilk kayıt bekleniyor. Kullanıcı başına yalnızca son açılan cihaz saklanır.
 
+
+### Sprint Planı (Yapılacaklar — öncelik sırasıyla)
+- **S1 · Kayıt ve ilk giriş sürtünmesini azalt (kullanıcı geri bildirimi, 2026-12-08):** Kullanıcı yorumlarına göre kayıttan sonra uygulamaya girmek için doldurulacak alan çok fazla. Bugün kayıt formunda en fazla 15 alan var: davet kodu, ad, e-posta, şifre, doğum tarihi, cinsiyet, boy, kilo, şehir, odak modu, saat markası, saat modeli, Garmin API anahtarı, kadınlarda döngü başlangıcı ve döngü süresi. Ardından 6 soruluk "Seni tanıyalım" anketi geliyor (`onboarding.js` `STEPS`).
+  - **Hedef:** Kayıt 1 ekran ve 5 alan: davet kodu, ad, e-posta, şifre, saat markası. Sonrasında ilk değer (hazırlık skoru / saat bağlama) 1 dakika içinde.
+  - **Ertelenecekler:** Doğum tarihi, cinsiyet, boy, kilo ve şehir ana ekranda "Profilini tamamla (%60)" kartıyla, her biri neden gerektiğini söyleyerek (ör. "boy + kilo → VKİ ve kalori"). Şehir varsayılan olarak GPS/İstanbul. Saat modeli markadan sonra isteğe bağlı. Garmin anahtarı mevcut kurulum bandından. Döngü alanları yalnız cinsiyet kadın seçilince, Sağlık sekmesinden.
+  - **Anket:** 6 adım → 2 adım (hedef + üslup); diğer adımlar "Daha fazla kişiselleştir" ile isteğe bağlı. Her adımda "Sonra" görünür.
+  - **Dikkat:** `registerUser` eksik alanlarda bugün varsayılan yazıyor (`birth_year` 1990, `base_rhr` 60…). Ertelenen alanlar `null` kalmalı ki AI/eşik hesapları sahte değerle çalışmasın; ön yüzde boş profil için güvenli varsayılanlar ve "profili tamamla" uyarıları gerekir. Yaş/cinsiyet isteyen modüller (döngü, burç rozeti, yaş raporu, nabız bölgeleri) eksikte nazikçe istemeli.
+  - **Ölçüm:** Yönetim paneline kayıt hunisi: kayıt → ilk giriş → saat bağlandı → ilk veri → profil %100. Değişiklik öncesi ve sonrası karşılaştırılır.
+- **S2 · Fitbit / Samsung uçtan uca doğrulama:** Arkadaşın APK `v1.0.33` ile ana/yedek saat seçimi, HRV/SpO₂ gelişi ve `CAPS_SAMSUNG` / `CAPS_FITBIT` ayarı (bkz. Açık İşler v151).
+- **S3 · Mağaza yayını hazırlığı:** v166 notundaki 5 adım (Play Console / App Store ürünleri, RevenueCat, `REVENUECAT_WEBHOOK_AUTH`, eklenti + `__VA_RC_KEYS`, `store_products.is_active`).
+- **Ertelendi (kullanıcı kararı):** Tartı ölçümlerini diğer Garmin üyelerinin kendi hesaplarına aktarma. Kişisel API anahtarı yalnız okuma izni veriyor (bkz. 5. bölüm, 2026-12-08 araştırması). Aktarım yalnız sahip hesabında kalır. "Yürüyüş ve hava" kapanış kararması (v157 sonrası, kullanıcı: "kalsın şimdilik").
 ---
 
 ## 2. Ön Yüz Dosya & Sekme Haritası
