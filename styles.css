@@ -18401,3 +18401,181 @@ html[data-theme="weather_sunny"] .va-close-btn {
 }
 .adm-flag-detail ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .adm-flag-detail li.is-crit { color: #e0735a; }
+
+/* ==========================================================================
+   v151 — "Seni tanıyalım" ilk giriş anketi (#va-onboarding) + Ana Ekran hedef kartı
+   Titanyum Kronometre değişkenlerini kullanır; weather_sunny teması otomatik uyar.
+   ========================================================================== */
+.va-ob-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: var(--bg);
+  overflow-y: auto;
+}
+.va-ob-overlay.hidden { display: none; }
+body.va-ob-open { overflow: hidden; }
+.va-ob-card {
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: vaObIn 0.22s ease;
+}
+@keyframes vaObIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.va-ob-progress { display: flex; gap: 5px; }
+.va-ob-progress span {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border-strong);
+  transition: background 0.2s;
+}
+.va-ob-progress span.is-on { background: var(--accent); }
+.va-ob-count { font-size: 11px; color: var(--text-muted); letter-spacing: 0.06em; }
+.va-ob-kicker {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.va-ob-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--text);
+}
+.va-ob-hero { display: flex; flex-direction: column; gap: 10px; }
+.va-ob-lead { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text-secondary); }
+.va-ob-hint { margin: -6px 0 2px; font-size: 13px; color: var(--text-muted); }
+.va-ob-legal { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.va-ob-options { display: grid; gap: 8px; }
+.va-ob-options.is-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.va-ob-options.is-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.va-ob-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 64px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.va-ob-options.is-chips .va-ob-opt { min-height: 48px; align-items: center; }
+.va-ob-opt:hover { background: var(--bg-hover); }
+.va-ob-opt.is-selected { border-color: var(--accent); background: var(--accent-soft); }
+.va-ob-opt-ic {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  font-size: 14px;
+  color: var(--accent);
+}
+.va-ob-opt-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.va-ob-opt-txt strong { font-size: 14px; font-weight: 600; color: var(--text); }
+.va-ob-opt-txt span { font-size: 12px; line-height: 1.35; color: var(--text-muted); }
+.va-ob-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.va-ob-btn {
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.va-ob-btn.is-primary {
+  flex: 1;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #161714;
+}
+.va-ob-btn:disabled { opacity: 0.45; cursor: default; }
+.va-ob-summary { list-style: none; margin: 4px 0 0; padding: 0; border-top: 1px solid var(--border); }
+.va-ob-summary li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.va-ob-summary li span { color: var(--text-muted); }
+.va-ob-summary li strong { color: var(--text); font-weight: 600; text-align: right; }
+.va-ob-settings-btn { width: 100%; }
+@media (max-width: 380px) {
+  .va-ob-options.is-cards { grid-template-columns: 1fr; }
+}
+
+.home-goal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+.home-goal-card.hidden { display: none; }
+.va-goal-head { display: flex; align-items: baseline; gap: 10px; }
+.va-goal-title {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.va-goal-names { flex: 1; min-width: 0; font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.va-goal-edit {
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  font: inherit;
+  font-size: 12px;
+  color: var(--accent);
+  cursor: pointer;
+}
+.va-goal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.va-goal-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 2px 12px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  min-width: 0;
+}
+.va-goal-tile:first-child { border-left: 0; padding-left: 0; }
+.va-goal-lbl { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.va-goal-val { font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 1.1; color: var(--text); }
+.va-goal-sub { font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.va-goal-tile.is-warn .va-goal-val { color: var(--accent); font-size: 18px; }

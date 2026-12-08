@@ -590,6 +590,16 @@ async function loadAllData() {
     autoSyncGarminOnLaunch();
     // Yönetim paneli sürüm/telefon rozeti için istemci bilgisini bildir (değiştiyse veya günde bir)
     window.VitalArcUpdater?.syncUserPrefs?.(apiCall, state.settings);
+    // v151 — İlk giriş anketi (yeni hesapta bir kez otomatik açılır) ve Ayarlar → Hedeflerim
+    window.VitalArcOnboarding?.attach?.({
+      sb,
+      userId: uid,
+      getSettings: () => state.settings || {},
+      onSaved: (patch) => {
+        if (state.settings) Object.assign(state.settings, patch);
+        renderDashboard();
+      },
+    });
     setTimeout(() => window.VitalArcUpdater?.reportClientInfo?.(apiCall, state.settings?.client_info), 4000);
   })();
 
@@ -1265,7 +1275,7 @@ function renderHomeLiveCockpit(latest) {
   const sleepDeltaTxt = Math.abs(sleepDiffMin) >= 10 ? ` · ${sleepDiffMin > 0 ? "+" : ""}${sleepDiffMin}dk dün` : "";
 
   const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(s, state.biometrics) || {};
-  const focusProf = window.GarminProfile?.getFocusProfile?.(s.focus_mode) || { vitalKeys: ["sleep", "hrv", "bb", "today_live"] };
+  const focusProf = window.GarminProfile?.getHomeProfile?.(s) || window.GarminProfile?.getFocusProfile?.(s.focus_mode) || { vitalKeys: ["sleep", "hrv", "bb", "today_live"] };
   const isBarSupported = (key) => {
     if (key === "hrv") return caps.hrv !== false;
     if (key === "bb") return caps.body_battery !== false;
@@ -2209,10 +2219,12 @@ function renderDashboard() {
   const latest = state.biometrics[0];
   const s = state.settings || {};
 
-  // Odak moduna göre Ana Ekran kart sırasını ayarla
-  const focusProf = window.GarminProfile?.getFocusProfile?.(s.focus_mode);
+  // Odak modu / v151 ilk giriş anketine göre Ana Ekran kart sırasını ayarla
+  const focusProf = window.GarminProfile?.getHomeProfile?.(s) || window.GarminProfile?.getFocusProfile?.(s.focus_mode);
+  window.VitalArcOnboarding?.renderGoalCard?.(focusProf, s, state);
   if (focusProf?.orders) {
     const orderTargets = [
+      ["home-goal-card", 15],
       ["home-readiness-hero", focusProf.orders.readiness],
       ["cycle-dashboard-card", focusProf.orders.cycle],
       ["immunity-radar-card", focusProf.orders.immunity],

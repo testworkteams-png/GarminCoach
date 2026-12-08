@@ -19,9 +19,11 @@
     stress: true, vo2_max: true, endurance_score: false, fitness_age: true, floors: false,
     training_readiness: false, gps: false,
   };
+  // v151 — Samsung Health, Health Connect'e Energy Score ve stres yazmaz; HRV, cilt ısısı, VO₂ ve solunum
+  // aktarımı modele/sürüme göre değişir → kapalı başlar, veri gelince resolveEffectiveCapabilities açar.
   const CAPS_SAMSUNG = {
-    body_battery: false, hrv: true, skin_temp: true, spo2: true, respiration: true,
-    stress: true, vo2_max: true, endurance_score: false, fitness_age: false, floors: true,
+    body_battery: false, hrv: false, skin_temp: false, spo2: true, respiration: false,
+    stress: false, vo2_max: false, endurance_score: false, fitness_age: false, floors: true,
     training_readiness: false, gps: true,
   };
   const CAPS_FITBIT = {
@@ -46,6 +48,7 @@
       { id: "Garmin Saat", label: "Diğer Garmin Saati", note: "Otomatik sensör algılama", caps: CAPS_LIFESTYLE },
     ],
     samsung: [
+      { id: "Samsung Galaxy Watch Ultra", label: "Galaxy Watch Ultra (SM-L705)", note: "Health Connect · Aktif · BIA vücut analizi", caps: CAPS_SAMSUNG },
       { id: "Samsung Galaxy Watch 8", label: "Galaxy Watch 8 / Ultra", note: "Health Connect · Aktif", caps: CAPS_SAMSUNG },
       { id: "Samsung Galaxy Watch 7", label: "Galaxy Watch 7 / Ultra", note: "Health Connect · Aktif", caps: CAPS_SAMSUNG },
       { id: "Samsung Galaxy Watch 6", label: "Galaxy Watch 6 / 5 / 4", note: "Health Connect · Aktif", caps: CAPS_SAMSUNG },
@@ -94,6 +97,9 @@
       if (hasAny((b) => b?.hrv_nightly_avg != null)) caps.hrv = true;
       if (hasAny((b) => b?.skin_temp_deviation != null)) caps.skin_temp = true;
       if (hasAny((b) => b?.spo2_avg != null || b?.spo2_min != null)) caps.spo2 = true;
+      if (hasAny((b) => b?.vo2_max != null)) caps.vo2_max = true;
+      if (hasAny((b) => b?.sleep_respiration_avg != null)) caps.respiration = true;
+      if (hasAny((b) => b?.stress_avg != null)) caps.stress = true;
       if (hasAny((b) => b?.fitness_age != null || b?.raw_payload?.telemetry_extra?.fitness_age_detail?.current_age != null)) {
         caps.fitness_age = true;
       }
@@ -152,6 +158,59 @@
         lab: 6,
       },
     };
+  }
+
+  // v151 — İlk giriş anketinden ana ekran düzeni. Anket yoksa odak moduna göre eski davranış.
+  // Dönüş: { mode, label, shortLabel, vitalKeys, orders, goals, survey } (orders: 10'un katları; hedef kartı 15)
+  const SURVEY_GOALS = ["fitness", "running", "weight", "sleep", "stress", "health"];
+  function deriveFocusFromSurvey(sv) {
+    const goals = Array.isArray(sv?.goals) ? sv.goals.filter((g) => SURVEY_GOALS.includes(g)) : [];
+    const first = goals[0];
+    const lowFreq = sv?.freq === "0-1";
+    if (first === "running") return "sport";
+    if (first === "fitness") return lowFreq ? "daily" : "sport";
+    if (first === "weight") return sv?.freq === "4-5" || sv?.freq === "6+" ? "sport" : "daily";
+    if (first === "sleep" || first === "stress" || first === "health") return "health";
+    return null;
+  }
+
+  function getHomeProfile(settings) {
+    const sv = settings?.onboarding_survey && typeof settings.onboarding_survey === "object" ? settings.onboarding_survey : null;
+    const base = getFocusProfile(settings?.focus_mode);
+    const goals = sv && Array.isArray(sv.goals) ? sv.goals.filter((g) => SURVEY_GOALS.includes(g)).slice(0, 2) : [];
+    if (!goals.length) {
+      const o = base.orders;
+      return {
+        ...base,
+        goals: [],
+        survey: sv,
+        orders: Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v * 10])),
+      };
+    }
+    const LAYOUTS = {
+      running: { vitals: ["hrv", "sleep", "hr", "bb"], order: ["readiness", "biometrics", "weather", "immunity", "cycle", "lab"] },
+      fitness: { vitals: ["sleep", "bb", "hrv", "today_live"], order: ["readiness", "biometrics", "weather", "immunity", "cycle", "lab"] },
+      weight: { vitals: ["today_live", "sleep", "hr", "stress"], order: ["readiness", "biometrics", "weather", "cycle", "immunity", "lab"] },
+      sleep: { vitals: ["sleep", "hrv", "hr", "bb"], order: ["readiness", "biometrics", "immunity", "cycle", "weather", "lab"] },
+      stress: { vitals: ["stress", "hrv", "sleep", "bb"], order: ["readiness", "biometrics", "immunity", "cycle", "weather", "lab"] },
+      health: { vitals: ["hr", "sleep", "hrv", "resp_spo2"], order: ["readiness", "immunity", "cycle", "biometrics", "lab", "weather"] },
+    };
+    const primary = LAYOUTS[goals[0]];
+    const secondary = goals[1] ? LAYOUTS[goals[1]] : null;
+    // Metrikler: birincil hedefin ilk 3'ü + ikincil hedeften eksik kalanlar
+    const vitalKeys = [];
+    [...primary.vitals.slice(0, 3), ...(secondary ? secondary.vitals : []), ...primary.vitals].forEach((k) => {
+      if (!vitalKeys.includes(k)) vitalKeys.push(k);
+    });
+    const orders = {};
+    primary.order.forEach((key, i) => (orders[key] = (i + 1) * 10));
+    const tracking = Array.isArray(sv.tracking) ? sv.tracking : [];
+    if (settings?.gender === "female" && tracking.includes("cycle")) orders.cycle = 12;
+    if (tracking.includes("labs") && orders.lab > 40) orders.lab = 40;
+    // Anket kaydı focus_mode'u türetilen değere yazar; kullanıcı Ayarlar'dan değiştirirse o geçerli olur
+    const mode = settings?.focus_mode || deriveFocusFromSurvey(sv) || base.mode;
+    const prof = getFocusProfile(mode);
+    return { ...prof, vitalKeys, orders, goals, survey: sv };
   }
 
   function getGenderBadge(settings) {
@@ -400,6 +459,8 @@
     getModelCapabilities,
     resolveEffectiveCapabilities,
     getFocusProfile,
+    getHomeProfile,
+    deriveFocusFromSurvey,
     getGenderBadge,
     getZodiacSign,
     getZodiacBadge,

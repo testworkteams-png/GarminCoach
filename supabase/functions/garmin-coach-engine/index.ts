@@ -49,9 +49,11 @@ const DEVICE_CAPABILITY_PRESETS: Record<string, Record<string, boolean>> = {
     stress: true, vo2_max: true, endurance_score: false, fitness_age: true, floors: true,
     training_readiness: true, gps: true,
   },
+  // v151 — Samsung Health, Health Connect'e Energy Score/stres yazmaz; HRV, cilt ısısı, VO₂ ve solunum
+  // aktarımı modele/sürüme göre değişir → kapalı başlar, veri gelince istemci otomatik açar.
   samsung: {
-    body_battery: false, hrv: true, skin_temp: true, spo2: true, respiration: true,
-    stress: true, vo2_max: true, endurance_score: false, fitness_age: false, floors: true,
+    body_battery: false, hrv: false, skin_temp: false, spo2: true, respiration: false,
+    stress: false, vo2_max: false, endurance_score: false, fitness_age: false, floors: true,
     training_readiness: false, gps: true,
   },
   fitbit: {
@@ -152,6 +154,36 @@ function computeMenstrualPhaseContext(cycles: any[], settings: any, refDateStr: 
   };
 }
 
+// v151 — İlk giriş anketi (athlete_settings.onboarding_survey) → YZ istem bağlamı
+function buildSurveyPromptNote(settings: any): string {
+  const sv = settings?.onboarding_survey;
+  if (!sv || typeof sv !== "object") return "";
+  const goalMap: Record<string, string> = {
+    fitness: "genel kondisyon", running: "koşu/yarış hedefi", weight: "kilo & vücut yapısı",
+    sleep: "uyku & enerji", stress: "stres & toparlanma", health: "sağlık takibi",
+  };
+  const freqMap: Record<string, string> = { "0-1": "haftada 0-1 gün", "2-3": "haftada 2-3 gün", "4-5": "haftada 4-5 gün", "6+": "haftada 6+ gün" };
+  const actMap: Record<string, string> = {
+    walk: "yürüyüş", run: "koşu", bike: "bisiklet", swim: "yüzme", strength: "ağırlık",
+    yoga: "yoga/pilates", row: "kürek", other: "diğer",
+  };
+  const toneMap: Record<string, string> = {
+    brief: "kısa ve net yaz, en fazla 2-3 cümle, jargon yok",
+    detailed: "detaylı ve bilimsel yaz, metriklerin nedenini açıkla",
+    motivating: "sıcak ve motive edici yaz, küçük başarıları vurgula",
+  };
+  const arr = (v: any) => (Array.isArray(v) ? v.map(String) : []);
+  const goals = arr(sv.goals).map((g) => goalMap[g]).filter(Boolean);
+  const acts = arr(sv.activities).map((a) => actMap[a]).filter(Boolean);
+  const parts = [
+    goals.length ? `Hedefleri: ${goals.join(", ")}` : null,
+    freqMap[String(sv.freq)] ? `Hareket sıklığı: ${freqMap[String(sv.freq)]}` : null,
+    acts.length ? `Aktiviteleri: ${acts.join(", ")}` : null,
+    toneMap[String(sv.tone)] ? `Üslup: ${toneMap[String(sv.tone)]}` : null,
+  ].filter(Boolean);
+  return parts.length ? `Kullanıcı Anketi — ${parts.join(" · ")}. Önerileri bu hedeflere göre önceliklendir.` : "";
+}
+
 function buildAthletePromptContext(settings: any, cycleCtx?: any): string {
   const focusMap: Record<string, string> = {
     sport: "Spor & Performans (antrenman yükü, kondisyon ve toparlanma optimizasyonu)",
@@ -168,6 +200,7 @@ function buildAthletePromptContext(settings: any, cycleCtx?: any): string {
     `Kullanıcı Odağı: ${focusDesc}`,
     settings?.device_model ? `Saat: ${settings.device_model}` : null,
     cycleCtx?.prompt_note || null,
+    buildSurveyPromptNote(settings) || null,
   ].filter(Boolean);
   return parts.join(" | ");
 }

@@ -47,6 +47,37 @@ const VALID_NOTIF_TYPES = new Set([
   "AI_INSIGHT",
 ]);
 
+
+// v151 — İlk giriş anketi (athlete_settings.onboarding_survey) → YZ istem bağlamı
+function buildSurveyPromptNote(settings: any): string {
+  const sv = settings?.onboarding_survey;
+  if (!sv || typeof sv !== "object") return "";
+  const goalMap: Record<string, string> = {
+    fitness: "genel kondisyon", running: "koşu/yarış hedefi", weight: "kilo & vücut yapısı",
+    sleep: "uyku & enerji", stress: "stres & toparlanma", health: "sağlık takibi",
+  };
+  const freqMap: Record<string, string> = { "0-1": "haftada 0-1 gün", "2-3": "haftada 2-3 gün", "4-5": "haftada 4-5 gün", "6+": "haftada 6+ gün" };
+  const actMap: Record<string, string> = {
+    walk: "yürüyüş", run: "koşu", bike: "bisiklet", swim: "yüzme", strength: "ağırlık",
+    yoga: "yoga/pilates", row: "kürek", other: "diğer",
+  };
+  const toneMap: Record<string, string> = {
+    brief: "kısa ve net yaz, en fazla 2-3 cümle, jargon yok",
+    detailed: "detaylı ve bilimsel yaz, metriklerin nedenini açıkla",
+    motivating: "sıcak ve motive edici yaz, küçük başarıları vurgula",
+  };
+  const arr = (v: any) => (Array.isArray(v) ? v.map(String) : []);
+  const goals = arr(sv.goals).map((g) => goalMap[g]).filter(Boolean);
+  const acts = arr(sv.activities).map((a) => actMap[a]).filter(Boolean);
+  const parts = [
+    goals.length ? `Hedefleri: ${goals.join(", ")}` : null,
+    freqMap[String(sv.freq)] ? `Hareket sıklığı: ${freqMap[String(sv.freq)]}` : null,
+    acts.length ? `Aktiviteleri: ${acts.join(", ")}` : null,
+    toneMap[String(sv.tone)] ? `Üslup: ${toneMap[String(sv.tone)]}` : null,
+  ].filter(Boolean);
+  return parts.length ? `Kullanıcı Anketi — ${parts.join(" · ")}. Önerileri bu hedeflere göre önceliklendir.` : "";
+}
+
 async function markNotificationReadSafe(
   supabase: any,
   userId: string,
@@ -794,6 +825,7 @@ async function generateOrFetchInsightForUser(
 ${firstName ? `Sporcunun adı: ${firstName} (doğal bir yerde adı ile hitap edebilirsin).` : ""}
 Kullanıcı Odağı: ${focusLabels[String(settings?.focus_mode || "sport")] || "Spor & Performans"}${settings?.gender === "female" ? " · Cinsiyet: Kadın" : settings?.gender === "male" ? " · Cinsiyet: Erkek" : ""}
 ${cycleSummaryNote}
+${buildSurveyPromptNote(settings)}
 Güncel Biyometrik Durum: ${JSON.stringify(todaySnapshot)}
 Son 14 Günlük Ortalamalar ve Yük Trendi: ${JSON.stringify(trendSummary)}
 En Son Aktivite: ${JSON.stringify(latestActSummary)}
@@ -1021,7 +1053,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: allSettings } = await supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, cycle_length_days, period_length_days")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, cycle_length_days, period_length_days, onboarding_survey")
         .not("user_id", "is", null)
         .eq("ai_insights_enabled", true)
         .eq("daily_notification_enabled", true);
@@ -1100,7 +1132,7 @@ Deno.serve(async (req: Request) => {
     const [{ data: settings }, { data: integRows }] = await Promise.all([
       supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, cycle_length_days, period_length_days")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, cycle_length_days, period_length_days, onboarding_survey")
         .eq("user_id", userId)
         .maybeSingle(),
       supabase.rpc("get_user_integration_secrets", { p_user_id: userId }),

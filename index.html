@@ -274,24 +274,9 @@
               <span class="reg-field-hint">Bağışıklık Radarı luteal faz sıcaklık artışını otomatik dengeler.</span>
             </div>
 
-            <div class="auth-field">
-              <span class="auth-field-label">Ana Odak Modu</span>
-              <input type="hidden" id="reg-focus-mode" value="health" />
-              <div class="reg-focus-grid" role="group" aria-label="Odak Seçimi">
-                <button type="button" class="reg-focus-card" data-reg-focus="sport" onclick="selectRegFocus('sport')">
-                  <strong>🏃 Spor</strong>
-                  <span>Hazırlık, HRV &amp; performans</span>
-                </button>
-                <button type="button" class="reg-focus-card is-selected" data-reg-focus="health" onclick="selectRegFocus('health')">
-                  <strong>🛡️ Sağlık</strong>
-                  <span>Bağışıklık, uyku, tahlil &amp; döngü</span>
-                </button>
-                <button type="button" class="reg-focus-card" data-reg-focus="daily" onclick="selectRegFocus('daily')">
-                  <strong>☀️ Günlük</strong>
-                  <span>Yürüyüş, hava, adım &amp; enerji</span>
-                </button>
-              </div>
-            </div>
+            <!-- v151 — Odak modu artık ilk girişteki "Seni tanıyalım" anketinden türetilir -->
+            <input type="hidden" id="reg-focus-mode" value="health" />
+            <p class="reg-field-hint">Hesabını oluşturduktan sonra 6 kısa soruyla ana ekranını hedeflerine göre ayarlayacağız.</p>
 
             <div class="reg-step-actions reg-step-actions-split">
               <button type="button" class="btn" onclick="setRegStep(1)">← Geri</button>
@@ -600,6 +585,8 @@
         </div>
 
         <!-- Women's Health Cycle Card (shown when gender=female) -->
+        <div class="home-goal-card hidden" id="home-goal-card" aria-label="Hedeflerin"></div>
+
         <div class="card cycle-dash-card hidden" id="cycle-dashboard-card">
           <div class="cycle-dash-head">
             <span class="card-title"><span>🌸 Döngü &amp; Faz Özeti</span></span>
@@ -1868,6 +1855,10 @@
                       </select>
                     </div>
                     <div class="field">
+                      <label>Hedeflerim</label>
+                      <button type="button" class="btn va-ob-settings-btn" data-ob-open>Ana ekranımı hedeflerime göre ayarla</button>
+                    </div>
+                    <div class="field">
                       <label for="inp-birth-date">Doğum tarihi</label>
                       <input id="inp-birth-date" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="gg.aa.yyyy" />
                     </div>
@@ -3129,6 +3120,7 @@
   <script defer src="bg-location.js"></script>
   <script defer src="password-reset.js"></script>
   <script defer src="app-updater.js"></script>
+  <script defer src="onboarding.js"></script>
   <script defer src="ai-insights.js"></script>
   <script defer src="body-scale.js"></script>
   <script defer src="health-meds.js"></script>
