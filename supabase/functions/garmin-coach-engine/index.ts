@@ -4946,6 +4946,67 @@ Deno.serve(async (req: Request) => {
         return reply({ ok: false, error: "Bu işlem için yönetici yetkisi gereklidir." }, 403);
       }
 
+      // v169 — Tanı: Garmin kişisel API anahtarının yazma (kilo) izni var mı? Yöneticinin KENDİ hesabına
+      // 2020-01-01 tarihli geçici bir 70 kg kaydı yazar, geri okur ve yalnızca bu denemenin oluşturduğu kaydı siler.
+      // Yanıtta token yoktur. Kişi başı tartı → Garmin aktarımı kararı için kullanılır.
+      if (action === "adminGarminWriteProbe") {
+        const { garminKey, base } = resolveGarminCredentials(integration);
+        if (!garminKey) return reply({ ok: false, error: "Bu hesapta Garmin anahtarı yok." }, 400);
+        const bearer = await exchangeGarminBearerToken(base, garminKey, { supabase, userId, integration });
+        const H: Record<string, string> = { Authorization: `Bearer ${bearer}`, Accept: "application/json" };
+        const day = "2020-01-01";
+        const steps: any[] = [];
+        const snip = async (r: Response) => (await r.text().catch(() => "")).slice(0, 300);
+        const dayview = async (label: string): Promise<number[]> => {
+          const r = await fetch(`${base}/weight-service/weight/dayview/${day}?includeAll=true`, {
+            headers: H,
+            signal: AbortSignal.timeout(9000),
+          });
+          const txt = await r.text().catch(() => "");
+          let pks: number[] = [];
+          try {
+            const j = JSON.parse(txt);
+            pks = (Array.isArray(j?.dateWeightList) ? j.dateWeightList : [])
+              .map((w: any) => Number(w?.samplePk))
+              .filter((x: number) => Number.isFinite(x) && x > 0);
+          } catch (_) {}
+          steps.push({ step: label, status: r.status, samples: pks.length, body: r.ok ? undefined : txt.slice(0, 300) });
+          return pks;
+        };
+        const before = await dayview("read_before");
+        const pr = await fetch(`${base}/weight-service/user-weight`, {
+          method: "POST",
+          headers: { ...H, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            dateTimestamp: `${day}T12:00:00.00`,
+            gmtTimestamp: `${day}T09:00:00.00`,
+            unitKey: "kg",
+            sourceType: "MANUAL",
+            value: 70.0,
+          }),
+          signal: AbortSignal.timeout(9000),
+        });
+        steps.push({ step: "write", status: pr.status, body: await snip(pr) });
+        const after = await dayview("read_after_write");
+        const created = after.filter((pk) => !before.includes(pk));
+        for (const pk of created) {
+          const dr = await fetch(`${base}/weight-service/weight/${day}/byversion/${pk}`, {
+            method: "DELETE",
+            headers: H,
+            signal: AbortSignal.timeout(9000),
+          });
+          steps.push({ step: "delete", status: dr.status, body: await snip(dr) });
+        }
+        const final = created.length ? await dayview("read_after_delete") : after;
+        return reply({
+          ok: true,
+          write_allowed: pr.ok && created.length > 0,
+          created: created.length,
+          cleaned: created.every((pk) => !final.includes(pk)),
+          steps,
+        });
+      }
+
       // v133 — Güncelleme bildirimini (İndir · Ertele · Atla) yalnızca yöneticinin kendi cihazına test olarak gönderir.
       // Kod, yüklü APK'dan bir fazla gösterilir ki cihaz bildirimi bastırmasın; İndir son yayımlanan APK'yı indirir.
       if (action === "adminTestAppUpdate") {
