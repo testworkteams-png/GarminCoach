@@ -7428,7 +7428,7 @@ function updateGarminOnboardingBanner() {
   const subEl = document.getElementById("garmin-setup-banner-sub");
   const brand = String(state.settings?.device_brand || "garmin").toLowerCase();
   const integ = state.integration;
-  const isHc = brand === "samsung" || integ?.provider === "health_connect";
+  const isHc = brand === "samsung" || brand === "fitbit" || integ?.provider === "health_connect";
 
   if (isHc) {
     const nativeOk = Boolean(window.VitalArcHC?.isNativeAvailable?.());
@@ -7436,10 +7436,10 @@ function updateGarminOnboardingBanner() {
     const isConnected = integ?.connection_status === "CONNECTED" && (!nativeOk || hcStatus?.has_core_permissions);
     banner.classList.toggle("hidden", isConnected);
     if (!isConnected) {
-      if (titleEl) titleEl.textContent = "Samsung / Health Connect Bağlantısı Bekleniyor";
+      if (titleEl) titleEl.textContent = brand === "fitbit" ? "Fitbit / Health Connect Bağlantısı Bekleniyor" : "Samsung / Health Connect Bağlantısı Bekleniyor";
       if (subEl) {
         subEl.textContent = nativeOk
-          ? "Galaxy Watch uyku, nabız, adım ve antrenman verilerini çekmek için Health Connect okuma izni verin."
+          ? `${brand === "fitbit" ? "Fitbit / Pixel Watch" : "Galaxy Watch"} uyku, nabız, adım ve antrenman verilerini çekmek için Health Connect okuma izni verin.`
           : "Health Connect verileri yalnızca telefon içinde saklanır. Senkron için VitalArc Android APK üzerinden giriş yapıp izin verin.";
       }
     }
@@ -7597,7 +7597,7 @@ function renderSettings(force = false) {
   if (heroAvatarEl) heroAvatarEl.textContent = getUserInitials();
   if (heroNameEl) heroNameEl.textContent = activeUser;
   if (heroEmailEl) heroEmailEl.textContent = state.auth.email || "";
-  if (heroWatchEl) heroWatchEl.textContent = s?.device_model || s?.weather_cache?.garmin_device?.name || (s?.device_brand === "samsung" ? "Samsung Galaxy Watch" : "Garmin Saat");
+  if (heroWatchEl) heroWatchEl.textContent = s?.device_model || s?.weather_cache?.garmin_device?.name || (s?.device_brand === "samsung" ? "Samsung Galaxy Watch" : s?.device_brand === "fitbit" ? "Fitbit Saat" : "Garmin Saat");
   if (heroCityEl) heroCityEl.textContent = s?.active_city || s?.default_city || "Konum --";
   window.VitalArcUpdater?.renderSettingsCard?.();
   window.VitalArcPlan?.applyUiLocks?.();
@@ -9015,7 +9015,9 @@ window.toggleRegDeviceFields = function () {
     phase2Note.innerHTML =
       brand === "samsung"
         ? "Samsung Galaxy Watch verileri telefondaki <strong>Samsung Health → Android Health Connect</strong> üzerinden alınır. Hesabını oluşturduktan sonra <strong>VitalArc Android APK</strong> içinden tek dokunuşla bağlayabilirsin."
-        : "Google Fitbit doğrudan senkronizasyonu <strong>yakında</strong> açılacak. Şimdi hesabını oluşturup sağlık, ilaç, vücut ve döngü takibine hemen başlayabilirsin.";
+        : brand === "fitbit"
+          ? "Fitbit / Pixel Watch verileri telefondaki <strong>Google Health (Fitbit) → Android Health Connect</strong> üzerinden alınır. Hesabını oluşturduktan sonra <strong>VitalArc Android APK</strong> içinden tek dokunuşla bağlayabilirsin."
+          : "Bu saat için doğrudan senkronizasyon henüz yok. Şimdi hesabını oluşturup sağlık, ilaç, vücut ve döngü takibine hemen başlayabilirsin.";
   }
   if (modelSel && window.GarminProfile?.DEVICE_CATALOG) {
     const models = window.GarminProfile.DEVICE_CATALOG[brand] || [];
@@ -9295,7 +9297,11 @@ window.submitUserRegister = async function (ev) {
     } else if (device_brand === "garmin") {
       showToast("Hesabın oluşturuldu! Şimdi istersen Garmin API anahtarını ekleyebilirsin.");
     } else {
-      showToast("Hoş geldin! Profilin ve sağlık takibin hazır; saat bağlantısı yakında eklenecek.");
+      showToast(
+        device_brand === "samsung" || device_brand === "fitbit"
+          ? "Hoş geldin! Ayarlar → Android Health Connect'ten saatini bağlayabilirsin."
+          : "Hoş geldin! Profilin ve sağlık takibin hazır."
+      );
     }
   } catch (err) {
     setAuthError(err.message);

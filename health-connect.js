@@ -47,7 +47,8 @@
     const integ = deps.getIntegration?.();
     const brand = String(s?.device_brand || "").toLowerCase();
     const prov = String(integ?.provider || "").toLowerCase();
-    return brand === "samsung" || prov === "health_connect";
+    // v161 — Fitbit / Pixel Watch: Google Health uygulaması verileri Health Connect'e yazar; aynı okuyucu kullanılır.
+    return brand === "samsung" || brand === "fitbit" || prov === "health_connect";
   }
 
   function getStatus() {
@@ -115,7 +116,7 @@
     } else if (!st.has_core_permissions && st.granted_count === 0) {
       badgeTxt = "İzin Bekliyor";
       badgeCls = "badge badge-warn mono";
-      hintHtml = "<strong>Health Connect'i Bağla</strong> butonuna basıp uyku, nabız, adım ve egzersiz okuma izinlerini onaylayın. Samsung Health içinden Health Connect senkronizasyonunun açık olduğundan emin olun.";
+      hintHtml = "<strong>Health Connect'i Bağla</strong> butonuna basıp uyku, nabız, adım ve egzersiz okuma izinlerini onaylayın. Saatinin uygulamasında (Samsung Health veya Google Health / Fitbit) Health Connect paylaşımının açık olduğundan emin olun.";
     } else {
       badgeTxt = integ?.connection_status === "CONNECTED" ? "Bağlı" : "İzin Verildi";
       badgeCls = "badge badge-ok mono";
@@ -267,7 +268,7 @@
           activities: Array.isArray(payload?.activities) ? payload.activities : [],
           body_records: Array.isArray(payload?.body_records) ? payload.body_records : [],
           menstrual_dates: Array.isArray(payload?.menstrual_dates) ? payload.menstrual_dates : [],
-          source_app: payload?.source_app || "Samsung Health / Health Connect",
+          source_app: payload?.source_app || "Health Connect",
           silent,
           run_daily_analysis: true,
         });

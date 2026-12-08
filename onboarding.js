@@ -202,7 +202,9 @@
     const deviceNote =
       brand === "samsung"
         ? "Galaxy Watch verilerin Samsung Health → Health Connect üzerinden gelir. Android uygulamasında Ayarlar → Android Health Connect → <strong>Health Connect'i Bağla</strong> ile izin ver; ilk gün bazı metrikler veri geldikçe açılır."
-        : brand === "garmin"
+        : brand === "fitbit"
+          ? "Fitbit / Pixel Watch verilerin Google Health → Health Connect üzerinden gelir. Google Health uygulamasında Health Connect paylaşımını aç, ardından Android uygulamasında Ayarlar → Android Health Connect → <strong>Health Connect'i Bağla</strong> ile izin ver; bazı metrikler veri geldikçe açılır."
+          : brand === "garmin"
           ? "Garmin saatin bağlıysa verilerin her açılışta eşitlenir; değilse Ayarlar'dan Garmin anahtarını ekleyebilirsin."
           : "";
     const vitalLbl = { sleep: "Uyku", hrv: "HRV", hr: "Dinlenik nabız", bb: "Body Battery", stress: "Stres", today_live: "Adım", resp_spo2: "Solunum & SpO₂" };
@@ -349,7 +351,7 @@
     const tiles = [];
     const hasData = (state?.biometrics || []).length > 0;
     if (!hasData) {
-      const samsung = String(s.device_brand) === "samsung";
+      const samsung = String(s.device_brand) === "samsung" || String(s.device_brand) === "fitbit";
       tiles.push({
         lbl: "Saatini bağla",
         val: samsung ? "Health Connect" : "Garmin",

@@ -296,7 +296,7 @@
               <select id="reg-device-brand" onchange="toggleRegDeviceFields()">
                 <option value="garmin">Garmin (Aktif Senkron)</option>
                 <option value="samsung">Samsung Galaxy Watch (Health Connect · Aktif)</option>
-                <option value="fitbit">Google Fitbit (Yakında)</option>
+                <option value="fitbit">Google Fitbit / Pixel Watch (Health Connect · Aktif)</option>
               </select>
             </label>
             <label class="auth-field">
@@ -1836,7 +1836,7 @@
                       <select id="inp-device-brand">
                         <option value="garmin">Garmin (Aktif)</option>
                         <option value="samsung">Samsung Galaxy Watch (Health Connect)</option>
-                        <option value="fitbit">Google Fitbit (Yakında)</option>
+                        <option value="fitbit">Google Fitbit / Pixel Watch (Health Connect)</option>
                       </select>
                     </div>
                     <div class="field">
@@ -2060,7 +2060,7 @@
               <header class="st-group-head">
                 <div>
                   <h3 class="st-group-title">Android Health Connect</h3>
-                  <p class="st-group-sub">Samsung Health (Galaxy Watch) uyku, nabız, adım, antrenman ve vücut kompozisyonu eşitlemesi</p>
+                  <p class="st-group-sub">Samsung Health (Galaxy Watch) veya Google Health (Fitbit / Pixel Watch) uyku, nabız, adım, antrenman ve vücut ölçümü eşitlemesi</p>
                 </div>
                 <span class="badge badge-warn mono" id="settings-hc-status-badge">Kontrol Ediliyor</span>
               </header>
@@ -2084,11 +2084,12 @@
                 </form>
 
                 <details class="reg-guide-details" style="margin-top:14px;">
-                  <summary>Samsung Galaxy Watch verileri nasıl bağlanır? (Adım adım)</summary>
+                  <summary>Galaxy Watch / Fitbit verileri nasıl bağlanır? (Adım adım)</summary>
                   <ol class="reg-guide-list">
-                    <li>Telefonda <strong>Samsung Health → Ayarlar → Health Connect → Uygulama izinleri</strong> bölümünden Samsung Health'in veri yazmasına izin verin.</li>
+                    <li>Galaxy Watch: telefonda <strong>Samsung Health → Ayarlar → Health Connect → Uygulama izinleri</strong> bölümünden Samsung Health'in veri yazmasına izin verin.</li>
+                    <li>Fitbit / Pixel Watch: <strong>Google Health (Fitbit) uygulaması → Ayarlar → Health Connect</strong> bölümünden paylaşımı açıp veri yazma izinlerini verin.</li>
                     <li>Yukarıdaki <strong>Health Connect'i Bağla</strong> butonuna basıp VitalArc'a okuma izinlerini verin.</li>
-                    <li>Samsung arka plan kısıtlamasından etkilenmemek için telefon <strong>Ayarlar → Uygulamalar → VitalArc → Pil → Kısıtlanmamış (Unrestricted)</strong> seçeneğini işaretleyin.</li>
+                    <li>Arka plan kısıtlamasından etkilenmemek için telefon <strong>Ayarlar → Uygulamalar → VitalArc → Pil → Kısıtlanmamış (Unrestricted)</strong> seçeneğini işaretleyin.</li>
                   </ol>
                 </details>
               </div>
@@ -2998,7 +2999,7 @@
           <select id="adm-edit-brand">
             <option value="garmin">Garmin</option>
             <option value="samsung">Samsung (Health Connect)</option>
-            <option value="fitbit">Fitbit (Yakında)</option>
+            <option value="fitbit">Fitbit (Health Connect)</option>
           </select>
         </div>
         <div class="field">

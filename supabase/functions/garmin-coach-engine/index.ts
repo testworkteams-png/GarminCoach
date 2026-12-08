@@ -56,9 +56,11 @@ const DEVICE_CAPABILITY_PRESETS: Record<string, Record<string, boolean>> = {
     stress: false, vo2_max: false, endurance_score: false, fitness_age: false, floors: true,
     training_readiness: false, gps: true,
   },
+  // v60 — Fitbit / Pixel Watch verisi Google Health → Health Connect üzerinden gelir; kesin olanlar adım, nabız,
+  // uyku, egzersiz, kilo. Diğerleri kapalı başlar, veri gelince istemci otomatik açar.
   fitbit: {
-    body_battery: false, hrv: true, skin_temp: true, spo2: true, respiration: true,
-    stress: true, vo2_max: true, endurance_score: false, fitness_age: false, floors: true,
+    body_battery: false, hrv: false, skin_temp: false, spo2: false, respiration: false,
+    stress: false, vo2_max: false, endurance_score: false, fitness_age: false, floors: false,
     training_readiness: false, gps: true,
   },
 };
@@ -4353,7 +4355,7 @@ Deno.serve(async (req: Request) => {
       });
 
       const allowSysGemini = claimedInvite ? claimedInvite.allow_system_gemini !== false : true;
-      const providerVal = deviceBrand === "samsung" ? "health_connect" : deviceBrand === "fitbit" ? "fitbit" : "garmin";
+      const providerVal = deviceBrand === "samsung" || deviceBrand === "fitbit" ? "health_connect" : "garmin";
       await supabase.from("user_integrations").insert({
         user_id: newUserId,
         use_owner_default: false,
@@ -5274,10 +5276,8 @@ Deno.serve(async (req: Request) => {
 
         const adminIntPatch: Record<string, any> = {};
         if (settingsPatch.device_brand) {
-          adminIntPatch.provider = settingsPatch.device_brand === "samsung"
+          adminIntPatch.provider = settingsPatch.device_brand === "samsung" || settingsPatch.device_brand === "fitbit"
             ? "health_connect"
-            : settingsPatch.device_brand === "fitbit"
-            ? "fitbit"
             : "garmin";
         }
         if (typeof body.allow_system_gemini === "boolean") {
@@ -5821,7 +5821,7 @@ Deno.serve(async (req: Request) => {
         return reply({ ok: false, error: "Ayarlar güncellenemedi. Girilen değerleri kontrol edin." }, 400);
       }
       if ("device_brand" in patch && ["garmin", "samsung", "fitbit", "other"].includes(String(patch.device_brand))) {
-        const mappedProv = patch.device_brand === "samsung" ? "health_connect" : patch.device_brand === "fitbit" ? "fitbit" : "garmin";
+        const mappedProv = patch.device_brand === "samsung" || patch.device_brand === "fitbit" ? "health_connect" : "garmin";
         await supabase
           .from("user_integrations")
           .upsert({ user_id: userId, provider: mappedProv, updated_at: new Date().toISOString() }, { onConflict: "user_id" });

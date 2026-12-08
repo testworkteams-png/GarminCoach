@@ -26,9 +26,12 @@
     stress: false, vo2_max: false, endurance_score: false, fitness_age: false, floors: true,
     training_readiness: false, gps: true,
   };
+  // v161 — Google Health (Fitbit) Health Connect'e kesin olarak adım, nabız, dinlenik nabız, uyku evreleri,
+  // egzersiz ve kilo yazar; HRV / SpO₂ / cilt ısısı / solunum / VO₂ yazımı belirsiz → kapalı başlar,
+  // veri gelince resolveEffectiveCapabilities otomatik açar (Samsung ile aynı yaklaşım).
   const CAPS_FITBIT = {
-    body_battery: false, hrv: true, skin_temp: true, spo2: true, respiration: true,
-    stress: true, vo2_max: true, endurance_score: false, fitness_age: false, floors: true,
+    body_battery: false, hrv: false, skin_temp: false, spo2: false, respiration: false,
+    stress: false, vo2_max: false, endurance_score: false, fitness_age: false, floors: false,
     training_readiness: false, gps: true,
   };
 
@@ -55,8 +58,9 @@
       { id: "Samsung Galaxy Fit 3", label: "Galaxy Fit 3 / Diğer Samsung", note: "Health Connect · Aktif", caps: CAPS_SAMSUNG },
     ],
     fitbit: [
-      { id: "Google Pixel Watch 3", label: "Pixel Watch 3 / 2", note: "Yakında — Fitbit / Google Health", caps: CAPS_FITBIT },
-      { id: "Fitbit Charge 6", label: "Fitbit Charge 6 / Versa 4 / Sense 2", note: "Yakında — Fitbit bağlantısı", caps: CAPS_FITBIT },
+      { id: "Google Pixel Watch 3", label: "Pixel Watch 4 / 3 / 2", note: "Health Connect · Aktif (Google Health)", caps: CAPS_FITBIT },
+      { id: "Fitbit Charge 6", label: "Fitbit Charge 6 / Versa 4 / Sense 2", note: "Health Connect · Aktif (Google Health)", caps: CAPS_FITBIT },
+      { id: "Fitbit", label: "Diğer Fitbit", note: "Health Connect · Aktif (Google Health)", caps: CAPS_FITBIT },
     ],
   };
 
