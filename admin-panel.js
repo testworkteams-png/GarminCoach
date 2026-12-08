@@ -210,6 +210,19 @@
     startDb();
   }
 
+  // v156 — Yönetim düğmesine dokunulduğu an (pointerdown) istek başlar; tıklama bitene kadar ~100–200 ms kazanılır.
+  // Veri yoksa ya da 60 sn'den eskiyse çeker; eşzamanlı istekler startOverview/startDb içinde paylaşılır.
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (!_state.isAdmin || !e.target?.closest?.('[data-tab="admin"], [data-profile-tab="admin"]')) return;
+      if (_state.overview && Date.now() - (_state.overviewAt || 0) < 60000) return;
+      startOverview();
+      startDb();
+    },
+    { capture: true, passive: true }
+  );
+
   let _ovPromise = null;
   let _dbPromise = null;
 
