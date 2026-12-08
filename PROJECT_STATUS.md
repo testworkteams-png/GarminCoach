@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `vitalarc-shell-v133` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `vitalarc-shell-v134` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`, `appId: "com.testworkteams.garmincoach"` yerinde yükseltme uyumlu) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 - **Güncel Android APK:** GitHub Releases `v1.0.30` (ilk güncelleme bildirimi destekli APK; 1.0.29 derlemesi Java Worker hatasıyla düştü, yayımlanmadı) (`.github/workflows/build-android-apk.yml` ile derlenir; `server.url` = `https://vitalarc.alidincerozdemir.com`)
 
@@ -38,7 +38,7 @@
 | `admin-panel.js` | 5 sekmeli Yönetici Paneli (`#tab-admin`: `Genel Bakış · Kullanıcılar · Davetler · Veritabanı · Sistem`), `public.admin_db_health()` RPC ile kota/trafik/tablo/cron/yavaş sorgu izleme, davet üretme/filtreleme, kullanıcı arama/yönetimi & uzaktan Garmin bağlama, Android APK sürüm kuralı ve "Güncelleme bildirimini test et" butonu (`adminTestAppUpdate`, yalnızca yöneticinin cihazına) |
 | `entitlements.js` | 3 kademeli segmentasyon motoru (`free` Temel / `plus` Plus / `pro` Pro), kilitli özellik önizleme katmanları (`.plan-lock-overlay`), `#plan-upgrade-modal` ve Hesap sekmesi plan kartı |
 | `app-updater.js` | Native Android `VitalArcApp.startSelfUpdate` & eski APK (`≤v1.0.25`) algılamalı uygulama içi doğrudan APK indirici (`%0–%100` ilerleme), `FileProvider` sistem kurulum tetikleyici, `#app-update-banner` ve `#app-force-update-modal`; Ayarlar → Uygulama sürümü kartında "Güncelleme bildirimleri" anahtarı (`athlete_settings.app_update_notify`). Yeni APK yayımlanınca FCM `APP_UPDATE` bildirimi telefonda ve Garmin saatte İndir · Ertele · Atla butonlarıyla gelir (native `AppUpdateDownloadWorker.kt`) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v133"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v134"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `vendor/` | Yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css` (SHA-384 SRI). `Content-Security-Policy` `index.html` içindeki `<meta http-equiv>` ile uygulanır (GitHub Pages özel HTTP başlığı desteklemez; `vercel.json` v129'da kaldırıldı). |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` dosyasının okunmasını ve her değişiklikte güncellenmesini zorunlu tutar (eski gömülü durum kopyası kaldırıldı); `CLAUDE.md` ile birlikte İki Taraflı Geliştirme Senkronu kuralını içerir |
 | `CLAUDE.md` | Claude Code / Claude Desktop çalışma alanı kuralları; proje mimarisini, `PROJECT_STATUS.md` güncelleme kurallarını ve Antigravity ↔ Claude Code İki Taraflı Geliştirme Senkronu kuralını otomatik yükler |
@@ -98,7 +98,7 @@
 ---
 
 ## 4. Geliştirme ve Yayınlama Kuralları (Yeni Sohbet Kılavuzu)
-1. **Ön Yüz Sürümü (iki yer):** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` (`vitalarc-shell-v133` → `vitalarc-shell-v134`) ve `app-updater.js` içindeki `WEB_BUILD_VERSION` (`v133` → `v134`) birlikte artırılır. `WEB_BUILD_VERSION` profil menüsü sürüm imzasını ve yönetim paneli sürüm rozetinin referansını besler.
+1. **Ön Yüz Sürümü (iki yer):** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` (`vitalarc-shell-v134` → `vitalarc-shell-v135`) ve `app-updater.js` içindeki `WEB_BUILD_VERSION` (`v134` → `v135`) birlikte artırılır. `WEB_BUILD_VERSION` profil menüsü sürüm imzasını ve yönetim paneli sürüm rozetinin referansını besler.
 2. **Edge Function Dağıtımı:** Dağıtım GitHub Actions ile yapılır (`.github/workflows/deploy-edge-functions.yml`, `SUPABASE_ACCESS_TOKEN` depo secret'ı): `main` dalına `supabase/functions/**` push'u dört fonksiyonu otomatik dağıtır; tek fonksiyon için `gh workflow run deploy-edge-functions.yml -f function_name=<ad>`. Workflow `--no-verify-jwt` ve `deno.json` import map ile dağıtır; MCP `deploy_edge_function` yalnızca küçük fonksiyonlarda yedek yoldur ve aynı ayarlarla (`verify_jwt: false`, `import_map_path: "deno.json"`) kullanılır (`garmin-coach-engine` ~260 KB olduğundan MCP ile elle aktarılmaz). Dağıtım sonrası Supabase'deki fonksiyon sürümünü doğrula ve `PROJECT_STATUS.md`'ye yaz. Takılan GitHub kuyruğu için `CLAUDE.md` / `GEMINI.md` §Dağıtım kuralına bakın.
 3. **Doğrulama:** Push öncesinde JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`) ile sözdizimi/smoke testi ve HTML `id` eşleşme kontrolü çalıştırın; GitHub Pages yayını (normalde ~40 sn) sonrası `https://vitalarc.alidincerozdemir.com/sw.js` üzerinden yeni sürümü doğrulayın.
 4. **Sohbet Hijyeni:** Antigravity'de yeni bir özellik eklerken yeni sohbet açıp *"PROJECT_STATUS.md dosyasını oku, ..."* diyerek başlamak gereksiz bağlam ve token tüketimini önler.
@@ -106,6 +106,10 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v134` (Bulutlu/Kapalı Hava Şeridi Yenilendi — `theme-engine.js`):**
+  - **Sorun:** `weather_cloudy` modunda üst şeritte 360 px için ayarlanmış 8 küçük, düşük opaklıklı (%18–36) bulut lekesi vardı; geniş ekranda kopuk ve silik görünüyordu.
+  - **Yeni çizim:** `RibbonAtmoStage.getCumulusSprites()` 6 farklı hacimli kümülüs sprite'ı üretir (çok sayıda yumuşak puf, üstte ışık / altta koyu taban gölgesi, düz bulut tabanı; `dpr` + mod başına önbellekli). 3 katmanlı parallax (uzak/orta/yakın), bulut sayısı şerit genişliğine göre ölçeklenir.
+  - **Kapalı (WMO ≥3 veya kod yok, `isOvercast()`):** Gri bulut tavanı gradyanı + yavaş kayan stratus bantları + daha yoğun bulutlar. **Parçalı (WMO 2):** Daha seyrek, açık tonlu bulutlar ve arkada güneş/ay hâlesi. Kod 2↔3 değişince `setMode` bulutları yeniden tohumlar.
 - **`v133` (Güncelleme Bildirimi Düzeltmesi + Yönetici Test Butonu — `garmin-coach-engine`, `admin-panel.js`, migrasyon `20261207000009` ek GRANT):**
   - **Sorun:** v132'de `app_release_announcements` tablosunda `service_role` için SELECT/INSERT/UPDATE yetkisi yoktu (bu projede yeni tablolara varsayılan yetki verilmiyor) → 1.0.30 duyurusu kilitlenemedi. `grant select, insert, update ... to service_role` canlıya uygulandı ve migrasyona eklendi; ardından 1.0.30 her iki kullanıcıya duyuruldu (21:12, `push_status: SENT`), ikisi de 1.0.30'u kurdu. **Kural:** Yeni tabloyu Edge Function kullanacaksa `service_role` GRANT'ını migrasyona yaz.
   - **Engine:** Kilit hatasında sürüm "denendi" olarak işaretlenmez, sonraki `checkAppUpdate` çağrısında tekrar denenir (hata `console.error` ile loglanır). Yeni yönetici eylemi `adminTestAppUpdate`: güncelleme bildirimini yalnızca yöneticinin cihazına test olarak gönderir (kod = yüklü APK + 1, İndir son APK'yı indirir).

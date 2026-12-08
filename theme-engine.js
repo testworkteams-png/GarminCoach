@@ -506,6 +506,74 @@
       };
     }
 
+    isOvercast() {
+      const code = this.weatherCtx ? this.weatherCtx.weather_code : null;
+      return code == null || !Number.isFinite(code) || code >= 3;
+    }
+
+    getCumulusSprites(overcast) {
+      const key = `${overcast ? "o" : "p"}-${this.dpr || 1}`;
+      if (!this.cumulusCache) this.cumulusCache = {};
+      if (this.cumulusCache[key]) return this.cumulusCache[key];
+      const core = overcast ? "182,193,208" : "226,233,242";
+      const base = overcast ? "46,54,68" : "70,82,100";
+      const list = [];
+      for (let v = 0; v < 6; v++) {
+        let seed = 17 + v * 131 + (overcast ? 7 : 0);
+        const rnd = () => {
+          seed = (seed * 9301 + 49297) % 233280;
+          return seed / 233280;
+        };
+        const sw = 220;
+        const sh = 110;
+        const img = this.makeOffscreen(sw, sh, (g) => {
+          const baseY = sh * 0.74;
+          const puffs = [];
+          const baseCount = 7 + Math.floor(rnd() * 3);
+          for (let i = 0; i < baseCount; i++) {
+            const r = 24 + rnd() * 10;
+            puffs.push({ x: 36 + (i / (baseCount - 1)) * (sw - 72) + (rnd() - 0.5) * 12, y: baseY - r * 0.42, r });
+          }
+          const topCount = 4 + Math.floor(rnd() * 3);
+          for (let i = 0; i < topCount; i++) {
+            const r = 26 + rnd() * 14;
+            puffs.push({ x: sw * 0.22 + rnd() * sw * 0.56, y: baseY - r * 0.78 - rnd() * 8, r });
+          }
+          for (const p of puffs) {
+            const rad = g.createRadialGradient(p.x - p.r * 0.22, p.y - p.r * 0.3, p.r * 0.08, p.x, p.y, p.r);
+            rad.addColorStop(0, `rgba(${core}, 0.72)`);
+            rad.addColorStop(0.45, `rgba(${core}, 0.48)`);
+            rad.addColorStop(0.8, `rgba(${core}, 0.14)`);
+            rad.addColorStop(1, `rgba(${core}, 0)`);
+            g.fillStyle = rad;
+            g.beginPath();
+            g.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            g.fill();
+          }
+          // Hacim: üstte ışık, altta koyu taban
+          g.globalCompositeOperation = "source-atop";
+          const shade = g.createLinearGradient(0, 0, 0, sh);
+          shade.addColorStop(0, "rgba(255,255,255,0.30)");
+          shade.addColorStop(0.42, "rgba(255,255,255,0)");
+          shade.addColorStop(0.62, `rgba(${base}, 0.10)`);
+          shade.addColorStop(0.9, `rgba(${base}, ${overcast ? 0.62 : 0.48})`);
+          g.fillStyle = shade;
+          g.fillRect(0, 0, sw, sh);
+          // Düz bulut tabanı
+          g.globalCompositeOperation = "destination-out";
+          const cut = g.createLinearGradient(0, baseY - 2, 0, baseY + 16);
+          cut.addColorStop(0, "rgba(0,0,0,0)");
+          cut.addColorStop(1, "rgba(0,0,0,1)");
+          g.fillStyle = cut;
+          g.fillRect(0, baseY - 2, sw, sh - baseY + 2);
+          g.globalCompositeOperation = "source-over";
+        });
+        if (img) list.push(img);
+      }
+      this.cumulusCache[key] = list;
+      return list;
+    }
+
     bind() {
       if (this.bound || typeof document === "undefined") return;
       this.canvas = document.getElementById("ribbon-weather-canvas");
@@ -591,7 +659,10 @@
         };
       }
       const nextEffect = this.resolveAtmoEffect(atmoId);
-      const changed = nextEffect !== this.mode || atmoId !== this.atmoId;
+      const changed =
+        nextEffect !== this.mode ||
+        atmoId !== this.atmoId ||
+        (nextEffect === "cloudy" && this.cloudOvercast !== this.isOvercast());
       this.atmoId = atmoId || "classic";
       this.mode = nextEffect;
       this.calm = Boolean(calm);
@@ -710,29 +781,42 @@
           }
         }
       } else if (this.mode === "cloudy") {
-        const count = 8;
-        for (let i = 0; i < count; i++) {
-          const near = i >= 4;
-          const puffs = [];
-          const puffCount = 3 + (i % 2);
-          for (let j = 0; j < puffCount; j++) {
-            puffs.push({
-              ox: (j - (puffCount - 1) / 2) * (near ? 26 : 20),
-              oy: j === 1 ? -6 : 2,
-              w: near ? 96 + (j % 2) * 18 : 74 + (j % 2) * 14,
-              h: near ? 50 : 38,
-              dark: j === puffCount - 1 && near,
+        const overcast = this.isOvercast();
+        this.cloudOvercast = overcast;
+        const sprites = this.getCumulusSprites(overcast);
+        // 3 katmanlı parallax: uzak (küçük/soluk/yavaş) → yakın (büyük/belirgin/hızlı)
+        const layers = overcast
+          ? [
+              { depth: 0, hRatio: 0.62, yMin: 0.06, yMax: 0.36, alpha: 0.34, vx: 3.2, spacing: 230 },
+              { depth: 1, hRatio: 0.84, yMin: 0.26, yMax: 0.62, alpha: 0.46, vx: 5.6, spacing: 300 },
+              { depth: 2, hRatio: 1.05, yMin: 0.56, yMax: 0.96, alpha: 0.56, vx: 8.8, spacing: 380 },
+            ]
+          : [
+              { depth: 0, hRatio: 0.58, yMin: 0.08, yMax: 0.40, alpha: 0.28, vx: 3.4, spacing: 360 },
+              { depth: 1, hRatio: 0.80, yMin: 0.28, yMax: 0.66, alpha: 0.40, vx: 6.0, spacing: 460 },
+              { depth: 2, hRatio: 1.0, yMin: 0.56, yMax: 0.94, alpha: 0.50, vx: 9.4, spacing: 580 },
+            ];
+        layers.forEach((L, li) => {
+          const dh = H * L.hRatio;
+          const dw = dh * 2;
+          const span = W + dw;
+          const count = Math.max(3, Math.ceil(span / L.spacing));
+          for (let i = 0; i < count; i++) {
+            list.push({
+              depth: L.depth,
+              sprite: sprites[(i * 3 + li * 2) % sprites.length],
+              x: (i / count) * span - dw * 0.5 + (Math.random() - 0.5) * L.spacing * 0.5,
+              y: H * (L.yMin + Math.random() * (L.yMax - L.yMin)),
+              w: dw * (0.86 + Math.random() * 0.28),
+              h: dh * (0.86 + Math.random() * 0.24),
+              span,
+              vx: L.vx * (0.85 + Math.random() * 0.3),
+              alpha: L.alpha * (0.85 + Math.random() * 0.25),
+              phase: Math.random() * Math.PI * 2,
             });
           }
-          list.push({
-            near,
-            x: (i / count) * (W + 180) - 90,
-            y: 18 + ((i * 25) % Math.max(28, H - 46)),
-            vx: near ? 8.5 + Math.random() * 4 : 4 + Math.random() * 2.5,
-            alpha: near ? 0.28 + Math.random() * 0.08 : 0.18 + Math.random() * 0.06,
-            puffs,
-          });
-        }
+        });
+        list.sort((a, b) => a.depth - b.depth);
       } else if (this.mode === "fog") {
         for (let i = 0; i < 7; i++) {
           list.push({
@@ -1027,28 +1111,47 @@
           }
         }
       } else if (this.mode === "cloudy") {
-        if (this.weatherCtx.weather_code === 2) {
+        const overcast = this.cloudOvercast;
+        const isDay = this.weatherCtx.is_day === 1;
+        if (overcast) {
+          // Kapalı gökyüzü: üstte gri bulut tavanı + yavaş kayan stratus bantları
+          const ceil = ctx.createLinearGradient(0, 0, 0, H);
+          ceil.addColorStop(0, isDay ? "rgba(168,180,196,0.26)" : "rgba(128,140,160,0.22)");
+          ceil.addColorStop(0.55, "rgba(140,152,170,0.08)");
+          ceil.addColorStop(1, "rgba(140,152,170,0)");
+          ctx.fillStyle = ceil;
+          ctx.fillRect(0, 0, W, H);
+          if (sp.mistBand) {
+            for (let k = 0; k < 3; k++) {
+              const bw = W * 0.9;
+              const bx = ((t * (4 + k * 2.2) + k * W * 0.37) % (W + bw)) - bw;
+              ctx.globalAlpha = 0.10 + 0.03 * Math.sin(t * 0.4 + k);
+              ctx.drawImage(sp.mistBand, bx, H * (0.04 + k * 0.16), bw, H * 0.34);
+            }
+            ctx.globalAlpha = 1;
+          }
+        } else {
+          // Parçalı bulutlu: bulutların arkasında güneş/ay hâlesi
           const haloX = W * 0.86;
-          const haloY = H * 0.20;
-          const isDay = this.weatherCtx.is_day === 1;
-          const halo = ctx.createRadialGradient(haloX, haloY, 2, haloX, haloY, 58);
-          halo.addColorStop(0, isDay ? "rgba(244,204,126,0.22)" : "rgba(202,220,248,0.18)");
+          const haloY = H * 0.22;
+          const r = Math.max(70, H * 0.9);
+          const halo = ctx.createRadialGradient(haloX, haloY, 2, haloX, haloY, r);
+          halo.addColorStop(0, isDay ? "rgba(244,204,126,0.30)" : "rgba(202,220,248,0.22)");
+          halo.addColorStop(0.4, isDay ? "rgba(244,204,126,0.10)" : "rgba(202,220,248,0.08)");
           halo.addColorStop(1, "rgba(202,220,248,0)");
           ctx.fillStyle = halo;
-          ctx.fillRect(W * 0.55, 0, W * 0.45, H);
+          ctx.fillRect(haloX - r, 0, r * 2, H);
         }
 
         for (const c of this.entities) {
           if (dt > 0) {
             c.x += c.vx * dt;
-            if (c.x > W + 115) c.x = -115;
+            if (c.x > W + c.w * 0.5) c.x -= c.span;
           }
-          for (const pf of c.puffs) {
-            const img = pf.dark && sp.cloudDark ? sp.cloudDark : sp.cloudLight;
-            if (!img) continue;
-            ctx.globalAlpha = c.alpha;
-            ctx.drawImage(img, c.x + pf.ox - pf.w * 0.5, c.y + pf.oy - pf.h * 0.5, pf.w, pf.h);
-          }
+          if (!c.sprite) continue;
+          const bob = Math.sin(t * 0.18 + c.phase) * 1.4;
+          ctx.globalAlpha = c.alpha;
+          ctx.drawImage(c.sprite, c.x - c.w * 0.5, c.y - c.h * 0.5 + bob, c.w, c.h);
         }
         ctx.globalAlpha = 1;
       } else if (this.mode === "fog") {
