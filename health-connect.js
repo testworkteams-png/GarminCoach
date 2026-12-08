@@ -79,93 +79,179 @@
     }
   }
 
-  // v163 — Aynı anda birden çok saat (ör. Fitbit + Galaxy Watch) Health Connect'e yazıyorsa
-  // uyku / antrenman / nabız için tek ana kaynak seçilir (APK 1.0.32+; seçim cihazda saklanır).
+  // v163/v164 — Aynı telefonda birden çok saat (ör. Fitbit + Galaxy Watch) Health Connect'e yazıyorsa
+  // "Ana + Yedek saat" modeli: saat verisi (uyku, antrenman, nabız…) yalnızca bu ikisinden alınır, ana kazanır,
+  // yedek boşlukları doldurur, diğerleri yok sayılır. Seçim cihazda saklanır (APK 1.0.32: yalnız ana; 1.0.33+: ana + yedek).
   const HC_ORIGINS_KEY = "vitalarc_hc_origins";
+  const HC_WATCH_KEY = "vitalarc_hc_watch_sources";
   const HC_SOURCE_LABELS = {
     "com.sec.android.app.shealth": "Samsung Health (Galaxy Watch)",
     "com.fitbit.FitbitMobile": "Google Health (Fitbit / Pixel Watch)",
     "com.google.android.apps.fitness": "Google Fit",
     "com.google.android.apps.healthdata": "Health Connect (telefon)",
+    "com.xiaomi.wearable": "Mi Fitness (Xiaomi)",
+    "com.huawei.health": "Huawei Health",
+    "com.garmin.android.apps.connectmobile": "Garmin Connect",
+    "com.strava": "Strava",
   };
 
   function sourceLabel(pkg) {
     return HC_SOURCE_LABELS[pkg] || pkg;
   }
 
-  function supportsSourcePref() {
-    return isNativeAvailable() && typeof window.VitalArcHealthConnect.setPreferredSource === "function";
+  function hcBridge() {
+    return isNativeAvailable() ? window.VitalArcHealthConnect : null;
   }
 
-  function getStoredOrigins() {
+  function supportsSourcePref() {
+    return typeof hcBridge()?.setPreferredSource === "function";
+  }
+
+  function supportsSecondary() {
+    return typeof hcBridge()?.setSecondarySource === "function";
+  }
+
+  function readJsonLs(key) {
     try {
-      const arr = JSON.parse(localStorage.getItem(HC_ORIGINS_KEY) || "[]");
-      return Array.isArray(arr) ? arr.filter((x) => typeof x === "string" && x) : [];
+      return JSON.parse(localStorage.getItem(key) || "null");
     } catch (_) {
-      return [];
+      return null;
     }
   }
 
-  function storeOrigins(list) {
-    if (!Array.isArray(list)) return;
-    const clean = list.filter((x) => typeof x === "string" && x && x !== "com.google.android.apps.healthdata");
+  function getStoredOrigins() {
+    const arr = readJsonLs(HC_ORIGINS_KEY);
+    return Array.isArray(arr) ? arr.filter((x) => typeof x === "string" && x) : [];
+  }
+
+  function getStoredWatch() {
+    const arr = readJsonLs(HC_WATCH_KEY);
+    return Array.isArray(arr) ? arr.filter((x) => x && typeof x.pkg === "string" && x.pkg) : [];
+  }
+
+  function storeSourcesFromPayload(payload) {
     try {
-      localStorage.setItem(HC_ORIGINS_KEY, JSON.stringify(clean.slice(0, 12)));
+      if (Array.isArray(payload?.origins)) {
+        const clean = payload.origins.filter((x) => typeof x === "string" && x && x !== "com.google.android.apps.healthdata");
+        localStorage.setItem(HC_ORIGINS_KEY, JSON.stringify(clean.slice(0, 12)));
+      }
+      if (Array.isArray(payload?.watch_sources)) {
+        const clean = payload.watch_sources
+          .filter((w) => w && typeof w.pkg === "string" && w.pkg)
+          .slice(0, 12)
+          .map((w) => ({ pkg: w.pkg, role: String(w.role || ""), score: Number(w.score) || 0 }));
+        localStorage.setItem(HC_WATCH_KEY, JSON.stringify(clean));
+      }
     } catch (_) {}
   }
 
-  function getPreferredSource(st) {
+  function readPref(fn, fallback) {
     try {
-      if (supportsSourcePref() && typeof window.VitalArcHealthConnect.getPreferredSource === "function") {
-        return String(window.VitalArcHealthConnect.getPreferredSource() || "");
-      }
+      const b = hcBridge();
+      if (b && typeof b[fn] === "function") return String(b[fn]() || "");
     } catch (_) {}
-    return String(st?.preferred_source || "");
+    return String(fallback || "");
   }
 
   function renderSourcePicker(st, nativeOk) {
     const box = document.getElementById("settings-hc-source");
     if (!box) return;
     const permsOk = nativeOk && st.sdk_code === 3 && (st.has_core_permissions || st.granted_count > 0);
-    const origins = getStoredOrigins();
-    const pref = getPreferredSource(st);
-    if (!permsOk || (origins.length < 2 && !pref)) {
+    const watch = getStoredWatch();
+    // v1.0.32 APK yalnız "origins" gönderir; o durumda tüm kökenleri aday say.
+    const candidates = watch.length ? watch.map((w) => w.pkg) : getStoredOrigins();
+    const primary = readPref("getPreferredSource", st?.preferred_source);
+    const secondary = readPref("getSecondarySource", st?.secondary_source);
+    if (!permsOk || (candidates.length < 2 && !primary && !secondary)) {
       box.classList.add("hidden");
       box.innerHTML = "";
       return;
     }
-    const opts = [...origins];
-    if (pref && !opts.includes(pref)) opts.push(pref);
-    const canSet = supportsSourcePref();
-    const optionsHtml = [`<option value=""${pref ? "" : " selected"}>Otomatik (en çok veri gönderen)</option>`]
-      .concat(opts.map((pkg) => `<option value="${esc(pkg)}"${pkg === pref ? " selected" : ""}>${esc(sourceLabel(pkg))}</option>`))
+    const opts = [...candidates];
+    [primary, secondary].forEach((p) => {
+      if (p && p !== "none" && !opts.includes(p)) opts.push(p);
+    });
+    const autoRole = (role) => watch.find((w) => w.role === role)?.pkg || "";
+    const autoPrimary = autoRole("primary");
+    const autoSecondary = autoRole("secondary");
+    const canPrimary = supportsSourcePref();
+    const canSecondary = supportsSecondary();
+
+    const primaryOpts = [
+      `<option value=""${primary ? "" : " selected"}>Otomatik${!primary && autoPrimary ? ` — ${esc(sourceLabel(autoPrimary))}` : ""}</option>`,
+    ]
+      .concat(opts.map((pkg) => `<option value="${esc(pkg)}"${pkg === primary ? " selected" : ""}>${esc(sourceLabel(pkg))}</option>`))
       .join("");
+    const effPrimary = primary || autoPrimary;
+    const secondaryOpts = [
+      `<option value=""${secondary ? "" : " selected"}>Otomatik${!secondary && autoSecondary ? ` — ${esc(sourceLabel(autoSecondary))}` : ""}</option>`,
+      `<option value="none"${secondary === "none" ? " selected" : ""}>Yedek yok (yalnız ana saat)</option>`,
+    ]
+      .concat(
+        opts
+          .filter((pkg) => pkg !== effPrimary)
+          .map((pkg) => `<option value="${esc(pkg)}"${pkg === secondary ? " selected" : ""}>${esc(sourceLabel(pkg))}</option>`)
+      )
+      .join("");
+
+    const ignored = watch.filter((w) => w.role === "ignored").map((w) => sourceLabel(w.pkg));
+    let note;
+    if (!canPrimary) {
+      note = "Birden fazla saat uygulaması algılandı. Ana ve yedek saat seçimi için VitalArc uygulamasını güncelle (<strong>v1.0.33+</strong>).";
+    } else if (!canSecondary) {
+      note = "Yedek saat seçimi ve 2 saat sınırı için VitalArc uygulamasını güncelle (<strong>v1.0.33+</strong>).";
+    } else {
+      note =
+        "Uyku, antrenman ve nabız yalnızca bu iki saatten alınır: çakışmada <strong>ana saat</strong> esas alınır, <strong>yedek saat</strong> yalnızca boşlukları doldurur (ör. ana saat şarjdayken). Adım, kalori, tartı ve adet kayıtları etkilenmez." +
+        (ignored.length ? `<br>Yok sayılıyor: <strong>${esc(ignored.join(", "))}</strong>` : "");
+    }
+
     box.innerHTML = `
-      <label for="sel-hc-source">Uyku, antrenman ve nabız için ana kaynak</label>
-      <select id="sel-hc-source" data-hc-action="set-source"${canSet ? "" : " disabled"}>${optionsHtml}</select>
-      <div class="st-status-note" style="margin-top:6px;">${
-        canSet
-          ? `Telefonunda birden fazla saat uygulaması algılandı (<strong>${esc(opts.map(sourceLabel).join(", "))}</strong>). Uyku ve antrenmanlar çift sayılmaz; çakışmada seçtiğin kaynak esas alınır. Adım ve kalori Health Connect öncelik sırasına göre zaten tekilleştirilir.`
-          : "Birden fazla saat uygulaması algılandı. Ana kaynak seçimi için VitalArc uygulamasını güncelle (<strong>v1.0.32+</strong>)."
-      }</div>`;
+      <div class="st-form-2col">
+        <div class="field">
+          <label for="sel-hc-source">Ana saat</label>
+          <select id="sel-hc-source" data-hc-action="set-source"${canPrimary ? "" : " disabled"}>${primaryOpts}</select>
+        </div>
+        <div class="field">
+          <label for="sel-hc-source-2">Yedek saat</label>
+          <select id="sel-hc-source-2" data-hc-action="set-secondary"${canSecondary ? "" : " disabled"}>${secondaryOpts}</select>
+        </div>
+      </div>
+      <div class="st-status-note" style="margin-top:6px;">${note}</div>`;
     box.classList.remove("hidden");
   }
 
-  function setPreferredSource(pkg) {
-    if (!supportsSourcePref()) {
-      toast("Bu özellik için VitalArc uygulamasını güncelle (v1.0.32+).");
+  function applySourceChange(kind, pkg) {
+    const b = hcBridge();
+    const fn = kind === "secondary" ? "setSecondarySource" : "setPreferredSource";
+    if (!b || typeof b[fn] !== "function") {
+      toast("Bu özellik için VitalArc uygulamasını güncelle (v1.0.33+).");
       renderConnectionCard();
       return;
     }
     const val = String(pkg || "");
     try {
-      window.VitalArcHealthConnect.setPreferredSource(val);
+      b[fn](val);
+      // Ana saat, mevcut yedekle aynı yapılırsa yedeği otomatiğe al.
+      if (kind === "primary" && val && typeof b.getSecondarySource === "function" && b.getSecondarySource() === val) {
+        b.setSecondarySource("");
+      }
     } catch (e) {
       toast(`Kaynak kaydedilemedi: ${e.message}`);
       return;
     }
-    toast(val ? `✓ Ana kaynak: ${sourceLabel(val)} — veriler yeniden eşitleniyor...` : "✓ Ana kaynak otomatik — veriler yeniden eşitleniyor...");
+    const label = val === "none" ? "yok" : val ? sourceLabel(val) : "otomatik";
+    toast(`✓ ${kind === "secondary" ? "Yedek" : "Ana"} saat: ${label} — veriler yeniden eşitleniyor...`);
+    renderConnectionCard();
     syncNow({ days: 14, silent: false });
+  }
+
+  function setPreferredSource(pkg) {
+    applySourceChange("primary", pkg);
+  }
+
+  function setSecondarySource(pkg) {
+    applySourceChange("secondary", pkg);
   }
 
   let _sourceDelegated = false;
@@ -174,9 +260,9 @@
     _sourceDelegated = true;
     document.addEventListener("change", (ev) => {
       const el = ev.target;
-      if (el && el.dataset && el.dataset.hcAction === "set-source") {
-        setPreferredSource(el.value);
-      }
+      if (!el || !el.dataset) return;
+      if (el.dataset.hcAction === "set-source") setPreferredSource(el.value);
+      else if (el.dataset.hcAction === "set-secondary") setSecondarySource(el.value);
     });
   }
 
@@ -365,7 +451,7 @@
       try {
         if (!silent) toast("Health Connect verileri okunuyor...");
         const payload = await readNativePayloadAsync(days);
-        if (Array.isArray(payload?.origins)) storeOrigins(payload.origins);
+        storeSourcesFromPayload(payload);
         const res = await deps.apiCall({
           action: "ingestHealthConnect",
           days: Array.isArray(payload?.days) ? payload.days : [],
@@ -487,7 +573,7 @@
       const keys = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && (k.startsWith("vitalarc_hc_bg_cfg_") || k === HC_ORIGINS_KEY)) keys.push(k);
+        if (k && (k.startsWith("vitalarc_hc_bg_cfg_") || k === HC_ORIGINS_KEY || k === HC_WATCH_KEY)) keys.push(k);
       }
       keys.forEach((k) => {
         try { localStorage.removeItem(k); } catch (_) {}
@@ -521,5 +607,6 @@
     onNativeReadResult,
     onNativePermissionResult,
     setPreferredSource,
+    setSecondarySource,
   };
 })();

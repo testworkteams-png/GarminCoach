@@ -2949,6 +2949,8 @@ jobs:
               private const val KEY_LAST_BG_AT = "hc_last_bg_at"
               private const val KEY_LAST_BG_ERR = "hc_last_bg_err"
               private const val KEY_PREF_SOURCE = "hc_preferred_source"
+              private const val KEY_SECONDARY_SOURCE = "hc_secondary_source"
+              const val SECONDARY_NONE = "none"
               private const val BG_WORK_NAME = "vitalarc_hc_periodic_sync"
 
               // v1.0.32 — Birden fazla saat/uygulama Health Connect'e yazınca uyku, antrenman ve nabız ölçümleri
@@ -2965,6 +2967,22 @@ jobs:
               fun getPreferredSource(context: Context): String {
                   return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                       .getString(KEY_PREF_SOURCE, "").orEmpty()
+              }
+
+              // v1.0.33 — Yedek saat: "" = otomatik (ana saatten sonra en çok veri yazan), "none" = yedek yok,
+              // paket adı = seçilen. Ana + yedek dışındaki kaynaklar saat verisi (uyku, antrenman, nabız) için yok sayılır.
+              @JvmStatic
+              fun setSecondarySource(context: Context, pkg: String?) {
+                  val clean = pkg?.trim().orEmpty()
+                  context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                      .putString(KEY_SECONDARY_SOURCE, clean)
+                      .apply()
+              }
+
+              @JvmStatic
+              fun getSecondarySource(context: Context): String {
+                  return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                      .getString(KEY_SECONDARY_SOURCE, "").orEmpty()
               }
               private val IST_ZONE: ZoneId = ZoneId.of("Europe/Istanbul")
 
@@ -3066,6 +3084,8 @@ jobs:
                   obj.put("last_bg_sync_error", if (!lastBgErr.isNullOrBlank()) lastBgErr else JSONObject.NULL)
                   obj.put("preferred_source", prefs.getString(KEY_PREF_SOURCE, "").orEmpty())
                   obj.put("supports_source_pref", true)
+                  obj.put("secondary_source", prefs.getString(KEY_SECONDARY_SOURCE, "").orEmpty())
+                  obj.put("supports_secondary_source", true)
                   return obj.toString()
               }
 
@@ -3306,8 +3326,7 @@ jobs:
                   val spo2Vals: MutableList<Pair<String, Double>> = mutableListOf(),
                   val respVals: MutableList<Pair<String, Double>> = mutableListOf(),
                   val skinTempVals: MutableList<Pair<String, Double>> = mutableListOf(),
-                  var vo2Max: Double? = null,
-                  var vo2Src: String? = null,
+                  val vo2Vals: MutableList<Pair<String, Double>> = mutableListOf(),
                   var sleepSec: Long = 0L,
                   var deepSec: Long = 0L,
                   var lightSec: Long = 0L,
@@ -3345,16 +3364,40 @@ jobs:
                       if (!pkg.isNullOrBlank()) origins.add(pkg)
                   }
 
-                  // v1.0.32 — Çoklu kaynak: tercih edilen paket (boş = otomatik). Ölçümlerde gün başına tek kaynak
-                  // seçilir (tercih edilen varsa o, yoksa o gün en çok örnek yazan); kaynaklar karıştırılmaz.
+                  // v1.0.33 — Ana + yedek saat modeli. Saat verisi (uyku, antrenman, nabız, HRV, SpO2, solunum, cilt ısısı,
+                  // VO2) yalnızca ana ve yedek kaynaktan alınır; çakışmada ana kazanır, yedek yalnızca boşlukları doldurur.
+                  // Seçilmemişse otomatik: son günlerde en çok saat verisi yazan ana, ikincisi yedek olur. Adım/kalori (HC
+                  // aggregate), tartı ve adet kayıtları bu sınırdan etkilenmez.
                   val preferred = getPreferredSource(context)
+                  val secondaryPref = getSecondarySource(context)
+                  val watchScore = mutableMapOf<String, Long>()
+                  fun addWatch(pkg: String?, w: Long) {
+                      if (!pkg.isNullOrBlank()) watchScore[pkg] = (watchScore[pkg] ?: 0L) + w
+                  }
+                  var primarySrc: String? = null
+                  var secondarySrc: String? = null
+                  fun allowedSrc(pkg: String?): Boolean {
+                      if (primarySrc == null && secondarySrc == null) return true
+                      return pkg != null && (pkg == primarySrc || pkg == secondarySrc)
+                  }
+                  fun srcRank(pkg: String?): Double = when {
+                      pkg != null && pkg == primarySrc -> 2e12
+                      pkg != null && pkg == secondarySrc -> 1e12
+                      else -> 0.0
+                  }
                   fun <T> pickSrc(items: List<Pair<String, T>>): List<T> {
-                      if (items.isEmpty()) return emptyList()
-                      val byOrigin = items.groupBy({ it.first }, { it.second })
-                      val key = if (preferred.isNotBlank() && byOrigin.containsKey(preferred)) preferred
+                      val usable = items.filter { allowedSrc(it.first) }
+                      if (usable.isEmpty()) return emptyList()
+                      val byOrigin = usable.groupBy({ it.first }, { it.second })
+                      val p1 = primarySrc
+                      val p2 = secondarySrc
+                      val key = if (p1 != null && byOrigin.containsKey(p1)) p1
+                          else if (p2 != null && byOrigin.containsKey(p2)) p2
                           else byOrigin.maxByOrNull { it.value.size }?.key
                       return byOrigin[key] ?: emptyList()
                   }
+                  val sleepRecsAll = mutableListOf<SleepSessionRecord>()
+                  var exRecsAll: List<ExerciseSessionRecord> = emptyList()
 
                   // 1. Daily totals via AggregateGroupByPeriod (steps, calories, floors)
                   val periodMetrics = mutableSetOf<androidx.health.connect.client.aggregate.AggregateMetric<*>>()
@@ -3395,14 +3438,133 @@ jobs:
                       try {
                           val sleepFilter = TimeRangeFilter.between(startInstant.minusSeconds(18 * 3600L), endInstant)
                           val resp = client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, sleepFilter))
+                          for (rec in resp.records) {
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
+                              addWatch(rec.metadata.dataOrigin.packageName, 200L)
+                              sleepRecsAll.add(rec)
+                          }
+                      } catch (_: Throwable) {}
+                  }
+
+                  // 3. Resting HR, Heart Rate, HRV, SpO2, Respiration, Skin Temp, VO2Max, BMR
+                  if (granted.contains(HealthPermission.getReadPermission(RestingHeartRateRecord::class))) {
+                      try {
+                          val resp = client.readRecords(ReadRecordsRequest(RestingHeartRateRecord::class, sysFilter))
+                          for (rec in resp.records) {
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
+                              addWatch(rec.metadata.dataOrigin.packageName, 10L)
+                              accFor(rec.time)?.rhrVals?.add(rec.metadata.dataOrigin.packageName to rec.beatsPerMinute)
+                          }
+                      } catch (_: Throwable) {}
+                  }
+                  if (granted.contains(HealthPermission.getReadPermission(HeartRateRecord::class))) {
+                      try {
+                          val resp = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, sysFilter))
+                          for (rec in resp.records) {
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
+                              val hrPkg = rec.metadata.dataOrigin.packageName
+                              addWatch(hrPkg, rec.samples.size.toLong())
+                              for (s in rec.samples) {
+                                  accFor(s.time)?.hrVals?.add(hrPkg to s.beatsPerMinute)
+                              }
+                          }
+                      } catch (_: Throwable) {}
+                  }
+                  if (granted.contains(HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class))) {
+                      try {
+                          val resp = client.readRecords(ReadRecordsRequest(HeartRateVariabilityRmssdRecord::class, sysFilter))
+                          for (rec in resp.records) {
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
+                              addWatch(rec.metadata.dataOrigin.packageName, 10L)
+                              accFor(rec.time)?.hrvVals?.add(rec.metadata.dataOrigin.packageName to rec.heartRateVariabilityMillis)
+                          }
+                      } catch (_: Throwable) {}
+                  }
+                  if (granted.contains(HealthPermission.getReadPermission(OxygenSaturationRecord::class))) {
+                      try {
+                          val resp = client.readRecords(ReadRecordsRequest(OxygenSaturationRecord::class, sysFilter))
+                          for (rec in resp.records) {
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
+                              addWatch(rec.metadata.dataOrigin.packageName, 10L)
+                              accFor(rec.time)?.spo2Vals?.add(rec.metadata.dataOrigin.packageName to rec.percentage.value)
+                          }
+                      } catch (_: Throwable) {}
+                  }
+                  if (granted.contains(HealthPermission.getReadPermission(RespiratoryRateRecord::class))) {
+                      try {
+                          val resp = client.readRecords(ReadRecordsRequest(RespiratoryRateRecord::class, sysFilter))
+                          for (rec in resp.records) {
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
+                              addWatch(rec.metadata.dataOrigin.packageName, 10L)
+                              accFor(rec.time)?.respVals?.add(rec.metadata.dataOrigin.packageName to rec.rate)
+                          }
+                      } catch (_: Throwable) {}
+                  }
+                  if (granted.contains(HealthPermission.getReadPermission(SkinTemperatureRecord::class))) {
+                      try {
+                          val resp = client.readRecords(ReadRecordsRequest(SkinTemperatureRecord::class, sysFilter))
+                          for (rec in resp.records) {
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
+                              val acc = accFor(rec.endTime) ?: accFor(rec.startTime) ?: continue
+                              val stPkg = rec.metadata.dataOrigin.packageName
+                              addWatch(stPkg, 10L)
+                              for (d in rec.deltas) {
+                                  acc.skinTempVals.add(stPkg to d.delta.inCelsius)
+                              }
+                          }
+                      } catch (_: Throwable) {}
+                  }
+                  if (granted.contains(HealthPermission.getReadPermission(Vo2MaxRecord::class))) {
+                      try {
+                          val resp = client.readRecords(ReadRecordsRequest(Vo2MaxRecord::class, sysFilter))
+                          for (rec in resp.records) {
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
+                              val vPkg = rec.metadata.dataOrigin.packageName
+                              addWatch(vPkg, 10L)
+                              accFor(rec.time)?.vo2Vals?.add(vPkg to rec.vo2MillilitersPerMinuteKilogram)
+                          }
+                      } catch (_: Throwable) {}
+                  }
+                  if (granted.contains(HealthPermission.getReadPermission(BasalMetabolicRateRecord::class))) {
+                      try {
+                          val resp = client.readRecords(ReadRecordsRequest(BasalMetabolicRateRecord::class, sysFilter))
+                          for (rec in resp.records) {
+                              trackOrigin(rec.metadata.dataOrigin.packageName)
+                              accFor(rec.time)?.bmrKcal = rec.basalMetabolicRate.inKilocaloriesPerDay
+                          }
+                      } catch (_: Throwable) {}
+                  }
+
+                  // 3b. Antrenmanlar sıralamadan önce okunur (kaynak skoruna katkı verir)
+                  if (granted.contains(HealthPermission.getReadPermission(ExerciseSessionRecord::class))) {
+                      try {
+                          exRecsAll = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, sysFilter)).records
+                          for (ex in exRecsAll) {
+                              trackOrigin(ex.metadata.dataOrigin.packageName)
+                              addWatch(ex.metadata.dataOrigin.packageName, 100L)
+                          }
+                      } catch (_: Throwable) {}
+                  }
+
+                  // 3c. Ana / yedek saat kararı
+                  val rankedWatch = watchScore.entries.sortedByDescending { it.value }.map { it.key }
+                  primarySrc = if (preferred.isNotBlank()) preferred else rankedWatch.firstOrNull()
+                  secondarySrc = when {
+                      secondaryPref == SECONDARY_NONE -> null
+                      secondaryPref.isNotBlank() && secondaryPref != primarySrc -> secondaryPref
+                      else -> rankedWatch.firstOrNull { it != primarySrc }
+                  }
+
+                  // 3d. Uyku (yalnızca ana + yedek kaynak, uyanış tarihine atanır)
+                  run {
+                      try {
                           // v1.0.32 — Zamanda örtüşen uyku kayıtları (iki saat / telefon aynı geceyi yazınca) TOPLANMAZ:
-                          // örtüşenler bir küme olur, kümeden tek kayıt seçilir (tercih edilen kaynak > evreli > en uzun).
+                          // örtüşenler bir küme olur, kümeden tek kayıt seçilir (ana > yedek > evreli > en uzun).
                           // Örtüşmeyen kayıtlar (ör. gündüz şekerlemesi) eskisi gibi eklenir.
-                          val sortedSleep = resp.records.sortedBy { it.startTime }
+                          val sortedSleep = sleepRecsAll.filter { allowedSrc(it.metadata.dataOrigin.packageName) }.sortedBy { it.startTime }
                           val sleepClusters = mutableListOf<MutableList<SleepSessionRecord>>()
                           var clusterEnd: Instant? = null
                           for (rec in sortedSleep) {
-                              trackOrigin(rec.metadata.dataOrigin.packageName)
                               val ce = clusterEnd
                               if (ce != null && sleepClusters.isNotEmpty() && rec.startTime.isBefore(ce)) {
                                   sleepClusters.last().add(rec)
@@ -3419,8 +3581,7 @@ jobs:
                                       it.stage == SleepSessionRecord.STAGE_TYPE_REM ||
                                       it.stage == SleepSessionRecord.STAGE_TYPE_LIGHT
                               }
-                              val pref = preferred.isNotBlank() && rec.metadata.dataOrigin.packageName == preferred
-                              return (if (pref) 1e12 else 0.0) + (if (staged) 1e9 else 0.0) + dur
+                              return srcRank(rec.metadata.dataOrigin.packageName) + (if (staged) 1e9 else 0.0) + dur
                           }
                           for (cluster in sleepClusters) {
                               val rec = cluster.maxByOrNull { sleepScore(it) } ?: continue
@@ -3456,107 +3617,27 @@ jobs:
                       } catch (_: Throwable) {}
                   }
 
-                  // 3. Resting HR, Heart Rate, HRV, SpO2, Respiration, Skin Temp, VO2Max, BMR
-                  if (granted.contains(HealthPermission.getReadPermission(RestingHeartRateRecord::class))) {
-                      try {
-                          val resp = client.readRecords(ReadRecordsRequest(RestingHeartRateRecord::class, sysFilter))
-                          for (rec in resp.records) {
-                              trackOrigin(rec.metadata.dataOrigin.packageName)
-                              accFor(rec.time)?.rhrVals?.add(rec.metadata.dataOrigin.packageName to rec.beatsPerMinute)
-                          }
-                      } catch (_: Throwable) {}
-                  }
-                  if (granted.contains(HealthPermission.getReadPermission(HeartRateRecord::class))) {
-                      try {
-                          val resp = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, sysFilter))
-                          for (rec in resp.records) {
-                              trackOrigin(rec.metadata.dataOrigin.packageName)
-                              val hrPkg = rec.metadata.dataOrigin.packageName
-                              for (s in rec.samples) {
-                                  accFor(s.time)?.hrVals?.add(hrPkg to s.beatsPerMinute)
-                              }
-                          }
-                      } catch (_: Throwable) {}
-                  }
-                  if (granted.contains(HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class))) {
-                      try {
-                          val resp = client.readRecords(ReadRecordsRequest(HeartRateVariabilityRmssdRecord::class, sysFilter))
-                          for (rec in resp.records) {
-                              trackOrigin(rec.metadata.dataOrigin.packageName)
-                              accFor(rec.time)?.hrvVals?.add(rec.metadata.dataOrigin.packageName to rec.heartRateVariabilityMillis)
-                          }
-                      } catch (_: Throwable) {}
-                  }
-                  if (granted.contains(HealthPermission.getReadPermission(OxygenSaturationRecord::class))) {
-                      try {
-                          val resp = client.readRecords(ReadRecordsRequest(OxygenSaturationRecord::class, sysFilter))
-                          for (rec in resp.records) {
-                              trackOrigin(rec.metadata.dataOrigin.packageName)
-                              accFor(rec.time)?.spo2Vals?.add(rec.metadata.dataOrigin.packageName to rec.percentage.value)
-                          }
-                      } catch (_: Throwable) {}
-                  }
-                  if (granted.contains(HealthPermission.getReadPermission(RespiratoryRateRecord::class))) {
-                      try {
-                          val resp = client.readRecords(ReadRecordsRequest(RespiratoryRateRecord::class, sysFilter))
-                          for (rec in resp.records) {
-                              trackOrigin(rec.metadata.dataOrigin.packageName)
-                              accFor(rec.time)?.respVals?.add(rec.metadata.dataOrigin.packageName to rec.rate)
-                          }
-                      } catch (_: Throwable) {}
-                  }
-                  if (granted.contains(HealthPermission.getReadPermission(SkinTemperatureRecord::class))) {
-                      try {
-                          val resp = client.readRecords(ReadRecordsRequest(SkinTemperatureRecord::class, sysFilter))
-                          for (rec in resp.records) {
-                              trackOrigin(rec.metadata.dataOrigin.packageName)
-                              val acc = accFor(rec.endTime) ?: accFor(rec.startTime) ?: continue
-                              val stPkg = rec.metadata.dataOrigin.packageName
-                              for (d in rec.deltas) {
-                                  acc.skinTempVals.add(stPkg to d.delta.inCelsius)
-                              }
-                          }
-                      } catch (_: Throwable) {}
-                  }
-                  if (granted.contains(HealthPermission.getReadPermission(Vo2MaxRecord::class))) {
-                      try {
-                          val resp = client.readRecords(ReadRecordsRequest(Vo2MaxRecord::class, sysFilter))
-                          for (rec in resp.records) {
-                              trackOrigin(rec.metadata.dataOrigin.packageName)
-                              val vAcc = accFor(rec.time)
-                              val vPkg = rec.metadata.dataOrigin.packageName
-                              // Tercih edilen kaynağın değeri diğerlerinin üzerine yazar; tercih yoksa ilk gelen kalır.
-                              if (vAcc != null && (vAcc.vo2Max == null || (preferred.isNotBlank() && vPkg == preferred))) {
-                                  vAcc.vo2Max = rec.vo2MillilitersPerMinuteKilogram
-                                  vAcc.vo2Src = vPkg
-                              }
-                          }
-                      } catch (_: Throwable) {}
-                  }
-                  if (granted.contains(HealthPermission.getReadPermission(BasalMetabolicRateRecord::class))) {
-                      try {
-                          val resp = client.readRecords(ReadRecordsRequest(BasalMetabolicRateRecord::class, sysFilter))
-                          for (rec in resp.records) {
-                              trackOrigin(rec.metadata.dataOrigin.packageName)
-                              accFor(rec.time)?.bmrKcal = rec.basalMetabolicRate.inKilocaloriesPerDay
-                          }
-                      } catch (_: Throwable) {}
-                  }
-
                   val daysJson = JSONArray()
                   for ((dStr, acc) in dayMap) {
+                      val rhrPick = pickSrc(acc.rhrVals)
+                      val hrPick = pickSrc(acc.hrVals)
+                      val hrvPick = pickSrc(acc.hrvVals)
+                      val spo2Pick = pickSrc(acc.spo2Vals)
+                      val respPick = pickSrc(acc.respVals)
+                      val skinPick = pickSrc(acc.skinTempVals)
+                      val vo2Pick = pickSrc(acc.vo2Vals).lastOrNull()
                       val hasAny = acc.steps != null ||
                           acc.activeKcal != null ||
                           acc.totalKcal != null ||
                           acc.floors != null ||
                           acc.sleepSec >= 1800 ||
-                          acc.rhrVals.isNotEmpty() ||
-                          acc.hrVals.isNotEmpty() ||
-                          acc.hrvVals.isNotEmpty() ||
-                          acc.spo2Vals.isNotEmpty() ||
-                          acc.respVals.isNotEmpty() ||
-                          acc.skinTempVals.isNotEmpty() ||
-                          acc.vo2Max != null
+                          rhrPick.isNotEmpty() ||
+                          hrPick.isNotEmpty() ||
+                          hrvPick.isNotEmpty() ||
+                          spo2Pick.isNotEmpty() ||
+                          respPick.isNotEmpty() ||
+                          skinPick.isNotEmpty() ||
+                          vo2Pick != null
                       if (!hasAny) continue
 
                       val dObj = JSONObject()
@@ -3566,12 +3647,6 @@ jobs:
                       acc.totalKcal?.let { dObj.put("total_kilocalories", it.roundToInt()) }
                       acc.bmrKcal?.let { dObj.put("bmr_kcal", it.roundToInt()) }
                       acc.floors?.let { dObj.put("floors_ascended", it.roundToInt()) }
-                      val rhrPick = pickSrc(acc.rhrVals)
-                      val hrPick = pickSrc(acc.hrVals)
-                      val hrvPick = pickSrc(acc.hrvVals)
-                      val spo2Pick = pickSrc(acc.spo2Vals)
-                      val respPick = pickSrc(acc.respVals)
-                      val skinPick = pickSrc(acc.skinTempVals)
                       if (rhrPick.isNotEmpty()) {
                           dObj.put("rhr", rhrPick.average().roundToInt())
                       }
@@ -3592,7 +3667,7 @@ jobs:
                       if (skinPick.isNotEmpty()) {
                           dObj.put("skin_temp_deviation", (skinPick.average() * 100.0).roundToInt() / 100.0)
                       }
-                      acc.vo2Max?.let { dObj.put("vo2_max", (it * 10.0).roundToInt() / 10.0) }
+                      vo2Pick?.let { dObj.put("vo2_max", (it * 10.0).roundToInt() / 10.0) }
                       if (acc.sleepSec >= 1800) {
                           dObj.put("sleep_seconds", acc.sleepSec)
                           if (acc.deepSec > 0L) dObj.put("deep_sleep_seconds", acc.deepSec)
@@ -3609,14 +3684,12 @@ jobs:
                   val actsJson = JSONArray()
                   if (granted.contains(HealthPermission.getReadPermission(ExerciseSessionRecord::class))) {
                       try {
-                          val exResp = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, sysFilter))
                           // v1.0.32 — Aynı antrenmanı iki kaynak yazınca (kısa olanın en az %50'si örtüşüyorsa) tek kayda
                           // indirilir: tercih edilen kaynak > rotası olan > en uzun.
                           fun exScore(e: ExerciseSessionRecord): Double {
                               val dur = (e.endTime.epochSecond - e.startTime.epochSecond).coerceAtLeast(0L).toDouble()
-                              val pref = preferred.isNotBlank() && e.metadata.dataOrigin.packageName == preferred
                               val hasRoute = try { e.exerciseRouteResult is ExerciseRouteResult.Data } catch (_: Throwable) { false }
-                              return (if (pref) 1e12 else 0.0) + (if (hasRoute) 1e9 else 0.0) + dur
+                              return srcRank(e.metadata.dataOrigin.packageName) + (if (hasRoute) 1e9 else 0.0) + dur
                           }
                           fun overlapRatio(a: ExerciseSessionRecord, b: ExerciseSessionRecord): Double {
                               val st = maxOf(a.startTime.epochSecond, b.startTime.epochSecond)
@@ -3629,8 +3702,7 @@ jobs:
                               return (en - st).toDouble() / shorter.toDouble()
                           }
                           val exKept = mutableListOf<ExerciseSessionRecord>()
-                          for (ex in exResp.records.sortedBy { it.startTime }) {
-                              trackOrigin(ex.metadata.dataOrigin.packageName)
+                          for (ex in exRecsAll.filter { allowedSrc(it.metadata.dataOrigin.packageName) }.sortedBy { it.startTime }) {
                               val dupIdx = exKept.indexOfFirst { overlapRatio(it, ex) >= 0.5 }
                               if (dupIdx < 0) exKept.add(ex)
                               else if (exScore(ex) > exScore(exKept[dupIdx])) exKept[dupIdx] = ex
@@ -3804,6 +3876,23 @@ jobs:
                   for (o in origins.sorted()) originsArr.put(o)
                   root.put("origins", originsArr)
                   root.put("preferred_source", preferred)
+                  root.put("secondary_pref", secondaryPref)
+                  root.put("primary_source", primarySrc ?: JSONObject.NULL)
+                  root.put("secondary_source", secondarySrc ?: JSONObject.NULL)
+                  val watchArr = JSONArray()
+                  for (pkg in rankedWatch) {
+                      val wObj = JSONObject()
+                      wObj.put("pkg", pkg)
+                      wObj.put("score", watchScore[pkg] ?: 0L)
+                      wObj.put("role", when {
+                          primarySrc == null && secondarySrc == null -> "used"
+                          pkg == primarySrc -> "primary"
+                          pkg == secondarySrc -> "secondary"
+                          else -> "ignored"
+                      })
+                      watchArr.put(wObj)
+                  }
+                  root.put("watch_sources", watchArr)
                   root.put("days", daysJson)
                   root.put("activities", actsJson)
                   root.put("body_records", bodyJson)
@@ -4244,6 +4333,16 @@ jobs:
                   @JavascriptInterface
                   public String getPreferredSource() {
                       return HealthConnectHelper.getPreferredSource(MainActivity.this);
+                  }
+
+                  @JavascriptInterface
+                  public void setSecondarySource(String pkg) {
+                      HealthConnectHelper.setSecondarySource(MainActivity.this, pkg);
+                  }
+
+                  @JavascriptInterface
+                  public String getSecondarySource() {
+                      return HealthConnectHelper.getSecondarySource(MainActivity.this);
                   }
               }
 
