@@ -18595,15 +18595,18 @@ body.va-ob-open { overflow: hidden; }
 .mobile-nav { view-transition-name: va-mobile-nav; }
 .sidebar { view-transition-name: va-sidebar; }
 
-html[data-vt-tab] { --va-vt-shift: 22px; }
-html[data-vt-tab="back"] { --va-vt-shift: -22px; }
+/* v158 — "Göz kırpma" düzeltmesi: eski görüntü solmaz, tam opak altta kalır; yeni görüntü üstünden
+   kısa bir kayışla belirir. İkisi aynı anda yarı saydam olmadığı için arka plan hiç görünmez. */
+html[data-vt-tab] { --va-vt-shift: 14px; }
+html[data-vt-tab="back"] { --va-vt-shift: -14px; }
 
-html[data-vt-tab]::view-transition { background: var(--bg); }
 html[data-vt-tab]::view-transition-old(root) {
-  animation: vaTabOut 150ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: none;
+  mix-blend-mode: normal;
 }
 html[data-vt-tab]::view-transition-new(root) {
-  animation: vaTabIn 280ms var(--ease-out) 30ms both;
+  animation: vaTabIn 220ms var(--ease-out) both;
+  mix-blend-mode: normal;
 }
 html[data-vt-tab]::view-transition-old(va-mobile-nav),
 html[data-vt-tab]::view-transition-new(va-mobile-nav),
@@ -18613,9 +18616,6 @@ html[data-vt-tab]::view-transition-new(va-sidebar) {
 }
 html[data-vt-tab] .tab-panel.active { animation: none; }
 
-@keyframes vaTabOut {
-  to { opacity: 0; transform: translateX(calc(var(--va-vt-shift) * -0.6)); }
-}
 @keyframes vaTabIn {
   from { opacity: 0; transform: translateX(var(--va-vt-shift)); }
 }
