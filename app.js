@@ -5955,6 +5955,29 @@ function renderWorkouts() {
         state.charts.activityElev.destroy();
         state.charts.activityElev = null;
       }
+      const elevDatasets = [
+        {
+          label: "Rakım (m)",
+          data: elevArr,
+          borderColor: "#968fd8",
+          backgroundColor: "rgba(150,143,216,0.16)",
+          fill: true,
+          tension: 0.35,
+          pointRadius: 0,
+          yAxisID: "y",
+        },
+      ];
+      if (hrSeries.length) {
+        elevDatasets.push({
+          label: "Nabız (atım/dk)",
+          data: hrSeries,
+          borderColor: "#cc584c",
+          borderDash: [4, 3],
+          tension: 0.35,
+          pointRadius: 0,
+          yAxisID: "y1",
+        });
+      }
       if (typeof Chart !== "undefined") {
         state.charts.activityElev = new Chart(eCtx, {
           type: "line",
