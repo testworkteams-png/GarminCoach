@@ -15,6 +15,7 @@ Bu depo **VitalArc** (eski adıyla GarminCoach Pro) projesidir. Bu çalışma al
 - **Yeni Tablo Yetkisi:** Edge Function'ın (service role) kullanacağı yeni bir tablo oluştururken bu projede varsayılan yetki verilmez; migrasyona `grant select, insert, update[, delete] on public.<tablo> to service_role;` satırını açıkça ekle (aksi halde istek sessizce yetki hatası alır).
 - **Zamanlayıcılar (`pg_cron`):** Kullanıcı açıkça istemedikçe `cron.job` zamanlayıcılarına dokunma, silme veya durdurma.
 - **Dil & Doğrulama:** Kullanıcıya Türkçe yanıt ver; commit öncesinde `/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc` ve HTML `id` eşleşme kontrollerini çalıştır.
+- **Güvenlik:** API anahtarları veya gizli bilgileri koda/git'e yazma; XSS'e karşı HTML kaçışı ve `data-*` olay delegasyonu kurallarını koru.
 
 ## 3. Güncel Proje Durumu
 - Güncel mimari, canlı sürümler (`sw.js`, Edge Function sürümleri), `pg_cron` zamanlayıcıları ve sürüm geçmişi için işe başlamadan önce `PROJECT_STATUS.md` dosyasının **ilk ~130 satırını** oku. Tek doğru kaynak odur; içeriği bu dosyaya kopyalanmaz (eski kopya güncelliğini yitirdiği için kaldırıldı).

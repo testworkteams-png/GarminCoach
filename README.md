@@ -1,6 +1,6 @@
 # VitalArc
 
-Garmin (ve Android Health Connect üzerinden Samsung) saat verilerini günlük hazırlık, toparlanma, antrenman, vücut kompozisyonu ve sağlık takibine dönüştüren kişisel biyometri uygulaması. Eski adı **GarminCoach Pro**.
+Garmin (ve Android Health Connect üzerinden Samsung Galaxy Watch, Fitbit / Pixel Watch) saat verilerini günlük hazırlık, toparlanma, antrenman, vücut kompozisyonu, tansiyon & EKG ve sağlık takibine dönüştüren kişisel biyometri uygulaması. Eski adı **GarminCoach Pro**.
 
 - **Canlı Web / PWA:** https://vitalarc.alidincerozdemir.com
 - **Android APK:** [GitHub Releases](https://github.com/testworkteams-png/GarminCoach/releases/latest) (uygulama içinden tek dokunuşla güncellenir)
@@ -9,8 +9,8 @@ Garmin (ve Android Health Connect üzerinden Samsung) saat verilerini günlük h
 
 ## Mimari
 - **Ön yüz:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA (`index.html`, `styles.css`, `app.js` ve modüller, `sw.js`, `manifest.json`). Kütüphaneler `vendor/` altında yerel olarak sabitlenmiştir (Supabase JS, Chart.js, Leaflet).
-- **Android:** Capacitor kabuğu (`capacitor.config.json`, `appId: com.testworkteams.garmincoach`), canlı web adresini yükler; native köprüler (bildirim, paylaşım, Health Connect, uygulama içi güncelleme) APK workflow'unda üretilir.
-- **Arka uç:** Supabase PostgreSQL (RLS, Vault, PGP şifreli anahtar kasası) + Deno Edge Functions (`garmin-coach-engine`, `ai-insights-engine`, `parse-scale-screenshot`, `parse-lab-report`) + `pg_cron` / `pg_net` zamanlayıcıları.
+- **Android:** Capacitor kabuğu (`capacitor.config.json`, `appId: com.testworkteams.garmincoach`), canlı web adresini yükler; native köprüler (bildirim, paylaşım, Health Connect, arka plan konumu, uygulama içi güncelleme) APK workflow'unda üretilir.
+- **Arka uç:** Supabase PostgreSQL (RLS, Vault, PGP şifreli anahtar kasası) + Deno Edge Functions (`garmin-coach-engine`, `ai-insights-engine`, `parse-scale-screenshot`, `parse-lab-report`, `store-webhook`) + `pg_cron` / `pg_net` zamanlayıcıları.
 - **Tasarım sistemi:** "Titanyum Kronometre" — karbon-titanyum koyu zemin, tek vurgu Alpin Kehribar (`#d4943a`), `Barlow Condensed` + `IBM Plex Sans / Mono`.
 
 ## Yayınlama
