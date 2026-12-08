@@ -18690,3 +18690,10 @@ html[data-vt-tab]::view-transition-new(va-sidebar) {
 .alert-date-line.is-stale {
   color: var(--accent, #d4943a);
 }
+
+/* v168 — Markaya göre görünürlük (Garmin / Health Connect) ve sahip-özel tartı aktarımı */
+html[data-va-brand="hc"] .garmin-only,
+html:not([data-va-brand="hc"]) .hc-only,
+html:not(.va-scale-export) .scale-export-only {
+  display: none !important;
+}

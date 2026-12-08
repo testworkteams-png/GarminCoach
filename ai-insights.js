@@ -163,7 +163,7 @@
 
       const shortBody = insight?.summary
         ? String(insight.summary).trim().slice(0, 140)
-        : "Bugünkü Garmin verilerine göre hazırlanan yapay zeka özetin seni bekliyor.";
+        : "Bugünkü saat verilerine göre hazırlanan yapay zeka özetin seni bekliyor.";
       const fullBody = insight?.summary
         ? `${String(insight.summary).trim()}${insight.action_tip ? `\n\n💡 Öneri: ${String(insight.action_tip).trim()}` : ""}`
         : shortBody;
@@ -305,8 +305,14 @@
         catBadge.className = "badge badge-info";
       }
       if (dateBadge) dateBadge.textContent = "--";
-      titleEl.textContent = "Henüz Garmin Verisi Bulunmuyor";
-      setText("Garmin API bağlantınızı yapıp ilk verinizi senkronize ettiğinizde günlük özet otomatik olarak oluşturulacaktır.");
+      // v168 — Health Connect (Samsung / Fitbit) hesaplarında Garmin'e özgü metin gösterilmez.
+      const isHcBrand = document.documentElement.dataset.vaBrand === "hc";
+      titleEl.textContent = isHcBrand ? "Henüz Saat Verisi Bulunmuyor" : "Henüz Garmin Verisi Bulunmuyor";
+      setText(
+        isHcBrand
+          ? "Ayarlar → Android Health Connect'ten saatini bağlayıp ilk verini eşitlediğinde günlük özet otomatik olarak oluşturulacaktır."
+          : "Garmin API bağlantınızı yapıp ilk verinizi senkronize ettiğinizde günlük özet otomatik olarak oluşturulacaktır."
+      );
       if (tipEl) tipEl.classList.add("hidden");
       if (fbRow) fbRow.classList.add("hidden");
       return;

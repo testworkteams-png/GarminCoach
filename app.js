@@ -749,6 +749,7 @@ function renderTopbar() {
   const dev = s?.weather_cache?.garmin_device || null;
   const watchName = s?.device_model || dev?.name || null;
   const brandLabel = s?.device_brand === "samsung" ? "Samsung Saat" : s?.device_brand === "fitbit" ? "Fitbit Saat" : "Garmin Saat";
+  applyBrandScope();
   const watchTxt = watchName ? watchName : `${brandLabel} (Ayarla)`;
   const brandWatchEl = document.getElementById("brand-watch-label");
   if (brandWatchEl) brandWatchEl.textContent = watchTxt;
@@ -889,7 +890,7 @@ function renderTopbar() {
         }
       }
       syncEl.textContent = stampText;
-      syncEl.title = `Son Garmin senkronu: ${new Date(ms).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}`;
+      syncEl.title = `Son saat senkronu: ${new Date(ms).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}`;
       syncEl.classList.remove("hidden");
       sepSync?.classList.remove("hidden");
     } else {
@@ -1019,6 +1020,21 @@ function alertDayInfo(logDate) {
   const rel = diff <= 0 ? "Bugün" : diff === 1 ? "Dün" : `${diff} gün önce`;
   const note = diff <= 0 ? "bugünkü ölçüm" : "bugün için henüz yeni veri yok";
   return { diff, text: `${rel} · ${dateTxt} — ${note}` };
+}
+
+// v168 — Garmin kullanmayan (Samsung / Fitbit · Health Connect) hesaplarda Garmin'e özgü öğeler gizlenir:
+// html[data-va-brand="hc"] .garmin-only, html:not([data-va-brand="hc"]) .hc-only. Tartı → Garmin aktarımı
+// yalnızca hesap sahibinin Garmin hesabına yapıldığından ilgili durum öğeleri .scale-export-only ile sahipte görünür.
+const SCALE_EXPORT_OWNER_UID = "c4953941-0b4f-42b1-b18c-a3c8693aa32f";
+function isHcAccount() {
+  const brand = String(state.settings?.device_brand || "garmin").toLowerCase();
+  return Boolean(window.VitalArcHC?.isHealthConnectUser?.()) || (brand !== "" && brand !== "garmin") || state.integration?.provider === "health_connect";
+}
+function applyBrandScope() {
+  const root = document.documentElement;
+  const next = isHcAccount() ? "hc" : "garmin";
+  if (root.dataset.vaBrand !== next) root.dataset.vaBrand = next;
+  root.classList.toggle("va-scale-export", state.auth?.userId === SCALE_EXPORT_OWNER_UID);
 }
 
 function getRedFlagsSignature(logDate, flags) {
@@ -1172,7 +1188,7 @@ function renderHomeLiveCockpit(latest) {
 
   if (!latest) {
     if (vitalsStripEl) vitalsStripEl.innerHTML = "";
-    if (metaEl) metaEl.textContent = "İlk Garmin saat verisi bekleniyor";
+    if (metaEl) metaEl.textContent = "İlk saat verisi bekleniyor";
     if (liveGridEl) {
       liveGridEl.innerHTML = `<p class="card-sub">Henüz biyometri verisi yok. Ayarlar → Bağlantılar bölümünden saat bağlantını yap; veriler bağlantıdan sonra birkaç dakika içinde otomatik gelir.</p>`;
     }
@@ -2358,7 +2374,9 @@ function renderDashboard() {
     const legBbVal = document.getElementById("ring-legend-val-bb");
     if (legBbVal) legBbVal.textContent = "--/100";
     document.getElementById("readiness-badge").textContent = "--";
-    document.getElementById("readiness-breakdown").innerHTML = `<p class="card-sub">İlk verinizi görmek için Ayarlar'dan Garmin API bağlayın veya "+ Günlük Veri Ekle" butonunu kullanın.</p>`;
+    document.getElementById("readiness-breakdown").innerHTML = isHcAccount()
+      ? `<p class="card-sub">İlk verini görmek için Ayarlar → Android Health Connect'ten saatini bağla veya "+ Günlük Veri Ekle" butonunu kullan.</p>`
+      : `<p class="card-sub">İlk verinizi görmek için Ayarlar'dan Garmin API bağlayın veya "+ Günlük Veri Ekle" butonunu kullanın.</p>`;
     document.getElementById("sleep-total-label").textContent = "--";
     document.getElementById("sleep-hypnogram").innerHTML = "";
     document.getElementById("sleep-legend").innerHTML = "";
@@ -3192,7 +3210,7 @@ function renderAcwrAndEf() {
       <div class="kpi-label">14 Günlük Antrenman Hacmi</div>
       <div class="kpi-value mono" style="color:var(--purple);">${count14} Seans</div>
       <div class="card-sub">Aktif Seans Kalorisi: <strong class="mono">${kcal14.toLocaleString("tr-TR")} kcal</strong></div>
-      <div class="card-sub" style="margin-top:8px;">Toplam senkronize Garmin aktivitesi: <strong class="mono">${state.activities.length}</strong></div>
+      <div class="card-sub" style="margin-top:8px;">Toplam senkronize aktivite: <strong class="mono">${state.activities.length}</strong></div>
     </div>
   `;
 }
@@ -4271,7 +4289,7 @@ function renderLabVo2Slide(latest) {
       {
         label: "Son Güncelleme",
         val: vo2Rec?.log_date ? fmtDateDmy(vo2Rec.log_date).slice(0, 5) : "--",
-        sub: "Garmin MaxMet",
+        sub: isHcAccount() ? "Saat VO₂ max" : "Garmin MaxMet",
         color: "#38bdf8",
       },
       {
@@ -4372,7 +4390,7 @@ function renderLabEnduranceSlide(latest) {
   const scaleEl = document.getElementById("lab-endurance-scale");
   if (scaleEl) {
     scaleEl.innerHTML = renderSegmentedScale({
-      title: "Garmin Dayanıklılık Katmanı",
+      title: "Dayanıklılık Katmanı",
       currentLabel: endVal != null ? `${endVal.toLocaleString("tr-TR")} · ${endTier}` : "--",
       bands: endBands,
       value: endVal,
@@ -6659,7 +6677,7 @@ function renderActivitySplits(act, sportMode) {
   const items = Array.isArray(act.splits?.items) ? act.splits.items.filter((x) => Number(x?.pace_s_km) > 0) : [];
   if (!items.length) {
     if (badge) badge.textContent = "--";
-    list.innerHTML = `<div class="wk-splits-note">${act.splits?.unavailable ? "Km bölümleri şu an alınamadı; Garmin bağlantısı yenilenince tekrar denenecek." : "Bu aktivite için km bölümü verisi yok."}</div>`;
+    list.innerHTML = `<div class="wk-splits-note">${act.splits?.unavailable && !isHcAccount() ? "Km bölümleri şu an alınamadı; Garmin bağlantısı yenilenince tekrar denenecek." : "Bu aktivite için km bölümü verisi yok."}</div>`;
     return;
   }
 
@@ -8247,7 +8265,7 @@ function reportSilentGpsFailure(code) {
 window.detectLiveBrowserGps = async function (silent = false) {
   if (!("geolocation" in navigator)) {
     if (!silent) {
-      showToast("Tarayıcı GPS desteklemiyor; son Garmin GPS kullanılıyor.");
+      showToast(isHcAccount() ? "Tarayıcı GPS desteklemiyor; son bilinen konum kullanılıyor." : "Tarayıcı GPS desteklemiyor; son Garmin GPS kullanılıyor.");
       await useLatestGarminGps(false);
     } else {
       reportSilentGpsFailure("unsupported");
@@ -8291,7 +8309,7 @@ window.detectLiveBrowserGps = async function (silent = false) {
     },
     async (geoErr) => {
       if (!silent) {
-        showToast("Tarayıcı konum izni verilmedi; son Garmin GPS konumuna geçildi.");
+        showToast(isHcAccount() ? "Tarayıcı konum izni verilmedi; son bilinen konum kullanılıyor." : "Tarayıcı konum izni verilmedi; son Garmin GPS konumuna geçildi.");
         await useLatestGarminGps(false);
       } else {
         const code = geoErr?.code === 1 ? "denied" : geoErr?.code === 3 ? "timeout" : "unavailable";
@@ -9534,9 +9552,9 @@ window.logoutApp = async function () {
   clearRedAlertUi();
   window.__GC_FIRST_NAME = "";
   const brandEl = document.getElementById("brand-watch-label");
-  if (brandEl) brandEl.textContent = "Garmin Saat Bağlanıyor";
+  if (brandEl) brandEl.textContent = "Saat Bağlanıyor";
   const mWatchEl = document.getElementById("mobile-watch-pill");
-  if (mWatchEl) mWatchEl.textContent = "Garmin Saat";
+  if (mWatchEl) mWatchEl.textContent = "Saat";
   const sideNameEl = document.getElementById("side-athlete-name");
   if (sideNameEl) sideNameEl.textContent = "Sporcu Profili";
   const titleEl = document.getElementById("page-title");

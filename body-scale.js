@@ -74,6 +74,12 @@
       .replace(/'/g, "&#39;");
   }
 
+  // v168 — Tartı → Garmin Connect aktarımı sahibin Garmin hesabıyla yapılır; yalnızca sahip için anlamlıdır.
+  const SCALE_EXPORT_OWNER_UID = "c4953941-0b4f-42b1-b18c-a3c8693aa32f";
+  function scaleExportEnabled() {
+    return moduleState.auth?.userId === SCALE_EXPORT_OWNER_UID;
+  }
+
   function toast(msg) {
     if (typeof window.showToast === "function") {
       window.showToast(msg);
@@ -535,7 +541,8 @@
       metaEl.textContent = `${fmtDateShort(latest.measured_at)} · ${latest.source === "screenshot_ai" ? "Görsel Tarama" : "Manuel"}`;
     }
 
-    if (badgeEl) {
+    if (badgeEl) badgeEl.classList.toggle("hidden", !scaleExportEnabled());
+    if (badgeEl && scaleExportEnabled()) {
       if (latest.garmin_synced) {
         badgeEl.className = "badge badge-ok";
         badgeEl.textContent = "Garmin'de";
@@ -992,8 +999,10 @@
 
     listEl.innerHTML = moduleState.records
       .map((r) => {
-        let statusBadge = `<span class="badge badge-warn">Bekliyor</span>`;
-        if (r.garmin_synced) {
+        let statusBadge = scaleExportEnabled() ? `<span class="badge badge-warn">Bekliyor</span>` : "";
+        if (!scaleExportEnabled()) {
+          // Garmin aktarımı yalnızca hesap sahibine özgü; diğer hesaplarda durum rozeti gösterilmez.
+        } else if (r.garmin_synced) {
           statusBadge = `<span class="badge badge-ok" title="${esc(r.garmin_synced_at ? fmtDateShort(r.garmin_synced_at) : "Senkronize edildi")}">Garmin'de</span>`;
         } else if (r.garmin_sync_error) {
           statusBadge = `<span class="badge badge-crit" title="${esc(r.garmin_sync_error)}">Hata</span>`;
@@ -1587,7 +1596,7 @@
 
       closeScaleModal();
       await refresh();
-      toast("✓ Ölçüm kaydedildi · Garmin Connect aktarımı sıraya alındı.");
+      toast(scaleExportEnabled() ? "✓ Ölçüm kaydedildi · Garmin Connect aktarımı sıraya alındı." : "✓ Ölçüm kaydedildi.");
       document.querySelector('[data-tab="body"]')?.click();
       requestBodyAiCommentary({ auto: true });
     } catch (err) {
