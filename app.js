@@ -330,13 +330,17 @@ function setupTabs() {
         tabScrollMemory[prevTab] = window.scrollY;
       }
       state._activeTab = target;
-      const applyTab = () => {
+      const applyTab = (viaVt = false) => {
         document.querySelectorAll("[data-tab]").forEach((b) =>
           b.classList.toggle("active", b.getAttribute("data-tab") === target)
         );
-        document.querySelectorAll(".tab-panel").forEach((p) =>
-          p.classList.toggle("active", p.id === `tab-${target}`)
-        );
+        // v159 — View Transition kullanılınca panelin kendi giriş animasyonu satır içi kapatılır; böylece
+        // geçiş bitip html[data-vt-tab] kalktığında animasyon yeniden başlayıp içeriği bir kare boşaltmaz.
+        document.querySelectorAll(".tab-panel").forEach((p) => {
+          const on = p.id === `tab-${target}`;
+          p.classList.toggle("active", on);
+          p.style.animation = on && viaVt ? "none" : "";
+        });
         const isProfileTab = target === "weekly" || target === "archive" || target === "settings" || target === "admin";
         document.getElementById("btn-profile-menu")?.classList.toggle("is-active-section", isProfileTab);
         document.querySelectorAll("[data-profile-tab]").forEach((el) =>
@@ -401,7 +405,7 @@ function setupTabs() {
       rootEl.dataset.vtTab = tabOrderIndex(target) >= tabOrderIndex(prevTab) ? "fwd" : "back";
       rootEl.dataset.vtSeq = token;
       try {
-        const vt = document.startViewTransition(applyTab);
+        const vt = document.startViewTransition(() => applyTab(true));
         vt.ready.catch(() => {}); // art arda dokunuşta önceki geçiş atlanır; reddi sessizce yut
         vt.finished
           .catch(() => {})

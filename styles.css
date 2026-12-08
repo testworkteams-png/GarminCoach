@@ -18614,7 +18614,6 @@ html[data-vt-tab]::view-transition-old(va-sidebar),
 html[data-vt-tab]::view-transition-new(va-sidebar) {
   animation-duration: 160ms;
 }
-html[data-vt-tab] .tab-panel.active { animation: none; }
 
 @keyframes vaTabIn {
   from { opacity: 0; transform: translateX(var(--va-vt-shift)); }
