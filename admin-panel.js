@@ -712,7 +712,7 @@
     if (flagN > 0) {
       const open = Boolean(_state.openFlags?.[u.user_id]);
       const label = critN ? `${critN} kritik işaret` : `${flagN} uyarı işareti`;
-      tags.push(`<button type="button" class="adm-tag adm-tag-btn ${critN ? "is-crit" : "is-warn"}" aria-expanded="${open}" onclick="window.GarminAdmin.toggleFlags('${esc(u.user_id)}')">${esc(label)} <span aria-hidden="true">${open ? "▴" : "▾"}</span></button>`);
+      tags.push(`<button type="button" class="adm-tag adm-tag-btn ${critN ? "is-crit" : "is-warn"}" aria-expanded="${open}" onclick="window.GarminAdmin.toggleFlags('${esc(u.user_id)}')"><span>${esc(label)}</span><svg class="adm-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`);
       if (open) {
         const crit = new Set(Array.isArray(dh.critical_flags_today) ? dh.critical_flags_today : []);
         const items = msgs.length

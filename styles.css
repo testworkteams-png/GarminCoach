@@ -18310,12 +18310,32 @@ html[data-theme="weather_sunny"] .va-close-btn {
 }
 
 /* v145 — Yönetim: tıklanabilir sağlık işareti rozeti ve detay listesi */
+/* v146 — Sağlık rozetleri tema tipografisi: Barlow Condensed, küçük büyük harf etiket */
+.adm-health .adm-tag {
+  font-family: "Barlow Condensed", "IBM Plex Sans", sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  line-height: 1.25;
+  padding: 3px 9px;
+}
 .adm-tag-btn {
   cursor: pointer;
-  font: inherit;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.adm-tag-btn .adm-chev {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  transition: transform 160ms ease;
+}
+.adm-tag-btn[aria-expanded="true"] .adm-chev {
+  transform: rotate(180deg);
 }
 .adm-tag-btn:hover,
 .adm-tag-btn:focus-visible {
