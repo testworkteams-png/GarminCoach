@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `vitalarc-shell-v138` (`sw.js`)
+- **Güncel Service Worker Sürümü:** `vitalarc-shell-v139` (`sw.js`)
 - **Mimari:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA + Capacitor (`capacitor.config.json`, `appId: "com.testworkteams.garmincoach"` yerinde yükseltme uyumlu) + Supabase PostgreSQL + Deno Edge Functions + `pg_cron`
 - **Güncel Android APK:** GitHub Releases `v1.0.30` (ilk güncelleme bildirimi destekli APK; 1.0.29 derlemesi Java Worker hatasıyla düştü, yayımlanmadı) (`.github/workflows/build-android-apk.yml` ile derlenir; `server.url` = `https://vitalarc.alidincerozdemir.com`)
 
@@ -39,7 +39,7 @@
 | `entitlements.js` | 3 kademeli segmentasyon motoru (`free` Temel / `plus` Plus / `pro` Pro), kilitli özellik önizleme katmanları (`.plan-lock-overlay`), `#plan-upgrade-modal` ve Hesap sekmesi plan kartı |
 | `zodiac-card.js` | Burç kartı modalı (`#zodiac-card-modal`, `VitalArcZodiac.openCard`: Pro altın / Plus gümüş madalyon, yaş & yeni yaşa kalan gün) ve "Geçen yaşın raporu" modalı (`#age-report-modal`, `openReport` → `ageYearReport`); doğum günü şerit etiketi (`#ribbon-holiday-tag`) tıklanınca raporu açar |
 | `app-updater.js` | Native Android `VitalArcApp.startSelfUpdate` & eski APK (`≤v1.0.25`) algılamalı uygulama içi doğrudan APK indirici (`%0–%100` ilerleme), `FileProvider` sistem kurulum tetikleyici, `#app-update-banner` ve `#app-force-update-modal`; Ayarlar → Uygulama sürümü kartında "Güncelleme bildirimleri" anahtarı (`athlete_settings.app_update_notify`). Yeni APK yayımlanınca FCM `APP_UPDATE` bildirimi telefonda ve Garmin saatte İndir · Ertele · Atla butonlarıyla gelir (native `AppUpdateDownloadWorker.kt`) |
-| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v138"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
+| `sw.js` | Offline kabuk önbelleği (`CACHE_NAME = "vitalarc-shell-v139"`, `vendor/` ve tüm modüller dahil) ve Web Share Target (`/share-scale`) yakalayıcı |
 | `vendor/` | Yerel sabitlenmiş `supabase.min.js`, `chart.umd.min.js`, `leaflet.min.js/css` (SHA-384 SRI). `Content-Security-Policy` `index.html` içindeki `<meta http-equiv>` ile uygulanır (GitHub Pages özel HTTP başlığı desteklemez; `vercel.json` v129'da kaldırıldı). |
 | `GEMINI.md` | Antigravity çalışma alanı kuralları; her oturumda `PROJECT_STATUS.md` dosyasının okunmasını ve her değişiklikte güncellenmesini zorunlu tutar (eski gömülü durum kopyası kaldırıldı); `CLAUDE.md` ile birlikte İki Taraflı Geliştirme Senkronu kuralını içerir |
 | `CLAUDE.md` | Claude Code / Claude Desktop çalışma alanı kuralları; proje mimarisini, `PROJECT_STATUS.md` güncelleme kurallarını ve Antigravity ↔ Claude Code İki Taraflı Geliştirme Senkronu kuralını otomatik yükler |
@@ -99,7 +99,7 @@
 ---
 
 ## 4. Geliştirme ve Yayınlama Kuralları (Yeni Sohbet Kılavuzu)
-1. **Ön Yüz Sürümü (iki yer):** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` (`vitalarc-shell-v138` → `vitalarc-shell-v139`) ve `app-updater.js` içindeki `WEB_BUILD_VERSION` (`v138` → `v139`) birlikte artırılır. `WEB_BUILD_VERSION` profil menüsü sürüm imzasını ve yönetim paneli sürüm rozetinin referansını besler.
+1. **Ön Yüz Sürümü (iki yer):** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` (`vitalarc-shell-v139` → `vitalarc-shell-v140`) ve `app-updater.js` içindeki `WEB_BUILD_VERSION` (`v139` → `v140`) birlikte artırılır. `WEB_BUILD_VERSION` profil menüsü sürüm imzasını ve yönetim paneli sürüm rozetinin referansını besler.
 2. **Edge Function Dağıtımı:** Dağıtım GitHub Actions ile yapılır (`.github/workflows/deploy-edge-functions.yml`, `SUPABASE_ACCESS_TOKEN` depo secret'ı): `main` dalına `supabase/functions/**` push'u dört fonksiyonu otomatik dağıtır; tek fonksiyon için `gh workflow run deploy-edge-functions.yml -f function_name=<ad>`. Workflow `--no-verify-jwt` ve `deno.json` import map ile dağıtır; MCP `deploy_edge_function` yalnızca küçük fonksiyonlarda yedek yoldur ve aynı ayarlarla (`verify_jwt: false`, `import_map_path: "deno.json"`) kullanılır (`garmin-coach-engine` ~260 KB olduğundan MCP ile elle aktarılmaz). Dağıtım sonrası Supabase'deki fonksiyon sürümünü doğrula ve `PROJECT_STATUS.md`'ye yaz. Takılan GitHub kuyruğu için `CLAUDE.md` / `GEMINI.md` §Dağıtım kuralına bakın.
 3. **Doğrulama:** Push öncesinde JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`) ile sözdizimi/smoke testi ve HTML `id` eşleşme kontrolü çalıştırın; GitHub Pages yayını (normalde ~40 sn) sonrası `https://vitalarc.alidincerozdemir.com/sw.js` üzerinden yeni sürümü doğrulayın.
 4. **Sohbet Hijyeni:** Antigravity'de yeni bir özellik eklerken yeni sohbet açıp *"PROJECT_STATUS.md dosyasını oku, ..."* diyerek başlamak gereksiz bağlam ve token tüketimini önler.
@@ -107,6 +107,7 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **`v139` (Aslan Figürü Yeniden Tasarlandı — `profile-device.js`):** Önden yuvarlak yüz/taraklı yele (çiçek/güneş gibi okunuyordu) yerine arma tarzında yandan aslan başı: alev gibi geriye akan 7 dış + 4 iç S yele tutamı, belirgin burun/ağız/çene, badem göz, yuvarlak kulak. Madalyonda başın arkasında 32 ışınlı güneş hâlesi (Aslan'ın yönetici gezegeni). Rozetteki küçük figür aynı tasarımdan ölçeklenerek türetildi (iç tutamlar ve ışınlar olmadan).
 - **`v138` (12 Burcun Tamamı İçin Ayrıntılı Mitolojik Madalyon Figürü — `profile-device.js`):** `ZODIAC_DETAILED` artık 12 burcu kapsar; v137'deki 5 figüre ek olarak zıplayan yünlü koç (kıvrık boynuz), boğa başlı kaslı gövde (Boğa), kabuk desenli büyük kıskaçlı yengeç, yeleli tam boy aslan, burgulu direkli kefeli terazi, boğumlu kuyruklu akrep ve iple bağlı iki balık (Balık) eklendi. Rozetteki küçük figürler değişmedi.
 - **`v137` (Altın/Gümüş Burç Madalyonu + Doğum Günü — `profile-device.js`, `entitlements.js`, yeni `zodiac-card.js`, `theme-engine.js`, `app.js`, `index.html`, `styles.css`, `garmin-coach-engine` `v52` dağıtıldı):**
   - **Rozet metali plana göre:** Pro → altın, Plus → gümüş burç figürü (`GarminProfile.metalForTier`, `zodiacSvg(sign, cls, metal)`: gölge + metal gradyan + parlama katmanı, paylaşılan `#va-metal-defs` SVG gradyanları). Temel planda burç gösterilmez (rozet `TEMEL`). Rozet tıklaması `VitalArcPlan.onRibbonBadgeClick()` → burç varsa kart, yoksa plan modalı.
