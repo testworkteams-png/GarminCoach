@@ -615,7 +615,10 @@ async function loadAllData() {
       escapeHtml,
       engineUrl: ENGINE_URL,
     });
+    // v166 — Pro deneme / mağaza: plan modülüne API, yeniden yükleme ve Supabase istemcisi verilir.
+    window.VitalArcPlan?.configure?.({ apiCall, reload: () => loadAllData(), toast: showToast, sb });
     window.VitalArcPlan?.initForUser?.(state.settings, state.auth);
+    window.VitalArcBilling?.init?.(state.auth.userId);
     window.GarminAiInsights?.initForUser(state.settings, state.auth, sb);
     window.GarminBodyScale?.initForUser(state.auth, sb);
     window.GarminMeds?.initForUser(state.auth, sb);
@@ -9318,6 +9321,10 @@ window.submitUserRegister = async function (ev) {
       }
     } catch (_) {}
     await completeAuthSuccess(json, remember);
+    if (json.trial_started) {
+      // v166 — Yeni üyeye 7 günlük Pro deneme: karşılama tostundan sonra ayrı bilgi.
+      setTimeout(() => showToast("🎁 7 günlük Pro deneme hesabında aktif — tüm Pro özellikleri ücretsiz dene."), 4200);
+    }
     if (garmin_api_key) {
       showToast("Hesabın oluşturuldu! Saatin bağlandı, verilerin eşitleniyor.");
       triggerEngine("gunlukGarminAnalizi", true).catch(() => {});

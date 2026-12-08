@@ -18640,3 +18640,39 @@ html[data-vt-tab]::view-transition-new(va-sidebar) {
 
 /* v162 — Garmin kurulum bandı: "Şimdi Bağla" + "Saatim Garmin değil" */
 .garmin-setup-actions { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+
+/* v166 — Pro deneme / mağaza satın alma */
+.plan-account-actions,
+.plan-upgrade-foot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.plan-store-products {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.plan-store-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(212, 148, 58, 0.45);
+  background: rgba(212, 148, 58, 0.08);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.plan-store-btn:hover {
+  background: rgba(212, 148, 58, 0.16);
+}
+.plan-store-btn .mono {
+  font-size: 11px;
+  color: var(--text-secondary);
+}

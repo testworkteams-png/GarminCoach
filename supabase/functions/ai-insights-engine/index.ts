@@ -26,14 +26,25 @@ const SYSTEM_PROMPT =
 const OWNER_UUID = "c4953941-0b4f-42b1-b18c-a3c8693aa32f";
 
 function resolveEffectiveTier(settings: any, userId?: string): "free" | "plus" | "pro" {
+  // v166 — Etkin plan = şu an geçerli en yüksek hak: yönetici planı (plan_tier/plan_expires_at),
+  // 7 günlük Pro deneme (trial_ends_at) ve mağaza aboneliği (store_tier/store_expires_at).
   if (settings?.role === "admin" || (userId && userId === OWNER_UUID)) return "pro";
+  const now = Date.now();
+  const rankOf = (t: string) => (t === "pro" ? 2 : t === "plus" ? 1 : 0);
+  let best = 0;
   const raw = String(settings?.plan_tier || "free").toLowerCase();
-  const base: "free" | "plus" | "pro" = raw === "pro" || raw === "plus" || raw === "free" ? raw : "free";
-  if (base !== "free" && settings?.plan_expires_at) {
-    const expMs = Date.parse(String(settings.plan_expires_at));
-    if (Number.isFinite(expMs) && expMs < Date.now()) return "free";
+  if (raw === "pro" || raw === "plus") {
+    const expMs = settings?.plan_expires_at ? Date.parse(String(settings.plan_expires_at)) : NaN;
+    if (!settings?.plan_expires_at || !Number.isFinite(expMs) || expMs >= now) best = Math.max(best, rankOf(raw));
   }
-  return base;
+  const trialMs = settings?.trial_ends_at ? Date.parse(String(settings.trial_ends_at)) : NaN;
+  if (Number.isFinite(trialMs) && trialMs > now) best = Math.max(best, 2);
+  const st = String(settings?.store_tier || "").toLowerCase();
+  if (st === "pro" || st === "plus") {
+    const sMs = settings?.store_expires_at ? Date.parse(String(settings.store_expires_at)) : NaN;
+    if (!settings?.store_expires_at || (Number.isFinite(sMs) && sMs > now)) best = Math.max(best, rankOf(st));
+  }
+  return best >= 2 ? "pro" : best === 1 ? "plus" : "free";
 }
 
 const VALID_CATEGORIES = new Set(["uyku", "antrenman", "toparlanma", "genel"]);
@@ -1053,7 +1064,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: allSettings } = await supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, cycle_length_days, period_length_days, onboarding_survey")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, cycle_length_days, period_length_days, onboarding_survey")
         .not("user_id", "is", null)
         .eq("ai_insights_enabled", true)
         .eq("daily_notification_enabled", true);
@@ -1132,7 +1143,7 @@ Deno.serve(async (req: Request) => {
     const [{ data: settings }, { data: integRows }] = await Promise.all([
       supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, cycle_length_days, period_length_days, onboarding_survey")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, cycle_length_days, period_length_days, onboarding_survey")
         .eq("user_id", userId)
         .maybeSingle(),
       supabase.rpc("get_user_integration_secrets", { p_user_id: userId }),

@@ -54,14 +54,25 @@ function buildGenConfig(modelName: string, temperature: number, maxOutputTokens:
 const OWNER_UUID = "c4953941-0b4f-42b1-b18c-a3c8693aa32f";
 
 function resolveEffectiveTier(settings: any, userId?: string): "free" | "plus" | "pro" {
+  // v166 — Etkin plan = şu an geçerli en yüksek hak: yönetici planı (plan_tier/plan_expires_at),
+  // 7 günlük Pro deneme (trial_ends_at) ve mağaza aboneliği (store_tier/store_expires_at).
   if (settings?.role === "admin" || (userId && userId === OWNER_UUID)) return "pro";
+  const now = Date.now();
+  const rankOf = (t: string) => (t === "pro" ? 2 : t === "plus" ? 1 : 0);
+  let best = 0;
   const raw = String(settings?.plan_tier || "free").toLowerCase();
-  const base: "free" | "plus" | "pro" = raw === "pro" || raw === "plus" || raw === "free" ? raw : "free";
-  if (base !== "free" && settings?.plan_expires_at) {
-    const expMs = Date.parse(String(settings.plan_expires_at));
-    if (Number.isFinite(expMs) && expMs < Date.now()) return "free";
+  if (raw === "pro" || raw === "plus") {
+    const expMs = settings?.plan_expires_at ? Date.parse(String(settings.plan_expires_at)) : NaN;
+    if (!settings?.plan_expires_at || !Number.isFinite(expMs) || expMs >= now) best = Math.max(best, rankOf(raw));
   }
-  return base;
+  const trialMs = settings?.trial_ends_at ? Date.parse(String(settings.trial_ends_at)) : NaN;
+  if (Number.isFinite(trialMs) && trialMs > now) best = Math.max(best, 2);
+  const st = String(settings?.store_tier || "").toLowerCase();
+  if (st === "pro" || st === "plus") {
+    const sMs = settings?.store_expires_at ? Date.parse(String(settings.store_expires_at)) : NaN;
+    if (!settings?.store_expires_at || (Number.isFinite(sMs) && sMs > now)) best = Math.max(best, rankOf(st));
+  }
+  return best >= 2 ? "pro" : best === 1 ? "plus" : "free";
 }
 
 function jsonResp(payload: unknown, status = 200, req?: Request) {
@@ -714,7 +725,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: userPlanRow } = await supabase
       .from("athlete_settings")
-      .select("role, is_active, plan_tier, plan_expires_at")
+      .select("role, is_active, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at")
       .eq("user_id", authUser.id)
       .maybeSingle();
     if (userPlanRow?.is_active === false) {

@@ -260,16 +260,75 @@ const TIER_RANK: Record<string, number> = { free: 0, plus: 1, pro: 2 };
 const VALID_PLAN_TIERS = new Set(["free", "plus", "pro"]);
 
 function resolveEffectiveTier(settings: any, userId?: string): "free" | "plus" | "pro" {
+  // v166 — Etkin plan = şu an geçerli en yüksek hak: yönetici planı (plan_tier/plan_expires_at),
+  // 7 günlük Pro deneme (trial_ends_at) ve mağaza aboneliği (store_tier/store_expires_at).
   if (settings?.role === "admin" || (userId && userId === OWNER_UUID)) return "pro";
+  const now = Date.now();
+  const rankOf = (t: string) => (t === "pro" ? 2 : t === "plus" ? 1 : 0);
+  let best = 0;
   const raw = String(settings?.plan_tier || "free").toLowerCase();
-  const base: "free" | "plus" | "pro" = VALID_PLAN_TIERS.has(raw) ? (raw as "free" | "plus" | "pro") : "free";
-  if (base !== "free" && settings?.plan_expires_at) {
-    const expMs = Date.parse(String(settings.plan_expires_at));
-    if (Number.isFinite(expMs) && expMs < Date.now()) {
-      return "free";
-    }
+  if (raw === "pro" || raw === "plus") {
+    const expMs = settings?.plan_expires_at ? Date.parse(String(settings.plan_expires_at)) : NaN;
+    if (!settings?.plan_expires_at || !Number.isFinite(expMs) || expMs >= now) best = Math.max(best, rankOf(raw));
   }
-  return base;
+  const trialMs = settings?.trial_ends_at ? Date.parse(String(settings.trial_ends_at)) : NaN;
+  if (Number.isFinite(trialMs) && trialMs > now) best = Math.max(best, 2);
+  const st = String(settings?.store_tier || "").toLowerCase();
+  if (st === "pro" || st === "plus") {
+    const sMs = settings?.store_expires_at ? Date.parse(String(settings.store_expires_at)) : NaN;
+    if (!settings?.store_expires_at || (Number.isFinite(sMs) && sMs > now)) best = Math.max(best, rankOf(st));
+  }
+  return best >= 2 ? "pro" : best === 1 ? "plus" : "free";
+}
+
+// v166 — 7 günlük Pro deneme. E-posta özeti başına tek deneme (trial_claims); hesap silinip aynı e-postayla
+// yeniden açılsa da tekrar verilmez. Deneme defteri (plan_entitlements, source = trial) geçmiş içindir.
+const TRIAL_DAYS = 7;
+
+async function grantProTrial(
+  supabase: any,
+  userId: string,
+  email: string | null | undefined
+): Promise<{ ok: boolean; code?: string; error?: string; trial_started_at?: string; trial_ends_at?: string }> {
+  const emailNorm = String(email || "").trim().toLowerCase();
+  if (!emailNorm) return { ok: false, code: "NO_EMAIL", error: "Hesap e-postası bulunamadı." };
+  const emailHash = await sha256Hex(`vitalarc-trial:${emailNorm}`);
+  const { error: claimErr } = await supabase
+    .from("trial_claims")
+    .insert({ email_hash: emailHash, user_id: userId, trial_days: TRIAL_DAYS });
+  if (claimErr) {
+    const dup = String(claimErr.code || "") === "23505";
+    return {
+      ok: false,
+      code: dup ? "TRIAL_USED" : "TRIAL_ERROR",
+      error: dup ? "Bu e-posta adresiyle Pro deneme daha önce kullanıldı." : "Deneme başlatılamadı, lütfen tekrar deneyin.",
+    };
+  }
+  const startsAt = new Date();
+  const endsAt = new Date(startsAt.getTime() + TRIAL_DAYS * 86400000);
+  const { data: upd, error: updErr } = await supabase
+    .from("athlete_settings")
+    .update({ trial_started_at: startsAt.toISOString(), trial_ends_at: endsAt.toISOString() })
+    .eq("user_id", userId)
+    .is("trial_started_at", null)
+    .select("user_id");
+  if (updErr || !Array.isArray(upd) || !upd.length) {
+    await supabase.from("trial_claims").delete().eq("email_hash", emailHash);
+    return { ok: false, code: "TRIAL_USED", error: "Pro deneme bu hesapta daha önce kullanıldı." };
+  }
+  try {
+    await supabase.from("plan_entitlements").insert({
+      user_id: userId,
+      source: "trial",
+      tier: "pro",
+      status: "active",
+      period_type: "trial",
+      starts_at: startsAt.toISOString(),
+      expires_at: endsAt.toISOString(),
+      will_renew: false,
+    });
+  } catch (_) {}
+  return { ok: true, trial_started_at: startsAt.toISOString(), trial_ends_at: endsAt.toISOString() };
 }
 
 function hasPlanTier(effectiveTier: string, minTier: "free" | "plus" | "pro"): boolean {
@@ -4434,6 +4493,14 @@ Deno.serve(async (req: Request) => {
         } catch (_) {}
       }
 
+      // v166 — Yeni üyeye 7 günlük Pro deneme (davetle zaten Pro atanmadıysa).
+      let trialInfo: { ok: boolean; trial_ends_at?: string; code?: string } = { ok: false };
+      if (assignedTier !== "pro") {
+        try {
+          trialInfo = await grantProTrial(supabase, newUserId, email);
+        } catch (_) {}
+      }
+
       const authClient = getAuthAnonClient();
       const { data: signData, error: signErr } = await authClient.auth.signInWithPassword({ email, password });
       if (signErr || !signData?.session) {
@@ -4444,6 +4511,8 @@ Deno.serve(async (req: Request) => {
         ok: true,
         authenticated: true,
         garmin_connection_status: garminConnectionStatus,
+        trial_started: Boolean(trialInfo.ok),
+        trial_ends_at: trialInfo.ok ? trialInfo.trial_ends_at : null,
         session: signData.session,
         user: { id: newUserId, email, display_name: displayName },
       });
@@ -4829,6 +4898,19 @@ Deno.serve(async (req: Request) => {
       return reply({ ok: true, loc: { active_city: loc?.active_city || null, location_source: loc?.location_source || null } });
     }
 
+    // v166 — Mevcut (deneme kullanmamış, Pro olmayan) üye için 7 günlük Pro deneme.
+    if (action === "startTrial") {
+      if (!authUser) return reply({ ok: false, error: "Bu işlem için oturum açmanız gerekiyor." }, 401);
+      if (settings?.trial_started_at) {
+        return reply({ ok: false, code: "TRIAL_USED", error: "Pro deneme bu hesapta daha önce kullanıldı." }, 409);
+      }
+      if (effectiveTier === "pro") {
+        return reply({ ok: false, code: "ALREADY_PRO", error: "Hesabında Pro zaten aktif." }, 409);
+      }
+      const tr = await grantProTrial(supabase, userId, authUser.email);
+      return reply(tr, tr.ok ? 200 : 409);
+    }
+
     if (action === "getIntegrationStatus") {
       return reply({
         ok: true,
@@ -4838,6 +4920,12 @@ Deno.serve(async (req: Request) => {
         plan_tier: settings?.plan_tier || "free",
         effective_tier: effectiveTier,
         plan_expires_at: settings?.plan_expires_at || null,
+        trial_started_at: settings?.trial_started_at || null,
+        trial_ends_at: settings?.trial_ends_at || null,
+        store_tier: settings?.store_tier || null,
+        store_expires_at: settings?.store_expires_at || null,
+        store_source: settings?.store_source || null,
+        store_will_renew: settings?.store_will_renew ?? null,
         garmin_api_base_url: integration?.garmin_api_base_url || DEFAULT_GARMIN_BASE,
         has_garmin_key: Boolean(integration?.garmin_api_key || (integration?.use_owner_default && Deno.env.get("GARMIN_API_KEY"))),
         has_personal_garmin_key: Boolean(integration?.garmin_api_key),
@@ -5002,6 +5090,12 @@ Deno.serve(async (req: Request) => {
             plan_tier: s.plan_tier || "free",
             effective_tier: effTier,
             plan_expires_at: s.plan_expires_at || null,
+            trial_started_at: s.trial_started_at || null,
+            trial_ends_at: s.trial_ends_at || null,
+            store_tier: s.store_tier || null,
+            store_expires_at: s.store_expires_at || null,
+            store_source: s.store_source || null,
+            store_will_renew: s.store_will_renew ?? null,
             gender: s.gender || "unspecified",
             birth_year: s.birth_year,
             height_cm: s.height_cm,

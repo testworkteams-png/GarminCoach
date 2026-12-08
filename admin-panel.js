@@ -919,9 +919,22 @@
         const d = daysUntil(u.plan_expires_at);
         const exp = u.plan_expires_at
           ? d != null && d <= 0 && (u.plan_tier || "free") !== "free"
-            ? `<span class="adm-tag is-warn">Süresi doldu ${esc(String(u.plan_expires_at).slice(0, 10))} · Temel'e düştü</span>`
+            ? `<span class="adm-tag is-warn">Plan süresi doldu ${esc(String(u.plan_expires_at).slice(0, 10))}${effTier === "free" ? " · Temel'e düştü" : ""}</span>`
             : `<span class="adm-tag${d != null && d <= 7 ? " is-warn" : ""}">Bitiş ${esc(String(u.plan_expires_at).slice(0, 10))}</span>`
           : "";
+        // v166 — Pro deneme ve mağaza aboneliği etiketleri
+        const td = daysUntil(u.trial_ends_at);
+        const trialTag = u.trial_ends_at
+          ? td != null && td > 0
+            ? `<span class="adm-tag${td <= 2 ? " is-warn" : ""}">Pro deneme · ${esc(td)}G</span>`
+            : `<span class="adm-tag">Deneme bitti ${esc(String(u.trial_ends_at).slice(0, 10))}</span>`
+          : "";
+        const sd = daysUntil(u.store_expires_at);
+        const storeName = u.store_source === "app_store" ? "App Store" : u.store_source === "google_play" ? "Google Play" : u.store_source ? "Mağaza" : "";
+        const storeTag =
+          u.store_tier && (sd == null || sd > 0)
+            ? `<span class="adm-tag">${esc(storeName)} ${esc(String(u.store_tier).toUpperCase())}${u.store_will_renew === false ? " · yenilenmeyecek" : ""}</span>`
+            : "";
         const gSym = u.gender === "female" ? "♀" : u.gender === "male" ? "♂" : "";
         return `<div class="adm-urow${u.is_active ? "" : " is-disabled"}">
           <div class="adm-urow-id">
@@ -936,7 +949,7 @@
             <span class="adm-tag">${esc(u.device_model || u.device_brand || "Saat")}</span>
             <span class="adm-tag">${esc(focusLabels[u.focus_mode] || "Spor")}</span>
             <span class="adm-tag">${esc(aiTxt)}</span>
-            ${exp}
+            ${exp}${trialTag}${storeTag}
           </div>
           <div class="adm-urow-stats">
             <div><span>Saat verisi</span><strong class="${hoursSince(lastDataAt(u)) > 24 ? "adm-loc-stale" : ""}" title="Garmin/Health Connect'ten gelen son günlük veri · ${esc(fmtDateShort(lastDataAt(u)))}">${esc(fmtRel(lastDataAt(u)))}</strong></div>
