@@ -18637,3 +18637,6 @@ html[data-vt-tab]::view-transition-new(va-sidebar) {
   html[data-vt-tab]::view-transition-old(root),
   html[data-vt-tab]::view-transition-new(root) { animation: none; }
 }
+
+/* v162 — Garmin kurulum bandı: "Şimdi Bağla" + "Saatim Garmin değil" */
+.garmin-setup-actions { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }

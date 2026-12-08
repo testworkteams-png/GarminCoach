@@ -7409,6 +7409,17 @@ window.openNotificationItem = async function (id) {
   }
 };
 
+window.openDeviceBrandSetting = function () {
+  const settingsBtn = document.querySelector('[data-tab="settings"]');
+  if (settingsBtn) settingsBtn.click();
+  window.switchSettingsSubTab?.("general");
+  setTimeout(() => {
+    const sel = document.getElementById("inp-device-brand");
+    sel?.scrollIntoView({ behavior: "smooth", block: "center" });
+    sel?.focus();
+  }, 220);
+};
+
 window.openGarminSetupTab = function () {
   const settingsBtn = document.querySelector('[data-tab="settings"]');
   if (settingsBtn) settingsBtn.click();
@@ -7451,6 +7462,8 @@ function updateGarminOnboardingBanner() {
     return;
   }
   if (titleEl) titleEl.textContent = "Garmin Saat Bağlantısı Bekleniyor";
+  // v162 — Yanlış marka ile kayıt olan kullanıcı tek dokunuşla marka ayarına gidebilsin.
+  document.getElementById("garmin-setup-not-garmin")?.classList.toggle("hidden", Boolean(integ?.has_garmin_key));
   if (subEl) {
     subEl.textContent =
       "Kendi Garmin API anahtarınızı bağladığınızda sabah uyku özetiniz, antrenman sonrası raporunuz ve aylık CEO bilançonuz otomatik akmaya başlar.";
@@ -9004,14 +9017,15 @@ window.selectRegFocus = function (val) {
 };
 
 window.toggleRegDeviceFields = function () {
-  const brand = document.getElementById("reg-device-brand")?.value || "garmin";
+  // v162 — Marka varsayılan olarak seçili gelmez (eskiden Garmin + ilk model sessizce kaydediliyordu).
+  const brand = document.getElementById("reg-device-brand")?.value || "";
   const modelSel = document.getElementById("reg-device-model");
   const customInp = document.getElementById("reg-device-model-custom");
   const garminWrap = document.getElementById("reg-garmin-key-wrap");
   const phase2Note = document.getElementById("reg-phase2-note");
   if (garminWrap) garminWrap.classList.toggle("hidden", brand !== "garmin");
   if (phase2Note) {
-    phase2Note.classList.toggle("hidden", brand === "garmin");
+    phase2Note.classList.toggle("hidden", !brand || brand === "garmin");
     phase2Note.innerHTML =
       brand === "samsung"
         ? "Samsung Galaxy Watch verileri telefondaki <strong>Samsung Health → Android Health Connect</strong> üzerinden alınır. Hesabını oluşturduktan sonra <strong>VitalArc Android APK</strong> içinden tek dokunuşla bağlayabilirsin."
@@ -9019,6 +9033,13 @@ window.toggleRegDeviceFields = function () {
           ? "Fitbit / Pixel Watch verileri telefondaki <strong>Google Health (Fitbit) → Android Health Connect</strong> üzerinden alınır. Hesabını oluşturduktan sonra <strong>VitalArc Android APK</strong> içinden tek dokunuşla bağlayabilirsin."
           : "Bu saat için doğrudan senkronizasyon henüz yok. Şimdi hesabını oluşturup sağlık, ilaç, vücut ve döngü takibine hemen başlayabilirsin.";
   }
+  if (modelSel && !brand) {
+    modelSel.innerHTML = `<option value="">Önce marka seç</option>`;
+    modelSel.disabled = true;
+    if (customInp) customInp.classList.add("hidden");
+    return;
+  }
+  if (modelSel) modelSel.disabled = false;
   if (modelSel && window.GarminProfile?.DEVICE_CATALOG) {
     const models = window.GarminProfile.DEVICE_CATALOG[brand] || [];
     const curVal = modelSel.value;
@@ -9240,7 +9261,13 @@ window.submitUserRegister = async function (ev) {
   const default_city = (document.getElementById("reg-city")?.value || "").trim() || "İstanbul";
   const cycle_start_date = gender === "female" ? (document.getElementById("reg-cycle-start")?.value || null) : null;
   const cycleLenRaw = document.getElementById("reg-cycle-length")?.value;
-  const device_brand = document.getElementById("reg-device-brand")?.value || "garmin";
+  const device_brand = document.getElementById("reg-device-brand")?.value || "";
+  if (!["garmin", "samsung", "fitbit"].includes(device_brand)) {
+    window.setRegStep(3);
+    setAuthError("Lütfen saatinin markasını seç (Garmin, Samsung veya Fitbit / Pixel Watch).");
+    document.getElementById("reg-device-brand")?.focus();
+    return;
+  }
   const selModel = document.getElementById("reg-device-model")?.value || "";
   const customModel = (document.getElementById("reg-device-model-custom")?.value || "").trim();
   const device_model = selModel === "__custom__" ? customModel : selModel;

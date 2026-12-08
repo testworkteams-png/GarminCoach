@@ -293,7 +293,8 @@
           <div id="reg-step-3" class="reg-step-panel hidden">
             <label class="auth-field">
               <span class="auth-field-label">Saat Markası</span>
-              <select id="reg-device-brand" onchange="toggleRegDeviceFields()">
+              <select id="reg-device-brand" onchange="toggleRegDeviceFields()" required>
+                <option value="" selected disabled>Saatinin markasını seç…</option>
                 <option value="garmin">Garmin (Aktif Senkron)</option>
                 <option value="samsung">Samsung Galaxy Watch (Health Connect · Aktif)</option>
                 <option value="fitbit">Google Fitbit / Pixel Watch (Health Connect · Aktif)</option>
@@ -550,7 +551,10 @@
             <div id="garmin-setup-banner-sub" class="card-sub" style="color:var(--text-secondary);">Kendi Garmin API anahtarınızı bağladığınızda sabah uyku özetiniz, antrenman sonrası raporunuz ve aylık CEO bilançonuz otomatik akmaya başlar.</div>
           </div>
         </div>
-        <button type="button" class="btn btn-cyan btn-sm" style="flex-shrink:0;" onclick="openGarminSetupTab()">Şimdi Bağla</button>
+        <div class="garmin-setup-actions">
+          <button type="button" class="btn btn-cyan btn-sm" onclick="openGarminSetupTab()">Şimdi Bağla</button>
+          <button type="button" id="garmin-setup-not-garmin" class="btn btn-sm hidden" onclick="openDeviceBrandSetting()">Saatim Garmin değil</button>
+        </div>
       </div>
 
       <!-- RED ALERT BANNER -->
