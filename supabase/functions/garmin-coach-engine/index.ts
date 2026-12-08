@@ -2172,6 +2172,174 @@ async function notifyNewWorkoutsForUser(
   return notified;
 }
 
+// v147+: Km bölümleri — yüksek çözünürlüklü aktivite detayından 1 km'lik dilimler
+function computeKmSplitsFromDetails(detailsApi: any): any[] {
+  const metrics = detailsApi?.activityDetailMetrics;
+  const descriptors = Array.isArray(detailsApi?.metricDescriptors) ? detailsApi.metricDescriptors : [];
+  if (!Array.isArray(metrics) || metrics.length < 4) return [];
+  const idx = (...keys: string[]) => {
+    for (const k of keys) {
+      const d = descriptors.find((x: any) => x?.key === k);
+      if (d && Number.isFinite(Number(d.metricsIndex))) return Number(d.metricsIndex);
+    }
+    return null;
+  };
+  const distI = idx("sumDistance");
+  const durI = idx("sumElapsedDuration", "sumDuration");
+  const tsI = idx("directTimestamp");
+  const movI = idx("sumMovingDuration");
+  const hrI = idx("directHeartRate");
+  const elI = idx("directElevation");
+  const cadI = idx("directDoubleCadence", "directRunCadence", "directFractionalCadence");
+  if (distI == null || (durI == null && tsI == null)) return [];
+
+  const num = (v: any) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  let t0: number | null = null;
+  const pts: { d: number; t: number; mv: number | null; hr: number | null; el: number | null; cad: number | null }[] = [];
+  for (const m of metrics) {
+    const row = m?.metrics;
+    if (!Array.isArray(row)) continue;
+    const d = num(row[distI]);
+    let t: number | null = durI != null ? num(row[durI]) : null;
+    if (t == null && tsI != null) {
+      const ts = num(row[tsI]);
+      if (ts != null) {
+        if (t0 == null) t0 = ts;
+        t = (ts - t0) / 1000;
+      }
+    }
+    if (d == null || t == null) continue;
+    if (pts.length && d < pts[pts.length - 1].d) continue;
+    pts.push({
+      d,
+      t,
+      mv: movI != null ? num(row[movI]) : null,
+      hr: hrI != null ? num(row[hrI]) : null,
+      el: elI != null ? num(row[elI]) : null,
+      cad: cadI != null ? num(row[cadI]) : null,
+    });
+  }
+  if (pts.length < 4) return [];
+  const totalD = pts[pts.length - 1].d;
+  if (totalD < 500) return [];
+
+  const interp = (target: number, key: "t" | "mv") => {
+    for (let i = 1; i < pts.length; i++) {
+      if (pts[i].d >= target) {
+        const a = pts[i - 1];
+        const b = pts[i];
+        const av = a[key];
+        const bv = b[key];
+        if (av == null || bv == null) return bv ?? av;
+        const span = b.d - a.d;
+        return span > 0 ? av + ((target - a.d) / span) * (bv - av) : bv;
+      }
+    }
+    return pts[pts.length - 1][key];
+  };
+
+  const out: any[] = [];
+  const kmCount = Math.ceil(totalD / 1000);
+  for (let k = 0; k < kmCount; k++) {
+    const startD = k * 1000;
+    const endD = Math.min(totalD, (k + 1) * 1000);
+    const distM = endD - startD;
+    if (distM < 50) break;
+    const tStart = interp(startD, "t");
+    const tEnd = interp(endD, "t");
+    if (tStart == null || tEnd == null || tEnd <= tStart) continue;
+    const mvStart = movI != null ? interp(startD, "mv") : null;
+    const mvEnd = movI != null ? interp(endD, "mv") : null;
+    const seg = pts.filter((p) => p.d >= startD && p.d <= endD);
+    const hrs = seg.map((p) => p.hr).filter((v): v is number => v != null && v > 30);
+    const cads = seg.map((p) => p.cad).filter((v): v is number => v != null && v > 0);
+    // Gürültüye karşı 1 m eşikli tırmanış / iniş birikimi
+    let gain = 0;
+    let loss = 0;
+    let ref: number | null = null;
+    for (const p of seg) {
+      if (p.el == null) continue;
+      if (ref == null) { ref = p.el; continue; }
+      const diff = p.el - ref;
+      if (diff >= 1) { gain += diff; ref = p.el; }
+      else if (diff <= -1) { loss -= diff; ref = p.el; }
+    }
+    const durS = tEnd - tStart;
+    const movingS = mvStart != null && mvEnd != null && mvEnd > mvStart ? mvEnd - mvStart : null;
+    out.push({
+      idx: k + 1,
+      dist_m: Math.round(distM),
+      dur_s: Math.round(durS),
+      moving_s: movingS != null ? Math.round(movingS) : null,
+      pace_s_km: Math.round(((movingS && movingS > durS * 0.5 ? movingS : durS) / distM) * 1000),
+      avg_hr: hrs.length ? Math.round(hrs.reduce((s, v) => s + v, 0) / hrs.length) : null,
+      max_hr: hrs.length ? Math.round(Math.max(...hrs)) : null,
+      elev_gain: Math.round(gain),
+      elev_loss: Math.round(loss),
+      cadence: cads.length ? Math.round(cads.reduce((s, v) => s + v, 0) / cads.length) : null,
+    });
+  }
+  return out;
+}
+
+function lapsToSplits(splitsApi: any): any[] {
+  const laps = Array.isArray(splitsApi?.lapDTOs) ? splitsApi.lapDTOs : [];
+  return laps
+    .filter((l: any) => Number(l?.distance) >= 50 && Number(l?.duration) > 0)
+    .map((l: any, i: number) => {
+      const distM = Number(l.distance);
+      const durS = Number(l.duration);
+      const mv = Number(l.movingDuration);
+      const movingS = Number.isFinite(mv) && mv > 0 ? mv : null;
+      const cad = Number(l.averageRunCadence ?? l.averageBikeCadence);
+      return {
+        idx: i + 1,
+        dist_m: Math.round(distM),
+        dur_s: Math.round(durS),
+        moving_s: movingS != null ? Math.round(movingS) : null,
+        pace_s_km: Math.round(((movingS && movingS > durS * 0.5 ? movingS : durS) / distM) * 1000),
+        avg_hr: Number(l.averageHR) > 0 ? Math.round(Number(l.averageHR)) : null,
+        max_hr: Number(l.maxHR) > 0 ? Math.round(Number(l.maxHR)) : null,
+        elev_gain: Number.isFinite(Number(l.elevationGain)) ? Math.round(Number(l.elevationGain)) : null,
+        elev_loss: Number.isFinite(Number(l.elevationLoss)) ? Math.round(Number(l.elevationLoss)) : null,
+        cadence: Number.isFinite(cad) && cad > 0 ? Math.round(cad) : null,
+      };
+    });
+}
+
+async function fetchActivitySplitsFromGarmin(supabase: any, userId: string, integration: any, activityId: number) {
+  const { garminKey, base } = resolveGarminCredentials(integration);
+  if (!garminKey) return { ok: false, reason: "no_garmin" as const };
+  let bearer = "";
+  try {
+    bearer = await exchangeGarminBearerToken(base, garminKey, { supabase, userId, integration });
+  } catch (_) {
+    return { ok: false, reason: "auth" as const };
+  }
+  const get = async (path: string) => {
+    try {
+      const r = await fetch(`${base}${path}`, {
+        headers: { Authorization: `Bearer ${bearer}`, Accept: "application/json" },
+        signal: AbortSignal.timeout(15000),
+      });
+      return { status: r.status, data: r.ok ? await r.json() : null };
+    } catch (_) {
+      return { status: 0, data: null };
+    }
+  };
+  const det = await get(`/activity-service/activity/${activityId}/details?maxChartSize=3000&maxPolylineSize=0`);
+  if (det.status === 404) return { ok: true, splits: { source: "none", items: [] } };
+  let items = det.data ? computeKmSplitsFromDetails(det.data) : [];
+  let source = "details";
+  if (!items.length) {
+    const laps = await get(`/activity-service/activity/${activityId}/splits`);
+    items = laps.data ? lapsToSplits(laps.data) : [];
+    source = "laps";
+    if (!det.data && !laps.data) return { ok: false, reason: "garmin" as const };
+  }
+  return { ok: true, splits: { source: items.length ? source : "none", items } };
+}
+
 async function syncFromGarminForUser(
   supabase: any,
   userId: string,
@@ -6108,6 +6276,27 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       }
       const report = await generateMonthlyCeoReportForUser(supabase, userId, settings, integration, ist, body.notify !== false);
       return reply({ ok: true, report });
+    }
+
+    if (action === "activitySplits") {
+      const reqId = Number(body.activity_id);
+      if (!Number.isFinite(reqId)) return reply({ ok: false, error: "Geçersiz aktivite." }, 400);
+      const { data: actRow } = await supabase
+        .from("activities")
+        .select("activity_id, distance_meters, splits")
+        .eq("user_id", userId)
+        .eq("activity_id", reqId)
+        .maybeSingle();
+      if (!actRow) return reply({ ok: false, error: "Aktivite bulunamadı." }, 404);
+      if (actRow.splits) return reply({ ok: true, splits: actRow.splits, cached: true });
+      if (Number(actRow.distance_meters || 0) < 500) {
+        return reply({ ok: true, splits: { source: "none", items: [] } });
+      }
+      const res = await fetchActivitySplitsFromGarmin(supabase, userId, integration, reqId);
+      if (!res.ok) return reply({ ok: true, splits: null, reason: res.reason });
+      const splits = { ...res.splits, unit_m: 1000, fetched_at: new Date().toISOString() };
+      await supabase.from("activities").update({ splits }).eq("user_id", userId).eq("activity_id", reqId);
+      return reply({ ok: true, splits });
     }
 
     if (action === "yeniAntrenmanKontrol" || action === "sonAntrenmaniManuelAnalizEt") {

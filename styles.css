@@ -13271,10 +13271,51 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
 /* Branşa duyarlı detay bölüm sıralaması */
 .wk-detail-adaptive { display: flex; flex-direction: column; }
 .wk-detail-adaptive[data-sport-mode="cardio"] #wk-map-card { order: 1; }
-.wk-detail-adaptive[data-sport-mode="cardio"] #wk-zones-card { order: 2; }
-.wk-detail-adaptive[data-sport-mode="cardio"] #wk-series-card { order: 3; }
-.wk-detail-adaptive[data-sport-mode="cardio"] #elev-profile-card { order: 4; }
-.wk-detail-adaptive[data-sport-mode="cardio"] #wk-muscle-card { order: 5; }
+.wk-detail-adaptive[data-sport-mode="cardio"] #wk-splits-card { order: 2; }
+.wk-detail-adaptive[data-sport-mode="cardio"] #wk-zones-card { order: 3; }
+.wk-detail-adaptive[data-sport-mode="cardio"] #wk-series-card { order: 4; }
+.wk-detail-adaptive[data-sport-mode="cardio"] #elev-profile-card { order: 5; }
+.wk-detail-adaptive[data-sport-mode="cardio"] #wk-muscle-card { order: 6; }
+
+/* Km bölümleri */
+.wk-splits { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+.wk-split-head,
+.wk-split-row {
+  display: grid;
+  grid-template-columns: 34px 64px minmax(0, 1fr) 44px 58px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--border);
+}
+.wk-split-head {
+  font-family: "Barlow Condensed", sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.wk-split-head span:nth-child(n+4),
+.wk-split-row span:nth-child(n+4) { text-align: right; }
+.wk-split-km { font-size: 13px; color: var(--text-muted); }
+.wk-split-pace { font-size: 13.5px; font-weight: 600; color: var(--text); }
+.wk-split-bar { height: 6px; border-radius: 999px; background: var(--bg-surface); overflow: hidden; }
+.wk-split-bar i { display: block; height: 100%; border-radius: 999px; background: rgba(212, 148, 58, 0.55); }
+.wk-split-row.is-fast .wk-split-pace { color: #5ba87d; }
+.wk-split-row.is-fast .wk-split-bar i { background: #5ba87d; }
+.wk-split-row.is-slow .wk-split-pace { color: #d4943a; }
+.wk-split-row.is-slow .wk-split-bar i { background: #d4943a; }
+.wk-split-hr { font-size: 12.5px; color: #cc584c; }
+.wk-split-el { font-size: 12px; color: var(--text-secondary); }
+.wk-split-partial .wk-split-km { font-style: italic; }
+.wk-splits-note { font-size: 12px; color: var(--text-muted); padding: 10px 2px 0; }
+@media (max-width: 420px) {
+  .wk-split-head,
+  .wk-split-row { grid-template-columns: 28px 58px minmax(0, 1fr) 38px 52px; gap: 8px; }
+}
 
 .wk-detail-adaptive[data-sport-mode="strength"] #wk-muscle-card { order: 1; }
 .wk-detail-adaptive[data-sport-mode="strength"] #strength-sets-card { order: 2; }

@@ -5814,6 +5814,7 @@ function renderWorkouts() {
   if (isDetail && act.time_series === undefined) {
     ensureActivityTimeSeries(act.activity_id);
   }
+  if (isDetail) renderActivitySplits(act, sportMode);
   const route = act.time_series?.route;
   const ts = act.time_series || {};
   const hrSeries = Array.isArray(ts.hr) ? ts.hr : [];
@@ -6481,12 +6482,13 @@ async function ensureActivityTimeSeries(activityId) {
   try {
     const { data, error } = await sb
       .from("activities")
-      .select("time_series")
+      .select("time_series,splits")
       .eq("user_id", state.auth.userId)
       .eq("activity_id", numId)
       .maybeSingle();
     if (!error) {
       act.time_series = data?.time_series || null;
+      if (act.splits === undefined) act.splits = data?.splits || null;
       if (state.workoutViewMode === "detail" && Number(state.selectedActivityId) === numId) {
         renderWorkouts();
       }
@@ -6495,6 +6497,109 @@ async function ensureActivityTimeSeries(activityId) {
   } finally {
     _tsLoadingIds.delete(numId);
   }
+}
+
+// Km bölümleri: DB'de yoksa motor Garmin'den bir kez çekip activities.splits'e önbelleğe alır
+const _splitsTried = new Set();
+async function ensureActivitySplits(act) {
+  const numId = Number(act?.activity_id);
+  if (!Number.isFinite(numId) || !state.auth.authenticated) return;
+  if (act.splits || _splitsTried.has(numId)) return;
+  _splitsTried.add(numId);
+  try {
+    const res = await apiCall({ action: "activitySplits", activity_id: numId });
+    const json = await res.json().catch(() => null);
+    act.splits = json?.ok && json.splits ? json.splits : { source: "none", items: [], unavailable: true };
+  } catch (_) {
+    act.splits = { source: "none", items: [], unavailable: true };
+  }
+  if (state.workoutViewMode === "detail" && Number(state.selectedActivityId) === numId) {
+    renderActivitySplits(act, getWorkoutSportMode(act));
+  }
+}
+
+function isCyclingActivity(act) {
+  return /cycl|bik|ride/.test(String(act?.activity_type || "").toLowerCase());
+}
+
+function fmtSplitPace(paceSec) {
+  const s = Math.round(Number(paceSec || 0));
+  if (!(s > 0)) return "--";
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function renderActivitySplits(act, sportMode) {
+  const card = document.getElementById("wk-splits-card");
+  const list = document.getElementById("wk-splits-list");
+  const badge = document.getElementById("wk-splits-badge");
+  const sub = document.getElementById("wk-splits-sub");
+  if (!card || !list) return;
+  const typeKey = String(act?.activity_type || "").toLowerCase();
+  const eligible = sportMode === "cardio" && Number(act?.distance_meters || 0) >= 500 && !/swim/.test(typeKey);
+  if (!eligible) {
+    card.classList.add("hidden");
+    return;
+  }
+  card.classList.remove("hidden");
+  const cycling = isCyclingActivity(act);
+  if (sub) sub.textContent = cycling ? "Her kilometrede hız, nabız ve rakım" : "Her kilometrede tempo, nabız ve rakım";
+
+  if (act.splits == null) {
+    if (badge) badge.textContent = "--";
+    list.innerHTML = `<div class="wk-splits-note">Km bölümleri yükleniyor…</div>`;
+    if (act.splits === null) ensureActivitySplits(act);
+    return;
+  }
+  const items = Array.isArray(act.splits?.items) ? act.splits.items.filter((x) => Number(x?.pace_s_km) > 0) : [];
+  if (!items.length) {
+    if (badge) badge.textContent = "--";
+    list.innerHTML = `<div class="wk-splits-note">${act.splits?.unavailable ? "Km bölümleri şu an alınamadı; Garmin bağlantısı yenilenince tekrar denenecek." : "Bu aktivite için km bölümü verisi yok."}</div>`;
+    return;
+  }
+
+  const full = items.filter((x) => Number(x.dist_m) >= 950);
+  const ranked = full.length >= 2 ? full : [];
+  const fastest = ranked.length ? ranked.reduce((a, b) => (b.pace_s_km < a.pace_s_km ? b : a)) : null;
+  const slowest = ranked.length ? ranked.reduce((a, b) => (b.pace_s_km > a.pace_s_km ? b : a)) : null;
+  const paces = items.map((x) => Number(x.pace_s_km));
+  const minP = Math.min(...paces);
+  const maxP = Math.max(...paces);
+  const speedOf = (p) => 3600 / p;
+  const fmtVal = (p) => (cycling ? speedOf(p).toFixed(1) : fmtSplitPace(p));
+
+  if (badge) {
+    badge.textContent = fastest
+      ? `En hızlı ${fastest.idx}. km · ${fmtVal(fastest.pace_s_km)}${cycling ? " km/sa" : "/km"}`
+      : `${items.length} bölüm`;
+  }
+
+  const head = `<div class="wk-split-head"><span>Km</span><span>${cycling ? "km/sa" : "Tempo"}</span><span></span><span>Nabız</span><span>Rakım</span></div>`;
+  const rows = items
+    .map((x) => {
+      const p = Number(x.pace_s_km);
+      // Hızlı bölüm daha uzun bar: en yavaş %28, en hızlı %100
+      const ratio = maxP > minP ? (maxP - p) / (maxP - minP) : 1;
+      const w = Math.round(28 + ratio * 72);
+      const cls = [
+        fastest && x.idx === fastest.idx && fastest.pace_s_km !== slowest?.pace_s_km ? "is-fast" : "",
+        slowest && x.idx === slowest.idx && fastest?.pace_s_km !== slowest.pace_s_km ? "is-slow" : "",
+        Number(x.dist_m) < 950 ? "wk-split-partial" : "",
+      ].filter(Boolean).join(" ");
+      const kmLbl = Number(x.dist_m) < 950 ? (Number(x.dist_m) / 1000).toFixed(2) : String(x.idx);
+      const g = Number(x.elev_gain || 0);
+      const l = Number(x.elev_loss || 0);
+      const elTxt = x.elev_gain == null && x.elev_loss == null ? "--" : g >= l ? `+${g}` : `−${l}`;
+      return `<div class="wk-split-row ${cls}">
+        <span class="wk-split-km mono">${escapeHtml(kmLbl)}</span>
+        <span class="wk-split-pace mono">${escapeHtml(fmtVal(p))}</span>
+        <span class="wk-split-bar"><i style="width:${w}%;"></i></span>
+        <span class="wk-split-hr mono">${x.avg_hr ? Number(x.avg_hr) : "--"}</span>
+        <span class="wk-split-el mono">${escapeHtml(elTxt)}${elTxt !== "--" ? " m" : ""}</span>
+      </div>`;
+    })
+    .join("");
+  const note = act.splits?.source === "laps" ? `<div class="wk-splits-note">Saat tur (lap) kayıtlarından gösteriliyor.</div>` : "";
+  list.innerHTML = head + rows + note;
 }
 
 window.selectActivity = function (id) {
