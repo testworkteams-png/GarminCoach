@@ -592,7 +592,7 @@
     const ageMs = isLive && u.location_updated_at ? Date.now() - new Date(u.location_updated_at).getTime() : NaN;
     const stale = isLive && (!Number.isFinite(ageMs) || ageMs > 6 * 60 * 60 * 1000);
     const ageCls = !isLive || stale ? "" : ageMs <= 2 * 3600000 ? " is-ok" : " is-mid";
-    const canRefresh = u.bg_location_enabled && u.client_info?.platform === "android_apk";
+    const canRefresh = u.bg_location_enabled && (u.client_info?.platform === "android_apk" || u.client_info_apk?.platform === "android_apk");
     const refreshBtn = canRefresh
       ? `<button type="button" class="adm-loc-btn" data-adm-loc="${esc(u.user_id)}" onclick="window.GarminAdmin.requestLocation('${esc(u.user_id)}', this)">Konumu şimdi yenile</button>`
       : "";
@@ -676,6 +676,14 @@
     ].filter(Boolean);
     const seenOld = ci.at && Date.now() - new Date(ci.at).getTime() > 3 * 86400000;
     if (seenOld) parts.push(`görüldü ${fmtRel(ci.at)}`);
+    // v143 — Son açılış tarayıcıysa telefondaki APK ayrıca gösterilir
+    const apk = ci.platform !== "android_apk" && u.client_info_apk?.platform === "android_apk" ? u.client_info_apk : null;
+    const apkOld2 = apk && apk.apk_name && latestApk && apk.apk_name.replace(/^v/i, "") !== latestApk;
+    const apkLine = apk
+      ? `<em class="adm-loc-sub${apkOld2 ? " is-warn" : ""}" title="Telefon son görülme ${esc(fmtDateShort(apk.at))}">${esc(
+          [phoneDisplayName(apk.device?.model) || "Telefon", `APK ${apk.apk_name || "?"}${apkOld2 ? ` (güncel ${latestApk})` : ""}`, fmtRel(apk.at)].join(" · ")
+        )}</em>`
+      : "";
     const title = [
       `Web ${ci.web}${cur ? ` (güncel v${cur})` : ""}`,
       ci.device?.model ? `Model kodu ${ci.device.model}` : null,
@@ -683,7 +691,7 @@
     ]
       .filter(Boolean)
       .join(" · ");
-    return `<div><span>Uygulama</span><strong class="mono adm-ver${verCls}" title="${esc(title)}">${esc(verTxt)}</strong><em class="adm-loc-sub${apkOld ? " is-warn" : ""}" title="${esc(title)}">${esc(parts.join(" · ") || "Cihaz bilinmiyor")}</em></div>`;
+    return `<div><span>Uygulama</span><strong class="mono adm-ver${verCls}" title="${esc(title)}">${esc(verTxt)}</strong><em class="adm-loc-sub${apkOld ? " is-warn" : ""}" title="${esc(title)}">${esc(parts.join(" · ") || "Cihaz bilinmiyor")}</em>${apkLine}</div>`;
   }
 
   // v141 — Veri sağlığı rozetleri

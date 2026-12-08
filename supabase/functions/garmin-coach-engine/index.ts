@@ -299,10 +299,12 @@ async function announceAppReleaseIfNew(supabase: any, rel: any) {
 
   const { data: rows } = await supabase
     .from("athlete_settings")
-    .select("user_id, client_info, app_update_notify")
+    .select("user_id, client_info, client_info_apk, app_update_notify")
     .not("user_id", "is", null);
+  // v143 — Telefon bilgisi client_info_apk'ta ayrı tutulur (son açılış tarayıcı olsa bile APK kullanıcısı atlanmaz).
+  const apkInfo = (r: any) => (r?.client_info_apk?.platform === "android_apk" ? r.client_info_apk : r?.client_info?.platform === "android_apk" ? r.client_info : {});
   const targets = (rows || []).filter((r: any) => {
-    const ci = r?.client_info || {};
+    const ci = apkInfo(r);
     const installed = Number(ci.apk_code || 0);
     return r.app_update_notify !== false && ci.platform === "android_apk" && installed > 0 && installed < code;
   });
@@ -313,7 +315,7 @@ async function announceAppReleaseIfNew(supabase: any, rel: any) {
       await sendUserNotification(supabase, t.user_id, {
         type: "APP_UPDATE",
         title: `VitalArc v${name} hazır`,
-        body: `Yeni Android sürümü yayımlandı (yüklü: v${t.client_info?.apk_name || "?"}).\nİndir'e dokun; indirme bitince telefonda kurulumu onayla.`,
+        body: `Yeni Android sürümü yayımlandı (yüklü: v${apkInfo(t)?.apk_name || "?"}).\nİndir'e dokun; indirme bitince telefonda kurulumu onayla.`,
         payload: { kind: "app_update", version_code: code, version_name: name },
         channel: "reminders",
         color: "#D4943A",
@@ -4661,8 +4663,8 @@ Deno.serve(async (req: Request) => {
         if (!/^https:\/\/github\.com\/testworkteams-png\/GarminCoach\/releases\/download\/[^\s]+\.apk$/i.test(apkUrl)) {
           return reply({ ok: false, error: "Son sürümün APK adresi bulunamadı." }, 400);
         }
-        const { data: me } = await supabase.from("athlete_settings").select("client_info").eq("user_id", authUser.id).maybeSingle();
-        const installed = Number(me?.client_info?.apk_code || 0);
+        const { data: me } = await supabase.from("athlete_settings").select("client_info,client_info_apk").eq("user_id", authUser.id).maybeSingle();
+        const installed = Number(me?.client_info_apk?.apk_code || me?.client_info?.apk_code || 0);
         const testCode = Math.max(Number(rel?.latest_version_code || 0), installed) + 1;
         const name = String(rel?.latest_version_name || "?");
         const n = await sendUserNotification(supabase, authUser.id, {
@@ -4792,6 +4794,7 @@ Deno.serve(async (req: Request) => {
             last_app_open_at: s.last_app_open_at || null,
             data_health: dh,
             client_info: s.client_info || null,
+            client_info_apk: s.client_info_apk || null,
             provider: integ?.provider || "garmin",
             allow_system_gemini: integ?.allow_system_gemini !== false,
             has_garmin_key: hasPersonalGarmin || hasOwnerKey,
@@ -5500,7 +5503,9 @@ Deno.serve(async (req: Request) => {
         },
         at: new Date().toISOString(),
       };
-      const { error: ciErr } = await supabase.from("athlete_settings").update({ client_info: clientInfo }).eq("user_id", userId);
+      const ciPatch: Record<string, any> = { client_info: clientInfo };
+      if (platform === "android_apk") ciPatch.client_info_apk = clientInfo;
+      const { error: ciErr } = await supabase.from("athlete_settings").update(ciPatch).eq("user_id", userId);
       if (ciErr) return reply({ ok: false, error: ciErr.message }, 500);
       return reply({ ok: true, client_info: clientInfo });
     }
