@@ -5258,6 +5258,11 @@ Deno.serve(async (req: Request) => {
             if (!Number.isFinite(parsedMs)) {
               return reply({ ok: false, error: "Geçersiz plan bitiş tarihi formatı." }, 400);
             }
+            // v61 — Ücretli plana geçmiş bitiş tarihi verilirse kullanıcı anında Temel'e düşer; reddet.
+            const tierForExp = String(body.plan_tier || "free");
+            if (tierForExp !== "free" && parsedMs < Date.now()) {
+              return reply({ ok: false, error: "Plan bitiş tarihi geçmişte olamaz. Süresiz için boş bırakın." }, 400);
+            }
             settingsPatch.plan_expires_at = new Date(parsedMs).toISOString();
           }
         }

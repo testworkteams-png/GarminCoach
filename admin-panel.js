@@ -133,6 +133,13 @@
     const parts = String(name || "?").trim().split(/\s+/).slice(0, 2);
     return parts.map((p) => p.charAt(0).toLocaleUpperCase("tr-TR")).join("") || "?";
   }
+  function todayIstanbul() {
+    try {
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
+    } catch (_) {
+      return new Date().toISOString().slice(0, 10);
+    }
+  }
   function daysUntil(iso) {
     if (!iso) return null;
     const ms = new Date(iso).getTime() - Date.now();
@@ -910,7 +917,11 @@
         const lvl = statusLevel(u.connection_status);
         const aiTxt = u.has_personal_gemini_key ? "Kişisel AI" : u.allow_system_gemini ? "Sistem AI" : "AI kapalı";
         const d = daysUntil(u.plan_expires_at);
-        const exp = u.plan_expires_at ? `<span class="adm-tag${d != null && d <= 7 ? " is-warn" : ""}">Bitiş ${esc(String(u.plan_expires_at).slice(0, 10))}</span>` : "";
+        const exp = u.plan_expires_at
+          ? d != null && d <= 0 && (u.plan_tier || "free") !== "free"
+            ? `<span class="adm-tag is-warn">Süresi doldu ${esc(String(u.plan_expires_at).slice(0, 10))} · Temel'e düştü</span>`
+            : `<span class="adm-tag${d != null && d <= 7 ? " is-warn" : ""}">Bitiş ${esc(String(u.plan_expires_at).slice(0, 10))}</span>`
+          : "";
         const gSym = u.gender === "female" ? "♀" : u.gender === "male" ? "♂" : "";
         return `<div class="adm-urow${u.is_active ? "" : " is-disabled"}">
           <div class="adm-urow-id">
@@ -1384,7 +1395,11 @@
     const tierEl = document.getElementById("adm-edit-tier");
     if (tierEl) tierEl.value = user.plan_tier || "free";
     const expEl = document.getElementById("adm-edit-plan-expires");
-    if (expEl) expEl.value = user.plan_expires_at ? String(user.plan_expires_at).slice(0, 10) : "";
+    if (expEl) {
+      // v165 — Geçmiş tarih seçilemez (mobil tarih seçicide doğum tarihi seçilip plan anında düşüyordu).
+      expEl.min = todayIstanbul();
+      expEl.value = user.plan_expires_at ? String(user.plan_expires_at).slice(0, 10) : "";
+    }
     document.getElementById("adm-edit-active").checked = Boolean(user.is_active);
     document.getElementById("adm-edit-sys-gemini").checked = Boolean(user.allow_system_gemini);
     document.getElementById("adm-edit-adaptive").checked = Boolean(user.adaptive_baselines);
@@ -1407,6 +1422,13 @@
     ev?.preventDefault?.();
     const target_user_id = document.getElementById("adm-edit-uid")?.value;
     if (!target_user_id) return;
+    const tierVal = document.getElementById("adm-edit-tier")?.value || "free";
+    const expVal = document.getElementById("adm-edit-plan-expires")?.value?.trim() || "";
+    if (tierVal !== "free" && expVal && expVal < todayIstanbul()) {
+      window.showToast?.(`Plan bitiş tarihi (${expVal}) geçmişte — bu kullanıcı hemen Temel plana düşer. Bugünden sonraki bir tarih seç ya da süresiz için alanı boş bırak.`);
+      document.getElementById("adm-edit-plan-expires")?.focus?.();
+      return;
+    }
     try {
       await callApi({
         action: "adminUpdateUser",
