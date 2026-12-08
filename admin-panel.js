@@ -255,6 +255,18 @@
   function getInvites() {
     return Array.isArray(_state.overview?.invites) ? _state.overview.invites : [];
   }
+  function getResets() {
+    return Array.isArray(_state.overview?.password_resets) ? _state.overview.password_resets : [];
+  }
+  // v141 — Garmin/HC son veri: daily_biometrics güncellemesi (athlete_settings.updated_at konum vb. ile de değişir, yanıltıcıdır)
+  function lastDataAt(u) {
+    return u.data_health?.last_data_at || u.last_tested_at || u.updated_at || null;
+  }
+  function hoursSince(iso) {
+    if (!iso) return Infinity;
+    const t = new Date(iso).getTime();
+    return Number.isFinite(t) ? (Date.now() - t) / 3600000 : Infinity;
+  }
   function inviteState(inv) {
     const exhausted = Number(inv.used_count || 0) >= Number(inv.max_uses || 1);
     const expired = inv.expires_at && new Date(inv.expires_at).getTime() < Date.now();
@@ -287,8 +299,15 @@
         out.push({ level: "crit", uid: u.user_id, title: `${name} · saat bağlantı hatası`, sub: u.last_error || "Garmin bağlantısı hata veriyor." });
       } else if (u.is_active && u.connection_status === "NOT_CONFIGURED") {
         out.push({ level: "warn", uid: u.user_id, title: `${name} · saat bağlı değil`, sub: "Garmin anahtarı tanımlanmamış; veri akışı yok." });
-      } else if (u.is_active && u.connection_status === "CONNECTED" && u.updated_at && Date.now() - new Date(u.updated_at).getTime() > 48 * 3600000) {
-        out.push({ level: "warn", uid: u.user_id, title: `${name} · 48 saattir senkron yok`, sub: `Son senkron ${fmtRel(u.updated_at)}.` });
+      } else if (u.is_active && u.connection_status === "CONNECTED" && hoursSince(lastDataAt(u)) > 24) {
+        out.push({ level: "warn", uid: u.user_id, title: `${name} · 24 saattir veri gelmedi`, sub: `Son veri ${fmtRel(lastDataAt(u))}.` });
+      }
+      const dh = u.data_health || {};
+      if (u.is_active && Number(dh.no_sleep_nights) >= 3) {
+        out.push({ level: "warn", uid: u.user_id, title: `${name} · 3 gecedir uyku verisi yok`, sub: "Saat gece takılmıyor olabilir veya uyku senkronu düşüyor." });
+      }
+      if (u.is_active && Array.isArray(dh.critical_flags_today) && dh.critical_flags_today.length) {
+        out.push({ level: "crit", uid: u.user_id, title: `${name} · bugün kritik sağlık işareti`, sub: dh.critical_flags_today.join(" · ") });
       }
       const d = daysUntil(u.plan_expires_at);
       if (d != null && d <= 7) {
@@ -301,6 +320,11 @@
       }
       if (!u.is_active) {
         out.push({ level: "info", uid: u.user_id, title: `${name} · pasif hesap`, sub: "Giriş ve zamanlanmış görevler kapalı." });
+      }
+    }
+    for (const r of getResets()) {
+      if (r.status === "pending") {
+        out.push({ level: "warn", uid: r.user_id, title: `${r.display_name} · şifre sıfırlama bekliyor`, sub: `Talep ${fmtRel(r.requested_at)}. Kullanıcılar sekmesinden kod üretin.` });
       }
     }
     const rank = { crit: 0, warn: 1, info: 2 };
@@ -474,14 +498,14 @@
 
     const recent = getUsers()
       .slice()
-      .sort((a, b) => new Date(b.last_sign_in_at || b.updated_at || 0) - new Date(a.last_sign_in_at || a.updated_at || 0))
+      .sort((a, b) => new Date(b.last_app_open_at || b.last_sign_in_at || 0) - new Date(a.last_app_open_at || a.last_sign_in_at || 0))
       .slice(0, 5);
     const recentHtml = recent.length
       ? `<ul class="adm-mini-list">${recent
           .map(
             (u) => `<li>
               <span class="adm-avatar sm">${esc(initials(u.display_name))}</span>
-              <div class="adm-mini-copy"><strong>${esc(u.display_name)}</strong><span>Giriş ${esc(fmtRel(u.last_sign_in_at))} · Senkron ${esc(fmtRel(u.last_tested_at || u.updated_at))}</span></div>
+              <div class="adm-mini-copy"><strong>${esc(u.display_name)}</strong><span>Açtı ${esc(fmtRel(u.last_app_open_at || u.last_sign_in_at))} · Veri ${esc(fmtRel(lastDataAt(u)))}</span></div>
               <span class="adm-pill is-${statusLevel(u.connection_status)}">${esc(statusLabels[u.connection_status] || u.connection_status)}</span>
             </li>`
           )
@@ -547,16 +571,31 @@
   const LOC_SRC_LABELS = { LIVE_GPS: "Canlı GPS", MANUAL: "Manuel", GARMIN_GPS: "Garmin GPS", DEFAULT: "Varsayılan" };
   function userLocationCellHtml(u) {
     if (!u.active_city) return "";
-    const src = LOC_SRC_LABELS[u.location_source] || u.location_source || "";
     const isLive = u.location_source === "LIVE_GPS";
+    const src = isLive
+      ? u.location_live_source === "background"
+        ? "Telefon GPS · arka plan"
+        : "Telefon GPS · uygulama"
+      : LOC_SRC_LABELS[u.location_source] || u.location_source || "";
     const ageMs = isLive && u.location_updated_at ? Date.now() - new Date(u.location_updated_at).getTime() : NaN;
     const stale = isLive && (!Number.isFinite(ageMs) || ageMs > 6 * 60 * 60 * 1000);
+    const ageCls = !isLive || stale ? "" : ageMs <= 2 * 3600000 ? " is-ok" : " is-mid";
+    const canRefresh = u.bg_location_enabled && u.client_info?.platform === "android_apk";
+    const refreshBtn = canRefresh
+      ? `<button type="button" class="adm-loc-btn" data-adm-loc="${esc(u.user_id)}" onclick="window.GarminAdmin.requestLocation('${esc(u.user_id)}', this)">Konumu şimdi yenile</button>`
+      : "";
     const err = u.location_error && u.location_error.code ? u.location_error : null;
     const errNewer = err && (!u.location_updated_at || new Date(err.at) > new Date(u.location_updated_at));
     const sub = isLive ? `${src} · ${fmtRel(u.location_updated_at)}` : src;
-    const reason = stale ? (errNewer ? `Neden: ${GPS_ERR_LABELS[err.code] || err.code} (${fmtRel(err.at)})` : "Neden: uygulama bu sürede konum göndermedi") : "";
+    const reason = stale
+      ? errNewer
+        ? `Neden: ${GPS_ERR_LABELS[err.code] || err.code} (${fmtRel(err.at)})`
+        : u.bg_location_enabled
+          ? "Neden: telefon arka planda konum göndermedi (izin/pil tasarrufu)"
+          : "Neden: uygulama açılmadı ve arka plan konumu kapalı"
+      : "";
     const title = [u.active_city, sub, reason].filter(Boolean).join(" · ");
-    return `<div><span>Konum</span><strong class="${stale ? "adm-loc-stale" : ""}" title="${esc(title)}">${esc(u.active_city)}</strong><em class="adm-loc-sub${stale ? " is-warn" : ""}">${esc(stale && errNewer ? `${sub} · ${GPS_ERR_LABELS[err.code] || err.code}` : sub)}</em></div>`;
+    return `<div><span>Konum</span><strong class="${stale ? "adm-loc-stale" : ""}" title="${esc(title)}">${esc(u.active_city)}</strong><em class="adm-loc-sub${stale ? " is-warn" : ageCls}">${esc(stale && errNewer ? `${sub} · ${GPS_ERR_LABELS[err.code] || err.code}` : sub)}</em>${refreshBtn}</div>`;
   }
 
   // v126 — Uygulama sürümü & telefon (istemci reportClientInfo ile bildirir)
@@ -635,6 +674,109 @@
     return `<div><span>Uygulama</span><strong class="mono adm-ver${verCls}" title="${esc(title)}">${esc(verTxt)}</strong><em class="adm-loc-sub${apkOld ? " is-warn" : ""}" title="${esc(title)}">${esc(parts.join(" · ") || "Cihaz bilinmiyor")}</em></div>`;
   }
 
+  // v141 — Veri sağlığı rozetleri
+  function healthBadgesHtml(u) {
+    if (!u.is_active) return "";
+    const dh = u.data_health || {};
+    const tags = [];
+    if (u.connection_status === "CONNECTED" && hoursSince(lastDataAt(u)) > 24) tags.push(`<span class="adm-tag is-warn">24 saattir veri yok</span>`);
+    if (Number(dh.no_sleep_nights) >= 3) tags.push(`<span class="adm-tag is-warn">3 gecedir uyku yok</span>`);
+    else if (Number(dh.no_sleep_nights) >= 1) tags.push(`<span class="adm-tag">Dün gece uyku yok</span>`);
+    if (Array.isArray(dh.critical_flags_today) && dh.critical_flags_today.length) {
+      tags.push(`<span class="adm-tag is-crit" title="${esc(dh.critical_flags_today.join(" · "))}">${dh.critical_flags_today.length} kritik işaret</span>`);
+    } else if (Number(dh.red_flags_today) > 0) {
+      tags.push(`<span class="adm-tag is-warn">${Number(dh.red_flags_today)} uyarı işareti</span>`);
+    }
+    if (getResets().some((r) => r.user_id === u.user_id && r.status === "pending")) tags.push(`<span class="adm-tag is-warn">Şifre talebi</span>`);
+    return tags.length ? `<div class="adm-health">${tags.join("")}</div>` : "";
+  }
+
+  // v141 — Şifre sıfırlama talepleri
+  function resetRowsHtml() {
+    const list = getResets();
+    if (!list.length) return "";
+    const rows = list
+      .map((r) => {
+        const issued = _state.issuedCodes?.[r.id];
+        const stTxt =
+          r.status === "pending"
+            ? `Talep ${fmtRel(r.requested_at)}`
+            : r.status === "expired"
+              ? "Kodun süresi doldu"
+              : `Kod üretildi ${fmtRel(r.issued_at)}${r.attempts ? ` · ${r.attempts} hatalı deneme` : ""}`;
+        const codeHtml = issued
+          ? `<div class="adm-reset-copy"><span>Kullanıcıya ilet (30 dk geçerli, tek kullanımlık)</span><strong class="adm-reset-code">${esc(issued.code)}</strong></div>`
+          : "";
+        return `<div class="adm-reset-row">
+          <div class="adm-reset-copy"><strong>${esc(r.display_name)}</strong><span class="mono">${esc(r.email || "")} · ${esc(stTxt)}</span></div>
+          ${codeHtml}
+          <div class="adm-reset-actions">
+            ${issued ? `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.copyResetCode('${esc(r.id)}')">Kopyala</button>` : ""}
+            <button type="button" class="btn btn-sm btn-primary" onclick="window.GarminAdmin.issueResetCode('${esc(r.id)}', this)">${r.status === "pending" ? "Kod üret" : "Yeni kod"}</button>
+            <button type="button" class="btn btn-sm" onclick="window.GarminAdmin.cancelReset('${esc(r.id)}', this)">Kapat</button>
+          </div>
+        </div>`;
+      })
+      .join("");
+    return `<div class="adm-resets" aria-label="Şifre sıfırlama talepleri">${rows}</div>`;
+  }
+
+  async function issueResetCode(id, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      const json = await callApi({ action: "adminIssueResetCode", request_id: id });
+      _state.issuedCodes = { ...(_state.issuedCodes || {}), [id]: { code: json.code, expires_at: json.expires_at } };
+      await loadOverview();
+      window.showToast?.("Kod üretildi. Kullanıcıya güvenli bir kanaldan ilet.");
+    } catch (err) {
+      window.showToast?.(`Hata: ${err.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function copyResetCode(id) {
+    const c = _state.issuedCodes?.[id]?.code;
+    if (!c) return;
+    try {
+      await navigator.clipboard.writeText(c);
+      window.showToast?.("Kod kopyalandı.");
+    } catch (_) {
+      window.prompt("Kodu kopyalayın:", c);
+    }
+  }
+
+  async function cancelReset(id, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      await callApi({ action: "adminCancelReset", request_id: id });
+      if (_state.issuedCodes) delete _state.issuedCodes[id];
+      await loadOverview();
+    } catch (err) {
+      window.showToast?.(`Hata: ${err.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function requestLocation(uid, btn) {
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "İstendi…";
+    }
+    try {
+      await callApi({ action: "adminRequestLocation", target_user_id: uid });
+      window.showToast?.("Konum isteği telefona gönderildi; birkaç dakika içinde güncellenir.");
+      setTimeout(() => loadOverview(), 45000);
+    } catch (err) {
+      window.showToast?.(`Hata: ${err.message}`);
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Konumu şimdi yenile";
+      }
+    }
+  }
+
   function userRowsHtml() {
     const list = filteredUsers();
     if (!list.length) return `<div class="adm-empty">${ic("search")}<div><strong>Eşleşen kullanıcı yok</strong><p>Arama veya filtreyi değiştirin.</p></div></div>`;
@@ -662,12 +804,13 @@
             ${exp}
           </div>
           <div class="adm-urow-stats">
-            <div><span>Senkron</span><strong title="Garmin'den son başarılı veri çekme · ${esc(fmtDateShort(u.last_tested_at || u.updated_at))}">${esc(fmtRel(u.last_tested_at || u.updated_at))}</strong></div>
-            <div><span>Giriş</span><strong title="${esc(fmtDateShort(u.last_sign_in_at))}">${esc(fmtRel(u.last_sign_in_at))}</strong></div>
+            <div><span>Saat verisi</span><strong class="${hoursSince(lastDataAt(u)) > 24 ? "adm-loc-stale" : ""}" title="Garmin/Health Connect'ten gelen son günlük veri · ${esc(fmtDateShort(lastDataAt(u)))}">${esc(fmtRel(lastDataAt(u)))}</strong></div>
+            <div><span>Uygulama açtı</span><strong title="Uygulamayı en son kullandığı an · ${esc(fmtDateShort(u.last_app_open_at))} · Son şifreli giriş ${esc(fmtDateShort(u.last_sign_in_at))}">${esc(fmtRel(u.last_app_open_at || u.last_sign_in_at))}</strong></div>
             ${userLocationCellHtml(u)}
             ${userClientCellHtml(u)}
           </div>
           <button type="button" class="btn btn-sm adm-urow-btn" onclick="window.GarminAdmin.openUserModal('${esc(u.user_id)}')">Yönet</button>
+          ${healthBadgesHtml(u)}
           ${u.last_error ? `<div class="adm-urow-err">${ic("alert")}<span>${esc(u.last_error)}</span></div>` : ""}
         </div>`;
       })
@@ -686,6 +829,7 @@
         <label class="adm-search">${ic("search")}<input type="search" placeholder="İsim, e-posta, cihaz veya şehir ara" value="${esc(_state.userQuery)}" oninput="window.GarminAdmin.setUserQuery(this.value)" aria-label="Kullanıcı ara" /></label>
         <div class="adm-chips">${chips}</div>
       </div>
+      ${resetRowsHtml()}
       <div class="adm-urows" id="adm-urows">${userRowsHtml()}</div>`;
     return section("Kayıtlı kullanıcılar", "Saat bağlantısını uzaktan kur, üyelik segmentini ve yetkileri yönet", body);
   }
@@ -1249,6 +1393,10 @@
     shareInvite,
     openUserModal,
     closeUserModal,
+    issueResetCode,
+    copyResetCode,
+    cancelReset,
+    requestLocation,
     saveUserProfile,
     saveUserGarmin,
     saveAppReleaseConfig,

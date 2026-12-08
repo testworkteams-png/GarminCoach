@@ -151,7 +151,46 @@
             <span>Beni hatırla</span>
           </label>
           <button type="submit" id="auth-login-btn" class="auth-submit">Giriş Yap</button>
+          <button type="button" class="auth-forgot-link" data-pwreset="open">Şifremi unuttum</button>
         </form>
+
+        <!-- v141 — Şifremi unuttum: yönetici onaylı tek kullanımlık kod -->
+        <div id="auth-reset-form" class="auth-form hidden">
+          <div class="pw-reset-step" id="pw-reset-step-1">
+            <p class="pw-reset-note">Hesabına kayıtlı e-postayı gir. Talebin yöneticiye iletilir; yönetici sana <strong>6 haneli tek kullanımlık bir kod</strong> gönderir (30 dakika geçerli).</p>
+            <label class="auth-field">
+              <span class="auth-field-label">E-posta</span>
+              <input id="pw-reset-email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="ornek@eposta.com" />
+            </label>
+            <button type="button" class="auth-submit" data-pwreset="request">Sıfırlama talebi gönder</button>
+            <button type="button" class="auth-forgot-link" data-pwreset="have-code">Kodum var</button>
+          </div>
+          <div class="pw-reset-step hidden" id="pw-reset-step-2">
+            <p class="pw-reset-note">Yöneticiden aldığın kodu ve yeni şifreni gir.</p>
+            <label class="auth-field">
+              <span class="auth-field-label">E-posta</span>
+              <input id="pw-reset-email-2" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ornek@eposta.com" />
+            </label>
+            <label class="auth-field">
+              <span class="auth-field-label">6 haneli kod</span>
+              <input id="pw-reset-code" class="pw-reset-code-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" />
+            </label>
+            <label class="auth-field auth-field-pass">
+              <span class="auth-field-label">Yeni şifre (en az 8 karakter)</span>
+              <span class="auth-pass-input-wrap">
+                <input id="pw-reset-new" type="password" autocomplete="new-password" minlength="8" placeholder="••••••••" />
+                <button type="button" class="auth-pass-toggle" onclick="toggleAuthPassword('pw-reset-new', this)" aria-label="Şifreyi göster">Göster</button>
+              </span>
+            </label>
+            <label class="auth-field">
+              <span class="auth-field-label">Yeni şifre (tekrar)</span>
+              <input id="pw-reset-new-2" type="password" autocomplete="new-password" minlength="8" placeholder="••••••••" />
+            </label>
+            <button type="button" class="auth-submit" data-pwreset="redeem">Şifremi güncelle</button>
+          </div>
+          <div id="pw-reset-msg" class="pw-reset-msg" role="status" aria-live="polite"></div>
+          <button type="button" class="auth-forgot-link" data-pwreset="back">← Girişe dön</button>
+        </div>
 
         <form id="auth-register-form" class="auth-form hidden" onsubmit="submitUserRegister(event)">
           <div class="reg-steps" aria-label="Kayıt Adımları">
@@ -1750,6 +1789,20 @@
                       <span>Garmin saat GPS</span>
                     </button>
                   </div>
+                  <div id="bg-loc-block" class="st-bgloc hidden">
+                    <div class="toggle-row">
+                      <div class="st-toggle-copy">
+                        <div class="st-toggle-title">Konumu arka planda güncelle</div>
+                        <div class="st-toggle-sub">Uygulama kapalıyken saatte bir telefonun son bilinen konumu gönderilir; hava durumu ve yönetici panelindeki konum güncel kalır</div>
+                      </div>
+                      <label class="toggle-switch" aria-label="Arka plan konumu">
+                        <input type="checkbox" id="toggle-bg-location" />
+                        <span class="toggle-slider"></span>
+                      </label>
+                    </div>
+                    <div id="bg-loc-state" class="st-bgloc-state"></div>
+                    <div id="bg-loc-actions" class="st-action-row st-bgloc-actions"></div>
+                  </div>
                   <div class="field st-city-field">
                     <label for="inp-city">Manuel şehir</label>
                     <input id="inp-city" placeholder="Boş bırakılırsa GPS kullanılır" />
@@ -3062,6 +3115,8 @@
   <script defer src="admin-panel.js"></script>
   <script defer src="entitlements.js"></script>
   <script defer src="zodiac-card.js"></script>
+  <script defer src="bg-location.js"></script>
+  <script defer src="password-reset.js"></script>
   <script defer src="app-updater.js"></script>
   <script defer src="ai-insights.js"></script>
   <script defer src="body-scale.js"></script>

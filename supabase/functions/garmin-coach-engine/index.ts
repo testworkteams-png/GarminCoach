@@ -172,6 +172,44 @@ function buildAthletePromptContext(settings: any, cycleCtx?: any): string {
   return parts.join(" | ");
 }
 
+// v141 — Şifre sıfırlama yardımcıları (yönetici onaylı tek kullanımlık kod)
+const PW_RESET_CODE_TTL_MS = 30 * 60 * 1000;
+const PW_RESET_MAX_ATTEMPTS = 5;
+
+async function sha256Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function generateResetCode(): string {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return String(arr[0] % 1000000).padStart(6, "0");
+}
+
+async function findAuthUserByEmail(supabase: any, email: string): Promise<any | null> {
+  const target = String(email || "").trim().toLowerCase();
+  if (!target) return null;
+  for (let page = 1; page <= 5; page++) {
+    const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 200 });
+    if (error) return null;
+    const users = data?.users || [];
+    const hit = users.find((u: any) => String(u.email || "").toLowerCase() === target);
+    if (hit) return hit;
+    if (users.length < 200) break;
+  }
+  return null;
+}
+
+async function listAdminUserIds(supabase: any): Promise<string[]> {
+  const ids = new Set<string>([OWNER_UUID]);
+  try {
+    const { data } = await supabase.from("athlete_settings").select("user_id").eq("role", "admin");
+    for (const r of data || []) if (r?.user_id) ids.add(String(r.user_id));
+  } catch (_) {}
+  return [...ids];
+}
+
 async function isAdminUser(supabase: any, authUser: any): Promise<boolean> {
   if (!authUser) return false;
   if (authUser.id === OWNER_UUID || String(authUser.email || "").toLowerCase() === OWNER_EMAIL) return true;
@@ -729,7 +767,7 @@ async function aktifKonumuBelirle(
   supabase: any,
   userId: string,
   settings: any,
-  opts?: { liveLat?: number; liveLon?: number; liveCity?: string; liveAccuracy?: number; clearLiveGps?: boolean }
+  opts?: { liveLat?: number; liveLon?: number; liveCity?: string; liveAccuracy?: number; clearLiveGps?: boolean; liveSource?: "app" | "background" }
 ) {
   const manualCity = (settings?.manual_city_override || "").trim();
   const defLat = settings?.default_lat ?? DEFAULT_LAT;
@@ -788,6 +826,8 @@ async function aktifKonumuBelirle(
       city: resolvedCity,
       accuracy: opts?.liveAccuracy ?? savedLive?.accuracy ?? null,
       updated_at: hasNewLive ? new Date().toISOString() : (savedLive?.updated_at || new Date().toISOString()),
+      // v141 — konumun kaynağı: uygulama açıkken (app) veya APK arka plan görevi (background)
+      source: hasNewLive ? (opts?.liveSource || "app") : (savedLive?.source || "app"),
     };
     const nextCache: Record<string, any> = { ...(settings?.weather_cache || {}), live_gps: liveEntry };
     if (hasNewLive) delete nextCache.live_gps_error; // yeni konum geldi: önceki cihaz GPS hatasını temizle
@@ -1505,7 +1545,7 @@ async function sendUserNotification(
   supabase: any,
   userId: string,
   notif: {
-    type: "MORNING_REPORT" | "WORKOUT_REPORT" | "WEEKLY_CEO" | "MONTHLY_CEO" | "HEALTH_ALERT" | "APP_UPDATE";
+    type: "MORNING_REPORT" | "WORKOUT_REPORT" | "WEEKLY_CEO" | "MONTHLY_CEO" | "HEALTH_ALERT" | "APP_UPDATE" | "ADMIN_ALERT";
     title: string;
     body: string;
     payload?: Record<string, any>;
@@ -1554,6 +1594,7 @@ async function sendUserNotification(
         MONTHLY_CEO: "Aylık CEO Raporu",
         HEALTH_ALERT: "Sağlık & Toparlanma Uyarısı",
         APP_UPDATE: "Uygulama Güncellemesi",
+        ADMIN_ALERT: "Yönetim",
       };
       const fullBody = String(notif.body || "").trim();
       const firstLine = fullBody.split("\n")[0]?.trim() || "";
@@ -4243,6 +4284,125 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    // v141 — Şifremi unuttum: kullanıcı talep eder → yöneticilere bildirim gider.
+    // Hesap varlığı sızdırılmasın diye yanıt her durumda aynıdır.
+    if (action === "requestPasswordReset") {
+      const genericOk = {
+        ok: true,
+        message: "Talebin alındı. Hesabın varsa yönetici sana 6 haneli bir sıfırlama kodu iletecek.",
+      };
+      let email = String(body.identifier || body.email || "").trim().toLowerCase().slice(0, 200);
+      if (email === "ali") email = OWNER_EMAIL;
+      if (!email.includes("@")) {
+        return reply({ ok: false, error: "Hesabına kayıtlı e-posta adresini gir." }, 400);
+      }
+      const target = await findAuthUserByEmail(supabase, email);
+      if (!target) return reply(genericOk);
+      const { data: tSet } = await supabase
+        .from("athlete_settings")
+        .select("display_name,is_active")
+        .eq("user_id", target.id)
+        .maybeSingle();
+      if (tSet?.is_active === false) return reply(genericOk);
+      const sinceIso = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+      const { data: recent } = await supabase
+        .from("password_reset_requests")
+        .select("id,status,requested_at")
+        .eq("user_id", target.id)
+        .gte("requested_at", sinceIso)
+        .order("requested_at", { ascending: false });
+      const open = (recent || []).find((r: any) => r.status === "pending" || r.status === "code_issued");
+      if (open || (recent || []).length >= 3) return reply(genericOk);
+      const { data: reqRow, error: reqErr } = await supabase
+        .from("password_reset_requests")
+        .insert({ user_id: target.id, status: "pending" })
+        .select("id")
+        .single();
+      if (reqErr || !reqRow) {
+        console.error("requestPasswordReset insert err:", reqErr);
+        return reply(genericOk);
+      }
+      const who = String(tSet?.display_name || target.email || "Bir kullanıcı");
+      const adminIds = await listAdminUserIds(supabase);
+      await Promise.allSettled(
+        adminIds.map((aid) =>
+          sendUserNotification(supabase, aid, {
+            type: "ADMIN_ALERT",
+            title: "Şifre sıfırlama talebi",
+            body: `${who} (${target.email}) şifresini unuttuğunu bildirdi.\nYönetim → Kullanıcılar'dan tek kullanımlık kod üretip kullanıcıya iletebilirsin.`,
+            payload: { tab: "admin", kind: "password_reset", request_id: reqRow.id },
+            channel: "reminders",
+            color: "#D4943A",
+            extra_data: { tab: "admin" },
+          })
+        )
+      );
+      return reply(genericOk);
+    }
+
+    // v141 — Kullanıcı yöneticiden aldığı kodla yeni şifresini belirler.
+    if (action === "redeemPasswordReset") {
+      let email = String(body.identifier || body.email || "").trim().toLowerCase().slice(0, 200);
+      if (email === "ali") email = OWNER_EMAIL;
+      const code = String(body.code || "").replace(/\D/g, "");
+      const newPassword = String(body.new_password || "");
+      const badCode = { ok: false, error: "Kod geçersiz veya süresi dolmuş. Gerekirse yeni talep oluştur." };
+      if (!email.includes("@") || code.length !== 6) return reply(badCode, 400);
+      if (newPassword.length < 8 || newPassword.length > 72) {
+        return reply({ ok: false, error: "Yeni şifre 8–72 karakter olmalı." }, 400);
+      }
+      const target = await findAuthUserByEmail(supabase, email);
+      if (!target) return reply(badCode, 400);
+      const { data: rows } = await supabase
+        .from("password_reset_requests")
+        .select("*")
+        .eq("user_id", target.id)
+        .eq("status", "code_issued")
+        .order("issued_at", { ascending: false })
+        .limit(1);
+      const rr = rows?.[0];
+      if (!rr || !rr.code_hash) return reply(badCode, 400);
+      if (!rr.code_expires_at || new Date(rr.code_expires_at).getTime() < Date.now()) {
+        await supabase.from("password_reset_requests").update({ status: "expired" }).eq("id", rr.id);
+        return reply(badCode, 400);
+      }
+      if (Number(rr.attempts || 0) >= PW_RESET_MAX_ATTEMPTS) {
+        await supabase.from("password_reset_requests").update({ status: "locked" }).eq("id", rr.id);
+        return reply({ ok: false, error: "Çok fazla hatalı deneme. Yeni bir talep oluştur." }, 429);
+      }
+      const hash = await sha256Hex(`${rr.id}:${code}`);
+      if (!constantTimeEq(hash, String(rr.code_hash))) {
+        const attempts = Number(rr.attempts || 0) + 1;
+        await supabase
+          .from("password_reset_requests")
+          .update({ attempts, ...(attempts >= PW_RESET_MAX_ATTEMPTS ? { status: "locked" } : {}) })
+          .eq("id", rr.id);
+        const left = PW_RESET_MAX_ATTEMPTS - attempts;
+        return reply({ ok: false, error: left > 0 ? `Kod hatalı. ${left} deneme hakkın kaldı.` : "Çok fazla hatalı deneme. Yeni bir talep oluştur." }, 400);
+      }
+      // Tek kullanımlık: önce kodu tüket, sonra şifreyi değiştir.
+      const { data: consumed } = await supabase
+        .from("password_reset_requests")
+        .update({ status: "used", used_at: new Date().toISOString() })
+        .eq("id", rr.id)
+        .eq("status", "code_issued")
+        .select("id");
+      if (!consumed || consumed.length === 0) return reply(badCode, 400);
+      const { error: pwErr } = await supabase.auth.admin.updateUserById(target.id, { password: newPassword });
+      if (pwErr) {
+        console.error("redeemPasswordReset updateUserById err:", pwErr);
+        return reply({ ok: false, error: "Şifre güncellenemedi. Daha güçlü bir şifre deneyip yeni talep oluştur." }, 400);
+      }
+      // Cihazlardaki arka plan/bildirim anahtarlarını geçersiz kıl (yeniden girişte yenilenir).
+      const { data: verRow } = await supabase.from("athlete_settings").select("notif_token_version").eq("user_id", target.id).maybeSingle();
+      await supabase
+        .from("athlete_settings")
+        .update({ notif_token_version: Number(verRow?.notif_token_version ?? 1) + 1 })
+        .eq("user_id", target.id);
+      await supabase.from("sync_logs").insert({ user_id: target.id, job_type: "PASSWORD_RESET", status: "OK", details: { request_id: rr.id } });
+      return reply({ ok: true, message: "Şifren güncellendi. Yeni şifrenle giriş yapabilirsin." });
+    }
+
     // Determine target users: authenticated user OR cron batch
     const cronBatchActions = new Set([
       "gunlukGarminAnalizi",
@@ -4255,11 +4415,11 @@ Deno.serve(async (req: Request) => {
 
     let hcTokenUser: { id: string } | null = null;
     if (!authUser) {
-      if (action === "ingestHealthConnect") {
+      if (action === "ingestHealthConnect" || action === "reportBackgroundLocation") {
         const hcTok = String(req.headers.get("x-hc-sync-token") || "").trim();
         const hcUid = hcTok ? await verifyHcSyncToken(supabase, hcTok) : null;
         if (!hcUid) {
-          return reply({ ok: false, error: "Geçersiz veya süresi dolmuş Health Connect senkron anahtarı." }, 401);
+          return reply({ ok: false, error: "Geçersiz veya süresi dolmuş cihaz arka plan anahtarı." }, 401);
         }
         hcTokenUser = { id: hcUid };
       } else {
@@ -4410,7 +4570,7 @@ Deno.serve(async (req: Request) => {
 
     // Authenticated single-user scope below
     const effectiveUser = authUser || hcTokenUser!;
-    if (!authUser && action !== "ingestHealthConnect") {
+    if (!authUser && action !== "ingestHealthConnect" && action !== "reportBackgroundLocation") {
       return reply({ ok: false, error: "Bu işlem için oturum açmanız gerekiyor." }, 401);
     }
     const userId = effectiveUser.id;
@@ -4421,6 +4581,48 @@ Deno.serve(async (req: Request) => {
     const { geminiKey, allowSystemGemini } = resolveGarminCredentials(integration);
 
     const effectiveTier = resolveEffectiveTier(settings, userId);
+
+    // v141 — "Uygulamayı en son açtı" (yönetim paneli): oturumlu her istekte en fazla 10 dakikada bir yazılır.
+    if (authUser) {
+      const lastOpenMs = settings?.last_app_open_at ? new Date(settings.last_app_open_at).getTime() : 0;
+      if (!Number.isFinite(lastOpenMs) || Date.now() - lastOpenMs > 10 * 60 * 1000) {
+        await supabase.from("athlete_settings").update({ last_app_open_at: new Date().toISOString() }).eq("user_id", userId);
+      }
+    }
+
+    // v141 — APK arka plan görevi (saatlik WorkManager veya yöneticinin "Konumu şimdi yenile" sessiz push'u)
+    // telefonun son bilinen konumunu gönderir. Kimlik x-hc-sync-token ile doğrulanır; kullanıcı izni şarttır.
+    if (action === "reportBackgroundLocation") {
+      if (settings?.bg_location_enabled !== true) {
+        return reply({ ok: false, disabled: true, error: "Arka plan konum paylaşımı kapalı." });
+      }
+      const lat = Number(body.lat);
+      const lon = Number(body.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180 || (lat === 0 && lon === 0)) {
+        return reply({ ok: false, error: "Geçersiz konum." }, 400);
+      }
+      const accRaw = Number(body.accuracy);
+      const accuracy = Number.isFinite(accRaw) && accRaw >= 0 ? Math.min(100000, Math.round(accRaw)) : null;
+      const fixAtMs = Number(body.fix_time_ms);
+      // Çok eski "son bilinen konum" (6 saatten eski) yeni bilgi sayılmaz.
+      if (Number.isFinite(fixAtMs) && fixAtMs > 0 && Date.now() - fixAtMs > 6 * 3600 * 1000) {
+        return reply({ ok: true, skipped: "stale_fix" });
+      }
+      const prev = settings?.weather_cache?.live_gps;
+      const prevAgeMs = prev?.updated_at ? Date.now() - new Date(prev.updated_at).getTime() : Infinity;
+      const force = body.reason === "admin_request";
+      if (!force && prev && prevAgeMs < 10 * 60 * 1000) {
+        return reply({ ok: true, skipped: "recent" });
+      }
+      // Manuel şehir seçimi varsa onu bozmadan yalnızca canlı konum kaydı güncellenir (aktifKonumuBelirle önceliği korur).
+      const loc = await aktifKonumuBelirle(supabase, userId, settings, {
+        liveLat: lat,
+        liveLon: lon,
+        liveAccuracy: accuracy ?? undefined,
+        liveSource: "background",
+      });
+      return reply({ ok: true, loc: { active_city: loc?.active_city || null, location_source: loc?.location_source || null } });
+    }
 
     if (action === "getIntegrationStatus") {
       return reply({
@@ -4492,6 +4694,53 @@ Deno.serve(async (req: Request) => {
           fetchLatestGithubReleaseCached(false),
         ]);
 
+        // v141 — Veri sağlığı (son 4 gün) ve açık şifre sıfırlama talepleri
+        const sinceDate = new Date(Date.now() - 4 * 86400 * 1000).toISOString().slice(0, 10);
+        const [{ data: recentBio }, { data: resetRows }] = await Promise.all([
+          supabase
+            .from("daily_biometrics")
+            .select("user_id,log_date,sleep_seconds,red_flags,updated_at")
+            .gte("log_date", sinceDate)
+            .order("log_date", { ascending: false })
+            .limit(2000),
+          supabase
+            .from("password_reset_requests")
+            .select("id,user_id,status,requested_at,issued_at,code_expires_at,attempts")
+            .in("status", ["pending", "code_issued"])
+            .order("requested_at", { ascending: false })
+            .limit(50),
+        ]);
+        const bioMap = new Map<string, any[]>();
+        for (const r of recentBio || []) {
+          const arr = bioMap.get(r.user_id) || [];
+          arr.push(r);
+          bioMap.set(r.user_id, arr);
+        }
+        const dataHealthFor = (uid: string) => {
+          const rows = (bioMap.get(uid) || []).sort((a: any, b: any) => String(b.log_date).localeCompare(String(a.log_date)));
+          let lastDataAt: string | null = null;
+          for (const r of rows) if (r.updated_at && (!lastDataAt || r.updated_at > lastDataAt)) lastDataAt = r.updated_at;
+          // Ardışık son gecelerde (en yeniden geriye, en çok 3) uyku verisi yok mu?
+          const noSleepNights = rows.length === 0 ? null : (() => {
+            let n = 0;
+            for (const r of rows.slice(0, 3)) {
+              if (!(Number(r.sleep_seconds) > 0)) n++;
+              else break;
+            }
+            return n;
+          })();
+          const today = rows.find((r: any) => String(r.log_date) === ist.dateStr) || null;
+          const flags = Array.isArray(today?.red_flags) ? today.red_flags : [];
+          const crit = flags.filter((f: any) => String(f?.severity || "").toUpperCase() === "CRITICAL");
+          return {
+            last_data_at: lastDataAt,
+            days_with_data: rows.length,
+            no_sleep_nights: noSleepNights,
+            red_flags_today: flags.length,
+            critical_flags_today: crit.map((f: any) => String(f?.message || f?.metric || "").slice(0, 120)).filter(Boolean).slice(0, 3),
+          };
+        };
+
         if (settingsErr) {
           console.error("adminListOverview athlete_settings err:", settingsErr);
           return reply({ ok: false, error: `Kullanıcı listesi alınamadı: ${settingsErr.message}` }, 500);
@@ -4510,6 +4759,7 @@ Deno.serve(async (req: Request) => {
 
         const users = (allSettings || []).map((s: any) => {
           const au = authMap.get(s.user_id);
+          const dh = dataHealthFor(s.user_id);
           const integ = intMap.get(s.user_id);
           const hasPersonalGarmin = Boolean(integ?.garmin_api_key);
           const hasOwnerKey = Boolean(integ?.use_owner_default && Deno.env.get("GARMIN_API_KEY"));
@@ -4535,7 +4785,11 @@ Deno.serve(async (req: Request) => {
             active_city: s.active_city || s.default_city || null,
             location_source: s.location_source || "DEFAULT",
             location_updated_at: s.weather_cache?.live_gps?.updated_at || null,
+            location_live_source: s.weather_cache?.live_gps?.source || null,
             location_error: s.weather_cache?.live_gps_error || null,
+            bg_location_enabled: s.bg_location_enabled === true,
+            last_app_open_at: s.last_app_open_at || null,
+            data_health: dh,
             client_info: s.client_info || null,
             provider: integ?.provider || "garmin",
             allow_system_gemini: integ?.allow_system_gemini !== false,
@@ -4566,6 +4820,22 @@ Deno.serve(async (req: Request) => {
           },
           users,
           invites: invites || [],
+          password_resets: (resetRows || []).map((r: any) => {
+            const au = authMap.get(r.user_id);
+            const st = (allSettings || []).find((x: any) => x.user_id === r.user_id);
+            const expired = r.status === "code_issued" && r.code_expires_at && new Date(r.code_expires_at).getTime() < Date.now();
+            return {
+              id: r.id,
+              user_id: r.user_id,
+              email: au?.email || null,
+              display_name: st?.display_name || au?.email || "Kullanıcı",
+              status: expired ? "expired" : r.status,
+              requested_at: r.requested_at,
+              issued_at: r.issued_at,
+              code_expires_at: r.code_expires_at,
+              attempts: r.attempts || 0,
+            };
+          }),
           app_release: {
             config: appRelCfg || {
               id: "android_release",
@@ -4577,6 +4847,91 @@ Deno.serve(async (req: Request) => {
             latest: latestRel || null,
           },
         });
+      }
+
+      // v141 — Yönetici "Konumu şimdi yenile": kullanıcının telefonuna sessiz FCM (LOCATION_REQUEST) gönderir;
+      // APK arka planda son bilinen konumu reportBackgroundLocation ile bildirir. Kullanıcı izni şarttır.
+      if (action === "adminRequestLocation") {
+        const targetId = String(body.target_user_id || "").trim();
+        if (!HC_UUID_RE.test(targetId)) return reply({ ok: false, error: "Geçersiz kullanıcı." }, 400);
+        const { data: tSet } = await supabase
+          .from("athlete_settings")
+          .select("bg_location_enabled,client_info")
+          .eq("user_id", targetId)
+          .maybeSingle();
+        if (!tSet) return reply({ ok: false, error: "Kullanıcı bulunamadı." }, 404);
+        if (tSet.bg_location_enabled !== true) {
+          return reply({ ok: false, error: "Kullanıcı arka plan konum paylaşımını açmamış (Ayarlar → Konum)." }, 400);
+        }
+        const { data: tokens } = await supabase
+          .from("user_push_tokens")
+          .select("id,fcm_token")
+          .eq("user_id", targetId)
+          .eq("enabled", true);
+        const fcmSa = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
+        if (!fcmSa || !tokens?.length) return reply({ ok: false, error: "Kullanıcının kayıtlı APK push anahtarı yok." }, 400);
+        const fcmAuth = await getFcmAccessToken(fcmSa);
+        if (!fcmAuth) return reply({ ok: false, error: "FCM yetkilendirmesi alınamadı." }, 500);
+        const results = await Promise.allSettled(
+          tokens.map(async (tk: any) => {
+            const r = await fetch(`https://fcm.googleapis.com/v1/projects/${fcmAuth.projectId}/messages:send`, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${fcmAuth.token}`, "Content-Type": "application/json" },
+              body: JSON.stringify({
+                message: {
+                  token: tk.fcm_token,
+                  data: { type: "LOCATION_REQUEST", reason: "admin_request" },
+                  android: { priority: "high", ttl: "600s" },
+                },
+              }),
+              signal: AbortSignal.timeout(8000),
+            });
+            if (r.ok) return true;
+            const errTxt = await r.text();
+            if (errTxt.includes("UNREGISTERED") || errTxt.includes("INVALID_ARGUMENT")) {
+              await supabase.from("user_push_tokens").update({ enabled: false }).eq("id", tk.id);
+            }
+            return false;
+          })
+        );
+        const sent = results.filter((x) => x.status === "fulfilled" && x.value === true).length;
+        return reply({ ok: sent > 0, sent, error: sent > 0 ? undefined : "Push iletilemedi." }, sent > 0 ? 200 : 502);
+      }
+
+      // v141 — Şifre sıfırlama: tek kullanımlık 6 haneli kod üret (30 dk). Kod yalnızca bu yanıtta görünür, hash saklanır.
+      if (action === "adminIssueResetCode") {
+        const reqId = String(body.request_id || "").trim();
+        if (!HC_UUID_RE.test(reqId)) return reply({ ok: false, error: "Geçersiz talep." }, 400);
+        const { data: rr } = await supabase.from("password_reset_requests").select("*").eq("id", reqId).maybeSingle();
+        if (!rr || !["pending", "code_issued"].includes(rr.status)) {
+          return reply({ ok: false, error: "Talep bulunamadı veya kapanmış." }, 404);
+        }
+        const code = generateResetCode();
+        const expiresAt = new Date(Date.now() + PW_RESET_CODE_TTL_MS).toISOString();
+        const { error: upErr } = await supabase
+          .from("password_reset_requests")
+          .update({
+            status: "code_issued",
+            code_hash: await sha256Hex(`${rr.id}:${code}`),
+            code_expires_at: expiresAt,
+            attempts: 0,
+            issued_at: new Date().toISOString(),
+            issued_by: authUser.id,
+          })
+          .eq("id", rr.id);
+        if (upErr) return reply({ ok: false, error: upErr.message }, 500);
+        return reply({ ok: true, code, expires_at: expiresAt });
+      }
+
+      if (action === "adminCancelReset") {
+        const reqId = String(body.request_id || "").trim();
+        if (!HC_UUID_RE.test(reqId)) return reply({ ok: false, error: "Geçersiz talep." }, 400);
+        await supabase
+          .from("password_reset_requests")
+          .update({ status: "cancelled", code_hash: null })
+          .eq("id", reqId)
+          .in("status", ["pending", "code_issued"]);
+        return reply({ ok: true });
       }
 
       if (action === "adminCreateInvite") {
@@ -5147,6 +5502,20 @@ Deno.serve(async (req: Request) => {
       const { error: ciErr } = await supabase.from("athlete_settings").update({ client_info: clientInfo }).eq("user_id", userId);
       if (ciErr) return reply({ ok: false, error: ciErr.message }, 500);
       return reply({ ok: true, client_info: clientInfo });
+    }
+
+    // v141 — Arka plan konum paylaşımı tercihi (Ayarlar → Konum). Kapatılınca kayıtlı arka plan konumu da silinir.
+    if (action === "setBgLocation") {
+      const enabled = body.enabled === true;
+      const patch: Record<string, any> = { bg_location_enabled: enabled };
+      if (!enabled && settings?.weather_cache?.live_gps?.source === "background") {
+        const nextCache = { ...(settings.weather_cache || {}) };
+        nextCache.live_gps = { ...nextCache.live_gps, source: "background_off" };
+        patch.weather_cache = nextCache;
+      }
+      const { error: blErr } = await supabase.from("athlete_settings").update(patch).eq("user_id", userId);
+      if (blErr) return reply({ ok: false, error: blErr.message }, 500);
+      return reply({ ok: true, bg_location_enabled: enabled });
     }
 
     // v132 — Yeni APK sürümü bildirimi tercihi (Ayarlar → Uygulama sürümü kartı).

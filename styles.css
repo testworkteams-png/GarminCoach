@@ -18178,3 +18178,93 @@ html[data-theme="weather_sunny"] .va-close-btn {
   margin: 0;
   min-width: 0;
 }
+
+/* v141 — Arka plan konum (APK) */
+.st-bgloc {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.st-bgloc-state {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11.5px;
+  color: var(--muted, #9a978c);
+  padding-left: 2px;
+}
+.st-bgloc-state:empty,
+.st-bgloc-actions:empty {
+  display: none;
+}
+.st-bgloc-state.is-ok { color: #8fb87a; }
+.st-bgloc-state.is-warn { color: #d4943a; }
+
+/* v141 — Şifremi unuttum */
+.auth-forgot-link {
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  color: #d4943a;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  align-self: flex-end;
+}
+.auth-forgot-link:hover,
+.auth-forgot-link:focus-visible { color: #e8ad57; }
+.pw-reset-step { display: flex; flex-direction: column; gap: 12px; }
+.pw-reset-note {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted, #9a978c);
+  margin: 0;
+}
+.pw-reset-msg { font-size: 13px; min-height: 18px; }
+.pw-reset-msg.is-err { color: #e0735a; }
+.pw-reset-msg.is-ok { color: #8fb87a; }
+.pw-reset-code-input {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  letter-spacing: 0.4em;
+  font-size: 20px;
+  text-align: center;
+}
+
+/* v141 — Yönetim: şifre talepleri, veri sağlığı rozetleri, konum yenile */
+.adm-resets { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.adm-reset-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(212, 148, 58, 0.35);
+  background: rgba(212, 148, 58, 0.06);
+}
+.adm-reset-row .adm-reset-copy { flex: 1 1 220px; display: flex; flex-direction: column; gap: 2px; }
+.adm-reset-row .adm-reset-copy span { font-size: 12px; color: var(--muted, #9a978c); }
+.adm-reset-actions { display: flex; gap: 8px; }
+.adm-reset-code {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 22px;
+  letter-spacing: 0.3em;
+  color: #d4943a;
+  user-select: all;
+}
+.adm-health { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1 / -1; }
+.adm-loc-sub.is-ok { color: #8fb87a; }
+.adm-loc-sub.is-mid { color: #d4943a; }
+.adm-loc-btn {
+  margin-top: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.adm-loc-btn:hover,
+.adm-loc-btn:focus-visible { border-color: #d4943a; color: #d4943a; }
+.adm-loc-btn:disabled { opacity: 0.5; cursor: default; }

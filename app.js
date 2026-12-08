@@ -659,6 +659,7 @@ function renderTopbar() {
   const sideNameEl = document.getElementById("side-athlete-name");
   if (sideNameEl) sideNameEl.textContent = firstName ? `Merhaba, ${firstName}` : "Sporcu Profili";
   window.__VA_SETTINGS = s || null;
+  window.VitalArcBgLocation?.onSettings?.(s || null);
   window.VitalArcPlan?.setZodiac?.(window.GarminProfile?.getZodiacBadge?.(s) || null);
   const ribbonBadgeEl = document.getElementById("ribbon-plan-badge");
   if (ribbonBadgeEl) ribbonBadgeEl.classList.toggle("is-birthday", Boolean(window.GarminProfile?.isBirthdayToday?.(s)));
@@ -8342,6 +8343,7 @@ function clearAuthSession() {
   clearLocalAuthStorage();
   try { localStorage.removeItem(REMEMBER_PREF_KEY); } catch (_) {}
   try { window.GarminNativeNotif?.clearActionToken?.(); } catch (_) {}
+  try { window.VitalArcBgLocation?.clearOnLogout?.(); } catch (_) {}
 }
 
 function setAuthError(msg) {
@@ -8848,6 +8850,7 @@ window.switchAuthMode = function (mode) {
   if (tabLogin) tabLogin.classList.toggle("active", !isReg);
   if (tabReg) tabReg.classList.toggle("active", isReg);
   if (formLogin) formLogin.classList.toggle("hidden", isReg);
+  document.getElementById("auth-reset-form")?.classList.add("hidden");
   if (formReg) {
     formReg.classList.toggle("hidden", !isReg);
     formReg.setAttribute("novalidate", "novalidate");
