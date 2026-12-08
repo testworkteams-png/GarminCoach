@@ -2185,7 +2185,7 @@ function computeKmSplitsFromDetails(detailsApi: any): any[] {
     return null;
   };
   const distI = idx("sumDistance");
-  const durI = idx("sumElapsedDuration", "sumDuration");
+  const durI = idx("sumDuration", "sumElapsedDuration");
   const tsI = idx("directTimestamp");
   const movI = idx("sumMovingDuration");
   const hrI = idx("directHeartRate");
