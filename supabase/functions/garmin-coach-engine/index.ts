@@ -6545,6 +6545,144 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       return reply({ ok: true, token });
     }
 
+    if (action === "parseEcgDocument") {
+      const b64 = String(body.file_base64 || "").replace(/^data:[^;]+;base64,/, "").trim();
+      const mimeType = String(body.mime_type || "").toLowerCase().trim();
+      const allowedMimes = new Set(["application/pdf", "image/png", "image/jpeg", "image/jpg", "image/webp"]);
+      const normMime = mimeType === "image/jpg" ? "image/jpeg" : mimeType;
+      if (!b64 || b64.length > 11_500_000 || !allowedMimes.has(mimeType)) {
+        return reply({ ok: false, error: "Geçerli bir EKG PDF veya görsel dosyası yükleyin (en fazla 8 MB)." }, 400);
+      }
+
+      const activeKey = geminiKey || (allowSystemGemini ? Deno.env.get("GEMINI_API_KEY") : null);
+      if (!activeKey) {
+        return reply({ ok: false, error: "EKG analizi için Gemini AI anahtarı yapılandırılmamış." }, 400);
+      }
+
+      const quotaOk = await checkAiQuota(supabase, userId, "parse_ecg_document", 20);
+      if (!quotaOk) {
+        return reply({ ok: false, error: "Günlük EKG AI okuma limitine ulaştınız. Manuel kayıt ekleyebilirsiniz." }, 429);
+      }
+
+      const ecgPrompt = `Sen Samsung Health Monitor, Apple Watch veya klinik 1-kanallı EKG PDF/ekran görüntüsünden yapılandırılmış veri çıkaran bir ayrıştırıcısın.
+Belgeden yalnızca gerçekten yazan şu alanları çıkar:
+- recorded_at: Ölçüm tarihi ve saati varsa ISO 8601 formatında (+03:00 Türkiye saatiyle, örn "2026-12-08T14:22:00+03:00"), yoksa null.
+- classification: "sinus_rhythm" (Sinüs Ritmi / Normal), "afib" (Atriyal Fibrilasyon / AFib), "high_hr" (Yüksek Nabız / Taşikardi), "low_hr" (Düşük Nabız / Bradikardi), "inconclusive" (Sonuçsuz / Belirsiz) veya "poor_recording" (Zayıf Kayıt).
+- avg_hr: Ortalama kalp hızı (bpm tam sayı), yoksa null.
+- symptoms: Belgede seçili veya yazılı semptomlar varsa kısa Türkçe özet, yoksa null.
+- pr_ms: PR aralığı (ms tam sayı), yoksa null.
+- qrs_ms: QRS süresi (ms tam sayı), yoksa null.
+- qtc_ms: QTc aralığı (ms tam sayı), yoksa null.
+- ai_summary: EKG sonucunu tıbbi teşhis koymadan 1-2 cümlelik sade Türkçe ile özetle.
+
+Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi döndür.`;
+
+      const models = ["models/gemini-3.6-flash", "models/gemini-3.5-flash-lite", "models/gemini-3.8-flash"];
+      let parsedRaw: any = null;
+      let lastModelErr = "";
+      for (const mName of models) {
+        try {
+          const gRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/${mName}:generateContent`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-goog-api-key": activeKey },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    role: "user",
+                    parts: [
+                      { text: ecgPrompt },
+                      { inline_data: { mime_type: normMime, data: b64 } },
+                    ],
+                  },
+                ],
+                generationConfig: {
+                  temperature: 0.1,
+                  maxOutputTokens: 700,
+                  responseMimeType: "application/json",
+                },
+              }),
+            }
+          );
+          if (!gRes.ok) {
+            lastModelErr = `HTTP ${gRes.status}`;
+            continue;
+          }
+          const gJson = await gRes.json();
+          const txt = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          const cleaned = txt.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+          if (cleaned) {
+            parsedRaw = JSON.parse(cleaned);
+            break;
+          }
+        } catch (e: any) {
+          lastModelErr = String(e?.message || e);
+        }
+      }
+
+      if (!parsedRaw || typeof parsedRaw !== "object") {
+        return reply({ ok: false, error: `EKG belgesi okunamadı (${lastModelErr || "yanıt boş"}).` }, 502);
+      }
+
+      const validCls = new Set(["sinus_rhythm", "afib", "high_hr", "low_hr", "inconclusive", "poor_recording"]);
+      const rawCls = String(parsedRaw.classification || "inconclusive").toLowerCase().trim();
+      const classification = validCls.has(rawCls) ? rawCls : "inconclusive";
+
+      let recordedAtIso = new Date().toISOString();
+      if (typeof parsedRaw.recorded_at === "string" && parsedRaw.recorded_at.trim()) {
+        let ts = parsedRaw.recorded_at.trim().replace(" ", "T");
+        if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(ts)) {
+          ts = ts.length === 16 ? `${ts}:00+03:00` : `${ts}+03:00`;
+        }
+        const dt = new Date(ts);
+        if (!Number.isNaN(dt.getTime())) recordedAtIso = dt.toISOString();
+      }
+
+      const clampInt = (v: any, min: number, max: number): number | null => {
+        if (v == null || v === "") return null;
+        const n = Math.round(Number(v));
+        return Number.isFinite(n) && n >= min && n <= max ? n : null;
+      };
+
+      const parsed = {
+        recorded_at: recordedAtIso,
+        classification,
+        avg_hr: clampInt(parsedRaw.avg_hr, 25, 240),
+        symptoms: parsedRaw.symptoms ? String(parsedRaw.symptoms).trim().slice(0, 240) : null,
+        pr_ms: clampInt(parsedRaw.pr_ms, 60, 450),
+        qrs_ms: clampInt(parsedRaw.qrs_ms, 40, 300),
+        qtc_ms: clampInt(parsedRaw.qtc_ms, 250, 700),
+        ai_summary: parsedRaw.ai_summary ? String(parsedRaw.ai_summary).trim().slice(0, 600) : null,
+      };
+
+      let savedRecord: any = null;
+      if (body.auto_save !== false) {
+        const { data: insRec, error: insErr } = await supabase
+          .from("ecg_records")
+          .insert({
+            user_id: userId,
+            recorded_at: parsed.recorded_at,
+            classification: parsed.classification,
+            avg_hr: parsed.avg_hr,
+            symptoms: parsed.symptoms,
+            pr_ms: parsed.pr_ms,
+            qrs_ms: parsed.qrs_ms,
+            qtc_ms: parsed.qtc_ms,
+            source: "pdf_ai",
+            ai_summary: parsed.ai_summary,
+          })
+          .select("*")
+          .single();
+        if (insErr) {
+          return reply({ ok: false, error: `EKG kaydedilemedi: ${insErr.message}` }, 500);
+        }
+        savedRecord = insRec;
+      }
+
+      return reply({ ok: true, parsed, record: savedRecord });
+    }
+
     if (action === "saveGeminiKey") {
       const newGeminiKey = body.gemini_api_key != null ? String(body.gemini_api_key).trim() : "";
       await saveUserIntegrationKeys(supabase, userId, {
@@ -6570,6 +6708,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       const rawDays = Array.isArray(body.days) ? body.days.slice(0, 35) : [];
       const rawActs = Array.isArray(body.activities) ? body.activities.slice(0, 60) : [];
       const rawBodyRecs = Array.isArray(body.body_records) ? body.body_records.slice(0, 30) : [];
+      const rawBpRecs = Array.isArray(body.blood_pressure_records) ? body.blood_pressure_records.slice(0, 60) : [];
       const rawMenstrual = Array.isArray(body.menstrual_dates) ? body.menstrual_dates.slice(0, 20) : [];
       const sourceApp = typeof body.source_app === "string" ? body.source_app.trim().slice(0, 120) : "Health Connect";
 
@@ -6884,6 +7023,50 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         }
       }
 
+      let syncedBp = 0;
+      if (rawBpRecs.length > 0) {
+        const { data: existingHcBp } = await supabase
+          .from("blood_pressure_logs")
+          .select("measured_at")
+          .eq("user_id", userId)
+          .eq("source", "health_connect")
+          .order("measured_at", { ascending: false })
+          .limit(100);
+        const existingBpTimes = (existingHcBp || [])
+          .map((r: any) => Date.parse(r.measured_at))
+          .filter((t: number) => Number.isFinite(t));
+
+        for (const rec of rawBpRecs) {
+          const measuredAt = String(rec?.measured_at || "").trim();
+          const measuredMs = Date.parse(measuredAt);
+          if (!Number.isFinite(measuredMs)) continue;
+          const sys = clampOptNum(rec.systolic, 60, 260, true);
+          const dia = clampOptNum(rec.diastolic, 30, 180, true);
+          if (sys == null || dia == null) continue;
+          const dup = existingBpTimes.some((t: number) => Math.abs(t - measuredMs) < 2 * 60 * 1000);
+          if (dup) continue;
+
+          const pulse = clampOptNum(rec.pulse_bpm, 25, 240, true);
+          const bodyPos = typeof rec.body_position === "string" ? rec.body_position.trim().slice(0, 40) : null;
+          const measLoc = typeof rec.measurement_location === "string" ? rec.measurement_location.trim().slice(0, 40) : null;
+
+          const { error: bpErr } = await supabase.from("blood_pressure_logs").insert({
+            user_id: userId,
+            measured_at: new Date(measuredMs).toISOString(),
+            systolic: sys,
+            diastolic: dia,
+            pulse_bpm: pulse,
+            body_position: bodyPos || null,
+            measurement_location: measLoc || null,
+            source: "health_connect",
+          });
+          if (!bpErr) {
+            syncedBp++;
+            existingBpTimes.push(measuredMs);
+          }
+        }
+      }
+
       let syncedCycles = 0;
       const validCycleDates = [...new Set(
         rawMenstrual
@@ -6942,7 +7125,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         user_id: userId,
         job_type: "HEALTH_CONNECT_SYNC",
         status: "OK",
-        details: { syncedDays, syncedActivities, syncedBody, syncedCycles, sourceApp, silent: Boolean(body.silent) },
+        details: { syncedDays, syncedActivities, syncedBody, syncedBp, syncedCycles, sourceApp, silent: Boolean(body.silent) },
       });
 
       return reply({
@@ -6950,6 +7133,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         synced_days: syncedDays,
         synced_activities: syncedActivities,
         synced_body: syncedBody,
+        synced_bp: syncedBp,
         synced_cycles: syncedCycles,
         daily_analysis: dailyResult,
       });

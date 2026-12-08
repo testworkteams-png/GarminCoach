@@ -459,6 +459,7 @@
           days: Array.isArray(payload?.days) ? payload.days : [],
           activities: Array.isArray(payload?.activities) ? payload.activities : [],
           body_records: Array.isArray(payload?.body_records) ? payload.body_records : [],
+          blood_pressure_records: Array.isArray(payload?.blood_pressure_records) ? payload.blood_pressure_records : [],
           menstrual_dates: Array.isArray(payload?.menstrual_dates) ? payload.menstrual_dates : [],
           source_app: payload?.source_app || "Health Connect",
           silent,
@@ -475,8 +476,9 @@
         }
         renderConnectionCard();
         if (!silent) {
+          const bpTxt = json?.synced_bp ? `, ${json.synced_bp} tansiyon` : "";
           toast(
-            `✓ Health Connect eşitlendi (${json?.synced_days ?? 0} gün, ${json?.synced_activities ?? 0} antrenman, ${json?.synced_body ?? 0} tartı)`
+            `✓ Health Connect eşitlendi (${json?.synced_days ?? 0} gün, ${json?.synced_activities ?? 0} antrenman, ${json?.synced_body ?? 0} tartı${bpTxt})`
           );
         }
         return json;

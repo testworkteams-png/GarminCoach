@@ -773,6 +773,8 @@
             <button type="button" class="lab-quick-chip" onclick="focusHomeMetric('bb')">Body Battery</button>
             <button type="button" class="lab-quick-chip" onclick="focusHomeMetric('stress')">Stres</button>
             <button type="button" class="lab-quick-chip" onclick="focusHomeMetric('vo2')">VO₂ Maks</button>
+            <button type="button" class="lab-quick-chip" onclick="focusHomeMetric('bp')">Tansiyon</button>
+            <button type="button" class="lab-quick-chip" onclick="focusHomeMetric('ecg')">EKG</button>
             <button type="button" class="lab-quick-chip" onclick="focusHomeMetric('today_live')">Hareket</button>
             <button type="button" class="lab-quick-chip" onclick="openLabDirectSlide(11)">Akıllı Özet</button>
           </div>
@@ -797,6 +799,8 @@
             <button type="button" class="lab-carousel-tab" data-slide="6" onclick="goToLabSlide(6)">Dayanıklılık</button>
             <button type="button" class="lab-carousel-tab" data-slide="7" onclick="goToLabSlide(7)">Sağlık Yaşı</button>
             <button type="button" class="lab-carousel-tab" data-slide="8" onclick="goToLabSlide(8)">Solunum &amp; SpO₂</button>
+            <button type="button" class="lab-carousel-tab" data-slide="13" onclick="goToLabSlide(13)">Tansiyon</button>
+            <button type="button" class="lab-carousel-tab" data-slide="14" onclick="goToLabSlide(14)">EKG</button>
             <button type="button" class="lab-carousel-tab" data-slide="9" onclick="goToLabSlide(9)">Hareket</button>
             <button type="button" class="lab-carousel-tab" data-slide="10" onclick="goToLabSlide(10)">Trend Lab</button>
             <button type="button" class="lab-carousel-tab" data-slide="11" onclick="goToLabSlide(11)">Akıllı Özet</button>
@@ -993,8 +997,8 @@
               <div class="card">
                 <div class="card-header">
                   <div>
-                    <div class="card-title">Solunum Hızı &amp; Pulse Ox (SpO₂)</div>
-                    <div class="card-sub">Gece/gündüz solunum hızı, kan oksijeni ve deri sıcaklığı sapması</div>
+                    <div class="card-title" id="lab-resp-title">Solunum Hızı &amp; Pulse Ox (SpO₂)</div>
+                    <div class="card-sub" id="lab-resp-sub">Gece/gündüz solunum hızı, kan oksijeni ve deri sıcaklığı sapması</div>
                   </div>
                   <span class="badge badge-ok mono" id="lab-resp-badge">--</span>
                 </div>
@@ -1003,6 +1007,88 @@
                 <div class="chart-wrap mt-12" style="height:190px;">
                   <canvas id="labRespSpo2Chart"></canvas>
                 </div>
+              </div>
+            </div>
+
+            <!-- Slide 13: Blood Pressure -->
+            <div class="lab-carousel-slide" data-slide="13">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <div class="card-title">Tansiyon Takibi</div>
+                    <div class="card-sub">En son ölçüm, 120/80 – 140/90 referans bandı ve ölçüm geçmişi</div>
+                  </div>
+                  <div class="lab-card-head-right">
+                    <span class="badge badge-info mono" id="lab-bp-badge">Ölçüm bekleniyor</span>
+                    <button type="button" class="btn btn-sm" onclick="window.VitalArcCardio?.toggleBpForm?.()">+ Ölçüm Ekle</button>
+                  </div>
+                </div>
+                <div class="cardio-latest-box" id="lab-bp-latest"></div>
+                <form class="cardio-form hidden" id="bp-add-form" onsubmit="window.VitalArcCardio?.saveBpForm?.(event)">
+                  <div class="cardio-form-grid">
+                    <label><span>Tarih &amp; Saat</span><input type="datetime-local" id="inp-bp-dt" required /></label>
+                    <label><span>Büyük (Sistolik)</span><input type="number" id="inp-bp-sys" min="60" max="260" placeholder="120" required /></label>
+                    <label><span>Küçük (Diyastolik)</span><input type="number" id="inp-bp-dia" min="30" max="180" placeholder="80" required /></label>
+                    <label><span>Nabız (isteğe bağlı)</span><input type="number" id="inp-bp-pulse" min="25" max="240" placeholder="68" /></label>
+                  </div>
+                  <label class="cardio-form-note"><span>Not (isteğe bağlı)</span><input type="text" id="inp-bp-note" maxlength="200" placeholder="Örn. Dinlenmiş sol kol ölçümü" /></label>
+                  <div class="cardio-form-actions">
+                    <button type="submit" class="btn btn-primary btn-sm">Kaydet</button>
+                    <button type="button" class="btn btn-sm" onclick="window.VitalArcCardio?.toggleBpForm?.(false)">Vazgeç</button>
+                  </div>
+                </form>
+                <div class="chart-wrap mt-12" style="height:190px;">
+                  <canvas id="labBpChart"></canvas>
+                </div>
+                <div class="cardio-history-list mt-12" id="lab-bp-history"></div>
+              </div>
+            </div>
+
+            <!-- Slide 14: ECG -->
+            <div class="lab-carousel-slide" data-slide="14">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <div class="card-title">EKG &amp; Ritim Takibi</div>
+                    <div class="card-sub">En son EKG kaydı, ritim dağılımı ve geçmiş kayıtlar (PDF/görsel AI okuma)</div>
+                  </div>
+                  <div class="lab-card-head-right">
+                    <span class="badge badge-info mono" id="lab-ecg-badge">Kayıt bekleniyor</span>
+                  </div>
+                </div>
+                <div class="cardio-actions">
+                  <input type="file" id="ecg-file-input" class="hidden" accept="application/pdf,image/png,image/jpeg,image/webp" onchange="window.VitalArcCardio?.uploadEcgFile?.(this)" />
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-ecg-upload" onclick="document.getElementById('ecg-file-input')?.click()">PDF / Görsel Yükle</button>
+                  <button type="button" class="btn btn-sm" onclick="window.VitalArcCardio?.toggleEcgForm?.()">+ Manuel Ekle</button>
+                </div>
+                <div class="cardio-latest-box" id="lab-ecg-latest"></div>
+                <form class="cardio-form hidden" id="ecg-add-form" onsubmit="window.VitalArcCardio?.saveEcgForm?.(event)">
+                  <div class="cardio-form-grid">
+                    <label><span>Tarih &amp; Saat</span><input type="datetime-local" id="inp-ecg-dt" required /></label>
+                    <label><span>Ritim Sonucu</span>
+                      <select id="inp-ecg-cls">
+                        <option value="sinus_rhythm">Sinüs Ritmi</option>
+                        <option value="afib">AFib</option>
+                        <option value="high_hr">Yüksek Nabız</option>
+                        <option value="low_hr">Düşük Nabız</option>
+                        <option value="inconclusive">Sonuçsuz</option>
+                        <option value="poor_recording">Zayıf Kayıt</option>
+                      </select>
+                    </label>
+                    <label><span>Ortalama Nabız</span><input type="number" id="inp-ecg-hr" min="25" max="240" placeholder="68" /></label>
+                    <label><span>Semptom (isteğe bağlı)</span><input type="text" id="inp-ecg-sym" maxlength="200" placeholder="Çarpıntı yok" /></label>
+                  </div>
+                  <label class="cardio-form-note"><span>Not (isteğe bağlı)</span><input type="text" id="inp-ecg-note" maxlength="300" placeholder="Saat ölçümü özeti" /></label>
+                  <div class="cardio-form-actions">
+                    <button type="submit" class="btn btn-primary btn-sm">Kaydet</button>
+                    <button type="button" class="btn btn-sm" onclick="window.VitalArcCardio?.toggleEcgForm?.(false)">Vazgeç</button>
+                  </div>
+                </form>
+                <div class="cardio-dist-bar hidden mt-12" id="lab-ecg-dist"></div>
+                <div class="chart-wrap mt-12" style="height:190px;">
+                  <canvas id="labEcgChart"></canvas>
+                </div>
+                <div class="cardio-history-list mt-12" id="lab-ecg-history"></div>
               </div>
             </div>
 
@@ -1045,10 +1131,10 @@
                     <div class="card-title">Biyometrik Trend Laboratuvarı</div>
                     <div class="card-sub">Kişisel baz koridorlarıyla geçmiş seri analizi</div>
                   </div>
-                  <div class="chip-group">
-                    <button class="chip active" onclick="switchTrendMode('hrv', this)">HRV &amp; RHR</button>
-                    <button class="chip" onclick="switchTrendMode('readiness', this)">Hazırlık &amp; Uyku</button>
-                    <button class="chip" onclick="switchTrendMode('steps', this)">Adım &amp; Stres</button>
+                  <div class="chip-group" id="lab-trend-chips">
+                    <button class="chip active" data-trend-mode="hrv" onclick="switchTrendMode('hrv', this)">HRV &amp; RHR</button>
+                    <button class="chip" data-trend-mode="readiness" onclick="switchTrendMode('readiness', this)">Hazırlık &amp; Uyku</button>
+                    <button class="chip" data-trend-mode="steps" onclick="switchTrendMode('steps', this)">Adım &amp; Stres</button>
                   </div>
                 </div>
                 <div class="chart-wrap">
@@ -1097,6 +1183,8 @@
               <button type="button" class="lab-carousel-dot" data-slide="6" onclick="goToLabSlide(6)" aria-label="Dayanıklılık"></button>
               <button type="button" class="lab-carousel-dot" data-slide="7" onclick="goToLabSlide(7)" aria-label="Sağlık Yaşı"></button>
               <button type="button" class="lab-carousel-dot" data-slide="8" onclick="goToLabSlide(8)" aria-label="Solunum ve SpO2"></button>
+              <button type="button" class="lab-carousel-dot" data-slide="13" onclick="goToLabSlide(13)" aria-label="Tansiyon"></button>
+              <button type="button" class="lab-carousel-dot" data-slide="14" onclick="goToLabSlide(14)" aria-label="EKG"></button>
               <button type="button" class="lab-carousel-dot" data-slide="9" onclick="goToLabSlide(9)" aria-label="Hareket"></button>
               <button type="button" class="lab-carousel-dot" data-slide="10" onclick="goToLabSlide(10)" aria-label="Trend Lab"></button>
               <button type="button" class="lab-carousel-dot" data-slide="11" onclick="goToLabSlide(11)" aria-label="Akıllı Özet"></button>
@@ -3139,6 +3227,7 @@
   <script defer src="body-scale.js"></script>
   <script defer src="health-meds.js"></script>
   <script defer src="lab-reports.js"></script>
+  <script defer src="cardio-bp-ecg.js"></script>
   <script defer src="app.js"></script>
 </body>
 </html>

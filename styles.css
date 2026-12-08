@@ -18697,3 +18697,214 @@ html:not([data-va-brand="hc"]) .hc-only,
 html:not(.va-scale-export) .scale-export-only {
   display: none !important;
 }
+
+/* v171 — Samsung/HC slayt filtrelemesi & Tansiyon/EKG kartları */
+.lab-carousel-slide.hidden {
+  display: none !important;
+}
+
+.cardio-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.cardio-latest-box {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cardio-latest-main {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cardio-latest-lbl {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  margin-bottom: 2px;
+}
+
+.cardio-latest-val {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.cardio-unit {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.cardio-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.cardio-note {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-primary);
+  opacity: 0.9;
+}
+
+.cardio-empty {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.cardio-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.cardio-pill-optimal { background: rgba(91, 168, 125, 0.16); color: #5ba87d; }
+.cardio-pill-normal { background: rgba(56, 189, 248, 0.16); color: #38bdf8; }
+.cardio-pill-warn { background: rgba(212, 148, 58, 0.18); color: #d4943a; }
+.cardio-pill-danger { background: rgba(204, 88, 76, 0.18); color: #e06c60; }
+.cardio-pill-muted { background: rgba(148, 163, 184, 0.15); color: #94a3b8; }
+
+.cardio-form {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.cardio-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.cardio-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.cardio-form input,
+.cardio-form select {
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(19, 20, 18, 0.85);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.cardio-form-note {
+  margin-top: 8px;
+}
+
+.cardio-form-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cardio-dist-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.cardio-dist-lbl {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  margin-right: 2px;
+}
+
+.cardio-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cardio-history-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.cardio-hist-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.cardio-hist-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.cardio-hist-sub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.cardio-hist-summary {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-primary);
+  opacity: 0.9;
+}
+
+.cardio-del-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 17px;
+  line-height: 1;
+  padding: 2px 6px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.cardio-del-btn:hover {
+  color: #e06c60;
+  background: rgba(204, 88, 76, 0.14);
+}
+
+html[data-theme="weather_sunny"] .cardio-latest-box,
+html[data-theme="weather_sunny"] .cardio-form,
+html[data-theme="weather_sunny"] .cardio-history-row {
+  background: rgba(15, 23, 42, 0.03);
+  border-color: rgba(15, 23, 42, 0.09);
+}
+
+html[data-theme="weather_sunny"] .cardio-form input,
+html[data-theme="weather_sunny"] .cardio-form select {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.14);
+}

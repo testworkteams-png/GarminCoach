@@ -720,7 +720,8 @@ async function generateOrFetchInsightForUser(
   }
 
   const cutoff14 = shiftDateStr(dateStr, -13);
-  const [{ data: bios14 }, { data: acts14 }] = await Promise.all([
+  const cutoff48hIso = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
+  const [{ data: bios14 }, { data: acts14 }, { data: bpRecent }, { data: ecgRecent }] = await Promise.all([
     supabase
       .from("daily_biometrics")
       .select("log_date, readiness_score, body_battery_max, sleep_score, sleep_seconds, deep_sleep_seconds, rem_sleep_seconds, sleep_stress_avg, hrv_nightly_avg, rhr, steps, stress_avg, active_kilocalories")
@@ -734,6 +735,20 @@ async function generateOrFetchInsightForUser(
       .gte("start_time_local", `${cutoff14}T00:00:00+03:00`)
       .order("start_time_local", { ascending: false })
       .limit(60),
+    supabase
+      .from("blood_pressure_logs")
+      .select("measured_at, systolic, diastolic, pulse_bpm")
+      .eq("user_id", userId)
+      .gte("measured_at", cutoff48hIso)
+      .order("measured_at", { ascending: false })
+      .limit(1),
+    supabase
+      .from("ecg_records")
+      .select("recorded_at, classification, avg_hr, symptoms")
+      .eq("user_id", userId)
+      .gte("recorded_at", cutoff48hIso)
+      .order("recorded_at", { ascending: false })
+      .limit(1),
   ]);
 
   const recentActs = acts14 || [];
@@ -832,10 +847,43 @@ async function generateOrFetchInsightForUser(
     } catch (_) {}
   }
 
+  const cardioNotes: string[] = [];
+  const latestBp = bpRecent?.[0] || null;
+  if (latestBp) {
+    const sys = Number(latestBp.systolic);
+    const dia = Number(latestBp.diastolic);
+    const isHigh = sys >= 140 || dia >= 90;
+    cardioNotes.push(
+      isHigh
+        ? `YÜKSEK TANSİYON UYARISI (son 48s): ${sys}/${dia} mmHg${latestBp.pulse_bpm ? ` (nabız ${latestBp.pulse_bpm})` : ""} — bugün yüksek yoğunluklu yükten kaçın, sakin toparlanma öner.`
+        : `Son Tansiyon (48s): ${sys}/${dia} mmHg${latestBp.pulse_bpm ? ` (nabız ${latestBp.pulse_bpm})` : ""}.`
+    );
+  }
+  const latestEcg = ecgRecent?.[0] || null;
+  if (latestEcg) {
+    const cls = String(latestEcg.classification || "");
+    const clsLabels: Record<string, string> = {
+      sinus_rhythm: "Sinüs Ritmi",
+      afib: "AFib (Atriyal Fibrilasyon)",
+      high_hr: "Yüksek Nabız",
+      low_hr: "Düşük Nabız",
+      inconclusive: "Sonuçsuz",
+      poor_recording: "Zayıf Kayıt",
+    };
+    const clsTr = clsLabels[cls] || cls;
+    cardioNotes.push(
+      cls === "afib"
+        ? `AFib UYARISI (son 48s EKG${latestEcg.avg_hr ? `, ort. ${latestEcg.avg_hr} bpm` : ""}) — kesinlikle yüksek yoğunluk önerme, dinlenme ve doktor takibi hatırlat.`
+        : `Son EKG (48s): ${clsTr}${latestEcg.avg_hr ? `, ort. ${latestEcg.avg_hr} bpm` : ""}.`
+    );
+  }
+  const cardioSummaryNote = cardioNotes.join(" ");
+
   const userPrompt = `Bugünün tarihi: ${dateStr}
 ${firstName ? `Sporcunun adı: ${firstName} (doğal bir yerde adı ile hitap edebilirsin).` : ""}
 Kullanıcı Odağı: ${focusLabels[String(settings?.focus_mode || "sport")] || "Spor & Performans"}${settings?.gender === "female" ? " · Cinsiyet: Kadın" : settings?.gender === "male" ? " · Cinsiyet: Erkek" : ""}
 ${cycleSummaryNote}
+${cardioSummaryNote}
 ${buildSurveyPromptNote(settings)}
 Güncel Biyometrik Durum: ${JSON.stringify(todaySnapshot)}
 Son 14 Günlük Ortalamalar ve Yük Trendi: ${JSON.stringify(trendSummary)}
