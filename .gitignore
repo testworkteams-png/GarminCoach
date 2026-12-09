@@ -10,3 +10,4 @@ node_modules/
 *.keystore
 *.p12
 *.pfx
+.claude/settings.local.json
