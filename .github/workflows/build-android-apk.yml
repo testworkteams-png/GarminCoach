@@ -3938,15 +3938,26 @@ jobs:
                       } catch (_: Throwable) {}
                   }
 
-                  // 5b. Blood Pressure Records (180 days on manual sync, sysFilter on background sync)
+                  // 5b. Blood Pressure Records (180 days / max 500 on manual sync, sysFilter on background sync)
                   val bpJson = JSONArray()
                   if (granted.contains(HealthPermission.getReadPermission(BloodPressureRecord::class))) {
                       try {
                           val bpFilter = if (daysBack >= 7) {
                               TimeRangeFilter.between(Instant.now().minusSeconds(180L * 86400L), endInstant)
                           } else sysFilter
-                          val bpRecs = client.readRecords(ReadRecordsRequest(BloodPressureRecord::class, bpFilter)).records
-                          for (rec in bpRecs.sortedByDescending { it.time }.take(50)) {
+                          // v1.0.36 — Sayfalı okuma (en çok 500 ölçüm); önceden yalnız ilk sayfanın en yeni 50 ölçümü gönderiliyordu.
+                          val bpRecs = mutableListOf<BloodPressureRecord>()
+                          var bpPageToken: String? = null
+                          do {
+                              val bpResp = client.readRecords(
+                                  ReadRecordsRequest(BloodPressureRecord::class, bpFilter, pageSize = 500, pageToken = bpPageToken)
+                              )
+                              bpRecs.addAll(bpResp.records)
+                              bpPageToken = bpResp.pageToken
+                          } while (bpPageToken != null && bpRecs.size < 500)
+                          val hrGranted = granted.contains(HealthPermission.getReadPermission(HeartRateRecord::class))
+                          var bpHrLookups = 0
+                          for (rec in bpRecs.sortedByDescending { it.time }.take(500)) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
                               val sysVal = rec.systolic.inMillimetersOfMercury.roundToInt()
                               val diaVal = rec.diastolic.inMillimetersOfMercury.roundToInt()
@@ -3959,7 +3970,25 @@ jobs:
                                   val nearestHr = allHrTimed
                                       .filter { abs(it.second - recSec) <= 120L && it.third in 25L..240L }
                                       .minByOrNull { abs(it.second - recSec) }
-                                  nearestHr?.let { bObj.put("pulse_bpm", it.third) }
+                                  if (nearestHr != null) {
+                                      bObj.put("pulse_bpm", nearestHr.third)
+                                  } else if (hrGranted && bpHrLookups < 150) {
+                                      // v1.0.36 — Senkron penceresi dışındaki (eski) ölçümler için ölçüm anının ±2 dk nabzı ayrıca sorgulanır.
+                                      bpHrLookups++
+                                      try {
+                                          val hrResp = client.readRecords(
+                                              ReadRecordsRequest(
+                                                  HeartRateRecord::class,
+                                                  TimeRangeFilter.between(rec.time.minusSeconds(120L), rec.time.plusSeconds(120L))
+                                              )
+                                          )
+                                          val nearSample = hrResp.records
+                                              .flatMap { it.samples }
+                                              .filter { abs(it.time.epochSecond - recSec) <= 120L && it.beatsPerMinute in 25L..240L }
+                                              .minByOrNull { abs(it.time.epochSecond - recSec) }
+                                          nearSample?.let { bObj.put("pulse_bpm", it.beatsPerMinute) }
+                                      } catch (_: Throwable) {}
+                                  }
                                   val posLabel = when (rec.bodyPosition) {
                                       BloodPressureRecord.BODY_POSITION_SITTING_DOWN -> "sitting"
                                       BloodPressureRecord.BODY_POSITION_STANDING_UP -> "standing"

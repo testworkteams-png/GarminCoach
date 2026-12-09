@@ -158,7 +158,11 @@
       if (latest) {
         const cat = classifyBp(latest.systolic, latest.diastolic);
         const pp = Number(latest.systolic) - Number(latest.diastolic);
-        const pulseTxt = latest.pulse_bpm != null ? `Nabız ${latest.pulse_bpm} bpm` : null;
+        // v176 — Nabız (bpm) önce gösterilir; "nabız basıncı" (mmHg) nabızla karışmasın diye "Fark (büyük − küçük)" olarak etiketlenir.
+        const pulseHtml =
+          latest.pulse_bpm != null
+            ? `<span>Nabız: <strong class="mono">${esc(latest.pulse_bpm)} bpm</strong></span>`
+            : `<span>Nabız: ${latest.source === "health_connect" ? "saatten gelmedi" : "girilmedi"}</span>`;
         const noteTxt = latest.note ? `Not: ${latest.note}` : null;
         latestEl.innerHTML = `
           <div class="cardio-latest-main">
@@ -169,8 +173,8 @@
             <span class="cardio-pill cardio-pill-${esc(cat.cls)}">${esc(cat.label)}</span>
           </div>
           <div class="cardio-meta-row">
-            <span>Nabız basıncı: <strong class="mono">${esc(pp)} mmHg</strong></span>
-            ${pulseTxt ? `<span>${esc(pulseTxt)}</span>` : ""}
+            ${pulseHtml}
+            <span title="Nabız basıncı: büyük ve küçük tansiyon arasındaki fark">Fark (büyük − küçük): <strong class="mono">${esc(pp)} mmHg</strong></span>
             <span>Kaynak: ${esc(sourceLabel(latest.source))}</span>
           </div>
           ${noteTxt ? `<div class="cardio-note">${esc(noteTxt)}</div>` : ""}`;

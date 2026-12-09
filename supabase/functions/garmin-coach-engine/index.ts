@@ -6758,7 +6758,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
       const rawDays = Array.isArray(body.days) ? body.days.slice(0, 35) : [];
       const rawActs = Array.isArray(body.activities) ? body.activities.slice(0, 60) : [];
       const rawBodyRecs = Array.isArray(body.body_records) ? body.body_records.slice(0, 30) : [];
-      const rawBpRecs = Array.isArray(body.blood_pressure_records) ? body.blood_pressure_records.slice(0, 60) : [];
+      const rawBpRecs = Array.isArray(body.blood_pressure_records) ? body.blood_pressure_records.slice(0, 500) : [];
       const rawMenstrual = Array.isArray(body.menstrual_dates) ? body.menstrual_dates.slice(0, 20) : [];
       const sourceApp = typeof body.source_app === "string" ? body.source_app.trim().slice(0, 120) : "Health Connect";
 
@@ -7074,6 +7074,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
       }
 
       let syncedBp = 0;
+      let filledBpPulse = 0;
       if (rawBpRecs.length > 0) {
         // v172 — Gelen kayıtların zaman aralığındaki TÜM kaynaklarla (manuel dahil) ±2 dk karşılaştır;
         // eşzamanlı senkron yarışını (user_id, measured_at) tekil indeksi yakalar.
@@ -7085,7 +7086,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
           : new Date(Date.now() - 181 * 86400 * 1000).toISOString();
         const { data: existingBp } = await supabase
           .from("blood_pressure_logs")
-          .select("measured_at")
+          .select("id, measured_at, pulse_bpm, source")
           .eq("user_id", userId)
           .gte("measured_at", bpWindowStart)
           .order("measured_at", { ascending: false })
@@ -7093,6 +7094,11 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         const existingBpTimes = (existingBp || [])
           .map((r: any) => Date.parse(r.measured_at))
           .filter((t: number) => Number.isFinite(t));
+        // v176 — Nabzı boş kalmış HC kayıtları sonraki senkronda gelen nabızla tamamlanır (APK v1.0.36 ölçüm başına nabız sorgular).
+        const pulselessHc = (existingBp || [])
+          .filter((r: any) => r.source === "health_connect" && r.pulse_bpm == null)
+          .map((r: any) => ({ id: r.id, ms: Date.parse(r.measured_at) }))
+          .filter((r: any) => Number.isFinite(r.ms));
 
         for (const rec of rawBpRecs) {
           const measuredAt = String(rec?.measured_at || "").trim();
@@ -7101,10 +7107,24 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
           const sys = clampOptNum(rec.systolic, 60, 260, true);
           const dia = clampOptNum(rec.diastolic, 30, 180, true);
           if (sys == null || dia == null) continue;
-          const dup = existingBpTimes.some((t: number) => Math.abs(t - measuredMs) < 2 * 60 * 1000);
-          if (dup) continue;
-
           const pulse = clampOptNum(rec.pulse_bpm, 25, 240, true);
+          const dup = existingBpTimes.some((t: number) => Math.abs(t - measuredMs) < 2 * 60 * 1000);
+          if (dup) {
+            if (pulse != null) {
+              const idx = pulselessHc.findIndex((r: any) => Math.abs(r.ms - measuredMs) < 2 * 60 * 1000);
+              if (idx >= 0) {
+                const { error: upErr } = await supabase
+                  .from("blood_pressure_logs")
+                  .update({ pulse_bpm: pulse })
+                  .eq("id", pulselessHc[idx].id)
+                  .eq("user_id", userId);
+                if (!upErr) filledBpPulse++;
+                pulselessHc.splice(idx, 1);
+              }
+            }
+            continue;
+          }
+
           const bodyPos = typeof rec.body_position === "string" ? rec.body_position.trim().slice(0, 40) : null;
           const measLoc = typeof rec.measurement_location === "string" ? rec.measurement_location.trim().slice(0, 40) : null;
 
@@ -7181,7 +7201,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         user_id: userId,
         job_type: "HEALTH_CONNECT_SYNC",
         status: "OK",
-        details: { syncedDays, syncedActivities, syncedBody, syncedBp, syncedCycles, sourceApp, silent: Boolean(body.silent) },
+        details: { syncedDays, syncedActivities, syncedBody, syncedBp, filledBpPulse, syncedCycles, sourceApp, silent: Boolean(body.silent) },
       });
 
       return reply({
