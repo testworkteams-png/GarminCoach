@@ -602,9 +602,22 @@
     });
   }
 
+  function openEcgPicker() {
+    if (window.VitalArcPlan && !window.VitalArcPlan.can("ecg_ocr_ai")) {
+      window.VitalArcPlan.openUpgradeModal("ecg_ocr_ai");
+      return;
+    }
+    document.getElementById("ecg-file-input")?.click();
+  }
+
   async function uploadEcgFile(input) {
     const file = input?.files?.[0];
     if (!file || _uploadingEcg) return;
+    if (window.VitalArcPlan && !window.VitalArcPlan.can("ecg_ocr_ai")) {
+      input.value = "";
+      window.VitalArcPlan.openUpgradeModal("ecg_ocr_ai");
+      return;
+    }
     if (file.size > 8 * 1024 * 1024) {
       toast("EKG dosyası en fazla 8 MB olabilir.");
       input.value = "";
@@ -632,6 +645,10 @@
         auto_save: true,
       });
       const json = await res.json().catch(() => null);
+      if (json?.code === "UPGRADE_REQUIRED") {
+        window.VitalArcPlan?.openUpgradeModal?.("ecg_ocr_ai");
+        return;
+      }
       if (!res.ok || json?.ok === false) {
         throw new Error(json?.error || `HTTP ${res.status}`);
       }
@@ -719,6 +736,7 @@
     saveBpForm,
     saveEcgForm,
     uploadEcgFile,
+    openEcgPicker,
     deleteBp,
     deleteEcg,
   };

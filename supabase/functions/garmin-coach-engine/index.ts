@@ -6546,6 +6546,10 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
     }
 
     if (action === "parseEcgDocument") {
+      // v173 — EKG AI okuma, tahlil/tartı okuyucularla aynı kademede: Pro (deneme dahil). Manuel EKG girişi ücretsiz.
+      if (!hasPlanTier(effectiveTier, "pro")) {
+        return upgradeRequiredResp(reply, "pro", "EKG PDF/Görsel AI Okuma");
+      }
       const b64 = String(body.file_base64 || "").replace(/^data:[^;]+;base64,/, "").trim();
       const mimeType = String(body.mime_type || "").toLowerCase().trim();
       const allowedMimes = new Set(["application/pdf", "image/png", "image/jpeg", "image/jpg", "image/webp"]);

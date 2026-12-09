@@ -1058,7 +1058,7 @@
                 </div>
                 <div class="cardio-actions">
                   <input type="file" id="ecg-file-input" class="hidden" accept="application/pdf,image/png,image/jpeg,image/webp" onchange="window.VitalArcCardio?.uploadEcgFile?.(this)" />
-                  <button type="button" class="btn btn-primary btn-sm" id="btn-ecg-upload" onclick="document.getElementById('ecg-file-input')?.click()">PDF / Görsel Yükle</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-ecg-upload" onclick="window.VitalArcCardio?.openEcgPicker?.()">PDF / Görsel Yükle</button>
                   <button type="button" class="btn btn-sm" onclick="window.VitalArcCardio?.toggleEcgForm?.()">+ Manuel Ekle</button>
                 </div>
                 <div class="cardio-latest-box" id="lab-ecg-latest"></div>
