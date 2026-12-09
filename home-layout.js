@@ -12,6 +12,7 @@
     { key: "finding", id: "home-finding-card", label: "Bugünün bulgusu" },
     { key: "goal", id: "home-goal-card", label: "Hedefim" },
     { key: "biometrics", id: "home-bars-card", label: "Biyometri barları" },
+    { key: "widgets", id: "home-widgets-card", label: "Kısayollarım (tansiyon, ilaç, antrenman…)" },
     { key: "cycle", id: "cycle-dashboard-card", label: "Döngü" },
     { key: "immunity", id: "immunity-radar-card", label: "Bağışıklık radarı" },
     { key: "weather", id: "evening-weather-card", label: "Hava & yürüyüş" },
@@ -178,7 +179,7 @@
   }
   function autoOrderOf(prof) {
     return cleanOrder(
-      Object.entries({ finding: 12, goal: 15, ...(prof.orders || {}) })
+      Object.entries({ finding: 12, goal: 15, widgets: (prof.orders?.biometrics ?? 30) + 5, ...(prof.orders || {}) })
         .sort((a, b) => a[1] - b[1])
         .map(([k]) => k)
     );
@@ -220,7 +221,12 @@
       order: cleanOrder(l?.order?.length ? l.order : autoOrder),
       hidden: Array.isArray(l?.hidden) ? l.hidden.filter((k) => SEC_KEYS.includes(k)) : [],
       vitals: fitVitals(Array.isArray(l?.vitals) && l.vitals.length ? l.vitals : prof.vitalKeys || ["sleep", "hrv", "bb", "today_live"]),
+      widgets: Array.isArray(l?.widgets) ? l.widgets.slice() : null,
     };
+  }
+  // v213 — Kısayollarım: null = otomatik (verisi olan ilk 4 kart).
+  function widgetKeys() {
+    return (window.VitalArcWidgets?.WIDGETS || []).map((w) => w.key);
   }
 
   function sheetHtml() {
@@ -263,11 +269,28 @@
       <div class="hl-sec-title">Öne çıkan 4 metrik <span>${esc(d.vitals.length)}/4 seçili</span></div>
       <div class="hl-chips">${vit}</div>
       <div class="hl-note">Saatin desteklemediği metrik seçilirse yerine sıradaki uygun metrik gösterilir.</div>
+      ${widgetsHtml(d)}
       <div class="hl-actions">
         <button type="button" class="btn btn-primary" data-hl-act="save">Kaydet</button>
         <button type="button" class="btn" data-hl-act="reset">Varsayılana dön</button>
       </div>
     </div>`;
+  }
+
+  function widgetsHtml(d) {
+    const W = window.VitalArcWidgets;
+    if (!W?.WIDGETS?.length) return "";
+    const avail = new Set(W.available?.() || []);
+    const cur = d.widgets || W.autoKeys?.() || [];
+    const chips = W.WIDGETS.map((w) => {
+      const i = cur.indexOf(w.key);
+      const on = d.widgets ? i >= 0 : cur.includes(w.key);
+      const empty = !avail.has(w.key);
+      return `<button type="button" class="hl-chip${on ? " is-on" : ""}${empty ? " is-empty" : ""}" data-hl-act="widget" data-hl-key="${esc(w.key)}">${d.widgets && i >= 0 ? `<b>${i + 1}</b> ` : ""}${esc(w.label)}${empty ? " · veri yok" : ""}</button>`;
+    }).join("");
+    return `<div class="hl-sec-title">Kısayollarım <span>${d.widgets ? `${esc(d.widgets.length)}/${esc(W.MAX_PICK)} seçili` : "otomatik"}</span></div>
+      <div class="hl-chips">${chips}</div>
+      <div class="hl-note">${d.widgets ? 'Seçme sırası ekrandaki sıradır. <button type="button" class="hl-link" data-hl-act="widgets-auto">Otomatiğe dön</button>' : "Şu an verisi olan kartlardan en çok 4'ü otomatik gösteriliyor; bir karta dokunarak kendi seçimini yap."} Verisi olmayan kart ana ekranda görünmez.</div>`;
   }
 
   function redraw() {
@@ -309,6 +332,7 @@
       order: d.preset === "all" ? null : d.order,
       hidden: d.hidden,
       vitals: d.preset === "all" ? null : d.vitals,
+      widgets: d.widgets && d.widgets.length ? d.widgets : null,
       sizes: d.preset === "all" ? {} : cleanSizes(d.sizes),
       updated_at: new Date().toISOString(),
     };
@@ -367,6 +391,17 @@
       const j = d.order.indexOf(avail[aj]);
       [d.order[i], d.order[j]] = [d.order[j], d.order[i]];
       d.preset = null;
+    } else if (act === "widget" && widgetKeys().includes(key)) {
+      const W = window.VitalArcWidgets;
+      const cur = d.widgets ? d.widgets.slice() : (W?.autoKeys?.() || []).slice();
+      if (cur.includes(key)) d.widgets = cur.filter((k) => k !== key);
+      else if (cur.length < (W?.MAX_PICK || 6)) d.widgets = [...cur, key];
+      else {
+        C().toast?.(`En fazla ${W?.MAX_PICK || 6} kısayol seçebilirsin; önce birini kaldır.`);
+        return;
+      }
+    } else if (act === "widgets-auto") {
+      d.widgets = null;
     } else if (act === "vital") {
       if (d.vitals.includes(key)) d.vitals = d.vitals.filter((k) => k !== key);
       else if (d.vitals.length < 4) d.vitals = [...d.vitals, key];
@@ -481,6 +516,7 @@
       order: _edit.order,
       hidden: _edit.hidden,
       vitals: _edit.vitals,
+      widgets: Array.isArray(layout(settings())?.widgets) ? layout(settings()).widgets : null,
       sizes: cleanSizes(_edit.sizes),
       updated_at: new Date().toISOString(),
     };

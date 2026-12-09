@@ -129,6 +129,9 @@
 
   // ---------- Render: Selected Day & PRN ----------
   function renderToday() {
+    try {
+      window.VitalArcWidgets?.refresh?.();
+    } catch (_) {}
     const listEl = document.getElementById("med-today-list");
     const badgeEl = document.getElementById("med-today-badge");
     const segBadge = document.getElementById("health-seg-med-badge");
@@ -1188,5 +1191,16 @@
     if (m) downloadIcsForMeds([m]);
   };
 
-  window.GarminMeds = { initForUser, reset, refresh, openModal, closeModal, closeScanModal };
+  // v213 — Ana ekran "Bugünkü ilaçlar" kısayolu: bugünün dozları ve tek dokunuşla "Alındı".
+  function todaySlots() {
+    return st.auth?.authenticated ? slotsForDate(todayStr()) : [];
+  }
+  async function markToday(medId, slot) {
+    if (!medId || !slot) return;
+    const today = todayStr();
+    if (st.logs.find((l) => l.medication_id === medId && l.log_date === today && l.time_slot === slot)) return;
+    st.selectedDate = today;
+    await toggleTaken(medId, slot);
+  }
+  window.GarminMeds = { initForUser, reset, refresh, openModal, closeModal, closeScanModal, todaySlots, markToday };
 })();

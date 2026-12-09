@@ -1263,6 +1263,9 @@
 
     if (!recRes.error && Array.isArray(recRes.data)) {
       moduleState.records = recRes.data;
+      try {
+        window.VitalArcWidgets?.refresh?.();
+      } catch (_) {}
     }
     if (!setRes.error && setRes.data) {
       moduleState.settings = {
@@ -1911,6 +1914,7 @@
   window.openSavedBodyAiCommentary = openSavedBodyAiCommentary;
 
   window.GarminBodyScale = {
+    getRecords: () => moduleState.records,
     initForUser,
     reset,
     refresh,

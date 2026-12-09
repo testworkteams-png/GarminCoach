@@ -1,0 +1,340 @@
+// v213 — Kısayollarım (widget kataloğu, Faz 1). Ana ekranda 2 sütunlu küçük kartlar: son tansiyon, bugünkü ilaçlar,
+// son antrenman, haftalık yük, uyku borcu, kilo/vücut. Her kart tek bakışta bir bilgi verir; dokununca ilgili ekran açılır.
+// Varsayılan: verisi olan kartlardan en çok 4'ü (boş kart gösterilmez). Düzenleyicide (beta) en çok 6 kart seçilip
+// sıralanır → `athlete_settings.home_layout.widgets`. Tamamen istemcide; zaten yüklenen verileri kullanır.
+(function () {
+  "use strict";
+
+  const IST_MS = 3 * 3600000;
+  const istDay = (ms) => new Date(ms + IST_MS).toISOString().slice(0, 10);
+  const shiftDay = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  const num = (v) => {
+    const n = Number(v);
+    return v == null || v === "" || !Number.isFinite(n) ? null : n;
+  };
+  const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
+  function esc(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+  function fmtDur(sec) {
+    const m = Math.round(Math.abs(sec) / 60);
+    const h = Math.floor(m / 60);
+    return h ? `${h} sa${m % 60 ? ` ${m % 60} dk` : ""}` : `${m} dk`;
+  }
+  function relDay(ms) {
+    const d = istDay(ms);
+    const t = istDay(Date.now());
+    const hm = new Date(ms + IST_MS).toISOString().slice(11, 16);
+    if (d === t) return `bugün ${hm}`;
+    if (d === shiftDay(t, -1)) return `dün ${hm}`;
+    const diff = Math.round((Date.parse(`${t}T12:00:00Z`) - Date.parse(`${d}T12:00:00Z`)) / 86400000);
+    return diff < 7 ? `${diff} gün önce` : `${d.slice(8, 10)}.${d.slice(5, 7)}`;
+  }
+  // start_time_local saat dilimsiz yerel saattir → IST'ye çevirmeden doğrudan okunur.
+  const localMs = (s) => Date.parse(`${String(s || "").slice(0, 19).replace(" ", "T")}Z`) - IST_MS;
+
+  const SLEEP_GOAL = 7.5 * 3600;
+  const MAX_AUTO = 4;
+  const MAX_PICK = 6;
+
+  // ===== Kartlar =====
+  // build(state) → null (veri yok, kart gösterilmez) ya da { value, unit, sub, tone, badge, action? }
+  const WIDGETS = [
+    {
+      key: "bp",
+      label: "Son tansiyon",
+      go: () => window.focusHomeMetric?.("bp"),
+      build() {
+        const C = window.VitalArcCardio;
+        const logs = (C?.getBpLogs?.() || []).filter((r) => num(r.systolic) && num(r.diastolic) && Date.parse(r.measured_at));
+        if (!logs.length) return null;
+        const last = [...logs].sort((a, b) => Date.parse(b.measured_at) - Date.parse(a.measured_at))[0];
+        const lastMs = Date.parse(last.measured_at);
+        if (Date.now() - lastMs > 60 * 86400000) return null;
+        const cls = C.classifyBp?.(last.systolic, last.diastolic) || { label: "", cls: "" };
+        const wk = logs.filter((r) => Date.now() - Date.parse(r.measured_at) <= 7 * 86400000);
+        const avg = wk.length >= 2 ? `${Math.round(mean(wk.map((r) => num(r.systolic))))}/${Math.round(mean(wk.map((r) => num(r.diastolic))))}` : null;
+        const dev = C.bpDevice?.(last)?.short || "";
+        return {
+          value: `${Math.round(num(last.systolic))}/${Math.round(num(last.diastolic))}`,
+          unit: "mmHg",
+          tag: cls.label,
+          tone: cls.cls === "danger" ? "bad" : cls.cls === "warn" ? "warn" : "ok",
+          sub: [relDay(lastMs), avg ? `7 gün ort. ${avg}` : null].filter(Boolean).join(" · "),
+          badge: dev,
+        };
+      },
+    },
+    {
+      key: "meds",
+      label: "Bugünkü ilaçlar",
+      go: () => {
+        document.querySelector('.nav-btn[data-tab="health"]')?.click();
+        setTimeout(() => window.switchHealthSubTab?.("meds"), 60);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      },
+      build() {
+        const rows = window.GarminMeds?.todaySlots?.() || null;
+        if (!rows || !rows.length) return null;
+        const done = rows.filter((r) => r.taken).length;
+        const now = new Date(Date.now() + IST_MS).toISOString().slice(11, 16);
+        const next = rows.find((r) => !r.taken);
+        const late = next && next.slot < now;
+        const out = {
+          value: `${done}/${rows.length}`,
+          unit: "alındı",
+          tone: done === rows.length ? "ok" : late ? "warn" : "",
+          sub: next ? `${late ? "Gecikti" : "Sıradaki"} ${next.slot} · ${next.med?.name || ""}` : "Bugünkü dozlar tamam",
+        };
+        if (next) out.action = { act: "med-take", label: "Alındı", medId: next.med?.id, slot: next.slot };
+        return out;
+      },
+    },
+    {
+      key: "workout",
+      label: "Son antrenman",
+      go: (st, data) => {
+        if (data?.id && typeof window.openWorkoutDetailFromNotif === "function") window.openWorkoutDetailFromNotif(data.id);
+        else document.querySelector('.nav-btn[data-tab="workouts"]')?.click();
+      },
+      build(st) {
+        // Elle başlatılanlar ≥5 dk; saatin otomatik algıladıkları (Fitbit/Samsung yürüyüşleri) ≥15 dk.
+        const acts = (st?.activities || []).filter(
+          (a) => a?.start_time_local && (num(a.duration_seconds) || 0) >= (a.auto_detected ? 900 : 300)
+        );
+        if (!acts.length) return null;
+        const a = [...acts].sort((x, y) => String(y.start_time_local).localeCompare(String(x.start_time_local)))[0];
+        const ms = localMs(a.start_time_local);
+        if (!Number.isFinite(ms) || Date.now() - ms > 30 * 86400000) return null;
+        const meta = typeof window.getActivityTypeMeta === "function" ? window.getActivityTypeMeta(a.activity_type) : null;
+        const km = num(a.distance_meters) && num(a.distance_meters) >= 200 ? `${(num(a.distance_meters) / 1000).toFixed(1).replace(".", ",")} km` : null;
+        return {
+          value: fmtDur(num(a.duration_seconds)),
+          unit: "",
+          tag: meta?.label || a.activity_name || "Antrenman",
+          sub: [relDay(ms), km, a.auto_detected ? "otomatik" : null].filter(Boolean).join(" · "),
+          data: { id: a.activity_id },
+        };
+      },
+    },
+    {
+      key: "load",
+      label: "Haftalık yük",
+      go: () => document.querySelector('.nav-btn[data-tab="workouts"]')?.click(),
+      build(st) {
+        const acts = (st?.activities || []).filter((a) => !a?.auto_detected && a?.start_time_local);
+        if (acts.length < 3) return null;
+        const useLoad = acts.filter((a) => num(a.training_load) > 0).length >= acts.length * 0.6;
+        const val = (a) => (useLoad ? num(a.training_load) || 0 : (num(a.duration_seconds) || 0) / 60);
+        const now = Date.now();
+        let wk = 0;
+        let prev = 0;
+        let oldest = now;
+        acts.forEach((a) => {
+          const ms = localMs(a.start_time_local);
+          if (!Number.isFinite(ms)) return;
+          const age = now - ms;
+          oldest = Math.min(oldest, ms);
+          if (age < 0 || age > 28 * 86400000) return;
+          if (age <= 7 * 86400000) wk += val(a);
+          else prev += val(a);
+        });
+        // Kıyas için en az ~3 haftalık geçmiş gerekir.
+        if (now - oldest < 21 * 86400000) return null;
+        // Akut/kronik oran: son 7 gün ÷ son 4 haftanın haftalık ortalaması (bu hafta dahil). 0,8–1,3 dengeli.
+        const base = (wk + prev) / 4;
+        if (!(base > 0)) return null;
+        const ratio = wk / base;
+        const state = ratio > 1.3 ? "Yüksek" : ratio < 0.8 ? "Düşük" : "Dengeli";
+        return {
+          value: String(Math.round(wk)),
+          unit: useLoad ? "yük" : "dk",
+          tag: state,
+          tone: state === "Yüksek" ? "warn" : state === "Dengeli" ? "ok" : "",
+          sub: `Son 7 gün · 4 hafta ort. ${Math.round(base)}${useLoad ? "" : " dk"}`,
+        };
+      },
+    },
+    {
+      key: "sleepdebt",
+      label: "Uyku borcu",
+      go: () => window.focusHomeMetric?.("sleep"),
+      build(st) {
+        const today = istDay(Date.now());
+        const byDay = new Map((st?.biometrics || []).map((r) => [String(r?.log_date || "").slice(0, 10), r]));
+        const nights = [];
+        for (let k = 0; k < 7; k++) {
+          const s = num(byDay.get(shiftDay(today, -k))?.sleep_seconds);
+          if (s && s >= 3 * 3600) nights.push(s);
+        }
+        if (nights.length < 4) return null;
+        const debt = nights.reduce((acc, s) => acc + (SLEEP_GOAL - s), 0);
+        const per = mean(nights);
+        const owed = debt > 15 * 60;
+        return {
+          value: owed ? `−${fmtDur(debt)}` : "Yok",
+          unit: "",
+          tone: debt > 5 * 3600 ? "bad" : owed ? "warn" : "ok",
+          tag: `${nights.length} gece`,
+          sub: owed
+            ? `Ort. ${fmtDur(per)} · bu gece +${fmtDur(Math.min(90 * 60, Math.max(20 * 60, debt / 3)))} dene`
+            : `Ort. ${fmtDur(per)} · hedef ${fmtDur(SLEEP_GOAL)}`,
+        };
+      },
+    },
+    {
+      key: "body",
+      label: "Kilo / vücut",
+      go: () => document.querySelector('.nav-btn[data-tab="body"]')?.click(),
+      build() {
+        const recs = (window.GarminBodyScale?.getRecords?.() || []).filter((r) => num(r?.weight_kg) && Date.parse(r?.measured_at));
+        if (!recs.length) return null;
+        const sorted = [...recs].sort((a, b) => Date.parse(b.measured_at) - Date.parse(a.measured_at));
+        const last = sorted[0];
+        const lastMs = Date.parse(last.measured_at);
+        const ref = sorted.find((r) => lastMs - Date.parse(r.measured_at) >= 25 * 86400000);
+        const d = ref ? num(last.weight_kg) - num(ref.weight_kg) : null;
+        const fat = num(last.body_fat_pct);
+        const f1 = (v) => v.toFixed(1).replace(".", ",");
+        return {
+          value: f1(num(last.weight_kg)),
+          unit: "kg",
+          tag: d == null ? "" : `${d > 0 ? "+" : d < 0 ? "−" : "±"}${f1(Math.abs(d))} kg / 30 gün`,
+          sub: [relDay(lastMs), fat ? `Yağ %${f1(fat)}` : null].filter(Boolean).join(" · "),
+        };
+      },
+    },
+  ];
+  const KEYS = WIDGETS.map((w) => w.key);
+  const AUTO_ORDER = ["bp", "meds", "sleepdebt", "workout", "load", "body"];
+
+  let _lastState = null;
+  let _bound = false;
+  let _busy = false;
+
+  function chosen(st) {
+    const l = window.VitalArcHomeLayout?.enabled?.() ? st?.settings?.home_layout : null;
+    const pick = Array.isArray(l?.widgets) ? l.widgets.filter((k, i, a) => KEYS.includes(k) && a.indexOf(k) === i).slice(0, MAX_PICK) : null;
+    return pick;
+  }
+
+  function build(st) {
+    const pick = chosen(st);
+    const order = pick || AUTO_ORDER;
+    const out = [];
+    for (const k of order) {
+      const w = WIDGETS.find((x) => x.key === k);
+      let v = null;
+      try {
+        v = w.build(st);
+      } catch (e) {
+        console.warn("widget build failed", k, e);
+      }
+      if (v) out.push({ w, v });
+      if (!pick && out.length >= MAX_AUTO) break;
+    }
+    return out;
+  }
+
+  function tileHtml({ w, v }) {
+    const action = v.action
+      ? `<button type="button" class="va-hw-act" data-hw-act="${esc(v.action.act)}" data-hw-med="${esc(v.action.medId)}" data-hw-slot="${esc(v.action.slot)}">${esc(v.action.label)}</button>`
+      : "";
+    return `<div class="va-hw-tile${v.tone ? ` is-${esc(v.tone)}` : ""}" role="button" tabindex="0" data-hw-go="${esc(w.key)}" data-hw-data="${esc(JSON.stringify(v.data || {}))}" aria-label="${esc(w.label)}: ${esc(v.value)} ${esc(v.unit)}">
+        <div class="va-hw-top"><span class="va-hw-label">${esc(w.label)}</span>${v.badge ? `<span class="va-hw-badge">${esc(v.badge)}</span>` : ""}</div>
+        <div class="va-hw-val"><strong class="mono">${esc(v.value)}</strong>${v.unit ? `<span>${esc(v.unit)}</span>` : ""}${v.tag ? `<em class="va-hw-tag">${esc(v.tag)}</em>` : ""}</div>
+        <div class="va-hw-sub">${esc(v.sub || "")}</div>
+        ${action}
+      </div>`;
+  }
+
+  function render(st) {
+    if (st) _lastState = st;
+    const el = document.getElementById("home-widgets-card");
+    if (!el) return;
+    bind(el);
+    if (!_lastState?.auth?.authenticated) {
+      el.classList.add("hidden");
+      return;
+    }
+    const tiles = build(_lastState);
+    if (!tiles.length) {
+      el.classList.add("hidden");
+      el.innerHTML = "";
+      return;
+    }
+    el.classList.remove("hidden");
+    el.innerHTML = `<div class="va-hw-head"><span class="va-hw-kicker">Kısayollarım</span></div>
+      <div class="va-hw-grid">${tiles.map(tileHtml).join("")}</div>`;
+  }
+
+  function refresh() {
+    if (_lastState) render(_lastState);
+  }
+
+  function go(key, tile) {
+    const w = WIDGETS.find((x) => x.key === key);
+    if (!w) return;
+    let data = {};
+    try {
+      data = JSON.parse(tile.getAttribute("data-hw-data") || "{}");
+    } catch (_) {}
+    try {
+      window.triggerHapticTap?.(8);
+    } catch (_) {}
+    w.go(_lastState, data);
+  }
+
+  function bind(el) {
+    if (_bound) return;
+    _bound = true;
+    el.addEventListener("click", async (ev) => {
+      if (document.documentElement.classList.contains("hle-lock")) return;
+      const act = ev.target.closest("[data-hw-act]");
+      if (act && el.contains(act)) {
+        ev.stopPropagation();
+        if (_busy) return;
+        if (act.getAttribute("data-hw-act") === "med-take") {
+          _busy = true;
+          act.disabled = true;
+          try {
+            await window.GarminMeds?.markToday?.(act.getAttribute("data-hw-med"), act.getAttribute("data-hw-slot"));
+          } finally {
+            _busy = false;
+            refresh();
+          }
+        }
+        return;
+      }
+      const tile = ev.target.closest("[data-hw-go]");
+      if (tile && el.contains(tile)) go(tile.getAttribute("data-hw-go"), tile);
+    });
+    el.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Enter" && ev.key !== " ") return;
+      const tile = ev.target.closest?.("[data-hw-go]");
+      if (!tile || ev.target !== tile) return;
+      ev.preventDefault();
+      go(tile.getAttribute("data-hw-go"), tile);
+    });
+  }
+
+  window.VitalArcWidgets = {
+    render,
+    refresh,
+    WIDGETS: WIDGETS.map((w) => ({ key: w.key, label: w.label })),
+    MAX_PICK,
+    available: (st) => WIDGETS.filter((w) => {
+      try {
+        return Boolean(w.build(st || _lastState));
+      } catch (_) {
+        return false;
+      }
+    }).map((w) => w.key),
+    autoKeys: (st) => build(st || _lastState).map((x) => x.w.key),
+  };
+})();

@@ -2511,6 +2511,7 @@ function renderDashboard() {
   // v210 — Bugünün bulgusu (daily-finding.js); varsayılan sıra hazırlık kartının hemen altı.
   try {
     window.VitalArcFinding?.render?.(state);
+    window.VitalArcWidgets?.render?.(state);
   } catch (e) {
     console.warn("daily finding render failed", e);
   }
@@ -2523,6 +2524,7 @@ function renderDashboard() {
       ["cycle-dashboard-card", focusProf.orders.cycle],
       ["immunity-radar-card", focusProf.orders.immunity],
       ["home-bars-card", focusProf.orders.biometrics],
+      ["home-widgets-card", focusProf.orders.widgets ?? (focusProf.orders.biometrics ?? 30) + 5],
       ["evening-weather-card", focusProf.orders.weather],
       ["lab-carousel-section", focusProf.orders.lab],
     ];

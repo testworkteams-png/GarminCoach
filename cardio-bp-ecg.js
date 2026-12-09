@@ -2201,6 +2201,9 @@
     _bpLogs = bpRes.data || [];
     _ecgRecs = ecgRes.data || [];
     renderSlides();
+    try {
+      window.VitalArcWidgets?.refresh?.();
+    } catch (_) {}
     if (typeof deps.onChanged === "function") deps.onChanged(true);
   }
 
@@ -2208,6 +2211,9 @@
     _bpLogs = Array.isArray(bpLogs) ? bpLogs : [];
     _ecgRecs = Array.isArray(ecgRecs) ? ecgRecs : [];
     renderSlides();
+    try {
+      window.VitalArcWidgets?.refresh?.();
+    } catch (_) {}
   }
 
   function init(nextDeps) {
