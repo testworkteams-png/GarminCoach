@@ -16,6 +16,7 @@
     { id: "users", label: "Kullanıcılar", icon: "users" },
     { id: "invites", label: "Davetler", icon: "ticket" },
     { id: "database", label: "Veritabanı", icon: "db" },
+    { id: "ai", label: "Yapay Zekâ", icon: "spark" },
     { id: "system", label: "Sistem", icon: "cog" },
   ];
   const TAB_KEY = "vitalarc-admin-tab";
@@ -162,6 +163,7 @@
     check: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
     search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
     chevron: '<polyline points="9 18 15 12 9 6"/>',
+    spark: '<path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/><path d="M19 3v4M17 5h4"/>',
   };
   function ic(name, cls = "adm-ic") {
     return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
@@ -542,7 +544,7 @@
   function renderView() {
     const el = document.getElementById("adm-view");
     if (!el) return;
-    const map = { overview: viewOverview, users: viewUsers, invites: viewInvites, database: viewDatabase, system: viewSystem };
+    const map = { overview: viewOverview, users: viewUsers, invites: viewInvites, database: viewDatabase, ai: viewAi, system: viewSystem };
     el.innerHTML = (map[_state.tab] || viewOverview)();
   }
 
@@ -1351,7 +1353,6 @@
       section("Android APK güncelleme", "Uygulama içi güncelleyicinin zorunlu sürüm kuralı", form) +
       viewDeviceSources() +
       viewHcDiag() +
-      viewAiTier() +
       viewBeta() +
       section("Hızlı bağlantılar", "Harici yönetim konsolları", links)
     );
@@ -1458,7 +1459,7 @@
     }
     return section(
       "Yapay zekâ kullanımı (paket bazında)",
-      "Son 30 gün, kullanıcıların bugünkü paketine göre. Temel pakette YZ kapalıdır: ortak havuz da kişisel anahtar da kullanılamaz.",
+      `Son ${_state.aiDays || 30} gün, kullanıcıların bugünkü paketine göre. Temel pakette YZ kapalıdır: ortak havuz da kişisel anahtar da kullanılamaz.`,
       body,
       `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadAiTier(true)">Yenile</button>`
     );
@@ -1467,7 +1468,7 @@
     if (!_state.sb || (_state.aiTierLoading && !force)) return;
     _state.aiTierLoading = true;
     try {
-      const { data, error } = await _state.sb.rpc("admin_ai_usage_by_tier", { p_days: 30 });
+      const { data, error } = await _state.sb.rpc("admin_ai_usage_by_tier", { p_days: _state.aiDays || 30 });
       if (error) throw new Error(error.message);
       _state.aiTier = Array.isArray(data) ? data : [];
       _state.aiTierErr = null;
@@ -1477,8 +1478,336 @@
     } finally {
       _state.aiTierLoading = false;
     }
-    if (_state.tab === "system") renderView();
+    if (_state.tab === "ai") renderView();
   }
+
+  // v200 — "Yapay Zekâ" sekmesi: ai_usage_events özetleri (model, özellik, kullanıcı, hata, maliyet) + model fiyatları.
+  const AI_FEATURE_LABELS = {
+    daily_insight: "Günlük YZ içgörüsü",
+    daily_coach: "Sabah koç notu",
+    workout_analysis: "Antrenman analizi",
+    weekly_report: "Haftalık strateji",
+    monthly_report: "Aylık rapor",
+    age_year_report: "Yeni yaş raporu",
+    coach_chat: "Koç sohbeti",
+    ecg_comment: "EKG yorumu",
+    ecg_ocr: "EKG belge okuma",
+    bp_ocr: "Tansiyon görseli okuma",
+    scale_analyze: "Vücut analizi yorumu",
+    scale_ocr: "Tartı görseli okuma",
+    lab_summary: "Tahlil özeti",
+    lab_ocr: "Tahlil belgesi okuma",
+    med_ocr: "İlaç etiketi okuma",
+    ai_test: "Anahtar bağlantı testi",
+    coach_other: "Diğer (motor)",
+    unknown: "Bilinmeyen",
+  };
+  const AI_PROVIDER_LABELS = { system: "VitalArc havuzu", gemini: "Gemini (kişisel)", openai: "OpenAI (kişisel)", anthropic: "Claude (kişisel)" };
+  const AI_ERROR_LABELS = {
+    QUOTA_EXCEEDED: "Kota / kredi doldu",
+    INVALID_KEY: "Geçersiz anahtar",
+    MODEL_NOT_FOUND: "Model bulunamadı",
+    TIMEOUT: "Zaman aşımı",
+    EMPTY_OR_BAD_JSON: "Boş / bozuk yanıt",
+    PROVIDER_ERROR: "Sağlayıcı hatası",
+    UNSUPPORTED_MEDIA: "Desteklenmeyen dosya",
+  };
+  const AI_DAY_OPTIONS = [7, 30, 90];
+  const AI_METRICS = [
+    { id: "cost_usd", label: "Maliyet" },
+    { id: "requests", label: "İstek" },
+    { id: "tokens", label: "Token" },
+  ];
+  function fmtUsd(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return "--";
+    if (n === 0) return "$0";
+    const digits = Math.abs(n) < 0.01 ? 4 : Math.abs(n) < 10 ? 3 : 2;
+    return `$${n.toLocaleString("tr-TR", { minimumFractionDigits: Math.min(2, digits), maximumFractionDigits: digits })}`;
+  }
+  function fmtDay(ymd) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ymd || ""));
+    return m ? `${m[3]}.${m[2]}` : "--";
+  }
+  function aiFeatureLabel(k) {
+    return AI_FEATURE_LABELS[k] || k || "—";
+  }
+  function aiErrLabel(k) {
+    return AI_ERROR_LABELS[k] || k || "Bilinmeyen";
+  }
+  function aiDaysBetween(fromIso, toIso) {
+    const out = [];
+    const d = new Date(`${fromIso}T00:00:00Z`);
+    const end = new Date(`${toIso}T00:00:00Z`);
+    while (d <= end && out.length < 400) {
+      out.push(d.toISOString().slice(0, 10));
+      d.setUTCDate(d.getUTCDate() + 1);
+    }
+    return out;
+  }
+
+  function viewAi() {
+    if (_state.aiDash == null && !_state.aiDashLoading) loadAiDash();
+    const days = _state.aiDays || 30;
+    const metric = _state.aiMetric || "cost_usd";
+    const seg = `<div class="adm-seg-ctl" role="tablist">${AI_DAY_OPTIONS.map(
+      (d) => `<button type="button" class="${d === days ? "is-active" : ""}" data-adm-ai-days="${d}">${d} gün</button>`
+    ).join("")}</div>
+      <button type="button" class="btn btn-sm" data-adm-ai-refresh="1">Yenile</button>`;
+
+    if (_state.aiDashErr) {
+      return (
+        section("Yapay zekâ kullanımı", "", `<div class="adm-empty is-crit">${ic("alert")}<div><strong>Veri alınamadı</strong><p>${esc(_state.aiDashErr)}</p></div></div>`, seg) +
+        viewAiTier()
+      );
+    }
+    const D = _state.aiDash;
+    if (!D) return section("Yapay zekâ kullanımı", "", `<div class="adm-skel adm-skel-block"></div>`, seg);
+
+    const t = D.totals || {};
+    const errRate = Number(t.requests) ? (Number(t.errors) / Number(t.requests)) * 100 : 0;
+    const since = D.tracking_since ? `Ölçüm ${fmtDateShort(D.tracking_since)} tarihinde başladı` : "Henüz kayıt yok — ilk YZ çağrısından sonra dolmaya başlar";
+    const kpis = `<div class="adm-kpis">
+      ${kpi("Toplam istek", fmtNum(t.requests), `Bugün ${fmtNum(t.today_requests)} · 7 gün ${fmtNum(t.last7_requests)}`)}
+      ${kpi("Havuz maliyeti", fmtUsd(t.pool_cost_usd), `Bugün ${fmtUsd(t.today_cost_usd)} · 7 gün ${fmtUsd(t.last7_cost_usd)}`)}
+      ${kpi("Token", fmtCompact(Number(t.input_tokens || 0) + Number(t.output_tokens || 0)), `Giriş ${fmtCompact(t.input_tokens)} · Çıkış ${fmtCompact(t.output_tokens)}`)}
+      ${kpi("Hata oranı", fmtPct(errRate, 1), `${fmtNum(t.errors)} hata · ort. ${fmtNum(t.avg_latency_ms)} ms`)}
+    </div>
+    <p class="adm-foot-note">${esc(since)}. ${fmtNum(t.users)} kullanıcı · havuz ${fmtNum(t.pool_requests)} istek · kişisel anahtar ${fmtNum(t.personal_requests)} istek${
+      Number(t.personal_cost_usd) > 0 ? ` (kullanıcının faturasına: ${fmtUsd(t.personal_cost_usd)})` : ""
+    }. Maliyet, model fiyat tablosuna göre tahminidir.</p>`;
+
+    // Günlük trend (tek seri: seçilen ölçü). Model kırılımı ipucunda.
+    const daysList = aiDaysBetween(D.from, D.to);
+    const byDay = {};
+    for (const r of D.daily || []) {
+      const k = String(r.d);
+      const o = (byDay[k] = byDay[k] || { cost_usd: 0, requests: 0, tokens: 0, models: [] });
+      o.cost_usd += Number(r.cost_usd) || 0;
+      o.requests += Number(r.requests) || 0;
+      o.tokens += Number(r.tokens) || 0;
+      o.models.push(r);
+    }
+    const fmtMetric = (v) => (metric === "cost_usd" ? fmtUsd(v) : metric === "tokens" ? fmtCompact(v) : fmtNum(v));
+    const max = Math.max(0, ...daysList.map((d) => byDay[d]?.[metric] || 0));
+    const bars = daysList
+      .map((d) => {
+        const o = byDay[d];
+        const v = o?.[metric] || 0;
+        const h = max > 0 ? Math.max(v > 0 ? 3 : 0, (v / max) * 100) : 0;
+        const tip = `${fmtDay(d)} · ${fmtMetric(v)}${
+          o ? "\n" + o.models.map((m) => `${m.model}: ${fmtMetric(m[metric])}`).join("\n") : ""
+        }`;
+        return `<div class="adm-ai-bar" title="${esc(tip)}"><span style="height:${h.toFixed(1)}%"></span></div>`;
+      })
+      .join("");
+    const metricSeg = `<div class="adm-seg-ctl" role="tablist">${AI_METRICS.map(
+      (m) => `<button type="button" class="${m.id === metric ? "is-active" : ""}" data-adm-ai-metric="${m.id}">${m.label}</button>`
+    ).join("")}</div>`;
+    const chart = `<div class="adm-ai-chart-head"><span class="adm-muted">En yüksek gün: <strong class="mono">${fmtMetric(max)}</strong></span>${metricSeg}</div>
+      <div class="adm-ai-chart" role="img" aria-label="Günlük ${esc(AI_METRICS.find((m) => m.id === metric)?.label || "")}">${bars}</div>
+      <div class="adm-ai-chart-axis mono"><span>${esc(fmtDay(D.from))}</span><span>${esc(fmtDay(D.to))}</span></div>`;
+
+    const table = (head, rows, empty) =>
+      rows.length
+        ? `<div class="adm-table-wrap"><table class="adm-table"><thead><tr>${head}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`
+        : `<div class="adm-allgood"><span>${esc(empty)}</span></div>`;
+
+    const totalCost = Math.max(1e-9, Number(t.cost_usd) || 0);
+    const modelRows = (D.by_model || []).map((m) => {
+      const er = Number(m.requests) ? (Number(m.errors) / Number(m.requests)) * 100 : 0;
+      const share = (Number(m.cost_usd) / totalCost) * 100;
+      return `<tr>
+        <td class="mono">${esc(m.model)}</td>
+        <td>${esc(m.is_personal ? AI_PROVIDER_LABELS[m.provider] || m.provider : "VitalArc havuzu")}</td>
+        <td class="num">${fmtNum(m.requests)}</td>
+        <td class="num">${fmtCompact(m.input_tokens)}</td>
+        <td class="num">${fmtCompact(m.output_tokens)}</td>
+        <td><div class="adm-cell-bar"><span class="mono">${fmtUsd(m.cost_usd)}</span>${usageBar(share, "ok")}</div></td>
+        <td class="num${er >= 20 ? " is-crit" : er >= 5 ? " is-warn" : ""}">${fmtPct(er, 1)}</td>
+        <td class="num">${fmtNum(m.avg_latency_ms)} ms</td>
+      </tr>`;
+    });
+    const models = section(
+      "Model dağılımı",
+      "Hangi model ne kadar kullanıldı · kişisel anahtar maliyeti kullanıcının kendi faturasına gider",
+      table(
+        `<th>Model</th><th>Kaynak</th><th class="num">İstek</th><th class="num">Giriş tok.</th><th class="num">Çıkış tok.</th><th>Maliyet</th><th class="num">Hata</th><th class="num">Ort. süre</th>`,
+        modelRows,
+        "Bu dönemde YZ çağrısı yok."
+      )
+    );
+
+    const featRows = (D.by_feature || []).map(
+      (f) => `<tr>
+        <td>${esc(aiFeatureLabel(f.feature))}</td>
+        <td class="num">${fmtNum(f.users)}</td>
+        <td class="num">${fmtNum(f.requests)}</td>
+        <td class="num">${fmtCompact(f.tokens)}</td>
+        <td class="num mono">${fmtUsd(f.cost_usd)}</td>
+        <td class="num mono">${Number(f.requests) ? fmtUsd(Number(f.cost_usd) / Number(f.requests)) : "--"}</td>
+        <td class="num${Number(f.errors) ? " is-warn" : ""}">${fmtNum(f.errors)}</td>
+      </tr>`
+    );
+    const features = section(
+      "Özellik bazında",
+      "Hangi YZ özelliği ne kadar harcıyor · istek başı maliyet",
+      table(
+        `<th>Özellik</th><th class="num">Kişi</th><th class="num">İstek</th><th class="num">Token</th><th class="num">Maliyet</th><th class="num">İstek başı</th><th class="num">Hata</th>`,
+        featRows,
+        "Bu dönemde YZ çağrısı yok."
+      )
+    );
+
+    const userRows = (D.top_users || []).map(
+      (u) => `<tr>
+        <td><button type="button" class="adm-linkbtn" data-adm-ai-user="${esc(u.user_id)}">${esc(u.display_name || String(u.user_id).slice(0, 8))}</button></td>
+        <td>${tierBadge(u.plan_tier)}${u.uses_personal ? ` <span class="adm-tag is-info">kişisel anahtar</span>` : ""}</td>
+        <td class="num">${fmtNum(u.requests)}</td>
+        <td class="num">${fmtCompact(u.tokens)}</td>
+        <td class="num mono">${fmtUsd(u.pool_cost_usd)}</td>
+        <td class="num${Number(u.errors) ? " is-warn" : ""}">${fmtNum(u.errors)}</td>
+      </tr>`
+    );
+    const users = section(
+      "En çok kullananlar",
+      "İlk 10 kullanıcı · havuz maliyetine göre",
+      table(`<th>Kullanıcı</th><th>Paket</th><th class="num">İstek</th><th class="num">Token</th><th class="num">Havuz maliyeti</th><th class="num">Hata</th>`, userRows, "Bu dönemde YZ kullanan yok.")
+    );
+
+    const tierRows = (D.by_tier || [])
+      .filter((r) => r.plan_tier === "plus" || r.plan_tier === "pro")
+      .map((r) => {
+        const per = Number(r.users) ? Number(r.pool_cost_usd) / Number(r.users) : 0;
+        return `<div><span>${esc(tierLabels[r.plan_tier] || r.plan_tier)} · kişi başı havuz maliyeti</span><strong class="mono">${fmtUsd(per)}</strong><em>${fmtNum(r.users)} kişi · ${fmtNum(r.requests)} istek · ${days} gün</em></div>`;
+      })
+      .join("");
+    const tiers = tierRows
+      ? section("Paket ekonomisi", "YZ kullanan kişi başına ortalama havuz maliyeti (abonelik fiyatıyla karşılaştır)", `<div class="adm-metrics">${tierRows}</div>`)
+      : "";
+
+    const codes = Object.entries(D.error_codes || {}).sort((a, b) => b[1] - a[1]);
+    const codeChips = codes.length
+      ? `<div class="adm-tags-row">${codes.map(([k, n]) => `<span class="adm-tag ${k === "QUOTA_EXCEEDED" || k === "INVALID_KEY" ? "is-crit" : "is-warn"}">${esc(aiErrLabel(k))} · ${fmtNum(n)}</span>`).join("")}</div>`
+      : "";
+    const errItems = (D.errors || []).slice(0, 12).map((e) => ({
+      level: e.error_code === "QUOTA_EXCEEDED" && !e.is_personal ? "crit" : "warn",
+      title: `${aiErrLabel(e.error_code)} · ${aiFeatureLabel(e.feature)}`,
+      sub: `${fmtRel(e.created_at)} · ${e.display_name || "—"} · ${e.is_personal ? AI_PROVIDER_LABELS[e.provider] || e.provider : "VitalArc havuzu"}${e.model ? ` · ${e.model}` : ""}${e.http_status ? ` · HTTP ${e.http_status}` : ""}`,
+      uid: e.user_id || null,
+    }));
+    const errors = section(
+      "Hata akışı",
+      "Son hatalar · havuzda kota dolması kırmızı",
+      codeChips + issueList(errItems, "Bu dönemde YZ hatası yok.")
+    );
+
+    return section("Yapay zekâ kullanımı", `Son ${days} gün · İstanbul saatiyle`, kpis + chart, seg) + models + features + users + tiers + errors + viewAiPrices(D.prices || []) + viewAiTier();
+  }
+
+  function viewAiPrices(prices) {
+    _state.aiPrices = prices;
+    const ed = _state.aiPriceEdit || {};
+    const rows = prices.map(
+      (p, i) => `<tr>
+        <td class="mono">${esc(p.model_pattern)}</td>
+        <td>${esc(p.provider)}</td>
+        <td class="num mono">$${esc(p.input_per_mtok)}</td>
+        <td class="num mono">$${esc(p.output_per_mtok)}</td>
+        <td class="adm-muted">${esc(p.note || "")}</td>
+        <td class="num"><button type="button" class="btn btn-sm" data-adm-ai-price-edit="${i}">Düzenle</button> <button type="button" class="btn btn-sm" data-adm-ai-price-del="${i}">Sil</button></td>
+      </tr>`
+    );
+    const sel = (v) => ["gemini", "openai", "anthropic"].map((o) => `<option value="${o}"${o === v ? " selected" : ""}>${o}</option>`).join("");
+    const form = `<form class="st-form-2col adm-ai-price-form" data-adm-ai-price-form="1">
+        <div class="field"><label for="adm-ai-pr-model">Model (önek)</label><input id="adm-ai-pr-model" type="text" maxlength="80" placeholder="gemini-3.6-flash" value="${esc(ed.model_pattern || "")}" required /></div>
+        <div class="field"><label for="adm-ai-pr-provider">Sağlayıcı</label><select id="adm-ai-pr-provider">${sel(ed.provider || "gemini")}</select></div>
+        <div class="field"><label for="adm-ai-pr-in">Giriş $ / 1M token</label><input id="adm-ai-pr-in" type="number" step="0.0001" min="0" max="1000" value="${esc(ed.input_per_mtok ?? "")}" required /></div>
+        <div class="field"><label for="adm-ai-pr-out">Çıkış $ / 1M token</label><input id="adm-ai-pr-out" type="number" step="0.0001" min="0" max="1000" value="${esc(ed.output_per_mtok ?? "")}" required /></div>
+        <div class="field st-col-span-2"><label for="adm-ai-pr-note">Not</label><input id="adm-ai-pr-note" type="text" maxlength="200" value="${esc(ed.note || "")}" /></div>
+        <div class="st-col-span-2 st-form-actions"><button type="submit" class="btn btn-primary btn-sm">Fiyatı kaydet</button></div>
+        <small class="st-field-hint st-col-span-2">Model adı önekle eşleşir; en uzun eşleşen satır kullanılır (ör. "gemini" tüm Gemini modelleri için varsayılan). Yeni fiyat yalnızca bundan sonraki çağrılara uygulanır.</small>
+      </form>`;
+    return section(
+      "Model fiyatları",
+      "USD / 1M token · maliyet tahmini bu tabloya göre hesaplanır",
+      `<div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>Model</th><th>Sağlayıcı</th><th class="num">Giriş</th><th class="num">Çıkış</th><th>Not</th><th></th></tr></thead><tbody>${rows.join("")}</tbody></table></div>${form}`
+    );
+  }
+
+  async function loadAiDash(force) {
+    if (!_state.sb || (_state.aiDashLoading && !force)) return;
+    _state.aiDashLoading = true;
+    try {
+      const { data, error } = await _state.sb.rpc("admin_ai_usage_dashboard", { p_days: _state.aiDays || 30 });
+      if (error) throw new Error(error.message);
+      _state.aiDash = data || {};
+      _state.aiDashErr = null;
+    } catch (e) {
+      _state.aiDashErr = String(e?.message || e);
+      _state.aiDash = null;
+    } finally {
+      _state.aiDashLoading = false;
+    }
+    if (_state.tab === "ai") renderView();
+  }
+
+  document.addEventListener("click", async (ev) => {
+    const el = ev.target?.closest?.("[data-adm-ai-days],[data-adm-ai-metric],[data-adm-ai-refresh],[data-adm-ai-user],[data-adm-ai-price-edit],[data-adm-ai-price-del]");
+    if (!el || !_state.isAdmin) return;
+    if (el.hasAttribute("data-adm-ai-days")) {
+      const d = Number(el.getAttribute("data-adm-ai-days"));
+      if (!AI_DAY_OPTIONS.includes(d)) return;
+      _state.aiDays = d;
+      _state.aiDash = null;
+      renderView();
+      loadAiDash(true);
+      loadAiTier(true);
+    } else if (el.hasAttribute("data-adm-ai-metric")) {
+      const m = el.getAttribute("data-adm-ai-metric");
+      if (!AI_METRICS.some((x) => x.id === m)) return;
+      _state.aiMetric = m;
+      renderView();
+    } else if (el.hasAttribute("data-adm-ai-refresh")) {
+      loadAiDash(true);
+      loadAiTier(true);
+    } else if (el.hasAttribute("data-adm-ai-user")) {
+      openUserModal(el.getAttribute("data-adm-ai-user"));
+    } else if (el.hasAttribute("data-adm-ai-price-edit")) {
+      const p = (_state.aiPrices || [])[Number(el.getAttribute("data-adm-ai-price-edit"))];
+      if (!p) return;
+      _state.aiPriceEdit = { ...p };
+      renderView();
+      document.getElementById("adm-ai-pr-model")?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    } else if (el.hasAttribute("data-adm-ai-price-del")) {
+      const p = (_state.aiPrices || [])[Number(el.getAttribute("data-adm-ai-price-del"))];
+      if (!p || !window.confirm(`"${p.model_pattern}" fiyat satırı silinsin mi?`)) return;
+      const { error } = await _state.sb.rpc("admin_delete_ai_price", { p_model_pattern: p.model_pattern });
+      window.showToast?.(error ? `Hata: ${error.message}` : "Fiyat satırı silindi.");
+      if (!error) loadAiDash(true);
+    }
+  });
+  document.addEventListener("submit", async (ev) => {
+    const form = ev.target?.closest?.("[data-adm-ai-price-form]");
+    if (!form || !_state.sb) return;
+    ev.preventDefault();
+    const val = (id) => document.getElementById(id)?.value ?? "";
+    const btn = form.querySelector("button[type=submit]");
+    if (btn) btn.disabled = true;
+    const { error } = await _state.sb.rpc("admin_upsert_ai_price", {
+      p_model_pattern: val("adm-ai-pr-model").trim(),
+      p_provider: val("adm-ai-pr-provider"),
+      p_input: Number(val("adm-ai-pr-in")),
+      p_output: Number(val("adm-ai-pr-out")),
+      p_note: val("adm-ai-pr-note").trim() || null,
+    });
+    if (btn) btn.disabled = false;
+    window.showToast?.(error ? `Hata: ${error.message}` : "Fiyat kaydedildi.");
+    if (!error) {
+      _state.aiPriceEdit = null;
+      loadAiDash(true);
+    }
+  });
 
   // v195 — Beta özellikleri: kişi bazında bayrak (athlete_settings.feature_flags; yalnızca yönetici RPC'si değiştirir).
   const BETA_FLAGS = [{ key: "home_layout", label: "Ana sayfamı düzenle" }];
@@ -1880,6 +2209,7 @@
     addDeviceSource,
     loadHcDiag,
     loadAiTier,
+    loadAiDash,
     loadBeta,
     isAdmin: () => _state.isAdmin,
   };

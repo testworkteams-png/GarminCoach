@@ -44,6 +44,21 @@ export interface AiJsonRequest {
   timeoutMs?: number;
   totalDeadlineMs?: number;
   preferPdfModels?: boolean;
+  // v200 — Kullanım ölçümü: hangi kullanıcı / özellik için çağrıldığı (ai_usage_events'e yazılır).
+  usage?: AiUsageMeta;
+}
+
+export interface AiUsageMeta {
+  userId?: string | null;
+  feature: string;
+}
+
+// v200 — Bir callAiJson çağrısı boyunca sağlayıcıya giden denemelerin token toplamı.
+interface AiMeter {
+  attempts: number;
+  inputTokens: number;
+  outputTokens: number;
+  lastModel: string | null;
 }
 
 export interface AiJsonResult {
@@ -56,6 +71,10 @@ export interface AiJsonResult {
   errorMessage: string | null;
   httpStatus?: number;
   debug: string[];
+  inputTokens?: number;
+  outputTokens?: number;
+  attempts?: number;
+  latencyMs?: number;
 }
 
 const VALID_PROVIDERS = new Set<AiProvider>(["system", "gemini", "openai", "anthropic"]);
@@ -198,7 +217,8 @@ async function callGeminiProvider(
   providerUsed: AiProvider,
   isPersonalKey: boolean,
   customModel: string | null,
-  req: AiJsonRequest
+  req: AiJsonRequest,
+  meter: AiMeter
 ): Promise<AiJsonResult> {
   const debug: string[] = [];
   const label = PROVIDER_LABELS[providerUsed];
@@ -252,6 +272,8 @@ async function callGeminiProvider(
         payload.systemInstruction = { parts: [{ text: req.systemPrompt }] };
       }
 
+      meter.attempts += 1;
+      meter.lastModel = modelName;
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`, {
         method: "POST",
         headers: {
@@ -328,6 +350,9 @@ async function callGeminiProvider(
       }
 
       const data = await res.json();
+      const um = data?.usageMetadata || {};
+      meter.inputTokens += Number(um.promptTokenCount) || 0;
+      meter.outputTokens += (Number(um.candidatesTokenCount) || 0) + (Number(um.thoughtsTokenCount) || 0);
       const parts: any[] = (data?.candidates?.[0]?.content?.parts || []).filter((p: any) => !p?.thought);
       const texts = parts.map((p: any) => String(p?.text || "")).filter(Boolean);
       const joined = texts.join("\n").trim();
@@ -386,7 +411,8 @@ async function callGeminiProvider(
 async function callOpenAiProvider(
   apiKey: string,
   customModel: string | null,
-  req: AiJsonRequest
+  req: AiJsonRequest,
+  meter: AiMeter
 ): Promise<AiJsonResult> {
   const debug: string[] = [];
   const providerUsed: AiProvider = "openai";
@@ -472,6 +498,8 @@ async function callOpenAiProvider(
         body.temperature = temperature;
       }
 
+      meter.attempts += 1;
+      meter.lastModel = modelId;
       const res = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
         headers: {
@@ -536,6 +564,9 @@ async function callOpenAiProvider(
       }
 
       const data = await res.json();
+      meter.inputTokens += Number(data?.usage?.prompt_tokens) || 0;
+      meter.outputTokens += Number(data?.usage?.completion_tokens) || 0;
+      if (data?.model) meter.lastModel = String(data.model);
       const rawContent = data?.choices?.[0]?.message?.content;
       const rawText = Array.isArray(rawContent)
         ? rawContent.map((p: any) => String(p?.text || "")).join("\n")
@@ -583,7 +614,8 @@ async function callOpenAiProvider(
 async function callAnthropicProvider(
   apiKey: string,
   customModel: string | null,
-  req: AiJsonRequest
+  req: AiJsonRequest,
+  meter: AiMeter
 ): Promise<AiJsonResult> {
   const debug: string[] = [];
   const providerUsed: AiProvider = "anthropic";
@@ -653,6 +685,8 @@ async function callAnthropicProvider(
     }
 
     try {
+      meter.attempts += 1;
+      meter.lastModel = modelId;
       const res = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: {
@@ -735,6 +769,13 @@ async function callAnthropicProvider(
       }
 
       const data = await res.json();
+      const au = data?.usage || {};
+      meter.inputTokens +=
+        (Number(au.input_tokens) || 0) +
+        (Number(au.cache_creation_input_tokens) || 0) +
+        (Number(au.cache_read_input_tokens) || 0);
+      meter.outputTokens += Number(au.output_tokens) || 0;
+      if (data?.model) meter.lastModel = String(data.model);
       const rawText = (Array.isArray(data?.content) ? data.content : [])
         .filter((b: any) => b?.type === "text")
         .map((b: any) => String(b?.text || ""))
@@ -779,7 +820,72 @@ async function callAnthropicProvider(
   };
 }
 
+// v200 — Kullanım kaydı. Yalnızca sağlayıcıya en az bir istek gittiyse yazılır (PLAN_REQUIRED vb. yazılmaz).
+// PostgREST'e service_role ile düz fetch: _shared içinde ek bağımlılık yok. Kayıt hatası YZ yanıtını asla bozmaz.
+async function logAiUsage(
+  config: UserAiConfig,
+  req: AiJsonRequest,
+  res: AiJsonResult,
+  meter: AiMeter,
+  latencyMs: number
+): Promise<void> {
+  const url = (Deno.env.get("SUPABASE_URL") || "").trim();
+  const key = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").trim();
+  if (!url || !key) return;
+  const userId = req.usage?.userId && /^[0-9a-f-]{36}$/i.test(req.usage.userId) ? req.usage.userId : null;
+  const rawModel = res.modelUsed || meter.lastModel;
+  const row = {
+    user_id: userId,
+    feature: String(req.usage?.feature || "unknown").slice(0, 40),
+    provider: res.providerUsed,
+    model: rawModel ? String(rawModel).replace(/^models\//, "").slice(0, 80) : null,
+    is_personal: Boolean(res.isPersonalKey),
+    plan_tier: config.planTier ?? null,
+    ok: Boolean(res.ok),
+    error_code: res.ok ? null : res.errorCode,
+    http_status: res.ok ? null : res.httpStatus ?? null,
+    input_tokens: Math.max(0, Math.round(meter.inputTokens)),
+    output_tokens: Math.max(0, Math.round(meter.outputTokens)),
+    attempts: Math.min(meter.attempts, 30000),
+    latency_ms: Math.round(latencyMs),
+  };
+  try {
+    const r = await fetch(`${url}/rest/v1/ai_usage_events`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        Prefer: "return=minimal",
+      },
+      signal: AbortSignal.timeout(4000),
+      body: JSON.stringify(row),
+    });
+    if (!r.ok) console.warn("ai usage log HTTP", r.status, (await r.text().catch(() => "")).slice(0, 160));
+  } catch (e) {
+    console.warn("ai usage log err:", String(e).slice(0, 120));
+  }
+}
+
 export async function callAiJson(config: UserAiConfig, req: AiJsonRequest): Promise<AiJsonResult> {
+  const meter: AiMeter = { attempts: 0, inputTokens: 0, outputTokens: 0, lastModel: null };
+  const started = Date.now();
+  const res = await callAiJsonInner(config, req, meter);
+  const latencyMs = Date.now() - started;
+  res.inputTokens = meter.inputTokens;
+  res.outputTokens = meter.outputTokens;
+  res.attempts = meter.attempts;
+  res.latencyMs = latencyMs;
+  if (meter.attempts > 0) {
+    const p = logAiUsage(config, req, res, meter, latencyMs);
+    const er = (globalThis as any).EdgeRuntime;
+    if (er && typeof er.waitUntil === "function") er.waitUntil(p);
+    else await p;
+  }
+  return res;
+}
+
+async function callAiJsonInner(config: UserAiConfig, req: AiJsonRequest, meter: AiMeter): Promise<AiJsonResult> {
   // v194 — Merkezi paket kuralı: Temel (ya da planı bildirilmemiş) istek hiçbir sağlayıcıya gitmez.
   if (!aiAllowedForTier(config.planTier)) {
     return {
@@ -820,7 +926,7 @@ export async function callAiJson(config: UserAiConfig, req: AiJsonRequest): Prom
         debug: ["NO_API_KEY"],
       };
     }
-    return await callGeminiProvider(sysKey, "system", false, null, req);
+    return await callGeminiProvider(sysKey, "system", false, null, req, meter);
   }
 
   const key = (config.apiKey || "").trim();
@@ -838,15 +944,15 @@ export async function callAiJson(config: UserAiConfig, req: AiJsonRequest): Prom
   }
 
   if (config.provider === "openai") {
-    return await callOpenAiProvider(key, config.model, req);
+    return await callOpenAiProvider(key, config.model, req, meter);
   }
   if (config.provider === "anthropic") {
-    return await callAnthropicProvider(key, config.model, req);
+    return await callAnthropicProvider(key, config.model, req, meter);
   }
-  return await callGeminiProvider(key, "gemini", true, config.model, req);
+  return await callGeminiProvider(key, "gemini", true, config.model, req, meter);
 }
 
-export async function testAiProviderConnection(config: UserAiConfig): Promise<{
+export async function testAiProviderConnection(config: UserAiConfig, userId?: string | null): Promise<{
   ok: boolean;
   provider: AiProvider;
   modelUsed: string | null;
@@ -861,6 +967,7 @@ export async function testAiProviderConnection(config: UserAiConfig): Promise<{
     maxOutputTokens: 256,
     timeoutMs: 15000,
     totalDeadlineMs: 25000,
+    usage: { userId: userId ?? null, feature: "ai_test" },
   });
   return {
     ok: res.ok,

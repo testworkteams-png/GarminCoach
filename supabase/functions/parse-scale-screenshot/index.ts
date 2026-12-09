@@ -420,6 +420,7 @@ async function handleAnalyzeBodyComposition(supabase: any, authUser: any, body: 
     maxOutputTokens: 900,
     timeoutMs: 18000,
     totalDeadlineMs: 35000,
+    usage: { userId: authUser.id, feature: "scale_analyze" },
   });
   await recordPersonalAiStatus(supabase, authUser.id, prevAiError, aiRes);
 
@@ -618,6 +619,7 @@ Deno.serve(async (req: Request) => {
 
     const aiRes = await callAiJson(aiConfig, {
       prompt: EXTRACTION_PROMPT,
+      usage: { userId: authUser.id, feature: "scale_ocr" },
       files: [{ mimeType, dataBase64: base64Data }],
       temperature: 0.1,
       maxOutputTokens: 900,

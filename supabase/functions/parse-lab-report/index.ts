@@ -537,6 +537,7 @@ Yalnızca şu JSON şemasını döndür: {"summary": "3-4 cümlelik akıcı Tür
 
   const aiRes = await callAiJson(aiConfig, {
     prompt: focusPrompt,
+    usage: { userId: authUser.id, feature: "lab_summary" },
     temperature: 0.3,
     maxOutputTokens: 900,
     timeoutMs: 35000,
@@ -653,6 +654,7 @@ async function handleParseMedicationLabel(
 
   const aiRes = await callAiJson(aiConfig, {
     prompt: MED_LABEL_PROMPT,
+    usage: { userId, feature: "med_ocr" },
     files: [{ mimeType: mime, dataBase64: data }],
     temperature: 0.1,
     maxOutputTokens: 1600,
@@ -761,6 +763,7 @@ Deno.serve(async (req: Request) => {
 
     const aiRes = await callAiJson(aiConfig, {
       prompt: PROMPT,
+      usage: { userId: authUser.id, feature: "lab_ocr" },
       files: [
         {
           mimeType: mime,

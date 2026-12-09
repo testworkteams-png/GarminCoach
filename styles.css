@@ -17586,6 +17586,10 @@ body.profile-menu-open .layout,
   min-width: 52px;
 }
 
+.adm-cell-bar .adm-bar-fill {
+  min-width: 0;
+}
+
 .adm-more {
   align-self: flex-start;
 }
@@ -17789,6 +17793,72 @@ html[data-theme="weather_sunny"] .adm-seg.is-plus {
 
 html[data-theme="weather_sunny"] .adm-note {
   background: #f6f7f4;
+}
+
+/* v200 — Yönetici paneli: Yapay Zekâ sekmesi */
+.adm-ai-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 16px 0 8px;
+  font-size: 12px;
+}
+.adm-ai-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 132px;
+  padding: 8px 0 0;
+  border-bottom: 1px solid var(--border);
+}
+.adm-ai-bar {
+  flex: 1 1 0;
+  min-width: 2px;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  cursor: default;
+}
+.adm-ai-bar span {
+  display: block;
+  width: 100%;
+  background: var(--accent, #d4943a);
+  border-radius: 4px 4px 0 0;
+  opacity: 0.85;
+  transition: opacity 0.15s ease;
+}
+.adm-ai-bar:hover span {
+  opacity: 1;
+}
+.adm-ai-bar:hover {
+  background: var(--bg-hover);
+  border-radius: 4px 4px 0 0;
+}
+.adm-ai-chart-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+.adm-linkbtn {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.adm-linkbtn:hover {
+  text-decoration-color: var(--accent, #d4943a);
+}
+.adm-ai-price-form {
+  margin-top: 14px;
 }
 
 /* Responsive */

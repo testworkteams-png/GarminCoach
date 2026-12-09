@@ -843,6 +843,7 @@ Tam olarak şu geçerli JSON şemasını döndür:
     maxOutputTokens: 800,
     timeoutMs: 22000,
     totalDeadlineMs: 45000,
+    usage: { userId, feature: "daily_insight" },
   });
   await recordPersonalAiStatus(supabase, userId, prevAiError, aiRes);
 

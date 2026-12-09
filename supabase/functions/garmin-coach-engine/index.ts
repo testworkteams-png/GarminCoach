@@ -1368,6 +1368,7 @@ async function callUserAiJson(
     totalDeadlineMs?: number;
     files?: { mimeType: string; dataBase64: string; filename?: string }[];
     preferPdfModels?: boolean;
+    feature?: string;
   }
 ): Promise<AiJsonResult> {
   const aiConfig = withPlanTier(
@@ -1386,6 +1387,7 @@ async function callUserAiJson(
     totalDeadlineMs: opts?.totalDeadlineMs ?? 50000,
     files: opts?.files,
     preferPdfModels: opts?.preferPdfModels,
+    usage: { userId, feature: opts?.feature || "coach_other" },
   });
   await recordPersonalAiStatus(supabase, userId, prevErr, res);
   return res;
@@ -3572,7 +3574,7 @@ JSON döndür: {"summary":"1-2 kısa vurucu kondisyon cümlesi","highlight":"En 
       userId,
       { aiConfig: workoutAiConfig, prevAiError: integration?.ai_last_error || null },
       prompt,
-      { temperature: 0.25, maxOutputTokens: 1100 }
+      { temperature: 0.25, maxOutputTokens: 1100, feature: "workout_analysis" }
     );
     if (aiRes.ok && aiRes.data) {
       aiParsed = aiRes.data;
@@ -3869,7 +3871,7 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
         userId,
         { aiConfig, prevAiError: integration?.ai_last_error || null },
         prompt,
-        { temperature: 0.25, maxOutputTokens: 1100 }
+        { temperature: 0.25, maxOutputTokens: 1100, feature: "daily_coach" }
       );
       if (aiRes.ok && aiRes.data) {
         aiResult = { ...aiRes.data, model_used: aiRes.modelUsed };
@@ -4115,7 +4117,7 @@ JSON döndür: {"ai_executive_summary": "...", "weekly_schedule": [{"day":"Pazar
     userId,
     { aiConfig, prevAiError: integration?.ai_last_error || null },
     prompt,
-    { temperature: 0.25, maxOutputTokens: 1100 }
+    { temperature: 0.25, maxOutputTokens: 1100, feature: "weekly_report" }
   );
   if (aiConfig.isPersonal && !weeklyAiRes.ok) {
     const errMsg = weeklyAiRes.errorMessage || "Kişisel YZ anahtarınız yanıt vermedi.";
@@ -4337,7 +4339,7 @@ JSON döndür (başka metin ekleme):
     userId,
     { aiConfig, prevAiError: integration?.ai_last_error || null },
     prompt,
-    { temperature: 0.25, maxOutputTokens: 1100 }
+    { temperature: 0.25, maxOutputTokens: 1100, feature: "monthly_report" }
   );
   if (aiConfig.isPersonal && !ceoAiRes.ok) {
     const errMsg = ceoAiRes.errorMessage || "Kişisel YZ anahtarınız yanıt vermedi.";
@@ -6345,7 +6347,7 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
           userId,
           { aiConfig, prevAiError: integration?.ai_last_error || null },
           prompt,
-          { temperature: 0.4, maxOutputTokens: 1100 }
+          { temperature: 0.4, maxOutputTokens: 1100, feature: "age_year_report" }
         );
         if (aiConfig.isPersonal && !aiRes.ok) {
           return reply({
@@ -6467,7 +6469,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         userId,
         { aiConfig, prevAiError: integration?.ai_last_error || null },
         prompt,
-        { temperature: 0.25, maxOutputTokens: 1100 }
+        { temperature: 0.25, maxOutputTokens: 1100, feature: "coach_chat" }
       );
       const aiAnswer = coachAiRes.ok ? coachAiRes.data : null;
       const ansText = aiAnswer?.answer || aiAnswer?.yanit || aiAnswer?.response;
@@ -6985,7 +6987,7 @@ JSON döndür (başka metin ekleme): {"comment":"..."}`;
         userId,
         { aiConfig, prevAiError: integration?.ai_last_error || null },
         prompt,
-        { temperature: 0.3, maxOutputTokens: 800 }
+        { temperature: 0.3, maxOutputTokens: 800, feature: "ecg_comment" }
       );
       let comment = typeof ecgAiRes.data?.comment === "string" ? ecgAiRes.data.comment.trim() : "";
       if (!ecgAiRes.ok || !comment) {
@@ -7061,6 +7063,7 @@ Yalnızca JSON döndür: {"app":"samsung","device_type":"watch","readings":[{"da
         { aiConfig, prevAiError: integration?.ai_last_error || null },
         bpPrompt,
         {
+          feature: "bp_ocr",
           files: [{ mimeType: mime, dataBase64: b64 }],
           temperature: 0.1,
           maxOutputTokens: 3000,
@@ -7267,6 +7270,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         { aiConfig, prevAiError: integration?.ai_last_error || null },
         ecgPrompt,
         {
+          feature: "ecg_ocr",
           files: [
             {
               mimeType: normMime,
@@ -7428,7 +7432,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         allowSystemGemini: aiConfig.allowSystemGemini,
         isPersonal: true,
         planTier: effectiveTier,
-      });
+      }, userId);
       if (!testRes.ok) {
         return reply({
           ok: false,
@@ -7505,7 +7509,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
           allowSystemGemini: aiConfig.allowSystemGemini,
           isPersonal: true,
           planTier: effectiveTier,
-        });
+        }, userId);
         if (!testRes.ok) {
           return reply({
             ok: false,
