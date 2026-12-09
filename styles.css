@@ -18995,3 +18995,22 @@ html[data-theme="weather_sunny"] .ecg-error { color: #a23b30; }
 @keyframes ecg-ai-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ecg-ai-loading { animation: none; } }
 html[data-theme="weather_sunny"] .ecg-ai-box { background: rgba(168, 109, 28, 0.07); border-color: rgba(168, 109, 28, 0.25); }
+
+/* v179 — EKG izi (PDF/görsel) ve tam ekran görüntüleyici */
+.ecg-trace {
+  margin-top: 6px; border-radius: 10px; overflow: hidden; cursor: zoom-in;
+  background: #fff; border: 1px solid rgba(255, 255, 255, 0.1); min-height: 64px;
+}
+.ecg-trace > p { padding: 14px; margin: 0; background: #181916; }
+.ecg-trace-page, .ecg-trace-img { display: block; max-width: none; }
+.ecg-trace-page + .ecg-trace-page { border-top: 1px solid #ddd; }
+.ecg-trace-hint { font-size: 11px; color: var(--text-secondary); margin-top: 4px; text-align: right; }
+.ecg-trend-note { font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); }
+.ecg-trace-viewer { position: fixed; inset: 0; z-index: 1300; display: none; background: rgba(10, 10, 9, 0.96); }
+.ecg-trace-viewer.open { display: block; }
+.ecg-trace-scroll { position: absolute; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch; padding-top: 56px; }
+.ecg-trace-scroll .ecg-trace-page, .ecg-trace-scroll .ecg-trace-img { background: #fff; }
+.ecg-trace-close { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 12px; z-index: 2; }
+html[data-theme="weather_sunny"] .ecg-trace { border-color: rgba(0, 0, 0, 0.12); }
+html[data-theme="weather_sunny"] .ecg-trace > p { background: #f1f2ee; }
+html[data-theme="weather_sunny"] .ecg-trend-note { background: rgba(0, 0, 0, 0.035); }

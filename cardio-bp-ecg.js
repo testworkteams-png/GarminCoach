@@ -385,7 +385,22 @@
         _ecgChart = null;
       }
       const series = [..._ecgRecs].slice(0, 20).reverse();
-      if (series.length > 0) {
+      // v179 — Tek günde toplanmış kayıtlar anlamsız kısa bir çizgi üretir: en az 2 farklı gün yoksa not göster.
+      const dayCount = new Set(series.map((r) => fmtDateShort(r.recorded_at))).size;
+      const wrap = canvas.parentElement;
+      let trendNote = wrap?.parentElement?.querySelector(".ecg-trend-note");
+      if (wrap && !trendNote) {
+        trendNote = document.createElement("div");
+        trendNote.className = "ecg-trend-note mt-12";
+        wrap.insertAdjacentElement("beforebegin", trendNote);
+      }
+      const showTrend = series.length > 0 && dayCount >= 2;
+      if (wrap) wrap.classList.toggle("hidden", !showTrend);
+      if (trendNote) {
+        trendNote.classList.toggle("hidden", showTrend || series.length === 0);
+        trendNote.textContent = "Nabız eğilimi için farklı günlerde en az 2 EKG kaydı gerekir. EKG izini görmek için kayda dokun.";
+      }
+      if (showTrend) {
         const xs = series.map((r) => Date.parse(r.recorded_at));
         const xAxis = timeAxisOptions(xs);
         const hrPoints = series.map((r, i) => ({ x: xs[i], y: r.avg_hr != null ? Number(r.avg_hr) : null }));
@@ -759,6 +774,8 @@
       } else if (act === "upgrade") {
         closeSheet();
         window.VitalArcPlan?.openUpgradeModal?.("ecg_ocr_ai");
+      } else if (act === "trace-full") {
+        openTraceFull(btn.getAttribute("data-ecg-trace"));
       } else if (act === "ai-retry") {
         const rec = _ecgRecs.find((r) => String(r.id) === String(btn.getAttribute("data-ecg-id")));
         if (rec) requestAiComment(rec);
@@ -944,6 +961,158 @@
     }
   }
 
+  // v179 — EKG izi: kaynak PDF/görsel özel `ecg-files` kovasından indirilir; PDF sayfaları pdf.js
+  // (vendor/pdfjs, yalnız gerektiğinde yüklenir) ile tuvale çizilir. Dokununca tam ekran, kaydırılabilir görünüm.
+  const _traceCache = new Map();
+  let _pdfjsPromise = null;
+
+  function loadPdfJs() {
+    if (!_pdfjsPromise) {
+      const base = document.baseURI;
+      _pdfjsPromise = import(new URL("vendor/pdfjs/pdf.min.mjs", base).href).then((mod) => {
+        mod.GlobalWorkerOptions.workerSrc = new URL("vendor/pdfjs/pdf.worker.min.mjs", base).href;
+        return mod;
+      });
+      _pdfjsPromise.catch(() => {
+        _pdfjsPromise = null;
+      });
+    }
+    return _pdfjsPromise;
+  }
+
+  function traceHtml(rec) {
+    if (rec.source_path) {
+      return `<div class="ecg-section">
+        <div class="ecg-section-title">EKG izi</div>
+        <div class="ecg-trace" data-ecg-trace="${esc(rec.id)}" data-ecg-act="trace-full" role="button" tabindex="0" aria-label="EKG izini büyüt">
+          <p class="ecg-ai-muted ecg-ai-loading">EKG izi yükleniyor…</p>
+        </div>
+        <div class="ecg-trace-hint">Büyütmek için dokun</div>
+      </div>`;
+    }
+    if (rec.source === "pdf_ai") {
+      return `<div class="ecg-section">
+        <div class="ecg-section-title">EKG izi</div>
+        <p class="ecg-ai-muted">Bu kaydın dosyası saklanmamış. Samsung'da aynı EKG için <strong>PDF paylaş → VitalArc → EKG kaydı</strong> yaparsan iz bu kayda eklenir (yeni kayıt açılmaz).</p>
+      </div>`;
+    }
+    return "";
+  }
+
+  async function getTraceSource(rec) {
+    if (_traceCache.has(rec.id)) return _traceCache.get(rec.id);
+    const { data, error } = await deps.sb.storage.from("ecg-files").download(rec.source_path);
+    if (error || !data) throw new Error(error?.message || "indirilemedi");
+    const src = { blob: data, mime: rec.source_mime || data.type || "" };
+    _traceCache.set(rec.id, src);
+    return src;
+  }
+
+  // PDF sayfasının üst/alt boş (beyaz) bantlarını kırpar; EKG şeritleri ekranda daha büyük kalır.
+  function cropBlankRows(canvas, dpr) {
+    try {
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      const { width: w, height: h } = canvas;
+      const data = ctx.getImageData(0, 0, w, h).data;
+      const step = Math.max(1, Math.floor(w / 300));
+      const rowHasInk = (y) => {
+        for (let x = 0; x < w; x += step) {
+          const i = (y * w + x) * 4;
+          if (data[i + 3] > 0 && (data[i] < 235 || data[i + 1] < 235 || data[i + 2] < 235)) return true;
+        }
+        return false;
+      };
+      let top = 0;
+      while (top < h && !rowHasInk(top)) top++;
+      let bottom = h - 1;
+      while (bottom > top && !rowHasInk(bottom)) bottom--;
+      if (top >= bottom) return;
+      const pad = Math.round(10 * dpr);
+      top = Math.max(0, top - pad);
+      bottom = Math.min(h - 1, bottom + pad);
+      const newH = bottom - top + 1;
+      if (newH > h * 0.92) return;
+      const img = ctx.getImageData(0, top, w, newH);
+      canvas.height = newH;
+      ctx.putImageData(img, 0, 0);
+      canvas.style.height = `${Math.round(newH / dpr)}px`;
+    } catch (_) {
+      /* kırpma isteğe bağlı */
+    }
+  }
+
+  async function renderTraceInto(host, src, cssWidth) {
+    host.innerHTML = "";
+    if (!/pdf/i.test(src.mime)) {
+      const img = document.createElement("img");
+      img.alt = "EKG izi";
+      img.className = "ecg-trace-img";
+      img.src = URL.createObjectURL(src.blob);
+      img.style.width = `${cssWidth}px`;
+      host.appendChild(img);
+      return;
+    }
+    const pdfjs = await loadPdfJs();
+    const buf = new Uint8Array(await src.blob.arrayBuffer());
+    const doc = await pdfjs.getDocument({ data: buf }).promise;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const pages = Math.min(doc.numPages, 3);
+    for (let i = 1; i <= pages; i++) {
+      const page = await doc.getPage(i);
+      const base = page.getViewport({ scale: 1 });
+      const scale = (cssWidth / base.width) * dpr;
+      const vp = page.getViewport({ scale });
+      const canvas = document.createElement("canvas");
+      canvas.className = "ecg-trace-page";
+      canvas.width = Math.round(vp.width);
+      canvas.height = Math.round(vp.height);
+      canvas.style.width = `${cssWidth}px`;
+      canvas.style.height = `${Math.round(vp.height / dpr)}px`;
+      host.appendChild(canvas);
+      await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+      cropBlankRows(canvas, dpr);
+    }
+    doc.destroy?.();
+  }
+
+  async function loadTrace(rec) {
+    const host = _sheetEl?.querySelector(`[data-ecg-trace="${CSS.escape(String(rec.id))}"]`);
+    if (!host) return;
+    try {
+      const src = await getTraceSource(rec);
+      await renderTraceInto(host, src, Math.max(240, host.clientWidth || 320));
+    } catch (_) {
+      host.innerHTML = `<p class="ecg-ai-muted">EKG izi şu an gösterilemedi.</p>`;
+    }
+  }
+
+  async function openTraceFull(id) {
+    const rec = _ecgRecs.find((r) => String(r.id) === String(id));
+    if (!rec?.source_path) return;
+    let viewer = document.getElementById("ecg-trace-viewer");
+    if (!viewer) {
+      viewer = document.createElement("div");
+      viewer.id = "ecg-trace-viewer";
+      viewer.className = "ecg-trace-viewer";
+      viewer.setAttribute("role", "dialog");
+      viewer.setAttribute("aria-label", "EKG izi");
+      viewer.innerHTML = `<button type="button" class="btn btn-sm ecg-trace-close" data-ecg-trace-close>Kapat</button><div class="ecg-trace-scroll"></div>`;
+      viewer.addEventListener("click", (ev) => {
+        if (ev.target.closest("[data-ecg-trace-close]")) viewer.classList.remove("open");
+      });
+      document.body.appendChild(viewer);
+    }
+    const scroller = viewer.querySelector(".ecg-trace-scroll");
+    scroller.innerHTML = `<p class="ecg-ai-muted ecg-ai-loading" style="padding:16px">Büyütülüyor…</p>`;
+    viewer.classList.add("open");
+    try {
+      const src = await getTraceSource(rec);
+      await renderTraceInto(scroller, src, Math.round(Math.max(window.innerWidth, 360) * 2.2));
+    } catch (_) {
+      scroller.innerHTML = `<p class="ecg-ai-muted" style="padding:16px">EKG izi şu an gösterilemedi.</p>`;
+    }
+  }
+
   function openEcgResult(rec, opts) {
     if (!rec) return;
     const cls = String(rec.classification || "inconclusive").toLowerCase();
@@ -976,6 +1145,7 @@
           </div>
         </div>
         <div class="ecg-meta mono">${metaBits.map((b) => `<span>${esc(b)}</span>`).join("")}</div>
+        ${traceHtml(rec)}
         <div class="ecg-section">
           <div class="ecg-section-title">Bu sonuç ne anlama geliyor?</div>
           <p>${esc(guide.explain)}</p>
@@ -998,6 +1168,7 @@
         </div>
       </div>`);
     if (rec.id && !rec.ai_comment && canAiComment()) requestAiComment(rec);
+    if (rec.source_path) loadTrace(rec);
   }
 
   function openEcgById(id) {
@@ -1090,10 +1261,15 @@
     const auth = deps.getAuth?.();
     if (!deps.sb || !auth?.userId || !id) return;
     if (!window.confirm("Bu EKG kaydı silinsin mi? Bu işlem geri alınamaz.")) return;
+    const rec = _ecgRecs.find((r) => String(r.id) === String(id));
     const { error } = await deps.sb.from("ecg_records").delete().eq("id", id).eq("user_id", auth.userId);
     if (error) {
       toast(`Silinemedi: ${error.message}`);
       return;
+    }
+    if (rec?.source_path) {
+      deps.sb.storage.from("ecg-files").remove([rec.source_path]).catch(() => {});
+      _traceCache.delete(rec.id);
     }
     toast("✓ EKG kaydı silindi.");
     await reload();
@@ -1154,6 +1330,8 @@
     if (id) openEcgById(id);
   });
   document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape" && _sheetEl?.classList.contains("open")) closeSheet();
+    const viewer = document.getElementById("ecg-trace-viewer");
+    if (ev.key === "Escape" && viewer?.classList.contains("open")) viewer.classList.remove("open");
+    else if (ev.key === "Escape" && _sheetEl?.classList.contains("open")) closeSheet();
   });
 })();

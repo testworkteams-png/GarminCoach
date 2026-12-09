@@ -6723,8 +6723,38 @@ JSON döndür (başka metin ekleme): {"comment":"..."}`;
         .eq("user_id", userId)
         .eq("file_sha256", fileSha)
         .maybeSingle();
+      // v179 — Kaynak dosya (PDF/görsel) özel `ecg-files` kovasına <user_id>/<ecg_id>.<ext> olarak yazılır;
+      // sonuç ekranı EKG izini buradan çizer. Hata kaydı engellemez.
+      const attachSourceFile = async (rec: any): Promise<any> => {
+        if (!rec?.id || rec.source_path) return rec;
+        try {
+          const ext = normMime === "application/pdf" ? "pdf" : normMime.split("/")[1] || "bin";
+          const path = `${userId}/${rec.id}.${ext}`;
+          const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+          const { error: upErr } = await supabase.storage
+            .from("ecg-files")
+            .upload(path, bin, { contentType: normMime, upsert: true });
+          if (upErr) {
+            console.warn("ecg file upload:", upErr.message);
+            return rec;
+          }
+          const { data: upd } = await supabase
+            .from("ecg_records")
+            .update({ source_path: path, source_mime: normMime })
+            .eq("id", rec.id)
+            .eq("user_id", userId)
+            .select("*")
+            .maybeSingle();
+          return upd || { ...rec, source_path: path, source_mime: normMime };
+        } catch (e: any) {
+          console.warn("ecg file attach:", String(e?.message || e));
+          return rec;
+        }
+      };
+
       if (dupEcg) {
-        return reply({ ok: true, duplicate: true, parsed: dupEcg, record: dupEcg });
+        const withFile = await attachSourceFile(dupEcg);
+        return reply({ ok: true, duplicate: true, parsed: withFile, record: withFile });
       }
 
       const quotaOk = await checkAiQuota(supabase, userId, "parse_ecg_document", 20);
@@ -6833,6 +6863,39 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
 
       let savedRecord: any = null;
       if (body.auto_save !== false) {
+        // v179 — Samsung her paylaşımda PDF'i yeniden üretir (dosya özeti değişir). Aynı ölçüm: ±2 dk içinde
+        // aynı ritim sonucu. Yeni kayıt açılmaz; eksik alanlar (cihaz, süre, aralıklar, dosya) mevcut kayda eklenir.
+        const recMs = Date.parse(parsed.recorded_at);
+        const { data: nearEcgs } = await supabase
+          .from("ecg_records")
+          .select("*")
+          .eq("user_id", userId)
+          .eq("classification", parsed.classification)
+          .gte("recorded_at", new Date(recMs - 120_000).toISOString())
+          .lte("recorded_at", new Date(recMs + 120_000).toISOString())
+          .order("created_at", { ascending: true })
+          .limit(1);
+        const near = nearEcgs?.[0];
+        if (near) {
+          const patch: Record<string, unknown> = {};
+          for (const k of ["avg_hr", "symptoms", "pr_ms", "qrs_ms", "qtc_ms", "ai_summary", "device", "duration_s"] as const) {
+            if (near[k] == null && (parsed as any)[k] != null) patch[k] = (parsed as any)[k];
+          }
+          let merged = near;
+          if (Object.keys(patch).length) {
+            const { data: upd } = await supabase
+              .from("ecg_records")
+              .update(patch)
+              .eq("id", near.id)
+              .eq("user_id", userId)
+              .select("*")
+              .maybeSingle();
+            if (upd) merged = upd;
+          }
+          merged = await attachSourceFile(merged);
+          return reply({ ok: true, duplicate: true, parsed: merged, record: merged });
+        }
+
         const { data: insRec, error: insErr } = await supabase
           .from("ecg_records")
           .insert({
@@ -6864,7 +6927,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         if (insErr) {
           return reply({ ok: false, error: `EKG kaydedilemedi: ${insErr.message}` }, 500);
         }
-        savedRecord = insRec;
+        savedRecord = await attachSourceFile(insRec);
       }
 
       return reply({ ok: true, parsed, record: savedRecord });
