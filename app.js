@@ -1539,6 +1539,42 @@ function renderHomeLiveCockpit(latest) {
       });
     }
     vitalsStripEl.setAttribute("data-count", String(picked.length));
+    // v209 — Çoklu saat kaynak satırı: kutular arasında olmasa da iki saatten birleşen alanlar kart başlığında gösterilir.
+    const bioSrcEl = document.getElementById("home-bio-sources");
+    if (bioSrcEl) {
+      const FIELD_TR = { steps: "Adım", sleep: "Uyku", rhr: "Nabız", hrv: "HRV", spo2: "SpO₂", respiration: "Solunum" };
+      const merged = {};
+      const watches = new Set();
+      for (const row of [todayRec, nightRec]) {
+        const ex = row?.raw_payload?.telemetry_extra || {};
+        (Array.isArray(ex.multi_watch) ? ex.multi_watch : []).forEach((p) => watches.add(p));
+        for (const [f, v] of Object.entries(ex.field_sources || {})) {
+          if (!merged[f] && v && Array.isArray(v.s) && v.s.length) merged[f] = v;
+        }
+      }
+      Object.values(merged).forEach((v) => v.s.forEach((p) => watches.add(p)));
+      const fields = Object.keys(FIELD_TR).filter((f) => merged[f]);
+      if (fields.length) {
+        const avg = fields.filter((f) => merged[f].m === "avg").map((f) => FIELD_TR[f]);
+        const byPick = {};
+        fields
+          .filter((f) => merged[f].m !== "avg")
+          .forEach((f) => {
+            const n = watchShort(merged[f].s[0]);
+            (byPick[n] = byPick[n] || []).push(FIELD_TR[f]);
+          });
+        const parts = [];
+        if (avg.length) parts.push(`${avg.join(", ")}: 2 saat ortalaması`);
+        for (const [n, list] of Object.entries(byPick)) parts.push(`${list.join(", ")}: ${n}`);
+        const names = [...new Set([...watches].map(watchShort))];
+        bioSrcEl.innerHTML = `⌚ <strong>${escapeHtml(names.join(" + "))}</strong> · ${escapeHtml(parts.join(" · "))}`;
+        bioSrcEl.title = "İki saat yakın ölçtüğünde ortalaması alınır; farklı ölçtüğünde güvenilir olan seçilir. HRV ve uyku evreleri tek saatten gelir.";
+        bioSrcEl.classList.remove("hidden");
+      } else {
+        bioSrcEl.classList.add("hidden");
+        bioSrcEl.textContent = "";
+      }
+    }
     vitalsStripEl.innerHTML = picked
       .map(
         (v) => `

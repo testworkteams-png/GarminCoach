@@ -1636,10 +1636,15 @@ type WatchFieldSource = { m: "avg" | "pick"; s: string[] };
 function smartMergeWatchDay(
   day: any,
   primarySource: string | null
-): { day: any; fieldSources: Record<string, WatchFieldSource> | null; sources: Record<string, Record<string, any>> } {
+): {
+  day: any;
+  fieldSources: Record<string, WatchFieldSource> | null;
+  sources: Record<string, Record<string, any>>;
+  watches: string[];
+} {
   const raw = day?.by_source && typeof day.by_source === "object" && !Array.isArray(day.by_source) ? day.by_source : null;
   const sources: Record<string, Record<string, any>> = {};
-  if (!raw) return { day, fieldSources: null, sources };
+  if (!raw) return { day, fieldSources: null, sources, watches: [] };
   for (const [pkg, v] of Object.entries(raw).slice(0, 4)) {
     if (!pkg || pkg.length > 200 || !v || typeof v !== "object") continue;
     const clean: Record<string, any> = {};
@@ -1656,7 +1661,7 @@ function smartMergeWatchDay(
   const watch = Object.keys(sources)
     .filter((p) => !HC_NON_WATCH_RE.test(p))
     .sort((a, b) => (b === primarySource ? 1 : 0) - (a === primarySource ? 1 : 0));
-  if (watch.length < 2) return { day, fieldSources: null, sources };
+  if (watch.length < 2) return { day, fieldSources: null, sources, watches: watch };
 
   const out: any = { ...day };
   const fs: Record<string, WatchFieldSource> = {};
@@ -1728,7 +1733,7 @@ function smartMergeWatchDay(
     fs.hrv = { m: "pick", s: [hv[0]] };
   }
 
-  return { day: out, fieldSources: Object.keys(fs).length ? fs : null, sources };
+  return { day: out, fieldSources: Object.keys(fs).length ? fs : null, sources, watches: watch };
 }
 
 function hcSessionRank(recordingMethod: number | null, sourceApp: string | null): number {
@@ -7872,8 +7877,14 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         };
         if (rhrEstimated) nextEx.rhr_estimated = true;
         else if (rawRhr != null && !day.rhr_estimated) delete nextEx.rhr_estimated;
-        if (smart.fieldSources) nextEx.field_sources = smart.fieldSources;
-        else if (Object.keys(smart.sources).length) delete nextEx.field_sources;
+        // v97 — `multi_watch`: o gün veri gönderen saatler (seçilen alanda tek saat görünse de kart iki saati adlandırır).
+        if (smart.fieldSources) {
+          nextEx.field_sources = smart.fieldSources;
+          nextEx.multi_watch = smart.watches;
+        } else if (Object.keys(smart.sources).length) {
+          delete nextEx.field_sources;
+          delete nextEx.multi_watch;
+        }
         if (sleepSec != null && sleepSec >= 1800) {
           nextEx.sleep_insights = {
             ...(prevEx.sleep_insights || {}),

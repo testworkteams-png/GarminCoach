@@ -8157,6 +8157,21 @@ html[data-theme="weather_sunny"] .ribbon-sep {
   flex-shrink: 0;
 }
 
+/* v209 — Çoklu saat: Biyometri kartında değerlerin hangi saatlerden geldiği */
+.home-bio-src {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+.home-bio-src strong {
+  color: var(--accent, #d4943a);
+  font-weight: 600;
+}
+.home-bio-src.hidden {
+  display: none;
+}
+
 .home-bars-count-pill {
   font-size: 11px;
   font-weight: 500;
