@@ -19050,3 +19050,30 @@ html[data-theme="weather_sunny"] .bp-shot-row { border-color: rgba(0, 0, 0, 0.08
 html[data-theme="weather_sunny"] .bp-dev { color: #5b6470; border-color: rgba(0, 0, 0, 0.2); }
 html[data-theme="weather_sunny"] .bp-dev-omron { color: #2f6f86; border-color: rgba(47, 111, 134, 0.45); background: rgba(47, 111, 134, 0.07); }
 html[data-theme="weather_sunny"] .bp-dev-watch { color: #2a2b27; border-color: rgba(0, 0, 0, 0.3); background: rgba(0, 0, 0, 0.04); }
+
+/* v184 — Tansiyon listesi okunurken tarama animasyonu */
+.bp-scan { display: grid; gap: 12px; }
+.bp-scan-frame { position: relative; height: 210px; border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(236, 234, 226, 0.08); }
+.bp-scan-img { display: block; width: 100%; height: auto; opacity: 0.55; filter: grayscale(0.35); transform: translateY(0); }
+.bp-scan-img.is-panning { animation: bp-scan-pan var(--bp-pan-dur, 8s) ease-in-out infinite alternate; }
+@keyframes bp-scan-pan { from { transform: translateY(0); } to { transform: translateY(var(--bp-pan, 0px)); } }
+.bp-scan-frame::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(24, 25, 22, 0.85) 0%, transparent 18%, transparent 82%, rgba(24, 25, 22, 0.85) 100%); }
+.bp-scan-beam { position: absolute; left: 0; right: 0; top: 0; height: 46px; pointer-events: none; z-index: 1;
+  background: linear-gradient(180deg, transparent 0%, rgba(212, 148, 58, 0.16) 70%, rgba(212, 148, 58, 0.9) 98%, transparent 100%);
+  animation: bp-scan-beam 1.9s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@keyframes bp-scan-beam { from { transform: translateY(-46px); } to { transform: translateY(210px); } }
+.bp-scan-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 13px; color: rgba(236, 234, 226, 0.45); }
+.bp-scan-steps li { display: flex; align-items: center; gap: 9px; transition: color 0.3s ease; }
+.bp-scan-steps li.is-active { color: #eceae2; }
+.bp-scan-steps li.is-done { color: rgba(236, 234, 226, 0.7); }
+.bp-scan-dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; flex: none; }
+.bp-scan-steps li.is-active .bp-scan-dot { border-color: #d4943a; background: #d4943a; animation: bp-scan-blink 1s ease-in-out infinite; }
+.bp-scan-steps li.is-done .bp-scan-dot { border-color: #d4943a; background: transparent; box-shadow: inset 0 0 0 2px #d4943a; }
+@keyframes bp-scan-blink { 50% { opacity: 0.35; } }
+.bp-scan-time { font-size: 11px; letter-spacing: 0.06em; color: rgba(236, 234, 226, 0.45); }
+@media (prefers-reduced-motion: reduce) { .bp-scan-img.is-panning, .bp-scan-beam, .bp-scan-steps li.is-active .bp-scan-dot { animation: none; } .bp-scan-beam { top: 45%; } }
+html[data-theme="weather_sunny"] .bp-scan-frame { background: rgba(0, 0, 0, 0.035); border-color: rgba(0, 0, 0, 0.1); }
+html[data-theme="weather_sunny"] .bp-scan-frame::after { background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, transparent 18%, transparent 82%, rgba(255, 255, 255, 0.9) 100%); }
+html[data-theme="weather_sunny"] .bp-scan-steps, html[data-theme="weather_sunny"] .bp-scan-time { color: rgba(30, 30, 28, 0.45); }
+html[data-theme="weather_sunny"] .bp-scan-steps li.is-active { color: #1e1e1c; }
+html[data-theme="weather_sunny"] .bp-scan-steps li.is-done { color: rgba(30, 30, 28, 0.7); }

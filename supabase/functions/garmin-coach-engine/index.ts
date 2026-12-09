@@ -6747,15 +6747,28 @@ Yalnızca JSON döndür: {"app":"samsung","readings":[{"date":"2026-12-09","time
       const bpModels = ["models/gemini-3.6-flash", "models/gemini-3.8-flash", "models/gemini-3.5-flash"];
       let bpParsed: any = null;
       let bpErrMsg = "";
+      // v79 — 546 düzeltmesi: düşünme kapalı (yoksa düşünme jetonları çıktı sınırını yiyip boş yanıt → sıradaki model →
+      // işçi süre/kaynak sınırı), uzun listeler için geniş çıktı sınırı ve toplam 55 sn süre bütçesi.
+      const bpDeadline = Date.now() + 55_000;
       for (const mName of bpModels) {
+        const left = bpDeadline - Date.now();
+        if (left < 8000) {
+          bpErrMsg = bpErrMsg || "zaman aşımı";
+          break;
+        }
         try {
           const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/${mName}:generateContent`, {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": activeKey },
-            signal: AbortSignal.timeout(30000),
+            signal: AbortSignal.timeout(Math.min(40000, left)),
             body: JSON.stringify({
               contents: [{ role: "user", parts: [{ text: bpPrompt }, { inline_data: { mime_type: mime, data: b64 } }] }],
-              generationConfig: { temperature: 0.1, maxOutputTokens: 2000, responseMimeType: "application/json" },
+              generationConfig: {
+                temperature: 0.1,
+                maxOutputTokens: 6000,
+                responseMimeType: "application/json",
+                thinkingConfig: { thinkingBudget: 0 },
+              },
             }),
           });
           if (!gRes.ok) {
@@ -6974,6 +6987,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
                   temperature: 0.1,
                   maxOutputTokens: 800,
                   responseMimeType: "application/json",
+                  thinkingConfig: { thinkingBudget: 0 },
                 },
               }),
             }

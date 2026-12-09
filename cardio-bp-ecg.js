@@ -922,6 +922,94 @@
     </div></div>`;
   }
 
+  // v184 — Uzun liste ekran görüntüleri (ör. 1080×6000 PNG) sunucuyu ve modeli yavaşlatıyordu: genişlik ≤1080,
+  // yükseklik ≤5200 piksel JPEG'e küçültülür (satır yazıları okunaklı kalır). Çözülemezse dosya olduğu gibi gönderilir.
+  function compressBpImage(file, objUrl) {
+    return new Promise((resolve) => {
+      const fallback = async () => {
+        const dataUrl = await readFileAsBase64(file);
+        const mime = (file.type || "image/jpeg").toLowerCase();
+        resolve({ b64: dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl, mime: mime === "image/jpg" ? "image/jpeg" : mime });
+      };
+      const img = new Image();
+      img.onerror = () => fallback().catch(() => resolve(null));
+      img.onload = () => {
+        try {
+          let w = img.naturalWidth || 1080;
+          let h = img.naturalHeight || 1920;
+          const ratio = Math.min(1, 1080 / w, 5200 / h);
+          w = Math.max(1, Math.round(w * ratio));
+          h = Math.max(1, Math.round(h * ratio));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+          canvas.width = 0;
+          canvas.height = 0;
+          const b64 = dataUrl.split(",")[1] || "";
+          if (!b64) return fallback().catch(() => resolve(null));
+          resolve({ b64, mime: "image/jpeg" });
+        } catch (_) {
+          fallback().catch(() => resolve(null));
+        }
+      };
+      img.src = objUrl;
+    });
+  }
+
+  // v184 — Bekleme ekranı: paylaşılan görüntü küçük bir çerçevede yukarıdan aşağı kayar, üzerinden kehribar tarama
+  // çizgisi geçer; altında adım adım ilerleme ve geçen süre gösterilir.
+  const BP_SCAN_STEPS = ["Görüntü hazırlanıyor", "Ölçüm satırları okunuyor", "Kayıtlı ölçümlerle karşılaştırılıyor"];
+
+  function bpScanHtml(objUrl) {
+    return `<div class="bp-scan" id="bp-scan">
+        <div class="bp-scan-frame">
+          ${objUrl ? `<img class="bp-scan-img" id="bp-scan-img" src="${esc(objUrl)}" alt="" />` : ""}
+          <span class="bp-scan-beam" aria-hidden="true"></span>
+        </div>
+        <ol class="bp-scan-steps" id="bp-scan-steps">
+          ${BP_SCAN_STEPS.map((t, i) => `<li class="${i === 0 ? "is-active" : ""}" data-step="${i}"><span class="bp-scan-dot"></span>${esc(t)}</li>`).join("")}
+        </ol>
+        <div class="bp-scan-time mono" id="bp-scan-time" aria-live="polite">0 sn</div>
+      </div>`;
+  }
+
+  function setBpScanStep(idx) {
+    document.querySelectorAll("#bp-scan-steps li").forEach((li) => {
+      const i = Number(li.getAttribute("data-step"));
+      li.classList.toggle("is-done", i < idx);
+      li.classList.toggle("is-active", i === idx);
+    });
+  }
+
+  function startBpScanMotion() {
+    const img = document.getElementById("bp-scan-img");
+    const fit = () => {
+      const frame = img?.parentElement;
+      if (!img || !frame) return;
+      const overflow = img.getBoundingClientRect().height - frame.getBoundingClientRect().height;
+      if (overflow > 4) {
+        img.style.setProperty("--bp-pan", `-${Math.round(overflow)}px`);
+        img.style.setProperty("--bp-pan-dur", `${Math.min(14, Math.max(4, overflow / 140)).toFixed(1)}s`);
+        img.classList.add("is-panning");
+      }
+    };
+    if (img) img.complete ? fit() : img.addEventListener("load", fit, { once: true });
+    const started = Date.now();
+    const timeEl = () => document.getElementById("bp-scan-time");
+    const timer = setInterval(() => {
+      const el = timeEl();
+      if (!el) return clearInterval(timer);
+      const sec = Math.round((Date.now() - started) / 1000);
+      el.textContent = sec >= 25 ? `${sec} sn · uzun listelerde biraz sürebilir` : `${sec} sn`;
+    }, 1000);
+    return () => clearInterval(timer);
+  }
+
   async function uploadBpScreenshot(file) {
     if (!file || _uploadingBpShot) return;
     if (window.VitalArcPlan && !window.VitalArcPlan.can("bp_ocr_ai")) {
@@ -942,14 +1030,20 @@
     if (typeof deps.apiCall !== "function") return bpError("Bağlantı hazır değil. Uygulamayı yeniden açıp tekrar dene.");
 
     _uploadingBpShot = true;
-    openSheet(`${bpSheetHead("Tansiyon listesi", "Ölçümler okunuyor")}
-      <div class="ecg-loading"><span class="ecg-pulse-line" aria-hidden="true"></span></div>
-      <div class="ecg-sheet-note">Yapay zekâ listedeki her ölçümün tarihini, büyük/küçük tansiyonunu ve nabzını çıkarıyor. Daha önce kaydedilmiş ölçümler tekrar eklenmez.</div>`);
+    let objUrl = "";
     try {
-      const dataUrl = await readFileAsBase64(file);
-      const b64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
-      const mime = (file.type || "image/jpeg").toLowerCase();
-      const res = await deps.apiCall({ action: "parseBpScreenshot", file_base64: b64, mime_type: mime === "image/jpg" ? "image/jpeg" : mime });
+      objUrl = URL.createObjectURL(file);
+    } catch (_) {}
+    openSheet(`${bpSheetHead("Tansiyon listesi", "Ölçümler okunuyor")}
+      ${bpScanHtml(objUrl)}
+      <div class="ecg-sheet-note">Yapay zekâ listedeki her ölçümün tarihini, büyük/küçük tansiyonunu ve nabzını çıkarıyor. Daha önce kaydedilmiş ölçümler tekrar eklenmez.</div>`);
+    const stopScan = startBpScanMotion();
+    try {
+      const packed = await compressBpImage(file, objUrl);
+      if (!packed?.b64) throw new Error("Görsel hazırlanamadı. Başka bir ekran görüntüsü dene.");
+      setBpScanStep(1);
+      const res = await deps.apiCall({ action: "parseBpScreenshot", file_base64: packed.b64, mime_type: packed.mime });
+      setBpScanStep(2);
       const json = await res.json().catch(() => null);
       if (json?.code === "UPGRADE_REQUIRED") {
         closeSheet();
@@ -981,8 +1075,16 @@
         </div>`);
     } catch (err) {
       const raw = String(err?.message || err || "");
-      bpError(/failed to fetch|network|load failed/i.test(raw) ? "Bağlantı koptu ya da yanıt çok uzun sürdü. Biraz sonra tekrar dene." : raw);
+      bpError(
+        /failed to fetch|network|load failed/i.test(raw)
+          ? "Bağlantı koptu ya da yanıt çok uzun sürdü. Biraz sonra tekrar dene."
+          : /HTTP 5(46|04)/.test(raw)
+          ? "Sunucu bu görüntüyü zamanında okuyamadı. Listeyi iki parça halinde (daha kısa ekran görüntüleriyle) dene."
+          : raw
+      );
     } finally {
+      stopScan();
+      if (objUrl) setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
       _uploadingBpShot = false;
     }
   }
