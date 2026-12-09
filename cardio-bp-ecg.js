@@ -765,6 +765,7 @@
       }
     }
     renderBpInsights();
+    window.VitalArcBpDoctor?.render?.();
 
     if (histEl) {
       if (_bpLogs.length === 0) {
@@ -2146,6 +2147,16 @@
     uploadBpScreenshot,
     deleteBp,
     deleteEcg,
+    // v188 — Doktor raporu modülü (bp-doctor-report.js) için
+    getBpLogs: () => _bpLogs,
+    getAuth: () => deps.getAuth?.(),
+    getSb: () => deps.sb,
+    toast,
+    openSheet,
+    closeSheet,
+    istParts,
+    bpDevice,
+    classifyBp,
   };
 
   // v177 — EKG kaydına dokununca sonuç ekranı açılır (silme düğmesi hariç).

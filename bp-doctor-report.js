@@ -1,0 +1,777 @@
+// v188 — Doktor için 7 günlük ev tansiyon ölçüm planı + PDF rapor.
+// Protokol (ESH 2023 ev ölçümü önerisi): 7 gün, sabah (ilaç ve kahvaltı öncesi) ve akşam, 5 dk oturarak dinlendikten sonra
+// 1 dk arayla 2 ölçüm; 1. gün ortalamaya katılmaz; ev ölçümünde yüksek sınır 135/85.
+// Ölçümler hangi cihazla yapılırsa yapılsın (OMRON, Galaxy Watch, elle) aynı plana sayılır. Rapor telefonda çizilir (Türkçe
+// karakterler için canvas), tek sayfalık PDF'e gömülür. APK'da WebView dosya indiremediği için kullanıcının kendi depo
+// klasörüne (bp-reports/<user_id>/) yüklenip kısa ömürlü imzalı bağlantıyla tarayıcıda açılır.
+(function () {
+  "use strict";
+
+  const NOTIF_BASE = 304100; // 304100..304119 tansiyon planı hatırlatıcıları
+  const PLAN_DAYS = 7;
+  let _listenerAttached = false;
+  let _busy = false;
+  let _lastReport = null; // { blob, filename, dataUrl }
+
+  const C = () => window.VitalArcCardio || {};
+  const esc = (v) =>
+    String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function uid() {
+    return C().getAuth?.()?.userId || "anon";
+  }
+  function lsKey() {
+    return `vitalarc_bp_plan_${uid()}`;
+  }
+  function loadPlan() {
+    try {
+      const p = JSON.parse(localStorage.getItem(lsKey()) || "null");
+      return p && /^\d{4}-\d{2}-\d{2}$/.test(p.start) ? p : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function savePlan(p) {
+    try {
+      if (p) localStorage.setItem(lsKey(), JSON.stringify(p));
+      else localStorage.removeItem(lsKey());
+    } catch (_) {}
+  }
+
+  // ---- Tarih yardımcıları (Europe/Istanbul) ----
+  function parts(ms) {
+    return C().istParts ? C().istParts(ms) : (() => {
+      const t = new Date(ms + 3 * 3600000).toISOString();
+      return { y: t.slice(0, 4), mo: t.slice(5, 7), d: t.slice(8, 10), h: t.slice(11, 13), mi: t.slice(14, 16) };
+    })();
+  }
+  function dayKey(ms) {
+    const p = parts(ms);
+    return `${p.y}-${p.mo}-${p.d}`;
+  }
+  function addDays(day, n) {
+    return new Date(Date.parse(`${day}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  }
+  function fmtDay(day, withYear) {
+    const [y, m, d] = day.split("-");
+    return withYear ? `${d}.${m}.${y}` : `${d}.${m}`;
+  }
+  const WD = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
+  function weekday(day) {
+    return WD[new Date(`${day}T12:00:00Z`).getUTCDay()];
+  }
+  // Ev saati (İstanbul) "HH:MM" → o günün UTC ms'i
+  function istMs(day, hhmm) {
+    return Date.parse(`${day}T${hhmm}:00+03:00`);
+  }
+
+  // Ölçüm → plan dilimi: 04–12 sabah, 17–24 akşam, 00–04 önceki günün akşamı (gece geç ölçüm).
+  function slotOf(ms) {
+    const p = parts(ms);
+    const h = Number(p.h);
+    const day = `${p.y}-${p.mo}-${p.d}`;
+    if (h < 4) return { day: addDays(day, -1), slot: "E" };
+    if (h < 12) return { day, slot: "M" };
+    if (h >= 17) return { day, slot: "E" };
+    return { day, slot: "X" };
+  }
+
+  function readingsIn(days) {
+    const set = new Set(days);
+    const logs = C().getBpLogs?.() || [];
+    return logs
+      .map((r) => ({ r, ms: Date.parse(r.measured_at) }))
+      .filter((x) => Number.isFinite(x.ms))
+      .map((x) => ({ ...x, ...slotOf(x.ms) }))
+      .filter((x) => set.has(x.day))
+      .sort((a, b) => a.ms - b.ms);
+  }
+
+  function planDays(start) {
+    return Array.from({ length: PLAN_DAYS }, (_, i) => addDays(start, i));
+  }
+
+  function cellState(day, slot, n, nowMs) {
+    if (n >= 2) return "done";
+    if (n === 1) return "part";
+    const endMs = slot === "M" ? istMs(day, "12:00") : istMs(addDays(day, 1), "04:00");
+    const startMs = slot === "M" ? istMs(day, "04:00") : istMs(day, "17:00");
+    if (nowMs > endMs) return "miss";
+    if (nowMs >= startMs) return "now";
+    return "next";
+  }
+
+  // ---- Hatırlatıcılar (Android: Capacitor LocalNotifications) ----
+  function ln() {
+    return window.Capacitor?.Plugins?.LocalNotifications || null;
+  }
+  function attachListener() {
+    const L = ln();
+    if (_listenerAttached || !L?.addListener) return;
+    _listenerAttached = true;
+    try {
+      L.addListener("localNotificationActionPerformed", (a) => {
+        if (a?.notification?.extra?.kind === "bp_plan") window.focusHomeMetric?.("bp");
+      });
+    } catch (_) {}
+  }
+  async function cancelReminders() {
+    const L = ln();
+    if (!L) return;
+    try {
+      await L.cancel({ notifications: Array.from({ length: 20 }, (_, i) => ({ id: NOTIF_BASE + i })) });
+    } catch (_) {}
+  }
+  async function scheduleReminders(plan) {
+    const L = ln();
+    if (!L) return { ok: false, reason: "web" };
+    try {
+      attachListener();
+      const perm = await L.requestPermissions?.().catch(() => null);
+      if (perm && perm.display && perm.display !== "granted") return { ok: false, reason: "perm" };
+      await cancelReminders();
+      const now = Date.now();
+      const list = [];
+      planDays(plan.start).forEach((day, i) => {
+        [
+          ["M", plan.m, "Sabah tansiyon ölçümü", "İlaç ve kahvaltıdan önce: 5 dk otur, 1 dk arayla 2 ölçüm al."],
+          ["E", plan.e, "Akşam tansiyon ölçümü", "Akşam yemeğinden önce: 5 dk otur, 1 dk arayla 2 ölçüm al."],
+        ].forEach(([slot, hhmm, title, body], j) => {
+          const at = istMs(day, hhmm);
+          if (at > now + 60000) {
+            list.push({
+              id: NOTIF_BASE + i * 2 + j,
+              title: `${title} · Gün ${i + 1}/${PLAN_DAYS}`,
+              body,
+              schedule: { at: new Date(at), allowWhileIdle: true },
+              extra: { kind: "bp_plan", slot },
+            });
+          }
+        });
+      });
+      if (list.length) await L.schedule({ notifications: list });
+      return { ok: true, count: list.length };
+    } catch (e) {
+      return { ok: false, reason: String(e?.message || e) };
+    }
+  }
+
+  // ---- Kart (Tansiyon slaytı içinde) ----
+  function render() {
+    const el = document.getElementById("lab-bp-doctor");
+    if (!el) return;
+    const plan = loadPlan();
+    const now = Date.now();
+    if (!plan) {
+      el.innerHTML = `<div class="bpdoc-cta">
+          <div class="bpdoc-cta-txt">
+            <div class="bpdoc-title">Doktor için 7 günlük ölçüm</div>
+            <div class="bpdoc-sub">Sabah ve akşam ikişer ölçüm; sonunda hekimine götürebileceğin tek sayfalık PDF rapor.</div>
+          </div>
+          <div class="bpdoc-cta-btns">
+            <button type="button" class="btn btn-sm btn-primary" data-bpdoc-act="open-start">Planı başlat</button>
+            <button type="button" class="btn btn-sm" data-bpdoc-act="report">Son 7 gün raporu</button>
+          </div>
+        </div>`;
+      return;
+    }
+    const days = planDays(plan.start);
+    const rows = readingsIn(days);
+    const today = dayKey(now);
+    const dayIdx = Math.min(PLAN_DAYS, Math.max(1, days.indexOf(today) + 1 || (today > days[6] ? PLAN_DAYS : 1)));
+    const finished = now > istMs(addDays(days[6], 1), "04:00");
+    let done = 0;
+    const cells = (slot) =>
+      days
+        .map((d) => {
+          const n = rows.filter((x) => x.day === d && x.slot === slot).length;
+          const st = cellState(d, slot, n, now);
+          if (st === "done") done++;
+          const lbl = st === "done" ? "✓" : st === "part" ? "1/2" : st === "miss" ? "–" : st === "now" ? "•" : "";
+          return `<span class="bpdoc-cell is-${st}" title="${esc(fmtDay(d))} ${slot === "M" ? "sabah" : "akşam"}: ${n} ölçüm">${esc(lbl)}</span>`;
+        })
+        .join("");
+    const mRow = cells("M");
+    const eRow = cells("E");
+    el.innerHTML = `<div class="bpdoc-plan">
+        <div class="bpdoc-plan-head">
+          <div>
+            <div class="bpdoc-title">${finished ? "Ölçüm planı tamamlandı" : `Doktor ölçüm planı · Gün ${dayIdx}/${PLAN_DAYS}`}</div>
+            <div class="bpdoc-sub">${esc(fmtDay(days[0]))} – ${esc(fmtDay(days[6]))} · ${done}/${PLAN_DAYS * 2} oturum tamam · sabah ${esc(plan.m)}, akşam ${esc(plan.e)}</div>
+          </div>
+        </div>
+        <div class="bpdoc-grid" role="table" aria-label="7 günlük ölçüm takibi">
+          <span class="bpdoc-rowlbl"></span>${days.map((d) => `<span class="bpdoc-day${d === today ? " is-today" : ""}">${esc(weekday(d))}<br>${esc(fmtDay(d).slice(0, 2))}</span>`).join("")}
+          <span class="bpdoc-rowlbl">Sabah</span>${mRow}
+          <span class="bpdoc-rowlbl">Akşam</span>${eRow}
+        </div>
+        <div class="bpdoc-legend"><span><i class="is-done"></i>2 ölçüm</span><span><i class="is-part"></i>1 ölçüm</span><span><i class="is-miss"></i>kaçtı</span><span>Her cihazdan gelen ölçüm sayılır</span></div>
+        <div class="bpdoc-cta-btns">
+          <button type="button" class="btn btn-sm btn-primary" data-bpdoc-act="report">Raporu oluştur</button>
+          <button type="button" class="btn btn-sm" data-bpdoc-act="how">Nasıl ölçmeli?</button>
+          <button type="button" class="btn btn-sm" data-bpdoc-act="${finished ? "clear" : "stop"}">${finished ? "Kapat" : "Planı bitir"}</button>
+        </div>
+      </div>`;
+  }
+
+  const HOW_HTML = `<ol class="bpdoc-how">
+      <li>Ölçümden önce 30 dk kahve, sigara ve egzersiz yok; tuvalet ihtiyacını gider.</li>
+      <li>Sırtın destekli, ayaklar yerde, bacak bacak üstüne atmadan <strong>5 dk otur</strong>.</li>
+      <li>Kolun kalp hizasında, masaya dayalı; manşon çıplak kolda. Ölçüm sırasında konuşma.</li>
+      <li><strong>1 dk arayla 2 ölçüm</strong> al. Sabah: ilaç ve kahvaltıdan önce; akşam: yemekten önce.</li>
+      <li>Saatle ölçüyorsan bileği kalp hizasında tut ve saati düzenli olarak kol aletiyle kalibre et.</li>
+    </ol>`;
+
+  function openStart() {
+    const plan = loadPlan();
+    C().openSheet?.(`<div class="ecg-sheet-head"><div>
+        <div class="ecg-sheet-kicker mono">Ev tansiyon ölçümü</div>
+        <div class="ecg-sheet-title">7 günlük doktor planı</div>
+      </div></div>
+      <div class="ecg-sheet-note">Hekimlerin istediği ev ölçümü düzeni: 7 gün boyunca sabah ve akşam ikişer ölçüm. OMRON, saat ya da elle girdiğin her ölçüm plana sayılır. Sonunda ortalamalar, grafik ve günlük tablo içeren PDF rapor hazırlanır.</div>
+      ${HOW_HTML}
+      <div class="bpdoc-times">
+        <label><span>Sabah hatırlatma</span><input type="time" id="bpdoc-m" value="${esc(plan?.m || "07:30")}" /></label>
+        <label><span>Akşam hatırlatma</span><input type="time" id="bpdoc-e" value="${esc(plan?.e || "21:00")}" /></label>
+      </div>
+      <div class="ecg-sheet-note">${ln() ? "Hatırlatıcılar bu telefona bildirim olarak kurulur." : "Hatırlatıcı bildirimleri Android uygulamasında çalışır; web'de plan takibi ve rapor kullanılabilir."}</div>
+      <div class="ecg-sheet-actions">
+        <button type="button" class="btn btn-sm" data-ecg-act="close">Vazgeç</button>
+        <button type="button" class="btn btn-sm btn-primary" data-bpdoc-act="start">Bugün başlat</button>
+      </div>`);
+  }
+
+  async function startPlan() {
+    const tm = (id, def) => {
+      const v = String(document.getElementById(id)?.value || "");
+      return /^\d{2}:\d{2}$/.test(v) ? v : def;
+    };
+    const m = tm("bpdoc-m", "07:30");
+    const e = tm("bpdoc-e", "21:00");
+    const plan = { start: dayKey(Date.now()), m, e, created: new Date().toISOString() };
+    savePlan(plan);
+    const r = await scheduleReminders(plan);
+    C().closeSheet?.();
+    render();
+    const msg = r.ok
+      ? `7 günlük plan başladı · ${r.count} hatırlatıcı kuruldu`
+      : r.reason === "perm"
+      ? "Plan başladı · bildirim izni verilmediği için hatırlatıcı kurulamadı"
+      : "Plan başladı";
+    C().toast?.(msg);
+    document.getElementById("lab-bp-doctor")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  async function stopPlan(clear) {
+    await cancelReminders();
+    savePlan(null);
+    render();
+    if (!clear) C().toast?.("Ölçüm planı bitirildi");
+  }
+
+  // ---- Rapor verisi ----
+  function avgOf(list) {
+    if (!list.length) return null;
+    const s = list.reduce((a, x) => a + Number(x.r.systolic), 0) / list.length;
+    const d = list.reduce((a, x) => a + Number(x.r.diastolic), 0) / list.length;
+    const ps = list.map((x) => x.r.pulse_bpm).filter((v) => v != null).map(Number);
+    return { s: Math.round(s), d: Math.round(d), n: list.length, p: ps.length ? Math.round(ps.reduce((a, v) => a + v, 0) / ps.length) : null };
+  }
+
+  function buildReportData() {
+    const plan = loadPlan();
+    const today = dayKey(Date.now());
+    const start = plan ? plan.start : addDays(today, -(PLAN_DAYS - 1));
+    const days = planDays(start);
+    const rows = readingsIn(days);
+    const daysWithData = new Set(rows.map((x) => x.day));
+    // ESH: 1. gün ortalamaya katılmaz (en az 4 günlük veri varsa).
+    const dropFirst = daysWithData.size >= 4;
+    const firstDay = [...daysWithData].sort()[0];
+    const used = dropFirst ? rows.filter((x) => x.day !== firstDay) : rows;
+    const all = avgOf(used);
+    const morning = avgOf(used.filter((x) => x.slot === "M"));
+    const evening = avgOf(used.filter((x) => x.slot === "E"));
+    const high = used.filter((x) => Number(x.r.systolic) >= 135 || Number(x.r.diastolic) >= 85).length;
+    const sys = used.map((x) => Number(x.r.systolic));
+    const dia = used.map((x) => Number(x.r.diastolic));
+    const devices = {};
+    rows.forEach((x) => {
+      const d = C().bpDevice?.(x.r) || { key: "other", long: "Diğer" };
+      devices[d.long] = (devices[d.long] || 0) + 1;
+    });
+    const sessionsDone = days.reduce(
+      (a, d) => a + ["M", "E"].filter((s) => rows.filter((x) => x.day === d && x.slot === s).length >= 2).length,
+      0
+    );
+    return {
+      plan: Boolean(plan),
+      days,
+      rows,
+      used,
+      dropFirst,
+      firstDay,
+      all,
+      morning,
+      evening,
+      high,
+      max: used.length ? { s: Math.max(...sys), d: Math.max(...dia) } : null,
+      min: used.length ? { s: Math.min(...sys), d: Math.min(...dia) } : null,
+      devices,
+      sessionsDone,
+    };
+  }
+
+  // ---- Canvas çizimi (A4, 150 dpi) ----
+  const PW = 1240;
+  const PH = 1754;
+  const DEV_STYLE = {
+    watch: { fill: "#d4943a", stroke: "#b5761f", hollow: false },
+    omron: { fill: "#ffffff", stroke: "#2f78c4", hollow: true },
+    manual: { fill: "#8a8f98", stroke: "#6b7078", hollow: false },
+    other: { fill: "#ffffff", stroke: "#8a8f98", hollow: true },
+  };
+
+  async function drawReport(data) {
+    try {
+      await document.fonts?.ready;
+    } catch (_) {}
+    const cv = document.createElement("canvas");
+    cv.width = PW;
+    cv.height = PH;
+    const g = cv.getContext("2d");
+    const SANS = '"IBM Plex Sans", "Segoe UI", Roboto, Arial, sans-serif';
+    const COND = '"Barlow Condensed", "IBM Plex Sans", Arial, sans-serif';
+    const MONO = '"IBM Plex Mono", Menlo, monospace';
+    const INK = "#1d1f22";
+    const SUB = "#5d626b";
+    const LINE = "#d9dce1";
+    const AMBER = "#c27f22";
+    g.fillStyle = "#ffffff";
+    g.fillRect(0, 0, PW, PH);
+    const M = 80;
+    let y = 78;
+    const text = (t, x, yy, font, color = INK, align = "left") => {
+      g.font = font;
+      g.fillStyle = color;
+      g.textAlign = align;
+      g.fillText(t, x, yy);
+    };
+
+    // Başlık
+    text("VitalArc", M, y, `600 22px ${SANS}`, AMBER);
+    const now = Date.now();
+    const np = parts(now);
+    text(`Oluşturma: ${np.d}.${np.mo}.${np.y} ${np.h}:${np.mi}`, PW - M, y, `400 20px ${SANS}`, SUB, "right");
+    y += 54;
+    text("Ev Tansiyon Ölçüm Raporu", M, y, `700 52px ${COND}`);
+    y += 40;
+    text(
+      `${fmtDay(data.days[0], true)} – ${fmtDay(data.days[6], true)} · ${data.plan ? "7 günlük ölçüm planı" : "son 7 gün"} · ${data.rows.length} ölçüm · ${data.sessionsDone}/14 sabah-akşam oturumu tam`,
+      M,
+      y,
+      `400 22px ${SANS}`,
+      SUB
+    );
+    y += 44;
+    text("Ad Soyad: ____________________________", M, y, `400 22px ${SANS}`, INK);
+    text("Doğum tarihi: ______________", PW - M, y, `400 22px ${SANS}`, INK, "right");
+    y += 26;
+    g.strokeStyle = LINE;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(M, y);
+    g.lineTo(PW - M, y);
+    g.stroke();
+    y += 30;
+
+    // Özet kutuları
+    const boxes = [
+      ["Ortalama" + (data.dropFirst ? " (1. gün hariç)" : ""), data.all],
+      ["Sabah ortalaması", data.morning],
+      ["Akşam ortalaması", data.evening],
+    ];
+    const bw = (PW - 2 * M - 3 * 24) / 4;
+    boxes.forEach(([lbl, a], i) => {
+      const x = M + i * (bw + 24);
+      g.fillStyle = i === 0 ? "#fbf3e6" : "#f4f5f7";
+      g.fillRect(x, y, bw, 132);
+      text(lbl, x + 18, y + 36, `500 19px ${SANS}`, SUB);
+      text(a ? `${a.s}/${a.d}` : "—", x + 18, y + 92, `700 50px ${COND}`, INK);
+      text(a ? `mmHg · ${a.n} ölçüm` : "ölçüm yok", x + 18, y + 120, `400 17px ${SANS}`, SUB);
+    });
+    {
+      const x = M + 3 * (bw + 24);
+      g.fillStyle = "#f4f5f7";
+      g.fillRect(x, y, bw, 132);
+      text("Nabız ortalaması", x + 18, y + 36, `500 19px ${SANS}`, SUB);
+      text(data.all?.p != null ? `${data.all.p}` : "—", x + 18, y + 92, `700 50px ${COND}`, INK);
+      text("atım/dk", x + 18, y + 120, `400 17px ${SANS}`, SUB);
+    }
+    y += 132 + 38;
+
+    // Değerlendirme satırı (bilgilendirme)
+    if (data.all) {
+      const over = data.all.s >= 135 || data.all.d >= 85;
+      g.fillStyle = over ? "#fdecea" : "#eaf6ee";
+      g.fillRect(M, y - 26, PW - 2 * M, 84);
+      text(
+        over
+          ? `Ev ölçümü ortalaması ${data.all.s}/${data.all.d} mmHg: ev ölçümü için kabul edilen 135/85 sınırının üzerinde.`
+          : `Ev ölçümü ortalaması ${data.all.s}/${data.all.d} mmHg: ev ölçümü için kabul edilen 135/85 sınırının altında.`,
+        M + 18,
+        y + 6,
+        `600 22px ${SANS}`,
+        over ? "#a5372c" : "#2f7a4b"
+      );
+      text(
+        `135/85 ve üzeri ölçüm: ${data.high}/${data.used.length} · En yüksek ${data.max.s}/${data.max.d} · En düşük ${data.min.s}/${data.min.d} mmHg`,
+        M + 18,
+        y + 40,
+        `400 19px ${SANS}`,
+        SUB
+      );
+      y += 84 + 30;
+    } else {
+      text("Bu dönemde ölçüm yok.", M, y + 10, `500 22px ${SANS}`, SUB);
+      y += 50;
+    }
+
+    // Grafik
+    text("Günlük ölçümler (çubuk: küçük → büyük tansiyon; sol yarı sabah, sağ yarı akşam)", M, y, `600 20px ${SANS}`, INK);
+    y += 18;
+    const cx = M + 56;
+    const cw = PW - M - cx;
+    const ch = 330;
+    const cy = y + 10;
+    const vMin = 60;
+    const vMax = Math.max(180, Math.ceil(((data.max?.s || 160) + 10) / 20) * 20);
+    const Y = (v) => cy + ch - ((v - vMin) / (vMax - vMin)) * ch;
+    g.font = `400 16px ${MONO}`;
+    g.textAlign = "right";
+    for (let v = vMin; v <= vMax; v += 20) {
+      g.strokeStyle = "#eef0f3";
+      g.lineWidth = 1;
+      g.setLineDash([]);
+      g.beginPath();
+      g.moveTo(cx, Y(v));
+      g.lineTo(cx + cw, Y(v));
+      g.stroke();
+      g.fillStyle = SUB;
+      g.fillText(String(v), cx - 10, Y(v) + 5);
+    }
+    [
+      [135, "#c9483b"],
+      [85, "#c9483b"],
+    ].forEach(([v, c]) => {
+      g.strokeStyle = c;
+      g.lineWidth = 1.5;
+      g.setLineDash([8, 6]);
+      g.beginPath();
+      g.moveTo(cx, Y(v));
+      g.lineTo(cx + cw, Y(v));
+      g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = c;
+      g.textAlign = "left";
+      g.font = `600 15px ${SANS}`;
+      g.fillText(String(v), cx + cw - 34, Y(v) - 6);
+    });
+    const colW = cw / PLAN_DAYS;
+    data.days.forEach((d, i) => {
+      const x0 = cx + i * colW;
+      if (i % 2 === 1) {
+        g.fillStyle = "rgba(0,0,0,0.022)";
+        g.fillRect(x0, cy, colW, ch);
+      }
+      g.fillStyle = SUB;
+      g.textAlign = "center";
+      g.font = `500 17px ${SANS}`;
+      g.fillText(`${weekday(d)} ${fmtDay(d)}`, x0 + colW / 2, cy + ch + 26);
+      ["M", "E", "X"].forEach((slot) => {
+        const list = data.rows.filter((x) => x.day === d && x.slot === slot);
+        const half = slot === "M" ? 0 : slot === "E" ? 1 : 0.5;
+        const left = slot === "X" ? x0 + colW * 0.4 : x0 + half * colW * 0.5 + colW * 0.06;
+        const span = slot === "X" ? colW * 0.2 : colW * 0.38;
+        list.forEach((x, k) => {
+          const bwid = Math.min(14, span / Math.max(1, list.length) - 3);
+          const bx = left + (span / Math.max(1, list.length)) * k + 1;
+          const key = (C().bpDevice?.(x.r) || {}).key || "other";
+          const st = DEV_STYLE[key] || DEV_STYLE.other;
+          const top = Y(Number(x.r.systolic));
+          const bot = Y(Number(x.r.diastolic));
+          g.fillStyle = st.fill;
+          g.strokeStyle = st.stroke;
+          g.lineWidth = 2;
+          g.beginPath();
+          if (g.roundRect) g.roundRect(bx, top, bwid, Math.max(4, bot - top), 4);
+          else g.rect(bx, top, bwid, Math.max(4, bot - top));
+          g.fill();
+          g.stroke();
+        });
+      });
+    });
+    y = cy + ch + 46;
+    // Cihaz açıklaması
+    let lx = M;
+    Object.entries(data.devices).forEach(([name, n]) => {
+      const key = name.startsWith("OMRON") ? "omron" : name.startsWith("Galaxy") ? "watch" : name.startsWith("Elle") ? "manual" : "other";
+      const st = DEV_STYLE[key];
+      g.fillStyle = st.fill;
+      g.strokeStyle = st.stroke;
+      g.lineWidth = 2;
+      g.fillRect(lx, y - 14, 12, 18);
+      g.strokeRect(lx, y - 14, 12, 18);
+      const t = `${name}: ${n} ölçüm`;
+      text(t, lx + 20, y, `400 18px ${SANS}`, SUB);
+      g.font = `400 18px ${SANS}`;
+      lx += 20 + g.measureText(t).width + 32;
+    });
+    y += 40;
+
+    // Tablo
+    const cols = [
+      ["Tarih", 170],
+      ["Sabah 1", 150],
+      ["Sabah 2", 150],
+      ["Akşam 1", 150],
+      ["Akşam 2", 150],
+      ["Nabız ort.", 130],
+      ["Not", PW - 2 * M - 900],
+    ];
+    g.fillStyle = "#f4f5f7";
+    g.fillRect(M, y, PW - 2 * M, 40);
+    let tx = M + 14;
+    cols.forEach(([h, w]) => {
+      text(h, tx, y + 27, `600 18px ${SANS}`, INK);
+      tx += w;
+    });
+    y += 40;
+    data.days.forEach((d) => {
+      const m = data.rows.filter((x) => x.day === d && x.slot === "M");
+      const e = data.rows.filter((x) => x.day === d && x.slot === "E");
+      const o = data.rows.filter((x) => x.day === d && x.slot === "X");
+      const all = data.rows.filter((x) => x.day === d);
+      const pv = all.map((x) => x.r.pulse_bpm).filter((v) => v != null).map(Number);
+      const v = (x) => (x ? `${x.r.systolic}/${x.r.diastolic}` : "—");
+      const isWatch = (x) => Boolean(x) && (C().bpDevice?.(x.r) || {}).key === "watch";
+      const watchFlags = [false, isWatch(m[0]), isWatch(m[1]), isWatch(e[0]), isWatch(e[1]), false, false];
+      const notes = [];
+      if (data.dropFirst && d === data.firstDay) notes.push("1. gün (ortalama dışı)");
+      if (m.length > 2) notes.push(`sabah +${m.length - 2} ölçüm`);
+      if (e.length > 2) notes.push(`akşam +${e.length - 2} ölçüm`);
+      if (o.length) notes.push(`gün içi: ${o.map((x) => `${x.r.systolic}/${x.r.diastolic}`).join(", ")}`);
+      const cells = [`${weekday(d)} ${fmtDay(d, true)}`, v(m[0]), v(m[1]), v(e[0]), v(e[1]), pv.length ? `${Math.round(pv.reduce((a, b) => a + b, 0) / pv.length)}` : "—", notes.join(" · ")];
+      let cxx = M + 14;
+      cells.forEach((c, i) => {
+        const isVal = i >= 1 && i <= 4 && c !== "—";
+        const [sS, dS] = isVal ? c.split("/").map(Number) : [0, 0];
+        const hi = isVal && (sS >= 135 || dS >= 85);
+        let t = c;
+        g.font = i === 6 ? `400 15px ${SANS}` : i === 0 ? `500 18px ${SANS}` : `500 19px ${MONO}`;
+        if (i === 6) {
+          while (t && g.measureText(t).width > cols[6][1] - 18) t = t.slice(0, -2);
+          if (t !== c) t += "…";
+        }
+        const f = g.font;
+        text(t, cxx, y + 30, f, hi ? "#a5372c" : i === 6 ? SUB : INK);
+        if (watchFlags[i]) {
+          g.font = f;
+          const w = g.measureText(t).width;
+          text("saat", cxx + w + 6, y + 30, `500 13px ${SANS}`, AMBER);
+        }
+        cxx += cols[i][1];
+      });
+      g.strokeStyle = LINE;
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(M, y + 44);
+      g.lineTo(PW - M, y + 44);
+      g.stroke();
+      y += 44;
+    });
+    y += 34;
+
+    // Yöntem ve uyarı
+    const para = (t, font, color, maxW) => {
+      g.font = font;
+      g.fillStyle = color;
+      g.textAlign = "left";
+      const words = t.split(" ");
+      let line = "";
+      words.forEach((w) => {
+        const test = line ? `${line} ${w}` : w;
+        if (g.measureText(test).width > maxW && line) {
+          g.fillText(line, M, y);
+          y += 26;
+          line = w;
+        } else line = test;
+      });
+      if (line) {
+        g.fillText(line, M, y);
+        y += 26;
+      }
+    };
+    para(
+      "Yöntem: ESH 2023 ev ölçümü önerisi. \"saat\" işaretli değerler akıllı saatle (Galaxy Watch), diğerleri kol tansiyon aleti ya da elle girilen ölçümlerdir. 7 gün boyunca sabah (ilaç ve kahvaltı öncesi) ve akşam, 5 dk oturarak dinlendikten sonra 1 dk arayla 2 ölçüm. 1. günün ölçümleri ortalamaya katılmaz (en az 4 günlük veri varsa). 04:00–12:00 sabah, 17:00–04:00 akşam sayılır. Kırmızı değerler 135/85 ve üzeridir.",
+      `400 18px ${SANS}`,
+      SUB,
+      PW - 2 * M
+    );
+    y += 8;
+    para(
+      "Bu rapor, kullanıcının ev ölçümlerinden VitalArc tarafından otomatik hazırlanmıştır; tanı amaçlı değildir. Değerlendirme hekime aittir. Kol tansiyon aleti dışındaki (ör. saat) ölçümler ayrı işaretlenmiştir.",
+      `italic 400 17px ${SANS}`,
+      "#7a7f88",
+      PW - 2 * M
+    );
+    return cv;
+  }
+
+  // ---- Tek sayfalık PDF (gömülü JPEG) ----
+  function dataUrlToBytes(dataUrl) {
+    const b64 = dataUrl.split(",")[1] || "";
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function jpegPdf(jpeg, wPx, hPx) {
+    const enc = new TextEncoder();
+    const chunks = [];
+    let len = 0;
+    const offs = [];
+    const add = (x) => {
+      const b = typeof x === "string" ? enc.encode(x) : x;
+      chunks.push(b);
+      len += b.length;
+    };
+    const obj = (n, body) => {
+      offs[n] = len;
+      add(`${n} 0 obj\n${body}\nendobj\n`);
+    };
+    const W = 595.28;
+    const H = 841.89;
+    add("%PDF-1.4\n");
+    obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+    obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+    offs[4] = len;
+    add(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${wPx} /Height ${hPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+    add(jpeg);
+    add("\nendstream\nendobj\n");
+    const content = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+    obj(5, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+    obj(6, "<< /Title (Ev Tansiyon Olcum Raporu) /Producer (VitalArc) >>");
+    const xref = len;
+    let x = "xref\n0 7\n0000000000 65535 f \n";
+    for (let i = 1; i <= 6; i++) x += `${String(offs[i]).padStart(10, "0")} 00000 n \n`;
+    add(x);
+    add(`trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    return new Blob(chunks, { type: "application/pdf" });
+  }
+
+  // ---- Rapor akışı ----
+  async function makeReport() {
+    if (_busy) return;
+    _busy = true;
+    C().openSheet?.(`<div class="ecg-sheet-head"><div>
+        <div class="ecg-sheet-kicker mono">Doktor raporu</div>
+        <div class="ecg-sheet-title">Rapor hazırlanıyor</div>
+      </div></div>
+      <div class="ecg-loading"><span class="ecg-pulse-line" aria-hidden="true"></span></div>`);
+    try {
+      const data = buildReportData();
+      const cv = await drawReport(data);
+      const dataUrl = cv.toDataURL("image/jpeg", 0.9);
+      const blob = jpegPdf(dataUrlToBytes(dataUrl), PW, PH);
+      cv.width = 0;
+      cv.height = 0;
+      const filename = `tansiyon-raporu-${data.days[0]}_${data.days[6]}.pdf`;
+      _lastReport = { blob, filename };
+      const thin = data.rows.length < 6;
+      C().openSheet?.(`<div class="ecg-sheet-head"><div>
+          <div class="ecg-sheet-kicker mono">Doktor raporu · ${esc(fmtDay(data.days[0]))}–${esc(fmtDay(data.days[6]))}</div>
+          <div class="ecg-sheet-title">${data.all ? `Ortalama ${data.all.s}/${data.all.d} mmHg` : "Rapor hazır"}</div>
+        </div></div>
+        ${thin ? `<div class="ecg-error">Bu dönemde yalnızca ${data.rows.length} ölçüm var; anlamlı bir ortalama için 7 günlük planı tamamlaman önerilir.</div>` : ""}
+        <img class="bpdoc-preview" src="${esc(dataUrl)}" alt="Rapor önizlemesi" />
+        <div class="ecg-sheet-note">Tek sayfalık PDF · ${data.rows.length} ölçüm · ${esc(String(Math.round(blob.size / 1024)))} KB. Rapor yalnızca sende kalır; paylaşmadıkça kimse göremez.</div>
+        <div class="ecg-sheet-actions">
+          <button type="button" class="btn btn-sm" data-ecg-act="close">Kapat</button>
+          <button type="button" class="btn btn-sm btn-primary" data-bpdoc-act="deliver">${window.VitalArcApp?.openExternalUrl ? "PDF'i aç" : "PDF'i paylaş / indir"}</button>
+        </div>`);
+    } catch (e) {
+      C().openSheet?.(`<div class="ecg-sheet-head"><div><div class="ecg-sheet-title">Rapor hazırlanamadı</div></div></div>
+        <div class="ecg-error">${esc(String(e?.message || e))}</div>
+        <div class="ecg-sheet-actions"><button type="button" class="btn btn-sm" data-ecg-act="close">Kapat</button></div>`);
+    } finally {
+      _busy = false;
+    }
+  }
+
+  async function deliver() {
+    if (!_lastReport) return;
+    const { blob, filename } = _lastReport;
+    const sb = C().getSb?.();
+    const id = C().getAuth?.()?.userId;
+    // APK: WebView indirme yapamaz → kullanıcının kendi klasörüne yükle, imzalı bağlantıyla tarayıcıda aç.
+    if (window.VitalArcApp?.openExternalUrl && sb && id) {
+      try {
+        const path = `${id}/${filename}`;
+        const up = await sb.storage.from("bp-reports").upload(path, blob, { contentType: "application/pdf", upsert: true });
+        if (up.error) throw up.error;
+        const sg = await sb.storage.from("bp-reports").createSignedUrl(path, 3600);
+        if (sg.error || !sg.data?.signedUrl) throw sg.error || new Error("Bağlantı oluşturulamadı");
+        window.VitalArcApp.openExternalUrl(sg.data.signedUrl);
+        C().toast?.("Rapor tarayıcıda açılıyor · oradan kaydedip paylaşabilirsin");
+        return;
+      } catch (e) {
+        C().toast?.(`PDF açılamadı: ${String(e?.message || e)}`);
+        return;
+      }
+    }
+    try {
+      const file = new File([blob], filename, { type: "application/pdf" });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: "Ev tansiyon raporu" });
+        return;
+      }
+    } catch (e) {
+      if (e?.name === "AbortError") return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  function openHow() {
+    C().openSheet?.(`<div class="ecg-sheet-head"><div>
+        <div class="ecg-sheet-kicker mono">Ev tansiyon ölçümü</div>
+        <div class="ecg-sheet-title">Doğru ölçüm nasıl yapılır?</div>
+      </div></div>
+      ${HOW_HTML}
+      <div class="ecg-sheet-actions"><button type="button" class="btn btn-sm btn-primary" data-ecg-act="close">Tamam</button></div>`);
+  }
+
+  document.addEventListener("click", (ev) => {
+    const btn = ev.target?.closest?.("[data-bpdoc-act]");
+    if (!btn) return;
+    const act = btn.getAttribute("data-bpdoc-act");
+    if (act === "open-start") openStart();
+    else if (act === "start") startPlan();
+    else if (act === "stop") stopPlan(false);
+    else if (act === "clear") stopPlan(true);
+    else if (act === "report") makeReport();
+    else if (act === "deliver") deliver();
+    else if (act === "how") openHow();
+  });
+
+  window.VitalArcBpDoctor = { render, buildReportData, drawReport, jpegPdf, slotOf, loadPlan };
+})();
