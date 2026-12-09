@@ -10,7 +10,7 @@ Garmin (ve Android Health Connect üzerinden Samsung Galaxy Watch, Fitbit / Pixe
 ## Mimari
 - **Ön yüz:** Sıfır derleme (zero-build) Vanilla HTML/CSS/JS + PWA (`index.html`, `styles.css`, `app.js` ve modüller, `sw.js`, `manifest.json`). Kütüphaneler `vendor/` altında yerel olarak sabitlenmiştir (Supabase JS, Chart.js, Leaflet).
 - **Android:** Capacitor kabuğu (`capacitor.config.json`, `appId: com.testworkteams.garmincoach`), canlı web adresini yükler; native köprüler (bildirim, paylaşım, Health Connect, arka plan konumu, uygulama içi güncelleme) APK workflow'unda üretilir.
-- **Arka uç:** Supabase PostgreSQL (RLS, Vault, PGP şifreli anahtar kasası) + Deno Edge Functions (`garmin-coach-engine`, `ai-insights-engine`, `parse-scale-screenshot`, `parse-lab-report`, `store-webhook`) + `pg_cron` / `pg_net` zamanlayıcıları.
+- **Arka uç:** Supabase PostgreSQL (RLS, Vault, PGP şifreli anahtar kasası) + Deno Edge Functions (`garmin-coach-engine`, `ai-insights-engine`, `parse-scale-screenshot`, `parse-lab-report`, `store-webhook`) + ortak çoklu YZ istemcisi (`_shared/ai-client.ts`: sistem Gemini havuzu veya kullanıcıya özel Gemini / OpenAI / Anthropic Claude anahtarları) + `pg_cron` / `pg_net` zamanlayıcıları.
 - **Tasarım sistemi:** "Titanyum Kronometre" — karbon-titanyum koyu zemin, tek vurgu Alpin Kehribar (`#d4943a`), `Barlow Condensed` + `IBM Plex Sans / Mono`.
 
 ## Yayınlama
@@ -24,8 +24,8 @@ Garmin (ve Android Health Connect üzerinden Samsung Galaxy Watch, Fitbit / Pixe
 
 ## Gizli Anahtarlar
 Kod veya git içine hiçbir anahtar yazılmaz.
-- **Supabase Edge Function secrets:** `GARMIN_API_KEY`, `GARMIN_API_BASE_URL`, `GEMINI_API_KEY` (kullanıcıya özel anahtarlar `user_integrations` içinde şifreli tutulur).
-- **Supabase Vault:** `cron_secret` (zamanlayıcıların `x-cron-secret` başlığı).
+- **Supabase Edge Function secrets:** `GARMIN_API_KEY`, `GARMIN_API_BASE_URL`, `GEMINI_API_KEY` (kullanıcıya özel Gemini / OpenAI / Anthropic Claude anahtarları `user_integrations` içinde AES-256 şifreli tutulur).
+- **Supabase Vault:** `cron_secret` (zamanlayıcıların `x-cron-secret` başlığı), `integration_enc_key` (API anahtarı şifreleme anahtarı), `notif_action_hmac_secret` (bildirim aksiyon tokenları).
 - **GitHub repository secrets:**
   - Edge Functions dağıtımı: `SUPABASE_ACCESS_TOKEN` (yalnızca bu projeye kısıtlı)
   - Android APK imzası: `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `GOOGLE_SERVICES_JSON_B64`
