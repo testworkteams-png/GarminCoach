@@ -294,7 +294,8 @@ async function callGeminiProvider(
         lastStatus = res.status;
         debug.push(`${modelName}${noThinking ? "(noThink)" : ""}:HTTP_${res.status}:${detail.slice(0, 120)}`);
 
-        if (res.status === 400 && !noThinking && generationConfig.thinkingConfig && /thinking/i.test(detail)) {
+        // 2026-12-09 saha bulgusu: gemini-3.5-flash-lite `thinkingBudget: 0` ile genel "invalid argument" 400'ü döndü.
+        if (res.status === 400 && !noThinking && generationConfig.thinkingConfig && /thinking|invalid argument/i.test(detail)) {
           queue.splice(qi + 1, 0, { modelName, noThinking: true });
           lastCode = "PROVIDER_ERROR";
           lastMsg = `${label} isteği başarısız oldu (HTTP 400${detail ? `: ${detail}` : ""}).`;
