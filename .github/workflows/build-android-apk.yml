@@ -3008,6 +3008,8 @@ jobs:
               private const val KEY_BG_TOKEN = "hc_sync_token"
               private const val KEY_BG_URL = "hc_sync_url"
               private const val KEY_BG_ENABLED = "hc_bg_enabled"
+              // v1.0.40 — Arka plan eşitleme kapsamı ("" = tam, "accessory" = yalnız ölçüm cihazları: tansiyon, tartı)
+              private const val KEY_BG_SCOPE = "hc_sync_scope"
               private const val KEY_LAST_BG_AT = "hc_last_bg_at"
               private const val KEY_LAST_BG_ERR = "hc_last_bg_err"
               private const val KEY_PREF_SOURCE = "hc_preferred_source"
@@ -3177,6 +3179,58 @@ jobs:
                       } catch (_: Throwable) {}
                   }
                   return true
+              }
+
+              // v1.0.40 — Ölçüm cihazı izni: yalnızca istenen türler (+ arka plan / geçmiş okuma) istenir. Ana saati Garmin
+              // olan kullanıcıdan uyku, nabız gibi saat izinleri istenmez.
+              @JvmStatic
+              fun launchPermissionRequestFor(context: Context, launcher: ActivityResultLauncher<Set<String>>?, kindsCsv: String?): Boolean {
+                  if (launcher == null) return false
+                  val sdkCode = try {
+                      HealthConnectClient.getSdkStatus(context)
+                  } catch (_: Throwable) {
+                      HealthConnectClient.SDK_UNAVAILABLE
+                  }
+                  if (sdkCode == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED) {
+                      openSettings(context)
+                      return false
+                  }
+                  if (sdkCode != HealthConnectClient.SDK_AVAILABLE) return false
+                  val kinds = (kindsCsv ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+                  val perms = mutableSetOf<String>()
+                  if (kinds.contains("blood_pressure")) {
+                      perms.add(HealthPermission.getReadPermission(BloodPressureRecord::class))
+                  }
+                  if (kinds.contains("body")) {
+                      perms.add(HealthPermission.getReadPermission(WeightRecord::class))
+                      perms.add(HealthPermission.getReadPermission(BodyFatRecord::class))
+                      perms.add(HealthPermission.getReadPermission(LeanBodyMassRecord::class))
+                      perms.add(HealthPermission.getReadPermission(BoneMassRecord::class))
+                      perms.add(HealthPermission.getReadPermission(BodyWaterMassRecord::class))
+                      perms.add(HealthPermission.getReadPermission(BasalMetabolicRateRecord::class))
+                  }
+                  if (perms.isEmpty()) return false
+                  CoroutineScope(Dispatchers.IO).launch {
+                      try {
+                          val client = HealthConnectClient.getOrCreate(context)
+                          if (isFeatureAvailable(client, HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND)) {
+                              perms.add(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)
+                          }
+                          if (isFeatureAvailable(client, HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY)) {
+                              perms.add(HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY)
+                          }
+                          withContext(Dispatchers.Main) {
+                              launcher.launch(perms)
+                          }
+                      } catch (_: Throwable) {}
+                  }
+                  return true
+              }
+
+              @JvmStatic
+              fun setSyncScope(context: Context, scope: String?) {
+                  val v = if (scope == "accessory") "accessory" else ""
+                  context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY_BG_SCOPE, v).apply()
               }
 
               @JvmStatic
@@ -3399,6 +3453,8 @@ jobs:
                   val payloadJson = readHealthPayload(context, daysBack)
                   val reqObj = JSONObject(payloadJson)
                   reqObj.put("action", "ingestHealthConnect")
+                  val bgScope = prefs.getString(KEY_BG_SCOPE, "").orEmpty()
+                  if (bgScope.isNotEmpty()) reqObj.put("scope", bgScope)
                   reqObj.put("silent", true)
                   reqObj.put("run_daily_analysis", true)
 
@@ -4624,6 +4680,22 @@ jobs:
                   @JavascriptInterface
                   public void readDataAsync(int days, String callbackId) {
                       HealthConnectHelper.readDataAsync(MainActivity.this, days, callbackId);
+                  }
+
+                  // v1.0.40 — Ölçüm cihazları: yalnız seçilen türlerin izni ve arka plan eşitleme kapsamı
+                  @JavascriptInterface
+                  public void requestPermissionsFor(String kindsCsv) {
+                      runOnUiThread(() -> {
+                          boolean launched = HealthConnectHelper.launchPermissionRequestFor(MainActivity.this, hcPermLauncher, kindsCsv);
+                          if (!launched) {
+                              HealthConnectHelper.onPermissionCallback(MainActivity.this, null);
+                          }
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public void setSyncScope(String scope) {
+                      HealthConnectHelper.setSyncScope(MainActivity.this, scope);
                   }
 
                   // v1.0.39 — Bağlantı kontrolü (tür başına izin / Health Connect'teki veri / kaynak uygulama)

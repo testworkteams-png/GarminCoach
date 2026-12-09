@@ -51,6 +51,20 @@
     return brand === "samsung" || brand === "fitbit" || prov === "health_connect";
   }
 
+  // v193 — Ölçüm cihazları (tansiyon aleti, tartı): ana saati Health Connect olmayan (ör. Garmin) kullanıcı bu türleri
+  // Health Connect'ten alabilir. Tercih `athlete_settings.source_prefs.types.<tür>.source = "health_connect"`.
+  function accessoryKinds() {
+    const t = deps.getSettings?.()?.source_prefs?.types || {};
+    return ["blood_pressure", "body"].filter((k) => t?.[k]?.source === "health_connect");
+  }
+  function hasAccessory() {
+    return accessoryKinds().length > 0;
+  }
+  // Ana saat Health Connect değilse eşitleme yalnız ölçüm cihazı kapsamındadır (sunucu da aynı kuralı uygular).
+  function syncScope() {
+    return isHealthConnectUser() ? "" : "accessory";
+  }
+
   function getStatus() {
     if (!isNativeAvailable()) return { ...DEFAULT_STATUS };
     try {
@@ -342,7 +356,7 @@
   }
 
   async function syncBackgroundConfigIfNeeded(force = false) {
-    if (!isNativeAvailable() || !isHealthConnectUser()) return false;
+    if (!isNativeAvailable() || (!isHealthConnectUser() && !hasAccessory())) return false;
     const auth = deps.getAuth?.();
     if (!auth?.authenticated || !auth?.userId || typeof deps.apiCall !== "function") return false;
 
@@ -363,6 +377,9 @@
       const res = await deps.apiCall({ action: "issueHealthConnectSyncToken" });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok || !json?.token) return false;
+      try {
+        window.VitalArcHealthConnect.setSyncScope?.(syncScope());
+      } catch (_) {}
       window.VitalArcHealthConnect.configureBackgroundSync(json.token, deps.engineUrl, true);
       try {
         localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now() }));
@@ -454,6 +471,7 @@
           blood_pressure_records: Array.isArray(payload?.blood_pressure_records) ? payload.blood_pressure_records : [],
           menstrual_dates: Array.isArray(payload?.menstrual_dates) ? payload.menstrual_dates : [],
           source_app: payload?.source_app || "Health Connect",
+          ...(syncScope() ? { scope: syncScope() } : {}),
           silent,
           run_daily_analysis: true,
         });
@@ -467,7 +485,10 @@
           await deps.loadAllData();
         }
         renderConnectionCard();
-        if (!silent) {
+        window.VitalArcAccessory?.render?.();
+        if (!silent && json?.scope === "accessory") {
+          toast(`✓ Ölçüm cihazları eşitlendi (${json?.synced_bp ?? 0} tansiyon, ${json?.synced_body ?? 0} tartı ölçümü)`);
+        } else if (!silent) {
           const bpTxt = json?.synced_bp ? `, ${json.synced_bp} tansiyon` : "";
           toast(
             `✓ Health Connect eşitlendi (${json?.synced_days ?? 0} gün, ${json?.synced_activities ?? 0} antrenman, ${json?.synced_body ?? 0} tartı${bpTxt})`
@@ -515,6 +536,7 @@
       parsed = typeof statusJson === "string" ? JSON.parse(statusJson) : statusJson;
     } catch (_) {}
     renderConnectionCard();
+    window.VitalArcAccessory?.render?.();
     const granted = Number(parsed?.granted_count ?? getStatus().granted_count ?? 0);
     if (granted > 0 || parsed?.has_core_permissions) {
       toast("✓ Health Connect izinleri onaylandı, son 14 gün eşitleniyor...");
@@ -620,6 +642,23 @@
       syncBackgroundConfigIfNeeded(false);
       autoSyncOnApkUpgradeIfNeeded();
     }
+    // v193 — Ana saati Health Connect olmayan, ölçüm cihazı bağlamış kullanıcı: arka plan eşitlemesi + saatte bir sessiz eşitleme.
+    if (isNativeAvailable() && !isHealthConnectUser() && hasAccessory()) {
+      syncBackgroundConfigIfNeeded(false);
+      const auth = deps.getAuth?.();
+      const k = `vitalarc_acc_sync_${auth?.userId || ""}`;
+      let last = 0;
+      try {
+        last = Number(localStorage.getItem(k) || 0);
+      } catch (_) {}
+      if (Date.now() - last > 3600 * 1000) {
+        try {
+          localStorage.setItem(k, String(Date.now()));
+        } catch (_) {}
+        setTimeout(() => syncNow({ days: 3, silent: true }), 6000);
+      }
+    }
+    window.VitalArcAccessory?.render?.();
     // v192 — Bağlantı kontrolü: özet satırı + 12 saatte bir sessiz kontrol (APK v1.0.39+).
     window.VitalArcHcDiag?.autoRun?.();
   }
@@ -641,6 +680,8 @@
     onNativeDiagResult: (...a) => window.VitalArcHcDiag?.onNativeDiagResult?.(...a),
     getSettings: () => deps.getSettings?.() || null,
     getAuth: () => deps.getAuth?.() || null,
+    accessoryKinds,
+    hasAccessory,
     sourceLabel,
     getInstalledApkName,
     setPreferredSource,

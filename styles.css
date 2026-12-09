@@ -19327,3 +19327,19 @@ html[data-theme="weather_sunny"] .hcd-sum.is-warn, html[data-theme="weather_sunn
 .adm-hcd-chip.is-ok { border-color: rgba(84, 180, 120, 0.45); color: #7fd3a0; }
 html[data-theme="weather_sunny"] .adm-hcd-chip.is-warn { color: #9a5f12; }
 html[data-theme="weather_sunny"] .adm-hcd-chip.is-ok { color: #2f7a4b; }
+
+/* v193 — Ölçüm cihazlarım */
+.acc-body { display: flex; flex-direction: column; gap: 10px; }
+.acc-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid rgba(236, 234, 226, 0.1); border-radius: 12px; background: rgba(236, 234, 226, 0.03); }
+.acc-row.is-on { border-color: rgba(212, 148, 58, 0.35); }
+.acc-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.acc-main strong { font-size: 14px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.acc-main > span { font-size: 12.5px; color: rgba(236, 234, 226, 0.65); }
+.acc-badge { font-size: 10.5px; font-weight: 600; padding: 2px 6px; border-radius: 6px; background: rgba(212, 148, 58, 0.15); color: #d4943a; letter-spacing: 0.02em; }
+.acc-note { font-size: 12px; margin-top: 2px; }
+.acc-note.is-warn { color: #e0a85a; }
+.acc-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.acc-foot { font-size: 12px; color: rgba(236, 234, 226, 0.55); line-height: 1.45; }
+html[data-theme="weather_sunny"] .acc-row { border-color: rgba(19, 20, 18, 0.12); background: rgba(19, 20, 18, 0.03); }
+html[data-theme="weather_sunny"] .acc-main > span, html[data-theme="weather_sunny"] .acc-foot { color: rgba(19, 20, 18, 0.6); }
+@media (max-width: 520px) { .acc-row { flex-direction: column; align-items: stretch; } .acc-btns { justify-content: flex-start; } }

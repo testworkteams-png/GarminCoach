@@ -8193,6 +8193,7 @@ function renderSettings(force = false) {
   document.getElementById("hc-integration-card")?.classList.toggle("hidden", !isHc);
   document.getElementById("garmin-integration-card")?.classList.toggle("hidden", isHc);
   if (isHc) window.VitalArcHC?.renderConnectionCard?.();
+  window.VitalArcAccessory?.render?.();
   window.VitalArcAiSettings?.render?.();
 
   const baseEl = document.getElementById("inp-garmin-base");

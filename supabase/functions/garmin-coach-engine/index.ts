@@ -7407,11 +7407,23 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         return roundInt ? Math.round(cl) : cl;
       };
 
-      const rawDays = Array.isArray(body.days) ? body.days.slice(0, 35) : [];
-      const rawActs = Array.isArray(body.activities) ? body.activities.slice(0, 60) : [];
-      const rawBodyRecs = Array.isArray(body.body_records) ? body.body_records.slice(0, 30) : [];
-      const rawBpRecs = Array.isArray(body.blood_pressure_records) ? body.blood_pressure_records.slice(0, 500) : [];
-      const rawMenstrual = Array.isArray(body.menstrual_dates) ? body.menstrual_dates.slice(0, 20) : [];
+      // v83 (web v193) — Ölçüm cihazı kapsamı: ana bağlantısı Health Connect olmayan kullanıcıda (ör. Garmin) ya da
+      // istemci `scope: "accessory"` gönderdiğinde yalnızca `athlete_settings.source_prefs`'te Health Connect'e
+      // bağlanmış ölçüm türleri (tansiyon, vücut ölçümü) yazılır. Günlük biyometri, antrenman, döngü, bağlantı türü ve
+      // günlük analiz hiç değişmez; Garmin verisi Health Connect eşitlemesiyle ezilemez (istemciden bağımsız sunucu kuralı).
+      // Ana saat kararı web'deki `isHealthConnectUser` ile aynı: marka Garmin ve bağlantı Health Connect değilse ana saat
+      // Garmin'dir. (user_integrations.provider varsayılanı "garmin" olduğu için tek başına bağlantı türüne bakılmaz.)
+      const primaryBrand = String(settings?.device_brand || "").toLowerCase();
+      const garminPrimary = primaryBrand === "garmin" && integration?.provider !== "health_connect";
+      const accessoryOnly = garminPrimary || body.scope === "accessory";
+      const srcPrefTypes = (settings?.source_prefs && typeof settings.source_prefs === "object" ? settings.source_prefs.types : null) || {};
+      const accBp = srcPrefTypes?.blood_pressure?.source === "health_connect";
+      const accBody = srcPrefTypes?.body?.source === "health_connect";
+      const rawDays = accessoryOnly ? [] : Array.isArray(body.days) ? body.days.slice(0, 35) : [];
+      const rawActs = accessoryOnly ? [] : Array.isArray(body.activities) ? body.activities.slice(0, 60) : [];
+      const rawBodyRecs = accessoryOnly && !accBody ? [] : Array.isArray(body.body_records) ? body.body_records.slice(0, 30) : [];
+      const rawBpRecs = accessoryOnly && !accBp ? [] : Array.isArray(body.blood_pressure_records) ? body.blood_pressure_records.slice(0, 500) : [];
+      const rawMenstrual = accessoryOnly ? [] : Array.isArray(body.menstrual_dates) ? body.menstrual_dates.slice(0, 20) : [];
       const sourceApp = typeof body.source_app === "string" ? body.source_app.trim().slice(0, 120) : "Health Connect";
 
       const { data: cyclesForHc } = settings?.gender === "female"
@@ -7834,6 +7846,24 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
       }
 
       const nowIso = new Date().toISOString();
+      if (accessoryOnly) {
+        await supabase.from("sync_logs").insert({
+          user_id: userId,
+          job_type: "HEALTH_CONNECT_ACCESSORY_SYNC",
+          status: "OK",
+          details: { syncedBody, syncedBp, filledBpPulse, bp: accBp, body: accBody, primary: primaryBrand || null, silent: Boolean(body.silent) },
+        });
+        return reply({
+          ok: true,
+          scope: "accessory",
+          synced_days: 0,
+          synced_activities: 0,
+          synced_body: syncedBody,
+          synced_bp: syncedBp,
+          synced_cycles: 0,
+          accessory: { blood_pressure: accBp, body: accBody },
+        });
+      }
       await supabase
         .from("user_integrations")
         .upsert(

@@ -111,7 +111,10 @@
     _running = (async () => {
       const d = await runNative();
       const apk = HC().getInstalledApkName?.() || null;
-      const diag = { ...d, apk };
+      // v193 — Ana saati Health Connect olmayan (ölçüm cihazı) kullanıcıda yalnız tansiyon / tartı türleri değerlendirilir.
+      const scope = HC().isHealthConnectUser?.() ? "full" : "accessory";
+      const kinds = scope === "accessory" ? HC().accessoryKinds?.() || [] : null;
+      const diag = { ...d, apk, scope, ...(kinds ? { kinds } : {}) };
       _last = diag;
       try {
         localStorage.setItem(lsKey(), JSON.stringify(diag));
@@ -143,9 +146,12 @@
     const bpLogs = (opts && opts.bpLogs) || null;
     const rows = [];
     const types = diag?.types || {};
+    const kinds = Array.isArray(diag?.kinds) ? diag.kinds : ["blood_pressure", "body"];
+    const ACC = [...(kinds.includes("blood_pressure") ? ["blood_pressure"] : []), ...(kinds.includes("body") ? ["weight", "body_fat"] : [])];
     TYPES.forEach(([key, label, group, cap]) => {
       const t = types[key];
       if (!t) return;
+      if (diag?.scope === "accessory" && !ACC.includes(key)) return;
       if (key === "menstruation" && !female && !(t.count > 0)) return;
       const srcs = Object.entries(t.origins || {})
         .sort((a, b) => b[1] - a[1])
@@ -201,7 +207,9 @@
       rows.push(row);
     });
     const order = { perm: 0, notsynced: 1, error: 2, nodata: 3, unsupported: 4, ok: 5 };
-    const problems = rows.filter((r) => r.state === "perm" || r.state === "notsynced" || r.state === "error" || (r.state === "nodata" && r.group !== "opt"));
+    // Ölçüm cihazı kapsamında kullanıcı bu türleri bilerek bağladığı için "veri yok" da sorundur.
+    const accScope = diag?.scope === "accessory";
+    const problems = rows.filter((r) => r.state === "perm" || r.state === "notsynced" || r.state === "error" || (r.state === "nodata" && (r.group !== "opt" || accScope)));
     return { rows: rows.sort((a, b) => (order[a.state] - order[b.state]) || 0), problems };
   }
 
@@ -305,7 +313,7 @@
 
   // Oturum açıldıktan sonra 12 saatte bir sessiz kontrol (yönetici paneli güncel durumu görsün).
   function autoRun() {
-    if (!supported() || !HC().isHealthConnectUser?.()) {
+    if (!supported() || !(HC().isHealthConnectUser?.() || HC().hasAccessory?.())) {
       renderSummary();
       return;
     }
@@ -322,7 +330,13 @@
     if (!b) return;
     const act = b.getAttribute("data-hcd-act");
     if (act === "open" || act === "rerun") open();
-    else if (act === "perm") HC().requestPermissions?.();
+    else if (act === "perm") {
+      // v193 — Ölçüm cihazı kullanıcısında yalnız bağlanan türlerin izni istenir.
+      const b = window.VitalArcHealthConnect;
+      const kinds = HC().isHealthConnectUser?.() ? [] : HC().accessoryKinds?.() || [];
+      if (kinds.length && typeof b?.requestPermissionsFor === "function") b.requestPermissionsFor(kinds.join(","));
+      else HC().requestPermissions?.();
+    }
     else if (act === "settings") HC().openSettings?.();
     else if (act === "sync") {
       C().closeSheet?.();
