@@ -922,43 +922,86 @@
     </div></div>`;
   }
 
-  // v184 — Uzun liste ekran görüntüleri (ör. 1080×6000 PNG) sunucuyu ve modeli yavaşlatıyordu: genişlik ≤1080,
-  // yükseklik ≤5200 piksel JPEG'e küçültülür (satır yazıları okunaklı kalır). Çözülemezse dosya olduğu gibi gönderilir.
-  function compressBpImage(file, objUrl) {
+  // v185 — Kalıcı çözüm: uzun liste ekran görüntüsü tek seferde okutulunca model süre aşımına düşüyordu (546 / "Signal timed out").
+  // Görüntü genişliği ≤1080 piksele indirilir ve ~1.7 en/boy oranlı, 140 px üst üste binen dilimlere bölünür; her dilim ayrı
+  // JPEG olarak sırayla okunur. Üst üste binen satırlar sunucunun ±2 dk + aynı değer kuralıyla tekrar eklenmez.
+  const BP_SLICE_OVERLAP = 140;
+
+  function sliceBpImage(file, objUrl) {
     return new Promise((resolve) => {
       const fallback = async () => {
-        const dataUrl = await readFileAsBase64(file);
-        const mime = (file.type || "image/jpeg").toLowerCase();
-        resolve({ b64: dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl, mime: mime === "image/jpg" ? "image/jpeg" : mime });
+        try {
+          const dataUrl = await readFileAsBase64(file);
+          const mime = (file.type || "image/jpeg").toLowerCase();
+          resolve([{ b64: dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl, mime: mime === "image/jpg" ? "image/jpeg" : mime }]);
+        } catch (_) {
+          resolve([]);
+        }
       };
       const img = new Image();
-      img.onerror = () => fallback().catch(() => resolve(null));
+      img.onerror = () => fallback();
       img.onload = () => {
         try {
-          let w = img.naturalWidth || 1080;
-          let h = img.naturalHeight || 1920;
-          const ratio = Math.min(1, 1080 / w, 5200 / h);
-          w = Math.max(1, Math.round(w * ratio));
-          h = Math.max(1, Math.round(h * ratio));
+          const srcW = img.naturalWidth || 1080;
+          const srcH = img.naturalHeight || 1920;
+          const scale = Math.min(1, 1080 / srcW);
+          const w = Math.max(1, Math.round(srcW * scale));
+          const h = Math.max(1, Math.round(srcH * scale));
+          let segH = Math.round(w * 1.7);
+          // En fazla 12 parça; daha uzun listelerde dilim boyu büyür.
+          const step = () => segH - BP_SLICE_OVERLAP;
+          while (h > segH && Math.ceil((h - BP_SLICE_OVERLAP) / step()) > 12) segH = Math.round(segH * 1.25);
+          const tops = [];
+          if (h <= segH * 1.15) tops.push(0);
+          else for (let y = 0; y < h - BP_SLICE_OVERLAP; y += step()) tops.push(Math.min(y, Math.max(0, h - segH)));
+          const uniqueTops = [...new Set(tops)];
+          const parts = [];
           const canvas = document.createElement("canvas");
-          canvas.width = w;
-          canvas.height = h;
           const ctx = canvas.getContext("2d");
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(0, 0, w, h);
-          ctx.drawImage(img, 0, 0, w, h);
-          const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+          for (const top of uniqueTops) {
+            const ph = Math.min(uniqueTops.length === 1 ? h : segH, h - top);
+            canvas.width = w;
+            canvas.height = ph;
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, w, ph);
+            ctx.drawImage(img, 0, top / scale, srcW, ph / scale, 0, 0, w, ph);
+            const b64 = canvas.toDataURL("image/jpeg", 0.86).split(",")[1] || "";
+            if (b64) parts.push({ b64, mime: "image/jpeg" });
+          }
           canvas.width = 0;
           canvas.height = 0;
-          const b64 = dataUrl.split(",")[1] || "";
-          if (!b64) return fallback().catch(() => resolve(null));
-          resolve({ b64, mime: "image/jpeg" });
+          if (!parts.length) return fallback();
+          resolve(parts);
         } catch (_) {
-          fallback().catch(() => resolve(null));
+          fallback();
         }
       };
       img.src = objUrl;
     });
+  }
+
+  async function readBpPart(part, index, total, appHint) {
+    let last = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await deps.apiCall({
+          action: "parseBpScreenshot",
+          file_base64: part.b64,
+          mime_type: part.mime,
+          part_index: index,
+          part_total: total,
+          app_hint: appHint || "",
+        });
+        const json = await res.json().catch(() => null);
+        if (json?.code === "UPGRADE_REQUIRED") return { upgrade: true };
+        if (res.ok && json?.ok) return { json };
+        last = new Error(json?.error || `Sunucu yanıtı: HTTP ${res.status}`);
+        if (res.status === 429 || res.status === 422 || res.status === 400) break;
+      } catch (err) {
+        last = err;
+      }
+    }
+    return { error: last };
   }
 
   // v184 — Bekleme ekranı: paylaşılan görüntü küçük bir çerçevede yukarıdan aşağı kayar, üzerinden kehribar tarama
@@ -971,6 +1014,7 @@
           ${objUrl ? `<img class="bp-scan-img" id="bp-scan-img" src="${esc(objUrl)}" alt="" />` : ""}
           <span class="bp-scan-beam" aria-hidden="true"></span>
         </div>
+        <div class="bp-scan-progress" aria-hidden="true"><span></span></div>
         <ol class="bp-scan-steps" id="bp-scan-steps">
           ${BP_SCAN_STEPS.map((t, i) => `<li class="${i === 0 ? "is-active" : ""}" data-step="${i}"><span class="bp-scan-dot"></span>${esc(t)}</li>`).join("")}
         </ol>
@@ -984,6 +1028,14 @@
       li.classList.toggle("is-done", i < idx);
       li.classList.toggle("is-active", i === idx);
     });
+  }
+
+  function setBpScanPart(i, total) {
+    const li = document.querySelector('#bp-scan-steps li[data-step="1"]');
+    if (!li) return;
+    li.lastChild.textContent = total > 1 ? `${BP_SCAN_STEPS[1]} · parça ${i}/${total}` : BP_SCAN_STEPS[1];
+    const beam = document.querySelector("#bp-scan .bp-scan-progress > span");
+    if (beam) beam.style.width = `${Math.round(((i - 1) / total) * 100)}%`;
   }
 
   function startBpScanMotion() {
@@ -1039,18 +1091,40 @@
       <div class="ecg-sheet-note">Yapay zekâ listedeki her ölçümün tarihini, büyük/küçük tansiyonunu ve nabzını çıkarıyor. Daha önce kaydedilmiş ölçümler tekrar eklenmez.</div>`);
     const stopScan = startBpScanMotion();
     try {
-      const packed = await compressBpImage(file, objUrl);
-      if (!packed?.b64) throw new Error("Görsel hazırlanamadı. Başka bir ekran görüntüsü dene.");
+      const parts = await sliceBpImage(file, objUrl);
+      if (!parts.length) throw new Error("Görsel hazırlanamadı. Başka bir ekran görüntüsü dene.");
       setBpScanStep(1);
-      const res = await deps.apiCall({ action: "parseBpScreenshot", file_base64: packed.b64, mime_type: packed.mime });
-      setBpScanStep(2);
-      const json = await res.json().catch(() => null);
-      if (json?.code === "UPGRADE_REQUIRED") {
-        closeSheet();
-        window.VitalArcPlan?.openUpgradeModal?.("bp_ocr_ai");
-        return;
+      const merged = new Map();
+      let appHint = "";
+      let failedParts = 0;
+      let firstErr = null;
+      let added = 0;
+      for (let i = 0; i < parts.length; i++) {
+        setBpScanPart(i + 1, parts.length);
+        const r = await readBpPart(parts[i], i, parts.length, appHint);
+        if (r.upgrade) {
+          closeSheet();
+          window.VitalArcPlan?.openUpgradeModal?.("bp_ocr_ai");
+          return;
+        }
+        if (r.error) {
+          failedParts++;
+          firstErr = firstErr || r.error;
+          if (/limit/i.test(String(r.error?.message || ""))) break;
+          continue;
+        }
+        if (!appHint && (r.json.app === "samsung" || r.json.app === "omron")) appHint = r.json.app;
+        added += Number(r.json.added || 0);
+        for (const x of r.json.readings || []) {
+          const key = `${x.measured_at}|${x.systolic}|${x.diastolic}`;
+          const prev = merged.get(key);
+          if (!prev || (prev.status !== "added" && x.status === "added")) merged.set(key, x);
+        }
       }
-      if (!res.ok || !json?.ok) throw new Error(json?.error || `Sunucu yanıtı: HTTP ${res.status}`);
+      setBpScanStep(2);
+      if (!merged.size) throw firstErr || new Error("Görüntüde tansiyon ölçümü bulunamadı. Ölçüm listesinin göründüğü ekranı paylaş.");
+      const list = [...merged.values()].sort((a, b) => String(b.measured_at).localeCompare(String(a.measured_at)));
+      const json = { added, skipped: list.filter((x) => x.status === "exists").length, readings: list, failedParts, totalParts: parts.length };
       await reload();
       const rows = (json.readings || [])
         .map((r) => {
@@ -1066,7 +1140,11 @@
         .join("");
       const title = json.added > 0 ? `${json.added} yeni ölçüm eklendi` : "Yeni ölçüm yok";
       openSheet(`${bpSheetHead("Tansiyon listesi", title)}
-        <div class="ecg-sheet-note">${json.skipped > 0 ? `${esc(json.skipped)} ölçüm zaten kayıtlıydı, tekrar eklenmedi.` : "Listedeki tüm ölçümler kaydedildi."}</div>
+        <div class="ecg-sheet-note">${json.skipped > 0 ? `${esc(json.skipped)} ölçüm zaten kayıtlıydı, tekrar eklenmedi.` : "Listedeki tüm ölçümler kaydedildi."}${
+          json.failedParts > 0
+            ? ` <strong>${esc(json.failedParts)}/${esc(json.totalParts)} parça okunamadı</strong>; eksik satırlar için aynı görüntüyü tekrar paylaşabilirsin (kayıtlı olanlar yinelenmez).`
+            : ""
+        }</div>
         <div class="bp-shot-list">${rows}</div>
         <div class="ecg-sheet-note">Değerleri Samsung ekranıyla karşılaştır; yanlış okunan bir satır olursa Tansiyon geçmişinden silebilirsin.</div>
         <div class="ecg-sheet-actions">

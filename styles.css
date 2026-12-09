@@ -19077,3 +19077,6 @@ html[data-theme="weather_sunny"] .bp-scan-frame::after { background: linear-grad
 html[data-theme="weather_sunny"] .bp-scan-steps, html[data-theme="weather_sunny"] .bp-scan-time { color: rgba(30, 30, 28, 0.45); }
 html[data-theme="weather_sunny"] .bp-scan-steps li.is-active { color: #1e1e1c; }
 html[data-theme="weather_sunny"] .bp-scan-steps li.is-done { color: rgba(30, 30, 28, 0.7); }
+.bp-scan-progress { height: 3px; border-radius: 3px; background: rgba(236, 234, 226, 0.08); overflow: hidden; }
+.bp-scan-progress > span { display: block; height: 100%; width: 0; background: #d4943a; transition: width 0.5s ease; }
+html[data-theme="weather_sunny"] .bp-scan-progress { background: rgba(0, 0, 0, 0.08); }

@@ -6729,7 +6729,16 @@ JSON döndür (başka metin ekleme): {"comment":"..."}`;
       }
       const activeKey = geminiKey || (allowSystemGemini ? Deno.env.get("GEMINI_API_KEY") : null);
       if (!activeKey) return reply({ ok: false, error: "Gemini AI anahtarı yapılandırılmamış." }, 400);
-      if (!(await checkAiQuota(supabase, userId, "parse_bp_screenshot", 20))) {
+      // v80 — Uzun listeler istemcide parçalara bölünür (part_index / part_total). Günlük kota yükleme başına (ilk parça)
+      // düşer; parçalar için ayrıca geniş bir üst sınır vardır.
+      const partTotal = Math.min(20, Math.max(1, Math.round(Number(body.part_total) || 1)));
+      const partIndex = Math.min(partTotal - 1, Math.max(0, Math.round(Number(body.part_index) || 0)));
+      const appHintRaw = String(body.app_hint || "").toLowerCase();
+      const appHint = appHintRaw === "samsung" || appHintRaw === "omron" ? appHintRaw : "";
+      if (partIndex === 0 && !(await checkAiQuota(supabase, userId, "parse_bp_screenshot", 20))) {
+        return reply({ ok: false, error: "Günlük tansiyon görüntü okuma limitine ulaşıldı." }, 429);
+      }
+      if (!(await checkAiQuota(supabase, userId, "parse_bp_screenshot_part", 200))) {
         return reply({ ok: false, error: "Günlük tansiyon görüntü okuma limitine ulaşıldı." }, 429);
       }
 
@@ -6740,19 +6749,24 @@ Bugünün tarihi (Türkiye saati): ${todayIst}. Görüntüde yıl yazmıyorsa bu
 Türkçe ay kısaltmaları: Oca, Şub, Mar, Nis, May, Haz, Tem, Ağu, Eyl, Eki, Kas, Ara.
 Görüntüdeki HER ölçüm satırını çıkar. Grafik eksenlerini, ortalama/aralık özetlerini (ör. "119-138") ve hedef çizgilerini ölçüm sayma.
 Her ölçüm için: date "YYYY-MM-DD", time "HH:MM" (24 saat; yoksa null), systolic, diastolic, pulse_bpm (yoksa null).
-Okuyamadığın satırı atla, değer uydurma.
+Okuyamadığın satırı atla, değer uydurma. Her ölçümü yalnızca bir kez yaz.${
+        partTotal > 1
+          ? `\nBu görüntü uzun bir listenin ${partIndex + 1}/${partTotal}. parçasıdır: üst veya alt kenarda yarım kesilmiş satırları atla; hiç tam satır yoksa boş liste döndür.`
+          : ""
+      }
 Ayrıca ekranın hangi uygulamaya ait olduğunu belirt: "app": "samsung" (Samsung Health Monitor / Samsung Health — Galaxy Watch ölçümleri), "omron" (OMRON connect) veya "other".
 Yalnızca JSON döndür: {"app":"samsung","readings":[{"date":"2026-12-09","time":"11:45","systolic":122,"diastolic":82,"pulse_bpm":77}]}`;
 
-      const bpModels = ["models/gemini-3.6-flash", "models/gemini-3.8-flash", "models/gemini-3.5-flash"];
+      const bpModels = ["models/gemini-3.6-flash", "models/gemini-3.5-flash-lite", "models/gemini-3.8-flash"];
       let bpParsed: any = null;
       let bpErrMsg = "";
       // v79 — 546 düzeltmesi: düşünme kapalı (yoksa düşünme jetonları çıktı sınırını yiyip boş yanıt → sıradaki model →
       // işçi süre/kaynak sınırı), uzun listeler için geniş çıktı sınırı ve toplam 55 sn süre bütçesi.
-      const bpDeadline = Date.now() + 55_000;
+      const bpDeadline = Date.now() + 50_000;
       for (const mName of bpModels) {
         const left = bpDeadline - Date.now();
-        if (left < 8000) {
+        const tStart = Date.now();
+        if (left < 6000) {
           bpErrMsg = bpErrMsg || "zaman aşımı";
           break;
         }
@@ -6760,12 +6774,12 @@ Yalnızca JSON döndür: {"app":"samsung","readings":[{"date":"2026-12-09","time
           const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/${mName}:generateContent`, {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": activeKey },
-            signal: AbortSignal.timeout(Math.min(40000, left)),
+            signal: AbortSignal.timeout(Math.min(24000, left)),
             body: JSON.stringify({
               contents: [{ role: "user", parts: [{ text: bpPrompt }, { inline_data: { mime_type: mime, data: b64 } }] }],
               generationConfig: {
                 temperature: 0.1,
-                maxOutputTokens: 6000,
+                maxOutputTokens: 3000,
                 responseMimeType: "application/json",
                 thinkingConfig: { thinkingBudget: 0 },
               },
@@ -6773,9 +6787,13 @@ Yalnızca JSON döndür: {"app":"samsung","readings":[{"date":"2026-12-09","time
           });
           if (!gRes.ok) {
             bpErrMsg = `HTTP ${gRes.status}`;
+            console.log(`parseBpScreenshot ${mName} HTTP ${gRes.status} ${Date.now() - tStart}ms part ${partIndex + 1}/${partTotal}`);
             continue;
           }
           const gJson = await gRes.json();
+          console.log(
+            `parseBpScreenshot ${mName} ok ${Date.now() - tStart}ms part ${partIndex + 1}/${partTotal} finish=${gJson?.candidates?.[0]?.finishReason || "?"}`
+          );
           const txt = String(gJson?.candidates?.[0]?.content?.parts?.[0]?.text || "")
             .replace(/^```json\s*/i, "")
             .replace(/```$/i, "")
@@ -6785,7 +6803,8 @@ Yalnızca JSON döndür: {"app":"samsung","readings":[{"date":"2026-12-09","time
             break;
           }
         } catch (e: any) {
-          bpErrMsg = String(e?.message || e);
+          bpErrMsg = /timed out|abort/i.test(String(e?.message || e)) ? "zaman aşımı" : String(e?.message || e);
+          console.log(`parseBpScreenshot ${mName} fail ${Date.now() - tStart}ms part ${partIndex + 1}/${partTotal}: ${bpErrMsg}`);
         }
       }
       const rawList = Array.isArray(bpParsed?.readings) ? bpParsed.readings : Array.isArray(bpParsed) ? bpParsed : null;
@@ -6794,7 +6813,8 @@ Yalnızca JSON döndür: {"app":"samsung","readings":[{"date":"2026-12-09","time
       }
 
       // v182 — Ekranın uygulaması ölçüm cihazı rozetine dönüşür (Samsung Health Monitor = Galaxy Watch, OMRON = kol aleti).
-      const shotApp = String(bpParsed?.app || "").toLowerCase();
+      const shotAppModel = String(bpParsed?.app || "").toLowerCase();
+      const shotApp = shotAppModel === "samsung" || shotAppModel === "omron" ? shotAppModel : appHint || shotAppModel;
       const shotOrigin = shotApp === "samsung" ? "samsung.health.monitor" : shotApp === "omron" ? "omron.connect.screenshot" : null;
       const intIn = (v: any, min: number, max: number): number | null => {
         if (v == null || v === "") return null;
@@ -6822,6 +6842,7 @@ Yalnızca JSON döndür: {"app":"samsung","readings":[{"date":"2026-12-09","time
         readings.push({ ms, systolic: sys, diastolic: dia, pulse_bpm: pulse });
       }
       if (!readings.length) {
+        if (partTotal > 1) return reply({ ok: true, added: 0, skipped: 0, app: shotApp || null, readings: [] });
         return reply({ ok: false, error: "Görüntüde tansiyon ölçümü bulunamadı. Ölçüm listesinin göründüğü ekranı paylaş." }, 422);
       }
 
