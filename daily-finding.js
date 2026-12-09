@@ -445,7 +445,7 @@
         text: `Bu sabah ${x.label} son 14 günlük ortalamanın ${dTxt} ${dir}.`,
         bars: [
           { label: "Bugün", n: null, v, txt: x.m.fmt(v) },
-          { label: "14 gün ort.", n: base.length, v: mu, txt: x.m.fmt(mu) },
+          { label: "14 gün ort.", n: null, v: mu, txt: x.m.fmt(mu) },
         ],
         action: worse ? x.bad : x.good,
         strong: Math.abs(z) >= 2.5,
@@ -471,8 +471,8 @@
           kind: "dev",
           text: `HRV'n ${run} gündür kişisel ortalamanın altında seyrediyor.`,
           bars: [
-            { label: `Son ${run} gün ort.`, n: run, v: mean(hrvSeq.slice(0, run)), txt: METRICS.hrv.fmt(mean(hrvSeq.slice(0, run))) },
-            { label: "14 gün ort.", n: hrvBase.length, v: mu, txt: METRICS.hrv.fmt(mu) },
+            { label: `Son ${run} gün ort.`, n: null, v: mean(hrvSeq.slice(0, run)), txt: METRICS.hrv.fmt(mean(hrvSeq.slice(0, run))) },
+            { label: "14 gün ort.", n: null, v: mu, txt: METRICS.hrv.fmt(mu) },
           ],
           action: "Birikmiş yorgunluk olabilir: bu hafta bir dinlenme günü planla ve uykuyu öne al.",
           strong: run >= 5,
@@ -493,7 +493,7 @@
         text: "Dün gece son 30 günün en yüksek derin uyku oranını yakaladın.",
         bars: [
           { label: "Dün gece", n: null, v: deepNow, txt: METRICS.deep.fmt(deepNow) },
-          { label: "30 gün ort.", n: deep30.length, v: mean(deep30), txt: METRICS.deep.fmt(mean(deep30)) },
+          { label: "30 gün ort.", n: null, v: mean(deep30), txt: METRICS.deep.fmt(mean(deep30)) },
         ],
         action: "Dünkü günü hatırla (yatış saati, hareket, akşam yemeği); bu düzeni tekrarlamaya değer.",
         strong: true,
