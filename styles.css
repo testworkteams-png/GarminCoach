@@ -8293,6 +8293,47 @@ html[data-theme="weather_sunny"] .ribbon-sep {
   height: 100%;
   background: var(--accent, #d4943a);
 }
+/* v212 — küçük kart (Faydalı / Değil sonrası, sessiz dönem) */
+.va-df-card.is-compact {
+  padding: 10px 14px;
+}
+.va-df-compact {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.va-df-compact .va-df-kicker {
+  flex: none;
+}
+.va-df-compact-txt {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+.va-df-compact-txt strong {
+  color: var(--text-primary);
+}
+.va-df-ok {
+  color: var(--accent, #d4943a);
+  font-weight: 700;
+}
+.va-df-compact .va-df-btn {
+  flex: none;
+}
+@media (max-width: 480px) {
+  .va-df-compact {
+    flex-wrap: wrap;
+  }
+  .va-df-compact-txt {
+    flex-basis: 100%;
+    order: 3;
+  }
+  .va-df-compact .va-df-btn {
+    margin-left: auto;
+  }
+}
 
 /* v209 — Çoklu saat: Biyometri kartında değerlerin hangi saatlerden geldiği */
 .home-bio-src {

@@ -639,6 +639,24 @@
     const idx = Math.min(store.idx || 0, order.length - 1);
     const c = _cands.find((x) => x.id === order[idx]) || _cands[0];
     const fb = store.fb?.[c.id];
+    // v212 — Küçük kart: "Faydalı" → yalnız öneri kalır; "Değil" ve başka bulgu yok → teşekkür satırı;
+    // art arda 3 gün "Değil" → 7 gün küçük başlar. "Aç" ile o gün için tam hale döner.
+    const mode = store.compact?.day === ctx.today ? store.compact.mode : store.quietUntil && ctx.today <= store.quietUntil ? "quiet" : null;
+    el.classList.toggle("is-compact", Boolean(mode && mode !== "open"));
+    if (mode && mode !== "open") {
+      const line =
+        mode === "up"
+          ? `<span class="va-df-ok" aria-hidden="true">✓</span> <strong>Bugün:</strong> ${esc(c.action)}`
+          : mode === "done"
+          ? "Teşekkürler, yarın yeni bir bulgu gelecek."
+          : esc(c.text);
+      el.innerHTML = `<div class="va-df-compact">
+          <span class="va-df-kicker">Bugünün bulgusu</span>
+          <span class="va-df-compact-txt">${line}</span>
+          <button type="button" class="va-df-btn" data-df-act="expand" aria-label="Bugünün bulgusunu aç">Aç</button>
+        </div>`;
+      return;
+    }
     el.innerHTML = `<div class="va-df-head">
         <span class="va-df-kicker">Bugünün bulgusu</span>
         <span class="va-df-conf ${c.strong ? "is-strong" : ""}">${c.strong ? "Güçlü" : "Olası"}</span>
@@ -665,16 +683,42 @@
       const uid = _lastState?.auth?.userId || "";
       const store = loadStore(uid);
       const act = b.getAttribute("data-df-act");
+      const today = istDay(Date.now());
+      const order = Array.isArray(store.order) ? store.order : [];
+      store.fb = store.fb || {};
       if (act === "next") {
-        const n = (store.order || []).length || 1;
+        const n = order.length || 1;
         store.idx = ((store.idx || 0) + 1) % n;
-        const id = store.order?.[store.idx];
-        if (id) store.hist[id] = istDay(Date.now());
-      } else if (act === "up" || act === "down") {
-        const id = b.getAttribute("data-df-id");
-        store.fb = store.fb || {};
-        store.fb[id] = store.fb[id] === act ? undefined : act;
-        if (act === "down" && store.fb[id]) window.showToast?.("Teşekkürler — bu tür bulguları daha az göstereceğiz.");
+        const id = order[store.idx];
+        if (id) store.hist[id] = today;
+      } else if (act === "expand") {
+        store.compact = { day: today, mode: "open" };
+      } else if (act === "up") {
+        store.fb[b.getAttribute("data-df-id")] = "up";
+        store.compact = { day: today, mode: "up" };
+        store.quietUntil = null;
+      } else if (act === "down") {
+        store.fb[b.getAttribute("data-df-id")] = "down";
+        const dd = new Set([...(store.downDays || []), today]);
+        store.downDays = [...dd].sort().slice(-10);
+        if ([0, 1, 2].every((k) => dd.has(shiftDay(today, -k)))) store.quietUntil = shiftDay(today, 7);
+        // Sıradaki, bugün "Değil" denmemiş bulgu; yoksa teşekkür satırı.
+        let nextIdx = -1;
+        for (let k = 1; k < order.length; k++) {
+          const j = ((store.idx || 0) + k) % order.length;
+          if (store.fb[order[j]] !== "down") {
+            nextIdx = j;
+            break;
+          }
+        }
+        if (nextIdx >= 0) {
+          store.idx = nextIdx;
+          store.hist[order[nextIdx]] = today;
+          store.compact = { day: today, mode: "open" };
+          window.showToast?.("Teşekkürler — işte başka bir bulgu.");
+        } else {
+          store.compact = { day: today, mode: "done" };
+        }
       }
       saveStore(uid, store);
       if (_lastState) render(_lastState);
