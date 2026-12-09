@@ -170,7 +170,7 @@
           </div>
           <div class="bpdoc-cta-btns">
             <button type="button" class="btn btn-sm btn-primary" data-bpdoc-act="open-start">Planı başlat</button>
-            <button type="button" class="btn btn-sm" data-bpdoc-act="report">Son 7 gün raporu</button>
+            <button type="button" class="btn btn-sm" data-bpdoc-act="report">Rapor al</button>
           </div>
         </div>`;
       return;
@@ -278,15 +278,64 @@
     return { s: Math.round(s), d: Math.round(d), n: list.length, p: ps.length ? Math.round(ps.reduce((a, v) => a + v, 0) / ps.length) : null };
   }
 
-  function buildReportData() {
-    const plan = loadPlan();
+  // v189 — Rapor dönemi: plan | 7 | 30 | 90 | all. 7 günlük dönemler günlük tablo, uzun dönemler haftalık/aylık özet.
+  function allReadings() {
+    return (C().getBpLogs?.() || [])
+      .map((r) => ({ r, ms: Date.parse(r.measured_at) }))
+      .filter((x) => Number.isFinite(x.ms) && Number(x.r.systolic) > 0 && Number(x.r.diastolic) > 0)
+      .map((x) => ({ ...x, ...slotOf(x.ms) }))
+      .sort((a, b) => a.ms - b.ms);
+  }
+  const PERIOD_LABEL = { plan: "7 günlük ölçüm planı", 7: "son 7 gün", 30: "son 30 gün", 90: "son 90 gün", all: "tüm ölçümler" };
+  function periodRange(period) {
     const today = dayKey(Date.now());
-    const start = plan ? plan.start : addDays(today, -(PLAN_DAYS - 1));
-    const days = planDays(start);
-    const rows = readingsIn(days);
+    const plan = loadPlan();
+    if (period === "plan" && plan) return { start: plan.start, end: addDays(plan.start, PLAN_DAYS - 1), daily: true };
+    if (period === "all") {
+      const first = allReadings()[0];
+      const start = first ? first.day : addDays(today, -(PLAN_DAYS - 1));
+      return { start, end: today, daily: daysBetween(start, today) < PLAN_DAYS };
+    }
+    const n = Number(period) || PLAN_DAYS;
+    return { start: addDays(today, -(n - 1)), end: today, daily: n <= PLAN_DAYS };
+  }
+  function daysBetween(a, b) {
+    return Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
+  }
+  function periodCount(period) {
+    const { start, end } = periodRange(period);
+    return allReadings().filter((x) => x.day >= start && x.day <= end).length;
+  }
+  const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+  function buildBuckets(rows, start, end) {
+    const span = daysBetween(start, end) + 1;
+    const monthly = span > 13 * 7;
+    const out = [];
+    if (!monthly) {
+      for (let i = 0; i * 7 < span; i++) {
+        const a = addDays(start, i * 7);
+        const b = addDays(start, Math.min(span - 1, i * 7 + 6));
+        out.push({ label: `${fmtDay(a)}–${fmtDay(b)}`, list: rows.filter((x) => x.day >= a && x.day <= b) });
+      }
+    } else {
+      const keys = [...new Set(rows.map((x) => x.day.slice(0, 7)))].sort();
+      keys.forEach((k) => out.push({ label: `${MONTHS[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`, list: rows.filter((x) => x.day.startsWith(k)) }));
+    }
+    const MAX = 13;
+    return { unit: monthly ? "ay" : "hafta", list: out.slice(-MAX), cut: Math.max(0, out.length - MAX) };
+  }
+
+  function buildReportData(period) {
+    const plan = loadPlan();
+    if (!period) period = plan ? "plan" : "7";
+    const range = periodRange(period);
+    const days = range.daily ? planDays(range.start) : [range.start, range.end];
+    const rows = range.daily
+      ? readingsIn(days)
+      : allReadings().filter((x) => x.day >= range.start && x.day <= range.end);
     const daysWithData = new Set(rows.map((x) => x.day));
-    // ESH: 1. gün ortalamaya katılmaz (en az 4 günlük veri varsa).
-    const dropFirst = daysWithData.size >= 4;
+    // ESH: 1. gün ortalamaya katılmaz (en az 4 günlük veri varsa) — yalnızca 7 günlük raporda.
+    const dropFirst = range.daily && daysWithData.size >= 4;
     const firstDay = [...daysWithData].sort()[0];
     const used = dropFirst ? rows.filter((x) => x.day !== firstDay) : rows;
     const all = avgOf(used);
@@ -305,7 +354,14 @@
       0
     );
     return {
-      plan: Boolean(plan),
+      plan: period === "plan",
+      period,
+      periodLabel: PERIOD_LABEL[period] || "",
+      daily: range.daily,
+      start: range.start,
+      end: range.daily ? days[days.length - 1] : range.end,
+      dayCount: daysWithData.size,
+      buckets: range.daily ? null : buildBuckets(rows, range.start, range.end),
       days,
       rows,
       used,
@@ -367,7 +423,9 @@
     text("Ev Tansiyon Ölçüm Raporu", M, y, `700 52px ${COND}`);
     y += 40;
     text(
-      `${fmtDay(data.days[0], true)} – ${fmtDay(data.days[6], true)} · ${data.plan ? "7 günlük ölçüm planı" : "son 7 gün"} · ${data.rows.length} ölçüm · ${data.sessionsDone}/14 sabah-akşam oturumu tam`,
+      data.daily
+        ? `${fmtDay(data.start, true)} – ${fmtDay(data.end, true)} · ${data.periodLabel} · ${data.rows.length} ölçüm · ${data.sessionsDone}/14 sabah-akşam oturumu tam`
+        : `${fmtDay(data.start, true)} – ${fmtDay(data.end, true)} · ${data.periodLabel} · ${data.rows.length} ölçüm · ${data.dayCount} farklı günde`,
       M,
       y,
       `400 22px ${SANS}`,
@@ -438,7 +496,15 @@
     }
 
     // Grafik
-    text("Günlük ölçümler (çubuk: küçük → büyük tansiyon; sol yarı sabah, sağ yarı akşam)", M, y, `600 20px ${SANS}`, INK);
+    text(
+      data.daily
+        ? "Günlük ölçümler (çubuk: küçük → büyük tansiyon; sol yarı sabah, sağ yarı akşam)"
+        : "Dönemdeki tüm ölçümler (çubuk: küçük → büyük tansiyon)",
+      M,
+      y,
+      `600 20px ${SANS}`,
+      INK
+    );
     y += 18;
     const cx = M + 56;
     const cw = PW - M - cx;
@@ -475,10 +541,49 @@
       g.fillStyle = c;
       g.textAlign = "left";
       g.font = `600 15px ${SANS}`;
-      g.fillText(String(v), cx + cw - 34, Y(v) - 6);
+      g.fillText(String(v), cx + cw + 6, Y(v) + 5);
     });
+    const drawBar = (x, bx, bwid) => {
+      const key = (C().bpDevice?.(x.r) || {}).key || "other";
+      const st = DEV_STYLE[key] || DEV_STYLE.other;
+      const top = Y(Number(x.r.systolic));
+      const bot = Y(Number(x.r.diastolic));
+      g.fillStyle = st.fill;
+      g.strokeStyle = st.stroke;
+      g.lineWidth = bwid < 6 ? 1.5 : 2;
+      g.beginPath();
+      if (g.roundRect) g.roundRect(bx, top, bwid, Math.max(4, bot - top), Math.min(4, bwid / 2));
+      else g.rect(bx, top, bwid, Math.max(4, bot - top));
+      g.fill();
+      g.stroke();
+    };
+    if (!data.daily) {
+      const t0 = istMs(data.start, "00:00");
+      const t1 = istMs(addDays(data.end, 1), "04:00");
+      const X = (ms) => cx + ((ms - t0) / (t1 - t0)) * cw;
+      const nDays = daysBetween(data.start, data.end) + 1;
+      const bwid = Math.max(3, Math.min(10, (cw / nDays) * 0.55));
+      const ticks = 6;
+      const longSpan = nDays > 300;
+      for (let i = 0; i <= ticks; i++) {
+        const day = addDays(data.start, Math.round(((nDays - 1) * i) / ticks));
+        const tx = X(istMs(day, "12:00"));
+        g.strokeStyle = "#eef0f3";
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(tx, cy);
+        g.lineTo(tx, cy + ch);
+        g.stroke();
+        const [yy, mm, dd] = day.split("-");
+        g.fillStyle = SUB;
+        g.textAlign = i === 0 ? "left" : i === ticks ? "right" : "center";
+        g.font = `500 17px ${SANS}`;
+        g.fillText(longSpan ? `${MONTHS[Number(mm) - 1]} ${yy}` : `${dd}.${mm}`, tx, cy + ch + 26);
+      }
+      data.rows.forEach((x) => drawBar(x, X(x.ms) - bwid / 2, bwid));
+    }
     const colW = cw / PLAN_DAYS;
-    data.days.forEach((d, i) => {
+    (data.daily ? data.days : []).forEach((d, i) => {
       const x0 = cx + i * colW;
       if (i % 2 === 1) {
         g.fillStyle = "rgba(0,0,0,0.022)";
@@ -496,18 +601,7 @@
         list.forEach((x, k) => {
           const bwid = Math.min(14, span / Math.max(1, list.length) - 3);
           const bx = left + (span / Math.max(1, list.length)) * k + 1;
-          const key = (C().bpDevice?.(x.r) || {}).key || "other";
-          const st = DEV_STYLE[key] || DEV_STYLE.other;
-          const top = Y(Number(x.r.systolic));
-          const bot = Y(Number(x.r.diastolic));
-          g.fillStyle = st.fill;
-          g.strokeStyle = st.stroke;
-          g.lineWidth = 2;
-          g.beginPath();
-          if (g.roundRect) g.roundRect(bx, top, bwid, Math.max(4, bot - top), 4);
-          else g.rect(bx, top, bwid, Math.max(4, bot - top));
-          g.fill();
-          g.stroke();
+          drawBar(x, bx, bwid);
         });
       });
     });
@@ -530,6 +624,7 @@
     y += 40;
 
     // Tablo
+    if (!data.daily) y = drawBucketTable(g, data, y, { M, SANS, MONO, INK, SUB, LINE, text });
     const cols = [
       ["Tarih", 170],
       ["Sabah 1", 150],
@@ -539,6 +634,7 @@
       ["Nabız ort.", 130],
       ["Not", PW - 2 * M - 900],
     ];
+    if (data.daily) {
     g.fillStyle = "#f4f5f7";
     g.fillRect(M, y, PW - 2 * M, 40);
     let tx = M + 14;
@@ -590,6 +686,7 @@
       g.stroke();
       y += 44;
     });
+    }
     y += 34;
 
     // Yöntem ve uyarı
@@ -612,7 +709,14 @@
         y += 26;
       }
     };
-    para(
+    if (!data.daily) {
+      para(
+        `Yöntem: Seçilen dönemdeki tüm ev ölçümleri (her cihaz). Tablo ${data.buckets.unit === "ay" ? "aylık" : "haftalık"} ortalamalardır; "Saat" sütunu akıllı saatle (Galaxy Watch) alınan ölçüm sayısıdır. 04:00–12:00 sabah, 17:00–04:00 akşam sayılır. 135/85 ev ölçümü için kabul edilen sınırdır. Düzensiz zamanlarda alınan ölçümler ortalamayı etkileyebilir; kesin ev ölçümü değerlendirmesi için 7 günlük sabah-akşam ölçüm planı önerilir.`,
+        `400 18px ${SANS}`,
+        SUB,
+        PW - 2 * M
+      );
+    } else para(
       "Yöntem: ESH 2023 ev ölçümü önerisi. \"saat\" işaretli değerler akıllı saatle (Galaxy Watch), diğerleri kol tansiyon aleti ya da elle girilen ölçümlerdir. 7 gün boyunca sabah (ilaç ve kahvaltı öncesi) ve akşam, 5 dk oturarak dinlendikten sonra 1 dk arayla 2 ölçüm. 1. günün ölçümleri ortalamaya katılmaz (en az 4 günlük veri varsa). 04:00–12:00 sabah, 17:00–04:00 akşam sayılır. Kırmızı değerler 135/85 ve üzeridir.",
       `400 18px ${SANS}`,
       SUB,
@@ -626,6 +730,67 @@
       PW - 2 * M
     );
     return cv;
+  }
+
+  function drawBucketTable(g, data, y, k) {
+    const { M, SANS, MONO, INK, SUB, LINE, text } = k;
+    const cols = [
+      [data.buckets.unit === "ay" ? "Ay" : "Hafta", 190],
+      ["Ölçüm", 100],
+      ["Ortalama", 150],
+      ["Sabah ort.", 150],
+      ["Akşam ort.", 150],
+      ["En yüksek", 140],
+      ["Nabız", 90],
+      ["Saat", PW - 2 * M - 970],
+    ];
+    const RH = 36;
+    g.fillStyle = "#f4f5f7";
+    g.fillRect(M, y, PW - 2 * M, 40);
+    let tx = M + 14;
+    cols.forEach(([h, w]) => {
+      text(h, tx, y + 27, `600 18px ${SANS}`, INK);
+      tx += w;
+    });
+    y += 40;
+    data.buckets.list.forEach((b) => {
+      const a = avgOf(b.list);
+      const mo = avgOf(b.list.filter((x) => x.slot === "M"));
+      const ev = avgOf(b.list.filter((x) => x.slot === "E"));
+      const top = b.list.reduce((best, x) => (!best || Number(x.r.systolic) > Number(best.r.systolic) ? x : best), null);
+      const watch = b.list.filter((x) => (C().bpDevice?.(x.r) || {}).key === "watch").length;
+      const bp = (v) => (v ? `${v.s}/${v.d}` : "—");
+      const cells = [
+        b.label,
+        String(b.list.length || "—"),
+        bp(a),
+        bp(mo),
+        bp(ev),
+        top ? `${top.r.systolic}/${top.r.diastolic}` : "—",
+        a?.p != null ? String(a.p) : "—",
+        watch ? String(watch) : "—",
+      ];
+      let cxx = M + 14;
+      cells.forEach((c, i) => {
+        const isVal = i >= 2 && i <= 5 && c !== "—";
+        const [sS, dS] = isVal ? c.split("/").map(Number) : [0, 0];
+        const hi = isVal && (sS >= 135 || dS >= 85);
+        text(c, cxx, y + 25, i === 0 ? `500 18px ${SANS}` : `500 18px ${MONO}`, hi ? "#a5372c" : c === "—" ? SUB : INK);
+        cxx += cols[i][1];
+      });
+      g.strokeStyle = LINE;
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(M, y + RH);
+      g.lineTo(PW - M, y + RH);
+      g.stroke();
+      y += RH;
+    });
+    if (data.buckets.cut) {
+      text(`Tabloda son ${data.buckets.list.length} ${data.buckets.unit} gösteriliyor; ortalamalar tüm dönemi kapsar.`, M, y + 26, `400 16px ${SANS}`, SUB);
+      y += 32;
+    }
+    return y;
   }
 
   // ---- Tek sayfalık PDF (gömülü JPEG) ----
@@ -673,7 +838,38 @@
   }
 
   // ---- Rapor akışı ----
-  async function makeReport() {
+  function openPeriodPicker() {
+    const plan = loadPlan();
+    const opts = [...(plan ? ["plan"] : []), "7", "30", "90", "all"];
+    const sub = {
+      plan: "Sabah-akşam plan ölçümleri, günlük tablo",
+      7: "Günlük tablo",
+      30: "Haftalık özet",
+      90: "Haftalık özet",
+      all: "Haftalık ya da aylık özet",
+    };
+    const rows = opts
+      .map((p) => {
+        const n = periodCount(p);
+        const r = periodRange(p);
+        const lbl = PERIOD_LABEL[p];
+        return `<button type="button" class="bpdoc-period" data-bpdoc-act="report-go" data-bpdoc-period="${esc(p)}"${n ? "" : " disabled"}>
+            <span class="bpdoc-period-main">${esc(lbl.charAt(0).toLocaleUpperCase("tr") + lbl.slice(1))}</span>
+            <span class="bpdoc-period-sub">${esc(fmtDay(r.start, true))} – ${esc(fmtDay(r.end, true))} · ${esc(sub[p])}</span>
+            <span class="bpdoc-period-n mono">${n ? `${n} ölçüm` : "ölçüm yok"}</span>
+          </button>`;
+      })
+      .join("");
+    C().openSheet?.(`<div class="ecg-sheet-head"><div>
+        <div class="ecg-sheet-kicker mono">Doktor raporu</div>
+        <div class="ecg-sheet-title">Hangi dönemin raporu?</div>
+      </div></div>
+      <div class="bpdoc-periods">${rows}</div>
+      <div class="ecg-sheet-note">Kesin ev ölçümü değerlendirmesi için hekimler 7 günlük sabah-akşam planını ister; uzun dönem raporu genel eğilimi gösterir.</div>
+      <div class="ecg-sheet-actions"><button type="button" class="btn btn-sm" data-ecg-act="close">Vazgeç</button></div>`);
+  }
+
+  async function makeReport(period) {
     if (_busy) return;
     _busy = true;
     C().openSheet?.(`<div class="ecg-sheet-head"><div>
@@ -682,24 +878,24 @@
       </div></div>
       <div class="ecg-loading"><span class="ecg-pulse-line" aria-hidden="true"></span></div>`);
     try {
-      const data = buildReportData();
+      const data = buildReportData(period);
       const cv = await drawReport(data);
       const dataUrl = cv.toDataURL("image/jpeg", 0.9);
       const blob = jpegPdf(dataUrlToBytes(dataUrl), PW, PH);
       cv.width = 0;
       cv.height = 0;
-      const filename = `tansiyon-raporu-${data.days[0]}_${data.days[6]}.pdf`;
+      const filename = `tansiyon-raporu-${data.start}_${data.end}.pdf`;
       _lastReport = { blob, filename };
       const thin = data.rows.length < 6;
       C().openSheet?.(`<div class="ecg-sheet-head"><div>
-          <div class="ecg-sheet-kicker mono">Doktor raporu · ${esc(fmtDay(data.days[0]))}–${esc(fmtDay(data.days[6]))}</div>
+          <div class="ecg-sheet-kicker mono">Doktor raporu · ${esc(fmtDay(data.start))}–${esc(fmtDay(data.end))} · ${esc(data.periodLabel)}</div>
           <div class="ecg-sheet-title">${data.all ? `Ortalama ${data.all.s}/${data.all.d} mmHg` : "Rapor hazır"}</div>
         </div></div>
-        ${thin ? `<div class="ecg-error">Bu dönemde yalnızca ${data.rows.length} ölçüm var; anlamlı bir ortalama için 7 günlük planı tamamlaman önerilir.</div>` : ""}
+        ${thin ? `<div class="ecg-error">Bu dönemde yalnızca ${data.rows.length} ölçüm var; anlamlı bir ortalama için ${data.daily ? "7 günlük planı tamamlaman" : "daha uzun bir dönem seçmen ya da 7 günlük planı yapman"} önerilir.</div>` : ""}
         <img class="bpdoc-preview" src="${esc(dataUrl)}" alt="Rapor önizlemesi" />
         <div class="ecg-sheet-note">Tek sayfalık PDF · ${data.rows.length} ölçüm · ${esc(String(Math.round(blob.size / 1024)))} KB. Rapor yalnızca sende kalır; paylaşmadıkça kimse göremez.</div>
         <div class="ecg-sheet-actions">
-          <button type="button" class="btn btn-sm" data-ecg-act="close">Kapat</button>
+          <button type="button" class="btn btn-sm" data-bpdoc-act="report">Başka dönem</button>
           <button type="button" class="btn btn-sm btn-primary" data-bpdoc-act="deliver">${window.VitalArcApp?.openExternalUrl ? "PDF'i aç" : "PDF'i paylaş / indir"}</button>
         </div>`);
     } catch (e) {
@@ -768,10 +964,11 @@
     else if (act === "start") startPlan();
     else if (act === "stop") stopPlan(false);
     else if (act === "clear") stopPlan(true);
-    else if (act === "report") makeReport();
+    else if (act === "report") openPeriodPicker();
+    else if (act === "report-go") makeReport(btn.getAttribute("data-bpdoc-period") || "7");
     else if (act === "deliver") deliver();
     else if (act === "how") openHow();
   });
 
-  window.VitalArcBpDoctor = { render, buildReportData, drawReport, jpegPdf, slotOf, loadPlan };
+  window.VitalArcBpDoctor = { render, buildReportData, periodCount, drawReport, jpegPdf, slotOf, loadPlan };
 })();
