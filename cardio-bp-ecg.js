@@ -53,34 +53,76 @@
     return ECG_META[key] || ECG_META.inconclusive;
   }
 
+  // v175 — Tarihler platformdan bağımsız, uygulamanın geri kalanıyla aynı noktalı biçimde (23.11 00:00).
+  let _istFmt = null;
+  function istParts(ms) {
+    try {
+      if (!_istFmt) {
+        _istFmt = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Europe/Istanbul",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        });
+      }
+      const o = {};
+      _istFmt.formatToParts(new Date(ms)).forEach((p) => {
+        o[p.type] = p.value;
+      });
+      return { y: o.year, mo: o.month, d: o.day, h: o.hour, mi: o.minute };
+    } catch (_) {
+      const t = new Date(ms + 3 * 3600 * 1000).toISOString();
+      return { y: t.slice(0, 4), mo: t.slice(5, 7), d: t.slice(8, 10), h: t.slice(11, 13), mi: t.slice(14, 16) };
+    }
+  }
+
   function fmtDateTimeTr(iso) {
     const ms = Date.parse(String(iso || ""));
     if (!Number.isFinite(ms)) return "--";
-    try {
-      return new Intl.DateTimeFormat("tr-TR", {
-        timeZone: "Europe/Istanbul",
-        day: "2-digit",
-        month: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-      }).format(new Date(ms));
-    } catch (_) {
-      return String(iso).slice(0, 16).replace("T", " ");
-    }
+    const p = istParts(ms);
+    return `${p.d}.${p.mo} ${p.h}:${p.mi}`;
   }
 
   function fmtDateShort(iso) {
     const ms = Date.parse(String(iso || ""));
     if (!Number.isFinite(ms)) return "--";
-    try {
-      return new Intl.DateTimeFormat("tr-TR", {
-        timeZone: "Europe/Istanbul",
-        day: "2-digit",
-        month: "2-digit",
-      }).format(new Date(ms));
-    } catch (_) {
-      return String(iso).slice(5, 10);
-    }
+    const p = istParts(ms);
+    return `${p.d}.${p.mo}`;
+  }
+
+  // v175 — Grafiklerde yatay eksen gerçek zaman (ms): aralıklar ölçüm tarihleri arasındaki süreyle orantılı.
+  function timeAxisOptions(seriesMs) {
+    const minMs = Math.min(...seriesMs);
+    const maxMs = Math.max(...seriesMs);
+    const spanMs = Math.max(maxMs - minMs, 3600 * 1000);
+    const pad = spanMs * 0.04;
+    const withYear = spanMs > 300 * 86400 * 1000;
+    return {
+      type: "linear",
+      min: minMs - pad,
+      max: maxMs + pad,
+      ticks: {
+        color: "#94a3b8",
+        maxTicksLimit: 6,
+        maxRotation: 0,
+        callback: (v) => {
+          const p = istParts(Number(v));
+          if (spanMs < 2 * 86400 * 1000) return `${p.d}.${p.mo} ${p.h}:${p.mi}`;
+          return withYear ? `${p.d}.${p.mo}.${String(p.y).slice(2)}` : `${p.d}.${p.mo}`;
+        },
+      },
+      grid: { color: "rgba(148,163,184,0.08)" },
+    };
+  }
+
+  function fmtTooltipTitle(items) {
+    const ms = Number(items?.[0]?.parsed?.x);
+    if (!Number.isFinite(ms)) return "";
+    const p = istParts(ms);
+    return `${p.d}.${p.mo}.${p.y} ${p.h}:${p.mi}`;
   }
 
   function toLocalInputValue(d = new Date()) {
@@ -147,18 +189,19 @@
       }
       const series = [..._bpLogs].slice(0, 30).reverse();
       if (series.length > 0) {
-        const labels = series.map((r) => fmtDateTimeTr(r.measured_at));
-        const ref120 = series.map(() => 120);
-        const ref80 = series.map(() => 80);
-        const ref140 = series.map(() => 140);
+        const xs = series.map((r) => Date.parse(r.measured_at));
+        const xAxis = timeAxisOptions(xs);
+        const refLine = (y) => [{ x: xAxis.min, y }, { x: xAxis.max, y }];
+        const ref120 = refLine(120);
+        const ref80 = refLine(80);
+        const ref140 = refLine(140);
         _bpChart = new Chart(canvas, {
           type: "line",
           data: {
-            labels,
             datasets: [
               {
                 label: "Sistolik (Büyük)",
-                data: series.map((r) => Number(r.systolic)),
+                data: series.map((r, i) => ({ x: xs[i], y: Number(r.systolic) })),
                 borderColor: "#d4943a",
                 backgroundColor: "rgba(212,148,58,0.14)",
                 tension: 0.3,
@@ -167,7 +210,7 @@
               },
               {
                 label: "Diyastolik (Küçük)",
-                data: series.map((r) => Number(r.diastolic)),
+                data: series.map((r, i) => ({ x: xs[i], y: Number(r.diastolic) })),
                 borderColor: "#38bdf8",
                 backgroundColor: "rgba(56,189,248,0.14)",
                 tension: 0.3,
@@ -214,9 +257,13 @@
                   filter: (item) => !String(item.text || "").includes("Optimal Alt"),
                 },
               },
+              tooltip: {
+                filter: (item) => item.datasetIndex < 2,
+                callbacks: { title: fmtTooltipTitle },
+              },
             },
             scales: {
-              x: { ticks: { color: "#94a3b8", maxTicksLimit: 6 }, grid: { color: "rgba(148,163,184,0.08)" } },
+              x: xAxis,
               y: { min: 50, suggestedMax: 165, ticks: { color: "#cbd5e1" }, grid: { color: "rgba(148,163,184,0.08)" } },
             },
           },
@@ -331,13 +378,13 @@
       }
       const series = [..._ecgRecs].slice(0, 20).reverse();
       if (series.length > 0) {
-        const labels = series.map((r) => fmtDateTimeTr(r.recorded_at));
-        const hrPoints = series.map((r) => (r.avg_hr != null ? Number(r.avg_hr) : null));
+        const xs = series.map((r) => Date.parse(r.recorded_at));
+        const xAxis = timeAxisOptions(xs);
+        const hrPoints = series.map((r, i) => ({ x: xs[i], y: r.avg_hr != null ? Number(r.avg_hr) : null }));
         const ptColors = series.map((r) => ecgInfo(r.classification).color);
         _ecgChart = new Chart(canvas, {
           type: "line",
           data: {
-            labels,
             datasets: [
               {
                 label: "Ortalama Nabız (bpm)",
@@ -359,6 +406,7 @@
               legend: { labels: { color: "#cbd5e1", boxWidth: 10 } },
               tooltip: {
                 callbacks: {
+                  title: fmtTooltipTitle,
                   afterLabel: (ctx) => {
                     const rec = series[ctx.dataIndex];
                     return rec ? `Ritim: ${ecgInfo(rec.classification).label}` : "";
@@ -367,7 +415,7 @@
               },
             },
             scales: {
-              x: { ticks: { color: "#94a3b8", maxTicksLimit: 6 }, grid: { color: "rgba(148,163,184,0.08)" } },
+              x: xAxis,
               y: { suggestedMin: 45, suggestedMax: 120, ticks: { color: "#cbd5e1" }, grid: { color: "rgba(148,163,184,0.08)" } },
             },
           },
