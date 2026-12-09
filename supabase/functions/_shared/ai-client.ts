@@ -246,7 +246,11 @@ async function callGeminiProvider(
   let lastMsg = `${label} yanıt veremedi.`;
   let lastStatus: number | undefined;
 
-  for (const modelName of models) {
+  // v207 — Modelin düşünme ayarını kabul etmediği (HTTP 400 "thinking…") durumda aynı model bir kez düşünme
+  // ayarı olmadan yeniden denenir; sıradaki modele geçilmez.
+  const queue: { modelName: string; noThinking: boolean }[] = models.map((m) => ({ modelName: m, noThinking: false }));
+  for (let qi = 0; qi < queue.length; qi++) {
+    const { modelName, noThinking } = queue[qi];
     const remaining = deadline - Date.now();
     if (remaining < 2500) {
       lastCode = "TIMEOUT";
@@ -261,7 +265,7 @@ async function callGeminiProvider(
         maxOutputTokens,
         responseMimeType: "application/json",
       };
-      if (modelName.includes("gemini-3") || modelName.includes("gemini-2.5")) {
+      if (!noThinking && (modelName.includes("gemini-3") || modelName.includes("gemini-2.5"))) {
         generationConfig.thinkingConfig = { thinkingBudget: 0 };
       }
       const payload: Record<string, unknown> = {
@@ -288,9 +292,15 @@ async function callGeminiProvider(
         const rawErr = await res.text().catch(() => "");
         const detail = extractApiErrorDetail(rawErr);
         lastStatus = res.status;
-        debug.push(`${modelName}:HTTP_${res.status}:${detail.slice(0, 80)}`);
+        debug.push(`${modelName}${noThinking ? "(noThink)" : ""}:HTTP_${res.status}:${detail.slice(0, 120)}`);
 
-        if (res.status === 401 || res.status === 403) {
+        if (res.status === 400 && !noThinking && generationConfig.thinkingConfig && /thinking/i.test(detail)) {
+          queue.splice(qi + 1, 0, { modelName, noThinking: true });
+          lastCode = "PROVIDER_ERROR";
+          lastMsg = `${label} isteği başarısız oldu (HTTP 400${detail ? `: ${detail}` : ""}).`;
+          continue;
+        }
+        if (res.status === 401 || res.status === 403 || (res.status === 400 && /api[ _]?key|API_KEY_INVALID/i.test(detail))) {
           lastCode = "INVALID_KEY";
           lastMsg = `${label} API anahtarınız geçersiz veya yetkisiz (HTTP ${res.status}). Ayarlar → Bağlantılar'dan kontrol edin.`;
           if (isPersonalKey) {
@@ -848,7 +858,10 @@ async function logAiUsage(
     output_tokens: Math.max(0, Math.round(meter.outputTokens)),
     attempts: Math.min(meter.attempts, 30000),
     latency_ms: Math.round(latencyMs),
+    // v207 — Başarısız çağrıda deneme özeti (model:HTTP_kod:sağlayıcı mesajı); anahtar içermez.
+    error_detail: res.ok ? null : (res.debug || []).join(" | ").slice(0, 500) || null,
   };
+  if (!res.ok) console.warn("ai call failed", row.feature, row.error_code, row.error_detail);
   try {
     const r = await fetch(`${url}/rest/v1/ai_usage_events`, {
       method: "POST",
