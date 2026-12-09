@@ -6559,6 +6559,20 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         return reply({ ok: false, error: "EKG analizi için Gemini AI anahtarı yapılandırılmamış." }, 400);
       }
 
+      // v172 — Aynı dosya ikinci kez yüklenirse Gemini çağrılmadan mevcut kayıt döner (kota harcanmaz).
+      const fileSha = Array.from(
+        new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(b64)))
+      ).map((x) => x.toString(16).padStart(2, "0")).join("");
+      const { data: dupEcg } = await supabase
+        .from("ecg_records")
+        .select("*")
+        .eq("user_id", userId)
+        .eq("file_sha256", fileSha)
+        .maybeSingle();
+      if (dupEcg) {
+        return reply({ ok: true, duplicate: true, parsed: dupEcg, record: dupEcg });
+      }
+
       const quotaOk = await checkAiQuota(supabase, userId, "parse_ecg_document", 20);
       if (!quotaOk) {
         return reply({ ok: false, error: "Günlük EKG AI okuma limitine ulaştınız. Manuel kayıt ekleyebilirsiniz." }, 429);
@@ -6671,9 +6685,19 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
             qtc_ms: parsed.qtc_ms,
             source: "pdf_ai",
             ai_summary: parsed.ai_summary,
+            file_sha256: fileSha,
           })
           .select("*")
           .single();
+        if (insErr && insErr.code === "23505") {
+          const { data: raced } = await supabase
+            .from("ecg_records")
+            .select("*")
+            .eq("user_id", userId)
+            .eq("file_sha256", fileSha)
+            .maybeSingle();
+          return reply({ ok: true, duplicate: true, parsed: raced || parsed, record: raced || null });
+        }
         if (insErr) {
           return reply({ ok: false, error: `EKG kaydedilemedi: ${insErr.message}` }, 500);
         }
@@ -7025,14 +7049,22 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
 
       let syncedBp = 0;
       if (rawBpRecs.length > 0) {
-        const { data: existingHcBp } = await supabase
+        // v172 — Gelen kayıtların zaman aralığındaki TÜM kaynaklarla (manuel dahil) ±2 dk karşılaştır;
+        // eşzamanlı senkron yarışını (user_id, measured_at) tekil indeksi yakalar.
+        const incomingBpMs = rawBpRecs
+          .map((r: any) => Date.parse(String(r?.measured_at || "")))
+          .filter((t: number) => Number.isFinite(t));
+        const bpWindowStart = incomingBpMs.length
+          ? new Date(Math.min(...incomingBpMs) - 5 * 60 * 1000).toISOString()
+          : new Date(Date.now() - 181 * 86400 * 1000).toISOString();
+        const { data: existingBp } = await supabase
           .from("blood_pressure_logs")
           .select("measured_at")
           .eq("user_id", userId)
-          .eq("source", "health_connect")
+          .gte("measured_at", bpWindowStart)
           .order("measured_at", { ascending: false })
-          .limit(100);
-        const existingBpTimes = (existingHcBp || [])
+          .limit(1000);
+        const existingBpTimes = (existingBp || [])
           .map((r: any) => Date.parse(r.measured_at))
           .filter((t: number) => Number.isFinite(t));
 
@@ -7060,10 +7092,8 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
             measurement_location: measLoc || null,
             source: "health_connect",
           });
-          if (!bpErr) {
-            syncedBp++;
-            existingBpTimes.push(measuredMs);
-          }
+          if (!bpErr) syncedBp++;
+          existingBpTimes.push(measuredMs);
         }
       }
 

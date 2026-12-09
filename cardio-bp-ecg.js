@@ -105,7 +105,7 @@
       if (latest) {
         const cat = classifyBp(latest.systolic, latest.diastolic);
         badge.textContent = `${latest.systolic}/${latest.diastolic} · ${cat.label}`;
-        badge.className = `badge mono ${cat.cls === "danger" ? "badge-danger" : cat.cls === "warn" ? "badge-warn" : "badge-ok"}`;
+        badge.className = `badge mono ${cat.cls === "danger" ? "badge-crit" : cat.cls === "warn" ? "badge-warn" : "badge-ok"}`;
       } else {
         badge.textContent = "Ölçüm bekleniyor";
         badge.className = "badge badge-info mono";
@@ -263,7 +263,7 @@
       if (latest) {
         const info = ecgInfo(latest.classification);
         badge.textContent = `${info.label}${latest.avg_hr != null ? ` · ${latest.avg_hr} bpm` : ""}`;
-        badge.className = `badge mono ${info.cls === "danger" ? "badge-danger" : info.cls === "warn" ? "badge-warn" : "badge-ok"}`;
+        badge.className = `badge mono ${info.cls === "danger" ? "badge-crit" : info.cls === "warn" ? "badge-warn" : "badge-ok"}`;
       } else {
         badge.textContent = "Kayıt bekleniyor";
         badge.className = "badge badge-info mono";
@@ -541,7 +541,11 @@
       note,
     });
     if (error) {
-      toast(`Tansiyon kaydedilemedi: ${error.message}`);
+      toast(
+        error.code === "23505"
+          ? "Bu tarih ve saatte zaten bir tansiyon ölçümü var."
+          : `Tansiyon kaydedilemedi: ${error.message}`
+      );
       return;
     }
     const form = document.getElementById("bp-add-form");
@@ -633,7 +637,11 @@
       }
       const clsLbl = ecgInfo(json?.parsed?.classification).label;
       const hrTxt = json?.parsed?.avg_hr != null ? ` · ${json.parsed.avg_hr} bpm` : "";
-      toast(`✓ EKG okundu ve eklendi: ${clsLbl}${hrTxt}`);
+      toast(
+        json?.duplicate
+          ? `Bu EKG dosyası zaten yüklenmiş: ${clsLbl}${hrTxt}`
+          : `✓ EKG okundu ve eklendi: ${clsLbl}${hrTxt}`
+      );
       await reload();
     } catch (err) {
       toast(`EKG okunamadı: ${err.message}`);
@@ -650,6 +658,7 @@
   async function deleteBp(id) {
     const auth = deps.getAuth?.();
     if (!deps.sb || !auth?.userId || !id) return;
+    if (!window.confirm("Bu tansiyon ölçümü silinsin mi? Bu işlem geri alınamaz.")) return;
     const { error } = await deps.sb.from("blood_pressure_logs").delete().eq("id", id).eq("user_id", auth.userId);
     if (error) {
       toast(`Silinemedi: ${error.message}`);
@@ -662,6 +671,7 @@
   async function deleteEcg(id) {
     const auth = deps.getAuth?.();
     if (!deps.sb || !auth?.userId || !id) return;
+    if (!window.confirm("Bu EKG kaydı silinsin mi? Bu işlem geri alınamaz.")) return;
     const { error } = await deps.sb.from("ecg_records").delete().eq("id", id).eq("user_id", auth.userId);
     if (error) {
       toast(`Silinemedi: ${error.message}`);
