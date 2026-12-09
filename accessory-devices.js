@@ -109,8 +109,7 @@
         : "Bağlı · ilk ölçüm bekleniyor";
       return `<div class="acc-row is-on">
         <div class="acc-main"><strong>${esc(k.title)} <span class="acc-badge">Health Connect</span></strong><span>${line}</span>
-          ${st.diagNote ? `<span class="acc-note is-${esc(st.diagNote.tone)}">${esc(st.diagNote.text)}</span>` : ""}
-          ${k.key === "blood_pressure" ? HC().bpAlertsHintHtml?.() || "" : ""}</div>
+          ${st.diagNote ? `<span class="acc-note is-${esc(st.diagNote.tone)}">${esc(st.diagNote.text)}</span>` : ""}</div>
         <div class="acc-btns">
           <button type="button" class="btn btn-sm" data-acc-act="sync">Eşitle</button>
           <button type="button" class="btn btn-sm" data-hcd-act="open">Kontrol</button>
@@ -118,7 +117,7 @@
         </div>
       </div>`;
     }).join("") +
-      `<div class="acc-foot">Saat verilerin (uyku, nabız, antrenman) ana saatinden gelmeye devam eder; Health Connect'ten yalnızca bağladığın ölçümler alınır.${
+      `<div class="acc-foot">${HC().bpAlertsHintHtml?.() || ""}Saat verilerin (uyku, nabız, antrenman) ana saatinden gelmeye devam eder; Health Connect'ten yalnızca bağladığın ölçümler alınır.${
         hasSubset ? "" : " İzin ekranında yalnızca ilgili türü açman yeterli."
       }</div>`;
   }

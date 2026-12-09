@@ -19409,7 +19409,7 @@ html[data-theme="weather_sunny"] .adm-hcd-chip.is-ok { color: #2f7a4b; }
 .acc-note { font-size: 12px; margin-top: 2px; }
 .acc-note.is-warn { color: #e0a85a; }
 /* v199 — Tansiyon bildirimi / pil kısıtlaması ipucu (bağlantı kartı ve ölçüm cihazları) */
-.st-status-note .acc-note, #settings-hc-hint .acc-note { display: block; margin-top: 6px; }
+.st-status-note .acc-note, #settings-hc-hint .acc-note, .acc-foot .acc-note { display: block; margin: 6px 0; }
 .acc-note .btn { margin-left: 6px; vertical-align: middle; }
 .acc-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .acc-foot { font-size: 12px; color: rgba(236, 234, 226, 0.55); line-height: 1.45; }

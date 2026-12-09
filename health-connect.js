@@ -299,7 +299,7 @@
     return isNativeAvailable() && typeof window.VitalArcHealthConnect.bpWatchNowAsync === "function";
   }
   function bpWatchWanted() {
-    return isHealthConnectUser() || accessoryKinds().includes("blood_pressure");
+    return isHealthConnectUser() || hasAccessory();
   }
   function batteryRestricted() {
     try {
@@ -313,9 +313,9 @@
   function bpAlertsHintHtml() {
     if (!hasBpWatch() || !bpWatchWanted()) return "";
     if (batteryRestricted()) {
-      return `<span class="acc-note is-warn">Tansiyon bildirimi gecikebilir: Android pil tasarrufu arka plan kontrolünü erteliyor. <button type="button" class="btn btn-sm" data-hc-click="battery">Pil kısıtlamasını kaldır</button></span>`;
+      return `<span class="acc-note is-warn">Ölçüm ve antrenman bildirimleri gecikebilir: Android pil tasarrufu arka plan kontrolünü erteliyor. <button type="button" class="btn btn-sm" data-hc-click="battery">Pil kısıtlamasını kaldır</button></span>`;
     }
-    return `<span class="acc-note">Yeni tansiyon ölçümü en geç ~15 dk içinde gelir ve bildirim gönderilir.</span>`;
+    return `<span class="acc-note">Yeni tansiyon, tartı ve antrenman en geç ~15 dk içinde gelir ve bildirim gönderilir.</span>`;
   }
 
   const _pendingBp = new Map();
@@ -363,6 +363,15 @@
       }
     }).then(async (res) => {
       _bpInFlight = null;
+      // v200 — APK v1.0.42: antrenman / uyku / tartı değiştiyse uygulama açıkken hemen 2 günlük eşitleme
+      // (motor antrenman raporunu anında üretir; tartı yorumu toast olarak gösterilir).
+      if (res?.ok && res.other_changed) {
+        try {
+          const js = await syncNow({ days: 2, silent: true });
+          const n = js?.body_notice || js?.bp_notice;
+          if (n?.title) toast(`${n.title} — ${String(n.body || "").split("\n")[0]}`);
+        } catch (_) {}
+      }
       if (res?.ok && Number(res.synced_bp) > 0) {
         try {
           await window.VitalArcCardio?.reload?.();

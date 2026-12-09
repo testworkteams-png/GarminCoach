@@ -3021,6 +3021,8 @@ jobs:
               // v1.0.41 — Tansiyon izleyici: 15 dakikada bir Health Connect değişiklik anahtarıyla yalnız yeni tansiyon ölçümünü arar.
               private const val BP_WATCH_WORK_NAME = "vitalarc_hc_bp_watch"
               private const val KEY_BP_CHANGES_TOKEN = "hc_bp_changes_token"
+              // v1.0.42 — İzlenen tür kümesi (izin değişince anahtar yenilenir)
+              private const val KEY_WATCH_TYPES = "hc_watch_types"
               private const val KEY_BP_WATCH_LAST_AT = "hc_bp_watch_last_at"
               private const val KEY_BP_WATCH_LAST_ERR = "hc_bp_watch_last_err"
 
@@ -3441,6 +3443,7 @@ jobs:
                   } catch (_: Throwable) {}
                   context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
                       .remove(KEY_BP_CHANGES_TOKEN)
+                      .remove(KEY_WATCH_TYPES)
                       .remove(KEY_BP_WATCH_LAST_AT)
                       .remove(KEY_BP_WATCH_LAST_ERR)
                       .apply()
@@ -3562,11 +3565,15 @@ jobs:
                   var sleepEnd: Instant? = null
               )
 
-              // v1.0.41 — Tansiyon izleyici. Health Connect başka uygulamalara "yeni veri" haberi vermez; bu yüzden 15 dakikada bir
-              // (Android'in izin verdiği en kısa periyot) ve uygulama öne geldiğinde değişiklik anahtarıyla (changes token) yalnız
-              // yeni/güncellenen tansiyon kayıtları sorulur. Yeni kayıt yoksa ağ isteği yapılmaz (pil dostu). Yeni kayıt varsa
-              // yalnız o ölçümler `scope: "bp_watch"` ile motora gönderilir; motor yeni ölçüm için yorumlu bildirim üretir.
-              // Dönüş: JSON {ok, checked, sent, synced_bp, notice_title, notice_body, err}
+              // v1.0.41/v1.0.42 — Değişiklik izleyici. Health Connect başka uygulamalara "yeni veri" haberi vermez; bu yüzden 15 dakikada
+              // bir (Android alt sınırı) ve uygulama öne geldiğinde tek bir değişiklik anahtarıyla (changes token) yalnız bildirim
+              // üreten türler sorulur: tansiyon, antrenman, uyku, tartı (kilo / yağ). Sürekli yazılan türler (nabız, adım) izlenmez;
+              // yeni kayıt yoksa ağ isteği yapılmaz (pil dostu).
+              //  • Yeni tansiyon → yalnız o ölçümler `scope: "bp_watch"` ile (hızlı yol, motor yorumlu bildirim üretir).
+              //  • Yeni antrenman / uyku / tartı → arka planda son 2 günün tam eşitlemesi (motor antrenman raporu, sabah raporu,
+              //    tartı bildirimi üretir); uygulama açıkken bu adım istemciye bırakılır (`other_changed: true`).
+              // Anahtar yalnız tüm gönderimler başarılıysa ilerler (aksi halde aynı değişiklikler bir sonraki denemede yeniden gönderilir).
+              // Dönüş: JSON {ok, checked, sent, synced_bp, other_changed, full_synced, notice_title, notice_body, err}
               suspend fun bpWatchTick(context: Context, foreground: Boolean): String {
                   val out = JSONObject()
                   val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -3586,40 +3593,55 @@ jobs:
                       return fail("HC_INIT_ERR")
                   }
                   val granted = try { client.permissionController.getGrantedPermissions() } catch (_: Throwable) { emptySet<String>() }
-                  if (!granted.contains(HealthPermission.getReadPermission(BloodPressureRecord::class))) return fail("BP_PERMISSION_MISSING")
                   if (!foreground && !granted.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)) {
                       return fail("BG_PERMISSION_MISSING")
                   }
+                  // İzleme kapsamı: izni verilmiş bildirim türleri. Ölçüm cihazı kapsamındaki (ana saat Garmin) kullanıcıda saat
+                  // verisi Health Connect'ten alınmadığından antrenman/uyku izlenmez.
+                  val accessoryScope = prefs.getString(KEY_BG_SCOPE, "").orEmpty() == "accessory"
+                  val candidates: List<KClass<out Record>> = if (accessoryScope) {
+                      listOf(BloodPressureRecord::class, WeightRecord::class, BodyFatRecord::class)
+                  } else {
+                      listOf(BloodPressureRecord::class, ExerciseSessionRecord::class, SleepSessionRecord::class, WeightRecord::class, BodyFatRecord::class)
+                  }
+                  val watchTypes = candidates.filter { granted.contains(HealthPermission.getReadPermission(it)) }.toSet()
+                  if (watchTypes.isEmpty()) return fail("WATCH_PERMISSION_MISSING")
+                  val typesSig = watchTypes.mapNotNull { it.simpleName }.sorted().joinToString(",")
+                  val bpWatched = watchTypes.contains(BloodPressureRecord::class)
 
                   val recs = mutableListOf<BloodPressureRecord>()
+                  var otherChanged = false
                   var nextToken: String? = null
                   val oldToken = prefs.getString(KEY_BP_CHANGES_TOKEN, null)
-                  try {
-                      if (oldToken.isNullOrBlank()) {
-                          // İlk çalışma: anahtar alınır, son 24 saat okunur (motor tekrar eden ölçümü yazmaz, eskiyi bildirmez).
-                          nextToken = client.getChangesToken(ChangesTokenRequest(setOf(BloodPressureRecord::class)))
+                  val oldSig = prefs.getString(KEY_WATCH_TYPES, null)
+                  suspend fun freshStart() {
+                      // İlk çalışma / süresi dolmuş anahtar / izin kümesi değişti: yeni anahtar + son 24 saatin tansiyonu
+                      // (motor tekrar eden ölçümü yazmaz, eskiyi bildirmez). Diğer türler saatlik eşitlemeyle zaten gelir.
+                      nextToken = client.getChangesToken(ChangesTokenRequest(watchTypes))
+                      recs.clear()
+                      if (bpWatched) {
                           val resp = client.readRecords(
                               ReadRecordsRequest(BloodPressureRecord::class, TimeRangeFilter.between(Instant.now().minusSeconds(86400L), Instant.now()))
                           )
                           recs.addAll(resp.records)
+                      }
+                  }
+                  try {
+                      if (oldToken.isNullOrBlank() || oldSig != typesSig) {
+                          freshStart()
                       } else {
                           var tk: String = oldToken
                           var guard = 0
                           while (guard++ < 20) {
                               val ch = client.getChanges(tk)
                               if (ch.changesTokenExpired) {
-                                  nextToken = client.getChangesToken(ChangesTokenRequest(setOf(BloodPressureRecord::class)))
-                                  val resp = client.readRecords(
-                                      ReadRecordsRequest(BloodPressureRecord::class, TimeRangeFilter.between(Instant.now().minusSeconds(86400L), Instant.now()))
-                                  )
-                                  recs.clear()
-                                  recs.addAll(resp.records)
+                                  freshStart()
                                   break
                               }
                               for (c in ch.changes) {
                                   if (c is UpsertionChange) {
                                       val r = c.record
-                                      if (r is BloodPressureRecord) recs.add(r)
+                                      if (r is BloodPressureRecord) recs.add(r) else otherChanged = true
                                   }
                               }
                               tk = ch.nextChangesToken
@@ -3632,10 +3654,25 @@ jobs:
                   }
 
                   out.put("checked", true)
-                  if (recs.isEmpty()) {
+                  out.put("other_changed", otherChanged)
+                  fun commitToken() {
                       val ed = prefs.edit().putLong(KEY_BP_WATCH_LAST_AT, System.currentTimeMillis()).remove(KEY_BP_WATCH_LAST_ERR)
-                      if (nextToken != null) ed.putString(KEY_BP_CHANGES_TOKEN, nextToken)
+                      if (nextToken != null) {
+                          ed.putString(KEY_BP_CHANGES_TOKEN, nextToken)
+                          ed.putString(KEY_WATCH_TYPES, typesSig)
+                      }
                       ed.apply()
+                  }
+
+                  // Antrenman / uyku / tartı: arka planda tam eşitleme (aynı arka plan kapsamı); ön planda istemci eşitler.
+                  if (otherChanged && !foreground) {
+                      val (ok, err) = postPayloadToBackend(context, 2)
+                      if (!ok) return fail("FULL_SYNC_" + (err ?: "ERR"))
+                      out.put("full_synced", true)
+                  }
+
+                  if (recs.isEmpty()) {
+                      commitToken()
                       out.put("ok", true)
                       out.put("sent", 0)
                       out.put("synced_bp", 0)
@@ -3709,9 +3746,7 @@ jobs:
                       if (code in 200..299) {
                           val txt = try { conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() } } catch (_: Throwable) { "" }
                           val resp = try { JSONObject(txt) } catch (_: Throwable) { JSONObject() }
-                          val ed = prefs.edit().putLong(KEY_BP_WATCH_LAST_AT, System.currentTimeMillis()).remove(KEY_BP_WATCH_LAST_ERR)
-                          if (nextToken != null) ed.putString(KEY_BP_CHANGES_TOKEN, nextToken)
-                          ed.apply()
+                          commitToken()
                           out.put("ok", true)
                           out.put("sent", bpArr.length())
                           out.put("synced_bp", resp.optInt("synced_bp", 0))
@@ -4506,7 +4541,7 @@ jobs:
               }
           }
 
-          // v1.0.41 — 15 dakikalık tansiyon izleyici (Health Connect değişiklik anahtarı; yeni ölçüm yoksa ağ isteği yok)
+          // v1.0.41/v1.0.42 — 15 dakikalık değişiklik izleyici (tansiyon, antrenman, uyku, tartı; yeni kayıt yoksa ağ isteği yok)
           class HealthConnectBpWatchWorker(
               appContext: Context,
               workerParams: WorkerParameters
@@ -4516,7 +4551,7 @@ jobs:
                   if (res.optBoolean("ok", false)) return Result.success()
                   val err = res.optString("err", "")
                   return when {
-                      err == "NO_TOKEN" || err == "HC_UNAVAILABLE" || err == "BG_PERMISSION_MISSING" || err == "BP_PERMISSION_MISSING" -> Result.success()
+                      err == "NO_TOKEN" || err == "HC_UNAVAILABLE" || err == "BG_PERMISSION_MISSING" || err == "BP_PERMISSION_MISSING" || err == "WATCH_PERMISSION_MISSING" -> Result.success()
                       err.startsWith("HTTP_401") || err.startsWith("HTTP_403") -> Result.success()
                       else -> Result.retry()
                   }
