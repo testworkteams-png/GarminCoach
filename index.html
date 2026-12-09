@@ -2176,17 +2176,6 @@
                   <button type="button" id="btn-hc-open-settings" class="btn" onclick="window.VitalArcHC?.openSettings?.()">Health Connect Ayarları</button>
                 </div>
 
-                <form id="hc-gemini-form" class="st-form-2col" style="margin-top:16px;" onsubmit="window.VitalArcHC?.savePersonalGeminiKey?.(event)">
-                  <div class="field st-col-span-2">
-                    <label for="inp-hc-gemini-key">Kişisel Gemini AI anahtarı (opsiyonel)</label>
-                    <input id="inp-hc-gemini-key" type="password" placeholder="Boş bırakılırsa uygulamanın ortak yapay zeka koçu kullanılır" />
-                    <div id="hc-gemini-hint" class="st-status-note" style="margin-top:6px;"></div>
-                  </div>
-                  <div class="st-col-span-2 st-form-actions">
-                    <button type="submit" id="btn-save-hc-gemini" class="btn btn-sm">Gemini Anahtarını Kaydet</button>
-                  </div>
-                </form>
-
                 <details class="reg-guide-details" style="margin-top:14px;">
                   <summary>Galaxy Watch / Fitbit verileri nasıl bağlanır? (Adım adım)</summary>
                   <ol class="reg-guide-list">
@@ -2218,10 +2207,6 @@
                     <label for="inp-garmin-key">Garmin API anahtarı</label>
                     <input id="inp-garmin-key" type="password" placeholder="Mevcut anahtarı korumak için boş bırakın" />
                   </div>
-                  <div class="field st-col-span-2">
-                    <label for="inp-gemini-key">Kişisel Gemini AI anahtarı (opsiyonel)</label>
-                    <input id="inp-gemini-key" type="password" placeholder="Boş bırakılırsa uygulamanın ortak yapay zeka koçu kullanılır" />
-                  </div>
                   <div class="st-col-span-2 st-form-actions">
                     <button type="submit" id="btn-save-garmin" class="btn btn-primary">Test et ve kaydet</button>
                   </div>
@@ -2232,6 +2217,73 @@
                     <li>Garmin Connect hesabınızla bağladığınız kişisel API anahtarını kopyalayın.</li>
                     <li>Üstteki <strong>Garmin API anahtarı</strong> alanına yapıştırıp <strong>Test et ve kaydet</strong> butonuna basın.</li>
                     <li>Anahtar doğrulandığında uyku, nabız ve günlük veriler otomatik eşitlenir.</li>
+                  </ol>
+                </details>
+              </div>
+            </section>
+
+            <section class="st-group" id="ai-provider-card">
+              <header class="st-group-head">
+                <div>
+                  <h3 class="st-group-title">Yapay Zeka (YZ) API</h3>
+                  <p class="st-group-sub">Tüm YZ analizleri, koç sohbeti ve belge/ekran okuyucular için kendi Gemini, OpenAI veya Claude anahtarını kullan</p>
+                </div>
+                <span class="badge badge-info mono" id="ai-provider-status-badge">Ortak Havuz</span>
+              </header>
+              <div class="st-group-body">
+                <div id="ai-provider-hint" class="st-status-note">YZ bağlantı durumu yükleniyor...</div>
+                <div id="ai-provider-picker" class="ai-prov-grid" role="group" aria-label="Yapay Zeka Sağlayıcı Seçimi">
+                  <button type="button" class="ai-prov-opt is-active" data-ai-provider="system" aria-pressed="true">
+                    <span class="ai-prov-name">VitalArc Ortak</span>
+                    <span class="ai-prov-sub">Ortak Gemini havuzu · ek anahtar yok</span>
+                  </button>
+                  <button type="button" class="ai-prov-opt" data-ai-provider="gemini" aria-pressed="false">
+                    <span class="ai-prov-name">Google Gemini</span>
+                    <span class="ai-prov-sub">AI Studio anahtarı (AIza...)</span>
+                  </button>
+                  <button type="button" class="ai-prov-opt" data-ai-provider="openai" aria-pressed="false">
+                    <span class="ai-prov-name">OpenAI</span>
+                    <span class="ai-prov-sub">ChatGPT API anahtarı (sk-...)</span>
+                  </button>
+                  <button type="button" class="ai-prov-opt" data-ai-provider="anthropic" aria-pressed="false">
+                    <span class="ai-prov-name">Anthropic Claude</span>
+                    <span class="ai-prov-sub">Claude API anahtarı (sk-ant-...)</span>
+                  </button>
+                </div>
+
+                <form id="ai-provider-form" class="st-form-2col" style="margin-top:14px;">
+                  <div id="ai-personal-fields" class="st-col-span-2 ai-personal-fields hidden">
+                    <div class="field">
+                      <label for="inp-ai-api-key">API Anahtarı</label>
+                      <div class="ai-key-input-row">
+                        <input id="inp-ai-api-key" type="password" autocomplete="off" spellcheck="false" placeholder="AIza..." />
+                        <button type="button" id="btn-toggle-ai-key-vis" class="btn btn-sm ai-key-vis-btn" data-ai-action="toggle-key" aria-pressed="false">Göster</button>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label for="sel-ai-model">Model (opsiyonel)</label>
+                      <select id="sel-ai-model"></select>
+                    </div>
+                    <div id="ai-custom-model-wrap" class="field hidden">
+                      <label for="inp-ai-custom-model">Özel Model Kimliği</label>
+                      <input id="inp-ai-custom-model" type="text" autocomplete="off" spellcheck="false" placeholder="örn. gpt-4o, claude-sonnet-4-5, gemini-2.5-pro" />
+                    </div>
+                  </div>
+                  <div id="ai-test-result" class="st-col-span-2 ai-test-result hidden"></div>
+                  <div class="st-col-span-2 st-form-actions" style="display:flex; flex-wrap:wrap; gap:8px;">
+                    <button type="submit" id="btn-save-ai-config" class="btn btn-primary">Test et ve kaydet</button>
+                    <button type="button" id="btn-test-ai-config" class="btn btn-cyan hidden" data-ai-action="test">Yalnızca test et</button>
+                    <button type="button" id="btn-clear-ai-config" class="btn btn-sm hidden" data-ai-action="clear">Anahtarı kaldır</button>
+                  </div>
+                </form>
+
+                <details class="reg-guide-details" style="margin-top:12px;">
+                  <summary>Kendi YZ API anahtarımı bağlarsam ne değişir?</summary>
+                  <ol class="reg-guide-list">
+                    <li><strong>Güvenli kasa:</strong> Anahtarınız sunucuda AES-256 ile şifrelenerek saklanır, tarayıcıda tutulmaz ve yalnızca sizin YZ isteklerinizde kullanılır.</li>
+                    <li><strong>Kota &amp; faturalandırma:</strong> Kişisel anahtar aktifken VitalArc günlük sistem YZ sınırları uygulanmaz; kullanım maliyeti doğrudan kendi API hesabınızdan karşılanır (plan yetkileri aynı kalır).</li>
+                    <li><strong>Şeffaf hata bildirimi:</strong> Anahtarınızın kotası dolduğunda veya geçersiz olduğunda sessizce ortak havuza düşülmez; net uyarı gösterilir ve istediğiniz an ortak havuza dönebilirsiniz.</li>
+                    <li><strong>Anahtar nereden alınır?</strong> Gemini için Google AI Studio, ChatGPT için platform.openai.com, Claude için console.anthropic.com üzerinden API anahtarı oluşturabilirsiniz.</li>
                   </ol>
                 </details>
               </div>
@@ -3238,6 +3290,7 @@
   <script defer src="lab-reports.js"></script>
   <script defer src="cardio-bp-ecg.js"></script>
   <script defer src="bp-doctor-report.js"></script>
+  <script defer src="ai-provider-settings.js"></script>
   <script defer src="app.js"></script>
 </body>
 </html>

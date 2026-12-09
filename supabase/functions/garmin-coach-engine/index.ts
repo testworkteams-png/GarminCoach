@@ -1,5 +1,16 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "@supabase/supabase-js";
+import {
+  callAiJson,
+  normalizeAiProvider,
+  recordPersonalAiStatus,
+  resolveUserAiConfig,
+  testAiProviderConnection,
+  validateAiModelId,
+  type AiJsonResult,
+  type AiProvider,
+  type UserAiConfig,
+} from "../_shared/ai-client.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://vitalarc.alidincerozdemir.com",
@@ -1327,94 +1338,71 @@ function detectRedFlags(bio: any, settings: any, cycleCtx?: any) {
   return flags;
 }
 
+async function callUserAiJson(
+  supabase: any,
+  userId: string,
+  integrationOrConfig: { aiConfig?: UserAiConfig; prevAiError?: string | null; integration?: any },
+  promptText: string,
+  opts?: {
+    temperature?: number;
+    maxOutputTokens?: number;
+    timeoutMs?: number;
+    totalDeadlineMs?: number;
+    files?: { mimeType: string; dataBase64: string; filename?: string }[];
+    preferPdfModels?: boolean;
+  }
+): Promise<AiJsonResult> {
+  const aiConfig =
+    integrationOrConfig.aiConfig || resolveUserAiConfig(integrationOrConfig.integration);
+  const prevErr =
+    integrationOrConfig.prevAiError !== undefined
+      ? integrationOrConfig.prevAiError
+      : integrationOrConfig.integration?.ai_last_error || null;
+  const res = await callAiJson(aiConfig, {
+    prompt: promptText,
+    temperature: opts?.temperature ?? 0.25,
+    maxOutputTokens: opts?.maxOutputTokens ?? 1100,
+    timeoutMs: opts?.timeoutMs ?? 25000,
+    totalDeadlineMs: opts?.totalDeadlineMs ?? 50000,
+    files: opts?.files,
+    preferPdfModels: opts?.preferPdfModels,
+  });
+  await recordPersonalAiStatus(supabase, userId, prevErr, res);
+  return res;
+}
+
 async function geminiApiCagir(
   promptText: string,
   temperature = 0.25,
   debugOut?: string[],
   customGeminiKey?: string | null,
-  allowSystemFallback = true
+  allowSystemFallback = true,
+  aiConfigOverride?: UserAiConfig
 ): Promise<any | null> {
-  const customClean = customGeminiKey && String(customGeminiKey).trim();
-  const apiKey = customClean || (allowSystemFallback ? Deno.env.get("GEMINI_API_KEY") : null);
-  if (!apiKey) {
-    debugOut?.push(!customClean && !allowSystemFallback ? "SYSTEM_AI_DISABLED" : "NO_API_KEY");
-    return null;
+  const aiConfig =
+    aiConfigOverride ||
+    resolveUserAiConfig({
+      gemini_api_key: customGeminiKey || null,
+      allow_system_gemini: allowSystemFallback,
+    });
+  const res = await callAiJson(aiConfig, {
+    prompt: promptText,
+    temperature,
+    maxOutputTokens: 1100,
+    timeoutMs: 25000,
+    totalDeadlineMs: 50000,
+  });
+  if (debugOut && res.debug.length) {
+    debugOut.push(...res.debug);
   }
-
-  const candidateModels = [
-    "models/gemini-3.6-flash",
-    "models/gemini-3.5-flash-lite",
-    "models/gemini-3.8-flash",
-  ];
-
-  for (const modelName of candidateModels) {
-    try {
-      const generationConfig: Record<string, unknown> = {
-        temperature,
-        maxOutputTokens: 1100,
-        responseMimeType: "application/json",
-      };
-      if (modelName.includes("gemini-3") || modelName.includes("gemini-2.5")) {
-        generationConfig.thinkingConfig = { thinkingBudget: 0 };
-      }
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": apiKey,
-          },
-          signal: AbortSignal.timeout(25000),
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: promptText }] }],
-            generationConfig,
-          }),
-        }
-      );
-
-      if (!res.ok) {
-        const errBody = (await res.text()).slice(0, 120).replace(/\s+/g, " ");
-        debugOut?.push(`${modelName}:HTTP_${res.status}:${errBody}`);
-        continue;
-      }
-      const data = await res.json();
-      const parts: any[] = (data?.candidates?.[0]?.content?.parts || []).filter((p: any) => !p?.thought);
-      const texts = parts.map((p: any) => String(p?.text || "")).filter(Boolean);
-      const joined = texts.join("\n").trim();
-      const rawText =
-        texts.find((t: string) => t.trim().startsWith("{") || t.trim().startsWith("[")) ||
-        texts[texts.length - 1] ||
-        joined;
-      if (!rawText) {
-        debugOut?.push(`${modelName}:EMPTY_TEXT`);
-        continue;
-      }
-
-      const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
-      let parsed: any;
-      try {
-        parsed = JSON.parse(cleaned);
-      } catch (_) {
-        const m = cleaned.match(/\{[\s\S]*\}/);
-        if (!m) {
-          debugOut?.push(`${modelName}:PARSE_FAIL:${cleaned.slice(0, 80)}`);
-          continue;
-        }
-        parsed = JSON.parse(m[0]);
-      }
-      if (Array.isArray(parsed)) parsed = parsed[0];
-      if (parsed && typeof parsed === "object") {
-        parsed.model_used = modelName;
-        return parsed;
-      }
-      debugOut?.push(`${modelName}:NOT_OBJ`);
-    } catch (e) {
-      debugOut?.push(`${modelName}:ERR:${String(e).slice(0, 80)}`);
-      continue;
-    }
+  if (res.ok && res.data && typeof res.data === "object") {
+    res.data.model_used = res.modelUsed;
+    return res.data;
   }
-  console.error("geminiApiCagir exhausted:", debugOut?.join(" | "));
+  if (debugOut && res.errorCode && !res.debug.length) {
+    debugOut.push(res.errorCode);
+  }
+  console.error("geminiApiCagir exhausted:", debugOut?.join(" | ") || res.errorCode);
   return null;
 }
 
@@ -2117,10 +2105,11 @@ function resolveGarminCredentials(integration: any) {
   const garminKey = customKey || (useOwnerDefault ? (Deno.env.get("GARMIN_API_KEY") || "") : "");
   const rawBase = ((integration?.garmin_api_base_url || "").trim() || (useOwnerDefault ? Deno.env.get("GARMIN_API_BASE_URL") : "") || DEFAULT_GARMIN_BASE).replace(/\/$/, "");
   const base = normalizeGarminBaseUrl(rawBase) || DEFAULT_GARMIN_BASE;
-  const geminiKey = (integration?.gemini_api_key || "").trim() || null;
-  const allowSystemGemini = integration?.allow_system_gemini !== false;
+  const aiConfig = resolveUserAiConfig(integration);
+  const geminiKey = aiConfig.provider === "gemini" ? aiConfig.apiKey : ((integration?.gemini_api_key || "").trim() || null);
+  const allowSystemGemini = aiConfig.allowSystemGemini;
   const provider = String(integration?.provider || "garmin");
-  return { garminKey, base, geminiKey, allowSystemGemini, provider };
+  return { garminKey, base, geminiKey, allowSystemGemini, aiConfig, provider };
 }
 
 const garminBearerCache = new Map<string, { token: string; exp: number }>();
@@ -2256,7 +2245,8 @@ async function notifyNewWorkoutsForUser(
   uid: string,
   s: any,
   userGeminiKey: any,
-  userAllowSys: any
+  userAllowSys: any,
+  integ: any = null
 ): Promise<number> {
   const cutoff36h = new Date(Date.now() - 36 * 3600 * 1000).toISOString();
   const { data: unnotified } = await supabase
@@ -2291,7 +2281,7 @@ async function notifyNewWorkoutsForUser(
     if (!claimed || claimed.length === 0) continue;
     try {
       const userCanWorkoutAi = hasPlanTier(resolveEffectiveTier(s, uid), "pro");
-      await analyzeAndNotifyWorkout(supabase, uid, act, prevActs || [], userGeminiKey, true, s?.display_name, userAllowSys, actCtx, userCanWorkoutAi);
+      await analyzeAndNotifyWorkout(supabase, uid, act, prevActs || [], userGeminiKey, true, s?.display_name, userAllowSys, actCtx, userCanWorkoutAi, integ, false);
       notified++;
     } catch (wErr) {
       await supabase
@@ -3374,7 +3364,9 @@ async function analyzeAndNotifyWorkout(
   displayName?: string | null,
   allowSystemGemini = true,
   athleteCtx = "",
-  allowAiAnalysis = true
+  allowAiAnalysis = true,
+  integration: any = null,
+  strictPersonalError = false
 ) {
   const prevSame = prevActs.find((a: any) => a.activity_id !== latest.activity_id && a.activity_type === latest.activity_type);
   const durMin = Math.max(1, Math.round((latest.duration_seconds || 0) / 60));
@@ -3418,7 +3410,28 @@ Kurallar:
 - Sıvı/su miktarı ayrı bir satırda gösterildiği için summary ve recovery_plan içinde kesin ml veya bardak sayısı YAZMA.
 JSON döndür: {"summary":"1-2 kısa vurucu kondisyon cümlesi","highlight":"En güçlü kazanım / dikkat çeken detay","recovery_plan":"Uyku, beslenme ve esneme/dinlenme odaklı toparlanma planı (ml/bardak sayısı yazma)","next_step":"Kısa toparlanma / bir sonraki adım önerisi"}`;
 
-  const aiWorkout = (allowAiAnalysis ? await geminiApiCagir(prompt, 0.25, undefined, geminiKey, allowSystemGemini) : null) || {
+  let aiParsed: any = null;
+  if (allowAiAnalysis) {
+    const workoutAiConfig = integration
+      ? resolveUserAiConfig(integration)
+      : resolveUserAiConfig({ gemini_api_key: geminiKey, allow_system_gemini: allowSystemGemini });
+    const aiRes = await callUserAiJson(
+      supabase,
+      userId,
+      { aiConfig: workoutAiConfig, prevAiError: integration?.ai_last_error || null },
+      prompt,
+      { temperature: 0.25, maxOutputTokens: 1100 }
+    );
+    if (aiRes.ok && aiRes.data) {
+      aiParsed = aiRes.data;
+    } else if (strictPersonalError && workoutAiConfig.isPersonal) {
+      throw Object.assign(
+        new Error(aiRes.errorMessage || "Kişisel YZ anahtarınız yanıt vermedi."),
+        { code: "PERSONAL_AI_ERROR", httpStatus: 502 }
+      );
+    }
+  }
+  const aiWorkout = aiParsed || {
     summary: `${firstName ? `${firstName}, ` : ""}${latest.activity_name} tamamlandı (${durMin} dk${distKm > 0 ? `, ${distKm} km` : ""}, ort. ${latest.avg_hr ?? "--"} atım/dk).`,
     highlight: comparison.verdict || `Dayanıklılık etkisi ${latest.aerobic_te ?? "-"} · Güç etkisi ${latest.anaerobic_te ?? "-"} ile verimli bir seans.`,
     recovery_plan: "Kas onarımı için protein ağırlıklı öğün al, hafif esneme yap ve akşam uykunu koru.",
@@ -3570,7 +3583,7 @@ async function runDailyAnalysisForUser(
 
   const loc = await aktifKonumuBelirle(supabase, userId, settings);
   const { eveningWeather } = await havaMotoruVeAksamKadran(supabase, userId, settings, loc, ist.dateStr);
-  const { garminKey, geminiKey, allowSystemGemini, provider } = resolveGarminCredentials(integration);
+  const { garminKey, aiConfig, provider } = resolveGarminCredentials(integration);
   const garminSync = provider === "garmin" && garminKey
     ? await syncFromGarminForUser(supabase, userId, ist.dateStr, settings, integration)
     : { synced: false, patch: null };
@@ -3679,6 +3692,7 @@ async function runDailyAnalysisForUser(
   const firstName = formatAthleteFirstName(settings?.display_name);
 
   let aiDailyBrief = bio.ai_daily_brief;
+  let aiWarning: string | null = null;
   if (shouldGenerateFullBrief) {
     const [{ data: ctxBios }, { data: ctxActs }] = await Promise.all([
       supabase.from("daily_biometrics").select("*").eq("user_id", userId).order("log_date", { ascending: false }).limit(7),
@@ -3696,9 +3710,21 @@ Uyarılar: ${JSON.stringify(redFlags)}.
 JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "...", "strength_prescription": "...", "evening_walk_plan": "..."}`;
 
     const canDailyAi = hasPlanTier(resolveEffectiveTier(activeSettings, userId), "plus");
-    const aiResult = canDailyAi
-      ? await geminiApiCagir(prompt, 0.25, undefined, geminiKey, allowSystemGemini)
-      : null;
+    let aiResult: any = null;
+    if (canDailyAi) {
+      const aiRes = await callUserAiJson(
+        supabase,
+        userId,
+        { aiConfig, prevAiError: integration?.ai_last_error || null },
+        prompt,
+        { temperature: 0.25, maxOutputTokens: 1100 }
+      );
+      if (aiRes.ok && aiRes.data) {
+        aiResult = { ...aiRes.data, model_used: aiRes.modelUsed };
+      } else if (aiConfig.isPersonal) {
+        aiWarning = aiRes.errorMessage || "Kişisel YZ anahtarınız yanıt vermedi.";
+      }
+    }
     aiDailyBrief = aiResult?.headline
       ? { ...aiResult, source: aiResult.model_used || "models/gemini-3.6-flash" }
       : yerelGunlukYorumOlustur({ ...bio, readiness_score: readiness }, eveningWeather, redFlags, ist, activeSettings);
@@ -3811,6 +3837,7 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
     red_alert_triggered: redAlertTriggered,
     morning_notified: morningNotified,
     ai_daily_brief: aiDailyBrief,
+    ...(aiWarning ? { ai_warning: aiWarning } : {}),
     garmin_sync: {
       synced: garminSync.synced,
       base_url: garminSync.base_url,
@@ -3828,11 +3855,12 @@ async function generateWeeklyStrategyForUser(
   settings: any,
   integration: any,
   ist: IstanbulTime,
-  sendNotification: boolean
+  sendNotification: boolean,
+  isCron = false
 ) {
   const loc = await aktifKonumuBelirle(supabase, userId, settings);
   const { forecast7d } = await havaMotoruVeAksamKadran(supabase, userId, settings, loc, ist.dateStr);
-  const { geminiKey, allowSystemGemini } = resolveGarminCredentials(integration);
+  const { aiConfig } = resolveGarminCredentials(integration);
 
   const cutoff7 = shiftDateStr(ist.dateStr, -6);
   const cutoff14 = shiftDateStr(ist.dateStr, -13);
@@ -3930,7 +3958,19 @@ async function generateWeeklyStrategyForUser(
 7 günlük hava tahmini: ${JSON.stringify(forecast7d)}.
 JSON döndür: {"ai_executive_summary": "...", "weekly_schedule": [{"day":"Pazartesi","focus":"...","plan":"...","intensity":"..."}]}`;
 
-  const aiResp = await geminiApiCagir(prompt, 0.25, undefined, geminiKey, allowSystemGemini);
+  const weeklyAiRes = await callUserAiJson(
+    supabase,
+    userId,
+    { aiConfig, prevAiError: integration?.ai_last_error || null },
+    prompt,
+    { temperature: 0.25, maxOutputTokens: 1100 }
+  );
+  if (aiConfig.isPersonal && !weeklyAiRes.ok) {
+    const errMsg = weeklyAiRes.errorMessage || "Kişisel YZ anahtarınız yanıt vermedi.";
+    if (isCron) throw new Error(errMsg);
+    throw Object.assign(new Error(errMsg), { code: "PERSONAL_AI_ERROR", httpStatus: 502 });
+  }
+  const aiResp = weeklyAiRes.ok ? weeklyAiRes.data : null;
   const weeklySchedule =
     Array.isArray(aiResp?.weekly_schedule) && aiResp.weekly_schedule.length === 7
       ? aiResp.weekly_schedule
@@ -3996,9 +4036,10 @@ async function generateMonthlyCeoReportForUser(
   settings: any,
   integration: any,
   ist: IstanbulTime,
-  sendNotification: boolean
+  sendNotification: boolean,
+  isCron = false
 ) {
-  const { geminiKey, allowSystemGemini } = resolveGarminCredentials(integration);
+  const { aiConfig } = resolveGarminCredentials(integration);
   const cutoff60 = shiftDateStr(ist.dateStr, -59);
   const cutoff30 = shiftDateStr(ist.dateStr, -29);
 
@@ -4139,7 +4180,19 @@ JSON döndür (başka metin ekleme):
   "ceo_actions": ["Önümüzdeki dönem için 1. somut aksiyon", "2. somut aksiyon", "3. somut aksiyon"]
 }`;
 
-  const aiCeo = await geminiApiCagir(prompt, 0.25, undefined, geminiKey, allowSystemGemini);
+  const ceoAiRes = await callUserAiJson(
+    supabase,
+    userId,
+    { aiConfig, prevAiError: integration?.ai_last_error || null },
+    prompt,
+    { temperature: 0.25, maxOutputTokens: 1100 }
+  );
+  if (aiConfig.isPersonal && !ceoAiRes.ok) {
+    const errMsg = ceoAiRes.errorMessage || "Kişisel YZ anahtarınız yanıt vermedi.";
+    if (isCron) throw new Error(errMsg);
+    throw Object.assign(new Error(errMsg), { code: "PERSONAL_AI_ERROR", httpStatus: 502 });
+  }
+  const aiCeo = ceoAiRes.ok && ceoAiRes.data ? { ...ceoAiRes.data, model_used: ceoAiRes.modelUsed } : null;
   const ceoBrief = aiCeo?.verdict_headline
     ? { ...aiCeo, source: aiCeo.model_used || "models/gemini-3.6-flash" }
     : {
@@ -4790,7 +4843,7 @@ Deno.serve(async (req: Request) => {
               if (userProvider === "garmin" && userGarminKey) {
                 await syncFromGarminForUser(supabase, uid, ist.dateStr, s, integ, { onlyActivities: true });
               }
-              await notifyNewWorkoutsForUser(supabase, uid, s, userGeminiKey, userAllowSys);
+              await notifyNewWorkoutsForUser(supabase, uid, s, userGeminiKey, userAllowSys, integ);
               okCount++;
             } else if (action === "garminSyncProbe") {
               // "Değişince senkronla": tek istekle saatin son yükleme zamanını yokla, yalnızca yeni veri varsa tam senkron yap.
@@ -4852,15 +4905,15 @@ Deno.serve(async (req: Request) => {
                 probeStats.skipped_no_change++;
               }
               // Uygulama içi manuel senkronla gelen antrenmanlar da yakalansın diye her yoklamada (yalnızca DB sorgusu)
-              probeStats.workouts_notified += await notifyNewWorkoutsForUser(supabase, uid, s, userGeminiKey, userAllowSys);
+              probeStats.workouts_notified += await notifyNewWorkoutsForUser(supabase, uid, s, userGeminiKey, userAllowSys, integ);
               okCount++;
           } else if (action === "haftalikStratejiBulteni") {
             if (!hasPlanTier(resolveEffectiveTier(s, uid), "pro")) continue;
-            await generateWeeklyStrategyForUser(supabase, uid, s, integ, ist, true);
+            await generateWeeklyStrategyForUser(supabase, uid, s, integ, ist, true, true);
             okCount++;
           } else if (action === "aylikCeoRaporu") {
             if (!hasPlanTier(resolveEffectiveTier(s, uid), "pro")) continue;
-            await generateMonthlyCeoReportForUser(supabase, uid, s, integ, ist, true);
+            await generateMonthlyCeoReportForUser(supabase, uid, s, integ, ist, true, true);
             okCount++;
           }
         } catch (err) {
@@ -4891,7 +4944,7 @@ Deno.serve(async (req: Request) => {
     if (settings?.is_active === false) {
       return reply({ ok: false, error: "Hesabınız yönetici tarafından pasife alınmıştır." }, 403);
     }
-    const { geminiKey, allowSystemGemini } = resolveGarminCredentials(integration);
+    const { geminiKey, allowSystemGemini, aiConfig } = resolveGarminCredentials(integration);
 
     const effectiveTier = resolveEffectiveTier(settings, userId);
 
@@ -4969,9 +5022,15 @@ Deno.serve(async (req: Request) => {
         has_garmin_key: Boolean(integration?.garmin_api_key || (integration?.use_owner_default && Deno.env.get("GARMIN_API_KEY"))),
         has_personal_garmin_key: Boolean(integration?.garmin_api_key),
         garmin_key_hint: maskKeyHint(integration?.garmin_api_key) || (integration?.use_owner_default && Deno.env.get("GARMIN_API_KEY") ? "Sistem Sahibi Kasası Aktif" : null),
-        has_gemini_key: Boolean(integration?.gemini_api_key || (integration?.allow_system_gemini !== false && Deno.env.get("GEMINI_API_KEY"))),
-        has_personal_gemini_key: Boolean(integration?.gemini_api_key),
-        gemini_key_hint: maskKeyHint(integration?.gemini_api_key),
+        has_gemini_key: Boolean(aiConfig.isPersonal || (aiConfig.allowSystemGemini && Deno.env.get("GEMINI_API_KEY"))),
+        has_personal_gemini_key: Boolean(aiConfig.isPersonal && aiConfig.provider === "gemini"),
+        gemini_key_hint: aiConfig.provider === "gemini" ? maskKeyHint(aiConfig.apiKey) : null,
+        ai_provider: aiConfig.provider,
+        ai_model: integration?.ai_model || null,
+        has_personal_ai_key: aiConfig.isPersonal,
+        ai_key_hint: maskKeyHint(aiConfig.apiKey),
+        ai_last_tested_at: integration?.ai_last_tested_at || null,
+        ai_last_error: integration?.ai_last_error || null,
         use_owner_default: Boolean(integration?.use_owner_default),
         connection_status: integration?.connection_status || "NOT_CONFIGURED",
         last_error: integration?.last_error || null,
@@ -5158,6 +5217,9 @@ Deno.serve(async (req: Request) => {
             has_garmin_key: hasPersonalGarmin || hasOwnerKey,
             garmin_key_hint: maskKeyHint(integ?.garmin_api_key) || (hasOwnerKey ? "Sistem Sahibi Kasası" : null),
             has_personal_gemini_key: Boolean(integ?.gemini_api_key),
+            ai_provider: integ?.ai_provider || (integ?.gemini_api_key ? "gemini" : "system"),
+            ai_model: integ?.ai_model || null,
+            has_personal_ai_key: Boolean(integ?.ai_api_key || integ?.gemini_api_key),
             connection_status: integ?.connection_status || "NOT_CONFIGURED",
             last_error: integ?.last_error || null,
             last_tested_at: integ?.last_tested_at || null,
@@ -6116,16 +6178,28 @@ Deno.serve(async (req: Request) => {
 
       const firstName = formatAthleteFirstName(settings?.display_name);
       let note: string | null = null;
-      if (B.length + A.length > 0 && (await checkAiQuota(supabase, userId, "ageYearReport", 3))) {
+      if (B.length + A.length > 0 && (aiConfig.isPersonal || (await checkAiQuota(supabase, userId, "ageYearReport", 3)))) {
         const prompt = `Sen ${firstName ? `${firstName} adlı kullanıcının` : "kullanıcının"} sıcak, samimi ve abartısız Türkçe konuşan sağlık ve performans koçusun. Kullanıcı ${newAge} yaşına girdi. Aşağıda ${prevAge} yaşındaki yılına ait (${periodStart} – ${periodEnd}) gerçek özet verileri var. Veri yalnızca uygulamayı kullandığı günleri kapsar (${stats.data_days} gün).
 Veriler: ${JSON.stringify(stats)}
 Görev: 3-4 cümlelik kişisel bir "yeni yaşın için" notu yaz. Gerçek rakamlardan en fazla 2-3 tanesine değin, gelişen bir şeyi takdir et, yeni yaş için tek bir somut ve uygulanabilir hedef öner. Tıbbi teşhis koyma, burç/astroloji yorumu yapma, emoji kullanma.
 JSON döndür (başka metin ekleme): {"note":"..."}`;
-        const geminiErrors: string[] = [];
-        const ai = await geminiApiCagir(prompt, 0.4, geminiErrors, geminiKey, allowSystemGemini);
-        const txt = String(ai?.note || "").trim();
+        const aiRes = await callUserAiJson(
+          supabase,
+          userId,
+          { aiConfig, prevAiError: integration?.ai_last_error || null },
+          prompt,
+          { temperature: 0.4, maxOutputTokens: 1100 }
+        );
+        if (aiConfig.isPersonal && !aiRes.ok) {
+          return reply({
+            ok: false,
+            code: "PERSONAL_AI_ERROR",
+            error: aiRes.errorMessage || "Kişisel YZ anahtarınız yanıt vermedi.",
+          }, 502);
+        }
+        const txt = String(aiRes.data?.note || "").trim();
         if (txt) note = txt.slice(0, 900);
-        else if (geminiErrors.length) console.warn("ageYearReport gemini fallback:", geminiErrors.join(" | "));
+        else if (!aiRes.ok) console.warn("ageYearReport AI fallback:", aiRes.debug.join(" | "));
       }
       if (!note) {
         const parts: string[] = [];
@@ -6162,7 +6236,7 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
       }
       const question = String(body.question || "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 800);
       if (!question) return reply({ ok: false, error: "Soru boş olamaz." }, 400);
-      if (!(await checkAiQuota(supabase, userId, "askCoach", 30))) {
+      if (!aiConfig.isPersonal && !(await checkAiQuota(supabase, userId, "askCoach", 30))) {
         return reply({ ok: false, error: "Günlük koç sohbeti sınırına (30) ulaşıldı. Yarın tekrar deneyin." }, 429);
       }
 
@@ -6227,8 +6301,22 @@ Sohbet Hafızası: ${JSON.stringify(prevHistory)}
 Soru: "${question}"
 JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlarına dayalı 2-4 cümle sade Türkçe koç yanıtı","action_items":["...","..."],"suggested_rotation":"chest_arms | shoulders_back | core_legs veya null"}`;
 
-      const geminiErrors: string[] = [];
-      const aiAnswer = await geminiApiCagir(prompt, 0.25, geminiErrors, geminiKey, allowSystemGemini);
+      const coachAiRes = await callUserAiJson(
+        supabase,
+        userId,
+        { aiConfig, prevAiError: integration?.ai_last_error || null },
+        prompt,
+        { temperature: 0.25, maxOutputTokens: 1100 }
+      );
+      const aiAnswer = coachAiRes.ok ? coachAiRes.data : null;
+      const ansText = aiAnswer?.answer || aiAnswer?.yanit || aiAnswer?.response;
+      if (aiConfig.isPersonal && (!coachAiRes.ok || !ansText)) {
+        return reply({
+          ok: false,
+          code: "PERSONAL_AI_ERROR",
+          error: coachAiRes.errorMessage || "Kişisel YZ anahtarınız geçerli yanıt döndürmedi.",
+        }, 502);
+      }
       const qLow = question.toLowerCase();
       let fallbackAnswer = `Bugünkü Hazırlık Skorun ${todayBio.readiness_score ?? "--"}/100 (7G Ort. Toparlanma ${avgHrv} puan, Uyku Borcu ${deepContext.sleep_7d_debt_h} sa). Kas toparlanmasına göre sıradaki blok ${deepContext.recommended_rotation.title} (%${deepContext.recommended_rotation.recovery_pct} hazır). `;
       const items: string[] = [];
@@ -6244,17 +6332,17 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       }
 
       const validRot = ["chest_arms", "shoulders_back", "core_legs"].includes(aiAnswer?.suggested_rotation) ? aiAnswer.suggested_rotation : null;
-      const ansText = aiAnswer?.answer || aiAnswer?.yanit || aiAnswer?.response;
-      if (!ansText && geminiErrors.length) {
-        console.warn("askCoach gemini fallback:", geminiErrors.join(" | "));
+      if (!ansText && coachAiRes.debug.length) {
+        console.warn("askCoach AI fallback:", coachAiRes.debug.join(" | "));
       }
       const coachReply = ansText
         ? {
             answer: ansText,
             action_items: Array.isArray(aiAnswer.action_items) ? aiAnswer.action_items : items,
             suggested_rotation: validRot,
-            model_used: aiAnswer.model_used || "models/gemini-3.6-flash",
-            source: aiAnswer.model_used || "models/gemini-3.6-flash",
+            model_used: coachAiRes.modelUsed || "models/gemini-3.6-flash",
+            source: coachAiRes.modelUsed || "models/gemini-3.6-flash",
+            provider_used: coachAiRes.providerUsed,
           }
         : {
             answer: fallbackAnswer,
@@ -6473,22 +6561,36 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       if (!hasPlanTier(effectiveTier, "pro")) {
         return upgradeRequiredResp(reply, "pro", "Haftalık Strateji AI Bülteni");
       }
-      if (!(await checkAiQuota(supabase, userId, "weekly_report", 6))) {
+      if (!aiConfig.isPersonal && !(await checkAiQuota(supabase, userId, "weekly_report", 6))) {
         return reply({ ok: false, error: "Günlük haftalık rapor üretme sınırına (6) ulaşıldı." }, 429);
       }
-      const strategy = await generateWeeklyStrategyForUser(supabase, userId, settings, integration, ist, Boolean(body.notify));
-      return reply({ ok: true, strategy });
+      try {
+        const strategy = await generateWeeklyStrategyForUser(supabase, userId, settings, integration, ist, Boolean(body.notify), false);
+        return reply({ ok: true, strategy });
+      } catch (aiErr: any) {
+        if (aiErr?.code === "PERSONAL_AI_ERROR") {
+          return reply({ ok: false, code: "PERSONAL_AI_ERROR", error: aiErr.message }, aiErr.httpStatus || 502);
+        }
+        throw aiErr;
+      }
     }
 
     if (action === "aylikCeoRaporu") {
       if (!hasPlanTier(effectiveTier, "pro")) {
         return upgradeRequiredResp(reply, "pro", "Aylık CEO AI Raporu");
       }
-      if (!(await checkAiQuota(supabase, userId, "monthly_report", 6))) {
+      if (!aiConfig.isPersonal && !(await checkAiQuota(supabase, userId, "monthly_report", 6))) {
         return reply({ ok: false, error: "Günlük aylık rapor üretme sınırına (6) ulaşıldı." }, 429);
       }
-      const report = await generateMonthlyCeoReportForUser(supabase, userId, settings, integration, ist, body.notify !== false);
-      return reply({ ok: true, report });
+      try {
+        const report = await generateMonthlyCeoReportForUser(supabase, userId, settings, integration, ist, body.notify !== false, false);
+        return reply({ ok: true, report });
+      } catch (aiErr: any) {
+        if (aiErr?.code === "PERSONAL_AI_ERROR") {
+          return reply({ ok: false, code: "PERSONAL_AI_ERROR", error: aiErr.message }, aiErr.httpStatus || 502);
+        }
+        throw aiErr;
+      }
     }
 
     if (action === "activitySplits") {
@@ -6517,7 +6619,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         if (!hasPlanTier(effectiveTier, "pro")) {
           return upgradeRequiredResp(reply, "pro", "Antrenman Sonrası AI Analizi");
         }
-        if (!(await checkAiQuota(supabase, userId, "workout_manual", 15))) {
+        if (!aiConfig.isPersonal && !(await checkAiQuota(supabase, userId, "workout_manual", 15))) {
           return reply({ ok: false, error: "Günlük manuel antrenman analizi sınırına (15) ulaşıldı." }, 429);
         }
       }
@@ -6560,7 +6662,28 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
 
       const athleteCtx = buildAthletePromptContext(settings);
       const canWorkoutAi = hasPlanTier(effectiveTier, "pro");
-      const res = await analyzeAndNotifyWorkout(supabase, userId, targetAct, latestActs, geminiKey, shouldNotify, settings?.display_name, allowSystemGemini, athleteCtx, canWorkoutAi);
+      let res: any;
+      try {
+        res = await analyzeAndNotifyWorkout(
+          supabase,
+          userId,
+          targetAct,
+          latestActs,
+          geminiKey,
+          shouldNotify,
+          settings?.display_name,
+          allowSystemGemini,
+          athleteCtx,
+          canWorkoutAi,
+          integration,
+          action === "sonAntrenmaniManuelAnalizEt"
+        );
+      } catch (aiErr: any) {
+        if (aiErr?.code === "PERSONAL_AI_ERROR") {
+          return reply({ ok: false, code: "PERSONAL_AI_ERROR", error: aiErr.message }, aiErr.httpStatus || 502);
+        }
+        throw aiErr;
+      }
 
       await supabase.from("sync_logs").insert({
         user_id: userId,
@@ -6604,7 +6727,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       if (!ecg) return reply({ ok: false, error: "EKG kaydı bulunamadı." }, 404);
       if (ecg.ai_comment) return reply({ ok: true, comment: ecg.ai_comment, cached: true });
 
-      if (!(await checkAiQuota(supabase, userId, "ecg_comment", 30))) {
+      if (!aiConfig.isPersonal && !(await checkAiQuota(supabase, userId, "ecg_comment", 30))) {
         return reply({ ok: false, error: "Günlük EKG yorum limitine ulaşıldı." }, 429);
       }
 
@@ -6696,11 +6819,23 @@ Kurallar:
 Veri: ${JSON.stringify(ctx)}
 JSON döndür (başka metin ekleme): {"comment":"..."}`;
 
-      const geminiErrors: string[] = [];
-      const ai = await geminiApiCagir(prompt, 0.3, geminiErrors, geminiKey, allowSystemGemini);
-      let comment = typeof ai?.comment === "string" ? ai.comment.trim() : "";
-      if (!comment) {
-        if (geminiErrors.length) console.warn("ecgComment gemini:", geminiErrors.join(" | "));
+      const ecgAiRes = await callUserAiJson(
+        supabase,
+        userId,
+        { aiConfig, prevAiError: integration?.ai_last_error || null },
+        prompt,
+        { temperature: 0.3, maxOutputTokens: 800 }
+      );
+      let comment = typeof ecgAiRes.data?.comment === "string" ? ecgAiRes.data.comment.trim() : "";
+      if (!ecgAiRes.ok || !comment) {
+        if (ecgAiRes.debug.length) console.warn("ecgComment AI:", ecgAiRes.debug.join(" | "));
+        if (aiConfig.isPersonal || ecgAiRes.errorCode === "SYSTEM_AI_DISABLED") {
+          return reply({
+            ok: false,
+            ...(aiConfig.isPersonal ? { code: "PERSONAL_AI_ERROR" } : { code: ecgAiRes.errorCode }),
+            error: ecgAiRes.errorMessage || "YZ yorumu şu an üretilemedi.",
+          }, aiConfig.isPersonal ? 502 : 400);
+        }
         return reply({ ok: false, error: "YZ yorumu şu an üretilemedi. Biraz sonra tekrar dene." }, 502);
       }
       comment = comment.replace(/\s+/g, " ").slice(0, 600);
@@ -6727,19 +6862,19 @@ JSON döndür (başka metin ekleme): {"comment":"..."}`;
       if (!b64 || b64.length > 11_500_000 || !["image/png", "image/jpeg", "image/webp"].includes(mime)) {
         return reply({ ok: false, error: "Geçerli bir ekran görüntüsü yükleyin (PNG/JPG, en fazla 8 MB)." }, 400);
       }
-      const activeKey = geminiKey || (allowSystemGemini ? Deno.env.get("GEMINI_API_KEY") : null);
-      if (!activeKey) return reply({ ok: false, error: "Gemini AI anahtarı yapılandırılmamış." }, 400);
       // v80 — Uzun listeler istemcide parçalara bölünür (part_index / part_total). Günlük kota yükleme başına (ilk parça)
       // düşer; parçalar için ayrıca geniş bir üst sınır vardır.
       const partTotal = Math.min(20, Math.max(1, Math.round(Number(body.part_total) || 1)));
       const partIndex = Math.min(partTotal - 1, Math.max(0, Math.round(Number(body.part_index) || 0)));
       const appHintRaw = String(body.app_hint || "").toLowerCase();
       const appHint = appHintRaw === "samsung" || appHintRaw === "omron" ? appHintRaw : "";
-      if (partIndex === 0 && !(await checkAiQuota(supabase, userId, "parse_bp_screenshot", 20))) {
-        return reply({ ok: false, error: "Günlük tansiyon görüntü okuma limitine ulaşıldı." }, 429);
-      }
-      if (!(await checkAiQuota(supabase, userId, "parse_bp_screenshot_part", 200))) {
-        return reply({ ok: false, error: "Günlük tansiyon görüntü okuma limitine ulaşıldı." }, 429);
+      if (!aiConfig.isPersonal) {
+        if (partIndex === 0 && !(await checkAiQuota(supabase, userId, "parse_bp_screenshot", 20))) {
+          return reply({ ok: false, error: "Günlük tansiyon görüntü okuma limitine ulaşıldı." }, 429);
+        }
+        if (!(await checkAiQuota(supabase, userId, "parse_bp_screenshot_part", 200))) {
+          return reply({ ok: false, error: "Günlük tansiyon görüntü okuma limitine ulaşıldı." }, 429);
+        }
       }
 
       const nowIst = new Date(Date.now() + 3 * 3600 * 1000);
@@ -6757,59 +6892,33 @@ Okuyamadığın satırı atla, değer uydurma. Her ölçümü yalnızca bir kez 
 Ayrıca ekranın hangi uygulamaya ait olduğunu belirt: "app": "samsung" (Samsung Health Monitor / Samsung Health — Galaxy Watch ölçümleri), "omron" (OMRON connect) veya "other".
 Yalnızca JSON döndür: {"app":"samsung","readings":[{"date":"2026-12-09","time":"11:45","systolic":122,"diastolic":82,"pulse_bpm":77}]}`;
 
-      const bpModels = ["models/gemini-3.6-flash", "models/gemini-3.5-flash-lite", "models/gemini-3.8-flash"];
-      let bpParsed: any = null;
-      let bpErrMsg = "";
-      // v79 — 546 düzeltmesi: düşünme kapalı (yoksa düşünme jetonları çıktı sınırını yiyip boş yanıt → sıradaki model →
-      // işçi süre/kaynak sınırı), uzun listeler için geniş çıktı sınırı ve toplam 55 sn süre bütçesi.
-      const bpDeadline = Date.now() + 50_000;
-      for (const mName of bpModels) {
-        const left = bpDeadline - Date.now();
-        const tStart = Date.now();
-        if (left < 6000) {
-          bpErrMsg = bpErrMsg || "zaman aşımı";
-          break;
+      const bpAiRes = await callUserAiJson(
+        supabase,
+        userId,
+        { aiConfig, prevAiError: integration?.ai_last_error || null },
+        bpPrompt,
+        {
+          files: [{ mimeType: mime, dataBase64: b64 }],
+          temperature: 0.1,
+          maxOutputTokens: 3000,
+          timeoutMs: 24000,
+          totalDeadlineMs: 50000,
         }
-        try {
-          const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/${mName}:generateContent`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "x-goog-api-key": activeKey },
-            signal: AbortSignal.timeout(Math.min(24000, left)),
-            body: JSON.stringify({
-              contents: [{ role: "user", parts: [{ text: bpPrompt }, { inline_data: { mime_type: mime, data: b64 } }] }],
-              generationConfig: {
-                temperature: 0.1,
-                maxOutputTokens: 3000,
-                responseMimeType: "application/json",
-                thinkingConfig: { thinkingBudget: 0 },
-              },
-            }),
-          });
-          if (!gRes.ok) {
-            bpErrMsg = `HTTP ${gRes.status}`;
-            console.log(`parseBpScreenshot ${mName} HTTP ${gRes.status} ${Date.now() - tStart}ms part ${partIndex + 1}/${partTotal}`);
-            continue;
-          }
-          const gJson = await gRes.json();
-          console.log(
-            `parseBpScreenshot ${mName} ok ${Date.now() - tStart}ms part ${partIndex + 1}/${partTotal} finish=${gJson?.candidates?.[0]?.finishReason || "?"}`
-          );
-          const txt = String(gJson?.candidates?.[0]?.content?.parts?.[0]?.text || "")
-            .replace(/^```json\s*/i, "")
-            .replace(/```$/i, "")
-            .trim();
-          if (txt) {
-            bpParsed = JSON.parse(txt);
-            break;
-          }
-        } catch (e: any) {
-          bpErrMsg = /timed out|abort/i.test(String(e?.message || e)) ? "zaman aşımı" : String(e?.message || e);
-          console.log(`parseBpScreenshot ${mName} fail ${Date.now() - tStart}ms part ${partIndex + 1}/${partTotal}: ${bpErrMsg}`);
+      );
+      if (!bpAiRes.ok) {
+        if (bpAiRes.isPersonalKey || bpAiRes.errorCode === "SYSTEM_AI_DISABLED" || bpAiRes.errorCode === "NO_API_KEY") {
+          return reply({
+            ok: false,
+            ...(bpAiRes.isPersonalKey ? { code: "PERSONAL_AI_ERROR" } : { code: bpAiRes.errorCode }),
+            error: bpAiRes.errorMessage || "Ekran görüntüsü okunamadı.",
+          }, bpAiRes.isPersonalKey ? 502 : bpAiRes.errorCode === "NO_API_KEY" ? 400 : 400);
         }
+        return reply({ ok: false, error: `Ekran görüntüsü okunamadı (${bpAiRes.errorMessage || "yanıt boş"}).` }, 502);
       }
+      const bpParsed: any = bpAiRes.data;
       const rawList = Array.isArray(bpParsed?.readings) ? bpParsed.readings : Array.isArray(bpParsed) ? bpParsed : null;
       if (!rawList) {
-        return reply({ ok: false, error: `Ekran görüntüsü okunamadı (${bpErrMsg || "yanıt boş"}).` }, 502);
+        return reply({ ok: false, error: "Ekran görüntüsü okunamadı (yanıt boş)." }, 502);
       }
 
       // v182 — Ekranın uygulaması ölçüm cihazı rozetine dönüşür (Samsung Health Monitor = Galaxy Watch, OMRON = kol aleti).
@@ -6912,11 +7021,6 @@ Yalnızca JSON döndür: {"app":"samsung","readings":[{"date":"2026-12-09","time
         return reply({ ok: false, error: "Geçerli bir EKG PDF veya görsel dosyası yükleyin (en fazla 8 MB)." }, 400);
       }
 
-      const activeKey = geminiKey || (allowSystemGemini ? Deno.env.get("GEMINI_API_KEY") : null);
-      if (!activeKey) {
-        return reply({ ok: false, error: "EKG analizi için Gemini AI anahtarı yapılandırılmamış." }, 400);
-      }
-
       // v172 — Aynı dosya ikinci kez yüklenirse Gemini çağrılmadan mevcut kayıt döner (kota harcanmaz).
       const fileSha = Array.from(
         new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(b64)))
@@ -6961,9 +7065,11 @@ Yalnızca JSON döndür: {"app":"samsung","readings":[{"date":"2026-12-09","time
         return reply({ ok: true, duplicate: true, parsed: withFile, record: withFile });
       }
 
-      const quotaOk = await checkAiQuota(supabase, userId, "parse_ecg_document", 20);
-      if (!quotaOk) {
-        return reply({ ok: false, error: "Günlük EKG AI okuma limitine ulaştınız. Manuel kayıt ekleyebilirsiniz." }, 429);
+      if (!aiConfig.isPersonal) {
+        const quotaOk = await checkAiQuota(supabase, userId, "parse_ecg_document", 20);
+        if (!quotaOk) {
+          return reply({ ok: false, error: "Günlük EKG AI okuma limitine ulaştınız. Manuel kayıt ekleyebilirsiniz." }, 429);
+        }
       }
 
       const ecgPrompt = `Sen Samsung Health Monitor, Apple Watch veya klinik 1-kanallı EKG PDF/ekran görüntüsünden yapılandırılmış veri çıkaran bir ayrıştırıcısın.
@@ -6981,57 +7087,38 @@ Belgeden yalnızca gerçekten yazan şu alanları çıkar:
 
 Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi döndür.`;
 
-      // v177 — Model başına 30 sn sınır (önceki sürümde sınırsızdı, istemci "Failed to fetch" alıyordu);
-      // PDF'te 400 veren flash-lite çıkarıldı, 503 yoğunlukta sıradaki modele geçilir.
-      const models = ["models/gemini-3.6-flash", "models/gemini-3.8-flash", "models/gemini-3.5-flash"];
-      let parsedRaw: any = null;
-      let lastModelErr = "";
-      for (const mName of models) {
-        try {
-          const gRes = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/${mName}:generateContent`,
+      const ecgDocAiRes = await callUserAiJson(
+        supabase,
+        userId,
+        { aiConfig, prevAiError: integration?.ai_last_error || null },
+        ecgPrompt,
+        {
+          files: [
             {
-              method: "POST",
-              headers: { "Content-Type": "application/json", "x-goog-api-key": activeKey },
-              signal: AbortSignal.timeout(30000),
-              body: JSON.stringify({
-                contents: [
-                  {
-                    role: "user",
-                    parts: [
-                      { text: ecgPrompt },
-                      { inline_data: { mime_type: normMime, data: b64 } },
-                    ],
-                  },
-                ],
-                generationConfig: {
-                  temperature: 0.1,
-                  maxOutputTokens: 800,
-                  responseMimeType: "application/json",
-                  thinkingConfig: { thinkingBudget: 0 },
-                },
-              }),
-            }
-          );
-          if (!gRes.ok) {
-            lastModelErr = `HTTP ${gRes.status}`;
-            continue;
-          }
-          const gJson = await gRes.json();
-          const txt = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-          const cleaned = txt.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-          if (cleaned) {
-            parsedRaw = JSON.parse(cleaned);
-            break;
-          }
-        } catch (e: any) {
-          lastModelErr = String(e?.message || e);
+              mimeType: normMime,
+              dataBase64: b64,
+              filename: normMime === "application/pdf" ? "ecg.pdf" : "ecg.jpg",
+            },
+          ],
+          temperature: 0.1,
+          maxOutputTokens: 800,
+          timeoutMs: 30000,
+          totalDeadlineMs: 50000,
+          preferPdfModels: true,
         }
-      }
+      );
 
-      if (!parsedRaw || typeof parsedRaw !== "object") {
-        return reply({ ok: false, error: `EKG belgesi okunamadı (${lastModelErr || "yanıt boş"}).` }, 502);
+      if (!ecgDocAiRes.ok || !ecgDocAiRes.data || typeof ecgDocAiRes.data !== "object") {
+        if (ecgDocAiRes.isPersonalKey || ecgDocAiRes.errorCode === "SYSTEM_AI_DISABLED" || ecgDocAiRes.errorCode === "NO_API_KEY") {
+          return reply({
+            ok: false,
+            ...(ecgDocAiRes.isPersonalKey ? { code: "PERSONAL_AI_ERROR" } : { code: ecgDocAiRes.errorCode }),
+            error: ecgDocAiRes.errorMessage || "EKG belgesi okunamadı.",
+          }, ecgDocAiRes.isPersonalKey ? 502 : 400);
+        }
+        return reply({ ok: false, error: `EKG belgesi okunamadı (${ecgDocAiRes.errorMessage || "yanıt boş"}).` }, 502);
       }
+      const parsedRaw: any = ecgDocAiRes.data;
 
       const validCls = new Set(["sinus_rhythm", "afib", "high_hr", "low_hr", "inconclusive", "poor_recording"]);
       const rawCls = String(parsedRaw.classification || "inconclusive").toLowerCase().trim();
@@ -7138,14 +7225,161 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
       return reply({ ok: true, parsed, record: savedRecord });
     }
 
-    if (action === "saveGeminiKey") {
-      const newGeminiKey = body.gemini_api_key != null ? String(body.gemini_api_key).trim() : "";
-      await saveUserIntegrationKeys(supabase, userId, {
-        geminiKey: newGeminiKey.length > 0 ? newGeminiKey : null,
-        updateGemini: true,
+    if (action === "testAiConfig") {
+      if (!(await checkAiQuota(supabase, userId, "test_ai_config", 30))) {
+        return reply({ ok: false, error: "Çok fazla bağlantı testi yapıldı. Lütfen biraz bekleyin." }, 429);
+      }
+      const reqProvider = normalizeAiProvider(body.ai_provider);
+      if (reqProvider === "system") {
+        return reply({ ok: false, error: "Test etmek için Gemini, OpenAI veya Anthropic seçin." }, 400);
+      }
+      let cleanModel: string | null = null;
+      try {
+        cleanModel = validateAiModelId(body.ai_model);
+      } catch (mErr: any) {
+        return reply({ ok: false, error: mErr.message }, 400);
+      }
+      const rawKey = typeof body.ai_api_key === "string" ? body.ai_api_key.trim() : "";
+      const effectiveKey = rawKey || (aiConfig.provider === reqProvider ? aiConfig.apiKey : null);
+      if (!effectiveKey || effectiveKey.length < 10 || effectiveKey.length > 300) {
+        return reply({ ok: false, error: "Lütfen geçerli bir YZ API anahtarı girin." }, 400);
+      }
+      const testRes = await testAiProviderConnection({
+        provider: reqProvider,
+        apiKey: effectiveKey,
+        model: cleanModel,
+        allowSystemGemini: aiConfig.allowSystemGemini,
+        isPersonal: true,
       });
+      if (!testRes.ok) {
+        return reply({
+          ok: false,
+          provider: reqProvider,
+          model_used: testRes.modelUsed,
+          latency_ms: testRes.latencyMs,
+          code: testRes.errorCode || "PROVIDER_ERROR",
+          error: testRes.errorMessage || "Bağlantı testi başarısız oldu.",
+        }, 400);
+      }
       return reply({
         ok: true,
+        provider: reqProvider,
+        model_used: testRes.modelUsed || cleanModel,
+        latency_ms: testRes.latencyMs,
+      });
+    }
+
+    if (action === "saveAiConfig") {
+      const rawProv = String(body.ai_provider || "system").trim().toLowerCase();
+      if (!["system", "gemini", "openai", "anthropic"].includes(rawProv)) {
+        return reply({ ok: false, error: "Geçersiz yapay zeka sağlayıcısı." }, 400);
+      }
+      const reqProvider = rawProv as AiProvider;
+
+      if (reqProvider === "system") {
+        const { error: cfgErr } = await supabase.rpc("set_user_ai_config", {
+          p_user_id: userId,
+          p_ai_provider: "system",
+          p_ai_api_key: null,
+          p_update_key: true,
+          p_ai_model: null,
+          p_last_tested_at: null,
+          p_last_error: null,
+        });
+        if (cfgErr) {
+          console.error("saveAiConfig system err:", cfgErr);
+          return reply({ ok: false, error: "YZ ayarları kaydedilemedi." }, 500);
+        }
+        return reply({
+          ok: true,
+          ai_provider: "system",
+          ai_model: null,
+          has_personal_ai_key: false,
+          ai_key_hint: null,
+          has_personal_gemini_key: false,
+          gemini_key_hint: null,
+        });
+      }
+
+      let cleanModel: string | null = null;
+      try {
+        cleanModel = validateAiModelId(body.ai_model);
+      } catch (mErr: any) {
+        return reply({ ok: false, error: mErr.message }, 400);
+      }
+      const rawKey = typeof body.ai_api_key === "string" ? body.ai_api_key.trim() : "";
+      const updateKey = rawKey.length > 0;
+      const effectiveKey = updateKey ? rawKey : (aiConfig.provider === reqProvider ? aiConfig.apiKey : null);
+      if (!effectiveKey || effectiveKey.length < 10 || effectiveKey.length > 300) {
+        return reply({ ok: false, error: "Lütfen geçerli bir YZ API anahtarı girin." }, 400);
+      }
+
+      let testRes: Awaited<ReturnType<typeof testAiProviderConnection>> | null = null;
+      if (body.test_first !== false) {
+        testRes = await testAiProviderConnection({
+          provider: reqProvider,
+          apiKey: effectiveKey,
+          model: cleanModel,
+          allowSystemGemini: aiConfig.allowSystemGemini,
+          isPersonal: true,
+        });
+        if (!testRes.ok) {
+          return reply({
+            ok: false,
+            code: testRes.errorCode || "PROVIDER_ERROR",
+            error: testRes.errorMessage || "API anahtarı doğrulanamadı.",
+            latency_ms: testRes.latencyMs,
+          }, 400);
+        }
+      }
+
+      const nowIso = new Date().toISOString();
+      const { error: saveErr } = await supabase.rpc("set_user_ai_config", {
+        p_user_id: userId,
+        p_ai_provider: reqProvider,
+        p_ai_api_key: updateKey ? rawKey : null,
+        p_update_key: updateKey,
+        p_ai_model: cleanModel,
+        p_last_tested_at: testRes?.ok ? nowIso : null,
+        p_last_error: null,
+      });
+      if (saveErr) {
+        console.error("saveAiConfig err:", saveErr);
+        return reply({ ok: false, error: "YZ ayarları kaydedilemedi." }, 500);
+      }
+      return reply({
+        ok: true,
+        ai_provider: reqProvider,
+        ai_model: cleanModel,
+        model_used: testRes?.modelUsed || cleanModel,
+        latency_ms: testRes?.latencyMs ?? null,
+        has_personal_ai_key: true,
+        ai_key_hint: maskKeyHint(effectiveKey),
+        has_personal_gemini_key: reqProvider === "gemini",
+        gemini_key_hint: reqProvider === "gemini" ? maskKeyHint(effectiveKey) : null,
+      });
+    }
+
+    if (action === "saveGeminiKey") {
+      const newGeminiKey = body.gemini_api_key != null ? String(body.gemini_api_key).trim() : "";
+      const nextProv: AiProvider = newGeminiKey.length > 0 ? "gemini" : "system";
+      const { error: gErr } = await supabase.rpc("set_user_ai_config", {
+        p_user_id: userId,
+        p_ai_provider: nextProv,
+        p_ai_api_key: newGeminiKey.length > 0 ? newGeminiKey : null,
+        p_update_key: true,
+        p_ai_model: null,
+        p_last_tested_at: null,
+        p_last_error: null,
+      });
+      if (gErr) {
+        console.error("saveGeminiKey err:", gErr);
+        return reply({ ok: false, error: "Gemini anahtarı kaydedilemedi." }, 500);
+      }
+      return reply({
+        ok: true,
+        ai_provider: nextProv,
+        has_personal_ai_key: newGeminiKey.length > 0,
         has_personal_gemini_key: newGeminiKey.length > 0,
         gemini_key_hint: maskKeyHint(newGeminiKey || null),
       });

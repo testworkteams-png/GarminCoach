@@ -1,5 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "@supabase/supabase-js";
+import {
+  callAiJson,
+  recordPersonalAiStatus,
+  resolveUserAiConfig,
+  type UserAiConfig,
+} from "../_shared/ai-client.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://vitalarc.alidincerozdemir.com",
@@ -49,12 +55,6 @@ Yalnızca şu JSON şemasına birebir uyan geçerli JSON nesnesi döndür:
   "bmr_kcal": integer | null,
   "protein_pct": number | null
 }`;
-
-const CANDIDATE_MODELS = [
-  "models/gemini-3.6-flash",
-  "models/gemini-3.5-flash-lite",
-  "models/gemini-3.8-flash",
-];
 
 const BODY_ANALYSIS_PROMPT = `Sen kanıta dayalı spor fizyolojisi ve vücut kompozisyonu koçusun. Kullanıcının boy, kilo ve akıllı tartı (Honor Scale 2) verilerini analiz et.
 Kurallar:
@@ -167,15 +167,16 @@ function sanitizeParsedMetrics(raw: any) {
   };
 }
 
-async function resolveGeminiApiKey(supabase: any, userId: string): Promise<string | null> {
+async function resolveScaleAiConfig(
+  supabase: any,
+  userId: string
+): Promise<{ aiConfig: UserAiConfig; prevAiError: string | null }> {
   const { data } = await supabase.rpc("get_user_integration_secrets", { p_user_id: userId });
   const userInt = Array.isArray(data) ? data[0] : data;
-
-  return (
-    (userInt?.gemini_api_key && String(userInt.gemini_api_key).trim()) ||
-    Deno.env.get("GEMINI_API_KEY") ||
-    null
-  );
+  return {
+    aiConfig: resolveUserAiConfig(userInt),
+    prevAiError: userInt?.ai_last_error || null,
+  };
 }
 
 async function consumeScaleQuota(supabase: any, userId: string, action: string, limit: number): Promise<boolean> {
@@ -212,73 +213,6 @@ function verifyBase64ImageMagic(b64: string, mime: string): boolean {
   } catch (_) {
     return false;
   }
-}
-
-async function callGeminiJson(apiKey: string, parts: unknown[], temperature = 0.1, timeoutMs = 28000, maxOutputTokens = 900) {
-  const debugErrors: string[] = [];
-  const deadline = Date.now() + 45000;
-  for (const modelName of CANDIDATE_MODELS) {
-    const remaining = deadline - Date.now();
-    if (remaining < 2500) break;
-    const reqTimeout = Math.min(timeoutMs, remaining);
-    try {
-      const generationConfig: Record<string, unknown> = {
-        temperature,
-        maxOutputTokens,
-        responseMimeType: "application/json",
-      };
-      if (modelName.includes("gemini-3") || modelName.includes("gemini-2.5")) {
-        generationConfig.thinkingConfig = { thinkingBudget: 0 };
-      }
-      const gemRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": apiKey,
-          },
-          signal: AbortSignal.timeout(reqTimeout),
-          body: JSON.stringify({
-            contents: [{ parts }],
-            generationConfig,
-          }),
-        }
-      );
-
-      if (!gemRes.ok) {
-        const errText = (await gemRes.text()).slice(0, 120);
-        debugErrors.push(`${modelName}:HTTP_${gemRes.status}:${errText}`);
-        continue;
-      }
-
-      const gemJson = await gemRes.json();
-      const respParts: any[] = (gemJson?.candidates?.[0]?.content?.parts || []).filter((p: any) => !p?.thought);
-      const texts = respParts.map((p: any) => String(p?.text || "")).filter(Boolean);
-      const rawText = (texts.find((t: string) => t.trim().startsWith("{")) || texts[texts.length - 1] || "").trim();
-      if (!rawText) {
-        debugErrors.push(`${modelName}:EMPTY`);
-        continue;
-      }
-
-      const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
-      let parsed: any = null;
-      try {
-        parsed = JSON.parse(cleaned);
-      } catch (_) {
-        const m = cleaned.match(/\{[\s\S]*\}/);
-        if (m) parsed = JSON.parse(m[0]);
-      }
-      if (Array.isArray(parsed)) parsed = parsed[0];
-      if (parsed && typeof parsed === "object") {
-        return { ok: true as const, parsed, modelName, debugErrors };
-      }
-      debugErrors.push(`${modelName}:BAD_JSON`);
-    } catch (e) {
-      debugErrors.push(`${modelName}:ERR:${String(e).slice(0, 80)}`);
-    }
-  }
-  return { ok: false as const, parsed: null, modelName: null, debugErrors };
 }
 
 function fmtNumTr(val: number | null, dec = 1): string {
@@ -463,28 +397,41 @@ async function handleAnalyzeBodyComposition(supabase: any, authUser: any, body: 
     }, 200, req);
   }
 
-  const quotaAllowed = await consumeScaleQuota(supabase, authUser.id, "scale_analyze", 10);
-  if (!quotaAllowed) {
-    return jsonResp({ ok: false, error: "Günlük vücut analizi AI sınırına (10) ulaşıldı." }, 429, req);
+  const { aiConfig, prevAiError } = await resolveScaleAiConfig(supabase, authUser.id);
+  if (!aiConfig.isPersonal) {
+    const quotaAllowed = await consumeScaleQuota(supabase, authUser.id, "scale_analyze", 10);
+    if (!quotaAllowed) {
+      return jsonResp({ ok: false, error: "Günlük vücut analizi AI sınırına (10) ulaşıldı." }, 429, req);
+    }
   }
 
-  const apiKey = await resolveGeminiApiKey(supabase, authUser.id);
-  const gem = apiKey
-    ? await callGeminiJson(
-        apiKey,
-        [{ text: `${BODY_ANALYSIS_PROMPT}\n\nVERİ:\n${JSON.stringify(context)}` }],
-        0.35,
-        18000,
-        900
-      )
-    : { ok: false as const, parsed: null, modelName: null, debugErrors: ["NO_GEMINI_KEY"] };
+  const aiRes = await callAiJson(aiConfig, {
+    prompt: `${BODY_ANALYSIS_PROMPT}\n\nVERİ:\n${JSON.stringify(context)}`,
+    temperature: 0.35,
+    maxOutputTokens: 900,
+    timeoutMs: 18000,
+    totalDeadlineMs: 35000,
+  });
+  await recordPersonalAiStatus(supabase, authUser.id, prevAiError, aiRes);
 
-  if (!gem.ok) {
-    console.warn("analyzeBodyComposition Gemini fallback:", gem.debugErrors);
+  if (!aiRes.ok && aiConfig.isPersonal) {
+    return jsonResp(
+      {
+        ok: false,
+        code: "PERSONAL_AI_ERROR",
+        error: aiRes.errorMessage || "Kişisel YZ anahtarınız yanıt vermedi.",
+      },
+      502,
+      req
+    );
+  }
+
+  if (!aiRes.ok) {
+    console.warn("analyzeBodyComposition AI fallback:", aiRes.debug);
   }
 
   const fallback = buildSmartBodyAnalysis(context);
-  const p = gem.ok && gem.parsed ? gem.parsed : null;
+  const p = aiRes.ok && aiRes.data ? aiRes.data : null;
   const title = String(p?.title || fallback.title).trim().slice(0, 120) || fallback.title;
   const summary = String(p?.summary || fallback.summary).trim().slice(0, 700) || fallback.summary;
   const parsedHighlights = Array.isArray(p?.highlights)
@@ -562,7 +509,7 @@ async function handleAnalyzeBodyComposition(supabase: any, authUser: any, body: 
       weight_kg: latest.weight_kg,
       bmi: latest.bmi,
     },
-    model_used: gem.modelName || "smart-physiology-fallback",
+    model_used: aiRes.modelUsed || "smart-physiology-fallback",
   }, 200, req);
 }
 
@@ -652,29 +599,43 @@ Deno.serve(async (req: Request) => {
       return jsonResp({ ok: false, error: "Görsel içeriği belirtilen dosya türüyle uyuşmuyor." }, 400, req);
     }
 
-    const parseQuotaAllowed = await consumeScaleQuota(supabase, authUser.id, "scale_parse", 20);
-    if (!parseQuotaAllowed) {
-      return jsonResp({ ok: false, error: "Günlük tartı görseli okuma sınırına (20) ulaşıldı." }, 429, req);
+    const { aiConfig, prevAiError } = await resolveScaleAiConfig(supabase, authUser.id);
+    if (!aiConfig.isPersonal) {
+      const parseQuotaAllowed = await consumeScaleQuota(supabase, authUser.id, "scale_parse", 20);
+      if (!parseQuotaAllowed) {
+        return jsonResp({ ok: false, error: "Günlük tartı görseli okuma sınırına (20) ulaşıldı." }, 429, req);
+      }
     }
 
-    const apiKey = await resolveGeminiApiKey(supabase, authUser.id);
-    if (!apiKey) {
-      return jsonResp({ ok: false, error: "GEMINI_API_KEY tanımlı değil." }, 500, req);
-    }
-
-    const gem = await callGeminiJson(
-      apiKey,
-      [{ text: EXTRACTION_PROMPT }, { inline_data: { mime_type: mimeType, data: base64Data } }],
-      0.1
-    );
+    const aiRes = await callAiJson(aiConfig, {
+      prompt: EXTRACTION_PROMPT,
+      files: [{ mimeType, dataBase64: base64Data }],
+      temperature: 0.1,
+      maxOutputTokens: 900,
+      timeoutMs: 28000,
+      totalDeadlineMs: 45000,
+    });
     base64Data = "";
+    await recordPersonalAiStatus(supabase, authUser.id, prevAiError, aiRes);
 
-    if (gem.ok && gem.parsed) {
-      const metrics = sanitizeParsedMetrics(gem.parsed);
-      return jsonResp({ ok: true, data: metrics, model_used: gem.modelName }, 200, req);
+    if (aiRes.ok && aiRes.data) {
+      const metrics = sanitizeParsedMetrics(aiRes.data);
+      return jsonResp({ ok: true, data: metrics, model_used: aiRes.modelUsed }, 200, req);
     }
 
-    console.warn("parseScaleScreenshot failed:", gem.debugErrors);
+    if (aiRes.isPersonalKey || aiRes.errorCode === "SYSTEM_AI_DISABLED" || aiRes.errorCode === "NO_API_KEY") {
+      return jsonResp(
+        {
+          ok: false,
+          code: aiRes.isPersonalKey ? "PERSONAL_AI_ERROR" : aiRes.errorCode,
+          error: aiRes.errorMessage || "Tartı görüntüsü okunamadı.",
+        },
+        aiRes.isPersonalKey ? 502 : aiRes.errorCode === "NO_API_KEY" ? 500 : 400,
+        req
+      );
+    }
+
+    console.warn("parseScaleScreenshot failed:", aiRes.debug);
     return jsonResp(
       {
         ok: false,

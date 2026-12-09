@@ -1,5 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "@supabase/supabase-js";
+import {
+  callAiJson,
+  recordPersonalAiStatus,
+  resolveUserAiConfig,
+  type UserAiConfig,
+} from "../_shared/ai-client.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://vitalarc.alidincerozdemir.com",
@@ -35,21 +41,6 @@ Ayrıca:
 - lab_name: Laboratuvar/kurum adı, yoksa null
 Asla uydurma veya tahmin etme; okunamayanı atla. Yalnızca şu şemaya uyan geçerli JSON döndür:
 {"report_date": string|null, "lab_name": string|null, "results": [{"name": string, "raw_name": string|null, "value": number, "unit": string|null, "ref_low": number|null, "ref_high": number|null}]}`;
-
-const MODELS = [
-  "models/gemini-3.6-flash",
-  "models/gemini-3.5-flash-lite",
-  "models/gemini-3.8-flash",
-];
-
-function buildGenConfig(modelName: string, temperature: number, maxOutputTokens: number) {
-  return {
-    temperature,
-    maxOutputTokens,
-    responseMimeType: "application/json",
-    ...((modelName.includes("gemini-3") || modelName.includes("gemini-2.5")) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
-  };
-}
 
 const OWNER_UUID = "c4953941-0b4f-42b1-b18c-a3c8693aa32f";
 
@@ -329,10 +320,16 @@ function sanitize(raw: any) {
   };
 }
 
-async function resolveLabGeminiKey(supabase: any, userId: string): Promise<string | null> {
+async function resolveLabAiConfig(
+  supabase: any,
+  userId: string
+): Promise<{ aiConfig: UserAiConfig; prevAiError: string | null }> {
   const { data } = await supabase.rpc("get_user_integration_secrets", { p_user_id: userId });
   const userInt = Array.isArray(data) ? data[0] : data;
-  return (userInt?.gemini_api_key && String(userInt.gemini_api_key).trim()) || Deno.env.get("GEMINI_API_KEY") || null;
+  return {
+    aiConfig: resolveUserAiConfig(userInt),
+    prevAiError: userInt?.ai_last_error || null,
+  };
 }
 
 async function consumeLabQuota(supabase: any, userId: string, action: string, limit: number): Promise<boolean> {
@@ -447,15 +444,13 @@ async function handleAnalyzeSummary(supabase: any, authUser: any, body: any, req
     }
   }
 
-  if (force) {
+  const { aiConfig, prevAiError } = await resolveLabAiConfig(supabase, authUser.id);
+  if (force && !aiConfig.isPersonal) {
     const sumQuota = await consumeLabQuota(supabase, authUser.id, "lab_summary_force", 10);
     if (!sumQuota) {
       return jsonResp({ ok: false, error: "Günlük tahlil özeti yenileme sınırına (10) ulaşıldı." }, 429, req);
     }
   }
-
-  const apiKey = await resolveLabGeminiKey(supabase, authUser.id);
-  if (!apiKey) return jsonResp({ ok: false, error: "GEMINI_API_KEY tanımlı değil." }, 500, req);
 
   const byReport = new Map<string, any[]>();
   for (const r of results) {
@@ -531,62 +526,46 @@ Görev: Kullanıcının tüm tahlil geçmişini ve takviyelerini birlikte değer
 Yalnızca şu JSON şemasını döndür: {"summary": "3-4 cümlelik akıcı Türkçe yorum"}`;
   }
 
-  const summaryDeadline = Date.now() + 50000;
-  for (const modelName of MODELS) {
-    const remaining = summaryDeadline - Date.now();
-    if (remaining < 3000) break;
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`,
+  const aiRes = await callAiJson(aiConfig, {
+    prompt: focusPrompt,
+    temperature: 0.3,
+    maxOutputTokens: 900,
+    timeoutMs: 35000,
+    totalDeadlineMs: 50000,
+  });
+  await recordPersonalAiStatus(supabase, authUser.id, prevAiError, aiRes);
+
+  if (!aiRes.ok) {
+    if (aiRes.isPersonalKey || aiRes.errorCode === "SYSTEM_AI_DISABLED" || aiRes.errorCode === "NO_API_KEY") {
+      return jsonResp(
         {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": apiKey,
-          },
-          signal: AbortSignal.timeout(Math.min(35000, remaining)),
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: focusPrompt }] }],
-            generationConfig: buildGenConfig(modelName, 0.3, 900),
-          }),
+          ok: false,
+          code: aiRes.isPersonalKey ? "PERSONAL_AI_ERROR" : aiRes.errorCode,
+          error: aiRes.errorMessage || "YZ özeti oluşturulamadı.",
         },
+        aiRes.isPersonalKey ? 502 : aiRes.errorCode === "NO_API_KEY" ? 500 : 400,
+        req
       );
-      if (!res.ok) continue;
-      const j = await res.json();
-      const parts: any[] = (j?.candidates?.[0]?.content?.parts || []).filter((p: any) => !p?.thought);
-      const texts = parts.map((p: any) => String(p?.text || "")).filter(Boolean);
-      const raw = texts.find((t: string) => t.trim().startsWith("{")) || texts[texts.length - 1] || "";
-      if (!raw) continue;
-
-      const cleaned = raw.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
-      let parsed: any = null;
-      try {
-        parsed = JSON.parse(cleaned);
-      } catch (_) {
-        const mm = cleaned.match(/\{[\s\S]*\}/);
-        if (mm) parsed = JSON.parse(mm[0]);
-      }
-      if (Array.isArray(parsed)) parsed = parsed[0];
-      const text = String(parsed?.summary || "").replace(/\s+/g, " ").trim();
-      if (text.length < 25) continue;
-
-      if (reportId) {
-        const { error: updErr } = await supabase.from("lab_reports").update({ ai_summary: text }).eq("id", reportId).eq("user_id", authUser.id);
-        if (updErr) console.error("lab_reports update err:", updErr);
-      } else {
-        const { error: ovErr } = await supabase.from("lab_ai_overview").upsert(
-          { user_id: authUser.id, fingerprint, summary: text, updated_at: new Date().toISOString() },
-          { onConflict: "user_id" },
-        );
-        if (ovErr) console.error("lab_ai_overview upsert err:", ovErr);
-      }
-      return jsonResp({ ok: true, summary: text, cached: false, fingerprint, model_used: modelName }, 200, req);
-    } catch (sumErr) {
-      console.warn("analyzeSummary gemini err:", modelName, String(sumErr).slice(0, 140));
     }
+    return jsonResp({ ok: false, error: "AI özeti şu an oluşturulamadı." }, 502, req);
   }
 
-  return jsonResp({ ok: false, error: "AI özeti şu an oluşturulamadı." }, 502, req);
+  const text = String(aiRes.data?.summary || "").replace(/\s+/g, " ").trim();
+  if (text.length < 25) {
+    return jsonResp({ ok: false, error: "AI özeti şu an oluşturulamadı." }, 502, req);
+  }
+
+  if (reportId) {
+    const { error: updErr } = await supabase.from("lab_reports").update({ ai_summary: text }).eq("id", reportId).eq("user_id", authUser.id);
+    if (updErr) console.error("lab_reports update err:", updErr);
+  } else {
+    const { error: ovErr } = await supabase.from("lab_ai_overview").upsert(
+      { user_id: authUser.id, fingerprint, summary: text, updated_at: new Date().toISOString() },
+      { onConflict: "user_id" },
+    );
+    if (ovErr) console.error("lab_ai_overview upsert err:", ovErr);
+  }
+  return jsonResp({ ok: true, summary: text, cached: false, fingerprint, model_used: aiRes.modelUsed }, 200, req);
 }
 
 const MED_LABEL_PROMPT = `Sen bir eczane ilaç etiketi / reçete / kutu görseli ayrıştırıcısısın (Türkçe veya İngilizce).
@@ -642,7 +621,14 @@ function sanitizeMedItems(raw: any) {
     .slice(0, 12);
 }
 
-async function handleParseMedicationLabel(body: any, apiKey: string, req?: Request) {
+async function handleParseMedicationLabel(
+  supabase: any,
+  userId: string,
+  prevAiError: string | null,
+  body: any,
+  aiConfig: UserAiConfig,
+  req?: Request
+) {
   const parsedData = parseDataUrlSafe(String(body.file_base64 || ""), String(body.mime_type || "image/jpeg").trim().toLowerCase());
   if (!parsedData.ok) return jsonResp({ ok: false, error: parsedData.error }, parsedData.status, req);
   let data = parsedData.data;
@@ -656,59 +642,37 @@ async function handleParseMedicationLabel(body: any, apiKey: string, req?: Reque
     return jsonResp({ ok: false, error: "Görsel içeriği belirtilen dosya türüyle uyuşmuyor." }, 400, req);
   }
 
-  const debug: string[] = [];
-  const medDeadline = Date.now() + 50000;
-  for (const modelName of MODELS) {
-    const remaining = medDeadline - Date.now();
-    if (remaining < 3000) break;
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": apiKey,
-          },
-          signal: AbortSignal.timeout(Math.min(40000, remaining)),
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: MED_LABEL_PROMPT }, { inline_data: { mime_type: mime, data } }] }],
-            generationConfig: buildGenConfig(modelName, 0.1, 1600),
-          }),
-        },
-      );
-      if (!res.ok) {
-        debug.push(`${modelName}:HTTP_${res.status}`);
-        continue;
-      }
-      const j = await res.json();
-      const parts: any[] = (j?.candidates?.[0]?.content?.parts || []).filter((p: any) => !p?.thought);
-      const texts = parts.map((p: any) => String(p?.text || "")).filter(Boolean);
-      const raw = texts.find((t: string) => t.trim().startsWith("{")) || texts[texts.length - 1] || "";
-      if (!raw) {
-        debug.push(`${modelName}:EMPTY`);
-        continue;
-      }
-      const cleaned = raw.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
-      let parsed: any = null;
-      try {
-        parsed = JSON.parse(cleaned);
-      } catch (_) {
-        const mm = cleaned.match(/\{[\s\S]*\}/);
-        if (mm) parsed = JSON.parse(mm[0]);
-      }
-      const items = sanitizeMedItems(parsed);
-      if (items.length) {
-        data = "";
-        return jsonResp({ ok: true, items, model_used: modelName }, 200, req);
-      }
-      debug.push(`${modelName}:NO_ITEMS`);
-    } catch (e) {
-      debug.push(`${modelName}:ERR:${String(e).slice(0, 60)}`);
-    }
-  }
+  const aiRes = await callAiJson(aiConfig, {
+    prompt: MED_LABEL_PROMPT,
+    files: [{ mimeType: mime, dataBase64: data }],
+    temperature: 0.1,
+    maxOutputTokens: 1600,
+    timeoutMs: 40000,
+    totalDeadlineMs: 50000,
+  });
   data = "";
-  console.warn("parseMedicationLabel failed:", debug);
+  await recordPersonalAiStatus(supabase, userId, prevAiError, aiRes);
+
+  if (!aiRes.ok) {
+    if (aiRes.isPersonalKey || aiRes.errorCode === "SYSTEM_AI_DISABLED" || aiRes.errorCode === "NO_API_KEY") {
+      return jsonResp(
+        {
+          ok: false,
+          code: aiRes.isPersonalKey ? "PERSONAL_AI_ERROR" : aiRes.errorCode,
+          error: aiRes.errorMessage || "İlaç etiketi okunamadı.",
+        },
+        aiRes.isPersonalKey ? 502 : aiRes.errorCode === "NO_API_KEY" ? 500 : 400,
+        req
+      );
+    }
+    console.warn("parseMedicationLabel failed:", aiRes.debug);
+    return jsonResp({ ok: false, error: "Etiketteki ilaç bilgileri okunamadı. Daha net bir fotoğraf dene veya elle ekle." }, 422, req);
+  }
+
+  const items = sanitizeMedItems(aiRes.data);
+  if (items.length) {
+    return jsonResp({ ok: true, items, model_used: aiRes.modelUsed }, 200, req);
+  }
   return jsonResp({ ok: false, error: "Etiketteki ilaç bilgileri okunamadı. Daha net bir fotoğraf dene veya elle ekle." }, 422, req);
 }
 
@@ -754,15 +718,16 @@ Deno.serve(async (req: Request) => {
       return await handleAnalyzeSummary(supabase, authUser, body, req);
     }
 
-    const apiKey = await resolveLabGeminiKey(supabase, authUser.id);
-    if (!apiKey) return jsonResp({ ok: false, error: "GEMINI_API_KEY tanımlı değil." }, 500, req);
+    const { aiConfig, prevAiError } = await resolveLabAiConfig(supabase, authUser.id);
 
     if (body.action === "parseMedicationLabel") {
-      const medQuota = await consumeLabQuota(supabase, authUser.id, "med_label_parse", 20);
-      if (!medQuota) {
-        return jsonResp({ ok: false, error: "Günlük ilaç etiketi okuma sınırına (20) ulaşıldı." }, 429, req);
+      if (!aiConfig.isPersonal) {
+        const medQuota = await consumeLabQuota(supabase, authUser.id, "med_label_parse", 20);
+        if (!medQuota) {
+          return jsonResp({ ok: false, error: "Günlük ilaç etiketi okuma sınırına (20) ulaşıldı." }, 429, req);
+        }
       }
-      return await handleParseMedicationLabel(body, apiKey, req);
+      return await handleParseMedicationLabel(supabase, authUser.id, prevAiError, body, aiConfig, req);
     }
 
     const parsedData = parseDataUrlSafe(String(body.file_base64 || ""), String(body.mime_type || "application/pdf").trim().toLowerCase());
@@ -778,70 +743,59 @@ Deno.serve(async (req: Request) => {
       return jsonResp({ ok: false, error: "Dosya içeriği belirtilen dosya türüyle uyuşmuyor." }, 400, req);
     }
 
-    const labQuota = await consumeLabQuota(supabase, authUser.id, "lab_parse", 20);
-    if (!labQuota) {
-      return jsonResp({ ok: false, error: "Günlük tahlil belgesi okuma sınırına (20) ulaşıldı." }, 429, req);
-    }
-
-    const debug: string[] = [];
-    const labDeadline = Date.now() + 55000;
-    for (const modelName of MODELS) {
-      const remaining = labDeadline - Date.now();
-      if (remaining < 3000) break;
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": apiKey,
-            },
-            signal: AbortSignal.timeout(Math.min(50000, remaining)),
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: PROMPT }, { inline_data: { mime_type: mime, data } }] }],
-              generationConfig: buildGenConfig(modelName, 0.1, 4096),
-            }),
-          },
-        );
-        if (!res.ok) {
-          debug.push(`${modelName}:HTTP_${res.status}:${(await res.text()).slice(0, 120)}`);
-          continue;
-        }
-        const j = await res.json();
-        const parts: any[] = (j?.candidates?.[0]?.content?.parts || []).filter((p: any) => !p?.thought);
-        const texts = parts.map((p: any) => String(p?.text || "")).filter(Boolean);
-        const raw = texts.find((t: string) => t.trim().startsWith("{")) || texts[texts.length - 1] || "";
-        if (!raw) {
-          debug.push(`${modelName}:EMPTY`);
-          continue;
-        }
-        const cleaned = raw.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
-        let parsed: any = null;
-        try {
-          parsed = JSON.parse(cleaned);
-        } catch (_) {
-          const mm = cleaned.match(/\{[\s\S]*\}/);
-          if (mm) parsed = JSON.parse(mm[0]);
-        }
-        if (parsed && typeof parsed === "object") {
-          const out = sanitize(parsed);
-          if (out.results.length) {
-            data = "";
-            return jsonResp({ ok: true, data: out, model_used: modelName }, 200, req);
-          }
-          debug.push(`${modelName}:NO_RESULTS`);
-        }
-      } catch (e) {
-        debug.push(`${modelName}:ERR:${String(e).slice(0, 80)}`);
+    if (!aiConfig.isPersonal) {
+      const labQuota = await consumeLabQuota(supabase, authUser.id, "lab_parse", 20);
+      if (!labQuota) {
+        return jsonResp({ ok: false, error: "Günlük tahlil belgesi okuma sınırına (20) ulaşıldı." }, 429, req);
       }
     }
+
+    const aiRes = await callAiJson(aiConfig, {
+      prompt: PROMPT,
+      files: [
+        {
+          mimeType: mime,
+          dataBase64: data,
+          filename: mime === "application/pdf" ? "lab-report.pdf" : "lab-report.jpg",
+        },
+      ],
+      temperature: 0.1,
+      maxOutputTokens: 4096,
+      timeoutMs: 50000,
+      totalDeadlineMs: 55000,
+      preferPdfModels: mime === "application/pdf",
+    });
     data = "";
-    console.warn("parse-lab-report PDF failed:", debug);
+    await recordPersonalAiStatus(supabase, authUser.id, prevAiError, aiRes);
+
+    if (!aiRes.ok) {
+      if (aiRes.isPersonalKey || aiRes.errorCode === "SYSTEM_AI_DISABLED" || aiRes.errorCode === "NO_API_KEY") {
+        return jsonResp(
+          {
+            ok: false,
+            code: aiRes.isPersonalKey ? "PERSONAL_AI_ERROR" : aiRes.errorCode,
+            error: aiRes.errorMessage || "Rapordaki değerler okunamadı.",
+          },
+          aiRes.isPersonalKey ? 502 : aiRes.errorCode === "NO_API_KEY" ? 500 : 400,
+          req
+        );
+      }
+      console.warn("parse-lab-report PDF failed:", aiRes.debug);
+      return jsonResp(
+        { ok: false, error: "Rapordaki değerler okunamadı. Daha net bir dosya deneyin veya değerleri elle girin." },
+        422,
+        req
+      );
+    }
+
+    const out = sanitize(aiRes.data);
+    if (out.results.length) {
+      return jsonResp({ ok: true, data: out, model_used: aiRes.modelUsed }, 200, req);
+    }
     return jsonResp(
       { ok: false, error: "Rapordaki değerler okunamadı. Daha net bir dosya deneyin veya değerleri elle girin." },
       422,
-      req,
+      req
     );
   } catch (err) {
     console.error("parse-lab-report err:", err);

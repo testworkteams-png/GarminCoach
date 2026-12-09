@@ -19171,3 +19171,119 @@ html[data-theme="weather_sunny"] .bpdoc-times input { background: #fff; border-c
 .bpdoc-period-n { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 12.5px; color: #d4943a; }
 html[data-theme="weather_sunny"] .bpdoc-period { background: #fff; border-color: rgba(0, 0, 0, 0.12); color: #1e1e1c; }
 html[data-theme="weather_sunny"] .bpdoc-period-sub { color: rgba(30, 30, 28, 0.6); }
+
+/* v190 — Yapay Zeka (YZ) API sağlayıcı kartı */
+.ai-prov-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.ai-prov-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(236, 234, 226, 0.025);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.ai-prov-opt:hover:not(.is-disabled) {
+  border-color: rgba(212, 148, 58, 0.45);
+  background: rgba(236, 234, 226, 0.045);
+}
+.ai-prov-opt.is-active {
+  border-color: #d4943a;
+  background: rgba(212, 148, 58, 0.11);
+}
+.ai-prov-opt.is-disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+.ai-prov-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.ai-prov-opt.is-active .ai-prov-name {
+  color: #f3c478;
+}
+.ai-prov-sub {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+.ai-personal-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ai-personal-fields > .field:first-child,
+#ai-custom-model-wrap {
+  grid-column: 1 / -1;
+}
+.ai-key-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.ai-key-input-row input {
+  flex: 1;
+  min-width: 0;
+}
+.ai-key-vis-btn {
+  flex-shrink: 0;
+}
+.ai-test-result {
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  border: 1px solid var(--border);
+  background: rgba(236, 234, 226, 0.03);
+  color: var(--text-secondary);
+}
+.ai-test-result[data-state="ok"] {
+  border-color: rgba(91, 168, 125, 0.4);
+  background: rgba(91, 168, 125, 0.1);
+  color: #79d29c;
+}
+.ai-test-result[data-state="error"] {
+  border-color: rgba(204, 88, 76, 0.45);
+  background: rgba(204, 88, 76, 0.11);
+  color: #f08a7e;
+}
+html[data-theme="weather_sunny"] .ai-prov-opt {
+  background: #f8f9f6;
+  border-color: var(--border);
+  color: #161714;
+}
+html[data-theme="weather_sunny"] .ai-prov-opt.is-active {
+  background: rgba(212, 148, 58, 0.14);
+  border-color: rgba(168, 109, 28, 0.65);
+}
+html[data-theme="weather_sunny"] .ai-prov-opt.is-active .ai-prov-name {
+  color: #8c560d;
+}
+html[data-theme="weather_sunny"] .ai-test-result {
+  background: #f7f8f5;
+}
+html[data-theme="weather_sunny"] .ai-test-result[data-state="ok"] {
+  background: rgba(46, 138, 86, 0.1);
+  color: #1e6b3f;
+}
+html[data-theme="weather_sunny"] .ai-test-result[data-state="error"] {
+  background: rgba(184, 63, 53, 0.09);
+  color: #a12f25;
+}
+@media (max-width: 600px) {
+  .ai-personal-fields {
+    grid-template-columns: 1fr;
+  }
+}

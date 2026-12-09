@@ -941,7 +941,13 @@
       .map((u) => {
         const effTier = u.effective_tier || u.plan_tier || "free";
         const lvl = statusLevel(u.connection_status);
-        const aiTxt = u.has_personal_gemini_key ? "Kişisel AI" : u.allow_system_gemini ? "Sistem AI" : "AI kapalı";
+        const aiProvMap = { gemini: "Gemini", openai: "OpenAI", anthropic: "Claude" };
+        const aiTxt =
+          u.has_personal_ai_key || u.has_personal_gemini_key
+            ? `Kişisel AI (${aiProvMap[u.ai_provider] || "Gemini"})`
+            : u.allow_system_gemini
+            ? "Sistem AI"
+            : "AI kapalı";
         const d = daysUntil(u.plan_expires_at);
         const exp = u.plan_expires_at
           ? d != null && d <= 0 && (u.plan_tier || "free") !== "free"

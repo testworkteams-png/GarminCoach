@@ -1,0 +1,871 @@
+export type AiProvider = "system" | "gemini" | "openai" | "anthropic";
+
+export const PROVIDER_LABELS: Record<AiProvider, string> = {
+  system: "VitalArc Ortak",
+  gemini: "Google Gemini",
+  openai: "OpenAI",
+  anthropic: "Anthropic Claude",
+};
+
+export interface UserAiConfig {
+  provider: AiProvider;
+  apiKey: string | null;
+  model: string | null;
+  allowSystemGemini: boolean;
+  isPersonal: boolean;
+}
+
+export interface AiInlineFile {
+  mimeType: string;
+  dataBase64: string;
+  filename?: string;
+}
+
+export interface AiJsonRequest {
+  prompt: string;
+  systemPrompt?: string;
+  files?: AiInlineFile[];
+  temperature?: number;
+  maxOutputTokens?: number;
+  timeoutMs?: number;
+  totalDeadlineMs?: number;
+  preferPdfModels?: boolean;
+}
+
+export interface AiJsonResult {
+  ok: boolean;
+  data: any | null;
+  modelUsed: string | null;
+  providerUsed: AiProvider;
+  isPersonalKey: boolean;
+  errorCode: string | null;
+  errorMessage: string | null;
+  httpStatus?: number;
+  debug: string[];
+}
+
+const VALID_PROVIDERS = new Set<AiProvider>(["system", "gemini", "openai", "anthropic"]);
+const MODEL_ID_REGEX = /^[a-zA-Z0-9._:/-]+$/;
+
+const DEFAULT_GEMINI_MODELS = [
+  "models/gemini-3.6-flash",
+  "models/gemini-3.5-flash-lite",
+  "models/gemini-3.8-flash",
+];
+
+const DEFAULT_GEMINI_PDF_MODELS = [
+  "models/gemini-3.6-flash",
+  "models/gemini-3.8-flash",
+  "models/gemini-3.5-flash",
+];
+
+const DEFAULT_OPENAI_MODELS = ["gpt-4o-mini"];
+
+const DEFAULT_ANTHROPIC_MODELS = [
+  "claude-sonnet-4-5",
+  "claude-haiku-4-5",
+  "claude-sonnet-4-20250514",
+];
+
+export function normalizeAiProvider(raw: unknown): AiProvider {
+  const s = String(raw || "system").trim().toLowerCase() as AiProvider;
+  return VALID_PROVIDERS.has(s) ? s : "system";
+}
+
+export function validateAiModelId(raw: unknown): string | null {
+  if (raw == null) return null;
+  const s = String(raw).trim();
+  if (!s) return null;
+  if (s.length > 80 || !MODEL_ID_REGEX.test(s)) {
+    throw new Error(
+      "Geçersiz YZ model adı. Yalnızca harf, rakam, nokta, tire, alt çizgi, ':' ve '/' kullanılabilir (maks 80 karakter)."
+    );
+  }
+  return s;
+}
+
+export function resolveUserAiConfig(integration: any): UserAiConfig {
+  const allowSystemGemini = integration?.allow_system_gemini !== false;
+  const rawProvider = integration?.ai_provider ? normalizeAiProvider(integration.ai_provider) : null;
+  const unifiedKey = (integration?.ai_api_key && String(integration.ai_api_key).trim()) || "";
+  const legacyGeminiKey = (integration?.gemini_api_key && String(integration.gemini_api_key).trim()) || "";
+  const rawModel = (integration?.ai_model && String(integration.ai_model).trim()) || null;
+
+  if (rawProvider && rawProvider !== "system") {
+    const key = unifiedKey || (rawProvider === "gemini" ? legacyGeminiKey : "");
+    if (key) {
+      return {
+        provider: rawProvider,
+        apiKey: key,
+        model: rawModel,
+        allowSystemGemini,
+        isPersonal: true,
+      };
+    }
+  } else if (!rawProvider && legacyGeminiKey) {
+    return {
+      provider: "gemini",
+      apiKey: legacyGeminiKey,
+      model: null,
+      allowSystemGemini,
+      isPersonal: true,
+    };
+  } else if (rawProvider === "system" && legacyGeminiKey && !unifiedKey) {
+    return {
+      provider: "gemini",
+      apiKey: legacyGeminiKey,
+      model: null,
+      allowSystemGemini,
+      isPersonal: true,
+    };
+  }
+
+  return {
+    provider: "system",
+    apiKey: null,
+    model: null,
+    allowSystemGemini,
+    isPersonal: false,
+  };
+}
+
+export function extractJsonObject(rawText: string): any | null {
+  const cleaned = String(rawText || "")
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/```\s*$/i, "")
+    .trim();
+  if (!cleaned) return null;
+  let parsed: any = null;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch (_) {
+    const m = cleaned.match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    try {
+      parsed = JSON.parse(m[0]);
+    } catch (_2) {
+      return null;
+    }
+  }
+  if (Array.isArray(parsed)) parsed = parsed[0];
+  return parsed && typeof parsed === "object" ? parsed : null;
+}
+
+function normalizeGeminiModel(model: string): string {
+  const clean = model.trim();
+  return clean.startsWith("models/") ? clean : `models/${clean}`;
+}
+
+function cleanBase64Data(raw: string): string {
+  return String(raw || "").replace(/^data:[^;]+;base64,/, "").trim();
+}
+
+function isTimeoutError(err: unknown): boolean {
+  const msg = String((err as any)?.message || err || "");
+  return /timed out|abort|timeout/i.test(msg);
+}
+
+function extractApiErrorDetail(rawBody: string): string {
+  const trimmed = String(rawBody || "").trim();
+  if (!trimmed) return "";
+  try {
+    const j = JSON.parse(trimmed);
+    const msg = j?.error?.message || j?.message || j?.error;
+    if (typeof msg === "string" && msg.trim()) {
+      return msg.trim().replace(/\s+/g, " ").slice(0, 160);
+    }
+  } catch (_) {}
+  return trimmed.replace(/\s+/g, " ").slice(0, 160);
+}
+
+async function callGeminiProvider(
+  apiKey: string,
+  providerUsed: AiProvider,
+  isPersonalKey: boolean,
+  customModel: string | null,
+  req: AiJsonRequest
+): Promise<AiJsonResult> {
+  const debug: string[] = [];
+  const label = PROVIDER_LABELS[providerUsed];
+  const models = customModel
+    ? [normalizeGeminiModel(customModel)]
+    : req.preferPdfModels
+    ? DEFAULT_GEMINI_PDF_MODELS
+    : DEFAULT_GEMINI_MODELS;
+
+  const temperature = req.temperature ?? 0.25;
+  const maxOutputTokens = req.maxOutputTokens ?? 1100;
+  const timeoutMs = req.timeoutMs ?? 25000;
+  const deadline = Date.now() + (req.totalDeadlineMs ?? 50000);
+
+  const userParts: any[] = [{ text: req.prompt }];
+  for (const f of req.files || []) {
+    const mime = String(f.mimeType || "").toLowerCase().trim();
+    const b64 = cleanBase64Data(f.dataBase64);
+    if (b64) {
+      userParts.push({ inline_data: { mime_type: mime === "image/jpg" ? "image/jpeg" : mime, data: b64 } });
+    }
+  }
+
+  let lastCode = "PROVIDER_ERROR";
+  let lastMsg = `${label} yanıt veremedi.`;
+  let lastStatus: number | undefined;
+
+  for (const modelName of models) {
+    const remaining = deadline - Date.now();
+    if (remaining < 2500) {
+      lastCode = "TIMEOUT";
+      lastMsg = `${label} isteği zaman aşımına uğradı.`;
+      debug.push(`${modelName}:DEADLINE`);
+      break;
+    }
+
+    try {
+      const generationConfig: Record<string, unknown> = {
+        temperature,
+        maxOutputTokens,
+        responseMimeType: "application/json",
+      };
+      if (modelName.includes("gemini-3") || modelName.includes("gemini-2.5")) {
+        generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      }
+      const payload: Record<string, unknown> = {
+        contents: [{ role: "user", parts: userParts }],
+        generationConfig,
+      };
+      if (req.systemPrompt) {
+        payload.systemInstruction = { parts: [{ text: req.systemPrompt }] };
+      }
+
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        signal: AbortSignal.timeout(Math.min(timeoutMs, remaining)),
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const rawErr = await res.text().catch(() => "");
+        const detail = extractApiErrorDetail(rawErr);
+        lastStatus = res.status;
+        debug.push(`${modelName}:HTTP_${res.status}:${detail.slice(0, 80)}`);
+
+        if (res.status === 401 || res.status === 403) {
+          lastCode = "INVALID_KEY";
+          lastMsg = `${label} API anahtarınız geçersiz veya yetkisiz (HTTP ${res.status}). Ayarlar → Bağlantılar'dan kontrol edin.`;
+          if (isPersonalKey) {
+            return {
+              ok: false,
+              data: null,
+              modelUsed: null,
+              providerUsed,
+              isPersonalKey,
+              errorCode: lastCode,
+              errorMessage: lastMsg,
+              httpStatus: res.status,
+              debug,
+            };
+          }
+          continue;
+        }
+        if (res.status === 429 || res.status === 402 || /quota|resource_exhausted|billing/i.test(detail)) {
+          lastCode = "QUOTA_EXCEEDED";
+          lastMsg = `${label} API kotanız veya krediniz dolmuş (HTTP ${res.status}). Sağlayıcı panelini kontrol edin veya ortak havuza geçin.`;
+          if (isPersonalKey) {
+            return {
+              ok: false,
+              data: null,
+              modelUsed: null,
+              providerUsed,
+              isPersonalKey,
+              errorCode: lastCode,
+              errorMessage: lastMsg,
+              httpStatus: res.status,
+              debug,
+            };
+          }
+          continue;
+        }
+        if (res.status === 404) {
+          lastCode = "MODEL_NOT_FOUND";
+          lastMsg = `${label} modeli (${modelName.replace(/^models\//, "")}) bulunamadı (HTTP 404). Ayarlar'dan başka bir model seçin.`;
+          if (isPersonalKey && customModel) {
+            return {
+              ok: false,
+              data: null,
+              modelUsed: null,
+              providerUsed,
+              isPersonalKey,
+              errorCode: lastCode,
+              errorMessage: lastMsg,
+              httpStatus: res.status,
+              debug,
+            };
+          }
+          continue;
+        }
+        lastCode = "PROVIDER_ERROR";
+        lastMsg = `${label} isteği başarısız oldu (HTTP ${res.status}${detail ? `: ${detail}` : ""}).`;
+        continue;
+      }
+
+      const data = await res.json();
+      const parts: any[] = (data?.candidates?.[0]?.content?.parts || []).filter((p: any) => !p?.thought);
+      const texts = parts.map((p: any) => String(p?.text || "")).filter(Boolean);
+      const joined = texts.join("\n").trim();
+      const rawText =
+        texts.find((t: string) => t.trim().startsWith("{") || t.trim().startsWith("[")) ||
+        texts[texts.length - 1] ||
+        joined;
+
+      if (!rawText) {
+        lastCode = "EMPTY_OR_BAD_JSON";
+        lastMsg = `${label} boş yanıt döndürdü.`;
+        debug.push(`${modelName}:EMPTY_TEXT`);
+        continue;
+      }
+
+      const parsed = extractJsonObject(rawText);
+      if (parsed) {
+        return {
+          ok: true,
+          data: parsed,
+          modelUsed: modelName,
+          providerUsed,
+          isPersonalKey,
+          errorCode: null,
+          errorMessage: null,
+          debug,
+        };
+      }
+
+      lastCode = "EMPTY_OR_BAD_JSON";
+      lastMsg = `${label} yanıtı geçerli JSON olarak ayrıştırılamadı.`;
+      debug.push(`${modelName}:PARSE_FAIL`);
+    } catch (err) {
+      const timedOut = isTimeoutError(err);
+      lastCode = timedOut ? "TIMEOUT" : "PROVIDER_ERROR";
+      lastMsg = timedOut
+        ? `${label} yanıt vermedi (zaman aşımı).`
+        : `${label} bağlantı hatası: ${String((err as any)?.message || err).slice(0, 120)}`;
+      debug.push(`${modelName}:${timedOut ? "TIMEOUT" : "ERR"}`);
+    }
+  }
+
+  return {
+    ok: false,
+    data: null,
+    modelUsed: null,
+    providerUsed,
+    isPersonalKey,
+    errorCode: lastCode,
+    errorMessage: lastMsg,
+    httpStatus: lastStatus,
+    debug,
+  };
+}
+
+async function callOpenAiProvider(
+  apiKey: string,
+  customModel: string | null,
+  req: AiJsonRequest
+): Promise<AiJsonResult> {
+  const debug: string[] = [];
+  const providerUsed: AiProvider = "openai";
+  const label = PROVIDER_LABELS[providerUsed];
+  const models = customModel ? [customModel.trim()] : DEFAULT_OPENAI_MODELS;
+
+  const contentParts: any[] = [];
+  for (const f of req.files || []) {
+    const rawMime = String(f.mimeType || "").toLowerCase().trim();
+    const mime = rawMime === "image/jpg" ? "image/jpeg" : rawMime;
+    const b64 = cleanBase64Data(f.dataBase64);
+    if (!b64) continue;
+    if (mime === "application/pdf") {
+      contentParts.push({
+        type: "file",
+        file: {
+          filename: f.filename || "document.pdf",
+          file_data: `data:application/pdf;base64,${b64}`,
+        },
+      });
+    } else if (["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mime)) {
+      contentParts.push({
+        type: "image_url",
+        image_url: {
+          url: `data:${mime};base64,${b64}`,
+          detail: "high",
+        },
+      });
+    } else {
+      return {
+        ok: false,
+        data: null,
+        modelUsed: null,
+        providerUsed,
+        isPersonalKey: true,
+        errorCode: "UNSUPPORTED_MEDIA",
+        errorMessage: `${label} bu dosya türünü (${mime}) desteklemiyor. JPEG, PNG, WEBP veya PDF kullanın.`,
+        debug: [`UNSUPPORTED_MIME:${mime}`],
+      };
+    }
+  }
+
+  const baseSystem = req.systemPrompt ? String(req.systemPrompt).trim() : "";
+  const sysText = baseSystem
+    ? /json/i.test(baseSystem)
+      ? baseSystem
+      : `${baseSystem}\nYanıtını yalnızca geçerli bir JSON nesnesi olarak döndür.`
+    : "Yanıtını yalnızca geçerli bir JSON nesnesi olarak döndür.";
+
+  const userContent = contentParts.length
+    ? [{ type: "text", text: req.prompt }, ...contentParts]
+    : req.prompt;
+
+  const temperature = req.temperature ?? 0.25;
+  const maxCompletionTokens = req.maxOutputTokens ?? 1100;
+  const timeoutMs = req.timeoutMs ?? 25000;
+  const deadline = Date.now() + (req.totalDeadlineMs ?? 50000);
+
+  let lastCode = "PROVIDER_ERROR";
+  let lastMsg = `${label} yanıt veremedi.`;
+  let lastStatus: number | undefined;
+
+  for (const modelId of models) {
+    const remaining = deadline - Date.now();
+    if (remaining < 2500) {
+      lastCode = "TIMEOUT";
+      lastMsg = `${label} isteği zaman aşımına uğradı.`;
+      debug.push(`${modelId}:DEADLINE`);
+      break;
+    }
+
+    try {
+      const body: Record<string, unknown> = {
+        model: modelId,
+        messages: [
+          { role: "system", content: sysText },
+          { role: "user", content: userContent },
+        ],
+        response_format: { type: "json_object" },
+        max_completion_tokens: maxCompletionTokens,
+      };
+      if (!/^(o1|o3|o4|gpt-5)/i.test(modelId)) {
+        body.temperature = temperature;
+      }
+
+      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        signal: AbortSignal.timeout(Math.min(timeoutMs, remaining)),
+        body: JSON.stringify(body),
+      });
+
+      if (!res.ok) {
+        const rawErr = await res.text().catch(() => "");
+        const detail = extractApiErrorDetail(rawErr);
+        lastStatus = res.status;
+        debug.push(`${modelId}:HTTP_${res.status}:${detail.slice(0, 80)}`);
+
+        if (res.status === 401 || res.status === 403) {
+          return {
+            ok: false,
+            data: null,
+            modelUsed: null,
+            providerUsed,
+            isPersonalKey: true,
+            errorCode: "INVALID_KEY",
+            errorMessage: `${label} API anahtarınız geçersiz veya yetkisiz (HTTP ${res.status}). Ayarlar → Bağlantılar'dan kontrol edin.`,
+            httpStatus: res.status,
+            debug,
+          };
+        }
+        if (res.status === 429 || res.status === 402 || /insufficient_quota|rate_limit|billing/i.test(detail)) {
+          return {
+            ok: false,
+            data: null,
+            modelUsed: null,
+            providerUsed,
+            isPersonalKey: true,
+            errorCode: "QUOTA_EXCEEDED",
+            errorMessage: `${label} API kotanız veya krediniz dolmuş (HTTP ${res.status}). OpenAI panelinden bakiyenizi kontrol edin veya ortak havuza geçin.`,
+            httpStatus: res.status,
+            debug,
+          };
+        }
+        if (res.status === 404 || /model_not_found|does not exist/i.test(detail)) {
+          lastCode = "MODEL_NOT_FOUND";
+          lastMsg = `${label} modeli (${modelId}) bulunamadı veya erişiminiz yok (HTTP ${res.status}). Ayarlar'dan başka bir model seçin.`;
+          return {
+            ok: false,
+            data: null,
+            modelUsed: null,
+            providerUsed,
+            isPersonalKey: true,
+            errorCode: lastCode,
+            errorMessage: lastMsg,
+            httpStatus: res.status,
+            debug,
+          };
+        }
+
+        lastCode = "PROVIDER_ERROR";
+        lastMsg = `${label} isteği başarısız oldu (HTTP ${res.status}${detail ? `: ${detail}` : ""}).`;
+        break;
+      }
+
+      const data = await res.json();
+      const rawContent = data?.choices?.[0]?.message?.content;
+      const rawText = Array.isArray(rawContent)
+        ? rawContent.map((p: any) => String(p?.text || "")).join("\n")
+        : String(rawContent || "");
+
+      const parsed = extractJsonObject(rawText);
+      if (parsed) {
+        return {
+          ok: true,
+          data: parsed,
+          modelUsed: String(data?.model || modelId),
+          providerUsed,
+          isPersonalKey: true,
+          errorCode: null,
+          errorMessage: null,
+          debug,
+        };
+      }
+      lastCode = "EMPTY_OR_BAD_JSON";
+      lastMsg = `${label} yanıtı geçerli JSON olarak ayrıştırılamadı.`;
+      debug.push(`${modelId}:PARSE_FAIL`);
+    } catch (err) {
+      const timedOut = isTimeoutError(err);
+      lastCode = timedOut ? "TIMEOUT" : "PROVIDER_ERROR";
+      lastMsg = timedOut
+        ? `${label} yanıt vermedi (zaman aşımı).`
+        : `${label} bağlantı hatası: ${String((err as any)?.message || err).slice(0, 120)}`;
+      debug.push(`${modelId}:${timedOut ? "TIMEOUT" : "ERR"}`);
+    }
+  }
+
+  return {
+    ok: false,
+    data: null,
+    modelUsed: null,
+    providerUsed,
+    isPersonalKey: true,
+    errorCode: lastCode,
+    errorMessage: lastMsg,
+    httpStatus: lastStatus,
+    debug,
+  };
+}
+
+async function callAnthropicProvider(
+  apiKey: string,
+  customModel: string | null,
+  req: AiJsonRequest
+): Promise<AiJsonResult> {
+  const debug: string[] = [];
+  const providerUsed: AiProvider = "anthropic";
+  const label = PROVIDER_LABELS[providerUsed];
+  const models = customModel ? [customModel.trim()] : DEFAULT_ANTHROPIC_MODELS;
+
+  const contentBlocks: any[] = [];
+  for (const f of req.files || []) {
+    const rawMime = String(f.mimeType || "").toLowerCase().trim();
+    const mime = rawMime === "image/jpg" ? "image/jpeg" : rawMime;
+    const b64 = cleanBase64Data(f.dataBase64);
+    if (!b64) continue;
+    if (mime === "application/pdf") {
+      contentBlocks.push({
+        type: "document",
+        source: {
+          type: "base64",
+          media_type: "application/pdf",
+          data: b64,
+        },
+      });
+    } else if (["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mime)) {
+      contentBlocks.push({
+        type: "image",
+        source: {
+          type: "base64",
+          media_type: mime,
+          data: b64,
+        },
+      });
+    } else {
+      return {
+        ok: false,
+        data: null,
+        modelUsed: null,
+        providerUsed,
+        isPersonalKey: true,
+        errorCode: "UNSUPPORTED_MEDIA",
+        errorMessage: `${label} bu dosya türünü (${mime}) desteklemiyor. JPEG, PNG, WEBP veya PDF kullanın.`,
+        debug: [`UNSUPPORTED_MIME:${mime}`],
+      };
+    }
+  }
+
+  const systemText = (req.systemPrompt ? `${String(req.systemPrompt).trim()}\n\n` : "") +
+    "Yalnızca geçerli bir JSON nesnesi döndür; açıklama, başlık veya markdown kod çiti ekleme.";
+  const userContent = contentBlocks.length
+    ? [...contentBlocks, { type: "text", text: req.prompt }]
+    : req.prompt;
+
+  const temperature = req.temperature ?? 0.25;
+  const maxTokens = req.maxOutputTokens ?? 1100;
+  const timeoutMs = req.timeoutMs ?? 25000;
+  const deadline = Date.now() + (req.totalDeadlineMs ?? 50000);
+
+  let lastCode = "PROVIDER_ERROR";
+  let lastMsg = `${label} yanıt veremedi.`;
+  let lastStatus: number | undefined;
+
+  for (const modelId of models) {
+    const remaining = deadline - Date.now();
+    if (remaining < 2500) {
+      lastCode = "TIMEOUT";
+      lastMsg = `${label} isteği zaman aşımına uğradı.`;
+      debug.push(`${modelId}:DEADLINE`);
+      break;
+    }
+
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": apiKey,
+          "anthropic-version": "2023-06-01",
+        },
+        signal: AbortSignal.timeout(Math.min(timeoutMs, remaining)),
+        body: JSON.stringify({
+          model: modelId,
+          system: systemText,
+          messages: [{ role: "user", content: userContent }],
+          max_tokens: maxTokens,
+          temperature,
+        }),
+      });
+
+      if (!res.ok) {
+        const rawErr = await res.text().catch(() => "");
+        const detail = extractApiErrorDetail(rawErr);
+        lastStatus = res.status;
+        debug.push(`${modelId}:HTTP_${res.status}:${detail.slice(0, 80)}`);
+
+        if (res.status === 401 || res.status === 403) {
+          return {
+            ok: false,
+            data: null,
+            modelUsed: null,
+            providerUsed,
+            isPersonalKey: true,
+            errorCode: "INVALID_KEY",
+            errorMessage: `${label} API anahtarınız geçersiz veya yetkisiz (HTTP ${res.status}). Ayarlar → Bağlantılar'dan kontrol edin.`,
+            httpStatus: res.status,
+            debug,
+          };
+        }
+        if (res.status === 429 || res.status === 402 || /credit balance|rate_limit|billing/i.test(detail)) {
+          return {
+            ok: false,
+            data: null,
+            modelUsed: null,
+            providerUsed,
+            isPersonalKey: true,
+            errorCode: "QUOTA_EXCEEDED",
+            errorMessage: `${label} API kotanız veya krediniz dolmuş (HTTP ${res.status}). Anthropic konsolundan bakiyenizi kontrol edin veya ortak havuza geçin.`,
+            httpStatus: res.status,
+            debug,
+          };
+        }
+        if (res.status === 404 || /not_found_error|model:/i.test(detail)) {
+          lastCode = "MODEL_NOT_FOUND";
+          lastMsg = `${label} modeli (${modelId}) bulunamadı (HTTP ${res.status}). Ayarlar'dan başka bir model seçin.`;
+          if (customModel) {
+            return {
+              ok: false,
+              data: null,
+              modelUsed: null,
+              providerUsed,
+              isPersonalKey: true,
+              errorCode: lastCode,
+              errorMessage: lastMsg,
+              httpStatus: res.status,
+              debug,
+            };
+          }
+          continue;
+        }
+
+        return {
+          ok: false,
+          data: null,
+          modelUsed: null,
+          providerUsed,
+          isPersonalKey: true,
+          errorCode: "PROVIDER_ERROR",
+          errorMessage: `${label} isteği başarısız oldu (HTTP ${res.status}${detail ? `: ${detail}` : ""}).`,
+          httpStatus: res.status,
+          debug,
+        };
+      }
+
+      const data = await res.json();
+      const rawText = (Array.isArray(data?.content) ? data.content : [])
+        .filter((b: any) => b?.type === "text")
+        .map((b: any) => String(b?.text || ""))
+        .join("\n");
+
+      const parsed = extractJsonObject(rawText);
+      if (parsed) {
+        return {
+          ok: true,
+          data: parsed,
+          modelUsed: String(data?.model || modelId),
+          providerUsed,
+          isPersonalKey: true,
+          errorCode: null,
+          errorMessage: null,
+          debug,
+        };
+      }
+      lastCode = "EMPTY_OR_BAD_JSON";
+      lastMsg = `${label} yanıtı geçerli JSON olarak ayrıştırılamadı.`;
+      debug.push(`${modelId}:PARSE_FAIL`);
+    } catch (err) {
+      const timedOut = isTimeoutError(err);
+      lastCode = timedOut ? "TIMEOUT" : "PROVIDER_ERROR";
+      lastMsg = timedOut
+        ? `${label} yanıt vermedi (zaman aşımı).`
+        : `${label} bağlantı hatası: ${String((err as any)?.message || err).slice(0, 120)}`;
+      debug.push(`${modelId}:${timedOut ? "TIMEOUT" : "ERR"}`);
+    }
+  }
+
+  return {
+    ok: false,
+    data: null,
+    modelUsed: null,
+    providerUsed,
+    isPersonalKey: true,
+    errorCode: lastCode,
+    errorMessage: lastMsg,
+    httpStatus: lastStatus,
+    debug,
+  };
+}
+
+export async function callAiJson(config: UserAiConfig, req: AiJsonRequest): Promise<AiJsonResult> {
+  if (!config.isPersonal) {
+    if (!config.allowSystemGemini) {
+      return {
+        ok: false,
+        data: null,
+        modelUsed: null,
+        providerUsed: "system",
+        isPersonalKey: false,
+        errorCode: "SYSTEM_AI_DISABLED",
+        errorMessage:
+          "Bu hesapta ortak YZ havuzu kapalı. Ayarlar → Bağlantılar bölümünden kendi YZ API anahtarınızı girebilirsiniz.",
+        debug: ["SYSTEM_AI_DISABLED"],
+      };
+    }
+    const sysKey = (Deno.env.get("GEMINI_API_KEY") || "").trim();
+    if (!sysKey) {
+      return {
+        ok: false,
+        data: null,
+        modelUsed: null,
+        providerUsed: "system",
+        isPersonalKey: false,
+        errorCode: "NO_API_KEY",
+        errorMessage: "Sistem YZ anahtarı yapılandırılmamış.",
+        debug: ["NO_API_KEY"],
+      };
+    }
+    return await callGeminiProvider(sysKey, "system", false, null, req);
+  }
+
+  const key = (config.apiKey || "").trim();
+  if (!key) {
+    return {
+      ok: false,
+      data: null,
+      modelUsed: null,
+      providerUsed: config.provider,
+      isPersonalKey: true,
+      errorCode: "NO_API_KEY",
+      errorMessage: `${PROVIDER_LABELS[config.provider]} API anahtarı eksik.`,
+      debug: ["NO_PERSONAL_KEY"],
+    };
+  }
+
+  if (config.provider === "openai") {
+    return await callOpenAiProvider(key, config.model, req);
+  }
+  if (config.provider === "anthropic") {
+    return await callAnthropicProvider(key, config.model, req);
+  }
+  return await callGeminiProvider(key, "gemini", true, config.model, req);
+}
+
+export async function testAiProviderConnection(config: UserAiConfig): Promise<{
+  ok: boolean;
+  provider: AiProvider;
+  modelUsed: string | null;
+  latencyMs: number;
+  errorCode: string | null;
+  errorMessage: string | null;
+}> {
+  const started = Date.now();
+  const res = await callAiJson(config, {
+    prompt: 'Bağlantı testi. Yalnızca şu JSON nesnesini döndür: {"ok":true}',
+    temperature: 0,
+    maxOutputTokens: 256,
+    timeoutMs: 15000,
+    totalDeadlineMs: 25000,
+  });
+  return {
+    ok: res.ok,
+    provider: config.provider,
+    modelUsed: res.modelUsed,
+    latencyMs: Date.now() - started,
+    errorCode: res.errorCode,
+    errorMessage: res.errorMessage,
+  };
+}
+
+export async function recordPersonalAiStatus(
+  supabase: any,
+  userId: string,
+  prevError: string | null | undefined,
+  result: AiJsonResult
+): Promise<void> {
+  if (!result.isPersonalKey || !userId) return;
+  try {
+    if (!result.ok) {
+      const errMsg = String(result.errorMessage || result.errorCode || "YZ hatası").slice(0, 260);
+      await supabase
+        .from("user_integrations")
+        .update({ ai_last_error: errMsg, updated_at: new Date().toISOString() })
+        .eq("user_id", userId);
+    } else if (prevError) {
+      await supabase
+        .from("user_integrations")
+        .update({ ai_last_error: null, updated_at: new Date().toISOString() })
+        .eq("user_id", userId);
+    }
+  } catch (e) {
+    console.warn("recordPersonalAiStatus err:", String(e).slice(0, 120));
+  }
+}

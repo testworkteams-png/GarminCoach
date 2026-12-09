@@ -277,7 +277,6 @@
     const btnConnect = document.getElementById("btn-hc-connect");
     const btnSync = document.getElementById("btn-hc-sync-now");
     const btnOpen = document.getElementById("btn-hc-open-settings");
-    const geminiHint = document.getElementById("hc-gemini-hint");
 
     const nativeOk = isNativeAvailable();
     const st = getStatus();
@@ -339,13 +338,6 @@
     }
     if (btnOpen) {
       btnOpen.disabled = !nativeOk || st.sdk_code === 1;
-    }
-    if (geminiHint) {
-      geminiHint.textContent = integ?.has_personal_gemini_key
-        ? `Kişisel Gemini anahtarı aktif (${integ.gemini_key_hint || "kayıtlı"})`
-        : integ?.allow_system_gemini !== false
-        ? "Şu an ortak VitalArc Gemini AI havuzu aktif (isteğe bağlı kendi anahtarını girebilirsin)."
-        : "Bu hesapta ortak AI havuzu kapalı; yapay zeka özetleri için kendi Gemini anahtarını girmelisin.";
     }
   }
 
@@ -544,30 +536,6 @@
     }
   }
 
-  async function savePersonalGeminiKey(ev) {
-    if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
-    const inp = document.getElementById("inp-hc-gemini-key");
-    const btn = document.getElementById("btn-save-hc-gemini");
-    const keyVal = inp ? inp.value.trim() : "";
-    if (!deps.apiCall) return;
-    if (btn) btn.disabled = true;
-    try {
-      const res = await deps.apiCall({ action: "saveGeminiKey", gemini_api_key: keyVal });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || json?.ok === false) {
-        throw new Error(json?.error || "Gemini anahtarı kaydedilemedi.");
-      }
-      if (inp) inp.value = "";
-      if (typeof deps.loadAllData === "function") await deps.loadAllData();
-      renderConnectionCard();
-      toast(keyVal ? "✓ Kişisel Gemini AI anahtarı kaydedildi." : "✓ Kişisel Gemini anahtarı temizlendi.");
-    } catch (err) {
-      toast(`Kayıt hatası: ${err.message}`);
-    } finally {
-      if (btn) btn.disabled = false;
-    }
-  }
-
   function getInstalledApkCode() {
     try {
       const raw = window.VitalArcApp?.getAppInfoJson?.();
@@ -653,7 +621,6 @@
     openSettings,
     syncNow,
     syncBackgroundConfigIfNeeded,
-    savePersonalGeminiKey,
     clearOnLogout,
     renderConnectionCard,
     onNativeReadResult,

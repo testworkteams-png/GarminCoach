@@ -1,5 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "@supabase/supabase-js";
+import {
+  callAiJson,
+  recordPersonalAiStatus,
+  resolveUserAiConfig,
+  type UserAiConfig,
+} from "../_shared/ai-client.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://vitalarc.alidincerozdemir.com",
@@ -213,78 +219,6 @@ async function getAuthenticatedUser(req: Request, supabase: any) {
   const { data, error } = await supabase.auth.getUser(jwt);
   if (error || !data?.user) return null;
   return data.user;
-}
-
-async function callGeminiWithSystemPrompt(
-  promptText: string,
-  customKey?: string | null,
-  allowSystemFallback = true
-): Promise<any | null> {
-  const customClean = customKey && String(customKey).trim();
-  const apiKey = customClean || (allowSystemFallback ? Deno.env.get("GEMINI_API_KEY") : null);
-  if (!apiKey) return null;
-
-  const candidateModels = [
-    "models/gemini-3.6-flash",
-    "models/gemini-3.5-flash-lite",
-    "models/gemini-3.8-flash",
-  ];
-
-  for (const modelName of candidateModels) {
-    try {
-      const generationConfig: Record<string, unknown> = {
-        temperature: 0.35,
-        maxOutputTokens: 800,
-        responseMimeType: "application/json",
-      };
-      if (modelName.includes("gemini-3") || modelName.includes("gemini-2.5")) {
-        generationConfig.thinkingConfig = { thinkingBudget: 0 };
-      }
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": apiKey,
-          },
-          signal: AbortSignal.timeout(22000),
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-            contents: [{ parts: [{ text: promptText }] }],
-            generationConfig,
-          }),
-        }
-      );
-      if (!res.ok) continue;
-
-      const data = await res.json();
-      const parts: any[] = (data?.candidates?.[0]?.content?.parts || []).filter((p: any) => !p?.thought);
-      const texts = parts.map((p: any) => String(p?.text || "")).filter(Boolean);
-      const rawText =
-        texts.find((t: string) => t.trim().startsWith("{")) ||
-        texts[texts.length - 1] ||
-        "";
-      if (!rawText) continue;
-
-      const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
-      let parsed: any = null;
-      try {
-        parsed = JSON.parse(cleaned);
-      } catch (_) {
-        const m = cleaned.match(/\{[\s\S]*\}/);
-        if (m) parsed = JSON.parse(m[0]);
-      }
-      if (Array.isArray(parsed)) parsed = parsed[0];
-      if (parsed && typeof parsed === "object" && parsed.title && parsed.summary && parsed.action_tip) {
-        return parsed;
-      }
-    } catch (gemErr) {
-      console.warn("ai-insights gemini attempt failed:", modelName, String(gemErr).slice(0, 140));
-      continue;
-    }
-  }
-  return null;
 }
 
 function b64UrlEncode(input: Uint8Array | string): string {
@@ -683,10 +617,11 @@ async function generateOrFetchInsightForUser(
   supabase: any,
   userId: string,
   settings: any,
-  customGeminiKey: string | null,
+  aiConfig: UserAiConfig,
   dateStr: string,
   force = false,
-  allowSystemGemini = true
+  prevAiError: string | null = null,
+  isCron = false
 ) {
   if (!settings?.ai_insights_enabled) {
     return { disabled: true, cached: false, insight: null };
@@ -899,7 +834,30 @@ Tam olarak şu geçerli JSON şemasını döndür:
   "action_tip": "Bugün uygulanabilecek tek cümlelik somut aksiyon önerisi"
 }`;
 
-  const aiOut = await callGeminiWithSystemPrompt(userPrompt, customGeminiKey, allowSystemGemini);
+  const aiRes = await callAiJson(aiConfig, {
+    prompt: userPrompt,
+    systemPrompt: SYSTEM_PROMPT,
+    temperature: 0.35,
+    maxOutputTokens: 800,
+    timeoutMs: 22000,
+    totalDeadlineMs: 45000,
+  });
+  await recordPersonalAiStatus(supabase, userId, prevAiError, aiRes);
+
+  const aiParsed = aiRes.ok ? aiRes.data : null;
+  const aiOut =
+    aiParsed && typeof aiParsed === "object" && aiParsed.title && aiParsed.summary && aiParsed.action_tip
+      ? aiParsed
+      : null;
+
+  if (aiConfig.isPersonal && (!aiRes.ok || !aiOut)) {
+    const errMsg = aiRes.errorMessage || "Kişisel YZ anahtarınız geçerli bir yanıt döndürmedi.";
+    if (isCron) {
+      throw new Error(errMsg);
+    }
+    throw Object.assign(new Error(errMsg), { code: "PERSONAL_AI_ERROR", httpStatus: 502 });
+  }
+
   const fallback = buildDeterministicInsight(firstName, todayBio, trendSummary, recentActs[0]);
 
   const rawCat = String(aiOut?.category || fallback.category).toLowerCase().trim();
@@ -1144,11 +1102,11 @@ Deno.serve(async (req: Request) => {
       }
 
       const { data: allInts } = await supabase.rpc("get_user_integration_secrets", { p_user_id: null });
-      const intMap = new Map<string, { geminiKey: string | null; allowSys: boolean }>();
+      const intMap = new Map<string, { aiConfig: UserAiConfig; prevAiError: string | null }>();
       for (const item of allInts || []) {
         intMap.set(item.user_id, {
-          geminiKey: item.gemini_api_key || null,
-          allowSys: item.allow_system_gemini !== false,
+          aiConfig: resolveUserAiConfig(item),
+          prevAiError: item.ai_last_error || null,
         });
       }
 
@@ -1159,15 +1117,19 @@ Deno.serve(async (req: Request) => {
         const uid = s.user_id;
         processed++;
         try {
-          const uInt = intMap.get(uid) || { geminiKey: null, allowSys: true };
+          const uInt = intMap.get(uid) || {
+            aiConfig: resolveUserAiConfig(null),
+            prevAiError: null,
+          };
           const gen = await generateOrFetchInsightForUser(
             supabase,
             uid,
             s,
-            uInt.geminiKey,
+            uInt.aiConfig,
             ist.dateStr,
             false,
-            uInt.allowSys
+            uInt.prevAiError,
+            true
           );
 
           if (gen.insight && s.daily_notification_enabled) {
@@ -1197,7 +1159,8 @@ Deno.serve(async (req: Request) => {
       supabase.rpc("get_user_integration_secrets", { p_user_id: userId }),
     ]);
     const integ = Array.isArray(integRows) ? integRows[0] || null : integRows || null;
-    const allowSysGemini = integ?.allow_system_gemini !== false;
+    const userAiConfig = resolveUserAiConfig(integ);
+    const prevAiError = integ?.ai_last_error || null;
 
     let activeSettings = settings;
     if (!activeSettings) {
@@ -1270,7 +1233,7 @@ Deno.serve(async (req: Request) => {
         );
       }
       const forceGen = Boolean(body.force);
-      if (forceGen) {
+      if (forceGen && !userAiConfig.isPersonal) {
         const { data: qData } = await supabase.rpc("consume_ai_quota", {
           p_user_id: userId,
           p_action: "generateInsight_force",
@@ -1280,29 +1243,41 @@ Deno.serve(async (req: Request) => {
           return jsonResp({ ok: false, error: "Günlük AI özeti yenileme sınırına (10) ulaşıldı." }, 429, req);
         }
       }
-      const [res, nativeActionToken] = await Promise.all([
-        generateOrFetchInsightForUser(
-          supabase,
-          userId,
-          activeSettings,
-          integ?.gemini_api_key || null,
-          ist.dateStr,
-          forceGen,
-          allowSysGemini
-        ),
-        signNotifActionToken(supabase, userId, tokenVer),
-      ]);
-      return jsonResp({
-        ok: true,
-        today: ist.dateStr,
-        native_action_token: nativeActionToken,
-        preferences: {
-          ai_insights_enabled: activeSettings?.ai_insights_enabled !== false,
-          daily_notification_enabled: activeSettings?.daily_notification_enabled !== false,
-          notification_time: activeSettings?.notification_time || "09:00",
-        },
-        ...res,
-      }, 200, req);
+      try {
+        const [res, nativeActionToken] = await Promise.all([
+          generateOrFetchInsightForUser(
+            supabase,
+            userId,
+            activeSettings,
+            userAiConfig,
+            ist.dateStr,
+            forceGen,
+            prevAiError,
+            false
+          ),
+          signNotifActionToken(supabase, userId, tokenVer),
+        ]);
+        return jsonResp({
+          ok: true,
+          today: ist.dateStr,
+          native_action_token: nativeActionToken,
+          preferences: {
+            ai_insights_enabled: activeSettings?.ai_insights_enabled !== false,
+            daily_notification_enabled: activeSettings?.daily_notification_enabled !== false,
+            notification_time: activeSettings?.notification_time || "09:00",
+          },
+          ...res,
+        }, 200, req);
+      } catch (aiErr: any) {
+        if (aiErr?.code === "PERSONAL_AI_ERROR") {
+          return jsonResp(
+            { ok: false, code: "PERSONAL_AI_ERROR", error: aiErr.message },
+            aiErr.httpStatus || 502,
+            req
+          );
+        }
+        throw aiErr;
+      }
     }
 
     if (action === "submitFeedback") {

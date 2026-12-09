@@ -617,6 +617,12 @@ async function loadAllData() {
       escapeHtml,
       engineUrl: ENGINE_URL,
     });
+    window.VitalArcAiSettings?.init?.({
+      apiCall,
+      getIntegration: () => state.integration,
+      loadAllData,
+      toast: showToast,
+    });
     // v166 — Pro deneme / mağaza: plan modülüne API, yeniden yükleme ve Supabase istemcisi verilir.
     window.VitalArcPlan?.configure?.({ apiCall, reload: () => loadAllData(), toast: showToast, sb });
     window.VitalArcPlan?.initForUser?.(state.settings, state.auth);
@@ -3040,7 +3046,8 @@ function renderDashboard() {
   document.getElementById("ai-headline").textContent = brief.headline || "Günün Performans Koçu Reçetesi";
   document.getElementById("ai-source-tag").textContent =
     brief.source && brief.source !== "LOCAL_DETERMINISTIC"
-      ? `Gemini 3 Flash AI (${String(brief.source).replace("models/", "")})`
+      ? window.VitalArcAiSettings?.formatModelLabel?.(brief.source) ||
+        `YZ Koçu (${String(brief.source).replace("models/", "")})`
       : "Yerel Deterministik Performans Koçu";
   const trDays = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
   const dIdx = new Date(`${latest.log_date}T12:00:00Z`).getUTCDay();
@@ -8186,6 +8193,7 @@ function renderSettings(force = false) {
   document.getElementById("hc-integration-card")?.classList.toggle("hidden", !isHc);
   document.getElementById("garmin-integration-card")?.classList.toggle("hidden", isHc);
   if (isHc) window.VitalArcHC?.renderConnectionCard?.();
+  window.VitalArcAiSettings?.render?.();
 
   const baseEl = document.getElementById("inp-garmin-base");
   const gBadge = document.getElementById("settings-garmin-status-badge");
@@ -8208,7 +8216,7 @@ function renderSettings(force = false) {
   if (gHint && integ) {
     gHint.dataset.state = connState;
     if (integ.connection_status === "CONNECTED") {
-      gHint.innerHTML = `Garmin API bağlı (<strong>${escapeHtml(integ.garmin_key_hint || "Anahtar kayıtlı")}</strong>)${integ.has_personal_gemini_key ? " · Kişisel Gemini anahtarı aktif" : " · Ortak AI koçu aktif"}`;
+      gHint.innerHTML = `Garmin API bağlı (<strong>${escapeHtml(integ.garmin_key_hint || "Anahtar kayıtlı")}</strong>)`;
     } else if (integ.connection_status === "ERROR") {
       gHint.innerHTML = `Son bağlantı denemesi başarısız: <strong>${escapeHtml(integ.last_error || "API yanıt vermedi")}</strong>`;
     } else if (integ.has_garmin_key) {
@@ -8486,7 +8494,6 @@ window.saveGarminIntegration = async function (ev) {
   ev.preventDefault();
   const baseUrl = document.getElementById("inp-garmin-base").value.trim();
   const garminKey = document.getElementById("inp-garmin-key").value.trim();
-  const geminiKey = document.getElementById("inp-gemini-key").value.trim();
   const btn = document.getElementById("btn-save-garmin");
 
   if (baseUrl) {
@@ -8512,7 +8519,6 @@ window.saveGarminIntegration = async function (ev) {
       sync_now: true,
     };
     if (garminKey) payload.garmin_api_key = garminKey;
-    if (geminiKey) payload.gemini_api_key = geminiKey;
 
     const res = await apiCall(payload);
     const json = await res.json();
@@ -8520,7 +8526,6 @@ window.saveGarminIntegration = async function (ev) {
       throw new Error(json.error || "Garmin API bağlantısı kurulamadı.");
     }
     document.getElementById("inp-garmin-key").value = "";
-    document.getElementById("inp-gemini-key").value = "";
     await loadAllData();
     showToast("Garmin API bağlandı ve ilk verileriniz çekildi!");
   } catch (err) {
@@ -8565,7 +8570,9 @@ window.triggerEngine = async function (action, extraOrForce = false) {
     }
     await loadAllData();
     if (action === "aylikCeoRaporu") switchCeoMode("monthly");
-    if (action === "gunlukGarminAnalizi" && json.wake_ready === false) {
+    if (action === "gunlukGarminAnalizi" && json.ai_warning) {
+      showToast(json.ai_warning);
+    } else if (action === "gunlukGarminAnalizi" && json.wake_ready === false) {
       showToast("Veriler güncellendi · Sabah raporu uyku kaydı kesinleşince hazırlanır");
     } else {
       showToast(`Tamamlandı: ${action}`);
@@ -8837,7 +8844,7 @@ window.submitCoachChat = async function (ev) {
   if (!q) return;
   const replyBox = document.getElementById("coach-chat-reply");
   replyBox.style.display = "block";
-  replyBox.innerHTML = `<span class="card-sub">Gemini AI verilerini analiz ediyor...</span>`;
+  replyBox.innerHTML = `<span class="card-sub">YZ koç verilerini analiz ediyor...</span>`;
   try {
     const res = await apiCall({ action: "askCoach", question: q });
     const json = await res.json();
@@ -8851,7 +8858,10 @@ window.submitCoachChat = async function (ev) {
     const items = Array.isArray(r.action_items) && r.action_items.length
       ? `<ul style="margin:6px 0 0 18px; color:var(--emerald);">${r.action_items.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul>`
       : "";
-    const modelLabel = String(r.model_used || r.source || "Gemini AI").replace("models/", "");
+    const rawModel = r.model_used || r.source || "";
+    const modelLabel = rawModel
+      ? window.VitalArcAiSettings?.formatModelLabel?.(rawModel) || String(rawModel).replace("models/", "")
+      : "Yapay Zeka";
     const rotNames = {
       chest_arms: "Kochler - Göğüs & Ön Kol",
       shoulders_back: "Kochler - Omuz & Sırt",
@@ -9921,10 +9931,11 @@ window.logoutApp = async function () {
   if (coachReply) coachReply.innerHTML = "";
   const coachQ = document.getElementById("coach-question-input");
   if (coachQ) coachQ.value = "";
-  ["inp-garmin-key", "inp-gemini-key", "inp-hc-gemini-key", "archive-search"].forEach((id) => {
+  ["inp-garmin-key", "archive-search"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.value = "";
   });
+  window.VitalArcAiSettings?.resetInputs?.();
   ["rolling-doc-list", "biometrics-archive-table", "wk-list"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.innerHTML = "";
