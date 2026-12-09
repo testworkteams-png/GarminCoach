@@ -2508,9 +2508,16 @@ function renderDashboard() {
   const focusProf = window.VitalArcHomeLayout?.apply?.(focusProfBase, s) || focusProfBase;
   window.VitalArcOnboarding?.renderGoalCard?.(focusProf, s, state);
   window.VitalArcOnboarding?.renderProfileCard?.(s);
+  // v210 — Bugünün bulgusu (daily-finding.js); varsayılan sıra hazırlık kartının hemen altı.
+  try {
+    window.VitalArcFinding?.render?.(state);
+  } catch (e) {
+    console.warn("daily finding render failed", e);
+  }
   if (focusProf?.orders) {
     const orderTargets = [
       ["home-profile-card", 14],
+      ["home-finding-card", focusProf.orders.finding ?? (focusProf.orders.readiness ?? 10) + 2],
       ["home-goal-card", 15],
       ["home-readiness-hero", focusProf.orders.readiness],
       ["cycle-dashboard-card", focusProf.orders.cycle],

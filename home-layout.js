@@ -9,6 +9,7 @@
   // Hazırlık kartı her zaman görünür (ana sayfanın çekirdeği); diğerleri gizlenebilir.
   const SECTIONS = [
     { key: "readiness", id: "home-readiness-hero", label: "Hazırlık & öne çıkan metrikler", locked: true },
+    { key: "finding", id: "home-finding-card", label: "Bugünün bulgusu" },
     { key: "goal", id: "home-goal-card", label: "Hedefim" },
     { key: "biometrics", id: "home-bars-card", label: "Biyometri barları" },
     { key: "cycle", id: "cycle-dashboard-card", label: "Döngü" },
@@ -177,7 +178,7 @@
   }
   function autoOrderOf(prof) {
     return cleanOrder(
-      Object.entries({ goal: 15, ...(prof.orders || {}) })
+      Object.entries({ finding: 12, goal: 15, ...(prof.orders || {}) })
         .sort((a, b) => a[1] - b[1])
         .map(([k]) => k)
     );

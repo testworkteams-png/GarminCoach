@@ -8157,6 +8157,143 @@ html[data-theme="weather_sunny"] .ribbon-sep {
   flex-shrink: 0;
 }
 
+/* v210 — Bugünün bulgusu */
+.va-df-card {
+  padding: 16px 18px;
+}
+.va-df-card.hidden {
+  display: none;
+}
+.va-df-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.va-df-kicker {
+  font-family: "Barlow Condensed", sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent, #d4943a);
+}
+.va-df-conf {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border, rgba(236, 234, 226, 0.18));
+  color: var(--text-muted);
+}
+.va-df-conf.is-strong {
+  border-color: var(--accent, #d4943a);
+  color: var(--accent, #d4943a);
+}
+.va-df-text {
+  margin: 10px 0 12px;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+.va-df-bars {
+  display: grid;
+  gap: 8px;
+}
+.va-df-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.4fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+.va-df-bar-lbl {
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.va-df-n {
+  color: var(--text-muted);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 10px;
+}
+.va-df-bar-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-2, rgba(236, 234, 226, 0.08));
+  overflow: hidden;
+}
+.va-df-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent, #d4943a);
+}
+.va-df-bar + .va-df-bar .va-df-bar-fill {
+  background: var(--text-muted);
+  opacity: 0.6;
+}
+.va-df-bar-val {
+  font-family: "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.va-df-action {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.va-df-action strong {
+  color: var(--text-primary);
+}
+.va-df-foot {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.va-df-foot-note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.va-df-foot .va-df-foot-note {
+  margin: 0;
+}
+.va-df-btns {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.va-df-btn {
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border, rgba(236, 234, 226, 0.18));
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.va-df-btn.is-on {
+  border-color: var(--accent, #d4943a);
+  color: var(--accent, #d4943a);
+}
+.va-df-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2, rgba(236, 234, 226, 0.08));
+  overflow: hidden;
+}
+.va-df-progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent, #d4943a);
+}
+
 /* v209 — Çoklu saat: Biyometri kartında değerlerin hangi saatlerden geldiği */
 .home-bio-src {
   margin: 8px 0 0;
