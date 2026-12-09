@@ -1817,85 +1817,11 @@ async function buildBpReadingNotice(
   return { title, body: lines.join("\n"), color: cat.color, measured_at: new Date(latest.ms).toISOString() };
 }
 
-// v87 (web v201) — Yeni tartı ölçümü bildirimi: son tartıya ve 7 günlük ortalamaya göre fark, yağ oranı değişimi,
-// 30 günlük eğilim ve büyük günlük oynamada "su/tuz" notu. Yalnız son 6 saatte alınmış ölçüm bildirilir.
-async function buildBodyReadingNotice(
-  supabase: any,
-  userId: string,
-  settings: any,
-  newRows: Array<{ measured_at: string; weight_kg: number; body_fat_pct: number | null }>,
-): Promise<{ title: string; body: string; measured_at: string } | null> {
-  const rows = newRows
-    .map((r) => ({ ...r, ms: Date.parse(r.measured_at) }))
-    .filter((r) => Number.isFinite(r.ms) && Number.isFinite(Number(r.weight_kg)))
-    .sort((a, b) => b.ms - a.ms);
-  if (!rows.length) return null;
-  const latest = rows[0];
-  if (Date.now() - latest.ms > 6 * 3600 * 1000 || latest.ms - Date.now() > 10 * 60 * 1000) return null;
-  const w = Number(latest.weight_kg);
-  const fmt = (n: number, d = 1) => n.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
-  const sgn = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "±");
-
-  const { data: hist } = await supabase
-    .from("body_composition")
-    .select("measured_at, weight_kg, body_fat_pct")
-    .eq("user_id", userId)
-    .gte("measured_at", new Date(latest.ms - 35 * 86400 * 1000).toISOString())
-    .lt("measured_at", new Date(latest.ms - 60 * 1000).toISOString())
-    .order("measured_at", { ascending: false })
-    .limit(200);
-  const prior = (hist || []).filter((h: any) => Number.isFinite(Number(h.weight_kg)) && Number(h.weight_kg) > 0);
-
-  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hour12: false })
-    .formatToParts(new Date(latest.ms));
-  const hh = Number(parts.find((p) => p.type === "hour")?.value || 0) % 24;
-  const mm = parts.find((p) => p.type === "minute")?.value || "00";
-  const period = hh >= 5 && hh < 11 ? "sabah" : hh >= 11 && hh < 17 ? "öğleden sonra" : hh >= 17 && hh < 23 ? "akşam" : "gece";
-
-  const segs: string[] = [];
-  let lastDelta: number | null = null;
-  if (prior.length) {
-    const last = prior[0];
-    lastDelta = Math.round((w - Number(last.weight_kg)) * 10) / 10;
-    segs.push(`son tartıya göre ${sgn(lastDelta)}${fmt(Math.abs(lastDelta))} kg`);
-    const p7 = prior.filter((h: any) => Date.parse(h.measured_at) >= latest.ms - 7 * 86400 * 1000);
-    if (p7.length >= 2) {
-      const a7 = p7.reduce((a: number, h: any) => a + Number(h.weight_kg), 0) / p7.length;
-      const d7 = Math.round((w - a7) * 10) / 10;
-      segs.push(Math.abs(d7) < 0.2 ? "7 günlük ortalamanla aynı" : `7 günlük ortalamanın ${fmt(Math.abs(d7))} kg ${d7 > 0 ? "üstünde" : "altında"}`);
-    }
-  } else {
-    segs.push("ilk tartı kaydın — eğilim birkaç ölçümden sonra görünür");
-  }
-  const lines: string[] = [`${period} ${String(hh).padStart(2, "0")}:${mm} — ${segs.join("; ")}.`];
-
-  const fat = latest.body_fat_pct != null ? Number(latest.body_fat_pct) : null;
-  if (fat != null && Number.isFinite(fat)) {
-    const lastFat = prior.find((h: any) => h.body_fat_pct != null);
-    const fd = lastFat ? Math.round((fat - Number(lastFat.body_fat_pct)) * 10) / 10 : null;
-    lines.push(`Yağ oranı %${fmt(fat)}${fd != null && Math.abs(fd) >= 0.1 ? ` (${sgn(fd)}${fmt(Math.abs(fd))})` : ""}.`);
-  }
-  const old = prior.filter((h: any) => Date.parse(h.measured_at) <= latest.ms - 25 * 86400 * 1000);
-  if (old.length) {
-    const o = old[old.length - 1];
-    const d30 = Math.round((w - Number(o.weight_kg)) * 10) / 10;
-    if (Math.abs(d30) >= 0.3) lines.push(`Son ~30 günde ${sgn(d30)}${fmt(Math.abs(d30))} kg.`);
-  }
-  if (lastDelta != null && Math.abs(lastDelta) >= 1.5 && prior.length && latest.ms - Date.parse(prior[0].measured_at) <= 3 * 86400 * 1000) {
-    lines.push("Günlük 1-2 kg oynama çoğunlukla su, tuz ve sindirimdendir; tek tartıya değil haftalık eğilime bak.");
-  }
-
-  const firstName = formatAthleteFirstName(settings?.display_name);
-  const deltaTitle = lastDelta != null && Math.abs(lastDelta) >= 0.1 ? ` (${sgn(lastDelta)}${fmt(Math.abs(lastDelta))})` : "";
-  const title = `⚖️ ${firstName ? `${firstName}, k` : "K"}ilon ${fmt(w)} kg${deltaTitle}`;
-  return { title, body: lines.join("\n"), measured_at: new Date(latest.ms).toISOString() };
-}
-
 async function sendUserNotification(
   supabase: any,
   userId: string,
   notif: {
-    type: "MORNING_REPORT" | "WORKOUT_REPORT" | "WEEKLY_CEO" | "MONTHLY_CEO" | "HEALTH_ALERT" | "APP_UPDATE" | "ADMIN_ALERT" | "BP_READING" | "BODY_READING";
+    type: "MORNING_REPORT" | "WORKOUT_REPORT" | "WEEKLY_CEO" | "MONTHLY_CEO" | "HEALTH_ALERT" | "APP_UPDATE" | "ADMIN_ALERT" | "BP_READING";
     title: string;
     body: string;
     payload?: Record<string, any>;
@@ -1946,7 +1872,6 @@ async function sendUserNotification(
         APP_UPDATE: "Uygulama Güncellemesi",
         ADMIN_ALERT: "Yönetim",
         BP_READING: "Tansiyon Ölçümü",
-        BODY_READING: "Tartı Ölçümü",
       };
       const fullBody = String(notif.body || "").trim();
       const firstLine = fullBody.split("\n")[0]?.trim() || "";
@@ -7951,7 +7876,6 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
       }
 
       let syncedBody = 0;
-      const newBodyRows: any[] = [];
       if (rawBodyRecs.length > 0) {
         const { data: existingHcBody } = await supabase
           .from("body_composition")
@@ -7989,11 +7913,6 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
           });
           if (!bodyInsErr) {
             syncedBody++;
-            newBodyRows.push({
-              measured_at: new Date(measuredMs).toISOString(),
-              weight_kg: Number(weightKg.toFixed(2)),
-              body_fat_pct: clampOptNum(rec.body_fat_pct, 2, 70, false),
-            });
           }
           existingTimes.push(measuredMs);
         }
@@ -8132,30 +8051,6 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         }
       }
 
-      // v87 (web v201) — Yeni tartı ölçümü bildirimi (son 6 saat; tekil indeks uq_body_comp_user_measured_at ile bir kez).
-      let bodyNotice: { title: string; body: string } | null = null;
-      if (newBodyRows.length > 0) {
-        try {
-          const bn = await buildBodyReadingNotice(supabase, userId, settings, newBodyRows);
-          if (bn) {
-            bodyNotice = { title: bn.title, body: bn.body };
-            if (wantReadingPush) {
-              await sendUserNotification(supabase, userId, {
-                type: "BODY_READING",
-                title: bn.title,
-                body: bn.body,
-                channel: "reminders",
-                color: "#d4943a",
-                payload: { tab: "body", measured_at: bn.measured_at },
-                extra_data: { notif_id: deterministicReportNotifId(`BODY_READING:${bn.measured_at}`) },
-              });
-            }
-          }
-        } catch (e) {
-          console.error("body notice failed", e);
-        }
-      }
-
       let syncedCycles = 0;
       const validCycleDates = [...new Set(
         rawMenstrual
@@ -8184,7 +8079,6 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
           ok: true,
           scope: bpWatchOnly ? "bp_watch" : "accessory",
           bp_notice: bpNotice ? { title: bpNotice.title, body: bpNotice.body } : null,
-          body_notice: bodyNotice,
           synced_days: 0,
           synced_activities: 0,
           synced_body: syncedBody,
@@ -8258,7 +8152,6 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         synced_cycles: syncedCycles,
         daily_analysis: dailyResult,
         bp_notice: bpNotice ? { title: bpNotice.title, body: bpNotice.body } : null,
-        body_notice: bodyNotice,
       });
     }
 
