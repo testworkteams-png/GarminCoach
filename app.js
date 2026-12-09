@@ -1418,6 +1418,10 @@ function renderHomeLiveCockpit(latest) {
     return true;
   };
 
+  const cardioSum = window.VitalArcCardio?.getLatestSummary?.() || {};
+  const bpSum = cardioSum.bp || { hasData: false };
+  const ecgSum = cardioSum.ecg || { hasData: false };
+
   if (vitalsStripEl) {
     const nightSuffix = !nightIsToday && nightDateShort !== "--" ? ` · ${nightDateShort}` : "";
     const vitalCatalog = {
@@ -1478,6 +1482,26 @@ function renderHomeLiveCockpit(latest) {
       if (!vitalCatalog[k] || !isBarSupported(k)) continue;
       if (!picked.some((p) => p.key === k)) picked.push(vitalCatalog[k]);
     }
+    // v180 — Tansiyon ve EKG kaydı olan kullanıcıda kapalı Biyometri görünümüne iki kutu daha eklenir (3. satır).
+    if (bpSum.hasData) {
+      picked.push({
+        key: "bp",
+        label: "Tansiyon",
+        val: `${bpSum.systolic}/${bpSum.diastolic}`,
+        sub: `${bpSum.statusLabel}${bpSum.pulse_bpm != null ? ` · ${bpSum.pulse_bpm} bpm` : ""} · ${bpSum.dateShort}`,
+        subColor: bpSum.color || "var(--text-secondary)",
+      });
+    }
+    if (ecgSum.hasData) {
+      picked.push({
+        key: "ecg",
+        label: "EKG",
+        val: ecgSum.statusLabel,
+        sub: `${ecgSum.avg_hr != null ? `${ecgSum.avg_hr} bpm · ` : ""}${ecgSum.dateShort}`,
+        subColor: ecgSum.color || "var(--text-secondary)",
+      });
+    }
+    vitalsStripEl.setAttribute("data-count", String(picked.length));
     vitalsStripEl.innerHTML = picked
       .map(
         (v) => `
@@ -1490,9 +1514,6 @@ function renderHomeLiveCockpit(latest) {
       .join("");
   }
 
-  const cardioSum = window.VitalArcCardio?.getLatestSummary?.() || {};
-  const bpSum = cardioSum.bp || { hasData: false };
-  const ecgSum = cardioSum.ecg || { hasData: false };
 
   const groupNight = [
     {

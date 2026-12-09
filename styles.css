@@ -19014,3 +19014,14 @@ html[data-theme="weather_sunny"] .ecg-ai-box { background: rgba(168, 109, 28, 0.
 html[data-theme="weather_sunny"] .ecg-trace { border-color: rgba(0, 0, 0, 0.12); }
 html[data-theme="weather_sunny"] .ecg-trace > p { background: #f1f2ee; }
 html[data-theme="weather_sunny"] .ecg-trend-note { background: rgba(0, 0, 0, 0.035); }
+
+/* v180 — Biyometri kapalı görünümünde Tansiyon/EKG kutuları: 5–6 kutuda ızgara boşluk bırakmaz */
+#tab-dashboard .home-vitals-strip[data-count="5"] .vital-tile:last-child,
+#tab-dashboard .home-vitals-strip[data-count="3"] .vital-tile:last-child { grid-column: span 2; }
+@media (min-width: 760px) {
+  #tab-dashboard .home-vitals-strip[data-count="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  #tab-dashboard .home-vitals-strip[data-count="6"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #tab-dashboard .home-vitals-strip[data-count="5"] .vital-tile:last-child,
+  #tab-dashboard .home-vitals-strip[data-count="3"] .vital-tile:last-child { grid-column: auto; }
+  #tab-dashboard .home-vitals-strip[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
