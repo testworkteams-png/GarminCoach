@@ -1352,6 +1352,7 @@
       viewDeviceSources() +
       viewHcDiag() +
       viewAiTier() +
+      viewBeta() +
       section("Hızlı bağlantılar", "Harici yönetim konsolları", links)
     );
   }
@@ -1478,6 +1479,70 @@
     }
     if (_state.tab === "system") renderView();
   }
+
+  // v195 — Beta özellikleri: kişi bazında bayrak (athlete_settings.feature_flags; yalnızca yönetici RPC'si değiştirir).
+  const BETA_FLAGS = [{ key: "home_layout", label: "Ana sayfamı düzenle" }];
+  function viewBeta() {
+    if (_state.beta == null && !_state.betaLoading) loadBeta();
+    const list = _state.beta;
+    let body;
+    if (_state.betaErr) body = `<div class="adm-empty is-crit">${ic("alert")}<div><strong>Liste alınamadı</strong><p>${esc(_state.betaErr)}</p></div></div>`;
+    else if (list == null) body = `<div class="adm-allgood"><span>Yükleniyor…</span></div>`;
+    else
+      body = `<ul class="adm-issues">${list
+        .map((u) => {
+          const flags = u.feature_flags || {};
+          const toggles = BETA_FLAGS.map(
+            (f) => `<label class="adm-beta-toggle"><input type="checkbox" data-adm-beta-uid="${esc(u.user_id)}" data-adm-beta-flag="${esc(f.key)}" ${flags[f.key] === true ? "checked" : ""}/> ${esc(f.label)}</label>`
+          ).join("");
+          const on = BETA_FLAGS.some((f) => flags[f.key] === true);
+          return `<li class="adm-issue is-${on ? "info" : "ok"}">
+            <span class="adm-issue-dot"></span>
+            <div class="adm-issue-copy"><strong>${esc(u.display_name || "Kullanıcı")}</strong><span>${esc(u.device_brand || "—")}${u.has_home_layout ? " · kişisel ana sayfa düzeni kayıtlı" : ""}</span>
+              <div class="adm-hcd-chips">${toggles}</div></div>
+          </li>`;
+        })
+        .join("")}</ul>`;
+    return section(
+      "Beta özellikleri",
+      "Yeni özellikleri önce seçili kişilerde dene. İşaretli kullanıcı özelliği bir sonraki açılışta görür; kaldırınca bugünkü görünüme döner (kayıtlı tercihi silinmez).",
+      body,
+      `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadBeta(true)">Yenile</button>`
+    );
+  }
+  async function loadBeta(force) {
+    if (!_state.sb || (_state.betaLoading && !force)) return;
+    _state.betaLoading = true;
+    try {
+      const { data, error } = await _state.sb.rpc("admin_feature_flags");
+      if (error) throw new Error(error.message);
+      _state.beta = Array.isArray(data) ? data : [];
+      _state.betaErr = null;
+    } catch (e) {
+      _state.betaErr = String(e?.message || e);
+      _state.beta = [];
+    } finally {
+      _state.betaLoading = false;
+    }
+    if (_state.tab === "system") renderView();
+  }
+  document.addEventListener("change", async (ev) => {
+    const cb = ev.target?.closest?.("[data-adm-beta-flag]");
+    if (!cb || !_state.sb) return;
+    const uid = cb.getAttribute("data-adm-beta-uid");
+    const flag = cb.getAttribute("data-adm-beta-flag");
+    cb.disabled = true;
+    try {
+      const { error } = await _state.sb.rpc("admin_set_feature_flag", { p_user_id: uid, p_flag: flag, p_on: cb.checked });
+      if (error) throw new Error(error.message);
+      window.showToast?.(cb.checked ? "Beta özelliği açıldı." : "Beta özelliği kapatıldı.");
+      await loadBeta(true);
+    } catch (e) {
+      cb.checked = !cb.checked;
+      cb.disabled = false;
+      window.showToast?.(`Hata: ${e.message}`);
+    }
+  });
 
   async function loadHcDiag(force) {
     if (!_state.sb || (_state.hcDiagLoading && !force)) return;
@@ -1794,6 +1859,7 @@
     addDeviceSource,
     loadHcDiag,
     loadAiTier,
+    loadBeta,
     isAdmin: () => _state.isAdmin,
   };
 })();

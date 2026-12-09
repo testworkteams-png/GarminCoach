@@ -1410,7 +1410,9 @@ function renderHomeLiveCockpit(latest) {
   const sleepDiffMin = sleepNowSec != null && sleepPrevSec != null ? Math.round((sleepNowSec - sleepPrevSec) / 60) : 0;
   const sleepDeltaTxt = Math.abs(sleepDiffMin) >= 10 ? ` · ${sleepDiffMin > 0 ? "+" : ""}${sleepDiffMin}dk dün` : "";
 
-  const focusProf = window.GarminProfile?.getHomeProfile?.(s) || window.GarminProfile?.getFocusProfile?.(s.focus_mode) || { vitalKeys: ["sleep", "hrv", "bb", "today_live"] };
+  const focusProfBase = window.GarminProfile?.getHomeProfile?.(s) || window.GarminProfile?.getFocusProfile?.(s.focus_mode) || { vitalKeys: ["sleep", "hrv", "bb", "today_live"] };
+  // v195 — Beta: kullanıcının ana sayfa düzeni (öne çıkan metrikler) — home-layout.js
+  const focusProf = window.VitalArcHomeLayout?.apply?.(focusProfBase, s) || focusProfBase;
   const isBarSupported = (key) => {
     if (key === "hrv") return caps.hrv !== false;
     if (key === "bb") return caps.body_battery !== false;
@@ -2436,7 +2438,9 @@ function renderDashboard() {
   const s = state.settings || {};
 
   // Odak modu / v151 ilk giriş anketine göre Ana Ekran kart sırasını ayarla
-  const focusProf = window.GarminProfile?.getHomeProfile?.(s) || window.GarminProfile?.getFocusProfile?.(s.focus_mode);
+  const focusProfBase = window.GarminProfile?.getHomeProfile?.(s) || window.GarminProfile?.getFocusProfile?.(s.focus_mode);
+  // v195 — Beta: kullanıcının ana sayfa düzeni (sıra) — home-layout.js
+  const focusProf = window.VitalArcHomeLayout?.apply?.(focusProfBase, s) || focusProfBase;
   window.VitalArcOnboarding?.renderGoalCard?.(focusProf, s, state);
   if (focusProf?.orders) {
     const orderTargets = [
@@ -2453,6 +2457,8 @@ function renderDashboard() {
       if (el && ord != null) el.style.order = String(ord);
     });
   }
+  window.VitalArcHomeLayout?.init?.({ getSettings: () => state.settings });
+  window.VitalArcHomeLayout?.applyDom?.(s);
 
   // Cihaz yeteneklerine göre karusel slaytlarını & kısayol çiplerini filtrele
   const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(s, state.biometrics) || {};
