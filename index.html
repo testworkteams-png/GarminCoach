@@ -2174,7 +2174,9 @@
                   <button type="button" id="btn-hc-connect" class="btn btn-primary" onclick="window.VitalArcHC?.requestPermissions?.()">Health Connect'i Bağla</button>
                   <button type="button" id="btn-hc-sync-now" class="btn btn-cyan" onclick="window.VitalArcHC?.syncNow?.({ days: 14, silent: false })">Şimdi Senkronize Et (14G)</button>
                   <button type="button" id="btn-hc-open-settings" class="btn" onclick="window.VitalArcHC?.openSettings?.()">Health Connect Ayarları</button>
+                  <button type="button" id="btn-hc-diagnose" class="btn" data-hcd-act="open">Bağlantı Kontrolü</button>
                 </div>
+                <div id="hc-diag-summary" class="hcd-inline hidden" role="status"></div>
 
                 <details class="reg-guide-details" style="margin-top:14px;">
                   <summary>Galaxy Watch / Fitbit verileri nasıl bağlanır? (Adım adım)</summary>
@@ -3290,6 +3292,7 @@
   <script defer src="lab-reports.js"></script>
   <script defer src="cardio-bp-ecg.js"></script>
   <script defer src="bp-doctor-report.js"></script>
+  <script defer src="hc-diagnostics.js"></script>
   <script defer src="ai-provider-settings.js"></script>
   <script defer src="app.js"></script>
 </body>

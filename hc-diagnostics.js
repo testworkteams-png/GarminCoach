@@ -1,0 +1,334 @@
+// v192 — Health Connect bağlantı kontrolü. APK v1.0.39+ `diagnoseAsync` her veri türü için VitalArc okuma iznini, son 30 günde
+// Health Connect'teki kayıt sayısını ve kaydı yazan uygulamaları döndürür. Bu modül sonucu kullanıcıya "neden gelmiyor"
+// sorusunun cevabı olarak gösterir (izin yok / kaynak uygulama Health Connect'e yazmıyor / Health Connect'te var ama
+// VitalArc'a gelmedi / saat bu veriyi sağlamıyor), sonucu `athlete_settings.hc_diagnostics`'e yazar (yönetici paneli okur)
+// ve 12 saatte bir sessizce tekrarlar.
+(function () {
+  "use strict";
+
+  // [anahtar, etiket, grup, saat yeteneği anahtarı]
+  // grup: core = saatten beklenen temel veri, watch = saat destekliyorsa, opt = isteğe bağlı (tartı, tansiyon aleti, döngü)
+  const TYPES = [
+    ["sleep", "Uyku", "core", null],
+    ["heart_rate", "Nabız", "core", null],
+    ["resting_hr", "Dinlenik nabız", "core", null],
+    ["steps", "Adım", "core", null],
+    ["exercise", "Antrenman", "core", null],
+    ["hrv", "HRV", "watch", "hrv"],
+    ["spo2", "SpO₂", "watch", "spo2"],
+    ["respiration", "Solunum", "watch", "respiration"],
+    ["vo2max", "VO₂ maks", "watch", "vo2_max"],
+    ["skin_temp", "Cilt ısısı", "watch", "skin_temp"],
+    ["blood_pressure", "Tansiyon", "opt", null],
+    ["weight", "Kilo", "opt", null],
+    ["body_fat", "Yağ oranı", "opt", null],
+    ["menstruation", "Regl", "opt", null],
+  ];
+  const AUTO_MS = 12 * 3600 * 1000;
+  const _pending = new Map();
+  let _seq = 0;
+  let _running = null;
+  let _last = null;
+
+  const esc = (v) =>
+    String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const C = () => window.VitalArcCardio || {};
+  const HC = () => window.VitalArcHC || {};
+
+  function settings() {
+    return HC().getSettings?.() || {};
+  }
+  function uid() {
+    return HC().getAuth?.()?.userId || C().getAuth?.()?.userId || "";
+  }
+  function supported() {
+    return typeof window.VitalArcHealthConnect?.diagnoseAsync === "function";
+  }
+  function lsKey() {
+    return `vitalarc_hc_diag_${uid()}`;
+  }
+  function loadLast() {
+    if (_last) return _last;
+    try {
+      _last = JSON.parse(localStorage.getItem(lsKey()) || "null");
+    } catch (_) {
+      _last = null;
+    }
+    if (!_last && settings().hc_diagnostics) _last = settings().hc_diagnostics;
+    return _last;
+  }
+
+  // Kaynak paket → okunur ad (cihaz kataloğu, sonra Health Connect kaynak etiketleri, sonra paket adı).
+  function appName(pkg) {
+    const l = HC().sourceLabel?.(pkg);
+    if (l && l !== pkg) return l;
+    const m = C().matchDevice?.(pkg);
+    return m?.brand || pkg;
+  }
+
+  function watchAppName(s) {
+    const b = String(s?.device_brand || "").toLowerCase();
+    if (b === "samsung") return "Samsung Health";
+    if (b === "fitbit") return "Fitbit / Google Health";
+    return "saatinin uygulaması";
+  }
+
+  // ---- Native çağrı ----
+  function runNative() {
+    if (!supported()) return Promise.reject(new Error("unsupported"));
+    const cbId = `hcd_${Date.now()}_${++_seq}`;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        _pending.delete(cbId);
+        reject(new Error("Health Connect kontrolü zaman aşımına uğradı (45 sn)."));
+      }, 45000);
+      _pending.set(cbId, { resolve, reject, timer });
+      try {
+        window.VitalArcHealthConnect.diagnoseAsync(cbId);
+      } catch (e) {
+        clearTimeout(timer);
+        _pending.delete(cbId);
+        reject(e);
+      }
+    });
+  }
+
+  function onNativeDiagResult(cbId, json, err) {
+    const p = _pending.get(cbId);
+    if (!p) return;
+    _pending.delete(cbId);
+    clearTimeout(p.timer);
+    if (err) return p.reject(new Error(err));
+    try {
+      p.resolve(typeof json === "string" ? JSON.parse(json) : json);
+    } catch (_) {
+      p.reject(new Error("Kontrol sonucu okunamadı."));
+    }
+  }
+
+  async function run() {
+    if (_running) return _running;
+    _running = (async () => {
+      const d = await runNative();
+      const apk = HC().getInstalledApkName?.() || null;
+      const diag = { ...d, apk };
+      _last = diag;
+      try {
+        localStorage.setItem(lsKey(), JSON.stringify(diag));
+      } catch (_) {}
+      const sb = C().getSb?.();
+      const id = uid();
+      if (sb && id) {
+        try {
+          await sb.from("athlete_settings").update({ hc_diagnostics: diag }).eq("user_id", id);
+        } catch (_) {}
+      }
+      renderSummary();
+      return diag;
+    })();
+    try {
+      return await _running;
+    } finally {
+      _running = null;
+    }
+  }
+
+  // ---- Değerlendirme ----
+  // Dönen satır: { key, label, group, state, title, hint, sources }
+  // state: ok | perm | nodata | notsynced | unsupported | error | skip
+  function analyze(diag, s, opts) {
+    s = s || {};
+    const caps = s.device_capabilities || {};
+    const female = String(s.gender || "").toLowerCase() === "female";
+    const bpLogs = (opts && opts.bpLogs) || null;
+    const rows = [];
+    const types = diag?.types || {};
+    TYPES.forEach(([key, label, group, cap]) => {
+      const t = types[key];
+      if (!t) return;
+      if (key === "menstruation" && !female && !(t.count > 0)) return;
+      const srcs = Object.entries(t.origins || {})
+        .sort((a, b) => b[1] - a[1])
+        .map(([pkg, n]) => ({ pkg, name: appName(pkg), n }));
+      const row = { key, label, group, sources: srcs, count: t.count || 0, more: Boolean(t.more) };
+      const capOff = group === "watch" && cap && caps[cap] === false && !(t.count > 0);
+      if (capOff) {
+        row.state = "unsupported";
+        row.title = "Saatin bu veriyi sağlamıyor";
+        row.hint = "";
+      } else if (t.error) {
+        row.state = "error";
+        row.title = "Okunamadı";
+        row.hint = String(t.error);
+      } else if (!t.granted) {
+        row.state = "perm";
+        row.title = "VitalArc'ın okuma izni yok";
+        row.hint = "\"İzinleri güncelle\"ye bas ve Health Connect ekranında bu veri türünü aç.";
+      } else if (!t.count) {
+        if (group === "watch" && cap && caps[cap] === false) {
+          row.state = "unsupported";
+          row.title = "Saatin bu veriyi sağlamıyor";
+          row.hint = "";
+        } else if (group === "opt") {
+          row.state = "nodata";
+          row.title = "Health Connect'te veri yok (son 30 gün)";
+          row.hint =
+            key === "blood_pressure"
+              ? "Tansiyon aleti kullanıyorsan, aletin uygulamasının (OMRON connect, Withings…) ayarlarından Health Connect'e yazmayı aç. Saatinin tansiyon ölçümü Health Connect'e gitmiyorsa ekran görüntüsünden ekleyebilirsin."
+              : key === "weight" || key === "body_fat"
+              ? "Akıllı tartı kullanıyorsan, tartının uygulamasında Health Connect paylaşımını aç. Kullanmıyorsan sorun değil."
+              : "Kullanmıyorsan sorun değil.";
+        } else {
+          row.state = "nodata";
+          row.title = "Health Connect'te veri yok (son 30 gün)";
+          row.hint = `${watchAppName(s)} bu veriyi Health Connect'e yazmıyor. ${watchAppName(s)} → Health Connect izinlerinden "${label}" yazmayı aç.`;
+        }
+      } else if (key === "blood_pressure" && Array.isArray(bpLogs)) {
+        const since = Date.now() - 30 * 86400000;
+        const got = bpLogs.filter((r) => r.source === "health_connect" && Date.parse(r.measured_at) >= since).length;
+        if (!got) {
+          row.state = "notsynced";
+          row.title = "Health Connect'te var, VitalArc'a gelmedi";
+          row.hint = "\"Şimdi eşitle\"ye bas; 14 günlük eşitleme tansiyonu son 180 günden okur.";
+        } else {
+          row.state = "ok";
+          row.title = `${got} ölçüm alındı`;
+        }
+      } else {
+        row.state = "ok";
+        row.title = `${row.count}${row.more ? "+" : ""} kayıt`;
+      }
+      rows.push(row);
+    });
+    const order = { perm: 0, notsynced: 1, error: 2, nodata: 3, unsupported: 4, ok: 5 };
+    const problems = rows.filter((r) => r.state === "perm" || r.state === "notsynced" || r.state === "error" || (r.state === "nodata" && r.group !== "opt"));
+    return { rows: rows.sort((a, b) => (order[a.state] - order[b.state]) || 0), problems };
+  }
+
+  // ---- Arayüz ----
+  const STATE_TONE = { ok: "ok", perm: "warn", notsynced: "warn", error: "warn", nodata: "info", unsupported: "muted" };
+  const STATE_ICON = { ok: "✓", perm: "!", notsynced: "↻", error: "!", nodata: "–", unsupported: "·" };
+
+  function fmtAgo(ms) {
+    const m = Math.round((Date.now() - Number(ms)) / 60000);
+    if (!Number.isFinite(m)) return "";
+    if (m < 2) return "az önce";
+    if (m < 60) return `${m} dk önce`;
+    const h = Math.round(m / 60);
+    if (h < 24) return `${h} sa önce`;
+    return `${Math.round(h / 24)} gün önce`;
+  }
+
+  function rowsHtml(a) {
+    return a.rows
+      .map((r) => {
+        const tone = r.state === "nodata" && r.group !== "opt" ? "warn" : STATE_TONE[r.state] || "info";
+        const src = r.sources.length ? r.sources.map((x) => `${x.name} · ${x.n}`).join(", ") : "";
+        return `<div class="hcd-row is-${tone}">
+          <span class="hcd-ic" aria-hidden="true">${STATE_ICON[r.state] || "·"}</span>
+          <div class="hcd-main">
+            <div class="hcd-line"><strong>${esc(r.label)}</strong><span class="hcd-state">${esc(r.title)}</span></div>
+            ${src ? `<div class="hcd-src">Kaynak: ${esc(src)}</div>` : ""}
+            ${r.hint && r.state !== "ok" ? `<div class="hcd-hint">${esc(r.hint)}</div>` : ""}
+          </div>
+        </div>`;
+      })
+      .join("");
+  }
+
+  function resultHtml(diag) {
+    const a = analyze(diag, settings(), { bpLogs: C().getBpLogs?.() || null });
+    const okN = a.rows.filter((r) => r.state === "ok").length;
+    const head = a.problems.length
+      ? `<div class="hcd-sum is-warn">${a.problems.length} veri türünde sorun var · ${okN} tür geliyor</div>`
+      : `<div class="hcd-sum is-ok">Bağlantı sorunsuz · ${okN} veri türü geliyor</div>`;
+    const needPerm = a.rows.some((r) => r.state === "perm");
+    const needSync = a.rows.some((r) => r.state === "notsynced");
+    return `${head}
+      <div class="hcd-list">${rowsHtml(a)}</div>
+      <div class="ecg-sheet-note">Son 30 gün, Health Connect'teki kayıtlar · kontrol ${esc(fmtAgo(diag.at))}. Health Connect başka uygulamaların yazma iznini göstermez; "veri yok" görünüyorsa kaynak uygulamanın paylaşımını kontrol et.</div>
+      <div class="ecg-sheet-actions hcd-actions">
+        <button type="button" class="btn btn-sm${needPerm ? " btn-primary" : ""}" data-hcd-act="perm">İzinleri güncelle</button>
+        <button type="button" class="btn btn-sm" data-hcd-act="settings">Health Connect ayarları</button>
+        <button type="button" class="btn btn-sm${needSync ? " btn-primary" : ""}" data-hcd-act="sync">Şimdi eşitle</button>
+        <button type="button" class="btn btn-sm" data-hcd-act="rerun">Tekrar kontrol et</button>
+      </div>`;
+  }
+
+  function sheetHead() {
+    return `<div class="ecg-sheet-head"><div>
+        <div class="ecg-sheet-kicker mono">Health Connect</div>
+        <div class="ecg-sheet-title">Bağlantı kontrolü</div>
+      </div></div>`;
+  }
+
+  async function open() {
+    const openSheet = C().openSheet;
+    if (!openSheet) return;
+    if (!HC().isNativeAvailable?.()) {
+      openSheet(`${sheetHead()}<div class="ecg-sheet-note">Bağlantı kontrolü telefonundaki Health Connect'i okur; yalnızca VitalArc Android uygulamasında çalışır.</div>
+        <div class="ecg-sheet-actions"><button type="button" class="btn btn-sm" data-ecg-act="close">Kapat</button></div>`);
+      return;
+    }
+    if (!supported()) {
+      openSheet(`${sheetHead()}<div class="ecg-sheet-note">Bu kontrol için VitalArc Android uygulamasını <strong>v1.0.39</strong> ya da üstüne güncelle. Güncelleme bildirimi gelmediyse Ayarlar → Uygulama güncellemesi'nden indirebilirsin.</div>
+        <div class="ecg-sheet-actions"><button type="button" class="btn btn-sm" data-ecg-act="close">Kapat</button></div>`);
+      return;
+    }
+    openSheet(`${sheetHead()}<div class="hcd-loading">Health Connect'teki veri türleri okunuyor…</div>`);
+    try {
+      const diag = await run();
+      openSheet(`${sheetHead()}${resultHtml(diag)}`);
+    } catch (e) {
+      openSheet(`${sheetHead()}<div class="ecg-error">${esc(String(e?.message || e))}</div>
+        <div class="ecg-sheet-actions"><button type="button" class="btn btn-sm" data-hcd-act="rerun">Tekrar dene</button></div>`);
+    }
+  }
+
+  // Ayarlar → Health Connect kartındaki özet satırı
+  function renderSummary() {
+    const el = document.getElementById("hc-diag-summary");
+    if (!el) return;
+    const d = loadLast();
+    if (!d || !d.types) {
+      el.textContent = "";
+      el.classList.add("hidden");
+      return;
+    }
+    const a = analyze(d, settings(), { bpLogs: C().getBpLogs?.() || null });
+    el.classList.remove("hidden");
+    el.className = `hcd-inline ${a.problems.length ? "is-warn" : "is-ok"}`;
+    el.textContent = a.problems.length
+      ? `Son kontrol (${fmtAgo(d.at)}): ${a.problems.map((r) => r.label).join(", ")} gelmiyor · ayrıntı için "Bağlantı Kontrolü"`
+      : `Son kontrol (${fmtAgo(d.at)}): tüm temel veri türleri geliyor`;
+  }
+
+  // Oturum açıldıktan sonra 12 saatte bir sessiz kontrol (yönetici paneli güncel durumu görsün).
+  function autoRun() {
+    if (!supported() || !HC().isHealthConnectUser?.()) {
+      renderSummary();
+      return;
+    }
+    const d = loadLast();
+    if (d && Date.now() - Number(d.at || 0) < AUTO_MS) {
+      renderSummary();
+      return;
+    }
+    setTimeout(() => run().catch(() => {}), 8000);
+  }
+
+  document.addEventListener("click", (ev) => {
+    const b = ev.target?.closest?.("[data-hcd-act]");
+    if (!b) return;
+    const act = b.getAttribute("data-hcd-act");
+    if (act === "open" || act === "rerun") open();
+    else if (act === "perm") HC().requestPermissions?.();
+    else if (act === "settings") HC().openSettings?.();
+    else if (act === "sync") {
+      C().closeSheet?.();
+      HC().syncNow?.({ days: 14, silent: false });
+    }
+  });
+
+  window.VitalArcHcDiag = { open, run, analyze, autoRun, renderSummary, supported, onNativeDiagResult };
+})();

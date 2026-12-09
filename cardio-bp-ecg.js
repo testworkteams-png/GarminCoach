@@ -740,6 +740,7 @@
         latestEl.innerHTML = `
           <div class="cardio-empty">
             Henüz tansiyon ölçümü yok. Health Connect'e yazan tansiyon aletlerinin (OMRON, Withings, Beurer…) ölçümleri otomatik gelir. Health Connect'e yazmayan saat ya da aletlerin (Galaxy Watch, Huawei…) uygulamasındaki ölçüm listesinin <strong>ekran görüntüsünü</strong> paylaşabilir ya da <strong>+ Ölçüm Ekle</strong> ile girebilirsin.
+            ${window.VitalArcHC?.isNativeAvailable?.() ? `<div class="mt-8"><button type="button" class="btn btn-sm" data-hcd-act="open">Tansiyonum neden gelmiyor? Bağlantı kontrolü</button></div>` : ""}
           </div>`;
       }
     }

@@ -1350,6 +1350,7 @@
     return (
       section("Android APK güncelleme", "Uygulama içi güncelleyicinin zorunlu sürüm kuralı", form) +
       viewDeviceSources() +
+      viewHcDiag() +
       section("Hızlı bağlantılar", "Harici yönetim konsolları", links)
     );
   }
@@ -1392,6 +1393,57 @@
       `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadDeviceSources(true)">Yenile</button>`
     );
   }
+  // v192 — Health Connect bağlantı kontrolü sonuçları (APK v1.0.39+ kullanıcıların telefonundan, 12 saatte bir).
+  function viewHcDiag() {
+    if (_state.hcDiag == null && !_state.hcDiagLoading) loadHcDiag();
+    const list = _state.hcDiag;
+    const A = window.VitalArcHcDiag;
+    let body;
+    if (_state.hcDiagErr) body = `<div class="adm-empty is-crit">${ic("alert")}<div><strong>Liste alınamadı</strong><p>${esc(_state.hcDiagErr)}</p></div></div>`;
+    else if (list == null) body = `<div class="adm-allgood"><span>Yükleniyor…</span></div>`;
+    else if (!list.length) body = `<div class="adm-allgood"><span>Henüz kontrol sonucu yok. Kullanıcılar APK v1.0.39'a geçince ilk açılışta gelir.</span></div>`;
+    else
+      body = `<ul class="adm-issues">${list
+        .map((u) => {
+          const a = A?.analyze ? A.analyze(u.diag, { gender: u.gender, device_brand: u.device_brand, device_capabilities: null }) : { rows: [], problems: [] };
+          const probs = a.problems;
+          const opt = a.rows.filter((r) => r.group === "opt" && r.state === "nodata").map((r) => r.label);
+          const chips = probs.length
+            ? probs.map((r) => `<span class="adm-hcd-chip is-warn">${esc(r.label)}: ${esc(r.state === "perm" ? "izin yok" : r.state === "nodata" ? "HC'de veri yok" : r.state === "notsynced" ? "gelmedi" : "hata")}</span>`).join("")
+            : `<span class="adm-hcd-chip is-ok">Temel veriler geliyor</span>`;
+          const when = u.at ? new Date(Number(u.at)).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+          return `<li class="adm-issue is-${probs.length ? "warn" : "ok"}">
+            <span class="adm-issue-dot"></span>
+            <div class="adm-issue-copy"><strong>${esc(u.display_name || "Kullanıcı")}</strong><span>${esc(u.device_brand || "—")} · APK ${esc(u.diag?.apk || u.apk_name || "?")} · kontrol ${esc(when)} · izin ${esc(u.diag?.granted_count ?? "?")}/${esc(u.diag?.total_permissions ?? "?")}${opt.length ? ` · HC'de olmayan isteğe bağlı: ${esc(opt.join(", "))}` : ""}</span>
+              <div class="adm-hcd-chips">${chips}</div></div>
+            <button type="button" class="btn btn-sm" onclick="window.GarminAdmin.openUserModal('${esc(u.user_id)}')">Yönet</button>
+          </li>`;
+        })
+        .join("")}</ul>`;
+    return section(
+      "Health Connect bağlantı durumu",
+      "Her kullanıcının telefonundaki veri türü başına izin ve Health Connect'teki veri (son 30 gün). \"HC'de veri yok\": kaynak uygulama Health Connect'e yazmıyor.",
+      body,
+      `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadHcDiag(true)">Yenile</button>`
+    );
+  }
+  async function loadHcDiag(force) {
+    if (!_state.sb || (_state.hcDiagLoading && !force)) return;
+    _state.hcDiagLoading = true;
+    try {
+      const { data, error } = await _state.sb.rpc("admin_hc_diagnostics");
+      if (error) throw new Error(error.message);
+      _state.hcDiag = Array.isArray(data) ? data : [];
+      _state.hcDiagErr = null;
+    } catch (e) {
+      _state.hcDiagErr = String(e?.message || e);
+      _state.hcDiag = [];
+    } finally {
+      _state.hcDiagLoading = false;
+    }
+    if (_state.tab === "system") renderView();
+  }
+
   function fmtShort(iso) {
     const d = new Date(iso);
     return Number.isFinite(d.getTime()) ? d.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
@@ -1688,6 +1740,7 @@
     testAppUpdateNotif,
     loadDeviceSources,
     addDeviceSource,
+    loadHcDiag,
     isAdmin: () => _state.isAdmin,
   };
 })();

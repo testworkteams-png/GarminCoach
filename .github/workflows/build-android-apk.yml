@@ -2963,6 +2963,7 @@ jobs:
           import androidx.health.connect.client.records.LeanBodyMassRecord
           import androidx.health.connect.client.records.MenstruationPeriodRecord
           import androidx.health.connect.client.records.OxygenSaturationRecord
+          import androidx.health.connect.client.records.Record
           import androidx.health.connect.client.records.RespiratoryRateRecord
           import androidx.health.connect.client.records.RestingHeartRateRecord
           import androidx.health.connect.client.records.SkinTemperatureRecord
@@ -2999,6 +3000,7 @@ jobs:
           import java.util.concurrent.TimeUnit
           import kotlin.math.abs
           import kotlin.math.roundToInt
+          import kotlin.reflect.KClass
           import kotlin.math.roundToLong
 
           object HealthConnectHelper {
@@ -3239,6 +3241,92 @@ jobs:
                               )
                           }
                       }
+                  }
+              }
+
+              // v1.0.39 — Bağlantı kontrolü: her veri türü için VitalArc okuma izni, son 30 günde Health Connect'teki kayıt
+              // sayısı (tek sayfa, en çok 1000) ve kaydı yazan uygulamalar (dataOrigin paket adı). Veri gelmiyorsa sorunun
+              // izin mi, kaynak uygulamanın Health Connect'e yazmaması mı olduğunu ayırt eder.
+              private suspend fun <T : Record> diagCheck(
+                  client: HealthConnectClient,
+                  granted: Set<String>,
+                  key: String,
+                  cls: KClass<T>,
+                  filter: TimeRangeFilter,
+                  types: JSONObject
+              ) {
+                  val o = JSONObject()
+                  val ok = granted.contains(HealthPermission.getReadPermission(cls))
+                  o.put("granted", ok)
+                  if (ok) {
+                      try {
+                          val resp = client.readRecords(ReadRecordsRequest(cls, filter, pageSize = 1000))
+                          val origins = HashMap<String, Int>()
+                          var lastMs = 0L
+                          for (r in resp.records) {
+                              val pkg = r.metadata.dataOrigin.packageName
+                              origins[pkg] = (origins[pkg] ?: 0) + 1
+                              val m = r.metadata.lastModifiedTime.toEpochMilli()
+                              if (m > lastMs) lastMs = m
+                          }
+                          o.put("count", resp.records.size)
+                          o.put("more", resp.pageToken != null)
+                          val oj = JSONObject()
+                          origins.entries.sortedByDescending { it.value }.take(6).forEach { oj.put(it.key, it.value) }
+                          o.put("origins", oj)
+                          if (lastMs > 0L) o.put("last_modified", lastMs)
+                      } catch (t: Throwable) {
+                          o.put("error", (t.message ?: "okuma hatası").take(160))
+                      }
+                  }
+                  types.put(key, o)
+              }
+
+              @JvmStatic
+              fun diagnoseAsync(context: Context, callbackId: String) {
+                  CoroutineScope(Dispatchers.IO).launch {
+                      var result: String? = null
+                      var err: String? = null
+                      try {
+                          val client = HealthConnectClient.getOrCreate(context)
+                          val granted = client.permissionController.getGrantedPermissions()
+                          val requestable = getRequestablePermissions(client)
+                          val now = Instant.now()
+                          val filter = TimeRangeFilter.between(now.minusSeconds(30L * 86400L), now)
+                          val types = JSONObject()
+                          diagCheck(client, granted, "sleep", SleepSessionRecord::class, filter, types)
+                          diagCheck(client, granted, "heart_rate", HeartRateRecord::class, filter, types)
+                          diagCheck(client, granted, "resting_hr", RestingHeartRateRecord::class, filter, types)
+                          diagCheck(client, granted, "hrv", HeartRateVariabilityRmssdRecord::class, filter, types)
+                          diagCheck(client, granted, "steps", StepsRecord::class, filter, types)
+                          diagCheck(client, granted, "exercise", ExerciseSessionRecord::class, filter, types)
+                          diagCheck(client, granted, "spo2", OxygenSaturationRecord::class, filter, types)
+                          diagCheck(client, granted, "respiration", RespiratoryRateRecord::class, filter, types)
+                          diagCheck(client, granted, "vo2max", Vo2MaxRecord::class, filter, types)
+                          diagCheck(client, granted, "weight", WeightRecord::class, filter, types)
+                          diagCheck(client, granted, "body_fat", BodyFatRecord::class, filter, types)
+                          diagCheck(client, granted, "blood_pressure", BloodPressureRecord::class, filter, types)
+                          diagCheck(client, granted, "menstruation", MenstruationPeriodRecord::class, filter, types)
+                          if (requestable.contains(HealthPermission.getReadPermission(SkinTemperatureRecord::class))) {
+                              diagCheck(client, granted, "skin_temp", SkinTemperatureRecord::class, filter, types)
+                          }
+                          val out = JSONObject()
+                          out.put("v", 1)
+                          out.put("at", now.toEpochMilli())
+                          out.put("granted_count", requestable.count { granted.contains(it) })
+                          out.put("total_permissions", requestable.size)
+                          out.put("history_granted", granted.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY))
+                          out.put("background_granted", granted.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND))
+                          out.put("types", types)
+                          result = out.toString()
+                      } catch (t: Throwable) {
+                          err = t.message ?: "Health Connect kontrolü yapılamadı"
+                      }
+                      val js = "window.VitalArcHC && window.VitalArcHC.onNativeDiagResult && window.VitalArcHC.onNativeDiagResult(" +
+                          JSONObject.quote(callbackId) + "," +
+                          (if (result != null) JSONObject.quote(result) else "null") + "," +
+                          (if (err != null) JSONObject.quote(err) else "null") + ");"
+                      withContext(Dispatchers.Main) { MainActivity.evalJsIfAlive(js) }
                   }
               }
 
@@ -4536,6 +4624,12 @@ jobs:
                   @JavascriptInterface
                   public void readDataAsync(int days, String callbackId) {
                       HealthConnectHelper.readDataAsync(MainActivity.this, days, callbackId);
+                  }
+
+                  // v1.0.39 — Bağlantı kontrolü (tür başına izin / Health Connect'teki veri / kaynak uygulama)
+                  @JavascriptInterface
+                  public void diagnoseAsync(String callbackId) {
+                      HealthConnectHelper.diagnoseAsync(MainActivity.this, callbackId);
                   }
 
                   @JavascriptInterface

@@ -19296,3 +19296,34 @@ html[data-theme="weather_sunny"] .bp-dev-wrist { color: #1f7a69; border-color: r
 .adm-devsrc-form { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; padding-left: 18px; }
 .adm-devsrc-form input, .adm-devsrc-form select { flex: 1 1 140px; min-width: 0; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(236, 234, 226, 0.15); background: rgba(255, 255, 255, 0.04); color: inherit; font: inherit; font-size: 13px; }
 html[data-theme="weather_sunny"] .adm-devsrc-form input, html[data-theme="weather_sunny"] .adm-devsrc-form select { background: #fff; border-color: rgba(0, 0, 0, 0.15); }
+/* v192 — Health Connect bağlantı kontrolü */
+.hcd-loading { padding: 18px 4px; font-size: 13px; color: rgba(236, 234, 226, 0.65); }
+.hcd-sum { padding: 10px 12px; border-radius: 10px; font-weight: 600; font-size: 14px; }
+.hcd-sum.is-ok { background: rgba(84, 180, 120, 0.12); color: #7fd3a0; }
+.hcd-sum.is-warn { background: rgba(212, 148, 58, 0.12); color: #e5ad5a; }
+.hcd-list { display: grid; gap: 6px; margin-top: 10px; }
+.hcd-row { display: grid; grid-template-columns: 24px 1fr; gap: 8px; padding: 9px 10px; border-radius: 10px; border: 1px solid rgba(236, 234, 226, 0.1); }
+.hcd-ic { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 600 12px "IBM Plex Mono", monospace; background: rgba(236, 234, 226, 0.08); }
+.hcd-row.is-ok .hcd-ic { background: rgba(84, 180, 120, 0.18); color: #7fd3a0; }
+.hcd-row.is-warn { border-color: rgba(212, 148, 58, 0.45); background: rgba(212, 148, 58, 0.05); }
+.hcd-row.is-warn .hcd-ic { background: rgba(212, 148, 58, 0.2); color: #e5ad5a; }
+.hcd-row.is-muted { opacity: 0.6; }
+.hcd-line { display: grid; gap: 1px; font-size: 13.5px; }
+.hcd-state { font-size: 12.5px; color: rgba(236, 234, 226, 0.7); }
+.hcd-src { font-size: 11.5px; color: rgba(236, 234, 226, 0.5); margin-top: 2px; }
+.hcd-hint { font-size: 12px; color: rgba(236, 234, 226, 0.75); margin-top: 4px; line-height: 1.4; }
+.hcd-actions { flex-wrap: wrap; }
+.hcd-inline { margin-top: 10px; font-size: 12.5px; padding: 8px 10px; border-radius: 8px; }
+.hcd-inline.is-ok { background: rgba(84, 180, 120, 0.1); color: #7fd3a0; }
+.hcd-inline.is-warn { background: rgba(212, 148, 58, 0.1); color: #e5ad5a; }
+html[data-theme="weather_sunny"] .hcd-row { border-color: rgba(0, 0, 0, 0.1); }
+html[data-theme="weather_sunny"] .hcd-state, html[data-theme="weather_sunny"] .hcd-hint { color: rgba(30, 30, 28, 0.75); }
+html[data-theme="weather_sunny"] .hcd-src, html[data-theme="weather_sunny"] .hcd-loading { color: rgba(30, 30, 28, 0.55); }
+html[data-theme="weather_sunny"] .hcd-sum.is-ok, html[data-theme="weather_sunny"] .hcd-inline.is-ok { color: #2f7a4b; }
+html[data-theme="weather_sunny"] .hcd-sum.is-warn, html[data-theme="weather_sunny"] .hcd-inline.is-warn { color: #9a5f12; }
+.adm-hcd-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.adm-hcd-chip { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(236, 234, 226, 0.15); }
+.adm-hcd-chip.is-warn { border-color: rgba(212, 148, 58, 0.5); color: #e5ad5a; }
+.adm-hcd-chip.is-ok { border-color: rgba(84, 180, 120, 0.45); color: #7fd3a0; }
+html[data-theme="weather_sunny"] .adm-hcd-chip.is-warn { color: #9a5f12; }
+html[data-theme="weather_sunny"] .adm-hcd-chip.is-ok { color: #2f7a4b; }

@@ -547,6 +547,16 @@
     }
   }
 
+  function getInstalledApkName() {
+    try {
+      const raw = window.VitalArcApp?.getAppInfoJson?.();
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed?.versionName ? String(parsed.versionName) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function markSyncedApkCode(days) {
     if (Number(days || 0) < 7) return;
     const auth = deps.getAuth?.();
@@ -610,6 +620,8 @@
       syncBackgroundConfigIfNeeded(false);
       autoSyncOnApkUpgradeIfNeeded();
     }
+    // v192 — Bağlantı kontrolü: özet satırı + 12 saatte bir sessiz kontrol (APK v1.0.39+).
+    window.VitalArcHcDiag?.autoRun?.();
   }
 
   window.VitalArcHC = {
@@ -625,6 +637,12 @@
     renderConnectionCard,
     onNativeReadResult,
     onNativePermissionResult,
+    // v192 — Bağlantı kontrolü (hc-diagnostics.js)
+    onNativeDiagResult: (...a) => window.VitalArcHcDiag?.onNativeDiagResult?.(...a),
+    getSettings: () => deps.getSettings?.() || null,
+    getAuth: () => deps.getAuth?.() || null,
+    sourceLabel,
+    getInstalledApkName,
     setPreferredSource,
     setSecondarySource,
   };
