@@ -1612,6 +1612,125 @@ const HC_WATCH_SOURCE_APPS = new Set([
   "com.xiaomi.wearable",
   "com.mi.health",
 ]);
+// v96 (web v208, APK v1.0.44) — Çoklu saat akıllı ortalama (Faz A). APK birden çok saat kaynağı gördüğünde her kaynağın
+// günlük değerlerini `days[].by_source.<paket>` ile gönderir. Kural (kullanıcı onaylı, 2026-12-09):
+//  • İki saat yakın ölçtüyse (ikisi de takılıydı) ortalama: adım ±%15, uyku ±45 dk, dinlenik nabız ±5, SpO₂ / solunum ±2.
+//  • Uzak ölçtüyse ortalama alınmaz, güvenilir olan seçilir: adım → yüksek olan; uyku → evreli ve uzun olan;
+//    nabız / SpO₂ / solunum → o gece uyku verisi olan saat.
+//  • HRV ortalanmaz (saatler farklı yöntemle ölçer): ana saatinki. Uyku evreleri ortalanmaz: seçilen saatinki.
+// Telefonun kendisi ve Google Fit saat sayılmaz (başka kaynakların kopyası / telefon sensörü).
+const HC_NON_WATCH_RE = /^com\.android\.healthconnect|^com\.google\.android\.apps\.fitness$/;
+const WATCH_NUM_KEYS: Record<string, [number, number]> = {
+  steps: [0, 200000],
+  sleep_seconds: [0, 86400],
+  deep_sleep_seconds: [0, 86400],
+  light_sleep_seconds: [0, 86400],
+  rem_sleep_seconds: [0, 86400],
+  awake_seconds: [0, 86400],
+  rhr: [25, 220],
+  hrv_nightly_avg: [3, 300],
+  spo2_avg: [50, 100],
+  sleep_respiration_avg: [5, 60],
+};
+type WatchFieldSource = { m: "avg" | "pick"; s: string[] };
+function smartMergeWatchDay(
+  day: any,
+  primarySource: string | null
+): { day: any; fieldSources: Record<string, WatchFieldSource> | null; sources: Record<string, Record<string, any>> } {
+  const raw = day?.by_source && typeof day.by_source === "object" && !Array.isArray(day.by_source) ? day.by_source : null;
+  const sources: Record<string, Record<string, any>> = {};
+  if (!raw) return { day, fieldSources: null, sources };
+  for (const [pkg, v] of Object.entries(raw).slice(0, 4)) {
+    if (!pkg || pkg.length > 200 || !v || typeof v !== "object") continue;
+    const clean: Record<string, any> = {};
+    for (const [k, [lo, hi]] of Object.entries(WATCH_NUM_KEYS)) {
+      const n = Number((v as any)[k]);
+      if ((v as any)[k] != null && Number.isFinite(n) && n >= lo && n <= hi) clean[k] = n;
+    }
+    for (const k of ["sleep_start_gmt", "sleep_end_gmt"]) {
+      const t = (v as any)[k];
+      if (typeof t === "string" && t.length <= 40 && Number.isFinite(Date.parse(t))) clean[k] = t;
+    }
+    if (Object.keys(clean).length) sources[pkg] = clean;
+  }
+  const watch = Object.keys(sources)
+    .filter((p) => !HC_NON_WATCH_RE.test(p))
+    .sort((a, b) => (b === primarySource ? 1 : 0) - (a === primarySource ? 1 : 0));
+  if (watch.length < 2) return { day, fieldSources: null, sources };
+
+  const out: any = { ...day };
+  const fs: Record<string, WatchFieldSource> = {};
+  const has = (k: string) => watch.filter((p) => sources[p][k] != null);
+  const night = watch.filter((p) => (sources[p].sleep_seconds ?? 0) >= 1800);
+  const pickNight = (list: string[]) => list.find((p) => night.includes(p)) || list[0];
+  const near = (a: number, b: number, tol: number) => Math.abs(a - b) <= tol;
+
+  // Adım
+  const st = has("steps");
+  if (st.length >= 2) {
+    const [a, b] = st;
+    const va = sources[a].steps, vb = sources[b].steps;
+    if (Math.max(va, vb) > 0 && Math.abs(va - vb) / Math.max(va, vb) <= 0.15) {
+      out.steps = Math.round((va + vb) / 2);
+      fs.steps = { m: "avg", s: [a, b] };
+    } else {
+      const w = va >= vb ? a : b;
+      out.steps = sources[w].steps;
+      fs.steps = { m: "pick", s: [w] };
+    }
+  }
+
+  // Uyku (süre ortalanabilir; evreler ve saatler seçilen saatten)
+  const sl = has("sleep_seconds").filter((p) => sources[p].sleep_seconds >= 1800);
+  if (sl.length >= 2) {
+    const [a, b] = sl;
+    const staged = (p: string) =>
+      (sources[p].deep_sleep_seconds || 0) + (sources[p].rem_sleep_seconds || 0) > 0 ? 1e6 : 0;
+    const chosen = staged(a) + sources[a].sleep_seconds >= staged(b) + sources[b].sleep_seconds ? a : b;
+    const c = sources[chosen];
+    for (const k of ["deep_sleep_seconds", "light_sleep_seconds", "rem_sleep_seconds", "awake_seconds", "sleep_start_gmt", "sleep_end_gmt"]) {
+      out[k] = c[k] ?? null;
+    }
+    if (near(sources[a].sleep_seconds, sources[b].sleep_seconds, 2700)) {
+      out.sleep_seconds = Math.round((sources[a].sleep_seconds + sources[b].sleep_seconds) / 2);
+      fs.sleep = { m: "avg", s: [a, b] };
+    } else {
+      out.sleep_seconds = c.sleep_seconds;
+      fs.sleep = { m: "pick", s: [chosen] };
+    }
+  }
+
+  // Dinlenik nabız, SpO₂, solunum
+  const avgOrNight = (key: string, field: string, tol: number, decimals: number) => {
+    const list = has(key);
+    if (list.length < 2) return;
+    const [a, b] = list;
+    const va = sources[a][key], vb = sources[b][key];
+    if (near(va, vb, tol)) {
+      const f = Math.pow(10, decimals);
+      out[key] = Math.round(((va + vb) / 2) * f) / f;
+      fs[field] = { m: "avg", s: [a, b] };
+    } else {
+      const w = pickNight([a, b]);
+      out[key] = sources[w][key];
+      fs[field] = { m: "pick", s: [w] };
+    }
+  };
+  avgOrNight("rhr", "rhr", 5, 0);
+  if (fs.rhr) out.rhr_estimated = false;
+  avgOrNight("spo2_avg", "spo2", 2, 1);
+  avgOrNight("sleep_respiration_avg", "respiration", 2, 1);
+
+  // HRV: ortalanmaz — ana saatinki (yoksa değeri olan ilk saat)
+  const hv = has("hrv_nightly_avg");
+  if (hv.length >= 2) {
+    out.hrv_nightly_avg = sources[hv[0]].hrv_nightly_avg;
+    fs.hrv = { m: "pick", s: [hv[0]] };
+  }
+
+  return { day: out, fieldSources: Object.keys(fs).length ? fs : null, sources };
+}
+
 function hcSessionRank(recordingMethod: number | null, sourceApp: string | null): number {
   const methodRank = recordingMethod === 1 ? 3 : recordingMethod === 3 ? 2 : recordingMethod === 2 ? 0 : 1;
   const srcRank = sourceApp == null ? 1 : HC_WATCH_SOURCE_APPS.has(sourceApp) ? 2 : 0;
@@ -7690,9 +7809,18 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
       }
 
       let syncedDays = 0;
-      for (const day of rawDays) {
-        const logDate = String(day?.log_date || "").slice(0, 10);
+      const hcPrimarySource = typeof body.primary_source === "string" ? body.primary_source.slice(0, 200) : null;
+      const deviceDayRows: any[] = [];
+      for (const dayIn of rawDays) {
+        const logDate = String(dayIn?.log_date || "").slice(0, 10);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(logDate)) continue;
+        // v96 — Çoklu saat: kaynak başına ham değerler saklanır, birleşik gün akıllı ortalamayla düzeltilir.
+        const smart = smartMergeWatchDay(dayIn, hcPrimarySource);
+        const day = smart.day;
+        const nowIso = new Date().toISOString();
+        for (const [src, metrics] of Object.entries(smart.sources)) {
+          deviceDayRows.push({ user_id: userId, log_date: logDate, source: src, metrics, updated_at: nowIso });
+        }
 
         const existing = existingBioMap.get(logDate) || {};
         const sleepSec = clampOptNum(day.sleep_seconds, 0, 86400, true);
@@ -7744,6 +7872,8 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         };
         if (rhrEstimated) nextEx.rhr_estimated = true;
         else if (rawRhr != null && !day.rhr_estimated) delete nextEx.rhr_estimated;
+        if (smart.fieldSources) nextEx.field_sources = smart.fieldSources;
+        else if (Object.keys(smart.sources).length) delete nextEx.field_sources;
         if (sleepSec != null && sleepSec >= 1800) {
           nextEx.sleep_insights = {
             ...(prevEx.sleep_insights || {}),
@@ -7803,6 +7933,12 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
 
         const { error: dayUpErr } = await supabase.from("daily_biometrics").upsert(mergedRow, { onConflict: "user_id,log_date" });
         if (!dayUpErr) syncedDays++;
+      }
+      if (deviceDayRows.length) {
+        const { error: devErr } = await supabase
+          .from("device_daily_metrics")
+          .upsert(deviceDayRows, { onConflict: "user_id,log_date,source" });
+        if (devErr) console.warn("device_daily_metrics upsert failed", devErr.message);
       }
 
       if (syncedDays > 0) {

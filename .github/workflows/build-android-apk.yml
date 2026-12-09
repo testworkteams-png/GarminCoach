@@ -2974,6 +2974,7 @@ jobs:
           import androidx.health.connect.client.records.WeightRecord
           import androidx.health.connect.client.changes.UpsertionChange
           import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
+          import androidx.health.connect.client.records.metadata.DataOrigin
           import androidx.health.connect.client.request.ChangesTokenRequest
           import androidx.health.connect.client.request.AggregateRequest
           import androidx.health.connect.client.request.ReadRecordsRequest
@@ -4074,6 +4075,89 @@ jobs:
                       } catch (_: Throwable) {}
                   }
 
+                  // v1.0.44 — Çoklu saat (Faz A): birden çok saat kaynağı varsa her kaynağın günlük değerleri ayrıca gönderilir
+                  // (`days[].by_source.<paket>`). Sunucu (garmin-coach-engine v96) iki saat yakın ölçtüğünde ortalamasını alır, uzak
+                  // ölçtüğünde güvenilir olanı seçer. Birleşik alanlar (ana + yedek kuralı) değişmez; eski sunucu `by_source`'u yok sayar.
+                  class SrcSleep(
+                      var sec: Long = 0L, var deep: Long = 0L, var light: Long = 0L, var rem: Long = 0L, var awake: Long = 0L,
+                      var start: Instant? = null, var end: Instant? = null
+                  )
+                  val bySrcPkgs = rankedWatch.take(4)
+                  val srcSleep = mutableMapOf<String, MutableMap<String, SrcSleep>>()
+                  val srcSteps = mutableMapOf<String, MutableMap<String, Long>>()
+                  if (bySrcPkgs.size >= 2) {
+                      try {
+                          for (pkg in bySrcPkgs) {
+                              val recs = sleepRecsAll.filter { it.metadata.dataOrigin.packageName == pkg }.sortedBy { it.startTime }
+                              // Aynı kaynağın örtüşen kayıtlarından en uzunu alınır (toplanmaz).
+                              val chosen = mutableListOf<SleepSessionRecord>()
+                              var lastEnd: Instant? = null
+                              for (r in recs) {
+                                  val le = lastEnd
+                                  if (le != null && chosen.isNotEmpty() && r.startTime.isBefore(le)) {
+                                      val prev = chosen.last()
+                                      val rDur = r.endTime.epochSecond - r.startTime.epochSecond
+                                      val pDur = prev.endTime.epochSecond - prev.startTime.epochSecond
+                                      if (rDur > pDur) chosen[chosen.lastIndex] = r
+                                      if (r.endTime.isAfter(le)) lastEnd = r.endTime
+                                  } else {
+                                      chosen.add(r)
+                                      lastEnd = r.endTime
+                                  }
+                              }
+                              for (r in chosen) {
+                                  val dStr = r.endTime.atZone(IST_ZONE).toLocalDate().toString()
+                                  if (!dayMap.containsKey(dStr)) continue
+                                  val agg = srcSleep.getOrPut(pkg) { mutableMapOf() }.getOrPut(dStr) { SrcSleep() }
+                                  val totalDur = (r.endTime.epochSecond - r.startTime.epochSecond).coerceAtLeast(0L)
+                                  var deep = 0L
+                                  var light = 0L
+                                  var rem = 0L
+                                  var awake = 0L
+                                  for (st in r.stages) {
+                                      val sDur = (st.endTime.epochSecond - st.startTime.epochSecond).coerceAtLeast(0L)
+                                      when (st.stage) {
+                                          SleepSessionRecord.STAGE_TYPE_DEEP -> deep += sDur
+                                          SleepSessionRecord.STAGE_TYPE_LIGHT,
+                                          SleepSessionRecord.STAGE_TYPE_SLEEPING -> light += sDur
+                                          SleepSessionRecord.STAGE_TYPE_REM -> rem += sDur
+                                          SleepSessionRecord.STAGE_TYPE_AWAKE,
+                                          SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED,
+                                          SleepSessionRecord.STAGE_TYPE_OUT_OF_BED -> awake += sDur
+                                      }
+                                  }
+                                  agg.sec += if (deep + light + rem > 0L) deep + light + rem else (totalDur - awake).coerceAtLeast(0L)
+                                  agg.deep += deep
+                                  agg.light += light
+                                  agg.rem += rem
+                                  agg.awake += awake
+                                  val cs = agg.start
+                                  if (cs == null || r.startTime.isBefore(cs)) agg.start = r.startTime
+                                  val ce = agg.end
+                                  if (ce == null || r.endTime.isAfter(ce)) agg.end = r.endTime
+                              }
+                          }
+                      } catch (_: Throwable) {}
+                      if (granted.contains(HealthPermission.getReadPermission(StepsRecord::class)) && endLocalDt.isAfter(startLocalDt)) {
+                          for (pkg in bySrcPkgs) {
+                              try {
+                                  val buckets = client.aggregateGroupByPeriod(
+                                      AggregateGroupByPeriodRequest(
+                                          metrics = setOf(StepsRecord.COUNT_TOTAL),
+                                          timeRangeFilter = TimeRangeFilter.between(startLocalDt, endLocalDt),
+                                          timeRangeSlicer = Period.ofDays(1),
+                                          dataOriginFilter = setOf(DataOrigin(pkg))
+                                      )
+                                  )
+                                  for (b in buckets) {
+                                      val v = b.result[StepsRecord.COUNT_TOTAL] ?: continue
+                                      if (v > 0L) srcSteps.getOrPut(pkg) { mutableMapOf() }[b.startTime.toLocalDate().toString()] = v
+                                  }
+                              } catch (_: Throwable) {}
+                          }
+                      }
+                  }
+
                   val daysJson = JSONArray()
                   for ((dStr, acc) in dayMap) {
                       val rhrPick = pickSrc(acc.rhrVals)
@@ -4155,6 +4239,34 @@ jobs:
                           if (acc.awakeSec > 0L) dObj.put("awake_seconds", acc.awakeSec)
                           acc.sleepStart?.let { dObj.put("sleep_start_gmt", it.toString()) }
                           acc.sleepEnd?.let { dObj.put("sleep_end_gmt", it.toString()) }
+                      }
+                      if (bySrcPkgs.size >= 2) {
+                          val bs = JSONObject()
+                          for (pkg in bySrcPkgs) {
+                              val o = JSONObject()
+                              srcSteps[pkg]?.get(dStr)?.let { o.put("steps", it) }
+                              srcSleep[pkg]?.get(dStr)?.let { sl ->
+                                  if (sl.sec >= 1800L) {
+                                      o.put("sleep_seconds", sl.sec)
+                                      if (sl.deep > 0L) o.put("deep_sleep_seconds", sl.deep)
+                                      if (sl.light > 0L) o.put("light_sleep_seconds", sl.light)
+                                      if (sl.rem > 0L) o.put("rem_sleep_seconds", sl.rem)
+                                      if (sl.awake > 0L) o.put("awake_seconds", sl.awake)
+                                      sl.start?.let { o.put("sleep_start_gmt", it.toString()) }
+                                      sl.end?.let { o.put("sleep_end_gmt", it.toString()) }
+                                  }
+                              }
+                              val sRhr = acc.rhrVals.filter { it.first == pkg }.map { it.second }
+                              if (sRhr.isNotEmpty()) o.put("rhr", sRhr.average().roundToInt())
+                              val sHrv = acc.hrvVals.filter { it.first == pkg }.map { it.second }
+                              if (sHrv.isNotEmpty()) o.put("hrv_nightly_avg", sHrv.average().roundToInt())
+                              val sSpo2 = acc.spo2Vals.filter { it.first == pkg }.map { it.second }
+                              if (sSpo2.isNotEmpty()) o.put("spo2_avg", (sSpo2.average() * 10.0).roundToInt() / 10.0)
+                              val sResp = acc.respVals.filter { it.first == pkg }.map { it.second }
+                              if (sResp.isNotEmpty()) o.put("sleep_respiration_avg", (sResp.average() * 10.0).roundToInt() / 10.0)
+                              if (o.length() > 0) bs.put(pkg, o)
+                          }
+                          if (bs.length() >= 2) dObj.put("by_source", bs)
                       }
                       daysJson.put(dObj)
                   }

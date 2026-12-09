@@ -1239,6 +1239,32 @@ function renderHomeLiveCockpit(latest) {
 
   const fmtShortDm = (dStr) => (String(dStr || "").length >= 10 ? `${String(dStr).slice(8, 10)}.${String(dStr).slice(5, 7)}` : "--");
   const allBio = Array.isArray(state.biometrics) && state.biometrics.length ? state.biometrics : [latest];
+  // v208 — Çoklu saat (Faz A): değerin hangi saatten geldiği (sunucu `telemetry_extra.field_sources`). Yalnız gün iki saatten
+  // birleştirildiyse gösterilir; tek saatli kullanıcıda rozet çıkmaz. "2 saat ort." = iki saat yakın ölçtü, ortalaması alındı.
+  const WATCH_SHORT = {
+    "com.fitbit.FitbitMobile": "Fitbit",
+    "com.sec.android.app.shealth": "Samsung",
+    "com.samsung.android.shealth": "Samsung",
+    "com.google.android.apps.healthdata": "Pixel",
+    "com.garmin.android.apps.connectmobile": "Garmin",
+    "com.huawei.health": "Huawei",
+    "com.xiaomi.wearable": "Xiaomi",
+    "com.mi.health": "Xiaomi",
+  };
+  const watchShort = (pkg) => WATCH_SHORT[pkg] || String(pkg || "").split(".").pop() || "Saat";
+  const fieldSrc = (row, field) => {
+    const fs = row?.raw_payload?.telemetry_extra?.field_sources?.[field];
+    if (!fs || !Array.isArray(fs.s) || !fs.s.length) return null;
+    const names = fs.s.map(watchShort);
+    return fs.m === "avg"
+      ? { tag: "2 saat ort.", title: `${names.join(" + ")} ortalaması (iki saat yakın ölçtü)` }
+      : { tag: names[0], title: `${names[0]} ölçümü (iki saatin değeri farklıydı, güvenilir olan seçildi)` };
+  };
+  const withSrc = (tile, row, field) => {
+    const f = fieldSrc(row, field);
+    return f ? { ...tile, sub: `${tile.sub} · ${f.tag}`, title: f.title } : tile;
+  };
+
   const nightRec =
     allBio.find(
       (r) =>
@@ -1436,27 +1462,27 @@ function renderHomeLiveCockpit(latest) {
   if (vitalsStripEl) {
     const nightSuffix = !nightIsToday && nightDateShort !== "--" ? ` · ${nightDateShort}` : "";
     const vitalCatalog = {
-      sleep: {
+      sleep: withSrc({
         key: "sleep",
         label: "Uyku",
         val: fmtSleepHoursCompact(nightRec.sleep_seconds),
         sub: `Skor ${sleepScore ?? "--"}${sleepDeltaTxt}${nightSuffix}`,
         subColor: sleepScore != null && sleepScore < 60 ? sleepColor : "var(--text-secondary)",
-      },
-      hrv: {
+      }, nightRec, "sleep"),
+      hrv: withSrc({
         key: "hrv",
         label: "HRV",
         val: hrvVal != null ? `${hrvVal} ms` : "--",
         sub: `${hrvStatus}${hrvDeltaTxt}${nightSuffix}`,
         subColor: hrvStatus !== "Dengeli" && hrvStatus !== "Veri yok" ? hrvColor : "var(--text-secondary)",
-      },
-      hr: {
+      }, nightRec, "hrv"),
+      hr: withSrc({
         key: "hr",
         label: "Dinlenik Nabız",
         val: rhrVal != null ? `${rhrVal} bpm` : "--",
         sub: `${rhrEstimated ? "Uyku tabanı" : "Dinlenik"}${nightSuffix}`,
         subColor: "var(--text-secondary)",
-      },
+      }, nightRec, "rhr"),
       bb: {
         key: "bb",
         label: "Body Battery",
@@ -1471,20 +1497,20 @@ function renderHomeLiveCockpit(latest) {
         sub: stressStatus,
         subColor: "var(--text-secondary)",
       },
-      resp_spo2: {
+      resp_spo2: withSrc({
         key: "resp_spo2",
         label: caps.respiration === false ? "Pulse Ox" : "SpO₂",
         val: spo2Val != null ? `%${Math.round(spo2Val)}` : "--",
         sub: `${spo2Status}${nightSuffix}`,
         subColor: "var(--text-secondary)",
-      },
-      today_live: {
+      }, nightRec, "spo2"),
+      today_live: withSrc({
         key: "today_live",
         label: "Adım",
         val: todaySteps.toLocaleString("tr-TR"),
         sub: `Hedef %${todayStepPct}`,
         subColor: "var(--text-secondary)",
-      },
+      }, todayRec, "steps"),
     };
     const orderedKeys = [...(focusProf.vitalKeys || ["sleep", "hrv", "bb", "today_live"]), "sleep", "hr", "resp_spo2", "today_live", "stress"];
     const picked = [];
@@ -1516,7 +1542,7 @@ function renderHomeLiveCockpit(latest) {
     vitalsStripEl.innerHTML = picked
       .map(
         (v) => `
-      <button type="button" class="vital-tile" onclick="focusHomeMetric('${escapeHtml(v.key)}')">
+      <button type="button" class="vital-tile" onclick="focusHomeMetric('${escapeHtml(v.key)}')"${v.title ? ` title="${escapeHtml(v.title)}"` : ""}>
         <span class="vital-tile-lbl">${escapeHtml(v.label)}</span>
         <strong class="vital-tile-val">${escapeHtml(v.val)}</strong>
         <span class="vital-tile-sub" style="color:${v.subColor};">${escapeHtml(v.sub)}</span>
