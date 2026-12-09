@@ -146,6 +146,31 @@
     );
   }
 
+  // v195.1 — Profile/saate uymayan seçenekler düzenleyicide gösterilmez:
+  // döngü yalnız kadın profilde, "Hedefim" yalnız ankette hedef seçilmişse, metrikler saatin desteklediklerinden.
+  function sectionAvailable(key, s = settings(), prof = autoProfile()) {
+    if (key === "cycle") return String(s?.gender || "").toLowerCase() === "female";
+    if (key === "goal") return Array.isArray(prof?.goals) && prof.goals.length > 0;
+    return true;
+  }
+  function vitalSupported(key, s = settings()) {
+    const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(s, []) || {};
+    if (key === "hrv") return caps.hrv !== false;
+    if (key === "bb") return caps.body_battery !== false;
+    if (key === "stress") return caps.stress !== false;
+    if (key === "resp_spo2") return caps.respiration !== false || caps.spo2 !== false;
+    return true;
+  }
+  // Seçimi desteklenenlerle sınırlar, eksik kalırsa uygun metriklerle 4'e tamamlar.
+  function fitVitals(list) {
+    const out = (list || []).filter((k, i, a) => VIT_KEYS.includes(k) && vitalSupported(k) && a.indexOf(k) === i).slice(0, 4);
+    for (const k of ["sleep", "hr", "today_live", "hrv", "resp_spo2", "bb", "stress"]) {
+      if (out.length >= 4) break;
+      if (!out.includes(k) && vitalSupported(k)) out.push(k);
+    }
+    return out;
+  }
+
   function currentDraft() {
     const s = settings();
     const l = layout(s);
@@ -155,9 +180,7 @@
       preset: l?.preset || null,
       order: cleanOrder(l?.order?.length ? l.order : autoOrder),
       hidden: Array.isArray(l?.hidden) ? l.hidden.filter((k) => SEC_KEYS.includes(k)) : [],
-      vitals: (Array.isArray(l?.vitals) && l.vitals.length ? l.vitals : prof.vitalKeys || ["sleep", "hrv", "bb", "today_live"])
-        .filter((k) => VIT_KEYS.includes(k))
-        .slice(0, 4),
+      vitals: fitVitals(Array.isArray(l?.vitals) && l.vitals.length ? l.vitals : prof.vitalKeys || ["sleep", "hrv", "bb", "today_live"]),
     };
   }
 
@@ -169,7 +192,10 @@
           <strong>${esc(p.label)}</strong><span>${esc(p.sub)}</span></button>`
       )
       .join("");
-    const rows = d.order
+    const s = settings();
+    const prof = autoProfile();
+    const shown = d.order.filter((k) => sectionAvailable(k, s, prof));
+    const rows = shown
       .map((k, i) => {
         const sec = SECTIONS.find((x) => x.key === k);
         if (!sec) return "";
@@ -179,12 +205,12 @@
           <span class="hl-name">${esc(sec.label)}${sec.locked ? ' <em>sabit</em>' : ""}</span>
           <span class="hl-move">
             <button type="button" class="btn btn-sm" data-hl-act="up" data-hl-key="${esc(k)}" ${i === 0 ? "disabled" : ""} aria-label="Yukarı">↑</button>
-            <button type="button" class="btn btn-sm" data-hl-act="down" data-hl-key="${esc(k)}" ${i === d.order.length - 1 ? "disabled" : ""} aria-label="Aşağı">↓</button>
+            <button type="button" class="btn btn-sm" data-hl-act="down" data-hl-key="${esc(k)}" ${i === shown.length - 1 ? "disabled" : ""} aria-label="Aşağı">↓</button>
           </span>
         </li>`;
       })
       .join("");
-    const vit = VITALS.map((v) => {
+    const vit = VITALS.filter((v) => vitalSupported(v.key)).map((v) => {
       const on = d.vitals.includes(v.key);
       return `<button type="button" class="hl-chip${on ? " is-on" : ""}" data-hl-act="vital" data-hl-key="${esc(v.key)}">${esc(v.label)}</button>`;
     }).join("");
@@ -286,14 +312,17 @@
       d.preset = key;
       d.order = cleanOrder(p.order || autoOrderOf(prof));
       d.hidden = [...p.hidden];
-      d.vitals = [...(p.vitals || prof.vitalKeys || ["sleep", "hrv", "bb", "today_live"])].filter((k) => VIT_KEYS.includes(k)).slice(0, 4);
+      d.vitals = fitVitals(p.vitals || prof.vitalKeys || ["sleep", "hrv", "bb", "today_live"]);
     } else if (act === "toggle") {
       d.hidden = d.hidden.includes(key) ? d.hidden.filter((k) => k !== key) : [...d.hidden, key];
       d.preset = null;
     } else if (act === "up" || act === "down") {
+      const avail = d.order.filter((k) => sectionAvailable(k));
+      const ai = avail.indexOf(key);
+      const aj = act === "up" ? ai - 1 : ai + 1;
+      if (ai < 0 || aj < 0 || aj >= avail.length) return;
       const i = d.order.indexOf(key);
-      const j = act === "up" ? i - 1 : i + 1;
-      if (i < 0 || j < 0 || j >= d.order.length) return;
+      const j = d.order.indexOf(avail[aj]);
       [d.order[i], d.order[j]] = [d.order[j], d.order[i]];
       d.preset = null;
     } else if (act === "vital") {
