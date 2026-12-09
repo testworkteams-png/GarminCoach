@@ -228,7 +228,7 @@
         <div class="ecg-sheet-kicker mono">Ev tansiyon ölçümü</div>
         <div class="ecg-sheet-title">7 günlük doktor planı</div>
       </div></div>
-      <div class="ecg-sheet-note">Hekimlerin istediği ev ölçümü düzeni: 7 gün boyunca sabah ve akşam ikişer ölçüm. OMRON, saat ya da elle girdiğin her ölçüm plana sayılır. Sonunda ortalamalar, grafik ve günlük tablo içeren PDF rapor hazırlanır.</div>
+      <div class="ecg-sheet-note">Hekimlerin istediği ev ölçümü düzeni: 7 gün boyunca sabah ve akşam ikişer ölçüm. Kol aleti, saat ya da elle girdiğin her ölçüm plana sayılır. Sonunda ortalamalar, grafik ve günlük tablo içeren PDF rapor hazırlanır.</div>
       ${HOW_HTML}
       <div class="bpdoc-times">
         <label><span>Sabah hatırlatma</span><input type="time" id="bpdoc-m" value="${esc(plan?.m || "07:30")}" /></label>
@@ -347,7 +347,8 @@
     const devices = {};
     rows.forEach((x) => {
       const d = C().bpDevice?.(x.r) || { key: "other", long: "Diğer" };
-      devices[d.long] = (devices[d.long] || 0) + 1;
+      if (!devices[d.long]) devices[d.long] = { n: 0, key: d.key };
+      devices[d.long].n++;
     });
     const sessionsDone = days.reduce(
       (a, d) => a + ["M", "E"].filter((s) => rows.filter((x) => x.day === d && x.slot === s).length >= 2).length,
@@ -383,7 +384,8 @@
   const PH = 1754;
   const DEV_STYLE = {
     watch: { fill: "#d4943a", stroke: "#b5761f", hollow: false },
-    omron: { fill: "#ffffff", stroke: "#2f78c4", hollow: true },
+    cuff: { fill: "#ffffff", stroke: "#2f78c4", hollow: true },
+    wrist: { fill: "#ffffff", stroke: "#2c9c88", hollow: true },
     manual: { fill: "#8a8f98", stroke: "#6b7078", hollow: false },
     other: { fill: "#ffffff", stroke: "#8a8f98", hollow: true },
   };
@@ -608,9 +610,9 @@
     y = cy + ch + 46;
     // Cihaz açıklaması
     let lx = M;
-    Object.entries(data.devices).forEach(([name, n]) => {
-      const key = name.startsWith("OMRON") ? "omron" : name.startsWith("Galaxy") ? "watch" : name.startsWith("Elle") ? "manual" : "other";
-      const st = DEV_STYLE[key];
+    Object.entries(data.devices).forEach(([name, dv]) => {
+      const n = dv.n;
+      const st = DEV_STYLE[dv.key] || DEV_STYLE.other;
       g.fillStyle = st.fill;
       g.strokeStyle = st.stroke;
       g.lineWidth = 2;
@@ -711,13 +713,13 @@
     };
     if (!data.daily) {
       para(
-        `Yöntem: Seçilen dönemdeki tüm ev ölçümleri (her cihaz). Tablo ${data.buckets.unit === "ay" ? "aylık" : "haftalık"} ortalamalardır; "Saat" sütunu akıllı saatle (Galaxy Watch) alınan ölçüm sayısıdır. 04:00–12:00 sabah, 17:00–04:00 akşam sayılır. 135/85 ev ölçümü için kabul edilen sınırdır. Düzensiz zamanlarda alınan ölçümler ortalamayı etkileyebilir; kesin ev ölçümü değerlendirmesi için 7 günlük sabah-akşam ölçüm planı önerilir.`,
+        `Yöntem: Seçilen dönemdeki tüm ev ölçümleri (her cihaz). Tablo ${data.buckets.unit === "ay" ? "aylık" : "haftalık"} ortalamalardır; "Saat" sütunu akıllı saatle alınan ölçüm sayısıdır. 04:00–12:00 sabah, 17:00–04:00 akşam sayılır. 135/85 ev ölçümü için kabul edilen sınırdır. Düzensiz zamanlarda alınan ölçümler ortalamayı etkileyebilir; kesin ev ölçümü değerlendirmesi için 7 günlük sabah-akşam ölçüm planı önerilir.`,
         `400 18px ${SANS}`,
         SUB,
         PW - 2 * M
       );
     } else para(
-      "Yöntem: ESH 2023 ev ölçümü önerisi. \"saat\" işaretli değerler akıllı saatle (Galaxy Watch), diğerleri kol tansiyon aleti ya da elle girilen ölçümlerdir. 7 gün boyunca sabah (ilaç ve kahvaltı öncesi) ve akşam, 5 dk oturarak dinlendikten sonra 1 dk arayla 2 ölçüm. 1. günün ölçümleri ortalamaya katılmaz (en az 4 günlük veri varsa). 04:00–12:00 sabah, 17:00–04:00 akşam sayılır. Kırmızı değerler 135/85 ve üzeridir.",
+      "Yöntem: ESH 2023 ev ölçümü önerisi. \"saat\" işaretli değerler akıllı saatle, diğerleri kol tansiyon aleti ya da elle girilen ölçümlerdir. 7 gün boyunca sabah (ilaç ve kahvaltı öncesi) ve akşam, 5 dk oturarak dinlendikten sonra 1 dk arayla 2 ölçüm. 1. günün ölçümleri ortalamaya katılmaz (en az 4 günlük veri varsa). 04:00–12:00 sabah, 17:00–04:00 akşam sayılır. Kırmızı değerler 135/85 ve üzeridir.",
       `400 18px ${SANS}`,
       SUB,
       PW - 2 * M

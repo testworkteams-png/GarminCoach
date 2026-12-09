@@ -6867,7 +6867,8 @@ JSON döndür (başka metin ekleme): {"comment":"..."}`;
       const partTotal = Math.min(20, Math.max(1, Math.round(Number(body.part_total) || 1)));
       const partIndex = Math.min(partTotal - 1, Math.max(0, Math.round(Number(body.part_index) || 0)));
       const appHintRaw = String(body.app_hint || "").toLowerCase();
-      const appHint = appHintRaw === "samsung" || appHintRaw === "omron" ? appHintRaw : "";
+      // v82 (web v191) — Uygulama ipucu marka bağımsız: küçük harfli kısa marka adı (samsung, omron, withings, huawei…).
+      const appHint = /^[a-z0-9]{2,24}$/.test(appHintRaw) && appHintRaw !== "other" ? appHintRaw : "";
       if (!aiConfig.isPersonal) {
         if (partIndex === 0 && !(await checkAiQuota(supabase, userId, "parse_bp_screenshot", 20))) {
           return reply({ ok: false, error: "Günlük tansiyon görüntü okuma limitine ulaşıldı." }, 429);
@@ -6879,7 +6880,7 @@ JSON döndür (başka metin ekleme): {"comment":"..."}`;
 
       const nowIst = new Date(Date.now() + 3 * 3600 * 1000);
       const todayIst = nowIst.toISOString().slice(0, 10);
-      const bpPrompt = `Bu bir tansiyon ölçüm listesinin ekran görüntüsü (ör. Samsung Health Monitor "Tüm değerler", Samsung Health, OMRON).
+      const bpPrompt = `Bu bir tansiyon ölçüm listesinin ekran görüntüsü (ör. Samsung Health Monitor "Tüm değerler", Samsung Health, OMRON connect, Withings, Huawei Sağlık, Beurer).
 Bugünün tarihi (Türkiye saati): ${todayIst}. Görüntüde yıl yazmıyorsa bugüne göre en yakın GEÇMİŞ tarihi kullan (gelecek tarih verme).
 Türkçe ay kısaltmaları: Oca, Şub, Mar, Nis, May, Haz, Tem, Ağu, Eyl, Eki, Kas, Ara.
 Görüntüdeki HER ölçüm satırını çıkar. Grafik eksenlerini, ortalama/aralık özetlerini (ör. "119-138") ve hedef çizgilerini ölçüm sayma.
@@ -6889,8 +6890,9 @@ Okuyamadığın satırı atla, değer uydurma. Her ölçümü yalnızca bir kez 
           ? `\nBu görüntü uzun bir listenin ${partIndex + 1}/${partTotal}. parçasıdır: üst veya alt kenarda yarım kesilmiş satırları atla; hiç tam satır yoksa boş liste döndür.`
           : ""
       }
-Ayrıca ekranın hangi uygulamaya ait olduğunu belirt: "app": "samsung" (Samsung Health Monitor / Samsung Health — Galaxy Watch ölçümleri), "omron" (OMRON connect) veya "other".
-Yalnızca JSON döndür: {"app":"samsung","readings":[{"date":"2026-12-09","time":"11:45","systolic":122,"diastolic":82,"pulse_bpm":77}]}`;
+Ayrıca ekranın hangi uygulamaya / markaya ait olduğunu belirt: "app" küçük harfli, boşluksuz marka adı (ör. "samsung" = Samsung Health Monitor / Samsung Health — Galaxy Watch ölçümleri, "omron", "withings", "huawei", "beurer", "ihealth"); anlaşılmıyorsa "other".
+Ölçümün cihaz türünü belirt: "device_type": "watch" (akıllı saat), "cuff" (kol / üst kol tansiyon aleti), "wrist" (bilek tansiyon aleti) veya "unknown".
+Yalnızca JSON döndür: {"app":"samsung","device_type":"watch","readings":[{"date":"2026-12-09","time":"11:45","systolic":122,"diastolic":82,"pulse_bpm":77}]}`;
 
       const bpAiRes = await callUserAiJson(
         supabase,
@@ -6921,10 +6923,20 @@ Yalnızca JSON döndür: {"app":"samsung","readings":[{"date":"2026-12-09","time
         return reply({ ok: false, error: "Ekran görüntüsü okunamadı (yanıt boş)." }, 502);
       }
 
-      // v182 — Ekranın uygulaması ölçüm cihazı rozetine dönüşür (Samsung Health Monitor = Galaxy Watch, OMRON = kol aleti).
-      const shotAppModel = String(bpParsed?.app || "").toLowerCase();
-      const shotApp = shotAppModel === "samsung" || shotAppModel === "omron" ? shotAppModel : appHint || shotAppModel;
-      const shotOrigin = shotApp === "samsung" ? "samsung.health.monitor" : shotApp === "omron" ? "omron.connect.screenshot" : null;
+      // v182/v82 — Ekranın uygulaması ölçüm cihazı rozetine dönüşür. Marka istemcide `device_source_catalog` ile eşleşir
+      // (samsung.health.monitor = Galaxy Watch, omron.connect.screenshot = OMRON kol aleti, <marka>.screenshot = diğerleri).
+      // Katalogda olmayan markada türü korumak için kol / bilek aleti `measurement_location`'a yazılır.
+      const shotAppModel = String(bpParsed?.app || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 24);
+      const shotApp = appHint || (shotAppModel.length >= 2 && shotAppModel !== "other" ? shotAppModel : "");
+      const shotOrigin = shotApp === "samsung"
+        ? "samsung.health.monitor"
+        : shotApp === "omron"
+        ? "omron.connect.screenshot"
+        : shotApp
+        ? `${shotApp}.screenshot`
+        : null;
+      const shotType = String(bpParsed?.device_type || "").toLowerCase();
+      const shotLocation = shotType === "cuff" ? "upper_arm" : shotType === "wrist" ? "wrist" : null;
       const intIn = (v: any, min: number, max: number): number | null => {
         if (v == null || v === "") return null;
         const n = Math.round(Number(v));
@@ -6991,6 +7003,7 @@ Yalnızca JSON döndür: {"app":"samsung","readings":[{"date":"2026-12-09","time
           pulse_bpm: r.pulse_bpm,
           source: "screenshot_ai",
           origin_app: shotOrigin,
+          measurement_location: shotLocation,
         });
         if (insErr) {
           if (insErr.code === "23505") {

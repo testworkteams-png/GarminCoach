@@ -131,32 +131,108 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
+  // v191 — Ölçüm kaynağı kataloğu (public.device_source_catalog): paket / ekran görüntüsü uygulaması → marka + cihaz türü.
+  // Uygulama mantığı markaya değil türe göre çalışır (cuff kol aleti, wrist bilek aleti, watch saat, manual elle, other).
+  // Tablo gelmeden (ilk açılış / çevrimdışı) aşağıdaki gömülü liste kullanılır; yeni marka tabloya eklenince sürüm gerekmez.
+  const DEV_FALLBACK = [
+    ["omron", "OMRON", "cuff"],
+    ["withings", "Withings", "cuff"],
+    ["beurer", "Beurer", "cuff"],
+    ["ihealth", "iHealth", "cuff"],
+    ["qardio", "Qardio", "cuff"],
+    ["microlife", "Microlife", "cuff"],
+    ["aandd", "A&D Medical", "cuff"],
+    ["samsung.health.monitor", "Galaxy Watch", "watch"],
+    ["shealth", "Galaxy Watch", "watch"],
+    ["samsung", "Galaxy Watch", "watch"],
+    ["huawei", "Huawei", "watch"],
+    ["google.android.apps.healthdata", "Health Connect (elle)", "manual"],
+    ["google.android.apps.fitness", "Google Fit", "other"],
+    ["fitbit", "Fitbit", "other"],
+  ].map(([match_key, brand, device_type]) => ({ match_key, brand, device_type }));
+  const DEV_TYPE_LABEL = { cuff: "kol tansiyon aleti", wrist: "bilek tansiyon aleti", watch: "saat", manual: "elle", other: "cihaz" };
+  const DEV_CACHE_KEY = "vitalarc_dev_catalog_v1";
+  let _devCatalog = (() => {
+    try {
+      const c = JSON.parse(localStorage.getItem(DEV_CACHE_KEY) || "null");
+      return Array.isArray(c) && c.length ? c : DEV_FALLBACK;
+    } catch (_) {
+      return DEV_FALLBACK;
+    }
+  })();
+  let _devCatalogLoaded = false;
+
+  async function loadDeviceCatalog() {
+    if (_devCatalogLoaded || !deps.sb) return;
+    _devCatalogLoaded = true;
+    try {
+      const { data, error } = await deps.sb
+        .from("device_source_catalog")
+        .select("match_key, brand, device_type, writes_hc, hc_hint")
+        .eq("is_active", true);
+      if (error || !Array.isArray(data) || !data.length) return;
+      const changed = JSON.stringify(data) !== JSON.stringify(_devCatalog);
+      _devCatalog = data;
+      try {
+        localStorage.setItem(DEV_CACHE_KEY, JSON.stringify(data));
+      } catch (_) {}
+      if (changed) renderSlides();
+    } catch (_) {
+      _devCatalogLoaded = false;
+    }
+  }
+
+  function matchDevice(origin) {
+    const o = String(origin || "").toLowerCase();
+    if (!o) return null;
+    let best = null;
+    for (const c of _devCatalog) {
+      const k = String(c.match_key || "");
+      if (k && o.includes(k) && (!best || k.length > best.match_key.length)) best = c;
+    }
+    return best;
+  }
+
+  // Katalogda olmayan paket: com.ornek.saglik → "Ornek"
+  function prettyOrigin(origin) {
+    const segs = String(origin || "")
+      .split(/[.:_]/)
+      .filter((x) => x && !/^(com|net|org|io|app|android|co|screenshot|health|connect)$/i.test(x));
+    const w = segs[0] || "";
+    return w ? w.charAt(0).toLocaleUpperCase("tr") + w.slice(1) : "";
+  }
+
   // v181 — Health Connect kaydının gerçek kaynağı (APK v1.0.37+ `origin_app` gönderir).
   function originLabel(pkg) {
-    const p = String(pkg || "").toLowerCase();
-    if (!p) return null;
-    if (p.includes("omron")) return "OMRON connect";
-    if (p.includes("shealth") || p.includes("samsung")) return "Samsung Health";
-    if (p.includes("google.android.apps.fitness")) return "Google Fit";
-    if (p.includes("withings")) return "Withings";
-    return "Diğer uygulama";
+    if (!pkg) return null;
+    const m = matchDevice(pkg);
+    return m ? m.brand : prettyOrigin(pkg) || "Diğer uygulama";
   }
 
-  // v182 — Tansiyon ölçümünün hangi cihazla yapıldığı (tüm ölçümler tek listede, rozetle ayrışır).
+  // v182/v191 — Tansiyon ölçümünün hangi cihazla yapıldığı: tür (key) + marka. Katalogda yoksa ölçüm yeri
+  // (HC measurement_location: bilek / üst kol) türü belirler.
   function bpDevice(r) {
-    const o = String(r?.origin_app || "").toLowerCase();
-    if (o.includes("omron")) return { key: "omron", short: "OMRON", long: "OMRON (kol tansiyon aleti)", style: "rectRot" };
-    if (o.includes("shealth") || o.includes("samsung")) return { key: "watch", short: "Galaxy Watch", long: "Galaxy Watch (saat)", style: "triangle" };
-    if (r?.source === "manual") return { key: "manual", short: "Elle", long: "Elle girildi", style: "rect" };
-    if (r?.source === "screenshot_ai") return { key: "other", short: "Görüntü", long: "Ekran görüntüsünden", style: "circle" };
-    if (r?.source === "health_connect") return { key: "other", short: "HC", long: "Health Connect (kaynak bekleniyor)", style: "circle" };
-    return { key: "other", short: "Diğer", long: "Diğer", style: "circle" };
+    const origin = r?.origin_app;
+    if (origin) {
+      const m = matchDevice(origin);
+      const loc = String(r?.measurement_location || "");
+      const key = m ? m.device_type : /wrist/.test(loc) ? "wrist" : /arm/.test(loc) ? "cuff" : "other";
+      const brand = m ? m.brand : prettyOrigin(origin) || "Diğer cihaz";
+      if (key === "manual") return { key, brand, short: brand, long: brand, hint: m?.hc_hint || null };
+      return { key, brand, short: brand, long: `${brand} (${DEV_TYPE_LABEL[key] || "cihaz"})`, hint: m?.hc_hint || null };
+    }
+    if (r?.source === "manual") return { key: "manual", brand: "Elle", short: "Elle", long: "Elle girildi" };
+    if (r?.source === "screenshot_ai") return { key: "other", brand: "Görüntü", short: "Görüntü", long: "Ekran görüntüsünden" };
+    if (r?.source === "health_connect") return { key: "other", brand: "HC", short: "HC", long: "Health Connect (kaynak bekleniyor)" };
+    return { key: "other", brand: "Diğer", short: "Diğer", long: "Diğer" };
   }
 
-  // v186 — Aralık grafiğinde cihaz görünümü: saat dolu kehribar, OMRON içi boş mavi çerçeve, elle gri, diğer açık gri çerçeve.
+  // v186/v191 — Aralık grafiğinde cihaz türü görünümü: saat dolu kehribar, kol aleti içi boş mavi, bilek aleti içi boş yeşil,
+  // elle gri, diğer açık gri çerçeve.
   const BP_BAR_STYLE = {
     watch: { fill: "#d4943a", border: "#d4943a", width: 0 },
-    omron: { fill: "rgba(56,138,221,0.16)", border: "#4f9be6", width: 1.6 },
+    cuff: { fill: "rgba(56,138,221,0.16)", border: "#4f9be6", width: 1.6 },
+    wrist: { fill: "rgba(63,181,160,0.16)", border: "#3fb5a0", width: 1.6 },
     manual: { fill: "rgba(148,163,184,0.55)", border: "rgba(148,163,184,0.9)", width: 0 },
     other: { fill: "rgba(148,163,184,0.12)", border: "rgba(148,163,184,0.8)", width: 1.4 },
   };
@@ -302,11 +378,22 @@
       }
     }
 
-    // 4) Saat ↔ kol tansiyon aleti uyumu (Galaxy Watch kalibrasyonu manşetli aletle yapılır)
+    // 4) Saat ↔ kol tansiyon aleti uyumu (saatler manşetli aletle kalibre edilir). v191: marka bağımsız, cihaz türüne göre.
     const watch = valid.filter((r) => bpDevice(r).key === "watch");
-    const cuff = valid.filter((r) => bpDevice(r).key === "omron");
+    const cuff = valid.filter((r) => bpDevice(r).key === "cuff");
+    const topBrand = (list, fb) => {
+      const c = {};
+      list.forEach((r) => {
+        const b = bpDevice(r).brand;
+        c[b] = (c[b] || 0) + 1;
+      });
+      const keys = Object.keys(c);
+      return keys.length === 1 ? keys[0] : fb;
+    };
+    const wName = topBrand(watch, "Saat");
+    const cName = topBrand(cuff, "kol aleti");
     const fmtD = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : "±0");
-    // Önce aynı oturum eşleşmeleri: saat ölçümünün ±30 dk içindeki OMRON ölçümlerinin ortalamasıyla karşılaştırılır.
+    // Önce aynı oturum eşleşmeleri: saat ölçümünün ±30 dk içindeki kol aleti ölçümlerinin ortalamasıyla karşılaştırılır.
     const pairs = [];
     watch.forEach((w) => {
       const near = cuff.filter((c) => Math.abs(at(c) - at(w)) <= 30 * 60000);
@@ -318,21 +405,21 @@
     if (pairs.length >= 2) {
       const ds = Math.round(pairs.reduce((x, p) => x + p.ds, 0) / pairs.length);
       const dd = Math.round(pairs.reduce((x, p) => x + p.dd, 0) / pairs.length);
-      cmp = { ds, dd, how: `${pairs.length} oturumda saat ve OMRON birkaç dakika arayla ölçülmüş; bu eşleşmelerin ortalama farkı.` };
+      cmp = { ds, dd, how: `${pairs.length} oturumda ${wName} ve ${cName} birkaç dakika arayla ölçülmüş; bu eşleşmelerin ortalama farkı.` };
     } else if (watch.length >= 3 && cuff.length >= 3) {
       const aw = bpAvg(watch);
       const ac = bpAvg(cuff);
-      cmp = { ds: aw.s - ac.s, dd: aw.d - ac.d, how: `Galaxy Watch ortalaması ${aw.s}/${aw.d}, OMRON ${ac.s}/${ac.d} mmHg (farklı günler; aynı oturumda ölçüm yapılırsa karşılaştırma netleşir).` };
+      cmp = { ds: aw.s - ac.s, dd: aw.d - ac.d, how: `${wName} ortalaması ${aw.s}/${aw.d}, ${cName} ${ac.s}/${ac.d} mmHg (farklı günler; aynı oturumda ölçüm yapılırsa karşılaştırma netleşir).` };
     }
     if (cmp) {
       const ok = Math.abs(cmp.ds) <= 5 && Math.abs(cmp.dd) <= 5;
       out.push({
         icon: "watch",
         kicker: "Cihaz uyumu",
-        title: ok ? `Saat ile OMRON uyumlu (${fmtD(cmp.ds)}/${fmtD(cmp.dd)} mmHg)` : `Saat ile OMRON arasında fark var (${fmtD(cmp.ds)}/${fmtD(cmp.dd)} mmHg)`,
+        title: ok ? `${wName} ile ${cName} uyumlu (${fmtD(cmp.ds)}/${fmtD(cmp.dd)} mmHg)` : `${wName} ile ${cName} arasında fark var (${fmtD(cmp.ds)}/${fmtD(cmp.dd)} mmHg)`,
         body: ok
           ? `${cmp.how} Saatin kalibrasyonu tutarlı görünüyor.`
-          : `${cmp.how} Saati kol tansiyon aletiyle yeniden kalibre etmeyi düşün (Samsung 4 haftada bir önerir).`,
+          : `${cmp.how} Saati kol tansiyon aletiyle yeniden kalibre etmeyi düşün${/galaxy/i.test(wName) ? " (Samsung 4 haftada bir önerir)" : ""}.`,
         tone: ok ? "ok" : "warn",
       });
     }
@@ -355,7 +442,8 @@
     rows.forEach((r) => {
       const ms = Date.parse(r.measured_at);
       if (!Number.isFinite(ms)) return;
-      const dev = bpDevice(r).key;
+      const bd = bpDevice(r);
+      const dev = `${bd.key}|${bd.brand}`;
       const last = [...out].reverse().find((x) => x.dev === dev);
       if (last && ms - last.lastMs <= 30 * 60000) {
         last.rows.push(r);
@@ -651,7 +739,7 @@
       } else {
         latestEl.innerHTML = `
           <div class="cardio-empty">
-            Henüz tansiyon ölçümü yok. OMRON gibi Health Connect'e yazan aletlerin ölçümleri otomatik gelir. Galaxy Watch ölçümleri Health Connect'e yazılmadığı için Samsung Health Monitor'daki listenin <strong>ekran görüntüsünü</strong> paylaşabilir ya da <strong>+ Ölçüm Ekle</strong> ile girebilirsin.
+            Henüz tansiyon ölçümü yok. Health Connect'e yazan tansiyon aletlerinin (OMRON, Withings, Beurer…) ölçümleri otomatik gelir. Health Connect'e yazmayan saat ya da aletlerin (Galaxy Watch, Huawei…) uygulamasındaki ölçüm listesinin <strong>ekran görüntüsünü</strong> paylaşabilir ya da <strong>+ Ölçüm Ekle</strong> ile girebilirsin.
           </div>`;
       }
     }
@@ -677,7 +765,7 @@
         series.forEach((r) => {
           const ms = Date.parse(r.measured_at);
           const dev = bpDevice(r);
-          const last = [...sessions].reverse().find((x) => x.dev.key === dev.key);
+          const last = [...sessions].reverse().find((x) => x.dev.key === dev.key && x.dev.brand === dev.brand);
           if (last && ms - last.lastMs <= 30 * 60000) {
             last.rows.push(r);
             last.lastMs = ms;
@@ -694,11 +782,11 @@
         sessions.sort((a, b) => a.ms - b.ms);
         const xs0 = sessions.map((x) => x.ms);
         const spanAll = Math.max(...xs0) - Math.min(...xs0) || 86400000;
-        // Saat ve OMRON aynı oturumdaysa çubuklar üst üste binmesin diye yana kaydırılır.
+        // İki farklı cihaz (ör. saat ve kol aleti) aynı oturumdaysa çubuklar üst üste binmesin diye yana kaydırılır.
         const nudge = spanAll * 0.014;
         sessions.forEach((x, i) => {
-          const twin = sessions.find((y, j) => j !== i && y.dev.key !== x.dev.key && Math.abs(y.ms - x.ms) <= 45 * 60000);
-          x.x = twin ? x.ms + (x.dev.key === "watch" ? -nudge : nudge) : x.ms;
+          const twin = sessions.find((y, j) => j !== i && (y.dev.key !== x.dev.key || y.dev.brand !== x.dev.brand) && Math.abs(y.ms - x.ms) <= 45 * 60000);
+          x.x = twin ? x.ms + (x.dev.key === "watch" || (x.dev.key === twin.dev.key && x.ms < twin.ms) ? -nudge : nudge) : x.ms;
         });
         const xs = sessions.map((x) => x.x);
         const xAxis = timeAxisOptions(xs);
@@ -1335,7 +1423,7 @@
       <div class="ecg-choice-list">
         <button type="button" class="ecg-choice" data-ecg-act="share-img-bp">
           <span class="ecg-choice-title">Tansiyon listesi</span>
-          <span class="ecg-choice-sub">Samsung Health Monitor "Tüm değerler" veya OMRON ölçüm listesi; tüm ölçümler tek seferde alınır</span>
+          <span class="ecg-choice-sub">Saatinin ya da tansiyon aletinin uygulamasındaki ölçüm listesi (Samsung Health Monitor, OMRON, Withings…); tüm ölçümler tek seferde alınır</span>
         </button>
         <button type="button" class="ecg-choice" data-ecg-act="share-img-scale">
           <span class="ecg-choice-title">Tartı ekranı</span>
@@ -1561,7 +1649,7 @@
           if (/limit/i.test(String(r.error?.message || ""))) break;
           continue;
         }
-        if (!appHint && (r.json.app === "samsung" || r.json.app === "omron")) appHint = r.json.app;
+        if (!appHint && /^[a-z0-9]{2,24}$/.test(String(r.json.app || "")) && r.json.app !== "other") appHint = r.json.app;
         added += Number(r.json.added || 0);
         for (const x of r.json.readings || []) {
           const key = `${x.measured_at}|${x.systolic}|${x.diastolic}`;
@@ -2098,6 +2186,7 @@
   async function reload() {
     const auth = deps.getAuth?.();
     if (!deps.sb || !auth?.userId) return;
+    loadDeviceCatalog();
     const [bpRes, ecgRes] = await Promise.all([
       deps.sb.from("blood_pressure_logs").select("*").eq("user_id", auth.userId).order("measured_at", { ascending: false }).limit(300),
       deps.sb.from("ecg_records").select("*").eq("user_id", auth.userId).order("recorded_at", { ascending: false }).limit(40),
@@ -2118,6 +2207,7 @@
     if (nextDeps && typeof nextDeps === "object") {
       deps = { ...deps, ...nextDeps };
     }
+    if (deps.sb) loadDeviceCatalog();
   }
 
   window.VitalArcCardio = {
@@ -2157,6 +2247,8 @@
     istParts,
     bpDevice,
     classifyBp,
+    matchDevice,
+    getDeviceCatalog: () => _devCatalog,
   };
 
   // v177 — EKG kaydına dokununca sonuç ekranı açılır (silme düğmesi hariç).

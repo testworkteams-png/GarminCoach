@@ -1347,7 +1347,100 @@
       <a href="${DASHBOARD_URL}/usage" target="_blank" rel="noopener">${ic("grid")}<span>Kullanım & faturalama</span>${ic("external", "adm-ic sm")}</a>
       <a href="https://github.com/testworkteams-png/GarminCoach/releases" target="_blank" rel="noopener">${ic("ticket")}<span>GitHub sürümleri</span>${ic("external", "adm-ic sm")}</a>
     </div>`;
-    return section("Android APK güncelleme", "Uygulama içi güncelleyicinin zorunlu sürüm kuralı", form) + section("Hızlı bağlantılar", "Harici yönetim konsolları", links);
+    return (
+      section("Android APK güncelleme", "Uygulama içi güncelleyicinin zorunlu sürüm kuralı", form) +
+      viewDeviceSources() +
+      section("Hızlı bağlantılar", "Harici yönetim konsolları", links)
+    );
+  }
+
+  // v191 — Cihaz kataloğunda karşılığı olmayan tansiyon kaynakları (Health Connect paketi / ekran görüntüsü uygulaması).
+  // Yönetici marka + cihaz türü verip tanıtır; tüm kullanıcılarda rozet, grafik, bulgu ve rapor hemen düzelir.
+  const DEV_TYPES = [
+    ["cuff", "Kol tansiyon aleti"],
+    ["wrist", "Bilek tansiyon aleti"],
+    ["watch", "Akıllı saat"],
+    ["manual", "Elle giriş"],
+    ["other", "Diğer"],
+  ];
+  function viewDeviceSources() {
+    if (_state.devSources == null && !_state.devSourcesLoading) loadDeviceSources();
+    const list = _state.devSources;
+    let body;
+    if (_state.devSourcesErr) body = `<div class="adm-empty is-crit">${ic("alert")}<div><strong>Liste alınamadı</strong><p>${esc(_state.devSourcesErr)}</p></div></div>`;
+    else if (list == null) body = `<div class="adm-allgood"><span>Yükleniyor…</span></div>`;
+    else if (!list.length) body = `<div class="adm-allgood">${ic("check")}<span>Tüm tansiyon kaynakları katalogda tanımlı.</span></div>`;
+    else
+      body = `<ul class="adm-issues">${list
+        .map((x) => {
+          const loc = /wrist/.test(String(x.location || "")) ? "wrist" : /arm/.test(String(x.location || "")) ? "cuff" : "cuff";
+          return `<li class="adm-issue is-warn adm-devsrc" data-origin="${esc(x.origin_app)}">
+            <span class="adm-issue-dot"></span>
+            <div class="adm-issue-copy"><strong class="mono">${esc(x.origin_app)}</strong><span>${esc(x.n)} ölçüm · ${esc(x.users)} kullanıcı · son ${esc(fmtShort(x.last_at))}${x.location ? ` · ölçüm yeri: ${esc(x.location)}` : ""}</span></div>
+            <div class="adm-devsrc-form">
+              <input type="text" class="adm-devsrc-brand" placeholder="Marka (ör. Withings)" maxlength="60" aria-label="Marka" />
+              <select class="adm-devsrc-type" aria-label="Cihaz türü">${DEV_TYPES.map(([v, l]) => `<option value="${v}"${v === loc ? " selected" : ""}>${l}</option>`).join("")}</select>
+              <button type="button" class="btn btn-sm btn-primary" onclick="window.GarminAdmin.addDeviceSource(this)">Tanıt</button>
+            </div>
+          </li>`;
+        })
+        .join("")}</ul>`;
+    return section(
+      "Tanınmayan ölçüm kaynakları",
+      "Tansiyon ölçümü gelen ama cihaz kataloğunda olmayan uygulamalar. Marka ve tür verince tüm kullanıcılarda doğru rozetle görünür.",
+      body,
+      `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadDeviceSources(true)">Yenile</button>`
+    );
+  }
+  function fmtShort(iso) {
+    const d = new Date(iso);
+    return Number.isFinite(d.getTime()) ? d.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
+  }
+  async function loadDeviceSources(force) {
+    if (!_state.sb || (_state.devSourcesLoading && !force)) return;
+    _state.devSourcesLoading = true;
+    try {
+      const { data, error } = await _state.sb.rpc("admin_unknown_device_sources");
+      if (error) throw new Error(error.message);
+      _state.devSources = Array.isArray(data) ? data : [];
+      _state.devSourcesErr = null;
+    } catch (e) {
+      _state.devSourcesErr = String(e?.message || e);
+      _state.devSources = [];
+    } finally {
+      _state.devSourcesLoading = false;
+    }
+    if (_state.tab === "system") renderView();
+  }
+  async function addDeviceSource(btn) {
+    const row = btn?.closest?.(".adm-devsrc");
+    if (!row || !_state.sb) return;
+    const origin = row.getAttribute("data-origin") || "";
+    const brand = String(row.querySelector(".adm-devsrc-brand")?.value || "").trim();
+    const type = String(row.querySelector(".adm-devsrc-type")?.value || "other");
+    if (!brand) {
+      window.showToast?.("Marka adını yaz.");
+      return;
+    }
+    btn.disabled = true;
+    try {
+      const { error } = await _state.sb.rpc("admin_upsert_device_source", {
+        p_match_key: origin.toLowerCase(),
+        p_brand: brand,
+        p_device_type: type,
+        p_writes_hc: !/\.screenshot$/.test(origin),
+        p_hc_hint: null,
+      });
+      if (error) throw new Error(error.message);
+      window.showToast?.(`${brand} kataloğa eklendi.`);
+      try {
+        localStorage.removeItem("vitalarc_dev_catalog_v1");
+      } catch (_) {}
+      await loadDeviceSources(true);
+    } catch (e) {
+      btn.disabled = false;
+      window.showToast?.(`Hata: ${e.message}`);
+    }
   }
 
   /* ---------- Aksiyonlar ---------- */
@@ -1593,6 +1686,8 @@
     saveUserGarmin,
     saveAppReleaseConfig,
     testAppUpdateNotif,
+    loadDeviceSources,
+    addDeviceSource,
     isAdmin: () => _state.isAdmin,
   };
 })();
