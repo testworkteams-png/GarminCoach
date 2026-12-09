@@ -16,6 +16,32 @@
     { key: "weather", id: "evening-weather-card", label: "Hava & yürüyüş" },
     { key: "lab", id: "lab-carousel-section", label: "Sağlık laboratuvarı (tansiyon, EKG…)" },
   ];
+  // v198 — Kart boyutu: s = Küçük (yalnız başlık satırı; dokununca açılır), m = Normal (bugünkü), l = Büyük (açık başlar).
+  // Yalnızca etkisi olan boyutlar sunulur.
+  const SIZES = {
+    readiness: ["m", "s"],
+    biometrics: ["m", "s", "l"],
+    weather: ["m", "s", "l"],
+    immunity: ["m", "l"],
+    lab: ["m", "s", "l"],
+    cycle: ["m", "s"],
+  };
+  const SIZE_LABEL = { s: "Küçük", m: "Normal", l: "Büyük" };
+  const ACC_OPEN = {
+    biometrics: () => window.toggleHomeBarsAccordion?.(true),
+    weather: () => window.toggleWeatherAccordion?.(true),
+    immunity: () => window.toggleImmunityAccordion?.(true),
+    lab: () => window.toggleLabCarouselAccordion?.(true),
+  };
+  const _openedOnce = new Set();
+  function cleanSizes(obj) {
+    const out = {};
+    Object.entries(obj && typeof obj === "object" ? obj : {}).forEach(([k, v]) => {
+      if (SIZES[k] && SIZES[k].includes(v) && v !== "m") out[k] = v;
+    });
+    return out;
+  }
+
   const VITALS = [
     { key: "sleep", label: "Uyku" },
     { key: "hrv", label: "HRV" },
@@ -105,10 +131,20 @@
     const on = enabled(s);
     const l = layout(s);
     const hidden = new Set(on && l && Array.isArray(l.hidden) ? l.hidden : []);
+    const sizes = on && l ? cleanSizes(l.sizes) : {};
     SECTIONS.forEach((sec) => {
       const el = document.getElementById(sec.id);
       if (!el) return;
       el.classList.toggle("hl-off", !sec.locked && hidden.has(sec.key));
+      el.classList.toggle("hl-size-s", sizes[sec.key] === "s");
+      el.classList.toggle("hl-size-l", sizes[sec.key] === "l");
+      // Büyük: oturumda bir kez açık başlatılır; kullanıcı kapatırsa kapalı kalır.
+      if (sizes[sec.key] === "l" && !_openedOnce.has(sec.key) && !el.classList.contains("is-open") && !hidden.has(sec.key)) {
+        _openedOnce.add(sec.key);
+        try {
+          ACC_OPEN[sec.key]?.();
+        } catch (_) {}
+      }
     });
     if (on && l && Array.isArray(l.order) && l.order.length) {
       const goalEl = document.getElementById("home-goal-card");
@@ -129,6 +165,7 @@
     }
     if (bar) {
       const pName = l?.preset && PRESETS[l.preset] ? PRESETS[l.preset].label : l ? "Kişisel" : "Otomatik";
+      setTimeout(maybeShowHint, 1200);
       bar.innerHTML = `<button type="button" class="btn btn-sm" data-hl-act="edit">Ana sayfamı düzenle</button><span class="hl-edit-meta">Düzen: ${esc(pName)} · <span class="hl-beta">Beta</span> · ipucu: bir bölüme basılı tut</span>`;
     }
   }
@@ -178,6 +215,7 @@
     const autoOrder = autoOrderOf(prof);
     return {
       preset: l?.preset || null,
+      sizes: cleanSizes(l?.sizes),
       order: cleanOrder(l?.order?.length ? l.order : autoOrder),
       hidden: Array.isArray(l?.hidden) ? l.hidden.filter((k) => SEC_KEYS.includes(k)) : [],
       vitals: fitVitals(Array.isArray(l?.vitals) && l.vitals.length ? l.vitals : prof.vitalKeys || ["sleep", "hrv", "bb", "today_live"]),
@@ -270,8 +308,10 @@
       order: d.preset === "all" ? null : d.order,
       hidden: d.hidden,
       vitals: d.preset === "all" ? null : d.vitals,
+      sizes: d.preset === "all" ? {} : cleanSizes(d.sizes),
       updated_at: new Date().toISOString(),
     };
+    const prev = settings()?.home_layout ?? null;
     try {
       await persist(value);
     } catch (e) {
@@ -280,10 +320,11 @@
     }
     C().closeSheet?.();
     rerenderHome();
-    C().toast?.("✓ Ana sayfa düzenin kaydedildi.");
+    showUndo("Ana sayfa düzenin kaydedildi.", prev);
   }
 
   async function reset() {
+    const prev = settings()?.home_layout ?? null;
     try {
       await persist(null);
     } catch (e) {
@@ -292,7 +333,7 @@
     }
     C().closeSheet?.();
     rerenderHome();
-    C().toast?.("Varsayılan düzene dönüldü (hedefine göre otomatik).");
+    showUndo("Varsayılan düzene dönüldü.", prev);
   }
 
   document.addEventListener("click", (ev) => {
@@ -368,6 +409,11 @@
         return `<li class="hle-strip${off ? " is-off" : ""}${sec.locked ? " is-locked" : ""}" data-hle-key="${esc(k)}">
           <span class="hle-ico" aria-hidden="true">${esc(ICONS[k] || "•")}</span>
           <span class="hle-name">${esc(sec.label)}</span>
+          ${
+            SIZES[k] && !off
+              ? `<button type="button" class="hle-size" data-hle-act="size" data-hle-key="${esc(k)}" aria-label="Kart boyutu: ${esc(SIZE_LABEL[_edit.sizes[k] || "m"])}">${esc(SIZE_LABEL[_edit.sizes[k] || "m"])}</button>`
+              : ""
+          }
           <button type="button" class="hle-eye" data-hle-act="toggle" data-hle-key="${esc(k)}" ${sec.locked ? "disabled" : ""} aria-label="${sec.locked ? "Sabit bölüm" : off ? "Göster" : "Gizle"}">${sec.locked ? "sabit" : off ? "Gizli" : "Açık"}</button>
           <span class="hle-handle" data-hle-handle="1" aria-label="Sürükle" role="button" tabindex="-1">⠿</span>
         </li>`;
@@ -375,7 +421,7 @@
       .join("");
     return `<div class="hle-panel" role="dialog" aria-label="Ana sayfa düzenleme modu">
       <div class="hle-head">
-        <div><strong>Düzenleme modu</strong> <span class="hl-beta">Beta</span><p>Tutamaçtan (⠿) tutup sürükle, gizlemek için Açık/Gizli'ye dokun.</p></div>
+        <div><strong>Düzenleme modu</strong> <span class="hl-beta">Beta</span><p>Tutamaçtan (⠿) tutup sürükle. Boyut: Küçük (tek satır) / Normal / Büyük (açık başlar). Gizlemek için Açık/Gizli.</p></div>
         <button type="button" class="btn btn-primary btn-sm" data-hle-act="done">Bitti</button>
       </div>
       <ul class="hle-list" id="hle-list">${strips}</ul>
@@ -389,7 +435,7 @@
   function openEdit() {
     if (!enabled()) return;
     const d = currentDraft();
-    _edit = { order: d.order, hidden: d.hidden, vitals: d.vitals, preset: d.preset };
+    _edit = { order: d.order, hidden: d.hidden, vitals: d.vitals, preset: d.preset, sizes: { ...d.sizes } };
     let host = document.getElementById("hle-overlay");
     if (!host) {
       host = document.createElement("div");
@@ -399,6 +445,12 @@
     }
     host.innerHTML = editHtml();
     host.classList.add("open");
+    if (document.getElementById("hl-hint")) {
+      try {
+        localStorage.setItem(hintKey(), String(Date.now()));
+      } catch (_) {}
+      document.getElementById("hl-hint")?.remove();
+    }
     document.documentElement.classList.add("hle-lock");
     haptic("medium");
   }
@@ -428,8 +480,11 @@
       order: _edit.order,
       hidden: _edit.hidden,
       vitals: _edit.vitals,
+      sizes: cleanSizes(_edit.sizes),
       updated_at: new Date().toISOString(),
     };
+    const prev = settings()?.home_layout ?? null;
+    const changedLarge = Object.entries(value.sizes).filter(([, v]) => v === "l").map(([k]) => k);
     try {
       await persist(value);
     } catch (e) {
@@ -437,8 +492,9 @@
       return;
     }
     closeEdit();
+    changedLarge.forEach((k) => _openedOnce.delete(k));
     rerenderHome();
-    C().toast?.("✓ Ana sayfa düzenin kaydedildi.");
+    showUndo("Ana sayfa düzenin kaydedildi.", prev);
   }
 
   // Sürükle-bırak (tutamaç).
@@ -537,6 +593,15 @@
     else if (act === "more") {
       closeEdit();
       open();
+    } else if (act === "size") {
+      const k = b.getAttribute("data-hle-key");
+      const opts = SIZES[k] || ["m"];
+      const cur = _edit.sizes[k] || "m";
+      _edit.sizes[k] = opts[(opts.indexOf(cur) + 1) % opts.length];
+      if (_edit.sizes[k] === "m") delete _edit.sizes[k];
+      _edit.preset = null;
+      haptic("light");
+      redrawEdit();
     } else if (act === "toggle") {
       const k = b.getAttribute("data-hle-key");
       _edit.hidden = _edit.hidden.includes(k) ? _edit.hidden.filter((x) => x !== k) : [..._edit.hidden, k];
@@ -607,9 +672,75 @@
     if ((panel && panel.contains(ev.target) && !ev.target.closest("input, textarea")) || ev.target?.closest?.("#hle-overlay")) ev.preventDefault();
   });
 
+  // ── v198 — Geri al: kaydetme / sıfırlamadan sonra 6 sn'lik bildirim; dokununca önceki düzen geri yazılır.
+  let _undoTimer = 0;
+  function showUndo(msg, prev) {
+    let bar = document.getElementById("hl-undo");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "hl-undo";
+      bar.className = "hl-undo";
+      bar.setAttribute("role", "status");
+      document.body.appendChild(bar);
+    }
+    bar.innerHTML = `<span>✓ ${esc(msg)}</span><button type="button" data-hl-undo="1">Geri al</button>`;
+    bar._prev = prev;
+    bar.classList.add("show");
+    clearTimeout(_undoTimer);
+    _undoTimer = setTimeout(() => bar.classList.remove("show"), 6000);
+  }
+  document.addEventListener("click", async (ev) => {
+    const b = ev.target?.closest?.("[data-hl-undo]");
+    if (!b) return;
+    const bar = document.getElementById("hl-undo");
+    const prev = bar?._prev ?? null;
+    bar?.classList.remove("show");
+    clearTimeout(_undoTimer);
+    try {
+      await persist(prev);
+      _openedOnce.clear();
+      rerenderHome();
+      C().toast?.("Önceki düzen geri getirildi.");
+    } catch (e) {
+      C().toast?.(`Geri alınamadı: ${e.message}`);
+    }
+  });
+
+  // ── v198 — İlk seferlik ipucu: beta kullanıcısı ana sayfayı ilk gördüğünde bir kez.
+  function hintKey() {
+    return `vitalarc_hl_hint_${C().getAuth?.()?.userId || "anon"}`;
+  }
+  function maybeShowHint() {
+    if (!enabled() || _edit) return;
+    const panel = document.getElementById("tab-dashboard");
+    if (!panel || panel.offsetParent === null) return;
+    try {
+      if (localStorage.getItem(hintKey())) return;
+    } catch (_) {
+      return;
+    }
+    if (document.getElementById("hl-hint")) return;
+    const el = document.createElement("div");
+    el.id = "hl-hint";
+    el.className = "hl-hint";
+    el.setAttribute("role", "note");
+    el.innerHTML = `<div><strong>Yeni: ana sayfanı düzenle</strong><p>Bir bölüme basılı tut; sırala, küçült ya da gizle.</p></div>
+      <div class="hl-hint-btns"><button type="button" class="btn btn-primary btn-sm" data-hl-hint="try">Dene</button><button type="button" class="btn btn-sm" data-hl-hint="ok">Tamam</button></div>`;
+    panel.prepend(el);
+  }
+  document.addEventListener("click", (ev) => {
+    const b = ev.target?.closest?.("[data-hl-hint]");
+    if (!b) return;
+    try {
+      localStorage.setItem(hintKey(), String(Date.now()));
+    } catch (_) {}
+    document.getElementById("hl-hint")?.remove();
+    if (b.getAttribute("data-hl-hint") === "try") openEdit();
+  });
+
   function init(deps) {
     if (typeof deps?.getSettings === "function") _getSettings = deps.getSettings;
   }
 
-  window.VitalArcHomeLayout = { init, enabled, apply, applyDom, open, openEdit, closeEdit, PRESETS, SECTIONS, VITALS };
+  window.VitalArcHomeLayout = { init, enabled, apply, applyDom, open, openEdit, closeEdit, PRESETS, SECTIONS, VITALS, SIZES };
 })();

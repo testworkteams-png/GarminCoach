@@ -1503,6 +1503,23 @@
           </li>`;
         })
         .join("")}</ul>`;
+    // v198 — Ana sayfa düzeni istatistiği (beta kullanıcılarının kişisel düzenlerinden)
+    const st = _state.betaStats;
+    if (st) {
+      const NAME = { readiness: "Hazırlık", goal: "Hedefim", biometrics: "Biyometri", cycle: "Döngü", immunity: "Bağışıklık", weather: "Hava", lab: "Sağlık lab." };
+      const PRESET = { simple: "Sade", athlete: "Sporcu", health: "Sağlık takibi", all: "Hepsi", "kişisel": "Kişisel" };
+      const chips = (obj, map, tone) =>
+        Object.entries(obj || {})
+          .sort((a, b) => b[1] - a[1])
+          .map(([k, n]) => `<span class="adm-hcd-chip${tone ? ` is-${tone}` : ""}">${esc(map[k] || k)} · ${esc(n)}</span>`)
+          .join("") || `<span class="adm-hcd-chip">—</span>`;
+      body += `<div class="adm-beta-stats"><strong>Ana sayfa düzeni</strong> <span>${esc(st.with_layout)}/${esc(st.flagged)} beta kullanıcısı kişisel düzen kaydetti</span>
+        <div class="adm-beta-stat-row"><em>Gizlenen</em><div class="adm-hcd-chips">${chips(st.hidden, NAME, "warn")}</div></div>
+        <div class="adm-beta-stat-row"><em>Küçültülen</em><div class="adm-hcd-chips">${chips(st.small, NAME)}</div></div>
+        <div class="adm-beta-stat-row"><em>Büyütülen</em><div class="adm-hcd-chips">${chips(st.large, NAME)}</div></div>
+        <div class="adm-beta-stat-row"><em>Hazır düzen</em><div class="adm-hcd-chips">${chips(st.presets, PRESET)}</div></div>
+      </div>`;
+    }
     return section(
       "Beta özellikleri",
       "Yeni özellikleri önce seçili kişilerde dene. İşaretli kullanıcı özelliği bir sonraki açılışta görür; kaldırınca bugünkü görünüme döner (kayıtlı tercihi silinmez).",
@@ -1514,9 +1531,13 @@
     if (!_state.sb || (_state.betaLoading && !force)) return;
     _state.betaLoading = true;
     try {
-      const { data, error } = await _state.sb.rpc("admin_feature_flags");
+      const [{ data, error }, statsRes] = await Promise.all([
+        _state.sb.rpc("admin_feature_flags"),
+        _state.sb.rpc("admin_home_layout_stats"),
+      ]);
       if (error) throw new Error(error.message);
       _state.beta = Array.isArray(data) ? data : [];
+      _state.betaStats = statsRes?.error ? null : statsRes?.data || null;
       _state.betaErr = null;
     } catch (e) {
       _state.betaErr = String(e?.message || e);
