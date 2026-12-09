@@ -789,10 +789,11 @@ function renderTopbar() {
   }
 
   if (s) {
-    const age = window.GarminProfile?.getAgeInfo?.(s)?.age ?? new Date().getFullYear() - (s.birth_year || 1990);
+    // S1 — doğum tarihi boş olabilir: yaş bilinmiyorsa yazılmaz (sahte 1990 yok).
+    const age = window.GarminProfile?.getAgeInfo?.(s)?.age ?? (s.birth_year ? new Date().getFullYear() - Number(s.birth_year) : null);
     const focusShort = window.GarminProfile?.getFocusProfile?.(s.focus_mode)?.shortLabel || "Spor";
     document.getElementById("side-athlete-sub").textContent =
-      `${age} yaş · ${s.base_rhr ?? 60} RHR · ${s.base_hrv_min ?? 45}–${s.base_hrv_max ?? 75} HRV · ${focusShort}`;
+      `${age != null ? `${age} yaş · ` : ""}${s.base_rhr ?? 60} RHR · ${s.base_hrv_min ?? 45}–${s.base_hrv_max ?? 75} HRV · ${focusShort}`;
     const srcMap = {
       LIVE_GPS: "Canlı GPS",
       GARMIN_GPS: "Garmin GPS",
@@ -1302,7 +1303,7 @@ function renderHomeLiveCockpit(latest) {
     fitAgeRec.raw_payload?.telemetry_extra?.fitness_age ||
     fa;
   const fitAge = fitFa.current_age ?? fitAgeRec.fitness_age ?? null;
-  const chronoAge = Number(fitFa.chronological_age ?? fa.chronological_age ?? (new Date().getFullYear() - Number(s.birth_year || 1988)));
+  const chronoAge = Number(fitFa.chronological_age ?? fa.chronological_age ?? (s.birth_year ? new Date().getFullYear() - Number(s.birth_year) : NaN));
   const ageDiff = fitAge != null && Number.isFinite(chronoAge) ? Number((chronoAge - Number(fitAge)).toFixed(1)) : null;
   const ageDiffText = ageDiff != null && Math.abs(ageDiff) > 0
     ? ` (${String(Math.abs(ageDiff)).replace(".", ",")} yaş ${ageDiff >= 0 ? "genç" : "yüksek"})`
@@ -2444,8 +2445,10 @@ function renderDashboard() {
   // v195 — Beta: kullanıcının ana sayfa düzeni (sıra) — home-layout.js
   const focusProf = window.VitalArcHomeLayout?.apply?.(focusProfBase, s) || focusProfBase;
   window.VitalArcOnboarding?.renderGoalCard?.(focusProf, s, state);
+  window.VitalArcOnboarding?.renderProfileCard?.(s);
   if (focusProf?.orders) {
     const orderTargets = [
+      ["home-profile-card", 14],
       ["home-goal-card", 15],
       ["home-readiness-hero", focusProf.orders.readiness],
       ["cycle-dashboard-card", focusProf.orders.cycle],
@@ -4774,9 +4777,10 @@ function renderLabFitAgeSlide(latest) {
     ) || latest;
   const fa = fitRec?.raw_payload?.telemetry_extra?.fitness_age_detail || fitRec?.raw_payload?.telemetry_extra?.fitness_age || {};
   const fitAge = fa.current_age ?? fitRec?.fitness_age ?? null;
-  const chronoAge = Number(fa.chronological_age ?? new Date().getFullYear() - Number(s.birth_year || 1988));
+  const chronoAge = Number(fa.chronological_age ?? (s.birth_year ? new Date().getFullYear() - Number(s.birth_year) : NaN));
+  const chronoKnown = Number.isFinite(chronoAge);
   const achAge = fa.achievable_age ?? null;
-  const diff = fitAge != null ? Number((chronoAge - Number(fitAge)).toFixed(1)) : null;
+  const diff = fitAge != null && chronoKnown ? Number((chronoAge - Number(fitAge)).toFixed(1)) : null;
 
   const badge = document.getElementById("lab-fitage-badge");
   if (badge) {
@@ -4792,8 +4796,8 @@ function renderLabFitAgeSlide(latest) {
     trioEl.innerHTML = renderMiniKpiBoxes([
       {
         label: "Gerçek Yaş",
-        val: `${chronoAge} Yaş`,
-        sub: `Doğum ${s.birth_year ?? 1988}`,
+        val: chronoKnown ? `${chronoAge} Yaş` : "—",
+        sub: s.birth_year ? `Doğum ${s.birth_year}` : "Doğum tarihini ekle",
         color: "var(--text)",
       },
       {
@@ -8112,7 +8116,6 @@ function renderSettings(force = false) {
     populateSettingsWatchSuggestions(
       canOverwriteForm ? s.device_brand || "garmin" : document.getElementById("inp-device-brand")?.value || s.device_brand || "garmin"
     );
-    const birthVal = s.birth_year ?? 1990;
     const rhrBase = s.base_rhr ?? 46;
     const rhrWarn = s.rhr_warn_threshold ?? 51;
     const hrvMin = s.base_hrv_min ?? 59;
@@ -8148,7 +8151,7 @@ function renderSettings(force = false) {
       const birthDateEl = document.getElementById("inp-birth-date");
       if (birthDateEl) {
         birthDateEl.value = window.GarminProfile?.formatBirthDateTr?.(s.birth_date) || "";
-        birthDateEl.placeholder = s.birth_date ? "gg.aa.yyyy" : `gg.aa.${birthVal}`;
+        birthDateEl.placeholder = s.birth_date || !s.birth_year ? "gg.aa.yyyy" : `gg.aa.${s.birth_year}`;
       }
       document.getElementById("inp-rhr-base").value = rhrBase;
       document.getElementById("inp-rhr-warn").value = rhrWarn;
@@ -9384,48 +9387,6 @@ async function completeAuthSuccess(sessionData, remember) {
   initNativePushIfAvailable();
 }
 
-window.setRegStep = function (step) {
-  const num = Math.max(1, Math.min(3, Number(step) || 1));
-  if (num > 1) {
-    const code = (document.getElementById("reg-invite-code")?.value || "").trim();
-    const name = (document.getElementById("reg-name")?.value || "").trim();
-    const email = (document.getElementById("reg-email")?.value || "").trim();
-    const pass = document.getElementById("reg-password")?.value || "";
-    if (!code) {
-      setAuthError("Önce yöneticiden aldığın davet kodunu gir.");
-      document.getElementById("reg-invite-code")?.focus();
-      return;
-    }
-    if (!name || !email || !email.includes("@")) {
-      setAuthError("Lütfen ad soyad ve geçerli e-posta adresini gir.");
-      return;
-    }
-    if (pass.length < 6) {
-      setAuthError("Şifren en az 6 karakter olmalıdır.");
-      document.getElementById("reg-password")?.focus();
-      return;
-    }
-  }
-  if (num > 2) {
-    const bdRes = window.GarminProfile?.parseBirthDateTr?.(document.getElementById("reg-birth-date")?.value || "");
-    if (!bdRes || !bdRes.ok) {
-      setAuthError(bdRes?.err || "Doğum tarihini gg.aa.yyyy biçiminde gir.");
-      document.getElementById("reg-birth-date")?.focus();
-      return;
-    }
-  }
-  setAuthError("");
-  [1, 2, 3].forEach((n) => {
-    document.getElementById(`reg-step-${n}`)?.classList.toggle("hidden", n !== num);
-    const dot = document.querySelector(`.reg-step-dot[data-reg-step="${n}"]`);
-    if (dot) {
-      dot.classList.toggle("active", n === num);
-      dot.classList.toggle("done", n < num);
-    }
-  });
-  if (num === 3) window.toggleRegDeviceFields?.();
-};
-
 window.validateInviteCodeInput = async function () {
   const inp = document.getElementById("reg-invite-code");
   const statusEl = document.getElementById("reg-invite-status");
@@ -9464,63 +9425,31 @@ window.validateInviteCodeInput = async function () {
   }
 };
 
-window.selectRegGender = function (val) {
-  const clean = val === "female" || val === "male" ? val : "unspecified";
-  const hidden = document.getElementById("reg-gender");
+// S1 (v203) — Kayıt tek ekran: saat markası çiplerle seçilir (data-reg-brand, olay delegasyonu).
+const REG_BRAND_NOTES = {
+  garmin: "Hesabın açılınca ana ekrandaki kurulum bandından Garmin anahtarını ekleyip verilerini eşitleyebilirsin.",
+  samsung: "Galaxy Watch verileri Samsung Health → Android Health Connect üzerinden gelir; hesabın açılınca Android uygulamasında tek dokunuşla bağlarsın.",
+  fitbit: "Fitbit / Pixel Watch verileri Google Health → Android Health Connect üzerinden gelir; hesabın açılınca Android uygulamasında tek dokunuşla bağlarsın.",
+};
+window.selectRegBrand = function (val) {
+  const clean = REG_BRAND_NOTES[val] ? val : "";
+  const hidden = document.getElementById("reg-device-brand");
   if (hidden) hidden.value = clean;
-  document.querySelectorAll("[data-reg-gender]").forEach((btn) => {
-    btn.classList.toggle("is-selected", btn.getAttribute("data-reg-gender") === clean);
+  document.querySelectorAll("[data-reg-brand]").forEach((btn) => {
+    const on = btn.getAttribute("data-reg-brand") === clean;
+    btn.classList.toggle("is-selected", on);
+    btn.setAttribute("aria-checked", on ? "true" : "false");
   });
-  const cycleWrap = document.getElementById("reg-cycle-start-wrap");
-  if (cycleWrap) cycleWrap.classList.toggle("hidden", clean !== "female");
-  if (clean === "female") window.selectRegFocus?.("health");
+  const note = document.getElementById("reg-brand-note");
+  if (note) note.textContent = REG_BRAND_NOTES[clean] || "Saatini seç; bağlantıyı hesabın açılınca birlikte yaparız.";
 };
-
-window.selectRegFocus = function (val) {
-  const clean = val === "sport" || val === "daily" ? val : "health";
-  const hidden = document.getElementById("reg-focus-mode");
-  if (hidden) hidden.value = clean;
-  document.querySelectorAll("[data-reg-focus]").forEach((btn) => {
-    btn.classList.toggle("is-selected", btn.getAttribute("data-reg-focus") === clean);
-  });
-};
-
-window.toggleRegDeviceFields = function () {
-  // v162 — Marka varsayılan olarak seçili gelmez (eskiden Garmin + ilk model sessizce kaydediliyordu).
-  const brand = document.getElementById("reg-device-brand")?.value || "";
-  const modelSel = document.getElementById("reg-device-model");
-  const customInp = document.getElementById("reg-device-model-custom");
-  const garminWrap = document.getElementById("reg-garmin-key-wrap");
-  const phase2Note = document.getElementById("reg-phase2-note");
-  if (garminWrap) garminWrap.classList.toggle("hidden", brand !== "garmin");
-  if (phase2Note) {
-    phase2Note.classList.toggle("hidden", !brand || brand === "garmin");
-    phase2Note.innerHTML =
-      brand === "samsung"
-        ? "Samsung Galaxy Watch verileri telefondaki <strong>Samsung Health → Android Health Connect</strong> üzerinden alınır. Hesabını oluşturduktan sonra <strong>VitalArc Android APK</strong> içinden tek dokunuşla bağlayabilirsin."
-        : brand === "fitbit"
-          ? "Fitbit / Pixel Watch verileri telefondaki <strong>Google Health (Fitbit) → Android Health Connect</strong> üzerinden alınır. Hesabını oluşturduktan sonra <strong>VitalArc Android APK</strong> içinden tek dokunuşla bağlayabilirsin."
-          : "Bu saat için doğrudan senkronizasyon henüz yok. Şimdi hesabını oluşturup sağlık, ilaç, vücut ve döngü takibine hemen başlayabilirsin.";
-  }
-  if (modelSel && !brand) {
-    modelSel.innerHTML = `<option value="">Önce marka seç</option>`;
-    modelSel.disabled = true;
-    if (customInp) customInp.classList.add("hidden");
-    return;
-  }
-  if (modelSel) modelSel.disabled = false;
-  if (modelSel && window.GarminProfile?.DEVICE_CATALOG) {
-    const models = window.GarminProfile.DEVICE_CATALOG[brand] || [];
-    const curVal = modelSel.value;
-    modelSel.innerHTML =
-      models.map((m) => `<option value="${escapeHtml(m.label)}">${escapeHtml(m.label)} · ${escapeHtml(m.note)}</option>`).join("") +
-      `<option value="__custom__">Diğer Model (Elle Yaz)</option>`;
-    if (curVal && Array.from(modelSel.options).some((o) => o.value === curVal)) {
-      modelSel.value = curVal;
-    }
-    if (customInp) customInp.classList.toggle("hidden", modelSel.value !== "__custom__");
-  }
-};
+document.addEventListener("click", (e) => {
+  const chip = e.target.closest?.("[data-reg-brand]");
+  if (!chip) return;
+  e.preventDefault();
+  window.selectRegBrand(chip.getAttribute("data-reg-brand"));
+  setAuthError("");
+});
 
 window.switchAuthMode = function (mode) {
   const canRegister = PUBLIC_REGISTRATION_ENABLED || INVITE_REGISTRATION_ENABLED;
@@ -9543,10 +9472,6 @@ window.switchAuthMode = function (mode) {
     formReg.setAttribute("novalidate", "novalidate");
   }
   setAuthError("");
-  if (isReg) {
-    window.setRegStep(1);
-    window.toggleRegDeviceFields();
-  }
 
   if (hintEl) {
     hintEl.textContent = isReg ? "Davetiye ile yeni hesabını oluştur" : "Tekrar hoş geldin";
@@ -9712,35 +9637,32 @@ window.submitUserRegister = async function (ev) {
   const display_name = (document.getElementById("reg-name")?.value || "").trim();
   const email = (document.getElementById("reg-email")?.value || "").trim();
   const password = document.getElementById("reg-password")?.value || "";
-  if (!invite_code || !display_name || !email || password.length < 6) {
-    window.setRegStep(1);
-    setAuthError("Lütfen 1. adımdaki davet kodu, ad, e-posta ve en az 6 haneli şifre alanlarını doldur.");
+  if (!invite_code) {
+    setAuthError("Önce yöneticiden aldığın davet kodunu gir.");
+    document.getElementById("reg-invite-code")?.focus();
     return;
   }
-  const birthRes = window.GarminProfile?.parseBirthDateTr?.(document.getElementById("reg-birth-date")?.value || "");
-  if (!birthRes || !birthRes.ok) {
-    window.setRegStep(2);
-    setAuthError(birthRes?.err || "Doğum tarihini gg.aa.yyyy biçiminde gir.");
+  if (!display_name) {
+    setAuthError("Adını gir; uygulamada sana böyle hitap edeceğiz.");
+    document.getElementById("reg-name")?.focus();
     return;
   }
-  const heightVal = document.getElementById("reg-height")?.value;
-  const weightVal = document.getElementById("reg-weight")?.value;
-  const gender = document.getElementById("reg-gender")?.value || "unspecified";
-  const focus_mode = document.getElementById("reg-focus-mode")?.value || "health";
-  const default_city = (document.getElementById("reg-city")?.value || "").trim() || "İstanbul";
-  const cycle_start_date = gender === "female" ? (document.getElementById("reg-cycle-start")?.value || null) : null;
-  const cycleLenRaw = document.getElementById("reg-cycle-length")?.value;
+  if (!email || !email.includes("@")) {
+    setAuthError("Geçerli bir e-posta adresi gir.");
+    document.getElementById("reg-email")?.focus();
+    return;
+  }
+  if (password.length < 6) {
+    setAuthError("Şifren en az 6 karakter olmalıdır.");
+    document.getElementById("reg-password")?.focus();
+    return;
+  }
   const device_brand = document.getElementById("reg-device-brand")?.value || "";
   if (!["garmin", "samsung", "fitbit"].includes(device_brand)) {
-    window.setRegStep(3);
-    setAuthError("Lütfen saatinin markasını seç (Garmin, Samsung veya Fitbit / Pixel Watch).");
-    document.getElementById("reg-device-brand")?.focus();
+    setAuthError("Saatinin markasını seç (Garmin, Samsung veya Fitbit / Pixel).");
+    document.querySelector("[data-reg-brand]")?.focus();
     return;
   }
-  const selModel = document.getElementById("reg-device-model")?.value || "";
-  const customModel = (document.getElementById("reg-device-model-custom")?.value || "").trim();
-  const device_model = selModel === "__custom__" ? customModel : selModel;
-  const garmin_api_key = device_brand === "garmin" ? (document.getElementById("reg-garmin-key")?.value || "").trim() || null : null;
   const remember = Boolean(document.getElementById("reg-remember")?.checked);
   const btn = document.getElementById("auth-reg-btn");
   setAuthError("");
@@ -9759,18 +9681,9 @@ window.submitUserRegister = async function (ev) {
         display_name,
         email,
         password,
-        birth_date: birthRes.iso,
-        birth_year: birthRes.year,
-        height_cm: heightVal ? Number(heightVal) : null,
-        weight_kg: weightVal ? Number(weightVal) : null,
-        gender,
-        focus_mode,
-        default_city,
-        cycle_start_date,
-        cycle_length_days: cycleLenRaw ? Number(cycleLenRaw) : 28,
+        // S1 — profil alanları kayıtta sorulmaz; sunucu boş (null) bırakır, "Profilini tamamla" kartı sonradan ister.
+        focus_mode: "health",
         device_brand,
-        device_model: device_model || null,
-        garmin_api_key,
       }),
     });
     const json = await res.json();
@@ -9778,7 +9691,6 @@ window.submitUserRegister = async function (ev) {
       throw new Error(json.error || "Hesap oluşturulamadı.");
     }
     if (document.getElementById("reg-password")) document.getElementById("reg-password").value = "";
-    if (document.getElementById("reg-garmin-key")) document.getElementById("reg-garmin-key").value = "";
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.has("invite")) {
@@ -9791,18 +9703,11 @@ window.submitUserRegister = async function (ev) {
       // v166 — Yeni üyeye 7 günlük Pro deneme: karşılama tostundan sonra ayrı bilgi.
       setTimeout(() => showToast("🎁 7 günlük Pro deneme hesabında aktif — tüm Pro özellikleri ücretsiz dene."), 4200);
     }
-    if (garmin_api_key) {
-      showToast("Hesabın oluşturuldu! Saatin bağlandı, verilerin eşitleniyor.");
-      triggerEngine("gunlukGarminAnalizi", true).catch(() => {});
-    } else if (device_brand === "garmin") {
-      showToast("Hesabın oluşturuldu! Şimdi istersen Garmin API anahtarını ekleyebilirsin.");
-    } else {
-      showToast(
-        device_brand === "samsung" || device_brand === "fitbit"
-          ? "Hoş geldin! Ayarlar → Android Health Connect'ten saatini bağlayabilirsin."
-          : "Hoş geldin! Profilin ve sağlık takibin hazır."
-      );
-    }
+    showToast(
+      device_brand === "garmin"
+        ? "Hoş geldin! Garmin anahtarını ana ekrandaki bantla ekleyince verilerin eşitlenir."
+        : "Hoş geldin! Android uygulamasında Health Connect'i bağlayınca verilerin gelir."
+    );
   } catch (err) {
     setAuthError(err.message);
   } finally {

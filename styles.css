@@ -16732,6 +16732,15 @@ body.profile-menu-open .layout,
 }
 
 /* Mini List, Avatars & Tags */
+/* S1 (v203) — Kayıt hunisi (önce / sonra) */
+.adm-funnel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.adm-funnel-col h4 { margin: 0 0 8px; font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
+.adm-funnel-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 8px; font-size: 12.5px; }
+.adm-funnel-row span { color: var(--text-muted); }
+.adm-funnel-row small { color: var(--text-muted); font-weight: 400; }
+.adm-funnel .adm-snap-grid { margin-top: 12px; }
+@media (max-width: 720px) { .adm-funnel { grid-template-columns: 1fr; } }
+
 .adm-mini-list {
   list-style: none;
   margin: 0;
@@ -18515,6 +18524,33 @@ body.va-ob-open { overflow: hidden; }
 }
 .va-ob-progress span.is-on { background: var(--accent); }
 .va-ob-count { font-size: 11px; color: var(--text-muted); letter-spacing: 0.06em; }
+/* S1 (v203) — her soruda görünür "Sonra" + isteğe bağlı genişletme */
+.va-ob-toprow { display: flex; align-items: center; gap: 12px; }
+.va-ob-toprow .va-ob-progress { flex: 1; }
+.va-ob-later {
+  border: 0;
+  background: none;
+  padding: 4px 0 4px 4px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.va-ob-later:hover { color: var(--text); }
+.va-ob-more {
+  margin-top: 6px;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  text-align: left;
+  cursor: pointer;
+}
+.va-ob-more span { font-weight: 400; color: var(--text-muted); font-size: 12px; }
 .va-ob-kicker {
   font-family: var(--font-display);
   font-size: 13px;
@@ -18653,6 +18689,36 @@ body.va-ob-open { overflow: hidden; }
 .va-goal-val { font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 1.1; color: var(--text); }
 .va-goal-sub { font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .va-goal-tile.is-warn .va-goal-val { color: var(--accent); font-size: 18px; }
+
+/* S1 (v203) — "Profilini tamamla" kartı + tek ekran kayıt */
+.va-prof-bar { height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.va-prof-bar span { display: block; height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.4s var(--ease-out, ease-out); }
+.va-prof-list { display: flex; flex-direction: column; }
+.va-prof-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.va-prof-item:first-child { border-top: 0; }
+.va-prof-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.va-prof-txt strong { font-size: 13.5px; font-weight: 600; }
+.va-prof-txt span { font-size: 11.5px; color: var(--text-muted); }
+.va-prof-go { font-size: 12px; color: var(--accent); white-space: nowrap; }
+.field.va-prof-flash { outline: 1px solid var(--accent); outline-offset: 4px; border-radius: 8px; transition: outline-color 0.6s; }
+.reg-lead { margin: 0 0 4px; font-size: 12.5px; line-height: 1.45; color: var(--text-secondary); }
+.reg-brand-grid .reg-choice-chip { padding: 11px 8px; font-size: 13px; }
+.reg-brand-grid .reg-choice-chip.is-selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
 
 /* ==========================================================================
    v157 — Hareket katmanı (yerel; kütüphanesiz)

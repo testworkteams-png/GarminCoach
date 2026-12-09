@@ -640,7 +640,62 @@
     }
     const dbCard = section("Veritabanı özeti", `Supabase ${PLAN.label} plan`, dbSnap, `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.switchTab('database')">Detay</button>`);
 
-    return `${kpis}<div class="adm-grid-2">${attention}<div class="adm-stack">${dbCard}${activity}</div></div>`;
+    return `${kpis}<div class="adm-grid-2">${attention}<div class="adm-stack">${dbCard}${activity}</div></div>${viewFunnel()}`;
+  }
+
+  /* ---------- S1 (v203) — Kayıt hunisi: sadeleştirme öncesi / sonrası ---------- */
+  // Tek ekran kayıt (5 alan) + 2 soruluk anket yayına girdiği an. Bu andan önce kayıt olanlar "Önce" grubudur.
+  const S1_RELEASE_AT = "2026-12-09T18:00:00Z";
+  const FUNNEL_STEPS = [
+    ["registered", "Kayıt"],
+    ["opened", "Uygulamaya girdi"],
+    ["connected", "Saat bağlandı"],
+    ["first_data", "İlk veri"],
+    ["profile_full", "Profil %100"],
+  ];
+  function funnelCol(title, g) {
+    const reg = Number(g?.registered || 0);
+    if (!reg) return `<div class="adm-funnel-col"><h4>${esc(title)}</h4><p class="adm-muted">Bu dönemde kayıt yok.</p></div>`;
+    const rows = FUNNEL_STEPS.map(([k, lbl]) => {
+      const n = Number(g[k] || 0);
+      const pct = Math.round((n / reg) * 100);
+      return `<div class="adm-funnel-row"><span>${esc(lbl)}</span><strong class="mono">${fmtNum(n)} <small>%${pct}</small></strong></div>${usageBar(pct, "ok")}`;
+    }).join("");
+    const med = g.median_min_to_data != null ? Number(g.median_min_to_data) : null;
+    const medTxt = med == null ? "--" : med < 90 ? `${Math.round(med)} dk` : `${(med / 60).toFixed(1).replace(".", ",")} sa`;
+    return `<div class="adm-funnel-col"><h4>${esc(title)}</h4>${rows}
+      <div class="adm-snap-grid"><div><span>Kayıt → ilk veri (medyan)</span><strong class="mono">${medTxt}</strong></div>
+      <div><span>Anketi yaptı</span><strong class="mono">${fmtNum(g.surveyed || 0)}/${fmtNum(reg)}</strong></div></div></div>`;
+  }
+  function viewFunnel() {
+    if (_state.funnel == null && !_state.funnelLoading && !_state.funnelErr) loadFunnel();
+    const f = _state.funnel;
+    const body = _state.funnelErr
+      ? `<p class="adm-muted">Huni alınamadı: ${esc(_state.funnelErr)}</p>`
+      : !f
+        ? `<p class="adm-muted">Yükleniyor…</p>`
+        : `<div class="adm-funnel">${funnelCol("Önce · eski kayıt (15 alan + 6 soru)", f.before)}${funnelCol("Sonra · tek ekran (5 alan + 2 soru)", f.after)}</div>`;
+    return section(
+      "Kayıt hunisi",
+      `Kayıt → uygulamaya girdi → saat bağlandı → ilk veri → profil %100 · ayrım: v203 yayını (9 Ara 2026)`,
+      body,
+      `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadFunnel(true)">Yenile</button>`
+    );
+  }
+  async function loadFunnel(force) {
+    if (!_state.sb || (_state.funnelLoading && !force)) return;
+    _state.funnelLoading = true;
+    try {
+      const { data, error } = await _state.sb.rpc("admin_signup_funnel", { p_cutoff: S1_RELEASE_AT });
+      if (error) throw new Error(error.message);
+      _state.funnel = data || {};
+      _state.funnelErr = null;
+    } catch (e) {
+      _state.funnelErr = String(e?.message || e);
+    } finally {
+      _state.funnelLoading = false;
+    }
+    if (_state.tab === "overview" && document.getElementById("adm-view")) renderView();
   }
 
   /* ---------- Görünüm: Kullanıcılar ---------- */
@@ -2211,6 +2266,7 @@
     loadAiTier,
     loadAiDash,
     loadBeta,
+    loadFunnel,
     isAdmin: () => _state.isAdmin,
   };
 })();

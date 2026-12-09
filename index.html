@@ -199,140 +199,49 @@
         </div>
 
         <form id="auth-register-form" class="auth-form hidden" onsubmit="submitUserRegister(event)">
-          <div class="reg-steps" aria-label="Kayıt Adımları">
-            <button type="button" class="reg-step-dot active" data-reg-step="1" onclick="setRegStep(1)"><span>1</span> Hesap</button>
-            <button type="button" class="reg-step-dot" data-reg-step="2" onclick="setRegStep(2)"><span>2</span> Profil &amp; Odak</button>
-            <button type="button" class="reg-step-dot" data-reg-step="3" onclick="setRegStep(3)"><span>3</span> Saat</button>
+          <!-- S1 (v203) — Tek ekran, 5 alan: davet kodu, ad, e-posta, şifre, saat markası.
+               Doğum tarihi, cinsiyet, boy, kilo ve saat modeli ana ekrandaki "Profilini tamamla" kartıyla sonradan istenir. -->
+          <p class="reg-lead">Bir dakikada hesabını aç; profilini sonra, ihtiyaç oldukça tamamlarsın.</p>
+          <label class="auth-field">
+            <span class="auth-field-label">Davet Kodu</span>
+            <div class="reg-invite-row">
+              <input id="reg-invite-code" type="text" required autocomplete="off" placeholder="Örn. GC-8F2K9P" oninput="this.value=this.value.toUpperCase()" onblur="validateInviteCodeInput()" />
+              <button type="button" class="btn btn-sm reg-check-btn" onclick="validateInviteCodeInput()">Doğrula</button>
+            </div>
+            <span id="reg-invite-status" class="reg-invite-status">Uygulama davetiyelidir. Yöneticiden aldığın kodu gir.</span>
+          </label>
+          <label class="auth-field">
+            <span class="auth-field-label">Ad Soyad</span>
+            <input id="reg-name" type="text" required autocomplete="name" placeholder="Adın ve soyadın" />
+          </label>
+          <label class="auth-field">
+            <span class="auth-field-label">E-posta</span>
+            <input id="reg-email" type="email" required autocomplete="email" placeholder="ornek@eposta.com" />
+          </label>
+          <label class="auth-field auth-field-pass">
+            <span class="auth-field-label">Şifre</span>
+            <span class="auth-pass-input-wrap">
+              <input id="reg-password" type="password" required minlength="6" autocomplete="new-password" placeholder="En az 6 karakter" />
+              <button type="button" class="auth-pass-toggle" onclick="toggleAuthPassword('reg-password', this)" aria-label="Şifreyi göster">Göster</button>
+            </span>
+          </label>
+          <div class="auth-field">
+            <span class="auth-field-label" id="reg-brand-label">Saatin</span>
+            <input type="hidden" id="reg-device-brand" value="" />
+            <div class="reg-choice-grid reg-brand-grid" role="radiogroup" aria-labelledby="reg-brand-label">
+              <button type="button" class="reg-choice-chip" role="radio" aria-checked="false" data-reg-brand="garmin">Garmin</button>
+              <button type="button" class="reg-choice-chip" role="radio" aria-checked="false" data-reg-brand="samsung">Samsung</button>
+              <button type="button" class="reg-choice-chip" role="radio" aria-checked="false" data-reg-brand="fitbit">Fitbit / Pixel</button>
+            </div>
+            <span id="reg-brand-note" class="reg-field-hint">Saatini seç; bağlantıyı hesabın açılınca birlikte yaparız.</span>
           </div>
 
-          <div id="reg-step-1" class="reg-step-panel">
-            <label class="auth-field">
-              <span class="auth-field-label">Davet Kodu</span>
-              <div class="reg-invite-row">
-                <input id="reg-invite-code" type="text" required autocomplete="off" placeholder="Örn. GC-8F2K9P" oninput="this.value=this.value.toUpperCase()" onblur="validateInviteCodeInput()" />
-                <button type="button" class="btn btn-sm reg-check-btn" onclick="validateInviteCodeInput()">Doğrula</button>
-              </div>
-              <span id="reg-invite-status" class="reg-invite-status">Uygulama davetiyelidir. Yöneticiden aldığın kodu gir.</span>
-            </label>
-            <label class="auth-field">
-              <span class="auth-field-label">Ad Soyad</span>
-              <input id="reg-name" type="text" required autocomplete="name" placeholder="Adın ve soyadın" />
-            </label>
-            <label class="auth-field">
-              <span class="auth-field-label">E-posta</span>
-              <input id="reg-email" type="email" required autocomplete="email" placeholder="ornek@eposta.com" />
-            </label>
-            <label class="auth-field auth-field-pass">
-              <span class="auth-field-label">Şifre</span>
-              <span class="auth-pass-input-wrap">
-                <input id="reg-password" type="password" required minlength="6" autocomplete="new-password" placeholder="En az 6 karakter" />
-                <button type="button" class="auth-pass-toggle" onclick="toggleAuthPassword('reg-password', this)" aria-label="Şifreyi göster">Göster</button>
-              </span>
-            </label>
-            <div class="reg-step-actions">
-              <button type="button" class="auth-submit" onclick="setRegStep(2)">Devam →</button>
-            </div>
-          </div>
-
-          <div id="reg-step-2" class="reg-step-panel hidden">
-            <div class="auth-row-2">
-              <label class="auth-field">
-                <span class="auth-field-label">Doğum tarihi</span>
-                <input id="reg-birth-date" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" required placeholder="gg.aa.yyyy" />
-              </label>
-              <label class="auth-field">
-                <span class="auth-field-label">Şehir</span>
-                <input id="reg-city" type="text" value="İstanbul" placeholder="İstanbul" />
-              </label>
-            </div>
-            <div class="auth-row-2">
-              <label class="auth-field">
-                <span class="auth-field-label">Boy (cm)</span>
-                <input id="reg-height" type="number" min="120" max="230" placeholder="168" />
-              </label>
-              <label class="auth-field">
-                <span class="auth-field-label">Kilo (kg)</span>
-                <input id="reg-weight" type="number" step="0.1" min="30" max="250" placeholder="62" />
-              </label>
-            </div>
-
-            <div class="auth-field">
-              <span class="auth-field-label">Cinsiyet</span>
-              <input type="hidden" id="reg-gender" value="unspecified" />
-              <div class="reg-choice-grid" role="group" aria-label="Cinsiyet Seçimi">
-                <button type="button" class="reg-choice-chip" data-reg-gender="female" onclick="selectRegGender('female')">♀ Kadın</button>
-                <button type="button" class="reg-choice-chip" data-reg-gender="male" onclick="selectRegGender('male')">♂ Erkek</button>
-                <button type="button" class="reg-choice-chip is-selected" data-reg-gender="unspecified" onclick="selectRegGender('unspecified')">Belirtme</button>
-              </div>
-            </div>
-
-            <div id="reg-cycle-start-wrap" class="reg-cycle-box hidden">
-              <div class="auth-row-2">
-                <label class="auth-field">
-                  <span class="auth-field-label">Son Regl Başlangıcı (opsiyonel)</span>
-                  <input id="reg-cycle-start" type="date" />
-                </label>
-                <label class="auth-field">
-                  <span class="auth-field-label">Ortalama Döngü (gün)</span>
-                  <input id="reg-cycle-length" type="number" value="28" min="18" max="60" />
-                </label>
-              </div>
-              <span class="reg-field-hint">Bağışıklık Radarı luteal faz sıcaklık artışını otomatik dengeler.</span>
-            </div>
-
-            <!-- v151 — Odak modu artık ilk girişteki "Seni tanıyalım" anketinden türetilir -->
-            <input type="hidden" id="reg-focus-mode" value="health" />
-            <p class="reg-field-hint">Hesabını oluşturduktan sonra 6 kısa soruyla ana ekranını hedeflerine göre ayarlayacağız.</p>
-
-            <div class="reg-step-actions reg-step-actions-split">
-              <button type="button" class="btn" onclick="setRegStep(1)">← Geri</button>
-              <button type="button" class="auth-submit" onclick="setRegStep(3)">Devam →</button>
-            </div>
-          </div>
-
-          <div id="reg-step-3" class="reg-step-panel hidden">
-            <label class="auth-field">
-              <span class="auth-field-label">Saat Markası</span>
-              <select id="reg-device-brand" onchange="toggleRegDeviceFields()" required>
-                <option value="" selected disabled>Saatinin markasını seç…</option>
-                <option value="garmin">Garmin (Aktif Senkron)</option>
-                <option value="samsung">Samsung Galaxy Watch (Health Connect · Aktif)</option>
-                <option value="fitbit">Google Fitbit / Pixel Watch (Health Connect · Aktif)</option>
-              </select>
-            </label>
-            <label class="auth-field">
-              <span class="auth-field-label">Saat Modeli</span>
-              <select id="reg-device-model" onchange="if(this.value==='__custom__'){document.getElementById('reg-device-model-custom')?.classList.remove('hidden');}else{document.getElementById('reg-device-model-custom')?.classList.add('hidden');}"></select>
-              <input id="reg-device-model-custom" type="text" class="hidden" placeholder="Örn. Garmin Lily 2, Venu 3S" />
-            </label>
-
-            <div id="reg-garmin-key-wrap" class="reg-garmin-box">
-              <label class="auth-field">
-                <span class="auth-field-label">Garmin API Anahtarı (opsiyonel)</span>
-                <input id="reg-garmin-key" type="password" autocomplete="off" placeholder="Şimdi yapıştırabilir veya sonra ekleyebilirsin" />
-              </label>
-              <details class="reg-guide-details">
-                <summary>Garmin API anahtarını 30 sn'de nasıl alırım?</summary>
-                <ol class="reg-guide-list">
-                  <li><strong>connect.garmin.com</strong> adresine saatinin hesabıyla giriş yap.</li>
-                  <li>Hesap / API ayarlarından oluşturduğun kişisel bağlantı anahtarını kopyala.</li>
-                  <li>İstersen yöneticin senin için daha sonra yönetim panelinden de ekleyebilir.</li>
-                </ol>
-              </details>
-            </div>
-
-            <div id="reg-phase2-note" class="reg-phase2-note hidden">
-              Samsung Galaxy Watch verileri telefondaki <strong>Samsung Health → Android Health Connect</strong> üzerinden alınır. Hesabını oluşturduktan sonra <strong>VitalArc Android APK</strong> içinden tek dokunuşla bağlayabilirsin.
-            </div>
-
-            <label class="auth-remember-row">
-              <input id="reg-remember" type="checkbox" checked />
-              <span>Beni hatırla</span>
-            </label>
-            <div class="reg-step-actions reg-step-actions-split">
-              <button type="button" class="btn" onclick="setRegStep(2)">← Geri</button>
-              <button type="submit" id="auth-reg-btn" class="auth-submit">Hesabı Oluştur ve Başla</button>
-            </div>
+          <label class="auth-remember-row">
+            <input id="reg-remember" type="checkbox" checked />
+            <span>Beni hatırla</span>
+          </label>
+          <div class="reg-step-actions">
+            <button type="submit" id="auth-reg-btn" class="auth-submit">Hesabı Oluştur ve Başla</button>
           </div>
         </form>
       </div>
@@ -597,6 +506,8 @@
         </div>
 
         <!-- Women's Health Cycle Card (shown when gender=female) -->
+        <!-- S1 (v203) — Kayıtta sorulmayan profil alanları burada, nedenleriyle istenir (onboarding.js) -->
+        <div class="home-goal-card home-profile-card hidden" id="home-profile-card" aria-label="Profilini tamamla"></div>
         <div class="home-goal-card hidden" id="home-goal-card" aria-label="Hedeflerin"></div>
 
         <div class="card cycle-dash-card hidden" id="cycle-dashboard-card">

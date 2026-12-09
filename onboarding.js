@@ -84,7 +84,10 @@
       ],
     },
   };
-  const STEPS = ["intro", "goals", "freq", "activities", "tracking", "checkin", "tone", "done"];
+  // S1 (v203) — Hızlı anket 2 soru (hedef + üslup); diğer 4 soru "Daha fazla kişiselleştir" ile isteğe bağlı.
+  const STEPS_QUICK = ["intro", "goals", "tone", "done"];
+  const STEPS_FULL = ["intro", "goals", "tone", "freq", "activities", "tracking", "checkin", "done"];
+  const steps = () => (st.full ? STEPS_FULL : STEPS_QUICK);
   const CHECKIN_TIME = { morning: "08:00", midday: "12:30", evening: "20:30" };
   const GOAL_LABEL = {
     fitness: "Kondisyon", running: "Koşu", weight: "Kilo & vücut", sleep: "Uyku & enerji", stress: "Stres & toparlanma", health: "Sağlık takibi",
@@ -96,6 +99,7 @@
     step: 0,
     saving: false,
     autoShown: false,
+    full: false,
   };
 
   function esc(v) {
@@ -142,8 +146,8 @@
   }
 
   function progressHtml() {
-    const qSteps = STEPS.filter((s) => Q[s]);
-    const cur = STEPS[st.step];
+    const qSteps = steps().filter((s) => Q[s]);
+    const cur = steps()[st.step];
     const idx = qSteps.indexOf(cur);
     if (idx < 0) return "";
     return `<div class="va-ob-progress" aria-label="Adım ${idx + 1} / ${qSteps.length}">${qSteps
@@ -158,7 +162,7 @@
       <div class="va-ob-hero">
         <div class="va-ob-kicker" lang="en">VitalArc</div>
         <h2 id="va-ob-title" class="va-ob-title">${first ? `Hoş geldin, ${esc(first)}` : "Hoş geldin"}</h2>
-        <p class="va-ob-lead">6 kısa soruyla ana ekranını, bildirim saatini ve koçunun dilini sana göre ayarlayalım. Yaklaşık 45 saniye sürer.</p>
+        <p class="va-ob-lead">2 kısa soruyla ana ekranını ve koçunun dilini sana göre ayarlayalım. Yaklaşık 15 saniye sürer; istersen sonra daha fazla kişiselleştirirsin.</p>
         <p class="va-ob-legal">Cevapların yalnızca uygulamayı kişiselleştirmek için hesabında saklanır; teşhis sorulmaz. İstediğin zaman Ayarlar → Hedeflerim'den değiştirebilir veya silebilirsin.</p>
       </div>
       <div class="va-ob-actions">
@@ -175,7 +179,7 @@
     const canNext = q.optional || (q.multi ? val.length > 0 : Boolean(val));
     const grid = key === "activities" ? "is-chips" : "is-cards";
     return `
-      ${progressHtml()}
+      <div class="va-ob-toprow">${progressHtml()}<button type="button" class="va-ob-later" data-ob-skip>Sonra</button></div>
       <h2 id="va-ob-title" class="va-ob-title">${esc(q.title)}</h2>
       <p class="va-ob-hint">${esc(q.hint)}</p>
       <div class="va-ob-options ${grid}" role="${q.multi ? "group" : "radiogroup"}">
@@ -227,6 +231,7 @@
           ${st.answers.checkin ? `<li><span>Günlük özet</span><strong class="mono">${esc(CHECKIN_TIME[st.answers.checkin] || "")}</strong></li>` : ""}
         </ul>
         ${deviceNote ? `<p class="va-ob-legal">${deviceNote}</p>` : ""}
+        ${st.full ? "" : `<button type="button" class="va-ob-more" data-ob-more>Daha fazla kişiselleştir <span>· hareket sıklığı, aktiviteler, takip, bildirim saati</span></button>`}
       </div>
       <div class="va-ob-actions">
         <button type="button" class="va-ob-btn is-ghost" data-ob-back>← Geri</button>
@@ -236,7 +241,7 @@
 
   function render() {
     const el = ensureOverlay();
-    const step = STEPS[st.step];
+    const step = steps()[st.step];
     const body = step === "intro" ? introHtml() : step === "done" ? doneHtml() : questionHtml(step);
     el.innerHTML = `<div class="va-ob-card">${body}</div>`;
     el.querySelector(".va-ob-card")?.scrollTo?.(0, 0);
@@ -245,6 +250,8 @@
   function open(opts) {
     if (!st.ctx) return;
     st.answers = blankAnswers(settingsNow().onboarding_survey);
+    // Ayarlar → Hedeflerim'den (anket önceden yapılmışsa) tüm sorular açılır; ilk girişte hızlı 2 soru.
+    st.full = Boolean(opts?.full);
     st.step = opts?.skipIntro ? 1 : 0;
     st.saving = false;
     const el = ensureOverlay();
@@ -267,6 +274,8 @@
   }
 
   async function skip() {
+    // Hedef seçildiyse "Sonra" verilen cevapları kaydeder (kalan sorular boş kalır).
+    if (st.answers && (st.answers.goals.length || st.answers.tone) && steps()[st.step] !== "intro") return finish();
     close();
     try {
       if (settingsNow().onboarding_survey_due) await persist({ onboarding_survey_due: false });
@@ -311,8 +320,8 @@
       render();
       // Tek seçimlik sorularda kısa bir gecikmeyle otomatik ilerle
       setTimeout(() => {
-        if (STEPS[st.step] === key && st.answers[key] === v) {
-          st.step = Math.min(STEPS.length - 1, st.step + 1);
+        if (steps()[st.step] === key && st.answers[key] === v) {
+          st.step = Math.min(steps().length - 1, st.step + 1);
           render();
         }
       }, 260);
@@ -418,6 +427,79 @@
     el.classList.remove("hidden");
   }
 
+  // ---------- S1 (v203) — "Profilini tamamla" kartı ----------
+  // Kayıt artık yalnız 5 alan istiyor; geri kalan profil bilgileri burada, her biri neden gerektiğini söyleyerek istenir.
+  // Hesap (ad, e-posta, saat markası) kayıtta tamamlandığı için baştan sayılır. Yönetim paneli kayıt hunisi aynı ölçütü kullanır.
+  const PROFILE_DISMISS_KEY = "va_profile_card_snooze";
+  const PROFILE_SNOOZE_MS = 3 * 86400000;
+  function profileItems(s) {
+    const model = String(s.device_model || s.weather_cache?.garmin_device?.name || "").trim();
+    const g = String(s.gender || "unspecified");
+    return [
+      { key: "birth", done: Boolean(s.birth_date), lbl: "Doğum tarihi", why: "Yaş → nabız bölgeleri ve sağlık yaşı", field: "inp-birth-date" },
+      { key: "gender", done: g === "female" || g === "male" || g === "other", lbl: "Cinsiyet", why: "Tahlil referans aralıkları, kadınlarda döngü takibi", field: "inp-gender" },
+      { key: "body", done: s.height_cm != null && s.weight_kg != null, lbl: "Boy & kilo", why: "Boy + kilo → VKİ ve kalori", field: s.height_cm == null ? "inp-height" : "inp-weight" },
+      { key: "model", done: Boolean(model), lbl: "Saat modeli", why: "Yalnız saatinin ölçtüğü kartları gösteririz", field: "inp-watch-model" },
+    ];
+  }
+  const ACCOUNT_DONE = 3; // ad, e-posta, saat markası
+  function profileCompletion(s) {
+    const items = profileItems(s || {});
+    const done = items.filter((i) => i.done).length;
+    return { items, pct: Math.round(((ACCOUNT_DONE + done) / (ACCOUNT_DONE + items.length)) * 100) };
+  }
+  function snoozeKey(s) {
+    return `${PROFILE_DISMISS_KEY}:${s?.user_id || st.ctx?.userId || "anon"}`;
+  }
+  function renderProfileCard(s) {
+    const el = document.getElementById("home-profile-card");
+    if (!el) return;
+    const { items, pct } = profileCompletion(s || {});
+    const missing = items.filter((i) => !i.done);
+    let snoozed = false;
+    try {
+      snoozed = Date.now() < Number(localStorage.getItem(snoozeKey(s)) || 0);
+    } catch (_) {}
+    if (!missing.length || snoozed) {
+      el.classList.add("hidden");
+      el.innerHTML = "";
+      return;
+    }
+    el.innerHTML = `
+      <div class="va-goal-head">
+        <span class="va-goal-title">Profilini tamamla</span>
+        <span class="va-goal-names mono">%${esc(pct)}</span>
+        <button type="button" class="va-goal-edit" data-ob-profile-snooze>Sonra</button>
+      </div>
+      <div class="va-prof-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(pct)}" aria-label="Profil tamamlanma"><span style="width:${esc(pct)}%"></span></div>
+      <div class="va-prof-list">
+        ${missing
+          .map(
+            (i) => `<button type="button" class="va-prof-item" data-ob-profile-field="${esc(i.field)}">
+              <span class="va-prof-txt"><strong>${esc(i.lbl)}</strong><span>${esc(i.why)}</span></span>
+              <span class="va-prof-go" aria-hidden="true">Ekle →</span>
+            </button>`
+          )
+          .join("")}
+      </div>`;
+    el.classList.remove("hidden");
+  }
+  function goProfileField(fieldId) {
+    document.querySelector('.nav-btn[data-tab="settings"]')?.click();
+    setTimeout(() => {
+      const f = document.getElementById(fieldId);
+      if (!f) return;
+      f.scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(() => {
+        try {
+          f.focus({ preventScroll: true });
+        } catch (_) {}
+        f.closest(".field")?.classList.add("va-prof-flash");
+        setTimeout(() => f.closest(".field")?.classList.remove("va-prof-flash"), 1800);
+      }, 380);
+    }, 120);
+  }
+
   function go(target) {
     const [kind, arg] = String(target || "").split(":");
     if (kind === "tab") {
@@ -434,12 +516,21 @@
 
   // ---------- Olay delegasyonu ----------
   document.addEventListener("click", (e) => {
-    const t = e.target.closest?.("[data-ob-pick],[data-ob-next],[data-ob-back],[data-ob-skip],[data-ob-finish],[data-ob-open],[data-ob-go]");
+    const t = e.target.closest?.(
+      "[data-ob-pick],[data-ob-next],[data-ob-back],[data-ob-skip],[data-ob-finish],[data-ob-open],[data-ob-go],[data-ob-more],[data-ob-profile-field],[data-ob-profile-snooze]"
+    );
     if (!t) return;
+    if (t.hasAttribute("data-ob-profile-field")) return goProfileField(t.getAttribute("data-ob-profile-field"));
+    if (t.hasAttribute("data-ob-profile-snooze")) {
+      try {
+        localStorage.setItem(snoozeKey(settingsNow()), String(Date.now() + PROFILE_SNOOZE_MS));
+      } catch (_) {}
+      return renderProfileCard(settingsNow());
+    }
     if (t.hasAttribute("data-ob-pick")) return pick(t.getAttribute("data-ob-pick"), t.getAttribute("data-ob-val"));
     if (t.hasAttribute("data-ob-next")) {
       if (t.disabled) return;
-      st.step = Math.min(STEPS.length - 1, st.step + 1);
+      st.step = Math.min(steps().length - 1, st.step + 1);
       return render();
     }
     if (t.hasAttribute("data-ob-back")) {
@@ -447,16 +538,22 @@
       return render();
     }
     if (t.hasAttribute("data-ob-skip")) return skip();
+    if (t.hasAttribute("data-ob-more")) {
+      st.full = true;
+      st.step = steps().indexOf("freq");
+      return render();
+    }
     if (t.hasAttribute("data-ob-finish")) return finish();
     if (t.hasAttribute("data-ob-open")) {
       e.preventDefault();
-      return open({ skipIntro: Boolean(settingsNow().onboarding_survey) });
+      const done = Boolean(settingsNow().onboarding_survey);
+      return open({ skipIntro: done, full: done });
     }
     if (t.hasAttribute("data-ob-go")) return go(t.getAttribute("data-ob-go"));
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !document.getElementById("va-onboarding")?.classList.contains("hidden")) {
-      if (STEPS[st.step] === "intro") skip();
+      if (steps()[st.step] === "intro") skip();
       else close();
     }
   });
@@ -471,5 +568,5 @@
     }
   }
 
-  window.VitalArcOnboarding = { attach, open, close, renderGoalCard };
+  window.VitalArcOnboarding = { attach, open, close, renderGoalCard, renderProfileCard, profileCompletion };
 })();

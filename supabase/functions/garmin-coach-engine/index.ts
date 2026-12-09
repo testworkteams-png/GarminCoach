@@ -2122,7 +2122,8 @@ function buildDeepAthleteContext(recentBios: any[], recentActs: any[], _settings
 
 function yerelGunlukYorumOlustur(bio: any, weather: any, flags: any[], ist: IstanbulTime, settings: any) {
   const score = bio?.readiness_score ?? 75;
-  const age = new Date().getUTCFullYear() - (settings?.birth_year ?? 1988);
+  // S1 (v89) — doğum yılı boş olabilir (kayıtta sorulmuyor); sahte yaş yazılmaz.
+  const age = settings?.birth_year ? new Date().getUTCFullYear() - Number(settings.birth_year) : null;
   const isStrengthDay = ["Pazartesi", "Salı", "Cuma"].includes(ist.dayOfWeekTr);
   const hasAlert = flags.length > 0;
 
@@ -2136,7 +2137,7 @@ function yerelGunlukYorumOlustur(bio: any, weather: any, flags: any[], ist: Ista
   const baseRhr = settings?.base_rhr ?? 46;
   const baseHrvMin = settings?.base_hrv_min ?? 59;
   const baseHrvMax = settings?.base_hrv_max ?? 74;
-  const morningNote = `Yaş ${age} profiline göre: Gece toparlanması ${bio?.hrv_nightly_avg ?? "--"} puan (normal ${baseHrvMin}–${baseHrvMax}), Dinlenik Nabız ${bio?.rhr ?? "--"} atım/dk (normal ${baseRhr}), Uyku Puanı ${bio?.sleep_score ?? "--"}, En Yüksek Enerji ${bio?.body_battery_max ?? "--"}/100.`;
+  const morningNote = `${age != null ? `Yaş ${age} profiline göre` : "Kişisel ölçülerine göre"}: Gece toparlanması ${bio?.hrv_nightly_avg ?? "--"} puan (normal ${baseHrvMin}–${baseHrvMax}), Dinlenik Nabız ${bio?.rhr ?? "--"} atım/dk (normal ${baseRhr}), Uyku Puanı ${bio?.sleep_score ?? "--"}, En Yüksek Enerji ${bio?.body_battery_max ?? "--"}/100.`;
 
   let strengthRec = "Bugün aktif dinlenme / hafif esneme günü.";
   if (hasAlert || score < 55) {
@@ -3855,7 +3856,8 @@ async function runDailyAnalysisForUser(
     const mergedBios = ctxBios?.length ? [{ ...bio }, ...ctxBios.filter((b: any) => b.log_date !== ist.dateStr)] : [{ ...bio }];
     const deepContext = buildDeepAthleteContext(mergedBios, ctxActs || [], activeSettings);
 
-    const prompt = `Sen ${firstName ? `${firstName} (${activeSettings?.birth_year ?? 1990} doğumlu) adlı sporcunun` : `${activeSettings?.birth_year ?? 1990} doğumlu kullanıcının`} kişisel sağlık ve antrenman koçusun. Sade, teknik terimsiz, samimi Türkçe yaz${firstName ? ` (uygun yerde ${firstName} diye sıcak bir şekilde hitap et)` : ""}.
+    const byTxt = activeSettings?.birth_year ? ` (${activeSettings.birth_year} doğumlu)` : "";
+    const prompt = `Sen ${firstName ? `${firstName}${byTxt} adlı sporcunun` : `kullanıcının${byTxt}`} kişisel sağlık ve antrenman koçusun. Sade, teknik terimsiz, samimi Türkçe yaz${firstName ? ` (uygun yerde ${firstName} diye sıcak bir şekilde hitap et)` : ""}.
 Profil & Bağlam: ${athletePromptCtx}.
 Bugün (${ist.dateStr}): Hazırlık ${readiness}/100, Maks Enerji ${bio.body_battery_max ?? "--"}/100, Uyku ${bio.sleep_score ?? "--"}/100, Gece Toparlanması ${bio.hrv_nightly_avg ?? "--"} puan, Dinlenik Nabız ${bio.rhr ?? "--"} atım/dk.
 Derin Bağlam: ${JSON.stringify(deepContext)}.
@@ -4562,8 +4564,9 @@ Deno.serve(async (req: Request) => {
       const password = String(body.password || "");
       const displayName = String(body.display_name || "").trim() || email.split("@")[0];
       const birthDate = parseIsoBirthDate(body.birth_date);
-      const birthYearRaw = birthDate ? Number(birthDate.slice(0, 4)) : body.birth_year ? Number(body.birth_year) : 1990;
-      const birthYear = Number.isFinite(birthYearRaw) ? Math.min(2020, Math.max(1920, Math.round(birthYearRaw))) : 1990;
+      // S1 (v89) — Kayıt artık doğum tarihi istemiyor: verilmezse null kalır ("Profilini tamamla" kartı ister).
+      const birthYearRaw = birthDate ? Number(birthDate.slice(0, 4)) : body.birth_year ? Number(body.birth_year) : NaN;
+      const birthYear = Number.isFinite(birthYearRaw) ? Math.min(2020, Math.max(1920, Math.round(birthYearRaw))) : null;
       const defaultCity = String(body.default_city || "İstanbul").trim().slice(0, 80) || "İstanbul";
 
       const gender = ["female", "male", "other", "unspecified"].includes(String(body.gender))
@@ -4571,7 +4574,7 @@ Deno.serve(async (req: Request) => {
         : "unspecified";
       const focusMode = ["sport", "health", "daily"].includes(String(body.focus_mode))
         ? String(body.focus_mode)
-        : "sport";
+        : "health";
       const deviceBrand = ["garmin", "samsung", "fitbit", "other"].includes(String(body.device_brand))
         ? String(body.device_brand)
         : "garmin";
@@ -4627,7 +4630,7 @@ Deno.serve(async (req: Request) => {
       await supabase.from("athlete_settings").insert({
         user_id: newUserId,
         display_name: displayName,
-        birth_year: birthYear,
+        ...(birthYear != null ? { birth_year: birthYear } : {}),
         birth_date: birthDate,
         gender,
         show_gender_badge: true,
@@ -6453,7 +6456,8 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
         : { data: [] };
       const coachCycleCtx = computeMenstrualPhaseContext(coachCycles || [], settings, ist.dateStr);
       const athletePromptCtx = buildAthletePromptContext(settings, coachCycleCtx);
-      const prompt = `Sen ${firstName ? `${firstName} (${settings?.birth_year ?? 1990} doğumlu) adlı sporcunun` : `sporcunun (${settings?.birth_year ?? 1990} doğumlu)`} baş performans koçusun. Sade, teknik terimsiz, samimi Türkçe yanıt ver${firstName ? ` (uygun yerde ${firstName} diye sıcak bir şekilde hitap et)` : ""}.
+      const byTxt = settings?.birth_year ? ` (${settings.birth_year} doğumlu)` : "";
+      const prompt = `Sen ${firstName ? `${firstName}${byTxt} adlı sporcunun` : `sporcunun${byTxt}`} baş performans koçusun. Sade, teknik terimsiz, samimi Türkçe yanıt ver${firstName ? ` (uygun yerde ${firstName} diye sıcak bir şekilde hitap et)` : ""}.
 Profil & Bağlam: ${athletePromptCtx}
 Bugün (${todayBio.log_date || ist.dateStr}): Hazırlık ${todayBio.readiness_score ?? "--"}/100, Toparlanma ${todayBio.hrv_nightly_avg ?? "--"} puan, Dinlenik Nabız ${todayBio.rhr ?? "--"} atım/dk, Uyku ${todayBio.sleep_score ?? "--"}/100, En Yüksek Enerji ${todayBio.body_battery_max ?? "--"}/100.
 7 Günlük Ort: Toparlanma ${avgHrv} puan, Nabız ${avgRhr} atım/dk, Uyku Ort ${deepContext.sleep_7d_avg_h ?? "--"} sa, Uyku Borcu ${deepContext.sleep_7d_debt_h} sa.
