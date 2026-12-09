@@ -5868,7 +5868,27 @@ Deno.serve(async (req: Request) => {
       if (platform === "android_apk") ciPatch.client_info_apk = clientInfo;
       const { error: ciErr } = await supabase.from("athlete_settings").update(ciPatch).eq("user_id", userId);
       if (ciErr) return reply({ ok: false, error: ciErr.message }, 500);
-      return reply({ ok: true, client_info: clientInfo });
+      // v183 — Uygulama güncelse eski "VitalArc vX hazır" bildirimleri kendiliğinden silinir.
+      let clearedUpdateNotifs = 0;
+      if (clientInfo.apk_code) {
+        const { data: upNotifs } = await supabase
+          .from("notifications")
+          .select("id, payload")
+          .eq("user_id", userId)
+          .eq("type", "APP_UPDATE")
+          .limit(100);
+        const staleIds = (upNotifs || [])
+          .filter((n: any) => {
+            const code = Number(n?.payload?.version_code || 0);
+            return code > 0 && code <= clientInfo.apk_code! && n?.payload?.kind !== "app_update_test";
+          })
+          .map((n: any) => n.id);
+        if (staleIds.length) {
+          const { error: delErr } = await supabase.from("notifications").delete().in("id", staleIds).eq("user_id", userId);
+          if (!delErr) clearedUpdateNotifs = staleIds.length;
+        }
+      }
+      return reply({ ok: true, client_info: clientInfo, cleared_update_notifs: clearedUpdateNotifs });
     }
 
     // v141 — Arka plan konum paylaşımı tercihi (Ayarlar → Konum). Kapatılınca kayıtlı arka plan konumu da silinir.

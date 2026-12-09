@@ -2,6 +2,12 @@
 
 Bu depo **VitalArc** (eski adıyla GarminCoach Pro) projesidir. Bu çalışma alanındaki her yeni oturumda aşağıdaki kurallar otomatik olarak geçerlidir.
 
+## 0. Ürün Vizyonu (her işte rehber — kullanıcı tarafından 2026-12-09'da belirlendi)
+- **Vizyon:** VitalArc, farklı akıllı saatleri (Garmin, Samsung Galaxy Watch, Fitbit, Apple vb.) ve onların sunduğu yetenekleri bir araya getirip, **saatin kendi uygulamasında bile olmayan özellikleri daha iyi bir kullanıcı deneyimiyle** sunar. (Ör. EKG sonuç ekranı Samsung'unkinden zengin olmalı; tansiyonda OMRON + saat ölçümleri tek yerde, cihaz rozetiyle.)
+- **Veriden yeni bulgu:** Elde edilen verilerle farklı algoritmalar kurarak bambaşka bulgular ve fonksiyonlar üret (çapraz ilişkiler: uyku ↔ nabız ↔ tansiyon ↔ antrenman ↔ EKG vb.) ve bunları kullanıcıya **sade, anlamlı ve uygulanabilir** biçimde göster.
+- **Güncel kal:** Sağlık/spor teknolojisi ve giyilebilir cihaz trendlerini takip et; yeni özellik önerirken bu vizyona göre değerlendir.
+- Bir özellik tasarlarken sor: "Saatin kendi uygulaması bunu yapıyor mu? Biz daha iyisini, birden fazla cihazın verisini birleştirerek nasıl yaparız?"
+
 ## 1. Proje Hafızası & Zorunlu Güncelleme Kuralı
 - Her ön yüz değişikliği, yeni modül/sekme eklemesi, `sw.js` (`CACHE_NAME`) sürüm artışı, Supabase tablo/şema değişikliği veya Edge Function dağıtımının **aynı commit'i içinde** `PROJECT_STATUS.md` dosyasını mutlaka güncelle:
   - Güncel Service Worker sürümünü (`vitalarc-shell-vXX`) ve değişen Edge Function sürümlerini güncel tut.

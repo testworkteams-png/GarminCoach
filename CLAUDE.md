@@ -2,6 +2,12 @@
 
 Bu depo **VitalArc** (eski adıyla GarminCoach Pro) projesidir. Her yeni oturumda aşağıdaki kurallar geçerlidir.
 
+## 0. Ürün Vizyonu (her işte rehber — kullanıcı tarafından 2026-12-09'da belirlendi)
+- **Vizyon:** VitalArc, farklı akıllı saatleri (Garmin, Samsung Galaxy Watch, Fitbit, Apple vb.) ve onların sunduğu yetenekleri bir araya getirip, **saatin kendi uygulamasında bile olmayan özellikleri daha iyi bir kullanıcı deneyimiyle** sunar. (Ör. EKG sonuç ekranı Samsung'unkinden zengin olmalı; tansiyonda OMRON + saat ölçümleri tek yerde, cihaz rozetiyle.)
+- **Veriden yeni bulgu:** Elde edilen verilerle farklı algoritmalar kurarak bambaşka bulgular ve fonksiyonlar üret (çapraz ilişkiler: uyku ↔ nabız ↔ tansiyon ↔ antrenman ↔ EKG vb.) ve bunları kullanıcıya **sade, anlamlı ve uygulanabilir** biçimde göster.
+- **Güncel kal:** Sağlık/spor teknolojisi ve giyilebilir cihaz trendlerini takip et; yeni özellik önerirken bu vizyona göre değerlendir.
+- Bir özellik tasarlarken sor: "Saatin kendi uygulaması bunu yapıyor mu? Biz daha iyisini, birden fazla cihazın verisini birleştirerek nasıl yaparız?"
+
 ## 1. Dil & Proje Hafızası
 - Kullanıcıya her zaman **Türkçe** yanıt ver.
 - Güncel canlı sürümler (`sw.js`, Edge Function sürümleri, son tamamlanan işler) için işe başlamadan önce `PROJECT_STATUS.md` dosyasının **ilk ~130 satırını** oku (dosya uzun sürüm geçmişi içerdiği için tamamını okumaya gerek yoktur).

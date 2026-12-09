@@ -517,6 +517,7 @@ jobs:
           package com.testworkteams.garmincoach;
 
           import android.app.AlarmManager;
+          import android.app.Notification;
           import android.app.NotificationChannel;
           import android.app.NotificationManager;
           import android.app.PendingIntent;
@@ -527,6 +528,7 @@ jobs:
           import android.graphics.Color;
           import android.net.Uri;
           import android.os.Build;
+          import android.service.notification.StatusBarNotification;
           import androidx.core.app.NotificationCompat;
           import androidx.core.content.FileProvider;
           import java.io.File;
@@ -568,6 +570,7 @@ jobs:
               public static final String CHANNEL_REMINDERS = "reminders";
               public static final String CHANNEL_APP_UPDATES = "app_updates";
               public static final String KEY_UPDATE_SKIP_CODE = "app_update_skip_code";
+              public static final String KEY_UPDATE_NOTIF_CODE = "app_update_notif_code";
               public static final int APP_UPDATE_NOTIF_ID = 406001;
               public static final int APP_UPDATE_PROGRESS_ID = 406002;
               public static final int APP_UPDATE_READY_ID = 406003;
@@ -1143,6 +1146,7 @@ jobs:
                   if (versionCode <= 0 || versionCode <= installedVersionCode(ctx)) return;
                   if (prefs(ctx).getLong(KEY_UPDATE_SKIP_CODE, 0L) >= versionCode) return;
                   if (!isAllowedApkUrl(apkUrl)) return;
+                  prefs(ctx).edit().putLong(KEY_UPDATE_NOTIF_CODE, versionCode).apply();
                   String vn = versionName != null && !versionName.isEmpty() ? versionName : String.valueOf(versionCode);
                   String safeTitle = title != null && !title.isEmpty() ? title : "VitalArc v" + vn + " hazır";
                   String safeFull = fullBody != null && !fullBody.isEmpty() ? fullBody : "Yeni Android sürümü yayımlandı. İndir'e dokun; indirme bitince telefonda kurulumu onayla.";
@@ -1200,6 +1204,7 @@ jobs:
                       cancelNotificationSafely(ctx, APP_UPDATE_NOTIF_ID);
                       return;
                   }
+                  prefs(ctx).edit().putLong(KEY_UPDATE_NOTIF_CODE, code).apply();
                   cancelNotificationSafely(ctx, APP_UPDATE_NOTIF_ID);
                   showAppUpdateProgress(ctx, src.getStringExtra("version_name"), -1);
                   AppUpdateWork.enqueue(ctx, url.trim(), code, src.getStringExtra("version_name"));
@@ -1250,6 +1255,53 @@ jobs:
                       notifySafely(ctx, APP_UPDATE_READY_ID, b);
                   } catch (Throwable t) {
                       showAppUpdateFailed(ctx);
+                  }
+              }
+
+              // v1.0.38 — Uygulama bildirimdeki sürüme (veya yenisine) güncellendiyse "hazır / indiriliyor / kurulmaya hazır"
+              // bildirimleri bildirim çubuğundan kendiliğinden kaldırılır (uygulama açılınca ve öne gelince çağrılır).
+              public static void clearStaleUpdateNotifications(Context ctx) {
+                  try {
+                      long c = prefs(ctx).getLong(KEY_UPDATE_NOTIF_CODE, 0L);
+                      boolean stale = c > 0L && c <= installedVersionCode(ctx);
+                      if (!stale && c == 0L && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                          // Eski APK'nın gösterdiği bildirimde kod saklı değil: başlıktaki "vX.Y.Z" yüklü sürümle karşılaştırılır.
+                          NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+                          if (nm != null) {
+                              for (StatusBarNotification sbn : nm.getActiveNotifications()) {
+                                  int id = sbn.getId();
+                                  if (id != APP_UPDATE_NOTIF_ID && id != APP_UPDATE_READY_ID) continue;
+                                  CharSequence t = sbn.getNotification().extras.getCharSequence(Notification.EXTRA_TITLE);
+                                  if (t != null && titleVersionInstalled(ctx, t.toString())) stale = true;
+                              }
+                          }
+                      }
+                      if (stale) {
+                          cancelNotificationSafely(ctx, APP_UPDATE_NOTIF_ID);
+                          cancelNotificationSafely(ctx, APP_UPDATE_PROGRESS_ID);
+                          cancelNotificationSafely(ctx, APP_UPDATE_READY_ID);
+                          prefs(ctx).edit().remove(KEY_UPDATE_NOTIF_CODE).apply();
+                      }
+                  } catch (Throwable ignored) {}
+              }
+
+              // "VitalArc v1.0.38 hazır" → 1.0.38 yüklü sürüme (versionName) eşit veya ondan eskiyse true.
+              private static boolean titleVersionInstalled(Context ctx, String title) {
+                  try {
+                      java.util.regex.Matcher m = java.util.regex.Pattern.compile("v(\\d+(?:\\.\\d+)*)").matcher(title);
+                      if (!m.find()) return false;
+                      String installed = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName;
+                      if (installed == null) return false;
+                      String[] a = m.group(1).split("\\.");
+                      String[] b = installed.replaceAll("[^0-9.]", "").split("\\.");
+                      for (int i = 0; i < Math.max(a.length, b.length); i++) {
+                          int x = i < a.length && !a[i].isEmpty() ? Integer.parseInt(a[i]) : 0;
+                          int y = i < b.length && !b[i].isEmpty() ? Integer.parseInt(b[i]) : 0;
+                          if (x != y) return x < y;
+                      }
+                      return true;
+                  } catch (Throwable ignored) {
+                      return false;
                   }
               }
 
@@ -2256,7 +2308,12 @@ jobs:
                   val apkUrl = inputData.getString("apk_url")
                   val code = inputData.getLong("version_code", 0L)
                   val versionName = inputData.getString("version_name")
-                  if (!GarminNotifHelper.isAllowedApkUrl(apkUrl) || code <= GarminNotifHelper.installedVersionCode(ctx)) {
+                  if (code > 0L && code <= GarminNotifHelper.installedVersionCode(ctx)) {
+                      // Zaten bu sürüm (veya yenisi) kurulu: "indirilemedi" gösterme, eski bildirimleri kaldır.
+                      GarminNotifHelper.clearStaleUpdateNotifications(ctx)
+                      return@withContext Result.success()
+                  }
+                  if (!GarminNotifHelper.isAllowedApkUrl(apkUrl)) {
                       GarminNotifHelper.showAppUpdateFailed(ctx)
                       return@withContext Result.failure()
                   }
@@ -4892,6 +4949,7 @@ jobs:
                   );
                   activeInstance = new WeakReference<>(this);
                   GarminNotifHelper.ensureChannels(this);
+                  GarminNotifHelper.clearStaleUpdateNotifications(this);
 
                   if (getBridge() != null && getBridge().getWebView() != null) {
                       WebView wv = getBridge().getWebView();
@@ -4913,6 +4971,7 @@ jobs:
               public void onResume() {
                   super.onResume();
                   activeInstance = new WeakReference<>(this);
+                  GarminNotifHelper.clearStaleUpdateNotifications(this);
                   emitLocationStatus();
                   if (waitingInstallPermission && pendingInstallApkFile != null && pendingInstallApkFile.exists()) {
                       waitingInstallPermission = false;

@@ -601,7 +601,7 @@ async function loadAllData() {
     }
     state.weekly = weekRes.data?.[0] || null;
     state.monthly = monthRes.data?.[0] || null;
-    state.notifications = notifRes.data || [];
+    state.notifications = dropStaleUpdateNotifs(notifRes.data || []);
     state.syncLogs = logsRes.data || [];
     state.hydrationTodayMl = (hydRes?.data || []).reduce((s, r) => s + (Number(r.amount_ml) || 0), 0);
     if (intRes?.ok) state.integration = intRes;
@@ -7760,6 +7760,26 @@ window.clearAllNotifications = async function () {
   }
 };
 
+// v183 — Yüklü APK zaten o sürümde (veya yenisinde) ise "VitalArc vX hazır" bildirimi listede gösterilmez ve silinir.
+// Sunucu da reportClientInfo sırasında aynı temizliği yapar; bu istemci tarafı anında gizler.
+function dropStaleUpdateNotifs(list) {
+  const installed = Number(window.VitalArcUpdater?.getInstalledInfo?.()?.versionCode || 0);
+  if (!(installed > 0) || !Array.isArray(list)) return list;
+  const stale = list.filter(
+    (n) => n?.type === "APP_UPDATE" && n?.payload?.kind !== "app_update_test" && Number(n?.payload?.version_code || 0) > 0 && Number(n.payload.version_code) <= installed
+  );
+  if (!stale.length) return list;
+  if (sb && state.auth?.userId) {
+    sb.from("notifications")
+      .delete()
+      .in("id", stale.map((n) => n.id))
+      .eq("user_id", state.auth.userId)
+      .then(() => {}, () => {});
+  }
+  const staleIds = new Set(stale.map((n) => String(n.id)));
+  return list.filter((n) => !staleIds.has(String(n.id)));
+}
+
 window.refreshNotifications = async function () {
   if (!state.auth?.userId || !sb) return;
   try {
@@ -7770,7 +7790,7 @@ window.refreshNotifications = async function () {
       .order("created_at", { ascending: false })
       .limit(25);
     if (!error && Array.isArray(data)) {
-      state.notifications = data;
+      state.notifications = dropStaleUpdateNotifs(data);
       renderNotifications();
     }
   } catch (_) {}
