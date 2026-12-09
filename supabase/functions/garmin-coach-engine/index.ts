@@ -6613,11 +6613,15 @@ Belgeden yalnızca gerçekten yazan şu alanları çıkar:
 - pr_ms: PR aralığı (ms tam sayı), yoksa null.
 - qrs_ms: QRS süresi (ms tam sayı), yoksa null.
 - qtc_ms: QTc aralığı (ms tam sayı), yoksa null.
+- device: Kaydı yapan cihaz adı (örn "Galaxy Watch Ultra"), yoksa null.
+- duration_s: Kayıt süresi saniye (başlangıç ve bitiş saati varsa farkı, örn 30), yoksa null.
 - ai_summary: EKG sonucunu tıbbi teşhis koymadan 1-2 cümlelik sade Türkçe ile özetle.
 
 Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi döndür.`;
 
-      const models = ["models/gemini-3.6-flash", "models/gemini-3.5-flash-lite", "models/gemini-3.8-flash"];
+      // v177 — Model başına 30 sn sınır (önceki sürümde sınırsızdı, istemci "Failed to fetch" alıyordu);
+      // PDF'te 400 veren flash-lite çıkarıldı, 503 yoğunlukta sıradaki modele geçilir.
+      const models = ["models/gemini-3.6-flash", "models/gemini-3.8-flash", "models/gemini-3.5-flash"];
       let parsedRaw: any = null;
       let lastModelErr = "";
       for (const mName of models) {
@@ -6627,6 +6631,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
             {
               method: "POST",
               headers: { "Content-Type": "application/json", "x-goog-api-key": activeKey },
+              signal: AbortSignal.timeout(30000),
               body: JSON.stringify({
                 contents: [
                   {
@@ -6639,7 +6644,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
                 ],
                 generationConfig: {
                   temperature: 0.1,
-                  maxOutputTokens: 700,
+                  maxOutputTokens: 800,
                   responseMimeType: "application/json",
                 },
               }),
@@ -6694,6 +6699,8 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         qrs_ms: clampInt(parsedRaw.qrs_ms, 40, 300),
         qtc_ms: clampInt(parsedRaw.qtc_ms, 250, 700),
         ai_summary: parsedRaw.ai_summary ? String(parsedRaw.ai_summary).trim().slice(0, 600) : null,
+        device: parsedRaw.device ? String(parsedRaw.device).trim().slice(0, 80) : null,
+        duration_s: clampInt(parsedRaw.duration_s, 5, 600),
       };
 
       let savedRecord: any = null;
@@ -6711,6 +6718,8 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
             qtc_ms: parsed.qtc_ms,
             source: "pdf_ai",
             ai_summary: parsed.ai_summary,
+            device: parsed.device,
+            duration_s: parsed.duration_s,
             file_sha256: fileSha,
           })
           .select("*")

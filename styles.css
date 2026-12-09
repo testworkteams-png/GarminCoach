@@ -18908,3 +18908,79 @@ html[data-theme="weather_sunny"] .cardio-form select {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.14);
 }
+
+/* v177 — EKG seçim / okuma / sonuç ekranı (cardio-bp-ecg.js → #ecg-sheet) */
+.cardio-history-row.is-clickable,
+.cardio-latest-box.is-clickable,
+#lab-ecg-latest.is-clickable { cursor: pointer; }
+.cardio-history-row.is-clickable:hover { background: rgba(255, 255, 255, 0.045); }
+.ecg-sheet { z-index: 1200; }
+.ecg-sheet-card { max-width: min(460px, calc(100vw - 24px)); padding: 20px 20px 16px; }
+.ecg-sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.ecg-sheet-kicker { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
+.ecg-sheet-title { font-family: var(--font-display, inherit); font-size: 26px; font-weight: 600; line-height: 1.15; margin-top: 2px; }
+.ecg-sheet-note { font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); margin-top: 10px; }
+.ecg-sheet-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.ecg-choice-list { display: grid; gap: 10px; }
+.ecg-choice {
+  display: grid; gap: 3px; text-align: left; padding: 14px 16px; border-radius: 12px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.1); color: inherit; font: inherit;
+}
+.ecg-choice:hover, .ecg-choice:focus-visible { border-color: var(--amber, #d4943a); background: rgba(212, 148, 58, 0.08); }
+.ecg-choice-title { font-size: 15px; font-weight: 600; }
+.ecg-choice-sub { font-size: 12.5px; color: var(--text-secondary); line-height: 1.4; }
+.ecg-loading { height: 56px; border-radius: 10px; overflow: hidden; position: relative; background: rgba(255, 255, 255, 0.03); }
+.ecg-pulse-line {
+  position: absolute; inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 40'%3E%3Cpolyline fill='none' stroke='%23d4943a' stroke-width='1.6' points='0,22 30,22 36,22 40,10 44,32 48,4 52,26 56,22 90,22 96,18 100,22 120,22'/%3E%3C/svg%3E") repeat-x;
+  background-size: 120px 40px; background-position: 0 center; animation: ecg-sweep 1.6s linear infinite;
+}
+@keyframes ecg-sweep { from { background-position: 0 center; } to { background-position: -120px center; } }
+@media (prefers-reduced-motion: reduce) { .ecg-pulse-line { animation: none; } }
+.ecg-error {
+  padding: 12px 14px; border-radius: 10px; font-size: 13.5px; line-height: 1.45;
+  background: rgba(204, 88, 76, 0.12); border: 1px solid rgba(204, 88, 76, 0.35); color: #e8a49c;
+}
+.ecg-result { --ecg-tone: #5ba87d; }
+.ecg-result-hero { display: flex; gap: 14px; align-items: flex-start; margin: 8px 0 16px; }
+.ecg-result-dot {
+  flex: 0 0 auto; width: 14px; height: 14px; margin-top: 10px; border-radius: 50%;
+  background: var(--ecg-tone); box-shadow: 0 0 0 6px color-mix(in srgb, var(--ecg-tone) 18%, transparent);
+}
+.ecg-result-title { font-family: var(--font-display, inherit); font-size: 32px; font-weight: 600; line-height: 1.05; color: var(--ecg-tone); }
+.ecg-result-headline { font-size: 14.5px; line-height: 1.45; margin-top: 4px; }
+.ecg-stats { display: grid; grid-template-columns: 1.3fr 1fr; gap: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.ecg-stat { padding: 12px 0; min-width: 0; }
+.ecg-stat + .ecg-stat { padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, 0.08); }
+.ecg-stat-lbl { font-size: 11.5px; color: var(--text-secondary); }
+.ecg-stat-val { font-size: 30px; font-weight: 600; line-height: 1.1; margin-top: 2px; }
+.ecg-stat-val span { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+.ecg-stat-txt { font-size: 14px; margin-top: 4px; line-height: 1.35; }
+.ecg-stat-sub { font-size: 11.5px; color: var(--text-secondary); margin-top: 4px; }
+.ecg-hr-scale { position: relative; height: 6px; margin: 10px 10px 0 0; border-radius: 3px; background: rgba(255, 255, 255, 0.08); }
+.ecg-hr-band { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: rgba(91, 168, 125, 0.35); }
+.ecg-hr-mark { position: absolute; top: -4px; width: 3px; height: 14px; margin-left: -1.5px; border-radius: 2px; background: var(--ecg-tone); }
+.ecg-hr-scale-lbls { display: grid; grid-template-columns: 20% 40% 40% auto; font-size: 10px; color: var(--text-secondary); margin: 3px 10px 0 0; }
+.ecg-hr-scale-lbls span:last-child { text-align: right; }
+.ecg-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--text-secondary); padding: 10px 0 4px; }
+.ecg-section { margin-top: 14px; }
+.ecg-section p { font-size: 13.5px; line-height: 1.55; margin: 4px 0 0; }
+.ecg-section-title { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
+.ecg-ai { color: var(--text-secondary); }
+.ecg-int-row { display: grid; grid-template-columns: 44px 70px 1fr; align-items: baseline; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-size: 13px; }
+.ecg-int-row em { font-style: normal; font-size: 11.5px; color: var(--text-secondary); }
+.ecg-int-row.is-out em { color: #d4943a; }
+.ecg-cmp { display: grid; gap: 6px; margin-top: 6px; }
+.ecg-cmp-item { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.ecg-cmp-item span { color: var(--text-secondary); }
+.ecg-todo { margin-top: 16px; padding: 12px 14px; border-radius: 10px; border-left: 3px solid var(--ecg-tone); background: rgba(255, 255, 255, 0.035); }
+.ecg-todo p { font-size: 13.5px; line-height: 1.5; margin: 4px 0 0; }
+.ecg-disclaimer { font-size: 11px; line-height: 1.45; color: var(--text-secondary); margin-top: 12px; }
+html[data-theme="weather_sunny"] .ecg-choice,
+html[data-theme="weather_sunny"] .ecg-todo,
+html[data-theme="weather_sunny"] .ecg-loading { background: rgba(0, 0, 0, 0.035); border-color: rgba(0, 0, 0, 0.1); }
+html[data-theme="weather_sunny"] .ecg-stats,
+html[data-theme="weather_sunny"] .ecg-stat + .ecg-stat,
+html[data-theme="weather_sunny"] .ecg-int-row { border-color: rgba(0, 0, 0, 0.1); }
+html[data-theme="weather_sunny"] .ecg-hr-scale { background: rgba(0, 0, 0, 0.08); }
+html[data-theme="weather_sunny"] .ecg-error { color: #a23b30; }

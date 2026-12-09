@@ -329,6 +329,8 @@
           latest.qrs_ms != null ? `QRS ${latest.qrs_ms} ms` : null,
           latest.qtc_ms != null ? `QTc ${latest.qtc_ms} ms` : null,
         ].filter(Boolean);
+        latestEl.setAttribute("data-ecg-open", String(latest.id || ""));
+        latestEl.classList.add("is-clickable");
         latestEl.innerHTML = `
           <div class="cardio-latest-main">
             <div>
@@ -344,9 +346,11 @@
           }
           ${latest.ai_summary ? `<div class="cardio-note">${esc(latest.ai_summary)}</div>` : latest.note ? `<div class="cardio-note">${esc(latest.note)}</div>` : ""}`;
       } else {
+        latestEl.removeAttribute("data-ecg-open");
+        latestEl.classList.remove("is-clickable");
         latestEl.innerHTML = `
           <div class="cardio-empty">
-            Samsung Health Monitor EKG verisini Health Connect'e yazmaz; dışa aktardığınız <strong>EKG PDF / ekran görüntüsünü</strong> yükleyerek AI ile okuyabilir veya manuel ekleyebilirsiniz.
+            Samsung Health Monitor EKG verisini Health Connect'e yazmaz. EKG sonucunda <strong>PDF paylaş → VitalArc</strong> seç ya da PDF'i buradan yükle; yapay zekâ okuyup sonucu açıklar. Elle de ekleyebilirsin.
           </div>`;
       }
     }
@@ -438,7 +442,7 @@
             const hrTxt = r.avg_hr != null ? `${r.avg_hr} bpm` : "-- bpm";
             const summary = r.ai_summary || r.note || r.symptoms || "";
             return `
-            <div class="cardio-history-row">
+            <div class="cardio-history-row is-clickable" data-ecg-open="${esc(r.id)}" role="button" tabindex="0" aria-label="EKG sonucunu aç">
               <div class="cardio-hist-left">
                 <div class="cardio-hist-main">
                   <strong>${esc(info.label)}</strong>
@@ -662,21 +666,293 @@
     document.getElementById("ecg-file-input")?.click();
   }
 
-  async function uploadEcgFile(input) {
-    const file = input?.files?.[0];
+  // v177 — EKG sonuç ekranı: ritim açıklaması, nabız bağlamı, önceki kayıtlarla kıyas ve ne yapmalı önerisi.
+  // Tıbbi tanı koymaz; metinler sade ve temkinli tutulur.
+  const ECG_GUIDE = {
+    sinus_rhythm: {
+      tone: "ok",
+      headline: "Kalp ritmin bu kayıtta düzenli.",
+      explain:
+        "Sinüs ritmi, kalbin doğal uyarı merkezinden başlayan normal ritimdir. Atışlar düzenli aralıklarla ve doğru sırayla gerçekleşmiş.",
+      todo: "Kendini iyi hissediyorsan yapman gereken bir şey yok. Seni endişelendiren bir belirti varsa bir sağlık uzmanına danış.",
+    },
+    afib: {
+      tone: "danger",
+      headline: "Bu kayıtta düzensiz bir ritim görüldü.",
+      explain:
+        "Atriyal fibrilasyon (AFib) belirtisi: kalbin üst odacıkları düzensiz çalışıyor olabilir. Tek bir saat kaydı tanı koymaz.",
+      todo:
+        "Bu sonucu bir hekimle paylaş ve bugün yoğun antrenman yapma. Göğüs ağrısı, nefes darlığı, bayılma hissi ya da konuşma güçlüğü varsa hemen 112'yi ara.",
+    },
+    high_hr: {
+      tone: "warn",
+      headline: "Kalp hızın yüksek olduğu için ritim değerlendirilemedi.",
+      explain: "Saat EKG'si kalp hızı çok yüksekken ritmi güvenilir biçimde sınıflandıramaz.",
+      todo: "5 dakika oturup dinlendikten sonra tekrar ölç. Dinlenirken de yüksek kalıyorsa ya da belirti varsa hekime danış.",
+    },
+    low_hr: {
+      tone: "warn",
+      headline: "Kalp hızın düşük olduğu için ritim değerlendirilemedi.",
+      explain: "Kalp hızı 50 bpm'in altındayken saat ritmi sınıflandıramaz. Düzenli antrenman yapanlarda düşük nabız sık görülür.",
+      todo: "Baş dönmesi, halsizlik veya bayılma hissi yoksa endişe gerekmez; bu belirtiler varsa hekime danış.",
+    },
+    inconclusive: {
+      tone: "muted",
+      headline: "Kayıt sınıflandırılamadı.",
+      explain: "Saat bu kayıttan kesin bir ritim sonucu çıkaramadı.",
+      todo: "Kolunu masaya dayayıp hareketsiz kal, parmağını saatin tuşunda sabit tut ve tekrar ölç.",
+    },
+    poor_recording: {
+      tone: "muted",
+      headline: "Sinyal kalitesi yetersiz.",
+      explain: "Hareket ya da zayıf temas nedeniyle kayıt okunamadı.",
+      todo: "Saati bileğe oturt, kolunu masaya dayayıp gevşe ve 30 saniye boyunca konuşmadan tekrar ölç.",
+    },
+  };
+  const ECG_TONE_COLOR = { ok: "#5ba87d", warn: "#d4943a", danger: "#e06c60", muted: "#94a3b8" };
+  const ECG_INTERVAL_REF = {
+    pr_ms: { label: "PR", lo: 120, hi: 200, ref: "tipik 120–200 ms" },
+    qrs_ms: { label: "QRS", lo: 60, hi: 120, ref: "tipik 120 ms altı" },
+    qtc_ms: { label: "QTc", lo: 350, hi: 460, ref: "tipik 460 ms altı" },
+  };
+
+  let _sheetEl = null;
+  let _pendingSharedFile = null;
+  let _pendingLabHandler = null;
+
+  function ensureSheet() {
+    if (_sheetEl && document.body.contains(_sheetEl)) return _sheetEl;
+    _sheetEl = document.createElement("div");
+    _sheetEl.className = "modal-backdrop ecg-sheet";
+    _sheetEl.id = "ecg-sheet";
+    _sheetEl.setAttribute("role", "dialog");
+    _sheetEl.setAttribute("aria-modal", "true");
+    _sheetEl.innerHTML = `<div class="modal-card ecg-sheet-card" id="ecg-sheet-card"></div>`;
+    _sheetEl.addEventListener("click", (ev) => {
+      if (ev.target === _sheetEl) return closeSheet();
+      const btn = ev.target.closest("[data-ecg-act]");
+      if (!btn) return;
+      const act = btn.getAttribute("data-ecg-act");
+      if (act === "close") closeSheet();
+      else if (act === "share-ecg") {
+        const f = _pendingSharedFile;
+        _pendingSharedFile = null;
+        _pendingLabHandler = null;
+        if (f) uploadEcgBlob(f);
+      } else if (act === "share-lab") {
+        const f = _pendingSharedFile;
+        const h = _pendingLabHandler;
+        _pendingSharedFile = null;
+        _pendingLabHandler = null;
+        closeSheet();
+        if (f && typeof h === "function") h(f);
+      } else if (act === "retry") {
+        closeSheet();
+        openEcgPicker();
+      } else if (act === "manual") {
+        closeSheet();
+        window.focusHomeMetric?.("ecg");
+        toggleEcgForm(true);
+      } else if (act === "chart") {
+        closeSheet();
+        window.focusHomeMetric?.("ecg");
+      }
+    });
+    document.body.appendChild(_sheetEl);
+    return _sheetEl;
+  }
+
+  function openSheet(html) {
+    const el = ensureSheet();
+    el.querySelector("#ecg-sheet-card").innerHTML = html;
+    el.classList.add("open");
+  }
+
+  function closeSheet() {
+    _sheetEl?.classList.remove("open");
+  }
+
+  // Paylaş menüsünden gelen PDF'in türünü sorar (önceden hepsi tahlil okuyucuya gidiyordu).
+  function chooseSharedPdf(file, labHandler) {
+    _pendingSharedFile = file;
+    _pendingLabHandler = labHandler;
+    const sizeKb = file?.size ? `${Math.round(file.size / 1024)} KB` : "";
+    openSheet(`
+      <div class="ecg-sheet-head">
+        <div>
+          <div class="ecg-sheet-kicker mono">Paylaşılan PDF${sizeKb ? ` · ${esc(sizeKb)}` : ""}</div>
+          <div class="ecg-sheet-title">Bu belge ne?</div>
+        </div>
+      </div>
+      <div class="ecg-choice-list">
+        <button type="button" class="ecg-choice" data-ecg-act="share-ecg">
+          <span class="ecg-choice-title">EKG kaydı</span>
+          <span class="ecg-choice-sub">Samsung Health Monitor, Apple Watch veya 1 kanallı EKG çıktısı</span>
+        </button>
+        <button type="button" class="ecg-choice" data-ecg-act="share-lab">
+          <span class="ecg-choice-title">Kan tahlili</span>
+          <span class="ecg-choice-sub">E-Nabız veya laboratuvar sonuç raporu</span>
+        </button>
+      </div>
+      <div class="ecg-sheet-actions"><button type="button" class="btn btn-sm" data-ecg-act="close">Vazgeç</button></div>`);
+  }
+
+  function renderEcgLoading(file) {
+    const sizeKb = file?.size ? ` · ${Math.round(file.size / 1024)} KB` : "";
+    openSheet(`
+      <div class="ecg-sheet-head">
+        <div>
+          <div class="ecg-sheet-kicker mono">EKG belgesi${esc(sizeKb)}</div>
+          <div class="ecg-sheet-title">EKG okunuyor</div>
+        </div>
+      </div>
+      <div class="ecg-loading"><span class="ecg-pulse-line" aria-hidden="true"></span></div>
+      <div class="ecg-sheet-note">Yapay zekâ ritim sonucunu, ortalama nabzı ve kayıt saatini çıkarıyor. Bu genellikle 10–40 saniye sürer.</div>`);
+  }
+
+  function renderEcgError(msg) {
+    openSheet(`
+      <div class="ecg-sheet-head">
+        <div>
+          <div class="ecg-sheet-kicker mono">EKG belgesi</div>
+          <div class="ecg-sheet-title">EKG okunamadı</div>
+        </div>
+      </div>
+      <div class="ecg-error">${esc(msg)}</div>
+      <div class="ecg-sheet-note">Yapay zekâ servisi yoğun olabilir; birkaç dakika sonra tekrar deneyebilir ya da sonucu elle girebilirsin.</div>
+      <div class="ecg-sheet-actions">
+        <button type="button" class="btn btn-sm" data-ecg-act="close">Kapat</button>
+        <button type="button" class="btn btn-sm" data-ecg-act="manual">Elle ekle</button>
+        <button type="button" class="btn btn-sm btn-primary" data-ecg-act="retry">Tekrar dene</button>
+      </div>`);
+  }
+
+  function hrContextHtml(hr) {
+    if (hr == null || !Number.isFinite(Number(hr))) return "";
+    const v = Number(hr);
+    const lo = 40;
+    const hi = 140;
+    const pos = Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100));
+    const bandL = ((60 - lo) / (hi - lo)) * 100;
+    const bandW = ((100 - 60) / (hi - lo)) * 100;
+    const where = v < 60 ? "dinlenik aralığın altında" : v > 100 ? "dinlenik aralığın üstünde" : "dinlenik aralıkta (60–100)";
+    return `
+      <div class="ecg-hr-scale" aria-hidden="true">
+        <span class="ecg-hr-band" style="left:${bandL.toFixed(1)}%;width:${bandW.toFixed(1)}%"></span>
+        <span class="ecg-hr-mark" style="left:${pos.toFixed(1)}%"></span>
+      </div>
+      <div class="ecg-hr-scale-lbls mono"><span>40</span><span>60</span><span>100</span><span>140</span></div>
+      <div class="ecg-stat-sub">${esc(where)}</div>`;
+  }
+
+  function comparisonHtml(rec) {
+    const recMs = Date.parse(rec.recorded_at);
+    const prev = _ecgRecs.find((r) => r.id !== rec.id && Date.parse(r.recorded_at) < recMs) || null;
+    const parts = [];
+    if (prev) {
+      const pInfo = ecgInfo(prev.classification);
+      let delta = "";
+      if (prev.avg_hr != null && rec.avg_hr != null) {
+        const d = Number(rec.avg_hr) - Number(prev.avg_hr);
+        delta = ` · nabız ${d > 0 ? "+" : ""}${d} bpm`;
+      }
+      parts.push(`<div class="ecg-cmp-item"><span>Önceki kayıt (${esc(fmtDateShort(prev.recorded_at))})</span><strong>${esc(pInfo.label)}${esc(delta)}</strong></div>`);
+    }
+    const recent = _ecgRecs.slice(0, 10);
+    if (recent.length >= 2) {
+      const sinus = recent.filter((r) => String(r.classification) === "sinus_rhythm").length;
+      parts.push(`<div class="ecg-cmp-item"><span>Son ${recent.length} kayıt</span><strong>${sinus} tanesi sinüs ritmi</strong></div>`);
+    }
+    if (!parts.length) {
+      return `<div class="ecg-sheet-note">Bu ilk EKG kaydın. Sonraki ölçümler burada bununla karşılaştırılacak.</div>`;
+    }
+    return `<div class="ecg-cmp">${parts.join("")}</div>`;
+  }
+
+  function intervalsHtml(rec) {
+    const rows = Object.entries(ECG_INTERVAL_REF)
+      .filter(([k]) => rec[k] != null)
+      .map(([k, ref]) => {
+        const v = Number(rec[k]);
+        const out = v < ref.lo || v > ref.hi;
+        return `<div class="ecg-int-row${out ? " is-out" : ""}"><span>${esc(ref.label)}</span><strong class="mono">${esc(v)} ms</strong><em>${esc(out ? "tipik aralık dışında · hekimle paylaş" : ref.ref)}</em></div>`;
+      });
+    if (!rows.length) return "";
+    return `<div class="ecg-section"><div class="ecg-section-title">Aralıklar</div>${rows.join("")}</div>`;
+  }
+
+  function openEcgResult(rec, opts) {
+    if (!rec) return;
+    const cls = String(rec.classification || "inconclusive").toLowerCase();
+    const info = ecgInfo(cls);
+    const guide = ECG_GUIDE[cls] || ECG_GUIDE.inconclusive;
+    const color = ECG_TONE_COLOR[guide.tone] || ECG_TONE_COLOR.muted;
+    const dur = rec.duration_s != null ? `${rec.duration_s} sn kayıt` : null;
+    const device = rec.device || (rec.source === "health_connect" ? "Galaxy Watch" : null);
+    const metaBits = [fmtDateTimeTr(rec.recorded_at), dur, device, sourceLabel(rec.source)].filter(Boolean);
+    const kicker = opts?.fresh ? (opts?.duplicate ? "Bu EKG daha önce yüklenmiş" : "EKG okundu ve kaydedildi") : "EKG kaydı";
+    openSheet(`
+      <div class="ecg-result" style="--ecg-tone:${color}">
+        <div class="ecg-sheet-kicker mono">${esc(kicker)}</div>
+        <div class="ecg-result-hero">
+          <span class="ecg-result-dot" aria-hidden="true"></span>
+          <div>
+            <div class="ecg-result-title">${esc(info.label)}</div>
+            <div class="ecg-result-headline">${esc(guide.headline)}</div>
+          </div>
+        </div>
+        <div class="ecg-stats">
+          <div class="ecg-stat">
+            <div class="ecg-stat-lbl">Ortalama nabız</div>
+            <div class="ecg-stat-val mono">${rec.avg_hr != null ? `${esc(rec.avg_hr)} <span>bpm</span>` : "--"}</div>
+            ${hrContextHtml(rec.avg_hr)}
+          </div>
+          <div class="ecg-stat">
+            <div class="ecg-stat-lbl">Belirtiler</div>
+            <div class="ecg-stat-txt">${esc(rec.symptoms || "Belirti girilmemiş")}</div>
+          </div>
+        </div>
+        <div class="ecg-meta mono">${metaBits.map((b) => `<span>${esc(b)}</span>`).join("")}</div>
+        <div class="ecg-section">
+          <div class="ecg-section-title">Bu sonuç ne anlama geliyor?</div>
+          <p>${esc(guide.explain)}</p>
+          ${rec.ai_summary ? `<p class="ecg-ai">${esc(rec.ai_summary)}</p>` : ""}
+        </div>
+        ${intervalsHtml(rec)}
+        <div class="ecg-section">
+          <div class="ecg-section-title">Kişisel geçmişin</div>
+          ${comparisonHtml(rec)}
+        </div>
+        <div class="ecg-todo">
+          <div class="ecg-section-title">Ne yapmalısın?</div>
+          <p>${esc(guide.todo)}</p>
+        </div>
+        <div class="ecg-disclaimer">Bu ekran tıbbi tanı koymaz; saat EKG'si tek kanallıdır ve kalp krizini algılayamaz. İlaç veya dozunu bu sonuca göre değiştirme.</div>
+        <div class="ecg-sheet-actions">
+          <button type="button" class="btn btn-sm" data-ecg-act="close">Kapat</button>
+          <button type="button" class="btn btn-sm btn-primary" data-ecg-act="chart">Geçmişi gör</button>
+        </div>
+      </div>`);
+  }
+
+  function openEcgById(id) {
+    const rec = _ecgRecs.find((r) => String(r.id) === String(id));
+    if (rec) openEcgResult(rec);
+  }
+
+  async function uploadEcgBlob(file) {
     if (!file || _uploadingEcg) return;
     if (window.VitalArcPlan && !window.VitalArcPlan.can("ecg_ocr_ai")) {
-      input.value = "";
+      closeSheet();
       window.VitalArcPlan.openUpgradeModal("ecg_ocr_ai");
       return;
     }
     if (file.size > 8 * 1024 * 1024) {
-      toast("EKG dosyası en fazla 8 MB olabilir.");
-      input.value = "";
+      renderEcgError("EKG dosyası en fazla 8 MB olabilir.");
       return;
     }
     if (typeof deps.apiCall !== "function") {
-      toast("API bağlantısı hazır değil.");
+      renderEcgError("Bağlantı hazır değil. Uygulamayı yeniden açıp tekrar dene.");
       return;
     }
 
@@ -686,42 +962,50 @@
       btn.disabled = true;
       btn.textContent = "AI Okuyor...";
     }
+    renderEcgLoading(file);
 
     try {
       const dataUrl = await readFileAsBase64(file);
       const b64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+      const mime = file.type || "application/pdf";
       const res = await deps.apiCall({
         action: "parseEcgDocument",
         file_base64: b64,
-        mime_type: file.type || "application/pdf",
+        mime_type: mime === "image/jpg" ? "image/jpeg" : mime,
         auto_save: true,
       });
       const json = await res.json().catch(() => null);
       if (json?.code === "UPGRADE_REQUIRED") {
+        closeSheet();
         window.VitalArcPlan?.openUpgradeModal?.("ecg_ocr_ai");
         return;
       }
       if (!res.ok || json?.ok === false) {
-        throw new Error(json?.error || `HTTP ${res.status}`);
+        throw new Error(json?.error || `Sunucu yanıtı: HTTP ${res.status}`);
       }
-      const clsLbl = ecgInfo(json?.parsed?.classification).label;
-      const hrTxt = json?.parsed?.avg_hr != null ? ` · ${json.parsed.avg_hr} bpm` : "";
-      toast(
-        json?.duplicate
-          ? `Bu EKG dosyası zaten yüklenmiş: ${clsLbl}${hrTxt}`
-          : `✓ EKG okundu ve eklendi: ${clsLbl}${hrTxt}`
-      );
       await reload();
+      const rec = json?.record || json?.parsed;
+      const fresh = _ecgRecs.find((r) => rec?.id && String(r.id) === String(rec.id)) || rec;
+      openEcgResult(fresh, { fresh: true, duplicate: Boolean(json?.duplicate) });
     } catch (err) {
-      toast(`EKG okunamadı: ${err.message}`);
+      const raw = String(err?.message || err || "");
+      const msg = /failed to fetch|network|load failed/i.test(raw)
+        ? "Bağlantı koptu ya da yanıt çok uzun sürdü."
+        : raw;
+      renderEcgError(msg);
     } finally {
       _uploadingEcg = false;
-      if (input) input.value = "";
       if (btn) {
         btn.disabled = false;
         btn.textContent = "PDF / Görsel Yükle";
       }
     }
+  }
+
+  async function uploadEcgFile(input) {
+    const file = input?.files?.[0];
+    if (input) input.value = "";
+    if (file) await uploadEcgBlob(file);
   }
 
   async function deleteBp(id) {
@@ -788,8 +1072,23 @@
     saveBpForm,
     saveEcgForm,
     uploadEcgFile,
+    uploadEcgBlob,
     openEcgPicker,
+    openEcgResult,
+    openEcgById,
+    chooseSharedPdf,
     deleteBp,
     deleteEcg,
   };
+
+  // v177 — EKG kaydına dokununca sonuç ekranı açılır (silme düğmesi hariç).
+  document.addEventListener("click", (ev) => {
+    const host = ev.target.closest("[data-ecg-open]");
+    if (!host || ev.target.closest(".cardio-del-btn")) return;
+    const id = host.getAttribute("data-ecg-open");
+    if (id) openEcgById(id);
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && _sheetEl?.classList.contains("open")) closeSheet();
+  });
 })();

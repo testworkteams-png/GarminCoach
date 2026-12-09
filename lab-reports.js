@@ -1396,18 +1396,31 @@
     document.getElementById("lab-file-input")?.click();
   }
 
+  // v177 — Paylaşılan PDF EKG de olabilir (Samsung Health Monitor "PDF paylaş"); önce türü sorulur.
+  async function routeSharedPdf(file) {
+    const cardio = window.VitalArcCardio;
+    if (cardio && typeof cardio.chooseSharedPdf === "function") {
+      document.querySelector('[data-tab="dashboard"]')?.click();
+      cardio.chooseSharedPdf(file, (f) => {
+        document.querySelector('[data-tab="health"]')?.click();
+        handleFile(f, "Paylaşılan Tahlil PDF");
+      });
+      return;
+    }
+    await handleFile(file, "Paylaşılan Tahlil PDF");
+  }
+
   async function checkNativeSharedPdf() {
     try {
       const bridge = window.GarminNativeShare;
       if (!bridge || typeof bridge.consumeSharedPdf !== "function") return false;
       const b64 = bridge.consumeSharedPdf();
       if (!b64 || String(b64).length < 100) return false;
-      document.querySelector('[data-tab="health"]')?.click();
       const bin = atob(String(b64));
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       const file = new File([bytes], "shared-report.pdf", { type: "application/pdf" });
-      await handleFile(file, "Paylaşılan Tahlil PDF");
+      await routeSharedPdf(file);
       return true;
     } catch (_) {
       return false;
@@ -1428,9 +1441,8 @@
       await cache.delete("./__shared-lab-pdf");
       const blob = await resp.blob();
       if (!blob || blob.size < 100) return false;
-      document.querySelector('[data-tab="health"]')?.click();
       const file = new File([blob], "shared-report.pdf", { type: blob.type || "application/pdf" });
-      await handleFile(file, "Paylaşılan Tahlil PDF");
+      await routeSharedPdf(file);
       return true;
     } catch (_) {
       return false;
