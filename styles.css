@@ -19107,3 +19107,23 @@ html[data-theme="weather_sunny"] .bp-insight-warn { border-color: rgba(185, 122,
 html[data-theme="weather_sunny"] .bp-insight-title { color: #1e1e1c; }
 html[data-theme="weather_sunny"] .bp-insight-body { color: rgba(30, 30, 28, 0.7); }
 html[data-theme="weather_sunny"] .bp-insight-kicker, html[data-theme="weather_sunny"] .bp-insight-note, html[data-theme="weather_sunny"] .bp-insight-empty { color: rgba(30, 30, 28, 0.5); }
+
+/* v187 — Tansiyon çapraz ilişkiler */
+.bp-x-card { border: 1px solid rgba(236, 234, 226, 0.09); border-radius: 12px; padding: 12px 13px; background: rgba(255, 255, 255, 0.02); display: grid; gap: 10px; }
+.bp-x-sub { font-size: 12px; color: rgba(236, 234, 226, 0.55); margin-top: 3px; line-height: 1.4; }
+.bp-x-row { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; padding-top: 9px; border-top: 1px solid rgba(236, 234, 226, 0.06); }
+.bp-x-ico { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: rgba(236, 234, 226, 0.06); color: rgba(236, 234, 226, 0.7); }
+.bp-x-row.is-notable .bp-x-ico { background: rgba(212, 148, 58, 0.16); color: #d4943a; }
+.bp-x-label { font-size: 13px; font-weight: 600; color: #eceae2; }
+.bp-x-n { font-size: 11px; font-weight: 400; color: rgba(236, 234, 226, 0.45); margin-left: 4px; }
+.bp-x-text { font-size: 12.5px; line-height: 1.45; color: rgba(236, 234, 226, 0.68); margin-top: 2px; }
+.bp-x-row.is-pending .bp-x-label, .bp-x-row.is-pending .bp-x-text { color: rgba(236, 234, 226, 0.5); }
+.bp-x-bar { height: 3px; border-radius: 3px; background: rgba(236, 234, 226, 0.08); margin: 5px 0 3px; overflow: hidden; }
+.bp-x-bar > span { display: block; height: 100%; background: rgba(212, 148, 58, 0.7); }
+html[data-theme="weather_sunny"] .bp-x-card { background: #ffffff; border-color: rgba(0, 0, 0, 0.09); }
+html[data-theme="weather_sunny"] .bp-x-row { border-top-color: rgba(0, 0, 0, 0.06); }
+html[data-theme="weather_sunny"] .bp-x-label { color: #1e1e1c; }
+html[data-theme="weather_sunny"] .bp-x-text, html[data-theme="weather_sunny"] .bp-x-sub { color: rgba(30, 30, 28, 0.68); }
+html[data-theme="weather_sunny"] .bp-x-row.is-pending .bp-x-label, html[data-theme="weather_sunny"] .bp-x-row.is-pending .bp-x-text, html[data-theme="weather_sunny"] .bp-x-n { color: rgba(30, 30, 28, 0.5); }
+html[data-theme="weather_sunny"] .bp-x-ico { background: rgba(0, 0, 0, 0.05); color: rgba(30, 30, 28, 0.7); }
+html[data-theme="weather_sunny"] .bp-x-bar { background: rgba(0, 0, 0, 0.08); }

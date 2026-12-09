@@ -341,6 +341,230 @@
 
   const BP_INSIGHT_ICON = { avg: "≈", dia: "↓", sys: "↑", ok: "✓", night: "☾", clock: "◷", watch: "◎" };
 
+  // ===== v187 — Çapraz ilişkiler: tansiyon ↔ uyku / antrenman / dinlenik nabız / HRV / stres / ilaç =====
+  // Her ölçüm oturumu (aynı cihaz, 30 dk) bir "etkin güne" bağlanır: 00–06 arası ölçümler önceki güne sayılır (gece ölçümü,
+  // o günün sonundaki ölçümdür). Uyku/nabız/HRV/stres değerleri o günün sabahı biten geceye aittir (daily_biometrics.log_date).
+  // Her etken için iki grup karşılaştırılır; her grupta en az BP_X_MIN oturum yoksa ilerleme gösterilir. Nedensellik iddiası yok.
+  const BP_X_MIN = 4;
+  let _bpCross = null; // { key, bio, acts, meds, medLogs }
+  let _bpCrossLoading = false;
+
+  function bpSessionsOf(list) {
+    const rows = [...list].sort((a, b) => Date.parse(a.measured_at) - Date.parse(b.measured_at));
+    const out = [];
+    rows.forEach((r) => {
+      const ms = Date.parse(r.measured_at);
+      if (!Number.isFinite(ms)) return;
+      const dev = bpDevice(r).key;
+      const last = [...out].reverse().find((x) => x.dev === dev);
+      if (last && ms - last.lastMs <= 30 * 60000) {
+        last.rows.push(r);
+        last.lastMs = ms;
+      } else out.push({ dev, rows: [r], firstMs: ms, lastMs: ms });
+    });
+    out.forEach((x) => {
+      const a = bpAvg(x.rows);
+      x.s = a.s;
+      x.d = a.d;
+      const p = istParts(x.firstMs - 6 * 3600000);
+      x.day = `${p.y}-${p.mo}-${p.d}`;
+    });
+    return out;
+  }
+
+  function shiftDay(day, n) {
+    const t = Date.parse(`${day}T12:00:00Z`) + n * 86400000;
+    return new Date(t).toISOString().slice(0, 10);
+  }
+
+  function median(nums) {
+    const a = [...nums].sort((x, y) => x - y);
+    if (!a.length) return null;
+    const m = Math.floor(a.length / 2);
+    return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+  }
+
+  // Bir etken için iki grubun karşılaştırması. groupOf(session) → "hi" | "lo" | null (veri yok).
+  function bpCompare(sessions, groupOf) {
+    const hi = [];
+    const lo = [];
+    sessions.forEach((x) => {
+      const g = groupOf(x);
+      if (g === "hi") hi.push(x);
+      else if (g === "lo") lo.push(x);
+    });
+    const ready = hi.length >= BP_X_MIN && lo.length >= BP_X_MIN;
+    const avg = (arr) => (arr.length ? { s: Math.round(arr.reduce((u, x) => u + x.s, 0) / arr.length), d: Math.round(arr.reduce((u, x) => u + x.d, 0) / arr.length) } : null);
+    return { ready, hi: avg(hi), lo: avg(lo), nHi: hi.length, nLo: lo.length, paired: hi.length + lo.length };
+  }
+
+  function bpCrossFindings(logs, cross) {
+    const sessions = bpSessionsOf(logs);
+    const bioByDay = new Map((cross?.bio || []).map((b) => [String(b.log_date).slice(0, 10), b]));
+    const actDays = new Map();
+    (cross?.acts || []).forEach((a) => {
+      const d = String(a.start_time_local || "").slice(0, 10);
+      if (d) actDays.set(d, (actDays.get(d) || 0) + (Number(a.duration_seconds) || 0));
+    });
+    const firstBio = cross?.bio?.length ? cross.bio.map((b) => String(b.log_date).slice(0, 10)).sort()[0] : null;
+    const firstAct = cross?.acts?.length ? cross.acts.map((a) => String(a.start_time_local).slice(0, 10)).sort()[0] : null;
+    const items = [];
+    const fmtD = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : "±0");
+    const push = (key, label, cmp, hiTxt, loTxt, needWhat) => {
+      if (!cmp.ready) {
+        items.push({ key, label, ready: false, progress: `${Math.min(cmp.nHi, BP_X_MIN)}/${BP_X_MIN} · ${Math.min(cmp.nLo, BP_X_MIN)}/${BP_X_MIN}`, need: needWhat, nHi: cmp.nHi, nLo: cmp.nLo });
+        return;
+      }
+      const ds = cmp.hi.s - cmp.lo.s;
+      const dd = cmp.hi.d - cmp.lo.d;
+      const notable = Math.abs(ds) >= 4 || Math.abs(dd) >= 3;
+      items.push({
+        key,
+        label,
+        ready: true,
+        notable,
+        ds,
+        dd,
+        text: notable
+          ? `${hiTxt} ölçümlerin ortalaması ${cmp.hi.s}/${cmp.hi.d}, ${loTxt} ${cmp.lo.s}/${cmp.lo.d} mmHg (${fmtD(ds)}/${fmtD(dd)}).`
+          : `İki grup arasında belirgin fark yok: ${cmp.hi.s}/${cmp.hi.d} ve ${cmp.lo.s}/${cmp.lo.d} mmHg (${fmtD(ds)}/${fmtD(dd)}).`,
+        n: `${cmp.nHi} + ${cmp.nLo} ölçüm`,
+      });
+    };
+
+    // Uyku: 6 saatten kısa gece vs 7 saat ve üzeri
+    push(
+      "sleep",
+      "Uyku süresi",
+      bpCompare(sessions, (x) => {
+        const b = bioByDay.get(x.day);
+        const h = Number(b?.sleep_seconds) / 3600;
+        if (!(h > 0)) return null;
+        return h < 6 ? "hi" : h >= 7 ? "lo" : null;
+      }),
+      "6 saatten az uyuduğun gecelerden sonraki",
+      "7 saat ve üzeri uyuduğun gecelerden sonrakiler",
+      "6 saatten kısa ve 7 saatten uzun uyunan gecelerin ertesinde ölçüm"
+    );
+    // Antrenman: aynı gün antrenman vs dinlenme günü
+    push(
+      "train",
+      "Antrenman günü",
+      bpCompare(sessions, (x) => {
+        if (!firstAct || x.day < firstAct) return null;
+        return actDays.has(x.day) ? "hi" : "lo";
+      }),
+      "Antrenman yaptığın günlerdeki",
+      "dinlenme günlerindekiler",
+      "antrenman ve dinlenme günlerinde ölçüm"
+    );
+    // Dinlenik nabız, HRV, stres: kişinin kendi medyanına göre yüksek/düşük günler
+    // Kullanıcının saatinden hiç gelmeyen veri türü (ör. Samsung'dan HRV/stres) gösterilmez.
+    const medSplit = (field, key, label, hiTxt, loTxt, invert, needTxt) => {
+      if (!(cross?.bio || []).some((b) => Number(b?.[field]) > 0)) return;
+      const vals = sessions.map((x) => Number(bioByDay.get(x.day)?.[field])).filter((v) => Number.isFinite(v) && v > 0);
+      const m = median(vals);
+      push(
+        key,
+        label,
+        bpCompare(sessions, (x) => {
+          const v = Number(bioByDay.get(x.day)?.[field]);
+          if (!Number.isFinite(v) || v <= 0 || m == null || v === m) return null;
+          return (v > m) !== Boolean(invert) ? "hi" : "lo";
+        }),
+        hiTxt,
+        loTxt,
+        needTxt
+      );
+    };
+    medSplit("rhr", "rhr", "Dinlenik nabız", "Dinlenik nabzının yüksek olduğu günlerdeki", "düşük olduğu günlerdekiler", false, "dinlenik nabzın yüksek ve düşük olduğu günlerde ölçüm");
+    medSplit("hrv_nightly_avg", "hrv", "Gece HRV", "HRV'nin düşük olduğu gecelerden sonraki", "yüksek olduğu gecelerden sonrakiler", true, "HRV'nin yüksek ve düşük olduğu gecelerin ertesinde ölçüm");
+    medSplit("stress_avg", "stress", "Stres", "Stresin yüksek olduğu günlerdeki", "düşük olduğu günlerdekiler", false, "stresin yüksek ve düşük olduğu günlerde ölçüm");
+
+    // İlaç: düzenli (gerektiğinde olmayan) bir ilacın aktif olduğu günlerde, alındı kaydı olan vs olmayan günler
+    const regular = (cross?.meds || []).filter((m) => !m.as_needed);
+    if (regular.length) {
+      const takenDays = new Set((cross?.medLogs || []).map((l) => String(l.log_date).slice(0, 10)));
+      const activeOn = (day) =>
+        regular.some((m) => (!m.start_date || String(m.start_date).slice(0, 10) <= day) && (!m.end_date || String(m.end_date).slice(0, 10) >= day));
+      push(
+        "med",
+        "İlaç",
+        bpCompare(sessions, (x) => (activeOn(x.day) ? (takenDays.has(x.day) ? "lo" : "hi") : null)),
+        "İlacın kaydedilmediği günlerdeki",
+        "alındığı günlerdekiler",
+        "ilacın alındığı ve alınmadığı günlerde ölçüm"
+      );
+    }
+    return { items, firstBio, sessions: sessions.length };
+  }
+
+  async function loadBpCross() {
+    const auth = deps.getAuth?.();
+    if (!deps.sb || !auth?.userId || !_bpLogs.length || _bpCrossLoading) return;
+    const key = `${auth.userId}|${_bpLogs.length}|${_bpLogs[0]?.measured_at || ""}`;
+    if (_bpCross?.key === key) return;
+    _bpCrossLoading = true;
+    try {
+      const oldest = _bpLogs[_bpLogs.length - 1]?.measured_at;
+      const from = shiftDay(String(oldest || "").slice(0, 10) || "2020-01-01", -2);
+      const [bio, acts, meds, medLogs] = await Promise.all([
+        deps.sb.from("daily_biometrics").select("log_date,sleep_seconds,rhr,hrv_nightly_avg,stress_avg").eq("user_id", auth.userId).gte("log_date", from).limit(1000),
+        deps.sb.from("activities").select("start_time_local,duration_seconds").eq("user_id", auth.userId).gte("start_time_local", from).limit(1000),
+        deps.sb.from("medications").select("id,as_needed,start_date,end_date,active").eq("user_id", auth.userId).limit(100),
+        deps.sb.from("medication_logs").select("log_date").eq("user_id", auth.userId).gte("log_date", from).limit(3000),
+      ]);
+      _bpCross = { key, bio: bio.data || [], acts: acts.data || [], meds: meds.data || [], medLogs: medLogs.data || [] };
+    } catch (_) {
+      _bpCross = { key, bio: [], acts: [], meds: [], medLogs: [] };
+    } finally {
+      _bpCrossLoading = false;
+    }
+    renderBpCross();
+  }
+
+  const BP_X_ICON = { sleep: "☾", train: "▲", rhr: "♥", hrv: "∿", stress: "◍", med: "✚" };
+
+  function renderBpCross() {
+    const el = document.getElementById("lab-bp-cross");
+    if (!el) return;
+    if (!_bpCross) {
+      el.innerHTML = `<div class="bp-insight-empty">Uyku, antrenman ve nabız verilerinle karşılaştırılıyor…</div>`;
+      return;
+    }
+    const res = bpCrossFindings(_bpLogs, _bpCross);
+    const ready = res.items.filter((x) => x.ready);
+    const pending = res.items.filter((x) => !x.ready);
+    const rowsReady = ready
+      .sort((a, b) => Number(b.notable) - Number(a.notable) || Math.abs(b.ds) - Math.abs(a.ds))
+      .map(
+        (x) => `<div class="bp-x-row ${x.notable ? "is-notable" : ""}">
+          <span class="bp-x-ico" aria-hidden="true">${esc(BP_X_ICON[x.key] || "•")}</span>
+          <div class="bp-x-main"><div class="bp-x-label">${esc(x.label)} <span class="mono bp-x-n">${esc(x.n)}</span></div>
+          <div class="bp-x-text">${esc(x.text)}</div></div>
+        </div>`
+      )
+      .join("");
+    const rowsPending = pending
+      .map((x) => {
+        const pct = Math.round(((Math.min(x.nHi, BP_X_MIN) + Math.min(x.nLo, BP_X_MIN)) / (BP_X_MIN * 2)) * 100);
+        return `<div class="bp-x-row is-pending">
+          <span class="bp-x-ico" aria-hidden="true">${esc(BP_X_ICON[x.key] || "•")}</span>
+          <div class="bp-x-main"><div class="bp-x-label">${esc(x.label)} <span class="mono bp-x-n">${esc(pct)}%</span></div>
+          <div class="bp-x-bar"><span style="width:${pct}%"></span></div>
+          <div class="bp-x-text">Veri birikiyor: ${esc(x.need)} gerekiyor (her grupta en az ${BP_X_MIN}; şu an ${esc(x.nHi)} ve ${esc(x.nLo)}).</div></div>
+        </div>`;
+      })
+      .join("");
+    const since = res.firstBio ? ` Günlük uyku ve nabız verisi ${esc(fmtDateShort(res.firstBio + "T12:00:00Z"))} tarihinden beri var; bu tarihten sonraki ölçümler eşleşir.` : "";
+    el.innerHTML = `<div class="bp-x-card">
+        <div class="bp-x-head"><div class="bp-insight-kicker mono">Çapraz ilişkiler</div>
+        <div class="bp-x-sub">Tansiyonunu saatinden gelen diğer verilerle karşılaştırır. Aynı oturumdaki ölçümler tek ölçüm sayılır; gece 00–06 ölçümleri önceki güne aittir.</div></div>
+        ${rowsReady}${rowsPending}
+        <div class="bp-insight-note">Birlikte görülme, neden-sonuç anlamına gelmez.${since}</div>
+      </div>`;
+  }
+
   function renderBpInsights() {
     const el = document.getElementById("lab-bp-insights");
     if (!el) return;
@@ -360,7 +584,10 @@
         </div>`
       )
       .join("")}</div>
-      <div class="bp-insight-note">Bilgilendirme amaçlıdır, tanı yerine geçmez. Değerlerin sürekli 135/85 üzerindeyse hekimine danış.</div>`;
+      <div class="bp-insight-note">Bilgilendirme amaçlıdır, tanı yerine geçmez. Değerlerin sürekli 135/85 üzerindeyse hekimine danış.</div>
+      <div id="lab-bp-cross" class="mt-12"></div>`;
+    renderBpCross();
+    loadBpCross();
   }
 
   function bpDeviceBadge(r) {
@@ -1900,6 +2127,7 @@
     resizeCharts,
     setBpRange,
     bpInsights,
+    bpCrossFindings,
     getLatestSummary,
     getActiveAlerts,
     toggleBpForm,
