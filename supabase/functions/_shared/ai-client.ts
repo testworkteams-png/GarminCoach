@@ -185,6 +185,15 @@ export function extractJsonObject(rawText: string): any | null {
   return parsed && typeof parsed === "object" ? parsed : null;
 }
 
+// v208 — Gemini model hafızası (fonksiyon örneği yaşadıkça geçerli; soğuk başlangıçta sıfırlanır).
+// GEMINI_NO_THINKING: `thinkingConfig` kabul etmeyen modeller — baştan ayarsız çağrılır. 2026-12-09 saha bulgusu:
+// gemini-3.5-flash-lite `thinkingBudget: 0` ile HTTP 400 "invalid argument" döner. Yeni model aynı hatayı verip ayarsız
+// denemede başarılı olursa çalışma anında bu kümeye eklenir.
+// GEMINI_POOL_COOLDOWN: ortak havuz anahtarında HTTP 429 (kota) veren model 1 saat sıradan çıkarılır.
+const GEMINI_NO_THINKING = new Set<string>(["models/gemini-3.5-flash-lite"]);
+const GEMINI_POOL_COOLDOWN = new Map<string, number>();
+const GEMINI_POOL_COOLDOWN_MS = 60 * 60 * 1000;
+
 function normalizeGeminiModel(model: string): string {
   const clean = model.trim();
   return clean.startsWith("models/") ? clean : `models/${clean}`;
@@ -246,9 +255,24 @@ async function callGeminiProvider(
   let lastMsg = `${label} yanıt veremedi.`;
   let lastStatus: number | undefined;
 
-  // v207 — Modelin düşünme ayarını kabul etmediği (HTTP 400 "thinking…") durumda aynı model bir kez düşünme
-  // ayarı olmadan yeniden denenir; sıradaki modele geçilmez.
-  const queue: { modelName: string; noThinking: boolean }[] = models.map((m) => ({ modelName: m, noThinking: false }));
+  // v207 — Modelin düşünme ayarını kabul etmediği (HTTP 400 "thinking…" / "invalid argument") durumda aynı model bir kez
+  // düşünme ayarı olmadan yeniden denenir; sıradaki modele geçilmez.
+  // v208 — Ortak havuzda kotası dolmuş (429) modeller bekleme süresince atlanır; hepsi beklemedeyse sıra aynen denenir.
+  const isPool = providerUsed === "system";
+  const now = Date.now();
+  let ordered = models;
+  if (isPool) {
+    const usable = models.filter((m) => (GEMINI_POOL_COOLDOWN.get(m) || 0) <= now);
+    const skipped = models.filter((m) => (GEMINI_POOL_COOLDOWN.get(m) || 0) > now);
+    if (usable.length) {
+      ordered = usable;
+      for (const m of skipped) debug.push(`${m}:SKIP_QUOTA_COOLDOWN`);
+    }
+  }
+  const queue: { modelName: string; noThinking: boolean }[] = ordered.map((m) => ({
+    modelName: m,
+    noThinking: GEMINI_NO_THINKING.has(m),
+  }));
   for (let qi = 0; qi < queue.length; qi++) {
     const { modelName, noThinking } = queue[qi];
     const remaining = deadline - Date.now();
@@ -320,6 +344,7 @@ async function callGeminiProvider(
           continue;
         }
         if (res.status === 429 || res.status === 402 || /quota|resource_exhausted|billing/i.test(detail)) {
+          if (isPool) GEMINI_POOL_COOLDOWN.set(modelName, Date.now() + GEMINI_POOL_COOLDOWN_MS);
           lastCode = "QUOTA_EXCEEDED";
           lastMsg = `${label} API kotanız veya krediniz dolmuş (HTTP ${res.status}). Sağlayıcı panelini kontrol edin veya ortak havuza geçin.`;
           if (isPersonalKey) {
@@ -381,6 +406,8 @@ async function callGeminiProvider(
 
       const parsed = extractJsonObject(rawText);
       if (parsed) {
+        if (noThinking) GEMINI_NO_THINKING.add(modelName);
+        if (isPool) GEMINI_POOL_COOLDOWN.delete(modelName);
         return {
           ok: true,
           data: parsed,

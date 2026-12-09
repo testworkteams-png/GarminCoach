@@ -1680,6 +1680,20 @@
   function aiErrLabel(k) {
     return AI_ERROR_LABELS[k] || k || "Bilinmeyen";
   }
+  // v208 — Deneme özeti ("models/gemini-3.6-flash:HTTP_429:mesaj | …") → "3.6-flash 429 kota doldu… → 3.5-flash-lite …"
+  function aiErrDetail(raw) {
+    const parts = String(raw || "")
+      .split(" | ")
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .map((p) => {
+        const m = /^(?:models\/)?(?:gemini-)?([^:]+):(.*)$/.exec(p);
+        if (!m) return p.slice(0, 60);
+        const rest = m[2].replace(/^HTTP_(\d+):?/, "$1 ").replace(/SKIP_QUOTA_COOLDOWN/, "atlandı (kota beklemesi)");
+        return `${m[1]} ${rest.slice(0, 60)}`.trim();
+      });
+    return parts.length ? ` · ${parts.join(" → ")}` : "";
+  }
   function aiDaysBetween(fromIso, toIso) {
     const out = [];
     const d = new Date(`${fromIso}T00:00:00Z`);
@@ -1834,7 +1848,7 @@
     const errItems = (D.errors || []).slice(0, 12).map((e) => ({
       level: e.error_code === "QUOTA_EXCEEDED" && !e.is_personal ? "crit" : "warn",
       title: `${aiErrLabel(e.error_code)} · ${aiFeatureLabel(e.feature)}`,
-      sub: `${fmtRel(e.created_at)} · ${e.display_name || "—"} · ${e.is_personal ? AI_PROVIDER_LABELS[e.provider] || e.provider : "VitalArc havuzu"}${e.model ? ` · ${e.model}` : ""}${e.http_status ? ` · HTTP ${e.http_status}` : ""}`,
+      sub: `${fmtRel(e.created_at)} · ${e.display_name || "—"} · ${e.is_personal ? AI_PROVIDER_LABELS[e.provider] || e.provider : "VitalArc havuzu"}${e.model ? ` · ${e.model}` : ""}${e.http_status ? ` · HTTP ${e.http_status}` : ""}${aiErrDetail(e.error_detail)}`,
       uid: e.user_id || null,
     }));
     const errors = section(
