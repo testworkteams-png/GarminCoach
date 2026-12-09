@@ -216,11 +216,48 @@
     }
   }
 
+  // v194 — Temel pakette YZ yok: ne ortak havuz ne kişisel anahtar. Kart kilitli görünür; kayıtlı anahtar varsa
+  // yalnızca silinebilir (paket yükselince kendiliğinden yeniden çalışır). Sunucu da aynı kuralı uygular.
+  function aiLocked(integ) {
+    const tier = integ?.effective_tier || window.VitalArcPlan?.getTier?.() || "free";
+    if (integ && integ.ai_allowed === true) return false;
+    if (integ && integ.ai_allowed === false) return true;
+    return tier !== "plus" && tier !== "pro";
+  }
+
+  function renderLocked(card, integ) {
+    card.classList.add("is-ai-locked");
+    const badgeEl = document.getElementById("ai-provider-status-badge");
+    const hintEl = document.getElementById("ai-provider-hint");
+    const hasKey = Boolean(integ?.has_personal_ai_key || integ?.has_personal_gemini_key);
+    const keyHint = integ?.ai_key_hint || integ?.gemini_key_hint || "";
+    if (badgeEl) {
+      badgeEl.textContent = "Plus / Pro";
+      badgeEl.className = "badge badge-warn mono";
+    }
+    if (hintEl) {
+      hintEl.dataset.state = "warn";
+      hintEl.innerHTML =
+        `Yapay zekâ özellikleri (günlük özet, koç sohbeti, raporlar, belge okuyucular) ve kendi YZ anahtarını kullanma <strong>Plus ve Pro</strong> paketlerde açılır.` +
+        (hasKey
+          ? `<div class="ai-lock-key">Kayıtlı anahtarın${keyHint ? ` (${esc(keyHint)})` : ""} saklanıyor ama Temel pakette kullanılmıyor; Plus/Pro'ya geçince kendiliğinden yeniden çalışır.</div>`
+          : "") +
+        `<div class="ai-lock-actions"><button type="button" class="btn btn-primary btn-sm" data-plan-action="compare" data-feature="daily_ai">Paketleri gör</button>` +
+        (hasKey ? `<button type="button" class="btn btn-sm" data-ai-action="clear">Anahtarı sil</button>` : "") +
+        `</div>`;
+    }
+  }
+
   function render() {
     const card = document.getElementById("ai-provider-card");
     if (!card) return;
 
     const integ = deps.getIntegration?.() || null;
+    if (aiLocked(integ)) {
+      renderLocked(card, integ);
+      return;
+    }
+    card.classList.remove("is-ai-locked");
     if (!_dirty) {
       syncDraftFromIntegration(integ);
     }
@@ -450,7 +487,7 @@
       } else {
         render();
       }
-      toast("✓ Kişisel YZ anahtarı kaldırıldı, ortak havuza dönüldü.");
+      toast(aiLocked(deps.getIntegration?.() || null) ? "✓ Kayıtlı YZ anahtarın silindi." : "✓ Kişisel YZ anahtarı kaldırıldı, ortak havuza dönüldü.");
     } catch (err) {
       toast(err?.message || "Anahtar kaldırılamadı.");
     } finally {

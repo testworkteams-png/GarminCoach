@@ -10,6 +10,8 @@ import {
   type AiJsonResult,
   type AiProvider,
   type UserAiConfig,
+  withPlanTier,
+  aiAllowedForTier,
 } from "../_shared/ai-client.ts";
 
 const ALLOWED_ORIGINS = new Set([
@@ -1338,6 +1340,22 @@ function detectRedFlags(bio: any, settings: any, cycleCtx?: any) {
   return flags;
 }
 
+// v194 — YZ çağrısında etkin plan: istek başına önbellekli (kısa süreli) okuma. Temel pakette ortak havuz da kişisel
+// anahtar da kullanılmaz (`_shared/ai-client.ts` merkezi kuralı).
+const _aiTierCache = new Map<string, { tier: "free" | "plus" | "pro"; at: number }>();
+async function getAiPlanTier(supabase: any, userId: string): Promise<"free" | "plus" | "pro"> {
+  const hit = _aiTierCache.get(userId);
+  if (hit && Date.now() - hit.at < 60_000) return hit.tier;
+  const { data } = await supabase
+    .from("athlete_settings")
+    .select("role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at")
+    .eq("user_id", userId)
+    .maybeSingle();
+  const tier = resolveEffectiveTier(data, userId);
+  _aiTierCache.set(userId, { tier, at: Date.now() });
+  return tier;
+}
+
 async function callUserAiJson(
   supabase: any,
   userId: string,
@@ -1352,8 +1370,10 @@ async function callUserAiJson(
     preferPdfModels?: boolean;
   }
 ): Promise<AiJsonResult> {
-  const aiConfig =
-    integrationOrConfig.aiConfig || resolveUserAiConfig(integrationOrConfig.integration);
+  const aiConfig = withPlanTier(
+    integrationOrConfig.aiConfig || resolveUserAiConfig(integrationOrConfig.integration),
+    await getAiPlanTier(supabase, userId)
+  );
   const prevErr =
     integrationOrConfig.prevAiError !== undefined
       ? integrationOrConfig.prevAiError
@@ -5022,7 +5042,8 @@ Deno.serve(async (req: Request) => {
         has_garmin_key: Boolean(integration?.garmin_api_key || (integration?.use_owner_default && Deno.env.get("GARMIN_API_KEY"))),
         has_personal_garmin_key: Boolean(integration?.garmin_api_key),
         garmin_key_hint: maskKeyHint(integration?.garmin_api_key) || (integration?.use_owner_default && Deno.env.get("GARMIN_API_KEY") ? "Sistem Sahibi Kasası Aktif" : null),
-        has_gemini_key: Boolean(aiConfig.isPersonal || (aiConfig.allowSystemGemini && Deno.env.get("GEMINI_API_KEY"))),
+        has_gemini_key: aiAllowedForTier(effectiveTier) && Boolean(aiConfig.isPersonal || (aiConfig.allowSystemGemini && Deno.env.get("GEMINI_API_KEY"))),
+        ai_allowed: aiAllowedForTier(effectiveTier),
         has_personal_gemini_key: Boolean(aiConfig.isPersonal && aiConfig.provider === "gemini"),
         gemini_key_hint: aiConfig.provider === "gemini" ? maskKeyHint(aiConfig.apiKey) : null,
         ai_provider: aiConfig.provider,
@@ -6111,7 +6132,9 @@ Deno.serve(async (req: Request) => {
       const prevAge = newAge - 1;
 
       const cached = settings?.weather_cache?.age_report;
-      if (!body.force && cached && cached.period_end === periodEnd && cached.birth_date === bdIso && cached.note) {
+      // v194 — Kural tabanlı (Temel) önbellek, kullanıcı Plus/Pro'ya geçince YZ notuyla yeniden üretilir.
+      const cacheUpgradable = cached?.note_source === "rules" && cached?.tier_free === true && aiAllowedForTier(effectiveTier);
+      if (!body.force && cached && cached.period_end === periodEnd && cached.birth_date === bdIso && cached.note && !cacheUpgradable) {
         return reply({ ok: true, report: cached, cached: true });
       }
 
@@ -6178,7 +6201,9 @@ Deno.serve(async (req: Request) => {
 
       const firstName = formatAthleteFirstName(settings?.display_name);
       let note: string | null = null;
-      if (B.length + A.length > 0 && (aiConfig.isPersonal || (await checkAiQuota(supabase, userId, "ageYearReport", 3)))) {
+      // v194 — Temel pakette YZ notu yok; kural tabanlı not gösterilir (ortak havuz / kişisel anahtar kullanılmaz).
+      let noteSource: "ai" | "rules" = "rules";
+      if (B.length + A.length > 0 && aiAllowedForTier(effectiveTier) && (aiConfig.isPersonal || (await checkAiQuota(supabase, userId, "ageYearReport", 3)))) {
         const prompt = `Sen ${firstName ? `${firstName} adlı kullanıcının` : "kullanıcının"} sıcak, samimi ve abartısız Türkçe konuşan sağlık ve performans koçusun. Kullanıcı ${newAge} yaşına girdi. Aşağıda ${prevAge} yaşındaki yılına ait (${periodStart} – ${periodEnd}) gerçek özet verileri var. Veri yalnızca uygulamayı kullandığı günleri kapsar (${stats.data_days} gün).
 Veriler: ${JSON.stringify(stats)}
 Görev: 3-4 cümlelik kişisel bir "yeni yaşın için" notu yaz. Gerçek rakamlardan en fazla 2-3 tanesine değin, gelişen bir şeyi takdir et, yeni yaş için tek bir somut ve uygulanabilir hedef öner. Tıbbi teşhis koyma, burç/astroloji yorumu yapma, emoji kullanma.
@@ -6198,8 +6223,10 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
           }, 502);
         }
         const txt = String(aiRes.data?.note || "").trim();
-        if (txt) note = txt.slice(0, 900);
-        else if (!aiRes.ok) console.warn("ageYearReport AI fallback:", aiRes.debug.join(" | "));
+        if (txt) {
+          note = txt.slice(0, 900);
+          noteSource = "ai";
+        } else if (!aiRes.ok) console.warn("ageYearReport AI fallback:", aiRes.debug.join(" | "));
       }
       if (!note) {
         const parts: string[] = [];
@@ -6219,6 +6246,8 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
         new_age: newAge,
         stats,
         note,
+        note_source: noteSource,
+        tier_free: !aiAllowedForTier(effectiveTier),
         generated_at: new Date().toISOString(),
       };
       const { data: freshAgeSet } = await supabase.from("athlete_settings").select("weather_cache").eq("user_id", userId).maybeSingle();
@@ -7239,6 +7268,9 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
     }
 
     if (action === "testAiConfig") {
+      if (!aiAllowedForTier(effectiveTier)) {
+        return upgradeRequiredResp(reply, "plus", "Kendi YZ anahtarın");
+      }
       if (!(await checkAiQuota(supabase, userId, "test_ai_config", 30))) {
         return reply({ ok: false, error: "Çok fazla bağlantı testi yapıldı. Lütfen biraz bekleyin." }, 429);
       }
@@ -7263,6 +7295,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         model: cleanModel,
         allowSystemGemini: aiConfig.allowSystemGemini,
         isPersonal: true,
+        planTier: effectiveTier,
       });
       if (!testRes.ok) {
         return reply({
@@ -7283,6 +7316,10 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
     }
 
     if (action === "saveAiConfig") {
+      // v194 — Temel pakette anahtar kaydedilemez; yalnızca kayıtlı anahtarı silmeye (ortak/sistem'e dönüş) izin var.
+      if (!aiAllowedForTier(effectiveTier) && String(body.ai_provider || "system").trim().toLowerCase() !== "system") {
+        return upgradeRequiredResp(reply, "plus", "Kendi YZ anahtarın");
+      }
       const rawProv = String(body.ai_provider || "system").trim().toLowerCase();
       if (!["system", "gemini", "openai", "anthropic"].includes(rawProv)) {
         return reply({ ok: false, error: "Geçersiz yapay zeka sağlayıcısı." }, 400);
@@ -7335,6 +7372,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
           model: cleanModel,
           allowSystemGemini: aiConfig.allowSystemGemini,
           isPersonal: true,
+          planTier: effectiveTier,
         });
         if (!testRes.ok) {
           return reply({
@@ -7374,6 +7412,9 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
     }
 
     if (action === "saveGeminiKey") {
+      if (!aiAllowedForTier(effectiveTier) && String(body.gemini_api_key || "").trim().length > 0) {
+        return upgradeRequiredResp(reply, "plus", "Kendi YZ anahtarın");
+      }
       const newGeminiKey = body.gemini_api_key != null ? String(body.gemini_api_key).trim() : "";
       const nextProv: AiProvider = newGeminiKey.length > 0 ? "gemini" : "system";
       const { error: gErr } = await supabase.rpc("set_user_ai_config", {

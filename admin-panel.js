@@ -1351,6 +1351,7 @@
       section("Android APK güncelleme", "Uygulama içi güncelleyicinin zorunlu sürüm kuralı", form) +
       viewDeviceSources() +
       viewHcDiag() +
+      viewAiTier() +
       section("Hızlı bağlantılar", "Harici yönetim konsolları", links)
     );
   }
@@ -1427,6 +1428,57 @@
       `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadHcDiag(true)">Yenile</button>`
     );
   }
+  // v194 — Pakete göre YZ kullanımı (son 30 gün, kullanıcının bugünkü etkin paketi). Temel'de istek olmamalı.
+  const AI_TIER_LABEL = { free: "Temel", plus: "Plus", pro: "Pro" };
+  function viewAiTier() {
+    if (_state.aiTier == null && !_state.aiTierLoading) loadAiTier();
+    const list = _state.aiTier;
+    let body;
+    if (_state.aiTierErr) body = `<div class="adm-empty is-crit">${ic("alert")}<div><strong>Liste alınamadı</strong><p>${esc(_state.aiTierErr)}</p></div></div>`;
+    else if (list == null) body = `<div class="adm-allgood"><span>Yükleniyor…</span></div>`;
+    else {
+      const byTier = Object.fromEntries(list.map((r) => [r.tier, r]));
+      body = `<ul class="adm-issues">${["free", "plus", "pro"]
+        .map((t) => {
+          const r = byTier[t] || { members: 0, ai_users: 0, requests: 0, actions: {} };
+          const leak = t === "free" && Number(r.requests) > 0;
+          const acts = Object.entries(r.actions || {})
+            .map(([k, n]) => `<span class="adm-hcd-chip">${esc(k)} · ${esc(n)}</span>`)
+            .join("");
+          const tone = leak ? "crit" : t === "free" ? "ok" : "info";
+          return `<li class="adm-issue is-${tone}">
+            <span class="adm-issue-dot"></span>
+            <div class="adm-issue-copy"><strong>${esc(AI_TIER_LABEL[t])}</strong><span>${esc(r.members)} üye · ${esc(r.ai_users)} kişi YZ kullandı · ${esc(r.requests)} istek${
+              t === "free" ? (leak ? " — Temel pakette YZ isteği olmamalı, incele" : " — YZ kapalı (beklenen)") : ""
+            }</span>${acts ? `<div class="adm-hcd-chips">${acts}</div>` : ""}</div>
+          </li>`;
+        })
+        .join("")}</ul>`;
+    }
+    return section(
+      "Yapay zekâ kullanımı (paket bazında)",
+      "Son 30 gün, kullanıcıların bugünkü paketine göre. Temel pakette YZ kapalıdır: ortak havuz da kişisel anahtar da kullanılamaz.",
+      body,
+      `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadAiTier(true)">Yenile</button>`
+    );
+  }
+  async function loadAiTier(force) {
+    if (!_state.sb || (_state.aiTierLoading && !force)) return;
+    _state.aiTierLoading = true;
+    try {
+      const { data, error } = await _state.sb.rpc("admin_ai_usage_by_tier", { p_days: 30 });
+      if (error) throw new Error(error.message);
+      _state.aiTier = Array.isArray(data) ? data : [];
+      _state.aiTierErr = null;
+    } catch (e) {
+      _state.aiTierErr = String(e?.message || e);
+      _state.aiTier = [];
+    } finally {
+      _state.aiTierLoading = false;
+    }
+    if (_state.tab === "system") renderView();
+  }
+
   async function loadHcDiag(force) {
     if (!_state.sb || (_state.hcDiagLoading && !force)) return;
     _state.hcDiagLoading = true;
@@ -1741,6 +1793,7 @@
     loadDeviceSources,
     addDeviceSource,
     loadHcDiag,
+    loadAiTier,
     isAdmin: () => _state.isAdmin,
   };
 })();

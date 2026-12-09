@@ -13,6 +13,20 @@ export interface UserAiConfig {
   model: string | null;
   allowSystemGemini: boolean;
   isPersonal: boolean;
+  // v194 — Etkin plan. YZ (ortak havuz ve kişisel anahtar) yalnızca Plus / Pro'da çalışır. Belirtilmemişse
+  // istek reddedilir (fail-closed): her çağrı noktası planı `withPlanTier` ile açıkça bildirmek zorunda.
+  planTier?: "free" | "plus" | "pro" | null;
+}
+
+export const AI_PLAN_REQUIRED_MESSAGE =
+  "Yapay zekâ özellikleri Plus ve Pro paketlerde kullanılabilir. Temel pakette YZ kullanılamaz.";
+
+export function aiAllowedForTier(tier: unknown): boolean {
+  return tier === "plus" || tier === "pro";
+}
+
+export function withPlanTier(config: UserAiConfig, tier: "free" | "plus" | "pro" | null | undefined): UserAiConfig {
+  return { ...config, planTier: tier ?? null };
 }
 
 export interface AiInlineFile {
@@ -766,6 +780,19 @@ async function callAnthropicProvider(
 }
 
 export async function callAiJson(config: UserAiConfig, req: AiJsonRequest): Promise<AiJsonResult> {
+  // v194 — Merkezi paket kuralı: Temel (ya da planı bildirilmemiş) istek hiçbir sağlayıcıya gitmez.
+  if (!aiAllowedForTier(config.planTier)) {
+    return {
+      ok: false,
+      data: null,
+      modelUsed: null,
+      providerUsed: config.isPersonal ? config.provider : "system",
+      isPersonalKey: Boolean(config.isPersonal),
+      errorCode: "PLAN_REQUIRED",
+      errorMessage: AI_PLAN_REQUIRED_MESSAGE,
+      debug: [`PLAN_REQUIRED:${config.planTier ?? "unset"}`],
+    };
+  }
   if (!config.isPersonal) {
     if (!config.allowSystemGemini) {
       return {
@@ -851,7 +878,7 @@ export async function recordPersonalAiStatus(
   prevError: string | null | undefined,
   result: AiJsonResult
 ): Promise<void> {
-  if (!result.isPersonalKey || !userId) return;
+  if (!result.isPersonalKey || !userId || result.errorCode === "PLAN_REQUIRED") return;
   try {
     if (!result.ok) {
       const errMsg = String(result.errorMessage || result.errorCode || "YZ hatası").slice(0, 260);

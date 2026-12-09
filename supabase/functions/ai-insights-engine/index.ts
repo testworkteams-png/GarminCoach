@@ -5,6 +5,7 @@ import {
   recordPersonalAiStatus,
   resolveUserAiConfig,
   type UserAiConfig,
+  withPlanTier,
 } from "../_shared/ai-client.ts";
 
 const ALLOWED_ORIGINS = new Set([
@@ -834,7 +835,8 @@ Tam olarak şu geçerli JSON şemasını döndür:
   "action_tip": "Bugün uygulanabilecek tek cümlelik somut aksiyon önerisi"
 }`;
 
-  const aiRes = await callAiJson(aiConfig, {
+  // v194 — Merkezi paket kuralı: plan çağrı anında bildirilir (Temel → PLAN_REQUIRED, sağlayıcıya gidilmez).
+  const aiRes = await callAiJson(withPlanTier(aiConfig, resolveEffectiveTier(settings, userId)), {
     prompt: userPrompt,
     systemPrompt: SYSTEM_PROMPT,
     temperature: 0.35,

@@ -5,6 +5,7 @@ import {
   recordPersonalAiStatus,
   resolveUserAiConfig,
   type UserAiConfig,
+  withPlanTier,
 } from "../_shared/ai-client.ts";
 
 const ALLOWED_ORIGINS = new Set([
@@ -324,10 +325,18 @@ async function resolveLabAiConfig(
   supabase: any,
   userId: string
 ): Promise<{ aiConfig: UserAiConfig; prevAiError: string | null }> {
-  const { data } = await supabase.rpc("get_user_integration_secrets", { p_user_id: userId });
+  const [{ data }, { data: planRow }] = await Promise.all([
+    supabase.rpc("get_user_integration_secrets", { p_user_id: userId }),
+    supabase
+      .from("athlete_settings")
+      .select("role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at")
+      .eq("user_id", userId)
+      .maybeSingle(),
+  ]);
   const userInt = Array.isArray(data) ? data[0] : data;
   return {
-    aiConfig: resolveUserAiConfig(userInt),
+    // v194 — Merkezi paket kuralı: Temel pakette YZ (ortak havuz / kişisel anahtar) çağrılmaz.
+    aiConfig: withPlanTier(resolveUserAiConfig(userInt), resolveEffectiveTier(planRow, userId)),
     prevAiError: userInt?.ai_last_error || null,
   };
 }
