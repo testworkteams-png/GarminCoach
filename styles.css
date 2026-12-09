@@ -18690,6 +18690,29 @@ body.va-ob-open { overflow: hidden; }
 .va-goal-sub { font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .va-goal-tile.is-warn .va-goal-val { color: var(--accent); font-size: 18px; }
 
+/* Faz 4 (v205) — 14. gün hedef memnuniyeti */
+.va-fb { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px dashed var(--border); }
+.va-fb.is-thanks { font-size: 13px; color: var(--text-secondary); }
+.va-fb-q { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.va-fb-q strong { color: var(--text); font-weight: 600; }
+.va-fb-scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.va-fb-opt {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-height: 48px; padding: 6px 2px;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: none; color: var(--text); font: inherit; cursor: pointer;
+}
+.va-fb-opt .mono { font-size: 16px; font-weight: 600; }
+.va-fb-opt small { font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+.va-fb-opt.is-on { border-color: var(--accent); color: var(--accent); }
+.va-fb-opt.is-on small { color: var(--accent); }
+.va-fb-comment {
+  width: 100%; box-sizing: border-box; resize: vertical; min-height: 52px;
+  padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: transparent; color: var(--text); font: inherit; font-size: 13px;
+}
+.va-fb-actions { display: flex; align-items: center; gap: 14px; }
+
 /* S1 (v203) — "Profilini tamamla" kartı + tek ekran kayıt */
 .va-prof-bar { height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
 .va-prof-bar span { display: block; height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.4s var(--ease-out, ease-out); }

@@ -640,7 +640,7 @@
     }
     const dbCard = section("Veritabanı özeti", `Supabase ${PLAN.label} plan`, dbSnap, `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.switchTab('database')">Detay</button>`);
 
-    return `${kpis}<div class="adm-grid-2">${attention}<div class="adm-stack">${dbCard}${activity}</div></div>${viewFunnel()}`;
+    return `${kpis}<div class="adm-grid-2">${attention}<div class="adm-stack">${dbCard}${activity}</div></div>${viewFunnel()}${viewGoals()}`;
   }
 
   /* ---------- S1 (v203) — Kayıt hunisi: sadeleştirme öncesi / sonrası ---------- */
@@ -694,6 +694,70 @@
       _state.funnelErr = String(e?.message || e);
     } finally {
       _state.funnelLoading = false;
+    }
+    if (_state.tab === "overview" && document.getElementById("adm-view")) renderView();
+  }
+
+  /* ---------- Faz 4 (v205) — Kullanıcı hedefleri + 14. gün memnuniyeti ---------- */
+  const GOAL_TR = {
+    fitness: "Kondisyon", running: "Koşu", weight: "Kilo", sleep: "Uyku", stress: "Stres", health: "Sağlık",
+  };
+  const RATING_TR = ["", "Hiç", "Az", "Kısmen", "Çok", "Tam olarak"];
+  function viewGoals() {
+    if (_state.goals == null && !_state.goalsLoading && !_state.goalsErr) loadGoals();
+    const g = _state.goals;
+    let body;
+    if (_state.goalsErr) body = `<p class="adm-muted">Hedef özeti alınamadı: ${esc(_state.goalsErr)}</p>`;
+    else if (!g) body = `<p class="adm-muted">Yükleniyor…</p>`;
+    else {
+      const avg = g.avg_rating != null ? Number(g.avg_rating).toFixed(1).replace(".", ",") : "--";
+      const snap = `<div class="adm-snap-grid">
+        <div><span>Anketi yaptı</span><strong class="mono">${fmtNum(g.surveyed || 0)}/${fmtNum(g.users_total || 0)}</strong></div>
+        <div><span>Hedef seçti</span><strong class="mono">${fmtNum(g.with_goals || 0)}</strong></div>
+        <div><span>14 günü doldu</span><strong class="mono">${fmtNum(g.due || 0)}</strong></div>
+        <div><span>Memnuniyet (1–5)</span><strong class="mono">${avg} <small>· ${fmtNum(g.answered || 0)} cevap</small></strong></div>
+      </div>`;
+      const per = Array.isArray(g.per_goal) ? g.per_goal : [];
+      const perTable = per.length
+        ? `<div class="adm-table-wrap"><table class="adm-table">
+            <thead><tr><th>Hedef</th><th class="num">Kullanıcı</th><th class="num">Ana hedef</th><th class="num">Ort. puan</th><th class="num">Cevap</th></tr></thead>
+            <tbody>${per
+              .map((r) => `<tr><td>${esc(GOAL_TR[r.goal] || r.goal)}</td><td class="num mono">${fmtNum(r.users)}</td><td class="num mono">${fmtNum(r.primary_users)}</td><td class="num mono">${r.avg_rating != null ? esc(Number(r.avg_rating).toFixed(1).replace(".", ",")) : "--"}</td><td class="num mono">${fmtNum(r.ratings)}</td></tr>`)
+              .join("")}</tbody></table></div>`
+        : `<p class="adm-muted">Henüz hedef seçen kullanıcı yok.</p>`;
+      const users = Array.isArray(g.users) ? g.users : [];
+      const userTable = users.length
+        ? `<h4 class="adm-sub-h">Kullanıcı hedefleri</h4><div class="adm-table-wrap"><table class="adm-table">
+            <thead><tr><th>Kullanıcı</th><th>Hedefler (ilk = ana)</th><th class="num">Anket</th><th class="num">Puan</th><th>Yorum</th></tr></thead>
+            <tbody>${users
+              .map((u) => {
+                const goals = (Array.isArray(u.goals) ? u.goals : []).map((x) => GOAL_TR[x] || x).join(" · ") || "—";
+                const rating = u.rating != null ? `${fmtNum(u.rating)} <small>${esc(RATING_TR[u.rating] || "")}</small>` : `<span class="adm-muted">—</span>`;
+                return `<tr><td>${esc(u.name)}</td><td>${esc(goals)}</td><td class="num">${esc(fmtRel(u.survey_at))}</td><td class="num mono">${rating}</td><td>${u.comment ? esc(u.comment) : `<span class="adm-muted">—</span>`}</td></tr>`;
+              })
+              .join("")}</tbody></table></div>`
+        : "";
+      body = `${snap}<h4 class="adm-sub-h">Hedef dağılımı</h4>${perTable}${userTable}`;
+    }
+    return section(
+      "Hedefler & memnuniyet",
+      "Anket hedefleri · 14. günde sorulan \"Öneriler hedefine yardımcı oldu mu?\" (1–5)",
+      body,
+      `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadGoals(true)">Yenile</button>`
+    );
+  }
+  async function loadGoals(force) {
+    if (!_state.sb || (_state.goalsLoading && !force)) return;
+    _state.goalsLoading = true;
+    try {
+      const { data, error } = await _state.sb.rpc("admin_goal_overview");
+      if (error) throw new Error(error.message);
+      _state.goals = data || {};
+      _state.goalsErr = null;
+    } catch (e) {
+      _state.goalsErr = String(e?.message || e);
+    } finally {
+      _state.goalsLoading = false;
     }
     if (_state.tab === "overview" && document.getElementById("adm-view")) renderView();
   }
@@ -2298,6 +2362,7 @@
     loadAiDash,
     loadBeta,
     loadFunnel,
+    loadGoals,
     isAdmin: () => _state.isAdmin,
   };
 })();

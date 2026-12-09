@@ -398,9 +398,110 @@
     return tiles.slice(0, 3);
   }
 
+  // ---------- Faz 4 (v205) — 14. gün hedef memnuniyeti ----------
+  // Anket (onboarding_survey.at) 14 günü doldurunca hedef kartının altında tek soru: öneriler hedefe yardımcı oldu mu?
+  // Cevap public.goal_feedback'e yazılır (anket turu başına bir kez); "Sonra" 3 gün erteler (yalnız bu cihazda).
+  const FB_DUE_MS = 14 * 86400000;
+  const FB_SNOOZE_MS = 3 * 86400000;
+  const FB_SNOOZE_KEY = "va_goal_fb_snooze";
+  const FB_LABELS = ["Hiç", "Az", "Kısmen", "Çok", "Tam olarak"];
+  const fb = { key: null, status: "idle", rating: 0, sending: false, last: null };
+
+  function fbSnoozeKey(s) {
+    return `${FB_SNOOZE_KEY}:${s?.user_id || st.ctx?.userId || "anon"}`;
+  }
+  function fbSurveyAt(s) {
+    const at = s?.onboarding_survey?.at;
+    const t = Date.parse(String(at || ""));
+    return Number.isFinite(t) ? { at: String(at), t } : null;
+  }
+  async function fbCheck(key) {
+    const { sb, userId } = st.ctx || {};
+    if (!sb || !userId) return;
+    fb.status = "loading";
+    try {
+      const { data, error } = await sb.from("goal_feedback").select("id").eq("user_id", userId).eq("survey_at", key).limit(1);
+      if (error) throw error;
+      if (fb.key !== key) return;
+      fb.status = data && data.length ? "done" : "open";
+    } catch (_) {
+      if (fb.key === key) fb.status = "error";
+    }
+    if (fb.last) renderGoalCard(...fb.last);
+  }
+  function feedbackHtml(prof, s) {
+    const sv = fbSurveyAt(s);
+    if (!sv || Date.now() - sv.t < FB_DUE_MS) return "";
+    if (fb.key !== sv.at) {
+      fb.key = sv.at;
+      fb.status = "idle";
+      fb.rating = 0;
+    }
+    if (fb.status === "thanks") {
+      return `<div class="va-fb is-thanks" role="status">Teşekkürler! Cevabın, önerileri hedeflerine göre iyileştirmemize yardım edecek.</div>`;
+    }
+    let snoozed = false;
+    try {
+      snoozed = Date.now() < Number(localStorage.getItem(fbSnoozeKey(s)) || 0);
+    } catch (_) {}
+    if (snoozed) return "";
+    if (fb.status === "idle") {
+      fbCheck(sv.at);
+      return "";
+    }
+    if (fb.status !== "open") return "";
+    const names = (prof.goals || []).map((g) => GOAL_LABEL[g]).filter(Boolean).join(" · ");
+    const days = Math.floor((Date.now() - sv.t) / 86400000);
+    return `<div class="va-fb">
+      <p class="va-fb-q">${days} gündür hedeflerin: <strong>${esc(names)}</strong>. VitalArc'ın önerileri bu hedeflere yardımcı oldu mu?</p>
+      <div class="va-fb-scale" role="radiogroup" aria-label="Memnuniyet">
+        ${FB_LABELS.map(
+          (l, i) =>
+            `<button type="button" class="va-fb-opt${fb.rating === i + 1 ? " is-on" : ""}" role="radio" aria-checked="${fb.rating === i + 1}" data-ob-fb-rate="${i + 1}"><span class="mono">${i + 1}</span><small>${esc(l)}</small></button>`
+        ).join("")}
+      </div>
+      ${
+        fb.rating
+          ? `<textarea id="va-fb-comment" class="va-fb-comment" maxlength="500" rows="2" placeholder="${fb.rating <= 3 ? "Neyi daha iyi yapalım? (isteğe bağlı)" : "En çok ne işine yaradı? (isteğe bağlı)"}"></textarea>`
+          : ""
+      }
+      <div class="va-fb-actions">
+        <button type="button" class="btn btn-sm btn-primary" data-ob-fb-send ${fb.rating && !fb.sending ? "" : "disabled"}>${fb.sending ? "Gönderiliyor…" : "Gönder"}</button>
+        <button type="button" class="va-goal-edit" data-ob-fb-snooze>Sonra</button>
+      </div>
+    </div>`;
+  }
+  async function fbSend() {
+    const { sb, userId } = st.ctx || {};
+    const s = settingsNow();
+    const sv = fbSurveyAt(s);
+    if (!sb || !userId || !sv || !fb.rating || fb.sending) return;
+    const comment = String(document.getElementById("va-fb-comment")?.value || "").trim().slice(0, 500) || null;
+    fb.sending = true;
+    if (fb.last) renderGoalCard(...fb.last);
+    try {
+      const goals = Array.isArray(s.onboarding_survey?.goals) ? s.onboarding_survey.goals.map(String).slice(0, 6) : [];
+      const { error } = await sb.from("goal_feedback").insert({ user_id: userId, survey_at: sv.at, goals, rating: fb.rating, comment });
+      if (error && !/duplicate|unique/i.test(String(error.message || ""))) throw error;
+      fb.status = "thanks";
+      setTimeout(() => {
+        if (fb.status === "thanks") {
+          fb.status = "done";
+          if (fb.last) renderGoalCard(...fb.last);
+        }
+      }, 6000);
+    } catch (e) {
+      toast(`Gönderilemedi: ${e?.message || e}`);
+    } finally {
+      fb.sending = false;
+      if (fb.last) renderGoalCard(...fb.last);
+    }
+  }
+
   function renderGoalCard(prof, s, state) {
     const el = document.getElementById("home-goal-card");
     if (!el) return;
+    fb.last = [prof, s, state];
     if (!prof?.goals?.length) {
       el.classList.add("hidden");
       el.innerHTML = "";
@@ -423,7 +524,7 @@
             </button>`
           )
           .join("")}
-      </div>`;
+      </div>${feedbackHtml(prof, s)}`;
     el.classList.remove("hidden");
   }
 
@@ -517,10 +618,27 @@
   // ---------- Olay delegasyonu ----------
   document.addEventListener("click", (e) => {
     const t = e.target.closest?.(
-      "[data-ob-pick],[data-ob-next],[data-ob-back],[data-ob-skip],[data-ob-finish],[data-ob-open],[data-ob-go],[data-ob-more],[data-ob-profile-field],[data-ob-profile-snooze]"
+      "[data-ob-pick],[data-ob-next],[data-ob-back],[data-ob-skip],[data-ob-finish],[data-ob-open],[data-ob-go],[data-ob-more],[data-ob-profile-field],[data-ob-profile-snooze],[data-ob-fb-rate],[data-ob-fb-send],[data-ob-fb-snooze]"
     );
     if (!t) return;
     if (t.hasAttribute("data-ob-profile-field")) return goProfileField(t.getAttribute("data-ob-profile-field"));
+    if (t.hasAttribute("data-ob-fb-rate")) {
+      const r = Number(t.getAttribute("data-ob-fb-rate"));
+      const prevComment = document.getElementById("va-fb-comment")?.value || "";
+      fb.rating = r >= 1 && r <= 5 ? r : 0;
+      if (fb.last) renderGoalCard(...fb.last);
+      const ta = document.getElementById("va-fb-comment");
+      if (ta && prevComment) ta.value = prevComment;
+      return;
+    }
+    if (t.hasAttribute("data-ob-fb-send")) return fbSend();
+    if (t.hasAttribute("data-ob-fb-snooze")) {
+      try {
+        localStorage.setItem(fbSnoozeKey(settingsNow()), String(Date.now() + FB_SNOOZE_MS));
+      } catch (_) {}
+      if (fb.last) renderGoalCard(...fb.last);
+      return;
+    }
     if (t.hasAttribute("data-ob-profile-snooze")) {
       try {
         localStorage.setItem(snoozeKey(settingsNow()), String(Date.now() + PROFILE_SNOOZE_MS));
