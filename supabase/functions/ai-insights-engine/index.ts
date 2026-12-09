@@ -7,6 +7,7 @@ import {
   type UserAiConfig,
   withPlanTier,
 } from "../_shared/ai-client.ts";
+import { buildSurveyPromptNote } from "../_shared/goal-templates.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://vitalarc.alidincerozdemir.com",
@@ -65,36 +66,6 @@ const VALID_NOTIF_TYPES = new Set([
   "AI_INSIGHT",
 ]);
 
-
-// v151 — İlk giriş anketi (athlete_settings.onboarding_survey) → YZ istem bağlamı
-function buildSurveyPromptNote(settings: any): string {
-  const sv = settings?.onboarding_survey;
-  if (!sv || typeof sv !== "object") return "";
-  const goalMap: Record<string, string> = {
-    fitness: "genel kondisyon", running: "koşu/yarış hedefi", weight: "kilo & vücut yapısı",
-    sleep: "uyku & enerji", stress: "stres & toparlanma", health: "sağlık takibi",
-  };
-  const freqMap: Record<string, string> = { "0-1": "haftada 0-1 gün", "2-3": "haftada 2-3 gün", "4-5": "haftada 4-5 gün", "6+": "haftada 6+ gün" };
-  const actMap: Record<string, string> = {
-    walk: "yürüyüş", run: "koşu", bike: "bisiklet", swim: "yüzme", strength: "ağırlık",
-    yoga: "yoga/pilates", row: "kürek", other: "diğer",
-  };
-  const toneMap: Record<string, string> = {
-    brief: "kısa ve net yaz, en fazla 2-3 cümle, jargon yok",
-    detailed: "detaylı ve bilimsel yaz, metriklerin nedenini açıkla",
-    motivating: "sıcak ve motive edici yaz, küçük başarıları vurgula",
-  };
-  const arr = (v: any) => (Array.isArray(v) ? v.map(String) : []);
-  const goals = arr(sv.goals).map((g) => goalMap[g]).filter(Boolean);
-  const acts = arr(sv.activities).map((a) => actMap[a]).filter(Boolean);
-  const parts = [
-    goals.length ? `Hedefleri: ${goals.join(", ")}` : null,
-    freqMap[String(sv.freq)] ? `Hareket sıklığı: ${freqMap[String(sv.freq)]}` : null,
-    acts.length ? `Aktiviteleri: ${acts.join(", ")}` : null,
-    toneMap[String(sv.tone)] ? `Üslup: ${toneMap[String(sv.tone)]}` : null,
-  ].filter(Boolean);
-  return parts.length ? `Kullanıcı Anketi — ${parts.join(" · ")}. Önerileri bu hedeflere göre önceliklendir.` : "";
-}
 
 async function markNotificationReadSafe(
   supabase: any,
@@ -820,7 +791,7 @@ ${firstName ? `Sporcunun adı: ${firstName} (doğal bir yerde adı ile hitap ede
 Kullanıcı Odağı: ${focusLabels[String(settings?.focus_mode || "sport")] || "Spor & Performans"}${settings?.gender === "female" ? " · Cinsiyet: Kadın" : settings?.gender === "male" ? " · Cinsiyet: Erkek" : ""}
 ${cycleSummaryNote}
 ${cardioSummaryNote}
-${buildSurveyPromptNote(settings)}
+${buildSurveyPromptNote(settings, "daily")}
 Güncel Biyometrik Durum: ${JSON.stringify(todaySnapshot)}
 Son 14 Günlük Ortalamalar ve Yük Trendi: ${JSON.stringify(trendSummary)}
 En Son Aktivite: ${JSON.stringify(latestActSummary)}

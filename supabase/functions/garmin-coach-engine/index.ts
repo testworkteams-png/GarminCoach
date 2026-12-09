@@ -13,6 +13,7 @@ import {
   withPlanTier,
   aiAllowedForTier,
 } from "../_shared/ai-client.ts";
+import { buildSurveyPromptNote, type GoalFeature } from "../_shared/goal-templates.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://vitalarc.alidincerozdemir.com",
@@ -186,37 +187,8 @@ function computeMenstrualPhaseContext(cycles: any[], settings: any, refDateStr: 
   };
 }
 
-// v151 — İlk giriş anketi (athlete_settings.onboarding_survey) → YZ istem bağlamı
-function buildSurveyPromptNote(settings: any): string {
-  const sv = settings?.onboarding_survey;
-  if (!sv || typeof sv !== "object") return "";
-  const goalMap: Record<string, string> = {
-    fitness: "genel kondisyon", running: "koşu/yarış hedefi", weight: "kilo & vücut yapısı",
-    sleep: "uyku & enerji", stress: "stres & toparlanma", health: "sağlık takibi",
-  };
-  const freqMap: Record<string, string> = { "0-1": "haftada 0-1 gün", "2-3": "haftada 2-3 gün", "4-5": "haftada 4-5 gün", "6+": "haftada 6+ gün" };
-  const actMap: Record<string, string> = {
-    walk: "yürüyüş", run: "koşu", bike: "bisiklet", swim: "yüzme", strength: "ağırlık",
-    yoga: "yoga/pilates", row: "kürek", other: "diğer",
-  };
-  const toneMap: Record<string, string> = {
-    brief: "kısa ve net yaz, en fazla 2-3 cümle, jargon yok",
-    detailed: "detaylı ve bilimsel yaz, metriklerin nedenini açıkla",
-    motivating: "sıcak ve motive edici yaz, küçük başarıları vurgula",
-  };
-  const arr = (v: any) => (Array.isArray(v) ? v.map(String) : []);
-  const goals = arr(sv.goals).map((g) => goalMap[g]).filter(Boolean);
-  const acts = arr(sv.activities).map((a) => actMap[a]).filter(Boolean);
-  const parts = [
-    goals.length ? `Hedefleri: ${goals.join(", ")}` : null,
-    freqMap[String(sv.freq)] ? `Hareket sıklığı: ${freqMap[String(sv.freq)]}` : null,
-    acts.length ? `Aktiviteleri: ${acts.join(", ")}` : null,
-    toneMap[String(sv.tone)] ? `Üslup: ${toneMap[String(sv.tone)]}` : null,
-  ].filter(Boolean);
-  return parts.length ? `Kullanıcı Anketi — ${parts.join(" · ")}. Önerileri bu hedeflere göre önceliklendir.` : "";
-}
-
-function buildAthletePromptContext(settings: any, cycleCtx?: any): string {
+// Faz 3 — `feature` hedefe özel şablonu seçer (_shared/goal-templates.ts).
+function buildAthletePromptContext(settings: any, cycleCtx?: any, feature?: GoalFeature): string {
   const focusMap: Record<string, string> = {
     sport: "Spor & Performans (antrenman yükü, kondisyon ve toparlanma optimizasyonu)",
     health: "Sağlık & Toparlanma (uyku, bağışıklık, stres ve koruyucu sağlık)",
@@ -232,7 +204,7 @@ function buildAthletePromptContext(settings: any, cycleCtx?: any): string {
     `Kullanıcı Odağı: ${focusDesc}`,
     settings?.device_model ? `Saat: ${settings.device_model}` : null,
     cycleCtx?.prompt_note || null,
-    buildSurveyPromptNote(settings) || null,
+    buildSurveyPromptNote(settings, feature) || null,
   ].filter(Boolean);
   return parts.join(" | ");
 }
@@ -2484,7 +2456,7 @@ async function notifyNewWorkoutsForUser(
     .order("start_time_local", { ascending: false })
     .limit(10);
 
-  const actCtx = buildAthletePromptContext(s);
+  const actCtx = buildAthletePromptContext(s, undefined, "workout");
   let notified = 0;
   for (const act of unnotified) {
     const claimIso = new Date().toISOString();
@@ -3830,7 +3802,7 @@ async function runDailyAnalysisForUser(
 
   const activeSettings = await calibrateAdaptiveBaselinesIfNeeded(supabase, userId, settings, recent14Bios || []);
   const cycleCtx = computeMenstrualPhaseContext(cycleRes?.data || [], activeSettings, ist.dateStr);
-  const athletePromptCtx = buildAthletePromptContext(activeSettings, cycleCtx);
+  const athletePromptCtx = buildAthletePromptContext(activeSettings, cycleCtx, "daily");
 
   const patchData = garminSync.synced && garminSync.patch ? garminSync.patch : null;
   const hasRealTodayData = Boolean(todayRow || (patchData && (patchData.sleep_score != null || patchData.rhr != null || patchData.body_battery_max != null)));
@@ -4171,7 +4143,7 @@ async function generateWeeklyStrategyForUser(
   };
 
   const firstName = formatAthleteFirstName(settings?.display_name);
-  const athleteCtx = buildAthletePromptContext(settings);
+  const athleteCtx = buildAthletePromptContext(settings, undefined, "weekly");
   const prompt = `Haftalık sporcu yönetici strateji kokpiti üret (${firstName ? `${firstName} için ` : ""}sade, samimi Türkçe, teknik terimsiz${firstName ? `; uygun yerde ${firstName} diye hitap et` : ""}). ${athleteCtx ? `Profil: ${athleteCtx}. ` : ""}Konum: ${loc.active_city}. Haftalık ortalamalar: Toparlanma ${hrvCur} puan, Dinlenik Nabız ${rhrCur} atım/dk, Hazırlık ${readyCur}/100, Mesafe ${totalKm} km, Kuvvet seansı ${strengthActs.length} (${realStrengthVolume} kg).
 7 günlük hava tahmini: ${JSON.stringify(forecast7d)}.
 JSON döndür: {"ai_executive_summary": "...", "weekly_schedule": [{"day":"Pazartesi","focus":"...","plan":"...","intensity":"..."}]}`;
@@ -6538,7 +6510,7 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
             .limit(6)
         : { data: [] };
       const coachCycleCtx = computeMenstrualPhaseContext(coachCycles || [], settings, ist.dateStr);
-      const athletePromptCtx = buildAthletePromptContext(settings, coachCycleCtx);
+      const athletePromptCtx = buildAthletePromptContext(settings, coachCycleCtx, "chat");
       const byTxt = settings?.birth_year ? ` (${settings.birth_year} doğumlu)` : "";
       const prompt = `Sen ${firstName ? `${firstName}${byTxt} adlı sporcunun` : `sporcunun${byTxt}`} baş performans koçusun. Sade, teknik terimsiz, samimi Türkçe yanıt ver${firstName ? ` (uygun yerde ${firstName} diye sıcak bir şekilde hitap et)` : ""}.
 Profil & Bağlam: ${athletePromptCtx}
@@ -6910,7 +6882,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         ? (!targetAct.post_workout_notified_at || Boolean(body.notify))
         : Boolean(body.notify !== false);
 
-      const athleteCtx = buildAthletePromptContext(settings);
+      const athleteCtx = buildAthletePromptContext(settings, undefined, "workout");
       const canWorkoutAi = hasPlanTier(effectiveTier, "pro");
       let res: any;
       try {
