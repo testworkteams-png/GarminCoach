@@ -7910,10 +7910,11 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         const recordingMethod = recMethodRaw != null && Number.isInteger(recMethodRaw) && recMethodRaw >= 0 && recMethodRaw <= 3 ? recMethodRaw : null;
         const sourceApp = typeof a.origin_app === "string" ? a.origin_app.trim().slice(0, 120) || null : null;
         const isAuto = isHcAutoDetectedSession(actType, recordingMethod);
-        // Kullanıcı kararı (2026-12-09): antrenman raporu YALNIZ elle başlatılan (Health Connect recordingMethod = 1)
-        // ve yürüyüş olmayan etkinliğe gider. Otomatik algılanan ya da yöntemi bilinmeyen her hareket (yürüyüş, koşu…)
-        // ve düzenli / düzensiz her yürüyüş bildirimsiz kaydedilir.
-        const noNotify = recordingMethod !== 1 || actType === "walking";
+        // v91 — Kullanıcı kararı (2026-12-09, v90 kuralını düzeltir): kullanıcının saatte/uygulamada kendisi başlattığı
+        // her antrenman (yürüyüş dahil) rapor + bildirim alır; otomatik algılanan hareket bildirimsiz ama antrenman
+        // listesine kaydedilir. Yöntem bilinmiyorsa (eski APK) isHcAutoDetectedSession yedeği geçerli: yürüyüş otomatik,
+        // diğer türler antrenman sayılır.
+        const noNotify = isAuto;
         const myRank = hcSessionRank(recordingMethod, sourceApp);
         const statKey = `${sourceApp || "?"}:${recordingMethod ?? "-"}`;
         recMethodStats[statKey] = (recMethodStats[statKey] || 0) + 1;
@@ -8028,7 +8029,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
             auto_detected: isAuto,
             recording_method: recordingMethod,
             source_app: sourceApp,
-            // Otomatik algılanan hareket ve yürüyüş için antrenman raporu bildirimi gönderilmez (işlenmiş sayılır).
+            // Otomatik algılanan hareket için antrenman raporu bildirimi gönderilmez (işlenmiş sayılır).
             ...(noNotify && !prevAct?.post_workout_notified_at ? { post_workout_notified_at: new Date().toISOString() } : {}),
           },
           { onConflict: "user_id,activity_id" }
