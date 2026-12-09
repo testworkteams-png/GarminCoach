@@ -17866,10 +17866,6 @@ html[data-theme="weather_sunny"] .adm-note {
 .adm-linkbtn:hover {
   text-decoration-color: var(--accent, #d4943a);
 }
-.adm-ai-price-form {
-  margin-top: 14px;
-}
-
 /* Responsive */
 @media (max-width: 860px) {
   .adm-grid-2 {
