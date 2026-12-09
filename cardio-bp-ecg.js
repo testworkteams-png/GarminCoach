@@ -15,6 +15,7 @@
   let _bpLogs = [];
   let _ecgRecs = [];
   let _bpChart = null;
+  let _bpRange = "90"; // v186 — grafik aralığı: "30" | "90" | "all"
   let _ecgChart = null;
   let _uploadingEcg = false;
 
@@ -152,6 +153,216 @@
     return { key: "other", short: "Diğer", long: "Diğer", style: "circle" };
   }
 
+  // v186 — Aralık grafiğinde cihaz görünümü: saat dolu kehribar, OMRON içi boş mavi çerçeve, elle gri, diğer açık gri çerçeve.
+  const BP_BAR_STYLE = {
+    watch: { fill: "#d4943a", border: "#d4943a", width: 0 },
+    omron: { fill: "rgba(56,138,221,0.16)", border: "#4f9be6", width: 1.6 },
+    manual: { fill: "rgba(148,163,184,0.55)", border: "rgba(148,163,184,0.9)", width: 0 },
+    other: { fill: "rgba(148,163,184,0.12)", border: "rgba(148,163,184,0.8)", width: 1.4 },
+  };
+
+  function bpRangeMs(range) {
+    return range === "30" ? 30 * 86400000 : range === "90" ? 90 * 86400000 : Infinity;
+  }
+
+  function setBpRange(range) {
+    _bpRange = ["30", "90", "all"].includes(String(range)) ? String(range) : "90";
+    renderBpSlide();
+  }
+
+  const BP_REF_LINES = {
+    id: "bpRefLines",
+    afterDatasetsDraw(chart) {
+      const y = chart.scales?.y;
+      const a = chart.chartArea;
+      if (!y || !a) return;
+      const ctx = chart.ctx;
+      ctx.save();
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      [
+        [140, "rgba(204,88,76,0.75)"],
+        [90, "rgba(204,88,76,0.75)"],
+        [120, "rgba(91,168,125,0.4)"],
+        [80, "rgba(91,168,125,0.4)"],
+      ].forEach(([v, c]) => {
+        const yy = y.getPixelForValue(v);
+        if (yy < a.top || yy > a.bottom) return;
+        ctx.strokeStyle = c;
+        ctx.beginPath();
+        ctx.moveTo(a.left, yy);
+        ctx.lineTo(a.right, yy);
+        ctx.stroke();
+      });
+      ctx.restore();
+    },
+  };
+
+  // v186 — Tansiyon bulguları: yalnızca bu kullanıcının ölçümlerinden, iki cihazın verisi birleştirilerek hesaplanır.
+  // Tanı koymaz; eşikler ESC/ESH ev ölçümü sınırlarıdır (135/85 ev, 140/90 muayenehane).
+  function bpAvg(list) {
+    if (!list.length) return null;
+    const sum = list.reduce((a, r) => ({ s: a.s + Number(r.systolic), d: a.d + Number(r.diastolic) }), { s: 0, d: 0 });
+    return { s: Math.round(sum.s / list.length), d: Math.round(sum.d / list.length), n: list.length };
+  }
+
+  function bpInsights(logs, nowMs = Date.now()) {
+    const out = [];
+    const valid = logs.filter((r) => Number.isFinite(Date.parse(r.measured_at)) && Number(r.systolic) > 0 && Number(r.diastolic) > 0);
+    if (valid.length < 5) return out;
+    const at = (r) => Date.parse(r.measured_at);
+
+    // 1) Son 30 gün ve önceki 30 gün
+    const last30 = valid.filter((r) => nowMs - at(r) <= 30 * 86400000);
+    const prev30 = valid.filter((r) => nowMs - at(r) > 30 * 86400000 && nowMs - at(r) <= 60 * 86400000);
+    const a30 = bpAvg(last30);
+    if (a30 && a30.n >= 3) {
+      const cat = classifyBp(a30.s, a30.d);
+      const p30 = bpAvg(prev30);
+      const sgn = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : "±0");
+      out.push({
+        icon: "avg",
+        kicker: "Son 30 gün",
+        title: `Ortalama ${a30.s}/${a30.d} mmHg`,
+        body:
+          `${a30.n} ölçüm · ${cat.label}.` +
+          (p30 && p30.n >= 3 ? ` Önceki 30 güne göre büyük ${sgn(a30.s - p30.s)}, küçük ${sgn(a30.d - p30.d)} mmHg.` : ""),
+        tone: cat.cls === "danger" || cat.cls === "warn" ? "warn" : "ok",
+      });
+    }
+
+    // 2) Hangi değer öne çıkıyor (son 90 gün)
+    const recent = valid.filter((r) => nowMs - at(r) <= 90 * 86400000);
+    const base = recent.length >= 5 ? recent : valid;
+    const isoDia = base.filter((r) => Number(r.diastolic) >= 90 && Number(r.systolic) < 140).length;
+    const isoSys = base.filter((r) => Number(r.systolic) >= 140 && Number(r.diastolic) < 90).length;
+    const high = base.filter((r) => Number(r.systolic) >= 140 || Number(r.diastolic) >= 90).length;
+    const pct = (n) => Math.round((n / base.length) * 100);
+    const ab = bpAvg(base);
+    if (isoDia >= 3 && isoDia / base.length >= 0.25 && isoDia > isoSys) {
+      out.push({
+        icon: "dia",
+        kicker: "Örüntü",
+        title: "Küçük tansiyon öne çıkıyor",
+        body: `Küçük tansiyon ortalaması ${ab.d} mmHg. ${isoDia}/${base.length} ölçümde büyük tansiyon 140'ın altındayken küçük tansiyon 90 ve üzerinde.`,
+        tone: "warn",
+      });
+    } else if (isoSys >= 3 && isoSys / base.length >= 0.25) {
+      out.push({
+        icon: "sys",
+        kicker: "Örüntü",
+        title: "Büyük tansiyon öne çıkıyor",
+        body: `Büyük tansiyon ortalaması ${ab.s} mmHg. ${isoSys}/${base.length} ölçümde yalnızca büyük tansiyon 140 ve üzerinde.`,
+        tone: "warn",
+      });
+    } else if (high === 0) {
+      out.push({ icon: "ok", kicker: "Örüntü", title: "Ölçümlerin hepsi 140/90'ın altında", body: `${base.length} ölçümün hiçbiri yüksek sınırı geçmedi.`, tone: "ok" });
+    } else {
+      out.push({
+        icon: "sys",
+        kicker: "Örüntü",
+        title: `${high}/${base.length} ölçüm 140/90 ve üzerinde`,
+        body: `${base.length} ölçümün ${high} tanesi yüksek sınırda ya da üzerinde.`,
+        tone: pct(high) >= 30 ? "warn" : "ok",
+      });
+    }
+
+    // 3) Ölçüm saati alışkanlığı
+    const hourOf = (r) => Number(istParts(at(r)).h);
+    const night = base.filter((r) => hourOf(r) < 6);
+    const morning = base.filter((r) => hourOf(r) >= 6 && hourOf(r) < 11);
+    const evening = base.filter((r) => hourOf(r) >= 18);
+    if (night.length / base.length >= 0.4) {
+      out.push({
+        icon: "night",
+        kicker: "Ölçüm alışkanlığı",
+        title: `${night.length}/${base.length} ölçüm gece 00–06 arasında`,
+        body: "Ev ölçümünde önerilen, sabah (ilaçtan ve kahvaltıdan önce) ve akşam ölçümüdür. Aynı saatlerde ölçmek değerleri karşılaştırılabilir kılar.",
+        tone: "info",
+      });
+    } else {
+      const m = bpAvg(morning);
+      const e = bpAvg(evening);
+      if (m && e && m.n >= 3 && e.n >= 3 && Math.abs(m.s - e.s) >= 5) {
+        out.push({
+          icon: "clock",
+          kicker: "Günün saati",
+          title: m.s > e.s ? "Sabah ölçümlerin daha yüksek" : "Akşam ölçümlerin daha yüksek",
+          body: `Sabah ortalaması ${m.s}/${m.d}, akşam ${e.s}/${e.d} mmHg.`,
+          tone: "info",
+        });
+      } else {
+        out.push({
+          icon: "clock",
+          kicker: "Ölçüm alışkanlığı",
+          title: `Sabah ${morning.length} · akşam ${evening.length} ölçüm`,
+          body: "Sabah ve akşam düzenli ölçüm, gün içi farkları görmeyi sağlar.",
+          tone: "info",
+        });
+      }
+    }
+
+    // 4) Saat ↔ kol tansiyon aleti uyumu (Galaxy Watch kalibrasyonu manşetli aletle yapılır)
+    const watch = valid.filter((r) => bpDevice(r).key === "watch");
+    const cuff = valid.filter((r) => bpDevice(r).key === "omron");
+    const fmtD = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : "±0");
+    // Önce aynı oturum eşleşmeleri: saat ölçümünün ±30 dk içindeki OMRON ölçümlerinin ortalamasıyla karşılaştırılır.
+    const pairs = [];
+    watch.forEach((w) => {
+      const near = cuff.filter((c) => Math.abs(at(c) - at(w)) <= 30 * 60000);
+      if (!near.length) return;
+      const c = bpAvg(near);
+      pairs.push({ ds: Number(w.systolic) - c.s, dd: Number(w.diastolic) - c.d });
+    });
+    let cmp = null;
+    if (pairs.length >= 2) {
+      const ds = Math.round(pairs.reduce((x, p) => x + p.ds, 0) / pairs.length);
+      const dd = Math.round(pairs.reduce((x, p) => x + p.dd, 0) / pairs.length);
+      cmp = { ds, dd, how: `${pairs.length} oturumda saat ve OMRON birkaç dakika arayla ölçülmüş; bu eşleşmelerin ortalama farkı.` };
+    } else if (watch.length >= 3 && cuff.length >= 3) {
+      const aw = bpAvg(watch);
+      const ac = bpAvg(cuff);
+      cmp = { ds: aw.s - ac.s, dd: aw.d - ac.d, how: `Galaxy Watch ortalaması ${aw.s}/${aw.d}, OMRON ${ac.s}/${ac.d} mmHg (farklı günler; aynı oturumda ölçüm yapılırsa karşılaştırma netleşir).` };
+    }
+    if (cmp) {
+      const ok = Math.abs(cmp.ds) <= 5 && Math.abs(cmp.dd) <= 5;
+      out.push({
+        icon: "watch",
+        kicker: "Cihaz uyumu",
+        title: ok ? `Saat ile OMRON uyumlu (${fmtD(cmp.ds)}/${fmtD(cmp.dd)} mmHg)` : `Saat ile OMRON arasında fark var (${fmtD(cmp.ds)}/${fmtD(cmp.dd)} mmHg)`,
+        body: ok
+          ? `${cmp.how} Saatin kalibrasyonu tutarlı görünüyor.`
+          : `${cmp.how} Saati kol tansiyon aletiyle yeniden kalibre etmeyi düşün (Samsung 4 haftada bir önerir).`,
+        tone: ok ? "ok" : "warn",
+      });
+    }
+    return out;
+  }
+
+  const BP_INSIGHT_ICON = { avg: "≈", dia: "↓", sys: "↑", ok: "✓", night: "☾", clock: "◷", watch: "◎" };
+
+  function renderBpInsights() {
+    const el = document.getElementById("lab-bp-insights");
+    if (!el) return;
+    const list = bpInsights(_bpLogs);
+    if (!list.length) {
+      el.innerHTML = _bpLogs.length
+        ? `<div class="bp-insight-empty">En az 5 ölçüm birikince ortalama, örüntü ve cihaz uyumu bulguları burada görünür.</div>`
+        : "";
+      return;
+    }
+    el.innerHTML = `<div class="bp-insight-grid">${list
+      .map(
+        (x) => `<div class="bp-insight bp-insight-${esc(x.tone)}">
+          <div class="bp-insight-kicker mono"><span aria-hidden="true">${esc(BP_INSIGHT_ICON[x.icon] || "•")}</span> ${esc(x.kicker)}</div>
+          <div class="bp-insight-title">${esc(x.title)}</div>
+          <div class="bp-insight-body">${esc(x.body)}</div>
+        </div>`
+      )
+      .join("")}</div>
+      <div class="bp-insight-note">Bilgilendirme amaçlıdır, tanı yerine geçmez. Değerlerin sürekli 135/85 üzerindeyse hekimine danış.</div>`;
+  }
+
   function bpDeviceBadge(r) {
     const d = bpDevice(r);
     return `<span class="bp-dev bp-dev-${esc(d.key)}" title="${esc(d.long)}">${esc(d.short)}</span>`;
@@ -218,72 +429,70 @@
       }
     }
 
+    // v186 — Aralık grafiği: her ölçüm küçükten büyüğe uzanan bir çubuk; renk/çerçeve ölçüm cihazını gösterir.
+    const chips = document.getElementById("lab-bp-range");
+    if (chips) {
+      chips.querySelectorAll("[data-bp-range]").forEach((b) => b.classList.toggle("is-active", b.getAttribute("data-bp-range") === _bpRange));
+      chips.classList.toggle("hidden", _bpLogs.length === 0);
+    }
     if (canvas && typeof Chart !== "undefined") {
       if (_bpChart) {
         _bpChart.destroy();
         _bpChart = null;
       }
-      const series = [..._bpLogs].slice(0, 30).reverse();
+      const span = bpRangeMs(_bpRange);
+      const newest = _bpLogs.length ? Date.parse(_bpLogs[0].measured_at) : Date.now();
+      let series = [..._bpLogs].filter((r) => newest - Date.parse(r.measured_at) <= span).reverse();
+      if (series.length < 2 && _bpLogs.length >= 2) series = [..._bpLogs].slice(0, 30).reverse();
       if (series.length > 0) {
-        const xs = series.map((r) => Date.parse(r.measured_at));
+        // Aynı cihazla 30 dk içinde art arda alınan ölçümler tek oturum: çubuk ortalamayı gösterir (ev ölçümü önerisiyle aynı).
+        const sessions = [];
+        series.forEach((r) => {
+          const ms = Date.parse(r.measured_at);
+          const dev = bpDevice(r);
+          const last = [...sessions].reverse().find((x) => x.dev.key === dev.key);
+          if (last && ms - last.lastMs <= 30 * 60000) {
+            last.rows.push(r);
+            last.lastMs = ms;
+          } else sessions.push({ dev, rows: [r], firstMs: ms, lastMs: ms });
+        });
+        sessions.forEach((x) => {
+          const a = bpAvg(x.rows);
+          x.s = a.s;
+          x.d = a.d;
+          x.ms = Math.round((x.firstMs + x.lastMs) / 2);
+          const pulses = x.rows.map((r) => r.pulse_bpm).filter((v) => v != null).map(Number);
+          x.pulse = pulses.length ? Math.round(pulses.reduce((u, v) => u + v, 0) / pulses.length) : null;
+        });
+        sessions.sort((a, b) => a.ms - b.ms);
+        const xs0 = sessions.map((x) => x.ms);
+        const spanAll = Math.max(...xs0) - Math.min(...xs0) || 86400000;
+        // Saat ve OMRON aynı oturumdaysa çubuklar üst üste binmesin diye yana kaydırılır.
+        const nudge = spanAll * 0.014;
+        sessions.forEach((x, i) => {
+          const twin = sessions.find((y, j) => j !== i && y.dev.key !== x.dev.key && Math.abs(y.ms - x.ms) <= 45 * 60000);
+          x.x = twin ? x.ms + (x.dev.key === "watch" ? -nudge : nudge) : x.ms;
+        });
+        const xs = sessions.map((x) => x.x);
         const xAxis = timeAxisOptions(xs);
-        const refLine = (y) => [{ x: xAxis.min, y }, { x: xAxis.max, y }];
-        const ref120 = refLine(120);
-        const ref80 = refLine(80);
-        const ref140 = refLine(140);
-        const devs = series.map((r) => bpDevice(r));
-        const ptStyles = devs.map((d) => d.style);
-        const ptRadius = devs.map((d) => (d.style === "triangle" || d.style === "rectRot" ? 5 : 3.5));
+        const devs = sessions.map((x) => x.dev);
+        const sty = devs.map((d) => BP_BAR_STYLE[d.key] || BP_BAR_STYLE.other);
+        const ys = sessions.flatMap((x) => [x.s, x.d]);
+        const thick = sessions.length > 60 ? 4 : sessions.length > 30 ? 6 : 9;
         _bpChart = new Chart(canvas, {
-          type: "line",
+          type: "bar",
           data: {
             datasets: [
               {
-                label: "Sistolik (Büyük)",
-                data: series.map((r, i) => ({ x: xs[i], y: Number(r.systolic) })),
-                borderColor: "#d4943a",
-                backgroundColor: "rgba(212,148,58,0.14)",
-                tension: 0.3,
-                pointRadius: ptRadius,
-                pointStyle: ptStyles,
-                fill: false,
-              },
-              {
-                label: "Diyastolik (Küçük)",
-                data: series.map((r, i) => ({ x: xs[i], y: Number(r.diastolic) })),
-                borderColor: "#38bdf8",
-                backgroundColor: "rgba(56,189,248,0.14)",
-                tension: 0.3,
-                pointRadius: ptRadius,
-                pointStyle: ptStyles,
-                fill: false,
-              },
-              {
-                label: "Yüksek Sınır (140)",
-                data: ref140,
-                borderColor: "rgba(204,88,76,0.5)",
-                borderDash: [4, 4],
-                pointRadius: 0,
-                borderWidth: 1,
-                fill: false,
-              },
-              {
-                label: "Optimal (120 / 80)",
-                data: ref120,
-                borderColor: "rgba(91,168,125,0.45)",
-                borderDash: [4, 4],
-                pointRadius: 0,
-                borderWidth: 1,
-                fill: false,
-              },
-              {
-                label: "Optimal Alt (80)",
-                data: ref80,
-                borderColor: "rgba(91,168,125,0.35)",
-                borderDash: [4, 4],
-                pointRadius: 0,
-                borderWidth: 1,
-                fill: false,
+                label: "Tansiyon aralığı",
+                data: sessions.map((x) => ({ x: x.x, y: [x.d, x.s] })),
+                backgroundColor: sty.map((x) => x.fill),
+                borderColor: sty.map((x) => x.border),
+                borderWidth: sty.map((x) => x.width),
+                borderRadius: 4,
+                borderSkipped: false,
+                barThickness: thick,
+                minBarLength: 3,
               },
             ],
           },
@@ -291,32 +500,44 @@
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
-              legend: {
-                labels: {
-                  color: "#cbd5e1",
-                  boxWidth: 10,
-                  filter: (item) => !String(item.text || "").includes("Optimal Alt"),
-                },
-              },
+              legend: { display: false },
               tooltip: {
-                filter: (item) => item.datasetIndex < 2,
                 callbacks: {
-                  title: fmtTooltipTitle,
-                  afterBody: (items) => {
-                    const d = devs[items?.[0]?.dataIndex];
-                    return d ? `Ölçüm: ${d.long}` : "";
+                  title: (items) => fmtDateTimeTr(new Date(sessions[items?.[0]?.dataIndex]?.firstMs || 0).toISOString()),
+                  label: (c) => {
+                    const x = sessions[c.dataIndex];
+                    return `${x.s}/${x.d} mmHg · ${classifyBp(x.s, x.d).label}`;
+                  },
+                  afterLabel: (c) => {
+                    const x = sessions[c.dataIndex];
+                    const lines = [];
+                    if (x.rows.length > 1) {
+                      const ss = x.rows.map((r) => Number(r.systolic));
+                      const dd = x.rows.map((r) => Number(r.diastolic));
+                      lines.push(`${x.rows.length} ölçümün ortalaması (${Math.min(...ss)}–${Math.max(...ss)} / ${Math.min(...dd)}–${Math.max(...dd)})`);
+                    }
+                    if (x.pulse != null) lines.push(`Nabız: ${x.pulse} bpm`);
+                    lines.push(`Ölçüm: ${x.dev.long}`);
+                    return lines;
                   },
                 },
               },
             },
             scales: {
-              x: xAxis,
-              y: { min: 50, suggestedMax: 165, ticks: { color: "#cbd5e1" }, grid: { color: "rgba(148,163,184,0.08)" } },
+              x: { ...xAxis, offset: false, grid: { display: false } },
+              y: {
+                min: Math.max(40, Math.floor((Math.min(...ys, 80) - 10) / 10) * 10),
+                max: Math.min(240, Math.ceil((Math.max(...ys, 140) + 10) / 10) * 10),
+                ticks: { color: "#cbd5e1", stepSize: 20 },
+                grid: { color: "rgba(148,163,184,0.08)" },
+              },
             },
           },
+          plugins: [BP_REF_LINES],
         });
       }
     }
+    renderBpInsights();
 
     if (histEl) {
       if (_bpLogs.length === 0) {
@@ -329,11 +550,10 @@
           if (!devCount[d.short]) devCount[d.short] = { n: 0, d };
           devCount[d.short].n++;
         });
-        const SHAPE = { triangle: "▲", rectRot: "◆", rect: "■", circle: "●" };
         histEl.innerHTML = `<div class="bp-dev-legend">${Object.values(devCount)
           .sort((a, b) => b.n - a.n)
-          .map((x) => `<span class="bp-dev-legend-item"><span class="bp-dev-shape" aria-hidden="true">${SHAPE[x.d.style] || "●"}</span><span class="bp-dev bp-dev-${esc(x.d.key)}" title="${esc(x.d.long)}">${esc(x.d.short)}</span> <span class="mono">${esc(x.n)} ölçüm</span></span>`)
-          .join("")}<span class="bp-dev-legend-note">Grafikteki işaretler ölçüm cihazını gösterir</span></div>` + _bpLogs
+          .map((x) => `<span class="bp-dev-legend-item"><span class="bp-dev-swatch bp-sw-${esc(x.d.key)}" aria-hidden="true"></span><span class="bp-dev bp-dev-${esc(x.d.key)}" title="${esc(x.d.long)}">${esc(x.d.short)}</span> <span class="mono">${esc(x.n)} ölçüm</span></span>`)
+          .join("")}<span class="bp-dev-legend-note">Grafikte her çubuk bir ölçüm oturumu: alt ucu küçük, üst ucu büyük tansiyon; renk cihazı gösterir. 30 dk içindeki ardışık ölçümlerin ortalaması alınır.</span></div>` + _bpLogs
           .slice(0, 15)
           .map((r) => {
             const cat = classifyBp(r.systolic, r.diastolic);
@@ -1651,7 +1871,7 @@
     const auth = deps.getAuth?.();
     if (!deps.sb || !auth?.userId) return;
     const [bpRes, ecgRes] = await Promise.all([
-      deps.sb.from("blood_pressure_logs").select("*").eq("user_id", auth.userId).order("measured_at", { ascending: false }).limit(60),
+      deps.sb.from("blood_pressure_logs").select("*").eq("user_id", auth.userId).order("measured_at", { ascending: false }).limit(300),
       deps.sb.from("ecg_records").select("*").eq("user_id", auth.userId).order("recorded_at", { ascending: false }).limit(40),
     ]);
     _bpLogs = bpRes.data || [];
@@ -1678,6 +1898,8 @@
     reload,
     renderSlides,
     resizeCharts,
+    setBpRange,
+    bpInsights,
     getLatestSummary,
     getActiveAlerts,
     toggleBpForm,

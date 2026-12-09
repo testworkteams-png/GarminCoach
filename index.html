@@ -1016,7 +1016,7 @@
                 <div class="card-header">
                   <div>
                     <div class="card-title">Tansiyon Takibi</div>
-                    <div class="card-sub">En son ölçüm, 120/80 – 140/90 referans bandı ve ölçüm geçmişi</div>
+                    <div class="card-sub">Tüm cihazların ölçümleri tek grafikte, bulgular ve ölçüm geçmişi</div>
                   </div>
                   <div class="lab-card-head-right">
                     <span class="badge badge-info mono" id="lab-bp-badge">Ölçüm bekleniyor</span>
@@ -1039,9 +1039,15 @@
                     <button type="button" class="btn btn-sm" onclick="window.VitalArcCardio?.toggleBpForm?.(false)">Vazgeç</button>
                   </div>
                 </form>
-                <div class="chart-wrap mt-12" style="height:190px;">
-                  <canvas id="labBpChart"></canvas>
+                <div class="bp-range-chips mt-12 hidden" id="lab-bp-range" role="group" aria-label="Grafik aralığı">
+                  <button type="button" class="bp-range-chip" data-bp-range="30" onclick="window.VitalArcCardio?.setBpRange?.('30')">30 gün</button>
+                  <button type="button" class="bp-range-chip is-active" data-bp-range="90" onclick="window.VitalArcCardio?.setBpRange?.('90')">90 gün</button>
+                  <button type="button" class="bp-range-chip" data-bp-range="all" onclick="window.VitalArcCardio?.setBpRange?.('all')">Tümü</button>
                 </div>
+                <div class="chart-wrap mt-8" style="height:210px;">
+                  <canvas id="labBpChart" role="img" aria-label="Tansiyon ölçümleri: her çubuk küçükten büyük tansiyona uzanır, renk ölçüm cihazını gösterir"></canvas>
+                </div>
+                <div class="bp-insights mt-12" id="lab-bp-insights"></div>
                 <div class="cardio-history-list mt-12" id="lab-bp-history"></div>
               </div>
             </div>
