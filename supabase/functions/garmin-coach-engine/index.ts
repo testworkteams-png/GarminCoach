@@ -818,6 +818,14 @@ function resolveEnduranceContributorLabel(c: any): string {
   return "Diğer Aktiviteler";
 }
 
+function haversineKmGeo(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
 async function reverseGeocodeTr(lat: number, lon: number, fallbackName?: string | null): Promise<string> {
   try {
     const phRes = await fetch(
@@ -930,9 +938,23 @@ async function aktifKonumuBelirle(
   const liveLat = hasNewLive ? Number(opts!.liveLat) : Number(savedLive?.lat);
   const liveLon = hasNewLive ? Number(opts!.liveLon) : Number(savedLive?.lon);
   if (isValidCoord(liveLat, liveLon)) {
-    const resolvedCity = (opts?.liveCity && opts.liveCity.trim())
-      ? opts.liveCity.trim()
-      : (hasNewLive || !savedLive?.city ? await reverseGeocodeTr(liveLat, liveLon) : String(savedLive.city));
+    // v174 — Arka plan konumunda ad sunucuda bulunur; sağlayıcılar başarısız olursa "GPS (…)" kalıyordu.
+    // Önceki konum 1,5 km'den yakınsa ve gerçek bir semt adı varsa o ad kullanılır (API çağrısı da yapılmaz).
+    const savedCityName = savedLive?.city && !String(savedLive.city).startsWith("GPS (") ? String(savedLive.city) : null;
+    const savedDistKm = savedCityName && isValidCoord(Number(savedLive?.lat), Number(savedLive?.lon))
+      ? haversineKmGeo(liveLat, liveLon, Number(savedLive.lat), Number(savedLive.lon))
+      : Infinity;
+    let resolvedCity: string;
+    if (opts?.liveCity && opts.liveCity.trim()) {
+      resolvedCity = opts.liveCity.trim();
+    } else if (!hasNewLive && savedLive?.city) {
+      resolvedCity = String(savedLive.city);
+    } else if (savedCityName && savedDistKm < 1.5) {
+      resolvedCity = savedCityName;
+    } else {
+      resolvedCity = await reverseGeocodeTr(liveLat, liveLon);
+      if (resolvedCity.startsWith("GPS (") && savedCityName && savedDistKm < 5) resolvedCity = savedCityName;
+    }
     const liveEntry = {
       lat: Number(liveLat.toFixed(6)),
       lon: Number(liveLon.toFixed(6)),

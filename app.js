@@ -8587,6 +8587,8 @@ async function reverseGeocodeClientTr(lat, lon) {
 
   return null;
 }
+// v174 — Yönetim paneli "GPS (lat, lon)" etiketlerini tarayıcıda semt adına çevirmek için kullanır.
+window.VitalArcReverseGeocode = reverseGeocodeClientTr;
 
 // Sessiz (otomatik) canlı GPS denemesi başarısız olursa nedeni sunucuya bildirir; yönetim paneli "konum neden eski" sorusunu yanıtlayabilsin.
 // Aynı kod için en fazla 3 saatte bir gönderilir.

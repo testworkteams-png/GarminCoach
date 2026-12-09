@@ -671,8 +671,33 @@
     api_error: "konum gönderilemedi",
   };
   const LOC_SRC_LABELS = { LIVE_GPS: "Canlı GPS", MANUAL: "Manuel", GARMIN_GPS: "Garmin GPS", DEFAULT: "Varsayılan" };
+  // v174 — Sunucu semt adını bulamayınca "GPS (41.025, 29.115)" yazar; panel bunu tarayıcıda semt adına çevirir.
+  const _geoNameCache = new Map();
+  const GPS_LABEL_RE = /^GPS \((-?\d+(?:\.\d+)?), (-?\d+(?:\.\d+)?)\)$/;
+  function resolveGpsLabel(label) {
+    const m = String(label || "").match(GPS_LABEL_RE);
+    if (!m) return null;
+    const key = `${m[1]},${m[2]}`;
+    if (_geoNameCache.has(key)) return { key, name: _geoNameCache.get(key) };
+    _geoNameCache.set(key, null);
+    const geocode = window.VitalArcReverseGeocode;
+    if (typeof geocode === "function") {
+      Promise.resolve(geocode(Number(m[1]), Number(m[2])))
+        .then((name) => {
+          if (!name) return;
+          _geoNameCache.set(key, name);
+          document.querySelectorAll(`[data-adm-geo="${key}"]`).forEach((el) => {
+            el.textContent = name;
+          });
+        })
+        .catch(() => {});
+    }
+    return { key, name: null };
+  }
   function userLocationCellHtml(u) {
     if (!u.active_city) return "";
+    const geo = resolveGpsLabel(u.active_city);
+    const cityText = geo?.name || u.active_city;
     const isLive = u.location_source === "LIVE_GPS";
     const src = isLive
       ? u.location_live_source === "background"
@@ -696,8 +721,9 @@
           ? "Neden: telefon arka planda konum göndermedi (izin/pil tasarrufu)"
           : "Neden: uygulama açılmadı ve arka plan konumu kapalı"
       : "";
-    const title = [u.active_city, sub, reason].filter(Boolean).join(" · ");
-    return `<div><span>Konum</span><strong class="${stale ? "adm-loc-stale" : ""}" title="${esc(title)}">${esc(u.active_city)}</strong><em class="adm-loc-sub${stale ? " is-warn" : ageCls}">${esc(stale && errNewer ? `${sub} · ${GPS_ERR_LABELS[err.code] || err.code}` : sub)}</em>${refreshBtn}</div>`;
+    const title = [geo ? `${cityText} · ${u.active_city}` : u.active_city, sub, reason].filter(Boolean).join(" · ");
+    const geoAttr = geo ? ` data-adm-geo="${esc(geo.key)}"` : "";
+    return `<div><span>Konum</span><strong class="${stale ? "adm-loc-stale" : ""}"${geoAttr} title="${esc(title)}">${esc(cityText)}</strong><em class="adm-loc-sub${stale ? " is-warn" : ageCls}">${esc(stale && errNewer ? `${sub} · ${GPS_ERR_LABELS[err.code] || err.code}` : sub)}</em>${refreshBtn}</div>`;
   }
 
   // v126 — Uygulama sürümü & telefon (istemci reportClientInfo ile bildirir)
