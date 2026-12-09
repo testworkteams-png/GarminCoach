@@ -129,7 +129,7 @@
     }
     if (bar) {
       const pName = l?.preset && PRESETS[l.preset] ? PRESETS[l.preset].label : l ? "Kişisel" : "Otomatik";
-      bar.innerHTML = `<button type="button" class="btn btn-sm" data-hl-act="open">Ana sayfamı düzenle</button><span class="hl-edit-meta">Düzen: ${esc(pName)} · <span class="hl-beta">Beta</span></span>`;
+      bar.innerHTML = `<button type="button" class="btn btn-sm" data-hl-act="edit">Ana sayfamı düzenle</button><span class="hl-edit-meta">Düzen: ${esc(pName)} · <span class="hl-beta">Beta</span> · ipucu: bir bölüme basılı tut</span>`;
     }
   }
 
@@ -337,9 +337,279 @@
     redraw();
   });
 
+  // ── v197 — Düzenleme modu: bölüme basılı tut (≈0,5 sn) ya da "Ana sayfamı düzenle" → bölümler tek satırlık şeritlere
+  // dönüşür; tutamaçla (⠿) sürükle-bırak, göz ile gizle/göster, Bitti ile kaydet. Kart içi dokunmalar bu sırada kapalı.
+  // Kütüphane yok: Pointer Events (dokunmatik + fare aynı kod). Titreşim: Capacitor Haptics varsa, yoksa navigator.vibrate.
+  // U+FE0E: emoji yerine düz metin simgesi (Android'de renkli emojiye dönüşmesin).
+  const ICONS = { readiness: "◎\uFE0E", goal: "◇\uFE0E", biometrics: "▤\uFE0E", cycle: "◐\uFE0E", immunity: "✚\uFE0E", weather: "☁\uFE0E", lab: "♥\uFE0E" };
+  let _edit = null; // { order, hidden, vitals, preset }
+
+  function haptic(kind = "light") {
+    try {
+      const H = window.Capacitor?.Plugins?.Haptics;
+      if (H?.impact) {
+        H.impact({ style: kind === "medium" ? "MEDIUM" : "LIGHT" });
+        return;
+      }
+    } catch (_) {}
+    try {
+      navigator.vibrate?.(kind === "medium" ? 18 : 8);
+    } catch (_) {}
+  }
+
+  function editHtml() {
+    const s = settings();
+    const prof = autoProfile();
+    const strips = _edit.order
+      .filter((k) => sectionAvailable(k, s, prof))
+      .map((k) => {
+        const sec = SECTIONS.find((x) => x.key === k);
+        const off = _edit.hidden.includes(k);
+        return `<li class="hle-strip${off ? " is-off" : ""}${sec.locked ? " is-locked" : ""}" data-hle-key="${esc(k)}">
+          <span class="hle-ico" aria-hidden="true">${esc(ICONS[k] || "•")}</span>
+          <span class="hle-name">${esc(sec.label)}</span>
+          <button type="button" class="hle-eye" data-hle-act="toggle" data-hle-key="${esc(k)}" ${sec.locked ? "disabled" : ""} aria-label="${sec.locked ? "Sabit bölüm" : off ? "Göster" : "Gizle"}">${sec.locked ? "sabit" : off ? "Gizli" : "Açık"}</button>
+          <span class="hle-handle" data-hle-handle="1" aria-label="Sürükle" role="button" tabindex="-1">⠿</span>
+        </li>`;
+      })
+      .join("");
+    return `<div class="hle-panel" role="dialog" aria-label="Ana sayfa düzenleme modu">
+      <div class="hle-head">
+        <div><strong>Düzenleme modu</strong> <span class="hl-beta">Beta</span><p>Tutamaçtan (⠿) tutup sürükle, gizlemek için Açık/Gizli'ye dokun.</p></div>
+        <button type="button" class="btn btn-primary btn-sm" data-hle-act="done">Bitti</button>
+      </div>
+      <ul class="hle-list" id="hle-list">${strips}</ul>
+      <div class="hle-foot">
+        <button type="button" class="btn btn-sm" data-hle-act="more">Hazır düzenler & metrikler</button>
+        <button type="button" class="btn btn-sm" data-hle-act="cancel">Vazgeç</button>
+      </div>
+    </div>`;
+  }
+
+  function openEdit() {
+    if (!enabled()) return;
+    const d = currentDraft();
+    _edit = { order: d.order, hidden: d.hidden, vitals: d.vitals, preset: d.preset };
+    let host = document.getElementById("hle-overlay");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "hle-overlay";
+      host.className = "hle-overlay";
+      document.body.appendChild(host);
+    }
+    host.innerHTML = editHtml();
+    host.classList.add("open");
+    document.documentElement.classList.add("hle-lock");
+    haptic("medium");
+  }
+
+  function closeEdit() {
+    _edit = null;
+    document.getElementById("hle-overlay")?.classList.remove("open");
+    document.documentElement.classList.remove("hle-lock");
+  }
+
+  function redrawEdit() {
+    const host = document.getElementById("hle-overlay");
+    if (host && _edit) host.innerHTML = editHtml();
+  }
+
+  // Görünen şerit sırası → tam sıra (görünmeyen bölümler göreli yerlerini korur).
+  function mergeVisibleOrder(visibleKeys) {
+    const vis = new Set(visibleKeys);
+    const q = [...visibleKeys];
+    return _edit.order.map((k) => (vis.has(k) ? q.shift() : k));
+  }
+
+  async function doneEdit() {
+    const value = {
+      v: 1,
+      preset: null,
+      order: _edit.order,
+      hidden: _edit.hidden,
+      vitals: _edit.vitals,
+      updated_at: new Date().toISOString(),
+    };
+    try {
+      await persist(value);
+    } catch (e) {
+      C().toast?.(`Kaydedilemedi: ${e.message}`);
+      return;
+    }
+    closeEdit();
+    rerenderHome();
+    C().toast?.("✓ Ana sayfa düzenin kaydedildi.");
+  }
+
+  // Sürükle-bırak (tutamaç).
+  let _drag = null;
+  function onHandleDown(ev) {
+    const handle = ev.target?.closest?.("[data-hle-handle]");
+    if (!handle || !_edit) return;
+    const strip = handle.closest(".hle-strip");
+    const list = document.getElementById("hle-list");
+    if (!strip || !list) return;
+    ev.preventDefault();
+    const rect = strip.getBoundingClientRect();
+    const ph = document.createElement("li");
+    ph.className = "hle-placeholder";
+    ph.style.height = `${rect.height}px`;
+    strip.after(ph);
+    strip.classList.add("is-dragging");
+    strip.style.width = `${rect.width}px`;
+    strip.style.left = `${rect.left}px`;
+    strip.style.top = `${rect.top}px`;
+    _drag = { strip, ph, list, offY: ev.clientY - rect.top, pid: ev.pointerId, lastY: ev.clientY, raf: 0 };
+    try {
+      handle.setPointerCapture(ev.pointerId);
+    } catch (_) {}
+    haptic("light");
+  }
+  function placeAt(y) {
+    const d = _drag;
+    d.strip.style.top = `${y - d.offY}px`;
+    const others = [...d.list.querySelectorAll(".hle-strip:not(.is-dragging)")];
+    let before = null;
+    for (const o of others) {
+      const r = o.getBoundingClientRect();
+      if (y < r.top + r.height / 2) {
+        before = o;
+        break;
+      }
+    }
+    if (before) {
+      if (d.ph.nextElementSibling !== before) {
+        d.list.insertBefore(d.ph, before);
+        haptic("light");
+      }
+    } else if (d.list.lastElementChild !== d.ph) {
+      d.list.appendChild(d.ph);
+      haptic("light");
+    }
+  }
+  function autoScroll() {
+    const d = _drag;
+    if (!d) return;
+    const r = d.list.getBoundingClientRect();
+    const edge = 48;
+    let dy = 0;
+    if (d.lastY < r.top + edge) dy = -8;
+    else if (d.lastY > r.bottom - edge) dy = 8;
+    if (dy) {
+      d.list.scrollTop += dy;
+      placeAt(d.lastY);
+    }
+    d.raf = requestAnimationFrame(autoScroll);
+  }
+  function onMove(ev) {
+    if (!_drag || ev.pointerId !== _drag.pid) return;
+    ev.preventDefault();
+    _drag.lastY = ev.clientY;
+    if (!_drag.raf) _drag.raf = requestAnimationFrame(autoScroll);
+    placeAt(ev.clientY);
+  }
+  function onUp(ev) {
+    if (!_drag || (ev && ev.pointerId !== _drag.pid)) return;
+    const d = _drag;
+    _drag = null;
+    cancelAnimationFrame(d.raf);
+    d.strip.classList.remove("is-dragging");
+    d.strip.style.cssText = "";
+    d.ph.replaceWith(d.strip);
+    const keys = [...d.list.querySelectorAll(".hle-strip")].map((el) => el.getAttribute("data-hle-key"));
+    _edit.order = mergeVisibleOrder(keys);
+    _edit.preset = null;
+    haptic("medium");
+  }
+  document.addEventListener("pointerdown", onHandleDown, { passive: false });
+  document.addEventListener("pointermove", onMove, { passive: false });
+  document.addEventListener("pointerup", onUp);
+  document.addEventListener("pointercancel", onUp);
+
+  document.addEventListener("click", (ev) => {
+    const b = ev.target?.closest?.("[data-hle-act], [data-hl-act='edit']");
+    if (!b) return;
+    if (b.getAttribute("data-hl-act") === "edit") return openEdit();
+    if (!_edit) return;
+    const act = b.getAttribute("data-hle-act");
+    if (act === "done") doneEdit();
+    else if (act === "cancel") closeEdit();
+    else if (act === "more") {
+      closeEdit();
+      open();
+    } else if (act === "toggle") {
+      const k = b.getAttribute("data-hle-key");
+      _edit.hidden = _edit.hidden.includes(k) ? _edit.hidden.filter((x) => x !== k) : [..._edit.hidden, k];
+      _edit.preset = null;
+      haptic("light");
+      redrawEdit();
+    }
+  });
+
+  // Basılı tutma: ana sayfadaki bir bölümde ≈0,5 sn, parmak 10 px'ten fazla kıpırdamazsa ve hedef bir düğme/bağlantı/
+  // form alanı değilse düzenleme modu açılır. Kaydırma ya da karusel kaydırması basılı tutmayı iptal eder.
+  const LP_MS = 520;
+  let _lp = null;
+  function lpCancel() {
+    if (_lp) clearTimeout(_lp.t);
+    _lp = null;
+  }
+  document.addEventListener(
+    "pointerdown",
+    (ev) => {
+      if (_edit || !enabled() || ev.button > 0) return;
+      const panel = document.getElementById("tab-dashboard");
+      if (!panel || !panel.contains(ev.target) || panel.offsetParent === null) return;
+      if (ev.target.closest("button, a, input, select, textarea, label, [role='tab'], [contenteditable], .hl-edit-bar")) return;
+      const sec = SECTIONS.find((x) => {
+        const el = document.getElementById(x.id);
+        return el && el.contains(ev.target);
+      });
+      if (!sec) return;
+      lpCancel();
+      _lp = {
+        x: ev.clientX,
+        y: ev.clientY,
+        t: setTimeout(() => {
+          _lp = null;
+          _suppressClick = true;
+          setTimeout(() => (_suppressClick = false), 600);
+          openEdit();
+        }, LP_MS),
+      };
+    },
+    { passive: true }
+  );
+  document.addEventListener(
+    "pointermove",
+    (ev) => {
+      if (_lp && (Math.abs(ev.clientX - _lp.x) > 10 || Math.abs(ev.clientY - _lp.y) > 10)) lpCancel();
+    },
+    { passive: true }
+  );
+  ["pointerup", "pointercancel", "scroll"].forEach((t) => document.addEventListener(t, lpCancel, { passive: true, capture: true }));
+  // Basılı tutmanın ardından gelen tıklama ve Android uzun basma menüsü yutulur.
+  let _suppressClick = false;
+  document.addEventListener(
+    "click",
+    (ev) => {
+      if (_suppressClick && !ev.target?.closest?.("#hle-overlay")) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        _suppressClick = false;
+      }
+    },
+    true
+  );
+  document.addEventListener("contextmenu", (ev) => {
+    if (!enabled()) return;
+    const panel = document.getElementById("tab-dashboard");
+    if ((panel && panel.contains(ev.target) && !ev.target.closest("input, textarea")) || ev.target?.closest?.("#hle-overlay")) ev.preventDefault();
+  });
+
   function init(deps) {
     if (typeof deps?.getSettings === "function") _getSettings = deps.getSettings;
   }
 
-  window.VitalArcHomeLayout = { init, enabled, apply, applyDom, open, PRESETS, SECTIONS, VITALS };
+  window.VitalArcHomeLayout = { init, enabled, apply, applyDom, open, openEdit, closeEdit, PRESETS, SECTIONS, VITALS };
 })();
