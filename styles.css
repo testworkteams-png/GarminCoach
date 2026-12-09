@@ -19034,3 +19034,19 @@ html[data-theme="weather_sunny"] .ecg-trend-note { background: rgba(0, 0, 0, 0.0
 .bp-shot-row.is-error em { color: #e8a49c; }
 .bp-shot-row.is-exists { opacity: 0.7; }
 html[data-theme="weather_sunny"] .bp-shot-row { border-color: rgba(0, 0, 0, 0.08); }
+
+/* v182 — Tansiyon ölçüm cihazı rozetleri */
+.bp-dev {
+  display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600;
+  letter-spacing: 0.02em; line-height: 1.6; white-space: nowrap; border: 1px solid rgba(148, 163, 184, 0.35); color: #a9b3be;
+}
+.bp-dev-omron { border-color: rgba(127, 179, 200, 0.55); color: #8fc1d4; background: rgba(127, 179, 200, 0.08); }
+.bp-dev-watch { border-color: rgba(236, 234, 226, 0.45); color: #eceae2; background: rgba(236, 234, 226, 0.06); }
+.bp-dev-manual { border-style: dashed; }
+.bp-dev-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 11.5px; color: var(--text-secondary); margin-bottom: 8px; }
+.bp-dev-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.bp-dev-shape { font-size: 10px; color: #d4943a; }
+.bp-dev-legend-note { flex-basis: 100%; font-size: 11px; }
+html[data-theme="weather_sunny"] .bp-dev { color: #5b6470; border-color: rgba(0, 0, 0, 0.2); }
+html[data-theme="weather_sunny"] .bp-dev-omron { color: #2f6f86; border-color: rgba(47, 111, 134, 0.45); background: rgba(47, 111, 134, 0.07); }
+html[data-theme="weather_sunny"] .bp-dev-watch { color: #2a2b27; border-color: rgba(0, 0, 0, 0.3); background: rgba(0, 0, 0, 0.04); }

@@ -141,6 +141,22 @@
     return "Diğer uygulama";
   }
 
+  // v182 — Tansiyon ölçümünün hangi cihazla yapıldığı (tüm ölçümler tek listede, rozetle ayrışır).
+  function bpDevice(r) {
+    const o = String(r?.origin_app || "").toLowerCase();
+    if (o.includes("omron")) return { key: "omron", short: "OMRON", long: "OMRON (kol tansiyon aleti)", style: "rectRot" };
+    if (o.includes("shealth") || o.includes("samsung")) return { key: "watch", short: "Galaxy Watch", long: "Galaxy Watch (saat)", style: "triangle" };
+    if (r?.source === "manual") return { key: "manual", short: "Elle", long: "Elle girildi", style: "rect" };
+    if (r?.source === "screenshot_ai") return { key: "other", short: "Görüntü", long: "Ekran görüntüsünden", style: "circle" };
+    if (r?.source === "health_connect") return { key: "other", short: "HC", long: "Health Connect (kaynak bekleniyor)", style: "circle" };
+    return { key: "other", short: "Diğer", long: "Diğer", style: "circle" };
+  }
+
+  function bpDeviceBadge(r) {
+    const d = bpDevice(r);
+    return `<span class="bp-dev bp-dev-${esc(d.key)}" title="${esc(d.long)}">${esc(d.short)}</span>`;
+  }
+
   function sourceLabel(src, origin) {
     if (src === "health_connect") {
       const o = originLabel(origin);
@@ -188,15 +204,16 @@
             <span class="cardio-pill cardio-pill-${esc(cat.cls)}">${esc(cat.label)}</span>
           </div>
           <div class="cardio-meta-row">
+            <span>Ölçüm: ${bpDeviceBadge(latest)}</span>
             ${pulseHtml}
             <span title="Nabız basıncı: büyük ve küçük tansiyon arasındaki fark">Fark (büyük − küçük): <strong class="mono">${esc(pp)} mmHg</strong></span>
-            <span>Kaynak: ${esc(sourceLabel(latest.source, latest.origin_app))}</span>
+
           </div>
           ${noteTxt ? `<div class="cardio-note">${esc(noteTxt)}</div>` : ""}`;
       } else {
         latestEl.innerHTML = `
           <div class="cardio-empty">
-            Henüz tansiyon ölçümü yok. Galaxy Watch üzerinden tansiyon ölçüp Health Connect'i eşitleyebilir veya <strong>+ Ölçüm Ekle</strong> ile girebilirsiniz.
+            Henüz tansiyon ölçümü yok. OMRON gibi Health Connect'e yazan aletlerin ölçümleri otomatik gelir. Galaxy Watch ölçümleri Health Connect'e yazılmadığı için Samsung Health Monitor'daki listenin <strong>ekran görüntüsünü</strong> paylaşabilir ya da <strong>+ Ölçüm Ekle</strong> ile girebilirsin.
           </div>`;
       }
     }
@@ -214,6 +231,9 @@
         const ref120 = refLine(120);
         const ref80 = refLine(80);
         const ref140 = refLine(140);
+        const devs = series.map((r) => bpDevice(r));
+        const ptStyles = devs.map((d) => d.style);
+        const ptRadius = devs.map((d) => (d.style === "triangle" || d.style === "rectRot" ? 5 : 3.5));
         _bpChart = new Chart(canvas, {
           type: "line",
           data: {
@@ -224,7 +244,8 @@
                 borderColor: "#d4943a",
                 backgroundColor: "rgba(212,148,58,0.14)",
                 tension: 0.3,
-                pointRadius: 3.5,
+                pointRadius: ptRadius,
+                pointStyle: ptStyles,
                 fill: false,
               },
               {
@@ -233,7 +254,8 @@
                 borderColor: "#38bdf8",
                 backgroundColor: "rgba(56,189,248,0.14)",
                 tension: 0.3,
-                pointRadius: 3.5,
+                pointRadius: ptRadius,
+                pointStyle: ptStyles,
                 fill: false,
               },
               {
@@ -278,7 +300,13 @@
               },
               tooltip: {
                 filter: (item) => item.datasetIndex < 2,
-                callbacks: { title: fmtTooltipTitle },
+                callbacks: {
+                  title: fmtTooltipTitle,
+                  afterBody: (items) => {
+                    const d = devs[items?.[0]?.dataIndex];
+                    return d ? `Ölçüm: ${d.long}` : "";
+                  },
+                },
               },
             },
             scales: {
@@ -294,7 +322,18 @@
       if (_bpLogs.length === 0) {
         histEl.innerHTML = "";
       } else {
-        histEl.innerHTML = _bpLogs
+        // v182 — Cihaz dağılımı ve grafik işaret açıklaması (tüm ölçümler tek listede kalır).
+        const devCount = {};
+        _bpLogs.forEach((r) => {
+          const d = bpDevice(r);
+          if (!devCount[d.short]) devCount[d.short] = { n: 0, d };
+          devCount[d.short].n++;
+        });
+        const SHAPE = { triangle: "▲", rectRot: "◆", rect: "■", circle: "●" };
+        histEl.innerHTML = `<div class="bp-dev-legend">${Object.values(devCount)
+          .sort((a, b) => b.n - a.n)
+          .map((x) => `<span class="bp-dev-legend-item"><span class="bp-dev-shape" aria-hidden="true">${SHAPE[x.d.style] || "●"}</span><span class="bp-dev bp-dev-${esc(x.d.key)}" title="${esc(x.d.long)}">${esc(x.d.short)}</span> <span class="mono">${esc(x.n)} ölçüm</span></span>`)
+          .join("")}<span class="bp-dev-legend-note">Grafikteki işaretler ölçüm cihazını gösterir</span></div>` + _bpLogs
           .slice(0, 15)
           .map((r) => {
             const cat = classifyBp(r.systolic, r.diastolic);
@@ -304,9 +343,10 @@
                 <div class="cardio-hist-main">
                   <strong class="mono">${esc(r.systolic)}/${esc(r.diastolic)} mmHg</strong>
                   <span class="cardio-pill cardio-pill-${esc(cat.cls)}">${esc(cat.label)}</span>
+                  ${bpDeviceBadge(r)}
                 </div>
                 <div class="cardio-hist-sub">
-                  ${esc(fmtDateTimeTr(r.measured_at))}${r.pulse_bpm != null ? ` · ${esc(r.pulse_bpm)} bpm` : ""} · ${esc(sourceLabel(r.source, r.origin_app))}${r.note ? ` · ${esc(r.note)}` : ""}
+                  ${esc(fmtDateTimeTr(r.measured_at))}${r.pulse_bpm != null ? ` · ${esc(r.pulse_bpm)} bpm` : ""}${r.note ? ` · ${esc(r.note)}` : ""}
                 </div>
               </div>
               <button type="button" class="cardio-del-btn" onclick="window.VitalArcCardio?.deleteBp?.('${esc(r.id)}')" aria-label="Kaydı sil">×</button>

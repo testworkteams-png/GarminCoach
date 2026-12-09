@@ -6721,7 +6721,8 @@ Türkçe ay kısaltmaları: Oca, Şub, Mar, Nis, May, Haz, Tem, Ağu, Eyl, Eki, 
 Görüntüdeki HER ölçüm satırını çıkar. Grafik eksenlerini, ortalama/aralık özetlerini (ör. "119-138") ve hedef çizgilerini ölçüm sayma.
 Her ölçüm için: date "YYYY-MM-DD", time "HH:MM" (24 saat; yoksa null), systolic, diastolic, pulse_bpm (yoksa null).
 Okuyamadığın satırı atla, değer uydurma.
-Yalnızca JSON döndür: {"readings":[{"date":"2026-12-09","time":"11:45","systolic":122,"diastolic":82,"pulse_bpm":77}]}`;
+Ayrıca ekranın hangi uygulamaya ait olduğunu belirt: "app": "samsung" (Samsung Health Monitor / Samsung Health — Galaxy Watch ölçümleri), "omron" (OMRON connect) veya "other".
+Yalnızca JSON döndür: {"app":"samsung","readings":[{"date":"2026-12-09","time":"11:45","systolic":122,"diastolic":82,"pulse_bpm":77}]}`;
 
       const bpModels = ["models/gemini-3.6-flash", "models/gemini-3.8-flash", "models/gemini-3.5-flash"];
       let bpParsed: any = null;
@@ -6759,6 +6760,9 @@ Yalnızca JSON döndür: {"readings":[{"date":"2026-12-09","time":"11:45","systo
         return reply({ ok: false, error: `Ekran görüntüsü okunamadı (${bpErrMsg || "yanıt boş"}).` }, 502);
       }
 
+      // v182 — Ekranın uygulaması ölçüm cihazı rozetine dönüşür (Samsung Health Monitor = Galaxy Watch, OMRON = kol aleti).
+      const shotApp = String(bpParsed?.app || "").toLowerCase();
+      const shotOrigin = shotApp === "samsung" ? "samsung.health.monitor" : shotApp === "omron" ? "omron.connect.screenshot" : null;
       const intIn = (v: any, min: number, max: number): number | null => {
         if (v == null || v === "") return null;
         const n = Math.round(Number(v));
@@ -6823,6 +6827,7 @@ Yalnızca JSON döndür: {"readings":[{"date":"2026-12-09","time":"11:45","systo
           diastolic: r.diastolic,
           pulse_bpm: r.pulse_bpm,
           source: "screenshot_ai",
+          origin_app: shotOrigin,
         });
         if (insErr) {
           if (insErr.code === "23505") {
@@ -6837,7 +6842,7 @@ Yalnızca JSON döndür: {"readings":[{"date":"2026-12-09","time":"11:45","systo
         existing.push({ ms: r.ms, systolic: r.systolic, diastolic: r.diastolic, pulse_bpm: r.pulse_bpm });
         out.push({ measured_at: iso, systolic: r.systolic, diastolic: r.diastolic, pulse_bpm: r.pulse_bpm, status: "added" });
       }
-      return reply({ ok: true, added, skipped, readings: out });
+      return reply({ ok: true, added, skipped, app: shotApp || null, readings: out });
     }
 
     if (action === "parseEcgDocument") {
