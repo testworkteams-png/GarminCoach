@@ -1299,7 +1299,10 @@
         typeof File !== "undefined"
           ? new File([blob], "shared-scale.jpg", { type: blob.type || "image/jpeg" })
           : blob;
-      await handleScreenshotSelected(fileObj);
+      // v181 — Paylaşılan görsel tartı, tansiyon listesi veya EKG olabilir: önce türünü sor.
+      const chooser = window.VitalArcCardio?.chooseSharedImage;
+      if (typeof chooser === "function") chooser(fileObj, (f) => handleScreenshotSelected(f));
+      else await handleScreenshotSelected(fileObj);
     } catch (_) {}
   }
 
@@ -1310,7 +1313,16 @@
       if (!bridge || typeof bridge.consumeSharedImage !== "function") return false;
       const b64 = bridge.consumeSharedImage();
       if (!b64 || String(b64).length < 100) return false;
-      await processScaleBase64(String(b64), "image/jpeg");
+      const chooser = window.VitalArcCardio?.chooseSharedImage;
+      if (typeof chooser === "function" && typeof File !== "undefined") {
+        const bin = atob(String(b64).replace(/^data:[^;]+;base64,/, ""));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const fileObj = new File([bytes], "shared-image.jpg", { type: "image/jpeg" });
+        chooser(fileObj, () => processScaleBase64(String(b64), "image/jpeg"));
+      } else {
+        await processScaleBase64(String(b64), "image/jpeg");
+      }
       return true;
     } catch (_) {
       return false;

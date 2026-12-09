@@ -19025,3 +19025,12 @@ html[data-theme="weather_sunny"] .ecg-trend-note { background: rgba(0, 0, 0, 0.0
   #tab-dashboard .home-vitals-strip[data-count="3"] .vital-tile:last-child { grid-column: auto; }
   #tab-dashboard .home-vitals-strip[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* v181 — Tansiyon listesi ekran görüntüsü sonuç satırları */
+.bp-shot-list { display: grid; margin-top: 10px; max-height: 46vh; overflow: auto; }
+.bp-shot-row { display: grid; grid-template-columns: 1fr auto auto 76px; gap: 10px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-size: 13px; }
+.bp-shot-row em { font-style: normal; font-size: 11.5px; text-align: right; color: var(--text-secondary); }
+.bp-shot-row.is-added em { color: #5ba87d; }
+.bp-shot-row.is-error em { color: #e8a49c; }
+.bp-shot-row.is-exists { opacity: 0.7; }
+html[data-theme="weather_sunny"] .bp-shot-row { border-color: rgba(0, 0, 0, 0.08); }

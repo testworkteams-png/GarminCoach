@@ -6695,6 +6695,151 @@ JSON döndür (başka metin ekleme): {"comment":"..."}`;
       return reply({ ok: true, comment, cached: false });
     }
 
+    // v181 — Tansiyon listesi ekran görüntüsü (Samsung Health Monitor "Tüm değerler" vb.) YZ ile okunur.
+    // Samsung saat ölçümlerini Health Connect'e yazmadığı için bu, saatteki ölçümleri almanın yoludur.
+    if (action === "parseBpScreenshot") {
+      if (!hasPlanTier(effectiveTier, "pro")) {
+        return upgradeRequiredResp(reply, "pro", "Tansiyon Ekran Görüntüsü AI Okuma");
+      }
+      const b64 = String(body.file_base64 || "").replace(/^data:[^;]+;base64,/, "").trim();
+      const mimeRaw = String(body.mime_type || "").toLowerCase().trim();
+      const mime = mimeRaw === "image/jpg" ? "image/jpeg" : mimeRaw;
+      if (!b64 || b64.length > 11_500_000 || !["image/png", "image/jpeg", "image/webp"].includes(mime)) {
+        return reply({ ok: false, error: "Geçerli bir ekran görüntüsü yükleyin (PNG/JPG, en fazla 8 MB)." }, 400);
+      }
+      const activeKey = geminiKey || (allowSystemGemini ? Deno.env.get("GEMINI_API_KEY") : null);
+      if (!activeKey) return reply({ ok: false, error: "Gemini AI anahtarı yapılandırılmamış." }, 400);
+      if (!(await checkAiQuota(supabase, userId, "parse_bp_screenshot", 20))) {
+        return reply({ ok: false, error: "Günlük tansiyon görüntü okuma limitine ulaşıldı." }, 429);
+      }
+
+      const nowIst = new Date(Date.now() + 3 * 3600 * 1000);
+      const todayIst = nowIst.toISOString().slice(0, 10);
+      const bpPrompt = `Bu bir tansiyon ölçüm listesinin ekran görüntüsü (ör. Samsung Health Monitor "Tüm değerler", Samsung Health, OMRON).
+Bugünün tarihi (Türkiye saati): ${todayIst}. Görüntüde yıl yazmıyorsa bugüne göre en yakın GEÇMİŞ tarihi kullan (gelecek tarih verme).
+Türkçe ay kısaltmaları: Oca, Şub, Mar, Nis, May, Haz, Tem, Ağu, Eyl, Eki, Kas, Ara.
+Görüntüdeki HER ölçüm satırını çıkar. Grafik eksenlerini, ortalama/aralık özetlerini (ör. "119-138") ve hedef çizgilerini ölçüm sayma.
+Her ölçüm için: date "YYYY-MM-DD", time "HH:MM" (24 saat; yoksa null), systolic, diastolic, pulse_bpm (yoksa null).
+Okuyamadığın satırı atla, değer uydurma.
+Yalnızca JSON döndür: {"readings":[{"date":"2026-12-09","time":"11:45","systolic":122,"diastolic":82,"pulse_bpm":77}]}`;
+
+      const bpModels = ["models/gemini-3.6-flash", "models/gemini-3.8-flash", "models/gemini-3.5-flash"];
+      let bpParsed: any = null;
+      let bpErrMsg = "";
+      for (const mName of bpModels) {
+        try {
+          const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/${mName}:generateContent`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": activeKey },
+            signal: AbortSignal.timeout(30000),
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: bpPrompt }, { inline_data: { mime_type: mime, data: b64 } }] }],
+              generationConfig: { temperature: 0.1, maxOutputTokens: 2000, responseMimeType: "application/json" },
+            }),
+          });
+          if (!gRes.ok) {
+            bpErrMsg = `HTTP ${gRes.status}`;
+            continue;
+          }
+          const gJson = await gRes.json();
+          const txt = String(gJson?.candidates?.[0]?.content?.parts?.[0]?.text || "")
+            .replace(/^```json\s*/i, "")
+            .replace(/```$/i, "")
+            .trim();
+          if (txt) {
+            bpParsed = JSON.parse(txt);
+            break;
+          }
+        } catch (e: any) {
+          bpErrMsg = String(e?.message || e);
+        }
+      }
+      const rawList = Array.isArray(bpParsed?.readings) ? bpParsed.readings : Array.isArray(bpParsed) ? bpParsed : null;
+      if (!rawList) {
+        return reply({ ok: false, error: `Ekran görüntüsü okunamadı (${bpErrMsg || "yanıt boş"}).` }, 502);
+      }
+
+      const intIn = (v: any, min: number, max: number): number | null => {
+        if (v == null || v === "") return null;
+        const n = Math.round(Number(v));
+        return Number.isFinite(n) && n >= min && n <= max ? n : null;
+      };
+      const nowMs = Date.now();
+      const readings: any[] = [];
+      for (const r of rawList.slice(0, 60)) {
+        const date = String(r?.date || "").trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+        const time = /^\d{1,2}:\d{2}$/.test(String(r?.time || "").trim()) ? String(r.time).trim().padStart(5, "0") : "12:00";
+        let ms = Date.parse(`${date}T${time}:00+03:00`);
+        if (!Number.isFinite(ms)) continue;
+        if (ms > nowMs + 36 * 3600 * 1000) {
+          const d = new Date(ms);
+          d.setUTCFullYear(d.getUTCFullYear() - 1);
+          ms = d.getTime();
+        }
+        const sys = intIn(r?.systolic, 60, 260);
+        const dia = intIn(r?.diastolic, 30, 180);
+        if (sys == null || dia == null || dia >= sys) continue;
+        const pulse = intIn(r?.pulse_bpm, 25, 240);
+        if (readings.some((x) => x.ms === ms && x.systolic === sys && x.diastolic === dia)) continue;
+        readings.push({ ms, systolic: sys, diastolic: dia, pulse_bpm: pulse });
+      }
+      if (!readings.length) {
+        return reply({ ok: false, error: "Görüntüde tansiyon ölçümü bulunamadı. Ölçüm listesinin göründüğü ekranı paylaş." }, 422);
+      }
+
+      const minMs = Math.min(...readings.map((x) => x.ms));
+      const maxMs = Math.max(...readings.map((x) => x.ms));
+      const { data: existingRows } = await supabase
+        .from("blood_pressure_logs")
+        .select("id, measured_at, systolic, diastolic, pulse_bpm")
+        .eq("user_id", userId)
+        .gte("measured_at", new Date(minMs - 5 * 60 * 1000).toISOString())
+        .lte("measured_at", new Date(maxMs + 5 * 60 * 1000).toISOString())
+        .limit(1000);
+      const existing = (existingRows || []).map((e: any) => ({ ...e, ms: Date.parse(e.measured_at) }));
+
+      let added = 0;
+      let skipped = 0;
+      const out: any[] = [];
+      for (const r of readings.sort((a, b) => b.ms - a.ms)) {
+        // Aynı ölçüm: ±2 dk içinde aynı büyük/küçük değer (OMRON ile saatin 2 dk arayla ayrı ölçümleri karışmasın).
+        const match = existing.find(
+          (e: any) => Math.abs(e.ms - r.ms) < 2 * 60 * 1000 && Number(e.systolic) === r.systolic && Number(e.diastolic) === r.diastolic
+        );
+        const iso = new Date(r.ms).toISOString();
+        if (match) {
+          skipped++;
+          if (match.pulse_bpm == null && r.pulse_bpm != null) {
+            await supabase.from("blood_pressure_logs").update({ pulse_bpm: r.pulse_bpm }).eq("id", match.id).eq("user_id", userId);
+          }
+          out.push({ measured_at: iso, systolic: r.systolic, diastolic: r.diastolic, pulse_bpm: r.pulse_bpm, status: "exists" });
+          continue;
+        }
+        const { error: insErr } = await supabase.from("blood_pressure_logs").insert({
+          user_id: userId,
+          measured_at: iso,
+          systolic: r.systolic,
+          diastolic: r.diastolic,
+          pulse_bpm: r.pulse_bpm,
+          source: "screenshot_ai",
+        });
+        if (insErr) {
+          if (insErr.code === "23505") {
+            skipped++;
+            out.push({ measured_at: iso, systolic: r.systolic, diastolic: r.diastolic, pulse_bpm: r.pulse_bpm, status: "exists" });
+          } else {
+            out.push({ measured_at: iso, systolic: r.systolic, diastolic: r.diastolic, pulse_bpm: r.pulse_bpm, status: "error" });
+          }
+          continue;
+        }
+        added++;
+        existing.push({ ms: r.ms, systolic: r.systolic, diastolic: r.diastolic, pulse_bpm: r.pulse_bpm });
+        out.push({ measured_at: iso, systolic: r.systolic, diastolic: r.diastolic, pulse_bpm: r.pulse_bpm, status: "added" });
+      }
+      return reply({ ok: true, added, skipped, readings: out });
+    }
+
     if (action === "parseEcgDocument") {
       // v173 — EKG AI okuma, tahlil/tartı okuyucularla aynı kademede: Pro (deneme dahil). Manuel EKG girişi ücretsiz.
       if (!hasPlanTier(effectiveTier, "pro")) {
@@ -7286,7 +7431,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
           : new Date(Date.now() - 181 * 86400 * 1000).toISOString();
         const { data: existingBp } = await supabase
           .from("blood_pressure_logs")
-          .select("id, measured_at, pulse_bpm, source")
+          .select("id, measured_at, pulse_bpm, source, origin_app")
           .eq("user_id", userId)
           .gte("measured_at", bpWindowStart)
           .order("measured_at", { ascending: false })
@@ -7299,6 +7444,12 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
           .filter((r: any) => r.source === "health_connect" && r.pulse_bpm == null)
           .map((r: any) => ({ id: r.id, ms: Date.parse(r.measured_at) }))
           .filter((r: any) => Number.isFinite(r.ms));
+        // v181 — APK v1.0.37+ her ölçümün Health Connect kaynak paketini (ör. OMRON connect) gönderir;
+        // kaynağı boş eski HC kayıtları eşleşen ölçümle tamamlanır.
+        const originlessHc = (existingBp || [])
+          .filter((r: any) => r.source === "health_connect" && !r.origin_app)
+          .map((r: any) => ({ id: r.id, ms: Date.parse(r.measured_at) }))
+          .filter((r: any) => Number.isFinite(r.ms));
 
         for (const rec of rawBpRecs) {
           const measuredAt = String(rec?.measured_at || "").trim();
@@ -7308,8 +7459,23 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
           const dia = clampOptNum(rec.diastolic, 30, 180, true);
           if (sys == null || dia == null) continue;
           const pulse = clampOptNum(rec.pulse_bpm, 25, 240, true);
+          const originApp =
+            typeof rec.origin_app === "string" && /^[A-Za-z0-9_.]{3,120}$/.test(rec.origin_app.trim())
+              ? rec.origin_app.trim()
+              : null;
           const dup = existingBpTimes.some((t: number) => Math.abs(t - measuredMs) < 2 * 60 * 1000);
           if (dup) {
+            if (originApp) {
+              const oIdx = originlessHc.findIndex((r: any) => Math.abs(r.ms - measuredMs) < 2 * 60 * 1000);
+              if (oIdx >= 0) {
+                await supabase
+                  .from("blood_pressure_logs")
+                  .update({ origin_app: originApp })
+                  .eq("id", originlessHc[oIdx].id)
+                  .eq("user_id", userId);
+                originlessHc.splice(oIdx, 1);
+              }
+            }
             if (pulse != null) {
               const idx = pulselessHc.findIndex((r: any) => Math.abs(r.ms - measuredMs) < 2 * 60 * 1000);
               if (idx >= 0) {
@@ -7337,6 +7503,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
             body_position: bodyPos || null,
             measurement_location: measLoc || null,
             source: "health_connect",
+            origin_app: originApp,
           });
           if (!bpErr) syncedBp++;
           existingBpTimes.push(measuredMs);

@@ -130,8 +130,23 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
-  function sourceLabel(src) {
-    if (src === "health_connect") return "Galaxy Watch / HC";
+  // v181 — Health Connect kaydının gerçek kaynağı (APK v1.0.37+ `origin_app` gönderir).
+  function originLabel(pkg) {
+    const p = String(pkg || "").toLowerCase();
+    if (!p) return null;
+    if (p.includes("omron")) return "OMRON connect";
+    if (p.includes("shealth") || p.includes("samsung")) return "Samsung Health";
+    if (p.includes("google.android.apps.fitness")) return "Google Fit";
+    if (p.includes("withings")) return "Withings";
+    return "Diğer uygulama";
+  }
+
+  function sourceLabel(src, origin) {
+    if (src === "health_connect") {
+      const o = originLabel(origin);
+      return o ? `${o} / HC` : "Health Connect";
+    }
+    if (src === "screenshot_ai") return "Ekran görüntüsü / AI";
     if (src === "pdf_ai") return "PDF / AI Okuma";
     return "Manuel";
   }
@@ -175,7 +190,7 @@
           <div class="cardio-meta-row">
             ${pulseHtml}
             <span title="Nabız basıncı: büyük ve küçük tansiyon arasındaki fark">Fark (büyük − küçük): <strong class="mono">${esc(pp)} mmHg</strong></span>
-            <span>Kaynak: ${esc(sourceLabel(latest.source))}</span>
+            <span>Kaynak: ${esc(sourceLabel(latest.source, latest.origin_app))}</span>
           </div>
           ${noteTxt ? `<div class="cardio-note">${esc(noteTxt)}</div>` : ""}`;
       } else {
@@ -291,7 +306,7 @@
                   <span class="cardio-pill cardio-pill-${esc(cat.cls)}">${esc(cat.label)}</span>
                 </div>
                 <div class="cardio-hist-sub">
-                  ${esc(fmtDateTimeTr(r.measured_at))}${r.pulse_bpm != null ? ` · ${esc(r.pulse_bpm)} bpm` : ""} · ${esc(sourceLabel(r.source))}${r.note ? ` · ${esc(r.note)}` : ""}
+                  ${esc(fmtDateTimeTr(r.measured_at))}${r.pulse_bpm != null ? ` · ${esc(r.pulse_bpm)} bpm` : ""} · ${esc(sourceLabel(r.source, r.origin_app))}${r.note ? ` · ${esc(r.note)}` : ""}
                 </div>
               </div>
               <button type="button" class="cardio-del-btn" onclick="window.VitalArcCardio?.deleteBp?.('${esc(r.id)}')" aria-label="Kaydı sil">×</button>
@@ -734,6 +749,8 @@
   let _sheetEl = null;
   let _pendingSharedFile = null;
   let _pendingLabHandler = null;
+  let _pendingImgHandler = null;
+  let _uploadingBpShot = false;
 
   function ensureSheet() {
     if (_sheetEl && document.body.contains(_sheetEl)) return _sheetEl;
@@ -774,6 +791,26 @@
       } else if (act === "upgrade") {
         closeSheet();
         window.VitalArcPlan?.openUpgradeModal?.("ecg_ocr_ai");
+      } else if (act === "share-img-scale" || act === "share-img-bp" || act === "share-img-ecg") {
+        const f = _pendingSharedFile;
+        const h = _pendingImgHandler;
+        _pendingSharedFile = null;
+        _pendingImgHandler = null;
+        if (!f) return closeSheet();
+        if (act === "share-img-scale") {
+          closeSheet();
+          if (typeof h === "function") h(f);
+        } else if (act === "share-img-bp") {
+          uploadBpScreenshot(f);
+        } else {
+          uploadEcgBlob(f);
+        }
+      } else if (act === "bp-show") {
+        closeSheet();
+        window.focusHomeMetric?.("bp");
+      } else if (act === "bp-retry") {
+        closeSheet();
+        openBpScreenshotPicker();
       } else if (act === "trace-full") {
         openTraceFull(btn.getAttribute("data-ecg-trace"));
       } else if (act === "ai-retry") {
@@ -793,6 +830,121 @@
 
   function closeSheet() {
     _sheetEl?.classList.remove("open");
+  }
+
+  // v181 — Paylaş menüsünden gelen görselin türünü sorar (önceden hepsi tartı okuyucuya gidiyordu).
+  function chooseSharedImage(file, scaleHandler) {
+    _pendingSharedFile = file;
+    _pendingImgHandler = scaleHandler;
+    const sizeKb = file?.size ? `${Math.round(file.size / 1024)} KB` : "";
+    openSheet(`
+      <div class="ecg-sheet-head">
+        <div>
+          <div class="ecg-sheet-kicker mono">Paylaşılan görsel${sizeKb ? ` · ${esc(sizeKb)}` : ""}</div>
+          <div class="ecg-sheet-title">Bu görsel ne?</div>
+        </div>
+      </div>
+      <div class="ecg-choice-list">
+        <button type="button" class="ecg-choice" data-ecg-act="share-img-bp">
+          <span class="ecg-choice-title">Tansiyon listesi</span>
+          <span class="ecg-choice-sub">Samsung Health Monitor "Tüm değerler" veya OMRON ölçüm listesi; tüm ölçümler tek seferde alınır</span>
+        </button>
+        <button type="button" class="ecg-choice" data-ecg-act="share-img-scale">
+          <span class="ecg-choice-title">Tartı ekranı</span>
+          <span class="ecg-choice-sub">Akıllı tartı uygulamasındaki vücut ölçümü</span>
+        </button>
+        <button type="button" class="ecg-choice" data-ecg-act="share-img-ecg">
+          <span class="ecg-choice-title">EKG sonucu</span>
+          <span class="ecg-choice-sub">EKG sonuç ekranının görüntüsü</span>
+        </button>
+      </div>
+      <div class="ecg-sheet-actions"><button type="button" class="btn btn-sm" data-ecg-act="close">Vazgeç</button></div>`);
+  }
+
+  function openBpScreenshotPicker() {
+    if (window.VitalArcPlan && !window.VitalArcPlan.can("bp_ocr_ai")) {
+      window.VitalArcPlan.openUpgradeModal("bp_ocr_ai");
+      return;
+    }
+    document.getElementById("bp-shot-input")?.click();
+  }
+
+  async function uploadBpScreenshotFile(input) {
+    const file = input?.files?.[0];
+    if (input) input.value = "";
+    if (file) await uploadBpScreenshot(file);
+  }
+
+  function bpSheetHead(kicker, title) {
+    return `<div class="ecg-sheet-head"><div>
+      <div class="ecg-sheet-kicker mono">${esc(kicker)}</div>
+      <div class="ecg-sheet-title">${esc(title)}</div>
+    </div></div>`;
+  }
+
+  async function uploadBpScreenshot(file) {
+    if (!file || _uploadingBpShot) return;
+    if (window.VitalArcPlan && !window.VitalArcPlan.can("bp_ocr_ai")) {
+      closeSheet();
+      window.VitalArcPlan.openUpgradeModal("bp_ocr_ai");
+      return;
+    }
+    const bpError = (msg) =>
+      openSheet(`${bpSheetHead("Tansiyon listesi", "Okunamadı")}
+        <div class="ecg-error">${esc(msg)}</div>
+        <div class="ecg-sheet-note">Ölçüm satırlarının (tarih, büyük/küçük, nabız) net göründüğü ekranı paylaş. Örnek: Samsung Health Monitor → Tansiyon → Tüm değerleri görüntüle.</div>
+        <div class="ecg-sheet-actions">
+          <button type="button" class="btn btn-sm" data-ecg-act="close">Kapat</button>
+          <button type="button" class="btn btn-sm btn-primary" data-ecg-act="bp-retry">Başka görüntü seç</button>
+        </div>`);
+    if (!/^image\//i.test(file.type || "image/jpeg")) return bpError("Yalnızca ekran görüntüsü (PNG/JPG) okunabilir.");
+    if (file.size > 8 * 1024 * 1024) return bpError("Görsel en fazla 8 MB olabilir.");
+    if (typeof deps.apiCall !== "function") return bpError("Bağlantı hazır değil. Uygulamayı yeniden açıp tekrar dene.");
+
+    _uploadingBpShot = true;
+    openSheet(`${bpSheetHead("Tansiyon listesi", "Ölçümler okunuyor")}
+      <div class="ecg-loading"><span class="ecg-pulse-line" aria-hidden="true"></span></div>
+      <div class="ecg-sheet-note">Yapay zekâ listedeki her ölçümün tarihini, büyük/küçük tansiyonunu ve nabzını çıkarıyor. Daha önce kaydedilmiş ölçümler tekrar eklenmez.</div>`);
+    try {
+      const dataUrl = await readFileAsBase64(file);
+      const b64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+      const mime = (file.type || "image/jpeg").toLowerCase();
+      const res = await deps.apiCall({ action: "parseBpScreenshot", file_base64: b64, mime_type: mime === "image/jpg" ? "image/jpeg" : mime });
+      const json = await res.json().catch(() => null);
+      if (json?.code === "UPGRADE_REQUIRED") {
+        closeSheet();
+        window.VitalArcPlan?.openUpgradeModal?.("bp_ocr_ai");
+        return;
+      }
+      if (!res.ok || !json?.ok) throw new Error(json?.error || `Sunucu yanıtı: HTTP ${res.status}`);
+      await reload();
+      const rows = (json.readings || [])
+        .map((r) => {
+          const cat = classifyBp(r.systolic, r.diastolic);
+          const tag = r.status === "added" ? "Eklendi" : r.status === "exists" ? "Zaten vardı" : "Kaydedilemedi";
+          return `<div class="bp-shot-row is-${esc(r.status)}">
+            <span class="mono">${esc(fmtDateTimeTr(r.measured_at))}</span>
+            <strong class="mono" style="color:${esc(cat.color)}">${esc(r.systolic)}/${esc(r.diastolic)}</strong>
+            <span class="mono">${r.pulse_bpm != null ? `${esc(r.pulse_bpm)} bpm` : "--"}</span>
+            <em>${esc(tag)}</em>
+          </div>`;
+        })
+        .join("");
+      const title = json.added > 0 ? `${json.added} yeni ölçüm eklendi` : "Yeni ölçüm yok";
+      openSheet(`${bpSheetHead("Tansiyon listesi", title)}
+        <div class="ecg-sheet-note">${json.skipped > 0 ? `${esc(json.skipped)} ölçüm zaten kayıtlıydı, tekrar eklenmedi.` : "Listedeki tüm ölçümler kaydedildi."}</div>
+        <div class="bp-shot-list">${rows}</div>
+        <div class="ecg-sheet-note">Değerleri Samsung ekranıyla karşılaştır; yanlış okunan bir satır olursa Tansiyon geçmişinden silebilirsin.</div>
+        <div class="ecg-sheet-actions">
+          <button type="button" class="btn btn-sm" data-ecg-act="close">Kapat</button>
+          <button type="button" class="btn btn-sm btn-primary" data-ecg-act="bp-show">Tansiyonu gör</button>
+        </div>`);
+    } catch (err) {
+      const raw = String(err?.message || err || "");
+      bpError(/failed to fetch|network|load failed/i.test(raw) ? "Bağlantı koptu ya da yanıt çok uzun sürdü. Biraz sonra tekrar dene." : raw);
+    } finally {
+      _uploadingBpShot = false;
+    }
   }
 
   // Paylaş menüsünden gelen PDF'in türünü sorar (önceden hepsi tahlil okuyucuya gidiyordu).
@@ -1318,6 +1470,10 @@
     openEcgResult,
     openEcgById,
     chooseSharedPdf,
+    chooseSharedImage,
+    openBpScreenshotPicker,
+    uploadBpScreenshotFile,
+    uploadBpScreenshot,
     deleteBp,
     deleteEcg,
   };

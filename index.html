@@ -1021,6 +1021,8 @@
                   <div class="lab-card-head-right">
                     <span class="badge badge-info mono" id="lab-bp-badge">Ölçüm bekleniyor</span>
                     <button type="button" class="btn btn-sm" onclick="window.VitalArcCardio?.toggleBpForm?.()">+ Ölçüm Ekle</button>
+                    <button type="button" class="btn btn-sm" id="btn-bp-screenshot" onclick="window.VitalArcCardio?.openBpScreenshotPicker?.()">Ekran görüntüsünden al</button>
+                    <input type="file" id="bp-shot-input" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="window.VitalArcCardio?.uploadBpScreenshotFile?.(this)" />
                   </div>
                 </div>
                 <div class="cardio-latest-box" id="lab-bp-latest"></div>

@@ -64,6 +64,7 @@
     scale_ocr_ai: { tier: "pro", title: "Tartı Görseli AI Okuyucu & Vücut Yorumu", desc: "Huawei/Honor akıllı tartı ekran görüntüsünden otomatik veri okuma ve tek seferlik AI değerlendirme." },
     lab_ocr_ai: { tier: "pro", title: "Kan Tahlili PDF/Görsel AI Analizi", desc: "E-Nabız PDF veya laboratuvar fotoğrafını otomatik ayrıştırma ve birleşik AI tahlil özeti." },
     ecg_ocr_ai: { tier: "pro", title: "EKG PDF/Görsel AI Okuyucu", desc: "Samsung Health Monitor / Apple Watch EKG PDF veya ekran görüntüsünden ritim, nabız ve aralıkları otomatik okuma." },
+    bp_ocr_ai: { tier: "pro", title: "Tansiyon Listesi Ekran Görüntüsü AI Okuyucu", desc: "Samsung Health Monitor / OMRON tansiyon listesinin ekran görüntüsünden tüm ölçümleri (tarih, büyük/küçük, nabız) tek seferde alma." },
     med_ocr_ai: { tier: "pro", title: "İlaç & Takviye Etiketi AI Okuyucu", desc: "Kutu veya reçete fotoğrafından etken madde, doz ve kullanım sıklığını otomatik ekleme." },
   };
 
