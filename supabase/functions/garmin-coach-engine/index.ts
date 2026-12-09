@@ -6567,6 +6567,134 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       return reply({ ok: true, token });
     }
 
+    // v178 — EKG kaydı için kişisel YZ yorumu: EKG'yi kullanıcının nabız/uyku/HRV/antrenman/tansiyon verisiyle
+    // birlikte 2-3 cümlede yorumlar. Kayıt başına bir kez üretilir ve ecg_records.ai_comment'e yazılır.
+    if (action === "ecgComment") {
+      if (!hasPlanTier(effectiveTier, "pro")) {
+        return upgradeRequiredResp(reply, "pro", "EKG YZ Yorumu");
+      }
+      const ecgId = String(body.ecg_id || "").trim();
+      if (!/^[0-9a-f-]{36}$/i.test(ecgId)) return reply({ ok: false, error: "Geçersiz EKG kaydı." }, 400);
+      const { data: ecg } = await supabase
+        .from("ecg_records")
+        .select("*")
+        .eq("id", ecgId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (!ecg) return reply({ ok: false, error: "EKG kaydı bulunamadı." }, 404);
+      if (ecg.ai_comment) return reply({ ok: true, comment: ecg.ai_comment, cached: true });
+
+      if (!(await checkAiQuota(supabase, userId, "ecg_comment", 30))) {
+        return reply({ ok: false, error: "Günlük EKG yorum limitine ulaşıldı." }, 429);
+      }
+
+      const recMs = Date.parse(ecg.recorded_at);
+      const recDate = new Date(recMs + 3 * 3600 * 1000).toISOString().slice(0, 10);
+      const from14 = new Date(recMs - 14 * 86400 * 1000 + 3 * 3600 * 1000).toISOString().slice(0, 10);
+      const from48hIso = new Date(recMs - 48 * 3600 * 1000).toISOString();
+      const from7dIso = new Date(recMs - 7 * 86400 * 1000).toISOString();
+      const [{ data: bios }, { data: acts }, { data: bps }, { data: prevEcgs }] = await Promise.all([
+        supabase
+          .from("daily_biometrics")
+          .select("log_date, rhr, hrv_nightly_avg, sleep_seconds, sleep_score, stress_avg, readiness_score")
+          .eq("user_id", userId)
+          .gte("log_date", from14)
+          .lte("log_date", recDate)
+          .order("log_date", { ascending: false })
+          .limit(15),
+        supabase
+          .from("activities")
+          .select("activity_type, start_time_local, duration_seconds, avg_hr, training_load")
+          .eq("user_id", userId)
+          .gte("start_time_local", from48hIso)
+          .lte("start_time_local", new Date(recMs).toISOString())
+          .order("start_time_local", { ascending: false })
+          .limit(6),
+        supabase
+          .from("blood_pressure_logs")
+          .select("measured_at, systolic, diastolic, pulse_bpm")
+          .eq("user_id", userId)
+          .gte("measured_at", from7dIso)
+          .lte("measured_at", new Date(recMs + 6 * 3600 * 1000).toISOString())
+          .order("measured_at", { ascending: false })
+          .limit(3),
+        supabase
+          .from("ecg_records")
+          .select("recorded_at, classification, avg_hr")
+          .eq("user_id", userId)
+          .lt("recorded_at", ecg.recorded_at)
+          .order("recorded_at", { ascending: false })
+          .limit(3),
+      ]);
+
+      const bioList = bios || [];
+      const sameDay = bioList.find((b: any) => b.log_date === recDate) || null;
+      const rhrVals = bioList.map((b: any) => Number(b.rhr)).filter((v: number) => Number.isFinite(v) && v > 0);
+      const rhr14 = rhrVals.length ? Math.round(rhrVals.reduce((a: number, b: number) => a + b, 0) / rhrVals.length) : null;
+      const hrvVals = bioList.map((b: any) => Number(b.hrv_nightly_avg)).filter((v: number) => Number.isFinite(v) && v > 0);
+      const hrv14 = hrvVals.length ? Math.round(hrvVals.reduce((a: number, b: number) => a + b, 0) / hrvVals.length) : null;
+      const ctx = {
+        ekg: {
+          zaman: ecg.recorded_at,
+          ritim: ecg.classification,
+          ortalama_nabiz: ecg.avg_hr,
+          belirtiler: ecg.symptoms || null,
+          pr_ms: ecg.pr_ms,
+          qrs_ms: ecg.qrs_ms,
+          qtc_ms: ecg.qtc_ms,
+        },
+        o_gun: sameDay
+          ? {
+              dinlenik_nabiz: sameDay.rhr,
+              hrv: sameDay.hrv_nightly_avg,
+              uyku_saat: sameDay.sleep_seconds != null ? Math.round((Number(sameDay.sleep_seconds) / 3600) * 10) / 10 : null,
+              uyku_skoru: sameDay.sleep_score,
+              stres: sameDay.stress_avg,
+              hazirlik: sameDay.readiness_score,
+            }
+          : null,
+        son14g_ortalama: { dinlenik_nabiz: rhr14, hrv: hrv14 },
+        son48s_antrenman: (acts || []).map((a: any) => ({
+          tur: a.activity_type,
+          baslangic: a.start_time_local,
+          dk: a.duration_seconds != null ? Math.round(Number(a.duration_seconds) / 60) : null,
+          ort_nabiz: a.avg_hr,
+          yuk: a.training_load,
+        })),
+        son7g_tansiyon: (bps || []).map((b: any) => ({ zaman: b.measured_at, deger: `${b.systolic}/${b.diastolic}`, nabiz: b.pulse_bpm })),
+        onceki_ekg: (prevEcgs || []).map((e: any) => ({ zaman: e.recorded_at, ritim: e.classification, ortalama_nabiz: e.avg_hr })),
+      };
+
+      const prompt = `Bir sağlık ve spor uygulamasında, kullanıcının saat EKG kaydı için kısa bir kişisel yorum yazıyorsun.
+Kurallar:
+- Türkçe, sade, samimi; en fazla 3 kısa cümle, toplam 60 kelimeyi geçme.
+- Yalnızca verilen veriye dayan; olmayan veriden söz etme, sayı uydurma.
+- EKG nabzını kullanıcının kendi dinlenik nabzı, uykusu, HRV'si, son antrenmanı veya tansiyonuyla ilişkilendir (en anlamlı 1-2 bağlantı yeterli).
+- Tanı koyma, hastalık adı tahmin etme, ilaç veya doz önerme.
+- Ritim "afib" ise yorumun sonunda mutlaka bu sonucu bir hekimle paylaşmasını söyle.
+- Ritim "inconclusive" veya "poor_recording" ise tekrar ölçüm için pratik bir koşul öner (dinlenmiş, oturur, kol sabit).
+Veri: ${JSON.stringify(ctx)}
+JSON döndür (başka metin ekleme): {"comment":"..."}`;
+
+      const geminiErrors: string[] = [];
+      const ai = await geminiApiCagir(prompt, 0.3, geminiErrors, geminiKey, allowSystemGemini);
+      let comment = typeof ai?.comment === "string" ? ai.comment.trim() : "";
+      if (!comment) {
+        if (geminiErrors.length) console.warn("ecgComment gemini:", geminiErrors.join(" | "));
+        return reply({ ok: false, error: "YZ yorumu şu an üretilemedi. Biraz sonra tekrar dene." }, 502);
+      }
+      comment = comment.replace(/\s+/g, " ").slice(0, 600);
+      if (ecg.classification === "afib" && !/hekim|doktor/i.test(comment)) {
+        comment += " Bu sonucu bir hekimle paylaş.";
+      }
+      await supabase
+        .from("ecg_records")
+        .update({ ai_comment: comment, ai_comment_at: new Date().toISOString() })
+        .eq("id", ecgId)
+        .eq("user_id", userId);
+      return reply({ ok: true, comment, cached: false });
+    }
+
     if (action === "parseEcgDocument") {
       // v173 — EKG AI okuma, tahlil/tartı okuyucularla aynı kademede: Pro (deneme dahil). Manuel EKG girişi ücretsiz.
       if (!hasPlanTier(effectiveTier, "pro")) {

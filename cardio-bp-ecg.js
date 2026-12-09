@@ -756,6 +756,12 @@
       } else if (act === "chart") {
         closeSheet();
         window.focusHomeMetric?.("ecg");
+      } else if (act === "upgrade") {
+        closeSheet();
+        window.VitalArcPlan?.openUpgradeModal?.("ecg_ocr_ai");
+      } else if (act === "ai-retry") {
+        const rec = _ecgRecs.find((r) => String(r.id) === String(btn.getAttribute("data-ecg-id")));
+        if (rec) requestAiComment(rec);
       }
     });
     document.body.appendChild(_sheetEl);
@@ -881,6 +887,63 @@
     return `<div class="ecg-section"><div class="ecg-section-title">Aralıklar</div>${rows.join("")}</div>`;
   }
 
+  // v178 — Kişisel YZ yorumu: kayıt başına bir kez sunucuda üretilir (ecgComment) ve ai_comment'te saklanır.
+  const _aiInFlight = new Set();
+
+  function canAiComment() {
+    return !window.VitalArcPlan || window.VitalArcPlan.can("ecg_ocr_ai");
+  }
+
+  function aiCommentInner(rec, state) {
+    if (rec.ai_comment) return `<p>${esc(rec.ai_comment)}</p>`;
+    if (!rec.id) return "";
+    if (!canAiComment()) {
+      return `<p class="ecg-ai-muted">Bu EKG'yi uyku, nabız ve antrenman verilerinle birlikte yorumlayan kişisel YZ yorumu Pro planda.</p>
+        <button type="button" class="btn btn-sm" data-ecg-act="upgrade">Pro'yu incele</button>`;
+    }
+    if (state === "error") {
+      return `<p class="ecg-ai-muted">Yorum şu an hazırlanamadı.</p>
+        <button type="button" class="btn btn-sm" data-ecg-act="ai-retry" data-ecg-id="${esc(rec.id)}">Tekrar dene</button>`;
+    }
+    return `<p class="ecg-ai-muted ecg-ai-loading">Nabız, uyku ve antrenman verilerinle karşılaştırılıyor…</p>`;
+  }
+
+  function aiCommentBoxHtml(rec) {
+    if (!rec.ai_comment && !rec.id) return "";
+    return `<div class="ecg-ai-box" data-ecg-ai="${esc(rec.id || "")}">
+      <div class="ecg-section-title">YZ yorumu</div>
+      <div class="ecg-ai-body">${aiCommentInner(rec)}</div>
+    </div>`;
+  }
+
+  function paintAiBox(rec, state) {
+    const box = _sheetEl?.querySelector(`[data-ecg-ai="${CSS.escape(String(rec.id))}"] .ecg-ai-body`);
+    if (box) box.innerHTML = aiCommentInner(rec, state);
+  }
+
+  async function requestAiComment(rec) {
+    if (!rec?.id || _aiInFlight.has(rec.id) || typeof deps.apiCall !== "function") return;
+    _aiInFlight.add(rec.id);
+    paintAiBox(rec);
+    try {
+      const res = await deps.apiCall({ action: "ecgComment", ecg_id: rec.id });
+      const json = await res.json().catch(() => null);
+      if (json?.code === "UPGRADE_REQUIRED") {
+        paintAiBox({ ...rec, id: rec.id }, "error");
+        return;
+      }
+      if (!res.ok || !json?.ok || !json.comment) throw new Error(json?.error || `HTTP ${res.status}`);
+      rec.ai_comment = json.comment;
+      const stored = _ecgRecs.find((r) => String(r.id) === String(rec.id));
+      if (stored) stored.ai_comment = json.comment;
+      paintAiBox(rec);
+    } catch (_) {
+      paintAiBox(rec, "error");
+    } finally {
+      _aiInFlight.delete(rec.id);
+    }
+  }
+
   function openEcgResult(rec, opts) {
     if (!rec) return;
     const cls = String(rec.classification || "inconclusive").toLowerCase();
@@ -923,6 +986,7 @@
           <div class="ecg-section-title">Kişisel geçmişin</div>
           ${comparisonHtml(rec)}
         </div>
+        ${aiCommentBoxHtml(rec)}
         <div class="ecg-todo">
           <div class="ecg-section-title">Ne yapmalısın?</div>
           <p>${esc(guide.todo)}</p>
@@ -933,6 +997,7 @@
           <button type="button" class="btn btn-sm btn-primary" data-ecg-act="chart">Geçmişi gör</button>
         </div>
       </div>`);
+    if (rec.id && !rec.ai_comment && canAiComment()) requestAiComment(rec);
   }
 
   function openEcgById(id) {

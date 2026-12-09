@@ -18984,3 +18984,14 @@ html[data-theme="weather_sunny"] .ecg-stat + .ecg-stat,
 html[data-theme="weather_sunny"] .ecg-int-row { border-color: rgba(0, 0, 0, 0.1); }
 html[data-theme="weather_sunny"] .ecg-hr-scale { background: rgba(0, 0, 0, 0.08); }
 html[data-theme="weather_sunny"] .ecg-error { color: #a23b30; }
+
+/* v178 — EKG sonuç ekranı kişisel YZ yorumu */
+.ecg-ai-box { margin-top: 16px; padding: 12px 14px; border-radius: 10px; background: rgba(212, 148, 58, 0.07); border: 1px solid rgba(212, 148, 58, 0.22); }
+.ecg-ai-box .ecg-section-title { color: var(--amber, #d4943a); }
+.ecg-ai-body p { font-size: 13.5px; line-height: 1.55; margin: 4px 0 0; }
+.ecg-ai-body .btn { margin-top: 8px; }
+.ecg-ai-muted { color: var(--text-secondary); }
+.ecg-ai-loading { animation: ecg-ai-pulse 1.4s ease-in-out infinite; }
+@keyframes ecg-ai-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ecg-ai-loading { animation: none; } }
+html[data-theme="weather_sunny"] .ecg-ai-box { background: rgba(168, 109, 28, 0.07); border-color: rgba(168, 109, 28, 0.25); }
