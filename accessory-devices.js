@@ -90,7 +90,7 @@
       return;
     }
     if (hcPrimary) {
-      body.innerHTML = `<div class="st-status-note">Saatin Health Connect üzerinden bağlı; tansiyon aleti ve tartı ölçümleri de aynı bağlantıyla gelir. Gelmeyen bir ölçüm varsa <button type="button" class="btn btn-sm" data-hcd-act="open">Bağlantı Kontrolü</button></div>`;
+      body.innerHTML = `<div class="st-status-note">Saatin Health Connect üzerinden bağlı; tansiyon aleti ve tartı ölçümleri de aynı bağlantıyla gelir. Gelmeyen bir ölçüm varsa <button type="button" class="btn btn-sm" data-hcd-act="open">Bağlantı Kontrolü</button>${HC().bpAlertsHintHtml?.() || ""}</div>`;
       return;
     }
     const hasSubset = typeof bridge()?.requestPermissionsFor === "function";
@@ -109,7 +109,8 @@
         : "Bağlı · ilk ölçüm bekleniyor";
       return `<div class="acc-row is-on">
         <div class="acc-main"><strong>${esc(k.title)} <span class="acc-badge">Health Connect</span></strong><span>${line}</span>
-          ${st.diagNote ? `<span class="acc-note is-${esc(st.diagNote.tone)}">${esc(st.diagNote.text)}</span>` : ""}</div>
+          ${st.diagNote ? `<span class="acc-note is-${esc(st.diagNote.tone)}">${esc(st.diagNote.text)}</span>` : ""}
+          ${k.key === "blood_pressure" ? HC().bpAlertsHintHtml?.() || "" : ""}</div>
         <div class="acc-btns">
           <button type="button" class="btn btn-sm" data-acc-act="sync">Eşitle</button>
           <button type="button" class="btn btn-sm" data-hcd-act="open">Kontrol</button>

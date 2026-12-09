@@ -1684,11 +1684,142 @@ function deterministicReportNotifId(seed: string): string {
   return String(404000 + (Math.abs(h) % 900));
 }
 
+// v85 (web v199) — Yeni tansiyon ölçümü için yorumlu bildirim metni. Saatin/aletin kendi uygulamasından farkı: tek bir
+// değer yerine cihaz rozeti + günün saati + 7 günlük kişisel ortalamaya göre fark + uyku/nabız bağlamı + ne yapmalı.
+// Yalnız son 6 saatte alınmış ölçüm bildirilir (eski ölçümlerin geriye dönük eşitlemesi bildirim üretmez).
+async function buildBpReadingNotice(
+  supabase: any,
+  userId: string,
+  settings: any,
+  newRows: Array<{ measured_at: string; systolic: number; diastolic: number; pulse_bpm: number | null; origin_app: string | null; measurement_location: string | null }>,
+): Promise<{ title: string; body: string; color: string; measured_at: string } | null> {
+  const rows = newRows
+    .map((r) => ({ ...r, ms: Date.parse(r.measured_at) }))
+    .filter((r) => Number.isFinite(r.ms))
+    .sort((a, b) => b.ms - a.ms);
+  if (!rows.length) return null;
+  const latest = rows[0];
+  if (Date.now() - latest.ms > 6 * 3600 * 1000 || latest.ms - Date.now() > 10 * 60 * 1000) return null;
+
+  // Aynı oturum: son ölçümden önceki 15 dk içindeki yeni ölçümler (ör. OMRON 3'lü ölçüm) ortalanır.
+  const session = rows.filter((r) => latest.ms - r.ms <= 15 * 60 * 1000);
+  const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const sys = Math.round(avg(session.map((r) => r.systolic)));
+  const dia = Math.round(avg(session.map((r) => r.diastolic)));
+  const pulses = session.map((r) => r.pulse_bpm).filter((v): v is number => Number.isFinite(Number(v)) && v != null);
+  const pulse = pulses.length ? Math.round(avg(pulses)) : null;
+
+  const cat =
+    sys >= 180 || dia >= 110 ? { key: "crisis", label: "Çok yüksek", color: "#cc584c" }
+    : sys >= 160 || dia >= 100 ? { key: "stage2", label: "Evre 2 yüksek", color: "#cc584c" }
+    : sys >= 140 || dia >= 90 ? { key: "high", label: "Yüksek", color: "#f59e0b" }
+    : sys >= 130 || dia >= 85 ? { key: "highnormal", label: "Yüksek-normal", color: "#d4943a" }
+    : sys >= 120 || dia >= 80 ? { key: "normal", label: "Normal", color: "#38bdf8" }
+    : { key: "optimal", label: "Optimal", color: "#5ba87d" };
+  const elevated = cat.key === "crisis" || cat.key === "stage2" || cat.key === "high";
+
+  // Cihaz rozeti (device_source_catalog: paket → marka + tür)
+  let device = "Health Connect";
+  let deviceType = "";
+  const origin = String(latest.origin_app || "").toLowerCase();
+  if (origin) {
+    try {
+      const { data: cat0 } = await supabase.from("device_source_catalog").select("match_key, brand, device_type");
+      const m = (cat0 || [])
+        .filter((c: any) => c?.match_key && origin.includes(String(c.match_key).toLowerCase()))
+        .sort((a: any, b: any) => String(b.match_key).length - String(a.match_key).length)[0];
+      if (m) {
+        device = String(m.brand || device);
+        deviceType = String(m.device_type || "");
+      } else {
+        const seg = origin.split(".").filter((x) => x && !/^(com|net|org|io|app|android|co|health|connect)$/.test(x))[0];
+        if (seg) device = seg.charAt(0).toLocaleUpperCase("tr") + seg.slice(1);
+      }
+    } catch (_) {}
+  }
+  if (!deviceType && /wrist/.test(String(latest.measurement_location || ""))) deviceType = "wrist";
+
+  // Günün saati (İstanbul)
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hour12: false })
+    .formatToParts(new Date(latest.ms));
+  const hh = Number(parts.find((p) => p.type === "hour")?.value || 0) % 24;
+  const mm = parts.find((p) => p.type === "minute")?.value || "00";
+  const period = hh >= 5 && hh < 11 ? "sabah" : hh >= 11 && hh < 17 ? "öğleden sonra" : hh >= 17 && hh < 23 ? "akşam" : "gece";
+  const timeTxt = `${period} ${String(hh).padStart(2, "0")}:${mm}`;
+
+  // 7 günlük kişisel ortalama (bu oturum hariç)
+  const sinceIso = new Date(latest.ms - 7 * 86400 * 1000).toISOString();
+  const sessionStartMs = session[session.length - 1].ms;
+  const { data: hist } = await supabase
+    .from("blood_pressure_logs")
+    .select("measured_at, systolic, diastolic")
+    .eq("user_id", userId)
+    .gte("measured_at", sinceIso)
+    .order("measured_at", { ascending: false })
+    .limit(200);
+  const prior = (hist || []).filter((h: any) => {
+    const t = Date.parse(h.measured_at);
+    return Number.isFinite(t) && (t < sessionStartMs - 60 * 1000 || t > latest.ms + 60 * 1000);
+  });
+  let deltaTxt = "";
+  let avgSys: number | null = null;
+  let avgDia: number | null = null;
+  if (prior.length >= 3) {
+    avgSys = Math.round(avg(prior.map((h: any) => Number(h.systolic))));
+    avgDia = Math.round(avg(prior.map((h: any) => Number(h.diastolic))));
+    const d = sys - avgSys;
+    deltaTxt =
+      Math.abs(d) < 5
+        ? `7 günlük ortalamana (${avgSys}/${avgDia}) yakın`
+        : `7 günlük ortalamanın (${avgSys}/${avgDia}) ${Math.abs(d)} mmHg ${d > 0 ? "üstünde" : "altında"}`;
+  } else {
+    deltaTxt = "kişisel ortalama için birkaç ölçüm daha gerekiyor";
+  }
+
+  // Uyku bağlamı (bugünün kaydı = dün gece)
+  let sleepTxt = "";
+  try {
+    const todayIst = getIstanbulNow().dateStr;
+    const { data: bio } = await supabase
+      .from("daily_biometrics")
+      .select("sleep_seconds")
+      .eq("user_id", userId)
+      .eq("log_date", todayIst)
+      .maybeSingle();
+    const sl = Number(bio?.sleep_seconds || 0);
+    if (sl > 0 && sl < 6 * 3600 && (elevated || cat.key === "highnormal" || (avgSys != null && sys - avgSys >= 5))) {
+      sleepTxt = `Dün gece ${Math.floor(sl / 3600)} sa ${Math.round((sl % 3600) / 60)} dk uyudun; kısa uyku ertesi gün tansiyonu yükseltebilir.`;
+    }
+  } catch (_) {}
+
+  const lines: string[] = [];
+  const devTxt = deviceType === "wrist" ? `${device} (bilek)` : deviceType === "cuff" ? `${device} (kol)` : device;
+  const head = `${devTxt} · ${timeTxt}${pulse != null ? ` · nabız ${pulse}` : ""}${session.length > 1 ? ` · ${session.length} ölçüm ortalaması` : ""}`;
+  lines.push(`${head} — ${deltaTxt}.`);
+  if (cat.key === "crisis") {
+    lines.push("5 dakika oturup dinlendikten sonra tekrar ölç. Değer yine bu düzeydeyse ve göğüs ağrısı, nefes darlığı, şiddetli baş ağrısı ya da görme bozukluğu varsa 112'yi ara.");
+  } else if (elevated) {
+    if (avgSys != null && avgDia != null && (avgSys >= 135 || avgDia >= 85)) {
+      lines.push("Ev ölçümlerinin 7 günlük ortalaması 135/85'in üstünde; uygulamadaki doktor raporunu hekiminle paylaşmanı öneririz.");
+    } else {
+      lines.push("Tek ölçüm tanı koymaz: 1-2 dakika arayla bir ölçüm daha al, ortalamaya bak.");
+    }
+    if (deviceType === "wrist") lines.push("Bilek ölçümünde kolunu kalp hizasında tutmak sonucu daha güvenilir yapar.");
+  }
+  if (pulse != null && pulse >= 100) lines.push("Nabzın yüksek; ölçümden önce 5 dakika sessizce oturmak sonucu daha güvenilir yapar.");
+  if (sleepTxt) lines.push(sleepTxt);
+
+  const firstName = formatAthleteFirstName(settings?.display_name);
+  const emoji = elevated ? "⚠️" : "🩺";
+  const title = `${emoji} ${firstName ? `${firstName}, t` : "T"}ansiyonun ${sys}/${dia} · ${cat.label}`;
+  return { title, body: lines.join("\n"), color: cat.color, measured_at: new Date(latest.ms).toISOString() };
+}
+
 async function sendUserNotification(
   supabase: any,
   userId: string,
   notif: {
-    type: "MORNING_REPORT" | "WORKOUT_REPORT" | "WEEKLY_CEO" | "MONTHLY_CEO" | "HEALTH_ALERT" | "APP_UPDATE" | "ADMIN_ALERT";
+    type: "MORNING_REPORT" | "WORKOUT_REPORT" | "WEEKLY_CEO" | "MONTHLY_CEO" | "HEALTH_ALERT" | "APP_UPDATE" | "ADMIN_ALERT" | "BP_READING";
     title: string;
     body: string;
     payload?: Record<string, any>;
@@ -1738,6 +1869,7 @@ async function sendUserNotification(
         HEALTH_ALERT: "Sağlık & Toparlanma Uyarısı",
         APP_UPDATE: "Uygulama Güncellemesi",
         ADMIN_ALERT: "Yönetim",
+        BP_READING: "Tansiyon Ölçümü",
       };
       const fullBody = String(notif.body || "").trim();
       const firstLine = fullBody.split("\n")[0]?.trim() || "";
@@ -7456,14 +7588,18 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
       // Garmin'dir. (user_integrations.provider varsayılanı "garmin" olduğu için tek başına bağlantı türüne bakılmaz.)
       const primaryBrand = String(settings?.device_brand || "").toLowerCase();
       const garminPrimary = primaryBrand === "garmin" && integration?.provider !== "health_connect";
-      const accessoryOnly = garminPrimary || body.scope === "accessory";
+      // v85 (web v199) — APK v1.0.41 tansiyon izleyicisi `scope: "bp_watch"`: yalnız yeni tansiyon ölçümleri yazılır;
+      // ana saati Health Connect olan kullanıcıda tansiyon tercihi aranmaz (tansiyon zaten Health Connect'ten gelir).
+      const bpWatchOnly = body.scope === "bp_watch";
+      const accessoryOnly = garminPrimary || body.scope === "accessory" || bpWatchOnly;
       const srcPrefTypes = (settings?.source_prefs && typeof settings.source_prefs === "object" ? settings.source_prefs.types : null) || {};
       const accBp = srcPrefTypes?.blood_pressure?.source === "health_connect";
       const accBody = srcPrefTypes?.body?.source === "health_connect";
       const rawDays = accessoryOnly ? [] : Array.isArray(body.days) ? body.days.slice(0, 35) : [];
       const rawActs = accessoryOnly ? [] : Array.isArray(body.activities) ? body.activities.slice(0, 60) : [];
-      const rawBodyRecs = accessoryOnly && !accBody ? [] : Array.isArray(body.body_records) ? body.body_records.slice(0, 30) : [];
-      const rawBpRecs = accessoryOnly && !accBp ? [] : Array.isArray(body.blood_pressure_records) ? body.blood_pressure_records.slice(0, 500) : [];
+      const rawBodyRecs = bpWatchOnly || (accessoryOnly && !accBody) ? [] : Array.isArray(body.body_records) ? body.body_records.slice(0, 30) : [];
+      const bpAllowed = !accessoryOnly || accBp || (bpWatchOnly && !garminPrimary);
+      const rawBpRecs = !bpAllowed ? [] : Array.isArray(body.blood_pressure_records) ? body.blood_pressure_records.slice(0, 500) : [];
       const rawMenstrual = accessoryOnly ? [] : Array.isArray(body.menstrual_dates) ? body.menstrual_dates.slice(0, 20) : [];
       const sourceApp = typeof body.source_app === "string" ? body.source_app.trim().slice(0, 120) : "Health Connect";
 
@@ -7780,6 +7916,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
 
       let syncedBp = 0;
       let filledBpPulse = 0;
+      const newBpRows: any[] = [];
       if (rawBpRecs.length > 0) {
         // v172 — Gelen kayıtların zaman aralığındaki TÜM kaynaklarla (manuel dahil) ±2 dk karşılaştır;
         // eşzamanlı senkron yarışını (user_id, measured_at) tekil indeksi yakalar.
@@ -7865,8 +8002,42 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
             source: "health_connect",
             origin_app: originApp,
           });
-          if (!bpErr) syncedBp++;
+          if (!bpErr) {
+            syncedBp++;
+            newBpRows.push({
+              measured_at: new Date(measuredMs).toISOString(),
+              systolic: sys,
+              diastolic: dia,
+              pulse_bpm: pulse,
+              origin_app: originApp,
+              measurement_location: measLoc || null,
+            });
+          }
           existingBpTimes.push(measuredMs);
+        }
+      }
+
+      // v85 (web v199) — Yeni tansiyon ölçümü bildirimi. Arka plan cihaz anahtarıyla gelen eşitlemede (APK izleyicisi / saatlik
+      // eşitleme) push gider; uygulama açıkken (`notify_new_bp: false`) yalnız yorum döner ve istemci kendi gösterir.
+      // Aynı ölçüm iki kez yazılamadığından (uq_bp_logs_user_measured_at) bir ölçüm için en çok bir bildirim çıkar.
+      let bpNotice: { title: string; body: string } | null = null;
+      if (newBpRows.length > 0) {
+        try {
+          bpNotice = await buildBpReadingNotice(supabase, userId, settings, newBpRows);
+          const wantPush = body.notify_new_bp === true || (body.notify_new_bp !== false && hcTokenUser != null);
+          if (bpNotice && wantPush) {
+            await sendUserNotification(supabase, userId, {
+              type: "BP_READING",
+              title: bpNotice.title,
+              body: bpNotice.body,
+              channel: "reminders",
+              color: bpNotice.color,
+              payload: { tab: "dashboard", focus_card: "bp", measured_at: bpNotice.measured_at },
+              extra_data: { focus_card: "bp", notif_id: deterministicReportNotifId(`BP_READING:${bpNotice.measured_at}`) },
+            });
+          }
+        } catch (e) {
+          console.error("bp notice failed", e);
         }
       }
 
@@ -7890,13 +8061,14 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
       if (accessoryOnly) {
         await supabase.from("sync_logs").insert({
           user_id: userId,
-          job_type: "HEALTH_CONNECT_ACCESSORY_SYNC",
+          job_type: bpWatchOnly ? "HEALTH_CONNECT_BP_WATCH" : "HEALTH_CONNECT_ACCESSORY_SYNC",
           status: "OK",
-          details: { syncedBody, syncedBp, filledBpPulse, bp: accBp, body: accBody, primary: primaryBrand || null, silent: Boolean(body.silent) },
+          details: { syncedBody, syncedBp, filledBpPulse, bp: accBp, body: accBody, primary: primaryBrand || null, silent: Boolean(body.silent), notified: Boolean(bpNotice) },
         });
         return reply({
           ok: true,
-          scope: "accessory",
+          scope: bpWatchOnly ? "bp_watch" : "accessory",
+          bp_notice: bpNotice ? { title: bpNotice.title, body: bpNotice.body } : null,
           synced_days: 0,
           synced_activities: 0,
           synced_body: syncedBody,
@@ -7957,6 +8129,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         synced_bp: syncedBp,
         synced_cycles: syncedCycles,
         daily_analysis: dailyResult,
+        bp_notice: bpNotice ? { title: bpNotice.title, body: bpNotice.body } : null,
       });
     }
 

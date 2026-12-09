@@ -280,6 +280,102 @@
       if (el.dataset.hcAction === "set-source") setPreferredSource(el.value);
       else if (el.dataset.hcAction === "set-secondary") setSecondarySource(el.value);
     });
+    // v199 — Pil kısıtlaması kısayolu (tansiyon bildirimi gecikmesin)
+    document.addEventListener("click", (ev) => {
+      const btn = ev.target?.closest?.("[data-hc-click]");
+      if (!btn) return;
+      if (btn.dataset.hcClick === "battery") {
+        try {
+          window.VitalArcHealthConnect?.openBatteryOptimizationSettings?.();
+          toast("Uygulama bilgisi → Pil → \"Kısıtlamasız\" seç. Samsung'da ayrıca Pil → Arka plan kullanım sınırları → \"Asla uyku moduna geçmeyen uygulamalar\"a VitalArc'ı ekle.");
+        } catch (_) {}
+      }
+    });
+  }
+
+  // v199 — Tansiyon izleyici (APK v1.0.41+): Health Connect'te yeni tansiyon ölçümü 15 dakikada bir arka planda,
+  // uygulama öne geldiğinde ise anında aranır. Pil kısıtlaması varsa Android arka plan kontrolünü erteleyebilir.
+  function hasBpWatch() {
+    return isNativeAvailable() && typeof window.VitalArcHealthConnect.bpWatchNowAsync === "function";
+  }
+  function bpWatchWanted() {
+    return isHealthConnectUser() || accessoryKinds().includes("blood_pressure");
+  }
+  function batteryRestricted() {
+    try {
+      const b = window.VitalArcHealthConnect;
+      if (!b || typeof b.isIgnoringBatteryOptimizations !== "function") return false;
+      return !b.isIgnoringBatteryOptimizations();
+    } catch (_) {
+      return false;
+    }
+  }
+  function bpAlertsHintHtml() {
+    if (!hasBpWatch() || !bpWatchWanted()) return "";
+    if (batteryRestricted()) {
+      return `<span class="acc-note is-warn">Tansiyon bildirimi gecikebilir: Android pil tasarrufu arka plan kontrolünü erteliyor. <button type="button" class="btn btn-sm" data-hc-click="battery">Pil kısıtlamasını kaldır</button></span>`;
+    }
+    return `<span class="acc-note">Yeni tansiyon ölçümü en geç ~15 dk içinde gelir ve bildirim gönderilir.</span>`;
+  }
+
+  const _pendingBp = new Map();
+  let _bpCheckAt = 0;
+  let _bpInFlight = null;
+  function onNativeBpWatchResult(cbId, jsonStr) {
+    const entry = _pendingBp.get(cbId);
+    if (!entry) return;
+    _pendingBp.delete(cbId);
+    let parsed = null;
+    try {
+      parsed = typeof jsonStr === "string" ? JSON.parse(jsonStr) : jsonStr;
+    } catch (_) {}
+    entry(parsed || { ok: false });
+  }
+  // Uygulama öne gelince: yalnız yeni tansiyon ölçümünü sorar (yoksa ağ isteği yok); varsa kartı yeniler ve yorumu gösterir.
+  async function bpQuickCheck(opts = {}) {
+    if (!hasBpWatch() || !bpWatchWanted()) return null;
+    const auth = deps.getAuth?.();
+    if (!auth?.authenticated || !auth?.userId) return null;
+    const st = getStatus();
+    if (st.sdk_code !== 3 || !st.background_sync_configured) {
+      await syncBackgroundConfigIfNeeded(false);
+      if (!getStatus().background_sync_configured) return null;
+    }
+    if (_bpInFlight) return _bpInFlight;
+    if (!opts.force && Date.now() - _bpCheckAt < 45 * 1000) return null;
+    _bpCheckAt = Date.now();
+    const cbId = `bp_${Date.now()}_${++_cbSeq}`;
+    _bpInFlight = new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        _pendingBp.delete(cbId);
+        resolve(null);
+      }, 30000);
+      _pendingBp.set(cbId, (res) => {
+        clearTimeout(timer);
+        resolve(res);
+      });
+      try {
+        window.VitalArcHealthConnect.bpWatchNowAsync(cbId);
+      } catch (_) {
+        clearTimeout(timer);
+        _pendingBp.delete(cbId);
+        resolve(null);
+      }
+    }).then(async (res) => {
+      _bpInFlight = null;
+      if (res?.ok && Number(res.synced_bp) > 0) {
+        try {
+          await window.VitalArcCardio?.reload?.();
+        } catch (_) {}
+        window.VitalArcAccessory?.render?.();
+        const msg = res.notice_title
+          ? `${res.notice_title} — ${String(res.notice_body || "").split("\n")[0]}`
+          : `✓ ${res.synced_bp} yeni tansiyon ölçümü geldi`;
+        toast(msg);
+      }
+      return res;
+    });
+    return _bpInFlight;
   }
 
   function renderConnectionCard() {
@@ -329,7 +425,8 @@
           ? ` · Son arka plan eşitlemesi: <strong>${esc(formatRelativeTr(st.last_bg_sync_at))}</strong>`
           : " · Saatlik arka plan senkronu aktif"
         : "";
-      hintHtml = `Health Connect izinleri aktif (<strong>${esc(st.granted_count)}/${esc(st.total_permissions)}</strong> veri türü)${bgPart}.`;
+      const bpHint = bpAlertsHintHtml();
+      hintHtml = `Health Connect izinleri aktif (<strong>${esc(st.granted_count)}/${esc(st.total_permissions)}</strong> veri türü)${bgPart}.${bpHint ? ` ${bpHint}` : ""}`;
     }
 
     if (badgeEl) {
@@ -676,6 +773,10 @@
     renderConnectionCard,
     onNativeReadResult,
     onNativePermissionResult,
+    // v199 — Tansiyon izleyici (APK v1.0.41)
+    bpQuickCheck,
+    onNativeBpWatchResult,
+    bpAlertsHintHtml,
     // v192 — Bağlantı kontrolü (hc-diagnostics.js)
     onNativeDiagResult: (...a) => window.VitalArcHcDiag?.onNativeDiagResult?.(...a),
     getSettings: () => deps.getSettings?.() || null,

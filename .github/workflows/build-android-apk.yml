@@ -2972,7 +2972,9 @@ jobs:
           import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
           import androidx.health.connect.client.records.Vo2MaxRecord
           import androidx.health.connect.client.records.WeightRecord
+          import androidx.health.connect.client.changes.UpsertionChange
           import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
+          import androidx.health.connect.client.request.ChangesTokenRequest
           import androidx.health.connect.client.request.AggregateRequest
           import androidx.health.connect.client.request.ReadRecordsRequest
           import androidx.health.connect.client.time.TimeRangeFilter
@@ -3016,6 +3018,11 @@ jobs:
               private const val KEY_SECONDARY_SOURCE = "hc_secondary_source"
               const val SECONDARY_NONE = "none"
               private const val BG_WORK_NAME = "vitalarc_hc_periodic_sync"
+              // v1.0.41 — Tansiyon izleyici: 15 dakikada bir Health Connect değişiklik anahtarıyla yalnız yeni tansiyon ölçümünü arar.
+              private const val BP_WATCH_WORK_NAME = "vitalarc_hc_bp_watch"
+              private const val KEY_BP_CHANGES_TOKEN = "hc_bp_changes_token"
+              private const val KEY_BP_WATCH_LAST_AT = "hc_bp_watch_last_at"
+              private const val KEY_BP_WATCH_LAST_ERR = "hc_bp_watch_last_err"
 
               // v1.0.32 — Birden fazla saat/uygulama Health Connect'e yazınca uyku, antrenman ve nabız ölçümleri
               // için tercih edilen kaynak paketi (boş = otomatik). Arka plan senkronu da aynı tercihi kullanır.
@@ -3409,6 +3416,14 @@ jobs:
                       ExistingPeriodicWorkPolicy.UPDATE,
                       req
                   )
+                  val bpReq = PeriodicWorkRequestBuilder<HealthConnectBpWatchWorker>(15, TimeUnit.MINUTES)
+                      .setConstraints(constraints)
+                      .build()
+                  WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                      BP_WATCH_WORK_NAME,
+                      ExistingPeriodicWorkPolicy.UPDATE,
+                      bpReq
+                  )
               }
 
               @JvmStatic
@@ -3422,7 +3437,13 @@ jobs:
                       .apply()
                   try {
                       WorkManager.getInstance(context).cancelUniqueWork(BG_WORK_NAME)
+                      WorkManager.getInstance(context).cancelUniqueWork(BP_WATCH_WORK_NAME)
                   } catch (_: Throwable) {}
+                  context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                      .remove(KEY_BP_CHANGES_TOKEN)
+                      .remove(KEY_BP_WATCH_LAST_AT)
+                      .remove(KEY_BP_WATCH_LAST_ERR)
+                      .apply()
               }
 
               suspend fun postPayloadToBackend(context: Context, daysBack: Int): Pair<Boolean, String?> {
@@ -3540,6 +3561,199 @@ jobs:
                   var sleepStart: Instant? = null,
                   var sleepEnd: Instant? = null
               )
+
+              // v1.0.41 — Tansiyon izleyici. Health Connect başka uygulamalara "yeni veri" haberi vermez; bu yüzden 15 dakikada bir
+              // (Android'in izin verdiği en kısa periyot) ve uygulama öne geldiğinde değişiklik anahtarıyla (changes token) yalnız
+              // yeni/güncellenen tansiyon kayıtları sorulur. Yeni kayıt yoksa ağ isteği yapılmaz (pil dostu). Yeni kayıt varsa
+              // yalnız o ölçümler `scope: "bp_watch"` ile motora gönderilir; motor yeni ölçüm için yorumlu bildirim üretir.
+              // Dönüş: JSON {ok, checked, sent, synced_bp, notice_title, notice_body, err}
+              suspend fun bpWatchTick(context: Context, foreground: Boolean): String {
+                  val out = JSONObject()
+                  val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                  fun fail(code: String): String {
+                      out.put("ok", false)
+                      out.put("err", code)
+                      if (!foreground) prefs.edit().putString(KEY_BP_WATCH_LAST_ERR, code).apply()
+                      return out.toString()
+                  }
+                  val token = prefs.getString(KEY_BG_TOKEN, null)
+                  val urlStr = prefs.getString(KEY_BG_URL, null)
+                  if (token.isNullOrBlank() || urlStr.isNullOrBlank()) return fail("NO_TOKEN")
+                  val client = try {
+                      if (HealthConnectClient.getSdkStatus(context) != HealthConnectClient.SDK_AVAILABLE) return fail("HC_UNAVAILABLE")
+                      HealthConnectClient.getOrCreate(context)
+                  } catch (_: Throwable) {
+                      return fail("HC_INIT_ERR")
+                  }
+                  val granted = try { client.permissionController.getGrantedPermissions() } catch (_: Throwable) { emptySet<String>() }
+                  if (!granted.contains(HealthPermission.getReadPermission(BloodPressureRecord::class))) return fail("BP_PERMISSION_MISSING")
+                  if (!foreground && !granted.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)) {
+                      return fail("BG_PERMISSION_MISSING")
+                  }
+
+                  val recs = mutableListOf<BloodPressureRecord>()
+                  var nextToken: String? = null
+                  val oldToken = prefs.getString(KEY_BP_CHANGES_TOKEN, null)
+                  try {
+                      if (oldToken.isNullOrBlank()) {
+                          // İlk çalışma: anahtar alınır, son 24 saat okunur (motor tekrar eden ölçümü yazmaz, eskiyi bildirmez).
+                          nextToken = client.getChangesToken(ChangesTokenRequest(setOf(BloodPressureRecord::class)))
+                          val resp = client.readRecords(
+                              ReadRecordsRequest(BloodPressureRecord::class, TimeRangeFilter.between(Instant.now().minusSeconds(86400L), Instant.now()))
+                          )
+                          recs.addAll(resp.records)
+                      } else {
+                          var tk: String = oldToken
+                          var guard = 0
+                          while (guard++ < 20) {
+                              val ch = client.getChanges(tk)
+                              if (ch.changesTokenExpired) {
+                                  nextToken = client.getChangesToken(ChangesTokenRequest(setOf(BloodPressureRecord::class)))
+                                  val resp = client.readRecords(
+                                      ReadRecordsRequest(BloodPressureRecord::class, TimeRangeFilter.between(Instant.now().minusSeconds(86400L), Instant.now()))
+                                  )
+                                  recs.clear()
+                                  recs.addAll(resp.records)
+                                  break
+                              }
+                              for (c in ch.changes) {
+                                  if (c is UpsertionChange) {
+                                      val r = c.record
+                                      if (r is BloodPressureRecord) recs.add(r)
+                                  }
+                              }
+                              tk = ch.nextChangesToken
+                              nextToken = tk
+                              if (!ch.hasMore) break
+                          }
+                      }
+                  } catch (e: Throwable) {
+                      return fail("CHANGES_ERR: " + (e.message?.take(60) ?: ""))
+                  }
+
+                  out.put("checked", true)
+                  if (recs.isEmpty()) {
+                      val ed = prefs.edit().putLong(KEY_BP_WATCH_LAST_AT, System.currentTimeMillis()).remove(KEY_BP_WATCH_LAST_ERR)
+                      if (nextToken != null) ed.putString(KEY_BP_CHANGES_TOKEN, nextToken)
+                      ed.apply()
+                      out.put("ok", true)
+                      out.put("sent", 0)
+                      out.put("synced_bp", 0)
+                      return out.toString()
+                  }
+
+                  val hrGranted = granted.contains(HealthPermission.getReadPermission(HeartRateRecord::class))
+                  val bpArr = JSONArray()
+                  for (rec in recs.distinctBy { it.metadata.id }.sortedByDescending { it.time }.take(50)) {
+                      val sysVal = rec.systolic.inMillimetersOfMercury.roundToInt()
+                      val diaVal = rec.diastolic.inMillimetersOfMercury.roundToInt()
+                      if (sysVal !in 60..260 || diaVal !in 30..180) continue
+                      val o = JSONObject()
+                      o.put("measured_at", rec.time.toString())
+                      o.put("systolic", sysVal)
+                      o.put("diastolic", diaVal)
+                      if (hrGranted) {
+                          try {
+                              val recSec = rec.time.epochSecond
+                              val hrResp = client.readRecords(
+                                  ReadRecordsRequest(HeartRateRecord::class, TimeRangeFilter.between(rec.time.minusSeconds(120L), rec.time.plusSeconds(120L)))
+                              )
+                              hrResp.records.flatMap { it.samples }
+                                  .filter { abs(it.time.epochSecond - recSec) <= 120L && it.beatsPerMinute in 25L..240L }
+                                  .minByOrNull { abs(it.time.epochSecond - recSec) }
+                                  ?.let { o.put("pulse_bpm", it.beatsPerMinute) }
+                          } catch (_: Throwable) {}
+                      }
+                      when (rec.bodyPosition) {
+                          BloodPressureRecord.BODY_POSITION_SITTING_DOWN -> "sitting"
+                          BloodPressureRecord.BODY_POSITION_STANDING_UP -> "standing"
+                          BloodPressureRecord.BODY_POSITION_LYING_DOWN -> "lying"
+                          BloodPressureRecord.BODY_POSITION_RECLINING -> "reclining"
+                          else -> null
+                      }?.let { o.put("body_position", it) }
+                      when (rec.measurementLocation) {
+                          BloodPressureRecord.MEASUREMENT_LOCATION_LEFT_WRIST -> "left_wrist"
+                          BloodPressureRecord.MEASUREMENT_LOCATION_RIGHT_WRIST -> "right_wrist"
+                          BloodPressureRecord.MEASUREMENT_LOCATION_LEFT_UPPER_ARM -> "left_upper_arm"
+                          BloodPressureRecord.MEASUREMENT_LOCATION_RIGHT_UPPER_ARM -> "right_upper_arm"
+                          else -> null
+                      }?.let { o.put("measurement_location", it) }
+                      o.put("origin_app", rec.metadata.dataOrigin.packageName)
+                      bpArr.put(o)
+                  }
+
+                  val reqObj = JSONObject()
+                  reqObj.put("action", "ingestHealthConnect")
+                  reqObj.put("scope", "bp_watch")
+                  reqObj.put("blood_pressure_records", bpArr)
+                  reqObj.put("source_app", "Health Connect")
+                  reqObj.put("silent", true)
+                  reqObj.put("run_daily_analysis", false)
+                  reqObj.put("notify_new_bp", !foreground)
+
+                  var conn: HttpURLConnection? = null
+                  return try {
+                      conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                          requestMethod = "POST"
+                          connectTimeout = 15000
+                          readTimeout = 30000
+                          doOutput = true
+                          setRequestProperty("Content-Type", "application/json")
+                          setRequestProperty("x-hc-sync-token", token)
+                      }
+                      OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { w ->
+                          w.write(reqObj.toString())
+                          w.flush()
+                      }
+                      val code = conn.responseCode
+                      if (code in 200..299) {
+                          val txt = try { conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() } } catch (_: Throwable) { "" }
+                          val resp = try { JSONObject(txt) } catch (_: Throwable) { JSONObject() }
+                          val ed = prefs.edit().putLong(KEY_BP_WATCH_LAST_AT, System.currentTimeMillis()).remove(KEY_BP_WATCH_LAST_ERR)
+                          if (nextToken != null) ed.putString(KEY_BP_CHANGES_TOKEN, nextToken)
+                          ed.apply()
+                          out.put("ok", true)
+                          out.put("sent", bpArr.length())
+                          out.put("synced_bp", resp.optInt("synced_bp", 0))
+                          val notice = resp.optJSONObject("bp_notice")
+                          if (notice != null) {
+                              out.put("notice_title", notice.optString("title", ""))
+                              out.put("notice_body", notice.optString("body", ""))
+                          }
+                          out.toString()
+                      } else {
+                          // Anahtar ilerletilmez: aynı ölçümler bir sonraki denemede yeniden gönderilir.
+                          fail("HTTP_$code")
+                      }
+                  } catch (e: Throwable) {
+                      fail(e.message?.take(80) ?: "NET_ERR")
+                  } finally {
+                      conn?.disconnect()
+                  }
+              }
+
+              @JvmStatic
+              fun bpWatchNowAsync(context: Context, callbackId: String) {
+                  CoroutineScope(Dispatchers.IO).launch {
+                      val res = try { bpWatchTick(context, true) } catch (e: Throwable) {
+                          JSONObject().put("ok", false).put("err", e.message?.take(80) ?: "ERR").toString()
+                      }
+                      val js = "window.VitalArcHC && window.VitalArcHC.onNativeBpWatchResult && window.VitalArcHC.onNativeBpWatchResult(" +
+                          JSONObject.quote(callbackId) + "," + JSONObject.quote(res) + ");"
+                      withContext(Dispatchers.Main) { MainActivity.evalJsIfAlive(js) }
+                  }
+              }
+
+              @JvmStatic
+              fun bpWatchStatusJson(context: Context): String {
+                  val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                  return JSONObject()
+                      .put("enabled", prefs.getBoolean(KEY_BG_ENABLED, false))
+                      .put("has_token", !prefs.getString(KEY_BP_CHANGES_TOKEN, null).isNullOrBlank())
+                      .put("last_at", prefs.getLong(KEY_BP_WATCH_LAST_AT, 0L))
+                      .put("last_err", prefs.getString(KEY_BP_WATCH_LAST_ERR, "") ?: "")
+                      .toString()
+              }
 
               suspend fun readHealthPayload(context: Context, daysBackRaw: Int): String {
                   val client = HealthConnectClient.getOrCreate(context)
@@ -4275,6 +4489,7 @@ jobs:
           import android.content.Context
           import androidx.work.CoroutineWorker
           import androidx.work.WorkerParameters
+          import org.json.JSONObject
 
           class HealthConnectSyncWorker(
               appContext: Context,
@@ -4286,6 +4501,23 @@ jobs:
                   return when {
                       err == "NO_TOKEN" || err == "HC_UNAVAILABLE" || err == "BG_PERMISSION_MISSING" -> Result.success()
                       err != null && err.startsWith("AUTH_") -> Result.failure()
+                      else -> Result.retry()
+                  }
+              }
+          }
+
+          // v1.0.41 — 15 dakikalık tansiyon izleyici (Health Connect değişiklik anahtarı; yeni ölçüm yoksa ağ isteği yok)
+          class HealthConnectBpWatchWorker(
+              appContext: Context,
+              workerParams: WorkerParameters
+          ) : CoroutineWorker(appContext, workerParams) {
+              override suspend fun doWork(): Result {
+                  val res = try { JSONObject(HealthConnectHelper.bpWatchTick(applicationContext, false)) } catch (_: Throwable) { JSONObject() }
+                  if (res.optBoolean("ok", false)) return Result.success()
+                  val err = res.optString("err", "")
+                  return when {
+                      err == "NO_TOKEN" || err == "HC_UNAVAILABLE" || err == "BG_PERMISSION_MISSING" || err == "BP_PERMISSION_MISSING" -> Result.success()
+                      err.startsWith("HTTP_401") || err.startsWith("HTTP_403") -> Result.success()
                       else -> Result.retry()
                   }
               }
@@ -4732,6 +4964,43 @@ jobs:
                   @JavascriptInterface
                   public String getSecondarySource() {
                       return HealthConnectHelper.getSecondarySource(MainActivity.this);
+                  }
+
+                  // v1.0.41 — Tansiyon izleyici: uygulama öne gelince anında kontrol + durum
+                  @JavascriptInterface
+                  public void bpWatchNowAsync(String callbackId) {
+                      HealthConnectHelper.bpWatchNowAsync(MainActivity.this, callbackId);
+                  }
+
+                  @JavascriptInterface
+                  public String bpWatchStatusJson() {
+                      return HealthConnectHelper.bpWatchStatusJson(MainActivity.this);
+                  }
+
+                  // v1.0.41 — Pil kısıtlaması: arka plan kontrolünün ertelenmemesi için VitalArc "Kısıtlamasız" yapılabilir.
+                  @JavascriptInterface
+                  public boolean isIgnoringBatteryOptimizations() {
+                      try {
+                          android.os.PowerManager pm = (android.os.PowerManager) getSystemService(android.content.Context.POWER_SERVICE);
+                          return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+                      } catch (Throwable t) {
+                          return false;
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public void openBatteryOptimizationSettings() {
+                      runOnUiThread(() -> {
+                          try {
+                              Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                              i.setData(Uri.parse("package:" + getPackageName()));
+                              startActivity(i);
+                          } catch (Throwable t) {
+                              try {
+                                  startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                              } catch (Throwable ignored) {}
+                          }
+                      });
                   }
               }
 

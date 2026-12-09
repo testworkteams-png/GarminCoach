@@ -657,6 +657,8 @@ async function loadAllData() {
     }
 
     autoSyncGarminOnLaunch();
+    // v199 — Health Connect tansiyon izleyici: açılışta yeni ölçümü hemen sor (APK v1.0.41+)
+    setTimeout(() => window.VitalArcHC?.bpQuickCheck?.(), 2500);
     // Yönetim paneli sürüm/telefon rozeti için istemci bilgisini bildir (değiştiyse veya günde bir)
     window.VitalArcUpdater?.syncUserPrefs?.(apiCall, state.settings);
     // v151 — İlk giriş anketi (yeni hesapta bir kez otomatik açılır) ve Ayarlar → Hedeflerim
@@ -9192,6 +9194,17 @@ async function showWorkoutReportLocalNotification(data) {
   }
 }
 
+// v199 — Tansiyon ölçümü bildirimi: ana ekrandaki tansiyon kartına kaydır.
+function focusBpCardFromNotif() {
+  setTimeout(() => {
+    const el = document.getElementById("lab-bp-latest");
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("card-focus-pulse");
+    setTimeout(() => el.classList.remove("card-focus-pulse"), 2200);
+  }, 260);
+}
+
 window.handleNativeNotifRoute = function () {
   const raw = window.GarminNativeNotif?.consumePendingNotifRoute?.();
   if (!raw) return;
@@ -9233,6 +9246,7 @@ window.handleNativeNotifRoute = function () {
     if (isDailyPush || data.focus_card === "ai-daily-insight-card") {
       setTimeout(() => window.focusAiInsightCard?.(), 180);
     }
+    if (data.type === "BP_READING" || data.focus_card === "bp") focusBpCardFromNotif();
   };
   if (state.auth.authenticated) {
     loadAllData().then(runRoute).catch(runRoute);
@@ -10152,6 +10166,8 @@ function initCapacitorBackButton() {
     capApp.addListener("appStateChange", ({ isActive }) => {
       if (isActive) {
         triggerThrottledSwUpdate();
+        // v199 — Uygulama öne gelince yeni tansiyon ölçümü anında aranır (yeni ölçüm yoksa ağ isteği yapılmaz).
+        if (state.auth.authenticated) window.VitalArcHC?.bpQuickCheck?.();
       }
     });
   } catch (_) {}
