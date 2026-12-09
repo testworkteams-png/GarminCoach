@@ -4316,6 +4316,10 @@ jobs:
 
                               val aObj = JSONObject()
                               aObj.put("hc_uid", ex.metadata.id)
+                              // v1.0.43 — Kayıt yöntemi (1 kullanıcı başlattı, 2 otomatik algılandı, 3 elle, 0 bilinmiyor) ve
+                              // kaynak uygulama: sunucu otomatik algılanan yürüyüşlere antrenman bildirimi göndermez.
+                              try { aObj.put("recording_method", ex.metadata.recordingMethod) } catch (_: Throwable) {}
+                              aObj.put("origin_app", ex.metadata.dataOrigin.packageName)
                               aObj.put("exercise_type", ex.exerciseType)
                               aObj.put("activity_type", mapExerciseType(ex.exerciseType))
                               ex.title?.takeIf { it.isNotBlank() }?.let { aObj.put("activity_name", it) }

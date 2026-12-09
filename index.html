@@ -3137,6 +3137,22 @@
       <div class="st-form-actions" style="margin-top:12px;">
         <button type="button" class="btn btn-cyan btn-sm" id="btn-adm-save-garmin" onclick="window.GarminAdmin?.saveUserGarmin?.()">Garmin Anahtarını Tanımla &amp; Test Et</button>
       </div>
+      <!-- v204 — Yöneticiden kullanıcıya tek seferlik bildirim (ör. hatalı bildirim düzeltmesi) -->
+      <div class="adm-modal-divider"></div>
+      <div class="card-sub" style="margin-bottom:8px;">Kullanıcıya bildirim gönder (telefon + uygulama içi)</div>
+      <div class="st-form-2col">
+        <div class="field st-col-span-2">
+          <label for="adm-notice-title">Başlık</label>
+          <input id="adm-notice-title" type="text" maxlength="80" placeholder="Örn. Bugünkü yürüyüş bildirimleri hakkında" />
+        </div>
+        <div class="field st-col-span-2">
+          <label for="adm-notice-body">Metin</label>
+          <textarea id="adm-notice-body" rows="4" maxlength="600" placeholder="Kullanıcıya gidecek açıklama"></textarea>
+        </div>
+      </div>
+      <div class="st-form-actions" style="margin-top:12px;">
+        <button type="button" class="btn btn-sm" id="btn-adm-send-notice" data-adm-send-notice>Bildirimi Gönder</button>
+      </div>
     </div>
   </div>
 

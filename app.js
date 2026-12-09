@@ -8,7 +8,7 @@ const INVITE_REGISTRATION_ENABLED = true;
 const ALERT_ACK_STORAGE_KEY = "garmincoach_ack_alerts_v1";
 const ALLOWED_GARMIN_HOSTS = new Set(["personal.connectapi.garmin.com", "connectapi.garmin.com"]);
 const ACTIVITY_LIST_COLS =
-  "activity_id,activity_name,activity_type,start_time_local,duration_seconds,distance_meters,calories,avg_hr,max_hr,avg_speed,avg_cadence,elevation_gain,aerobic_te,anaerobic_te,training_load,start_lat,start_lon,location_name,hr_zones,exercise_sets,muscle_heatmap,session_comparison,ai_post_workout_analysis,created_at,user_id,post_workout_notified_at";
+  "activity_id,activity_name,activity_type,start_time_local,duration_seconds,distance_meters,calories,avg_hr,max_hr,avg_speed,avg_cadence,elevation_gain,aerobic_te,anaerobic_te,training_load,start_lat,start_lon,location_name,hr_zones,exercise_sets,muscle_heatmap,session_comparison,ai_post_workout_analysis,created_at,user_id,post_workout_notified_at,auto_detected";
 
 const authStorageAdapter = {
   getItem(key) {
@@ -6060,7 +6060,7 @@ function renderWorkouts() {
         <span class="wk-row-ic" style="color:${meta.color};">${getActivityTypeSvg(a.activity_type)}</span>
         <div class="wk-row-main">
           <div class="wk-row-title">${escapeHtml(a.activity_name)}</div>
-          <div class="wk-row-meta">${escapeHtml(dStr)} · ${escapeHtml(clock)}${locTxt}</div>
+          <div class="wk-row-meta">${escapeHtml(dStr)} · ${escapeHtml(clock)}${locTxt}${a.auto_detected ? ` · <span class="wk-row-auto" title="Saatin ya da telefonun kendiliğinden algıladığı hareket; antrenman raporu gönderilmez">Otomatik algılandı</span>` : ""}</div>
         </div>
         <div class="wk-row-right">
           <div class="wk-row-val mono">${escapeHtml(m.primary)}</div>

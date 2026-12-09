@@ -1587,6 +1587,65 @@ const HC_ACTIVITY_DEFAULT_NAMES: Record<string, string> = {
   other: "Antrenman",
 };
 
+const HC_EN_TITLE_TR: Record<string, string> = {
+  walk: "Yürüyüş",
+  walking: "Yürüyüş",
+  run: "Koşu",
+  running: "Koşu",
+  treadmill: "Koşu Bandı",
+  bike: "Bisiklet",
+  biking: "Bisiklet",
+  cycling: "Bisiklet",
+  "outdoor bike": "Bisiklet",
+  swim: "Yüzme",
+  swimming: "Yüzme",
+  "strength training": "Kuvvet Antrenmanı",
+  weights: "Ağırlık",
+  workout: "Antrenman",
+  "racket sports": "Raket Sporları",
+  tennis: "Tenis",
+  hike: "Doğa Yürüyüşü",
+  hiking: "Doğa Yürüyüşü",
+  yoga: "Yoga",
+  pilates: "Pilates",
+  elliptical: "Eliptik",
+  rowing: "Kürek",
+  hiit: "HIIT Antrenmanı",
+  aerobic: "Aerobik",
+  "aerobic workout": "Aerobik",
+  sport: "Spor",
+};
+
+// v90 — Kullanıcının başlatmadığı (saat/telefonun kendiliğinden algıladığı) oturum mu?
+// Health Connect Metadata.recordingMethod: 1 kullanıcı başlattı, 2 otomatik, 3 elle girildi, 0/yok bilinmiyor.
+// Bilinmiyorsa (eski APK ya da kaynak uygulama yazmamış): yürüyüş otomatik sayılır — Fitbit, Samsung Health ve
+// Google Fit gün içi yürümeyi kendiliğinden oturum olarak yazar; diğer türler (koşu, kuvvet, yüzme…) antrenman kalır.
+function isHcAutoDetectedSession(actType: string, recordingMethod: number | null): boolean {
+  if (recordingMethod === 2) return true;
+  if (recordingMethod === 1 || recordingMethod === 3) return false;
+  return actType === "walking";
+}
+
+// v90 — Aynı hareket birden çok kaynaktan gelirse hangisi kalır? (yüksek puan kazanır, eşitte ilk gelen kalır)
+// 1) Kayıt yöntemi: kullanıcı başlattı > elle girildi > bilinmiyor > otomatik algılandı.
+// 2) Kaynak: saatin kendi uygulaması (Fitbit, Samsung Health, Garmin) > telefonun hareket algılaması (Google Fit vb.).
+// Böylece etkinlik hangi cihazdan başlatıldıysa o kayıt yazılır; otomatik kopyalar atılır.
+const HC_WATCH_SOURCE_APPS = new Set([
+  "com.fitbit.FitbitMobile",
+  "com.sec.android.app.shealth",
+  "com.garmin.android.apps.connectmobile",
+  "com.google.android.apps.fitbit",
+  "com.withings.wiscale2",
+  "com.huawei.health",
+  "com.xiaomi.wearable",
+  "com.mi.health",
+]);
+function hcSessionRank(recordingMethod: number | null, sourceApp: string | null): number {
+  const methodRank = recordingMethod === 1 ? 3 : recordingMethod === 3 ? 2 : recordingMethod === 2 ? 0 : 1;
+  const srcRank = sourceApp == null ? 1 : HC_WATCH_SOURCE_APPS.has(sourceApp) ? 2 : 0;
+  return methodRank * 10 + srcRank;
+}
+
 function resolveHcActivityTypeAndName(rawTypeSlug: any, exerciseTypeNum: any, rawTitle: any): { type: string; name: string } {
   const slug = String(rawTypeSlug || "").trim().toLowerCase();
   let actType = VALID_HC_ACTIVITY_TYPES.has(slug) ? slug : "";
@@ -1612,7 +1671,9 @@ function resolveHcActivityTypeAndName(rawTypeSlug: any, exerciseTypeNum: any, ra
     actType = numMap[code] || "other";
   }
   const cleanTitle = typeof rawTitle === "string" ? rawTitle.replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 120) : "";
-  const actName = cleanTitle || HC_ACTIVITY_DEFAULT_NAMES[actType] || "Antrenman";
+  // v90 — Fitbit / Google Fit başlıkları İngilizce gelir ("Walk", "Strength training"); genel adlar Türkçeleştirilir.
+  const trTitle = HC_EN_TITLE_TR[cleanTitle.toLowerCase()] || "";
+  const actName = trTitle || cleanTitle || HC_ACTIVITY_DEFAULT_NAMES[actType] || "Antrenman";
   return { type: actType, name: actName };
 }
 
@@ -2409,6 +2470,7 @@ async function notifyNewWorkoutsForUser(
     .select("activity_id,activity_name,activity_type,start_time_local,duration_seconds,distance_meters,calories,avg_hr,max_hr,aerobic_te,anaerobic_te,training_load,hr_zones,session_comparison")
     .eq("user_id", uid)
     .is("post_workout_notified_at", null)
+    .eq("auto_detected", false) // v90 — otomatik algılanan hareket antrenman raporu almaz
     .gte("start_time_local", cutoff36h)
     .order("start_time_local", { ascending: false })
     .limit(3);
@@ -5433,6 +5495,27 @@ Deno.serve(async (req: Request) => {
 
       // v141 — Yönetici "Konumu şimdi yenile": kullanıcının telefonuna sessiz FCM (LOCATION_REQUEST) gönderir;
       // APK arka planda son bilinen konumu reportBackgroundLocation ile bildirir. Kullanıcı izni şarttır.
+      // v204 — Yöneticiden kullanıcıya tek seferlik bildirim (ör. hatalı otomatik bildirim için düzeltme).
+      if (action === "adminSendUserNotice") {
+        const targetId = String(body.target_user_id || "").trim();
+        if (!HC_UUID_RE.test(targetId)) return reply({ ok: false, error: "Geçersiz kullanıcı." }, 400);
+        const title = String(body.title || "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 80);
+        const text = String(body.body || "").replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, " ").trim().slice(0, 600);
+        if (!title || !text) return reply({ ok: false, error: "Başlık ve metin gerekli." }, 400);
+        const { data: tSet } = await supabase.from("athlete_settings").select("user_id").eq("user_id", targetId).maybeSingle();
+        if (!tSet) return reply({ ok: false, error: "Kullanıcı bulunamadı." }, 404);
+        const sent: any = await sendUserNotification(supabase, targetId, {
+          type: "HEALTH_ALERT",
+          title,
+          body: text,
+          payload: { tab: "dashboard", kind: "admin_notice", by: authUser?.id || null },
+          channel: "reminders",
+          color: "#D4943A",
+          extra_data: { tab: "dashboard" },
+        });
+        return reply({ ok: true, push_status: sent?.push_status || null });
+      }
+
       if (action === "adminRequestLocation") {
         const targetId = String(body.target_user_id || "").trim();
         if (!HC_UUID_RE.test(targetId)) return reply({ ok: false, error: "Geçersiz kullanıcı." }, 400);
@@ -7782,10 +7865,79 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         for (const ea of exActs || []) exActMap.set(Number(ea.activity_id), ea);
       }
 
+      // v90 — Kaynaklar arası kopya ayıklama: aynı yürüyüşü hem Fitbit hem Google Fit / Samsung Health yazabilir
+      // (farklı hc_uid → farklı activity_id). APK aynı paket içindeki çakışmaları ayıklıyor; farklı eşitlemelerde
+      // gelenleri burada, veritabanındaki kayıtla ≥%50 zaman çakışmasına bakarak ayıklarız.
+      type ExistingSpan = { id: number; s: number; e: number; rank: number };
+      const existingSpans: ExistingSpan[] = [];
+      if (actCandidates.length > 0) {
+        const startsMs = actCandidates.map((c) => Date.parse(c.startIso)).filter((t) => Number.isFinite(t));
+        if (startsMs.length) {
+          const fromIso = new Date(Math.min(...startsMs) - 12 * 3600 * 1000).toISOString();
+          const toIso = new Date(Math.max(...startsMs) + 12 * 3600 * 1000).toISOString();
+          const { data: nearActs } = await supabase
+            .from("activities")
+            .select("activity_id,start_time_local,duration_seconds,recording_method,source_app")
+            .eq("user_id", userId)
+            .gte("start_time_local", fromIso)
+            .lte("start_time_local", toIso);
+          for (const r of nearActs || []) {
+            const sMs = Date.parse(String(r.start_time_local));
+            if (!Number.isFinite(sMs)) continue;
+            existingSpans.push({
+              id: Number(r.activity_id),
+              s: sMs,
+              e: sMs + Math.max(60, Number(r.duration_seconds || 0)) * 1000,
+              rank: hcSessionRank(r.recording_method != null ? Number(r.recording_method) : null, r.source_app || null),
+            });
+          }
+        }
+      }
+      const overlapShare = (aS: number, aE: number, bS: number, bE: number) => {
+        const ov = Math.min(aE, bE) - Math.max(aS, bS);
+        if (ov <= 0) return 0;
+        return ov / Math.max(1, Math.min(aE - aS, bE - bS));
+      };
+      let skippedDuplicates = 0;
+      let autoDetectedCount = 0;
+      const recMethodStats: Record<string, number> = {};
+
       for (const item of actCandidates) {
         const a = item.raw;
         const { type: actType, name: actName } = resolveHcActivityTypeAndName(a.activity_type, a.exercise_type, a.activity_name);
         const durSec = clampOptNum(a.duration_seconds, 1, 86400, true) ?? 60;
+        const recMethodRaw = a.recording_method != null && a.recording_method !== "" ? Number(a.recording_method) : null;
+        const recordingMethod = recMethodRaw != null && Number.isInteger(recMethodRaw) && recMethodRaw >= 0 && recMethodRaw <= 3 ? recMethodRaw : null;
+        const sourceApp = typeof a.origin_app === "string" ? a.origin_app.trim().slice(0, 120) || null : null;
+        const isAuto = isHcAutoDetectedSession(actType, recordingMethod);
+        // Kullanıcı kararı (2026-12-09): antrenman raporu YALNIZ elle başlatılan (Health Connect recordingMethod = 1)
+        // ve yürüyüş olmayan etkinliğe gider. Otomatik algılanan ya da yöntemi bilinmeyen her hareket (yürüyüş, koşu…)
+        // ve düzenli / düzensiz her yürüyüş bildirimsiz kaydedilir.
+        const noNotify = recordingMethod !== 1 || actType === "walking";
+        const myRank = hcSessionRank(recordingMethod, sourceApp);
+        const statKey = `${sourceApp || "?"}:${recordingMethod ?? "-"}`;
+        recMethodStats[statKey] = (recMethodStats[statKey] || 0) + 1;
+        {
+          const sMs = Date.parse(item.startIso);
+          const eMs = sMs + Math.max(60, durSec) * 1000;
+          const dup = Number.isFinite(sMs)
+            ? existingSpans.find((x) => x.id !== item.actId && overlapShare(sMs, eMs, x.s, x.e) >= 0.5)
+            : null;
+          if (dup) {
+            if (myRank > dup.rank) {
+              // Daha güvenilir kayıt (kullanıcının başlattığı / saatin kendi uygulaması) zayıf kopyanın yerini alır.
+              await supabase.from("activities").delete().eq("user_id", userId).eq("activity_id", dup.id);
+              existingSpans.splice(existingSpans.indexOf(dup), 1);
+            } else {
+              skippedDuplicates++;
+              continue;
+            }
+          }
+          if (Number.isFinite(sMs) && !existingSpans.some((x) => x.id === item.actId)) {
+            existingSpans.push({ id: item.actId, s: sMs, e: eMs, rank: myRank });
+          }
+        }
+        if (isAuto) autoDetectedCount++;
         const distM = clampOptNum(a.distance_meters, 0, 500000, false) ?? 0;
         const calVal = clampOptNum(a.calories, 0, 20000, true) ?? 0;
         const elevGain = clampOptNum(a.elevation_gain, 0, 20000, false) ?? 0;
@@ -7873,6 +8025,11 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
             ai_post_workout_analysis: (durChanged && prevIsDefaultHc) || !prevAct?.ai_post_workout_analysis
               ? freshAiPost
               : prevAct.ai_post_workout_analysis,
+            auto_detected: isAuto,
+            recording_method: recordingMethod,
+            source_app: sourceApp,
+            // Otomatik algılanan hareket ve yürüyüş için antrenman raporu bildirimi gönderilmez (işlenmiş sayılır).
+            ...(noNotify && !prevAct?.post_workout_notified_at ? { post_workout_notified_at: new Date().toISOString() } : {}),
           },
           { onConflict: "user_id,activity_id" }
         );
@@ -8144,7 +8301,11 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         user_id: userId,
         job_type: "HEALTH_CONNECT_SYNC",
         status: "OK",
-        details: { syncedDays, syncedActivities, syncedBody, syncedBp, filledBpPulse, syncedCycles, sourceApp, silent: Boolean(body.silent) },
+        details: {
+          syncedDays, syncedActivities, syncedBody, syncedBp, filledBpPulse, syncedCycles, sourceApp, silent: Boolean(body.silent),
+          // v90 — otomatik algılanan / kaynaklar arası kopya istatistiği (kaynak paket:kayıt yöntemi → adet)
+          autoDetected: autoDetectedCount, skippedDuplicates, ...(Object.keys(recMethodStats).length ? { recMethods: recMethodStats } : {}),
+        },
       });
 
       return reply({

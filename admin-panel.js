@@ -973,6 +973,37 @@
     }
   }
 
+  // v204 — Kullanıcıya tek seferlik yönetici bildirimi (telefon push + uygulama içi kayıt).
+  async function sendUserNotice() {
+    const target_user_id = document.getElementById("adm-edit-uid")?.value;
+    const title = (document.getElementById("adm-notice-title")?.value || "").trim();
+    const text = (document.getElementById("adm-notice-body")?.value || "").trim();
+    if (!target_user_id || !title || !text) {
+      window.showToast?.("Başlık ve metin gerekli.");
+      return;
+    }
+    const who = _state.editingUser?.display_name || "kullanıcı";
+    if (!window.confirm(`"${title}" bildirimi ${who} adlı kullanıcıya gönderilsin mi?`)) return;
+    const btn = document.getElementById("btn-adm-send-notice");
+    if (btn) btn.disabled = true;
+    try {
+      const json = await callApi({ action: "adminSendUserNotice", target_user_id, title, body: text });
+      window.showToast?.(json.push_status === "SENT" ? "Bildirim telefona gönderildi." : "Bildirim uygulama içine kaydedildi (push iletilemedi).");
+      document.getElementById("adm-notice-title").value = "";
+      document.getElementById("adm-notice-body").value = "";
+    } catch (err) {
+      window.showToast?.(`Hata: ${err.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+  document.addEventListener("click", (ev) => {
+    if (ev.target?.closest?.("[data-adm-send-notice]")) {
+      ev.preventDefault();
+      sendUserNotice();
+    }
+  });
+
   async function requestLocation(uid, btn) {
     if (btn) {
       btn.disabled = true;
