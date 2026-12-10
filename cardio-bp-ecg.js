@@ -1104,6 +1104,13 @@
             statusLabel: bpCat.label,
             color: bpCat.color,
             source: bpRow.source,
+            // v220 — Sağlık merkezi: son 30 günde tansiyon ölçen cihazlar (çoklu cihaz rozeti)
+            devices: [...new Set(
+              _bpLogs
+                .filter((r) => Date.parse(String(r.measured_at || "")) >= Date.now() - 30 * 86400000)
+                .map((r) => bpDevice(r).short)
+                .filter(Boolean)
+            )].slice(0, 3),
           }
         : { hasData: false },
       ecg: ecgRow
@@ -1116,6 +1123,7 @@
             dateShort: fmtDateShort(ecgRow.recorded_at),
             color: ecgCat.color,
             source: ecgRow.source,
+            device: originLabel(ecgRow.origin_app) || (ecgRow.source === "manual" ? "Elle" : ecgRow.source === "health_connect" ? "HC" : "Belge"),
           }
         : { hasData: false },
     };

@@ -229,7 +229,7 @@
     reports: [],
     series: [],
     selectedReportId: "all",
-    healthSubTab: "labs",
+    healthSubTab: "overview",
     aiExpanded: false,
     detailTest: null,
     detailChart: null,
@@ -411,17 +411,19 @@
 
   // ---------- Sub-Tab & Modern Biomarker Helpers ----------
   function switchHealthSubTab(tab) {
-    const clean = tab === "meds" ? "meds" : tab === "cycle" ? "cycle" : "labs";
+    const clean = tab === "meds" ? "meds" : tab === "cycle" ? "cycle" : tab === "labs" ? "labs" : "overview";
     st.healthSubTab = clean;
     document.querySelectorAll("#health-sub-nav .health-sub-btn").forEach((btn) => {
       const isAct = btn.getAttribute("data-health-sub") === clean;
       btn.classList.toggle("active", isAct);
       btn.setAttribute("aria-selected", isAct ? "true" : "false");
     });
+    document.getElementById("health-panel-overview")?.classList.toggle("hidden", clean !== "overview");
     document.getElementById("health-panel-labs")?.classList.toggle("hidden", clean !== "labs");
     document.getElementById("health-panel-meds")?.classList.toggle("hidden", clean !== "meds");
     document.getElementById("health-panel-cycle")?.classList.toggle("hidden", clean !== "cycle");
     if (clean === "cycle") window.GarminCycle?.renderHealthPanel?.();
+    if (clean === "overview") window.VitalArcHealthHub?.render?.();
   }
 
   function toggleLabAiExpand() {
@@ -1508,7 +1510,7 @@
     st.sb = sb || null;
     bindInput();
     bindDelegatedLabListeners();
-    switchHealthSubTab(st.healthSubTab || "labs");
+    switchHealthSubTab(st.healthSubTab || "overview");
     if (!window.__GC_LAB_ESC_BOUND) {
       window.__GC_LAB_ESC_BOUND = true;
       document.addEventListener("keydown", (ev) => {
@@ -1629,7 +1631,18 @@
   window.removeLabDraftRow = removeRow;
   window.submitLabModal = saveDraft;
   window.deleteLabReport = removeReport;
+  // v220 — Sağlık merkezi (health-hub.js) için özet: rapor sayısı, son tarih, son değeri referans dışı olanlar.
+  function getSummary() {
+    const reports = Array.isArray(st.reports) ? st.reports : [];
+    const latestDate = reports.reduce((m, r) => (r.report_date && (!m || r.report_date > m) ? r.report_date : m), null);
+    const abnormal = (st.series || [])
+      .filter((s) => s.isAbnormal)
+      .map((s) => ({ name: s.name, value: s.latest?.value, unit: s.latest?.unit || "", flag: s.latest?.flag, date: s.latest?.date }));
+    return { reportCount: reports.length, latestDate, abnormal };
+  }
+
   window.GarminLabs = {
+    getSummary,
     initForUser,
     reset,
     refresh,

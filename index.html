@@ -2433,6 +2433,9 @@
       <!-- TAB 6: VÜCUT (HONOR SCALE 2) -->
       <section id="tab-body" class="tab-panel">
         <div class="health-sub-nav" id="body-sub-nav" role="tablist" aria-label="Sağlık Modülleri">
+          <button type="button" class="health-sub-btn" role="tab" aria-selected="false" onclick="openHealthSection('overview')">
+            <span>Özet</span>
+          </button>
           <button type="button" class="health-sub-btn active" role="tab" aria-selected="true">
             <span>Vücut</span>
           </button>
@@ -2499,10 +2502,13 @@
       <!-- TAB 7: SAĞLIK (v95 — TRİYAJ, VÜCUT SİSTEMLERİ & SAKİN İLAÇ AKIŞI) -->
       <section id="tab-health" class="tab-panel">
         <div class="health-sub-nav" id="health-sub-nav" role="tablist" aria-label="Sağlık Modülleri">
+          <button type="button" class="health-sub-btn active" role="tab" aria-selected="true" data-health-sub="overview" onclick="switchHealthSubTab('overview')">
+            <span>Özet</span>
+          </button>
           <button type="button" class="health-sub-btn" role="tab" aria-selected="false" onclick="openHealthSection('body')">
             <span>Vücut</span>
           </button>
-          <button type="button" class="health-sub-btn active" role="tab" aria-selected="true" data-health-sub="labs" onclick="switchHealthSubTab('labs')">
+          <button type="button" class="health-sub-btn" role="tab" aria-selected="false" data-health-sub="labs" onclick="switchHealthSubTab('labs')">
             <span>Tahlil</span>
             <span class="health-seg-badge mono" id="health-seg-lab-badge">--</span>
           </button>
@@ -2516,8 +2522,13 @@
           </button>
         </div>
 
+        <!-- PANEL 0: ÖZET (v220 — Sağlık merkezi: dikkat isteyenler + vücut sistemleri, health-hub.js) -->
+        <div id="health-panel-overview" class="health-sub-panel">
+          <div id="hh-root" class="hh-root" aria-live="polite"></div>
+        </div>
+
         <!-- PANEL 1: KAN TAHLİLİ -->
-        <div id="health-panel-labs" class="health-sub-panel">
+        <div id="health-panel-labs" class="health-sub-panel hidden">
           <div class="health-triage-hero" id="lab-triage-hero">
             <div class="health-triage-top">
               <div class="health-triage-title-group">
@@ -3359,6 +3370,7 @@
   <script defer src="home-layout.js"></script>
   <script defer src="daily-finding.js"></script>
   <script defer src="home-widgets.js"></script>
+  <script defer src="health-hub.js"></script>
   <script defer src="watch-compare.js"></script>
   <script defer src="ai-provider-settings.js"></script>
   <script defer src="app.js"></script>

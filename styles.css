@@ -20111,6 +20111,57 @@ html[data-theme="weather_sunny"] .va-hw-tile {
 }
 /* v219 — Döngü sekmesi de görünürken (4 öğe) dar ekranda sayaç rozetleri gizlenir, etiketler kesilmez. */
 @media (max-width: 440px) {
-  #health-sub-nav:not(:has(#health-sub-btn-cycle.hidden)) .health-seg-badge { display: none; }
+  .health-sub-nav .health-seg-badge { display: none; } /* v220 — Özet eklenince 4–5 öğe: dar ekranda rozetler gizli */
   .health-sub-btn { gap: 4px; }
 }
+
+/* ============================================================
+   v220 — Sağlık merkezi (Sağlık › Özet, health-hub.js)
+   ============================================================ */
+.hh-root { display: flex; flex-direction: column; gap: 18px; }
+.hh-attn {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 12px 14px; border-radius: 16px;
+  border: 1px solid var(--accent, var(--amber));
+  background: var(--bg-card);
+}
+.hh-attn.is-crit { border-color: var(--red, #cc584c); }
+.hh-attn-label { font-size: 11px; letter-spacing: 0.08em; color: var(--accent, var(--amber)); padding: 2px 0 6px; }
+.hh-attn.is-crit .hh-attn-label { color: var(--red, #cc584c); }
+.hh-attn-item, .hh-row {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: 56px; padding: 8px 0; text-align: left;
+  background: transparent; border: none; color: var(--text); font-family: inherit; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.hh-attn-item + .hh-attn-item { border-top: 1px solid var(--border); }
+.hh-attn-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hh-attn-copy strong { font-size: 15px; font-weight: 600; }
+.hh-attn-copy span { font-size: 12.5px; color: var(--text-secondary); line-height: 1.4; }
+.hh-attn.is-clear { flex-direction: row; align-items: center; gap: 12px; border-color: var(--border); }
+.hh-attn.is-clear div { display: flex; flex-direction: column; gap: 2px; }
+.hh-attn.is-clear strong { font-size: 15px; font-weight: 600; }
+.hh-attn.is-clear span { font-size: 12.5px; color: var(--text-secondary); }
+.hh-attn-ok { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; color: var(--emerald, #5ba87d); border: 1px solid currentColor; }
+.hh-attn-ok svg { width: 16px; height: 16px; }
+.hh-group { display: flex; flex-direction: column; gap: 8px; }
+.hh-group-title {
+  margin: 0 2px; font-family: var(--font-display, inherit); font-size: 15px; font-weight: 600;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary);
+}
+.hh-group-card { padding: 0 14px; border-radius: 16px; border: 1px solid var(--border); background: var(--bg-card); }
+.hh-row + .hh-row { border-top: 1px solid var(--border); }
+.hh-row { min-height: 64px; }
+.hh-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.hh-row-name { font-size: 15px; }
+.hh-row-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.hh-row-badges:empty { display: none; }
+.hh-badge {
+  font-size: 10px; line-height: 1; padding: 3px 6px; border-radius: 6px;
+  border: 1px solid var(--border); color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em;
+}
+.hh-row-side { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; max-width: 55%; text-align: right; }
+.hh-row-val { font-family: var(--font-display, inherit); font-size: 21px; font-weight: 600; line-height: 1; white-space: nowrap; }
+.hh-row-state { font-size: 12px; line-height: 1.3; }
+.hh-chev { width: 16px; height: 16px; flex-shrink: 0; color: var(--text-muted); }
+.hh-chev svg { width: 16px; height: 16px; }

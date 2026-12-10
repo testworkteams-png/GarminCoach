@@ -380,6 +380,7 @@ function setupTabs() {
         }
         if (target === "health") {
           requestAnimationFrame(() => window.GarminLabs?.onTabShown?.());
+          requestAnimationFrame(() => window.VitalArcHealthHub?.render?.());
         }
         if (target === "settings") {
           requestAnimationFrame(() => window.switchSettingsSubTab?.(state.settingsSubTab || "general"));
@@ -1526,6 +1527,17 @@ function renderHomeLiveCockpit(latest) {
         subColor: "var(--text-secondary)",
       }, todayRec, "steps"),
     };
+    // v220 — Sağlık merkezi (health-hub.js) aynı hesaplanmış değerleri kullanır; ayrı hesap yapılmaz.
+    state._hubVitals = {
+      sleep: vitalCatalog.sleep,
+      hrv: vitalCatalog.hrv,
+      hr: vitalCatalog.hr,
+      resp_spo2: vitalCatalog.resp_spo2,
+      sleepScore,
+      hrvStatus,
+      watch: (document.getElementById("mobile-watch-pill")?.textContent || "").trim() || null,
+    };
+    window.VitalArcHealthHub?.render?.();
     const orderedKeys = [...(focusProf.vitalKeys || ["sleep", "hrv", "bb", "today_live"]), "sleep", "hr", "resp_spo2", "today_live", "stress"];
     const picked = [];
     for (const k of orderedKeys) {
@@ -7810,6 +7822,8 @@ window.openMeSettings = function (sub) {
 };
 
 // v219 — Sağlık alanı: Vücut sekmesi Sağlık alt menüsünün ilk öğesi gibi davranır.
+window.getHealthHubVitals = () => state._hubVitals || null;
+
 window.openHealthSection = function (sub) {
   triggerHapticTap(6);
   if (sub === "body") {
