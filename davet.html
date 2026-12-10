@@ -37,7 +37,7 @@
     .code { color: var(--accent); letter-spacing: 0.08em; }
     .actions { display: flex; flex-direction: column; gap: 10px; }
     .btn { display: flex; align-items: center; justify-content: center; min-height: 50px; border-radius: 14px; text-decoration: none;
-      font-family: "Barlow Condensed", sans-serif; font-weight: 600; font-size: 19px; letter-spacing: 0.04em; text-transform: uppercase;
+      font-family: "Barlow Condensed", sans-serif; font-weight: 600; font-size: 19px; letter-spacing: 0.04em;
       border: 1px solid var(--border); color: var(--text); background: transparent; }
     .btn-primary { background: #eceae2; color: #131412; border-color: #eceae2; }
     .note { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
@@ -57,9 +57,9 @@
       <p class="meta" id="meta"></p>
     </section>
     <div class="actions">
-      <a class="btn btn-primary hidden" id="open-app" href="#">Uygulamada aç</a>
-      <a class="btn hidden" id="get-app" href="https://github.com/testworkteams-png/GarminCoach/releases/latest">Uygulamayı indir (Android)</a>
-      <a class="btn" id="open-web" href="/">Tarayıcıda devam et</a>
+      <a class="btn btn-primary hidden" id="open-app" href="#">UYGULAMADA AÇ</a>
+      <a class="btn hidden" id="get-app" href="https://github.com/testworkteams-png/GarminCoach/releases/latest">UYGULAMAYI İNDİR · ANDROID</a>
+      <a class="btn" id="open-web" href="/">TARAYICIDA DEVAM ET</a>
     </div>
     <p class="note">VitalArc davetle kullanılır. Henüz üye değilsen önce seni davet edenden üyelik daveti iste. Katılırken adım paylaşımını onaylaman ve saatinin bağlı olması gerekir.</p>
   </main>
@@ -95,6 +95,8 @@
         if (!g) {
           document.getElementById("title").textContent = "Bu davet kodu artık geçerli değil";
           document.getElementById("lead").textContent = "Kod yenilenmiş ya da grup silinmiş olabilir. Seni davet edenden yeni bir link iste.";
+          document.getElementById("open-app").classList.add("hidden");
+          document.getElementById("get-app").classList.add("hidden");
           return;
         }
         var who = String(g.owner_name || ""); who = who.charAt(0).toLocaleUpperCase("tr-TR") + who.slice(1);
