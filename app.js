@@ -1597,6 +1597,7 @@ function renderHomeLiveCockpit(latest) {
         }
       }
       Object.values(merged).forEach((v) => v.s.forEach((p) => watches.add(p)));
+      state._meWatches = [...watches]; // v225 — Sen › Cihazlarım'daki ikinci saat satırı
       const fields = Object.keys(FIELD_TR).filter((f) => merged[f]);
       if (fields.length) {
         const avg = fields.filter((f) => merged[f].m === "avg").map((f) => FIELD_TR[f]);
@@ -7899,7 +7900,10 @@ window.renderMeHub = function () {
   if (iniEl) iniEl.textContent = txt("profile-head-initials") || "A";
   const adminHidden = document.getElementById("nav-btn-admin")?.classList.contains("hidden") !== false;
   document.getElementById("me-row-admin")?.classList.toggle("hidden", adminHidden);
+  window.VitalArcMeHub?.render?.();
 };
+// v225 — Sen › Cihazlarım için: son günlerde veri gönderen saat paketleri ve paket → ad eşlemesi.
+window.getMeDevicesData = () => ({ watches: state._meWatches || [], label: activitySourceLabel });
 
 window.openMeSettings = function (sub) {
   triggerHapticTap(8);
