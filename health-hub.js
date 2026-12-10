@@ -294,12 +294,52 @@
       groupHtml("Tahlil ve ilaç", m.labRows);
   }
 
+  // v221 — Özet'ten açılan ekrandan tek dokunuşla geri dönüş: altta "‹ Sağlık özeti" düğmesi, Android geri tuşu
+  // (goBack) ve kaydırma konumunun korunması. Kullanıcı menüden başka bir yere giderse düğme kalkar.
+  let returnScrollY = 0;
+  let backBtn = null;
+
+  function showBackButton() {
+    if (!backBtn) {
+      backBtn = document.createElement("button");
+      backBtn.type = "button";
+      backBtn.className = "hh-back-btn";
+      backBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Sağlık özeti</span>';
+      backBtn.addEventListener("click", () => goBack());
+      document.body.appendChild(backBtn);
+    }
+    backBtn.classList.add("is-on");
+  }
+
+  function hideBackButton() {
+    backBtn?.classList.remove("is-on");
+  }
+
+  function goBack() {
+    if (!backBtn?.classList.contains("is-on")) return false;
+    hideBackButton();
+    window.closeQuickAddSheet?.();
+    const healthBtn = document.querySelector('.nav-btn[data-tab="health"]');
+    if (!document.getElementById("tab-health")?.classList.contains("active")) healthBtn?.click();
+    window.switchHealthSubTab?.("overview");
+    const y = returnScrollY;
+    setTimeout(() => window.scrollTo({ top: y, behavior: "auto" }), 80);
+    return true;
+  }
+
   document.addEventListener("click", (ev) => {
     const btn = ev.target?.closest?.("[data-hh-open]");
-    if (!btn || !btn.closest("#hh-root")) return;
-    const fn = ACTIONS[btn.getAttribute("data-hh-open")];
-    if (typeof fn === "function") fn();
+    if (btn && btn.closest("#hh-root")) {
+      const fn = ACTIONS[btn.getAttribute("data-hh-open")];
+      if (typeof fn !== "function") return;
+      returnScrollY = window.scrollY;
+      fn();
+      showBackButton();
+      return;
+    }
+    // Kullanıcı kendisi menüden başka yere geçtiyse dönüş düğmesi artık anlamsız.
+    if (ev.isTrusted && ev.target?.closest?.("[data-tab], .health-sub-btn")) hideBackButton();
   });
 
-  window.VitalArcHealthHub = { render, buildModel };
+  window.VitalArcHealthHub = { render, buildModel, goBack };
 })();

@@ -20165,3 +20165,18 @@ html[data-theme="weather_sunny"] .va-hw-tile {
 .hh-row-state { font-size: 12px; line-height: 1.3; }
 .hh-chev { width: 16px; height: 16px; flex-shrink: 0; color: var(--text-muted); }
 .hh-chev svg { width: 16px; height: 16px; }
+
+/* v221 — Sağlık özetine dönüş düğmesi (health-hub.js) */
+.hh-back-btn {
+  position: fixed; left: 50%; bottom: 24px; z-index: 60;
+  display: none; align-items: center; gap: 6px;
+  min-height: 44px; padding: 0 18px 0 12px; border-radius: 999px;
+  border: 1px solid var(--accent, var(--amber)); background: var(--bg-card); color: var(--text);
+  font: 600 14px/1 inherit; font-family: inherit; cursor: pointer;
+  transform: translateX(-50%); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+.hh-back-btn.is-on { display: inline-flex; }
+.hh-back-btn svg { width: 18px; height: 18px; color: var(--accent, var(--amber)); }
+@media (max-width: 1024px) {
+  .hh-back-btn { bottom: calc(84px + env(safe-area-inset-bottom)); }
+}

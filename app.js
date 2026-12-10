@@ -320,6 +320,13 @@ function setupTabs() {
       const target = btn.getAttribute("data-tab");
       if (!VALID_TABS.has(target)) return;
       const prevTab = state._activeTab;
+      // v221 — Sağlık'tayken Sağlık'a yeniden dokunmak Özet'e döndürür (alt sekmelerin "ana sayfası").
+      if (prevTab === "health" && target === "health" && e.isTrusted &&
+          document.getElementById("health-panel-overview")?.classList.contains("hidden")) {
+        window.switchHealthSubTab?.("overview");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
       if (prevTab === target) {
         // Aktif sekmeye kullanıcı tekrar dokundu → en üste
         if (e.isTrusted && window.scrollY > 4 && !(target === "workouts" && state.workoutViewMode === "detail")) {
@@ -10390,6 +10397,8 @@ function initCapacitorBackButton() {
         alertsDrawer.classList.add("hidden");
         return;
       }
+
+      if (window.VitalArcHealthHub?.goBack?.()) return;
 
       const workoutsActive = document.getElementById("tab-workouts")?.classList.contains("active");
       if (workoutsActive && state.workoutViewMode === "detail") {
