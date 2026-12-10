@@ -202,6 +202,7 @@
     }
     document.getElementById("nav-btn-admin")?.classList.toggle("hidden", !_state.isAdmin);
     document.getElementById("profile-menu-admin")?.classList.toggle("hidden", !_state.isAdmin);
+    document.getElementById("me-row-admin")?.classList.toggle("hidden", !_state.isAdmin);
     if (_state.isAdmin && !_state.prefetchScheduled) {
       _state.prefetchScheduled = true;
       setTimeout(() => {

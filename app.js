@@ -48,9 +48,10 @@ const TAB_TITLES = {
   health: "Sağlık",
   workouts: "Antrenman",
   weekly: "Raporlar",
-  archive: "Arşiv",
+  archive: "Tüm kayıtlar",
   settings: "Ayarlar",
   admin: "Yönetim",
+  me: "Sen",
 };
 const VALID_TABS = new Set(Object.keys(TAB_TITLES));
 
@@ -306,7 +307,7 @@ function restoreTabScroll(target, y) {
 }
 
 // v157 — Sekme geçiş yönü için sıra: alt menü sırası, ardından profil menüsü sekmeleri.
-const TAB_VT_ORDER = ["dashboard", "workouts", "body", "health", "weekly", "archive", "settings", "admin"];
+const TAB_VT_ORDER = ["dashboard", "workouts", "health", "body", "me", "weekly", "archive", "settings", "admin"];
 let tabVtSeq = 0;
 function tabOrderIndex(tab) {
   const i = TAB_VT_ORDER.indexOf(tab);
@@ -341,7 +342,20 @@ function setupTabs() {
           p.classList.toggle("active", on);
           p.style.animation = on && viaVt ? "none" : "";
         });
-        const isProfileTab = target === "weekly" || target === "archive" || target === "settings" || target === "admin";
+        // v219 — Mobil alt menü 5 öğe (Bugün · Antrenman · + · Sağlık · Sen): Vücut, Sağlık altında;
+        // Raporlar / Tüm kayıtlar / Ayarlar / Yönetim, Sen altında vurgulanır.
+        const mobileOwner = target === "body" ? "health" : (target === "weekly" || target === "archive" || target === "settings" || target === "admin") ? "me" : null;
+        if (mobileOwner) {
+          document.querySelector(`.mobile-nav [data-tab="${mobileOwner}"]`)?.classList.add("active");
+        }
+        if (target === "me") window.renderMeHub?.();
+        if (target === "body") {
+          document.getElementById("body-sub-btn-cycle")?.classList.toggle(
+            "hidden",
+            document.getElementById("health-sub-btn-cycle")?.classList.contains("hidden") !== false
+          );
+        }
+        const isProfileTab = target === "weekly" || target === "archive" || target === "settings" || target === "admin" || target === "me";
         document.getElementById("btn-profile-menu")?.classList.toggle("is-active-section", isProfileTab);
         document.querySelectorAll("[data-profile-tab]").forEach((el) =>
           el.classList.toggle("active", el.getAttribute("data-profile-tab") === target)
@@ -7775,6 +7789,126 @@ window.openProfileTab = function (tabName) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
+// v219 — "Sen" merkezi: profil başlığı, raporlar/kayıtlar ve ayar gruplarına tek dokunuşla geçiş.
+window.renderMeHub = function () {
+  const txt = (id) => (document.getElementById(id)?.textContent || "").trim();
+  const nameEl = document.getElementById("me-name");
+  const subEl = document.getElementById("me-sub");
+  const iniEl = document.getElementById("me-initials");
+  if (nameEl) nameEl.textContent = txt("pill-auth-user") || "Hesabım";
+  if (subEl) subEl.textContent = txt("profile-head-sub") || "";
+  if (iniEl) iniEl.textContent = txt("profile-head-initials") || "A";
+  const adminHidden = document.getElementById("nav-btn-admin")?.classList.contains("hidden") !== false;
+  document.getElementById("me-row-admin")?.classList.toggle("hidden", adminHidden);
+};
+
+window.openMeSettings = function (sub) {
+  triggerHapticTap(8);
+  window.switchSettingsSubTab?.(sub);
+  document.querySelector('.nav-btn[data-tab="settings"]')?.click();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+// v219 — Sağlık alanı: Vücut sekmesi Sağlık alt menüsünün ilk öğesi gibi davranır.
+window.openHealthSection = function (sub) {
+  triggerHapticTap(6);
+  if (sub === "body") {
+    document.querySelector('.nav-btn[data-tab="body"]')?.click();
+  } else {
+    window.switchHealthSubTab?.(sub);
+    document.querySelector('.nav-btn[data-tab="health"]')?.click();
+  }
+  window.scrollTo({ top: 0 });
+};
+
+// v219 — Tek kapılı Hızlı Ekle. Dosya seçiciler kullanıcı dokunuşu içinde, eşzamanlı açılır.
+function quickAddSetView(view) {
+  const isBp = view === "bp";
+  document.getElementById("qa-menu-view")?.classList.toggle("hidden", isBp);
+  document.getElementById("qa-bp-view")?.classList.toggle("hidden", !isBp);
+  const t = document.getElementById("qa-title");
+  const st = document.getElementById("qa-sub");
+  if (t) t.textContent = isBp ? "Tansiyon ekle" : "Ne eklemek istiyorsun?";
+  if (st) st.textContent = isBp ? "Büyük ve küçük değer zorunlu; nabız isteğe bağlı" : "Ölçüm, antrenman, ilaç veya tahlil: hepsi buradan";
+}
+
+window.quickAddBack = function () {
+  quickAddSetView("menu");
+};
+
+window.quickAdd = function (kind) {
+  triggerHapticTap(8);
+  const closeSheet = () => window.closeQuickAddSheet?.();
+  const cardio = window.VitalArcCardio;
+  switch (kind) {
+    case "bp": {
+      quickAddSetView("bp");
+      const dt = document.getElementById("qa-bp-dt");
+      if (dt) {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        dt.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+      setTimeout(() => document.getElementById("qa-bp-sys")?.focus(), 60);
+      return;
+    }
+    case "bp_photo":
+      cardio?.openBpScreenshotPicker?.();
+      closeSheet();
+      return;
+    case "ecg":
+      cardio?.openEcgPicker?.();
+      closeSheet();
+      return;
+    case "scale":
+      window.openManualScaleModal?.();
+      return;
+    case "scale_photo":
+      window.triggerScaleScreenshotUpload?.();
+      return;
+    case "lab":
+      window.triggerLabUpload?.();
+      return;
+    case "workout":
+      closeSheet();
+      window.openWorkoutModal?.();
+      return;
+    case "med":
+      closeSheet();
+      window.openMedModal?.();
+      return;
+    default:
+      return;
+  }
+};
+
+window.quickAddSaveBp = async function (ev) {
+  ev?.preventDefault?.();
+  const cardio = window.VitalArcCardio;
+  if (!cardio?.saveBpForm) return;
+  const map = { "qa-bp-sys": "inp-bp-sys", "qa-bp-dia": "inp-bp-dia", "qa-bp-pulse": "inp-bp-pulse", "qa-bp-dt": "inp-bp-dt" };
+  Object.entries(map).forEach(([from, to]) => {
+    const src = document.getElementById(from);
+    const dst = document.getElementById(to);
+    if (src && dst) dst.value = src.value;
+  });
+  const btn = document.getElementById("qa-bp-save");
+  if (btn) btn.disabled = true;
+  try {
+    const ok = await cardio.saveBpForm();
+    if (ok) {
+      ["qa-bp-sys", "qa-bp-dia", "qa-bp-pulse"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+      quickAddSetView("menu");
+      window.closeQuickAddSheet?.();
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+
 window.toggleNotifDrawer = function () {
   window.closeProfileMenu?.();
   document.getElementById("alerts-drawer")?.classList.add("hidden");
@@ -9968,7 +10102,7 @@ window.logoutApp = async function () {
   document.getElementById("notif-drawer")?.classList.add("hidden");
   document.getElementById("alerts-drawer")?.classList.add("hidden");
   document.getElementById("garmin-setup-banner")?.classList.add("hidden");
-  ["nav-btn-admin", "profile-menu-admin", "cycle-dashboard-card", "health-sub-btn-cycle", "ribbon-gender-badge", "side-gender-badge"].forEach((id) => {
+  ["nav-btn-admin", "profile-menu-admin", "me-row-admin", "cycle-dashboard-card", "health-sub-btn-cycle", "body-sub-btn-cycle", "ribbon-gender-badge", "side-gender-badge"].forEach((id) => {
     document.getElementById(id)?.classList.add("hidden");
   });
   const coachReply = document.getElementById("coach-chat-reply");

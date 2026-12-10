@@ -19993,3 +19993,124 @@ html[data-theme="weather_sunny"] .va-hw-tile {
 .wc-bar-day { width: 38px; flex: none; font-size: 11px; color: var(--text-secondary); }
 .wc-bar-pair { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .wc-bar { display: block; height: 5px; border-radius: 3px; }
+
+/* ============================================================
+   v219 — Yeni menü (Bugün · Antrenman · + · Sağlık · Sen) & tek kapılı Hızlı Ekle
+   ============================================================ */
+.health-sub-nav {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.health-sub-btn { min-width: 0; padding: 0 8px; }
+.health-sub-btn > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Sen merkezi */
+.me-head-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  margin-bottom: 18px;
+}
+.me-head-card .profile-head-avatar { width: 52px; height: 52px; font-size: 17px; }
+.me-head-meta { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.me-head-name { font-family: var(--font-display, inherit); font-size: 24px; font-weight: 600; line-height: 1.1; color: var(--text); }
+.me-head-sub { font-size: 13px; color: var(--text-secondary); }
+.me-group-title {
+  margin: 0 2px 8px;
+  font-family: var(--font-display, inherit);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.me-group-card { margin-bottom: 18px; }
+.me-group-card .quick-action-item { min-height: 56px; }
+.me-logout-btn { width: 100%; min-height: 48px; margin: 4px 0 24px; }
+
+/* Hızlı Ekle */
+.qa-group-label {
+  margin: 4px 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.qa-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.qa-tile {
+  min-height: 92px;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 140ms ease, transform 120ms ease;
+}
+.qa-tile:active { transform: scale(0.97); }
+.qa-tile:hover { border-color: var(--accent, var(--amber)); }
+.qa-tile-ic { width: 26px; height: 26px; color: var(--accent, var(--amber)); margin-bottom: 4px; }
+.qa-tile-ic svg { width: 22px; height: 22px; }
+.qa-tile strong { font-size: 14px; font-weight: 600; line-height: 1.2; }
+.qa-tile > span:last-child { font-size: 11.5px; color: var(--text-secondary); line-height: 1.3; }
+.qa-photo-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.qa-photo-btn {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.qa-photo-btn svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--text-secondary); }
+.qa-foot { margin: 12px 2px 0; font-size: 12px; line-height: 1.45; color: var(--text-muted); }
+.qa-bp-form { display: flex; flex-direction: column; gap: 12px; }
+.qa-bp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.qa-bp-form label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+.qa-bp-grid input {
+  width: 100%;
+  min-height: 56px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text);
+  font-family: var(--font-display, inherit);
+  font-size: 28px;
+  font-weight: 600;
+}
+.qa-bp-grid input:focus { outline: none; border-color: var(--accent, var(--amber)); }
+.qa-bp-dt input { min-height: 44px; }
+.qa-bp-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.qa-bp-actions .btn { min-height: 48px; }
+@media (max-width: 360px) {
+  .qa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* v219 — Döngü sekmesi de görünürken (4 öğe) dar ekranda sayaç rozetleri gizlenir, etiketler kesilmez. */
+@media (max-width: 440px) {
+  #health-sub-nav:not(:has(#health-sub-btn-cycle.hidden)) .health-seg-badge { display: none; }
+  .health-sub-btn { gap: 4px; }
+}

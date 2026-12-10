@@ -1222,6 +1222,7 @@
     toggleBpForm(false);
     toast("✓ Tansiyon ölçümü kaydedildi.");
     await reload();
+    return true;
   }
 
   async function saveEcgForm(ev) {

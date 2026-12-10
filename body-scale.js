@@ -1422,6 +1422,7 @@
 
   function openQuickAddSheet() {
     const sheet = document.getElementById("quick-add-sheet");
+    window.quickAddBack?.(); // v219 — her açılışta seçim menüsüyle başla
     if (sheet) sheet.classList.add("open");
   }
 
