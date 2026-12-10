@@ -1,0 +1,2 @@
+# GitHub Pages (Jekyll): Android App Links doğrulama dosyası için nokta ile başlayan klasörü yayımla.
+include: [".well-known"]

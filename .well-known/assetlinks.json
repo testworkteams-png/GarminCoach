@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.testworkteams.garmincoach",
+      "sha256_cert_fingerprints": ["49:5B:8F:9B:E1:84:5A:E3:38:88:3E:F0:EC:64:6B:05:E2:C3:AD:B2:62:58:83:3C:D4:11:0F:EA:9E:31:F2:FC"]
+    }
+  }
+]

@@ -37,6 +37,9 @@
       url.searchParams.delete("join");
       window.history.replaceState({}, "", url.pathname + url.search + url.hash);
     }
+    // v254 — APK davet linkiyle (App Links) soğuk açıldıysa kod yerel köprüden gelir.
+    const nativeCode = String(window.VitalArcApp?.takePendingJoinCode?.() || "").toUpperCase();
+    if (/^VA-[A-Z2-9]{4}$/.test(nativeCode)) sessionStorage.setItem("va_ch_join", nativeCode);
     pendingCode = sessionStorage.getItem("va_ch_join") || "";
   } catch (_) {}
   function clearPending() {
@@ -386,5 +389,19 @@
     load();
   }
 
-  window.VitalArcChallenge = { initForUser, open };
+  // v254 — Uygulama açıkken davet linkine dokunulursa (APK onNewIntent): Mücadele açılır, kod hazır gelir.
+  function joinFromLink(code) {
+    const c = String(code || "").trim().toUpperCase();
+    if (!/^VA-[A-Z2-9]{4}$/.test(c)) return;
+    try {
+      window.VitalArcApp?.takePendingJoinCode?.();
+      sessionStorage.setItem("va_ch_join", c);
+    } catch (_) {}
+    pendingCode = c;
+    if (!uid) return;
+    if (document.getElementById("tab-challenge")?.classList.contains("active")) open();
+    else document.querySelector('[data-tab="challenge"]')?.click();
+  }
+
+  window.VitalArcChallenge = { initForUser, open, joinFromLink };
 })();

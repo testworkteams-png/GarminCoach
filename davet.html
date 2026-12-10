@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#131412" />
   <title>VitalArc · Haftalık adım yarışına davet</title>
   <meta name="description" content="Haftalık adım yarışımıza katıl. Garmin, Samsung, Fitbit fark etmez; davet koduyla katıl." />
@@ -16,21 +16,93 @@
   <meta property="og:url" content="https://vitalarc.alidincerozdemir.com/davet.html" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #131412; color: #eceae2; font: 16px/1.5 system-ui, sans-serif; }
-    a { color: #d4943a; }
+    :root { --bg: #131412; --card: #181916; --border: rgba(236, 234, 226, 0.1); --text: #eceae2; --muted: #9b998f; --accent: #d4943a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif;
+      display: flex; justify-content: center; padding: max(32px, env(safe-area-inset-top)) 20px 40px; }
+    main { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 18px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 44px; height: 44px; }
+    .brand b { font-family: "Barlow Condensed", sans-serif; font-weight: 600; font-size: 28px; letter-spacing: 0.06em; }
+    .brand b span { color: var(--accent); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+    .label { font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: 0.08em; color: var(--accent); }
+    h1 { margin: 0; font-family: "Barlow Condensed", sans-serif; font-weight: 600; font-size: 34px; line-height: 1.05; }
+    .lead { margin: 0; font-size: 15px; }
+    .meta { margin: 0; font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--muted); }
+    .code { color: var(--accent); letter-spacing: 0.08em; }
+    .actions { display: flex; flex-direction: column; gap: 10px; }
+    .btn { display: flex; align-items: center; justify-content: center; min-height: 50px; border-radius: 14px; text-decoration: none;
+      font-family: "Barlow Condensed", sans-serif; font-weight: 600; font-size: 19px; letter-spacing: 0.04em; text-transform: uppercase;
+      border: 1px solid var(--border); color: var(--text); background: transparent; }
+    .btn-primary { background: #eceae2; color: #131412; border-color: #eceae2; }
+    .note { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <!-- v252 — Mücadele davet linki: WhatsApp vb. önizleme için sabit etiketler; açılınca uygulamaya ?join= ile geçer. -->
-  <p>VitalArc açılıyor… <a id="go" href="/">Açılmazsa dokun</a></p>
+  <!-- v254 — Mücadele davet karşılama sayfası. Uygulama yüklüyse Android App Links bu linki doğrudan APK'da açar
+       (/.well-known/assetlinks.json); bu sayfa uygulama yokken ya da masaüstünde görünür. APK WebView içinde açılırsa
+       hemen /?join= adresine geçer. -->
+  <main>
+    <div class="brand"><img src="icon.svg" alt="" /><b>VITAL<span>ARC</span></b></div>
+    <section class="card">
+      <span class="label">HAFTALIK ADIM YARIŞI</span>
+      <h1 id="title">Adım yarışına davet edildin</h1>
+      <p class="lead" id="lead">Garmin, Samsung, Fitbit fark etmez. Herkes kendi saatiyle yarışır; yalnız haftalık adım sayısı paylaşılır.</p>
+      <p class="meta" id="meta"></p>
+    </section>
+    <div class="actions">
+      <a class="btn btn-primary hidden" id="open-app" href="#">Uygulamada aç</a>
+      <a class="btn hidden" id="get-app" href="https://github.com/testworkteams-png/GarminCoach/releases/latest">Uygulamayı indir (Android)</a>
+      <a class="btn" id="open-web" href="/">Tarayıcıda devam et</a>
+    </div>
+    <p class="note">VitalArc davetle kullanılır. Henüz üye değilsen önce seni davet edenden üyelik daveti iste. Katılırken adım paylaşımını onaylaman ve saatinin bağlı olması gerekir.</p>
+  </main>
   <script>
     (function () {
       var code = "";
       try { code = (new URLSearchParams(location.search).get("join") || "").trim().toUpperCase(); } catch (e) {}
-      var target = /^VA-[A-Z2-9]{4}$/.test(code) ? "/?join=" + code : "/";
-      document.getElementById("go").href = target;
-      location.replace(target);
+      var valid = /^VA-[A-Z2-9]{4}$/.test(code);
+      var web = valid ? "/?join=" + code : "/";
+      if (window.VitalArcApp) { location.replace(web); return; }
+      document.getElementById("open-web").href = web;
+      if (!valid) {
+        document.getElementById("title").textContent = "Davet linki geçersiz";
+        document.getElementById("lead").textContent = "Linkteki davet kodu okunamadı. Seni davet edenden yeni bir link iste.";
+        return;
+      }
+      if (/Android/i.test(navigator.userAgent)) {
+        var fallback = location.origin + web;
+        document.getElementById("open-app").href = "intent://" + location.host + "/davet.html?join=" + code +
+          "#Intent;scheme=https;package=com.testworkteams.garmincoach;S.browser_fallback_url=" + encodeURIComponent(fallback) + ";end";
+        document.getElementById("open-app").classList.remove("hidden");
+        document.getElementById("get-app").classList.remove("hidden");
+      }
+      var meta = document.getElementById("meta");
+      meta.innerHTML = 'Kod <span class="code"></span>';
+      meta.querySelector(".code").textContent = code;
+      fetch("https://htooqswstuuzslvrgxsx.supabase.co/rest/v1/rpc/challenge_invite_info", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: "sb_publishable_5_1RDXV8unnW9ttkHEA_HQ_n8fJrt4I" },
+        body: JSON.stringify({ p_code: code })
+      }).then(function (r) { return r.ok ? r.json() : []; }).then(function (rows) {
+        var g = rows && rows[0];
+        if (!g) {
+          document.getElementById("title").textContent = "Bu davet kodu artık geçerli değil";
+          document.getElementById("lead").textContent = "Kod yenilenmiş ya da grup silinmiş olabilir. Seni davet edenden yeni bir link iste.";
+          return;
+        }
+        var who = String(g.owner_name || ""); who = who.charAt(0).toLocaleUpperCase("tr-TR") + who.slice(1);
+        document.getElementById("title").textContent = who + " seni “" + g.group_name + "” yarışına davet etti";
+        meta.textContent = "";
+        meta.appendChild(document.createTextNode(g.member_count + " kişi yarışıyor · Kod "));
+        var c = document.createElement("span"); c.className = "code"; c.textContent = code; meta.appendChild(c);
+      }).catch(function () {});
     })();
   </script>
 </body>
