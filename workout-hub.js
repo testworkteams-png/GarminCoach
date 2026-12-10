@@ -111,6 +111,7 @@
             <span class="hh-row-main">
               <span class="hh-row-name">${esc(a.name)}</span>
               <span class="hh-row-state">${esc(a.when)}${a.auto ? " · otomatik" : ""}</span>
+              ${a.src ? `<span class="hh-row-badges"><span class="hh-badge mono">${esc(a.src)}</span></span>` : ""}
             </span>
             <span class="hh-row-side">
               <span class="hh-row-val">${esc(a.primary)}</span>

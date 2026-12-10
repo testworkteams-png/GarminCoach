@@ -20232,3 +20232,10 @@ html[data-theme="weather_sunny"] .va-hw-tile {
 @media (max-width: 440px) {
   .wk-sub-nav .wk-seg-badge { display: none; }
 }
+/* v223 — Antrenman cihaz kaynağı rozeti */
+.wk-src-badge {
+  display: inline-block; margin-left: 6px; padding: 2px 5px; border-radius: 5px; vertical-align: 2px;
+  border: 1px solid var(--border); color: var(--text-secondary);
+  font-size: 9.5px; font-weight: 500; line-height: 1.2; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.wk-detail-type-row .wk-src-badge, #wk-detail-type-row .wk-src-badge { margin-left: 8px; }

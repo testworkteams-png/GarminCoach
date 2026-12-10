@@ -1770,7 +1770,8 @@ function smartMergeWatchDay(
 
 function hcSessionRank(recordingMethod: number | null, sourceApp: string | null): number {
   const methodRank = recordingMethod === 1 ? 3 : recordingMethod === 3 ? 2 : recordingMethod === 2 ? 0 : 1;
-  const srcRank = sourceApp == null ? 1 : HC_WATCH_SOURCE_APPS.has(sourceApp) ? 2 : 0;
+  // v223 — Garmin senkronu ve elle giriş artık "garmin" / "manual" yazar; tekilleştirme sıralaması eskisi gibi (boş = 1) kalır.
+  const srcRank = sourceApp == null || sourceApp === "garmin" || sourceApp === "manual" ? 1 : HC_WATCH_SOURCE_APPS.has(sourceApp) ? 2 : 0;
   return methodRank * 10 + srcRank;
 }
 
@@ -3557,6 +3558,7 @@ async function syncFromGarminForUser(
             exercise_sets: parsedSets,
             muscle_heatmap: muscleHeatmap,
             time_series: { labels: tsLabels, hr: hrSeries, elevation_m: elevSeries, cadence: cadenceSeries, route },
+            source_app: "garmin", // v223 — antrenman cihaz rozeti
             session_comparison: prevRow?.session_comparison || {
               water_ml: waterMl,
               rehyd_ml: rehydMl,
@@ -6925,6 +6927,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
           next_step: "Seans sonrası yeterli su + protein ve gece uyku düzenini koru.",
         },
         post_workout_notified_at: new Date().toISOString(),
+        source_app: "manual", // v223 — antrenman cihaz rozeti
       };
 
       const { error: actInsErr } = await supabase.from("activities").insert(newAct);

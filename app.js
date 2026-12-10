@@ -8,7 +8,7 @@ const INVITE_REGISTRATION_ENABLED = true;
 const ALERT_ACK_STORAGE_KEY = "garmincoach_ack_alerts_v1";
 const ALLOWED_GARMIN_HOSTS = new Set(["personal.connectapi.garmin.com", "connectapi.garmin.com"]);
 const ACTIVITY_LIST_COLS =
-  "activity_id,activity_name,activity_type,start_time_local,duration_seconds,distance_meters,calories,avg_hr,max_hr,avg_speed,avg_cadence,elevation_gain,aerobic_te,anaerobic_te,training_load,start_lat,start_lon,location_name,hr_zones,exercise_sets,muscle_heatmap,session_comparison,ai_post_workout_analysis,created_at,user_id,post_workout_notified_at,auto_detected";
+  "activity_id,activity_name,activity_type,start_time_local,duration_seconds,distance_meters,calories,avg_hr,max_hr,avg_speed,avg_cadence,elevation_gain,aerobic_te,anaerobic_te,training_load,start_lat,start_lon,location_name,hr_zones,exercise_sets,muscle_heatmap,session_comparison,ai_post_workout_analysis,created_at,user_id,post_workout_notified_at,auto_detected,source_app";
 
 const authStorageAdapter = {
   getItem(key) {
@@ -5677,6 +5677,34 @@ const ACTIVITY_TYPE_META = {
   cardio: { group: "run", label: "Kardiyo", color: "#d4943a" },
 };
 
+// v223 — Antrenmanın geldiği cihaz/uygulama rozeti (activities.source_app). Boşsa rozet gösterilmez.
+const ACTIVITY_SOURCE_LABELS = {
+  garmin: "Garmin",
+  manual: "Elle",
+  "com.garmin.android.apps.connectmobile": "Garmin",
+  "com.sec.android.app.shealth": "Samsung",
+  "com.samsung.android.shealth": "Samsung",
+  "com.fitbit.FitbitMobile": "Fitbit",
+  "com.google.android.apps.fitness": "Google Fit",
+  "com.google.android.apps.healthdata": "Pixel",
+  "com.huawei.health": "Huawei",
+  "com.xiaomi.wearable": "Xiaomi",
+  "com.mi.health": "Xiaomi",
+  "com.strava": "Strava",
+  "Health Connect": "Health Connect",
+};
+function activitySourceLabel(src) {
+  const key = String(src || "").trim();
+  if (!key) return null;
+  if (ACTIVITY_SOURCE_LABELS[key]) return ACTIVITY_SOURCE_LABELS[key];
+  const last = key.split(".").pop() || key;
+  return last.charAt(0).toUpperCase() + last.slice(1, 20);
+}
+function activitySourceBadgeHtml(a) {
+  const lbl = activitySourceLabel(a?.source_app);
+  return lbl ? `<span class="wk-src-badge mono" title="Kaynak: ${escapeHtml(String(a.source_app))}">${escapeHtml(lbl)}</span>` : "";
+}
+
 function getActivityTypeMeta(type) {
   const key = String(type || "other").toLowerCase();
   if (ACTIVITY_TYPE_META[key]) return ACTIVITY_TYPE_META[key];
@@ -6163,6 +6191,7 @@ function renderWorkouts() {
         primary: m.primary,
         sub: m.sub,
         auto: !!a.auto_detected,
+        src: activitySourceLabel(a.source_app),
       };
     }),
   };
@@ -6215,7 +6244,7 @@ function renderWorkouts() {
       <button type="button" class="wk-row ${selected ? "is-selected" : ""}" onclick="selectActivity(${safeId})">
         <span class="wk-row-ic" style="color:${meta.color};">${getActivityTypeSvg(a.activity_type)}</span>
         <div class="wk-row-main">
-          <div class="wk-row-title">${escapeHtml(a.activity_name)}</div>
+          <div class="wk-row-title">${escapeHtml(a.activity_name)}${activitySourceBadgeHtml(a)}</div>
           <div class="wk-row-meta">${escapeHtml(dStr)} · ${escapeHtml(clock)}${locTxt}${a.auto_detected ? ` · <span class="wk-row-auto" title="Saatin ya da telefonun kendiliğinden algıladığı hareket; antrenman raporu gönderilmez">Otomatik algılandı</span>` : ""}</div>
         </div>
         <div class="wk-row-right">
@@ -6243,7 +6272,7 @@ function renderWorkouts() {
 
   const typeRowEl = document.getElementById("wk-detail-type-row");
   if (typeRowEl) {
-    typeRowEl.innerHTML = `<span class="wk-detail-badge" style="color:${actMeta.color};">${getActivityTypeSvg(act.activity_type)}<span>${escapeHtml(actMeta.label)}</span></span><span class="wk-detail-stamp mono">${escapeHtml(fmtIstanbulDateTime(act.start_time_local))}</span>`;
+    typeRowEl.innerHTML = `<span class="wk-detail-badge" style="color:${actMeta.color};">${getActivityTypeSvg(act.activity_type)}<span>${escapeHtml(actMeta.label)}</span></span><span class="wk-detail-stamp mono">${escapeHtml(fmtIstanbulDateTime(act.start_time_local))}</span>${activitySourceBadgeHtml(act)}`;
   }
   document.getElementById("selected-act-title").textContent = act.activity_name;
   document.getElementById("selected-act-sub").textContent = act.location_name
