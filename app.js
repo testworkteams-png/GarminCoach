@@ -7,8 +7,8 @@ const PUBLIC_REGISTRATION_ENABLED = false;
 const INVITE_REGISTRATION_ENABLED = true;
 // v246 — Google ile giriş. Google Cloud OAuth istemcisi + Supabase Google sağlayıcısı açılınca true yapılır.
 // GOOGLE_WEB_CLIENT_ID: Google Cloud "Web application" istemci kimliği (gizli değildir; APK'daki yerel giriş için).
-const GOOGLE_LOGIN_ENABLED = false;
-const GOOGLE_WEB_CLIENT_ID = "";
+const GOOGLE_LOGIN_ENABLED = true;
+const GOOGLE_WEB_CLIENT_ID = "159414861506-1t35uh1p8d9mg3bopk4g3hdmfelrrs6s.apps.googleusercontent.com";
 const ALERT_ACK_STORAGE_KEY = "garmincoach_ack_alerts_v1";
 const ALLOWED_GARMIN_HOSTS = new Set(["personal.connectapi.garmin.com", "connectapi.garmin.com"]);
 const ACTIVITY_LIST_COLS =
