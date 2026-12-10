@@ -61,7 +61,7 @@
     const day = (x) => new Date(x + 3 * 3600000).toISOString().slice(0, 10);
     const today = day(Date.now());
     if (day(ms) === today) return hm;
-    if (day(ms) === day(Date.now() - 86400000)) return `dün ${hm}`;
+    if (day(ms) === day(Date.now() - 86400000)) return "dün";
     return d.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", timeZone: "Europe/Istanbul" });
   }
 
@@ -142,7 +142,8 @@
       <span class="quick-action-chevron${open ? " is-open" : ""}" aria-hidden="true">›</span>
     </button>`;
 
-  // v256 — Pist: bir tur = bu haftanın en çok adımı (lider bitiş çizgisinin hemen önünde, %92).
+  // v258 — Pist: bir tur = haftalık hedef (70.000 = günde 10.000); hedefi geçen olursa tur onu kapsayacak kadar uzar.
+  // ◦ işareti hedef temposu: haftanın geçen kısmına göre bu saatte olunması gereken yer.
   // Noktalar başlangıç çizgisinden kendi yerlerine pist boyunca kayar (SMIL animateMotion, açılışta bir kez).
   const LANES = [
     "M170,15 H260 A60,60 0 0 1 260,135 H80 A60,60 0 0 1 80,15 Z",
@@ -150,16 +151,39 @@
     "M170,4 H260 A71,71 0 0 1 260,146 H80 A71,71 0 0 1 80,4 Z",
   ];
   let trackAnimated = false;
+  const GOAL = 70000;
+  const DAY = 86400000;
+
+  // Haftanın geçen kısmı (0–1), hafta Pazartesi 00:00 (TR) başlar.
+  function weekProgress() {
+    const start = rows[0]?.week_start ? Date.parse(`${rows[0].week_start}T00:00:00+03:00`) : NaN;
+    if (!Number.isFinite(start)) return null;
+    return Math.max(0, Math.min(1, (Date.now() - start) / (7 * DAY)));
+  }
+
+  // Orta şerit (LANES[0]) üzerinde oran → nokta.
+  function lanePoint(f) {
+    const r = 60, arc = Math.PI * r;
+    let d = (((f % 1) + 1) % 1) * (360 + 2 * arc);
+    if (d <= 90) return [170 + d, 15];
+    d -= 90;
+    if (d <= arc) { const a = d / r - Math.PI / 2; return [260 + r * Math.cos(a), 75 + r * Math.sin(a)]; }
+    d -= arc;
+    if (d <= 180) return [260 - d, 135];
+    d -= 180;
+    if (d <= arc) { const a = d / r + Math.PI / 2; return [80 + r * Math.cos(a), 75 + r * Math.sin(a)]; }
+    return [80 + (d - arc), 15];
+  }
 
   function trackHtml(meIdx) {
-    const max = Math.max(1, ...rows.map((r) => Number(r.steps) || 0));
+    const lap = Math.max(GOAL, Math.max(0, ...rows.map((r) => Number(r.steps) || 0)) / 0.95);
     let shown = rows.slice(0, 5);
     if (meIdx >= 5) shown = rows.slice(0, 5).concat(rows[meIdx]);
     else if (rows.length > 5) shown = rows.slice(0, 6);
     const last = [-1, -1, -1]; // her şeritteki son noktanın konumu (oran)
     const dots = shown
       .map((r) => {
-        const f = Math.max(0, Math.min(0.92, (0.92 * (Number(r.steps) || 0)) / max));
+        const f = Math.max(0, Math.min(0.95, (Number(r.steps) || 0) / lap));
         let lane = 0;
         while (lane < 2 && last[lane] >= 0 && last[lane] - f < 0.04) lane += 1;
         last[lane] = f;
@@ -184,18 +208,40 @@
       big = fmt(me.steps);
       sub = "ADIM BU HAFTA";
     }
+    const wp = weekProgress();
+    const pace = wp == null ? "" : (() => {
+      const [x, y] = lanePoint((GOAL * wp) / lap);
+      return `<circle class="ch-track-pace" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" />`;
+    })();
     const legend = shown
       .map((r) => `<span class="${r.is_me ? "is-me" : ""}"><i aria-hidden="true"></i>${r.is_me ? "Sen" : esc(r.display_name)} ${fmt(r.steps)}</span>`)
-      .join("");
+      .join("") + (pace ? `<span class="is-pace"><i aria-hidden="true"></i>hedef temposu</span>` : "");
     return `<svg class="ch-track" viewBox="0 -8 340 166" role="img" aria-label="Pist: ${esc(sub.toLocaleLowerCase("tr-TR"))} ${esc(big)}">
         <path class="ch-track-lane" d="${LANES[0]}" />
         <path class="ch-track-mid" d="${LANES[0]}" />
         <line class="ch-track-start" x1="170" y1="-4" x2="170" y2="34" />
+        ${lap === GOAL ? `<text class="ch-track-sub" x="176" y="44">HEDEF ${fmt(GOAL)}</text>` : ""}
+        ${pace}
         <text class="ch-track-big" x="170" y="80" text-anchor="middle">${big}</text>
         <text class="ch-track-sub" x="170" y="98" text-anchor="middle">${sub}</text>
         ${dots}
       </svg>
       <div class="ch-legend mono">${legend}</div>`;
+  }
+
+  // v258 — Bu tempoyla hafta sonu: kendi ve liderin haftalık tahmini (yalnız en az bir gün geçtiyse).
+  function projHtml(meIdx) {
+    const wp = weekProgress();
+    const me = rows[meIdx];
+    if (!me || wp == null || wp * 7 < 1) return "";
+    const proj = (r) => Math.round(((Number(r.steps) || 0) / wp) / 100) * 100;
+    const mine = proj(me);
+    let tail = mine >= GOAL ? " · hedefi geçersin" : ` · hedefe günde +${fmt(Math.ceil((GOAL - me.steps) / Math.max(1, Math.ceil((1 - wp) * 7))))} gerek`;
+    if (meIdx > 0) {
+      const lead = proj(rows[0]);
+      tail = mine > lead ? " · bu tempoyla 1.'yi geçersin" : ` · 1. ~${fmt(lead)}`;
+    }
+    return `<p class="ch-note">Bu tempoyla Pazar ~<strong>${fmt(mine)}</strong> adım${tail}</p>`;
   }
 
   function startTrack(el) {
@@ -264,6 +310,7 @@
         </div>
         ${trackHtml(meIdx)}
         <p class="ch-lead">${rows.length < 2 ? msg : meIdx >= 0 ? `<strong>${meIdx + 1}.</strong> sıradasın · ${rows.length} kişi yarışıyor` : ""}</p>
+        ${projHtml(meIdx)}
       </section>
       <h2 class="ch-h2">SIRALAMA</h2>
       <section class="card ch-list">
@@ -278,7 +325,7 @@
           )
           .join("")}
       </section>
-      <p class="ch-note">Satırdaki butonla öndekini alkışla, arkandakini dürt (kişi başına günde bir). ⚡ bugünün en çok yürüyeni, 🏆 kazanılan haftalar. Yalnız saatten gelen adımlar sayılır; yalnız adın ve adım sayın paylaşılır.</p>
+      <p class="ch-note">Öndekini alkışla, arkandakini dürt (kişi başına günde bir). ⚡ bugünün yıldızı, 🏆 kazanılan hafta. Yalnız adın ve saatinden gelen adım sayın paylaşılır.</p>
       <h2 class="ch-h2">DAVET VE GRUP</h2>
       <div class="me-group-card quick-actions-list ch-menu">
         ${menuItem("invite", ICON_SHARE, "Arkadaş davet et", "WhatsApp, Telegram, SMS… · kod ve link hazır gider")}

@@ -20729,3 +20729,6 @@ html[data-theme="weather_sunny"] #telemetry-ribbon[data-atmo="weather_sunny"]:no
 .ch-legend i { width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
 .ch-legend .is-me { color: var(--accent, #d4943a); }
 .ch-legend .is-me i { background: var(--accent, #d4943a); }
+/* v258 — pist: hedef temposu işareti */
+.ch-track-pace { fill: none; stroke: var(--accent, #d4943a); stroke-width: 2; stroke-dasharray: 3 2; }
+.ch-legend .is-pace i { background: transparent; border: 1.5px dashed var(--accent, #d4943a); }
