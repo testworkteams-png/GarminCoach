@@ -329,12 +329,14 @@
     bind(el);
     if (!_lastState?.auth?.authenticated) {
       el.classList.add("hidden");
+      pushSnapshot([]);
       return;
     }
     const tiles = build(_lastState);
     if (!tiles.length) {
       el.classList.add("hidden");
       el.innerHTML = "";
+      pushSnapshot([]);
       return;
     }
     el.classList.remove("hidden");
@@ -347,7 +349,8 @@
     pushSnapshot(tiles);
   }
 
-  // Android ana ekran widget'ı hazırlığı: kartların sade JSON görüntüsü. Yerel köprü varsa (gelecek APK) ona yazılır.
+  // Android ana ekran widget'ı (APK v1.0.45, `VitalArcHomeWidget`): kartların sade JSON görüntüsü; köprü varsa yazılır.
+  // Çıkışta / kart yokken boş görüntü gider → widget "VitalArc'ı aç" der.
   function snapshotOf(tiles) {
     return {
       v: 1,
@@ -370,7 +373,8 @@
     if (typeof fn !== "function") return;
     try {
       const snap = snapshotOf(tiles);
-      const key = JSON.stringify(snap.tiles);
+      // Gün ya da saat değişince içerik aynı olsa da yazılır (widget'ın "güncellendi" saati / bayatlık kontrolü için).
+      const key = `${snap.day}T${snap.at.slice(11, 13)}|${JSON.stringify(snap.tiles)}`;
       if (key === _lastSnap) return;
       _lastSnap = key;
       fn.call(window.VitalArcApp, JSON.stringify(snap));
@@ -386,7 +390,9 @@
     if (!w) return;
     let data = {};
     try {
-      data = JSON.parse(tile.getAttribute("data-hw-data") || "{}");
+      // Android widget'ından gelince kart DOM'u olmayabilir; ana ekrandaki kartın verisi kullanılır.
+      const src = tile || document.querySelector(`#home-widgets-card [data-hw-go="${key}"]`);
+      data = JSON.parse(src?.getAttribute("data-hw-data") || "{}");
     } catch (_) {}
     try {
       window.triggerHapticTap?.(8);
@@ -450,5 +456,6 @@
     }).map((w) => w.key),
     autoKeys: (st) => build(st || _lastState).map((x) => x.w.key),
     snapshot: (st) => snapshotOf(build(st || _lastState)),
+    open: (key) => (KEYS.includes(key) ? go(key, null) : null),
   };
 })();

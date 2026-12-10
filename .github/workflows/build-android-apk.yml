@@ -5319,6 +5319,12 @@ jobs:
               }
 
               public class AppUpdateBridge {
+                  // v1.0.45 — Kısayollarım ana ekran widget'ı: web'in son çizdiği kartların anlık görüntüsü.
+                  @JavascriptInterface
+                  public void setWidgetSnapshot(String json) {
+                      VitalArcHomeWidget.saveSnapshot(MainActivity.this, json);
+                  }
+
                   @JavascriptInterface
                   public String getAppInfoJson() {
                       JSONObject obj = new JSONObject();
@@ -5333,6 +5339,7 @@ jobs:
                           obj.put("versionCode", vCode);
                           obj.put("versionName", pInfo.versionName != null ? pInfo.versionName : "");
                           obj.put("supportsSelfUpdate", true);
+                          obj.put("supportsHomeWidget", true);
                           obj.put("canRequestPackageInstalls", canInstall);
                           obj.put("manufacturer", Build.MANUFACTURER != null ? Build.MANUFACTURER : "");
                       } catch (Exception ignored) {
@@ -5722,6 +5729,288 @@ jobs:
                       } catch (Exception ignored) {
                       }
                   });
+              }
+          }
+          JAVA
+
+      - name: Write home screen widget (Kısayollarım — son görüntü)
+        run: |
+          # v1.0.45 — Android ana ekran widget'ı: web'in `VitalArcWidgets.snapshot()` JSON'unu
+          # (`VitalArcApp.setWidgetSnapshot`) SharedPreferences'tan okur; kendi ağ/oturum kodu yoktur.
+          JAVA_DIR="android/app/src/main/java/com/testworkteams/garmincoach"
+          RES_DIR="android/app/src/main/res"
+          mkdir -p "$JAVA_DIR" "$RES_DIR/layout" "$RES_DIR/xml" "$RES_DIR/drawable" "$RES_DIR/values"
+
+          cat <<'XML' > "$RES_DIR/drawable/va_widget_bg.xml"
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <solid android:color="#F2181916" />
+              <corners android:radius="20dp" />
+              <stroke android:width="1dp" android:color="#26ECEAE2" />
+          </shape>
+          XML
+
+          cat <<'XML' > "$RES_DIR/drawable/va_widget_tile_bg.xml"
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <solid android:color="#0DECEAE2" />
+              <corners android:radius="12dp" />
+          </shape>
+          XML
+
+          cat <<'XML' > "$RES_DIR/drawable/va_widget_btn_bg.xml"
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <solid android:color="#24D4943A" />
+              <corners android:radius="999dp" />
+              <stroke android:width="1dp" android:color="#D4943A" />
+          </shape>
+          XML
+
+          python3 - <<'PY'
+          from pathlib import Path
+          res = Path("android/app/src/main/res/layout/vitalarc_widget.xml")
+          def tile(i):
+              return f'''
+                  <LinearLayout
+                      android:id="@+id/va_w_tile{i}"
+                      android:layout_width="0dp"
+                      android:layout_height="match_parent"
+                      android:layout_weight="1"
+                      android:layout_margin="3dp"
+                      android:background="@drawable/va_widget_tile_bg"
+                      android:orientation="vertical"
+                      android:padding="8dp">
+                      <TextView android:id="@+id/va_w_label{i}" android:layout_width="match_parent" android:layout_height="wrap_content"
+                          android:textColor="#A8A59B" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
+                      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="bottom">
+                          <TextView android:id="@+id/va_w_value{i}" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                              android:textColor="#ECEAE2" android:textSize="20sp" android:textStyle="bold" android:fontFamily="monospace" android:maxLines="1" />
+                          <TextView android:id="@+id/va_w_unit{i}" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                              android:layout_marginStart="3dp" android:textColor="#A8A59B" android:textSize="11sp" android:maxLines="1" />
+                          <TextView android:id="@+id/va_w_tag{i}" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                              android:layout_marginStart="5dp" android:textColor="#A8A59B" android:textSize="11sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+                      </LinearLayout>
+                      <TextView android:id="@+id/va_w_sub{i}" android:layout_width="match_parent" android:layout_height="wrap_content"
+                          android:textColor="#8C897F" android:textSize="10sp" android:maxLines="2" android:ellipsize="end" />
+                  </LinearLayout>'''
+          xml = f'''<?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/va_w_root"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:background="@drawable/va_widget_bg"
+              android:orientation="vertical"
+              android:padding="9dp">
+              <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+                  android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp" android:paddingBottom="3dp">
+                  <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                      android:text="KISAYOLLARIM" android:textColor="#D4943A" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.08" />
+                  <TextView android:id="@+id/va_w_water_btn" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                      android:background="@drawable/va_widget_btn_bg" android:paddingStart="10dp" android:paddingEnd="10dp"
+                      android:paddingTop="3dp" android:paddingBottom="3dp" android:text="💧 +250 ml" android:textColor="#D4943A"
+                      android:textSize="11sp" android:textStyle="bold" android:visibility="gone" />
+              </LinearLayout>
+              <LinearLayout android:id="@+id/va_w_row1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">{tile(0)}{tile(1)}
+              </LinearLayout>
+              <LinearLayout android:id="@+id/va_w_row2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">{tile(2)}{tile(3)}
+              </LinearLayout>
+              <TextView android:id="@+id/va_w_empty" android:layout_width="match_parent" android:layout_height="match_parent"
+                  android:gravity="center" android:padding="8dp" android:text="Kısayollarını görmek için VitalArc'ı aç."
+                  android:textColor="#A8A59B" android:textSize="12sp" android:visibility="gone" />
+              <TextView android:id="@+id/va_w_foot" android:layout_width="match_parent" android:layout_height="wrap_content"
+                  android:paddingStart="4dp" android:paddingTop="2dp" android:textColor="#6F6C64" android:textSize="9sp" android:maxLines="1" android:ellipsize="end" />
+          </LinearLayout>
+          '''
+          res.write_text(xml, encoding="utf-8")
+
+          Path("android/app/src/main/res/xml/vitalarc_widget_info.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+              android:minWidth="250dp"
+              android:minHeight="110dp"
+              android:minResizeWidth="180dp"
+              android:minResizeHeight="110dp"
+              android:targetCellWidth="4"
+              android:targetCellHeight="2"
+              android:resizeMode="horizontal|vertical"
+              android:updatePeriodMillis="1800000"
+              android:initialLayout="@layout/vitalarc_widget"
+              android:previewLayout="@layout/vitalarc_widget"
+              android:description="@string/va_widget_desc"
+              android:widgetCategory="home_screen" />
+          ''', encoding="utf-8")
+
+          Path("android/app/src/main/res/values/va_widget_strings.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="va_widget_desc">Kısayollarım: tansiyon, ilaç, su, uyku borcu ve daha fazlası</string>
+          </resources>
+          ''', encoding="utf-8")
+
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          xml = manifest_path.read_text(encoding="utf-8")
+          if "VitalArcHomeWidget" not in xml:
+              block = "\n".join([
+                  '        <receiver',
+                  '            android:name=".VitalArcHomeWidget"',
+                  '            android:label="VitalArc Kısayollarım"',
+                  '            android:exported="true">',
+                  '            <intent-filter>',
+                  '                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />',
+                  '            </intent-filter>',
+                  '            <meta-data',
+                  '                android:name="android.appwidget.provider"',
+                  '                android:resource="@xml/vitalarc_widget_info" />',
+                  '        </receiver>',
+                  '    </application>',
+              ])
+              xml = xml.replace("</application>", block, 1)
+              manifest_path.write_text(xml, encoding="utf-8")
+          assert "VitalArcHomeWidget" in manifest_path.read_text(encoding="utf-8"), "widget receiver missing"
+          print("Home widget resources + manifest receiver written")
+          PY
+
+          cat <<'JAVA' > "$JAVA_DIR/VitalArcHomeWidget.java"
+          package com.testworkteams.garmincoach;
+
+          import android.app.PendingIntent;
+          import android.appwidget.AppWidgetManager;
+          import android.appwidget.AppWidgetProvider;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.graphics.Color;
+          import android.view.View;
+          import android.widget.RemoteViews;
+          import java.text.SimpleDateFormat;
+          import java.util.Date;
+          import java.util.Locale;
+          import java.util.TimeZone;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          // Kısayollarım ana ekran widget'ı: uygulamanın son çizdiği kartların anlık görüntüsü (ağ yok).
+          public class VitalArcHomeWidget extends AppWidgetProvider {
+              private static final String PREFS = "vitalarc_home_widget";
+              private static final String KEY_SNAP = "snapshot";
+              private static final int MAX_TILES = 4;
+              private static final int[] TILE = {R.id.va_w_tile0, R.id.va_w_tile1, R.id.va_w_tile2, R.id.va_w_tile3};
+              private static final int[] LABEL = {R.id.va_w_label0, R.id.va_w_label1, R.id.va_w_label2, R.id.va_w_label3};
+              private static final int[] VALUE = {R.id.va_w_value0, R.id.va_w_value1, R.id.va_w_value2, R.id.va_w_value3};
+              private static final int[] UNIT = {R.id.va_w_unit0, R.id.va_w_unit1, R.id.va_w_unit2, R.id.va_w_unit3};
+              private static final int[] TAG = {R.id.va_w_tag0, R.id.va_w_tag1, R.id.va_w_tag2, R.id.va_w_tag3};
+              private static final int[] SUB = {R.id.va_w_sub0, R.id.va_w_sub1, R.id.va_w_sub2, R.id.va_w_sub3};
+
+              public static void saveSnapshot(Context ctx, String json) {
+                  if (ctx == null) return;
+                  Context app = ctx.getApplicationContext();
+                  String safe = json != null && json.length() <= 20000 ? json : "";
+                  app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_SNAP, safe).apply();
+                  updateAll(app);
+              }
+
+              public static void updateAll(Context ctx) {
+                  try {
+                      AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+                      int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, VitalArcHomeWidget.class));
+                      if (ids != null && ids.length > 0) render(ctx, mgr, ids);
+                  } catch (Throwable ignored) {
+                  }
+              }
+
+              @Override
+              public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
+                  render(ctx, mgr, ids);
+              }
+
+              private static PendingIntent routeIntent(Context ctx, int req, String routeJson) {
+                  Intent i = new Intent(ctx, MainActivity.class);
+                  i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                  if (routeJson != null) i.putExtra("garmin_notif_route", routeJson);
+                  i.setAction("com.testworkteams.garmincoach.WIDGET_" + req);
+                  return PendingIntent.getActivity(ctx, 305000 + req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+              }
+
+              private static int toneColor(String tone, int fallback) {
+                  if ("ok".equals(tone)) return Color.parseColor("#5BA87D");
+                  if ("warn".equals(tone)) return Color.parseColor("#D4943A");
+                  if ("bad".equals(tone)) return Color.parseColor("#CC584C");
+                  return fallback;
+              }
+
+              private static void render(Context ctx, AppWidgetManager mgr, int[] ids) {
+                  String raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SNAP, "");
+                  JSONObject snap = null;
+                  try {
+                      if (raw != null && !raw.isEmpty()) snap = new JSONObject(raw);
+                  } catch (Exception ignored) {
+                  }
+                  JSONArray tiles = snap != null ? snap.optJSONArray("tiles") : null;
+                  int n = tiles != null ? Math.min(MAX_TILES, tiles.length()) : 0;
+
+                  SimpleDateFormat dayFmt = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+                  dayFmt.setTimeZone(TimeZone.getTimeZone("Europe/Istanbul"));
+                  String today = dayFmt.format(new Date());
+                  boolean stale = snap != null && !today.equals(snap.optString("day", today));
+
+                  for (int id : ids) {
+                      RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.vitalarc_widget);
+                      rv.setOnClickPendingIntent(R.id.va_w_root, routeIntent(ctx, 0, "{\"tab\":\"dashboard\"}"));
+                      rv.setViewVisibility(R.id.va_w_empty, n == 0 ? View.VISIBLE : View.GONE);
+                      rv.setViewVisibility(R.id.va_w_row1, n > 0 ? View.VISIBLE : View.GONE);
+                      rv.setViewVisibility(R.id.va_w_row2, n > 2 ? View.VISIBLE : View.GONE);
+                      boolean hasWater = false;
+                      int base = Color.parseColor(stale ? "#8C897F" : "#ECEAE2");
+                      for (int k = 0; k < MAX_TILES; k++) {
+                          if (k >= n) {
+                              rv.setViewVisibility(TILE[k], n == 0 ? View.GONE : View.INVISIBLE);
+                              continue;
+                          }
+                          JSONObject t = tiles.optJSONObject(k);
+                          if (t == null) t = new JSONObject();
+                          String key = t.optString("key", "");
+                          boolean water = "water".equals(key);
+                          hasWater |= water;
+                          rv.setViewVisibility(TILE[k], View.VISIBLE);
+                          rv.setTextViewText(LABEL[k], t.optString("label", ""));
+                          // Gün değiştiyse dünün su toplamı gösterilmez.
+                          rv.setTextViewText(VALUE[k], stale && water ? "—" : t.optString("value", ""));
+                          rv.setTextViewText(UNIT[k], t.optString("unit", ""));
+                          rv.setTextViewText(TAG[k], stale && water ? "" : t.optString("tag", ""));
+                          rv.setTextViewText(SUB[k], t.optString("sub", ""));
+                          String tone = stale ? "" : t.optString("tone", "");
+                          rv.setTextColor(VALUE[k], "ok".equals(tone) ? base : toneColor(tone, base));
+                          rv.setTextColor(TAG[k], toneColor(tone, Color.parseColor("#A8A59B")));
+                          String route = "{\"tab\":\"dashboard\",\"widget\":" + JSONObject.quote(key) + "}";
+                          rv.setOnClickPendingIntent(TILE[k], routeIntent(ctx, k + 1, route));
+                      }
+                      rv.setViewVisibility(R.id.va_w_water_btn, hasWater ? View.VISIBLE : View.GONE);
+                      if (hasWater) {
+                          rv.setOnClickPendingIntent(R.id.va_w_water_btn, routeIntent(ctx, 9, "{\"action_id\":\"ADD_WATER_250\",\"source\":\"home_widget\"}"));
+                      }
+                      String foot = "";
+                      if (snap != null && n > 0) {
+                          String at = snap.optString("at", "");
+                          String hm = "";
+                          try {
+                              SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+                              iso.setTimeZone(TimeZone.getTimeZone("UTC"));
+                              Date d = iso.parse(at.length() >= 19 ? at.substring(0, 19) : at);
+                              SimpleDateFormat out = new SimpleDateFormat(stale ? "dd.MM HH:mm" : "HH:mm", new Locale("tr", "TR"));
+                              out.setTimeZone(TimeZone.getTimeZone("Europe/Istanbul"));
+                              if (d != null) hm = out.format(d);
+                          } catch (Exception ignored) {
+                          }
+                          foot = stale
+                              ? "Son görüntü " + hm + " · güncellemek için dokun"
+                              : (hm.isEmpty() ? "" : "Güncellendi " + hm);
+                      }
+                      rv.setTextViewText(R.id.va_w_foot, foot);
+                      try {
+                          mgr.updateAppWidget(id, rv);
+                      } catch (Throwable ignored) {
+                      }
+                  }
               }
           }
           JAVA

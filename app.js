@@ -9360,6 +9360,8 @@ window.handleNativeNotifRoute = function () {
       setTimeout(() => window.focusAiInsightCard?.(), 180);
     }
     if (data.type === "BP_READING" || data.focus_card === "bp") focusBpCardFromNotif();
+    // v214 — Android ana ekran widget'ı: dokunulan kısayolun ekranını aç.
+    if (data.widget) setTimeout(() => window.VitalArcWidgets?.open?.(String(data.widget)), 120);
   };
   if (state.auth.authenticated) {
     loadAllData().then(runRoute).catch(runRoute);
