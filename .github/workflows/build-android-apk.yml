@@ -5664,6 +5664,24 @@ jobs:
                       });
                   }
 
+                  // v1.0.52 — Mücadele daveti vb.: Android'in paylaşım menüsü (WhatsApp, Telegram, SMS...).
+                  @JavascriptInterface
+                  public boolean shareText(String text, String title) {
+                      if (text == null || text.trim().isEmpty()) return false;
+                      try {
+                          Intent send = new Intent(Intent.ACTION_SEND);
+                          send.setType("text/plain");
+                          send.putExtra(Intent.EXTRA_TEXT, text);
+                          if (title != null) send.putExtra(Intent.EXTRA_SUBJECT, title);
+                          Intent chooser = Intent.createChooser(send, title == null ? "Paylaş" : title);
+                          chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          startActivity(chooser);
+                          return true;
+                      } catch (Exception ignored) {
+                          return false;
+                      }
+                  }
+
                   @JavascriptInterface
                   public boolean openExternalUrl(String url) {
                       if (url == null || url.trim().isEmpty()) return false;

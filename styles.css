@@ -20707,3 +20707,6 @@ html[data-theme="weather_sunny"] #telemetry-ribbon[data-atmo="weather_sunny"]:no
 .ch-member { min-height: 40px; }
 .ch-kick { border: none; background: transparent; color: #d9776a; font: inherit; font-size: 14px; cursor: pointer; min-height: 40px; padding: 0 4px; }
 
+/* v252 — Mücadele: WhatsApp daveti */
+.ch-btn-wa { background: #1f8f4e; border-color: #1f8f4e; color: #fff; }
+.ch-btn-wa:hover { background: #24a35a; }

@@ -24,7 +24,7 @@
   let loaded = false;
   let busy = false;
   let showGroup = false;
-  const JOIN_BASE = "https://vitalarc.alidincerozdemir.com/?join=";
+  const JOIN_BASE = "https://vitalarc.alidincerozdemir.com/davet.html?join="; // v252 — önizlemeli davet sayfası
   const CONSENT_TXT = "Adım sayımın grupta görünmesine izin veriyorum (yalnız adım; başka veri paylaşılmaz)";
 
   // v245 — Davet linki (?join=VA-XXXX): kod oturum boyunca saklanır, giriş sonrası Mücadele açılır ve kod hazır gelir.
@@ -193,7 +193,8 @@
       </section>
       <p class="ch-note">👏 öndekini alkışla, 🔥 arkandakini dürt (kişi başına günde bir). ⚡ bugün en çok yürüyen, 🏆 kazanılan haftalar. Yalnız saatten gelen adımlar sayılır; yalnız adın ve adım sayın paylaşılır.</p>
       <div class="ch-actions">
-        <button type="button" class="btn ch-btn ch-btn-primary" data-ch-act="invite">Arkadaş davet et</button>
+        <button type="button" class="btn ch-btn ch-btn-wa" data-ch-act="wa">WhatsApp'tan davet et</button>
+        <button type="button" class="btn ch-btn" data-ch-act="invite">Başka yolla paylaş</button>
         <button type="button" class="btn ch-btn" data-ch-act="group" aria-expanded="${showGroup}">Grup</button>
       </div>
       ${
@@ -230,9 +231,21 @@
       render();
       return;
     }
-    if (kind === "invite") {
-      const text = `VitalArc'ta haftalık adım yarışımıza katıl! (Yalnız VitalArc üyeleri) Kod: ${group.invite_code}\n${JOIN_BASE}${group.invite_code}`;
+    if (kind === "wa" || kind === "invite") {
+      const text = `VitalArc'ta haftalık adım yarışımıza katıl! 🏃 Grup: ${group.name} · Kod: ${group.invite_code} (yalnız VitalArc üyeleri)\n${JOIN_BASE}${group.invite_code}`;
+      // v252 — WhatsApp doğrudan (APK'da sistem üzerinden açılır); diğer: yerel paylaşım menüsü → Web Share → kopyala.
+      if (kind === "wa") {
+        const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+        if (window.VitalArcApp?.openExternalUrl) {
+          if (!window.VitalArcApp.openExternalUrl(url)) toast("WhatsApp açılamadı");
+        } else window.open(url, "_blank", "noopener");
+        return;
+      }
       try {
+        if (window.VitalArcApp?.shareText) {
+          window.VitalArcApp.shareText(text, "VitalArc Mücadele");
+          return;
+        }
         if (navigator.share) {
           await navigator.share({ title: "VitalArc Mücadele", text });
           return;
