@@ -249,6 +249,7 @@
                 : `Hedef ${fmtL(g.total)}${g.sport ? ` (antrenman +${fmtL(g.sport)})` : ""}`,
           actions,
           undoUntil: canUndo ? last.at + UNDO_MS : 0,
+          goalMl: g.total,
         };
       },
     },
@@ -364,6 +365,8 @@
         tag: v.tag || "",
         sub: v.sub || "",
         tone: v.tone || "",
+        // Widget arka planda su ekleyince yüzdeyi kendisi hesaplasın (APK v1.0.46).
+        ...(v.goalMl ? { goal_ml: v.goalMl } : {}),
       })),
     };
   }

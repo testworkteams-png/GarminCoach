@@ -2644,6 +2644,13 @@ jobs:
                   }
 
                   if (ACTION_ADD_WATER.equals(action)) {
+                      // v1.0.46 — ana ekran widget'ından da gelir (`from_widget`): bildirim yerine widget + kısa Toast.
+                      final boolean fromWidget = intent.getBooleanExtra("from_widget", false);
+                      // Art arda dokunmalarda çift kayıt olmasın: önceki istek sürerken gelen dokunuş yok sayılır.
+                      if (fromWidget && !VitalArcHomeWidget.tryMarkBusy(appCtx)) {
+                          pr.finish();
+                          return;
+                      }
                       final String activityId = intent.getStringExtra("activity_id");
                       final String notificationId = intent.getStringExtra("notification_id");
                       final int amountMl = intent.getIntExtra("amount_ml", 250);
@@ -2665,6 +2672,11 @@ jobs:
                               JSONObject res = GarminNotifHelper.postQuickActionJson(appCtx, body);
                               if (res != null && res.optBoolean("ok", false)) {
                                   int totalMl = res.optInt("today_total_ml", amountMl);
+                                  VitalArcHomeWidget.onWaterAdded(appCtx, amountMl, totalMl, fromWidget);
+                                  if (fromWidget) {
+                                      MainActivity.evalJsIfAlive("window.refreshHydrationSilent && window.refreshHydrationSilent();");
+                                      return;
+                                  }
                                   GarminNotifHelper.showActionResultAndAutoCancel(
                                       appCtx,
                                       notifId,
@@ -2678,6 +2690,10 @@ jobs:
                                   );
                                   MainActivity.evalJsIfAlive("window.refreshNotifications && window.refreshNotifications();");
                               } else {
+                                  if (fromWidget) {
+                                      VitalArcHomeWidget.onWaterFailed(appCtx);
+                                      return;
+                                  }
                                   GarminNotifHelper.showActionResultAndAutoCancel(
                                       appCtx,
                                       notifId,
@@ -2688,6 +2704,7 @@ jobs:
                                   );
                               }
                           } catch (Throwable ignored) {
+                              if (fromWidget) VitalArcHomeWidget.onWaterFailed(appCtx);
                           } finally {
                               pr.finish();
                           }
@@ -5880,7 +5897,10 @@ jobs:
           import android.content.Intent;
           import android.content.SharedPreferences;
           import android.graphics.Color;
+          import android.os.Handler;
+          import android.os.Looper;
           import android.view.View;
+          import android.widget.Toast;
           import android.widget.RemoteViews;
           import java.text.SimpleDateFormat;
           import java.util.Date;
@@ -5907,6 +5927,74 @@ jobs:
                   String safe = json != null && json.length() <= 20000 ? json : "";
                   app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_SNAP, safe).apply();
                   updateAll(app);
+              }
+
+              private static final String KEY_BUSY_AT = "water_busy_at";
+
+              private static void toast(final Context ctx, final String msg) {
+                  new Handler(Looper.getMainLooper()).post(() -> {
+                      try {
+                          Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show();
+                      } catch (Throwable ignored) {
+                      }
+                  });
+              }
+
+              private static String fmtMl(int ml) {
+                  return String.format(new Locale("tr", "TR"), "%,d", ml).replace(',', '.');
+              }
+
+              // Arka planda su eklendi (widget ya da bildirim): anlık görüntüdeki su kartını bugünkü toplamla günceller.
+              public static void onWaterAdded(Context ctx, int amountMl, int totalMl, boolean fromWidget) {
+                  Context app = ctx.getApplicationContext();
+                  SharedPreferences sp = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                  sp.edit().remove(KEY_BUSY_AT).apply();
+                  try {
+                      String raw = sp.getString(KEY_SNAP, "");
+                      if (raw != null && !raw.isEmpty()) {
+                          JSONObject snap = new JSONObject(raw);
+                          JSONArray tiles = snap.optJSONArray("tiles");
+                          for (int k = 0; tiles != null && k < tiles.length(); k++) {
+                              JSONObject t = tiles.optJSONObject(k);
+                              if (t == null || !"water".equals(t.optString("key"))) continue;
+                              int goal = t.optInt("goal_ml", 0);
+                              t.put("value", fmtMl(totalMl));
+                              t.put("water_day", today());
+                              if (goal > 0) {
+                                  t.put("tag", "%" + Math.round(totalMl * 100f / goal));
+                                  t.put("tone", totalMl >= goal ? "ok" : "");
+                                  if (totalMl >= goal) t.put("sub", "Hedef tamam");
+                              }
+                          }
+                          sp.edit().putString(KEY_SNAP, snap.toString()).apply();
+                      }
+                  } catch (Throwable ignored) {
+                  }
+                  updateAll(app);
+                  if (fromWidget) toast(app, "💧 +" + amountMl + " ml · bugün " + fmtMl(totalMl) + " ml");
+              }
+
+              public static boolean tryMarkBusy(Context ctx) {
+                  Context app = ctx.getApplicationContext();
+                  SharedPreferences sp = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                  long now = System.currentTimeMillis();
+                  if (now - sp.getLong(KEY_BUSY_AT, 0L) < 15000) return false;
+                  sp.edit().putLong(KEY_BUSY_AT, now).commit();
+                  updateAll(app);
+                  return true;
+              }
+
+              public static void onWaterFailed(Context ctx) {
+                  Context app = ctx.getApplicationContext();
+                  app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_BUSY_AT).apply();
+                  updateAll(app);
+                  toast(app, "Su kaydedilemedi — internet ya da oturum yok; VitalArc'ı açıp tekrar dene.");
+              }
+
+              private static String today() {
+                  SimpleDateFormat dayFmt = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+                  dayFmt.setTimeZone(TimeZone.getTimeZone("Europe/Istanbul"));
+                  return dayFmt.format(new Date());
               }
 
               public static void updateAll(Context ctx) {
@@ -5973,10 +6061,11 @@ jobs:
                           hasWater |= water;
                           rv.setViewVisibility(TILE[k], View.VISIBLE);
                           rv.setTextViewText(LABEL[k], t.optString("label", ""));
-                          // Gün değiştiyse dünün su toplamı gösterilmez.
-                          rv.setTextViewText(VALUE[k], stale && water ? "—" : t.optString("value", ""));
+                          // Gün değiştiyse dünün su toplamı gösterilmez (widget'tan bugün eklendiyse `water_day` bugündür).
+                          boolean waterOld = water && !today.equals(t.optString("water_day", snap.optString("day", "")));
+                          rv.setTextViewText(VALUE[k], waterOld ? "—" : t.optString("value", ""));
                           rv.setTextViewText(UNIT[k], t.optString("unit", ""));
-                          rv.setTextViewText(TAG[k], stale && water ? "" : t.optString("tag", ""));
+                          rv.setTextViewText(TAG[k], waterOld ? "" : t.optString("tag", ""));
                           rv.setTextViewText(SUB[k], t.optString("sub", ""));
                           String tone = stale ? "" : t.optString("tone", "");
                           rv.setTextColor(VALUE[k], "ok".equals(tone) ? base : toneColor(tone, base));
@@ -5986,7 +6075,17 @@ jobs:
                       }
                       rv.setViewVisibility(R.id.va_w_water_btn, hasWater ? View.VISIBLE : View.GONE);
                       if (hasWater) {
-                          rv.setOnClickPendingIntent(R.id.va_w_water_btn, routeIntent(ctx, 9, "{\"action_id\":\"ADD_WATER_250\",\"source\":\"home_widget\"}"));
+                          // Uygulamayı açmadan: bildirimdeki su düğmesiyle aynı arka plan eylemi (oturum anahtarıyla sunucuya yazar).
+                          long busyAt = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_BUSY_AT, 0L);
+                          boolean busy = System.currentTimeMillis() - busyAt < 15000;
+                          rv.setTextViewText(R.id.va_w_water_btn, busy ? "💧 kaydediliyor…" : "💧 +250 ml");
+                          Intent wi = new Intent(ctx, GarminNotifActionReceiver.class);
+                          wi.setAction(GarminNotifActionReceiver.ACTION_ADD_WATER);
+                          wi.putExtra("from_widget", true);
+                          wi.putExtra("amount_ml", 250);
+                          wi.putExtra("notif_id", 305009);
+                          rv.setOnClickPendingIntent(R.id.va_w_water_btn, PendingIntent.getBroadcast(
+                              ctx, 305009, wi, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
                       }
                       String foot = "";
                       if (snap != null && n > 0) {
