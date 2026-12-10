@@ -8452,62 +8452,208 @@ function updateGarminOnboardingBanner() {
   banner.classList.toggle("hidden", !needsSetup);
 }
 
-let _archiveDebounceTimer = null;
-function renderArchiveNow() {
-  const q = (document.getElementById("archive-search")?.value || "").trim().toLowerCase();
-  const filtered = state.biometrics.filter((b) =>
-    !q || String(b.log_date || "").includes(q) || (b.readiness_status || "").toLowerCase().includes(q) || (b.ai_daily_brief?.headline || "").toLowerCase().includes(q)
-  );
+// v233 — Tüm kayıtlar: günlük tablo (değer türü + dönem filtresi), güne dokununca cihaz kaynaklı ayrıntı.
+const AR_STATE = { metric: "all", range: 30, open: null };
+const AR_IST_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" });
+const AR_IST_HM = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
+const AR_WD = new Intl.DateTimeFormat("tr-TR", { weekday: "short", timeZone: "UTC" });
+const AR_DM = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", timeZone: "UTC" });
+const AR_HRV_TR = { BALANCED: "Dengeli", UNBALANCED: "Dengesiz", LOW: "Düşük", POOR: "Zayıf" };
+const AR_BODY_SRC = { manual: "Elle", screenshot_ai: "Ekran görüntüsü", health_connect: "Health Connect (tartı)" };
 
-  const rolling30 = filtered.slice(0, 30);
-  document.getElementById("rolling-doc-list").innerHTML = rolling30
-    .map(
-      (b) => `
-      <div class="doc-entry">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <strong class="mono">${escapeHtml(b.log_date)}</strong>
-          <span class="badge ${b.readiness_score >= 80 ? "badge-ok" : b.readiness_score >= 60 ? "badge-info" : "badge-warn"}">Hazırlık ${escapeHtml(b.readiness_score ?? "--")}/100</span>
-        </div>
-        <div class="card-sub" style="margin-top:4px;">
-          BB ${escapeHtml(b.body_battery_max ?? "--")} · Uyku ${escapeHtml(b.sleep_score ?? "--")} · Kalp Dengesi ${escapeHtml(b.hrv_nightly_avg ?? "--")} puan · Nabız ${escapeHtml(b.rhr ?? "--")} atım/dk · Solunum ${escapeHtml(b.sleep_respiration_avg ?? "--")} · Stres ${escapeHtml(b.sleep_stress_avg ?? "--")}
-        </div>
-        <div style="font-size:12.5px; margin-top:4px; color:var(--text-secondary);">${escapeHtml(b.ai_daily_brief?.headline || "")}</div>
-      </div>`
-    )
-    .join("");
-
-  document.getElementById("biometrics-archive-table").innerHTML = `
-    <table>
-      <thead><tr><th>Tarih</th><th>Hazırlık</th><th>BB</th><th>Uyku</th><th>HRV</th><th>RHR</th><th>Solunum</th><th>Stres</th><th>SpO2</th><th>Adım</th></tr></thead>
-      <tbody>
-        ${filtered
-          .map(
-            (b) => `<tr>
-              <td class="mono">${escapeHtml(b.log_date)}</td>
-              <td class="mono"><strong>${escapeHtml(b.readiness_score ?? "--")}</strong></td>
-              <td class="mono">${escapeHtml(b.body_battery_max ?? "--")}</td>
-              <td class="mono">${escapeHtml(b.sleep_score ?? "--")}</td>
-              <td class="mono">${escapeHtml(b.hrv_nightly_avg ?? "--")} puan</td>
-              <td class="mono">${escapeHtml(b.rhr ?? "--")} atım/dk</td>
-              <td class="mono">${escapeHtml(b.sleep_respiration_avg ?? "--")}</td>
-              <td class="mono">${escapeHtml(b.sleep_stress_avg ?? "--")}</td>
-              <td class="mono">%${escapeHtml(b.spo2_avg ?? "--")}</td>
-              <td class="mono">${escapeHtml(b.steps ?? "--")}</td>
-            </tr>`
-          )
-          .join("")}
-      </tbody>
-    </table>`;
+function arNum(v, digits = 0) {
+  const n = Number(v);
+  return v == null || v === "" || !Number.isFinite(n) ? null : n.toLocaleString("tr-TR", { maximumFractionDigits: digits, minimumFractionDigits: digits });
+}
+function arHm(sec) {
+  const n = Number(sec);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const m = Math.round(n / 60);
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+}
+function arDayLabel(iso, todayIso, yIso) {
+  if (iso === todayIso) return "Bugün";
+  if (iso === yIso) return "Dün";
+  const d = new Date(`${iso}T12:00:00Z`);
+  const ageDays = (Date.parse(`${todayIso}T12:00:00Z`) - d.getTime()) / 864e5;
+  if (ageDays < 7) return `${AR_WD.format(d)} ${d.getUTCDate()}`;
+  return AR_DM.format(d);
+}
+function arWatchSource() {
+  const brand = String(state.settings?.device_brand || "garmin").toLowerCase();
+  if (brand === "samsung") return "Samsung · Health Connect";
+  if (brand === "fitbit") return "Fitbit · Health Connect";
+  if (state.integration?.provider === "health_connect") return "Health Connect";
+  return brand === "garmin" ? "Garmin" : brand.charAt(0).toLocaleUpperCase("tr") + brand.slice(1);
+}
+function arGroupByIstDay(list) {
+  const map = new Map();
+  (list || []).forEach((r) => {
+    const ms = Date.parse(r?.measured_at);
+    if (!Number.isFinite(ms)) return;
+    const k = AR_IST_DAY.format(new Date(ms));
+    if (!map.has(k)) map.set(k, []);
+    map.get(k).push(r);
+  });
+  map.forEach((arr) => arr.sort((a, b) => Date.parse(a.measured_at) - Date.parse(b.measured_at)));
+  return map;
+}
+function arBpAvg(arr) {
+  const ok = (arr || []).filter((r) => Number(r.systolic) > 0 && Number(r.diastolic) > 0);
+  if (!ok.length) return null;
+  const avg = (k) => Math.round(ok.reduce((s, r) => s + Number(r[k]), 0) / ok.length);
+  const pulses = ok.filter((r) => Number(r.pulse_bpm) > 0);
+  return {
+    s: avg("systolic"),
+    d: avg("diastolic"),
+    n: ok.length,
+    p: pulses.length ? Math.round(pulses.reduce((s, r) => s + Number(r.pulse_bpm), 0) / pulses.length) : null,
+  };
 }
 
-window.renderArchive = function (immediate = false) {
-  if (immediate === true) {
-    clearTimeout(_archiveDebounceTimer);
-    renderArchiveNow();
-    return;
+// Her değer türü: başlık + hücre okuyucu (b: günlük biyometri, bp: günün ölçümleri, w: günün tartıları).
+const AR_COLS = {
+  all: [
+    ["Haz.", (b) => arNum(b?.readiness_score)],
+    ["Uyku", (b) => arHm(b?.sleep_seconds)],
+    ["HRV", (b) => arNum(b?.hrv_nightly_avg)],
+    ["Nabız", (b) => arNum(b?.rhr)],
+    ["Adım", (b) => arNum(b?.steps)],
+    ["Tansiyon", (b, bp) => { const a = arBpAvg(bp); return a ? `${a.s}/${a.d}` : null; }],
+  ],
+  sleep: [
+    ["Süre", (b) => arHm(b?.sleep_seconds)],
+    ["Puan", (b) => arNum(b?.sleep_score)],
+    ["Derin", (b) => arHm(b?.deep_sleep_seconds)],
+    ["REM", (b) => arHm(b?.rem_sleep_seconds)],
+  ],
+  hr: [
+    ["Dinlenik", (b) => arNum(b?.rhr)],
+    ["En düşük", (b) => arNum(b?.min_hr)],
+    ["En yüksek", (b) => arNum(b?.max_hr)],
+    ["Stres", (b) => arNum(b?.stress_avg)],
+  ],
+  hrv: [
+    ["Gece", (b) => arNum(b?.hrv_nightly_avg)],
+    ["7 gün", (b) => arNum(b?.hrv_weekly_avg)],
+    ["Durum", (b) => AR_HRV_TR[String(b?.hrv_status || "").toUpperCase()] || null],
+  ],
+  steps: [
+    ["Adım", (b) => arNum(b?.steps)],
+    ["Aktif kcal", (b) => arNum(b?.active_kilocalories)],
+    ["Yoğun dk", (b) => (b?.moderate_intensity_minutes == null && b?.vigorous_intensity_minutes == null ? null : arNum(Number(b?.moderate_intensity_minutes || 0) + Number(b?.vigorous_intensity_minutes || 0)))],
+  ],
+  bp: [
+    ["Ortalama", (b, bp) => { const a = arBpAvg(bp); return a ? `${a.s}/${a.d}` : null; }],
+    ["Ölçüm", (b, bp) => { const a = arBpAvg(bp); return a ? String(a.n) : null; }],
+    ["Nabız", (b, bp) => { const a = arBpAvg(bp); return a?.p ? String(a.p) : null; }],
+  ],
+  weight: [
+    ["Kilo", (b, bp, w) => arNum(w?.[w.length - 1]?.weight_kg, 1)],
+    ["Yağ %", (b, bp, w) => arNum(w?.[w.length - 1]?.body_fat_pct, 1)],
+    ["Kas kg", (b, bp, w) => arNum(w?.[w.length - 1]?.muscle_mass_kg, 1)],
+  ],
+};
+
+function arDetailHtml(iso, b, bp, w) {
+  const line = (k, v, src) =>
+    v == null ? "" : `<div class="ar-dl"><span>${escapeHtml(k)}</span><strong class="mono">${escapeHtml(v)}</strong>${src ? `<em>${escapeHtml(src)}</em>` : ""}</div>`;
+  const watch = arWatchSource();
+  let html = "";
+  if (b) {
+    const sleep = arHm(b.sleep_seconds);
+    html += `<div class="ar-dgroup">${[
+      line("Hazırlık", arNum(b.readiness_score), watch),
+      line("Uyku", sleep ? `${sleep}${b.sleep_score != null ? ` · puan ${b.sleep_score}` : ""}` : null, watch),
+      line("HRV", b.hrv_nightly_avg != null ? `${arNum(b.hrv_nightly_avg)} ms` : null, watch),
+      line("Dinlenik nabız", b.rhr != null ? `${arNum(b.rhr)} atım/dk` : null, watch),
+      line("Adım", arNum(b.steps), b.steps_manual === true ? "Elle girildi" : watch),
+      line("Vücut pili", b.body_battery_max != null ? `en yüksek ${arNum(b.body_battery_max)}` : null, watch),
+      line("SpO2", b.spo2_avg != null ? `%${arNum(b.spo2_avg)}` : null, watch),
+      line("Solunum", b.sleep_respiration_avg != null ? `${arNum(b.sleep_respiration_avg, 1)} /dk` : null, watch),
+    ].join("")}</div>`;
   }
-  clearTimeout(_archiveDebounceTimer);
-  _archiveDebounceTimer = setTimeout(renderArchiveNow, 150);
+  (bp || []).forEach((r) => {
+    const dev = window.VitalArcCardio?.bpDevice?.(r);
+    const t = AR_IST_HM.format(new Date(Date.parse(r.measured_at)));
+    html += line(`Tansiyon ${t}`, `${r.systolic}/${r.diastolic}${r.pulse_bpm ? ` · ${r.pulse_bpm} nabız` : ""}`, dev?.long || "");
+  });
+  (w || []).forEach((r) => {
+    const t = AR_IST_HM.format(new Date(Date.parse(r.measured_at)));
+    const v = arNum(r.weight_kg, 1);
+    if (v) html += line(`Kilo ${t}`, `${v} kg${r.body_fat_pct != null ? ` · yağ %${arNum(r.body_fat_pct, 1)}` : ""}`, AR_BODY_SRC[r.source] || "Diğer");
+  });
+  const head = b?.ai_daily_brief?.headline;
+  if (head) html += `<div class="ar-dnote">${escapeHtml(head)}</div>`;
+  return `<div class="ar-detail" id="ar-detail-${escapeHtml(iso)}">${html || '<div class="ar-dnote">Bu gün için kayıt yok.</div>'}</div>`;
+}
+
+function renderArchiveNow() {
+  const host = document.getElementById("archive-table");
+  if (!host) return;
+  const todayIso = getIstanbulTodayIso();
+  const yIso = new Date(Date.parse(`${todayIso}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+  const fromIso = new Date(Date.parse(`${todayIso}T12:00:00Z`) - (AR_STATE.range - 1) * 864e5).toISOString().slice(0, 10);
+
+  const bioMap = new Map((state.biometrics || []).map((b) => [String(b.log_date || "").slice(0, 10), b]));
+  const bpMap = arGroupByIstDay(window.VitalArcCardio?.getBpLogs?.());
+  const wMap = arGroupByIstDay(window.GarminBodyScale?.getRecords?.());
+  const cols = AR_COLS[AR_STATE.metric] || AR_COLS.all;
+
+  const days = [...new Set([...bioMap.keys(), ...bpMap.keys(), ...wMap.keys()])]
+    .filter((d) => d && d >= fromIso && d <= todayIso)
+    .sort((a, b) => (a < b ? 1 : -1));
+
+  const tpl = AR_STATE.metric === "all"
+    ? "grid-template-columns: 50px 30px 38px 30px 36px 50px minmax(0,1fr);"
+    : `grid-template-columns: 56px repeat(${cols.length}, minmax(0,1fr));`;
+  const rows = days
+    .map((iso) => {
+      const b = bioMap.get(iso);
+      const bp = bpMap.get(iso);
+      const w = wMap.get(iso);
+      const cells = cols.map(([, get]) => get(b, bp, w));
+      if (cells.every((c) => c == null)) return "";
+      const open = AR_STATE.open === iso;
+      return `<button type="button" class="ar-row${open ? " is-open" : ""}" style="${tpl}" data-ar-day="${escapeHtml(iso)}" aria-expanded="${open}">
+          <span class="ar-day">${escapeHtml(arDayLabel(iso, todayIso, yIso))}</span>
+          ${cells.map((c) => `<span class="ar-cell mono">${c == null ? "—" : escapeHtml(c)}</span>`).join("")}
+        </button>${open ? arDetailHtml(iso, b, bp, w) : ""}`;
+    })
+    .filter(Boolean);
+
+  host.innerHTML = rows.length
+    ? `<div class="ar-row ar-thead" style="${tpl}"><span class="ar-day">Gün</span>${cols.map(([h]) => `<span class="ar-cell">${escapeHtml(h)}</span>`).join("")}</div>${rows.join("")}`
+    : `<div class="ar-empty">Bu dönemde ${AR_STATE.metric === "all" ? "" : "bu değer için "}kayıt yok.</div>`;
+
+  const docEl = document.getElementById("archive-doc-workouts");
+  if (docEl) {
+    const cutoff = Date.now() - 30 * 864e5;
+    const n = (state.activities || []).filter((a) => {
+      const ai = a.ai_post_workout_analysis;
+      return ai && typeof ai === "object" && Object.keys(ai).length && Date.parse(a.start_time_local) >= cutoff;
+    }).length;
+    docEl.textContent = n ? `Son 30 gün · ${n} rapor` : "Son 30 günde rapor yok";
+  }
+}
+
+document.addEventListener("click", (ev) => {
+  const chip = ev.target.closest("[data-ar-metric],[data-ar-range],[data-ar-day]");
+  if (!chip || !chip.closest("#tab-archive")) return;
+  if (chip.dataset.arMetric) {
+    AR_STATE.metric = chip.dataset.arMetric;
+    document.querySelectorAll("[data-ar-metric]").forEach((el) => el.classList.toggle("active", el === chip));
+  } else if (chip.dataset.arRange) {
+    AR_STATE.range = Number(chip.dataset.arRange) || 30;
+    document.querySelectorAll("[data-ar-range]").forEach((el) => el.classList.toggle("active", el === chip));
+  } else {
+    AR_STATE.open = AR_STATE.open === chip.dataset.arDay ? null : chip.dataset.arDay;
+  }
+  renderArchiveNow();
+});
+
+window.renderArchive = function () {
+  renderArchiveNow();
 };
 
 window.switchSettingsSubTab = function (sub) {
@@ -10442,12 +10588,12 @@ window.logoutApp = async function () {
   if (coachReply) coachReply.innerHTML = "";
   const coachQ = document.getElementById("coach-question-input");
   if (coachQ) coachQ.value = "";
-  ["inp-garmin-key", "archive-search"].forEach((id) => {
+  ["inp-garmin-key"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.value = "";
   });
   window.VitalArcAiSettings?.resetInputs?.();
-  ["rolling-doc-list", "biometrics-archive-table", "wk-list"].forEach((id) => {
+  ["archive-table", "wk-list"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.innerHTML = "";
   });
@@ -10513,7 +10659,7 @@ function initPullToRefresh() {
         pulling = false;
         return;
       }
-      if (e.target.closest("#activity-map, .leaflet-container, .modal-backdrop.open, .bottom-sheet-backdrop.open, .bottom-sheet, #scale-review-modal, #notif-drawer, #alerts-drawer, #profile-menu-panel, #profile-menu-backdrop, #auth-gate-overlay, #app-boot-splash, #rolling-doc-list, .lab-carousel-track, .lab-carousel-nav, .hourly-strip, .table-wrap, input, textarea, select")) {
+      if (e.target.closest("#activity-map, .leaflet-container, .modal-backdrop.open, .bottom-sheet-backdrop.open, .bottom-sheet, #scale-review-modal, #notif-drawer, #alerts-drawer, #profile-menu-panel, #profile-menu-backdrop, #auth-gate-overlay, #app-boot-splash, .ar-chips, .lab-carousel-track, .lab-carousel-nav, .hourly-strip, .table-wrap, input, textarea, select")) {
         pulling = false;
         return;
       }

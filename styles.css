@@ -20419,3 +20419,44 @@ html[data-theme="weather_sunny"] .va-hw-tile {
 .rep-details-sum span::after { content: " ›"; color: var(--accent, #d4943a); }
 .rep-details[open] .rep-details-sum span::after { content: " ⌄"; }
 .rep-details-sum small { font-size: 12px; color: var(--text-secondary); }
+
+/* v233 — Tüm kayıtlar: değer türü + dönem çipleri, günlük tablo, güne dokununca cihaz kaynaklı ayrıntı */
+#tab-archive { max-width: 720px; }
+.ar-back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 6px 0 0; border: none; background: transparent; color: var(--accent, #d4943a); font: inherit; font-size: 15px; cursor: pointer; }
+.ar-head { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 14px; }
+.ar-title { margin: 0; font-family: "Barlow Condensed", sans-serif; font-size: 30px; font-weight: 600; line-height: 1.05; }
+.ar-sub { font-size: 13px; color: var(--text-secondary); }
+.ar-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.ar-chips::-webkit-scrollbar { display: none; }
+.ar-chip, .ar-range-btn { flex: none; min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
+.ar-chip.active, .ar-range-btn.active { border-color: var(--accent, #d4943a); color: var(--text); background: var(--bg-card); }
+.ar-range { display: flex; gap: 8px; margin-top: 10px; }
+.ar-range-btn { flex: 1; border-radius: 10px; }
+.ar-table { margin-top: 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--bg-card); overflow: hidden; }
+.ar-row { display: grid; gap: 6px; align-items: center; width: 100%; min-height: 44px; padding: 10px 12px; border: none; border-top: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ar-thead { border-top: none; cursor: default; min-height: 0; }
+.ar-thead span { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--text-secondary); }
+.ar-day { font-family: "IBM Plex Mono", monospace; font-size: 12px; white-space: nowrap; }
+.ar-cell { font-size: 12px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar-row.is-open { background: rgba(212, 148, 58, 0.08); }
+.ar-row.is-open .ar-day { color: var(--accent, #d4943a); }
+.ar-detail { display: flex; flex-direction: column; gap: 2px; padding: 4px 14px 12px; background: rgba(212, 148, 58, 0.04); }
+.ar-dgroup { display: flex; flex-direction: column; gap: 2px; }
+.ar-dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; padding: 6px 0; font-size: 13.5px; border-bottom: 1px dashed var(--border); }
+.ar-dl span { color: var(--text-secondary); }
+.ar-dl strong { font-weight: 500; text-align: right; }
+.ar-dl em { grid-column: 1 / -1; font-style: normal; font-family: "IBM Plex Mono", monospace; font-size: 10.5px; letter-spacing: 0.04em; color: var(--accent, #d4943a); }
+.ar-dnote { padding-top: 8px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.ar-empty { padding: 18px 16px; font-size: 14px; color: var(--text-secondary); }
+.ar-hint { margin: 8px 4px 0; font-size: 12px; line-height: 1.45; color: var(--text-secondary); }
+.ar-actions { display: flex; gap: 10px; margin-top: 16px; }
+.ar-btn-primary, .ar-btn-ghost { flex: 1; min-height: 48px; border-radius: 24px; font: inherit; font-size: 14px; cursor: pointer; }
+.ar-btn-primary { border: none; background: var(--accent, #d4943a); color: #131412; font-weight: 600; }
+.ar-btn-ghost { border: 1px solid var(--accent, #d4943a); background: transparent; color: var(--accent, #d4943a); }
+.ar-sec { margin: 22px 0 10px; font-family: "Barlow Condensed", sans-serif; font-size: 22px; font-weight: 600; letter-spacing: 0.02em; }
+.ar-docs { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 16px; background: var(--bg-card); overflow: hidden; }
+.ar-doc { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 16px; border: none; background: transparent; color: var(--text-secondary); font: inherit; text-align: left; cursor: pointer; }
+.ar-doc + .ar-doc { border-top: 1px solid var(--border); }
+.ar-doc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ar-doc-txt span { font-size: 15px; color: var(--text); }
+.ar-doc-txt small { font-size: 12px; color: var(--text-secondary); }

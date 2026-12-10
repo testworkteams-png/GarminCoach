@@ -1716,44 +1716,43 @@
         </details>
       </section>
 
-      <!-- TAB 4: ARCHIVE (30-DAY ROLLING DOC + UNLIMITED SHEET) -->
+      <!-- TAB 4: TÜM KAYITLAR (v233 — günlük değerler, cihaz kaynağıyla) -->
       <section id="tab-archive" class="tab-panel">
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <div class="card-title">Arşiv Kontrol Paneli</div>
-              <div class="card-sub">30 günlük özet akışı ve tüm biyometri kayıtları</div>
-            </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn btn-sm" onclick="openBiometricModal()"><svg class="rp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Günlük Veri Ekle</span></button>
-              <button class="btn btn-sm" onclick="exportCsv()"><svg class="rp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>CSV İndir</span></button>
-            </div>
-          </div>
-          <div class="field" style="max-width:340px;">
-            <input id="archive-search" placeholder="Tarih veya durum ara (örn. 2026-11, OPTIMAL)..." oninput="renderArchive()" />
-          </div>
+        <button type="button" class="ar-back" onclick="openProfileTab('me')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Sen</button>
+        <div class="ar-head">
+          <h2 class="ar-title">Tüm kayıtlar</h2>
+          <span class="ar-sub">Her günün değerleri, hangi cihazdan geldiğiyle</span>
         </div>
-
-        <div class="grid-2 mt-18">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <div class="card-title">30 Günlük Kayan Doküman Penceresi</div>
-                <div class="card-sub">En yeni kayıt üstte</div>
-              </div>
-            </div>
-            <div id="rolling-doc-list" style="max-height:540px; overflow-y:auto;"></div>
-          </div>
-
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <div class="card-title">Sınırsız Biyometri Tablosu</div>
-                <div class="card-sub">Tüm geçmiş kayıtlar</div>
-              </div>
-            </div>
-            <div class="table-wrap" style="max-height:540px; overflow-y:auto;" id="biometrics-archive-table"></div>
-          </div>
+        <div class="ar-chips" id="archive-metric-chips" role="tablist" aria-label="Değer türü">
+          <button type="button" class="ar-chip active" data-ar-metric="all">Hepsi</button>
+          <button type="button" class="ar-chip" data-ar-metric="sleep">Uyku</button>
+          <button type="button" class="ar-chip" data-ar-metric="hr">Nabız</button>
+          <button type="button" class="ar-chip" data-ar-metric="hrv">HRV</button>
+          <button type="button" class="ar-chip" data-ar-metric="steps">Adım</button>
+          <button type="button" class="ar-chip" data-ar-metric="bp">Tansiyon</button>
+          <button type="button" class="ar-chip" data-ar-metric="weight">Kilo</button>
+        </div>
+        <div class="ar-range" id="archive-range-chips" role="tablist" aria-label="Dönem">
+          <button type="button" class="ar-range-btn active" data-ar-range="30">30 gün</button>
+          <button type="button" class="ar-range-btn" data-ar-range="90">90 gün</button>
+          <button type="button" class="ar-range-btn" data-ar-range="365">1 yıl</button>
+        </div>
+        <div class="ar-table" id="archive-table" aria-live="polite"></div>
+        <p class="ar-hint">Bir güne dokununca o günün ayrıntısı açılır: her değerin hangi cihazdan geldiği.</p>
+        <div class="ar-actions">
+          <button type="button" class="ar-btn-primary" onclick="exportCsv()">CSV indir</button>
+          <button type="button" class="ar-btn-ghost" onclick="openBiometricModal()">Günlük veri ekle</button>
+        </div>
+        <h3 class="ar-sec">BELGELER</h3>
+        <div class="ar-docs">
+          <button type="button" class="ar-doc" onclick="openProfileTab('workouts')">
+            <span class="ar-doc-txt"><span>Antrenman raporları</span><small id="archive-doc-workouts">Son 30 gün</small></span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+          <button type="button" class="ar-doc" onclick="openProfileTab('weekly')">
+            <span class="ar-doc-txt"><span>Haftalık ve aylık raporlar</span><small>Yapay zekâ yorumlarıyla</small></span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
         </div>
       </section>
 
