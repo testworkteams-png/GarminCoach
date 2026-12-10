@@ -213,11 +213,7 @@
 
   function groupHtml() {
     const meIdx = rows.findIndex((r) => r.is_me);
-    const me = rows[meIdx];
-    let msg = "";
-    if (rows.length < 2) msg = "Yarış için en az bir kişiyi davet et.";
-    else if (meIdx === 0) msg = `Öndesin: 2. ile aranda <strong>${fmt(me.steps - rows[1].steps)} adım</strong> var.`;
-    else if (me) msg = `1. ile aranda <strong>${fmt(rows[0].steps - me.steps)} adım</strong> var.`;
+    const msg = "Yarış için en az bir kişiyi davet et.";
     const end = rows[0]?.week_end ? Date.parse(`${rows[0].week_end}T23:59:59+03:00`) : NaN;
     const daysLeft = Number.isFinite(end) ? Math.max(0, Math.floor((end - Date.now()) / 86400000)) : null;
     const daysRem = daysLeft == null ? null : daysLeft + 1; // bugün dahil kalan gün
@@ -231,7 +227,7 @@
     const detailLine = (r, i) => {
       if (r.is_me && i > 0 && daysRem) {
         const gap = (Number(rows[i - 1].steps) || 0) - (Number(r.steps) || 0) + 1;
-        return `${i}.'ye yetişmek için günde +${fmt(Math.ceil(gap / daysRem))} · bugün ${fmt(r.today_steps)}`;
+        return `${i}.'ye yetişmek için günde +${fmt(Math.ceil(gap / daysRem))}`;
       }
       return `${r.device} · bugün ${fmt(r.today_steps)} · ${syncLabel(r.last_sync)}`;
     };
@@ -267,7 +263,7 @@
           <span class="ch-muted mono">${esc(leftTxt)}</span>
         </div>
         ${trackHtml(meIdx)}
-        <p class="ch-lead">${meIdx >= 0 ? `<strong>${meIdx + 1}.</strong> sıradasın · ${rows.length} kişi. ` : ""}${msg}</p>
+        <p class="ch-lead">${rows.length < 2 ? msg : meIdx >= 0 ? `<strong>${meIdx + 1}.</strong> sıradasın · ${rows.length} kişi yarışıyor` : ""}</p>
       </section>
       <h2 class="ch-h2">SIRALAMA</h2>
       <section class="card ch-list">
