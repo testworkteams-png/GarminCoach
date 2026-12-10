@@ -2399,6 +2399,47 @@
                     <div class="st-toggle-sub">Hatırlatma aralığı ve bildirim saati</div>
                     <div class="toggle-row">
                   <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Tansiyon ölçümü</div>
+                    <div class="st-toggle-sub">Sabah ve akşam · o dilimde ölçtüysen hatırlatmaz</div>
+                  </div>
+                  <label class="toggle-switch" aria-label="Tansiyon Ölçüm Hatırlatıcısı">
+                    <input type="checkbox" id="toggle-bp-reminder" data-rem-field />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <div class="toggle-row" id="bp-reminder-options">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Gün ve saat</div>
+                    <div class="st-toggle-sub">Ölçüm günleri, sabah ve akşam saati</div>
+                  </div>
+                  <div class="st-inline-controls">
+                    <select id="inp-bp-rem-days" class="time-input-compact" data-rem-field aria-label="Tansiyon ölçüm günleri">
+                      <option value="daily">Her gün</option>
+                      <option value="3pw">Haftada 3 gün (Pzt, Çar, Cum)</option>
+                    </select>
+                    <input type="time" id="inp-bp-rem-m" class="time-input-compact mono" value="08:00" data-rem-field aria-label="Sabah ölçüm saati" />
+                    <input type="time" id="inp-bp-rem-e" class="time-input-compact mono" value="21:00" data-rem-field aria-label="Akşam ölçüm saati" />
+                  </div>
+                </div>
+                <div class="toggle-row">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Erken yat</div>
+                    <div class="st-toggle-sub">Uykun 6 saatten kısa ya da uyku puanın 60'ın altındaysa o akşam; uygulama gün içinde açıldığında kurulur</div>
+                  </div>
+                  <label class="toggle-switch" aria-label="Erken Yat Hatırlatıcısı">
+                    <input type="checkbox" id="toggle-bed-reminder" data-rem-field />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <div class="toggle-row" id="bed-reminder-options">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Hatırlatma saati</div>
+                    <div class="st-toggle-sub">Erken yat bildiriminin geleceği saat</div>
+                  </div>
+                  <input type="time" id="inp-bed-time" class="time-input-compact mono" value="22:45" data-rem-field aria-label="Erken yat saati" />
+                </div>
+                <div class="toggle-row">
+                  <div class="st-toggle-copy">
                     <div class="st-toggle-title">İlaç ve vitamin</div>
                     <div class="st-toggle-sub">Doz saatinde · İlaçlarım'dan ayarlanır</div>
                   </div>
@@ -2418,6 +2459,7 @@
               </div>
               <div class="st-group-body">
                 <div id="scale-reminder-hint" class="st-status-note">Hatırlatıcı zamanlayıcısı kontrol ediliyor...</div>
+                <div id="rem-extra-hint" class="st-status-note hidden" style="margin-top:8px;"></div>
               </div>
             </section>
             <div class="st-panel-foot">
@@ -3498,6 +3540,7 @@
   <script defer src="lab-reports.js"></script>
   <script defer src="cardio-bp-ecg.js"></script>
   <script defer src="bp-doctor-report.js"></script>
+  <script defer src="reminders.js"></script>
   <script defer src="hc-diagnostics.js"></script>
   <script defer src="accessory-devices.js"></script>
   <script defer src="home-layout.js"></script>

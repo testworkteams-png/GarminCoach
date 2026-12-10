@@ -676,6 +676,7 @@ async function loadAllData() {
       onChanged: (reloadDash) => {
         if (reloadDash) renderDashboard();
         requestAnimationFrame(syncLabCarouselHeight);
+        window.VitalArcReminders?.sync?.();
       },
     });
     window.VitalArcCardio?.setData?.(bpRes?.data || [], ecgRes?.data || []);
@@ -686,6 +687,8 @@ async function loadAllData() {
     renderAll();
     updateGarminOnboardingBanner();
     loadRemainingBiometrics(uid);
+    // v235 — Tansiyon ve Erken yat hatırlatıcıları (her yüklemede yeniden kurulur; HC eşitlemesi de buradan geçer)
+    window.VitalArcReminders?.init?.({ getAuth: () => state.auth, getBiometrics: () => state.biometrics, todayIso: getIstanbulTodayIso });
 
     if (!state._autoGpsChecked && shouldAutoRefreshLiveGps(state.settings)) {
       state._autoGpsChecked = true;
@@ -10594,6 +10597,7 @@ window.logoutApp = async function () {
     if (el) el.value = "";
   });
   window.VitalArcAiSettings?.resetInputs?.();
+  window.VitalArcReminders?.cancelAll?.();
   ["archive-table", "wk-list"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.innerHTML = "";

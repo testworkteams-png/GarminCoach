@@ -20478,3 +20478,7 @@ html[data-theme="weather_sunny"] .va-hw-tile {
 @media (min-width: 768px) {
   .st-save-group { bottom: 12px; }
 }
+
+/* v235 — Tansiyon / Erken yat hatırlatıcısı kapalıyken seçenek satırı soluk */
+#bp-reminder-options.is-off, #bed-reminder-options.is-off { opacity: 0.45; }
+#bp-reminder-options .st-inline-controls { flex-wrap: wrap; justify-content: flex-end; }
