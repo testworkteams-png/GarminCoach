@@ -20,6 +20,7 @@
   let uid = null;
   let group = null; // { group_id, name, invite_code, member_count, is_owner }
   let rows = [];
+  let champ = null; // v250 — geçen haftanın şampiyonu { display_name, steps, week_start, is_me }
   let loaded = false;
   let busy = false;
   let showGroup = false;
@@ -78,13 +79,18 @@
     }
     group = Array.isArray(data) && data[0] ? data[0] : null;
     rows = [];
+    champ = null;
     if (group && pendingCode) {
       if (pendingCode !== group.invite_code) toast("Zaten bir mücadele grubundasın");
       clearPending();
     }
     if (group && group.consented) {
-      const res = await sb.rpc("challenge_leaderboard", { p_group: group.group_id });
+      const [res, ch] = await Promise.all([
+        sb.rpc("challenge_leaderboard", { p_group: group.group_id }),
+        sb.rpc("challenge_last_champion", { p_group: group.group_id }),
+      ]);
       if (!res.error) rows = res.data || [];
+      if (!ch.error && Array.isArray(ch.data) && ch.data[0]) champ = ch.data[0];
     }
     loaded = true;
     render();
@@ -132,7 +138,38 @@
     const end = rows[0]?.week_end ? Date.parse(`${rows[0].week_end}T23:59:59+03:00`) : NaN;
     const daysLeft = Number.isFinite(end) ? Math.max(0, Math.floor((end - Date.now()) / 86400000)) : null;
     const leftTxt = daysLeft == null ? "" : daysLeft === 0 ? "bugün bitiyor" : `bitişe ${daysLeft} gün`;
-    return `<section class="card ch-card">
+    // v250 — Bugünün yıldızı: bugün en çok yürüyen (eşitlikte yıldız yok).
+    const todayMax = Math.max(0, ...rows.map((r) => Number(r.today_steps) || 0));
+    const starRef = todayMax > 0 && rows.filter((r) => Number(r.today_steps) === todayMax).length === 1
+      ? rows.find((r) => Number(r.today_steps) === todayMax).member_ref
+      : null;
+    const champHtml = champ
+      ? `<section class="card ch-card ch-champ">
+          <span class="ch-champ-cup" aria-hidden="true">🏆</span>
+          <span class="ch-champ-txt"><span class="ch-muted mono">GEÇEN HAFTANIN ŞAMPİYONU</span>
+          <strong>${champ.is_me ? "Sensin!" : esc(champ.display_name)}</strong><span class="ch-muted">${fmt(champ.steps)} adım</span></span>
+        </section>`
+      : "";
+    const cheerBtn = (r, i) => {
+      if (r.is_me || meIdx < 0) return "";
+      const poke = i > meIdx; // arkamdakini dürt, öndekini alkışla
+      if (r.cheered_today) return `<span class="ch-cheer is-done" title="Bugün gönderdin">✓</span>`;
+      return `<button type="button" class="ch-cheer" data-ch-act="cheer" data-ch-ref="${esc(r.member_ref)}" data-ch-kind="${poke ? "poke" : "clap"}"
+        aria-label="${poke ? "Dürt: yetiş bakalım" : "Alkışla"}" title="${poke ? "Dürt: yetiş bakalım" : "Alkışla"}">${poke ? "🔥" : "👏"}</button>`;
+    };
+    const ownerHtml = group.is_owner
+      ? `<div class="ch-owner-tools">
+          <span class="ch-muted mono">KURUCU ARAÇLARI</span>
+          <div class="ch-inline">
+            <button type="button" class="btn btn-sm ch-btn" data-ch-act="rename">Adı değiştir</button>
+            <button type="button" class="btn btn-sm ch-btn" data-ch-act="newcode">Kodu yenile</button>
+          </div>
+          ${rows.filter((r) => !r.is_me).map((r) => `<div class="ch-head ch-member"><span>${esc(r.display_name)} <span class="ch-muted">· ${esc(r.device)}</span></span>
+            <button type="button" class="ch-kick" data-ch-act="kick" data-ch-ref="${esc(r.member_ref)}" data-ch-name="${esc(r.display_name)}">Çıkar</button></div>`).join("")}
+          <button type="button" class="ch-leave" data-ch-act="delete">Grubu sil</button>
+        </div>`
+      : "";
+    return `${champHtml}<section class="card ch-card">
         <div class="ch-head">
           <span class="hh-attn-label mono">${esc(String(group.name).toLocaleUpperCase("tr-TR"))} · BU HAFTA</span>
           <span class="ch-muted mono">${esc(leftTxt)}</span>
@@ -146,13 +183,14 @@
           .map(
             (r, i) => `<div class="ch-row${r.is_me ? " is-me" : ""}">
               <span class="ch-pos${i === 0 ? " is-first" : ""}">${i + 1}</span>
-              <span class="ch-who"><span class="ch-name">${r.is_me ? "Sen" : esc(r.display_name)}</span><span class="ch-muted mono">${esc(r.device)} · ${esc(syncLabel(r.last_sync))}</span></span>
+              <span class="ch-who"><span class="ch-name">${r.is_me ? "Sen" : esc(r.display_name)}${r.member_ref === starRef ? ` <span class="ch-star" title="Bugünün yıldızı">⚡</span>` : ""}${Number(r.trophies) > 0 ? ` <span class="ch-badge" title="Kazandığı hafta">🏆 ${esc(r.trophies)}</span>` : ""}${r.is_owner ? ` <span class="ch-badge mono">KURUCU</span>` : ""}</span><span class="ch-muted mono">${esc(r.device)} · bugün ${fmt(r.today_steps)} · ${esc(syncLabel(r.last_sync))}</span></span>
               <span class="ch-steps">${fmt(r.steps)}</span>
+              ${cheerBtn(r, i)}
             </div>`
           )
           .join("")}
       </section>
-      <p class="ch-note">Yalnız saatten gelen adımlar sayılır. Yalnız adın ve adım sayın paylaşılır. Paylaşımı durdurmak için gruptan ayrıl.</p>
+      <p class="ch-note">👏 öndekini alkışla, 🔥 arkandakini dürt (kişi başına günde bir). ⚡ bugün en çok yürüyen, 🏆 kazanılan haftalar. Yalnız saatten gelen adımlar sayılır; yalnız adın ve adım sayın paylaşılır.</p>
       <div class="ch-actions">
         <button type="button" class="btn ch-btn ch-btn-primary" data-ch-act="invite">Arkadaş davet et</button>
         <button type="button" class="btn ch-btn" data-ch-act="group" aria-expanded="${showGroup}">Grup</button>
@@ -162,6 +200,7 @@
           ? `<section class="card ch-card ch-group">
               <div class="ch-head"><span>Davet kodu</span><strong class="mono ch-code">${esc(group.invite_code)}</strong></div>
               <div class="ch-head"><span>Üye</span><span class="mono">${esc(group.member_count)} / 20</span></div>
+              ${ownerHtml}
               <button type="button" class="ch-leave" data-ch-act="leave">Gruptan ayrıl</button>
             </section>`
           : ""
@@ -182,8 +221,9 @@
     el.innerHTML = errMsg ? `<p class="ch-note">${esc(errMsg)}</p>` : group ? (group.consented ? groupHtml() : consentHtml()) : emptyHtml();
   }
 
-  async function act(kind) {
+  async function act(kind, btn) {
     if (busy || !sb) return;
+    if (kind === "cheer") return cheer(btn);
     if (kind === "group") {
       showGroup = !showGroup;
       render();
@@ -220,22 +260,80 @@
       if (!name) return toast("Grup adını yaz");
       rpc = () => sb.rpc("challenge_create", { p_name: name, p_consent: true });
     } else if (kind === "leave") {
-      if (!window.confirm(`"${group.name}" grubundan ayrılmak istiyor musun?`)) return;
+      const note = group.is_owner && group.member_count > 1 ? " Kuruculuk gruptaki en eski üyeye geçer." : "";
+      if (!window.confirm(`"${group.name}" grubundan ayrılmak istiyor musun?${note}`)) return;
       rpc = () => sb.rpc("challenge_leave", { p_group: group.group_id });
+    } else if (kind === "rename") {
+      const name = (window.prompt("Yeni grup adı", group.name) || "").trim();
+      if (!name || name === group.name) return;
+      rpc = () => sb.rpc("challenge_rename", { p_group: group.group_id, p_name: name });
+    } else if (kind === "newcode") {
+      if (!window.confirm("Yeni davet kodu oluşturulsun mu? Eski kod ve eski davet linkleri çalışmaz; gruptakiler etkilenmez.")) return;
+      rpc = () => sb.rpc("challenge_new_code", { p_group: group.group_id });
+    } else if (kind === "kick") {
+      const who = btn?.getAttribute("data-ch-name") || "Bu üye";
+      if (!window.confirm(`${who} gruptan çıkarılsın mı? Kod ile yeniden katılabilir; istemiyorsan sonra kodu yenile.`)) return;
+      rpc = () => sb.rpc("challenge_kick", { p_group: group.group_id, p_ref: btn?.getAttribute("data-ch-ref") });
+    } else if (kind === "delete") {
+      const typed = window.prompt(`Grup tüm üyeler için silinecek, kupalar dahil. Onaylamak için grup adını yaz:\n${group.name}`);
+      if (typed == null) return;
+      if (typed.trim() !== String(group.name).trim()) return toast("Grup adı eşleşmedi; silinmedi");
+      rpc = () => sb.rpc("challenge_delete", { p_group: group.group_id });
     } else return;
     busy = true;
     const { error } = await rpc();
     busy = false;
     if (error) return toast(errText(error));
-    showGroup = false;
+    const stayOpen = kind === "rename" || kind === "newcode" || kind === "kick";
+    showGroup = stayOpen;
     if (kind === "join") clearPending();
-    toast(kind === "consent" ? "Onaylandı · Sıralamadasın" : kind === "join" ? "Gruba katıldın" : kind === "create" ? "Grup kuruldu · Arkadaşlarını davet et" : "Gruptan ayrıldın");
+    const msgs = {
+      consent: "Onaylandı · Sıralamadasın",
+      join: "Gruba katıldın",
+      create: "Grup kuruldu · Arkadaşlarını davet et",
+      leave: "Gruptan ayrıldın",
+      rename: "Grup adı değişti",
+      newcode: "Yeni davet kodu hazır",
+      kick: "Üye gruptan çıkarıldı",
+      delete: "Grup silindi",
+    };
+    toast(msgs[kind] || "Tamam");
     await load();
+  }
+
+  // v250 — Tezahürat: sunucu (motor) doğrular, günde kişi başına bir; karşı tarafa bildirim gider.
+  async function cheer(btn) {
+    const ref = btn?.getAttribute("data-ch-ref");
+    const kind = btn?.getAttribute("data-ch-kind") === "poke" ? "poke" : "clap";
+    if (!ref || !group) return;
+    busy = true;
+    btn.disabled = true;
+    let errMsg = "";
+    try {
+      const { data, error } = await sb.functions.invoke("garmin-coach-engine", {
+        body: { action: "challengeCheer", group_id: group.group_id, member_ref: ref, kind },
+      });
+      if (error) {
+        const j = await error.context?.json?.().catch(() => null);
+        errMsg = j?.error || error.message || "Gönderilemedi";
+      } else if (!data?.ok) errMsg = data?.error || "Gönderilemedi";
+    } catch (e) {
+      errMsg = e?.message || "Gönderilemedi";
+    }
+    busy = false;
+    if (errMsg) {
+      btn.disabled = false;
+      return toast(errMsg);
+    }
+    const r = rows.find((x) => x.member_ref === ref);
+    if (r) r.cheered_today = true;
+    toast(kind === "poke" ? "🔥 Dürttün · bildirimi gitti" : "👏 Alkışın gitti");
+    render();
   }
 
   document.addEventListener("click", (ev) => {
     const b = ev.target?.closest?.("#ch-root [data-ch-act]");
-    if (b) act(b.getAttribute("data-ch-act"));
+    if (b) act(b.getAttribute("data-ch-act"), b);
   });
 
   function initForUser(auth, client) {
@@ -243,6 +341,7 @@
     uid = auth?.authenticated ? auth.userId : null;
     group = null;
     rows = [];
+    champ = null;
     loaded = false;
     showGroup = false;
     if (document.getElementById("tab-challenge")?.classList.contains("active")) load();

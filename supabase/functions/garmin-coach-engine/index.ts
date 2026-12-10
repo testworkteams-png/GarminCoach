@@ -366,6 +366,11 @@ async function challengeTick(supabase: any, opts: { force?: string } = {}) {
     for (const [, arr] of challengeRank(data)) {
       if (arr.length < 2 || arr[0].steps <= 0) continue;
       const win = arr[0];
+      // v107 — Kupa dolabı: haftanın sıralaması bir kez kaydedilir (kupa = rank 1).
+      await supabase.from("challenge_week_results").upsert(
+        arr.map((r: any) => ({ group_id: r.group_id, week_start: lastStart, user_id: r.user_id, rank: r.rank, steps: r.steps })),
+        { onConflict: "group_id,week_start,user_id", ignoreDuplicates: true }
+      );
       for (const me of arr) {
         if (!me.is_first_group) continue;
         const { data: dup } = await supabase
@@ -5379,6 +5384,32 @@ Deno.serve(async (req: Request) => {
         return reply({ ok: false, error: "Yetkisiz cron çağrısı." }, 401);
       }
       return reply(await challengeTick(supabase, { force: typeof body?.force === "string" ? body.force : undefined }));
+    }
+
+    // v107 — Mücadele tezahüratı: 👏 alkış / 🔥 dürt (aynı kişiye günde bir; doğrulama SQL'de).
+    if (action === "challengeCheer") {
+      if (!authUser) return reply({ ok: false, error: "Oturum gerekli." }, 401);
+      const kind = body?.kind === "poke" ? "poke" : "clap";
+      const { data: rec, error: cErr } = await supabase.rpc("challenge_cheer_record", {
+        p_from: authUser.id,
+        p_group: String(body?.group_id || ""),
+        p_ref: String(body?.member_ref || ""),
+        p_kind: kind,
+      });
+      if (cErr) return reply({ ok: false, error: String(cErr.message || cErr).replace(/^.*?ERROR:\s*/i, "") }, 400);
+      const row = Array.isArray(rec) ? rec[0] : rec;
+      if (!row?.to_user) return reply({ ok: false, error: "Üye bulunamadı." }, 400);
+      await sendUserNotification(supabase, row.to_user, {
+        type: "CHALLENGE",
+        title: kind === "poke" ? `🔥 ${row.from_name} seni dürttü` : `👏 ${row.from_name} seni alkışladı`,
+        body: kind === "poke"
+          ? `${row.group_name}: "Yetiş bakalım!" Bir yürüyüşe ne dersin?`
+          : `${row.group_name}: bu haftaki adımların için tebrik etti.`,
+        report_date: challengeIstNow().today,
+        payload: { kind: "challenge_cheer", cheer: kind, tab: "challenge", group_id: String(body?.group_id || "") },
+        color: "#d4943a",
+      });
+      return reply({ ok: true });
     }
 
     if (action === "purgeDeletedAccounts") {

@@ -20690,3 +20690,20 @@ html[data-theme="weather_sunny"] #telemetry-ribbon[data-atmo="weather_sunny"]:no
 .profile-head-avatar.has-photo,
 .st-avatar.has-photo { position: relative; overflow: hidden; color: transparent; }
 .avatar-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* v250 — Mücadele: şampiyon kartı, rozetler, tezahürat, kurucu araçları */
+.ch-champ { display: flex; align-items: center; gap: 14px; }
+.ch-champ-cup { font-size: 34px; line-height: 1; }
+.ch-champ-txt { display: flex; flex-direction: column; gap: 2px; }
+.ch-champ-txt strong { font-family: "Barlow Condensed", sans-serif; font-size: 24px; font-weight: 600; color: var(--accent, #d4943a); }
+.ch-badge { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 500; vertical-align: 2px;
+  background: color-mix(in srgb, var(--accent, #d4943a) 16%, transparent); color: var(--accent, #d4943a); }
+.ch-star { font-size: 14px; }
+.ch-cheer { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border); background: transparent;
+  font-size: 18px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.ch-cheer:active { transform: scale(0.92); }
+.ch-cheer.is-done { color: var(--text-secondary); font-size: 15px; cursor: default; }
+.ch-owner-tools { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.ch-member { min-height: 40px; }
+.ch-kick { border: none; background: transparent; color: #d9776a; font: inherit; font-size: 14px; cursor: pointer; min-height: 40px; padding: 0 4px; }
+
