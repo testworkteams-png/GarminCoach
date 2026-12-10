@@ -20732,3 +20732,5 @@ html[data-theme="weather_sunny"] #telemetry-ribbon[data-atmo="weather_sunny"]:no
 /* v258 — pist: hedef temposu işareti */
 .ch-track-pace { fill: none; stroke: var(--accent, #d4943a); stroke-width: 2; stroke-dasharray: 3 2; }
 .ch-legend .is-pace i { background: transparent; border: 1.5px dashed var(--accent, #d4943a); }
+/* v259 — kurucu araçları: üç buton dar ekranda alt satıra geçer */
+.ch-owner-tools .ch-inline { flex-wrap: wrap; }

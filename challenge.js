@@ -151,7 +151,8 @@
     "M170,4 H260 A71,71 0 0 1 260,146 H80 A71,71 0 0 1 80,4 Z",
   ];
   let trackAnimated = false;
-  const GOAL = 70000;
+  // v259 — Haftalık hedef grup başına (kurucu belirler; varsayılan 70.000).
+  const goal = () => Number(group?.weekly_goal) || 70000;
   const DAY = 86400000;
 
   // Haftanın geçen kısmı (0–1), hafta Pazartesi 00:00 (TR) başlar.
@@ -176,6 +177,7 @@
   }
 
   function trackHtml(meIdx) {
+    const GOAL = goal();
     const lap = Math.max(GOAL, Math.max(0, ...rows.map((r) => Number(r.steps) || 0)) / 0.95);
     let shown = rows.slice(0, 5);
     if (meIdx >= 5) shown = rows.slice(0, 5).concat(rows[meIdx]);
@@ -236,6 +238,7 @@
     if (!me || wp == null || wp * 7 < 1) return "";
     const proj = (r) => Math.round(((Number(r.steps) || 0) / wp) / 100) * 100;
     const mine = proj(me);
+    const GOAL = goal();
     let tail = mine >= GOAL ? " · hedefi geçersin" : ` · hedefe günde +${fmt(Math.ceil((GOAL - me.steps) / Math.max(1, Math.ceil((1 - wp) * 7))))} gerek`;
     if (meIdx > 0) {
       const lead = proj(rows[0]);
@@ -297,6 +300,7 @@
           <div class="ch-inline">
             <button type="button" class="btn btn-sm ch-btn" data-ch-act="rename">Adı değiştir</button>
             <button type="button" class="btn btn-sm ch-btn" data-ch-act="newcode">Kodu yenile</button>
+            <button type="button" class="btn btn-sm ch-btn" data-ch-act="goal">Hedefi değiştir</button>
           </div>
           ${rows.filter((r) => !r.is_me).map((r) => `<div class="ch-head ch-member"><span>${esc(r.display_name)} <span class="ch-muted">· ${esc(r.device)}</span></span>
             <button type="button" class="ch-kick" data-ch-act="kick" data-ch-ref="${esc(r.member_ref)}" data-ch-name="${esc(r.display_name)}">Çıkar</button></div>`).join("")}
@@ -336,6 +340,7 @@
           ? `<section class="card ch-card ch-group">
               <div class="ch-head"><span>Davet kodu</span><strong class="mono ch-code">${esc(group.invite_code)}</strong></div>
               <div class="ch-head"><span>Üye</span><span class="mono">${esc(group.member_count)} / 20</span></div>
+              <div class="ch-head"><span>Haftalık hedef</span><span class="mono">${fmt(goal())} adım</span></div>
               ${ownerHtml}
               <button type="button" class="ch-leave" data-ch-act="leave">Gruptan ayrıl</button>
             </section>`
@@ -417,6 +422,13 @@
       const name = (window.prompt("Yeni grup adı", group.name) || "").trim();
       if (!name || name === group.name) return;
       rpc = () => sb.rpc("challenge_rename", { p_group: group.group_id, p_name: name });
+    } else if (kind === "goal") {
+      const raw = window.prompt("Grubun haftalık adım hedefi (10.000–300.000). Pistte bir tur bu kadar.", String(goal()));
+      if (raw == null) return;
+      const val = Math.round(Number(String(raw).replace(/[^\d]/g, "")) / 1000) * 1000;
+      if (!(val >= 10000 && val <= 300000)) return toast("Hedef 10.000 ile 300.000 adım arasında olmalı");
+      if (val === goal()) return;
+      rpc = () => sb.rpc("challenge_set_goal", { p_group: group.group_id, p_goal: val });
     } else if (kind === "newcode") {
       if (!window.confirm("Yeni davet kodu oluşturulsun mu? Eski kod ve eski davet linkleri çalışmaz; gruptakiler etkilenmez.")) return;
       rpc = () => sb.rpc("challenge_new_code", { p_group: group.group_id });
@@ -434,7 +446,7 @@
     const { error } = await rpc();
     busy = false;
     if (error) return toast(errText(error));
-    const stayOpen = kind === "rename" || kind === "newcode" || kind === "kick";
+    const stayOpen = kind === "rename" || kind === "newcode" || kind === "kick" || kind === "goal";
     showGroup = stayOpen;
     if (kind === "join") clearPending();
     const msgs = {
@@ -444,6 +456,7 @@
       leave: "Gruptan ayrıldın",
       rename: "Grup adı değişti",
       newcode: "Yeni davet kodu hazır",
+      goal: "Haftalık hedef güncellendi",
       kick: "Üye gruptan çıkarıldı",
       delete: "Grup silindi",
     };
