@@ -8,6 +8,13 @@ Bu depo **VitalArc** (eski adıyla GarminCoach Pro) projesidir. Her yeni oturumd
 - **Güncel kal:** Sağlık/spor teknolojisi ve giyilebilir cihaz trendlerini takip et; yeni özellik önerirken bu vizyona göre değerlendir.
 - Bir özellik tasarlarken sor: "Saatin kendi uygulaması bunu yapıyor mu? Biz daha iyisini, birden fazla cihazın verisini birleştirerek nasıl yaparız?"
 
+## 0.1 Kodlama İlkeleri (Karpathy kaynaklı davranış kuralları — 2026-12-10'da eklendi)
+- **Önce düşün:** Varsayımlarını işe başlamadan söyle; emin değilsen sor. İsteğin birden fazla anlamı varsa sessizce birini seçme, seçenekleri göster. Daha basit bir yol varsa belirt.
+- **Önce sadelik:** Sorunu çözen en az kodu yaz. İstenmemiş özellik, tek kullanımlık soyutlama, gereksiz ayar veya olamayacak durumlar için hata yakalama ekleme. Çözüm gereğinden uzun çıktıysa sadeleştirerek yeniden yaz.
+- **Cerrahi değişiklik:** Yalnızca işin gerektirdiği satırlara dokun. Komşu kodu yeniden biçimlendirme, yeniden düzenleme veya "iyileştirme"; mevcut stile uy. İlgisiz ölü kodu silme, yalnızca belirt. Değişen her satır isteğe bağlanabilmeli.
+- **Hedefe göre ilerle:** İşi doğrulanabilir hedeflere çevir. Çok adımlı işlerde her adımın nasıl kontrol edileceğini baştan söyle (bu projede: `jsc` sözdizimi kontrolü, `id` eşleşmesi, canlı `sw.js` sürümü, Supabase verisi). Doğrulanana kadar bitti deme.
+- Bu kurallar hızdan çok dikkati öne alır; tek satırlık önemsiz işlerde sağduyuyla uygula.
+
 ## 1. Dil & Proje Hafızası
 - Kullanıcıya her zaman **Türkçe** yanıt ver.
 - Güncel canlı sürümler (`sw.js`, Edge Function sürümleri, son tamamlanan işler) için işe başlamadan önce `PROJECT_STATUS.md` dosyasının **ilk ~130 satırını** oku (dosya uzun sürüm geçmişi içerdiği için tamamını okumaya gerek yoktur).
