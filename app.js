@@ -10584,7 +10584,41 @@ function renderGoogleLinkRow(providers) {
 
 window.linkGoogleAccount = async function () {
   if (window.VitalArcApp) {
-    showToast("Bağlamayı bir kez tarayıcıdan yap: vitalarc.alidincerozdemir.com › Ayarlar › Hesap");
+    if (typeof window.VitalArcApp.googleSignInAsync !== "function") {
+      showToast("Google bağlamak için uygulamayı güncelle (yeni sürüm gerekiyor).");
+      return;
+    }
+    // v248 — APK: yerel Google penceresinden gelen kimlik açık oturuma bağlanır (supabase-js 2.49.4'te
+    // id token ile linkIdentity yok; aynı uç nokta link_identity ile doğrudan çağrılır).
+    const btn = document.getElementById("st-google-link-btn");
+    if (btn) btn.disabled = true;
+    try {
+      const { token, nonce } = await nativeGoogleIdToken();
+      const { data: sd } = await sb.auth.getSession();
+      const access = sd?.session?.access_token;
+      if (!access) throw new Error("Oturum bulunamadı, yeniden giriş yap.");
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=id_token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${access}` },
+        body: JSON.stringify({ provider: "google", id_token: token, nonce, link_identity: true }),
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const code = out.error_code || out.code || "";
+        throw new Error(code === "identity_already_exists"
+          ? "Bu Google hesabı başka bir VitalArc hesabına bağlı."
+          : (out.msg || out.error_description || out.message || `HTTP ${res.status}`));
+      }
+      if (out.access_token && out.refresh_token) {
+        await sb.auth.setSession({ access_token: out.access_token, refresh_token: out.refresh_token });
+      }
+      renderGoogleLinkRow(out.user?.app_metadata?.providers || ["email", "google"]);
+      showToast("Google hesabın bağlandı. Artık Google ile de girebilirsin.");
+    } catch (err) {
+      showToast(`Google bağlanamadı: ${err.message || err}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
     return;
   }
   const { error } = await sb.auth.linkIdentity({ provider: "google", options: { redirectTo: `${window.location.origin}/` } });
