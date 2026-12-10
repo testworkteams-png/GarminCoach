@@ -6799,41 +6799,31 @@ function renderCardiacDriftAndClimb(act, hrSeries, elevArr, gainM) {
   `;
 }
 
-const KOCHLER_ROTATIONS = [
-  {
-    id: "chest_arms",
-    title: "Kochler - Göğüs & Ön Kol",
-    muscles: ["Göğüs", "Ön Kol"],
-    defaultEx: "Dumbbell Flye|Göğüs",
-    weight: 10,
-    sets: 4,
-    reps: 15,
-    note: "Dumbbell Flye 4x15 + Hammer Curl 4x15 (10 kg)",
-  },
-  {
-    id: "shoulders_back",
-    title: "Kochler - Omuz & Sırt",
-    muscles: ["Omuz", "Sırt"],
-    defaultEx: "Overhead Press|Omuz",
-    weight: 10,
-    sets: 4,
-    reps: 15,
-    note: "Lat Pulldown 4x15 + Overhead Press 4x15 (10 kg)",
-  },
-  {
-    id: "core_legs",
-    title: "Ab Roller & Squat",
-    muscles: ["Core", "Bacak"],
-    defaultEx: "Kneeling Ab Wheel|Core",
-    weight: 10,
-    sets: 4,
-    reps: 15,
-    note: "Kneeling Ab Wheel 4x15 + Squat 4x20",
-  },
+// v244 — Kuvvet planı kullanıcıya özel veridir (athlete_settings.strength_plan). Plan girmemiş kullanıcı
+// hareket adı/kilo içermeyen genel kas grubu bloklarını görür; kimsenin kişisel planı koda yazılmaz.
+const STRENGTH_MUSCLES = ["Göğüs", "Ön Kol", "Omuz", "Sırt", "Core", "Bacak"];
+const GENERIC_STRENGTH_BLOCKS = [
+  { id: "chest_arms", title: "Göğüs & Kol", muscles: ["Göğüs", "Ön Kol"], note: "Göğüs ve kol kaslarına odaklı kuvvet seansı" },
+  { id: "shoulders_back", title: "Omuz & Sırt", muscles: ["Omuz", "Sırt"], note: "Omuz ve sırt kaslarına odaklı kuvvet seansı" },
+  { id: "core_legs", title: "Core & Bacak", muscles: ["Core", "Bacak"], note: "Karın, gövde ve bacak kaslarına odaklı kuvvet seansı" },
 ];
 
+function getStrengthPlan() {
+  const raw = Array.isArray(state.settings?.strength_plan) ? state.settings.strength_plan : [];
+  const plan = raw
+    .map((r, i) => ({
+      ...r,
+      id: String(r?.id || `block_${i}`),
+      title: String(r?.title || "").trim(),
+      muscles: (Array.isArray(r?.muscles) ? r.muscles : []).filter((m) => STRENGTH_MUSCLES.includes(m)),
+      note: String(r?.note || ""),
+    }))
+    .filter((r) => r.title && r.muscles.length);
+  return plan.length ? plan : GENERIC_STRENGTH_BLOCKS;
+}
+
 window.openWorkoutModalPreset = function (rotId) {
-  const rot = KOCHLER_ROTATIONS.find((r) => r.id === rotId);
+  const rot = getStrengthPlan().find((r) => r.id === rotId);
   const typeEl = document.getElementById("w-type");
   if (typeEl) typeEl.value = "strength_training";
   window.toggleWorkoutFields?.();
@@ -6841,11 +6831,12 @@ window.openWorkoutModalPreset = function (rotId) {
     const wEl = document.getElementById("w-weight");
     const sEl = document.getElementById("w-sets");
     const rEl = document.getElementById("w-reps");
-    if (wEl) wEl.value = String(rot.weight);
-    if (sEl) sEl.value = String(rot.sets);
-    if (rEl) rEl.value = String(rot.reps);
+    if (wEl && rot.weight != null) wEl.value = String(rot.weight);
+    if (sEl && rot.sets != null) sEl.value = String(rot.sets);
+    if (rEl && rot.reps != null) rEl.value = String(rot.reps);
   }
   window.openWorkoutModal?.();
+  state._wkPresetRot = rot || null;
 };
 
 function renderKochlerRotationAndPRs() {
@@ -6889,9 +6880,10 @@ function renderKochlerRotationAndPRs() {
     }
   }
 
-  let bestRot = KOCHLER_ROTATIONS[0];
+  const strengthPlan = getStrengthPlan();
+  let bestRot = strengthPlan[0];
   let bestScore = -1;
-  const rotData = KOCHLER_ROTATIONS.map((r) => {
+  const rotData = strengthPlan.map((r) => {
     const avgRec = Math.round(r.muscles.reduce((s, m) => s + (recoveryMap[m]?.pct ?? 100), 0) / r.muscles.length);
     const minRec = Math.min(...r.muscles.map((m) => recoveryMap[m]?.pct ?? 100));
     if (avgRec > bestScore) { bestScore = avgRec; bestRot = r; }
@@ -9846,11 +9838,7 @@ window.submitCoachChat = async function (ev) {
     const modelLabel = rawModel
       ? window.VitalArcAiSettings?.formatModelLabel?.(rawModel) || String(rawModel).replace("models/", "")
       : "Yapay Zeka";
-    const rotNames = {
-      chest_arms: "Kochler - Göğüs & Ön Kol",
-      shoulders_back: "Kochler - Omuz & Sırt",
-      core_legs: "Ab Roller & Squat",
-    };
+    const rotNames = Object.fromEntries(getStrengthPlan().map((p) => [p.id, p.title]));
     const rotBtn = r.suggested_rotation && rotNames[r.suggested_rotation]
       ? `<div class="mt-12"><button type="button" class="btn btn-primary btn-sm" onclick="applyAiSuggestedRotation()">💪 Önerilen Rotasyonu (${escapeHtml(rotNames[r.suggested_rotation])}) Gör</button></div>`
       : "";
@@ -9860,7 +9848,10 @@ window.submitCoachChat = async function (ev) {
   }
 };
 
-window.openWorkoutModal = () => document.getElementById("workout-modal").classList.add("open");
+window.openWorkoutModal = () => {
+  state._wkPresetRot = null;
+  document.getElementById("workout-modal").classList.add("open");
+};
 window.openBiometricModal = () => {
   document.getElementById("b-date").value = getIstanbulTodayIso();
   document.getElementById("biometric-modal").classList.add("open");
@@ -9891,6 +9882,19 @@ window.submitWorkoutModal = async (ev) => {
     distance_km: Number(document.getElementById("w-dist").value),
     avg_hr: Number(document.getElementById("w-hr").value),
   };
+  // v244 — Plandan açılan kayıt, bloğun kas gruplarını işaretler (toparlanma haritası doğru kası soğutur).
+  const presetRot = state._wkPresetRot;
+  state._wkPresetRot = null;
+  if (presetRot && payload.activity_type === "strength_training") {
+    payload.activity_name = presetRot.title;
+    payload.custom_sets = presetRot.muscles.map((m) => ({
+      exercise: `${presetRot.title} · ${m}`,
+      muscle: m,
+      sets: payload.sets,
+      reps: payload.reps,
+      weight_kg: payload.weight_kg,
+    }));
+  }
   closeModals();
   showToast("Antrenman kaydediliyor...");
   try {

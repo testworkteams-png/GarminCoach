@@ -2399,6 +2399,26 @@ async function ensureUserSettingsAndIntegration(supabase: any, user: any) {
   return { settings: activeSettings, integration };
 }
 
+// v105 — Kuvvet planı kullanıcıya özel veridir (athlete_settings.strength_plan); plan yoksa hareket adı/kilo
+// içermeyen genel kas grubu blokları kullanılır. Kimsenin kişisel planı koda yazılmaz.
+const STRENGTH_MUSCLES = ["Göğüs", "Ön Kol", "Omuz", "Sırt", "Core", "Bacak"];
+const GENERIC_STRENGTH_BLOCKS = [
+  { id: "chest_arms", title: "Göğüs & Kol", muscles: ["Göğüs", "Ön Kol"] },
+  { id: "shoulders_back", title: "Omuz & Sırt", muscles: ["Omuz", "Sırt"] },
+  { id: "core_legs", title: "Core & Bacak", muscles: ["Core", "Bacak"] },
+];
+function getStrengthPlan(settings: any): { id: string; title: string; muscles: string[] }[] {
+  const raw = Array.isArray(settings?.strength_plan) ? settings.strength_plan : [];
+  const plan = raw
+    .map((r: any, i: number) => ({
+      id: String(r?.id || `block_${i}`).slice(0, 40),
+      title: String(r?.title || "").trim().slice(0, 80),
+      muscles: (Array.isArray(r?.muscles) ? r.muscles : []).filter((m: any) => STRENGTH_MUSCLES.includes(m)),
+    }))
+    .filter((r: any) => r.title && r.muscles.length);
+  return plan.length ? plan : GENERIC_STRENGTH_BLOCKS;
+}
+
 function buildDeepAthleteContext(recentBios: any[], recentActs: any[], _settings?: any) {
   const bios = Array.isArray(recentBios) ? recentBios : [];
   const acts = Array.isArray(recentActs) ? recentActs : [];
@@ -2440,11 +2460,7 @@ function buildDeepAthleteContext(recentBios: any[], recentActs: any[], _settings
     }
   }
 
-  const rotations = [
-    { id: "chest_arms", title: "Kochler - Göğüs & Ön Kol", muscles: ["Göğüs", "Ön Kol"] },
-    { id: "shoulders_back", title: "Kochler - Omuz & Sırt", muscles: ["Omuz", "Sırt"] },
-    { id: "core_legs", title: "Ab Roller & Squat", muscles: ["Core", "Bacak"] },
-  ];
+  const rotations = getStrengthPlan(_settings);
   let bestRot = rotations[0];
   let bestRec = -1;
   for (const r of rotations) {
@@ -6940,7 +6956,7 @@ Akşam Hava/AQI (${ist.dateStr}): ${JSON.stringify(compactWeather)}
 Son Antrenmanlar: ${JSON.stringify(recentActSummaries)}
 Sohbet Hafızası: ${JSON.stringify(prevHistory)}
 Soru: "${question}"
-JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlarına dayalı 2-4 cümle sade Türkçe koç yanıtı","action_items":["...","..."],"suggested_rotation":"chest_arms | shoulders_back | core_legs veya null"}`;
+JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlarına dayalı 2-4 cümle sade Türkçe koç yanıtı","action_items":["...","..."],"suggested_rotation":"${getStrengthPlan(settings).map((r) => r.id).join(" | ")} veya null"}`;
 
       const coachAiRes = await callUserAiJson(
         supabase,
@@ -6972,7 +6988,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         items.push(deepContext.sleep_7d_debt_h >= 2 ? "Bu gece uyku borcunu kapatmak için erken uyu" : "Antrenman sonrası su alımını koru");
       }
 
-      const validRot = ["chest_arms", "shoulders_back", "core_legs"].includes(aiAnswer?.suggested_rotation) ? aiAnswer.suggested_rotation : null;
+      const validRot = getStrengthPlan(settings).some((r) => r.id === aiAnswer?.suggested_rotation) ? aiAnswer.suggested_rotation : null;
       if (!ansText && coachAiRes.debug.length) {
         console.warn("askCoach AI fallback:", coachAiRes.debug.join(" | "));
       }
@@ -7090,15 +7106,12 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
           ? (sanitizedCustomSets.length > 0
               ? sanitizedCustomSets
               : [
-                  { exercise: "Dumbbell Floor Chest Press", muscle: "Göğüs", sets, reps, weight_kg: weightKg, volume_kg: sets * reps * weightKg * 2 },
-                  { exercise: "Dumbbell Overhead Shoulder Press", muscle: "Omuz", sets, reps, weight_kg: weightKg, volume_kg: sets * reps * weightKg * 2 },
-                  { exercise: "Bent-Over Dumbbell Row", muscle: "Sırt", sets, reps, weight_kg: weightKg, volume_kg: sets * reps * weightKg * 2 },
-                  { exercise: "Dumbbell Hammer Curl", muscle: "Ön Kol", sets, reps, weight_kg: weightKg, volume_kg: sets * reps * weightKg * 2 },
-                  { exercise: "Weighted Core & Plank", muscle: "Core", sets, reps, weight_kg: weightKg, volume_kg: sets * reps * weightKg },
+                  // v105 — Hareket girilmediyse kimsenin kişisel programı varsayılmaz: tek genel kayıt.
+                  { exercise: "Kuvvet antrenmanı", muscle: "Tüm vücut", sets, reps, weight_kg: weightKg, volume_kg: sets * reps * weightKg },
                 ])
           : null;
 
-      const muscleHeatmap = buildMuscleHeatmapFromActivity(rawActName || "Dambıl Kuvvet", mode, exerciseSets, distanceKm * 1000, mode === "strength_training" ? 0 : 48);
+      const muscleHeatmap = buildMuscleHeatmapFromActivity(rawActName || "Dambıl Kuvvet", mode, sanitizedCustomSets.length > 0 ? exerciseSets : null, distanceKm * 1000, mode === "strength_training" ? 0 : 48);
       const calEst = Math.round(durationMin * (mode === "strength_training" ? 6.4 : 7.2));
       const waterMl = Math.max(150, Math.round(durationMin * 6.5 + calEst * 0.45));
       const rehydMl = Math.max(200, Math.round((waterMl * 1.5) / 50) * 50);
