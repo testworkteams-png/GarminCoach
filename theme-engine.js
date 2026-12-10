@@ -8,6 +8,7 @@
   const WEATHER_TTL_MS = 20 * 60 * 1000;
   // v239 — Uygulama zemini: "auto" (telefonun açık/koyu ayarı), "dark", "light". Üst şerit her modda aynı kalır.
   const APPEARANCE_KEY = "vitalarc_appearance_v1";
+  const LIGHT_SKY_ATMOS = new Set(["classic", "weather_sunny", "weather_cloudy", "weather_fog", "weather_rain", "weather_wind"]);
   const LIGHT_MQ = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
 
   // Resmi Diyanet İşleri Başkanlığı takvim tarihleri (1. gün başlangıç tarihleri; birden fazla Ramazan içeren yıllar dahil)
@@ -288,7 +289,11 @@
   function updateRibbonAtmosphere(active, overrideMode, weather) {
     if (typeof document === "undefined") return;
     const ribbon = document.getElementById("telemetry-ribbon");
-    if (ribbon) ribbon.dataset.atmo = active.id || "classic";
+    if (ribbon) {
+      ribbon.dataset.atmo = active.id || "classic";
+      // v239 — Açık temada gündüz gökyüzleri açık zemine geçer; diğer sahneler koyu kalır.
+      ribbon.classList.toggle("va-ribbon-dark", !LIGHT_SKY_ATMOS.has(active.id || "classic"));
+    }
 
     const liveWeather = resolveWeatherTheme(weather);
     const isManualWeather = typeof overrideMode === "string" && overrideMode.startsWith("weather_");
