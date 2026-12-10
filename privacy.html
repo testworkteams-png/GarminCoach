@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#131412" />
+  <title>VitalArc · Gizlilik Politikası</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <style>
+    body { margin: 0; background: #131412; color: #eceae2; font: 16px/1.6 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { max-width: 720px; margin: 0 auto; padding: 40px 20px 64px; }
+    h1 { font-family: "Barlow Condensed", system-ui, sans-serif; font-weight: 600; font-size: 40px; letter-spacing: 0.02em; margin: 0 0 4px; }
+    h2 { font-family: "Barlow Condensed", system-ui, sans-serif; font-weight: 600; font-size: 24px; margin: 32px 0 8px; color: #d4943a; }
+    p, li { color: #d6d4cc; }
+    ul { padding-left: 20px; }
+    .muted { color: #9b998f; font-size: 14px; }
+    a { color: #d4943a; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Gizlilik Politikası</h1>
+    <p class="muted">VitalArc · Son güncelleme: 11 Aralık 2026</p>
+
+    <p>VitalArc, akıllı saatlerden ve ölçüm cihazlarından gelen sağlık ve spor verilerini tek yerde toplayıp anlamlı bulgulara dönüştüren, davetle kullanılan bir uygulamadır. Bu sayfa hangi verileri neden işlediğimizi ve haklarını açıklar.</p>
+
+    <h2>Topladığımız veriler</h2>
+    <ul>
+      <li><strong>Hesap bilgileri:</strong> adın, e-posta adresin ve şifren (şifre yalnız şifrelenmiş olarak saklanır). Google ile giriş yaparsan Google'dan yalnız adını, e-posta adresini ve profil bilgisini alırız; Google hesabındaki başka hiçbir veriye erişmeyiz.</li>
+      <li><strong>Sağlık ve spor verileri:</strong> bağladığın saat ve servislerden (Garmin Connect, Android Health Connect) gelen adım, nabız, uyku, HRV, antrenman ve benzeri kayıtlar; elle ya da cihazdan girdiğin tansiyon, EKG, tartı, tahlil, ilaç ve döngü kayıtları.</li>
+      <li><strong>Profil bilgileri:</strong> doğum tarihi, cinsiyet, boy, kilo, saat markası ve modeli gibi senin girdiğin bilgiler.</li>
+      <li><strong>Konum:</strong> izin verirsen hava durumu ve yürüyüş önerileri için yaklaşık konumun.</li>
+      <li><strong>Cihaz bilgisi:</strong> uygulama sürümü, telefon modeli ve bildirim gönderebilmek için bildirim belirteci.</li>
+    </ul>
+
+    <h2>Verileri nasıl kullanıyoruz</h2>
+    <ul>
+      <li>Panolarını, raporlarını, uyarılarını ve kişisel bulgularını üretmek için.</li>
+      <li>Yapay zekâ özelliklerini kullanırsan ilgili verilerin yorum üretmek amacıyla seçili yapay zekâ sağlayıcısına (Google Gemini, OpenAI veya Anthropic) gönderilir.</li>
+      <li>Sabah raporu, antrenman raporu, hatırlatıcı ve uyarı bildirimleri göndermek için (Firebase Cloud Messaging).</li>
+    </ul>
+    <p>Verilerini satmayız, reklam için kullanmayız ve üçüncü kişilerle pazarlama amacıyla paylaşmayız.</p>
+
+    <h2>Kimlerle paylaşılır</h2>
+    <ul>
+      <li><strong>Altyapı sağlayıcıları:</strong> veriler Supabase veritabanında saklanır; bildirimler Google Firebase ile, yapay zekâ yorumları yukarıdaki sağlayıcılarla işlenir.</li>
+      <li><strong>Mücadele grupları:</strong> bir adım yarışı grubuna açıkça onay vererek katılırsan, grup üyeleri yalnız adının ilk kelimesini, saat markanı ve haftalık adım sayını görür. Nabız, uyku, tansiyon gibi başka veriler paylaşılmaz. Gruptan ayrıldığında paylaşım biter.</li>
+      <li><strong>Doktor raporları:</strong> yalnız senin oluşturup paylaştığın raporlar, senin seçtiğin kişiye gider.</li>
+    </ul>
+
+    <h2>Saklama ve silme</h2>
+    <p>Verilerin hesabın açık olduğu sürece saklanır. Uygulamada <strong>Ayarlar › Hesap › Hesabımı sil</strong> ile silme talebi verebilirsin: hesabın hemen kapanır, 7 gün içinde fikrini değiştirmezsen tüm verilerin kalıcı olarak silinir. Aynı yerden verilerini (CSV / JSON) indirebilirsin.</p>
+
+    <h2>Güvenlik</h2>
+    <p>Veriler şifreli bağlantı (HTTPS) üzerinden aktarılır; her kullanıcı yalnız kendi verisine erişebilir. Servis API anahtarların şifrelenmiş olarak saklanır.</p>
+
+    <h2>Haklarınız</h2>
+    <p>Verilerine erişme, düzeltme, indirme ve silme hakkın vardır. Bu hakları uygulama içinden kullanabilir ya da seni davet eden yöneticiye uygulama içinden ulaşabilirsin.</p>
+
+    <h2>Değişiklikler</h2>
+    <p>Bu politika değişirse güncel hali bu sayfada yayımlanır ve tarih güncellenir.</p>
+
+    <p class="muted"><a href="/">VitalArc'a dön</a></p>
+  </main>
+</body>
+</html>
