@@ -272,19 +272,19 @@ html, body {
   background: rgba(248, 113, 113, 0.1);
 }
 
-html[data-theme="weather_sunny"] .pill-score-ok {
+html[data-theme="weather_sunny"] .pill-score-ok:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #047857;
   border-color: rgba(4, 120, 87, 0.3);
   background: rgba(16, 185, 129, 0.14);
 }
 
-html[data-theme="weather_sunny"] .pill-score-warn {
+html[data-theme="weather_sunny"] .pill-score-warn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #b45309;
   border-color: rgba(180, 83, 9, 0.3);
   background: rgba(245, 158, 11, 0.14);
 }
 
-html[data-theme="weather_sunny"] .pill-score-crit {
+html[data-theme="weather_sunny"] .pill-score-crit:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #b91c1c;
   border-color: rgba(185, 28, 28, 0.3);
   background: rgba(239, 68, 68, 0.14);
@@ -1995,26 +1995,26 @@ tr:hover td { background: rgba(255, 255, 255, 0.025); }
   color: var(--text);
 }
 
-html[data-theme="weather_sunny"] .auth-gate-overlay {
+html[data-theme="weather_sunny"] .auth-gate-overlay:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f3f5f8;
 }
 
-html[data-theme="weather_sunny"] .auth-field input {
+html[data-theme="weather_sunny"] .auth-field input:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.16);
   color: #0b1220;
 }
 
-html[data-theme="weather_sunny"] .auth-tabs {
+html[data-theme="weather_sunny"] .auth-tabs:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.05);
   border-color: rgba(15, 23, 42, 0.1);
 }
 
-html[data-theme="weather_sunny"] .auth-tab.active {
+html[data-theme="weather_sunny"] .auth-tab.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
 }
 
-html[data-theme="weather_sunny"] .auth-error-box {
+html[data-theme="weather_sunny"] .auth-error-box:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #b91c1c;
 }
 
@@ -2136,12 +2136,12 @@ html[data-theme="weather_sunny"] .auth-error-box {
   color: #fca5a5;
 }
 
-html[data-theme="weather_sunny"] .notif-del-btn {
+html[data-theme="weather_sunny"] .notif-del-btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.07);
 }
 
-html[data-theme="weather_sunny"] .notif-del-btn:hover,
-html[data-theme="weather_sunny"] .notif-clear-btn:hover {
+html[data-theme="weather_sunny"] .notif-del-btn:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .notif-clear-btn:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #b91c1c;
 }
 
@@ -2289,107 +2289,107 @@ html[data-theme="weather_sunny"] {
   --bg-glow-2: rgba(14, 116, 144, 0.08);
 }
 
-html[data-theme="weather_sunny"] .sidebar {
+html[data-theme="weather_sunny"] .sidebar:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(220, 229, 239, 0.98);
   border-right-color: var(--border);
 }
 
-html[data-theme="weather_sunny"] .mobile-nav {
+html[data-theme="weather_sunny"] .mobile-nav:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(220, 229, 239, 0.98);
   border-top: 1px solid var(--border);
 }
 
-html[data-theme="weather_sunny"] .athlete-chip,
-html[data-theme="weather_sunny"] .nav-btn.active,
-html[data-theme="weather_sunny"] .pill,
-html[data-theme="weather_sunny"] .btn,
-html[data-theme="weather_sunny"] .theme-chip,
-html[data-theme="weather_sunny"] .corridor-card,
-html[data-theme="weather_sunny"] .coach-block,
-html[data-theme="weather_sunny"] .notif-item,
-html[data-theme="weather_sunny"] .hour-pill,
-html[data-theme="weather_sunny"] .timer-ring-box {
+html[data-theme="weather_sunny"] .athlete-chip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .nav-btn.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .pill:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .theme-chip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .corridor-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .coach-block:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .notif-item:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .hour-pill:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .timer-ring-box:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.065);
   color: var(--text);
   border-color: rgba(15, 23, 42, 0.18);
 }
 
-html[data-theme="weather_sunny"] .pill-live {
+html[data-theme="weather_sunny"] .pill-live:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--emerald-soft);
   color: var(--emerald);
 }
 
-html[data-theme="weather_sunny"] .btn:hover:not(:disabled) {
+html[data-theme="weather_sunny"] .btn:hover:not(:disabled):where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.12);
 }
 
-html[data-theme="weather_sunny"] .btn-primary {
+html[data-theme="weather_sunny"] .btn-primary:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #0f172a;
   color: #ffffff;
   border-color: #0f172a;
   box-shadow: none;
 }
 
-html[data-theme="weather_sunny"] .btn-primary:hover:not(:disabled) {
+html[data-theme="weather_sunny"] .btn-primary:hover:not(:disabled):where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #1e293b;
   color: #ffffff;
 }
 
-html[data-theme="weather_sunny"] .btn-cyan {
+html[data-theme="weather_sunny"] .btn-cyan:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #075480;
   color: #ffffff;
   border-color: #075480;
 }
 
-html[data-theme="weather_sunny"] .modal-card,
-html[data-theme="weather_sunny"] .notif-drawer,
-html[data-theme="weather_sunny"] #alerts-drawer {
+html[data-theme="weather_sunny"] .modal-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .notif-drawer:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #alerts-drawer:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #e2e8f0;
   color: var(--text);
   border-color: rgba(15, 23, 42, 0.24);
   box-shadow: 0 18px 44px rgba(15, 23, 42, 0.18);
 }
 
-html[data-theme="weather_sunny"] .field input,
-html[data-theme="weather_sunny"] .field select,
-html[data-theme="weather_sunny"] .coach-chat-form input,
-html[data-theme="weather_sunny"] .search-box {
+html[data-theme="weather_sunny"] .field input:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .field select:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .coach-chat-form input:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .search-box:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f1f5f9;
   color: #0b1220;
   border-color: rgba(15, 23, 42, 0.25);
 }
 
-html[data-theme="weather_sunny"] th {
+html[data-theme="weather_sunny"] th:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.08);
   color: #1e293b;
 }
 
-html[data-theme="weather_sunny"] tr:hover td {
+html[data-theme="weather_sunny"] tr:hover td:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.045);
 }
 
-html[data-theme="weather_sunny"] .alert-banner {
+html[data-theme="weather_sunny"] .alert-banner:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: linear-gradient(90deg, rgba(185, 28, 28, 0.16), rgba(185, 28, 28, 0.08));
   border-color: rgba(153, 27, 27, 0.48);
   color: #7f1d1d;
 }
-html[data-theme="weather_sunny"] .alert-banner.alert-warn {
+html[data-theme="weather_sunny"] .alert-banner.alert-warn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: linear-gradient(90deg, rgba(180, 83, 9, 0.18), rgba(180, 83, 9, 0.09));
   border-color: rgba(146, 64, 14, 0.48);
   color: #78350f;
 }
-html[data-theme="weather_sunny"] .alert-flag-item strong { color: #0b1220; }
-html[data-theme="weather_sunny"] .alert-banner #red-alert-title { color: #7f1d1d; }
-html[data-theme="weather_sunny"] .alert-banner.alert-warn #red-alert-title { color: #78350f; }
-html[data-theme="weather_sunny"] #aqi-needle line { stroke: #0f172a; }
-html[data-theme="weather_sunny"] .clothing-box { color: #075480; background: rgba(7, 84, 128, 0.10); border-color: rgba(7, 84, 128, 0.28); }
-html[data-theme="weather_sunny"] .hm-peak { background: rgba(6, 99, 75, 0.16); color: #064e3b; }
-html[data-theme="weather_sunny"] .hm-good { background: rgba(7, 84, 128, 0.14); color: #0c4a6e; }
-html[data-theme="weather_sunny"] .hm-moderate { background: rgba(138, 63, 4, 0.15); color: #78350f; }
-html[data-theme="weather_sunny"] .hm-low { background: rgba(153, 27, 27, 0.15); color: #7f1d1d; }
-html[data-theme="weather_sunny"] .hm-empty { background: rgba(15, 23, 42, 0.055); color: #475569; }
-html[data-theme="weather_sunny"] .ring-track { stroke: rgba(15, 23, 42, 0.14); }
-html[data-theme="weather_sunny"] .ring-legend-item { background: rgba(15, 23, 42, 0.06); border-color: rgba(15, 23, 42, 0.18); }
+html[data-theme="weather_sunny"] .alert-flag-item strong:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #0b1220; }
+html[data-theme="weather_sunny"] .alert-banner #red-alert-title:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #7f1d1d; }
+html[data-theme="weather_sunny"] .alert-banner.alert-warn #red-alert-title:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #78350f; }
+html[data-theme="weather_sunny"] #aqi-needle line:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { stroke: #0f172a; }
+html[data-theme="weather_sunny"] .clothing-box:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #075480; background: rgba(7, 84, 128, 0.10); border-color: rgba(7, 84, 128, 0.28); }
+html[data-theme="weather_sunny"] .hm-peak:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: rgba(6, 99, 75, 0.16); color: #064e3b; }
+html[data-theme="weather_sunny"] .hm-good:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: rgba(7, 84, 128, 0.14); color: #0c4a6e; }
+html[data-theme="weather_sunny"] .hm-moderate:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: rgba(138, 63, 4, 0.15); color: #78350f; }
+html[data-theme="weather_sunny"] .hm-low:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: rgba(153, 27, 27, 0.15); color: #7f1d1d; }
+html[data-theme="weather_sunny"] .hm-empty:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: rgba(15, 23, 42, 0.055); color: #475569; }
+html[data-theme="weather_sunny"] .ring-track:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { stroke: rgba(15, 23, 42, 0.14); }
+html[data-theme="weather_sunny"] .ring-legend-item:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: rgba(15, 23, 42, 0.06); border-color: rgba(15, 23, 42, 0.18); }
 
 /* ============================================================================
    ACTIVE INTELLIGENCE (GÜNLÜK AI ÖZETİ KARTI & TOGGLE AYARLARI)
@@ -2540,7 +2540,7 @@ html[data-theme="weather_sunny"] .ring-legend-item { background: rgba(15, 23, 42
   margin-top: 12px;
 }
 
-html[data-theme="weather_sunny"] .ai-acc-chevron {
+html[data-theme="weather_sunny"] .ai-acc-chevron:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.07);
 }
 
@@ -2675,14 +2675,14 @@ html[data-theme="weather_sunny"] .ai-acc-chevron {
   font-weight: 700;
 }
 
-html[data-theme="weather_sunny"] .ai-fb-btn,
-html[data-theme="weather_sunny"] .toggle-row {
+html[data-theme="weather_sunny"] .ai-fb-btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .toggle-row:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.065);
   border-color: rgba(15, 23, 42, 0.18);
   color: var(--text);
 }
 
-html[data-theme="weather_sunny"] .time-input-compact {
+html[data-theme="weather_sunny"] .time-input-compact:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f1f5f9;
   color: #0b1220;
   border-color: rgba(15, 23, 42, 0.25);
@@ -2721,7 +2721,7 @@ html[data-theme="weather_sunny"] .time-input-compact {
   transform: translate(-50%, 16px);
 }
 
-html[data-theme="weather_sunny"] .ptr-indicator {
+html[data-theme="weather_sunny"] .ptr-indicator:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(226, 232, 240, 0.96);
   color: #0b1220;
   border-color: rgba(15, 23, 42, 0.28);
@@ -2899,41 +2899,41 @@ html[data-theme="weather_sunny"] .ptr-indicator {
   color: #ffffff;
 }
 
-html[data-theme="weather_sunny"] .alerts-toggle-btn {
+html[data-theme="weather_sunny"] .alerts-toggle-btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #78350f;
   border-color: rgba(146, 64, 14, 0.45);
   background: rgba(180, 83, 9, 0.15);
 }
 
-html[data-theme="weather_sunny"] .alerts-toggle-btn.alerts-critical {
+html[data-theme="weather_sunny"] .alerts-toggle-btn.alerts-critical:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #7f1d1d;
   border-color: rgba(153, 27, 27, 0.48);
   background: rgba(185, 28, 28, 0.15);
 }
 
-html[data-theme="weather_sunny"] .alert-ack-btn {
+html[data-theme="weather_sunny"] .alert-ack-btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.10);
   border-color: rgba(15, 23, 42, 0.28);
   color: #0b1220;
 }
 
-html[data-theme="weather_sunny"] .alert-ack-btn:hover {
+html[data-theme="weather_sunny"] .alert-ack-btn:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.17);
 }
 
-html[data-theme="weather_sunny"] .alerts-drawer-item {
+html[data-theme="weather_sunny"] .alerts-drawer-item:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(180, 83, 9, 0.13);
   border-color: rgba(146, 64, 14, 0.35);
   color: #78350f;
 }
 
-html[data-theme="weather_sunny"] .alerts-drawer-item.critical {
+html[data-theme="weather_sunny"] .alerts-drawer-item.critical:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(185, 28, 28, 0.12);
   border-color: rgba(153, 27, 27, 0.35);
   color: #7f1d1d;
 }
 
-html[data-theme="weather_sunny"] .alerts-drawer-item strong {
+html[data-theme="weather_sunny"] .alerts-drawer-item strong:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #0b1220;
 }
 
@@ -3234,53 +3234,53 @@ html[data-theme="weather_sunny"] .alerts-drawer-item strong {
   gap: 8px;
 }
 
-html[data-theme="weather_sunny"] .lab-contrib-box {
+html[data-theme="weather_sunny"] .lab-contrib-box:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.045);
   border-color: rgba(15, 23, 42, 0.16);
 }
 
-html[data-theme="weather_sunny"] .lab-scale-wrap {
+html[data-theme="weather_sunny"] .lab-scale-wrap:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.045);
   border-color: rgba(15, 23, 42, 0.16);
 }
 
-html[data-theme="weather_sunny"] .lab-scale-marker {
+html[data-theme="weather_sunny"] .lab-scale-marker:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #0f172a;
 }
 
-html[data-theme="weather_sunny"] .lab-kpi-grid .mini-box {
+html[data-theme="weather_sunny"] .lab-kpi-grid .mini-box:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.045);
   border-color: rgba(15, 23, 42, 0.16);
 }
 
-html[data-theme="weather_sunny"] .bar-track {
+html[data-theme="weather_sunny"] .bar-track:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.12);
 }
 
-html[data-theme="weather_sunny"] .lab-insight-note,
-html[data-theme="weather_sunny"] .lab-compare-strip {
+html[data-theme="weather_sunny"] .lab-insight-note:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .lab-compare-strip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(7, 84, 128, 0.08);
   border-color: rgba(7, 84, 128, 0.24);
   color: var(--text);
 }
 
-html[data-theme="weather_sunny"] .lab-carousel-tab {
+html[data-theme="weather_sunny"] .lab-carousel-tab:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.065);
   border-color: rgba(15, 23, 42, 0.2);
   color: var(--text-secondary);
 }
 
-html[data-theme="weather_sunny"] .lab-carousel-tab.active {
+html[data-theme="weather_sunny"] .lab-carousel-tab.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--emerald-soft);
   border-color: var(--emerald);
   color: var(--emerald);
 }
 
-html[data-theme="weather_sunny"] .lab-carousel-dot {
+html[data-theme="weather_sunny"] .lab-carousel-dot:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.24);
 }
 
-html[data-theme="weather_sunny"] .lab-carousel-dot.active {
+html[data-theme="weather_sunny"] .lab-carousel-dot.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--emerald);
 }
 
@@ -4133,77 +4133,77 @@ html[data-theme="weather_sunny"] .lab-carousel-dot.active {
 }
 
 /* Weather Sunny Overrides for Navigation, Sheet, Body & Health */
-html[data-theme="weather_sunny"] .mobile-nav {
+html[data-theme="weather_sunny"] .mobile-nav:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(220, 229, 239, 0.86);
   -webkit-backdrop-filter: blur(22px);
   backdrop-filter: blur(22px);
   border-top-color: rgba(15, 23, 42, 0.22);
 }
 
-html[data-theme="weather_sunny"] .mobile-nav button.mobile-nav-fab {
+html[data-theme="weather_sunny"] .mobile-nav button.mobile-nav-fab:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: linear-gradient(135deg, #06634b, #075480);
   color: #ffffff;
   border-color: rgba(255, 255, 255, 0.65);
 }
 
-html[data-theme="weather_sunny"] .nav-btn-add {
+html[data-theme="weather_sunny"] .nav-btn-add:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(6, 99, 75, 0.14);
   border-color: rgba(6, 99, 75, 0.35);
   color: #06634b;
 }
 
-html[data-theme="weather_sunny"] .bottom-sheet {
+html[data-theme="weather_sunny"] .bottom-sheet:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(235, 240, 247, 0.97);
   border-color: rgba(15, 23, 42, 0.22);
   color: var(--text);
 }
 
-html[data-theme="weather_sunny"] .quick-action-item,
-html[data-theme="weather_sunny"] .body-param-tile,
-html[data-theme="weather_sunny"] .body-gauge-card,
-html[data-theme="weather_sunny"] .body-history-chart-card,
-html[data-theme="weather_sunny"] .body-history-item,
-html[data-theme="weather_sunny"] .health-soon-card {
+html[data-theme="weather_sunny"] .quick-action-item:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .body-param-tile:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .body-gauge-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .body-history-chart-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .body-history-item:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .health-soon-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.055);
   border-color: rgba(15, 23, 42, 0.18);
   color: var(--text);
 }
 
-html[data-theme="weather_sunny"] .body-param-tile:hover,
-html[data-theme="weather_sunny"] .body-hero-weight-btn:hover {
+html[data-theme="weather_sunny"] .body-param-tile:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .body-hero-weight-btn:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.09);
   border-color: rgba(15, 23, 42, 0.28);
 }
 
-html[data-theme="weather_sunny"] .body-history-chev,
-html[data-theme="weather_sunny"] .body-detail-ranges,
-html[data-theme="weather_sunny"] .body-hero-delta-pill {
+html[data-theme="weather_sunny"] .body-history-chev:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .body-detail-ranges:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .body-hero-delta-pill:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.08);
 }
 
-html[data-theme="weather_sunny"] .body-hero-delta-pill.good,
-html[data-theme="weather_sunny"] .body-range-btn.active {
+html[data-theme="weather_sunny"] .body-hero-delta-pill.good:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .body-range-btn.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(6, 99, 75, 0.16);
   color: #06634b;
 }
 
-html[data-theme="weather_sunny"] .body-hero-delta-pill.warn {
+html[data-theme="weather_sunny"] .body-hero-delta-pill.warn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(138, 63, 4, 0.16);
   color: #8a3f04;
 }
 
-html[data-theme="weather_sunny"] .body-ai-trigger-btn {
+html[data-theme="weather_sunny"] .body-ai-trigger-btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(80, 34, 153, 0.12);
   border-color: rgba(80, 34, 153, 0.34);
   color: var(--purple);
 }
 
-html[data-theme="weather_sunny"] .body-ai-summary {
+html[data-theme="weather_sunny"] .body-ai-summary:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(80, 34, 153, 0.08);
   border-color: rgba(80, 34, 153, 0.24);
 }
 
-html[data-theme="weather_sunny"] .body-ai-loading {
+html[data-theme="weather_sunny"] .body-ai-loading:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.055);
 }
 
@@ -4259,8 +4259,8 @@ html[data-theme="weather_sunny"] .body-ai-loading {
 .lab-table td { padding: 6px 8px; border-top: 1px solid var(--border); }
 .lab-table tr.lab-high td { color: var(--red); }
 .lab-table tr.lab-low td { color: #fbbf24; }
-html[data-theme="weather_sunny"] .lab-table tr.lab-low td { color: #b45309; }
-html[data-theme="weather_sunny"] .lab-chip.low { color: #b45309; border-color: #b45309; }
+html[data-theme="weather_sunny"] .lab-table tr.lab-low td:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #b45309; }
+html[data-theme="weather_sunny"] .lab-chip.low:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #b45309; border-color: #b45309; }
 #lab-chart-box { position: relative; }
 .lab-edit td { padding: 4px; }
 
@@ -4481,17 +4481,17 @@ html[data-theme="weather_sunny"] .lab-chip.low { color: #b45309; border-color: #
   flex-shrink: 0;
 }
 
-html[data-theme="weather_sunny"] .lab-focus-card,
-html[data-theme="weather_sunny"] .lab-cat-chip,
-html[data-theme="weather_sunny"] .lab-param-pill,
-html[data-theme="weather_sunny"] .lab-gauge-card,
-html[data-theme="weather_sunny"] .lab-report {
+html[data-theme="weather_sunny"] .lab-focus-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .lab-cat-chip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .lab-param-pill:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .lab-gauge-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .lab-report:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.04);
   border-color: rgba(15, 23, 42, 0.14);
 }
 
-html[data-theme="weather_sunny"] .lab-focus-card.low .lab-focus-flag,
-html[data-theme="weather_sunny"] .lab-gauge-status.low {
+html[data-theme="weather_sunny"] .lab-focus-card.low .lab-focus-flag:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .lab-gauge-status.low:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #b45309;
 }
 
@@ -4661,26 +4661,26 @@ html[data-theme="weather_sunny"] .lab-gauge-status.low {
   margin-bottom: 16px;
 }
 
-html[data-theme="weather_sunny"] .lab-rep-pill,
-html[data-theme="weather_sunny"] .lab-mini-filter {
+html[data-theme="weather_sunny"] .lab-rep-pill:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .lab-mini-filter:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.04);
   border-color: rgba(15, 23, 42, 0.16);
 }
 
-html[data-theme="weather_sunny"] .lab-search-input {
+html[data-theme="weather_sunny"] .lab-search-input:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f1f5f9;
   color: #0b1220;
   border-color: rgba(15, 23, 42, 0.2);
 }
 
-html[data-theme="weather_sunny"] .lab-rep-pill.active,
-html[data-theme="weather_sunny"] .lab-mini-filter.active {
+html[data-theme="weather_sunny"] .lab-rep-pill.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .lab-mini-filter.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(6, 99, 75, 0.14);
   border-color: rgba(6, 99, 75, 0.45);
   color: #06634b;
 }
 
-html[data-theme="weather_sunny"] .lab-ai-box {
+html[data-theme="weather_sunny"] .lab-ai-box:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(56, 189, 248, 0.1);
   border-color: rgba(7, 84, 128, 0.25);
 }
@@ -4839,12 +4839,12 @@ html[data-theme="weather_sunny"] .lab-ai-box {
   flex-wrap: wrap;
 }
 
-html[data-theme="weather_sunny"] .lab-parse-bar-track {
+html[data-theme="weather_sunny"] .lab-parse-bar-track:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.12);
 }
 
-html[data-theme="weather_sunny"] .lab-step-item.done,
-html[data-theme="weather_sunny"] .lab-step-item.done .lab-step-dot {
+html[data-theme="weather_sunny"] .lab-step-item.done:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .lab-step-item.done .lab-step-dot:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #06634b;
   border-color: #06634b;
 }
@@ -4955,10 +4955,10 @@ button.med-day {
   }
 }
 
-html[data-theme="weather_sunny"] .med-preset-chip,
-html[data-theme="weather_sunny"] .med-scan-card,
-html[data-theme="weather_sunny"] button.med-day,
-html[data-theme="weather_sunny"] .med-meta-chip {
+html[data-theme="weather_sunny"] .med-preset-chip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .med-scan-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] button.med-day:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .med-meta-chip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.04);
   border-color: rgba(15, 23, 42, 0.16);
 }
@@ -5038,12 +5038,12 @@ html[data-theme="weather_sunny"] .med-meta-chip {
   color: var(--emerald);
 }
 
-html[data-theme="weather_sunny"] .med-item {
+html[data-theme="weather_sunny"] .med-item:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.035);
   border-color: rgba(15, 23, 42, 0.14);
 }
 
-html[data-theme="weather_sunny"] .med-rem-btn.on {
+html[data-theme="weather_sunny"] .med-rem-btn.on:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #06634b;
   border-color: rgba(6, 99, 75, 0.4);
   background: rgba(6, 99, 75, 0.12);
@@ -5100,7 +5100,7 @@ html[data-theme="weather_sunny"] .med-rem-btn.on {
   padding: 0 18px 16px;
 }
 
-html[data-theme="weather_sunny"] .med-manage-chev {
+html[data-theme="weather_sunny"] .med-manage-chev:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.07);
 }
 
@@ -5196,7 +5196,7 @@ html[data-theme="weather_sunny"] .med-manage-chev {
   margin-bottom: 12px;
 }
 
-html[data-theme="weather_sunny"] .home-bars-acc-chevron {
+html[data-theme="weather_sunny"] .home-bars-acc-chevron:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.07);
 }
 
@@ -5380,19 +5380,19 @@ html[data-theme="weather_sunny"] .home-bars-acc-chevron {
   color: var(--text-secondary);
 }
 
-html[data-theme="weather_sunny"] .home-bar-row:hover {
+html[data-theme="weather_sunny"] .home-bar-row:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.05);
 }
 
-html[data-theme="weather_sunny"] .home-bar-chevron {
+html[data-theme="weather_sunny"] .home-bar-chevron:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: var(--text-secondary);
 }
 
-html[data-theme="weather_sunny"] .home-bar-track {
+html[data-theme="weather_sunny"] .home-bar-track:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.10);
 }
 
-html[data-theme="weather_sunny"] .yearly-month-card {
+html[data-theme="weather_sunny"] .yearly-month-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.055);
   border-color: rgba(15, 23, 42, 0.18);
   color: var(--text);
@@ -5583,57 +5583,57 @@ html[data-theme="weather_sunny"] .yearly-month-card {
   margin-bottom: 12px;
 }
 
-html[data-theme="weather_sunny"] .weather-acc-chevron {
+html[data-theme="weather_sunny"] .weather-acc-chevron:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.07);
 }
 
-html[data-theme="weather_sunny"] .weather-sum-chip {
+html[data-theme="weather_sunny"] .weather-sum-chip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.065);
   border-color: rgba(15, 23, 42, 0.18);
   color: var(--text);
 }
 
-html[data-theme="weather_sunny"] .weather-aqi-bar-track {
+html[data-theme="weather_sunny"] .weather-aqi-bar-track:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.08);
 }
 
-html[data-theme="weather_sunny"] .weather-aqi-bar-marker {
+html[data-theme="weather_sunny"] .weather-aqi-bar-marker:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #0f172a;
   border-color: #ffffff;
   box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.2), 0 2px 6px rgba(15, 23, 42, 0.25);
 }
 
-html[data-theme="weather_sunny"] .hour-pill.is-current {
+html[data-theme="weather_sunny"] .hour-pill.is-current:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   border-color: #0284c7;
   background: rgba(2, 132, 199, 0.12);
   box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.18);
 }
 
-html[data-theme="weather_sunny"] .hour-pill.best {
+html[data-theme="weather_sunny"] .hour-pill.best:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   border-color: #d97706;
   background: rgba(217, 119, 6, 0.11);
   box-shadow: 0 0 10px rgba(217, 119, 6, 0.14);
 }
 
-html[data-theme="weather_sunny"] .hour-pill.is-current.best {
+html[data-theme="weather_sunny"] .hour-pill.is-current.best:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   border-color: #0284c7;
   background: linear-gradient(160deg, rgba(2, 132, 199, 0.14), rgba(217, 119, 6, 0.14));
   box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.34);
 }
 
-html[data-theme="weather_sunny"] .hour-tag.now {
+html[data-theme="weather_sunny"] .hour-tag.now:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(2, 132, 199, 0.16);
   color: #0369a1;
   border-color: rgba(2, 132, 199, 0.42);
 }
 
-html[data-theme="weather_sunny"] .hour-tag.gold {
+html[data-theme="weather_sunny"] .hour-tag.gold:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(217, 119, 6, 0.16);
   color: #92400e;
   border-color: rgba(217, 119, 6, 0.42);
 }
 
-html[data-theme="weather_sunny"] .best-slot-banner {
+html[data-theme="weather_sunny"] .best-slot-banner:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(6, 99, 75, 0.10);
   border-color: rgba(6, 99, 75, 0.28);
   color: #064e3b;
@@ -5757,7 +5757,7 @@ html[data-theme="weather_sunny"] .best-slot-banner {
   margin-bottom: 8px;
 }
 
-html[data-theme="weather_sunny"] .lab-acc-chevron {
+html[data-theme="weather_sunny"] .lab-acc-chevron:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.07);
 }
 
@@ -5856,7 +5856,7 @@ html[data-theme="weather_sunny"] .lab-acc-chevron {
   margin-bottom: 10px;
 }
 
-html[data-theme="weather_sunny"] .immunity-acc-chevron {
+html[data-theme="weather_sunny"] .immunity-acc-chevron:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.08);
   color: #334155;
 }
@@ -5904,7 +5904,7 @@ html[data-theme="weather_sunny"] .immunity-acc-chevron {
   pointer-events: none;
 }
 
-html[data-theme="weather_sunny"] #immunity-needle line {
+html[data-theme="weather_sunny"] #immunity-needle line:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   stroke: #0f172a;
 }
 
@@ -6000,32 +6000,32 @@ html[data-theme="weather_sunny"] #immunity-needle line {
   line-height: 1.38;
 }
 
-html[data-theme="weather_sunny"] .immunity-acc-chevron {
+html[data-theme="weather_sunny"] .immunity-acc-chevron:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.07);
 }
 
-html[data-theme="weather_sunny"] .immunity-bar-track {
+html[data-theme="weather_sunny"] .immunity-bar-track:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.08);
 }
 
-html[data-theme="weather_sunny"] .immunity-bar-marker {
+html[data-theme="weather_sunny"] .immunity-bar-marker:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #0f172a;
   border-color: #ffffff;
   box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.2), 0 2px 6px rgba(15, 23, 42, 0.25);
 }
 
-html[data-theme="weather_sunny"] .immunity-card {
+html[data-theme="weather_sunny"] .immunity-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.035);
   border-color: rgba(15, 23, 42, 0.14);
 }
 
-html[data-theme="weather_sunny"] .immunity-signal-chip {
+html[data-theme="weather_sunny"] .immunity-signal-chip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #92400e;
   background: rgba(217, 119, 6, 0.14);
   border-color: rgba(217, 119, 6, 0.35);
 }
 
-html[data-theme="weather_sunny"] .immunity-signal-chip.crit {
+html[data-theme="weather_sunny"] .immunity-signal-chip.crit:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #991b1b;
   background: rgba(220, 38, 38, 0.14);
   border-color: rgba(220, 38, 38, 0.35);
@@ -6195,21 +6195,21 @@ html[data-theme="weather_sunny"] .immunity-signal-chip.crit {
   flex-shrink: 0;
 }
 
-html[data-theme="weather_sunny"] .activity-mix-wrap {
+html[data-theme="weather_sunny"] .activity-mix-wrap:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.03);
 }
 
-html[data-theme="weather_sunny"] .activity-wheel-track {
+html[data-theme="weather_sunny"] .activity-wheel-track:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   stroke: rgba(15, 23, 42, 0.08);
 }
 
-html[data-theme="weather_sunny"] .activity-mix-item {
+html[data-theme="weather_sunny"] .activity-mix-item:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(255, 255, 255, 0.72);
   border-color: rgba(15, 23, 42, 0.08);
 }
 
-html[data-theme="weather_sunny"] .activity-mix-item.active,
-html[data-theme="weather_sunny"] .activity-mix-item:hover {
+html[data-theme="weather_sunny"] .activity-mix-item.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .activity-mix-item:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(52, 199, 138, 0.12);
   border-color: rgba(5, 150, 105, 0.4);
 }
@@ -6583,121 +6583,121 @@ html[data-theme="weather_sunny"] .activity-mix-item:hover {
 }
 
 /* 7. Aydınlık Tema (weather_sunny) Tam Uyum */
-html[data-theme="weather_sunny"] #tab-dashboard > .card {
+html[data-theme="weather_sunny"] #tab-dashboard > .card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.1);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card {
+html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.14);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .home-bars-report-btn,
-html[data-theme="weather_sunny"] #tab-dashboard .dash-subtle-btn {
+html[data-theme="weather_sunny"] #tab-dashboard .home-bars-report-btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-dashboard .dash-subtle-btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f1f5f9;
   border-color: rgba(15, 23, 42, 0.14);
   color: #0f172a;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .home-bars-report-btn:hover,
-html[data-theme="weather_sunny"] #tab-dashboard .dash-subtle-btn:hover {
+html[data-theme="weather_sunny"] #tab-dashboard .home-bars-report-btn:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-dashboard .dash-subtle-btn:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #e2e8f0;
   border-color: rgba(15, 23, 42, 0.24);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .vital-tile {
+html[data-theme="weather_sunny"] #tab-dashboard .vital-tile:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f8fafc;
   border-color: rgba(15, 23, 42, 0.09);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .vital-tile:hover {
+html[data-theme="weather_sunny"] #tab-dashboard .vital-tile:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f1f5f9;
   border-color: rgba(15, 23, 42, 0.18);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .vital-tile-bar {
+html[data-theme="weather_sunny"] #tab-dashboard .vital-tile-bar:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.09);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .home-bar-row {
+html[data-theme="weather_sunny"] #tab-dashboard .home-bar-row:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   border-bottom-color: rgba(15, 23, 42, 0.07);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .home-bar-track {
+html[data-theme="weather_sunny"] #tab-dashboard .home-bar-track:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.09);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .weather-sum-inline {
+html[data-theme="weather_sunny"] #tab-dashboard .weather-sum-inline:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #334155;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .weather-aqi-bar-track {
+html[data-theme="weather_sunny"] #tab-dashboard .weather-aqi-bar-track:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: transparent;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .weather-aqi-bar-marker {
+html[data-theme="weather_sunny"] #tab-dashboard .weather-aqi-bar-marker:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .hour-pill {
+html[data-theme="weather_sunny"] #tab-dashboard .hour-pill:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f8fafc;
   border-color: rgba(15, 23, 42, 0.1);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .hour-pill.is-current {
+html[data-theme="weather_sunny"] #tab-dashboard .hour-pill.is-current:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   border-color: #0284c7;
   background: rgba(2, 132, 199, 0.09);
   box-shadow: none;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .hour-pill.best {
+html[data-theme="weather_sunny"] #tab-dashboard .hour-pill.best:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   border-color: #d97706;
   background: rgba(217, 119, 6, 0.09);
   box-shadow: none;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .hour-pill.is-current.best {
+html[data-theme="weather_sunny"] #tab-dashboard .hour-pill.is-current.best:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   border-color: #d97706;
   background: rgba(217, 119, 6, 0.12);
   box-shadow: none;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .best-slot-banner {
+html[data-theme="weather_sunny"] #tab-dashboard .best-slot-banner:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(6, 95, 70, 0.07);
   border-color: rgba(6, 95, 70, 0.22);
   border-left-color: #059669;
   color: #064e3b;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .best-slot-kicker {
+html[data-theme="weather_sunny"] #tab-dashboard .best-slot-kicker:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #059669;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-slide > .card {
+html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-slide > .card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f8fafc;
   border-color: rgba(15, 23, 42, 0.08);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab {
+html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: transparent;
   border-color: rgba(15, 23, 42, 0.12);
   color: #334155;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab:hover {
+html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.05);
   color: #0f172a;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab.active {
+html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #0f172a;
   border-color: #0f172a;
   color: #ffffff;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-dot.active {
+html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-dot.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #0f172a;
 }
 
@@ -6972,60 +6972,60 @@ html[data-theme="weather_sunny"] {
   --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.03);
 }
 
-html[data-theme="weather_sunny"] .sidebar {
+html[data-theme="weather_sunny"] .sidebar:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-right-color: rgba(15, 23, 42, 0.09);
 }
 
-html[data-theme="weather_sunny"] .brand-mark {
+html[data-theme="weather_sunny"] .brand-mark:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #0f172a;
   color: #ffffff;
   border-color: #0f172a;
 }
 
-html[data-theme="weather_sunny"] .nav-btn.active {
+html[data-theme="weather_sunny"] .nav-btn.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f1f5f9;
   border-color: rgba(15, 23, 42, 0.1);
   color: #0f172a;
 }
 
-html[data-theme="weather_sunny"] .telemetry-ribbon {
+html[data-theme="weather_sunny"] .telemetry-ribbon:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: transparent;
   border-bottom-color: rgba(15, 23, 42, 0.09);
   box-shadow: none;
 }
 
-html[data-theme="weather_sunny"] .telemetry-ribbon .pill,
-html[data-theme="weather_sunny"] #mobile-watch-pill {
+html[data-theme="weather_sunny"] .telemetry-ribbon .pill:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #mobile-watch-pill:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.045);
   border-color: rgba(15, 23, 42, 0.09);
   color: #334155;
 }
 
-html[data-theme="weather_sunny"] .mobile-nav {
+html[data-theme="weather_sunny"] .mobile-nav:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(255, 255, 255, 0.94);
   border-top-color: rgba(15, 23, 42, 0.09);
 }
 
-html[data-theme="weather_sunny"] .mobile-nav button.active {
+html[data-theme="weather_sunny"] .mobile-nav button.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #0f172a;
 }
 
-html[data-theme="weather_sunny"] .mobile-nav button.mobile-nav-fab {
+html[data-theme="weather_sunny"] .mobile-nav button.mobile-nav-fab:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #0f172a;
   color: #ffffff;
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
 }
 
-html[data-theme="weather_sunny"] .mobile-subtabs .chip {
+html[data-theme="weather_sunny"] .mobile-subtabs .chip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.1);
   color: #334155;
 }
 
-html[data-theme="weather_sunny"] .modal-card,
-html[data-theme="weather_sunny"] .notif-drawer,
-html[data-theme="weather_sunny"] #alerts-drawer {
+html[data-theme="weather_sunny"] .modal-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .notif-drawer:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #alerts-drawer:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.12);
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
@@ -7176,53 +7176,53 @@ html[data-theme="weather_sunny"] #alerts-drawer {
 }
 
 /* 5. Aydınlık Tema (weather_sunny) Tam Uyum */
-html[data-theme="weather_sunny"] #tab-workouts #activity-filter-chips .chip {
+html[data-theme="weather_sunny"] #tab-workouts #activity-filter-chips .chip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f8fafc;
   border-color: rgba(15, 23, 42, 0.1);
   color: #334155;
 }
 
-html[data-theme="weather_sunny"] #tab-workouts #activity-filter-chips .chip.active {
+html[data-theme="weather_sunny"] #tab-workouts #activity-filter-chips .chip.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #0f172a;
   border-color: #0f172a;
   color: #ffffff;
 }
 
-html[data-theme="weather_sunny"] #tab-workouts #activity-filter-chips .chip.active .chip-count {
+html[data-theme="weather_sunny"] #tab-workouts #activity-filter-chips .chip.active .chip-count:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: rgba(255, 255, 255, 0.75);
 }
 
-html[data-theme="weather_sunny"] #tab-workouts .activity-item {
+html[data-theme="weather_sunny"] #tab-workouts .activity-item:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f8fafc;
   border-color: rgba(15, 23, 42, 0.08);
 }
 
-html[data-theme="weather_sunny"] #tab-workouts .activity-item:hover {
+html[data-theme="weather_sunny"] #tab-workouts .activity-item:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f1f5f9;
   border-color: rgba(15, 23, 42, 0.16);
 }
 
-html[data-theme="weather_sunny"] #tab-workouts .activity-item.selected {
+html[data-theme="weather_sunny"] #tab-workouts .activity-item.selected:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(5, 150, 105, 0.07);
   border-color: rgba(5, 150, 105, 0.34);
 }
 
-html[data-theme="weather_sunny"] #tab-workouts .activity-mix-item.active {
+html[data-theme="weather_sunny"] #tab-workouts .activity-mix-item.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #0f172a;
   border-color: #0f172a;
   color: #ffffff;
 }
 
-html[data-theme="weather_sunny"] #tab-workouts .activity-mix-item.active .activity-mix-pct {
+html[data-theme="weather_sunny"] #tab-workouts .activity-mix-item.active .activity-mix-pct:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #ffffff;
 }
 
-html[data-theme="weather_sunny"] #tab-workouts .activity-mix-item.active .activity-mix-sub {
+html[data-theme="weather_sunny"] #tab-workouts .activity-mix-item.active .activity-mix-sub:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: rgba(255, 255, 255, 0.75);
 }
 
-html[data-theme="weather_sunny"] #tab-workouts .coach-block,
-html[data-theme="weather_sunny"] #tab-workouts .mini-box {
+html[data-theme="weather_sunny"] #tab-workouts .coach-block:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-workouts .mini-box:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f8fafc;
   border-color: rgba(15, 23, 42, 0.09);
 }
@@ -7363,53 +7363,53 @@ html[data-theme="weather_sunny"] #tab-workouts .mini-box {
 }
 
 /* 4. Aydınlık Tema (weather_sunny) Tam Uyum */
-html[data-theme="weather_sunny"] .body-ai-trigger-btn {
+html[data-theme="weather_sunny"] .body-ai-trigger-btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f1f5f9;
   border-color: rgba(15, 23, 42, 0.14);
   color: #0f172a;
 }
 
-html[data-theme="weather_sunny"] .body-ai-trigger-btn:hover:not(:disabled) {
+html[data-theme="weather_sunny"] .body-ai-trigger-btn:hover:not(:disabled):where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #e2e8f0;
   border-color: rgba(15, 23, 42, 0.24);
 }
 
-html[data-theme="weather_sunny"] .body-ai-summary,
-html[data-theme="weather_sunny"] .lab-ai-box {
+html[data-theme="weather_sunny"] .body-ai-summary:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .lab-ai-box:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f8fafc;
   border-color: rgba(15, 23, 42, 0.09);
 }
 
-html[data-theme="weather_sunny"] #tab-body .body-param-card,
-html[data-theme="weather_sunny"] #tab-body .body-history-item {
+html[data-theme="weather_sunny"] #tab-body .body-param-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-body .body-history-item:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f8fafc;
   border-color: rgba(15, 23, 42, 0.09);
 }
 
-html[data-theme="weather_sunny"] #tab-body .body-param-card:hover,
-html[data-theme="weather_sunny"] #tab-body .body-history-item:hover {
+html[data-theme="weather_sunny"] #tab-body .body-param-card:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-body .body-history-item:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f1f5f9;
   border-color: rgba(15, 23, 42, 0.16);
 }
 
-html[data-theme="weather_sunny"] #tab-health .lab-carousel-tab {
+html[data-theme="weather_sunny"] #tab-health .lab-carousel-tab:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: transparent;
   border-color: rgba(15, 23, 42, 0.12);
   color: #334155;
 }
 
-html[data-theme="weather_sunny"] #tab-health .lab-carousel-tab.active {
+html[data-theme="weather_sunny"] #tab-health .lab-carousel-tab.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #0f172a;
   border-color: #0f172a;
   color: #ffffff;
 }
 
-html[data-theme="weather_sunny"] #tab-health .lab-carousel-dot.active {
+html[data-theme="weather_sunny"] #tab-health .lab-carousel-dot.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #0f172a;
 }
 
-html[data-theme="weather_sunny"] #tab-health .med-row,
-html[data-theme="weather_sunny"] #tab-health .med-item {
+html[data-theme="weather_sunny"] #tab-health .med-row:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-health .med-item:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f8fafc;
   border-color: rgba(15, 23, 42, 0.09);
 }
@@ -7518,26 +7518,26 @@ html[data-theme="weather_sunny"] #tab-health .med-item {
 }
 
 /* 4. Aydınlık Tema (weather_sunny) Tam Uyum */
-html[data-theme="weather_sunny"] .ai-insight-hero-card {
+html[data-theme="weather_sunny"] .ai-insight-hero-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.12);
 }
 
-html[data-theme="weather_sunny"] #tab-weekly .report-mode-tabs .chip {
+html[data-theme="weather_sunny"] #tab-weekly .report-mode-tabs .chip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.1);
   color: #334155;
 }
 
-html[data-theme="weather_sunny"] #tab-weekly .report-mode-tabs .chip.active {
+html[data-theme="weather_sunny"] #tab-weekly .report-mode-tabs .chip.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #0f172a;
   border-color: #0f172a;
   color: #ffffff;
 }
 
-html[data-theme="weather_sunny"] #tab-weekly .coach-block,
-html[data-theme="weather_sunny"] #tab-weekly .corridor-card,
-html[data-theme="weather_sunny"] #tab-weekly .yearly-month-card {
+html[data-theme="weather_sunny"] #tab-weekly .coach-block:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-weekly .corridor-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-weekly .yearly-month-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f8fafc;
   border-color: rgba(15, 23, 42, 0.09);
 }
@@ -7682,65 +7682,65 @@ html[data-theme="weather_sunny"] {
   --red: #dc2626;
 }
 
-html[data-theme="weather_sunny"] .auth-logo {
+html[data-theme="weather_sunny"] .auth-logo:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   color: #0f172a;
   border-color: rgba(15, 23, 42, 0.14);
 }
 
-html[data-theme="weather_sunny"] .auth-submit {
+html[data-theme="weather_sunny"] .auth-submit:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #0f172a;
   color: #ffffff;
   border-color: #0f172a;
   box-shadow: none;
 }
 
-html[data-theme="weather_sunny"] .auth-submit:hover {
+html[data-theme="weather_sunny"] .auth-submit:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #1e293b;
 }
 
-html[data-theme="weather_sunny"] .auth-field input:focus {
+html[data-theme="weather_sunny"] .auth-field input:focus:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   border-color: #0f172a;
   box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
 }
 
-html[data-theme="weather_sunny"] .modal-card,
-html[data-theme="weather_sunny"] .bottom-sheet {
+html[data-theme="weather_sunny"] .modal-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .bottom-sheet:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.12);
 }
 
-html[data-theme="weather_sunny"] .quick-action-icon {
+html[data-theme="weather_sunny"] .quick-action-icon:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f1f5f9;
   border-color: rgba(15, 23, 42, 0.09);
   color: #334155;
 }
 
-html[data-theme="weather_sunny"] .quick-action-item:hover:not(:disabled) {
+html[data-theme="weather_sunny"] .quick-action-item:hover:not(:disabled):where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   border-color: rgba(15, 23, 42, 0.24);
   background: #f8fafc;
 }
 
-html[data-theme="weather_sunny"] .dial-ticks {
+html[data-theme="weather_sunny"] .dial-ticks:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   stroke: rgba(15, 23, 42, 0.22);
 }
 
-html[data-theme="weather_sunny"] .dial-needle-blade {
+html[data-theme="weather_sunny"] .dial-needle-blade:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   fill: #0f172a;
 }
 
-html[data-theme="weather_sunny"] .dial-needle-hub {
+html[data-theme="weather_sunny"] .dial-needle-hub:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   fill: #ffffff;
   stroke: #0f172a;
 }
 
-html[data-theme="weather_sunny"] .body-gauge-pointer {
+html[data-theme="weather_sunny"] .body-gauge-pointer:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   fill: #0f172a;
   stroke: rgba(255, 255, 255, 0.85);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .vital-tile-lbl,
-html[data-theme="weather_sunny"] .home-bars-section-title {
+html[data-theme="weather_sunny"] #tab-dashboard .vital-tile-lbl:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .home-bars-section-title:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #475569;
 }
 
@@ -7892,40 +7892,40 @@ html[data-theme="weather_sunny"] .home-bars-section-title {
   }
 }
 
-html[data-theme="weather_sunny"] .ribbon-actions .ribbon-icon-btn {
+html[data-theme="weather_sunny"] .ribbon-actions .ribbon-icon-btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.04);
   border-color: rgba(15, 23, 42, 0.11);
   color: #334155;
 }
 
-html[data-theme="weather_sunny"] .ribbon-actions .ribbon-icon-btn:hover:not(:disabled) {
+html[data-theme="weather_sunny"] .ribbon-actions .ribbon-icon-btn:hover:not(:disabled):where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.08);
   border-color: rgba(15, 23, 42, 0.2);
   color: #0f172a;
 }
 
-html[data-theme="weather_sunny"] #btn-alerts-toggle {
+html[data-theme="weather_sunny"] #btn-alerts-toggle:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(180, 83, 9, 0.10);
   border-color: rgba(180, 83, 9, 0.30);
   color: #92400e;
 }
 
-html[data-theme="weather_sunny"] #btn-alerts-toggle.alerts-critical {
+html[data-theme="weather_sunny"] #btn-alerts-toggle.alerts-critical:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(220, 38, 38, 0.10);
   border-color: rgba(220, 38, 38, 0.32);
   color: #991b1b;
 }
 
-html[data-theme="weather_sunny"] .ribbon-meta-btn,
-html[data-theme="weather_sunny"] #mobile-watch-pill.ribbon-meta-btn {
+html[data-theme="weather_sunny"] .ribbon-meta-btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #mobile-watch-pill.ribbon-meta-btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #475569;
 }
 
-html[data-theme="weather_sunny"] .ribbon-meta-btn:hover {
+html[data-theme="weather_sunny"] .ribbon-meta-btn:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #0f172a;
 }
 
-html[data-theme="weather_sunny"] .ribbon-sep {
+html[data-theme="weather_sunny"] .ribbon-sep:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #94a3b8;
 }
 
@@ -8576,62 +8576,62 @@ html[data-theme="weather_sunny"] .ribbon-sep {
 }
 
 /* 8. Aydınlık Tema (weather_sunny) v84 Karşılıkları */
-html[data-theme="weather_sunny"] #notif-unread-badge {
+html[data-theme="weather_sunny"] #notif-unread-badge:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   border-color: #ffffff;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .readiness-hero-card {
+html[data-theme="weather_sunny"] #tab-dashboard .readiness-hero-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.12);
 }
 
-html[data-theme="weather_sunny"] .readiness-ring-track {
+html[data-theme="weather_sunny"] .readiness-ring-track:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   stroke: rgba(15, 23, 42, 0.10);
 }
 
-html[data-theme="weather_sunny"] .readiness-hero-chip {
+html[data-theme="weather_sunny"] .readiness-hero-chip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.045);
   border-color: rgba(15, 23, 42, 0.11);
   color: #475569;
 }
 
-html[data-theme="weather_sunny"] .readiness-hero-link {
+html[data-theme="weather_sunny"] .readiness-hero-link:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.05);
   border-color: rgba(15, 23, 42, 0.12);
   color: #334155;
 }
 
-html[data-theme="weather_sunny"] .readiness-hero-link:hover {
+html[data-theme="weather_sunny"] .readiness-hero-link:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.09);
   color: #0f172a;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .vital-tile {
+html[data-theme="weather_sunny"] #tab-dashboard .vital-tile:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.03);
   border-color: rgba(15, 23, 42, 0.10);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .vital-tile:hover {
+html[data-theme="weather_sunny"] #tab-dashboard .vital-tile:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.055);
   border-color: rgba(15, 23, 42, 0.2);
 }
 
-html[data-theme="weather_sunny"] .lab-quick-chip {
+html[data-theme="weather_sunny"] .lab-quick-chip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.04);
   border-color: rgba(15, 23, 42, 0.11);
   color: #334155;
 }
 
-html[data-theme="weather_sunny"] .lab-quick-chip:hover {
+html[data-theme="weather_sunny"] .lab-quick-chip:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.08);
   color: #0f172a;
 }
 
-html[data-theme="weather_sunny"] .mobile-nav button.active:not(.mobile-nav-fab)::before {
+html[data-theme="weather_sunny"] .mobile-nav button.active:not(.mobile-nav-fab):where(:not(#telemetry-ribbon, #telemetry-ribbon *))::before {
   background: #0f172a;
 }
 
-html[data-theme="weather_sunny"] .mobile-nav button.mobile-nav-fab {
+html[data-theme="weather_sunny"] .mobile-nav button.mobile-nav-fab:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #0f172a;
   color: #ffffff;
   border-color: rgba(15, 23, 42, 0.15);
@@ -8918,51 +8918,51 @@ html[data-theme="weather_sunny"] .mobile-nav button.mobile-nav-fab {
   }
 }
 
-html[data-theme="weather_sunny"] .ribbon-actions .profile-avatar-btn {
+html[data-theme="weather_sunny"] .ribbon-actions .profile-avatar-btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f1f5f9;
   border-color: rgba(15, 23, 42, 0.14);
   color: #0f172a;
 }
 
-html[data-theme="weather_sunny"] .ribbon-actions .profile-avatar-btn:hover:not(:disabled) {
+html[data-theme="weather_sunny"] .ribbon-actions .profile-avatar-btn:hover:not(:disabled):where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #e2e8f0;
   border-color: rgba(15, 23, 42, 0.24);
 }
 
-html[data-theme="weather_sunny"] .ribbon-actions .profile-avatar-btn.is-active-section {
+html[data-theme="weather_sunny"] .ribbon-actions .profile-avatar-btn.is-active-section:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(3, 105, 161, 0.12);
   border-color: var(--cyan);
 }
 
-html[data-theme="weather_sunny"] .profile-menu-panel {
+html[data-theme="weather_sunny"] .profile-menu-panel:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.12);
   box-shadow: 0 18px 46px rgba(15, 23, 42, 0.16);
 }
 
-html[data-theme="weather_sunny"] .profile-head-avatar {
+html[data-theme="weather_sunny"] .profile-head-avatar:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f1f5f9;
   border-color: rgba(15, 23, 42, 0.12);
   color: #0f172a;
 }
 
-html[data-theme="weather_sunny"] .profile-menu-item:hover {
+html[data-theme="weather_sunny"] .profile-menu-item:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.04);
   border-color: rgba(15, 23, 42, 0.08);
 }
 
-html[data-theme="weather_sunny"] .profile-menu-item.active {
+html[data-theme="weather_sunny"] .profile-menu-item.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(3, 105, 161, 0.08);
   border-color: rgba(3, 105, 161, 0.24);
 }
 
-html[data-theme="weather_sunny"] .profile-item-ic {
+html[data-theme="weather_sunny"] .profile-item-ic:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f1f5f9;
   border-color: rgba(15, 23, 42, 0.10);
   color: #475569;
 }
 
-html[data-theme="weather_sunny"] .profile-logout-btn:hover {
+html[data-theme="weather_sunny"] .profile-logout-btn:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(220, 38, 38, 0.08);
   border-color: rgba(220, 38, 38, 0.22);
 }
@@ -9505,98 +9505,98 @@ html[data-theme="weather_sunny"] {
   --red: #b83f35;
 }
 
-html[data-theme="weather_sunny"] .sidebar {
+html[data-theme="weather_sunny"] .sidebar:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #e9ebe5;
   border-right-color: var(--border);
 }
 
-html[data-theme="weather_sunny"] .ribbon-actions .ribbon-icon-btn {
+html[data-theme="weather_sunny"] .ribbon-actions .ribbon-icon-btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: transparent;
   border-color: transparent;
   color: var(--text-secondary);
 }
 
-html[data-theme="weather_sunny"] .ribbon-actions .ribbon-icon-btn:hover:not(:disabled) {
+html[data-theme="weather_sunny"] .ribbon-actions .ribbon-icon-btn:hover:not(:disabled):where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(22, 23, 20, 0.06);
   color: var(--text);
 }
 
-html[data-theme="weather_sunny"] .ribbon-actions .profile-avatar-btn {
+html[data-theme="weather_sunny"] .ribbon-actions .profile-avatar-btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #e4e6df;
   border-color: rgba(22, 23, 20, 0.14);
   color: var(--text);
 }
 
-html[data-theme="weather_sunny"] .ribbon-actions .profile-avatar-btn.is-active-section {
+html[data-theme="weather_sunny"] .ribbon-actions .profile-avatar-btn.is-active-section:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--accent-soft);
   border-color: var(--accent);
 }
 
-html[data-theme="weather_sunny"] #notif-unread-badge {
+html[data-theme="weather_sunny"] #notif-unread-badge:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   border-color: var(--bg);
 }
 
-html[data-theme="weather_sunny"] .mobile-nav {
+html[data-theme="weather_sunny"] .mobile-nav:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(241, 242, 238, 0.96);
   border-top-color: var(--border);
 }
 
-html[data-theme="weather_sunny"] .mobile-nav button.active:not(.mobile-nav-fab)::before {
+html[data-theme="weather_sunny"] .mobile-nav button.active:not(.mobile-nav-fab):where(:not(#telemetry-ribbon, #telemetry-ribbon *))::before {
   background: var(--accent);
 }
 
-html[data-theme="weather_sunny"] .mobile-nav button.mobile-nav-fab {
+html[data-theme="weather_sunny"] .mobile-nav button.mobile-nav-fab:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #161714;
   color: #f1f2ee;
   border: none;
   box-shadow: none;
 }
 
-html[data-theme="weather_sunny"] .rtick {
+html[data-theme="weather_sunny"] .rtick:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(22, 23, 20, 0.14);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .readiness-hero-link {
+html[data-theme="weather_sunny"] #tab-dashboard .readiness-hero-link:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: transparent;
   border-color: transparent;
   color: var(--accent);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard #home-bars-card.home-bars-card {
+html[data-theme="weather_sunny"] #tab-dashboard #home-bars-card.home-bars-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--bg-surface);
   border-color: var(--border);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .home-vitals-strip {
+html[data-theme="weather_sunny"] #tab-dashboard .home-vitals-strip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--border);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .vital-tile {
+html[data-theme="weather_sunny"] #tab-dashboard .vital-tile:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--bg-surface);
   border: none;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .vital-tile:hover {
+html[data-theme="weather_sunny"] #tab-dashboard .vital-tile:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--bg-hover);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .lab-quick-chip {
+html[data-theme="weather_sunny"] #tab-dashboard .lab-quick-chip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: transparent;
   border-color: var(--border);
   color: var(--text-secondary);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .lab-quick-chip:hover {
+html[data-theme="weather_sunny"] #tab-dashboard .lab-quick-chip:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--bg-surface);
   color: var(--text);
 }
 
-html[data-theme="weather_sunny"] .profile-menu-item.active {
+html[data-theme="weather_sunny"] .profile-menu-item.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--accent-soft);
   border-color: rgba(168, 109, 28, 0.28);
 }
 
-html[data-theme="weather_sunny"] .profile-menu-item.active .profile-item-ic {
+html[data-theme="weather_sunny"] .profile-menu-item.active .profile-item-ic:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: var(--accent);
   background: var(--accent-soft);
   border-color: rgba(168, 109, 28, 0.30);
@@ -10025,170 +10025,170 @@ table td {
 }
 
 /* 8. Aydınlık Tema (weather_sunny — Mat Alüminyum) Tam Yayılım */
-html[data-theme="weather_sunny"] .card {
+html[data-theme="weather_sunny"] .card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--bg-surface);
   border-color: var(--border);
   box-shadow: none;
 }
 
-html[data-theme="weather_sunny"] .btn {
+html[data-theme="weather_sunny"] .btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f6f7f4;
   border-color: var(--border-strong);
   color: var(--text-secondary);
 }
 
-html[data-theme="weather_sunny"] .btn:hover:not(:disabled) {
+html[data-theme="weather_sunny"] .btn:hover:not(:disabled):where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--bg-hover);
   color: var(--text);
 }
 
-html[data-theme="weather_sunny"] .btn-primary,
-html[data-theme="weather_sunny"] .auth-submit {
+html[data-theme="weather_sunny"] .btn-primary:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .auth-submit:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #161714;
   border-color: #161714;
   color: #f1f2ee;
 }
 
-html[data-theme="weather_sunny"] .btn-primary:hover:not(:disabled),
-html[data-theme="weather_sunny"] .auth-submit:hover {
+html[data-theme="weather_sunny"] .btn-primary:hover:not(:disabled):where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .auth-submit:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #282a25;
 }
 
-html[data-theme="weather_sunny"] .btn-cyan {
+html[data-theme="weather_sunny"] .btn-cyan:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--accent-soft);
   border-color: rgba(168, 109, 28, 0.28);
   color: var(--accent);
 }
 
-html[data-theme="weather_sunny"] .badge-ok {
+html[data-theme="weather_sunny"] .badge-ok:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(38, 120, 78, 0.11);
   border-color: rgba(38, 120, 78, 0.26);
   color: #1e6340;
 }
 
-html[data-theme="weather_sunny"] .badge-info,
-html[data-theme="weather_sunny"] .badge-warn {
+html[data-theme="weather_sunny"] .badge-info:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .badge-warn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--accent-soft);
   border-color: rgba(168, 109, 28, 0.26);
   color: #8a5610;
 }
 
-html[data-theme="weather_sunny"] .badge-crit {
+html[data-theme="weather_sunny"] .badge-crit:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(184, 63, 53, 0.11);
   border-color: rgba(184, 63, 53, 0.26);
   color: #9e2f26;
 }
 
-html[data-theme="weather_sunny"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-html[data-theme="weather_sunny"] select,
-html[data-theme="weather_sunny"] textarea {
+html[data-theme="weather_sunny"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] select:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] textarea:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f8f9f6;
   border-color: var(--border-strong);
   color: var(--text);
 }
 
-html[data-theme="weather_sunny"] .brand-mark,
-html[data-theme="weather_sunny"] .auth-logo,
-html[data-theme="weather_sunny"] .quick-action-icon {
+html[data-theme="weather_sunny"] .brand-mark:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .auth-logo:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .quick-action-icon:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #e9ebe5;
   border-color: var(--border-strong);
   color: var(--accent);
 }
 
-html[data-theme="weather_sunny"] .nav-btn.active {
+html[data-theme="weather_sunny"] .nav-btn.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--accent-soft);
   border-color: rgba(168, 109, 28, 0.24);
   color: var(--text);
 }
 
-html[data-theme="weather_sunny"] .nav-btn.active .nav-ic {
+html[data-theme="weather_sunny"] .nav-btn.active .nav-ic:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: var(--accent);
 }
 
-html[data-theme="weather_sunny"] #app-boot-splash,
-html[data-theme="weather_sunny"] #auth-gate-overlay {
+html[data-theme="weather_sunny"] #app-boot-splash:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #auth-gate-overlay:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--bg);
 }
 
-html[data-theme="weather_sunny"] .auth-card,
-html[data-theme="weather_sunny"] .notif-drawer,
-html[data-theme="weather_sunny"] .alerts-drawer,
-html[data-theme="weather_sunny"] .ai-insight-hero-card,
-html[data-theme="weather_sunny"] .toast {
+html[data-theme="weather_sunny"] .auth-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .notif-drawer:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .alerts-drawer:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .ai-insight-hero-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .toast:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-color: var(--border-strong);
   color: var(--text);
   box-shadow: 0 12px 32px rgba(22, 23, 20, 0.12);
 }
 
-html[data-theme="weather_sunny"] .dial-ticks {
+html[data-theme="weather_sunny"] .dial-ticks:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   stroke: rgba(22, 23, 20, 0.22);
 }
 
-html[data-theme="weather_sunny"] .dial-needle-blade {
+html[data-theme="weather_sunny"] .dial-needle-blade:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   fill: #161714;
 }
 
-html[data-theme="weather_sunny"] .dial-needle-hub {
+html[data-theme="weather_sunny"] .dial-needle-hub:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   fill: #ffffff;
   stroke: #161714;
 }
 
-html[data-theme="weather_sunny"] .body-gauge-pointer {
+html[data-theme="weather_sunny"] .body-gauge-pointer:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   fill: #161714;
   stroke: rgba(255, 255, 255, 0.85);
 }
 
-html[data-theme="weather_sunny"] #tab-body .body-param-card,
-html[data-theme="weather_sunny"] #tab-body .body-history-item,
-html[data-theme="weather_sunny"] #tab-body .body-ai-summary,
-html[data-theme="weather_sunny"] #tab-body .body-gauge-card,
-html[data-theme="weather_sunny"] #tab-body .body-history-chart-card,
-html[data-theme="weather_sunny"] #tab-health .lab-ai-box,
-html[data-theme="weather_sunny"] #tab-health .lab-result-row,
-html[data-theme="weather_sunny"] #tab-health .med-row,
-html[data-theme="weather_sunny"] #tab-health .med-item,
-html[data-theme="weather_sunny"] #tab-health .med-manage-acc,
-html[data-theme="weather_sunny"] #tab-workouts .activity-mix-wrap,
-html[data-theme="weather_sunny"] #tab-workouts .activity-item,
-html[data-theme="weather_sunny"] #tab-workouts .coach-block,
-html[data-theme="weather_sunny"] #tab-workouts .mini-box,
-html[data-theme="weather_sunny"] #tab-weekly .coach-block,
-html[data-theme="weather_sunny"] #tab-weekly .corridor-card,
-html[data-theme="weather_sunny"] #tab-weekly .yearly-month-card,
-html[data-theme="weather_sunny"] #tab-weekly .kpi-card,
-html[data-theme="weather_sunny"] #tab-weekly .mini-box,
-html[data-theme="weather_sunny"] #tab-archive .rolling-doc-row,
-html[data-theme="weather_sunny"] #tab-archive .archive-day-card,
-html[data-theme="weather_sunny"] #tab-settings .settings-section,
-html[data-theme="weather_sunny"] #tab-settings .theme-option-card {
+html[data-theme="weather_sunny"] #tab-body .body-param-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-body .body-history-item:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-body .body-ai-summary:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-body .body-gauge-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-body .body-history-chart-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-health .lab-ai-box:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-health .lab-result-row:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-health .med-row:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-health .med-item:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-health .med-manage-acc:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-workouts .activity-mix-wrap:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-workouts .activity-item:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-workouts .coach-block:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-workouts .mini-box:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-weekly .coach-block:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-weekly .corridor-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-weekly .yearly-month-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-weekly .kpi-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-weekly .mini-box:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-archive .rolling-doc-row:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-archive .archive-day-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-settings .settings-section:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-settings .theme-option-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f8f9f6;
   border-color: var(--border);
 }
 
-html[data-theme="weather_sunny"] #tab-workouts #activity-filter-chips .chip.active,
-html[data-theme="weather_sunny"] #tab-workouts .activity-mix-item.active,
-html[data-theme="weather_sunny"] #tab-workouts .activity-item.selected,
-html[data-theme="weather_sunny"] #tab-health .lab-carousel-tab.active,
-html[data-theme="weather_sunny"] #tab-health .lab-rep-pill.active,
-html[data-theme="weather_sunny"] #tab-health .lab-cat-pill.active,
-html[data-theme="weather_sunny"] #tab-health .lab-mini-filter.active,
-html[data-theme="weather_sunny"] #tab-health .med-day-pill.active,
-html[data-theme="weather_sunny"] .body-range-btn.active,
-html[data-theme="weather_sunny"] .body-detail-tab.active,
-html[data-theme="weather_sunny"] #tab-settings .theme-option-card.active {
+html[data-theme="weather_sunny"] #tab-workouts #activity-filter-chips .chip.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-workouts .activity-mix-item.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-workouts .activity-item.selected:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-health .lab-carousel-tab.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-health .lab-rep-pill.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-health .lab-cat-pill.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-health .lab-mini-filter.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-health .med-day-pill.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .body-range-btn.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .body-detail-tab.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-settings .theme-option-card.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--accent-soft);
   border-color: var(--accent);
   color: var(--text);
 }
 
-html[data-theme="weather_sunny"] #tab-weekly .report-mode-tabs .chip.active {
+html[data-theme="weather_sunny"] #tab-weekly .report-mode-tabs .chip.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #161714;
   border-color: #161714;
   color: #f1f2ee;
 }
 
-html[data-theme="weather_sunny"] .body-ai-trigger-btn {
+html[data-theme="weather_sunny"] .body-ai-trigger-btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--accent-soft);
   border-color: rgba(168, 109, 28, 0.28);
   color: var(--accent);
@@ -10218,11 +10218,11 @@ html[data-theme="weather_sunny"] .body-ai-trigger-btn {
   color: #5b9bd5;
 }
 
-html[data-theme="weather_sunny"] .ring-track {
+html[data-theme="weather_sunny"] .ring-track:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   stroke: rgba(22, 23, 20, 0.09);
 }
 
-html[data-theme="weather_sunny"] .ring-legend-item {
+html[data-theme="weather_sunny"] .ring-legend-item:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f8f9f6;
   border-color: var(--border);
 }
@@ -10905,113 +10905,113 @@ html[data-theme="weather_sunny"] .ring-legend-item {
 }
 
 /* 6. Aydınlık Tema (weather_sunny) Tam Uyum */
-html[data-theme="weather_sunny"] #tab-dashboard .weather-metric-cell,
-html[data-theme="weather_sunny"] #tab-dashboard .immunity-card,
-html[data-theme="weather_sunny"] #tab-dashboard .lab-kpi-grid .mini-box {
+html[data-theme="weather_sunny"] #tab-dashboard .weather-metric-cell:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-dashboard .immunity-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-dashboard .lab-kpi-grid .mini-box:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--bg);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .wtick {
+html[data-theme="weather_sunny"] #tab-dashboard .wtick:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(22, 23, 20, 0.14);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .hour-col.is-current::before {
+html[data-theme="weather_sunny"] #tab-dashboard .hour-col.is-current:where(:not(#telemetry-ribbon, #telemetry-ribbon *))::before {
   background: rgba(22, 23, 20, 0.35);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .hour-col.best {
+html[data-theme="weather_sunny"] #tab-dashboard .hour-col.best:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(168, 109, 28, 0.06);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .weather-aqi-bar-marker {
+html[data-theme="weather_sunny"] #tab-dashboard .weather-aqi-bar-marker:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #161714;
   border-color: #f1f2ee;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .weather-best-line {
+html[data-theme="weather_sunny"] #tab-dashboard .weather-best-line:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: transparent;
   border: none;
   color: var(--text-secondary);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .weather-clothing-note {
+html[data-theme="weather_sunny"] #tab-dashboard .weather-clothing-note:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: transparent;
   border-color: var(--border);
   color: var(--text-secondary);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-yes {
+html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-yes:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(38, 120, 78, 0.10);
   border-color: rgba(38, 120, 78, 0.24);
   color: #1e6340;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-yes .weather-walk-flag-dot {
+html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-yes .weather-walk-flag-dot:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #26784e;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-caution {
+html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-caution:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(168, 109, 28, 0.10);
   border-color: rgba(168, 109, 28, 0.26);
   color: #8a5610;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-caution .weather-walk-flag-dot {
+html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-caution .weather-walk-flag-dot:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #a86d1c;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-no {
+html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-no:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(184, 63, 53, 0.10);
   border-color: rgba(184, 63, 53, 0.26);
   color: #9e2f26;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-no .weather-walk-flag-dot {
+html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-no .weather-walk-flag-dot:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #b83f35;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .lab-insight-note,
-html[data-theme="weather_sunny"] #tab-dashboard .lab-compare-strip,
-html[data-theme="weather_sunny"] #tab-dashboard .sleep-debt-banner,
-html[data-theme="weather_sunny"] #tab-dashboard .lab-scale-wrap,
-html[data-theme="weather_sunny"] #tab-dashboard .lab-contrib-box {
+html[data-theme="weather_sunny"] #tab-dashboard .lab-insight-note:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-dashboard .lab-compare-strip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-dashboard .sleep-debt-banner:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-dashboard .lab-scale-wrap:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-dashboard .lab-contrib-box:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   color: var(--text-secondary);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-slide > .card {
+html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-slide > .card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: transparent;
   border: none;
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab {
+html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: transparent;
   border-color: transparent;
   color: var(--text-muted);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab.active {
+html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: transparent;
   border-bottom-color: var(--accent);
   color: var(--text);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-dot.active {
+html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-dot.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--accent);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard .chip-group .chip.active {
+html[data-theme="weather_sunny"] #tab-dashboard .chip-group .chip.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--accent-soft);
   border-color: var(--accent);
   color: var(--text);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card {
+html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: transparent;
   border-color: var(--border);
 }
 
-html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated {
+html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(168, 109, 28, 0.08);
   border-color: rgba(168, 109, 28, 0.34);
 }
@@ -13537,23 +13537,23 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
   .wk-te-grid { grid-template-columns: 1fr; gap: 10px; }
 }
 
-html[data-theme="weather_sunny"] .wk-sub-btn.active {
+html[data-theme="weather_sunny"] .wk-sub-btn.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-color: rgba(22, 23, 20, 0.14);
   color: #161714;
 }
 
-html[data-theme="weather_sunny"] .wk-row:hover { background: rgba(22, 23, 20, 0.03); }
-html[data-theme="weather_sunny"] .wk-row.is-selected { background: rgba(212, 148, 58, 0.12); }
-html[data-theme="weather_sunny"] .wk-rot-row.is-recommended { background: rgba(91, 168, 125, 0.10); }
-html[data-theme="weather_sunny"] .wk-ls-dot { border-color: #f1f2ee; }
-html[data-theme="weather_sunny"] .wk-row-delta.is-good,
-html[data-theme="weather_sunny"] .wk-pr-vol,
-html[data-theme="weather_sunny"] .wk-set-vol,
-html[data-theme="weather_sunny"] .wk-rot-pct.is-ok,
-html[data-theme="weather_sunny"] .wk-rehyd-main strong { color: #2d7a52; }
-html[data-theme="weather_sunny"] .wk-row-delta.is-warn,
-html[data-theme="weather_sunny"] .wk-rot-pct.is-warn { color: #a86b15; }
+html[data-theme="weather_sunny"] .wk-row:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: rgba(22, 23, 20, 0.03); }
+html[data-theme="weather_sunny"] .wk-row.is-selected:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: rgba(212, 148, 58, 0.12); }
+html[data-theme="weather_sunny"] .wk-rot-row.is-recommended:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: rgba(91, 168, 125, 0.10); }
+html[data-theme="weather_sunny"] .wk-ls-dot:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { border-color: #f1f2ee; }
+html[data-theme="weather_sunny"] .wk-row-delta.is-good:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .wk-pr-vol:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .wk-set-vol:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .wk-rot-pct.is-ok:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .wk-rehyd-main strong:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #2d7a52; }
+html[data-theme="weather_sunny"] .wk-row-delta.is-warn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .wk-rot-pct.is-warn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #a86b15; }
 
 /* ============================================================================
    v100 — CHRONO PULSE LOGO, BOOT SPLASH & LOGIN REDESIGN
@@ -13982,139 +13982,139 @@ html[data-theme="weather_sunny"] .wk-rot-pct.is-warn { color: #a86b15; }
 }
 
 /* 3. Aydınlık Tema (weather_sunny) Uyumu */
-html[data-theme="weather_sunny"] #app-boot-splash {
+html[data-theme="weather_sunny"] #app-boot-splash:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background:
     radial-gradient(520px 360px at 50% 42%, rgba(22, 23, 20, 0.03) 0%, rgba(22, 23, 20, 0) 70%),
     var(--bg);
 }
 
-html[data-theme="weather_sunny"] #app-boot-splash .boot-dial-bg {
+html[data-theme="weather_sunny"] #app-boot-splash .boot-dial-bg:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   fill: #ffffff;
   stroke: rgba(22, 23, 20, 0.12);
 }
 
-html[data-theme="weather_sunny"] #app-boot-splash .boot-dial-ticks {
+html[data-theme="weather_sunny"] #app-boot-splash .boot-dial-ticks:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   stroke: rgba(22, 23, 20, 0.24);
 }
 
-html[data-theme="weather_sunny"] #app-boot-splash .boot-dial-cardinals {
+html[data-theme="weather_sunny"] #app-boot-splash .boot-dial-cardinals:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   stroke: #161714;
   stroke-opacity: 0.55;
 }
 
-html[data-theme="weather_sunny"] #app-boot-splash .boot-index-12 {
+html[data-theme="weather_sunny"] #app-boot-splash .boot-index-12:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   stroke: #a86d1c;
 }
 
-html[data-theme="weather_sunny"] #app-boot-splash .boot-arc {
+html[data-theme="weather_sunny"] #app-boot-splash .boot-arc:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   stroke: #a86d1c;
 }
 
-html[data-theme="weather_sunny"] #app-boot-splash .boot-ecg-base {
+html[data-theme="weather_sunny"] #app-boot-splash .boot-ecg-base:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   stroke: rgba(22, 23, 20, 0.12);
 }
 
-html[data-theme="weather_sunny"] #app-boot-splash .boot-ecg-live {
+html[data-theme="weather_sunny"] #app-boot-splash .boot-ecg-live:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   stroke: #161714;
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay {
+html[data-theme="weather_sunny"] #auth-gate-overlay:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--bg);
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay::before {
+html[data-theme="weather_sunny"] #auth-gate-overlay:where(:not(#telemetry-ribbon, #telemetry-ribbon *))::before {
   border-color: rgba(22, 23, 20, 0.045);
   box-shadow: inset 0 0 0 56px rgba(22, 23, 20, 0.015);
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo {
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-color: rgba(22, 23, 20, 0.12);
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-dial {
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-dial:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   fill: #ffffff;
   stroke: rgba(22, 23, 20, 0.12);
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-ticks {
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-ticks:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   stroke: rgba(22, 23, 20, 0.24);
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-cardinals {
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-cardinals:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   stroke: #161714;
   stroke-opacity: 0.55;
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-12 {
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-12:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   stroke: #a86d1c;
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-pulse {
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-pulse:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   stroke: #161714;
 }
 
-html[data-theme="weather_sunny"] .auth-btick {
+html[data-theme="weather_sunny"] .auth-btick:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(22, 23, 20, 0.16);
 }
 
-html[data-theme="weather_sunny"] .auth-btick.is-major {
+html[data-theme="weather_sunny"] .auth-btick.is-major:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(22, 23, 20, 0.34);
 }
 
-html[data-theme="weather_sunny"] .auth-btick.is-center {
+html[data-theme="weather_sunny"] .auth-btick.is-center:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #a86d1c;
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay .auth-card {
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-color: rgba(22, 23, 20, 0.12);
   box-shadow: 0 12px 32px rgba(22, 23, 20, 0.06);
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay .auth-tabs {
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-tabs:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f1f2ee;
   border-color: rgba(22, 23, 20, 0.08);
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay .auth-tab.active {
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-tab.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   color: #161714;
   border-color: rgba(168, 109, 28, 0.28);
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay .auth-field input {
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-field input:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f7f8f5;
   border-color: rgba(22, 23, 20, 0.14);
   color: #161714;
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay .auth-field input::placeholder {
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-field input:where(:not(#telemetry-ribbon, #telemetry-ribbon *))::placeholder {
   color: rgba(22, 23, 20, 0.38);
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay .auth-field input:focus {
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-field input:focus:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-color: #a86d1c;
   box-shadow: 0 0 0 3px rgba(168, 109, 28, 0.14);
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay .auth-submit {
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-submit:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #161714;
   color: #f8f9f6;
   border-color: #161714;
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay .auth-submit:hover {
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-submit:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #272924;
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay .auth-submit.is-loading::after {
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-submit.is-loading:where(:not(#telemetry-ribbon, #telemetry-ribbon *))::after {
   border-color: rgba(248, 249, 246, 0.28);
   border-top-color: #f8f9f6;
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay .auth-error-box {
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-error-box:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(185, 58, 48, 0.08);
   border-color: rgba(185, 58, 48, 0.26);
   color: #a6342b;
@@ -14911,79 +14911,79 @@ html[data-theme="weather_sunny"] #auth-gate-overlay .auth-error-box {
 }
 
 /* 9. Aydınlık Tema (weather_sunny — Mat Alüminyum) */
-html[data-theme="weather_sunny"] .st-avatar {
+html[data-theme="weather_sunny"] .st-avatar:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f1f2ee;
   border-color: var(--border-strong);
   color: #161714;
 }
 
-html[data-theme="weather_sunny"] .st-sub-nav {
+html[data-theme="weather_sunny"] .st-sub-nav:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f1f2ee;
   border-color: var(--border);
 }
 
-html[data-theme="weather_sunny"] .st-sub-btn.active {
+html[data-theme="weather_sunny"] .st-sub-btn.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-color: rgba(22, 23, 20, 0.14);
   color: #161714;
 }
 
-html[data-theme="weather_sunny"] .st-group {
+html[data-theme="weather_sunny"] .st-group:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-color: var(--border);
 }
 
-html[data-theme="weather_sunny"] .st-loc-readout,
-html[data-theme="weather_sunny"] .st-threshold-pair,
-html[data-theme="weather_sunny"] #tab-settings .st-status-note {
+html[data-theme="weather_sunny"] .st-loc-readout:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .st-threshold-pair:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-settings .st-status-note:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f7f8f5;
   border-color: var(--border);
 }
 
-html[data-theme="weather_sunny"] .st-disclosure-sum:hover {
+html[data-theme="weather_sunny"] .st-disclosure-sum:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(22, 23, 20, 0.03);
 }
 
-html[data-theme="weather_sunny"] #tab-settings .field input,
-html[data-theme="weather_sunny"] #tab-settings .field select,
-html[data-theme="weather_sunny"] #tab-settings .time-input-compact {
+html[data-theme="weather_sunny"] #tab-settings .field input:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-settings .field select:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-settings .time-input-compact:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f8f9f6;
   border-color: var(--border-strong);
   color: #161714;
 }
 
-html[data-theme="weather_sunny"] #tab-settings .toggle-row {
+html[data-theme="weather_sunny"] #tab-settings .toggle-row:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: transparent;
   border-color: var(--border);
 }
 
-html[data-theme="weather_sunny"] #tab-settings .toggle-slider {
+html[data-theme="weather_sunny"] #tab-settings .toggle-slider:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(22, 23, 20, 0.16);
 }
 
-html[data-theme="weather_sunny"] #tab-settings .toggle-slider::before {
+html[data-theme="weather_sunny"] #tab-settings .toggle-slider:where(:not(#telemetry-ribbon, #telemetry-ribbon *))::before {
   background: #ffffff;
 }
 
-html[data-theme="weather_sunny"] .st-city-chip:hover,
-html[data-theme="weather_sunny"] #tab-settings .theme-chip:hover {
+html[data-theme="weather_sunny"] .st-city-chip:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-settings .theme-chip:hover:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f1f2ee;
   color: #161714;
 }
 
-html[data-theme="weather_sunny"] .st-city-chip.is-active,
-html[data-theme="weather_sunny"] #tab-settings .theme-chip.active {
+html[data-theme="weather_sunny"] .st-city-chip.is-active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] #tab-settings .theme-chip.active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: var(--accent-soft);
   border-color: rgba(168, 109, 28, 0.42);
   color: #161714;
 }
 
-html[data-theme="weather_sunny"] .st-logout-btn {
+html[data-theme="weather_sunny"] .st-logout-btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #b83f35;
   border-color: rgba(184, 63, 53, 0.28);
 }
 
-html[data-theme="weather_sunny"] .st-logout-btn:hover:not(:disabled) {
+html[data-theme="weather_sunny"] .st-logout-btn:hover:not(:disabled):where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(184, 63, 53, 0.08);
   border-color: rgba(184, 63, 53, 0.45);
 }
@@ -15146,16 +15146,16 @@ html[data-theme="weather_sunny"] .st-logout-btn:hover:not(:disabled) {
   border-color: rgba(56, 189, 248, 0.34);
   background: rgba(56, 189, 248, 0.12);
 }
-html[data-theme="weather_sunny"] .gender-mini-badge {
+html[data-theme="weather_sunny"] .gender-mini-badge:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   border-color: rgba(15, 23, 42, 0.12);
   background: rgba(15, 23, 42, 0.05);
 }
-html[data-theme="weather_sunny"] .gender-mini-badge.is-female {
+html[data-theme="weather_sunny"] .gender-mini-badge.is-female:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #be185d;
   border-color: rgba(190, 24, 93, 0.25);
   background: rgba(244, 114, 182, 0.16);
 }
-html[data-theme="weather_sunny"] .gender-mini-badge.is-male {
+html[data-theme="weather_sunny"] .gender-mini-badge.is-male:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #0369a1;
   border-color: rgba(3, 105, 161, 0.25);
   background: rgba(56, 189, 248, 0.16);
@@ -15631,38 +15631,38 @@ html[data-theme="weather_sunny"] .gender-mini-badge.is-male {
 }
 
 /* Light Theme (weather_sunny) Overrides */
-html[data-theme="weather_sunny"] .auth-field select,
-html[data-theme="weather_sunny"] .reg-choice-chip,
-html[data-theme="weather_sunny"] .reg-focus-card,
-html[data-theme="weather_sunny"] .reg-step-dot,
-html[data-theme="weather_sunny"] .admin-user-card,
-html[data-theme="weather_sunny"] .admin-invite-row,
-html[data-theme="weather_sunny"] .admin-kpi-box,
-html[data-theme="weather_sunny"] .cycle-hero-card,
-html[data-theme="weather_sunny"] .cycle-log-form,
-html[data-theme="weather_sunny"] .cycle-prefs-card,
-html[data-theme="weather_sunny"] .cycle-history-card {
+html[data-theme="weather_sunny"] .auth-field select:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .reg-choice-chip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .reg-focus-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .reg-step-dot:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .admin-user-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .admin-invite-row:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .admin-kpi-box:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .cycle-hero-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .cycle-log-form:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .cycle-prefs-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .cycle-history-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(255, 255, 255, 0.85);
   border-color: rgba(15, 23, 42, 0.12);
   color: #0f172a;
 }
-html[data-theme="weather_sunny"] .cycle-dash-card {
+html[data-theme="weather_sunny"] .cycle-dash-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: linear-gradient(145deg, rgba(244, 114, 182, 0.14), rgba(255, 255, 255, 0.92));
   border-color: rgba(190, 24, 93, 0.25);
 }
-html[data-theme="weather_sunny"] .reg-focus-card span,
-html[data-theme="weather_sunny"] .reg-guide-list,
-html[data-theme="weather_sunny"] .admin-kpi-box span,
-html[data-theme="weather_sunny"] .admin-user-foot {
+html[data-theme="weather_sunny"] .reg-focus-card span:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .reg-guide-list:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .admin-kpi-box span:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .admin-user-foot:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #475569;
 }
-html[data-theme="weather_sunny"] .admin-chip,
-html[data-theme="weather_sunny"] .cycle-sym-chip {
+html[data-theme="weather_sunny"] .admin-chip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .cycle-sym-chip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.06);
   border-color: rgba(15, 23, 42, 0.12);
   color: #334155;
 }
-html[data-theme="weather_sunny"] .adm-modal-card {
+html[data-theme="weather_sunny"] .adm-modal-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   color: #0f172a;
 }
@@ -15985,40 +15985,40 @@ html[data-theme="weather_sunny"] .adm-modal-card {
   color: var(--text-muted);
 }
 
-html[data-theme="weather_sunny"] .plan-badge.is-free {
+html[data-theme="weather_sunny"] .plan-badge.is-free:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(161, 98, 48, 0.11);
   border-color: rgba(161, 98, 48, 0.34);
   color: #854d27;
 }
-html[data-theme="weather_sunny"] .plan-badge.is-plus {
+html[data-theme="weather_sunny"] .plan-badge.is-plus:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(2, 132, 199, 0.12);
   border-color: rgba(2, 132, 199, 0.35);
   color: #0369a1;
 }
-html[data-theme="weather_sunny"] .plan-badge.is-pro {
+html[data-theme="weather_sunny"] .plan-badge.is-pro:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(180, 83, 9, 0.12);
   border-color: rgba(180, 83, 9, 0.35);
   color: #92400e;
 }
-html[data-theme="weather_sunny"] .plan-lock-overlay {
+html[data-theme="weather_sunny"] .plan-lock-overlay:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(241, 242, 238, 0.62);
 }
-html[data-theme="weather_sunny"] .plan-lock-card,
-html[data-theme="weather_sunny"] .plan-account-card,
-html[data-theme="weather_sunny"] .plan-compare-card,
-html[data-theme="weather_sunny"] .updater-kv {
+html[data-theme="weather_sunny"] .plan-lock-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .plan-account-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .plan-compare-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .updater-kv:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(255, 255, 255, 0.94);
   border-color: rgba(15, 23, 42, 0.12);
   color: #0f172a;
 }
-html[data-theme="weather_sunny"] .app-update-banner {
+html[data-theme="weather_sunny"] .app-update-banner:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(255, 255, 255, 0.95));
   border-color: rgba(2, 132, 199, 0.35);
 }
-html[data-theme="weather_sunny"] .updater-progress-track {
+html[data-theme="weather_sunny"] .updater-progress-track:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.12);
 }
-html[data-theme="weather_sunny"] .updater-progress-err {
+html[data-theme="weather_sunny"] .updater-progress-err:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #b91c1c;
 }
 
@@ -16253,7 +16253,7 @@ html[data-theme="weather_sunny"] .updater-progress-err {
 .ribbon-zodiac-glyph.is-silver {
   filter: drop-shadow(0 0 2.5px rgba(214, 228, 245, 0.42));
 }
-html[data-theme="weather_sunny"] .ribbon-zodiac-glyph {
+html[data-theme="weather_sunny"] .ribbon-zodiac-glyph:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   filter: none;
 }
 .ribbon-tier-pill.has-zodiac.is-birthday {
@@ -16310,28 +16310,28 @@ html[data-theme="weather_sunny"] .ribbon-zodiac-glyph {
   box-shadow: inset 0 1px 0 rgba(255, 232, 179, 0.20);
 }
 
-html[data-theme="weather_sunny"] .ribbon-tier-pill.is-free {
+html[data-theme="weather_sunny"] .ribbon-tier-pill.is-free:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(161, 98, 48, 0.14);
   border-color: rgba(161, 98, 48, 0.42);
   color: #7c441e;
 }
-html[data-theme="weather_sunny"] .ribbon-tier-pill.is-plus {
+html[data-theme="weather_sunny"] .ribbon-tier-pill.is-plus:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(2, 132, 199, 0.12);
   border-color: rgba(2, 132, 199, 0.42);
   color: #0369a1;
 }
-html[data-theme="weather_sunny"] .ribbon-tier-pill.is-pro {
+html[data-theme="weather_sunny"] .ribbon-tier-pill.is-pro:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: linear-gradient(135deg, rgba(212, 148, 58, 0.22), rgba(180, 83, 9, 0.12));
   border-color: rgba(180, 114, 24, 0.56);
   color: #7c3f08;
 }
-html[data-theme="weather_sunny"] #telemetry-ribbon.telemetry-ribbon[data-tier="free"] {
+html[data-theme="weather_sunny"] #telemetry-ribbon.telemetry-ribbon[data-tier="free"]:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   border-color: rgba(161, 98, 48, 0.36);
 }
-html[data-theme="weather_sunny"] #telemetry-ribbon.telemetry-ribbon[data-tier="plus"] {
+html[data-theme="weather_sunny"] #telemetry-ribbon.telemetry-ribbon[data-tier="plus"]:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   border-color: rgba(2, 132, 199, 0.38);
 }
-html[data-theme="weather_sunny"] #telemetry-ribbon.telemetry-ribbon[data-tier="pro"] {
+html[data-theme="weather_sunny"] #telemetry-ribbon.telemetry-ribbon[data-tier="pro"]:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   border-color: rgba(196, 128, 32, 0.56);
   box-shadow:
     inset 0 1px 0 rgba(255, 236, 190, 0.6),
@@ -16365,7 +16365,7 @@ html[data-theme="weather_sunny"] #telemetry-ribbon.telemetry-ribbon[data-tier="p
   margin-top: 8px;
   padding: 4px 6px;
 }
-html[data-theme="weather_sunny"] .app-version-tag.has-update {
+html[data-theme="weather_sunny"] .app-version-tag.has-update:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #0284c7;
 }
 
@@ -17957,43 +17957,43 @@ body.profile-menu-open .layout,
 }
 
 /* Light Theme (weather_sunny — Mat Alüminyum) Overrides */
-html[data-theme="weather_sunny"] .adm-status.is-ok,
-html[data-theme="weather_sunny"] .adm-pill.is-ok,
-html[data-theme="weather_sunny"] .adm-allgood {
+html[data-theme="weather_sunny"] .adm-status.is-ok:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .adm-pill.is-ok:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .adm-allgood:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(38, 120, 78, 0.11);
   border-color: rgba(38, 120, 78, 0.28);
   color: #1e6340;
 }
 
-html[data-theme="weather_sunny"] .adm-status.is-warn,
-html[data-theme="weather_sunny"] .adm-pill.is-warn,
-html[data-theme="weather_sunny"] .adm-tag.is-warn {
+html[data-theme="weather_sunny"] .adm-status.is-warn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .adm-pill.is-warn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .adm-tag.is-warn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(168, 109, 28, 0.12);
   border-color: rgba(168, 109, 28, 0.30);
   color: #8a5610;
 }
 
-html[data-theme="weather_sunny"] .adm-status.is-crit,
-html[data-theme="weather_sunny"] .adm-pill.is-crit,
-html[data-theme="weather_sunny"] .adm-tag.is-crit,
-html[data-theme="weather_sunny"] .adm-urow-err,
-html[data-theme="weather_sunny"] .adm-btn-danger {
+html[data-theme="weather_sunny"] .adm-status.is-crit:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .adm-pill.is-crit:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .adm-tag.is-crit:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .adm-urow-err:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .adm-btn-danger:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(184, 63, 53, 0.10);
   border-color: rgba(184, 63, 53, 0.28);
   color: #9e3128;
 }
 
-html[data-theme="weather_sunny"] .adm-pill.is-info {
+html[data-theme="weather_sunny"] .adm-pill.is-info:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(37, 99, 235, 0.10);
   border-color: rgba(37, 99, 235, 0.25);
   color: #1d4ed8;
 }
 
-html[data-theme="weather_sunny"] .adm-seg.is-plus {
+html[data-theme="weather_sunny"] .adm-seg.is-plus:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #3b82f6;
 }
 
-html[data-theme="weather_sunny"] .adm-note {
+html[data-theme="weather_sunny"] .adm-note:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f6f7f4;
 }
 
@@ -18473,7 +18473,7 @@ html.va-chart-scrubbing body {
     display: inline-grid;
   }
 }
-html[data-theme="weather_sunny"] .va-close-btn {
+html[data-theme="weather_sunny"] .va-close-btn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   border-color: rgba(15, 23, 42, 0.14);
   background: rgba(15, 23, 42, 0.04);
   color: rgba(15, 23, 42, 0.62);
@@ -19244,15 +19244,15 @@ html:not(.va-scale-export) .scale-export-only {
   background: rgba(204, 88, 76, 0.14);
 }
 
-html[data-theme="weather_sunny"] .cardio-latest-box,
-html[data-theme="weather_sunny"] .cardio-form,
-html[data-theme="weather_sunny"] .cardio-history-row {
+html[data-theme="weather_sunny"] .cardio-latest-box:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .cardio-form:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .cardio-history-row:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(15, 23, 42, 0.03);
   border-color: rgba(15, 23, 42, 0.09);
 }
 
-html[data-theme="weather_sunny"] .cardio-form input,
-html[data-theme="weather_sunny"] .cardio-form select {
+html[data-theme="weather_sunny"] .cardio-form input:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .cardio-form select:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.14);
 }
@@ -19324,14 +19324,14 @@ html[data-theme="weather_sunny"] .cardio-form select {
 .ecg-todo { margin-top: 16px; padding: 12px 14px; border-radius: 10px; border-left: 3px solid var(--ecg-tone); background: rgba(255, 255, 255, 0.035); }
 .ecg-todo p { font-size: 13.5px; line-height: 1.5; margin: 4px 0 0; }
 .ecg-disclaimer { font-size: 11px; line-height: 1.45; color: var(--text-secondary); margin-top: 12px; }
-html[data-theme="weather_sunny"] .ecg-choice,
-html[data-theme="weather_sunny"] .ecg-todo,
-html[data-theme="weather_sunny"] .ecg-loading { background: rgba(0, 0, 0, 0.035); border-color: rgba(0, 0, 0, 0.1); }
-html[data-theme="weather_sunny"] .ecg-stats,
-html[data-theme="weather_sunny"] .ecg-stat + .ecg-stat,
-html[data-theme="weather_sunny"] .ecg-int-row { border-color: rgba(0, 0, 0, 0.1); }
-html[data-theme="weather_sunny"] .ecg-hr-scale { background: rgba(0, 0, 0, 0.08); }
-html[data-theme="weather_sunny"] .ecg-error { color: #a23b30; }
+html[data-theme="weather_sunny"] .ecg-choice:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .ecg-todo:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .ecg-loading:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: rgba(0, 0, 0, 0.035); border-color: rgba(0, 0, 0, 0.1); }
+html[data-theme="weather_sunny"] .ecg-stats:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .ecg-stat + .ecg-stat:where(:not(#telemetry-ribbon, #telemetry-ribbon *)),
+html[data-theme="weather_sunny"] .ecg-int-row:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { border-color: rgba(0, 0, 0, 0.1); }
+html[data-theme="weather_sunny"] .ecg-hr-scale:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: rgba(0, 0, 0, 0.08); }
+html[data-theme="weather_sunny"] .ecg-error:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #a23b30; }
 
 /* v178 — EKG sonuç ekranı kişisel YZ yorumu */
 .ecg-ai-box { margin-top: 16px; padding: 12px 14px; border-radius: 10px; background: rgba(212, 148, 58, 0.07); border: 1px solid rgba(212, 148, 58, 0.22); }
@@ -19342,7 +19342,7 @@ html[data-theme="weather_sunny"] .ecg-error { color: #a23b30; }
 .ecg-ai-loading { animation: ecg-ai-pulse 1.4s ease-in-out infinite; }
 @keyframes ecg-ai-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ecg-ai-loading { animation: none; } }
-html[data-theme="weather_sunny"] .ecg-ai-box { background: rgba(168, 109, 28, 0.07); border-color: rgba(168, 109, 28, 0.25); }
+html[data-theme="weather_sunny"] .ecg-ai-box:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: rgba(168, 109, 28, 0.07); border-color: rgba(168, 109, 28, 0.25); }
 
 /* v179 — EKG izi (PDF/görsel) ve tam ekran görüntüleyici */
 .ecg-trace {
@@ -19359,9 +19359,9 @@ html[data-theme="weather_sunny"] .ecg-ai-box { background: rgba(168, 109, 28, 0.
 .ecg-trace-scroll { position: absolute; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch; padding-top: 56px; }
 .ecg-trace-scroll .ecg-trace-page, .ecg-trace-scroll .ecg-trace-img { background: #fff; }
 .ecg-trace-close { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 12px; z-index: 2; }
-html[data-theme="weather_sunny"] .ecg-trace { border-color: rgba(0, 0, 0, 0.12); }
-html[data-theme="weather_sunny"] .ecg-trace > p { background: #f1f2ee; }
-html[data-theme="weather_sunny"] .ecg-trend-note { background: rgba(0, 0, 0, 0.035); }
+html[data-theme="weather_sunny"] .ecg-trace:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { border-color: rgba(0, 0, 0, 0.12); }
+html[data-theme="weather_sunny"] .ecg-trace > p:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: #f1f2ee; }
+html[data-theme="weather_sunny"] .ecg-trend-note:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: rgba(0, 0, 0, 0.035); }
 
 /* v180 — Biyometri kapalı görünümünde Tansiyon/EKG kutuları: 5–6 kutuda ızgara boşluk bırakmaz */
 #tab-dashboard .home-vitals-strip[data-count="5"] .vital-tile:last-child,
@@ -19381,7 +19381,7 @@ html[data-theme="weather_sunny"] .ecg-trend-note { background: rgba(0, 0, 0, 0.0
 .bp-shot-row.is-added em { color: #5ba87d; }
 .bp-shot-row.is-error em { color: #e8a49c; }
 .bp-shot-row.is-exists { opacity: 0.7; }
-html[data-theme="weather_sunny"] .bp-shot-row { border-color: rgba(0, 0, 0, 0.08); }
+html[data-theme="weather_sunny"] .bp-shot-row:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { border-color: rgba(0, 0, 0, 0.08); }
 
 /* v182 — Tansiyon ölçüm cihazı rozetleri */
 .bp-dev {
@@ -19395,9 +19395,9 @@ html[data-theme="weather_sunny"] .bp-shot-row { border-color: rgba(0, 0, 0, 0.08
 .bp-dev-legend-item { display: inline-flex; align-items: center; gap: 5px; }
 .bp-dev-shape { font-size: 10px; color: #d4943a; }
 .bp-dev-legend-note { flex-basis: 100%; font-size: 11px; }
-html[data-theme="weather_sunny"] .bp-dev { color: #5b6470; border-color: rgba(0, 0, 0, 0.2); }
-html[data-theme="weather_sunny"] .bp-dev-cuff { color: #2f6f86; border-color: rgba(47, 111, 134, 0.45); background: rgba(47, 111, 134, 0.07); }
-html[data-theme="weather_sunny"] .bp-dev-watch { color: #2a2b27; border-color: rgba(0, 0, 0, 0.3); background: rgba(0, 0, 0, 0.04); }
+html[data-theme="weather_sunny"] .bp-dev:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #5b6470; border-color: rgba(0, 0, 0, 0.2); }
+html[data-theme="weather_sunny"] .bp-dev-cuff:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #2f6f86; border-color: rgba(47, 111, 134, 0.45); background: rgba(47, 111, 134, 0.07); }
+html[data-theme="weather_sunny"] .bp-dev-watch:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #2a2b27; border-color: rgba(0, 0, 0, 0.3); background: rgba(0, 0, 0, 0.04); }
 
 /* v184 — Tansiyon listesi okunurken tarama animasyonu */
 .bp-scan { display: grid; gap: 12px; }
@@ -19420,14 +19420,14 @@ html[data-theme="weather_sunny"] .bp-dev-watch { color: #2a2b27; border-color: r
 @keyframes bp-scan-blink { 50% { opacity: 0.35; } }
 .bp-scan-time { font-size: 11px; letter-spacing: 0.06em; color: rgba(236, 234, 226, 0.45); }
 @media (prefers-reduced-motion: reduce) { .bp-scan-img.is-panning, .bp-scan-beam, .bp-scan-steps li.is-active .bp-scan-dot { animation: none; } .bp-scan-beam { top: 45%; } }
-html[data-theme="weather_sunny"] .bp-scan-frame { background: rgba(0, 0, 0, 0.035); border-color: rgba(0, 0, 0, 0.1); }
-html[data-theme="weather_sunny"] .bp-scan-frame::after { background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, transparent 18%, transparent 82%, rgba(255, 255, 255, 0.9) 100%); }
-html[data-theme="weather_sunny"] .bp-scan-steps, html[data-theme="weather_sunny"] .bp-scan-time { color: rgba(30, 30, 28, 0.45); }
-html[data-theme="weather_sunny"] .bp-scan-steps li.is-active { color: #1e1e1c; }
-html[data-theme="weather_sunny"] .bp-scan-steps li.is-done { color: rgba(30, 30, 28, 0.7); }
+html[data-theme="weather_sunny"] .bp-scan-frame:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: rgba(0, 0, 0, 0.035); border-color: rgba(0, 0, 0, 0.1); }
+html[data-theme="weather_sunny"] .bp-scan-frame:where(:not(#telemetry-ribbon, #telemetry-ribbon *))::after { background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, transparent 18%, transparent 82%, rgba(255, 255, 255, 0.9) 100%); }
+html[data-theme="weather_sunny"] .bp-scan-steps:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .bp-scan-time:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: rgba(30, 30, 28, 0.45); }
+html[data-theme="weather_sunny"] .bp-scan-steps li.is-active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #1e1e1c; }
+html[data-theme="weather_sunny"] .bp-scan-steps li.is-done:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: rgba(30, 30, 28, 0.7); }
 .bp-scan-progress { height: 3px; border-radius: 3px; background: rgba(236, 234, 226, 0.08); overflow: hidden; }
 .bp-scan-progress > span { display: block; height: 100%; width: 0; background: #d4943a; transition: width 0.5s ease; }
-html[data-theme="weather_sunny"] .bp-scan-progress { background: rgba(0, 0, 0, 0.08); }
+html[data-theme="weather_sunny"] .bp-scan-progress:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: rgba(0, 0, 0, 0.08); }
 
 /* v186 — Tansiyon aralık grafiği seçici ve bulgu kartları */
 .bp-range-chips { display: flex; gap: 6px; }
@@ -19448,13 +19448,13 @@ html[data-theme="weather_sunny"] .bp-scan-progress { background: rgba(0, 0, 0, 0
 .bp-sw-cuff { background: rgba(56, 138, 221, 0.16); box-shadow: inset 0 0 0 1.6px #4f9be6; }
 .bp-sw-manual { background: rgba(148, 163, 184, 0.55); }
 .bp-sw-other { background: rgba(148, 163, 184, 0.12); box-shadow: inset 0 0 0 1.4px rgba(148, 163, 184, 0.8); }
-html[data-theme="weather_sunny"] .bp-range-chip { border-color: rgba(0, 0, 0, 0.14); color: rgba(30, 30, 28, 0.6); }
-html[data-theme="weather_sunny"] .bp-range-chip.is-active { border-color: #b97a22; color: #9a6418; background: rgba(212, 148, 58, 0.12); }
-html[data-theme="weather_sunny"] .bp-insight { border-color: rgba(0, 0, 0, 0.09); background: #ffffff; }
-html[data-theme="weather_sunny"] .bp-insight-warn { border-color: rgba(185, 122, 34, 0.45); }
-html[data-theme="weather_sunny"] .bp-insight-title { color: #1e1e1c; }
-html[data-theme="weather_sunny"] .bp-insight-body { color: rgba(30, 30, 28, 0.7); }
-html[data-theme="weather_sunny"] .bp-insight-kicker, html[data-theme="weather_sunny"] .bp-insight-note, html[data-theme="weather_sunny"] .bp-insight-empty { color: rgba(30, 30, 28, 0.5); }
+html[data-theme="weather_sunny"] .bp-range-chip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { border-color: rgba(0, 0, 0, 0.14); color: rgba(30, 30, 28, 0.6); }
+html[data-theme="weather_sunny"] .bp-range-chip.is-active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { border-color: #b97a22; color: #9a6418; background: rgba(212, 148, 58, 0.12); }
+html[data-theme="weather_sunny"] .bp-insight:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { border-color: rgba(0, 0, 0, 0.09); background: #ffffff; }
+html[data-theme="weather_sunny"] .bp-insight-warn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { border-color: rgba(185, 122, 34, 0.45); }
+html[data-theme="weather_sunny"] .bp-insight-title:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #1e1e1c; }
+html[data-theme="weather_sunny"] .bp-insight-body:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: rgba(30, 30, 28, 0.7); }
+html[data-theme="weather_sunny"] .bp-insight-kicker:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .bp-insight-note:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .bp-insight-empty:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: rgba(30, 30, 28, 0.5); }
 
 /* v187 — Tansiyon çapraz ilişkiler */
 .bp-x-card { border: 1px solid rgba(236, 234, 226, 0.09); border-radius: 12px; padding: 12px 13px; background: rgba(255, 255, 255, 0.02); display: grid; gap: 10px; }
@@ -19468,13 +19468,13 @@ html[data-theme="weather_sunny"] .bp-insight-kicker, html[data-theme="weather_su
 .bp-x-row.is-pending .bp-x-label, .bp-x-row.is-pending .bp-x-text { color: rgba(236, 234, 226, 0.5); }
 .bp-x-bar { height: 3px; border-radius: 3px; background: rgba(236, 234, 226, 0.08); margin: 5px 0 3px; overflow: hidden; }
 .bp-x-bar > span { display: block; height: 100%; background: rgba(212, 148, 58, 0.7); }
-html[data-theme="weather_sunny"] .bp-x-card { background: #ffffff; border-color: rgba(0, 0, 0, 0.09); }
-html[data-theme="weather_sunny"] .bp-x-row { border-top-color: rgba(0, 0, 0, 0.06); }
-html[data-theme="weather_sunny"] .bp-x-label { color: #1e1e1c; }
-html[data-theme="weather_sunny"] .bp-x-text, html[data-theme="weather_sunny"] .bp-x-sub { color: rgba(30, 30, 28, 0.68); }
-html[data-theme="weather_sunny"] .bp-x-row.is-pending .bp-x-label, html[data-theme="weather_sunny"] .bp-x-row.is-pending .bp-x-text, html[data-theme="weather_sunny"] .bp-x-n { color: rgba(30, 30, 28, 0.5); }
-html[data-theme="weather_sunny"] .bp-x-ico { background: rgba(0, 0, 0, 0.05); color: rgba(30, 30, 28, 0.7); }
-html[data-theme="weather_sunny"] .bp-x-bar { background: rgba(0, 0, 0, 0.08); }
+html[data-theme="weather_sunny"] .bp-x-card:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: #ffffff; border-color: rgba(0, 0, 0, 0.09); }
+html[data-theme="weather_sunny"] .bp-x-row:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { border-top-color: rgba(0, 0, 0, 0.06); }
+html[data-theme="weather_sunny"] .bp-x-label:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #1e1e1c; }
+html[data-theme="weather_sunny"] .bp-x-text:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .bp-x-sub:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: rgba(30, 30, 28, 0.68); }
+html[data-theme="weather_sunny"] .bp-x-row.is-pending .bp-x-label:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .bp-x-row.is-pending .bp-x-text:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .bp-x-n:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: rgba(30, 30, 28, 0.5); }
+html[data-theme="weather_sunny"] .bp-x-ico:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: rgba(0, 0, 0, 0.05); color: rgba(30, 30, 28, 0.7); }
+html[data-theme="weather_sunny"] .bp-x-bar:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: rgba(0, 0, 0, 0.08); }
 
 /* v188 — Doktor için 7 günlük tansiyon planı ve rapor */
 .bpdoc-cta, .bpdoc-plan { border: 1px solid rgba(212, 148, 58, 0.3); border-radius: 12px; padding: 12px 13px; background: rgba(212, 148, 58, 0.05); display: grid; gap: 10px; }
@@ -19503,12 +19503,12 @@ html[data-theme="weather_sunny"] .bp-x-bar { background: rgba(0, 0, 0, 0.08); }
 .bpdoc-times label { display: grid; gap: 4px; font-size: 12px; color: rgba(236, 234, 226, 0.6); }
 .bpdoc-times input { font: 500 16px "IBM Plex Mono", monospace; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(236, 234, 226, 0.15); background: rgba(255, 255, 255, 0.04); color: #eceae2; }
 .bpdoc-preview { width: 100%; border-radius: 8px; border: 1px solid rgba(236, 234, 226, 0.12); background: #fff; max-height: 52vh; object-fit: contain; object-position: top; }
-html[data-theme="weather_sunny"] .bpdoc-cta, html[data-theme="weather_sunny"] .bpdoc-plan { background: #fffaf1; border-color: rgba(185, 122, 34, 0.35); }
-html[data-theme="weather_sunny"] .bpdoc-title { color: #1e1e1c; }
-html[data-theme="weather_sunny"] .bpdoc-sub, html[data-theme="weather_sunny"] .bpdoc-rowlbl, html[data-theme="weather_sunny"] .bpdoc-how { color: rgba(30, 30, 28, 0.7); }
-html[data-theme="weather_sunny"] .bpdoc-day, html[data-theme="weather_sunny"] .bpdoc-legend, html[data-theme="weather_sunny"] .bpdoc-times label { color: rgba(30, 30, 28, 0.55); }
-html[data-theme="weather_sunny"] .bpdoc-cell { border-color: rgba(0, 0, 0, 0.12); color: rgba(30, 30, 28, 0.5); }
-html[data-theme="weather_sunny"] .bpdoc-times input { background: #fff; border-color: rgba(0, 0, 0, 0.15); color: #1e1e1c; }
+html[data-theme="weather_sunny"] .bpdoc-cta:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .bpdoc-plan:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: #fffaf1; border-color: rgba(185, 122, 34, 0.35); }
+html[data-theme="weather_sunny"] .bpdoc-title:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #1e1e1c; }
+html[data-theme="weather_sunny"] .bpdoc-sub:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .bpdoc-rowlbl:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .bpdoc-how:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: rgba(30, 30, 28, 0.7); }
+html[data-theme="weather_sunny"] .bpdoc-day:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .bpdoc-legend:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .bpdoc-times label:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: rgba(30, 30, 28, 0.55); }
+html[data-theme="weather_sunny"] .bpdoc-cell:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { border-color: rgba(0, 0, 0, 0.12); color: rgba(30, 30, 28, 0.5); }
+html[data-theme="weather_sunny"] .bpdoc-times input:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: #fff; border-color: rgba(0, 0, 0, 0.15); color: #1e1e1c; }
 /* v189 — Doktor raporu dönem seçimi */
 .bpdoc-periods { display: grid; gap: 8px; }
 .bpdoc-period { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; text-align: left; padding: 11px 13px; border-radius: 10px; border: 1px solid rgba(236, 234, 226, 0.14); background: rgba(255, 255, 255, 0.03); color: #eceae2; cursor: pointer; font: inherit; }
@@ -19517,8 +19517,8 @@ html[data-theme="weather_sunny"] .bpdoc-times input { background: #fff; border-c
 .bpdoc-period-main { font-weight: 600; font-size: 14.5px; }
 .bpdoc-period-sub { grid-column: 1; font-size: 12px; color: rgba(236, 234, 226, 0.6); }
 .bpdoc-period-n { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 12.5px; color: #d4943a; }
-html[data-theme="weather_sunny"] .bpdoc-period { background: #fff; border-color: rgba(0, 0, 0, 0.12); color: #1e1e1c; }
-html[data-theme="weather_sunny"] .bpdoc-period-sub { color: rgba(30, 30, 28, 0.6); }
+html[data-theme="weather_sunny"] .bpdoc-period:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: #fff; border-color: rgba(0, 0, 0, 0.12); color: #1e1e1c; }
+html[data-theme="weather_sunny"] .bpdoc-period-sub:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: rgba(30, 30, 28, 0.6); }
 
 /* v190 — Yapay Zeka (YZ) API sağlayıcı kartı */
 .ai-prov-grid {
@@ -19607,26 +19607,26 @@ html[data-theme="weather_sunny"] .bpdoc-period-sub { color: rgba(30, 30, 28, 0.6
   background: rgba(204, 88, 76, 0.11);
   color: #f08a7e;
 }
-html[data-theme="weather_sunny"] .ai-prov-opt {
+html[data-theme="weather_sunny"] .ai-prov-opt:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f8f9f6;
   border-color: var(--border);
   color: #161714;
 }
-html[data-theme="weather_sunny"] .ai-prov-opt.is-active {
+html[data-theme="weather_sunny"] .ai-prov-opt.is-active:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(212, 148, 58, 0.14);
   border-color: rgba(168, 109, 28, 0.65);
 }
-html[data-theme="weather_sunny"] .ai-prov-opt.is-active .ai-prov-name {
+html[data-theme="weather_sunny"] .ai-prov-opt.is-active .ai-prov-name:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   color: #8c560d;
 }
-html[data-theme="weather_sunny"] .ai-test-result {
+html[data-theme="weather_sunny"] .ai-test-result:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: #f7f8f5;
 }
-html[data-theme="weather_sunny"] .ai-test-result[data-state="ok"] {
+html[data-theme="weather_sunny"] .ai-test-result[data-state="ok"]:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(46, 138, 86, 0.1);
   color: #1e6b3f;
 }
-html[data-theme="weather_sunny"] .ai-test-result[data-state="error"] {
+html[data-theme="weather_sunny"] .ai-test-result[data-state="error"]:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(184, 63, 53, 0.09);
   color: #a12f25;
 }
@@ -19638,12 +19638,12 @@ html[data-theme="weather_sunny"] .ai-test-result[data-state="error"] {
 /* v191 — Bilek tansiyon aleti rozeti / grafik örneği */
 .bp-dev-wrist { border-color: rgba(63, 181, 160, 0.55); color: #6fd0bd; background: rgba(63, 181, 160, 0.08); }
 .bp-sw-wrist { background: rgba(63, 181, 160, 0.16); box-shadow: inset 0 0 0 1.6px #3fb5a0; }
-html[data-theme="weather_sunny"] .bp-dev-wrist { color: #1f7a69; border-color: rgba(31, 122, 105, 0.45); background: rgba(31, 122, 105, 0.07); }
+html[data-theme="weather_sunny"] .bp-dev-wrist:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #1f7a69; border-color: rgba(31, 122, 105, 0.45); background: rgba(31, 122, 105, 0.07); }
 /* v191 — Yönetici: tanınmayan ölçüm kaynakları */
 .adm-devsrc { flex-wrap: wrap; }
 .adm-devsrc-form { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; padding-left: 18px; }
 .adm-devsrc-form input, .adm-devsrc-form select { flex: 1 1 140px; min-width: 0; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(236, 234, 226, 0.15); background: rgba(255, 255, 255, 0.04); color: inherit; font: inherit; font-size: 13px; }
-html[data-theme="weather_sunny"] .adm-devsrc-form input, html[data-theme="weather_sunny"] .adm-devsrc-form select { background: #fff; border-color: rgba(0, 0, 0, 0.15); }
+html[data-theme="weather_sunny"] .adm-devsrc-form input:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .adm-devsrc-form select:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: #fff; border-color: rgba(0, 0, 0, 0.15); }
 /* v192 — Health Connect bağlantı kontrolü */
 .hcd-loading { padding: 18px 4px; font-size: 13px; color: rgba(236, 234, 226, 0.65); }
 .hcd-sum { padding: 10px 12px; border-radius: 10px; font-weight: 600; font-size: 14px; }
@@ -19664,17 +19664,17 @@ html[data-theme="weather_sunny"] .adm-devsrc-form input, html[data-theme="weathe
 .hcd-inline { margin-top: 10px; font-size: 12.5px; padding: 8px 10px; border-radius: 8px; }
 .hcd-inline.is-ok { background: rgba(84, 180, 120, 0.1); color: #7fd3a0; }
 .hcd-inline.is-warn { background: rgba(212, 148, 58, 0.1); color: #e5ad5a; }
-html[data-theme="weather_sunny"] .hcd-row { border-color: rgba(0, 0, 0, 0.1); }
-html[data-theme="weather_sunny"] .hcd-state, html[data-theme="weather_sunny"] .hcd-hint { color: rgba(30, 30, 28, 0.75); }
-html[data-theme="weather_sunny"] .hcd-src, html[data-theme="weather_sunny"] .hcd-loading { color: rgba(30, 30, 28, 0.55); }
-html[data-theme="weather_sunny"] .hcd-sum.is-ok, html[data-theme="weather_sunny"] .hcd-inline.is-ok { color: #2f7a4b; }
-html[data-theme="weather_sunny"] .hcd-sum.is-warn, html[data-theme="weather_sunny"] .hcd-inline.is-warn { color: #9a5f12; }
+html[data-theme="weather_sunny"] .hcd-row:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { border-color: rgba(0, 0, 0, 0.1); }
+html[data-theme="weather_sunny"] .hcd-state:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .hcd-hint:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: rgba(30, 30, 28, 0.75); }
+html[data-theme="weather_sunny"] .hcd-src:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .hcd-loading:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: rgba(30, 30, 28, 0.55); }
+html[data-theme="weather_sunny"] .hcd-sum.is-ok:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .hcd-inline.is-ok:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #2f7a4b; }
+html[data-theme="weather_sunny"] .hcd-sum.is-warn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .hcd-inline.is-warn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #9a5f12; }
 .adm-hcd-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .adm-hcd-chip { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(236, 234, 226, 0.15); }
 .adm-hcd-chip.is-warn { border-color: rgba(212, 148, 58, 0.5); color: #e5ad5a; }
 .adm-hcd-chip.is-ok { border-color: rgba(84, 180, 120, 0.45); color: #7fd3a0; }
-html[data-theme="weather_sunny"] .adm-hcd-chip.is-warn { color: #9a5f12; }
-html[data-theme="weather_sunny"] .adm-hcd-chip.is-ok { color: #2f7a4b; }
+html[data-theme="weather_sunny"] .adm-hcd-chip.is-warn:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #9a5f12; }
+html[data-theme="weather_sunny"] .adm-hcd-chip.is-ok:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: #2f7a4b; }
 
 /* v193 — Ölçüm cihazlarım */
 .acc-body { display: flex; flex-direction: column; gap: 10px; }
@@ -19691,8 +19691,8 @@ html[data-theme="weather_sunny"] .adm-hcd-chip.is-ok { color: #2f7a4b; }
 .acc-note .btn { margin-left: 6px; vertical-align: middle; }
 .acc-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .acc-foot { font-size: 12px; color: rgba(236, 234, 226, 0.55); line-height: 1.45; }
-html[data-theme="weather_sunny"] .acc-row { border-color: rgba(19, 20, 18, 0.12); background: rgba(19, 20, 18, 0.03); }
-html[data-theme="weather_sunny"] .acc-main > span, html[data-theme="weather_sunny"] .acc-foot { color: rgba(19, 20, 18, 0.6); }
+html[data-theme="weather_sunny"] .acc-row:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { border-color: rgba(19, 20, 18, 0.12); background: rgba(19, 20, 18, 0.03); }
+html[data-theme="weather_sunny"] .acc-main > span:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .acc-foot:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: rgba(19, 20, 18, 0.6); }
 @media (max-width: 520px) { .acc-row { flex-direction: column; align-items: stretch; } .acc-btns { justify-content: flex-start; } }
 
 /* v194 — Temel pakette YZ kartı kilitli: seçici, anahtar formu ve rehber gizli */
@@ -19729,8 +19729,8 @@ html[data-theme="weather_sunny"] .acc-main > span, html[data-theme="weather_sunn
 .hl-chip.is-on { border-color: #d4943a; background: rgba(212, 148, 58, 0.15); color: #d4943a; }
 .hl-note { font-size: 12px; color: rgba(236, 234, 226, 0.5); }
 .hl-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-html[data-theme="weather_sunny"] .hl-preset, html[data-theme="weather_sunny"] .hl-row { border-color: rgba(19, 20, 18, 0.12); }
-html[data-theme="weather_sunny"] .hl-preset span, html[data-theme="weather_sunny"] .hl-sec-title, html[data-theme="weather_sunny"] .hl-note, html[data-theme="weather_sunny"] .hl-edit-meta { color: rgba(19, 20, 18, 0.6); }
+html[data-theme="weather_sunny"] .hl-preset:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .hl-row:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { border-color: rgba(19, 20, 18, 0.12); }
+html[data-theme="weather_sunny"] .hl-preset span:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .hl-sec-title:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .hl-note:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .hl-edit-meta:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: rgba(19, 20, 18, 0.6); }
 
 
 /* v197 — Ana sayfa düzenleme modu (basılı tut → şeritler, sürükle-bırak) */
@@ -19756,9 +19756,9 @@ html.hle-lock, html.hle-lock body { overflow: hidden; }
 .hle-handle { flex: none; width: 44px; height: 44px; display: grid; place-items: center; font-size: 20px; color: rgba(236, 234, 226, 0.7); touch-action: none; cursor: grab; border-radius: 10px; }
 .hle-handle:active { cursor: grabbing; background: rgba(236, 234, 226, 0.06); }
 .hle-foot { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
-html[data-theme="weather_sunny"] .hle-panel { background: #ffffff; border-color: rgba(19, 20, 18, 0.1); }
-html[data-theme="weather_sunny"] .hle-strip { background: #f1f2ee; border-color: rgba(19, 20, 18, 0.12); }
-html[data-theme="weather_sunny"] .hle-head p, html[data-theme="weather_sunny"] .hle-handle { color: rgba(19, 20, 18, 0.6); }
+html[data-theme="weather_sunny"] .hle-panel:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: #ffffff; border-color: rgba(19, 20, 18, 0.1); }
+html[data-theme="weather_sunny"] .hle-strip:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: #f1f2ee; border-color: rgba(19, 20, 18, 0.12); }
+html[data-theme="weather_sunny"] .hle-head p:where(:not(#telemetry-ribbon, #telemetry-ribbon *)), html[data-theme="weather_sunny"] .hle-handle:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: rgba(19, 20, 18, 0.6); }
 @media (prefers-reduced-motion: reduce) { .hle-strip, .hle-panel { animation: none; } }
 
 /* v198 — Kart boyutu (Küçük: yalnız başlık satırı, dokununca açılır) */
@@ -19780,8 +19780,8 @@ html[data-theme="weather_sunny"] .hle-head p, html[data-theme="weather_sunny"] .
 .hl-hint strong { font-size: 14px; }
 .hl-hint p { margin: 2px 0 0; font-size: 12.5px; color: rgba(236, 234, 226, 0.7); }
 .hl-hint-btns { display: flex; gap: 6px; }
-html[data-theme="weather_sunny"] .hl-undo { background: #ffffff; border-color: rgba(19, 20, 18, 0.12); }
-html[data-theme="weather_sunny"] .hl-hint p { color: rgba(19, 20, 18, 0.65); }
+html[data-theme="weather_sunny"] .hl-undo:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { background: #ffffff; border-color: rgba(19, 20, 18, 0.12); }
+html[data-theme="weather_sunny"] .hl-hint p:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) { color: rgba(19, 20, 18, 0.65); }
 
 .adm-beta-stats { margin-top: 12px; padding: 12px; border-radius: 12px; border: 1px solid rgba(236, 234, 226, 0.1); font-size: 13px; }
 .adm-beta-stats > span { opacity: 0.7; margin-left: 6px; }
@@ -19933,7 +19933,7 @@ html[data-theme="weather_sunny"] .hl-hint p { color: rgba(19, 20, 18, 0.65); }
 .va-hw-act:disabled {
   opacity: 0.5;
 }
-html[data-theme="weather_sunny"] .va-hw-tile {
+html[data-theme="weather_sunny"] .va-hw-tile:where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
   background: rgba(0, 0, 0, 0.02);
   border-color: rgba(0, 0, 0, 0.1);
 }
@@ -20495,3 +20495,90 @@ html[data-theme="weather_sunny"] .va-hw-tile {
 /* v238 — Hedeflerim: hedef kiloya kalan */
 .st-field-hint { display: block; margin-top: 4px; font-size: 12px; color: var(--text-secondary); }
 .st-field-hint:empty { display: none; }
+
+/* v239 — Tema seçimi (Ayarlar › Profil › Görünüm): Otomatik / Koyu / Açık */
+.st-seg {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-surface);
+}
+.st-seg-btn {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.st-seg-btn.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+@media (max-width: 767px) {
+  #st-panel-general .toggle-row:has(> .st-seg) { flex-wrap: wrap; row-gap: 10px; }
+  #st-panel-general .toggle-row:has(> .st-seg) > .st-toggle-copy { flex: 1 1 100%; }
+  #st-panel-general .toggle-row > .st-seg { flex: 1 1 100%; }
+  #st-panel-general .toggle-row > .st-seg > .st-seg-btn { flex: 1 1 0; }
+}
+
+/* v239 — Üst şerit her temada koyu tema görünümünü korur (açık tema kuralları şeridin dışına sınırlandı;
+   şerit içinde koyu değişkenler geri yüklenir). */
+html[data-theme="weather_sunny"] #telemetry-ribbon {
+  --bg: #131412;
+  --bg-surface: #181916;
+  --bg-card: #1c1d1a;
+  --bg-card-solid: #1c1d1a;
+  --bg-hover: #242521;
+  --border: rgba(236, 234, 226, 0.08);
+  --border-strong: rgba(236, 234, 226, 0.16);
+  --border-glow: rgba(52, 199, 138, 0.30);
+  --text: #eceae2;
+  --text-secondary: #9e9c93;
+  --text-muted: #6e6c64;
+  --text-dim: #4b4a44;
+  --emerald: #5ba87d;
+  --emerald-soft: rgba(52, 199, 138, 0.13);
+  --cyan: #d4943a;
+  --cyan-soft: rgba(86, 168, 245, 0.13);
+  --purple: #8b95f6;
+  --purple-soft: rgba(139, 149, 246, 0.13);
+  --amber: #d4943a;
+  --amber-soft: rgba(229, 162, 56, 0.14);
+  --orange: #d4783a;
+  --orange-soft: rgba(224, 123, 57, 0.14);
+  --red: #cc584c;
+  --red-soft: rgba(229, 83, 83, 0.14);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  --accent: #d4943a;
+  --accent-soft: rgba(212, 148, 58, 0.14);
+  color: var(--text);
+}
+
+/* v239 — Açık temada koyu temaya sabitlenmiş renklerin okunurluğu */
+html[data-theme="weather_sunny"] .health-sub-btn.active { background: var(--bg-hover); border-color: var(--border-strong); }
+html[data-theme="weather_sunny"] .bm-row-status.is-ok,
+html[data-theme="weather_sunny"] .hl-sys-pill.is-ok,
+html[data-theme="weather_sunny"] .body-param-status,
+html[data-theme="weather_sunny"] .va-hw-tile.is-ok .va-hw-tag { color: var(--emerald); }
+html[data-theme="weather_sunny"] .bm-row-status.is-low,
+html[data-theme="weather_sunny"] .hl-sys-pill.is-warn,
+html[data-theme="weather_sunny"] .va-hw-tile.is-warn .va-hw-tag,
+html[data-theme="weather_sunny"] .va-hw-tile.is-warn .va-hw-val strong { color: var(--amber); }
+html[data-theme="weather_sunny"] .bm-row.is-low .bm-row-val { color: var(--amber); }
+html[data-theme="weather_sunny"] .bm-row.is-high .bm-row-val,
+html[data-theme="weather_sunny"] .bm-row-status.is-high,
+html[data-theme="weather_sunny"] .va-hw-tile.is-bad .va-hw-tag,
+html[data-theme="weather_sunny"] .va-hw-tile.is-bad .va-hw-val strong { color: var(--red); }
+html[data-theme="weather_sunny"] .reg-guide-details summary { color: var(--accent); }
+/* Satır içi renkli metinler (grafik/KPI renkleri koyu zemine göre seçildi): açık zeminde koyulaştır */
+html[data-theme="weather_sunny"] :is([style^="color:#"], [style*=";color:#"], [style*="; color:#"], [style^="color: #"], [style*="; color: #"]):where(:not(#telemetry-ribbon, #telemetry-ribbon *)) {
+  filter: brightness(0.72) saturate(1.15);
+}

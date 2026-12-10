@@ -6,6 +6,9 @@
   const BANNER_DISMISS_KEY = "garmincoach_theme_banner_dismiss_v1";
   const WEATHER_CACHE_KEY = "garmincoach_weather_theme_cache_v2";
   const WEATHER_TTL_MS = 20 * 60 * 1000;
+  // v239 — Uygulama zemini: "auto" (telefonun açık/koyu ayarı), "dark", "light". Üst şerit her modda aynı kalır.
+  const APPEARANCE_KEY = "vitalarc_appearance_v1";
+  const LIGHT_MQ = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
 
   // Resmi Diyanet İşleri Başkanlığı takvim tarihleri (1. gün başlangıç tarihleri; birden fazla Ramazan içeren yıllar dahil)
   const DIYANET_HOLIDAYS = {
@@ -2039,15 +2042,17 @@
     const overrideMode = getOverride();
     const active = resolveCurrentTheme(new Date(), lastWeather);
 
-    // Ana tema her zaman Karbon-Titanyum olarak kalır; atmosfer yalnızca üst başlıkta çalışır
-    document.documentElement.dataset.theme = "classic";
+    // Zemin: Ayarlar › Görünüm › Tema (Otomatik/Koyu/Açık). Atmosfer yalnızca üst başlıkta çalışır.
+    const light = isLightAppearance();
+    document.documentElement.dataset.theme = light ? "weather_sunny" : "classic";
     if (typeof window.applyChartDesignDefaults === "function") {
       window.applyChartDesignDefaults();
     }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute("content", "#131412");
+      metaTheme.setAttribute("content", light ? "#f1f2ee" : "#131412");
     }
+    syncAppearanceUi();
 
     renderAmbientParticles();
     updateRibbonAtmosphere(active, overrideMode, lastWeather);
@@ -2055,6 +2060,49 @@
     updateBannerAndSettingsUi(active, overrideMode);
     return active;
   }
+
+  function getAppearance() {
+    try {
+      const v = localStorage.getItem(APPEARANCE_KEY);
+      return v === "auto" || v === "light" ? v : "dark";
+    } catch (_) {
+      return "dark";
+    }
+  }
+
+  function isLightAppearance() {
+    const mode = getAppearance();
+    return mode === "light" || (mode === "auto" && Boolean(LIGHT_MQ?.matches));
+  }
+
+  function syncAppearanceUi() {
+    const mode = getAppearance();
+    document.querySelectorAll("[data-appearance]").forEach((btn) => {
+      const on = btn.getAttribute("data-appearance") === mode;
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
+  function setAppearance(mode) {
+    const wasLight = document.documentElement.dataset.theme === "weather_sunny";
+    try {
+      localStorage.setItem(APPEARANCE_KEY, mode);
+    } catch (_) {}
+    applyCurrentTheme();
+    // Grafik renkleri çizimde sabitlenir; zemin değiştiyse yeniden çiz.
+    if (wasLight !== isLightAppearance() && typeof window.renderAll === "function") window.renderAll();
+  }
+
+  if (typeof document !== "undefined") {
+    document.addEventListener("click", (ev) => {
+      const btn = ev.target?.closest?.("[data-appearance]");
+      if (btn) setAppearance(btn.getAttribute("data-appearance"));
+    });
+  }
+  LIGHT_MQ?.addEventListener?.("change", () => {
+    if (getAppearance() === "auto") setAppearance("auto");
+  });
 
   function syncRibbonDisplay() {
     if (typeof document === "undefined") return;
@@ -2135,6 +2183,8 @@
     setOverride,
     setCalmMode,
     isCalmMode,
+    getAppearance,
+    setAppearance,
     getCatalog: () => THEME_CATALOG,
   };
 })();
