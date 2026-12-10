@@ -19955,3 +19955,41 @@ html[data-theme="weather_sunny"] .va-hw-tile {
   font: inherit;
   cursor: pointer;
 }
+
+/* v217 — Saat karşılaştırma (watch-compare.js) */
+.home-bio-src-link {
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent, #d4943a);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wc-head-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.wc-row { padding: 10px 0; border-bottom: 1px solid var(--border, rgba(236, 234, 226, 0.1)); }
+.wc-row-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.wc-row-lbl { font-weight: 600; font-size: 13.5px; }
+.wc-row-vals { font-size: 12px; color: var(--text-secondary); }
+.wc-row-txt { font-size: 13px; margin-top: 4px; line-height: 1.45; }
+.wc-row.is-near .wc-row-txt { color: #5ba87d; }
+.wc-miss {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(212, 148, 58, 0.45);
+  background: rgba(212, 148, 58, 0.08);
+}
+.wc-miss-title { font-weight: 600; font-size: 13px; color: var(--accent, #d4943a); }
+.wc-miss-txt { font-size: 12.5px; line-height: 1.5; margin-top: 4px; color: var(--text-secondary); }
+.wc-sec-title { margin-top: 14px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-secondary); }
+.wc-legend { display: flex; gap: 14px; font-size: 12px; margin: 6px 0; color: var(--text-secondary); }
+.wc-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+.wc-dot.is-a, .wc-bar.is-a { background: #d4943a; }
+.wc-dot.is-b, .wc-bar.is-b { background: #8fa3b8; }
+.wc-bars { display: flex; flex-direction: column; gap: 4px; }
+.wc-bar-row { display: flex; align-items: center; gap: 8px; }
+.wc-bar-day { width: 38px; flex: none; font-size: 11px; color: var(--text-secondary); }
+.wc-bar-pair { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.wc-bar { display: block; height: 5px; border-radius: 3px; }

@@ -1567,7 +1567,10 @@ function renderHomeLiveCockpit(latest) {
         if (avg.length) parts.push(`${avg.join(", ")}: 2 saat ortalaması`);
         for (const [n, list] of Object.entries(byPick)) parts.push(`${list.join(", ")}: ${n}`);
         const names = [...new Set([...watches].map(watchShort))];
-        bioSrcEl.innerHTML = `⌚ <strong>${escapeHtml(names.join(" + "))}</strong> · ${escapeHtml(parts.join(" · "))}`;
+        // v217 — "Karşılaştır ›" → saat karşılaştırma (watch-compare.js, `data-wc-open` olay delegasyonu).
+        bioSrcEl.innerHTML = `⌚ <strong>${escapeHtml(names.join(" + "))}</strong> · ${escapeHtml(parts.join(" · "))}${
+          window.VitalArcWatchCompare ? ` <button type="button" class="home-bio-src-link" data-wc-open="1">Karşılaştır ›</button>` : ""
+        }`;
         bioSrcEl.title = "İki saat yakın ölçtüğünde ortalaması alınır; farklı ölçtüğünde güvenilir olan seçilir. HRV ve uyku evreleri tek saatten gelir.";
         bioSrcEl.classList.remove("hidden");
       } else {
