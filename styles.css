@@ -20180,3 +20180,55 @@ html[data-theme="weather_sunny"] .va-hw-tile {
 @media (max-width: 1024px) {
   .hh-back-btn { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
+
+/* ============================================================
+   v222 — Antrenman merkezi (Antrenman › Özet, workout-hub.js) — hh-* bileşenlerini paylaşır
+   ============================================================ */
+.wh-week, .wh-mus-grid {
+  width: 100%; text-align: left; font-family: inherit; color: var(--text); cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.wh-week {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 14px; border-radius: 16px; border: 1px solid var(--border); background: var(--bg-card);
+}
+.wh-week-top { display: flex; justify-content: space-between; align-items: center; }
+.wh-week-top .hh-attn-label { padding: 0; }
+.wh-week-ses { font-size: 12px; color: var(--text-secondary); }
+.wh-week-fig { display: flex; align-items: baseline; gap: 6px; }
+.wh-week-fig strong { font-family: var(--font-display, inherit); font-size: 40px; font-weight: 600; line-height: 1; }
+.wh-week-fig span { font-size: 14px; color: var(--text-secondary); }
+.wh-week-fig em { margin-left: auto; font-style: normal; font-size: 12.5px; color: var(--accent, var(--amber)); }
+.wh-week-track { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.wh-week-track i { display: block; height: 100%; border-radius: 3px; background: var(--accent, var(--amber)); }
+.wh-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; }
+.wh-day { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.wh-day i { display: block; width: 100%; max-width: 22px; border-radius: 3px; background: var(--border); }
+.wh-day.has-act i { background: var(--text-secondary); }
+.wh-day.is-today i { background: var(--accent, var(--amber)); }
+.wh-day em { font-style: normal; font-size: 11px; color: var(--text-muted); }
+.wh-day.is-today em { color: var(--text); font-weight: 600; }
+.wh-today { gap: 8px; padding-bottom: 14px; }
+.wh-today-title { font-size: 18px; font-weight: 600; line-height: 1.3; }
+.wh-reasons { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.wh-reasons li { font-size: 13px; color: var(--text-secondary); line-height: 1.4; }
+.wh-today-btn { align-self: flex-start; min-height: 44px; margin-top: 4px; }
+.wh-mus-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 12px; padding: 14px; }
+.wh-mus { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.wh-mus-name { font-size: 13.5px; }
+.wh-mus-track { height: 5px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.wh-mus-track i { display: block; height: 100%; background: var(--accent, var(--amber)); }
+.wh-mus.is-ready .wh-mus-track i { background: var(--emerald, #5ba87d); }
+.wh-mus-state { font-size: 12px; color: var(--accent, var(--amber)); }
+.wh-mus.is-ready .wh-mus-state { color: var(--emerald, #5ba87d); }
+.wh-group-head { display: flex; justify-content: space-between; align-items: center; }
+.wh-link {
+  min-height: 44px; padding: 0 4px; border: none; background: transparent; cursor: pointer;
+  color: var(--accent, var(--amber)); font: 600 13px/1 inherit; font-family: inherit;
+}
+#wh-root .hh-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* v222 — Antrenman alt menüsü 4 öğe (Özet eklendi): tek satır; dar ekranda sayaç rozetleri gizli */
+.wk-sub-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 440px) {
+  .wk-sub-nav .wk-seg-badge { display: none; }
+}

@@ -117,7 +117,7 @@ const state = {
   syncLogs: [],
   selectedActivityId: null,
   workoutViewMode: "list",
-  workoutSubTab: "history",
+  workoutSubTab: "overview",
   settingsSubTab: "general",
   workoutAiExpanded: false,
   activityFilter: "ALL",
@@ -327,6 +327,15 @@ function setupTabs() {
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
+      // v222 — Antrenman'da da aynı: yeniden dokunmak (detay açıksa kapatıp) Özet'e döndürür.
+      if (prevTab === "workouts" && target === "workouts" && e.isTrusted &&
+          (state.workoutViewMode === "detail" || document.getElementById("wk-panel-overview")?.classList.contains("hidden"))) {
+        state.workoutSubTab = "overview";
+        if (state.workoutViewMode === "detail") window.closeWorkoutDetail?.();
+        else window.switchWorkoutSubTab?.("overview");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
       if (prevTab === target) {
         // Aktif sekmeye kullanıcı tekrar dokundu → en üste
         if (e.isTrusted && window.scrollY > 4 && !(target === "workouts" && state.workoutViewMode === "detail")) {
@@ -399,7 +408,7 @@ function setupTabs() {
             tabScrollMemory.workouts = 0; // detaydan listeye dönüş: içerik değişti, baştan başla
             if (prevTab === target) window.scrollTo(0, 0);
           } else {
-            window.switchWorkoutSubTab?.(state.workoutSubTab || "history");
+            window.switchWorkoutSubTab?.(state.workoutSubTab || "overview");
           }
           if (state.map) {
             setTimeout(() => state.map.invalidateSize(), 160);
@@ -5878,16 +5887,17 @@ function getTrainingEffectLabel(val) {
 }
 
 window.switchWorkoutSubTab = function (sub) {
-  const valid = sub === "plan" || sub === "records" ? sub : "history";
+  const valid = sub === "plan" || sub === "records" || sub === "history" ? sub : "overview";
   state.workoutSubTab = valid;
   document.querySelectorAll("#wk-sub-nav .wk-sub-btn").forEach((btn) => {
     const active = btn.getAttribute("data-wk-sub") === valid;
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-selected", active ? "true" : "false");
   });
-  ["history", "plan", "records"].forEach((key) => {
+  ["overview", "history", "plan", "records"].forEach((key) => {
     document.getElementById(`wk-panel-${key}`)?.classList.toggle("hidden", key !== valid);
   });
+  if (valid === "overview") window.VitalArcWorkoutHub?.render?.();
 };
 
 window.toggleWorkoutAiExpand = function () {
@@ -6026,6 +6036,23 @@ function renderWorkoutWeeklyHero(recoveryInfo) {
     stripEl.innerHTML = cols.join("");
   }
 
+  // v222 — Antrenman merkezi (workout-hub.js) aynı haftalık değerleri kullanır.
+  state._wkHub = {
+    ...(state._wkHub || {}),
+    weekAzm: activeZoneMin,
+    weekSessions: sportActs.length,
+    weekDays: dayNames.map((l, i) => {
+      const dIso = shiftIsoDate(mondayIso, i);
+      const sec = weekActs
+        .filter((a) => getIstanbulIsoForDate(a.start_time_local) === dIso)
+        .reduce((s, a) => s + Number(a.duration_seconds || 0), 0);
+      return { l, min: Math.round(sec / 60), today: dIso === todayIso };
+    }),
+    readiness: state.biometrics?.[0]?.readiness_score != null ? Number(state.biometrics[0].readiness_score) : null,
+    bestRot: recoveryInfo?.bestRot ? { title: recoveryInfo.bestRot.title, score: recoveryInfo.bestScore } : null,
+    muscles: recoveryInfo?.recoveryMap || null,
+  };
+
   const nextTextEl = document.getElementById("wk-next-text");
   if (nextTextEl) {
     const latestBio = state.biometrics?.[0];
@@ -6079,6 +6106,7 @@ function renderWorkoutLoadBalance() {
     descTxt = "Haftalık yükün tabanın üzerine çıktı; dinlenme veya hafif yürüyüşle sindirmek iyi olur.";
   }
 
+  state._wkHub = { ...(state._wkHub || {}), load: { statusTxt, statusCls, descTxt } };
   const markerPct = Math.min(96, Math.max(4, (ratio / 1.8) * 100));
   box.innerHTML = `
     <div class="wk-load-top">
@@ -6117,7 +6145,28 @@ function renderWorkouts() {
   renderWorkoutLoadBalance();
   renderWorkoutMixBar();
   renderActivityFilterChips();
-  window.switchWorkoutSubTab(state.workoutSubTab || "history");
+  const todayIsoHub = getIstanbulTodayIso();
+  state._wkHub = {
+    ...(state._wkHub || {}),
+    recent: state.activities.slice(0, 3).map((a, i, arr) => {
+      const prevSame = state.activities.slice(i + 1).find((x) => String(x.activity_type || "") === String(a.activity_type || ""));
+      const m = getActivityCardMetrics(a, prevSame);
+      return {
+        id: Number(a.activity_id),
+        name: a.activity_name,
+        label: getActivityTypeMeta(a.activity_type).label,
+        when: (() => {
+          const g = getIstanbulDateGroupLabel(a.start_time_local, todayIsoHub);
+          const day = g === "Bugün" || g === "Dün" ? g : fmtDateDmy(getIstanbulIsoForDate(a.start_time_local)).slice(0, 5);
+          return `${day} · ${getIstanbulClockStr(a.start_time_local)}`;
+        })(),
+        primary: m.primary,
+        sub: m.sub,
+        auto: !!a.auto_detected,
+      };
+    }),
+  };
+  window.switchWorkoutSubTab(state.workoutSubTab || "overview");
 
   const listEl = document.getElementById("activity-list");
   const filtered = state.activities.filter((a) => {
@@ -7830,6 +7879,12 @@ window.openMeSettings = function (sub) {
 
 // v219 — Sağlık alanı: Vücut sekmesi Sağlık alt menüsünün ilk öğesi gibi davranır.
 window.getHealthHubVitals = () => state._hubVitals || null;
+window.getWorkoutHubData = () => state._wkHub || null;
+// v222 — Antrenman Özeti'nden bir antrenmanı açar (filtre takılı kalmasın diye Tümü'ne döner).
+window.openWorkoutFromHub = function (id) {
+  state.activityFilter = "ALL";
+  window.selectActivity(id);
+};
 
 window.openHealthSection = function (sub) {
   triggerHapticTap(6);
@@ -10398,7 +10453,7 @@ function initCapacitorBackButton() {
         return;
       }
 
-      if (window.VitalArcHealthHub?.goBack?.()) return;
+      if (window.VitalArcReturnPill?.goBack?.()) return;
 
       const workoutsActive = document.getElementById("tab-workouts")?.classList.contains("active");
       if (workoutsActive && state.workoutViewMode === "detail") {

@@ -1126,7 +1126,10 @@
       <section id="tab-workouts" class="tab-panel">
         <div id="workouts-list-view">
           <div class="wk-sub-nav" id="wk-sub-nav" role="tablist" aria-label="Antrenman Modülleri">
-            <button type="button" class="wk-sub-btn active" role="tab" aria-selected="true" data-wk-sub="history" onclick="switchWorkoutSubTab('history')">
+            <button type="button" class="wk-sub-btn active" role="tab" aria-selected="true" data-wk-sub="overview" onclick="switchWorkoutSubTab('overview')">
+              <span>Özet</span>
+            </button>
+            <button type="button" class="wk-sub-btn" role="tab" aria-selected="false" data-wk-sub="history" onclick="switchWorkoutSubTab('history')">
               <span>Geçmiş</span>
               <span class="wk-seg-badge mono" id="wk-seg-history-badge">--</span>
             </button>
@@ -1141,7 +1144,12 @@
           </div>
 
           <!-- PANEL 1: GEÇMİŞ & HAFTALIK RİTİM -->
-          <div id="wk-panel-history" class="wk-sub-panel">
+          <!-- PANEL 0: ÖZET (v222 — Antrenman merkezi, workout-hub.js) -->
+          <div id="wk-panel-overview" class="wk-sub-panel">
+            <div id="wh-root" class="hh-root" aria-live="polite"></div>
+          </div>
+
+          <div id="wk-panel-history" class="wk-sub-panel hidden">
             <div class="wk-hero-band" id="wk-weekly-hero">
               <div class="wk-hero-top">
                 <div class="wk-hero-title-group">
@@ -3371,6 +3379,7 @@
   <script defer src="daily-finding.js"></script>
   <script defer src="home-widgets.js"></script>
   <script defer src="health-hub.js"></script>
+  <script defer src="workout-hub.js"></script>
   <script defer src="watch-compare.js"></script>
   <script defer src="ai-provider-settings.js"></script>
   <script defer src="app.js"></script>

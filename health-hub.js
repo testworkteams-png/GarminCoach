@@ -294,52 +294,66 @@
       groupHtml("Tahlil ve ilaç", m.labRows);
   }
 
-  // v221 — Özet'ten açılan ekrandan tek dokunuşla geri dönüş: altta "‹ Sağlık özeti" düğmesi, Android geri tuşu
-  // (goBack) ve kaydırma konumunun korunması. Kullanıcı menüden başka bir yere giderse düğme kalkar.
-  let returnScrollY = 0;
-  let backBtn = null;
-
-  function showBackButton() {
-    if (!backBtn) {
-      backBtn = document.createElement("button");
-      backBtn.type = "button";
-      backBtn.className = "hh-back-btn";
-      backBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Sağlık özeti</span>';
-      backBtn.addEventListener("click", () => goBack());
-      document.body.appendChild(backBtn);
+  // v221/v222 — Özet'ten açılan ekrandan tek dokunuşla geri dönüş (Sağlık ve Antrenman ortak): altta "‹ … özeti"
+  // düğmesi, Android geri tuşu (goBack) ve kaydırma konumunun korunması. Kullanıcı menüden kendisi başka yere
+  // giderse düğme kalkar.
+  const ReturnPill = (() => {
+    let btn = null;
+    let restore = null;
+    let scrollY = 0;
+    function hide() {
+      btn?.classList.remove("is-on");
+      restore = null;
     }
-    backBtn.classList.add("is-on");
-  }
+    function show(label, restoreFn) {
+      if (!btn) {
+        btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "hh-back-btn";
+        btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span></span>';
+        btn.addEventListener("click", () => goBack());
+        document.body.appendChild(btn);
+      }
+      btn.querySelector("span").textContent = label;
+      restore = restoreFn;
+      btn.classList.add("is-on");
+    }
+    function remember() {
+      scrollY = window.scrollY;
+    }
+    function goBack() {
+      if (!btn?.classList.contains("is-on") || typeof restore !== "function") return false;
+      const fn = restore;
+      const y = scrollY;
+      hide();
+      window.closeQuickAddSheet?.();
+      fn();
+      setTimeout(() => window.scrollTo({ top: y, behavior: "auto" }), 80);
+      return true;
+    }
+    document.addEventListener("click", (ev) => {
+      if (ev.isTrusted && ev.target?.closest?.("[data-tab], .health-sub-btn, .wk-sub-btn")) hide();
+    });
+    return { show, hide, remember, goBack };
+  })();
+  window.VitalArcReturnPill = ReturnPill;
 
-  function hideBackButton() {
-    backBtn?.classList.remove("is-on");
-  }
-
-  function goBack() {
-    if (!backBtn?.classList.contains("is-on")) return false;
-    hideBackButton();
-    window.closeQuickAddSheet?.();
-    const healthBtn = document.querySelector('.nav-btn[data-tab="health"]');
-    if (!document.getElementById("tab-health")?.classList.contains("active")) healthBtn?.click();
+  function backToHealthOverview() {
+    if (!document.getElementById("tab-health")?.classList.contains("active")) {
+      document.querySelector('.nav-btn[data-tab="health"]')?.click();
+    }
     window.switchHealthSubTab?.("overview");
-    const y = returnScrollY;
-    setTimeout(() => window.scrollTo({ top: y, behavior: "auto" }), 80);
-    return true;
   }
 
   document.addEventListener("click", (ev) => {
     const btn = ev.target?.closest?.("[data-hh-open]");
-    if (btn && btn.closest("#hh-root")) {
-      const fn = ACTIONS[btn.getAttribute("data-hh-open")];
-      if (typeof fn !== "function") return;
-      returnScrollY = window.scrollY;
-      fn();
-      showBackButton();
-      return;
-    }
-    // Kullanıcı kendisi menüden başka yere geçtiyse dönüş düğmesi artık anlamsız.
-    if (ev.isTrusted && ev.target?.closest?.("[data-tab], .health-sub-btn")) hideBackButton();
+    if (!btn || !btn.closest("#hh-root")) return;
+    const fn = ACTIONS[btn.getAttribute("data-hh-open")];
+    if (typeof fn !== "function") return;
+    ReturnPill.remember();
+    fn();
+    ReturnPill.show("Sağlık özeti", backToHealthOverview);
   });
 
-  window.VitalArcHealthHub = { render, buildModel, goBack };
+  window.VitalArcHealthHub = { render, buildModel, goBack: ReturnPill.goBack };
 })();
