@@ -405,6 +405,19 @@ jobs:
               ])
               xml = xml.replace("</activity>", share_filter, 1)
 
+          if "davet.html" not in xml and "</activity>" in xml:
+              # v1.0.53 — Mücadele davet linki (Android App Links; /.well-known/assetlinks.json ile doğrulanır)
+              join_filter = "\n".join([
+                  '            <intent-filter android:autoVerify="true">',
+                  '                <action android:name="android.intent.action.VIEW" />',
+                  '                <category android:name="android.intent.category.DEFAULT" />',
+                  '                <category android:name="android.intent.category.BROWSABLE" />',
+                  '                <data android:scheme="https" android:host="vitalarc.alidincerozdemir.com" android:path="/davet.html" />',
+                  '            </intent-filter>',
+                  '        </activity>',
+              ])
+              xml = xml.replace("</activity>", join_filter, 1)
+
           if "application/pdf" not in xml and "</activity>" in xml:
               pdf_filter = "\n".join([
                   '            <intent-filter>',
@@ -4987,6 +5000,7 @@ jobs:
               private volatile String pendingSharedBase64 = null;
               private volatile String pendingSharedPdfBase64 = null;
               private volatile String pendingNotifRouteJson = null;
+              private volatile String pendingJoinCode = null;
               private ActivityResultLauncher<Set<String>> hcPermLauncher = null;
               private final ExecutorService apkUpdateExecutor = Executors.newSingleThreadExecutor();
               private final AtomicBoolean apkDownloadInProgress = new AtomicBoolean(false);
@@ -5664,6 +5678,14 @@ jobs:
                       });
                   }
 
+                  // v1.0.53 — Davet linkiyle açılışta bekleyen Mücadele kodu (bir kez döner).
+                  @JavascriptInterface
+                  public String takePendingJoinCode() {
+                      String val = pendingJoinCode;
+                      pendingJoinCode = null;
+                      return val;
+                  }
+
                   // v1.0.52 — Mücadele daveti vb.: Android'in paylaşım menüsü (WhatsApp, Telegram, SMS...).
                   @JavascriptInterface
                   public boolean shareText(String text, String title) {
@@ -5721,6 +5743,7 @@ jobs:
                   fetchFcmTokenAsync();
                   handleShareIntent(getIntent());
                   handleNotifRouteIntent(getIntent());
+                  handleJoinLinkIntent(getIntent());
               }
 
               @Override
@@ -5758,6 +5781,19 @@ jobs:
                   setIntent(intent);
                   handleShareIntent(intent);
                   handleNotifRouteIntent(intent);
+                  handleJoinLinkIntent(intent);
+              }
+
+              // v1.0.53 — https://vitalarc.alidincerozdemir.com/davet.html?join=VA-XXXX → Mücadele (kod hazır).
+              private void handleJoinLinkIntent(Intent intent) {
+                  if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) return;
+                  Uri data = intent.getData();
+                  if (data == null || !"vitalarc.alidincerozdemir.com".equals(data.getHost()) || !"/davet.html".equals(data.getPath())) return;
+                  String code = data.getQueryParameter("join");
+                  code = code == null ? "" : code.trim().toUpperCase(java.util.Locale.ROOT);
+                  if (!code.matches("^VA-[A-Z2-9]{4}$")) return;
+                  pendingJoinCode = code;
+                  evalJsIfAlive("window.VitalArcChallenge && window.VitalArcChallenge.joinFromLink && window.VitalArcChallenge.joinFromLink(" + JSONObject.quote(code) + ");");
               }
 
               private void requestPostNotifPermissionIfNeeded() {
