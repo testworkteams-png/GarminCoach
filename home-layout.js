@@ -1,22 +1,21 @@
-// v195 — Ana sayfamı düzenle (beta). Yalnızca `athlete_settings.feature_flags.home_layout === true` olan kullanıcıda
-// görünür (yönetici paneli → Sistem → Beta özellikleri). Kullanıcı bölümleri gösterir/gizler, sıralar, hazırlık kartının
+// v195 — Ana sayfamı düzenle. v230'dan beri herkese açık (önceden yalnız `feature_flags.home_layout` beta kullanıcıları). Kullanıcı bölümleri gösterir/gizler, sıralar, hazırlık kartının
 // altındaki 4 metriği seçer veya hazır düzen (Sade / Sporcu / Sağlık takibi / Hepsi) uygular. Kayıt
 // `athlete_settings.home_layout`'a yazılır (telefon ve web aynı). Tercih yoksa ankete/odağa göre otomatik düzen aynen sürer.
 (function () {
   "use strict";
 
-  const FLAG = "home_layout";
   // Hazırlık kartı her zaman görünür (ana sayfanın çekirdeği); diğerleri gizlenebilir.
   const SECTIONS = [
-    { key: "readiness", id: "home-readiness-hero", label: "Hazırlık & öne çıkan metrikler", locked: true },
+    { key: "readiness", id: "home-readiness-hero", label: "Günlük hazırlık", locked: true },
+    { key: "steps", id: "home-today-steps", label: "Bugün için 3 adım" },
     { key: "finding", id: "home-finding-card", label: "Bugünün bulgusu" },
     { key: "goal", id: "home-goal-card", label: "Hedefim" },
-    { key: "biometrics", id: "home-bars-card", label: "Biyometri barları" },
+    { key: "biometrics", id: "home-bars-card", label: "Biyometri" },
     { key: "widgets", id: "home-widgets-card", label: "Kısayollarım (tansiyon, ilaç, antrenman…)" },
     { key: "cycle", id: "cycle-dashboard-card", label: "Döngü" },
     { key: "immunity", id: "immunity-radar-card", label: "Bağışıklık radarı" },
     { key: "weather", id: "evening-weather-card", label: "Hava & yürüyüş" },
-    { key: "lab", id: "lab-carousel-section", label: "Sağlık laboratuvarı (tansiyon, EKG…)" },
+    { key: "lab", id: "lab-carousel-section", label: "Detaylı grafikler" },
   ];
   // v198 — Kart boyutu: s = Küçük (yalnız başlık satırı; dokununca açılır), m = Normal (bugünkü), l = Büyük (açık başlar).
   // Yalnızca etkisi olan boyutlar sunulur.
@@ -93,8 +92,9 @@
   function settings() {
     return _getSettings() || null;
   }
+  // v230 — beta bitti: oturum açmış herkes düzenleyebilir.
   function enabled(s = settings()) {
-    return Boolean(s?.feature_flags && s.feature_flags[FLAG] === true);
+    return Boolean(s);
   }
   function layout(s = settings()) {
     if (!enabled(s)) return null;
@@ -103,10 +103,14 @@
   }
   const SEC_KEYS = SECTIONS.map((x) => x.key);
   const VIT_KEYS = VITALS.map((x) => x.key);
+  // Kayıtlı sırada olmayan (sonradan eklenen) bölüm, varsayılan listede kendinden önce gelen bölümün hemen arkasına girer
+  // (ör. v230'da eklenen "Bugün için 3 adım" eski düzenlerde hazırlık kartının altına yerleşir, en sona düşmez).
   function cleanOrder(arr) {
     const out = (Array.isArray(arr) ? arr : []).filter((k, i, a) => SEC_KEYS.includes(k) && a.indexOf(k) === i);
-    SEC_KEYS.forEach((k) => {
-      if (!out.includes(k)) out.push(k);
+    SEC_KEYS.forEach((k, i) => {
+      if (out.includes(k)) return;
+      const prev = SEC_KEYS.slice(0, i).reverse().find((p) => out.includes(p));
+      out.splice(prev ? out.indexOf(prev) + 1 : 0, 0, k);
     });
     return out;
   }
@@ -168,7 +172,7 @@
     if (bar) {
       const pName = l?.preset && PRESETS[l.preset] ? PRESETS[l.preset].label : l ? "Kişisel" : "Otomatik";
       setTimeout(maybeShowHint, 1200);
-      bar.innerHTML = `<button type="button" class="btn btn-sm" data-hl-act="edit">Ana sayfamı düzenle</button><span class="hl-edit-meta">Düzen: ${esc(pName)} · <span class="hl-beta">Beta</span> · ipucu: bir bölüme basılı tut</span>`;
+      bar.innerHTML = `<span class="hl-edit-meta">Kartları sırala, küçült ya da gizle (bir karta basılı tutmak da açar) · Düzen: ${esc(pName)}</span><button type="button" class="btn btn-sm" data-hl-act="edit">Ana sayfamı düzenle</button>`;
     }
   }
 
@@ -179,7 +183,7 @@
   }
   function autoOrderOf(prof) {
     return cleanOrder(
-      Object.entries({ finding: 12, goal: 15, widgets: (prof.orders?.biometrics ?? 30) + 5, ...(prof.orders || {}) })
+      Object.entries({ steps: 11, finding: 12, goal: 15, widgets: (prof.orders?.biometrics ?? 30) + 5, ...(prof.orders || {}) })
         .sort((a, b) => a[1] - b[1])
         .map(([k]) => k)
     );
@@ -260,7 +264,7 @@
       return `<button type="button" class="hl-chip${on ? " is-on" : ""}" data-hl-act="vital" data-hl-key="${esc(v.key)}">${esc(v.label)}</button>`;
     }).join("");
     return `<div class="hl-sheet">
-      <div class="hl-head"><h3>Ana sayfamı düzenle <span class="hl-beta">Beta</span></h3>
+      <div class="hl-head"><h3>Hazır düzenler ve metrikler</h3>
         <button type="button" class="btn btn-sm" data-hl-act="close">Kapat</button></div>
       <div class="hl-sec-title">Hazır düzenler</div>
       <div class="hl-presets">${presets}</div>
@@ -418,7 +422,7 @@
   // dönüşür; tutamaçla (⠿) sürükle-bırak, göz ile gizle/göster, Bitti ile kaydet. Kart içi dokunmalar bu sırada kapalı.
   // Kütüphane yok: Pointer Events (dokunmatik + fare aynı kod). Titreşim: Capacitor Haptics varsa, yoksa navigator.vibrate.
   // U+FE0E: emoji yerine düz metin simgesi (Android'de renkli emojiye dönüşmesin).
-  const ICONS = { readiness: "◎\uFE0E", goal: "◇\uFE0E", biometrics: "▤\uFE0E", cycle: "◐\uFE0E", immunity: "✚\uFE0E", weather: "☁\uFE0E", lab: "♥\uFE0E" };
+  const ICONS = { readiness: "◎\uFE0E", steps: "✓\uFE0E", finding: "✦\uFE0E", widgets: "▦\uFE0E", goal: "◇\uFE0E", biometrics: "▤\uFE0E", cycle: "◐\uFE0E", immunity: "✚\uFE0E", weather: "☁\uFE0E", lab: "♥\uFE0E" };
   let _edit = null; // { order, hidden, vitals, preset }
 
   function haptic(kind = "light") {
@@ -457,12 +461,12 @@
       .join("");
     return `<div class="hle-panel" role="dialog" aria-label="Ana sayfa düzenleme modu">
       <div class="hle-head">
-        <div><strong>Düzenleme modu</strong> <span class="hl-beta">Beta</span><p>Tutamaçtan (⠿) tutup sürükle. Boyut: Küçük (tek satır) / Normal / Büyük (açık başlar). Gizlemek için Açık/Gizli.</p></div>
+        <div><strong>Ana sayfamı düzenle</strong><p>Sıralamak için ⠿ tutamacından sürükle. Gizlemek için “Açık”, boyut için “Normal” düğmesine dokun.</p></div>
         <button type="button" class="btn btn-primary btn-sm" data-hle-act="done">Bitti</button>
       </div>
       <ul class="hle-list" id="hle-list">${strips}</ul>
       <div class="hle-foot">
-        <button type="button" class="btn btn-sm" data-hle-act="more">Hazır düzenler & metrikler</button>
+        <button type="button" class="btn btn-sm" data-hle-act="more">Hazır düzenler ve metrikler</button>
         <button type="button" class="btn btn-sm" data-hle-act="cancel">Vazgeç</button>
       </div>
     </div>`;
@@ -480,6 +484,7 @@
       document.body.appendChild(host);
     }
     host.innerHTML = editHtml();
+    host.classList.remove("hle-static");
     host.classList.add("open");
     if (document.getElementById("hl-hint")) {
       try {
@@ -499,7 +504,10 @@
 
   function redrawEdit() {
     const host = document.getElementById("hle-overlay");
-    if (host && _edit) host.innerHTML = editHtml();
+    if (!host || !_edit) return;
+    // v230 — her dokunuşta panelin kayma/sallanma animasyonu yeniden oynamasın (titreme gibi görünüyordu).
+    host.classList.add("hle-static");
+    host.innerHTML = editHtml();
   }
 
   // Görünen şerit sırası → tam sıra (görünmeyen bölümler göreli yerlerini korur).

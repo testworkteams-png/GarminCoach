@@ -20388,3 +20388,6 @@ html[data-theme="weather_sunny"] .va-hw-tile {
 }
 .ch-code { color: var(--accent, #d4943a); letter-spacing: 0.08em; font-size: 16px; }
 .ch-leave { min-height: 44px; border: none; background: transparent; color: #d9776a; text-align: left; padding: 0; font: inherit; font-size: 15px; cursor: pointer; }
+
+/* v230 — Ana sayfamı düzenle: ilk açılıştan sonraki yeniden çizimlerde animasyon yok */
+.hle-static .hle-panel, .hle-static .hle-strip { animation: none; }

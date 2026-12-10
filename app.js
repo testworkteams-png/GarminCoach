@@ -2573,6 +2573,8 @@ function renderDashboard() {
       ["home-finding-card", focusProf.orders.finding ?? (focusProf.orders.readiness ?? 10) + 2],
       ["home-goal-card", 15],
       ["home-readiness-hero", focusProf.orders.readiness],
+      // v230 — "Bugün için 3 adım" sırasız kalınca (order 0) hazırlık kartının üstüne çıkıyordu.
+      ["home-today-steps", focusProf.orders.steps ?? (focusProf.orders.readiness ?? 10) + 1],
       ["cycle-dashboard-card", focusProf.orders.cycle],
       ["immunity-radar-card", focusProf.orders.immunity],
       ["home-bars-card", focusProf.orders.biometrics],
