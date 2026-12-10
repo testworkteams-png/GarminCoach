@@ -8885,6 +8885,7 @@ window.saveGarminIntegration = async function (ev) {
 // v227 — Kullanıcıya iç işlem adı (ör. gunlukGarminAnalizi) gösterilmez; her işlemin Türkçe karşılığı kullanılır.
 const ENGINE_ACTION_TEXT = {
   gunlukGarminAnalizi: { run: "Saat verilerin eşitleniyor…", done: "Saat verilerin güncellendi", name: "Eşitleme" },
+  dokumaniSessizGuncelle: { run: "Saat verilerin eşitleniyor…", done: "Saat verilerin güncellendi", name: "Eşitleme" },
   havaVeKonumGuncelle: { run: "Hava ve konum güncelleniyor…", done: "Hava ve konum güncellendi", name: "Hava güncellemesi" },
   haftalikStratejiBulteni: { run: "Haftalık rapor hazırlanıyor…", done: "Haftalık rapor hazır", name: "Haftalık rapor" },
   aylikCeoRaporu: { run: "Aylık rapor hazırlanıyor…", done: "Aylık rapor hazır", name: "Aylık rapor" },
@@ -8935,7 +8936,11 @@ window.triggerEngine = async function (action, extraOrForce = false) {
       showToast(txt.done);
     }
   } catch (err) {
-    showToast(`${txt.name} yapılamadı: ${err.message}`);
+    // Sunucunun teknik yetki mesajı (ör. "Yetkisiz cron çağrısı") yerine kullanıcının yapabileceği şey söylenir.
+    const msg = /yetkisiz|unauthori[sz]ed|jwt|HTTP 401/i.test(String(err?.message || ""))
+      ? "oturumun yenilenmeli, çıkış yapıp tekrar giriş yap"
+      : err.message;
+    showToast(`${txt.name} yapılamadı: ${msg}`);
   }
 };
 

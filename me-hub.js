@@ -81,6 +81,23 @@
       .join("");
   }
 
+  // v227 — Eşitle cihaz türüne göre: Samsung/Fitbit (APK) → Health Connect okuması; Garmin → sessiz güncelleme
+  // (veri + hava, gece de çalışır, YZ kotasına sayılmaz, sabah raporu yalnız henüz yazılmadıysa üretilir) ve APK'da
+  // Health Connect'e bağlı tansiyon aleti / tartı varsa onların ölçümleri; webdeki Samsung/Fitbit kullanıcısı için
+  // saat verisi alınamayacağı söylenir, hava ve özet yine yenilenir.
+  async function syncAll() {
+    const HC = window.VitalArcHC;
+    const native = Boolean(HC?.isNativeAvailable?.());
+    if (HC?.isHealthConnectUser?.()) {
+      if (native) return HC.syncNow?.({ days: 14, silent: false });
+      await window.triggerEngine?.("dokumaniSessizGuncelle", { force: true });
+      window.showToast?.("Saat verilerin telefondaki VitalArc uygulamasından eşitlenir · Hava ve özet güncellendi");
+      return;
+    }
+    await window.triggerEngine?.("dokumaniSessizGuncelle", { force: true });
+    if (native && HC?.hasAccessory?.()) await HC.syncNow?.({ days: 14, silent: false });
+  }
+
   function renderReportSubs() {
     const now = new Date();
     const pad = (n) => String(n).padStart(2, "0");
@@ -180,10 +197,7 @@
       // v227 — Eşitleme sürerken düğme kilitlenir; bitince satır yeni senkron zamanıyla yenilenir.
       syncBtn.disabled = true;
       syncBtn.textContent = "Eşitleniyor…";
-      const job = window.VitalArcHC?.isHealthConnectUser?.()
-        ? window.VitalArcHC.syncNow?.({ days: 14, silent: false })
-        : window.triggerEngine?.("gunlukGarminAnalizi", true);
-      Promise.resolve(job)
+      Promise.resolve(syncAll())
         .catch(() => {})
         .finally(() => render());
       return;
