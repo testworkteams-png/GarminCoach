@@ -11,6 +11,14 @@ on:
         description: 'GitHub Release açıklaması (opsiyonel)'
         required: false
         type: string
+      notify_level:
+        description: 'Duyuru seviyesi: routine = bildirim yok, sessiz kurulum (varsayılan); important = tüm eski sürümlü kullanıcılara bildirim'
+        required: false
+        type: choice
+        default: routine
+        options:
+          - routine
+          - important
   push:
     branches:
       - main
@@ -2927,6 +2935,11 @@ jobs:
                       GarminNotifHelper.rescheduleMedRemindersFromPrefs(context.getApplicationContext());
                       GarminNotifHelper.rescheduleWeighInReminderFromPrefs(context.getApplicationContext());
                   }
+                  // v1.0.47 — Güncelleme kuruldu (sessiz ya da elle): durum kaydı; uygulama açılınca web "güncellendi" der.
+                  if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(act)) {
+                      VitalArcUpdater.record(context, 0, "replaced", VitalArcUpdater.installedCode(context));
+                      VitalArcUpdater.setNeedsConfirm(context, false, 0L);
+                  }
               }
           }
           JAVA
@@ -5301,6 +5314,35 @@ jobs:
                               startActivity(permIntent);
                               return;
                           }
+                          // v1.0.47 — Önce PackageInstaller oturumu (uygulama kendi kurulum kaynağı olur → sonrakiler sessiz);
+                          // oturum açılamazsa eski ACTION_VIEW kurulum ekranı.
+                          emitUpdateState("installing", 100, apkFile.length(), apkFile.length(), null);
+                          apkUpdateExecutor.execute(() -> {
+                              try {
+                                  VitalArcUpdater.install(MainActivity.this, apkFile, VitalArcUpdater.archiveCode(MainActivity.this, apkFile), null, true);
+                              } catch (Throwable sessionErr) {
+                                  VitalArcUpdater.record(MainActivity.this, -102, "session: " + sessionErr.getMessage(), 0L);
+                                  runOnUiThread(() -> launchApkInstallerLegacy(apkFile));
+                              }
+                          });
+                      } catch (Exception ex) {
+                          emitUpdateState("error", 0, 0L, 0L, "Android kurulum ekranı açılamadı.");
+                      }
+                  });
+              }
+
+              public static boolean legacyInstallIfAlive(String path) {
+                  final MainActivity act = activeInstance.get();
+                  if (act == null || path == null) return false;
+                  File f = new File(path);
+                  if (!f.exists()) return false;
+                  act.launchApkInstallerLegacy(f);
+                  return true;
+              }
+
+              private void launchApkInstallerLegacy(final File apkFile) {
+                  runOnUiThread(() -> {
+                      try {
                           Uri contentUri = FileProvider.getUriForFile(
                               MainActivity.this,
                               getPackageName() + ".fileprovider",
@@ -5337,6 +5379,22 @@ jobs:
 
               public class AppUpdateBridge {
                   // v1.0.45 — Kısayollarım ana ekran widget'ı: web'in son çizdiği kartların anlık görüntüsü.
+                  // v1.0.47 — Rutin sürüm: arka planda sessiz kurulum planla (Android 12+). Kod JS'ten metin olarak gelir.
+                  @JavascriptInterface
+                  public boolean scheduleSilentUpdate(String apkUrl, String versionCode, String versionName) {
+                      try {
+                          long code = Long.parseLong(String.valueOf(versionCode).replaceAll("[^0-9]", ""));
+                          return SilentUpdateWork.schedule(MainActivity.this, apkUrl, code, versionName);
+                      } catch (Throwable t) {
+                          return false;
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public String getUpdateStatusJson() {
+                      return VitalArcUpdater.statusJson(MainActivity.this).toString();
+                  }
+
                   @JavascriptInterface
                   public void setWidgetSnapshot(String json) {
                       VitalArcHomeWidget.saveSnapshot(MainActivity.this, json);
@@ -5357,6 +5415,7 @@ jobs:
                           obj.put("versionName", pInfo.versionName != null ? pInfo.versionName : "");
                           obj.put("supportsSelfUpdate", true);
                           obj.put("supportsHomeWidget", true);
+                          obj.put("supportsSilentUpdate", VitalArcUpdater.supportsSilent());
                           obj.put("canRequestPackageInstalls", canInstall);
                           obj.put("manufacturer", Build.MANUFACTURER != null ? Build.MANUFACTURER : "");
                       } catch (Exception ignored) {
@@ -5580,6 +5639,7 @@ jobs:
               @Override
               public void onResume() {
                   super.onResume();
+                  VitalArcUpdater.appInForeground = true;
                   activeInstance = new WeakReference<>(this);
                   GarminNotifHelper.clearStaleUpdateNotifications(this);
                   emitLocationStatus();
@@ -5597,6 +5657,12 @@ jobs:
                           );
                       }
                   }
+              }
+
+              @Override
+              public void onPause() {
+                  VitalArcUpdater.appInForeground = false;
+                  super.onPause();
               }
 
               @Override
@@ -6114,6 +6180,442 @@ jobs:
           }
           JAVA
 
+      - name: Write silent update installer (PackageInstaller session)
+        run: |
+          # v1.0.47 — Sessiz güncelleme: Android 12+ `PackageInstaller` oturumu + USER_ACTION_NOT_REQUIRED.
+          # Rutin sürümler arka planda (Wi-Fi, pil düşük değil, uygulama ön planda değilken) indirilip onaysız kurulur;
+          # uygulama içi "Şimdi Güncelle" de aynı oturumla kurar (ACTION_VIEW yalnız yedek).
+          JAVA_DIR="android/app/src/main/java/com/testworkteams/garmincoach"
+          mkdir -p "$JAVA_DIR"
+
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          xml = manifest_path.read_text(encoding="utf-8")
+          perm = '<uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />'
+          if "UPDATE_PACKAGES_WITHOUT_USER_ACTION" not in xml:
+              xml = xml.replace("<application", perm + "\n    <application", 1)
+          if "VitalArcUpdateStatusReceiver" not in xml:
+              xml = xml.replace("</application>", "\n".join([
+                  '        <receiver',
+                  '            android:name=".VitalArcUpdateStatusReceiver"',
+                  '            android:exported="false" />',
+                  '    </application>',
+              ]), 1)
+          manifest_path.write_text(xml, encoding="utf-8")
+          out = manifest_path.read_text(encoding="utf-8")
+          assert "UPDATE_PACKAGES_WITHOUT_USER_ACTION" in out, "silent update permission missing"
+          assert "VitalArcUpdateStatusReceiver" in out, "update status receiver missing"
+          print("Silent update manifest entries written")
+          PY
+
+          cat <<'JAVA' > "$JAVA_DIR/VitalArcUpdater.java"
+          package com.testworkteams.garmincoach;
+
+          import android.app.PendingIntent;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.content.pm.PackageInfo;
+          import android.content.pm.PackageInstaller;
+          import android.content.pm.PackageManager;
+          import android.content.pm.Signature;
+          import android.os.Build;
+          import java.io.BufferedInputStream;
+          import java.io.File;
+          import java.io.FileInputStream;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import java.io.OutputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.util.Arrays;
+          import java.util.Locale;
+          import org.json.JSONObject;
+
+          // Sessiz / uygulama içi APK kurulumu için ortak yardımcılar (indirme, doğrulama, PackageInstaller oturumu, durum kaydı).
+          public final class VitalArcUpdater {
+              static final String PREFS = "vitalarc_updater";
+              static final String ACTION_STATUS = "com.testworkteams.garmincoach.UPDATE_STATUS";
+              // MainActivity.onResume / onPause tutar; ön plandayken sessiz kurulum yapılmaz (kurulum uygulamayı kapatır).
+              public static volatile boolean appInForeground = false;
+
+              private VitalArcUpdater() {}
+
+              public static boolean supportsSilent() {
+                  return Build.VERSION.SDK_INT >= 31;
+              }
+
+              // MainActivity.isAllowedApkUrl ile aynı kural.
+              public static boolean isAllowedApkUrl(String url) {
+                  if (url == null) return false;
+                  String trimmed = url.trim();
+                  if (!trimmed.startsWith("https://github.com/testworkteams-png/GarminCoach/releases/download/")) return false;
+                  int qIdx = trimmed.indexOf('?');
+                  String pathPart = qIdx >= 0 ? trimmed.substring(0, qIdx) : trimmed;
+                  return pathPart.toLowerCase(Locale.US).endsWith(".apk");
+              }
+
+              public static long installedCode(Context ctx) {
+                  try {
+                      PackageInfo p = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+                      return Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : (long) p.versionCode;
+                  } catch (Exception e) {
+                      return 0L;
+                  }
+              }
+
+              public static String installerOf(Context ctx) {
+                  try {
+                      PackageManager pm = ctx.getPackageManager();
+                      if (Build.VERSION.SDK_INT >= 30) {
+                          String s = pm.getInstallSourceInfo(ctx.getPackageName()).getInstallingPackageName();
+                          return s != null ? s : "";
+                      }
+                      String s = pm.getInstallerPackageName(ctx.getPackageName());
+                      return s != null ? s : "";
+                  } catch (Throwable t) {
+                      return "";
+                  }
+              }
+
+              public static SharedPreferences prefs(Context ctx) {
+                  return ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+              }
+
+              public static void record(Context ctx, int status, String msg, long code) {
+                  String m = msg != null ? msg : "";
+                  if (m.length() > 120) m = m.substring(0, 120);
+                  prefs(ctx).edit()
+                      .putInt("last_status", status)
+                      .putString("last_msg", m)
+                      .putLong("last_code", code)
+                      .putLong("last_at", System.currentTimeMillis())
+                      .apply();
+              }
+
+              public static void setNeedsConfirm(Context ctx, boolean v, long code) {
+                  prefs(ctx).edit().putBoolean("needs_confirm", v).putLong("needs_confirm_code", code).apply();
+              }
+
+              public static JSONObject statusJson(Context ctx) {
+                  JSONObject o = new JSONObject();
+                  try {
+                      SharedPreferences sp = prefs(ctx);
+                      o.put("silent", supportsSilent());
+                      o.put("installer", installerOf(ctx));
+                      if (sp.contains("last_status")) {
+                          o.put("last_status", sp.getInt("last_status", 0));
+                          o.put("last_msg", sp.getString("last_msg", ""));
+                          o.put("last_code", sp.getLong("last_code", 0L));
+                          o.put("last_at", sp.getLong("last_at", 0L));
+                      }
+                      o.put("needs_confirm", sp.getBoolean("needs_confirm", false));
+                      o.put("needs_confirm_code", sp.getLong("needs_confirm_code", 0L));
+                      o.put("scheduled_code", sp.getLong("scheduled_code", 0L));
+                  } catch (Exception ignored) {
+                  }
+                  return o;
+              }
+
+              // HTTPS indirme: ilk adres izin listesinde olmalı, yönlendirmeler yalnız https (en çok 5). ZIP imzası + ≥500 KB.
+              public static File download(Context ctx, String url, String fileName) throws Exception {
+                  if (!isAllowedApkUrl(url)) throw new SecurityException("APK adresi izinli değil");
+                  File dir = new File(ctx.getCacheDir(), "updates");
+                  if (!dir.exists()) //noinspection ResultOfMethodCallIgnored
+                      dir.mkdirs();
+                  File part = new File(dir, fileName + ".part");
+                  File done = new File(dir, fileName);
+                  HttpURLConnection conn = null;
+                  try {
+                      String current = url.trim();
+                      for (int hop = 0; hop <= 5; hop++) {
+                          if (!current.startsWith("https://")) throw new SecurityException("Insecure redirect URL");
+                          conn = (HttpURLConnection) new URL(current).openConnection();
+                          conn.setInstanceFollowRedirects(false);
+                          conn.setConnectTimeout(20000);
+                          conn.setReadTimeout(30000);
+                          conn.setRequestProperty("User-Agent", "VitalArc-Android");
+                          int code = conn.getResponseCode();
+                          if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                              String loc = conn.getHeaderField("Location");
+                              conn.disconnect();
+                              conn = null;
+                              if (loc == null || loc.trim().isEmpty()) throw new IllegalStateException("Empty redirect");
+                              current = loc.trim();
+                              continue;
+                          }
+                          if (code != 200) throw new IllegalStateException("HTTP " + code);
+                          break;
+                      }
+                      if (conn == null) throw new IllegalStateException("Too many redirects");
+                      long total = 0L;
+                      byte[] magic = new byte[4];
+                      int magicLen = 0;
+                      try (InputStream in = new BufferedInputStream(conn.getInputStream());
+                           FileOutputStream out = new FileOutputStream(part)) {
+                          byte[] buf = new byte[16384];
+                          int r;
+                          while ((r = in.read(buf)) != -1) {
+                              if (magicLen < 4) {
+                                  int take = Math.min(4 - magicLen, r);
+                                  System.arraycopy(buf, 0, magic, magicLen, take);
+                                  magicLen += take;
+                              }
+                              out.write(buf, 0, r);
+                              total += r;
+                          }
+                          out.flush();
+                      }
+                      boolean zip = magicLen == 4 && magic[0] == 0x50 && magic[1] == 0x4B && magic[2] == 0x03 && magic[3] == 0x04;
+                      if (total < 500_000L || !zip) throw new IllegalStateException("Invalid APK payload");
+                      if (done.exists()) //noinspection ResultOfMethodCallIgnored
+                          done.delete();
+                      if (!part.renameTo(done)) throw new IllegalStateException("Rename failed");
+                      return done;
+                  } finally {
+                      if (conn != null) conn.disconnect();
+                      if (part.exists()) //noinspection ResultOfMethodCallIgnored
+                          part.delete();
+                  }
+              }
+
+              // null = geçerli; aksi halde neden. Paket adı aynı, sürüm kodu yüklüden büyük, imza (okunabiliyorsa) aynı.
+              @SuppressWarnings("deprecation")
+              public static String verify(Context ctx, File apk, long expectCode) {
+                  try {
+                      PackageManager pm = ctx.getPackageManager();
+                      int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+                      PackageInfo a = pm.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
+                      if (a == null) return "APK okunamadı";
+                      if (!ctx.getPackageName().equals(a.packageName)) return "Paket adı farklı";
+                      long code = Build.VERSION.SDK_INT >= 28 ? a.getLongVersionCode() : (long) a.versionCode;
+                      if (code <= installedCode(ctx)) return "Sürüm yüklü olandan yeni değil";
+                      if (expectCode > 0 && code < expectCode) return "Beklenen sürüm değil";
+                      Signature[] mine = signers(pm.getPackageInfo(ctx.getPackageName(), flags));
+                      Signature[] theirs = signers(a);
+                      if (mine != null && theirs != null && mine.length > 0 && theirs.length > 0
+                          && !Arrays.equals(mine[0].toByteArray(), theirs[0].toByteArray())) {
+                          return "İmza uyuşmuyor";
+                      }
+                      return null;
+                  } catch (Exception e) {
+                      return "Doğrulama hatası";
+                  }
+              }
+
+              @SuppressWarnings("deprecation")
+              private static Signature[] signers(PackageInfo p) {
+                  if (p == null) return null;
+                  if (Build.VERSION.SDK_INT >= 28) {
+                      if (p.signingInfo == null) return null;
+                      return p.signingInfo.hasMultipleSigners() ? p.signingInfo.getApkContentsSigners() : p.signingInfo.getSigningCertificateHistory();
+                  }
+                  return p.signatures;
+              }
+
+              public static long archiveCode(Context ctx, File apk) {
+                  try {
+                      PackageInfo a = ctx.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+                      if (a == null) return 0L;
+                      return Build.VERSION.SDK_INT >= 28 ? a.getLongVersionCode() : (long) a.versionCode;
+                  } catch (Exception e) {
+                      return 0L;
+                  }
+              }
+
+              // PackageInstaller oturumu. interactive=false → sessiz deneme (onay isterse kaydedilir, ekran açılmaz).
+              public static void install(Context ctx, File apk, long code, String name, boolean interactive) throws Exception {
+                  Context app = ctx.getApplicationContext();
+                  PackageInstaller installer = app.getPackageManager().getPackageInstaller();
+                  PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                  params.setAppPackageName(app.getPackageName());
+                  params.setSize(apk.length());
+                  if (Build.VERSION.SDK_INT >= 31) {
+                      params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+                  }
+                  int sessionId = installer.createSession(params);
+                  try (PackageInstaller.Session session = installer.openSession(sessionId)) {
+                      try (OutputStream out = session.openWrite("base.apk", 0, apk.length());
+                           InputStream in = new FileInputStream(apk)) {
+                          byte[] buf = new byte[65536];
+                          int r;
+                          while ((r = in.read(buf)) != -1) out.write(buf, 0, r);
+                          session.fsync(out);
+                      }
+                      Intent cb = new Intent(app, VitalArcUpdateStatusReceiver.class);
+                      cb.setAction(ACTION_STATUS);
+                      cb.putExtra("interactive", interactive);
+                      cb.putExtra("version_code", code);
+                      cb.putExtra("version_name", name != null ? name : "");
+                      cb.putExtra("apk_path", apk.getAbsolutePath());
+                      int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+                      PendingIntent pi = PendingIntent.getBroadcast(app, 306000 + (sessionId & 0xFFF), cb, fl);
+                      session.commit(pi.getIntentSender());
+                      record(app, 100, interactive ? "commit (interactive)" : "commit (silent)", code);
+                  } catch (Exception e) {
+                      try {
+                          installer.abandonSession(sessionId);
+                      } catch (Exception ignored) {
+                      }
+                      throw e;
+                  }
+              }
+
+              public static void emitToJs(String state, String message) {
+                  try {
+                      JSONObject o = new JSONObject();
+                      o.put("state", state);
+                      o.put("percent", 100);
+                      if (message != null) o.put("message", message);
+                      MainActivity.evalJsIfAlive("window.VitalArcUpdater && window.VitalArcUpdater.onNativeUpdateState(" + JSONObject.quote(o.toString()) + ");");
+                  } catch (Exception ignored) {
+                  }
+              }
+          }
+          JAVA
+
+          cat <<'JAVA' > "$JAVA_DIR/VitalArcUpdateStatusReceiver.java"
+          package com.testworkteams.garmincoach;
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.pm.PackageInstaller;
+          import android.os.Build;
+
+          // PackageInstaller oturum sonucu. Uygulamanın kendini güncellemesinde başarı genelde gelmez (süreç kapanır);
+          // başarı MY_PACKAGE_REPLACED ile (GarminBootReceiver) kaydedilir.
+          public class VitalArcUpdateStatusReceiver extends BroadcastReceiver {
+              @Override
+              @SuppressWarnings("deprecation")
+              public void onReceive(Context context, Intent intent) {
+                  if (intent == null) return;
+                  Context app = context.getApplicationContext();
+                  int st = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999);
+                  String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+                  boolean interactive = intent.getBooleanExtra("interactive", false);
+                  long code = intent.getLongExtra("version_code", 0L);
+                  VitalArcUpdater.record(app, st, msg, code);
+
+                  if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                      Intent confirm = Build.VERSION.SDK_INT >= 33
+                          ? intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class)
+                          : (Intent) intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                      if (interactive && confirm != null && VitalArcUpdater.appInForeground) {
+                          try {
+                              confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                              app.startActivity(confirm);
+                              VitalArcUpdater.emitToJs("installing", null);
+                              return;
+                          } catch (Exception ignored) {
+                          }
+                      }
+                      // Sessiz kurulum bu cihazda bir kez onay istiyor: arka planda ekran açılamaz; uygulama içinde gösterilir.
+                      VitalArcUpdater.setNeedsConfirm(app, true, code);
+                      if (interactive) VitalArcUpdater.emitToJs("install_incomplete", null);
+                      return;
+                  }
+                  if (st == PackageInstaller.STATUS_SUCCESS) {
+                      VitalArcUpdater.setNeedsConfirm(app, false, 0L);
+                      return;
+                  }
+                  if (interactive) {
+                      // Kullanıcı vazgeçtiyse "kurulum tamamlanmadı"; oturum başka nedenle reddedildiyse eski kurulum ekranı denenir
+                      // (Samsung Otomatik Engelleyici onu da engellerse uygulamadaki Samsung ipucu görünür).
+                      String path = intent.getStringExtra("apk_path");
+                      if (st != PackageInstaller.STATUS_FAILURE_ABORTED && path != null && MainActivity.legacyInstallIfAlive(path)) return;
+                      VitalArcUpdater.emitToJs("install_incomplete", msg);
+                  }
+              }
+          }
+          JAVA
+
+          cat <<'KOTLIN' > "$JAVA_DIR/SilentUpdateWorker.kt"
+          package com.testworkteams.garmincoach
+
+          import android.content.Context
+          import android.os.Build
+          import androidx.work.BackoffPolicy
+          import androidx.work.Constraints
+          import androidx.work.CoroutineWorker
+          import androidx.work.ExistingWorkPolicy
+          import androidx.work.NetworkType
+          import androidx.work.OneTimeWorkRequestBuilder
+          import androidx.work.WorkManager
+          import androidx.work.WorkerParameters
+          import androidx.work.workDataOf
+          import java.io.File
+          import java.util.concurrent.TimeUnit
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.withContext
+
+          // v1.0.47 — Rutin sürümün sessiz kurulumu: Wi-Fi + pil düşük değil; uygulama ön plandaysa 15 dk sonra yeniden dener.
+          object SilentUpdateWork {
+              private const val NAME = "vitalarc_silent_update"
+
+              @JvmStatic
+              fun schedule(ctx: Context, apkUrl: String, versionCode: Long, versionName: String?): Boolean {
+                  if (Build.VERSION.SDK_INT < 31) return false
+                  if (!VitalArcUpdater.isAllowedApkUrl(apkUrl)) return false
+                  if (versionCode <= VitalArcUpdater.installedCode(ctx)) return false
+                  val sp = VitalArcUpdater.prefs(ctx)
+                  val same = sp.getLong("scheduled_code", 0L) == versionCode
+                  sp.edit().putLong("scheduled_code", versionCode).apply()
+                  val req = OneTimeWorkRequestBuilder<SilentUpdateWorker>()
+                      .setInputData(workDataOf("apk_url" to apkUrl, "version_code" to versionCode, "version_name" to (versionName ?: "")))
+                      .setConstraints(
+                          Constraints.Builder()
+                              .setRequiredNetworkType(NetworkType.UNMETERED)
+                              .setRequiresBatteryNotLow(true)
+                              .build()
+                      )
+                      .setBackoffCriteria(BackoffPolicy.LINEAR, 15, TimeUnit.MINUTES)
+                      .build()
+                  WorkManager.getInstance(ctx).enqueueUniqueWork(
+                      NAME,
+                      if (same) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE,
+                      req
+                  )
+                  return true
+              }
+          }
+
+          class SilentUpdateWorker(
+              appContext: Context,
+              workerParams: WorkerParameters
+          ) : CoroutineWorker(appContext, workerParams) {
+              override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+                  val ctx = applicationContext
+                  val code = inputData.getLong("version_code", 0L)
+                  val url = inputData.getString("apk_url") ?: return@withContext Result.failure()
+                  val name = inputData.getString("version_name")
+                  // Kurulum süreci kapatır ve iş yeniden çalışabilir: önce "zaten yüklü mü" bakılır.
+                  if (code <= VitalArcUpdater.installedCode(ctx)) return@withContext Result.success()
+                  if (runAttemptCount > 24) return@withContext Result.failure()
+                  if (VitalArcUpdater.appInForeground) return@withContext Result.retry()
+                  try {
+                      val fileName = "VitalArc-silent-$code.apk"
+                      val cached = File(File(ctx.cacheDir, "updates"), fileName)
+                      val apk = if (cached.exists() && VitalArcUpdater.verify(ctx, cached, code) == null) cached
+                          else VitalArcUpdater.download(ctx, url, fileName)
+                      val bad = VitalArcUpdater.verify(ctx, apk, code)
+                      if (bad != null) {
+                          VitalArcUpdater.record(ctx, -100, bad, code)
+                          apk.delete()
+                          return@withContext Result.failure()
+                      }
+                      if (VitalArcUpdater.appInForeground) return@withContext Result.retry()
+                      VitalArcUpdater.install(ctx, apk, code, name, false)
+                      Result.success()
+                  } catch (e: Exception) {
+                      VitalArcUpdater.record(ctx, -101, e.message ?: "indirme/kurulum hatası", code)
+                      Result.retry()
+                  }
+              }
+          }
+          KOTLIN
+
       - name: Sync Capacitor Android
         run: npx cap sync android
 
@@ -6159,16 +6661,24 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CUSTOM_NOTES: ${{ github.event.inputs.release_notes }}
+          NOTIFY_LEVEL: ${{ github.event.inputs.notify_level || 'routine' }}
         run: |
+          # v1.0.47 — Duyuru seviyesi sürüm notuna yazılır; garmin-coach-engine v98+ `notify:` satırını okur.
+          case "$NOTIFY_LEVEL" in important) ;; *) NOTIFY_LEVEL="routine" ;; esac
           if [ -n "$CUSTOM_NOTES" ]; then
-            NOTES="$CUSTOM_NOTES"
+            NOTES="$CUSTOM_NOTES
+
+          versionCode: ${VERSION_CODE}
+          notify: ${NOTIFY_LEVEL}"
           else
             COMMIT_MSG="$(git log -1 --pretty=%s)"
             NOTES="Sabit Release Keystore ile imzalı VitalArc ${RELEASE_TAG} (versionCode: ${VERSION_CODE}).
 
           Son değişiklik: ${COMMIT_MSG}
 
-          VitalArc uygulaması içinden tek dokunuşla doğrudan güncelleyebilirsiniz."
+          VitalArc uygulaması içinden tek dokunuşla doğrudan güncelleyebilirsiniz.
+
+          notify: ${NOTIFY_LEVEL}"
           fi
 
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then

@@ -1,7 +1,9 @@
 (function () {
   const DEFAULT_REPO_URL = "https://github.com/testworkteams-png/GarminCoach";
   const DISMISS_STORAGE_KEY = "vitalarc_update_dismiss_v1";
-  const WEB_BUILD_VERSION = "v217";
+  const WEB_BUILD_VERSION = "v218";
+  const LAST_APK_KEY = "vitalarc_last_apk_code_v1";
+  const SILENT_ASKED_KEY = "vitalarc_silent_scheduled_v1";
   window.__VITALARC_SW_VERSION = WEB_BUILD_VERSION;
 
   const _state = {
@@ -64,6 +66,7 @@
           versionCode: Number(parsed.versionCode || 0),
           versionName: parsed.versionName || null,
           manufacturer: parsed.manufacturer || null,
+          supportsSilentUpdate: Boolean(parsed.supportsSilentUpdate && window.VitalArcApp?.scheduleSilentUpdate),
         };
         parsedNative = true;
       }
@@ -101,6 +104,46 @@
   function getApkDownloadUrl() {
     const cleanRepo = String(_state.remote?.obtainium_repo_url || DEFAULT_REPO_URL).replace(/\/+$/, "");
     return _state.remote?.apk_url || `${cleanRepo}/releases/latest`;
+  }
+
+  // v218 — Sessiz güncelleme (APK v1.0.47+, Android 12+): yerel durum (kurulum kaynağı, son oturum sonucu, onay gerekiyor mu).
+  function getUpdateStatus() {
+    try {
+      const raw = window.VitalArcApp?.getUpdateStatusJson?.();
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Rutin ya da önemli fark etmez: güncelleme varsa ve cihaz destekliyorsa arka planda sessiz kurulum planlanır
+  // (Wi-Fi, uygulama ön planda değilken). Aynı sürüm için oturum başına bir kez.
+  function maybeScheduleSilent() {
+    const info = _state.installed || getInstalledInfo();
+    const remote = _state.remote;
+    if (!info.supportsSilentUpdate || !remote) return;
+    const code = Number(remote.latest_version_code || 0);
+    if (!(code > info.versionCode)) return;
+    try {
+      if (sessionStorage.getItem(SILENT_ASKED_KEY) === String(code)) return;
+      sessionStorage.setItem(SILENT_ASKED_KEY, String(code));
+    } catch (_) {}
+    try {
+      window.VitalArcApp.scheduleSilentUpdate(getApkDownloadUrl(), String(code), String(remote.latest_version_name || ""));
+    } catch (_) {}
+  }
+
+  // Güncelleme kurulduktan sonraki ilk açılışta kısa bilgi (bildirim yerine).
+  function announceInstalledOnce() {
+    const info = _state.installed || getInstalledInfo();
+    if (!info.isAndroidNative || info.isLegacyApk || !(info.versionCode > 0)) return;
+    try {
+      const prev = Number(localStorage.getItem(LAST_APK_KEY) || 0);
+      localStorage.setItem(LAST_APK_KEY, String(info.versionCode));
+      if (prev > 0 && info.versionCode > prev) {
+        setTimeout(() => _state.toast?.(`VitalArc v${info.versionName || info.versionCode} sürümüne güncellendi.`), 1200);
+      }
+    } catch (_) {}
   }
 
   function getDismissedInfo() {
@@ -359,6 +402,16 @@
       return;
     }
 
+    // v218 — Duyuru seviyesi: rutin sürümde şerit yok (sessiz kurulum ya da Ayarlar'dan elle). İstisna: sessiz kurulum
+    // bu cihazda bir kez onay istedi → tek seferlik "bir kez onayla, sonrakiler sessiz" şeridi.
+    const ust = info.supportsSilentUpdate ? getUpdateStatus() : null;
+    const needsConfirm = Boolean(ust?.needs_confirm && Number(ust.needs_confirm_code || 0) >= latestCode);
+    const isRoutine = remote.notify_level === "routine";
+    if (isRoutine && !needsConfirm && !opts?.manual && dl.state === "idle") {
+      bannerEl.classList.add("hidden");
+      return;
+    }
+
     if (!opts?.manual && dl.state === "idle") {
       const dis = getDismissedInfo();
       if (dis && Number(dis.versionCode) === latestCode && Date.now() - Number(dis.at || 0) < 24 * 3600 * 1000) {
@@ -368,7 +421,9 @@
     }
 
     const verLabel = remote.latest_version_name ? `v${remote.latest_version_name}` : `#${latestCode}`;
-    const subCopy = info.supportsSelfUpdate
+    const subCopy = needsConfirm
+      ? `Yüklü: ${installedLabel} · Bir kez onaylarsan sonraki güncellemeler arka planda, sana sormadan kurulur.`
+      : info.supportsSelfUpdate
       ? `Yüklü: ${installedLabel} · Tek dokunuşla uygulama içinden indirip güncelleyebilirsiniz.`
       : `Yüklü: ${installedLabel} · Tek seferlik APK güncellemesi; sonraki sürümler uygulama içinden otomatik kurulur.`;
     const progressHtml = renderProgressMarkup(dl);
@@ -468,8 +523,13 @@
       : _state.checking
       ? "Kontrol ediliyor..."
       : "--";
+    const ust = info.supportsSilentUpdate ? getUpdateStatus() : null;
     const statusText = !info.isAndroidNative
       ? "Android APK güncellemeleri doğrudan uygulama içinden indirilir"
+      : info.supportsSilentUpdate
+      ? ust?.needs_confirm
+        ? "Sessiz güncelleme için bir kez onay gerekiyor — Şimdi Güncelle'ye dokun"
+        : "Güncellemeler Wi-Fi'de, uygulamayı kullanmadığın bir anda sessizce kurulur"
       : info.supportsSelfUpdate
       ? info.canRequestPackageInstalls
         ? "Uygulama içi direkt güncelleme hazır — tek dokunuşla kurulur"
@@ -503,7 +563,7 @@
           ? `<div class="toggle-row updater-notify-row">
         <div class="st-toggle-copy">
           <div class="st-toggle-title">Güncelleme bildirimleri</div>
-          <div class="st-toggle-sub">Yeni APK çıkınca telefona ve Garmin saate bildirim: İndir · Ertele · Atla</div>
+          <div class="st-toggle-sub">Yalnız önemli sürümlerde telefona ve Garmin saate bildirim: İndir · Ertele · Atla. Rutin sürümler bildirimsiz kurulur.</div>
         </div>
         <label class="toggle-switch" aria-label="Güncelleme bildirimleri">
           <input type="checkbox" ${_state.notifyPref ? "checked" : ""} ${_state.notifySaving ? "disabled" : ""} onchange="window.VitalArcUpdater.setUpdateNotify(this.checked)" />
@@ -539,6 +599,7 @@
       const json = await res.json();
       if (res.ok && json.ok) {
         _state.remote = json;
+        maybeScheduleSilent();
         if (opts?.manual) {
           const info = _state.installed || getInstalledInfo();
           if (info.isAndroidNative && Number(json.latest_version_code || 0) > info.versionCode) {
@@ -565,6 +626,7 @@
     _state.publishableKey = cfg?.publishableKey || _state.publishableKey || "";
     if (cfg?.toast) _state.toast = cfg.toast;
     getInstalledInfo();
+    announceInstalledOnce();
     renderVersionTags();
     renderSettingsCard();
     if (!_state.visBound && typeof document !== "undefined") {
@@ -624,12 +686,14 @@
       }
     } catch (_) {}
 
+    const update = platform === "android_apk" ? getUpdateStatus() : null;
     return {
       web: WEB_BUILD_VERSION,
       platform,
       apk_name: platform === "android_apk" ? info.versionName : null,
       apk_code: platform === "android_apk" ? info.versionCode : null,
       device,
+      ...(update ? { update } : {}),
     };
   }
 
@@ -672,7 +736,9 @@
         prev.platform !== ci.platform ||
         (prev.apk_name || null) !== (ci.apk_name || null) ||
         (prev.device?.model || null) !== (ci.device.model || null) ||
-        (prev.device?.os || null) !== (ci.device.os || null);
+        (prev.device?.os || null) !== (ci.device.os || null) ||
+        (ci.update && (Number(prev.update?.last_status ?? -9999) !== Number(ci.update.last_status ?? -9999) ||
+          Number(prev.update?.last_code || 0) !== Number(ci.update.last_code || 0)));
       if (!changed && Date.now() - prevAt < 24 * 60 * 60 * 1000) return;
       await apiCallFn({ action: "reportClientInfo", ...ci });
     } catch (_) {}
@@ -694,5 +760,6 @@
     openSecuritySettings,
     syncUserPrefs,
     setUpdateNotify,
+    getUpdateStatus,
   };
 })();
