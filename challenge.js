@@ -153,6 +153,8 @@
   let trackAnimated = false;
   // v259 — Haftalık hedef grup başına (kurucu belirler; varsayılan 70.000).
   const goal = () => Number(group?.weekly_goal) || 70000;
+  // v260 — haftada en fazla 2 değişiklik (Pazartesi 00:00 TR yenilenir); sunucu doğrular.
+  const goalLeft = () => Math.max(0, Number(group?.goal_changes_left ?? 2));
   const DAY = 86400000;
 
   // Haftanın geçen kısmı (0–1), hafta Pazartesi 00:00 (TR) başlar.
@@ -300,7 +302,7 @@
           <div class="ch-inline">
             <button type="button" class="btn btn-sm ch-btn" data-ch-act="rename">Adı değiştir</button>
             <button type="button" class="btn btn-sm ch-btn" data-ch-act="newcode">Kodu yenile</button>
-            <button type="button" class="btn btn-sm ch-btn" data-ch-act="goal">Hedefi değiştir</button>
+            <button type="button" class="btn btn-sm ch-btn" data-ch-act="goal">Hedefi değiştir · ${goalLeft() > 0 ? `${goalLeft()} hak` : "Pazartesi"}</button>
           </div>
           ${rows.filter((r) => !r.is_me).map((r) => `<div class="ch-head ch-member"><span>${esc(r.display_name)} <span class="ch-muted">· ${esc(r.device)}</span></span>
             <button type="button" class="ch-kick" data-ch-act="kick" data-ch-ref="${esc(r.member_ref)}" data-ch-name="${esc(r.display_name)}">Çıkar</button></div>`).join("")}
@@ -423,12 +425,27 @@
       if (!name || name === group.name) return;
       rpc = () => sb.rpc("challenge_rename", { p_group: group.group_id, p_name: name });
     } else if (kind === "goal") {
-      const raw = window.prompt("Grubun haftalık adım hedefi (10.000–300.000). Pistte bir tur bu kadar.", String(goal()));
+      if (goalLeft() < 1) return toast("Bu hafta hedefi 2 kez değiştirdin; Pazartesi yenilenir");
+      const raw = window.prompt(`Grubun haftalık adım hedefi (10.000–300.000). Bu hafta ${goalLeft()} değişiklik hakkın var; gruptakilere bildirim gider.`, String(goal()));
       if (raw == null) return;
       const val = Math.round(Number(String(raw).replace(/[^\d]/g, "")) / 1000) * 1000;
       if (!(val >= 10000 && val <= 300000)) return toast("Hedef 10.000 ile 300.000 adım arasında olmalı");
       if (val === goal()) return;
-      rpc = () => sb.rpc("challenge_set_goal", { p_group: group.group_id, p_goal: val });
+      // Değiştirme + üyelere bildirim tek sunucu işlemi (motor v108 challengeSetGoal).
+      rpc = async () => {
+        try {
+          const { data, error } = await sb.functions.invoke("garmin-coach-engine", {
+            body: { action: "challengeSetGoal", group_id: group.group_id, goal: val },
+          });
+          if (error) {
+            const j = await error.context?.json?.().catch(() => null);
+            return { error: j?.error || error.message || "Hedef değiştirilemedi" };
+          }
+          return data?.ok ? {} : { error: data?.error || "Hedef değiştirilemedi" };
+        } catch (e) {
+          return { error: e?.message || "Hedef değiştirilemedi" };
+        }
+      };
     } else if (kind === "newcode") {
       if (!window.confirm("Yeni davet kodu oluşturulsun mu? Eski kod ve eski davet linkleri çalışmaz; gruptakiler etkilenmez.")) return;
       rpc = () => sb.rpc("challenge_new_code", { p_group: group.group_id });
@@ -456,7 +473,7 @@
       leave: "Gruptan ayrıldın",
       rename: "Grup adı değişti",
       newcode: "Yeni davet kodu hazır",
-      goal: "Haftalık hedef güncellendi",
+      goal: "Hedef güncellendi · gruba bildirim gitti",
       kick: "Üye gruptan çıkarıldı",
       delete: "Grup silindi",
     };

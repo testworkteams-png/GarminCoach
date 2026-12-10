@@ -5412,6 +5412,30 @@ Deno.serve(async (req: Request) => {
       return reply({ ok: true });
     }
 
+    // v108 — Mücadele haftalık hedefi: yalnız kurucu, haftada en fazla 2 kez (SQL doğrular); diğer üyelere bildirim.
+    if (action === "challengeSetGoal") {
+      if (!authUser) return reply({ ok: false, error: "Oturum gerekli." }, 401);
+      const { data: rec, error: gErr } = await supabase.rpc("challenge_goal_change_record", {
+        p_owner: authUser.id,
+        p_group: String(body?.group_id || ""),
+        p_goal: Math.round(Number(body?.goal) || 0),
+      });
+      if (gErr) return reply({ ok: false, error: String(gErr.message || gErr).replace(/^.*?ERROR:\s*/i, "") }, 400);
+      const row = Array.isArray(rec) ? rec[0] : rec;
+      if (!row) return reply({ ok: false, error: "Grup bulunamadı." }, 400);
+      const nf = (n: number) => Number(n || 0).toLocaleString("tr-TR");
+      const users: string[] = Array.isArray(row.notify_users) ? row.notify_users : [];
+      await Promise.allSettled(users.map((uid) => sendUserNotification(supabase, uid, {
+        type: "CHALLENGE",
+        title: `🎯 ${row.owner_name} haftalık hedefi ${nf(row.new_goal)} yaptı`,
+        body: `${row.group_name}: hedef ${nf(row.old_goal)} → ${nf(row.new_goal)} adım. Pistteki tur buna göre.`,
+        report_date: challengeIstNow().today,
+        payload: { kind: "challenge_goal", tab: "challenge", group_id: String(body?.group_id || "") },
+        color: "#d4943a",
+      })));
+      return reply({ ok: true, goal: row.new_goal, changes_left: row.changes_left, notified: users.length });
+    }
+
     if (action === "purgeDeletedAccounts") {
       if (authUser || !(await verifyCronSecret(req, supabase))) {
         return reply({ ok: false, error: "Yetkisiz cron çağrısı." }, 401);
