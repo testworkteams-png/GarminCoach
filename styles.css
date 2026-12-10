@@ -20656,3 +20656,8 @@ html[data-theme="weather_sunny"] #telemetry-ribbon[data-atmo="weather_sunny"]:no
 .acct-del-error { margin: 4px 0 8px; font-size: 13px; color: var(--red); }
 .acct-del-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 #account-pending-modal { z-index: 10050; }
+
+/* v241 — Tüm kayıtlar: PDF paylaş; Günlük veri ekle bağlantıya indi */
+.ar-btn-ghost:disabled { opacity: 0.5; cursor: progress; }
+.ar-add-link { display: block; margin: 10px auto 0; min-height: 40px; padding: 0 14px; border: none; background: transparent; color: var(--text-secondary); font: inherit; font-size: 14px; cursor: pointer; }
+.ar-add-link:hover { color: var(--text); }

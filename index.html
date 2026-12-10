@@ -1748,11 +1748,12 @@
           <button type="button" class="ar-range-btn" data-ar-range="365">1 yıl</button>
         </div>
         <div class="ar-table" id="archive-table" aria-live="polite"></div>
-        <p class="ar-hint">Bir güne dokununca o günün ayrıntısı açılır: her değerin hangi cihazdan geldiği.</p>
+        <p class="ar-hint">Bir güne dokununca o günün ayrıntısı açılır: her değerin hangi cihazdan geldiği. PDF, seçili değer türü ve dönemle hazırlanır.</p>
         <div class="ar-actions">
           <button type="button" class="ar-btn-primary" onclick="exportCsv()">CSV indir</button>
-          <button type="button" class="ar-btn-ghost" onclick="openBiometricModal()">Günlük veri ekle</button>
+          <button type="button" class="ar-btn-ghost" id="btn-archive-pdf" onclick="exportArchivePdf()">PDF paylaş</button>
         </div>
+        <button type="button" class="ar-add-link" onclick="openBiometricModal()">+ Günlük veri ekle</button>
         <h3 class="ar-sec">BELGELER</h3>
         <div class="ar-docs">
           <button type="button" class="ar-doc" onclick="openProfileTab('workouts')">

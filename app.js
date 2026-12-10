@@ -8635,21 +8635,25 @@ function arDetailHtml(iso, b, bp, w) {
   return `<div class="ar-detail" id="ar-detail-${escapeHtml(iso)}">${html || '<div class="ar-dnote">Bu gün için kayıt yok.</div>'}</div>`;
 }
 
-function renderArchiveNow() {
-  const host = document.getElementById("archive-table");
-  if (!host) return;
+// v241 — Ekrandaki tablo ve PDF aynı veriyi kullanır (seçili değer türü + dönem).
+function arCollect() {
   const todayIso = getIstanbulTodayIso();
-  const yIso = new Date(Date.parse(`${todayIso}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
   const fromIso = new Date(Date.parse(`${todayIso}T12:00:00Z`) - (AR_STATE.range - 1) * 864e5).toISOString().slice(0, 10);
-
   const bioMap = new Map((state.biometrics || []).map((b) => [String(b.log_date || "").slice(0, 10), b]));
   const bpMap = arGroupByIstDay(window.VitalArcCardio?.getBpLogs?.());
   const wMap = arGroupByIstDay(window.GarminBodyScale?.getRecords?.());
   const cols = AR_COLS[AR_STATE.metric] || AR_COLS.all;
-
   const days = [...new Set([...bioMap.keys(), ...bpMap.keys(), ...wMap.keys()])]
     .filter((d) => d && d >= fromIso && d <= todayIso)
     .sort((a, b) => (a < b ? 1 : -1));
+  return { todayIso, fromIso, bioMap, bpMap, wMap, cols, days };
+}
+
+function renderArchiveNow() {
+  const host = document.getElementById("archive-table");
+  if (!host) return;
+  const { todayIso, bioMap, bpMap, wMap, cols, days } = arCollect();
+  const yIso = new Date(Date.parse(`${todayIso}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
 
   const tpl = AR_STATE.metric === "all"
     ? "grid-template-columns: 50px 30px 38px 30px 36px 50px minmax(0,1fr);"
@@ -8701,6 +8705,215 @@ document.addEventListener("click", (ev) => {
 
 window.renderArchive = function () {
   renderArchiveNow();
+};
+
+// v241 — Tüm kayıtlar › PDF paylaş: seçili görünümün tablosu A4 sayfalara (canvas → JPEG) çizilir, çok sayfalı PDF olur.
+const AR_METRIC_TR = { all: "Hepsi", sleep: "Uyku", hr: "Nabız", hrv: "HRV", steps: "Adım", bp: "Tansiyon", weight: "Kilo" };
+const AR_PDF_W = 1240; // A4, 150 dpi
+const AR_PDF_H = 1754;
+const AR_PDF_FULL_DAY = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", year: "numeric", weekday: "short", timeZone: "UTC" });
+
+function arPdfFromJpegs(pages) {
+  const enc = new TextEncoder();
+  const chunks = [];
+  const offs = [];
+  let len = 0;
+  const add = (x) => {
+    const b = typeof x === "string" ? enc.encode(x) : x;
+    chunks.push(b);
+    len += b.length;
+  };
+  const W = 595.28;
+  const H = 841.89;
+  const n = pages.length;
+  // 1 katalog, 2 sayfalar, 3 bilgi; her sayfa için: sayfa, görsel, içerik
+  const pageId = (i) => 4 + i * 3;
+  add("%PDF-1.4\n");
+  offs[1] = len;
+  add("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+  offs[2] = len;
+  add(`2 0 obj\n<< /Type /Pages /Kids [${pages.map((_, i) => `${pageId(i)} 0 R`).join(" ")}] /Count ${n} >>\nendobj\n`);
+  offs[3] = len;
+  add("3 0 obj\n<< /Title (VitalArc Tum Kayitlar) /Producer (VitalArc) >>\nendobj\n");
+  pages.forEach((pg, i) => {
+    const p = pageId(i);
+    offs[p] = len;
+    add(`${p} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${p + 1} 0 R >> >> /Contents ${p + 2} 0 R >>\nendobj\n`);
+    offs[p + 1] = len;
+    add(`${p + 1} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.bytes.length} >>\nstream\n`);
+    add(pg.bytes);
+    add("\nendstream\nendobj\n");
+    const content = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+    offs[p + 2] = len;
+    add(`${p + 2} 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n`);
+  });
+  const total = 4 + n * 3;
+  const xref = len;
+  let x = `xref\n0 ${total}\n0000000000 65535 f \n`;
+  for (let i = 1; i < total; i++) x += `${String(offs[i]).padStart(10, "0")} 00000 n \n`;
+  add(x);
+  add(`trailer\n<< /Size ${total} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(chunks, { type: "application/pdf" });
+}
+
+function arDrawPdfPages(data) {
+  const { cols, fromIso, todayIso, rows } = data;
+  const M = 80;
+  const ROW_H = 36;
+  const FONT = "'IBM Plex Sans', -apple-system, sans-serif";
+  const MONO = "'IBM Plex Mono', ui-monospace, monospace";
+  const dayW = 260;
+  const colW = (AR_PDF_W - 2 * M - dayW) / cols.length;
+  const fmt = (iso) => AR_PDF_FULL_DAY.format(new Date(`${iso}T12:00:00Z`));
+  const name = String(state.settings?.display_name || "").trim();
+  const headerH = 250;
+  const footerH = 90;
+  const perFirst = Math.floor((AR_PDF_H - headerH - footerH - ROW_H) / ROW_H);
+  const perNext = Math.floor((AR_PDF_H - M - footerH - ROW_H) / ROW_H);
+  const chunks = [];
+  for (let i = 0; i < rows.length || !chunks.length; ) {
+    const per = chunks.length ? perNext : perFirst;
+    chunks.push(rows.slice(i, i + per));
+    i += per;
+    if (!rows.length) break;
+  }
+  return chunks.map((chunk, pi) => {
+    const cv = document.createElement("canvas");
+    cv.width = AR_PDF_W;
+    cv.height = AR_PDF_H;
+    const g = cv.getContext("2d");
+    g.fillStyle = "#ffffff";
+    g.fillRect(0, 0, AR_PDF_W, AR_PDF_H);
+    g.textBaseline = "middle";
+    let y = M;
+    if (pi === 0) {
+      g.fillStyle = "#a86d1c";
+      g.font = `600 22px ${MONO}`;
+      g.fillText("VITALARC · TÜM KAYITLAR", M, y);
+      g.fillStyle = "#161714";
+      g.font = `600 46px ${FONT}`;
+      g.fillText(`${AR_METRIC_TR[AR_STATE.metric] || "Hepsi"} · ${fmt(fromIso)} – ${fmt(todayIso)}`, M, y + 58);
+      g.fillStyle = "#52544d";
+      g.font = `400 24px ${FONT}`;
+      g.fillText(`${name ? `${name} · ` : ""}${rows.length} gün · Kaynak: ${arWatchSource()}${AR_STATE.metric === "bp" || AR_STATE.metric === "all" ? " (tansiyon: ölçüm cihazı)" : ""}`, M, y + 108);
+      g.fillText(`Oluşturma: ${new Date().toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "medium", timeStyle: "short" })}`, M, y + 142);
+      y = headerH;
+    }
+    // tablo başlığı
+    g.fillStyle = "#f1f2ee";
+    g.fillRect(M, y, AR_PDF_W - 2 * M, ROW_H);
+    g.fillStyle = "#52544d";
+    g.font = `600 21px ${FONT}`;
+    g.fillText("Gün", M + 12, y + ROW_H / 2);
+    cols.forEach(([h], ci) => {
+      g.textAlign = "right";
+      g.fillText(h, M + dayW + colW * (ci + 1) - 12, y + ROW_H / 2);
+      g.textAlign = "left";
+    });
+    y += ROW_H;
+    chunk.forEach((r, ri) => {
+      if (ri % 2 === 1) {
+        g.fillStyle = "#f8f8f5";
+        g.fillRect(M, y, AR_PDF_W - 2 * M, ROW_H);
+      }
+      g.fillStyle = "#161714";
+      g.font = `400 21px ${FONT}`;
+      g.fillText(fmt(r.iso), M + 12, y + ROW_H / 2);
+      g.font = `400 21px ${MONO}`;
+      r.cells.forEach((c, ci) => {
+        g.textAlign = "right";
+        g.fillStyle = c == null ? "#9d9f96" : "#161714";
+        g.fillText(c == null ? "—" : c, M + dayW + colW * (ci + 1) - 12, y + ROW_H / 2);
+        g.textAlign = "left";
+      });
+      y += ROW_H;
+    });
+    if (!rows.length) {
+      g.fillStyle = "#52544d";
+      g.font = `400 24px ${FONT}`;
+      g.fillText("Bu dönemde kayıt yok.", M + 12, y + 30);
+    }
+    g.strokeStyle = "rgba(22,23,20,0.12)";
+    g.beginPath();
+    g.moveTo(M, AR_PDF_H - footerH + 20);
+    g.lineTo(AR_PDF_W - M, AR_PDF_H - footerH + 20);
+    g.stroke();
+    g.fillStyle = "#787a72";
+    g.font = `400 19px ${FONT}`;
+    g.fillText("VitalArc · Kişisel kayıt; tıbbi tanı yerine geçmez.", M, AR_PDF_H - footerH + 50);
+    g.textAlign = "right";
+    g.fillText(`Sayfa ${pi + 1} / ${chunks.length}`, AR_PDF_W - M, AR_PDF_H - footerH + 50);
+    g.textAlign = "left";
+    return cv;
+  });
+}
+
+async function arDeliverPdf(blob, filename) {
+  // APK: WebView dosya indiremez → kullanıcının kendi klasörüne yükle, kısa ömürlü bağlantıyla tarayıcıda aç (tansiyon raporuyla aynı yol).
+  if (window.VitalArcApp?.openExternalUrl && state.auth.userId) {
+    const path = `${state.auth.userId}/${filename}`;
+    const up = await sb.storage.from("bp-reports").upload(path, blob, { contentType: "application/pdf", upsert: true });
+    if (up.error) throw up.error;
+    const sg = await sb.storage.from("bp-reports").createSignedUrl(path, 3600);
+    if (sg.error || !sg.data?.signedUrl) throw sg.error || new Error("Bağlantı oluşturulamadı");
+    window.VitalArcApp.openExternalUrl(sg.data.signedUrl);
+    showToast("PDF tarayıcıda açılıyor · oradan kaydedip paylaşabilirsin");
+    return;
+  }
+  try {
+    const file = new File([blob], filename, { type: "application/pdf" });
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: "VitalArc · Tüm kayıtlar" });
+      return;
+    }
+  } catch (e) {
+    if (e?.name === "AbortError") return;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+let _arPdfBusy = false;
+window.exportArchivePdf = async function () {
+  if (window.VitalArcPlan && !window.VitalArcPlan.can("archive_export")) {
+    window.VitalArcPlan.openUpgradeModal("archive_export");
+    return;
+  }
+  if (_arPdfBusy) return;
+  _arPdfBusy = true;
+  const btn = document.getElementById("btn-archive-pdf");
+  if (btn) btn.disabled = true;
+  try {
+    const { fromIso, todayIso, bioMap, bpMap, wMap, cols, days } = arCollect();
+    const rows = days
+      .map((iso) => ({ iso, cells: cols.map(([, get]) => get(bioMap.get(iso), bpMap.get(iso), wMap.get(iso))) }))
+      .filter((r) => !r.cells.every((c) => c == null));
+    try {
+      await document.fonts?.ready;
+    } catch (_) {}
+    const pages = arDrawPdfPages({ cols, fromIso, todayIso, rows }).map((cv) => {
+      const b64 = cv.toDataURL("image/jpeg", 0.88).split(",")[1] || "";
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      cv.width = 0;
+      cv.height = 0;
+      return { bytes, w: AR_PDF_W, h: AR_PDF_H };
+    });
+    const blob = arPdfFromJpegs(pages);
+    await arDeliverPdf(blob, `vitalarc-kayitlar-${AR_STATE.metric}-${fromIso}_${todayIso}.pdf`);
+  } catch (err) {
+    showToast(`PDF hazırlanamadı: ${err?.message || err}`);
+  } finally {
+    _arPdfBusy = false;
+    if (btn) btn.disabled = false;
+  }
 };
 
 window.switchSettingsSubTab = function (sub) {
