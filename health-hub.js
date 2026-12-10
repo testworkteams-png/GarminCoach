@@ -40,7 +40,7 @@
   }
 
   const ACTIONS = {
-    bp: () => openHomeMetric("bp"),
+    bp: () => window.openHealthSection?.("bp"),
     ecg: () => openHomeMetric("ecg"),
     sleep: () => openHomeMetric("sleep"),
     hrv: () => openHomeMetric("hrv"),
@@ -348,11 +348,13 @@
   document.addEventListener("click", (ev) => {
     const btn = ev.target?.closest?.("[data-hh-open]");
     if (!btn || !btn.closest("#hh-root")) return;
-    const fn = ACTIONS[btn.getAttribute("data-hh-open")];
+    const kind = btn.getAttribute("data-hh-open");
+    const fn = ACTIONS[kind];
     if (typeof fn !== "function") return;
     ReturnPill.remember();
     fn();
-    ReturnPill.show("Sağlık özeti", backToHealthOverview);
+    // Tansiyon ekranının kendi "‹ Sağlık" dönüşü var; ikinci bir düğme gösterilmez.
+    if (kind !== "bp") ReturnPill.show("Sağlık özeti", backToHealthOverview);
   });
 
   window.VitalArcHealthHub = { render, buildModel, goBack: ReturnPill.goBack };

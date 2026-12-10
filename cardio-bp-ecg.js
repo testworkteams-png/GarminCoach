@@ -609,6 +609,7 @@
       _bpCrossLoading = false;
     }
     renderBpCross();
+    window.VitalArcBpScreen?.render?.();
   }
 
   const BP_X_ICON = { sleep: "☾", train: "▲", rhr: "♥", hrv: "∿", stress: "◍", med: "✚" };
@@ -1078,6 +1079,7 @@
   function renderSlides() {
     renderBpSlide();
     renderEcgSlide();
+    window.VitalArcBpScreen?.render?.(); // v224 — Tansiyon ekranı açıksa yenilenir
   }
 
   function resizeCharts() {
@@ -2261,6 +2263,9 @@
     deleteEcg,
     // v188 — Doktor raporu modülü (bp-doctor-report.js) için
     getBpLogs: () => _bpLogs,
+    // v224 — Tansiyon ekranı (bp-screen.js) için çapraz ilişki verisi
+    getBpCross: () => _bpCross,
+    loadBpCross,
     getAuth: () => deps.getAuth?.(),
     getSb: () => deps.sb,
     toast,

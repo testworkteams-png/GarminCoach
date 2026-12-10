@@ -52,6 +52,7 @@ const TAB_TITLES = {
   settings: "Ayarlar",
   admin: "Yönetim",
   me: "Sen",
+  bp: "Tansiyon",
 };
 const VALID_TABS = new Set(Object.keys(TAB_TITLES));
 
@@ -307,7 +308,7 @@ function restoreTabScroll(target, y) {
 }
 
 // v157 — Sekme geçiş yönü için sıra: alt menü sırası, ardından profil menüsü sekmeleri.
-const TAB_VT_ORDER = ["dashboard", "workouts", "health", "body", "me", "weekly", "archive", "settings", "admin"];
+const TAB_VT_ORDER = ["dashboard", "workouts", "health", "bp", "body", "me", "weekly", "archive", "settings", "admin"];
 let tabVtSeq = 0;
 function tabOrderIndex(tab) {
   const i = TAB_VT_ORDER.indexOf(tab);
@@ -360,11 +361,12 @@ function setupTabs() {
         });
         // v219 — Mobil alt menü 5 öğe (Bugün · Antrenman · + · Sağlık · Sen): Vücut, Sağlık altında;
         // Raporlar / Tüm kayıtlar / Ayarlar / Yönetim, Sen altında vurgulanır.
-        const mobileOwner = target === "body" ? "health" : (target === "weekly" || target === "archive" || target === "settings" || target === "admin") ? "me" : null;
+        const mobileOwner = target === "body" || target === "bp" ? "health" : (target === "weekly" || target === "archive" || target === "settings" || target === "admin") ? "me" : null;
         if (mobileOwner) {
           document.querySelector(`.mobile-nav [data-tab="${mobileOwner}"]`)?.classList.add("active");
         }
         if (target === "me") window.renderMeHub?.();
+        if (target === "bp") window.VitalArcBpScreen?.render?.();
         if (target === "body") {
           document.getElementById("body-sub-btn-cycle")?.classList.toggle(
             "hidden",
@@ -7917,8 +7919,8 @@ window.openWorkoutFromHub = function (id) {
 
 window.openHealthSection = function (sub) {
   triggerHapticTap(6);
-  if (sub === "body") {
-    document.querySelector('.nav-btn[data-tab="body"]')?.click();
+  if (sub === "body" || sub === "bp") {
+    document.querySelector(`.nav-btn[data-tab="${sub}"]`)?.click();
   } else {
     window.switchHealthSubTab?.(sub);
     document.querySelector('.nav-btn[data-tab="health"]')?.click();
@@ -10483,6 +10485,11 @@ function initCapacitorBackButton() {
       }
 
       if (window.VitalArcReturnPill?.goBack?.()) return;
+      // v224 — Tansiyon ekranından geri tuşu Sağlık özetine döner.
+      if (document.getElementById("tab-bp")?.classList.contains("active")) {
+        window.openHealthSection?.("overview");
+        return;
+      }
 
       const workoutsActive = document.getElementById("tab-workouts")?.classList.contains("active");
       if (workoutsActive && state.workoutViewMode === "detail") {
