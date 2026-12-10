@@ -129,6 +129,17 @@
       </section>`;
   }
 
+  // v253 — Davet/grup menüsü: Sen ekranındaki satır bileşeni (simge + başlık + açıklama + ›).
+  const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const ICON_WA = svg('<path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1 1 8 19.4z"/><path d="M9 8.5c0 3.5 3 6.5 6.5 6.5l1-1.6-2-1-1 .9c-1-.4-2-1.4-2.4-2.4l.9-1-1-2z"/>');
+  const ICON_SHARE = svg('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>');
+  const ICON_GROUP = svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.6 5.2"/>');
+  const menuItem = (act, icon, title, sub, open) => `<button type="button" class="quick-action-item" data-ch-act="${act}"${open === undefined ? "" : ` aria-expanded="${open}"`}>
+      <span class="quick-action-icon" aria-hidden="true">${icon}</span>
+      <span class="quick-action-body"><strong>${esc(title)}</strong><span>${esc(sub)}</span></span>
+      <span class="quick-action-chevron${open ? " is-open" : ""}" aria-hidden="true">›</span>
+    </button>`;
+
   function groupHtml() {
     const meIdx = rows.findIndex((r) => r.is_me);
     const me = rows[meIdx];
@@ -191,11 +202,12 @@
           )
           .join("")}
       </section>
-      <p class="ch-note">👏 öndekini alkışla, 🔥 arkandakini dürt (kişi başına günde bir). ⚡ bugün en çok yürüyen, 🏆 kazanılan haftalar. Yalnız saatten gelen adımlar sayılır; yalnız adın ve adım sayın paylaşılır.</p>
-      <div class="ch-actions">
-        <button type="button" class="btn ch-btn ch-btn-wa" data-ch-act="wa">WhatsApp'tan davet et</button>
-        <button type="button" class="btn ch-btn" data-ch-act="invite">Başka yolla paylaş</button>
-        <button type="button" class="btn ch-btn" data-ch-act="group" aria-expanded="${showGroup}">Grup</button>
+      <p class="ch-note">Satırdaki butonla öndekini alkışla, arkandakini dürt (kişi başına günde bir). ⚡ bugünün en çok yürüyeni, 🏆 kazanılan haftalar. Yalnız saatten gelen adımlar sayılır; yalnız adın ve adım sayın paylaşılır.</p>
+      <h2 class="ch-h2">DAVET VE GRUP</h2>
+      <div class="me-group-card quick-actions-list ch-menu">
+        ${menuItem("wa", ICON_WA, "WhatsApp ile davet et", "Kod ve katılım linki hazır gider")}
+        ${menuItem("invite", ICON_SHARE, "Diğer uygulamalarla paylaş", "Telegram, SMS, e-posta…")}
+        ${menuItem("group", ICON_GROUP, "Grup ayarları", `Kod ${group.invite_code} · ${group.member_count}/20 üye`, showGroup)}
       </div>
       ${
         showGroup
