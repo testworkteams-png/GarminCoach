@@ -20389,3 +20389,33 @@ html[data-theme="weather_sunny"] .va-hw-tile {
 
 /* v230 — Ana sayfamı düzenle: ilk açılıştan sonraki yeniden çizimlerde animasyon yok */
 .hle-static .hle-panel, .hle-static .hle-strip { animation: none; }
+
+/* v232 — Raporlar: dönem özeti (3 sayı → bulgular → ne yapmalı) + "Ayrıntılar" */
+.rep-summary { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.rep-range { font-size: 11px; color: var(--text-secondary); }
+.rep-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rep-kpi { display: flex; flex-direction: column; gap: 2px; padding: 12px 10px; margin: 0; }
+.rep-kpi-l { font-size: 12px; color: var(--text-secondary); }
+.rep-kpi-v { font-family: "Barlow Condensed", sans-serif; font-size: 28px; font-weight: 600; line-height: 1.05; }
+.rep-kpi-d { font-size: 11px; color: var(--text-secondary); }
+.rep-kpi-d.is-good { color: var(--emerald, #5ba87d); }
+.rep-kpi-d.is-warn { color: var(--accent, #d4943a); }
+.rep-h { margin: 10px 0 0; font-family: "Barlow Condensed", sans-serif; font-size: 22px; font-weight: 600; letter-spacing: 0.02em; }
+.rep-list { padding: 0; margin: 0; overflow: hidden; }
+.rep-row { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; font-size: 14.5px; line-height: 1.45; }
+.rep-row + .rep-row { border-top: 1px solid var(--border); }
+.rep-dot { flex: none; width: 8px; height: 8px; margin-top: 7px; border-radius: 4px; background: var(--text-secondary); }
+.rep-dot.is-good { background: var(--emerald, #5ba87d); }
+.rep-dot.is-warn { background: var(--accent, #d4943a); }
+.rep-num { flex: none; min-width: 14px; font-family: "Barlow Condensed", sans-serif; font-size: 20px; font-weight: 600; line-height: 1.1; color: var(--accent, #d4943a); }
+.rep-empty { margin: 0; padding: 16px; font-size: 14px; color: var(--text-secondary); }
+.rep-details { margin-top: 4px; }
+.rep-details-sum {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-height: 48px; padding: 12px 16px; margin-bottom: 14px;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--bg-card); cursor: pointer; list-style: none;
+}
+.rep-details-sum::-webkit-details-marker { display: none; }
+.rep-details-sum span { font-size: 15px; font-weight: 600; }
+.rep-details-sum span::after { content: " ›"; color: var(--accent, #d4943a); }
+.rep-details[open] .rep-details-sum span::after { content: " ⌄"; }
+.rep-details-sum small { font-size: 12px; color: var(--text-secondary); }

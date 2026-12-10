@@ -737,6 +737,7 @@ function renderTabContent(tab) {
     else if (state.ceoMode === "daily") {
       try { renderCustomCompareChart(); } catch (_) {}
     }
+    renderReportSummary();
   } else if (tab === "archive") renderArchive(true);
   else if (tab === "settings") renderSettings();
 }
@@ -7315,6 +7316,207 @@ window.closeWorkoutDetail = function () {
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
+// v232 — Raporlar: her dönem (Gün/Hafta/Ay/Yıl) aynı yapı: 3 özet sayı → bulgular → ne yapmalı.
+// Yalnız raporda gerçekten olan alanlar gösterilir; ayrıntılı kartlar "Ayrıntılar" (#rep-details) altında durur.
+const REP_DAY_FMT = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", timeZone: "UTC" });
+const REP_SHORT_FMT = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", timeZone: "UTC" });
+function repDate(iso, fmt = REP_DAY_FMT) {
+  const d = new Date(`${String(iso || "").slice(0, 10)}T12:00:00Z`);
+  return Number.isFinite(d.getTime()) ? fmt.format(d) : "";
+}
+function repDelta(v, unit = "", inverse = false, digits = 0) {
+  if (v == null || !Number.isFinite(Number(v))) return { d: "", tone: "" };
+  const n = Number(v);
+  const abs = Math.abs(n);
+  const body =
+    unit === "dk" && abs >= 90
+      ? `${Math.floor(abs / 60)} sa ${abs % 60} dk`
+      : `${abs.toLocaleString("tr-TR", { minimumFractionDigits: digits, maximumFractionDigits: digits })}${unit ? ` ${unit}` : ""}`;
+  const txt = n === 0 ? "değişmedi" : `${n > 0 ? "+" : "−"}${body}`;
+  return { d: txt, tone: n === 0 ? "" : (n > 0) !== inverse ? "good" : "warn" };
+}
+function repHm(sec) {
+  if (sec == null || !Number.isFinite(Number(sec))) return "--";
+  const m = Math.round(Number(sec) / 60);
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+}
+
+function buildReportSummary(mode) {
+  if (mode === "weekly") {
+    const w = state.weekly;
+    if (!w) return { empty: "Henüz haftalık rapor yok. Haftalık rapor her pazartesi sabahı hazırlanır." };
+    const d = w.wow_deltas || {};
+    const mf = w.mvp_and_flags || {};
+    const start = String(w.week_start_date || "");
+    const endD = new Date(`${start}T12:00:00Z`);
+    endD.setUTCDate(endD.getUTCDate() + 6);
+    const end = endD.toISOString().slice(0, 10);
+    const r = repDelta(d.readiness_delta, "", false);
+    const sl = repDelta(d.sleep_delta_score, "", false);
+    const km = repDelta(d.distance_delta_km, "km", false, 1);
+    const today = getIstanbulTodayIso();
+    let acts = [];
+    if (today >= start && today <= end) {
+      const todayName = IST_WEEKDAY_LONG_TR_FMT.format(new Date()).toLocaleLowerCase("tr-TR");
+      const rows = Array.isArray(w.weekly_schedule) ? w.weekly_schedule : [];
+      const i = rows.findIndex((x) => String(x?.day || "").toLocaleLowerCase("tr-TR") === todayName);
+      if (i >= 0) acts = rows.slice(i, i + 3).map((x) => `${x.day}: ${[x.focus, x.plan].filter(Boolean).join(" — ")}`);
+    }
+    return {
+      range: `${repDate(start, REP_SHORT_FMT)} – ${repDate(end, REP_SHORT_FMT)} · önceki haftaya göre`,
+      kpis: [
+        { l: "Hazırlık ort.", v: d.readiness_avg ?? "--", ...r },
+        { l: "Uyku puanı", v: d.sleep_avg_score ?? "--", ...sl },
+        { l: "Mesafe", v: d.distance_km != null ? `${String(d.distance_km).replace(".", ",")} km` : "--", ...km },
+      ],
+      finds: [
+        mf.mvp && { t: mf.mvp, tone: "good" },
+        mf.attention_flag && { t: mf.attention_flag, tone: "warn" },
+      ].filter(Boolean),
+      acts,
+    };
+  }
+  if (mode === "monthly") {
+    const m = state.monthly;
+    if (!m) return { empty: "Henüz aylık rapor yok. Aylık rapor ayın ilk günü hazırlanır." };
+    const mom = m.mom_deltas || {};
+    const b = m.ceo_brief || {};
+    const kpi = (l, it, fmt, unit) => {
+      const dd = it?.previous != null ? repDelta(it.delta, unit) : { d: it?.current != null ? "ilk ay" : "", tone: "" };
+      return { l, v: it?.current != null ? fmt(it.current) : "--", ...dd };
+    };
+    const [y, mo] = String(m.month_key || "").split("-");
+    return {
+      range: `${TR_MONTHS_LONG[Number(mo) - 1] || m.month_key} ${y || ""} · son 30 gün, önceki 30 güne göre`,
+      kpis: [
+        kpi("Hazırlık ort.", mom.readiness, (v) => v, ""),
+        kpi("Uyku puanı", mom.sleep, (v) => v, ""),
+        kpi("Günlük adım", mom.steps, (v) => Number(v).toLocaleString("tr-TR"), "adım"),
+      ],
+      finds: [
+        b.biggest_win && { t: b.biggest_win, tone: "good" },
+        b.biggest_risk && { t: b.biggest_risk, tone: "warn" },
+      ].filter(Boolean),
+      acts: Array.isArray(b.ceo_actions) ? b.ceo_actions.filter(Boolean).slice(0, 3) : [],
+    };
+  }
+  if (mode === "yearly") {
+    const days = Array.isArray(state.biometrics) ? state.biometrics : [];
+    if (!days.length) return { empty: "Yıllık özet için henüz yeterli günlük veri yok." };
+    const acts = Array.isArray(state.activities) ? state.activities : [];
+    const byMonth = new Map();
+    for (const d of days) {
+      const ym = String(d.log_date || "").slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(ym)) continue;
+      if (!byMonth.has(ym)) byMonth.set(ym, []);
+      byMonth.get(ym).push(d);
+    }
+    const months = [...byMonth.entries()]
+      .map(([ym, ds]) => ({ ym, n: ds.length, r: computeAvg(ds.map((d) => d.readiness_score)), rhr: computeAvg(ds.map((d) => d.rhr)) }))
+      .sort((a, b) => a.ym.localeCompare(b.ym));
+    const rated = months.filter((x) => x.r != null && x.n >= 7);
+    const best = rated.slice().sort((a, b) => b.r - a.r)[0];
+    const worst = rated.slice().sort((a, b) => a.r - b.r)[0];
+    const finds = [];
+    if (best && worst && best.ym !== worst.ym) {
+      finds.push({ t: `En yüksek hazırlık ${fmtMonthLabel(best.ym, true)} ayında (${Math.round(best.r)}), en düşük ${fmtMonthLabel(worst.ym, true)} ayında (${Math.round(worst.r)}).`, tone: "good" });
+    }
+    const rhrMonths = months.filter((x) => x.rhr != null && x.n >= 7);
+    if (rhrMonths.length >= 2) {
+      const first = rhrMonths[0];
+      const last = rhrMonths[rhrMonths.length - 1];
+      const diff = Math.round(last.rhr - first.rhr);
+      if (diff !== 0) {
+        finds.push({
+          t: `Dinlenik nabzın ${fmtMonthLabel(first.ym, true)} ayından bu yana ${Math.abs(diff)} atım/dk ${diff < 0 ? "düştü (kondisyon iyileşiyor)" : "yükseldi"}.`,
+          tone: diff < 0 ? "good" : "warn",
+        });
+      }
+    }
+    const avgR = computeAvg(days.map((d) => d.readiness_score));
+    const avgRhr = computeAvg(days.map((d) => d.rhr));
+    return {
+      range: `Son ${months.length} ay · ${days.length} kayıtlı gün`,
+      kpis: [
+        { l: "Hazırlık ort.", v: avgR != null ? Math.round(avgR) : "--", d: "", tone: "" },
+        { l: "Antrenman", v: acts.length, d: "", tone: "" },
+        { l: "Dinlenik nabız", v: avgRhr != null ? Math.round(avgRhr) : "--", d: "atım/dk", tone: "" },
+      ],
+      finds,
+      acts: [],
+    };
+  }
+  // daily
+  const days = Array.isArray(state.biometrics) ? state.biometrics : [];
+  const latest = days[0];
+  if (!latest) return { empty: "Henüz günlük veri yok. Saatin eşitlendiğinde günün özeti burada görünür." };
+  const prev = days[1] || {};
+  const brief = latest.ai_daily_brief || {};
+  const num = (v) => (v != null && Number.isFinite(Number(v)) ? Number(v) : null);
+  const diff = (a, b) => (num(a) != null && num(b) != null ? num(a) - num(b) : null);
+  const sleepMin = diff(latest.sleep_seconds, prev.sleep_seconds);
+  const stepDiff = diff(latest.steps, prev.steps);
+  const isToday = String(latest.log_date || "") === getIstanbulTodayIso();
+  return {
+    range: `${isToday ? "Bugün, " : ""}${repDate(latest.log_date)} · bir önceki güne göre`,
+    kpis: [
+      { l: "Hazırlık", v: latest.readiness_score ?? "--", ...repDelta(diff(latest.readiness_score, prev.readiness_score)) },
+      { l: "Uyku", v: repHm(latest.sleep_seconds), ...repDelta(sleepMin != null ? Math.round(sleepMin / 60) : null, "dk") },
+      { l: "Adım", v: num(latest.steps) != null ? num(latest.steps).toLocaleString("tr-TR") : "--", ...repDelta(stepDiff) },
+    ],
+    finds: [
+      brief.headline && { t: brief.headline, tone: Number(latest.readiness_score) >= 70 ? "good" : "warn" },
+      brief.morning_coach_note && { t: brief.morning_coach_note, tone: "" },
+    ].filter(Boolean),
+    acts: [brief.strength_prescription, brief.evening_walk_plan].filter(Boolean),
+  };
+}
+
+function renderReportSummary() {
+  const box = document.getElementById("rep-summary");
+  if (!box) return;
+  const s = buildReportSummary(state.ceoMode || "daily");
+  if (s.empty) {
+    box.innerHTML = `<div class="card rep-empty">${escapeHtml(s.empty)}</div>`;
+    return;
+  }
+  const kpis = s.kpis
+    .map(
+      (k) => `<div class="card rep-kpi"><span class="rep-kpi-l">${escapeHtml(k.l)}</span><strong class="rep-kpi-v">${escapeHtml(k.v)}</strong>${
+        k.d ? `<span class="rep-kpi-d mono${k.tone ? ` is-${k.tone}` : ""}">${escapeHtml(k.d)}</span>` : ""
+      }</div>`
+    )
+    .join("");
+  const finds = s.finds.length
+    ? `<h3 class="rep-h">Bu dönemin bulguları</h3><div class="card rep-list">${s.finds
+        .map((f) => `<div class="rep-row"><span class="rep-dot${f.tone ? ` is-${f.tone}` : ""}" aria-hidden="true"></span><span>${escapeHtml(f.t)}</span></div>`)
+        .join("")}</div>`
+    : "";
+  const acts = s.acts.length
+    ? `<h3 class="rep-h">Ne yapmalı</h3><div class="card rep-list">${s.acts
+        .map((a, i) => `<div class="rep-row"><span class="rep-num" aria-hidden="true">${i + 1}</span><span>${escapeHtml(a)}</span></div>`)
+        .join("")}</div>`
+    : "";
+  box.innerHTML = `<div class="rep-range mono">${escapeHtml(s.range)}</div><div class="rep-kpis">${kpis}</div>${finds}${acts}`;
+}
+
+document.addEventListener(
+  "toggle",
+  (ev) => {
+    if (ev.target?.id !== "rep-details" || !ev.target.open) return;
+    // Kapalı <details> içindeki grafikler 0×0 çizilir; açılınca geçerli dönemi yeniden çiz.
+    requestAnimationFrame(() => {
+      window.switchCeoMode(state.ceoMode || "daily");
+      Object.values(state.charts || {}).forEach((c) => {
+        try {
+          c?.resize?.();
+        } catch (_) {}
+      });
+    });
+  },
+  true
+);
+
 window.switchCeoMode = function (mode) {
   const validModes = ["daily", "weekly", "monthly", "yearly"];
   state.ceoMode = validModes.includes(mode) ? mode : "daily";
@@ -7333,6 +7535,7 @@ window.switchCeoMode = function (mode) {
   } else if (state.ceoMode === "yearly") {
     renderYearly();
   }
+  renderReportSummary();
 };
 
 function renderWeekly() {

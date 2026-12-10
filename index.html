@@ -1388,12 +1388,15 @@
       <!-- TAB 3: RAPORLAR (GÜN / HAFTA / AY / YIL) -->
       <section id="tab-weekly" class="tab-panel">
         <div class="chip-group report-mode-tabs" style="margin-bottom:14px;">
-          <button type="button" class="chip active" id="ceo-btn-daily" onclick="switchCeoMode('daily')">Günlük Rapor</button>
-          <button type="button" class="chip" id="ceo-btn-weekly" onclick="switchCeoMode('weekly')">Haftalık Rapor</button>
-          <button type="button" class="chip" id="ceo-btn-monthly" onclick="switchCeoMode('monthly')">Aylık Rapor</button>
-          <button type="button" class="chip" id="ceo-btn-yearly" onclick="switchCeoMode('yearly')">Yıllık Rapor</button>
+          <button type="button" class="chip active" id="ceo-btn-daily" onclick="switchCeoMode('daily')">Gün</button>
+          <button type="button" class="chip" id="ceo-btn-weekly" onclick="switchCeoMode('weekly')">Hafta</button>
+          <button type="button" class="chip" id="ceo-btn-monthly" onclick="switchCeoMode('monthly')">Ay</button>
+          <button type="button" class="chip" id="ceo-btn-yearly" onclick="switchCeoMode('yearly')">Yıl</button>
         </div>
 
+        <div id="rep-summary" class="rep-summary" aria-live="polite"></div>
+        <details class="rep-details" id="rep-details">
+          <summary class="rep-details-sum"><span>Ayrıntılar</span><small>Grafikler, dağılımlar, takvim ve Koça sor</small></summary>
         <div id="ceo-daily-view">
           <!-- ACTIVE INTELLIGENCE DAILY AI SUMMARY CARD -->
           <div class="card ai-insight-hero-card ai-accordion" id="ai-daily-insight-card">
@@ -1710,6 +1713,7 @@
             <div class="yearly-months-grid" id="yearly-months-grid"></div>
           </div>
         </div>
+        </details>
       </section>
 
       <!-- TAB 4: ARCHIVE (30-DAY ROLLING DOC + UNLIMITED SHEET) -->
