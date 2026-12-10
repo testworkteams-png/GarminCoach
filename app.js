@@ -581,7 +581,7 @@ async function loadAllData() {
       sb.from("notifications").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(25),
       sb.from("sync_logs").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(20),
       apiCall({ action: "getIntegrationStatus" }).then((r) => r.json()).catch(() => null),
-      sb.from("hydration_logs").select("amount_ml").eq("user_id", uid).eq("log_date", getIstanbulTodayIso()).then((r) => r, () => ({ data: [] })),
+      sb.from("hydration_logs").select("id,amount_ml,log_date").eq("user_id", uid).gte("log_date", hydrationWindowStart()).then((r) => r, () => ({ data: [] })),
       sb.from("blood_pressure_logs").select("*").eq("user_id", uid).order("measured_at", { ascending: false }).limit(60).then((r) => r, () => ({ data: [] })),
       sb.from("ecg_records").select("*").eq("user_id", uid).order("recorded_at", { ascending: false }).limit(40).then((r) => r, () => ({ data: [] })),
     ]);
@@ -603,7 +603,7 @@ async function loadAllData() {
     state.monthly = monthRes.data?.[0] || null;
     state.notifications = dropStaleUpdateNotifs(notifRes.data || []);
     state.syncLogs = logsRes.data || [];
-    state.hydrationTodayMl = (hydRes?.data || []).reduce((s, r) => s + (Number(r.amount_ml) || 0), 0);
+    applyHydrationRows(hydRes?.data);
     if (intRes?.ok) state.integration = intRes;
 
     window.GarminThemeEngine?.refreshFromSettings(state.settings);
@@ -9120,16 +9120,29 @@ window.onNativeFcmToken = function (token) {
 
 const WORKOUT_NOTIF_ACTION_TYPE_ID = "WORKOUT_REPORT_ACTIONS";
 
+// v214 — Su: bugünün toplamı + son 7 günde kayıt olan gün sayısı (Kısayollarım su kartı otomatik görünürlüğü için).
+function hydrationWindowStart() {
+  return new Date(Date.parse(`${getIstanbulTodayIso()}T12:00:00Z`) - 6 * 86400000).toISOString().slice(0, 10);
+}
+function applyHydrationRows(rows) {
+  const today = getIstanbulTodayIso();
+  const list = Array.isArray(rows) ? rows : [];
+  state.hydrationTodayMl = list.filter((r) => String(r.log_date || today).slice(0, 10) === today).reduce((s, r) => s + (Number(r.amount_ml) || 0), 0);
+  state.hydrationDay = today;
+  state.hydrationRecentDays = new Set(list.map((r) => String(r.log_date || "").slice(0, 10)).filter(Boolean)).size;
+}
+
 async function refreshHydrationToday() {
   if (!state.auth.authenticated || !state.auth.userId) return state.hydrationTodayMl || 0;
   try {
     const { data, error } = await sb
       .from("hydration_logs")
-      .select("amount_ml")
+      .select("id,amount_ml,log_date")
       .eq("user_id", state.auth.userId)
-      .eq("log_date", getIstanbulTodayIso());
+      .gte("log_date", hydrationWindowStart());
     if (!error && Array.isArray(data)) {
-      state.hydrationTodayMl = data.reduce((s, r) => s + (Number(r.amount_ml) || 0), 0);
+      applyHydrationRows(data);
+      window.VitalArcWidgets?.refresh?.();
       if (state.workoutViewMode === "detail" && state.selectedActivityId) {
         const activeAct = state.activities.find((a) => a.activity_id === state.selectedActivityId);
         if (activeAct) renderRehydrationCard(activeAct);
@@ -9147,14 +9160,19 @@ async function addHydrationMl(amountMl = 250, activityId = null, source = "app")
 
   if (state.auth.authenticated && state.auth.userId) {
     try {
-      const { error } = await sb.from("hydration_logs").insert({
-        user_id: state.auth.userId,
-        log_date: logDate,
-        amount_ml: ml,
-        activity_id: parsedActId,
-        source: source === "notif_action" ? "notif_action" : "app",
-      });
+      const { data, error } = await sb
+        .from("hydration_logs")
+        .insert({
+          user_id: state.auth.userId,
+          log_date: logDate,
+          amount_ml: ml,
+          activity_id: parsedActId,
+          source: source === "notif_action" ? "notif_action" : "app",
+        })
+        .select("id")
+        .single();
       if (!error) {
+        state.hydrationLastAdd = data?.id ? { id: data.id, ml, at: Date.now() } : null;
         const total = await refreshHydrationToday();
         showToast(`💧 +${ml} ml su kaydedildi (Bugün: ${total} ml)`);
         return total;
@@ -9172,6 +9190,27 @@ async function addHydrationMl(amountMl = 250, activityId = null, source = "app")
   return total;
 }
 window.addHydrationFromUi = (activityId) => addHydrationMl(250, activityId, "app");
+
+// v214 — Son su kaydını geri al (Kısayollarım su kartı; yanlışlıkla dokunmaya karşı).
+async function undoLastHydration() {
+  const last = state.hydrationLastAdd;
+  if (!last?.id || !state.auth.authenticated || !state.auth.userId) return state.hydrationTodayMl || 0;
+  state.hydrationLastAdd = null;
+  try {
+    const { error } = await sb.from("hydration_logs").delete().eq("id", last.id).eq("user_id", state.auth.userId);
+    const total = await refreshHydrationToday();
+    showToast(error ? "Su kaydı geri alınamadı" : `↩︎ ${last.ml} ml geri alındı (Bugün: ${total} ml)`);
+    return total;
+  } catch (_) {
+    showToast("Su kaydı geri alınamadı");
+    return state.hydrationTodayMl || 0;
+  }
+}
+window.VitalArcHydration = {
+  add: (ml) => addHydrationMl(ml || 250, null, "app"),
+  undo: undoLastHydration,
+  refresh: refreshHydrationToday,
+};
 
 function openWorkoutDetailFromNotif(activityId) {
   document.querySelector('[data-tab="workouts"]')?.click();
@@ -9909,6 +9948,9 @@ window.logoutApp = async function () {
   state.monthly = null;
   state.notifications = [];
   state.hydrationTodayMl = 0;
+  state.hydrationDay = null;
+  state.hydrationRecentDays = 0;
+  state.hydrationLastAdd = null;
   state.integration = null;
   state.syncLogs = [];
   state.selectedActivityId = null;

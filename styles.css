@@ -19906,6 +19906,20 @@ html[data-theme="weather_sunny"] .hl-hint p { color: rgba(19, 20, 18, 0.65); }
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
+.va-hw-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.va-hw-acts .va-hw-act {
+  margin-top: 0;
+}
+.va-hw-act.is-ghost {
+  border-color: var(--border, rgba(236, 234, 226, 0.2));
+  background: transparent;
+  color: var(--text-muted, #a8a59b);
+}
 .va-hw-act {
   align-self: flex-start;
   margin-top: 4px;

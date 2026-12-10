@@ -1,4 +1,5 @@
-// v213 — Kısayollarım (widget kataloğu, Faz 1). Ana ekranda 2 sütunlu küçük kartlar: son tansiyon, bugünkü ilaçlar,
+// v213 — Kısayollarım (widget kataloğu, Faz 1). v214 — Faz 2: su kartı (+250 ml, Geri al, kişisel hedef) ve
+// Android ana ekran widget'ı için anlık görüntü (`snapshot()` → varsa `VitalArcApp.setWidgetSnapshot`). Ana ekranda 2 sütunlu küçük kartlar: son tansiyon, bugünkü ilaçlar,
 // son antrenman, haftalık yük, uyku borcu, kilo/vücut. Her kart tek bakışta bir bilgi verir; dokununca ilgili ekran açılır.
 // Varsayılan: verisi olan kartlardan en çok 4'ü (boş kart gösterilmez). Düzenleyicide (beta) en çok 6 kart seçilip
 // sıralanır → `athlete_settings.home_layout.widgets`. Tamamen istemcide; zaten yüklenen verileri kullanır.
@@ -39,6 +40,23 @@
   const localMs = (s) => Date.parse(`${String(s || "").slice(0, 19).replace(" ", "T")}Z`) - IST_MS;
 
   const SLEEP_GOAL = 7.5 * 3600;
+  const UNDO_MS = 60000;
+  const fmtL = (ml) => (ml >= 1000 ? `${(ml / 1000).toFixed(1).replace(".", ",")} L` : `${Math.round(ml)} ml`);
+  const fmtMl = (ml) => String(Math.round(ml)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  let _hydKick = null;
+
+  // Kişisel su hedefi: son tartı (yoksa profil) kilosu × 33 ml (1,8–3,5 L) + bugünkü antrenmanların telafi hedefi.
+  function waterGoal(st) {
+    const recs = (window.GarminBodyScale?.getRecords?.() || []).filter((r) => num(r?.weight_kg) && Date.parse(r?.measured_at));
+    const lastRec = recs.sort((a, b) => Date.parse(b.measured_at) - Date.parse(a.measured_at))[0];
+    const kg = num(lastRec?.weight_kg) || num(st?.settings?.weight_kg);
+    const base = kg ? Math.min(3500, Math.max(1800, Math.round((kg * 33) / 50) * 50)) : 2000;
+    const today = istDay(Date.now());
+    const sport = (st?.activities || [])
+      .filter((a) => String(a?.start_time_local || "").slice(0, 10) === today)
+      .reduce((acc, a) => acc + (num(a?.session_comparison?.rehyd_ml) || 0), 0);
+    return { base, sport: Math.round(sport / 50) * 50, total: base + Math.round(sport / 50) * 50, fromWeight: Boolean(kg) };
+  }
   const MAX_AUTO = 4;
   const MAX_PICK = 6;
 
@@ -188,6 +206,53 @@
       },
     },
     {
+      key: "water",
+      label: "Su",
+      alwaysPickable: true,
+      go: (st) => {
+        const g = waterGoal(st);
+        const why = g.fromWeight ? "kilona göre" : "genel öneri";
+        window.showToast?.(`💧 Bugünkü hedef ${fmtL(g.total)}: ${fmtL(g.base)} ${why}${g.sport ? ` + ${fmtL(g.sport)} antrenman telafisi` : ""}.`);
+      },
+      build(st, opts) {
+        const today = istDay(Date.now());
+        // Uygulama gece yarısını açık geçirdiyse dünün toplamı gösterilmez; yenilemeyi tetikle.
+        const fresh = st?.hydrationDay === today;
+        if (!fresh && _hydKick !== today && window.VitalArcHydration?.refresh) {
+          _hydKick = today;
+          setTimeout(() => window.VitalArcHydration.refresh(), 0);
+        }
+        const ml = fresh ? num(st?.hydrationTodayMl) || 0 : 0;
+        const g = waterGoal(st);
+        // Otomatik modda yalnız su kaydeden (son 7 gün) ya da bugün telafi hedefli antrenmanı olan kullanıcıda görünür.
+        if (!opts?.picked && !(num(st?.hydrationRecentDays) > 0) && !(g.sport > 0) && ml <= 0) return null;
+        const pct = Math.round((ml / g.total) * 100);
+        // Gün içi beklenen: 08:00–22:00 arası doğrusal.
+        const hm = new Date(Date.now() + IST_MS);
+        const hour = hm.getUTCHours() + hm.getUTCMinutes() / 60;
+        const expected = g.total * Math.min(1, Math.max(0, (hour - 8) / 14));
+        const behind = ml < g.total && hour >= 12 && ml < expected * 0.7;
+        const last = st?.hydrationLastAdd;
+        const canUndo = last?.id && Date.now() - last.at < UNDO_MS;
+        const actions = [{ act: "water-add", label: "+250 ml", ml: 250 }];
+        if (canUndo) actions.push({ act: "water-undo", label: "Geri al", ghost: true });
+        return {
+          value: fmtMl(ml),
+          unit: "ml",
+          tag: `%${pct}`,
+          tone: ml >= g.total ? "ok" : behind ? "warn" : "",
+          sub:
+            ml >= g.total
+              ? `Hedef ${fmtL(g.total)} tamam`
+              : behind
+                ? `Hedef ${fmtL(g.total)} · şu an ~${fmtL(Math.round(expected / 50) * 50)} olmalı`
+                : `Hedef ${fmtL(g.total)}${g.sport ? ` (antrenman +${fmtL(g.sport)})` : ""}`,
+          actions,
+          undoUntil: canUndo ? last.at + UNDO_MS : 0,
+        };
+      },
+    },
+    {
       key: "body",
       label: "Kilo / vücut",
       go: () => document.querySelector('.nav-btn[data-tab="body"]')?.click(),
@@ -211,11 +276,12 @@
     },
   ];
   const KEYS = WIDGETS.map((w) => w.key);
-  const AUTO_ORDER = ["bp", "meds", "sleepdebt", "workout", "load", "body"];
+  const AUTO_ORDER = ["bp", "meds", "sleepdebt", "workout", "load", "water", "body"];
 
   let _lastState = null;
   let _bound = false;
   let _busy = false;
+  let _undoTimer = null;
 
   function chosen(st) {
     const l = window.VitalArcHomeLayout?.enabled?.() ? st?.settings?.home_layout : null;
@@ -231,7 +297,7 @@
       const w = WIDGETS.find((x) => x.key === k);
       let v = null;
       try {
-        v = w.build(st);
+        v = w.build(st, { picked: Boolean(pick) });
       } catch (e) {
         console.warn("widget build failed", k, e);
       }
@@ -241,10 +307,13 @@
     return out;
   }
 
+  function actHtml(a) {
+    return `<button type="button" class="va-hw-act${a.ghost ? " is-ghost" : ""}" data-hw-act="${esc(a.act)}" data-hw-med="${esc(a.medId ?? "")}" data-hw-slot="${esc(a.slot ?? "")}" data-hw-ml="${esc(a.ml ?? "")}">${esc(a.label)}</button>`;
+  }
+
   function tileHtml({ w, v }) {
-    const action = v.action
-      ? `<button type="button" class="va-hw-act" data-hw-act="${esc(v.action.act)}" data-hw-med="${esc(v.action.medId)}" data-hw-slot="${esc(v.action.slot)}">${esc(v.action.label)}</button>`
-      : "";
+    const list = v.actions || (v.action ? [v.action] : []);
+    const action = list.length ? `<div class="va-hw-acts">${list.map(actHtml).join("")}</div>` : "";
     return `<div class="va-hw-tile${v.tone ? ` is-${esc(v.tone)}` : ""}" role="button" tabindex="0" data-hw-go="${esc(w.key)}" data-hw-data="${esc(JSON.stringify(v.data || {}))}" aria-label="${esc(w.label)}: ${esc(v.value)} ${esc(v.unit)}">
         <div class="va-hw-top"><span class="va-hw-label">${esc(w.label)}</span>${v.badge ? `<span class="va-hw-badge">${esc(v.badge)}</span>` : ""}</div>
         <div class="va-hw-val"><strong class="mono">${esc(v.value)}</strong>${v.unit ? `<span>${esc(v.unit)}</span>` : ""}${v.tag ? `<em class="va-hw-tag">${esc(v.tag)}</em>` : ""}</div>
@@ -271,6 +340,41 @@
     el.classList.remove("hidden");
     el.innerHTML = `<div class="va-hw-head"><span class="va-hw-kicker">Kısayollarım</span></div>
       <div class="va-hw-grid">${tiles.map(tileHtml).join("")}</div>`;
+    // "Geri al" süresi dolunca kart kendini yeniler.
+    clearTimeout(_undoTimer);
+    const until = Math.max(0, ...tiles.map((t) => t.v.undoUntil || 0));
+    if (until > Date.now()) _undoTimer = setTimeout(refresh, until - Date.now() + 50);
+    pushSnapshot(tiles);
+  }
+
+  // Android ana ekran widget'ı hazırlığı: kartların sade JSON görüntüsü. Yerel köprü varsa (gelecek APK) ona yazılır.
+  function snapshotOf(tiles) {
+    return {
+      v: 1,
+      at: new Date().toISOString(),
+      day: istDay(Date.now()),
+      tiles: tiles.map(({ w, v }) => ({
+        key: w.key,
+        label: w.label,
+        value: v.value,
+        unit: v.unit || "",
+        tag: v.tag || "",
+        sub: v.sub || "",
+        tone: v.tone || "",
+      })),
+    };
+  }
+  let _lastSnap = "";
+  function pushSnapshot(tiles) {
+    const fn = window.VitalArcApp?.setWidgetSnapshot;
+    if (typeof fn !== "function") return;
+    try {
+      const snap = snapshotOf(tiles);
+      const key = JSON.stringify(snap.tiles);
+      if (key === _lastSnap) return;
+      _lastSnap = key;
+      fn.call(window.VitalArcApp, JSON.stringify(snap));
+    } catch (_) {}
   }
 
   function refresh() {
@@ -299,15 +403,23 @@
       if (act && el.contains(act)) {
         ev.stopPropagation();
         if (_busy) return;
-        if (act.getAttribute("data-hw-act") === "med-take") {
-          _busy = true;
-          act.disabled = true;
-          try {
-            await window.GarminMeds?.markToday?.(act.getAttribute("data-hw-med"), act.getAttribute("data-hw-slot"));
-          } finally {
-            _busy = false;
-            refresh();
-          }
+        const kind = act.getAttribute("data-hw-act");
+        const run = {
+          "med-take": () => window.GarminMeds?.markToday?.(act.getAttribute("data-hw-med"), act.getAttribute("data-hw-slot")),
+          "water-add": () => window.VitalArcHydration?.add?.(Number(act.getAttribute("data-hw-ml")) || 250),
+          "water-undo": () => window.VitalArcHydration?.undo?.(),
+        }[kind];
+        if (!run) return;
+        _busy = true;
+        act.disabled = true;
+        try {
+          window.triggerHapticTap?.(8);
+        } catch (_) {}
+        try {
+          await run();
+        } finally {
+          _busy = false;
+          refresh();
         }
         return;
       }
@@ -329,6 +441,7 @@
     WIDGETS: WIDGETS.map((w) => ({ key: w.key, label: w.label })),
     MAX_PICK,
     available: (st) => WIDGETS.filter((w) => {
+      if (w.alwaysPickable) return true;
       try {
         return Boolean(w.build(st || _lastState));
       } catch (_) {
@@ -336,5 +449,6 @@
       }
     }).map((w) => w.key),
     autoKeys: (st) => build(st || _lastState).map((x) => x.w.key),
+    snapshot: (st) => snapshotOf(build(st || _lastState)),
   };
 })();
