@@ -14815,7 +14815,13 @@ html[data-theme="weather_sunny"] #auth-gate-overlay .auth-error-box:where(:not(.
   box-shadow: none;
 }
 
+/* v243 — Açık anahtar gri kalıyordu: yukarıdaki gri zemin genel :checked kuralını eziyordu. */
+#tab-settings .toggle-switch input:checked + .toggle-slider {
+  background: var(--accent, #d4943a);
+}
+
 #tab-settings .toggle-switch input:checked + .toggle-slider::before {
+  background: #131412;
   transform: translateX(20px);
 }
 
@@ -14962,6 +14968,14 @@ html[data-theme="weather_sunny"] #tab-settings .toggle-slider:where(:not(.va-rib
 }
 
 html[data-theme="weather_sunny"] #tab-settings .toggle-slider:where(:not(.va-ribbon-dark, .va-ribbon-dark *))::before {
+  background: #ffffff;
+}
+
+html[data-theme="weather_sunny"] #tab-settings .toggle-switch input:checked + .toggle-slider:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  background: var(--accent, #d4943a);
+}
+
+html[data-theme="weather_sunny"] #tab-settings .toggle-switch input:checked + .toggle-slider:where(:not(.va-ribbon-dark, .va-ribbon-dark *))::before {
   background: #ffffff;
 }
 
