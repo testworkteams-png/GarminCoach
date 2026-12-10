@@ -8119,6 +8119,7 @@ window.renderMeHub = function () {
   if (nameEl) nameEl.textContent = txt("pill-auth-user") || "Hesabım";
   if (subEl) subEl.textContent = txt("profile-head-sub") || "";
   if (iniEl) iniEl.textContent = txt("profile-head-initials") || "A";
+  applyAvatarPhotos();
   const adminHidden = document.getElementById("nav-btn-admin")?.classList.contains("hidden") !== false;
   document.getElementById("me-row-admin")?.classList.toggle("hidden", adminHidden);
   window.VitalArcMeHub?.render?.();
@@ -9002,6 +9003,7 @@ function renderSettings(force = false) {
   const segConnDotEl = document.getElementById("st-seg-conn-dot");
 
   if (heroAvatarEl) heroAvatarEl.textContent = getUserInitials();
+  applyAvatarPhotos();
   if (heroNameEl) heroNameEl.textContent = activeUser;
   if (heroEmailEl) heroEmailEl.textContent = state.auth.email || "";
   if (heroWatchEl) heroWatchEl.textContent = s?.device_model || s?.weather_cache?.garmin_device?.name || (s?.device_brand === "samsung" ? "Samsung Galaxy Watch" : s?.device_brand === "fitbit" ? "Fitbit Saat" : "Garmin Saat");
@@ -10415,6 +10417,7 @@ async function completeAuthSuccess(sessionData, remember) {
   const providers = activeSess.user?.app_metadata?.providers;
   window.__vaHasPassword = !Array.isArray(providers) || providers.includes("email");
   renderGoogleLinkRow(providers);
+  setGoogleAvatar(activeSess.user);
 
   updateAuthUiLabels();
   setAuthError("");
@@ -10571,6 +10574,32 @@ function isGoogleUser(user) {
   return (user?.app_metadata?.providers || []).includes("google");
 }
 
+// v249 — Google hesabı bağlıysa profil fotoğrafı ("Sen" kartı + Ayarlar başlığı; üst şerit korunur).
+function setGoogleAvatar(user) {
+  const g = (user?.identities || []).find((i) => i.provider === "google")?.identity_data || {};
+  const url = String(g.avatar_url || g.picture || "");
+  window.__vaGoogleAvatar = /^https:\/\/lh3\.googleusercontent\.com\//.test(url) ? url : "";
+  applyAvatarPhotos();
+}
+
+function applyAvatarPhotos() {
+  const url = window.__vaGoogleAvatar || "";
+  ["me-initials", "settings-hero-avatar"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.toggle("has-photo", Boolean(url));
+    el.querySelector("img.avatar-photo")?.remove();
+    if (!url) return;
+    const img = document.createElement("img");
+    img.className = "avatar-photo";
+    img.alt = "";
+    img.referrerPolicy = "no-referrer";
+    img.src = url;
+    img.onerror = () => { img.remove(); el.classList.remove("has-photo"); };
+    el.appendChild(img);
+  });
+}
+
 function renderGoogleLinkRow(providers) {
   const row = document.getElementById("st-google-link");
   if (!row) return;
@@ -10613,6 +10642,7 @@ window.linkGoogleAccount = async function () {
         await sb.auth.setSession({ access_token: out.access_token, refresh_token: out.refresh_token });
       }
       renderGoogleLinkRow(out.user?.app_metadata?.providers || ["email", "google"]);
+      if (out.user) setGoogleAvatar(out.user);
       showToast("Google hesabın bağlandı. Artık Google ile de girebilirsin.");
     } catch (err) {
       showToast(`Google bağlanamadı: ${err.message || err}`);
@@ -11142,6 +11172,8 @@ window.logoutApp = async function () {
 
   clearRedAlertUi();
   window.__GC_FIRST_NAME = "";
+  window.__vaGoogleAvatar = "";
+  applyAvatarPhotos();
   const brandEl = document.getElementById("brand-watch-label");
   if (brandEl) brandEl.textContent = "Saat Bağlanıyor";
   const mWatchEl = document.getElementById("mobile-watch-pill");
