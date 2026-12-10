@@ -642,6 +642,15 @@ async function loadAllData() {
     if (intRes?.ok) state.integration = intRes;
 
     window.GarminThemeEngine?.refreshFromSettings(state.settings);
+    // v240 — "Hesabımı sil": bekleyen silme varsa tam ekran iptal penceresi
+    window.VitalArcAccountDelete?.init?.({
+      apiCall,
+      getSettings: () => state.settings,
+      logout: () => window.logoutApp(),
+      reload: () => loadAllData(),
+      toast: showToast,
+    });
+    window.VitalArcAccountDelete?.checkPending?.();
     window.VitalArcHC?.init?.({
       getSettings: () => state.settings,
       getIntegration: () => state.integration,
@@ -10623,6 +10632,7 @@ window.logoutApp = async function () {
     refreshToken: null,
   };
   state.settings = null;
+  window.VitalArcAccountDelete?.checkPending?.();
   state.biometrics = [];
   state.activities = [];
   state.weekly = null;

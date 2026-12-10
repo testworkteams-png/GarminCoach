@@ -258,6 +258,61 @@ async function isAdminUser(supabase: any, authUser: any): Promise<boolean> {
   return data?.role === "admin";
 }
 
+// v103 — "Hesabımı sil": talepten 7 gün sonra kalıcı silme (günlük cron: purgeDeletedAccounts).
+const ACCOUNT_DELETION_GRACE_DAYS = 7;
+
+async function purgeDeletedAccounts(supabase: any) {
+  const cutoff = new Date(Date.now() - ACCOUNT_DELETION_GRACE_DAYS * 86400000).toISOString();
+  const { data: due, error: dueErr } = await supabase
+    .from("athlete_settings")
+    .select("user_id, role")
+    .not("deletion_requested_at", "is", null)
+    .lte("deletion_requested_at", cutoff);
+  if (dueErr) return { ok: false, error: dueErr.message };
+  const { data: buckets } = await supabase.storage.listBuckets();
+  let purged = 0;
+  const errors: string[] = [];
+  for (const row of due || []) {
+    const uid = row.user_id;
+    if (!uid || uid === OWNER_UUID || row.role === "admin") continue;
+    try {
+      // Mücadele: kurucusu olduğu gruplar en eski diğer üyeye devredilir (başka üye yoksa grup CASCADE ile gider).
+      const { data: owned } = await supabase.from("challenge_groups").select("id").eq("owner_id", uid);
+      for (const g of owned || []) {
+        const { data: next } = await supabase
+          .from("challenge_members")
+          .select("user_id")
+          .eq("group_id", g.id)
+          .neq("user_id", uid)
+          .order("joined_at", { ascending: true })
+          .limit(1);
+        if (next?.[0]?.user_id) {
+          const { error: tErr } = await supabase.from("challenge_groups").update({ owner_id: next[0].user_id }).eq("id", g.id);
+          if (tErr) throw new Error(`grup devri: ${tErr.message}`);
+        }
+      }
+      // Depolama: her kovada kullanıcının klasörü (<uid>/...).
+      for (const b of buckets || []) {
+        const { data: files } = await supabase.storage.from(b.name).list(uid, { limit: 1000 });
+        const paths = (files || []).filter((f: any) => f?.name).map((f: any) => `${uid}/${f.name}`);
+        if (paths.length) {
+          const { error: rmErr } = await supabase.storage.from(b.name).remove(paths);
+          if (rmErr) throw new Error(`depolama ${b.name}: ${rmErr.message}`);
+        }
+      }
+      // auth.users'a FK'sı olmayan kullanım kayıtları
+      await supabase.from("ai_usage_events").delete().eq("user_id", uid);
+      await supabase.from("ai_usage_daily").delete().eq("user_id", uid);
+      const { error: delErr } = await supabase.auth.admin.deleteUser(uid);
+      if (delErr) throw new Error(`auth: ${delErr.message}`);
+      purged++;
+    } catch (e) {
+      errors.push(`${uid}: ${String((e as any)?.message || e)}`);
+    }
+  }
+  return { ok: errors.length === 0, due: (due || []).length, purged, errors };
+}
+
 const TIER_RANK: Record<string, number> = { free: 0, plus: 1, pro: 2 };
 const VALID_PLAN_TIERS = new Set(["free", "plus", "pro"]);
 
@@ -5142,6 +5197,13 @@ Deno.serve(async (req: Request) => {
       return reply({ ok: true, message: "Şifren güncellendi. Yeni şifrenle giriş yapabilirsin." });
     }
 
+    if (action === "purgeDeletedAccounts") {
+      if (authUser || !(await verifyCronSecret(req, supabase))) {
+        return reply({ ok: false, error: "Yetkisiz cron çağrısı." }, 401);
+      }
+      return reply(await purgeDeletedAccounts(supabase));
+    }
+
     // Determine target users: authenticated user OR cron batch
     const cronBatchActions = new Set([
       "gunlukGarminAnalizi",
@@ -5196,6 +5258,7 @@ Deno.serve(async (req: Request) => {
         let errorCount = 0;
         for (const s of allSettings || []) {
           if (s.is_active === false) continue;
+          if (s.deletion_requested_at) continue; // v103 — silinmeyi bekleyen hesap kapalıdır
           const uid = s.user_id;
           const integ = intMap.get(uid) || null;
           const { garminKey: userGarminKey, geminiKey: userGeminiKey, allowSystemGemini: userAllowSys, provider: userProvider } = resolveGarminCredentials(integ);
@@ -5317,6 +5380,48 @@ Deno.serve(async (req: Request) => {
     if (settings?.is_active === false) {
       return reply({ ok: false, error: "Hesabınız yönetici tarafından pasife alınmıştır." }, 403);
     }
+    // v103 — Silinmeyi bekleyen hesap kapalıdır: yalnız iptal (ve durum okuma) yapılabilir.
+    if (settings?.deletion_requested_at && !["cancelAccountDeletion", "getIntegrationStatus"].includes(action)) {
+      return reply(
+        {
+          ok: false,
+          deletion_pending: true,
+          deletion_requested_at: settings.deletion_requested_at,
+          error: "Hesabın silinmek üzere. Kullanmaya devam etmek için silmeyi iptal et.",
+        },
+        423
+      );
+    }
+
+    if (action === "requestAccountDeletion") {
+      const confirmWord = String(body.confirm || "").trim().toLocaleUpperCase("tr-TR");
+      if (confirmWord !== "SİL") return reply({ ok: false, error: "Onaylamak için kutuya SİL yaz." }, 400);
+      if (await isAdminUser(supabase, authUser)) {
+        return reply({ ok: false, error: "Yönetici hesabı uygulamadan silinemez." }, 403);
+      }
+      const password = String(body.password || "");
+      const email = String(authUser?.email || "");
+      if (!password || !email) return reply({ ok: false, error: "Şifreni gir." }, 400);
+      const check = await getAuthAnonClient().auth.signInWithPassword({ email, password });
+      if (check.error || check.data?.user?.id !== userId) {
+        return reply({ ok: false, error: "Şifre hatalı." }, 401);
+      }
+      const requestedAt = new Date().toISOString();
+      const purgeAfter = new Date(Date.now() + ACCOUNT_DELETION_GRACE_DAYS * 86400000).toISOString();
+      const { error: updErr } = await supabase.from("athlete_settings").update({ deletion_requested_at: requestedAt }).eq("user_id", userId);
+      if (updErr) return reply({ ok: false, error: updErr.message }, 500);
+      await supabase.from("user_push_tokens").delete().eq("user_id", userId);
+      await supabase.from("sync_logs").insert({ user_id: userId, job_type: "ACCOUNT_DELETION", status: "REQUESTED", details: { purge_after: purgeAfter } });
+      return reply({ ok: true, deletion_requested_at: requestedAt, purge_after: purgeAfter });
+    }
+
+    if (action === "cancelAccountDeletion") {
+      const { error: updErr } = await supabase.from("athlete_settings").update({ deletion_requested_at: null }).eq("user_id", userId);
+      if (updErr) return reply({ ok: false, error: updErr.message }, 500);
+      await supabase.from("sync_logs").insert({ user_id: userId, job_type: "ACCOUNT_DELETION", status: "CANCELLED", details: {} });
+      return reply({ ok: true });
+    }
+
     const { geminiKey, allowSystemGemini, aiConfig } = resolveGarminCredentials(integration);
 
     const effectiveTier = resolveEffectiveTier(settings, userId);

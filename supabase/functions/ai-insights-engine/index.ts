@@ -1044,13 +1044,14 @@ Deno.serve(async (req: Request) => {
 
       const { data: allSettings } = await supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, cycle_length_days, period_length_days, onboarding_survey")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, cycle_length_days, period_length_days, onboarding_survey, deletion_requested_at")
         .not("user_id", "is", null)
         .eq("ai_insights_enabled", true)
         .eq("daily_notification_enabled", true);
 
       const eligibleSettings = (allSettings || []).filter((s: any) => {
         if (s.is_active === false) return false;
+        if (s.deletion_requested_at) return false; // silinmeyi bekleyen hesap
         if (resolveEffectiveTier(s, s.user_id) === "free") return false;
         const m = String(s.notification_time || "09:00").match(/^(\d{2}):(\d{2})$/);
         const targetH = m ? Number(m[1]) : 9;

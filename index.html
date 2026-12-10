@@ -2622,6 +2622,13 @@
                   <div class="st-toggle-sub">Yalnız adının ilk kelimesi ve haftalık adım sayın; yalnız katıldığın grubun üyeleri görür</div>
                 </div>
               </div>
+              <div class="st-export-row">
+                <div class="st-toggle-copy">
+                  <div class="st-toggle-title">Hesabımı sil</div>
+                  <div class="st-toggle-sub">Hesabın kapanır, 7 gün sonra tüm verilerinle kalıcı silinir; bu sürede giriş yapıp iptal edebilirsin</div>
+                </div>
+                <button type="button" class="btn btn-sm st-danger-btn" data-acct-del="open">Sil</button>
+              </div>
             </section>
             <section class="st-group" id="st-app-version-section">
               <header class="st-group-head">
@@ -3122,6 +3129,50 @@
   </div>
 
   <!-- WORKOUT LOG MODAL -->
+  <!-- v240 — Hesabımı sil -->
+  <div class="modal-backdrop" id="account-delete-modal" role="dialog" aria-modal="true" aria-labelledby="acct-del-title">
+    <div class="modal-card acct-del-card">
+      <div class="card-header">
+        <div>
+          <div class="card-title" id="acct-del-title">Hesabını sil</div>
+          <div class="card-sub">Bu işlem 7 gün sonra geri alınamaz</div>
+        </div>
+        <button type="button" class="va-close-btn" data-acct-del="close" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+      </div>
+      <ul class="acct-del-list">
+        <li>Hesabın hemen kapanır, bildirim almazsın.</li>
+        <li>7 gün sonra tüm verilerin kalıcı silinir: saat ve uyku kayıtları, antrenmanlar, tansiyon, EKG, tahliller, ilaçlar, tartı ölçümleri ve raporlar.</li>
+        <li>7 gün içinde giriş yaparsan silmeyi iptal edebilirsin.</li>
+        <li>Kurduğun Mücadele grubu en eski üyeye devredilir.</li>
+        <li>Mağaza aboneliğin varsa Google Play'den ayrıca iptal et; hesap silmek aboneliği durdurmaz.</li>
+      </ul>
+      <p class="acct-del-hint">Önce istersen Verilerimi indir ile yedek al.</p>
+      <div class="field">
+        <label for="acct-del-password">Şifren</label>
+        <input id="acct-del-password" type="password" autocomplete="current-password" />
+      </div>
+      <div class="field">
+        <label for="acct-del-confirm">Onaylamak için SİL yaz</label>
+        <input id="acct-del-confirm" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+      </div>
+      <p class="acct-del-error hidden" id="acct-del-error" role="alert"></p>
+      <div class="acct-del-actions">
+        <button type="button" class="btn" data-acct-del="close">Vazgeç</button>
+        <button type="button" class="btn st-danger-btn" id="acct-del-submit" data-acct-del="submit" disabled>Hesabımı sil</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="account-pending-modal" role="dialog" aria-modal="true" aria-labelledby="acct-pending-title">
+    <div class="modal-card acct-del-card">
+      <div class="card-title" id="acct-pending-title">Hesabın silinmek üzere</div>
+      <p class="acct-del-hint">Hesabın ve tüm verilerin <strong id="acct-pending-date">—</strong> tarihinde kalıcı silinecek. Kullanmaya devam etmek istiyorsan silmeyi iptal et.</p>
+      <div class="acct-del-actions">
+        <button type="button" class="btn" data-acct-del="logout">Çıkış yap</button>
+        <button type="button" class="btn btn-primary" id="acct-pending-cancel" data-acct-del="cancel">Silmeyi iptal et</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="workout-modal">
     <div class="modal-card">
       <div class="card-header">
@@ -3626,6 +3677,7 @@
   <script defer src="cardio-bp-ecg.js"></script>
   <script defer src="bp-doctor-report.js"></script>
   <script defer src="reminders.js"></script>
+  <script defer src="account-delete.js"></script>
   <script defer src="hc-diagnostics.js"></script>
   <script defer src="accessory-devices.js"></script>
   <script defer src="home-layout.js"></script>
