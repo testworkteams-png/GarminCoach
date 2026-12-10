@@ -16,7 +16,8 @@
       .replace(/'/g, "&#39;");
 
   const CHEV = '<span class="hh-chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>';
-  const WEEK_GOAL = 150; // DSÖ: haftada 150 dk orta yoğunluk
+  // v238 — Kişisel hedef (Ayarlar › Hedeflerim); varsayılan DSÖ: haftada 150 dk orta yoğunluk.
+  const weekGoal = () => window.getUserGoals?.().activeMin || 150;
 
   function suggestion(D, sleepScore) {
     const reasons = [];
@@ -40,6 +41,7 @@
 
   function weekHtml(D) {
     const azm = Number(D.weekAzm || 0);
+    const WEEK_GOAL = weekGoal();
     const pct = Math.min(100, Math.round((azm / WEEK_GOAL) * 100));
     const left = Math.max(0, WEEK_GOAL - azm);
     const maxMin = Math.max(30, ...(D.weekDays || []).map((d) => d.min));

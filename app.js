@@ -1412,7 +1412,7 @@ function renderHomeLiveCockpit(latest) {
   const todayMet = todayTe.metabolism || {};
   const todayFl = todayTe.floors || {};
   const todaySteps = Number(todayRec.steps || 0);
-  const todayStepPct = Math.min(100, Math.round((todaySteps / 10000) * 100));
+  const todayStepPct = Math.min(100, Math.round((todaySteps / getUserGoals().steps) * 100));
   const todayActiveKcal = todayRec.active_kilocalories ?? todayMet.active_kcal ?? null;
   const todayTotalKcal =
     todayMet.total_kcal ??
@@ -1436,7 +1436,7 @@ function renderHomeLiveCockpit(latest) {
   const closingMet = closingTe.metabolism || {};
   const closingFl = closingTe.floors || {};
   const closingSteps = Number(closingRec.steps || 0);
-  const closingStepPct = Math.min(100, Math.round((closingSteps / 10000) * 100));
+  const closingStepPct = Math.min(100, Math.round((closingSteps / getUserGoals().steps) * 100));
   const closingActive = closingRec.active_kilocalories ?? closingMet.active_kcal ?? null;
   const closingTotalKcal =
     closingMet.total_kcal ??
@@ -3281,7 +3281,7 @@ function renderActiveIntelligence3x(latest) {
   const w = latest.evening_weather || {};
   const bbCur = te.bb_current ?? latest.body_battery_min ?? "--";
   const highStressPct = Math.round((te.stress_breakdown?.high_pct || 0) + (te.stress_breakdown?.med_pct || 0));
-  const targetSteps = 10000;
+  const targetSteps = getUserGoals().steps;
   const remSteps = Math.max(0, targetSteps - Number(latest.steps || 0));
   const dialMapTr = {
     "YEŞİL": "hava temiz",
@@ -3290,7 +3290,7 @@ function renderActiveIntelligence3x(latest) {
     "KIRMIZI": "hava sağlıksız",
   };
   const aqiPlainTr = dialMapTr[String(w.dial_level || "").toLocaleUpperCase("tr-TR")] || "hava orta";
-  const nightMsg = `Kalan enerjin ${bbCur}/100 · Bugün zamanının %${highStressPct}'i stresli geçti. ${remSteps > 0 ? `10.000 adım hedefine ${remSteps.toLocaleString("tr-TR")} adım kaldı (dışarısı ${w.temp_c ?? "--"}°C, ${aqiPlainTr}). ` : "Günlük 10.000 adım hedefini tamamladın! "}22:30 öncesi ekranı bırakıp 7,5+ saat uykuya hazırlan.`;
+  const nightMsg = `Kalan enerjin ${bbCur}/100 · Bugün zamanının %${highStressPct}'i stresli geçti. ${remSteps > 0 ? `${targetSteps.toLocaleString("tr-TR")} adım hedefine ${remSteps.toLocaleString("tr-TR")} adım kaldı (dışarısı ${w.temp_c ?? "--"}°C, ${aqiPlainTr}). ` : `Günlük ${targetSteps.toLocaleString("tr-TR")} adım hedefini tamamladın! `}22:30 öncesi ekranı bırakıp 7,5+ saat uykuya hazırlan.`;
 
   box.innerHTML = `
     <div class="intel-card" style="border-top:3px solid #34c78a;">
@@ -5254,8 +5254,9 @@ function renderLabMoveSlide(latest) {
   const fl = te.floors || {};
 
   const steps = Number(rec.steps || 0);
-  const stepPct = Math.round((steps / 10000) * 100);
-  const remSteps = Math.max(0, 10000 - steps);
+  const stepGoal = getUserGoals().steps;
+  const stepPct = Math.round((steps / stepGoal) * 100);
+  const remSteps = Math.max(0, stepGoal - steps);
   const activeKcal = rec.active_kilocalories ?? met.active_kcal ?? null;
   const totalKcal =
     met.total_kcal ??
@@ -5303,7 +5304,7 @@ function renderLabMoveSlide(latest) {
   if (kpisEl) {
     kpisEl.innerHTML = renderMiniKpiBoxes([
       {
-        label: "Adım & 10.000 Hedef",
+        label: `Adım & ${stepGoal.toLocaleString("tr-TR")} Hedef`,
         val: `${steps.toLocaleString("tr-TR")} (%${stepPct})`,
         sub: remSteps > 0 ? `Hedefe ${remSteps.toLocaleString("tr-TR")} adım kaldı` : "Günlük hedef tamamlandı!",
         color: "#38bdf8",
@@ -6060,10 +6061,11 @@ function renderWorkoutWeeklyHero(recoveryInfo) {
   if (azmEl) azmEl.textContent = String(activeZoneMin);
 
   const azmFill = document.getElementById("wk-azm-bar-fill");
-  if (azmFill) azmFill.style.width = `${Math.min(100, Math.round((activeZoneMin / 150) * 100))}%`;
+  const activeGoal = getUserGoals().activeMin;
+  if (azmFill) azmFill.style.width = `${Math.min(100, Math.round((activeZoneMin / activeGoal) * 100))}%`;
 
   const azmMeta = document.getElementById("wk-azm-meta");
-  if (azmMeta) azmMeta.textContent = `${activeZoneMin} / 150 dk aktif bölge`;
+  if (azmMeta) azmMeta.textContent = `${activeZoneMin} / ${activeGoal} dk aktif bölge`;
 
   const dayNames = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
   const stripEl = document.getElementById("wk-week-strip");
@@ -8115,6 +8117,32 @@ window.openMeSettings = function (sub) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
+// v238 — Kişisel hedefler (athlete_settings.goals): boşsa 10.000 adım / haftada 150 dk; kilo hedefi isteğe bağlı.
+function getUserGoals() {
+  const g = state.settings?.goals || {};
+  const num = (v) => (v == null || v === "" || !Number.isFinite(Number(v)) || Number(v) <= 0 ? null : Number(v));
+  return { steps: num(g.steps_daily) || 10000, activeMin: num(g.active_week_min) || 150, weightKg: num(g.weight_kg) };
+}
+window.getUserGoals = getUserGoals;
+
+function renderGoalWeightLeft() {
+  const el = document.getElementById("goal-weight-left");
+  if (!el) return;
+  const target = Number(String(document.getElementById("inp-goal-weight")?.value || "").replace(",", "."));
+  const last = window.GarminBodyScale?.getRecords?.()?.[0]?.weight_kg ?? state.settings?.weight_kg;
+  const cur = Number(last);
+  if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(cur) || cur <= 0) {
+    el.textContent = "";
+    return;
+  }
+  const diff = Math.round((cur - target) * 10) / 10;
+  const fmt = (n) => Math.abs(n).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+  el.textContent = Math.abs(diff) < 0.1 ? `Şu an ${fmt(cur)} kg · hedeftesin` : `Şu an ${fmt(cur)} kg · ${fmt(diff)} kg ${diff > 0 ? "vermen" : "alman"} gerekiyor`;
+}
+document.addEventListener("input", (ev) => {
+  if (ev.target?.id === "inp-goal-weight") renderGoalWeightLeft();
+});
+
 // v219 — Sağlık alanı: Vücut sekmesi Sağlık alt menüsünün ilk öğesi gibi davranır.
 window.getHealthHubVitals = () => state._hubVitals || null;
 window.getWorkoutHubData = () => state._wkHub || null;
@@ -8823,6 +8851,12 @@ function renderSettings(force = false) {
       if (heightEl) heightEl.value = s.height_cm != null ? String(Number(s.height_cm)) : "";
       const weightEl = document.getElementById("inp-weight");
       if (weightEl) weightEl.value = s.weight_kg != null ? String(Number(s.weight_kg)) : "";
+      const goals = s.goals || {};
+      [["inp-goal-steps", goals.steps_daily], ["inp-goal-active", goals.active_week_min], ["inp-goal-weight", goals.weight_kg]].forEach(([id, v]) => {
+        const el = document.getElementById(id);
+        if (el) el.value = v != null && v !== "" ? String(Number(v)) : "";
+      });
+      renderGoalWeightLeft();
       const showGEl = document.getElementById("toggle-show-gender-badge");
       if (showGEl) showGEl.checked = s.show_gender_badge !== false;
       const showZEl = document.getElementById("toggle-show-zodiac-badge");
@@ -9032,6 +9066,9 @@ window.updateSettingsDirtyState = function () {
     (curShowZ != null && curShowZ !== savedShowZ) ||
     curBirthDate !== savedBirthDate ||
     (curAdap != null && curAdap !== savedAdap) ||
+    !sameOptNum(document.getElementById("inp-goal-steps")?.value, s.goals?.steps_daily) ||
+    !sameOptNum(document.getElementById("inp-goal-active")?.value, s.goals?.active_week_min) ||
+    !sameOptNum(document.getElementById("inp-goal-weight")?.value, s.goals?.weight_kg) ||
     hasNumChange;
   state._settingsFormDirty = isDirty;
   dirtyEl.classList.toggle("hidden", !isDirty);
@@ -9452,11 +9489,20 @@ window.saveSettings = async function (ev) {
     ["skin_temp_deviation_threshold", numField("inp-temp-warn", "Deri sıcaklığı eşiği", 0.1, 5, false)],
     ["spo2_warn_threshold", numField("inp-spo2-warn", "SpO₂ uyarı eşiği", 70, 100, true)],
   ];
-  for (const [, r] of checks) {
+  const goalChecks = [
+    ["steps_daily", numField("inp-goal-steps", "Günlük adım hedefi", 1000, 50000, true)],
+    ["active_week_min", numField("inp-goal-active", "Haftalık aktif dakika hedefi", 30, 1500, true)],
+    ["weight_kg", numField("inp-goal-weight", "Hedef kilo", 30, 250, false)],
+  ];
+  for (const [, r] of [...checks, ...goalChecks]) {
     if (!r.ok) {
       showToast(r.err);
       return;
     }
+  }
+  const goalsNext = {};
+  for (const [k, r] of goalChecks) {
+    if (r.val !== null) goalsNext[k] = r.val;
   }
   const birthDateRaw = (document.getElementById("inp-birth-date")?.value || "").trim();
   let birthDateParsed = null;
@@ -9496,6 +9542,12 @@ window.saveSettings = async function (ev) {
     const res = await apiCall(payload);
     const json = await res.json();
     if (!res.ok || json.ok === false) throw new Error(json.error || "Kayıt hatası");
+
+    // v238 — Hedefler doğrudan athlete_settings.goals'a yazılır (motor değişmedi).
+    if (state.auth.userId && JSON.stringify(goalsNext) !== JSON.stringify(state.settings?.goals || {})) {
+      const { error: gErr } = await sb.from("athlete_settings").update({ goals: goalsNext }).eq("user_id", state.auth.userId);
+      if (gErr) throw new Error(`Hedefler kaydedilemedi: ${gErr.message}`);
+    }
 
     const curWatch = state.settings?.weather_cache?.garmin_device?.name || "";
     if (state.auth.userId && !watchModel && curWatch) {

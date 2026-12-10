@@ -63,7 +63,7 @@
         why = `Hazırlık puanın ${r}/100; yüksek tempo yerine kolay tempo.`;
       } else {
         title = "30–45 dk orta yoğunlukta antrenman";
-        why = r != null ? `Hazırlık puanın ${r}/100; orta yoğunluğa hazırsın.` : "Haftalık 150 dk aktif hedefine katkı.";
+        why = r != null ? `Hazırlık puanın ${r}/100; orta yoğunluğa hazırsın.` : `Haftalık ${window.getUserGoals?.().activeMin || 150} dk aktif hedefine katkı.`;
       }
       steps.push({ id: "train", title, why, src: watch, done: Boolean(D.activityToday), auto: true, open: "train" });
     }

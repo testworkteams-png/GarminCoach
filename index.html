@@ -1846,7 +1846,7 @@
                 <header class="st-group-head">
                   <div>
                     <h3 class="st-group-title">Hedeflerim</h3>
-                    <p class="st-group-sub">Ana ekran ve öneriler bu odağa göre sıralanır</p>
+                    <p class="st-group-sub">Adım, aktif dakika ve kilo hedefin; ana ekran bu odağa göre sıralanır</p>
                   </div>
                 </header>
                 <div class="st-group-body">
@@ -1858,6 +1858,19 @@
                         <option value="health">Sağlık, Uyku &amp; Bağışıklık</option>
                         <option value="daily">Günlük Yaşam &amp; Yürüyüş</option>
                       </select>
+                    </div>
+                    <div class="field">
+                      <label for="inp-goal-steps">Günlük adım</label>
+                      <input id="inp-goal-steps" type="number" step="500" min="1000" max="50000" inputmode="numeric" placeholder="10000" />
+                    </div>
+                    <div class="field">
+                      <label for="inp-goal-active">Haftalık aktif dakika</label>
+                      <input id="inp-goal-active" type="number" step="10" min="30" max="1500" inputmode="numeric" placeholder="150" />
+                    </div>
+                    <div class="field">
+                      <label for="inp-goal-weight">Hedef kilo (kg)</label>
+                      <input id="inp-goal-weight" type="number" step="any" min="30" max="250" inputmode="decimal" placeholder="Boş = hedef yok" />
+                      <small class="st-field-hint" id="goal-weight-left"></small>
                     </div>
                     <div class="field">
                       <label>Hedeflerim</label>

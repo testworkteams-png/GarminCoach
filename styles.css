@@ -20491,3 +20491,7 @@ html[data-theme="weather_sunny"] .va-hw-tile {
   #st-panel-notifications .toggle-row > .st-inline-controls > select { flex: 1 1 100%; min-width: 0; }
   #st-panel-notifications .toggle-row > .st-inline-controls > input[type="time"] { flex: 1 1 0; min-width: 0; }
 }
+
+/* v238 — Hedeflerim: hedef kiloya kalan */
+.st-field-hint { display: block; margin-top: 4px; font-size: 12px; color: var(--text-secondary); }
+.st-field-hint:empty { display: none; }

@@ -375,10 +375,14 @@
         tiles.push({ lbl: "Koşu · bu hafta", val: `${km.toFixed(1)} km`, sub: "Antrenman sekmesi", go: "tab:workouts" });
       } else if (g === "fitness") {
         const min = Math.round(weekActs(state).reduce((a, x) => a + (Number(x.duration_seconds) || 0), 0) / 60);
-        tiles.push({ lbl: "Aktif süre · bu hafta", val: `${min} dk`, sub: `Hedef 150 dk · %${Math.min(100, Math.round((min / 150) * 100))}`, go: "tab:workouts" });
+        const goalMin = window.getUserGoals?.().activeMin || 150;
+        tiles.push({ lbl: "Aktif süre · bu hafta", val: `${min} dk`, sub: `Hedef ${goalMin} dk · %${Math.min(100, Math.round((min / goalMin) * 100))}`, go: "tab:workouts" });
       } else if (g === "weight") {
         const w = Number(s.weight_kg);
-        tiles.push({ lbl: "Kilo", val: Number.isFinite(w) && w > 0 ? `${w.toFixed(1)} kg` : "—", sub: "Vücut ölçümü ekle", go: "tab:body" });
+        const goalW = window.getUserGoals?.().weightKg;
+        const leftW = goalW && Number.isFinite(w) && w > 0 ? Math.round(Math.abs(w - goalW) * 10) / 10 : null;
+        const subW = leftW == null ? "Vücut ölçümü ekle" : leftW < 0.1 ? `Hedef ${goalW} kg · hedeftesin` : `Hedef ${goalW} kg · ${leftW.toLocaleString("tr-TR")} kg kaldı`;
+        tiles.push({ lbl: "Kilo", val: Number.isFinite(w) && w > 0 ? `${w.toFixed(1)} kg` : "—", sub: subW, go: "tab:body" });
       } else if (g === "sleep") {
         const h = latest.sleep_seconds != null ? Number(latest.sleep_seconds) / 3600 : null;
         tiles.push({ lbl: "Dün gece uyku", val: h != null ? `${h.toFixed(1)} sa` : "—", sub: latest.sleep_score != null ? `Skor ${latest.sleep_score}` : "Uyku detayı", go: "metric:sleep" });
