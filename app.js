@@ -5,6 +5,10 @@ const AUTH_STORAGE_KEY = "garmincoach_sb_session_v1";
 const REMEMBER_PREF_KEY = "garmincoach_remember_pref_v1";
 const PUBLIC_REGISTRATION_ENABLED = false;
 const INVITE_REGISTRATION_ENABLED = true;
+// v246 — Google ile giriş. Google Cloud OAuth istemcisi + Supabase Google sağlayıcısı açılınca true yapılır.
+// GOOGLE_WEB_CLIENT_ID: Google Cloud "Web application" istemci kimliği (gizli değildir; APK'daki yerel giriş için).
+const GOOGLE_LOGIN_ENABLED = false;
+const GOOGLE_WEB_CLIENT_ID = "";
 const ALERT_ACK_STORAGE_KEY = "garmincoach_ack_alerts_v1";
 const ALLOWED_GARMIN_HOSTS = new Set(["personal.connectapi.garmin.com", "connectapi.garmin.com"]);
 const ACTIVITY_LIST_COLS =
@@ -181,7 +185,7 @@ async function apiCall(payload) {
     }
   } catch (_) {}
 
-  return fetch(ENGINE_URL, {
+  const res = await fetch(ENGINE_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -190,6 +194,17 @@ async function apiCall(payload) {
     },
     body: JSON.stringify(payload),
   });
+  // v246 — Profilsiz oturum (davet kodu girilmemiş Google hesabı) → "Kaydı tamamla" ekranı.
+  if (res.status === 403) {
+    res
+      .clone()
+      .json()
+      .then((j) => {
+        if (j?.code === "PROFILE_REQUIRED") showOAuthSignup();
+      })
+      .catch(() => {});
+  }
+  return res;
 }
 
 let toastTimer = null;
@@ -10396,6 +10411,11 @@ async function completeAuthSuccess(sessionData, remember) {
     remember
   );
 
+  // v246 — Yalnız Google ile açılmış hesapta şifre yok (hesap silme şifre yerine yeni giriş ister).
+  const providers = activeSess.user?.app_metadata?.providers;
+  window.__vaHasPassword = !Array.isArray(providers) || providers.includes("email");
+  renderGoogleLinkRow(providers);
+
   updateAuthUiLabels();
   setAuthError("");
   const overlay = document.getElementById("auth-gate-overlay");
@@ -10539,6 +10559,155 @@ function hideBootSplashNow() {
   }
 }
 
+/* ---------- v246 — Google ile giriş ----------
+ * Web/PWA: Supabase OAuth yönlendirmesi. APK: WebView'de Google girişi yasak olduğundan yerel Credential Manager
+ * (VitalArcApp.googleSignInAsync) kimlik belirteci verir → signInWithIdToken. Aynı e-postalı mevcut hesaba Supabase
+ * otomatik bağlar. Profili olmayan (davetsiz) Google oturumu "Kaydı tamamla" ekranında davet kodu girer
+ * (motor completeOAuthSignup); kod girilmezse uygulama açılmaz. */
+let _oauthSignupMode = false;
+const PROFILE_OK_PREFIX = "va_profile_ok_";
+
+function isGoogleUser(user) {
+  return (user?.app_metadata?.providers || []).includes("google");
+}
+
+function renderGoogleLinkRow(providers) {
+  const row = document.getElementById("st-google-link");
+  if (!row) return;
+  row.classList.toggle("hidden", !GOOGLE_LOGIN_ENABLED);
+  const linked = Array.isArray(providers) && providers.includes("google");
+  const sub = document.getElementById("st-google-link-sub");
+  const btn = document.getElementById("st-google-link-btn");
+  if (sub) sub.textContent = linked ? "Bağlı · Google hesabınla giriş yapabilirsin" : "Bağlı değil · Bir kez bağla, sonra Google ile gir";
+  if (btn) btn.classList.toggle("hidden", linked);
+}
+
+window.linkGoogleAccount = async function () {
+  if (window.VitalArcApp) {
+    showToast("Bağlamayı bir kez tarayıcıdan yap: vitalarc.alidincerozdemir.com › Ayarlar › Hesap");
+    return;
+  }
+  const { error } = await sb.auth.linkIdentity({ provider: "google", options: { redirectTo: `${window.location.origin}/` } });
+  if (error) showToast(`Google bağlanamadı: ${error.message}`);
+};
+
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function nativeGoogleIdToken() {
+  const raw = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  const hashed = await sha256Hex(raw);
+  const cbId = `g${Date.now()}`;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Google girişi zaman aşımına uğradı.")), 120000);
+    window.__vaGoogleCb = (id, token, err) => {
+      if (id !== cbId) return;
+      clearTimeout(timer);
+      window.__vaGoogleCb = null;
+      if (err || !token) reject(new Error(err || "Google girişi iptal edildi."));
+      else resolve({ token, nonce: raw });
+    };
+    try {
+      window.VitalArcApp.googleSignInAsync(GOOGLE_WEB_CLIENT_ID, hashed, cbId);
+    } catch (e) {
+      clearTimeout(timer);
+      reject(e);
+    }
+  });
+}
+
+window.startGoogleSignIn = async function () {
+  setAuthError("");
+  const remember = document.getElementById("login-remember")?.checked !== false;
+  try { localStorage.setItem(REMEMBER_PREF_KEY, remember ? "1" : "0"); } catch (_) {}
+  const invite = (document.getElementById("reg-invite-code")?.value || "").trim().toUpperCase();
+  try { if (invite) sessionStorage.setItem("va_reg_invite", invite); } catch (_) {}
+  const btn = document.getElementById("auth-google-btn");
+  if (btn) btn.disabled = true;
+  try {
+    if (window.VitalArcApp) {
+      if (typeof window.VitalArcApp.googleSignInAsync !== "function") {
+        throw new Error("Google ile giriş için uygulamayı güncelle (yeni sürüm gerekiyor).");
+      }
+      const { token, nonce } = await nativeGoogleIdToken();
+      const { data, error } = await sb.auth.signInWithIdToken({ provider: "google", token, nonce });
+      if (error || !data?.session) throw new Error(error?.message || "Google oturumu açılamadı.");
+      await finishGoogleSession(data.session, remember);
+      return;
+    }
+    const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${window.location.origin}/` } });
+    if (error) throw error;
+  } catch (err) {
+    setAuthError(err.message || String(err));
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+
+// Profil var mı? Varsa normal açılış; yoksa "Kaydı tamamla". true = uygulama açıldı.
+async function finishGoogleSession(session, remember) {
+  const res = await apiCall({ action: "oauthStatus" });
+  const st = await res.json().catch(() => ({}));
+  if (!res.ok || !st.ok) throw new Error(st.error || "Hesap durumu okunamadı.");
+  if (st.has_profile && st.is_active === false) {
+    await sb.auth.signOut().catch(() => {});
+    throw new Error("Hesabınız yönetici tarafından pasife alınmıştır.");
+  }
+  if (!st.has_profile) {
+    await showOAuthSignup(session.user);
+    return false;
+  }
+  try { localStorage.setItem(PROFILE_OK_PREFIX + session.user.id, "1"); } catch (_) {}
+  await completeAuthSuccess({ session, user: session.user, _alreadyLive: true }, remember);
+  showToast(`Hoş geldin, ${st.display_name || "sporcu"}!`);
+  return true;
+}
+
+function setOAuthSignupUi(on, user) {
+  _oauthSignupMode = on;
+  ["reg-email", "reg-password"].forEach((id) => document.getElementById(id)?.closest("label")?.classList.toggle("hidden", on));
+  document.getElementById("auth-google-wrap")?.classList.toggle("hidden", on || !GOOGLE_LOGIN_ENABLED);
+  document.getElementById("auth-oauth-cancel")?.classList.toggle("hidden", !on);
+  const lead = document.querySelector("#auth-register-form .reg-lead");
+  if (lead) {
+    if (!lead.dataset.defaultText) lead.dataset.defaultText = lead.textContent;
+    lead.textContent = on
+      ? `Google hesabınla (${user?.email || "e-posta"}) ilk kez giriyorsun. Davet kodunu girip kaydını tamamla. Başka e-postayla hesabın varsa vazgeç, e-posta ve şifreyle gir.`
+      : lead.dataset.defaultText;
+  }
+  if (on) {
+    const nameEl = document.getElementById("reg-name");
+    const meta = user?.user_metadata || {};
+    if (nameEl && !nameEl.value) nameEl.value = meta.full_name || meta.name || "";
+    let invite = "";
+    try { invite = sessionStorage.getItem("va_reg_invite") || ""; } catch (_) {}
+    const invEl = document.getElementById("reg-invite-code");
+    if (invEl && invite && !invEl.value) invEl.value = invite;
+  }
+}
+
+async function showOAuthSignup(user) {
+  if (_oauthSignupMode) return;
+  if (!user) {
+    const { data } = await sb.auth.getSession();
+    user = data?.session?.user;
+    if (!user) return;
+  }
+  hideBootSplash();
+  document.getElementById("auth-gate-overlay")?.classList.remove("hidden");
+  switchAuthMode("register");
+  document.getElementById("auth-tabs")?.classList.add("hidden");
+  setOAuthSignupUi(true, user);
+}
+
+window.cancelOAuthSignup = async function () {
+  await sb.auth.signOut().catch(() => {});
+  setOAuthSignupUi(false);
+  switchAuthMode("login");
+};
+
 let _authListenerAttached = false;
 function attachAuthStateListener() {
   if (_authListenerAttached || !sb?.auth?.onAuthStateChange) return;
@@ -10578,6 +10747,19 @@ async function initAuthGate() {
       if (saved || liveSess.user) {
         if (bootSub) bootSub.textContent = "Oturum doğrulanıyor";
         const remember = saved ? Boolean(saved.remembered) : true;
+        let profileOk = false;
+        try { profileOk = localStorage.getItem(PROFILE_OK_PREFIX + liveSess.user?.id) === "1"; } catch (_) {}
+        if (isGoogleUser(liveSess.user) && !profileOk) {
+          try {
+            await finishGoogleSession(liveSess, remember);
+          } catch (gErr) {
+            if (overlay) overlay.classList.remove("hidden");
+            switchAuthMode("login");
+            setAuthError(gErr.message);
+          }
+          hideBootSplash();
+          return;
+        }
         await completeAuthSuccess({ session: liveSess, user: liveSess.user, _alreadyLive: true }, remember);
         hideBootSplash();
         return;
@@ -10609,6 +10791,16 @@ async function initAuthGate() {
   } else {
     switchAuthMode("login");
   }
+  document.getElementById("auth-google-wrap")?.classList.toggle("hidden", !GOOGLE_LOGIN_ENABLED);
+  // v246 — Google yönlendirmesi hatayla döndüyse (ör. iptal) mesajı göster.
+  try {
+    const hp = new URLSearchParams(window.location.hash.replace(/^#/, "") || window.location.search);
+    const oErr = hp.get("error_description");
+    if (oErr) {
+      setAuthError(`Google girişi tamamlanamadı: ${oErr}`);
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  } catch (_) {}
   hideBootSplash();
 }
 
@@ -10664,12 +10856,12 @@ window.submitUserRegister = async function (ev) {
     document.getElementById("reg-name")?.focus();
     return;
   }
-  if (!email || !email.includes("@")) {
+  if (!_oauthSignupMode && (!email || !email.includes("@"))) {
     setAuthError("Geçerli bir e-posta adresi gir.");
     document.getElementById("reg-email")?.focus();
     return;
   }
-  if (password.length < 6) {
+  if (!_oauthSignupMode && password.length < 6) {
     setAuthError("Şifren en az 6 karakter olmalıdır.");
     document.getElementById("reg-password")?.focus();
     return;
@@ -10684,6 +10876,31 @@ window.submitUserRegister = async function (ev) {
   const btn = document.getElementById("auth-reg-btn");
   setAuthError("");
   if (btn) { btn.disabled = true; btn.classList.add("is-loading"); }
+
+  if (_oauthSignupMode) {
+    try {
+      const res = await apiCall({ action: "completeOAuthSignup", invite_code, display_name, focus_mode: "health", device_brand });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) throw new Error(json.error || "Kayıt tamamlanamadı.");
+      const { data } = await sb.auth.getSession();
+      if (!data?.session) throw new Error("Oturum bulunamadı; Google ile yeniden gir.");
+      try {
+        localStorage.setItem(PROFILE_OK_PREFIX + data.session.user.id, "1");
+        sessionStorage.removeItem("va_reg_invite");
+      } catch (_) {}
+      setOAuthSignupUi(false);
+      await completeAuthSuccess({ session: data.session, user: data.session.user, _alreadyLive: true }, remember);
+      if (json.trial_started) {
+        setTimeout(() => showToast("🎁 7 günlük Pro deneme hesabında aktif — tüm Pro özellikleri ücretsiz dene."), 4200);
+      }
+      showToast("Hoş geldin! Kaydın tamamlandı.");
+    } catch (err) {
+      setAuthError(err.message);
+    } finally {
+      if (btn) { btn.disabled = false; btn.classList.remove("is-loading"); }
+    }
+    return;
+  }
 
   try {
     const res = await fetch(ENGINE_URL, {

@@ -310,7 +310,18 @@ async function purgeDeletedAccounts(supabase: any) {
       errors.push(`${uid}: ${String((e as any)?.message || e)}`);
     }
   }
-  return { ok: errors.length === 0, due: (due || []).length, purged, errors };
+  // v106 — Davet kodu girmeden bırakılmış Google hesapları (profil yok, şifre kimliği yok, 7 günden eski) silinir.
+  let orphans_purged = 0;
+  const { data: orphans, error: orphErr } = await supabase.rpc("oauth_orphan_users", { p_days: ACCOUNT_DELETION_GRACE_DAYS });
+  if (orphErr) errors.push(`orphans: ${orphErr.message}`);
+  for (const o of orphans || []) {
+    const oid = o?.user_id;
+    if (!oid || oid === OWNER_UUID) continue;
+    const { error: oErr } = await supabase.auth.admin.deleteUser(oid);
+    if (oErr) errors.push(`${oid}: auth ${oErr.message}`);
+    else orphans_purged++;
+  }
+  return { ok: errors.length === 0, due: (due || []).length, purged, orphans_purged, errors };
 }
 
 // v104 — Mücadele bildirimleri (saatlik cron: challengeTick).
@@ -2364,19 +2375,10 @@ async function ensureUserSettingsAndIntegration(supabase: any, user: any) {
     .eq("user_id", user.id)
     .maybeSingle();
 
-  let activeSettings = settings;
-  if (!activeSettings) {
-    const displayName = user.user_metadata?.display_name || String(user.email || "Sporcu").split("@")[0];
-    const { data: inserted } = await supabase
-      .from("athlete_settings")
-      .insert({
-        user_id: user.id,
-        display_name: displayName,
-      })
-      .select("*")
-      .single();
-    activeSettings = inserted;
-  }
+  // v106 — Profil yalnız davetle açılır (registerUser / completeOAuthSignup); profilsiz oturum (ör. davetsiz Google
+  // girişi) burada profil kazanmaz, çağıran PROFILE_REQUIRED döner.
+  const activeSettings = settings;
+  if (!activeSettings) return { settings: null, integration: null };
 
   let integration = await getUserIntegrationSecrets(supabase, user.id);
 
@@ -4907,7 +4909,31 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    if (action === "registerUser") {
+    // v106 — Google ile giriş: oturum var, profil var mı? (profilsiz → istemci "Kaydı tamamla" ekranını açar)
+    if (action === "oauthStatus") {
+      if (!authUser) return reply({ ok: false, error: "Oturum gerekli." }, 401);
+      const { data: st } = await supabase
+        .from("athlete_settings")
+        .select("display_name,is_active")
+        .eq("user_id", authUser.id)
+        .maybeSingle();
+      return reply({
+        ok: true,
+        has_profile: Boolean(st),
+        is_active: st ? st.is_active !== false : null,
+        display_name: st?.display_name || null,
+      });
+    }
+
+    // registerUser: e-posta + şifreyle yeni hesap. completeOAuthSignup (v106): Google ile açılmış oturuma davet koduyla
+    // profil açar (aynı alanlar, hesap ve oturum zaten var; şifre yok).
+    if (action === "registerUser" || action === "completeOAuthSignup") {
+      const isOAuth = action === "completeOAuthSignup";
+      if (isOAuth) {
+        if (!authUser) return reply({ ok: false, error: "Oturum gerekli." }, 401);
+        const { data: existing } = await supabase.from("athlete_settings").select("user_id").eq("user_id", authUser.id).maybeSingle();
+        if (existing) return reply({ ok: true, already: true });
+      }
       const inviteCode = String(body.invite_code || "").trim().toUpperCase();
       let claimedInvite: any = null;
 
@@ -4959,9 +4985,12 @@ Deno.serve(async (req: Request) => {
         } catch (_) {}
       };
 
-      const email = String(body.email || "").trim().toLowerCase();
+      const email = isOAuth ? String(authUser?.email || "").trim().toLowerCase() : String(body.email || "").trim().toLowerCase();
       const password = String(body.password || "");
-      const displayName = String(body.display_name || "").trim() || email.split("@")[0];
+      const displayName =
+        String(body.display_name || "").trim() ||
+        (isOAuth ? String(authUser?.user_metadata?.full_name || authUser?.user_metadata?.name || "").trim() : "") ||
+        email.split("@")[0];
       const birthDate = parseIsoBirthDate(body.birth_date);
       // S1 (v89) — Kayıt artık doğum tarihi istemiyor: verilmezse null kalır ("Profilini tamamla" kartı ister).
       const birthYearRaw = birthDate ? Number(birthDate.slice(0, 4)) : body.birth_year ? Number(body.birth_year) : NaN;
@@ -4998,26 +5027,30 @@ Deno.serve(async (req: Request) => {
         await releaseInviteClaim();
         return reply({ ok: false, error: "Geçerli bir e-posta adresi girin." }, 400);
       }
-      if (password.length < 6) {
+      if (!isOAuth && password.length < 6) {
         await releaseInviteClaim();
         return reply({ ok: false, error: "Şifre en az 6 karakter olmalıdır." }, 400);
       }
 
-      const { data: created, error: createErr } = await supabase.auth.admin.createUser({
-        email,
-        password,
-        email_confirm: true,
-        user_metadata: { display_name: displayName },
-      });
-      if (createErr || !created?.user) {
-        await releaseInviteClaim();
-        const msg = createErr?.message?.toLowerCase().includes("already")
-          ? "Bu e-posta adresi zaten kayıtlı. Giriş Yap sekmesini kullanın."
-          : createErr?.message || "Hesap oluşturulamadı.";
-        return reply({ ok: false, error: msg }, 400);
+      let newUserId: string;
+      if (isOAuth) {
+        newUserId = authUser!.id;
+      } else {
+        const { data: created, error: createErr } = await supabase.auth.admin.createUser({
+          email,
+          password,
+          email_confirm: true,
+          user_metadata: { display_name: displayName },
+        });
+        if (createErr || !created?.user) {
+          await releaseInviteClaim();
+          const msg = createErr?.message?.toLowerCase().includes("already")
+            ? "Bu e-posta adresi zaten kayıtlı. Giriş Yap sekmesini kullanın."
+            : createErr?.message || "Hesap oluşturulamadı.";
+          return reply({ ok: false, error: msg }, 400);
+        }
+        newUserId = created.user.id;
       }
-
-      const newUserId = created.user.id;
       const initWeatherCache = deviceModel
         ? { garmin_device: { name: deviceModel, brand: deviceBrand, source: "user_settings" } }
         : null;
@@ -5026,7 +5059,7 @@ Deno.serve(async (req: Request) => {
         ? String(claimedInvite.assigned_tier)
         : "free";
 
-      await supabase.from("athlete_settings").insert({
+      const { error: settingsInsErr } = await supabase.from("athlete_settings").insert({
         user_id: newUserId,
         display_name: displayName,
         ...(birthYear != null ? { birth_year: birthYear } : {}),
@@ -5060,6 +5093,10 @@ Deno.serve(async (req: Request) => {
         plan_tier: assignedTier,
         ...(initWeatherCache ? { weather_cache: initWeatherCache } : {}),
       });
+      if (settingsInsErr && isOAuth) {
+        await releaseInviteClaim();
+        return reply({ ok: false, error: `Profil oluşturulamadı: ${settingsInsErr.message}` }, 500);
+      }
 
       const allowSysGemini = claimedInvite ? claimedInvite.allow_system_gemini !== false : true;
       const providerVal = deviceBrand === "samsung" || deviceBrand === "fitbit" ? "health_connect" : "garmin";
@@ -5149,6 +5186,15 @@ Deno.serve(async (req: Request) => {
         } catch (_) {}
       }
 
+      if (isOAuth) {
+        return reply({
+          ok: true,
+          trial_started: Boolean(trialInfo.ok),
+          trial_ends_at: trialInfo.ok ? trialInfo.trial_ends_at : null,
+          user: { id: newUserId, email, display_name: displayName },
+        });
+      }
+
       const authClient = getAuthAnonClient();
       const { data: signData, error: signErr } = await authClient.auth.signInWithPassword({ email, password });
       if (signErr || !signData?.session) {
@@ -5191,6 +5237,9 @@ Deno.serve(async (req: Request) => {
 
       const signedUser = signRes.data.user;
       const { settings } = await ensureUserSettingsAndIntegration(supabase, signedUser);
+      if (!settings) {
+        return reply({ ok: false, authenticated: false, code: "PROFILE_REQUIRED", error: "Bu hesabın profili yok. Yöneticine başvur." }, 403);
+      }
       if (settings?.is_active === false) {
         return reply({ ok: false, authenticated: false, error: "Hesabınız yönetici tarafından pasife alınmıştır." }, 403);
       }
@@ -5512,6 +5561,9 @@ Deno.serve(async (req: Request) => {
     }
     const userId = effectiveUser.id;
     const { settings, integration } = await ensureUserSettingsAndIntegration(supabase, effectiveUser);
+    if (!settings) {
+      return reply({ ok: false, code: "PROFILE_REQUIRED", error: "Kaydını tamamlaman gerekiyor (davet kodu)." }, 403);
+    }
     if (settings?.is_active === false) {
       return reply({ ok: false, error: "Hesabınız yönetici tarafından pasife alınmıştır." }, 403);
     }
@@ -5536,10 +5588,19 @@ Deno.serve(async (req: Request) => {
       }
       const password = String(body.password || "");
       const email = String(authUser?.email || "");
-      if (!password || !email) return reply({ ok: false, error: "Şifreni gir." }, 400);
-      const check = await getAuthAnonClient().auth.signInWithPassword({ email, password });
-      if (check.error || check.data?.user?.id !== userId) {
-        return reply({ ok: false, error: "Şifre hatalı." }, 401);
+      const hasPassword = (authUser?.identities || []).some((i: any) => i?.provider === "email");
+      if (hasPassword) {
+        if (!password || !email) return reply({ ok: false, error: "Şifreni gir." }, 400);
+        const check = await getAuthAnonClient().auth.signInWithPassword({ email, password });
+        if (check.error || check.data?.user?.id !== userId) {
+          return reply({ ok: false, error: "Şifre hatalı." }, 401);
+        }
+      } else {
+        // v106 — Yalnız Google ile giren hesap: şifre yerine son 15 dakikada yapılmış giriş istenir.
+        const lastSignMs = Date.parse(String(authUser?.last_sign_in_at || ""));
+        if (!Number.isFinite(lastSignMs) || Date.now() - lastSignMs > 15 * 60 * 1000) {
+          return reply({ ok: false, code: "REAUTH_REQUIRED", error: "Güvenlik için çıkış yapıp Google ile yeniden gir, sonra tekrar dene." }, 401);
+        }
       }
       const requestedAt = new Date().toISOString();
       const purgeAfter = new Date(Date.now() + ACCOUNT_DELETION_GRACE_DAYS * 86400000).toISOString();

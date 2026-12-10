@@ -245,6 +245,9 @@ jobs:
               "implementation 'androidx.health.connect:connect-client:1.1.0'",
               "implementation 'androidx.work:work-runtime-ktx:2.9.1'",
               "implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'",
+              "implementation 'androidx.credentials:credentials:1.3.0'",
+              "implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'",
+              "implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'",
           ]
           missing_deps = [d for d in extra_deps if d.split("'")[1] not in ag_txt]
           if missing_deps:
@@ -4944,9 +4947,20 @@ jobs:
           import android.os.Bundle;
           import android.provider.Settings;
           import android.util.Base64;
+          import android.os.CancellationSignal;
           import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
           import androidx.activity.result.ActivityResultLauncher;
+          import androidx.credentials.Credential;
+          import androidx.credentials.CredentialManager;
+          import androidx.credentials.CredentialManagerCallback;
+          import androidx.credentials.CustomCredential;
+          import androidx.credentials.GetCredentialRequest;
+          import androidx.credentials.GetCredentialResponse;
+          import androidx.credentials.exceptions.GetCredentialCancellationException;
+          import androidx.credentials.exceptions.GetCredentialException;
+          import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+          import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
           import androidx.core.app.ActivityCompat;
           import androidx.core.content.ContextCompat;
           import androidx.core.content.FileProvider;
@@ -4980,6 +4994,13 @@ jobs:
               private volatile File pendingInstallApkFile = null;
               private volatile String pendingInstallApkUrl = null;
               private volatile boolean waitingInstallPermission = false;
+
+              private static void deliverGoogleResult(String cbId, String token, String err) {
+                  evalJsIfAlive("window.__vaGoogleCb && window.__vaGoogleCb("
+                      + JSONObject.quote(cbId == null ? "" : cbId) + ","
+                      + (token == null ? "null" : JSONObject.quote(token)) + ","
+                      + (err == null ? "null" : JSONObject.quote(err)) + ")");
+              }
 
               public static void evalJsIfAlive(final String js) {
                   final MainActivity act = activeInstance.get();
@@ -5593,6 +5614,54 @@ jobs:
                               return false;
                           }
                       }
+                  }
+
+                  // v1.0.50+ (web v246) — Google ile giriş: WebView'de Google OAuth yasak olduğundan Credential Manager
+                  // kimlik belirteci (ID token) verir; web signInWithIdToken ile Supabase oturumu açar.
+                  // nonce web'den SHA-256 özetlenmiş gelir (Supabase'e ham hali gider). Sonuç window.__vaGoogleCb'ye döner.
+                  @JavascriptInterface
+                  public void googleSignInAsync(final String webClientId, final String hashedNonce, final String callbackId) {
+                      runOnUiThread(() -> {
+                          try {
+                              GetSignInWithGoogleOption opt = new GetSignInWithGoogleOption.Builder(webClientId == null ? "" : webClientId)
+                                  .setNonce(hashedNonce)
+                                  .build();
+                              GetCredentialRequest req = new GetCredentialRequest.Builder().addCredentialOption(opt).build();
+                              CredentialManager.create(MainActivity.this).getCredentialAsync(
+                                  MainActivity.this,
+                                  req,
+                                  new CancellationSignal(),
+                                  ContextCompat.getMainExecutor(MainActivity.this),
+                                  new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                                      @Override
+                                      public void onResult(GetCredentialResponse result) {
+                                          Credential c = result.getCredential();
+                                          if (c instanceof CustomCredential
+                                              && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType())) {
+                                              try {
+                                                  GoogleIdTokenCredential g = GoogleIdTokenCredential.createFrom(((CustomCredential) c).getData());
+                                                  deliverGoogleResult(callbackId, g.getIdToken(), null);
+                                              } catch (Exception e) {
+                                                  deliverGoogleResult(callbackId, null, "Google yanıtı okunamadı.");
+                                              }
+                                          } else {
+                                              deliverGoogleResult(callbackId, null, "Beklenmeyen kimlik türü.");
+                                          }
+                                      }
+
+                                      @Override
+                                      public void onError(GetCredentialException e) {
+                                          String msg = (e instanceof GetCredentialCancellationException)
+                                              ? "Google girişi iptal edildi."
+                                              : "Google girişi başarısız: " + e.getType() + " " + e.getMessage();
+                                          deliverGoogleResult(callbackId, null, msg);
+                                      }
+                                  }
+                              );
+                          } catch (Exception e) {
+                              deliverGoogleResult(callbackId, null, "Google girişi başlatılamadı: " + e.getMessage());
+                          }
+                      });
                   }
 
                   @JavascriptInterface

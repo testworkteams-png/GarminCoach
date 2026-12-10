@@ -20,7 +20,8 @@
 
   function validate() {
     const btn = $("acct-del-submit");
-    if (btn) btn.disabled = !($("acct-del-password")?.value && confirmOk());
+    const needPw = window.__vaHasPassword !== false; // v246 — yalnız Google ile açılmış hesapta şifre yok
+    if (btn) btn.disabled = !((!needPw || $("acct-del-password")?.value) && confirmOk());
   }
 
   function setError(msg) {
@@ -36,6 +37,9 @@
       if (el) el.value = "";
     });
     setError("");
+    const noPw = window.__vaHasPassword === false;
+    document.querySelectorAll(".acct-del-pw").forEach((el) => el.classList.toggle("hidden", noPw));
+    document.querySelector(".acct-del-pw-google")?.classList.toggle("hidden", !noPw);
     validate();
     $("account-delete-modal")?.classList.add("open");
   }
