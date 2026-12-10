@@ -355,6 +355,14 @@ function upgradeRequiredResp(
 }
 
 const GITHUB_RELEASE_REPO = "testworkteams-png/GarminCoach";
+
+// v98 — Duyuru seviyesi: sürüm notundaki "notify: routine|important" satırı (build-android-apk.yml yazar).
+// routine → FCM duyurusu ve uygulama içi şerit yok (sessiz kurulum, APK v1.0.47+); important → duyurulur.
+// Satırı olmayan eski sürümler "important" sayılır (önceki davranış).
+function parseNotifyLevel(bodyText: string): "routine" | "important" {
+  const m = String(bodyText || "").match(/notify\s*:\s*(routine|important)/i);
+  return m && m[1].toLowerCase() === "routine" ? "routine" : "important";
+}
 let cachedGithubRelease: { fetchedAt: number; data: any } | null = null;
 
 function parseVersionCodeFromRelease(tagName: string, bodyText: string): number {
@@ -381,6 +389,12 @@ async function announceAppReleaseIfNew(supabase: any, rel: any) {
   if (!Number.isFinite(publishedMs) || Date.now() - publishedMs > 3 * 24 * 3600 * 1000) return;
   const apkUrl = String(rel?.apk_url || "");
   if (!/^https:\/\/github\.com\/testworkteams-png\/GarminCoach\/releases\/download\/[^\s]+\.apk$/i.test(apkUrl)) return;
+  // v98 — Rutin sürüm duyurulmaz (kilit de yazılmaz; aynı sürüm sonradan "important" olarak yeniden yayımlanmaz,
+  // duyuru için yeni derleme `notify_level=important` ile yapılır).
+  if (rel?.notify_level === "routine") {
+    announceCheckedCodes.add(code);
+    return;
+  }
 
   const { data: lock, error: lockErr } = await supabase
     .from("app_release_announcements")
@@ -452,6 +466,7 @@ async function fetchLatestGithubReleaseCached(forceRefresh = false) {
       latest_version_name: versionName || null,
       latest_version_code: versionCode,
       release_notes: bodyText.slice(0, 600),
+      notify_level: parseNotifyLevel(bodyText),
       published_at: j?.published_at || null,
       release_url: j?.html_url || `https://github.com/${GITHUB_RELEASE_REPO}/releases/latest`,
       apk_url: apkAsset?.browser_download_url || j?.html_url || `https://github.com/${GITHUB_RELEASE_REPO}/releases/latest`,
@@ -4629,6 +4644,7 @@ Deno.serve(async (req: Request) => {
         min_required_version_name: relCfg?.min_required_version_name || null,
         force_update_message: relCfg?.force_update_message || null,
         release_notes: latestRel?.release_notes || null,
+        notify_level: latestRel?.notify_level || "important",
         published_at: latestRel?.published_at || null,
         apk_url: latestRel?.apk_url || `${repoUrl}/releases/latest`,
         release_url: latestRel?.release_url || `${repoUrl}/releases/latest`,
@@ -6261,6 +6277,19 @@ Deno.serve(async (req: Request) => {
           model: clean(dev.model, 48),
           os: clean(dev.os, 32),
         },
+        // v98 — APK v1.0.47+ sessiz güncelleme tanısı: kurulum kaynağı + son oturum durumu (yönetim paneli / saha testi).
+        ...(platform === "android_apk" && body.update && typeof body.update === "object"
+          ? {
+              update: {
+                silent: body.update.silent === true,
+                installer: clean(body.update.installer, 80),
+                last_status: body.update.last_status != null && Number.isFinite(Number(body.update.last_status)) ? Math.round(Number(body.update.last_status)) : null,
+                last_msg: clean(body.update.last_msg, 120),
+                last_code: body.update.last_code != null && Number.isFinite(Number(body.update.last_code)) ? Math.round(Number(body.update.last_code)) : null,
+                last_at: Number(body.update.last_at) > 0 ? new Date(Number(body.update.last_at)).toISOString() : null,
+              },
+            }
+          : {}),
         at: new Date().toISOString(),
       };
       const ciPatch: Record<string, any> = { client_info: clientInfo };
