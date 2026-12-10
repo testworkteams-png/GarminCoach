@@ -142,6 +142,75 @@
       <span class="quick-action-chevron${open ? " is-open" : ""}" aria-hidden="true">›</span>
     </button>`;
 
+  // v256 — Pist: bir tur = bu haftanın en çok adımı (lider bitiş çizgisinin hemen önünde, %92).
+  // Noktalar başlangıç çizgisinden kendi yerlerine pist boyunca kayar (SMIL animateMotion, açılışta bir kez).
+  const LANES = [
+    "M170,15 H260 A60,60 0 0 1 260,135 H80 A60,60 0 0 1 80,15 Z",
+    "M170,26 H260 A49,49 0 0 1 260,124 H80 A49,49 0 0 1 80,26 Z",
+    "M170,4 H260 A71,71 0 0 1 260,146 H80 A71,71 0 0 1 80,4 Z",
+  ];
+  let trackAnimated = false;
+
+  function trackHtml(meIdx) {
+    const max = Math.max(1, ...rows.map((r) => Number(r.steps) || 0));
+    let shown = rows.slice(0, 5);
+    if (meIdx >= 5) shown = rows.slice(0, 5).concat(rows[meIdx]);
+    else if (rows.length > 5) shown = rows.slice(0, 6);
+    const last = [-1, -1, -1]; // her şeritteki son noktanın konumu (oran)
+    const dots = shown
+      .map((r) => {
+        const f = Math.max(0, Math.min(0.92, (0.92 * (Number(r.steps) || 0)) / max));
+        let lane = 0;
+        while (lane < 2 && last[lane] >= 0 && last[lane] - f < 0.04) lane += 1;
+        last[lane] = f;
+        const letter = r.is_me ? "S" : String(r.display_name || "?").trim().charAt(0).toLocaleUpperCase("tr-TR") || "?";
+        return `<g class="ch-dot${r.is_me ? " is-me" : ""}">
+            <animateMotion begin="indefinite" dur="1.1s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="0.2 0.7 0.2 1"
+              keyPoints="0;${f.toFixed(4)}" path="${LANES[lane]}" />
+            <circle r="11" /><text y="4" text-anchor="middle">${esc(letter)}</text>
+          </g>`;
+      })
+      .reverse() // önde olanlar üstte çizilsin
+      .join("");
+    const me = rows[meIdx];
+    let big = "", sub = "";
+    if (me && rows.length > 1 && meIdx === 0) {
+      big = fmt(me.steps - rows[1].steps);
+      sub = "ADIM ÖNDESİN";
+    } else if (me && rows.length > 1) {
+      big = fmt(rows[0].steps - me.steps);
+      sub = "ADIM GERİDESİN";
+    } else if (me) {
+      big = fmt(me.steps);
+      sub = "ADIM BU HAFTA";
+    }
+    const legend = shown
+      .map((r) => `<span class="${r.is_me ? "is-me" : ""}"><i aria-hidden="true"></i>${r.is_me ? "Sen" : esc(r.display_name)} ${fmt(r.steps)}</span>`)
+      .join("");
+    return `<svg class="ch-track" viewBox="0 -8 340 166" role="img" aria-label="Pist: ${esc(sub.toLocaleLowerCase("tr-TR"))} ${esc(big)}">
+        <path class="ch-track-lane" d="${LANES[0]}" />
+        <path class="ch-track-mid" d="${LANES[0]}" />
+        <line class="ch-track-start" x1="170" y1="-4" x2="170" y2="34" />
+        <text class="ch-track-big" x="170" y="80" text-anchor="middle">${big}</text>
+        <text class="ch-track-sub" x="170" y="98" text-anchor="middle">${sub}</text>
+        ${dots}
+      </svg>
+      <div class="ch-legend mono">${legend}</div>`;
+  }
+
+  function startTrack(el) {
+    const anims = el.querySelectorAll(".ch-track animateMotion");
+    if (!anims.length) return;
+    const quick = trackAnimated || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    anims.forEach((a) => {
+      if (quick) a.setAttribute("dur", "0.01s");
+      try {
+        a.beginElement();
+      } catch (_) {}
+    });
+    trackAnimated = true;
+  }
+
   function groupHtml() {
     const meIdx = rows.findIndex((r) => r.is_me);
     const me = rows[meIdx];
@@ -151,12 +220,21 @@
     else if (me) msg = `1. ile aranda <strong>${fmt(rows[0].steps - me.steps)} adım</strong> var.`;
     const end = rows[0]?.week_end ? Date.parse(`${rows[0].week_end}T23:59:59+03:00`) : NaN;
     const daysLeft = Number.isFinite(end) ? Math.max(0, Math.floor((end - Date.now()) / 86400000)) : null;
+    const daysRem = daysLeft == null ? null : daysLeft + 1; // bugün dahil kalan gün
     const leftTxt = daysLeft == null ? "" : daysLeft === 0 ? "bugün bitiyor" : `bitişe ${daysLeft} gün`;
     // v250 — Bugünün yıldızı: bugün en çok yürüyen (eşitlikte yıldız yok).
     const todayMax = Math.max(0, ...rows.map((r) => Number(r.today_steps) || 0));
     const starRef = todayMax > 0 && rows.filter((r) => Number(r.today_steps) === todayMax).length === 1
       ? rows.find((r) => Number(r.today_steps) === todayMax).member_ref
       : null;
+    // v256 — Detay: kendi satırımda öndekine yetişmek için gereken günlük fazla adım.
+    const detailLine = (r, i) => {
+      if (r.is_me && i > 0 && daysRem) {
+        const gap = (Number(rows[i - 1].steps) || 0) - (Number(r.steps) || 0) + 1;
+        return `${i}.'ye yetişmek için günde +${fmt(Math.ceil(gap / daysRem))} · bugün ${fmt(r.today_steps)}`;
+      }
+      return `${r.device} · bugün ${fmt(r.today_steps)} · ${syncLabel(r.last_sync)}`;
+    };
     const champHtml = champ
       ? `<section class="card ch-card ch-champ">
           <span class="ch-champ-cup" aria-hidden="true">🏆</span>
@@ -188,8 +266,8 @@
           <span class="hh-attn-label mono">${esc(String(group.name).toLocaleUpperCase("tr-TR"))} · BU HAFTA</span>
           <span class="ch-muted mono">${esc(leftTxt)}</span>
         </div>
-        <div class="ch-rank"><strong>${meIdx >= 0 ? meIdx + 1 : "–"}.</strong><span>/ ${rows.length} kişi</span></div>
-        <p class="ch-lead">${msg}</p>
+        ${trackHtml(meIdx)}
+        <p class="ch-lead">${meIdx >= 0 ? `<strong>${meIdx + 1}.</strong> sıradasın · ${rows.length} kişi. ` : ""}${msg}</p>
       </section>
       <h2 class="ch-h2">SIRALAMA</h2>
       <section class="card ch-list">
@@ -197,7 +275,7 @@
           .map(
             (r, i) => `<div class="ch-row${r.is_me ? " is-me" : ""}">
               <span class="ch-pos${i === 0 ? " is-first" : ""}">${i + 1}</span>
-              <span class="ch-who"><span class="ch-name">${r.is_me ? "Sen" : esc(r.display_name)}${r.member_ref === starRef ? ` <span class="ch-star" title="Bugünün yıldızı">⚡</span>` : ""}${Number(r.trophies) > 0 ? ` <span class="ch-badge" title="Kazandığı hafta">🏆 ${esc(r.trophies)}</span>` : ""}${r.is_owner ? ` <span class="ch-badge mono">KURUCU</span>` : ""}</span><span class="ch-muted mono">${esc(r.device)} · bugün ${fmt(r.today_steps)} · ${esc(syncLabel(r.last_sync))}</span></span>
+              <span class="ch-who"><span class="ch-name">${r.is_me ? "Sen" : esc(r.display_name)}${r.member_ref === starRef ? ` <span class="ch-star" title="Bugünün yıldızı">⚡</span>` : ""}${Number(r.trophies) > 0 ? ` <span class="ch-badge" title="Kazandığı hafta">🏆 ${esc(r.trophies)}</span>` : ""}${r.is_owner ? ` <span class="ch-badge mono">KURUCU</span>` : ""}</span><span class="ch-muted mono">${esc(detailLine(r, i))}</span></span>
               <span class="ch-steps">${fmt(r.steps)}</span>
               ${cheerBtn(r, i)}
             </div>`
@@ -234,6 +312,7 @@
       return;
     }
     el.innerHTML = errMsg ? `<p class="ch-note">${esc(errMsg)}</p>` : group ? (group.consented ? groupHtml() : consentHtml()) : emptyHtml();
+    startTrack(el);
   }
 
   async function act(kind, btn) {
@@ -385,6 +464,7 @@
   // Sekme her açıldığında sıralama yenilenir (ör. eşitlemeden sonra).
   function open() {
     render();
+    trackAnimated = false; // taze veriyle gelen çizimde pist animasyonu yeniden oynar
     load();
   }
 

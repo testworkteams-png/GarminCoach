@@ -20713,3 +20713,19 @@ html[data-theme="weather_sunny"] #telemetry-ribbon[data-atmo="weather_sunny"]:no
 .ch-menu .quick-action-chevron { transition: transform 0.15s ease; }
 .ch-menu .quick-action-chevron.is-open { transform: rotate(90deg); }
 .ch-who .ch-muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* v256 — Mücadele pisti (challenge.js trackHtml) */
+.ch-track { display: block; width: 100%; height: auto; margin: 4px 0 0; overflow: visible; }
+.ch-track-lane { fill: none; stroke: color-mix(in srgb, var(--text) 9%, transparent); stroke-width: 34; }
+.ch-track-mid { fill: none; stroke: color-mix(in srgb, var(--text) 16%, transparent); stroke-width: 1; stroke-dasharray: 4 6; }
+.ch-track-start { stroke: var(--text); stroke-width: 2; }
+.ch-track-big { font-family: "Barlow Condensed", sans-serif; font-size: 30px; font-weight: 600; fill: var(--text); }
+.ch-track-sub { font-family: "IBM Plex Mono", monospace; font-size: 10px; letter-spacing: 0.06em; fill: var(--text-secondary); }
+.ch-dot circle { fill: var(--text); stroke: var(--bg-card, #181916); stroke-width: 2; }
+.ch-dot text { font-family: "IBM Plex Sans", sans-serif; font-size: 11px; font-weight: 600; fill: var(--bg-card, #181916); }
+.ch-dot.is-me circle { fill: var(--accent, #d4943a); }
+.ch-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; color: var(--text-secondary); }
+.ch-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ch-legend i { width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
+.ch-legend .is-me { color: var(--accent, #d4943a); }
+.ch-legend .is-me i { background: var(--accent, #d4943a); }
