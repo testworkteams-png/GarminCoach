@@ -174,9 +174,18 @@
       window.openProfileTab?.("weekly");
       return;
     }
-    if (t.closest("[data-me-sync]")) {
-      if (window.VitalArcHC?.isHealthConnectUser?.()) window.VitalArcHC.syncNow?.({ days: 14, silent: false });
-      else window.triggerEngine?.("gunlukGarminAnalizi", true);
+    const syncBtn = t.closest("[data-me-sync]");
+    if (syncBtn) {
+      if (syncBtn.disabled) return;
+      // v227 — Eşitleme sürerken düğme kilitlenir; bitince satır yeni senkron zamanıyla yenilenir.
+      syncBtn.disabled = true;
+      syncBtn.textContent = "Eşitleniyor…";
+      const job = window.VitalArcHC?.isHealthConnectUser?.()
+        ? window.VitalArcHC.syncNow?.({ days: 14, silent: false })
+        : window.triggerEngine?.("gunlukGarminAnalizi", true);
+      Promise.resolve(job)
+        .catch(() => {})
+        .finally(() => render());
       return;
     }
     const hit = t.closest("[data-me-hit]");

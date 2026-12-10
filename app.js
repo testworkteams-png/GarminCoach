@@ -8882,7 +8882,18 @@ window.saveGarminIntegration = async function (ev) {
   }
 };
 
+// v227 — Kullanıcıya iç işlem adı (ör. gunlukGarminAnalizi) gösterilmez; her işlemin Türkçe karşılığı kullanılır.
+const ENGINE_ACTION_TEXT = {
+  gunlukGarminAnalizi: { run: "Saat verilerin eşitleniyor…", done: "Saat verilerin güncellendi", name: "Eşitleme" },
+  havaVeKonumGuncelle: { run: "Hava ve konum güncelleniyor…", done: "Hava ve konum güncellendi", name: "Hava güncellemesi" },
+  haftalikStratejiBulteni: { run: "Haftalık rapor hazırlanıyor…", done: "Haftalık rapor hazır", name: "Haftalık rapor" },
+  aylikCeoRaporu: { run: "Aylık rapor hazırlanıyor…", done: "Aylık rapor hazır", name: "Aylık rapor" },
+  sonAntrenmaniManuelAnalizEt: { run: "Son antrenman analiz ediliyor…", done: "Antrenman analizi hazır", name: "Antrenman analizi" },
+  yeniAntrenmanKontrol: { run: "Yeni antrenman aranıyor…", done: "Antrenmanlar güncellendi", name: "Antrenman kontrolü" },
+};
+
 window.triggerEngine = async function (action, extraOrForce = false) {
+  const txt = ENGINE_ACTION_TEXT[action] || { run: "İşlem yapılıyor…", done: "Tamamlandı", name: "İşlem" };
   try {
     if ((action === "haftalikStratejiBulteni" || action === "aylikCeoRaporu") && window.VitalArcPlan && !window.VitalArcPlan.can("ceo_reports")) {
       window.VitalArcPlan.openUpgradeModal("ceo_reports");
@@ -8902,7 +8913,7 @@ window.triggerEngine = async function (action, extraOrForce = false) {
         silent: typeof extraOrForce === "object" && extraOrForce !== null ? Boolean(extraOrForce.silent) : false,
       });
     }
-    showToast(`Çalıştırılıyor: ${action}...`);
+    showToast(txt.run);
     const extra = typeof extraOrForce === "object" && extraOrForce !== null ? extraOrForce : { force: Boolean(extraOrForce) };
     const payload = { action, force: extra.force ?? false, ...extra };
     const res = await apiCall(payload);
@@ -8921,10 +8932,10 @@ window.triggerEngine = async function (action, extraOrForce = false) {
     } else if (action === "gunlukGarminAnalizi" && json.wake_ready === false) {
       showToast("Veriler güncellendi · Sabah raporu uyku kaydı kesinleşince hazırlanır");
     } else {
-      showToast(`Tamamlandı: ${action}`);
+      showToast(txt.done);
     }
   } catch (err) {
-    showToast(`Hata (${action}): ${err.message}`);
+    showToast(`${txt.name} yapılamadı: ${err.message}`);
   }
 };
 
