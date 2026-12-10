@@ -362,7 +362,7 @@ function setupTabs() {
         });
         // v229 — Mobil alt menü 5 öğe (Bugün · Antrenman · + · Sağlık · Mücadele): Vücut, Sağlık altında vurgulanır;
         // Sen ve Raporlar / Tüm kayıtlar / Ayarlar / Yönetim alt menüde yok, üst şeritteki profil düğmesi vurgulanır.
-        const mobileOwner = target === "body" || target === "bp" ? "health" : (target === "weekly" || target === "archive" || target === "settings" || target === "admin") ? "me" : null;
+        const mobileOwner = target === "body" || target === "bp" ? "health" : null;
         if (mobileOwner) {
           document.querySelector(`.mobile-nav [data-tab="${mobileOwner}"]`)?.classList.add("active");
         }
@@ -7869,23 +7869,6 @@ window.closeProfileMenu = function () {
   backdrop?.classList.add("hidden");
   btn?.setAttribute("aria-expanded", "false");
   document.body.classList.remove("profile-menu-open");
-};
-
-window.toggleProfileMenu = function () {
-  const panel = document.getElementById("profile-menu-panel");
-  if (!panel) return;
-  const willOpen = panel.classList.contains("hidden");
-  document.getElementById("notif-drawer")?.classList.add("hidden");
-  document.getElementById("alerts-drawer")?.classList.add("hidden");
-  if (!willOpen) {
-    window.closeProfileMenu();
-    return;
-  }
-  triggerHapticTap(8);
-  panel.classList.remove("hidden");
-  document.getElementById("profile-menu-backdrop")?.classList.remove("hidden");
-  document.getElementById("btn-profile-menu")?.setAttribute("aria-expanded", "true");
-  document.body.classList.add("profile-menu-open");
 };
 
 window.openProfileTab = function (tabName) {

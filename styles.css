@@ -19706,7 +19706,6 @@ html[data-theme="weather_sunny"] .acc-main > span, html[data-theme="weather_sunn
 .hl-off { display: none !important; }
 .hl-edit-bar { order: 9999; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 18px 0 6px; }
 .hl-edit-meta { font-size: 12px; color: rgba(236, 234, 226, 0.55); }
-.hl-beta { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 6px; border-radius: 6px; background: rgba(212, 148, 58, 0.15); color: #d4943a; vertical-align: middle; }
 .hl-sheet { display: flex; flex-direction: column; gap: 10px; }
 .hl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .hl-head h3 { margin: 0; font-size: 18px; }
@@ -19733,7 +19732,6 @@ html[data-theme="weather_sunny"] .acc-main > span, html[data-theme="weather_sunn
 html[data-theme="weather_sunny"] .hl-preset, html[data-theme="weather_sunny"] .hl-row { border-color: rgba(19, 20, 18, 0.12); }
 html[data-theme="weather_sunny"] .hl-preset span, html[data-theme="weather_sunny"] .hl-sec-title, html[data-theme="weather_sunny"] .hl-note, html[data-theme="weather_sunny"] .hl-edit-meta { color: rgba(19, 20, 18, 0.6); }
 
-.adm-beta-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
 
 /* v197 — Ana sayfa düzenleme modu (basılı tut → şeritler, sürükle-bırak) */
 html.hle-lock, html.hle-lock body { overflow: hidden; }

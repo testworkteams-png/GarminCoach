@@ -1504,7 +1504,7 @@
       section("Android APK güncelleme", "Uygulama içi güncelleyicinin zorunlu sürüm kuralı", form) +
       viewDeviceSources() +
       viewHcDiag() +
-      viewBeta() +
+      viewLayoutStats() +
       section("Hızlı bağlantılar", "Harici yönetim konsolları", links)
     );
   }
@@ -1902,40 +1902,23 @@
     }
   });
 
-  // v195 — Beta özellikleri: kişi bazında bayrak (athlete_settings.feature_flags; yalnızca yönetici RPC'si değiştirir).
-  const BETA_FLAGS = [{ key: "home_layout", label: "Ana sayfamı düzenle" }];
-  function viewBeta() {
-    if (_state.beta == null && !_state.betaLoading) loadBeta();
-    const list = _state.beta;
+  // v231 — "Ana sayfamı düzenle" betadan çıktı (v230): beta anahtarı kaldırıldı; yalnız tüm kullanıcıların kayıtlı
+  // ana sayfa düzenlerinden özet istatistik kalır (hangi kart gizleniyor / küçültülüyor).
+  function viewLayoutStats() {
+    if (_state.layoutStats === undefined && !_state.layoutStatsLoading) loadLayoutStats();
+    const st = _state.layoutStats;
     let body;
-    if (_state.betaErr) body = `<div class="adm-empty is-crit">${ic("alert")}<div><strong>Liste alınamadı</strong><p>${esc(_state.betaErr)}</p></div></div>`;
-    else if (list == null) body = `<div class="adm-allgood"><span>Yükleniyor…</span></div>`;
-    else
-      body = `<ul class="adm-issues">${list
-        .map((u) => {
-          const flags = u.feature_flags || {};
-          const toggles = BETA_FLAGS.map(
-            (f) => `<label class="adm-beta-toggle"><input type="checkbox" data-adm-beta-uid="${esc(u.user_id)}" data-adm-beta-flag="${esc(f.key)}" ${flags[f.key] === true ? "checked" : ""}/> ${esc(f.label)}</label>`
-          ).join("");
-          const on = BETA_FLAGS.some((f) => flags[f.key] === true);
-          return `<li class="adm-issue is-${on ? "info" : "ok"}">
-            <span class="adm-issue-dot"></span>
-            <div class="adm-issue-copy"><strong>${esc(u.display_name || "Kullanıcı")}</strong><span>${esc(u.device_brand || "—")}${u.has_home_layout ? " · kişisel ana sayfa düzeni kayıtlı" : ""}</span>
-              <div class="adm-hcd-chips">${toggles}</div></div>
-          </li>`;
-        })
-        .join("")}</ul>`;
-    // v198 — Ana sayfa düzeni istatistiği (beta kullanıcılarının kişisel düzenlerinden)
-    const st = _state.betaStats;
-    if (st) {
-      const NAME = { readiness: "Hazırlık", goal: "Hedefim", biometrics: "Biyometri", cycle: "Döngü", immunity: "Bağışıklık", weather: "Hava", lab: "Sağlık lab." };
+    if (_state.layoutStatsErr) body = `<div class="adm-empty is-crit">${ic("alert")}<div><strong>İstatistik alınamadı</strong><p>${esc(_state.layoutStatsErr)}</p></div></div>`;
+    else if (!st) body = `<div class="adm-allgood"><span>Yükleniyor…</span></div>`;
+    else {
+      const NAME = { readiness: "Hazırlık", steps: "3 adım", finding: "Bulgu", goal: "Hedefim", biometrics: "Biyometri", widgets: "Kısayollar", cycle: "Döngü", immunity: "Bağışıklık", weather: "Hava", lab: "Grafikler" };
       const PRESET = { simple: "Sade", athlete: "Sporcu", health: "Sağlık takibi", all: "Hepsi", "kişisel": "Kişisel" };
       const chips = (obj, map, tone) =>
         Object.entries(obj || {})
           .sort((a, b) => b[1] - a[1])
           .map(([k, n]) => `<span class="adm-hcd-chip${tone ? ` is-${tone}` : ""}">${esc(map[k] || k)} · ${esc(n)}</span>`)
           .join("") || `<span class="adm-hcd-chip">—</span>`;
-      body += `<div class="adm-beta-stats"><strong>Ana sayfa düzeni</strong> <span>${esc(st.with_layout)}/${esc(st.flagged)} beta kullanıcısı kişisel düzen kaydetti</span>
+      body = `<div class="adm-beta-stats"><strong>Kişisel düzen</strong> <span>${esc(st.with_layout)}/${esc(st.users)} kullanıcı kendi düzenini kaydetti</span>
         <div class="adm-beta-stat-row"><em>Gizlenen</em><div class="adm-hcd-chips">${chips(st.hidden, NAME, "warn")}</div></div>
         <div class="adm-beta-stat-row"><em>Küçültülen</em><div class="adm-hcd-chips">${chips(st.small, NAME)}</div></div>
         <div class="adm-beta-stat-row"><em>Büyütülen</em><div class="adm-hcd-chips">${chips(st.large, NAME)}</div></div>
@@ -1943,49 +1926,28 @@
       </div>`;
     }
     return section(
-      "Beta özellikleri",
-      "Yeni özellikleri önce seçili kişilerde dene. İşaretli kullanıcı özelliği bir sonraki açılışta görür; kaldırınca bugünkü görünüme döner (kayıtlı tercihi silinmez).",
+      "Ana sayfa düzeni",
+      "Kullanıcıların ana sayfada hangi kartları gizlediği, küçülttüğü ya da büyüttüğü.",
       body,
-      `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadBeta(true)">Yenile</button>`
+      `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadLayoutStats(true)">Yenile</button>`
     );
   }
-  async function loadBeta(force) {
-    if (!_state.sb || (_state.betaLoading && !force)) return;
-    _state.betaLoading = true;
+  async function loadLayoutStats(force) {
+    if (!_state.sb || (_state.layoutStatsLoading && !force)) return;
+    _state.layoutStatsLoading = true;
     try {
-      const [{ data, error }, statsRes] = await Promise.all([
-        _state.sb.rpc("admin_feature_flags"),
-        _state.sb.rpc("admin_home_layout_stats"),
-      ]);
+      const { data, error } = await _state.sb.rpc("admin_home_layout_stats");
       if (error) throw new Error(error.message);
-      _state.beta = Array.isArray(data) ? data : [];
-      _state.betaStats = statsRes?.error ? null : statsRes?.data || null;
-      _state.betaErr = null;
+      _state.layoutStats = data || null;
+      _state.layoutStatsErr = null;
     } catch (e) {
-      _state.betaErr = String(e?.message || e);
-      _state.beta = [];
+      _state.layoutStatsErr = String(e?.message || e);
+      _state.layoutStats = null;
     } finally {
-      _state.betaLoading = false;
+      _state.layoutStatsLoading = false;
     }
     if (_state.tab === "system") renderView();
   }
-  document.addEventListener("change", async (ev) => {
-    const cb = ev.target?.closest?.("[data-adm-beta-flag]");
-    if (!cb || !_state.sb) return;
-    const uid = cb.getAttribute("data-adm-beta-uid");
-    const flag = cb.getAttribute("data-adm-beta-flag");
-    cb.disabled = true;
-    try {
-      const { error } = await _state.sb.rpc("admin_set_feature_flag", { p_user_id: uid, p_flag: flag, p_on: cb.checked });
-      if (error) throw new Error(error.message);
-      window.showToast?.(cb.checked ? "Beta özelliği açıldı." : "Beta özelliği kapatıldı.");
-      await loadBeta(true);
-    } catch (e) {
-      cb.checked = !cb.checked;
-      cb.disabled = false;
-      window.showToast?.(`Hata: ${e.message}`);
-    }
-  });
 
   async function loadHcDiag(force) {
     if (!_state.sb || (_state.hcDiagLoading && !force)) return;
@@ -2303,7 +2265,7 @@
     loadHcDiag,
     loadAiTier,
     loadAiDash,
-    loadBeta,
+    loadLayoutStats,
     loadFunnel,
     loadGoals,
     isAdmin: () => _state.isAdmin,
