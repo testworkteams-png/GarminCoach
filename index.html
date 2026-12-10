@@ -2369,9 +2369,60 @@
                   </div>
                   <input type="time" id="inp-notif-time" class="time-input-compact mono" value="09:00" onchange="saveAiInsightPreferences()" />
                 </div>
+                <div class="toggle-row">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Antrenman sonrası rapor</div>
+                    <div class="st-toggle-sub">Saatte başlattığın her antrenmandan sonra</div>
+                  </div>
+                  <label class="toggle-switch" aria-label="Antrenman Sonrası Rapor Bildirimi">
+                    <input type="checkbox" checked data-notif-pref="workout" />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <div class="toggle-row">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Haftalık ve aylık özet</div>
+                    <div class="st-toggle-sub">Haftanın ve ayın bulguları hazır olunca</div>
+                  </div>
+                  <label class="toggle-switch" aria-label="Haftalık ve Aylık Özet Bildirimi">
+                    <input type="checkbox" checked data-notif-pref="reports" />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
               </div>
               <div class="st-group-body">
                 <div id="ai-notif-cap-hint" class="st-status-note">Bildirim zamanlayıcısı kontrol ediliyor...</div>
+              </div>
+            </section>
+
+            <section class="st-group" id="notif-alerts-card">
+              <header class="st-group-head">
+                <div>
+                  <h3 class="st-group-title">Uyarılar</h3>
+                  <p class="st-group-sub">Kapalıyken telefona bildirim gelmez; Bildirimler kutusunda yine görünür</p>
+                </div>
+              </header>
+              <div class="toggle-list st-toggle-list">
+                <div class="toggle-row">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Sağlık uyarıları</div>
+                    <div class="st-toggle-sub">Nabız, HRV, solunum gibi değerler kişisel aralığın dışına çıkınca</div>
+                  </div>
+                  <label class="toggle-switch" aria-label="Sağlık Uyarısı Bildirimi">
+                    <input type="checkbox" checked data-notif-pref="health" />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <div class="toggle-row">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Yeni tansiyon ölçümü</div>
+                    <div class="st-toggle-sub">Tansiyon aletinden ya da saatten yeni ölçüm gelince yorumuyla</div>
+                  </div>
+                  <label class="toggle-switch" aria-label="Yeni Ölçüm Bildirimi">
+                    <input type="checkbox" checked data-notif-pref="new_reading" />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
               </div>
             </section>
 

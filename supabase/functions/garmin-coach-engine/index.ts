@@ -2042,6 +2042,25 @@ async function sendUserNotification(
     .single();
   let inserted: any = preInserted || null;
 
+  // v102 — Bildirim türü tercihi (athlete_settings.notif_prefs): kapalı türün push'u gönderilmez, kayıt kutuda kalır.
+  // Yönetici duyurusu (payload.kind = admin_notice) ve uygulama güncellemesi bu tercihlerden etkilenmez.
+  const prefKey =
+    notif.type === "WORKOUT_REPORT"
+      ? "workout"
+      : notif.type === "WEEKLY_CEO" || notif.type === "MONTHLY_CEO"
+        ? "reports"
+        : notif.type === "HEALTH_ALERT" && notif.payload?.kind !== "admin_notice"
+          ? "health"
+          : notif.type === "BP_READING"
+            ? "new_reading"
+            : null;
+  if (prefKey) {
+    const { data: prefRow } = await supabase.from("athlete_settings").select("notif_prefs").eq("user_id", userId).maybeSingle();
+    if (prefRow?.notif_prefs?.[prefKey] === false) {
+      return { ...(inserted || {}), push_status: "IN_APP_ONLY", muted_by_pref: prefKey };
+    }
+  }
+
   const { data: tokens } = await supabase
     .from("user_push_tokens")
     .select("id, fcm_token, platform")

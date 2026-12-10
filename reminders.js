@@ -6,6 +6,8 @@
  *    sürerken genel hatırlatıcı kurulmaz (planın kendi hatırlatıcıları var).
  *  - Erken yat: bugünün uykusu 6 saatten kısa ya da uyku puanı 60'ın altındaysa bu akşam tek bildirim.
  * id blokları: tansiyon 304200–304229, erken yat 304300.
+ * v236 — Aynı ekrandaki bildirim türü anahtarları (`data-notif-pref`): athlete_settings.notif_prefs (jsonb) — sunucu
+ * kapalı türün push'unu göndermez (workout, reports, health, new_reading).
  */
 (function () {
   "use strict";
@@ -17,7 +19,7 @@
   const DEFAULTS = { bp_on: false, bp_m: "08:00", bp_e: "21:00", bp_days: "daily", bed_on: false, bed_time: "22:45" };
   const PLAN_WEEKDAYS = new Set([1, 3, 5]); // Pzt, Çar, Cum
 
-  const deps = { getAuth: () => null, getBiometrics: () => [], todayIso: () => "" };
+  const deps = { getAuth: () => null, getBiometrics: () => [], todayIso: () => "", getSettings: () => null, sb: null, toast: null };
   let _listener = false;
 
   const ln = () => window.Capacitor?.Plugins?.LocalNotifications || null;
@@ -236,13 +238,38 @@
     sync();
   }
 
+  // ---- Bildirim türleri (sunucu push'u) ----
+  function renderNotifPrefs() {
+    const prefs = deps.getSettings?.()?.notif_prefs || {};
+    document.querySelectorAll("[data-notif-pref]").forEach((el) => {
+      el.checked = prefs[el.getAttribute("data-notif-pref")] !== false;
+    });
+  }
+
+  async function onNotifPrefChange(el) {
+    const s = deps.getSettings?.();
+    const id = uid();
+    if (!s || !id || !deps.sb) return;
+    const prev = { ...(s.notif_prefs || {}) };
+    const next = { ...prev, [el.getAttribute("data-notif-pref")]: Boolean(el.checked) };
+    s.notif_prefs = next;
+    const { error } = await deps.sb.from("athlete_settings").update({ notif_prefs: next }).eq("user_id", id);
+    if (error) {
+      s.notif_prefs = prev;
+      renderNotifPrefs();
+      deps.toast?.("Bildirim tercihi kaydedilemedi, tekrar dene.");
+    }
+  }
+
   document.addEventListener("change", (ev) => {
     if (ev.target?.closest?.("[data-rem-field]")) onFormChange();
+    else if (ev.target?.matches?.("[data-notif-pref]")) onNotifPrefChange(ev.target);
   });
 
   function init(next) {
     Object.assign(deps, next || {});
     renderForm();
+    renderNotifPrefs();
     sync();
   }
 

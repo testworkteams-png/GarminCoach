@@ -688,7 +688,14 @@ async function loadAllData() {
     updateGarminOnboardingBanner();
     loadRemainingBiometrics(uid);
     // v235 — Tansiyon ve Erken yat hatırlatıcıları (her yüklemede yeniden kurulur; HC eşitlemesi de buradan geçer)
-    window.VitalArcReminders?.init?.({ getAuth: () => state.auth, getBiometrics: () => state.biometrics, todayIso: getIstanbulTodayIso });
+    window.VitalArcReminders?.init?.({
+      getAuth: () => state.auth,
+      getBiometrics: () => state.biometrics,
+      todayIso: getIstanbulTodayIso,
+      getSettings: () => state.settings,
+      sb,
+      toast: showToast,
+    });
 
     if (!state._autoGpsChecked && shouldAutoRefreshLiveGps(state.settings)) {
       state._autoGpsChecked = true;
