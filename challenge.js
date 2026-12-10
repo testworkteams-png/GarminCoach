@@ -125,6 +125,7 @@
         <label class="ch-consent"><input id="ch-consent" type="checkbox" /><span>${esc(CONSENT_TXT)}</span></label>
         <button type="button" class="btn ch-btn ch-btn-primary" data-ch-act="consent">Onayla</button>
         <button type="button" class="ch-leave" data-ch-act="leave">Gruptan ayrıl</button>
+        ${group.is_owner ? '<button type="button" class="ch-leave" data-ch-act="delete">Grubu sil</button>' : ''}
       </section>`;
   }
 
