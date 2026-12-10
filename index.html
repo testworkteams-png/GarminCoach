@@ -2448,7 +2448,18 @@
                   <div class="st-toggle-copy">
                     <div class="st-toggle-title">Periyot ve saat</div>
                     <div class="st-toggle-sub">Hatırlatma aralığı ve bildirim saati</div>
-                    <div class="toggle-row">
+                  </div>
+                  <div class="st-inline-controls">
+                    <select id="inp-weigh-interval" class="time-input-compact" onchange="saveScaleSettings()" aria-label="Tartılma Periyodu">
+                      <option value="2">Her 2 günde bir</option>
+                      <option value="3" selected>Her 3 günde bir</option>
+                      <option value="5">Her 5 günde bir</option>
+                      <option value="7">Her 7 günde bir</option>
+                    </select>
+                    <input type="time" id="inp-weigh-time" class="time-input-compact mono" value="08:00" onchange="saveScaleSettings()" aria-label="Tartılma Saati" />
+                  </div>
+                </div>
+                <div class="toggle-row">
                   <div class="st-toggle-copy">
                     <div class="st-toggle-title">Tansiyon ölçümü</div>
                     <div class="st-toggle-sub">Sabah ve akşam · o dilimde ölçtüysen hatırlatmaz</div>
@@ -2495,17 +2506,6 @@
                     <div class="st-toggle-sub">Doz saatinde · İlaçlarım'dan ayarlanır</div>
                   </div>
                   <button type="button" class="btn btn-sm" onclick="openHealthSection('meds')">İlaçlarım</button>
-                </div>
-              </div>
-                  <div class="st-inline-controls">
-                    <select id="inp-weigh-interval" class="time-input-compact" onchange="saveScaleSettings()" aria-label="Tartılma Periyodu">
-                      <option value="2">Her 2 günde bir</option>
-                      <option value="3" selected>Her 3 günde bir</option>
-                      <option value="5">Her 5 günde bir</option>
-                      <option value="7">Her 7 günde bir</option>
-                    </select>
-                    <input type="time" id="inp-weigh-time" class="time-input-compact mono" value="08:00" onchange="saveScaleSettings()" aria-label="Tartılma Saati" />
-                  </div>
                 </div>
               </div>
               <div class="st-group-body">

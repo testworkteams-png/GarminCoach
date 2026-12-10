@@ -20481,4 +20481,13 @@ html[data-theme="weather_sunny"] .va-hw-tile {
 
 /* v235 — Tansiyon / Erken yat hatırlatıcısı kapalıyken seçenek satırı soluk */
 #bp-reminder-options.is-off, #bed-reminder-options.is-off { opacity: 0.45; }
-#bp-reminder-options .st-inline-controls { flex-wrap: wrap; justify-content: flex-end; }
+
+/* v237 — Telefonda seçimli satırlar (tartılma periyodu/saati, tansiyon günü ve saatleri): açıklama üstte tam
+   genişlik, kontroller altında eşit paylaşımlı (açıklama 80 px'e sıkışmasın) */
+@media (max-width: 767px) {
+  #st-panel-notifications .toggle-row:has(> .st-inline-controls) { flex-wrap: wrap; row-gap: 10px; }
+  #st-panel-notifications .toggle-row:has(> .st-inline-controls) > .st-toggle-copy { flex: 1 1 100%; }
+  #st-panel-notifications .toggle-row > .st-inline-controls { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start; }
+  #st-panel-notifications .toggle-row > .st-inline-controls > select { flex: 1 1 100%; min-width: 0; }
+  #st-panel-notifications .toggle-row > .st-inline-controls > input[type="time"] { flex: 1 1 0; min-width: 0; }
+}
