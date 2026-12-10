@@ -478,6 +478,23 @@ async function fetchLatestGithubReleaseCached(forceRefresh = false) {
   }
 }
 
+// v99 — GitHub API kimliksiz isteklerde sınıra takılınca örnek kendi eski önbelleğini dönüyordu (yeni sürüm dakikalarca
+// görünmüyordu). Son bilinen sürüm veritabanında tutulur; hangisi yeniyse o döner, GitHub daha yeniyse kayıt güncellenir.
+async function resolveLatestRelease(supabase: any, relCfg: any, rel: any) {
+  const stored = relCfg?.latest_release && typeof relCfg.latest_release === "object" ? relCfg.latest_release : null;
+  const sc = Number(stored?.latest_version_code || 0);
+  const rc = Number(rel?.latest_version_code || 0);
+  if (sc > rc) return stored;
+  if (rc > sc) {
+    try {
+      await supabase.from("app_runtime_config").update({ latest_release: rel }).eq("id", "android_release");
+    } catch (e) {
+      console.error("latest_release save err:", e);
+    }
+  }
+  return rel;
+}
+
 async function calibrateAdaptiveBaselinesIfNeeded(supabase: any, userId: string, settings: any, recentBios: any[]) {
   if (!settings?.adaptive_baselines) return settings;
   const validRhr = (recentBios || []).map((b: any) => Number(b?.rhr)).filter((n: number) => Number.isFinite(n) && n >= 30 && n <= 120);
@@ -4625,10 +4642,11 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "checkAppUpdate") {
-      const [{ data: relCfg }, latestRel] = await Promise.all([
+      const [{ data: relCfg }, ghRel] = await Promise.all([
         supabase.from("app_runtime_config").select("*").eq("id", "android_release").maybeSingle(),
         fetchLatestGithubReleaseCached(Boolean(body.force)),
       ]);
+      const latestRel = await resolveLatestRelease(supabase, relCfg, ghRel);
       try {
         await announceAppReleaseIfNew(supabase, latestRel);
       } catch (e) {
