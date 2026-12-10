@@ -23,6 +23,27 @@
   let loaded = false;
   let busy = false;
   let showGroup = false;
+  const JOIN_BASE = "https://vitalarc.alidincerozdemir.com/?join=";
+  const CONSENT_TXT = "Adım sayımın grupta görünmesine izin veriyorum (yalnız adım; başka veri paylaşılmaz)";
+
+  // v245 — Davet linki (?join=VA-XXXX): kod oturum boyunca saklanır, giriş sonrası Mücadele açılır ve kod hazır gelir.
+  let pendingCode = "";
+  try {
+    const url = new URL(window.location.href);
+    const j = (url.searchParams.get("join") || "").trim().toUpperCase();
+    if (/^VA-[A-Z2-9]{4}$/.test(j)) sessionStorage.setItem("va_ch_join", j);
+    if (url.searchParams.has("join")) {
+      url.searchParams.delete("join");
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    }
+    pendingCode = sessionStorage.getItem("va_ch_join") || "";
+  } catch (_) {}
+  function clearPending() {
+    pendingCode = "";
+    try {
+      sessionStorage.removeItem("va_ch_join");
+    } catch (_) {}
+  }
 
   function root() {
     return document.getElementById("ch-root");
@@ -57,7 +78,11 @@
     }
     group = Array.isArray(data) && data[0] ? data[0] : null;
     rows = [];
-    if (group) {
+    if (group && pendingCode) {
+      if (pendingCode !== group.invite_code) toast("Zaten bir mücadele grubundasın");
+      clearPending();
+    }
+    if (group && group.consented) {
       const res = await sb.rpc("challenge_leaderboard", { p_group: group.group_id });
       if (!res.error) rows = res.data || [];
     }
@@ -69,12 +94,13 @@
     return `<section class="card ch-card">
         <span class="hh-attn-label mono">HAFTALIK ADIM YARIŞI</span>
         <p class="ch-lead">Ailen ya da arkadaşlarınla haftalık adım yarışı. Herkes kendi saatiyle katılır: Garmin, Samsung, Fitbit fark etmez.</p>
-        <p class="ch-note">Yalnız saatten gelen adımlar sayılır. Yalnız adın ve adım sayın paylaşılır; nabız, uyku, tansiyon paylaşılmaz.</p>
+        <p class="ch-note">Yalnız VitalArc üyeleri katılır. Katılmak için saatin bağlı olmalı ve adımını paylaşmayı onaylamalısın. Yalnız saatten gelen adımlar sayılır; nabız, uyku, tansiyon paylaşılmaz.</p>
       </section>
       <section class="card ch-card">
+        <label class="ch-consent"><input id="ch-consent" type="checkbox" /><span>${esc(CONSENT_TXT)}</span></label>
         <label class="ch-label" for="ch-join-code">Davet koduyla katıl</label>
         <div class="ch-inline">
-          <input id="ch-join-code" class="ch-input mono" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="7" placeholder="VA-XXXX" />
+          <input id="ch-join-code" class="ch-input mono" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="7" placeholder="VA-XXXX" value="${esc(pendingCode)}" />
           <button type="button" class="btn ch-btn" data-ch-act="join">Katıl</button>
         </div>
         <label class="ch-label" for="ch-new-name">ya da yeni grup kur</label>
@@ -82,6 +108,17 @@
           <input id="ch-new-name" class="ch-input" type="text" maxlength="40" placeholder="Grup adı (ör. Aile)" />
           <button type="button" class="btn ch-btn" data-ch-act="create">Kur</button>
         </div>
+      </section>`;
+  }
+
+  function consentHtml() {
+    return `<section class="card ch-card">
+        <span class="hh-attn-label mono">${esc(String(group.name).toLocaleUpperCase("tr-TR"))}</span>
+        <p class="ch-lead">Sıralamaya girmek için adım paylaşımını onayla.</p>
+        <p class="ch-note">Onaylamazsan grupta görünmezsin ve sıralamayı göremezsin. Saatinin son 7 günde adım göndermiş olması gerekir.</p>
+        <label class="ch-consent"><input id="ch-consent" type="checkbox" /><span>${esc(CONSENT_TXT)}</span></label>
+        <button type="button" class="btn ch-btn ch-btn-primary" data-ch-act="consent">Onayla</button>
+        <button type="button" class="ch-leave" data-ch-act="leave">Gruptan ayrıl</button>
       </section>`;
   }
 
@@ -115,7 +152,7 @@
           )
           .join("")}
       </section>
-      <p class="ch-note">Yalnız saatten gelen adımlar sayılır. Yalnız adın ve adım sayın paylaşılır.</p>
+      <p class="ch-note">Yalnız saatten gelen adımlar sayılır. Yalnız adın ve adım sayın paylaşılır. Paylaşımı durdurmak için gruptan ayrıl.</p>
       <div class="ch-actions">
         <button type="button" class="btn ch-btn ch-btn-primary" data-ch-act="invite">Arkadaş davet et</button>
         <button type="button" class="btn ch-btn" data-ch-act="group" aria-expanded="${showGroup}">Grup</button>
@@ -142,7 +179,7 @@
       el.innerHTML = `<p class="ch-note">Yükleniyor…</p>`;
       return;
     }
-    el.innerHTML = errMsg ? `<p class="ch-note">${esc(errMsg)}</p>` : group ? groupHtml() : emptyHtml();
+    el.innerHTML = errMsg ? `<p class="ch-note">${esc(errMsg)}</p>` : group ? (group.consented ? groupHtml() : consentHtml()) : emptyHtml();
   }
 
   async function act(kind) {
@@ -153,7 +190,7 @@
       return;
     }
     if (kind === "invite") {
-      const text = `VitalArc'ta haftalık adım yarışına katıl! Mücadele → Davet koduyla katıl: ${group.invite_code}\nhttps://vitalarc.alidincerozdemir.com`;
+      const text = `VitalArc'ta haftalık adım yarışımıza katıl! (Yalnız VitalArc üyeleri) Kod: ${group.invite_code}\n${JOIN_BASE}${group.invite_code}`;
       try {
         if (navigator.share) {
           await navigator.share({ title: "VitalArc Mücadele", text });
@@ -167,15 +204,21 @@
       return;
     }
     let rpc;
-    if (kind === "join") {
+    const consent = !!document.getElementById("ch-consent")?.checked;
+    if ((kind === "join" || kind === "create" || kind === "consent") && !consent) {
+      return toast("Önce adım paylaşımını onayla");
+    }
+    if (kind === "consent") {
+      rpc = () => sb.rpc("challenge_consent", { p_group: group.group_id });
+    } else if (kind === "join") {
       let code = (document.getElementById("ch-join-code")?.value || "").trim().toUpperCase().replace(/\s+/g, "");
       if (code && !code.startsWith("VA-")) code = `VA-${code.replace(/^VA-?/, "")}`;
       if (!code) return toast("Davet kodunu yaz (ör. VA-7K2Q)");
-      rpc = () => sb.rpc("challenge_join", { p_code: code });
+      rpc = () => sb.rpc("challenge_join", { p_code: code, p_consent: true });
     } else if (kind === "create") {
       const name = (document.getElementById("ch-new-name")?.value || "").trim();
       if (!name) return toast("Grup adını yaz");
-      rpc = () => sb.rpc("challenge_create", { p_name: name });
+      rpc = () => sb.rpc("challenge_create", { p_name: name, p_consent: true });
     } else if (kind === "leave") {
       if (!window.confirm(`"${group.name}" grubundan ayrılmak istiyor musun?`)) return;
       rpc = () => sb.rpc("challenge_leave", { p_group: group.group_id });
@@ -185,7 +228,8 @@
     busy = false;
     if (error) return toast(errText(error));
     showGroup = false;
-    toast(kind === "join" ? "Gruba katıldın" : kind === "create" ? "Grup kuruldu · Arkadaşlarını davet et" : "Gruptan ayrıldın");
+    if (kind === "join") clearPending();
+    toast(kind === "consent" ? "Onaylandı · Sıralamadasın" : kind === "join" ? "Gruba katıldın" : kind === "create" ? "Grup kuruldu · Arkadaşlarını davet et" : "Gruptan ayrıldın");
     await load();
   }
 
@@ -202,6 +246,13 @@
     loaded = false;
     showGroup = false;
     if (document.getElementById("tab-challenge")?.classList.contains("active")) load();
+    else if (uid && pendingCode) {
+      // Bir kez açılır; kod bu oturumda giriş alanında kalır.
+      try {
+        sessionStorage.removeItem("va_ch_join");
+      } catch (_) {}
+      setTimeout(() => document.querySelector('[data-tab="challenge"]')?.click(), 0);
+    }
   }
 
   // Sekme her açıldığında sıralama yenilenir (ör. eşitlemeden sonra).

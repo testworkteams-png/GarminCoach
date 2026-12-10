@@ -20675,3 +20675,6 @@ html[data-theme="weather_sunny"] #telemetry-ribbon[data-atmo="weather_sunny"]:no
 .ar-btn-ghost:disabled { opacity: 0.5; cursor: progress; }
 .ar-add-link { display: block; margin: 10px auto 0; min-height: 40px; padding: 0 14px; border: none; background: transparent; color: var(--text-secondary); font: inherit; font-size: 14px; cursor: pointer; }
 .ar-add-link:hover { color: var(--text); }
+/* v245 — Mücadele: adım paylaşım onayı */
+.ch-consent { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; line-height: 1.4; cursor: pointer; }
+.ch-consent input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent, #d4943a); }
