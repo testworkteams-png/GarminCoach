@@ -3323,7 +3323,10 @@ async function syncFromGarminForUser(
       if (summary.restingHeartRate != null) patch.rhr = summary.restingHeartRate;
       if (summary.minHeartRate != null) patch.min_hr = summary.minHeartRate;
       if (summary.maxHeartRate != null) patch.max_hr = summary.maxHeartRate;
-      if (summary.totalSteps != null) patch.steps = summary.totalSteps;
+      if (summary.totalSteps != null) {
+        patch.steps = summary.totalSteps;
+        patch.steps_manual = false; // v101 — saatten gelen adım Mücadele yarışına sayılır
+      }
       if (summary.activeKilocalories != null) patch.active_kilocalories = Math.round(summary.activeKilocalories);
       if (summary.averageStressLevel != null) patch.stress_avg = summary.averageStressLevel;
       if (summary.moderateIntensityMinutes != null) patch.moderate_intensity_minutes = summary.moderateIntensityMinutes;
@@ -6791,6 +6794,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         skin_temp_deviation: clampNum(body.skin_temp_deviation, 0.08, -10, 10),
         spo2_avg: clampNum(body.spo2_avg, 96.4, 50, 100),
         steps: Math.round(clampNum(body.steps, 9500, 0, 200000)),
+        steps_manual: true, // v101 — elle girilen adım Mücadele yarışına sayılmaz
         readiness_score: readiness,
         readiness_status: readinessStatus,
         updated_at: new Date().toISOString(),
@@ -7979,7 +7983,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
           ...(respAvg != null ? { sleep_respiration_avg: Number(respAvg.toFixed(1)) } : {}),
           ...(skinTemp != null ? { skin_temp_deviation: Number(skinTemp.toFixed(2)) } : {}),
           ...(vo2 != null ? { vo2_max: Number(vo2.toFixed(1)) } : {}),
-          ...(steps != null ? { steps } : {}),
+          ...(steps != null ? { steps, steps_manual: false } : {}),
           ...(activeKcal != null ? { active_kilocalories: activeKcal } : {}),
           readiness_score: readiness,
           readiness_status: readinessStatus,

@@ -53,6 +53,7 @@ const TAB_TITLES = {
   admin: "Yönetim",
   me: "Sen",
   bp: "Tansiyon",
+  challenge: "Mücadele",
 };
 const VALID_TABS = new Set(Object.keys(TAB_TITLES));
 
@@ -308,7 +309,7 @@ function restoreTabScroll(target, y) {
 }
 
 // v157 — Sekme geçiş yönü için sıra: alt menü sırası, ardından profil menüsü sekmeleri.
-const TAB_VT_ORDER = ["dashboard", "workouts", "health", "bp", "body", "me", "weekly", "archive", "settings", "admin"];
+const TAB_VT_ORDER = ["dashboard", "workouts", "health", "bp", "body", "challenge", "me", "weekly", "archive", "settings", "admin"];
 let tabVtSeq = 0;
 function tabOrderIndex(tab) {
   const i = TAB_VT_ORDER.indexOf(tab);
@@ -359,13 +360,14 @@ function setupTabs() {
           p.classList.toggle("active", on);
           p.style.animation = on && viaVt ? "none" : "";
         });
-        // v219 — Mobil alt menü 5 öğe (Bugün · Antrenman · + · Sağlık · Sen): Vücut, Sağlık altında;
-        // Raporlar / Tüm kayıtlar / Ayarlar / Yönetim, Sen altında vurgulanır.
+        // v229 — Mobil alt menü 5 öğe (Bugün · Antrenman · + · Sağlık · Mücadele): Vücut, Sağlık altında vurgulanır;
+        // Sen ve Raporlar / Tüm kayıtlar / Ayarlar / Yönetim alt menüde yok, üst şeritteki profil düğmesi vurgulanır.
         const mobileOwner = target === "body" || target === "bp" ? "health" : (target === "weekly" || target === "archive" || target === "settings" || target === "admin") ? "me" : null;
         if (mobileOwner) {
           document.querySelector(`.mobile-nav [data-tab="${mobileOwner}"]`)?.classList.add("active");
         }
         if (target === "me") window.renderMeHub?.();
+        if (target === "challenge") window.VitalArcChallenge?.open?.();
         if (target === "bp") window.VitalArcBpScreen?.render?.();
         if (target === "body") {
           document.getElementById("body-sub-btn-cycle")?.classList.toggle(
@@ -663,6 +665,7 @@ async function loadAllData() {
     window.GarminAiInsights?.initForUser(state.settings, state.auth, sb);
     window.GarminBodyScale?.initForUser(state.auth, sb);
     window.GarminMeds?.initForUser(state.auth, sb);
+    window.VitalArcChallenge?.initForUser?.(state.auth, sb);
     window.GarminLabs?.initForUser(state.auth, sb);
     window.VitalArcCardio?.init?.({
       sb,
