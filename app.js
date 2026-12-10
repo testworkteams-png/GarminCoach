@@ -1556,6 +1556,7 @@ function renderHomeLiveCockpit(latest) {
       watch: (document.getElementById("mobile-watch-pill")?.textContent || "").trim() || null,
     };
     window.VitalArcHealthHub?.render?.();
+    window.VitalArcTodaySteps?.render?.();
     const orderedKeys = [...(focusProf.vitalKeys || ["sleep", "hrv", "bb", "today_live"]), "sleep", "hr", "resp_spo2", "today_live", "stress"];
     const picked = [];
     for (const k of orderedKeys) {
@@ -3039,6 +3040,7 @@ function renderDashboard() {
     sumInlineEl.textContent = `${roundedCurTemp}°C · ${bestSlot ? `En iyi ${bestSlot.hour}` : curAqiMeta.label}`;
   }
   const bestBanner = document.getElementById("best-walk-slot-banner");
+  if (bestSlot) state._bestWalk = { hour: bestSlot.hour, temp: bestSlot.temp_c, aqi: bestSlot.aqi }; // v226 — Bugün için 3 adım
   if (bestBanner && bestSlot) {
     const bestMeta = aqiLevelMeta(bestSlot.aqi, bestSlot.dial_level || curDialLbl);
     bestBanner.innerHTML = `<span class="weather-best-dot" style="background:${bestMeta.color}"></span><span class="weather-best-lbl">En uygun pencere</span><strong class="weather-best-time mono">${escapeHtml(bestSlot.hour)}</strong><span class="weather-best-meta mono">${escapeHtml(bestSlot.temp_c)}° · AQI ${escapeHtml(bestSlot.aqi)} · %${escapeHtml(bestSlot.precip_prob)} yağış</span>`;
@@ -7915,6 +7917,19 @@ window.openMeSettings = function (sub) {
 // v219 — Sağlık alanı: Vücut sekmesi Sağlık alt menüsünün ilk öğesi gibi davranır.
 window.getHealthHubVitals = () => state._hubVitals || null;
 window.getWorkoutHubData = () => state._wkHub || null;
+// v226 — Ana Ekran "Bugün için 3 adım" (today-steps.js) için bugünün özet verisi.
+window.getTodayStepsData = () => {
+  const today = getIstanbulTodayIso();
+  const bio = state.biometrics?.[0] || null;
+  return {
+    today,
+    readiness: bio?.log_date === today && bio?.readiness_score != null ? Number(bio.readiness_score) : null,
+    activityToday: (state.activities || []).some((a) => getIstanbulIsoForDate(a.start_time_local) === today && !isMindfulActivity(a.activity_type)),
+    bestWalk: state._bestWalk || null,
+    wk: state._wkHub || null,
+    userId: state.auth?.userId || "",
+  };
+};
 // v222 — Antrenman Özeti'nden bir antrenmanı açar (filtre takılı kalmasın diye Tümü'ne döner).
 window.openWorkoutFromHub = function (id) {
   state.activityFilter = "ALL";

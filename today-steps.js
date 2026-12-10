@@ -1,0 +1,204 @@
+/* v226 — Ana Ekran "Bugün için 3 adım" (mockup'taki Bugün).
+ * Günün en fazla 3 somut adımı, öncelik sırasıyla: antrenman (hazırlık puanı / kas toparlanması), sıradaki ilaç dozu,
+ * tansiyon ölçümü, ardından uyku ve yürüyüş. Ölçülebilen adımlar kendiliğinden tamamlanır (bugün antrenman var, doz
+ * işaretlendi, bugün tansiyon ölçüldü); ölçülemeyenler (uyku, yürüyüş) dokunarak işaretlenir ve günlük olarak
+ * localStorage'da tutulur. Yeni hesap yok: window.getTodayStepsData, getHealthHubVitals, GarminMeds, VitalArcCardio.
+ */
+(function () {
+  "use strict";
+
+  const esc = (v) =>
+    String(v == null ? "" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
+
+  let current = [];
+
+  const storeKey = (D) => `va_ts:${D.userId || "anon"}:${D.today}`;
+  function manualDone(D) {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(storeKey(D)) || "[]"));
+    } catch (_) {
+      return new Set();
+    }
+  }
+  function setManual(D, id, on) {
+    const s = manualDone(D);
+    if (on) s.add(id);
+    else s.delete(id);
+    try {
+      localStorage.setItem(storeKey(D), JSON.stringify([...s]));
+    } catch (_) {}
+  }
+
+  function istDayOf(ms) {
+    return new Date(ms + 3 * 3600000).toISOString().slice(0, 10);
+  }
+
+  function buildSteps() {
+    const D = window.getTodayStepsData?.() || {};
+    if (!D.today) return { D, steps: [] };
+    const V = window.getHealthHubVitals?.() || {};
+    const manual = manualDone(D);
+    const watch = (document.getElementById("mobile-watch-pill")?.textContent || "").trim();
+    const steps = [];
+
+    // 1) Antrenman
+    {
+      const r = D.readiness;
+      let title;
+      let why;
+      if (r != null && r < 55) {
+        title = "Dinlen: hafif yürüyüş veya esneme";
+        why = `Hazırlık puanın ${r}/100; vücut toparlanmaya öncelik veriyor.`;
+      } else if (D.wk?.bestRot && (r == null || r >= 70)) {
+        title = `Antrenman: ${D.wk.bestRot.title}`;
+        why = `Kasların %${D.wk.bestRot.score} toparlandı${r != null ? `, hazırlık ${r}/100` : ""}.`;
+      } else if (r != null && r < 70) {
+        title = "Hafif antrenman ya da tempolu yürüyüş";
+        why = `Hazırlık puanın ${r}/100; yüksek tempo yerine kolay tempo.`;
+      } else {
+        title = "30–45 dk orta yoğunlukta antrenman";
+        why = r != null ? `Hazırlık puanın ${r}/100; orta yoğunluğa hazırsın.` : "Haftalık 150 dk aktif hedefine katkı.";
+      }
+      steps.push({ id: "train", title, why, src: watch, done: Boolean(D.activityToday), auto: true, open: "train" });
+    }
+
+    // 2) Sıradaki ilaç dozu
+    const slots = window.GarminMeds?.todaySlots?.() || [];
+    if (slots.length) {
+      const next = slots.find((x) => !x.taken);
+      if (next) {
+        steps.push({
+          id: "med",
+          title: `${next.med?.name || "İlacını"} al`,
+          why: [next.med?.dose, next.slot].filter(Boolean).join(" · "),
+          src: "İLAÇ",
+          done: false,
+          med: { id: next.med?.id, slot: next.slot },
+          open: "meds",
+        });
+      } else {
+        steps.push({ id: "med", title: "Bugünkü ilaçların tamam", why: `${slots.length} doz işaretlendi.`, src: "İLAÇ", done: true, auto: true, open: "meds" });
+      }
+    }
+
+    // 3) Tansiyon (yalnız tansiyon takibi yapan kullanıcıda)
+    const bp = window.VitalArcCardio?.getBpLogs?.() || [];
+    if (bp.length) {
+      const lastMs = Date.parse(String(bp[0].measured_at || ""));
+      const doneToday = Number.isFinite(lastMs) && istDayOf(lastMs) === D.today;
+      const daysAgo = Number.isFinite(lastMs) ? Math.floor((Date.now() - lastMs) / 86400000) : null;
+      steps.push({
+        id: "bp",
+        title: doneToday ? "Tansiyon bugün ölçüldü" : "Tansiyonunu ölç",
+        why: doneToday
+          ? `${bp[0].systolic}/${bp[0].diastolic} mmHg`
+          : `${daysAgo != null && daysAgo >= 2 ? `Son ölçüm ${daysAgo} gün önce. ` : ""}Oturarak, 5 dk dinlendikten sonra.`,
+        src: window.VitalArcCardio?.bpDevice?.(bp[0])?.short || "",
+        done: doneToday,
+        auto: true,
+        open: "bp",
+      });
+    }
+
+    // 4) Uyku
+    if (steps.length < 3 && V.sleepScore != null && V.sleepScore < 70) {
+      steps.push({ id: "sleep", title: "Bu akşam erken yat", why: `Uyku skorun ${V.sleepScore}; 7 saati hedefle.`, src: watch, done: manual.has("sleep") });
+    }
+    // 5) Yürüyüş
+    if (steps.length < 3 && D.bestWalk?.hour) {
+      steps.push({
+        id: "walk",
+        title: `Yürüyüş: en uygun saat ${D.bestWalk.hour}`,
+        why: `${D.bestWalk.temp}° · AQI ${D.bestWalk.aqi}`,
+        src: "HAVA",
+        done: manual.has("walk"),
+      });
+    }
+    if (steps.length < 3) {
+      steps.push({ id: "water", title: "Gün boyunca su iç", why: "Öğün aralarında birer bardak; antrenman günü fazlası.", src: "", done: manual.has("water") });
+    }
+    return { D, steps: steps.slice(0, 3) };
+  }
+
+  function render() {
+    const card = document.getElementById("home-today-steps");
+    if (!card) return;
+    const { steps } = buildSteps();
+    current = steps;
+    if (!steps.length) {
+      card.classList.add("hidden");
+      return;
+    }
+    const doneN = steps.filter((s) => s.done).length;
+    card.classList.remove("hidden");
+    card.innerHTML = `<div class="ts-head">
+        <span class="hh-attn-label mono">BUGÜN İÇİN ${steps.length} ADIM</span>
+        <span class="ts-count mono">${doneN}/${steps.length}</span>
+      </div>
+      ${steps
+        .map(
+          (s, i) => `<div class="ts-step${s.done ? " is-done" : ""}">
+            <button type="button" class="ts-check" data-ts-check="${i}" aria-pressed="${s.done}" aria-label="${esc(s.title)}: ${s.done ? "tamamlandı" : "tamamlandı olarak işaretle"}"${s.auto && !s.med ? " disabled" : ""}>${TICK}</button>
+            <button type="button" class="ts-body" data-ts-open="${i}">
+              <strong>${esc(s.title)}</strong>
+              <span>${esc(s.why)}</span>
+            </button>
+            ${s.src ? `<span class="hh-badge mono">${esc(s.src)}</span>` : ""}
+          </div>`
+        )
+        .join("")}`;
+  }
+
+  async function onCheck(i) {
+    const s = current[i];
+    if (!s || (s.auto && !s.med)) return;
+    if (s.med) {
+      if (s.med.id && s.med.slot) {
+        await window.GarminMeds?.markToday?.(s.med.id, s.med.slot);
+      }
+    } else {
+      const D = window.getTodayStepsData?.() || {};
+      setManual(D, s.id, !s.done);
+    }
+    render();
+  }
+
+  function onOpen(i) {
+    const s = current[i];
+    if (!s) return;
+    if (s.open === "train") {
+      window.switchWorkoutSubTab?.("overview");
+      document.querySelector('.nav-btn[data-tab="workouts"]')?.click();
+    } else if (s.open === "meds") {
+      window.openHealthSection?.("meds");
+    } else if (s.open === "bp") {
+      if (s.done) window.openHealthSection?.("bp");
+      else {
+        window.openQuickAddSheet?.();
+        window.quickAdd?.("bp");
+      }
+    } else {
+      onCheck(i);
+    }
+  }
+
+  document.addEventListener("click", (ev) => {
+    const t = ev.target;
+    if (!t?.closest?.("#home-today-steps")) return;
+    const c = t.closest("[data-ts-check]");
+    if (c) {
+      onCheck(Number(c.getAttribute("data-ts-check")));
+      return;
+    }
+    const o = t.closest("[data-ts-open]");
+    if (o) onOpen(Number(o.getAttribute("data-ts-open")));
+  });
+
+  window.VitalArcTodaySteps = { render };
+})();

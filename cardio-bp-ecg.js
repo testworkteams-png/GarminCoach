@@ -1080,6 +1080,7 @@
     renderBpSlide();
     renderEcgSlide();
     window.VitalArcBpScreen?.render?.(); // v224 — Tansiyon ekranı açıksa yenilenir
+    window.VitalArcTodaySteps?.render?.(); // v226 — "Bugün için 3 adım" tansiyon adımı
   }
 
   function resizeCharts() {

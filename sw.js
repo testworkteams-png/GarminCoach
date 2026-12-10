@@ -1,4 +1,4 @@
-const CACHE_NAME = "vitalarc-shell-v225";
+const CACHE_NAME = "vitalarc-shell-v226";
 const CDN_CACHE_NAME = "garmincoach-cdn-v1";
 const SHARE_CACHE_NAME = "garmincoach-share-temp-v1";
 const SHARE_IMAGE_KEY = "./__shared-scale-image";
@@ -51,6 +51,7 @@ const SHELL_ASSETS = [
   "./workout-hub.js",
   "./bp-screen.js",
   "./me-hub.js",
+  "./today-steps.js",
   "./watch-compare.js",
   "./ai-provider-settings.js",
   "./app.js",
