@@ -8668,6 +8668,7 @@ window.switchSettingsSubTab = function (sub) {
   ["general", "connections", "notifications", "account"].forEach((key) => {
     document.getElementById(`st-panel-${key}`)?.classList.toggle("hidden", key !== valid);
   });
+  if (valid === "connections") window.VitalArcMeHub?.render?.();
 };
 
 function formatSyncJobLabel(jobType) {

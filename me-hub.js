@@ -68,10 +68,17 @@
     return out;
   }
 
+  // v234 — Aynı liste Ayarlar › Cihazlar ve bağlantılar ekranında da (#st-devices) gösterilir.
   function renderDevices() {
-    const host = document.getElementById("me-devices");
-    if (!host) return;
-    host.innerHTML = devices()
+    const list = devices();
+    ["me-devices", "st-devices"].forEach((id) => {
+      const host = document.getElementById(id);
+      if (host) host.innerHTML = deviceRows(list);
+    });
+  }
+
+  function deviceRows(list) {
+    return list
       .map(
         (d) => `<div class="hh-row me-dev-row">
           <span class="hh-row-main"><span class="hh-row-name">${esc(d.name)}</span><span class="hh-row-state">${esc(d.role)}</span></span>
@@ -121,7 +128,8 @@
     const seen = new Set();
     document.querySelectorAll('#tab-settings [id^="st-panel-"]').forEach((panel) => {
       const sub = panel.id.replace("st-panel-", "");
-      panel.querySelectorAll(".st-group-title, .st-toggle-title, .st-disclosure-title, h3").forEach((el) => {
+      // v234 — form alanı etiketleri de aranır (ör. "şifre", "boy", "doğum tarihi").
+      panel.querySelectorAll(".st-group-title, .st-toggle-title, .st-disclosure-title, h3, .field > label").forEach((el) => {
         const title = (el.textContent || "").replace(/\s+/g, " ").trim();
         const key = `${sub}|${title}`;
         if (!title || title.length > 80 || seen.has(key)) return;
@@ -134,7 +142,7 @@
     return list;
   }
 
-  const SUB_TR = { general: "Genel", connections: "Bağlantılar", notifications: "Bildirimler", account: "Hesap" };
+  const SUB_TR = { general: "Profil", connections: "Cihazlar", notifications: "Bildirimler", account: "Hesap" };
 
   function renderSearch(q) {
     const box = document.getElementById("me-search-results");
@@ -184,7 +192,7 @@
 
   document.addEventListener("click", (ev) => {
     const t = ev.target;
-    if (!t?.closest?.("#tab-me")) return;
+    if (!t?.closest?.("#tab-me, #st-devices")) return;
     const rep = t.closest("[data-me-report]");
     if (rep) {
       window.switchCeoMode?.(rep.getAttribute("data-me-report"));

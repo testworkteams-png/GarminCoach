@@ -1760,7 +1760,7 @@
       <section id="tab-settings" class="tab-panel">
         <div class="st-shell">
           <!-- ÇERÇEVESİZ KİMLİK VE DURUM ŞERİDİ -->
-          <div class="st-identity-band" id="settings-identity-band">
+          <div class="st-identity-band hidden" id="settings-identity-band">
             <div class="st-identity-left">
               <div class="st-avatar mono" id="settings-hero-avatar" aria-hidden="true">--</div>
               <div class="st-identity-copy">
@@ -1789,30 +1789,114 @@
 
           <!-- 4'LÜ SEGMENTLİ ALT SEKME ÇUBUĞU -->
           <div class="st-sub-nav" id="settings-sub-nav" role="tablist" aria-label="Ayarlar Kategorileri">
-            <button type="button" class="st-sub-btn active" role="tab" aria-selected="true" data-settings-sub="general" onclick="switchSettingsSubTab('general')">
-              <span>Genel</span>
-            </button>
             <button type="button" class="st-sub-btn" role="tab" aria-selected="false" data-settings-sub="connections" onclick="switchSettingsSubTab('connections')">
-              <span>Bağlantılar</span>
+              <span>Cihazlar</span>
               <span class="st-dot st-seg-dot" id="st-seg-conn-dot" aria-hidden="true"></span>
             </button>
             <button type="button" class="st-sub-btn" role="tab" aria-selected="false" data-settings-sub="notifications" onclick="switchSettingsSubTab('notifications')">
               <span>Bildirimler</span>
+            </button>
+            <button type="button" class="st-sub-btn active" role="tab" aria-selected="true" data-settings-sub="general" onclick="switchSettingsSubTab('general')">
+              <span>Profil</span>
             </button>
             <button type="button" class="st-sub-btn" role="tab" aria-selected="false" data-settings-sub="account" onclick="switchSettingsSubTab('account')">
               <span>Hesap</span>
             </button>
           </div>
 
-          <!-- PANEL 1: GENEL -->
+          <!-- PANEL 1: PROFİL, HEDEFLER VE GÖRÜNÜM (v234 — mockup 12) -->
           <div id="st-panel-general" class="st-sub-panel">
+            <div class="st-panel-head">
+              <button type="button" class="ar-back" onclick="openProfileTab('me')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Sen</button>
+              <div class="ar-head"><h2 class="ar-title">Profil, hedefler ve görünüm</h2><span class="ar-sub">Hesaplamalar bu bilgilere göre kişiselleşir</span></div>
+            </div>
             <form id="settings-form" class="st-form-stack" novalidate onsubmit="saveSettings(event)" oninput="updateSettingsDirtyState()" onchange="updateSettingsDirtyState()">
-              <!-- Grup A: Konum ve hava kaynağı -->
               <section class="st-group">
                 <header class="st-group-head">
                   <div>
-                    <h3 class="st-group-title">Konum ve hava kaynağı</h3>
-                    <p class="st-group-sub">Hava durumu, yürüyüş penceresi ve atmosfer için</p>
+                    <h3 class="st-group-title">Profil</h3>
+                  </div>
+                </header>
+                <div class="st-group-body">
+                  <div class="st-form-2col">
+                    <div class="field">
+                      <label for="inp-birth-date">Doğum tarihi</label>
+                      <input id="inp-birth-date" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="gg.aa.yyyy" />
+                    </div>
+                    <div class="field">
+                      <label for="inp-height">Boy (cm)</label>
+                      <input id="inp-height" type="number" step="any" min="120" max="230" inputmode="decimal" placeholder="168" />
+                    </div>
+                    <div class="field">
+                      <label for="inp-weight">Kilo (kg)</label>
+                      <input id="inp-weight" type="number" step="any" min="30" max="250" inputmode="decimal" placeholder="62" />
+                    </div>
+                    <div class="field">
+                      <label for="inp-gender">Cinsiyet</label>
+                      <select id="inp-gender">
+                        <option value="unspecified">Belirtilmedi</option>
+                        <option value="female">Kadın (♀)</option>
+                        <option value="male">Erkek (♂)</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </section>
+              <section class="st-group">
+                <header class="st-group-head">
+                  <div>
+                    <h3 class="st-group-title">Hedeflerim</h3>
+                    <p class="st-group-sub">Ana ekran ve öneriler bu odağa göre sıralanır</p>
+                  </div>
+                </header>
+                <div class="st-group-body">
+                  <div class="st-form-2col">
+                    <div class="field">
+                      <label for="inp-focus-mode">Ana ekran odağı</label>
+                      <select id="inp-focus-mode">
+                        <option value="sport">Spor &amp; Performans</option>
+                        <option value="health">Sağlık, Uyku &amp; Bağışıklık</option>
+                        <option value="daily">Günlük Yaşam &amp; Yürüyüş</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label>Hedeflerim</label>
+                      <button type="button" class="btn va-ob-settings-btn" data-ob-open>Ana ekranımı hedeflerime göre ayarla</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+              <section class="st-group">
+                <header class="st-group-head">
+                  <div>
+                    <h3 class="st-group-title">Saatim</h3>
+                    <p class="st-group-sub">Saat markası verinin nereden okunacağını belirler</p>
+                  </div>
+                </header>
+                <div class="st-group-body">
+                  <div class="st-form-2col">
+                    <div class="field">
+                      <label for="inp-device-brand">Saat markası</label>
+                      <select id="inp-device-brand">
+                        <option value="garmin">Garmin (Aktif)</option>
+                        <option value="samsung">Samsung Galaxy Watch (Health Connect)</option>
+                        <option value="fitbit">Google Fitbit / Pixel Watch (Health Connect)</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="inp-watch-model">Saat modeli</label>
+                      <input id="inp-watch-model" list="watch-model-suggestions" placeholder="Örn. Fenix 7 Pro, Galaxy Watch 7, Pixel Watch 3" />
+                      <datalist id="watch-model-suggestions"></datalist>
+                    </div>
+                  </div>
+                </div>
+              </section>
+              <!-- Konum ve hava -->
+              <section class="st-group">
+                <header class="st-group-head">
+                  <div>
+                    <h3 class="st-group-title">Konum ve hava</h3>
+                    <p class="st-group-sub">Hava ve yürüyüş saati önerisi için</p>
                   </div>
                 </header>
                 <div class="st-group-body">
@@ -1854,64 +1938,13 @@
                   </div>
                 </div>
               </section>
-
-              <!-- Grup B: Sporcu profili ve uyarı eşikleri -->
               <section class="st-group">
                 <header class="st-group-head">
                   <div>
-                    <h3 class="st-group-title">Sporcu profili ve eşikler</h3>
-                    <p class="st-group-sub">Kullanılan saat modeli, doğum yılı ve biyometri alarm sınırları</p>
+                    <h3 class="st-group-title">Görünüm</h3>
                   </div>
                 </header>
-                <div class="st-group-body st-group-body-flush-bottom">
-                  <div class="st-form-2col">
-                    <div class="field">
-                      <label for="inp-device-brand">Saat markası</label>
-                      <select id="inp-device-brand">
-                        <option value="garmin">Garmin (Aktif)</option>
-                        <option value="samsung">Samsung Galaxy Watch (Health Connect)</option>
-                        <option value="fitbit">Google Fitbit / Pixel Watch (Health Connect)</option>
-                      </select>
-                    </div>
-                    <div class="field">
-                      <label for="inp-watch-model">Saat modeli</label>
-                      <input id="inp-watch-model" list="watch-model-suggestions" placeholder="Örn. Fenix 7 Pro, Galaxy Watch 7, Pixel Watch 3" />
-                      <datalist id="watch-model-suggestions"></datalist>
-                    </div>
-                    <div class="field">
-                      <label for="inp-gender">Cinsiyet</label>
-                      <select id="inp-gender">
-                        <option value="unspecified">Belirtilmedi</option>
-                        <option value="female">Kadın (♀)</option>
-                        <option value="male">Erkek (♂)</option>
-                      </select>
-                    </div>
-                    <div class="field">
-                      <label for="inp-focus-mode">Ana ekran odağı</label>
-                      <select id="inp-focus-mode">
-                        <option value="sport">Spor &amp; Performans</option>
-                        <option value="health">Sağlık, Uyku &amp; Bağışıklık</option>
-                        <option value="daily">Günlük Yaşam &amp; Yürüyüş</option>
-                      </select>
-                    </div>
-                    <div class="field">
-                      <label>Hedeflerim</label>
-                      <button type="button" class="btn va-ob-settings-btn" data-ob-open>Ana ekranımı hedeflerime göre ayarla</button>
-                    </div>
-                    <div class="field">
-                      <label for="inp-birth-date">Doğum tarihi</label>
-                      <input id="inp-birth-date" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="gg.aa.yyyy" />
-                    </div>
-                    <div class="field">
-                      <label for="inp-height">Boy (cm)</label>
-                      <input id="inp-height" type="number" step="any" min="120" max="230" inputmode="decimal" placeholder="168" />
-                    </div>
-                    <div class="field">
-                      <label for="inp-weight">Kilo (kg)</label>
-                      <input id="inp-weight" type="number" step="any" min="30" max="250" inputmode="decimal" placeholder="62" />
-                    </div>
-                  </div>
-                  <div class="toggle-list st-toggle-list st-inline-toggles">
+                <div class="toggle-list st-toggle-list">
                     <div class="toggle-row">
                       <div class="st-toggle-copy">
                         <div class="st-toggle-title">Küçük cinsiyet işaretini göster (♀ / ♂)</div>
@@ -1934,6 +1967,23 @@
                     </div>
                     <div class="toggle-row">
                       <div class="st-toggle-copy">
+                        <div class="st-toggle-title">Ana sayfamı düzenle</div>
+                        <div class="st-toggle-sub">Kartları sırala, gizle, küçült</div>
+                      </div>
+                      <button type="button" class="btn btn-sm" onclick="openProfileTab('dashboard'); setTimeout(function () { window.VitalArcHomeLayout?.openEdit?.(); }, 250)">Düzenle</button>
+                    </div>
+                </div>
+              </section>
+              <section class="st-group">
+                <header class="st-group-head">
+                  <div>
+                    <h3 class="st-group-title">Gelişmiş</h3>
+                    <p class="st-group-sub">Uyarı eşikleri · ilk 5 günde otomatik ayarlanır</p>
+                  </div>
+                </header>
+                <div class="toggle-list st-toggle-list">
+                    <div class="toggle-row">
+                      <div class="st-toggle-copy">
                         <div class="st-toggle-title">İlk 5 günde kişisel bazları otomatik kalibre et</div>
                         <div class="st-toggle-sub">Dinlenik nabız ve HRV eşiklerini cihaz verilerine göre uyarlar</div>
                       </div>
@@ -1942,9 +1992,7 @@
                         <span class="toggle-slider"></span>
                       </label>
                     </div>
-                  </div>
                 </div>
-
                 <details class="st-disclosure" id="st-thresholds-acc">
                   <summary class="st-disclosure-sum">
                     <div class="st-disclosure-copy">
@@ -2041,7 +2089,8 @@
                     </div>
                   </div>
                 </details>
-
+              </section>
+              <section class="st-group st-save-group">
                 <footer class="st-group-foot">
                   <span id="st-form-dirty-note" class="st-dirty-note hidden" role="status">
                     <span class="st-dot" data-state="warn" aria-hidden="true"></span>
@@ -2052,12 +2101,12 @@
               </section>
             </form>
 
-            <!-- Grup C: Üst başlık görünümü -->
+            <!-- Görünüm: üst şerit efektleri -->
             <section class="st-group" id="theme-settings-card">
               <header class="st-group-head">
                 <div>
-                  <h3 class="st-group-title">Üst başlık atmosferi</h3>
-                  <p class="st-group-sub">Ana arayüz Karbon-Titanyum kalır; yalnızca üst şerit hava ve özel günlere göre değişir</p>
+                  <h3 class="st-group-title">Üst şerit efektleri</h3>
+                  <p class="st-group-sub">Hava durumuna göre yağmur, kar animasyonu; özel günlerde süsleme</p>
                 </div>
                 <span class="badge badge-ok" id="settings-theme-badge">Otomatik</span>
               </header>
@@ -2088,8 +2137,57 @@
             </section>
           </div>
 
-          <!-- PANEL 2: BAĞLANTILAR -->
+          <!-- PANEL 2: CİHAZLAR VE BAĞLANTILAR (v234 — mockup 10) -->
           <div id="st-panel-connections" class="st-sub-panel hidden">
+            <div class="st-panel-head">
+              <button type="button" class="ar-back" onclick="openProfileTab('me')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Sen</button>
+              <div class="ar-head"><h2 class="ar-title">Cihazlar ve bağlantılar</h2><span class="ar-sub">Her cihaz neyi ölçüyor ve en son ne zaman eşitlendi</span></div>
+            </div>
+            <section class="st-group">
+              <header class="st-group-head">
+                <div>
+                  <h3 class="st-group-title">Cihazlarım</h3>
+                  <p class="st-group-sub">Saatlerin ve ölçüm cihazların · son eşitleme</p>
+                </div>
+              </header>
+              <div class="me-group-card hh-group-card st-devices" id="st-devices"></div>
+              <p class="st-group-note">İki saat aynı gece uyku ölçerse VitalArc ikisini birleştirir; hangi değerin hangi saatten geldiği Tüm kayıtlar'da görünür.</p>
+            </section>
+            <section class="st-group hidden" id="accessory-card">
+              <header class="st-group-head">
+                <h3>Ölçüm cihazlarım</h3>
+                <p>Tansiyon aleti ve akıllı tartı — hangi saati kullandığından bağımsız, Health Connect üzerinden</p>
+              </header>
+              <div id="accessory-body" class="acc-body"></div>
+            </section>
+            <section class="st-group scale-export-only" id="scale-settings-card">
+              <header class="st-group-head">
+                <div>
+                  <h3 class="st-group-title">Tartıyı Garmin'e de gönder</h3>
+                  <p class="st-group-sub">Tartı ölçümü Garmin Connect'e otomatik aktarılır</p>
+                </div>
+                <span class="badge badge-info" id="scale-settings-badge">Hazır</span>
+              </header>
+              <div class="toggle-list st-toggle-list">
+                <div class="toggle-row">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Garmin Connect'e otomatik aktar</div>
+                    <div class="st-toggle-sub">Yeni tartı ölçümleri arka planda aktarım kuyruğuna alınır</div>
+                  </div>
+                  <label class="toggle-switch" aria-label="Garmin Connect Otomatik Aktar">
+                    <input type="checkbox" id="toggle-scale-auto-sync" checked onchange="saveScaleSettings()" />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+              <div class="st-group-body">
+                <div id="scale-sync-status-box" class="st-status-note">Aktarım durumu yükleniyor...</div>
+                <div class="st-form-actions">
+                  <button type="button" class="btn btn-sm" id="btn-retry-scale-sync" onclick="retryPendingScaleSync()">Bekleyen aktarımları kontrol et</button>
+                </div>
+              </div>
+            </section>
+            <h3 class="st-sec">BAĞLANTILAR</h3>
             <section class="st-group hidden" id="hc-integration-card">
               <header class="st-group-head">
                 <div>
@@ -2120,15 +2218,6 @@
                 </details>
               </div>
             </section>
-
-            <section class="st-group hidden" id="accessory-card">
-              <header class="st-group-head">
-                <h3>Ölçüm cihazlarım</h3>
-                <p>Tansiyon aleti ve akıllı tartı — hangi saati kullandığından bağımsız, Health Connect üzerinden</p>
-              </header>
-              <div id="accessory-body" class="acc-body"></div>
-            </section>
-
             <section class="st-group" id="garmin-integration-card">
               <header class="st-group-head">
                 <div>
@@ -2162,7 +2251,14 @@
                 </details>
               </div>
             </section>
-
+            <details class="st-disclosure st-disclosure-group st-adv" id="st-conn-advanced">
+              <summary class="st-disclosure-sum">
+                <div class="st-disclosure-copy">
+                  <span class="st-disclosure-title">Gelişmiş</span>
+                  <span class="st-disclosure-meta">Yapay zekâ sağlayıcısı · kendi anahtarını ekleyebilirsin</span>
+                </div>
+                <svg class="st-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </summary>
             <section class="st-group" id="ai-provider-card">
               <header class="st-group-head">
                 <div>
@@ -2229,45 +2325,21 @@
                 </details>
               </div>
             </section>
-
-            <section class="st-group scale-export-only" id="scale-settings-card">
-              <header class="st-group-head">
-                <div>
-                  <h3 class="st-group-title">Honor Scale 2 aktarımı</h3>
-                  <p class="st-group-sub">Vücut ölçümlerini Garmin Connect hesabına otomatik aktarır</p>
-                </div>
-                <span class="badge badge-info" id="scale-settings-badge">Hazır</span>
-              </header>
-              <div class="toggle-list st-toggle-list">
-                <div class="toggle-row">
-                  <div class="st-toggle-copy">
-                    <div class="st-toggle-title">Garmin Connect'e otomatik aktar</div>
-                    <div class="st-toggle-sub">Yeni tartı ölçümleri arka planda aktarım kuyruğuna alınır</div>
-                  </div>
-                  <label class="toggle-switch" aria-label="Garmin Connect Otomatik Aktar">
-                    <input type="checkbox" id="toggle-scale-auto-sync" checked onchange="saveScaleSettings()" />
-                    <span class="toggle-slider"></span>
-                  </label>
-                </div>
-              </div>
-              <div class="st-group-body">
-                <div id="scale-sync-status-box" class="st-status-note">Aktarım durumu yükleniyor...</div>
-                <div class="st-form-actions">
-                  <button type="button" class="btn btn-sm" id="btn-retry-scale-sync" onclick="retryPendingScaleSync()">Bekleyen aktarımları kontrol et</button>
-                </div>
-              </div>
-            </section>
+            </details>
           </div>
 
-          <!-- PANEL 3: BİLDİRİMLER -->
+          <!-- PANEL 3: BİLDİRİMLER VE HATIRLATICILAR (v234 — mockup 11) -->
           <div id="st-panel-notifications" class="st-sub-panel hidden">
+            <div class="st-panel-head">
+              <button type="button" class="ar-back" onclick="openProfileTab('me')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Sen</button>
+              <div class="ar-head"><h2 class="ar-title">Bildirimler ve hatırlatıcılar</h2><span class="ar-sub">Ne zaman, neyi hatırlatalım</span></div>
+            </div>
             <section class="st-group" id="ai-insights-settings-card">
               <header class="st-group-head">
                 <div>
-                  <h3 class="st-group-title">Günlük analiz ve bildirim</h3>
-                  <p class="st-group-sub">Yapay zeka özeti ve sabah bildirimi tercihleri</p>
+                  <h3 class="st-group-title">Günlük</h3>
+                  <p class="st-group-sub">Sabah raporu ve günlük yapay zekâ özeti</p>
                 </div>
-                <span class="badge badge-ok">Bildirimler</span>
               </header>
               <div class="toggle-list st-toggle-list">
                 <div class="toggle-row">
@@ -2282,7 +2354,7 @@
                 </div>
                 <div class="toggle-row">
                   <div class="st-toggle-copy">
-                    <div class="st-toggle-title">Günlük bildirimler</div>
+                    <div class="st-toggle-title">Sabah raporu bildirimi</div>
                     <div class="st-toggle-sub">Kapatıldığında zamanlanmış cihaz bildirimleri iptal edilir</div>
                   </div>
                   <label class="toggle-switch" aria-label="Günlük Bildirimler">
@@ -2300,23 +2372,20 @@
               </div>
               <div class="st-group-body">
                 <div id="ai-notif-cap-hint" class="st-status-note">Bildirim zamanlayıcısı kontrol ediliyor...</div>
-                <div class="st-form-actions">
-                  <button type="button" class="btn btn-sm" id="btn-test-ai-push" onclick="sendTestAiNotification()">Test bildirimi gönder</button>
-                </div>
               </div>
             </section>
 
             <section class="st-group" id="scale-reminder-card">
               <header class="st-group-head">
                 <div>
-                  <h3 class="st-group-title">Tartılma hatırlatıcısı</h3>
-                  <p class="st-group-sub">Seçilen aralıkta ölçüm yapıldıysa o gün bildirim gönderilmez</p>
+                  <h3 class="st-group-title">Hatırlatıcılar</h3>
+                  <p class="st-group-sub">Tartılma: seçilen aralıkta ölçüm yapıldıysa o gün bildirim gönderilmez</p>
                 </div>
               </header>
               <div class="toggle-list st-toggle-list">
                 <div class="toggle-row">
                   <div class="st-toggle-copy">
-                    <div class="st-toggle-title">Hatırlatıcıyı aç</div>
+                    <div class="st-toggle-title">Tartılma</div>
                     <div class="st-toggle-sub">Düzenli tartım takibi için yerel cihaz bildirimi kurar</div>
                   </div>
                   <label class="toggle-switch" aria-label="Tartılma Hatırlatıcısı">
@@ -2328,7 +2397,14 @@
                   <div class="st-toggle-copy">
                     <div class="st-toggle-title">Periyot ve saat</div>
                     <div class="st-toggle-sub">Hatırlatma aralığı ve bildirim saati</div>
+                    <div class="toggle-row">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">İlaç ve vitamin</div>
+                    <div class="st-toggle-sub">Doz saatinde · İlaçlarım'dan ayarlanır</div>
                   </div>
+                  <button type="button" class="btn btn-sm" onclick="openHealthSection('meds')">İlaçlarım</button>
+                </div>
+              </div>
                   <div class="st-inline-controls">
                     <select id="inp-weigh-interval" class="time-input-compact" onchange="saveScaleSettings()" aria-label="Tartılma Periyodu">
                       <option value="2">Her 2 günde bir</option>
@@ -2344,35 +2420,31 @@
                 <div id="scale-reminder-hint" class="st-status-note">Hatırlatıcı zamanlayıcısı kontrol ediliyor...</div>
               </div>
             </section>
+            <div class="st-panel-foot">
+              <button type="button" class="btn btn-sm" id="btn-test-ai-push" onclick="sendTestAiNotification()">Test bildirimi gönder</button>
+            </div>
           </div>
 
-          <!-- PANEL 4: HESAP -->
+          <!-- PANEL 4: HESAP, ÜYELİK VE GİZLİLİK (v234 — mockup 13) -->
           <div id="st-panel-account" class="st-sub-panel hidden">
+            <div class="st-panel-head">
+              <button type="button" class="ar-back" onclick="openProfileTab('me')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Sen</button>
+              <div class="ar-head"><h2 class="ar-title">Hesap, üyelik ve gizlilik</h2><span class="ar-sub">Planın, hesabın ve verilerin</span></div>
+            </div>
             <section class="st-group" id="st-plan-section">
               <header class="st-group-head">
                 <div>
-                  <h3 class="st-group-title">Üyelik Planı &amp; Segment</h3>
+                  <h3 class="st-group-title">Üyelik</h3>
                   <p class="st-group-sub">Aktif paketinizin özellikleri ve limitleri</p>
                 </div>
               </header>
               <div class="st-group-body" id="st-plan-card-body"></div>
             </section>
-
-            <section class="st-group" id="st-app-version-section">
-              <header class="st-group-head">
-                <div>
-                  <h3 class="st-group-title">Uygulama Sürümü &amp; Güncelleme</h3>
-                  <p class="st-group-sub">Android APK güncellemelerini uygulama içinden tek dokunuşla denetleyin ve yükleyin</p>
-                </div>
-              </header>
-              <div class="st-group-body" id="st-app-version-card"></div>
-            </section>
-
             <section class="st-group">
               <header class="st-group-head">
                 <div>
-                  <h3 class="st-group-title">Hesap ve şifre</h3>
-                  <p class="st-group-sub">Görünen ad, parola güvenliği ve oturum yönetimi</p>
+                  <h3 class="st-group-title">Hesap</h3>
+                  <p class="st-group-sub">Görünen ad ve şifre</p>
                 </div>
                 <span class="badge badge-info mono" id="settings-auth-badge">Aktif Oturum</span>
               </header>
@@ -2396,22 +2468,20 @@
                   </div>
                   <div class="st-col-span-2 st-account-actions">
                     <button type="submit" class="btn btn-primary">Bilgileri güncelle</button>
-                    <button type="button" class="btn st-logout-btn" onclick="logoutApp()">Oturumu kapat</button>
                   </div>
                 </form>
               </div>
             </section>
-
             <section class="st-group">
               <header class="st-group-head">
                 <div>
                   <h3 class="st-group-title">Veri ve gizlilik</h3>
-                  <p class="st-group-sub">API anahtarları dahil edilmeden sağlık verilerinizi indirin</p>
+                  <p class="st-group-sub">Verilerin yalnız sende; API anahtarları dışa aktarılmaz</p>
                 </div>
               </header>
               <div class="st-export-row">
                 <div class="st-toggle-copy">
-                  <div class="st-toggle-title">Kişisel verileri dışa aktar</div>
+                  <div class="st-toggle-title">Verilerimi indir</div>
                   <div class="st-toggle-sub">Günlük biyometri tablosu (CSV) veya tam sağlık yedeği (JSON)</div>
                 </div>
                 <div class="st-export-actions">
@@ -2419,13 +2489,27 @@
                   <button type="button" class="btn btn-sm" id="btn-export-json" onclick="exportUserHealthData('json')">JSON</button>
                 </div>
               </div>
+              <div class="st-export-row">
+                <div class="st-toggle-copy">
+                  <div class="st-toggle-title">Mücadele'de paylaşılan</div>
+                  <div class="st-toggle-sub">Yalnız adının ilk kelimesi ve haftalık adım sayın; yalnız katıldığın grubun üyeleri görür</div>
+                </div>
+              </div>
             </section>
-
+            <section class="st-group" id="st-app-version-section">
+              <header class="st-group-head">
+                <div>
+                  <h3 class="st-group-title">Uygulama</h3>
+                  <p class="st-group-sub">Android APK güncellemelerini uygulama içinden tek dokunuşla denetleyin ve yükleyin</p>
+                </div>
+              </header>
+              <div class="st-group-body" id="st-app-version-card"></div>
+            </section>
             <section class="st-group">
               <details class="st-disclosure st-disclosure-group" id="st-system-acc">
                 <summary class="st-disclosure-sum">
                   <div class="st-disclosure-copy">
-                    <span class="st-disclosure-title">Senkronizasyon ve sistem günlüğü</span>
+                    <span class="st-disclosure-title">Eşitleme günlüğü</span>
                     <span class="st-disclosure-meta mono" id="st-logs-count">-- kayıt</span>
                   </div>
                   <svg class="st-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
@@ -2443,6 +2527,9 @@
                 </div>
               </details>
             </section>
+            <div class="st-panel-foot">
+              <button type="button" class="btn st-logout-btn" onclick="logoutApp()">Oturumu kapat</button>
+            </div>
           </div>
         </div>
       </section>
