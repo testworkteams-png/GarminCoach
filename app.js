@@ -1463,7 +1463,7 @@ function renderHomeLiveCockpit(latest) {
   const closingMet = closingTe.metabolism || {};
   const closingFl = closingTe.floors || {};
   const closingSteps = Number(closingRec.steps || 0);
-  const closingStepPct = Math.min(100, Math.round((closingSteps / getUserGoals().steps) * 100));
+  const closingStepPct = Math.min(100, Math.round((closingSteps / (closingRec === latest ? getUserGoals().steps : getUserGoals().stepsBase)) * 100));
   const closingActive = closingRec.active_kilocalories ?? closingMet.active_kcal ?? null;
   const closingTotalKcal =
     closingMet.total_kcal ??
@@ -1582,7 +1582,7 @@ function renderHomeLiveCockpit(latest) {
         key: "today_live",
         label: "Adım",
         val: todaySteps.toLocaleString("tr-TR"),
-        sub: `Hedef %${todayStepPct}`,
+        sub: `${getUserGoals().recovery ? "Toparlanma günü · " : ""}Hedef %${todayStepPct}`,
         subColor: "var(--text-secondary)",
       }, todayRec, "steps"),
     };
@@ -1722,7 +1722,7 @@ function renderHomeLiveCockpit(latest) {
       key: "today_live",
       label: "Bugün (Anlık)",
       val: `${todaySteps.toLocaleString("tr-TR")} adım`,
-      meta: `${todayCalText} · Hedef %${todayStepPct}`,
+      meta: `${todayCalText} · ${getUserGoals().recovery ? "Toparlanma günü · " : ""}Hedef %${todayStepPct}`,
       pct: clampPct(todayStepPct, 8, 100),
       color: "#10b981",
     },
@@ -5281,7 +5281,7 @@ function renderLabMoveSlide(latest) {
   const fl = te.floors || {};
 
   const steps = Number(rec.steps || 0);
-  const stepGoal = getUserGoals().steps;
+  const stepGoal = rec === todayRec ? getUserGoals().steps : getUserGoals().stepsBase;
   const stepPct = Math.round((steps / stepGoal) * 100);
   const remSteps = Math.max(0, stepGoal - steps);
   const activeKcal = rec.active_kilocalories ?? met.active_kcal ?? null;
@@ -8138,10 +8138,36 @@ window.openMeSettings = function (sub) {
 };
 
 // v238 — Kişisel hedefler (athlete_settings.goals): boşsa 10.000 adım / haftada 150 dk; kilo hedefi isteğe bağlı.
+// v275 — Akıllı hedeflerde toparlanma günü: hazırlık <40, uyku <5 sa ya da (yalnız bugün) bağışıklık radarı ≥50
+// ise o günün adım hedefi %20 iner (en az 3.000). Haftalık temel hedef (goals.steps_daily) değişmez.
+function getRecoveryReason(row, withRadar) {
+  if (!row) return null;
+  if (row.readiness_score != null && Number(row.readiness_score) < 40) return `Hazırlık ${Math.round(Number(row.readiness_score))}`;
+  if (row.sleep_seconds != null && Number(row.sleep_seconds) > 0 && Number(row.sleep_seconds) < 5 * 3600) {
+    const h = Number(row.sleep_seconds) / 3600;
+    return `Uyku ${String(h.toFixed(1)).replace(".", ",")} sa`;
+  }
+  if (withRadar) {
+    const radar = computeImmunityRadar(state.biometrics, state.activities, state.settings || {});
+    if (radar && radar.score >= 50) return "Bağışıklık radarı yüksek";
+  }
+  return null;
+}
+window.__vaRecoveryReason = (row) => getRecoveryReason(row, false);
+function getTodayRecovery() {
+  const row = state.biometrics?.[0];
+  if (!row || row.log_date !== getIstanbulTodayIso()) return null;
+  const key = `${row.log_date}|${row.readiness_score}|${row.sleep_seconds}|${state.biometrics.length}|${state.activities?.length || 0}`;
+  if (state._recoveryCache?.key !== key) state._recoveryCache = { key, val: getRecoveryReason(row, true) };
+  return state._recoveryCache.val;
+}
 function getUserGoals() {
   const g = state.settings?.goals || {};
   const num = (v) => (v == null || v === "" || !Number.isFinite(Number(v)) || Number(v) <= 0 ? null : Number(v));
-  return { steps: num(g.steps_daily) || 10000, activeMin: num(g.active_week_min) || 150, weightKg: num(g.weight_kg) };
+  const stepsBase = num(g.steps_daily) || 10000;
+  const recovery = g.smart === true ? getTodayRecovery() : null;
+  const steps = recovery ? Math.max(3000, Math.round((stepsBase * 0.8) / 500) * 500) : stepsBase;
+  return { steps, stepsBase, recovery, activeMin: num(g.active_week_min) || 150, weightKg: num(g.weight_kg) };
 }
 window.getUserGoals = getUserGoals;
 

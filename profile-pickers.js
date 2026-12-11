@@ -99,6 +99,10 @@
       row.classList.toggle("is-locked", smart);
       if (smart && meta[k]) setText(`pk-sub-${k}`, meta[k]);
     });
+    const ug = smart ? window.getUserGoals?.() : null;
+    if (ug?.recovery) {
+      setText("pk-sub-steps", `Bugün toparlanma günü (${ug.recovery}) · ${fmtNum(ug.steps, 0)} adım`);
+    }
   }
 
   // ---- v274 Akıllı hedefler ----
@@ -124,7 +128,9 @@
       const med = last14[Math.floor(last14.length / 2)];
       const w0 = D.weeks[0];
       const lw = past.filter((b) => b.log_date >= w0.from && b.log_date <= w0.to);
-      const hits = curS ? lw.filter((b) => Number(b.steps) >= curS).length : 0;
+      // Toparlanma gününde %80'e ulaşmak da tutmuş sayılır (o günün hedefi zaten düşürülmüştü).
+      const dayGoal = (b) => (window.__vaRecoveryReason?.(b) ? curS * 0.8 : curS);
+      const hits = curS ? lw.filter((b) => Number(b.steps) >= dayGoal(b)).length : 0;
       let t;
       if (!curS) {
         t = med * 1.05;
