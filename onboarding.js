@@ -640,7 +640,18 @@
       </div>`;
     el.classList.remove("hidden");
   }
+  // v273 — Profil alanları seçici satırı: kart bağlantısı satıra gider ve seçiciyi açar.
+  const PICK_FOR_FIELD = { "inp-birth-date": "birth", "inp-gender": "gender", "inp-height": "height", "inp-weight": "weight" };
   function goProfileField(fieldId) {
+    const pick = PICK_FOR_FIELD[fieldId];
+    if (pick) {
+      window.openMeSettings?.("general");
+      setTimeout(() => {
+        document.getElementById(`pk-row-${pick}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+        window.VitalArcPickers?.open?.(pick);
+      }, 300);
+      return;
+    }
     // v270 — Alanın bulunduğu Ayarlar alt ekranına geçilir (saat modeli artık Cihazlar'da).
     const panel = document.getElementById(fieldId)?.closest('[id^="st-panel-"]');
     if (panel) window.switchSettingsSubTab?.(panel.id.replace("st-panel-", ""));

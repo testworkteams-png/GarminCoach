@@ -8144,23 +8144,32 @@ function getUserGoals() {
 }
 window.getUserGoals = getUserGoals;
 
-function renderGoalWeightLeft() {
-  const el = document.getElementById("goal-weight-left");
-  if (!el) return;
-  const target = Number(String(document.getElementById("inp-goal-weight")?.value || "").replace(",", "."));
-  const last = window.GarminBodyScale?.getRecords?.()?.[0]?.weight_kg ?? state.settings?.weight_kg;
-  const cur = Number(last);
-  if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(cur) || cur <= 0) {
-    el.textContent = "";
-    return;
+// v273 — Profil/Hedeflerim seçicileri (profile-pickers.js) her alanı ayrı ve anında doğrudan athlete_settings'e yazar.
+window.__vaSettings = () => state.settings || {};
+window.saveProfilePatch = async function (patch, okMsg) {
+  if (!state.auth.userId) {
+    showToast("Oturum bulunamadı, yeniden giriş yap.");
+    return false;
   }
-  const diff = Math.round((cur - target) * 10) / 10;
-  const fmt = (n) => Math.abs(n).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
-  el.textContent = Math.abs(diff) < 0.1 ? `Şu an ${fmt(cur)} kg · hedeftesin` : `Şu an ${fmt(cur)} kg · ${fmt(diff)} kg ${diff > 0 ? "vermen" : "alman"} gerekiyor`;
-}
-document.addEventListener("input", (ev) => {
-  if (ev.target?.id === "inp-goal-weight") renderGoalWeightLeft();
-});
+  const { error } = await sb
+    .from("athlete_settings")
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq("user_id", state.auth.userId);
+  if (error) {
+    showToast(`Kaydedilemedi: ${error.message}`);
+    return false;
+  }
+  if (state.settings) Object.assign(state.settings, patch);
+  await loadAllData();
+  showToast(okMsg || "Kaydedildi");
+  return true;
+};
+window.saveGoalPatch = function (key, value, okMsg) {
+  const goals = { ...(state.settings?.goals || {}) };
+  if (value == null) delete goals[key];
+  else goals[key] = value;
+  return window.saveProfilePatch({ goals }, okMsg);
+};
 
 // v219 — Sağlık alanı: Vücut sekmesi Sağlık alt menüsünün ilk öğesi gibi davranır.
 window.getHealthHubVitals = () => state._hubVitals || null;
@@ -9068,18 +9077,6 @@ function renderSettings(force = false) {
 
     if (canOverwriteForm) {
       document.getElementById("inp-city").value = s.manual_city_override || "";
-      const genderEl = document.getElementById("inp-gender");
-      if (genderEl) genderEl.value = s.gender || "unspecified";
-      const heightEl = document.getElementById("inp-height");
-      if (heightEl) heightEl.value = s.height_cm != null ? String(Number(s.height_cm)) : "";
-      const weightEl = document.getElementById("inp-weight");
-      if (weightEl) weightEl.value = s.weight_kg != null ? String(Number(s.weight_kg)) : "";
-      const goals = s.goals || {};
-      [["inp-goal-steps", goals.steps_daily], ["inp-goal-active", goals.active_week_min], ["inp-goal-weight", goals.weight_kg]].forEach(([id, v]) => {
-        const el = document.getElementById(id);
-        if (el) el.value = v != null && v !== "" ? String(Number(v)) : "";
-      });
-      renderGoalWeightLeft();
       const showGEl = document.getElementById("toggle-show-gender-badge");
       if (showGEl) showGEl.checked = s.show_gender_badge !== false;
       const showZEl = document.getElementById("toggle-show-zodiac-badge");
@@ -9087,11 +9084,6 @@ function renderSettings(force = false) {
       const adapEl = document.getElementById("toggle-adaptive-baselines");
       if (adapEl) adapEl.checked = Boolean(s.adaptive_baselines);
 
-      const birthDateEl = document.getElementById("inp-birth-date");
-      if (birthDateEl) {
-        birthDateEl.value = window.GarminProfile?.formatBirthDateTr?.(s.birth_date) || "";
-        birthDateEl.placeholder = s.birth_date || !s.birth_year ? "gg.aa.yyyy" : `gg.aa.${s.birth_year}`;
-      }
       document.getElementById("inp-rhr-base").value = rhrBase;
       document.getElementById("inp-rhr-warn").value = rhrWarn;
       document.getElementById("inp-hrv-min").value = hrvMin;
@@ -9103,6 +9095,7 @@ function renderSettings(force = false) {
     }
 
     applyAdaptiveThresholdLock();
+    window.VitalArcPickers?.render?.();
     // v271 — Ana ekran odağı yalnız "Hedeflerime göre ayarla" anketiyle değişir; güncel odak satırda yazar.
     const focusSubEl = document.getElementById("st-home-focus-sub");
     if (focusSubEl) {
@@ -9264,18 +9257,6 @@ window.updateSettingsDirtyState = function () {
 
   const curCity = (document.getElementById("inp-city")?.value || "").trim();
   const savedCity = (s.manual_city_override || "").trim();
-  const curGender = document.getElementById("inp-gender")?.value || "unspecified";
-  const savedGender = s.gender || "unspecified";
-  const curHeight = (document.getElementById("inp-height")?.value || "").trim();
-  const curWeight = (document.getElementById("inp-weight")?.value || "").trim();
-  const sameOptNum = (rawCur, savedVal) => {
-    const clean = String(rawCur || "").trim().replace(",", ".");
-    if (!clean && (savedVal == null || savedVal === "")) return true;
-    if (!clean || savedVal == null || savedVal === "") return false;
-    return Number(clean) === Number(savedVal);
-  };
-  const curBirthDate = (document.getElementById("inp-birth-date")?.value || "").trim();
-  const savedBirthDate = window.GarminProfile?.formatBirthDateTr?.(s.birth_date) || "";
   const curAdap = document.getElementById("toggle-adaptive-baselines")?.checked;
   const savedAdap = Boolean(s.adaptive_baselines);
 
@@ -9298,17 +9279,12 @@ window.updateSettingsDirtyState = function () {
 
   const isDirty =
     curCity !== savedCity ||
-    curGender !== savedGender ||
-    !sameOptNum(curHeight, s.height_cm) ||
-    !sameOptNum(curWeight, s.weight_kg) ||
-    curBirthDate !== savedBirthDate ||
     (curAdap != null && curAdap !== savedAdap) ||
-    !sameOptNum(document.getElementById("inp-goal-steps")?.value, s.goals?.steps_daily) ||
-    !sameOptNum(document.getElementById("inp-goal-active")?.value, s.goals?.active_week_min) ||
-    !sameOptNum(document.getElementById("inp-goal-weight")?.value, s.goals?.weight_kg) ||
     hasNumChange;
   state._settingsFormDirty = isDirty;
   dirtyEl.classList.toggle("hidden", !isDirty);
+  // v273 — Formda yalnız elle şehir ve eşikler kaldı; kaydet çubuğu yalnız değişiklik varken görünür.
+  document.querySelector("#settings-form .st-save-group")?.classList.toggle("hidden", !isDirty);
 };
 
 // v269 — Rozet anahtarları Tema gibi anında kaydedilir ("Değişiklikleri kaydet"i beklemez).
@@ -9796,8 +9772,6 @@ window.saveSettings = async function (ev) {
     return { ok: true, val: isInt ? Math.round(n) : Number(n.toFixed(2)) };
   };
   const checks = [
-    ["height_cm", numField("inp-height", "Boy (cm)", 120, 230, false)],
-    ["weight_kg", numField("inp-weight", "Kilo (kg)", 30, 250, false)],
     ["base_rhr", numField("inp-rhr-base", "Normal RHR", 30, 120, true)],
     ["rhr_warn_threshold", numField("inp-rhr-warn", "RHR uyarı eşiği", 35, 150, true)],
     ["base_hrv_min", numField("inp-hrv-min", "HRV alt sınırı", 5, 200, true)],
@@ -9807,35 +9781,15 @@ window.saveSettings = async function (ev) {
     ["skin_temp_deviation_threshold", numField("inp-temp-warn", "Deri sıcaklığı eşiği", 0.1, 5, false)],
     ["spo2_warn_threshold", numField("inp-spo2-warn", "SpO₂ uyarı eşiği", 70, 100, true)],
   ];
-  const goalChecks = [
-    ["steps_daily", numField("inp-goal-steps", "Günlük adım hedefi", 1000, 50000, true)],
-    ["active_week_min", numField("inp-goal-active", "Haftalık aktif dakika hedefi", 30, 1500, true)],
-    ["weight_kg", numField("inp-goal-weight", "Hedef kilo", 30, 250, false)],
-  ];
-  for (const [, r] of [...checks, ...goalChecks]) {
+  for (const [, r] of checks) {
     if (!r.ok) {
       showToast(r.err);
-      return;
-    }
-  }
-  const goalsNext = {};
-  for (const [k, r] of goalChecks) {
-    if (r.val !== null) goalsNext[k] = r.val;
-  }
-  const birthDateRaw = (document.getElementById("inp-birth-date")?.value || "").trim();
-  let birthDateParsed = null;
-  if (birthDateRaw) {
-    birthDateParsed = window.GarminProfile?.parseBirthDateTr?.(birthDateRaw) || null;
-    if (!birthDateParsed || !birthDateParsed.ok) {
-      showToast(birthDateParsed?.err || "Doğum tarihi geçersiz.");
       return;
     }
   }
   const payload = {
     action: "update_settings",
     manual_city_override: document.getElementById("inp-city").value.trim() || null,
-    gender: document.getElementById("inp-gender")?.value || "unspecified",
-    ...(birthDateParsed ? { birth_date: birthDateParsed.iso, birth_year: birthDateParsed.year } : {}),
     adaptive_baselines: Boolean(document.getElementById("toggle-adaptive-baselines")?.checked),
   };
   for (const [k, r] of checks) {
@@ -9849,16 +9803,10 @@ window.saveSettings = async function (ev) {
     saveBtn.textContent = "Kaydediliyor...";
   }
   try {
-    showToast("Ayarlar ve profil güncelleniyor...");
+    showToast("Ayarlar güncelleniyor...");
     const res = await apiCall(payload);
     const json = await res.json();
     if (!res.ok || json.ok === false) throw new Error(json.error || "Kayıt hatası");
-
-    // v238 — Hedefler doğrudan athlete_settings.goals'a yazılır (motor değişmedi).
-    if (state.auth.userId && JSON.stringify(goalsNext) !== JSON.stringify(state.settings?.goals || {})) {
-      const { error: gErr } = await sb.from("athlete_settings").update({ goals: goalsNext }).eq("user_id", state.auth.userId);
-      if (gErr) throw new Error(`Hedefler kaydedilemedi: ${gErr.message}`);
-    }
 
     state._settingsFormDirty = false;
     await loadAllData();
@@ -11507,6 +11455,7 @@ function initCapacitorBackButton() {
         "med-modal",
         "med-scan-modal",
         "med-scan-source-sheet",
+        "va-picker-sheet",
       ];
       const hasOpenModal = openModalIds.some((id) => document.getElementById(id)?.classList.contains("open"));
       if (hasOpenModal) {

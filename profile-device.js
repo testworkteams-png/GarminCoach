@@ -508,7 +508,7 @@
   };
 
   const attachMasks = () => {
-    ["reg-birth-date", "inp-birth-date"].forEach((id) => attachBirthDateMask(document.getElementById(id)));
+    ["reg-birth-date"].forEach((id) => attachBirthDateMask(document.getElementById(id)));
   };
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", attachMasks);
