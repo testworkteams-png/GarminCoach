@@ -1784,6 +1784,14 @@ function garminSleepLevelsToStages(levels: unknown, startMs: number): number[][]
   return sanitizeSleepStages(out);
 }
 
+// v126 — Ayrıntılı Garmin uyku yanıtı ({dailySleepDTO, sleepLevels}) → { stages, stages_start }. Başlangıç yanıttaki DTO'dan, yoksa
+// saklı `sleep_start_gmt`'den (ms) alınır; ofsetler ve `stages_start` aynı başlangıçtan üretilir (kayma olmaz).
+function garminStagesFromDetail(detail: any, fallbackStartMs: number): { stages: number[][]; stages_start: string } | null {
+  const startMs = Number(detail?.dailySleepDTO?.sleepStartTimestampGMT ?? fallbackStartMs);
+  const stages = garminSleepLevelsToStages(detail?.sleepLevels, startMs);
+  return stages ? { stages, stages_start: new Date(startMs).toISOString() } : null;
+}
+
 function deterministicHcActivityId(seed: string): number {
   let h1 = 0x811c9dc5;
   let h2 = 0x9e3779b9;
@@ -3275,7 +3283,8 @@ async function syncFromGarminForUser(
       dailyHr: any = null,
       bbReport: any = null,
       dailyStress: any = null,
-      trainingStatusRes: any = null;
+      trainingStatusRes: any = null,
+      sleepDetail: any = null;
     let trainingReadinessSt: { status: number; data: any } = { status: 0, data: null };
     let devicesRes: { status: number; data: any } = { status: 0, data: null };
     let lastUsedRes: { status: number; data: any } = { status: 0, data: null };
@@ -3313,6 +3322,8 @@ async function syncFromGarminForUser(
         const stressFallback = await safeGet(`/wellness-service/wellness/dailyStress?date=${todayStr}`);
         if (stressFallback) dailyStress = stressFallback;
       }
+      // v126 — gece boyu evre dilimleri (`sleepLevels`) günlük özet yanıtında yok; ayrıntılı uyku servisinden alınır.
+      sleepDetail = await safeGet(`/sleep-service/sleep/dailySleepData?date=${todayStr}&nonSleepBufferMinutes=60`);
     }
     const trainingReadinessRes = trainingReadinessSt.data;
     const devices = devicesRes.data;
@@ -3636,11 +3647,10 @@ async function syncFromGarminForUser(
         sleep_end_local: sleepDto?.sleepEndTimestampLocal ?? null,
         sleep_start_gmt: sleepDto?.sleepStartTimestampGMT ?? null,
         ...(() => {
-          const gStages = garminSleepLevelsToStages(
-            Array.isArray(sleepArr) ? sleepArr[0]?.sleepLevels : sleepArr?.sleepLevels,
-            Number(sleepDto?.sleepStartTimestampGMT),
-          );
-          return gStages ? { stages: gStages, stages_start: new Date(Number(sleepDto.sleepStartTimestampGMT)).toISOString() } : {};
+          const gs = garminStagesFromDetail(sleepDetail, Number(sleepDto?.sleepStartTimestampGMT));
+          if (gs) return gs;
+          // Teşhis: evre verisi neden yok (yanıt hiç gelmedi / yanıtta sleepLevels yok)
+          return { stages_diag: sleepDetail == null ? "no_response" : Array.isArray(sleepDetail?.sleepLevels) ? "bad_levels" : "no_sleepLevels" };
         })(),
       },
       waking_respiration: {
@@ -4014,6 +4024,43 @@ async function syncFromGarminForUser(
         ...(deviceSyncIso ? { garmin_last_device_sync_at: deviceSyncIso } : {}),
       })
       .eq("user_id", userId);
+
+    // v126 — geçmiş gecelerin hipnogramı: evre zaman çizelgesi eksik en fazla 3 geceyi her eşitlemede tamamlar (son 14 gün). Hata sessizdir.
+    if (!onlyActs) {
+      try {
+        const { data: past } = await supabase
+          .from("daily_biometrics")
+          .select("log_date, si:raw_payload->telemetry_extra->sleep_insights")
+          .eq("user_id", userId)
+          .gte("log_date", shiftDateStr(todayStr, -14))
+          .lt("log_date", todayStr)
+          .order("log_date", { ascending: false });
+        const targets = (Array.isArray(past) ? past : [])
+          .filter((r: any) => r?.si?.sleep_start_gmt && !r.si.stages && r.si.stages_diag !== "no_sleepLevels")
+          .slice(0, 3);
+        await Promise.all(
+          targets.map(async (r: any) => {
+            const det = await safeGet(`/sleep-service/sleep/dailySleepData?date=${r.log_date}&nonSleepBufferMinutes=60`);
+            if (det == null) return; // yanıt yok → işaretleme, sonraki eşitlemede yeniden dene
+            const gs = garminStagesFromDetail(det, Number(r.si.sleep_start_gmt));
+            const { data: full } = await supabase
+              .from("daily_biometrics")
+              .select("raw_payload")
+              .eq("user_id", userId)
+              .eq("log_date", r.log_date)
+              .maybeSingle();
+            const raw = full?.raw_payload || {};
+            const te = raw.telemetry_extra || {};
+            const si = { ...(te.sleep_insights || {}), ...(gs || { stages_diag: "no_sleepLevels" }) };
+            await supabase
+              .from("daily_biometrics")
+              .update({ raw_payload: { ...raw, telemetry_extra: { ...te, sleep_insights: si } } })
+              .eq("user_id", userId)
+              .eq("log_date", r.log_date);
+          })
+        );
+      } catch (_) {}
+    }
 
     return {
       synced: true,
