@@ -899,6 +899,15 @@ html[data-theme="weather_sunny"] .pill-score-crit:where(:not(.va-ribbon-dark, .v
   margin: 8px 0;
 }
 
+.sleep-strip:empty { display: none; }
+.sl-bars { width: 100%; }
+.sl-row { margin-bottom: 12px; }
+.sl-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--text-primary); }
+.sl-head .mono { font-size: 12px; color: var(--text-secondary); }
+.sl-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
+.sl-track { position: relative; height: 10px; margin-top: 5px; border-radius: 5px; background: rgba(148, 163, 184, 0.1); }
+.sl-band { position: absolute; top: 0; bottom: 0; border-radius: 5px; background: rgba(148, 163, 184, 0.28); }
+.sl-fill { position: absolute; left: 0; top: 3px; height: 4px; border-radius: 2px; }
 .sleep-legend {
   display: flex;
   flex-wrap: wrap;

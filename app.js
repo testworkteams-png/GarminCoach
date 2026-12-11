@@ -3853,6 +3853,29 @@ function renderSegmentedScale({ title, currentLabel, bands, value, nextTargetTex
     </div>`;
 }
 
+// v303 — Evre çubukları: her evrenin süresi/yüzdesi ve tipik aralığı (yaklaşık rehber). Derin/REM/Hafif uykuya, Uyanık yatakta geçen süreye oranlanır.
+function sleepStageBarsHtml(deep, light, rem, awake) {
+  const asleep = deep + light + rem;
+  const inBed = asleep + awake;
+  const rows = [
+    ["Derin", deep, asleep, 13, 23, "#6366f1"],
+    ["REM", rem, asleep, 20, 25, "#34c78a"],
+    ["Hafif", light, asleep, 45, 55, "#38bdf8"],
+    ["Uyanık", awake, inBed, 0, 15, "#f59e0b"],
+  ];
+  const body = rows
+    .map(([name, v, base, lo, hi, color]) => {
+      const pct = base > 0 ? (v / base) * 100 : 0;
+      const ok = Math.round(pct) >= lo && Math.round(pct) <= hi; // ekranda yuvarlanmış yüzdeyle aynı karar
+      return `<div class="sl-row">
+        <div class="sl-head"><span><i class="sl-dot" style="background:${color}"></i>${name}</span><span class="mono">${fmtDuration(v)} · %${Math.round(pct)}</span></div>
+        <div class="sl-track"><div class="sl-band" style="left:${(lo / 70) * 100}%;width:${((hi - lo) / 70) * 100}%"></div><div class="sl-fill" style="width:${Math.min(100, (pct / 70) * 100).toFixed(1)}%;background:${ok ? "#34c78a" : "#d4943a"}"></div></div>
+      </div>`;
+    })
+    .join("");
+  return `<div class="sl-bars">${body}<div class="card-sub">Gölgeli bölge tipik aralık (yaklaşık rehber). Yeşil: aralıkta, kehribar: dışında.</div></div>`;
+}
+
 let sleepViewDate = null;
 function sleepNightList() {
   return (state.biometrics || []).filter((r) => r && (r.sleep_seconds != null || r.sleep_score != null));
@@ -3938,20 +3961,8 @@ function renderLabSleepSlide(latest) {
   const hypEl = document.getElementById("lab-sleep-hypnogram");
   const legEl = document.getElementById("lab-sleep-legend");
   if (totalStages > 0) {
-    if (hypEl) {
-      hypEl.innerHTML = `
-        <div style="width:${(deep / totalStages) * 100}%; background:#6366f1;" title="Derin"></div>
-        <div style="width:${(light / totalStages) * 100}%; background:#38bdf8;" title="Hafif"></div>
-        <div style="width:${(rem / totalStages) * 100}%; background:#34c78a;" title="REM"></div>
-        <div style="width:${(awake / totalStages) * 100}%; background:#f59e0b;" title="Uyanık"></div>`;
-    }
-    if (legEl) {
-      legEl.innerHTML = `
-        <span>🟣 Derin ${fmtDuration(deep)}</span>
-        <span>🔵 Hafif ${fmtDuration(light)}</span>
-        <span>🟢 REM ${fmtDuration(rem)}</span>
-        <span>🟠 Uyanık ${Math.round(awake / 60)} dk</span>`;
-    }
+    if (hypEl) hypEl.innerHTML = "";
+    if (legEl) legEl.innerHTML = sleepStageBarsHtml(deep, light, rem, awake);
   } else {
     if (hypEl) hypEl.innerHTML = "";
     if (legEl) legEl.innerHTML = `<span class="card-sub">Bu gün için detaylı uyku evresi kaydı bulunamadı.</span>`;
