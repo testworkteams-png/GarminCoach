@@ -3863,10 +3863,14 @@ function renderLabSleepSlide(latest) {
   const te = sleepRec?.raw_payload?.telemetry_extra || {};
   const si = te.sleep_insights || {};
   const sleepScore = sleepRec?.sleep_score != null ? Number(sleepRec.sleep_score) : null;
+  // Garmin dışı saatlerde puan Health Connect'ten gelmez; sunucu süre/evre/uyanıklıktan tahmin eder.
+  const scoreEst = sleepScore != null && String(state.settings?.device_brand || "garmin").toLowerCase() !== "garmin";
+  const scoreTilde = scoreEst ? "~" : "";
 
   const badge = document.getElementById("lab-sleep-badge");
   if (badge) {
-    badge.textContent = sleepScore != null ? `Skor ${sleepScore}/100${dateTag}` : "Skor --";
+    badge.title = scoreEst ? "Saatin kendi uyku puanı Health Connect'e yazılmıyor; bu puan süre, evre ve uyanıklıktan hesaplanan bir tahmindir." : "";
+    badge.textContent = sleepScore != null ? `Skor ${scoreTilde}${sleepScore}/100${dateTag}` : "Skor --";
     badge.className = `badge mono ${sleepScore == null ? "badge-info" : sleepScore >= 80 ? "badge-ok" : sleepScore >= 60 ? "badge-warn" : "badge-crit"}`;
   }
 
@@ -3884,7 +3888,7 @@ function renderLabSleepSlide(latest) {
       {
         label: "Toplam Uyku",
         val: fmtSleepHoursCompact(sleepRec?.sleep_seconds || totalStages),
-        sub: sleepScore != null ? `Skor ${sleepScore}/100${dateTag}` : "Hedef 7,5 sa",
+        sub: sleepScore != null ? `Skor ${scoreTilde}${sleepScore}/100${scoreEst ? " · tahmini" : ""}${dateTag}` : "Hedef 7,5 sa",
         color: "#818cf8",
       },
       {
@@ -3895,9 +3899,9 @@ function renderLabSleepSlide(latest) {
       },
       caps.stress === false
         ? {
-            label: "Gece Nabız Tabanı",
+            label: "Dinlenik Nabız",
             val: sleepRec?.rhr != null ? `${sleepRec.rhr} bpm` : "--",
-            sub: sleepRec?.min_hr != null && sleepRec?.max_hr != null ? `Aralık ${sleepRec.min_hr}–${sleepRec.max_hr}` : "Uyku tabanı",
+            sub: sleepRec?.min_hr != null && sleepRec?.max_hr != null ? `Gün boyu ${sleepRec.min_hr}–${sleepRec.max_hr}` : "Günlük değer",
             color: "#38bdf8",
           }
         : {
