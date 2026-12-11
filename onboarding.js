@@ -608,11 +608,89 @@
   function snoozeKey(s) {
     return `${PROFILE_DISMISS_KEY}:${s?.user_id || st.ctx?.userId || "anon"}`;
   }
-  function renderProfileCard(s) {
+
+  // v288 — Kurulum sihirbazı 1. aşama: aynı kart APK'daki kurulum eksiklerini de gösterir (saatin uygulaması Health
+  // Connect'e yazmıyor, arka plan okuma izni, pil kısıtı, bildirim izni). Sıra sihirbaz kuralına göre: kaynak satırı
+  // bağlandıktan sonra, diğerleri ilk değer görüldükten sonra. Durumu bilinmeyen (köprüsü olmayan) satır gösterilmez ve
+  // yüzdeye girmez. Bağlanma adımı ana ekrandaki "Bağlantı bekleniyor" kartında kalır. profileCompletion (kayıt hunisi
+  // ölçütü) değişmez; kartın yüzdesi ayrıca hesaplanır.
+  let _lastState = null;
+  let _lastSettings = null;
+  function jsonOf(fn) {
+    try {
+      const raw = fn?.();
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function setupItems(s, state) {
+    const hcB = window.VitalArcHealthConnect;
+    if (!hcB) return [];
+    const items = [];
+    const hcUser = Boolean(window.VitalArcHC?.isHealthConnectUser?.());
+    const hasData = (state?.biometrics || []).some((b) => b && (b.sleep_seconds || b.steps || b.rhr));
+    const hcSt = hcUser ? jsonOf(() => hcB.getStatusJson?.()) : null;
+    const connected = Number(hcSt?.granted_count || 0) > 0;
+    const D = window.VitalArcHcDiag;
+    const diag = D?.last?.();
+    if (hcUser && connected && diag?.types && D?.sourceSilent) {
+      const app = D.sourceApp?.(s);
+      const name = app?.name || "Saatin uygulaması";
+      const silent = D.sourceSilent(D.analyze(diag, s));
+      items.push({ key: "source", done: !silent, lbl: `${name} paylaşımını aç`, why: `Uyku, nabız ve adım ${name} uygulamasından Health Connect'e yazılınca gelir` });
+    }
+    if (hcUser && hasData && hcSt && diag && typeof diag.background_granted === "boolean") {
+      // Health Connect ayarından dönüşte 12 saatlik kontrolü beklemeden: izin sayısı tamamsa arka plan da verilmiştir.
+      const allGranted = Number(hcSt.total_permissions || 0) > 0 && Number(hcSt.granted_count) >= Number(hcSt.total_permissions);
+      items.push({ key: "bg", done: diag.background_granted || allGranted, lbl: "Arka planda okuma izni", why: "Uygulama kapalıyken de veri gelsin · Health Connect → Uygulama izinleri → VitalArc → Ek erişim" });
+    }
+    if (hcUser && hasData && typeof hcB.isIgnoringBatteryOptimizations === "function") {
+      items.push({ key: "battery", done: Boolean(hcB.isIgnoringBatteryOptimizations()), lbl: "Pil kısıtlamasını kaldır", why: "Gece eşitlemesi ertelenmesin · Pil → Kısıtlanmamış" });
+    }
+    const sys = jsonOf(() => window.VitalArcApp?.getSystemStatusJson?.());
+    if (hasData && sys && Number(sys.sdk) >= 33 && typeof sys.post_notif === "boolean" && typeof window.GarminNativeNotif?.requestNotificationPermission === "function") {
+      items.push({ key: "notif", done: sys.post_notif, lbl: "Bildirimlere izin ver", why: "İlaç, tartı ve sabah özeti hatırlatmaları" });
+    }
+    return items;
+  }
+  function runSetup(key) {
+    const hcB = window.VitalArcHealthConnect;
+    if (key === "source") {
+      const app = window.VitalArcHcDiag?.sourceApp?.(_lastSettings || settingsNow());
+      if (app && typeof hcB?.openSourceApp === "function") hcB.openSourceApp(app.pkg);
+      else window.VitalArcHcDiag?.open?.();
+    } else if (key === "bg") hcB?.openHealthConnectSettings?.();
+    else if (key === "battery") hcB?.openBatteryOptimizationSettings?.();
+    else if (key === "notif") window.GarminNativeNotif?.requestNotificationPermission?.();
+  }
+  // Ayardan dönünce satırlar canlı durumdan yeniden çizilir; izin sayısı değiştiyse bağlantı kontrolü yenilenir.
+  let _seenGranted = null;
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || !_lastState) return;
+    const n = jsonOf(() => window.VitalArcHealthConnect?.getStatusJson?.())?.granted_count;
+    const redraw = () => renderProfileCard(settingsNow(), _lastState);
+    if (n != null && _seenGranted != null && n !== _seenGranted && window.VitalArcHcDiag?.run) {
+      _seenGranted = n;
+      window.VitalArcHcDiag.run().then(redraw, redraw);
+    } else {
+      if (n != null) _seenGranted = n;
+      redraw();
+    }
+  });
+
+  function renderProfileCard(s, state) {
     const el = document.getElementById("home-profile-card");
     if (!el) return;
-    const { items, pct } = profileCompletion(s || {});
-    const missing = items.filter((i) => !i.done);
+    if (state) _lastState = state;
+    _lastSettings = s || null;
+    const { items } = profileCompletion(s || {});
+    const setup = setupItems(s || {}, _lastState);
+    if (_seenGranted == null) _seenGranted = jsonOf(() => window.VitalArcHealthConnect?.getStatusJson?.())?.granted_count ?? null;
+    const all = [...setup, ...items];
+    const pct = Math.round(((ACCOUNT_DONE + all.filter((i) => i.done).length) / (ACCOUNT_DONE + all.length)) * 100);
+    const setupMissing = setup.filter((i) => !i.done);
+    const missing = [...setupMissing, ...items.filter((i) => !i.done)];
     let snoozed = false;
     try {
       snoozed = Date.now() < Number(localStorage.getItem(snoozeKey(s)) || 0);
@@ -624,17 +702,22 @@
     }
     el.innerHTML = `
       <div class="va-goal-head">
-        <span class="va-goal-title">Profilini tamamla</span>
+        <span class="va-goal-title">${setupMissing.length ? "Kurulumu tamamla" : "Profilini tamamla"}</span>
         <span class="va-goal-names mono">%${esc(pct)}</span>
         <button type="button" class="va-goal-edit" data-ob-profile-snooze>Sonra</button>
       </div>
-      <div class="va-prof-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(pct)}" aria-label="Profil tamamlanma"><span style="width:${esc(pct)}%"></span></div>
+      <div class="va-prof-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(pct)}" aria-label="Kurulum tamamlanma"><span style="width:${esc(pct)}%"></span></div>
       <div class="va-prof-list">
         ${missing
-          .map(
-            (i) => `<button type="button" class="va-prof-item" data-ob-profile-field="${esc(i.field)}">
+          .map((i) =>
+            i.field
+              ? `<button type="button" class="va-prof-item" data-ob-profile-field="${esc(i.field)}">
               <span class="va-prof-txt"><strong>${esc(i.lbl)}</strong><span>${esc(i.why)}</span></span>
               <span class="va-prof-go" aria-hidden="true">Ekle →</span>
+            </button>`
+              : `<button type="button" class="va-prof-item" data-ob-setup="${esc(i.key)}">
+              <span class="va-prof-txt"><strong>${esc(i.lbl)}</strong><span>${esc(i.why)}</span></span>
+              <span class="va-prof-go" aria-hidden="true">Aç →</span>
             </button>`
           )
           .join("")}
@@ -688,13 +771,14 @@
   // ---------- Olay delegasyonu ----------
   document.addEventListener("click", (e) => {
     const t = e.target.closest?.(
-      "[data-ob-pick],[data-ob-next],[data-ob-back],[data-ob-skip],[data-ob-finish],[data-ob-open],[data-ob-go],[data-ob-more],[data-ob-profile-field],[data-ob-profile-snooze],[data-ob-fb-rate],[data-ob-fb-send],[data-ob-fb-snooze],[data-ob-apk],[data-ob-gate-close],[data-ob-gate-survey]"
+      "[data-ob-pick],[data-ob-next],[data-ob-back],[data-ob-skip],[data-ob-finish],[data-ob-open],[data-ob-go],[data-ob-more],[data-ob-profile-field],[data-ob-setup],[data-ob-profile-snooze],[data-ob-fb-rate],[data-ob-fb-send],[data-ob-fb-snooze],[data-ob-apk],[data-ob-gate-close],[data-ob-gate-survey]"
     );
     if (!t) return;
     if (t.hasAttribute("data-ob-apk")) return window.VitalArcUpdater?.openApkDownload?.();
     if (t.hasAttribute("data-ob-gate-close")) return close();
     if (t.hasAttribute("data-ob-gate-survey")) return open();
     if (t.hasAttribute("data-ob-profile-field")) return goProfileField(t.getAttribute("data-ob-profile-field"));
+    if (t.hasAttribute("data-ob-setup")) return runSetup(t.getAttribute("data-ob-setup"));
     if (t.hasAttribute("data-ob-fb-rate")) {
       const r = Number(t.getAttribute("data-ob-fb-rate"));
       const prevComment = document.getElementById("va-fb-comment")?.value || "";
@@ -716,7 +800,7 @@
       try {
         localStorage.setItem(snoozeKey(settingsNow()), String(Date.now() + PROFILE_SNOOZE_MS));
       } catch (_) {}
-      return renderProfileCard(settingsNow());
+      return renderProfileCard(settingsNow(), _lastState);
     }
     if (t.hasAttribute("data-ob-pick")) return pick(t.getAttribute("data-ob-pick"), t.getAttribute("data-ob-val"));
     if (t.hasAttribute("data-ob-next")) {

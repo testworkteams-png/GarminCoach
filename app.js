@@ -2597,7 +2597,7 @@ function renderDashboard() {
   // v195 — Beta: kullanıcının ana sayfa düzeni (sıra) — home-layout.js
   const focusProf = window.VitalArcHomeLayout?.apply?.(focusProfBase, s) || focusProfBase;
   window.VitalArcOnboarding?.renderGoalCard?.(focusProf, s, state);
-  window.VitalArcOnboarding?.renderProfileCard?.(s);
+  window.VitalArcOnboarding?.renderProfileCard?.(s, state);
   // v210 — Bugünün bulgusu (daily-finding.js); varsayılan sıra hazırlık kartının hemen altı.
   try {
     window.VitalArcFinding?.render?.(state);

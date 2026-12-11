@@ -391,5 +391,5 @@
     } catch (_) {}
   }
 
-  window.VitalArcHcDiag = { open, run, analyze, autoRun, renderSummary, supported, onNativeDiagResult, checkAfterConnect };
+  window.VitalArcHcDiag = { open, run, analyze, autoRun, renderSummary, supported, onNativeDiagResult, checkAfterConnect, last: loadLast, sourceSilent, sourceApp };
 })();
