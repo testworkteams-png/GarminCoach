@@ -6813,6 +6813,36 @@ jobs:
               --latest
           fi
 
+      # v1.0.54 — Son sürüm bilgisi yayın adımında doğrudan veritabanına yazılır (app_runtime_config.latest_release).
+      # Motorun kimliksiz GitHub API isteği sınıra takılsa da "Güncellemeleri Denetle" yeni sürümü hemen görür;
+      # motor (resolveLatestRelease) veritabanı ile GitHub'dan hangisi yeniyse onu kullanır.
+      - name: Record latest release in Supabase
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          REL=$(gh release view "$RELEASE_TAG" --json body,publishedAt,url)
+          BODY=$(jq -n \
+            --argjson rel "$REL" \
+            --arg tag "$RELEASE_TAG" \
+            --arg name "$VERSION_NAME" \
+            --argjson code "$VERSION_CODE" \
+            --arg apk "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${APK_FILENAME}" \
+            '{latest_release: {
+              tag_name: $tag, latest_version_name: $name, latest_version_code: $code,
+              release_notes: ($rel.body[0:600]),
+              notify_level: (if ($rel.body | test("notify\\s*:\\s*routine"; "i")) then "routine" else "important" end),
+              published_at: $rel.publishedAt, release_url: $rel.url, apk_url: $apk }}')
+          echo "$BODY" | jq -c '.latest_release | del(.release_notes)'
+          curl -sf -X PATCH "${SUPABASE_URL}/rest/v1/app_runtime_config?id=eq.android_release" \
+            -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Content-Type: application/json" \
+            -H "Prefer: return=minimal" \
+            -d "$BODY" && echo "latest_release kaydedildi: ${VERSION_NAME} (${VERSION_CODE})"
+
       # v132 — Yeni sürümü duyur: Edge Function GitHub'daki son sürümü okur, her sürümü bir kez ve yalnızca
       # APK'sı eski + tercihi açık kullanıcılara FCM bildirimi (İndir · Ertele · Atla) olarak gönderir.
       # Uç nokta herkese açık "checkAppUpdate" eylemidir; publishable key gizli değildir (istemci kodunda da var).

@@ -28,19 +28,24 @@
   const CONSENT_TXT = "Adım sayımın grupta görünmesine izin veriyorum (yalnız adım; başka veri paylaşılmaz)";
 
   // v245 — Davet linki (?join=VA-XXXX): kod oturum boyunca saklanır, giriş sonrası Mücadele açılır ve kod hazır gelir.
+  // v261 — Kod katılana kadar (en çok 10 dk) saklanır: açılıştaki site güncellemesi sayfayı yenilese de düşmez.
+  const JOIN_TTL_MS = 10 * 60 * 1000;
+  const savePending = (c) => sessionStorage.setItem("va_ch_join", `${c}|${Date.now()}`);
   let pendingCode = "";
   try {
     const url = new URL(window.location.href);
     const j = (url.searchParams.get("join") || "").trim().toUpperCase();
-    if (/^VA-[A-Z2-9]{4}$/.test(j)) sessionStorage.setItem("va_ch_join", j);
+    if (/^VA-[A-Z2-9]{4}$/.test(j)) savePending(j);
     if (url.searchParams.has("join")) {
       url.searchParams.delete("join");
       window.history.replaceState({}, "", url.pathname + url.search + url.hash);
     }
     // v254 — APK davet linkiyle (App Links) soğuk açıldıysa kod yerel köprüden gelir.
     const nativeCode = String(window.VitalArcApp?.takePendingJoinCode?.() || "").toUpperCase();
-    if (/^VA-[A-Z2-9]{4}$/.test(nativeCode)) sessionStorage.setItem("va_ch_join", nativeCode);
-    pendingCode = sessionStorage.getItem("va_ch_join") || "";
+    if (/^VA-[A-Z2-9]{4}$/.test(nativeCode)) savePending(nativeCode);
+    const [c, t] = String(sessionStorage.getItem("va_ch_join") || "").split("|");
+    if (c && Date.now() - Number(t || 0) < JOIN_TTL_MS) pendingCode = c;
+    else sessionStorage.removeItem("va_ch_join");
   } catch (_) {}
   function clearPending() {
     pendingCode = "";
@@ -526,10 +531,7 @@
     showGroup = false;
     if (document.getElementById("tab-challenge")?.classList.contains("active")) load();
     else if (uid && pendingCode) {
-      // Bir kez açılır; kod bu oturumda giriş alanında kalır.
-      try {
-        sessionStorage.removeItem("va_ch_join");
-      } catch (_) {}
+      // Sayfa yüklemesi başına bir kez açılır; kod katılınca (clearPending) ya da süresi dolunca silinir.
       setTimeout(() => document.querySelector('[data-tab="challenge"]')?.click(), 0);
     }
   }
@@ -547,7 +549,7 @@
     if (!/^VA-[A-Z2-9]{4}$/.test(c)) return;
     try {
       window.VitalArcApp?.takePendingJoinCode?.();
-      sessionStorage.setItem("va_ch_join", c);
+      savePending(c);
     } catch (_) {}
     pendingCode = c;
     if (!uid) return;
