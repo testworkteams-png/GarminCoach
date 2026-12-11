@@ -4238,12 +4238,25 @@ async function runDailyAnalysisForUser(
     settings?.last_daily_report_date === ist.dateStr ||
     Boolean(todayRow?.ai_daily_brief?.headline);
   const alreadyNotifiedToday = settings?.last_morning_notif_date === ist.dateStr;
+  // garmin-coach-engine v111 — Sabah yorumu YZ geçici hatasıyla yerel metne düştüyse zamanlayıcı çağrısında (sessiz eşitleme, 30 dk)
+  // en erken ai_retry_at'te, günde en çok 3 kez YZ yeniden denenir. Sabah bildirimi last_morning_notif_date ile
+  // korunduğundan yeniden gönderilmez.
+  const prevBrief = todayRow?.ai_daily_brief;
+  const briefRetryDue = Boolean(
+    opts.isCron &&
+      prevBrief?.source === "LOCAL_DETERMINISTIC" &&
+      prevBrief?.ai_retry_at &&
+      Date.parse(prevBrief.ai_retry_at) <= Date.now() &&
+      Number(prevBrief.ai_retry_count || 0) < 3
+  );
   let shouldGenerateFullBrief = false;
 
   if (hasRealTodayData && wakeStatus.ready) {
     if (!alreadyReportedToday) {
       shouldGenerateFullBrief = true;
     } else if (!opts.isCron && !opts.isSilent && opts.force) {
+      shouldGenerateFullBrief = true;
+    } else if (briefRetryDue) {
       shouldGenerateFullBrief = true;
     }
   }
@@ -4271,6 +4284,7 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
 
     const canDailyAi = hasPlanTier(resolveEffectiveTier(activeSettings, userId), "plus");
     let aiResult: any = null;
+    let aiRetryable = false;
     if (canDailyAi) {
       const aiRes = await callUserAiJson(
         supabase,
@@ -4284,10 +4298,23 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
       } else if (aiConfig.isPersonal) {
         aiWarning = aiRes.errorMessage || "Kişisel YZ anahtarınız yanıt vermedi.";
       }
+      aiRetryable =
+        !aiResult?.headline &&
+        !aiConfig.isPersonal &&
+        (aiRes.attempts ?? 0) > 0 &&
+        aiRes.errorCode !== "INVALID_KEY" &&
+        aiRes.errorCode !== "MODEL_NOT_FOUND";
     }
     aiDailyBrief = aiResult?.headline
       ? { ...aiResult, source: aiResult.model_used || "models/gemini-3.6-flash" }
       : yerelGunlukYorumOlustur({ ...bio, readiness_score: readiness }, eveningWeather, redFlags, ist, activeSettings);
+    if (aiRetryable && aiDailyBrief?.source === "LOCAL_DETERMINISTIC") {
+      aiDailyBrief = {
+        ...aiDailyBrief,
+        ai_retry_count: briefRetryDue ? Number(prevBrief.ai_retry_count || 0) + 1 : 0,
+        ai_retry_at: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+      };
+    }
 
     await supabase
       .from("athlete_settings")

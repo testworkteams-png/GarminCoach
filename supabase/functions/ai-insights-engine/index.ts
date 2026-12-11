@@ -585,6 +585,9 @@ function buildDeterministicInsight(
   };
 }
 
+const AI_RETRY_MAX = 3;
+const AI_RETRY_DELAY_MS = 20 * 60 * 1000;
+
 async function generateOrFetchInsightForUser(
   supabase: any,
   userId: string,
@@ -602,7 +605,7 @@ async function generateOrFetchInsightForUser(
   const [{ data: pastInsights }, { data: latestActOnly }] = await Promise.all([
     supabase
       .from("ai_insights")
-      .select("id, date, category, title, summary, action_tip, feedback, last_activity_id, created_at")
+      .select("id, date, category, title, summary, action_tip, feedback, last_activity_id, created_at, ai_retry_at, ai_retry_count")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(10),
@@ -617,9 +620,20 @@ async function generateOrFetchInsightForUser(
   const latestActivityId = latestActOnly?.[0]?.activity_id != null ? Number(latestActOnly[0].activity_id) : null;
   const existingToday = (pastInsights || []).find((x: any) => x.date === dateStr) || null;
 
+  // ai-insights-engine v30 — Bugünkü içgörü YZ geçici hatasıyla yedek metne düştüyse, yalnız zamanlayıcı (cronDispatch) çağrısında,
+  // ai_retry_at geldiyse ve günde 3'ten az denendiyse YZ yeniden denenir; kullanıcı açılışı önbelleği beklemeden alır.
+  const retryDue = Boolean(
+    isCron &&
+      !force &&
+      existingToday?.ai_retry_at &&
+      Date.parse(existingToday.ai_retry_at) <= Date.now() &&
+      Number(existingToday.ai_retry_count || 0) < AI_RETRY_MAX
+  );
+
   // Fast-exit deduplication: same day + no new workout added -> reuse existing insight without heavy queries or LLM calls
   if (
     !force &&
+    !retryDue &&
     existingToday &&
     (existingToday.last_activity_id ?? null) === latestActivityId
   ) {
@@ -840,6 +854,30 @@ Tam olarak şu geçerli JSON şemasını döndür:
   const summary = String(aiOut?.summary || fallback.summary).trim();
   const action_tip = String(aiOut?.action_tip || fallback.action_tip).trim();
 
+  // ai-insights-engine v30 — Ortak havuzda YZ denendi ama yanıt alınamadıysa (geçici hata) yedek metin yeniden denenmek üzere işaretlenir.
+  const retryable =
+    !aiOut &&
+    !aiConfig.isPersonal &&
+    (aiRes.attempts ?? 0) > 0 &&
+    aiRes.errorCode !== "INVALID_KEY" &&
+    aiRes.errorCode !== "MODEL_NOT_FOUND";
+  const nextRetryAt = retryable ? new Date(Date.now() + AI_RETRY_DELAY_MS).toISOString() : null;
+
+  if (retryDue && existingToday && (existingToday.last_activity_id ?? null) === latestActivityId) {
+    // Yeniden deneme aynı satırı günceller: başarıda içerik YZ'ninkiyle değişir, başarısızlıkta yalnız sayaç ilerler.
+    const patch = aiOut
+      ? { category, title, summary, action_tip, ai_retry_at: null }
+      : { ai_retry_at: nextRetryAt, ai_retry_count: Number(existingToday.ai_retry_count || 0) + 1 };
+    const { data: updated, error: updErr } = await supabase
+      .from("ai_insights")
+      .update(patch)
+      .eq("id", existingToday.id)
+      .select("*")
+      .single();
+    if (updErr) throw new Error(updErr.message);
+    return { disabled: false, cached: !aiOut, insight: updated };
+  }
+
   const { data: inserted, error: insErr } = await supabase
     .from("ai_insights")
     .insert({
@@ -850,6 +888,7 @@ Tam olarak şu geçerli JSON şemasını döndür:
       summary,
       action_tip,
       last_activity_id: latestActivityId,
+      ai_retry_at: nextRetryAt,
     })
     .select("*")
     .single();
@@ -1061,7 +1100,27 @@ Deno.serve(async (req: Request) => {
         return diff >= 0 && diff < 25;
       });
 
-      if (eligibleSettings.length === 0) {
+      // ai-insights-engine v30 — Bildirim penceresi dışında olup bugünkü içgörüsü yeniden denenmeyi bekleyenler (yedek metin); bunlara
+      // bildirim gönderilmez, yalnız içgörü yenilenir.
+      const windowIds = new Set(eligibleSettings.map((s: any) => s.user_id));
+      const { data: dueRows } = await supabase
+        .from("ai_insights")
+        .select("user_id")
+        .eq("date", ist.dateStr)
+        .lte("ai_retry_at", new Date().toISOString())
+        .lt("ai_retry_count", AI_RETRY_MAX);
+      const dueIds = new Set((dueRows || []).map((r: any) => r.user_id));
+      const retryOnlySettings = (allSettings || []).filter(
+        (s: any) =>
+          dueIds.has(s.user_id) &&
+          !windowIds.has(s.user_id) &&
+          s.is_active !== false &&
+          !s.deletion_requested_at &&
+          resolveEffectiveTier(s, s.user_id) !== "free"
+      );
+      const runSettings = [...eligibleSettings, ...retryOnlySettings];
+
+      if (runSettings.length === 0) {
         return jsonResp(
           {
             ok: true,
@@ -1088,7 +1147,7 @@ Deno.serve(async (req: Request) => {
       let processed = 0;
       let sentCount = 0;
       let failedCount = 0;
-      for (const s of eligibleSettings) {
+      for (const s of runSettings) {
         const uid = s.user_id;
         processed++;
         try {
@@ -1107,7 +1166,7 @@ Deno.serve(async (req: Request) => {
             true
           );
 
-          if (gen.insight && s.daily_notification_enabled) {
+          if (gen.insight && s.daily_notification_enabled && windowIds.has(uid)) {
             const notifResult = await sendFcmAndInAppNotification(supabase, uid, s, gen.insight, ist.dateStr);
             if (notifResult?.sent) sentCount++;
           }
