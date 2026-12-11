@@ -20349,6 +20349,12 @@ html[data-theme="weather_sunny"] .va-hw-tile:where(:not(.va-ribbon-dark, .va-rib
 .ch-list { padding: 0; overflow: hidden; }
 .ch-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 16px; }
 .ch-row + .ch-row { border-top: 1px solid var(--border); }
+.ch-row[data-ch-act="days"] { cursor: pointer; }
+.ch-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 6px 16px 12px; font-size: 11px; text-align: center; }
+.ch-days > .ch-muted:only-child { grid-column: 1 / -1; text-align: left; }
+.ch-day { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ch-day.is-today .mono { color: var(--accent, #d4943a); font-weight: 600; }
+.ch-days + .ch-row { border-top: 1px solid var(--border); }
 .ch-row.is-me { background: color-mix(in srgb, var(--accent, #d4943a) 9%, transparent); }
 .ch-pos { flex: none; width: 22px; text-align: center; font-family: "Barlow Condensed", sans-serif; font-size: 22px; font-weight: 600; color: var(--text-secondary); }
 .ch-pos.is-first { color: var(--accent, #d4943a); }

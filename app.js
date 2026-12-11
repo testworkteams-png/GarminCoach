@@ -11573,6 +11573,7 @@ function triggerThrottledSwUpdate() {
   window.__GC_SW_REG?.update?.().catch(() => {});
 }
 
+let _lastBackExitAt = 0;
 function initCapacitorBackButton() {
   const capApp = window.Capacitor?.Plugins?.App;
   if (!capApp || typeof capApp.addListener !== "function") return;
@@ -11658,7 +11659,13 @@ function initCapacitorBackButton() {
         return;
       }
 
-      capApp.exitApp?.();
+      // v302 — Ana ekranda tek geri hareketi çıkarmaz (yanlışlıkla kaydırınca kapanıyordu): ilk harekette uyarı, 2,5 sn içinde ikincisinde çıkış.
+      if (Date.now() - _lastBackExitAt < 2500) {
+        capApp.exitApp?.();
+        return;
+      }
+      _lastBackExitAt = Date.now();
+      window.showToast?.("Çıkmak için tekrar geri git");
     });
   } catch (_) {}
 }

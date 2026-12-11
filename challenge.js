@@ -101,13 +101,53 @@
       ]);
       if (!res.error) rows = res.data || [];
       if (!ch.error && Array.isArray(ch.data) && ch.data[0]) champ = ch.data[0];
+      if (daysOpen) await fetchDays(daysOpen);
     }
     loaded = true;
     if (shownSig && shownSig === viewSig()) return;
     render();
   }
 
-  const viewSig = () => JSON.stringify([group, rows, champ, showGroup]);
+  // v302 — Satıra dokununca bu haftanın günlük adımları (açık satır + önbellek).
+  let daysOpen = null;
+  const daysCache = {};
+  const DAY_NAMES = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+
+  async function fetchDays(ref) {
+    if (!group || !ref) return;
+    const { data, error } = await sb.rpc("challenge_member_days", { p_group: group.group_id, p_ref: ref });
+    daysCache[ref] = error ? null : data || [];
+  }
+
+  function daysHtml(ref) {
+    if (!(ref in daysCache)) return `<div class="ch-days"><span class="ch-muted">Yükleniyor…</span></div>`;
+    const list = daysCache[ref];
+    if (!list) return `<div class="ch-days"><span class="ch-muted">Günlük adımlar yüklenemedi.</span></div>`;
+    const todayIso = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+    return `<div class="ch-days">${list
+      .map((d, i) => {
+        const iso = String(d.day_date).slice(0, 10);
+        const future = iso > todayIso;
+        return `<span class="ch-day${iso === todayIso ? " is-today" : ""}"><span class="ch-muted">${DAY_NAMES[i] || ""}</span><span class="mono">${future ? "–" : fmt(d.day_steps)}</span></span>`;
+      })
+      .join("")}</div>`;
+  }
+
+  async function toggleDays(btn) {
+    const ref = btn?.getAttribute("data-ch-ref");
+    if (!ref) return;
+    if (daysOpen === ref) {
+      daysOpen = null;
+      render();
+      return;
+    }
+    daysOpen = ref;
+    render();
+    await fetchDays(ref);
+    if (daysOpen === ref) render();
+  }
+
+  const viewSig = () => JSON.stringify([group, rows, champ, showGroup, daysOpen, daysOpen ? daysCache[daysOpen] : null]);
 
   function emptyHtml() {
     return `<section class="card ch-card">
@@ -362,12 +402,12 @@
       <section class="card ch-list">
         ${rows
           .map(
-            (r, i) => `<div class="ch-row${r.is_me ? " is-me" : ""}">
+            (r, i) => `<div class="ch-row${r.is_me ? " is-me" : ""}" data-ch-act="days" data-ch-ref="${esc(r.member_ref)}" role="button" tabindex="0" aria-expanded="${daysOpen === r.member_ref}">
               <span class="ch-pos${i === 0 ? " is-first" : ""}">${i + 1}</span>
               <span class="ch-who"><span class="ch-name">${r.is_me ? "Sen" : esc(r.display_name)}${r.member_ref === starRef ? ` <span class="ch-star" title="Bugünün yıldızı">⚡</span>` : ""}${Number(r.trophies) > 0 ? ` <span class="ch-badge" title="Kazandığı hafta">🏆 ${esc(r.trophies)}</span>` : ""}${r.is_owner ? ` <span class="ch-badge mono">KURUCU</span>` : ""}</span><span class="ch-muted mono">${detailLine(r, i)}</span></span>
               <span class="ch-num"><span class="ch-steps">${fmt(r.steps)}</span>${Number(r.today_steps) > 0 ? `<span class="ch-today mono">bugün +${fmt(r.today_steps)}</span>` : ""}</span>
               ${cheerBtn(r, i)}
-            </div>`
+            </div>${daysOpen === r.member_ref ? daysHtml(r.member_ref) : ""}`
           )
           .join("")}
       </section>
@@ -420,6 +460,7 @@
   async function act(kind, btn) {
     if (busy || !sb) return;
     if (kind === "cheer") return cheer(btn);
+    if (kind === "days") return toggleDays(btn);
     if (kind === "group") {
       showGroup = !showGroup;
       render();
@@ -576,6 +617,8 @@
     champ = null;
     loaded = false;
     showGroup = false;
+    daysOpen = null;
+    Object.keys(daysCache).forEach((k) => delete daysCache[k]);
     if (document.getElementById("tab-challenge")?.classList.contains("active")) load();
     else if (uid && pendingCode) {
       // Sayfa yüklemesi başına bir kez açılır; kod katılınca (clearPending) ya da süresi dolunca silinir.
