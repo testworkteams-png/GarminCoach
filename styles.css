@@ -15311,7 +15311,7 @@ html[data-theme="weather_sunny"] .gender-mini-badge.is-male:where(:not(.va-ribbo
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #f472b6;
+  color: var(--text-muted);
   font-weight: 700;
 }
 .cycle-hero-phase {
@@ -15386,6 +15386,51 @@ html[data-theme="weather_sunny"] .gender-mini-badge.is-male:where(:not(.va-ribbo
   color: var(--text-muted);
   font-size: 12px;
 }
+
+/* v298 — Döngü ekranı: halka, takvim, günlük kayıt */
+.cy-ring { position: relative; width: 200px; height: 200px; margin: 4px auto 6px; }
+.cy-ring-svg { width: 100%; height: 100%; display: block; }
+.cy-ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.cy-ring-day { font-family: "Barlow Condensed", var(--font-sans, sans-serif); font-size: 56px; line-height: 1; font-weight: 500; color: var(--text-primary); }
+.cy-ring-day small { font-size: 20px; color: var(--text-muted); }
+.cy-ring-phase { font-size: 13px; margin-top: 2px; }
+.cy-next { font-family: "Barlow Condensed", var(--font-sans, sans-serif); font-size: 28px; font-weight: 500; margin-top: 4px; color: var(--text-primary); }
+.cy-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cy-nav { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--text-primary); font-size: 20px; cursor: pointer; }
+.cy-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.cy-dow { font-size: 11px; color: var(--text-muted); padding-bottom: 2px; }
+.cy-day { position: relative; height: 38px; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--text-primary); font-size: 13px; cursor: pointer; padding: 0; }
+.cy-day.is-period { background: #d88496; color: #131412; }
+.cy-day.is-predicted { border: 1px dashed #d88496; }
+.cy-day.is-ovul { background: rgba(212, 148, 58, 0.28); border-color: #d4943a; }
+.cy-day.is-today { font-weight: 700; box-shadow: 0 0 0 2px var(--text-primary) inset; }
+.cy-day.is-sel { outline: 2px solid #d4943a; outline-offset: 2px; }
+.cy-day.has-log::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: #d4943a; }
+.cy-day.is-period.has-log::after { background: #131412; }
+.cy-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 11px; color: var(--text-muted); }
+.cy-sw { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.cy-sw.is-period { background: #d88496; }
+.cy-sw.is-predicted { border: 1px dashed #d88496; }
+.cy-sw.is-ovul { background: rgba(212, 148, 58, 0.4); border: 1px solid #d4943a; }
+.cy-sw.has-log { background: #d4943a; width: 5px; height: 5px; }
+.cy-rows { margin-top: 10px; margin-bottom: 0; gap: 0; }
+.cy-rows .quick-action-item { border-radius: 0; border-width: 0 0 1px; background: transparent; }
+.cy-rows .quick-action-item:last-child { border-bottom-width: 0; }
+.cy-static { cursor: default; }
+.cy-val { margin-left: auto; font-size: 13px; color: var(--text-muted); text-align: right; max-width: 45%; }
+.cy-opts { display: flex; flex-direction: column; padding: 2px 0 6px 52px; border-bottom: 1px solid var(--border); }
+.cy-opt { display: flex; align-items: center; justify-content: space-between; padding: 10px 4px; background: transparent; border: 0; color: var(--text-primary); font-size: 14px; cursor: pointer; text-align: left; }
+.cy-opt b { color: #d4943a; font-weight: 700; }
+.cy-opt.is-on { color: #d4943a; }
+.cy-bars { display: flex; align-items: flex-end; gap: 10px; height: 96px; margin: 6px 0 8px; }
+.cy-bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; font-size: 11px; color: var(--text-muted); }
+.cy-bar i { display: block; width: 100%; max-width: 28px; border-radius: 4px 4px 0 0; background: #d4943a; opacity: 0.8; }
+.cy-more > summary { cursor: pointer; list-style: none; margin-bottom: 0; }
+.cy-more[open] > summary { margin-bottom: 12px; }
+html[data-theme="weather_sunny"] .cycle-hero-card { --cy-ring-ground: #ffffff; }
+html[data-theme="weather_sunny"] .cy-day.is-ovul { background: rgba(180, 83, 9, 0.18); border-color: #b45309; }
+html[data-theme="weather_sunny"] .cy-opt.is-on,
+html[data-theme="weather_sunny"] .cy-opt b { color: #b45309; }
 
 /* Admin Panel & Modal */
 .admin-kpi-grid {

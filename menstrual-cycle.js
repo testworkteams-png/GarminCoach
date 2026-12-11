@@ -13,13 +13,27 @@
     { id: "mood_swing", label: "Hassasiyet" },
     { id: "back_pain", label: "Bel ağrısı" },
     { id: "high_energy", label: "Enerjik" },
+    { id: "breast", label: "Göğüs hassasiyeti" },
+    { id: "acne", label: "Sivilce" },
   ];
+  const PICK_SYMPTOMS = SYMPTOM_OPTIONS.filter((o) => o.id !== "high_energy");
+  const DAY_FIELDS = {
+    flow: { label: "Akış", opts: [["none", "Yok"], ["spotting", "Lekelenme"], ["light", "Hafif"], ["medium", "Orta"], ["heavy", "Yoğun"]] },
+    mood: { label: "Ruh hali", opts: [["low", "Düşük"], ["calm", "Dengeli"], ["sensitive", "Hassas"], ["good", "İyi"]] },
+    energy: { label: "Enerji", opts: [["low", "Düşük"], ["mid", "Orta"], ["high", "Yüksek"]] },
+    sex: { label: "Cinsel aktivite", opts: [["none", "Yok"], ["protected", "Korunmalı"], ["unprotected", "Korunmasız"]] },
+  };
+  const MONTHS_TR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 
   const _state = {
     sb: null,
     auth: null,
     settings: null,
     cycles: [],
+    logs: {},
+    viewMonth: null,
+    selDate: null,
+    openPicker: null,
     loadedForUser: null,
   };
 
@@ -145,6 +159,11 @@
     const nextPeriodIso = shiftIso(latestStart, avgCycleLen);
     const daysUntilNext = avgCycleLen - cycleDay + 1;
     const progressPct = Math.min(100, Math.max(4, Math.round((cycleDay / avgCycleLen) * 100)));
+    const n = lengths.length;
+    const mean = n ? lengths.reduce((a, b) => a + b, 0) / n : avgCycleLen;
+    const sd = n > 1 ? Math.sqrt(lengths.reduce((a, l) => a + (l - mean) ** 2, 0) / (n - 1)) : 0;
+    const halfWidth = n < 2 ? 3 : Math.min(7, Math.max(1, Math.round(sd * 1.5)));
+    const confidence = n < 3 || sd > 4 ? "low" : n >= 4 && sd <= 2 ? "high" : "mid";
 
     return {
       hasData: true,
@@ -162,6 +181,10 @@
       nextPeriodIso,
       daysUntilNext,
       progressPct,
+      cycleLengths: lengths.slice().reverse(),
+      nextPeriodEarliest: shiftIso(nextPeriodIso, -halfWidth),
+      nextPeriodLatest: shiftIso(nextPeriodIso, halfWidth),
+      confidence,
     };
   }
 
@@ -181,6 +204,7 @@
     updateVisibility(female);
     if (!female || !sb || !auth?.userId) {
       _state.cycles = [];
+      _state.logs = {};
       renderDashboardCard();
       renderHealthPanel();
       return;
@@ -195,6 +219,18 @@
         .limit(24);
       if (!error) {
         _state.cycles = Array.isArray(data) ? data : [];
+      }
+    } catch (_) {}
+
+    try {
+      const { data, error } = await sb
+        .from("cycle_day_logs")
+        .select("*")
+        .eq("user_id", auth.userId)
+        .gte("log_date", shiftIso(getTodayIso(), -400));
+      if (!error) {
+        _state.logs = {};
+        (data || []).forEach((r) => { _state.logs[String(r.log_date).slice(0, 10)] = r; });
       }
     } catch (_) {}
 
@@ -253,6 +289,286 @@
     }
   }
 
+  const CONF_LABEL = { low: "düşük", mid: "orta", high: "yüksek" };
+  const IC = {
+    flow: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+    mood: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>',
+    energy: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+    symptoms: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+    sex: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+    done: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',
+  };
+
+  function fmtTrLong(iso) {
+    try {
+      return new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
+    } catch (_) {
+      return iso;
+    }
+  }
+
+  function daysBetween(a, b) {
+    return Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
+  }
+
+  function rangeIsoSet(startIso, len, into) {
+    for (let i = 0; i < len; i++) into.add(shiftIso(startIso, i));
+  }
+
+  function buildDayMarks(info) {
+    const period = new Set();
+    const predicted = new Set();
+    const ovul = new Set();
+    const perLen = Number(info?.periodLength || 5);
+    _state.cycles.forEach((c) => {
+      if (!c?.start_date) return;
+      const st = String(c.start_date).slice(0, 10);
+      const span = c.end_date ? daysBetween(st, String(c.end_date).slice(0, 10)) + 1 : perLen;
+      rangeIsoSet(st, Math.min(14, Math.max(1, span)), period);
+    });
+    if (info?.hasData) {
+      const today = getTodayIso();
+      const starts = [info.latestStart, shiftIso(info.latestStart, info.cycleLength), shiftIso(info.latestStart, info.cycleLength * 2)];
+      starts.forEach((st, i) => {
+        rangeIsoSet(shiftIso(st, info.ovulDay - 2), 3, ovul);
+        if (i > 0) {
+          const tmp = new Set();
+          rangeIsoSet(st, perLen, tmp);
+          tmp.forEach((d) => { if (d > today && !period.has(d)) predicted.add(d); });
+        }
+      });
+    }
+    return { period, predicted, ovul };
+  }
+
+  function renderRing(info) {
+    const R = 84;
+    const C = 2 * Math.PI * R;
+    const segs = [
+      [info.periodLength, "#d88496"],
+      [Math.max(0, info.ovulDay - 2 - info.periodLength), "#5ba87d"],
+      [3, "#d4943a"],
+      [Math.max(0, info.cycleLength - info.ovulDay - 1), "#b58bd6"],
+    ];
+    let off = 0;
+    const arcs = segs
+      .map(([n, col]) => {
+        const len = (n / info.cycleLength) * C;
+        const el = len > 0
+          ? `<circle cx="100" cy="100" r="${R}" fill="none" stroke="${col}" stroke-width="10" stroke-dasharray="${Math.max(len - 3, 1).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}" transform="rotate(-90 100 100)" opacity="${col === "#d4943a" ? 1 : 0.5}"/>`
+          : "";
+        off += len;
+        return el;
+      })
+      .join("");
+    const ang = Math.min(1, (info.cycleDay - 0.5) / info.cycleLength) * 2 * Math.PI - Math.PI / 2;
+    const mx = (100 + R * Math.cos(ang)).toFixed(1);
+    const my = (100 + R * Math.sin(ang)).toFixed(1);
+    return `<svg class="cy-ring-svg" viewBox="0 0 200 200" role="img" aria-label="${esc(`${info.cycleLength} günlük döngüde ${info.cycleDay}. gün, ${info.phaseLabel}`)}">${arcs}<circle cx="${mx}" cy="${my}" r="8" fill="var(--text-primary)" stroke="var(--cy-ring-ground, #131412)" stroke-width="3"/></svg>`;
+  }
+
+  function renderHero(info) {
+    if (!info?.hasData) {
+      return `
+      <div class="cycle-hero-card">
+        <div class="cycle-hero-eyebrow">Döngü</div>
+        <h3 class="cycle-hero-phase" style="color:${esc(info?.phaseColor || "var(--text)")};">${esc(info?.phaseLabel || "Döngü takibi")}</h3>
+        <p class="cycle-hero-tip">${esc(info?.phaseTip || "")}</p>
+        <p class="cycle-hero-tip">Aşağıdaki takvimden dönemin başladığı günü seç ve “Dönem başladı” satırına dokun.</p>
+      </div>`;
+    }
+    const late = info.daysUntilNext < 0;
+    const nextTxt = late
+      ? `Tahmini tarih ${Math.abs(info.daysUntilNext)} gün geçti`
+      : info.daysUntilNext === 0
+      ? "Dönemin bugün başlayabilir"
+      : `${info.daysUntilNext} gün sonra`;
+    const nLen = info.cycleLengths.length;
+    const lo = nLen ? Math.min(...info.cycleLengths) : null;
+    const hi = nLen ? Math.max(...info.cycleLengths) : null;
+    const basis = nLen >= 2 ? (lo === hi ? `Son ${nLen} döngünün hepsi ${lo} gün.` : `Son ${nLen} döngün ${lo}–${hi} gün arasında.`) : "Henüz yeterli döngü kaydı yok; kayıt arttıkça aralık daralır.";
+    return `
+      <div class="cycle-hero-card">
+        <div class="cy-ring">
+          ${renderRing(info)}
+          <div class="cy-ring-center">
+            <span class="cycle-hero-eyebrow">Gün</span>
+            <span class="cy-ring-day mono">${esc(info.cycleDay)}<small>/${esc(Math.max(info.cycleLength, info.cycleDay))}</small></span>
+            <span class="cy-ring-phase" style="color:${esc(info.phaseColor)};">${esc(info.phaseLabel)}</span>
+          </div>
+        </div>
+        <p class="cycle-hero-tip">${esc(info.phaseTip)}</p>
+      </div>
+      <div class="cycle-hero-card">
+        <div class="cycle-hero-eyebrow">Sonraki dönem</div>
+        <div class="cy-next mono">${esc(fmtTrShort(info.nextPeriodEarliest))} – ${esc(fmtTrShort(info.nextPeriodLatest))}</div>
+        <div class="cycle-hero-sub">En olası ${esc(fmtTrShort(info.nextPeriodIso))} · ${esc(nextTxt)} · güven: ${esc(CONF_LABEL[info.confidence])}</div>
+        <div class="cycle-hero-sub">${esc(basis)}</div>
+      </div>`;
+  }
+
+  function renderCalendar(info) {
+    const todayIso = getTodayIso();
+    if (!_state.viewMonth) _state.viewMonth = todayIso.slice(0, 7);
+    if (!_state.selDate) _state.selDate = todayIso;
+    const [y, m] = _state.viewMonth.split("-").map(Number);
+    const first = `${_state.viewMonth}-01`;
+    const dow = (new Date(`${first}T12:00:00Z`).getUTCDay() + 6) % 7;
+    const dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const marks = buildDayMarks(info);
+    let cells = ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"].map((d) => `<div class="cy-dow">${d}</div>`).join("");
+    cells += '<div></div>'.repeat(dow);
+    for (let d = 1; d <= dim; d++) {
+      const iso = `${_state.viewMonth}-${String(d).padStart(2, "0")}`;
+      const cls = ["cy-day"];
+      if (marks.period.has(iso)) cls.push("is-period");
+      else if (marks.predicted.has(iso)) cls.push("is-predicted");
+      else if (marks.ovul.has(iso)) cls.push("is-ovul");
+      if (_state.logs[iso]) cls.push("has-log");
+      if (iso === todayIso) cls.push("is-today");
+      if (iso === _state.selDate) cls.push("is-sel");
+      cells += `<button type="button" class="${cls.join(" ")}" data-cy-day="${iso}" aria-label="${esc(fmtTrLong(iso))}" aria-pressed="${iso === _state.selDate}">${d}</button>`;
+    }
+    return `
+      <div class="cycle-hero-card">
+        <div class="cy-cal-head">
+          <button type="button" class="cy-nav" data-cy-nav="-1" aria-label="Önceki ay">‹</button>
+          <strong>${esc(MONTHS_TR[m - 1])} ${esc(y)}</strong>
+          <button type="button" class="cy-nav" data-cy-nav="1" aria-label="Sonraki ay">›</button>
+        </div>
+        <div class="cy-cal">${cells}</div>
+        <div class="cy-legend">
+          <span><i class="cy-sw is-period"></i>Dönem</span>
+          <span><i class="cy-sw is-predicted"></i>Tahmin</span>
+          <span><i class="cy-sw is-ovul"></i>Yumurtlama penceresi</span>
+          <span><i class="cy-sw has-log"></i>Kayıt var</span>
+        </div>
+      </div>`;
+  }
+
+  function dayRow(field, icon, title, valueTxt) {
+    const open = _state.openPicker === field;
+    const def = DAY_FIELDS[field];
+    const log = _state.logs[_state.selDate] || {};
+    let opts = "";
+    if (open) {
+      const items = field === "symptoms"
+        ? PICK_SYMPTOMS.map((o) => [o.id, o.label, (log.symptoms || []).includes(o.id)])
+        : def.opts.map(([v, l]) => [v, l, log[field] === v]);
+      opts = `<div class="cy-opts">${items
+        .map(([v, l, on]) => `<button type="button" class="cy-opt${on ? " is-on" : ""}" data-cy-opt="${esc(field)}:${esc(v)}" aria-pressed="${on}"><span>${esc(l)}</span><b aria-hidden="true">${on ? "✓" : ""}</b></button>`)
+        .join("")}</div>`;
+    }
+    return `
+      <button type="button" class="quick-action-item" data-cy-row="${esc(field)}" aria-expanded="${open}">
+        <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icon}</svg></span>
+        <div class="quick-action-body"><strong>${esc(title)}</strong></div>
+        <span class="cy-val">${esc(valueTxt || "Seç")}</span>
+        <span class="quick-action-chevron" aria-hidden="true">${open ? "⌄" : "›"}</span>
+      </button>${opts}`;
+  }
+
+  function renderDaySheet(info) {
+    const todayIso = getTodayIso();
+    const sel = _state.selDate || todayIso;
+    const isFuture = sel > todayIso;
+    const log = _state.logs[sel] || {};
+    const label = (field) => DAY_FIELDS[field].opts.find(([v]) => v === log[field])?.[1] || "";
+    const symTxt = (log.symptoms || []).map((id) => SYMPTOM_OPTIONS.find((o) => o.id === id)?.label || id).join(", ");
+
+    const startOnSel = _state.cycles.find((c) => String(c.start_date).slice(0, 10) === sel);
+    const latestBefore = _state.cycles
+      .filter((c) => String(c.start_date).slice(0, 10) <= sel)
+      .sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)))[0];
+    const sinceStart = latestBefore ? daysBetween(String(latestBefore.start_date).slice(0, 10), sel) : null;
+    const ongoing = sinceStart !== null && sinceStart < 10;
+    let periodRow = "";
+    if (!isFuture) {
+      if (startOnSel) {
+        periodRow = `<div class="quick-action-item cy-static"><span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC.done}</svg></span><div class="quick-action-body"><strong>Dönem bu gün başladı</strong><span>Kayıtlı</span></div></div>`;
+      } else if (ongoing) {
+        const endIso = latestBefore.end_date ? String(latestBefore.end_date).slice(0, 10) : null;
+        periodRow = `<button type="button" class="quick-action-item" data-cy-act="end"><span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC.done}</svg></span><div class="quick-action-body"><strong>Dönem bitti</strong><span>${endIso === sel ? "Bitiş bu güne kayıtlı" : "Bitişi bu güne al"}</span></div><span class="quick-action-chevron" aria-hidden="true">›</span></button>`;
+      } else {
+        periodRow = `<button type="button" class="quick-action-item" data-cy-act="start"><span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC.flow}</svg></span><div class="quick-action-body"><strong>Dönem başladı</strong><span>Bu günü yeni döngünün ilk günü yap</span></div><span class="quick-action-chevron" aria-hidden="true">›</span></button>`;
+      }
+    }
+
+    const dayNo = info?.hasData && sel >= info.latestStart ? daysBetween(info.latestStart, sel) + 1 : null;
+    const head = `${sel === todayIso ? "Bugün" : esc(fmtTrLong(sel))}${sel === todayIso ? ` · ${esc(fmtTrLong(sel))}` : ""}`;
+    return `
+      <div class="cycle-hero-card">
+        <div class="cycle-hero-top">
+          <h3 class="cycle-hero-phase">${head}</h3>
+          ${dayNo && dayNo <= (info.cycleLength + 10) ? `<span class="cycle-hero-eyebrow mono">Gün ${esc(dayNo)}</span>` : ""}
+        </div>
+        ${isFuture
+          ? `<p class="cycle-hero-tip">Gelecek günler için kayıt yapılamaz.</p>`
+          : `<div class="me-group-card quick-actions-list cy-rows">
+              ${periodRow}
+              ${dayRow("flow", IC.flow, "Akış", label("flow"))}
+              ${dayRow("mood", IC.mood, "Ruh hali", label("mood"))}
+              ${dayRow("energy", IC.energy, "Enerji", label("energy"))}
+              ${dayRow("symptoms", IC.symptoms, "Belirtiler", symTxt)}
+              ${dayRow("sex", IC.sex, "Cinsel aktivite", label("sex"))}
+            </div>`}
+      </div>`;
+  }
+
+  function renderLengthChart(info) {
+    const ls = info?.cycleLengths || [];
+    if (!ls.length) return "";
+    const max = Math.max(...ls, info.cycleLength);
+    const avg = Math.round(ls.reduce((a, b) => a + b, 0) / ls.length);
+    return `
+      <div class="cycle-hero-card">
+        <div class="cycle-form-title">Döngü uzunluğun</div>
+        <div class="cy-bars" role="img" aria-label="${esc(`Son ${ls.length} döngü: ${ls.join(", ")} gün`)}">
+          ${ls.map((l) => `<div class="cy-bar"><span class="mono">${esc(l)}</span><i style="height:${Math.round((l / max) * 100)}%"></i></div>`).join("")}
+        </div>
+        <div class="cycle-hero-sub">Ortalama ${esc(avg)} gün${Math.min(...ls) === Math.max(...ls) ? "" : ` · ${esc(Math.min(...ls))}–${esc(Math.max(...ls))} arası`}</div>
+      </div>`;
+  }
+
+  function renderMore(info, cycLen, perLen) {
+    const historyHtml = _state.cycles.length
+      ? _state.cycles
+          .map((c) => {
+            const syms = Array.isArray(c.symptoms) && c.symptoms.length
+              ? c.symptoms.map((sid) => SYMPTOM_OPTIONS.find((o) => o.id === sid)?.label || sid).join(", ")
+              : "";
+            const flowTxt = FLOW_LABELS[c.flow_intensity] || "";
+            const srcTxt = c.source === "garmin" ? "Garmin" : c.source === "health_connect" ? "Health Connect" : null;
+            return `
+            <div class="cycle-history-row">
+              <div class="cycle-history-main">
+                <strong class="mono">${esc(fmtTrShort(c.start_date))}${c.end_date ? ` – ${esc(fmtTrShort(c.end_date))}` : ""}</strong>
+                <span class="cycle-history-meta">${[flowTxt, syms, srcTxt].filter(Boolean).map(esc).join(" · ") || "Kayıtlı dönem"}</span>
+              </div>
+              <button type="button" class="btn btn-sm" data-cy-del="${esc(c.id)}" aria-label="Kaydı sil">Sil</button>
+            </div>`;
+          })
+          .join("")
+      : `<p class="card-sub">Henüz dönem kaydı yok.</p>`;
+    return `
+      <details class="cycle-hero-card cy-more">
+        <summary class="cycle-form-title">Geçmiş ve varsayılanlar</summary>
+        <div class="st-form-2col">
+          <div class="field">
+            <label for="cycle-pref-length">Ortalama döngü (gün)</label>
+            <input id="cycle-pref-length" type="number" min="18" max="45" value="${esc(cycLen)}" />
+          </div>
+          <div class="field">
+            <label for="cycle-pref-period">Kanama süresi (gün)</label>
+            <input id="cycle-pref-period" type="number" min="2" max="12" value="${esc(perLen)}" />
+          </div>
+        </div>
+        <div class="cycle-form-actions"><button type="button" class="btn btn-sm" data-cy-act="prefs">Süreleri güncelle</button></div>
+        <div class="cycle-form-title" style="margin-top:14px">Dönem geçmişi</div>
+        ${historyHtml}
+      </details>`;
+  }
+
   function renderHealthPanel() {
     const wrap = document.getElementById("health-panel-cycle-body");
     const badgeEl = document.getElementById("health-seg-cycle-badge");
@@ -266,141 +582,113 @@
       badgeEl.textContent = info?.hasData ? `G${info.cycleDay}` : "Yeni";
     }
     if (!wrap) return;
+    bindPanel(wrap);
 
-    const todayIso = getTodayIso();
     const cycLen = Number(_state.settings?.cycle_length_days || info?.cycleLength || 28);
     const perLen = Number(_state.settings?.period_length_days || info?.periodLength || 5);
-
-    const historyHtml = _state.cycles.length
-      ? _state.cycles
-          .map((c) => {
-            const syms = Array.isArray(c.symptoms) && c.symptoms.length
-              ? c.symptoms.map((sid) => SYMPTOM_OPTIONS.find((o) => o.id === sid)?.label || sid).join(", ")
-              : "";
-            const flowTxt = FLOW_LABELS[c.flow_intensity] || "";
-            return `
-            <div class="cycle-history-row">
-              <div class="cycle-history-main">
-                <strong class="mono">${esc(fmtTrShort(c.start_date))}${c.end_date ? ` – ${esc(fmtTrShort(c.end_date))}` : ""}</strong>
-                <span class="cycle-history-meta">${[flowTxt, syms, c.source === "garmin" ? "Garmin" : null].filter(Boolean).map(esc).join(" · ") || "Kayıtlı dönem"}</span>
-              </div>
-              <button type="button" class="btn btn-sm" onclick="window.GarminCycle.deleteCycle('${esc(c.id)}')" aria-label="Kaydı sil">Sil</button>
-            </div>`;
-          })
-          .join("")
-      : `<p class="card-sub">Henüz dönem kaydı yok. Yukarıdan son başlangıç tarihini ekleyebilirsin.</p>`;
-
     wrap.innerHTML = `
-      <div class="cycle-hero-card">
-        <div class="cycle-hero-top">
-          <div>
-            <div class="cycle-hero-eyebrow">Kadın Sağlığı &amp; Fizyoloji</div>
-            <h3 class="cycle-hero-phase" style="color:${esc(info?.phaseColor || "var(--text)")};">${esc(info?.phaseLabel || "Döngü Takibi")}</h3>
-          </div>
-          <div class="cycle-hero-day mono">${info?.hasData ? `Gün ${info.cycleDay}<span>/${info.cycleLength}</span>` : "--"}</div>
-        </div>
-        ${info?.hasData ? `
-        <div class="cycle-progress-track">
-          <div class="cycle-progress-fill" style="width:${info.progressPct}%; background:${esc(info.phaseColor)};"></div>
-        </div>` : ""}
-        <p class="cycle-hero-tip">${esc(info?.phaseTip || "")}</p>
-        ${info?.hasData ? `<div class="cycle-hero-sub mono">Tahmini sonraki dönem: ${esc(fmtTrShort(info.nextPeriodIso))} (${info.daysUntilNext > 0 ? `${info.daysUntilNext} gün kaldı` : "bugün / yaklaşıyor"})</div>` : ""}
-      </div>
-
-      <form class="cycle-log-form" onsubmit="window.GarminCycle.saveCycleEntry(event)">
-        <div class="cycle-form-title">Dönem Başlangıcı &amp; Semptom Ekle</div>
-        <div class="st-form-2col">
-          <div class="field">
-            <label for="cycle-inp-start">Başlangıç Tarihi</label>
-            <input id="cycle-inp-start" type="date" required value="${esc(todayIso)}" max="${esc(todayIso)}" />
-          </div>
-          <div class="field">
-            <label for="cycle-inp-end">Bitiş Tarihi (opsiyonel)</label>
-            <input id="cycle-inp-end" type="date" max="${esc(shiftIso(todayIso, 15))}" />
-          </div>
-          <div class="field">
-            <label for="cycle-inp-flow">Akış Yoğunluğu</label>
-            <select id="cycle-inp-flow">
-              <option value="medium">Orta</option>
-              <option value="light">Hafif</option>
-              <option value="heavy">Yoğun</option>
-              <option value="spotting">Lekelenme</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="cycle-inp-mood">Enerji / Ruh Hali</label>
-            <input id="cycle-inp-mood" type="text" placeholder="Örn. Dengeli, hassas, dinç" maxlength="60" />
-          </div>
-        </div>
-        <div class="cycle-symptom-chips" id="cycle-symptom-chips">
-          ${SYMPTOM_OPTIONS.map((s) => `<button type="button" class="cycle-sym-chip" data-sym="${esc(s.id)}" onclick="this.classList.toggle('is-on')">${esc(s.label)}</button>`).join("")}
-        </div>
-        <div class="cycle-form-actions">
-          <button type="submit" class="btn btn-primary" id="btn-save-cycle">Dönem Kaydet</button>
-        </div>
-      </form>
-
-      <div class="cycle-prefs-card">
-        <div class="cycle-form-title">Döngü Varsayılanları</div>
-        <div class="st-form-2col">
-          <div class="field">
-            <label for="cycle-pref-length">Ortalama Döngü (gün)</label>
-            <input id="cycle-pref-length" type="number" min="18" max="45" value="${esc(cycLen)}" />
-          </div>
-          <div class="field">
-            <label for="cycle-pref-period">Kanama Süresi (gün)</label>
-            <input id="cycle-pref-period" type="number" min="2" max="12" value="${esc(perLen)}" />
-          </div>
-        </div>
-        <div class="cycle-form-actions">
-          <button type="button" class="btn btn-sm" onclick="window.GarminCycle.saveCyclePrefs()">Süreleri Güncelle</button>
-        </div>
-      </div>
-
-      <div class="cycle-history-card">
-        <div class="cycle-form-title">Dönem Geçmişi</div>
-        ${historyHtml}
-      </div>
+      ${renderHero(info)}
+      ${renderCalendar(info)}
+      ${renderDaySheet(info)}
+      ${renderLengthChart(info)}
+      ${renderMore(info, cycLen, perLen)}
+      <p class="cycle-hero-sub">Döngü kayıtların yalnızca senin hesabına bağlıdır. Tahminler bilgilendirme amaçlıdır; doğum kontrolü yerine geçmez.</p>
     `;
   }
 
-  async function saveCycleEntry(ev) {
-    ev.preventDefault();
+  function bindPanel(wrap) {
+    if (wrap.dataset.cyBound) return;
+    wrap.dataset.cyBound = "1";
+    wrap.addEventListener("click", (ev) => {
+      const t = ev.target.closest("[data-cy-day],[data-cy-nav],[data-cy-row],[data-cy-opt],[data-cy-act],[data-cy-del]");
+      if (!t || !wrap.contains(t)) return;
+      if (t.dataset.cyDay) {
+        _state.selDate = t.dataset.cyDay;
+        _state.openPicker = null;
+        renderHealthPanel();
+      } else if (t.dataset.cyNav) {
+        const [y, m] = _state.viewMonth.split("-").map(Number);
+        const dt = new Date(Date.UTC(y, m - 1 + Number(t.dataset.cyNav), 1));
+        _state.viewMonth = dt.toISOString().slice(0, 7);
+        renderHealthPanel();
+      } else if (t.dataset.cyRow) {
+        _state.openPicker = _state.openPicker === t.dataset.cyRow ? null : t.dataset.cyRow;
+        renderHealthPanel();
+      } else if (t.dataset.cyOpt) {
+        const [field, value] = t.dataset.cyOpt.split(":");
+        saveDayField(field, value);
+      } else if (t.dataset.cyAct === "start") {
+        markPeriodStart();
+      } else if (t.dataset.cyAct === "end") {
+        markPeriodEnd();
+      } else if (t.dataset.cyAct === "prefs") {
+        saveCyclePrefs();
+      } else if (t.dataset.cyDel) {
+        deleteCycle(t.dataset.cyDel);
+      }
+    });
+  }
+
+  async function saveDayField(field, value) {
     if (!_state.sb || !_state.auth?.userId) return;
-    const startDate = document.getElementById("cycle-inp-start")?.value;
-    const endDate = document.getElementById("cycle-inp-end")?.value || null;
-    const flow = document.getElementById("cycle-inp-flow")?.value || "medium";
-    const mood = document.getElementById("cycle-inp-mood")?.value?.trim() || null;
-    const symptoms = Array.from(document.querySelectorAll("#cycle-symptom-chips .cycle-sym-chip.is-on"))
-      .map((el) => el.getAttribute("data-sym"))
-      .filter(Boolean);
+    const date = _state.selDate || getTodayIso();
+    if (date > getTodayIso()) return;
+    const cur = _state.logs[date] || {};
+    const patch = { user_id: _state.auth.userId, log_date: date, updated_at: new Date().toISOString() };
+    if (field === "symptoms") {
+      const set = new Set(cur.symptoms || []);
+      if (set.has(value)) set.delete(value); else set.add(value);
+      patch.symptoms = Array.from(set);
+    } else {
+      patch[field] = cur[field] === value ? null : value;
+    }
+    try {
+      const { error } = await _state.sb.from("cycle_day_logs").upsert(patch, { onConflict: "user_id,log_date" });
+      if (error) throw error;
+      _state.logs[date] = { ...cur, ...patch };
+      if (field !== "symptoms") _state.openPicker = null;
+      renderHealthPanel();
+    } catch (err) {
+      window.showToast?.(`Kayıt hatası: ${err.message || err}`);
+    }
+  }
 
-    if (!startDate) return;
-    const btn = document.getElementById("btn-save-cycle");
-    if (btn) btn.disabled = true;
-
+  async function markPeriodStart() {
+    if (!_state.sb || !_state.auth?.userId) return;
+    const date = _state.selDate || getTodayIso();
+    if (date > getTodayIso()) return;
     try {
       const { error } = await _state.sb.from("menstrual_cycles").upsert(
-        {
-          user_id: _state.auth.userId,
-          start_date: startDate,
-          end_date: endDate,
-          flow_intensity: flow,
-          symptoms,
-          mood,
-          source: "manual",
-          updated_at: new Date().toISOString(),
-        },
+        { user_id: _state.auth.userId, start_date: date, source: "manual", updated_at: new Date().toISOString() },
         { onConflict: "user_id,start_date" }
       );
       if (error) throw error;
       await initForUser(_state.settings, _state.auth, _state.sb);
       window.renderDashboard?.();
-      window.showToast?.("Döngü kaydı kaydedildi.");
+      window.showToast?.("Dönem başlangıcı kaydedildi.");
     } catch (err) {
       window.showToast?.(`Kayıt hatası: ${err.message || err}`);
-    } finally {
-      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function markPeriodEnd() {
+    if (!_state.sb || !_state.auth?.userId) return;
+    const date = _state.selDate || getTodayIso();
+    const row = _state.cycles
+      .filter((c) => String(c.start_date).slice(0, 10) < date)
+      .sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)))[0];
+    if (!row) return;
+    try {
+      const { error } = await _state.sb
+        .from("menstrual_cycles")
+        .update({ end_date: date, updated_at: new Date().toISOString() })
+        .eq("id", row.id)
+        .eq("user_id", _state.auth.userId);
+      if (error) throw error;
+      await initForUser(_state.settings, _state.auth, _state.sb);
+      window.showToast?.("Dönem bitişi kaydedildi.");
+    } catch (err) {
+      window.showToast?.(`Kayıt hatası: ${err.message || err}`);
     }
   }
 
@@ -457,7 +745,6 @@
     getActivePhase: () => computePhase(_state.cycles, _state.settings),
     renderDashboardCard,
     renderHealthPanel,
-    saveCycleEntry,
     saveCyclePrefs,
     deleteCycle,
     openQuickLog,
