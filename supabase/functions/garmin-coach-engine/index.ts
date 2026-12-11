@@ -679,7 +679,13 @@ async function calibrateAdaptiveBaselinesIfNeeded(supabase: any, userId: string,
   if (!settings?.adaptive_baselines) return settings;
   const validRhr = (recentBios || []).map((b: any) => Number(b?.rhr)).filter((n: number) => Number.isFinite(n) && n >= 30 && n <= 120);
   const validHrv = (recentBios || []).map((b: any) => Number(b?.hrv_nightly_avg)).filter((n: number) => Number.isFinite(n) && n >= 10 && n <= 220);
-  if (validRhr.length < 5 && validHrv.length < 5) return settings;
+  // v123 — Gece solunumu ve cilt ısısı da kişiye göre (saha testi 2026-12-11: normali 19,4 olan kullanıcı sabit ≥18 eşiğiyle her gün uyarı aldı).
+  const validResp = (recentBios || []).map((b: any) => Number(b?.sleep_respiration_avg)).filter((n: number) => Number.isFinite(n) && n >= 5 && n <= 40);
+  const validSkin = (recentBios || [])
+    .filter((b: any) => b?.skin_temp_deviation != null && b.skin_temp_deviation !== "")
+    .map((b: any) => Number(b.skin_temp_deviation))
+    .filter((n: number) => Number.isFinite(n) && n >= -6 && n <= 6);
+  if (validRhr.length < 5 && validHrv.length < 5 && validResp.length < 5 && validSkin.length < 5) return settings;
 
   const patch: Record<string, any> = {};
   const medRhr = validRhr.length >= 5 ? computeMedianNum(validRhr) : null;
@@ -697,6 +703,17 @@ async function calibrateAdaptiveBaselinesIfNeeded(supabase: any, userId: string,
     patch.base_hrv_max = baseMax;
     patch.hrv_warn_threshold = Math.max(8, Math.round(medHrv * 0.76));
     patch.hrv_extreme_threshold = Math.max(5, Math.round(medHrv * 0.62));
+  }
+  const medResp = validResp.length >= 5 ? computeMedianNum(validResp) : null;
+  if (medResp != null) {
+    patch.resp_warn_threshold = Math.min(22, Math.max(14, Math.round((medResp + 2) * 10) / 10));
+  }
+  if (validSkin.length >= 5) {
+    // Saat sapmayı kendi tabanına göre yazar; kişinin olağan sapmasının 0,4 °C üstü uyarıdır (en az +0,4, en çok +1,5).
+    const s = [...validSkin].sort((a, b) => a - b);
+    const mid = Math.floor(s.length / 2);
+    const medSkin = s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+    patch.skin_temp_deviation_threshold = Math.min(1.5, Math.max(0.4, Math.round((medSkin + 0.4) * 100) / 100));
   }
   if (Object.keys(patch).length === 0) return settings;
 
@@ -4246,7 +4263,7 @@ async function runDailyAnalysisForUser(
       .maybeSingle(),
     supabase
       .from("daily_biometrics")
-      .select("log_date,rhr,hrv_nightly_avg")
+      .select("log_date,rhr,hrv_nightly_avg,sleep_respiration_avg,skin_temp_deviation")
       .eq("user_id", userId)
       .order("log_date", { ascending: false })
       .limit(14),
@@ -8356,6 +8373,24 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         for (const row of exBios || []) existingBioMap.set(row.log_date, row);
       }
 
+      // v123 — İlk eşitleme 14 günlük geçmişi getirir: kişisel eşikler gün satırları (hazırlık + uyarılar) yazılmadan önce
+      // bu geçmişten kurulur; yoksa yeni kullanıcı ilk gün genel eşiklerle yanlış kırmızı uyarı görür. Sonraki kalibrasyonla
+      // aynı pencere olsun diye yalnız ≥10 günlük gönderimde ve son 14 günle; kısa arka plan eşitlemeleri ayarları değiştirmez.
+      const calibDays = rawDays.length >= 10
+        ? [...rawDays].sort((a: any, b: any) => String(b?.log_date || "").localeCompare(String(a?.log_date || ""))).slice(0, 14)
+        : [];
+      const hcSettings = await calibrateAdaptiveBaselinesIfNeeded(
+        supabase,
+        userId,
+        settings,
+        calibDays.map((d: any) => ({
+          rhr: d?.rhr,
+          hrv_nightly_avg: d?.hrv_nightly_avg,
+          sleep_respiration_avg: d?.sleep_respiration_avg,
+          skin_temp_deviation: d?.skin_temp_deviation,
+        })),
+      );
+
       let syncedDays = 0;
       const hcPrimarySource = typeof body.primary_source === "string" ? body.primary_source.slice(0, 200) : null;
       const deviceDayRows: any[] = [];
@@ -8408,7 +8443,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         const effHrv = hrv ?? (existing.hrv_nightly_avg != null ? Number(existing.hrv_nightly_avg) : null);
         const effRhr = rhr ?? (existing.rhr != null ? Number(existing.rhr) : null);
         const readiness = (sleepScore != null || effHrv != null || effRhr != null)
-          ? calculateReadinessScore(existing.body_battery_max ?? null, sleepScore, effHrv, effRhr, settings)
+          ? calculateReadinessScore(existing.body_battery_max ?? null, sleepScore, effHrv, effRhr, hcSettings)
           : (existing.readiness_score ?? 0);
         const readinessStatus = getReadinessStatus(readiness);
 
@@ -8483,7 +8518,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
           updated_at: new Date().toISOString(),
         };
         const dayCycleCtx = computeMenstrualPhaseContext(cyclesForHc || [], settings, logDate);
-        mergedRow.red_flags = detectRedFlags(mergedRow, settings, dayCycleCtx);
+        mergedRow.red_flags = detectRedFlags(mergedRow, hcSettings, dayCycleCtx);
 
         const { error: dayUpErr } = await supabase.from("daily_biometrics").upsert(mergedRow, { onConflict: "user_id,log_date" });
         if (!dayUpErr) syncedDays++;
@@ -8498,11 +8533,11 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
       if (syncedDays > 0) {
         const { data: recent14 } = await supabase
           .from("daily_biometrics")
-          .select("log_date,rhr,hrv_nightly_avg")
+          .select("log_date,rhr,hrv_nightly_avg,sleep_respiration_avg,skin_temp_deviation")
           .eq("user_id", userId)
           .order("log_date", { ascending: false })
           .limit(14);
-        await calibrateAdaptiveBaselinesIfNeeded(supabase, userId, settings, recent14 || []);
+        await calibrateAdaptiveBaselinesIfNeeded(supabase, userId, hcSettings, recent14 || []);
       }
 
       let syncedActivities = 0;
