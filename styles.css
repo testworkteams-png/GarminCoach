@@ -12801,6 +12801,13 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
   white-space: nowrap;
 }
 
+/* v283 — akıllı hedefte süreye göre haftalık dakika (Bugün kartıyla aynı ölçü) */
+.wk-azm-note {
+  margin: -6px 0 12px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
 /* Apple Fitness 7G Ritim Şeridi */
 .wk-week-strip {
   display: grid;

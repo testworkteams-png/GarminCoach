@@ -6098,6 +6098,13 @@ function renderWorkoutWeeklyHero(recoveryInfo) {
 
   const azmMeta = document.getElementById("wk-azm-meta");
   if (azmMeta) azmMeta.textContent = `${activeZoneMin} / ${activeGoal} dk aktif bölge`;
+  // v283 — akıllı hedefte Bugün kartının günlük dakikası antrenman süresiyle hesaplanır; aynı ölçü burada da yazılır
+  const azmNote = document.getElementById("wk-azm-note");
+  if (azmNote) {
+    const smart = getUserGoals().smart;
+    azmNote.classList.toggle("hidden", !smart);
+    if (smart) azmNote.textContent = `Süreye göre ${Math.round(totalSec / 60)} / ${activeGoal} dk · Bugün kartı bunu kullanır`;
+  }
 
   const dayNames = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
   const stripEl = document.getElementById("wk-week-strip");

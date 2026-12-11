@@ -90,7 +90,7 @@
             title = title.startsWith("Antrenman:") ? `${title} · ${arrow}${t} dk` : baseMin === 20 ? `${arrow}${t} dk hafif antrenman ya da tempolu yürüyüş` : `${arrow}${t} dk orta yoğunlukta antrenman`;
           }
           goalMin = t;
-          why = `Haftanın kalanı ${left} dk · ${D.daysLeft} gün${r != null ? ` · hazırlık ${r}` : ""}`;
+          why = `Düne kadar ${Math.round(D.weekMinBefore || 0)} / ${G.activeMin} dk · ${D.daysLeft} gün${r != null ? ` · hazırlık ${r}` : ""}`; // v283
         }
       }
       const min = D.activityMinToday || 0;
