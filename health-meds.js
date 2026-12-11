@@ -462,6 +462,34 @@
     toast(`✓ ${p.name} şablonu dolduruldu`);
   }
 
+  // Doz sayacı: "1 tablet" → "2 tablet"; güç içeren doz ("2000 IU") → "2 × 2000 IU". Metin olarak saklanır.
+  function stepDose(delta) {
+    const el = document.getElementById("med-dose");
+    if (!el) return;
+    const raw = el.value.trim();
+    let count = 1;
+    let rest = raw;
+    let times = true;
+    const mx = raw.match(/^(\d+(?:[.,]\d+)?)\s*[×x]\s*(.+)$/i);
+    const mn = raw.match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
+    if (!raw) {
+      count = 0;
+      rest = "tablet";
+      times = false;
+    } else if (mx) {
+      count = Number(mx[1].replace(",", "."));
+      rest = mx[2].trim();
+    } else if (mn && Number(mn[1].replace(",", ".")) < 10) {
+      count = Number(mn[1].replace(",", "."));
+      rest = mn[2].trim();
+      times = false;
+    }
+    const next = count + delta;
+    if (next < 1) return;
+    const n = String(next).replace(".", ",");
+    el.value = times ? (next === 1 ? rest : `${n} × ${rest}`) : `${n} ${rest}`.trim();
+  }
+
   function parseTimes(raw) {
     const out = String(raw || "")
       .split(/[,\s;]+/)
@@ -1176,6 +1204,7 @@
   window.openMedModal = openModal;
   window.closeMedModal = closeModal;
   window.applyMedPreset = applyPreset;
+  window.stepMedDose = stepDose;
   window.submitMedModal = submitModal;
   window.triggerMedPhotoScan = triggerPhotoScan;
   window.closeMedScanSourceSheet = closeMedScanSourceSheet;

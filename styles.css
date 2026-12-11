@@ -4972,6 +4972,20 @@ button.med-day {
   color: var(--emerald);
 }
 
+.med-dose-step { display: flex; align-items: stretch; gap: 4px; }
+.med-dose-step input { flex: 1; text-align: center; padding-left: 4px; padding-right: 4px; }
+.med-dose-stepbtn {
+  flex: 0 0 30px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.med-dose-stepbtn:active { border-color: var(--accent); color: var(--accent); }
+
 .med-check-row {
   display: inline-flex;
   align-items: center;

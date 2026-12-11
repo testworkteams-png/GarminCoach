@@ -3451,7 +3451,7 @@
             <option value="supplement">Takviye</option>
           </select>
         </div>
-        <div class="field"><label for="med-dose">Doz</label><input id="med-dose" type="text" maxlength="60" placeholder="Örn. 1 tablet / 2000 IU" /></div>
+        <div class="field"><label for="med-dose">Doz</label><div class="med-dose-step"><button type="button" class="med-dose-stepbtn" aria-label="Dozu azalt" onclick="stepMedDose(-1)">−</button><input id="med-dose" type="text" maxlength="60" placeholder="Örn. 1 tablet / 2000 IU" /><button type="button" class="med-dose-stepbtn" aria-label="Dozu artır" onclick="stepMedDose(1)">+</button></div></div>
         <div class="field"><label for="med-purpose">Kullanım Amacı</label><input id="med-purpose" type="text" maxlength="80" placeholder="Örn. Ağrı Kesici" /></div>
         <div class="field"><label for="med-times">Doz Saatleri</label><input id="med-times" type="text" value="09:00" placeholder="09:00, 21:00" /></div>
         <div class="field"><label for="med-start-date">Başlangıç</label><input id="med-start-date" type="date" /></div>
