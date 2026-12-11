@@ -3879,6 +3879,28 @@ jobs:
                       .toString()
               }
 
+              // v1.0.61 — Sayfalı okuma: ReadRecordsRequest varsayılan olarak ilk 1000 kaydı döndürür; 30 günlük okumada nabız
+              // gibi sık yazılan türlerde son günler kesiliyordu. Sıra artan kalır (son kayıt kazanır alanları için), hız sınırı
+              // için tür başına en çok MAX_READ_PAGES sayfa okunur; ara sayfada hata olursa o ana kadar okunanlar döner.
+              private const val MAX_READ_PAGES = 20
+              private suspend fun <T : Record> readAllRecords(client: HealthConnectClient, type: KClass<T>, filter: TimeRangeFilter): List<T> {
+                  val out = mutableListOf<T>()
+                  var token: String? = null
+                  var pages = 0
+                  do {
+                      val resp = try {
+                          client.readRecords(ReadRecordsRequest(type, filter, pageToken = token))
+                      } catch (e: Throwable) {
+                          if (pages == 0) throw e
+                          break
+                      }
+                      out.addAll(resp.records)
+                      token = resp.pageToken
+                      pages++
+                  } while (!token.isNullOrEmpty() && pages < MAX_READ_PAGES)
+                  return out
+              }
+
               suspend fun readHealthPayload(context: Context, daysBackRaw: Int): String {
                   val client = HealthConnectClient.getOrCreate(context)
                   val granted = client.permissionController.getGrantedPermissions()
@@ -3981,8 +4003,8 @@ jobs:
                   if (granted.contains(HealthPermission.getReadPermission(SleepSessionRecord::class))) {
                       try {
                           val sleepFilter = TimeRangeFilter.between(startInstant.minusSeconds(18 * 3600L), endInstant)
-                          val resp = client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, sleepFilter))
-                          for (rec in resp.records) {
+                          val resp = readAllRecords(client, SleepSessionRecord::class, sleepFilter)
+                          for (rec in resp) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
                               addWatch(rec.metadata.dataOrigin.packageName, 200L)
                               sleepRecsAll.add(rec)
@@ -3993,8 +4015,8 @@ jobs:
                   // 3. Resting HR, Heart Rate, HRV, SpO2, Respiration, Skin Temp, VO2Max, BMR
                   if (granted.contains(HealthPermission.getReadPermission(RestingHeartRateRecord::class))) {
                       try {
-                          val resp = client.readRecords(ReadRecordsRequest(RestingHeartRateRecord::class, sysFilter))
-                          for (rec in resp.records) {
+                          val resp = readAllRecords(client, RestingHeartRateRecord::class, sysFilter)
+                          for (rec in resp) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
                               addWatch(rec.metadata.dataOrigin.packageName, 10L)
                               accFor(rec.time)?.rhrVals?.add(rec.metadata.dataOrigin.packageName to rec.beatsPerMinute)
@@ -4004,8 +4026,8 @@ jobs:
                   if (granted.contains(HealthPermission.getReadPermission(HeartRateRecord::class))) {
                       try {
                           val hrFilter = TimeRangeFilter.between(startInstant.minusSeconds(18 * 3600L), endInstant)
-                          val resp = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, hrFilter))
-                          for (rec in resp.records) {
+                          val resp = readAllRecords(client, HeartRateRecord::class, hrFilter)
+                          for (rec in resp) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
                               val hrPkg = rec.metadata.dataOrigin.packageName
                               addWatch(hrPkg, rec.samples.size.toLong())
@@ -4018,8 +4040,8 @@ jobs:
                   }
                   if (granted.contains(HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class))) {
                       try {
-                          val resp = client.readRecords(ReadRecordsRequest(HeartRateVariabilityRmssdRecord::class, sysFilter))
-                          for (rec in resp.records) {
+                          val resp = readAllRecords(client, HeartRateVariabilityRmssdRecord::class, sysFilter)
+                          for (rec in resp) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
                               addWatch(rec.metadata.dataOrigin.packageName, 10L)
                               accFor(rec.time)?.hrvVals?.add(rec.metadata.dataOrigin.packageName to rec.heartRateVariabilityMillis)
@@ -4028,8 +4050,8 @@ jobs:
                   }
                   if (granted.contains(HealthPermission.getReadPermission(OxygenSaturationRecord::class))) {
                       try {
-                          val resp = client.readRecords(ReadRecordsRequest(OxygenSaturationRecord::class, sysFilter))
-                          for (rec in resp.records) {
+                          val resp = readAllRecords(client, OxygenSaturationRecord::class, sysFilter)
+                          for (rec in resp) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
                               addWatch(rec.metadata.dataOrigin.packageName, 10L)
                               accFor(rec.time)?.spo2Vals?.add(rec.metadata.dataOrigin.packageName to rec.percentage.value)
@@ -4038,8 +4060,8 @@ jobs:
                   }
                   if (granted.contains(HealthPermission.getReadPermission(RespiratoryRateRecord::class))) {
                       try {
-                          val resp = client.readRecords(ReadRecordsRequest(RespiratoryRateRecord::class, sysFilter))
-                          for (rec in resp.records) {
+                          val resp = readAllRecords(client, RespiratoryRateRecord::class, sysFilter)
+                          for (rec in resp) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
                               addWatch(rec.metadata.dataOrigin.packageName, 10L)
                               accFor(rec.time)?.respVals?.add(rec.metadata.dataOrigin.packageName to rec.rate)
@@ -4048,8 +4070,8 @@ jobs:
                   }
                   if (granted.contains(HealthPermission.getReadPermission(SkinTemperatureRecord::class))) {
                       try {
-                          val resp = client.readRecords(ReadRecordsRequest(SkinTemperatureRecord::class, sysFilter))
-                          for (rec in resp.records) {
+                          val resp = readAllRecords(client, SkinTemperatureRecord::class, sysFilter)
+                          for (rec in resp) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
                               val acc = accFor(rec.endTime) ?: accFor(rec.startTime) ?: continue
                               val stPkg = rec.metadata.dataOrigin.packageName
@@ -4062,8 +4084,8 @@ jobs:
                   }
                   if (granted.contains(HealthPermission.getReadPermission(Vo2MaxRecord::class))) {
                       try {
-                          val resp = client.readRecords(ReadRecordsRequest(Vo2MaxRecord::class, sysFilter))
-                          for (rec in resp.records) {
+                          val resp = readAllRecords(client, Vo2MaxRecord::class, sysFilter)
+                          for (rec in resp) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
                               val vPkg = rec.metadata.dataOrigin.packageName
                               addWatch(vPkg, 10L)
@@ -4073,8 +4095,8 @@ jobs:
                   }
                   if (granted.contains(HealthPermission.getReadPermission(BasalMetabolicRateRecord::class))) {
                       try {
-                          val resp = client.readRecords(ReadRecordsRequest(BasalMetabolicRateRecord::class, sysFilter))
-                          for (rec in resp.records) {
+                          val resp = readAllRecords(client, BasalMetabolicRateRecord::class, sysFilter)
+                          for (rec in resp) {
                               trackOrigin(rec.metadata.dataOrigin.packageName)
                               accFor(rec.time)?.bmrKcal = rec.basalMetabolicRate.inKilocaloriesPerDay
                           }
@@ -4084,7 +4106,7 @@ jobs:
                   // 3b. Antrenmanlar sıralamadan önce okunur (kaynak skoruna katkı verir)
                   if (granted.contains(HealthPermission.getReadPermission(ExerciseSessionRecord::class))) {
                       try {
-                          exRecsAll = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, sysFilter)).records
+                          exRecsAll = readAllRecords(client, ExerciseSessionRecord::class, sysFilter)
                           for (ex in exRecsAll) {
                               trackOrigin(ex.metadata.dataOrigin.packageName)
                               addWatch(ex.metadata.dataOrigin.packageName, 100L)
