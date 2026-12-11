@@ -24,6 +24,7 @@
   let loaded = false;
   let busy = false;
   let showGroup = false;
+  let shownSig = ""; // v294 — son çizilen grup görünümünün imzası; aynı veri geldiğinde yeniden çizilmez
   const JOIN_BASE = "https://vitalarc.alidincerozdemir.com/davet.html?join="; // v252 — önizlemeli davet sayfası
   const CONSENT_TXT = "Adım sayımın grupta görünmesine izin veriyorum (yalnız adım; başka veri paylaşılmaz)";
 
@@ -101,8 +102,11 @@
       if (!ch.error && Array.isArray(ch.data) && ch.data[0]) champ = ch.data[0];
     }
     loaded = true;
+    if (shownSig && shownSig === viewSig()) return;
     render();
   }
+
+  const viewSig = () => JSON.stringify([group, rows, champ, showGroup]);
 
   function emptyHtml() {
     return `<section class="card ch-card">
@@ -149,13 +153,9 @@
 
   // v258 — Pist: bir tur = haftalık hedef (70.000 = günde 10.000); hedefi geçen olursa tur onu kapsayacak kadar uzar.
   // ◦ işareti hedef temposu: haftanın geçen kısmına göre bu saatte olunması gereken yer.
-  // Noktalar başlangıç çizgisinden kendi yerlerine pist boyunca kayar (SMIL animateMotion, açılışta bir kez).
-  const LANES = [
-    "M170,15 H260 A60,60 0 0 1 260,135 H80 A60,60 0 0 1 80,15 Z",
-    "M170,26 H260 A49,49 0 0 1 260,124 H80 A49,49 0 0 1 80,26 Z",
-    "M170,4 H260 A71,71 0 0 1 260,146 H80 A71,71 0 0 1 80,4 Z",
-  ];
-  let trackAnimated = false;
+  // v294 — Noktalar doğrudan yerlerine çizilir; yalnız son bakıştan beri ilerleyen nokta eski yerinden yenisine kayar.
+  const LANE_R = [60, 49, 71]; // şerit yarıçapları (orta, iç, dış)
+  const LANE0 = "M170,15 H260 A60,60 0 0 1 260,135 H80 A60,60 0 0 1 80,15 Z";
   // v259 — Haftalık hedef grup başına (kurucu belirler; varsayılan 70.000).
   const goal = () => Number(group?.weekly_goal) || 70000;
   // v260 — haftada en fazla 2 değişiklik (Pazartesi 00:00 TR yenilenir); sunucu doğrular.
@@ -169,18 +169,33 @@
     return Math.max(0, Math.min(1, (Date.now() - start) / (7 * DAY)));
   }
 
-  // Orta şerit (LANES[0]) üzerinde oran → nokta.
-  function lanePoint(f) {
-    const r = 60, arc = Math.PI * r;
+  // Şerit (yarıçap r, merkez y=75) üzerinde oran → nokta; tur başlangıç çizgisinden (x=170) saat yönünde.
+  function lanePoint(f, r = 60) {
+    const arc = Math.PI * r;
     let d = (((f % 1) + 1) % 1) * (360 + 2 * arc);
-    if (d <= 90) return [170 + d, 15];
+    if (d <= 90) return [170 + d, 75 - r];
     d -= 90;
     if (d <= arc) { const a = d / r - Math.PI / 2; return [260 + r * Math.cos(a), 75 + r * Math.sin(a)]; }
     d -= arc;
-    if (d <= 180) return [260 - d, 135];
+    if (d <= 180) return [260 - d, 75 + r];
     d -= 180;
     if (d <= arc) { const a = d / r + Math.PI / 2; return [80 + r * Math.cos(a), 75 + r * Math.sin(a)]; }
-    return [80 + (d - arc), 15];
+    return [80 + (d - arc), 75 - r];
+  }
+  const at = (f, r) => {
+    const [x, y] = lanePoint(f, r);
+    return `translate(${x.toFixed(1)} ${y.toFixed(1)})`;
+  };
+
+  // v294 — Son görülen konumlar (bu cihazda, hafta + kişi başına oran): { w: week_start, f: { member_ref: oran } }.
+  const seenKey = () => `va_ch_seen_${uid}`;
+  function readSeen(week) {
+    try {
+      const o = JSON.parse(localStorage.getItem(seenKey()) || "null");
+      return o && o.w === week && o.f ? o.f : {}; // yeni hafta: herkes başlangıç çizgisinden
+    } catch (_) {
+      return {};
+    }
   }
 
   function trackHtml(meIdx) {
@@ -197,9 +212,7 @@
         while (lane < 2 && last[lane] >= 0 && last[lane] - f < 0.04) lane += 1;
         last[lane] = f;
         const letter = r.is_me ? "S" : String(r.display_name || "?").trim().charAt(0).toLocaleUpperCase("tr-TR") || "?";
-        return `<g class="ch-dot${r.is_me ? " is-me" : ""}">
-            <animateMotion begin="indefinite" dur="1.1s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="0.2 0.7 0.2 1"
-              keyPoints="0;${f.toFixed(4)}" path="${LANES[lane]}" />
+        return `<g class="ch-dot${r.is_me ? " is-me" : ""}" data-ref="${esc(r.member_ref)}" data-f="${f.toFixed(4)}" data-r="${LANE_R[lane]}" transform="${at(f, LANE_R[lane])}">
             <circle r="11" /><text y="4" text-anchor="middle">${esc(letter)}</text>
           </g>`;
       })
@@ -219,15 +232,15 @@
     }
     const wp = weekProgress();
     const pace = wp == null ? "" : (() => {
-      const [x, y] = lanePoint((GOAL * wp) / lap);
+      const [x, y] = lanePoint(Math.min(1, (GOAL * wp) / lap));
       return `<circle class="ch-track-pace" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" />`;
     })();
     const legend = shown
       .map((r) => `<span class="${r.is_me ? "is-me" : ""}"><i aria-hidden="true"></i>${r.is_me ? "Sen" : esc(r.display_name)} ${fmt(r.steps)}</span>`)
       .join("") + (pace ? `<span class="is-pace"><i aria-hidden="true"></i>hedef temposu</span>` : "");
     return `<svg class="ch-track" viewBox="0 -8 340 166" role="img" aria-label="Pist: ${esc(sub.toLocaleLowerCase("tr-TR"))} ${esc(big)}">
-        <path class="ch-track-lane" d="${LANES[0]}" />
-        <path class="ch-track-mid" d="${LANES[0]}" />
+        <path class="ch-track-lane" d="${LANE0}" />
+        <path class="ch-track-mid" d="${LANE0}" />
         <line class="ch-track-start" x1="170" y1="-4" x2="170" y2="34" />
         ${lap === GOAL ? `<text class="ch-track-sub" x="176" y="44">HEDEF ${fmt(GOAL)}</text>` : ""}
         ${pace}
@@ -254,17 +267,35 @@
     return `<p class="ch-note">Bu tempoyla Pazar ~<strong>${fmt(mine)}</strong> adım${tail}</p>`;
   }
 
+  // v294 — Son bakıştan beri ilerleyen noktalar eski yerinden pist boyunca yenisine kayar (rAF; değişiklik yoksa kıpırdamaz).
   function startTrack(el) {
-    const anims = el.querySelectorAll(".ch-track animateMotion");
-    if (!anims.length) return;
-    const quick = trackAnimated || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    anims.forEach((a) => {
-      if (quick) a.setAttribute("dur", "0.01s");
-      try {
-        a.beginElement();
-      } catch (_) {}
+    const dots = [...el.querySelectorAll(".ch-track .ch-dot")];
+    const week = rows[0]?.week_start;
+    if (!dots.length || !week) return;
+    const seen = readSeen(week);
+    const now = {};
+    const moves = [];
+    dots.forEach((g) => {
+      const ref = g.getAttribute("data-ref");
+      const f1 = Number(g.getAttribute("data-f"));
+      now[ref] = f1;
+      const f0 = Number.isFinite(seen[ref]) ? seen[ref] : 0;
+      if (f1 - f0 > 0.002) moves.push({ g, f0, f1, r: Number(g.getAttribute("data-r")) });
     });
-    trackAnimated = true;
+    try {
+      localStorage.setItem(seenKey(), JSON.stringify({ w: week, f: now }));
+    } catch (_) {}
+    if (!moves.length || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    moves.forEach((m) => m.g.setAttribute("transform", at(m.f0, m.r))); // boyamadan önce eski yere
+    const t0 = performance.now();
+    const DUR = 1100;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / DUR);
+      const e = 1 - Math.pow(1 - k, 3); // ease-out
+      moves.forEach((m) => m.g.setAttribute("transform", at(m.f0 + (m.f1 - m.f0) * e, m.r)));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 
   function groupHtml() {
@@ -358,6 +389,7 @@
   function render(errMsg) {
     const el = root();
     if (!el) return;
+    shownSig = "";
     if (!uid) {
       el.innerHTML = "";
       return;
@@ -367,6 +399,7 @@
       return;
     }
     el.innerHTML = errMsg ? `<p class="ch-note">${esc(errMsg)}</p>` : group ? (group.consented ? groupHtml() : consentHtml()) : emptyHtml();
+    if (!errMsg) shownSig = viewSig();
     startTrack(el);
   }
 
@@ -539,7 +572,6 @@
   // Sekme her açıldığında sıralama yenilenir (ör. eşitlemeden sonra).
   function open() {
     render();
-    trackAnimated = false; // taze veriyle gelen çizimde pist animasyonu yeniden oynar
     load();
   }
 
