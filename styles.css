@@ -20089,6 +20089,7 @@ html[data-theme="weather_sunny"] .va-hw-tile:where(:not(.va-ribbon-dark, .va-rib
 .wh-week-fig strong { font-family: var(--font-display, inherit); font-size: 40px; font-weight: 600; line-height: 1; }
 .wh-week-fig span { font-size: 14px; color: var(--text-secondary); }
 .wh-week-fig em { margin-left: auto; font-style: normal; font-size: 12.5px; color: var(--accent, var(--amber)); }
+.wh-week-note { font-size: 11px; color: var(--text-muted); } /* v283 — akıllı hedef: süreye göre haftalık dk */
 .wh-week-track { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
 .wh-week-track i { display: block; height: 100%; border-radius: 3px; background: var(--accent, var(--amber)); }
 .wh-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; }

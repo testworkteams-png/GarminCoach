@@ -6130,6 +6130,7 @@ function renderWorkoutWeeklyHero(recoveryInfo) {
   state._wkHub = {
     ...(state._wkHub || {}),
     weekAzm: activeZoneMin,
+    weekDurMin: Math.round(totalSec / 60), // v283 — akıllı hedef notu (süreye göre)
     weekSessions: sportActs.length,
     weekDays: dayNames.map((l, i) => {
       const dIso = shiftIsoDate(mondayIso, i);

@@ -58,6 +58,7 @@
       </span>
       <span class="wh-week-fig"><strong>${azm}</strong><span>/ ${WEEK_GOAL} dk</span><em>${left ? `${left} dk kaldı` : "Hedef tamam"}</em></span>
       <span class="wh-week-track"><i style="width:${pct}%"></i></span>
+      ${window.getUserGoals?.().smart ? `<span class="wh-week-note mono">Süreye göre ${esc(D.weekDurMin || 0)} / ${WEEK_GOAL} dk · Bugün kartı bunu kullanır</span>` : ""}
       <span class="wh-days">${bars}</span>
     </button>`;
   }
