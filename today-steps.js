@@ -72,9 +72,35 @@
         title = "30–45 dk orta yoğunlukta antrenman";
         why = r != null ? `Hazırlık puanın ${r}/100; orta yoğunluğa hazırsın.` : `Haftalık ${window.getUserGoals?.().activeMin || 150} dk aktif hedefine katkı.`;
       }
+      // v282 — Akıllı hedefler açıksa bugünün dakikası haftalık hedefin kalanından gelir: (hedef − pazartesiden düne yapılan) ÷ bugün dahil
+      // kalan gün; kaçan dakika ertesi güne katlanmaz, tamamlanan gün yarının hedefini büyütmez. 15–60 dk; hafif günde en çok 20,
+      // toparlanma gününde temelden yukarı çıkmaz. Ölçü antrenman süresidir (adımın ilerlemesiyle aynı); değişim yalnız okla gösterilir.
+      const baseMin = goalMin;
+      const G = window.getUserGoals?.() || {};
+      if (G.smart && goalMin && D.daysLeft) {
+        const left = Math.round(G.activeMin - (D.weekMinBefore || 0));
+        if (left <= 0) {
+          why += " Haftalık hedef tamam.";
+        } else {
+          let t = Math.max(15, Math.min(60, Math.round(left / D.daysLeft / 5) * 5));
+          if (baseMin === 20) t = Math.min(t, 20);
+          if (G.recovery) t = Math.min(t, baseMin);
+          if (t !== baseMin) {
+            const arrow = t > baseMin ? "↑ " : "↓ ";
+            title = title.startsWith("Antrenman:") ? `${title} · ${arrow}${t} dk` : baseMin === 20 ? `${arrow}${t} dk hafif antrenman ya da tempolu yürüyüş` : `${arrow}${t} dk orta yoğunlukta antrenman`;
+          }
+          goalMin = t;
+          why = `Haftanın kalanı ${left} dk · ${D.daysLeft} gün${r != null ? ` · hazırlık ${r}` : ""}`;
+        }
+      }
       const min = D.activityMinToday || 0;
       const manualMin = D.manualMinToday || 0;
-      const done = goalMin ? min >= goalMin : Boolean(D.activityToday);
+      let done = goalMin ? min >= goalMin : Boolean(D.activityToday);
+      // v282 — akşam kalan süre en çok temel hedef kadar istenir (büyük haftalık açık tek akşama yüklenmez)
+      if (goalMin && !done && nowHour >= 18 && goalMin - min > baseMin) {
+        goalMin = min + baseMin;
+        done = min >= goalMin;
+      }
       // v277 — İstanbul saatiyle akşam (18–22) kalan süre küçük bir yürüyüşe çevrilir; 22'den sonra yapılan kısım "kısmen" sayılır.
       let partial = false;
       if (goalMin && !done && nowHour >= 18 && nowHour < 22) {

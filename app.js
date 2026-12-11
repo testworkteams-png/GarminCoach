@@ -8177,7 +8177,7 @@ function getUserGoals() {
   const today = getIstanbulTodayIso();
   const changes = meta.changedOn === today ? meta.chg || {} : {};
   const stepDone = meta.stepDoneOn === today;
-  return { steps, stepsBase, recovery, changes, stepDone, activeMin: num(g.active_week_min) || 150, weightKg: num(g.weight_kg) };
+  return { smart: g.smart === true, steps, stepsBase, recovery, changes, stepDone, activeMin: num(g.active_week_min) || 150, weightKg: num(g.weight_kg) };
 }
 window.getUserGoals = getUserGoals;
 
@@ -8253,6 +8253,16 @@ window.getTodayStepsData = () => {
         .filter((a) => a.source_app === "manual" && getIstanbulIsoForDate(a.start_time_local) === today && !isMindfulActivity(a.activity_type))
         .reduce((t, a) => t + Number(a.duration_seconds || 0), 0) / 60
     ),
+    // v282 — akıllı hedefte günlük antrenman dakikası: bu hafta pazartesiden düne kadarki antrenman süresi ve bugün dahil kalan gün
+    weekMinBefore: Math.round(
+      (state.activities || [])
+        .filter((a) => {
+          const d = getIstanbulIsoForDate(a.start_time_local);
+          return d >= getMondayOfWeekIso(today) && d < today && !isMindfulActivity(a.activity_type);
+        })
+        .reduce((t, a) => t + Number(a.duration_seconds || 0), 0) / 60
+    ),
+    daysLeft: 7 - Math.round((Date.parse(today) - Date.parse(getMondayOfWeekIso(today))) / 86400000),
     bestWalk: state._bestWalk || null,
     wk: state._wkHub || null,
     userId: state.auth?.userId || "",
