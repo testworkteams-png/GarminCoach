@@ -3259,6 +3259,24 @@ jobs:
                   }
                   if (sdkCode != HealthConnectClient.SDK_AVAILABLE) return false
                   val kinds = (kindsCsv ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+                  // v1.0.60 — Kurulum kartı: arka plan okuma izni tek başına istenir (saha testinde birleşik istekte verilmedi).
+                  if (kinds.contains("background")) {
+                      CoroutineScope(Dispatchers.IO).launch {
+                          try {
+                              val client = HealthConnectClient.getOrCreate(context)
+                              if (!isFeatureAvailable(client, HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND)) {
+                                  onPermissionCallback(context, null)
+                                  return@launch
+                              }
+                              withContext(Dispatchers.Main) {
+                                  launcher.launch(setOf(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND))
+                              }
+                          } catch (_: Throwable) {
+                              onPermissionCallback(context, null)
+                          }
+                      }
+                      return true
+                  }
                   val perms = mutableSetOf<String>()
                   if (kinds.contains("blood_pressure")) {
                       perms.add(HealthPermission.getReadPermission(BloodPressureRecord::class))
@@ -5181,6 +5199,12 @@ jobs:
                       });
                   }
 
+                  // v1.0.60 — Web, requestPermissionsFor("background") desteğini buradan anlar (eski APK'da HC ayarları açılır).
+                  @JavascriptInterface
+                  public boolean supportsBackgroundRequest() {
+                      return true;
+                  }
+
                   @JavascriptInterface
                   public void setSyncScope(String scope) {
                       HealthConnectHelper.setSyncScope(MainActivity.this, scope);
@@ -5822,7 +5846,8 @@ jobs:
                   }
 
                   cleanupOldUpdateCache();
-                  requestPostNotifPermissionIfNeeded();
+                  // v1.0.60 — Bildirim izni açılışta sorulmaz: web "Kurulumu tamamla" kartı ilk değerden sonra, hatırlatma
+                  // modülleri (ilaç, tartı) kurulurken `requestNotificationPermission` köprüsüyle ister.
                   fetchFcmTokenAsync();
                   handleShareIntent(getIntent());
                   handleNotifRouteIntent(getIntent());

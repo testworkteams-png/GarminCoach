@@ -643,7 +643,34 @@
     }
   }
 
+  // v289 — Kurulum kartı: arka plan okuma izni tek başına istenir (APK v1.0.60+); eski APK'da Health Connect ayarları açılır.
+  let _bgPending = false;
+  function requestBackgroundAccess() {
+    const b = window.VitalArcHealthConnect;
+    if (typeof b?.supportsBackgroundRequest === "function" && typeof b.requestPermissionsFor === "function") {
+      _bgPending = true;
+      try {
+        b.requestPermissionsFor("background");
+      } catch (_) {
+        _bgPending = false;
+        openSettings();
+      }
+    } else {
+      openSettings();
+    }
+  }
+
   function onNativePermissionResult(statusJson) {
+    if (_bgPending) {
+      // Yalnız arka plan izni istendi: eşitleme ve "izinler onaylandı" mesajı yok; kontrol yenilenip kart çizilir.
+      _bgPending = false;
+      renderConnectionCard();
+      const redraw = () => window.VitalArcOnboarding?.renderProfileCard?.(deps.getSettings?.() || {});
+      const run = window.VitalArcHcDiag?.run;
+      if (run) run().then(redraw, redraw);
+      else redraw();
+      return;
+    }
     let parsed = null;
     try {
       parsed = typeof statusJson === "string" ? JSON.parse(statusJson) : statusJson;
@@ -782,6 +809,7 @@
     isHealthConnectUser,
     getStatus,
     requestPermissions,
+    requestBackgroundAccess,
     openSettings,
     syncNow,
     syncBackgroundConfigIfNeeded,

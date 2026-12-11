@@ -643,7 +643,8 @@
     if (hcUser && hasData && hcSt && diag && typeof diag.background_granted === "boolean") {
       // Health Connect ayarından dönüşte 12 saatlik kontrolü beklemeden: izin sayısı tamamsa arka plan da verilmiştir.
       const allGranted = Number(hcSt.total_permissions || 0) > 0 && Number(hcSt.granted_count) >= Number(hcSt.total_permissions);
-      items.push({ key: "bg", done: diag.background_granted || allGranted, lbl: "Arka planda okuma izni", why: "Uygulama kapalıyken de veri gelsin · Health Connect → Uygulama izinleri → VitalArc → Ek erişim" });
+      const direct = typeof hcB.supportsBackgroundRequest === "function";
+      items.push({ key: "bg", done: diag.background_granted || allGranted, lbl: "Arka planda okuma izni", why: direct ? "Uygulama kapalıyken de veri gelsin" : "Uygulama kapalıyken de veri gelsin · Health Connect → Uygulama izinleri → VitalArc → Ek erişim" });
     }
     if (hcUser && hasData && typeof hcB.isIgnoringBatteryOptimizations === "function") {
       items.push({ key: "battery", done: Boolean(hcB.isIgnoringBatteryOptimizations()), lbl: "Pil kısıtlamasını kaldır", why: "Gece eşitlemesi ertelenmesin · Pil → Kısıtlanmamış" });
@@ -660,7 +661,10 @@
       const app = window.VitalArcHcDiag?.sourceApp?.(_lastSettings || settingsNow());
       if (app && typeof hcB?.openSourceApp === "function") hcB.openSourceApp(app.pkg);
       else window.VitalArcHcDiag?.open?.();
-    } else if (key === "bg") hcB?.openHealthConnectSettings?.();
+    } else if (key === "bg") {
+      if (window.VitalArcHC?.requestBackgroundAccess) window.VitalArcHC.requestBackgroundAccess();
+      else hcB?.openHealthConnectSettings?.();
+    }
     else if (key === "battery") hcB?.openBatteryOptimizationSettings?.();
     else if (key === "notif") window.GarminNativeNotif?.requestNotificationPermission?.();
   }
