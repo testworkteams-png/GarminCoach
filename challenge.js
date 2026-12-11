@@ -59,16 +59,17 @@
     return document.getElementById("ch-root");
   }
 
+  // v295 — Son eşitleme: 3 saatten yeniyse saat (19:42); eskiyse "6 sa önce" / "dün" / tarih ve kehribar (stale).
   function syncLabel(iso) {
     const ms = Date.parse(String(iso || ""));
-    if (!Number.isFinite(ms)) return "henüz eşitlenmedi";
+    if (!Number.isFinite(ms)) return { txt: "eşitlenmedi", stale: true };
     const d = new Date(ms);
-    const hm = d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+    const age = Date.now() - ms;
+    if (age < 3 * 3600000) return { txt: d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }), stale: false };
     const day = (x) => new Date(x + 3 * 3600000).toISOString().slice(0, 10);
-    const today = day(Date.now());
-    if (day(ms) === today) return hm;
-    if (day(ms) === day(Date.now() - 86400000)) return "dün";
-    return d.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", timeZone: "Europe/Istanbul" });
+    if (day(ms) === day(Date.now())) return { txt: `${Math.floor(age / 3600000)} sa önce`, stale: true };
+    if (day(ms) === day(Date.now() - 86400000)) return { txt: "dün", stale: true };
+    return { txt: d.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", timeZone: "Europe/Istanbul" }), stale: true };
   }
 
   function errText(error) {
@@ -311,12 +312,14 @@
       ? rows.find((r) => Number(r.today_steps) === todayMax).member_ref
       : null;
     // v256 — Detay: kendi satırımda öndekine yetişmek için gereken günlük fazla adım.
+    // v295 — Diğer satırlarda: saat markası · son eşitleme (eskiyse kehribar). Bugünkü adım sağda, haftalık sayının altında.
     const detailLine = (r, i) => {
       if (r.is_me && i > 0 && daysRem) {
         const gap = (Number(rows[i - 1].steps) || 0) - (Number(r.steps) || 0) + 1;
-        return `${i}.'ye yetişmek için günde +${fmt(Math.ceil(gap / daysRem))}`;
+        return esc(`${i}.'ye yetişmek için günde\u00a0+${fmt(Math.ceil(gap / daysRem))}`);
       }
-      return `${r.device} · bugün ${fmt(r.today_steps)} · ${syncLabel(r.last_sync)}`;
+      const s = syncLabel(r.last_sync);
+      return `${esc(r.device)} · <span class="${s.stale ? "ch-stale" : ""}">${esc(s.txt)}</span>`;
     };
     const champHtml = champ
       ? `<section class="card ch-card ch-champ">
@@ -360,8 +363,8 @@
           .map(
             (r, i) => `<div class="ch-row${r.is_me ? " is-me" : ""}">
               <span class="ch-pos${i === 0 ? " is-first" : ""}">${i + 1}</span>
-              <span class="ch-who"><span class="ch-name">${r.is_me ? "Sen" : esc(r.display_name)}${r.member_ref === starRef ? ` <span class="ch-star" title="Bugünün yıldızı">⚡</span>` : ""}${Number(r.trophies) > 0 ? ` <span class="ch-badge" title="Kazandığı hafta">🏆 ${esc(r.trophies)}</span>` : ""}${r.is_owner ? ` <span class="ch-badge mono">KURUCU</span>` : ""}</span><span class="ch-muted mono">${esc(detailLine(r, i))}</span></span>
-              <span class="ch-steps">${fmt(r.steps)}</span>
+              <span class="ch-who"><span class="ch-name">${r.is_me ? "Sen" : esc(r.display_name)}${r.member_ref === starRef ? ` <span class="ch-star" title="Bugünün yıldızı">⚡</span>` : ""}${Number(r.trophies) > 0 ? ` <span class="ch-badge" title="Kazandığı hafta">🏆 ${esc(r.trophies)}</span>` : ""}${r.is_owner ? ` <span class="ch-badge mono">KURUCU</span>` : ""}</span><span class="ch-muted mono">${detailLine(r, i)}</span></span>
+              <span class="ch-num"><span class="ch-steps">${fmt(r.steps)}</span>${Number(r.today_steps) > 0 ? `<span class="ch-today mono">bugün +${fmt(r.today_steps)}</span>` : ""}</span>
               ${cheerBtn(r, i)}
             </div>`
           )

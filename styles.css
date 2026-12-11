@@ -20304,6 +20304,10 @@ html[data-theme="weather_sunny"] .va-hw-tile:where(:not(.va-ribbon-dark, .va-rib
 .ch-name { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ch-row.is-me .ch-name { font-weight: 600; }
 .ch-steps { flex: none; font-family: "Barlow Condensed", sans-serif; font-size: 22px; font-weight: 600; }
+.ch-num { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+.ch-num .ch-steps { line-height: 1.1; }
+.ch-today { font-size: 11px; color: var(--text-secondary); white-space: nowrap; }
+.ch-stale { color: var(--accent, #d4943a); }
 .ch-actions { display: flex; gap: 10px; }
 .ch-btn { min-height: 48px; border-radius: 24px; padding: 0 18px; }
 .ch-btn-primary { flex: 1; background: var(--accent, #d4943a); border-color: var(--accent, #d4943a); color: var(--bg, #131412); font-weight: 600; }
@@ -20615,7 +20619,7 @@ html[data-theme="weather_sunny"] #telemetry-ribbon[data-atmo="weather_sunny"]:no
 .ch-cheer { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border); background: transparent;
   font-size: 18px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
 .ch-cheer:active { transform: scale(0.92); }
-.ch-cheer.is-done { color: var(--text-secondary); font-size: 15px; cursor: default; }
+.ch-cheer.is-done { width: 24px; border: none; color: var(--text-secondary); font-size: 15px; cursor: default; }
 .ch-owner-tools { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
 .ch-member { min-height: 40px; }
 .ch-kick { border: none; background: transparent; color: #d9776a; font: inherit; font-size: 14px; cursor: pointer; min-height: 40px; padding: 0 4px; }
@@ -20626,6 +20630,7 @@ html[data-theme="weather_sunny"] #telemetry-ribbon[data-atmo="weather_sunny"]:no
 .ch-menu .quick-action-chevron { transition: transform 0.15s ease; }
 .ch-menu .quick-action-chevron.is-open { transform: rotate(90deg); }
 .ch-who .ch-muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-row.is-me .ch-who .ch-muted { white-space: normal; } /* v295 — "yetişmek için" satırı sağdaki bugün sütunuyla sığmazsa alta kayar */
 
 /* v256 — Mücadele pisti (challenge.js trackHtml) */
 .ch-track { display: block; width: 100%; height: auto; margin: 4px 0 0; overflow: visible; }
