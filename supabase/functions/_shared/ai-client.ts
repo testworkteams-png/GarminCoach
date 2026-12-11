@@ -458,20 +458,55 @@ async function callGeminiProvider(
   };
 }
 
-// 2026-12-11 — Ortak havuz ikinci sağlayıcısı: Gemini zinciri yanıt veremezse (kota, 503, zaman aşımı) yalnız metin istekleri
-// Groq'a (OpenAI uyumlu API) gider. GROQ_API_KEY secret'ı yoksa devre dışıdır. Modeller GROQ_MODELS (virgülle) ile
+// 2026-12-11 — Ortak havuz yedek sağlayıcıları: Gemini zinciri yanıt veremezse (kota, 503, zaman aşımı) yalnız metin istekleri
+// önce Groq'a (OpenAI uyumlu API) gider. GROQ_API_KEY secret'ı yoksa devre dışıdır. Modeller GROQ_MODELS (virgülle) ile
 // değiştirilebilir; varsayılanlar 2026-12-11'de Groq ücretsiz katmanında JSON modunu destekleyen üretim modelleridir.
 // Groq API verisini eğitimde kullanmaz, kötüye kullanım denetimi için en çok 30 gün saklar.
-const DEFAULT_GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"];
-const GROQ_RESERVE_MS = 12000;
+// Üçüncü sağlayıcı: Cloudflare Workers AI (CLOUDFLARE_AI_TOKEN + CLOUDFLARE_ACCOUNT_ID; modeller CLOUDFLARE_AI_MODELS).
+// Ücretsiz planda günde 10.000 Neuron (~110 istek); içerik eğitimde kullanılmaz, saklanmaz (zero data retention).
+interface PoolFallback {
+  tagPrefix: string;
+  url: string;
+  apiKey: string;
+  models: string[];
+}
+const POOL_FALLBACK_RESERVE_MS = 10000;
 
-async function callGroqPool(apiKey: string, req: AiJsonRequest, meter: AiMeter, deadline: number): Promise<AiJsonResult> {
-  const debug: string[] = [];
-  const envModels = (Deno.env.get("GROQ_MODELS") || "")
+function envModelList(name: string, defaults: string[]): string[] {
+  const list = (Deno.env.get(name) || "")
     .split(",")
     .map((m) => m.trim())
-    .filter((m) => m && MODEL_ID_REGEX.test(m));
-  const models = envModels.length ? envModels : DEFAULT_GROQ_MODELS;
+    .filter((m) => m.length <= 80 && /^[@a-zA-Z0-9._:/-]+$/.test(m)); // Cloudflare model adları '@' ile başlar
+  return list.length ? list : defaults;
+}
+
+function resolvePoolFallbacks(): PoolFallback[] {
+  const out: PoolFallback[] = [];
+  const groqKey = (Deno.env.get("GROQ_API_KEY") || "").trim();
+  if (groqKey) {
+    out.push({
+      tagPrefix: "groq",
+      url: "https://api.groq.com/openai/v1/chat/completions",
+      apiKey: groqKey,
+      models: envModelList("GROQ_MODELS", ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]),
+    });
+  }
+  const cfToken = (Deno.env.get("CLOUDFLARE_AI_TOKEN") || "").trim();
+  const cfAccount = (Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "").trim();
+  if (cfToken && /^[0-9a-f]{32}$/i.test(cfAccount)) {
+    out.push({
+      tagPrefix: "cloudflare",
+      url: `https://api.cloudflare.com/client/v4/accounts/${cfAccount}/ai/v1/chat/completions`,
+      apiKey: cfToken,
+      models: envModelList("CLOUDFLARE_AI_MODELS", ["@cf/meta/llama-3.3-70b-instruct-fp8-fast"]),
+    });
+  }
+  return out;
+}
+
+async function callPoolFallback(fb: PoolFallback, req: AiJsonRequest, meter: AiMeter, deadline: number): Promise<AiJsonResult> {
+  const debug: string[] = [];
+  const models = fb.models;
   const baseSystem = req.systemPrompt ? String(req.systemPrompt).trim() : "";
   const sysText = `${baseSystem ? `${baseSystem}\n` : ""}Yanıtını yalnızca geçerli bir JSON nesnesi olarak döndür.`;
   const maxOut = req.maxOutputTokens ?? 1100;
@@ -479,14 +514,15 @@ async function callGroqPool(apiKey: string, req: AiJsonRequest, meter: AiMeter, 
   let lastCode = "PROVIDER_ERROR";
   let lastStatus: number | undefined;
   for (const modelId of models) {
-    const tag = `groq/${modelId}`;
+    const tag = `${fb.tagPrefix}/${modelId}`;
     const remaining = deadline - Date.now();
     if (remaining < 2500) {
       lastCode = "TIMEOUT";
       debug.push(`${tag}:DEADLINE`);
       break;
     }
-    const isGptOss = /gpt-oss/i.test(modelId);
+    // Groq'a özgü düşünme ayarları yalnız Groq'taki gpt-oss modellerine gider; Cloudflare `max_tokens` alır.
+    const isGroqGptOss = fb.tagPrefix === "groq" && /gpt-oss/i.test(modelId);
     const body: Record<string, unknown> = {
       model: modelId,
       messages: [
@@ -495,10 +531,11 @@ async function callGroqPool(apiKey: string, req: AiJsonRequest, meter: AiMeter, 
       ],
       response_format: { type: "json_object" },
       temperature: req.temperature ?? 0.25,
-      // gpt-oss düşünme tokenları çıktı sınırından düşer: kısa düşünme + pay.
-      max_completion_tokens: isGptOss ? maxOut + 1024 : maxOut,
     };
-    if (isGptOss) {
+    // gpt-oss düşünme tokenları çıktı sınırından düşer: kısa düşünme + pay.
+    if (fb.tagPrefix === "groq") body.max_completion_tokens = isGroqGptOss ? maxOut + 1024 : maxOut;
+    else body.max_tokens = maxOut;
+    if (isGroqGptOss) {
       body.reasoning_effort = "low";
       body.include_reasoning = false;
     }
@@ -506,9 +543,9 @@ async function callGroqPool(apiKey: string, req: AiJsonRequest, meter: AiMeter, 
       meter.attempts += 1;
       meter.lastModel = tag;
       if (!meter.modelsTried.includes(tag)) meter.modelsTried.push(tag);
-      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      const res = await fetch(fb.url, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${fb.apiKey}` },
         signal: AbortSignal.timeout(remaining),
         body: JSON.stringify(body),
       });
@@ -526,7 +563,10 @@ async function callGroqPool(apiKey: string, req: AiJsonRequest, meter: AiMeter, 
       const data = await res.json();
       meter.inputTokens += Number(data?.usage?.prompt_tokens) || 0;
       meter.outputTokens += Number(data?.usage?.completion_tokens) || 0;
-      const parsed = extractJsonObject(String(data?.choices?.[0]?.message?.content || ""));
+      const content = data?.choices?.[0]?.message?.content;
+      const parsed = content && typeof content === "object" && !Array.isArray(content)
+        ? content
+        : extractJsonObject(String(content || ""));
       if (parsed) {
         return {
           ok: true,
@@ -1082,9 +1122,10 @@ async function callAiJsonInner(config: UserAiConfig, req: AiJsonRequest, meter: 
         debug: ["NO_API_KEY"],
       };
     }
-    // 2026-12-11 — Groq anahtarı varsa ve istek dosyasızsa Gemini zincirine Groq için süre bırakılır; Gemini başarısızsa Groq denenir.
-    const groqKey = (Deno.env.get("GROQ_API_KEY") || "").trim();
-    if (!groqKey || req.files?.length) {
+    // 2026-12-11 — Yedek sağlayıcı (Groq → Cloudflare) varsa ve istek dosyasızsa Gemini zincirine her yedek için süre
+    // bırakılır; Gemini başarısızsa yedekler sırayla denenir, her biri sonrakilere de süre bırakır.
+    const fallbacks = resolvePoolFallbacks();
+    if (!fallbacks.length || req.files?.length) {
       return await callGeminiProvider(sysKey, "system", false, null, req, meter);
     }
     const total = req.totalDeadlineMs ?? 50000;
@@ -1094,13 +1135,18 @@ async function callAiJsonInner(config: UserAiConfig, req: AiJsonRequest, meter: 
       "system",
       false,
       null,
-      { ...req, totalDeadlineMs: Math.max(5000, total - GROQ_RESERVE_MS) },
+      { ...req, totalDeadlineMs: Math.max(5000, total - POOL_FALLBACK_RESERVE_MS * fallbacks.length) },
       meter
     );
     if (gem.ok) return gem;
-    const groq = await callGroqPool(groqKey, req, meter, overallDeadline);
-    const debug = [...gem.debug, ...groq.debug];
-    return groq.ok ? { ...groq, debug } : { ...gem, debug };
+    const debug = [...gem.debug];
+    for (let i = 0; i < fallbacks.length; i++) {
+      const later = fallbacks.length - 1 - i;
+      const fb = await callPoolFallback(fallbacks[i], req, meter, overallDeadline - later * (POOL_FALLBACK_RESERVE_MS - 2000));
+      debug.push(...fb.debug);
+      if (fb.ok) return { ...fb, debug };
+    }
+    return { ...gem, debug };
   }
 
   const key = (config.apiKey || "").trim();
