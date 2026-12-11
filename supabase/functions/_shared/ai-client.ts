@@ -82,10 +82,11 @@ export interface AiJsonResult {
 const VALID_PROVIDERS = new Set<AiProvider>(["system", "gemini", "openai", "anthropic"]);
 const MODEL_ID_REGEX = /^[a-zA-Z0-9._:/-]+$/;
 
+// 2026-12-11 — Sıra öz-test ve saha verisine göre: 3.6-flash kısa istemde bile 15 sn zaman aşımına düştü, sona alındı.
 const DEFAULT_GEMINI_MODELS = [
-  "models/gemini-3.6-flash",
   "models/gemini-3.5-flash-lite",
   "models/gemini-3.8-flash",
+  "models/gemini-3.6-flash",
 ];
 
 const DEFAULT_GEMINI_PDF_MODELS = [
