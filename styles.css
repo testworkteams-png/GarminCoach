@@ -18774,6 +18774,7 @@ body.va-ob-open { overflow: hidden; }
 .va-ob-lead { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text-secondary); }
 .va-ob-hint { margin: -6px 0 2px; font-size: 13px; color: var(--text-muted); }
 .va-ob-legal { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.va-ob-steps { margin: 2px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.45; color: var(--text-secondary); }
 .va-ob-options { display: grid; gap: 8px; }
 .va-ob-options.is-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .va-ob-options.is-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }

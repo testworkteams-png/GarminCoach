@@ -100,6 +100,7 @@
     saving: false,
     autoShown: false,
     full: false,
+    gate: false,
   };
 
   function esc(v) {
@@ -247,8 +248,60 @@
     el.querySelector(".va-ob-card")?.scrollTo?.(0, 0);
   }
 
+  // v268 — Samsung / Fitbit verisi Health Connect üzerinden yalnız Android uygulamasına gelir. Web'de bu kullanıcıya anket
+  // yerine "uygulamayı indir" ekranı açılır; onboarding_survey_due açık kaldığı için anket uygulamadaki ilk girişte açılır.
+  function needsAppFirst(s) {
+    const brand = String(s.device_brand || "").toLowerCase();
+    if (brand !== "samsung" && brand !== "fitbit") return false;
+    return !(window.VitalArcApp || window.VitalArcHealthConnect || window.Capacitor?.isNativePlatform?.());
+  }
+
+  function appGateHtml() {
+    const s = settingsNow();
+    const first = String(s.display_name || "").trim().split(/\s+/)[0] || "";
+    const watch = String(s.device_brand).toLowerCase() === "fitbit" ? "Fitbit / Pixel Watch" : "Galaxy Watch";
+    const onAndroid = /Android/i.test(navigator.userAgent || "");
+    const download = onAndroid
+      ? `<div class="quick-actions-list">
+          <button type="button" class="quick-action-item" data-ob-apk>
+            <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span>
+            <div class="quick-action-body">
+              <strong>Android uygulamasını indir</strong>
+              <span>Son sürüm APK · GitHub</span>
+            </div>
+            <span class="quick-action-chevron" aria-hidden="true">›</span>
+          </button>
+        </div>`
+      : `<p class="va-ob-legal">Bu adımı Android telefonundan yap: telefonunda vitalarc.alidincerozdemir.com adresini açıp giriş yapınca indirme bağlantısı bu ekranda çıkar.</p>`;
+    return `
+      <div class="va-ob-hero">
+        <div class="va-ob-kicker" lang="en">VitalArc</div>
+        <h2 id="va-ob-title" class="va-ob-title">${first ? `Hesabın hazır, ${esc(first)}` : "Hesabın hazır"}</h2>
+        <p class="va-ob-lead">${watch} verilerin Health Connect üzerinden yalnızca VitalArc Android uygulamasına gelir. Kurulumun geri kalanı uygulamada.</p>
+        <ol class="va-ob-steps">
+          <li>Uygulamayı indirip kur. Android "bilinmeyen uygulama" izni isteyebilir.</li>
+          <li>Uygulamada aynı hesapla giriş yap (e-posta ya da Google).</li>
+          <li>2 kısa soruyu yanıtla ve Health Connect'i bağla.</li>
+        </ol>
+      </div>
+      ${download}
+      <div class="va-ob-actions">
+        <button type="button" class="va-ob-btn" data-ob-gate-close>Şimdilik kapat</button>
+        <button type="button" class="va-ob-btn" data-ob-gate-survey>Anketi burada yap</button>
+      </div>`;
+  }
+
+  function openAppGate() {
+    st.gate = true;
+    const el = ensureOverlay();
+    el.innerHTML = `<div class="va-ob-card">${appGateHtml()}</div>`;
+    el.classList.remove("hidden");
+    document.body.classList.add("va-ob-open");
+  }
+
   function open(opts) {
     if (!st.ctx) return;
+    st.gate = false;
     st.answers = blankAnswers(settingsNow().onboarding_survey);
     // Ayarlar → Hedeflerim'den (anket önceden yapılmışsa) tüm sorular açılır; ilk girişte hızlı 2 soru.
     st.full = Boolean(opts?.full);
@@ -622,9 +675,12 @@
   // ---------- Olay delegasyonu ----------
   document.addEventListener("click", (e) => {
     const t = e.target.closest?.(
-      "[data-ob-pick],[data-ob-next],[data-ob-back],[data-ob-skip],[data-ob-finish],[data-ob-open],[data-ob-go],[data-ob-more],[data-ob-profile-field],[data-ob-profile-snooze],[data-ob-fb-rate],[data-ob-fb-send],[data-ob-fb-snooze]"
+      "[data-ob-pick],[data-ob-next],[data-ob-back],[data-ob-skip],[data-ob-finish],[data-ob-open],[data-ob-go],[data-ob-more],[data-ob-profile-field],[data-ob-profile-snooze],[data-ob-fb-rate],[data-ob-fb-send],[data-ob-fb-snooze],[data-ob-apk],[data-ob-gate-close],[data-ob-gate-survey]"
     );
     if (!t) return;
+    if (t.hasAttribute("data-ob-apk")) return window.VitalArcUpdater?.openApkDownload?.();
+    if (t.hasAttribute("data-ob-gate-close")) return close();
+    if (t.hasAttribute("data-ob-gate-survey")) return open();
     if (t.hasAttribute("data-ob-profile-field")) return goProfileField(t.getAttribute("data-ob-profile-field"));
     if (t.hasAttribute("data-ob-fb-rate")) {
       const r = Number(t.getAttribute("data-ob-fb-rate"));
@@ -675,7 +731,8 @@
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !document.getElementById("va-onboarding")?.classList.contains("hidden")) {
-      if (steps()[st.step] === "intro") skip();
+      if (st.gate) close();
+      else if (steps()[st.step] === "intro") skip();
       else close();
     }
   });
@@ -686,7 +743,8 @@
     const s = settingsNow();
     if (!st.autoShown && s.onboarding_survey_due === true && !s.onboarding_survey) {
       st.autoShown = true;
-      open();
+      if (needsAppFirst(s)) openAppGate();
+      else open();
     }
   }
 
