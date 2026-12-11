@@ -3097,11 +3097,12 @@ function renderDashboard() {
   }
   const stripEl = document.getElementById("hourly-walk-strip");
   if (stripEl) {
+    // v281 — saatlik liste yalnız bugünün saatleri (gece yarısından sonrası gösterilmez)
     stripEl.innerHTML = slots
+      .filter((slot) => !slot.day_offset)
       .map((slot, idx) => {
         const isCurrent = idx === 0;
         const isBest = slot === bestSlot;
-        const isTomorrowStart = slot.day_offset === 1 && slot.hour === "00:00";
         const slotMeta = aqiLevelMeta(slot.aqi, slot.dial_level);
         let flagText = "&nbsp;";
         let flagCls = "";
@@ -3114,9 +3115,6 @@ function renderDashboard() {
         } else if (isCurrent) {
           flagText = "Şimdi";
           flagCls = "is-now";
-        } else if (isTomorrowStart) {
-          flagText = "Yarın";
-          flagCls = "is-next";
         }
         const windShort = slot.wind_kmh != null && Number.isFinite(Number(slot.wind_kmh)) ? Math.round(Number(slot.wind_kmh)) : "--";
         return `
