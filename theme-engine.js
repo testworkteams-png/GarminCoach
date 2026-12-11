@@ -1925,7 +1925,7 @@
     if (badgeEl) {
       badgeEl.textContent =
         overrideMode === "auto"
-          ? `Otomatik · ${active.shortLabel}`
+          ? `Canlı · ${active.shortLabel}`
           : `Önizleme · ${active.shortLabel}`;
       badgeEl.className = `badge ${overrideMode === "auto" ? "badge-ok" : "badge-info"}`;
     }
@@ -1934,8 +1934,8 @@
     if (summaryEl) {
       summaryEl.innerHTML =
         overrideMode === "auto"
-          ? `<strong>Otomatik atmosfer:</strong> ${escapeStr(active.reason || active.name)}`
-          : `<strong>Manuel önizleme:</strong> ${escapeStr(active.name)} · Canlı moda dönmek için Otomatik seçin`;
+          ? `<strong>Canlı atmosfer:</strong> ${escapeStr(active.reason || active.name)}`
+          : `<strong>Manuel önizleme:</strong> ${escapeStr(active.name)} · Canlı moda dönmek için Canlı atmosfer seçin`;
     }
 
     const upcomingEl = document.getElementById("theme-upcoming-info");

@@ -337,6 +337,7 @@ function setupTabs() {
       const target = btn.getAttribute("data-tab");
       if (!VALID_TABS.has(target)) return;
       const prevTab = state._activeTab;
+      if (prevTab === "settings" && target !== "settings" && (state.settingsSubTab || "general") === "general" && !confirmLeaveSettingsForm()) return;
       // v221 — Sağlık'tayken Sağlık'a yeniden dokunmak Özet'e döndürür (alt sekmelerin "ana sayfası").
       if (prevTab === "health" && target === "health" && e.isTrusted &&
           document.getElementById("health-panel-overview")?.classList.contains("hidden")) {
@@ -8933,6 +8934,7 @@ window.exportArchivePdf = async function () {
 window.switchSettingsSubTab = function (sub) {
   const valid =
     sub === "connections" || sub === "notifications" || sub === "account" ? sub : "general";
+  if ((state.settingsSubTab || "general") === "general" && valid !== "general" && !confirmLeaveSettingsForm()) return;
   state.settingsSubTab = valid;
   document.querySelectorAll("#settings-sub-nav .st-sub-btn").forEach((btn) => {
     const active = btn.getAttribute("data-settings-sub") === valid;
@@ -9116,6 +9118,7 @@ function renderSettings(force = false) {
       document.getElementById("inp-spo2-warn").value = spo2Warn;
     }
 
+    applyAdaptiveThresholdLock();
     const threshSumEl = document.getElementById("st-thresholds-summary");
     if (threshSumEl) {
       threshSumEl.textContent = `RHR ${rhrBase}/${rhrWarn} · HRV ${hrvMin}/${hrvWarn} · SpO₂ %${spo2Warn}`;
@@ -9231,8 +9234,35 @@ const DEFAULT_BIOMETRIC_THRESHOLDS = {
   spo2_warn_threshold: 91,
 };
 
+// v269 — Otomatik ayar açıkken nabız/HRV eşiklerini motor yazar (calibrateAdaptiveBaselinesIfNeeded); form bu dört alanı
+// salt okunur gösterir, kayıtlı değerle tazeler ve kayıtta göndermez (eski form değeri kalibrasyonu ezmesin).
+const ADAPTIVE_THRESHOLD_FIELDS = [
+  ["inp-rhr-base", "base_rhr"],
+  ["inp-rhr-warn", "rhr_warn_threshold"],
+  ["inp-hrv-min", "base_hrv_min"],
+  ["inp-hrv-warn", "hrv_warn_threshold"],
+];
+function applyAdaptiveThresholdLock() {
+  const on = Boolean(document.getElementById("toggle-adaptive-baselines")?.checked);
+  const s = state.settings || {};
+  ADAPTIVE_THRESHOLD_FIELDS.forEach(([id, key]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.disabled = on;
+    if (on) el.value = s[key] ?? DEFAULT_BIOMETRIC_THRESHOLDS[key];
+  });
+  const note = document.getElementById("st-thresholds-note");
+  if (note) {
+    note.textContent = on
+      ? "Nabız ve HRV sınırları verinden otomatik ayarlanıyor; elle değiştirmek için otomatik ayarı kapat"
+      : "Uyarılar bu sınırlara göre verilir";
+  }
+  return on;
+}
+
 window.updateSettingsDirtyState = function () {
   const s = state.settings;
+  const adaptiveOn = applyAdaptiveThresholdLock();
   const rhrBaseEl = document.getElementById("inp-rhr-base");
   const rhrWarnEl = document.getElementById("inp-rhr-warn");
   const hrvMinEl = document.getElementById("inp-hrv-min");
@@ -9268,10 +9298,6 @@ window.updateSettingsDirtyState = function () {
   };
   const curBirthDate = (document.getElementById("inp-birth-date")?.value || "").trim();
   const savedBirthDate = window.GarminProfile?.formatBirthDateTr?.(s.birth_date) || "";
-  const curShowZ = document.getElementById("toggle-show-zodiac-badge")?.checked;
-  const savedShowZ = s.show_zodiac_badge !== false;
-  const curShowG = document.getElementById("toggle-show-gender-badge")?.checked;
-  const savedShowG = s.show_gender_badge !== false;
   const curAdap = document.getElementById("toggle-adaptive-baselines")?.checked;
   const savedAdap = Boolean(s.adaptive_baselines);
 
@@ -9287,6 +9313,7 @@ window.updateSettingsDirtyState = function () {
   ];
 
   const hasNumChange = numPairs.some(([id, savedVal]) => {
+    if (adaptiveOn && ADAPTIVE_THRESHOLD_FIELDS.some(([f]) => f === id)) return false;
     const el = document.getElementById(id);
     return el ? Number(el.value) !== Number(savedVal) : false;
   });
@@ -9299,8 +9326,6 @@ window.updateSettingsDirtyState = function () {
     curFocus !== savedFocus ||
     !sameOptNum(curHeight, s.height_cm) ||
     !sameOptNum(curWeight, s.weight_kg) ||
-    (curShowG != null && curShowG !== savedShowG) ||
-    (curShowZ != null && curShowZ !== savedShowZ) ||
     curBirthDate !== savedBirthDate ||
     (curAdap != null && curAdap !== savedAdap) ||
     !sameOptNum(document.getElementById("inp-goal-steps")?.value, s.goals?.steps_daily) ||
@@ -9310,6 +9335,34 @@ window.updateSettingsDirtyState = function () {
   state._settingsFormDirty = isDirty;
   dirtyEl.classList.toggle("hidden", !isDirty);
 };
+
+// v269 — Rozet anahtarları Tema gibi anında kaydedilir ("Değişiklikleri kaydet"i beklemez).
+window.saveBadgePrefs = async function () {
+  const genderEl = document.getElementById("toggle-show-gender-badge");
+  const zodiacEl = document.getElementById("toggle-show-zodiac-badge");
+  const patch = { show_gender_badge: genderEl?.checked !== false, show_zodiac_badge: zodiacEl?.checked !== false };
+  try {
+    if (!state.auth.userId) throw new Error("Oturum bulunamadı");
+    const { error } = await sb.from("athlete_settings").update(patch).eq("user_id", state.auth.userId);
+    if (error) throw new Error(error.message);
+    await loadAllData();
+    showToast("Görünüm kaydedildi");
+  } catch (err) {
+    if (genderEl) genderEl.checked = state.settings?.show_gender_badge !== false;
+    if (zodiacEl) zodiacEl.checked = state.settings?.show_zodiac_badge !== false;
+    showToast(`Görünüm kaydedilemedi: ${err.message}`);
+  }
+};
+
+// v269 — Profil formunda kaydedilmemiş değişiklik varken ekrandan çıkılırsa sorulur; "Tamam" değişiklikleri atar.
+function confirmLeaveSettingsForm() {
+  if (!state._settingsFormDirty) return true;
+  if (!window.confirm("Profil ekranında kaydedilmemiş değişiklikler var. Kaydetmeden çıkılsın mı?")) return false;
+  state._settingsFormDirty = false;
+  renderSettings(true);
+  window.updateSettingsDirtyState?.();
+  return true;
+}
 
 window.resetBiometricThresholds = function () {
   const fieldMap = {
@@ -9324,7 +9377,7 @@ window.resetBiometricThresholds = function () {
   };
   Object.entries(fieldMap).forEach(([id, val]) => {
     const el = document.getElementById(id);
-    if (el) el.value = val;
+    if (el && !el.disabled) el.value = val;
   });
   window.updateSettingsDirtyState();
   showToast("Eşikler varsayılan değerlere çekildi · Uygulamak için kaydedin");
@@ -9698,8 +9751,20 @@ window.quickSetCity = async function (city) {
     await detectLiveBrowserGps(false);
     return;
   }
-  document.getElementById("inp-city").value = city;
-  await saveSettings(new Event("submit"));
+  // v269 — Yalnız şehir kaydedilir; formdaki kaydedilmemiş diğer alanlar (boy, marka, eşik) birlikte gönderilmez.
+  try {
+    showToast(`Konum ${city} olarak ayarlanıyor...`);
+    const res = await apiCall({ action: "update_settings", manual_city_override: city });
+    const json = await res.json();
+    if (!res.ok || json.ok === false) throw new Error(json.error || "Konum kaydedilemedi");
+    const cityInp = document.getElementById("inp-city");
+    if (cityInp) cityInp.value = city;
+    await loadAllData();
+    window.updateSettingsDirtyState?.();
+    showToast(`Konum: ${json.loc?.active_city || city}`);
+  } catch (err) {
+    showToast(`Konum hatası: ${err.message}`);
+  }
 };
 
 window.saveSettings = async function (ev) {
@@ -9760,14 +9825,13 @@ window.saveSettings = async function (ev) {
     device_brand: deviceBrand,
     device_model: watchModel || null,
     ...(deviceCaps ? { device_capabilities: deviceCaps } : {}),
-    show_gender_badge: document.getElementById("toggle-show-gender-badge")?.checked !== false,
-    show_zodiac_badge: document.getElementById("toggle-show-zodiac-badge")?.checked !== false,
     ...(birthDateParsed ? { birth_date: birthDateParsed.iso, birth_year: birthDateParsed.year } : {}),
     adaptive_baselines: Boolean(document.getElementById("toggle-adaptive-baselines")?.checked),
   };
   for (const [k, r] of checks) {
     if (r.val !== null) payload[k] = r.val;
   }
+  if (payload.adaptive_baselines) ADAPTIVE_THRESHOLD_FIELDS.forEach(([, k]) => delete payload[k]);
   const saveBtn = document.getElementById("btn-save-settings");
   const prevBtnText = saveBtn?.textContent || "Değişiklikleri kaydet";
   if (saveBtn) {
@@ -11158,7 +11222,7 @@ window.logoutApp = async function () {
   document.getElementById("notif-drawer")?.classList.add("hidden");
   document.getElementById("alerts-drawer")?.classList.add("hidden");
   document.getElementById("garmin-setup-banner")?.classList.add("hidden");
-  ["nav-btn-admin", "profile-menu-admin", "me-row-admin", "cycle-dashboard-card", "health-sub-btn-cycle", "body-sub-btn-cycle", "ribbon-gender-badge", "side-gender-badge"].forEach((id) => {
+  ["nav-btn-admin", "profile-menu-admin", "me-row-admin", "st-sys-admin-tasks", "cycle-dashboard-card", "health-sub-btn-cycle", "body-sub-btn-cycle", "ribbon-gender-badge", "side-gender-badge"].forEach((id) => {
     document.getElementById(id)?.classList.add("hidden");
   });
   const coachReply = document.getElementById("coach-chat-reply");

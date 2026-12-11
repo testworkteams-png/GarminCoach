@@ -1851,6 +1851,7 @@
                     <div class="field">
                       <label for="inp-weight">Kilo (kg)</label>
                       <input id="inp-weight" type="number" step="any" min="30" max="250" inputmode="decimal" placeholder="62" />
+                      <small class="st-field-hint">Yeni tartı ölçümü gelince kendiliğinden güncellenir</small>
                     </div>
                     <div class="field">
                       <label for="inp-gender">Cinsiyet</label>
@@ -1996,7 +1997,7 @@
                         <div class="st-toggle-sub">Üst şerit ve yan profil kartında zarif simge olarak görünür</div>
                       </div>
                       <label class="toggle-switch" aria-label="Cinsiyet İşaretini Göster">
-                        <input type="checkbox" id="toggle-show-gender-badge" checked />
+                        <input type="checkbox" id="toggle-show-gender-badge" checked onchange="saveBadgePrefs()" />
                         <span class="toggle-slider"></span>
                       </label>
                     </div>
@@ -2006,7 +2007,7 @@
                         <div class="st-toggle-sub">Doğum tarihinden hesaplanır; yalnızca süs amaçlıdır (Pro plan)</div>
                       </div>
                       <label class="toggle-switch" aria-label="Burç Simgesini Göster">
-                        <input type="checkbox" id="toggle-show-zodiac-badge" checked />
+                        <input type="checkbox" id="toggle-show-zodiac-badge" checked onchange="saveBadgePrefs()" />
                         <span class="toggle-slider"></span>
                       </label>
                     </div>
@@ -2023,14 +2024,14 @@
                 <header class="st-group-head">
                   <div>
                     <h3 class="st-group-title">Gelişmiş</h3>
-                    <p class="st-group-sub">Uyarı eşikleri · ilk 5 günde otomatik ayarlanır</p>
+                    <p class="st-group-sub">Uyarı eşikleri · nabız ve HRV verinden otomatik ayarlanabilir</p>
                   </div>
                 </header>
                 <div class="toggle-list st-toggle-list">
                     <div class="toggle-row">
                       <div class="st-toggle-copy">
-                        <div class="st-toggle-title">İlk 5 günde kişisel bazları otomatik kalibre et</div>
-                        <div class="st-toggle-sub">Dinlenik nabız ve HRV eşiklerini cihaz verilerine göre uyarlar</div>
+                        <div class="st-toggle-title">Nabız ve HRV eşiklerini otomatik ayarla</div>
+                        <div class="st-toggle-sub">Son günlerin dinlenik nabız ve HRV verisinden düzenli olarak yeniden hesaplanır</div>
                       </div>
                       <label class="toggle-switch" aria-label="Otomatik Baz Kalibrasyonu">
                         <input type="checkbox" id="toggle-adaptive-baselines" checked />
@@ -2129,7 +2130,7 @@
                       </div>
                     </div>
                     <div class="st-thresholds-foot">
-                      <span class="st-thresholds-note">14 günlük kişisel baz oluşmadığında bu sınırlar kullanılır</span>
+                      <span class="st-thresholds-note" id="st-thresholds-note">Uyarılar bu sınırlara göre verilir</span>
                       <button type="button" class="btn btn-sm" onclick="resetBiometricThresholds()">Varsayılanlara dön</button>
                     </div>
                   </div>
@@ -2153,13 +2154,13 @@
                   <h3 class="st-group-title">Üst şerit efektleri</h3>
                   <p class="st-group-sub">Hava durumuna göre yağmur, kar animasyonu; özel günlerde süsleme</p>
                 </div>
-                <span class="badge badge-ok" id="settings-theme-badge">Otomatik</span>
+                <span class="badge badge-ok" id="settings-theme-badge">Canlı</span>
               </header>
               <div class="st-group-body st-group-body-flush-bottom">
                 <div id="theme-active-summary" class="st-status-note">Atmosfer motoru yükleniyor...</div>
                 <p id="theme-upcoming-info" class="st-upcoming-line"></p>
                 <div class="st-theme-modes">
-                  <button type="button" id="btn-theme-auto" class="btn btn-primary btn-sm" onclick="setAppThemeOverride('auto')">Otomatik</button>
+                  <button type="button" id="btn-theme-auto" class="btn btn-primary btn-sm" onclick="setAppThemeOverride('auto')">Canlı atmosfer</button>
                   <button type="button" id="btn-theme-classic" class="btn btn-sm" onclick="setAppThemeOverride('classic')">Sade başlık</button>
                   <button type="button" id="btn-theme-calm" class="btn btn-sm" onclick="toggleCalmThemeMode()">Efektler: Açık</button>
                 </div>
@@ -2680,13 +2681,15 @@
                   <svg class="st-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
                 </summary>
                 <div class="st-disclosure-body">
-                  <div class="st-sys-subhead">Manuel görevler</div>
+                  <div id="st-sys-admin-tasks" class="hidden">
+                  <div class="st-sys-subhead">Manuel görevler (yönetici)</div>
                   <div class="st-sys-actions">
                     <button type="button" class="btn btn-sm" onclick="triggerEngine('gunlukGarminAnalizi', true)">Sabah analizi</button>
                     <button type="button" class="btn btn-sm" onclick="triggerEngine('yeniAntrenmanKontrol', true)">Antrenman kontrolü</button>
                     <button type="button" class="btn btn-sm" onclick="triggerEngine('haftalikStratejiBulteni')">Haftalık bülten</button>
                     <button type="button" class="btn btn-sm" onclick="triggerEngine('aylikCeoRaporu', true)">Aylık rapor</button>
                     <button type="button" class="btn btn-sm" onclick="triggerEngine('havaVeKonumGuncelle')">Hava yenile</button>
+                  </div>
                   </div>
                   <div class="table-wrap st-logs-wrap" id="sync-logs-table"></div>
                 </div>
