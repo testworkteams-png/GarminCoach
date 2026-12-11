@@ -3083,7 +3083,16 @@ function renderDashboard() {
     sumInlineEl.textContent = `${roundedCurTemp}°C · ${bestSlot ? `En iyi ${bestSlot.hour}` : curAqiMeta.label}`;
   }
   const bestBanner = document.getElementById("best-walk-slot-banner");
-  if (bestSlot) state._bestWalk = { hour: bestSlot.hour, temp: bestSlot.temp_c, aqi: bestSlot.aqi }; // v226 — Bugün için 3 adım
+  // v226 — Bugün için 3 adım. v279: yalnız bugünün 06:00–21:00 arası saatleri; gün etiketiyle saklanır (geçen saat / gece önerilmez).
+  let walkSlot = null;
+  let walkPenalty = Infinity;
+  for (const sl of slots) {
+    const hh = parseInt(String(sl.hour), 10);
+    if (sl.day_offset || !(hh >= 6 && hh <= 21)) continue;
+    const p = scoreSlot(sl);
+    if (p < walkPenalty) { walkPenalty = p; walkSlot = sl; }
+  }
+  state._bestWalk = walkSlot ? { hour: walkSlot.hour, temp: walkSlot.temp_c, aqi: walkSlot.aqi, day: getIstanbulTodayIso() } : null;
   if (bestBanner && bestSlot) {
     const bestMeta = aqiLevelMeta(bestSlot.aqi, bestSlot.dial_level || curDialLbl);
     bestBanner.innerHTML = `<span class="weather-best-dot" style="background:${bestMeta.color}"></span><span class="weather-best-lbl">En uygun pencere</span><strong class="weather-best-time mono">${escapeHtml(bestSlot.hour)}</strong><span class="weather-best-meta mono">${escapeHtml(bestSlot.temp_c)}° · AQI ${escapeHtml(bestSlot.aqi)} · %${escapeHtml(bestSlot.precip_prob)} yağış</span>`;

@@ -46,6 +46,9 @@
     const manual = manualDone(D);
     const watch = (document.getElementById("mobile-watch-pill")?.textContent || "").trim();
     const steps = [];
+    // v279 — en uygun yürüyüş saati yalnız bugünse ve henüz geçmediyse kullanılır
+    const nowHour = new Date(Date.now() + 3 * 3600000).getUTCHours();
+    const bw = D.bestWalk && D.bestWalk.day === D.today && parseInt(D.bestWalk.hour, 10) >= nowHour ? D.bestWalk : null;
     let eveningWalk = false; // v277 — antrenman adımı akşam yürüyüşüne döndüyse ayrı yürüyüş adımı gösterilmez
 
     // 1) Antrenman
@@ -73,14 +76,13 @@
       const manualMin = D.manualMinToday || 0;
       const done = goalMin ? min >= goalMin : Boolean(D.activityToday);
       // v277 — İstanbul saatiyle akşam (18–22) kalan süre küçük bir yürüyüşe çevrilir; 22'den sonra yapılan kısım "kısmen" sayılır.
-      const hour = new Date(Date.now() + 3 * 3600000).getUTCHours();
       let partial = false;
-      if (goalMin && !done && hour >= 18 && hour < 22) {
+      if (goalMin && !done && nowHour >= 18 && nowHour < 22) {
         eveningWalk = true;
-        const w = D.bestWalk ? ` · ${D.bestWalk.temp}° · AQI ${D.bestWalk.aqi}` : "";
+        const w = bw ? ` · ${bw.temp}° · AQI ${bw.aqi}` : "";
         title = min > 0 ? `Kalan ${goalMin - min} dk: akşam tempolu yürüyüş` : `Akşam ${goalMin} dk tempolu yürüyüş`;
         why = (min > 0 ? `${min} dk yapıldı; kalanı kolay tempoda tamamla.` : "Gün bitmeden kolay tempoda kısa bir yürüyüş yeterli.") + w;
-      } else if (goalMin && !done && hour >= 22 && min > 0) {
+      } else if (goalMin && !done && nowHour >= 22 && min > 0) {
         partial = true;
         why = `Kısmen tamamlandı${min > manualMin ? " · haftalık hedefe katkı" : ""}`;
       }
@@ -144,11 +146,11 @@
       steps.push({ id: "sleep", title: "Bu akşam erken yat", why: `Uyku skorun ${V.sleepScore}; 7 saati hedefle.`, src: watch, done: manual.has("sleep") });
     }
     // 5) Yürüyüş
-    if (steps.length < 3 && D.bestWalk?.hour && !eveningWalk) {
+    if (steps.length < 3 && bw && !eveningWalk) {
       steps.push({
         id: "walk",
-        title: `Yürüyüş: en uygun saat ${D.bestWalk.hour}`,
-        why: `${D.bestWalk.temp}° · AQI ${D.bestWalk.aqi}`,
+        title: `Yürüyüş: en uygun saat ${bw.hour}`,
+        why: `${bw.temp}° · AQI ${bw.aqi}`,
         src: "HAVA",
         done: manual.has("walk"),
       });
