@@ -68,11 +68,23 @@
       steps.push({ id: "train", title, why, src: watch, done: Boolean(D.activityToday), auto: true, open: "train" });
     }
 
-    // 2) Sıradaki ilaç dozu
+    // 2) İlaç dozları — v262: birden çok bekleyen doz tek adımda alt satırlar olarak (her biri ayrı işaretlenir)
     const slots = window.GarminMeds?.todaySlots?.() || [];
     if (slots.length) {
-      const next = slots.find((x) => !x.taken);
-      if (next) {
+      const pending = slots.filter((x) => !x.taken);
+      const next = pending[0];
+      if (pending.length > 1) {
+        steps.push({
+          id: "med",
+          title: "İlaçlarını al",
+          why: `${pending.length} doz bekliyor · ${slots.length - pending.length}/${slots.length} alındı`,
+          src: "İLAÇ",
+          done: false,
+          auto: true,
+          doses: pending.map((x) => ({ id: x.med?.id, slot: x.slot, name: x.med?.name || "İlaç", dose: x.med?.dose })),
+          open: "meds",
+        });
+      } else if (next) {
         steps.push({
           id: "med",
           title: `${next.med?.name || "İlacını"} al`,
@@ -143,13 +155,27 @@
       </div>
       ${steps
         .map(
-          (s, i) => `<div class="ts-step${s.done ? " is-done" : ""}">
+          (s, i) => `<div class="ts-step${s.done ? " is-done" : ""}${s.doses ? " ts-step--group" : ""}">
             <button type="button" class="ts-check" data-ts-check="${i}" aria-pressed="${s.done}" aria-label="${esc(s.title)}: ${s.done ? "tamamlandı" : "tamamlandı olarak işaretle"}"${s.auto && !s.med ? " disabled" : ""}>${TICK}</button>
             <button type="button" class="ts-body" data-ts-open="${i}">
               <strong>${esc(s.title)}</strong>
               <span>${esc(s.why)}</span>
             </button>
             ${s.src ? `<span class="hh-badge mono">${esc(s.src)}</span>` : ""}
+            ${
+              s.doses
+                ? `<div class="ts-doses">${s.doses
+                    .slice(0, 4)
+                    .map(
+                      (d, j) => `<div class="ts-dose">
+                  <button type="button" class="ts-check" data-ts-dose="${i}:${j}" aria-pressed="false" aria-label="${esc(d.name)} ${esc(d.slot)}: alındı olarak işaretle">${TICK}</button>
+                  <span class="ts-dose-name">${esc(d.name)}</span>
+                  <span class="ts-dose-meta mono">${esc([d.dose, d.slot].filter(Boolean).join(" · "))}</span>
+                </div>`
+                    )
+                    .join("")}${s.doses.length > 4 ? `<button type="button" class="ts-dose-more" data-ts-open="${i}">+${s.doses.length - 4} doz daha · tümünü gör</button>` : ""}</div>`
+                : ""
+            }
           </div>`
         )
         .join("")}`;
@@ -191,6 +217,16 @@
   document.addEventListener("click", (ev) => {
     const t = ev.target;
     if (!t?.closest?.("#home-today-steps")) return;
+    const d = t.closest("[data-ts-dose]");
+    if (d) {
+      const [i, j] = d.getAttribute("data-ts-dose").split(":").map(Number);
+      const dose = current[i]?.doses?.[j];
+      if (dose?.id && dose.slot) {
+        d.disabled = true;
+        Promise.resolve(window.GarminMeds?.markToday?.(dose.id, dose.slot)).finally(render);
+      }
+      return;
+    }
     const c = t.closest("[data-ts-check]");
     if (c) {
       onCheck(Number(c.getAttribute("data-ts-check")));

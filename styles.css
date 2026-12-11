@@ -20364,6 +20364,19 @@ html[data-theme="weather_sunny"] .va-hw-tile:where(:not(.va-ribbon-dark, .va-rib
 .ts-body strong { font-size: 15px; font-weight: 600; }
 .ts-body span { font-size: 12.5px; color: var(--text-secondary); line-height: 1.35; }
 .ts-step.is-done .ts-body strong { color: var(--text-secondary); text-decoration: line-through; text-decoration-color: var(--text-muted); }
+/* v262 — birden çok bekleyen ilaç dozu: adımın altında, her biri ayrı işaretlenen satırlar */
+.ts-step--group { flex-wrap: wrap; }
+.ts-doses { flex-basis: 100%; display: flex; flex-direction: column; margin: -4px 0 6px 34px; }
+.ts-dose { display: flex; align-items: center; gap: 6px; min-height: 40px; }
+.ts-dose + .ts-dose { border-top: 1px dashed var(--border); }
+.ts-dose .ts-check { width: 40px; height: 40px; padding: 10px; margin-left: -10px; }
+.ts-dose .ts-check svg { width: 20px; height: 20px; }
+.ts-dose-name { flex: 1; min-width: 0; font-size: 14px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-dose-meta { font-size: 12px; color: var(--text-secondary); flex-shrink: 0; }
+.ts-dose-more {
+  align-self: flex-start; min-height: 36px; padding: 0; border: none; background: transparent;
+  color: var(--accent, #d4943a); font-family: inherit; font-size: 12.5px; cursor: pointer;
+}
 
 /* ============================================================
    v229 — Mücadele: haftalık adım yarışı (challenge.js)
