@@ -3634,7 +3634,9 @@ jobs:
                   var remSec: Long = 0L,
                   var awakeSec: Long = 0L,
                   var sleepStart: Instant? = null,
-                  var sleepEnd: Instant? = null
+                  var sleepEnd: Instant? = null,
+                  // v1.0.62 — Evre zaman çizelgesi (hipnogram): [kod, başlangıç(epoch sn), bitiş(epoch sn)]; kod 0 uyanık, 1 hafif, 2 derin, 3 REM.
+                  val stageSegs: MutableList<LongArray> = mutableListOf()
               )
 
               // v1.0.41/v1.0.42 — Değişiklik izleyici. Health Connect başka uygulamalara "yeni veri" haberi vermez; bu yüzden 15 dakikada
@@ -4161,6 +4163,14 @@ jobs:
                               var awake = 0L
                               for (st in rec.stages) {
                                   val sDur = (st.endTime.epochSecond - st.startTime.epochSecond).coerceAtLeast(0L)
+                                  val stageCode = when (st.stage) {
+                                      SleepSessionRecord.STAGE_TYPE_DEEP -> 2L
+                                      SleepSessionRecord.STAGE_TYPE_REM -> 3L
+                                      SleepSessionRecord.STAGE_TYPE_LIGHT, SleepSessionRecord.STAGE_TYPE_SLEEPING -> 1L
+                                      SleepSessionRecord.STAGE_TYPE_AWAKE, SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED, SleepSessionRecord.STAGE_TYPE_OUT_OF_BED -> 0L
+                                      else -> -1L
+                                  }
+                                  if (stageCode >= 0L) acc.stageSegs.add(longArrayOf(stageCode, st.startTime.epochSecond, st.endTime.epochSecond))
                                   when (st.stage) {
                                       SleepSessionRecord.STAGE_TYPE_DEEP -> deep += sDur
                                       SleepSessionRecord.STAGE_TYPE_LIGHT,
@@ -4349,6 +4359,23 @@ jobs:
                           if (acc.awakeSec > 0L) dObj.put("awake_seconds", acc.awakeSec)
                           acc.sleepStart?.let { dObj.put("sleep_start_gmt", it.toString()) }
                           acc.sleepEnd?.let { dObj.put("sleep_end_gmt", it.toString()) }
+                          val segBase = acc.sleepStart?.epochSecond
+                          if (segBase != null && acc.stageSegs.size >= 2) {
+                              val merged = mutableListOf<LongArray>()
+                              for (sg in acc.stageSegs.sortedBy { it[1] }) {
+                                  val last = merged.lastOrNull()
+                                  if (last != null && last[0] == sg[0] && sg[1] <= last[2]) {
+                                      if (sg[2] > last[2]) last[2] = sg[2]
+                                  } else {
+                                      merged.add(longArrayOf(sg[0], sg[1], sg[2]))
+                                  }
+                              }
+                              val segArr = JSONArray()
+                              for (sg in merged.take(600)) {
+                                  segArr.put(JSONArray().put(sg[0]).put((sg[1] - segBase).coerceAtLeast(0L)).put((sg[2] - segBase).coerceAtLeast(0L)))
+                              }
+                              dObj.put("sleep_stages", segArr)
+                          }
                       }
                       if (bySrcPkgs.size >= 2) {
                           val bs = JSONObject()

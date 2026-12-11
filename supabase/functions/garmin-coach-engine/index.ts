@@ -1746,6 +1746,22 @@ function estimateHealthConnectSleepScore(day: {
   return Math.max(25, Math.min(98, Math.round(durScore + restorativeScore + continuityScore)));
 }
 
+// v124 — Hipnogram: APK her gece için [kod, başlangıç sn, bitiş sn] (kod 0 uyanık, 1 hafif, 2 derin, 3 REM;
+// sn = `sleep_start_gmt`'den ofset) gönderir. Doğrulanıp `sleep_insights.stages`'e yazılır; geçersizse null.
+function sanitizeSleepStages(v: unknown): number[][] | null {
+  if (!Array.isArray(v)) return null;
+  const out: number[][] = [];
+  for (const s of v.slice(0, 600)) {
+    if (!Array.isArray(s) || s.length < 3) continue;
+    const c = Math.round(Number(s[0]));
+    const a = Math.round(Number(s[1]));
+    const b = Math.round(Number(s[2]));
+    if (![0, 1, 2, 3].includes(c) || !Number.isFinite(a) || !Number.isFinite(b) || a < 0 || b <= a || b > 129600) continue;
+    out.push([c, a, b]);
+  }
+  return out.length >= 2 ? out : null;
+}
+
 function deterministicHcActivityId(seed: string): number {
   let h1 = 0x811c9dc5;
   let h2 = 0x9e3779b9;
@@ -8469,6 +8485,11 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
             confirmation_type: "HEALTH_CONNECT_CONFIRMED",
             sleep_start_gmt: day.sleep_start_gmt || prevEx.sleep_insights?.sleep_start_gmt || null,
             sleep_end_gmt: day.sleep_end_gmt || prevEx.sleep_insights?.sleep_end_gmt || null,
+            // Ofset tabanı: akıllı birleştirme `day.sleep_start_gmt`'yi seçilen saatin başlangıcıyla değiştirebilir; evreler APK'nın
+            // gönderdiği ham başlangıca göre ölçüldüğü için o başlangıç (`dayIn`, birleştirmeden önce) evrelerle birlikte saklanır.
+            ...(sanitizeSleepStages(dayIn?.sleep_stages) && /^\d{4}-\d{2}-\d{2}T/.test(String(dayIn?.sleep_start_gmt || ""))
+              ? { stages: sanitizeSleepStages(dayIn.sleep_stages), stages_start: String(dayIn.sleep_start_gmt) }
+              : {}),
           };
         }
         if (floorsAsc != null) {

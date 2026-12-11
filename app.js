@@ -3876,6 +3876,43 @@ function sleepStageBarsHtml(deep, light, rem, awake) {
   return `<div class="sl-bars">${body}<div class="card-sub">Gölgeli bölge tipik aralık (yaklaşık rehber). Yeşil: aralıkta, kehribar: dışında.</div></div>`;
 }
 
+// v304 — Hipnogram: gece boyu evre basamakları. `stages` = [kod, başlangıç sn, bitiş sn] (kod 0 uyanık, 1 hafif, 2 derin, 3 REM; sn = uyku başlangıcından ofset).
+// Evre toplamı kayıtla uyuşmuyorsa (ör. iki saatli gün) çizilmez; çubuklar yine görünür.
+function sleepHypnogramHtml(stages, startIso, deep, light, rem) {
+  if (!Array.isArray(stages) || stages.length < 2) return "";
+  const t0 = Date.parse(String(startIso || ""));
+  if (!Number.isFinite(t0)) return "";
+  const segs = stages.filter((s) => Array.isArray(s) && s.length >= 3 && s[2] > s[1]).sort((a, b) => a[1] - b[1]);
+  if (segs.length < 2) return "";
+  const T = Math.max(...segs.map((s) => s[2]));
+  const asleepSt = segs.filter((s) => s[0] > 0).reduce((a, s) => a + (s[2] - s[1]), 0);
+  const asleepRec = deep + light + rem;
+  if (asleepRec > 0 && Math.abs(asleepSt - asleepRec) / asleepRec > 0.15) return "";
+  const W = 340;
+  const H = 22;
+  const rowY = { 0: 8, 3: 46, 1: 84, 2: 122 };
+  const color = { 0: "#f59e0b", 3: "#34c78a", 1: "#38bdf8", 2: "#6366f1" };
+  const names = { 0: "Uyanık", 3: "REM", 1: "Hafif", 2: "Derin" };
+  const rows = [0, 3, 1, 2]
+    .map((c) => `<rect x="0" y="${rowY[c]}" width="${W}" height="${H}" rx="6" fill="rgba(148,163,184,0.1)"/><text x="5" y="${rowY[c] + 15}" font-size="10" fill="currentColor" opacity="0.45">${names[c]}</text>`)
+    .join("");
+  const blocks = segs
+    .map((s, i) => {
+      const x = (s[1] / T) * W;
+      const w = Math.max(((s[2] - s[1]) / T) * W, 2);
+      const prev = segs[i - 1];
+      const link =
+        prev && Math.abs(s[1] - prev[2]) < 120
+          ? `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Math.min(rowY[prev[0]], rowY[s[0]]) + H / 2}" y2="${Math.max(rowY[prev[0]], rowY[s[0]]) + H / 2}" stroke="rgba(148,163,184,0.5)" stroke-width="1.2"/>`
+          : "";
+      return `${link}<rect x="${x.toFixed(1)}" y="${rowY[s[0]]}" width="${w.toFixed(1)}" height="${H}" rx="6" fill="${color[s[0]]}"/>`;
+    })
+    .join("");
+  const tm = (sec) => new Date(t0 + sec * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+  return `<svg viewBox="0 0 ${W} 150" width="100%" role="img" aria-label="Gece boyu uyku evreleri">${rows}${blocks}</svg>
+    <div class="sl-hyp-axis mono"><span>${tm(0)}</span><span>${tm(T / 2)}</span><span>${tm(T)}</span></div>`;
+}
+
 let sleepViewDate = null;
 function sleepNightList() {
   return (state.biometrics || []).filter((r) => r && (r.sleep_seconds != null || r.sleep_score != null));
@@ -3961,10 +3998,17 @@ function renderLabSleepSlide(latest) {
   const hypEl = document.getElementById("lab-sleep-hypnogram");
   const legEl = document.getElementById("lab-sleep-legend");
   if (totalStages > 0) {
-    if (hypEl) hypEl.innerHTML = "";
+    const hypHtml = sleepHypnogramHtml(si.stages, si.stages_start, deep, light, rem);
+    if (hypEl) {
+      hypEl.className = hypHtml ? "sleep-strip sl-hyp" : "sleep-strip";
+      hypEl.innerHTML = hypHtml;
+    }
     if (legEl) legEl.innerHTML = sleepStageBarsHtml(deep, light, rem, awake);
   } else {
-    if (hypEl) hypEl.innerHTML = "";
+    if (hypEl) {
+      hypEl.className = "sleep-strip";
+      hypEl.innerHTML = "";
+    }
     if (legEl) legEl.innerHTML = `<span class="card-sub">Bu gün için detaylı uyku evresi kaydı bulunamadı.</span>`;
   }
 

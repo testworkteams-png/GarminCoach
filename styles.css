@@ -900,6 +900,8 @@ html[data-theme="weather_sunny"] .pill-score-crit:where(:not(.va-ribbon-dark, .v
 }
 
 .sleep-strip:empty { display: none; }
+.sleep-strip.sl-hyp { display: block; height: auto; overflow: visible; border-radius: 0; margin: 8px 0 16px; }
+.sl-hyp-axis { display: flex; justify-content: space-between; margin-top: 2px; font-size: 11px; color: var(--text-muted); }
 .sl-bars { width: 100%; }
 .sl-row { margin-bottom: 12px; }
 .sl-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--text-primary); }
