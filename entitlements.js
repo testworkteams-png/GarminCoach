@@ -563,7 +563,6 @@
     const badgeTxt = tierSymbolLabel(_effectiveTier);
     renderPlanBadge(document.getElementById("profile-plan-badge"), badgeCls, badgeTxt, "");
     renderPlanBadge(document.getElementById("side-plan-badge"), badgeCls, badgeTxt, `Aktif Plan: ${TIERS[_effectiveTier].label}`);
-    renderPlanBadge(document.getElementById("settings-plan-badge"), badgeCls, badgeTxt, "");
   }
 
   function onRibbonBadgeClick() {

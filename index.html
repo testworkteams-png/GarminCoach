@@ -1780,34 +1780,6 @@
       <!-- TAB 5: AYARLAR (v103 — TİTANYUM KRONOMETRE YENİDEN MİMARİSİ) -->
       <section id="tab-settings" class="tab-panel">
         <div class="st-shell">
-          <!-- ÇERÇEVESİZ KİMLİK VE DURUM ŞERİDİ -->
-          <div class="st-identity-band hidden" id="settings-identity-band">
-            <div class="st-identity-left">
-              <div class="st-avatar mono" id="settings-hero-avatar" aria-hidden="true">--</div>
-              <div class="st-identity-copy">
-                <div class="st-identity-title-row">
-                  <h2 class="st-identity-name" id="settings-hero-name">Sporcu</h2>
-                  <span id="settings-plan-badge" class="plan-badge is-free">TEMEL</span>
-                  <span class="st-identity-email mono" id="settings-hero-email"></span>
-                </div>
-                <div class="st-identity-meta">
-                  <span class="st-meta-item" id="settings-hero-watch">Garmin Saat</span>
-                  <span class="st-meta-sep" aria-hidden="true">·</span>
-                  <span class="st-meta-item st-meta-status">
-                    <span class="st-dot" id="settings-hero-garmin-dot" aria-hidden="true"></span>
-                    <span id="settings-hero-garmin-text">Kontrol ediliyor</span>
-                  </span>
-                  <span class="st-meta-sep" aria-hidden="true">·</span>
-                  <span class="st-meta-item" id="settings-hero-city">Konum --</span>
-                </div>
-              </div>
-            </div>
-            <button type="button" class="btn btn-sm st-sync-btn" onclick="triggerEngine('gunlukGarminAnalizi', false)">
-              <svg class="st-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
-              <span>Şimdi eşitle</span>
-            </button>
-          </div>
-
           <!-- 4'LÜ SEGMENTLİ ALT SEKME ÇUBUĞU -->
           <div class="st-sub-nav" id="settings-sub-nav" role="tablist" aria-label="Ayarlar Kategorileri">
             <button type="button" class="st-sub-btn" role="tab" aria-selected="false" data-settings-sub="connections" onclick="switchSettingsSubTab('connections')">
@@ -2718,9 +2690,6 @@
                 </div>
               </details>
             </section>
-            <div class="st-panel-foot">
-              <button type="button" class="btn st-logout-btn" onclick="logoutApp()">Oturumu kapat</button>
-            </div>
           </div>
         </div>
       </section>

@@ -14171,90 +14171,6 @@ html[data-theme="weather_sunny"] #auth-gate-overlay .auth-error-box:where(:not(.
   display: block;
 }
 
-/* 1. Çerçevesiz Kimlik & Durum Şeridi */
-.st-identity-band {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 4px 0 18px;
-  border-bottom: 1px solid var(--border);
-}
-
-.st-identity-left {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-  flex: 1;
-}
-
-.st-avatar {
-  width: 42px;
-  height: 42px;
-  border-radius: 11px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-strong);
-  color: var(--text);
-  display: grid;
-  place-items: center;
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  flex-shrink: 0;
-}
-
-.st-identity-copy {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.st-identity-title-row {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.st-identity-name {
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.015em;
-  color: var(--text);
-  margin: 0;
-}
-
-.st-identity-email {
-  font-size: 12px;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-
-.st-identity-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 12.5px;
-  color: var(--text-secondary);
-}
-
-.st-meta-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.st-meta-sep {
-  color: var(--text-dim);
-}
-
 .st-dot {
   width: 6px;
   height: 6px;
@@ -14273,14 +14189,6 @@ html[data-theme="weather_sunny"] #auth-gate-overlay .auth-error-box:where(:not(.
 
 .st-dot[data-state="error"] {
   background: var(--red);
-}
-
-.st-sync-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  border-radius: 9px;
 }
 
 /* 2. 4'lü Segmentli Alt Sekme Çubuğu */
@@ -14863,18 +14771,6 @@ html[data-theme="weather_sunny"] #auth-gate-overlay .auth-error-box:where(:not(.
   margin-top: 4px;
 }
 
-.st-logout-btn {
-  color: var(--red);
-  border-color: rgba(204, 88, 76, 0.28);
-  background: transparent;
-}
-
-.st-logout-btn:hover:not(:disabled) {
-  background: rgba(204, 88, 76, 0.10);
-  border-color: rgba(204, 88, 76, 0.48);
-  color: var(--red);
-}
-
 /* 8. Sistem Günlüğü & Manuel Görevler */
 .st-sys-subhead {
   font-size: 12px;
@@ -14917,12 +14813,6 @@ html[data-theme="weather_sunny"] #auth-gate-overlay .auth-error-box:where(:not(.
 }
 
 /* 9. Aydınlık Tema (weather_sunny — Mat Alüminyum) */
-html[data-theme="weather_sunny"] .st-avatar:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: #f1f2ee;
-  border-color: var(--border-strong);
-  color: #161714;
-}
-
 html[data-theme="weather_sunny"] .st-sub-nav:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
   background: #f1f2ee;
   border-color: var(--border);
@@ -14992,16 +14882,6 @@ html[data-theme="weather_sunny"] #tab-settings .theme-chip.active:where(:not(.va
   color: #161714;
 }
 
-html[data-theme="weather_sunny"] .st-logout-btn:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  color: #b83f35;
-  border-color: rgba(184, 63, 53, 0.28);
-}
-
-html[data-theme="weather_sunny"] .st-logout-btn:hover:not(:disabled):where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: rgba(184, 63, 53, 0.08);
-  border-color: rgba(184, 63, 53, 0.45);
-}
-
 .st-thresholds-foot {
   margin-top: 14px;
   padding-top: 12px;
@@ -15035,16 +14915,6 @@ html[data-theme="weather_sunny"] .st-logout-btn:hover:not(:disabled):where(:not(
 
 /* 10. Mobil & Dar Ekran Düzeni */
 @media (max-width: 600px) {
-  .st-identity-band {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-    padding-bottom: 14px;
-  }
-  .st-sync-btn {
-    width: 100%;
-    justify-content: center;
-  }
   .st-sub-btn {
     font-size: 11.5px;
     padding: 0 4px;
@@ -20505,7 +20375,6 @@ html[data-theme="weather_sunny"] .va-hw-tile:where(:not(.va-ribbon-dark, .va-rib
 .st-adv > .st-group { border: none; border-top: 1px solid var(--border); border-radius: 0; }
 .st-save-group { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 3; }
 .st-panel-foot { display: flex; justify-content: center; padding: 4px 0 8px; }
-.st-panel-foot .st-logout-btn { width: 100%; min-height: 48px; }
 @media (max-width: 767px) {
   #settings-sub-nav { display: none; }
 }
@@ -20707,8 +20576,7 @@ html[data-theme="weather_sunny"] #telemetry-ribbon[data-atmo="weather_sunny"]:no
 .acct-del-pw-google { margin: 0; font-size: 13px; color: var(--text-secondary); }
 
 /* v249 — Google profil fotoğrafı (Sen kartı + Ayarlar başlığı) */
-.profile-head-avatar.has-photo,
-.st-avatar.has-photo { position: relative; overflow: hidden; color: transparent; }
+.profile-head-avatar.has-photo { position: relative; overflow: hidden; color: transparent; }
 .avatar-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
 /* v250 — Mücadele: şampiyon kartı, rozetler, tezahürat, kurucu araçları */

@@ -9002,21 +9002,7 @@ function renderSettings(force = false) {
   const s = state.settings;
   const integ = state.integration;
   const activeUser = s?.display_name || state.auth.username || "Sporcu";
-  const heroAvatarEl = document.getElementById("settings-hero-avatar");
-  const heroNameEl = document.getElementById("settings-hero-name");
-  const heroEmailEl = document.getElementById("settings-hero-email");
-  const heroWatchEl = document.getElementById("settings-hero-watch");
-  const heroCityEl = document.getElementById("settings-hero-city");
-  const heroDotEl = document.getElementById("settings-hero-garmin-dot");
-  const heroGarminTxtEl = document.getElementById("settings-hero-garmin-text");
   const segConnDotEl = document.getElementById("st-seg-conn-dot");
-
-  if (heroAvatarEl) heroAvatarEl.textContent = getUserInitials();
-  applyAvatarPhotos();
-  if (heroNameEl) heroNameEl.textContent = activeUser;
-  if (heroEmailEl) heroEmailEl.textContent = state.auth.email || "";
-  if (heroWatchEl) heroWatchEl.textContent = s?.device_model || s?.weather_cache?.garmin_device?.name || (s?.device_brand === "samsung" ? "Samsung Galaxy Watch" : s?.device_brand === "fitbit" ? "Fitbit Saat" : "Garmin Saat");
-  if (heroCityEl) heroCityEl.textContent = s?.active_city || s?.default_city || "Konum --";
   window.VitalArcUpdater?.renderSettingsCard?.();
   window.VitalArcPlan?.applyUiLocks?.();
 
@@ -9057,9 +9043,7 @@ function renderSettings(force = false) {
         : "Kurulum bekliyor";
   }
 
-  if (heroDotEl) heroDotEl.dataset.state = connState;
   if (segConnDotEl) segConnDotEl.dataset.state = connState;
-  if (heroGarminTxtEl) heroGarminTxtEl.textContent = connLabel;
 
   if (s) {
     const canOverwriteForm = force || !isSettingsFormInteracting();
@@ -10668,7 +10652,7 @@ function setGoogleAvatar(user) {
 
 function applyAvatarPhotos() {
   const url = window.__vaGoogleAvatar || "";
-  ["me-initials", "settings-hero-avatar"].forEach((id) => {
+  ["me-initials"].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
     el.classList.toggle("has-photo", Boolean(url));
