@@ -458,6 +458,108 @@ async function callGeminiProvider(
   };
 }
 
+// 2026-12-11 — Ortak havuz ikinci sağlayıcısı: Gemini zinciri yanıt veremezse (kota, 503, zaman aşımı) yalnız metin istekleri
+// Groq'a (OpenAI uyumlu API) gider. GROQ_API_KEY secret'ı yoksa devre dışıdır. Modeller GROQ_MODELS (virgülle) ile
+// değiştirilebilir; varsayılanlar 2026-12-11'de Groq ücretsiz katmanında JSON modunu destekleyen üretim modelleridir.
+// Groq API verisini eğitimde kullanmaz, kötüye kullanım denetimi için en çok 30 gün saklar.
+const DEFAULT_GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"];
+const GROQ_RESERVE_MS = 12000;
+
+async function callGroqPool(apiKey: string, req: AiJsonRequest, meter: AiMeter, deadline: number): Promise<AiJsonResult> {
+  const debug: string[] = [];
+  const envModels = (Deno.env.get("GROQ_MODELS") || "")
+    .split(",")
+    .map((m) => m.trim())
+    .filter((m) => m && MODEL_ID_REGEX.test(m));
+  const models = envModels.length ? envModels : DEFAULT_GROQ_MODELS;
+  const baseSystem = req.systemPrompt ? String(req.systemPrompt).trim() : "";
+  const sysText = `${baseSystem ? `${baseSystem}\n` : ""}Yanıtını yalnızca geçerli bir JSON nesnesi olarak döndür.`;
+  const maxOut = req.maxOutputTokens ?? 1100;
+
+  let lastCode = "PROVIDER_ERROR";
+  let lastStatus: number | undefined;
+  for (const modelId of models) {
+    const tag = `groq/${modelId}`;
+    const remaining = deadline - Date.now();
+    if (remaining < 2500) {
+      lastCode = "TIMEOUT";
+      debug.push(`${tag}:DEADLINE`);
+      break;
+    }
+    const isGptOss = /gpt-oss/i.test(modelId);
+    const body: Record<string, unknown> = {
+      model: modelId,
+      messages: [
+        { role: "system", content: sysText },
+        { role: "user", content: req.prompt },
+      ],
+      response_format: { type: "json_object" },
+      temperature: req.temperature ?? 0.25,
+      // gpt-oss düşünme tokenları çıktı sınırından düşer: kısa düşünme + pay.
+      max_completion_tokens: isGptOss ? maxOut + 1024 : maxOut,
+    };
+    if (isGptOss) {
+      body.reasoning_effort = "low";
+      body.include_reasoning = false;
+    }
+    try {
+      meter.attempts += 1;
+      meter.lastModel = tag;
+      if (!meter.modelsTried.includes(tag)) meter.modelsTried.push(tag);
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(remaining),
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const detail = extractApiErrorDetail(await res.text().catch(() => ""));
+        lastStatus = res.status;
+        debug.push(`${tag}:HTTP_${res.status}:${detail.slice(0, 100)}`);
+        if (res.status === 401 || res.status === 403) {
+          lastCode = "INVALID_KEY";
+          break;
+        }
+        lastCode = res.status === 429 ? "QUOTA_EXCEEDED" : res.status === 404 ? "MODEL_NOT_FOUND" : "PROVIDER_ERROR";
+        continue;
+      }
+      const data = await res.json();
+      meter.inputTokens += Number(data?.usage?.prompt_tokens) || 0;
+      meter.outputTokens += Number(data?.usage?.completion_tokens) || 0;
+      const parsed = extractJsonObject(String(data?.choices?.[0]?.message?.content || ""));
+      if (parsed) {
+        return {
+          ok: true,
+          data: parsed,
+          modelUsed: tag,
+          providerUsed: "system",
+          isPersonalKey: false,
+          errorCode: null,
+          errorMessage: null,
+          debug,
+        };
+      }
+      lastCode = "EMPTY_OR_BAD_JSON";
+      debug.push(`${tag}:PARSE_FAIL`);
+    } catch (err) {
+      const timedOut = isTimeoutError(err);
+      lastCode = timedOut ? "TIMEOUT" : "PROVIDER_ERROR";
+      debug.push(`${tag}:${timedOut ? "TIMEOUT" : "ERR"}`);
+    }
+  }
+  return {
+    ok: false,
+    data: null,
+    modelUsed: null,
+    providerUsed: "system",
+    isPersonalKey: false,
+    errorCode: lastCode,
+    errorMessage: `${PROVIDER_LABELS.system} yanıt veremedi.`,
+    httpStatus: lastStatus,
+    debug,
+  };
+}
+
 async function callOpenAiProvider(
   apiKey: string,
   customModel: string | null,
@@ -980,7 +1082,25 @@ async function callAiJsonInner(config: UserAiConfig, req: AiJsonRequest, meter: 
         debug: ["NO_API_KEY"],
       };
     }
-    return await callGeminiProvider(sysKey, "system", false, null, req, meter);
+    // 2026-12-11 — Groq anahtarı varsa ve istek dosyasızsa Gemini zincirine Groq için süre bırakılır; Gemini başarısızsa Groq denenir.
+    const groqKey = (Deno.env.get("GROQ_API_KEY") || "").trim();
+    if (!groqKey || req.files?.length) {
+      return await callGeminiProvider(sysKey, "system", false, null, req, meter);
+    }
+    const total = req.totalDeadlineMs ?? 50000;
+    const overallDeadline = Date.now() + total;
+    const gem = await callGeminiProvider(
+      sysKey,
+      "system",
+      false,
+      null,
+      { ...req, totalDeadlineMs: Math.max(5000, total - GROQ_RESERVE_MS) },
+      meter
+    );
+    if (gem.ok) return gem;
+    const groq = await callGroqPool(groqKey, req, meter, overallDeadline);
+    const debug = [...gem.debug, ...groq.debug];
+    return groq.ok ? { ...groq, debug } : { ...gem, debug };
   }
 
   const key = (config.apiKey || "").trim();
