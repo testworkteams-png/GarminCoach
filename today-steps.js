@@ -239,6 +239,7 @@
 
   // v285 — günün sonucu Supabase'e (daily_step_outcomes); yalnız değiştiğinde yazılır, günün son yazımı o günün sonucudur.
   let savedKey = "";
+  let saveChain = Promise.resolve();
   function saveOutcome(D, steps) {
     const t = steps.find((s) => s.id === "train");
     if (!D.userId || !D.today || !t || !window.saveDailyStepOutcome) return;
@@ -256,12 +257,17 @@
       if (key === savedKey || key === localStorage.getItem(lsKey)) return;
     } catch (_) {}
     savedKey = key;
-    Promise.resolve(window.saveDailyStepOutcome(row)).then((ok) => {
-      if (!ok) savedKey = "";
-      else
-        try {
-          localStorage.setItem(lsKey, key);
-        } catch (_) {}
+    // Yazımlar sırayla gider; sıra gelene kadar daha yeni bir sonuç oluştuysa eskisi atlanır (eski içerik yenisinin üstüne yazılmaz).
+    saveChain = saveChain.then(async () => {
+      if (key !== savedKey) return;
+      const ok = await Promise.resolve(window.saveDailyStepOutcome(row)).catch(() => false);
+      if (!ok) {
+        if (key === savedKey) savedKey = "";
+        return;
+      }
+      try {
+        localStorage.setItem(lsKey, key);
+      } catch (_) {}
     });
   }
 
