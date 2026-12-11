@@ -320,6 +320,7 @@
     renderToday();
     renderWeek();
     renderList();
+    window.VitalArcTodaySteps?.render?.(); // v263 — ilaçlar yüklenince/işaretlenince "Bugün için 3 adım" yenilenir
   }
 
   async function refresh() {

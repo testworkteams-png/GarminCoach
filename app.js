@@ -8171,6 +8171,12 @@ window.getTodayStepsData = () => {
     today,
     readiness: bio?.log_date === today && bio?.readiness_score != null ? Number(bio.readiness_score) : null,
     activityToday: (state.activities || []).some((a) => getIstanbulIsoForDate(a.start_time_local) === today && !isMindfulActivity(a.activity_type)),
+    // v263 — antrenman adımının ilerleme çubuğu için bugünkü toplam antrenman dakikası
+    activityMinToday: Math.round(
+      (state.activities || [])
+        .filter((a) => getIstanbulIsoForDate(a.start_time_local) === today && !isMindfulActivity(a.activity_type))
+        .reduce((t, a) => t + Number(a.duration_seconds || 0), 0) / 60
+    ),
     bestWalk: state._bestWalk || null,
     wk: state._wkHub || null,
     userId: state.auth?.userId || "",

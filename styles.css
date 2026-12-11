@@ -20364,6 +20364,12 @@ html[data-theme="weather_sunny"] .va-hw-tile:where(:not(.va-ribbon-dark, .va-rib
 .ts-body strong { font-size: 15px; font-weight: 600; }
 .ts-body span { font-size: 12.5px; color: var(--text-secondary); line-height: 1.35; }
 .ts-step.is-done .ts-body strong { color: var(--text-secondary); text-decoration: line-through; text-decoration-color: var(--text-muted); }
+/* v263 — antrenman adımı ilerleme çubuğu (bugünkü dk / hedef dk) */
+.ts-body .ts-prog { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.ts-body .ts-prog-track { flex: 1; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.ts-body .ts-prog-fill { display: block; height: 100%; border-radius: 2px; background: var(--accent, #d4943a); }
+.ts-step.is-done .ts-prog-fill { background: var(--emerald, #5ba87d); }
+.ts-body .ts-prog-label { font-size: 11.5px; color: var(--text-secondary); flex-shrink: 0; }
 /* v262 — birden çok bekleyen ilaç dozu: adımın altında, her biri ayrı işaretlenen satırlar */
 .ts-step--group { flex-wrap: wrap; }
 .ts-doses { flex-basis: 100%; display: flex; flex-direction: column; margin: -4px 0 6px 34px; }

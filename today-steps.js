@@ -52,20 +52,25 @@
       const r = D.readiness;
       let title;
       let why;
+      let goalMin = 30; // v263 — ilerleme çubuğu hedefi (başlıktaki alt sınır); dinlen önerisinde yok
       if (r != null && r < 55) {
         title = "Dinlen: hafif yürüyüş veya esneme";
+        goalMin = 0;
         why = `Hazırlık puanın ${r}/100; vücut toparlanmaya öncelik veriyor.`;
       } else if (D.wk?.bestRot && (r == null || r >= 70)) {
         title = `Antrenman: ${D.wk.bestRot.title}`;
         why = `Kasların %${D.wk.bestRot.score} toparlandı${r != null ? `, hazırlık ${r}/100` : ""}.`;
       } else if (r != null && r < 70) {
         title = "Hafif antrenman ya da tempolu yürüyüş";
+        goalMin = 20;
         why = `Hazırlık puanın ${r}/100; yüksek tempo yerine kolay tempo.`;
       } else {
         title = "30–45 dk orta yoğunlukta antrenman";
         why = r != null ? `Hazırlık puanın ${r}/100; orta yoğunluğa hazırsın.` : `Haftalık ${window.getUserGoals?.().activeMin || 150} dk aktif hedefine katkı.`;
       }
-      steps.push({ id: "train", title, why, src: watch, done: Boolean(D.activityToday), auto: true, open: "train" });
+      const min = D.activityMinToday || 0;
+      const prog = goalMin && min > 0 ? { min, goal: goalMin } : null;
+      steps.push({ id: "train", title, why, src: watch, done: goalMin ? min >= goalMin : Boolean(D.activityToday), auto: true, prog, open: "train" });
     }
 
     // 2) İlaç dozları — v262: birden çok bekleyen doz tek adımda alt satırlar olarak (her biri ayrı işaretlenir)
@@ -160,6 +165,11 @@
             <button type="button" class="ts-body" data-ts-open="${i}">
               <strong>${esc(s.title)}</strong>
               <span>${esc(s.why)}</span>
+              ${
+                s.prog
+                  ? `<span class="ts-prog"><span class="ts-prog-track"><span class="ts-prog-fill" style="width:${Math.min(100, Math.round((s.prog.min / s.prog.goal) * 100))}%"></span></span><span class="ts-prog-label mono">${s.done ? `${s.prog.min} dk tamam` : `${s.prog.min}/${s.prog.goal} dk`}</span></span>`
+                  : ""
+              }
             </button>
             ${s.src ? `<span class="hh-badge mono">${esc(s.src)}</span>` : ""}
             ${
