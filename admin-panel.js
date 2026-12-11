@@ -2125,6 +2125,161 @@
         : "Henüz Garmin anahtarı girilmemiş — aşağıdan uzaktan tanımlayıp eşitleyebilirsin.";
     }
     modal.classList.remove("hidden");
+    loadUserDebug(user.user_id);
+  }
+
+  // v266 — Kullanıcı teşhisi. Veri türü başına zincir: VitalArc izni → Health Connect'te kayıt → VitalArc veritabanında
+  // son 30 günde dolu gün. Zincirin koptuğu adım tek satırlık tanı olarak yazılır. Ham sağlık değeri gösterilmez.
+  const DBG_TYPES = [
+    ["sleep", "Uyku", "core"],
+    ["heart_rate", "Nabız", "core"],
+    ["resting_hr", "Dinlenik nabız", "core"],
+    ["steps", "Adım", "core"],
+    ["exercise", "Antrenman", "core"],
+    ["hrv", "HRV", "watch", "hrv"],
+    ["spo2", "SpO₂", "watch", "spo2"],
+    ["respiration", "Solunum", "watch", "respiration"],
+    ["vo2max", "VO₂ maks", "watch", "vo2_max"],
+    ["skin_temp", "Cilt ısısı", "watch", "skin_temp"],
+    ["blood_pressure", "Tansiyon", "opt"],
+    ["weight", "Kilo", "opt"],
+    ["body_fat", "Yağ oranı", "opt"],
+    ["menstruation", "Regl", "opt"],
+    ["ecg", "EKG", "opt"],
+    ["hydration", "Su", "opt"],
+  ];
+
+  // "2026-12-09 19:14:20.442+00" ve "2026-12-11" biçimlerini Safari dahil güvenle çözer.
+  function dbgTs(s) {
+    if (!s) return null;
+    const t = String(s).replace(" ", "T");
+    const ms = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(t) ? `${t}T12:00:00+03:00` : t.replace(/(T.*[+-]\d{2})$/, "$1:00"));
+    return Number.isFinite(ms) ? ms : null;
+  }
+  function dbgDaysAgo(s) {
+    const ms = dbgTs(s);
+    return ms == null ? null : Math.floor((Date.now() - ms) / 86400000);
+  }
+  function dbgSrc(list) {
+    const A = window.VitalArcHC?.sourceLabel;
+    return (Array.isArray(list) ? list : []).map((p) => {
+      const l = A ? A(p) : p;
+      return l && l !== p ? l : p === "manual" ? "Elle" : p;
+    });
+  }
+
+  // Dönen: { tone: ok|warn|crit|muted, text }
+  function dbgDiagnose(key, group, cov, t, hasDiag, brand, capOff) {
+    const days = Number(cov?.days30) || 0;
+    if (days > 0) {
+      const ago = dbgDaysAgo(cov.last_at);
+      if (group === "core" && key !== "exercise" && ago != null && ago >= 3) return { tone: "warn", text: `${ago} gündür gelmiyor` };
+      return { tone: "ok", text: "Geliyor" };
+    }
+    if (capOff && !(t?.count > 0)) return { tone: "muted", text: "Saat bu veriyi sağlamıyor" };
+    if (hasDiag && t) {
+      if (t.error) return { tone: "warn", text: `Okuma hatası: ${t.error}` };
+      if (!t.granted) return { tone: group === "opt" ? "warn" : "crit", text: "İzin verilmemiş" };
+      if (t.count > 0) return { tone: "crit", text: "Health Connect'te var, VitalArc'a gelmedi → eşitleme" };
+      if (group === "opt") return { tone: "muted", text: "Kullanmıyor (Health Connect'te de yok)" };
+      return { tone: "warn", text: "Kaynak uygulama Health Connect'e yazmıyor / saat ölçmüyor" };
+    }
+    if (group === "opt") return { tone: "muted", text: cov?.last_at ? "30 gündür yok" : "Hiç kayıt yok" };
+    if (brand !== "garmin" && !hasDiag) return { tone: "warn", text: "Veri yok · telefon kontrolü hiç gelmedi" };
+    return { tone: group === "core" ? "warn" : "muted", text: cov?.last_at ? "30 gündür gelmiyor" : "Hiç gelmedi" };
+  }
+
+  async function loadUserDebug(uid) {
+    _state.userDebug = { uid, data: null, err: null, loading: true };
+    renderUserDebug();
+    try {
+      const { data, error } = await _state.sb.rpc("admin_user_debug", { p_user_id: uid });
+      if (_state.userDebug?.uid !== uid) return;
+      if (error) throw error;
+      _state.userDebug = { uid, data: data || {}, err: null, loading: false };
+    } catch (e) {
+      if (_state.userDebug?.uid !== uid) return;
+      _state.userDebug = { uid, data: null, err: e?.message || String(e), loading: false };
+    }
+    renderUserDebug();
+  }
+
+  function renderUserDebug() {
+    const el = document.getElementById("adm-user-debug");
+    const st = _state.userDebug;
+    if (!el || !st) return;
+    const head = (sub) => `<div class="adm-dbg-head"><div><strong>Teşhis</strong><span>${sub}</span></div>
+      <button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadUserDebug('${esc(st.uid)}')"${st.loading ? " disabled" : ""}>${st.loading ? "Yükleniyor…" : "Yenile"}</button></div>`;
+    if (st.loading && !st.data) return void (el.innerHTML = head("İzin → Health Connect → VitalArc zinciri"));
+    if (st.err) return void (el.innerHTML = `${head("Alınamadı")}<div class="adm-urow-err">${ic("alert")}<span>${esc(st.err)}</span></div>`);
+    const d = st.data || {};
+    const cl = d.client || {};
+    const ci = cl.client_info || {};
+    const apk = cl.client_info_apk || {};
+    const diag = d.hc_diagnostics || null;
+    const types = diag?.types || {};
+    const integ = d.integration || {};
+    const brand = String(cl.device_brand || "").toLowerCase();
+    const female = String(cl.gender || "").toLowerCase() === "female";
+    const covMap = Object.fromEntries((d.coverage || []).map((c) => [c.key, c]));
+
+    // 1) Veri zinciri
+    const rows = DBG_TYPES.filter(([k]) => k !== "menstruation" || female || covMap[k]?.last_at || types[k]?.count > 0).map(([k, label, group, cap]) => {
+      const c = covMap[k] || {};
+      const t = types[k];
+      const dx = dbgDiagnose(k, group, c, t, Boolean(diag), brand, Boolean(cap) && (cl.device_capabilities || {})[cap] === false);
+      const perm = !diag || !t ? `<span class="adm-dbg-na">—</span>` : t.granted ? `<span class="adm-dbg-yes">✓</span>` : `<span class="adm-dbg-no">✗</span>`;
+      const hc = !diag || !t ? `<span class="adm-dbg-na">—</span>` : `${esc(t.count || 0)}${t.more ? "+" : ""}`;
+      const ago = dbgDaysAgo(c.last_at);
+      const db = c.last_at ? `${esc(c.days30 || 0)}/30 · ${ago != null && ago <= 0 ? "bugün" : `${esc(ago)} g önce`}` : `<span class="adm-dbg-na">hiç</span>`;
+      const hcSrc = t?.origins ? dbgSrc(Object.keys(t.origins)) : [];
+      const src = [...new Set([...dbgSrc(c.sources), ...hcSrc])].join(", ");
+      return `<tr class="is-${dx.tone}"><th scope="row">${esc(label)}</th><td>${perm}</td><td>${hc}</td><td>${db}</td>
+        <td class="adm-dbg-dx">${esc(dx.text)}${src ? `<small>${esc(src)}</small>` : ""}</td></tr>`;
+    });
+    const probN = rows.filter((r) => /class="is-(crit|warn)"/.test(r)).length;
+
+    // 2) Telefon / istemci
+    const webV = ci.web || "";
+    const curV = window.__VITALARC_SW_VERSION || "";
+    const webOld = webV && curV && Number(String(webV).replace(/\D/g, "")) < Number(String(curV).replace(/\D/g, ""));
+    const upd = ci.update || {};
+    const pushOn = (d.push || []).filter((p) => p.enabled).length;
+    const facts = [
+      ["Platform", ci.platform === "android_apk" ? `Android APK ${apk.apk_name || ci.apk_name || "?"}` : ci.platform || "—"],
+      ["Web sürümü", webV ? `${webV}${webOld ? ` (güncel ${curV})` : ""}` : "—", webOld ? "warn" : ""],
+      ["Telefon", [ci.device?.model, ci.device?.os].filter(Boolean).join(" · ") || "—"],
+      ["Saat", [cl.device_brand, cl.device_model].filter(Boolean).join(" · ") || "—"],
+      ["Son açılış", fmtRel(cl.last_app_open_at)],
+      ["Sessiz güncelleme", upd.last_at ? `${upd.silent ? "açık" : "kapalı"} · ${upd.last_msg || upd.last_status} · ${fmtRel(upd.last_at)}` : "—"],
+      ["HC izinleri", diag ? `${diag.granted_count ?? "?"}/${diag.total_permissions ?? "?"} · arka plan ${diag.background_granted ? "✓" : "✗"} · geçmiş ${diag.history_granted ? "✓" : "✗"}` : "kontrol yok", diag && (!diag.background_granted || !diag.history_granted) ? "warn" : ""],
+      ["HC kontrolü", diag?.at ? `${fmtRel(new Date(Number(diag.at)).toISOString())} · APK ${diag.apk || "?"}` : "—"],
+      ["Bildirim", `${pushOn ? `${pushOn} cihaz kayıtlı` : "kayıtlı cihaz yok"} · sabah özeti ${cl.daily_notification_enabled === false ? "kapalı" : "açık"}`, pushOn ? "" : "warn"],
+      ["Konum", `${cl.location_source || "—"} · arka plan ${cl.bg_location_enabled ? "açık" : "kapalı"}`],
+      ["Bağlantı", `${statusLabels[integ.connection_status] || integ.connection_status || "—"}${integ.auto_sync_last_full_at ? ` · tam eşitleme ${fmtRel(integ.auto_sync_last_full_at)}` : ""}${integ.garmin_last_device_sync_at ? ` · saat eşitlemesi ${fmtRel(integ.garmin_last_device_sync_at)}` : ""}`, integ.connection_status === "ERROR" ? "crit" : ""],
+    ];
+    const errs = [integ.last_error && `Bağlantı: ${integ.last_error}`, integ.ai_last_error && `Kişisel YZ: ${integ.ai_last_error}`].filter(Boolean);
+
+    // 3) Eşitleme kayıtları ve YZ hataları
+    const syncTone = (s) => (s === "OK" ? "ok" : /^SKIPPED|CANCELLED/.test(s) ? "muted" : "crit");
+    const sync = (d.sync || [])
+      .map((l) => {
+        const det = l.details ? JSON.stringify(l.details) : "";
+        return `<li class="is-${syncTone(l.status)}"><span class="mono">${esc(fmtDateShort(l.created_at))}</span><strong>${esc(l.job_type)}</strong><span>${esc(l.status)}</span>${det && det !== "{}" ? `<code>${esc(det.length > 240 ? `${det.slice(0, 240)}…` : det)}</code>` : ""}</li>`;
+      })
+      .join("");
+    const ai = (d.ai_errors || [])
+      .map((e) => `<li class="is-crit"><span class="mono">${esc(fmtDateShort(e.created_at))}</span><strong>${esc(aiFeatureLabel(e.feature))}</strong><span>${esc([e.provider, e.error_code, e.http_status].filter(Boolean).join(" · "))}</span>${e.error_detail ? `<code>${esc(String(e.error_detail).slice(0, 240))}</code>` : ""}</li>`)
+      .join("");
+
+    el.innerHTML = `${head(probN ? `${probN} veri türünde sorun` : "Veri zinciri sağlam")}
+      ${errs.map((t) => `<div class="adm-urow-err">${ic("alert")}<span>${esc(t)}</span></div>`).join("")}
+      <div class="adm-dbg-scroll"><table class="adm-dbg-table">
+        <thead><tr><th>Veri</th><th title="VitalArc'ın Health Connect okuma izni">İzin</th><th title="Son 30 günde Health Connect'teki kayıt">HC</th><th title="VitalArc veritabanı: son 30 günde dolu gün · son kayıt">VitalArc</th><th>Tanı · kaynak</th></tr></thead>
+        <tbody>${rows.join("")}</tbody></table></div>
+      <dl class="adm-dbg-facts">${facts.map(([k, v, tone]) => `<div class="${tone ? `is-${tone}` : ""}"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+      <details class="adm-dbg-more"${Number(d.sync_fail_7d) ? " open" : ""}><summary>Son eşitlemeler (${esc((d.sync || []).length)})${Number(d.sync_fail_7d) ? ` · 7 günde ${esc(d.sync_fail_7d)} hata` : ""}</summary><ul class="adm-dbg-log">${sync || "<li>Kayıt yok</li>"}</ul></details>
+      ${ai ? `<details class="adm-dbg-more"><summary>YZ hataları (${esc((d.ai_errors || []).length)})</summary><ul class="adm-dbg-log">${ai}</ul></details>` : ""}`;
   }
 
   function closeUserModal() {
@@ -2264,6 +2419,7 @@
     loadDeviceSources,
     addDeviceSource,
     loadHcDiag,
+    loadUserDebug,
     loadAiTier,
     loadAiDash,
     loadLayoutStats,
