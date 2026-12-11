@@ -679,8 +679,14 @@
     window.VitalArcAccessory?.render?.();
     const granted = Number(parsed?.granted_count ?? getStatus().granted_count ?? 0);
     if (granted > 0 || parsed?.has_core_permissions) {
-      toast("✓ Health Connect izinleri onaylandı, son 14 gün eşitleniyor...");
-      syncNow({ days: 14, silent: false }).then(() => window.VitalArcHcDiag?.checkAfterConnect?.());
+      // v290 — İzin onayında 30 gün eşitlenir: bulgu kartının 14 günlük eşiği ilk gün aşılır, ilişkiler için de veri birikir.
+      // Kaynak uygulama veri yazıyorsa Bugün ekranına geçilip ilk bulgu gösterilir (bir kez).
+      toast("✓ Health Connect izinleri onaylandı, son 30 gün eşitleniyor...");
+      syncNow({ days: 30, silent: false })
+        .then(() => window.VitalArcHcDiag?.checkAfterConnect?.())
+        .then((silent) => {
+          if (silent === false) window.VitalArcFinding?.revealFirst?.();
+        });
     } else {
       toast("Health Connect okuma izni verilmedi. Ayarlar'dan istediğiniz zaman verebilirsiniz.");
     }

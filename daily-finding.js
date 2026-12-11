@@ -572,6 +572,7 @@
 
   // ===== Çizim =====
   let _lastState = null;
+  let _revealPending = false; // v290 — ilk bağlantı eşitlemesinden sonra ilk bulguyu bir kez öne çıkar
   let _bound = false;
   let _cands = [];
 
@@ -604,11 +605,13 @@
     if (uid) loadMeds(uid);
     const ctx = buildCtx(state);
     if (!ctx.days.length) {
+      _revealPending = false;
       el.classList.add("hidden");
       return;
     }
     el.classList.remove("hidden");
     if (ctx.dataDays < MIN_DAYS) {
+      _revealPending = false;
       const need = MIN_DAYS - ctx.dataDays;
       const pct = Math.round((ctx.dataDays / MIN_DAYS) * 100);
       el.innerHTML = `<div class="va-df-head"><span class="va-df-kicker">Bugünün bulgusu</span></div>
@@ -621,6 +624,7 @@
     _cands = [...rel.out, ...devFindings(ctx)];
     const store = loadStore(uid);
     if (!_cands.length) {
+      _revealPending = false;
       const pend = rel.pending.sort((a, b) => b.have - a.have)[0];
       el.innerHTML = `<div class="va-df-head"><span class="va-df-kicker">Bugünün bulgusu</span></div>
         <p class="va-df-text">Bugün öne çıkan bir sapma yok; değerlerin kendi normalinde.</p>
@@ -641,7 +645,7 @@
     const fb = store.fb?.[c.id];
     // v212 — Küçük kart: "Faydalı" → yalnız öneri kalır; "Değil" ve başka bulgu yok → teşekkür satırı;
     // art arda 3 gün "Değil" → 7 gün küçük başlar. "Aç" ile o gün için tam hale döner.
-    const mode = store.compact?.day === ctx.today ? store.compact.mode : store.quietUntil && ctx.today <= store.quietUntil ? "quiet" : null;
+    const mode = _revealPending && !store.firstShown ? null : store.compact?.day === ctx.today ? store.compact.mode : store.quietUntil && ctx.today <= store.quietUntil ? "quiet" : null;
     el.classList.toggle("is-compact", Boolean(mode && mode !== "open"));
     if (mode && mode !== "open") {
       const line =
@@ -657,8 +661,16 @@
         </div>`;
       return;
     }
+    // İlk bulgu: o gösterimde tam kart, başlık "İlk bulgun"; kart görünür alana kaydırılır.
+    const first = _revealPending && !store.firstShown;
+    _revealPending = false;
+    if (first) {
+      store.firstShown = ctx.today;
+      saveStore(uid, store);
+      setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "center" }), 450);
+    }
     el.innerHTML = `<div class="va-df-head">
-        <span class="va-df-kicker">Bugünün bulgusu</span>
+        <span class="va-df-kicker">${first ? "İlk bulgun" : "Bugünün bulgusu"}</span>
         <span class="va-df-conf ${c.strong ? "is-strong" : ""}">${c.strong ? "Güçlü" : "Olası"}</span>
       </div>
       <p class="va-df-text">${esc(c.text)}</p>
@@ -725,5 +737,15 @@
     });
   }
 
-  window.VitalArcFinding = { render, _test: { buildCtx, relTemplates, devFindings, compare, tertiles } };
+  // v290 — İlk Health Connect eşitlemesinden sonra (kaynak veri yazıyorsa) çağrılır: Bugün ekranına geçip ilk bulguyu gösterir.
+  function revealFirst() {
+    const uid = _lastState?.auth?.userId || "";
+    if (!uid || loadStore(uid).firstShown) return;
+    _revealPending = true;
+    const nav = document.querySelector('.nav-btn[data-tab="dashboard"]');
+    if (nav && !nav.classList.contains("active")) nav.click();
+    if (_lastState) render(_lastState);
+  }
+
+  window.VitalArcFinding = { render, revealFirst, _test: { buildCtx, relTemplates, devFindings, compare, tertiles } };
 })();

@@ -387,7 +387,9 @@
     try {
       const diag = await run();
       const a = analyze(diag, settings());
-      if (sourceSilent(a)) C().openSheet?.(`${sheetHead()}${resultHtml(diag)}`);
+      const silent = sourceSilent(a);
+      if (silent) C().openSheet?.(`${sheetHead()}${resultHtml(diag)}`);
+      return silent;
     } catch (_) {}
   }
 
