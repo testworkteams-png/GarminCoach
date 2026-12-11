@@ -20799,3 +20799,8 @@ html[data-theme="weather_sunny"] #telemetry-ribbon[data-atmo="weather_sunny"]:no
 .adm-dbg-facts div.is-warn dd { color: var(--amber); }
 .adm-dbg-facts div.is-crit dd { color: var(--red); }
 .adm-dbg-facts div.is-muted { opacity: 0.6; }
+
+/* v270 — Ayarlar içindeki satır listeleri (quick-action-item) */
+.st-rows.me-group-card { margin: 0; }
+.st-group > .st-rows { padding: 0 16px 16px; }
+.st-group-body .st-rows + * { margin-top: 12px; }

@@ -387,6 +387,13 @@
     return _bpInFlight;
   }
 
+  // v270 — HC eylemleri satır (quick-action-item); etiket iç <strong>'a yazılır, satır yapısı bozulmaz.
+  function setBtnLabel(btn, txt) {
+    if (!btn) return;
+    const t = btn.querySelector(".quick-action-body > strong") || btn;
+    t.textContent = txt;
+  }
+
   function renderConnectionCard() {
     const card = document.getElementById("hc-integration-card");
     if (!card) return;
@@ -451,7 +458,7 @@
 
     if (btnConnect) {
       btnConnect.disabled = !nativeOk || st.sdk_code === 1;
-      btnConnect.textContent = st.has_core_permissions ? "İzinleri Güncelle" : "Health Connect'i Bağla";
+      setBtnLabel(btnConnect, st.has_core_permissions ? "İzinleri güncelle" : "Health Connect'i bağla");
     }
     if (btnSync) {
       btnSync.disabled = !nativeOk || st.sdk_code !== 3 || (!st.has_core_permissions && st.granted_count === 0);
@@ -626,7 +633,7 @@
     const btn = document.getElementById("btn-hc-connect");
     if (btn) {
       btn.disabled = true;
-      btn.textContent = "İzin ekranı açılıyor...";
+      setBtnLabel(btn, "İzin ekranı açılıyor...");
     }
     try {
       window.VitalArcHealthConnect.requestPermissions();

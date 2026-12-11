@@ -793,7 +793,7 @@ function renderAll() {
 
 window.openWatchSettings = function () {
   document.querySelector('.nav-btn[data-tab="settings"]')?.click();
-  window.switchSettingsSubTab?.("general");
+  window.switchSettingsSubTab?.("connections");
   setTimeout(() => {
     const inp = document.getElementById("inp-watch-model");
     if (inp) {
@@ -8454,7 +8454,7 @@ window.openNotificationItem = async function (id) {
 window.openDeviceBrandSetting = function () {
   const settingsBtn = document.querySelector('[data-tab="settings"]');
   if (settingsBtn) settingsBtn.click();
-  window.switchSettingsSubTab?.("general");
+  window.switchSettingsSubTab?.("connections");
   setTimeout(() => {
     const sel = document.getElementById("inp-device-brand");
     sel?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -9062,9 +9062,16 @@ function renderSettings(force = false) {
 
   if (s) {
     const canOverwriteForm = force || !isSettingsFormInteracting();
-    populateSettingsWatchSuggestions(
-      canOverwriteForm ? s.device_brand || "garmin" : document.getElementById("inp-device-brand")?.value || s.device_brand || "garmin"
-    );
+    // v270 — Saat markası/modeli Cihazlar'da, profil formunun dışında; yalnız odaktayken üzerine yazılmaz.
+    const watchCard = document.getElementById("st-watch-card");
+    const watchBusy = Boolean(watchCard && watchCard.contains(document.activeElement));
+    if (!watchBusy) {
+      const brandEl = document.getElementById("inp-device-brand");
+      if (brandEl) brandEl.value = s.device_brand || "garmin";
+      const watchEl = document.getElementById("inp-watch-model");
+      if (watchEl) watchEl.value = s.device_model || s.weather_cache?.garmin_device?.name || "";
+    }
+    populateSettingsWatchSuggestions(document.getElementById("inp-device-brand")?.value || s.device_brand || "garmin");
     const rhrBase = s.base_rhr ?? 46;
     const rhrWarn = s.rhr_warn_threshold ?? 51;
     const hrvMin = s.base_hrv_min ?? 59;
@@ -9076,12 +9083,6 @@ function renderSettings(force = false) {
 
     if (canOverwriteForm) {
       document.getElementById("inp-city").value = s.manual_city_override || "";
-      const brandEl = document.getElementById("inp-device-brand");
-      if (brandEl) brandEl.value = s.device_brand || "garmin";
-      const watchEl = document.getElementById("inp-watch-model");
-      if (watchEl) {
-        watchEl.value = s.device_model || s.weather_cache?.garmin_device?.name || "";
-      }
       const genderEl = document.getElementById("inp-gender");
       if (genderEl) genderEl.value = s.gender || "unspecified";
       const focusEl = document.getElementById("inp-focus-mode");
@@ -9150,11 +9151,6 @@ function renderSettings(force = false) {
       gpsReadoutEl.innerHTML = `<div class="st-loc-main"><strong>${escapeHtml(s.active_city || s.default_city || "Belirlenmedi")}</strong><span>${escapeHtml(srcTxt)}${escapeHtml(liveAcc)}</span></div><span class="st-loc-coords mono">${latTxt}, ${lonTxt}</span>`;
     }
 
-    const activeManual = String(s.manual_city_override || "").trim().toLowerCase();
-    document.querySelectorAll(".st-city-chip").forEach((chip) => {
-      const label = chip.textContent.trim().toLowerCase();
-      chip.classList.toggle("is-active", Boolean(activeManual && activeManual === label));
-    });
   }
 
   document.getElementById("hc-integration-card")?.classList.toggle("hidden", !isHc);
@@ -9279,11 +9275,6 @@ window.updateSettingsDirtyState = function () {
 
   const curCity = (document.getElementById("inp-city")?.value || "").trim();
   const savedCity = (s.manual_city_override || "").trim();
-  const curWatch = (document.getElementById("inp-watch-model")?.value || "").trim();
-  const savedWatch = (s.device_model || s.weather_cache?.garmin_device?.name || "").trim();
-  const curBrand = document.getElementById("inp-device-brand")?.value || "garmin";
-  const savedBrand = s.device_brand || "garmin";
-  populateSettingsWatchSuggestions(curBrand);
   const curGender = document.getElementById("inp-gender")?.value || "unspecified";
   const savedGender = s.gender || "unspecified";
   const curFocus = document.getElementById("inp-focus-mode")?.value || "sport";
@@ -9320,8 +9311,6 @@ window.updateSettingsDirtyState = function () {
 
   const isDirty =
     curCity !== savedCity ||
-    curWatch !== savedWatch ||
-    curBrand !== savedBrand ||
     curGender !== savedGender ||
     curFocus !== savedFocus ||
     !sameOptNum(curHeight, s.height_cm) ||
@@ -9746,30 +9735,71 @@ window.detectLiveBrowserGps = async function (silent = false) {
   );
 };
 
-window.quickSetCity = async function (city) {
-  if (!city) {
-    await detectLiveBrowserGps(false);
+// v270 — Cihazlar › Saatim: marka (onaylı) ve model anında kaydedilir; profil formundan bağımsız.
+const WATCH_BRAND_NAMES = { garmin: "Garmin", samsung: "Samsung Galaxy Watch", fitbit: "Google Fitbit / Pixel Watch" };
+function resetWatchFields() {
+  const s = state.settings || {};
+  const brandEl = document.getElementById("inp-device-brand");
+  if (brandEl) brandEl.value = s.device_brand || "garmin";
+  const watchEl = document.getElementById("inp-watch-model");
+  if (watchEl) watchEl.value = s.device_model || s.weather_cache?.garmin_device?.name || "";
+}
+async function saveWatchSettings(brand, model, okMsg) {
+  const caps = window.GarminProfile?.getModelCapabilities?.(brand, model) || null;
+  try {
+    const res = await apiCall({
+      action: "update_settings",
+      device_brand: brand,
+      device_model: model || null,
+      ...(caps ? { device_capabilities: caps } : {}),
+    });
+    const json = await res.json();
+    if (!res.ok || json.ok === false) throw new Error(json.error || "Kayıt hatası");
+    // Motor önbelleğe yalnız model varken yazar; model silinince eski ad önbellekte kalmasın.
+    if (!model && state.auth.userId && state.settings?.weather_cache?.garmin_device?.name) {
+      const { data: freshRow } = await sb.from("athlete_settings").select("weather_cache").eq("user_id", state.auth.userId).maybeSingle();
+      const nextCache = { ...(freshRow?.weather_cache || state.settings?.weather_cache || {}) };
+      delete nextCache.garmin_device;
+      await sb.from("athlete_settings").update({ weather_cache: nextCache }).eq("user_id", state.auth.userId);
+    }
+    document.activeElement?.blur?.();
+    await loadAllData();
+    showToast(okMsg);
+  } catch (err) {
+    resetWatchFields();
+    showToast(`Saat bilgisi kaydedilemedi: ${err.message}`);
+  }
+}
+window.saveWatchBrand = async function () {
+  const sel = document.getElementById("inp-device-brand");
+  const prev = state.settings?.device_brand || "garmin";
+  const next = sel?.value || "garmin";
+  if (next === prev) return;
+  const how =
+    next === "garmin"
+      ? "Veriler Garmin Connect API anahtarınla okunur."
+      : "Veriler telefondaki VitalArc Android uygulaması ve Health Connect üzerinden okunur.";
+  if (!window.confirm(`Saat markası ${WATCH_BRAND_NAMES[next] || next} olarak değişecek. ${how} Saat modeli sıfırlanır. Devam edilsin mi?`)) {
+    if (sel) sel.value = prev;
     return;
   }
-  // v269 — Yalnız şehir kaydedilir; formdaki kaydedilmemiş diğer alanlar (boy, marka, eşik) birlikte gönderilmez.
-  try {
-    showToast(`Konum ${city} olarak ayarlanıyor...`);
-    const res = await apiCall({ action: "update_settings", manual_city_override: city });
-    const json = await res.json();
-    if (!res.ok || json.ok === false) throw new Error(json.error || "Konum kaydedilemedi");
-    const cityInp = document.getElementById("inp-city");
-    if (cityInp) cityInp.value = city;
-    await loadAllData();
-    window.updateSettingsDirtyState?.();
-    showToast(`Konum: ${json.loc?.active_city || city}`);
-  } catch (err) {
-    showToast(`Konum hatası: ${err.message}`);
-  }
+  populateSettingsWatchSuggestions(next);
+  // Eski markanın modeli yeni markaya taşınmaz (ör. Galaxy Watch + Fitbit); kullanıcı yeni modeli seçer.
+  const modelEl = document.getElementById("inp-watch-model");
+  if (modelEl) modelEl.value = "";
+  await saveWatchSettings(next, "", `Saat markası: ${WATCH_BRAND_NAMES[next] || next} · şimdi saat modelini seç`);
+  modelEl?.focus();
+};
+window.saveWatchModel = async function () {
+  const s = state.settings || {};
+  const model = (document.getElementById("inp-watch-model")?.value || "").trim();
+  const saved = (s.device_model || s.weather_cache?.garmin_device?.name || "").trim();
+  if (model === saved) return;
+  await saveWatchSettings(s.device_brand || "garmin", model, model ? `Saat modeli: ${model}` : "Saat modeli kaldırıldı");
 };
 
 window.saveSettings = async function (ev) {
   ev.preventDefault();
-  const watchModel = (document.getElementById("inp-watch-model")?.value || "").trim();
   const numField = (id, label, min, max, isInt = true) => {
     const raw = String(document.getElementById(id)?.value || "").trim().replace(",", ".");
     if (!raw) return { ok: true, val: null };
@@ -9815,16 +9845,11 @@ window.saveSettings = async function (ev) {
       return;
     }
   }
-  const deviceBrand = document.getElementById("inp-device-brand")?.value || "garmin";
-  const deviceCaps = window.GarminProfile?.getModelCapabilities?.(deviceBrand, watchModel) || null;
   const payload = {
     action: "update_settings",
     manual_city_override: document.getElementById("inp-city").value.trim() || null,
     gender: document.getElementById("inp-gender")?.value || "unspecified",
     focus_mode: document.getElementById("inp-focus-mode")?.value || "sport",
-    device_brand: deviceBrand,
-    device_model: watchModel || null,
-    ...(deviceCaps ? { device_capabilities: deviceCaps } : {}),
     ...(birthDateParsed ? { birth_date: birthDateParsed.iso, birth_year: birthDateParsed.year } : {}),
     adaptive_baselines: Boolean(document.getElementById("toggle-adaptive-baselines")?.checked),
   };
@@ -9848,18 +9873,6 @@ window.saveSettings = async function (ev) {
     if (state.auth.userId && JSON.stringify(goalsNext) !== JSON.stringify(state.settings?.goals || {})) {
       const { error: gErr } = await sb.from("athlete_settings").update({ goals: goalsNext }).eq("user_id", state.auth.userId);
       if (gErr) throw new Error(`Hedefler kaydedilemedi: ${gErr.message}`);
-    }
-
-    const curWatch = state.settings?.weather_cache?.garmin_device?.name || "";
-    if (state.auth.userId && !watchModel && curWatch) {
-      const { data: freshRow } = await sb
-        .from("athlete_settings")
-        .select("weather_cache")
-        .eq("user_id", state.auth.userId)
-        .maybeSingle();
-      const nextCache = { ...(freshRow?.weather_cache || state.settings?.weather_cache || {}) };
-      delete nextCache.garmin_device;
-      await sb.from("athlete_settings").update({ weather_cache: nextCache }).eq("user_id", state.auth.userId);
     }
 
     state._settingsFormDirty = false;
@@ -10679,7 +10692,18 @@ function renderGoogleLinkRow(providers) {
   const btn = document.getElementById("st-google-link-btn");
   if (sub) sub.textContent = linked ? "Bağlı · Google hesabınla giriş yapabilirsin" : "Bağlı değil · Bir kez bağla, sonra Google ile gir";
   if (btn) btn.classList.toggle("hidden", linked);
+  // v270 — Şifre yalnız e-posta/şifre kimliği olan hesapta değiştirilebilir.
+  const hasPassword = !Array.isArray(providers) || providers.includes("email");
+  document.getElementById("st-password-acc")?.classList.toggle("hidden", !hasPassword);
+  document.getElementById("st-password-none")?.classList.toggle("hidden", hasPassword);
 }
+
+// v270 — Ayarlar › Ana ekran › Ana sayfamı düzenle: Bugün'e geçiş (kaydedilmemiş değişiklik sorusu iptal edilirse açılmaz).
+window.openHomeLayoutEditor = function () {
+  window.openProfileTab("dashboard");
+  if (state._activeTab !== "dashboard") return;
+  setTimeout(() => window.VitalArcHomeLayout?.openEdit?.(), 250);
+};
 
 window.linkGoogleAccount = async function () {
   if (window.VitalArcApp) {
@@ -11083,14 +11107,47 @@ window.submitUserRegister = async function (ev) {
   }
 };
 
-window.saveAppCredentials = async function (ev) {
+// v270 — Görünen ad ve şifre ayrı formlar: ad kaydı şifre alanlarını göndermez; şifre kaydı adı göndermez
+// (motor kayıtlı adı korur). Google'la açılmış şifresiz hesapta şifre bölümü gizlenir (renderGoogleLinkRow).
+window.saveDisplayName = async function (ev) {
   ev.preventDefault();
   const display_name = document.getElementById("inp-auth-username").value.trim();
+  if (display_name.length < 2) {
+    showToast("Ad en az 2 karakter olmalı.");
+    return;
+  }
+  try {
+    const res = await apiCall({ action: "updateAppCredentials", display_name });
+    const json = await res.json();
+    if (!res.ok || json.ok === false) throw new Error(json.error || "Ad kaydedilemedi.");
+    state.auth.username = json.display_name || display_name;
+    saveAuthSession(
+      {
+        access_token: state.auth.accessToken,
+        refresh_token: state.auth.refreshToken,
+        user: { id: state.auth.userId, email: state.auth.email, display_name: state.auth.username },
+      },
+      Boolean(localStorage.getItem(AUTH_STORAGE_KEY))
+    );
+    updateAuthUiLabels();
+    await loadAllData();
+    showToast(`Ad kaydedildi: ${state.auth.username}`);
+  } catch (err) {
+    showToast(`Güncelleme hatası: ${err.message}`);
+  }
+};
+
+window.saveAppCredentials = async function (ev) {
+  ev.preventDefault();
   const current_password = document.getElementById("inp-auth-current-pass").value;
   const new_password = document.getElementById("inp-auth-new-pass").value;
   const confirmPass = document.getElementById("inp-auth-confirm-pass").value;
 
-  if (new_password && new_password !== confirmPass) {
+  if (!current_password || !new_password) {
+    showToast("Mevcut ve yeni şifreyi gir.");
+    return;
+  }
+  if (new_password !== confirmPass) {
     showToast("Yeni şifreler eşleşmiyor!");
     return;
   }
@@ -11099,7 +11156,6 @@ window.saveAppCredentials = async function (ev) {
     showToast("Hesap bilgileri güncelleniyor...");
     const res = await apiCall({
       action: "updateAppCredentials",
-      display_name,
       current_password,
       new_password,
     });
@@ -11117,9 +11173,7 @@ window.saveAppCredentials = async function (ev) {
       state.auth.accessToken = json.session.access_token;
       state.auth.refreshToken = json.session.refresh_token;
     }
-    if (json.display_name || display_name) {
-      state.auth.username = json.display_name || display_name;
-    }
+    if (json.display_name) state.auth.username = json.display_name;
     saveAuthSession(
       {
         access_token: state.auth.accessToken,
@@ -11137,7 +11191,8 @@ window.saveAppCredentials = async function (ev) {
     document.getElementById("inp-auth-new-pass").value = "";
     document.getElementById("inp-auth-confirm-pass").value = "";
     await loadAllData();
-    showToast(`Hesap bilgileri güncellendi: ${state.auth.username}`);
+    document.getElementById("st-password-acc")?.removeAttribute("open");
+    showToast("Şifren değiştirildi");
   } catch (err) {
     showToast(`Güncelleme hatası: ${err.message}`);
   }

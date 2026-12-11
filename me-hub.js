@@ -129,7 +129,7 @@
     document.querySelectorAll('#tab-settings [id^="st-panel-"]').forEach((panel) => {
       const sub = panel.id.replace("st-panel-", "");
       // v234 — form alanı etiketleri de aranır (ör. "şifre", "boy", "doğum tarihi").
-      panel.querySelectorAll(".st-group-title, .st-toggle-title, .st-disclosure-title, h3, .field > label").forEach((el) => {
+      panel.querySelectorAll(".st-group-title, .st-toggle-title, .st-disclosure-title, h3, .field > label, .quick-action-body > strong").forEach((el) => {
         const title = (el.textContent || "").replace(/\s+/g, " ").trim();
         const key = `${sub}|${title}`;
         if (!title || title.length > 80 || seen.has(key)) return;

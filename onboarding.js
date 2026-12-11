@@ -643,6 +643,9 @@
     el.classList.remove("hidden");
   }
   function goProfileField(fieldId) {
+    // v270 — Alanın bulunduğu Ayarlar alt ekranına geçilir (saat modeli artık Cihazlar'da).
+    const panel = document.getElementById(fieldId)?.closest('[id^="st-panel-"]');
+    if (panel) window.switchSettingsSubTab?.(panel.id.replace("st-panel-", ""));
     document.querySelector('.nav-btn[data-tab="settings"]')?.click();
     setTimeout(() => {
       const f = document.getElementById(fieldId);
