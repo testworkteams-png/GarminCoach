@@ -232,9 +232,8 @@ def main() -> int:
         return 0
 
     print(f"Özet: processed={processed}, ok={ok_count}, fail={fail_count}")
-    if ok_count == 0 and fail_count > 0:
-        return 1
-    return 0
+    # Bir kullanıcı bile başarısızsa 1: workflow yedek denemeyi başlatır (taze token'lar orada SKIP edilir).
+    return 1 if fail_count > 0 else 0
 
 
 if __name__ == "__main__":
