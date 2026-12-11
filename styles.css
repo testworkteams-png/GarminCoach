@@ -20703,3 +20703,8 @@ html[data-theme="weather_sunny"] #telemetry-ribbon[data-atmo="weather_sunny"]:no
 .vp-actions { display: flex; gap: 8px; margin-top: 16px; }
 .vp-actions .btn { flex: 1; min-height: 46px; }
 .vp-actions .vp-clear { flex: 0 1 auto; }
+
+/* v274 — Akıllı hedefler: açıkken hedef satırları soluk ve kilitli */
+.st-group > .pk-smart { padding: 0 16px 12px; }
+.pk-row.is-locked { opacity: 0.5; cursor: default; }
+.pk-row.is-locked .quick-action-chevron { visibility: hidden; }

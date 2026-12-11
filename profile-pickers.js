@@ -87,6 +87,179 @@
       gwSub = Math.abs(diff) < 0.1 ? `Şu an ${fmtNum(cur, 1)} kg · hedeftesin` : `Şu an ${fmtNum(cur, 1)} kg · ${fmtNum(Math.abs(diff), 1)} kg ${diff > 0 ? "vermen" : "alman"} gerekiyor`;
     }
     setText("pk-sub-goalWeight", gwSub);
+    // v274 — Akıllı hedefler açıkken üç hedef satırı soluk ve kilitli; alt yazı hedefin nedenini söyler.
+    const smart = gl.smart === true;
+    const meta = gl.smart_meta || {};
+    const tg = document.getElementById("toggle-smart-goals");
+    if (tg) tg.checked = smart;
+    SMART_ROWS.forEach((k) => {
+      const row = document.getElementById(`pk-row-${k}`);
+      if (!row) return;
+      row.disabled = smart;
+      row.classList.toggle("is-locked", smart);
+      if (smart && meta[k]) setText(`pk-sub-${k}`, meta[k]);
+    });
+  }
+
+  // ---- v274 Akıllı hedefler ----
+  // Adım: tipik gün (son 14 gün ortancası) ve geçen haftanın tutma oranıyla haftalık uyarlama (4.000–12.000).
+  // Aktif dakika: DSÖ 150–300 dk/hafta çerçevesinde kademeli artış; toparlanma düşükse artırılmaz.
+  // Kilo: DSÖ VKİ 18,5–24,9 (65+ yaşta 22–27); uzaksa %7'lik ara basamaklar; tartıda sağlıklı yağ oranı varsa korunur.
+  const SMART_ROWS = ["steps", "active", "goalWeight"];
+  const round = (v, st) => Math.round(v / st) * st;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  let smartBusy = false;
+
+  function computeSmart(g, D, weightOnly) {
+    const prev = g.smart_meta || {};
+    const out = { ...g, smart: true };
+    const meta = { week: D.monday };
+    if (!weightOnly) {
+    const past = D.bio.filter((b) => b.log_date < D.today && Number(b.steps) >= 500);
+
+    // Adım
+    const curS = prev.week ? Number(g.steps_daily) || null : null;
+    const last14 = past.slice(0, 14).map((b) => Number(b.steps)).sort((a, b) => a - b);
+    if (last14.length >= 7) {
+      const med = last14[Math.floor(last14.length / 2)];
+      const w0 = D.weeks[0];
+      const lw = past.filter((b) => b.log_date >= w0.from && b.log_date <= w0.to);
+      const hits = curS ? lw.filter((b) => Number(b.steps) >= curS).length : 0;
+      let t;
+      if (!curS) {
+        t = med * 1.05;
+        meta.steps = `Tipik günün ${fmtNum(round(med, 100), 0)} adım · biraz üstü`;
+      } else if (lw.length < 4) {
+        t = curS;
+        meta.steps = "Geçen hafta veri az · aynı kaldı";
+      } else if (hits >= 5) {
+        t = curS * 1.07;
+        meta.steps = `Geçen hafta ${hits}/${lw.length} gün tamam · yükseldi`;
+      } else if (hits >= 3) {
+        t = curS;
+        meta.steps = `Geçen hafta ${hits}/${lw.length} gün tamam · aynı kaldı`;
+      } else {
+        t = curS * 0.95;
+        meta.steps = `Geçen hafta ${hits}/${lw.length} gün tamam · biraz indi`;
+      }
+      out.steps_daily = clamp(round(t, 500), 4000, 12000);
+      if (out.steps_daily === 12000 && t >= 12000) meta.steps = "Üst sınırda · bu sağlık için yeterli";
+    } else {
+      out.steps_daily = Number(g.steps_daily) || 8000;
+      meta.steps = "Veri birikiyor · 7 gün sonra ayarlanır";
+    }
+
+    // Aktif dakika (haftalık)
+    const curA = prev.week ? Number(g.active_week_min) || null : null;
+    const wks = D.weeks.filter((w) => w.worn >= 4 || w.min > 0);
+    const lowReady = D.bio.slice(0, 7).filter((b) => b.readiness_score != null && Number(b.readiness_score) < 40).length >= 3;
+    if (wks.length) {
+      const avg = wks.reduce((t, w) => t + w.min, 0) / wks.length;
+      const last = D.weeks[0].min;
+      let t;
+      if (!curA) {
+        t = avg < 150 ? clamp(avg * 1.15, 60, 150) : avg < 300 ? Math.min(300, avg * 1.1) : 300;
+        meta.active = `${wks.length} haftalık ort. ${Math.round(avg)} dk · ${avg < 150 ? "150'ye kademeli" : "DSÖ 150–300 aralığı"}`;
+      } else if (last >= curA) {
+        t = Math.min(300, curA * (curA < 150 ? 1.15 : 1.1));
+        meta.active = `Geçen hafta ${last} dk · tamam, ${t > curA ? "yükseldi" : "üst sınırda"}`;
+      } else if (last >= curA * 0.6) {
+        t = curA;
+        meta.active = `Geçen hafta ${last} dk · aynı kaldı`;
+      } else {
+        t = Math.max(60, curA * 0.9);
+        meta.active = `Geçen hafta ${last} dk · biraz indi`;
+      }
+      if (lowReady && curA && t > curA) {
+        t = curA;
+        meta.active = "Toparlanman düşük · bu hafta artırılmadı";
+      }
+      out.active_week_min = clamp(round(t, 10), 60, 300);
+    } else {
+      out.active_week_min = Number(g.active_week_min) || 150;
+      meta.active = "Veri birikiyor · DSÖ önerisi 150 dk";
+    }
+    } else {
+      // Hafta içinde kilo basamağına ulaşıldı: adım ve aktif dakika bu hafta değişmez.
+      meta.steps = prev.steps;
+      meta.active = prev.active;
+    }
+
+    // Kilo
+    const s = settings();
+    const h = Number(s.height_cm) / 100;
+    const sc = latestScale();
+    const w = Number(sc?.weight_kg ?? s.weight_kg);
+    const age = window.GarminProfile?.getAgeInfo?.(s)?.age;
+    delete out.weight_kg;
+    if (!(h > 1)) meta.goalWeight = "Boy gerekli · Profil › Boy";
+    else if (!(w > 0)) meta.goalWeight = "Kilo verisi gerekli";
+    else if (age != null && age < 18) meta.goalWeight = "18 yaş altı için otomatik verilmez";
+    else {
+      const [lo, hi] = age != null && age >= 65 ? [22, 27] : [18.5, 24.9];
+      const loW = Math.ceil(lo * h * h * 2) / 2;
+      const hiW = Math.floor(hi * h * h * 2) / 2;
+      const range = `${fmtNum(loW, 0)}–${fmtNum(hiW, 0)} kg`;
+      const fat = sc?.body_fat_pct != null && Date.now() - new Date(sc.measured_at).getTime() < 60 * 864e5 ? Number(sc.body_fat_pct) : null;
+      const fatOk = fat != null && ((s.gender === "male" && fat <= 24) || (s.gender === "female" && fat <= 31));
+      if (w > hiW && fatOk) {
+        out.weight_kg = round(w, 0.5);
+        meta.weightMode = "keep";
+        meta.goalWeight = `Yağ oranın %${fmtNum(fat, 0)} · sağlıklı, korunur`;
+      } else if (w > hiW) {
+        const keep = prev.weightMode === "loss" && Number(g.weight_kg) < w && Number(g.weight_kg) >= hiW;
+        const t = keep ? Number(g.weight_kg) : Math.max(hiW, Math.ceil(w * 0.93 * 2) / 2);
+        out.weight_kg = t;
+        meta.weightMode = "loss";
+        const wk = Math.ceil((w - t) / 0.5);
+        meta.goalWeight = t > hiW ? `Ara basamak · sağlıklı aralık ${range} · ~${wk} hafta` : `Sağlıklı aralık ${range} · ~${wk} hafta`;
+      } else if (w < loW) {
+        const keep = prev.weightMode === "gain" && Number(g.weight_kg) > w;
+        const t = keep ? Number(g.weight_kg) : Math.min(Math.ceil(Math.max(lo + 0.5, 19) * h * h * 2) / 2, Math.ceil(w * 1.05 * 2) / 2);
+        out.weight_kg = t;
+        meta.weightMode = "gain";
+        meta.goalWeight = `Sağlıklı aralık ${range} · kademeli alım`;
+      } else {
+        out.weight_kg = round(w, 0.5);
+        meta.weightMode = "keep";
+        meta.goalWeight = `Sağlıklı aralıktasın (${range}) · ±2 kg korunur`;
+      }
+    }
+    out.smart_meta = meta;
+    return out;
+  }
+
+  // Haftada bir (pazartesi) veya kilo basamağına ulaşınca yeniden hesaplar; açılışta renderAll çağırır.
+  async function smartTick(force) {
+    const g = goals();
+    if (smartBusy || (!force && g.smart !== true) || typeof window.__vaGoalData !== "function") return;
+    const D = window.__vaGoalData();
+    if (!force && !D.bio.length) return;
+    const meta = g.smart_meta || {};
+    const w = Number(latestScale()?.weight_kg ?? settings().weight_kg);
+    const reached = (meta.weightMode === "loss" && w <= Number(g.weight_kg)) || (meta.weightMode === "gain" && w >= Number(g.weight_kg));
+    if (!force && meta.week === D.monday && !reached) return;
+    smartBusy = true;
+    try {
+      const weightOnly = !force && meta.week === D.monday;
+      const next = computeSmart(force ? { ...g, smart_meta: {} } : g, D, weightOnly);
+      const msg = force ? "Akıllı hedefler açıldı" : weightOnly ? "Kilo basamağına ulaştın · yeni hedefin hazır" : "Akıllı hedeflerin bu hafta güncellendi";
+      await window.saveProfilePatch?.({ goals: next }, msg);
+    } finally {
+      smartBusy = false;
+      render();
+    }
+  }
+
+  async function setSmart(on) {
+    const g = goals();
+    if (on) {
+      await smartTick(true);
+    } else {
+      const { smart_meta, ...rest } = g;
+      await window.saveProfilePatch?.({ goals: { ...rest, smart: false } }, "Akıllı hedefler kapandı · hedeflerini kendin seçebilirsin");
+    }
+    render();
   }
 
   function parseIso(iso) {
@@ -309,6 +482,7 @@
   }
 
   function open(key) {
+    if (goals().smart === true && SMART_ROWS.includes(key)) return;
     if (key === "birth") return openBirth();
     if (key === "gender") return openGender();
     if (RULERS[key]) return openRuler(key);
@@ -318,6 +492,9 @@
     const row = ev.target.closest?.("[data-pick]");
     if (row) open(row.dataset.pick);
   });
+  document.addEventListener("change", (ev) => {
+    if (ev.target?.id === "toggle-smart-goals") setSmart(ev.target.checked);
+  });
 
-  window.VitalArcPickers = { render, open, close };
+  window.VitalArcPickers = { render, open, close, smartTick };
 })();

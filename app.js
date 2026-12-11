@@ -790,6 +790,7 @@ function renderAll() {
   ["dashboard", "workouts", "weekly", "archive", "settings"].forEach((t) => state._dirtyTabs.add(t));
   renderTabContent(state._activeTab || "dashboard");
   window.VitalArcPlan?.applyUiLocks?.();
+  window.VitalArcPickers?.smartTick?.();
 }
 
 window.openWatchSettings = function () {
@@ -8146,6 +8147,28 @@ window.getUserGoals = getUserGoals;
 
 // v273 — Profil/Hedeflerim seçicileri (profile-pickers.js) her alanı ayrı ve anında doğrudan athlete_settings'e yazar.
 window.__vaSettings = () => state.settings || {};
+// v274 — Akıllı hedefler için veri: günlük biyometri + son 4 tam haftanın aktif dakikası
+// (antrenmanların aktif bölge dakikası ile saatin yoğunluk dakikasından hangisi büyükse; tüm markalarda çalışır).
+window.__vaGoalData = () => {
+  const today = getIstanbulTodayIso();
+  const monday = getMondayOfWeekIso(today);
+  const bio = state.biometrics || [];
+  const weeks = [];
+  for (let w = 1; w <= 4; w++) {
+    const from = shiftIsoDate(monday, -7 * w);
+    const to = shiftIsoDate(from, 6);
+    const azm = (state.activities || [])
+      .filter((a) => {
+        const d = getIstanbulIsoForDate(a.start_time_local);
+        return d >= from && d <= to && !isMindfulActivity(a.activity_type);
+      })
+      .reduce((t, a) => t + computeActiveZoneMinutes(a), 0);
+    const days = bio.filter((b) => b.log_date >= from && b.log_date <= to);
+    const im = days.reduce((t, b) => t + Number(b.moderate_intensity_minutes || 0) + 2 * Number(b.vigorous_intensity_minutes || 0), 0);
+    weeks.push({ from, to, min: Math.round(Math.max(azm, im)), worn: days.filter((b) => Number(b.steps) >= 500).length });
+  }
+  return { today, monday, bio, weeks };
+};
 window.saveProfilePatch = async function (patch, okMsg) {
   if (!state.auth.userId) {
     showToast("Oturum bulunamadı, yeniden giriş yap.");
