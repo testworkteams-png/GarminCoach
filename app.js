@@ -8276,6 +8276,14 @@ window.getTodayStepsData = () => {
     userId: state.auth?.userId || "",
   };
 };
+// v285 — "Bugün için 3 adım" günlük sonucu (today-steps.js). Sessiz: hata olursa yalnız false döner, sonraki çizimde yeniden denenir.
+window.saveDailyStepOutcome = async (row) => {
+  if (!state.auth?.userId) return false;
+  const { error } = await sb
+    .from("daily_step_outcomes")
+    .upsert({ ...row, user_id: state.auth.userId, updated_at: new Date().toISOString() }, { onConflict: "user_id,log_date" });
+  return !error;
+};
 // v222 — Antrenman Özeti'nden bir antrenmanı açar (filtre takılı kalmasın diye Tümü'ne döner).
 window.openWorkoutFromHub = function (id) {
   state.activityFilter = "ALL";

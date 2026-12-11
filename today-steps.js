@@ -114,7 +114,7 @@
       }
       const prog = goalMin && min > 0 ? { min, goal: goalMin } : null;
       const src = manualMin > 0 && manualMin >= min ? "ELLE" : watch;
-      steps.push({ id: "train", title, why, src, done, partial, auto: true, prog, open: "train", add: !done });
+      steps.push({ id: "train", title, why, src, done, partial, auto: true, prog, open: "train", add: !done, goal: goalMin, min });
     }
 
     // 2) İlaç dozları — v262: birden çok bekleyen doz tek adımda alt satırlar olarak (her biri ayrı işaretlenir)
@@ -190,8 +190,9 @@
   function render() {
     const card = document.getElementById("home-today-steps");
     if (!card) return;
-    const { steps } = buildSteps();
+    const { D, steps } = buildSteps();
     current = steps;
+    saveOutcome(D, steps);
     if (!steps.length) {
       card.classList.add("hidden");
       return;
@@ -234,6 +235,34 @@
           </div>`
         )
         .join("")}`;
+  }
+
+  // v285 — günün sonucu Supabase'e (daily_step_outcomes); yalnız değiştiğinde yazılır, günün son yazımı o günün sonucudur.
+  let savedKey = "";
+  function saveOutcome(D, steps) {
+    const t = steps.find((s) => s.id === "train");
+    if (!D.userId || !D.today || !t || !window.saveDailyStepOutcome) return;
+    const row = {
+      log_date: D.today,
+      train_goal_min: t.goal || null,
+      train_min: Math.min(1440, t.min || 0),
+      train_status: !t.goal ? "rest" : t.done ? "done" : t.min > 0 ? "partial" : "none",
+      readiness: D.readiness != null ? Math.round(D.readiness) : null,
+      steps: steps.map((s) => ({ id: s.id, done: Boolean(s.done) })),
+    };
+    const key = JSON.stringify(row);
+    const lsKey = `va_ts_out:${D.userId}`;
+    try {
+      if (key === savedKey || key === localStorage.getItem(lsKey)) return;
+    } catch (_) {}
+    savedKey = key;
+    Promise.resolve(window.saveDailyStepOutcome(row)).then((ok) => {
+      if (!ok) savedKey = "";
+      else
+        try {
+          localStorage.setItem(lsKey, key);
+        } catch (_) {}
+    });
   }
 
   async function onCheck(i) {
