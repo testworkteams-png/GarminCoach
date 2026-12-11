@@ -164,7 +164,7 @@
         <div class="va-ob-kicker" lang="en">VitalArc</div>
         <h2 id="va-ob-title" class="va-ob-title">${first ? `Hoş geldin, ${esc(first)}` : "Hoş geldin"}</h2>
         <p class="va-ob-lead">2 kısa soruyla ana ekranını ve koçunun dilini sana göre ayarlayalım. Yaklaşık 15 saniye sürer; istersen sonra daha fazla kişiselleştirirsin.</p>
-        <p class="va-ob-legal">Cevapların yalnızca uygulamayı kişiselleştirmek için hesabında saklanır; teşhis sorulmaz. İstediğin zaman Ayarlar → Hedeflerim'den değiştirebilir veya silebilirsin.</p>
+        <p class="va-ob-legal">Cevapların yalnızca uygulamayı kişiselleştirmek için hesabında saklanır; teşhis sorulmaz. İstediğin zaman Ayarlar › Profil › Ana ekran'dan değiştirebilir veya silebilirsin.</p>
       </div>
       <div class="va-ob-actions">
         <button type="button" class="va-ob-btn is-ghost" data-ob-skip>Sonra</button>
@@ -333,7 +333,7 @@
     try {
       if (settingsNow().onboarding_survey_due) await persist({ onboarding_survey_due: false });
     } catch (_) {}
-    toast("İstediğin zaman Ayarlar → Hedeflerim'den doldurabilirsin.");
+    toast("İstediğin zaman Ayarlar › Profil › Ana ekran'dan doldurabilirsin.");
   }
 
   async function finish() {
@@ -345,8 +345,6 @@
     const focus = window.GarminProfile?.deriveFocusFromSurvey?.(survey) || prev.focus_mode || "health";
     try {
       await persist({ onboarding_survey: survey, onboarding_survey_due: false, focus_mode: focus });
-      const focusSel = document.getElementById("inp-focus-mode");
-      if (focusSel) focusSel.value = focus;
       // Günlük YZ özet saatini ai-insights modülünün kendi akışıyla güncelle (native alarm dahil)
       const t = CHECKIN_TIME[survey.checkin];
       const timeInp = document.getElementById("inp-notif-time");

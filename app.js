@@ -740,6 +740,7 @@ async function loadAllData() {
       onSaved: (patch) => {
         if (state.settings) Object.assign(state.settings, patch);
         renderDashboard();
+        if (patch.focus_mode) renderSettings();
       },
     });
     setTimeout(() => window.VitalArcUpdater?.reportClientInfo?.(apiCall, state.settings?.client_info), 4000);
@@ -9085,8 +9086,6 @@ function renderSettings(force = false) {
       document.getElementById("inp-city").value = s.manual_city_override || "";
       const genderEl = document.getElementById("inp-gender");
       if (genderEl) genderEl.value = s.gender || "unspecified";
-      const focusEl = document.getElementById("inp-focus-mode");
-      if (focusEl) focusEl.value = s.focus_mode || "sport";
       const heightEl = document.getElementById("inp-height");
       if (heightEl) heightEl.value = s.height_cm != null ? String(Number(s.height_cm)) : "";
       const weightEl = document.getElementById("inp-weight");
@@ -9120,6 +9119,12 @@ function renderSettings(force = false) {
     }
 
     applyAdaptiveThresholdLock();
+    // v271 — Ana ekran odağı yalnız "Hedeflerime göre ayarla" anketiyle değişir; güncel odak satırda yazar.
+    const focusSubEl = document.getElementById("st-home-focus-sub");
+    if (focusSubEl) {
+      const focusShort = window.GarminProfile?.getFocusProfile?.(s.focus_mode)?.shortLabel || "Spor";
+      focusSubEl.textContent = `Şu anki odak: ${focusShort} · kısa anketle değiştir`;
+    }
     const threshSumEl = document.getElementById("st-thresholds-summary");
     if (threshSumEl) {
       threshSumEl.textContent = `RHR ${rhrBase}/${rhrWarn} · HRV ${hrvMin}/${hrvWarn} · SpO₂ %${spo2Warn}`;
@@ -9277,8 +9282,6 @@ window.updateSettingsDirtyState = function () {
   const savedCity = (s.manual_city_override || "").trim();
   const curGender = document.getElementById("inp-gender")?.value || "unspecified";
   const savedGender = s.gender || "unspecified";
-  const curFocus = document.getElementById("inp-focus-mode")?.value || "sport";
-  const savedFocus = s.focus_mode || "sport";
   const curHeight = (document.getElementById("inp-height")?.value || "").trim();
   const curWeight = (document.getElementById("inp-weight")?.value || "").trim();
   const sameOptNum = (rawCur, savedVal) => {
@@ -9312,7 +9315,6 @@ window.updateSettingsDirtyState = function () {
   const isDirty =
     curCity !== savedCity ||
     curGender !== savedGender ||
-    curFocus !== savedFocus ||
     !sameOptNum(curHeight, s.height_cm) ||
     !sameOptNum(curWeight, s.weight_kg) ||
     curBirthDate !== savedBirthDate ||
@@ -9849,7 +9851,6 @@ window.saveSettings = async function (ev) {
     action: "update_settings",
     manual_city_override: document.getElementById("inp-city").value.trim() || null,
     gender: document.getElementById("inp-gender")?.value || "unspecified",
-    focus_mode: document.getElementById("inp-focus-mode")?.value || "sport",
     ...(birthDateParsed ? { birth_date: birthDateParsed.iso, birth_year: birthDateParsed.year } : {}),
     adaptive_baselines: Boolean(document.getElementById("toggle-adaptive-baselines")?.checked),
   };
