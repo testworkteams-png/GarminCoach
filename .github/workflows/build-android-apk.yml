@@ -3022,7 +3022,6 @@ jobs:
           import androidx.health.connect.client.records.WeightRecord
           import androidx.health.connect.client.changes.UpsertionChange
           import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
-          import androidx.health.connect.client.request.AggregateGroupByDurationRequest
           import androidx.health.connect.client.records.metadata.DataOrigin
           import androidx.health.connect.client.request.ChangesTokenRequest
           import androidx.health.connect.client.request.AggregateRequest
@@ -3935,7 +3934,7 @@ jobs:
                   // v1.0.33 — Ana + yedek saat modeli. Saat verisi (uyku, antrenman, nabız, HRV, SpO2, solunum, cilt ısısı,
                   // VO2) yalnızca ana ve yedek kaynaktan alınır; çakışmada ana kazanır, yedek yalnızca boşlukları doldurur.
                   // Seçilmemişse otomatik: son günlerde en çok saat verisi yazan ana, ikincisi yedek olur. Kalori (HC
-                  // aggregate), adım (v1.0.64: yine tüm kaynak toplamı, bkz. 3c-2), tartı ve adet kayıtları bu sınırdan etkilenmez.
+                  // aggregate), tartı ve adet kayıtları bu sınırdan etkilenmez; adım v1.0.63'ten beri ana/yedekten (bkz. 3c-2).
                   val preferred = getPreferredSource(context)
                   val secondaryPref = getSecondarySource(context)
                   val watchScore = mutableMapOf<String, Long>()
@@ -4126,8 +4125,11 @@ jobs:
                       else -> rankedWatch.firstOrNull { it != primarySrc }
                   }
 
-                  // 3c-2. Adım kaynağı teşhisi (v1.0.63 seçimi v1.0.64'te geri alındı, aşağıya bkz.): kaynak başına günlük adım
-                  // `steps_by_origin`, kullanılan kaynak `steps_origin` ("all" = HC tüm kaynak toplamı) ile gönderilir.
+                  // 3c-2. v1.0.63 — Günlük adım ana saatin kaynağından alınır. HC'nin tüm kaynak toplamı, saat uygulamasının
+                  // kendi (telefon + saat) birleşimine Android'in telefon adımsayarını (com.android.healthconnect.phone.*) ve
+                  // Google Fit gibi diğer yazarları da ekliyordu (Samsung test kullanıcısı, Cuma: Samsung Health 11147, VitalArc 12462).
+                  // Sıra: ana kaynak → yedek kaynak → ikisi o gün boşsa eski tüm kaynak toplamı (saatsiz kullanıcıda değişiklik yok).
+                  // Doğrulama için kaynak başına günlük adım `steps_by_origin`, kullanılan kaynak `steps_origin` ile gönderilir.
                   val stepsByOrigin = mutableMapOf<String, MutableMap<String, Long>>()
                   val stepsOriginUsed = mutableMapOf<String, String>()
                   if (granted.contains(HealthPermission.getReadPermission(StepsRecord::class)) && endLocalDt.isAfter(startLocalDt)) {
@@ -4155,47 +4157,10 @@ jobs:
                               } catch (_: Throwable) {}
                           }
                       } catch (_: Throwable) {}
-                      // v1.0.64 — v1.0.63'ün ana kaynak seçimi GERİ ALINDI: Samsung Health'in HC kaynağı yalnız saat adımını taşıyor
-                      // (Cuma: Samsung Health kaynağı 7374, telefon adımsayarı 5580, HC toplamı 12462, Samsung Health uygulaması 11147).
-                      // Adım yine tüm kaynak toplamı. Teşhis: son 3 gün için kaynaklar arası zaman dilimi başına en büyük değer
-                      // (1 / 5 / 15 dk) `steps_by_origin` içinde `merge:max@Nm` anahtarlarıyla gönderilir (yalnız karşılaştırma için).
-                      val mergeDays = dayMap.keys.toList().takeLast(3)
-                      if (stepsByOrigin.size >= 2 && mergeDays.isNotEmpty()) {
-                          try {
-                              val mStart = LocalDate.parse(mergeDays.first()).atStartOfDay(IST_ZONE).toInstant()
-                              val perOrigin = mutableMapOf<String, MutableMap<Long, Long>>()
-                              for (pkg in stepsByOrigin.keys.toList()) {
-                                  val buckets = client.aggregateGroupByDuration(
-                                      AggregateGroupByDurationRequest(
-                                          metrics = setOf(StepsRecord.COUNT_TOTAL),
-                                          timeRangeFilter = TimeRangeFilter.between(mStart, endInstant),
-                                          timeRangeSlicer = java.time.Duration.ofMinutes(1),
-                                          dataOriginFilter = setOf(DataOrigin(pkg))
-                                      )
-                                  )
-                                  val m = perOrigin.getOrPut(pkg) { mutableMapOf() }
-                                  for (b in buckets) {
-                                      val v = b.result[StepsRecord.COUNT_TOTAL] ?: continue
-                                      if (v > 0L) m[b.startTime.epochSecond / 60L] = v
-                                  }
-                              }
-                              for (win in listOf(1L, 5L, 15L)) {
-                                  val slotMax = mutableMapOf<Long, Long>()
-                                  for (m in perOrigin.values) {
-                                      val slotSum = mutableMapOf<Long, Long>()
-                                      for ((minute, v) in m) slotSum[minute / win] = (slotSum[minute / win] ?: 0L) + v
-                                      for ((slot, v) in slotSum) if (v > (slotMax[slot] ?: 0L)) slotMax[slot] = v
-                                  }
-                                  val key = "merge:max@${win}m"
-                                  for ((slot, v) in slotMax) {
-                                      val d = Instant.ofEpochSecond(slot * win * 60L).atZone(IST_ZONE).toLocalDate().toString()
-                                      if (d in mergeDays) {
-                                          val dm = stepsByOrigin.getOrPut(key) { mutableMapOf() }
-                                          dm[d] = (dm[d] ?: 0L) + v
-                                      }
-                                  }
-                              }
-                          } catch (_: Throwable) {}
+                      for ((dStr, acc) in dayMap) {
+                          val pkg = listOfNotNull(primarySrc, secondarySrc).firstOrNull { stepsByOrigin[it]?.get(dStr) != null } ?: continue
+                          acc.steps = stepsByOrigin[pkg]?.get(dStr)
+                          stepsOriginUsed[dStr] = pkg
                       }
                   }
 
