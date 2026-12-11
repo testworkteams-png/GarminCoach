@@ -3071,9 +3071,13 @@ function renderDashboard() {
     (sl.precip_prob ?? 10) * 0.65 +
     (sl.wind_kmh ?? 12) * 0.9 +
     Math.abs((sl.temp_c ?? 15) - 16) * 1.5;
-  let bestSlot = slots[0];
+  // v279/v280 — en uygun yürüyüş penceresi yalnız bugünün 06:00–21:00 arası saatlerinden seçilir (gece / ertesi gün önerilmez);
+  // hava kartı şeridi, "En iyi" etiketi, üst özet ve "Bugün için 3 adım" aynı saati kullanır.
+  let bestSlot = null;
   let bestPenalty = Infinity;
   for (const sl of slots) {
+    const hh = parseInt(String(sl.hour), 10);
+    if (sl.day_offset || !(hh >= 6 && hh <= 21)) continue;
     const p = scoreSlot(sl);
     if (p < bestPenalty) { bestPenalty = p; bestSlot = sl; }
   }
@@ -3083,17 +3087,11 @@ function renderDashboard() {
     sumInlineEl.textContent = `${roundedCurTemp}°C · ${bestSlot ? `En iyi ${bestSlot.hour}` : curAqiMeta.label}`;
   }
   const bestBanner = document.getElementById("best-walk-slot-banner");
-  // v226 — Bugün için 3 adım. v279: yalnız bugünün 06:00–21:00 arası saatleri; gün etiketiyle saklanır (geçen saat / gece önerilmez).
-  let walkSlot = null;
-  let walkPenalty = Infinity;
-  for (const sl of slots) {
-    const hh = parseInt(String(sl.hour), 10);
-    if (sl.day_offset || !(hh >= 6 && hh <= 21)) continue;
-    const p = scoreSlot(sl);
-    if (p < walkPenalty) { walkPenalty = p; walkSlot = sl; }
-  }
-  state._bestWalk = walkSlot ? { hour: walkSlot.hour, temp: walkSlot.temp_c, aqi: walkSlot.aqi, day: getIstanbulTodayIso() } : null;
-  if (bestBanner && bestSlot) {
+  // v226 — Bugün için 3 adım; v279: gün etiketiyle saklanır (geçen saat gösterilmez).
+  state._bestWalk = bestSlot ? { hour: bestSlot.hour, temp: bestSlot.temp_c, aqi: bestSlot.aqi, day: getIstanbulTodayIso() } : null;
+  if (bestBanner && !bestSlot) {
+    bestBanner.innerHTML = `<span class="weather-best-lbl">Bugün yürüyüş için uygun saat kalmadı</span>`;
+  } else if (bestBanner) {
     const bestMeta = aqiLevelMeta(bestSlot.aqi, bestSlot.dial_level || curDialLbl);
     bestBanner.innerHTML = `<span class="weather-best-dot" style="background:${bestMeta.color}"></span><span class="weather-best-lbl">En uygun pencere</span><strong class="weather-best-time mono">${escapeHtml(bestSlot.hour)}</strong><span class="weather-best-meta mono">${escapeHtml(bestSlot.temp_c)}° · AQI ${escapeHtml(bestSlot.aqi)} · %${escapeHtml(bestSlot.precip_prob)} yağış</span>`;
   }
