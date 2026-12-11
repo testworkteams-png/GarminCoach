@@ -1762,36 +1762,6 @@ function sanitizeSleepStages(v: unknown): number[][] | null {
   return out.length >= 2 ? out : null;
 }
 
-// v125 — Garmin hipnogramı: Garmin uyku yanıtındaki `sleepLevels` ([{startGMT, endGMT, activityLevel}], 0 derin, 1 hafif, 2 REM,
-// 3 uyanık) uyku başlangıcından (ms) ofsetli [kod, başlangıç sn, bitiş sn]'ye çevrilir; komşu aynı evreler birleşir.
-function garminSleepLevelsToStages(levels: unknown, startMs: number): number[][] | null {
-  if (!Array.isArray(levels) || !Number.isFinite(startMs)) return null;
-  const toMs = (v: any) =>
-    typeof v === "number" ? v : Date.parse(/[zZ]|[+-]\d{2}:?\d{2}$/.test(String(v)) ? String(v) : `${String(v)}Z`);
-  const code: Record<number, number> = { 0: 2, 1: 1, 2: 3, 3: 0 };
-  const out: number[][] = [];
-  for (const l of levels.slice(0, 800) as any[]) {
-    const c = code[Math.round(Number(l?.activityLevel))];
-    const a = toMs(l?.startGMT);
-    const b = toMs(l?.endGMT);
-    if (c == null || !Number.isFinite(a) || !Number.isFinite(b) || b <= a) continue;
-    const s0 = Math.max(0, Math.round((a - startMs) / 1000));
-    const e0 = Math.round((b - startMs) / 1000);
-    const last = out[out.length - 1];
-    if (last && last[0] === c && s0 <= last[2]) last[2] = Math.max(last[2], e0);
-    else out.push([c, s0, e0]);
-  }
-  return sanitizeSleepStages(out);
-}
-
-// v126 — Ayrıntılı Garmin uyku yanıtı ({dailySleepDTO, sleepLevels}) → { stages, stages_start }. Başlangıç yanıttaki DTO'dan, yoksa
-// saklı `sleep_start_gmt`'den (ms) alınır; ofsetler ve `stages_start` aynı başlangıçtan üretilir (kayma olmaz).
-function garminStagesFromDetail(detail: any, fallbackStartMs: number): { stages: number[][]; stages_start: string } | null {
-  const startMs = Number(detail?.dailySleepDTO?.sleepStartTimestampGMT ?? fallbackStartMs);
-  const stages = garminSleepLevelsToStages(detail?.sleepLevels, startMs);
-  return stages ? { stages, stages_start: new Date(startMs).toISOString() } : null;
-}
-
 function deterministicHcActivityId(seed: string): number {
   let h1 = 0x811c9dc5;
   let h2 = 0x9e3779b9;
@@ -3257,29 +3227,6 @@ async function syncFromGarminForUser(
     }
   };
 
-  // v127 — Ayrıntılı uyku yanıtı: bilinen uç biçimleri sırayla denenir; ilk başarılı yanıt döner, durum kodları teşhis için birleştirilir.
-  let garminDisplayName: string | null | undefined;
-  const fetchSleepDetail = async (date: string): Promise<{ data: any; diag: string }> => {
-    const tried: string[] = [];
-    const paths = [`/sleep-service/sleep/dailySleepData?date=${date}&nonSleepBufferMinutes=60`, `/sleep-service/sleep/dailySleepData?date=${date}`];
-    for (const path of paths) {
-      const r = await safeGetSt(path);
-      tried.push(String(r.status));
-      if (r.data) return { data: r.data, diag: "" };
-    }
-    if (garminDisplayName === undefined) {
-      const prof = await safeGetSt(`/userprofile-service/socialProfile`);
-      garminDisplayName = String(prof.data?.displayName || "") || null;
-      tried.push(`p${prof.status}`);
-    }
-    if (garminDisplayName) {
-      const r = await safeGetSt(`/wellness-service/wellness/dailySleepData/${garminDisplayName}?date=${date}&nonSleepBufferMinutes=60`);
-      tried.push(`w${r.status}`);
-      if (r.data) return { data: r.data, diag: "" };
-    }
-    return { data: null, diag: tried.join(",") };
-  };
-
   // Hafif yoklama: yalnızca günlük özetten saatin Garmin'e son yükleme zamanını okur (tek istek)
   if (opts?.probeOnly) {
     const st = await safeGetSt(`/usersummary-service/usersummary/daily?calendarDate=${todayStr}`);
@@ -3306,9 +3253,7 @@ async function syncFromGarminForUser(
       dailyHr: any = null,
       bbReport: any = null,
       dailyStress: any = null,
-      trainingStatusRes: any = null,
-      sleepDetail: any = null;
-    let sleepDetailDiag = "";
+      trainingStatusRes: any = null;
     let trainingReadinessSt: { status: number; data: any } = { status: 0, data: null };
     let devicesRes: { status: number; data: any } = { status: 0, data: null };
     let lastUsedRes: { status: number; data: any } = { status: 0, data: null };
@@ -3346,10 +3291,6 @@ async function syncFromGarminForUser(
         const stressFallback = await safeGet(`/wellness-service/wellness/dailyStress?date=${todayStr}`);
         if (stressFallback) dailyStress = stressFallback;
       }
-      // v126 — gece boyu evre dilimleri (`sleepLevels`) günlük özet yanıtında yok; ayrıntılı uyku servisinden alınır.
-      const sd = await fetchSleepDetail(todayStr);
-      sleepDetail = sd.data;
-      sleepDetailDiag = sd.diag;
     }
     const trainingReadinessRes = trainingReadinessSt.data;
     const devices = devicesRes.data;
@@ -3672,12 +3613,6 @@ async function syncFromGarminForUser(
         sleep_end_gmt: sleepDto?.sleepEndTimestampGMT ?? null,
         sleep_end_local: sleepDto?.sleepEndTimestampLocal ?? null,
         sleep_start_gmt: sleepDto?.sleepStartTimestampGMT ?? null,
-        ...(() => {
-          const gs = garminStagesFromDetail(sleepDetail, Number(sleepDto?.sleepStartTimestampGMT));
-          if (gs) return gs;
-          // Teşhis: evre verisi neden yok (yanıt hiç gelmedi / yanıtta sleepLevels yok)
-          return { stages_diag: sleepDetail == null ? `no_response:${sleepDetailDiag}` : Array.isArray(sleepDetail?.sleepLevels) ? "bad_levels" : "no_sleepLevels" };
-        })(),
       },
       waking_respiration: {
         avg: summary?.avgWakingRespirationValue ?? null,
@@ -4050,43 +3985,6 @@ async function syncFromGarminForUser(
         ...(deviceSyncIso ? { garmin_last_device_sync_at: deviceSyncIso } : {}),
       })
       .eq("user_id", userId);
-
-    // v126 — geçmiş gecelerin hipnogramı: evre zaman çizelgesi eksik en fazla 3 geceyi her eşitlemede tamamlar (son 14 gün). Hata sessizdir.
-    if (!onlyActs) {
-      try {
-        const { data: past } = await supabase
-          .from("daily_biometrics")
-          .select("log_date, si:raw_payload->telemetry_extra->sleep_insights")
-          .eq("user_id", userId)
-          .gte("log_date", shiftDateStr(todayStr, -14))
-          .lt("log_date", todayStr)
-          .order("log_date", { ascending: false });
-        const targets = (Array.isArray(past) ? past : [])
-          .filter((r: any) => r?.si?.sleep_start_gmt && !r.si.stages && r.si.stages_diag !== "no_sleepLevels")
-          .slice(0, 3);
-        await Promise.all(
-          targets.map(async (r: any) => {
-            const det = (await fetchSleepDetail(r.log_date)).data;
-            if (det == null) return; // yanıt yok → işaretleme, sonraki eşitlemede yeniden dene
-            const gs = garminStagesFromDetail(det, Number(r.si.sleep_start_gmt));
-            const { data: full } = await supabase
-              .from("daily_biometrics")
-              .select("raw_payload")
-              .eq("user_id", userId)
-              .eq("log_date", r.log_date)
-              .maybeSingle();
-            const raw = full?.raw_payload || {};
-            const te = raw.telemetry_extra || {};
-            const si = { ...(te.sleep_insights || {}), ...(gs || { stages_diag: "no_sleepLevels" }) };
-            await supabase
-              .from("daily_biometrics")
-              .update({ raw_payload: { ...raw, telemetry_extra: { ...te, sleep_insights: si } } })
-              .eq("user_id", userId)
-              .eq("log_date", r.log_date);
-          })
-        );
-      } catch (_) {}
-    }
 
     return {
       synced: true,
