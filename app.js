@@ -8242,6 +8242,12 @@ window.getTodayStepsData = () => {
         .filter((a) => getIstanbulIsoForDate(a.start_time_local) === today && !isMindfulActivity(a.activity_type))
         .reduce((t, a) => t + Number(a.duration_seconds || 0), 0) / 60
     ),
+    // v277 — saatsiz (elle) eklenen antrenman dakikası; adımda "ELLE" rozeti için
+    manualMinToday: Math.round(
+      (state.activities || [])
+        .filter((a) => a.source_app === "manual" && getIstanbulIsoForDate(a.start_time_local) === today && !isMindfulActivity(a.activity_type))
+        .reduce((t, a) => t + Number(a.duration_seconds || 0), 0) / 60
+    ),
     bestWalk: state._bestWalk || null,
     wk: state._wkHub || null,
     userId: state.auth?.userId || "",

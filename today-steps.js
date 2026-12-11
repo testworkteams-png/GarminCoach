@@ -46,6 +46,7 @@
     const manual = manualDone(D);
     const watch = (document.getElementById("mobile-watch-pill")?.textContent || "").trim();
     const steps = [];
+    let eveningWalk = false; // v277 — antrenman adımı akşam yürüyüşüne döndüyse ayrı yürüyüş adımı gösterilmez
 
     // 1) Antrenman
     {
@@ -69,8 +70,23 @@
         why = r != null ? `Hazırlık puanın ${r}/100; orta yoğunluğa hazırsın.` : `Haftalık ${window.getUserGoals?.().activeMin || 150} dk aktif hedefine katkı.`;
       }
       const min = D.activityMinToday || 0;
+      const manualMin = D.manualMinToday || 0;
+      const done = goalMin ? min >= goalMin : Boolean(D.activityToday);
+      // v277 — İstanbul saatiyle akşam (18–22) kalan süre küçük bir yürüyüşe çevrilir; 22'den sonra yapılan kısım "kısmen" sayılır.
+      const hour = new Date(Date.now() + 3 * 3600000).getUTCHours();
+      let partial = false;
+      if (goalMin && !done && hour >= 18 && hour < 22) {
+        eveningWalk = true;
+        const w = D.bestWalk ? ` · ${D.bestWalk.temp}° · AQI ${D.bestWalk.aqi}` : "";
+        title = min > 0 ? `Kalan ${goalMin - min} dk: akşam tempolu yürüyüş` : `Akşam ${goalMin} dk tempolu yürüyüş`;
+        why = (min > 0 ? `${min} dk yapıldı; kalanı kolay tempoda tamamla.` : "Gün bitmeden kolay tempoda kısa bir yürüyüş yeterli.") + w;
+      } else if (goalMin && !done && hour >= 22 && min > 0) {
+        partial = true;
+        why = `Kısmen tamamlandı${min > manualMin ? " · haftalık hedefe katkı" : ""}`;
+      }
       const prog = goalMin && min > 0 ? { min, goal: goalMin } : null;
-      steps.push({ id: "train", title, why, src: watch, done: goalMin ? min >= goalMin : Boolean(D.activityToday), auto: true, prog, open: "train" });
+      const src = manualMin > 0 && manualMin >= min ? "ELLE" : watch;
+      steps.push({ id: "train", title, why, src, done, partial, auto: true, prog, open: "train", add: !done });
     }
 
     // 2) İlaç dozları — v262: birden çok bekleyen doz tek adımda alt satırlar olarak (her biri ayrı işaretlenir)
@@ -128,7 +144,7 @@
       steps.push({ id: "sleep", title: "Bu akşam erken yat", why: `Uyku skorun ${V.sleepScore}; 7 saati hedefle.`, src: watch, done: manual.has("sleep") });
     }
     // 5) Yürüyüş
-    if (steps.length < 3 && D.bestWalk?.hour) {
+    if (steps.length < 3 && D.bestWalk?.hour && !eveningWalk) {
       steps.push({
         id: "walk",
         title: `Yürüyüş: en uygun saat ${D.bestWalk.hour}`,
@@ -152,16 +168,16 @@
       card.classList.add("hidden");
       return;
     }
-    const doneN = steps.filter((s) => s.done).length;
+    const doneN = steps.reduce((t, s) => t + (s.done ? 1 : s.partial ? 0.5 : 0), 0); // v277 — kısmen = yarım
     card.classList.remove("hidden");
     card.innerHTML = `<div class="ts-head">
         <span class="hh-attn-label mono">BUGÜN İÇİN ${steps.length} ADIM</span>
-        <span class="ts-count mono">${doneN}/${steps.length}</span>
+        <span class="ts-count mono">${String(doneN).replace(".", ",")}/${steps.length}</span>
       </div>
       ${steps
         .map(
-          (s, i) => `<div class="ts-step${s.done ? " is-done" : ""}${s.doses ? " ts-step--group" : ""}">
-            <button type="button" class="ts-check" data-ts-check="${i}" aria-pressed="${s.done}" aria-label="${esc(s.title)}: ${s.done ? "tamamlandı" : "tamamlandı olarak işaretle"}"${s.auto && !s.med ? " disabled" : ""}>${TICK}</button>
+          (s, i) => `<div class="ts-step${s.done ? " is-done" : s.partial ? " is-partial" : ""}${s.doses || s.add ? " ts-step--group" : ""}">
+            <button type="button" class="ts-check" data-ts-check="${i}" aria-pressed="${s.done}" aria-label="${esc(s.title)}: ${s.done ? "tamamlandı" : s.partial ? "kısmen tamamlandı" : "tamamlandı olarak işaretle"}"${s.auto && !s.med ? " disabled" : ""}>${TICK}</button>
             <button type="button" class="ts-body" data-ts-open="${i}">
               <strong>${esc(s.title)}</strong>
               <span>${esc(s.why)}</span>
@@ -172,6 +188,7 @@
               }
             </button>
             ${s.src ? `<span class="hh-badge mono">${esc(s.src)}</span>` : ""}
+            ${s.add ? `<button type="button" class="ts-add" data-ts-add>Saatsiz antrenman ekle</button>` : ""}
             ${
               s.doses
                 ? `<div class="ts-doses">${s.doses
@@ -235,6 +252,10 @@
         d.disabled = true;
         Promise.resolve(window.GarminMeds?.markToday?.(dose.id, dose.slot)).finally(render);
       }
+      return;
+    }
+    if (t.closest("[data-ts-add]")) {
+      window.openWorkoutModal?.(); // v277 — saati takmadan yapılan antrenman (kaynak: manual → "ELLE" rozeti)
       return;
     }
     const c = t.closest("[data-ts-check]");
