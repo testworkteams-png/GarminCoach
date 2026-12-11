@@ -383,6 +383,16 @@
               <div class="ch-head"><span>Davet kodu</span><strong class="mono ch-code">${esc(group.invite_code)}</strong></div>
               <div class="ch-head"><span>Üye</span><span class="mono">${esc(group.member_count)} / 20</span></div>
               <div class="ch-head"><span>Haftalık hedef</span><span class="mono">${fmt(goal())} adım</span></div>
+              <div class="toggle-row ch-toggle">
+                <div class="st-toggle-copy">
+                  <div class="st-toggle-title">Mücadele bildirimleri</div>
+                  <div class="st-toggle-sub">Kapalıyken bildirim gelmez, uygulama içinde görürsün</div>
+                </div>
+                <label class="toggle-switch" aria-label="Mücadele bildirimleri">
+                  <input type="checkbox"${window.VitalArcReminders?.notifPref?.("challenge") === false ? "" : " checked"} data-notif-pref="challenge" />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
               ${ownerHtml}
               <button type="button" class="ch-leave" data-ch-act="leave">Gruptan ayrıl</button>
             </section>`

@@ -20620,6 +20620,7 @@ html[data-theme="weather_sunny"] #telemetry-ribbon[data-atmo="weather_sunny"]:no
   font-size: 18px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
 .ch-cheer:active { transform: scale(0.92); }
 .ch-cheer-gap { flex: none; width: 40px; }
+.ch-toggle { border: none; background: transparent; padding: 4px 0; } /* v297 — grup ayarlarındaki bildirim anahtarı */
 .ch-cheer.is-done { border: none; color: var(--text-secondary); font-size: 15px; cursor: default; }
 .ch-owner-tools { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
 .ch-member { min-height: 40px; }

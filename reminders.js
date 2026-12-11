@@ -256,9 +256,9 @@
     const { error } = await deps.sb.from("athlete_settings").update({ notif_prefs: next }).eq("user_id", id);
     if (error) {
       s.notif_prefs = prev;
-      renderNotifPrefs();
       deps.toast?.("Bildirim tercihi kaydedilemedi, tekrar dene.");
     }
+    renderNotifPrefs(); // v297 — aynı tercihin başka ekrandaki anahtarı (ör. Mücadele grup ayarları) eşit kalsın
   }
 
   document.addEventListener("change", (ev) => {
@@ -273,5 +273,6 @@
     sync();
   }
 
-  window.VitalArcReminders = { init, sync, cancelAll, renderForm, load };
+  const notifPref = (key) => deps.getSettings?.()?.notif_prefs?.[key] !== false;
+  window.VitalArcReminders = { init, sync, cancelAll, renderForm, load, notifPref };
 })();
