@@ -8508,6 +8508,16 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
             ...(activeKcal != null ? { active_kcal: activeKcal } : {}),
           };
         }
+        // v129 — APK v1.0.63 adımı ana saat kaynağından alır; kaynak başına günlük adım yalnız doğrulama için saklanır.
+        const sbo = dayIn?.steps_by_origin;
+        if (sbo && typeof sbo === "object" && !Array.isArray(sbo)) {
+          const byOrigin: Record<string, number> = {};
+          for (const [pkg, v] of Object.entries(sbo).slice(0, 8)) {
+            const n = clampOptNum(v, 0, 200000, true);
+            if (n != null) byOrigin[String(pkg).slice(0, 120)] = n;
+          }
+          nextEx.steps_sources = { used: String(dayIn.steps_origin || "all").slice(0, 120), by_origin: byOrigin };
+        }
 
         const mergedRow: Record<string, any> = {
           ...existing,

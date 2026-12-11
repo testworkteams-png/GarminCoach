@@ -3933,8 +3933,8 @@ jobs:
 
                   // v1.0.33 — Ana + yedek saat modeli. Saat verisi (uyku, antrenman, nabız, HRV, SpO2, solunum, cilt ısısı,
                   // VO2) yalnızca ana ve yedek kaynaktan alınır; çakışmada ana kazanır, yedek yalnızca boşlukları doldurur.
-                  // Seçilmemişse otomatik: son günlerde en çok saat verisi yazan ana, ikincisi yedek olur. Adım/kalori (HC
-                  // aggregate), tartı ve adet kayıtları bu sınırdan etkilenmez.
+                  // Seçilmemişse otomatik: son günlerde en çok saat verisi yazan ana, ikincisi yedek olur. Kalori (HC
+                  // aggregate), tartı ve adet kayıtları bu sınırdan etkilenmez; adım v1.0.63'ten beri ana/yedekten (bkz. 3c-2).
                   val preferred = getPreferredSource(context)
                   val secondaryPref = getSecondarySource(context)
                   val watchScore = mutableMapOf<String, Long>()
@@ -4125,6 +4125,45 @@ jobs:
                       else -> rankedWatch.firstOrNull { it != primarySrc }
                   }
 
+                  // 3c-2. v1.0.63 — Günlük adım ana saatin kaynağından alınır. HC'nin tüm kaynak toplamı, saat uygulamasının
+                  // kendi (telefon + saat) birleşimine Android'in telefon adımsayarını (com.android.healthconnect.phone.*) ve
+                  // Google Fit gibi diğer yazarları da ekliyordu (Samsung test kullanıcısı, Cuma: Samsung Health 11147, VitalArc 12462).
+                  // Sıra: ana kaynak → yedek kaynak → ikisi o gün boşsa eski tüm kaynak toplamı (saatsiz kullanıcıda değişiklik yok).
+                  // Doğrulama için kaynak başına günlük adım `steps_by_origin`, kullanılan kaynak `steps_origin` ile gönderilir.
+                  val stepsByOrigin = mutableMapOf<String, MutableMap<String, Long>>()
+                  val stepsOriginUsed = mutableMapOf<String, String>()
+                  if (granted.contains(HealthPermission.getReadPermission(StepsRecord::class)) && endLocalDt.isAfter(startLocalDt)) {
+                      try {
+                          val stepOrigins = client.aggregate(
+                              AggregateRequest(
+                                  metrics = setOf(StepsRecord.COUNT_TOTAL),
+                                  timeRangeFilter = TimeRangeFilter.between(startLocalDt, endLocalDt)
+                              )
+                          ).dataOrigins.map { it.packageName }.filter { it.isNotBlank() }
+                          for (pkg in (listOfNotNull(primarySrc, secondarySrc) + stepOrigins).distinct().take(6)) {
+                              try {
+                                  val buckets = client.aggregateGroupByPeriod(
+                                      AggregateGroupByPeriodRequest(
+                                          metrics = setOf(StepsRecord.COUNT_TOTAL),
+                                          timeRangeFilter = TimeRangeFilter.between(startLocalDt, endLocalDt),
+                                          timeRangeSlicer = Period.ofDays(1),
+                                          dataOriginFilter = setOf(DataOrigin(pkg))
+                                      )
+                                  )
+                                  for (b in buckets) {
+                                      val v = b.result[StepsRecord.COUNT_TOTAL] ?: continue
+                                      if (v > 0L) stepsByOrigin.getOrPut(pkg) { mutableMapOf() }[b.startTime.toLocalDate().toString()] = v
+                                  }
+                              } catch (_: Throwable) {}
+                          }
+                      } catch (_: Throwable) {}
+                      for ((dStr, acc) in dayMap) {
+                          val pkg = listOfNotNull(primarySrc, secondarySrc).firstOrNull { stepsByOrigin[it]?.get(dStr) != null } ?: continue
+                          acc.steps = stepsByOrigin[pkg]?.get(dStr)
+                          stepsOriginUsed[dStr] = pkg
+                      }
+                  }
+
                   // 3d. Uyku (yalnızca ana + yedek kaynak, uyanış tarihine atanır)
                   run {
                       try {
@@ -4304,6 +4343,10 @@ jobs:
                       val dObj = JSONObject()
                       dObj.put("log_date", dStr)
                       acc.steps?.let { dObj.put("steps", it) }
+                      if (acc.steps != null) dObj.put("steps_origin", stepsOriginUsed[dStr] ?: "all")
+                      val sbo = JSONObject()
+                      for ((pkg, m) in stepsByOrigin) m[dStr]?.let { sbo.put(pkg, it) }
+                      if (sbo.length() > 0) dObj.put("steps_by_origin", sbo)
                       acc.activeKcal?.let { dObj.put("active_kilocalories", it.roundToInt()) }
                       acc.totalKcal?.let { dObj.put("total_kilocalories", it.roundToInt()) }
                       acc.bmrKcal?.let { dObj.put("bmr_kcal", it.roundToInt()) }
