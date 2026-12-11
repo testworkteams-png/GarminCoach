@@ -1762,6 +1762,28 @@ function sanitizeSleepStages(v: unknown): number[][] | null {
   return out.length >= 2 ? out : null;
 }
 
+// v125 — Garmin hipnogramı: Garmin uyku yanıtındaki `sleepLevels` ([{startGMT, endGMT, activityLevel}], 0 derin, 1 hafif, 2 REM,
+// 3 uyanık) uyku başlangıcından (ms) ofsetli [kod, başlangıç sn, bitiş sn]'ye çevrilir; komşu aynı evreler birleşir.
+function garminSleepLevelsToStages(levels: unknown, startMs: number): number[][] | null {
+  if (!Array.isArray(levels) || !Number.isFinite(startMs)) return null;
+  const toMs = (v: any) =>
+    typeof v === "number" ? v : Date.parse(/[zZ]|[+-]\d{2}:?\d{2}$/.test(String(v)) ? String(v) : `${String(v)}Z`);
+  const code: Record<number, number> = { 0: 2, 1: 1, 2: 3, 3: 0 };
+  const out: number[][] = [];
+  for (const l of levels.slice(0, 800) as any[]) {
+    const c = code[Math.round(Number(l?.activityLevel))];
+    const a = toMs(l?.startGMT);
+    const b = toMs(l?.endGMT);
+    if (c == null || !Number.isFinite(a) || !Number.isFinite(b) || b <= a) continue;
+    const s0 = Math.max(0, Math.round((a - startMs) / 1000));
+    const e0 = Math.round((b - startMs) / 1000);
+    const last = out[out.length - 1];
+    if (last && last[0] === c && s0 <= last[2]) last[2] = Math.max(last[2], e0);
+    else out.push([c, s0, e0]);
+  }
+  return sanitizeSleepStages(out);
+}
+
 function deterministicHcActivityId(seed: string): number {
   let h1 = 0x811c9dc5;
   let h2 = 0x9e3779b9;
@@ -3613,6 +3635,13 @@ async function syncFromGarminForUser(
         sleep_end_gmt: sleepDto?.sleepEndTimestampGMT ?? null,
         sleep_end_local: sleepDto?.sleepEndTimestampLocal ?? null,
         sleep_start_gmt: sleepDto?.sleepStartTimestampGMT ?? null,
+        ...(() => {
+          const gStages = garminSleepLevelsToStages(
+            Array.isArray(sleepArr) ? sleepArr[0]?.sleepLevels : sleepArr?.sleepLevels,
+            Number(sleepDto?.sleepStartTimestampGMT),
+          );
+          return gStages ? { stages: gStages, stages_start: new Date(Number(sleepDto.sleepStartTimestampGMT)).toISOString() } : {};
+        })(),
       },
       waking_respiration: {
         avg: summary?.avgWakingRespirationValue ?? null,

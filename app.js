@@ -3904,6 +3904,11 @@ function sleepHypnogramHtml(stages, startIso, deep, light, rem) {
   const asleepSt = segs.filter((s) => s[0] > 0).reduce((a, s) => a + (s[2] - s[1]), 0);
   const asleepRec = deep + light + rem;
   if (asleepRec > 0 && Math.abs(asleepSt - asleepRec) / asleepRec > 0.15) return "";
+  // Her evrenin toplamı da kayıtla uyuşmalı (evre kodları karışırsa yanlış grafik çizilmesin): ±%25 ya da 10 dk.
+  const stSum = (c) => segs.filter((s) => s[0] === c).reduce((a, s) => a + (s[2] - s[1]), 0);
+  for (const [c, rec] of [[2, deep], [1, light], [3, rem]]) {
+    if (rec > 0 && Math.abs(stSum(c) - rec) > Math.max(600, rec * 0.25)) return "";
+  }
   const W = 340;
   const H = 22;
   const rowY = { 0: 8, 3: 46, 1: 84, 2: 122 };
