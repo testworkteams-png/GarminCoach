@@ -3854,15 +3854,31 @@ function renderSegmentedScale({ title, currentLabel, bands, value, nextTargetTex
 }
 
 // v303 — Evre çubukları: her evrenin süresi/yüzdesi ve tipik aralığı (yaklaşık rehber). Derin/REM/Hafif uykuya, Uyanık yatakta geçen süreye oranlanır.
-function sleepStageBarsHtml(deep, light, rem, awake) {
+function sleepStageRows(deep, light, rem, awake) {
   const asleep = deep + light + rem;
   const inBed = asleep + awake;
-  const rows = [
+  return [
     ["Derin", deep, asleep, 13, 23, "#6366f1"],
     ["REM", rem, asleep, 20, 25, "#34c78a"],
     ["Hafif", light, asleep, 45, 55, "#38bdf8"],
     ["Uyanık", awake, inBed, 0, 15, "#f59e0b"],
   ];
+}
+
+// v305 — Hipnogram varken evre çubukları tek satırlık özete iner (evre sırası hipnogramda); aralık dışındaki evre kehribar.
+function sleepStageSummaryHtml(deep, light, rem, awake) {
+  const cells = sleepStageRows(deep, light, rem, awake)
+    .map(([name, v, base, lo, hi, color]) => {
+      const pct = base > 0 ? Math.round((v / base) * 100) : 0;
+      const ok = pct >= lo && pct <= hi;
+      return `<div class="sl-sum-cell"><span class="sl-sum-name"><i class="sl-dot" style="background:${color}"></i>${name}</span><strong class="mono"${ok ? "" : ' style="color:#d4943a"'}>${fmtDuration(v)}</strong><span class="mono">%${pct}</span></div>`;
+    })
+    .join("");
+  return `<div class="sl-sum">${cells}</div><div class="card-sub">Aralık dışındaki evre kehribar (tipik aralıklar yaklaşık rehberdir).</div>`;
+}
+
+function sleepStageBarsHtml(deep, light, rem, awake) {
+  const rows = sleepStageRows(deep, light, rem, awake);
   const body = rows
     .map(([name, v, base, lo, hi, color]) => {
       const pct = base > 0 ? (v / base) * 100 : 0;
@@ -4003,7 +4019,7 @@ function renderLabSleepSlide(latest) {
       hypEl.className = hypHtml ? "sleep-strip sl-hyp" : "sleep-strip";
       hypEl.innerHTML = hypHtml;
     }
-    if (legEl) legEl.innerHTML = sleepStageBarsHtml(deep, light, rem, awake);
+    if (legEl) legEl.innerHTML = hypHtml ? sleepStageSummaryHtml(deep, light, rem, awake) : sleepStageBarsHtml(deep, light, rem, awake);
   } else {
     if (hypEl) {
       hypEl.className = "sleep-strip";
