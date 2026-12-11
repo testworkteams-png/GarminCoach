@@ -760,11 +760,17 @@
         const safeDurNum = item.duration_days != null && item.duration_days !== "" ? Number(item.duration_days) : NaN;
         const safeDur = Number.isFinite(safeDurNum) && safeDurNum >= 1 ? Math.max(1, Math.min(365, Math.round(safeDurNum))) : "";
         return `
-      <div class="med-scan-card" data-i="${i}">
+      <div class="med-scan-card" data-i="${i}" data-dup="${esc(item.duplicate_of || "")}">
         <div class="med-scan-card-head">
           <strong>${esc((KIND_META[item.kind] || KIND_META.medication).label)} #${i + 1}</strong>
           <button type="button" class="btn btn-sm" data-med-action="remove-scan-row" data-scan-idx="${i}">Kaldır</button>
         </div>
+        ${(() => {
+          const dup = scanDuplicateOf(item);
+          if (!dup) return "";
+          const when = dup.as_needed ? "Gerektiğinde" : slotsOf(dup).join(", ");
+          return `<div class="med-scan-dup">Bu ilaç zaten listende: <b>${esc(dup.name)}</b>${dup.dose ? ` · ${esc(dup.dose)}` : ""} · ${esc(when)}. Aynı ilaçsa bu kartı kaldır ya da eski kaydı duraklat.</div>`;
+        })()}
         <div class="med-scan-grid">
           <div class="field" style="grid-column:1/-1;"><label>İlaç / Takviye Adı *</label><input class="ms-name" type="text" value="${esc(item.name)}" /></div>
           <div class="field"><label>Kullanım Amacı</label><input class="ms-purpose" type="text" value="${esc(item.purpose || "")}" placeholder="Ağrı kesici vb." /></div>
@@ -789,6 +795,17 @@
       </div>`;
       })
       .join("");
+  }
+
+  // Okunan ilaç listede zaten var mı: sunucunun etken madde eşleşmesi, yoksa ilk kelime eşitliği.
+  function scanDuplicateOf(item) {
+    const norm = (v) => String(v || "").toLocaleLowerCase("tr").trim();
+    const first = (v) => norm(v).split(/[\s+\/,]+/)[0];
+    const generic = ["vitamin", "vit", "vit.", "omega", "omega-3", "doğal", "natural"];
+    const name = first(item.name);
+    const useFirst = name.length >= 3 && !generic.includes(name);
+    const hit = activeMeds().find((m) => (item.duplicate_of && norm(m.name) === norm(item.duplicate_of)) || norm(m.name) === norm(item.name) || (useFirst && first(m.name) === name));
+    return hit || null;
   }
 
   function collectScanDrafts(keepEmpty = false) {
@@ -821,6 +838,7 @@
         notes: g(".ms-notes") || null,
         stock_qty: stockQty,
         stock_set_at: stockQty === null ? null : new Date().toISOString(),
+        ...(keepEmpty ? { duplicate_of: card.getAttribute("data-dup") || null } : {}),
       });
     });
     return out;

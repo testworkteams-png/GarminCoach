@@ -581,7 +581,7 @@ Yalnızca şu JSON şemasını döndür: {"summary": "3-4 cümlelik akıcı Tür
 
 const MED_LABEL_PROMPT = `Sen bir eczane ilaç etiketi / reçete / kutu / SGK ilaç kullanım raporu ayrıştırıcısısın (Türkçe veya İngilizce; görsel veya PDF).
 Belgede 1 veya birden fazla eczane etiketi/ilaç bulunabilir — GÖRÜNEN HER İLAÇ / KUTU / ETİKETİ / REÇETE SATIRINI ayrı bir öğe olarak çıkar.
-Kişisel bilgileri (ad, T.C. kimlik no, adres, doğum tarihi, tanı, doktor adı) hiçbir alana YAZMA.
+Kişisel bilgileri (ad, T.C. kimlik no, adres, doğum tarihi, doktor adı, ICD kodu, rapor/takip numarası) hiçbir alana YAZMA. Tanının kısa adı yalnız purpose alanına yazılabilir.
 
 Türk reçete ve rapor biçimleri:
 - e-Reçete / kâğıt reçete: "2x1" = günde 2 kez 1'er adet (dose "1 tablet", 2 saat); "3x1" = günde 3 kez 1'er; "1x2" = günde 1 kez 2 adet (dose "2 tablet"); "1x1/2" = günde 1 kez yarım (dose "0,5 tablet"). "Kutu/adet" sayısı reçetedeki kutu miktarıdır, doz değildir.
@@ -593,7 +593,7 @@ Her öğe için:
 - name: İlaç veya takviye adı + mg/gr (örn. "Arveles 25 mg", "Wilkinson Pomad %12,5")
 - dose: Kullanım dozu/miktarı (örn. "1 tablet", "ince tabaka", "1 kapsül", "1 ölçek")
 - kind: "medication" (reçeteli/eczane ilacı, ağrı kesici, pomad, antibiyotik vb.), "vitamin", veya "supplement"
-- purpose: Kısa kullanım amacı (örn. "Ağrı Kesici", "Kaşıntı - Deri Tedavisi"), görünmüyorsa null
+- purpose: Kısa kullanım amacı ya da ilacın kullanıldığı durumun kısa adı (örn. "Ağrı Kesici", "Kaşıntı - Deri Tedavisi", "Epilepsi"; ICD kodu yazma), görünmüyorsa null
 - times: Önerilen saatler dizisi (HH:MM). Sabah="09:00", Öğle="13:00", Akşam="21:00", Gece="23:00". Günde 1="09:00", Günde 2 / Sabah-Akşam=["09:00","21:00"], Günde 3=["08:00","14:00","21:00"], Günde 4=["08:00","12:00","18:00","22:00"]. Belirtilmemişse ["09:00"].
 - notes: Kısa kullanım talimatı (aç/tok karnına, bol su ile, yıkanmama uyarısı vb.), yoksa null (maks 140 karakter)
 - duration_days: Etikette "3 gün boyunca", "7 gün kullanınız" gibi süre yazıyorsa pozitif tam sayı, yoksa null
@@ -602,7 +602,7 @@ Her öğe için:
 - stock_qty: Kutuda kaç birim olduğu (ör. kutuda "30 film tablet" yazıyorsa 30; reçetede "2 kutu" ve kutu başına adet de görünüyorsa 2×adet). Kutu başına adet görünmüyorsa null. Tahmin etme.
 
 Yalnızca şu JSON şemasını döndür:
-{"items": [{"name": string, "dose": string|null, "kind": "medication"|"vitamin"|"supplement", "purpose": string|null, "times": string[], "notes": string|null, "duration_days": number|null, "as_needed": boolean, "start_date": string|null, "stock_qty": number|null}]}`;
+{"items": [{"name": string, "dose": string|null, "kind": "medication"|"vitamin"|"supplement", "purpose": string|null, "times": string[], "notes": string|null, "duration_days": number|null, "as_needed": boolean, "start_date": string|null, "stock_qty": number|null, "duplicate_of": string|null}]}`;
 
 function sanitizeMedTimes(arr: any): string[] {
   const valid = (Array.isArray(arr) ? arr : [])
@@ -618,7 +618,7 @@ function sanitizeMedTimes(arr: any): string[] {
   return valid.length ? [...new Set(valid)].sort().slice(0, 6) : ["09:00"];
 }
 
-function sanitizeMedItems(raw: any) {
+function sanitizeMedItems(raw: any, existingNames: string[] = []) {
   const list = Array.isArray(raw?.items) ? raw.items : Array.isArray(raw) ? raw : [];
   return list
     .map((x: any) => {
@@ -636,6 +636,7 @@ function sanitizeMedItems(raw: any) {
         as_needed: Boolean(x?.as_needed),
         start_date: null,
         stock_qty: (() => { const q = num(x?.stock_qty); return q !== null && q > 0 && q <= 2000 ? q : null; })(),
+        duplicate_of: existingNames.includes(String(x?.duplicate_of || "")) ? String(x.duplicate_of) : null,
       };
     })
     .filter((x: any) => Boolean(x.name))
@@ -663,8 +664,15 @@ async function handleParseMedicationLabel(
     return jsonResp({ ok: false, error: "Dosya içeriği belirtilen dosya türüyle uyuşmuyor." }, 400, req);
   }
 
+  // Kullanıcının etkin ilaçları: model aynı etken maddeyi (ticari ad ↔ etken madde) eşleştirir.
+  const { data: activeMeds } = await supabase.from("medications").select("name").eq("user_id", userId).eq("active", true).limit(100);
+  const existingNames = [...new Set((activeMeds || []).map((m: any) => String(m.name || "").trim()).filter(Boolean))] as string[];
+  const dupNote = existingNames.length
+    ? `\n\nKullanıcının listesindeki etkin ilaçlar: ${JSON.stringify(existingNames)}\n- duplicate_of: Okunan ilaç bu listedekilerden biriyle aynı etken maddeyi içeriyorsa (ticari ad ↔ etken madde dahil, ör. "Depakin" = valproat), o listedeki adı AYNEN yaz; değilse null.`
+    : "\n- duplicate_of: null";
+
   const aiRes = await callAiJson(aiConfig, {
-    prompt: MED_LABEL_PROMPT,
+    prompt: MED_LABEL_PROMPT + dupNote,
     usage: { userId, feature: "med_ocr" },
     files: [{ mimeType: mime, dataBase64: data }],
     temperature: 0.1,
@@ -691,7 +699,7 @@ async function handleParseMedicationLabel(
     return jsonResp({ ok: false, error: "Etiketteki ilaç bilgileri okunamadı. Daha net bir fotoğraf dene veya elle ekle." }, 422, req);
   }
 
-  const items = sanitizeMedItems(aiRes.data);
+  const items = sanitizeMedItems(aiRes.data, existingNames);
   if (items.length) {
     return jsonResp({ ok: true, items, model_used: aiRes.modelUsed }, 200, req);
   }
