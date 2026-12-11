@@ -31,6 +31,7 @@
     settings: null,
     cycles: [],
     logs: {},
+    bio: [],
     viewMonth: null,
     selDate: null,
     openPicker: null,
@@ -232,6 +233,16 @@
         _state.logs = {};
         (data || []).forEach((r) => { _state.logs[String(r.log_date).slice(0, 10)] = r; });
       }
+    } catch (_) {}
+
+    try {
+      const { data, error } = await sb
+        .from("daily_biometrics")
+        .select("log_date,rhr,hrv_nightly_avg,skin_temp_deviation")
+        .eq("user_id", auth.userId)
+        .order("log_date", { ascending: false })
+        .limit(200);
+      if (!error) _state.bio = Array.isArray(data) ? data : [];
     } catch (_) {}
 
     renderDashboardCard();
@@ -530,6 +541,100 @@
       </div>`;
   }
 
+  // Aşama 2: döngü fazına göre kişisel bulgular + cilt ısısıyla yumurtlama doğrulaması (salt okunur)
+  function phaseOfCycleDay(day, periodLen, ovulDay) {
+    if (day <= periodLen) return "menstrual";
+    if (day < ovulDay - 1) return "follicular";
+    if (day <= ovulDay + 1) return "ovulation";
+    return "luteal";
+  }
+
+  function cycleDayFor(iso, starts) {
+    const st = starts.find((x) => x <= iso);
+    if (!st) return null;
+    const d = daysBetween(st, iso) + 1;
+    return d >= 1 && d <= 45 ? { day: d, start: st } : null;
+  }
+
+  function computeInsights(info) {
+    if (!info?.hasData) return null;
+    const starts = _state.cycles.map((c) => String(c.start_date).slice(0, 10)).sort().reverse();
+    const bio = (_state.bio || []).filter((b) => b?.log_date).slice().sort((a, b) => String(a.log_date).localeCompare(String(b.log_date)));
+    const groups = { menstrual: [], follicular: [], ovulation: [], luteal: [] };
+    bio.forEach((b) => {
+      const iso = String(b.log_date).slice(0, 10);
+      const cd = cycleDayFor(iso, starts);
+      if (cd) groups[phaseOfCycleDay(cd.day, info.periodLength, info.ovulDay)].push(b);
+    });
+    const avg = (arr, key) => {
+      const v = arr.filter((x) => x[key] != null).map((x) => Number(x[key])).filter((n) => Number.isFinite(n));
+      return { n: v.length, m: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null };
+    };
+    const metrics = [
+      { key: "rhr", label: "Dinlenik nabız", unit: "bpm", dec: 0 },
+      { key: "hrv_nightly_avg", label: "HRV", unit: "ms", dec: 0 },
+      { key: "skin_temp_deviation", label: "Cilt ısısı", unit: "°C", dec: 2 },
+    ].map((m) => ({
+      ...m,
+      fol: avg(groups.follicular, m.key),
+      lut: avg(groups.luteal, m.key),
+    })).filter((m) => m.fol.n >= 3 && m.lut.n >= 3);
+
+    // Cilt ısısı kayması: ardışık 3 gün, önceki 6 günün ortalamasından ≥0,2 yüksek
+    let shift = null;
+    const cur = bio.filter((b) => b.skin_temp_deviation != null && String(b.log_date).slice(0, 10) >= info.latestStart);
+    for (let i = 6; i + 2 < cur.length && !shift; i++) {
+      const base = cur.slice(i - 6, i).map((b) => Number(b.skin_temp_deviation));
+      if (base.length < 6) continue;
+      const bm = base.reduce((a, b) => a + b, 0) / base.length;
+      const next = cur.slice(i, i + 3).map((b) => Number(b.skin_temp_deviation));
+      if (next.every((t) => t >= bm + 0.2)) {
+        const iso = String(cur[i].log_date).slice(0, 10);
+        shift = { iso, day: daysBetween(info.latestStart, iso) + 1 };
+      }
+    }
+    return { metrics, shift };
+  }
+
+  function renderInsights(info) {
+    const ins = computeInsights(info);
+    if (!ins) return "";
+    const rows = ins.metrics.map((m) => {
+      const diff = m.lut.m - m.fol.m;
+      const sign = diff >= 0 ? "+" : "−";
+      const abs = Math.abs(diff).toFixed(m.dec);
+      return `
+        <div class="cycle-history-row">
+          <div class="cycle-history-main">
+            <strong>${esc(m.label)}</strong>
+            <span class="cycle-history-meta">Foliküler ${esc(m.fol.m.toFixed(m.dec))} → Luteal ${esc(m.lut.m.toFixed(m.dec))} ${esc(m.unit)} · ${esc(m.fol.n)} / ${esc(m.lut.n)} gün</span>
+          </div>
+          <span class="mono">${esc(sign + abs)}</span>
+        </div>`;
+    }).join("");
+    let shiftHtml = "";
+    if (ins.shift) {
+      const est = ins.shift.day - 1;
+      const gap = est - info.ovulDay;
+      const cmp = gap === 0 ? "takvim tahminiyle aynı gün" : `takvim tahmininden ${Math.abs(gap)} gün ${gap > 0 ? "geç" : "erken"}`;
+      shiftHtml = `
+        <div class="cycle-history-row">
+          <div class="cycle-history-main">
+            <strong>Yumurtlama doğrulandı</strong>
+            <span class="cycle-history-meta">Cilt ısısı ${esc(fmtTrShort(ins.shift.iso))} (G${esc(ins.shift.day)}) tarihinde kalıcı yükseldi; yumurtlama büyük olasılıkla G${esc(est)} civarı (${esc(cmp)}).</span>
+          </div>
+        </div>`;
+    }
+    const body = rows || shiftHtml
+      ? `${shiftHtml}${rows}<div class="cycle-hero-sub">Kendi verinden hesaplanır; tıbbi tanı değildir.</div>`
+      : `<p class="card-sub">Bulgular, saatin verisiyle en az bir tam döngü birikince burada belirir.</p>`;
+    return `
+      <div class="cycle-hero-card">
+        <div class="cycle-form-title">Döngünün vücuduna etkisi</div>
+        ${body}
+      </div>`;
+  }
+
   function renderMore(info, cycLen, perLen) {
     const historyHtml = _state.cycles.length
       ? _state.cycles
@@ -591,6 +696,7 @@
       ${renderCalendar(info)}
       ${renderDaySheet(info)}
       ${renderLengthChart(info)}
+      ${renderInsights(info)}
       ${renderMore(info, cycLen, perLen)}
       <p class="cycle-hero-sub">Döngü kayıtların yalnızca senin hesabına bağlıdır. Tahminler bilgilendirme amaçlıdır; doğum kontrolü yerine geçmez.</p>
     `;
