@@ -2238,6 +2238,8 @@ function renderImmunityRadar(s) {
   const isElevated = radar.score >= 25;
   card.classList.toggle("is-elevated", isElevated);
   card.classList.toggle("is-compact", !isElevated);
+  card.style.setProperty("--imm-tone", getImmunityDotColor(radar.score));
+  card.style.setProperty("--imm-score", String(Math.min(100, Math.max(0, radar.score))));
 
   const compactScore = document.getElementById("immunity-compact-score");
   if (compactScore) {

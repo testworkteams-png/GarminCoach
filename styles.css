@@ -20860,3 +20860,110 @@ html[data-theme="weather_sunny"] #telemetry-ribbon[data-atmo="weather_sunny"]:no
 .st-group > .pk-smart { padding: 0 16px 12px; }
 .pk-row.is-locked { opacity: 0.5; cursor: default; }
 .pk-row.is-locked .quick-action-chevron { visibility: hidden; }
+
+/* v311 — Bugün kartları zeminden ayrılır (B · Durum şeridi): Biyometri, Bağışıklık radarı,
+   Yürüyüş ve hava, Detaylı grafikler bir kademe yükseltilmiş yüzeyde; radar kenarı ve skor
+   çubuğu durum rengini (--imm-tone, app.js) taşır. */
+#tab-dashboard {
+  --va-lift: #1e1f1b;
+  --va-lift-head: #252621;
+  --va-lift-line: rgba(236, 234, 226, 0.13);
+  --va-lift-div: rgba(236, 234, 226, 0.10);
+  --va-lift-label: #8d8b81;
+}
+html[data-theme="weather_sunny"] #tab-dashboard:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  --va-lift: #ffffff;
+  --va-lift-head: #f7f8f4;
+  --va-lift-line: rgba(22, 23, 20, 0.15);
+  --va-lift-div: rgba(22, 23, 20, 0.10);
+  --va-lift-label: #63655e;
+}
+
+#tab-dashboard #home-bars-card.home-bars-card,
+html[data-theme="weather_sunny"] #tab-dashboard #home-bars-card.home-bars-card:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  background: var(--va-lift);
+  border-color: var(--va-lift-line);
+}
+#tab-dashboard #home-bars-card .home-bars-acc-head {
+  background: var(--va-lift-head);
+  border-bottom-color: var(--va-lift-line);
+}
+#tab-dashboard #home-bars-card .home-bars-acc-toggle .card-title > span::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 12px;
+  margin-right: 8px;
+  border-radius: 2px;
+  background: var(--accent);
+  vertical-align: -1px;
+}
+#tab-dashboard .home-vitals-strip,
+html[data-theme="weather_sunny"] #tab-dashboard .home-vitals-strip:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  background: var(--va-lift-div);
+}
+#tab-dashboard .vital-tile,
+html[data-theme="weather_sunny"] #tab-dashboard .vital-tile:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  background: var(--va-lift);
+}
+#tab-dashboard .vital-tile-lbl,
+#tab-dashboard .home-bars-count-pill,
+#tab-dashboard #immunity-action-note,
+html[data-theme="weather_sunny"] #tab-dashboard .vital-tile-lbl:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  color: var(--va-lift-label);
+}
+
+#tab-dashboard #immunity-radar-card.immunity-accordion,
+#tab-dashboard #evening-weather-card.weather-accordion,
+#tab-dashboard #lab-carousel-section.lab-carousel-accordion,
+html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.immunity-accordion:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  background: var(--va-lift);
+  border: 1px solid var(--va-lift-line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 10px 0 0;
+}
+#tab-dashboard #immunity-radar-card.immunity-accordion,
+html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.immunity-accordion:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  border-left: 3px solid var(--imm-tone, #5ba87d);
+}
+#tab-dashboard #immunity-radar-card.immunity-accordion.is-elevated,
+html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.immunity-accordion.is-elevated:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  background: linear-gradient(rgba(212, 148, 58, 0.07), rgba(212, 148, 58, 0.07)), var(--va-lift);
+  border-color: rgba(212, 148, 58, 0.34);
+  border-left-color: var(--imm-tone, #d4943a);
+  margin: 0 0 10px;
+}
+#tab-dashboard .immunity-score-bar {
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: var(--va-lift-div);
+  overflow: hidden;
+}
+#tab-dashboard .immunity-score-bar > span {
+  display: block;
+  height: 100%;
+  width: calc(var(--imm-score, 0) * 1%);
+  min-width: 4px;
+  border-radius: 2px;
+  background: var(--imm-tone, #5ba87d);
+  transition: width 420ms var(--ease-out);
+}
+#tab-dashboard #immunity-radar-card.is-open .immunity-score-bar,
+#tab-dashboard #immunity-radar-card.is-elevated .immunity-score-bar {
+  display: none;
+}
+
+#tab-dashboard .lab-quick-chip,
+html[data-theme="weather_sunny"] #tab-dashboard .lab-quick-chip:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  background: var(--accent-soft);
+  border-color: rgba(212, 148, 58, 0.28);
+  color: var(--accent);
+}
+#tab-dashboard .lab-quick-chip:hover,
+html[data-theme="weather_sunny"] #tab-dashboard .lab-quick-chip:hover:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  background: rgba(212, 148, 58, 0.18);
+  border-color: rgba(212, 148, 58, 0.45);
+  color: var(--text);
+}
