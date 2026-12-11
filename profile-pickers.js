@@ -100,6 +100,12 @@
       if (smart && meta[k]) setText(`pk-sub-${k}`, meta[k]);
     });
     const ug = smart ? window.getUserGoals?.() : null;
+    const arrow = (d) => (d > 0 ? "↑ " : d < 0 ? "↓ " : "");
+    if (ug) {
+      setText("pk-val-steps", `${arrow(ug.changes.steps)}${fmtNum(gl.steps_daily || 10000, 0)} adım`);
+      setText("pk-val-active", `${arrow(ug.changes.active)}${fmtNum(gl.active_week_min || 150, 0)} dk`);
+      if (ug.stepDone && gl.weight_kg) setText("pk-sub-goalWeight", `Basamak tamam · sıradaki ${fmtNum(gl.weight_kg, 1)} kg`);
+    }
     if (ug?.recovery) {
       setText("pk-sub-steps", `Bugün toparlanma günü (${ug.recovery}) · ${fmtNum(ug.steps, 0)} adım`);
     }
@@ -189,6 +195,9 @@
       // Hafta içinde kilo basamağına ulaşıldı: adım ve aktif dakika bu hafta değişmez.
       meta.steps = prev.steps;
       meta.active = prev.active;
+      meta.changedOn = prev.changedOn;
+      meta.chg = prev.chg;
+      meta.stepDoneOn = D.today;
     }
 
     // Kilo
@@ -231,6 +240,12 @@
         meta.goalWeight = `Sağlıklı aralıktasın (${range}) · ±2 kg korunur`;
       }
     }
+    // Haftalık değişim yönü (ilk açılışta yok): yalnız o gün etiket olarak gösterilir.
+    if (!weightOnly && prev.week) {
+      const dir = (a, b) => (Number(a) > Number(b) ? 1 : Number(a) < Number(b) ? -1 : 0);
+      meta.chg = { steps: dir(out.steps_daily, g.steps_daily), active: dir(out.active_week_min, g.active_week_min) };
+      meta.changedOn = D.today;
+    }
     out.smart_meta = meta;
     return out;
   }
@@ -249,7 +264,7 @@
     try {
       const weightOnly = !force && meta.week === D.monday;
       const next = computeSmart(force ? { ...g, smart_meta: {} } : g, D, weightOnly);
-      const msg = force ? "Akıllı hedefler açıldı" : weightOnly ? "Kilo basamağına ulaştın · yeni hedefin hazır" : "Akıllı hedeflerin bu hafta güncellendi";
+      const msg = force ? "Akıllı hedefler açıldı" : false;
       await window.saveProfilePatch?.({ goals: next }, msg);
     } finally {
       smartBusy = false;

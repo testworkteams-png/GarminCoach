@@ -1582,7 +1582,7 @@ function renderHomeLiveCockpit(latest) {
         key: "today_live",
         label: "Adım",
         val: todaySteps.toLocaleString("tr-TR"),
-        sub: `${getUserGoals().recovery ? "Toparlanma günü · " : ""}Hedef %${todayStepPct}`,
+        sub: `${getUserGoals().recovery ? "Toparlanma günü · " : getUserGoals().changes.steps ? `${getUserGoals().changes.steps > 0 ? "↑" : "↓"} ${getUserGoals().stepsBase.toLocaleString("tr-TR")} · ` : ""}Hedef %${todayStepPct}`,
         subColor: "var(--text-secondary)",
       }, todayRec, "steps"),
     };
@@ -8167,7 +8167,12 @@ function getUserGoals() {
   const stepsBase = num(g.steps_daily) || 10000;
   const recovery = g.smart === true ? getTodayRecovery() : null;
   const steps = recovery ? Math.max(3000, Math.round((stepsBase * 0.8) / 500) * 500) : stepsBase;
-  return { steps, stepsBase, recovery, activeMin: num(g.active_week_min) || 150, weightKg: num(g.weight_kg) };
+  // v276 — Sessiz hedefler: değişim yalnız o gün hedefin yanında etiketle gösterilir (mesaj/bildirim yok).
+  const meta = g.smart === true ? g.smart_meta || {} : {};
+  const today = getIstanbulTodayIso();
+  const changes = meta.changedOn === today ? meta.chg || {} : {};
+  const stepDone = meta.stepDoneOn === today;
+  return { steps, stepsBase, recovery, changes, stepDone, activeMin: num(g.active_week_min) || 150, weightKg: num(g.weight_kg) };
 }
 window.getUserGoals = getUserGoals;
 
@@ -8210,7 +8215,7 @@ window.saveProfilePatch = async function (patch, okMsg) {
   }
   if (state.settings) Object.assign(state.settings, patch);
   await loadAllData();
-  showToast(okMsg || "Kaydedildi");
+  if (okMsg !== false) showToast(okMsg || "Kaydedildi"); // v276 — akıllı hedeflerin otomatik güncellemesi sessizdir
   return true;
 };
 window.saveGoalPatch = function (key, value, okMsg) {

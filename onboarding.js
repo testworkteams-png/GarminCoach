@@ -427,12 +427,13 @@
       } else if (g === "fitness") {
         const min = Math.round(weekActs(state).reduce((a, x) => a + (Number(x.duration_seconds) || 0), 0) / 60);
         const goalMin = window.getUserGoals?.().activeMin || 150;
-        tiles.push({ lbl: "Aktif süre · bu hafta", val: `${min} dk`, sub: `Hedef ${goalMin} dk · %${Math.min(100, Math.round((min / goalMin) * 100))}`, go: "tab:workouts" });
+        const chgA = window.getUserGoals?.().changes?.active;
+        tiles.push({ lbl: "Aktif süre · bu hafta", val: `${min} dk`, sub: `Hedef ${chgA > 0 ? "↑ " : chgA < 0 ? "↓ " : ""}${goalMin} dk · %${Math.min(100, Math.round((min / goalMin) * 100))}`, go: "tab:workouts" });
       } else if (g === "weight") {
         const w = Number(s.weight_kg);
         const goalW = window.getUserGoals?.().weightKg;
         const leftW = goalW && Number.isFinite(w) && w > 0 ? Math.round(Math.abs(w - goalW) * 10) / 10 : null;
-        const subW = leftW == null ? "Vücut ölçümü ekle" : leftW < 0.1 ? `Hedef ${goalW} kg · hedeftesin` : `Hedef ${goalW} kg · ${leftW.toLocaleString("tr-TR")} kg kaldı`;
+        const subW = leftW == null ? "Vücut ölçümü ekle" : window.getUserGoals?.().stepDone ? `Basamak tamam · sıradaki ${goalW} kg` : leftW < 0.1 ? `Hedef ${goalW} kg · hedeftesin` : `Hedef ${goalW} kg · ${leftW.toLocaleString("tr-TR")} kg kaldı`;
         tiles.push({ lbl: "Kilo", val: Number.isFinite(w) && w > 0 ? `${w.toFixed(1)} kg` : "—", sub: subW, go: "tab:body" });
       } else if (g === "sleep") {
         const h = latest.sleep_seconds != null ? Number(latest.sleep_seconds) / 3600 : null;
