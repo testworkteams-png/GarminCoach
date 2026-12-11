@@ -4,6 +4,7 @@ import {
   callAiJson,
   recordPersonalAiStatus,
   resolveUserAiConfig,
+  testPoolProviders,
   type UserAiConfig,
   withPlanTier,
 } from "../_shared/ai-client.ts";
@@ -1071,6 +1072,14 @@ Deno.serve(async (req: Request) => {
     }
 
     const authUser = await getAuthenticatedUser(req, supabase);
+
+    // 2026-12-11 — Ortak havuz sağlayıcı öz-testi (Gemini modelleri + Groq + Cloudflare); yalnız zamanlayıcı kimliğiyle.
+    if (action === "poolSelfTest") {
+      if (authUser || !(await verifyCronSecret(req, supabase))) {
+        return jsonResp({ ok: false, error: "Yetkisiz." }, 401, req);
+      }
+      return jsonResp({ ok: true, action: "poolSelfTest", results: await testPoolProviders() }, 200, req);
+    }
 
     if (action === "cronDispatch") {
       if (authUser) {

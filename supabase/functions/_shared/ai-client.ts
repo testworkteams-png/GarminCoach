@@ -1172,6 +1172,45 @@ async function callAiJsonInner(config: UserAiConfig, req: AiJsonRequest, meter: 
   return await callGeminiProvider(key, "gemini", true, config.model, req, meter);
 }
 
+// 2026-12-11 — Ortak havuz sağlayıcı öz-testi: her Gemini modeli ve her yedek sağlayıcı modeli ayrı ayrı, küçük bir
+// JSON isteğiyle (paralel) denenir. Kullanım kaydına yazılmaz; anahtar/token döndürmez. Yalnız zamanlayıcı kimliğiyle
+// çağrılır (ai-insights-engine `poolSelfTest`).
+export async function testPoolProviders(): Promise<any[]> {
+  const req: AiJsonRequest = {
+    prompt: 'Bağlantı testi. Yalnızca şu JSON nesnesini döndür: {"ok":true}',
+    temperature: 0,
+    maxOutputTokens: 64,
+    timeoutMs: 15000,
+    totalDeadlineMs: 20000,
+  };
+  const run = async (provider: string, fn: (m: AiMeter) => Promise<AiJsonResult>) => {
+    const meter: AiMeter = { attempts: 0, inputTokens: 0, outputTokens: 0, lastModel: null, modelsTried: [] };
+    const t0 = Date.now();
+    const r = await fn(meter).catch((e) => ({ ok: false, errorCode: "EXCEPTION", debug: [String(e).slice(0, 160)] } as any));
+    return {
+      provider,
+      model: String(r.modelUsed || meter.lastModel || "").replace(/^models\//, ""),
+      ok: Boolean(r.ok),
+      code: r.ok ? null : r.errorCode,
+      ms: Date.now() - t0,
+      detail: r.ok ? null : (r.debug || []).join(" | ").slice(0, 240),
+    };
+  };
+  const jobs: Promise<any>[] = [];
+  const sysKey = (Deno.env.get("GEMINI_API_KEY") || "").trim();
+  if (sysKey) {
+    for (const m of DEFAULT_GEMINI_MODELS) {
+      jobs.push(run("gemini", (meter) => callGeminiProvider(sysKey, "system", false, m, req, meter)));
+    }
+  }
+  for (const fb of resolvePoolFallbacks()) {
+    for (const m of fb.models) {
+      jobs.push(run(fb.tagPrefix, (meter) => callPoolFallback({ ...fb, models: [m] }, req, meter, Date.now() + 20000)));
+    }
+  }
+  return await Promise.all(jobs);
+}
+
 export async function testAiProviderConnection(config: UserAiConfig, userId?: string | null): Promise<{
   ok: boolean;
   provider: AiProvider;
