@@ -329,7 +329,8 @@
         </section>`
       : "";
     const cheerBtn = (r, i) => {
-      if (r.is_me || meIdx < 0) return "";
+      if (meIdx < 0) return "";
+      if (r.is_me) return `<span class="ch-cheer-gap" aria-hidden="true"></span>`; // v296 — sayı diğer satırlarla aynı sütunda
       const poke = i > meIdx; // arkamdakini dürt, öndekini alkışla
       if (r.cheered_today) return `<span class="ch-cheer is-done" title="Bugün gönderdin">✓</span>`;
       return `<button type="button" class="ch-cheer" data-ch-act="cheer" data-ch-ref="${esc(r.member_ref)}" data-ch-kind="${poke ? "poke" : "clap"}"
