@@ -185,13 +185,16 @@
         const meta = KIND_META[r.med.kind] || KIND_META.supplement;
         const late = isToday && !r.taken && r.slot < now;
         const timeText = late ? `Gecikti · ${esc(r.slot)}` : esc(r.slot);
+        const rLeft = stockLeft(r.med);
+        const rDays = stockDaysLeft(r.med, rLeft);
+        const lowTxt = rDays !== null && rDays <= 7 ? ` · <em class="med-stock-low">Kutuda ${fmtQty(rLeft)} kaldı</em>` : "";
         return `
         <div class="med-row ${r.taken ? "taken" : ""} ${late ? "late" : ""}">
           <button type="button" class="med-check" ${isFuture ? "disabled title='Gelecek tarih işaretlenemez'" : ""} aria-label="${r.taken ? "Geri al" : "Aldım"}"
             data-med-action="toggle-taken" data-med-id="${esc(r.med.id)}" data-med-slot="${esc(r.slot)}">${r.taken ? "✓" : ""}</button>
           <div class="med-row-body">
             <strong>${esc(r.med.name)}</strong>
-            <span>${esc(r.med.dose || meta.label)}</span>
+            <span>${esc(r.med.dose || meta.label)}${lowTxt}</span>
           </div>
           <span class="mono med-time ${late ? "is-late" : ""}">${timeText}</span>
         </div>`;
@@ -284,6 +287,9 @@
         const durChip = effEnd ? `<span class="med-meta-chip">${fmtDateTr(m.start_date || todayStr())}–${fmtDateTr(effEnd)}</span>` : "";
         const doseChip = m.dose ? `<span class="med-meta-chip">${esc(m.dose)}</span>` : "";
         const purpChip = m.purpose ? `<span class="med-meta-chip">${esc(m.purpose)}</span>` : "";
+        const left = stockLeft(m);
+        const daysLeft = stockDaysLeft(m, left);
+        const stockChip = left === null ? "" : `<span class="med-meta-chip ${daysLeft !== null && daysLeft <= 7 ? "is-low" : ""}">Kutuda ${fmtQty(left)}${daysLeft !== null ? ` · ${daysLeft} gün` : ""}</span>`;
         const remBtn = !m.as_needed
           ? `<button type="button" class="btn btn-sm med-rem-btn ${remOn ? "on" : ""}" data-med-action="toggle-reminder" data-med-id="${esc(m.id)}" title="${remOn ? "Hatırlatıcıyı kapat" : "Hatırlatıcıyı aç"}">${remOn ? "Bildirim Açık" : "Bildirim Kapalı"}</button>`
           : "";
@@ -297,6 +303,7 @@
             <span class="med-meta-chip">${slotTxt}</span>
             ${doseChip}
             ${purpChip}
+            ${stockChip}
             ${durChip}
           </div>
           ${m.notes ? `<div class="med-item-note">${esc(m.notes)}</div>` : ""}
@@ -328,10 +335,12 @@
     const uid = st.auth.userId;
     const since = new Date();
     since.setDate(since.getDate() - 30);
-    const [medRes, logRes] = await Promise.all([
-      st.sb.from("medications").select("*").eq("user_id", uid).order("created_at", { ascending: true }).limit(200),
-      st.sb.from("medication_logs").select("*").eq("user_id", uid).gte("log_date", ymd(since)).limit(1000),
-    ]);
+    const medRes = await st.sb.from("medications").select("*").eq("user_id", uid).order("created_at", { ascending: true }).limit(200);
+    // Kutu takibi olan ilaçlar için kayıtlar adet girildiği günden itibaren gerekir.
+    (medRes.data || []).forEach((m) => {
+      if (m.stock_set_at && new Date(m.stock_set_at) < since) since.setTime(new Date(m.stock_set_at).getTime());
+    });
+    const logRes = await st.sb.from("medication_logs").select("*").eq("user_id", uid).gte("log_date", ymd(since)).limit(3000);
     if (medRes.error) {
       toast("İlaç listesi alınamadı: " + medRes.error.message);
     } else {
@@ -436,6 +445,9 @@
     setVal("med-start-date", m?.start_date || todayStr());
     setVal("med-duration", m?.duration_days ?? "");
     setVal("med-notes", m?.notes || "");
+    const left = m ? stockLeft(m) : null;
+    st.stockShown = left === null ? "" : fmtQty(left);
+    setVal("med-stock", st.stockShown);
     setChecked("med-as-needed", m?.as_needed);
     setChecked("med-reminder", m ? m.reminder_enabled !== false : true);
     const t = document.getElementById("med-modal-title");
@@ -463,10 +475,8 @@
   }
 
   // Doz sayacı: "1 tablet" → "2 tablet"; güç içeren doz ("2000 IU") → "2 × 2000 IU". Metin olarak saklanır.
-  function stepDose(delta) {
-    const el = document.getElementById("med-dose");
-    if (!el) return;
-    const raw = el.value.trim();
+  function parseDose(rawIn) {
+    const raw = String(rawIn || "").trim();
     let count = 1;
     let rest = raw;
     let times = true;
@@ -484,10 +494,36 @@
       rest = mn[2].trim();
       times = false;
     }
+    return { count, rest, times };
+  }
+
+  function stepDose(delta) {
+    const el = document.getElementById("med-dose");
+    if (!el) return;
+    const { count, rest, times } = parseDose(el.value);
     const next = count + delta;
     if (next < 1) return;
     const n = String(next).replace(".", ",");
     el.value = times ? (next === 1 ? rest : `${n} × ${rest}`) : `${n} ${rest}`.trim();
+  }
+
+  // Kutuda kalan: girilen adet − giriş anından sonraki "Aldım" kayıtları × doz adedi.
+  function stockLeft(m) {
+    if (m.stock_qty === null || m.stock_qty === undefined || !m.stock_set_at) return null;
+    const per = parseDose(m.dose).count || 1;
+    const since = new Date(m.stock_set_at).getTime();
+    const used = st.logs.filter((l) => l.medication_id === m.id && new Date(l.taken_at).getTime() >= since).length;
+    return Math.max(0, Number(m.stock_qty) - used * per);
+  }
+
+  function stockDaysLeft(m, left) {
+    if (left === null || m.as_needed) return null;
+    const perDay = (parseDose(m.dose).count || 1) * slotsOf(m).length;
+    return perDay > 0 ? Math.floor(left / perDay) : null;
+  }
+
+  function fmtQty(n) {
+    return String(Math.round(n * 10) / 10).replace(".", ",");
   }
 
   function parseTimes(raw) {
@@ -539,6 +575,12 @@
       reminder_enabled: asNeeded ? false : remEnabled,
       notes: document.getElementById("med-notes")?.value.trim() || null,
     };
+    const stockRaw = (document.getElementById("med-stock")?.value || "").trim();
+    if (stockRaw !== st.stockShown) {
+      const q = Number(stockRaw.replace(",", "."));
+      row.stock_qty = stockRaw && Number.isFinite(q) && q >= 0 ? q : null;
+      row.stock_set_at = row.stock_qty === null ? null : new Date().toISOString();
+    }
 
     let error;
     if (st.editingId) {

@@ -4972,6 +4972,8 @@ button.med-day {
   color: var(--emerald);
 }
 
+.med-meta-chip.is-low, html[data-theme="weather_sunny"] .med-meta-chip.is-low { border-color: var(--accent); color: var(--accent); }
+.med-stock-low { font-style: normal; color: var(--accent); }
 .med-dose-step { display: flex; align-items: stretch; gap: 4px; }
 .med-dose-step input { flex: 1; text-align: center; padding-left: 4px; padding-right: 4px; }
 .med-dose-stepbtn {
