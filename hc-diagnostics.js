@@ -202,7 +202,12 @@
         row.title = "VitalArc'ın okuma izni yok";
         row.hint = "\"İzinleri güncelle\"ye bas ve Health Connect ekranında bu veri türünü aç.";
       } else if (!t.count) {
-        if (group === "watch" && cap && caps[cap] === false) {
+        if (key === "resting_hr" && types.heart_rate?.count > 0) {
+          // v312 — Samsung Health dinlenik nabız kaydı yazmaz (izin listesinde böyle bir seçenek yok); APK gece nabzından hesaplar.
+          row.state = "ok";
+          row.title = "Gece nabzından hesaplanıyor";
+          row.hint = `${watchAppName(s)} dinlenik nabzı Health Connect'e paylaşmıyor; VitalArc bunu gece nabzından kendisi hesaplıyor. Yapman gereken bir şey yok.`;
+        } else if (group === "watch" && cap && caps[cap] === false) {
           row.state = "unsupported";
           row.title = "Saatin bu veriyi sağlamıyor";
           row.hint = "";
@@ -268,7 +273,7 @@
           <div class="hcd-main">
             <div class="hcd-line"><strong>${esc(r.label)}</strong><span class="hcd-state">${esc(r.title)}</span></div>
             ${src ? `<div class="hcd-src">Kaynak: ${esc(src)}</div>` : ""}
-            ${r.hint && r.state !== "ok" ? `<div class="hcd-hint">${esc(r.hint)}</div>` : ""}
+            ${r.hint ? `<div class="hcd-hint">${esc(r.hint)}</div>` : ""}
           </div>
         </div>`;
       })
