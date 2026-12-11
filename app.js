@@ -9973,7 +9973,7 @@ window.submitWorkoutModal = async (ev) => {
     sets: Number(document.getElementById("w-sets").value),
     reps: Number(document.getElementById("w-reps").value),
     distance_km: Number(document.getElementById("w-dist").value),
-    avg_hr: Number(document.getElementById("w-hr").value),
+    avg_hr: Number(document.getElementById("w-hr").value) || null, // v277 — boşsa nabız uydurulmaz
   };
   // v244 — Plandan açılan kayıt, bloğun kas gruplarını işaretler (toparlanma haritası doğru kası soğutur).
   const presetRot = state._wkPresetRot;

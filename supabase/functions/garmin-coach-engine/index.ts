@@ -7334,8 +7334,9 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       const reps = Math.max(1, Math.min(500, Math.round(Number(body.reps ?? 15) || 15)));
       const durationMin = Math.max(1, Math.min(1440, Math.round(Number(body.duration_min ?? (mode === "strength_training" ? 42 : 55)) || (mode === "strength_training" ? 42 : 55))));
       const distanceKm = Math.max(0, Math.min(500, Number(body.distance_km ?? (mode === "strength_training" ? 0 : 5.5)) || 0));
-      const avgHr = Number.isFinite(Number(body.avg_hr)) ? Math.max(30, Math.min(230, Math.round(Number(body.avg_hr)))) : (mode === "strength_training" ? 109 : 116);
-      const maxHr = Number.isFinite(Number(body.max_hr)) ? Math.max(30, Math.min(240, Math.round(Number(body.max_hr)))) : (mode === "strength_training" ? 135 : 132);
+      // v122 (web v278) — Saatsiz kayıtta ölçülmemiş değer uydurulmaz: nabız yalnız kullanıcı girdiyse yazılır; bölge, rota, kadans, TE ve grafik boş kalır.
+      const avgHr = Number(body.avg_hr) > 0 ? Math.max(30, Math.min(230, Math.round(Number(body.avg_hr)))) : null;
+      const maxHr = Number(body.max_hr) > 0 ? Math.max(30, Math.min(240, Math.round(Number(body.max_hr)))) : null;
       const activityId = Date.now();
       const rawActName = typeof body.activity_name === "string" ? body.activity_name.replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 160) : "";
 
@@ -7369,27 +7370,11 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
                 ])
           : null;
 
-      const muscleHeatmap = buildMuscleHeatmapFromActivity(rawActName || "Dambıl Kuvvet", mode, sanitizedCustomSets.length > 0 ? exerciseSets : null, distanceKm * 1000, mode === "strength_training" ? 0 : 48);
+      const muscleHeatmap = buildMuscleHeatmapFromActivity(rawActName || "Dambıl Kuvvet", mode, sanitizedCustomSets.length > 0 ? exerciseSets : null, distanceKm * 1000, 0);
       const calEst = Math.round(durationMin * (mode === "strength_training" ? 6.4 : 7.2));
       const waterMl = Math.max(150, Math.round(durationMin * 6.5 + calEst * 0.45));
       const rehydMl = Math.max(200, Math.round((waterMl * 1.5) / 50) * 50);
       const cups = Math.max(1, Math.round((rehydMl / 250) * 2) / 2);
-      const hrZones =
-        mode === "strength_training"
-          ? [
-              { zone: "Z1", label: "Toparlanma", seconds: Math.round(durationMin * 60 * 0.42), pct: 42 },
-              { zone: "Z2", label: "Aerobik Baz", seconds: Math.round(durationMin * 60 * 0.44), pct: 44 },
-              { zone: "Z3", label: "Tempo", seconds: Math.round(durationMin * 60 * 0.14), pct: 14 },
-              { zone: "Z4", label: "Eşik", seconds: 0, pct: 0 },
-              { zone: "Z5", label: "VO2Max", seconds: 0, pct: 0 },
-            ]
-          : [
-              { zone: "Z1", label: "Toparlanma", seconds: Math.round(durationMin * 60 * 0.22), pct: 22 },
-              { zone: "Z2", label: "Aerobik Baz", seconds: Math.round(durationMin * 60 * 0.65), pct: 65 },
-              { zone: "Z3", label: "Tempo", seconds: Math.round(durationMin * 60 * 0.13), pct: 13 },
-              { zone: "Z4", label: "Eşik", seconds: 0, pct: 0 },
-              { zone: "Z5", label: "VO2Max", seconds: 0, pct: 0 },
-            ];
       const totalVol = exerciseSets ? exerciseSets.reduce((s: number, x: any) => s + Number(x.volume_kg || 0), 0) : 0;
       const actName =
         rawActName ||
@@ -7409,39 +7394,29 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         avg_hr: avgHr,
         max_hr: maxHr,
         avg_speed: mode === "strength_training" ? 0 : Number(((distanceKm * 1000) / (durationMin * 60)).toFixed(3)),
-        avg_cadence: mode === "strength_training" ? 0 : mode === "running" ? 152 : 118,
-        elevation_gain: mode === "strength_training" ? 0 : 48,
-        aerobic_te: mode === "strength_training" ? 2.1 : 2.9,
-        anaerobic_te: mode === "strength_training" ? 1.4 : 0.3,
-        training_load: mode === "strength_training" ? 48 : 56,
-        start_lat: settings?.active_lat ?? DEFAULT_LAT,
-        start_lon: settings?.active_lon ?? DEFAULT_LON,
+        avg_cadence: null,
+        elevation_gain: null,
+        aerobic_te: null,
+        anaerobic_te: null,
+        training_load: null,
+        start_lat: null,
+        start_lon: null,
         location_name: settings?.active_city ?? DEFAULT_CITY,
-        hr_zones: hrZones,
+        hr_zones: null,
         exercise_sets: exerciseSets,
         muscle_heatmap: muscleHeatmap,
-        time_series: {
-          labels: ["00:00", "10:00", "20:00", "30:00", `${durationMin}:00`],
-          hr: [88, avgHr - 6, avgHr, maxHr - 4, avgHr - 2],
-          cadence: mode === "strength_training" ? [] : [112, 118, 120, 119, 116],
-          route: mode === "strength_training" ? null : [
-            [settings?.active_lat ?? DEFAULT_LAT, settings?.active_lon ?? DEFAULT_LON],
-            [(settings?.active_lat ?? DEFAULT_LAT) + 0.0025, (settings?.active_lon ?? DEFAULT_LON) + 0.003],
-            [(settings?.active_lat ?? DEFAULT_LAT) + 0.0042, (settings?.active_lon ?? DEFAULT_LON) + 0.001],
-            [settings?.active_lat ?? DEFAULT_LAT, settings?.active_lon ?? DEFAULT_LON],
-          ],
-        },
+        time_series: null,
         session_comparison: {
           water_ml: waterMl,
           rehyd_ml: rehydMl,
           cups,
           verdict: mode === "strength_training"
             ? `Toplam ${totalVol} kg dambıl hacmi kaydedildi (${weightKg} kg · ${sets}x${reps}) · Ter kaybı ${waterMl} ml (Telafi: ${rehydMl} ml).`
-            : `${distanceKm} km mesafe ort. ${avgHr} atım/dk ile tamamlandı · Ter kaybı ${waterMl} ml (Telafi: ${rehydMl} ml).`,
+            : `${distanceKm} km mesafe${avgHr ? ` ort. ${avgHr} atım/dk ile` : ""} tamamlandı · Ter kaybı ${waterMl} ml (Telafi: ${rehydMl} ml).`,
         },
         ai_post_workout_analysis: {
-          summary: `${actName} kaydedildi (${durationMin} dk, ort. ${avgHr} atım/dk).`,
-          highlight: mode === "strength_training" ? `5 ana kas grubunda (${totalVol} kg hacim) dengeli yüklenme.` : "Aerobik baz gelişimi ve nabız kararlılığı hedefte.",
+          summary: `${actName} kaydedildi (${durationMin} dk${avgHr ? `, ort. ${avgHr} atım/dk` : ""}).`,
+          highlight: mode === "strength_training" ? `${totalVol} kg toplam hacim kaydedildi.` : "Aerobik baz için düzenli tempo.",
           next_step: "Seans sonrası yeterli su + protein ve gece uyku düzenini koru.",
         },
         post_workout_notified_at: new Date().toISOString(),
