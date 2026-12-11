@@ -497,8 +497,8 @@
     return { count, rest, times };
   }
 
-  function stepDose(delta) {
-    const el = document.getElementById("med-dose");
+  function stepDose(delta, target) {
+    const el = target || document.getElementById("med-dose");
     if (!el) return;
     const { count, rest, times } = parseDose(el.value);
     const next = count + delta;
@@ -621,6 +621,15 @@
         };
         img.src = String(reader.result || "");
       };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function readFileBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Dosya okunamadı."));
+      reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
       reader.readAsDataURL(file);
     });
   }
@@ -759,7 +768,7 @@
         <div class="med-scan-grid">
           <div class="field" style="grid-column:1/-1;"><label>İlaç / Takviye Adı *</label><input class="ms-name" type="text" value="${esc(item.name)}" /></div>
           <div class="field"><label>Kullanım Amacı</label><input class="ms-purpose" type="text" value="${esc(item.purpose || "")}" placeholder="Ağrı kesici vb." /></div>
-          <div class="field"><label>Doz</label><input class="ms-dose" type="text" value="${esc(item.dose || "")}" placeholder="1 tablet" /></div>
+          <div class="field"><label>Doz</label><div class="med-dose-step"><button type="button" class="med-dose-stepbtn" aria-label="Dozu azalt" data-med-action="scan-dose-step" data-step="-1">−</button><input class="ms-dose" type="text" value="${esc(item.dose || "")}" placeholder="1 tablet" /><button type="button" class="med-dose-stepbtn" aria-label="Dozu artır" data-med-action="scan-dose-step" data-step="1">+</button></div></div>
           <div class="field"><label>Saatler</label><input class="ms-times" type="text" value="${esc((item.times || ["09:00"]).join(", "))}" /></div>
           <div class="field"><label>Tür</label>
             <select class="ms-kind">
@@ -770,6 +779,7 @@
           </div>
           <div class="field"><label>Başlangıç</label><input class="ms-start" type="date" value="${esc(item.start_date || today)}" /></div>
           <div class="field"><label>Süre (Gün)</label><input class="ms-dur" type="number" min="1" max="365" value="${safeDur}" placeholder="Sürekli" /></div>
+          <div class="field"><label>Kutuda kalan (adet)</label><input class="ms-stock" type="text" inputmode="decimal" maxlength="8" value="${item.stock_qty != null ? esc(fmtQty(Number(item.stock_qty))) : ""}" placeholder="Boş = takip yok" /></div>
           <div class="field" style="grid-column:1/-1;"><label>Talimat / Not</label><input class="ms-notes" type="text" value="${esc(item.notes || "")}" /></div>
           <div style="grid-column:1/-1; display:flex; gap:14px; flex-wrap:wrap;">
             <label class="med-check-row"><input class="ms-prn" type="checkbox" ${item.as_needed ? "checked" : ""} /><span>Gerektiğinde</span></label>
@@ -794,6 +804,9 @@
       const dur = Number.isFinite(durNum) && durNum >= 1 ? Math.max(1, Math.min(365, Math.round(durNum))) : null;
       const prn = Boolean(card.querySelector(".ms-prn")?.checked);
       const rem = Boolean(card.querySelector(".ms-rem")?.checked);
+      const stockRaw = g(".ms-stock");
+      const stockNum = Number(stockRaw.replace(",", "."));
+      const stockQty = stockRaw && Number.isFinite(stockNum) && stockNum >= 0 ? stockNum : null;
       out.push({
         name,
         purpose: g(".ms-purpose") || null,
@@ -806,6 +819,8 @@
         as_needed: prn,
         reminder_enabled: prn ? false : rem,
         notes: g(".ms-notes") || null,
+        stock_qty: stockQty,
+        stock_set_at: stockQty === null ? null : new Date().toISOString(),
       });
     });
     return out;
@@ -867,7 +882,9 @@
     }, 260);
 
     try {
-      const base64 = await resizeMedPhoto(file);
+      const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
+      if (isPdf && file.size > 10 * 1024 * 1024) throw new Error("PDF çok büyük (maks 10 MB).");
+      const base64 = isPdf ? await readFileBase64(file) : await resizeMedPhoto(file);
       if (st.scanCancelled) return;
       const token = await getToken();
       if (!token) throw new Error("Oturum bulunamadı.");
@@ -876,7 +893,7 @@
       const res = await fetch(PARSE_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json", apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ action: "parseMedicationLabel", file_base64: base64, mime_type: "image/jpeg" }),
+        body: JSON.stringify({ action: "parseMedicationLabel", file_base64: base64, mime_type: isPdf ? "application/pdf" : "image/jpeg" }),
         ...(st.scanAbortCtrl ? { signal: st.scanAbortCtrl.signal } : {}),
       });
       const json = await res.json().catch(() => ({}));
@@ -1193,6 +1210,8 @@
           openModal(medId);
         } else if (action === "delete-med") {
           removeMed(medId);
+        } else if (action === "scan-dose-step") {
+          stepDose(Number(btn.getAttribute("data-step")) || 0, btn.parentElement?.querySelector(".ms-dose"));
         } else if (action === "remove-scan-row") {
           const idx = Number(btn.getAttribute("data-scan-idx"));
           if (Number.isInteger(idx) && idx >= 0) window.removeMedScanRow(idx);

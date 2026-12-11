@@ -578,8 +578,16 @@ Yalnızca şu JSON şemasını döndür: {"summary": "3-4 cümlelik akıcı Tür
   return jsonResp({ ok: true, summary: text, cached: false, fingerprint, model_used: aiRes.modelUsed }, 200, req);
 }
 
-const MED_LABEL_PROMPT = `Sen bir eczane ilaç etiketi / reçete / kutu görseli ayrıştırıcısısın (Türkçe veya İngilizce).
-Fotoğrafta 1 veya birden fazla eczane etiketi/ilaç bulunabilir — GÖRÜNEN HER İLAÇ / KUTU / ETİKETİ ayrı bir öğe olarak çıkar.
+const MED_LABEL_PROMPT = `Sen bir eczane ilaç etiketi / reçete / kutu / SGK ilaç kullanım raporu ayrıştırıcısısın (Türkçe veya İngilizce; görsel veya PDF).
+Belgede 1 veya birden fazla eczane etiketi/ilaç bulunabilir — GÖRÜNEN HER İLAÇ / KUTU / ETİKETİ / REÇETE SATIRINI ayrı bir öğe olarak çıkar.
+Kişisel bilgileri (ad, T.C. kimlik no, adres, doğum tarihi, tanı, doktor adı) hiçbir alana YAZMA.
+
+Türk reçete ve rapor biçimleri:
+- e-Reçete / kâğıt reçete: "2x1" = günde 2 kez 1'er adet (dose "1 tablet", 2 saat); "3x1" = günde 3 kez 1'er; "1x2" = günde 1 kez 2 adet (dose "2 tablet"); "1x1/2" = günde 1 kez yarım (dose "0,5 tablet"). "Kutu/adet" sayısı reçetedeki kutu miktarıdır, doz değildir.
+- "tok" / "t.k." = tok karnına, "aç" / "a.k." = aç karnına, "s.a." = sabah-akşam, "yemekten sonra"/"yemekten önce" → notes.
+- SGK İlaç Kullanım Raporu tablosu: "Kaç Kez" = günlük kullanım sayısı (times adedi), "Miktar" + "Doz Birimi" = bir seferde alınan miktar (dose; "2.0 Adet" → "2 tablet", form "Ağızdan katı" ise tablet), "Per. Aralığı"/"Per. Birimi" = periyot (1 Günde = her gün; 1 Haftada = haftalık, notes'a yaz). "Açıklama" (ör. "2x1000mg") → notes'a "Doz başına 1000 mg" gibi ekle.
+- Raporun veya teşhisin "Bitiş Tarihi" / rapor geçerlilik süresi tedavi süresi DEĞİLDİR: duration_days null bırak (sürekli ilaç). Yalnız "7 gün kullanınız" gibi açık tedavi süresi varsa duration_days doldur.
+- Ticari ad yoksa etken madde adını name olarak yaz (ör. "Valproik asit + Sodyum valproat"), varsa mg ekle.
 Her öğe için:
 - name: İlaç veya takviye adı + mg/gr (örn. "Arveles 25 mg", "Wilkinson Pomad %12,5")
 - dose: Kullanım dozu/miktarı (örn. "1 tablet", "ince tabaka", "1 kapsül", "1 ölçek")
@@ -590,9 +598,10 @@ Her öğe için:
 - duration_days: Etikette "3 gün boyunca", "7 gün kullanınız" gibi süre yazıyorsa pozitif tam sayı, yoksa null
 - as_needed: "sadece ağrı hissettiğiniz günlerde", "gerektiğinde", "lüzum halinde" gibi sadece şikayet oldukça kullanım varsa true, düzenli günde X kez ise false
 - start_date: null (istemci bugünü seçer; geçmiş eski etiket tarihlerini kopyalama)
+- stock_qty: Kutuda kaç birim olduğu (ör. kutuda "30 film tablet" yazıyorsa 30; reçetede "2 kutu" ve kutu başına adet de görünüyorsa 2×adet). Kutu başına adet görünmüyorsa null. Tahmin etme.
 
 Yalnızca şu JSON şemasını döndür:
-{"items": [{"name": string, "dose": string|null, "kind": "medication"|"vitamin"|"supplement", "purpose": string|null, "times": string[], "notes": string|null, "duration_days": number|null, "as_needed": boolean, "start_date": string|null}]}`;
+{"items": [{"name": string, "dose": string|null, "kind": "medication"|"vitamin"|"supplement", "purpose": string|null, "times": string[], "notes": string|null, "duration_days": number|null, "as_needed": boolean, "start_date": string|null, "stock_qty": number|null}]}`;
 
 function sanitizeMedTimes(arr: any): string[] {
   const valid = (Array.isArray(arr) ? arr : [])
@@ -625,6 +634,7 @@ function sanitizeMedItems(raw: any) {
         duration_days: dur,
         as_needed: Boolean(x?.as_needed),
         start_date: null,
+        stock_qty: (() => { const q = num(x?.stock_qty); return q !== null && q > 0 && q <= 2000 ? q : null; })(),
       };
     })
     .filter((x: any) => Boolean(x.name))
@@ -643,13 +653,13 @@ async function handleParseMedicationLabel(
   if (!parsedData.ok) return jsonResp({ ok: false, error: parsedData.error }, parsedData.status, req);
   let data = parsedData.data;
   const mime = parsedData.mime;
-  if (!data || data.length < 100) return jsonResp({ ok: false, error: "Geçerli fotoğraf verisi bulunamadı." }, 400, req);
-  if (!["image/jpeg", "image/png", "image/webp", "image/heic"].includes(mime)) {
-    return jsonResp({ ok: false, error: "Yalnızca görsel (JPG/PNG/WEBP/HEIC) desteklenir." }, 415, req);
+  if (!data || data.length < 100) return jsonResp({ ok: false, error: "Geçerli dosya verisi bulunamadı." }, 400, req);
+  if (!["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic"].includes(mime)) {
+    return jsonResp({ ok: false, error: "Yalnızca görsel (JPG/PNG/WEBP/HEIC) veya PDF desteklenir." }, 415, req);
   }
-  if (data.length > 14_000_000) return jsonResp({ ok: false, error: "Görsel çok büyük (maks ~10 MB)." }, 413, req);
+  if (data.length > 14_000_000) return jsonResp({ ok: false, error: "Dosya çok büyük (maks ~10 MB)." }, 413, req);
   if (!verifyBase64FileMagic(data, mime)) {
-    return jsonResp({ ok: false, error: "Görsel içeriği belirtilen dosya türüyle uyuşmuyor." }, 400, req);
+    return jsonResp({ ok: false, error: "Dosya içeriği belirtilen dosya türüyle uyuşmuyor." }, 400, req);
   }
 
   const aiRes = await callAiJson(aiConfig, {
