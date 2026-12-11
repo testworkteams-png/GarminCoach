@@ -48,7 +48,9 @@ jobs:
         if: steps.check_secret.outputs.has_token == 'true'
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Sabit sürüm: "latest" her çalıştırmada GitHub API'ye kimliksiz sorgu atar (2026-12-11'de hız sınırına takıldı)
+          # ve CLI v4'te kaldırılacak --project-ref seçeneğini habersiz bozabilir. Yükseltme bilinçli yapılır.
+          version: 3.6.0
 
       - name: Deploy Edge Function(s)
         if: steps.check_secret.outputs.has_token == 'true'
