@@ -267,7 +267,10 @@
     }
     card.innerHTML = `<div class="ts-head">
         <span class="hh-attn-label mono">BUGÜN İÇİN ${steps.length} ADIM</span>
-        <span class="ts-count mono">${String(doneN).replace(".", ",")}/${steps.length}</span>
+        <span class="ts-head-end">
+          <span class="ts-count mono">${String(doneN).replace(".", ",")}/${steps.length}</span>
+          ${doneN === steps.length ? `<button type="button" class="va-df-btn" data-ts-collapse aria-label="Bugün için adımları küçült">Küçült</button>` : ""}
+        </span>
       </div>
       ${steps
         .map(
@@ -391,6 +394,14 @@
       const D = window.getTodayStepsData?.() || {};
       try {
         localStorage.setItem(expandKey(D), "1");
+      } catch (_) {}
+      render();
+      return;
+    }
+    if (t.closest("[data-ts-collapse]")) {
+      const D = window.getTodayStepsData?.() || {};
+      try {
+        localStorage.removeItem(expandKey(D));
       } catch (_) {}
       render();
       return;
