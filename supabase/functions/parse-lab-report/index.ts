@@ -40,8 +40,9 @@ Her test için:
 Ayrıca:
 - report_date: Numune/rapor tarihi YYYY-MM-DD, görünmüyorsa null
 - lab_name: Laboratuvar/kurum adı, yoksa null
+- doc_type: Belge tahlil/laboratuvar sonucuysa "lab"; ilaç kullanım raporu (SGK), reçete, ilaç etiketi veya ilaç kutusuysa "medication"; başka bir şeyse "other"
 Asla uydurma veya tahmin etme; okunamayanı atla. Yalnızca şu şemaya uyan geçerli JSON döndür:
-{"report_date": string|null, "lab_name": string|null, "results": [{"name": string, "raw_name": string|null, "value": number, "unit": string|null, "ref_low": number|null, "ref_high": number|null}]}`;
+{"doc_type": "lab"|"medication"|"other", "report_date": string|null, "lab_name": string|null, "results": [{"name": string, "raw_name": string|null, "value": number, "unit": string|null, "ref_low": number|null, "ref_high": number|null}]}`;
 
 const OWNER_UUID = "c4953941-0b4f-42b1-b18c-a3c8693aa32f";
 
@@ -813,6 +814,10 @@ Deno.serve(async (req: Request) => {
     const out = sanitize(aiRes.data);
     if (out.results.length) {
       return jsonResp({ ok: true, data: out, model_used: aiRes.modelUsed }, 200, req);
+    }
+    // Tahlil yerine ilaç raporu / reçete gönderildiyse istemci belgeyi ilaç okuyucusuna aktarır.
+    if (aiRes.data?.doc_type === "medication") {
+      return jsonResp({ ok: false, code: "MEDICATION_DOCUMENT", error: "Bu belge bir ilaç raporu veya reçete." }, 422, req);
     }
     return jsonResp(
       { ok: false, error: "Rapordaki değerler okunamadı. Daha net bir dosya deneyin veya değerleri elle girin." },

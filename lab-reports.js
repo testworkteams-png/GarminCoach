@@ -1352,6 +1352,15 @@
         window.VitalArcPlan?.openUpgradeModal?.("lab_ocr_ai");
         return;
       }
+      if (json?.code === "MEDICATION_DOCUMENT" && window.GarminMeds?.scanFile) {
+        stopProgressTimer();
+        closeLabParseOverlay();
+        st.parsing = false;
+        document.querySelector('[data-tab="health"]')?.click();
+        toast("İlaç raporu algılandı, ilaçlar okunuyor.");
+        window.GarminMeds.scanFile(file);
+        return;
+      }
       if (!res.ok || !json.ok || !json.data) throw new Error(json.error || "Rapor okunamadı.");
 
       stopProgressTimer();
