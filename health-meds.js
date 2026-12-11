@@ -1293,5 +1293,5 @@
     st.selectedDate = today;
     await toggleTaken(medId, slot);
   }
-  window.GarminMeds = { initForUser, reset, refresh, openModal, closeModal, closeScanModal, todaySlots, markToday };
+  window.GarminMeds = { initForUser, reset, refresh, openModal, closeModal, closeScanModal, todaySlots, markToday, scanFile: handleMedPhoto };
 })();

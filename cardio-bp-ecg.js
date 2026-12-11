@@ -1373,6 +1373,15 @@
         _pendingLabHandler = null;
         closeSheet();
         if (f && typeof h === "function") h(f);
+      } else if (act === "share-med") {
+        const f = _pendingSharedFile;
+        _pendingSharedFile = null;
+        _pendingLabHandler = null;
+        closeSheet();
+        if (f) {
+          document.querySelector('[data-tab="health"]')?.click();
+          window.GarminMeds?.scanFile?.(f);
+        }
       } else if (act === "retry") {
         closeSheet();
         openEcgPicker();
@@ -1742,6 +1751,10 @@
         <button type="button" class="ecg-choice" data-ecg-act="share-lab">
           <span class="ecg-choice-title">Kan tahlili</span>
           <span class="ecg-choice-sub">E-Nabız veya laboratuvar sonuç raporu</span>
+        </button>
+        <button type="button" class="ecg-choice" data-ecg-act="share-med">
+          <span class="ecg-choice-title">İlaç raporu veya reçete</span>
+          <span class="ecg-choice-sub">SGK ilaç kullanım raporu, e-Reçete; ilaçlar takibe eklenir</span>
         </button>
       </div>
       <div class="ecg-sheet-actions"><button type="button" class="btn btn-sm" data-ecg-act="close">Vazgeç</button></div>`);
