@@ -48,6 +48,15 @@
     saveMap(D, m);
   }
 
+  const expandKey = (D) => `va_ts_open:${D.userId || "anon"}:${D.today}`;
+  function expandedToday(D) {
+    try {
+      return localStorage.getItem(expandKey(D)) === "1";
+    } catch (_) {
+      return false;
+    }
+  }
+
   let pulledKey = "";
   let pulling = null;
   function pull(D) {
@@ -187,7 +196,7 @@
           open: "meds",
         });
       } else {
-        steps.push({ id: "med", title: "Bugünkü ilaçların tamam", why: `${slots.length} doz işaretlendi.`, src: "İLAÇ", done: true, auto: true, open: "meds" });
+        steps.push({ id: "med", title: "Bugünkü ilaçların tamam", why: `${slots.length} doz işaretlendi.`, short: `${slots.length} doz`, src: "İLAÇ", done: true, auto: true, open: "meds" });
       }
     }
 
@@ -242,6 +251,20 @@
     }
     const doneN = steps.reduce((t, s) => t + (s.done ? 1 : s.partial ? 0.5 : 0), 0); // v277 — kısmen = yarım
     card.classList.remove("hidden");
+    // v292 — Hepsi tamamsa kart tek satıra küçülür (yerinde kalır); "Aç" o gün için tam haline döndürür.
+    // Bir adımın işareti kaldırılınca kendiliğinden tam hale döner.
+    const compact = doneN === steps.length && !expandedToday(D);
+    card.classList.toggle("is-compact", compact);
+    if (compact) {
+      const SHORT = { med: "ilaçlar", bp: "tansiyon", sleep: "erken yatış", walk: "yürüyüş", water: "su" };
+      const parts = steps.map((s) => (s.id === "train" ? (s.prog ? `${s.prog.min} dk antrenman` : "dinlenme") : s.short || SHORT[s.id] || s.title));
+      card.innerHTML = `<div class="ts-compact">
+          <span class="ts-compact-ok" aria-hidden="true">${TICK}</span>
+          <span class="ts-compact-txt"><strong>Bugünün ${steps.length} adımı tamam</strong> · ${esc(parts.join(" · "))}</span>
+          <button type="button" class="va-df-btn" data-ts-expand aria-label="Bugün için adımları aç">Aç</button>
+        </div>`;
+      return;
+    }
     card.innerHTML = `<div class="ts-head">
         <span class="hh-attn-label mono">BUGÜN İÇİN ${steps.length} ADIM</span>
         <span class="ts-count mono">${String(doneN).replace(".", ",")}/${steps.length}</span>
@@ -362,6 +385,14 @@
         d.disabled = true;
         Promise.resolve(window.GarminMeds?.markToday?.(dose.id, dose.slot)).finally(render);
       }
+      return;
+    }
+    if (t.closest("[data-ts-expand]")) {
+      const D = window.getTodayStepsData?.() || {};
+      try {
+        localStorage.setItem(expandKey(D), "1");
+      } catch (_) {}
+      render();
       return;
     }
     if (t.closest("[data-ts-add]")) {

@@ -20242,7 +20242,17 @@ html[data-theme="weather_sunny"] .va-hw-tile:where(:not(.va-ribbon-dark, .va-rib
 }
 .ts-body strong { font-size: 15px; font-weight: 600; }
 .ts-body span { font-size: 12.5px; color: var(--text-secondary); line-height: 1.35; }
-.ts-step.is-done .ts-body strong { color: var(--text-secondary); text-decoration: line-through; text-decoration-color: var(--text-muted); }
+.ts-step.is-done .ts-body strong { color: var(--text-secondary); } /* v292 — üstü çizili değil, soluk: tik "tamam"ı zaten söylüyor */
+/* v292 — hepsi tamamsa tek satır (bulgu kartının küçük moduyla aynı dil) */
+.ts-card.is-compact { padding: 10px 14px; }
+.ts-compact { display: flex; align-items: center; gap: 10px; }
+.ts-compact-ok svg {
+  width: 22px; height: 22px; padding: 3px; box-sizing: border-box; border-radius: 50%; display: block;
+  background: var(--emerald, #5ba87d); color: var(--bg-card);
+}
+.ts-compact-txt { flex: 1; min-width: 0; font-size: 13px; line-height: 1.4; color: var(--text-secondary); }
+.ts-compact-txt strong { color: var(--text); font-weight: 600; }
+.ts-compact .va-df-btn { flex: none; }
 /* v263 — antrenman adımı ilerleme çubuğu (bugünkü dk / hedef dk) */
 .ts-body .ts-prog { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .ts-body .ts-prog-track { flex: 1; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
