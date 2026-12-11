@@ -73,6 +73,37 @@
     return "saatinin uygulaması";
   }
 
+  // v287 — Kurulum rehberi: izin verildiği hâlde temel türlerin hiçbiri Health Connect'te yoksa sorun saatin
+  // uygulamasındaki Health Connect paylaşımıdır (saha testi 2026-12-11). Uygulamayı açan satır APK v1.0.58+ ister.
+  const SOURCE_APP = {
+    fitbit: { pkg: "com.fitbit.FitbitMobile", name: "Fitbit", path: "Profil → Ayarlar → Health Connect → paylaşımı aç ve tüm veri türlerini seç" },
+    samsung: { pkg: "com.sec.android.app.shealth", name: "Samsung Health", path: "Ayarlar → Health Connect → İzinler → Tümüne izin ver" },
+  };
+  function sourceApp(s) {
+    return SOURCE_APP[String(s?.device_brand || "").toLowerCase()] || null;
+  }
+  function sourceSilent(a) {
+    const core = a.rows.filter((r) => r.group === "core");
+    return core.length > 0 && core.every((r) => r.state === "nodata");
+  }
+  function sourceBlockHtml(s) {
+    const app = sourceApp(s);
+    const name = app?.name || watchAppName(s);
+    const canOpen = app && typeof window.VitalArcHealthConnect?.openSourceApp === "function";
+    return `<div class="hcd-sum is-warn">${esc(name)} henüz Health Connect'e veri yazmıyor</div>
+      <div class="ecg-sheet-note">VitalArc'ın izinleri tamam; uyku, nabız ve adım ${esc(name)} uygulamasından Health Connect'e yazılınca gelir.${
+        app ? ` ${esc(name)} → ${esc(app.path)}. Sonra buraya dönüp "Şimdi eşitle"ye bas.` : ""
+      }</div>
+      ${
+        canOpen
+          ? `<div class="quick-actions-list"><button type="button" class="quick-action-item" data-hcd-act="source">
+          <div class="quick-action-body"><strong>${esc(name)} uygulamasını aç</strong><span>Health Connect paylaşımını orada aç</span></div>
+          <span class="quick-action-chevron" aria-hidden="true">›</span>
+        </button></div>`
+          : ""
+      }`;
+  }
+
   // ---- Native çağrı ----
   function runNative() {
     if (!supported()) return Promise.reject(new Error("unsupported"));
@@ -252,7 +283,7 @@
       : `<div class="hcd-sum is-ok">Bağlantı sorunsuz · ${okN} veri türü geliyor</div>`;
     const needPerm = a.rows.some((r) => r.state === "perm");
     const needSync = a.rows.some((r) => r.state === "notsynced");
-    return `${head}
+    return `${sourceSilent(a) ? sourceBlockHtml(settings()) : ""}${head}
       <div class="hcd-list">${rowsHtml(a)}</div>
       <div class="ecg-sheet-note">Son 30 gün, Health Connect'teki kayıtlar · kontrol ${esc(fmtAgo(diag.at))}. Health Connect başka uygulamaların yazma iznini göstermez; "veri yok" görünüyorsa kaynak uygulamanın paylaşımını kontrol et.</div>
       <div class="ecg-sheet-actions hcd-actions">
@@ -338,11 +369,27 @@
       else HC().requestPermissions?.();
     }
     else if (act === "settings") HC().openSettings?.();
+    else if (act === "source") {
+      const app = sourceApp(settings());
+      if (app && window.VitalArcHealthConnect?.openSourceApp?.(app.pkg) === false) {
+        C().toast?.(`${app.name} yüklü değil; Play Store sayfası açılıyor.`);
+      }
+    }
     else if (act === "sync") {
       C().closeSheet?.();
       HC().syncNow?.({ days: 14, silent: false });
     }
   });
 
-  window.VitalArcHcDiag = { open, run, analyze, autoRun, renderSummary, supported, onNativeDiagResult };
+  // v287 — İzin verilip ilk eşitleme bitince bir kez kontrol et; temel türlerin hiçbiri yoksa rehberi aç.
+  async function checkAfterConnect() {
+    if (!supported() || !HC().isHealthConnectUser?.()) return;
+    try {
+      const diag = await run();
+      const a = analyze(diag, settings());
+      if (sourceSilent(a)) C().openSheet?.(`${sheetHead()}${resultHtml(diag)}`);
+    } catch (_) {}
+  }
+
+  window.VitalArcHcDiag = { open, run, analyze, autoRun, renderSummary, supported, onNativeDiagResult, checkAfterConnect };
 })();

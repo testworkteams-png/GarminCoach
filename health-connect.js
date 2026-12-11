@@ -653,7 +653,7 @@
     const granted = Number(parsed?.granted_count ?? getStatus().granted_count ?? 0);
     if (granted > 0 || parsed?.has_core_permissions) {
       toast("✓ Health Connect izinleri onaylandı, son 14 gün eşitleniyor...");
-      syncNow({ days: 14, silent: false });
+      syncNow({ days: 14, silent: false }).then(() => window.VitalArcHcDiag?.checkAfterConnect?.());
     } else {
       toast("Health Connect okuma izni verilmedi. Ayarlar'dan istediğiniz zaman verebilirsiniz.");
     }

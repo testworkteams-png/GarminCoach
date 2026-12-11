@@ -372,6 +372,8 @@ jobs:
               queries_block = "\n".join([
                   '    <queries>',
                   '        <package android:name="com.google.android.apps.healthdata" />',
+                  '        <package android:name="com.fitbit.FitbitMobile" />',
+                  '        <package android:name="com.sec.android.app.shealth" />',
                   '        <intent>',
                   '            <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />',
                   '        </intent>',
@@ -5145,6 +5147,22 @@ jobs:
                   @JavascriptInterface
                   public void openHealthConnectSettings() {
                       runOnUiThread(() -> HealthConnectHelper.openSettings(MainActivity.this));
+                  }
+
+                  // v1.0.58 — Kurulum rehberi: saatin uygulamasını (Health Connect paylaşımı orada açılır) açar.
+                  // Yalnız iki paket; yüklü değilse Play Store sayfası açılır ve false döner.
+                  @JavascriptInterface
+                  public boolean openSourceApp(String pkg) {
+                      if (!"com.fitbit.FitbitMobile".equals(pkg) && !"com.sec.android.app.shealth".equals(pkg)) return false;
+                      Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
+                      final Intent target = launch != null ? launch : new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg));
+                      target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      runOnUiThread(() -> {
+                          try {
+                              startActivity(target);
+                          } catch (Exception ignored) {}
+                      });
+                      return launch != null;
                   }
 
                   @JavascriptInterface
