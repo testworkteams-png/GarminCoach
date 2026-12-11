@@ -1650,6 +1650,7 @@
     lab_ocr: "Tahlil belgesi okuma",
     med_ocr: "İlaç etiketi okuma",
     ai_test: "Anahtar bağlantı testi",
+    pool_selftest: "Havuz sağlayıcı testi (haftalık)",
     coach_other: "Diğer (motor)",
     unknown: "Bilinmeyen",
   };

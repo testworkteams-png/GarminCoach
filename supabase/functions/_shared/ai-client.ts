@@ -1174,8 +1174,9 @@ async function callAiJsonInner(config: UserAiConfig, req: AiJsonRequest, meter: 
 }
 
 // 2026-12-11 — Ortak havuz sağlayıcı öz-testi: her Gemini modeli ve her yedek sağlayıcı modeli ayrı ayrı, küçük bir
-// JSON isteğiyle (paralel) denenir. Kullanım kaydına yazılmaz; anahtar/token döndürmez. Yalnız zamanlayıcı kimliğiyle
-// çağrılır (ai-insights-engine `poolSelfTest`).
+// JSON isteğiyle (paralel) denenir. Her deneme `ai_usage_events`'e `pool_selftest` özelliğiyle yazılır (panelde
+// model dağılımı ve hata akışında görünür); anahtar/token döndürmez. Yalnız zamanlayıcı kimliğiyle çağrılır
+// (ai-insights-engine `poolSelfTest`; haftalık pg_cron `ai_pool_selftest_weekly`).
 export async function testPoolProviders(): Promise<any[]> {
   const req: AiJsonRequest = {
     prompt: 'Bağlantı testi. Yalnızca şu JSON nesnesini döndür: {"ok":true}',
@@ -1183,11 +1184,21 @@ export async function testPoolProviders(): Promise<any[]> {
     maxOutputTokens: 64,
     timeoutMs: 15000,
     totalDeadlineMs: 20000,
+    usage: { userId: null, feature: "pool_selftest" },
+  };
+  const poolConfig: UserAiConfig = {
+    provider: "system",
+    apiKey: null,
+    model: null,
+    allowSystemGemini: true,
+    isPersonal: false,
+    planTier: null,
   };
   const run = async (provider: string, fn: (m: AiMeter) => Promise<AiJsonResult>) => {
     const meter: AiMeter = { attempts: 0, inputTokens: 0, outputTokens: 0, lastModel: null, modelsTried: [] };
     const t0 = Date.now();
     const r = await fn(meter).catch((e) => ({ ok: false, errorCode: "EXCEPTION", debug: [String(e).slice(0, 160)] } as any));
+    if (meter.attempts > 0 && r.providerUsed) await logAiUsage(poolConfig, req, r, meter, Date.now() - t0);
     return {
       provider,
       model: String(r.modelUsed || meter.lastModel || "").replace(/^models\//, ""),
