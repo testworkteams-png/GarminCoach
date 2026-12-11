@@ -635,6 +635,109 @@
       </div>`;
   }
 
+  // Aşama 3: belirti–faz ilişkisi + doktor özeti (salt okunur; kayıt cycle_day_logs'tan)
+  const PHASE_AT = { menstrual: "Regl döneminde", follicular: "Foliküler fazda", ovulation: "Yumurtlama penceresinde", luteal: "Luteal fazda" };
+
+  function symptomStats(info, sinceIso) {
+    const starts = _state.cycles.map((c) => String(c.start_date).slice(0, 10)).sort().reverse();
+    const stats = {};
+    Object.values(_state.logs).forEach((l) => {
+      const iso = String(l.log_date).slice(0, 10);
+      if (sinceIso && iso < sinceIso) return;
+      const items = (l.symptoms || []).map((id) => SYMPTOM_OPTIONS.find((o) => o.id === id)?.label || id);
+      if (l.energy === "low") items.push("Düşük enerji");
+      if (l.mood === "low") items.push("Düşük ruh hali");
+      if (!items.length) return;
+      const cd = cycleDayFor(iso, starts);
+      const ph = cd ? phaseOfCycleDay(cd.day, info.periodLength, info.ovulDay) : null;
+      items.forEach((name) => {
+        const st = stats[name] || (stats[name] = { total: 0, byPhase: {} });
+        st.total += 1;
+        if (ph) st.byPhase[ph] = (st.byPhase[ph] || 0) + 1;
+      });
+    });
+    return stats;
+  }
+
+  function renderSymptomPattern(info) {
+    if (!info?.hasData) return "";
+    const rows = Object.entries(symptomStats(info))
+      .filter(([, st]) => st.total >= 3)
+      .map(([name, st]) => {
+        const [ph, n] = Object.entries(st.byPhase).sort((a, b) => b[1] - a[1])[0] || [];
+        return ph && n / st.total >= 0.5 ? { name, total: st.total, ph, n } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 4);
+    if (!rows.length) return "";
+    return `
+      <div class="cycle-hero-card">
+        <div class="cycle-form-title">Belirtilerin döngüyle ilişkisi</div>
+        ${rows.map((r) => `
+          <div class="cycle-history-row">
+            <div class="cycle-history-main">
+              <strong>${esc(r.name)}</strong>
+              <span class="cycle-history-meta">${esc(r.total)} kaydın ${esc(r.n)}'i ${esc(PHASE_AT[r.ph])}</span>
+            </div>
+          </div>`).join("")}
+        <div class="cycle-hero-sub">Günlük kayıtlarından hesaplanır; tıbbi tanı değildir.</div>
+      </div>`;
+  }
+
+  function buildDoctorSummary(info) {
+    const list = _state.cycles.slice().sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
+    const ls = info?.cycleLengths || [];
+    const periods = list
+      .filter((c) => c.end_date)
+      .map((c) => daysBetween(String(c.start_date).slice(0, 10), String(c.end_date).slice(0, 10)) + 1)
+      .filter((n) => n >= 1 && n <= 14);
+    const lines = ["VitalArc · Adet döngüsü özeti", `Hazırlanma: ${fmtTrLong(getTodayIso())}`, ""];
+    lines.push(`Kayıtlı dönem sayısı: ${list.length}`);
+    if (ls.length) {
+      const mn = Math.min(...ls);
+      const mx = Math.max(...ls);
+      lines.push(`Döngü uzunluğu: ortalama ${Math.round(ls.reduce((a, b) => a + b, 0) / ls.length)} gün (${mn}–${mx}) · son ${ls.length} döngü: ${ls.join(", ")}`);
+      if (mx - mn > 7) lines.push("Not: döngü uzunlukları arasında 7 günden fazla fark var (düzensizlik olabilir).");
+    }
+    if (periods.length) lines.push(`Kanama süresi: ortalama ${Math.round(periods.reduce((a, b) => a + b, 0) / periods.length)} gün (${periods.length} kayıt)`);
+    lines.push("", "Son dönem başlangıçları:");
+    list.slice(0, 6).forEach((c) => lines.push(`- ${fmtTrLong(String(c.start_date).slice(0, 10))}`));
+    const stats = Object.entries(symptomStats(info, shiftIso(getTodayIso(), -90))).sort((a, b) => b[1].total - a[1].total).slice(0, 5);
+    if (stats.length) {
+      lines.push("", "Son 90 günde sık kaydedilen belirtiler:");
+      stats.forEach(([name, st]) => lines.push(`- ${name}: ${st.total} gün`));
+    }
+    lines.push("", "Kullanıcının kendi kayıtlarından derlenmiştir; tanı değildir.");
+    return lines.join("\n");
+  }
+
+  function renderDoctorSummary(info) {
+    if (!info?.hasData || _state.cycles.length < 2) return "";
+    return `
+      <div class="cycle-hero-card">
+        <div class="cycle-form-title">Doktor için özet</div>
+        <p class="cycle-hero-tip">Döngü uzunluğun, kanama süren ve son dönemlerin tek bir metinde.</p>
+        <div class="cycle-form-actions"><button type="button" class="btn btn-sm" data-cy-act="share">Özeti paylaş</button></div>
+      </div>`;
+  }
+
+  async function shareDoctorSummary() {
+    const text = buildDoctorSummary(computePhase(_state.cycles, _state.settings));
+    try {
+      if (window.VitalArcApp?.shareText && window.VitalArcApp.shareText(text, "VitalArc Döngü Özeti")) return;
+      if (navigator.share) {
+        await navigator.share({ title: "VitalArc Döngü Özeti", text });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      window.showToast?.("Özet panoya kopyalandı.");
+    } catch (e) {
+      if (e?.name === "AbortError") return;
+      window.showToast?.("Paylaşılamadı.");
+    }
+  }
+
   function renderMore(info, cycLen, perLen) {
     const historyHtml = _state.cycles.length
       ? _state.cycles
@@ -697,6 +800,8 @@
       ${renderDaySheet(info)}
       ${renderLengthChart(info)}
       ${renderInsights(info)}
+      ${renderSymptomPattern(info)}
+      ${renderDoctorSummary(info)}
       ${renderMore(info, cycLen, perLen)}
       <p class="cycle-hero-sub">Döngü kayıtların yalnızca senin hesabına bağlıdır. Tahminler bilgilendirme amaçlıdır; doğum kontrolü yerine geçmez.</p>
     `;
@@ -727,6 +832,8 @@
         markPeriodStart();
       } else if (t.dataset.cyAct === "end") {
         markPeriodEnd();
+      } else if (t.dataset.cyAct === "share") {
+        shareDoctorSummary();
       } else if (t.dataset.cyAct === "prefs") {
         saveCyclePrefs();
       } else if (t.dataset.cyDel) {
