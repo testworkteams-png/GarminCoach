@@ -5452,6 +5452,49 @@ jobs:
                       return VitalArcUpdater.statusJson(MainActivity.this).toString();
                   }
 
+                  // v1.0.57 — Yönetici teşhisi: Android sistem izinleri ve arka plan kısıtlamaları (yalnızca okuma).
+                  // Web her açılışta client_info.sys olarak gönderir; bir alan okunamazsa JSON'a konmaz.
+                  @JavascriptInterface
+                  public String getSystemStatusJson() {
+                      JSONObject o = new JSONObject();
+                      try { o.put("v", 1).put("sdk", Build.VERSION.SDK_INT).put("maker", String.valueOf(Build.MANUFACTURER)); } catch (Throwable ignored) {}
+                      try { o.put("notif", androidx.core.app.NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled()); } catch (Throwable ignored) {}
+                      try {
+                          o.put("post_notif", Build.VERSION.SDK_INT < 33
+                              || ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED);
+                      } catch (Throwable ignored) {}
+                      try {
+                          android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(android.content.Context.ALARM_SERVICE);
+                          o.put("exact_alarm", Build.VERSION.SDK_INT < Build.VERSION_CODES.S || (am != null && am.canScheduleExactAlarms()));
+                      } catch (Throwable ignored) {}
+                      try {
+                          android.os.PowerManager pm = (android.os.PowerManager) getSystemService(android.content.Context.POWER_SERVICE);
+                          if (pm != null) {
+                              o.put("battery_unrestricted", pm.isIgnoringBatteryOptimizations(getPackageName()));
+                              o.put("power_save", pm.isPowerSaveMode());
+                          }
+                      } catch (Throwable ignored) {}
+                      try {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                              android.app.ActivityManager acm = (android.app.ActivityManager) getSystemService(android.content.Context.ACTIVITY_SERVICE);
+                              if (acm != null) o.put("bg_restricted", acm.isBackgroundRestricted());
+                              android.app.usage.UsageStatsManager usm = (android.app.usage.UsageStatsManager) getSystemService(android.content.Context.USAGE_STATS_SERVICE);
+                              if (usm != null) o.put("standby_bucket", usm.getAppStandbyBucket());
+                          }
+                      } catch (Throwable ignored) {}
+                      try {
+                          android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+                          if (cm != null) o.put("data_saver", cm.getRestrictBackgroundStatus() == android.net.ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED);
+                      } catch (Throwable ignored) {}
+                      try {
+                          o.put("loc_fg", BackgroundLocationHelper.hasForeground(MainActivity.this));
+                          o.put("loc_bg", BackgroundLocationHelper.hasBackground(MainActivity.this));
+                          o.put("loc_precise", ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED);
+                      } catch (Throwable ignored) {}
+                      try { o.put("install_unknown", getPackageManager().canRequestPackageInstalls()); } catch (Throwable ignored) {}
+                      return o.toString();
+                  }
+
                   @JavascriptInterface
                   public void setWidgetSnapshot(String json) {
                       VitalArcHomeWidget.saveSnapshot(MainActivity.this, json);

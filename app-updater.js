@@ -1,7 +1,7 @@
 (function () {
   const DEFAULT_REPO_URL = "https://github.com/testworkteams-png/GarminCoach";
   const DISMISS_STORAGE_KEY = "vitalarc_update_dismiss_v1";
-  const WEB_BUILD_VERSION = "v266";
+  const WEB_BUILD_VERSION = "v267";
   const LAST_APK_KEY = "vitalarc_last_apk_code_v1";
   const SILENT_ASKED_KEY = "vitalarc_silent_scheduled_v1";
   window.__VITALARC_SW_VERSION = WEB_BUILD_VERSION;
@@ -114,6 +114,26 @@
     } catch (_) {
       return null;
     }
+  }
+
+  // v267 — Yönetici teşhisi: Android sistem izinleri. APK v1.0.57+ tek köprüden; eski APK'larda pil ve konum mevcut
+  // köprülerden okunur (src: "legacy"). Okunamayan alan gönderilmez.
+  function getSystemStatus() {
+    try {
+      const raw = window.VitalArcApp?.getSystemStatusJson?.();
+      if (raw) return { ...JSON.parse(raw), src: "native" };
+    } catch (_) {}
+    const o = {};
+    try {
+      const hc = window.VitalArcHealthConnect;
+      if (typeof hc?.isIgnoringBatteryOptimizations === "function") o.battery_unrestricted = Boolean(hc.isIgnoringBatteryOptimizations());
+    } catch (_) {}
+    try {
+      const raw = window.VitalArcLocation?.getStatusJson?.();
+      const l = raw ? JSON.parse(raw) : null;
+      if (l) Object.assign(o, { loc_fg: Boolean(l.foreground), loc_bg: Boolean(l.background), loc_precise: Boolean(l.precise) });
+    } catch (_) {}
+    return Object.keys(o).length ? { ...o, src: "legacy" } : null;
   }
 
   // Rutin ya da önemli fark etmez: güncelleme varsa ve cihaz destekliyorsa arka planda sessiz kurulum planlanır
@@ -687,6 +707,7 @@
     } catch (_) {}
 
     const update = platform === "android_apk" ? getUpdateStatus() : null;
+    const sys = platform === "android_apk" ? getSystemStatus() : null;
     return {
       web: WEB_BUILD_VERSION,
       platform,
@@ -694,6 +715,7 @@
       apk_code: platform === "android_apk" ? info.versionCode : null,
       device,
       ...(update ? { update } : {}),
+      ...(sys ? { sys } : {}),
     };
   }
 
@@ -725,6 +747,13 @@
   }
 
   // Sunucudaki son kayıtla karşılaştırır; sürüm/cihaz değiştiyse veya 24 saati geçtiyse gönderir.
+  // power_save ve standby_bucket gün içinde sık değişir; tek başına yeniden gönderim sebebi değildir.
+  function sysKey(s) {
+    if (!s) return null;
+    const { power_save, standby_bucket, ...rest } = s;
+    return Object.keys(rest).sort().map((k) => [k, rest[k]]);
+  }
+
   async function reportClientInfo(apiCallFn, currentServerInfo) {
     if (typeof apiCallFn !== "function") return;
     try {
@@ -738,7 +767,8 @@
         (prev.device?.model || null) !== (ci.device.model || null) ||
         (prev.device?.os || null) !== (ci.device.os || null) ||
         (ci.update && (Number(prev.update?.last_status ?? -9999) !== Number(ci.update.last_status ?? -9999) ||
-          Number(prev.update?.last_code || 0) !== Number(ci.update.last_code || 0)));
+          Number(prev.update?.last_code || 0) !== Number(ci.update.last_code || 0))) ||
+        (ci.sys && JSON.stringify(sysKey(prev.sys)) !== JSON.stringify(sysKey(ci.sys)));
       if (!changed && Date.now() - prevAt < 24 * 60 * 60 * 1000) return;
       await apiCallFn({ action: "reportClientInfo", ...ci });
     } catch (_) {}

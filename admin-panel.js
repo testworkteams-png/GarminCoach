@@ -2258,6 +2258,31 @@
       ["Konum", `${cl.location_source || "—"} · arka plan ${cl.bg_location_enabled ? "açık" : "kapalı"}`],
       ["Bağlantı", `${statusLabels[integ.connection_status] || integ.connection_status || "—"}${integ.auto_sync_last_full_at ? ` · tam eşitleme ${fmtRel(integ.auto_sync_last_full_at)}` : ""}${integ.garmin_last_device_sync_at ? ` · saat eşitlemesi ${fmtRel(integ.garmin_last_device_sync_at)}` : ""}`, integ.connection_status === "ERROR" ? "crit" : ""],
     ];
+    // v267 — Android sistem izinleri (client_info.sys; APK v1.0.57+ tam, eski APK'da pil + konum)
+    const sys = apk.sys || ci.sys || null;
+    const BUCKET = { 5: "Etkin", 10: "Çalışma kümesi", 20: "Sık", 30: "Seyrek", 40: "Kısıtlı", 45: "Kısıtlı", 50: "Hiç" };
+    const yn = (v, okTxt, noTxt, badTone = "warn") => (v == null ? null : v ? [okTxt, "ok"] : [noTxt, badTone]);
+    const sysRows = sys
+      ? [
+          ["Bildirimler", yn(sys.notif, "Açık", "Kapalı", "crit")],
+          ["Tam zamanlı alarm", yn(sys.exact_alarm, "İzinli", "İzin yok · hatırlatmalar gecikir")],
+          ["Pil optimizasyonu", yn(sys.battery_unrestricted, "Kısıtlamasız", "Optimize · arka plan ertelenir")],
+          ["Arka plan kısıtı", sys.bg_restricted == null ? null : sys.bg_restricted ? ["Kısıtlı · eşitleme çalışmaz", "crit"] : ["Yok", "ok"]],
+          ["Uygulama grubu", sys.standby_bucket == null ? null : [`${BUCKET[sys.standby_bucket] || sys.standby_bucket}`, sys.standby_bucket >= 30 ? "warn" : "ok"]],
+          ["Veri tasarrufu", sys.data_saver == null ? null : sys.data_saver ? ["Açık · arka planda veri yok", "warn"] : ["Kapalı", "ok"]],
+          ["Güç tasarrufu", sys.power_save == null ? null : sys.power_save ? ["Açık", "warn"] : ["Kapalı", "ok"]],
+          ["Konum", sys.loc_fg == null ? null : sys.loc_fg ? [`İzinli${sys.loc_precise ? " · hassas" : " · yaklaşık"}`, "ok"] : ["İzin yok", "muted"]],
+          ["Arka plan konum", yn(sys.loc_bg, "İzinli", "İzin yok", "muted")],
+          ["Bilinmeyen kaynak", yn(sys.install_unknown, "İzinli", "İzin yok", "muted")],
+        ].filter((r) => r[1])
+      : [];
+    const sysProb = sysRows.filter((r) => r[1][1] === "warn" || r[1][1] === "crit").length;
+    const sysHtml = sys
+      ? `<div class="adm-dbg-sys"><div class="adm-dbg-sub">Android sistem izinleri${sys.src === "legacy" ? " · eski APK, yalnız pil ve konum (v1.0.57+ tam)" : sys.sdk ? ` · API ${esc(sys.sdk)}${sys.maker ? ` · ${esc(sys.maker)}` : ""}` : ""}</div>
+          <dl class="adm-dbg-facts">${sysRows.map(([k, [v, tone]]) => `<div class="is-${tone}"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>`
+      : ci.platform === "android_apk" || apk.platform === "android_apk"
+      ? `<div class="adm-dbg-sub">Android sistem izinleri · henüz bilgi gelmedi (uygulama bir kez açılınca gelir)</div>`
+      : "";
     const errs = [integ.last_error && `Bağlantı: ${integ.last_error}`, integ.ai_last_error && `Kişisel YZ: ${integ.ai_last_error}`].filter(Boolean);
 
     // 3) Eşitleme kayıtları ve YZ hataları
@@ -2272,11 +2297,13 @@
       .map((e) => `<li class="is-crit"><span class="mono">${esc(fmtDateShort(e.created_at))}</span><strong>${esc(aiFeatureLabel(e.feature))}</strong><span>${esc([e.provider, e.error_code, e.http_status].filter(Boolean).join(" · "))}</span>${e.error_detail ? `<code>${esc(String(e.error_detail).slice(0, 240))}</code>` : ""}</li>`)
       .join("");
 
-    el.innerHTML = `${head(probN ? `${probN} veri türünde sorun` : "Veri zinciri sağlam")}
+    const headTxt = [probN ? `${probN} veri türünde sorun` : "Veri zinciri sağlam", sysProb ? `${sysProb} sistem izni uyarısı` : ""].filter(Boolean).join(" · ");
+    el.innerHTML = `${head(headTxt)}
       ${errs.map((t) => `<div class="adm-urow-err">${ic("alert")}<span>${esc(t)}</span></div>`).join("")}
       <div class="adm-dbg-scroll"><table class="adm-dbg-table">
         <thead><tr><th>Veri</th><th title="VitalArc'ın Health Connect okuma izni">İzin</th><th title="Son 30 günde Health Connect'teki kayıt">HC</th><th title="VitalArc veritabanı: son 30 günde dolu gün · son kayıt">VitalArc</th><th>Tanı · kaynak</th></tr></thead>
         <tbody>${rows.join("")}</tbody></table></div>
+      ${sysHtml}
       <dl class="adm-dbg-facts">${facts.map(([k, v, tone]) => `<div class="${tone ? `is-${tone}` : ""}"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       <details class="adm-dbg-more"${Number(d.sync_fail_7d) ? " open" : ""}><summary>Son eşitlemeler (${esc((d.sync || []).length)})${Number(d.sync_fail_7d) ? ` · 7 günde ${esc(d.sync_fail_7d)} hata` : ""}</summary><ul class="adm-dbg-log">${sync || "<li>Kayıt yok</li>"}</ul></details>
       ${ai ? `<details class="adm-dbg-more"><summary>YZ hataları (${esc((d.ai_errors || []).length)})</summary><ul class="adm-dbg-log">${ai}</ul></details>` : ""}`;

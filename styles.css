@@ -20791,3 +20791,10 @@ html[data-theme="weather_sunny"] #telemetry-ribbon[data-atmo="weather_sunny"]:no
 .adm-dbg-log li.is-muted { opacity: 0.6; }
 .adm-dbg-log li strong { color: var(--text); font-weight: 600; }
 .adm-dbg-log li code { flex-basis: 100%; font-size: 11px; color: var(--text-muted); word-break: break-all; white-space: pre-wrap; }
+/* v267 — teşhis: Android sistem izinleri */
+.adm-dbg-sys { display: grid; gap: 6px; }
+.adm-dbg-sub { font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted); }
+.adm-dbg-facts div.is-ok dd { color: var(--emerald); }
+.adm-dbg-facts div.is-warn dd { color: var(--amber); }
+.adm-dbg-facts div.is-crit dd { color: var(--red); }
+.adm-dbg-facts div.is-muted { opacity: 0.6; }

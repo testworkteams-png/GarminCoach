@@ -6810,6 +6810,26 @@ Deno.serve(async (req: Request) => {
               },
             }
           : {}),
+        // v267 — Android sistem izinleri (yönetici teşhisi). Yalnız bilinen anahtarlar; boolean / küçük tamsayı.
+        ...(platform === "android_apk" && body.sys && typeof body.sys === "object"
+          ? {
+              sys: (() => {
+                const s = body.sys;
+                const out: Record<string, any> = {};
+                for (const k of ["notif", "post_notif", "exact_alarm", "battery_unrestricted", "power_save", "bg_restricted", "data_saver", "loc_fg", "loc_bg", "loc_precise", "install_unknown"]) {
+                  if (typeof s[k] === "boolean") out[k] = s[k];
+                }
+                for (const k of ["sdk", "standby_bucket", "v"]) {
+                  const n = Number(s[k]);
+                  if (s[k] != null && Number.isInteger(n) && n >= 0 && n < 10000) out[k] = n;
+                }
+                const maker = clean(s.maker, 32);
+                if (maker) out.maker = maker;
+                if (s.src === "native" || s.src === "legacy") out.src = s.src;
+                return out;
+              })(),
+            }
+          : {}),
         at: new Date().toISOString(),
       };
       const ciPatch: Record<string, any> = { client_info: clientInfo };
