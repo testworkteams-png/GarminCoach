@@ -59,6 +59,8 @@ interface AiMeter {
   inputTokens: number;
   outputTokens: number;
   lastModel: string | null;
+  // v264 — Denenen farklı Gemini modelleri: zincirin tamamı başarısızsa hata tek bir modele yazılmaz.
+  modelsTried: string[];
 }
 
 export interface AiJsonResult {
@@ -189,10 +191,15 @@ export function extractJsonObject(rawText: string): any | null {
 // GEMINI_NO_THINKING: `thinkingConfig` kabul etmeyen modeller — baştan ayarsız çağrılır. 2026-12-09 saha bulgusu:
 // gemini-3.5-flash-lite `thinkingBudget: 0` ile HTTP 400 "invalid argument" döner. Yeni model aynı hatayı verip ayarsız
 // denemede başarılı olursa çalışma anında bu kümeye eklenir.
-// GEMINI_POOL_COOLDOWN: ortak havuz anahtarında HTTP 429 (kota) veren model 1 saat sıradan çıkarılır.
+// GEMINI_POOL_COOLDOWN: ortak havuz anahtarında HTTP 429 (kota) veren model 1 saat, HTTP 503 (aşırı yoğunluk) veren
+// model 5 dakika sıradan çıkarılır (v264).
 const GEMINI_NO_THINKING = new Set<string>(["models/gemini-3.5-flash-lite"]);
 const GEMINI_POOL_COOLDOWN = new Map<string, number>();
 const GEMINI_POOL_COOLDOWN_MS = 60 * 60 * 1000;
+const GEMINI_POOL_BUSY_COOLDOWN_MS = 5 * 60 * 1000;
+// v264 — Dosyasız (yalnız metin) isteklerde tek modele verilen süre: kalan süre sıradaki modellere paylaştırılır, en az
+// bu kadar. 2026-12-10 saha bulgusu: ilk model 25 sn bekleyip zaman aşımına düşünce sıradakilere süre kalmıyordu.
+const GEMINI_MIN_ATTEMPT_MS = 12000;
 
 function normalizeGeminiModel(model: string): string {
   const clean = model.trim();
@@ -266,7 +273,7 @@ async function callGeminiProvider(
     const skipped = models.filter((m) => (GEMINI_POOL_COOLDOWN.get(m) || 0) > now);
     if (usable.length) {
       ordered = usable;
-      for (const m of skipped) debug.push(`${m}:SKIP_QUOTA_COOLDOWN`);
+      for (const m of skipped) debug.push(`${m}:SKIP_COOLDOWN`);
     }
   }
   const queue: { modelName: string; noThinking: boolean }[] = ordered.map((m) => ({
@@ -302,13 +309,17 @@ async function callGeminiProvider(
 
       meter.attempts += 1;
       meter.lastModel = modelName;
+      if (!meter.modelsTried.includes(modelName)) meter.modelsTried.push(modelName);
+      const fairShare = req.files?.length
+        ? remaining
+        : Math.max(GEMINI_MIN_ATTEMPT_MS, Math.floor(remaining / (queue.length - qi)));
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "x-goog-api-key": apiKey,
         },
-        signal: AbortSignal.timeout(Math.min(timeoutMs, remaining)),
+        signal: AbortSignal.timeout(Math.min(timeoutMs, fairShare, remaining)),
         body: JSON.stringify(payload),
       });
 
@@ -380,6 +391,7 @@ async function callGeminiProvider(
           }
           continue;
         }
+        if (res.status === 503 && isPool) GEMINI_POOL_COOLDOWN.set(modelName, Date.now() + GEMINI_POOL_BUSY_COOLDOWN_MS);
         lastCode = "PROVIDER_ERROR";
         lastMsg = `${label} isteği başarısız oldu (HTTP ${res.status}${detail ? `: ${detail}` : ""}).`;
         continue;
@@ -871,7 +883,8 @@ async function logAiUsage(
   const key = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").trim();
   if (!url || !key) return;
   const userId = req.usage?.userId && /^[0-9a-f-]{36}$/i.test(req.usage.userId) ? req.usage.userId : null;
-  const rawModel = res.modelUsed || meter.lastModel;
+  // v264 — Birden çok model denenip hepsi başarısızsa model boş yazılır (panelde "—"); zincir error_detail'de durur.
+  const rawModel = res.modelUsed || (meter.modelsTried.length > 1 ? null : meter.lastModel);
   const row = {
     user_id: userId,
     feature: String(req.usage?.feature || "unknown").slice(0, 40),
@@ -909,7 +922,7 @@ async function logAiUsage(
 }
 
 export async function callAiJson(config: UserAiConfig, req: AiJsonRequest): Promise<AiJsonResult> {
-  const meter: AiMeter = { attempts: 0, inputTokens: 0, outputTokens: 0, lastModel: null };
+  const meter: AiMeter = { attempts: 0, inputTokens: 0, outputTokens: 0, lastModel: null, modelsTried: [] };
   const started = Date.now();
   const res = await callAiJsonInner(config, req, meter);
   const latencyMs = Date.now() - started;

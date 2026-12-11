@@ -1690,7 +1690,7 @@
       .map((p) => {
         const m = /^(?:models\/)?(?:gemini-)?([^:]+):(.*)$/.exec(p);
         if (!m) return p.slice(0, 60);
-        const rest = m[2].replace(/^HTTP_(\d+):?/, "$1 ").replace(/SKIP_QUOTA_COOLDOWN/, "atlandı (kota beklemesi)");
+        const rest = m[2].replace(/^HTTP_(\d+):?/, "$1 ").replace(/SKIP_QUOTA_COOLDOWN/, "atlandı (kota beklemesi)").replace(/SKIP_COOLDOWN/, "atlandı (bekleme)");
         return `${m[1]} ${rest.slice(0, 60)}`.trim();
       });
     return parts.length ? ` · ${parts.join(" → ")}` : "";
@@ -1776,7 +1776,7 @@
       const er = Number(m.requests) ? (Number(m.errors) / Number(m.requests)) * 100 : 0;
       const share = (Number(m.requests) / totalReq) * 100;
       return `<tr>
-        <td class="mono">${esc(m.model)}</td>
+        <td class="mono">${esc(m.model === "—" ? "— (tüm modeller başarısız)" : m.model)}</td>
         <td>${esc(m.is_personal ? AI_PROVIDER_LABELS[m.provider] || m.provider : "VitalArc havuzu")}</td>
         <td><div class="adm-cell-bar"><span class="mono">${fmtNum(m.requests)}</span>${usageBar(share, "ok")}</div></td>
         <td class="num">${fmtCompact(m.input_tokens)}</td>
