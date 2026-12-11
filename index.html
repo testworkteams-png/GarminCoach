@@ -754,29 +754,27 @@
                 <div class="card-header">
                   <div>
                     <div class="card-title">Uyku Mimarisi &amp; Toparlanma</div>
-                    <div class="card-sub">Gece uyku evreleri, 7G uyku borcu ve 14 günlük trend</div>
+                    <div class="card-sub">Gece skoru, evreler ve haftalık uyku özeti</div>
                   </div>
-                  <span class="badge badge-info mono" id="lab-sleep-badge">Skor --</span>
                 </div>
                 <div class="lab-sleep-daynav">
                   <button type="button" class="btn btn-sm lab-carousel-arrow" data-sleep-nav="1" aria-label="Önceki gece">‹</button>
                   <strong class="mono" id="lab-sleep-date">--</strong>
                   <button type="button" class="btn btn-sm lab-carousel-arrow" data-sleep-nav="-1" aria-label="Sonraki gece">›</button>
                 </div>
-                <div class="lab-kpi-grid lab-kpi-3" id="lab-sleep-kpis"></div>
-                <div class="sleep-strip-wrap">
-                  <div class="bar-row-head">
-                    <span>Gece Uyku Evreleri</span>
-                    <strong class="mono" id="lab-sleep-total-label">--</strong>
-                  </div>
+                <div class="sl-dial-wrap" id="lab-sleep-dial"></div>
+                <div class="sl-reg" id="lab-sleep-kpis"></div>
+                <div class="sl-sec"><span>Gecenin dağılımı</span><b class="mono" id="lab-sleep-total-label">--</b></div>
+                <div id="lab-sleep-legend"></div>
+                <details class="sl-more" id="lab-sleep-more">
+                  <summary>Evre ayrıntısı</summary>
                   <div class="sleep-strip" id="lab-sleep-hypnogram"></div>
-                  <div class="sleep-legend" id="lab-sleep-legend"></div>
-                  <div class="sleep-debt-banner" id="lab-sleep-debt-box"></div>
-                </div>
+                  <div id="lab-sleep-detail"></div>
+                </details>
+                <div class="sl-sec"><span>Bu hafta</span><b class="mono" id="lab-sleep-week-avg">--</b></div>
+                <div id="lab-sleep-week"></div>
+                <div class="sl-debt" id="lab-sleep-debt-box"></div>
                 <div class="lab-insight-note hidden" id="lab-sleep-insight-box"></div>
-                <div class="chart-wrap mt-12" style="height:190px;">
-                  <canvas id="labSleepChart"></canvas>
-                </div>
               </div>
             </div>
 
