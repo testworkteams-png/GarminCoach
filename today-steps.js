@@ -1,8 +1,8 @@
 /* v226 — Ana Ekran "Bugün için 3 adım" (mockup'taki Bugün).
  * Günün en fazla 3 somut adımı, öncelik sırasıyla: antrenman (hazırlık puanı / kas toparlanması), sıradaki ilaç dozu,
  * tansiyon ölçümü, ardından uyku ve yürüyüş. Ölçülebilen adımlar kendiliğinden tamamlanır (bugün antrenman var, doz
- * işaretlendi, bugün tansiyon ölçüldü); ölçülemeyenler (uyku, yürüyüş) dokunarak işaretlenir ve günlük olarak
- * localStorage'da tutulur. Yeni hesap yok: window.getTodayStepsData, getHealthHubVitals, GarminMeds, VitalArcCardio.
+ * işaretlendi, bugün tansiyon ölçüldü); ölçülemeyenler (uyku, yürüyüş) dokunarak işaretlenir; günlük olarak
+ * localStorage'da tutulur ve v291'den beri daily_step_outcomes üzerinden cihazlar arası eşitlenir. Yeni hesap yok: window.getTodayStepsData, getHealthHubVitals, GarminMeds, VitalArcCardio.
  */
 (function () {
   "use strict";
@@ -19,21 +19,64 @@
   let current = [];
 
   const storeKey = (D) => `va_ts:${D.userId || "anon"}:${D.today}`;
-  function manualDone(D) {
+  // v291 — Elle işaretlenen adımlar (uyku, yürüyüş, su) cihazlar arası eşitlenir: yerelde { id: { on, at } } tutulur,
+  // açılışta ve uygulamaya dönüşte günün `daily_step_outcomes` satırı okunur; yerel değişiklik satırdan yeniyse yerel,
+  // değilse satırdaki değer geçerlidir. Satır okunmadan sonuç yazılmaz (eski cihaz yenisinin işaretini silmesin diye).
+  const MANUAL_IDS = new Set(["sleep", "walk", "water"]);
+  function manualMap(D) {
     try {
-      return new Set(JSON.parse(localStorage.getItem(storeKey(D)) || "[]"));
+      const v = JSON.parse(localStorage.getItem(storeKey(D)) || "{}");
+      // v290 öncesi biçim (zamansız dizi): o cihazın işareti en yeni sayılır, ilk okumada yeni biçimle kaydedilir.
+      if (Array.isArray(v)) return Object.fromEntries(v.map((id) => [id, { on: true, at: Date.now() }]));
+      return v && typeof v === "object" ? v : {};
     } catch (_) {
-      return new Set();
+      return {};
     }
   }
-  function setManual(D, id, on) {
-    const s = manualDone(D);
-    if (on) s.add(id);
-    else s.delete(id);
+  function saveMap(D, m) {
     try {
-      localStorage.setItem(storeKey(D), JSON.stringify([...s]));
+      localStorage.setItem(storeKey(D), JSON.stringify(m));
     } catch (_) {}
   }
+  function manualDone(D) {
+    const m = manualMap(D);
+    return new Set(Object.keys(m).filter((id) => m[id]?.on));
+  }
+  function setManual(D, id, on) {
+    const m = manualMap(D);
+    m[id] = { on: Boolean(on), at: Date.now() };
+    saveMap(D, m);
+  }
+
+  let pulledKey = "";
+  let pulling = null;
+  function pull(D) {
+    if (pulling || !D.userId || !D.today || typeof window.loadDailyStepOutcome !== "function") return;
+    const key = storeKey(D);
+    pulling = Promise.resolve(window.loadDailyStepOutcome(D.today))
+      .then((row) => {
+        if (!row) return; // okunamadı: bir sonraki çizimde yeniden denenir
+        const srvAt = row.updated_at ? Date.parse(row.updated_at) : 0;
+        const m = manualMap(D);
+        for (const s of Array.isArray(row.steps) ? row.steps : []) {
+          if (!MANUAL_IDS.has(s?.id)) continue;
+          if (!m[s.id] || (m[s.id].at || 0) < srvAt) m[s.id] = { on: Boolean(s.done), at: srvAt };
+        }
+        saveMap(D, m);
+        pulledKey = key;
+      })
+      .catch(() => {})
+      .finally(() => {
+        pulling = null;
+        if (pulledKey === key) render();
+      });
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    pulledKey = "";
+    const D = window.getTodayStepsData?.() || {};
+    if (D.today) pull(D);
+  });
 
   function istDayOf(ms) {
     return new Date(ms + 3 * 3600000).toISOString().slice(0, 10);
@@ -243,6 +286,10 @@
   function saveOutcome(D, steps) {
     const t = steps.find((s) => s.id === "train");
     if (!D.userId || !D.today || !t || !window.saveDailyStepOutcome) return;
+    if (pulledKey !== storeKey(D)) {
+      pull(D);
+      return;
+    }
     const row = {
       log_date: D.today,
       train_goal_min: t.goal || null,

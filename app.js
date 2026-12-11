@@ -174,7 +174,8 @@ const state = {
   },
 };
 
-async function apiCall(payload) {
+let _sessionLostHandled = false; // v291 — oturum kaybında giriş ekranına bir kez dönülür
+async function apiCall(payload, retried = false) {
   let token = state.auth.accessToken;
   try {
     const { data } = await sb.auth.getSession();
@@ -194,6 +195,23 @@ async function apiCall(payload) {
     },
     body: JSON.stringify(payload),
   });
+  // v291 — 401: oturum sunucuda kapatılmış olabilir (başka cihazdan çıkış, şifre değişikliği). Bir kez yenilenip tekrar
+  // denenir; yenileme kimlik hatasıyla reddedilirse oturum ölüdür → giriş ekranı (aksi halde uygulama girişli görünüp
+  // her istekte sessizce hata alıyordu). Ağ hatasında çıkış yapılmaz.
+  if (res.status === 401 && token && !retried) {
+    const { data, error } = await sb.auth.refreshSession().catch((e) => ({ data: null, error: e }));
+    if (data?.session?.access_token) {
+      state.auth.accessToken = data.session.access_token;
+      state.auth.refreshToken = data.session.refresh_token || state.auth.refreshToken;
+      return apiCall(payload, true);
+    }
+    const st = Number(error?.status || 0);
+    if (st >= 400 && st < 500 && !_sessionLostHandled) {
+      _sessionLostHandled = true;
+      showToast("Oturumun kapanmış; lütfen yeniden giriş yap.");
+      window.logoutApp?.();
+    }
+  }
   // v246 — Profilsiz oturum (davet kodu girilmemiş Google hesabı) → "Kaydı tamamla" ekranı.
   if (res.status === 403) {
     res
@@ -8284,6 +8302,18 @@ window.saveDailyStepOutcome = async (row) => {
     .upsert({ ...row, user_id: state.auth.userId, updated_at: new Date().toISOString() }, { onConflict: "user_id,log_date" });
   return !error;
 };
+// v291 — "Bugün için 3 adım": elle işaretlenen adımlar cihazlar arası bu satırdan okunur (null = okunamadı).
+window.loadDailyStepOutcome = async (logDate) => {
+  if (!state.auth?.userId) return null;
+  const { data, error } = await sb
+    .from("daily_step_outcomes")
+    .select("steps,updated_at")
+    .eq("user_id", state.auth.userId)
+    .eq("log_date", logDate)
+    .maybeSingle();
+  if (error) return null;
+  return data || { steps: [], updated_at: null };
+};
 // v222 — Antrenman Özeti'nden bir antrenmanı açar (filtre takılı kalmasın diye Tümü'ne döner).
 window.openWorkoutFromHub = function (id) {
   state.activityFilter = "ALL";
@@ -10885,7 +10915,7 @@ async function showOAuthSignup(user) {
 }
 
 window.cancelOAuthSignup = async function () {
-  await sb.auth.signOut().catch(() => {});
+  await sb.auth.signOut({ scope: "local" }).catch(() => {});
   setOAuthSignupUi(false);
   switchAuthMode("login");
 };
@@ -10895,6 +10925,7 @@ function attachAuthStateListener() {
   if (_authListenerAttached || !sb?.auth?.onAuthStateChange) return;
   _authListenerAttached = true;
   sb.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_IN") _sessionLostHandled = false;
     if (event === "TOKEN_REFRESHED" && session?.access_token && session?.refresh_token) {
       state.auth.accessToken = session.access_token;
       state.auth.refreshToken = session.refresh_token;
@@ -11230,7 +11261,9 @@ window.logoutApp = async function () {
     window.VitalArcHC?.clearOnLogout?.();
   } catch (_) {}
   try {
-    await sb.auth.signOut().catch(() => sb.auth.signOut({ scope: "local" }).catch(() => {}));
+    // v291 — Yalnız bu cihazın oturumu kapanır; varsayılan (global) çıkış telefondaki oturumu da sunucuda siliyordu
+    // (anahtarı süresi dolmadığı için uygulama girişli görünüp her istekte 401 alıyordu).
+    await sb.auth.signOut({ scope: "local" }).catch(() => {});
   } catch (_) {}
   clearAuthSession();
   try {
