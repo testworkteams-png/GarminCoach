@@ -911,7 +911,9 @@ html[data-theme="weather_sunny"] .pill-score-crit:where(:not(.va-ribbon-dark, .v
 .sl-dial-n { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; }
 .sl-dial-n b { display: block; font-family: var(--font-display); font-size: 58px; font-weight: 600; line-height: 0.9; color: var(--text); }
 .sl-dial-n span { font-family: var(--font-display); font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
-.sl-dial-sub { font-size: 12px; color: var(--text-secondary); margin-bottom: 14px; }
+.sl-total { text-align: center; margin: 6px 0 14px; }
+.sl-total b { display: block; font-family: var(--font-display); font-size: 44px; font-weight: 600; line-height: 1; color: var(--text); }
+.sl-dial-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
 .sl-reg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .sl-reg > div { padding: 10px 10px 11px; border-left: 1px solid var(--border); }
 .sl-reg > div:first-child { border-left: 0; padding-left: 2px; }

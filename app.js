@@ -3958,7 +3958,7 @@ function sleepTicksHtml(on, attention) {
   for (let i = 0; i < 12; i++) h += `<i class="${i < on ? (attention ? "ac" : "on") : ""}"></i>`;
   return `<div class="sl-tk">${h}</div>`;
 }
-function sleepDialHtml(score, word, sub) {
+function sleepDialHtml(score, word, total, sub) {
   const N = 41;
   let lines = "";
   for (let i = 0; i < N; i++) {
@@ -3971,7 +3971,7 @@ function sleepDialHtml(score, word, sub) {
   }
   return `<div class="sl-dial"><svg viewBox="0 0 200 118" width="200" height="118" aria-hidden="true">${lines}</svg>
     <div class="sl-dial-n"><b>${score != null ? score : "--"}</b><span>${escapeHtml(word)}</span></div></div>
-    <div class="sl-dial-sub mono">${escapeHtml(sub)}</div>`;
+    <div class="sl-total"><span class="sl-l">Toplam uyku</span><b>${escapeHtml(total)}</b><div class="sl-dial-sub mono">${escapeHtml(sub)}</div></div>`;
 }
 function sleepRegisterHtml(sleepSec, restorativePct, bedSdMin) {
   const durPct = sleepSec > 0 ? Math.round((sleepSec / 3600 / SLEEP_GOAL_H) * 100) : null;
@@ -4061,13 +4061,13 @@ function renderLabSleepSlide(latest) {
   // Kadran: skor, tek kelime ve süre · yatış–kalkış (tahmini skor etiketli)
   const bedC = sleepClock(sleepTsMs(si.sleep_start_gmt));
   const wakeC = sleepClock(sleepTsMs(si.sleep_end_gmt));
-  const dialSub = [sleepSec > 0 ? fmtSleepHoursCompact(sleepSec) : null, bedC && wakeC ? `${bedC} – ${wakeC}` : null, scoreEst ? "tahmini skor" : null]
+  const dialSub = [bedC && wakeC ? `${bedC} – ${wakeC}` : null, scoreEst ? "tahmini skor" : null]
     .filter(Boolean)
     .join(" · ");
   const dialEl = document.getElementById("lab-sleep-dial");
   if (dialEl) {
     dialEl.title = scoreEst ? "Saatin kendi uyku puanı Health Connect'e yazılmıyor; bu puan süre, evre ve uyanıklıktan hesaplanan bir tahmindir." : "";
-    dialEl.innerHTML = sleepDialHtml(sleepScore, sleepWordForScore(sleepScore), dialSub || dateTag.replace(" · ", ""));
+    dialEl.innerHTML = sleepDialHtml(sleepScore, sleepWordForScore(sleepScore), sleepSec > 0 ? fmtSleepHoursCompact(sleepSec) : "--", dialSub || dateTag.replace(" · ", ""));
   }
 
   // Rutin: görüntülenen geceden geriye en çok 7 gecenin yatış saati sapması
