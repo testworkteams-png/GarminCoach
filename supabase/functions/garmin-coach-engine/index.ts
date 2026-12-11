@@ -2793,6 +2793,73 @@ function parseGarminGmtIso(raw: any): string | null {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
 }
 
+// garmin-coach-engine v112 — Son 36 saatte bildirimi gitmiş ama analizi YZ geçici hatasıyla yerel metinde kalmış
+// antrenmanlarda YZ'yi yeniden dener (ai_retry_at geldiyse, en çok 3 kez). Bildirim tekrar gönderilmez; yalnız
+// ai_post_workout_analysis güncellenir. ai_retry_at koşullu güncellemeyle talep edilir: eşzamanlı iki çağrı aynı
+// antrenmanı iki kez denemez.
+async function retryWorkoutAiForUser(
+  supabase: any,
+  uid: string,
+  s: any,
+  userGeminiKey: any,
+  userAllowSys: any,
+  integ: any,
+  cutoffIso: string
+): Promise<void> {
+  const { data: rows } = await supabase
+    .from("activities")
+    .select("activity_id,activity_name,activity_type,start_time_local,duration_seconds,distance_meters,calories,avg_hr,max_hr,aerobic_te,anaerobic_te,training_load,hr_zones,session_comparison,ai_post_workout_analysis")
+    .eq("user_id", uid)
+    .not("post_workout_notified_at", "is", null)
+    .not("ai_post_workout_analysis->>ai_retry_at", "is", null)
+    .gte("start_time_local", cutoffIso)
+    .order("start_time_local", { ascending: false })
+    .limit(3);
+  const due = (rows || []).filter((a: any) => {
+    const ai = a.ai_post_workout_analysis;
+    return (
+      ai?.source === "LOCAL_DETERMINISTIC" &&
+      Date.parse(ai.ai_retry_at) <= Date.now() &&
+      Number(ai.ai_retry_count || 0) < 3
+    );
+  });
+  if (!due.length || !hasPlanTier(resolveEffectiveTier(s, uid), "pro")) return;
+
+  const { data: prevActs } = await supabase
+    .from("activities")
+    .select("activity_id,activity_name,activity_type,avg_hr,start_time_local")
+    .eq("user_id", uid)
+    .order("start_time_local", { ascending: false })
+    .limit(10);
+  const actCtx = buildAthletePromptContext(s, undefined, "workout");
+  for (const act of due) {
+    const ai = act.ai_post_workout_analysis;
+    const { data: claimed } = await supabase
+      .from("activities")
+      .update({ ai_post_workout_analysis: { ...ai, ai_retry_at: new Date(Date.now() + 20 * 60 * 1000).toISOString() } })
+      .eq("user_id", uid)
+      .eq("activity_id", act.activity_id)
+      .eq("ai_post_workout_analysis->>ai_retry_at", ai.ai_retry_at)
+      .select("activity_id");
+    if (!claimed || claimed.length === 0) continue;
+    await analyzeAndNotifyWorkout(
+      supabase,
+      uid,
+      act,
+      prevActs || [],
+      userGeminiKey,
+      false,
+      s?.display_name,
+      userAllowSys,
+      actCtx,
+      true,
+      integ,
+      false,
+      Number(ai.ai_retry_count || 0) + 1
+    );
+  }
+}
+
 // Son 36 saatte bildirilmemiş antrenmanları bulur ve antrenman sonrası bildirimini gönderir (yalnızca DB + AI)
 async function notifyNewWorkoutsForUser(
   supabase: any,
@@ -2803,6 +2870,11 @@ async function notifyNewWorkoutsForUser(
   integ: any = null
 ): Promise<number> {
   const cutoff36h = new Date(Date.now() - 36 * 3600 * 1000).toISOString();
+  try {
+    await retryWorkoutAiForUser(supabase, uid, s, userGeminiKey, userAllowSys, integ, cutoff36h);
+  } catch (rErr) {
+    console.warn("workout ai retry err:", String(rErr).slice(0, 160));
+  }
   const { data: unnotified } = await supabase
     .from("activities")
     .select("activity_id,activity_name,activity_type,start_time_local,duration_seconds,distance_meters,calories,avg_hr,max_hr,aerobic_te,anaerobic_te,training_load,hr_zones,session_comparison")
@@ -3925,7 +3997,8 @@ async function analyzeAndNotifyWorkout(
   athleteCtx = "",
   allowAiAnalysis = true,
   integration: any = null,
-  strictPersonalError = false
+  strictPersonalError = false,
+  aiRetryCount = 0
 ) {
   const prevSame = prevActs.find((a: any) => a.activity_id !== latest.activity_id && a.activity_type === latest.activity_type);
   const durMin = Math.max(1, Math.round((latest.duration_seconds || 0) / 60));
@@ -3970,6 +4043,7 @@ Kurallar:
 JSON döndür: {"summary":"1-2 kısa vurucu kondisyon cümlesi","highlight":"En güçlü kazanım / dikkat çeken detay","recovery_plan":"Uyku, beslenme ve esneme/dinlenme odaklı toparlanma planı (ml/bardak sayısı yazma)","next_step":"Kısa toparlanma / bir sonraki adım önerisi"}`;
 
   let aiParsed: any = null;
+  let aiRetryable = false;
   if (allowAiAnalysis) {
     const workoutAiConfig = integration
       ? resolveUserAiConfig(integration)
@@ -3989,13 +4063,29 @@ JSON döndür: {"summary":"1-2 kısa vurucu kondisyon cümlesi","highlight":"En 
         { code: "PERSONAL_AI_ERROR", httpStatus: 502 }
       );
     }
+    aiRetryable =
+      !aiParsed &&
+      !workoutAiConfig.isPersonal &&
+      (aiRes.attempts ?? 0) > 0 &&
+      aiRes.errorCode !== "INVALID_KEY" &&
+      aiRes.errorCode !== "MODEL_NOT_FOUND";
   }
-  const aiWorkout = aiParsed || {
+  let aiWorkout = aiParsed || {
     summary: `${firstName ? `${firstName}, ` : ""}${latest.activity_name} tamamlandı (${durMin} dk${distKm > 0 ? `, ${distKm} km` : ""}, ort. ${latest.avg_hr ?? "--"} atım/dk).`,
     highlight: comparison.verdict || `Dayanıklılık etkisi ${latest.aerobic_te ?? "-"} · Güç etkisi ${latest.anaerobic_te ?? "-"} ile verimli bir seans.`,
     recovery_plan: "Kas onarımı için protein ağırlıklı öğün al, hafif esneme yap ve akşam uykunu koru.",
     next_step: "Yarın vücudun toparlanma puanına göre hafif yürüyüş veya normal antrenman seçebilirsin.",
   };
+  // garmin-coach-engine v112 — Ortak havuz geçici hatasında yerel analiz yeniden denenmek üzere işaretlenir;
+  // retryWorkoutAiForUser 20 dk sonra, en çok 3 kez, bildirim göndermeden YZ'yi yeniden dener.
+  if (aiRetryable) {
+    aiWorkout = {
+      ...aiWorkout,
+      source: "LOCAL_DETERMINISTIC",
+      ai_retry_count: aiRetryCount,
+      ai_retry_at: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+    };
+  }
 
   const nowIso = new Date().toISOString();
   await supabase
