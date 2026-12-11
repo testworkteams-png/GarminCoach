@@ -2970,6 +2970,13 @@ html[data-theme="weather_sunny"] .alerts-drawer-item strong:where(:not(.va-ribbo
   flex-shrink: 0;
 }
 
+.lab-sleep-daynav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 4px 0 10px;
+}
 .lab-carousel-arrow {
   min-width: 32px;
   height: 30px;

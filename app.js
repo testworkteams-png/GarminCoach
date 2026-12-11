@@ -3853,11 +3853,30 @@ function renderSegmentedScale({ title, currentLabel, bands, value, nextTargetTex
     </div>`;
 }
 
+let sleepViewDate = null;
+function sleepNightList() {
+  return (state.biometrics || []).filter((r) => r && (r.sleep_seconds != null || r.sleep_score != null));
+}
+document.addEventListener("click", (ev) => {
+  const btn = ev.target.closest?.("[data-sleep-nav]");
+  if (!btn) return;
+  const nights = sleepNightList();
+  if (!nights.length) return;
+  const cur = Math.max(0, nights.findIndex((r) => r.log_date === sleepViewDate));
+  const next = nights[Math.min(nights.length - 1, Math.max(0, cur + Number(btn.dataset.sleepNav)))];
+  sleepViewDate = next.log_date;
+  renderLabSleepSlide((state.biometrics || [])[0]);
+});
+
 function renderLabSleepSlide(latest) {
-  const sleepRec =
-    latest && (latest.sleep_seconds != null || latest.sleep_score != null)
-      ? latest
-      : (state.biometrics || []).find((r) => r && (r.sleep_seconds != null || r.sleep_score != null)) || latest;
+  const nights = sleepNightList();
+  const viewIdx = Math.max(0, nights.findIndex((r) => r.log_date === sleepViewDate));
+  const sleepRec = nights[viewIdx] || latest;
+  const dayLbl = document.getElementById("lab-sleep-date");
+  if (dayLbl) dayLbl.textContent = sleepRec?.log_date ? fmtDateDmy(sleepRec.log_date) : "--";
+  document.querySelectorAll("[data-sleep-nav]").forEach((b) => {
+    b.disabled = Number(b.dataset.sleepNav) > 0 ? viewIdx >= nights.length - 1 : viewIdx <= 0;
+  });
   const isLatestDay = sleepRec?.log_date === latest?.log_date;
   const dateTag = !isLatestDay && sleepRec?.log_date ? ` · ${fmtDateDmy(sleepRec.log_date).slice(0, 5)}` : "";
   const te = sleepRec?.raw_payload?.telemetry_extra || {};
