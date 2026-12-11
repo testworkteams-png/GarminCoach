@@ -5471,6 +5471,11 @@ Deno.serve(async (req: Request) => {
           return reply({ ok: false, error: "Yetkisiz cron çağrısı." }, 401);
         }
 
+        // Uyarlanabilir yoklama: cron 2 dk'da bir çağırır; gece (00:00–07:30) yalnız 6 dk'da bir çalışır.
+        if (action === "garminSyncProbe" && (ist.hour < 7 || (ist.hour === 7 && ist.minute < 30)) && ist.minute % 6 !== 0) {
+          return reply({ ok: true, cron_batch: true, action, skipped: "night_cadence" });
+        }
+
         // Cron fan-out over all users (force disabled on cron calls)
         const cronForce = false;
         const { data: allSettings } = await supabase.from("athlete_settings").select("*").not("user_id", "is", null);
