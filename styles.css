@@ -20923,7 +20923,7 @@ html[data-theme="weather_sunny"] #telemetry-ribbon[data-atmo="weather_sunny"]:no
   --va-lift-head: #252621;
   --va-lift-line: rgba(236, 234, 226, 0.13);
   --va-lift-div: rgba(236, 234, 226, 0.10);
-  --va-lift-label: #8d8b81;
+  --va-lift-label: #8f8d83; /* v326 — #252621 başlık zemininde 4.58:1 (AA) */
 }
 html[data-theme="weather_sunny"] #tab-dashboard:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
   --va-lift: #ffffff;
