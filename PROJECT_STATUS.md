@@ -18,7 +18,7 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 23 ekran grubu yapıldı, 24. grup seçimde. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 24 ekran grubu yapıldı, 25. grup seçimde. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
@@ -32,10 +32,15 @@
   - [x] Hesap, üyelik ve gizlilik (1) · Gizlilik seçildi.
   - [x] Hedeflerim (1) · İlerleme seçildi.
   - [x] Ölçüm kaynakları (1) · Tek kaynakta Kapsam, yeterli ortak veride Fark, ayrıntıda Gün gün onaylandı.
-  - [ ] Kişisel bulgular · Düzen seçimi bekleniyor.
+  - [x] Kişisel bulgular (1) · Özet seçildi.
+  - [ ] Su takibi · Düzen seçimi bekleniyor.
+- **Fresh · Su takibi (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/su.html` ayrı prototip.
+  1. Supabase salt okunur kontrolde uygulama, bildirim ve antrenman bağlantılı kayıtlar doğrulandı. Saatten otomatik su aktarımı doğrulanmadı. Mevcut yedi günlük sorguda ayrıntı için created_at, source, activity_id de okunmalı. Kayıt zamanı içme zamanından farklı olabilir.
+  2. Bugün, Hafta (öneri) ve Antrenman aynı örnek kayıtlardan beslenir. Hızlı Ekle ile ortak toplam, özel miktar, son eklemeyi geri alma ve antrenman tahmininin yalnız hedefte gösterilmesi önerildi. Eksik gün sıfır sayılmaz.
+  3. JSC, kök kimliği ve Chrome’da 320/390/430 px açık/koyu görünüm, ekleme, özel miktar, geri alma, kayıtsız gün ve ayrıntı geçişleri kontrol edildi. Canlı veri yazılmadı. Beta kapalı.
 - **Fresh · Kişisel bulgular (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/bulgular.html` örnek verili ayrı prototip.
   1. Mevcut `daily-finding.js` günlük adımları ertesi tarihli uykuyla eşleştirir. Supabase üzerinde kayıt yeterliliği salt okunur ön kontrolle incelendi. Gerçek kişisel fark hesaplanmadı. Üretimde mevcut geçmiş, grup büyüklüğü ve kişisel değişkenlik kontrolleri korunmalı.
-  2. Özet (öneri), Yan yana ve Geceler. Belirgin fark, küçük fark ve az kayıt örnekleri tasarım incelemesi içindir. Ana ekrandan bulguya, Raporlar ve Uyku’dan karşılaştırılan günlere geçiş önerildi. Mevcut ekranlar değiştirilmedi.
+  2. Özet (seçildi), Yan yana ve Geceler. Belirgin fark, küçük fark ve az kayıt örnekleri tasarım incelemesi içindir. Ana ekrandan bulguya, Raporlar ve Uyku’dan karşılaştırılan günlere geçiş önerildi. Mevcut ekranlar değiştirilmedi.
   3. JSC ve kök kimliği, Chrome’da 320/390/430 px açık/koyu görünüm, örnek farklar, eksik gece, yöntem ve günlük döküm kontrol edildi. Beta kapalı.
 - **Fresh · Veriyle tasarım incelemesi (2026-12-13)** — Yeni ekranlarda cihazdan gelen veriyi, kayıtlardan hesaplanabilenleri ve eksik veri davranışını ayır. Önceki ekranlara ilişkin geliştirme önerilerini de kaydet.
 - **Fresh · Ölçüm kaynakları (yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/kaynaklar.html` örnek verili ayrı prototip.
