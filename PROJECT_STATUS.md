@@ -30,6 +30,7 @@
   1. Önceki haftalık adım özeti ve uygulamanın Gün / Hafta / Ay / Yıl dönemleri incelendi.
   2. Matris, Değişim ve Bulgu (öneri) tasarlandı. Tamamlanmış örnek dönemlerde adım, uyku, dinlenik nabız ve antrenman süresi önceki dönemle karşılaştırılır.
   3. Bulgu kartındaki tekrar kaldırıldı. JSC, kök kimliği, Chrome’da 320/390/430 px açık/koyu görünüm, dönem değişimi, dört ölçüm ayrıntısı ve geri dönüş kontrol edildi. Gerçek veri ve cihaz testi yapılmadı. Beta kapalı.
+  4. **Hizalama revizyonu.** Değişim ve Bulgu listelerinde ölçüm adı ve fark aynı satırda, önceki değer, ok ve güncel değer altta sabit sütunlarda. Matris korundu. JSC ve Chrome’da 320/390/430 px açık/koyu, dört dönem için sütun konumları ve taşma kontrolü geçti. Seçim bekleniyor.
 - **Fresh · Mücadele revizyonu (yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/pist.html` önceki üç alternatifi tek akışta değerlendirir.
   1. Mevcut pist geometrisi, hedef temposu, liderle fark ve haftalık liste korundu. Satıra veya pist işaretine dokununca günlük adımlar satır altında açılır.
   2. Onaylanan tasarımda yarış sonunda pistin yerini ilk üç kürsüsü alır. Ayrı günlük sıralama ekranı yok. Durum geçişi yalnız örnek verili önizlemeye aittir. Canlıda geçen haftanın ilk üçüne erişim henüz doğrulanmadı.
