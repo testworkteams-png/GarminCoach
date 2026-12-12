@@ -18,7 +18,7 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 44 ekran grubunun taslağı hazır. Kişisel Uyku Ritmi yönü onaylandı, kart düzeni açık. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 45 ekran grubunun taslağı hazır. Kişisel Uyku Ritmi yönü onaylandı, kart düzeni açık. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
@@ -52,7 +52,13 @@
   - [x] 41. Kişisel Uyku Ritmi · Sessiz kart yaklaşımı onaylandı. Erken yat taslaklarının yerini aldı.
   - [x] 42. Giriş, kayıt ve şifremi unuttum · Doğrudan düzeni ve davetin önce doğrulanması onaylandı.
   - [x] 43. İlk kurulum, kullanıcı anketi ve izinler · Önce hedef, yarım kalan kurulumda Serbest sıra onaylandı.
-  - [x] 44. Döngü takibi · Üç taslak hazır, seçim açık.
+  - [x] 44. Döngü takibi · Bugün, dokununca Takvim ve Geçmiş onaylandı. Telefon bildirimi gönderilmez.
+  - [x] 45. Ana sayfa düzenleme ve kısayollar · Üç taslak hazır, seçim açık.
+- **Fresh · 44. grup mahremiyet kararı (2026-12-13)** — Döngüyle ilgili telefon bildirimi gönderilmez. Genel bildirimlerin başlık, kısa ve genişletilmiş metinlerinde de döngü bilgisi yer almamalı. Bugün kartı yalnız kişinin açık seçimiyle görünür. Hazır düzenler otomatik açmaz. Mevcut ai-insights-engine döngü bağlamını modele verebiliyor, üretilen özeti bildirimde kullanıyor. Bu durum olası bir risk, gerçekleşmiş gönderim kanıtı yok. Uygulama aşamasında bildirim metnini özel içerikten ayır ve doğrula. Canlıda değişiklik yapılmadı.
+- **Fresh · Ana sayfa düzenleme (2026-12-13, yerel)** — `~/.codex/visualizations/2026/12/12/01a26c4e-6081-70d2-b7e7-7496306a083d/duzen.html`
+  1. Mevcut home-layout.js hazırlığı görünür tutuyor, dört ölçüm ve kart boyutları sunuyor. home-widgets.js otomatik dört, elle altı kısayol seçebiliyor. Android widget gönderilen kartların ilk dördünü gösteriyor. Sade düzenin gizli listesi tüm ek bölümleri kapsamıyor.
+  2. Yerinde düzenle ⭐, Hazır düzenler ve Kısayollar. Sade yalnız hazırlık ve ölçümler. Uygulama ile telefondaki kartları ayrı seçme, widget’ı başlangıçta boş tutma önerildi. Prototipte sıralama oklarla, kayıt ve geri alma bellekte. Üst şerit bu düzenleyicinin dışında korunur.
+  3. JSC ve kök kimliği, Chrome 320/390/430 px açık ve koyu görünüm, sıra, boyut, gizleme, ekleme, hazır düzen, ölçümler, kısayol sınırları, kaydetme ve geri alma kontrol edildi. Gerçek Android widget, hesap ayarları, Profesyonel, beta ve canlı sürüm değişmedi.
 - **Fresh · Döngü takibi (2026-12-13, yerel)** — `~/.codex/visualizations/2026/12/12/01a26c4e-6081-70d2-b7e7-7496306a083d/dongu.html`
   1. Android Health Connect izni varsa dönem kayıtlarından başlangıç tarihi aktarılıyor. Kaynak uygulama ve bitiş tarihi bu listeyle taşınmıyor. Mevcut takvim bitiş yokken ayarlı süreyi kayıt gibi boyuyor. Fresh için yalnız bilinen günleri işaretleme, bitişi elle ekleme ve tahmini ayrı gösterme önerildi.
   2. Bugün ⭐, Takvim ve Geçmiş. Tek kayıtta kişisel ortalama gösterme. Saat karşılaştırması temsili bir öneri. Mevcut motorun faz karşılaştırmasından farklı. Sabit örnek ay, sınırlı giriş alanları ve paylaşım yapmayan doktor özeti kullanıldı.
@@ -85,9 +91,9 @@
   1. İnceleme · Garmin yoklama planı gündüz 2 dk, gece 6 dk. Android Health Connect değişiklik izleyicisi 15 dk, sürekli metriklerde tam eşitleme aralığı en az 30 dk. Bunlar ölçüm sıklığını garanti etmez. Günlük toplam ve Garmin günlük hareketsiz süre toplamı kesintisiz hareketsizliği göstermez. Ayrı bir hareket veya hedef telefon bildirimi bulunmadı. Kod ve migrasyonlar incelendi, cihaz gecikmesi ölçülmedi.
   2. Taslak · Tek bildirim ⭐, Gün planı ve Ara hedef. Planlı molayı hedefe yaklaşma mesajıyla birleştirme, gecikmede sessiz kalma, güncel adım geldiğinde ertelemeyi iptal etme ve günde tek kutlama önerildi. Gerçek hareketsizlik uyarısı için zaman aralığını kapsayan güvenilir hareket verisi gerekir. Bugünkü hedef için getUserGoals().steps kullan, toparlanma gününde temel hedefi değiştirme. Hedef değişiminde bildirim üretme.
   3. Doğrulama · JSC, kök kimliği ve Chrome’da 320/390/430 px açık ve koyu görünüm, isimsiz bildirimden adım ayrıntısına geçiş, erteleme, susturma, geri alma, toparlanma ve gecikme senaryoları. Temsili veriler. Ürün ve Profesyonel değişmedi, sahip betası kapalı. Push ve dağıtım yok.
-- **Fresh · Oturum devri (2026-12-13)** — 44. grup için düzen seçimi açık. Sırada 45. grup ana sayfa düzenleme ve kısayollar var. Yalnız yerel prototip ve bu dosyadaki kayıtlarla ilerle. Yayın, push ve beta etkinleştirme yok.
+- **Fresh · Oturum devri (2026-12-13)** — 45. grup için düzen seçimi açık. Sırada 46. grup gelişmiş analizler var. Yalnız yerel prototip ve bu dosyadaki kayıtlarla ilerle. Yayın, push ve beta etkinleştirme yok.
 - **Fresh · Mevcut ekran envanteri (2026-12-13)** — Yerel uygulama kodu ve prototip kapsamı karşılaştırıldı. Beş ana sekme taslaklı. Aşağıdaki gruplar iş planı önerisidir, yeni ekran veya özellik sayısı değildir.
-  - Ayrı taslağı bulunmayanlar · Ana sayfa düzenleyici ve kısayollar, gelişmiş analizler (Trend Lab, Vücut Tepkileri, çapraz metrik), burç kartı ve geçen yaş raporu.
+  - Ayrı taslağı bulunmayanlar · Gelişmiş analizler (Trend Lab, Vücut Tepkileri, çapraz metrik), burç kartı ve geçen yaş raporu.
   - Kısmi · Tansiyon doktor planı ve PDF, Mücadele grup işlemleri, ayrıntılı raporlar, ekleme/düzenleme ve tarama onayları, bağlantı kurulumu ve teşhis, profil/hesap ve gelişmiş ayarlar (konum, eşikler, YZ, üyelik ve güncelleme dahil).
   - Yönetim paneli ayrı kapsam. Bağımsız davet ve gizlilik sayfaları mobil sekme sayımına dahil edilmedi. Mevcut eksik ekranlarla devam ediliyor.
   - İlk tasarımlar `~/.codex/visualizations/2026/12/12/01a26b2f-0f5f-7f12-972c-4a41729334c8/` içinde.
