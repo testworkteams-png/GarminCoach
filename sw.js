@@ -1,4 +1,4 @@
-const CACHE_NAME = "vitalarc-shell-v321";
+const CACHE_NAME = "vitalarc-shell-v322";
 const CDN_CACHE_NAME = "garmincoach-cdn-v1";
 const SHARE_CACHE_NAME = "garmincoach-share-temp-v1";
 const SHARE_IMAGE_KEY = "./__shared-scale-image";
@@ -201,7 +201,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
         cache.match(event.request).then((cached) => {
-          const netFetch = fetch(event.request)
+          const netFetch = fetch(event.request, { cache: "no-cache" })
             .then((res) => {
               if (res && res.ok && url.search === "") {
                 cache.put(event.request, res.clone()).catch(() => {});

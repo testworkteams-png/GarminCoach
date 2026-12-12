@@ -31,6 +31,8 @@ Bu depo **VitalArc** (eski adıyla GarminCoach Pro) projesidir. Bu çalışma al
 - **Dil & Doğrulama:** Kullanıcıya Türkçe yanıt ver; commit öncesinde `/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc` ve HTML `id` eşleşme kontrollerini çalıştır.
 - **Güvenlik:** API anahtarları veya gizli bilgileri koda/git'e yazma; XSS'e karşı HTML kaçışı ve `data-*` olay delegasyonu kurallarını koru.
 - **Kişi adı yazılmaz:** `PROJECT_STATUS.md`, commit mesajları ve kod yorumlarında gerçek kullanıcı adları kullanılmaz; rol adı yazılır (ör. "Samsung test kullanıcısı", "Fitbit beta kullanıcısı"). Kim olduğu gerekirse yönetici panelinden kullanıcı kimliğiyle bulunur.
+- **Kişisel sağlık verisi yazılmaz (depo herkese açık):** `PROJECT_STATUS.md`, commit mesajları ve kod yorumlarına belirli bir kullanıcının sağlık değerleri (adım, nabız, tansiyon, uyku, kilo vb.), kullanıcı kimliği (UUID) parçaları veya e-postası yazılmaz; saha testi sonucu genel ifade edilir (ör. "Samsung test kullanıcısında adım değeri saatle eşleşti"). Sağlık verisi KVKK'da özel nitelikli veridir.
+- **Tetikleyici güvenliği:** `current_user` ile çağıranı kontrol eden tetikleyici/fonksiyon `SECURITY DEFINER` olamaz (tanımlayıcı yetkide `current_user` her zaman sahiptir; koruma hiç çalışmaz).
 
 ## 3. Güncel Proje Durumu
 - Güncel mimari, canlı sürümler (`sw.js`, Edge Function sürümleri), `pg_cron` zamanlayıcıları ve sürüm geçmişi için işe başlamadan önce `PROJECT_STATUS.md` dosyasının **ilk ~130 satırını** oku. Tek doğru kaynak odur; içeriği bu dosyaya kopyalanmaz (eski kopya güncelliğini yitirdiği için kaldırıldı).

@@ -249,7 +249,7 @@ async function listAdminUserIds(supabase: any): Promise<string[]> {
 
 async function isAdminUser(supabase: any, authUser: any): Promise<boolean> {
   if (!authUser) return false;
-  if (authUser.id === OWNER_UUID || String(authUser.email || "").toLowerCase() === OWNER_EMAIL) return true;
+  if (authUser.id === OWNER_UUID) return true;
   const { data } = await supabase
     .from("athlete_settings")
     .select("role")
@@ -5184,9 +5184,9 @@ Deno.serve(async (req: Request) => {
         await releaseInviteClaim();
         return reply({ ok: false, error: "Geçerli bir e-posta adresi girin." }, 400);
       }
-      if (!isOAuth && password.length < 6) {
+      if (!isOAuth && password.length < 8) {
         await releaseInviteClaim();
-        return reply({ ok: false, error: "Şifre en az 6 karakter olmalıdır." }, 400);
+        return reply({ ok: false, error: "Şifre en az 8 karakter olmalıdır." }, 400);
       }
 
       let newUserId: string;
@@ -5385,12 +5385,28 @@ Deno.serve(async (req: Request) => {
         }
       }
 
+      // Denetim G-03 — 15 dk'da 10 hatalı deneme → 15 dk kilit (hesap var/yok ayırt edilmez; DB hatasında giriş engellenmez).
+      const attemptKey = await sha256Hex(`vitalarc-login:${loginEmail}`);
+      const lockedMsg = "Çok fazla hatalı deneme. 15 dakika sonra tekrar dene.";
+      try {
+        const { data: lockRow } = await supabase.from("login_attempts").select("locked_until").eq("key_hash", attemptKey).maybeSingle();
+        if (lockRow?.locked_until && Date.parse(lockRow.locked_until) > Date.now()) {
+          return reply({ ok: false, authenticated: false, error: lockedMsg }, 429);
+        }
+      } catch (_) { /* sayaç okunamazsa giriş normal sürer */ }
+
       const authClient = getAuthAnonClient();
       const signRes = await authClient.auth.signInWithPassword({ email: loginEmail, password });
 
       if (signRes.error || !signRes.data?.session) {
-        return reply({ ok: false, authenticated: false, error: "E-posta/kullanıcı adı veya şifre hatalı." }, 401);
+        let lockedNow = false;
+        try {
+          const { data: lockedUntil } = await supabase.rpc("login_attempt_fail", { p_key: attemptKey });
+          lockedNow = Boolean(lockedUntil);
+        } catch (_) { /* sayaç yazılamazsa yalnız hata döner */ }
+        return reply({ ok: false, authenticated: false, error: lockedNow ? lockedMsg : "E-posta/kullanıcı adı veya şifre hatalı." }, lockedNow ? 429 : 401);
       }
+      try { await supabase.from("login_attempts").delete().eq("key_hash", attemptKey); } catch (_) { /* önemsiz */ }
 
       const signedUser = signRes.data.user;
       const { settings } = await ensureUserSettingsAndIntegration(supabase, signedUser);
@@ -6682,8 +6698,8 @@ Deno.serve(async (req: Request) => {
       const newPassword = String(body.new_password || "");
       const currentPassword = String(body.current_password || "");
 
-      if (newPassword && newPassword.length < 6) {
-        return reply({ ok: false, error: "Yeni şifre en az 6 karakter olmalıdır." }, 400);
+      if (newPassword && newPassword.length < 8) {
+        return reply({ ok: false, error: "Yeni şifre en az 8 karakter olmalıdır." }, 400);
       }
       if (newPassword) {
         const authClient = getAuthAnonClient();

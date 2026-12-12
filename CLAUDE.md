@@ -49,6 +49,8 @@ Bu depo **VitalArc** (eski adıyla GarminCoach Pro) projesidir. Her yeni oturumd
 - **Commit Öncesi Doğrulama:** JS değişikliklerinde `/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc` ile sözdizimi kontrolü ve `index.html` ↔ JS `id` eşleşme kontrolü çalıştır.
 - **Güvenlik:** API anahtarları veya gizli bilgileri koda/git'e yazma; XSS'e karşı HTML kaçışı ve `data-*` olay delegasyonu kurallarını koru.
 - **Kişi adı yazılmaz:** `PROJECT_STATUS.md`, commit mesajları ve kod yorumlarında gerçek kullanıcı adları kullanılmaz; rol adı yazılır (ör. "Samsung test kullanıcısı", "Fitbit beta kullanıcısı"). Kim olduğu gerekirse yönetici panelinden kullanıcı kimliğiyle bulunur.
+- **Kişisel sağlık verisi yazılmaz (depo herkese açık):** `PROJECT_STATUS.md`, commit mesajları ve kod yorumlarına belirli bir kullanıcının sağlık değerleri (adım, nabız, tansiyon, uyku, kilo vb.), kullanıcı kimliği (UUID) parçaları veya e-postası yazılmaz; saha testi sonucu genel ifade edilir (ör. "Samsung test kullanıcısında adım değeri saatle eşleşti"). Sağlık verisi KVKK'da özel nitelikli veridir.
+- **Tetikleyici güvenliği:** `current_user` ile çağıranı kontrol eden tetikleyici/fonksiyon `SECURITY DEFINER` olamaz (tanımlayıcı yetkide `current_user` her zaman sahiptir; koruma hiç çalışmaz).
 
 ## 5. İki Taraflı Geliştirme Senkronu (Claude Code ↔ Antigravity)
 Bu projede geliştirme **dönüşümlü** olarak hem Claude Code hem Antigravity ile yapılır (aynı anda değil). Güncellik her iki yönde de korunmalıdır:

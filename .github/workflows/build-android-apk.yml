@@ -6031,14 +6031,14 @@ jobs:
                   handleJoinLinkIntent(intent);
               }
 
-              // v1.0.53 — https://vitalarc.alidincerozdemir.com/davet.html?join=VA-XXXX → Mücadele (kod hazır).
+              // v1.0.53 — https://vitalarc.alidincerozdemir.com/davet.html?join=VA-XXXX(XX) → Mücadele (kod hazır).
               private void handleJoinLinkIntent(Intent intent) {
                   if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) return;
                   Uri data = intent.getData();
                   if (data == null || !"vitalarc.alidincerozdemir.com".equals(data.getHost()) || !"/davet.html".equals(data.getPath())) return;
                   String code = data.getQueryParameter("join");
                   code = code == null ? "" : code.trim().toUpperCase(java.util.Locale.ROOT);
-                  if (!code.matches("^VA-[A-Z2-9]{4}$")) return;
+                  if (!code.matches("^VA-([A-Z2-9]{4}|[A-Z2-9]{6})$")) return; // Denetim G-08: 6 karakterli kodlar da
                   pendingJoinCode = code;
                   evalJsIfAlive("window.VitalArcChallenge && window.VitalArcChallenge.joinFromLink && window.VitalArcChallenge.joinFromLink(" + JSONObject.quote(code) + ");");
               }

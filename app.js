@@ -1567,14 +1567,14 @@ function renderHomeLiveCockpit(latest) {
         label: "Uyku",
         val: fmtSleepHoursCompact(nightRec.sleep_seconds),
         sub: `Skor ${sleepScore ?? "--"}${sleepDeltaTxt}${nightSuffix}`,
-        subColor: sleepScore != null && sleepScore < 60 ? sleepColor : "var(--text-secondary)",
+        subColor: sleepScore != null && sleepScore < 60 ? toneText(sleepColor) : "var(--text-secondary)",
       }, nightRec, "sleep"),
       hrv: withSrc({
         key: "hrv",
         label: "HRV",
         val: hrvVal != null ? `${hrvVal} ms` : "--",
         sub: `${hrvStatus}${hrvDeltaTxt}${nightSuffix}`,
-        subColor: hrvStatus !== "Dengeli" && hrvStatus !== "Veri yok" ? hrvColor : "var(--text-secondary)",
+        subColor: hrvStatus !== "Dengeli" && hrvStatus !== "Veri yok" ? toneText(hrvColor) : "var(--text-secondary)",
       }, nightRec, "hrv"),
       hr: withSrc({
         key: "hr",
@@ -1588,7 +1588,7 @@ function renderHomeLiveCockpit(latest) {
         label: "Body Battery",
         val: bbNum != null ? `${bbNum}` : "--",
         sub: `Sabah maks ${latest.body_battery_max ?? "--"}`,
-        subColor: bbNum != null && bbNum < 30 ? bbColor : "var(--text-secondary)",
+        subColor: bbNum != null && bbNum < 30 ? toneText(bbColor) : "var(--text-secondary)",
       },
       stress: {
         key: "stress",
@@ -1638,7 +1638,7 @@ function renderHomeLiveCockpit(latest) {
         label: "Tansiyon",
         val: `${bpSum.systolic}/${bpSum.diastolic}`,
         sub: `${bpSum.statusLabel}${bpSum.pulse_bpm != null ? ` · ${bpSum.pulse_bpm} bpm` : ""} · ${bpSum.dateShort}`,
-        subColor: bpSum.color || "var(--text-secondary)",
+        subColor: toneText(bpSum.color) || "var(--text-secondary)",
       });
     }
     if (ecgSum.hasData) {
@@ -1647,7 +1647,7 @@ function renderHomeLiveCockpit(latest) {
         label: "EKG",
         val: ecgSum.statusLabel,
         sub: `${ecgSum.avg_hr != null ? `${ecgSum.avg_hr} bpm · ` : ""}${ecgSum.dateShort}`,
-        subColor: ecgSum.color || "var(--text-secondary)",
+        subColor: toneText(ecgSum.color) || "var(--text-secondary)",
       });
     }
     vitalsStripEl.setAttribute("data-count", String(picked.length));
@@ -2168,6 +2168,12 @@ let _immunitySweepState = "idle"; // "idle" | "pending" | "running" | "done"
 let _immunitySweepTarget = { score: 0, angle: -82, color: "#34c78a" };
 let _immunitySweepRaf = null;
 
+// Denetim U-02 — koyu tema tonlarının sabit kodları metin renginde temaya duyarlı değişkene çevrilir (açık temada kontrast).
+const TONE_TEXT_VAR = { "#5ba87d": "var(--emerald)", "#d4943a": "var(--amber)", "#d4783a": "var(--orange)", "#cc584c": "var(--red)", "#6e6c64": "var(--text-muted)" };
+function toneText(color) {
+  return TONE_TEXT_VAR[String(color || "").toLowerCase()] || color;
+}
+
 function getImmunityDotColor(score) {
   return score >= 75 ? "#cc584c" : score >= 50 ? "#d4783a" : score >= 25 ? "#d4943a" : "#5ba87d";
 }
@@ -2247,7 +2253,7 @@ function renderImmunityRadar(s) {
   const compactScore = document.getElementById("immunity-compact-score");
   if (compactScore) {
     compactScore.textContent = `%${radar.score}`;
-    compactScore.style.color = getImmunityDotColor(radar.score);
+    compactScore.style.color = toneText(getImmunityDotColor(radar.score));
   }
 
   const innerBadge = document.getElementById("immunity-inner-badge");
@@ -11217,8 +11223,8 @@ window.submitUserRegister = async function (ev) {
     document.getElementById("reg-email")?.focus();
     return;
   }
-  if (!_oauthSignupMode && password.length < 6) {
-    setAuthError("Şifren en az 6 karakter olmalıdır.");
+  if (!_oauthSignupMode && password.length < 8) {
+    setAuthError("Şifren en az 8 karakter olmalıdır.");
     document.getElementById("reg-password")?.focus();
     return;
   }

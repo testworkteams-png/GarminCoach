@@ -956,7 +956,7 @@ html[data-theme="weather_sunny"] .pill-score-crit:where(:not(.va-ribbon-dark, .v
 .sl-debt > div { display: flex; justify-content: space-between; padding: 2px 0; }
 .sl-debt:empty { display: none; }
 .sl-row { margin-bottom: 12px; }
-.sl-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--text-primary); }
+.sl-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: inherit; }
 .sl-head .mono { font-size: 12px; color: var(--text-secondary); }
 .sl-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
 .sl-track { position: relative; height: 10px; margin-top: 5px; border-radius: 5px; background: rgba(148, 163, 184, 0.1); }
@@ -3154,6 +3154,10 @@ html[data-theme="weather_sunny"] .alerts-drawer-item strong:where(:not(.va-ribbo
   width: 18px;
   background: var(--emerald);
 }
+
+/* Denetim U-05 — 6 px noktaya görünmez 24 px yüksekliğinde dokunma alanı */
+.lab-carousel-dot { position: relative; }
+.lab-carousel-dot::before { content: ""; position: absolute; inset: -9px -2px; }
 
 .lab-carousel-hint {
   font-size: 11.5px;
@@ -8312,7 +8316,7 @@ html[data-theme="weather_sunny"] .ribbon-sep:where(:not(.va-ribbon-dark, .va-rib
   margin: 10px 0 12px;
   font-size: 16px;
   line-height: 1.45;
-  color: var(--text-primary);
+  color: inherit;
 }
 .va-df-bars {
   display: grid;
@@ -8355,7 +8359,7 @@ html[data-theme="weather_sunny"] .ribbon-sep:where(:not(.va-ribbon-dark, .va-rib
 .va-df-bar-val {
   font-family: "IBM Plex Mono", monospace;
   font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
+  color: inherit;
   white-space: nowrap;
 }
 .va-df-action {
@@ -8365,7 +8369,7 @@ html[data-theme="weather_sunny"] .ribbon-sep:where(:not(.va-ribbon-dark, .va-rib
   color: var(--text-secondary);
 }
 .va-df-action strong {
-  color: var(--text-primary);
+  color: inherit;
 }
 .va-df-foot {
   margin-top: 12px;
@@ -8432,7 +8436,7 @@ html[data-theme="weather_sunny"] .ribbon-sep:where(:not(.va-ribbon-dark, .va-rib
   color: var(--text-secondary);
 }
 .va-df-compact-txt strong {
-  color: var(--text-primary);
+  color: inherit;
 }
 .va-df-ok {
   color: var(--accent, #d4943a);
@@ -9108,7 +9112,7 @@ html[data-theme="weather_sunny"] .profile-logout-btn:hover:where(:not(.va-ribbon
   --border-strong: rgba(236, 234, 226, 0.16);
   --text: #eceae2;
   --text-secondary: #9e9c93;
-  --text-muted: #6e6c64;
+  --text-muted: #8a887f; /* Denetim U-01: #6e6c64 → ≥4.5:1 (zemin ve kart) */
   --text-dim: #4b4a44;
   --accent: #d4943a;
   --accent-soft: rgba(212, 148, 58, 0.14);
@@ -9614,13 +9618,13 @@ html[data-theme="weather_sunny"] {
   --border-strong: rgba(22, 23, 20, 0.20);
   --text: #161714;
   --text-secondary: #52544d;
-  --text-muted: #787a72;
+  --text-muted: #6b6d65; /* Denetim U-01/U-02: #787a72 → ≥4.5:1 */
   --text-dim: #9d9f96;
-  --accent: #a86d1c;
+  --accent: #946015; /* Denetim U-02: #a86d1c (4.31:1) → ≥4.5:1 */
   --accent-soft: rgba(168, 109, 28, 0.11);
   --emerald: #26784e;
-  --cyan: #a86d1c;
-  --amber: #a86d1c;
+  --cyan: #946015;
+  --amber: #946015;
   --red: #b83f35;
 }
 
@@ -15205,7 +15209,7 @@ html[data-theme="weather_sunny"] .gender-mini-badge.is-male:where(:not(.va-ribbo
 .reg-step-dot.active {
   border-color: rgba(52, 211, 153, 0.45);
   background: rgba(52, 211, 153, 0.12);
-  color: var(--text-primary);
+  color: inherit;
 }
 .reg-step-dot.active span,
 .reg-step-dot.done span {
@@ -15263,7 +15267,7 @@ html[data-theme="weather_sunny"] .gender-mini-badge.is-male:where(:not(.va-ribbo
 .reg-choice-chip.is-selected {
   border-color: rgba(52, 211, 153, 0.55);
   background: rgba(52, 211, 153, 0.14);
-  color: var(--text-primary);
+  color: inherit;
 }
 
 .reg-focus-grid {
@@ -15286,7 +15290,7 @@ html[data-theme="weather_sunny"] .gender-mini-badge.is-male:where(:not(.va-ribbo
 }
 .reg-focus-card strong {
   font-size: 12.5px;
-  color: var(--text-primary);
+  color: inherit;
 }
 .reg-focus-card span {
   font-size: 11px;
@@ -15331,7 +15335,7 @@ html[data-theme="weather_sunny"] .gender-mini-badge.is-male:where(:not(.va-ribbo
   border-radius: 11px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(15, 23, 42, 0.72);
-  color: var(--text-primary);
+  color: inherit;
   font-size: 13.5px;
 }
 .reg-guide-details {
@@ -15441,7 +15445,7 @@ html[data-theme="weather_sunny"] .gender-mini-badge.is-male:where(:not(.va-ribbo
 .cycle-hero-day {
   font-size: 20px;
   font-weight: 700;
-  color: var(--text-primary);
+  color: inherit;
 }
 .cycle-hero-sub {
   margin-top: 8px;
@@ -15477,7 +15481,7 @@ html[data-theme="weather_sunny"] .gender-mini-badge.is-male:where(:not(.va-ribbo
 .cycle-sym-chip.is-active {
   border-color: rgba(244, 114, 182, 0.55);
   background: rgba(244, 114, 182, 0.18);
-  color: var(--text-primary);
+  color: inherit;
 }
 .cycle-form-actions {
   margin-top: 12px;
@@ -15510,15 +15514,15 @@ html[data-theme="weather_sunny"] .gender-mini-badge.is-male:where(:not(.va-ribbo
 .cy-ring { position: relative; width: 200px; height: 200px; margin: 4px auto 6px; }
 .cy-ring-svg { width: 100%; height: 100%; display: block; }
 .cy-ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.cy-ring-day { font-family: "Barlow Condensed", var(--font-sans, sans-serif); font-size: 56px; line-height: 1; font-weight: 500; color: var(--text-primary); }
+.cy-ring-day { font-family: "Barlow Condensed", var(--font-sans, sans-serif); font-size: 56px; line-height: 1; font-weight: 500; color: inherit; }
 .cy-ring-day small { font-size: 20px; color: var(--text-muted); }
 .cy-ring-phase { font-size: 13px; margin-top: 2px; }
-.cy-next { font-family: "Barlow Condensed", var(--font-sans, sans-serif); font-size: 28px; font-weight: 500; margin-top: 4px; color: var(--text-primary); }
+.cy-next { font-family: "Barlow Condensed", var(--font-sans, sans-serif); font-size: 28px; font-weight: 500; margin-top: 4px; color: inherit; }
 .cy-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.cy-nav { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--text-primary); font-size: 20px; cursor: pointer; }
+.cy-nav { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: inherit; font-size: 20px; cursor: pointer; }
 .cy-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
 .cy-dow { font-size: 11px; color: var(--text-muted); padding-bottom: 2px; }
-.cy-day { position: relative; height: 38px; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--text-primary); font-size: 13px; cursor: pointer; padding: 0; }
+.cy-day { position: relative; height: 38px; border-radius: 50%; border: 1px solid transparent; background: transparent; color: inherit; font-size: 13px; cursor: pointer; padding: 0; }
 .cy-day.is-period { background: #d88496; color: #131412; }
 .cy-day.is-predicted { border: 1px dashed #d88496; }
 .cy-day.is-ovul { background: rgba(212, 148, 58, 0.28); border-color: #d4943a; }
@@ -15538,7 +15542,7 @@ html[data-theme="weather_sunny"] .gender-mini-badge.is-male:where(:not(.va-ribbo
 .cy-static { cursor: default; }
 .cy-val { margin-left: auto; font-size: 13px; color: var(--text-muted); text-align: right; max-width: 45%; }
 .cy-opts { display: flex; flex-direction: column; padding: 2px 0 6px 52px; border-bottom: 1px solid var(--border); }
-.cy-opt { display: flex; align-items: center; justify-content: space-between; padding: 10px 4px; background: transparent; border: 0; color: var(--text-primary); font-size: 14px; cursor: pointer; text-align: left; }
+.cy-opt { display: flex; align-items: center; justify-content: space-between; padding: 10px 4px; background: transparent; border: 0; color: inherit; font-size: 14px; cursor: pointer; text-align: left; }
 .cy-opt b { color: #d4943a; font-weight: 700; }
 .cy-opt.is-on { color: #d4943a; }
 .cy-bars { display: flex; align-items: flex-end; gap: 10px; height: 96px; margin: 6px 0 8px; }
@@ -19139,7 +19143,7 @@ html:not(.va-scale-export) .scale-export-only {
   font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: var(--text-primary);
+  color: inherit;
 }
 
 .cardio-unit {
@@ -19161,7 +19165,7 @@ html:not(.va-scale-export) .scale-export-only {
   margin-top: 8px;
   font-size: 12px;
   line-height: 1.45;
-  color: var(--text-primary);
+  color: inherit;
   opacity: 0.9;
 }
 
@@ -19214,7 +19218,7 @@ html:not(.va-scale-export) .scale-export-only {
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(19, 20, 18, 0.85);
-  color: var(--text-primary);
+  color: inherit;
   font-size: 13px;
 }
 
@@ -19281,7 +19285,7 @@ html:not(.va-scale-export) .scale-export-only {
   margin-top: 4px;
   font-size: 12px;
   line-height: 1.4;
-  color: var(--text-primary);
+  color: inherit;
   opacity: 0.9;
 }
 
@@ -19927,7 +19931,7 @@ html[data-theme="weather_sunny"] .hl-hint p:where(:not(.va-ribbon-dark, .va-ribb
 .va-hw-val strong {
   font-size: 22px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: inherit;
   line-height: 1.1;
 }
 .va-hw-val span {
@@ -21017,3 +21021,7 @@ html[data-theme="weather_sunny"] #tab-dashboard .lab-quick-chip:hover:where(:not
   border-color: rgba(212, 148, 58, 0.45);
   color: var(--text);
 }
+
+/* Denetim U-01/U-02 (v322) — kontrast tokenları değişti; korunan üst şerit (#telemetry-ribbon) önceki değerleri korur. */
+#telemetry-ribbon { --text-muted: #6e6c64; }
+html[data-theme="weather_sunny"] #telemetry-ribbon { --text-muted: #787a72; --accent: #a86d1c; --cyan: #a86d1c; --amber: #a86d1c; }

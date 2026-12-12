@@ -67,7 +67,7 @@
     (function () {
       var code = "";
       try { code = (new URLSearchParams(location.search).get("join") || "").trim().toUpperCase(); } catch (e) {}
-      var valid = /^VA-[A-Z2-9]{4}$/.test(code);
+      var valid = /^VA-(?:[A-Z2-9]{4}|[A-Z2-9]{6})$/.test(code);
       var web = valid ? "/?join=" + code : "/";
       if (window.VitalArcApp) { location.replace(web); return; }
       document.getElementById("open-web").href = web;

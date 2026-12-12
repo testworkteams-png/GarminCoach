@@ -36,14 +36,14 @@
   try {
     const url = new URL(window.location.href);
     const j = (url.searchParams.get("join") || "").trim().toUpperCase();
-    if (/^VA-[A-Z2-9]{4}$/.test(j)) savePending(j);
+    if (/^VA-(?:[A-Z2-9]{4}|[A-Z2-9]{6})$/.test(j)) savePending(j);
     if (url.searchParams.has("join")) {
       url.searchParams.delete("join");
       window.history.replaceState({}, "", url.pathname + url.search + url.hash);
     }
     // v254 — APK davet linkiyle (App Links) soğuk açıldıysa kod yerel köprüden gelir.
     const nativeCode = String(window.VitalArcApp?.takePendingJoinCode?.() || "").toUpperCase();
-    if (/^VA-[A-Z2-9]{4}$/.test(nativeCode)) savePending(nativeCode);
+    if (/^VA-(?:[A-Z2-9]{4}|[A-Z2-9]{6})$/.test(nativeCode)) savePending(nativeCode);
     const [c, t] = String(sessionStorage.getItem("va_ch_join") || "").split("|");
     if (c && Date.now() - Number(t || 0) < JOIN_TTL_MS) pendingCode = c;
     else sessionStorage.removeItem("va_ch_join");
@@ -159,7 +159,7 @@
         <label class="ch-consent"><input id="ch-consent" type="checkbox" /><span>${esc(CONSENT_TXT)}</span></label>
         <label class="ch-label" for="ch-join-code">Davet koduyla katıl</label>
         <div class="ch-inline">
-          <input id="ch-join-code" class="ch-input mono" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="7" placeholder="VA-XXXX" value="${esc(pendingCode)}" />
+          <input id="ch-join-code" class="ch-input mono" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="9" placeholder="VA-XXXXXX" value="${esc(pendingCode)}" />
           <button type="button" class="btn ch-btn" data-ch-act="join">Katıl</button>
         </div>
         <label class="ch-label" for="ch-new-name">ya da yeni grup kur</label>
@@ -503,7 +503,7 @@
     } else if (kind === "join") {
       let code = (document.getElementById("ch-join-code")?.value || "").trim().toUpperCase().replace(/\s+/g, "");
       if (code && !code.startsWith("VA-")) code = `VA-${code.replace(/^VA-?/, "")}`;
-      if (!code) return toast("Davet kodunu yaz (ör. VA-7K2Q)");
+      if (!code) return toast("Davet kodunu yaz (ör. VA-7K2Q9M)");
       rpc = () => sb.rpc("challenge_join", { p_code: code, p_consent: true });
     } else if (kind === "create") {
       const name = (document.getElementById("ch-new-name")?.value || "").trim();
@@ -635,7 +635,7 @@
   // v254 — Uygulama açıkken davet linkine dokunulursa (APK onNewIntent): Mücadele açılır, kod hazır gelir.
   function joinFromLink(code) {
     const c = String(code || "").trim().toUpperCase();
-    if (!/^VA-[A-Z2-9]{4}$/.test(c)) return;
+    if (!/^VA-(?:[A-Z2-9]{4}|[A-Z2-9]{6})$/.test(c)) return;
     try {
       window.VitalArcApp?.takePendingJoinCode?.();
       savePending(c);
