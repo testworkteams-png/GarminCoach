@@ -37,7 +37,7 @@ Bu depo **VitalArc** (eski adıyla GarminCoach Pro) projesidir. Her yeni oturumd
 - **Otomasyon / Betikler:** `.github/workflows/` (`build-android-apk.yml`, `deploy-edge-functions.yml`, `garmin-token-refresh.yml`, `garmin-scale-sync.yml`), `scripts/` (`refresh_garmin_token.py`, `sync_scale_to_garmin.py`)
 - **Edge Functions (`supabase/functions/<ad>/index.ts` + `deno.json`):** `garmin-coach-engine`, `ai-insights-engine`, `parse-scale-screenshot`, `parse-lab-report`, `store-webhook` (mağaza abonelik olayları — RevenueCat); ortak çoklu YZ istemcisi: `supabase/functions/_shared/ai-client.ts` (Gemini / OpenAI / Anthropic)
 - **Veritabanı Migrasyonları:** `supabase/migrations/` — isimlendirme `YYYYMMDDNNNNNN_aciklama.sql` (ör. `20261207000004_admin_db_health.sql`)
-- **Diğer Ajan Kuralları:** `GEMINI.md` (Antigravity). Ortak kurallar (sürümleme, dağıtım, doğrulama) değiştiğinde `CLAUDE.md` ile senkron tut.
+- **Diğer Ajan Kuralları:** `GEMINI.md` (Antigravity), `AGENTS.md` (Codex). Ortak kurallar (sürümleme, dağıtım, doğrulama) değiştiğinde üç dosyayı senkron tut.
 
 ## 4. Dağıtım, Güvenlik ve Doğrulama Kuralları
 - **Ön Yüz Sürümü (iki yer):** `index.html`, `styles.css` veya `*.js` dosyaları değiştiğinde sürümü **iki yerde birlikte** bir artır: `sw.js` → `CACHE_NAME = "vitalarc-shell-vXX"` ve `app-updater.js` → `WEB_BUILD_VERSION = "vXX"` (bu değer `window.__VITALARC_SW_VERSION` etiketini ve profil menüsü sürüm imzasını besler). Push sonrası `https://vitalarc.alidincerozdemir.com/sw.js` üzerinden canlı sürümü doğrula.
@@ -53,9 +53,9 @@ Bu depo **VitalArc** (eski adıyla GarminCoach Pro) projesidir. Her yeni oturumd
 - **Kişisel sağlık verisi yazılmaz (depo herkese açık):** `PROJECT_STATUS.md`, commit mesajları ve kod yorumlarına belirli bir kullanıcının sağlık değerleri (adım, nabız, tansiyon, uyku, kilo vb.), kullanıcı kimliği (UUID) parçaları veya e-postası yazılmaz; saha testi sonucu genel ifade edilir (ör. "Samsung test kullanıcısında adım değeri saatle eşleşti"). Sağlık verisi KVKK'da özel nitelikli veridir.
 - **Tetikleyici güvenliği:** `current_user` ile çağıranı kontrol eden tetikleyici/fonksiyon `SECURITY DEFINER` olamaz (tanımlayıcı yetkide `current_user` her zaman sahiptir; koruma hiç çalışmaz).
 
-## 5. İki Taraflı Geliştirme Senkronu (Claude Code ↔ Antigravity)
-Bu projede geliştirme **dönüşümlü** olarak hem Claude Code hem Antigravity ile yapılır (aynı anda değil). Güncellik her iki yönde de korunmalıdır:
-- **Oturum başında:** `git status` ve `git log --oneline -5` ile Antigravity tarafında yapılmış commit'leri veya commit edilmemiş değişiklikleri kontrol et; uzak dal öndeyse `git pull` yap. Commit edilmemiş, sana ait olmayan değişiklikleri üzerine yazma veya geri alma; önce kullanıcıya sor. Ardından `PROJECT_STATUS.md` dosyasının ilk ~130 satırını oku.
-- **Oturum sonunda:** Yapılan her değişiklik `PROJECT_STATUS.md` ile birlikte commit edilmiş olmalı; Antigravity sonraki oturumda yalnızca bu dosyaya ve git geçmişine bakarak kaldığı yerden devam edebilmelidir. Yarım kalan iş varsa `PROJECT_STATUS.md` içine not düş.
-- **Kural değişikliklerinde:** Ortak bir kural (sürümleme, dağıtım, doğrulama, güvenlik, bu senkron kuralı) eklendiğinde veya değiştiğinde `CLAUDE.md` ve `GEMINI.md` dosyalarını **aynı commit içinde** birlikte güncelle. Araca özgü kurallar yalnızca ilgili dosyada kalabilir.
-- **Tek doğru kaynak:** Proje durumu yalnızca `PROJECT_STATUS.md` içinde tutulur; `CLAUDE.md` / `GEMINI.md` içine durum kopyası yazılmaz.
+## 5. Üç Araçlı Geliştirme Senkronu (Claude Code ↔ Antigravity ↔ Codex)
+Bu projede geliştirme **dönüşümlü** olarak Claude Code, Antigravity ve Codex ile yapılır (aynı anda değil). Güncellik her yönde de korunmalıdır:
+- **Oturum başında:** `git status` ve `git log --oneline -5` ile diğer araçlarda yapılmış commit'leri veya commit edilmemiş değişiklikleri kontrol et; uzak dal öndeyse `git pull` yap. Commit edilmemiş, sana ait olmayan değişiklikleri üzerine yazma veya geri alma; önce kullanıcıya sor. Ardından `PROJECT_STATUS.md` dosyasının ilk ~130 satırını oku.
+- **Oturum sonunda:** Yapılan her değişiklik `PROJECT_STATUS.md` ile birlikte commit edilmiş olmalı; sonraki araç yalnızca bu dosyaya ve git geçmişine bakarak kaldığı yerden devam edebilmelidir. Yarım kalan iş varsa `PROJECT_STATUS.md` içine not düş.
+- **Kural değişikliklerinde:** Ortak bir kural (sürümleme, dağıtım, doğrulama, güvenlik, bu senkron kuralı) eklendiğinde veya değiştiğinde `CLAUDE.md`, `GEMINI.md` ve `AGENTS.md` dosyalarını **aynı commit içinde** birlikte güncelle. Araca özgü kurallar yalnızca ilgili dosyada kalabilir.
+- **Tek doğru kaynak:** Proje durumu yalnızca `PROJECT_STATUS.md` içinde tutulur; kural dosyalarına durum kopyası yazılmaz.
