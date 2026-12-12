@@ -18,7 +18,7 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 36 ekran grubunun taslağı hazır, 37. grup seçimde. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 37 ekran grubunun taslağı hazır, 38. grup seçimde. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
@@ -45,7 +45,13 @@
   - [x] Kondisyon ve VO₂ Max (1) · Özet çalışma tercihi olarak alındı, kesin seçim belirtilmedi.
   - [x] Antrenman hazırlığı ve toparlanma süresi (1) · Garmin örneği yalnız veri geldiğinde değerlendirilecek. Kesin düzen belirtilmedi.
   - [x] Açık hava (1) · Saatlik düzen, seçilen saate göre kıyafet önerisi ve süre seçimi olmadan karşılaştırma.
-  - [ ] VitalArc Koç ve günlük analiz · Düzen seçimi bekleniyor.
+  - [x] VitalArc Koç ve günlük analiz (1) · Özet, Ölçümler ve Sohbet tek akışta onaylandı.
+  - [ ] Bildirim merkezi · Gün gün (öneri), Konular ve Önizleme seçimde.
+- **Fresh · Bildirim merkezi (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/merkez.html` üst zilden açılacak liste. Bildirim tercihleri ayrı kalır. Sonraki taslaklarda önerilen seçeneği açıkça belirt.
+  1. Mevcut sorgu son 25 kaydı alır. Okunmuş kayıtlar yedi günle sınırlıdır. Supabase salt okunur toplu kontrolde sabah raporu, seans bağlantılı rapor ve mücadele türleri görüldü. İçerik okunmadı.
+  2. Gün gün (öneri), Konular ve Önizleme örnek kayıtlarla denendi. Ayrıntılar yerel önizlemedir. Sabah raporundan ilgili tarihli Koç özetine, antrenmandan seansa geçiş önerildi. Geri alma ve okunmadı işaretleme yalnız taslakta.
+  3. JSC, kök kimliği ve Chrome’da 320/390/430 px açık/koyu, filtre, tekil ve toplu okuma, geri alma, ayrıntı ve dönüş denendi. Bildirim yazılmadı. Profesyonel değişmedi, beta kapalı.
+- **Fresh · Koç birleşik akış (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/koc-akis.html` onaylanan üç bölümü birleştirir. Tarih korunur, seçilen ölçüm sohbet sorusunu belirler. Hava sorusunun ölçüm dizisinde olmadığı durum düzeltildi. JSC ve Chrome’da üç genişlik ve iki görünümde geçişler doğrulandı. Yanıtlar örnek, canlı model çağrısı yok.
 - **Fresh · VitalArc Koç (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/koc.html` temsili günlük analizler.
   1. Günlük rapor ve sohbet girdileri incelendi. Son 35 günde Supabase salt okunur toplu kontrolde yerel ve YZ kaynaklı özetler, uyku, HRV ve dinlenik nabızla birlikte raporlar ve HRV eksik günler bulundu. Kişisel rapor içeriği okunmadı.
   2. Özet, Ölçümler ve Sohbet. Özetten dayanak ölçümlere ve ilgili sorulara geçiş önerildi. Eksik ölçüme fark üretme. Yürüyüş saatini Açık hava verisine bağlamak için saatlik tahmini ayrıca kullanmak gerekir. Mevcut sohbet hava özetinde saatlik seri yok.
