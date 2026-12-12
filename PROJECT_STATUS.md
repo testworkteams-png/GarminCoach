@@ -18,7 +18,7 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 33 ekran grubu yapıldı, 34. grup seçimde. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 34 ekran grubu yapıldı, 35. grup seçimde. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
@@ -42,7 +42,12 @@
   - [x] Gece toparlanması (HRV) (1) · Uyku çalışma tercihi olarak alındı, kesin seçim belirtilmedi.
   - [x] Oksijen ve solunum (1) · Değişim çalışma tercihi olarak alındı, kesin seçim belirtilmedi.
   - [x] Cilt sıcaklığı (1) · Değişim çalışma tercihi olarak alındı, kesin seçim belirtilmedi.
-  - [ ] Kondisyon ve VO₂ Max · Düzen seçimi bekleniyor.
+  - [x] Kondisyon ve VO₂ Max (1) · Özet çalışma tercihi olarak alındı, kesin seçim belirtilmedi.
+  - [ ] Antrenman hazırlığı ve toparlanma süresi · Düzen seçimi bekleniyor.
+- **Fresh · Antrenman hazırlığı (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/hazirlik.html` temsili veriler.
+  1. Son 90 günlük Supabase salt okunur toplu kontrolde uyku, HRV ve dinlenik nabız birlikte mevcut. Garmin antrenman hazırlığı puanı veya toparlanma süresi bulunmadı. Motor training_readiness.recovery_time_min yazar, app.js özetinde başka alan adları okunuyor. Bu uyumsuzluk kayıtlarda veri yokluğunu açıklamaz. Aktarım ve gösterim ayrı doğrulanmalı.
+  2. Antrenman öncesi, Hafta ve Garmin örneği. Antrenman sekmesinde özet ve dokununca hafta önerildi. Garmin verisi geldiğinde yalnız mevcut puan veya süre eklenir. Süre kayıt anına aittir. Günlük Hazırlık ve Vital Enerji bu alanları doldurmaz.
+  3. JSC ve kök kimliği, Chrome’da 320/390/430 px açık/koyu, gün değişimi, eksik HRV, açıklama ve üç örnek Garmin durumu kontrol edildi. Profesyonel ve canlı sürüm değişmedi. Beta kapalı.
 - **Fresh · Kondisyon ve VO₂ Max (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/kondisyon.html` temsili kayıtlar.
   1. Garmin motoru genel ve bisiklet tahminlerini tek alana indirger, son tahmin sonraki günlere taşınabilir. Supabase salt okunur toplu kontrolde son 90 günde VO₂ Max, dayanıklılık ve fitness yaşı birlikte, ayrıca dayanıklılıksız VO₂ Max ve Health Connect kaynaklı VO₂ Max kayıtları bulundu.
   2. Özet, Kayıtlar ve Değişim (öneri). 30 ve 90 günün ilk ve son kaydını karşılaştır. Kayıt gününü ölçüm tarihi olarak sunma. Branşa göre kıyas için kaynak, branş ve asıl ölçüm tarihi saklanmalı. Eksik yardımcı değerleri üretme.
