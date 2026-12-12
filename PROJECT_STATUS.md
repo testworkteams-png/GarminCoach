@@ -18,7 +18,7 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 28 ekran grubu yapıldı, 29. grup seçimde. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 29 ekran grubu yapıldı, 30. grup seçimde. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
@@ -37,7 +37,12 @@
   - [x] Antrenman sonrası özet (1) · Su kaydı seçildi.
   - [x] Kilometreler (1) · Son incelenen Tablo düzeni çalışma varsayımı, kesin seçim belirtilmedi.
   - [x] Antrenman yükü (1) · Son incelenen Kapsam esas alındı, kesin seçim belirtilmedi.
-  - [ ] Harcanan kalori · Düzen seçimi bekleniyor.
+  - [x] Harcanan kalori (1) · Son incelenen Kaynaklar esas alındı, kesin seçim belirtilmedi.
+  - [ ] Enerji ve stres · Düzen seçimi bekleniyor.
+- **Fresh · Enerji ve stres (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/enerji.html` örnek Garmin kayıtları.
+  1. Motor ve uygulama incelendi. Son 35 günde Supabase salt okunur toplu kontrolde gün içi enerji serisi, günlük stres ve uyku stresi ortalamaları var. Birden fazla noktası olan gün içi stres serisine rastlanmadı.
+  2. Gün, Hafta ve Gece hazırlandı. Gün ana görünüm, Hafta karşılaştırma ve Gece uyku ayrıntısı için önerildi. Bugün ve ayrıntıda son enerji eksikken günlük en yüksek veya en düşük değeri yerine koyma. Body Battery kartını yalnız destekleyen kaynakta göster.
+  3. JSC, kök kimliği, Chrome’da 320/390/430 px açık/koyu, tarih seçimi, eksik son ölçüm ve uyku stresi, bilgi açma ve kapama kontrol edildi. Profesyonel ve canlı sürüm değişmedi. Beta kapalı.
 - **Fresh · Harcanan kalori (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/kalori.html` örnek verili taslak.
   1. Motor ve uygulama incelendi. Son 35 gün için Supabase salt okunur toplu kontrolde aktif, bazal ve toplamın birlikte geldiği kayıtlar, toplamı eksik aktif kayıtlar ve dolu kaynak dökümü bulundu. Kaynak doğruluğu henüz karşılaştırılmadı.
   2. Günlük (öneri), Hafta ve Kaynaklar hazırlandı. Bugün kartında aktif kalori, ayrıntıda gelen toplam ve bazal değerler önerildi. Toplam eksikse sabit bazal ekleme. Haftalık ortalamalarda her ölçüm için kayıtlı tamamlanmış günleri say. Kaynakları ve seansları tekrar toplama.
