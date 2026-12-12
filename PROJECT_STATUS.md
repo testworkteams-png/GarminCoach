@@ -18,7 +18,7 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 19 ekran grubu yapıldı, 20. grup esnek hatırlatıcı incelemesinde. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 20 ekran grubu yapıldı, 21. grup seçimde. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
@@ -28,7 +28,12 @@
   - [x] Raporlar (1) · Bulgu seçildi.
   - [x] Tüm kayıtlar (1) · Kaynak seçildi.
   - [x] Cihazlar ve bağlantılar (1) · Bağlantılar seçildi.
-  - [ ] Bildirimler ve hatırlatıcılar · Sekmeler üzerinde esnek sıklık taslağı incelemede.
+  - [x] Bildirimler ve hatırlatıcılar (1) · Esnek sıklık tasarımı tamamlandı. Ölçüm sonrası atlama süreleri taslak varsayımıdır.
+  - [ ] Hesap, üyelik ve gizlilik · Düzen seçimi bekleniyor.
+- **Fresh · Hesap, üyelik ve gizlilik (yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/hesap.html` ayrı prototip.
+  1. Mevcut üyelik, hesap, veri dışa aktarma ve Mücadele paylaşımı seçenekleri incelendi.
+  2. Üyelik, Sekmeler ve Gizlilik (öneri) düzenleri hazırlandı. Hesap silme yalnız bilgi ekranı. Parola, gerçek hesap işlemi veya dosya indirme yok.
+  3. JSC, kök kimliği ve Chrome’da 320/390/430 px açık/koyu, yedi ayrıntı ekranı, CSV / JSON seçimi ve geri dönüşler kontrol edildi. Beta kapalı.
 - **Fresh · Esnek hatırlatıcılar (yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/esnek.html` Tartılma ile açılır. Bildirimler üzerinden Tansiyon ölçümü seçilir.
   1. İki hatırlatıcıda her gün, seçili hafta günleri veya başlangıç tarihinden itibaren 1–30 günde bir tekrar seçilebilir. Tartı için tek saat, tansiyon için sabah, öğle, akşam ve özel saatler. Sonraki zaman gösterilir.
   2. Sabit örnek zamanda cihaz kaydı simüle edilir. Aynı gün tartı ve tansiyon kaydından sonraki 60 dakika için atlama, değerlendirmeye açık tasarım varsayımlarıdır. Örnek kayıt yalnız düzenleme sırasında geçerlidir.
