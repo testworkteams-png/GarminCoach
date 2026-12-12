@@ -9789,6 +9789,20 @@ const ENGINE_ACTION_TEXT = {
   yeniAntrenmanKontrol: { run: "Yeni antrenman aranıyor…", done: "Antrenmanlar güncellendi", name: "Antrenman kontrolü" },
 };
 
+// v325 — Satır içi işleyicilerden çağrılabilen motor eylemleri ve sabit argümanları. triggerEngine doğrudan
+// izin listesinde değil: enjekte edilmiş bir data-on-* özniteliği başka eylem veya argüman veremez.
+const INLINE_ENGINE_ACTIONS = {
+  gunlukGarminAnalizi: true,
+  yeniAntrenmanKontrol: true,
+  haftalikStratejiBulteni: false,
+  aylikCeoRaporu: true,
+  havaVeKonumGuncelle: false,
+};
+window.runEngineAction = function (action) {
+  if (!Object.prototype.hasOwnProperty.call(INLINE_ENGINE_ACTIONS, action)) return;
+  return window.triggerEngine(action, INLINE_ENGINE_ACTIONS[action]);
+};
+
 // v323 — Seçili seansı yeniden analiz et (satır içi işleyicide `state` küresel olmadığı için adlandırılmış fonksiyon).
 window.reanalyzeSelectedActivity = function () {
   return window.triggerEngine("sonAntrenmaniManuelAnalizEt", { activity_id: state.selectedActivityId });

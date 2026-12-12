@@ -310,7 +310,7 @@
       </nav>
 
       <div class="side-actions">
-        <button class="btn btn-primary" data-on-click="triggerEngine('gunlukGarminAnalizi', true)"><svg class="ribbon-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span class="garmin-only">Garmin &amp; Hava Senkron</span><span class="hc-only">Saat &amp; Hava Senkron</span></button>
+        <button class="btn btn-primary" data-on-click="runEngineAction('gunlukGarminAnalizi')"><svg class="ribbon-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span class="garmin-only">Garmin &amp; Hava Senkron</span><span class="hc-only">Saat &amp; Hava Senkron</span></button>
         <button class="btn btn-cyan" data-on-click="openWorkoutModal()"><svg class="ribbon-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Antrenman Kaydet</span></button>
       </div>
       <button type="button" id="side-version-tag" class="app-version-tag side-version-tag mono" data-on-click="window.VitalArcUpdater?.openVersionSettings?.()" title="Sürüm ve güncelleme detaylarını aç">VitalArc · v118</button>
@@ -641,7 +641,7 @@
               <div class="acc-smooth-pad">
               <div class="weather-inner-header">
                 <div class="weather-source-meta" id="weather-source-label">MET Norway · Open-Meteo AQI</div>
-                <button type="button" class="weather-refresh-link" data-on-click="triggerEngine('havaVeKonumGuncelle')" title="Hava ve AQI verisini yenile">
+                <button type="button" class="weather-refresh-link" data-on-click="runEngineAction('havaVeKonumGuncelle')" title="Hava ve AQI verisini yenile">
                   <svg class="dash-btn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
                   <span>Yenile</span>
                 </button>
@@ -1611,7 +1611,7 @@
                 <div class="card-title">Haftalık Yönetici Kokpiti &amp; Strateji Bülteni</div>
                 <div class="card-sub" id="weekly-date-label">Hafta başlangıcı: --</div>
               </div>
-              <button class="btn btn-primary btn-sm" data-on-click="triggerEngine('haftalikStratejiBulteni')"><svg class="rp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>Bülteni Yenile</span></button>
+              <button class="btn btn-primary btn-sm" data-on-click="runEngineAction('haftalikStratejiBulteni')"><svg class="rp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>Bülteni Yenile</span></button>
             </div>
             <p id="weekly-exec-summary" style="font-size:13.5px; color:var(--text-secondary);"></p>
             <div class="grid-3 mt-16" id="weekly-wow-grid"></div>
@@ -1657,7 +1657,7 @@
               </div>
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <span class="badge badge-info" id="monthly-trajectory-badge">--</span>
-                <button type="button" class="btn btn-primary btn-sm" data-on-click="triggerEngine('aylikCeoRaporu', true)"><svg class="rp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>Aylık Raporu Oluştur</span></button>
+                <button type="button" class="btn btn-primary btn-sm" data-on-click="runEngineAction('aylikCeoRaporu')"><svg class="rp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>Aylık Raporu Oluştur</span></button>
               </div>
             </div>
             <p id="monthly-ceo-headline" style="font-size:14.5px; font-weight:700; color:var(--text); margin-bottom:14px;"></p>
@@ -2692,11 +2692,11 @@
                   <div id="st-sys-admin-tasks" class="hidden">
                   <div class="st-sys-subhead">Manuel görevler (yönetici)</div>
                   <div class="st-sys-actions">
-                    <button type="button" class="btn btn-sm" data-on-click="triggerEngine('gunlukGarminAnalizi', true)">Sabah analizi</button>
-                    <button type="button" class="btn btn-sm" data-on-click="triggerEngine('yeniAntrenmanKontrol', true)">Antrenman kontrolü</button>
-                    <button type="button" class="btn btn-sm" data-on-click="triggerEngine('haftalikStratejiBulteni')">Haftalık bülten</button>
-                    <button type="button" class="btn btn-sm" data-on-click="triggerEngine('aylikCeoRaporu', true)">Aylık rapor</button>
-                    <button type="button" class="btn btn-sm" data-on-click="triggerEngine('havaVeKonumGuncelle')">Hava yenile</button>
+                    <button type="button" class="btn btn-sm" data-on-click="runEngineAction('gunlukGarminAnalizi')">Sabah analizi</button>
+                    <button type="button" class="btn btn-sm" data-on-click="runEngineAction('yeniAntrenmanKontrol')">Antrenman kontrolü</button>
+                    <button type="button" class="btn btn-sm" data-on-click="runEngineAction('haftalikStratejiBulteni')">Haftalık bülten</button>
+                    <button type="button" class="btn btn-sm" data-on-click="runEngineAction('aylikCeoRaporu')">Aylık rapor</button>
+                    <button type="button" class="btn btn-sm" data-on-click="runEngineAction('havaVeKonumGuncelle')">Hava yenile</button>
                   </div>
                   </div>
                   <div class="table-wrap st-logs-wrap" id="sync-logs-table"></div>
