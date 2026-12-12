@@ -3064,7 +3064,7 @@
 
   <!-- MOBILE BOTTOM NAV (5-ÖĞELİ: Bugün · Antrenman · + · Sağlık · Sen) -->
   <nav class="mobile-nav" aria-label="Mobil Menü">
-    <button type="button" class="active" data-tab="dashboard"><svg class="mnav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Bugün</span></button>
+    <button type="button" class="active" data-tab="dashboard" aria-current="page"><svg class="mnav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Bugün</span></button>
     <button type="button" data-tab="workouts"><svg class="mnav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Antrenman</span></button>
     <button type="button" class="mobile-nav-fab" onclick="openQuickAddSheet()" aria-label="Hızlı Ekle"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
     <button type="button" data-tab="health"><svg class="mnav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg><span>Sağlık</span></button>
@@ -3146,11 +3146,11 @@
   </div>
 
   <!-- KONTROL ET & KAYDET MODAL (HONOR SCALE 2) -->
-  <div class="modal-backdrop" id="scale-review-modal">
+  <div class="modal-backdrop" id="scale-review-modal" role="dialog" aria-modal="true" aria-labelledby="scale-review-title">
     <div class="modal-card modal-card-wide">
       <div class="card-header">
         <div>
-          <div class="card-title">Kontrol Et &amp; Kaydet <span class="badge badge-info" id="scale-modal-source-badge" style="margin-left:6px;">Manuel</span></div>
+          <div class="card-title" id="scale-review-title">Kontrol Et &amp; Kaydet <span class="badge badge-info" id="scale-modal-source-badge" style="margin-left:6px;">Manuel</span></div>
           <div class="card-sub">Görsel kaydedilmez; onayladığında yalnızca sayısal değerler hesabına kaydedilir<span class="scale-export-only"> ve Garmin aktarım sırasına alınır</span></div>
         </div>
         <button type="button" class="va-close-btn" onclick="closeScaleReviewModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
@@ -3222,11 +3222,11 @@
     </div>
   </div>
 
-  <div class="modal-backdrop" id="workout-modal">
+  <div class="modal-backdrop" id="workout-modal" role="dialog" aria-modal="true" aria-labelledby="workout-modal-title">
     <div class="modal-card">
       <div class="card-header">
         <div>
-          <div class="card-title">Hızlı Antrenman Kaydet</div>
+          <div class="card-title" id="workout-modal-title">Hızlı Antrenman Kaydet</div>
           <div class="card-sub">Kuvvet (2–8 kg dambıl) veya açık hava yürüyüş/koşu</div>
         </div>
         <button type="button" class="va-close-btn" onclick="closeModals()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
@@ -3254,11 +3254,11 @@
   </div>
 
   <!-- BIOMETRIC LOG MODAL -->
-  <div class="modal-backdrop" id="biometric-modal">
+  <div class="modal-backdrop" id="biometric-modal" role="dialog" aria-modal="true" aria-labelledby="biometric-modal-title">
     <div class="modal-card">
       <div class="card-header">
         <div>
-          <div class="card-title">Günlük Biyometri Kaydet / Güncelle</div>
+          <div class="card-title" id="biometric-modal-title">Günlük Biyometri Kaydet / Güncelle</div>
           <div class="card-sub">Hazırlık skoru (%30 BB + %30 Uyku + %25 HRV + %15 RHR) otomatik hesaplanır</div>
         </div>
         <button type="button" class="va-close-btn" onclick="closeModals()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
@@ -3358,11 +3358,11 @@
   </div>
 
   <!-- TAHLİL MODAL -->
-  <div class="modal-backdrop" id="lab-modal">
+  <div class="modal-backdrop" id="lab-modal" role="dialog" aria-modal="true" aria-labelledby="lab-modal-title">
     <div class="modal-card modal-card-wide">
       <div class="card-header">
         <div>
-          <div class="card-title">Tahlil Kontrol Et &amp; Kaydet <span class="badge badge-info" id="lab-modal-source" style="margin-left:6px;">Manuel</span></div>
+          <div class="card-title" id="lab-modal-title">Tahlil Kontrol Et &amp; Kaydet <span class="badge badge-info" id="lab-modal-source" style="margin-left:6px;">Manuel</span></div>
           <div class="card-sub">Değerleri düzelt; yanlış satırları sil. Dosya kaydedilmez, yalnızca sayılar saklanır.</div>
         </div>
         <button type="button" class="va-close-btn" onclick="closeLabModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
@@ -3425,7 +3425,7 @@
   </div>
 
   <!-- İLAÇ / TAKVİYE MODAL -->
-  <div class="modal-backdrop" id="med-modal">
+  <div class="modal-backdrop" id="med-modal" role="dialog" aria-modal="true" aria-labelledby="med-modal-title">
     <div class="modal-card">
       <div class="card-header">
         <div>
@@ -3471,11 +3471,11 @@
   </div>
 
   <!-- ETİKET TARAMA KONTROL & KAYDET MODAL (AI) -->
-  <div class="modal-backdrop" id="med-scan-modal" onclick="if(event.target===this)closeMedScanModal()">
+  <div class="modal-backdrop" id="med-scan-modal" role="dialog" aria-modal="true" aria-labelledby="med-scan-title" onclick="if(event.target===this)closeMedScanModal()">
     <div class="modal-card modal-card-wide">
       <div class="card-header">
         <div>
-          <div class="card-title">Etiket Kontrol Et &amp; Kaydet <span class="badge badge-info" style="margin-left:6px;">Otomatik Okuma</span></div>
+          <div class="card-title" id="med-scan-title">Etiket Kontrol Et &amp; Kaydet <span class="badge badge-info" style="margin-left:6px;">Otomatik Okuma</span></div>
           <div class="card-sub" id="med-scan-sub">Fotoğraf saklanmaz · Bilgileri kontrol et, gerekirse düzenle</div>
         </div>
         <button type="button" class="va-close-btn" onclick="closeMedScanModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
@@ -3490,7 +3490,7 @@
   </div>
 
   <!-- VÜCUT PARAMETRE DETAY MODAL -->
-  <div class="modal-backdrop" id="body-metric-modal" onclick="if(event.target===this)closeBodyMetricModal()">
+  <div class="modal-backdrop" id="body-metric-modal" role="dialog" aria-modal="true" aria-label="Vücut ölçümü ayrıntısı" onclick="if(event.target===this)closeBodyMetricModal()">
     <div class="modal-card body-detail-sheet">
       <div class="body-detail-topbar">
         <div class="body-detail-tabs" id="body-detail-tabs"></div>
@@ -3521,7 +3521,7 @@
   </div>
 
   <!-- VÜCUT YZ YORUM MODAL (OKUNUNCA BİLDİRİMLERE ALINIR) -->
-  <div class="modal-backdrop" id="body-ai-modal" onclick="if(event.target===this)dismissBodyAiModal()">
+  <div class="modal-backdrop" id="body-ai-modal" role="dialog" aria-modal="true" aria-labelledby="body-ai-title" onclick="if(event.target===this)dismissBodyAiModal()">
     <div class="modal-card body-ai-sheet">
       <div class="card-header" style="margin-bottom:10px;">
         <div>
@@ -3539,7 +3539,7 @@
   </div>
 
   <!-- YÖNETİM PANELİ KULLANICI DÜZENLEME MODALI -->
-  <div class="modal-backdrop adm-modal-backdrop hidden" id="admin-user-modal" onclick="if(event.target===this)window.GarminAdmin?.closeUserModal?.()">
+  <div class="modal-backdrop adm-modal-backdrop hidden" id="admin-user-modal" role="dialog" aria-modal="true" aria-labelledby="adm-edit-title" onclick="if(event.target===this)window.GarminAdmin?.closeUserModal?.()">
     <div class="modal-card adm-modal-card">
       <div class="card-header" style="margin-bottom:12px;">
         <div>

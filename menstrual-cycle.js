@@ -375,7 +375,7 @@
     const ang = Math.min(1, (info.cycleDay - 0.5) / info.cycleLength) * 2 * Math.PI - Math.PI / 2;
     const mx = (100 + R * Math.cos(ang)).toFixed(1);
     const my = (100 + R * Math.sin(ang)).toFixed(1);
-    return `<svg class="cy-ring-svg" viewBox="0 0 200 200" role="img" aria-label="${esc(`${info.cycleLength} günlük döngüde ${info.cycleDay}. gün, ${info.phaseLabel}`)}">${arcs}<circle cx="${mx}" cy="${my}" r="8" fill="var(--text-primary)" stroke="var(--cy-ring-ground, #131412)" stroke-width="3"/></svg>`;
+    return `<svg class="cy-ring-svg" viewBox="0 0 200 200" role="img" aria-label="${esc(`${info.cycleLength} günlük döngüde ${info.cycleDay}. gün, ${info.phaseLabel}`)}">${arcs}<circle cx="${mx}" cy="${my}" r="8" fill="currentColor" stroke="var(--cy-ring-ground, #131412)" stroke-width="3"/></svg>`;
   }
 
   function renderHero(info) {

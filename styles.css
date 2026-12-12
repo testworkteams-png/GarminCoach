@@ -15522,7 +15522,7 @@ html[data-theme="weather_sunny"] .gender-mini-badge.is-male:where(:not(.va-ribbo
 .cy-day.is-period { background: #d88496; color: #131412; }
 .cy-day.is-predicted { border: 1px dashed #d88496; }
 .cy-day.is-ovul { background: rgba(212, 148, 58, 0.28); border-color: #d4943a; }
-.cy-day.is-today { font-weight: 700; box-shadow: 0 0 0 2px var(--text-primary) inset; }
+.cy-day.is-today { font-weight: 700; box-shadow: 0 0 0 2px currentColor inset; }
 .cy-day.is-sel { outline: 2px solid #d4943a; outline-offset: 2px; }
 .cy-day.has-log::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: #d4943a; }
 .cy-day.is-period.has-log::after { background: #131412; }

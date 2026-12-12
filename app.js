@@ -400,6 +400,9 @@ function setupTabs() {
         if (mobileOwner) {
           document.querySelector(`.mobile-nav [data-tab="${mobileOwner}"]`)?.classList.add("active");
         }
+        document.querySelectorAll(".mobile-nav [data-tab]").forEach((b) =>
+          b.classList.contains("active") ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")
+        );
         if (target === "me") window.renderMeHub?.();
         if (target === "challenge") window.VitalArcChallenge?.open?.();
         if (target === "bp") window.VitalArcBpScreen?.render?.();
