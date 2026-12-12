@@ -18,7 +18,7 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 29 ekran grubu yapıldı, 30. grup seçimde. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 30 ekran grubu yapıldı. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
@@ -38,8 +38,12 @@
   - [x] Kilometreler (1) · Son incelenen Tablo düzeni çalışma varsayımı, kesin seçim belirtilmedi.
   - [x] Antrenman yükü (1) · Son incelenen Kapsam esas alındı, kesin seçim belirtilmedi.
   - [x] Harcanan kalori (1) · Son incelenen Kaynaklar esas alındı, kesin seçim belirtilmedi.
-  - [ ] Enerji ve stres · Düzen ve ad seçimi bekleniyor.
-- **Fresh · Enerji adı ve cihaz kapsamı (2026-12-13, öneri)** — Ortak başlık “Enerjim”. Garmin son ölçümünde kaynak adı Body Battery korunur. Samsung ve Fitbit için Health Connect akışında mevcut Günlük Hazırlık puanı uyku puanı, gece HRV ve dinlenik nabızdan mevcut olanlarla hesaplanabilir. Bunu gün içi enerji gibi etiketleme. Aynı puanı iki kartta tekrarlamadan Hazırlık ekranına bağla. Markalar arası gün içi enerji tahmini ayrı geliştirme ve doğrulama gerektirir. Taslak ve canlı uygulama değişmedi.
+  - [x] Vital Enerji ve stres (1) · Gün düzeni temel alındı. Cihaz senaryoları aynı gruptadır.
+- **Fresh · Vital Enerji (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/vital-enerji.html` ile Gün düzeni güncellendi. Önceki taslak saklandı.
+  1. Ortak ad Vital Enerji. Günlük Hazırlık güne başlangıcı, Vital Enerji gün içindeki durumu anlatır. Hazırlık puanı enerji olarak tekrar kullanılmaz. Garmin için kaynak adı Body Battery korunur.
+  2. Health Connect kayıtlarında son 35 günün salt okunur toplu kontrolünde uyku, dinlenik nabız ve adımın birlikte geldiği günler ve eksik günler bulundu. Bu kontrol marka bazında yeterlilik veya model doğruluğu göstermez.
+  3. Garmin son değeri, Samsung örnek tahmini ve Fitbit eksik kayıt senaryoları temsilidir. Eksik kayıt davranışı örnektir. Tahmin girdileri, yeterlilik ve doğrulama ayrı çalışma gerektirir. Model hazır olmadan tahmin yayımlama.
+  4. JSC ve kök kimliği, Chrome’da 320/390/430 px açık/koyu, gün değişimi, eksik veri ve açıklama geçişleri kontrol edildi. Profesyonel ve canlı sürüm değişmedi. Beta kapalı.
 - **Fresh · Enerji ve stres (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/enerji.html` örnek Garmin kayıtları.
   1. Motor ve uygulama incelendi. Son 35 günde Supabase salt okunur toplu kontrolde gün içi enerji serisi, günlük stres ve uyku stresi ortalamaları var. Birden fazla noktası olan gün içi stres serisine rastlanmadı.
   2. Gün, Hafta ve Gece hazırlandı. Gün ana görünüm, Hafta karşılaştırma ve Gece uyku ayrıntısı için önerildi. Bugün ve ayrıntıda son enerji eksikken günlük en yüksek veya en düşük değeri yerine koyma. Body Battery kartını yalnız destekleyen kaynakta göster.
