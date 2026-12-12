@@ -4984,6 +4984,29 @@ button.med-day {
   line-height: 1.4;
 }
 .med-scan-dup b { color: var(--accent); font-weight: 600; }
+.med-dup-ask {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.55);
+}
+.med-dup-ask-card {
+  width: 100%;
+  max-width: min(460px, calc(100vw - 24px));
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 18px 16px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--bg-card, #181916);
+}
+.med-dup-ask-cmp { display: grid; gap: 6px; margin: 10px 0 14px; font-size: 12.5px; color: var(--text-secondary); }
+.med-dup-ask-cmp span { display: block; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.med-dup-ask-cmp b { display: block; color: var(--text); font-weight: 600; font-size: 13.5px; }
 .med-dose-step { display: flex; align-items: stretch; gap: 4px; }
 .med-dose-step input { flex: 1; text-align: center; padding-left: 4px; padding-right: 4px; }
 .med-dose-stepbtn {

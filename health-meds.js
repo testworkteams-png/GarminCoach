@@ -838,7 +838,9 @@
         notes: g(".ms-notes") || null,
         stock_qty: stockQty,
         stock_set_at: stockQty === null ? null : new Date().toISOString(),
-        ...(keepEmpty ? { duplicate_of: card.getAttribute("data-dup") || null } : {}),
+        ...(keepEmpty
+          ? { duplicate_of: card.getAttribute("data-dup") || null }
+          : { _i: Number(card.getAttribute("data-i")), _dup: scanDuplicateOf({ name, duplicate_of: card.getAttribute("data-dup") }) }),
       });
     });
     return out;
@@ -846,6 +848,7 @@
 
   function openScanModal(items) {
     st.scanDrafts = Array.isArray(items) ? items : [];
+    st.dupChoices = {};
     renderScanDrafts();
     document.getElementById("med-scan-modal")?.classList.add("open");
   }
@@ -855,23 +858,103 @@
     st.scanDrafts = [];
   }
 
+  // Listede zaten olan ilaç için kaydetmeden önce sorar: güncelle / yine de ekle / atla.
+  function askDuplicate(row, exportCal) {
+    const card = document.getElementById("med-scan-modal");
+    if (!card) return;
+    document.getElementById("med-dup-ask")?.remove();
+    const d = row._dup;
+    const when = (m) => (m.as_needed ? "Gerektiğinde" : (m.times || slotsOf(m)).join(", "));
+    const box = document.createElement("div");
+    box.id = "med-dup-ask";
+    box.className = "med-dup-ask";
+    box.innerHTML = `
+      <div class="med-dup-ask-card" role="dialog" aria-modal="true" aria-label="Bu ilaç zaten listende">
+        <div class="ecg-sheet-title">Bu ilaç zaten listende</div>
+        <div class="med-dup-ask-cmp">
+          <div><span>Okunan</span><b>${esc(row.name)}</b>${esc([row.dose, when(row)].filter(Boolean).join(" · "))}</div>
+          <div><span>Listede</span><b>${esc(d.name)}</b>${esc([d.dose, when(d)].filter(Boolean).join(" · "))}</div>
+        </div>
+        <div class="ecg-choice-list">
+          <button type="button" class="ecg-choice" data-dup-choice="update">
+            <span class="ecg-choice-title">Listedeki kaydı güncelle</span>
+            <span class="ecg-choice-sub">Doz, saat, süre, talimat ve amaç okunan bilgiyle değişir; ad, kutu adedi ve alım geçmişi korunur</span>
+          </button>
+          <button type="button" class="ecg-choice" data-dup-choice="add">
+            <span class="ecg-choice-title">Yine de ayrı ilaç olarak ekle</span>
+            <span class="ecg-choice-sub">Farklı bir ilaçsa; iki kayıt ayrı ayrı hatırlatılır</span>
+          </button>
+          <button type="button" class="ecg-choice" data-dup-choice="skip">
+            <span class="ecg-choice-title">Bunu atla</span>
+            <span class="ecg-choice-sub">Bu ilaç kaydedilmez, listedeki kayıt aynen kalır</span>
+          </button>
+        </div>
+        <div class="ecg-sheet-actions"><button type="button" class="btn btn-sm" data-dup-choice="cancel">Vazgeç</button></div>
+      </div>`;
+    box.addEventListener("click", (ev) => {
+      const b = ev.target?.closest?.("[data-dup-choice]");
+      if (!b) return;
+      const choice = b.getAttribute("data-dup-choice");
+      box.remove();
+      if (choice === "cancel") return;
+      st.dupChoices[row._i] = choice;
+      submitMedScan(exportCal);
+    });
+    card.appendChild(box);
+  }
+
   async function submitMedScan(exportCal) {
     if (!st.sb || !st.auth?.userId) return;
-    const rows = collectScanDrafts();
-    if (!rows.length) return toast("Kaydedilecek ilaç bulunamadı.");
+    const all = collectScanDrafts();
+    if (!all.length) return toast("Kaydedilecek ilaç bulunamadı.");
+    const pending = all.find((r) => r._dup && !st.dupChoices?.[r._i]);
+    if (pending) return askDuplicate(pending, exportCal);
+    const clean = (r) => {
+      const { _i, _dup, ...rest } = r;
+      return rest;
+    };
+    const updates = all.filter((r) => r._dup && st.dupChoices[r._i] === "update");
+    const rows = all.filter((r) => !r._dup || st.dupChoices[r._i] === "add").map(clean);
+    if (!rows.length && !updates.length) {
+      closeScanModal();
+      return toast("Hiçbir ilaç eklenmedi.");
+    }
     const btn1 = document.getElementById("btn-med-scan-save");
     const btn2 = document.getElementById("btn-med-scan-cal");
     if (btn1) btn1.disabled = true;
     if (btn2) btn2.disabled = true;
 
     try {
+      const saved = [];
+      for (const u of updates) {
+        const r = clean(u);
+        const patch = {
+          dose: r.dose,
+          kind: r.kind,
+          times: r.times,
+          duration_days: r.duration_days,
+          end_date: r.end_date,
+          as_needed: r.as_needed,
+          reminder_enabled: r.reminder_enabled,
+          active: true,
+          ...(r.purpose ? { purpose: r.purpose } : {}),
+          ...(r.notes ? { notes: r.notes } : {}),
+          ...(r.stock_qty !== null ? { stock_qty: r.stock_qty, stock_set_at: r.stock_set_at } : {}),
+        };
+        const { data, error } = await st.sb.from("medications").update(patch).eq("id", u._dup.id).eq("user_id", st.auth.userId).select();
+        if (error) throw error;
+        saved.push(...(data || []));
+      }
       const payload = rows.map((r) => ({ ...r, user_id: st.auth.userId }));
-      const { data, error } = await st.sb.from("medications").insert(payload).select();
-      if (error) throw error;
+      if (payload.length) {
+        const { data, error } = await st.sb.from("medications").insert(payload).select();
+        if (error) throw error;
+        saved.push(...(data || payload));
+      }
       closeScanModal();
-      toast(`💊 ${payload.length} ilaç kaydedildi`);
+      toast([payload.length ? `${payload.length} ilaç eklendi` : "", updates.length ? `${updates.length} ilaç güncellendi` : ""].filter(Boolean).join(" · "));
       if (exportCal) {
-        downloadIcsForMeds(data || payload);
+        downloadIcsForMeds(saved);
       }
       await refresh();
     } catch (err) {
@@ -1292,6 +1375,7 @@
   window.removeMedScanRow = function (i) {
     st.scanDrafts = collectScanDrafts(true);
     st.scanDrafts.splice(i, 1);
+    st.dupChoices = {};
     renderScanDrafts();
   };
   window.submitMedScan = submitMedScan;
