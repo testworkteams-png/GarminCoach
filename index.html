@@ -22,7 +22,8 @@
     } catch (e) {}
   </script>
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://server.arcgisonline.com https://lh3.googleusercontent.com; connect-src 'self' https://htooqswstuuzslvrgxsx.supabase.co wss://htooqswstuuzslvrgxsx.supabase.co https://api.open-meteo.com https://api.bigdatacloud.net https://photon.komoot.io https://server.arcgisonline.com; worker-src 'self'; object-src 'none'; base-uri 'self';" />
+  <!-- v324 — CSP satır içi betiğe izin vermez: üstteki iki betik bu etiketten önce çalıştığı için etkilenmez; bu etiketin altına satır içi <script> veya on*="" işleyici eklenmez (bkz. inline-handlers.js). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://server.arcgisonline.com https://lh3.googleusercontent.com; connect-src 'self' https://htooqswstuuzslvrgxsx.supabase.co wss://htooqswstuuzslvrgxsx.supabase.co https://api.open-meteo.com https://api.bigdatacloud.net https://photon.komoot.io https://server.arcgisonline.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <script src="inline-handlers.js"></script>
   <title>VitalArc · Biyometri Kronometresi</title>
   <link rel="manifest" href="manifest.json" />
@@ -70,18 +71,7 @@
     </div>
     <div class="boot-sub"><span id="boot-splash-text">Verileriniz hazırlanıyor</span><span class="boot-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></div>
   </div>
-  <script>
-    // v154 — İsim animasyonu Barlow Condensed yüklenince (en geç 600 ms) başlar; yedek yazı tipi görünüp değişmez.
-    (function () {
-      var s = document.getElementById("app-boot-splash");
-      var done = function () { if (s) s.classList.add("is-font-ready"); };
-      try {
-        if (document.fonts && document.fonts.load) {
-          Promise.race([document.fonts.load('500 22px "Barlow Condensed"'), new Promise(function (r) { setTimeout(r, 600); })]).then(done, done);
-        } else done();
-      } catch (_) { done(); }
-    })();
-  </script>
+  <script src="boot-splash.js"></script>
   <div id="theme-ambient-layer" class="theme-ambient-layer" aria-hidden="true"></div>
   <!-- MULTI-USER AUTHENTICATION GATE OVERLAY -->
   <div id="auth-gate-overlay" class="auth-gate-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="auth-gate-title">
