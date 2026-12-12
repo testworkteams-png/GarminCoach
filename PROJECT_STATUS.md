@@ -18,7 +18,7 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 41 ekran grubunun taslağı hazır. Uykuya hazırlık için tercih bekleniyor. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 41 ekran grubunun taslağı hazır. Kişisel Uyku Ritmi yönü onaylandı, kart düzeni açık. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
@@ -49,7 +49,11 @@
   - [x] Bildirim merkezi (1) · Ölçüm yönlendirmesi onaylandı. Liste düzeni kesinleşmedi.
   - [x] Akıllı su hatırlatıcısı (1) · Taslak beğenildi. Üç seçeneği tek akışta birleştirme önerisi kesinleşmedi.
   - [x] 40. Hareketsizlik ve günlük adım hedefi bildirimleri · Tek bildirim ve küçük ara hedefler birlikte onaylandı.
-  - [x] 41. Uykuya hazırlık · İlk taslaklar gözden geçirildi. Sessiz alternatif onay bekliyor.
+  - [x] 41. Kişisel Uyku Ritmi · Sessiz kart yaklaşımı onaylandı. Erken yat taslaklarının yerini aldı.
+- **Fresh · Kullanılabilirlik kararı (2026-12-13)** — Bulgular kısa ve ilk bakışta anlaşılır olmalı. Kartta tek sonuç göster, ayrıntıyı dokununca aç. Gereksiz bildirim ve komut ekleme.
+- **Fresh · Kişisel Uyku Ritmi (2026-12-13, yerel)** — `~/.codex/visualizations/2026/12/12/01a26c4e-6081-70d2-b7e7-7496306a083d/ritim.html`
+  1. Bugün içindeki Uyku kartı için Tek cümle ⭐, Saat aralığı ve Haftalık ritim. Günlük uyku süresi, sleep_start_gmt ve varsa uyku puanı kullanılabilir. Farklı kaynakların puanlarını karıştırma. Yeterli karşılaştırılabilir geçmiş veya anlamlı bulgu yoksa ek satırı gizle.
+  2. Temsili verilerle JSC, kök kimliği, Chrome 320/390/430 px açık ve koyu görünüm, ayrıntı ve dönüş kontrol edildi. Gerçek bulgu seçimi ve veri yeterlilik eşikleri henüz geliştirilmedi. Android hatırlatıcısı, Profesyonel ve canlı sürüm değişmedi. Beta kapalı.
 - **Fresh · Uyku geri bildirimi (2026-12-13)** — Kullanıcı yatış saatini erteleme ve sık bildirimlerle yönlendirme fikrini uygun bulmadı. Yeni öneri, Bugün ekranındaki mevcut Uyku kartında yeterli veri varsa son geceyi kişisel ortalamayla karşılaştırmak. Ek bildirim, saat seçimi veya yanıt gerektirmez. Karta dokununca Uyku ayrıntısı açılır. Henüz uygulanmadı.
 - **Fresh · Uykuya hazırlık (2026-12-13, yerel)** — `~/.codex/visualizations/2026/12/12/01a26c4e-6081-70d2-b7e7-7496306a083d/uyku-plani.html`
   1. İnceleme · Android’de reminders.js bugünkü uyku 6 saatten kısa veya puan 60’ın altındaysa seçilen saatte tek bildirim planlıyor. Süre varsa yalnız puan tetiklediğinde de süreyi yazıyor ve genel panele gidiyor. Garmin puanı ile Health Connect üzerinden VitalArc tahminini ayır. Bunlar uygulama kuralları.
@@ -60,7 +64,7 @@
   1. İnceleme · Garmin yoklama planı gündüz 2 dk, gece 6 dk. Android Health Connect değişiklik izleyicisi 15 dk, sürekli metriklerde tam eşitleme aralığı en az 30 dk. Bunlar ölçüm sıklığını garanti etmez. Günlük toplam ve Garmin günlük hareketsiz süre toplamı kesintisiz hareketsizliği göstermez. Ayrı bir hareket veya hedef telefon bildirimi bulunmadı. Kod ve migrasyonlar incelendi, cihaz gecikmesi ölçülmedi.
   2. Taslak · Tek bildirim ⭐, Gün planı ve Ara hedef. Planlı molayı hedefe yaklaşma mesajıyla birleştirme, gecikmede sessiz kalma, güncel adım geldiğinde ertelemeyi iptal etme ve günde tek kutlama önerildi. Gerçek hareketsizlik uyarısı için zaman aralığını kapsayan güvenilir hareket verisi gerekir. Bugünkü hedef için getUserGoals().steps kullan, toparlanma gününde temel hedefi değiştirme. Hedef değişiminde bildirim üretme.
   3. Doğrulama · JSC, kök kimliği ve Chrome’da 320/390/430 px açık ve koyu görünüm, isimsiz bildirimden adım ayrıntısına geçiş, erteleme, susturma, geri alma, toparlanma ve gecikme senaryoları. Temsili veriler. Ürün ve Profesyonel değişmedi, sahip betası kapalı. Push ve dağıtım yok.
-- **Fresh · Oturum devri (2026-12-13)** — 41. grup için kullanıcı değerlendirmesini bekle. Sonraki ekran belirlenmedi. Yalnız yerel prototip ve bu dosyadaki kayıtlarla ilerle. Yayın, push ve beta etkinleştirme yok.
+- **Fresh · Oturum devri (2026-12-13)** — 41. grupta sessiz kart yönü onaylandı. Düzen seçimi açık. Sonraki ekran belirlenmedi. Yalnız yerel prototip ve bu dosyadaki kayıtlarla ilerle. Yayın, push ve beta etkinleştirme yok.
   - İlk tasarımlar `~/.codex/visualizations/2026/12/12/01a26b2f-0f5f-7f12-972c-4a41729334c8/` içinde.
   - Son tasarımlar `~/.codex/visualizations/2026/12/12/01a26be2-2358-7b00-9125-d17437c32e24/` içinde. Önce `su-hatirlatma.html`, `olcum-akisi.html`, `merkez.html` ve `hedefler.html` dosyalarını incele.
 - **Fresh · Akıllı su hatırlatıcısı (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/su-hatirlatma.html`
