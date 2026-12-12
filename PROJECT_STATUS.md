@@ -18,7 +18,7 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 26 ekran grubu yapıldı, 27. grup seçimde. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 27 ekran grubu yapıldı, 28. grup seçimde. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
@@ -35,7 +35,12 @@
   - [x] Kişisel bulgular (1) · Özet seçildi.
   - [x] Su takibi (1) · Antrenman seçildi. Su kayıtlarını VitalArc sağlar.
   - [x] Antrenman sonrası özet (1) · Su kaydı seçildi.
-  - [ ] Kilometreler · Düzen seçimi bekleniyor.
+  - [x] Kilometreler (1) · Son incelenen Tablo düzeni çalışma varsayımı, kesin seçim belirtilmedi.
+  - [ ] Antrenman yükü · Düzen seçimi bekleniyor.
+- **Fresh · Antrenman yükü (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/yuk.html` temsili seanslar.
+  1. Motor Garmin yük puanını aktarır, elle girişte yük boş kalır. Supabase salt okunur toplu kontrolde son 35 günde puanlı ve süresi olup puanı eksik kayıtlar bulundu.
+  2. Haftalar, Seanslar ve Kapsam hazırlandı. Antrenman özetinde Haftalar, dokununca Seanslar ve puanlı kayıt sayısı önerildi. Süre tüm süreli seansları kapsar. Mevcut renderWorkoutLoadBalance geçmiş yokken güncel toplamı referans alabiliyor. Fresh için geçmiş yetersizken oranı ve denge yorumunu gizleme önerildi.
+  3. JSC ve kök kimliği, Chrome’da 320/390/430 px açık/koyu, hafta seçimi, yük ve süre geçişi, puansız seans ayrıntısı ve hesaplama açıklaması denendi. Profesyonel ve canlı sürüm değişmedi. Beta kapalı.
 - **Fresh · Kilometreler (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/kilometre.html` örnek koşu.
   1. Motor ve Supabase bölüm alanları salt okunur incelendi. Garmin ayrıntılarından süre, tempo, nabız, kadans, çıkış ve iniş üretilebiliyor. Gerçek tur kayıtları farklı uzunlukta olabilir.
   2. Tempo (öneri), Tablo ve Bölüm hazırlandı. Kısmi son bölüm hız sıralamasına ve çubuk ölçeğine katılmaz. Çıkış ve iniş ayrıdır. Mevcut seans ayrıntısından açılması, kayıt yoksa bölüm üretilmemesi öneriliyor.
