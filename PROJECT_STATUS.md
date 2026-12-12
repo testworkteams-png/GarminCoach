@@ -18,7 +18,7 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 46 ekran grubunun taslağı hazır. Kişisel Uyku Ritmi yönü onaylandı, kart düzeni açık. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 47 ekran grubunun taslağı hazır. Kişisel Uyku Ritmi yönü onaylandı, kart düzeni açık. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
@@ -54,7 +54,12 @@
   - [x] 43. İlk kurulum, kullanıcı anketi ve izinler · Önce hedef, yarım kalan kurulumda Serbest sıra onaylandı.
   - [x] 44. Döngü takibi · Bugün, dokununca Takvim ve Geçmiş onaylandı. Telefon bildirimi gönderilmez.
   - [x] 45. Ana sayfa düzenleme ve kısayollar · Yerinde düzenleme, hazır düzenler ve kısayolların birlikte sunulması onaylandı. Android widget seçimi ayrı tutulacak.
-  - [x] 46. Gelişmiş analizler · Üç taslak hazır, seçim açık.
+  - [x] 46. Gelişmiş analizler · Tek bulgu → Grafikte incele → Gün gün karşılaştır akışı onaylandı.
+  - [x] 47. Burç kartı ve geçen yaş raporu · Üç taslak hazır, seçim açık.
+- **Fresh · Geçen yaşın raporu (2026-12-13, yerel)** — `~/.codex/visualizations/2026/12/12/01a26c4e-6081-70d2-b7e7-7496306a083d/yas.html`
+  1. Rapor son tamamlanmış iki doğum günü arasını kapsıyor. Mevcut ageYearReport ilk ve son 21 satırı kullanıyor, seyrek veride bu aralıklar üç haftaya karşılık gelmeyebilir ve örtüşebilir. Fresh için ilk ve son 21 takvim gününü ayrı hesapla. Yeterli kayıt yoksa değişim gösterme. Ölçüm başına gün sayıları ve gerçek sıfır adımların ortalamaya katılması için motor değişikliği gerekecek.
+  2. Yılın özeti ⭐, Anılar ve Değişim. Profil üzerinden her planda sürekli rapor erişimi önerildi. Örnek Yay madalyonları profile-device.js üzerinden alındı. Pro altın, Plus gümüş, Temel rozetsiz. Burç sağlık yorumlarını etkilemez. Doğum tarihi yoksa Profil alanına geçiş.
+  3. JSC ve kök kimliği, Chrome 320/390/430 px açık ve koyu görünümde üyelik, rozet gizleme, rapor, az veri, tarih eksikliği ve dönüş akışları kontrol edildi. Temsili veriler. Canlı veri ve model çağrısı yok. Profesyonel ve beta değişmedi.
 - **Fresh · Gelişmiş analizler (2026-12-13, yerel)** — `~/.codex/visualizations/2026/12/12/01a26c4e-6081-70d2-b7e7-7496306a083d/analiz.html`
   1. Mevcut renderCorrelationMatrix adım ile ertesi sabah nabzında bir sonraki satırı kullanıyor. Tarih boşluklarında yanlış eşleşme riski var. Trend Lab boşlukları birleştirebiliyor. Fresh için kesin takvim tarihi, karşılaştırmaya giren gün sayısı ve ayrı birimler önerildi. HRV birimini kaynakla doğrula, ilişkiyi nedensellik gibi yazma.
   2. Tek bulgu ⭐, Eşzamanlı grafik, Gün gün. Temsili Garmin verisinde 14 günlük gruplama örneği, 7/14 günlük grafik ve tablo, altı ölçüm, aynı veya ertesi tarih. Örnek grup karşılaştırması ortancayı ve grup başına en az dört kaydı kullanır. Üründe daily-finding.js değişkenlik ve anlamlı fark kontrolleri korunmalı. Cihazda bulunmayan ölçümleri sunma.
@@ -97,9 +102,9 @@
   1. İnceleme · Garmin yoklama planı gündüz 2 dk, gece 6 dk. Android Health Connect değişiklik izleyicisi 15 dk, sürekli metriklerde tam eşitleme aralığı en az 30 dk. Bunlar ölçüm sıklığını garanti etmez. Günlük toplam ve Garmin günlük hareketsiz süre toplamı kesintisiz hareketsizliği göstermez. Ayrı bir hareket veya hedef telefon bildirimi bulunmadı. Kod ve migrasyonlar incelendi, cihaz gecikmesi ölçülmedi.
   2. Taslak · Tek bildirim ⭐, Gün planı ve Ara hedef. Planlı molayı hedefe yaklaşma mesajıyla birleştirme, gecikmede sessiz kalma, güncel adım geldiğinde ertelemeyi iptal etme ve günde tek kutlama önerildi. Gerçek hareketsizlik uyarısı için zaman aralığını kapsayan güvenilir hareket verisi gerekir. Bugünkü hedef için getUserGoals().steps kullan, toparlanma gününde temel hedefi değiştirme. Hedef değişiminde bildirim üretme.
   3. Doğrulama · JSC, kök kimliği ve Chrome’da 320/390/430 px açık ve koyu görünüm, isimsiz bildirimden adım ayrıntısına geçiş, erteleme, susturma, geri alma, toparlanma ve gecikme senaryoları. Temsili veriler. Ürün ve Profesyonel değişmedi, sahip betası kapalı. Push ve dağıtım yok.
-- **Fresh · Oturum devri (2026-12-13)** — 44. grubun istatistik ve Koç kararı onaylandı. 46. grup için düzen seçimi açık. Sırada 47. grup burç kartı ve geçen yaş raporu var. Yalnız yerel prototip ve bu dosyadaki kayıtlarla ilerle. Yayın, push ve beta etkinleştirme yok.
+- **Fresh · Oturum devri (2026-12-13)** — 46. grup onaylandı. 47. grup için düzen seçimi açık. Sırada 48. grup tansiyon doktor takip planı ve PDF raporu var. Yalnız yerel prototip ve bu dosyadaki kayıtlarla ilerle. Yayın, push ve beta etkinleştirme yok.
 - **Fresh · Mevcut ekran envanteri (2026-12-13)** — Yerel uygulama kodu ve prototip kapsamı karşılaştırıldı. Beş ana sekme taslaklı. Aşağıdaki gruplar iş planı önerisidir, yeni ekran veya özellik sayısı değildir.
-  - Ayrı taslağı bulunmayanlar · Burç kartı ve geçen yaş raporu.
+  - Öncelikli eksik altı grubun yerel taslakları 42–47 arasında hazırlandı.
   - Kısmi · Tansiyon doktor planı ve PDF, Mücadele grup işlemleri, ayrıntılı raporlar, ekleme/düzenleme ve tarama onayları, bağlantı kurulumu ve teşhis, profil/hesap ve gelişmiş ayarlar (konum, eşikler, YZ, üyelik ve güncelleme dahil).
   - Yönetim paneli ayrı kapsam. Bağımsız davet ve gizlilik sayfaları mobil sekme sayımına dahil edilmedi. Mevcut eksik ekranlarla devam ediliyor.
   - İlk tasarımlar `~/.codex/visualizations/2026/12/12/01a26b2f-0f5f-7f12-972c-4a41729334c8/` içinde.
