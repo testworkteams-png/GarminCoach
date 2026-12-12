@@ -18,7 +18,7 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 31 ekran grubu yapıldı, 32. grup seçimde. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 32 ekran grubu yapıldı, 33. grup seçimde. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
@@ -40,7 +40,12 @@
   - [x] Harcanan kalori (1) · Son incelenen Kaynaklar esas alındı, kesin seçim belirtilmedi.
   - [x] Vital Enerji ve stres (1) · Gün düzeni temel alındı. Cihaz senaryoları aynı gruptadır.
   - [x] Gece toparlanması (HRV) (1) · Uyku çalışma tercihi olarak alındı, kesin seçim belirtilmedi.
-  - [ ] Oksijen ve solunum · Düzen seçimi bekleniyor.
+  - [x] Oksijen ve solunum (1) · Değişim çalışma tercihi olarak alındı, kesin seçim belirtilmedi.
+  - [ ] Cilt sıcaklığı · Düzen seçimi bekleniyor.
+- **Fresh · Cilt sıcaklığı (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/cilt.html` temsili kayıtlar.
+  1. Garmin uyku kaydından cilt sıcaklığı sapması gelir. Son 35 günün Supabase salt okunur toplu kontrolünde Health Connect kaynaklı sapma alanı, sıfır fark, eksik kayıt ve uyku, HRV, dinlenik nabızla birlikte kayıt bulundu. Marka bazında kapsam çıkarılmadı.
+  2. Referans (öneri), Hafta ve Değişim. Uyku ekranında eksik kaydı sıfıra çevirme. Cihazın kişisel referansından sapmayı ve önceki geceden farkı ayrı etiketle. Farklı cihaz referanslarını birbirine bağlama.
+  3. JSC, kök kimliği, Chrome’da 320/390/430 px açık/koyu, tarih seçimi, sıfır fark, eksik kayıt, karşılaştırma ve açıklama kontrol edildi. Profesyonel ve canlı sürüm değişmedi. Beta kapalı.
 - **Fresh · Oksijen ve solunum (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/oksijen.html` temsili kayıtlar.
   1. Garmin motoru ortalama ve en düşük SpO₂ için önce günlük özete, eksik alanda uyku kaydına bakar. Gece solunumu uyku kaydından gelir. Son 35 gün için Supabase salt okunur toplu kontrolde iki ölçümün birlikte ve ayrı geldiği günler ile Health Connect kaynaklı SpO₂ bulundu.
   2. İkili (öneri), Hafta ve Değişim. Uyku ekranında yalnız uykuya ait olduğu doğrulanan oksijeni gece olarak göster. İleride her SpO₂ alanının ölçüm dönemini ayrı saklama önerildi. Eksik ölçümde fark hesaplanmaz.
