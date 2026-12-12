@@ -18,7 +18,7 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 37 ekran grubunun taslağı hazır, 38. grup seçimde. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 38 ekran grubunun taslağı hazır, 39. grup seçimde. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
@@ -46,7 +46,12 @@
   - [x] Antrenman hazırlığı ve toparlanma süresi (1) · Garmin örneği yalnız veri geldiğinde değerlendirilecek. Kesin düzen belirtilmedi.
   - [x] Açık hava (1) · Saatlik düzen, seçilen saate göre kıyafet önerisi ve süre seçimi olmadan karşılaştırma.
   - [x] VitalArc Koç ve günlük analiz (1) · Özet, Ölçümler ve Sohbet tek akışta onaylandı.
-  - [ ] Bildirim merkezi · Gün gün (öneri), Konular ve Önizleme seçimde.
+  - [x] Bildirim merkezi (1) · Ölçüm yönlendirmesi onaylandı. Liste düzeni kesinleşmedi.
+  - [ ] Akıllı su hatırlatıcısı · Son kayıt (öneri), Sabit saat ve Antrenman seçimde.
+- **Fresh · Akıllı su hatırlatıcısı (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/su-hatirlatma.html`
+  1. Su kaynağı VitalArc. `hydration_logs` içinde zamanlı uygulama ve bildirim kayıtları ile antrenman bağlantısı doğrulandı. `refreshHydrationToday()` şu an yalnızca kimlik, miktar ve tarihi okuyor. Zamanlama ve seans kontrolü için `created_at` ve `activity_id` de gerekli.
+  2. Öneri · Uygulama, widget veya bildirimden gelen her su kaydı seçilen süreyi yeniden başlatsın. Sabit saat isteğe bağlı kalsın. Antrenmanda seansa bağlı kayıt varsa veya mevcut antrenman bildirimi su işlemi sunuyorsa ek bildirim gönderilmesin.
+  3. İsimsiz bildirimden su takibine geçiş, iki miktarla hızlı kayıt, erteleme, geri alma, bugün susturma ve hedefte durma yerel örneklerle sınandı. Açık ve koyu görünüm 320, 390 ve 430 px genişliklerde kontrol edildi. Ürün, beta ve canlı zamanlayıcılar değişmedi.
 - **Fresh · Hızlı işlem akışı (2026-12-13, onaylanan yönlendirme)** — `01a26be2-2358-7b00-9125-d17437c32e24/olcum-akisi.html` bildirim merkezi kapsamında ayrı önizleme. Liste düzeni seçimi açık.
   1. İsimsiz bildirim gövdesi ve birincil düğme aynı hedefi açar. OMRON için Ölç, akıllı tartı için Tartıl, manuel takipte Değer gir veya Kilo gir kullanılır. Diğer bildirimlerde de ilgili ayrıntıya yönlendir.
   2. Düğme ölçüm yapmaz. Taslakta örnek aktarım veya manuel kayıt sonrası hatırlatma kapanır. Ertele ve Atla kayıt üretmez. Android bağlantısı, zaman dilimi eşlemesi ve gerçek kayıtla erteleme iptali uygulama aşamasına bırakıldı.
