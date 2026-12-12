@@ -47,6 +47,11 @@
   - [x] Açık hava (1) · Saatlik düzen, seçilen saate göre kıyafet önerisi ve süre seçimi olmadan karşılaştırma.
   - [x] VitalArc Koç ve günlük analiz (1) · Özet, Ölçümler ve Sohbet tek akışta onaylandı.
   - [ ] Bildirim merkezi · Gün gün (öneri), Konular ve Önizleme seçimde.
+- **Fresh · Bildirim incelemesi (2026-12-13, uygulama öncesi)** — Karar: telefon ve uygulama içi bildirimlerin başlık, kısa ve genişletilmiş metninde alıcıya adıyla hitap edilmez. Mücadelede olayı başlatan kişinin adı ayrı konudur. Canlı şablonlar henüz değiştirilmedi.
+  1. Kaynaklar: garmin-coach-engine, ai-insights-engine ve Android iş akışı. İlk ad sabah, YZ özeti, sağlık, tansiyon, haftalık ve aylık başlıklara eklenebiliyor. Üretilen metin ve yedek antrenman özeti de hitap içerebilir. Bildirim metnini rapor içeriğinden ayrı kısalt.
+  2. Ayarlardaki sabah anahtarı zamanlanmış AI_INSIGHT içindir. Uyanış sonrası MORNING_REPORT ayrı çalışıyor. Son 30 günün salt okunur toplu kontrolünde aynı hesap ve rapor tarihinde her iki türde SENT bulundu. Bu durum cihazda gösterim kanıtı değildir. Tek sabah bildirimi önerisi onay bekliyor.
+  3. Diğer sunucu türleri antrenman, haftalık ve aylık rapor, sağlık, yeni tansiyon, mücadele, yönetici duyurusu, sürüm ve yalnız yöneticiye sıfırlama talebi. Haftalık zamanlayıcı aktif, incelenen dönemde haftalık gönderim kaydı görülmedi. Tür tercihleri kapatılan bildirimler kutuda kalabilir. Tartı YZ yorumu uygulama içidir.
+  4. Cihazda planlananlar ilaç/takviye, tartı, genel tansiyon, doktor planı ve erken yat. Su hızlı işlemleri sabah ve antrenman bildirimlerinde. İzin veya zamanlayıcı değiştirilmedi, test bildirimi gönderilmedi. Yeni özellik talepleri ve merkez düzeni bekleniyor.
 - **Fresh · Bildirim merkezi (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/merkez.html` üst zilden açılacak liste. Bildirim tercihleri ayrı kalır. Sonraki taslaklarda önerilen seçeneği açıkça belirt.
   1. Mevcut sorgu son 25 kaydı alır. Okunmuş kayıtlar yedi günle sınırlıdır. Supabase salt okunur toplu kontrolde sabah raporu, seans bağlantılı rapor ve mücadele türleri görüldü. İçerik okunmadı.
   2. Gün gün (öneri), Konular ve Önizleme örnek kayıtlarla denendi. Ayrıntılar yerel önizlemedir. Sabah raporundan ilgili tarihli Koç özetine, antrenmandan seansa geçiş önerildi. Geri alma ve okunmadı işaretleme yalnız taslakta.
