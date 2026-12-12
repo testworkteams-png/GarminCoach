@@ -18,7 +18,7 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 25 ekran grubu yapıldı, 26. grup seçimde. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 26 ekran grubu yapıldı, 27. grup seçimde. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
@@ -34,10 +34,15 @@
   - [x] Ölçüm kaynakları (1) · Tek kaynakta Kapsam, yeterli ortak veride Fark, ayrıntıda Gün gün onaylandı.
   - [x] Kişisel bulgular (1) · Özet seçildi.
   - [x] Su takibi (1) · Antrenman seçildi. Su kayıtlarını VitalArc sağlar.
-  - [ ] Antrenman sonrası özet · Düzen seçimi bekleniyor.
+  - [x] Antrenman sonrası özet (1) · Su kaydı seçildi.
+  - [ ] Kilometreler · Düzen seçimi bekleniyor.
+- **Fresh · Kilometreler (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/kilometre.html` örnek koşu.
+  1. Motor ve Supabase bölüm alanları salt okunur incelendi. Garmin ayrıntılarından süre, tempo, nabız, kadans, çıkış ve iniş üretilebiliyor. Gerçek tur kayıtları farklı uzunlukta olabilir.
+  2. Tempo (öneri), Tablo ve Bölüm hazırlandı. Kısmi son bölüm hız sıralamasına ve çubuk ölçeğine katılmaz. Çıkış ve iniş ayrıdır. Mevcut seans ayrıntısından açılması, kayıt yoksa bölüm üretilmemesi öneriliyor.
+  3. Çubuk taşması düzeltildi. JSC ve kök kimliği, Chrome’da 320/390/430 px açık/koyu, bölüm seçimi, kısmi mesafe, eksik kadans, açıklama ve geri dönüş kontrol edildi. Beta kapalı.
 - **Fresh · Antrenman sonrası özet (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/seans.html` ayrı prototip.
   1. Supabase üzerinde seans ölçümleri, önceki nabız, tahmini ek miktar ve antrenmana bağlı su kayıtlarının varlığı salt okunur kontrol edildi. Motor aynı spor türünü eşleştiriyor. Karşılaştırmada mesafe benzerliği de öneriliyor.
-  2. Seans (öneri), Karşılaştırma ve Su kaydı aynı örnek koşuyu kullanır. Günlük toplam bağlı kaydı bir kez içerir. Seans ayrıntısı ve ana sayfada ortak tahmin kaynağı kullanılması, tahmin yoksa sadece kayıt gösterilmesi önerildi.
+  2. Seans, Karşılaştırma ve Su kaydı (seçildi) aynı örnek koşuyu kullanır. Günlük toplam bağlı kaydı bir kez içerir. Seans ayrıntısı ve ana sayfada ortak tahmin kaynağı kullanılması, tahmin yoksa sadece kayıt gösterilmesi önerildi.
   3. JSC, kök kimliği, Chrome’da 320/390/430 px açık/koyu, su ekleme ve geri alma, karşılaştırma, tahminsiz örnek ve geri dönüş denendi. Gerçek kayıt yazılmadı. Beta kapalı.
 - **Fresh · Su takibi (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/su.html` ayrı prototip.
   1. Supabase salt okunur kontrolde uygulama, bildirim ve antrenman bağlantılı kayıtlar doğrulandı. Su girişi VitalArc özelliğidir. Saatten su kaydı aktarılmaz. Mevcut yedi günlük sorguda ayrıntı için created_at, source, activity_id de okunmalı. Kayıt zamanı içme zamanından farklı olabilir.
