@@ -18,7 +18,7 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 21 ekran grubu yapıldı, 22. grup seçimde. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 22 ekran grubu yapıldı, 23. grup seçimde. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
@@ -30,10 +30,17 @@
   - [x] Cihazlar ve bağlantılar (1) · Bağlantılar seçildi.
   - [x] Bildirimler ve hatırlatıcılar (1) · Esnek sıklık tasarımı tamamlandı. Ölçüm sonrası atlama süreleri taslak varsayımıdır.
   - [x] Hesap, üyelik ve gizlilik (1) · Gizlilik seçildi.
-  - [ ] Hedeflerim · Düzen seçimi bekleniyor.
+  - [x] Hedeflerim (1) · İlerleme seçildi.
+  - [ ] Ölçüm kaynakları · Düzen seçimi bekleniyor.
+- **Fresh · Veriyle tasarım incelemesi (2026-12-13)** — Yeni ekranlarda cihazdan gelen veriyi, kayıtlardan hesaplanabilenleri ve eksik veri davranışını ayır. Önceki ekranlara ilişkin geliştirme önerilerini de kaydet.
+- **Fresh · Ölçüm kaynakları (yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/kaynaklar.html` örnek verili ayrı prototip.
+  1. `watch-compare.js`, motor ve Supabase kaynak alanları salt okunur incelendi. 12 Kasım–11 Aralık 2026 penceresinde Fitbit ile Samsung Health için karşılaştırma eşiğini yalnız adım geçti. Bu gözlem genel cihaz yeteneği değildir. Garmin bulut verileri ile kaynak tablosu ayrı değerlendirilir.
+  2. Kapsam, Fark ve Gün gün tasarlandı. Öneri tek kaynakta Kapsam, en az üç ortak uygun günde Fark ve dokununca günlük döküm. Bugün hesaba katılmaz. İkinci kaynak yoksa boş sütun gösterilmez. Taslaktaki üç veri durumu yalnız önizleme içindir.
+  3. Cihazlar ekranında gelen ölçümleri kayıt türüne göre gösterme, Tüm Kayıtlar’da kaynak ayrıntısı, Raporlar’da karşılaştırılan gün sayısı önerildi. Önceki ekranlara henüz uygulanmadı.
+  4. JSC, kök kimliği ve Chrome’da 320/390/430 px açık/koyu, örnek fark, yetersiz veri, tek kaynak ve geri dönüş kontrol edildi. Canlı değişiklik yok.
 - **Fresh · Hedeflerim (yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/hedefler.html` ayrı prototip.
   1. Profildeki günlük adım, haftalık aktif dakika ve isteğe bağlı kilo hedeflerinin sınırları ile artış aralıkları korundu.
-  2. İlerleme (öneri), Kompakt ve Odak düzenleri hazırlandı. Akıllı hedefler sabit örnekler kullanır. Elle belirlenen değerler önizleme süresince saklanır.
+  2. İlerleme (seçildi), Kompakt ve Odak düzenleri hazırlandı. Akıllı hedefler sabit örnekler kullanır. Elle belirlenen değerler önizleme süresince saklanır.
   3. JSC, kök kimliği, Chrome’da 320/390/430 px açık/koyu görünüm, düzenleme, kaydetme, vazgeçme, kilo hedefini kaldırma ve akıllı hedef geçişi denendi. Hesap ve canlı sürüm değişmedi.
 - **Fresh · Hesap, üyelik ve gizlilik (yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/hesap.html` ayrı prototip.
   1. Mevcut üyelik, hesap, veri dışa aktarma ve Mücadele paylaşımı seçenekleri incelendi.
