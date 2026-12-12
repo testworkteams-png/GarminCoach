@@ -18,9 +18,16 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Hızlı ekle (2026-12-12, yerel)** — Alt menüdeki Ekle için `01a26be2-2358-7b00-9125-d17437c32e24/ekle.html` ayrı prototip. Seçim bekleniyor.
+- **Fresh · Ekran listesi (2026-12-12)** — 14 ekran grubu yapıldı, 15. grup seçimde. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+  - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
+  - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
+  - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
+  - [x] Hızlı Ekle (1)
+  - [ ] Sağlık özeti (seçim bekliyor), ardından Mücadele öneriliyor.
+- **Fresh · Sağlık özeti** — Birleşik taslağın bağlantı listesinden yola çıkılarak `01a26be2-2358-7b00-9125-d17437c32e24/saglik.html` hazırlandı. Matris (öneri), Günlük özet ve Son kayıtlar. Yedi kayıt türü örnek kaynak özetine açılır. Ayrıntı modülleriyle henüz birleştirilmedi. Dar ekran geçiş testi sonrası yükseklikler eşitlendi. JSC, kök kimliği, Chrome’da 320/390/430 px açık/koyu görünüm, geçiş ve geri dönüş kontrolleri geçti. Beta kapalı.
+- **Fresh · Hızlı ekle (2026-12-12, yerel)** — Alt menüdeki Ekle için `01a26be2-2358-7b00-9125-d17437c32e24/ekle.html` ayrı prototip. Matris seçildi.
   1. Mevcut elle giriş, EKG ve tahlil dosyaları, tansiyon ve tartı fotoğrafı yolları ile önceki Fresh taslağının su ekleme ve geri alma akışı incelendi.
-  2. Matris sekiz işlem gösterir. Kısayollar (öneri) suyu tek dokunuşla ekler, tansiyon, tartı ve antrenmanı öne çıkarır. Yöntem elle giriş ile dosya yollarını ayırır. Kısayol sırası örnektir. Formlar ve dosyalar temsili, kayıtlar geçicidir.
+  2. Matris (seçildi) sekiz işlem gösterir. Kısayollar suyu tek dokunuşla ekler, tansiyon, tartı ve antrenmanı öne çıkarır. Yöntem elle giriş ile dosya yollarını ayırır. Kısayol sırası örnektir. Formlar ve dosyalar temsili, kayıtlar geçicidir.
   3. Yerel JSC ve Chrome’da 320/390/430 px açık/koyu görünüm, açma ve kapatma, örnek kayıt ekleme ve geri alma, iki fotoğraf yolu ve su işlemleri kontrol edildi. Gerçek cihaz ve dosya testi yapılmadı. Profesyonel tema ve v326 değişmedi, beta açılmadı.
 - **Fresh · Rekorlar (2026-12-12, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/rekorlar.html` ayrı prototip. Son rekor seçildi.
   1. Mevcut branş ve hareket rekorları incelendi. Kürekte 500 m temposu seans ortalamasından gelir. Kuvvette toplam hacim, eşitlikte toplam tekrar belirleyicidir.
