@@ -18,7 +18,7 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 17 ekran grubu yapıldı, 18. grup seçimde. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 18 ekran grubu yapıldı, 19. grup seçimde. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
@@ -26,10 +26,15 @@
   - [x] Sağlık özeti (1) · Matris seçildi.
   - [x] Mücadele (1) · Oval pist, satır içi günlük döküm ve yarış sonunda kürsü onaylandı.
   - [x] Raporlar (1) · Bulgu seçildi.
-  - [ ] Tüm kayıtlar · Düzen seçimi bekleniyor.
+  - [x] Tüm kayıtlar (1) · Kaynak seçildi.
+  - [ ] Cihazlar ve bağlantılar · Düzen seçimi bekleniyor.
+- **Fresh · Cihazlar ve bağlantılar (yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/cihazlar.html` ayrı prototip.
+  1. Ana saat, ikinci saat ve Health Connect ölçüm cihazlarının rolleri incelendi.
+  2. Ana saat (öneri), Ölçüm kaynakları ve Bağlantılar düzenleri hazırlandı. Cihaz ayrıntısında son kayıt ve son eşitleme ayrı gösterilir.
+  3. JSC, kök kimliği ve Chrome’da 320/390/430 px açık/koyu görünüm, cihaz ayrıntıları, bağlantı kontrolü, geri dönüş ve örnek eşitleme denendi. Gerçek cihazlara bağlanılmadı. Beta kapalı.
 - **Fresh · Tüm kayıtlar (yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/kayitlar.html` ayrı prototip.
   1. Mevcut arşivdeki altı ölçüm, dönemler ve gün ayrıntısı incelendi.
-  2. Tablo (öneri) üçer ölçümlük iki sütun grubu ve açılır gün ayrıntısı sunar. Günlük seçilen tarihi, Kaynak ise cihazları öne çıkarır. Örnek kayıtlar kullanıldı. CSV ve belgeler bu karşılaştırmaya dahil edilmedi.
+  2. Tablo üçer ölçümlük iki sütun grubu ve açılır gün ayrıntısı sunar. Günlük seçilen tarihi, Kaynak (seçildi) ise cihazları öne çıkarır. Örnek kayıtlar kullanıldı. CSV ve belgeler bu karşılaştırmaya dahil edilmedi.
   3. Kaynak satırları sıkılaştırıldı. JSC, kök kimliği, Chrome’da 320/390/430 px açık/koyu görünüm, filtreler, sayfalama, gün seçimi, sütun hizaları ve başlangıç yükseklikleri kontrol edildi. Beta kapalı.
 - **Fresh · Raporlar (yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/raporlar.html` ayrı prototip.
   1. Önceki haftalık adım özeti ve uygulamanın Gün / Hafta / Ay / Yıl dönemleri incelendi.
