@@ -18,7 +18,7 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 32 ekran grubu yapıldı, 33. grup seçimde. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 33 ekran grubu yapıldı, 34. grup seçimde. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
@@ -41,7 +41,12 @@
   - [x] Vital Enerji ve stres (1) · Gün düzeni temel alındı. Cihaz senaryoları aynı gruptadır.
   - [x] Gece toparlanması (HRV) (1) · Uyku çalışma tercihi olarak alındı, kesin seçim belirtilmedi.
   - [x] Oksijen ve solunum (1) · Değişim çalışma tercihi olarak alındı, kesin seçim belirtilmedi.
-  - [ ] Cilt sıcaklığı · Düzen seçimi bekleniyor.
+  - [x] Cilt sıcaklığı (1) · Değişim çalışma tercihi olarak alındı, kesin seçim belirtilmedi.
+  - [ ] Kondisyon ve VO₂ Max · Düzen seçimi bekleniyor.
+- **Fresh · Kondisyon ve VO₂ Max (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/kondisyon.html` temsili kayıtlar.
+  1. Garmin motoru genel ve bisiklet tahminlerini tek alana indirger, son tahmin sonraki günlere taşınabilir. Supabase salt okunur toplu kontrolde son 90 günde VO₂ Max, dayanıklılık ve fitness yaşı birlikte, ayrıca dayanıklılıksız VO₂ Max ve Health Connect kaynaklı VO₂ Max kayıtları bulundu.
+  2. Özet, Kayıtlar ve Değişim (öneri). 30 ve 90 günün ilk ve son kaydını karşılaştır. Kayıt gününü ölçüm tarihi olarak sunma. Branşa göre kıyas için kaynak, branş ve asıl ölçüm tarihi saklanmalı. Eksik yardımcı değerleri üretme.
+  3. JSC ve kök kimliği, Chrome’da 320/390/430 px açık/koyu, dönem farkları, satır seçimi, eksik dayanıklılık ve kaynak açıklaması denendi. Profesyonel ve canlı sürüm değişmedi. Beta kapalı.
 - **Fresh · Cilt sıcaklığı (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/cilt.html` temsili kayıtlar.
   1. Garmin uyku kaydından cilt sıcaklığı sapması gelir. Son 35 günün Supabase salt okunur toplu kontrolünde Health Connect kaynaklı sapma alanı, sıfır fark, eksik kayıt ve uyku, HRV, dinlenik nabızla birlikte kayıt bulundu. Marka bazında kapsam çıkarılmadı.
   2. Referans (öneri), Hafta ve Değişim. Uyku ekranında eksik kaydı sıfıra çevirme. Cihazın kişisel referansından sapmayı ve önceki geceden farkı ayrı etiketle. Farklı cihaz referanslarını birbirine bağlama.
