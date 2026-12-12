@@ -49,7 +49,8 @@
   - [x] Bildirim merkezi (1) · Ölçüm yönlendirmesi onaylandı. Liste düzeni kesinleşmedi.
   - [x] Akıllı su hatırlatıcısı (1) · Taslak beğenildi. Üç seçeneği tek akışta birleştirme önerisi kesinleşmedi.
   - [x] 40. Hareketsizlik ve günlük adım hedefi bildirimleri · Tek bildirim ve küçük ara hedefler birlikte onaylandı.
-  - [x] 41. Uykuya hazırlık · Üç taslak hazır, seçim açık.
+  - [x] 41. Uykuya hazırlık · İlk taslaklar gözden geçirildi. Sessiz alternatif onay bekliyor.
+- **Fresh · Uyku geri bildirimi (2026-12-13)** — Kullanıcı yatış saatini erteleme ve sık bildirimlerle yönlendirme fikrini uygun bulmadı. Yeni öneri, Bugün ekranındaki mevcut Uyku kartında yeterli veri varsa son geceyi kişisel ortalamayla karşılaştırmak. Ek bildirim, saat seçimi veya yanıt gerektirmez. Karta dokununca Uyku ayrıntısı açılır. Henüz uygulanmadı.
 - **Fresh · Uykuya hazırlık (2026-12-13, yerel)** — `~/.codex/visualizations/2026/12/12/01a26c4e-6081-70d2-b7e7-7496306a083d/uyku-plani.html`
   1. İnceleme · Android’de reminders.js bugünkü uyku 6 saatten kısa veya puan 60’ın altındaysa seçilen saatte tek bildirim planlıyor. Süre varsa yalnız puan tetiklediğinde de süreyi yazıyor ve genel panele gidiyor. Garmin puanı ile Health Connect üzerinden VitalArc tahminini ayır. Bunlar uygulama kuralları.
   2. Taslak · Akşam planı ⭐ mevcut 7,5 saatlik referans ve haftalık net açık hesabıyla önerilen yatıştan önce hatırlatır. Son gece sabit saati kullanır. Sabah saati elle seçilen kalkıştan geriye sayar, alarm kurmaz. Eksik haftada sabit saate dönülmesi önerildi. Örneklerde son gece tamamen eksikse bildirim yok.
