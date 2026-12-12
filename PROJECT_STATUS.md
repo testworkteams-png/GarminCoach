@@ -51,6 +51,9 @@
   - [x] 40. Hareketsizlik ve günlük adım hedefi bildirimleri · Tek bildirim ve küçük ara hedefler birlikte onaylandı.
   - [x] 41. Kişisel Uyku Ritmi · Sessiz kart yaklaşımı onaylandı. Erken yat taslaklarının yerini aldı.
   - [x] 42. Giriş, kayıt ve şifremi unuttum · Üç taslak hazır, seçim açık.
+- **Fresh · 42. grup revizyonu (2026-12-13, yerel)** — `~/.codex/visualizations/2026/12/12/01a26c4e-6081-70d2-b7e7-7496306a083d/giris-logo.html` önceki önizlemenin yerini aldı. Fresh ekranlarını yenilerken mevcut akışta görülen sorunları ve somut çözüm önerilerini belirt. Google düğmelerinde renkli logo kullan.
+  1. Üç düzende de mevcut giriş ekranındaki renkli Google logosu kullanıldı. Kayıt formundan önce Google seçeneği gösterilir. Hesap seçiminden kayda geri dönüşte taslak bilgiler korunur. Girişte girilen örnek e-posta kurtarma ekranına taşınır. Ürün uygulamasında yalnız e-posta girildiyse taşı.
+  2. JSC ve kök kimliği, Chrome 320/390/430 px açık ve koyu görünümde logo yükleme, taşma, giriş, kayıt, Google seçiminden geri dönüş ve şifre kurtarma denendi. Gerçek hesap işlemi, beta veya yayın yok.
 - **Fresh · Hesap erişimi (2026-12-13, yerel)** — `~/.codex/visualizations/2026/12/12/01a26c4e-6081-70d2-b7e7-7496306a083d/giris.html`
   1. Mevcut e-posta veya kullanıcı adıyla giriş, Google, davetli kayıt ve saat seçimi incelendi. İlk Google kaydında e-posta ve parola yeniden istenmez. Yönetici tarafından verilen altı haneli kurtarma kodu 30 dakika geçerli.
   2. Doğrudan ⭐, Yöntem seçimi ve Sekmeler. Alanlar temsili değerlerle çalışır. Gerçek kimlik bilgisi girişi, Google bağlantısı, davet doğrulaması veya parola değişimi yapılmaz.
