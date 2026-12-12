@@ -18,16 +18,21 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 15 ekran grubu yapıldı, 16. grup revizyonda. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 16 ekran grubu yapıldı, 17. grup seçimde. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
   - [x] Hızlı Ekle (1)
   - [x] Sağlık özeti (1) · Matris seçildi.
-  - [ ] Mücadele · Mevcut oval pist ve satır içi günlük döküm istendi. Yarış sonu kürsüsü önizlemede.
+  - [x] Mücadele (1) · Oval pist, satır içi günlük döküm ve yarış sonunda kürsü onaylandı.
+  - [ ] Raporlar · Düzen seçim bekliyor.
+- **Fresh · Raporlar (yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/raporlar.html` ayrı prototip.
+  1. Önceki haftalık adım özeti ve uygulamanın Gün / Hafta / Ay / Yıl dönemleri incelendi.
+  2. Matris, Değişim ve Bulgu (öneri) tasarlandı. Tamamlanmış örnek dönemlerde adım, uyku, dinlenik nabız ve antrenman süresi önceki dönemle karşılaştırılır.
+  3. Bulgu kartındaki tekrar kaldırıldı. JSC, kök kimliği, Chrome’da 320/390/430 px açık/koyu görünüm, dönem değişimi, dört ölçüm ayrıntısı ve geri dönüş kontrol edildi. Gerçek veri ve cihaz testi yapılmadı. Beta kapalı.
 - **Fresh · Mücadele revizyonu (yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/pist.html` önceki üç alternatifi tek akışta değerlendirir.
   1. Mevcut pist geometrisi, hedef temposu, liderle fark ve haftalık liste korundu. Satıra veya pist işaretine dokununca günlük adımlar satır altında açılır.
-  2. Öneri olarak yarış sonunda pistin yerini ilk üç kürsüsü alır. Ayrı günlük sıralama ekranı yok. Durum geçişi yalnız örnek verili önizlemeye aittir. Canlıda geçen haftanın ilk üçüne erişim henüz doğrulanmadı.
+  2. Onaylanan tasarımda yarış sonunda pistin yerini ilk üç kürsüsü alır. Ayrı günlük sıralama ekranı yok. Durum geçişi yalnız örnek verili önizlemeye aittir. Canlıda geçen haftanın ilk üçüne erişim henüz doğrulanmadı.
   3. Pist kenar boşluğu düzeltildi. JSC, kök kimliği ve Chrome’da açık/koyu 320/390/430 px kontrolleri geçti. Beş üyenin günlük toplamları iki durumda da haftalık değerlerle eşleşti. Gerçek grup ve beta etkilenmedi.
 - **Fresh · Mücadele (yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/mucadele.html` ayrı prototip.
   1. Mevcut haftalık sıralama, saat kaynaklı adımlar ve günlük döküm incelendi. Yalnızca paylaşımı onaylanmış grup görünümü örnek verilerle modellendi. Davet, izin ve sosyal etkileşim akışları kapsam dışında.
