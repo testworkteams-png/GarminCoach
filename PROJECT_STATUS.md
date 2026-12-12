@@ -38,7 +38,8 @@
   - [x] Kilometreler (1) · Son incelenen Tablo düzeni çalışma varsayımı, kesin seçim belirtilmedi.
   - [x] Antrenman yükü (1) · Son incelenen Kapsam esas alındı, kesin seçim belirtilmedi.
   - [x] Harcanan kalori (1) · Son incelenen Kaynaklar esas alındı, kesin seçim belirtilmedi.
-  - [ ] Enerji ve stres · Düzen seçimi bekleniyor.
+  - [ ] Enerji ve stres · Düzen ve ad seçimi bekleniyor.
+- **Fresh · Enerji adı ve cihaz kapsamı (2026-12-13, öneri)** — Ortak başlık “Enerjim”. Garmin son ölçümünde kaynak adı Body Battery korunur. Samsung ve Fitbit için Health Connect akışında mevcut Günlük Hazırlık puanı uyku puanı, gece HRV ve dinlenik nabızdan mevcut olanlarla hesaplanabilir. Bunu gün içi enerji gibi etiketleme. Aynı puanı iki kartta tekrarlamadan Hazırlık ekranına bağla. Markalar arası gün içi enerji tahmini ayrı geliştirme ve doğrulama gerektirir. Taslak ve canlı uygulama değişmedi.
 - **Fresh · Enerji ve stres (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/enerji.html` örnek Garmin kayıtları.
   1. Motor ve uygulama incelendi. Son 35 günde Supabase salt okunur toplu kontrolde gün içi enerji serisi, günlük stres ve uyku stresi ortalamaları var. Birden fazla noktası olan gün içi stres serisine rastlanmadı.
   2. Gün, Hafta ve Gece hazırlandı. Gün ana görünüm, Hafta karşılaştırma ve Gece uyku ayrıntısı için önerildi. Bugün ve ayrıntıda son enerji eksikken günlük en yüksek veya en düşük değeri yerine koyma. Body Battery kartını yalnız destekleyen kaynakta göster.
