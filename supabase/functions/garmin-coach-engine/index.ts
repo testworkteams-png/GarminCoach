@@ -1915,9 +1915,11 @@ function smartMergeWatchDay(
   const pickNight = (list: string[]) => list.find((p) => night.includes(p)) || list[0];
   const near = (a: number, b: number, tol: number) => Math.abs(a - b) <= tol;
 
-  // Adım
+  // Adım — v130: APK (v1.0.63+) adımı belirli bir saat kaynağından seçtiyse (`steps_origin` paket adı) ortalama alınmaz;
+  // "none" = saatin o gün verisi yok, kayıtlı değer korunur. Aksi halde telefondaki Samsung Health adımsayarı Fitbit'le ortalanıp saatin değerini düşürüyordu.
   const st = has("steps");
-  if (st.length >= 2) {
+  const apkStepPick = typeof day?.steps_origin === "string" && (day.steps_origin.includes(".") || day.steps_origin === "none");
+  if (st.length >= 2 && !apkStepPick) {
     const [a, b] = st;
     const va = sources[a].steps, vb = sources[b].steps;
     if (Math.max(va, vb) > 0 && Math.abs(va - vb) / Math.max(va, vb) <= 0.15) {

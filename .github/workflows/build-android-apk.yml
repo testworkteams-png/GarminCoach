@@ -4157,10 +4157,17 @@ jobs:
                               } catch (_: Throwable) {}
                           }
                       } catch (_: Throwable) {}
-                      for ((dStr, acc) in dayMap) {
-                          val pkg = listOfNotNull(primarySrc, secondarySrc).firstOrNull { stepsByOrigin[it]?.get(dStr) != null } ?: continue
-                          acc.steps = stepsByOrigin[pkg]?.get(dStr)
-                          stepsOriginUsed[dStr] = pkg
+                      // v1.0.66 — Saat bu pencerede adım yazıyorsa, saatin verisi olmayan günde tüm kaynak toplamına DÜŞÜLMEZ:
+                      // adım gönderilmez (`steps_origin` = "none"), sunucu kayıtlı değeri korur. Samsung Health HC'deki bir günün
+                      // kayıtlarını geçici kaldırınca Cuma 7467 → yalnız telefon adımsayarı 5580'e düşmüştü. Saat hiç adım yazmıyorsa
+                      // (yalnız telefon) eski tüm kaynak toplamı kalır.
+                      val stepWatches = listOfNotNull(primarySrc, secondarySrc).filter { stepsByOrigin[it]?.isNotEmpty() == true }
+                      if (stepWatches.isNotEmpty()) {
+                          for ((dStr, acc) in dayMap) {
+                              val pkg = stepWatches.firstOrNull { stepsByOrigin[it]?.get(dStr) != null }
+                              acc.steps = if (pkg != null) stepsByOrigin[pkg]?.get(dStr) else null
+                              stepsOriginUsed[dStr] = pkg ?: "none"
+                          }
                       }
                   }
 
@@ -4343,7 +4350,7 @@ jobs:
                       val dObj = JSONObject()
                       dObj.put("log_date", dStr)
                       acc.steps?.let { dObj.put("steps", it) }
-                      if (acc.steps != null) dObj.put("steps_origin", stepsOriginUsed[dStr] ?: "all")
+                      if (acc.steps != null || stepsOriginUsed[dStr] == "none") dObj.put("steps_origin", stepsOriginUsed[dStr] ?: "all")
                       val sbo = JSONObject()
                       for ((pkg, m) in stepsByOrigin) m[dStr]?.let { sbo.put(pkg, it) }
                       if (sbo.length() > 0) dObj.put("steps_by_origin", sbo)
