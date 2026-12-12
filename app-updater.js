@@ -1,7 +1,7 @@
 (function () {
   const DEFAULT_REPO_URL = "https://github.com/testworkteams-png/GarminCoach";
   const DISMISS_STORAGE_KEY = "vitalarc_update_dismiss_v1";
-  const WEB_BUILD_VERSION = "v322";
+  const WEB_BUILD_VERSION = "v323";
   const LAST_APK_KEY = "vitalarc_last_apk_code_v1";
   const SILENT_ASKED_KEY = "vitalarc_silent_scheduled_v1";
   window.__VITALARC_SW_VERSION = WEB_BUILD_VERSION;
@@ -229,7 +229,7 @@
     return `
       <div class="updater-samsung-hint${failed ? " is-warn" : ""}">
         <span>${esc(lead)} Güncellerken <strong>Ayarlar → Güvenlik ve gizlilik → Otomatik Engelleyici</strong>'yi geçici kapat, kurulumdan sonra yeniden aç.</span>
-        ${canOpen ? `<button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.openSecuritySettings()">Güvenlik ayarlarını aç</button>` : ""}
+        ${canOpen ? `<button type="button" class="btn btn-sm" data-on-click="window.VitalArcUpdater.openSecuritySettings()">Güvenlik ayarlarını aç</button>` : ""}
       </div>`;
   }
 
@@ -455,18 +455,18 @@
     if (dl.state === "downloading") {
       actionsHtml = `
         <button type="button" class="btn btn-primary btn-sm" disabled>${esc(primaryLabel)}</button>
-        <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.cancelUpdate()">İptal</button>
+        <button type="button" class="btn btn-sm" data-on-click="window.VitalArcUpdater.cancelUpdate()">İptal</button>
       `;
     } else if (isRetry) {
       actionsHtml = `
-        <button type="button" class="btn btn-primary btn-sm" onclick="window.VitalArcUpdater.startUpdate()">Tekrar Dene</button>
-        <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.openApkDownload()">Tarayıcıdan İndir</button>
-        <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.dismissBanner()">Daha sonra</button>
+        <button type="button" class="btn btn-primary btn-sm" data-on-click="window.VitalArcUpdater.startUpdate()">Tekrar Dene</button>
+        <button type="button" class="btn btn-sm" data-on-click="window.VitalArcUpdater.openApkDownload()">Tarayıcıdan İndir</button>
+        <button type="button" class="btn btn-sm" data-on-click="window.VitalArcUpdater.dismissBanner()">Daha sonra</button>
       `;
     } else {
       actionsHtml = `
-        <button type="button" class="btn btn-primary btn-sm" ${isActiveDl ? "disabled" : ""} onclick="window.VitalArcUpdater.startUpdate()">${esc(primaryLabel)}</button>
-        <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.dismissBanner()">Daha sonra</button>
+        <button type="button" class="btn btn-primary btn-sm" ${isActiveDl ? "disabled" : ""} data-on-click="window.VitalArcUpdater.startUpdate()">${esc(primaryLabel)}</button>
+        <button type="button" class="btn btn-sm" data-on-click="window.VitalArcUpdater.dismissBanner()">Daha sonra</button>
       `;
     }
 
@@ -559,9 +559,9 @@
     const progressHtml = renderProgressMarkup(dl);
     const primaryBtn =
       dl.state === "downloading"
-        ? `<button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.cancelUpdate()">İndirmeyi İptal Et</button>`
+        ? `<button type="button" class="btn btn-sm" data-on-click="window.VitalArcUpdater.cancelUpdate()">İndirmeyi İptal Et</button>`
         : hasUpdate
-        ? `<button type="button" class="btn btn-primary btn-sm" ${isActiveDl ? "disabled" : ""} onclick="window.VitalArcUpdater.startUpdate()">${isActiveDl ? "İndiriliyor..." : dl.state === "error" || dl.state === "install_incomplete" ? "Tekrar Dene" : "Şimdi Güncelle"}</button>`
+        ? `<button type="button" class="btn btn-primary btn-sm" ${isActiveDl ? "disabled" : ""} data-on-click="window.VitalArcUpdater.startUpdate()">${isActiveDl ? "İndiriliyor..." : dl.state === "error" || dl.state === "install_incomplete" ? "Tekrar Dene" : "Şimdi Güncelle"}</button>`
         : "";
 
     host.innerHTML = `
@@ -586,18 +586,18 @@
           <div class="st-toggle-sub">Yalnız önemli sürümlerde telefona ve Garmin saate bildirim: İndir · Ertele · Atla. Rutin sürümler bildirimsiz kurulur.</div>
         </div>
         <label class="toggle-switch" aria-label="Güncelleme bildirimleri">
-          <input type="checkbox" ${_state.notifyPref ? "checked" : ""} ${_state.notifySaving ? "disabled" : ""} onchange="window.VitalArcUpdater.setUpdateNotify(this.checked)" />
+          <input type="checkbox" ${_state.notifyPref ? "checked" : ""} ${_state.notifySaving ? "disabled" : ""} data-on-change="window.VitalArcUpdater.setUpdateNotify(this.checked)" />
           <span class="toggle-slider"></span>
         </label>
       </div>`
           : ""
       }
       <div class="updater-actions-row">
-        <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.checkNow({ manual: true })">
+        <button type="button" class="btn btn-sm" data-on-click="window.VitalArcUpdater.checkNow({ manual: true })">
           ${_state.checking ? "Kontrol ediliyor..." : "Güncellemeleri Denetle"}
         </button>
         ${primaryBtn}
-        <button type="button" class="btn btn-sm" onclick="window.VitalArcUpdater.openApkDownload()">
+        <button type="button" class="btn btn-sm" data-on-click="window.VitalArcUpdater.openApkDownload()">
           APK İndir
         </button>
       </div>

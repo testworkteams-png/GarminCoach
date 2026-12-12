@@ -1395,5 +1395,7 @@
     st.selectedDate = today;
     await toggleTaken(medId, slot);
   }
+  // v323 — Tahlil okuma ekranı düğmelerinin varsayılan işleyicileri (satır içi onclick yerine; ilaç taraması bunları geçici değiştirir).
+  restoreLabOverlayHandlers();
   window.GarminMeds = { initForUser, reset, refresh, openModal, closeModal, closeScanModal, todaySlots, markToday, scanFile: handleMedPhoto };
 })();

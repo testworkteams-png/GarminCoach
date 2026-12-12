@@ -893,7 +893,7 @@
                   ${esc(fmtDateTimeTr(r.measured_at))}${r.pulse_bpm != null ? ` · ${esc(r.pulse_bpm)} bpm` : ""}${r.note ? ` · ${esc(r.note)}` : ""}
                 </div>
               </div>
-              <button type="button" class="cardio-del-btn" onclick="window.VitalArcCardio?.deleteBp?.('${esc(r.id)}')" aria-label="Kaydı sil">×</button>
+              <button type="button" class="cardio-del-btn" data-on-click="window.VitalArcCardio?.deleteBp?.('${esc(r.id)}')" aria-label="Kaydı sil">×</button>
             </div>`;
           })
           .join("");
@@ -1068,7 +1068,7 @@
                 </div>
                 ${summary ? `<div class="cardio-hist-summary">${esc(summary)}</div>` : ""}
               </div>
-              <button type="button" class="cardio-del-btn" onclick="window.VitalArcCardio?.deleteEcg?.('${esc(r.id)}')" aria-label="EKG kaydını sil">×</button>
+              <button type="button" class="cardio-del-btn" data-on-click="window.VitalArcCardio?.deleteEcg?.('${esc(r.id)}')" aria-label="EKG kaydını sil">×</button>
             </div>`;
           })
           .join("");

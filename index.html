@@ -23,6 +23,7 @@
   </script>
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://server.arcgisonline.com https://lh3.googleusercontent.com; connect-src 'self' https://htooqswstuuzslvrgxsx.supabase.co wss://htooqswstuuzslvrgxsx.supabase.co https://api.open-meteo.com https://api.bigdatacloud.net https://photon.komoot.io https://server.arcgisonline.com; worker-src 'self'; object-src 'none'; base-uri 'self';" />
+  <script src="inline-handlers.js"></script>
   <title>VitalArc · Biyometri Kronometresi</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
@@ -144,13 +145,13 @@
 
       <div class="auth-card">
         <div class="auth-tabs" id="auth-tabs">
-          <button type="button" id="auth-tab-login" class="auth-tab active" onclick="switchAuthMode('login')">Giriş</button>
-          <button type="button" id="auth-tab-register" class="auth-tab" onclick="switchAuthMode('register')">Kayıt Ol</button>
+          <button type="button" id="auth-tab-login" class="auth-tab active" data-on-click="switchAuthMode('login')">Giriş</button>
+          <button type="button" id="auth-tab-register" class="auth-tab" data-on-click="switchAuthMode('register')">Kayıt Ol</button>
         </div>
 
         <!-- v246 — Google ile giriş (GOOGLE_LOGIN_ENABLED açılınca görünür) -->
         <div id="auth-google-wrap" class="auth-google-wrap hidden">
-          <button type="button" id="auth-google-btn" class="auth-google-btn" onclick="startGoogleSignIn()">
+          <button type="button" id="auth-google-btn" class="auth-google-btn" data-on-click="startGoogleSignIn()">
             <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
             <span>Google ile devam et</span>
           </button>
@@ -159,7 +160,7 @@
 
         <div id="auth-error-msg" class="auth-error-box hidden" role="alert"></div>
 
-        <form id="auth-login-form" class="auth-form" onsubmit="submitAppLogin(event)">
+        <form id="auth-login-form" class="auth-form" data-on-submit="submitAppLogin(event)">
           <label class="auth-field">
             <span class="auth-field-label">E-posta veya kullanıcı adı</span>
             <input id="login-username" type="text" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ornek@eposta.com" />
@@ -168,7 +169,7 @@
             <span class="auth-field-label">Şifre</span>
             <span class="auth-pass-input-wrap">
               <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••" />
-              <button type="button" class="auth-pass-toggle" onclick="toggleAuthPassword('login-password', this)" aria-label="Şifreyi göster">Göster</button>
+              <button type="button" class="auth-pass-toggle" data-on-click="toggleAuthPassword('login-password', this)" aria-label="Şifreyi göster">Göster</button>
             </span>
           </label>
           <label class="auth-remember-row">
@@ -204,7 +205,7 @@
               <span class="auth-field-label">Yeni şifre (en az 8 karakter)</span>
               <span class="auth-pass-input-wrap">
                 <input id="pw-reset-new" type="password" autocomplete="new-password" minlength="8" placeholder="••••••••" />
-                <button type="button" class="auth-pass-toggle" onclick="toggleAuthPassword('pw-reset-new', this)" aria-label="Şifreyi göster">Göster</button>
+                <button type="button" class="auth-pass-toggle" data-on-click="toggleAuthPassword('pw-reset-new', this)" aria-label="Şifreyi göster">Göster</button>
               </span>
             </label>
             <label class="auth-field">
@@ -217,15 +218,15 @@
           <button type="button" class="auth-forgot-link" data-pwreset="back">← Girişe dön</button>
         </div>
 
-        <form id="auth-register-form" class="auth-form hidden" onsubmit="submitUserRegister(event)">
+        <form id="auth-register-form" class="auth-form hidden" data-on-submit="submitUserRegister(event)">
           <!-- S1 (v203) — Tek ekran, 5 alan: davet kodu, ad, e-posta, şifre, saat markası.
                Doğum tarihi, cinsiyet, boy, kilo ve saat modeli ana ekrandaki "Profilini tamamla" kartıyla sonradan istenir. -->
           <p class="reg-lead">Bir dakikada hesabını aç; profilini sonra, ihtiyaç oldukça tamamlarsın.</p>
           <label class="auth-field">
             <span class="auth-field-label">Davet Kodu</span>
             <div class="reg-invite-row">
-              <input id="reg-invite-code" type="text" required autocomplete="off" placeholder="Örn. GC-8F2K9P" oninput="this.value=this.value.toUpperCase()" onblur="validateInviteCodeInput()" />
-              <button type="button" class="btn btn-sm reg-check-btn" onclick="validateInviteCodeInput()">Doğrula</button>
+              <input id="reg-invite-code" type="text" required autocomplete="off" placeholder="Örn. GC-8F2K9P" data-on-input="VaInline.upper(this)" data-on-blur="validateInviteCodeInput()" />
+              <button type="button" class="btn btn-sm reg-check-btn" data-on-click="validateInviteCodeInput()">Doğrula</button>
             </div>
             <span id="reg-invite-status" class="reg-invite-status">Uygulama davetiyelidir. Yöneticiden aldığın kodu gir.</span>
           </label>
@@ -241,7 +242,7 @@
             <span class="auth-field-label">Şifre</span>
             <span class="auth-pass-input-wrap">
               <input id="reg-password" type="password" required minlength="8" autocomplete="new-password" placeholder="En az 8 karakter" />
-              <button type="button" class="auth-pass-toggle" onclick="toggleAuthPassword('reg-password', this)" aria-label="Şifreyi göster">Göster</button>
+              <button type="button" class="auth-pass-toggle" data-on-click="toggleAuthPassword('reg-password', this)" aria-label="Şifreyi göster">Göster</button>
             </span>
           </label>
           <div class="auth-field">
@@ -262,7 +263,7 @@
           <div class="reg-step-actions">
             <button type="submit" id="auth-reg-btn" class="auth-submit">Hesabı Oluştur ve Başla</button>
           </div>
-          <button type="button" id="auth-oauth-cancel" class="auth-forgot-link hidden" onclick="cancelOAuthSignup()">Vazgeç ve çıkış yap</button>
+          <button type="button" id="auth-oauth-cancel" class="auth-forgot-link hidden" data-on-click="cancelOAuthSignup()">Vazgeç ve çıkış yap</button>
         </form>
       </div>
 
@@ -286,7 +287,7 @@
         </div>
         <div>
           <div class="brand-name">VitalArc</div>
-          <div class="brand-tag" id="brand-watch-label" onclick="openWatchSettings()" style="cursor:pointer;" title="Saat modelini düzenlemek için tıklayın">Garmin Saat Bağlanıyor</div>
+          <div class="brand-tag" id="brand-watch-label" data-on-click="openWatchSettings()" style="cursor:pointer;" title="Saat modelini düzenlemek için tıklayın">Garmin Saat Bağlanıyor</div>
         </div>
       </div>
 
@@ -305,7 +306,7 @@
       <nav class="side-nav" aria-label="Ana Navigasyon">
         <button type="button" class="nav-btn active" data-tab="dashboard"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Bugün</span></button>
         <button type="button" class="nav-btn" data-tab="workouts"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Antrenman</span></button>
-        <button type="button" class="nav-btn nav-btn-add" onclick="openQuickAddSheet()"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Hızlı Ekle</span></button>
+        <button type="button" class="nav-btn nav-btn-add" data-on-click="openQuickAddSheet()"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Hızlı Ekle</span></button>
         <button type="button" class="nav-btn" data-tab="health"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg><span>Sağlık</span></button>
         <button type="button" class="nav-btn hidden" data-tab="bp" aria-hidden="true" tabindex="-1"><span>Tansiyon</span></button>
         <button type="button" class="nav-btn hidden" data-tab="me" aria-hidden="true" tabindex="-1"><span>Sen</span></button>
@@ -319,10 +320,10 @@
       </nav>
 
       <div class="side-actions">
-        <button class="btn btn-primary" onclick="triggerEngine('gunlukGarminAnalizi', true)"><svg class="ribbon-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span class="garmin-only">Garmin &amp; Hava Senkron</span><span class="hc-only">Saat &amp; Hava Senkron</span></button>
-        <button class="btn btn-cyan" onclick="openWorkoutModal()"><svg class="ribbon-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Antrenman Kaydet</span></button>
+        <button class="btn btn-primary" data-on-click="triggerEngine('gunlukGarminAnalizi', true)"><svg class="ribbon-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span class="garmin-only">Garmin &amp; Hava Senkron</span><span class="hc-only">Saat &amp; Hava Senkron</span></button>
+        <button class="btn btn-cyan" data-on-click="openWorkoutModal()"><svg class="ribbon-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Antrenman Kaydet</span></button>
       </div>
-      <button type="button" id="side-version-tag" class="app-version-tag side-version-tag mono" onclick="window.VitalArcUpdater?.openVersionSettings?.()" title="Sürüm ve güncelleme detaylarını aç">VitalArc · v118</button>
+      <button type="button" id="side-version-tag" class="app-version-tag side-version-tag mono" data-on-click="window.VitalArcUpdater?.openVersionSettings?.()" title="Sürüm ve güncelleme detaylarını aç">VitalArc · v118</button>
     </aside>
 
     <!-- MAIN CONTENT -->
@@ -338,16 +339,16 @@
           <div class="ribbon-heading">
             <div class="ribbon-title-row">
               <div class="ribbon-title" id="page-title">Günlük Özet</div>
-              <button type="button" id="ribbon-plan-badge" class="ribbon-tier-pill hidden" onclick="window.VitalArcPlan?.onRibbonBadgeClick?.()" title="Üyelik Planı"></button>
+              <button type="button" id="ribbon-plan-badge" class="ribbon-tier-pill hidden" data-on-click="window.VitalArcPlan?.onRibbonBadgeClick?.()" title="Üyelik Planı"></button>
             </div>
           </div>
           <div class="ribbon-actions">
             <div class="notif-wrap">
-              <button type="button" class="btn btn-sm ribbon-icon-btn alerts-toggle-btn hidden" id="btn-alerts-toggle" onclick="toggleAlertsDrawer()" title="Aktif Fizyolojik İkazlar"><span id="alerts-btn-icon" aria-hidden="true"><svg class="ribbon-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span><span class="hide-sm">İkazlar</span> <span id="alerts-count-badge" class="badge badge-warn">0</span></button>
+              <button type="button" class="btn btn-sm ribbon-icon-btn alerts-toggle-btn hidden" id="btn-alerts-toggle" data-on-click="toggleAlertsDrawer()" title="Aktif Fizyolojik İkazlar"><span id="alerts-btn-icon" aria-hidden="true"><svg class="ribbon-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span><span class="hide-sm">İkazlar</span> <span id="alerts-count-badge" class="badge badge-warn">0</span></button>
               <div id="alerts-drawer" class="notif-drawer alerts-drawer hidden">
                 <div class="notif-drawer-head">
                   <strong id="alerts-drawer-title">İkazlar</strong>
-                  <button type="button" class="btn btn-sm" id="btn-alerts-drawer-ack" onclick="acknowledgeRedFlags()">Anladım</button>
+                  <button type="button" class="btn btn-sm" id="btn-alerts-drawer-ack" data-on-click="acknowledgeRedFlags()">Anladım</button>
                 </div>
                 <div id="alerts-drawer-date" class="alert-date-line mono" style="padding:0 12px;"></div>
                 <div id="alerts-drawer-list" class="notif-list">
@@ -356,13 +357,13 @@
               </div>
             </div>
             <div class="notif-wrap">
-              <button type="button" class="btn btn-sm ribbon-icon-btn notif-bell-btn" id="btn-notif-bell" onclick="toggleNotifDrawer()" title="Bildirim Gelen Kutusu" aria-label="Bildirimler"><svg class="ribbon-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="notif-unread-badge" class="badge badge-crit hidden">0</span></button>
+              <button type="button" class="btn btn-sm ribbon-icon-btn notif-bell-btn" id="btn-notif-bell" data-on-click="toggleNotifDrawer()" title="Bildirim Gelen Kutusu" aria-label="Bildirimler"><svg class="ribbon-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="notif-unread-badge" class="badge badge-crit hidden">0</span></button>
               <div id="notif-drawer" class="notif-drawer hidden">
                 <div class="notif-drawer-head">
                   <strong>Bildirimler</strong>
                   <div class="notif-head-actions">
-                    <button type="button" class="btn btn-sm" id="btn-notif-read-all" onclick="markAllNotifsRead()" title="Tümünü okundu işaretle">Okundu</button>
-                    <button type="button" class="btn btn-sm notif-clear-btn" id="btn-notif-clear-all" onclick="clearAllNotifications()" title="Tüm bildirimleri temizle">Temizle</button>
+                    <button type="button" class="btn btn-sm" id="btn-notif-read-all" data-on-click="markAllNotifsRead()" title="Tümünü okundu işaretle">Okundu</button>
+                    <button type="button" class="btn btn-sm notif-clear-btn" id="btn-notif-clear-all" data-on-click="clearAllNotifications()" title="Tüm bildirimleri temizle">Temizle</button>
                   </div>
                 </div>
                 <div id="notif-list" class="notif-list">
@@ -371,10 +372,10 @@
               </div>
             </div>
             <div class="profile-menu-wrap" id="profile-menu-wrap">
-              <button type="button" class="btn btn-sm ribbon-icon-btn profile-avatar-btn" id="btn-profile-menu" onclick="openProfileTab('me')" title="Sen: profil, cihazlar, raporlar ve ayarlar" aria-label="Sen ekranını aç">
+              <button type="button" class="btn btn-sm ribbon-icon-btn profile-avatar-btn" id="btn-profile-menu" data-on-click="openProfileTab('me')" title="Sen: profil, cihazlar, raporlar ve ayarlar" aria-label="Sen ekranını aç">
                 <span class="profile-avatar-initials" id="profile-avatar-initials">A</span>
               </button>
-              <div class="profile-menu-backdrop hidden" id="profile-menu-backdrop" onclick="closeProfileMenu()"></div>
+              <div class="profile-menu-backdrop hidden" id="profile-menu-backdrop" data-on-click="closeProfileMenu()"></div>
               <div class="profile-menu-panel hidden" id="profile-menu-panel" role="menu" aria-label="Profil Menüsü">
                 <div class="profile-sheet-handle" aria-hidden="true"></div>
                 <div class="profile-menu-head">
@@ -386,10 +387,10 @@
                     </div>
                     <div class="profile-head-sub" id="profile-head-sub">Garmin Saat · Hazırlık --/100</div>
                   </div>
-                  <button type="button" class="va-close-btn profile-close-btn" onclick="closeProfileMenu()" aria-label="Menüyü kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+                  <button type="button" class="va-close-btn profile-close-btn" data-on-click="closeProfileMenu()" aria-label="Menüyü kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
                 </div>
                 <div class="profile-menu-list">
-                  <button type="button" class="profile-menu-item" role="menuitem" data-profile-tab="weekly" onclick="openProfileTab('weekly')">
+                  <button type="button" class="profile-menu-item" role="menuitem" data-profile-tab="weekly" data-on-click="openProfileTab('weekly')">
                     <span class="profile-item-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
                     <span class="profile-item-copy">
                       <strong>Raporlar</strong>
@@ -397,7 +398,7 @@
                     </span>
                     <span class="profile-item-chev" aria-hidden="true">›</span>
                   </button>
-                  <button type="button" class="profile-menu-item" role="menuitem" data-profile-tab="archive" onclick="openProfileTab('archive')">
+                  <button type="button" class="profile-menu-item" role="menuitem" data-profile-tab="archive" data-on-click="openProfileTab('archive')">
                     <span class="profile-item-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>
                     <span class="profile-item-copy">
                       <strong>Tüm kayıtlar</strong>
@@ -405,7 +406,7 @@
                     </span>
                     <span class="profile-item-chev" aria-hidden="true">›</span>
                   </button>
-                  <button type="button" class="profile-menu-item" role="menuitem" data-profile-tab="settings" onclick="openProfileTab('settings')">
+                  <button type="button" class="profile-menu-item" role="menuitem" data-profile-tab="settings" data-on-click="openProfileTab('settings')">
                     <span class="profile-item-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
                     <span class="profile-item-copy">
                       <strong>Ayarlar</strong>
@@ -413,7 +414,7 @@
                     </span>
                     <span class="profile-item-chev" aria-hidden="true">›</span>
                   </button>
-                  <button type="button" id="profile-menu-admin" class="profile-menu-item hidden" role="menuitem" data-profile-tab="admin" onclick="openProfileTab('admin')">
+                  <button type="button" id="profile-menu-admin" class="profile-menu-item hidden" role="menuitem" data-profile-tab="admin" data-on-click="openProfileTab('admin')">
                     <span class="profile-item-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
                     <span class="profile-item-copy">
                       <strong>Yönetim Paneli</strong>
@@ -423,11 +424,11 @@
                   </button>
                 </div>
                 <div class="profile-menu-foot">
-                  <button type="button" class="profile-logout-btn" role="menuitem" onclick="closeProfileMenu(); logoutApp();">
+                  <button type="button" class="profile-logout-btn" role="menuitem" data-on-click="closeProfileMenu(); logoutApp();">
                     <svg class="ribbon-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
                     <span>Oturumu Kapat</span>
                   </button>
-                  <button type="button" id="profile-version-tag" class="app-version-tag mono" onclick="window.VitalArcUpdater?.openVersionSettings?.()" title="Sürüm ve güncelleme detaylarını aç">VitalArc · v118</button>
+                  <button type="button" id="profile-version-tag" class="app-version-tag mono" data-on-click="window.VitalArcUpdater?.openVersionSettings?.()" title="Sürüm ve güncelleme detaylarını aç">VitalArc · v118</button>
                 </div>
               </div>
             </div>
@@ -435,18 +436,18 @@
         </div>
         <div class="ribbon-meta-line" aria-label="Bağlam Özeti">
           <span id="ribbon-gender-badge" class="gender-mini-badge hidden" aria-label="Cinsiyet"></span>
-          <button type="button" class="ribbon-meta-btn" id="mobile-watch-pill" onclick="openWatchSettings()" title="Saat modelini düzenlemek için tıklayın">Garmin Saat</button>
+          <button type="button" class="ribbon-meta-btn" id="mobile-watch-pill" data-on-click="openWatchSettings()" title="Saat modelini düzenlemek için tıklayın">Garmin Saat</button>
           <span class="ribbon-sep ribbon-sep-watch" aria-hidden="true">·</span>
-          <button type="button" class="ribbon-meta-btn" id="pill-location" onclick="detectLiveBrowserGps()" title="Cihazın canlı GPS konumunu yenilemek için tıklayın">Konum...</button>
+          <button type="button" class="ribbon-meta-btn" id="pill-location" data-on-click="detectLiveBrowserGps()" title="Cihazın canlı GPS konumunu yenilemek için tıklayın">Konum...</button>
           <span class="ribbon-sep hidden" id="ribbon-sep-weather" aria-hidden="true">·</span>
-          <button type="button" class="ribbon-meta-btn hidden" id="pill-weather" onclick="scrollToWeatherCard()" title="Hava durumu detayları">--°</button>
+          <button type="button" class="ribbon-meta-btn hidden" id="pill-weather" data-on-click="scrollToWeatherCard()" title="Hava durumu detayları">--°</button>
           <span class="ribbon-sep hidden" id="ribbon-sep-sync" aria-hidden="true">·</span>
           <span class="ribbon-sync-stamp hidden" id="pill-sync-time" title="Son saat senkron zamanı"></span>
           <span class="hidden" id="pill-date" aria-hidden="true"></span>
           <span class="hidden" id="pill-clock" aria-hidden="true"></span>
           <span class="hidden" id="pill-theme" aria-hidden="true"></span>
         </div>
-        <div class="ribbon-weather-bar" id="ribbon-weather-bar" role="button" tabindex="0" onclick="scrollToWeatherCard()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();scrollToWeatherCard();}" title="Hava ve yürüyüş detaylarını aç">
+        <div class="ribbon-weather-bar" id="ribbon-weather-bar" role="button" tabindex="0" data-on-click="scrollToWeatherCard()" data-on-keydown="VaInline.activateKey(event, scrollToWeatherCard)" title="Hava ve yürüyüş detaylarını aç">
           <div class="ribbon-weather-main">
             <span class="ribbon-weather-ic" id="ribbon-weather-ic" aria-hidden="true"></span>
             <strong class="ribbon-weather-temp" id="ribbon-weather-temp">--°</strong>
@@ -470,8 +471,8 @@
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-          <button type="button" class="btn btn-sm" onclick="openThemeSettings()">Temalar</button>
-          <button type="button" class="va-close-btn" onclick="dismissHolidayBanner()" title="Bugünlük gizle" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+          <button type="button" class="btn btn-sm" data-on-click="openThemeSettings()">Temalar</button>
+          <button type="button" class="va-close-btn" data-on-click="dismissHolidayBanner()" title="Bugünlük gizle" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
         </div>
       </div>
 
@@ -485,8 +486,8 @@
           </div>
         </div>
         <div class="garmin-setup-actions">
-          <button type="button" class="btn btn-cyan btn-sm" onclick="openGarminSetupTab()">Şimdi Bağla</button>
-          <button type="button" id="garmin-setup-not-garmin" class="btn btn-sm hidden" onclick="openDeviceBrandSetting()">Saatim Garmin değil</button>
+          <button type="button" class="btn btn-cyan btn-sm" data-on-click="openGarminSetupTab()">Şimdi Bağla</button>
+          <button type="button" id="garmin-setup-not-garmin" class="btn btn-sm hidden" data-on-click="openDeviceBrandSetting()">Saatim Garmin değil</button>
         </div>
       </div>
 
@@ -502,7 +503,7 @@
         </div>
         <div class="alert-banner-actions">
           <span id="red-alert-badge" class="badge badge-warn">Kontrollü Tempo</span>
-          <button type="button" class="btn btn-sm alert-ack-btn" id="btn-red-alert-ack" onclick="acknowledgeRedFlags()" title="Uyarıyı kapat ve üstteki İkazlar menüsüne al">Anladım</button>
+          <button type="button" class="btn btn-sm alert-ack-btn" id="btn-red-alert-ack" data-on-click="acknowledgeRedFlags()" title="Uyarıyı kapat ve üstteki İkazlar menüsüne al">Anladım</button>
         </div>
       </div>
 
@@ -515,10 +516,10 @@
               <span class="readiness-hero-label">Günlük hazırlık</span>
               <span class="readiness-status-inline" id="hero-readiness-badge">--</span>
             </div>
-            <button type="button" class="readiness-hero-link" onclick="openDailyReportView()">Raporu aç</button>
+            <button type="button" class="readiness-hero-link" data-on-click="openDailyReportView()">Raporu aç</button>
           </div>
           <div class="readiness-hero-figure-row">
-            <button type="button" class="readiness-figure-btn" onclick="openDailyReportView()" aria-label="Günlük Hazırlık Raporunu Aç">
+            <button type="button" class="readiness-figure-btn" data-on-click="openDailyReportView()" aria-label="Günlük Hazırlık Raporunu Aç">
               <strong class="readiness-big-num" id="hero-readiness-score">--</strong>
               <span class="readiness-big-denom">/ 100</span>
             </button>
@@ -542,7 +543,7 @@
             <span class="card-title"><span>🌸 Döngü &amp; Faz Özeti</span></span>
             <div class="cycle-dash-actions">
               <span class="badge badge-info mono" id="cycle-dash-badge">--</span>
-              <button type="button" class="btn btn-sm" onclick="window.GarminCycle?.openQuickLog?.()">Kayıt / Detay →</button>
+              <button type="button" class="btn btn-sm" data-on-click="window.GarminCycle?.openQuickLog?.()">Kayıt / Detay →</button>
             </div>
           </div>
           <div class="cycle-dash-meta" id="cycle-dash-meta">Döngü günü bilgisi bekleniyor...</div>
@@ -555,7 +556,7 @@
         <section class="card va-hw-card hidden" id="home-widgets-card" aria-label="Kısayollarım"></section>
         <div class="card home-bars-card home-bars-accordion" id="home-bars-card">
           <div class="home-bars-acc-head">
-            <button type="button" class="home-bars-acc-toggle" id="home-bars-acc-toggle" onclick="toggleHomeBarsAccordion()" aria-expanded="false" aria-controls="home-bars-acc-body">
+            <button type="button" class="home-bars-acc-toggle" id="home-bars-acc-toggle" data-on-click="toggleHomeBarsAccordion()" aria-expanded="false" aria-controls="home-bars-acc-body">
               <span class="card-title"><span>Biyometri</span></span>
               <span class="home-bars-acc-right">
                 <span class="home-bars-count-pill">12 metrik</span>
@@ -577,7 +578,7 @@
 
         <!-- Immunity Radar Accordion (Adaptive: compact when safe, auto-promoted when elevated) -->
         <div class="card immunity-card-panel immunity-accordion is-compact" id="immunity-radar-card">
-          <button type="button" class="immunity-acc-toggle" id="immunity-acc-toggle" onclick="toggleImmunityAccordion()" aria-expanded="false" aria-controls="immunity-acc-body">
+          <button type="button" class="immunity-acc-toggle" id="immunity-acc-toggle" data-on-click="toggleImmunityAccordion()" aria-expanded="false" aria-controls="immunity-acc-body">
             <div class="immunity-head-row">
               <div class="immunity-head-info">
                 <div class="immunity-title-line">
@@ -625,7 +626,7 @@
         <!-- All-Day Live Weather & AQI Accordion -->
         <div class="card mt-18 weather-accordion" id="evening-weather-card">
           <div class="weather-acc-head">
-            <button type="button" class="weather-acc-toggle" id="weather-acc-toggle" onclick="toggleWeatherAccordion()" aria-expanded="false" aria-controls="weather-acc-body">
+            <button type="button" class="weather-acc-toggle" id="weather-acc-toggle" data-on-click="toggleWeatherAccordion()" aria-expanded="false" aria-controls="weather-acc-body">
               <div class="weather-acc-summary" id="weather-acc-summary">
                 <div class="weather-acc-top-row">
                   <span class="card-title weather-acc-title"><span>Yürüyüş ve hava</span></span>
@@ -650,7 +651,7 @@
               <div class="acc-smooth-pad">
               <div class="weather-inner-header">
                 <div class="weather-source-meta" id="weather-source-label">MET Norway · Open-Meteo AQI</div>
-                <button type="button" class="weather-refresh-link" onclick="triggerEngine('havaVeKonumGuncelle')" title="Hava ve AQI verisini yenile">
+                <button type="button" class="weather-refresh-link" data-on-click="triggerEngine('havaVeKonumGuncelle')" title="Hava ve AQI verisini yenile">
                   <svg class="dash-btn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
                   <span>Yenile</span>
                 </button>
@@ -699,7 +700,7 @@
         <!-- Horizontal Swipeable Biometrics, Telemetry & Smart Summary Carousel Accordion -->
         <div class="card lab-carousel-section lab-carousel-accordion mt-18" id="lab-carousel-section">
           <div class="lab-acc-head">
-            <button type="button" class="lab-acc-toggle" id="lab-acc-toggle" onclick="toggleLabCarouselAccordion()" aria-expanded="false" aria-controls="lab-acc-body">
+            <button type="button" class="lab-acc-toggle" id="lab-acc-toggle" data-on-click="toggleLabCarouselAccordion()" aria-expanded="false" aria-controls="lab-acc-body">
               <span class="card-title lab-acc-title"><span>Detaylı grafikler</span></span>
               <span class="lab-acc-right">
                 <span class="badge badge-info mono" id="lab-carousel-count-badge">13</span>
@@ -708,16 +709,16 @@
             </button>
           </div>
           <div class="lab-quick-jump" id="lab-quick-jump" aria-label="Hızlı Grafik Kısayolları">
-            <button type="button" class="lab-quick-chip" onclick="focusHomeMetric('sleep')">Uyku</button>
-            <button type="button" class="lab-quick-chip" onclick="focusHomeMetric('hrv')">HRV</button>
-            <button type="button" class="lab-quick-chip" onclick="focusHomeMetric('hr')">Nabız</button>
-            <button type="button" class="lab-quick-chip" onclick="focusHomeMetric('bb')">Body Battery</button>
-            <button type="button" class="lab-quick-chip" onclick="focusHomeMetric('stress')">Stres</button>
-            <button type="button" class="lab-quick-chip" onclick="focusHomeMetric('vo2')">VO₂ Maks</button>
-            <button type="button" class="lab-quick-chip" onclick="focusHomeMetric('bp')">Tansiyon</button>
-            <button type="button" class="lab-quick-chip" onclick="focusHomeMetric('ecg')">EKG</button>
-            <button type="button" class="lab-quick-chip" onclick="focusHomeMetric('today_live')">Hareket</button>
-            <button type="button" class="lab-quick-chip" onclick="openLabDirectSlide(11)">Akıllı Özet</button>
+            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('sleep')">Uyku</button>
+            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('hrv')">HRV</button>
+            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('hr')">Nabız</button>
+            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('bb')">Body Battery</button>
+            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('stress')">Stres</button>
+            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('vo2')">VO₂ Maks</button>
+            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('bp')">Tansiyon</button>
+            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('ecg')">EKG</button>
+            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('today_live')">Hareket</button>
+            <button type="button" class="lab-quick-chip" data-on-click="openLabDirectSlide(11)">Akıllı Özet</button>
           </div>
           <div class="lab-acc-body" id="lab-acc-body">
             <div class="lab-acc-inner">
@@ -725,27 +726,27 @@
               <div class="lab-carousel-header lab-carousel-inner-bar">
                 <div class="lab-carousel-controls">
                   <span class="badge badge-info mono" id="lab-carousel-counter">1 / 13</span>
-                  <button type="button" class="btn btn-sm lab-carousel-arrow" onclick="moveLabCarousel(-1)" aria-label="Önceki kart">‹</button>
-                  <button type="button" class="btn btn-sm lab-carousel-arrow" onclick="moveLabCarousel(1)" aria-label="Sonraki kart">›</button>
+                  <button type="button" class="btn btn-sm lab-carousel-arrow" data-on-click="moveLabCarousel(-1)" aria-label="Önceki kart">‹</button>
+                  <button type="button" class="btn btn-sm lab-carousel-arrow" data-on-click="moveLabCarousel(1)" aria-label="Sonraki kart">›</button>
                 </div>
               </div>
 
           <div class="lab-carousel-nav" id="lab-carousel-nav">
-            <button type="button" class="lab-carousel-tab active" data-slide="0" onclick="goToLabSlide(0)">Uyku</button>
-            <button type="button" class="lab-carousel-tab" data-slide="1" onclick="goToLabSlide(1)">HRV</button>
-            <button type="button" class="lab-carousel-tab" data-slide="2" onclick="goToLabSlide(2)">Nabız</button>
-            <button type="button" class="lab-carousel-tab" data-slide="3" onclick="goToLabSlide(3)">Body Battery</button>
-            <button type="button" class="lab-carousel-tab" data-slide="4" onclick="goToLabSlide(4)">Stres</button>
-            <button type="button" class="lab-carousel-tab" data-slide="5" onclick="goToLabSlide(5)">VO₂ Maks</button>
-            <button type="button" class="lab-carousel-tab" data-slide="6" onclick="goToLabSlide(6)">Dayanıklılık</button>
-            <button type="button" class="lab-carousel-tab" data-slide="7" onclick="goToLabSlide(7)">Sağlık Yaşı</button>
-            <button type="button" class="lab-carousel-tab" data-slide="8" onclick="goToLabSlide(8)">Solunum &amp; SpO₂</button>
-            <button type="button" class="lab-carousel-tab" data-slide="13" onclick="goToLabSlide(13)">Tansiyon</button>
-            <button type="button" class="lab-carousel-tab" data-slide="14" onclick="goToLabSlide(14)">EKG</button>
-            <button type="button" class="lab-carousel-tab" data-slide="9" onclick="goToLabSlide(9)">Hareket</button>
-            <button type="button" class="lab-carousel-tab" data-slide="10" onclick="goToLabSlide(10)">Trend Lab</button>
-            <button type="button" class="lab-carousel-tab" data-slide="11" onclick="goToLabSlide(11)">Akıllı Özet</button>
-            <button type="button" class="lab-carousel-tab" data-slide="12" onclick="goToLabSlide(12)">Vücut Tepkileri</button>
+            <button type="button" class="lab-carousel-tab active" data-slide="0" data-on-click="goToLabSlide(0)">Uyku</button>
+            <button type="button" class="lab-carousel-tab" data-slide="1" data-on-click="goToLabSlide(1)">HRV</button>
+            <button type="button" class="lab-carousel-tab" data-slide="2" data-on-click="goToLabSlide(2)">Nabız</button>
+            <button type="button" class="lab-carousel-tab" data-slide="3" data-on-click="goToLabSlide(3)">Body Battery</button>
+            <button type="button" class="lab-carousel-tab" data-slide="4" data-on-click="goToLabSlide(4)">Stres</button>
+            <button type="button" class="lab-carousel-tab" data-slide="5" data-on-click="goToLabSlide(5)">VO₂ Maks</button>
+            <button type="button" class="lab-carousel-tab" data-slide="6" data-on-click="goToLabSlide(6)">Dayanıklılık</button>
+            <button type="button" class="lab-carousel-tab" data-slide="7" data-on-click="goToLabSlide(7)">Sağlık Yaşı</button>
+            <button type="button" class="lab-carousel-tab" data-slide="8" data-on-click="goToLabSlide(8)">Solunum &amp; SpO₂</button>
+            <button type="button" class="lab-carousel-tab" data-slide="13" data-on-click="goToLabSlide(13)">Tansiyon</button>
+            <button type="button" class="lab-carousel-tab" data-slide="14" data-on-click="goToLabSlide(14)">EKG</button>
+            <button type="button" class="lab-carousel-tab" data-slide="9" data-on-click="goToLabSlide(9)">Hareket</button>
+            <button type="button" class="lab-carousel-tab" data-slide="10" data-on-click="goToLabSlide(10)">Trend Lab</button>
+            <button type="button" class="lab-carousel-tab" data-slide="11" data-on-click="goToLabSlide(11)">Akıllı Özet</button>
+            <button type="button" class="lab-carousel-tab" data-slide="12" data-on-click="goToLabSlide(12)">Vücut Tepkileri</button>
           </div>
 
           <div class="lab-carousel-track" id="lab-carousel-track">
@@ -789,8 +790,8 @@
                   </div>
                   <div class="lab-card-head-right">
                     <div class="chip-group">
-                      <button type="button" class="chip active" data-hrv-mode="night" onclick="switchHrvChartMode('night', this)">Gece 5-Dk</button>
-                      <button type="button" class="chip" data-hrv-mode="trend" onclick="switchHrvChartMode('trend', this)">14G Trend</button>
+                      <button type="button" class="chip active" data-hrv-mode="night" data-on-click="switchHrvChartMode('night', this)">Gece 5-Dk</button>
+                      <button type="button" class="chip" data-hrv-mode="trend" data-on-click="switchHrvChartMode('trend', this)">14G Trend</button>
                     </div>
                     <span class="badge badge-ok" id="hrv-peak-badge">Tepe -- ms</span>
                   </div>
@@ -813,8 +814,8 @@
                   </div>
                   <div class="lab-card-head-right">
                     <div class="chip-group">
-                      <button type="button" class="chip active" data-hr-mode="intraday" onclick="switchHrChartMode('intraday', this)">Canlı 2-Dk</button>
-                      <button type="button" class="chip" data-hr-mode="rhr14" onclick="switchHrChartMode('rhr14', this)">14G RHR</button>
+                      <button type="button" class="chip active" data-hr-mode="intraday" data-on-click="switchHrChartMode('intraday', this)">Canlı 2-Dk</button>
+                      <button type="button" class="chip" data-hr-mode="rhr14" data-on-click="switchHrChartMode('rhr14', this)">14G RHR</button>
                     </div>
                     <span class="badge badge-info" id="intraday-rhr-badge">7G RHR: --</span>
                   </div>
@@ -836,8 +837,8 @@
                   </div>
                   <div class="lab-card-head-right">
                     <div class="chip-group">
-                      <button type="button" class="chip active" data-bb-mode="intraday" onclick="switchBbChartMode('intraday', this)">Bugün</button>
-                      <button type="button" class="chip" data-bb-mode="trend14" onclick="switchBbChartMode('trend14', this)">14G Trend</button>
+                      <button type="button" class="chip active" data-bb-mode="intraday" data-on-click="switchBbChartMode('intraday', this)">Bugün</button>
+                      <button type="button" class="chip" data-bb-mode="trend14" data-on-click="switchBbChartMode('trend14', this)">14G Trend</button>
                     </div>
                     <span class="badge badge-warn" id="bb-current-badge">--</span>
                   </div>
@@ -859,9 +860,9 @@
                   </div>
                   <div class="lab-card-head-right">
                     <div class="chip-group">
-                      <button type="button" class="chip active" data-stress-mode="trend14" onclick="switchStressChartMode('trend14', this)">14G Gündüz/Gece</button>
-                      <button type="button" class="chip" data-stress-mode="breakdown7" onclick="switchStressChartMode('breakdown7', this)">7G Dağılım</button>
-                      <button type="button" class="chip hidden" id="btn-stress-intraday" data-stress-mode="intraday" onclick="switchStressChartMode('intraday', this)">Canlı</button>
+                      <button type="button" class="chip active" data-stress-mode="trend14" data-on-click="switchStressChartMode('trend14', this)">14G Gündüz/Gece</button>
+                      <button type="button" class="chip" data-stress-mode="breakdown7" data-on-click="switchStressChartMode('breakdown7', this)">7G Dağılım</button>
+                      <button type="button" class="chip hidden" id="btn-stress-intraday" data-stress-mode="intraday" data-on-click="switchStressChartMode('intraday', this)">Canlı</button>
                     </div>
                     <span class="badge badge-warn mono" id="lab-stress-badge">--</span>
                   </div>
@@ -964,13 +965,13 @@
                   </div>
                   <div class="lab-card-head-right">
                     <span class="badge badge-info mono" id="lab-bp-badge">Ölçüm bekleniyor</span>
-                    <button type="button" class="btn btn-sm" onclick="window.VitalArcCardio?.toggleBpForm?.()">+ Ölçüm Ekle</button>
-                    <button type="button" class="btn btn-sm" id="btn-bp-screenshot" onclick="window.VitalArcCardio?.openBpScreenshotPicker?.()">Ekran görüntüsünden al</button>
-                    <input type="file" id="bp-shot-input" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="window.VitalArcCardio?.uploadBpScreenshotFile?.(this)" />
+                    <button type="button" class="btn btn-sm" data-on-click="window.VitalArcCardio?.toggleBpForm?.()">+ Ölçüm Ekle</button>
+                    <button type="button" class="btn btn-sm" id="btn-bp-screenshot" data-on-click="window.VitalArcCardio?.openBpScreenshotPicker?.()">Ekran görüntüsünden al</button>
+                    <input type="file" id="bp-shot-input" accept="image/png,image/jpeg,image/webp" class="hidden" data-on-change="window.VitalArcCardio?.uploadBpScreenshotFile?.(this)" />
                   </div>
                 </div>
                 <div class="cardio-latest-box" id="lab-bp-latest"></div>
-                <form class="cardio-form hidden" id="bp-add-form" onsubmit="window.VitalArcCardio?.saveBpForm?.(event)">
+                <form class="cardio-form hidden" id="bp-add-form" data-on-submit="window.VitalArcCardio?.saveBpForm?.(event)">
                   <div class="cardio-form-grid">
                     <label><span>Tarih &amp; Saat</span><input type="datetime-local" id="inp-bp-dt" required /></label>
                     <label><span>Büyük (Sistolik)</span><input type="number" id="inp-bp-sys" min="60" max="260" placeholder="120" required /></label>
@@ -980,14 +981,14 @@
                   <label class="cardio-form-note"><span>Not (isteğe bağlı)</span><input type="text" id="inp-bp-note" maxlength="200" placeholder="Örn. Dinlenmiş sol kol ölçümü" /></label>
                   <div class="cardio-form-actions">
                     <button type="submit" class="btn btn-primary btn-sm">Kaydet</button>
-                    <button type="button" class="btn btn-sm" onclick="window.VitalArcCardio?.toggleBpForm?.(false)">Vazgeç</button>
+                    <button type="button" class="btn btn-sm" data-on-click="window.VitalArcCardio?.toggleBpForm?.(false)">Vazgeç</button>
                   </div>
                 </form>
                 <div class="bpdoc-wrap mt-12" id="lab-bp-doctor"></div>
                 <div class="bp-range-chips mt-12 hidden" id="lab-bp-range" role="group" aria-label="Grafik aralığı">
-                  <button type="button" class="bp-range-chip" data-bp-range="30" onclick="window.VitalArcCardio?.setBpRange?.('30')">30 gün</button>
-                  <button type="button" class="bp-range-chip is-active" data-bp-range="90" onclick="window.VitalArcCardio?.setBpRange?.('90')">90 gün</button>
-                  <button type="button" class="bp-range-chip" data-bp-range="all" onclick="window.VitalArcCardio?.setBpRange?.('all')">Tümü</button>
+                  <button type="button" class="bp-range-chip" data-bp-range="30" data-on-click="window.VitalArcCardio?.setBpRange?.('30')">30 gün</button>
+                  <button type="button" class="bp-range-chip is-active" data-bp-range="90" data-on-click="window.VitalArcCardio?.setBpRange?.('90')">90 gün</button>
+                  <button type="button" class="bp-range-chip" data-bp-range="all" data-on-click="window.VitalArcCardio?.setBpRange?.('all')">Tümü</button>
                 </div>
                 <div class="chart-wrap mt-8" style="height:210px;">
                   <canvas id="labBpChart" role="img" aria-label="Tansiyon ölçümleri: her çubuk küçükten büyük tansiyona uzanır, renk ölçüm cihazını gösterir"></canvas>
@@ -1010,12 +1011,12 @@
                   </div>
                 </div>
                 <div class="cardio-actions">
-                  <input type="file" id="ecg-file-input" class="hidden" accept="application/pdf,image/png,image/jpeg,image/webp" onchange="window.VitalArcCardio?.uploadEcgFile?.(this)" />
-                  <button type="button" class="btn btn-primary btn-sm" id="btn-ecg-upload" onclick="window.VitalArcCardio?.openEcgPicker?.()">PDF / Görsel Yükle</button>
-                  <button type="button" class="btn btn-sm" onclick="window.VitalArcCardio?.toggleEcgForm?.()">+ Manuel Ekle</button>
+                  <input type="file" id="ecg-file-input" class="hidden" accept="application/pdf,image/png,image/jpeg,image/webp" data-on-change="window.VitalArcCardio?.uploadEcgFile?.(this)" />
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-ecg-upload" data-on-click="window.VitalArcCardio?.openEcgPicker?.()">PDF / Görsel Yükle</button>
+                  <button type="button" class="btn btn-sm" data-on-click="window.VitalArcCardio?.toggleEcgForm?.()">+ Manuel Ekle</button>
                 </div>
                 <div class="cardio-latest-box" id="lab-ecg-latest"></div>
-                <form class="cardio-form hidden" id="ecg-add-form" onsubmit="window.VitalArcCardio?.saveEcgForm?.(event)">
+                <form class="cardio-form hidden" id="ecg-add-form" data-on-submit="window.VitalArcCardio?.saveEcgForm?.(event)">
                   <div class="cardio-form-grid">
                     <label><span>Tarih &amp; Saat</span><input type="datetime-local" id="inp-ecg-dt" required /></label>
                     <label><span>Ritim Sonucu</span>
@@ -1034,7 +1035,7 @@
                   <label class="cardio-form-note"><span>Not (isteğe bağlı)</span><input type="text" id="inp-ecg-note" maxlength="300" placeholder="Saat ölçümü özeti" /></label>
                   <div class="cardio-form-actions">
                     <button type="submit" class="btn btn-primary btn-sm">Kaydet</button>
-                    <button type="button" class="btn btn-sm" onclick="window.VitalArcCardio?.toggleEcgForm?.(false)">Vazgeç</button>
+                    <button type="button" class="btn btn-sm" data-on-click="window.VitalArcCardio?.toggleEcgForm?.(false)">Vazgeç</button>
                   </div>
                 </form>
                 <div class="cardio-dist-bar hidden mt-12" id="lab-ecg-dist"></div>
@@ -1055,8 +1056,8 @@
                   </div>
                   <div class="lab-card-head-right">
                     <div class="chip-group">
-                      <button type="button" class="chip active" data-move-day="today" onclick="switchMoveDay('today', this)">Bugün (Anlık)</button>
-                      <button type="button" class="chip" data-move-day="yesterday" onclick="switchMoveDay('yesterday', this)">Dünün Kapanışı</button>
+                      <button type="button" class="chip active" data-move-day="today" data-on-click="switchMoveDay('today', this)">Bugün (Anlık)</button>
+                      <button type="button" class="chip" data-move-day="yesterday" data-on-click="switchMoveDay('yesterday', this)">Dünün Kapanışı</button>
                     </div>
                     <span class="badge badge-info mono" id="lab-move-badge">--</span>
                   </div>
@@ -1066,8 +1067,8 @@
                 <div class="lab-subbar mt-12">
                   <span class="card-sub" style="font-weight:600;">14 Günlük Grafik</span>
                   <div class="chip-group">
-                    <button type="button" class="chip active" data-move-chart="steps" onclick="switchMoveChartMode('steps', this)">Adım &amp; Kalori</button>
-                    <button type="button" class="chip" data-move-chart="floors" onclick="switchMoveChartMode('floors', this)">Kat &amp; Tırmanış</button>
+                    <button type="button" class="chip active" data-move-chart="steps" data-on-click="switchMoveChartMode('steps', this)">Adım &amp; Kalori</button>
+                    <button type="button" class="chip" data-move-chart="floors" data-on-click="switchMoveChartMode('floors', this)">Kat &amp; Tırmanış</button>
                   </div>
                 </div>
                 <div class="chart-wrap mt-12" style="height:195px;">
@@ -1085,9 +1086,9 @@
                     <div class="card-sub">Kişisel baz koridorlarıyla geçmiş seri analizi</div>
                   </div>
                   <div class="chip-group" id="lab-trend-chips">
-                    <button class="chip active" data-trend-mode="hrv" onclick="switchTrendMode('hrv', this)">HRV &amp; RHR</button>
-                    <button class="chip" data-trend-mode="readiness" onclick="switchTrendMode('readiness', this)">Hazırlık &amp; Uyku</button>
-                    <button class="chip" data-trend-mode="steps" onclick="switchTrendMode('steps', this)">Adım &amp; Stres</button>
+                    <button class="chip active" data-trend-mode="hrv" data-on-click="switchTrendMode('hrv', this)">HRV &amp; RHR</button>
+                    <button class="chip" data-trend-mode="readiness" data-on-click="switchTrendMode('readiness', this)">Hazırlık &amp; Uyku</button>
+                    <button class="chip" data-trend-mode="steps" data-on-click="switchTrendMode('steps', this)">Adım &amp; Stres</button>
                   </div>
                 </div>
                 <div class="chart-wrap">
@@ -1127,21 +1128,21 @@
 
           <div class="lab-carousel-footer">
             <div class="lab-carousel-dots" id="lab-carousel-dots">
-              <button type="button" class="lab-carousel-dot active" data-slide="0" onclick="goToLabSlide(0)" aria-label="Uyku"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="1" onclick="goToLabSlide(1)" aria-label="HRV"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="2" onclick="goToLabSlide(2)" aria-label="Nabız"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="3" onclick="goToLabSlide(3)" aria-label="Body Battery"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="4" onclick="goToLabSlide(4)" aria-label="Stres"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="5" onclick="goToLabSlide(5)" aria-label="VO2 Maks"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="6" onclick="goToLabSlide(6)" aria-label="Dayanıklılık"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="7" onclick="goToLabSlide(7)" aria-label="Sağlık Yaşı"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="8" onclick="goToLabSlide(8)" aria-label="Solunum ve SpO2"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="13" onclick="goToLabSlide(13)" aria-label="Tansiyon"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="14" onclick="goToLabSlide(14)" aria-label="EKG"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="9" onclick="goToLabSlide(9)" aria-label="Hareket"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="10" onclick="goToLabSlide(10)" aria-label="Trend Lab"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="11" onclick="goToLabSlide(11)" aria-label="Akıllı Özet"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="12" onclick="goToLabSlide(12)" aria-label="Vücut Tepkileri"></button>
+              <button type="button" class="lab-carousel-dot active" data-slide="0" data-on-click="goToLabSlide(0)" aria-label="Uyku"></button>
+              <button type="button" class="lab-carousel-dot" data-slide="1" data-on-click="goToLabSlide(1)" aria-label="HRV"></button>
+              <button type="button" class="lab-carousel-dot" data-slide="2" data-on-click="goToLabSlide(2)" aria-label="Nabız"></button>
+              <button type="button" class="lab-carousel-dot" data-slide="3" data-on-click="goToLabSlide(3)" aria-label="Body Battery"></button>
+              <button type="button" class="lab-carousel-dot" data-slide="4" data-on-click="goToLabSlide(4)" aria-label="Stres"></button>
+              <button type="button" class="lab-carousel-dot" data-slide="5" data-on-click="goToLabSlide(5)" aria-label="VO2 Maks"></button>
+              <button type="button" class="lab-carousel-dot" data-slide="6" data-on-click="goToLabSlide(6)" aria-label="Dayanıklılık"></button>
+              <button type="button" class="lab-carousel-dot" data-slide="7" data-on-click="goToLabSlide(7)" aria-label="Sağlık Yaşı"></button>
+              <button type="button" class="lab-carousel-dot" data-slide="8" data-on-click="goToLabSlide(8)" aria-label="Solunum ve SpO2"></button>
+              <button type="button" class="lab-carousel-dot" data-slide="13" data-on-click="goToLabSlide(13)" aria-label="Tansiyon"></button>
+              <button type="button" class="lab-carousel-dot" data-slide="14" data-on-click="goToLabSlide(14)" aria-label="EKG"></button>
+              <button type="button" class="lab-carousel-dot" data-slide="9" data-on-click="goToLabSlide(9)" aria-label="Hareket"></button>
+              <button type="button" class="lab-carousel-dot" data-slide="10" data-on-click="goToLabSlide(10)" aria-label="Trend Lab"></button>
+              <button type="button" class="lab-carousel-dot" data-slide="11" data-on-click="goToLabSlide(11)" aria-label="Akıllı Özet"></button>
+              <button type="button" class="lab-carousel-dot" data-slide="12" data-on-click="goToLabSlide(12)" aria-label="Vücut Tepkileri"></button>
             </div>
             <span class="lab-carousel-hint">Kaydırarak geç</span>
           </div>
@@ -1156,18 +1157,18 @@
       <section id="tab-workouts" class="tab-panel">
         <div id="workouts-list-view">
           <div class="wk-sub-nav" id="wk-sub-nav" role="tablist" aria-label="Antrenman Modülleri">
-            <button type="button" class="wk-sub-btn active" role="tab" aria-selected="true" data-wk-sub="overview" onclick="switchWorkoutSubTab('overview')">
+            <button type="button" class="wk-sub-btn active" role="tab" aria-selected="true" data-wk-sub="overview" data-on-click="switchWorkoutSubTab('overview')">
               <span>Özet</span>
             </button>
-            <button type="button" class="wk-sub-btn" role="tab" aria-selected="false" data-wk-sub="history" onclick="switchWorkoutSubTab('history')">
+            <button type="button" class="wk-sub-btn" role="tab" aria-selected="false" data-wk-sub="history" data-on-click="switchWorkoutSubTab('history')">
               <span>Geçmiş</span>
               <span class="wk-seg-badge mono" id="wk-seg-history-badge">--</span>
             </button>
-            <button type="button" class="wk-sub-btn" role="tab" aria-selected="false" data-wk-sub="plan" onclick="switchWorkoutSubTab('plan')">
+            <button type="button" class="wk-sub-btn" role="tab" aria-selected="false" data-wk-sub="plan" data-on-click="switchWorkoutSubTab('plan')">
               <span>Kas &amp; Plan</span>
               <span class="wk-seg-badge mono" id="wk-seg-plan-badge">--</span>
             </button>
-            <button type="button" class="wk-sub-btn" role="tab" aria-selected="false" data-wk-sub="records" onclick="switchWorkoutSubTab('records')">
+            <button type="button" class="wk-sub-btn" role="tab" aria-selected="false" data-wk-sub="records" data-on-click="switchWorkoutSubTab('records')">
               <span>Rekorlar</span>
               <span class="wk-seg-badge mono" id="wk-seg-records-badge">--</span>
             </button>
@@ -1186,7 +1187,7 @@
                   <span class="wk-hero-label">Bu hafta</span>
                   <span class="wk-hero-range mono" id="wk-hero-range">--</span>
                 </div>
-                <button type="button" class="btn btn-primary btn-sm wk-add-btn" onclick="openWorkoutModal()">
+                <button type="button" class="btn btn-primary btn-sm wk-add-btn" data-on-click="openWorkoutModal()">
                   <svg class="wk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                   <span>Ekle</span>
                 </button>
@@ -1219,7 +1220,7 @@
 
               <div class="wk-week-strip" id="wk-week-strip" aria-label="Haftalık aktivite ritmi"></div>
 
-              <button type="button" class="wk-next-strip" id="wk-next-banner" onclick="switchWorkoutSubTab('plan')">
+              <button type="button" class="wk-next-strip" id="wk-next-banner" data-on-click="switchWorkoutSubTab('plan')">
                 <span class="wk-next-text" id="wk-next-text">Sıradaki antrenman önerisi hesaplanıyor...</span>
                 <span class="wk-next-chev" aria-hidden="true">›</span>
               </button>
@@ -1228,7 +1229,7 @@
             <div class="wk-filter-band">
               <div class="wk-mix-bar" id="wk-mix-bar" aria-label="Branş dağılım çubuğu"></div>
               <div class="wk-filter-chips" id="activity-filter-chips">
-                <button type="button" class="chip active" onclick="filterActivities('ALL', this)">Tümü</button>
+                <button type="button" class="chip active" data-on-click="filterActivities('ALL', this)">Tümü</button>
               </div>
             </div>
 
@@ -1288,11 +1289,11 @@
 
         <div id="workouts-detail-view" class="hidden">
           <div class="wk-detail-topbar">
-            <button type="button" class="btn btn-sm" onclick="closeWorkoutDetail()">
+            <button type="button" class="btn btn-sm" data-on-click="closeWorkoutDetail()">
               <svg class="wk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
               <span>Geçmiş</span>
             </button>
-            <button type="button" class="btn btn-sm" onclick="triggerEngine('sonAntrenmaniManuelAnalizEt', { activity_id: state.selectedActivityId })" title="Seansı yeniden analiz et">
+            <button type="button" class="btn btn-sm" data-on-click="reanalyzeSelectedActivity()" title="Seansı yeniden analiz et">
               <svg class="wk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
               <span>Yenile</span>
             </button>
@@ -1330,7 +1331,7 @@
                   <div class="wk-section-title">GPS rota haritası</div>
                   <div class="wk-section-sub">Nabız bölgesi renklendirmesi</div>
                 </div>
-                <button type="button" class="btn btn-sm" id="btn-map-layer" onclick="toggleMapLayer()">Topo 3D</button>
+                <button type="button" class="btn btn-sm" id="btn-map-layer" data-on-click="toggleMapLayer()">Topo 3D</button>
               </div>
               <div id="activity-map"></div>
               <div class="hr-legend-strip" id="map-hr-legend">
@@ -1413,10 +1414,10 @@
       <!-- TAB 3: RAPORLAR (GÜN / HAFTA / AY / YIL) -->
       <section id="tab-weekly" class="tab-panel">
         <div class="chip-group report-mode-tabs" style="margin-bottom:14px;">
-          <button type="button" class="chip active" id="ceo-btn-daily" onclick="switchCeoMode('daily')">Gün</button>
-          <button type="button" class="chip" id="ceo-btn-weekly" onclick="switchCeoMode('weekly')">Hafta</button>
-          <button type="button" class="chip" id="ceo-btn-monthly" onclick="switchCeoMode('monthly')">Ay</button>
-          <button type="button" class="chip" id="ceo-btn-yearly" onclick="switchCeoMode('yearly')">Yıl</button>
+          <button type="button" class="chip active" id="ceo-btn-daily" data-on-click="switchCeoMode('daily')">Gün</button>
+          <button type="button" class="chip" id="ceo-btn-weekly" data-on-click="switchCeoMode('weekly')">Hafta</button>
+          <button type="button" class="chip" id="ceo-btn-monthly" data-on-click="switchCeoMode('monthly')">Ay</button>
+          <button type="button" class="chip" id="ceo-btn-yearly" data-on-click="switchCeoMode('yearly')">Yıl</button>
         </div>
 
         <div id="rep-summary" class="rep-summary" aria-live="polite"></div>
@@ -1425,7 +1426,7 @@
         <div id="ceo-daily-view">
           <!-- ACTIVE INTELLIGENCE DAILY AI SUMMARY CARD -->
           <div class="card ai-insight-hero-card ai-accordion" id="ai-daily-insight-card">
-            <button type="button" class="ai-acc-head" id="ai-acc-toggle" aria-expanded="false" aria-controls="ai-acc-body" onclick="toggleAiInsightAccordion()">
+            <button type="button" class="ai-acc-head" id="ai-acc-toggle" aria-expanded="false" aria-controls="ai-acc-body" data-on-click="toggleAiInsightAccordion()">
               <span class="ai-acc-head-top">
                 <span class="ai-acc-label">Günlük Özet</span>
                 <span class="badge badge-info" id="ai-insight-cat-badge">Hazırlanıyor</span>
@@ -1441,13 +1442,13 @@
                 <div class="ai-feedback-row hidden" id="ai-insight-feedback-row">
                   <span class="card-sub" id="ai-insight-fb-status">Bu içgörü faydalı oldu mu?</span>
                   <div style="display:flex; gap:8px;">
-                    <button type="button" class="ai-fb-btn" id="btn-ai-fb-up" onclick="rateAiInsight(1)">Faydalı</button>
-                    <button type="button" class="ai-fb-btn" id="btn-ai-fb-down" onclick="rateAiInsight(-1)">Geliştir</button>
+                    <button type="button" class="ai-fb-btn" id="btn-ai-fb-up" data-on-click="rateAiInsight(1)">Faydalı</button>
+                    <button type="button" class="ai-fb-btn" id="btn-ai-fb-down" data-on-click="rateAiInsight(-1)">Geliştir</button>
                   </div>
                 </div>
                 <div class="ai-acc-foot">
                   <span class="card-sub"><span class="mono" id="ai-insight-date-badge">--</span> · Son 14 günlük trend analizi</span>
-                  <button type="button" class="btn btn-sm" id="btn-ai-refresh" onclick="refreshAiInsight(true)" title="İçgörüyü Yenile"><svg class="rp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>Yenile</span></button>
+                  <button type="button" class="btn btn-sm" id="btn-ai-refresh" data-on-click="refreshAiInsight(true)" title="İçgörüyü Yenile"><svg class="rp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>Yenile</span></button>
                 </div>
               </div>
             </div>
@@ -1536,11 +1537,11 @@
             <div class="coach-chat-box">
               <div class="card-title" style="font-size:13px;">Performans Koçuna Sor</div>
               <div class="chip-group mt-12">
-                <button class="chip" onclick="askCoachPreset('Bugün hangi kas grubunu çalışmalıyım?')">Bugünkü kas grubu</button>
-                <button class="chip" onclick="askCoachPreset('Son 7 günlük uyku borcum ve HRV trendime göre bu akşam nasıl yükleneyim?')">Uyku borcu &amp; HRV</button>
-                <button class="chip" onclick="askCoachPreset('Bir kasım yorgun hissediyor, bugünkü kuvvet seansımı nasıl uyarlayalım?')">Yorgun kas</button>
+                <button class="chip" data-on-click="askCoachPreset('Bugün hangi kas grubunu çalışmalıyım?')">Bugünkü kas grubu</button>
+                <button class="chip" data-on-click="askCoachPreset('Son 7 günlük uyku borcum ve HRV trendime göre bu akşam nasıl yükleneyim?')">Uyku borcu &amp; HRV</button>
+                <button class="chip" data-on-click="askCoachPreset('Bir kasım yorgun hissediyor, bugünkü kuvvet seansımı nasıl uyarlayalım?')">Yorgun kas</button>
               </div>
-              <form class="chat-input-row" onsubmit="submitCoachChat(event)">
+              <form class="chat-input-row" data-on-submit="submitCoachChat(event)">
                 <input id="coach-question-input" placeholder="Örn: Bugün 6 kg yerine 8 kg geçeyim mi?" />
                 <button type="submit" class="btn btn-primary btn-sm" id="btn-ask-coach">Gönder</button>
               </form>
@@ -1563,15 +1564,15 @@
                 <div class="card-sub">İki farklı biyometrik veriyi çift eksende üst üste çizdirip trend kırılımlarını keşfet</div>
               </div>
               <div class="chip-group">
-                <button type="button" class="chip active" onclick="applyCustomPreset('hrv_nightly_avg', 'sleep_stress_avg', this)">HRV vs Uyku Stresi</button>
-                <button type="button" class="chip" onclick="applyCustomPreset('body_battery_max', 'active_kilocalories', this)">BB vs Aktif Kalori</button>
-                <button type="button" class="chip" onclick="applyCustomPreset('readiness_score', 'rhr', this)">Hazırlık vs RHR</button>
+                <button type="button" class="chip active" data-on-click="applyCustomPreset('hrv_nightly_avg', 'sleep_stress_avg', this)">HRV vs Uyku Stresi</button>
+                <button type="button" class="chip" data-on-click="applyCustomPreset('body_battery_max', 'active_kilocalories', this)">BB vs Aktif Kalori</button>
+                <button type="button" class="chip" data-on-click="applyCustomPreset('readiness_score', 'rhr', this)">Hazırlık vs RHR</button>
               </div>
             </div>
             <div class="builder-controls">
               <div class="builder-field">
                 <label for="custom-x1">Sol Eksen (X1)</label>
-                <select id="custom-x1" class="builder-select" onchange="renderCustomCompareChart()">
+                <select id="custom-x1" class="builder-select" data-on-change="renderCustomCompareChart()">
                   <option value="hrv_nightly_avg" selected>Kalp Dengesi · HRV (puan)</option>
                   <option value="readiness_score">Sabah Hazırlık Skoru</option>
                   <option value="body_battery_max">Body Battery Maks</option>
@@ -1586,7 +1587,7 @@
               </div>
               <div class="builder-field">
                 <label for="custom-x2">Sağ Eksen (X2)</label>
-                <select id="custom-x2" class="builder-select" onchange="renderCustomCompareChart()">
+                <select id="custom-x2" class="builder-select" data-on-change="renderCustomCompareChart()">
                   <option value="sleep_stress_avg" selected>Uyku Stresi</option>
                   <option value="hrv_nightly_avg">Kalp Dengesi · HRV (puan)</option>
                   <option value="readiness_score">Sabah Hazırlık Skoru</option>
@@ -1601,7 +1602,7 @@
               </div>
               <div class="builder-field" style="max-width:160px;">
                 <label for="custom-chart-type">Grafik Tipi</label>
-                <select id="custom-chart-type" class="builder-select" onchange="renderCustomCompareChart()">
+                <select id="custom-chart-type" class="builder-select" data-on-change="renderCustomCompareChart()">
                   <option value="line" selected>Çizgi (Trend)</option>
                   <option value="bar">Sütun (Çift Bar)</option>
                 </select>
@@ -1620,7 +1621,7 @@
                 <div class="card-title">Haftalık Yönetici Kokpiti &amp; Strateji Bülteni</div>
                 <div class="card-sub" id="weekly-date-label">Hafta başlangıcı: --</div>
               </div>
-              <button class="btn btn-primary btn-sm" onclick="triggerEngine('haftalikStratejiBulteni')"><svg class="rp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>Bülteni Yenile</span></button>
+              <button class="btn btn-primary btn-sm" data-on-click="triggerEngine('haftalikStratejiBulteni')"><svg class="rp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>Bülteni Yenile</span></button>
             </div>
             <p id="weekly-exec-summary" style="font-size:13.5px; color:var(--text-secondary);"></p>
             <div class="grid-3 mt-16" id="weekly-wow-grid"></div>
@@ -1666,7 +1667,7 @@
               </div>
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <span class="badge badge-info" id="monthly-trajectory-badge">--</span>
-                <button type="button" class="btn btn-primary btn-sm" onclick="triggerEngine('aylikCeoRaporu', true)"><svg class="rp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>Aylık Raporu Oluştur</span></button>
+                <button type="button" class="btn btn-primary btn-sm" data-on-click="triggerEngine('aylikCeoRaporu', true)"><svg class="rp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>Aylık Raporu Oluştur</span></button>
               </div>
             </div>
             <p id="monthly-ceo-headline" style="font-size:14.5px; font-weight:700; color:var(--text); margin-bottom:14px;"></p>
@@ -1743,7 +1744,7 @@
 
       <!-- TAB 4: TÜM KAYITLAR (v233 — günlük değerler, cihaz kaynağıyla) -->
       <section id="tab-archive" class="tab-panel">
-        <button type="button" class="ar-back" onclick="openProfileTab('me')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Sen</button>
+        <button type="button" class="ar-back" data-on-click="openProfileTab('me')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Sen</button>
         <div class="ar-head">
           <h2 class="ar-title">Tüm kayıtlar</h2>
           <span class="ar-sub">Her günün değerleri, hangi cihazdan geldiğiyle</span>
@@ -1765,17 +1766,17 @@
         <div class="ar-table" id="archive-table" aria-live="polite"></div>
         <p class="ar-hint">Bir güne dokununca o günün ayrıntısı açılır: her değerin hangi cihazdan geldiği. PDF, seçili değer türü ve dönemle hazırlanır.</p>
         <div class="ar-actions">
-          <button type="button" class="ar-btn-primary" onclick="exportCsv()">CSV indir</button>
-          <button type="button" class="ar-btn-ghost" id="btn-archive-pdf" onclick="exportArchivePdf()">PDF paylaş</button>
+          <button type="button" class="ar-btn-primary" data-on-click="exportCsv()">CSV indir</button>
+          <button type="button" class="ar-btn-ghost" id="btn-archive-pdf" data-on-click="exportArchivePdf()">PDF paylaş</button>
         </div>
-        <button type="button" class="ar-add-link" onclick="openBiometricModal()">+ Günlük veri ekle</button>
+        <button type="button" class="ar-add-link" data-on-click="openBiometricModal()">+ Günlük veri ekle</button>
         <h3 class="ar-sec">BELGELER</h3>
         <div class="ar-docs">
-          <button type="button" class="ar-doc" onclick="openProfileTab('workouts')">
+          <button type="button" class="ar-doc" data-on-click="openProfileTab('workouts')">
             <span class="ar-doc-txt"><span>Antrenman raporları</span><small id="archive-doc-workouts">Son 30 gün</small></span>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
           </button>
-          <button type="button" class="ar-doc" onclick="openProfileTab('weekly')">
+          <button type="button" class="ar-doc" data-on-click="openProfileTab('weekly')">
             <span class="ar-doc-txt"><span>Haftalık ve aylık raporlar</span><small>Yapay zekâ yorumlarıyla</small></span>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
           </button>
@@ -1787,17 +1788,17 @@
         <div class="st-shell">
           <!-- 4'LÜ SEGMENTLİ ALT SEKME ÇUBUĞU -->
           <div class="st-sub-nav" id="settings-sub-nav" role="tablist" aria-label="Ayarlar Kategorileri">
-            <button type="button" class="st-sub-btn" role="tab" aria-selected="false" data-settings-sub="connections" onclick="switchSettingsSubTab('connections')">
+            <button type="button" class="st-sub-btn" role="tab" aria-selected="false" data-settings-sub="connections" data-on-click="switchSettingsSubTab('connections')">
               <span>Cihazlar</span>
               <span class="st-dot st-seg-dot" id="st-seg-conn-dot" aria-hidden="true"></span>
             </button>
-            <button type="button" class="st-sub-btn" role="tab" aria-selected="false" data-settings-sub="notifications" onclick="switchSettingsSubTab('notifications')">
+            <button type="button" class="st-sub-btn" role="tab" aria-selected="false" data-settings-sub="notifications" data-on-click="switchSettingsSubTab('notifications')">
               <span>Bildirimler</span>
             </button>
-            <button type="button" class="st-sub-btn active" role="tab" aria-selected="true" data-settings-sub="general" onclick="switchSettingsSubTab('general')">
+            <button type="button" class="st-sub-btn active" role="tab" aria-selected="true" data-settings-sub="general" data-on-click="switchSettingsSubTab('general')">
               <span>Profil</span>
             </button>
-            <button type="button" class="st-sub-btn" role="tab" aria-selected="false" data-settings-sub="account" onclick="switchSettingsSubTab('account')">
+            <button type="button" class="st-sub-btn" role="tab" aria-selected="false" data-settings-sub="account" data-on-click="switchSettingsSubTab('account')">
               <span>Hesap</span>
             </button>
           </div>
@@ -1805,7 +1806,7 @@
           <!-- PANEL 1: PROFİL, HEDEFLER VE GÖRÜNÜM (v234 — mockup 12) -->
           <div id="st-panel-general" class="st-sub-panel">
             <div class="st-panel-head">
-              <button type="button" class="ar-back" onclick="openProfileTab('me')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Sen</button>
+              <button type="button" class="ar-back" data-on-click="openProfileTab('me')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Sen</button>
               <div class="ar-head"><h2 class="ar-title">Profil, hedefler ve görünüm</h2><span class="ar-sub">Hesaplamalar bu bilgilere göre kişiselleşir</span></div>
             </div>
             <section class="st-group">
@@ -1895,14 +1896,14 @@
                     <div class="quick-action-body"><strong>Hedeflerime göre ayarla</strong><span id="st-home-focus-sub">Kısa anket · odağı ve kartları senin için seçer</span></div>
                     <span class="quick-action-chevron" aria-hidden="true">›</span>
                   </button>
-                  <button type="button" class="quick-action-item" onclick="openHomeLayoutEditor()">
+                  <button type="button" class="quick-action-item" data-on-click="openHomeLayoutEditor()">
                     <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
                     <div class="quick-action-body"><strong>Ana sayfamı düzenle</strong><span>Kartları sırala, gizle, küçült</span></div>
                     <span class="quick-action-chevron" aria-hidden="true">›</span>
                   </button>
               </div>
             </section>
-            <form id="settings-form" class="st-form-stack" novalidate onsubmit="saveSettings(event)" oninput="updateSettingsDirtyState()" onchange="updateSettingsDirtyState()">
+            <form id="settings-form" class="st-form-stack" novalidate data-on-submit="saveSettings(event)" data-on-input="updateSettingsDirtyState()" data-on-change="updateSettingsDirtyState()">
               <!-- Konum ve hava -->
               <section class="st-group">
                 <header class="st-group-head">
@@ -1914,7 +1915,7 @@
                 <div class="st-group-body">
                   <div id="settings-gps-readout" class="st-loc-readout">Konum bilgisi yükleniyor...</div>
                   <div class="me-group-card quick-actions-list st-rows">
-                    <button type="button" class="quick-action-item" onclick="detectLiveBrowserGps()">
+                    <button type="button" class="quick-action-item" data-on-click="detectLiveBrowserGps()">
                       <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg></span>
                       <div class="quick-action-body"><strong>Konumumu şimdi güncelle</strong><span>Telefonun GPS konumu; alınamazsa saatin son konumu</span></div>
                       <span class="quick-action-chevron" aria-hidden="true">›</span>
@@ -2051,7 +2052,7 @@
                     </div>
                     <div class="st-thresholds-foot">
                       <span class="st-thresholds-note" id="st-thresholds-note">Uyarılar bu sınırlara göre verilir</span>
-                      <button type="button" class="btn btn-sm" onclick="resetBiometricThresholds()">Varsayılanlara dön</button>
+                      <button type="button" class="btn btn-sm" data-on-click="resetBiometricThresholds()">Varsayılanlara dön</button>
                     </div>
                   </div>
                 </details>
@@ -2092,7 +2093,7 @@
                       <div class="st-toggle-sub">Üst şerit ve yan profil kartında zarif simge olarak görünür</div>
                     </div>
                     <label class="toggle-switch" aria-label="Cinsiyet İşaretini Göster">
-                      <input type="checkbox" id="toggle-show-gender-badge" checked onchange="saveBadgePrefs()" />
+                      <input type="checkbox" id="toggle-show-gender-badge" checked data-on-change="saveBadgePrefs()" />
                       <span class="toggle-slider"></span>
                     </label>
                   </div>
@@ -2102,7 +2103,7 @@
                       <div class="st-toggle-sub">Doğum tarihinden hesaplanır; yalnızca süs amaçlıdır (Pro plan)</div>
                     </div>
                     <label class="toggle-switch" aria-label="Burç Simgesini Göster">
-                      <input type="checkbox" id="toggle-show-zodiac-badge" checked onchange="saveBadgePrefs()" />
+                      <input type="checkbox" id="toggle-show-zodiac-badge" checked data-on-change="saveBadgePrefs()" />
                       <span class="toggle-slider"></span>
                     </label>
                   </div>
@@ -2121,9 +2122,9 @@
                 <div id="theme-active-summary" class="st-status-note">Atmosfer motoru yükleniyor...</div>
                 <p id="theme-upcoming-info" class="st-upcoming-line"></p>
                 <div class="st-theme-modes">
-                  <button type="button" id="btn-theme-auto" class="btn btn-primary btn-sm" onclick="setAppThemeOverride('auto')">Canlı atmosfer</button>
-                  <button type="button" id="btn-theme-classic" class="btn btn-sm" onclick="setAppThemeOverride('classic')">Sade başlık</button>
-                  <button type="button" id="btn-theme-calm" class="btn btn-sm" onclick="toggleCalmThemeMode()">Efektler: Açık</button>
+                  <button type="button" id="btn-theme-auto" class="btn btn-primary btn-sm" data-on-click="setAppThemeOverride('auto')">Canlı atmosfer</button>
+                  <button type="button" id="btn-theme-classic" class="btn btn-sm" data-on-click="setAppThemeOverride('classic')">Sade başlık</button>
+                  <button type="button" id="btn-theme-calm" class="btn btn-sm" data-on-click="toggleCalmThemeMode()">Efektler: Açık</button>
                 </div>
               </div>
               <details class="st-disclosure" id="st-theme-preview-acc">
@@ -2147,7 +2148,7 @@
           <!-- PANEL 2: CİHAZLAR VE BAĞLANTILAR (v234 — mockup 10) -->
           <div id="st-panel-connections" class="st-sub-panel hidden">
             <div class="st-panel-head">
-              <button type="button" class="ar-back" onclick="openProfileTab('me')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Sen</button>
+              <button type="button" class="ar-back" data-on-click="openProfileTab('me')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Sen</button>
               <div class="ar-head"><h2 class="ar-title">Cihazlar ve bağlantılar</h2><span class="ar-sub">Her cihaz neyi ölçüyor ve en son ne zaman eşitlendi</span></div>
             </div>
             <section class="st-group">
@@ -2171,7 +2172,7 @@
                 <div class="st-form-2col">
                   <div class="field">
                     <label for="inp-device-brand">Saat markası</label>
-                    <select id="inp-device-brand" onchange="saveWatchBrand()">
+                    <select id="inp-device-brand" data-on-change="saveWatchBrand()">
                       <option value="garmin">Garmin</option>
                       <option value="samsung">Samsung Galaxy Watch (Health Connect)</option>
                       <option value="fitbit">Google Fitbit / Pixel Watch (Health Connect)</option>
@@ -2179,7 +2180,7 @@
                   </div>
                   <div class="field">
                     <label for="inp-watch-model">Saat modeli</label>
-                    <input id="inp-watch-model" list="watch-model-suggestions" placeholder="Örn. Fenix 7 Pro, Galaxy Watch 7, Pixel Watch 3" onchange="saveWatchModel()" />
+                    <input id="inp-watch-model" list="watch-model-suggestions" placeholder="Örn. Fenix 7 Pro, Galaxy Watch 7, Pixel Watch 3" data-on-change="saveWatchModel()" />
                     <datalist id="watch-model-suggestions"></datalist>
                   </div>
                 </div>
@@ -2209,7 +2210,7 @@
                     <div class="st-toggle-sub">Yeni tartı ölçümleri arka planda aktarım kuyruğuna alınır</div>
                   </div>
                   <label class="toggle-switch" aria-label="Garmin Connect Otomatik Aktar">
-                    <input type="checkbox" id="toggle-scale-auto-sync" checked onchange="saveScaleSettings()" />
+                    <input type="checkbox" id="toggle-scale-auto-sync" checked data-on-change="saveScaleSettings()" />
                     <span class="toggle-slider"></span>
                   </label>
                 </div>
@@ -2217,7 +2218,7 @@
               <div class="st-group-body">
                 <div id="scale-sync-status-box" class="st-status-note">Aktarım durumu yükleniyor...</div>
                 <div class="st-form-actions">
-                  <button type="button" class="btn btn-sm" id="btn-retry-scale-sync" onclick="retryPendingScaleSync()">Bekleyen aktarımları kontrol et</button>
+                  <button type="button" class="btn btn-sm" id="btn-retry-scale-sync" data-on-click="retryPendingScaleSync()">Bekleyen aktarımları kontrol et</button>
                 </div>
               </div>
             </section>
@@ -2234,12 +2235,12 @@
                 <div id="settings-hc-hint" class="st-status-note">Health Connect durumu kontrol ediliyor...</div>
                 <div id="settings-hc-source" class="field hidden" style="margin-top:12px;"></div>
                 <div class="me-group-card quick-actions-list st-rows" style="margin-top:12px;">
-                    <button type="button" class="quick-action-item" id="btn-hc-connect" onclick="window.VitalArcHC?.requestPermissions?.()">
+                    <button type="button" class="quick-action-item" id="btn-hc-connect" data-on-click="window.VitalArcHC?.requestPermissions?.()">
                       <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1 1"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1-1"/></svg></span>
                       <div class="quick-action-body"><strong>Health Connect'i bağla</strong><span>VitalArc'a okuma izinlerini ver</span></div>
                       <span class="quick-action-chevron" aria-hidden="true">›</span>
                     </button>
-                    <button type="button" class="quick-action-item" id="btn-hc-sync-now" onclick="window.VitalArcHC?.syncNow?.({ days: 14, silent: false })">
+                    <button type="button" class="quick-action-item" id="btn-hc-sync-now" data-on-click="window.VitalArcHC?.syncNow?.({ days: 14, silent: false })">
                       <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></span>
                       <div class="quick-action-body"><strong>Şimdi eşitle</strong><span>Son 14 günün verisini telefondan oku</span></div>
                       <span class="quick-action-chevron" aria-hidden="true">›</span>
@@ -2249,7 +2250,7 @@
                       <div class="quick-action-body"><strong>Bağlantı kontrolü</strong><span>Hangi veri neden gelmiyor, adım adım</span></div>
                       <span class="quick-action-chevron" aria-hidden="true">›</span>
                     </button>
-                    <button type="button" class="quick-action-item" id="btn-hc-open-settings" onclick="window.VitalArcHC?.openSettings?.()">
+                    <button type="button" class="quick-action-item" id="btn-hc-open-settings" data-on-click="window.VitalArcHC?.openSettings?.()">
                       <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
                       <div class="quick-action-body"><strong>Health Connect ayarları</strong><span>Telefondaki izin ekranını aç</span></div>
                       <span class="quick-action-chevron" aria-hidden="true">›</span>
@@ -2278,7 +2279,7 @@
               </header>
               <div class="st-group-body">
                 <div id="settings-garmin-hint" class="st-status-note">Bağlantı durumu kontrol ediliyor...</div>
-                <form id="garmin-integration-form" class="st-form-2col" onsubmit="saveGarminIntegration(event)">
+                <form id="garmin-integration-form" class="st-form-2col" data-on-submit="saveGarminIntegration(event)">
                   <input id="inp-garmin-base" type="hidden" value="https://personal.connectapi.garmin.com" />
                   <div class="field">
                     <label for="inp-garmin-key">Garmin API anahtarı</label>
@@ -2378,7 +2379,7 @@
           <!-- PANEL 3: BİLDİRİMLER VE HATIRLATICILAR (v234 — mockup 11) -->
           <div id="st-panel-notifications" class="st-sub-panel hidden">
             <div class="st-panel-head">
-              <button type="button" class="ar-back" onclick="openProfileTab('me')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Sen</button>
+              <button type="button" class="ar-back" data-on-click="openProfileTab('me')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Sen</button>
               <div class="ar-head"><h2 class="ar-title">Bildirimler ve hatırlatıcılar</h2><span class="ar-sub">Ne zaman, neyi hatırlatalım</span></div>
             </div>
             <section class="st-group" id="ai-insights-settings-card">
@@ -2395,7 +2396,7 @@
                     <div class="st-toggle-sub">Son 14 günlük trende göre günde bir kez özet üretir</div>
                   </div>
                   <label class="toggle-switch" aria-label="Günlük Analizler">
-                    <input type="checkbox" id="toggle-ai-insights" checked onchange="saveAiInsightPreferences()" />
+                    <input type="checkbox" id="toggle-ai-insights" checked data-on-change="saveAiInsightPreferences()" />
                     <span class="toggle-slider"></span>
                   </label>
                 </div>
@@ -2405,7 +2406,7 @@
                     <div class="st-toggle-sub">Kapatıldığında zamanlanmış cihaz bildirimleri iptal edilir</div>
                   </div>
                   <label class="toggle-switch" aria-label="Günlük Bildirimler">
-                    <input type="checkbox" id="toggle-daily-notif" checked onchange="saveAiInsightPreferences()" />
+                    <input type="checkbox" id="toggle-daily-notif" checked data-on-change="saveAiInsightPreferences()" />
                     <span class="toggle-slider"></span>
                   </label>
                 </div>
@@ -2414,7 +2415,7 @@
                     <div class="st-toggle-title">Bildirim saati</div>
                     <div class="st-toggle-sub">Günlük özet bildiriminin iletileceği saat</div>
                   </div>
-                  <input type="time" id="inp-notif-time" class="time-input-compact mono" value="09:00" onchange="saveAiInsightPreferences()" />
+                  <input type="time" id="inp-notif-time" class="time-input-compact mono" value="09:00" data-on-change="saveAiInsightPreferences()" />
                 </div>
                 <div class="toggle-row">
                   <div class="st-toggle-copy">
@@ -2497,7 +2498,7 @@
                     <div class="st-toggle-sub">Düzenli tartım takibi için yerel cihaz bildirimi kurar</div>
                   </div>
                   <label class="toggle-switch" aria-label="Tartılma Hatırlatıcısı">
-                    <input type="checkbox" id="toggle-weigh-reminder" checked onchange="saveScaleSettings()" />
+                    <input type="checkbox" id="toggle-weigh-reminder" checked data-on-change="saveScaleSettings()" />
                     <span class="toggle-slider"></span>
                   </label>
                 </div>
@@ -2507,13 +2508,13 @@
                     <div class="st-toggle-sub">Hatırlatma aralığı ve bildirim saati</div>
                   </div>
                   <div class="st-inline-controls">
-                    <select id="inp-weigh-interval" class="time-input-compact" onchange="saveScaleSettings()" aria-label="Tartılma Periyodu">
+                    <select id="inp-weigh-interval" class="time-input-compact" data-on-change="saveScaleSettings()" aria-label="Tartılma Periyodu">
                       <option value="2">Her 2 günde bir</option>
                       <option value="3" selected>Her 3 günde bir</option>
                       <option value="5">Her 5 günde bir</option>
                       <option value="7">Her 7 günde bir</option>
                     </select>
-                    <input type="time" id="inp-weigh-time" class="time-input-compact mono" value="08:00" onchange="saveScaleSettings()" aria-label="Tartılma Saati" />
+                    <input type="time" id="inp-weigh-time" class="time-input-compact mono" value="08:00" data-on-change="saveScaleSettings()" aria-label="Tartılma Saati" />
                   </div>
                 </div>
                 <div class="toggle-row">
@@ -2562,7 +2563,7 @@
                     <div class="st-toggle-title">İlaç ve vitamin</div>
                     <div class="st-toggle-sub">Doz saatinde · İlaçlarım'dan ayarlanır</div>
                   </div>
-                  <button type="button" class="btn btn-sm" onclick="openHealthSection('meds')">İlaçlarım</button>
+                  <button type="button" class="btn btn-sm" data-on-click="openHealthSection('meds')">İlaçlarım</button>
                 </div>
               </div>
               <div class="st-group-body">
@@ -2571,14 +2572,14 @@
               </div>
             </section>
             <div class="st-panel-foot">
-              <button type="button" class="btn btn-sm" id="btn-test-ai-push" onclick="sendTestAiNotification()">Test bildirimi gönder</button>
+              <button type="button" class="btn btn-sm" id="btn-test-ai-push" data-on-click="sendTestAiNotification()">Test bildirimi gönder</button>
             </div>
           </div>
 
           <!-- PANEL 4: HESAP, ÜYELİK VE GİZLİLİK (v234 — mockup 13) -->
           <div id="st-panel-account" class="st-sub-panel hidden">
             <div class="st-panel-head">
-              <button type="button" class="ar-back" onclick="openProfileTab('me')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Sen</button>
+              <button type="button" class="ar-back" data-on-click="openProfileTab('me')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Sen</button>
               <div class="ar-head"><h2 class="ar-title">Hesap, üyelik ve gizlilik</h2><span class="ar-sub">Planın, hesabın ve verilerin</span></div>
             </div>
             <section class="st-group" id="st-plan-section">
@@ -2599,7 +2600,7 @@
                 <span class="badge badge-info mono" id="settings-auth-badge">Aktif Oturum</span>
               </header>
               <div class="st-group-body">
-                <form id="auth-settings-form" class="st-form-2col" onsubmit="saveDisplayName(event)">
+                <form id="auth-settings-form" class="st-form-2col" data-on-submit="saveDisplayName(event)">
                   <div class="field">
                     <label for="inp-auth-username">Görünen ad</label>
                     <input id="inp-auth-username" type="text" required minlength="2" autocomplete="name" placeholder="Adınız" />
@@ -2617,7 +2618,7 @@
                     <svg class="st-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
                   </summary>
                   <div class="st-disclosure-body">
-                <form id="password-settings-form" class="st-form-2col" onsubmit="saveAppCredentials(event)">
+                <form id="password-settings-form" class="st-form-2col" data-on-submit="saveAppCredentials(event)">
                   <div class="field">
                     <label for="inp-auth-current-pass">Mevcut şifre</label>
                     <input id="inp-auth-current-pass" type="password" autocomplete="current-password" placeholder="Şifre değiştirmek için girin" />
@@ -2643,7 +2644,7 @@
                     <div class="st-toggle-sub" id="st-google-link-sub">Bağlı değil</div>
                   </div>
                   <div class="st-export-actions">
-                    <button type="button" class="btn btn-sm" id="st-google-link-btn" onclick="linkGoogleAccount()">Google hesabını bağla</button>
+                    <button type="button" class="btn btn-sm" id="st-google-link-btn" data-on-click="linkGoogleAccount()">Google hesabını bağla</button>
                   </div>
                 </div>
               </div>
@@ -2661,8 +2662,8 @@
                   <div class="st-toggle-sub">Günlük biyometri tablosu (CSV) veya tam sağlık yedeği (JSON)</div>
                 </div>
                 <div class="st-export-actions">
-                  <button type="button" class="btn btn-sm" id="btn-export-csv" onclick="exportUserHealthData('csv')">CSV</button>
-                  <button type="button" class="btn btn-sm" id="btn-export-json" onclick="exportUserHealthData('json')">JSON</button>
+                  <button type="button" class="btn btn-sm" id="btn-export-csv" data-on-click="exportUserHealthData('csv')">CSV</button>
+                  <button type="button" class="btn btn-sm" id="btn-export-json" data-on-click="exportUserHealthData('json')">JSON</button>
                 </div>
               </div>
               <div class="st-export-row">
@@ -2701,11 +2702,11 @@
                   <div id="st-sys-admin-tasks" class="hidden">
                   <div class="st-sys-subhead">Manuel görevler (yönetici)</div>
                   <div class="st-sys-actions">
-                    <button type="button" class="btn btn-sm" onclick="triggerEngine('gunlukGarminAnalizi', true)">Sabah analizi</button>
-                    <button type="button" class="btn btn-sm" onclick="triggerEngine('yeniAntrenmanKontrol', true)">Antrenman kontrolü</button>
-                    <button type="button" class="btn btn-sm" onclick="triggerEngine('haftalikStratejiBulteni')">Haftalık bülten</button>
-                    <button type="button" class="btn btn-sm" onclick="triggerEngine('aylikCeoRaporu', true)">Aylık rapor</button>
-                    <button type="button" class="btn btn-sm" onclick="triggerEngine('havaVeKonumGuncelle')">Hava yenile</button>
+                    <button type="button" class="btn btn-sm" data-on-click="triggerEngine('gunlukGarminAnalizi', true)">Sabah analizi</button>
+                    <button type="button" class="btn btn-sm" data-on-click="triggerEngine('yeniAntrenmanKontrol', true)">Antrenman kontrolü</button>
+                    <button type="button" class="btn btn-sm" data-on-click="triggerEngine('haftalikStratejiBulteni')">Haftalık bülten</button>
+                    <button type="button" class="btn btn-sm" data-on-click="triggerEngine('aylikCeoRaporu', true)">Aylık rapor</button>
+                    <button type="button" class="btn btn-sm" data-on-click="triggerEngine('havaVeKonumGuncelle')">Hava yenile</button>
                   </div>
                   </div>
                   <div class="table-wrap st-logs-wrap" id="sync-logs-table"></div>
@@ -2719,25 +2720,25 @@
       <!-- TAB 6: VÜCUT (HONOR SCALE 2) -->
       <section id="tab-body" class="tab-panel">
         <div class="health-sub-nav" id="body-sub-nav" role="tablist" aria-label="Sağlık Modülleri">
-          <button type="button" class="health-sub-btn" role="tab" aria-selected="false" onclick="openHealthSection('overview')">
+          <button type="button" class="health-sub-btn" role="tab" aria-selected="false" data-on-click="openHealthSection('overview')">
             <span>Özet</span>
           </button>
           <button type="button" class="health-sub-btn active" role="tab" aria-selected="true">
             <span>Vücut</span>
           </button>
-          <button type="button" class="health-sub-btn" role="tab" aria-selected="false" onclick="openHealthSection('labs')">
+          <button type="button" class="health-sub-btn" role="tab" aria-selected="false" data-on-click="openHealthSection('labs')">
             <span>Tahlil</span>
           </button>
-          <button type="button" class="health-sub-btn" role="tab" aria-selected="false" onclick="openHealthSection('meds')">
+          <button type="button" class="health-sub-btn" role="tab" aria-selected="false" data-on-click="openHealthSection('meds')">
             <span>İlaçlar</span>
           </button>
-          <button type="button" id="body-sub-btn-cycle" class="health-sub-btn hidden" role="tab" aria-selected="false" onclick="openHealthSection('cycle')">
+          <button type="button" id="body-sub-btn-cycle" class="health-sub-btn hidden" role="tab" aria-selected="false" data-on-click="openHealthSection('cycle')">
             <span>Döngü</span>
           </button>
         </div>
         <div class="card body-main-card">
           <div class="body-hero-bar">
-            <button type="button" class="body-hero-weight-btn" onclick="openBodyMetricModal('weight_kg')" title="Kilo grafiği ve detayları aç">
+            <button type="button" class="body-hero-weight-btn" data-on-click="openBodyMetricModal('weight_kg')" title="Kilo grafiği ve detayları aç">
               <div class="body-hero-top">
                 <span class="body-hero-num mono" id="body-hero-weight">--</span>
                 <span class="body-hero-unit">kg</span>
@@ -2747,9 +2748,9 @@
             </button>
             <div class="body-hero-actions">
               <span class="badge badge-info" id="body-latest-sync-badge">Kayıt Yok</span>
-              <button type="button" class="btn btn-primary btn-sm" onclick="triggerScaleScreenshotUpload()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Tara</span></button>
-              <button type="button" class="btn btn-sm" onclick="openManualScaleModal()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Ekle</span></button>
-              <button type="button" class="btn btn-sm body-ai-trigger-btn" id="btn-body-ai-commentary" onclick="requestBodyAiCommentary()" title="Boy, kilo ve vücut verilerini YZ ile yorumla"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>Yorum</span></button>
+              <button type="button" class="btn btn-primary btn-sm" data-on-click="triggerScaleScreenshotUpload()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Tara</span></button>
+              <button type="button" class="btn btn-sm" data-on-click="openManualScaleModal()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Ekle</span></button>
+              <button type="button" class="btn btn-sm body-ai-trigger-btn" id="btn-body-ai-commentary" data-on-click="requestBodyAiCommentary()" title="Boy, kilo ve vücut verilerini YZ ile yorumla"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>Yorum</span></button>
             </div>
           </div>
           <div class="body-param-grid" id="body-latest-grid"></div>
@@ -2788,21 +2789,21 @@
       <!-- TAB 7: SAĞLIK (v95 — TRİYAJ, VÜCUT SİSTEMLERİ & SAKİN İLAÇ AKIŞI) -->
       <section id="tab-health" class="tab-panel">
         <div class="health-sub-nav" id="health-sub-nav" role="tablist" aria-label="Sağlık Modülleri">
-          <button type="button" class="health-sub-btn active" role="tab" aria-selected="true" data-health-sub="overview" onclick="switchHealthSubTab('overview')">
+          <button type="button" class="health-sub-btn active" role="tab" aria-selected="true" data-health-sub="overview" data-on-click="switchHealthSubTab('overview')">
             <span>Özet</span>
           </button>
-          <button type="button" class="health-sub-btn" role="tab" aria-selected="false" onclick="openHealthSection('body')">
+          <button type="button" class="health-sub-btn" role="tab" aria-selected="false" data-on-click="openHealthSection('body')">
             <span>Vücut</span>
           </button>
-          <button type="button" class="health-sub-btn" role="tab" aria-selected="false" data-health-sub="labs" onclick="switchHealthSubTab('labs')">
+          <button type="button" class="health-sub-btn" role="tab" aria-selected="false" data-health-sub="labs" data-on-click="switchHealthSubTab('labs')">
             <span>Tahlil</span>
             <span class="health-seg-badge mono" id="health-seg-lab-badge">--</span>
           </button>
-          <button type="button" class="health-sub-btn" role="tab" aria-selected="false" data-health-sub="meds" onclick="switchHealthSubTab('meds')">
+          <button type="button" class="health-sub-btn" role="tab" aria-selected="false" data-health-sub="meds" data-on-click="switchHealthSubTab('meds')">
             <span>İlaçlar</span>
             <span class="health-seg-badge mono" id="health-seg-med-badge">--</span>
           </button>
-          <button type="button" id="health-sub-btn-cycle" class="health-sub-btn hidden" role="tab" aria-selected="false" data-health-sub="cycle" onclick="switchHealthSubTab('cycle')">
+          <button type="button" id="health-sub-btn-cycle" class="health-sub-btn hidden" role="tab" aria-selected="false" data-health-sub="cycle" data-on-click="switchHealthSubTab('cycle')">
             <span>Döngü</span>
             <span class="health-seg-badge mono" id="health-seg-cycle-badge">--</span>
           </button>
@@ -2822,8 +2823,8 @@
                 <span class="health-status-inline" id="lab-badge">--</span>
               </div>
               <div class="health-triage-actions">
-                <button type="button" class="btn btn-primary btn-sm" onclick="triggerLabUpload()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>PDF / Foto</span></button>
-                <button type="button" class="btn btn-sm" onclick="openLabModal()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Elle</span></button>
+                <button type="button" class="btn btn-primary btn-sm" data-on-click="triggerLabUpload()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>PDF / Foto</span></button>
+                <button type="button" class="btn btn-sm" data-on-click="openLabModal()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Elle</span></button>
               </div>
             </div>
 
@@ -2852,7 +2853,7 @@
 
             <div class="health-switcher-row">
               <div class="lab-report-switcher" id="lab-report-switcher"></div>
-              <button type="button" class="btn btn-sm health-del-rep-btn hidden" id="btn-delete-selected-report" onclick="deleteSelectedLabReport()" title="Seçili raporu sil" aria-label="Seçili raporu sil"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+              <button type="button" class="btn btn-sm health-del-rep-btn hidden" id="btn-delete-selected-report" data-on-click="deleteSelectedLabReport()" title="Seçili raporu sil" aria-label="Seçili raporu sil"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
             </div>
             <div id="lab-upload-status" class="auth-hint-box hidden" style="margin-top:10px;"></div>
           </div>
@@ -2862,10 +2863,10 @@
             <div class="lab-ai-head">
               <span class="lab-ai-title">Klinik özet</span>
               <span class="badge badge-info mono" id="lab-ai-scope">Birleşik</span>
-              <button type="button" class="btn btn-sm lab-ai-refresh-btn" id="btn-lab-ai-refresh" onclick="refreshLabAiSummary(true)" title="Yorumu yenile" aria-label="Yorumu yenile"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></button>
+              <button type="button" class="btn btn-sm lab-ai-refresh-btn" id="btn-lab-ai-refresh" data-on-click="refreshLabAiSummary(true)" title="Yorumu yenile" aria-label="Yorumu yenile"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></button>
             </div>
             <p class="lab-ai-text is-clamped" id="lab-ai-text">Tahlil verileri inceleniyor...</p>
-            <button type="button" class="lab-ai-expand-btn hidden" id="btn-lab-ai-expand" onclick="toggleLabAiExpand()">Devamını gör</button>
+            <button type="button" class="lab-ai-expand-btn hidden" id="btn-lab-ai-expand" data-on-click="toggleLabAiExpand()">Devamını gör</button>
           </div>
 
           <!-- Bölüm A: Önce Dikkat Gerektirenler -->
@@ -2882,13 +2883,13 @@
             <div class="health-filter-toolbar">
               <div class="lab-search-wrap">
                 <span class="lab-search-icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
-                <input id="lab-table-search" class="lab-search-input" type="text" autocomplete="off" placeholder="Test ara (B12, LDL, TSH...)" oninput="filterLabTable(this.value)" />
-                <button type="button" class="lab-search-clear hidden" id="btn-lab-search-clear" onclick="filterLabTable('')" aria-label="Aramayı temizle">✕</button>
+                <input id="lab-table-search" class="lab-search-input" type="text" autocomplete="off" placeholder="Test ara (B12, LDL, TSH...)" data-on-input="filterLabTable(this.value)" />
+                <button type="button" class="lab-search-clear hidden" id="btn-lab-search-clear" data-on-click="filterLabTable('')" aria-label="Aramayı temizle">✕</button>
               </div>
               <div class="lab-table-filters" id="lab-table-filters">
-                <button type="button" class="lab-mini-filter active" data-f="all" onclick="setLabTableFilter('all')">Tümü</button>
-                <button type="button" class="lab-mini-filter" data-f="abnormal" onclick="setLabTableFilter('abnormal')">Sınır Dışı</button>
-                <button type="button" class="lab-mini-filter" data-f="multi" onclick="setLabTableFilter('multi')">Trend 2+</button>
+                <button type="button" class="lab-mini-filter active" data-f="all" data-on-click="setLabTableFilter('all')">Tümü</button>
+                <button type="button" class="lab-mini-filter" data-f="abnormal" data-on-click="setLabTableFilter('abnormal')">Sınır Dışı</button>
+                <button type="button" class="lab-mini-filter" data-f="multi" data-on-click="setLabTableFilter('multi')">Trend 2+</button>
               </div>
             </div>
             <div id="lab-systems-list" class="hl-systems-list"></div>
@@ -2905,8 +2906,8 @@
               </div>
               <div class="health-triage-actions">
                 <span class="badge badge-info mono" id="med-today-badge">--</span>
-                <button type="button" class="btn btn-primary btn-sm" onclick="triggerMedPhotoScan()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Etiket Tara</span></button>
-                <button type="button" class="btn btn-sm" onclick="openMedModal()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Ekle</span></button>
+                <button type="button" class="btn btn-primary btn-sm" data-on-click="triggerMedPhotoScan()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Etiket Tara</span></button>
+                <button type="button" class="btn btn-sm" data-on-click="openMedModal()"><svg class="bh-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Ekle</span></button>
               </div>
             </div>
             <div class="med-week-strip" id="med-week-strip"></div>
@@ -2945,7 +2946,7 @@
       <!-- TAB 8: YÖNETİM PANELİ (ADMİN) -->
       <!-- v224 — Tansiyon ekranı (Sağlık altında; bp-screen.js) -->
       <section id="tab-bp" class="tab-panel">
-        <button type="button" class="bps-back" onclick="openHealthSection('overview')">
+        <button type="button" class="bps-back" data-on-click="openHealthSection('overview')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Sağlık</span>
         </button>
         <div class="bps-period" role="group" aria-label="Dönem">
@@ -2973,7 +2974,7 @@
         <!-- v225 — Cihazlarım (me-hub.js) -->
         <div class="wh-group-head me-head-row">
           <h3 class="me-group-title">Cihazlarım</h3>
-          <button type="button" class="wh-link" onclick="openMeSettings('connections')">+ Cihaz ekle</button>
+          <button type="button" class="wh-link" data-on-click="openMeSettings('connections')">+ Cihaz ekle</button>
         </div>
         <div class="me-group-card hh-group-card" id="me-devices"></div>
 
@@ -2985,7 +2986,7 @@
           <button type="button" class="me-report-tile" data-me-report="yearly"><strong>Yıl</strong><span id="me-rep-yearly">bu yıl</span></button>
         </div>
         <div class="me-group-card quick-actions-list">
-          <button type="button" class="quick-action-item" onclick="openProfileTab('archive')">
+          <button type="button" class="quick-action-item" data-on-click="openProfileTab('archive')">
             <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="4" x2="9" y2="20"/></svg></span>
             <div class="quick-action-body">
               <strong>Tüm kayıtlar</strong>
@@ -2993,7 +2994,7 @@
             </div>
             <span class="quick-action-chevron" aria-hidden="true">›</span>
           </button>
-          <button type="button" class="quick-action-item" onclick="openHealthSection('body')">
+          <button type="button" class="quick-action-item" data-on-click="openHealthSection('body')">
             <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 10a3 3 0 0 1 6 0"/><line x1="12" y1="10" x2="14" y2="8"/></svg></span>
             <div class="quick-action-body">
               <strong>Vücut ölçümlerim</strong>
@@ -3010,7 +3011,7 @@
         </label>
         <div class="me-group-card hh-group-card hidden" id="me-search-results"></div>
         <div class="me-group-card quick-actions-list" id="me-settings-list">
-          <button type="button" class="quick-action-item" onclick="openMeSettings('connections')">
+          <button type="button" class="quick-action-item" data-on-click="openMeSettings('connections')">
             <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="M9 8h6M9 12h6"/></svg></span>
             <div class="quick-action-body">
               <strong>Cihazlar ve bağlantılar</strong>
@@ -3018,7 +3019,7 @@
             </div>
             <span class="quick-action-chevron" aria-hidden="true">›</span>
           </button>
-          <button type="button" class="quick-action-item" onclick="openMeSettings('notifications')">
+          <button type="button" class="quick-action-item" data-on-click="openMeSettings('notifications')">
             <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
             <div class="quick-action-body">
               <strong>Bildirimler ve hatırlatıcılar</strong>
@@ -3026,7 +3027,7 @@
             </div>
             <span class="quick-action-chevron" aria-hidden="true">›</span>
           </button>
-          <button type="button" class="quick-action-item" onclick="openMeSettings('general')">
+          <button type="button" class="quick-action-item" data-on-click="openMeSettings('general')">
             <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>
             <div class="quick-action-body">
               <strong>Profil, konum ve görünüm</strong>
@@ -3034,7 +3035,7 @@
             </div>
             <span class="quick-action-chevron" aria-hidden="true">›</span>
           </button>
-          <button type="button" class="quick-action-item" onclick="openMeSettings('account')">
+          <button type="button" class="quick-action-item" data-on-click="openMeSettings('account')">
             <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
             <div class="quick-action-body">
               <strong>Hesap, üyelik ve gizlilik</strong>
@@ -3052,7 +3053,7 @@
           </button>
         </div>
 
-        <button type="button" class="btn me-logout-btn" onclick="logoutApp()">Oturumu kapat</button>
+        <button type="button" class="btn me-logout-btn" data-on-click="logoutApp()">Oturumu kapat</button>
         <div class="me-version mono" id="me-version"></div>
       </section>
 
@@ -3066,7 +3067,7 @@
   <nav class="mobile-nav" aria-label="Mobil Menü">
     <button type="button" class="active" data-tab="dashboard" aria-current="page"><svg class="mnav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Bugün</span></button>
     <button type="button" data-tab="workouts"><svg class="mnav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Antrenman</span></button>
-    <button type="button" class="mobile-nav-fab" onclick="openQuickAddSheet()" aria-label="Hızlı Ekle"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+    <button type="button" class="mobile-nav-fab" data-on-click="openQuickAddSheet()" aria-label="Hızlı Ekle"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
     <button type="button" data-tab="health"><svg class="mnav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg><span>Sağlık</span></button>
     <button type="button" data-tab="challenge"><svg class="mnav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span>Mücadele</span></button>
   </nav>
@@ -3075,7 +3076,7 @@
   <input type="file" id="scale-screenshot-input" accept="image/*" style="display:none;" />
 
   <!-- HIZLI EKLE BOTTOM SHEET (+) -->
-  <div class="bottom-sheet-backdrop" id="quick-add-sheet" onclick="if(event.target===this)closeQuickAddSheet()">
+  <div class="bottom-sheet-backdrop" id="quick-add-sheet" data-on-click="if(event.target===this)closeQuickAddSheet()">
     <div class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Hızlı Ekle Menüsü">
       <div class="bottom-sheet-handle"></div>
       <div class="card-header" style="margin-bottom:12px;">
@@ -3083,22 +3084,22 @@
           <div class="card-title" id="qa-title">Ne eklemek istiyorsun?</div>
           <div class="card-sub" id="qa-sub">Ölçüm, antrenman, ilaç veya tahlil: hepsi buradan</div>
         </div>
-        <button type="button" class="va-close-btn" onclick="closeQuickAddSheet()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+        <button type="button" class="va-close-btn" data-on-click="closeQuickAddSheet()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div id="qa-menu-view">
       <div class="qa-group-label">Ölç</div>
         <div class="qa-grid">
-          <button type="button" class="qa-tile" data-qa="bp" onclick="quickAdd('bp')">
+          <button type="button" class="qa-tile" data-qa="bp" data-on-click="quickAdd('bp')">
             <span class="qa-tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></span>
             <strong>Tansiyon</strong>
             <span>Elle gir</span>
           </button>
-          <button type="button" class="qa-tile" data-qa="scale" onclick="quickAdd('scale')">
+          <button type="button" class="qa-tile" data-qa="scale" data-on-click="quickAdd('scale')">
             <span class="qa-tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 10a3 3 0 0 1 6 0"/><line x1="12" y1="10" x2="14" y2="8"/></svg></span>
             <strong>Tartı</strong>
             <span>Kilo ve vücut yapısı</span>
           </button>
-          <button type="button" class="qa-tile" data-qa="ecg" onclick="quickAdd('ecg')">
+          <button type="button" class="qa-tile" data-qa="ecg" data-on-click="quickAdd('ecg')">
             <span class="qa-tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h3l2-6 3 12 3-9 2 3h7"/></svg></span>
             <strong>EKG</strong>
             <span>PDF veya görsel</span>
@@ -3106,17 +3107,17 @@
         </div>
       <div class="qa-group-label">Kaydet</div>
         <div class="qa-grid">
-          <button type="button" class="qa-tile" data-qa="workout" onclick="quickAdd('workout')">
+          <button type="button" class="qa-tile" data-qa="workout" data-on-click="quickAdd('workout')">
             <span class="qa-tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg></span>
             <strong>Antrenman</strong>
             <span>Saatsiz seans</span>
           </button>
-          <button type="button" class="qa-tile" data-qa="med" onclick="quickAdd('med')">
+          <button type="button" class="qa-tile" data-qa="med" data-on-click="quickAdd('med')">
             <span class="qa-tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></span>
             <strong>İlaç / vitamin</strong>
             <span>Doz ve hatırlatma</span>
           </button>
-          <button type="button" class="qa-tile" data-qa="lab" onclick="quickAdd('lab')">
+          <button type="button" class="qa-tile" data-qa="lab" data-on-click="quickAdd('lab')">
             <span class="qa-tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
             <strong>Kan tahlili</strong>
             <span>PDF veya fotoğraf</span>
@@ -3124,12 +3125,12 @@
         </div>
       <div class="qa-group-label">Fotoğraftan oku</div>
         <div class="qa-photo-row">
-          <button type="button" class="qa-photo-btn" onclick="quickAdd('bp_photo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Tansiyon cihazı ekranı</span></button>
-          <button type="button" class="qa-photo-btn" onclick="quickAdd('scale_photo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Tartı uygulaması ekranı</span></button>
+          <button type="button" class="qa-photo-btn" data-on-click="quickAdd('bp_photo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Tansiyon cihazı ekranı</span></button>
+          <button type="button" class="qa-photo-btn" data-on-click="quickAdd('scale_photo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Tartı uygulaması ekranı</span></button>
         </div>
       <p class="qa-foot">Görseller saklanmaz; yalnızca okunan değerleri kontrol edip kaydedersin.</p>
       </div>
-      <form id="qa-bp-view" class="qa-bp-form hidden" onsubmit="quickAddSaveBp(event)">
+      <form id="qa-bp-view" class="qa-bp-form hidden" data-on-submit="quickAddSaveBp(event)">
         <div class="qa-bp-grid">
           <label><span>Büyük</span><input type="number" id="qa-bp-sys" inputmode="numeric" min="60" max="260" placeholder="120" required /></label>
           <label><span>Küçük</span><input type="number" id="qa-bp-dia" inputmode="numeric" min="30" max="180" placeholder="80" required /></label>
@@ -3138,7 +3139,7 @@
         <label class="qa-bp-dt"><span>Ölçüm zamanı</span><input type="datetime-local" id="qa-bp-dt" required /></label>
         <p class="qa-foot">Tansiyon aletin bağlıysa (OMRON, Samsung) ölçüm birkaç dakika içinde kendiliğinden gelir; elle girmen gerekmez.</p>
         <div class="qa-bp-actions">
-          <button type="button" class="btn" onclick="quickAddBack()">Geri</button>
+          <button type="button" class="btn" data-on-click="quickAddBack()">Geri</button>
           <button type="submit" class="btn btn-primary" id="qa-bp-save">Kaydet</button>
         </div>
       </form>
@@ -3153,10 +3154,10 @@
           <div class="card-title" id="scale-review-title">Kontrol Et &amp; Kaydet <span class="badge badge-info" id="scale-modal-source-badge" style="margin-left:6px;">Manuel</span></div>
           <div class="card-sub">Görsel kaydedilmez; onayladığında yalnızca sayısal değerler hesabına kaydedilir<span class="scale-export-only"> ve Garmin aktarım sırasına alınır</span></div>
         </div>
-        <button type="button" class="va-close-btn" onclick="closeScaleReviewModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+        <button type="button" class="va-close-btn" data-on-click="closeScaleReviewModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div id="scale-ai-loading" class="auth-hint-box hidden" style="margin-bottom:12px;">Okunuyor...</div>
-      <form class="form-grid" onsubmit="submitScaleReviewModal(event)">
+      <form class="form-grid" data-on-submit="submitScaleReviewModal(event)">
         <div class="field" style="grid-column:1 / -1;"><label for="sc-measured-at">Ölçüm Tarihi &amp; Saati</label><input id="sc-measured-at" type="datetime-local" required /></div>
         <div class="field"><label for="sc-weight">Kilo (kg) *</label><input id="sc-weight" type="number" step="0.01" min="20" max="300" required placeholder="Örn. 76.4" /></div>
         <div class="field"><label for="sc-bmi">VKİ / BMI</label><input id="sc-bmi" type="number" step="0.1" min="8" max="80" placeholder="Örn. 23.8" /></div>
@@ -3169,7 +3170,7 @@
         <div class="field"><label for="sc-bmr">Bazal Metabolizma (kcal)</label><input id="sc-bmr" type="number" step="1" min="500" max="6000" placeholder="Örn. 1680" /></div>
         <div class="field"><label for="sc-protein">Protein (%)</label><input id="sc-protein" type="number" step="0.1" min="4" max="45" placeholder="Örn. 19.2" /></div>
         <div style="grid-column:1 / -1; display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
-          <button type="button" class="btn" onclick="closeScaleReviewModal()">İptal</button>
+          <button type="button" class="btn" data-on-click="closeScaleReviewModal()">İptal</button>
           <button type="submit" class="btn btn-primary" id="btn-scale-save">Kaydet</button>
         </div>
       </form>
@@ -3229,12 +3230,12 @@
           <div class="card-title" id="workout-modal-title">Hızlı Antrenman Kaydet</div>
           <div class="card-sub">Kuvvet (2–8 kg dambıl) veya açık hava yürüyüş/koşu</div>
         </div>
-        <button type="button" class="va-close-btn" onclick="closeModals()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+        <button type="button" class="va-close-btn" data-on-click="closeModals()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
-      <form class="form-grid" onsubmit="submitWorkoutModal(event)">
+      <form class="form-grid" data-on-submit="submitWorkoutModal(event)">
         <div class="field">
           <label>Tür</label>
-          <select id="w-type" onchange="toggleWorkoutFields()">
+          <select id="w-type" data-on-change="toggleWorkoutFields()">
             <option value="strength_training">Kuvvet (Dambıl)</option>
             <option value="walking">Açık Hava Yürüyüşü</option>
             <option value="running">Koşu / Hızlı Yürüyüş</option>
@@ -3246,7 +3247,7 @@
         <div class="field cardio-only" style="display:none;"><label>Mesafe (km)</label><input id="w-dist" type="number" step="0.1" value="5.5" /></div>
         <div class="field"><label>Ort. Nabız (isteğe bağlı)</label><input id="w-hr" type="number" min="30" max="230" placeholder="Bilmiyorsan boş bırak" /></div>
         <div style="grid-column:1/-1; display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
-          <button type="button" class="btn" onclick="closeModals()">İptal</button>
+          <button type="button" class="btn" data-on-click="closeModals()">İptal</button>
           <button type="submit" class="btn btn-primary">Kaydet & Analiz Et</button>
         </div>
       </form>
@@ -3261,9 +3262,9 @@
           <div class="card-title" id="biometric-modal-title">Günlük Biyometri Kaydet / Güncelle</div>
           <div class="card-sub">Hazırlık skoru (%30 BB + %30 Uyku + %25 HRV + %15 RHR) otomatik hesaplanır</div>
         </div>
-        <button type="button" class="va-close-btn" onclick="closeModals()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+        <button type="button" class="va-close-btn" data-on-click="closeModals()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
-      <form class="form-grid" onsubmit="submitBiometricModal(event)">
+      <form class="form-grid" data-on-submit="submitBiometricModal(event)">
         <div class="field"><label>Tarih</label><input id="b-date" type="date" required /></div>
         <div class="field"><label>Body Battery Maks</label><input id="b-bb" type="number" value="90" min="0" max="100" /></div>
         <div class="field"><label>Uyku Skoru</label><input id="b-sleep" type="number" value="84" min="0" max="100" /></div>
@@ -3271,7 +3272,7 @@
         <div class="field"><label>Dinlenik Nabız (atım/dk)</label><input id="b-rhr" type="number" value="46" /></div>
         <div class="field"><label>Adım</label><input id="b-steps" type="number" value="9800" /></div>
         <div style="grid-column:1/-1; display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
-          <button type="button" class="btn" onclick="closeModals()">İptal</button>
+          <button type="button" class="btn" data-on-click="closeModals()">İptal</button>
           <button type="submit" class="btn btn-primary">Kaydet</button>
         </div>
       </form>
@@ -3302,18 +3303,18 @@
       </div>
       <div class="auth-error-box hidden" id="lab-parse-error" style="margin-top:12px; margin-bottom:0;"></div>
       <div class="lab-parse-actions">
-        <button type="button" class="btn btn-sm" id="btn-lab-parse-cancel" onclick="cancelLabParsing()">İptal</button>
+        <button type="button" class="btn btn-sm" id="btn-lab-parse-cancel">İptal</button>
         <div class="lab-parse-err-btns hidden" id="lab-parse-err-btns">
-          <button type="button" class="btn btn-sm" onclick="closeLabParseOverlay()">Kapat</button>
-          <button type="button" class="btn btn-sm" onclick="closeLabParseOverlay(); openLabModal();">Elle Ekle</button>
-          <button type="button" class="btn btn-sm btn-primary" onclick="closeLabParseOverlay(); triggerLabUpload();">Tekrar Seç</button>
+          <button type="button" class="btn btn-sm">Kapat</button>
+          <button type="button" class="btn btn-sm">Elle Ekle</button>
+          <button type="button" class="btn btn-sm btn-primary">Tekrar Seç</button>
         </div>
       </div>
     </div>
   </div>
 
   <!-- BİYOBELİRTEÇ DERİN İNCELEME ÇEKMECESİ (v95) -->
-  <div class="bottom-sheet-backdrop" id="lab-detail-sheet" onclick="if(event.target===this)closeLabDetailSheet()">
+  <div class="bottom-sheet-backdrop" id="lab-detail-sheet" data-on-click="if(event.target===this)closeLabDetailSheet()">
     <div class="bottom-sheet lab-detail-sheet-card" role="dialog" aria-modal="true" aria-labelledby="lab-detail-name">
       <div class="bottom-sheet-handle"></div>
       <div class="lab-detail-head">
@@ -3324,7 +3325,7 @@
           </div>
           <h3 class="lab-detail-name" id="lab-detail-name">--</h3>
         </div>
-        <button type="button" class="va-close-btn" onclick="closeLabDetailSheet()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+        <button type="button" class="va-close-btn" data-on-click="closeLabDetailSheet()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
 
       <div class="lab-detail-hero-row">
@@ -3365,9 +3366,9 @@
           <div class="card-title" id="lab-modal-title">Tahlil Kontrol Et &amp; Kaydet <span class="badge badge-info" id="lab-modal-source" style="margin-left:6px;">Manuel</span></div>
           <div class="card-sub">Değerleri düzelt; yanlış satırları sil. Dosya kaydedilmez, yalnızca sayılar saklanır.</div>
         </div>
-        <button type="button" class="va-close-btn" onclick="closeLabModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+        <button type="button" class="va-close-btn" data-on-click="closeLabModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
-      <form onsubmit="submitLabModal(event)">
+      <form data-on-submit="submitLabModal(event)">
         <div class="form-grid">
           <div class="field"><label for="lab-draft-date">Rapor Tarihi *</label><input id="lab-draft-date" type="date" required /></div>
           <div class="field"><label for="lab-draft-lab">Laboratuvar / Kurum</label><input id="lab-draft-lab" type="text" maxlength="120" /></div>
@@ -3379,9 +3380,9 @@
           </table>
         </div>
         <div style="display:flex; justify-content:space-between; gap:8px; margin-top:12px;">
-          <button type="button" class="btn btn-sm" onclick="addLabDraftRow()">+ Satır Ekle</button>
+          <button type="button" class="btn btn-sm" data-on-click="addLabDraftRow()">+ Satır Ekle</button>
           <div style="display:flex; gap:8px;">
-            <button type="button" class="btn" onclick="closeLabModal()">İptal</button>
+            <button type="button" class="btn" data-on-click="closeLabModal()">İptal</button>
             <button type="submit" class="btn btn-primary" id="lab-save-btn">Kaydet</button>
           </div>
         </div>
@@ -3393,7 +3394,7 @@
   <input type="file" id="med-camera-input" accept="image/*" capture="environment" style="display:none;" />
 
   <!-- ETİKET TARAMA KAYNAK SEÇİCİ -->
-  <div class="bottom-sheet-backdrop" id="med-scan-source-sheet" onclick="if(event.target===this)closeMedScanSourceSheet()">
+  <div class="bottom-sheet-backdrop" id="med-scan-source-sheet" data-on-click="if(event.target===this)closeMedScanSourceSheet()">
     <div class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Etiket Fotoğraf Kaynağı">
       <div class="bottom-sheet-handle"></div>
       <div class="card-header" style="margin-bottom:12px;">
@@ -3401,10 +3402,10 @@
           <div class="card-title">İlaç Etiketi Tara</div>
           <div class="card-sub">Fotoğraf veya PDF saklanmaz, yalnızca okunur · Kişisel bilgileri kırparak yüklemen önerilir</div>
         </div>
-        <button type="button" class="va-close-btn" onclick="closeMedScanSourceSheet()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+        <button type="button" class="va-close-btn" data-on-click="closeMedScanSourceSheet()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div class="quick-actions-list">
-        <button type="button" class="quick-action-item" onclick="pickMedPhotoSource('camera')">
+        <button type="button" class="quick-action-item" data-on-click="pickMedPhotoSource('camera')">
           <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>
           <div class="quick-action-body">
             <strong>Kamera ile Çek</strong>
@@ -3412,7 +3413,7 @@
           </div>
           <span class="quick-action-chevron" aria-hidden="true">›</span>
         </button>
-        <button type="button" class="quick-action-item" onclick="pickMedPhotoSource('gallery')">
+        <button type="button" class="quick-action-item" data-on-click="pickMedPhotoSource('gallery')">
           <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></span>
           <div class="quick-action-body">
             <strong>Galeriden veya Dosyadan Seç</strong>
@@ -3432,17 +3433,17 @@
           <div class="card-title" id="med-modal-title">İlaç / Takviye Ekle</div>
           <div class="card-sub">Hazır şablon seç veya bilgileri doldur · Saatleri virgülle ayır</div>
         </div>
-        <button type="button" class="va-close-btn" onclick="closeMedModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+        <button type="button" class="va-close-btn" data-on-click="closeMedModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div class="med-preset-strip" id="med-preset-strip">
-        <button type="button" class="med-preset-chip" onclick="applyMedPreset('d3')">D3 2000 IU</button>
-        <button type="button" class="med-preset-chip" onclick="applyMedPreset('folat')">Folat (B9)</button>
-        <button type="button" class="med-preset-chip" onclick="applyMedPreset('b12')">B12 1000 mcg</button>
-        <button type="button" class="med-preset-chip" onclick="applyMedPreset('mag')">Magnezyum</button>
-        <button type="button" class="med-preset-chip" onclick="applyMedPreset('omega3')">Omega-3</button>
-        <button type="button" class="med-preset-chip" onclick="applyMedPreset('demir')">Demir</button>
+        <button type="button" class="med-preset-chip" data-on-click="applyMedPreset('d3')">D3 2000 IU</button>
+        <button type="button" class="med-preset-chip" data-on-click="applyMedPreset('folat')">Folat (B9)</button>
+        <button type="button" class="med-preset-chip" data-on-click="applyMedPreset('b12')">B12 1000 mcg</button>
+        <button type="button" class="med-preset-chip" data-on-click="applyMedPreset('mag')">Magnezyum</button>
+        <button type="button" class="med-preset-chip" data-on-click="applyMedPreset('omega3')">Omega-3</button>
+        <button type="button" class="med-preset-chip" data-on-click="applyMedPreset('demir')">Demir</button>
       </div>
-      <form class="form-grid" onsubmit="submitMedModal(event)">
+      <form class="form-grid" data-on-submit="submitMedModal(event)">
         <div class="field" style="grid-column:1 / -1;"><label for="med-name">İlaç / Takviye Adı *</label><input id="med-name" type="text" required maxlength="80" placeholder="Örn. Arveles 25 mg veya D3 Vitamini" /></div>
         <div class="field"><label for="med-kind">Tür</label>
           <select id="med-kind">
@@ -3451,7 +3452,7 @@
             <option value="supplement">Takviye</option>
           </select>
         </div>
-        <div class="field"><label for="med-dose">Doz</label><div class="med-dose-step"><button type="button" class="med-dose-stepbtn" aria-label="Dozu azalt" onclick="stepMedDose(-1)">−</button><input id="med-dose" type="text" maxlength="60" placeholder="Örn. 1 tablet / 2000 IU" /><button type="button" class="med-dose-stepbtn" aria-label="Dozu artır" onclick="stepMedDose(1)">+</button></div></div>
+        <div class="field"><label for="med-dose">Doz</label><div class="med-dose-step"><button type="button" class="med-dose-stepbtn" aria-label="Dozu azalt" data-on-click="stepMedDose(-1)">−</button><input id="med-dose" type="text" maxlength="60" placeholder="Örn. 1 tablet / 2000 IU" /><button type="button" class="med-dose-stepbtn" aria-label="Dozu artır" data-on-click="stepMedDose(1)">+</button></div></div>
         <div class="field"><label for="med-purpose">Kullanım Amacı</label><input id="med-purpose" type="text" maxlength="80" placeholder="Örn. Ağrı Kesici" /></div>
         <div class="field"><label for="med-times">Doz Saatleri</label><input id="med-times" type="text" value="09:00" placeholder="09:00, 21:00" /></div>
         <div class="field"><label for="med-start-date">Başlangıç</label><input id="med-start-date" type="date" /></div>
@@ -3463,7 +3464,7 @@
           <label class="med-check-row"><input id="med-reminder" type="checkbox" checked /><span>Uygulama hatırlatıcısı açık</span></label>
         </div>
         <div style="grid-column:1 / -1; display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
-          <button type="button" class="btn" onclick="closeMedModal()">İptal</button>
+          <button type="button" class="btn" data-on-click="closeMedModal()">İptal</button>
           <button type="submit" class="btn btn-primary">Kaydet</button>
         </div>
       </form>
@@ -3471,30 +3472,30 @@
   </div>
 
   <!-- ETİKET TARAMA KONTROL & KAYDET MODAL (AI) -->
-  <div class="modal-backdrop" id="med-scan-modal" role="dialog" aria-modal="true" aria-labelledby="med-scan-title" onclick="if(event.target===this)closeMedScanModal()">
+  <div class="modal-backdrop" id="med-scan-modal" role="dialog" aria-modal="true" aria-labelledby="med-scan-title" data-on-click="if(event.target===this)closeMedScanModal()">
     <div class="modal-card modal-card-wide">
       <div class="card-header">
         <div>
           <div class="card-title" id="med-scan-title">Etiket Kontrol Et &amp; Kaydet <span class="badge badge-info" style="margin-left:6px;">Otomatik Okuma</span></div>
           <div class="card-sub" id="med-scan-sub">Fotoğraf saklanmaz · Bilgileri kontrol et, gerekirse düzenle</div>
         </div>
-        <button type="button" class="va-close-btn" onclick="closeMedScanModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+        <button type="button" class="va-close-btn" data-on-click="closeMedScanModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div id="med-scan-list" class="med-scan-list"></div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px; flex-wrap:wrap;">
-        <button type="button" class="btn" onclick="closeMedScanModal()">İptal</button>
-        <button type="button" class="btn" id="btn-med-scan-cal" onclick="submitMedScan(true)">Kaydet + Takvime Ekle</button>
-        <button type="button" class="btn btn-primary" id="btn-med-scan-save" onclick="submitMedScan(false)">Kaydet</button>
+        <button type="button" class="btn" data-on-click="closeMedScanModal()">İptal</button>
+        <button type="button" class="btn" id="btn-med-scan-cal" data-on-click="submitMedScan(true)">Kaydet + Takvime Ekle</button>
+        <button type="button" class="btn btn-primary" id="btn-med-scan-save" data-on-click="submitMedScan(false)">Kaydet</button>
       </div>
     </div>
   </div>
 
   <!-- VÜCUT PARAMETRE DETAY MODAL -->
-  <div class="modal-backdrop" id="body-metric-modal" role="dialog" aria-modal="true" aria-label="Vücut ölçümü ayrıntısı" onclick="if(event.target===this)closeBodyMetricModal()">
+  <div class="modal-backdrop" id="body-metric-modal" role="dialog" aria-modal="true" aria-label="Vücut ölçümü ayrıntısı" data-on-click="if(event.target===this)closeBodyMetricModal()">
     <div class="modal-card body-detail-sheet">
       <div class="body-detail-topbar">
         <div class="body-detail-tabs" id="body-detail-tabs"></div>
-        <button type="button" class="va-close-btn body-detail-close" onclick="closeBodyMetricModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+        <button type="button" class="va-close-btn body-detail-close" data-on-click="closeBodyMetricModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div class="body-gauge-card">
         <div class="body-gauge-svg-wrap" id="body-gauge-svg-wrap"></div>
@@ -3507,9 +3508,9 @@
             <div class="body-detail-chart-sub" id="body-detail-chart-summary">--</div>
           </div>
           <div class="body-detail-ranges" id="body-detail-ranges">
-            <button type="button" class="body-range-btn" data-range="30" onclick="setBodyDetailRange('30')">1A</button>
-            <button type="button" class="body-range-btn" data-range="90" onclick="setBodyDetailRange('90')">3A</button>
-            <button type="button" class="body-range-btn active" data-range="all" onclick="setBodyDetailRange('all')">Tümü</button>
+            <button type="button" class="body-range-btn" data-range="30" data-on-click="setBodyDetailRange('30')">1A</button>
+            <button type="button" class="body-range-btn" data-range="90" data-on-click="setBodyDetailRange('90')">3A</button>
+            <button type="button" class="body-range-btn active" data-range="all" data-on-click="setBodyDetailRange('all')">Tümü</button>
           </div>
         </div>
         <div class="body-detail-stats" id="body-detail-stats"></div>
@@ -3521,32 +3522,32 @@
   </div>
 
   <!-- VÜCUT YZ YORUM MODAL (OKUNUNCA BİLDİRİMLERE ALINIR) -->
-  <div class="modal-backdrop" id="body-ai-modal" role="dialog" aria-modal="true" aria-labelledby="body-ai-title" onclick="if(event.target===this)dismissBodyAiModal()">
+  <div class="modal-backdrop" id="body-ai-modal" role="dialog" aria-modal="true" aria-labelledby="body-ai-title" data-on-click="if(event.target===this)dismissBodyAiModal()">
     <div class="modal-card body-ai-sheet">
       <div class="card-header" style="margin-bottom:10px;">
         <div>
           <div class="card-title" id="body-ai-title">Vücut Kompozisyonu Yorumu</div>
           <div class="card-sub" id="body-ai-meta">Boy, kilo ve son tartı verilerine göre analiz</div>
         </div>
-        <button type="button" class="va-close-btn" onclick="dismissBodyAiModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+        <button type="button" class="va-close-btn" data-on-click="dismissBodyAiModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div id="body-ai-body" class="body-ai-content"></div>
       <div class="body-ai-footer">
         <span class="card-sub" id="body-ai-hint">Bu yorum Bildirimler altına da kaydedilir.</span>
-        <button type="button" class="btn btn-primary btn-sm" id="btn-body-ai-ack" onclick="acknowledgeBodyAiModal()">Okudum · Bildirimlere Al</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-body-ai-ack" data-on-click="acknowledgeBodyAiModal()">Okudum · Bildirimlere Al</button>
       </div>
     </div>
   </div>
 
   <!-- YÖNETİM PANELİ KULLANICI DÜZENLEME MODALI -->
-  <div class="modal-backdrop adm-modal-backdrop hidden" id="admin-user-modal" role="dialog" aria-modal="true" aria-labelledby="adm-edit-title" onclick="if(event.target===this)window.GarminAdmin?.closeUserModal?.()">
+  <div class="modal-backdrop adm-modal-backdrop hidden" id="admin-user-modal" role="dialog" aria-modal="true" aria-labelledby="adm-edit-title" data-on-click="if(event.target===this)window.GarminAdmin?.closeUserModal?.()">
     <div class="modal-card adm-modal-card">
       <div class="card-header" style="margin-bottom:12px;">
         <div>
           <div class="card-title" id="adm-edit-title">Kullanıcı Düzenle</div>
           <div class="card-sub">Profil, yetki ve saat entegrasyonunu uzaktan yönet</div>
         </div>
-        <button type="button" class="va-close-btn" onclick="window.GarminAdmin?.closeUserModal?.()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+        <button type="button" class="va-close-btn" data-on-click="window.GarminAdmin?.closeUserModal?.()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <input type="hidden" id="adm-edit-uid" />
       <!-- v266 — Kullanıcı teşhisi: izin → Health Connect → VitalArc veri zinciri, eşitleme kayıtları, hatalar -->
@@ -3622,7 +3623,7 @@
         </div>
       </div>
       <div class="st-form-actions" style="margin-top:12px;">
-        <button type="button" class="btn btn-primary btn-sm" onclick="window.GarminAdmin?.saveUserProfile?.()">Profil &amp; Yetkileri Kaydet</button>
+        <button type="button" class="btn btn-primary btn-sm" data-on-click="window.GarminAdmin?.saveUserProfile?.()">Profil &amp; Yetkileri Kaydet</button>
       </div>
       <div class="adm-modal-divider"></div>
       <div class="card-sub" id="adm-edit-garmin-hint" style="margin-bottom:8px;">Bağlantı durumu</div>
@@ -3637,7 +3638,7 @@
         </div>
       </div>
       <div class="st-form-actions" style="margin-top:12px;">
-        <button type="button" class="btn btn-cyan btn-sm" id="btn-adm-save-garmin" onclick="window.GarminAdmin?.saveUserGarmin?.()">Garmin Anahtarını Tanımla &amp; Test Et</button>
+        <button type="button" class="btn btn-cyan btn-sm" id="btn-adm-save-garmin" data-on-click="window.GarminAdmin?.saveUserGarmin?.()">Garmin Anahtarını Tanımla &amp; Test Et</button>
       </div>
       <!-- v204 — Yöneticiden kullanıcıya tek seferlik bildirim (ör. hatalı bildirim düzeltmesi) -->
       <div class="adm-modal-divider"></div>
@@ -3663,7 +3664,7 @@
     <div class="modal-card adm-modal-card plan-upgrade-card">
       <div class="modal-head">
         <h3 id="plan-upgrade-title">VitalArc Üyelik Segmentleri</h3>
-        <button type="button" class="va-close-btn" onclick="window.VitalArcPlan?.closeUpgradeModal?.()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+        <button type="button" class="va-close-btn" data-on-click="window.VitalArcPlan?.closeUpgradeModal?.()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div id="plan-upgrade-body"></div>
     </div>
@@ -3701,9 +3702,9 @@
       <div class="mono" id="app-force-update-vers" style="font-size:12px; color:var(--text-muted); margin-bottom:14px;"></div>
       <div id="app-force-update-progress" class="updater-progress-wrap hidden"></div>
       <div class="updater-actions-row">
-        <button type="button" class="btn btn-primary" id="btn-force-update-primary" onclick="window.VitalArcUpdater?.startUpdate?.()">Şimdi Güncelle</button>
-        <button type="button" class="btn btn-sm hidden" id="btn-force-update-cancel" onclick="window.VitalArcUpdater?.cancelUpdate?.()">İptal</button>
-        <button type="button" class="btn btn-sm" id="btn-force-update-apk" onclick="window.VitalArcUpdater?.openApkDownload?.()">Tarayıcıdan İndir</button>
+        <button type="button" class="btn btn-primary" id="btn-force-update-primary" data-on-click="window.VitalArcUpdater?.startUpdate?.()">Şimdi Güncelle</button>
+        <button type="button" class="btn btn-sm hidden" id="btn-force-update-cancel" data-on-click="window.VitalArcUpdater?.cancelUpdate?.()">İptal</button>
+        <button type="button" class="btn btn-sm" id="btn-force-update-apk" data-on-click="window.VitalArcUpdater?.openApkDownload?.()">Tarayıcıdan İndir</button>
       </div>
     </div>
   </div>

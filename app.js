@@ -1497,7 +1497,7 @@ function renderHomeLiveCockpit(latest) {
   const closingFloors = closingFl.ascended ?? 0;
 
   const renderBarRow = (row) => `
-    <button type="button" class="home-bar-row" onclick="focusHomeMetric('${escapeHtml(row.key)}')">
+    <button type="button" class="home-bar-row" data-on-click="focusHomeMetric('${escapeHtml(row.key)}')">
       <div class="home-bar-head">
         <span class="home-bar-label">${renderDashIcon(row.key)}${escapeHtml(row.label)}</span>
         <span class="home-bar-value">
@@ -1694,7 +1694,7 @@ function renderHomeLiveCockpit(latest) {
     vitalsStripEl.innerHTML = picked
       .map(
         (v) => `
-      <button type="button" class="vital-tile" onclick="focusHomeMetric('${escapeHtml(v.key)}')"${v.title ? ` title="${escapeHtml(v.title)}"` : ""}>
+      <button type="button" class="vital-tile" data-on-click="focusHomeMetric('${escapeHtml(v.key)}')"${v.title ? ` title="${escapeHtml(v.title)}"` : ""}>
         <span class="vital-tile-lbl">${escapeHtml(v.label)}</span>
         <strong class="vital-tile-val">${escapeHtml(v.val)}</strong>
         <span class="vital-tile-sub" style="color:${v.subColor};">${escapeHtml(v.sub)}</span>
@@ -2707,7 +2707,7 @@ function renderDashboard() {
     vo2: caps.vo2_max !== false,
   };
   document.querySelectorAll("#lab-quick-jump .lab-quick-chip").forEach((btn) => {
-    const oc = btn.getAttribute("onclick") || "";
+    const oc = btn.getAttribute("data-on-click") || "";
     const m = oc.match(/focusHomeMetric\('([^']+)'\)/);
     if (m && Object.prototype.hasOwnProperty.call(chipMetricMap, m[1])) {
       btn.classList.toggle("hidden", !chipMetricMap[m[1]]);
@@ -5666,7 +5666,7 @@ function syncTrendModeChips(caps) {
   wrap.innerHTML = defs
     .map(
       (d) =>
-        `<button class="chip${state.trendMode === d.mode ? " active" : ""}" data-trend-mode="${d.mode}" onclick="switchTrendMode('${d.mode}', this)">${d.label}</button>`
+        `<button class="chip${state.trendMode === d.mode ? " active" : ""}" data-trend-mode="${d.mode}" data-on-click="switchTrendMode('${d.mode}', this)">${d.label}</button>`
     )
     .join("");
 }
@@ -5835,7 +5835,7 @@ function renderDualAnatomySvg(heatmap, mode = "load") {
     if (n >= 60) return "#d4943a";
     return "#5ba87d";
   };
-  const clickAttr = (name) => `onclick="selectMuscle('${escapeHtml(name)}', ${Number(hm[name]) || 0}, '${isRecovery ? "recovery" : "load"}')"`;
+  const clickAttr = (name) => `data-on-click="selectMuscle('${escapeHtml(name)}', ${Number(hm[name]) || 0}, '${isRecovery ? "recovery" : "load"}')"`;
   return `
   <div class="anatomy-svgs">
     <svg width="128" height="202" viewBox="0 0 140 220" aria-label="Ön Anatomi">
@@ -6191,11 +6191,11 @@ function renderActivityFilterChips() {
   }
   const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   const chips = [
-    `<button type="button" class="chip ${state.activityFilter === "ALL" ? "active" : ""}" data-filter="ALL" onclick="filterActivities(this.dataset.filter, this)"><span>Tümü</span> <span class="chip-count mono">${state.activities.length}</span></button>`,
+    `<button type="button" class="chip ${state.activityFilter === "ALL" ? "active" : ""}" data-filter="ALL" data-on-click="filterActivities(this.dataset.filter, this)"><span>Tümü</span> <span class="chip-count mono">${state.activities.length}</span></button>`,
     ...sorted.map(([key, cnt]) => {
       const meta = getActivityTypeMeta(key);
       const active = state.activityFilter === key ? "active" : "";
-      return `<button type="button" class="chip ${active}" data-filter="${escapeHtml(key)}" onclick="filterActivities(this.dataset.filter, this)"><span class="act-type-dot" style="background:${meta.color};"></span><span>${escapeHtml(meta.label)}</span> <span class="chip-count mono">${cnt}</span></button>`;
+      return `<button type="button" class="chip ${active}" data-filter="${escapeHtml(key)}" data-on-click="filterActivities(this.dataset.filter, this)"><span class="act-type-dot" style="background:${meta.color};"></span><span>${escapeHtml(meta.label)}</span> <span class="chip-count mono">${cnt}</span></button>`;
     }),
   ];
   wrap.innerHTML = chips.join("");
@@ -6222,7 +6222,7 @@ function renderWorkoutMixBar() {
       const pct = Math.max(4, (cnt / total) * 100);
       const muted = hasFilter && state.activityFilter !== key ? "is-muted" : "";
       const active = hasFilter && state.activityFilter === key ? "is-active" : "";
-      return `<button type="button" class="wk-mix-seg ${muted} ${active}" style="width:${pct.toFixed(1)}%; background:${meta.color};" data-filter="${escapeHtml(key)}" onclick="toggleActivityFilter(this.dataset.filter)" title="${escapeHtml(meta.label)}: ${cnt} seans"></button>`;
+      return `<button type="button" class="wk-mix-seg ${muted} ${active}" style="width:${pct.toFixed(1)}%; background:${meta.color};" data-filter="${escapeHtml(key)}" data-on-click="toggleActivityFilter(this.dataset.filter)" title="${escapeHtml(meta.label)}: ${cnt} seans"></button>`;
     });
   bar.innerHTML = segments.join("");
 }
@@ -6471,7 +6471,7 @@ function renderWorkouts() {
 
       const safeId = Number.isFinite(Number(a.activity_id)) ? Number(a.activity_id) : 0;
       return `${grpHead}
-      <button type="button" class="wk-row ${selected ? "is-selected" : ""}" onclick="selectActivity(${safeId})">
+      <button type="button" class="wk-row ${selected ? "is-selected" : ""}" data-on-click="selectActivity(${safeId})">
         <span class="wk-row-ic" style="color:${meta.color};">${getActivityTypeSvg(a.activity_type)}</span>
         <div class="wk-row-main">
           <div class="wk-row-title">${escapeHtml(a.activity_name)}${activitySourceBadgeHtml(a)}</div>
@@ -6644,7 +6644,7 @@ function renderWorkouts() {
           ${ai.recovery_plan ? `<div class="wk-ai-note"><strong>Toparlanma:</strong> ${escapeHtml(ai.recovery_plan)}</div>` : ""}
           ${ai.next_step ? `<div class="wk-ai-note"><strong>Sonraki adım:</strong> ${escapeHtml(ai.next_step)}</div>` : ""}
         </div>
-        ${hasExtra ? `<button type="button" class="lab-ai-expand-btn" id="btn-wk-ai-expand" onclick="toggleWorkoutAiExpand()">Devamını gör</button>` : ""}
+        ${hasExtra ? `<button type="button" class="lab-ai-expand-btn" id="btn-wk-ai-expand" data-on-click="toggleWorkoutAiExpand()">Devamını gör</button>` : ""}
       `;
     } else {
       aiSec.classList.add("hidden");
@@ -7136,7 +7136,7 @@ function renderKochlerRotationAndPRs() {
           </div>
           <div class="wk-rot-right">
             <span class="wk-rot-pct mono ${r.minRec >= 85 ? "is-ok" : "is-warn"}">%${r.avgRec}</span>
-            <button type="button" class="btn btn-sm ${isBest ? "btn-primary" : ""}" onclick="openWorkoutModalPreset('${escapeHtml(r.id)}')">Kaydet</button>
+            <button type="button" class="btn btn-sm ${isBest ? "btn-primary" : ""}" data-on-click="openWorkoutModalPreset('${escapeHtml(r.id)}')">Kaydet</button>
           </div>
         </div>`;
       })
@@ -7198,7 +7198,7 @@ function renderKochlerRotationAndPRs() {
           .map((r) => {
             const safePrId = Number.isFinite(Number(r.id)) ? Number(r.id) : 0;
             return `
-          <button type="button" class="wk-pr-cell" onclick="selectActivity(${safePrId})">
+          <button type="button" class="wk-pr-cell" data-on-click="selectActivity(${safePrId})">
             <div class="wk-kpi-lbl">${escapeHtml(r.lbl)}</div>
             <div class="wk-pr-cell-val mono">${escapeHtml(r.val)}</div>
             <div class="wk-pr-cell-sub">${escapeHtml(r.sub)}</div>
@@ -7332,7 +7332,7 @@ function renderRehydrationCard(act) {
         <div class="wk-rehyd-main"><strong class="mono">~${targetMl} ml</strong> <span class="card-sub">· ${glasses} bardak öneri</span></div>
         <div class="card-sub">Ter kaybı ~${sweatMl} ml · Bugün içilen: <strong class="mono">${todayHydrationMl} ml</strong></div>
       </div>
-      <button type="button" class="btn btn-sm" onclick="window.addHydrationFromUi(${actIdLiteral})">+250 ml</button>
+      <button type="button" class="btn btn-sm" data-on-click="window.addHydrationFromUi(${actIdLiteral})">+250 ml</button>
     </div>
   `;
 }
@@ -9789,6 +9789,11 @@ const ENGINE_ACTION_TEXT = {
   yeniAntrenmanKontrol: { run: "Yeni antrenman aranıyor…", done: "Antrenmanlar güncellendi", name: "Antrenman kontrolü" },
 };
 
+// v323 — Seçili seansı yeniden analiz et (satır içi işleyicide `state` küresel olmadığı için adlandırılmış fonksiyon).
+window.reanalyzeSelectedActivity = function () {
+  return window.triggerEngine("sonAntrenmaniManuelAnalizEt", { activity_id: state.selectedActivityId });
+};
+
 window.triggerEngine = async function (action, extraOrForce = false) {
   const txt = ENGINE_ACTION_TEXT[action] || { run: "İşlem yapılıyor…", done: "Tamamlandı", name: "İşlem" };
   try {
@@ -10143,7 +10148,7 @@ window.submitCoachChat = async function (ev) {
       : "Yapay Zeka";
     const rotNames = Object.fromEntries(getStrengthPlan().map((p) => [p.id, p.title]));
     const rotBtn = r.suggested_rotation && rotNames[r.suggested_rotation]
-      ? `<div class="mt-12"><button type="button" class="btn btn-primary btn-sm" onclick="applyAiSuggestedRotation()">💪 Önerilen Rotasyonu (${escapeHtml(rotNames[r.suggested_rotation])}) Gör</button></div>`
+      ? `<div class="mt-12"><button type="button" class="btn btn-primary btn-sm" data-on-click="applyAiSuggestedRotation()">💪 Önerilen Rotasyonu (${escapeHtml(rotNames[r.suggested_rotation])}) Gör</button></div>`
       : "";
     replyBox.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;"><strong>Koç Yanıtı</strong><span class="badge badge-info mono">${escapeHtml(modelLabel)}</span></div><div>${escapeHtml(r.answer || "")}</div>${items}${rotBtn}`;
   } catch (err) {

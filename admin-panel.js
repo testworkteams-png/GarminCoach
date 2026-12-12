@@ -314,7 +314,7 @@
     setRefreshing(true);
     const ovP = startOverview().then(() => {
       if (!_state.overview) {
-        root.innerHTML = `<div class="adm-shell"><div class="adm-empty is-crit">${ic("alert")}<div><strong>Yönetim verisi alınamadı</strong><p>${esc(_state.overviewErr)}</p></div><button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadOverview()">Tekrar dene</button></div></div>`;
+        root.innerHTML = `<div class="adm-shell"><div class="adm-empty is-crit">${ic("alert")}<div><strong>Yönetim verisi alınamadı</strong><p>${esc(_state.overviewErr)}</p></div><button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.loadOverview()">Tekrar dene</button></div></div>`;
         return;
       }
       render();
@@ -512,7 +512,7 @@
       <div class="adm-header-side">
         <span class="adm-status is-${st.level}"><span class="adm-dot"></span>${esc(st.label)}</span>
         <span class="adm-updated mono">${_state.loadedAt ? `Güncellendi ${esc(fmtTime(_state.loadedAt))}` : ""}</span>
-        <button type="button" id="adm-refresh-btn" class="btn btn-sm adm-icon-btn${_ovPromise || _dbPromise ? " is-spinning" : ""}" onclick="window.GarminAdmin.loadOverview()" aria-label="Verileri yenile" title="Yenile">${ic("refresh")}</button>
+        <button type="button" id="adm-refresh-btn" class="btn btn-sm adm-icon-btn${_ovPromise || _dbPromise ? " is-spinning" : ""}" data-on-click="window.GarminAdmin.loadOverview()" aria-label="Verileri yenile" title="Yenile">${ic("refresh")}</button>
       </div>`;
   }
 
@@ -528,7 +528,7 @@
       const active = t.id === _state.tab;
       const count = counts[t.id] != null ? `<span class="adm-tab-count">${counts[t.id]}</span>` : "";
       const flag = t.id === "database" && dbLevel ? `<span class="adm-tab-flag is-${dbLevel}"></span>` : "";
-      return `<button type="button" role="tab" aria-selected="${active}" class="adm-tab${active ? " is-active" : ""}" onclick="window.GarminAdmin.switchTab('${t.id}')">${ic(t.icon)}<span>${esc(t.label)}</span>${count}${flag}</button>`;
+      return `<button type="button" role="tab" aria-selected="${active}" class="adm-tab${active ? " is-active" : ""}" data-on-click="window.GarminAdmin.switchTab('${t.id}')">${ic(t.icon)}<span>${esc(t.label)}</span>${count}${flag}</button>`;
     }).join("");
   }
 
@@ -571,7 +571,7 @@
         (i) => `<li class="adm-issue is-${i.level}">
           <span class="adm-issue-dot"></span>
           <div class="adm-issue-copy"><strong>${esc(i.title)}</strong><span>${esc(i.sub || "")}</span></div>
-          ${i.uid ? `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.openUserModal('${esc(i.uid)}')">Yönet</button>` : ""}
+          ${i.uid ? `<button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.openUserModal('${esc(i.uid)}')">Yönet</button>` : ""}
         </li>`
       )
       .join("")}</ul>`;
@@ -617,7 +617,7 @@
           )
           .join("")}</ul>`
       : `<p class="adm-muted">Henüz kullanıcı yok.</p>`;
-    const activity = section("Son aktivite", "Son giriş yapan kullanıcılar", recentHtml, `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.switchTab('users')">Tümü</button>`);
+    const activity = section("Son aktivite", "Son giriş yapan kullanıcılar", recentHtml, `<button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.switchTab('users')">Tümü</button>`);
 
     let dbSnap;
     if (_state.db) {
@@ -640,7 +640,7 @@
     } else {
       dbSnap = _state.dbErr ? `<p class="adm-muted">DB durumu alınamadı: ${esc(_state.dbErr)}</p>` : `<p class="adm-muted">Yükleniyor…</p>`;
     }
-    const dbCard = section("Veritabanı özeti", `Supabase ${PLAN.label} plan`, dbSnap, `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.switchTab('database')">Detay</button>`);
+    const dbCard = section("Veritabanı özeti", `Supabase ${PLAN.label} plan`, dbSnap, `<button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.switchTab('database')">Detay</button>`);
 
     return `${kpis}<div class="adm-grid-2">${attention}<div class="adm-stack">${dbCard}${activity}</div></div>${viewFunnel()}${viewGoals()}`;
   }
@@ -681,7 +681,7 @@
       "Kayıt hunisi",
       `Kayıt → uygulamaya girdi → saat bağlandı → ilk veri → profil %100 · ayrım: v203 yayını (9 Ara 2026)`,
       body,
-      `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadFunnel(true)">Yenile</button>`
+      `<button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.loadFunnel(true)">Yenile</button>`
     );
   }
   async function loadFunnel(force) {
@@ -745,7 +745,7 @@
       "Hedefler & memnuniyet",
       "Anket hedefleri · 14. günde sorulan \"Öneriler hedefine yardımcı oldu mu?\" (1–5)",
       body,
-      `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadGoals(true)">Yenile</button>`
+      `<button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.loadGoals(true)">Yenile</button>`
     );
   }
   async function loadGoals(force) {
@@ -832,7 +832,7 @@
     const ageCls = !isLive || stale ? "" : ageMs <= 2 * 3600000 ? " is-ok" : " is-mid";
     const canRefresh = u.bg_location_enabled && (u.client_info?.platform === "android_apk" || u.client_info_apk?.platform === "android_apk");
     const refreshBtn = canRefresh
-      ? `<button type="button" class="adm-loc-btn" data-adm-loc="${esc(u.user_id)}" onclick="window.GarminAdmin.requestLocation('${esc(u.user_id)}', this)">Konumu şimdi yenile</button>`
+      ? `<button type="button" class="adm-loc-btn" data-adm-loc="${esc(u.user_id)}" data-on-click="window.GarminAdmin.requestLocation('${esc(u.user_id)}', this)">Konumu şimdi yenile</button>`
       : "";
     const err = u.location_error && u.location_error.code ? u.location_error : null;
     const errNewer = err && (!u.location_updated_at || new Date(err.at) > new Date(u.location_updated_at));
@@ -952,7 +952,7 @@
     if (flagN > 0) {
       const open = Boolean(_state.openFlags?.[u.user_id]);
       const label = critN ? `${critN} kritik işaret` : `${flagN} uyarı işareti`;
-      tags.push(`<button type="button" class="adm-tag adm-tag-btn ${critN ? "is-crit" : "is-warn"}" aria-expanded="${open}" onclick="window.GarminAdmin.toggleFlags('${esc(u.user_id)}')"><span>${esc(label)}</span><svg class="adm-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`);
+      tags.push(`<button type="button" class="adm-tag adm-tag-btn ${critN ? "is-crit" : "is-warn"}" aria-expanded="${open}" data-on-click="window.GarminAdmin.toggleFlags('${esc(u.user_id)}')"><span>${esc(label)}</span><svg class="adm-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`);
       if (open) {
         const crit = new Set(Array.isArray(dh.critical_flags_today) ? dh.critical_flags_today : []);
         const items = msgs.length
@@ -991,9 +991,9 @@
           <div class="adm-reset-copy"><strong>${esc(r.display_name)}</strong><span class="mono">${esc(r.email || "")} · ${esc(stTxt)}</span></div>
           ${codeHtml}
           <div class="adm-reset-actions">
-            ${issued ? `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.copyResetCode('${esc(r.id)}')">Kopyala</button>` : ""}
-            <button type="button" class="btn btn-sm btn-primary" onclick="window.GarminAdmin.issueResetCode('${esc(r.id)}', this)">${r.status === "pending" ? "Kod üret" : "Yeni kod"}</button>
-            <button type="button" class="btn btn-sm" onclick="window.GarminAdmin.cancelReset('${esc(r.id)}', this)">Kapat</button>
+            ${issued ? `<button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.copyResetCode('${esc(r.id)}')">Kopyala</button>` : ""}
+            <button type="button" class="btn btn-sm btn-primary" data-on-click="window.GarminAdmin.issueResetCode('${esc(r.id)}', this)">${r.status === "pending" ? "Kod üret" : "Yeni kod"}</button>
+            <button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.cancelReset('${esc(r.id)}', this)">Kapat</button>
           </div>
         </div>`;
       })
@@ -1143,7 +1143,7 @@
             ${userLocationCellHtml(u)}
             ${userClientCellHtml(u)}
           </div>
-          <button type="button" class="btn btn-sm adm-urow-btn" onclick="window.GarminAdmin.openUserModal('${esc(u.user_id)}')">Yönet</button>
+          <button type="button" class="btn btn-sm adm-urow-btn" data-on-click="window.GarminAdmin.openUserModal('${esc(u.user_id)}')">Yönet</button>
           ${healthBadgesHtml(u)}
           ${u.last_error ? `<div class="adm-urow-err">${ic("alert")}<span>${esc(u.last_error)}</span></div>` : ""}
         </div>`;
@@ -1156,11 +1156,11 @@
     const chips = USER_FILTERS.map((f) => {
       const n = users.filter(f.fn).length;
       if (f.id !== "all" && n === 0) return "";
-      return `<button type="button" class="adm-chip${_state.userFilter === f.id ? " is-active" : ""}" onclick="window.GarminAdmin.setUserFilter('${f.id}')">${esc(f.label)} <span>${n}</span></button>`;
+      return `<button type="button" class="adm-chip${_state.userFilter === f.id ? " is-active" : ""}" data-on-click="window.GarminAdmin.setUserFilter('${f.id}')">${esc(f.label)} <span>${n}</span></button>`;
     }).join("");
     const body = `
       <div class="adm-toolbar">
-        <label class="adm-search">${ic("search")}<input type="search" placeholder="İsim, e-posta, cihaz veya şehir ara" value="${esc(_state.userQuery)}" oninput="window.GarminAdmin.setUserQuery(this.value)" aria-label="Kullanıcı ara" /></label>
+        <label class="adm-search">${ic("search")}<input type="search" placeholder="İsim, e-posta, cihaz veya şehir ara" value="${esc(_state.userQuery)}" data-on-input="window.GarminAdmin.setUserQuery(this.value)" aria-label="Kullanıcı ara" /></label>
         <div class="adm-chips">${chips}</div>
       </div>
       ${resetRowsHtml()}
@@ -1203,8 +1203,8 @@
                 ${usageBar((used / max) * 100, used >= max ? "info" : "ok")}
               </div>
               <div class="adm-inv-actions">
-                ${st.active ? `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.copyInvite('${esc(url)}', '${esc(inv.code)}')">Kopyala</button><button type="button" class="btn btn-sm" onclick="window.GarminAdmin.shareInvite('${esc(url)}', '${esc(inv.code)}')">Paylaş</button>` : ""}
-                ${inv.is_active ? `<button type="button" class="btn btn-sm adm-btn-danger" onclick="window.GarminAdmin.revokeInvite('${esc(inv.id)}')">İptal et</button>` : ""}
+                ${st.active ? `<button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.copyInvite('${esc(url)}', '${esc(inv.code)}')">Kopyala</button><button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.shareInvite('${esc(url)}', '${esc(inv.code)}')">Paylaş</button>` : ""}
+                ${inv.is_active ? `<button type="button" class="btn btn-sm adm-btn-danger" data-on-click="window.GarminAdmin.revokeInvite('${esc(inv.id)}')">İptal et</button>` : ""}
               </div>
             </div>`;
           })
@@ -1212,7 +1212,7 @@
       : `<div class="adm-empty">${ic("ticket")}<div><strong>${_state.inviteFilter === "active" ? "Aktif davet yok" : "Geçmiş davet yok"}</strong><p>${_state.inviteFilter === "active" ? "Yukarıdaki formdan yeni bir davet linki üretebilirsin." : "Kullanılan veya iptal edilen kodlar burada listelenir."}</p></div></div>`;
 
     const form = `
-      <form class="adm-inv-form" onsubmit="window.GarminAdmin.createInvite(event)">
+      <form class="adm-inv-form" data-on-submit="window.GarminAdmin.createInvite(event)">
         <div class="field">
           <label for="adm-inv-label">Etiket</label>
           <input id="adm-inv-label" type="text" placeholder="Örn. Eşim - Garmin" maxlength="60" />
@@ -1250,8 +1250,8 @@
       <div id="adm-last-invite-box" class="admin-last-invite hidden"></div>`;
 
     const seg = `<div class="adm-seg-ctl" role="tablist">
-      <button type="button" class="${_state.inviteFilter === "active" ? "is-active" : ""}" onclick="window.GarminAdmin.setInviteFilter('active')">Aktif <span>${activeList.length}</span></button>
-      <button type="button" class="${_state.inviteFilter === "past" ? "is-active" : ""}" onclick="window.GarminAdmin.setInviteFilter('past')">Geçmiş <span>${pastList.length}</span></button>
+      <button type="button" class="${_state.inviteFilter === "active" ? "is-active" : ""}" data-on-click="window.GarminAdmin.setInviteFilter('active')">Aktif <span>${activeList.length}</span></button>
+      <button type="button" class="${_state.inviteFilter === "past" ? "is-active" : ""}" data-on-click="window.GarminAdmin.setInviteFilter('past')">Geçmiş <span>${pastList.length}</span></button>
     </div>`;
 
     return (
@@ -1288,7 +1288,7 @@
 
   function viewDatabase() {
     const h = _state.db;
-    const refreshBtn = `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.refreshDb()" ${_state.dbLoading ? "disabled" : ""}>${_state.dbLoading ? "Yükleniyor…" : "Yenile"}</button><a class="btn btn-sm" href="${DASHBOARD_URL}" target="_blank" rel="noopener">Supabase ${ic("external", "adm-ic sm")}</a>`;
+    const refreshBtn = `<button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.refreshDb()" ${_state.dbLoading ? "disabled" : ""}>${_state.dbLoading ? "Yükleniyor…" : "Yenile"}</button><a class="btn btn-sm" href="${DASHBOARD_URL}" target="_blank" rel="noopener">Supabase ${ic("external", "adm-ic sm")}</a>`;
     if (!h) {
       return section(
         "Veritabanı durumu",
@@ -1419,7 +1419,7 @@
           </tr>`;
         })
         .join("")}</tbody></table></div>
-      ${tables.length > 8 ? `<button type="button" class="btn btn-sm adm-more" onclick="window.GarminAdmin.toggleTables()">${_state.showAllTables ? "Daha az göster" : `Tüm ${tables.length} tabloyu göster`}</button>` : ""}`;
+      ${tables.length > 8 ? `<button type="button" class="btn btn-sm adm-more" data-on-click="window.GarminAdmin.toggleTables()">${_state.showAllTables ? "Daha az göster" : `Tüm ${tables.length} tabloyu göster`}</button>` : ""}`;
     const tablesCard = section("Tablolar", `public şeması · en büyükten küçüğe`, tablesHtml);
 
     // 6) Zamanlayıcılar (salt okunur)
@@ -1475,7 +1475,7 @@
       ${swVer ? `<div><span>Web önbellek sürümü</span><strong class="mono">${esc(swVer)}</strong></div>` : ""}
     </div>`;
     const form = `${info}
-      <form class="st-form-2col adm-release-form" onsubmit="window.GarminAdmin.saveAppReleaseConfig(event)">
+      <form class="st-form-2col adm-release-form" data-on-submit="window.GarminAdmin.saveAppReleaseConfig(event)">
         <div class="field">
           <label for="adm-min-ver-code">Zorunlu minimum version code</label>
           <input id="adm-min-ver-code" type="number" min="0" max="999999" value="${esc(cfg.min_required_version_code ?? 0)}" />
@@ -1491,7 +1491,7 @@
         </div>
         <div class="st-col-span-2 st-form-actions">
           <button type="submit" class="btn btn-primary btn-sm" id="btn-adm-save-release">Sürüm kuralını kaydet</button>
-          <button type="button" class="btn btn-sm" id="btn-adm-test-update" onclick="window.GarminAdmin.testAppUpdateNotif()">Güncelleme bildirimini test et</button>
+          <button type="button" class="btn btn-sm" id="btn-adm-test-update" data-on-click="window.GarminAdmin.testAppUpdateNotif()">Güncelleme bildirimini test et</button>
         </div>
         <small class="st-field-hint st-col-span-2">Test bildirimi yalnızca senin cihazına gider: İndir · Ertele · Atla (telefon ve Garmin saat).</small>
       </form>`;
@@ -1536,7 +1536,7 @@
             <div class="adm-devsrc-form">
               <input type="text" class="adm-devsrc-brand" placeholder="Marka (ör. Withings)" maxlength="60" aria-label="Marka" />
               <select class="adm-devsrc-type" aria-label="Cihaz türü">${DEV_TYPES.map(([v, l]) => `<option value="${v}"${v === loc ? " selected" : ""}>${l}</option>`).join("")}</select>
-              <button type="button" class="btn btn-sm btn-primary" onclick="window.GarminAdmin.addDeviceSource(this)">Tanıt</button>
+              <button type="button" class="btn btn-sm btn-primary" data-on-click="window.GarminAdmin.addDeviceSource(this)">Tanıt</button>
             </div>
           </li>`;
         })
@@ -1545,7 +1545,7 @@
       "Tanınmayan ölçüm kaynakları",
       "Tansiyon ölçümü gelen ama cihaz kataloğunda olmayan uygulamalar. Marka ve tür verince tüm kullanıcılarda doğru rozetle görünür.",
       body,
-      `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadDeviceSources(true)">Yenile</button>`
+      `<button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.loadDeviceSources(true)">Yenile</button>`
     );
   }
   // v192 — Health Connect bağlantı kontrolü sonuçları (APK v1.0.39+ kullanıcıların telefonundan, 12 saatte bir).
@@ -1571,7 +1571,7 @@
             <span class="adm-issue-dot"></span>
             <div class="adm-issue-copy"><strong>${esc(u.display_name || "Kullanıcı")}</strong><span>${esc(u.device_brand || "—")} · APK ${esc(u.diag?.apk || u.apk_name || "?")} · kontrol ${esc(when)} · izin ${esc(u.diag?.granted_count ?? "?")}/${esc(u.diag?.total_permissions ?? "?")}${opt.length ? ` · HC'de olmayan isteğe bağlı: ${esc(opt.join(", "))}` : ""}</span>
               <div class="adm-hcd-chips">${chips}</div></div>
-            <button type="button" class="btn btn-sm" onclick="window.GarminAdmin.openUserModal('${esc(u.user_id)}')">Yönet</button>
+            <button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.openUserModal('${esc(u.user_id)}')">Yönet</button>
           </li>`;
         })
         .join("")}</ul>`;
@@ -1579,7 +1579,7 @@
       "Health Connect bağlantı durumu",
       "Her kullanıcının telefonundaki veri türü başına izin ve Health Connect'teki veri (son 30 gün). \"HC'de veri yok\": kaynak uygulama Health Connect'e yazmıyor.",
       body,
-      `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadHcDiag(true)">Yenile</button>`
+      `<button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.loadHcDiag(true)">Yenile</button>`
     );
   }
   // v194 — Pakete göre YZ kullanımı (son 30 gün, kullanıcının bugünkü etkin paketi). Temel'de istek olmamalı.
@@ -1613,7 +1613,7 @@
       "Yapay zekâ kullanımı (paket bazında)",
       `Son ${_state.aiDays || 30} gün, kullanıcıların bugünkü paketine göre. Temel pakette YZ kapalıdır: ortak havuz da kişisel anahtar da kullanılamaz.`,
       body,
-      `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadAiTier(true)">Yenile</button>`
+      `<button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.loadAiTier(true)">Yenile</button>`
     );
   }
   async function loadAiTier(force) {
@@ -1931,7 +1931,7 @@
       "Ana sayfa düzeni",
       "Kullanıcıların ana sayfada hangi kartları gizlediği, küçülttüğü ya da büyüttüğü.",
       body,
-      `<button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadLayoutStats(true)">Yenile</button>`
+      `<button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.loadLayoutStats(true)">Yenile</button>`
     );
   }
   async function loadLayoutStats(force) {
@@ -2047,8 +2047,8 @@
           <div><strong>Davet linki hazır · ${esc(data.invite.code)}</strong></div>
           <div class="mono admin-invite-url">${esc(data.invite_url)}</div>
           <div class="adm-inv-actions">
-            <button type="button" class="btn btn-primary btn-sm" onclick="window.GarminAdmin.copyInvite('${esc(data.invite_url)}', '${esc(data.invite.code)}')">Linki kopyala</button>
-            <button type="button" class="btn btn-sm" onclick="window.GarminAdmin.shareInvite('${esc(data.invite_url)}', '${esc(data.invite.code)}')">WhatsApp / Paylaş</button>
+            <button type="button" class="btn btn-primary btn-sm" data-on-click="window.GarminAdmin.copyInvite('${esc(data.invite_url)}', '${esc(data.invite.code)}')">Linki kopyala</button>
+            <button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.shareInvite('${esc(data.invite_url)}', '${esc(data.invite.code)}')">WhatsApp / Paylaş</button>
           </div>`;
       }
       window.showToast?.(`Davet kodu üretildi: ${data.invite?.code}`);
@@ -2210,7 +2210,7 @@
     const st = _state.userDebug;
     if (!el || !st) return;
     const head = (sub) => `<div class="adm-dbg-head"><div><strong>Teşhis</strong><span>${sub}</span></div>
-      <button type="button" class="btn btn-sm" onclick="window.GarminAdmin.loadUserDebug('${esc(st.uid)}')"${st.loading ? " disabled" : ""}>${st.loading ? "Yükleniyor…" : "Yenile"}</button></div>`;
+      <button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.loadUserDebug('${esc(st.uid)}')"${st.loading ? " disabled" : ""}>${st.loading ? "Yükleniyor…" : "Yenile"}</button></div>`;
     if (st.loading && !st.data) return void (el.innerHTML = head("İzin → Health Connect → VitalArc zinciri"));
     if (st.err) return void (el.innerHTML = `${head("Alınamadı")}<div class="adm-urow-err">${ic("alert")}<span>${esc(st.err)}</span></div>`);
     const d = st.data || {};
