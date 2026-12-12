@@ -8520,6 +8520,18 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
           }
           nextEx.steps_sources = { used: String(dayIn.steps_origin || "all").slice(0, 120), by_origin: byOrigin };
         }
+        // v131 — APK v1.0.67 kalori kaynak teşhisi (yalnız saklanır): { paket: { a: aktif, t: toplam } }.
+        const kbo = dayIn?.kcal_by_origin;
+        if (kbo && typeof kbo === "object" && !Array.isArray(kbo)) {
+          const kOut: Record<string, { a?: number; t?: number }> = {};
+          for (const [pkg, v] of Object.entries(kbo).slice(0, 8)) {
+            if (!v || typeof v !== "object") continue;
+            const a = clampOptNum((v as any).a, 0, 15000, true);
+            const t = clampOptNum((v as any).t, 0, 20000, true);
+            if (a != null || t != null) kOut[String(pkg).slice(0, 120)] = { ...(a != null ? { a } : {}), ...(t != null ? { t } : {}) };
+          }
+          nextEx.kcal_sources = kOut;
+        }
 
         const mergedRow: Record<string, any> = {
           ...existing,

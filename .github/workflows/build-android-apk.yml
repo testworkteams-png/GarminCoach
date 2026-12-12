@@ -4171,6 +4171,38 @@ jobs:
                       }
                   }
 
+                  // 3c-3. v1.0.67 — Kalori kaynak teşhisi (davranış değişmez; kalori hâlâ HC tüm kaynak toplamı). Kaynak başına günlük
+                  // aktif / toplam kalori `kcal_by_origin` ile gönderilir: saat uygulamasının kendi ekranıyla karşılaştırılıp
+                  // adımdaki gibi ana kaynak seçimi gerekip gerekmediğine karar verilecek.
+                  val kcalByOrigin = mutableMapOf<String, MutableMap<String, DoubleArray>>()
+                  val kcalMetrics = mutableSetOf<androidx.health.connect.client.aggregate.AggregateMetric<*>>()
+                  if (granted.contains(HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class))) kcalMetrics.add(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)
+                  if (granted.contains(HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class))) kcalMetrics.add(TotalCaloriesBurnedRecord.ENERGY_TOTAL)
+                  if (kcalMetrics.isNotEmpty() && endLocalDt.isAfter(startLocalDt)) {
+                      try {
+                          val kOrigins = client.aggregate(
+                              AggregateRequest(metrics = kcalMetrics, timeRangeFilter = TimeRangeFilter.between(startLocalDt, endLocalDt))
+                          ).dataOrigins.map { it.packageName }.filter { it.isNotBlank() }
+                          for (pkg in (listOfNotNull(primarySrc, secondarySrc) + kOrigins).distinct().take(6)) {
+                              try {
+                                  val buckets = client.aggregateGroupByPeriod(
+                                      AggregateGroupByPeriodRequest(
+                                          metrics = kcalMetrics,
+                                          timeRangeFilter = TimeRangeFilter.between(startLocalDt, endLocalDt),
+                                          timeRangeSlicer = Period.ofDays(1),
+                                          dataOriginFilter = setOf(DataOrigin(pkg))
+                                      )
+                                  )
+                                  for (b in buckets) {
+                                      val a = b.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: -1.0
+                                      val t = b.result[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories ?: -1.0
+                                      if (a > 0.0 || t > 0.0) kcalByOrigin.getOrPut(pkg) { mutableMapOf() }[b.startTime.toLocalDate().toString()] = doubleArrayOf(a, t)
+                                  }
+                              } catch (_: Throwable) {}
+                          }
+                      } catch (_: Throwable) {}
+                  }
+
                   // 3d. Uyku (yalnızca ana + yedek kaynak, uyanış tarihine atanır)
                   run {
                       try {
@@ -4354,6 +4386,14 @@ jobs:
                       val sbo = JSONObject()
                       for ((pkg, m) in stepsByOrigin) m[dStr]?.let { sbo.put(pkg, it) }
                       if (sbo.length() > 0) dObj.put("steps_by_origin", sbo)
+                      val kbo = JSONObject()
+                      for ((pkg, m) in kcalByOrigin) m[dStr]?.let { v ->
+                          val o = JSONObject()
+                          if (v[0] >= 0.0) o.put("a", v[0].roundToInt())
+                          if (v[1] >= 0.0) o.put("t", v[1].roundToInt())
+                          kbo.put(pkg, o)
+                      }
+                      if (kbo.length() > 0) dObj.put("kcal_by_origin", kbo)
                       acc.activeKcal?.let { dObj.put("active_kilocalories", it.roundToInt()) }
                       acc.totalKcal?.let { dObj.put("total_kilocalories", it.roundToInt()) }
                       acc.bmrKcal?.let { dObj.put("bmr_kcal", it.roundToInt()) }
