@@ -904,15 +904,16 @@ html[data-theme="weather_sunny"] .pill-score-crit:where(:not(.va-ribbon-dark, .v
 .sl-hyp-axis { display: flex; justify-content: space-between; margin-top: 2px; font-size: 11px; color: var(--text-muted); }
 .sl-bars { width: 100%; }
 /* v307 — Uyku kartı: Titanyum Kronometre (kadran skor, saat göstergeleri, evre bandı, haftalık register) */
-.sl-dial-wrap { text-align: center; }
-.sl-dial { position: relative; width: 200px; height: 118px; margin: 8px auto 2px; }
+.sl-dial-wrap { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 0 0 12px; }
+.sl-dial { position: relative; flex: none; width: 144px; height: 85px; }
+.sl-dial svg { display: block; width: 100%; height: 100%; }
 .sl-dial svg line { stroke: var(--border-strong); }
 .sl-dial svg line.on { stroke: var(--accent); }
 .sl-dial-n { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; }
-.sl-dial-n b { display: block; font-family: var(--font-display); font-size: 58px; font-weight: 600; line-height: 0.9; color: var(--text); }
-.sl-dial-n span { font-family: var(--font-display); font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
-.sl-total { text-align: center; margin: 6px 0 14px; }
-.sl-total b { display: block; font-family: var(--font-display); font-size: 44px; font-weight: 600; line-height: 1; color: var(--text); }
+.sl-dial-n b { display: block; font-family: var(--font-display); font-size: 30px; font-weight: 600; line-height: 1; color: var(--text); }
+.sl-dial-n span { font-family: var(--font-display); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+.sl-total { min-width: 0; text-align: left; }
+.sl-total b { display: block; font-family: var(--font-display); font-size: 34px; font-weight: 600; line-height: 1.05; white-space: nowrap; color: var(--text); }
 .sl-dial-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
 .sl-reg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .sl-reg > div { padding: 10px 10px 11px; border-left: 1px solid var(--border); }
