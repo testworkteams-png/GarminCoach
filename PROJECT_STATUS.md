@@ -18,7 +18,7 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 30 ekran grubu yapıldı. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 30 ekran grubu yapıldı, 31. grup seçimde. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
@@ -39,6 +39,11 @@
   - [x] Antrenman yükü (1) · Son incelenen Kapsam esas alındı, kesin seçim belirtilmedi.
   - [x] Harcanan kalori (1) · Son incelenen Kaynaklar esas alındı, kesin seçim belirtilmedi.
   - [x] Vital Enerji ve stres (1) · Gün düzeni temel alındı. Cihaz senaryoları aynı gruptadır.
+  - [ ] Gece toparlanması (HRV) · Düzen seçimi bekleniyor.
+- **Fresh · Gece toparlanması (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/hrv.html` temsili kayıtlar.
+  1. Motor ve uygulama incelendi. Supabase salt okunur toplu kontrolde son 35 günde Garmin kişisel aralık ve haftalık ortalama alanları, Health Connect kaynaklı kayıtlarda aynı gün HRV, uyku ve dinlenik nabız ile HRV eksik uyku günleri görüldü. Marka bazında kapsam çıkarılmadı.
+  2. Kişisel aralık (öneri), Hafta ve Uyku. Garmin aralığıyla haftalık ortalamayı karşılaştır. Referans yoksa sabit eşik gösterme. HRV birimini ms olarak tut. Hafta tablosunda kayıtsız geceyi ortalamaya katma. Uyku ve Vital Enerji üzerinden ilgili tarihe geçiş önerildi.
+  3. Ölçek etiketleri hizalandı. JSC, kök kimliği ve Chrome’da 320/390/430 px açık/koyu, tarih seçimi, eksik gece ve açıklama geçişleri denendi. Profesyonel ve canlı sürüm değişmedi. Beta kapalı.
 - **Fresh · Vital Enerji (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/vital-enerji.html` ile Gün düzeni güncellendi. Önceki taslak saklandı.
   1. Ortak ad Vital Enerji. Günlük Hazırlık güne başlangıcı, Vital Enerji gün içindeki durumu anlatır. Hazırlık puanı enerji olarak tekrar kullanılmaz. Garmin için kaynak adı Body Battery korunur.
   2. Health Connect kayıtlarında son 35 günün salt okunur toplu kontrolünde uyku, dinlenik nabız ve adımın birlikte geldiği günler ve eksik günler bulundu. Bu kontrol marka bazında yeterlilik veya model doğruluğu göstermez.
