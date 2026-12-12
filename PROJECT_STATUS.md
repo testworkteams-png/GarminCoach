@@ -18,7 +18,7 @@
 - **Çoklu tema kararı (2026-12-12)** — Mevcut tasarımın adı **Profesyonel**, Odak çalışmasından çıkan yeni tasarımın adı **Fresh**. Yeni temalar ileride eklenecek. Tema seçimi ile açık/koyu görünüm ayrı tutulacak. Fresh’te Deniz renkleri, Hafta hazırlık yerleşimi ve gizlenebilir imza başlığı korunacak. Sahip hesabıyla sınırlı beta ve onay sonrası kademeli yayın planı geçerli. Canlı tema seçici ve beta henüz etkin değil.
 - **Fresh · Ölçümler kararı (2026-12-12)** — 2. seçenek Matris seçildi. Dört temel ölçüm iki sütunda, adım hedef çubuğu ve diğer ölçümlerde küçük grafiklerle gösterilecek. Mevcut cihaz desteği, odak, kişisel sıralama ve veri kaynakları korunacak. Tansiyon ve EKG için Tümü yolu prototipte denendi.
 - **Fresh · Alt menü kararı (2026-12-12)** — 2. seçenek Vurgu seçildi. Bugün, Antrenman, Ekle, Sağlık, Mücadele sırası korunur. Seçili sekme simgesinin arkasında renkli zemin ve ortadaki artının altında Ekle etiketi bulunur.
-- **Fresh · Ekran listesi (2026-12-12)** — 36 ekran grubunun taslağı hazır. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
+- **Fresh · Ekran listesi (2026-12-12)** — 36 ekran grubunun taslağı hazır, 37. grup seçimde. Vital Enerji tahmin modeli henüz geliştirilmedi. Sayım yerel prototipleri kapsar. Alt sekmeler, büyütmeler ve alternatifler ayrı sayılmaz.
   - [x] Bugün, ölçüm ayrıntıları, profil ve görünüm (3)
   - [x] Uyku, kalp sağlığı, vücut analizi, ilaç ve takviye, tahliller (5)
   - [x] Antrenman ve seanslar, rota ve nabız bölgeleri, kuvvet, Kas ve Plan, Rekorlar (5)
@@ -45,6 +45,11 @@
   - [x] Kondisyon ve VO₂ Max (1) · Özet çalışma tercihi olarak alındı, kesin seçim belirtilmedi.
   - [x] Antrenman hazırlığı ve toparlanma süresi (1) · Garmin örneği yalnız veri geldiğinde değerlendirilecek. Kesin düzen belirtilmedi.
   - [x] Açık hava (1) · Saatlik düzen, seçilen saate göre kıyafet önerisi ve süre seçimi olmadan karşılaştırma.
+  - [ ] VitalArc Koç ve günlük analiz · Düzen seçimi bekleniyor.
+- **Fresh · VitalArc Koç (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/koc.html` temsili günlük analizler.
+  1. Günlük rapor ve sohbet girdileri incelendi. Son 35 günde Supabase salt okunur toplu kontrolde yerel ve YZ kaynaklı özetler, uyku, HRV ve dinlenik nabızla birlikte raporlar ve HRV eksik günler bulundu. Kişisel rapor içeriği okunmadı.
+  2. Özet, Ölçümler ve Sohbet. Özetten dayanak ölçümlere ve ilgili sorulara geçiş önerildi. Eksik ölçüme fark üretme. Yürüyüş saatini Açık hava verisine bağlamak için saatlik tahmini ayrıca kullanmak gerekir. Mevcut sohbet hava özetinde saatlik seri yok.
+  3. JSC ve kök kimliği, Chrome’da 320/390/430 px açık/koyu, gün değişimi, eksik kayıt, ayrıntılar ve hazır sorular denendi. Yanıtlar sabit örnek. Model çağrısı ve canlı değişiklik yok. Beta kapalı.
 - **Fresh · Açık hava revizyonu (2026-12-13, yerel)** — `01a26be2-2358-7b00-9125-d17437c32e24/hava-giyim.html` önceki taslağın yerini aldı.
   1. Planla ve antrenman süresi seçimi çıkarıldı. Saatlik görünümde saatlerin altında, Karşılaştır görünümünde seçilen saat için kıyafet önerisi görünür.
   2. Mevcut motorun sıcaklık, rüzgâr ve yağış kuralları örnek saatlere uygulandı. Canlı uygulama mevcut saat için üretilen metni kullanmaya devam ediyor.
