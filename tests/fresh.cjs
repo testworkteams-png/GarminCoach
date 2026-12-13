@@ -1,0 +1,155 @@
+// Yerel Chrome, geçici profil ve örnek oturumlar. Harici istek veya gerçek hesap yok.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+
+(async () => {
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    const page = await browser.newPage({ reducedMotion: "reduce", serviceWorkers: "block", viewport: { width: 390, height: 844 } });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    let enabled = false;
+    await page.route("**/*", (route) => {
+      const url = new URL(route.request().url());
+      const file = url.pathname.slice(1);
+      if (url.origin !== "https://local.test" || !/^(vendor\/)?[\w.-]+\.(js|css|html|svg|json)$/.test(file) || !fs.existsSync(file)) return route.abort();
+      if (file === "fresh.js" && enabled) {
+        return route.fulfill({ contentType: "application/javascript", body: fs.readFileSync(file, "utf8").replace("BETA_ENABLED = false", "BETA_ENABLED = true") });
+      }
+      return route.fulfill({ path: file });
+    });
+    await page.goto("https://local.test/index.html");
+    const owner = () => page.evaluate(async () => {
+      state.auth = { userId: SCALE_EXPORT_OWNER_UID, authenticated: true, accessToken: "test" };
+      sb.auth.getUser = async () => ({ data: { user: { id: SCALE_EXPORT_OWNER_UID } } });
+      localStorage.setItem("va_owner_family", "fresh");
+      await VitalArcFresh.authenticate(state.auth);
+      return VitalArcFresh.active();
+    });
+    assert.equal(await owner(), false);
+    enabled = true;
+    await page.reload();
+    assert.equal(await page.evaluate(async () => {
+      for (const role of ["admin", "basic", "plus", "pro", null]) {
+        state.auth = { authenticated: !!role, userId: role };
+        state.settings = { role };
+        await VitalArcFresh.authenticate(state.auth);
+        if (VitalArcFresh.active() || !document.querySelector("#fresh-picker").hidden) return false;
+      }
+      state.settings = null;
+      state.auth = { authenticated: true, userId: SCALE_EXPORT_OWNER_UID };
+      sb.auth.getUser = async () => ({ data: { user: { id: "other" } } });
+      await VitalArcFresh.authenticate(state.auth);
+      return !VitalArcFresh.active();
+    }), true);
+    assert(await owner());
+    await page.evaluate(() => {
+      document.querySelector("#auth-gate-overlay").style.display = "none";
+      document.querySelector("#app-boot-splash")?.remove();
+      state.settings = { birth_date: "1990-01-01", gender: "other", height_cm: 175, weight_kg: 70, device_model: "Örnek saat", home_layout: { order: ["readiness", "biometrics"], vitals: ["today_live", "sleep", "hr", "resp_spo2"] } };
+      state.biometrics = [0,1,2,4,5,6].map((i) => ({
+        log_date: shiftIsoDate(getIstanbulTodayIso(), -i), readiness_score: 82 - i * 5, steps: 6400,
+        sleep_seconds: 26640 + Math.sin(i * 2) * 1800, rhr: 56 + (i % 3), spo2_avg: 97 + i % 2,
+      }));
+      renderDashboard();
+    });
+    assert.equal(await page.locator(".fresh-bars i").count(), 7);
+    assert.equal(await page.locator(".fresh-bars .gap").count(), 1);
+    assert.equal(await page.locator("#home-vitals-strip button").count(), 4);
+    for (const width of [320,390,430]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const theme of ["weather_sunny", "classic"]) {
+        await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+        if (process.env.FRESH_SHOTS) await page.screenshot({ animations: "disabled", path: "/private/tmp/va-" + width + theme + ".png" });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      }
+    }
+    await page.evaluate(() => {
+      window.openProfileTab("me");
+      document.querySelector("#fresh-needs button").click();
+      document.querySelector("[data-me-hit]").click();
+    });
+    await page.locator("#fresh-picker").waitFor({ state: "visible", timeout: 3000 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 430);
+    await page.evaluate(() => window.openProfileTab("dashboard"));
+    if (process.env.FRESH_SHOTS) {
+      await page.evaluate(() => document.querySelector("#home-bars-card").scrollIntoView({ block: "center", behavior: "instant" }));
+      await page.locator("#home-bars-card").screenshot({ path: "/private/tmp/va-matrix.png" });
+    }
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "20px";
+      window.Capacitor = { Plugins: { App: { addListener(event, cb) { if (event === "backButton") window.testBack = cb; } } } };
+      initCapacitorBackButton();
+      const click = (sel) => document.querySelector(sel).click();
+      const check = (v, name) => { if (!v) throw Error(name); };
+      click("#fresh-week");
+      check(!document.querySelector("#fresh-week-detail").hidden && document.querySelectorAll(".fresh-days b").length === 7, "Hafta");
+      check(document.documentElement.scrollWidth === 320, "Büyük yazı");
+      window.testBack();
+      check(document.querySelector("#fresh-week-detail").hidden, "Hafta geri");
+      const layout = JSON.stringify(state.settings.home_layout);
+      const ribbon = document.querySelector("#telemetry-ribbon");
+      const before = ribbon.getBoundingClientRect().height;
+      click("#fresh-show-signature");
+      check(document.querySelector("#fresh-signature").hidden && ribbon.getBoundingClientRect().height === before, "İmza");
+      click('[data-family="professional"]');
+      check(!VitalArcFresh.active() && !document.querySelector(".fresh-line"), "Profesyonel");
+      click('[data-family="fresh"]');
+      check(VitalArcFresh.active() && JSON.stringify(state.settings.home_layout) === layout, "Düzen");
+      click('[data-hl-act="edit"]');
+      check(document.querySelector("#hle-overlay.open"), "Düzenle");
+      click('[data-hle-act="toggle"][data-hle-key="biometrics"]');
+      click('[data-hle-act="more"]');
+      check(document.querySelector("#ecg-sheet.open .hl-sheet .hl-row.is-off") && document.querySelector('[data-hl-act="widget"]'), "Kısayollar");
+      window.testBack();
+      check(!document.querySelector("#ecg-sheet.open"), "Düzen geri");
+      for (const btn of document.querySelectorAll("#fresh-needs button")) {
+        btn.click();
+        check(document.querySelector("[data-me-hit]"), btn.textContent);
+      }
+      const input = document.querySelector("#me-settings-search");
+      input.value = "duzenle kartlari";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      check(document.querySelector("[data-me-hit]"), "Türkçe arama");
+      const key = "garmincoach_theme_override_v1";
+      const prior = localStorage.getItem(key);
+      const scenes = document.querySelectorAll("[data-theme-id]");
+      check(scenes.length === 18, "Galeri");
+      scenes.forEach((btn) => btn.click());
+      check(localStorage.getItem(key) === prior && !document.querySelector("#fresh-preview").hidden, "Önizleme");
+      click("#fresh-dismiss");
+      check(document.querySelector("#fresh-preview").hidden, "Vazgeç");
+      click('[data-theme-id="weather_rain"]');
+      click("#fresh-pin");
+      check(localStorage.getItem(key) === "weather_rain", "Sabitle");
+      click("#btn-theme-auto");
+      check(localStorage.getItem(key) === "auto", "Canlı");
+      state.biometrics[0].readiness_score = null;
+      state.biometrics[0].steps = 0;
+      renderDashboard();
+      check(document.querySelector("#fresh-week").textContent.includes("Veri bekleniyor"), "Eksik hazırlık");
+      check(document.querySelector(".fresh-track i").style.width === "0%", "Sıfır");
+      state.biometrics[0].steps = null;
+      renderDashboard();
+      check(!document.querySelector(".fresh-track"), "Eksik adım");
+      VitalArcFresh.reset();
+      check(!VitalArcFresh.active() && document.querySelector("#fresh-picker").hidden, "Çıkış");
+    });
+    await page.evaluate(async () => {
+      let finish;
+      sb.auth.getUser = () => new Promise((resolve) => { finish = resolve; });
+      const pending = VitalArcFresh.authenticate(state.auth);
+      VitalArcFresh.reset();
+      state.auth = { userId: "other", authenticated: true };
+      finish({ data: { user: { id: SCALE_EXPORT_OWNER_UID } } });
+      await pending;
+      if (!document.querySelector("#fresh-picker").hidden || VitalArcFresh.active()) throw Error("Hesap değişimi");
+    });
+    assert.deepEqual(errors, []);
+    console.log("Fresh görünüm kontrolleri geçti.");
+  } finally {
+    await browser.close();
+  }
+})().catch((err) => { console.error(err); process.exitCode = 1; });

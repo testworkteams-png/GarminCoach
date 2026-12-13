@@ -368,7 +368,8 @@
   }
 
   class RibbonAtmoStage {
-    constructor() {
+    constructor(canvasId = "ribbon-weather-canvas") {
+      this.canvasId = canvasId;
       this.canvas = null;
       this.ctx = null;
       this.width = 0;
@@ -598,7 +599,7 @@
 
     bind() {
       if (this.bound || typeof document === "undefined") return;
-      this.canvas = document.getElementById("ribbon-weather-canvas");
+      this.canvas = document.getElementById(this.canvasId);
       if (!this.canvas) return;
       this.ctx = this.canvas.getContext("2d");
       this.bound = true;
@@ -1876,6 +1877,7 @@
   }
 
   function setOverride(mode) {
+    if (preview && !preview.hidden) dismissPreview();
     const valid = mode === "auto" || Boolean(THEME_CATALOG[mode]);
     const clean = valid ? mode : "auto";
     try {
@@ -1969,13 +1971,36 @@
       .replace(/'/g, "&#39;");
   }
 
+  let previewStage;
+  const preview = globalThis.document?.getElementById("fresh-preview");
+  function dismissPreview() {
+    preview.hidden = true;
+    delete preview.dataset.scene;
+    previewStage?.stop();
+  }
+  globalThis.document?.getElementById("fresh-dismiss")?.addEventListener("click", dismissPreview);
+  globalThis.document?.getElementById("fresh-pin")?.addEventListener("click", () => {
+    if (window.VitalArcFresh?.active() && preview.dataset.scene) setOverride(preview.dataset.scene);
+    dismissPreview();
+  });
+  globalThis.document?.getElementById("st-theme-preview-acc")?.addEventListener("toggle", (ev) => {
+    if (!ev.target.open) dismissPreview();
+  });
+
   function bindThemeGridDelegation(gridEl) {
     if (!gridEl || gridEl.dataset.delegated === "1") return;
     gridEl.dataset.delegated = "1";
     gridEl.addEventListener("click", (ev) => {
       const btn = ev.target?.closest?.("[data-theme-id]");
       if (!btn) return;
-      setOverride(btn.getAttribute("data-theme-id") || "auto");
+      const scene = btn.dataset.themeId;
+      if (!window.VitalArcFresh?.active()) return setOverride(scene || "auto");
+      preview.hidden = false;
+      preview.dataset.scene = scene;
+      preview.querySelector("p").textContent = THEME_CATALOG[scene].name + " · Önizleme";
+      previewStage ||= new RibbonAtmoStage("fresh-scene");
+      previewStage.setMode(scene, isCalmMode(), lastWeather);
+      preview.scrollIntoView({ block: "nearest" });
     });
   }
 

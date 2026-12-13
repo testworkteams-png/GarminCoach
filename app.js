@@ -1634,7 +1634,8 @@ function renderHomeLiveCockpit(latest) {
       if (!picked.some((p) => p.key === k)) picked.push(vitalCatalog[k]);
     }
     // v180 — Tansiyon ve EKG kaydı olan kullanıcıda kapalı Biyometri görünümüne iki kutu daha eklenir (3. satır).
-    if (bpSum.hasData) {
+    const fresh = VitalArcFresh.active();
+    if (!fresh && bpSum.hasData) {
       picked.push({
         key: "bp",
         label: "Tansiyon",
@@ -1643,7 +1644,7 @@ function renderHomeLiveCockpit(latest) {
         subColor: toneText(bpSum.color) || "var(--text-secondary)",
       });
     }
-    if (ecgSum.hasData) {
+    if (!fresh && ecgSum.hasData) {
       picked.push({
         key: "ecg",
         label: "EKG",
@@ -1693,12 +1694,17 @@ function renderHomeLiveCockpit(latest) {
         bioSrcEl.textContent = "";
       }
     }
+    if (fresh && (todayRec.steps == null || todayRec.log_date !== getIstanbulTodayIso())) {
+      const steps = picked.find((v) => v.key === "today_live");
+      if (steps) Object.assign(steps, { val: "—", sub: "Veri bekleniyor" });
+    }
     vitalsStripEl.innerHTML = picked
       .map(
         (v) => `
-      <button type="button" class="vital-tile" data-on-click="focusHomeMetric('${escapeHtml(v.key)}')"${v.title ? ` title="${escapeHtml(v.title)}"` : ""}>
-        <span class="vital-tile-lbl">${escapeHtml(v.label)}</span>
+      <button type="button" class="vital-tile"${fresh ? ` data-vital="${escapeHtml(v.key)}"` : ""} data-on-click="focusHomeMetric('${escapeHtml(v.key)}')"${v.title ? ` title="${escapeHtml(v.title)}"` : ""}>
+        <span class="vital-tile-lbl">${fresh ? VitalArcFresh.icon(v.key) : ""}${escapeHtml(v.label)}</span>
         <strong class="vital-tile-val">${escapeHtml(v.val)}</strong>
+        ${fresh ? VitalArcFresh.trend(v.key, allBio, todayStepPct) : ""}
         <span class="vital-tile-sub" style="color:${v.subColor};">${escapeHtml(v.sub)}</span>
       </button>`
       )
@@ -2718,6 +2724,7 @@ function renderDashboard() {
 
   window.GarminCycle?.renderDashboardCard?.();
   renderReadinessHero(latest);
+  if (VitalArcFresh.active()) VitalArcFresh.week(state.biometrics);
   renderImmunityRadar(s);
   renderHomeLiveCockpit(latest);
   if (!latest) {
@@ -10775,6 +10782,7 @@ async function completeAuthSuccess(sessionData, remember) {
     refreshToken: activeSess.refresh_token,
   };
 
+  VitalArcFresh.authenticate(state.auth);
   saveAuthSession(
     {
       access_token: activeSess.access_token,
@@ -11163,6 +11171,7 @@ function attachAuthStateListener() {
   if (_authListenerAttached || !sb?.auth?.onAuthStateChange) return;
   _authListenerAttached = true;
   sb.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT" || (session && session.user?.id !== state.auth.userId)) VitalArcFresh.reset();
     if (event === "SIGNED_IN") _sessionLostHandled = false;
     if (event === "TOKEN_REFRESHED" && session?.access_token && session?.refresh_token) {
       state.auth.accessToken = session.access_token;
@@ -11541,6 +11550,7 @@ window.logoutApp = async function () {
   state.tileLayer = null;
   state.map = null;
 
+  VitalArcFresh.reset();
   state.auth = {
     authenticated: false,
     userId: null,
@@ -11854,6 +11864,15 @@ function initCapacitorBackButton() {
         return;
       }
 
+      if (VitalArcFresh.active()) {
+        if (document.querySelector("#ecg-sheet.open .hl-sheet")) return window.VitalArcCardio.closeSheet();
+        if (document.getElementById("hle-overlay")?.classList.contains("open")) return window.VitalArcHomeLayout.closeEdit();
+        if (state._activeTab === "dashboard" && !document.getElementById("fresh-week-detail").hidden) return document.getElementById("fresh-week").click();
+        if (state._activeTab === "settings") {
+          if (!document.getElementById("fresh-preview").hidden) return document.getElementById("fresh-dismiss").click();
+          if (document.getElementById("me-settings-search").value) return window.openProfileTab("me");
+        }
+      }
       if (window.VitalArcReturnPill?.goBack?.()) return;
       // v224 — Tansiyon ekranından geri tuşu Sağlık özetine döner.
       if (document.getElementById("tab-bp")?.classList.contains("active")) {

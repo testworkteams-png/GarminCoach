@@ -466,7 +466,7 @@
       </div>
       <ul class="hle-list" id="hle-list">${strips}</ul>
       <div class="hle-foot">
-        <button type="button" class="btn btn-sm" data-hle-act="more">Hazır düzenler ve metrikler</button>
+        <button type="button" class="btn btn-sm" data-hle-act="more">${window.VitalArcFresh?.active() ? "Hazır düzenler ve kısayollar" : "Hazır düzenler ve metrikler"}</button>
         <button type="button" class="btn btn-sm" data-hle-act="cancel">Vazgeç</button>
       </div>
     </div>`;
@@ -636,8 +636,12 @@
     if (act === "done") doneEdit();
     else if (act === "cancel") closeEdit();
     else if (act === "more") {
+      const draft = _edit;
       closeEdit();
-      open();
+      if (window.VitalArcFresh?.active()) {
+        _draft = { ...currentDraft(), ...draft };
+        redraw();
+      } else open();
     } else if (act === "size") {
       const k = b.getAttribute("data-hle-key");
       const opts = SIZES[k] || ["m"];

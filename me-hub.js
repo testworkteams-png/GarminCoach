@@ -123,6 +123,17 @@
 
   // ---- Ayarlarda ara ----
   let index = null;
+  const needs = {
+    "Tasarım": "temayi degistir fresh deniz profesyonel imza basligi",
+    "Tema": "aydinlik karanlik acik koyu otomatik",
+    "Ana sayfamı düzenle": "kartlari duzenle sirala gizle kisayollar hazir duzen",
+    "Saatim": "saat bagla degistir marka model",
+    "Android Health Connect": "esitleme izinler samsung fitbit",
+    "Üst şerit efektleri": "animasyon hareket yagmur sade baslik",
+    "Konum ve hava": "gps sehir adres",
+    "Hatırlatıcılar": "hatirlat bildirim alarm",
+    "Ölçüm cihazlarım": "tarti tansiyon omron",
+  };
   function buildIndex() {
     const list = [];
     const seen = new Set();
@@ -131,6 +142,8 @@
       // v234 — form alanı etiketleri de aranır (ör. "şifre", "boy", "doğum tarihi").
       panel.querySelectorAll(".st-group-title, .st-toggle-title, .st-disclosure-title, h3, .field > label, .quick-action-body > strong").forEach((el) => {
         const title = (el.textContent || "").replace(/\s+/g, " ").trim();
+        if (el.closest("#fresh-picker[hidden]")) return;
+        if (window.VitalArcFresh?.active() && el.closest("[hidden], .hidden:not(.st-sub-panel):not(.tab-panel)")) return;
         const key = `${sub}|${title}`;
         if (!title || title.length > 80 || seen.has(key)) return;
         seen.add(key);
@@ -154,8 +167,14 @@
       listEl.classList.remove("hidden");
       return;
     }
-    if (!index) index = buildIndex();
-    const hits = index.filter((x) => x.n.includes(query)).slice(0, 12);
+    index = buildIndex();
+    const fresh = window.VitalArcFresh?.active();
+    const words = query.replace(/ı/g, "i").split(/\s+/);
+    const hits = index.filter((x) => {
+      if (!fresh) return x.n.includes(query);
+      const terms = x.n.replace(/ı/g, "i") + " " + (needs[x.title] || "");
+      return words.every((word) => terms.includes(word));
+    }).slice(0, 12);
     listEl.classList.add("hidden");
     box.classList.remove("hidden");
     box.innerHTML = hits.length
@@ -208,6 +227,12 @@
       Promise.resolve(syncAll())
         .catch(() => {})
         .finally(() => render());
+      return;
+    }
+    if (t.closest("#fresh-needs button")) {
+      const input = document.getElementById("me-settings-search");
+      input.value = t.textContent;
+      renderSearch(input.value);
       return;
     }
     const hit = t.closest("[data-me-hit]");
