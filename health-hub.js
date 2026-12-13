@@ -96,7 +96,7 @@
 
   function vitalRow(tile, name, action, watch) {
     if (!tile || tile.val == null || tile.val === "--") {
-      return { name, badges: watch ? [watch] : [], value: "--", state: "Veri bekleniyor", color: "var(--text-muted)", action };
+      return { name, badges: [], value: "--", state: "Veri bekleniyor", color: "var(--text-muted)", action };
     }
     const { state, extra } = splitSub(tile);
     const srcTag = extra.find((x) => /saat ort\.|garmin|samsung|fitbit|pixel|galaxy|apple|watch/i.test(x));
@@ -207,7 +207,7 @@
       body
         ? {
             name: "Vücut ölçümü",
-            badges: [body.source === "screenshot_ai" ? "Görsel" : body.source === "manual" ? "Elle" : "Tartı"],
+            badges: [body.source === "screenshot_ai" ? "Görsel" : body.source === "manual" ? "Elle" : body.source === "health_connect" ? "Health Connect" : "Tartı"],
             value: body.weight_kg != null ? `${Number(body.weight_kg).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} kg` : "--",
             state: [
               body.body_fat_pct != null ? `Yağ %${Number(body.body_fat_pct).toLocaleString("tr-TR", { maximumFractionDigits: 1 })}` : null,

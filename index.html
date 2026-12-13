@@ -1762,8 +1762,12 @@
           <button type="button" class="ar-range-btn" data-ar-range="90">90 gün</button>
           <button type="button" class="ar-range-btn" data-ar-range="365">1 yıl</button>
         </div>
+        <label class="fresh-only fm-card">Kaynak
+          <select id="fm-archive-source"><option value="all">Tümü · düzeltmelerle</option><option value="original">Özgün kayıtlar</option><option value="manual">Yalnız elle girilenler</option></select>
+        </label>
+        <details class="fresh-only fm-card"><summary>Ölçüm kaynakları</summary><div id="fm-sources"></div></details>
         <div class="ar-table" id="archive-table" aria-live="polite"></div>
-        <p class="ar-hint">Bir güne dokununca o günün ayrıntısı açılır: her değerin hangi cihazdan geldiği. PDF, seçili değer türü ve dönemle hazırlanır.</p>
+        <p class="ar-hint">Bir güne dokununca o günün ayrıntısı açılır: her değerin hangi cihazdan geldiği. CSV ve PDF seçili değer türünü ve dönemi kullanır.</p>
         <div class="ar-actions">
           <button type="button" class="ar-btn-primary" data-on-click="exportCsv()">CSV indir</button>
           <button type="button" class="ar-btn-ghost" id="btn-archive-pdf" data-on-click="exportArchivePdf()">PDF paylaş</button>
@@ -2216,7 +2220,7 @@
               <header class="st-group-head">
                 <div>
                   <h3 class="st-group-title">Tartıyı Garmin'e de gönder</h3>
-                  <p class="st-group-sub">Tartı ölçümü Garmin Connect'e otomatik aktarılır</p>
+                  <p class="st-group-sub">Yalnız elle ve görselden eklenen ölçümler</p>
                 </div>
                 <span class="badge badge-info" id="scale-settings-badge">Hazır</span>
               </header>
@@ -2224,7 +2228,7 @@
                 <div class="toggle-row">
                   <div class="st-toggle-copy">
                     <div class="st-toggle-title">Garmin Connect'e otomatik aktar</div>
-                    <div class="st-toggle-sub">Yeni tartı ölçümleri arka planda aktarım kuyruğuna alınır</div>
+                    <div class="st-toggle-sub">Bekleyen eski ölçümler de işlenir. Health Connect kayıtları gönderilmez.</div>
                   </div>
                   <label class="toggle-switch" aria-label="Garmin Connect Otomatik Aktar">
                     <input type="checkbox" id="toggle-scale-auto-sync" checked data-on-change="saveScaleSettings()" />
@@ -2686,7 +2690,17 @@
               <div class="st-export-row">
                 <div class="st-toggle-copy">
                   <div class="st-toggle-title">Verilerimi indir</div>
-                  <div class="st-toggle-sub">Günlük ölçümler (CSV) veya hesap arşivi (JSON)</div>
+                  <div class="st-toggle-sub">CSV · Günlük ölçümler ve elle düzeltmeler. JSON · Seçili bölümlerin tüm dönemleri. Belge dosyaları dahil değil.</div>
+                  <details id="fm-export"><summary>JSON içeriğini seç</summary>
+                    <label><input type="checkbox" value="profile" checked> Profil ve eşikler</label>
+                    <label><input type="checkbox" value="daily" checked> Günlük ölçümler ve düzeltmeler</label>
+                    <label><input type="checkbox" value="activities" checked> Antrenmanlar</label>
+                    <label><input type="checkbox" value="blood_pressure_logs,ecg_records" checked> Tansiyon ve EKG</label>
+                    <label><input type="checkbox" value="body_composition,hydration_logs" checked> Tartı ve su</label>
+                    <label><input type="checkbox" value="medications,medication_logs" checked> İlaçlar</label>
+                    <label><input type="checkbox" value="lab_reports,lab_results" checked> Tahliller</label>
+                    <label><input type="checkbox" value="menstrual_cycles,cycle_day_logs" checked> Döngü</label>
+                  </details>
                 </div>
                 <div class="st-export-actions">
                   <button type="button" class="btn btn-sm" id="btn-export-csv" data-on-click="exportUserHealthData('csv')">CSV</button>
@@ -3108,6 +3122,7 @@
   <input type="file" id="scale-screenshot-input" accept="image/*" style="display:none;" />
 
   <!-- HIZLI EKLE BOTTOM SHEET (+) -->
+  <dialog id="fm-metric" aria-label="Ölçüm ayrıntıları"></dialog>
   <div class="bottom-sheet-backdrop" id="quick-add-sheet" data-on-click="if(event.target===this)closeQuickAddSheet()">
     <div class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Hızlı Ekle Menüsü">
       <div class="bottom-sheet-handle"></div>
@@ -3119,6 +3134,13 @@
         <button type="button" class="va-close-btn" data-on-click="closeQuickAddSheet()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div id="qa-menu-view">
+        <details class="fresh-only fm-card" id="fm-water"><summary>Su · VitalArc</summary>
+          <label>Bugünkü antrenman<select id="fm-activity"></select></label>
+          <div id="fm-water-week"></div>
+          <button type="button" class="btn btn-primary" data-water="250">+250 ml</button>
+          <button type="button" class="btn" data-water="500">+500 ml</button>
+          <button type="button" class="btn" data-water="undo">Geri al</button>
+        </details>
       <div class="qa-group-label">Ölç</div>
         <div class="qa-grid">
           <button type="button" class="qa-tile" data-qa="bp" data-on-click="quickAdd('bp')">
@@ -3188,9 +3210,10 @@
         </div>
         <button type="button" class="va-close-btn" data-on-click="closeScaleReviewModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
+      <div class="st-status-note" id="scale-diff"></div>
       <div id="scale-ai-loading" class="auth-hint-box hidden" style="margin-bottom:12px;">Okunuyor...</div>
       <form class="form-grid" data-on-submit="submitScaleReviewModal(event)">
-        <div class="field" style="grid-column:1 / -1;"><label for="sc-measured-at">Ölçüm Tarihi &amp; Saati</label><input id="sc-measured-at" type="datetime-local" required /></div>
+        <div class="field" style="grid-column:1 / -1;"><label for="sc-measured-at">Ölçüm tarihi ve saati (TSİ)</label><input id="sc-measured-at" type="datetime-local" required /></div>
         <div class="field"><label for="sc-weight">Kilo (kg) *</label><input id="sc-weight" type="number" step="0.01" min="20" max="300" required placeholder="Örn. 76.4" /></div>
         <div class="field"><label for="sc-bmi">VKİ / BMI</label><input id="sc-bmi" type="number" step="0.1" min="8" max="80" placeholder="Örn. 23.8" /></div>
         <div class="field"><label for="sc-fat">Vücut Yağ Oranı (%)</label><input id="sc-fat" type="number" step="0.1" min="2" max="75" placeholder="Örn. 17.5" /></div>
@@ -3227,6 +3250,7 @@
         <li>Kurduğun grup kalıcı silmede en eski diğer üyeye devredilir. Tek üyeysen grup da silinir.</li>
         <li>Mağaza aboneliğin varsa ilgili mağazadan ayrıca iptal et. Hesabı silmek aboneliği durdurmaz.</li>
       </ul>
+      <button class="btn btn-sm" type="button" data-acct-del="archive">Silmeden önce indirilecek kayıtları incele</button>
       <p class="acct-del-hint" id="fa-delete-date"></p>
       <div class="field">
         <label for="acct-del-password" class="acct-del-pw">Şifren</label>
@@ -3298,6 +3322,7 @@
         <button type="button" class="va-close-btn" data-on-click="closeModals()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <form class="form-grid" data-on-submit="submitBiometricModal(event)">
+        <div id="fm-missing" class="fresh-only fm-card"></div>
         <div class="field"><label for="b-date">Tarih</label><input id="b-date" type="date" required /></div>
         <div class="field"><label for="b-bb">Vücut pili · en yüksek</label><input id="b-bb" type="number" min="0" max="100" placeholder="—" /></div>
         <div class="field"><label for="b-sleep">Uyku puanı</label><input id="b-sleep" type="number" min="0" max="100" placeholder="—" /></div>
@@ -3487,6 +3512,7 @@
         </div>
         <div class="field"><label for="med-dose">Doz</label><div class="med-dose-step"><button type="button" class="med-dose-stepbtn" aria-label="Dozu azalt" data-on-click="stepMedDose(-1)">−</button><input id="med-dose" type="text" maxlength="60" placeholder="Örn. 1 tablet / 2000 IU" /><button type="button" class="med-dose-stepbtn" aria-label="Dozu artır" data-on-click="stepMedDose(1)">+</button></div></div>
         <div class="field"><label for="med-purpose">Kullanım Amacı</label><input id="med-purpose" type="text" maxlength="80" placeholder="Örn. Ağrı Kesici" /></div>
+        <div id="med-halves" class="field"></div>
         <div class="field"><label for="med-times">Doz Saatleri</label><input id="med-times" type="text" value="09:00" placeholder="09:00, 21:00" /></div>
         <div class="field"><label for="med-start-date">Başlangıç</label><input id="med-start-date" type="date" /></div>
         <div class="field"><label for="med-duration">Süre (Gün)</label><input id="med-duration" type="number" min="1" max="365" placeholder="Boş = Sürekli" /></div>

@@ -1026,7 +1026,7 @@
   function rowHtml(r, i) {
     const safeNum = (v) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) ? String(Number(v)) : "");
     return `<tr data-i="${i}">
-      <td><input type="text" class="lab-in-name" value="${esc(r.name)}" /><input type="hidden" class="lab-in-raw" value="${esc(r.raw_name || r.name)}" /></td>
+      <td>${r.scanned ? `<small>Belge · ${esc(r.scanned)}</small>` : ""}<input type="text" class="lab-in-name" value="${esc(r.name)}" /><input type="hidden" class="lab-in-raw" value="${esc(r.raw_name || r.name)}" /></td>
       <td><input type="number" step="any" class="lab-in-value" value="${safeNum(r.value)}" /></td>
       <td><input type="text" class="lab-in-unit" value="${esc(r.unit || "")}" /></td>
       <td><input type="number" step="any" class="lab-in-lo" value="${safeNum(r.ref_low)}" /></td>
@@ -1049,6 +1049,7 @@
       const raw = g(".lab-in-raw") || name;
       const c = canonicalizeLabTest(name, g(".lab-in-unit") || null, raw);
       rows.push({
+        scanned: st.draft.rows[Number(tr.dataset.i)]?.scanned,
         name: c.test_name,
         raw_name: c.raw_name,
         category: c.category,
@@ -1067,7 +1068,7 @@
     body.innerHTML = st.draft.rows.map(rowHtml).join("");
     const d = document.getElementById("lab-draft-date");
     const l = document.getElementById("lab-draft-lab");
-    if (d) d.value = st.draft.report_date || new Date().toISOString().slice(0, 10);
+    if (d) d.value = st.draft.report_date || (st.draft.source === "ai" ? "" : new Date().toISOString().slice(0, 10));
     if (l) l.value = st.draft.lab_name || "";
     const badge = document.getElementById("lab-modal-source");
     if (badge) {
@@ -1085,6 +1086,10 @@
       const c = canonicalizeLabTest(r.name, r.unit, r.raw_name);
       return { ...r, name: c.test_name, raw_name: c.raw_name, category: r.category || c.category, unit: c.unit };
     });
+    if (base.source === "ai") {
+      base.rows.sort((a,b) => Number(!!a.name && a.value != null) - Number(!!b.name && b.value != null));
+      for (const r of base.rows) r.scanned = [r.raw_name || r.name, r.value, r.unit].join(" · ");
+    }
     st.draft = base;
     renderDraft();
     document.getElementById("lab-modal")?.classList.add("open");
@@ -1118,7 +1123,12 @@
     if (!st.draft || !st.sb || !st.auth?.userId) return;
     const date = document.getElementById("lab-draft-date")?.value;
     if (!date) return toast("Rapor tarihi zorunlu.");
-    const rows = collectRows().filter((r) => r.name && r.value !== null && Number.isFinite(r.value));
+    const rows = collectRows();
+    if (rows.some(r => !r.name || !Number.isFinite(r.value))) return toast("Eksik satırları tamamla veya kaldır.");
+    const previous = st.reports.filter(r => r.report_date === date).flatMap(r => r.results);
+    const matches = rows.filter((r,i) => previous.some(x => x.test_name === r.name && Number(x.value) === r.value && x.unit === r.unit) ||
+      rows.slice(0,i).some(x => x.name === r.name && x.value === r.value && x.unit === r.unit));
+    if (matches.length && !window.confirm("Aynı gün ve değerde olası tekrarlar · "+matches.map(r => r.name).join(", ")+". Yine de kaydedilsin mi?")) return;
     if (!rows.length) return toast("En az bir geçerli değer gerekli.");
     const btn = document.getElementById("lab-save-btn");
     if (btn) btn.disabled = true;

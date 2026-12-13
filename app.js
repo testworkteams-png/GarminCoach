@@ -644,7 +644,7 @@ async function loadAllData() {
   const uid = state.auth.userId;
 
   const task = (async () => {
-    const [settingsRes, bioRes, actRes, weekRes, monthRes, notifRes, logsRes, intRes, hydRes, bpRes, ecgRes, manualRes] = await Promise.all([
+    const [settingsRes, bioRes, actRes, weekRes, monthRes, notifRes, logsRes, intRes, hydRes, bpRes, ecgRes, manualRes, transferRes] = await Promise.all([
       sb.from("athlete_settings").select("*").eq("user_id", uid).maybeSingle(),
       sb.from("daily_biometrics").select("*").eq("user_id", uid).order("log_date", { ascending: false }).limit(14),
       sb.from("activities").select(ACTIVITY_LIST_COLS).eq("user_id", uid).order("start_time_local", { ascending: false }).limit(200),
@@ -657,6 +657,8 @@ async function loadAllData() {
       sb.from("blood_pressure_logs").select("*").eq("user_id", uid).order("measured_at", { ascending: false }).limit(60).then((r) => r, () => ({ data: [] })),
       sb.from("ecg_records").select("*").eq("user_id", uid).order("recorded_at", { ascending: false }).limit(40).then((r) => r, () => ({ data: [] })),
       sb.from("manual_biometrics").select("*").eq("user_id", uid).order("log_date", { ascending: false }).limit(365),
+      window.VitalArcFresh?.active() ? sb.from("sync_logs").select("job_type,created_at,status").eq("user_id",uid)
+        .in("job_type",transferJobs).eq("status","OK").order("created_at",{ascending:false}).limit(1) : null,
     ]);
 
     if (!state.auth.authenticated || state.auth.userId !== uid) return;
@@ -677,6 +679,8 @@ async function loadAllData() {
     state.monthly = monthRes.data?.[0] || null;
     state.notifications = dropStaleUpdateNotifs(notifRes.data || []);
     state.syncLogs = logsRes.data || [];
+    state.syncLogsError = Boolean(logsRes.error || transferRes?.error);
+    state.latestTransfer = transferRes?.data?.[0];
     applyHydrationRows(hydRes?.data);
     if (intRes?.ok) state.integration = intRes;
 
@@ -1565,6 +1569,7 @@ function renderHomeLiveCockpit(latest) {
 
   if (vitalsStripEl) {
     const nightSuffix = !nightIsToday && nightDateShort !== "--" ? ` · ${nightDateShort}` : "";
+    const fresh = VitalArcFresh.active();
     const vitalCatalog = {
       sleep: withSrc({
         key: "sleep",
@@ -1624,7 +1629,8 @@ function renderHomeLiveCockpit(latest) {
       resp_spo2: vitalCatalog.resp_spo2,
       sleepScore,
       hrvStatus,
-      watch: (document.getElementById("mobile-watch-pill")?.textContent || "").trim() || null,
+      watch: fresh ? nightRec?.raw_payload?.telemetry_extra?.source_app || null :
+        (document.getElementById("mobile-watch-pill")?.textContent || "").trim() || null,
     };
     window.VitalArcHealthHub?.render?.();
     window.VitalArcTodaySteps?.render?.();
@@ -1636,7 +1642,6 @@ function renderHomeLiveCockpit(latest) {
       if (!picked.some((p) => p.key === k)) picked.push(vitalCatalog[k]);
     }
     // v180 — Tansiyon ve EKG kaydı olan kullanıcıda kapalı Biyometri görünümüne iki kutu daha eklenir (3. satır).
-    const fresh = VitalArcFresh.active();
     if (!fresh && bpSum.hasData) {
       picked.push({
         key: "bp",
@@ -8808,6 +8813,12 @@ function updateGarminOnboardingBanner() {
 }
 
 // v233 — Tüm kayıtlar: günlük tablo (değer türü + dönem filtresi), güne dokununca cihaz kaynaklı ayrıntı.
+const archiveSource = document.getElementById("fm-archive-source");
+archiveSource.addEventListener("change", () => {
+  AR_STATE.open = null;
+  renderArchiveNow();
+});
+const selectedSource = () => window.VitalArcFresh?.active() ? archiveSource.value : "all";
 const AR_STATE = { metric: "all", range: 30, open: null };
 const AR_IST_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" });
 const AR_IST_HM = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
@@ -8833,13 +8844,6 @@ function arDayLabel(iso, todayIso, yIso) {
   const ageDays = (Date.parse(`${todayIso}T12:00:00Z`) - d.getTime()) / 864e5;
   if (ageDays < 7) return `${AR_WD.format(d)} ${d.getUTCDate()}`;
   return AR_DM.format(d);
-}
-function arWatchSource() {
-  const brand = String(state.settings?.device_brand || "garmin").toLowerCase();
-  if (brand === "samsung") return "Samsung · Health Connect";
-  if (brand === "fitbit") return "Fitbit · Health Connect";
-  if (state.integration?.provider === "health_connect") return "Health Connect";
-  return brand === "garmin" ? "Garmin" : brand.charAt(0).toLocaleUpperCase("tr") + brand.slice(1);
 }
 function arGroupByIstDay(list) {
   const map = new Map();
@@ -8913,9 +8917,12 @@ const AR_COLS = {
 function arDetailHtml(iso, b, bp, w) {
   const line = (k, v, src) =>
     v == null ? "" : `<div class="ar-dl"><span>${escapeHtml(k)}</span><strong class="mono">${escapeHtml(v)}</strong>${src ? `<em>${escapeHtml(src)}</em>` : ""}</div>`;
-  const watch = arWatchSource();
+  const extra = b?.raw_payload?.telemetry_extra;
+  const watch = extra?.source_app || b?.raw_payload?.source_app || "Kaynak belirtilmemiş";
   const source = key => {
-    if (b?.manual?.[key] == null) return watch;
+    if (key === "steps" && b?.manual?.steps == null && extra?.steps_sources?.used)
+      return extra.steps_sources.used === "all" ? "Health Connect toplamı" : extra.steps_sources.used;
+    if (b?.manual?.[key] == null) return extra?.field_sources?.[key]?.s?.join(" + ") || watch;
     const original = b.original?.[key];
     return original == null ? "Elle girildi" : `Elle · önceki ${arNum(original)}`;
   };
@@ -8950,16 +8957,17 @@ function arDetailHtml(iso, b, bp, w) {
 }
 
 // v241 — Ekrandaki tablo ve PDF aynı veriyi kullanır (seçili değer türü + dönem).
-function arCollect() {
+function arCollect(data = state, bp = window.VitalArcCardio?.getBpLogs?.(), weight = window.GarminBodyScale?.getRecords?.(), source = selectedSource()) {
   const todayIso = getIstanbulTodayIso();
   const fromIso = new Date(Date.parse(`${todayIso}T12:00:00Z`) - (AR_STATE.range - 1) * 864e5).toISOString().slice(0, 10);
-  const bioMap = new Map((state.biometrics || []).map((b) => [String(b.log_date || "").slice(0, 10), b]));
-  for (const manual of state.manualBiometrics || []) {
+  const include = r => source === "all" || (source === "manual") === (r.source === "manual");
+  const bioMap = new Map((source === "manual" ? [] : data.biometrics || []).map((b) => [String(b.log_date || "").slice(0, 10), b]));
+  for (const manual of source === "original" ? [] : data.manualBiometrics || []) {
     if (manual.user_id !== state.auth.userId) continue;
     bioMap.set(manual.log_date, archiveBiometrics(bioMap.get(manual.log_date), manual));
   }
-  const bpMap = arGroupByIstDay(window.VitalArcCardio?.getBpLogs?.());
-  const wMap = arGroupByIstDay(window.GarminBodyScale?.getRecords?.());
+  const bpMap = arGroupByIstDay(bp?.filter(include));
+  const wMap = arGroupByIstDay(weight?.filter(include));
   const cols = AR_COLS[AR_STATE.metric] || AR_COLS.all;
   const days = [...new Set([...bioMap.keys(), ...bpMap.keys(), ...wMap.keys()])]
     .filter((d) => d && d >= fromIso && d <= todayIso)
@@ -9000,6 +9008,55 @@ function renderArchiveNow() {
   host.innerHTML = rows.length
     ? `<div class="ar-row ar-thead" style="${tpl}"><span class="ar-day">Gün</span>${cols.map(([h]) => `<span class="ar-cell">${escapeHtml(h)}</span>`).join("")}</div>${rows.join("")}`
     : `<div class="ar-empty">Bu dönemde ${AR_STATE.metric === "all" ? "" : "bu değer için "}kayıt yok.</div>`;
+
+  if (window.VitalArcFresh?.active()) {
+    const coverage = new Map();
+    const record = (src,day) => {
+      if (!coverage.has(src)) coverage.set(src,new Set());
+      coverage.get(src).add(day);
+    };
+    for (const day of days) {
+      const b = bioMap.get(day);
+      if (b?.manual) record("Elle düzeltme",day);
+      if (b && (!b.manual || b.original)) {
+        const extra = b.raw_payload?.telemetry_extra;
+        const apps = Object.values(extra?.field_sources || {}).flatMap(f => f.s || []);
+        if (!apps.length) record(extra?.source_app || b.raw_payload?.source_app || "Günlük · kaynak belirtilmemiş",day);
+        apps.forEach(app => record(app,day));
+      }
+      for (const r of bpMap.get(day) || []) record(window.VitalArcCardio?.bpDevice?.(r)?.long || r.source,day);
+      for (const r of wMap.get(day) || []) record(AR_BODY_SRC[r.source] || "Tartı",day);
+    }
+    const stepPairs = new Map();
+    for (const day of days) {
+      const raw = bioMap.get(day)?.raw_payload?.telemetry_extra?.steps_sources?.by_origin || {};
+      const apps = Object.keys(raw).sort();
+      apps.forEach((app,i) => {
+        record(app,day);
+        for (const other of apps.slice(i+1)) {
+          const key = app + " / " + other;
+          if (!stepPairs.has(key)) stepPairs.set(key,[]);
+          stepPairs.get(key).push({day,a:raw[app],b:raw[other]});
+        }
+      });
+    }
+    const compare = [...stepPairs].map(([name,list]) => {
+      const avg = list.reduce((n,r) => n + Number(r.a) - Number(r.b),0)/list.length;
+      return `<details><summary>Adım · ${escapeHtml(name)} · ${list.length} ortak gün${list.length > 1 ? " · ortalama fark "+arNum(avg) : ""}</summary>
+        ${list.map(r => `<p>${escapeHtml(r.day)} · ${arNum(r.a)} / ${arNum(r.b)}</p>`).join("")}</details>`;
+    }).join("");
+    const paired = days.filter(day => bioMap.get(day)?.manual && bioMap.get(day)?.original);
+    const diffs = Object.entries(biometricFields).map(([key,id]) => {
+      const common = paired.map(d => bioMap.get(d)).filter(b => b.manual[key] != null && b.original[key] != null);
+      if (!common.length) return "";
+      const label = document.querySelector('label[for="'+id+'"]').textContent;
+      const mean = common.reduce((sum,b) => sum+b[key]-b.original[key],0)/common.length;
+      return `<details><summary>${escapeHtml(label)} · ${common.length} ortak gün${common.length > 1 ? " · ortalama fark "+arNum(mean,1) : ""}</summary>${common.map(b =>
+        `<p>${escapeHtml(b.log_date)} · ${arNum(b.original[key])} → ${arNum(b[key])}</p>`).join("")}</details>`;
+    });
+    document.getElementById("fm-sources").innerHTML = `Son ${AR_STATE.range} gün · yüklenen kayıtlar` +
+      [...coverage].map(([name,set]) => `<details><summary>${escapeHtml(name)} · ${set.size} gün</summary>${[...set].map(escapeHtml).join(" · ")}</details>`).join("") + compare + diffs.join("");
+  }
 
   const docEl = document.getElementById("archive-doc-workouts");
   if (docEl) {
@@ -9119,7 +9176,7 @@ function arDrawPdfPages(data) {
       g.fillText(`${AR_METRIC_TR[AR_STATE.metric] || "Hepsi"} · ${fmt(fromIso)} – ${fmt(todayIso)}`, M, y + 58);
       g.fillStyle = "#52544d";
       g.font = `400 24px ${FONT}`;
-      g.fillText(`${name ? `${name} · ` : ""}${rows.length} gün · Kaynak: ${arWatchSource()}${AR_STATE.metric === "bp" || AR_STATE.metric === "all" ? " (tansiyon: ölçüm cihazı)" : ""}`, M, y + 108);
+      g.fillText(`${name ? `${name} · ` : ""}${rows.length} gün · ${selectedSource() === "all" ? "Tüm kayıtlar ve düzeltmeler" : archiveSource.selectedOptions[0].textContent}`, M, y + 108);
       g.fillText(`Oluşturma: ${new Date().toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "medium", timeStyle: "short" })}`, M, y + 142);
       y = headerH;
     }
@@ -9214,13 +9271,11 @@ window.exportArchivePdf = async function () {
   const btn = document.getElementById("btn-archive-pdf");
   if (btn) btn.disabled = true;
   try {
-    const { fromIso, todayIso, bioMap, bpMap, wMap, cols, days } = arCollect();
-    const rows = days
-      .map((iso) => ({ iso, cells: cols.map(([, get]) => get(bioMap.get(iso), bpMap.get(iso), wMap.get(iso))) }))
-      .filter((r) => !r.cells.every((c) => c == null));
+    const {fromIso,todayIso,cols,rows,uid,metric,source,range} = await archiveReport();
     try {
       await document.fonts?.ready;
     } catch (_) {}
+    if (uid !== state.auth.userId || metric !== AR_STATE.metric || source !== selectedSource() || range !== AR_STATE.range) throw Error("Seçim değişti.");
     const pages = arDrawPdfPages({ cols, fromIso, todayIso, rows }).map((cv) => {
       const b64 = cv.toDataURL("image/jpeg", 0.88).split(",")[1] || "";
       const bin = atob(b64);
@@ -9256,6 +9311,7 @@ window.switchSettingsSubTab = function (sub) {
   if (valid === "connections") window.VitalArcMeHub?.render?.();
 };
 
+const transferJobs = ["SILENT_UPDATE","DAILY_ANALYSIS","HEALTH_CONNECT_SYNC","HEALTH_CONNECT_ACCESSORY_SYNC","HEALTH_CONNECT_BP_WATCH"];
 function formatSyncJobLabel(jobType) {
   const map = {
     gunlukGarminAnalizi: "Sabah analizi",
@@ -9267,6 +9323,10 @@ function formatSyncJobLabel(jobType) {
     update_settings: "Ayar güncelleme",
     saveGarminIntegration: "Garmin bağlantısı",
     HEALTH_CONNECT_SYNC: "Health Connect",
+    HEALTH_CONNECT_ACCESSORY_SYNC: "Health Connect · aksesuar",
+    HEALTH_CONNECT_BP_WATCH: "Health Connect · tansiyon",
+    SILENT_UPDATE: "Garmin · eşitleme",
+    DAILY_ANALYSIS: "Garmin · günlük analiz",
     sonAntrenmaniManuelAnalizEt: "Seans analizi",
   };
   return map[jobType] || String(jobType || "--");
@@ -9480,6 +9540,8 @@ function renderSettings(force = false) {
 
   const logsTableEl = document.getElementById("sync-logs-table");
   if (logsTableEl) {
+    const transfers = logs.filter(l => transferJobs.includes(l.job_type));
+    const latest = state.latestTransfer || transfers.find(l => l.status === "OK");
     logsTableEl.innerHTML = logs.length
       ? `<table>
           <thead><tr><th>Zaman</th><th>Görev</th><th>Durum</th></tr></thead>
@@ -9496,6 +9558,13 @@ function renderSettings(force = false) {
           </tbody>
         </table>`
       : `<div class="st-logs-empty">Henüz senkronizasyon kaydı bulunmuyor.</div>`;
+    if (window.VitalArcFresh?.active()) {
+      const summary = state.syncLogsError ? "Günlük okunamadı" : latest ? formatSyncJobLabel(latest.job_type)+" · "+formatSyncLogTime(latest.created_at) : "Bu listede başarılı eşitleme yok";
+      logsTableEl.innerHTML = `<div class="fm-card">Son başarılı işlem · ${escapeHtml(summary)}<p>Başarılı işlem yeni ölçüm geldiğini göstermez.</p>
+        <details><summary>Kaynaklar · ${transfers.length} işlem</summary>${transfers.map(l =>
+          `<p>${escapeHtml(formatSyncJobLabel(l.job_type))} · ${escapeHtml(formatSyncLogTime(l.created_at))} · ${escapeHtml(l.status)}</p>`).join("")}</details>
+        <details><summary>Akış · son ${logs.length} işlem</summary>${logsTableEl.innerHTML}</details></div>`;
+    }
   }
 
   updateSettingsDirtyState();
@@ -9646,6 +9715,40 @@ function downloadTextBlob(filename, mimeType, content) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// Sabit sıralama ve kesin sayım ile API sayfa sınırında sessiz kesilmeyi önle.
+async function readHealthRows(table, uid, key = "id") {
+  if (!uid) throw Error("Oturum gerekli.");
+  const rows = [];
+  let total;
+  do {
+    const q = sb.from(table).select("*", { count: "exact" }).eq("user_id", uid).order(key);
+    if (key === "measured_at") q.order("id");
+    const {data, error, count} = await q.range(rows.length, rows.length + 499);
+    if (state.auth.userId !== uid || error || !Array.isArray(data) || !Number.isInteger(count) ||
+        (total != null && count !== total) || (!data.length && rows.length < count) ||
+        data.some(r => r.user_id !== uid)) throw Error("Kayıtlar eksik veya değişti. Tekrar dene.");
+    total = count;
+    rows.push(...data);
+  } while (rows.length < total);
+  if (rows.length !== total || new Set(rows.map(r => r[key === "measured_at" ? "id" : key])).size !== total)
+    throw Error("Kayıt sayısı doğrulanamadı.");
+  return rows;
+}
+
+async function archiveReport() {
+  const uid = state.auth.userId, {metric,range} = AR_STATE, source = selectedSource();
+  const [biometrics,manualBiometrics,bp,weight] = await Promise.all([
+    readHealthRows("daily_biometrics",uid,"log_date"), readHealthRows("manual_biometrics",uid,"log_date"),
+    readHealthRows("blood_pressure_logs",uid), readHealthRows("body_composition",uid),
+  ]);
+  if (source !== selectedSource() || metric !== AR_STATE.metric || range !== AR_STATE.range || uid !== state.auth.userId) throw Error("Seçim değişti.");
+  const {fromIso,todayIso,bioMap,bpMap,wMap,cols,days} = arCollect({biometrics,manualBiometrics},bp,weight);
+  const rows = days.map(iso => ({iso,cells:cols.map(([,get]) => get(bioMap.get(iso),bpMap.get(iso),wMap.get(iso)))}))
+    .filter(r => r.cells.some(c => c != null));
+  if (!rows.length) throw Error("Bu seçimde kayıt yok.");
+  return {fromIso,todayIso,cols,rows,uid,metric,source,range};
+}
+
 window.exportUserHealthData = async function (format) {
   if (window.VitalArcPlan && !window.VitalArcPlan.can("archive_export")) {
     window.VitalArcPlan.openUpgradeModal("archive_export");
@@ -9654,11 +9757,23 @@ window.exportUserHealthData = async function (format) {
   const isCsv = format === "csv";
   const btn = document.getElementById(isCsv ? "btn-export-csv" : "btn-export-json");
   if (btn) btn.disabled = true;
-  const dateTag = getIstanbulTodayIso();
-
+  const uid = state.auth.userId;
   try {
+    if (format === "archive") {
+      const {fromIso,todayIso,cols,rows,metric} = await archiveReport();
+      const csv = [["Tarih", ...cols.map(([label]) => label)], ...rows.map(r => [r.iso,...r.cells])]
+        .map(row => row.map(v => '"' + String(v ?? "").replace(/^([=+@\-\t\r])/,"'$1").replace(/"/g,'""') + '"').join(",")).join("\n");
+      downloadTextBlob(`VitalArc-${metric}-${fromIso}_${todayIso}.csv`, "text/csv;charset=utf-8", "\uFEFF"+csv);
+      return;
+    }
+    const sections = [...document.querySelectorAll("#fm-export input:checked")].map(el => el.value);
+    if (!sections.length && !isCsv) return showToast("En az bir bölüm seç.");
+    const [daily,manual] = isCsv || sections.includes("daily") ?
+      await Promise.all([readHealthRows("daily_biometrics",uid,"log_date"),readHealthRows("manual_biometrics",uid,"log_date")]) : [[],[]];
+    const bios = [...arCollect({biometrics:daily,manualBiometrics:manual},[],[],"all").bioMap.values()]
+      .sort((a,b) => b.log_date.localeCompare(a.log_date));
+    const dateTag = getIstanbulTodayIso();
     if (isCsv) {
-      const bios = Array.isArray(state.biometrics) ? state.biometrics : [];
       if (!bios.length) {
         showToast("Dışa aktarılacak biyometri verisi bulunamadı");
         return;
@@ -9706,26 +9821,15 @@ window.exportUserHealthData = async function (format) {
       );
       const csvContent = "\uFEFF" + [cols.join(","), ...rows].join("\n");
       downloadTextBlob(`garmincoach-biyometri-${dateTag}.csv`, "text/csv;charset=utf-8", csvContent);
-      showToast(`${bios.length} günlük biyometri CSV olarak indirildi`);
+      showToast(`${bios.length} günlük ölçüm CSV için hazırlandı`);
       return;
     }
 
-    const uid = state.auth.userId;
-    const safeFetch = (table) =>
-      uid
-        ? sb.from(table).select("*").eq("user_id", uid).then((r) => r.data || [], () => [])
-        : Promise.resolve([]);
-    const [bodyComposition, medications, labReports, labResults] = await Promise.all([
-      safeFetch("body_composition"),
-      safeFetch("medications"),
-      safeFetch("lab_reports"),
-      safeFetch("lab_results"),
-    ]);
-
+    const tables = {activities:"activity_id", body_composition:"id", blood_pressure_logs:"id", ecg_records:"id",
+      hydration_logs:"id", medications:"id", medication_logs:"id", lab_reports:"id", lab_results:"id",
+      menstrual_cycles:"start_date", cycle_day_logs:"log_date"};
     const s = state.settings || {};
-    const exportPayload = {
-      exported_at: new Date().toISOString(),
-      app: "VitalArc",
+    const exportPayload = {exported_at:new Date().toISOString(), app:"VitalArc", biometrics:bios, manual_biometrics:manual,
       profile: {
         display_name: s.display_name || state.auth.username || null,
         birth_year: s.birth_year ?? null,
@@ -9742,19 +9846,22 @@ window.exportUserHealthData = async function (format) {
           spo2_warn_threshold: s.spo2_warn_threshold ?? null,
         },
       },
-      biometrics: state.biometrics || [],
-      activities: state.activities || [],
-      body_composition: bodyComposition,
-      medications: medications,
-      lab_reports: labReports,
-      lab_results: labResults,
     };
+    if (!sections.includes("profile")) delete exportPayload.profile;
+    if (!sections.includes("daily")) {
+      delete exportPayload.biometrics;
+      delete exportPayload.manual_biometrics;
+    }
+    for (const [table,key] of Object.entries(tables)) {
+      if (sections.some(group => group.split(",").includes(table))) exportPayload[table] = await readHealthRows(table,uid,key);
+    }
+    if (uid !== state.auth.userId) throw Error("Oturum değişti.");
     downloadTextBlob(
       `garmincoach-veriler-${dateTag}.json`,
       "application/json;charset=utf-8",
       JSON.stringify(exportPayload, null, 2)
     );
-    showToast("Sağlık verileri JSON yedeği olarak indirildi");
+    showToast("JSON dosyası hazırlandı");
   } catch (err) {
     showToast(`Dışa aktarma hatası: ${err.message}`);
   } finally {
@@ -10221,7 +10328,7 @@ const biometricFields = {
 };
 
 function archiveBiometrics(device, manual) {
-  const row = { ...device, manual, original: device };
+  const row = { log_date: manual?.log_date, ...device, manual, original: device };
   for (const key of Object.keys(biometricFields)) {
     if (manual?.[key] != null) row[key] = manual[key];
   }
@@ -10248,6 +10355,9 @@ async function loadBiometricDay() {
   if (draft !== bioDraft || state.auth.userId !== uid) return;
   if (device.error || manual.error) return showToast("Ölçümler okunamadı. Formu yeniden aç.");
   draft.row = archiveBiometrics(device.data, manual.data);
+  const missing = Object.keys(biometricFields).filter(key => draft.row[key] == null);
+  document.getElementById("fm-missing").textContent = missing.length ? "Eksikler · " + missing.map(k =>
+    document.querySelector('label[for="'+biometricFields[k]+'"]').textContent).join(" · ") : "Tüm alanlar dolu";
   for (const [key, id] of Object.entries(biometricFields)) {
     const input = document.getElementById(id);
     input.disabled = false;
@@ -10353,21 +10463,7 @@ window.submitBiometricModal = async (ev) => {
   }
 };
 
-window.exportCsv = function () {
-  if (window.VitalArcPlan && !window.VitalArcPlan.can("archive_export")) {
-    window.VitalArcPlan.openUpgradeModal("archive_export");
-    return;
-  }
-  const headers = ["log_date", "readiness_score", "body_battery_max", "sleep_score", "hrv_nightly_avg", "rhr", "sleep_respiration_avg", "sleep_stress_avg", "skin_temp_deviation", "spo2_avg", "steps"];
-  const csvCell = (val) => {
-    let str = val == null ? "" : String(val);
-    if (/^[=+\-@\t\r]/.test(str)) str = "'" + str;
-    return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
-  };
-  const rows = state.biometrics.map((b) => headers.map((h) => csvCell(b[h])).join(","));
-  const csv = "\uFEFF" + [headers.join(","), ...rows].join("\n");
-  downloadTextBlob(`VitalArc_GunlukVeriler_${getIstanbulTodayIso()}.csv`, "text/csv;charset=utf-8", csv);
-};
+window.exportCsv = () => window.exportUserHealthData("archive");
 
 function getSavedAuthSession() {
   for (const store of [localStorage, sessionStorage]) {
@@ -10449,6 +10545,10 @@ function applyHydrationRows(rows) {
   const list = Array.isArray(rows) ? rows : [];
   state.hydrationTodayMl = list.filter((r) => String(r.log_date || today).slice(0, 10) === today).reduce((s, r) => s + (Number(r.amount_ml) || 0), 0);
   state.hydrationDay = today;
+  state.waterDays = list.reduce((days,r) => {
+    days[r.log_date] = (days[r.log_date] || 0) + Number(r.amount_ml);
+    return days;
+  },{});
   state.hydrationRecentDays = new Set(list.map((r) => String(r.log_date || "").slice(0, 10)).filter(Boolean)).size;
 }
 
@@ -10500,6 +10600,10 @@ async function addHydrationMl(amountMl = 250, activityId = null, source = "app")
     } catch (_) {}
   }
 
+  if (state.auth.authenticated) {
+    showToast("Su kaydı doğrulanamadı. Bağlantını kontrol et.");
+    return null;
+  }
   const todayKey = `gc_hydration_${logDate}`;
   let total = ml;
   try {
@@ -10526,6 +10630,30 @@ async function undoLastHydration() {
     return state.hydrationTodayMl || 0;
   }
 }
+const waterPanel = document.getElementById("fm-water");
+function waterSummary() {
+  document.getElementById("fm-water-week").textContent = "Son 7 gün · " + (Object.entries(state.waterDays || {}).sort().reverse()
+    .map(([d,ml]) => d.slice(5)+" · "+ml+" ml").join(" / ") || "Kayıt yok");
+  waterPanel.querySelector('[data-water="undo"]').disabled = !state.hydrationLastAdd;
+}
+waterPanel.addEventListener("toggle", () => {
+  if (!waterPanel.open) return;
+  document.getElementById("fm-activity").innerHTML = '<option value="">Günlük kayıt</option>' + (state.activities || [])
+    .filter(a => getIstanbulIsoForDate(a.start_time_local) === getIstanbulTodayIso())
+    .map(a => `<option value="${escapeHtml(a.activity_id)}">${escapeHtml(a.activity_name)}</option>`).join("");
+  waterSummary();
+});
+waterPanel.addEventListener("click", async ev => {
+  const amount = ev.target.dataset.water;
+  if (!amount || waterPanel.inert) return;
+  waterPanel.inert = true;
+  try {
+    if (amount === "undo") await undoLastHydration();
+    else await addHydrationMl(Number(amount),document.getElementById("fm-activity").value,"app");
+    waterSummary();
+  } finally { waterPanel.inert = false; }
+});
+
 window.VitalArcHydration = {
   add: (ml) => addHydrationMl(ml || 250, null, "app"),
   undo: undoLastHydration,
@@ -11628,6 +11756,11 @@ window.logoutApp = async function () {
   state.hydrationLastAdd = null;
   state.integration = null;
   state.syncLogs = [];
+  state.latestTransfer = null;
+  archiveSource.value = "all";
+  state.waterDays = {};
+  state.hydrationLastAdd = null;
+  waterPanel.open = false;
   state.selectedActivityId = null;
   state.workoutViewMode = "list";
   state._autoGpsChecked = false;

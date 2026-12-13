@@ -133,6 +133,12 @@
     if (!el) return;
     const act = el.getAttribute("data-acct-del");
     if (act === "open") openDelete();
+    else if (act === "archive") {
+      closeDelete();
+      const selection = $("fm-export");
+      selection.open = true;
+      selection.scrollIntoView({block:"center"});
+    }
     else if (act === "close") closeDelete();
     else if (act === "submit") submitDelete();
     else if (act === "cancel") cancelDelete();

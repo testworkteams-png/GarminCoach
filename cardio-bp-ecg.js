@@ -1433,6 +1433,7 @@
   }
 
   function closeSheet() {
+    _sheetEl?.querySelector("#bp-review")?.remove();
     _sheetEl?.classList.remove("open");
   }
 
@@ -1488,7 +1489,7 @@
 
   // v185 — Kalıcı çözüm: uzun liste ekran görüntüsü tek seferde okutulunca model süre aşımına düşüyordu (546 / "Signal timed out").
   // Görüntü genişliği ≤1080 piksele indirilir ve ~1.7 en/boy oranlı, 140 px üst üste binen dilimlere bölünür; her dilim ayrı
-  // JPEG olarak sırayla okunur. Üst üste binen satırlar sunucunun ±2 dk + aynı değer kuralıyla tekrar eklenmez.
+  // JPEG olarak sırayla okunur. Örtüşen satırlar onay ekranında karşılaştırılır.
   const BP_SLICE_OVERLAP = 140;
 
   function sliceBpImage(file, objUrl) {
@@ -1549,7 +1550,7 @@
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const res = await deps.apiCall({
-          action: "parseBpScreenshot",
+          action: "previewBpScreenshot",
           file_base64: part.b64,
           mime_type: part.mime,
           part_index: index,
@@ -1626,6 +1627,95 @@
     return () => clearInterval(timer);
   }
 
+  function reviewBp(rows, uid, warning, existing) {
+    const fields = [
+      ["date", "Tarih", "date"], ["time", "Saat (TSİ)", "time"],
+      ["systolic", "Büyük", "number", 60, 260], ["diastolic", "Küçük", "number", 30, 180],
+      ["pulse_bpm", "Nabız", "number", 25, 240],
+    ];
+    const stamp = r => r.date && r.time ? Date.parse(r.date + "T" + r.time + ":00+03:00") : NaN;
+    const describe = r => [r.date, r.time || "Saat bilinmiyor", r.systolic, r.diastolic, r.pulse_bpm ?? "—", r.origin_app || r.source || "Görsel"];
+    rows.sort((a,b) => Number(isFinite(stamp(a))) - Number(isFinite(stamp(b))));
+    openSheet(`${bpSheetHead("Tansiyon listesi", "Önce kontrol et")}
+      <p class="ecg-sheet-note">${esc(warning)} Henüz kaydedilmedi. Eksik tarih ve saati tamamla. Yalnız seçtiklerin eklenir.</p>
+      <form id="bp-review">
+        <button type="button" class="btn" data-ecg-act="close">Vazgeç</button>
+        <label>Göster <select><option>Tümü</option><option>Eksikler</option><option>Olası tekrarlar</option></select></label>
+        ${rows.map((r,i) => `<fieldset><legend>${i+1} · ${esc(r.origin_app || "Görsel")}</legend>
+        <small>Okunan · ${esc(describe(r).join(" · "))}</small>
+        <div class="bp-review-fields">${fields.map(([k,label,type,min,max]) =>
+          `<label>${label}<input type="${type}" name="${k}" value="${esc(r[k] ?? "")}" ${min ? `min="${min}" max="${max}"` : ""} ${k === "pulse_bpm" ? "" : "required"}></label>`).join("")}</div>
+        <div class="bp-compare"></div><label><input type="checkbox"> Bu ölçümü ekle</label></fieldset>`).join("")}
+        <p role="status"></p><button class="btn btn-primary" type="submit">Seçilenleri kaydet</button>
+      </form>`);
+    const form = document.getElementById("bp-review");
+    form.noValidate = true;
+    const boxes = [...form.querySelectorAll("fieldset")];
+    const status = form.querySelector('[role="status"]');
+    const submit = form.querySelector('[type="submit"]');
+    const filter = form.querySelector("select");
+    function refresh() {
+      const drafts = boxes.map((box,i) => {
+        const r = { ...rows[i] };
+        for (const [key] of fields) {
+          const el = box.elements.namedItem(key);
+          r[key] = el.type === "number" ? (el.value ? el.valueAsNumber : null) : el.value;
+        }
+        return r;
+      });
+      const chosen = [];
+      boxes.forEach((box,i) => {
+        const r = drafts[i], ms = stamp(r);
+        const bad = !Number.isFinite(ms) || ms > Date.now() || r.systolic <= r.diastolic ||
+          [...box.querySelectorAll("input")].some(el => !el.validity.valid);
+        const near = bad ? [] : existing.concat(drafts).filter(x => x !== r &&
+          Math.abs((x.measured_at ? Date.parse(x.measured_at) : stamp(x)) - ms) < 120000);
+        const cb = box.querySelector('[type="checkbox"]');
+        const compare = box.querySelector(".bp-compare");
+        compare.innerHTML = bad ? "Tarih, saat ve değerleri kontrol et." : near.map(x => {
+          const local = x.measured_at && new Date(Date.parse(x.measured_at)+10800000).toISOString();
+          const other = local ? {...x,date:local.slice(0,10),time:local.slice(11,16)} : x;
+          const values = describe(other);
+          return `<strong>Olası tekrar</strong><div><span>Yeni</span><span>${local ? "Kayıtlı" : "Liste"}</span></div>${describe(r).map((v,j) =>
+            `<div class="${v !== values[j] ? "different" : ""}"><span>${esc(v)}</span><span>${esc(values[j])}</span></div>`).join("")}`;
+        }).join("");
+        cb.disabled = bad;
+        const signature = JSON.stringify([r,near]);
+        if (box.dataset.signature !== signature) cb.checked = false;
+        box.dataset.signature = signature;
+        if (!box.contains(document.activeElement))
+          box.hidden = filter.selectedIndex === 1 ? !bad : filter.selectedIndex === 2 && !near.length;
+        if (!bad && cb.checked) chosen.push({user_id:uid, measured_at:new Date(ms).toISOString(), source:"screenshot_ai",
+          systolic:r.systolic, diastolic:r.diastolic, pulse_bpm:r.pulse_bpm, origin_app:r.origin_app, measurement_location:r.measurement_location});
+      });
+      submit.disabled = !chosen.length;
+      status.textContent = chosen.length + " / " + rows.length + " seçildi";
+      return chosen;
+    }
+    refresh();
+    form.addEventListener("change", refresh);
+    form.addEventListener("submit", async ev => {
+      ev.preventDefault();
+      if (submit.disabled || deps.getAuth()?.userId !== uid) return;
+      const chosen = refresh();
+      if (!chosen.length) return;
+      submit.disabled = true;
+      form.inert = true;
+      try {
+        const {error} = await deps.sb.from("blood_pressure_logs").insert(chosen);
+        if (error) throw error;
+      } catch (e) {
+        form.inert = false;
+        submit.disabled = false;
+        status.textContent = e.code === "23505" ? "Aynı kayıt var. Tekrarları kontrol et." : "Kayıt doğrulanamadı. Geçmişi kontrol et.";
+        return;
+      }
+      if (deps.getAuth()?.userId !== uid) return;
+      if (form.closest(".open")) openSheet(`${bpSheetHead("Tansiyon listesi", chosen.length + " ölçüm kaydedildi")}<button class="btn" data-ecg-act="bp-show">Tansiyonu gör</button>`);
+      await reload();
+    });
+  }
+
   async function uploadBpScreenshot(file) {
     if (!file || _uploadingBpShot) return;
     if (window.VitalArcPlan && !window.VitalArcPlan.can("bp_ocr_ai")) {
@@ -1645,6 +1735,8 @@
     if (file.size > 8 * 1024 * 1024) return bpError("Görsel en fazla 8 MB olabilir.");
     if (typeof deps.apiCall !== "function") return bpError("Bağlantı hazır değil. Uygulamayı yeniden açıp tekrar dene.");
 
+    const uid = deps.getAuth()?.userId;
+    if (!uid) return;
     _uploadingBpShot = true;
     let objUrl = "";
     try {
@@ -1652,17 +1744,17 @@
     } catch (_) {}
     openSheet(`${bpSheetHead("Tansiyon listesi", "Ölçümler okunuyor")}
       ${bpScanHtml(objUrl)}
-      <div class="ecg-sheet-note">Yapay zekâ listedeki her ölçümün tarihini, büyük/küçük tansiyonunu ve nabzını çıkarıyor. Daha önce kaydedilmiş ölçümler tekrar eklenmez.</div>`);
+      <div class="ecg-sheet-note">Yapay zekâ listedeki her ölçümün tarihini, büyük/küçük tansiyonunu ve nabzını çıkarıyor. Kayıttan önce olası tekrarları karşılaştırabilirsin.</div>`);
     const stopScan = startBpScanMotion();
     try {
       const parts = await sliceBpImage(file, objUrl);
       if (!parts.length) throw new Error("Görsel hazırlanamadı. Başka bir ekran görüntüsü dene.");
       setBpScanStep(1);
-      const merged = new Map();
+      const merged = [];
       let appHint = "";
       let failedParts = 0;
       let firstErr = null;
-      let added = 0;
+      let truncated = false;
       for (let i = 0; i < parts.length; i++) {
         setBpScanPart(i + 1, parts.length);
         const r = await readBpPart(parts[i], i, parts.length, appHint);
@@ -1678,43 +1770,15 @@
           continue;
         }
         if (!appHint && /^[a-z0-9]{2,24}$/.test(String(r.json.app || "")) && r.json.app !== "other") appHint = r.json.app;
-        added += Number(r.json.added || 0);
-        for (const x of r.json.readings || []) {
-          const key = `${x.measured_at}|${x.systolic}|${x.diastolic}`;
-          const prev = merged.get(key);
-          if (!prev || (prev.status !== "added" && x.status === "added")) merged.set(key, x);
-        }
+        truncated ||= r.json.truncated;
+        merged.push(...(r.json.readings || []));
       }
       setBpScanStep(2);
-      if (!merged.size) throw firstErr || new Error("Görüntüde tansiyon ölçümü bulunamadı. Ölçüm listesinin göründüğü ekranı paylaş.");
-      const list = [...merged.values()].sort((a, b) => String(b.measured_at).localeCompare(String(a.measured_at)));
-      const json = { added, skipped: list.filter((x) => x.status === "exists").length, readings: list, failedParts, totalParts: parts.length };
-      await reload();
-      const rows = (json.readings || [])
-        .map((r) => {
-          const cat = classifyBp(r.systolic, r.diastolic);
-          const tag = r.status === "added" ? "Eklendi" : r.status === "exists" ? "Zaten vardı" : "Kaydedilemedi";
-          return `<div class="bp-shot-row is-${esc(r.status)}">
-            <span class="mono">${esc(fmtDateTimeTr(r.measured_at))}</span>
-            <strong class="mono" style="color:${esc(cat.color)}">${esc(r.systolic)}/${esc(r.diastolic)}</strong>
-            <span class="mono">${r.pulse_bpm != null ? `${esc(r.pulse_bpm)} bpm` : "--"}</span>
-            <em>${esc(tag)}</em>
-          </div>`;
-        })
-        .join("");
-      const title = json.added > 0 ? `${json.added} yeni ölçüm eklendi` : "Yeni ölçüm yok";
-      openSheet(`${bpSheetHead("Tansiyon listesi", title)}
-        <div class="ecg-sheet-note">${json.skipped > 0 ? `${esc(json.skipped)} ölçüm zaten kayıtlıydı, tekrar eklenmedi.` : "Listedeki tüm ölçümler kaydedildi."}${
-          json.failedParts > 0
-            ? ` <strong>${esc(json.failedParts)}/${esc(json.totalParts)} parça okunamadı</strong>; eksik satırlar için aynı görüntüyü tekrar paylaşabilirsin (kayıtlı olanlar yinelenmez).`
-            : ""
-        }</div>
-        <div class="bp-shot-list">${rows}</div>
-        <div class="ecg-sheet-note">Değerleri Samsung ekranıyla karşılaştır; yanlış okunan bir satır olursa Tansiyon geçmişinden silebilirsin.</div>
-        <div class="ecg-sheet-actions">
-          <button type="button" class="btn btn-sm" data-ecg-act="close">Kapat</button>
-          <button type="button" class="btn btn-sm btn-primary" data-ecg-act="bp-show">Tansiyonu gör</button>
-        </div>`);
+      if (!merged.length) throw firstErr || new Error("Görüntüde ölçüm bulunamadı.");
+      if (deps.getAuth()?.userId !== uid || !document.getElementById("bp-scan")?.closest(".open")) return;
+      const existing = await readHealthRows("blood_pressure_logs", uid, "measured_at");
+      if (deps.getAuth()?.userId !== uid || !document.getElementById("bp-scan")?.closest(".open")) return;
+      reviewBp(merged, uid, failedParts || truncated ? "Liste eksik. Okunamayan bölümleri ayrıca kontrol et." : "", existing);
     } catch (err) {
       const raw = String(err?.message || err || "");
       bpError(

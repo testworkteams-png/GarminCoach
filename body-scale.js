@@ -76,6 +76,8 @@
 
   // v168 — Tartı → Garmin Connect aktarımı sahibin Garmin hesabıyla yapılır; yalnızca sahip için anlamlıdır.
   const SCALE_EXPORT_OWNER_UID = "c4953941-0b4f-42b1-b18c-a3c8693aa32f";
+  const exportable = (r) => ["manual", "screenshot_ai"].includes(r.source);
+  const scaleSource = (r) => ({ manual: "Elle", screenshot_ai: "Görsel", health_connect: "Health Connect" })[r.source] || "Diğer";
   function scaleExportEnabled() {
     return moduleState.auth?.userId === SCALE_EXPORT_OWNER_UID;
   }
@@ -538,14 +540,17 @@
     }
 
     if (metaEl) {
-      metaEl.textContent = `${fmtDateShort(latest.measured_at)} · ${latest.source === "screenshot_ai" ? "Görsel Tarama" : "Manuel"}`;
+      metaEl.textContent = `${fmtDateShort(latest.measured_at)} · ${scaleSource(latest)}`;
     }
 
     if (badgeEl) badgeEl.classList.toggle("hidden", !scaleExportEnabled());
     if (badgeEl && scaleExportEnabled()) {
-      if (latest.garmin_synced) {
+      if (!exportable(latest)) {
+        badgeEl.className = "badge badge-info";
+        badgeEl.textContent = "Aktarım dışı";
+      } else if (latest.garmin_synced) {
         badgeEl.className = "badge badge-ok";
-        badgeEl.textContent = "Garmin'de";
+        badgeEl.textContent = "İstek işlendi";
       } else if (latest.garmin_sync_error) {
         badgeEl.className = "badge badge-crit";
         badgeEl.textContent = "Hata";
@@ -1002,8 +1007,10 @@
         let statusBadge = scaleExportEnabled() ? `<span class="badge badge-warn">Bekliyor</span>` : "";
         if (!scaleExportEnabled()) {
           // Garmin aktarımı yalnızca hesap sahibine özgü; diğer hesaplarda durum rozeti gösterilmez.
+        } else if (!exportable(r)) {
+          statusBadge = '<span class="badge badge-info">Aktarım dışı</span>';
         } else if (r.garmin_synced) {
-          statusBadge = `<span class="badge badge-ok" title="${esc(r.garmin_synced_at ? fmtDateShort(r.garmin_synced_at) : "Senkronize edildi")}">Garmin'de</span>`;
+          statusBadge = `<span class="badge badge-ok" title="${esc(r.garmin_synced_at ? fmtDateShort(r.garmin_synced_at) : "İstek işlendi")}">İstek işlendi</span>`;
         } else if (r.garmin_sync_error) {
           statusBadge = `<span class="badge badge-crit" title="${esc(r.garmin_sync_error)}">Hata</span>`;
         }
@@ -1021,7 +1028,7 @@
           <div class="body-history-main">
             <div class="body-history-top">
               <span class="mono body-history-date">${esc(fmtDateShort(r.measured_at))}</span>
-              <span class="body-source-tag">${r.source === "screenshot_ai" ? "Görsel" : "Manuel"}</span>
+              <span class="body-source-tag">${scaleSource(r)}</span>
             </div>
             <div class="body-history-metrics">${metrics.join(" · ") || "--"}</div>
             ${
@@ -1054,9 +1061,9 @@
     if (timeEl) timeEl.value = moduleState.settings.weigh_in_reminder_time || "08:00";
     if (timeRow) timeRow.style.opacity = moduleState.settings.weigh_in_reminder_enabled === false ? "0.45" : "1";
 
-    const syncedRecs = moduleState.records.filter((r) => r.garmin_synced);
-    const pendingRecs = moduleState.records.filter((r) => !r.garmin_synced && !r.garmin_sync_error);
-    const errorRecs = moduleState.records.filter((r) => !r.garmin_synced && Boolean(r.garmin_sync_error));
+    const syncedRecs = moduleState.records.filter((r) => exportable(r) && r.garmin_synced);
+    const pendingRecs = moduleState.records.filter((r) => exportable(r) && !r.garmin_synced && !r.garmin_sync_error);
+    const errorRecs = moduleState.records.filter((r) => exportable(r) && !r.garmin_synced && Boolean(r.garmin_sync_error));
 
     if (badgeEl) {
       if (errorRecs.length > 0) {
@@ -1067,7 +1074,7 @@
         badgeEl.textContent = `${pendingRecs.length} Bekliyor`;
       } else if (syncedRecs.length > 0) {
         badgeEl.className = "badge badge-ok";
-        badgeEl.textContent = "Güncel";
+        badgeEl.textContent = "İstek işlendi";
       } else {
         badgeEl.className = "badge badge-info";
         badgeEl.textContent = "Hazır";
@@ -1083,15 +1090,18 @@
       statusBox.dataset.state =
         errorRecs.length > 0 ? "error" : pendingRecs.length > 0 ? "warn" : syncedRecs.length > 0 ? "ok" : "idle";
       const parts = [
-        `<strong>Garmin'de:</strong> ${syncedRecs.length}`,
+        `<strong>İstek işlendi:</strong> ${syncedRecs.length}`,
         `<strong>Bekleyen:</strong> ${pendingRecs.length}`,
         `<strong>Hatalı:</strong> ${errorRecs.length}`,
       ];
-      const lastLine = lastSync ? `Son aktarım: ${fmtDateShort(lastSync)}` : "Henüz Garmin Connect aktarımı yapılmadı.";
+      const lastLine = lastSync ? `Son aktarım: ${fmtDateShort(lastSync)}` : "Yüklenen kayıtlarda aktarım bilgisi yok.";
       const errLine = errorRecs[0]?.garmin_sync_error
         ? `<div style="color:var(--red); margin-top:4px;">Son hata: ${esc(errorRecs[0].garmin_sync_error)}</div>`
         : "";
-      statusBox.innerHTML = `${parts.join(" · ")}<br/><span>${esc(lastLine)}</span>${errLine}`;
+      statusBox.innerHTML = `Son ${moduleState.records.length} kayıt · ${parts.join(" · ")}<br/><span>${esc(lastLine)}</span>${errLine}
+        <details><summary>Veri yolu ve geçmiş</summary>
+        Elle ve görselle eklenen ölçümler → Garmin Connect. Plan 09.00 ve 21.00 TSİ. Gönderim, cihazda görüldüğünü doğrulamaz. Health Connect → yalnız VitalArc.
+        ${moduleState.records.map(r => `<p>${esc(fmtDateShort(r.measured_at))} · ${scaleSource(r)} · ${!exportable(r) ? "Aktarım dışı" : r.garmin_synced ? "İstek işlendi" : r.garmin_sync_error ? "Hata" : "Bekliyor"}</p>`).join("")}</details>`;
     }
 
     const retryBtn = document.getElementById("btn-retry-scale-sync");
@@ -1261,6 +1271,7 @@
       moduleState.sbClient.from("user_settings").select("*").eq("user_id", uid).maybeSingle(),
     ]);
 
+    if (moduleState.auth?.userId !== uid) return;
     if (!recRes.error && Array.isArray(recRes.data)) {
       moduleState.records = recRes.data;
       try {
@@ -1440,7 +1451,16 @@
     }
 
     const d = prefill || {};
-    setInputVal("sc-measured-at", toLocalDatetimeInputValue(d.measured_at || null));
+    setInputVal("sc-measured-at", source === "screenshot_ai" && !d.measured_at ? "" : toLocalDatetimeInputValue(d.measured_at || null));
+    const diff = document.getElementById("scale-diff");
+    const last = moduleState.records[0];
+    diff.textContent = "";
+    if (source === "screenshot_ai") {
+      if (!d.measured_at) diff.textContent = "Saat bilinmiyor. Tarih ve saati gir. ";
+      if (last) diff.textContent += "Son ölçüme göre · " + [["weight_kg","kg"],["body_fat_pct","yağ puanı"],["muscle_mass_kg","kg kas"]]
+        .filter(([key]) => d[key] != null && last[key] != null)
+        .map(([key,unit]) => (d[key]-last[key]).toLocaleString("tr-TR",{signDisplay:"always",maximumFractionDigits:2})+" "+unit).join(" · ");
+    }
     setInputVal("sc-weight", d.weight_kg);
     setInputVal("sc-bmi", d.bmi);
     setInputVal("sc-fat", d.body_fat_pct);
@@ -1577,12 +1597,11 @@
     }
 
     const measuredInput = document.getElementById("sc-measured-at")?.value;
-    let measuredAtIso = new Date().toISOString();
-    if (measuredInput) {
-      const normalized = measuredInput.length > 16 ? `${measuredInput}+03:00` : `${measuredInput}:00+03:00`;
-      const dt = new Date(normalized);
-      if (!Number.isNaN(dt.getTime())) measuredAtIso = dt.toISOString();
-    }
+    const ms = Date.parse(measuredInput + (measuredInput?.length === 16 ? ":00" : "") + "+03:00");
+    if (!Number.isFinite(ms) || ms > Date.now()) return toast("Ölçüm tarihini ve saatini kontrol et.");
+    if (moduleState.records.some(r => Math.abs(Date.parse(r.measured_at)-ms) < 120000) &&
+        !window.confirm("Aynı zamana yakın bir tartı kaydı var. Ayrı ölçüm olarak eklensin mi?")) return;
+    const measuredAtIso = new Date(ms).toISOString();
 
     const saveBtn = document.getElementById("btn-scale-save");
     if (saveBtn) saveBtn.disabled = true;
@@ -1612,7 +1631,7 @@
 
       closeScaleModal();
       await refresh();
-      toast(scaleExportEnabled() ? "✓ Ölçüm kaydedildi · Garmin Connect aktarımı sıraya alındı." : "✓ Ölçüm kaydedildi.");
+      toast(scaleExportEnabled() && moduleState.settings.garmin_auto_sync_scale !== false ? "✓ Ölçüm kaydedildi · Garmin Connect aktarımı sıraya alındı." : "✓ Ölçüm kaydedildi.");
       document.querySelector('[data-tab="body"]')?.click();
       requestBodyAiCommentary({ auto: true });
     } catch (err) {
@@ -1624,7 +1643,7 @@
 
   async function deleteRecord(id) {
     if (!id || !moduleState.sbClient || !moduleState.auth?.userId) return;
-    if (!window.confirm("Bu tartı ölçümünü silmek istediğine emin misin?")) return;
+    if (!window.confirm("Ölçüm yalnız VitalArc’tan silinir. Silinsin mi?")) return;
     try {
       const { error } = await moduleState.sbClient
         .from("body_composition")
@@ -1651,6 +1670,17 @@
       updated_at: new Date().toISOString(),
     };
 
+    const previous = moduleState.settings;
+    if (nextSettings.garmin_auto_sync_scale && previous.garmin_auto_sync_scale === false && scaleExportEnabled()) {
+      try {
+        const all = await readHealthRows("body_composition", nextSettings.user_id);
+        const pending = all.filter(r => exportable(r) && !r.garmin_synced && !r.garmin_sync_error?.startsWith("Teslim doğrulanamadı."));
+        if (!window.confirm("Bekleyen " + pending.length + " elle veya görselle eklenmiş ölçüm de işlenecek. Aktarım açılsın mı?")) return renderScaleSettings();
+      } catch (_) {
+        toast("Bekleyen kayıtlar doğrulanamadı. Aktarım açılmadı.");
+        return renderScaleSettings();
+      }
+    }
     moduleState.settings = {
       garmin_auto_sync_scale: nextSettings.garmin_auto_sync_scale,
       weigh_in_reminder_enabled: nextSettings.weigh_in_reminder_enabled,
@@ -1667,6 +1697,8 @@
       await syncWeighInReminder();
       toast("✓ Tartı & bildirim ayarları kaydedildi.");
     } catch (err) {
+      moduleState.settings = previous;
+      renderScaleSettings();
       toast(`Ayar kayıt hatası: ${err.message}`);
     }
   }
@@ -1674,25 +1706,21 @@
   async function retryPendingSync() {
     if (!moduleState.sbClient || !moduleState.auth?.userId) return;
     try {
-      const errIds = moduleState.records.filter((r) => !r.garmin_synced && r.garmin_sync_error).map((r) => r.id);
-      if (errIds.length > 0) {
-        const { error } = await moduleState.sbClient
-          .from("body_composition")
-          .update({ garmin_sync_error: null })
-          .in("id", errIds)
-          .eq("user_id", moduleState.auth.userId);
-        if (error) throw error;
-        await refresh();
-        toast(`↻ ${errIds.length} hatalı kayıt tekrar gönderim kuyruğuna alındı (sıradaki Garmin Sync işinde aktarılacak).`);
-      } else {
-        await refresh();
-        const pendingCount = moduleState.records.filter((r) => !r.garmin_synced).length;
-        toast(
-          pendingCount > 0
-            ? `⏳ ${pendingCount} ölçüm aktarım bekliyor (zamanlanmış veya manuel GitHub Actions Garmin Sync işini bekliyor).`
-            : "✓ Tüm tartı ölçümleri Garmin Connect ile senkronize."
-        );
+      if (!scaleExportEnabled()) return;
+      const uid = moduleState.auth.userId;
+      const records = await readHealthRows("body_composition",uid,"id");
+      const pending = records.filter(r => exportable(r) && !r.garmin_synced);
+      const unknown = pending.filter(r => r.garmin_sync_error?.startsWith("Teslim doğrulanamadı."));
+      if (!unknown.length) return toast(pending.length ? pending.length+" kayıt bekliyor. Bu kontrol aktarım başlatmaz." : "Bekleyen uygun kayıt yok.");
+      for (const row of unknown) {
+        if (moduleState.auth?.userId !== uid) return;
+        if (!window.confirm(fmtDateShort(row.measured_at)+" · "+row.weight_kg+" kg · Garmin Connect’te görünmediğini kontrol ettin mi? Onaylarsan otomatik aktarım açıkken sonraki çalışmada tekrar denenecek.")) break;
+        const {data,error} = await moduleState.sbClient.from("body_composition").update({garmin_sync_error:null})
+          .eq("id",row.id).eq("user_id",uid).eq("garmin_synced",false).eq("garmin_sync_error",row.garmin_sync_error).select("id");
+        if (error || !data?.length) return toast("Bekleme durumu değişti. Yeniden kontrol et.");
+        toast("Tekrar deneme onaylandı. Bu işlem aktarım başlatmaz.");
       }
+      await refresh();
     } catch (err) {
       toast(`Yeniden deneme hatası: ${err.message}`);
     }

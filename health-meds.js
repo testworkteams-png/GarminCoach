@@ -91,6 +91,22 @@
     return st.meds.filter((m) => m.active !== false);
   }
 
+  function doseAt(m, slot) {
+    return !m.as_needed && m.half_tablet_times?.includes(slot) ? "½ tablet" : m.dose;
+  }
+
+  function renderHalves(selected) {
+    const host = document.getElementById("med-halves");
+    const active = selected || [...host.querySelectorAll(":checked")].map(el => el.value);
+    const times = parseTimes(document.getElementById("med-times").value) || [];
+    const tablet = /tablet/i.test(document.getElementById("med-dose").value);
+    host.innerHTML = !tablet || document.getElementById("med-as-needed").checked || !times.length ? "" :
+      "Yarım tablet olarak kaydedilen saatler" + times.map(t => `<label class="med-check-row"><input type="checkbox" value="${esc(t)}" ${active.includes(t) ? "checked" : ""}>${esc(t)} · ½ tablet</label>`).join("");
+  }
+  for (const id of ["med-times","med-dose","med-as-needed"]) {
+    document.getElementById(id).addEventListener("change", () => renderHalves());
+  }
+
   function slotsOf(m) {
     return Array.isArray(m.times) && m.times.length ? [...m.times].sort() : ["09:00"];
   }
@@ -194,7 +210,7 @@
             data-med-action="toggle-taken" data-med-id="${esc(r.med.id)}" data-med-slot="${esc(r.slot)}">${r.taken ? "✓" : ""}</button>
           <div class="med-row-body">
             <strong>${esc(r.med.name)}</strong>
-            <span>${esc(r.med.dose || meta.label)}${lowTxt}</span>
+            <span>${esc(doseAt(r.med,r.slot) || meta.label)}${lowTxt}</span>
           </div>
           <span class="mono med-time ${late ? "is-late" : ""}">${timeText}</span>
         </div>`;
@@ -283,7 +299,7 @@
         const meta = KIND_META[m.kind] || KIND_META.supplement;
         const remOn = m.reminder_enabled !== false && !m.as_needed;
         const effEnd = m.end_date || calcEndDate(m.start_date, m.duration_days);
-        const slotTxt = m.as_needed ? "Gerektiğinde" : slotsOf(m).map(esc).join(", ");
+        const slotTxt = m.as_needed ? "Gerektiğinde" : slotsOf(m).map(t => esc(t)+(m.half_tablet_times?.includes(t) ? " · ½ tablet" : "")).join(", ");
         const durChip = effEnd ? `<span class="med-meta-chip">${fmtDateTr(m.start_date || todayStr())}–${fmtDateTr(effEnd)}</span>` : "";
         const doseChip = m.dose ? `<span class="med-meta-chip">${esc(m.dose)}</span>` : "";
         const purpChip = m.purpose ? `<span class="med-meta-chip">${esc(m.purpose)}</span>` : "";
@@ -449,6 +465,7 @@
     st.stockShown = left === null ? "" : fmtQty(left);
     setVal("med-stock", st.stockShown);
     setChecked("med-as-needed", m?.as_needed);
+    renderHalves(m?.half_tablet_times || []);
     setChecked("med-reminder", m ? m.reminder_enabled !== false : true);
     const t = document.getElementById("med-modal-title");
     if (t) t.textContent = m ? "İlaç / Takviye Düzenle" : "İlaç / Takviye Ekle";
@@ -470,6 +487,7 @@
     setVal("med-times", p.times);
     setVal("med-notes", p.notes);
     setChecked("med-as-needed", false);
+    renderHalves([]);
     setChecked("med-reminder", true);
     toast(`✓ ${p.name} şablonu dolduruldu`);
   }
@@ -505,6 +523,7 @@
     if (next < 1) return;
     const n = String(next).replace(".", ",");
     el.value = times ? (next === 1 ? rest : `${n} × ${rest}`) : `${n} ${rest}`.trim();
+    if (el.id === "med-dose") renderHalves();
   }
 
   // Kutuda kalan: girilen adet − giriş anından sonraki "Aldım" kayıtları × doz adedi.
@@ -512,13 +531,14 @@
     if (m.stock_qty === null || m.stock_qty === undefined || !m.stock_set_at) return null;
     const per = parseDose(m.dose).count || 1;
     const since = new Date(m.stock_set_at).getTime();
-    const used = st.logs.filter((l) => l.medication_id === m.id && new Date(l.taken_at).getTime() >= since).length;
-    return Math.max(0, Number(m.stock_qty) - used * per);
+    const used = st.logs.filter((l) => l.medication_id === m.id && new Date(l.taken_at).getTime() >= since)
+      .reduce((sum,l) => sum + (m.half_tablet_times?.includes(l.time_slot) ? 0.5 : per),0);
+    return Math.max(0, Number(m.stock_qty) - used);
   }
 
   function stockDaysLeft(m, left) {
     if (left === null || m.as_needed) return null;
-    const perDay = (parseDose(m.dose).count || 1) * slotsOf(m).length;
+    const perDay = slotsOf(m).reduce((n,t) => n + (m.half_tablet_times?.includes(t) ? 0.5 : parseDose(m.dose).count || 1),0);
     return perDay > 0 ? Math.floor(left / perDay) : null;
   }
 
@@ -575,6 +595,10 @@
       reminder_enabled: asNeeded ? false : remEnabled,
       notes: document.getElementById("med-notes")?.value.trim() || null,
     };
+    renderHalves();
+    const halves = [...document.querySelectorAll("#med-halves :checked")].map(el => el.value).filter(t => times.includes(t));
+    if (halves.length || st.meds.find(m => m.id === st.editingId)?.half_tablet_times?.length)
+      row.half_tablet_times = asNeeded ? [] : halves;
     const stockRaw = (document.getElementById("med-stock")?.value || "").trim();
     if (stockRaw !== st.stockShown) {
       const q = Number(stockRaw.replace(",", "."));
@@ -919,6 +943,7 @@
       closeScanModal();
       return toast("Hiçbir ilaç eklenmedi.");
     }
+    if (updates.some(u => u._dup?.half_tablet_times?.length)) return toast("Saatlere özel doz bulunan kaydı ilaç listesinden düzenle.");
     const btn1 = document.getElementById("btn-med-scan-save");
     const btn2 = document.getElementById("btn-med-scan-cal");
     if (btn1) btn1.disabled = true;
@@ -1083,9 +1108,9 @@
       const endDateBase = addDays(baseDate, 1).replace(/-/g, "");
       const count = m.duration_days ? Math.max(1, Number(m.duration_days) || 1) : 30;
       const times = m.as_needed ? ["09:00"] : slotsOf(m);
-      const desc = [m.purpose, m.dose, m.notes].filter(Boolean).join(" · ");
-
       times.forEach((slot, si) => {
+        const dose = doseAt(m,slot);
+        const desc = [m.purpose, dose, m.notes].filter(Boolean).join(" · ");
         const [hhRaw, mmRaw] = String(slot || "09:00").split(":");
         const hhNum = Math.max(0, Math.min(23, Number(hhRaw) || 0));
         const mmNum = Math.max(0, Math.min(59, Number(mmRaw) || 0));
@@ -1103,7 +1128,7 @@
           `DTSTART:${start}T${hh}${mm}00`,
           `DTEND:${endDateStr}T${endH}${endM}00`,
           m.as_needed ? "" : `RRULE:FREQ=DAILY;COUNT=${count}`,
-          `SUMMARY:${icsEscape(`💊 ${m.name}${m.dose ? " (" + m.dose + ")" : ""}`)}`,
+          `SUMMARY:${icsEscape(`💊 ${m.name}${dose ? " (" + dose + ")" : ""}`)}`,
           desc ? `DESCRIPTION:${icsEscape(desc)}` : "",
           "BEGIN:VALARM",
           "TRIGGER:-PT5M",
@@ -1206,7 +1231,7 @@
               name: m.name,
               icon,
               slot,
-              dose: m.dose || "",
+              dose: doseAt(m,slot) || "",
               purpose: m.purpose || "",
               notes: m.notes || "",
               start_date: m.start_date || "",
@@ -1260,10 +1285,11 @@
           const effEnd = m.end_date || calcEndDate(m.start_date, m.duration_days);
           if (effEnd && effEnd < nextDs) return;
 
-          const shortText = `${slot} dozu${m.dose ? " · " + m.dose : ""}${m.purpose ? " · " + m.purpose : ""}`;
+          const dose = doseAt(m,slot);
+          const shortText = `${slot} dozu${dose ? " · " + dose : ""}${m.purpose ? " · " + m.purpose : ""}`;
           const fullText = [
             `⏰ Saat: ${slot}`,
-            m.dose ? `💊 Doz: ${m.dose}` : "",
+            dose ? `💊 Doz: ${dose}` : "",
             m.purpose ? `🎯 Amaç: ${m.purpose}` : "",
             m.notes ? `📝 Not: ${m.notes}` : "",
           ].filter(Boolean).join("\n");
@@ -1386,7 +1412,7 @@
 
   // v213 — Ana ekran "Bugünkü ilaçlar" kısayolu: bugünün dozları ve tek dokunuşla "Alındı".
   function todaySlots() {
-    return st.auth?.authenticated ? slotsForDate(todayStr()) : [];
+    return st.auth?.authenticated ? slotsForDate(todayStr()).map(r => ({...r,med:{...r.med,dose:doseAt(r.med,r.slot)}})) : [];
   }
   async function markToday(medId, slot) {
     if (!medId || !slot) return;

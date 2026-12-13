@@ -45,7 +45,7 @@
       const n = norm(lbl);
       if (!lbl || seen.has(n) || mainN.includes(n) || n.includes(mainN)) return;
       seen.add(n);
-      out.push({ name: lbl, role: "İkinci saat · bugünkü veriye katkı verdi" });
+      out.push({ name: lbl, role: "Bugünkü veriye katkı verdi" });
     });
 
     const C = window.VitalArcCardio || {};
@@ -62,7 +62,7 @@
     const body = (window.GarminBodyScale?.getRecords?.() || [])[0];
     if (body) {
       const ms = Date.parse(String(body.measured_at || ""));
-      const how = body.source === "screenshot_ai" ? "görselden" : body.source === "manual" ? "elle" : "";
+      const how = body.source === "screenshot_ai" ? "görselden" : body.source === "manual" ? "elle" : body.source === "health_connect" ? "Health Connect" : "";
       out.push({ name: "Tartı", role: `Vücut ölçümü${how ? ` (${how})` : ""} · son ${Number.isFinite(ms) ? ago(ms) : "--"}` });
     }
     return out;

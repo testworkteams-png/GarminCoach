@@ -1,0 +1,162 @@
+// Yerel tarayıcı örnekleri. Veritabanı ve tarama yanıtları bellekte tutulur.
+module.exports = async function (page) {
+  await page.evaluate(async () => {
+    const uid = state.auth.userId;
+    const check = (ok,msg) => { if (!ok) throw Error(msg); };
+    document.querySelector('[data-vital="sleep"]').click();
+    const metric = document.querySelector("#fm-metric");
+    check(metric.open && metric.querySelectorAll("[data-day]").length === 7,"Ölçüm haftası");
+    metric.querySelector('[data-day="3"]').click();
+    check(metric.textContent.includes("Veri bekleniyor"),"Eksik gün");
+    metric.close();
+    const old = { from:sb.from, can:VitalArcPlan.can, download:downloadTextBlob };
+    const day = getIstanbulTodayIso();
+    const tables = {
+      daily_biometrics:[{log_date:day,steps:8}],
+      manual_biometrics:[{log_date:day,steps:0}],
+      blood_pressure_logs:[{id:"test",measured_at:"2025-01-01T09:01:00Z",systolic:111,diastolic:72,source:"manual"}],
+      hydration_logs:Array.from({length:501},(_,id) => ({id})),
+    };
+    let failure = "", saved = [], files = [];
+    VitalArcPlan.can = () => true;
+    downloadTextBlob = (...args) => files.push(args);
+    sb.from = table => ({
+      select(){ return this; }, eq(){return this;}, order(){return this;}, limit(){return {data:[]};},
+      range(start,end) {
+        const data = tables[table] || [];
+        return { data:data.slice(start,end+1).map(r => ({...r,user_id:uid})),count:data.length,error:failure === table };
+      },
+      insert(rows) { check(table === "blood_pressure_logs","Beklenmedik yazma"); saved.push(...rows); return {}; }
+    });
+    try {
+      check((await readHealthRows("hydration_logs",uid)).length === 501,"Sayfalama");
+      const report = await archiveReport();
+      check(report.rows[0].cells[4] === "0","Elle düzeltme");
+      archiveSource.value = "original";
+      check((await archiveReport()).rows[0].cells[4] === "8","Özgün kayıt");
+      archiveSource.value = "manual";
+      check((await archiveReport()).rows[0].cells[4] === "0","Elle girilenler");
+      archiveSource.value = "all";
+      await exportCsv();
+      check(files.pop()[2].includes('"0"'),"CSV");
+      const deliver = arDeliverPdf;
+      let pdf;
+      try {
+        arDeliverPdf = async blob => { pdf = blob; };
+        await exportArchivePdf();
+        check(pdf && (await pdf.slice(0,4).text()) === "%PDF","PDF üretimi");
+        pdf = null;
+        failure = "body_composition";
+        await exportArchivePdf();
+        check(!pdf,"Eksik PDF");
+      } finally { arDeliverPdf = deliver; }
+      failure = "ecg_records";
+      await exportUserHealthData("json");
+      check(!files.length,"Eksik arşiv");
+      failure = "";
+      await exportUserHealthData("json");
+      const json = JSON.parse(files.pop()[2]);
+      check(json.biometrics[0].steps === 0 && json.biometrics[0].original.steps === 8 && json.hydration_logs.length === 501,"JSON");
+      document.getElementById("toast").classList.remove("show");
+      document.getElementById("med-dose").value = "1 tablet";
+      const slots = document.getElementById("med-times");
+      slots.value = "09:00, 20:00";
+      slots.dispatchEvent(new Event("change"));
+      check(document.querySelectorAll("#med-halves input").length === 2,"Yarım tablet saatleri");
+      let first = "a", second = "b", writes = 0;
+      window.VitalArcHealthConnect = {
+        getStatusJson:()=>JSON.stringify({sdk_code:3,has_core_permissions:true}),
+        getPreferredSource:()=>first, getSecondarySource:()=>second,
+        setPreferredSource:v=>{first=v;writes++;}, setSecondarySource:v=>{second=v;writes++;}
+      };
+      localStorage.setItem("vitalarc_hc_watch_sources", JSON.stringify(["a","b","c"].map((pkg,score)=>({pkg,score}))));
+      VitalArcHC.renderConnectionCard();
+      const select = document.querySelector("#sel-hc-source");
+      select.value = "b";
+      select.dispatchEvent(new Event("change",{bubbles:true}));
+      check(!writes && !document.querySelector("#sel-hc-source-2").value,"Rol önizlemesi");
+      document.querySelector("#settings-hc-source button").click();
+      check(writes === 2 && first === "b" && second === "","Rol kaydı");
+      delete window.VitalArcHealthConnect;
+      localStorage.removeItem("vitalarc_hc_watch_sources");
+      VitalArcHC.renderConnectionCard();
+      const canvas = document.createElement("canvas");
+      canvas.width = 400; canvas.height = 300;
+      const file = await new Promise(resolve => canvas.toBlob(resolve));
+      VitalArcCardio.init({sb,getAuth:()=>state.auth,escapeHtml,apiCall:async body => {
+        check(body.action === "previewBpScreenshot","Salt okunur tarama");
+        return {ok:true,json:async()=>({ok:true,readings:[
+          {date:"2025-01-01",time:"12:00",systolic:111,diastolic:72,pulse_bpm:65},
+          {date:"2025-01-01",time:"",systolic:115,diastolic:70}
+        ]})};
+      }});
+      await VitalArcCardio.uploadBpScreenshot(file);
+      const form = document.querySelector("#bp-review");
+      check(form,document.querySelector("#ecg-sheet-card")?.innerText || "Tarama");
+      const checks = form.querySelectorAll('[type="checkbox"]');
+      check(!saved.length && checks[0].disabled && !form.querySelector('[type="time"]').value,"Eksik saat");
+      check(form.querySelector(".different") && !checks[1].checked,"Kaynak kıyası");
+      const time = form.querySelector('[type="time"]');
+      time.value = "11:00"; time.dispatchEvent(new Event("change",{bubbles:true}));
+      checks[0].click();
+      check(!saved.length && !form.querySelector('[type="submit"]').disabled,"Onay bekliyor");
+      state.auth.userId = "other";
+      form.requestSubmit();
+      state.auth.userId = uid;
+      check(!saved.length,"Hesap değişimi");
+      time.value = ""; time.dispatchEvent(new Event("change",{bubbles:true}));
+      check(!checks[0].checked,"Düzeltmede yeniden onay");
+      window.finishBpTest = async () => {
+        try {
+          checks[1].click();
+          form.requestSubmit();
+          await new Promise(resolve => setTimeout(resolve,30));
+          check(saved.length === 1 && saved[0].measured_at === "2025-01-01T09:00:00.000Z","Seçili satır ve TSİ");
+          document.querySelector("#ecg-sheet").classList.remove("open");
+        } finally {
+          sb.from = old.from; VitalArcPlan.can = old.can; downloadTextBlob = old.download;
+        }
+      };
+    } catch(e) {
+      sb.from = old.from; VitalArcPlan.can = old.can; downloadTextBlob = old.download;
+      throw e;
+    }
+  });
+  for (const width of [320,390,430]) {
+    await page.setViewportSize({width,height:844});
+    for (const theme of ["classic","weather_sunny"]) {
+      await page.evaluate(t => { document.documentElement.dataset.theme = t; },theme);
+      await page.waitForTimeout(120);
+      if (process.env.FRESH_SHOTS) await page.screenshot({animations:"disabled",path:"/private/tmp/va-measure"+width+theme+".png"});
+      await page.evaluate(() => {
+        const card = document.querySelector("#ecg-sheet-card");
+        if (card.scrollWidth > card.clientWidth+1 || !card.clientWidth) throw Error("Tarama genişliği "+innerWidth+" "+card.scrollWidth+" / "+card.clientWidth);
+      });
+    }
+  }
+  await page.evaluate(() => window.finishBpTest());
+  await page.evaluate(() => {
+    window.openProfileTab("health");
+    VitalArcHealthHub.render();
+  });
+  for (const width of [320,390,430]) {
+    await page.setViewportSize({width,height:844});
+    await page.waitForTimeout(140);
+    if (process.env.FRESH_SHOTS) await page.screenshot({animations:"disabled",path:"/private/tmp/va-health"+width+".png"});
+    await page.evaluate(() => {
+      const root = document.querySelector("#hh-root");
+      if (!root.clientWidth || root.scrollWidth > root.clientWidth+1) throw Error("Sağlık matrisi "+root.scrollWidth+" / "+root.clientWidth);
+      window.openQuickAddSheet();
+      document.getElementById("fm-water").open = true;
+    });
+    await page.waitForTimeout(180);
+    if (process.env.FRESH_SHOTS) await page.screenshot({animations:"disabled",path:"/private/tmp/va-add"+width+".png"});
+    await page.evaluate(() => {
+      const sheet = document.querySelector("#quick-add-sheet .bottom-sheet");
+      if (sheet.getBoundingClientRect().top < 0 || !sheet.clientWidth || sheet.scrollWidth > sheet.clientWidth+1) throw Error("Hızlı ekle genişliği "+sheet.scrollWidth+" / "+sheet.clientWidth);
+      window.closeQuickAddSheet();
+    });
+  }
+  await page.evaluate(() => window.openProfileTab("dashboard"));
+  console.log("Fresh arşiv, kaynak ve tarama kontrolleri geçti.");
+};

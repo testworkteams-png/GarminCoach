@@ -40,6 +40,7 @@ window.VitalArcFresh = (() => {
   function reset() {
     attempt++;
     if (!verified) return;
+    metric.close();
     verified = null;
     finishNameEdit();
     nameInput.value = "";
@@ -131,6 +132,50 @@ window.VitalArcFresh = (() => {
   }
 
   const fields = { sleep: "sleep_seconds", hrv: "hrv_nightly_avg", hr: "rhr", stress: "stress_avg", resp_spo2: "spo2_avg" };
+  const metric = document.getElementById("fm-metric");
+  document.getElementById("home-vitals-strip").addEventListener("click", ev => {
+    const tile = ev.target.closest("[data-vital]");
+    if (!tile || !active()) return;
+    const key = tile.dataset.vital;
+    const field = key === "today_live" ? "steps" : fields[key];
+    if (!field && key !== "bb") return;
+    ev.stopPropagation();
+    const series = days(state.biometrics || []);
+    const dates = series.map((_,i) => shiftIsoDate(getIstanbulTodayIso(), i-6));
+    const values = series.map(r => key === "bb" ? r?.raw_payload?.telemetry_extra?.bb_current ?? r?.body_battery_max : r?.[field]);
+    const reference = values.slice(0,6).filter(Number.isFinite);
+    const unit = {sleep:"",hrv:" ms",hr:" bpm",resp_spo2:" %",today_live:" adım"}[key] || "";
+    const format = v => !Number.isFinite(v) ? "—" : key === "sleep" ? fmtSleepHoursCompact(v) : arNum(v,Number.isInteger(v) ? 0 : 1)+unit;
+    const label = tile.querySelector(".vital-tile-lbl").textContent;
+    function draw(index) {
+      const row = series[index], extra = row?.raw_payload?.telemetry_extra;
+      const sourceKey = {today_live:"steps",hr:"rhr",resp_spo2:"spo2"}[key] || key;
+      const source = extra?.field_sources?.[sourceKey]?.s?.join(" + ") ||
+        (field === "steps" && extra?.steps_sources?.used) || extra?.source_app || row?.raw_payload?.source_app;
+      const stages = key === "sleep" ? [["Derin",row?.deep_sleep_seconds],["REM",row?.rem_sleep_seconds],["Hafif",row?.light_sleep_seconds]]
+        .filter(([,v]) => Number.isFinite(v)).map(([name,v]) => `<p>${name} · ${format(v)}</p>`).join("") : "";
+      metric.innerHTML = `<button type="button" class="btn" data-back>‹ Bugün</button>
+        <h2>${escapeHtml(label)}</h2><p>${dates[index]}</p><strong>${format(values[index])}</strong>
+        <p>${values[index] == null ? "Veri bekleniyor" : "Kaynak · "+escapeHtml(source === "all" ? "Health Connect" : source || "Belirtilmemiş")}</p>
+        ${field === "steps" && index === 6 ? `<p>Bugünkü hedef · ${arNum(getUserGoals().steps)} adım</p>` : ""}
+        <div class="fm-days">${dates.map((d,i) => `<button data-day="${i}" aria-pressed="${index === i}" aria-label="${d} · ${format(values[i])}">
+          <i style="height:${values[i] == null ? 0 : Math.max(3,90*values[i]/Math.max(1,...values.filter(Number.isFinite)))}px"></i>${d.slice(-2)}</button>`).join("")}</div>
+        <section class="fm-card">${dates[0]} – ${dates[5]}<p>${reference.length ? reference.length+" kayıtlı gün ortalaması · "+format(reference.reduce((a,b)=>a+b,0)/reference.length) : "Karşılaştırma verisi yok"}</p>${stages}</section>
+        <button type="button" data-graph class="btn btn-primary">Ayrıntılı grafiği aç</button>`;
+    }
+    draw(6);
+    const handler = e => {
+      const target = e.target.closest("button");
+      if (!target) return;
+      if (target.hasAttribute("data-day")) return draw(Number(target.dataset.day));
+      metric.close();
+      if (target.hasAttribute("data-graph")) window.focusHomeMetric(key);
+    };
+    metric.addEventListener("click",handler);
+    metric.addEventListener("close",() => { metric.removeEventListener("click",handler); metric.replaceChildren(); },{once:true});
+    metric.showModal();
+  });
+
   function trend(key, rows, pct) {
     const series = days(rows);
     if (key === "today_live") {

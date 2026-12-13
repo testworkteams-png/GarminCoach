@@ -3575,6 +3575,7 @@ async function syncFromGarminForUser(
         : null;
 
     const telemetryExtra = {
+      source_app: "Garmin",
       bb_current: summary?.bodyBatteryMostRecentValue ?? (bbSeries.length ? bbSeries[bbSeries.length - 1].bb : null),
       bb_during_sleep: summary?.bodyBatteryDuringSleep ?? null,
       bb_at_wake: summary?.bodyBatteryAtWakeTime ?? null,
@@ -7843,7 +7844,8 @@ JSON döndür (başka metin ekleme): {"comment":"..."}`;
 
     // v181 — Tansiyon listesi ekran görüntüsü (Samsung Health Monitor "Tüm değerler" vb.) YZ ile okunur.
     // Samsung saat ölçümlerini Health Connect'e yazmadığı için bu, saatteki ölçümleri almanın yoludur.
-    if (action === "parseBpScreenshot") {
+    if (action === "parseBpScreenshot") return reply({ ok: false, error: "Taramadan önce uygulamayı güncelleyin." }, 409);
+    if (action === "previewBpScreenshot") {
       if (!hasPlanTier(effectiveTier, "pro")) {
         return upgradeRequiredResp(reply, "pro", "Tansiyon Ekran Görüntüsü AI Okuma");
       }
@@ -7872,7 +7874,7 @@ JSON döndür (başka metin ekleme): {"comment":"..."}`;
       const nowIst = new Date(Date.now() + 3 * 3600 * 1000);
       const todayIst = nowIst.toISOString().slice(0, 10);
       const bpPrompt = `Bu bir tansiyon ölçüm listesinin ekran görüntüsü (ör. Samsung Health Monitor "Tüm değerler", Samsung Health, OMRON connect, Withings, Huawei Sağlık, Beurer).
-Bugünün tarihi (Türkiye saati): ${todayIst}. Görüntüde yıl yazmıyorsa bugüne göre en yakın GEÇMİŞ tarihi kullan (gelecek tarih verme).
+Bugünün tarihi (Türkiye saati): ${todayIst}. Yıl veya tarih eksikse date null olsun. Tarih ve saat tahmin etme.
 Türkçe ay kısaltmaları: Oca, Şub, Mar, Nis, May, Haz, Tem, Ağu, Eyl, Eki, Kas, Ara.
 Görüntüdeki HER ölçüm satırını çıkar. Grafik eksenlerini, ortalama/aralık özetlerini (ör. "119-138") ve hedef çizgilerini ölçüm sayma.
 Her ölçüm için: date "YYYY-MM-DD", time "HH:MM" (24 saat; yoksa null), systolic, diastolic, pulse_bpm (yoksa null).
@@ -7934,83 +7936,17 @@ Yalnızca JSON döndür: {"app":"samsung","device_type":"watch","readings":[{"da
         const n = Math.round(Number(v));
         return Number.isFinite(n) && n >= min && n <= max ? n : null;
       };
-      const nowMs = Date.now();
-      const readings: any[] = [];
-      for (const r of rawList.slice(0, 60)) {
-        const date = String(r?.date || "").trim();
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-        const time = /^\d{1,2}:\d{2}$/.test(String(r?.time || "").trim()) ? String(r.time).trim().padStart(5, "0") : "12:00";
-        let ms = Date.parse(`${date}T${time}:00+03:00`);
-        if (!Number.isFinite(ms)) continue;
-        if (ms > nowMs + 36 * 3600 * 1000) {
-          const d = new Date(ms);
-          d.setUTCFullYear(d.getUTCFullYear() - 1);
-          ms = d.getTime();
-        }
-        const sys = intIn(r?.systolic, 60, 260);
-        const dia = intIn(r?.diastolic, 30, 180);
-        if (sys == null || dia == null || dia >= sys) continue;
-        const pulse = intIn(r?.pulse_bpm, 25, 240);
-        if (readings.some((x) => x.ms === ms && x.systolic === sys && x.diastolic === dia)) continue;
-        readings.push({ ms, systolic: sys, diastolic: dia, pulse_bpm: pulse });
-      }
-      if (!readings.length) {
-        if (partTotal > 1) return reply({ ok: true, added: 0, skipped: 0, app: shotApp || null, readings: [] });
-        return reply({ ok: false, error: "Görüntüde tansiyon ölçümü bulunamadı. Ölçüm listesinin göründüğü ekranı paylaş." }, 422);
-      }
-
-      const minMs = Math.min(...readings.map((x) => x.ms));
-      const maxMs = Math.max(...readings.map((x) => x.ms));
-      const { data: existingRows } = await supabase
-        .from("blood_pressure_logs")
-        .select("id, measured_at, systolic, diastolic, pulse_bpm")
-        .eq("user_id", userId)
-        .gte("measured_at", new Date(minMs - 5 * 60 * 1000).toISOString())
-        .lte("measured_at", new Date(maxMs + 5 * 60 * 1000).toISOString())
-        .limit(1000);
-      const existing = (existingRows || []).map((e: any) => ({ ...e, ms: Date.parse(e.measured_at) }));
-
-      let added = 0;
-      let skipped = 0;
-      const out: any[] = [];
-      for (const r of readings.sort((a, b) => b.ms - a.ms)) {
-        // Aynı ölçüm: ±2 dk içinde aynı büyük/küçük değer (OMRON ile saatin 2 dk arayla ayrı ölçümleri karışmasın).
-        const match = existing.find(
-          (e: any) => Math.abs(e.ms - r.ms) < 2 * 60 * 1000 && Number(e.systolic) === r.systolic && Number(e.diastolic) === r.diastolic
-        );
-        const iso = new Date(r.ms).toISOString();
-        if (match) {
-          skipped++;
-          if (match.pulse_bpm == null && r.pulse_bpm != null) {
-            await supabase.from("blood_pressure_logs").update({ pulse_bpm: r.pulse_bpm }).eq("id", match.id).eq("user_id", userId);
-          }
-          out.push({ measured_at: iso, systolic: r.systolic, diastolic: r.diastolic, pulse_bpm: r.pulse_bpm, status: "exists" });
-          continue;
-        }
-        const { error: insErr } = await supabase.from("blood_pressure_logs").insert({
-          user_id: userId,
-          measured_at: iso,
-          systolic: r.systolic,
-          diastolic: r.diastolic,
-          pulse_bpm: r.pulse_bpm,
-          source: "screenshot_ai",
-          origin_app: shotOrigin,
-          measurement_location: shotLocation,
-        });
-        if (insErr) {
-          if (insErr.code === "23505") {
-            skipped++;
-            out.push({ measured_at: iso, systolic: r.systolic, diastolic: r.diastolic, pulse_bpm: r.pulse_bpm, status: "exists" });
-          } else {
-            out.push({ measured_at: iso, systolic: r.systolic, diastolic: r.diastolic, pulse_bpm: r.pulse_bpm, status: "error" });
-          }
-          continue;
-        }
-        added++;
-        existing.push({ ms: r.ms, systolic: r.systolic, diastolic: r.diastolic, pulse_bpm: r.pulse_bpm });
-        out.push({ measured_at: iso, systolic: r.systolic, diastolic: r.diastolic, pulse_bpm: r.pulse_bpm, status: "added" });
-      }
-      return reply({ ok: true, added, skipped, app: shotApp || null, readings: out });
+      // Önizleme salt okunur. Eksik zamanı kullanıcı tamamlar.
+      const readings = rawList.slice(0, 60).map((r: any) => ({
+        date: /^\d{4}-\d{2}-\d{2}$/.test(r?.date) ? r.date : "",
+        time: /^([01]?\d|2[0-3]):[0-5]\d$/.test(r?.time) ? String(r.time).padStart(5, "0") : "",
+        systolic: intIn(r?.systolic, 60, 260),
+        diastolic: intIn(r?.diastolic, 30, 180),
+        pulse_bpm: intIn(r?.pulse_bpm, 25, 240),
+        origin_app: shotOrigin,
+        measurement_location: shotLocation,
+      }));
+      return reply({ ok: true, app: shotApp || null, readings, truncated: rawList.length > readings.length });
     }
 
     if (action === "parseEcgDocument") {
@@ -8879,8 +8815,8 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
             body_water_pct: clampOptNum(rec.body_water_pct, 20, 85, false),
             bmr_kcal: clampOptNum(rec.bmr_kcal, 500, 5000, true),
             source: "health_connect",
-            garmin_synced: true,
-            garmin_synced_at: new Date().toISOString(),
+            garmin_synced: false,
+            garmin_synced_at: null,
           });
           if (!bodyInsErr) {
             syncedBody++;

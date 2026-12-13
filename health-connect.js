@@ -218,7 +218,7 @@
       note = "Yedek saat seçimi ve 2 saat sınırı için VitalArc uygulamasını güncelle (<strong>v1.0.33+</strong>).";
     } else {
       note =
-        "Uyku, antrenman ve nabız yalnızca bu iki saatten alınır: çakışmada <strong>ana saat</strong> esas alınır, <strong>yedek saat</strong> yalnızca boşlukları doldurur (ör. ana saat şarjdayken). Adım, kalori, tartı ve adet kayıtları etkilenmez." +
+        "Uyku, antrenman ve nabız yalnızca bu iki saatten alınır: çakışmada <strong>ana saat</strong> esas alınır, <strong>yedek saat</strong> yalnızca boşlukları doldurur (ör. ana saat şarjdayken). Dönemde seçili saatler adım yazıyorsa günlük sıra ana → yedek → mevcut kaydı koru. İkisi de yazmıyorsa Health Connect toplamı kullanılır. Kalori ve aksesuarlar ayrı değerlendirilir." +
         (ignored.length ? `<br>Yok sayılıyor: <strong>${esc(ignored.join(", "))}</strong>` : "");
     }
 
@@ -234,6 +234,54 @@
         </div>
       </div>
       <div class="st-status-note" style="margin-top:6px;">${note}</div>`;
+    if (window.VitalArcFresh?.active() && canPrimary && canSecondary) {
+      const first = box.querySelector("#sel-hc-source");
+      const second = box.querySelector("#sel-hc-source-2");
+      const apply = document.createElement("button");
+      apply.type = "button";
+      apply.className = "btn btn-primary";
+      apply.textContent = "Rolleri uygula";
+      apply.disabled = true;
+      const effect = document.createElement("p");
+      const labels = opts.map(sourceLabel);
+      const preview = () => {
+        const main = first.value || autoPrimary;
+        const prev = second.value;
+        second.innerHTML = '<option value="">Otomatik</option><option value="none">Yedek yok</option>' +
+          opts.map((pkg,i) => pkg === main ? "" : `<option value="${esc(pkg)}">${esc(labels[i])}</option>`).join("");
+        second.value = prev === main ? "" : prev;
+        const backup = second.value === "none" ? "" : second.value || (autoSecondary === main ? "" : autoSecondary);
+        effect.textContent = "Adım önceliği · " + (main ? sourceLabel(main) : "Otomatik") +
+          (backup ? " → "+sourceLabel(backup) : second.value === "none" ? " · yedek yok" : " → otomatik yedek") +
+          " · Bu telefonda son 14 gün yeniden okunur.";
+        apply.disabled = first.value === primary && second.value === secondary;
+      };
+      for (const el of [first,second]) {
+        delete el.dataset.hcAction;
+        el.addEventListener("change",preview);
+      }
+      if (watch.length >= 3) {
+        const rank = document.createElement("details");
+        rank.innerHTML = "<summary>Otomatik sıralama</summary>" + [...watch].sort((a,b) => b.score-a.score).map(w => esc(sourceLabel(w.pkg))).join(" → ");
+        box.append(rank);
+      }
+      preview();
+      box.append(effect,apply);
+      apply.addEventListener("click", () => {
+        const b = hcBridge();
+        try {
+          b.setPreferredSource(first.value);
+          b.setSecondarySource(second.value);
+          if (b.getPreferredSource() !== first.value || b.getSecondarySource() !== second.value) throw Error();
+        } catch (_) {
+          try { b.setPreferredSource(primary); b.setSecondarySource(secondary); } catch (_) {}
+          toast("Saat rolleri doğrulanamadı. Seçimleri kontrol et.");
+          return renderConnectionCard();
+        }
+        renderConnectionCard();
+        syncNow({days:14,silent:false});
+      });
+    }
     box.classList.remove("hidden");
   }
 
@@ -450,6 +498,13 @@
       badgeEl.className = badgeCls;
     }
     if (hintEl) {
+      if (window.VitalArcFresh?.active()) {
+        const next = !nativeOk ? "Android uygulamasından aç" : !st.has_core_permissions ? badgeTxt :
+          st.last_bg_sync_error ? "Bağlantıyı kontrol et" : "İzinler açık";
+        hintHtml = `<strong>${esc(next)}</strong><details><summary>Veri yolu</summary>
+          Saat → saat uygulaması → Health Connect → VitalArc<br>${hintHtml}
+          ${nativeOk ? '<button class="btn" type="button" data-hcd-act="open">Ölçümleri kontrol et</button>' : ""}</details>`;
+      }
       hintEl.innerHTML = hintHtml;
       hintEl.dataset.state = st.has_core_permissions || integ?.connection_status === "CONNECTED" ? "ok" : nativeOk ? "warn" : "idle";
     }
