@@ -644,7 +644,7 @@ async function loadAllData() {
   const uid = state.auth.userId;
 
   const task = (async () => {
-    const [settingsRes, bioRes, actRes, weekRes, monthRes, notifRes, logsRes, intRes, hydRes, bpRes, ecgRes] = await Promise.all([
+    const [settingsRes, bioRes, actRes, weekRes, monthRes, notifRes, logsRes, intRes, hydRes, bpRes, ecgRes, manualRes] = await Promise.all([
       sb.from("athlete_settings").select("*").eq("user_id", uid).maybeSingle(),
       sb.from("daily_biometrics").select("*").eq("user_id", uid).order("log_date", { ascending: false }).limit(14),
       sb.from("activities").select(ACTIVITY_LIST_COLS).eq("user_id", uid).order("start_time_local", { ascending: false }).limit(200),
@@ -656,6 +656,7 @@ async function loadAllData() {
       sb.from("hydration_logs").select("id,amount_ml,log_date").eq("user_id", uid).gte("log_date", hydrationWindowStart()).then((r) => r, () => ({ data: [] })),
       sb.from("blood_pressure_logs").select("*").eq("user_id", uid).order("measured_at", { ascending: false }).limit(60).then((r) => r, () => ({ data: [] })),
       sb.from("ecg_records").select("*").eq("user_id", uid).order("recorded_at", { ascending: false }).limit(40).then((r) => r, () => ({ data: [] })),
+      sb.from("manual_biometrics").select("*").eq("user_id", uid).order("log_date", { ascending: false }).limit(365),
     ]);
 
     if (!state.auth.authenticated || state.auth.userId !== uid) return;
@@ -665,6 +666,7 @@ async function loadAllData() {
     );
     state.settings = settingsRes.data || null;
     state.biometrics = bioRes.data || [];
+    state.manualBiometrics = manualRes.data || [];
     state.activities = (actRes.data || []).map((a) =>
       prevTsMap.has(a.activity_id) ? { ...a, ...prevTsMap.get(a.activity_id) } : a
     );
@@ -8901,16 +8903,22 @@ function arDetailHtml(iso, b, bp, w) {
   const line = (k, v, src) =>
     v == null ? "" : `<div class="ar-dl"><span>${escapeHtml(k)}</span><strong class="mono">${escapeHtml(v)}</strong>${src ? `<em>${escapeHtml(src)}</em>` : ""}</div>`;
   const watch = arWatchSource();
+  const source = key => {
+    if (b?.manual?.[key] == null) return watch;
+    const original = b.original?.[key];
+    return original == null ? "Elle girildi" : `Elle · önceki ${arNum(original)}`;
+  };
   let html = "";
   if (b) {
     const sleep = arHm(b.sleep_seconds);
     html += `<div class="ar-dgroup">${[
       line("Hazırlık", arNum(b.readiness_score), watch),
-      line("Uyku", sleep ? `${sleep}${b.sleep_score != null ? ` · puan ${b.sleep_score}` : ""}` : null, watch),
-      line("HRV", b.hrv_nightly_avg != null ? `${arNum(b.hrv_nightly_avg)} ms` : null, watch),
-      line("Dinlenik nabız", b.rhr != null ? `${arNum(b.rhr)} atım/dk` : null, watch),
-      line("Adım", arNum(b.steps), b.steps_manual === true ? "Elle girildi" : watch),
-      line("Vücut pili", b.body_battery_max != null ? `en yüksek ${arNum(b.body_battery_max)}` : null, watch),
+      line("Uyku", sleep, watch),
+      line("Uyku puanı", arNum(b.sleep_score), source("sleep_score")),
+      line("HRV", b.hrv_nightly_avg != null ? `${arNum(b.hrv_nightly_avg)} ms` : null, source("hrv_nightly_avg")),
+      line("Dinlenik nabız", b.rhr != null ? `${arNum(b.rhr)} atım/dk` : null, source("rhr")),
+      line("Adım", arNum(b.steps), b.steps_manual === true ? "Elle girildi" : source("steps")),
+      line("Vücut pili", b.body_battery_max != null ? `en yüksek ${arNum(b.body_battery_max)}` : null, source("body_battery_max")),
       line("SpO2", b.spo2_avg != null ? `%${arNum(b.spo2_avg)}` : null, watch),
       line("Solunum", b.sleep_respiration_avg != null ? `${arNum(b.sleep_respiration_avg, 1)} /dk` : null, watch),
     ].join("")}</div>`;
@@ -8935,6 +8943,10 @@ function arCollect() {
   const todayIso = getIstanbulTodayIso();
   const fromIso = new Date(Date.parse(`${todayIso}T12:00:00Z`) - (AR_STATE.range - 1) * 864e5).toISOString().slice(0, 10);
   const bioMap = new Map((state.biometrics || []).map((b) => [String(b.log_date || "").slice(0, 10), b]));
+  for (const manual of state.manualBiometrics || []) {
+    if (manual.user_id !== state.auth.userId) continue;
+    bioMap.set(manual.log_date, archiveBiometrics(bioMap.get(manual.log_date), manual));
+  }
   const bpMap = arGroupByIstDay(window.VitalArcCardio?.getBpLogs?.());
   const wMap = arGroupByIstDay(window.GarminBodyScale?.getRecords?.());
   const cols = AR_COLS[AR_STATE.metric] || AR_COLS.all;
@@ -8959,7 +8971,13 @@ function renderArchiveNow() {
       const bp = bpMap.get(iso);
       const w = wMap.get(iso);
       const cells = cols.map(([, get]) => get(b, bp, w));
-      if (cells.every((c) => c == null)) return "";
+      if (cells.every((c) => c == null)) {
+        if (AR_STATE.metric !== "all" || (b?.manual?.sleep_score == null && b?.manual?.body_battery_max == null)) return "";
+        return `<button type="button" class="ar-row" data-ar-day="${escapeHtml(iso)}" aria-expanded="${AR_STATE.open === iso}">
+          <span class="ar-day">${escapeHtml(arDayLabel(iso, todayIso, yIso))}</span>
+          <span style="grid-column:2/-1">Elle girilen ölçümler</span>
+        </button>${AR_STATE.open === iso ? arDetailHtml(iso, b, bp, w) : ""}`;
+      }
       const open = AR_STATE.open === iso;
       return `<button type="button" class="ar-row${open ? " is-open" : ""}" style="${tpl}" data-ar-day="${escapeHtml(iso)}" aria-expanded="${open}">
           <span class="ar-day">${escapeHtml(arDayLabel(iso, todayIso, yIso))}</span>
@@ -10174,9 +10192,53 @@ window.openWorkoutModal = () => {
   state._wkPresetRot = null;
   document.getElementById("workout-modal").classList.add("open");
 };
+const biometricFields = {
+  body_battery_max: "b-bb", sleep_score: "b-sleep", hrv_nightly_avg: "b-hrv",
+  rhr: "b-rhr", steps: "b-steps",
+};
+
+function archiveBiometrics(device, manual) {
+  const row = { ...device, manual, original: device };
+  for (const key of Object.keys(biometricFields)) {
+    if (manual?.[key] != null) row[key] = manual[key];
+  }
+  return row;
+}
+
+const bioDate = document.getElementById("b-date");
+const bioForm = bioDate.form;
+let bioDraft;
+async function loadBiometricDay() {
+  const date = bioDate.value;
+  const uid = state.auth.userId;
+  const draft = bioDraft = { date, uid };
+  bioForm.querySelector('[type="submit"]').disabled = true;
+  for (const id of Object.values(biometricFields)) {
+    const input = document.getElementById(id);
+    input.value = "";
+    input.disabled = true;
+    input.placeholder = "—";
+  }
+  if (!uid || !date || !bioDate.validity.valid) return;
+  const read = (table) => sb.from(table).select(table === "daily_biometrics" ? Object.keys(biometricFields).join(",") : "*").eq("user_id", uid).eq("log_date", date).maybeSingle();
+  const [device, manual] = await Promise.all([read("daily_biometrics"), read("manual_biometrics")]);
+  if (draft !== bioDraft || state.auth.userId !== uid) return;
+  if (device.error || manual.error) return showToast("Ölçümler okunamadı. Formu yeniden aç.");
+  draft.row = archiveBiometrics(device.data, manual.data);
+  for (const [key, id] of Object.entries(biometricFields)) {
+    const input = document.getElementById(id);
+    input.disabled = false;
+    input.placeholder = String(draft.row[key] ?? "—");
+  }
+  bioForm.querySelector('[type="submit"]').disabled = false;
+}
+bioDate.addEventListener("change", loadBiometricDay);
 window.openBiometricModal = () => {
-  document.getElementById("b-date").value = getIstanbulTodayIso();
+  bioDate.disabled = false;
+  bioForm.querySelector('[type="button"]').disabled = false;
+  bioDate.value = bioDate.max = getIstanbulTodayIso();
   document.getElementById("biometric-modal").classList.add("open");
+  loadBiometricDay();
 };
 window.closeModals = () => {
   document.getElementById("workout-modal")?.classList.remove("open");
@@ -10236,27 +10298,35 @@ window.submitWorkoutModal = async (ev) => {
 
 window.submitBiometricModal = async (ev) => {
   ev.preventDefault();
-  const payload = {
-    action: "upsertBiometric",
-    log_date: document.getElementById("b-date").value,
-    body_battery_max: Number(document.getElementById("b-bb").value),
-    sleep_score: Number(document.getElementById("b-sleep").value),
-    hrv_nightly_avg: Number(document.getElementById("b-hrv").value),
-    rhr: Number(document.getElementById("b-rhr").value),
-    steps: Number(document.getElementById("b-steps").value),
-  };
-  closeModals();
-  showToast("Biyometri kaydediliyor...");
+  const draft = bioDraft;
+  if (!draft?.row || draft.uid !== state.auth.userId || draft.date !== bioDate.value || draft.saving) return;
+  const changes = {}, previous = {}, preview = [];
+  for (const [key, id] of Object.entries(biometricFields)) {
+    const input = document.getElementById(id);
+    if (!input.value || input.valueAsNumber === draft.row[key]) continue;
+    previous[key] = draft.row[key] ?? null;
+    changes[key] = input.valueAsNumber;
+    preview.push(`${input.labels[0].textContent}  ${previous[key] ?? "—"} → ${changes[key]}`);
+  }
+  if (!preview.length) return showToast("Değişiklik yok.");
+  if (!window.confirm([draft.date, ...preview, "Değişiklikler kaydedilsin mi?"].join("\n"))) return;
+  draft.saving = true;
+  for (const el of bioForm.elements) el.disabled = true;
   try {
-    const res = await apiCall(payload);
+    const res = await apiCall({ action: "saveManualBiometrics", log_date: draft.date,
+      revision: draft.row.manual?.revision ?? 0, changes, previous });
     const json = await res.json().catch(() => ({}));
-    if (!res.ok || json.ok === false || !json.bio) {
-      throw new Error(json.error || `HTTP ${res.status}`);
-    }
-    await loadAllData();
-    showToast(`Hazırlık skoru hesaplandı: ${json.bio.readiness_score}/100`);
+    if (!res.ok || !json.ok || !json.bio) throw new Error(json.error || "Kayıt doğrulanamadı.");
+    if (draft.uid !== state.auth.userId) return;
+    if (bioDraft === draft) document.getElementById("biometric-modal").classList.remove("open");
+    state.manualBiometrics = [...(state.manualBiometrics || []).filter(r => r.log_date !== draft.date), json.bio];
+    renderArchiveNow();
+    showToast("Günlük ölçüm kaydedildi.");
   } catch (err) {
-    showToast(`Hata: ${err.message}`);
+    showToast(err.message);
+  } finally {
+    draft.saving = false;
+    if (bioDraft === draft) for (const el of bioForm.elements) el.disabled = false;
   }
 };
 
@@ -11482,6 +11552,8 @@ window.logoutApp = async function () {
   state.settings = null;
   window.VitalArcAccountDelete?.checkPending?.();
   state.biometrics = [];
+  state.manualBiometrics = [];
+  bioDraft = null;
   state.activities = [];
   state.weekly = null;
   state.monthly = null;

@@ -7334,48 +7334,52 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
     }
 
     if (action === "upsertBiometric") {
-      const logDate = String(body.log_date || ist.dateStr).trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(logDate)) {
-        return reply({ ok: false, error: "Geçersiz tarih formatı (YYYY-AA-GG beklenir)." }, 400);
-      }
-      const clampNum = (raw: any, def: number, min: number, max: number) => {
-        const n = raw != null && raw !== "" ? Number(raw) : def;
-        if (!Number.isFinite(n)) return def;
-        return Math.min(max, Math.max(min, n));
-      };
-      const bbMax = clampNum(body.body_battery_max, 88, 0, 100);
-      const sleepScore = clampNum(body.sleep_score, 82, 0, 100);
-      const hrvAvg = clampNum(body.hrv_nightly_avg, 64, 1, 300);
-      const rhr = clampNum(body.rhr, 46, 20, 220);
-      const readiness = calculateReadinessScore(bbMax, sleepScore, hrvAvg, rhr, settings);
-      const readinessStatus = getReadinessStatus(readiness);
+      return reply({ ok: false, error: "Günlük ölçüm için uygulamayı yenile." }, 409);
+    }
 
-      const bioRow: Record<string, any> = {
-        user_id: userId,
-        log_date: logDate,
-        body_battery_max: bbMax,
-        sleep_score: sleepScore,
-        hrv_nightly_avg: hrvAvg,
-        rhr,
-        sleep_respiration_avg: clampNum(body.sleep_respiration_avg, 15.6, 5, 60),
-        sleep_stress_avg: clampNum(body.sleep_stress_avg, 17.5, 0, 100),
-        skin_temp_deviation: clampNum(body.skin_temp_deviation, 0.08, -10, 10),
-        spo2_avg: clampNum(body.spo2_avg, 96.4, 50, 100),
-        steps: Math.round(clampNum(body.steps, 9500, 0, 200000)),
-        steps_manual: true, // v101 — elle girilen adım Mücadele yarışına sayılmaz
-        readiness_score: readiness,
-        readiness_status: readinessStatus,
-        updated_at: new Date().toISOString(),
-      };
-      bioRow.red_flags = detectRedFlags(bioRow, settings);
-
-      const { error: bioUpdErr } = await supabase.from("daily_biometrics").upsert(bioRow, { onConflict: "user_id,log_date" });
-      if (bioUpdErr) {
-        console.error("upsertBiometric err:", bioUpdErr);
-        return reply({ ok: false, error: "Biyometri kaydı güncellenemedi." }, 400);
+    if (action === "saveManualBiometrics") {
+      const { log_date: logDate, changes, previous, revision } = body;
+      if (typeof logDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(logDate) ||
+          logDate < "0001-01-01" || logDate > ist.dateStr || !Number.isFinite(Date.parse(logDate)) ||
+          new Date(logDate).toISOString().slice(0, 10) !== logDate) {
+        return reply({ ok: false, error: "Geçersiz tarih." }, 400);
       }
-      await supabase.from("sync_logs").insert({ user_id: userId, job_type: "MANUAL_BIOMETRIC", status: "OK", details: { logDate, readiness } });
-      return reply({ ok: true, bio: bioRow });
+      const limits: Record<string, number[]> = {
+        body_battery_max: [0, 100], sleep_score: [0, 100], hrv_nightly_avg: [1, 300],
+        rhr: [20, 220], steps: [0, 200000],
+      };
+      if (!changes || typeof changes !== "object" || Array.isArray(changes) || !Object.keys(changes).length ||
+          !previous || !Number.isSafeInteger(revision) || revision < 0) {
+        return reply({ ok: false, error: "Ölçüm bilgisi eksik." }, 400);
+      }
+      const keys = Object.keys(changes);
+      for (const key of keys) {
+        const value = changes[key];
+        if (!Object.hasOwn(limits, key) || !Number.isInteger(value) || value < limits[key][0] || value > limits[key][1]) {
+          return reply({ ok: false, error: "Geçersiz ölçüm." }, 400);
+        }
+      }
+      const day = (table: string) => supabase.from(table).select("*").eq("user_id", userId).eq("log_date", logDate).maybeSingle();
+      const [device, manual] = await Promise.all([day("daily_biometrics"), day("manual_biometrics")]);
+      const conflict = () => reply({ ok: false, error: "Kayıt değişti. Formu yeniden açıp kontrol et." }, 409);
+      if (device.error || manual.error) return reply({ ok: false, error: "Ölçümler okunamadı." }, 500);
+      if ((manual.data?.revision ?? 0) !== revision) return conflict();
+      const patch: Record<string, number | null> = {};
+      for (const key of keys) {
+        const original = device.data?.[key] ?? null;
+        const current = manual.data?.[key] ?? original;
+        if (previous[key] !== current) return conflict();
+        if (changes[key] !== current) patch[key] = changes[key] === original ? null : changes[key];
+      }
+      if (!Object.keys(patch).length) return reply({ ok: false, error: "Değişiklik yok." }, 400);
+      const table = supabase.from("manual_biometrics");
+      const write = revision
+        ? table.update({ ...patch, revision: revision + 1 }).eq("user_id", userId).eq("log_date", logDate).eq("revision", revision)
+        : table.insert({ ...patch, user_id: userId, log_date: logDate });
+      const { data, error } = await write.select("*").maybeSingle();
+      if (error?.code === "23505" || (!error && !data)) return conflict();
+      if (error) return reply({ ok: false, error: "Ölçüm kaydedilemedi." }, 500);
+      return reply({ ok: true, bio: data });
     }
 
     if (action === "logWorkout") {

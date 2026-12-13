@@ -3250,17 +3250,17 @@
       <div class="card-header">
         <div>
           <div class="card-title" id="biometric-modal-title">Günlük Biyometri Kaydet / Güncelle</div>
-          <div class="card-sub">Hazırlık skoru (%30 BB + %30 Uyku + %25 HRV + %15 RHR) otomatik hesaplanır</div>
+          <div class="card-sub">Boş alanlar değişmez. Hazırlık ve Mücadele cihaz verisini kullanır.</div>
         </div>
         <button type="button" class="va-close-btn" data-on-click="closeModals()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <form class="form-grid" data-on-submit="submitBiometricModal(event)">
-        <div class="field"><label>Tarih</label><input id="b-date" type="date" required /></div>
-        <div class="field"><label>Body Battery Maks</label><input id="b-bb" type="number" value="90" min="0" max="100" /></div>
-        <div class="field"><label>Uyku Skoru</label><input id="b-sleep" type="number" value="84" min="0" max="100" /></div>
-        <div class="field"><label>Gece Kalp Dengesi · HRV (puan)</label><input id="b-hrv" type="number" value="65" /></div>
-        <div class="field"><label>Dinlenik Nabız (atım/dk)</label><input id="b-rhr" type="number" value="46" /></div>
-        <div class="field"><label>Adım</label><input id="b-steps" type="number" value="9800" /></div>
+        <div class="field"><label for="b-date">Tarih</label><input id="b-date" type="date" required /></div>
+        <div class="field"><label for="b-bb">Vücut pili · en yüksek</label><input id="b-bb" type="number" min="0" max="100" placeholder="—" /></div>
+        <div class="field"><label for="b-sleep">Uyku puanı</label><input id="b-sleep" type="number" min="0" max="100" placeholder="—" /></div>
+        <div class="field"><label for="b-hrv">Gece HRV (ms)</label><input id="b-hrv" type="number" min="1" max="300" placeholder="—" /></div>
+        <div class="field"><label for="b-rhr">Dinlenik nabız (atım/dk)</label><input id="b-rhr" type="number" min="20" max="220" placeholder="—" /></div>
+        <div class="field"><label for="b-steps">Adım</label><input id="b-steps" type="number" min="0" max="200000" placeholder="—" /></div>
         <div style="grid-column:1/-1; display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
           <button type="button" class="btn" data-on-click="closeModals()">İptal</button>
           <button type="submit" class="btn btn-primary">Kaydet</button>
