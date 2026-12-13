@@ -28,12 +28,15 @@ window.VitalArcFresh = (() => {
     document.getElementById("fresh-signature").hidden = !signature.checked;
     if (!fresh) document.getElementById("fresh-dismiss").click();
     VitalArcHealthDetail.reset();
+    VitalArcSport.reset();
     if (state.settings) {
       renderNotifications();
       VitalArcHealthHub.render();
       GarminCycle.renderHealthPanel();
       VitalArcHealthDetail.impact();
       renderDashboard();
+      renderWorkouts();
+      renderReportSummary();
       window.VitalArcPlan.renderAccountPlanCard();
       window.VitalArcUpdater.renderSettingsCard();
       window.VitalArcPickers.render();
@@ -48,6 +51,7 @@ window.VitalArcFresh = (() => {
     metric.close();
     VitalArcHealthDetail.reset();
     FreshReminders.reset();
+    VitalArcSport.reset();
     verified = null;
     finishNameEdit();
     nameInput.value = "";

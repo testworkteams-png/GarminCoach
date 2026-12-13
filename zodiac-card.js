@@ -101,7 +101,7 @@
     const arrow = diff === 0 ? "→" : diff > 0 ? "↑" : "↓";
     return {
       value: `${fmtNum(start)} <span class="age-arrow ${cls}">${arrow}</span> ${fmtNum(end)}`,
-      sub: `${unit} · ilk → son 3 hafta`,
+      sub: window.VitalArcFresh?.active() ? `${unit} · ilk ve son 21 kayıt` : `${unit} · ilk → son 3 hafta`,
     };
   }
 
@@ -115,11 +115,13 @@
     tiles.push(tile("Toplam süre", `${fmtNum(st.total_hours, 1)} <small>sa</small>`));
     if (st.avg_sleep_h != null) tiles.push(tile("Ort. uyku", `${fmtNum(st.avg_sleep_h, 1)} <small>sa</small>`, st.avg_sleep_score ? `skor ${esc(st.avg_sleep_score)}` : ""));
     if (st.avg_steps != null) tiles.push(tile("Ort. adım", fmtNum(st.avg_steps), "günlük"));
+    const fresh = window.VitalArcFresh?.active();
+    const summaryCount = tiles.length;
     const rhr = trend(st.rhr_start, st.rhr_end, "atım/dk", true);
-    if (rhr) tiles.push(tile("Dinlenik nabız", rhr.value, rhr.sub));
+    if (rhr && (!fresh || st.data_days >= 42)) tiles.push(tile("Dinlenik nabız", rhr.value, rhr.sub));
     const hrv = trend(st.hrv_start, st.hrv_end, "ms", false);
-    if (hrv) tiles.push(tile("HRV", hrv.value, hrv.sub));
-    if (st.vo2_max_best != null) tiles.push(tile("En iyi VO₂max", fmtNum(st.vo2_max_best)));
+    if (hrv && (!fresh || st.data_days >= 42)) tiles.push(tile("HRV", hrv.value, hrv.sub));
+    if (st.vo2_max_best != null) tiles.push(tile("En iyi VO₂max", fmtNum(st.vo2_max_best)+(fresh ? " ml/kg/dk" : "")));
     if (st.fitness_age_latest != null) {
       tiles.push(tile("Fitness yaşı", fmtNum(st.fitness_age_latest), `gerçek yaş ${esc(report.new_age)}`));
     }
@@ -142,8 +144,10 @@
           <div class="age-report-cov mono">${coverage}</div>
         </div>
         <div class="age-report-note">${esc(report.note || "")}</div>
-        <div class="age-tiles">${tiles.join("")}</div>
-        ${topType}${longest}
+        ${fresh ? `<h3>Yılın özeti</h3><div class="age-tiles">${tiles.slice(0,summaryCount).join("")}</div>
+          ${topType || longest ? `<details class="fm-card"><summary>Anılar</summary>${topType}${longest}</details>` : ""}
+          ${tiles.length > summaryCount ? `<details class="fm-card"><summary>Değişim ve kondisyon</summary><div class="age-tiles">${tiles.slice(summaryCount).join("")}</div></details>` : ""}`
+          : `<div class="age-tiles">${tiles.join("")}</div>${topType}${longest}`}
       </div>`;
   }
 
@@ -161,8 +165,10 @@
     show("age-report-modal");
     try {
       if (typeof apiCall !== "function") throw new Error("Oturum bulunamadı.");
-      const res = await apiCall({ action: "ageYearReport" });
+      const session = state.auth;
+      const res = await apiCall({ action: "ageYearReport", fresh: !!window.VitalArcFresh?.active() });
       const json = await res.json();
+      if (session !== state.auth) return;
       if (!res.ok || json.ok === false || !json.report) throw new Error(json.error || "Rapor hazırlanamadı.");
       renderReport(json.report);
     } catch (err) {

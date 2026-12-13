@@ -747,5 +747,12 @@
     if (_lastState) render(_lastState);
   }
 
-  window.VitalArcFinding = { render, revealFirst, _test: { buildCtx, relTemplates, devFindings, compare, tertiles } };
+  function stepComparison(pairs) {
+    const limits = tertiles(pairs.map(p=>Number(p.x)));
+    if (!limits) return null;
+    return compare(pairs.map(p=>({x:Number(p.x),y:Number(p.y)})),
+      x=>x<=limits.lo ? "risk" : x>=limits.hi ? "ref" : null, METRICS.rhr);
+  }
+
+  window.VitalArcFinding = { stepComparison, render, revealFirst, _test: { buildCtx, relTemplates, devFindings, compare, tertiles } };
 })();

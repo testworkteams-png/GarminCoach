@@ -628,9 +628,10 @@ async function loadRemainingBiometrics(uid) {
     state.biometrics = [...(state.biometrics || []), ...extra].sort((a, b) =>
       String(b.log_date || "").localeCompare(String(a.log_date || ""))
     );
+    if (window.VitalArcFresh?.active()) state._dirtyTabs.add("workouts");
     ["dashboard", "weekly", "archive"].forEach((t) => state._dirtyTabs.add(t));
     const curTab = state._activeTab || "dashboard";
-    if (curTab === "weekly" || curTab === "archive") {
+    if (curTab === "weekly" || curTab === "archive" || (curTab === "workouts" && window.VitalArcFresh?.active())) {
       renderTabContent(curTab);
     } else if (curTab === "dashboard" && document.getElementById("lab-carousel-section")?.classList.contains("is-open")) {
       renderDashboard();
@@ -673,6 +674,7 @@ async function loadAllData() {
       prevTsMap.has(a.activity_id) ? { ...a, ...prevTsMap.get(a.activity_id) } : a
     );
     if (state.activities.length > 0 && !state.activities.some((a) => a.activity_id === state.selectedActivityId)) {
+      if (window.VitalArcFresh?.active()) state.workoutViewMode = "list";
       state.selectedActivityId = state.activities[0].activity_id;
     }
     state.weekly = weekRes.data?.[0] || null;
@@ -1483,7 +1485,7 @@ function renderHomeLiveCockpit(latest) {
   const todayActiveKcal = todayRec.active_kilocalories ?? todayMet.active_kcal ?? null;
   const todayTotalKcal =
     todayMet.total_kcal ??
-    (todayActiveKcal != null ? Number(todayActiveKcal) + Number(todayMet.bmr_kcal || 1680) : null);
+    (todayActiveKcal != null && !window.VitalArcFresh?.active() ? Number(todayActiveKcal) + Number(todayMet.bmr_kcal || 1680) : null);
   const todayFloorGoal = Number(todayFl.goal ?? 10);
   const todayFloorsNum = todayFl.ascended != null ? Number(todayFl.ascended) : null;
   const todayFloorPct = todayFloorsNum != null ? Math.round((todayFloorsNum / Math.max(1, todayFloorGoal)) * 100) : 0;
@@ -1507,7 +1509,7 @@ function renderHomeLiveCockpit(latest) {
   const closingActive = closingRec.active_kilocalories ?? closingMet.active_kcal ?? null;
   const closingTotalKcal =
     closingMet.total_kcal ??
-    (closingActive != null ? Number(closingActive) + Number(closingMet.bmr_kcal || 1680) : null);
+    (closingActive != null && !window.VitalArcFresh?.active() ? Number(closingActive) + Number(closingMet.bmr_kcal || 1680) : null);
   const closingFloors = closingFl.ascended ?? 0;
 
   const renderBarRow = (row) => `
@@ -3372,6 +3374,10 @@ function renderActiveIntelligence3x(latest) {
         : "";
     workoutBadge = fmtIstanbulDateTime(lastAct.start_time_local);
     workoutMsg = `${lastAct.activity_name} (${fmtDuration(lastAct.duration_seconds)}, ort. ${lastAct.avg_hr ?? "--"} atım/dk). Toparlanma için ~${waterMl} ml (${waterCups} bardak) su içmen yeterli.${efNote}`;
+    if (window.VitalArcFresh?.active()) {
+      workoutMsg = lastAct.activity_name + " · " + fmtDuration(lastAct.duration_seconds) +
+        (rawRehydMl > 0 ? " · Tahmini ek su " + rawRehydMl + " ml" : "");
+    }
   }
 
   const te = latest.raw_payload?.telemetry_extra || {};
@@ -3420,6 +3426,11 @@ function renderActiveIntelligence3x(latest) {
 function renderCorrelationMatrix() {
   const grid = document.getElementById("correlation-matrix-grid");
   const badge = document.getElementById("corr-sample-badge");
+  if (grid && window.VitalArcFresh?.active()) {
+    if (badge) badge.textContent = "Son 14 gün";
+    grid.innerHTML = VitalArcSport.finding();
+    return;
+  }
   if (!grid || !state.biometrics.length) return;
 
   const rows = [...state.biometrics].reverse(); // oldest -> newest
@@ -5487,7 +5498,7 @@ function renderLabMoveSlide(latest) {
   const activeKcal = rec.active_kilocalories ?? met.active_kcal ?? null;
   const totalKcal =
     met.total_kcal ??
-    (activeKcal != null ? Number(activeKcal) + Number(met.bmr_kcal || 1680) : null);
+    (activeKcal != null && !window.VitalArcFresh?.active() ? Number(activeKcal) + Number(met.bmr_kcal || 1680) : null);
 
   const badge = document.getElementById("lab-move-badge");
   if (badge) {
@@ -5710,7 +5721,11 @@ window.switchTrendMode = function (mode, btn) {
 };
 
 function renderTrendChart() {
-  const last14 = [...state.biometrics].slice(0, 14).reverse();
+  const fresh = window.VitalArcFresh?.active();
+  const last14 = fresh ? Array.from({length:14},(_,i)=>{
+    const log_date = shiftIsoDate(getIstanbulTodayIso(),i-13);
+    return state.biometrics.find(r=>r.log_date===log_date) || {log_date};
+  }) : [...state.biometrics].slice(0, 14).reverse();
   const ctx = document.getElementById("hrvRhrChart");
   if (state.charts.trend) {
     state.charts.trend.destroy();
@@ -5826,6 +5841,10 @@ function renderTrendChart() {
     ];
   }
 
+  if (fresh) datasets.forEach(dataset => {
+    dataset.spanGaps = false;
+    dataset.label = dataset.label.replace("HRV (puan)", "HRV (ms)");
+  });
   state.charts.trend = new Chart(ctx, {
     type: "line",
     data: { labels: last14.map((d) => String(d.log_date || "").slice(5)), datasets },
@@ -5896,6 +5915,11 @@ function renderDualAnatomySvg(heatmap, mode = "load") {
 
 window.selectMuscle = function (name, val, mode = "load") {
   if (mode === "recovery") {
+    const target = document.querySelector(".fs-plan-map output");
+    if (window.VitalArcFresh?.active() && target) {
+      target.textContent = name + " · " + (target.dataset.known.split("|").includes(name) ? "%" + val : "Kayıt yok");
+      return;
+    }
     const el = document.getElementById("wk-plan-recovery-badge");
     if (el) el.textContent = `${name}: %${val} hazır`;
     return;
@@ -6174,6 +6198,7 @@ window.switchWorkoutSubTab = function (sub) {
   ["overview", "history", "plan", "records"].forEach((key) => {
     document.getElementById(`wk-panel-${key}`)?.classList.toggle("hidden", key !== valid);
   });
+  if (window.VitalArcFresh?.active()) return VitalArcSport.list(valid);
   if (valid === "overview") window.VitalArcWorkoutHub?.render?.();
 };
 
@@ -6426,6 +6451,13 @@ function renderWorkouts() {
   const histBadge = document.getElementById("wk-seg-history-badge");
   if (histBadge) histBadge.textContent = String(state.activities.length);
 
+  if (window.VitalArcFresh?.active()) {
+    window.switchWorkoutSubTab(state.workoutSubTab);
+    if (!isDetail) return;
+    const selected = state.activities.find(a => Number(a.activity_id) === Number(state.selectedActivityId));
+    if (!selected) return window.closeWorkoutDetail();
+    return renderWorkoutDetail(selected, true);
+  }
   const recoveryInfo = renderKochlerRotationAndPRs();
   renderWorkoutWeeklyHero(recoveryInfo);
   renderWorkoutLoadBalance();
@@ -6515,8 +6547,10 @@ function renderWorkouts() {
     .join("");
 
   const act = state.activities.find((a) => a.activity_id === state.selectedActivityId) || filtered[0];
-  if (!act) return;
+  if (act) renderWorkoutDetail(act, isDetail);
+}
 
+function renderWorkoutDetail(act, isDetail) {
   const actMeta = getActivityTypeMeta(act.activity_type);
   const sportMode = getWorkoutSportMode(act);
   const adaptiveEl = document.getElementById("wk-detail-adaptive-sections");
@@ -6779,6 +6813,7 @@ function renderWorkouts() {
         const fg = L.featureGroup();
         const totalPts = route.length;
         const colorForHr = (hr) => {
+          if (window.VitalArcFresh?.active() && !(hr > 0)) return "#248b99";
           const v = Number(hr ?? act.avg_hr ?? 120);
           if (v >= 152) return "#cc584c";
           if (v >= 135) return "#d4943a";
@@ -6786,7 +6821,7 @@ function renderWorkouts() {
           return "#5b9bd5";
         };
         const hrAtPointIdx = (ptIdx) => {
-          if (!hrSeries.length) return act.avg_hr ?? 120;
+          if (!hrSeries.length) return window.VitalArcFresh?.active() ? null : act.avg_hr ?? 120;
           const hIdx = Math.min(hrSeries.length - 1, Math.floor((ptIdx / Math.max(1, totalPts - 1)) * hrSeries.length));
           return hrSeries[hIdx];
         };
@@ -6972,6 +7007,7 @@ function renderWorkouts() {
       setsCard.classList.add("hidden");
     }
   }
+  if (window.VitalArcFresh?.active()) VitalArcSport.detail(act, prevSameAct);
 }
 
 function renderCardiacDriftAndClimb(act, hrSeries, elevArr, gainM) {
@@ -7049,6 +7085,7 @@ function getStrengthPlan() {
 }
 
 window.openWorkoutModalPreset = function (rotId) {
+  if (window.VitalArcFresh?.active()) return VitalArcSport.entry(rotId);
   const rot = getStrengthPlan().find((r) => r.id === rotId);
   const typeEl = document.getElementById("w-type");
   if (typeEl) typeEl.value = "strength_training";
@@ -7333,6 +7370,7 @@ window.toggleMapLayer = function () {
 };
 
 function renderRehydrationCard(act) {
+  if (window.VitalArcFresh?.active()) return VitalArcSport.water(act);
   const panel = document.getElementById("rehydration-panel");
   const dailyBadge = document.getElementById("rehydration-daily-badge");
   if (!panel || !act) return;
@@ -7433,6 +7471,7 @@ async function ensureActivitySplits(act) {
   const numId = Number(act?.activity_id);
   if (!Number.isFinite(numId) || !state.auth.authenticated) return;
   if (act.splits != null || _splitsLoadingIds.has(numId)) return;
+  const session = state.auth;
   _splitsLoadingIds.add(numId);
   let result;
   try {
@@ -7444,6 +7483,7 @@ async function ensureActivitySplits(act) {
   } finally {
     _splitsLoadingIds.delete(numId);
   }
+  if (state.auth !== session) return;
   // İstek sürerken liste yenilenmiş olabilir: güncel nesneye de yaz
   const cur = (state.activities || []).find((a) => Number(a.activity_id) === numId);
   act.splits = result;
@@ -7464,6 +7504,7 @@ function fmtSplitPace(paceSec) {
 }
 
 function renderActivitySplits(act, sportMode) {
+  if (window.VitalArcFresh?.active()) return VitalArcSport.splits(act);
   const card = document.getElementById("wk-splits-card");
   const list = document.getElementById("wk-splits-list");
   const badge = document.getElementById("wk-splits-badge");
@@ -7712,6 +7753,7 @@ function buildReportSummary(mode) {
 }
 
 function renderReportSummary() {
+  if (window.VitalArcFresh?.active()) return VitalArcSport.report();
   const box = document.getElementById("rep-summary");
   if (!box) return;
   const s = buildReportSummary(state.ceoMode || "daily");
@@ -10351,6 +10393,7 @@ window.submitCoachChat = async function (ev) {
 };
 
 window.openWorkoutModal = () => {
+  if (window.VitalArcFresh?.active()) return VitalArcSport.entry();
   state._wkPresetRot = null;
   document.getElementById("workout-modal").classList.add("open");
 };
@@ -10582,6 +10625,7 @@ function applyHydrationRows(rows) {
   state.hydrationTodayMl = list.filter((r) => String(r.log_date || today).slice(0, 10) === today).reduce((s, r) => s + (Number(r.amount_ml) || 0), 0);
   state.hydrationDay = today;
   state.waterLoaded = Array.isArray(rows);
+  state.sessionWater = list.filter(r => r.log_date === today && r.activity_id);
   state.waterSessions = new Set(list.filter(r=>r.log_date===today && r.activity_id).map(r=>String(r.activity_id)));
   state.lastWaterAt = Math.max(0,...list.filter(r=>r.log_date===today).map(r=>Date.parse(r.created_at)||0));
   state.waterDays = list.reduce((days,r) => {
@@ -10632,7 +10676,7 @@ async function addHydrationMl(amountMl = 250, activityId = null, source = "app")
         .select("id")
         .single();
       if (!error) {
-        state.hydrationLastAdd = data?.id ? { id: data.id, ml, at: Date.now() } : null;
+        state.hydrationLastAdd = data?.id ? { id: data.id, ml, at: Date.now(), activityId: parsedActId } : null;
         const total = await refreshHydrationToday();
         showToast(`💧 +${ml} ml su kaydedildi (Bugün: ${total} ml)`);
         return total;
@@ -12046,7 +12090,7 @@ function initCapacitorBackButton() {
 
   try {
     capApp.addListener("backButton", () => {
-      const detail = document.querySelector("#fr-list[open], #fh-detail[open], #fm-metric[open]");
+      const detail = document.querySelector("#fs-dialog[open], #fr-list[open], #fh-detail[open], #fm-metric[open]");
       if (detail) return detail.close();
       const openModalIds = [
         "workout-modal",

@@ -282,12 +282,12 @@ html[data-family="fresh"] #fm-archive-source { width: 100%; min-height: 44px; ma
 html[data-family="fresh"] #tab-archive label.fm-card { display: block; }
 
 /* Sağlık ve bildirimler */
-#fh-detail, #fr-list {
+#fs-dialog, #fh-detail, #fr-list {
   margin: auto; border: 1px solid var(--sea-line); border-radius: 24px;
   width: min(96%, 530px); max-width: 100%; max-height: 91dvh; padding: 0 16px 22px;
   color: var(--sea-ink); background: var(--sea-bg); overflow-wrap: anywhere; overscroll-behavior: contain;
 }
-#fh-detail::backdrop, #fr-list::backdrop { background: #07141dbd; }
+#fs-dialog::backdrop, #fh-detail::backdrop, #fr-list::backdrop { background: #07141dbd; }
 #fh-detail header {
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
   background: var(--sea-bg); position: sticky; top: 0; padding: 14px 0; z-index: 1;
@@ -325,3 +325,34 @@ html[data-family="fresh"] :is(.notif-item.unread,#alerts-drawer-list .fm-card) {
 html[data-family="fresh"] :is(.fh-day,#alerts-drawer-list .fm-card) { margin: 10px; font-size: .875rem; }
 html[data-family="fresh"] :is([data-cy-day],[data-med-slot],.notif-del-btn,.med-week-strip button) { min-height: 44px; }
 html[data-family="fresh"] :is(#rem-extra-hint,#scale-reminder-hint) { display: none; }
+
+/* Spor ve analiz */
+html[data-family="fresh"] :is(#workouts-list-view .wk-sub-panel, #wk-detail-delta, #wk-seg-plan-badge,
+  #rep-details.fs-unavailable, #wk-seg-records-badge, #rehydration-section .wk-section-sub, .fs-muted, .fs-no-chat .coach-chat-box,
+  .fs-no-daily :is(#ai-daily-insight-card,#ai-daily-blocks), .fs-no-reports :is(#ceo-weekly-view,#ceo-monthly-view),
+  .fs-limited #ceo-yearly-view) { display: none !important; }
+html[data-family="fresh"] :is(#selected-act-kpis,#wk-splits-list,#rep-summary) { display: block; min-width: 0; }
+html[data-family="fresh"] :is(.wk-section,.wk-detail-hero,.age-report) {
+  background: var(--sea-card); color: var(--sea-ink); border-color: var(--sea-line); border-radius: 18px;
+}
+:is(#fs-workouts,#fs-dialog,#rep-summary) h3 { font: 650 1.05rem/1.4 "IBM Plex Sans",sans-serif; margin: 4px 0 10px; }
+#fs-dialog h2 { font-size: 1.3rem; margin: 18px 0; }
+:is(#fs-dialog,#fs-workouts) label:not([hidden]) { display: block; margin-block: 10px; font-size: .88rem; }
+:is(#fs-dialog,#fs-workouts) :is(input,select), .fs-btn, .fs-session {
+  background: var(--sea-bg); color: var(--sea-ink); border: 1px solid var(--sea-line);
+  min-height: 44px; border-radius: 13px; font: inherit; padding: 9px 10px; margin-block: 4px;
+  width: 100%; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+}
+.fs-btn { background: var(--sea-mint); color: var(--sea-accent); margin-right: 4px; width: auto; font-weight: 600; }
+.fs-session { display: grid; text-align: left; gap: 5px; }
+.fs-session small, .fs-number+small { color: var(--sea-muted); font-size: .8rem; }
+.fs-number { display: block; font: 600 2rem/1.3 "IBM Plex Sans",sans-serif; letter-spacing: -.04em; }
+.fs-bars { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap: 2px; margin: 12px 0; }
+.fs-bars button { display:grid; align-content:end; justify-items:center; gap:6px; background:none; border:0; color:inherit; min-height:100px; padding:4px 0; border-radius:10px; }
+.fs-bars button[aria-pressed=true] { background:var(--sea-mint); }
+.fs-bars i { background:var(--sea-accent); width:52%; border-radius:6px; }
+.fs-table { display:grid; grid-template-columns:1.3fr 1.4fr 1fr .8fr .8fr; align-items:center; gap:2px; min-height:44px; font-size:.78rem; border-bottom:1px solid var(--sea-line); overflow-wrap:anywhere; }
+html[data-family="fresh"] .fm-card progress { width:100%; height:8px; accent-color:var(--sea-accent); }
+html[data-family="fresh"] .anatomy-svgs svg { max-width:46%; }
+html[data-family="fresh"] :is(#wk-muscle-card,.fs-plan-map).fs-large .anatomy-svgs { flex-direction:column; align-items:center; }
+html[data-family="fresh"] :is(#wk-muscle-card,.fs-plan-map).fs-large svg { width:190px; max-width:100%; height:auto; }

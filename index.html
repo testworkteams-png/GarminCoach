@@ -1116,7 +1116,8 @@
                 <div class="card-header">
                   <div>
                     <div class="card-title">Vücudun Neye Nasıl Tepki Veriyor?</div>
-                    <div class="card-sub">Son günlerdeki verilerine göre uyku, enerji, stres ve adımlarının birbirine gerçek etkisi</div>
+                    <div class="card-sub pro-only">Son günlerdeki verilerine göre uyku, enerji, stres ve adımlarının birbirine gerçek etkisi</div>
+                    <div class="card-sub fresh-only">Aynı takvim aralığındaki ölçümler arasındaki ilişkiler</div>
                   </div>
                   <span class="badge badge-ok mono" id="corr-sample-badge">-- günlük veri</span>
                 </div>
@@ -1175,6 +1176,7 @@
 
           <!-- PANEL 1: GEÇMİŞ & HAFTALIK RİTİM -->
           <!-- PANEL 0: ÖZET (v222 — Antrenman merkezi, workout-hub.js) -->
+          <div class="fresh-only" id="fs-workouts"></div>
           <div id="wk-panel-overview" class="wk-sub-panel">
             <div id="wh-root" class="hh-root" aria-live="polite"></div>
           </div>
@@ -1304,6 +1306,7 @@
             <div class="wk-detail-sub" id="selected-act-sub">Seans seçin</div>
             <div class="wk-detail-delta hidden" id="wk-detail-delta"></div>
             <div class="wk-kpi-matrix" id="selected-act-kpis"></div>
+            <div class="fresh-only" id="fs-laps"></div>
           </div>
 
           <div class="wk-section hidden" id="wk-te-band"></div>
@@ -1333,6 +1336,7 @@
                 <button type="button" class="btn btn-sm" id="btn-map-layer" data-on-click="toggleMapLayer()">Topo 3D</button>
               </div>
               <div id="activity-map"></div>
+              <div class="fresh-only" id="fs-route"></div>
               <div class="hr-legend-strip" id="map-hr-legend">
                 <span><i class="hr-dot" style="background:#5b9bd5;"></i>Z1 (&lt;115)</span>
                 <span><i class="hr-dot" style="background:#5ba87d;"></i>Z2 (115–134)</span>
@@ -2644,6 +2648,7 @@
                 <span class="badge badge-info mono" id="settings-auth-badge">Aktif Oturum</span>
               </header>
               <div class="st-group-body">
+                <button type="button" class="fresh-only fs-btn" data-zodiac-action="report">Geçen yaşın raporu</button>
                 <div class="fresh-only fa-name"><strong id="fa-display"></strong><button class="fa-link" type="button" id="fa-edit">Düzenle</button></div>
                 <form id="auth-settings-form" class="st-form-2col" data-on-submit="saveDisplayName(event)">
                   <div class="field">
@@ -3822,10 +3827,12 @@
   <script defer src="challenge.js"></script>
   <script defer src="watch-compare.js"></script>
   <script defer src="ai-provider-settings.js"></script>
+  <dialog id="fs-dialog" aria-label="Spor ve analiz"></dialog>
   <dialog id="fr-list" aria-label="Hatırlatmalar"></dialog>
   <dialog id="fh-detail" aria-labelledby="fh-title"></dialog>
   <script defer src="fresh.js"></script>
   <script defer src="fresh-health.js"></script>
+  <script defer src="fresh-sport.js"></script>
   <script defer src="fresh-reminders.js"></script>
   <script defer src="app.js"></script>
 </body>

@@ -1,0 +1,139 @@
+// Yalıtılmış örnek oturum, ağ ve gerçek hesap kullanılmaz.
+module.exports = async page => {
+  await page.evaluate(()=>{
+    window.sportBackup = [state.activities,state.settings,state.biometrics,VitalArcPlan.can,apiCall,state.integration];
+    VitalArcPlan.can = ()=>true;
+    state.integration = {};
+    const today = getIstanbulTodayIso();
+    state.biometrics = state.biometrics.map((r,i)=>i?r:{...r,vo2_max:42,active_kilocalories:0,
+      raw_payload:{telemetry_extra:{training_readiness:{score:77},kcal_sources:{"example.app":{a:0}}}},
+      evening_weather:{hourly_slots:[{hour:"23:00",temp_c:12}]}});
+    const act = {activity_type:"running",activity_name:"Örnek <em>koşu</em>",activity_id:10,source_app:"garmin",
+      start_time_local:shiftIsoDate(today,-1)+"T22:10:00Z",duration_seconds:1500,distance_meters:5000,
+      time_series:null,training_load:42,splits:{items:[{dist_m:1000,pace_s_km:300,elev_gain:4,elev_loss:7},
+        {dist_m:1000,pace_s_km:310},{dist_m:300,pace_s_km:200}]}};
+    state.activities = [act,{...act,activity_id:11,activity_type:"cycling",source_app:"manual",training_load:null,splits:null}];
+    state.workoutSubTab = "overview";
+    state.workoutViewMode = "list";
+    window.openProfileTab("workouts");
+    renderWorkouts();
+  });
+  for (const width of [320,390,430]) {
+    await page.setViewportSize({width,height:844});
+    for (const theme of ["weather_sunny","classic"]) {
+      await page.evaluate(t=>{
+        document.documentElement.dataset.theme=t;
+        const check = (v,name)=>{ if (!v) throw Error(name); };
+        const q = s=>document.querySelector(s);
+        const box = q("#fs-workouts");
+        for (const tab of ["history","records","plan","overview"]) {
+          switchWorkoutSubTab(tab);
+          check(box.offsetWidth>0 && box.scrollWidth<=box.clientWidth+1,"Taşma "+tab+" "+box.scrollWidth+" / "+box.clientWidth);
+        }
+        check(!q("#fs-workouts em") && box.textContent.includes("5:00 /km") && box.textContent.includes("12 km/sa"),"Birim ve kaçış");
+        check(box.textContent.includes("1 / 2") && box.textContent.includes("00:50:00"),"Yük kapsamı");
+        check(box.textContent.includes("0 kcal") && box.textContent.includes("42 ml/kg/dk"),"Kalori ve kondisyon");
+        q("#fs-workouts .fs-session").click();
+        check(q("#selected-act-kpis").textContent.includes("5:00 /km"),"Seans");
+        check(q("#wk-splits-list").textContent.split("En hızlı").length===2 && !q("#wk-splits-list details:last-child").textContent.includes("En hızlı"),"Kısmi bölüm");
+        check(q("#wk-splits-list").scrollWidth<=q("#wk-splits-list").clientWidth+1,"Tablo");
+        check(!q("#rehydration-panel").textContent.includes("Tahmini"),"Su tahmini");
+        closeWorkoutDetail();
+        openWorkoutModal();
+        const d = q("#fs-dialog");
+        check(d.open && d.scrollWidth<=d.clientWidth+1,"Saatsiz form");
+        d.close();
+      },theme);
+      if (process.env.FRESH_SHOTS) await page.screenshot({animations:"disabled",path:"/private/tmp/va-sport-"+width+theme+".png"});
+    }
+  }
+  await page.evaluate(async()=>{
+    const q = s=>document.querySelector(s);
+    const check = (v,msg)=>{ if (!v) throw Error(msg); };
+    const d = q("#fs-dialog");
+    const today = getIstanbulTodayIso();
+    const backup = state.biometrics;
+    state.biometrics = Array.from({length:14},(_,i)=>({log_date:shiftIsoDate(today,-i),steps:i*500,rhr:75-i*2}));
+    check(VitalArcSport.finding().includes("daha yüksek"),"Tek bulgu");
+    state.biometrics.splice(7,1);
+    check(VitalArcSport.finding().includes("<strong>11</strong>"),"Eksik gün atlanmaz");
+    state.biometrics = backup;
+    const strength = {...state.activities[0],activity_id:13,activity_type:"strength_training",muscle_heatmap:{"Core":80},splits:null};
+    state.activities.push(strength);
+    switchWorkoutSubTab("plan");
+    selectMuscle("Bacak",0,"recovery");
+    check(q(".fs-plan-map output").textContent.includes("Kayıt yok"),"Eksik kas verisi");
+    q(".fs-plan-map button").click();
+    check(q(".fs-plan-map.fs-large"),"Ön ve arka");
+    state.activities.pop();
+    switchWorkoutSubTab("overview");
+    const before = {...state};
+    applyHydrationRows([{log_date:today,activity_id:10,amount_ml:250},{log_date:today,amount_ml:300}]);
+    VitalArcSport.water(state.activities[0]);
+    check(q("#rehydration-daily-badge").textContent.includes("550 ml") && q("#rehydration-panel strong").textContent==="250 ml","Su bir kez sayılır");
+    Object.assign(state,before);
+    state.sessionWater = before.sessionWater;
+    state.settings = {...state.settings,device_brand:"samsung"};
+    VitalArcPlan.can = ()=>false;
+    renderWorkouts();
+    check(!q("#fs-workouts").textContent.includes("77 / 100"),"Desteksiz hazırlık");
+    switchWorkoutSubTab("plan");
+    check(!q("[data-fs=preset]"),"Temel plan");
+    switchCeoMode("daily");
+    check(!q("[data-fs=coach]") && q("#rep-summary").textContent.includes("5:00 /km"),"Gün ve paket");
+    VitalArcPlan.can = key=>key==="daily_ai";
+    renderReportSummary();
+    check(document.querySelectorAll("[data-fs=coach]").length===2,"Plus");
+    VitalArcPlan.can = ()=>true;
+    renderReportSummary();
+    check(document.querySelectorAll("[data-fs=coach]").length===3,"Pro");
+    for (const mode of ["weekly","monthly","yearly","daily"]) {
+      switchCeoMode(mode);
+      check(q("#rep-summary").textContent.includes("00:50:00"),"Dönem "+mode);
+    }
+    const profile = window.__VA_SETTINGS;
+    window.__VA_SETTINGS = state.settings;
+    apiCall = async payload=>({ok:true,json:async()=>({report:{prev_age:30,new_age:31,note:payload.fresh?"Örnek yıl":"",stats:{
+      data_days:10,rhr_start:66,rhr_end:64,top_activity_type:{type:"running",count:2}}}})});
+    q("[data-zodiac-action=report]").click();
+    await new Promise(resolve=>setTimeout(resolve,0));
+    const year = q("#age-report-body").textContent;
+    check(year.includes("Örnek yıl") && year.includes("Anılar") && !year.includes("Dinlenik nabız"),"Yaş raporu");
+    q("#age-report-modal [data-zodiac-close=btn]").click();
+    window.__VA_SETTINGS = profile;
+    const calls = [];
+    apiCall = async payload=>{
+      calls.push(payload);
+      return {json:async()=>payload.action==="undoFreshWorkout"?{ok:true}:payload.separate?
+        {ok:true,activity:{...payload,activity_id:20,source_app:"manual",activity_name:"Test",duration_seconds:1800}}:
+        {ok:false,conflict:true,overlaps:[state.activities[0]]}};
+    };
+    openWorkoutModalPreset(getStrengthPlan()[0].id);
+    const form = d.querySelector("form"), f = form.elements;
+    f.minutes.value="30"; f.start.value="23:59"; f.km.value="5"; f.sets.value="3";
+    form.dispatchEvent(new Event("input"));
+    check(!form.checkValidity(),"Gelecek");
+    f.date.value=shiftIsoDate(getIstanbulTodayIso(),-1);
+    form.dispatchEvent(new Event("input"));
+    const tick = ()=>new Promise(resolve=>setTimeout(resolve,0));
+    form.requestSubmit();
+    await tick();
+    check(calls[0].distance_km===null && calls[0].total_sets===3 && calls[0].avg_hr===null && calls[0].plan_muscles.length,"Kuvvet");
+    check(d.textContent.includes("Çakışan") && state.activities.length===2,"Çakışma");
+    form.requestSubmit();
+    await tick();
+    check(calls[1].separate && state.activities.length===3,"Ayrı kayıt");
+    q("#fs-dialog [data-fs=undo]").click();
+    await tick();
+    check(state.activities.length===2,"Geri alma");
+    d.close();
+    [state.activities,state.settings,state.biometrics,VitalArcPlan.can,apiCall,state.integration] = window.sportBackup;
+    delete window.sportBackup;
+    state.selectedActivityId = null;
+    state.workoutSubTab = "overview";
+    VitalArcSport.reset();
+    window.openProfileTab("dashboard");
+    renderDashboard();
+  });
+  console.log("Fresh spor ve analiz kontrolleri geçti.");
+};

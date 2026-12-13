@@ -7124,14 +7124,16 @@ Deno.serve(async (req: Request) => {
       const newAge = lastBdayYear - bY;
       const prevAge = newAge - 1;
 
-      const cached = settings?.weather_cache?.age_report;
+      const freshYear = body.fresh === true;
+      const cacheKey = freshYear ? "age_report_istanbul" : "age_report";
+      const cached = settings?.weather_cache?.[cacheKey];
       // v194 — Kural tabanlı (Temel) önbellek, kullanıcı Plus/Pro'ya geçince YZ notuyla yeniden üretilir.
       const cacheUpgradable = cached?.note_source === "rules" && cached?.tier_free === true && aiAllowedForTier(effectiveTier);
       if (!body.force && cached && cached.period_end === periodEnd && cached.birth_date === bdIso && cached.note && !cacheUpgradable) {
         return reply({ ok: true, report: cached, cached: true });
       }
 
-      const [{ data: bios }, { data: acts }] = await Promise.all([
+      const [{ data: bios, error: bioError }, { data: acts, error: actError }] = await Promise.all([
         supabase
           .from("daily_biometrics")
           .select("log_date,sleep_seconds,sleep_score,rhr,hrv_nightly_avg,steps,vo2_max,fitness_age,readiness_score")
@@ -7144,11 +7146,12 @@ Deno.serve(async (req: Request) => {
           .from("activities")
           .select("activity_name,activity_type,start_time_local,duration_seconds,distance_meters,calories")
           .eq("user_id", userId)
-          .gte("start_time_local", `${periodStart}T00:00:00`)
-          .lte("start_time_local", `${periodEnd}T23:59:59`)
+          .gte("start_time_local", freshYear ? `${periodStart}T00:00:00+03:00` : `${periodStart}T00:00:00`)
+          .lte("start_time_local", freshYear ? `${periodEnd}T23:59:59.999999+03:00` : `${periodEnd}T23:59:59`)
           .order("start_time_local", { ascending: true })
           .limit(2000),
       ]);
+      if (freshYear && (bioError || actError)) return reply({ ok: false, error: "Yıl kayıtları okunamadı." }, 500);
       const B = bios || [];
       const A = acts || [];
       const num = (v: any) => (v == null || v === "" ? null : Number(v));
@@ -7157,8 +7160,9 @@ Deno.serve(async (req: Request) => {
         return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
       };
       const round1 = (n: number | null) => (n == null ? null : Math.round(n * 10) / 10);
-      const firstWin = B.slice(0, 21);
-      const lastWin = B.slice(-21);
+      const compareWindows = !freshYear || B.length >= 42;
+      const firstWin = compareWindows ? B.slice(0, 21) : [];
+      const lastWin = compareWindows ? B.slice(-21) : [];
       const totalKm = A.reduce((acc, a) => acc + (Number(a.distance_meters) || 0), 0) / 1000;
       const totalHours = A.reduce((acc, a) => acc + (Number(a.duration_seconds) || 0), 0) / 3600;
       const longest = A.reduce((best: any, a: any) => (Number(a.distance_meters) || 0) > (Number(best?.distance_meters) || 0) ? a : best, null);
@@ -7179,11 +7183,12 @@ Deno.serve(async (req: Request) => {
         total_hours: Math.round(totalHours * 10) / 10,
         top_activity_type: topType ? { type: topType[0], count: topType[1] } : null,
         longest_activity: longest && Number(longest.distance_meters) > 0
-          ? { name: longest.activity_name, km: Math.round(Number(longest.distance_meters) / 100) / 10, date: String(longest.start_time_local || "").slice(0, 10) }
+          ? { name: longest.activity_name, km: Math.round(Number(longest.distance_meters) / 100) / 10, date: freshYear ? new Date(Date.parse(longest.start_time_local) + 10800000).toISOString().slice(0, 10) : String(longest.start_time_local || "").slice(0, 10) }
           : null,
         avg_sleep_h: round1((avgOf(B, "sleep_seconds") ?? 0) / 3600 || null),
         avg_sleep_score: avgOf(B, "sleep_score") != null ? Math.round(avgOf(B, "sleep_score")!) : null,
-        avg_steps: avgOf(B, "steps") != null ? Math.round(avgOf(B, "steps")!) : null,
+        avg_steps: avgOf(B, "steps", n => freshYear ? n >= 0 : n > 0) != null
+          ? Math.round(avgOf(B, "steps", n => freshYear ? n >= 0 : n > 0)!) : null,
         rhr_start: avgOf(firstWin, "rhr") != null ? Math.round(avgOf(firstWin, "rhr")!) : null,
         rhr_end: avgOf(lastWin, "rhr") != null ? Math.round(avgOf(lastWin, "rhr")!) : null,
         hrv_start: avgOf(firstWin, "hrv_nightly_avg") != null ? Math.round(avgOf(firstWin, "hrv_nightly_avg")!) : null,
@@ -7247,7 +7252,7 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
       const ageBaseCache = freshAgeSet?.weather_cache || settings?.weather_cache || {};
       await supabase
         .from("athlete_settings")
-        .update({ weather_cache: { ...ageBaseCache, age_report: report }, updated_at: new Date().toISOString() })
+        .update({ weather_cache: { ...ageBaseCache, [cacheKey]: report }, updated_at: new Date().toISOString() })
         .eq("user_id", userId);
       return reply({ ok: true, report, cached: false });
     }
@@ -7438,6 +7443,61 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       if (error) return reply({ ok: false, error: "Ölçüm kaydedilemedi." }, 500);
       return reply({ ok: true, bio: data });
     }
+
+    if (action === "undoFreshWorkout") {
+      const id = body.activity_id;
+      if (!Number.isSafeInteger(id) || id < Date.now() - 15 * 60000) return reply({ ok: false, error: "Geri alma süresi doldu." }, 400);
+      const { data, error } = await supabase.from("activities").delete()
+        .eq("user_id", userId).eq("activity_id", id).eq("source_app", "manual")
+        .eq("session_comparison->>manual_entry", "true").select("activity_id").maybeSingle();
+      return error || !data ? reply({ ok: false, error: "Kayıt geri alınamadı." }, 400) : reply({ ok: true });
+    }
+
+    if (action === "logFreshWorkout") {
+      const { activity_type: type, duration_min: minutes, avg_hr: hr, distance_km: km, total_sets: sets } = body;
+      const strength = type === "strength_training";
+      const start = typeof body.start_time_local === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\+03:00$/.test(body.start_time_local)
+        ? Date.parse(body.start_time_local) : NaN;
+      const end = start + minutes * 60000;
+      const valid = (v: number, min: number, max: number) => Number.isInteger(v) && v >= min && v <= max;
+      if (!["walking", "running", "cycling", "strength_training"].includes(type) ||
+          !valid(minutes, 1, 720) || !Number.isFinite(start) || start < Date.UTC(2000, 0) || end > Date.now() ||
+          new Date(start + 10800000).toISOString().slice(0, 16) !== body.start_time_local.slice(0, 16) ||
+          (km != null && km * 1000 / (minutes * 60) >= 1000) ||
+          (hr != null && !valid(hr, 30, 230)) || (sets != null && (!strength || !valid(sets, 1, 100))) ||
+          (km != null && (strength || !Number.isFinite(km) || km < 0.001 || km > 500))) {
+        return reply({ ok: false, error: "Başlangıç, süre ve ölçümleri kontrol et." }, 400);
+      }
+      const muscles = body.plan_muscles;
+      if (muscles != null && (!strength || !hasPlanTier(effectiveTier, "plus") || !Array.isArray(muscles) ||
+          muscles.length > 6 || !muscles.every((m: string) => ["Göğüs", "Ön Kol", "Omuz", "Sırt", "Core", "Bacak"].includes(m)))) {
+        return reply({ ok: false, error: "Plan seçimi geçersiz." }, 400);
+      }
+      const { data: nearby, error } = await supabase.from("activities").select("start_time_local,duration_seconds,activity_type,source_app")
+        .eq("user_id", userId).gte("start_time_local", new Date(start - 86400000).toISOString())
+        .lt("start_time_local", new Date(end).toISOString());
+      if (error) return reply({ ok: false, error: "Seanslar kontrol edilemedi." }, 500);
+      const overlaps = nearby.filter((r: any) => Date.parse(r.start_time_local) + r.duration_seconds * 1000 > start);
+      if (overlaps.some((r: any) => r.source_app === "manual" && r.activity_type === type &&
+          Date.parse(r.start_time_local) === start && r.duration_seconds === minutes * 60)) {
+        return reply({ ok: false, error: "Bu seans zaten kayıtlı." }, 409);
+      }
+      if (overlaps.length && body.separate !== true) return reply({ ok: false, conflict: true, overlaps }, 409);
+      const activity = {
+        user_id: userId, activity_id: Date.now(), source_app: "manual", activity_type: type,
+        activity_name: strength ? String(body.plan_name || "Kuvvet").slice(0, 80) :
+          type === "running" ? "Koşu" : type === "cycling" ? "Bisiklet" : "Yürüyüş",
+        start_time_local: new Date(start).toISOString(), duration_seconds: minutes * 60,
+        distance_meters: km == null ? null : km * 1000, avg_speed: km == null ? null : km * 1000 / (minutes * 60),
+        avg_hr: hr ?? null, session_comparison: { manual_entry: true, total_sets: sets ?? null, plan_muscles: muscles ?? [] },
+        post_workout_notified_at: new Date().toISOString(),
+      };
+      const result = await supabase.from("activities").insert(activity);
+      if (result.error?.code === "23505") return reply({ ok: false, error: "Bu seans zaten kayıtlı." }, 409);
+      if (result.error) return reply({ ok: false, error: "Antrenman kaydedilemedi." }, 400);
+      return reply({ ok: true, activity });
+    }
+
 
     if (action === "logWorkout") {
       const mode = body.activity_type === "walking" || body.activity_type === "running" ? body.activity_type : "strength_training";
@@ -8631,11 +8691,13 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
           const toIso = new Date(Math.max(...startsMs) + 12 * 3600 * 1000).toISOString();
           const { data: nearActs } = await supabase
             .from("activities")
-            .select("activity_id,start_time_local,duration_seconds,recording_method,source_app")
+            .select("activity_id,start_time_local,duration_seconds,recording_method,source_app,session_comparison")
             .eq("user_id", userId)
             .gte("start_time_local", fromIso)
             .lte("start_time_local", toIso);
           for (const r of nearActs || []) {
+            // Ayrı kaydedilen Fresh seansı, saat verisiyle birleştirilmez.
+            if (r.source_app === "manual" && r.session_comparison?.manual_entry === true) continue;
             const sMs = Date.parse(String(r.start_time_local));
             if (!Number.isFinite(sMs)) continue;
             existingSpans.push({

@@ -1,0 +1,478 @@
+// Fresh · Seanslar ve dönemler İstanbul takvimini paylaşır.
+window.VitalArcSport = (() => {
+  const el = id => document.getElementById(id);
+  const modal = el("fs-dialog");
+  const esc = value => escapeHtml(value);
+  const can = key => window.VitalArcPlan.can(key);
+  const ai = key => can(key) && state.integration?.ai_allowed !== false;
+  const known = v => v != null && v !== "" && Number.isFinite(Number(v));
+  const num = (v, unit = "") => known(v) ? Number(v).toLocaleString("tr-TR", { maximumFractionDigits: 3 }) + unit : "—";
+  const today = () => getIstanbulTodayIso();
+  const day = a => getIstanbulIsoForDate(a.start_time_local);
+  const source = a => activitySourceLabel(a.source_app) || "Kaynak belirtilmemiş";
+  const label = a => getActivityTypeMeta(a.activity_type).label;
+  const extra = r => r?.raw_payload?.telemetry_extra || {};
+  const row = (k,v) => `<div class="fh-row"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`;
+  const card = (title, body) => `<section class="fm-card"><h3>${esc(title)}</h3>${body}</section>`;
+  const fold = (title, body) => `<details class="fm-card"><summary>${esc(title)}</summary>${body}</details>`;
+  const btn = (action, text, value = "") => `<button type="button" class="fs-btn" data-fs="${action}" data-val="${esc(value)}">${esc(text)}</button>`;
+  const option = (v,t,selected) => `<option value="${esc(v)}" ${selected ? "selected" : ""}>${esc(t)}</option>`;
+  const sum = (records,key) => records.reduce((s,r) => s + (Number(r[key]) || 0),0);
+  const average = (records,key) => {
+    const valid = records.filter(r => known(r[key]));
+    return valid.length ? Math.round(sum(valid,key) / valid.length) : null;
+  };
+  const duration = s => known(s) ? [Math.floor(s/3600),Math.floor(s/60)%60,Math.floor(s%60)].map(n=>String(n).padStart(2,"0")).join(":") : "—";
+  const distance = a => a.distance_meters > 0 ? num(a.distance_meters/1000," km") : "—";
+  const pace = a => {
+    const d = a.distance_meters, t = a.duration_seconds;
+    if (!(d > 0 && t > 0)) return null;
+    if (isCyclingActivity(a)) return num(Math.round(d/t*36)/10," km/sa");
+    if (getWorkoutSportMode(a) === "rowing") return fmtRowingSplit500(t,d);
+    return fmtPaceMinKm(t,d);
+  };
+  const stamp = a => fmtIstanbulDateTime(a.start_time_local) + " · " + source(a);
+  const sessions = items => items.map(a => `<button class="fs-session" type="button" data-fs="session" data-val="${esc(a.activity_id)}">
+    <strong>${esc(a.activity_name || label(a))}</strong><small>${esc(stamp(a))}</small>
+    <span>${esc([duration(a.duration_seconds),a.distance_meters > 0 && distance(a),pace(a),known(a.training_load) && num(a.training_load," puan")].filter(Boolean).join(" · "))}</span></button>`).join("") || "Seans kaydı yok.";
+  let filter = "", selectedDay = "", tomorrow = false, recordFilter = "", waterBusy = false;
+  function reset() {
+    modal.close();
+    modal.replaceChildren();
+    filter = selectedDay = recordFilter = "";
+    tomorrow = false;
+    el("fs-workouts").replaceChildren();
+    el("fs-route").replaceChildren();
+    el("fs-laps").replaceChildren();
+  }
+
+  function list(tab) {
+    const box = el("fs-workouts");
+    const acts = state.activities || [];
+    if (tab === "plan" || tab === "records") {
+      box.innerHTML = can("muscle_analytics") ? (tab === "plan" ? plan(acts) : records(acts))
+        : card("Plus", "Kas planı ve kişisel rekorlar Plus ve Pro paketlerinde açılır.");
+      return;
+    }
+    const types = [...new Set(acts.map(a => a.activity_type))];
+    if (!types.includes(filter)) filter = "";
+    const items = acts.filter(a => !filter || a.activity_type === filter);
+    const picker = btn("preset","Saatsiz seans ekle")+`<label>Branş<select data-fs-select="sport">${option("","Tüm branşlar",!filter)}${types.map(t=>option(t,getActivityTypeMeta(t).label,t===filter)).join("")}</select></label>`;
+    if (tab === "history") {
+      box.innerHTML = card("Geçmiş · "+items.length, picker + sessions(items));
+      return;
+    }
+    const monday = getMondayOfWeekIso(today());
+    const week = acts.filter(a => day(a)>=monday && day(a)<=today());
+    const days = Array.from({length:7},(_,i)=>shiftIsoDate(monday,i));
+    if (!days.includes(selectedDay)) selectedDay = "";
+    const current = items.filter(a=>days.includes(day(a)) && day(a)<=today());
+    const values = days.map(d=>sum(current.filter(a=>day(a)===d),"duration_seconds"));
+    const bars = days.map((d,i)=>`<button type="button" data-fs="day" data-val="${d}" aria-pressed="${selectedDay===d}" aria-label="${d} · ${duration(values[i])}">
+      <i style="height:${values[i]/Math.max(1,...values)*64}px"></i>${["Pt","Sa","Ça","Pe","Cu","Ct","Pz"][i]}</button>`).join("");
+    const shown = selectedDay ? current.filter(a=>day(a)===selectedDay) : current;
+    box.innerHTML = card("Bu hafta · "+current.length+" seans",picker+
+      `<strong class="fs-number">${duration(sum(current,"duration_seconds"))}</strong><small>sa : dk : sn · ${fmtDateDmy(monday)} itibarıyla</small>
+       <div class="fs-bars">${bars}</div>`+(selectedDay ? btn("day",fmtDateDmy(selectedDay)+" · Haftaya dön") : "")+sessions(shown)) +
+      insights(week,acts);
+  }
+
+  function plan(acts) {
+    const hours = {};
+    const instant = Date.now() + (tomorrow ? 86400000 : 0);
+    for (const m of STRENGTH_MUSCLES) {
+      const last = acts.find(a => a.session_comparison?.plan_muscles?.includes(m) ||
+        (a.activity_type==="strength_training" ? a.muscle_heatmap?.[m]>=60 : m==="Bacak" && a.muscle_heatmap?.[m]>=75));
+      if (last) hours[m] = Math.max(0,(instant-Date.parse(last.start_time_local))/3600000);
+    }
+    const status = muscles => muscles.some(m=>hours[m]==null) ? "Eksik geçmiş" :
+      Math.min(...muscles.map(m=>hours[m]))>=48 ? "48 saat geçti" : Math.ceil(48-Math.min(...muscles.map(m=>hours[m])))+" sa kaldı";
+    const map = Object.fromEntries(Object.keys(hours).map(m=>[m,Math.min(100,Math.floor(hours[m]*100/48))]));
+    return card(tomorrow ? "Yarın · Aynı saatte" : "Bugünün planı", btn("tomorrow",tomorrow?"Bugüne dön":"Yarını gör")+
+      "<p>Son kayıt üzerinden 48 saatlik tahmin. Yarın için yeni seans olmadığı varsayılır.</p>"+
+      getStrengthPlan().map(p=>row(p.title,status(p.muscles))+btn("preset",p.title+" kaydet",p.id)).join(""))+
+      card("Bölgelere göre toparlanma",(Object.keys(map).length ? '<div class="fs-plan-map">'+btn("expand","İki yüzü büyüt")+renderDualAnatomySvg(map,"recovery")+'<output data-known="'+esc(Object.keys(map).join("|"))+'"></output></div>' : "")+
+        STRENGTH_MUSCLES.map(m=>row(m,known(map[m]) ? "%"+map[m] : "Kayıt yok")).join(""));
+  }
+
+  function records(acts) {
+    const best = new Map();
+    for (const a of [...acts].reverse()) {
+      const add = (title,value,unit,reps=null) => {
+        if (!(value>0)) return;
+        const old = best.get(title);
+        const faster = unit==="tempo";
+        if (!old || (faster ? value<old.value : value>old.value) ||
+            (value===old.value && known(reps) && known(old.reps) && reps>old.reps)) {
+          const text = faster ? fmtRowingSplit500(a.duration_seconds,a.distance_meters) :
+            num(value,unit)+(known(reps)?" · "+num(reps," tekrar"):"");
+          best.set(title,{title,a,value,reps,text,previous:old?.text,strength:unit===" kg"});
+        }
+      };
+      if (getWorkoutSportMode(a)==="strength") {
+        add("Seans hacmi",getActivityTotalVolumeKg(a)," kg");
+        for (const s of a.exercise_sets||[]) {
+          if (s.exercise) add("Hareket · "+s.exercise,Number(s.volume_kg)," kg",s.total_reps);
+        }
+      } else if (!isMindfulActivity(a.activity_type)) {
+        add("En uzun · "+label(a),Number(a.distance_meters)/1000," km");
+        if (getWorkoutSportMode(a)==="rowing" && a.distance_meters>=300)
+          add("Kürek · Seans ortalaması",a.duration_seconds/a.distance_meters,"tempo");
+        add("En yüksek yük",Number(a.training_load)," puan");
+      }
+    }
+    const entries = [...best.values()].filter(r=>!recordFilter || (recordFilter==="strength")===r.strength)
+      .sort((x,y)=>Date.parse(y.a.start_time_local)-Date.parse(x.a.start_time_local));
+    return card("Yüklü seanslarda en iyiler",btn("record","Tümü")+btn("record","Branş","sport")+btn("record","Kuvvet","strength")+
+      (entries.map(({a,title,text,previous},i)=>row((i===0?"Son rekor · ":"")+title,text)+
+        (previous ? row("Önceki rekor",previous) : "<small>İlk kayıt</small>")+sessions([a])).join("") || "<p>Karşılaştırılabilir kayıt yok.</p>"));
+  }
+
+
+  const recent = n => (state.biometrics || []).filter(r=>r.log_date<=today() && r.log_date>=shiftIsoDate(today(),1-n));
+  function insights(week,acts) {
+    const bio = recent(7), now = bio.find(r=>r.log_date===today());
+    const goals = getUserGoals(), weight = GarminBodyScale.getRecords()[0];
+    const weekBio = bio.filter(r=>r.log_date>=getMondayOfWeekIso(today()));
+    const minutes = Math.max(sum(weekBio,"moderate_intensity_minutes")+2*sum(weekBio,"vigorous_intensity_minutes"),
+      week.reduce((s,a)=>s+computeActiveZoneMinutes(a),0));
+    const goal = (title,v,target) => row(title,num(v)+" / "+num(target))+
+      (known(v) ? `<progress max="${Number(target)}" value="${Number(v)}" aria-label="${title}"></progress>` : "");
+    const targets = goal("Bugün · Adım",now?.steps,goals.steps)+
+      (goals.recovery ? row("Toparlanma günü · Normal hedef",num(goals.stepsBase)) : "")+
+      goal("Bu hafta · Aktif dk",minutes || (weekBio.some(r=>known(r.moderate_intensity_minutes)||known(r.vigorous_intensity_minutes)) ? 0 : null),goals.activeMin)+
+      (goals.weightKg ? row("Son tartı / Hedef",num(weight?.weight_kg," kg")+" / "+num(goals.weightKg," kg")) : "")+
+      btn("goals","Hedefleri düzenle");
+    const load = Array.from({length:can("history_extended")?4:1},(_,i)=>{
+      const from = shiftIsoDate(getMondayOfWeekIso(today()),-7*i);
+      const group = acts.filter(a=>day(a)>=from && day(a)<=shiftIsoDate(from,6));
+      const rated = group.filter(a=>known(a.training_load));
+      return fold(fmtDateDmy(from)+" · "+num(rated.length?sum(rated,"training_load"):null," puan")+" · "+rated.length+"/"+group.length+" puanlı",
+        row("Puanlı seans",rated.length+" / "+group.length)+row("Kayıtlı süre",duration(sum(group,"duration_seconds")))+sessions(group));
+    }).join("");
+    const readiness = extra(now).training_readiness;
+    const caps = GarminProfile.resolveEffectiveCapabilities(state.settings || {},bio);
+    const device = !isHcAccount() && caps.training_readiness!==false && readiness ?
+      (known(readiness.score)?row("Garmin · Hazırlık",num(readiness.score," / 100")):"")+
+      (known(readiness.recovery_time_min)?row("Kayıt anında toparlanma",num(readiness.recovery_time_min," dk")):"") : "";
+    const before = device+(device && readiness.timestamp ? row("Garmin kaydı",fmtIstanbulDateTime(readiness.timestamp)) : "")+bio.map(r=>row(fmtDateDmy(r.log_date),[duration(r.sleep_seconds),num(r.hrv_nightly_avg," ms"),num(r.rhr," bpm")].join(" · "))).join("");
+    const fitness = (can("history_extended") ? [30,90] : [7]).map(n=>{
+      const rows = recent(n).filter(r=>r.vo2_max>0);
+      const first = rows.at(-1), last = rows[0];
+      return fold(n+" gün · "+num(last?.vo2_max," ml/kg/dk"),(rows.length>1?row("İlk → son",num(first.vo2_max)+" → "+num(last.vo2_max)):"")+
+        rows.map(r=>row(fmtDateDmy(r.log_date),num(r.vo2_max," ml/kg/dk"))).join(""));
+    }).join("");
+    const calories = bio.map(r=>{
+      const met = extra(r).metabolism || {};
+      return {date:r.log_date,active:r.active_kilocalories??met.active_kcal,total:met.total_kcal,base:met.bmr_kcal,sources:extra(r).kcal_sources};
+    });
+    const closed = calories.filter(c=>c.date!==today());
+    const sources = calories.filter(c=>c.date===today()).flatMap(c=>Object.entries(c.sources||{}));
+    const energy = (sources.length ? card("Bugünün kaynakları",sources.map(([pkg,v])=>row(activitySourceLabel(pkg),"Aktif "+num(v?.a," kcal")+" · Toplam "+num(v?.t," kcal"))).join("")) : "")+
+      ["active","total","base"].map((k,i)=>row(["Aktif","Toplam","Bazal"][i]+" · "+closed.filter(c=>known(c[k])).length+" tam gün",num(average(closed,k)," kcal"))).join("")+
+      calories.map(c=>fold(fmtDateDmy(c.date)+" · Aktif "+num(c.active," kcal"),row("Toplam",num(c.total," kcal"))+row("Bazal",num(c.base," kcal"))+
+        Object.entries(c.date===today()?{}:c.sources||{}).map(([pkg,v])=>row(activitySourceLabel(pkg),"Aktif "+num(v?.a," kcal")+" · Toplam "+num(v?.t," kcal"))).join(""))).join("");
+    return fold("Antrenman öncesi","Uyku · Gece HRV · Dinlenik nabız"+(before||"<p>Kayıt yok.</p>"))+
+      fold("Hava ve giyim",weather(now))+fold("Hedeflerim",targets)+
+      fold("Antrenman yükü · Tüm branşlar","Yüklü seanslar · Hafta başlangıcı"+load)+
+      fold("Kondisyon · VO₂ Max · "+num(recent(can("history_extended")?90:7).find(r=>r.vo2_max>0)?.vo2_max," ml/kg/dk"),"Tarihler kayıt günüdür. Aynı tahmin sonraki günlere taşınabilir."+fitness)+
+      fold("Kalori · Son 7 gün","Ortalamalar bugünü dışarıda bırakır. Kaynaklar toplanmaz."+energy);
+  }
+
+  function weather(r) {
+    const slots = (r?.evening_weather?.hourly_slots || []).filter(s=>
+      Number(s.day_offset||0)===0 && parseInt(s.hour,10)>=getIstanbulHour() && known(s.feels_like_c??s.temp_c));
+    if (!slots.length) return "Bugün için saatlik tahmin yok.";
+    const describe = s => {
+      const temp = s.feels_like_c??s.temp_c;
+      const wear = temp<10 ? "Uzun kollu üst ve dış katman" : temp<18 ? "İnce uzun kollu üst" : "Hafif, nefes alan üst";
+      return row(s.hour,num(s.temp_c," °C"))+row("Hissedilen",num(s.feels_like_c," °C"))+
+        row("Yağış · Rüzgâr",num(s.precip_prob," %")+" · "+num(s.wind_kmh," km/sa"))+
+        "<p>"+wear+(s.precip_prob>=50?" ve yağmurluk":"")+"</p>";
+    };
+    return "Bugün · TSİ"+[0,1].slice(0,slots.length).map(i=>`<label>Saat ${i+1}<select data-fs-select="weather">${slots.map((s,j)=>option(j,s.hour,i===j)).join("")}</select></label>
+      <div>${slots.map((s,j)=>`<div ${i===j?"":"hidden"}>${describe(s)}</div>`).join("")}</div>`).join("");
+  }
+
+
+  function detail(a,previous) {
+    const fields = x => ({
+      "Süre": known(x.duration_seconds) ? duration(x.duration_seconds) : null,
+      "Mesafe": x.distance_meters>0 ? distance(x) : null,
+      [isCyclingActivity(x)?"Hız":"Tempo"]: pace(x),
+      "Ortalama nabız": x.avg_hr>0 ? num(x.avg_hr," bpm") : null,
+      "Yük": known(x.training_load) ? num(x.training_load," puan") : null,
+      "Enerji": known(x.calories) ? num(x.calories," kcal") : null,
+      "Toplam set": x.session_comparison?.total_sets,
+      "Hacim": getActivityTotalVolumeKg(x)>0 ? num(getActivityTotalVolumeKg(x)," kg") : null,
+    });
+    const current = Object.entries(fields(a)).filter(([,value])=>value!=null);
+    const prior = previous && can("history_extended") ? fields(previous) : {};
+    const common = current.filter(([key])=>prior[key]!=null);
+    el("selected-act-kpis").innerHTML = current.map(([key,value])=>row(key,value)).join("")+
+      (common.length ? fold("Önceki "+label(a)+" ile karşılaştır",esc(stamp(previous))+
+        "<p>Bu seans / Önceki seans</p>"+common.map(([key,value])=>row(key,value+" / "+prior[key])).join("")+
+        btn("session","Seansa git",previous.activity_id)) : "");
+    el("selected-muscle-badge").textContent = "Kas seçin";
+    el("wk-muscle-card").classList.remove("fs-large");
+    if (Object.keys(a.muscle_heatmap||{}).length) el("muscle-heatmap-box").insertAdjacentHTML("afterbegin",btn("expand","İki yüzü büyüt"));
+    if (!ai("workout_ai")) el("wk-ai-section").classList.add("hidden");
+    if (a.exercise_sets?.length) el("strength-sets-table").innerHTML = a.exercise_sets.map(s=>
+      fold(s.exercise||"Hareket",row("Set",num(s.sets))+row("Tekrar",num(s.reps))+row("Ağırlık",num(s.weight_kg," kg"))+row("Hacim",num(s.volume_kg," kg")))).join("");
+    const route = a.time_series?.route;
+    el("fs-route").innerHTML = route?.length>1 ? btn("route","Başlangıç","start")+btn("route","Bitiş","end")+btn("route","Tümü","all") : "";
+    el("map-hr-legend").classList.toggle("fs-muted",!a.time_series?.hr?.some(v=>v>0));
+    const zones = (Array.isArray(a.hr_zones)?a.hr_zones:[]).filter(z=>z.seconds>0 || z.pct>0);
+    el("wk-zones-card").classList.toggle("hidden",!zones.length);
+    el("hr-zones-bars").innerHTML = esc(source(a))+(a.source_app && !["garmin","manual"].includes(a.source_app)?" · Tahmini":"")+
+      zones.map(z=>row(z.zone,duration(z.seconds)+(known(z.pct)?" · %"+num(z.pct):""))).join("");
+  }
+
+  function splits(a) {
+    const items = Array.isArray(a.splits?.items) ? a.splits.items : [];
+    el("fs-laps").innerHTML = items.length ? btn("laps","Turlar · "+items.length) : "";
+    const request = a.splits==null && a.source_app==="garmin" && !isHcAccount() && a.distance_meters>=500 &&
+      getWorkoutSportMode(a)==="cardio" && !/swim/.test(a.activity_type);
+    el("wk-splits-card").classList.toggle("hidden",!items.length && !request);
+    el("wk-splits-badge").textContent = items.length ? items.length+" bölüm" : "…";
+    el("wk-splits-sub").textContent = a.splits?.source==="laps"?"Saat turları":"Kilometre tablosu";
+    const box = el("wk-splits-list");
+    box.textContent = request ? "Bölümler yükleniyor…" : "";
+    if (request && a.time_series!==undefined) ensureActivitySplits(a);
+    if (!items.length) return;
+    const cycling = isCyclingActivity(a);
+    const full = items.filter(x=>x.dist_m>=990 && x.dist_m<=1010 && x.pace_s_km>0);
+    const best = full.length>=2 ? Math.min(...full.map(x=>x.pace_s_km)) : null;
+    box.innerHTML = `<div class="fs-table"><b>Mesafe</b><b>${cycling?"km/sa":"Tempo/km"}</b><b>bpm</b><b>↑ m</b><b>↓ m</b></div>`+
+      items.map(x=>{
+        const rate = x.pace_s_km>0 ? (cycling ? num(Math.round(36000/x.pace_s_km)/10) : fmtSplitPace(x.pace_s_km)) : "—";
+        const fastest = full.includes(x) && Number(x.pace_s_km)===best;
+        return `<details><summary class="fs-table"><b>${num(x.dist_m," m")}</b><span>${rate}</span><span>${num(x.avg_hr)}</span><span>${num(x.elev_gain)}</span><span>${num(x.elev_loss)}</span></summary>
+          ${fastest?"En hızlı tam kilometre":""}${row("Süre",duration(x.dur_s))}${row("Kadans",num(x.cadence))}${row("En yüksek nabız",num(x.max_hr," bpm"))}</details>`;
+      }).join("");
+  }
+
+  function water(a) {
+    const current = day(a)===today();
+    const loaded = state.waterLoaded && state.hydrationDay===today();
+    const logs = (state.sessionWater||[]).filter(r=>Number(r.activity_id)===Number(a.activity_id));
+    const target = a.session_comparison?.rehyd_ml;
+    el("rehydration-daily-badge").textContent = current && loaded ? "Bugün "+num(state.hydrationTodayMl," ml") : "";
+    el("rehydration-panel").innerHTML = (target>0 ? row("Tahmini ek miktar",num(target," ml")) : "")+
+      (current ? row("Seansa bağlı · Günlük toplama dahil",loaded ? num(sum(logs,"amount_ml")," ml") : "—")+
+        btn("water","250 ml ekle",a.activity_id)+(state.hydrationLastAdd?.activityId===Number(a.activity_id)?btn("unwater","Geri al",a.activity_id):"")
+        : "Su yalnız bugünkü seansa eklenebilir.");
+  }
+
+  function finding() {
+    if (!can("biometrics_lab")) return "";
+    const rows = recent(14);
+    const pairs = rows.map(r=>{
+      const next = rows.find(p=>p.log_date===shiftIsoDate(r.log_date,1));
+      return {date:r.log_date,next:next?.log_date,x:r.steps,y:next?.rhr};
+    }).filter(p=>known(p.x) && p.y>0);
+    const result = VitalArcFinding.stepComparison(pairs);
+    const title = "Adım ve ertesi sabah nabzı";
+    const message = result?.notable ?
+      "Daha az adım attığın günlerin ertesi sabahı dinlenik nabzın ortalama "+num(Math.round(result.d)," bpm")+" daha yüksek. Bu ilişki neden göstermez."
+      : result?.ready ? "Belirgin bir fark yok." : "Karşılaştırma için yeterli ortak kayıt yok.";
+    const graph = result?.notable ? [["Düşük adım",result.mr,result.nRisk],["Yüksek adım",result.mf,result.nRef]]
+      .map(([name,v,n])=>row(name+" · "+n+" gün",num(Math.round(v)," bpm"))+
+        `<progress aria-label="${name}" max="${Math.max(result.mr,result.mf)}" value="${v}"></progress>`).join("") : "";
+    return card(title,esc(message)+row("14 günde eşleşen gün",pairs.length)+
+      (pairs.length ? fold("Grafikte incele",graph+fold("Gün gün karşılaştır",pairs.map(p=>
+        row(fmtDateDmy(p.date)+" → "+fmtDateDmy(p.next),num(p.x," adım")+" · "+num(p.y," bpm"))).join(""))) : ""));
+  }
+
+
+  function report() {
+    const mode = state.ceoMode || "daily";
+    const box = el("rep-summary");
+    const details = el("rep-details");
+    details.classList.toggle("fs-unavailable",mode==="yearly" ? !can("history_extended") : mode!=="daily" && !ai("ceo_reports"));
+    details.classList.toggle("fs-no-chat",!ai("ai_coach"));
+    details.classList.toggle("fs-no-daily",!ai("daily_ai"));
+    details.classList.toggle("fs-no-reports",!ai("ceo_reports"));
+    details.classList.toggle("fs-limited",!can("history_extended"));
+    if (mode!=="daily" && !can("history_extended")) {
+      box.innerHTML = card("Dönem karşılaştırması","Uzun geçmiş Plus ve Pro paketlerinde açılır.");
+      return;
+    }
+    const end = today();
+    const from = mode==="yearly"?end.slice(0,4)+"-01-01":mode==="monthly"?end.slice(0,7)+"-01":mode==="weekly"?getMondayOfWeekIso(end):end;
+    const prior = shiftIsoDate(from,-1);
+    const start = mode==="yearly"?prior.slice(0,4)+"-01-01":mode==="monthly"?prior.slice(0,7)+"-01":mode==="weekly"?shiftIsoDate(from,-7):prior;
+    const n = Math.round((Date.parse(end)-Date.parse(from))/86400000);
+    const until = [prior,shiftIsoDate(start,n)].sort()[0];
+    const period = (first,last) => (state.biometrics||[]).filter(r=>r.log_date>=first && r.log_date<=last);
+    const cur = period(from,end), prev = period(start,until);
+    const acts = state.activities.filter(a=>day(a)>=from && day(a)<=end);
+    const range = (f,t)=>fmtDateDmy(f)+(f===t?"":" – "+fmtDateDmy(t));
+    const metrics = [["steps","Adım",""],["sleep_seconds","Uyku",""],["rhr","Dinlenik nabız"," bpm"],["hrv_nightly_avg","Gece HRV"," ms"]];
+    const comparisons = metrics.map(([key,name,unit])=>{
+      const fmt = v=>key==="sleep_seconds"?duration(v):num(v,unit);
+      const a = cur.filter(r=>known(r[key])), b = prev.filter(r=>known(r[key]));
+      const previousDays = new Map(b.map(r=>[r.log_date,r]));
+      const matched = a.map(r=>[r,previousDays.get(shiftIsoDate(start,(Date.parse(r.log_date)-Date.parse(from))/86400000))]).filter(pair=>pair[1]);
+      const left = average(matched.map(pair=>pair[0]),key), right = average(matched.map(pair=>pair[1]),key);
+      const valid = matched.length>=(mode==="daily"?1:3);
+      const trend = valid ? (left===right?"Aynı":left>right?"Daha yüksek":"Daha düşük") : "Ortak gün yetersiz";
+      const field = {steps:"steps",rhr:"rhr",sleep_seconds:"sleep",hrv_nightly_avg:"hrv"}[key];
+      const sourceNames = r => {
+        const names = extra(r).field_sources?.[field]?.s;
+        return Array.isArray(names) ? names.map(activitySourceLabel).filter(Boolean).join(" + ") : "";
+      };
+      const daily = matched.map(([x,y])=>row(range(x.log_date,x.log_date)+" / "+fmtDateDmy(y.log_date),fmt(x[key])+" / "+fmt(y[key]))).join("");
+      const max = Math.max(1,...a.map(r=>r[key]));
+      const graph = [...a].reverse().map(r=>row([fmtDateDmy(r.log_date),sourceNames(r)].filter(Boolean).join(" · "),fmt(r[key]))+`<progress aria-label="${name}" value="${Number(r[key])}" max="${max}"></progress>`).join("");
+      return fold(name+" · "+fmt(average(a,key))+" · "+a.length+" gün",trend+
+        (valid?row("Aynı sıra · "+matched.length+" gün",fmt(left)+" / "+fmt(right)):"")+
+        (graph?fold("Grafikte incele",graph+(daily?fold("Gün gün karşılaştır",daily):"")):"Kayıt yok."));
+    }).join("");
+    const sessionSummary = acts.length ? acts.length+" seans · "+duration(sum(acts,"duration_seconds")) : "Yüklü seans yok";
+    const coach = mode==="daily" && ai("daily_ai") ? card("VitalArc Koç",btn("coach","Özet","ai-daily-insight-card")+
+      btn("coach","Ölçümler","fs-measures")+(ai("ai_coach")?btn("coach","Sohbet","coach-question-input"):"")):"";
+    box.innerHTML = (mode==="daily"?finding():"")+card(range(from,end),`<strong>${sessionSummary}</strong>`+
+      (acts.length?fold("Yüklü seansları incele",sessions(acts)):"")+"<p>Günlük ortalamalar · Önceki dönem "+range(start,until)+'</p><div id="fs-measures">'+comparisons+'</div>')+coach;
+  }
+
+
+  function entry(preset) {
+    const plans = can("muscle_analytics") ? getStrengthPlan() : [];
+    modal.innerHTML = `<h2>Saatsiz antrenman</h2><form>
+      <label>Branş<select name="sport">${option("walking","Yürüyüş") + option("running","Koşu") + option("cycling","Bisiklet") + option("strength_training","Kuvvet",!!preset)}</select></label>
+      <label>Tarih<input type="date" name="date" required min="2000-01-01" max="${today()}" value="${today()}"></label>
+      <label>Başlangıç · TSİ<input type="time" name="start" required></label>
+      <label>Süre · dk<input type="number" name="minutes" required min="1" max="720"></label>
+      <label>Mesafe · km (isteğe bağlı)<input type="number" name="km" min="0.001" step="0.001" max="500"></label>
+      <label>Plan<select name="plan">${option("","Plansız")+plans.map(p=>option(p.id,p.title,p.id===preset)).join("")}</select></label>
+      <label>Toplam set (isteğe bağlı)<input name="sets" type="number" min="1" max="100"></label>
+      <label>Ortalama nabız · bpm (isteğe bağlı)<input name="hr" type="number" min="30" max="230"></label>
+      <p aria-live="polite"></p><div role="alert"></div>
+      <button class="fs-btn" type="submit">Kaydet</button>${btn("close","Vazgeç")}</form>`;
+    const form = modal.querySelector("form"), f = form.elements;
+    const message = form.querySelector("[role=alert]");
+    const submit = form.querySelector("[type=submit]");
+    const optional = field => field.disabled || !field.value ? null : field.valueAsNumber;
+    let separate = false, pending = false;
+    function preview() {
+      separate = false;
+      submit.textContent = "Kaydet";
+      message.replaceChildren();
+      const strength = f.sport.value==="strength_training";
+      for (const field of [f.km,f.plan,f.sets]) {
+        field.parentElement.hidden = field.disabled = field===f.km ? strength : !strength || (field===f.plan && !plans.length);
+      }
+      const start = Date.parse(f.date.value+"T"+f.start.value+":00+03:00");
+      const end = start+f.minutes.valueAsNumber*60000;
+      const rate = pace({activity_type:f.sport.value,distance_meters:optional(f.km)*1000,duration_seconds:f.minutes.value*60});
+      f.minutes.setCustomValidity(end>Date.now() ? "Bitiş gelecekte olamaz." : "");
+      form.querySelector("p").textContent = Number.isFinite(end) ? "Bitiş "+fmtIstanbulDateTime(end)+(rate?" · "+rate:"")+(end>Date.now()?" · Bitiş gelecekte olamaz.":""):"";
+    }
+    form.addEventListener("input",preview);
+    preview();
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();
+      if (pending) return;
+      const plan = !f.plan.disabled && plans.find(p=>p.id===f.plan.value);
+      const payload = {action:"logFreshWorkout",activity_type:f.sport.value,duration_min:f.minutes.valueAsNumber,
+        start_time_local:f.date.value+"T"+f.start.value+":00+03:00",avg_hr:optional(f.hr),distance_km:optional(f.km),
+        total_sets:optional(f.sets),plan_name:plan?.title,plan_muscles:plan?.muscles,separate};
+      pending = form.inert = true;
+      const result = await save(payload,message);
+      pending = form.inert = false;
+      if (result?.conflict && form.isConnected) {
+        separate = true;
+        message.innerHTML = "Çakışan kayıt var."+result.overlaps.map(a=>row(stamp(a),duration(a.duration_seconds))).join("")+
+          btn("close","Mevcut kaydı koru");
+        submit.textContent = "Ayrı seans olarak kaydet";
+      }
+    });
+    modal.showModal();
+  }
+
+  async function save(payload,message) {
+    const session = state.auth;
+    const result = await apiCall(payload).then(r=>r.json()).catch(()=>null);
+    if (session!==state.auth || !VitalArcFresh.active()) return;
+    if (!result?.ok) {
+      message.textContent = result?.error || "İşlem tamamlanamadı. Kayıtlarını kontrol et.";
+      return result;
+    }
+    const a = result.activity;
+    state.activities = state.activities.filter(x=>Number(x.activity_id)!==Number(a?.activity_id??payload.activity_id));
+    if (a) {
+      state.activities.push({...a,time_series:null});
+      state.activities.sort((x,y)=>Date.parse(y.start_time_local)-Date.parse(x.start_time_local));
+    }
+    if (message.isConnected) modal.innerHTML = card(a?"Seans kaydedildi":"Kayıt geri alındı",
+      (a?esc(stamp(a))+row("Süre",duration(a.duration_seconds))+btn("undo","Geri al · 15 dk",a.activity_id):"")+
+      btn("close","Kapat")+'<p role="alert"></p>');
+    renderWorkouts();
+    renderReportSummary();
+    renderDashboard();
+  }
+
+  document.addEventListener("change",e=>{
+    const picker = e.target;
+    if (!VitalArcFresh.active()) return;
+    if (picker.dataset.fsSelect==="sport") {
+      filter = picker.value;
+      selectedDay = "";
+      list(state.workoutSubTab);
+    }
+    if (picker.dataset.fsSelect==="weather") [...picker.parentElement.nextElementSibling.children].forEach((c,i)=>c.hidden=i!==picker.selectedIndex);
+  });
+
+  document.addEventListener("click",async e=>{
+    const b = e.target.closest("[data-fs]");
+    if (!b || !VitalArcFresh.active()) return;
+    const {fs,val} = b.dataset;
+    if (fs==="close") modal.close();
+    if (fs==="expand") {
+      const expanded = b.closest("#wk-muscle-card,.fs-plan-map").classList.toggle("fs-large");
+      b.textContent = expanded ? "Küçült" : "İki yüzü büyüt";
+    }
+    if (fs==="preset") entry(val);
+    if (fs==="undo") {
+      b.disabled = true;
+      await save({action:"undoFreshWorkout",activity_id:Number(val)},modal.querySelector("[role=alert]"));
+      b.disabled = false;
+    }
+    if (fs==="laps") el("wk-splits-card").scrollIntoView({block:"start"});
+    if (fs==="session") {
+      if (b.closest("#rep-summary")) window.openProfileTab("workouts");
+      window.openWorkoutFromHub(val);
+    }
+    if (fs==="day") selectedDay = val===selectedDay ? "" : val;
+    if (fs==="tomorrow") tomorrow = !tomorrow;
+    if (fs==="record") recordFilter = val;
+    if (["day","tomorrow","record"].includes(fs)) list(state.workoutSubTab);
+    if (fs==="goals") {
+      window.openProfileTab("settings");
+      window.switchSettingsSubTab("general");
+      el("pk-row-steps").scrollIntoView({block:"center"});
+    }
+    if (fs==="coach" && ai(val==="coach-question-input"?"ai_coach":"daily_ai")) {
+      if (val!=="fs-measures") el("rep-details").open = true;
+      if (val==="ai-daily-insight-card" && !el(val).classList.contains("is-open")) window.toggleAiInsightAccordion();
+      el(val).scrollIntoView({block:"center"});
+      if (val==="coach-question-input") el(val).focus();
+    }
+    const a = state.activities.find(x=>Number(x.activity_id)===Number(state.selectedActivityId));
+    if (fs==="route" && state.map && a?.time_series?.route?.length) {
+      const route = a.time_series.route;
+      if (val==="all") state.map.fitBounds(route,{padding:[24,24]});
+      else state.map.setView(val==="start"?route[0]:route.at(-1),16);
+    }
+    if ((fs==="water" || fs==="unwater") && !waterBusy && a && Number(val)===Number(a.activity_id) && day(a)===today()) {
+      waterBusy = true;
+      try {
+        if (fs==="water") await addHydrationMl(250,Number(val));
+        else if (state.hydrationLastAdd?.activityId===Number(val)) await undoLastHydration();
+      } finally { waterBusy = false; }
+    }
+  });
+
+  return {finding,list,detail,water,splits,report,entry,reset};
+})();
