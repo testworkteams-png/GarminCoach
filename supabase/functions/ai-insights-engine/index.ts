@@ -424,14 +424,16 @@ async function sendFcmAndInAppNotification(
 
   const { data: pushRows } = await supabase
     .from("user_push_tokens")
-    .select("id, fcm_token")
+    .select("id, fcm_token, private_preview")
     .eq("user_id", userId)
     .eq("enabled", true);
 
   const tokenSet = new Set<string>();
+  const visiblePreviews = new Set<string>();
   if (settings?.fcm_token) tokenSet.add(String(settings.fcm_token));
   for (const pr of pushRows || []) {
     if (pr?.fcm_token) tokenSet.add(String(pr.fcm_token));
+    if (pr?.private_preview === false) visiblePreviews.add(String(pr.fcm_token));
   }
 
   const fcmSa = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
@@ -442,6 +444,7 @@ async function sendFcmAndInAppNotification(
       const notifIdStr = deterministicNotifId(`ai:${dateStr}:${insight.id}`);
       const results = await Promise.allSettled(
         Array.from(tokenSet).map(async (tk) => {
+          const visible = visiblePreviews.has(tk);
           const r = await fetch(`https://fcm.googleapis.com/v1/projects/${auth.projectId}/messages:send`, {
             method: "POST",
             headers: { Authorization: `Bearer ${auth.token}`, "Content-Type": "application/json" },
@@ -451,10 +454,10 @@ async function sendFcmAndInAppNotification(
                 data: {
                   type: "AI_INSIGHT",
                   channel: "ai_insights",
-                  title,
-                  short_body: shortBody,
-                  full_body: fullBody,
-                  summary_text: forceTest ? "AI Özeti (Test)" : "AI Özeti",
+                  title: visible ? title : "VitalArc",
+                  short_body: visible ? shortBody : "Yeni bildirimin var.",
+                  full_body: visible ? fullBody : "Ayrıntıları uygulamada incele.",
+                  summary_text: !visible ? "VitalArc" : forceTest ? "AI Özeti (Test)" : "AI Özeti",
                   tab: "weekly",
                   mode: "daily",
                   focus_card: "ai-daily-insight-card",

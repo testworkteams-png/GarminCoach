@@ -653,9 +653,9 @@ async function loadAllData() {
       sb.from("notifications").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(25),
       sb.from("sync_logs").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(20),
       apiCall({ action: "getIntegrationStatus" }).then((r) => r.json()).catch(() => null),
-      sb.from("hydration_logs").select("id,amount_ml,log_date").eq("user_id", uid).gte("log_date", hydrationWindowStart()).then((r) => r, () => ({ data: [] })),
-      sb.from("blood_pressure_logs").select("*").eq("user_id", uid).order("measured_at", { ascending: false }).limit(60).then((r) => r, () => ({ data: [] })),
-      sb.from("ecg_records").select("*").eq("user_id", uid).order("recorded_at", { ascending: false }).limit(40).then((r) => r, () => ({ data: [] })),
+      sb.from("hydration_logs").select("id,amount_ml,log_date,created_at,activity_id").eq("user_id", uid).gte("log_date", hydrationWindowStart()).then((r) => r, () => ({ data: null, error: true })),
+      sb.from("blood_pressure_logs").select("*").eq("user_id", uid).order("measured_at", { ascending: false }).limit(60).then((r) => r, () => ({ data: null, error: true })),
+      sb.from("ecg_records").select("*").eq("user_id", uid).order("recorded_at", { ascending: false }).limit(40).then((r) => r, () => ({ data: null, error: true })),
       sb.from("manual_biometrics").select("*").eq("user_id", uid).order("log_date", { ascending: false }).limit(365),
       window.VitalArcFresh?.active() ? sb.from("sync_logs").select("job_type,created_at,status").eq("user_id",uid)
         .in("job_type",transferJobs).eq("status","OK").order("created_at",{ascending:false}).limit(1) : null,
@@ -681,6 +681,8 @@ async function loadAllData() {
     state.syncLogs = logsRes.data || [];
     state.syncLogsError = Boolean(logsRes.error || transferRes?.error);
     state.latestTransfer = transferRes?.data?.[0];
+    state.ecgLoadError = !Array.isArray(ecgRes?.data) || !!ecgRes.error;
+    state.bpLoadError = !Array.isArray(bpRes?.data) || !!bpRes.error;
     applyHydrationRows(hydRes?.data);
     if (intRes?.ok) state.integration = intRes;
 
@@ -716,8 +718,12 @@ async function loadAllData() {
     window.VitalArcPlan?.initForUser?.(state.settings, state.auth);
     window.VitalArcBilling?.init?.(state.auth.userId);
     window.GarminAiInsights?.initForUser(state.settings, state.auth, sb);
-    window.GarminBodyScale?.initForUser(state.auth, sb);
-    window.GarminMeds?.initForUser(state.auth, sb);
+    const scaleReady = window.GarminBodyScale?.initForUser(state.auth, sb);
+    const medsReady = window.GarminMeds?.initForUser(state.auth, sb);
+    if (VitalArcFresh.active()) {
+      await Promise.all([scaleReady,medsReady]);
+      if (state.auth.userId !== uid) return;
+    }
     window.VitalArcChallenge?.initForUser?.(state.auth, sb);
     window.GarminLabs?.initForUser(state.auth, sb);
     window.VitalArcCardio?.init?.({
@@ -2773,11 +2779,11 @@ function renderDashboard() {
 
   if (flags.length > 0 || cardioAlerts.length > 0) {
     const isCritical = flags.some((f) => f.severity === "CRITICAL") || flags.length >= 3 || cardioAlerts.some((a) => a.level === "critical");
-    const sig = `${getRedFlagsSignature(latest.log_date, flags)}|${cardioAlerts.map((a) => a.title).join(",")}`;
+    const sig = `${getRedFlagsSignature(latest.log_date, flags)}|${cardioAlerts.map((a) => VitalArcFresh.active() ? JSON.stringify(a) : a.title).join(",")}`;
     state._activeAlertSig = sig;
     let isAcked = false;
     try {
-      isAcked = localStorage.getItem(ALERT_ACK_STORAGE_KEY) === sig;
+      isAcked = VitalArcFresh.active() ? VitalArcHealthDetail.acknowledged(sig) : localStorage.getItem(ALERT_ACK_STORAGE_KEY) === sig;
     } catch (_) {}
 
     const itemsHtml = [
@@ -2849,7 +2855,13 @@ function renderDashboard() {
     if (alertsDrawerAckBtn) {
       alertsDrawerAckBtn.classList.toggle("hidden", isAcked);
     }
-    if (alertsDrawerList) {
+    const review = document.getElementById("btn-red-alert-ack");
+    review.textContent = VitalArcFresh.active() ? "İkazları incele" : "Anladım";
+    review.title = VitalArcFresh.active() ? "İkazları incele" : "Uyarıyı kapat ve üstteki İkazlar menüsüne al";
+    if (alertsDrawerList && VitalArcFresh.active()) {
+      alertsDrawerAckBtn?.classList.add("hidden");
+      VitalArcHealthDetail.alerts(alertsDrawerList,itemsHtml,sig);
+    } else if (alertsDrawerList) {
       alertsDrawerList.innerHTML =
         itemsHtml
           .map(
@@ -8253,8 +8265,10 @@ function renderNotifications() {
   if (clearAllBtn) clearAllBtn.classList.toggle("hidden", list.length === 0);
   if (!listEl) return;
 
+  const fresh = VitalArcFresh.active();
+  const due = fresh ? FreshReminders.inbox() : "";
   if (!list.length) {
-    listEl.innerHTML = `<p class="card-sub">Bildirim kutun temiz. Yeni uyku raporu veya antrenman geldiğinde burada görünecek.</p>`;
+    listEl.innerHTML = due || `<p class="card-sub">Bildirim kutun temiz. Yeni uyku raporu veya antrenman geldiğinde burada görünecek.</p>`;
     return;
   }
 
@@ -8273,19 +8287,29 @@ function renderNotifications() {
     });
   }
 
-  listEl.innerHTML = list
+  const firstName = fresh ? state.settings?.display_name?.trim().split(/\s+/)[0] : "";
+  const copy = text => {
+    if (!firstName) return escapeHtml(text);
+    const name = firstName.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+    return escapeHtml(String(text || "").replace(new RegExp("(^|\\s)"+name+"[,!]+\\s*","giu"),"$1"));
+  };
+  let priorDay;
+  listEl.innerHTML = due + (fresh ? [...list].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)) : list)
     .map((n) => {
       const timeStr = fmtIstanbulDateTime(n.created_at);
-      return `
+      const day = getIstanbulIsoForDate(n.created_at);
+      const header = fresh && priorDay !== day ? `<h3 class="fh-day">${day === getIstanbulTodayIso() ? "Bugün" : escapeHtml(day)}</h3>` : "";
+      priorDay = day;
+      return `${header}
       <div class="notif-item ${n.read_at ? "" : "unread"}" data-notif-id="${escapeHtml(n.id)}">
         <div class="notif-item-head">
-          <strong class="notif-item-title">${escapeHtml(n.title)}</strong>
+          <strong class="notif-item-title">${copy(n.title)}</strong>
           <div class="notif-item-meta">
             <span class="card-sub mono" style="font-size:10px; white-space:nowrap;">${escapeHtml(timeStr)}</span>
             <button type="button" class="notif-del-btn" data-notif-del="${escapeHtml(n.id)}" title="Bildirimi sil" aria-label="Bildirimi sil">×</button>
           </div>
         </div>
-        <div class="card-sub" style="color:var(--text-secondary); line-height:1.4;">${escapeHtml(n.body)}</div>
+        <div class="card-sub" style="color:var(--text-secondary); line-height:1.4;">${copy(n.body)}</div>
       </div>`;
     })
     .join("");
@@ -8587,6 +8611,7 @@ window.quickAddSaveBp = async function (ev) {
 };
 
 window.toggleNotifDrawer = function () {
+  if (VitalArcFresh.active()) renderNotifications();
   window.closeProfileMenu?.();
   document.getElementById("alerts-drawer")?.classList.add("hidden");
   const drawer = document.getElementById("notif-drawer");
@@ -8603,6 +8628,11 @@ window.toggleAlertsDrawer = function () {
 };
 
 window.acknowledgeRedFlags = function () {
+  if (VitalArcFresh.active()) {
+    document.getElementById("notif-drawer").classList.add("hidden");
+    document.getElementById("alerts-drawer").classList.remove("hidden");
+    return;
+  }
   if (state._activeAlertSig) {
     try {
       localStorage.setItem(ALERT_ACK_STORAGE_KEY, state._activeAlertSig);
@@ -8710,6 +8740,7 @@ window.openNotificationItem = async function (id) {
   }
   document.getElementById("notif-drawer")?.classList.add("hidden");
 
+  if (VitalArcFresh.active() && n.type === "BP_READING") return VitalArcHealthDetail.open("bp");
   if (n.type === "APP_UPDATE") {
     window.VitalArcUpdater?.openVersionSettings?.();
     return;
@@ -9094,7 +9125,7 @@ const AR_PDF_W = 1240; // A4, 150 dpi
 const AR_PDF_H = 1754;
 const AR_PDF_FULL_DAY = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", year: "numeric", weekday: "short", timeZone: "UTC" });
 
-function arPdfFromJpegs(pages) {
+function arPdfFromJpegs(pages,title = "VitalArc Tum Kayitlar") {
   const enc = new TextEncoder();
   const chunks = [];
   const offs = [];
@@ -9115,7 +9146,7 @@ function arPdfFromJpegs(pages) {
   offs[2] = len;
   add(`2 0 obj\n<< /Type /Pages /Kids [${pages.map((_, i) => `${pageId(i)} 0 R`).join(" ")}] /Count ${n} >>\nendobj\n`);
   offs[3] = len;
-  add("3 0 obj\n<< /Title (VitalArc Tum Kayitlar) /Producer (VitalArc) >>\nendobj\n");
+  add(`3 0 obj\n<< /Title (${title}) /Producer (VitalArc) >>\nendobj\n`);
   pages.forEach((pg, i) => {
     const p = pageId(i);
     offs[p] = len;
@@ -9456,6 +9487,7 @@ function renderSettings(force = false) {
     applyAdaptiveThresholdLock();
     window.VitalArcPickers?.render?.();
     VitalArcFresh.renderAccount();
+    VitalArcHealthDetail.impact();
     // v271 — Ana ekran odağı yalnız "Hedeflerime göre ayarla" anketiyle değişir; güncel odak satırda yazar.
     const focusSubEl = document.getElementById("st-home-focus-sub");
     if (focusSubEl) {
@@ -10521,13 +10553,17 @@ function updateAuthUiLabels() {
 async function registerFcmTokenToServer(fcmToken) {
   if (!fcmToken || !state.auth.authenticated) return;
   try {
-    await apiCall({
+    const result = await apiCall({
       action: "registerPushToken",
       fcm_token: String(fcmToken).trim(),
       platform: window.Capacitor?.getPlatform?.() || "android",
       device_name: navigator.userAgent.slice(0, 80),
+      private_preview: VitalArcFresh.active(),
     });
-  } catch (_) {}
+    if (VitalArcFresh.active() && (!result.ok || !(await result.json()).ok)) throw Error();
+  } catch (_) {
+    if (VitalArcFresh.active()) showToast("Telefon bildirimi gizlilik ayarı doğrulanamadı.");
+  }
 }
 
 window.onNativeFcmToken = function (token) {
@@ -10545,6 +10581,9 @@ function applyHydrationRows(rows) {
   const list = Array.isArray(rows) ? rows : [];
   state.hydrationTodayMl = list.filter((r) => String(r.log_date || today).slice(0, 10) === today).reduce((s, r) => s + (Number(r.amount_ml) || 0), 0);
   state.hydrationDay = today;
+  state.waterLoaded = Array.isArray(rows);
+  state.waterSessions = new Set(list.filter(r=>r.log_date===today && r.activity_id).map(r=>String(r.activity_id)));
+  state.lastWaterAt = Math.max(0,...list.filter(r=>r.log_date===today).map(r=>Date.parse(r.created_at)||0));
   state.waterDays = list.reduce((days,r) => {
     days[r.log_date] = (days[r.log_date] || 0) + Number(r.amount_ml);
     return days;
@@ -10557,11 +10596,12 @@ async function refreshHydrationToday() {
   try {
     const { data, error } = await sb
       .from("hydration_logs")
-      .select("id,amount_ml,log_date")
+      .select("id,amount_ml,log_date,created_at,activity_id")
       .eq("user_id", state.auth.userId)
       .gte("log_date", hydrationWindowStart());
     if (!error && Array.isArray(data)) {
       applyHydrationRows(data);
+      if (VitalArcFresh.active()) FreshReminders.sync();
       window.VitalArcWidgets?.refresh?.();
       if (state.workoutViewMode === "detail" && state.selectedActivityId) {
         const activeAct = state.activities.find((a) => a.activity_id === state.selectedActivityId);
@@ -10722,19 +10762,19 @@ async function showWorkoutReportLocalNotification(data) {
   if (!ln || typeof ln.schedule !== "function") return false;
   try {
     let perm = await ln.checkPermissions?.();
-    if (perm?.display === "prompt") {
+    if (perm?.display === "prompt" && !VitalArcFresh.active()) {
       perm = await ln.requestPermissions?.();
     }
     if (perm && perm.display !== "granted") return false;
     await registerWorkoutLocalNotificationActions();
-    const fullBody = String(data?.full_body || data?.body || "").trim();
-    const shortBody = String(data?.short_body || fullBody.split("\n")[0] || fullBody).slice(0, 140);
+    const fullBody = VitalArcFresh.active() ? "Ayrıntıları uygulamada incele." : String(data?.full_body || data?.body || "").trim();
+    const shortBody = VitalArcFresh.active() ? "Yeni bildirimin var." : String(data?.short_body || fullBody.split("\n")[0] || fullBody).slice(0, 140);
     const notifId = Number(data?.notif_id) || Math.floor(405000 + (Date.now() % 90000));
     await ln.schedule({
       notifications: [
         {
           id: notifId,
-          title: String(data?.title || "⚡ Antrenman Raporu"),
+          title: VitalArcFresh.active() ? "VitalArc" : String(data?.title || "⚡ Antrenman Raporu"),
           body: shortBody,
           largeBody: fullBody,
           summaryText: String(data?.summary_text || "Antrenman Raporu"),
@@ -10785,6 +10825,7 @@ window.handleNativeNotifRoute = function () {
     return;
   }
   const runRoute = () => {
+    if (VitalArcFresh.active() && data.type === "BP_READING") return VitalArcHealthDetail.open("bp");
     const isDailyPush =
       data.type === "MORNING_REPORT" ||
       data.type === "AI_INSIGHT" ||
@@ -10825,7 +10866,7 @@ async function initNativePushIfAvailable() {
   if (nativeNotif) {
     state._pushInitialized = true;
     try {
-      nativeNotif.requestNotificationPermission?.();
+      if (!VitalArcFresh.active()) nativeNotif.requestNotificationPermission?.();
       const tk = nativeNotif.getFcmToken?.();
       if (tk) await registerFcmTokenToServer(tk);
     } catch (_) {}
@@ -10838,7 +10879,7 @@ async function initNativePushIfAvailable() {
   state._pushInitialized = true;
   try {
     let perm = await push.checkPermissions();
-    if (perm.receive === "prompt") {
+    if (perm.receive === "prompt" && !VitalArcFresh.active()) {
       perm = await push.requestPermissions();
     }
     if (perm.receive !== "granted") return;
@@ -10862,6 +10903,7 @@ async function initNativePushIfAvailable() {
         const data = action?.notification?.data || {};
         loadAllData()
           .then(() => {
+            if (VitalArcFresh.active() && data.type === "BP_READING") return VitalArcHealthDetail.open("bp");
             const isDailyPush = data.type === "MORNING_REPORT" || data.type === "AI_INSIGHT" || data.focus_card === "ai-daily-insight-card";
             const rawTab = isDailyPush ? "weekly" : data.tab;
             const targetTab = rawTab && VALID_TABS.has(rawTab) ? rawTab : null;
@@ -12004,6 +12046,8 @@ function initCapacitorBackButton() {
 
   try {
     capApp.addListener("backButton", () => {
+      const detail = document.querySelector("#fr-list[open], #fh-detail[open], #fm-metric[open]");
+      if (detail) return detail.close();
       const openModalIds = [
         "workout-modal",
         "biometric-modal",
@@ -12493,7 +12537,8 @@ document.addEventListener("DOMContentLoaded", () => {
       notifDrawer.classList.add("hidden");
     }
     const alertsDrawer = document.getElementById("alerts-drawer");
-    if (alertsDrawer && !alertsDrawer.classList.contains("hidden") && !alertsDrawer.parentElement?.contains(e.target)) {
+    if (alertsDrawer && !alertsDrawer.classList.contains("hidden") && !alertsDrawer.parentElement?.contains(e.target) &&
+        !(VitalArcFresh.active() && (e.target.closest("#btn-red-alert-ack") || e.composedPath().includes(alertsDrawer)))) {
       alertsDrawer.classList.add("hidden");
     }
   });

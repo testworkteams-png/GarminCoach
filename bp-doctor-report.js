@@ -123,6 +123,7 @@
     } catch (_) {}
   }
   async function scheduleReminders(plan) {
+    if (window.VitalArcFresh?.active()) return FreshReminders.sync();
     const L = ln();
     if (!L) return { ok: false, reason: "web" };
     try {
@@ -265,6 +266,7 @@
   async function stopPlan(clear) {
     await cancelReminders();
     savePlan(null);
+    if (window.VitalArcFresh?.active()) FreshReminders.sync();
     render();
     if (!clear) C().toast?.("Ölçüm planı bitirildi");
   }
@@ -279,20 +281,20 @@
   }
 
   // v189 — Rapor dönemi: plan | 7 | 30 | 90 | all. 7 günlük dönemler günlük tablo, uzun dönemler haftalık/aylık özet.
-  function allReadings() {
-    return (C().getBpLogs?.() || [])
+  function allReadings(logs = C().getBpLogs?.() || []) {
+    return logs
       .map((r) => ({ r, ms: Date.parse(r.measured_at) }))
       .filter((x) => Number.isFinite(x.ms) && Number(x.r.systolic) > 0 && Number(x.r.diastolic) > 0)
       .map((x) => ({ ...x, ...slotOf(x.ms) }))
       .sort((a, b) => a.ms - b.ms);
   }
   const PERIOD_LABEL = { plan: "7 günlük ölçüm planı", 7: "son 7 gün", 30: "son 30 gün", 90: "son 90 gün", all: "tüm ölçümler" };
-  function periodRange(period) {
+  function periodRange(period, readings) {
     const today = dayKey(Date.now());
     const plan = loadPlan();
     if (period === "plan" && plan) return { start: plan.start, end: addDays(plan.start, PLAN_DAYS - 1), daily: true };
     if (period === "all") {
-      const first = allReadings()[0];
+      const first = (readings || allReadings())[0];
       const start = first ? first.day : addDays(today, -(PLAN_DAYS - 1));
       return { start, end: today, daily: daysBetween(start, today) < PLAN_DAYS };
     }
@@ -325,12 +327,12 @@
     return { unit: monthly ? "ay" : "hafta", list: out.slice(-MAX), cut: Math.max(0, out.length - MAX) };
   }
 
-  function buildReportData(period) {
+  function buildReportData(period, readings) {
     const plan = loadPlan();
     if (!period) period = plan ? "plan" : "7";
-    const range = periodRange(period);
+    const range = periodRange(period, readings);
     const days = range.daily ? planDays(range.start) : [range.start, range.end];
-    const rows = range.daily
+    const rows = readings ? readings.filter(x=>x.day>=range.start && x.day<=range.end) : range.daily
       ? readingsIn(days)
       : allReadings().filter((x) => x.day >= range.start && x.day <= range.end);
     const daysWithData = new Set(rows.map((x) => x.day));
@@ -601,7 +603,7 @@
         const left = slot === "X" ? x0 + colW * 0.4 : x0 + half * colW * 0.5 + colW * 0.06;
         const span = slot === "X" ? colW * 0.2 : colW * 0.38;
         list.forEach((x, k) => {
-          const bwid = Math.min(14, span / Math.max(1, list.length) - 3);
+          const bwid = Math.max(1, Math.min(14, span / list.length - 3));
           const bx = left + (span / Math.max(1, list.length)) * k + 1;
           drawBar(x, bx, bwid);
         });
@@ -842,6 +844,7 @@
   // ---- Rapor akışı ----
   function openPeriodPicker() {
     const plan = loadPlan();
+    const sources = window.VitalArcFresh?.active() ? [...new Set(allReadings().map(x=>C().bpDevice(x.r).long))] : [];
     const opts = [...(plan ? ["plan"] : []), "7", "30", "90", "all"];
     const sub = {
       plan: "Sabah-akşam plan ölçümleri, günlük tablo",
@@ -866,6 +869,10 @@
         <div class="ecg-sheet-kicker mono">Doktor raporu</div>
         <div class="ecg-sheet-title">Hangi dönemin raporu?</div>
       </div></div>
+      ${window.VitalArcFresh?.active() ? `<div class="fm-card" id="fh-pdf">
+        <label>Kaynak<select id="fh-device"><option value="">Tüm kaynaklar</option>${sources.map(name=>`<option>${esc(name)}</option>`).join("")}</select></label>
+        <label><input type="checkbox" id="fh-times"> Saatli listeyi ekle</label>
+        <p>Sayılar yüklü ölçümleri gösterir. Seçilen dönem rapor hazırlanırken yeniden okunur.</p></div>` : ""}
       <div class="bpdoc-periods">${rows}</div>
       <div class="ecg-sheet-note">Kesin ev ölçümü değerlendirmesi için hekimler 7 günlük sabah-akşam planını ister; uzun dönem raporu genel eğilimi gösterir.</div>
       <div class="ecg-sheet-actions"><button type="button" class="btn btn-sm" data-ecg-act="close">Vazgeç</button></div>`);
@@ -874,20 +881,49 @@
   async function makeReport(period) {
     if (_busy) return;
     _busy = true;
+    const auth = C().getAuth();
+    const fresh = window.VitalArcFresh?.active();
+    const source = document.getElementById("fh-device")?.value;
+    const timed = document.getElementById("fh-times")?.checked;
     C().openSheet?.(`<div class="ecg-sheet-head"><div>
         <div class="ecg-sheet-kicker mono">Doktor raporu</div>
         <div class="ecg-sheet-title">Rapor hazırlanıyor</div>
       </div></div>
       <div class="ecg-loading"><span class="ecg-pulse-line" aria-hidden="true"></span></div>`);
     try {
-      const data = buildReportData(period);
+      const readings = fresh ? allReadings(await readHealthRows("blood_pressure_logs",uid())).filter(x=>!source || C().bpDevice(x.r).long===source) : undefined;
+      const data = buildReportData(period,readings);
+      if (fresh && !data.rows.length) throw Error("Bu dönem ve kaynak için ölçüm yok.");
       const cv = await drawReport(data);
       const dataUrl = cv.toDataURL("image/jpeg", 0.9);
-      const blob = jpegPdf(dataUrlToBytes(dataUrl), PW, PH);
+      if (auth !== C().getAuth() || fresh !== window.VitalArcFresh?.active()) return;
+      const pages = [{bytes:dataUrlToBytes(dataUrl),w:PW,h:PH}];
+      if (timed) {
+        const g = cv.getContext("2d");
+        g.textAlign = "left";
+        data.rows.forEach(({r},i)=>{
+          if (i%36===0) {
+            g.fillStyle="#fff";
+            g.fillRect(0,0,PW,PH);
+            g.fillStyle="#132939";
+            g.font="bold 32px sans-serif";
+            g.fillText("VitalArc · Saatli ölçümler · TSİ",60,80);
+            g.font="22px sans-serif";
+            g.fillText("Tarih ve saat                 mmHg             Nabız              Kaynak",60,135);
+          }
+          const y = 185+(i%36)*((PH-250)/36);
+          g.fillText(fmtIstanbulDateTime(r.measured_at),60,y,260);
+          g.fillText(r.systolic+"/"+r.diastolic,340,y);
+          g.fillText(String(r.pulse_bpm ?? "—"),520,y);
+          g.fillText(C().bpDevice(r).long,680,y,PW-740);
+          if (i%36===35 || i===data.rows.length-1) pages.push({bytes:dataUrlToBytes(cv.toDataURL("image/jpeg",0.9)),w:PW,h:PH});
+        });
+      }
+      const blob = timed ? arPdfFromJpegs(pages,"VitalArc Tansiyon") : jpegPdf(pages[0].bytes,PW,PH);
       cv.width = 0;
       cv.height = 0;
       const filename = `tansiyon-raporu-${data.start}_${data.end}.pdf`;
-      _lastReport = { blob, filename };
+      _lastReport = { blob, filename, auth };
       const thin = data.rows.length < 6;
       C().openSheet?.(`<div class="ecg-sheet-head"><div>
           <div class="ecg-sheet-kicker mono">Doktor raporu · ${esc(fmtDay(data.start))}–${esc(fmtDay(data.end))} · ${esc(data.periodLabel)}</div>
@@ -895,7 +931,7 @@
         </div></div>
         ${thin ? `<div class="ecg-error">Bu dönemde yalnızca ${data.rows.length} ölçüm var; anlamlı bir ortalama için ${data.daily ? "7 günlük planı tamamlaman" : "daha uzun bir dönem seçmen ya da 7 günlük planı yapman"} önerilir.</div>` : ""}
         <img class="bpdoc-preview" src="${esc(dataUrl)}" alt="Rapor önizlemesi" />
-        <div class="ecg-sheet-note">Tek sayfalık PDF · ${data.rows.length} ölçüm · ${esc(String(Math.round(blob.size / 1024)))} KB. Rapor yalnızca sende kalır; paylaşmadıkça kimse göremez.</div>
+        <div class="ecg-sheet-note">${timed ? pages.length+" sayfalık" : "Tek sayfalık"} PDF · ${data.rows.length} ölçüm · ${esc(String(Math.round(blob.size / 1024)))} KB. Rapor yalnızca sende kalır; paylaşmadıkça kimse göremez.</div>
         <div class="ecg-sheet-actions">
           <button type="button" class="btn btn-sm" data-bpdoc-act="report">Başka dönem</button>
           <button type="button" class="btn btn-sm btn-primary" data-bpdoc-act="deliver">${window.VitalArcApp?.openExternalUrl ? "PDF'i aç" : "PDF'i paylaş / indir"}</button>
@@ -910,7 +946,7 @@
   }
 
   async function deliver() {
-    if (!_lastReport) return;
+    if (!_lastReport || _lastReport.auth !== C().getAuth()) return;
     const { blob, filename } = _lastReport;
     const sb = C().getSb?.();
     const id = C().getAuth?.()?.userId;
@@ -972,5 +1008,5 @@
     else if (act === "how") openHow();
   });
 
-  window.VitalArcBpDoctor = { render, buildReportData, periodCount, drawReport, jpegPdf, slotOf, loadPlan };
+  window.VitalArcBpDoctor = { openPeriodPicker, scheduleReminders, render, buildReportData, periodCount, drawReport, jpegPdf, slotOf, loadPlan };
 })();

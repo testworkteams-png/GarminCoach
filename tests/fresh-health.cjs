@@ -1,0 +1,192 @@
+// Yalnız örnek oturum. Bildirim ve kayıt işlemleri bellekte sınanır.
+module.exports = async page => {
+  await page.evaluate(async()=>{
+    const check = (v,msg)=>{if(!v) throw Error(msg);};
+    const q = s=>document.querySelector(s);
+    const today = getIstanbulTodayIso();
+    const view = VitalArcHealthDetail;
+    const dialog = q("#fh-detail");
+    view.grid();
+    check(q("#fh-grid button"),"Sağlık kısayolları");
+    state.biometrics[0].skin_temp_deviation = 0;
+    view.open("temp");
+    check(dialog.textContent.includes("0 °C"),"Sıfır sapma");
+    view.open("temp",shiftIsoDate(today,-3));
+    check(dialog.textContent.includes("Veri bekleniyor"),"Eksik ölçüm");
+    dialog.close();
+    const saved = [VitalArcReminders.load,VitalArcBpDoctor.loadPlan,GarminMeds.loaded,GarminMeds.slotsForDate,GarminBodyScale.reminderSettings,openManualScaleModal,VitalArcCardio.getBpLogs,GarminLabs.getSeries,GarminBodyScale.getRecords];
+    try {
+      let taken = false, time = "00:00", opened = 0;
+      VitalArcReminders.load = ()=>({bp_on:true,bp_m:"08:00",bp_e:"21:00"});
+      VitalArcBpDoctor.loadPlan = ()=>({start:today,m:"08:00",e:"21:00",created:"test"});
+      GarminMeds.loaded = ()=>true;
+      GarminMeds.slotsForDate = ()=>[{slot:time,med:{id:"a",name:"<b>Örnek</b>"},taken}];
+      GarminBodyScale.reminderSettings = ()=>({weigh_in_reminder_time:"00:00"});
+      GarminBodyScale.getRecords = ()=>[];
+      openManualScaleModal = ()=>opened++;
+      const start = Date.parse(today+"T00:00:00+03:00");
+      const groups = FreshReminders.groups(start-1);
+      const originalCap = window.Capacitor;
+      let schedules=0, display="denied", cancelled=[];
+      try {
+        window.Capacitor={Plugins:{LocalNotifications:{
+          addListener(){},getPending:async()=>({notifications:[{id:304300},{id:305001},{id:101}]}),
+          cancel:async opt=>{cancelled=opt.notifications.map(n=>n.id);},
+          checkPermissions:async()=>({display}),
+          schedule:async()=>{schedules++;}
+        }}};
+        check((await FreshReminders.sync()).reason==="perm" && !schedules && FreshReminders.inbox(),"Sessiz bildirim");
+        check(cancelled.join(",")==="304300,305001","Eski alarm temizliği");
+        display="granted";
+        await Promise.all([FreshReminders.sync(),FreshReminders.sync()]);
+        check(schedules===1,"Tek zamanlama");
+      } finally {window.Capacitor=originalCap;}
+      const prefKey="va_fresh_reminders_"+state.auth.userId;
+      const current = state.biometrics[0];
+      const oldTime = current.updated_at;
+      state.hydrationDay=today;
+      state.waterLoaded=true;
+      state.hydrationTodayMl=0;
+      const clock = getIstanbulClockStr(new Date().toISOString());
+      localStorage.setItem(prefKey,JSON.stringify({water:"fixed",time:"00:00",move:true,clock}));
+      current.updated_at=new Date(Date.now()-3600000).toISOString();
+      check(!FreshReminders.inbox().includes("Hareket molası") && FreshReminders.inbox().includes("Su kaydı"),"Geciken adım sessiz");
+      current.updated_at=new Date().toISOString();
+      state.hydrationTodayMl=VitalArcWidgets.waterGoal(state).total;
+      check(FreshReminders.inbox().includes("Hareket molası") && !FreshReminders.inbox().includes("Su kaydı"),"Su hedefi ve ara hedef");
+      localStorage.removeItem(prefKey);
+      current.updated_at=oldTime;
+      state.hydrationTodayMl=0;
+      const first = groups[0];
+      check(first.extra.keys.length===2 && first.schedule.at.getTime()===start,"Dakikaya göre birleştirme");
+      check(!JSON.stringify(groups).includes("Örnek"),"Bildirim gizliliği");
+      check(groups.filter(g=>g.schedule.at.getTime()===start+8*3600000).length===1,"Plan ve genel çakışması");
+      VitalArcCardio.getBpLogs = ()=>[{measured_at:new Date(start+7*3600000).toISOString()}];
+      check(!FreshReminders.groups(start-1).some(g=>g.schedule.at.getTime()===start+8*3600000),"Ölçülmüş dilim");
+      FreshReminders.route(first.extra.keys);
+      check(q("#fr-list").open && !q("#fr-list b") && !opened,"Birlikte ve kaçış");
+      taken=true;
+      FreshReminders.route(first.extra.keys);
+      check(opened===1 && !q("#fr-list").open,"Tek etkin hedef");
+      const connection = VitalArcAccessory.connected;
+      VitalArcAccessory.connected=()=>true;
+      FreshReminders.route(first.extra.keys);
+      check(q("#fr-list").open && q("[data-fr-manual]") && opened===1,"Bağlı cihaz");
+      q("[data-fr-close]").click();
+      VitalArcAccessory.connected=connection;
+      time="12:00";
+      taken=false;
+      GarminBodyScale.getRecords=()=>[{measured_at:new Date(start).toISOString(),weight_kg:70}];
+      FreshReminders.route(first.extra.keys);
+      check(opened===1 && !q("#fr-list").open,"Değişen saat ve tamamlanan tartı");
+      const points=[{date:today,value:2,unit:"a"},{date:today,value:1,unit:"b"}];
+      GarminLabs.getSeries=()=>[{name:"Örnek",points,latest:points[1]}];
+      view.open("labs");
+      q('[data-fh="lab:0"]').click();
+      check(dialog.textContent.includes("karşılaştırılamıyor"),"Farklı birimler");
+      dialog.close();
+      const host = q("#alerts-drawer-list");
+      view.alerts(host,[{itemCrit:true,body:"A"},{body:"B"},{body:"C"}],"s");
+      check(host.querySelectorAll("[data-ack]").length===2,"Kritik ayrı");
+      host.querySelector("button").click();
+      check(!view.acknowledged("s"),"Kısmi onay");
+      host.querySelector('[data-ack="1"]').click();
+      check(view.acknowledged("s"),"Toplu inceleme");
+      host.querySelector("button").click();
+      check(!view.acknowledged("s"),"Geri alma");
+      host.replaceChildren();
+      state.biometrics[0].red_flags=[{metric:"RHR",severity:"CRITICAL",value:56,threshold:55}];
+      renderDashboard();
+      q("#btn-red-alert-ack").click();
+      check(!q("#alerts-drawer").classList.contains("hidden"),"Kritik ikaza geçiş");
+      q("#alerts-drawer [data-ack]").click();
+      check(q("#red-alert-banner").classList.contains("hidden"),"İncelenen ikaz");
+      q("#alerts-drawer [data-ack]").click();
+      check(!q("#red-alert-banner").classList.contains("hidden"),"İkaz geri alma");
+      state.biometrics[0].red_flags=[];
+      renderDashboard();
+      renderSettings(true);
+      const threshold=q("#inp-rhr-warn");
+      const before=threshold.value;
+      threshold.value="56";
+      threshold.dispatchEvent(new Event("input",{bubbles:true}));
+      check(q("#fh-impact").textContent.includes("6 / 6"),"Eşik önizlemesi");
+      threshold.value=before;
+      threshold.dispatchEvent(new Event("input",{bubbles:true}));
+      check(!state._settingsFormDirty,"Eşik taslağını geri al");
+      taken=true;
+      VitalArcReminders.load=()=>({});
+      VitalArcBpDoctor.loadPlan=()=>null;
+      state.notifications=[{created_at:new Date().toISOString(),id:"a",title:"a"},{created_at:new Date().toISOString(),id:"b",title:"b"}];
+      renderNotifications();
+      check(q("#notif-list").querySelectorAll("h3").length===1,"Gün gün");
+    } finally {
+      [VitalArcReminders.load,VitalArcBpDoctor.loadPlan,GarminMeds.loaded,GarminMeds.slotsForDate,GarminBodyScale.reminderSettings,openManualScaleModal,VitalArcCardio.getBpLogs,GarminLabs.getSeries,GarminBodyScale.getRecords]=saved;
+      state.notifications=[];
+      renderNotifications();
+      q("#toast").classList.remove("show");
+    }
+  });
+  await page.evaluate(async()=>{
+    const today = getIstanbulTodayIso();
+    const make = (i,source)=>({measured_at:today+"T08:"+String(i).padStart(2,"0")+":00+03:00",source,systolic:110,diastolic:70,pulse_bpm:60});
+    const rows = Array.from({length:38},(_,i)=>make(i,i===37?"screenshot_ai":"manual"));
+    const original = [readHealthRows,VitalArcCardio.getBpLogs,arPdfFromJpegs];
+    try {
+      VitalArcCardio.init({getAuth:()=>state.auth,escapeHtml});
+      VitalArcCardio.getBpLogs=()=>rows;
+      readHealthRows=async()=>rows;
+      let result;
+      arPdfFromJpegs=(pages,title)=>{result=original[2](pages,title);return result;};
+      VitalArcBpDoctor.openPeriodPicker();
+      document.querySelector("#fh-device").value="Elle girildi";
+      document.querySelector("#fh-times").checked=true;
+      document.querySelector('[data-bpdoc-period="7"]').click();
+      await document.fonts.ready;
+      for(let i=0;i<30&&!result;i++) await new Promise(r=>setTimeout(r,50));
+      if (!result || !(await result.slice(0,500).text()).includes("/Count 3") || !document.querySelector("#ecg-sheet-card").textContent.includes("37 ölçüm"))
+        throw Error("Kaynaklı saatli rapor "+document.querySelector("#ecg-sheet-card").textContent.slice(0,180));
+    } finally {
+      [readHealthRows,VitalArcCardio.getBpLogs,arPdfFromJpegs]=original;
+      VitalArcCardio.closeSheet();
+    }
+  });
+  await page.evaluate(async()=>{
+    const med = {id:"test",name:"Örnek",times:["09:00"],dose:"1 tablet",half_tablet_times:["09:00"],active:true};
+    const logs = [];
+    const db = {from(table){return {
+      select(){return this;},eq(){return this;},order(){return this;},gte(){return this;},
+      limit(){return {data:table==="medications"?[med]:[...logs]};},
+      insert(data){logs.push(data);return this;},single(){return {data:logs[0]};}
+    };}};
+    await GarminMeds.initForUser(state.auth,db);
+    await GarminMeds.markToday(med.id,"09:00");
+    await GarminMeds.markToday(med.id,"09:00");
+    med.times=["11:00"];
+    med.half_tablet_times=[];
+    const history = GarminMeds.historyForDate(getIstanbulTodayIso());
+    if(logs.length!==1 || history[0].dose!=="½ tablet" || !history[0].taken || history[1].taken) throw Error("Doz geçmişi");
+    GarminMeds.reset();
+  });
+  for (const width of [320,390,430]) {
+    await page.setViewportSize({width,height:844});
+    for (const theme of ["classic","weather_sunny"]) {
+      await page.evaluate(theme=>{
+        document.documentElement.dataset.theme=theme;
+        const dialog = document.querySelector("#fh-detail");
+        for (const k of ["body","meds","labs","findings","bb","hrv","resp","temp","heart","sleep"]) {
+          VitalArcHealthDetail.open(k);
+          for(let i=0;i<Math.max(1,dialog.querySelectorAll("[data-fh^='tab:']").length);i++){
+            dialog.querySelector('[data-fh="tab:'+i+'"]')?.click();
+            if (!dialog.open || dialog.scrollWidth>dialog.clientWidth+1) throw Error(k+" · "+innerWidth);
+          }
+        }
+        VitalArcHealthDetail.open("sleep");
+      },theme);
+      if (process.env.FRESH_SHOTS) await page.screenshot({animations:"disabled",path:"/private/tmp/va-sleep"+width+theme+".png"});
+      await page.evaluate(()=>document.getElementById("fh-detail").close());
+    }
+  }
+  await page.setViewportSize({width:390,height:844});
+  console.log("Fresh sağlık ve hatırlatma kontrolleri geçti.");
+};

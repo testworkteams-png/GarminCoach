@@ -280,3 +280,48 @@ html[data-family="fresh"] :is(#bp-review,#fm-water,#fm-metric) .btn-primary { ba
 html[data-family="fresh"] #bp-review input:not([type=checkbox]) { background: var(--sea-card); border-color: var(--sea-line); color: var(--sea-ink); }
 html[data-family="fresh"] #fm-archive-source { width: 100%; min-height: 44px; margin-top: 6px; }
 html[data-family="fresh"] #tab-archive label.fm-card { display: block; }
+
+/* Sağlık ve bildirimler */
+#fh-detail, #fr-list {
+  margin: auto; border: 1px solid var(--sea-line); border-radius: 24px;
+  width: min(96%, 530px); max-width: 100%; max-height: 91dvh; padding: 0 16px 22px;
+  color: var(--sea-ink); background: var(--sea-bg); overflow-wrap: anywhere; overscroll-behavior: contain;
+}
+#fh-detail::backdrop, #fr-list::backdrop { background: #07141dbd; }
+#fh-detail header {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  background: var(--sea-bg); position: sticky; top: 0; padding: 14px 0; z-index: 1;
+}
+#fh-detail h2, #fr-list h2 { font: 600 1.35rem/1.25 "IBM Plex Sans",sans-serif; margin: 0; }
+#fr-list h2 { padding-block: 16px; }
+.fh-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-block: 12px; }
+.fh-grid button, #fh-detail button, .fr-item {
+  background: var(--sea-card); color: var(--sea-ink); border: 1px solid var(--sea-line); font: inherit;
+  border-radius: 14px; padding: 10px 12px; min-height: 44px; cursor: pointer; white-space: normal;
+  overflow-wrap: anywhere; text-align: start; max-width: 100%; min-width: 0;
+}
+.fh-grid button { display: grid; gap: 8px; font-weight: 600; }
+.fh-grid svg, #fh-detail .fh-value, .fh-day { color: var(--sea-accent); }
+#fh-detail > button, #fh-detail section button, .fr-item { margin-block: 4px; width: 100%; }
+#fh-detail .fh-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+#fh-detail .fh-tabs button { flex: auto; text-align: center; font-size: .875rem; padding-inline: 8px; }
+#fh-detail [aria-pressed="true"], #fh-detail header button, .fr-item {
+  color: var(--sea-accent); background: var(--sea-mint);
+}
+#fh-detail .fh-value { font: 600 2rem/1.5 "IBM Plex Sans",sans-serif; }
+.fh-row, :is(#fr-options,#fh-detail,#fh-pdf) label {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+  border-top: 1px solid var(--sea-line); padding: 12px 0; min-height: 44px;
+}
+.fh-row span, :is(#fh-detail,#fr-options,#fh-impact) p { color: var(--sea-muted); line-height: 1.52; }
+:is(#fr-options,#fh-detail,#fh-pdf) :is(input,select) {
+  max-width: 100%; min-width: 0; min-height: 44px; padding: 8px; font: inherit; color: var(--sea-ink);
+  border: 1px solid var(--sea-line); background: var(--sea-bg); border-radius: 12px;
+}
+html[data-family="fresh"] :is(.notif-drawer,.notif-item,#med-card,#med-manage-acc,.ecg-result,.bpdoc-plan,.cy-hero,.body-main-card) {
+  color: var(--sea-ink); background: var(--sea-card); border-color: var(--sea-line);
+}
+html[data-family="fresh"] :is(.notif-item.unread,#alerts-drawer-list .fm-card) { background: var(--sea-mint); }
+html[data-family="fresh"] :is(.fh-day,#alerts-drawer-list .fm-card) { margin: 10px; font-size: .875rem; }
+html[data-family="fresh"] :is([data-cy-day],[data-med-slot],.notif-del-btn,.med-week-strip button) { min-height: 44px; }
+html[data-family="fresh"] :is(#rem-extra-hint,#scale-reminder-hint) { display: none; }

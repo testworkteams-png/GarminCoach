@@ -510,7 +510,7 @@
     const alias = guide?.alias || "";
     const statusLabel = fl === "high" ? "Yüksek" : fl === "low" ? "Düşük" : fl === "ok" ? "Normal" : "Ölçüldü";
     const specHtml = buildInlineSpectrumHtml(pt);
-    const deltaStr = item.delta != null && Math.abs(item.delta) > 1e-6 ? fmtDelta(item.delta, "") : "";
+    const deltaStr = (!window.VitalArcFresh?.active() || pt.unit && pt.unit === item.prev?.unit) && item.delta != null && Math.abs(item.delta) > 1e-6 ? fmtDelta(item.delta, "") : "";
     const metaParts = [];
     if (alias) metaParts.push(alias);
     if (item.pointsCount >= 2) metaParts.push(`${item.pointsCount} ölçüm`);
@@ -910,7 +910,7 @@
         chartWrap.classList.remove("hidden");
         const canvas = document.getElementById("lab-detail-chart");
         if (canvas) {
-          const pts = s.points;
+          const pts = window.VitalArcFresh?.active() ? s.points.filter(x => x.unit && x.unit === pt.unit || x === pt) : s.points;
           const tickColor = "#9e9c93";
           const gridColor = "rgba(236, 234, 226, 0.08)";
           const datasets = [
@@ -926,10 +926,10 @@
             },
           ];
           if (pt.ref_high != null) {
-            datasets.push({ label: "Üst sınır", data: pts.map(() => pt.ref_high), borderColor: "rgba(204, 88, 76, 0.65)", borderDash: [5, 4], pointRadius: 0, fill: false });
+            datasets.push({ label: "Üst sınır", data: pts.map(x => window.VitalArcFresh?.active() ? x.ref_high : pt.ref_high), borderColor: "rgba(204, 88, 76, 0.65)", borderDash: [5, 4], pointRadius: 0, fill: false });
           }
           if (pt.ref_low != null) {
-            datasets.push({ label: "Alt sınır", data: pts.map(() => pt.ref_low), borderColor: "rgba(212, 148, 58, 0.65)", borderDash: [5, 4], pointRadius: 0, fill: false });
+            datasets.push({ label: "Alt sınır", data: pts.map(x => window.VitalArcFresh?.active() ? x.ref_low : pt.ref_low), borderColor: "rgba(212, 148, 58, 0.65)", borderDash: [5, 4], pointRadius: 0, fill: false });
           }
           st.detailChart = new window.Chart(canvas.getContext("2d"), {
             type: "line",
@@ -990,6 +990,9 @@
       st.sb.from("lab_results").select("*").eq("user_id", uid).limit(3000),
       st.sb.from("lab_ai_overview").select("fingerprint, summary").eq("user_id", uid).maybeSingle(),
     ]);
+    if (st.auth?.userId !== uid) return;
+    st.loadFailed = !!(rep.error || res.error);
+    if (res.error && window.VitalArcFresh?.active()) return toast("Tahlil sonuçları alınamadı.");
     if (rep.error) return toast("Tahlil listesi alınamadı: " + rep.error.message);
 
     st.overviewAi = ov?.data || null;
@@ -1662,6 +1665,7 @@
 
   window.GarminLabs = {
     getSummary,
+    getSeries: () => st.loadFailed ? null : st.series,
     initForUser,
     reset,
     refresh,

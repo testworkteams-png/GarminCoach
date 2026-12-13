@@ -129,6 +129,15 @@
     return rows;
   }
 
+  function historyForDate(day) {
+    const rows = slotsForDate(day).filter(r=>!r.taken).map(r=>({name:r.med.name,slot:r.slot,taken:false}));
+    for (const log of st.logs.filter(l=>l.log_date===day)) {
+      const med = st.meds.find(m=>m.id===log.medication_id);
+      rows.push({name:med?.name || "Ürün",slot:log.time_slot==="PRN"?"Gerektiğinde":log.time_slot,dose:log.dose_snapshot,taken:true});
+    }
+    return rows.sort((a,b)=>a.slot.localeCompare(b.slot));
+  }
+
   function nowHHMM() {
     const d = new Date();
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -357,6 +366,8 @@
       if (m.stock_set_at && new Date(m.stock_set_at) < since) since.setTime(new Date(m.stock_set_at).getTime());
     });
     const logRes = await st.sb.from("medication_logs").select("*").eq("user_id", uid).gte("log_date", ymd(since)).limit(3000);
+    if (st.auth?.userId !== uid) return;
+    st.loaded = !medRes.error && !logRes.error;
     if (medRes.error) {
       toast("İlaç listesi alınamadı: " + medRes.error.message);
     } else {
@@ -381,9 +392,15 @@
         if (error) return toast("Geri alınamadı: " + error.message);
         st.logs = st.logs.filter((l) => l.id !== existing.id);
       } else {
+        const med = st.meds.find(m=>m.id===medId);
+        const fresh = window.VitalArcFresh?.active();
+        if (fresh && (!med || (slot==="PRN" ? !med.as_needed : !isMedScheduledOn(med,date) || !slotsOf(med).includes(slot)))) {
+          return toast("Plan değişti. Güncel saati kontrol et.");
+        }
         const { data, error } = await st.sb
           .from("medication_logs")
-          .insert({ user_id: st.auth.userId, medication_id: medId, log_date: date, time_slot: slot })
+          .insert({ user_id: st.auth.userId, medication_id: medId, log_date: date, time_slot: slot,
+            ...(fresh ? {dose_snapshot:doseAt(med,slot) || null} : {}) })
           .select()
           .single();
         if (error) return toast("Kaydedilemedi: " + error.message);
@@ -1178,6 +1195,10 @@
 
   async function syncReminders(cancelOnly = false) {
     const hintEl = document.getElementById("med-reminder-hint");
+    if (!cancelOnly && window.VitalArcFresh?.active()) {
+      hintEl?.classList.add("hidden");
+      return FreshReminders.sync();
+    }
     attachNotifListener();
     const ln = window.Capacitor?.Plugins?.LocalNotifications;
     const nativeNotif = window.GarminNativeNotif;
@@ -1359,6 +1380,7 @@
   }
 
   function reset() {
+    st.loaded = false;
     st.auth = null;
     st.meds = [];
     st.logs = [];
@@ -1423,5 +1445,5 @@
   }
   // v323 — Tahlil okuma ekranı düğmelerinin varsayılan işleyicileri (satır içi onclick yerine; ilaç taraması bunları geçici değiştirir).
   restoreLabOverlayHandlers();
-  window.GarminMeds = { initForUser, reset, refresh, openModal, closeModal, closeScanModal, todaySlots, markToday, scanFile: handleMedPhoto };
+  window.GarminMeds = { initForUser, reset, refresh, openModal, closeModal, closeScanModal, historyForDate, slotsForDate, loaded: () => st.loaded && st.auth === state.auth, syncReminders, todaySlots, markToday, scanFile: handleMedPhoto };
 })();

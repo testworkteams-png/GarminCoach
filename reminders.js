@@ -99,6 +99,7 @@
 
   let _lastStatus = "";
   async function sync() {
+    if (window.VitalArcFresh?.active()) return FreshReminders.sync();
     const p = load();
     const L = ln();
     if (!L || !uid()) {

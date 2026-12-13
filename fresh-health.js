@@ -1,0 +1,293 @@
+// Fresh ayrıntıları yalnız oturumda yüklenmiş kayıtları okur.
+window.VitalArcHealthDetail = (() => {
+  const dialog = document.getElementById("fh-detail");
+  const menu = document.getElementById("fh-grid");
+  const e = value => escapeHtml(value);
+  const today = () => getIstanbulTodayIso();
+  const dateOf = ms => new Date(ms).toLocaleDateString("sv-SE",{timeZone:"Europe/Istanbul"});
+  const number = (v,u="") => Number.isFinite(v) ? v.toLocaleString("tr-TR",{maximumFractionDigits:2})+u : "—";
+  const duration = s => {
+    if (!Number.isFinite(s)) return "—";
+    const minutes = Math.round(s/60);
+    return minutes<60 ? minutes+" dk" : Math.floor(minutes/60)+" sa "+minutes%60+" dk";
+  };
+  const action = (key,text,on=false) => `<button type="button" data-fh="${e(key)}" aria-pressed="${on}">${e(text)}</button>`;
+  const row = (name,value) => `<div class="fh-row"><span>${e(name)}</span><strong>${e(value)}</strong></div>`;
+  const card = (title,body) => `<section class="fm-card"><b>${e(title)}</b>${body}</section>`;
+  const mean = values => values.length ? values.reduce((n,v)=>n+v,0)/values.length : null;
+  const fields = {
+    sleep:["Uyku","sleep_seconds",""], hr:["Dinlenik nabız","rhr"," bpm"], hrv:["Gece HRV","hrv_nightly_avg"," ms"],
+    resp:["Oksijen ve solunum","spo2_avg"," %"], temp:["Cilt sıcaklığı","skin_temp_deviation"," °C"],
+    bb:["Vital Enerji","body_battery_max",""], stress:["Stres","stress_avg",""]
+  };
+  const titles = {heart:"Kalp sağlığı", body:"Vücut analizi", labs:"Tahliller", meds:"İlaç ve takviye", findings:"Kişisel bulgular"};
+  const tabs = {heart:["Nabız","Tansiyon","EKG"], sleep:["Gece","Geçmiş","Bulgular"], body:["Özet","Geçmiş","Karşılaştır"],
+    meds:["Bugün","Listem","Geçmiş"], labs:["Sonuçlar","Değişim","Raporlar"]};
+  let key, date, tab, range, source, first, second, abnormal, test;
+  function reset() {
+    document.getElementById("alerts-drawer-list").onclick = null;
+    signature = null;
+    reviewed.clear();
+    completed = false;
+    dialog.close();
+    dialog.replaceChildren();
+    menu.replaceChildren();
+    document.getElementById("fh-impact").replaceChildren();
+  }
+  function grid() {
+    menu.innerHTML = ["heart","findings","bb","temp"].map(k =>
+      `<button type="button" data-fh="${k}">${VitalArcFresh.icon(k === "heart" ? "hr" : k)}${titles[k] || fields[k][0]}</button>`).join("");
+  }
+  function open(k,d=today()) {
+    if (!VitalArcFresh.active()) return false;
+    tab = k === "bp" ? 1 : k === "ecg" ? 2 : 0;
+    key = ["bp","hr","ecg"].includes(k) ? "heart" : k === "resp_spo2" ? "resp" : k;
+    if (!Object.hasOwn(titles,key) && !Object.hasOwn(fields,key)) return false;
+    date = d;
+    range = 7;
+    source = "";
+    first = test = 0;
+    second = 1;
+    abnormal = false;
+    draw();
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
+    return true;
+  }
+  function days(n,end=date) {
+    const map = new Map((state.biometrics || []).map(r=>[r.log_date,r]));
+    return Array.from({length:n},(_,i)=>{
+      const log_date = shiftIsoDate(end,-i);
+      return map.get(log_date) || {log_date};
+    });
+  }
+  function ranges() {
+    return `<div class="fh-tabs">${[7,30,90].map(n=>action("range:"+n,n+" gün",range===n)).join("")}</div>`;
+  }
+  function select(label,field,items,value) {
+    return `<label>${e(label)}<select data-field="${field}">${items.map((s,i)=>`<option value="${i}" ${i===value?"selected":""}>${e(s)}</option>`).join("")}</select></label>`;
+  }
+  function findings() {
+    const pairs = days(31);
+    const data = pairs.slice(0,-1).flatMap((r,i)=>Number.isFinite(r.sleep_seconds) && Number.isFinite(pairs[i+1].steps)
+      ? [{date:r.log_date,sleep:r.sleep_seconds,steps:pairs[i+1].steps}] : []);
+    const groups = [...data].sort((a,b)=>a.steps-b.steps);
+    const count = Math.floor(data.length/2);
+    const summary = count >= 3 && groups[count-1].steps < groups[groups.length-count].steps
+      ? [groups.slice(0,count),groups.slice(-count)].map(g=>row(number(Math.round(mean(g.map(x=>x.steps))))+" adım",duration(mean(g.map(x=>x.sleep))))).join("")
+      : "<p>Karşılaştırma için yeterli farklı gün yok.</p>";
+    return card("Adım ve ertesi sabahın uykusu",`<p>Son 30 gece · ${data.length} eşleşme</p>${summary}
+      <p>Önceki günün adım sayısına göre iki grubun ortalaması. Bu ilişki neden göstermez.</p>`)+
+      data.map(x=>row(x.date,number(x.steps)+" adım · "+duration(x.sleep))).join("");
+  }
+  function metric(k) {
+    const [name,field,unit] = fields[k];
+    const [r,...prior] = days(7);
+    const extra = r.raw_payload?.telemetry_extra || {};
+    const fmt = v => k==="sleep" ? duration(v) : number(v,unit);
+    const values = prior.map(p=>p[field]).filter(Number.isFinite);
+    const v = r[field], avg = mean(values);
+    const diff = k==="sleep" ? Math.round((v-avg)/60)*60 : Math.round((v-avg)*100)/100;
+    const src = extra.field_sources?.[field]?.s?.join(" + ") || extra.field_sources?.[({hr:"rhr",resp:"spo2",temp:"skin_temp",bb:"body_battery"}[k] || k)]?.s?.join(" + ") || extra.source_app || r.raw_payload?.source_app;
+    let html = `<label>Gün<input type="date" data-field="date" max="${today()}" value="${date}"></label>`;
+    if (k==="sleep" && tab===2) return html+findings();
+    if ((k==="sleep" && tab===1) || k==="hr") {
+      html += ranges()+days(range).filter(p=>Number.isFinite(p[field])).map(p=>action("night:"+p.log_date,p.log_date+" · "+fmt(p[field])+(k==="hr"&&p.raw_payload?.telemetry_extra?.rhr_estimated?" · Tahmini":""))).join("");
+      if (k==="sleep") return html+"<p>Yalnız kayıtlı geceler gösterilir.</p>";
+    }
+    const last = (state.biometrics||[]).find(p=>p.log_date<date && Number.isFinite(p[field]));
+    html += card(k==="bb"?"Cihaz · Günün en yükseği":name,
+      `<div class="fh-value">${fmt(v)}</div><p>${Number.isFinite(v) ? e(src || "Kaynak belirtilmemiş") : "Veri bekleniyor"+(last?" · Son kayıt "+e(last.log_date):"")}</p>`+
+      (k==="hr" && extra.rhr_estimated ? "<p>Tahmini nabız</p>" : "")+
+      (avg==null ? "" : row("Önceki "+values.length+" gün ort.",fmt(avg))+
+      (Number.isFinite(v)?row("Değişim",(diff>0?"+":diff<0?"−":"")+fmt(Math.abs(diff))):"")));
+    if (k==="sleep") {
+      const bed = days(7).map(sleepBedMinutes).filter(Number.isFinite);
+      const clock = m => String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+      const si = extra.sleep_insights || {};
+      const graph = sleepHypnogramHtml(si.stages,si.stages_start,r.deep_sleep_seconds,r.light_sleep_seconds,r.rem_sleep_seconds);
+      const names = ["Uyanık","Hafif","Derin","REM"];
+      const phases = [r.awake_seconds,r.light_sleep_seconds,r.deep_sleep_seconds,r.rem_sleep_seconds];
+      const spans = names.map((name,i)=>{
+        const periods = graph ? si.stages.filter(s=>s?.[0]===i && s[2]>s[1]).map(s=>
+          row(sleepClock(Date.parse(si.stages_start)+s[1]*1000)+" – "+sleepClock(Date.parse(si.stages_start)+s[2]*1000),duration(s[2]-s[1]))).join("") : "";
+        return periods ? `<details><summary>${name} · ${duration(phases[i])}</summary>${periods}</details>` : row(name,duration(phases[i]));
+      }).join("");
+      const bedTime = (sleepTsMs(si.sleep_end_gmt)-sleepTsMs(si.sleep_start_gmt))/1000;
+      const estimated = String(state.settings?.device_brand || "garmin").toLowerCase()!=="garmin";
+      html += card("Evreler",graph+spans+row("Yatakta",duration(bedTime>0?bedTime:null))+row(estimated?"Tahmini puan":"Puan",number(r.sleep_score)))+
+        card("Kişisel Uyku Ritmi",row("Yatış",sleepClock(sleepTsMs(extra.sleep_insights?.sleep_start_gmt)) || "—")+
+        (bed.length>=2 ? row(bed.length+" gece · ortalama yatış",clock(Math.round(mean(bed)))) : "<p>Yatış saatleri bekleniyor.</p>"));
+    }
+    if (k==="resp") html += row("Gece solunumu",number(r.sleep_respiration_avg," /dk"))+row("En düşük SpO₂",number(r.spo2_min," %"));
+    if (k==="hrv") html += row("Uyku",duration(r.sleep_seconds))+row("Dinlenik nabız",number(r.rhr," bpm"))+action("night:"+date,"Uykuya geç");
+    if (k==="bb") html += row("Son cihaz değeri",number(extra.bb_current))+row("Günlük stres",number(r.stress_avg))+action("stress","Stresi incele");
+    if (k==="temp") html += "<p>Cihazın bildirdiği sıcaklık sapması.</p>";
+    return html+(k==="temp"?"":action("graph:"+(k==="resp"?"resp_spo2":k),"Ayrıntılı grafik"));
+  }
+  function heart() {
+    if (!tab) return metric("hr");
+    if (tab===2) {
+      if (state.ecgLoadError) return "<p>EKG kayıtları alınamadı.</p>";
+      const records = VitalArcCardio.getEcgHistory();
+      return (records.length ? card("Sonuç · İz ve kıyas için kayıt seç",records.map(r=>action("ecgRecord:"+r.id,fmtIstanbulDateTime(r.date)+" · "+r.label+" · "+number(r.hr," bpm"))).join("")) : "<p>EKG kaydı yok.</p>")+action("graph:ecg","EKG ekranı");
+    }
+    if (state.bpLoadError) return "<p>Ölçümler alınamadı.</p>";
+    const records = VitalArcCardio.getBpLogs();
+    const label = r => VitalArcCardio.bpDevice(r).long;
+    const plan = VitalArcBpDoctor.loadPlan();
+    return (plan && plan.start<=today() && today()<shiftIsoDate(plan.start,7) ? card("Haftalık plan",["M","E"].map(s=>row(s==="M"?"Bugün · Sabah":"Bugün · Akşam",
+      records.filter(r=>{const x=VitalArcBpDoctor.slotOf(Date.parse(r.measured_at));return x.day===today() && x.slot===s;}).length+" ölçüm")).join("")) : "")+
+      action("section:bp","Tansiyon")+action("plan","Haftalık plan")+action("pdf","Doktor raporu")+
+      sources(records,label)+records.filter(r=>!source || label(r)===source).map(r=>row(fmtIstanbulDateTime(r.measured_at)+" · "+label(r),r.systolic+"/"+r.diastolic)).join("");
+  }
+  function sources(records,label) {
+    const names = ["",...new Set(records.map(label))];
+    return `<div class="fh-tabs">${names.map(n=>action("source:"+n,n||"Tümü",n===source)).join("")}</div>`;
+  }
+  function body() {
+    const records = GarminBodyScale.getRecords(), label = GarminBodyScale.scaleSource;
+    let html = action("section:body","Vücut ölçümleri ve grafikler");
+    if (GarminBodyScale.loadFailed()) return html+"<p>Tartı kayıtları alınamadı.</p>";
+    if (tab===1) {
+      const list = records.filter(r=>dateOf(r.measured_at)>=shiftIsoDate(today(),1-range));
+      const filtered = list.filter(r=>!source || label(r)===source);
+      return html+ranges()+sources(list,label)+(filtered.map(r=>row(fmtIstanbulDateTime(r.measured_at)+" · "+label(r),number(r.weight_kg," kg"))).join("")||"<p>Bu dönemde kayıt yok.</p>");
+    }
+    if (!records.length) return html+"<p>İlk ölçüm bekleniyor.</p>";
+    const names = records.map(r=>fmtIstanbulDateTime(r.measured_at)+" · "+label(r));
+    if (tab===2) {
+      if (records.length<2) return html+"<p>İki kayıt gerekiyor.</p>";
+      html += select("Ölçüm","first",names,first)+select("Referans","second",names,second);
+      if (first===second) return html+"<p>Farklı iki ölçüm seç.</p>";
+    }
+    const a = records[tab===2?first:0], b = records[second];
+    return html+card(tab===2?"Ölçüm · Referans · Fark":names[0],[["Kilo","weight_kg"," kg"],["Yağ","body_fat_pct"," %"],["Kas","muscle_mass_kg"," kg"],["Su","body_water_pct"," %"],["VKİ","bmi",""]].map(([title,f,u])=>{
+      const delta = Number.isFinite(a?.[f]) && Number.isFinite(b?.[f]) ? a[f]-b[f] : null;
+      return row(title,number(a?.[f],u)+(tab===2?" · "+number(b?.[f],u)+" · "+(delta>0?"+":"")+number(delta,u):""));
+    }).join(""));
+  }
+  function labs() {
+    const series = GarminLabs.getSeries();
+    if (!series) return "<p>Tahlil sonuçları alınamadı.</p>";
+    const point = p => row(p.date,number(p.value)+" "+p.unit)+row("Referans",p.ref_low==null && p.ref_high==null ? "Belirtilmemiş" : number(p.ref_low)+" – "+number(p.ref_high));
+    if (tab===2 || !series.length) return action("section:labs","Raporları aç ve tahlil ekle");
+    if (!tab) return action("filter","Aralık dışı",abnormal)+series.map((s,i)=>abnormal&&!s.isAbnormal?"":card(s.name,point(s.latest)+action("lab:"+i,"Değişim"))).join("");
+    const s = series[test] || series[0];
+    const points = [...s.points].reverse();
+    return select("Test","test",series.map(x=>x.name),test)+points.map((p,i)=>{
+      const prev = points[i+1];
+      return card(p.lab_name || s.name,point(p)+(prev ? row("Fark",p.unit && p.unit===prev.unit ? number(p.value-prev.value,p.unit) : "Birimler karşılaştırılamıyor") : ""));
+    }).join("");
+  }
+  function meds() {
+    if (!GarminMeds.loaded()) return "<p>İlaç kayıtları bekleniyor.</p>"+action("section:meds","İlaçlar");
+    if (tab===1) return action("manage","Listemi düzenle");
+    return (tab===2 ? "<p>İşaretli alımlar ve güncel plana göre kaydı bulunmayan saatler.</p>" : "") + days(tab===2?7:1,today()).map(d=>{
+      const slots = tab===2 ? GarminMeds.historyForDate(d.log_date) :
+        GarminMeds.todaySlots().map(x=>({slot:x.slot,name:x.med.name,dose:x.med.dose,taken:x.taken}));
+      return card(d.log_date,slots.map(x=>row([x.slot,x.name,x.dose].filter(Boolean).join(" · "),x.taken?"Alındı":"Kayıt yok")).join("")+
+        action("medDay:"+d.log_date,slots.length?"Saatleri incele":"Gerektiğinde kullanılanlar"));
+    }).join("");
+  }
+  function draw() {
+    const title = titles[key] || fields[key][0];
+    const content = ({heart,body,labs,meds,findings})[key]?.() ?? metric(key);
+    dialog.innerHTML = `<header><h2 id="fh-title">${title}</h2>${action("close","Kapat")}</header>
+      <div class="fh-tabs">${(tabs[key] || []).map((label,i)=>action("tab:"+i,label,tab===i)).join("")}</div>${content}`;
+  }
+  menu.addEventListener("click",ev=>{
+    const btn = ev.target.closest("[data-fh]");
+    if (btn) open(btn.dataset.fh);
+  });
+  dialog.addEventListener("change",ev=>{
+    const {value,dataset} = ev.target;
+    if (!ev.target.validity.valid || !value) return;
+    if (dataset.field==="date") date=value;
+    if (dataset.field==="first") first=Number(value);
+    if (dataset.field==="second") second=Number(value);
+    if (dataset.field==="test") test=Number(value);
+    draw();
+  });
+  dialog.addEventListener("click",ev=>{
+    const btn = ev.target.closest("[data-fh]");
+    if (!btn || !VitalArcFresh.active()) return;
+    const [cmd,...args] = btn.dataset.fh.split(":");
+    const arg = args.join(":");
+    if (cmd==="tab") {tab=Number(arg);source="";}
+    else if (cmd==="range") {range=Number(arg);source="";}
+    else if (cmd==="source") source=arg;
+    else if (cmd==="filter") abnormal=!abnormal;
+    else if (cmd==="lab") {test=Number(arg);tab=1;}
+    else if (cmd==="night") return open("sleep",arg);
+    else if (cmd==="stress") return open("stress",date);
+    else {
+      dialog.close();
+      if (cmd==="section") openHealthSection(arg);
+      if (cmd==="ecgRecord") VitalArcCardio.openEcgById(arg);
+      if (cmd==="plan") {
+        document.querySelector('.nav-btn[data-tab="dashboard"]').click();
+        focusHomeMetric("bp");
+        VitalArcBpDoctor.render();
+        document.getElementById("lab-bp-doctor").scrollIntoView({block:"center"});
+      }
+      if (cmd==="pdf") VitalArcBpDoctor.openPeriodPicker();
+      if (cmd==="graph") {
+        document.querySelector('.nav-btn[data-tab="dashboard"]').click();
+        if (arg==="sleep" && sleepNightList().some(r=>r.log_date===date)) {
+          sleepViewDate=date;
+          renderLabSleepSlide(state.biometrics[0]);
+        }
+        focusHomeMetric(arg);
+      }
+      if (cmd==="manage" || cmd==="medDay") {
+        openHealthSection("meds");
+        if (cmd==="manage") document.getElementById("med-manage-acc").open = true;
+        else selectMedDate(arg);
+      }
+      return;
+    }
+    draw();
+  });
+  function impact() {
+    if (!VitalArcFresh.active()) return;
+    const history = days(14,today());
+    document.getElementById("fh-impact").innerHTML = "<b>Etki · Son 14 gün</b><p>Taslak eşiklerle eşleşen günler / ölçülen günler. Döngüye bağlı düzeltmeler hariç.</p>"+
+      [["rhr","rhr","Nabız"],["hrv","hrv_nightly_avg","HRV"],["resp","sleep_respiration_avg","Solunum"],["spo2","spo2_avg","SpO₂"],["stress","sleep_stress_avg","Uyku stresi"],["temp","skin_temp_deviation","Sıcaklık"]].map(([id,f,name])=>{
+        const input = document.getElementById("inp-"+id+"-warn"), v = input.valueAsNumber;
+        const a = history.map(r=>r[f]).filter(Number.isFinite);
+        const n = a.filter(x=>id==="hrv"||id==="spo2"?x<=v:x>=v).length;
+        return row(name,!input.validity.valid||!Number.isFinite(v)?"Eşiği kontrol et":a.length?n+" / "+a.length:"Ölçüm yok");
+      }).join("");
+  }
+  document.addEventListener("input",ev=>{ if (ev.target.id?.endsWith("-warn")) impact(); });
+  const reviewed = new Set();
+  let signature, completed = false;
+  function acknowledged(sig) {
+    if (signature !== sig) {
+      signature = sig;
+      reviewed.clear();
+      completed = false;
+    }
+    return completed;
+  }
+  function alerts(host,items,sig) {
+    acknowledged(sig);
+    const critical = items.filter(x=>x.itemCrit);
+    const rest = items.filter(x=>!x.itemCrit);
+    const groups = critical.map(x=>[x]);
+    if (rest.length) groups.push(rest);
+    host.innerHTML = groups.map((group,i)=>card(group[0].itemCrit?"Kritik ikaz":"Eşik uyarıları",
+      group.map(x=>`<p>${e(x.head)} ${e(x.body)}</p>`).join("")+
+      `<button type="button" class="fr-item" data-ack="${i}">${reviewed.has(i)?"İncelendi · Geri al":"Anladım"}</button>`)).join("");
+    host.onclick = ev => {
+      const id = ev.target.dataset.ack;
+      if (id==null || signature!==sig || !VitalArcFresh.active()) return;
+      const i = Number(id);
+      if (reviewed.has(i)) reviewed.delete(i); else reviewed.add(i);
+      completed = reviewed.size===groups.length;
+      renderDashboard();
+    };
+  }
+  return {grid,open,impact,reset,alerts,acknowledged};
+})();

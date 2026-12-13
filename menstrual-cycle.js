@@ -796,9 +796,9 @@
     const perLen = Number(_state.settings?.period_length_days || info?.periodLength || 5);
     wrap.innerHTML = `
       ${renderHero(info)}
-      ${renderCalendar(info)}
-      ${renderDaySheet(info)}
-      ${renderLengthChart(info)}
+      ${window.VitalArcFresh?.active() ? `<details class="fm-card" ${wrap.querySelector("[data-calendar][open]") ? "open" : ""} data-calendar><summary>Takvim ve günlük kayıt</summary>${renderCalendar(info)}${renderDaySheet(info)}</details>
+      <details class="fm-card"><summary>Geçmiş</summary>${renderLengthChart(info)}${_state.cycles.map(c => `<p>${esc(c.start_date)} · ${esc(c.end_date || "Bitiş girilmedi")}</p>`).join("")}</details>` :
+        renderCalendar(info) + renderDaySheet(info) + renderLengthChart(info)}
       ${renderInsights(info)}
       ${renderSymptomPattern(info)}
       ${renderDoctorSummary(info)}

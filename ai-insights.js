@@ -147,7 +147,7 @@
       }
 
       let perm = await localNotifs.checkPermissions();
-      if (perm.display !== "granted") {
+      if (perm.display !== "granted" && !window.VitalArcFresh?.active()) {
         perm = await localNotifs.requestPermissions();
       }
       if (perm.display !== "granted") {
@@ -168,14 +168,15 @@
         ? `${String(insight.summary).trim()}${insight.action_tip ? `\n\n💡 Öneri: ${String(insight.action_tip).trim()}` : ""}`
         : shortBody;
 
+      const privatePreview = window.VitalArcFresh?.active();
       await localNotifs.schedule({
         notifications: [
           {
             id: DAILY_NOTIF_ID,
-            title: insight?.title ? `✨ ${insight.title}` : "✨ Active Intelligence · Günlük AI Özeti",
-            body: shortBody,
-            largeBody: fullBody,
-            summaryText: "Günlük AI Özeti",
+            title: privatePreview ? "VitalArc" : insight?.title ? `✨ ${insight.title}` : "✨ Active Intelligence · Günlük AI Özeti",
+            body: privatePreview ? "Yeni bildirimin var." : shortBody,
+            largeBody: privatePreview ? "Ayrıntıları uygulamada incele." : fullBody,
+            summaryText: privatePreview ? "VitalArc" : "Günlük AI Özeti",
             schedule: {
               on: { hour, minute },
               repeats: true,

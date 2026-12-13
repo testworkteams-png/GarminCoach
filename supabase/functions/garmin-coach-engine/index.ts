@@ -2280,7 +2280,7 @@ async function sendUserNotification(
 
   const { data: tokens } = await supabase
     .from("user_push_tokens")
-    .select("id, fcm_token, platform")
+    .select("id, fcm_token, platform, private_preview")
     .eq("user_id", userId)
     .eq("enabled", true);
 
@@ -2341,7 +2341,14 @@ async function sendUserNotification(
             body: JSON.stringify({
               message: {
                 token: tk.fcm_token,
-                data: flatData,
+                data: tk.private_preview ? {
+                  type: flatData.type, channel: flatData.channel, notification_id: flatData.notification_id,
+                  notif_id: flatData.notif_id, title: "VitalArc", summary_text: "VitalArc",
+                  short_body: "Yeni bildirimin var.", full_body: "Ayrıntıları uygulamada incele.",
+                  ...(flatData.activity_id ? { activity_id: flatData.activity_id } : {}),
+                  ...(flatData.tab ? { tab: flatData.tab } : {}),
+                  ...(flatData.mode ? { mode: flatData.mode } : {}),
+                } : flatData,
                 android: { priority: "high" },
               },
             }),
@@ -6790,17 +6797,19 @@ Deno.serve(async (req: Request) => {
       const deviceName = String(body.device_name || "").trim() || null;
       if (!fcmToken) return reply({ ok: false, error: "FCM token boş olamaz." }, 400);
 
-      await supabase.from("user_push_tokens").upsert(
+      const { error: pushError } = await supabase.from("user_push_tokens").upsert(
         {
           user_id: userId,
           platform,
           fcm_token: fcmToken,
           device_name: deviceName,
+          private_preview: body.private_preview === true,
           enabled: true,
           updated_at: new Date().toISOString(),
         },
         { onConflict: "user_id,fcm_token" }
       );
+      if (pushError) return reply({ ok: false, error: "Bildirim tercihi kaydedilemedi." }, 500);
       return reply({ ok: true });
     }
 

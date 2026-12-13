@@ -235,7 +235,7 @@
       {
         name: "Kan tahlilleri",
         badges: [],
-        value: labs.reportCount ? (labs.abnormal?.length ? `${labs.abnormal.length} sınır dışı` : "Normal") : "--",
+        value: labs.reportCount ? (labs.abnormal?.length ? `${labs.abnormal.length} sınır dışı` : window.VitalArcFresh?.active() ? "Sonuçlar" : "Normal") : "--",
         state: labs.reportCount ? `${labs.reportCount} rapor · son ${fmtDay(labs.latestDate)}` : "PDF veya fotoğraf yükle",
         color: labs.abnormal?.length ? "var(--amber)" : labs.reportCount ? "var(--text-secondary)" : "var(--text-muted)",
         action: "labs",
@@ -285,6 +285,7 @@
     if (!root) return;
     // Özet paneli gizliyken çizme; Sağlık sekmesi veya Özet açılınca yeniden çağrılır.
     if (document.getElementById("health-panel-overview")?.classList.contains("hidden")) return;
+    if (window.VitalArcFresh?.active()) VitalArcHealthDetail.grid();
     const m = buildModel();
     root.innerHTML =
       attentionHtml(m.attention) +
@@ -349,6 +350,7 @@
     const btn = ev.target?.closest?.("[data-hh-open]");
     if (!btn || !btn.closest("#hh-root")) return;
     const kind = btn.getAttribute("data-hh-open");
+    if (VitalArcFresh.active() && VitalArcHealthDetail.open(kind)) return;
     const fn = ACTIONS[kind];
     if (typeof fn !== "function") return;
     ReturnPill.remember();

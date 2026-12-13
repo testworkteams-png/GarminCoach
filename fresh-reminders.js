@@ -1,0 +1,231 @@
+// Aynı dakika için tek alarm. Bildirimde ad, doz veya ölçüm değeri taşınmaz.
+window.FreshReminders = (() => {
+  const sheet = document.getElementById("fr-list");
+  const options = document.getElementById("fr-options");
+  const status = document.getElementById("fr-status");
+  const info = document.getElementById("fr-info");
+  const fields = ["interval","water","time","move","clock"];
+  const enabled = () => window.VitalArcFresh?.active();
+  const plugin = () => window.Capacitor?.Plugins?.LocalNotifications;
+  const today = () => getIstanbulTodayIso();
+  const storage = () => "va_fresh_reminders_"+state.auth.userId;
+  const at = (day,t) => Date.parse(day+"T"+t+":00+03:00");
+  const base = 305000;
+  let generation = 0, chain = Promise.resolve(), listening = false;
+  function prefs() {
+    return {interval:"0",water:"0",time:"10:00",move:false,clock:"18:00",...JSON.parse(localStorage.getItem(storage()) || "{}")};
+  }
+  function movement(clock) {
+    const rec = state.biometrics?.find(r=>r.log_date===today());
+    const updated = Date.parse(rec?.updated_at);
+    const age = Math.max(Date.now(),at(today(),clock))-updated;
+    if (!Number.isFinite(rec?.steps) || rec.steps_manual || !Number.isFinite(age) || age<0 || age>15*60000) return null;
+    return Math.max(0,getUserGoals().steps-rec.steps);
+  }
+  function tasks(day) {
+    const result = [], p = prefs(), bp = VitalArcReminders.load(), plan = VitalArcBpDoctor.loadPlan();
+    const add = (kind,time,label,version="",id="") => {
+      const ms = at(day,time);
+      if (Number.isFinite(ms)) result.push({kind,time,ms,label,id,key:JSON.stringify([kind,ms,id,version])});
+    };
+    const inPlan = plan && day>=plan.start && day<shiftIsoDate(plan.start,7);
+    const regular = Number(p.interval) ? (Date.parse(day)-Date.parse(p.anchor))/86400000 % Number(p.interval) === 0 :
+      bp.bp_days!=="3pw" || [1,3,5].includes(new Date(day).getUTCDay());
+    if (!state.bpLoadError && (inPlan || bp.bp_on && regular)) {
+      const slots = VitalArcCardio.getBpLogs().filter(r=>Number.isFinite(Date.parse(r.measured_at)))
+        .map(r=>VitalArcBpDoctor.slotOf(Date.parse(r.measured_at)));
+      for (const slot of ["M","E"]) {
+        if (slots.some(s=>s.day===day && s.slot===slot)) continue;
+        const t = slot==="M" ? (inPlan?plan.m:bp.bp_m) : (inPlan?plan.e:bp.bp_e);
+        add("bp",t,slot==="M"?"Sabah tansiyon ölçümü":"Akşam tansiyon ölçümü",inPlan?plan.created:[p.interval,bp.bp_days,p.anchor],slot);
+      }
+    }
+    if (GarminMeds.loaded()) {
+      for (const {med,slot,taken} of GarminMeds.slotsForDate(day)) {
+        if (!taken && med.reminder_enabled!==false) add("med",slot,med.name,med.updated_at,med.id);
+      }
+    }
+    const scale = GarminBodyScale.reminderSettings();
+    if (scale && scale.weigh_in_reminder_enabled!==false) {
+      const last = getIstanbulIsoForDate(GarminBodyScale.getRecords()[0]?.measured_at);
+      const interval = Math.max(1,Number(scale.weigh_in_interval_days || 3));
+      if (!last || day>=shiftIsoDate(last,interval)) add("scale",scale.weigh_in_reminder_time || "08:00","Tartıl",interval);
+    }
+    if (day===today()) {
+      const last = state.lastWaterAt || 0;
+      if (state.waterLoaded && state.hydrationDay===day && p.water!=="0" && state.hydrationTodayMl<VitalArcWidgets.waterGoal(state).total) {
+        const when = last && p.water!=="fixed" ? last+Number(p.water)*60000 : at(day,p.time);
+        if (when>last && getIstanbulIsoForDate(when)===day) add("water",getIstanbulClockStr(new Date(when).toISOString()),"Su kaydı",last);
+      }
+      const left = movement(p.clock);
+      if (p.move && left>0) add("move",p.clock,"Hareket molası · "+left+" adım kaldı · Ara hedef +"+Math.min(left,200),getUserGoals().steps);
+    }
+    return result.sort((a,b)=>a.ms-b.ms);
+  }
+  function groups(now) {
+    const byTime = new Map();
+    for (let i=0;i<14;i++) {
+      for (const t of tasks(shiftIsoDate(today(),i))) {
+        if (t.ms<=now) continue;
+        if (!byTime.has(t.ms)) byTime.set(t.ms,new Set());
+        byTime.get(t.ms).add(t.key);
+      }
+    }
+    return [...byTime].map(([ms,keys],i)=>({
+      id:base+i, title:"VitalArc", body:"Hatırlatmanı uygulamada incele.",
+      schedule:{at:new Date(ms),allowWhileIdle:true}, extra:{kind:"fresh",keys:[...keys]}
+    }));
+  }
+  function due() {
+    return tasks(today()).filter(t=>t.ms<=Date.now());
+  }
+  function inbox() {
+    const rows = due();
+    return rows.length ? '<h3 class="fh-day">Bekleyenler · Bugün</h3>'+rows.map(t=>
+      `<button class="fr-item" data-fr-key="${escapeHtml(t.key)}">${t.time} · ${escapeHtml(t.label)}</button>`).join("") : "";
+  }
+  function route(keys,manual=false) {
+    if (!enabled()) return;
+    const rows = due().filter(t=>keys.includes(t.key));
+    document.getElementById("notif-drawer").classList.add("hidden");
+    sheet.close();
+    if (!rows.length) {
+      showToast("Kayıt alınmış veya plan değişmiş olabilir. Güncel hatırlatmaları kontrol et.");
+      renderNotifications();
+      return;
+    }
+    if (rows.length>1) {
+      sheet.innerHTML = "<h2>Bekleyenler</h2>"+rows.map(t=>`<button class="fr-item" data-fr-key="${escapeHtml(t.key)}">${t.time} · ${escapeHtml(t.label)}</button>`).join("")+'<button class="fr-item" data-fr-close>Kapat</button>';
+      sheet.showModal();
+      return;
+    }
+    const t = rows[0];
+    const device = {bp:"blood_pressure",scale:"body"}[t.kind];
+    if (!manual && device && VitalArcAccessory.connected(device)) {
+      sheet.innerHTML = `<h2>${t.kind==="bp"?"Tansiyonunu ölç":"Tartıl"}</h2>
+        <p>Ölçümü bağlı cihazında başlat. Health Connect üzerinden gelen kaydı uygulamada kontrol edebilirsin.</p>
+        <button class="fr-item" data-fr-check="${t.kind}">Kayıtları incele</button>
+        <button class="fr-item" data-fr-key="${escapeHtml(t.key)}" data-fr-manual>Elle gir</button>
+        <button class="fr-item" data-fr-close>Kapat</button>`;
+      sheet.showModal();
+      return;
+    }
+    if (t.kind==="bp") {openQuickAddSheet();quickAdd("bp");}
+    if (t.kind==="scale") openManualScaleModal();
+    if (t.kind==="water") {openQuickAddSheet();document.getElementById("fm-water").open=true;}
+    if (t.kind==="med") {
+      openHealthSection("meds");
+      selectMedDate(today());
+      const btn = [...document.querySelectorAll("#med-today-list [data-med-slot]")].find(b=>b.dataset.medId===String(t.id)&&b.dataset.medSlot===t.time);
+      btn?.focus();
+      btn?.scrollIntoView({block:"center"});
+    }
+    if (t.kind==="move") {
+      document.querySelector('.nav-btn[data-tab="dashboard"]').click();
+      focusHomeMetric("today_live");
+    }
+  }
+  document.addEventListener("click",ev=>{
+    if (ev.target.hasAttribute("data-fr-close")) sheet.close();
+    if (ev.target.dataset.frKey) route([ev.target.dataset.frKey],ev.target.hasAttribute("data-fr-manual"));
+    if (ev.target.dataset.frCheck && enabled()) {
+      sheet.close();
+      VitalArcHealthDetail.open(ev.target.dataset.frCheck==="bp"?"bp":"body");
+    }
+  });
+  function render() {
+    const p = prefs();
+    for (const f of fields) document.getElementById("fr-"+f)[f==="move"?"checked":"value"] = p[f];
+    document.getElementById("inp-bp-rem-days").disabled = !!Number(p.interval);
+    const last = state.lastWaterAt;
+    const workout = state.activities?.find(a=>getIstanbulIsoForDate(a.start_time_local)===today());
+    const left = movement(p.clock);
+    info.textContent = (!state.waterLoaded?"Su kayıtları alınamadı":last?"Son su kaydı · "+getIstanbulClockStr(new Date(last).toISOString()):"Bugün su kaydı yok")+
+      (workout ? state.waterSessions?.has(String(workout.activity_id))?" · Antrenman su kaydı var.":" · Bugün antrenman kaydın var.":"")+
+      (!p.move?"":left==null?" · Mola için kontrol saatinde güncel adım gerekiyor":left<=0?" · Hedef tamamlandı":" · Son kayda göre kalan "+left+" adım. Ara hedef +"+Math.min(left,200)+" adım.");
+    renderNotifications();
+  }
+  options.addEventListener("change",ev=>{
+    if (!enabled()) return;
+    if (!ev.target.value) return render();
+    const p = prefs();
+    for (const f of fields) p[f]=document.getElementById("fr-"+f)[f==="move"?"checked":"value"];
+    if (ev.target.id==="fr-interval") p.anchor=today();
+    localStorage.setItem(storage(),JSON.stringify(p));
+    sync();
+  });
+  async function clear(L,legacy) {
+    const pending = await L.getPending();
+    const notifications = pending.notifications.filter(({id})=>
+      id>=base && id<base+10000 || legacy && (id===202602 || id>=303000 && id<304000 || id>=304100 && id<304120 || id>=304200 && id<304230 || id===304300)
+    ).map(({id})=>({id}));
+    if (notifications.length) await L.cancel({notifications});
+  }
+  function sync() {
+    if (!enabled()) return;
+    render();
+    const L = plugin(), auth = state.auth, version = ++generation;
+    const current = () => enabled() && auth===state.auth && version===generation;
+    if (!L) {
+      status.textContent = "Hatırlatmalar yalnız uygulamada görünür.";
+      return {ok:false,reason:"web"};
+    }
+    if (!listening) {
+      listening = true;
+      L.addListener("localNotificationActionPerformed",async event=>{
+        const extra = event.notification?.extra;
+        if (extra?.kind!=="fresh" || !enabled()) return;
+        const session = state.auth;
+        try { await loadAllData(); } catch { return showToast("Hatırlatmalar doğrulanamadı."); }
+        if (session===state.auth && enabled()) route(extra.keys || []);
+      });
+    }
+    chain = chain.then(async()=>{
+      if (!current()) return {ok:false};
+      const perm = await L.checkPermissions();
+      if (!current()) return {ok:false};
+      if (perm.display==="granted" && (!GarminMeds.loaded() || !GarminBodyScale.reminderSettings() || state.bpLoadError)) {
+        status.textContent = "Kayıtlar eksik. Telefon planı yenilenemedi.";
+        return {ok:false,reason:"incomplete"};
+      }
+      window.GarminNativeNotif?.cancelAllMedReminders?.();
+      window.GarminNativeNotif?.cancelWeighInReminder?.();
+      await clear(L,true);
+      if (!current()) return {ok:false};
+      if (perm.display!=="granted") {
+        status.textContent = "Telefon bildirimi kapalı. Hatırlatmalar uygulamada görünür.";
+        return {ok:false,reason:"perm"};
+      }
+      const notifications = groups(Date.now());
+      if (notifications.length) await L.schedule({notifications});
+      if (current()) status.textContent = "Önümüzdeki 14 gün · "+notifications.length+" bildirim. Su ve hareket yalnız bugün için planlanır.";
+      return {ok:true,count:notifications.length};
+    }).catch(()=>{
+      if (current()) status.textContent="Telefon hatırlatmaları doğrulanamadı.";
+      return {ok:false,reason:"error"};
+    });
+    return chain;
+  }
+  function reset() {
+    generation++;
+    sheet.close();
+    sheet.replaceChildren();
+    document.getElementById("inp-bp-rem-days").disabled=false;
+    info.textContent=status.textContent="";
+    const L = plugin();
+    if (L) chain=chain.then(()=>clear(L,false)).catch(()=>{});
+  }
+  function changeFamily() {
+    if (plugin()) GarminAiInsights.syncLocalDailyNotification(GarminAiInsights.getState().insight);
+    const token = window.GarminNativeNotif?.getFcmToken?.();
+    if (token) registerFcmTokenToServer(token);
+    if (enabled()) return sync();
+    reset();
+    VitalArcReminders.sync();
+    GarminMeds.syncReminders();
+    GarminBodyScale.syncWeighInReminder();
+    const plan = VitalArcBpDoctor.loadPlan();
+    if (plan) VitalArcBpDoctor.scheduleReminders(plan);
+  }
+  return {sync,reset,changeFamily,inbox,route,groups};
+})();

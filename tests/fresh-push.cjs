@@ -1,0 +1,32 @@
+// Motorun iki gönderim yolunu örnek cihaz kayıtları ve bellek içi göndericiyle sınar.
+const assert = require("node:assert/strict");
+const {readFileSync} = require("node:fs");
+const {stripTypeScriptTypes} = require("node:module");
+const sent = [];
+const clients = ["fresh","pro"].map((fcm_token,i)=>({fcm_token,private_preview:i===0}));
+const db = {from(table){
+  return {
+    select(){return this;},eq(){return this;},insert(){return this;},update(){return this;},
+    data: table==="user_push_tokens"?clients:null,
+    single(){return {data:{id:"notification"}};},maybeSingle(){return {data:{}};}
+  };
+}};
+function load(name,start,end){
+  const source = readFileSync("supabase/functions/"+name+"/index.ts","utf8");
+  const code = source.slice(source.indexOf("async function "+start+"("),source.indexOf(end,source.indexOf("async function "+start+"(")));
+  return new Function("fetch",stripTypeScriptTypes(`
+    const Deno={env:{get:()=>true}}, getFcmAccessToken=()=>({});
+    const deterministicReportNotifId=()=>"1", deterministicNotifId=()=>"2", formatFirstName=()=>"sample";
+    ${code}
+  `)+"\nreturn "+start)((_,res)=>{sent.push(JSON.parse(res.body).message);return {ok:true};});
+}
+(async()=>{
+  await load("garmin-coach-engine","sendUserNotification","// --- Multi-Tenant Auth Helpers")(db,"user",{type:"BP_READING",title:"sample",body:"sample",extra_data:{detail:"sample"}});
+  await load("ai-insights-engine","sendFcmAndInAppNotification","function avgNums")(db,"user",{fcm_token:"fresh"},{id:"example",summary:"sample",title:"sample"},"2026-01-01",true);
+  assert.equal(sent.length,4);
+  for(const {token,data} of sent){
+    assert.equal(JSON.stringify(data).includes("sample"),token==="pro");
+    assert.ok(data.type && data.notif_id);
+  }
+  console.log("İki motorda cihaz bazlı bildirim gizliliği geçti.");
+})().catch(e=>{console.error(e);process.exitCode=1;});

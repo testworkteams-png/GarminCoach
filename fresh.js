@@ -27,7 +27,12 @@ window.VitalArcFresh = (() => {
     });
     document.getElementById("fresh-signature").hidden = !signature.checked;
     if (!fresh) document.getElementById("fresh-dismiss").click();
+    VitalArcHealthDetail.reset();
     if (state.settings) {
+      renderNotifications();
+      VitalArcHealthHub.render();
+      GarminCycle.renderHealthPanel();
+      VitalArcHealthDetail.impact();
       renderDashboard();
       window.VitalArcPlan.renderAccountPlanCard();
       window.VitalArcUpdater.renderSettingsCard();
@@ -41,6 +46,8 @@ window.VitalArcFresh = (() => {
     attempt++;
     if (!verified) return;
     metric.close();
+    VitalArcHealthDetail.reset();
+    FreshReminders.reset();
     verified = null;
     finishNameEdit();
     nameInput.value = "";
@@ -82,6 +89,7 @@ window.VitalArcFresh = (() => {
     if (!family || !verified || verified !== state.auth) return;
     localStorage.setItem("va_owner_family", family);
     apply(family === "fresh");
+    FreshReminders.changeFamily();
   });
   signature.addEventListener("change", () => {
     if (!active()) return;
@@ -125,6 +133,8 @@ window.VitalArcFresh = (() => {
     sleep: "M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z",
     hr: "M12 21 3 12C-2 4 8 0 12 7c4-7 14-3 9 5Z",
     resp_spo2: "M12 2Q5 12 5 15a7 7 0 0 0 14 0Q19 12 12 2Z",
+    temp: "M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0M12 8v10",
+    findings: "M4 20v-6m6 6V8m6 12V4m5 16H2",
     bb: "M2 6h17v12H2ZM22 10v4M6 10v4m4-4v4",
   };
   function icon(key) {
@@ -161,6 +171,7 @@ window.VitalArcFresh = (() => {
         <div class="fm-days">${dates.map((d,i) => `<button data-day="${i}" aria-pressed="${index === i}" aria-label="${d} · ${format(values[i])}">
           <i style="height:${values[i] == null ? 0 : Math.max(3,90*values[i]/Math.max(1,...values.filter(Number.isFinite)))}px"></i>${d.slice(-2)}</button>`).join("")}</div>
         <section class="fm-card">${dates[0]} – ${dates[5]}<p>${reference.length ? reference.length+" kayıtlı gün ortalaması · "+format(reference.reduce((a,b)=>a+b,0)/reference.length) : "Karşılaştırma verisi yok"}</p>${stages}</section>
+        ${key === "today_live" ? "" : '<button type="button" class="btn" data-health-detail>Günü incele</button>'}
         <button type="button" data-graph class="btn btn-primary">Ayrıntılı grafiği aç</button>`;
     }
     draw(6);
@@ -169,6 +180,10 @@ window.VitalArcFresh = (() => {
       if (!target) return;
       if (target.hasAttribute("data-day")) return draw(Number(target.dataset.day));
       metric.close();
+      if (target.hasAttribute("data-health-detail")) {
+        const day = metric.querySelector('[data-day][aria-pressed="true"]');
+        VitalArcHealthDetail.open(key, dates[day.dataset.day]);
+      }
       if (target.hasAttribute("data-graph")) window.focusHomeMetric(key);
     };
     metric.addEventListener("click",handler);

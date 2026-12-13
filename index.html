@@ -2057,6 +2057,7 @@
                         </div>
                       </div>
                     </div>
+                    <div class="fresh-only fm-card" id="fh-impact"></div>
                     <div class="st-thresholds-foot">
                       <span class="st-thresholds-note" id="st-thresholds-note">Uyarılar bu sınırlara göre verilir</span>
                       <button type="button" class="btn btn-sm" data-on-click="resetBiometricThresholds()">Varsayılanlara dön</button>
@@ -2563,7 +2564,22 @@
                     <input type="time" id="inp-bp-rem-e" class="time-input-compact mono" value="21:00" data-rem-field aria-label="Akşam ölçüm saati" />
                   </div>
                 </div>
-                <div class="toggle-row">
+                <div class="fresh-only fm-card" id="fr-options">
+                  <b>Günlük hatırlatmalar</b>
+                  <label>Tansiyon sıklığı<select id="fr-interval"><option value="0">Yukarıdaki günler</option>
+                    <option value="2">2 günde bir</option><option value="3">3 günde bir</option>
+                    <option value="4">4 günde bir</option><option value="5">5 günde bir</option>
+                    <option value="6">6 günde bir</option><option value="7">Haftada bir</option></select></label>
+                  <label>Su · VitalArc<select id="fr-water"><option value="0">Kapalı</option>
+                    <option value="120">Son kayıttan 2 saat sonra</option><option value="180">Son kayıttan 3 saat sonra</option>
+                    <option value="fixed">Sabit saat</option></select></label>
+                  <label>İlk veya sabit saat<input type="time" id="fr-time" value="10:00"></label>
+                  <label>Adım hedefi ve hareket molası<input type="checkbox" id="fr-move"></label>
+                  <label>Günlük kontrol saati<input type="time" id="fr-clock" value="18:00"></label>
+                  <p id="fr-info"></p><p id="fr-status" role="status"></p>
+                  <p>Uyku Ritmi ve döngü takibi sessiz kalır.</p>
+                </div>
+                <div class="toggle-row pro-only">
                   <div class="st-toggle-copy">
                     <div class="st-toggle-title">Erken yat</div>
                     <div class="st-toggle-sub">Uykun 6 saatten kısa ya da uyku puanın 60'ın altındaysa o akşam; uygulama gün içinde açıldığında kurulur</div>
@@ -2573,7 +2589,7 @@
                     <span class="toggle-slider"></span>
                   </label>
                 </div>
-                <div class="toggle-row" id="bed-reminder-options">
+                <div class="toggle-row pro-only" id="bed-reminder-options">
                   <div class="st-toggle-copy">
                     <div class="st-toggle-title">Hatırlatma saati</div>
                     <div class="st-toggle-sub">Erken yat bildiriminin geleceği saat</div>
@@ -2852,6 +2868,7 @@
 
         <!-- PANEL 0: ÖZET (v220 — Sağlık merkezi: dikkat isteyenler + vücut sistemleri, health-hub.js) -->
         <div id="health-panel-overview" class="health-sub-panel">
+          <div class="fresh-only fh-grid" id="fh-grid"></div>
           <div id="hh-root" class="hh-root" aria-live="polite"></div>
         </div>
 
@@ -3805,7 +3822,11 @@
   <script defer src="challenge.js"></script>
   <script defer src="watch-compare.js"></script>
   <script defer src="ai-provider-settings.js"></script>
+  <dialog id="fr-list" aria-label="Hatırlatmalar"></dialog>
+  <dialog id="fh-detail" aria-labelledby="fh-title"></dialog>
   <script defer src="fresh.js"></script>
+  <script defer src="fresh-health.js"></script>
+  <script defer src="fresh-reminders.js"></script>
   <script defer src="app.js"></script>
 </body>
 </html>

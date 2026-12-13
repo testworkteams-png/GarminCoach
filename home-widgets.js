@@ -445,6 +445,7 @@
   }
 
   window.VitalArcWidgets = {
+    waterGoal,
     render,
     refresh,
     WIDGETS: WIDGETS.map((w) => ({ key: w.key, label: w.label })),

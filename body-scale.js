@@ -1130,6 +1130,7 @@
   }
 
   async function syncWeighInReminder() {
+    if (window.VitalArcFresh?.active()) return FreshReminders.sync();
     attachNotifListener();
     const hintEl = document.getElementById("scale-reminder-hint");
     const enabled = moduleState.settings.weigh_in_reminder_enabled !== false;
@@ -1272,6 +1273,8 @@
     ]);
 
     if (moduleState.auth?.userId !== uid) return;
+    moduleState.loaded = !recRes.error && !setRes.error;
+    moduleState.recordsError = !!recRes.error;
     if (!recRes.error && Array.isArray(recRes.data)) {
       moduleState.records = recRes.data;
       try {
@@ -1403,6 +1406,7 @@
   }
 
   function reset() {
+    moduleState.loaded = false;
     moduleState.auth = null;
     moduleState.records = [];
     moduleState.activeAiNotificationId = null;
@@ -1944,6 +1948,8 @@
 
   window.GarminBodyScale = {
     getRecords: () => moduleState.records,
+    scaleSource, syncWeighInReminder, loadFailed: () => moduleState.recordsError,
+    reminderSettings: () => moduleState.loaded && moduleState.auth === state.auth ? moduleState.settings : null,
     initForUser,
     reset,
     refresh,

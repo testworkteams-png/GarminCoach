@@ -2287,6 +2287,9 @@
       deps.sb.from("blood_pressure_logs").select("*").eq("user_id", auth.userId).order("measured_at", { ascending: false }).limit(300),
       deps.sb.from("ecg_records").select("*").eq("user_id", auth.userId).order("recorded_at", { ascending: false }).limit(40),
     ]);
+    if (auth !== deps.getAuth?.()) return;
+    state.bpLoadError = !!bpRes.error || !Array.isArray(bpRes.data);
+    state.ecgLoadError = !!ecgRes.error || !Array.isArray(ecgRes.data);
     _bpLogs = bpRes.data || [];
     _ecgRecs = ecgRes.data || [];
     renderSlides();
@@ -2341,6 +2344,7 @@
     deleteEcg,
     // v188 — Doktor raporu modülü (bp-doctor-report.js) için
     getBpLogs: () => _bpLogs,
+    getEcgHistory: () => _ecgRecs.map(r => ({id:r.id, date:r.recorded_at, label:ecgInfo(r.classification).label, hr:r.avg_hr})),
     // v224 — Tansiyon ekranı (bp-screen.js) için çapraz ilişki verisi
     getBpCross: () => _bpCross,
     loadBpCross,
