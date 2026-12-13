@@ -3131,7 +3131,7 @@ async function syncFromGarminForUser(
   todayStr: string,
   settings: any,
   integration: any,
-  opts?: { onlyActivities?: boolean; probeOnly?: boolean }
+  opts?: { onlyActivities?: boolean; probeOnly?: boolean; stepsCatchUpDays?: string[] }
 ) {
   const { garminKey, base } = resolveGarminCredentials(integration);
   if (!garminKey) {
@@ -3239,6 +3239,26 @@ async function syncFromGarminForUser(
       probe_status: st.status,
       last_device_sync_at: parseGarminGmtIso(st.data?.lastSyncTimestampGMT),
     };
+  }
+
+  // Kapanmış günlerin adımı: saat gün bittikten sonra yükleme yaptıysa o günün toplamı yalnız artırılır.
+  // Yalnız var olan satırın adım alanı yazılır; elle girilmiş adıma dokunulmaz.
+  if (opts?.stepsCatchUpDays) {
+    let updated = 0;
+    for (const day of opts.stepsCatchUpDays) {
+      const total = Number((await safeGet(`/usersummary-service/usersummary/daily?calendarDate=${day}`))?.totalSteps);
+      if (!Number.isInteger(total) || total <= 0 || total > 200000) continue;
+      const { data } = await supabase
+        .from("daily_biometrics")
+        .update({ steps: total, steps_manual: false })
+        .eq("user_id", userId)
+        .eq("log_date", day)
+        .or(`steps.is.null,steps.lt.${total}`)
+        .not("steps_manual", "is", true)
+        .select("log_date");
+      updated += data?.length || 0;
+    }
+    return { synced: false, steps_catch_up: updated };
   }
 
   try {
@@ -5653,7 +5673,7 @@ Deno.serve(async (req: Request) => {
 
         // garminSyncProbe: kullanıcı başına son cihaz yükleme / son otomatik tam analiz zamanları
         const syncStateMap = new Map<string, { device: number; full: number }>();
-        const probeStats = { probed: 0, full_runs: 0, skipped_no_change: 0, workouts_notified: 0 };
+        const probeStats = { probed: 0, full_runs: 0, skipped_no_change: 0, workouts_notified: 0, steps_catch_up: 0 };
         if (action === "garminSyncProbe") {
           const { data: syncRows } = await supabase
             .from("user_integrations")
@@ -5705,6 +5725,7 @@ Deno.serve(async (req: Request) => {
               let runActs = false;
               let trigger = "";
               let probeDevIso: string | null = null;
+              let catchUpDays: string[] = [];
 
               if (isGarmin) {
                 const probe: any = await syncFromGarminForUser(supabase, uid, ist.dateStr, s, integ, { probeOnly: true });
@@ -5713,6 +5734,16 @@ Deno.serve(async (req: Request) => {
                 probeDevIso = probe?.last_device_sync_at || null;
                 const devMs = probeDevIso ? Date.parse(probeDevIso) : NaN;
                 const hasNewUpload = Number.isFinite(devMs) && devMs > st.device;
+                if (hasNewUpload) {
+                  // Önceki yüklemeden bu yana kapanan günler (en çok 3) ve öğleye kadar dün: gece yarısından sonra
+                  // Garmin'e ulaşan adımlar o güne yazılır (yalnız artış).
+                  const dayAgo = (n: number) => new Date(Date.parse(`${ist.dateStr}T12:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
+                  const prevDay = st.device ? new Date(st.device + 3 * 3600000).toISOString().slice(0, 10) : dayAgo(1);
+                  for (let n = 3; n >= 1; n--) {
+                    const d = dayAgo(n);
+                    if (d >= prevDay || (n === 1 && ist.hour < 12)) catchUpDays.push(d);
+                  }
+                }
                 if (inNight) {
                   runActs = hasNewUpload; // Gece: yalnızca antrenman listesi, analiz yok
                 } else if (hasNewUpload) {
@@ -5751,6 +5782,10 @@ Deno.serve(async (req: Request) => {
                 await syncFromGarminForUser(supabase, uid, ist.dateStr, s, integ, { onlyActivities: true });
               } else {
                 probeStats.skipped_no_change++;
+              }
+              if (catchUpDays.length) {
+                const cu: any = await syncFromGarminForUser(supabase, uid, ist.dateStr, s, integ, { stepsCatchUpDays: catchUpDays });
+                probeStats.steps_catch_up += cu?.steps_catch_up || 0;
               }
               // Uygulama içi manuel senkronla gelen antrenmanlar da yakalansın diye her yoklamada (yalnızca DB sorgusu)
               probeStats.workouts_notified += await notifyNewWorkoutsForUser(supabase, uid, s, userGeminiKey, userAllowSys, integ);
