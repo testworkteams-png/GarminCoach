@@ -57,6 +57,7 @@ const fs = require("node:fs");
     assert.equal(await page.locator(".fresh-bars i").count(), 7);
     assert.equal(await page.locator(".fresh-bars .gap").count(), 1);
     assert.equal(await page.locator("#home-vitals-strip button").count(), 4);
+    await require("./fresh-account.cjs")(page);
     for (const width of [320,390,430]) {
       await page.setViewportSize({ width, height: 844 });
       for (const theme of ["weather_sunny", "classic"]) {

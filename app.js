@@ -683,6 +683,7 @@ async function loadAllData() {
     window.GarminThemeEngine?.refreshFromSettings(state.settings);
     // v240 — "Hesabımı sil": bekleyen silme varsa tam ekran iptal penceresi
     window.VitalArcAccountDelete?.init?.({
+      isOwner: () => state.auth.userId === SCALE_EXPORT_OWNER_UID,
       apiCall,
       getSettings: () => state.settings,
       logout: () => window.logoutApp(),
@@ -732,6 +733,7 @@ async function loadAllData() {
     try {
       await window.GarminCycle?.initForUser?.(state.settings, state.auth, sb);
     } catch (_) {}
+    if (!state.auth.authenticated || state.auth.userId !== uid) return;
     renderAll();
     updateGarminOnboardingBanner();
     loadRemainingBiometrics(uid);
@@ -8394,10 +8396,12 @@ window.saveProfilePatch = async function (patch, okMsg) {
     showToast("Oturum bulunamadı, yeniden giriş yap.");
     return false;
   }
+  const auth = state.auth;
   const { error } = await sb
     .from("athlete_settings")
     .update({ ...patch, updated_at: new Date().toISOString() })
-    .eq("user_id", state.auth.userId);
+    .eq("user_id", auth.userId);
+  if (auth !== state.auth) return false;
   if (error) {
     showToast(`Kaydedilemedi: ${error.message}`);
     return false;
@@ -9391,6 +9395,7 @@ function renderSettings(force = false) {
 
     applyAdaptiveThresholdLock();
     window.VitalArcPickers?.render?.();
+    VitalArcFresh.renderAccount();
     // v271 — Ana ekran odağı yalnız "Hedeflerime göre ayarla" anketiyle değişir; güncel odak satırda yazar.
     const focusSubEl = document.getElementById("st-home-focus-sub");
     if (focusSubEl) {
@@ -9404,7 +9409,7 @@ function renderSettings(force = false) {
 
     const authUserEl = document.getElementById("inp-auth-username");
     const authBadgeEl = document.getElementById("settings-auth-badge");
-    if (authUserEl && document.activeElement !== authUserEl) {
+    if (authUserEl && document.activeElement !== authUserEl && !authUserEl.form.classList.contains("fresh-editing")) {
       authUserEl.value = activeUser;
     }
     if (authBadgeEl) {
@@ -9953,8 +9958,15 @@ function reportSilentGpsFailure(code) {
 }
 
 window.detectLiveBrowserGps = async function (silent = false) {
+  const auth = state.auth;
+  const city = state.settings?.manual_city_override;
+  if (silent && city) return;
   if (!("geolocation" in navigator)) {
     if (!silent) {
+      if (state.settings?.manual_city_override || VitalArcFresh.active()) {
+        showToast("GPS desteklenmiyor. Önceki konum korundu.");
+        return;
+      }
       showToast(isHcAccount() ? "Tarayıcı GPS desteklemiyor; son bilinen konum kullanılıyor." : "Tarayıcı GPS desteklemiyor; son Garmin GPS kullanılıyor.");
       await useLatestGarminGps(false);
     } else {
@@ -9976,11 +9988,9 @@ window.detectLiveBrowserGps = async function (silent = false) {
   navigator.geolocation.getCurrentPosition(
     async (pos) => {
       try {
-        if (!silent) {
-          const cityInp = document.getElementById("inp-city");
-          if (cityInp) cityInp.value = "";
-        }
+        if (auth !== state.auth || city !== state.settings?.manual_city_override) return;
         const live_city = await reverseGeocodeClientTr(pos.coords.latitude, pos.coords.longitude);
+        if (auth !== state.auth || city !== state.settings?.manual_city_override) return;
         const res = await apiCall({
           action: "updateLiveLocation",
           live_lat: pos.coords.latitude,
@@ -9990,6 +10000,7 @@ window.detectLiveBrowserGps = async function (silent = false) {
         });
         const json = await res.json();
         if (!res.ok || json.ok === false) throw new Error(json.error || "Konum güncellenemedi");
+        if (!silent) document.getElementById("inp-city").value = "";
         await loadAllData();
         if (!silent) showToast(`Canlı GPS konumu: ${json.loc?.active_city || "Güncellendi"}`);
       } catch (err) {
@@ -9998,7 +10009,12 @@ window.detectLiveBrowserGps = async function (silent = false) {
       }
     },
     async (geoErr) => {
+      if (auth !== state.auth || city !== state.settings?.manual_city_override) return;
       if (!silent) {
+        if (state.settings?.manual_city_override || VitalArcFresh.active()) {
+          showToast("Konum alınamadı. Önceki konum korundu.");
+          return;
+        }
         showToast(isHcAccount() ? "Tarayıcı konum izni verilmedi; son bilinen konum kullanılıyor." : "Tarayıcı konum izni verilmedi; son Garmin GPS konumuna geçildi.");
         await useLatestGarminGps(false);
       } else {
@@ -10782,7 +10798,8 @@ async function completeAuthSuccess(sessionData, remember) {
     refreshToken: activeSess.refresh_token,
   };
 
-  VitalArcFresh.authenticate(state.auth);
+  const auth = state.auth;
+  const freshReady = VitalArcFresh.authenticate(auth);
   saveAuthSession(
     {
       access_token: activeSess.access_token,
@@ -10797,8 +10814,7 @@ async function completeAuthSuccess(sessionData, remember) {
   );
 
   // v246 — Yalnız Google ile açılmış hesapta şifre yok (hesap silme şifre yerine yeni giriş ister).
-  const providers = activeSess.user?.app_metadata?.providers;
-  window.__vaHasPassword = !Array.isArray(providers) || providers.includes("email");
+  const providers = activeSess.user?.app_metadata?.providers ?? activeSess.user?.identities?.map((item) => item.provider);
   renderGoogleLinkRow(providers);
   setGoogleAvatar(activeSess.user);
 
@@ -10806,16 +10822,28 @@ async function completeAuthSuccess(sessionData, remember) {
   setAuthError("");
   const overlay = document.getElementById("auth-gate-overlay");
   if (overlay) overlay.classList.add("hidden");
+  await freshReady;
+  if (state.auth !== auth) return;
   await loadAllData();
   initNativePushIfAvailable();
 }
 
+let inviteCheck = 0;
+document.getElementById("reg-invite-code").addEventListener("input", () => {
+  inviteCheck++;
+  document.getElementById("auth-register-form").removeAttribute("data-verified");
+  const status = document.getElementById("reg-invite-status");
+  status.className = "reg-invite-status";
+  status.textContent = "Davet kodunu doğrula.";
+});
 window.validateInviteCodeInput = async function () {
+  const check = ++inviteCheck;
   const inp = document.getElementById("reg-invite-code");
   const statusEl = document.getElementById("reg-invite-status");
   if (!inp || !statusEl) return false;
   const code = inp.value.trim().toUpperCase();
   inp.value = code;
+  if (inp.form.dataset.verified !== code) inp.form.removeAttribute("data-verified");
   if (!code) {
     statusEl.textContent = "Uygulama davetiyelidir. Yöneticiden aldığın kodu gir.";
     statusEl.className = "reg-invite-status";
@@ -10830,7 +10858,9 @@ window.validateInviteCodeInput = async function () {
       body: JSON.stringify({ action: "validateInviteCode", code }),
     });
     const json = await res.json();
+    if (check !== inviteCheck || inp.value.trim().toUpperCase() !== code) return false;
     if (res.ok && json.valid) {
+      inp.form.dataset.verified = code;
       const tierNames = { free: "Temel", plus: "Plus", pro: "Pro" };
       const tierTxt = json.assigned_tier ? ` · ${tierNames[json.assigned_tier] || json.assigned_tier} Paket` : "";
       const labelTxt = json.label ? ` (${json.label})` : "";
@@ -10838,11 +10868,14 @@ window.validateInviteCodeInput = async function () {
       statusEl.className = "reg-invite-status is-valid";
       return true;
     }
+    inp.form.removeAttribute("data-verified");
     statusEl.textContent = `✕ ${json.error || "Davet kodu geçersiz veya süresi dolmuş."}`;
     statusEl.className = "reg-invite-status is-invalid";
     return false;
   } catch (_) {
-    statusEl.textContent = "Kod kontrol edilemedi; kayıt sırasında doğrulanacaktır.";
+    if (check !== inviteCheck) return false;
+    inp.form.removeAttribute("data-verified");
+    statusEl.textContent = "Kod kontrol edilemedi. Tekrar dene.";
     statusEl.className = "reg-invite-status";
     return false;
   }
@@ -10987,15 +11020,17 @@ function renderGoogleLinkRow(providers) {
   const row = document.getElementById("st-google-link");
   if (!row) return;
   row.classList.toggle("hidden", !GOOGLE_LOGIN_ENABLED);
-  const linked = Array.isArray(providers) && providers.includes("google");
+  const known = Array.isArray(providers) && providers.length > 0;
+  const linked = known && providers.includes("google");
+  window.__vaHasPassword = known ? providers.includes("email") : null;
   const sub = document.getElementById("st-google-link-sub");
   const btn = document.getElementById("st-google-link-btn");
-  if (sub) sub.textContent = linked ? "Bağlı · Google hesabınla giriş yapabilirsin" : "Bağlı değil · Bir kez bağla, sonra Google ile gir";
-  if (btn) btn.classList.toggle("hidden", linked);
+  if (sub) sub.textContent = !known ? "Giriş yöntemleri doğrulanamadı." : linked ? "Bağlı · Google hesabınla giriş yapabilirsin" : "Bağlı değil · Bir kez bağla, sonra Google ile gir";
+  if (btn) btn.classList.toggle("hidden", !known || linked);
   // v270 — Şifre yalnız e-posta/şifre kimliği olan hesapta değiştirilebilir.
-  const hasPassword = !Array.isArray(providers) || providers.includes("email");
+  const hasPassword = known && providers.includes("email");
   document.getElementById("st-password-acc")?.classList.toggle("hidden", !hasPassword);
-  document.getElementById("st-password-none")?.classList.toggle("hidden", hasPassword);
+  document.getElementById("st-password-none")?.classList.toggle("hidden", !known || hasPassword);
 }
 
 // v270 — Ayarlar › Ana ekran › Ana sayfamı düzenle: Bugün'e geçiş (kaydedilmemiş değişiklik sorusu iptal edilirse açılmaz).
@@ -11171,7 +11206,12 @@ function attachAuthStateListener() {
   if (_authListenerAttached || !sb?.auth?.onAuthStateChange) return;
   _authListenerAttached = true;
   sb.auth.onAuthStateChange((event, session) => {
-    if (event === "SIGNED_OUT" || (session && session.user?.id !== state.auth.userId)) VitalArcFresh.reset();
+    if (event === "SIGNED_OUT" || (session && session.user?.id !== state.auth.userId)) {
+      VitalArcFresh.reset();
+      window.VitalArcPlan?.resetSession();
+      window.VitalArcOnboarding?.close();
+      if (event === "TOKEN_REFRESHED") return;
+    }
     if (event === "SIGNED_IN") _sessionLostHandled = false;
     if (event === "TOKEN_REFRESHED" && session?.access_token && session?.refresh_token) {
       state.auth.accessToken = session.access_token;
@@ -11311,6 +11351,10 @@ window.submitUserRegister = async function (ev) {
     document.getElementById("reg-invite-code")?.focus();
     return;
   }
+  if (VitalArcFresh.active() && document.getElementById("auth-register-form").dataset.verified !== invite_code) {
+    await validateInviteCodeInput();
+    return;
+  }
   if (!display_name) {
     setAuthError("Adını gir; uygulamada sana böyle hitap edeceğiz.");
     document.getElementById("reg-name")?.focus();
@@ -11419,10 +11463,15 @@ window.saveDisplayName = async function (ev) {
     return;
   }
   try {
+    const auth = state.auth;
     const res = await apiCall({ action: "updateAppCredentials", display_name });
     const json = await res.json();
-    if (!res.ok || json.ok === false) throw new Error(json.error || "Ad kaydedilemedi.");
-    state.auth.username = json.display_name || display_name;
+    if (state.auth !== auth) return;
+    if (!res.ok || json.ok !== true || json.display_name !== display_name) throw new Error(json.error || "Ad kaydedilemedi.");
+    await loadAllData();
+    if (state.auth !== auth) return;
+    if (state.settings?.display_name !== display_name) throw new Error("Kaydedilen ad doğrulanamadı.");
+    state.auth.username = display_name;
     saveAuthSession(
       {
         access_token: state.auth.accessToken,
@@ -11432,8 +11481,8 @@ window.saveDisplayName = async function (ev) {
       Boolean(localStorage.getItem(AUTH_STORAGE_KEY))
     );
     updateAuthUiLabels();
-    await loadAllData();
-    showToast(`Ad kaydedildi: ${state.auth.username}`);
+    window.VitalArcFresh.finishNameEdit();
+    showToast("Ad kaydedildi.");
   } catch (err) {
     showToast(`Güncelleme hatası: ${err.message}`);
   }
@@ -11456,12 +11505,14 @@ window.saveAppCredentials = async function (ev) {
 
   try {
     showToast("Hesap bilgileri güncelleniyor...");
+    const auth = state.auth;
     const res = await apiCall({
       action: "updateAppCredentials",
       current_password,
       new_password,
     });
     const json = await res.json();
+    if (state.auth !== auth) return;
     if (!res.ok || json.ok === false) {
       throw new Error(json.error || "Bilgiler güncellenemedi.");
     }
@@ -11551,6 +11602,9 @@ window.logoutApp = async function () {
   state.map = null;
 
   VitalArcFresh.reset();
+  window.VitalArcPlan?.resetSession();
+  window.VitalArcOnboarding?.close();
+  document.getElementById("password-settings-form").reset();
   state.auth = {
     authenticated: false,
     userId: null,

@@ -57,6 +57,15 @@
     const s = settings();
     const age = window.GarminProfile?.getAgeInfo?.(s)?.age;
     const bd = parseIso(s.birth_date);
+    if (window.VitalArcFresh?.active()) {
+      const fields = { birth: !bd, height: s.height_cm == null, weight: s.weight_kg == null,
+        gender: (!s.gender || s.gender === "unspecified") && !window.VitalArcFresh.genderSkipped() };
+      for (const [key, missing] of Object.entries(fields)) {
+        document.getElementById("pk-row-" + key).classList.toggle("fa-empty", missing);
+      }
+      const count = Object.values(fields).filter(Boolean).length;
+      setText("fa-missing", count ? count + " bilgi eksik · Önce eksikler" : "Profilin tamam");
+    }
     setText("pk-val-birth", bd ? `${bd.d} ${MONTHS[bd.m - 1]} ${bd.y}` : "Seç");
     setText("pk-sub-birth", bd && age != null ? `${age} yaş · nabız bölgeleri için` : "Yaş → nabız bölgeleri ve sağlık yaşı");
     setText("pk-val-height", s.height_cm != null ? `${fmtNum(s.height_cm, 0)} cm` : "Seç");
@@ -69,6 +78,10 @@
       wSub = `Tartıdan geldi · ${Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("tr-TR", { day: "numeric", month: "short" })}`;
     } else if (s.weight_kg != null) {
       wSub = "Elle girildi · yeni tartı ölçümü günceller";
+    }
+    if (window.VitalArcFresh?.active()) {
+      wSub = sc && s.weight_kg != null && Math.abs(Number(sc.weight_kg) - Number(s.weight_kg)) < 0.05
+        ? "Son tartı ölçümüyle aynı" : "Yeni uygun tartı ölçümüyle güncellenir";
     }
     setText("pk-sub-weight", wSub);
     const g = GENDERS.find(([k]) => k === (s.gender || "unspecified"));
@@ -354,7 +367,8 @@
     }
     show(
       c.title,
-      `<div class="vp-big"><span id="vp-val"></span> <small>${c.unit}</small></div>
+      `${window.VitalArcFresh?.active() && ["height", "weight"].includes(key) ? '<p class="vp-note">Vücut kitle indeksi ve kalori hesaplarında kullanılır.</p>' : ""}
+      <div class="vp-big"><span id="vp-val"></span> <small>${c.unit}</small></div>
       <div class="vp-ruler-wrap">
         <button type="button" class="vp-nudge" data-vp-nudge="-1" aria-label="Azalt">−</button>
         <div class="vp-ruler" id="vp-ruler" tabindex="0" aria-label="${c.title}"><div class="vp-track" style="width:${n * TICK + 1}px">${labels}</div></div>
@@ -408,7 +422,8 @@
       `<div class="vp-col" id="${id}" tabindex="0">${items.map((t) => `<div>${t}</div>`).join("")}</div>`;
     show(
       "Doğum tarihi",
-      `<div class="vp-wheel">${col("vp-d", Array.from({ length: 31 }, (_, i) => i + 1))}${col("vp-m", MONTHS)}${col("vp-y", years)}</div>`
+      `${window.VitalArcFresh?.active() ? '<p class="vp-note">Yaş, nabız bölgeleri ve yaş raporunda kullanılır.</p>' : ""}
+      <div class="vp-wheel">${col("vp-d", Array.from({ length: 31 }, (_, i) => i + 1))}${col("vp-m", MONTHS)}${col("vp-y", years)}</div>`
     );
     const cols = ["vp-d", "vp-m", "vp-y"].map((id) => document.getElementById(id));
     const at = (c) => Math.max(0, Math.min(c.children.length - 1, Math.round(c.scrollTop / ROW_H)));
@@ -473,8 +488,12 @@
 
   async function saveGender(g) {
     close();
-    if ((settings().gender || "unspecified") === g) return;
-    await window.saveProfilePatch?.({ gender: g }, "Cinsiyet kaydedildi");
+    const same = (settings().gender || "unspecified") === g;
+    if (!same && !await window.saveProfilePatch?.({ gender: g }, "Cinsiyet kaydedildi")) return;
+    if (window.VitalArcFresh?.active()) {
+      localStorage.setItem("va_owner_gender_skipped", g === "unspecified" ? "1" : "0");
+      window.renderDashboard();
+    }
     render();
   }
 

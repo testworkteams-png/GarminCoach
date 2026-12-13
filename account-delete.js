@@ -11,7 +11,12 @@
 
   function purgeDateText(requestedIso) {
     const t = new Date(requestedIso).getTime() + GRACE_DAYS * 86400000;
-    return new Date(t).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Istanbul" });
+    return new Date(t).toLocaleString("tr-TR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }) + " TSİ";
+  }
+
+  function protectedAccount() {
+    const settings = deps?.getSettings?.();
+    return !settings || settings.role === "admin" || deps?.isOwner?.() || window.__vaHasPassword == null;
   }
 
   function confirmOk() {
@@ -32,6 +37,8 @@
   }
 
   function openDelete() {
+    if (protectedAccount()) return;
+    $("fa-delete-date").textContent = "Şimdi talep edersen yaklaşık " + purgeDateText(Date.now()) + " tarihine kadar iptal edebilirsin.";
     ["acct-del-password", "acct-del-confirm"].forEach((id) => {
       const el = $(id);
       if (el) el.value = "";
@@ -46,14 +53,17 @@
 
   function closeDelete() {
     $("account-delete-modal")?.classList.remove("open");
+    $("acct-del-password").value = "";
+    $("acct-del-confirm").value = "";
   }
 
   async function submitDelete() {
-    if (!deps || !confirmOk()) return;
+    if (protectedAccount() || !confirmOk() || $("acct-del-submit").disabled) return;
     const btn = $("acct-del-submit");
     const prev = btn.textContent;
+    const session = deps;
     btn.disabled = true;
-    btn.textContent = "Siliniyor…";
+    btn.textContent = "Talep gönderiliyor…";
     setError("");
     try {
       const res = await deps.apiCall({
@@ -62,12 +72,14 @@
         confirm: $("acct-del-confirm").value,
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || json.ok === false) throw new Error(json.error || "Silme talebi alınamadı.");
+      if (deps !== session) return;
+      if (!res.ok || !json.ok || !json.deletion_requested_at) throw new Error(json.error || "Silme talebi alınamadı.");
       closeDelete();
-      deps.toast(`Hesabın ${purgeDateText(json.deletion_requested_at)} tarihinde kalıcı silinecek. O güne kadar giriş yapıp iptal edebilirsin.`);
+      deps.toast(`İptal süresi ${purgeDateText(json.deletion_requested_at)} tarihinde sona eriyor.`);
       await deps.logout();
     } catch (err) {
-      setError(err.message);
+      if (deps === session) setError(err.message);
+    } finally {
       btn.textContent = prev;
       validate();
     }
@@ -76,29 +88,40 @@
   // Oturum açıkken ayarlar her yüklendiğinde çağrılır: bekleyen silme varsa tam ekran pencere.
   function checkPending() {
     const at = deps?.getSettings?.()?.deletion_requested_at || null;
+    $("fa-delete-row").classList.toggle("hidden", Boolean(protectedAccount()));
+    if (protectedAccount()) closeDelete();
+    $("fa-cancel-error").textContent = "";
     const modal = $("account-pending-modal");
     if (!modal) return;
     if (at) {
       const d = $("acct-pending-date");
       if (d) d.textContent = purgeDateText(at);
+      const expired = Date.parse(at) + GRACE_DAYS * 86400000 <= Date.now();
+      $("acct-pending-cancel").disabled = expired;
+      if (expired) $("fa-cancel-error").textContent = "İptal süresi doldu.";
     }
     modal.classList.toggle("open", Boolean(at));
   }
 
   async function cancelDelete() {
     const btn = $("acct-pending-cancel");
-    if (btn) btn.disabled = true;
+    const settings = deps?.getSettings?.();
+    if (!settings?.deletion_requested_at || btn.disabled) return;
+    btn.disabled = true;
+    $("fa-cancel-error").textContent = "";
     try {
       const res = await deps.apiCall({ action: "cancelAccountDeletion" });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || json.ok === false) throw new Error(json.error || "İptal edilemedi.");
+      if (settings !== deps.getSettings()) return;
+      if (!res.ok || json.ok !== true) throw new Error(json.error || "İptal edilemedi.");
+      settings.deletion_requested_at = null;
       $("account-pending-modal")?.classList.remove("open");
       deps.toast("Silme iptal edildi. Hesabın ve verilerin yerinde.");
       await deps.reload();
     } catch (err) {
-      deps.toast(err.message);
+      if (settings === deps.getSettings()) $("fa-cancel-error").textContent = err.message;
     } finally {
-      if (btn) btn.disabled = false;
+      if (settings === deps.getSettings()) btn.disabled = false;
     }
   }
 

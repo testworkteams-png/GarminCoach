@@ -18,6 +18,7 @@ window.VitalArcFresh = (() => {
   }
 
   function apply(fresh) {
+    if (!fresh && nameInput.form.classList.contains("fresh-editing")) finishNameEdit();
     root.dataset.family = fresh ? "fresh" : "professional";
     picker.querySelectorAll("[data-family]").forEach((btn) => {
       const selected = btn.dataset.family === root.dataset.family;
@@ -26,13 +27,26 @@ window.VitalArcFresh = (() => {
     });
     document.getElementById("fresh-signature").hidden = !signature.checked;
     if (!fresh) document.getElementById("fresh-dismiss").click();
-    if (state.settings) renderDashboard();
+    if (state.settings) {
+      renderDashboard();
+      window.VitalArcPlan.renderAccountPlanCard();
+      window.VitalArcUpdater.renderSettingsCard();
+      window.VitalArcPickers.render();
+      window.VitalArcAiSettings.render();
+      renderAccount();
+    }
   }
 
   function reset() {
     attempt++;
     if (!verified) return;
     verified = null;
+    finishNameEdit();
+    nameInput.value = "";
+    document.getElementById("fa-display").textContent = "";
+    document.getElementById("fa-coach").replaceChildren();
+    document.getElementById("fa-hours").textContent = "";
+    document.getElementById("fa-missing").textContent = "";
     picker.hidden = true;
     delete root.dataset.family;
     weekButton.replaceChildren();
@@ -135,5 +149,74 @@ window.VitalArcFresh = (() => {
     return `<svg class="fresh-line" viewBox="0 0 120 16" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>`;
   }
 
-  return { authenticate, reset, active, week, trend, icon };
+  const nameInput = document.getElementById("inp-auth-username");
+  function finishNameEdit() {
+    nameInput.form.classList.remove("fresh-editing");
+    nameInput.value = state.settings?.display_name || state.auth.username || "";
+    document.getElementById("fa-display").textContent = nameInput.value;
+    document.getElementById("fa-label").textContent = "";
+  }
+  function labelPreview() {
+    const first = nameInput.value.trim().split(/\s+/)[0];
+    document.getElementById("fa-label").textContent = first
+      ? "Mücadele’de " + first + " görünür. Adaşın varsa soyadının baş harfi eklenebilir." : "";
+  }
+  nameInput.addEventListener("input", () => { if (active()) labelPreview(); });
+  document.getElementById("fa-edit").addEventListener("click", () => {
+    nameInput.form.classList.add("fresh-editing");
+    labelPreview();
+    nameInput.focus();
+  });
+  document.getElementById("fa-cancel").addEventListener("click", finishNameEdit);
+  document.querySelector(".fa-account-links").addEventListener("click", (ev) => {
+    const id = ev.target.dataset.faTarget;
+    if (id) document.getElementById(id)?.scrollIntoView({ block: "start" });
+  });
+  document.getElementById("fa-weather").addEventListener("click", () => {
+    if (document.getElementById("evening-weather-card").classList.contains("hl-off")) {
+      window.showToast("Saatlik tahmin için ana ekran düzeninden Hava kartını aç.");
+      return;
+    }
+    window.openProfileTab("dashboard");
+    if (state._activeTab !== "dashboard") return;
+    window.toggleWeatherAccordion(true);
+    document.getElementById("hourly-walk-strip").scrollIntoView({ block: "center" });
+  });
+  function genderSkipped() {
+    return active() && localStorage.getItem("va_owner_gender_skipped") === "1";
+  }
+  function renderAccount() {
+    if (!active()) return;
+    if (!nameInput.form.classList.contains("fresh-editing")) finishNameEdit();
+    const p = window.VitalArcPlan;
+    const coach = document.getElementById("fa-coach");
+    const data = state.biometrics?.[0];
+    const slots = data?.log_date === getIstanbulTodayIso() ? data.evening_weather?.hourly_slots : null;
+    const hours = (Array.isArray(slots) ? slots : []).filter((slot) =>
+      !slot.day_offset && parseInt(slot.hour, 10) >= getIstanbulHour() && slot.temp_c != null
+    ).slice(0, 3);
+    document.getElementById("fa-hours").textContent = hours.length
+      ? hours.map((s) => s.hour + " · " + Math.round(s.temp_c) + "°").join("   ")
+      : "Bugün için saatlik tahmin bekleniyor.";
+    document.getElementById("fa-weather").disabled = !hours.length;
+    const sources = [
+      ["Uyku", data?.sleep_seconds], ["Nabız", data?.rhr], ["HRV", data?.hrv_nightly_avg],
+      ["Antrenman", state.activities?.[0]?.start_time_local],
+    ];
+    const label = state.integration?.ai_allowed === false ? "YZ erişimi kapalı" : p.can("ai_coach") ? "Günlük özet ve Koç sohbeti" : p.can("daily_ai") ? "Günlük özet" : "YZ Koçu kapalı";
+    coach.innerHTML = `<b>${p.tierLabel(p.getTier())} · ${label}</b>
+      ${p.can("daily_ai") && state.integration?.ai_allowed !== false ? `<details><summary>Örnek ve veriler</summary>
+        <p>Örnek yorum · Bu hafta yürüyüş süren geçen haftaya göre arttı.</p>
+        <p>Son kayıtlardaki veriler</p>
+        ${sources.map(([name, value]) => `<div>${name} · ${value == null ? "Veri yok" : "Kayıt var"}</div>`).join("")}
+        <button type="button" class="fa-link" data-ob-open>Koç üslubunu düzenle</button>
+        <button type="button" class="fa-link" data-fa-daily>Günlük özet ayarları</button></details>` : ""}`;
+  }
+  document.getElementById("fa-coach").addEventListener("click", (ev) => {
+    if (ev.target.hasAttribute("data-fa-daily")) {
+      window.switchSettingsSubTab("notifications");
+      document.getElementById("inp-notif-time").closest(".st-group").scrollIntoView();
+    }
+  });
+  return { authenticate, reset, active, week, trend, icon, renderAccount, finishNameEdit, genderSkipped };
 })();

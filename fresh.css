@@ -141,3 +141,74 @@ html[data-family="fresh"] #tab-dashboard #home-finding-card { background: transp
 html[data-family="fresh"] #home-finding-card .va-df-text { margin: 4px 0; font-size: .9375rem; }
 html[data-family="fresh"] #home-finding-card .va-df-progress { margin: 6px 0; }
 html[data-family="fresh"] #home-today-steps .ts-head { margin-bottom: 0; }
+
+/* Hesap, üyelik ve kurulum */
+.fa-registration { display: contents; }
+html[data-family="fresh"] :is(#auth-gate-overlay, #va-onboarding, #va-picker-sheet, #account-delete-modal, #account-pending-modal, #plan-upgrade-modal) {
+  --bg: var(--sea-bg);
+  --bg-card: var(--sea-card);
+  --bg-surface: var(--sea-card);
+  --text: var(--sea-ink);
+  --text-secondary: var(--sea-muted);
+  --text-muted: var(--sea-muted);
+  --border: var(--sea-line);
+  --border-strong: var(--sea-line);
+  --accent: var(--sea-accent);
+  --accent-soft: var(--sea-mint);
+  color: var(--sea-ink);
+}
+html[data-family="fresh"] #auth-gate-overlay { background: var(--sea-bg); }
+html[data-family="fresh"] :is(.auth-card, .va-ob-card, .acct-del-card, #tab-settings .st-group) {
+  background: var(--sea-card); color: var(--sea-ink); border: 1px solid var(--sea-line);
+  border-radius: 18px; box-shadow: none; min-width: 0;
+}
+html[data-family="fresh"] #auth-tabs { order: 9; background: none; border: 0; display: flex; justify-content: center; }
+html[data-family="fresh"] #auth-tabs .active,
+html[data-family="fresh"] #auth-register-form:not([data-verified]) .fa-registration,
+html[data-family="fresh"] .auth-card:has(#auth-register-form:not(.hidden):not([data-verified])) #auth-google-wrap,
+html[data-family="fresh"] #auth-settings-form:not(.fresh-editing),
+html[data-family="fresh"] .fa-name:has(+ .fresh-editing) { display: none; }
+html[data-family="fresh"] .auth-card { display: flex; flex-direction: column; gap: 12px; }
+html[data-family="fresh"] :is(.auth-field input,.va-ob-opt,.vp-card,.st-disclosure,.st-export-row,.plan-account-card) {
+  background: var(--sea-bg); color: var(--sea-ink); border-color: var(--sea-line);
+}
+html[data-family="fresh"] :is(.auth-submit,.va-ob-btn.is-primary,#tab-settings .btn-primary) {
+  color: var(--sea-bg); background: var(--sea-accent); border-color: var(--sea-accent);
+}
+html[data-family="fresh"] .va-ob-opt.is-selected { background: var(--sea-mint); border-color: var(--sea-accent); }
+html[data-family="fresh"] #tab-settings :is(.st-group-title,.st-disclosure-title,.st-toggle-title,.plan-account-title) {
+  font: 600 1rem/1.3 'IBM Plex Sans',sans-serif; color: var(--sea-ink); letter-spacing: normal; text-transform: none;
+}
+html[data-family="fresh"] #tab-settings :is(.st-group-head,.st-group-body,.st-toggle-copy,.field,.st-group-head > div) { min-width: 0; overflow-wrap: anywhere; }
+html[data-family="fresh"] #tab-settings .st-group-head { background: var(--sea-mint); }
+html[data-family="fresh"] #settings-auth-badge { white-space: normal; overflow-wrap: anywhere; max-width: 48%; }
+html[data-family="fresh"] .st-rows:has(.fa-empty) { display: flex; flex-direction: column; }
+html[data-family="fresh"] .pk-row.fa-empty { order: -1; }
+html[data-family="fresh"] .pk-row.fa-empty .pk-val { color: var(--sea-accent); }
+html[data-family="fresh"] :is(.fa-account-links,.fa-name,.fa-update) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.fa-account-links { border-bottom: 1px solid var(--sea-line); }
+.fa-account-links button, .fa-link {
+  font: 600 .875rem/1.3 'IBM Plex Sans',sans-serif; color: var(--sea-accent);
+  border: 0; background: transparent; min-height: 44px; padding: 4px; cursor: pointer;
+}
+.fa-name strong { min-width: 0; overflow-wrap: anywhere; font-size: 1.125rem; }
+.fa-note, .fa-update, .fa-compare, .fa-package, #fa-coach {
+  font-size: .875rem; line-height: 1.5; color: var(--sea-muted); overflow-wrap: anywhere;
+}
+.fa-update, .fa-package, #fa-coach { background: var(--sea-mint); padding: 12px; border-radius: 12px; margin-bottom: 12px; }
+.fa-update details, .fa-compare { width: 100%; }
+.fa-update p { white-space: pre-wrap; }
+:is(.fa-update,.fa-compare,#fa-coach) summary { cursor: pointer; padding: 12px 0; color: var(--sea-accent); font-weight: 600; min-height: 44px; }
+.fa-compare table { width: 100%; font-size: .8125rem; border-collapse: collapse; }
+.fa-compare :is(th,td) { padding: 4px; text-align: center; white-space: normal; border-bottom: 1px solid var(--sea-line); color: var(--sea-ink); }
+.fa-compare th:first-child { text-align: left; }
+.fa-compare label { display: flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 400; }
+.fa-compare input { width: 17px; height: 17px; flex: none; accent-color: var(--sea-accent); }
+.fa-compare output { display: block; padding-top: 8px; font-weight: 600; color: var(--sea-accent); }
+.fa-compare thead th:not(:first-child) { white-space: nowrap; overflow-wrap: normal; }
+.fa-compare th:first-child { width: 100%; }
+.fa-compare tbody th { background: transparent; }
+.fa-compare td { color: var(--sea-accent); }
+html[data-family="fresh"] #st-plan-section .plan-account-meta { font: 400 .875rem/1.4 'IBM Plex Sans',sans-serif; }
+html[data-family="fresh"] #st-plan-section .plan-account-card { border: none; padding: 0; background: none; }
+html[data-family="fresh"] #st-plan-section .plan-account-title .plan-badge { display: none; }

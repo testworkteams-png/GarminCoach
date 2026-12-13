@@ -87,7 +87,10 @@
   // S1 (v203) — Hızlı anket 2 soru (hedef + üslup); diğer 4 soru "Daha fazla kişiselleştir" ile isteğe bağlı.
   const STEPS_QUICK = ["intro", "goals", "tone", "done"];
   const STEPS_FULL = ["intro", "goals", "tone", "freq", "activities", "tracking", "checkin", "done"];
-  const steps = () => (st.full ? STEPS_FULL : STEPS_QUICK);
+  const steps = () => {
+    const list = st.full ? STEPS_FULL : STEPS_QUICK;
+    return st.fresh ? list.filter((k) => k !== "intro" && (st.coach || (k !== "tone" && k !== "checkin"))) : list;
+  };
   const CHECKIN_TIME = { morning: "08:00", midday: "12:30", evening: "20:30" };
   const GOAL_LABEL = {
     fitness: "Kondisyon", running: "Koşu", weight: "Kilo & vücut", sleep: "Uyku & enerji", stress: "Stres & toparlanma", health: "Sağlık takibi",
@@ -182,6 +185,8 @@
     return `
       <div class="va-ob-toprow">${progressHtml()}<button type="button" class="va-ob-later" data-ob-skip>Sonra</button></div>
       <h2 id="va-ob-title" class="va-ob-title">${esc(q.title)}</h2>
+      ${st.fresh && key === "goals" ? `<div class="fa-package"><b>${esc(window.VitalArcPlan.tierLabel(window.VitalArcPlan.getTier()))}</b>
+        <p>${esc(window.VitalArcPlan.sourceLine())}</p>${window.VitalArcPlan.comparison()}</div>` : ""}
       <p class="va-ob-hint">${esc(q.hint)}</p>
       <div class="va-ob-options ${grid}" role="${q.multi ? "group" : "radiogroup"}">
         ${opts
@@ -194,7 +199,7 @@
           .join("")}
       </div>
       <div class="va-ob-actions">
-        <button type="button" class="va-ob-btn is-ghost" data-ob-back>← Geri</button>
+        ${st.step ? '<button type="button" class="va-ob-btn is-ghost" data-ob-back>← Geri</button>' : ""}
         <button type="button" class="va-ob-btn is-primary" data-ob-next ${canNext ? "" : "disabled"}>${q.optional && !val.length ? "Atla" : "Devam"}</button>
       </div>`;
   }
@@ -229,7 +234,7 @@
         <ul class="va-ob-summary">
           ${goals.length ? `<li><span>Hedefler</span><strong>${esc(goals.join(" · "))}</strong></li>` : ""}
           ${vitals.length ? `<li><span>Üst şerit</span><strong>${esc(vitals.join(" · "))}</strong></li>` : ""}
-          ${st.answers.checkin ? `<li><span>Günlük özet</span><strong class="mono">${esc(CHECKIN_TIME[st.answers.checkin] || "")}</strong></li>` : ""}
+          ${(!st.fresh || st.coach) && st.answers.checkin ? `<li><span>Günlük özet</span><strong class="mono">${esc(CHECKIN_TIME[st.answers.checkin] || "")}</strong></li>` : ""}
         </ul>
         ${deviceNote ? `<p class="va-ob-legal">${deviceNote}</p>` : ""}
         ${st.full ? "" : `<button type="button" class="va-ob-more" data-ob-more>Daha fazla kişiselleştir <span>· hareket sıklığı, aktiviteler, takip, bildirim saati</span></button>`}
@@ -305,7 +310,9 @@
     st.answers = blankAnswers(settingsNow().onboarding_survey);
     // Ayarlar → Hedeflerim'den (anket önceden yapılmışsa) tüm sorular açılır; ilk girişte hızlı 2 soru.
     st.full = Boolean(opts?.full);
-    st.step = opts?.skipIntro ? 1 : 0;
+    st.fresh = Boolean(window.VitalArcFresh?.active());
+    st.coach = window.VitalArcPlan?.can("daily_ai");
+    st.step = !st.fresh && opts?.skipIntro ? 1 : 0;
     st.saving = false;
     const el = ensureOverlay();
     render();
@@ -323,6 +330,7 @@
     if (!sb || !userId) throw new Error("Oturum bulunamadı.");
     const { error } = await sb.from("athlete_settings").update(patch).eq("user_id", userId);
     if (error) throw new Error(error.message || "Kaydedilemedi.");
+    if (st.ctx?.userId !== userId) throw new Error("Oturum değişti.");
     st.ctx.onSaved?.(patch);
   }
 
@@ -346,7 +354,7 @@
     try {
       await persist({ onboarding_survey: survey, onboarding_survey_due: false, focus_mode: focus });
       // Günlük YZ özet saatini ai-insights modülünün kendi akışıyla güncelle (native alarm dahil)
-      const t = CHECKIN_TIME[survey.checkin];
+      const t = !st.fresh || window.VitalArcPlan.can("daily_ai") ? CHECKIN_TIME[survey.checkin] : null;
       const timeInp = document.getElementById("inp-notif-time");
       if (t && timeInp && prev.notification_time !== t && typeof window.saveAiInsightPreferences === "function") {
         timeInp.value = t;
@@ -371,7 +379,7 @@
       render();
       // Tek seçimlik sorularda kısa bir gecikmeyle otomatik ilerle
       setTimeout(() => {
-        if (steps()[st.step] === key && st.answers[key] === v) {
+        if (steps()[st.step] === key && st.answers?.[key] === v) {
           st.step = Math.min(steps().length - 1, st.step + 1);
           render();
         }
@@ -594,7 +602,7 @@
     const g = String(s.gender || "unspecified");
     return [
       { key: "birth", done: Boolean(s.birth_date), lbl: "Doğum tarihi", why: "Yaş → nabız bölgeleri ve sağlık yaşı", field: "inp-birth-date" },
-      { key: "gender", done: g === "female" || g === "male" || g === "other", lbl: "Cinsiyet", why: "Tahlil referans aralıkları, kadınlarda döngü takibi", field: "inp-gender" },
+      { key: "gender", done: g === "female" || g === "male" || g === "other" || Boolean(window.VitalArcFresh?.genderSkipped()), lbl: "Cinsiyet", why: "Tahlil referans aralıkları, kadınlarda döngü takibi", field: "inp-gender" },
       { key: "body", done: s.height_cm != null && s.weight_kg != null, lbl: "Boy & kilo", why: "Boy + kilo → VKİ ve kalori", field: s.height_cm == null ? "inp-height" : "inp-weight" },
       { key: "model", done: Boolean(model), lbl: "Saat modeli", why: "Yalnız saatinin ölçtüğü kartları gösteririz", field: "inp-watch-model" },
     ];
@@ -840,9 +848,14 @@
 
   // app.js her veri yüklemesinden sonra çağırır; yeni hesapta anketi bir kez açar.
   function attach(ctx) {
+    if (st.ctx?.userId !== ctx.userId) {
+      close();
+      st.autoShown = false;
+      st.answers = null;
+    }
     st.ctx = ctx;
     const s = settingsNow();
-    if (!st.autoShown && s.onboarding_survey_due === true && !s.onboarding_survey) {
+    if (!s.deletion_requested_at && !st.autoShown && s.onboarding_survey_due === true && !s.onboarding_survey) {
       st.autoShown = true;
       if (needsAppFirst(s)) openAppGate();
       else open();

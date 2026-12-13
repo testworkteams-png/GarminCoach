@@ -101,7 +101,23 @@
     return TIERS[t] ? t : "free";
   }
 
+  let expirationTimer;
+  let endedTimer;
+  function resetSession() {
+    clearTimeout(expirationTimer);
+    clearTimeout(endedTimer);
+    endedTimer = null;
+    _userId = null;
+    _effectiveTier = _rawTier = _source = "free";
+    _isAdmin = _isExpired = false;
+    _trialStartedAt = _trialEndsAt = _expiresAt = _storeTier = _storeExpiresAt = null;
+    closeUpgradeModal();
+    document.getElementById("st-plan-card-body")?.replaceChildren();
+  }
+
   function initForUser(settings, auth) {
+    if (_userId && _userId !== (auth?.userId || settings?.user_id)) resetSession();
+    clearTimeout(expirationTimer);
     _userId = auth?.userId || settings?.user_id || null;
     _isAdmin = Boolean(settings?.role === "admin" || _userId === OWNER_UID);
     _rawTier = normalizeTier(settings?.plan_tier || "free");
@@ -145,7 +161,19 @@
     }
 
     applyUiLocks();
-    maybeShowTrialEnded();
+    window.VitalArcFresh?.renderAccount();
+    if (settings?.deletion_requested_at) {
+      clearTimeout(endedTimer);
+      endedTimer = null;
+    } else if (settings) maybeShowTrialEnded();
+    const next = Math.min(...[_trialEndsAt, _expiresAt, _storeExpiresAt].map(Date.parse).filter((t) => t > now));
+    if (Number.isFinite(next) && !_isAdmin) {
+      expirationTimer = setTimeout(() => {
+        initForUser(settings, auth);
+        window.VitalArcAiSettings?.render();
+        _deps.reload?.();
+      }, Math.min(next - now + 50, 2147483647));
+    }
   }
 
   function getTier() {
@@ -280,7 +308,7 @@
   }
 
   function isTrialEligible() {
-    return !_isAdmin && !_trialStartedAt && _effectiveTier !== "pro";
+    return Boolean(_userId && !_isAdmin && !_trialStartedAt && !_trialEndsAt && _effectiveTier !== "pro");
   }
 
   function trialEndedRecently() {
@@ -294,11 +322,17 @@
     const key = `vitalarc_trial_end_seen_${_userId}`;
     try {
       if (localStorage.getItem(key)) return;
-      localStorage.setItem(key, "1");
+      if (endedTimer) return;
     } catch (_) {
       return;
     }
-    setTimeout(() => openUpgradeModal("pro", { trialEnded: true }), 1800);
+    const uid = _userId;
+    endedTimer = setTimeout(() => {
+      endedTimer = null;
+      if (_userId !== uid || !trialEndedRecently()) return;
+      try { localStorage.setItem(key, "1"); } catch (_) {}
+      openUpgradeModal("pro", { trialEnded: true });
+    }, 1800);
   }
 
   async function startTrial() {
@@ -452,23 +486,60 @@
     }
   }
 
+  function afterTrial() {
+    const end = Date.parse(_trialEndsAt);
+    const valid = (until) => !until || Date.parse(until) > end;
+    const plan = valid(_expiresAt) ? _rawTier : "free";
+    const store = _storeTier && valid(_storeExpiresAt) ? _storeTier : "free";
+    return TIERS[store].rank > TIERS[plan].rank ? store : plan;
+  }
+
   function sourceLine() {
     const expStr = formatDateTr(_expiresAt);
+    if (_userId === OWNER_UID) return "Sahip hesabı · Pro erişimi kalıcı";
     if (_isAdmin) return "Yönetici hesabı (tüm Pro özellikler kalıcı olarak açık)";
     if (_source === "trial") {
       const d = trialDaysLeft();
-      return `Pro deneme · ${d} gün kaldı (bitiş ${formatDateTr(_trialEndsAt)}). Sonrasında Temel plana dönersin; kart bilgisi istenmez.`;
+      return `Pro deneme · ${d} gün kaldı (bitiş ${formatDateTr(_trialEndsAt)}). Mevcut haklarına göre sonraki planın ${tierLabel(afterTrial())}.`;
     }
     if (_source === "store") {
       const storeName = _storeSource === "app_store" ? "App Store" : _storeSource === "google_play" ? "Google Play" : "Mağaza";
       const exp = formatDateTr(_storeExpiresAt);
-      return `${storeName} aboneliği${exp ? ` · ${_storeWillRenew === false ? "bitiş" : "yenileme"} ${exp}` : ""}`;
+      return `${storeName} aboneliği${exp ? ` · ${_storeWillRenew === false ? "bitiş" : _storeWillRenew === true ? "yenileme" : "mevcut dönem sonu"} ${exp}` : ""}`;
     }
-    if (_isExpired) return `${tierLabel(_rawTier)} plan süreniz ${expStr || ""} tarihinde dolduğu için Temel plana geçildi.`;
-    if (trialEndedRecently()) return `Pro denemen ${formatDateTr(_trialEndsAt)} tarihinde sona erdi.`;
+    if (_isExpired && _effectiveTier === "free") return `${tierLabel(_rawTier)} plan süreniz ${expStr || ""} tarihinde dolduğu için Temel plana geçildi.`;
+    if (trialEndedRecently()) return `Pro denemen ${formatDateTr(_trialEndsAt)} tarihinde sona erdi. ${tierLabel(_effectiveTier)} planın aktif.`;
     if (_source === "plan") return expStr ? `Plan bitiş tarihi: ${expStr}` : "Aktif üyelik segmenti";
     return "Temel plan";
   }
+
+  const needs = [
+    ["free", "Ölçüm ve su takibi"], ["daily_ai", "Günlük YZ özeti"],
+    ["history_extended", "Uzun geçmiş"], ["ai_coach", "Koç sohbeti"],
+    ["ceo_reports", "Haftalık ve aylık YZ raporları"], ["workout_ai", "Antrenman yorumu"],
+    ["lab_ocr_ai", "Belge tarama"],
+  ];
+
+  function comparison() {
+    const rows = needs.map(([key, label]) => {
+      const tier = requiredTier(key);
+      return `<tr><th scope="row"><label><input type="checkbox" data-need="${tier}"> ${label}</label></th>
+        ${Object.values(TIERS).map((t) => `<td>${t.rank >= TIERS[tier].rank ? "✓" : "—"}</td>`).join("")}</tr>`;
+    }).join("");
+    return `<details class="fa-compare"><summary>Paketleri karşılaştır</summary>
+      <p>İstediğin özellikleri seç. Seçim üyeliğini değiştirmez.</p>
+      <table><thead><tr><th>Özellik</th><th>Temel</th><th>Plus</th><th>Pro</th></tr></thead>
+      <tbody>${rows}</tbody></table><output aria-live="polite"></output></details>`;
+  }
+
+  document.addEventListener("change", (ev) => {
+    if (!ev.target.matches?.("[data-need]")) return;
+    const box = ev.target.closest(".fa-compare");
+    const selected = [...box.querySelectorAll("[data-need]:checked")];
+    const min = selected.reduce((t, el) => TIERS[el.dataset.need].rank > t.rank ? TIERS[el.dataset.need] : t, TIERS.free);
+    box.querySelector("output").textContent = selected.length
+      ? `En düşük uygun paket ${min.label}. ${can(min.id) ? "Mevcut planın yeterli." : ""}` : "";
+  });
 
   function renderAccountPlanCard() {
     const host = document.getElementById("st-plan-card-body");
@@ -500,9 +571,10 @@
           ${actions.length ? `<div class="plan-account-actions">${actions.join("")}</div>` : ""}
         </div>
         <div class="plan-account-meta mono">${esc(sourceLine())}</div>
-        <ul class="plan-feature-list">
+        <ul class="plan-feature-list pro-only">
           ${tInfo.highlights.map((h) => `<li>✓ ${esc(h)}</li>`).join("")}
         </ul>
+        ${window.VitalArcFresh?.active() ? comparison() : ""}
       </div>
     `;
   }
@@ -657,7 +729,7 @@
     const trialEnded = Boolean(opts?.trialEnded);
     const focusTitle = trialEnded ? "Pro denemen sona erdi" : feat?.title || `${tierLabel(req)} Planı`;
     const focusDesc = trialEnded
-      ? "Verilerin ve geçmişin olduğu gibi duruyor. Pro analizlere devam etmek için planını yükseltebilirsin."
+      ? `${tierLabel(_effectiveTier)} planın aktif. Kayıtların korunuyor.`
       : feat?.desc || TIERS[req]?.tagline || "";
     const curInfo = TIERS[_effectiveTier] || TIERS.free;
     const expStr = formatDateTr(_expiresAt);
@@ -745,7 +817,7 @@
     onRibbonBadgeClick,
     getZodiacBadgeState,
     FEATURES,
-    initForUser,
+    initForUser, resetSession, sourceLine, comparison,
     getTier,
     getRawTier,
     isExpired,

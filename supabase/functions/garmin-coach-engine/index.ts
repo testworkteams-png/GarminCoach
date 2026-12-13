@@ -5875,8 +5875,14 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "cancelAccountDeletion") {
-      const { error: updErr } = await supabase.from("athlete_settings").update({ deletion_requested_at: null }).eq("user_id", userId);
-      if (updErr) return reply({ ok: false, error: updErr.message }, 500);
+      const requested = settings?.deletion_requested_at;
+      if (!requested) return reply({ ok: true });
+      const cutoff = new Date(Date.now() - ACCOUNT_DELETION_GRACE_DAYS * 86400000).toISOString();
+      const { data: cancelled, error: updErr } = await supabase.from("athlete_settings")
+        .update({ deletion_requested_at: null }).eq("user_id", userId)
+        .eq("deletion_requested_at", requested).gt("deletion_requested_at", cutoff).select("user_id").maybeSingle();
+      if (updErr) return reply({ ok: false, error: "İptal kaydedilemedi." }, 500);
+      if (!cancelled) return reply({ ok: false, error: "İptal süresi doldu veya talep değişti." }, 409);
       await supabase.from("sync_logs").insert({ user_id: userId, job_type: "ACCOUNT_DELETION", status: "CANCELLED", details: {} });
       return reply({ ok: true });
     }
@@ -5896,7 +5902,7 @@ Deno.serve(async (req: Request) => {
     // v141 — APK arka plan görevi (saatlik WorkManager veya yöneticinin "Konumu şimdi yenile" sessiz push'u)
     // telefonun son bilinen konumunu gönderir. Kimlik x-hc-sync-token ile doğrulanır; kullanıcı izni şarttır.
     if (action === "reportBackgroundLocation") {
-      if (settings?.bg_location_enabled !== true) {
+      if (settings?.bg_location_enabled !== true || settings.manual_city_override?.trim()) {
         return reply({ ok: false, disabled: true, error: "Arka plan konum paylaşımı kapalı." });
       }
       const lat = Number(body.lat);
@@ -6751,11 +6757,13 @@ Deno.serve(async (req: Request) => {
           return reply({ ok: false, error: "Hesap bilgileri güncellenemedi." }, 500);
         }
       }
-      if (displayName) {
-        await supabase
+      if (!newPassword) {
+        if (displayName.length < 2) return reply({ ok: false, error: "Ad en az 2 karakter olmalı." }, 400);
+        const { data: saved, error } = await supabase
           .from("athlete_settings")
           .update({ display_name: displayName, updated_at: new Date().toISOString() })
-          .eq("user_id", userId);
+          .eq("user_id", userId).select("display_name").single();
+        if (error || saved?.display_name !== displayName) return reply({ ok: false, error: "Ad kaydedilemedi." }, 500);
       }
 
       let freshSession = null;
@@ -6769,7 +6777,7 @@ Deno.serve(async (req: Request) => {
         user_id: userId,
         job_type: "AUTH_CREDENTIALS_UPDATE",
         status: "OK",
-        details: { display_name: displayName, updated_at: new Date().toISOString() },
+        details: { password_changed: Boolean(newPassword) },
       });
 
       return reply({ ok: true, display_name: displayName, session: freshSession });
@@ -6948,6 +6956,9 @@ Deno.serve(async (req: Request) => {
     // v141 — Arka plan konum paylaşımı tercihi (Ayarlar → Konum). Kapatılınca kayıtlı arka plan konumu da silinir.
     if (action === "setBgLocation") {
       const enabled = body.enabled === true;
+      if (enabled && settings?.manual_city_override?.trim()) {
+        return reply({ ok: false, error: "Önce sabit şehir seçimini kaldır." }, 409);
+      }
       const patch: Record<string, any> = { bg_location_enabled: enabled };
       if (!enabled && settings?.weather_cache?.live_gps?.source === "background") {
         const nextCache = { ...(settings.weather_cache || {}) };
@@ -7003,6 +7014,7 @@ Deno.serve(async (req: Request) => {
       for (const k of allowedFields) {
         if (k in body) patch[k] = body[k] === "" ? null : body[k];
       }
+      if (String(patch.manual_city_override || "").trim()) patch.bg_location_enabled = false;
       if ("birth_date" in body) {
         if (body.birth_date === "" || body.birth_date == null) {
           patch.birth_date = null;

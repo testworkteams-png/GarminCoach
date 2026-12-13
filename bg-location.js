@@ -49,6 +49,7 @@
       const res = await apiCall({ action: "issueHealthConnectSyncToken" });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok || !json.token) return false;
+      if (!uid || uid !== _settings?.user_id || !_settings.bg_location_enabled || _settings.manual_city_override?.trim()) return false;
       n.configure(json.token, ENGINE_URL, true);
       try {
         localStorage.setItem(CFG_KEY, JSON.stringify({ uid, ts: Date.now() }));
@@ -68,10 +69,11 @@
       return;
     }
     box.classList.remove("hidden");
-    const enabled = _settings?.bg_location_enabled === true;
+    const fixed = Boolean(_settings?.manual_city_override?.trim());
+    const enabled = !fixed && _settings?.bg_location_enabled === true;
     const st = nativeStatus() || {};
     const tgl = document.getElementById("toggle-bg-location");
-    if (tgl) tgl.checked = enabled;
+    if (tgl) { tgl.checked = enabled; tgl.disabled = fixed; }
 
     const stateEl = document.getElementById("bg-loc-state");
     const actEl = document.getElementById("bg-loc-actions");
@@ -80,7 +82,9 @@
     let line = "";
     let cls = "";
     let actions = "";
-    if (!enabled) {
+    if (fixed) {
+      line = "Sabit şehir seçili. Arka planda konum gönderilmez.";
+    } else if (!enabled) {
       line = "Kapalı — konum yalnızca uygulamayı açtığında güncellenir.";
     } else if (!st.foreground) {
       line = "Konum izni verilmemiş.";
@@ -102,16 +106,18 @@
   }
 
   async function setEnabled(enabled) {
-    if (_busy || typeof apiCall !== "function") return;
+    if (_busy || typeof apiCall !== "function" || (enabled && _settings?.manual_city_override?.trim())) return;
+    const uid = _settings?.user_id;
     _busy = true;
     const tgl = document.getElementById("toggle-bg-location");
     try {
       const res = await apiCall({ action: "setBgLocation", enabled });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || json.ok === false) throw new Error(json.error || "Kaydedilemedi.");
-      if (_settings) _settings.bg_location_enabled = enabled;
+      if (!_settings || _settings.user_id !== uid || (enabled && _settings.manual_city_override?.trim())) return;
+      _settings.bg_location_enabled = enabled;
       if (enabled) {
-        await configureNative(true);
+        if (!await configureNative(true)) return;
         const st = nativeStatus() || {};
         if (!st.background) native()?.requestBackgroundPermission?.();
         else native()?.reportNow?.();
@@ -137,7 +143,7 @@
     _settings = s || null;
     const n = native();
     if (n && s) {
-      if (s.bg_location_enabled === true) configureNative(false).then(render);
+      if (!s.manual_city_override?.trim() && s.bg_location_enabled === true) configureNative(false).then(render);
       else if (nativeStatus()?.configured) n.clear?.();
     }
     render();
@@ -146,7 +152,7 @@
   // Yerel izin sonucu / onResume
   function onNativeStatus() {
     render();
-    if (_settings?.bg_location_enabled === true) {
+    if (!_settings?.manual_city_override?.trim() && _settings?.bg_location_enabled === true) {
       const st = nativeStatus() || {};
       if (st.background && !st.last_at) native()?.reportNow?.();
     }

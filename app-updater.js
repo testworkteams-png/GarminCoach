@@ -1,7 +1,7 @@
 (function () {
   const DEFAULT_REPO_URL = "https://github.com/testworkteams-png/GarminCoach";
   const DISMISS_STORAGE_KEY = "vitalarc_update_dismiss_v1";
-  const WEB_BUILD_VERSION = "v328";
+  const WEB_BUILD_VERSION = "v329";
   const LAST_APK_KEY = "vitalarc_last_apk_code_v1";
   const SILENT_ASKED_KEY = "vitalarc_silent_scheduled_v1";
   window.__VITALARC_SW_VERSION = WEB_BUILD_VERSION;
@@ -13,6 +13,7 @@
     installed: null,
     remote: null,
     checking: false,
+    checkFailed: false,
     lastCheckedAt: 0,
     visBound: false,
     apiCall: null,
@@ -564,7 +565,18 @@
         ? `<button type="button" class="btn btn-primary btn-sm" ${isActiveDl ? "disabled" : ""} data-on-click="window.VitalArcUpdater.startUpdate()">${isActiveDl ? "İndiriliyor..." : dl.state === "error" || dl.state === "install_incomplete" ? "Tekrar Dene" : "Şimdi Güncelle"}</button>`
         : "";
 
+    const required = info.isAndroidNative && info.versionCode > 0 && info.versionCode < Number(remote?.min_required_version_code);
+    const summary = isActiveDl ? "İndirme sürüyor" : dl.state === "error" ? "İndirme başarısız"
+      : required ? "Güncelleme gerekli" : _state.checking ? "Kontrol ediliyor…"
+      : _state.checkFailed || !latestCode ? "Sürüm doğrulanamadı" : !info.isAndroidNative ? "Web uygulaması"
+      : ust?.needs_confirm ? "Kurulum onayı gerekiyor" : hasUpdate
+      ? remote.notify_level === "important" ? "Önemli güncelleme" : "Güncelleme var"
+      : info.versionCode > 0 ? "Uygulama güncel" : "Yüklü sürüm bilinmiyor";
     host.innerHTML = `
+      ${window.VitalArcFresh?.active() ? `<div class="fa-update"><strong>${summary}</strong><span>Arayüz ${WEB_BUILD_VERSION}</span>
+        ${remote?.release_notes ? `<details><summary>Yenilikler · ${esc(latestText)}</summary><p>${esc(remote.release_notes)}</p></details>` : ""}
+        ${hasUpdate ? `<details><summary>Kurulum</summary><p>${esc(statusText)}</p></details>` : ""}
+      </div>` : ""}
       <div class="updater-settings-grid">
         <div class="updater-kv">
           <span>Yüklü Sürüm</span>
@@ -575,7 +587,7 @@
           <strong class="mono">${esc(latestText)} ${hasUpdate ? `<span class="badge badge-info" style="margin-left:6px;">Güncelleme Var</span>` : ""}</strong>
         </div>
       </div>
-      <div class="st-toggle-sub" style="margin-top:8px;">${esc(statusText)}</div>
+      <div class="st-toggle-sub pro-only" style="margin-top:8px;">${esc(statusText)}</div>
       ${progressHtml}
       ${hasUpdate ? samsungBlockerHintHtml(info, dl) : ""}
       ${
@@ -617,21 +629,24 @@
         body: JSON.stringify({ action: "checkAppUpdate", force: Boolean(opts?.manual) }),
       });
       const json = await res.json();
-      if (res.ok && json.ok) {
-        _state.remote = json;
-        maybeScheduleSilent();
-        if (opts?.manual) {
-          const info = _state.installed || getInstalledInfo();
-          if (info.isAndroidNative && Number(json.latest_version_code || 0) > info.versionCode) {
-            _state.toast?.(`Yeni sürüm bulundu: v${json.latest_version_name || json.latest_version_code}`);
-          } else if (info.isAndroidNative) {
-            _state.toast?.("Uygulamanız güncel.");
-          } else {
-            _state.toast?.(`Son Android sürümü: v${json.latest_version_name || "--"}`);
-          }
+      if (!res.ok || !json.ok) throw new Error("Sürüm doğrulanamadı.");
+      _state.checkFailed = !(Number(json.latest_version_code) > 0);
+      _state.remote = json;
+      maybeScheduleSilent();
+      if (opts?.manual) {
+        const info = _state.installed || getInstalledInfo();
+        if (_state.checkFailed) {
+          _state.toast?.("Sürüm bilgisi alınamadı.");
+        } else if (info.isAndroidNative && Number(json.latest_version_code || 0) > info.versionCode) {
+          _state.toast?.(`Yeni sürüm bulundu: v${json.latest_version_name || json.latest_version_code}`);
+        } else if (info.isAndroidNative) {
+          _state.toast?.("Uygulamanız güncel.");
+        } else {
+          _state.toast?.(`Son Android sürümü: v${json.latest_version_name || "--"}`);
         }
       }
     } catch (_) {
+      _state.checkFailed = true;
       if (opts?.manual) _state.toast?.("Sürüm bilgisi alınamadı.");
     } finally {
       _state.checking = false;
