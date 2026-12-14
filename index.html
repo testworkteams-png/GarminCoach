@@ -713,7 +713,7 @@
             <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('sleep')">Uyku</button>
             <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('hrv')">HRV</button>
             <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('hr')">Nabız</button>
-            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('bb')">Body Battery</button>
+            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('bb')"><span class="pro-only">Body Battery</span><span class="fresh-only">Vital Enerji</span></button>
             <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('stress')">Stres</button>
             <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('vo2')">VO₂ Maks</button>
             <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('bp')">Tansiyon</button>
@@ -736,7 +736,7 @@
             <button type="button" class="lab-carousel-tab active" data-slide="0" data-on-click="goToLabSlide(0)">Uyku</button>
             <button type="button" class="lab-carousel-tab" data-slide="1" data-on-click="goToLabSlide(1)">HRV</button>
             <button type="button" class="lab-carousel-tab" data-slide="2" data-on-click="goToLabSlide(2)">Nabız</button>
-            <button type="button" class="lab-carousel-tab" data-slide="3" data-on-click="goToLabSlide(3)">Body Battery</button>
+            <button type="button" class="lab-carousel-tab" data-slide="3" data-on-click="goToLabSlide(3)"><span class="pro-only">Body Battery</span><span class="fresh-only">Vital Enerji</span></button>
             <button type="button" class="lab-carousel-tab" data-slide="4" data-on-click="goToLabSlide(4)">Stres</button>
             <button type="button" class="lab-carousel-tab" data-slide="5" data-on-click="goToLabSlide(5)">VO₂ Maks</button>
             <button type="button" class="lab-carousel-tab" data-slide="6" data-on-click="goToLabSlide(6)">Dayanıklılık</button>
@@ -833,7 +833,7 @@
               <div class="card">
                 <div class="card-header">
                   <div>
-                    <div class="card-title">Anlık Body Battery &amp; Enerji Olayları</div>
+                    <div class="card-title"><span class="pro-only">Anlık Body Battery &amp; Enerji Olayları</span><span class="fresh-only">Anlık Vital Enerji &amp; Enerji Olayları</span></div>
                     <div class="card-sub">Uykuda şarj, stres kayıpları ve antrenman pil etkisi</div>
                   </div>
                   <div class="lab-card-head-right">
@@ -1463,8 +1463,8 @@
           <div class="card mt-18">
             <div class="card-header">
               <div>
-                <div class="card-title">Sabah Hazırlık &amp; Body Battery Halkası</div>
-                <div class="card-sub">%30 Body Battery + %30 Uyku + %25 Gece HRV + %15 RHR</div>
+                <div class="card-title"><span class="pro-only">Sabah Hazırlık &amp; Body Battery Halkası</span><span class="fresh-only">Sabah Hazırlık &amp; Vital Enerji Halkası</span></div>
+                <div class="card-sub"><span class="pro-only">%30 Body Battery</span><span class="fresh-only">%30 Vital Enerji</span> + %30 Uyku + %25 Gece HRV + %15 RHR</div>
               </div>
               <span class="badge badge-ok" id="readiness-badge">--</span>
             </div>
@@ -1506,7 +1506,7 @@
                   <div class="ring-legend-item" id="ring-legend-card-bb">
                     <span class="ring-legend-dot" id="ring-legend-dot-bb" style="background:#5b9bd5;"></span>
                     <div class="ring-legend-body">
-                      <div class="ring-legend-title">İç Halka · Body Battery <strong class="mono" id="ring-legend-val-bb">--/100</strong></div>
+                      <div class="ring-legend-title"><span class="pro-only">İç Halka · Body Battery</span><span class="fresh-only">İç Halka · Vital Enerji</span> <strong class="mono" id="ring-legend-val-bb">--/100</strong></div>
                       <div class="ring-legend-desc">Sabah en yüksek enerji rezervi</div>
                     </div>
                   </div>
@@ -1570,7 +1570,7 @@
               </div>
               <div class="chip-group">
                 <button type="button" class="chip active" data-on-click="applyCustomPreset('hrv_nightly_avg', 'sleep_stress_avg', this)">HRV vs Uyku Stresi</button>
-                <button type="button" class="chip" data-on-click="applyCustomPreset('body_battery_max', 'active_kilocalories', this)">BB vs Aktif Kalori</button>
+                <button type="button" class="chip" data-on-click="applyCustomPreset('body_battery_max', 'active_kilocalories', this)"><span class="pro-only">BB vs Aktif Kalori</span><span class="fresh-only">Vital Enerji vs Aktif Kalori</span></button>
                 <button type="button" class="chip" data-on-click="applyCustomPreset('readiness_score', 'rhr', this)">Hazırlık vs RHR</button>
               </div>
             </div>
@@ -2102,7 +2102,7 @@
                   <div class="toggle-row">
                     <div class="st-toggle-copy">
                       <div class="st-toggle-title">Tema</div>
-                      <div class="st-toggle-sub">Otomatik, telefonunun açık/koyu ayarını izler. Üst şerit her temada aynı kalır.</div>
+                      <div class="st-toggle-sub">Otomatik, telefonunun açık/koyu ayarını izler. <span class="pro-only">Üst şerit her temada aynı kalır.</span><span class="fresh-only">Üst şerit açık ve koyu görünüme uyum sağlar.</span></div>
                     </div>
                     <div class="st-seg" role="group" aria-label="Tema">
                       <button type="button" class="st-seg-btn" data-appearance="auto" aria-pressed="false">Otomatik</button>
@@ -3223,8 +3223,8 @@
             <span>PDF veya fotoğraf</span>
           </button>
         </div>
-        <button type="button" class="qa-tile fresh-only" data-on-click="quickAdd('photo')"><strong>Cihaz ekranı</strong><span>Fotoğraftan oku</span></button>
-        <button type="button" class="qa-tile fresh-only" data-on-click="quickAdd('water')"><strong>Su</strong><span>VitalArc</span></button>
+        <button type="button" class="qa-tile fresh-only" data-on-click="quickAdd('photo')"><span class="qa-tile-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span><strong>Cihaz ekranı</strong><span>Fotoğraftan oku</span></button>
+        <button type="button" class="qa-tile fresh-only" data-on-click="quickAdd('water')"><span class="qa-tile-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg></span><strong>Su</strong><span>VitalArc</span></button>
       <div class="qa-group-label">Fotoğraftan oku</div>
         <div class="qa-photo-row">
           <button type="button" class="qa-photo-btn" data-on-click="quickAdd('bp_photo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Tansiyon cihazı ekranı</span></button>

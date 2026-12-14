@@ -728,9 +728,10 @@
     const feat = FEATURES[featureOrTier];
     const trialEnded = Boolean(opts?.trialEnded);
     const focusTitle = trialEnded ? "Pro denemen sona erdi" : feat?.title || `${tierLabel(req)} Planı`;
-    const focusDesc = trialEnded
+    const rawDesc = trialEnded
       ? `${tierLabel(_effectiveTier)} planın aktif. Kayıtların korunuyor.`
       : feat?.desc || TIERS[req]?.tagline || "";
+    const focusDesc = window.VitalArcFresh?.active?.() ? rawDesc.replace(/Body Battery/g, "Vital Enerji") : rawDesc;
     const curInfo = TIERS[_effectiveTier] || TIERS.free;
     const expStr = formatDateTr(_expiresAt);
 

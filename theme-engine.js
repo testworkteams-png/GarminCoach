@@ -378,6 +378,7 @@
       this.mode = "classic";
       this.atmoId = "classic";
       this.calm = false;
+      this.light = false;
       this.weatherCtx = { weather_code: null, is_day: 1, wind_kmh: 0 };
       this.sprites = null;
       this.rafId = null;
@@ -674,6 +675,16 @@
 
     setMode(atmoId, calm, weather) {
       this.bind();
+      const nextLight =
+        typeof document !== "undefined" &&
+        document.documentElement?.dataset?.family === "fresh" &&
+        document.documentElement?.dataset?.theme === "weather_sunny";
+      const lightChanged = nextLight !== this.light;
+      if (lightChanged) {
+        this.light = nextLight;
+        this.sprites = null;
+        this.cumulusCache = {};
+      }
       this.ensureSprites();
       if (weather && typeof weather === "object") {
         this.weatherCtx = {
@@ -684,6 +695,7 @@
       }
       const nextEffect = this.resolveAtmoEffect(atmoId);
       const changed =
+        lightChanged ||
         nextEffect !== this.mode ||
         atmoId !== this.atmoId ||
         (nextEffect === "cloudy" && this.cloudOvercast !== this.isOvercast());
@@ -1020,11 +1032,11 @@
           const swayX = p.x + Math.sin(t * p.freq + p.phase) * p.amp;
           const drawX = ((swayX % (W + 24)) + (W + 24)) % (W + 24) - 12;
           const edgeFade = p.y > H * 0.80 ? Math.max(0.18, 1 - (p.y - H * 0.80) / (H * 0.22)) : 1;
-          const a = p.alpha * edgeFade * (0.86 + 0.14 * Math.sin(t * 2.1 + p.phase));
+          const a = p.alpha * edgeFade * (0.86 + 0.14 * Math.sin(t * 2.1 + p.phase)) * (this.light ? 1.38 : 1);
           ctx.globalAlpha = Math.max(0, Math.min(1, a));
 
           if (p.tier === 0) {
-            ctx.fillStyle = p.gold ? "#f6d68e" : "#eef7ff";
+            ctx.fillStyle = p.gold ? (this.light ? "#d48b1a" : "#f6d68e") : (this.light ? "#ffffff" : "#eef7ff");
             ctx.beginPath();
             ctx.arc(drawX, p.y, p.r, 0, Math.PI * 2);
             ctx.fill();
@@ -1086,9 +1098,13 @@
 
         const strokeBatch = (drops, lw, alphaMul) => {
           if (!drops.length) return;
-          ctx.strokeStyle = isStorm
-            ? `rgba(198,220,248,${(alphaMul * 0.72).toFixed(3)})`
-            : `rgba(196,226,244,${(alphaMul * 0.68).toFixed(3)})`;
+          const strokeRgb = isStorm
+            ? (this.light ? "52,82,155" : "198,220,248")
+            : (this.light ? "15,108,150" : "196,226,244");
+          const dropRgb = isStorm
+            ? (this.light ? "33,64,134" : "226,238,255")
+            : (this.light ? "13,94,137" : "222,240,252");
+          ctx.strokeStyle = `rgba(${strokeRgb},${(alphaMul * (isStorm ? 0.72 : 0.68)).toFixed(3)})`;
           ctx.lineWidth = lw;
           ctx.beginPath();
           for (const p of drops) {
@@ -1098,9 +1114,7 @@
           }
           ctx.stroke();
 
-          ctx.fillStyle = isStorm
-            ? `rgba(226,238,255,${Math.min(1, alphaMul * 1.15).toFixed(3)})`
-            : `rgba(222,240,252,${Math.min(1, alphaMul * 1.1).toFixed(3)})`;
+          ctx.fillStyle = `rgba(${dropRgb},${Math.min(1, alphaMul * (isStorm ? 1.15 : 1.1)).toFixed(3)})`;
           ctx.beginPath();
           const rad = drops[0].near ? 0.9 : 0.6;
           for (const p of drops) {
@@ -1112,6 +1126,7 @@
         strokeBatch(farDrops, 0.85, 0.48);
         strokeBatch(nearDrops, 1.2, 0.82);
 
+        const splashRgb = this.light ? "29,104,147" : "216,236,250";
         for (let i = this.splashes.length - 1; i >= 0; i--) {
           const s = this.splashes[i];
           if (dt > 0) {
@@ -1125,12 +1140,13 @@
             continue;
           }
           const a = (s.life / s.max) * 0.56;
-          ctx.fillStyle = `rgba(216,236,250,${a.toFixed(3)})`;
+          ctx.fillStyle = `rgba(${splashRgb},${a.toFixed(3)})`;
           ctx.beginPath();
           ctx.arc(s.x, s.y, 1.05, 0, Math.PI * 2);
           ctx.fill();
         }
 
+        const rippleRgb = this.light ? "26,107,158" : "212,234,250";
         for (let i = this.ripples.length - 1; i >= 0; i--) {
           const rp = this.ripples[i];
           if (dt > 0) rp.life -= dt;
@@ -1141,7 +1157,7 @@
           const prog = 1 - rp.life / rp.max;
           const rad = rp.r + (rp.maxR - rp.r) * prog;
           const a = (rp.life / rp.max) * 0.38;
-          ctx.strokeStyle = `rgba(212,234,250,${a.toFixed(3)})`;
+          ctx.strokeStyle = `rgba(${rippleRgb},${a.toFixed(3)})`;
           ctx.lineWidth = 0.8;
           ctx.beginPath();
           ctx.ellipse(rp.x, rp.y, rad, Math.max(1, rad * 0.24), 0, 0, Math.PI * 2);
@@ -1234,7 +1250,7 @@
             }
             const y = e.y + Math.sin(t * 0.8 + e.phase) * 3;
             ctx.globalAlpha = 1;
-            ctx.fillStyle = `rgba(226,232,234,${e.alpha.toFixed(3)})`;
+            ctx.fillStyle = `rgba(${this.light ? "49,109,119" : "226,232,234"},${e.alpha.toFixed(3)})`;
             ctx.beginPath();
             ctx.arc(e.x, y, e.r, 0, Math.PI * 2);
             ctx.fill();
@@ -1243,6 +1259,8 @@
         ctx.globalAlpha = 1;
       } else if (this.mode === "wind") {
         const gust = 0.85 + 0.35 * Math.sin(t * 0.6);
+        const streakRgb = this.light ? "17,109,130" : "214,232,238";
+        const dustRgb = this.light ? "14,104,131" : "224,238,242";
         for (const e of this.entities) {
           if (e.kind === "streak") {
             if (dt > 0) {
@@ -1253,9 +1271,9 @@
               }
             }
             const g = ctx.createLinearGradient(e.x, e.y, e.x + e.len, e.y);
-            g.addColorStop(0, "rgba(214,232,238,0)");
-            g.addColorStop(0.5, `rgba(214,232,238,${e.alpha.toFixed(3)})`);
-            g.addColorStop(1, "rgba(214,232,238,0)");
+            g.addColorStop(0, `rgba(${streakRgb},0)`);
+            g.addColorStop(0.5, `rgba(${streakRgb},${e.alpha.toFixed(3)})`);
+            g.addColorStop(1, `rgba(${streakRgb},0)`);
             ctx.strokeStyle = g;
             ctx.lineWidth = 1.2;
             ctx.beginPath();
@@ -1269,7 +1287,7 @@
               if (e.x > W + 8) e.x = -8;
               if (e.y < 4 || e.y > H - 4) e.vy *= -1;
             }
-            ctx.fillStyle = `rgba(224,238,242,${e.alpha.toFixed(3)})`;
+            ctx.fillStyle = `rgba(${dustRgb},${e.alpha.toFixed(3)})`;
             ctx.beginPath();
             ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
             ctx.fill();
@@ -1278,6 +1296,7 @@
       } else if (this.mode === "sunny") {
         const sunX = W * 0.90;
         const sunY = -H * 0.14;
+        const rayRgb = this.light ? "240,145,28" : "246,204,118";
         const glow = ctx.createRadialGradient(sunX, H * 0.08, 4, sunX, H * 0.08, Math.max(W * 0.44, 175));
         glow.addColorStop(0, "rgba(244,196,104,0.28)");
         glow.addColorStop(0.45, "rgba(218,154,60,0.10)");
@@ -1292,8 +1311,8 @@
             const ex = sunX + Math.cos(e.angle) * len;
             const ey = sunY + Math.sin(e.angle) * len;
             const g = ctx.createLinearGradient(sunX, sunY, ex, ey);
-            g.addColorStop(0, `rgba(246,204,118,${(e.alpha * breathe).toFixed(3)})`);
-            g.addColorStop(1, "rgba(246,204,118,0)");
+            g.addColorStop(0, `rgba(${rayRgb},${(e.alpha * breathe).toFixed(3)})`);
+            g.addColorStop(1, `rgba(${rayRgb},0)`);
             ctx.strokeStyle = g;
             ctx.lineWidth = e.width;
             ctx.beginPath();
@@ -1315,8 +1334,8 @@
         }
         ctx.globalAlpha = 1;
       } else if (this.mode === "night") {
-        const moonX = W * 0.87;
-        const moonY = H * 0.24;
+        const moonX = W * (this.light ? 0.69 : 0.87);
+        const moonY = H * (this.light ? 0.44 : 0.24);
         const mHalo = ctx.createRadialGradient(moonX, moonY, 2, moonX, moonY, 36);
         mHalo.addColorStop(0, "rgba(216,228,250,0.22)");
         mHalo.addColorStop(1, "rgba(216,228,250,0)");
@@ -1326,7 +1345,7 @@
         ctx.fill();
 
         ctx.save();
-        ctx.fillStyle = "rgba(232,240,255,0.42)";
+        ctx.fillStyle = this.light ? "rgba(48,68,133,0.65)" : "rgba(232,240,255,0.42)";
         ctx.beginPath();
         ctx.arc(moonX, moonY, 7.5, 0, Math.PI * 2);
         ctx.fill();
@@ -1338,7 +1357,9 @@
 
         for (const s of this.entities) {
           const a = s.alpha * (0.48 + 0.52 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase)));
-          const col = s.warm ? `rgba(246,230,198,${a.toFixed(3)})` : `rgba(222,232,250,${a.toFixed(3)})`;
+          const col = s.warm
+            ? `rgba(${this.light ? "150,83,15" : "246,230,198"},${a.toFixed(3)})`
+            : `rgba(${this.light ? "38,61,132" : "222,232,250"},${a.toFixed(3)})`;
           ctx.fillStyle = col;
           ctx.beginPath();
           ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
@@ -1376,9 +1397,10 @@
             this.shootingStar = null;
           } else {
             const a = (sh.life / sh.max) * 0.80;
+            const shootRgb = this.light ? "60,80,140" : "244,244,238";
             const g = ctx.createLinearGradient(sh.x, sh.y, sh.x - sh.vx * 0.14, sh.y - sh.vy * 0.14);
-            g.addColorStop(0, `rgba(244,244,238,${a.toFixed(3)})`);
-            g.addColorStop(1, "rgba(244,244,238,0)");
+            g.addColorStop(0, `rgba(${shootRgb},${a.toFixed(3)})`);
+            g.addColorStop(1, `rgba(${shootRgb},0)`);
             ctx.strokeStyle = g;
             ctx.lineWidth = 1.35;
             ctx.beginPath();
@@ -2075,18 +2097,25 @@
     // Zemin: Ayarlar › Görünüm › Tema (Otomatik/Koyu/Açık). Atmosfer yalnızca üst başlıkta çalışır.
     const light = isLightAppearance();
     document.documentElement.dataset.theme = light ? "weather_sunny" : "classic";
+    const isFresh = document.documentElement.dataset.family === "fresh";
     if (typeof window.applyChartDesignDefaults === "function") {
       window.applyChartDesignDefaults();
     }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute("content", light ? "#f1f2ee" : "#131412");
+      metaTheme.setAttribute(
+        "content",
+        isFresh ? (light ? "#fcfefd" : "#0c1720") : (light ? "#f1f2ee" : "#131412")
+      );
     }
     syncAppearanceUi();
 
     renderAmbientParticles();
     updateRibbonAtmosphere(active, overrideMode, lastWeather);
     ribbonAtmoStage.setMode(active.id, isCalmMode(), lastWeather);
+    if (preview && !preview.hidden && preview.dataset.scene && previewStage) {
+      previewStage.setMode(preview.dataset.scene, isCalmMode(), lastWeather);
+    }
     updateBannerAndSettingsUi(active, overrideMode);
     return active;
   }

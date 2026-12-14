@@ -261,7 +261,8 @@
       .join("");
     const vit = VITALS.filter((v) => vitalSupported(v.key)).map((v) => {
       const on = d.vitals.includes(v.key);
-      return `<button type="button" class="hl-chip${on ? " is-on" : ""}" data-hl-act="vital" data-hl-key="${esc(v.key)}">${esc(v.label)}</button>`;
+      const lbl = v.key === "bb" && window.VitalArcFresh?.active?.() ? "Vital Enerji" : v.label;
+      return `<button type="button" class="hl-chip${on ? " is-on" : ""}" data-hl-act="vital" data-hl-key="${esc(v.key)}">${esc(lbl)}</button>`;
     }).join("");
     return `<div class="hl-sheet">
       <div class="hl-head"><h3>Hazır düzenler ve metrikler</h3>

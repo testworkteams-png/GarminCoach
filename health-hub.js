@@ -285,14 +285,20 @@
     if (!root) return;
     // Özet paneli gizliyken çizme; Sağlık sekmesi veya Özet açılınca yeniden çağrılır.
     if (document.getElementById("health-panel-overview")?.classList.contains("hidden")) return;
-    if (window.VitalArcFresh?.active()) VitalArcHealthDetail.grid();
+    const isFresh = Boolean(window.VitalArcFresh?.active());
+    if (isFresh) VitalArcHealthDetail.grid();
     const m = buildModel();
-    root.innerHTML =
-      attentionHtml(m.attention) +
-      groupHtml("Kalp ve dolaşım", m.heart) +
-      groupHtml("Uyku ve toparlanma", m.sleep) +
-      groupHtml("Vücut", m.bodyRows) +
-      groupHtml("Tahlil ve ilaç", m.labRows);
+    root.innerHTML = isFresh
+      ? attentionHtml(m.attention) +
+        groupHtml(
+          "Takip ve raporlar",
+          [m.heart[1], m.labRows[0], m.sleep[1], m.sleep[2], m.bodyRows[1]].filter(Boolean)
+        )
+      : attentionHtml(m.attention) +
+        groupHtml("Kalp ve dolaşım", m.heart) +
+        groupHtml("Uyku ve toparlanma", m.sleep) +
+        groupHtml("Vücut", m.bodyRows) +
+        groupHtml("Tahlil ve ilaç", m.labRows);
   }
 
   // v221/v222 — Özet'ten açılan ekrandan tek dokunuşla geri dönüş (Sağlık ve Antrenman ortak): altta "‹ … özeti"

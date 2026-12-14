@@ -125,11 +125,30 @@ window.VitalArcHealthDetail = (() => {
       if (k==="sleep") return html+"<p>Yalnız kayıtlı geceler gösterilir.</p>";
     }
     const last = (state.biometrics||[]).find(p=>p.log_date<date && Number.isFinite(p[field]));
-    html += card(k==="bb"?"Cihaz · Günün en yükseği":name,
-      `<div class="fh-value">${fmt(v)}</div><p>${Number.isFinite(v) ? e(src || "Kaynak belirtilmemiş") : "Veri bekleniyor"+(last?" · Son kayıt "+e(last.log_date):"")}</p>`+
-      (k==="hr" && extra.rhr_estimated ? "<p>Tahmini nabız</p>" : "")+
-      (avg==null ? "" : row("Önceki "+values.length+" gün ort.",fmt(avg))+
-      (Number.isFinite(v)?row("Değişim",(diff>0?"+":diff<0?"−":"")+fmt(Math.abs(diff))):"")));
+    if (k==="bb") {
+      const week = days(7,today()).reverse();
+      const weekStrip = `<div class="fh-week-strip">${week.map(d=>{
+        const val = d.raw_payload?.telemetry_extra?.bb_current ?? d.body_battery_max;
+        const on = d.log_date === date;
+        return `<button type="button" data-fh="date:${e(d.log_date)}" aria-pressed="${on}"><span>${e(d.log_date.slice(8))}.${e(d.log_date.slice(5,7))}</span><b>${Number.isFinite(val)?Math.round(val):"—"}</b></button>`;
+      }).join("")}</div>`;
+      const cur = Number.isFinite(extra.bb_current) ? extra.bb_current : r.body_battery_max;
+      const low = Number.isFinite(extra.bb_min) ? extra.bb_min : r.body_battery_min;
+      const high = r.body_battery_max;
+      const filled = Number.isFinite(cur) ? Math.max(0,Math.min(20,Math.round(cur/5))) : 0;
+      const segs = Array.from({length:20},(_,i)=>`<i class="${i<filled?"on":""}"></i>`).join("");
+      html += weekStrip + card("Vital Enerji · "+e(date),
+        `<div class="fh-value">${number(cur)}<small> / 100</small></div>`+
+        `<div class="fh-battery" role="img" aria-label="Enerji seviyesi ${filled*5}%">${segs}</div>`+
+        `<div class="fh-battery-meta"><span>En düşük <strong>${e(number(low))}</strong></span><span>En yüksek <strong>${e(number(high))}</strong></span></div>`+
+        `<p>${Number.isFinite(cur) ? e(src || "Cihaz değeri") : "Veri bekleniyor"+(last?" · Son kayıt "+e(last.log_date):"")}</p>`);
+    } else {
+      html += card(name,
+        `<div class="fh-value">${fmt(v)}</div><p>${Number.isFinite(v) ? e(src || "Kaynak belirtilmemiş") : "Veri bekleniyor"+(last?" · Son kayıt "+e(last.log_date):"")}</p>`+
+        (k==="hr" && extra.rhr_estimated ? "<p>Tahmini nabız</p>" : "")+
+        (avg==null ? "" : row("Önceki "+values.length+" gün ort.",fmt(avg))+
+        (Number.isFinite(v)?row("Değişim",(diff>0?"+":diff<0?"−":"")+fmt(Math.abs(diff))):"")));
+    }
     if (k==="sleep") {
       const bed = days(7).map(sleepBedMinutes).filter(Number.isFinite);
       const clock = m => String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
@@ -164,7 +183,7 @@ window.VitalArcHealthDetail = (() => {
         }).join("")+"</section>";
     }
     if (k==="hrv") html += action("night:"+date,"Uykuya geç");
-    if (k==="bb") html += row("Son cihaz değeri",number(extra.bb_current))+row("Günlük stres",number(r.stress_avg))+action("stress","Stresi incele");
+    if (k==="bb") html += card("Stres dengesi",row("Günlük stres",number(r.stress_avg))+row("Uyku stresi",number(r.sleep_stress_avg)))+action("stress","Stresi incele");
     if (k==="temp") html += "<p>Cihazın bildirdiği sıcaklık sapması.</p>";
     return html+(k==="temp"?"":action("graph:"+(k==="resp"?"resp_spo2":k),"Ayrıntılı grafik"));
   }
@@ -190,7 +209,13 @@ window.VitalArcHealthDetail = (() => {
   }
   function body() {
     const records = GarminBodyScale.getRecords(), label = GarminBodyScale.scaleSource;
-    let html = action("section:body","Vücut ölçümleri ve grafikler");
+    const fmtDelta = (cur,prev,u="") => {
+      if (!Number.isFinite(cur) || !Number.isFinite(prev)) return "—";
+      const d = Math.round((cur - prev)*100)/100;
+      if (d === 0) return "Değişim yok";
+      return (d>0?"+":"−")+number(Math.abs(d),u);
+    };
+    let html = action("addScale","+ Ölçüm ekle")+action("section:body","Vücut ölçümleri ve grafikler");
     if (GarminBodyScale.loadFailed()) return html+"<p>Tartı kayıtları alınamadı.</p>";
     if (tab===1) {
       const list = records.filter(r=>dateOf(r.measured_at)>=shiftIsoDate(today(),1-range));
@@ -203,14 +228,28 @@ window.VitalArcHealthDetail = (() => {
       if (records.length<2) return html+"<p>İki kayıt gerekiyor.</p>";
       html += select("Ölçüm","first",names,first)+select("Referans","second",names,second);
       if (first===second) return html+"<p>Farklı iki ölçüm seç.</p>";
+      const a = records[first], b = records[second];
+      return html+card("Ölçüm · Referans · Fark",[["Kilo","weight_kg"," kg"],["Vücut yağı","body_fat_pct"," %"],["İskelet kası","muscle_mass_kg"," kg"],["Vücut suyu","body_water_pct"," %"],["Viseral yağ","visceral_fat",""],["VKİ","bmi",""],["Bazal metabolizma","bmr_kcal"," kcal/gün"]].map(([title,f,u])=>{
+        return row(title,number(a?.[f],u)+" · "+number(b?.[f],u)+" · "+fmtDelta(a?.[f],b?.[f],u));
+      }).join(""));
     }
-    const a = records[tab===2?first:0], b = records[second];
-    if (!tab) html += card("Son ölçüm · "+names[0],`<div class="fh-value">${number(a.weight_kg," kg")}</div>`+
-      trend(records.slice(0,7).reverse().map(r=>r.weight_kg)," kg"));
-    return html+card(tab===2?"Ölçüm · Referans · Fark":"Vücut bileşimi",[["Kilo","weight_kg"," kg"],["Yağ","body_fat_pct"," %"],["Kas","muscle_mass_kg"," kg"],["Su","body_water_pct"," %"],["VKİ","bmi",""]].map(([title,f,u])=>{
-      const delta = Number.isFinite(a?.[f]) && Number.isFinite(b?.[f]) ? a[f]-b[f] : null;
-      return row(title,number(a?.[f],u)+(tab===2?" · "+number(b?.[f],u)+" · "+(delta>0?"+":"")+number(delta,u):""));
-    }).join(""));
+    const a = records[0], prev = records[1];
+    const fatPct = Number.isFinite(a.weight_kg) && Number.isFinite(a.body_fat_pct) ? Math.max(0,Math.min(100,a.body_fat_pct)) : null;
+    const fatKg = fatPct!=null ? Math.round(a.weight_kg*fatPct)/100 : null;
+    const leanKg = fatKg!=null ? Math.round((a.weight_kg-fatKg)*100)/100 : null;
+    const barHtml = fatPct!=null ? `<div class="fh-mass-wrap"><div class="fh-mass-bar" aria-hidden="true"><span class="fh-mass-fat" style="width:${fatPct}%"></span><span class="fh-mass-lean" style="width:${100-fatPct}%"></span></div><div class="fh-mass-leg"><span>Yağ · ${e(number(fatKg," kg"))}</span><span>Yağsız · ${e(number(leanKg," kg"))}</span></div></div>` : "";
+    const matrix = [["Vücut yağı","body_fat_pct"," %","dot-fat"],["İskelet kası","muscle_mass_kg"," kg","dot-muscle"],["Vücut suyu","body_water_pct"," %","dot-water"],["Viseral yağ","visceral_fat","","dot-visc"]].map(([title,f,u,dot])=>{
+      return `<div class="fh-body-tile"><span><i class="fh-dot ${dot}" aria-hidden="true"></i>${e(title)}</span><strong>${e(number(a?.[f],u))}</strong><small>${e(fmtDelta(a?.[f],prev?.[f],u))}</small></div>`;
+    }).join("");
+    const extraRows = [["Protein","protein_pct"," %"],["Kemik kütlesi","bone_mass_kg"," kg"],["Metabolik yaş","metabolic_age"," yaş"],["Deri altı yağ","subcutaneous_fat_pct"," %"],["Vücut skoru","body_score",""]].map(([title,f,u])=>row(title,number(a?.[f],u))).join("");
+    html += card("Son tartım · "+names[0],
+      `<div class="fh-value">${number(a.weight_kg," kg")}</div>`+
+      (prev ? row("Önceki ölçüme göre",fmtDelta(a.weight_kg,prev.weight_kg," kg")) : "")+
+      trend(records.slice(0,14).reverse().map(r=>r.weight_kg)," kg"))+
+      card("Vücut bileşimi",`<div class="fh-body-grid">${matrix}</div>${barHtml}`)+
+      card("Metabolizma ve indeks",row("VKİ",number(a.bmi))+row("Bazal metabolizma",number(a.bmr_kcal," kcal/gün")))+
+      `<section class="fm-card"><details class="fh-more"><summary>Diğer ölçümler</summary>${extraRows}</details></section>`;
+    return html;
   }
   function labs() {
     const series = GarminLabs.getSeries();
@@ -270,6 +309,7 @@ window.VitalArcHealthDetail = (() => {
     const [cmd,...args] = btn.dataset.fh.split(":");
     const arg = args.join(":");
     if (cmd==="tab") {tab=Number(arg);source="";}
+    else if (cmd==="date") {if (/^\d{4}-\d{2}-\d{2}$/.test(arg)) date=arg;}
     else if (cmd==="range") {range=Number(arg);source="";}
     else if (cmd==="source") source=arg;
     else if (cmd==="filter") abnormal=!abnormal;
@@ -279,6 +319,7 @@ window.VitalArcHealthDetail = (() => {
     else {
       dialog.close();
       if (cmd==="section") openHealthSection(arg);
+      if (cmd==="addScale" && typeof openManualScaleModal==="function") openManualScaleModal();
       if (cmd==="ecgRecord") VitalArcCardio.openEcgById(arg);
       if (cmd==="plan") {
         document.querySelector('.nav-btn[data-tab="dashboard"]').click();

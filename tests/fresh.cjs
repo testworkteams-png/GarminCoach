@@ -213,6 +213,99 @@ const fs = require("node:fs");
       check(localStorage.getItem(key) === "weather_rain", "Sabitle");
       click("#btn-theme-auto");
       check(localStorage.getItem(key) === "auto", "Canlı");
+
+      // v344 kontrolleri: Body Battery sıfır sızıntı, Şerit açık/koyu, Vücut/VE detay, Hızlı Ekle simgeleri, tüm sekmeler Fresh Deniz
+      const visibleNoPro = (root) => {
+        const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        let out = "", n;
+        while ((n = w.nextNode())) {
+          const el = n.parentElement;
+          if (!el || el.closest(".pro-only, [hidden], .hidden")) continue;
+          const st = getComputedStyle(el);
+          if (st.display === "none" || st.visibility === "hidden") continue;
+          out += " " + n.nodeValue;
+        }
+        return out;
+      };
+      window.openProfileTab("dashboard");
+      check(!visibleNoPro(document.querySelector("#tab-dashboard")).includes("Body Battery"), "Bugün ekranında Body Battery olmamalı");
+      check(document.querySelector('option[value="body_battery_max"]').textContent.trim() === "Vital Enerji Maks", "Select Vital Enerji");
+      check(document.querySelector('.lab-carousel-dot[data-slide="3"]').getAttribute("aria-label") === "Vital Enerji", "Dot Vital Enerji");
+      check([...document.querySelectorAll("#quick-add-sheet .qa-tile")].every((t) => t.querySelector(".qa-tile-ic svg")), "Hızlı ekle SVG simgeleri");
+
+      // Vücut analizi (r6) ve Vital Enerji (r30) ayrıntı pencereleri
+      const origGetRecords = GarminBodyScale.getRecords;
+      GarminBodyScale.getRecords = () => [
+        { measured_at: new Date().toISOString(), weight_kg: 76.4, body_fat_pct: 18.2, muscle_mass_kg: 34.1, body_water_pct: 58.4, visceral_fat: 6, bmi: 23.8, bmr_kcal: 1710, protein_pct: 19.2, bone_mass_kg: 3.1, metabolic_age: 31, body_score: 84 },
+        { measured_at: new Date(Date.now() - 86400000 * 3).toISOString(), weight_kg: 76.9, body_fat_pct: 18.6, muscle_mass_kg: 33.9, body_water_pct: 58.0, visceral_fat: 7, bmi: 24.0, bmr_kcal: 1705 }
+      ];
+      try {
+        VitalArcHealthDetail.open("body");
+        check(document.querySelector("#fh-detail .fh-body-grid") && document.querySelector("#fh-detail .fh-mass-bar") && document.querySelector('#fh-detail [data-fh="addScale"]'), "Vücut analizi r6 düzeni");
+        VitalArcHealthDetail.open("bb");
+        check(document.querySelectorAll("#fh-detail .fh-battery i").length === 20 && document.querySelectorAll("#fh-detail .fh-week-strip button").length === 7, "Vital Enerji r30 düzeni");
+        click('#fh-detail .fh-week-strip button');
+        check(document.querySelector("#fh-detail").open, "Vital Enerji 7 gün seçimi");
+        document.querySelector("#fh-detail").close();
+      } finally {
+        GarminBodyScale.getRecords = origGetRecords;
+      }
+
+      // Sağlık özetinde tekrar yok (#fh-grid ile çakışmamalı)
+      window.openProfileTab("health");
+      VitalArcHealthHub.render();
+      check(!document.querySelector("#hh-root")?.textContent.includes("Tansiyon"), "Sağlık özetinde tekrar yok");
+
+      // Şerit koyu -> açık -> Profesyonel dönüş kontrolü
+      GarminThemeEngine.setAppearance("dark");
+      check(getComputedStyle(ribbon).backgroundColor === "rgb(23, 33, 44)", "Fresh koyu şerit zemini");
+    });
+    await page.evaluate(() => GarminThemeEngine.setAppearance("light"));
+    await page.waitForTimeout(300);
+    await page.evaluate(() => {
+      const check = (v, msg) => { if (!v) throw Error(msg); };
+      check(getComputedStyle(document.querySelector("#telemetry-ribbon .ribbon-title")).color === "rgb(16, 58, 67)", "Fresh açık şerit başlık rengi");
+      check(getComputedStyle(document.body).backgroundColor === "rgb(252, 254, 253)", "Fresh açık zemin #fcfefd");
+      for (const tabName of ["body", "workouts", "weekly", "bp", "challenge"]) {
+        window.openProfileTab(tabName);
+        check(getComputedStyle(document.body).backgroundColor === "rgb(252, 254, 253)", tabName + " Fresh açık arka plan");
+      }
+    });
+    await page.evaluate(() => GarminThemeEngine.setAppearance("dark"));
+    await page.waitForTimeout(300);
+    await page.evaluate(() => {
+      const check = (v, msg) => { if (!v) throw Error(msg); };
+      const click = (sel) => document.querySelector(sel).click();
+      window.openProfileTab("body");
+      check(getComputedStyle(document.body).backgroundColor === "rgb(12, 23, 32)", "Kilo sekmesi Fresh koyu arka plan");
+      check(getComputedStyle(document.querySelector("#body-structure-card")).backgroundColor === "rgb(18, 35, 46)", "Kilo altı Fresh kart rengi");
+
+      click('[data-family="professional"]');
+      check(document.querySelector('option[value="body_battery_max"]').textContent.trim() === "Body Battery Maks", "Profesyonel select geri dönüş");
+      click('[data-family="fresh"]');
+      GarminThemeEngine.setAppearance("auto");
+      window.openProfileTab("dashboard");
+    });
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate((t) => GarminThemeEngine.setAppearance(t), theme);
+        for (const tabName of ["body", "workouts", "weekly", "bp", "challenge"]) {
+          await page.evaluate((name) => {
+            window.openProfileTab(name);
+            if (document.documentElement.scrollWidth > window.innerWidth + 1) {
+              throw Error("v344 overflow: " + name + " " + window.innerWidth + " " + document.documentElement.dataset.theme + " " + document.documentElement.scrollWidth);
+            }
+          }, tabName);
+        }
+      }
+    }
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.evaluate(() => {
+      const check = (v, msg) => { if (!v) throw Error(msg); };
+      GarminThemeEngine.setAppearance("auto");
+      window.openProfileTab("dashboard");
+
       state.biometrics[0].readiness_score = null;
       state.biometrics[0].steps = 0;
       renderDashboard();

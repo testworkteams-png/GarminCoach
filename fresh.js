@@ -52,7 +52,21 @@ window.VitalArcFresh = (() => {
     VitalArcHealthDetail.reset();
     VitalArcSport.reset();
     VitalArcChallenge.changeFamily();
+    window.GarminThemeEngine?.applyCurrentTheme?.();
+    window.applyChartDesignDefaults?.();
+    document.querySelectorAll('option[value="body_battery_max"]').forEach((opt) => {
+      opt.textContent = fresh ? "Vital Enerji Maks" : "Body Battery Maks";
+    });
+    const bbDot = document.querySelector('.lab-carousel-dot[data-slide="3"]');
+    if (bbDot) bbDot.setAttribute("aria-label", fresh ? "Vital Enerji" : "Body Battery");
+    const bbRingLbl = document.getElementById("bb-ring-label");
+    if (bbRingLbl && /^(BB|VE)\s/.test(bbRingLbl.textContent.trim())) {
+      bbRingLbl.textContent = bbRingLbl.textContent.trim().replace(/^(BB|VE)\b/, fresh ? "VE" : "BB");
+    }
     if (state.settings) {
+      if (typeof populateSettingsWatchSuggestions === "function") {
+        populateSettingsWatchSuggestions(state.settings.watch_brand);
+      }
       renderNotifications();
       VitalArcHealthHub.render();
       GarminCycle.renderHealthPanel();
@@ -100,6 +114,17 @@ window.VitalArcFresh = (() => {
     document.getElementById("me-search-results").replaceChildren();
     document.getElementById("me-search-results").classList.add("hidden");
     document.getElementById("me-settings-list").classList.remove("hidden");
+    document.querySelectorAll('option[value="body_battery_max"]').forEach((opt) => {
+      opt.textContent = "Body Battery Maks";
+    });
+    const bbDot = document.querySelector('.lab-carousel-dot[data-slide="3"]');
+    if (bbDot) bbDot.setAttribute("aria-label", "Body Battery");
+    const bbRingLbl = document.getElementById("bb-ring-label");
+    if (bbRingLbl && /^VE\s/.test(bbRingLbl.textContent.trim())) {
+      bbRingLbl.textContent = bbRingLbl.textContent.trim().replace(/^VE\b/, "BB");
+    }
+    window.GarminThemeEngine?.applyCurrentTheme?.();
+    window.applyChartDesignDefaults?.();
   }
 
   async function authenticate(auth) {

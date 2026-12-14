@@ -528,7 +528,7 @@
         badgeEl.className = "badge badge-info";
         badgeEl.textContent = "Kayıt Yok";
       }
-      gridEl.innerHTML = `<p class="card-sub" style="grid-column:1/-1;">Henüz vücut ölçümü kaydı yok. <strong>Tara</strong> veya <strong>Ekle</strong> ile Honor Scale 2 verisini ekleyebilirsin.</p>`;
+      gridEl.innerHTML = `<p class="card-sub" style="grid-column:1/-1;">Henüz vücut ölçümü kaydı yok. <strong>Tara</strong> veya <strong>Ekle</strong> ile ${window.VitalArcFresh?.active?.() ? "tartı" : "Honor Scale 2"} verisini ekleyebilirsin.</p>`;
       return;
     }
 
@@ -1512,7 +1512,7 @@
     const loadingEl = document.getElementById("scale-ai-loading");
     const saveBtn = document.getElementById("btn-scale-save");
     if (loadingEl) {
-      loadingEl.textContent = "Honor Scale 2 ekran görüntüsü yapay zeka ile okunuyor (görsel sunucuya kaydedilmez)...";
+      loadingEl.textContent = `${window.VitalArcFresh?.active?.() ? "Tartı" : "Honor Scale 2"} ekran görüntüsü yapay zeka ile okunuyor (görsel sunucuya kaydedilmez)...`;
       loadingEl.classList.remove("hidden");
     }
     if (saveBtn) saveBtn.disabled = true;

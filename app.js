@@ -1075,7 +1075,7 @@ function computeClientReadinessComponents(bio) {
   else rhrScore = Math.max(10, 30 - (rhrVal - rhrExt) * 4);
 
   return [
-    { label: "Body Battery Maks (%30)", raw: `${bb}/100`, score: bb, color: "#5b9bd5" },
+    { label: window.VitalArcFresh?.active?.() ? "Vital Enerji Maks (%30)" : "Body Battery Maks (%30)", raw: `${bb}/100`, score: bb, color: "#5b9bd5" },
     { label: "Uyku Skoru (%30)", raw: `${slp}/100`, score: slp, color: "#8f88d6" },
     { label: "Kalp Dengesi · HRV (%25)", raw: `${hrvVal} puan`, score: hrvScore, color: "#5ba87d" },
     { label: "Dinlenik Nabız (%15)", raw: `${rhrVal} atım/dk`, score: rhrScore, color: "#d4943a" },
@@ -1314,7 +1314,7 @@ function renderReadinessHero(latest) {
     if (recMin != null && Number(recMin) > 0) {
       cols.push({ lbl: "Toparl.", val: `${Math.max(1, Math.round(Number(recMin) / 60))}s` });
     } else if (latest.body_battery_max != null) {
-      cols.push({ lbl: "BB maks", val: `${latest.body_battery_max}` });
+      cols.push({ lbl: window.VitalArcFresh?.active?.() ? "Enerji maks" : "BB maks", val: `${latest.body_battery_max}` });
     }
     chipsEl.innerHTML = cols
       .slice(0, 3)
@@ -1604,7 +1604,7 @@ function renderHomeLiveCockpit(latest) {
       }, nightRec, "rhr"),
       bb: {
         key: "bb",
-        label: "Body Battery",
+        label: fresh ? "Vital Enerji" : "Body Battery",
         val: bbNum != null ? `${bbNum}` : "--",
         sub: `Sabah maks ${latest.body_battery_max ?? "--"}`,
         subColor: bbNum != null && bbNum < 30 ? toneText(bbColor) : "var(--text-secondary)",
@@ -1788,7 +1788,7 @@ function renderHomeLiveCockpit(latest) {
     },
     {
       key: "bb",
-      label: "Body Battery",
+      label: window.VitalArcFresh?.active?.() ? "Vital Enerji" : "Body Battery",
       val: bbNum != null ? `${bbNum} / 100` : "--",
       meta: `Sabah Maks: ${latest.body_battery_max ?? "--"}`,
       pct: bbNum != null ? clampPct(bbNum, 8, 100) : 10,
@@ -2542,7 +2542,7 @@ function clearLabCarouselEmpty() {
   setHtml("lab-hr-kpis", "");
 
   setText("bb-current-badge", "--");
-  setHtml("bb-events-list", `<p class="card-sub">Henüz Body Battery verisi yok.</p>`);
+  setHtml("bb-events-list", `<p class="card-sub">Henüz ${window.VitalArcFresh?.active?.() ? "Vital Enerji" : "Body Battery"} verisi yok.</p>`);
 
   setText("lab-stress-badge", "--");
   setHtml("lab-stress-kpis", "");
@@ -2940,7 +2940,7 @@ function renderDashboard() {
   stLbl.style.color = ringColor;
   const bbRingLbl = document.getElementById("bb-ring-label");
   if (bbRingLbl) {
-    bbRingLbl.textContent = `BB ${bbMax}`;
+    bbRingLbl.textContent = `${window.VitalArcFresh?.active?.() ? "VE" : "BB"} ${bbMax}`;
     bbRingLbl.style.color = bbColor;
   }
 
@@ -3692,8 +3692,11 @@ window.renderCustomCompareChart = function () {
   const x1Key = document.getElementById("custom-x1")?.value || "hrv_nightly_avg";
   const x2Key = document.getElementById("custom-x2")?.value || "sleep_stress_avg";
   const chartType = document.getElementById("custom-chart-type")?.value || "line";
-  const m1 = CUSTOM_METRIC_META[x1Key] || CUSTOM_METRIC_META.hrv_nightly_avg;
-  const m2 = CUSTOM_METRIC_META[x2Key] || CUSTOM_METRIC_META.sleep_stress_avg;
+  const freshActive = Boolean(window.VitalArcFresh?.active?.());
+  const rawM1 = CUSTOM_METRIC_META[x1Key] || CUSTOM_METRIC_META.hrv_nightly_avg;
+  const rawM2 = CUSTOM_METRIC_META[x2Key] || CUSTOM_METRIC_META.sleep_stress_avg;
+  const m1 = x1Key === "body_battery_max" && freshActive ? { ...rawM1, label: "Vital Enerji Maks" } : rawM1;
+  const m2 = x2Key === "body_battery_max" && freshActive ? { ...rawM2, label: "Vital Enerji Maks" } : rawM2;
 
   const last14 = [...state.biometrics].slice(0, 14).reverse();
   if (state.charts.customCompare) {
@@ -4548,7 +4551,7 @@ function renderLabBbSlide(latest) {
         labels: bbSeries.map((p) => p.time),
         datasets: [
           {
-            label: "Body Battery",
+            label: window.VitalArcFresh?.active?.() ? "Vital Enerji" : "Body Battery",
             data: bbSeries.map((p) => p.bb),
             borderColor: "#38bdf8",
             backgroundColor: "rgba(56,189,248,0.16)",
@@ -4645,7 +4648,7 @@ function renderLabBbSlide(latest) {
           </div>`;
         })
         .join("")
-    : `<p class="card-sub">Bugün için Body Battery olay kaydı yok.</p>`;
+    : `<p class="card-sub">Bugün için ${window.VitalArcFresh?.active?.() ? "Vital Enerji" : "Body Battery"} olay kaydı yok.</p>`;
 
   const bbListEl = document.getElementById("bb-events-list");
   if (bbListEl) bbListEl.innerHTML = bbSummaryHtml + bbEventsHtml;
@@ -9445,13 +9448,18 @@ function populateSettingsWatchSuggestions(brand) {
   const dl = document.getElementById("watch-model-suggestions");
   if (!dl || !window.GarminProfile?.DEVICE_CATALOG) return;
   const b = String(brand || "garmin").toLowerCase();
+  const isFresh = Boolean(window.VitalArcFresh?.active?.());
   const list = window.GarminProfile.DEVICE_CATALOG[b] || window.GarminProfile.DEVICE_CATALOG.garmin || [];
   const nextHtml = list
     .filter((m) => m?.id && m.id !== "Garmin Saat")
-    .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)} · ${escapeHtml(m.note || "")}</option>`)
+    .map((m) => {
+      const note = isFresh ? String(m.note || "").replace(/Body Battery/g, "Vital Enerji") : (m.note || "");
+      return `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)} · ${escapeHtml(note)}</option>`;
+    })
     .join("");
-  if (dl.dataset.brand !== b) {
+  if (dl.dataset.brand !== b || dl.dataset.fresh !== (isFresh ? "1" : "0")) {
     dl.dataset.brand = b;
+    dl.dataset.fresh = isFresh ? "1" : "0";
     dl.innerHTML = nextHtml;
   }
 }
@@ -12377,13 +12385,16 @@ function applyChartDesignDefaults() {
   if (typeof window === "undefined" || !window.Chart || !window.Chart.defaults) return;
   const ChartRef = window.Chart;
   const isLight = document.documentElement?.dataset?.theme === "weather_sunny";
+  const isFresh = document.documentElement?.dataset?.family === "fresh";
   if (ChartRef.defaults.font) {
     ChartRef.defaults.font.family = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
     ChartRef.defaults.font.size = 11;
     ChartRef.defaults.font.weight = 400;
   }
-  ChartRef.defaults.color = isLight ? "#52544d" : "#6e6c64";
-  ChartRef.defaults.borderColor = isLight ? "rgba(22, 23, 20, 0.08)" : "rgba(236, 234, 226, 0.06)";
+  ChartRef.defaults.color = isFresh ? (isLight ? "#506a70" : "#a5bfc8") : (isLight ? "#52544d" : "#6e6c64");
+  ChartRef.defaults.borderColor = isFresh
+    ? (isLight ? "rgba(20, 53, 58, 0.10)" : "rgba(165, 191, 200, 0.12)")
+    : (isLight ? "rgba(22, 23, 20, 0.08)" : "rgba(236, 234, 226, 0.06)");
   if (ChartRef.defaults.elements?.line) {
     ChartRef.defaults.elements.line.borderWidth = 1.75;
     ChartRef.defaults.elements.line.tension = 0.3;
@@ -12395,10 +12406,10 @@ function applyChartDesignDefaults() {
   }
   if (ChartRef.defaults.plugins?.tooltip) {
     Object.assign(ChartRef.defaults.plugins.tooltip, {
-      backgroundColor: isLight ? "#ffffff" : "#181916",
-      titleColor: isLight ? "#161714" : "#eceae2",
-      bodyColor: isLight ? "#52544d" : "#9e9c93",
-      borderColor: isLight ? "rgba(22, 23, 20, 0.14)" : "rgba(236, 234, 226, 0.14)",
+      backgroundColor: isFresh ? (isLight ? "#ffffff" : "#12232e") : (isLight ? "#ffffff" : "#181916"),
+      titleColor: isFresh ? (isLight ? "#14353a" : "#eaf5f8") : (isLight ? "#161714" : "#eceae2"),
+      bodyColor: isFresh ? (isLight ? "#506a70" : "#a5bfc8") : (isLight ? "#52544d" : "#9e9c93"),
+      borderColor: isFresh ? (isLight ? "#dcebe8" : "#29434d") : (isLight ? "rgba(22, 23, 20, 0.14)" : "rgba(236, 234, 226, 0.14)"),
       borderWidth: 1,
       padding: 10,
       cornerRadius: 8,
@@ -12415,7 +12426,7 @@ function applyChartDesignDefaults() {
       boxWidth: 7,
       boxHeight: 7,
       padding: 12,
-      color: isLight ? "#52544d" : "#9e9c93",
+      color: isFresh ? (isLight ? "#506a70" : "#a5bfc8") : (isLight ? "#52544d" : "#9e9c93"),
     });
   }
 }
