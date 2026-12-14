@@ -7124,7 +7124,7 @@ Deno.serve(async (req: Request) => {
       const newAge = lastBdayYear - bY;
       const prevAge = newAge - 1;
 
-      const freshYear = body.fresh === true;
+      const freshYear = body.fresh === true && userId === OWNER_UUID;
       const cacheKey = freshYear ? "age_report_istanbul" : "age_report";
       const cached = settings?.weather_cache?.[cacheKey];
       // v194 — Kural tabanlı (Temel) önbellek, kullanıcı Plus/Pro'ya geçince YZ notuyla yeniden üretilir.
@@ -7442,6 +7442,10 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       if (error?.code === "23505" || (!error && !data)) return conflict();
       if (error) return reply({ ok: false, error: "Ölçüm kaydedilemedi." }, 500);
       return reply({ ok: true, bio: data });
+    }
+
+    if ((action === "undoFreshWorkout" || action === "logFreshWorkout") && userId !== OWNER_UUID) {
+      return reply({ ok: false, error: "Bu beta hesabına açık değil." }, 403);
     }
 
     if (action === "undoFreshWorkout") {

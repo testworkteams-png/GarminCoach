@@ -14,8 +14,8 @@ const fs = require("node:fs");
       const url = new URL(route.request().url());
       const file = url.pathname.slice(1);
       if (url.origin !== "https://local.test" || !/^(vendor\/)?[\w.-]+\.(js|css|html|svg|json)$/.test(file) || !fs.existsSync(file)) return route.abort();
-      if (file === "fresh.js" && enabled) {
-        return route.fulfill({ contentType: "application/javascript", body: fs.readFileSync(file, "utf8").replace("BETA_ENABLED = false", "BETA_ENABLED = true") });
+      if (file === "fresh.js" && !enabled) {
+        return route.fulfill({ contentType: "application/javascript", body: fs.readFileSync(file, "utf8").replace("BETA_ENABLED = true", "BETA_ENABLED = false") });
       }
       return route.fulfill({ path: file });
     });
@@ -23,7 +23,7 @@ const fs = require("node:fs");
     const owner = () => page.evaluate(async () => {
       state.auth = { userId: SCALE_EXPORT_OWNER_UID, authenticated: true, accessToken: "test" };
       sb.auth.getUser = async () => ({ data: { user: { id: SCALE_EXPORT_OWNER_UID } } });
-      localStorage.setItem("va_owner_family", "fresh");
+      localStorage.removeItem("va_owner_family");
       await VitalArcFresh.authenticate(state.auth);
       return VitalArcFresh.active();
     });
@@ -31,19 +31,35 @@ const fs = require("node:fs");
     enabled = true;
     await page.reload();
     assert.equal(await page.evaluate(async () => {
+      localStorage.setItem("va_owner_family", "fresh");
       for (const role of ["admin", "basic", "plus", "pro", null]) {
-        state.auth = { authenticated: !!role, userId: role };
+        state.auth = { authenticated: !!role, userId: role, accessToken: "test" };
+        sb.auth.getUser = async () => ({ data: { user: { id: role } } });
         state.settings = { role };
         await VitalArcFresh.authenticate(state.auth);
         if (VitalArcFresh.active() || !document.querySelector("#fresh-picker").hidden) return false;
       }
       state.settings = null;
       state.auth = { authenticated: true, userId: SCALE_EXPORT_OWNER_UID };
+      sb.auth.getUser = async () => ({ data: { user: { id: SCALE_EXPORT_OWNER_UID } } });
+      await VitalArcFresh.authenticate(state.auth);
+      if (VitalArcFresh.active() || !document.querySelector("#fresh-picker").hidden) return false;
+      state.auth.accessToken = "test";
+      sb.auth.getUser = async () => { throw Error("offline"); };
+      await VitalArcFresh.authenticate(state.auth);
+      if (VitalArcFresh.active() || !document.querySelector("#fresh-picker").hidden) return false;
       sb.auth.getUser = async () => ({ data: { user: { id: "other" } } });
       await VitalArcFresh.authenticate(state.auth);
       return !VitalArcFresh.active();
     }), true);
     assert(await owner());
+    assert(await page.evaluate(async () => {
+      document.querySelector('#fresh-picker [data-family="professional"]').click();
+      await VitalArcFresh.authenticate(state.auth);
+      const restored = !VitalArcFresh.active() && !document.querySelector("#fresh-picker").hidden;
+      document.querySelector('#fresh-picker [data-family="fresh"]').click();
+      return restored && VitalArcFresh.active();
+    }));
     await page.evaluate(() => {
       document.querySelector("#auth-gate-overlay").style.display = "none";
       document.querySelector("#app-boot-splash")?.remove();

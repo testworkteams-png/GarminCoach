@@ -1,6 +1,6 @@
-// Yerel geliştirme. Sahip betası ayrı yayın onayı bekliyor.
+// Sahip betası. Seçici yalnız sunucuda doğrulanmış sahip oturumunda görünür.
 window.VitalArcFresh = (() => {
-  const BETA_ENABLED = false;
+  const BETA_ENABLED = true;
   const root = document.documentElement;
   const picker = document.getElementById("fresh-picker");
   const signature = document.getElementById("fresh-show-signature");
@@ -13,8 +13,13 @@ window.VitalArcFresh = (() => {
   let verified = null;
   let attempt = 0;
 
+  function ownerSession(auth) {
+    return BETA_ENABLED && auth === state.auth && auth?.authenticated === true &&
+      auth.userId === SCALE_EXPORT_OWNER_UID && !!auth.accessToken;
+  }
+
   function active() {
-    return !!verified && verified === state.auth && root.dataset.family === "fresh";
+    return !!verified && ownerSession(verified) && root.dataset.family === "fresh";
   }
 
   function apply(fresh) {
@@ -76,15 +81,15 @@ window.VitalArcFresh = (() => {
 
   async function authenticate(auth) {
     reset();
-    if (!BETA_ENABLED || !auth.authenticated || auth.userId !== SCALE_EXPORT_OWNER_UID) return;
+    if (!ownerSession(auth)) return;
     const id = attempt;
     try {
       const { data, error } = await sb.auth.getUser(auth.accessToken);
-      if (error || data?.user?.id !== SCALE_EXPORT_OWNER_UID || id !== attempt || state.auth !== auth) return;
+      if (error || data?.user?.id !== SCALE_EXPORT_OWNER_UID || id !== attempt || !ownerSession(auth)) return;
       verified = auth;
       picker.hidden = false;
       signature.checked = localStorage.getItem("va_owner_signature") !== "off";
-      apply(localStorage.getItem("va_owner_family") === "fresh");
+      apply(localStorage.getItem("va_owner_family") !== "professional");
     } catch (_) {
       if (id === attempt) reset();
     }
@@ -92,7 +97,7 @@ window.VitalArcFresh = (() => {
 
   picker.addEventListener("click", (ev) => {
     const family = ev.target.closest("[data-family]")?.dataset.family;
-    if (!family || !verified || verified !== state.auth) return;
+    if (!["fresh","professional"].includes(family) || !verified || !ownerSession(verified)) return;
     localStorage.setItem("va_owner_family", family);
     apply(family === "fresh");
     FreshReminders.changeFamily();

@@ -2,10 +2,10 @@ const assert = require("node:assert/strict");
 const {readFileSync} = require("node:fs");
 const {stripTypeScriptTypes} = require("node:module");
 const src = readFileSync("supabase/functions/garmin-coach-engine/index.ts","utf8");
-const branch = src.slice(src.indexOf('    if (action === "undoFreshWorkout")'),src.indexOf('    if (action === "logWorkout")'));
-const run = new Function("body","supabase","effectiveTier",stripTypeScriptTypes(`
+const branch = src.slice(src.indexOf('    if ((action === "undoFreshWorkout"'),src.indexOf('    if (action === "logWorkout")'));
+const run = new Function("body","supabase","effectiveTier","actor",stripTypeScriptTypes(`
   async function processEntry() {
-    const action = body.action, userId = "test";
+    const action = body.action, OWNER_UUID = "test", userId = actor || OWNER_UUID;
     const reply = (data,status=200) => ({...data,status});
     const hasPlanTier = tier => tier!=="free";
     ${branch}
@@ -26,6 +26,8 @@ const db = {from(table) {
 }};
 (async()=>{
   const entry = {action:"logFreshWorkout",activity_type:"strength_training",duration_min:30,start_time_local:"2025-01-01T00:10:00+03:00",total_sets:3};
+  assert.equal((await run(entry,db,"pro","other")).status,403);
+  assert.equal((await run({action:"undoFreshWorkout"},db,"pro","other")).status,403);
   for (const change of [{duration_min:0},{duration_min:1.2},{total_sets:101},{avg_hr:500},{distance_km:1},
     {start_time_local:"2099-01-01T00:10:00+03:00"},{start_time_local:"2025-02-30T00:10:00+03:00"},{plan_muscles:["Core"]}]) {
     assert.equal((await run({...entry,...change},db,"free")).status,400);

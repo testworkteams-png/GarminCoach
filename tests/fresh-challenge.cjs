@@ -10,14 +10,12 @@ const fs = require("node:fs");
     await page.route("**/*",route=>{
       const url = new URL(route.request().url()), file = url.pathname.slice(1);
       if (url.origin!=="https://local.test" || !/^(vendor\/)?[\w.-]+\.(js|css|html|svg|json)$/.test(file) || !fs.existsSync(file)) return route.abort();
-      if (file==="fresh.js") return route.fulfill({contentType:"application/javascript",body:fs.readFileSync(file,"utf8").replace("BETA_ENABLED = false","BETA_ENABLED = true")});
       return route.fulfill({path:file});
     });
     await page.goto("https://local.test/index.html");
     await page.evaluate(async()=>{
-      state.auth = {authenticated:true,userId:SCALE_EXPORT_OWNER_UID};
+      state.auth = {authenticated:true,userId:SCALE_EXPORT_OWNER_UID,accessToken:"test"};
       sb.auth.getUser = async()=>({data:{user:{id:SCALE_EXPORT_OWNER_UID}}});
-      localStorage.setItem("va_owner_family","fresh");
       await VitalArcFresh.authenticate(state.auth);
       state.settings = {display_name:"Örnek Üye"};
       document.querySelector("#auth-gate-overlay").style.display="none";

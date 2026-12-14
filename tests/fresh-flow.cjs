@@ -16,7 +16,6 @@ module.exports = async (query,group,code)=>{
       if (offline) return route.abort();
       const url = new URL(route.request().url()), file = url.pathname.slice(1);
       if (url.origin!=="https://local.test" || !(assets.includes(file)||file==="sw.js")) return route.abort();
-      if (file==="fresh.js") return route.fulfill({contentType:"application/javascript",body:fs.readFileSync(file,"utf8").replace("BETA_ENABLED = false","BETA_ENABLED = true")});
       return route.fulfill({path:file});
     });
     await context.exposeFunction("localRpc",async(name,p)=>{
@@ -37,9 +36,8 @@ module.exports = async (query,group,code)=>{
     await page.waitForFunction(async files=>navigator.serviceWorker.controller &&
       (await Promise.all(files.map(f=>caches.match("./"+f)))).every(Boolean),assets,{timeout:7000});
     await page.evaluate(async()=>{
-      state.auth={authenticated:true,userId:SCALE_EXPORT_OWNER_UID};
+      state.auth={authenticated:true,userId:SCALE_EXPORT_OWNER_UID,accessToken:"test"};
       sb.auth.getUser=async()=>({data:{user:{id:SCALE_EXPORT_OWNER_UID}}});
-      localStorage.setItem("va_owner_family","fresh");
       await VitalArcFresh.authenticate(state.auth);
       if(!VitalArcFresh.active()) throw Error("Yerel sahip erişimi");
       state.settings={display_name:"Örnek"};
