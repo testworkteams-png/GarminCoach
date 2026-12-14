@@ -33,6 +33,9 @@ module.exports = async page => {
         check(!q("#fs-workouts em") && box.textContent.includes("5:00 /km") && box.textContent.includes("12 km/sa"),"Birim ve kaçış");
         check(box.textContent.includes("1 / 2") && box.textContent.includes("00:50:00"),"Yük kapsamı");
         check(box.textContent.includes("0 kcal") && box.textContent.includes("42 ml/kg/dk"),"Kalori ve kondisyon");
+        q('[data-fs="sport"][data-val="running"]').click();
+        check(box.querySelectorAll(":scope > section > .fs-session").length===1,"Branş seçimi");
+        q('[data-fs="sport"][data-val=""]').click();
         q("#fs-workouts .fs-session").click();
         check(q("#selected-act-kpis").textContent.includes("5:00 /km"),"Seans");
         check(q("#wk-splits-list").textContent.split("En hızlı").length===2 && !q("#wk-splits-list details:last-child").textContent.includes("En hızlı"),"Kısmi bölüm");
@@ -42,6 +45,8 @@ module.exports = async page => {
         openWorkoutModal();
         const d = q("#fs-dialog");
         check(d.open && d.scrollWidth<=d.clientWidth+1,"Saatsiz form");
+        d.querySelector('[data-min="5"]').click();
+        check(d.querySelector('[name="minutes"]').value==="5","Hızlı süre");
         d.close();
       },theme);
       if (process.env.FRESH_SHOTS) await page.screenshot({animations:"disabled",path:"/private/tmp/va-sport-"+width+theme+".png"});

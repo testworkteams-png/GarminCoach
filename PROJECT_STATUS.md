@@ -10,7 +10,7 @@
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
 - **Güncel Service Worker Sürümü:** `vitalarc-shell-v335` (`sw.js`)
-- **Yerel v339** — `vitalarc-shell-v339` ve `v339`. Canlı v335.
+- **Yerel v340** — `vitalarc-shell-v340` ve `v340`. Canlı v335.
 - **Yerel v336 · 2026-12-14** — `sw.js` → `vitalarc-shell-v336`, `app-updater.js` → `v336`. Fresh Bugün ve Sen için 17 maddelik düzenleme tamamlandı. Canlı web v335, Edge ve veritabanı değişmedi.
 - **Canlı v335 · 2026-12-14** — Web ve PWA v335 (88ab8e5). Fresh yalnız Supabase ile doğrulanan sahipte açık. Diğer hesaplarda Profesyonel devam ediyor. Altı migrasyon ve Edge yayını tamamlandı.
 - **Yerel v334 · 2026-12-14** — Fresh 6. aşamanın yerel bütünleşik testleri tamamlandı. `sw.js` → `vitalarc-shell-v334`, `app-updater.js` → `v334`. Mücadele geri tuşu düzeltildi. Beta kapalı. Yayın, canlı migrasyon ve Edge dağıtımı yok.
@@ -713,6 +713,7 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **Yerel v340 · 2026-12-14 · Antrenman, yük ve dönem analizleri** — Hızlı branş ve süre seçimi, seans süresi, bölge ilerlemesi, kaynak bazlı yük, dünkü ölçümler, en hızlı tam tur ve günlük su toplamı. Rapor yönü yalnız yeterli eşleşmede görünür. JSC, kimlik, şerit ve yalıtılmış Chrome (Fresh ve Mücadele) geçti. Yayın yok.
 - **Yerel v339 · 2026-12-14 · Sağlık ayrıntıları ve gece karşılaştırmaları** — Uykuya aynı gün ölçümleri, dinlenik nabız ve kiloya eğri, HRV, solunum ve sıcaklığa önceki takvim günü eklendi. İlaç saatleri ve dozları ilerlemeyle, tahliller son rapor özetiyle gösterilir. JSC, kimlik, şerit ve yalıtılmış Chrome (Fresh ve Mücadele) geçti. Yayın yok.
 - **Yerel v338 · 2026-12-14 · Sağlık matrisi ve Hızlı Ekle** — Dört tarihli sağlık ölçümü, ortak ekleme ızgarası, su hedefi ve seçilen günün önceki günlerden farkı eklendi. Cihaz ekranı mevcut fotoğraf seçeneklerine gider. JSC, kimlik, şerit ve yalıtılmış Chrome (Fresh ve Mücadele) geçti. Yayın yok.
 - **Yerel v337 · 2026-12-14 · Tansiyon tekrar kontrolü** — Fresh’te aynı TSİ dakikası engellenir. Yakın saatlerde ayrı ölçüm onayı, saati düzeltme, atlama, geri alma ve bekletme var. Sunucu değişmedi. JSC, kimlik, şerit ve yalıtılmış Chrome (Fresh ve Mücadele) geçti. Yayın yok.

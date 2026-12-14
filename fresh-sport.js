@@ -34,7 +34,8 @@ window.VitalArcSport = (() => {
   const stamp = a => fmtIstanbulDateTime(a.start_time_local) + " · " + source(a);
   const sessions = items => items.map(a => `<button class="fs-session" type="button" data-fs="session" data-val="${esc(a.activity_id)}">
     <strong>${esc(a.activity_name || label(a))}</strong><small>${esc(stamp(a))}</small>
-    <span>${esc([duration(a.duration_seconds),a.distance_meters > 0 && distance(a),pace(a),known(a.training_load) && num(a.training_load," puan")].filter(Boolean).join(" · "))}</span></button>`).join("") || "Seans kaydı yok.";
+    <b>${duration(a.duration_seconds)}</b>
+    <span>${esc([a.distance_meters > 0 && distance(a),pace(a),known(a.training_load) && num(a.training_load," puan")].filter(Boolean).join(" · "))}</span></button>`).join("") || "Seans kaydı yok.";
   let filter = "", selectedDay = "", tomorrow = false, recordFilter = "", waterBusy = false;
   function reset() {
     modal.close();
@@ -57,7 +58,8 @@ window.VitalArcSport = (() => {
     const types = [...new Set(acts.map(a => a.activity_type))];
     if (!types.includes(filter)) filter = "";
     const items = acts.filter(a => !filter || a.activity_type === filter);
-    const picker = btn("preset","Saatsiz seans ekle")+`<label>Branş<select data-fs-select="sport">${option("","Tüm branşlar",!filter)}${types.map(t=>option(t,getActivityTypeMeta(t).label,t===filter)).join("")}</select></label>`;
+    const picker = btn("preset","Saatsiz seans ekle")+
+      '<div class="fs-picks">'+["",...types].map(t=>`<button type="button" class="fs-btn" data-fs="sport" data-val="${esc(t)}" aria-pressed="${t===filter}">${t ? esc(getActivityTypeMeta(t).label) : "Tümü"}</button>`).join("")+"</div>";
     if (tab === "history") {
       box.innerHTML = card("Geçmiş · "+items.length, picker + sessions(items));
       return;
@@ -92,7 +94,8 @@ window.VitalArcSport = (() => {
       "<p>Son kayıt üzerinden 48 saatlik tahmin. Yarın için yeni seans olmadığı varsayılır.</p>"+
       getStrengthPlan().map(p=>row(p.title,status(p.muscles))+btn("preset",p.title+" kaydet",p.id)).join(""))+
       card("Bölgelere göre toparlanma",(Object.keys(map).length ? '<div class="fs-plan-map">'+btn("expand","İki yüzü büyüt")+renderDualAnatomySvg(map,"recovery")+'<output data-known="'+esc(Object.keys(map).join("|"))+'"></output></div>' : "")+
-        STRENGTH_MUSCLES.map(m=>row(m,known(map[m]) ? "%"+map[m] : "Kayıt yok")).join(""));
+        STRENGTH_MUSCLES.map(m=>row(m,known(map[m]) ? "%"+map[m] : "Kayıt yok")+
+          (known(map[m]) ? `<progress aria-label="${esc(m)}" max="100" value="${map[m]}"></progress>` : "")).join(""));
   }
 
   function records(acts) {
@@ -147,14 +150,24 @@ window.VitalArcSport = (() => {
       const from = shiftIsoDate(getMondayOfWeekIso(today()),-7*i);
       const group = acts.filter(a=>day(a)>=from && day(a)<=shiftIsoDate(from,6));
       const rated = group.filter(a=>known(a.training_load));
+      const bySource = [...new Set(group.map(source))].map(name=>{
+        const subset = group.filter(a=>source(a)===name);
+        const scored = subset.filter(a=>known(a.training_load));
+        return row(name+" · "+scored.length+"/"+subset.length+" puanlı",num(scored.length ? sum(scored,"training_load") : null," puan")+" · "+duration(sum(subset,"duration_seconds")));
+      }).join("");
       return fold(fmtDateDmy(from)+" · "+num(rated.length?sum(rated,"training_load"):null," puan")+" · "+rated.length+"/"+group.length+" puanlı",
-        row("Puanlı seans",rated.length+" / "+group.length)+row("Kayıtlı süre",duration(sum(group,"duration_seconds")))+sessions(group));
+        row("Puanlı seans",rated.length+" / "+group.length)+row("Kayıtlı süre",duration(sum(group,"duration_seconds")))+bySource+sessions(group));
     }).join("");
     const readiness = extra(now).training_readiness;
     const caps = GarminProfile.resolveEffectiveCapabilities(state.settings || {},bio);
     const device = !isHcAccount() && caps.training_readiness!==false && readiness ?
       (known(readiness.score)?row("Garmin · Hazırlık",num(readiness.score," / 100")):"")+
       (known(readiness.recovery_time_min)?row("Kayıt anında toparlanma",num(readiness.recovery_time_min," dk")):"") : "";
+    const yesterday = bio.find(r=>r.log_date===shiftIsoDate(today(),-1));
+    const compare = [["Uyku","sleep_seconds",""],["Gece HRV","hrv_nightly_avg"," ms"],["Dinlenik nabız","rhr"," bpm"]].map(([name,k,u])=>{
+      const show = r => !known(r?.[k]) ? "—" : k==="sleep_seconds" ? duration(r[k]) : num(r[k],u);
+      return row(name,show(yesterday)+" → "+show(now));
+    }).join("");
     const before = device+(device && readiness.timestamp ? row("Garmin kaydı",fmtIstanbulDateTime(readiness.timestamp)) : "")+bio.map(r=>row(fmtDateDmy(r.log_date),[duration(r.sleep_seconds),num(r.hrv_nightly_avg," ms"),num(r.rhr," bpm")].join(" · "))).join("");
     const fitness = (can("history_extended") ? [30,90] : [7]).map(n=>{
       const rows = recent(n).filter(r=>r.vo2_max>0);
@@ -172,7 +185,7 @@ window.VitalArcSport = (() => {
       ["active","total","base"].map((k,i)=>row(["Aktif","Toplam","Bazal"][i]+" · "+closed.filter(c=>known(c[k])).length+" tam gün",num(average(closed,k)," kcal"))).join("")+
       calories.map(c=>fold(fmtDateDmy(c.date)+" · Aktif "+num(c.active," kcal"),row("Toplam",num(c.total," kcal"))+row("Bazal",num(c.base," kcal"))+
         Object.entries(c.date===today()?{}:c.sources||{}).map(([pkg,v])=>row(activitySourceLabel(pkg),"Aktif "+num(v?.a," kcal")+" · Toplam "+num(v?.t," kcal"))).join(""))).join("");
-    return fold("Antrenman öncesi","Uyku · Gece HRV · Dinlenik nabız"+(before||"<p>Kayıt yok.</p>"))+
+    return fold("Antrenman öncesi","Dün → Bugün"+compare+fold("Son 7 gün · Uyku, HRV ve nabız",before||"<p>Kayıt yok.</p>"))+
       fold("Hava ve giyim",weather(now))+fold("Hedeflerim",targets)+
       fold("Antrenman yükü · Tüm branşlar","Yüklü seanslar · Hafta başlangıcı"+load)+
       fold("Kondisyon · VO₂ Max · "+num(recent(can("history_extended")?90:7).find(r=>r.vo2_max>0)?.vo2_max," ml/kg/dk"),"Tarihler kayıt günüdür. Aynı tahmin sonraki günlere taşınabilir."+fitness)+
@@ -243,12 +256,14 @@ window.VitalArcSport = (() => {
     const cycling = isCyclingActivity(a);
     const full = items.filter(x=>x.dist_m>=990 && x.dist_m<=1010 && x.pace_s_km>0);
     const best = full.length>=2 ? Math.min(...full.map(x=>x.pace_s_km)) : null;
-    box.innerHTML = `<div class="fs-table"><b>Mesafe</b><b>${cycling?"km/sa":"Tempo/km"}</b><b>bpm</b><b>↑ m</b><b>↓ m</b></div>`+
+    const winners = items.flatMap((x,i)=>full.includes(x) && Number(x.pace_s_km)===best ? [i+1] : []);
+    box.innerHTML = (best ? row("En hızlı tam kilometre · "+winners.join(", ")+". tur",cycling ? num(Math.round(36000/best)/10," km/sa") : fmtSplitPace(best)+" /km") : "")+
+      `<div class="fs-table"><b>Mesafe</b><b>${cycling?"km/sa":"Tempo/km"}</b><b>bpm</b><b>↑ m</b><b>↓ m</b></div>`+
       items.map(x=>{
         const rate = x.pace_s_km>0 ? (cycling ? num(Math.round(36000/x.pace_s_km)/10) : fmtSplitPace(x.pace_s_km)) : "—";
         const fastest = full.includes(x) && Number(x.pace_s_km)===best;
-        return `<details><summary class="fs-table"><b>${num(x.dist_m," m")}</b><span>${rate}</span><span>${num(x.avg_hr)}</span><span>${num(x.elev_gain)}</span><span>${num(x.elev_loss)}</span></summary>
-          ${fastest?"En hızlı tam kilometre":""}${row("Süre",duration(x.dur_s))}${row("Kadans",num(x.cadence))}${row("En yüksek nabız",num(x.max_hr," bpm"))}</details>`;
+        return `<details><summary class="fs-table${fastest?" fs-fast":""}"><b>${num(x.dist_m," m")}</b><span>${rate}</span><span>${num(x.avg_hr)}</span><span>${num(x.elev_gain)}</span><span>${num(x.elev_loss)}</span></summary>
+          ${row("Süre",duration(x.dur_s))}${row("Kadans",num(x.cadence))}${row("En yüksek nabız",num(x.max_hr," bpm"))}</details>`;
       }).join("");
   }
 
@@ -260,7 +275,7 @@ window.VitalArcSport = (() => {
     el("rehydration-daily-badge").textContent = current && loaded ? "Bugün "+num(state.hydrationTodayMl," ml") : "";
     el("rehydration-panel").innerHTML = (target>0 ? row("Tahmini ek miktar",num(target," ml")) : "")+
       (current ? row("Seansa bağlı · Günlük toplama dahil",loaded ? num(sum(logs,"amount_ml")," ml") : "—")+
-        btn("water","250 ml ekle",a.activity_id)+(state.hydrationLastAdd?.activityId===Number(a.activity_id)?btn("unwater","Geri al",a.activity_id):"")
+        (loaded ? row("Bugünkü toplam",num(state.hydrationTodayMl," ml")) : "")+btn("water","250 ml ekle",a.activity_id)+(state.hydrationLastAdd?.activityId===Number(a.activity_id)?btn("unwater","Geri al",a.activity_id):"")
         : "Su yalnız bugünkü seansa eklenebilir.");
   }
 
@@ -325,7 +340,7 @@ window.VitalArcSport = (() => {
       const daily = matched.map(([x,y])=>row(range(x.log_date,x.log_date)+" / "+fmtDateDmy(y.log_date),fmt(x[key])+" / "+fmt(y[key]))).join("");
       const max = Math.max(1,...a.map(r=>r[key]));
       const graph = [...a].reverse().map(r=>row([fmtDateDmy(r.log_date),sourceNames(r)].filter(Boolean).join(" · "),fmt(r[key]))+`<progress aria-label="${name}" value="${Number(r[key])}" max="${max}"></progress>`).join("");
-      return fold(name+" · "+fmt(average(a,key))+" · "+a.length+" gün",trend+
+      return fold(name+" · "+fmt(average(a,key))+" · "+a.length+" gün"+(valid ? " · "+trend : ""),trend+
         (valid?row("Aynı sıra · "+matched.length+" gün",fmt(left)+" / "+fmt(right)):"")+
         (graph?fold("Grafikte incele",graph+(daily?fold("Gün gün karşılaştır",daily):"")):"Kayıt yok."));
     }).join("");
@@ -344,6 +359,7 @@ window.VitalArcSport = (() => {
       <label>Tarih<input type="date" name="date" required min="2000-01-01" max="${today()}" value="${today()}"></label>
       <label>Başlangıç · TSİ<input type="time" name="start" required></label>
       <label>Süre · dk<input type="number" name="minutes" required min="1" max="720"></label>
+      <div class="fs-picks"><button type="button" class="fs-btn" data-min="-5">−5 dk</button><button type="button" class="fs-btn" data-min="5">+5 dk</button></div>
       <label>Mesafe · km (isteğe bağlı)<input type="number" name="km" min="0.001" step="0.001" max="500"></label>
       <label>Plan<select name="plan">${option("","Plansız")+plans.map(p=>option(p.id,p.title,p.id===preset)).join("")}</select></label>
       <label>Toplam set (isteğe bağlı)<input name="sets" type="number" min="1" max="100"></label>
@@ -359,6 +375,7 @@ window.VitalArcSport = (() => {
       separate = false;
       submit.textContent = "Kaydet";
       message.replaceChildren();
+      [...sports.children].forEach((b,i)=>b.setAttribute("aria-pressed",i===f.sport.selectedIndex));
       const strength = f.sport.value==="strength_training";
       for (const field of [f.km,f.plan,f.sets]) {
         field.parentElement.hidden = field.disabled = field===f.km ? strength : !strength || (field===f.plan && !plans.length);
@@ -369,6 +386,22 @@ window.VitalArcSport = (() => {
       f.minutes.setCustomValidity(end>Date.now() ? "Bitiş gelecekte olamaz." : "");
       form.querySelector("p").textContent = Number.isFinite(end) ? "Bitiş "+fmtIstanbulDateTime(end)+(rate?" · "+rate:"")+(end>Date.now()?" · Bitiş gelecekte olamaz.":""):"";
     }
+    const sports = document.createElement("div");
+    sports.className = "fs-picks";
+    f.sport.parentElement.after(sports);
+    for (const item of f.sport.options) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "fs-btn";
+      b.textContent = item.text;
+      b.addEventListener("click",()=>{ f.sport.value=item.value; preview(); });
+      sports.append(b);
+    }
+    f.sport.parentElement.hidden = true;
+    form.querySelectorAll("[data-min]").forEach(b=>b.addEventListener("click",()=>{
+      f.minutes.value = Math.min(720,Math.max(1,(f.minutes.valueAsNumber || 0)+Number(b.dataset.min)));
+      preview();
+    }));
     form.addEventListener("input",preview);
     preview();
     form.addEventListener("submit",async event=>{
@@ -416,11 +449,6 @@ window.VitalArcSport = (() => {
   document.addEventListener("change",e=>{
     const picker = e.target;
     if (!VitalArcFresh.active()) return;
-    if (picker.dataset.fsSelect==="sport") {
-      filter = picker.value;
-      selectedDay = "";
-      list(state.workoutSubTab);
-    }
     if (picker.dataset.fsSelect==="weather") [...picker.parentElement.nextElementSibling.children].forEach((c,i)=>c.hidden=i!==picker.selectedIndex);
   });
 
@@ -432,6 +460,11 @@ window.VitalArcSport = (() => {
     if (fs==="expand") {
       const expanded = b.closest("#wk-muscle-card,.fs-plan-map").classList.toggle("fs-large");
       b.textContent = expanded ? "Küçült" : "İki yüzü büyüt";
+    }
+    if (fs==="sport") {
+      filter = val;
+      selectedDay = "";
+      list(state.workoutSubTab);
     }
     if (fs==="preset") entry(val);
     if (fs==="undo") {
