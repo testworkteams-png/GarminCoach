@@ -36,6 +36,7 @@ Bu depo **VitalArc** (eski adıyla GarminCoach Pro) projesidir. Bu çalışma al
 - **Tetikleyici güvenliği:** `current_user` ile çağıranı kontrol eden tetikleyici/fonksiyon `SECURITY DEFINER` olamaz (tanımlayıcı yetkide `current_user` her zaman sahiptir; koruma hiç çalışmaz).
 
 ## 3. Güncel Proje Durumu
+- Antigravity’de Fresh çalışmasına devam ederken `PROJECT_STATUS.md` içindeki **Fresh · Güncel devir** ile **Fresh uygulama planı** bölümlerini birlikte oku. Eski incelemeleri güncel iş listesi olarak alma. İlk yanıtta son yayın ile yerel değişiklikleri ve bekleyen saha kontrollerini ayır.
 - Güncel mimari, canlı sürümler (`sw.js`, Edge Function sürümleri), `pg_cron` zamanlayıcıları ve sürüm geçmişi için işe başlamadan önce `PROJECT_STATUS.md` dosyasının **ilk ~130 satırını** oku. Tek doğru kaynak odur; içeriği bu dosyaya kopyalanmaz (eski kopya güncelliğini yitirdiği için kaldırıldı).
 - Ortak kurallar (sürümleme, dağıtım, doğrulama) değiştiğinde `CLAUDE.md` (Claude Code) ve `AGENTS.md` (Codex) ile senkron tut.
 
