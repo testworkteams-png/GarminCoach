@@ -35,7 +35,20 @@ window.VitalArcHealthDetail = (() => {
     document.getElementById("fh-impact").replaceChildren();
   }
   function grid() {
-    menu.innerHTML = ["heart","findings","bb","temp"].map(k =>
+    const bio = state.biometrics || [];
+    const hr = bio.find(r=>Number.isFinite(r.rhr));
+    const sleep = bio.find(r=>Number.isFinite(r.sleep_seconds));
+    const bp = !state.bpLoadError && VitalArcCardio.getBpLogs()[0];
+    const body = !GarminBodyScale.loadFailed() && GarminBodyScale.getRecords().find(r=>Number.isFinite(r.weight_kg));
+    const tiles = [
+      ["heart","Dinlenik nabız",number(hr?.rhr," bpm"),hr?.log_date],
+      ["bp","Tansiyon",bp ? bp.systolic+"/"+bp.diastolic : "—",bp && fmtIstanbulDateTime(bp.measured_at)],
+      ["sleep","Uyku",duration(sleep?.sleep_seconds),sleep?.log_date],
+      ["body","Vücut analizi",number(body?.weight_kg," kg"),body && fmtIstanbulDateTime(body.measured_at)]
+    ];
+    menu.innerHTML = tiles.map(([k,label,value,time]) =>
+      `<button type="button" class="fh-metric" data-fh="${k}" data-date="${k==="sleep" || k==="heart" ? e(time || today()) : today()}">${label}<strong>${e(value)}</strong><small>${e(time || ((k==="bp" && state.bpLoadError || k==="body" && GarminBodyScale.loadFailed()) ? "Okunamadı" : "Veri bekleniyor"))}</small></button>`).join("") +
+      ["meds","findings","bb","temp"].map(k =>
       `<button type="button" data-fh="${k}">${VitalArcFresh.icon(k === "heart" ? "hr" : k)}${titles[k] || fields[k][0]}</button>`).join("");
   }
   function open(k,d=today()) {
@@ -198,7 +211,7 @@ window.VitalArcHealthDetail = (() => {
   }
   menu.addEventListener("click",ev=>{
     const btn = ev.target.closest("[data-fh]");
-    if (btn) open(btn.dataset.fh);
+    if (btn) open(btn.dataset.fh,btn.dataset.date);
   });
   dialog.addEventListener("change",ev=>{
     const {value,dataset} = ev.target;

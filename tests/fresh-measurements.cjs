@@ -159,8 +159,10 @@ module.exports = async function (page) {
     await page.evaluate(() => {
       const root = document.querySelector("#hh-root");
       if (!root.clientWidth || root.scrollWidth > root.clientWidth+1) throw Error("Sağlık matrisi "+root.scrollWidth+" / "+root.clientWidth);
+      if (document.querySelectorAll("#fh-grid .fh-metric").length!==4) throw Error("Dört sağlık ölçümü");
       window.openQuickAddSheet();
-      document.getElementById("fm-water").open = true;
+      quickAdd("water");
+      if (!document.getElementById("fm-water").open) throw Error("Su paneli");
     });
     await page.waitForTimeout(180);
     if (process.env.FRESH_SHOTS) await page.screenshot({animations:"disabled",path:"/private/tmp/va-add"+width+".png"});

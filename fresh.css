@@ -454,3 +454,12 @@ html[data-family="fresh"] #fresh-picker .is-active { border-color: var(--sea-acc
 
 .bp-decisions:not([hidden]) { display:flex; flex-wrap:wrap; gap:6px; }
 .bp-decisions .btn { min-height:44px; white-space:normal; }
+
+.fh-grid button.fh-metric { background:var(--sea-mint); align-content:start; overflow-wrap:anywhere; }
+.fh-metric strong { font-size:1.28rem; color:var(--sea-accent); }
+.fh-metric small { font-weight:400; }
+html[data-family="fresh"] #qa-menu-view:not(.hidden) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+html[data-family="fresh"] #qa-menu-view .qa-grid { display:contents; }
+html[data-family="fresh"] #qa-menu-view .qa-group-label { display:none; }
+html[data-family="fresh"] #qa-menu-view :is(.qa-photo-row,.qa-foot,#fm-water) { grid-column:1/-1; }
+html[data-family="fresh"] #fm-water:not([open]) { display:none; }

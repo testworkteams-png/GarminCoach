@@ -209,11 +209,14 @@ window.VitalArcFresh = (() => {
     const series = days(state.biometrics || []);
     const dates = series.map((_,i) => shiftIsoDate(getIstanbulTodayIso(), i-6));
     const values = series.map(r => key === "bb" ? r?.raw_payload?.telemetry_extra?.bb_current ?? r?.body_battery_max : r?.[field]);
-    const reference = values.slice(0,6).filter(Number.isFinite);
+
     const unit = {sleep:"",hrv:" ms",hr:" bpm",resp_spo2:" %",today_live:" adım"}[key] || "";
     const format = v => !Number.isFinite(v) ? "—" : key === "sleep" ? fmtSleepHoursCompact(v) : arNum(v,Number.isInteger(v) ? 0 : 1)+unit;
     const label = tile.querySelector(".vital-tile-lbl").textContent;
     function draw(index) {
+      const reference = values.slice(0,index).filter(Number.isFinite);
+      const average = reference.reduce((a,b)=>a+b,0)/reference.length;
+      const delta = values[index]-average;
       const row = series[index], extra = row?.raw_payload?.telemetry_extra;
       const sourceKey = {today_live:"steps",hr:"rhr",resp_spo2:"spo2"}[key] || key;
       const source = extra?.field_sources?.[sourceKey]?.s?.join(" + ") ||
@@ -226,7 +229,7 @@ window.VitalArcFresh = (() => {
         ${field === "steps" && index === 6 ? `<p>Bugünkü hedef · ${arNum(getUserGoals().steps)} adım</p>` : ""}
         <div class="fm-days">${dates.map((d,i) => `<button data-day="${i}" aria-pressed="${index === i}" aria-label="${d} · ${format(values[i])}">
           <i style="height:${values[i] == null ? 0 : Math.max(3,90*values[i]/Math.max(1,...values.filter(Number.isFinite)))}px"></i>${d.slice(-2)}</button>`).join("")}</div>
-        <section class="fm-card">${dates[0]} – ${dates[5]}<p>${reference.length ? reference.length+" kayıtlı gün ortalaması · "+format(reference.reduce((a,b)=>a+b,0)/reference.length) : "Karşılaştırma verisi yok"}</p>${stages}</section>
+        <section class="fm-card">Önceki günler<p>${reference.length ? reference.length+" kayıtlı gün ortalaması · "+format(average) : "Karşılaştırma verisi yok"}${Number.isFinite(values[index]) && reference.length ? "<br>Fark · "+(delta<0?"−":delta>0?"+":"")+format(Math.abs(delta)) : ""}</p>${stages}</section>
         ${key === "today_live" ? "" : '<button type="button" class="btn" data-health-detail>Günü incele</button>'}
         <button type="button" data-graph class="btn btn-primary">Ayrıntılı grafiği aç</button>`;
     }

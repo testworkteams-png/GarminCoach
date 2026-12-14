@@ -8586,6 +8586,14 @@ window.quickAdd = function (kind) {
   const closeSheet = () => window.closeQuickAddSheet?.();
   const cardio = window.VitalArcCardio;
   switch (kind) {
+    case "photo":
+      document.querySelector(".qa-photo-btn").focus();
+      document.querySelector(".qa-photo-row").scrollIntoView({block:"center"});
+      return;
+    case "water":
+      waterPanel.open = true;
+      waterPanel.scrollIntoView({block:"start"});
+      return;
     case "bp": {
       quickAddSetView("bp");
       const dt = document.getElementById("qa-bp-dt");
@@ -10718,6 +10726,11 @@ async function undoLastHydration() {
 }
 const waterPanel = document.getElementById("fm-water");
 function waterSummary() {
+  const goal = VitalArcWidgets.waterGoal(state);
+  const ml = state.hydrationTodayMl;
+  document.getElementById("fm-water-total").textContent = state.waterLoaded && state.hydrationDay===getIstanbulTodayIso() && Number.isFinite(ml)
+    ? `Bugün ${ml} / ${goal.total} ml · Kalan ${Math.max(0,goal.total-ml)} ml · Temel ${goal.base} ml · Antrenman +${goal.sport} ml`
+    : "Bugünkü su kaydı bekleniyor";
   document.getElementById("fm-water-week").textContent = "Son 7 gün · " + (Object.entries(state.waterDays || {}).sort().reverse()
     .map(([d,ml]) => d.slice(5)+" · "+ml+" ml").join(" / ") || "Kayıt yok");
   waterPanel.querySelector('[data-water="undo"]').disabled = !state.hydrationLastAdd;
