@@ -1330,6 +1330,7 @@ function renderHomeLiveCockpit(latest) {
 
   if (!latest) {
     if (vitalsStripEl) vitalsStripEl.innerHTML = "";
+    if (window.VitalArcFresh?.active()) document.getElementById("home-today-steps").classList.add("hidden");
     if (metaEl) metaEl.textContent = "İlk saat verisi bekleniyor";
     if (liveGridEl) {
       liveGridEl.innerHTML = `<p class="card-sub">Henüz biyometri verisi yok. Ayarlar → Bağlantılar bölümünden saat bağlantını yap; veriler bağlantıdan sonra birkaç dakika içinde otomatik gelir.</p>`;
@@ -1583,7 +1584,7 @@ function renderHomeLiveCockpit(latest) {
         key: "sleep",
         label: "Uyku",
         val: fmtSleepHoursCompact(nightRec.sleep_seconds),
-        sub: `Skor ${sleepScore ?? "--"}${sleepDeltaTxt}${nightSuffix}`,
+        sub: `Skor ${sleepScore ?? "--"}${fresh && nightPrev?.log_date !== shiftIsoDate(getIstanbulTodayIso(), -1) ? "" : sleepDeltaTxt}${nightSuffix}`,
         subColor: sleepScore != null && sleepScore < 60 ? toneText(sleepColor) : "var(--text-secondary)",
       }, nightRec, "sleep"),
       hrv: withSrc({
@@ -1711,14 +1712,15 @@ function renderHomeLiveCockpit(latest) {
     }
     if (fresh && (todayRec.steps == null || todayRec.log_date !== getIstanbulTodayIso())) {
       const steps = picked.find((v) => v.key === "today_live");
-      if (steps) Object.assign(steps, { val: "—", sub: "Veri bekleniyor" });
+      if (steps && todayRec.steps == null) Object.assign(steps, { val: "—", sub: "Veri bekleniyor" });
+      else if (steps) Object.assign(steps, { val: Number(todayRec.steps).toLocaleString("tr-TR"), sub: todayDateShort });
     }
     vitalsStripEl.innerHTML = picked
       .map(
         (v) => `
       <button type="button" class="vital-tile"${fresh ? ` data-vital="${escapeHtml(v.key)}"` : ""} data-on-click="focusHomeMetric('${escapeHtml(v.key)}')"${v.title ? ` title="${escapeHtml(v.title)}"` : ""}>
         <span class="vital-tile-lbl">${fresh ? VitalArcFresh.icon(v.key) : ""}${escapeHtml(v.label)}</span>
-        <strong class="vital-tile-val">${escapeHtml(v.val)}</strong>
+        <strong class="vital-tile-val">${fresh ? VitalArcFresh.value(v) : escapeHtml(v.val)}</strong>
         ${fresh ? VitalArcFresh.trend(v.key, allBio, todayStepPct) : ""}
         <span class="vital-tile-sub" style="color:${v.subColor};">${escapeHtml(v.sub)}</span>
       </button>`
@@ -12146,7 +12148,7 @@ function initCapacitorBackButton() {
         if (state._activeTab === "dashboard" && !document.getElementById("fresh-week-detail").hidden) return document.getElementById("fresh-week").click();
         if (state._activeTab === "settings") {
           if (!document.getElementById("fresh-preview").hidden) return document.getElementById("fresh-dismiss").click();
-          if (document.getElementById("me-settings-search").value) return window.openProfileTab("me");
+          if (!document.getElementById("fresh-search-back").hidden) return document.getElementById("fresh-search-back").click();
         }
       }
       if (window.VitalArcReturnPill?.goBack?.()) return;

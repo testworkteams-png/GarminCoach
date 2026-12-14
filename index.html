@@ -506,6 +506,7 @@
         <!-- Frameless Chronometer Readiness Band -->
         <div class="readiness-hero-card" id="home-readiness-hero">
           <button type="button" class="fresh-only" id="fresh-week" aria-expanded="false" aria-controls="fresh-week-detail"></button>
+          <button type="button" id="fresh-connect" class="fresh-only" hidden data-on-click="openMeSettings('connections')"></button>
           <div class="fresh-only" id="fresh-week-detail" hidden>
             <div id="fresh-values"></div>
             <button type="button" class="btn" data-on-click="openDailyReportView()">Günlük raporu aç</button>
@@ -556,7 +557,7 @@
         <div class="card home-bars-card home-bars-accordion" id="home-bars-card">
           <div class="home-bars-acc-head">
             <button type="button" class="home-bars-acc-toggle" id="home-bars-acc-toggle" data-on-click="toggleHomeBarsAccordion()" aria-expanded="false" aria-controls="home-bars-acc-body">
-              <span class="card-title"><span class="pro-only">Biyometri</span><span class="fresh-only">Ölçümler</span></span>
+              <span class="card-title"><span class="pro-only">Biyometri</span><span class="fresh-only" id="fresh-measures">Ölçümler</span></span>
               <span class="home-bars-acc-right">
                 <span class="fresh-only">Tümü</span><span class="home-bars-count-pill pro-only">12 metrik</span>
                 <span class="home-bars-acc-chevron" aria-hidden="true"></span>
@@ -573,6 +574,7 @@
               </div>
             </div>
           </div>
+          <button type="button" id="fresh-report" class="fresh-only">Haftalık rapor <span aria-hidden="true">→</span></button>
         </div>
 
         <!-- Immunity Radar Accordion (Adaptive: compact when safe, auto-promoted when elevated) -->
@@ -1792,6 +1794,7 @@
 
       <!-- TAB 5: AYARLAR (v103 — TİTANYUM KRONOMETRE YENİDEN MİMARİSİ) -->
       <section id="tab-settings" class="tab-panel">
+        <button type="button" class="fresh-only" id="fresh-search-back" hidden>‹ Aramaya dön</button>
         <div class="st-shell">
           <!-- 4'LÜ SEGMENTLİ ALT SEKME ÇUBUĞU -->
           <div class="st-sub-nav" id="settings-sub-nav" role="tablist" aria-label="Ayarlar Kategorileri">
@@ -2091,8 +2094,8 @@
                   <div id="fresh-picker" hidden>
                     <div class="st-toggle-title">Tasarım</div>
                     <div class="st-seg" role="group" aria-label="Tasarım">
-                      <button type="button" class="st-seg-btn" data-family="professional">Profesyonel</button>
-                      <button type="button" class="st-seg-btn" data-family="fresh">Fresh · Deniz</button>
+                      <button type="button" class="st-seg-btn" data-family="professional"><span class="fresh-only family-sample" aria-hidden="true">82</span>Profesyonel</button>
+                      <button type="button" class="st-seg-btn" data-family="fresh"><span class="fresh-only family-sample" aria-hidden="true">82</span>Fresh · Deniz</button>
                     </div>
                     <label class="fresh-only"><input type="checkbox" id="fresh-show-signature" /> İmza başlığını göster</label>
                   </div>
@@ -3031,7 +3034,9 @@
           <div class="me-head-meta">
             <div class="me-head-name" id="me-name">Hesabım</div>
             <div class="me-head-sub" id="me-sub">Profil yükleniyor...</div>
+            <button type="button" class="fresh-only" id="fresh-member" data-on-click="openMeSettings('account')"></button>
           </div>
+          <button type="button" class="fresh-only" id="fresh-medal" data-zodiac-open aria-label="Burç kartını aç" hidden></button>
         </div>
 
         <!-- v225 — Cihazlarım (me-hub.js) -->
@@ -3041,7 +3046,12 @@
         </div>
         <div class="me-group-card hh-group-card" id="me-devices"></div>
 
-        <h3 class="me-group-title">Raporlar</h3>
+        <div class="fresh-only" id="fresh-personal">
+          <h3 class="me-group-title">Kişiselleştirme</h3>
+          <button type="button" id="fresh-look">Tema ve görünüm <span aria-hidden="true">›</span></button>
+          <button type="button" data-on-click="openMeSettings('notifications')">Bildirimler <span aria-hidden="true">›</span></button>
+        </div>
+        <h3 class="me-group-title"><span class="pro-only">Raporlar</span><span class="fresh-only">Verilerim</span></h3>
         <div class="me-report-grid" id="me-report-grid">
           <button type="button" class="me-report-tile" data-me-report="daily"><strong>Gün</strong><span id="me-rep-daily">bugün</span></button>
           <button type="button" class="me-report-tile" data-me-report="weekly"><strong>Hafta</strong><span id="me-rep-weekly">bu hafta</span></button>
@@ -3077,7 +3087,7 @@
           <button type="button">Saat bağla</button>
           <button type="button">Kartları düzenle</button>
         </div>
-        <div class="me-group-card hh-group-card hidden" id="me-search-results"></div>
+        <div class="me-group-card hh-group-card hidden" aria-live="polite" id="me-search-results"></div>
         <div class="me-group-card quick-actions-list" id="me-settings-list">
           <button type="button" class="quick-action-item" data-on-click="openMeSettings('connections')">
             <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="M9 8h6M9 12h6"/></svg></span>

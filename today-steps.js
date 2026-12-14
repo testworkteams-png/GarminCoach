@@ -253,7 +253,8 @@
     card.classList.remove("hidden");
     // v292 — Hepsi tamamsa kart tek satıra küçülür (yerinde kalır); "Aç" o gün için tam haline döndürür.
     // Bir adımın işareti kaldırılınca kendiliğinden tam hale döner.
-    const compact = doneN === steps.length && !expandedToday(D);
+    const fresh = window.VitalArcFresh?.active();
+    const compact = !fresh && doneN === steps.length && !expandedToday(D);
     card.classList.toggle("is-compact", compact);
     if (compact) {
       const SHORT = { med: "ilaçlar", bp: "tansiyon", sleep: "erken yatış", walk: "yürüyüş", water: "su" };
@@ -269,7 +270,7 @@
         <span class="hh-attn-label mono">BUGÜN İÇİN ${steps.length} ADIM</span>
         <span class="ts-head-end">
           <span class="ts-count mono">${String(doneN).replace(".", ",")}/${steps.length}</span>
-          ${doneN === steps.length ? `<button type="button" class="va-df-btn" data-ts-collapse aria-label="Bugün için adımları küçült">Küçült</button>` : ""}
+          ${!fresh && doneN === steps.length ? `<button type="button" class="va-df-btn" data-ts-collapse aria-label="Bugün için adımları küçült">Küçült</button>` : ""}
         </span>
       </div>
       ${steps
@@ -278,7 +279,7 @@
             <button type="button" class="ts-check" data-ts-check="${i}" aria-pressed="${s.done}" aria-label="${esc(s.title)}: ${s.done ? "tamamlandı" : s.partial ? "kısmen tamamlandı" : "tamamlandı olarak işaretle"}"${s.auto && !s.med ? " disabled" : ""}>${TICK}</button>
             <button type="button" class="ts-body" data-ts-open="${i}">
               <strong>${esc(s.title)}</strong>
-              <span>${esc(s.why)}</span>
+              <span${s.med || s.doses ? ' class="plan-dose"' : ""}>${esc(s.why)}</span>
               ${
                 s.prog
                   ? `<span class="ts-prog"><span class="ts-prog-track"><span class="ts-prog-fill" style="width:${Math.min(100, Math.round((s.prog.min / s.prog.goal) * 100))}%"></span></span><span class="ts-prog-label mono">${s.done ? `${s.prog.min} dk tamam` : `${s.prog.min}/${s.prog.goal} dk`}</span></span>`
@@ -304,6 +305,20 @@
           </div>`
         )
         .join("")}`;
+    if (fresh) {
+      const full = card.classList.contains("plan-open");
+      const allDone = doneN === steps.length;
+      const finding = document.getElementById("home-finding-card");
+      const available = !finding.classList.contains("hidden") && !finding.classList.contains("hl-off");
+      if (!available) card.classList.remove("finding-open");
+      card.insertAdjacentHTML("beforeend", `
+        ${allDone ? '<b class="plan-complete">Bugünün planı tamamlandı</b>' : ""}
+        <div class="plan-tools">
+          <button type="button" data-plan="list" aria-expanded="${full}">${full ? "Küçült" : "Planım"} · ${String(doneN).replace(".", ",")}/${steps.length}</button>
+          ${available ? `<button type="button" data-plan="finding" aria-controls="home-finding-card" aria-expanded="${card.classList.contains("finding-open")}">Bulgu</button>` : ""}
+          ${window.VitalArcPlan.can("daily_ai") ? '<button type="button" data-plan="ai">YZ özeti</button>' : ""}
+        </div>`);
+    }
   }
 
   // v285 — günün sonucu Supabase'e (daily_step_outcomes); yalnız değiştiğinde yazılır, günün son yazımı o günün sonucudur.
@@ -380,6 +395,27 @@
   document.addEventListener("click", (ev) => {
     const t = ev.target;
     if (!t?.closest?.("#home-today-steps")) return;
+    const tool = t.closest("[data-plan]");
+    if (tool && window.VitalArcFresh?.active()) {
+      const card = tool.closest("#home-today-steps");
+      if (tool.dataset.plan === "ai") {
+        if (!window.VitalArcPlan.can("daily_ai")) return;
+        window.openDailyReportView();
+        document.getElementById("rep-details").open = true;
+        const toggle = document.getElementById("ai-acc-toggle");
+        if (toggle.getAttribute("aria-expanded") !== "true") toggle.click();
+        toggle.scrollIntoView({ block: "center" });
+      } else if (tool.dataset.plan === "list") {
+        card.classList.toggle("plan-open");
+        render();
+        card.querySelector("[data-plan=list]")?.focus({ preventScroll: true });
+      } else {
+        const open = card.classList.toggle("finding-open");
+        tool.setAttribute("aria-expanded", String(open));
+        if (open) document.getElementById("home-finding-card").scrollIntoView({ block: "center" });
+      }
+      return;
+    }
     const d = t.closest("[data-ts-dose]");
     if (d) {
       const [i, j] = d.getAttribute("data-ts-dose").split(":").map(Number);

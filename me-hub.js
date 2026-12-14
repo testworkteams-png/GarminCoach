@@ -174,11 +174,13 @@
       if (!fresh) return x.n.includes(query);
       const terms = x.n.replace(/ı/g, "i") + " " + (needs[x.title] || "");
       return words.every((word) => terms.includes(word));
-    }).slice(0, 12);
+    });
     listEl.classList.add("hidden");
     box.classList.remove("hidden");
-    box.innerHTML = hits.length
-      ? hits
+    const limit = Math.min(12, hits.length);
+    const count = hits.length > limit ? hits.length + " sonuç · ilk " + limit : hits.length + " sonuç";
+    box.innerHTML = (fresh ? `<p class="me-hit-count">${count}</p>` : "") + (hits.length
+      ? hits.slice(0, limit)
           .map(
             (x, i) => `<button type="button" class="hh-row" data-me-hit="${index.indexOf(x)}">
               <span class="hh-row-main"><span class="hh-row-name">${esc(x.title)}</span>
@@ -186,14 +188,19 @@
             </button>`
           )
           .join("")
-      : `<div class="me-search-empty">“${esc(q)}” için ayar bulunamadı.</div>`;
+      : `<div class="me-search-empty">“${esc(q)}” için ayar bulunamadı.${fresh ? " Tema, saat veya bildirim yazmayı dene." : ""}</div>`);
+    if (fresh && document.getElementById("tab-me").classList.contains("active")) {
+      document.getElementById("me-settings-search").scrollIntoView({ block: "start" });
+    }
   }
 
   function openHit(i) {
     const hit = index?.[i];
     if (!hit) return;
     window.openMeSettings?.(hit.sub);
+    back.hidden = !window.VitalArcFresh?.active();
     setTimeout(() => {
+      if (!document.getElementById("tab-settings").classList.contains("active")) return;
       const det = hit.el.closest("details");
       if (det) det.open = true;
       hit.el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -202,7 +209,27 @@
     }, 260);
   }
 
+  const back = document.getElementById("fresh-search-back");
+  back.addEventListener("click", () => {
+    window.openProfileTab("me");
+    const input = document.getElementById("me-settings-search");
+    renderSearch(input.value);
+    input.focus({ preventScroll: true });
+  });
+  document.getElementById("fresh-look").addEventListener("click", () => {
+    window.openMeSettings("general");
+    document.getElementById("fresh-picker").scrollIntoView({ block: "center" });
+  });
   function render() {
+    if (document.getElementById("tab-me").classList.contains("active")) back.hidden = true;
+    if (window.VitalArcFresh?.active()) {
+      const plan = window.VitalArcPlan;
+      const z = plan.getZodiacBadgeState();
+      const medal = document.getElementById("fresh-medal");
+      medal.hidden = !z;
+      medal.innerHTML = z ? window.GarminProfile.zodiacMedallionSvg(z.sign, z.metal) : "";
+      document.getElementById("fresh-member").textContent = plan.tierLabel(plan.getTier()) + " · Hesap ayrıntıları ›";
+    }
     renderDevices();
     renderReportSubs();
     const v = document.getElementById("me-version");

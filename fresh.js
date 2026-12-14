@@ -24,6 +24,10 @@ window.VitalArcFresh = (() => {
 
   function apply(fresh) {
     if (!fresh && nameInput.form.classList.contains("fresh-editing")) finishNameEdit();
+    if (!fresh) {
+      document.getElementById("fresh-search-back").hidden = true;
+      document.getElementById("home-today-steps").classList.remove("plan-open", "finding-open");
+    }
     root.dataset.family = fresh ? "fresh" : "professional";
     picker.querySelectorAll("[data-family]").forEach((btn) => {
       const selected = btn.dataset.family === root.dataset.family;
@@ -48,6 +52,7 @@ window.VitalArcFresh = (() => {
       window.VitalArcPickers.render();
       window.VitalArcAiSettings.render();
       renderAccount();
+      window.renderMeHub?.();
     }
   }
 
@@ -67,6 +72,10 @@ window.VitalArcFresh = (() => {
     document.getElementById("fa-hours").textContent = "";
     document.getElementById("fa-missing").textContent = "";
     picker.hidden = true;
+    document.getElementById("fresh-search-back").hidden = true;
+    document.getElementById("fresh-medal").replaceChildren();
+    document.getElementById("fresh-member").textContent = "";
+    document.getElementById("home-today-steps").classList.remove("plan-open", "finding-open");
     delete root.dataset.family;
     weekButton.replaceChildren();
     detail.hidden = true;
@@ -108,6 +117,18 @@ window.VitalArcFresh = (() => {
     document.getElementById("fresh-signature").hidden = !signature.checked;
   });
 
+  document.getElementById("fresh-report").addEventListener("click", () => {
+    document.querySelector('[data-me-report="weekly"]').click();
+  });
+
+  function value(v) {
+    const text = escapeHtml(String(v.val));
+    if (v.val === "—" || v.val === "--") return text;
+    if (v.key === "today_live") return text + " <small>adım</small>";
+    if (v.key === "bb") return text + " <small>/ 100</small>";
+    return text.replace(/\s*(s|dk|bpm|ms)\b/g, (_, unit) => " <small>" + (unit === "s" ? "sa" : unit) + "</small>");
+  }
+
   function days(rows) {
     const today = getIstanbulTodayIso();
     return Array.from({ length: 7 }, (_, i) => {
@@ -119,7 +140,21 @@ window.VitalArcFresh = (() => {
   function week(rows) {
     const series = days(rows);
     const scores = series.map((row) => row?.readiness_score);
+    const today = series[6];
+    const latest = rows[0];
+    const yesterday = series[5];
     const score = scores[6];
+    const stale = !today && !!latest;
+    const waiting = today && score == null && today.sleep_score == null && today.sleep_seconds == null;
+    const date = latest?.log_date;
+    const when = date ? date.slice(8) + "." + date.slice(5,7) + "." + date.slice(0,4) : "";
+    document.getElementById("fresh-measures").textContent = !stale ? "Ölçümler" :
+      yesterday ? "Dünkü ölçümler" : "Ölçümler · " + when;
+    const connect = document.getElementById("fresh-connect");
+    connect.hidden = !!today && !waiting;
+    const sync = document.getElementById("pill-sync-time");
+    const stamp = sync.classList.contains("hidden") ? "" : sync.textContent.trim();
+    connect.textContent = "Bağlantıyı kontrol et" + (stamp ? " · " + stamp : "") + " ›";
     const status = score == null ? "Veri bekleniyor" : document.getElementById("hero-readiness-badge").textContent;
     const bars = scores.map((n) => n == null ? '<i class="gap"></i>' :
       `<i style="height:${Math.max(3, Math.min(100, Number(n)))}%"></i>`).join("");
@@ -127,16 +162,26 @@ window.VitalArcFresh = (() => {
       <span><span class="fresh-bars" aria-hidden="true">${bars}</span>Son 7 gün ›</span>`;
     weekButton.setAttribute("aria-label", "Günlük hazırlık, " + status + ". Son 7 gün " +
       scores.map((v) => v ?? "eksik").join(", ") + ". Hazırlık ayrıntıları");
-    const today = series[6];
+    if (stale || waiting) {
+      const title = stale ? "Bugün henüz eşitlenmedi" : "Uyku kaydı bekleniyor";
+      const hint = stale ? (yesterday ? "Dünkü hazırlık" : "Son kayıt · " + when) +
+        (latest.readiness_score == null ? "" : " · " + Math.round(latest.readiness_score) + "/100") : "Veri bekleniyor";
+      weekButton.innerHTML = `<span><b>${title}</b><br>${escapeHtml(hint)}</span><span>›</span>`;
+      weekButton.setAttribute("aria-label", title + ". " + hint + ". Hazırlık ayrıntıları");
+    }
+    const extra = today?.raw_payload?.telemetry_extra;
+    const source = extra?.multi_watch?.join?.(" + ") || extra?.source_app || today?.raw_payload?.source_app;
     const inputs = [today?.body_battery_max, today?.sleep_score, today?.hrv_nightly_avg, today?.rhr];
     const parts = today && score != null ? computeClientReadinessComponents(today) : [];
     document.getElementById("fresh-values").innerHTML =
+      (parts.length ? `<p>Kaynak · ${escapeHtml(source === "all" ? "Health Connect" : source || "Belirtilmemiş")} · ${when}</p>
+        <p>Hazırlık puanı için kullanılan bileşenler ve ağırlıkları aşağıda. Eksik değerler çizgiyle gösterilir.</p>` : "") +
       '<div class="fresh-days">' + scores.map((v, i) => {
         const date = shiftIsoDate(getIstanbulTodayIso(), i - 6);
         return `<span>${date.slice(8)}.${date.slice(5,7)}<b>${v == null ? "—" : Math.round(v)}</b></span>`;
       }).join("") + "</div>" + parts.map((c, i) =>
         `<p>${escapeHtml(c.label)} <b>${inputs[i] == null ? "—" : escapeHtml(c.raw)}</b></p>`
-      ).join("");
+      ).join("") + "<p>0–44 Dinlenme · 45–59 Toparlanma · 60–79 Kontrollü · 80–100 Yeşil ışık</p>";
   }
 
   const icons = {
@@ -185,7 +230,8 @@ window.VitalArcFresh = (() => {
         ${key === "today_live" ? "" : '<button type="button" class="btn" data-health-detail>Günü incele</button>'}
         <button type="button" data-graph class="btn btn-primary">Ayrıntılı grafiği aç</button>`;
     }
-    draw(6);
+    const latestIndex = dates.indexOf(state.biometrics?.[0]?.log_date);
+    draw(latestIndex >= 0 ? latestIndex : 6);
     const handler = e => {
       const target = e.target.closest("button");
       if (!target) return;
@@ -289,5 +335,5 @@ window.VitalArcFresh = (() => {
       document.getElementById("inp-notif-time").closest(".st-group").scrollIntoView();
     }
   });
-  return { authenticate, reset, active, week, trend, icon, renderAccount, finishNameEdit, genderSkipped };
+  return { authenticate, reset, active, week, trend, icon, value, renderAccount, finishNameEdit, genderSkipped };
 })();
