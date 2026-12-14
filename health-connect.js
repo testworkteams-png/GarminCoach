@@ -243,6 +243,10 @@
       apply.textContent = "Rolleri uygula";
       apply.disabled = true;
       const effect = document.createElement("p");
+      const swap = document.createElement("button");
+      swap.type = "button";
+      swap.className = "btn";
+      swap.textContent = "Yer değiştir";
       const labels = opts.map(sourceLabel);
       const preview = () => {
         const main = first.value || autoPrimary;
@@ -254,6 +258,7 @@
         effect.textContent = "Adım önceliği · " + (main ? sourceLabel(main) : "Otomatik") +
           (backup ? " → "+sourceLabel(backup) : second.value === "none" ? " · yedek yok" : " → otomatik yedek") +
           " · Bu telefonda son 14 gün yeniden okunur.";
+        swap.disabled = !main || !backup || main===backup || !opts.includes(main) || !opts.includes(backup);
         apply.disabled = first.value === primary && second.value === secondary;
       };
       for (const el of [first,second]) {
@@ -266,7 +271,14 @@
         box.append(rank);
       }
       preview();
-      box.append(effect,apply);
+      box.append(effect,apply,swap);
+      swap.addEventListener("click",()=>{
+        const main = first.value || autoPrimary;
+        first.value = second.value || autoSecondary;
+        preview();
+        second.value = main;
+        preview();
+      });
       apply.addEventListener("click", () => {
         const b = hcBridge();
         try {

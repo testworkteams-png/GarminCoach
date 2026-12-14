@@ -72,6 +72,10 @@ module.exports = async function (page) {
       localStorage.setItem("vitalarc_hc_watch_sources", JSON.stringify(["a","b","c"].map((pkg,score)=>({pkg,score}))));
       VitalArcHC.renderConnectionCard();
       const select = document.querySelector("#sel-hc-source");
+      const swap = document.querySelector("#settings-hc-source button:last-child");
+      swap.click();
+      check(!writes && select.value==="b" && document.querySelector("#sel-hc-source-2").value==="a","Rol değişimi taslak");
+      swap.click();
       select.value = "b";
       select.dispatchEvent(new Event("change",{bubbles:true}));
       check(!writes && !document.querySelector("#sel-hc-source-2").value,"Rol önizlemesi");

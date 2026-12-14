@@ -9094,6 +9094,7 @@ function renderArchiveNow() {
 
   if (window.VitalArcFresh?.active()) {
     const coverage = new Map();
+    const byMetric = new Map();
     const record = (src,day) => {
       if (!coverage.has(src)) coverage.set(src,new Set());
       coverage.get(src).add(day);
@@ -9103,6 +9104,13 @@ function renderArchiveNow() {
       if (b?.manual) record("Elle düzeltme",day);
       if (b && (!b.manual || b.original)) {
         const extra = b.raw_payload?.telemetry_extra;
+        for (const [key,label] of [["steps","Adım"],["sleep","Uyku"],["rhr","Dinlenik nabız"],["hrv","HRV"],["spo2","SpO₂"]]) {
+          const origins = extra?.field_sources?.[key]?.s;
+          if (!Array.isArray(origins)) continue;
+          if (!byMetric.has(label)) byMetric.set(label,new Map());
+          const counts = byMetric.get(label);
+          for (const src of new Set(origins)) counts.set(src,(counts.get(src)||0)+1);
+        }
         const apps = Object.values(extra?.field_sources || {}).flatMap(f => f.s || []);
         if (!apps.length) record(extra?.source_app || b.raw_payload?.source_app || "Günlük · kaynak belirtilmemiş",day);
         apps.forEach(app => record(app,day));
@@ -9138,6 +9146,7 @@ function renderArchiveNow() {
         `<p>${escapeHtml(b.log_date)} · ${arNum(b.original[key])} → ${arNum(b[key])}</p>`).join("")}</details>`;
     });
     document.getElementById("fm-sources").innerHTML = `Son ${AR_STATE.range} gün · yüklenen kayıtlar` +
+      [...byMetric].map(([label,counts])=>`<div class="fh-row"><span>${label}</span><strong>${[...counts].map(([src,n])=>escapeHtml(src)+" · "+n+" gün").join(" / ")}</strong></div>`).join("")+
       [...coverage].map(([name,set]) => `<details><summary>${escapeHtml(name)} · ${set.size} gün</summary>${[...set].map(escapeHtml).join(" · ")}</details>`).join("") + compare + diffs.join("");
   }
 
@@ -9644,7 +9653,16 @@ function renderSettings(force = false) {
       : `<div class="st-logs-empty">Henüz senkronizasyon kaydı bulunmuyor.</div>`;
     if (window.VitalArcFresh?.active()) {
       const summary = state.syncLogsError ? "Günlük okunamadı" : latest ? formatSyncJobLabel(latest.job_type)+" · "+formatSyncLogTime(latest.created_at) : "Bu listede başarılı eşitleme yok";
+      const groups = new Map();
+      for (const log of transfers) {
+        const day = getIstanbulIsoForDate(log.created_at);
+        if (!groups.has(day)) groups.set(day,[]);
+        groups.get(day).push(log);
+      }
+      const timeline = [...groups].map(([day,list])=>`<details><summary>${escapeHtml(day)} · ${list.length} aktarım işlemi</summary>${list.map(l=>
+        `<p>${escapeHtml(getIstanbulClockStr(l.created_at))} · ${escapeHtml(formatSyncJobLabel(l.job_type))} · ${escapeHtml(l.status)}</p>`).join("")}</details>`).join("");
       logsTableEl.innerHTML = `<div class="fm-card">Son başarılı işlem · ${escapeHtml(summary)}<p>Başarılı işlem yeni ölçüm geldiğini göstermez.</p>
+        ${timeline}
         <details><summary>Kaynaklar · ${transfers.length} işlem</summary>${transfers.map(l =>
           `<p>${escapeHtml(formatSyncJobLabel(l.job_type))} · ${escapeHtml(formatSyncLogTime(l.created_at))} · ${escapeHtml(l.status)}</p>`).join("")}</details>
         <details><summary>Akış · son ${logs.length} işlem</summary>${logsTableEl.innerHTML}</details></div>`;

@@ -139,6 +139,9 @@ module.exports = async function checkAccount(page) {
     VitalArcAccountDelete.init({ isOwner: () => true, getSettings: () => state.settings });
     VitalArcAccountDelete.checkPending();
     window.openMeSettings("account");
+    document.querySelector('[data-fa-target="fm-export"]').click();
+    check($("fm-export").open && $("fm-export").querySelector("summary").textContent.includes("bölüm"),"Arşiv özeti");
+    $("fm-export").open=false;
     document.querySelector("#st-plan-section .fa-compare").open = true;
   });
   for (const width of [320, 390, 430]) {

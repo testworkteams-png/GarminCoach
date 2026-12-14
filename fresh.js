@@ -69,6 +69,7 @@ window.VitalArcFresh = (() => {
     nameInput.value = "";
     document.getElementById("fa-display").textContent = "";
     document.getElementById("fa-coach").replaceChildren();
+    archive.querySelector("summary").textContent = "JSON içeriğini seç";
     document.getElementById("fa-hours").textContent = "";
     document.getElementById("fa-missing").textContent = "";
     picker.hidden = true;
@@ -290,6 +291,7 @@ window.VitalArcFresh = (() => {
   document.getElementById("fa-cancel").addEventListener("click", finishNameEdit);
   document.querySelector(".fa-account-links").addEventListener("click", (ev) => {
     const id = ev.target.dataset.faTarget;
+    if (id==="fm-export") document.getElementById(id).open = true;
     if (id) document.getElementById(id)?.scrollIntoView({ block: "start" });
   });
   document.getElementById("fa-weather").addEventListener("click", () => {
@@ -305,8 +307,15 @@ window.VitalArcFresh = (() => {
   function genderSkipped() {
     return active() && localStorage.getItem("va_owner_gender_skipped") === "1";
   }
+  const archive = document.getElementById("fm-export");
+  function archiveSummary() {
+    if (active()) archive.querySelector("summary").textContent =
+      "JSON · Tüm dönemler · "+archive.querySelectorAll("input:checked").length+" bölüm seçili";
+  }
+  archive.addEventListener("change",archiveSummary);
   function renderAccount() {
     if (!active()) return;
+    archiveSummary();
     if (!nameInput.form.classList.contains("fresh-editing")) finishNameEdit();
     const p = window.VitalArcPlan;
     const coach = document.getElementById("fa-coach");
@@ -315,9 +324,10 @@ window.VitalArcFresh = (() => {
     const hours = (Array.isArray(slots) ? slots : []).filter((slot) =>
       !slot.day_offset && parseInt(slot.hour, 10) >= getIstanbulHour() && slot.temp_c != null
     ).slice(0, 3);
-    document.getElementById("fa-hours").textContent = hours.length
-      ? hours.map((s) => s.hour + " · " + Math.round(s.temp_c) + "°").join("   ")
-      : "Bugün için saatlik tahmin bekleniyor.";
+    const city = state.settings?.manual_city_override;
+    document.getElementById("fa-hours").textContent = (city ? city+" · Sabit şehir" : "Otomatik konum")+
+      " · "+(hours.length ? hours.map((s) => s.hour + " · " + Math.round(s.temp_c) + "°").join("   ")
+      : "Bugün için saatlik tahmin bekleniyor.");
     document.getElementById("fa-weather").disabled = !hours.length;
     const sources = [
       ["Uyku", data?.sleep_seconds], ["Nabız", data?.rhr], ["HRV", data?.hrv_nightly_avg],

@@ -140,7 +140,13 @@ window.FreshReminders = (() => {
     const last = state.lastWaterAt;
     const workout = state.activities?.find(a=>getIstanbulIsoForDate(a.start_time_local)===today());
     const left = movement(p.clock);
-    info.textContent = (!state.waterLoaded?"Su kayıtları alınamadı":last?"Son su kaydı · "+getIstanbulClockStr(new Date(last).toISOString()):"Bugün su kaydı yok")+
+    const loaded = state.waterLoaded && state.hydrationDay===today();
+    const goal = VitalArcWidgets.waterGoal(state).total;
+    const next = loaded && p.water!=="0" && state.hydrationTodayMl<goal ?
+      (p.water==="fixed" || !last ? at(today(),p.time) : last+Number(p.water)*60000) : null;
+    info.textContent = (loaded ? "Bugün "+state.hydrationTodayMl+" / "+goal+" ml · " : "")+
+      (next>Date.now() && getIstanbulIsoForDate(next)===today() && next>last ? "Planlanan saat "+getIstanbulClockStr(next)+" · " : "")+
+      (!loaded?"Su kayıtları alınamadı":last?"Son su kaydı · "+getIstanbulClockStr(new Date(last).toISOString()):"Bugün su kaydı yok")+
       (workout ? state.waterSessions?.has(String(workout.activity_id))?" · Antrenman su kaydı var.":" · Bugün antrenman kaydın var.":"")+
       (!p.move?"":left==null?" · Mola için kontrol saatinde güncel adım gerekiyor":left<=0?" · Hedef tamamlandı":" · Son kayda göre kalan "+left+" adım. Ara hedef +"+Math.min(left,200)+" adım.");
     renderNotifications();
