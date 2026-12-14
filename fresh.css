@@ -381,7 +381,8 @@ html[data-family="fresh"] #ch-root .ch-dot { cursor: pointer; }
 html[data-family="fresh"] #ch-root .ch-track-big { font: 700 28px "IBM Plex Sans",sans-serif; }
 html[data-family="fresh"] #ch-root .ch-inline { flex-wrap: wrap; }
 .fc-person { display: grid; grid-template-columns: 1fr auto; gap: 6px; background: var(--sea-mint); padding: 14px; border-radius: 16px; }
-.fc-person b { grid-column: 1/-1; font-size: 1.35rem; color: var(--sea-accent); }
+.fc-person > div { min-width:0; }
+.fc-person b { display:block; overflow-wrap:anywhere; font-size: 1.35rem; color: var(--sea-accent); }
 .fc-podium { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: end; text-align: center; gap: 6px; margin: 22px 0; }
 .fc-podium div { display: grid; gap: 5px; font-size: .8rem; }
 .fc-podium strong { padding: 10px 0; border-radius: 14px 14px 4px 4px; font-size: 1.5rem; height: 80px; color: var(--sea-accent); background: var(--sea-mint); }
@@ -476,3 +477,6 @@ html[data-family="fresh"] #fm-water:not([open]) { display:none; }
 .fs-session b { grid-area:1/2; color:var(--sea-accent); font-variant-numeric:tabular-nums; }
 .fs-session :is(small,span) { grid-column:1/-1; }
 #fs-workouts progress { width:100%; height:8px; accent-color:var(--sea-accent); }
+
+.fc-win { padding:14px; font-size:1.15rem; font-weight:650; border-radius:14px; color:var(--sea-accent); background:var(--sea-mint); }
+html[data-family="fresh"] #ch-root .ch-dot line { pointer-events:none; }

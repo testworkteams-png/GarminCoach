@@ -1444,6 +1444,7 @@
   function closeQuickAddSheet() {
     const sheet = document.getElementById("quick-add-sheet");
     if (sheet) sheet.classList.remove("open");
+    if (window.VitalArcFresh?.active()) document.getElementById("fm-water").open = false;
   }
 
   function openScaleModal(prefill, source) {

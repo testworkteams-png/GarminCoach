@@ -124,11 +124,16 @@
     const full = d.action==="join" && d.member_count>=20;
     const first = String(state.settings?.display_name||"").trim().split(/\s+/)[0] || "Üye";
     const notify = state.settings?.notif_prefs?.challenge===true;
+    const day = getIstanbulTodayIso();
+    const record = state.biometrics?.find(r=>r.log_date===day);
+    const steps = record && !record.steps_manual && Number.isFinite(record.steps) ? fmt(record.steps) : "—";
     return `<section class="fm-card"><small>${create?"Yeni grup":"Haftalık adım yarışı"}</small>
       <h2>${esc(create?d.value:d.group_name)}</h2>
       <p>${create?"En fazla 20 üye":fmt(d.member_count)+" / 20 üye"} · Haftalık hedef ${fmt(d.weekly_goal)}</p>
       <div class="fc-person"><strong>${esc(first)}</strong><span>${esc(state.settings?.device_brand||"Saat")}</span>
-        <b>${d.my_steps==null?"Henüz kayıt yok":fmt(d.my_steps)+" adım"}</b></div>
+        <div><small>Bugün · adım</small><b>${steps}</b></div>
+        <div><small>Hafta · adım</small><b>${d.my_steps==null?"—":fmt(d.my_steps)}</b></div></div>
+      <p>Bugün cihazda yüklü kayıt, hafta ise grup önizlemesindeki toplamdır.</p>
       <p>Adın benzerse soyadının ilk harfi eklenebilir. Grup üyeleri saat markanı, haftalık ve günlük adımlarını, sıranı, kupalarını ve son kayıt güncellemesini görür.</p>
       <details><summary>${weekLabel(d.week_start)} · Zaman</summary>
         Pazartesiden pazara, katılmadan önceki günler dahil. Saatin eşitleme anı ile günlük kaydın güncellenme zamanı farklı olabilir. Elle işaretli adımlar sayılmaz.</details>
@@ -150,6 +155,7 @@
     }).join("");
     return `<section class="fm-card"><h2>${start && start!==latest?"Son kayıtlı sonuç":"Haftalık sonuç"}</h2>
       ${weekLabel(start||latest)}
+      ${winner()?.is_me ? '<p class="fc-win">Şampiyon sensin</p>' : ""}
       ${start?`<div class="fc-podium">${places}</div>`:"<p>Kesinleşmiş sonuç bulunamadı.</p>"}
       ${start && start!==latest?"<p>Bu sonuç daha eski bir haftaya ait.</p>":""}
       <p>Sonuçlar pazartesi 09.00 TSİ’de hazırlanır. Kupa için en az iki katılımcı ve pozitif lider toplamı gerekir. Eşitlikte önce katılan öndedir.</p>
@@ -399,16 +405,30 @@
     if (meIdx >= 5) shown = rows.slice(0, 5).concat(rows[meIdx]);
     else if (rows.length > 5) shown = rows.slice(0, 6);
     const last = [-1, -1, -1]; // her şeritteki son noktanın konumu (oran)
+    const placed = [];
     const dots = shown
       .map((r) => {
         const f = Math.max(0, Math.min(0.95, (Number(r.steps) || 0) / lap));
         let lane = 0;
         while (lane < 2 && last[lane] >= 0 && last[lane] - f < 0.04) lane += 1;
         last[lane] = f;
+        let offset = "";
+        if (fresh()) {
+          lane = 0;
+          const [x,y] = lanePoint(f);
+          // Gerçek konum sabit kalır. Yalnız yakın etiketleri pist boyunca ayır.
+          for (const shift of [0,-1,1,-2,2,-3,3,-4,4,-5,5]) {
+            const [u,v] = lanePoint(f+shift*0.036);
+            if (placed.some(([a,b])=>Math.hypot(u-a,v-b)<25)) continue;
+            placed.push([u,v]);
+            if (shift) offset = `<line x2="${u-x}" y2="${v-y}" stroke="currentColor" stroke-opacity=".45" stroke-width="1.5"/><g transform="translate(${u-x} ${v-y})">`;
+            break;
+          }
+        }
         const letter = r.is_me ? "S" : String(r.display_name || "?").trim().charAt(0).toLocaleUpperCase("tr-TR") || "?";
         const jump = fresh() ? `data-ch-act="days" data-ch-ref="${esc(r.member_ref)}" role="button" tabindex="0" aria-label="${esc(r.is_me?"Sen":r.display_name)} · Günlük adımlar"` : "";
         return `<g ${jump} class="ch-dot${r.is_me ? " is-me" : ""}" data-ref="${esc(r.member_ref)}" data-f="${f.toFixed(4)}" data-r="${LANE_R[lane]}" transform="${at(f, LANE_R[lane])}">
-            <circle r="11" /><text y="4" text-anchor="middle">${esc(letter)}</text>
+            ${offset}<circle r="11" /><text y="4" text-anchor="middle">${esc(letter)}</text>${offset?"</g>":""}
           </g>`;
       })
       .reverse() // önde olanlar üstte çizilsin
@@ -444,7 +464,8 @@
         <text class="ch-track-sub" x="170" y="98" text-anchor="middle">${sub}</text>
         ${dots}
       </svg>
-      <div class="ch-legend mono">${legend}</div>`;
+      <div class="ch-legend mono">${legend}</div>
+      ${fresh() && wp!=null && me ? `<p class="ch-note">Hedef temposu · ${fmt(Math.round(GOAL*wp))} adım · ${me.steps>=Math.round(GOAL*wp)?"Tempoya ulaştın":fmt(Math.round(GOAL*wp)-me.steps)+" adım kaldı"}</p>` : ""}`;
   }
 
   // v258 — Bu tempoyla hafta sonu: kendi ve liderin haftalık tahmini (yalnız en az bir gün geçtiyse).

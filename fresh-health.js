@@ -32,6 +32,8 @@ window.VitalArcHealthDetail = (() => {
     dialog.close();
     dialog.replaceChildren();
     menu.replaceChildren();
+    document.getElementById("fm-water").open = false;
+    for (const id of ["fm-water-total","fm-water-week","fm-activity"]) document.getElementById(id).replaceChildren();
     document.getElementById("fh-impact").replaceChildren();
   }
   function grid() {

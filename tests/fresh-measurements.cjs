@@ -166,6 +166,10 @@ module.exports = async function (page) {
       if (document.querySelectorAll("#fh-grid .fh-metric").length!==4) throw Error("Dört sağlık ölçümü");
       window.openQuickAddSheet();
       quickAdd("water");
+      window.closeQuickAddSheet();
+      if (document.getElementById("fm-water").open) throw Error("Önceki su paneli açık");
+      window.openQuickAddSheet();
+      quickAdd("water");
       if (!document.getElementById("fm-water").open) throw Error("Su paneli");
     });
     await page.waitForTimeout(180);

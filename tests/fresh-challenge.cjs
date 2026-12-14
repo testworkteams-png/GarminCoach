@@ -36,7 +36,7 @@ const fs = require("node:fs");
         }
         if (name==="challenge_leaderboard") {
           f.board++;
-          data=[0,1,2].map(i=>({member_ref:"r"+i,display_name:"Diğer"+i,device:"Saat",steps:100-i,
+          data=[0,1,2,3,4,5].map(i=>({member_ref:"r"+i,display_name:"Diğer"+i,device:"Saat",steps:100-i,
             is_me:i===0,week_start:start,week_end:shiftIsoDate(start,6)}));
         }
         if (name==="challenge_member_days") data=Array.from({length:7},(_,i)=>({day_date:shiftIsoDate(start,i),day_steps:i?0:100}));
@@ -77,12 +77,15 @@ const fs = require("node:fs");
           q("#ch-consent").click();
           await press("enter");
           check(f.entered===1 && f.board===1 && state.settings.notif_prefs.challenge===false,"Katılım ve tercih");
+          const dots = [...document.querySelectorAll("#ch-root .ch-dot circle")].map(c=>c.getBoundingClientRect());
+          check(dots.length===6 && dots.every((a,i)=>dots.slice(i+1).every(b=>Math.hypot(a.x-b.x,a.y-b.y)>a.width)),"Yakın pist işaretleri");
           await press("days");
           check(document.querySelectorAll("#ch-root .ch-day").length===7,"Döküm");
           await press("group");
           check(!q("[data-notif-pref]").checked && q("[data-ch-act=kick]"),"Yönetim");
           await press("result");
           check(q(".fc-podium") && !q(".ch-track") && q("h2").textContent.includes("Son kayıtlı"),"Hafta");
+          check(q(".fc-win").textContent==="Şampiyon sensin","Eski haftanın şampiyon başlığı");
           await press("poster");
           check(!q("#fc-steps").checked,"Gizli adım");
           const before=q("canvas").toDataURL();
