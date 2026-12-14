@@ -502,15 +502,15 @@
 
       <!-- TAB 1: ANA EKRAN (GÜNCEL VERİLER) -->
       <section id="tab-dashboard" class="tab-panel active">
+        <button type="button" class="fresh-only" id="fresh-alert" hidden data-on-click="acknowledgeRedFlags()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20ZM12 9v5m0 2v2"/></svg>
+          <strong></strong><span>İncele ›</span>
+        </button>
         <div class="fresh-only" id="fresh-signature"><strong>VitalArc</strong><span>Bugün</span></div>
         <!-- Frameless Chronometer Readiness Band -->
         <div class="readiness-hero-card" id="home-readiness-hero">
           <button type="button" class="fresh-only" id="fresh-week" aria-expanded="false" aria-controls="fresh-week-detail"></button>
           <button type="button" id="fresh-connect" class="fresh-only" hidden data-on-click="openMeSettings('connections')"></button>
-          <div class="fresh-only" id="fresh-week-detail" hidden>
-            <div id="fresh-values"></div>
-            <button type="button" class="btn" data-on-click="openDailyReportView()">Günlük raporu aç</button>
-          </div>
           <div class="readiness-hero-top">
             <div class="readiness-hero-title-group">
               <span class="readiness-hero-label">Günlük hazırlık</span>
@@ -3035,31 +3035,33 @@
           <div class="me-head-meta">
             <div class="me-head-name" id="me-name">Hesabım</div>
             <div class="me-head-sub" id="me-sub">Profil yükleniyor...</div>
-            <button type="button" class="fresh-only" id="fresh-member" data-on-click="openMeSettings('account')"></button>
+            <button type="button" class="fresh-only" id="fresh-member" data-on-click="openMeSettings('general')"></button>
           </div>
           <button type="button" class="fresh-only" id="fresh-medal" data-zodiac-open aria-label="Burç kartını aç" hidden></button>
         </div>
 
+        <button type="button" class="fresh-only" id="me-back">‹ Sen</button>
         <!-- v225 — Cihazlarım (me-hub.js) -->
-        <div class="wh-group-head me-head-row">
+        <div data-me-pane="devices" class="wh-group-head me-head-row">
           <h3 class="me-group-title">Cihazlarım</h3>
           <button type="button" class="wh-link" data-on-click="openMeSettings('connections')">+ Cihaz ekle</button>
         </div>
-        <div class="me-group-card hh-group-card" id="me-devices"></div>
+        <div class="me-group-card hh-group-card" data-me-pane="devices" id="me-devices"></div>
 
-        <div class="fresh-only" id="fresh-personal">
+        <div class="fresh-only" data-me-pane="personal" id="fresh-personal">
           <h3 class="me-group-title">Kişiselleştirme</h3>
           <button type="button" id="fresh-look">Tema ve görünüm <span aria-hidden="true">›</span></button>
-          <button type="button" data-on-click="openMeSettings('notifications')">Bildirimler <span aria-hidden="true">›</span></button>
+          <button type="button" data-on-click="openHomeLayoutEditor()">Ana ekran <span aria-hidden="true">›</span></button>
+          <button type="button" data-on-click="openMeSettings('general')">Profil, hedefler ve konum <span aria-hidden="true">›</span></button>
         </div>
-        <h3 class="me-group-title"><span class="pro-only">Raporlar</span><span class="fresh-only">Verilerim</span></h3>
-        <div class="me-report-grid" id="me-report-grid">
+        <h3 data-me-pane="reports" class="me-group-title"><span class="pro-only">Raporlar</span><span class="fresh-only">Raporlar ve kayıtlar</span></h3>
+        <div class="me-report-grid" data-me-pane="reports" id="me-report-grid">
           <button type="button" class="me-report-tile" data-me-report="daily"><strong>Gün</strong><span id="me-rep-daily">bugün</span></button>
           <button type="button" class="me-report-tile" data-me-report="weekly"><strong>Hafta</strong><span id="me-rep-weekly">bu hafta</span></button>
           <button type="button" class="me-report-tile" data-me-report="monthly"><strong>Ay</strong><span id="me-rep-monthly">bu ay</span></button>
           <button type="button" class="me-report-tile" data-me-report="yearly"><strong>Yıl</strong><span id="me-rep-yearly">bu yıl</span></button>
         </div>
-        <div class="me-group-card quick-actions-list">
+        <div data-me-pane="reports" class="me-group-card quick-actions-list">
           <button type="button" class="quick-action-item" data-on-click="openProfileTab('archive')">
             <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="4" x2="9" y2="20"/></svg></span>
             <div class="quick-action-body">
@@ -3078,7 +3080,7 @@
           </button>
         </div>
 
-        <h3 class="me-group-title">Ayarlar</h3>
+        <h3 class="me-group-title pro-only">Ayarlar</h3>
         <label class="me-search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
           <input type="search" id="me-settings-search" placeholder="Ayarlarda ara" autocomplete="off" aria-label="Ayarlarda ara" />
@@ -3089,7 +3091,17 @@
           <button type="button">Kartları düzenle</button>
         </div>
         <div class="me-group-card hh-group-card hidden" aria-live="polite" id="me-search-results"></div>
-        <div class="me-group-card quick-actions-list" id="me-settings-list">
+        <nav class="fresh-only" id="fresh-menu" aria-label="Sen">
+          <button type="button" data-me-page="devices"><i data-me-icon="devices"></i><span><strong>Cihazlarım</strong><small>Saat, tartı, bağlantılar ve eşitleme</small></span></button>
+          <button type="button" data-me-page="reports"><i data-me-icon="reports"></i><span><strong>Raporlar ve kayıtlar</strong><small>Günlük, haftalık, aylık ve yıllık raporlar</small></span></button>
+          <button type="button" data-me-page="personal"><i data-me-icon="personal"></i><span><strong>Kişiselleştirme</strong><small>Tema, ana ekran, hedefler ve konum</small></span></button>
+          <button type="button" data-on-click="openMeSettings('notifications')"><i data-me-icon="notifications"></i><span><strong>Bildirimler</strong><small>Hatırlatıcılar ve uyarı eşikleri</small></span></button>
+          <button type="button" data-on-click="openMeSettings('account')"><i data-me-icon="account"></i><span><strong>Hesap ve gizlilik</strong><small>Üyelik, şifre, veriler ve güncellemeler</small></span></button>
+          <button type="button" data-me-page="advanced">Gelişmiş</button>
+        </nav>
+        <button type="button" class="fresh-only" data-me-pane="devices" data-on-click="openMeSettings('connections')">Bağlantıları yönet ›</button>
+        <button type="button" class="fresh-only" data-me-pane="advanced" id="me-ai">Yapay zekâ ayarları ›</button>
+        <div class="me-group-card quick-actions-list" data-me-pane="advanced" id="me-settings-list">
           <button type="button" class="quick-action-item" data-on-click="openMeSettings('connections')">
             <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="M9 8h6M9 12h6"/></svg></span>
             <div class="quick-action-body">
@@ -3132,8 +3144,8 @@
           </button>
         </div>
 
-        <button type="button" class="btn me-logout-btn" data-on-click="logoutApp()">Oturumu kapat</button>
-        <div class="me-version mono" id="me-version"></div>
+        <button type="button" data-me-pane="advanced" class="btn me-logout-btn" data-on-click="logoutApp()">Oturumu kapat</button>
+        <div class="me-version mono" data-me-pane="advanced" id="me-version"></div>
       </section>
 
       <section id="tab-admin" class="tab-panel">
@@ -3843,6 +3855,11 @@
   <script defer src="ai-provider-settings.js"></script>
   <dialog id="fs-dialog" aria-label="Spor ve analiz"></dialog>
   <dialog id="fr-list" aria-label="Hatırlatmalar"></dialog>
+  <dialog class="fresh-only" id="fresh-week-detail" aria-labelledby="fresh-week-title" hidden>
+    <header><h2 id="fresh-week-title">Günlük hazırlık</h2><button type="button">Kapat</button></header>
+    <div id="fresh-values"></div>
+    <button type="button" data-on-click="openDailyReportView()">Günlük raporu aç ›</button>
+  </dialog>
   <dialog id="fh-detail" aria-labelledby="fh-title"></dialog>
   <script defer src="fresh.js"></script>
   <script defer src="fresh-health.js"></script>

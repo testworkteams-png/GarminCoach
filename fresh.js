@@ -7,8 +7,19 @@ window.VitalArcFresh = (() => {
   const weekButton = document.getElementById("fresh-week");
   const detail = document.getElementById("fresh-week-detail");
   weekButton.addEventListener("click", () => {
-    detail.hidden = !detail.hidden;
-    weekButton.setAttribute("aria-expanded", String(!detail.hidden));
+    if (detail.open) return closeWeek();
+    detail.hidden = false;
+    detail.showModal();
+    weekButton.setAttribute("aria-expanded", "true");
+  });
+  function closeWeek() {
+    detail.close();
+    detail.hidden = true;
+    weekButton.setAttribute("aria-expanded", "false");
+  }
+  detail.addEventListener("cancel", closeWeek);
+  detail.addEventListener("click", ev => {
+    if (ev.target.closest("button")) closeWeek();
   });
   let verified = null;
   let attempt = 0;
@@ -25,6 +36,8 @@ window.VitalArcFresh = (() => {
   function apply(fresh) {
     if (!fresh && nameInput.form.classList.contains("fresh-editing")) finishNameEdit();
     if (!fresh) {
+      closeWeek();
+      VitalArcMeHub.reset();
       document.getElementById("fresh-search-back").hidden = true;
       document.getElementById("home-today-steps").classList.remove("plan-open", "finding-open");
     }
@@ -79,8 +92,8 @@ window.VitalArcFresh = (() => {
     document.getElementById("home-today-steps").classList.remove("plan-open", "finding-open");
     delete root.dataset.family;
     weekButton.replaceChildren();
-    detail.hidden = true;
-    weekButton.setAttribute("aria-expanded", "false");
+    closeWeek();
+    VitalArcMeHub.reset();
     document.getElementById("fresh-values").replaceChildren();
     document.getElementById("fresh-dismiss").click();
     document.getElementById("me-settings-search").value = "";
@@ -175,17 +188,24 @@ window.VitalArcFresh = (() => {
     const inputs = [today?.body_battery_max, today?.sleep_score, today?.hrv_nightly_avg, today?.rhr];
     const parts = today && score != null ? computeClientReadinessComponents(today) : [];
     document.getElementById("fresh-values").innerHTML =
-      (parts.length ? `<p>Kaynak · ${escapeHtml(source === "all" ? "Health Connect" : source || "Belirtilmemiş")} · ${when}</p>
-        <p>Hazırlık puanı için kullanılan bileşenler ve ağırlıkları aşağıda. Eksik değerler çizgiyle gösterilir.</p>` : "") +
-      '<div class="fresh-days">' + scores.map((v, i) => {
+      `<p class="fresh-score"><strong>${score == null ? "—" : Math.round(score)}</strong> ${escapeHtml(status)}</p>` +
+      (score != null && score < 55 ? "<p>Hazırlık puanın 55’in altında olduğu için bugünkü planda dinlenme öneriliyor.</p>" : "") +
+      '<b>Son 7 gün</b><div class="fresh-days">' + scores.map((v, i) => {
         const date = shiftIsoDate(getIstanbulTodayIso(), i - 6);
         return `<span>${date.slice(8)}.${date.slice(5,7)}<b>${v == null ? "—" : Math.round(v)}</b></span>`;
-      }).join("") + "</div>" + parts.map((c, i) =>
+      }).join("") + "</div>" +
+      (parts.length ? `<p>Kaynak · ${escapeHtml(source === "all" ? "Health Connect" : source || "Belirtilmemiş")} · ${escapeHtml(when)}</p>
+        <b>Ölçümler ve ağırlıkları</b>` : "") + parts.map((c, i) =>
         `<p>${escapeHtml(c.label)} <b>${inputs[i] == null ? "—" : escapeHtml(c.raw)}</b></p>`
       ).join("") + "<p>0–44 Dinlenme · 45–59 Toparlanma · 60–79 Kontrollü · 80–100 Yeşil ışık</p>";
   }
 
   const icons = {
+    devices: "M8 6V2h8v4M8 18v4h8v-4M8 6h8q3 0 3 3v6q0 3-3 3H8q-3 0-3-3V9q0-3 3-3ZM12 9v3l2 1",
+    reports: "M5 3h10l4 4v14H5ZM9 17v-4m3 4V8m3 9v-6",
+    personal: "M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7ZM13 15h4v4h-4Z",
+    notifications: "M6 10a6 6 0 0 1 12 0q0 5 3 7H3q3-2 3-7ZM10 20q2 3 4 0",
+    account: "M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6",
     today_live: "M4 15v-5q1-9 6-4v9ZM5 18h4v2H5ZM14 11V6q3-8 6 0v5ZM15 14h4v2h-4Z",
     sleep: "M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z",
     hr: "M12 21 3 12C-2 4 8 0 12 7c4-7 14-3 9 5Z",
@@ -197,6 +217,8 @@ window.VitalArcFresh = (() => {
   function icon(key) {
     return `<svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" aria-hidden="true"><path d="${icons[key] || "M2 12h5l3-8 4 16 3-8h5"}"/></svg>`;
   }
+
+  document.querySelectorAll("[data-me-icon]").forEach(el => el.innerHTML = icon(el.dataset.meIcon));
 
   const fields = { sleep: "sleep_seconds", hrv: "hrv_nightly_avg", hr: "rhr", stress: "stress_avg", resp_spo2: "spo2_avg" };
   const metric = document.getElementById("fm-metric");

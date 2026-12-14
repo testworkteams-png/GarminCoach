@@ -1187,6 +1187,7 @@ function getRedFlagsSignature(logDate, flags) {
 function clearRedAlertUi() {
   state._activeAlertSig = null;
   document.getElementById("red-alert-banner")?.classList.add("hidden");
+  document.getElementById("fresh-alert").hidden = true;
   document.getElementById("red-alert-banner")?.classList.remove("alert-warn");
   document.getElementById("btn-alerts-toggle")?.classList.add("hidden");
   document.getElementById("alerts-drawer")?.classList.add("hidden");
@@ -2813,6 +2814,10 @@ function renderDashboard() {
       banner.classList.toggle("hidden", isAcked || isStaleAlert);
       banner.classList.toggle("alert-warn", !isCritical);
     }
+    const compactAlert = document.getElementById("fresh-alert");
+    compactAlert.hidden = !VitalArcFresh.active() || isAcked || isStaleAlert;
+    compactAlert.classList.toggle("alert-warn", !isCritical);
+    compactAlert.querySelector("strong").textContent = isCritical ? "Kritik ikaz" : "Eşik uyarısı";
     const bannerDateEl = document.getElementById("red-alert-date");
     if (bannerDateEl) {
       bannerDateEl.textContent = dayInfo.text;
@@ -12173,6 +12178,7 @@ function initCapacitorBackButton() {
       }
 
       if (VitalArcFresh.active()) {
+        if (state._activeTab === "me" && VitalArcMeHub.back()) return;
         if (state._activeTab === "challenge" && window.VitalArcChallenge.back()) return;
         if (document.querySelector("#ecg-sheet.open .hl-sheet")) return window.VitalArcCardio.closeSheet();
         if (document.getElementById("hle-overlay")?.classList.contains("open")) return window.VitalArcHomeLayout.closeEdit();
@@ -12616,7 +12622,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const alertsDrawer = document.getElementById("alerts-drawer");
     if (alertsDrawer && !alertsDrawer.classList.contains("hidden") && !alertsDrawer.parentElement?.contains(e.target) &&
-        !(VitalArcFresh.active() && (e.target.closest("#btn-red-alert-ack") || e.composedPath().includes(alertsDrawer)))) {
+        !(VitalArcFresh.active() && (e.target.closest("#btn-red-alert-ack, #fresh-alert") || e.composedPath().includes(alertsDrawer)))) {
       alertsDrawer.classList.add("hidden");
     }
   });

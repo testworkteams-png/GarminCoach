@@ -166,7 +166,7 @@
       }
       const prog = goalMin && min > 0 ? { min, goal: goalMin } : null;
       const src = manualMin > 0 && manualMin >= min ? "ELLE" : watch;
-      steps.push({ id: "train", title, why, src, done, partial, auto: true, prog, open: "train", add: !done, goal: goalMin, min });
+      steps.push({ id: "train", title, why, src, done, partial, auto: true, prog, open: !goalMin && window.VitalArcFresh?.active() ? "readiness" : "train", add: !done, goal: goalMin, min });
     }
 
     // 2) İlaç dozları — v262: birden çok bekleyen doz tek adımda alt satırlar olarak (her biri ayrı işaretlenir)
@@ -275,7 +275,12 @@
       </div>
       ${steps
         .map(
-          (s, i) => `<div class="ts-step${s.done ? " is-done" : s.partial ? " is-partial" : ""}${s.doses || s.add ? " ts-step--group" : ""}">
+          (s, i) => s.open === "readiness" ? `<div class="ts-step${s.done ? " is-done" : ""}">
+            <button type="button" class="ts-body ts-rest" data-ts-open="${i}">
+              <strong>Dinlen</strong><span class="plan-dose">Hazırlık puanını incele ›</span>
+            </button>
+            ${s.add ? '<button type="button" class="ts-add" data-ts-add>Saatsiz antrenman ekle</button>' : ""}
+          </div>` : `<div class="ts-step${s.done ? " is-done" : s.partial ? " is-partial" : ""}${s.doses || s.add ? " ts-step--group" : ""}">
             <button type="button" class="ts-check" data-ts-check="${i}" aria-pressed="${s.done}" aria-label="${esc(s.title)}: ${s.done ? "tamamlandı" : s.partial ? "kısmen tamamlandı" : "tamamlandı olarak işaretle"}"${s.auto && !s.med ? " disabled" : ""}>${TICK}</button>
             <button type="button" class="ts-body" data-ts-open="${i}">
               <strong>${esc(s.title)}</strong>
@@ -376,6 +381,7 @@
   function onOpen(i) {
     const s = current[i];
     if (!s) return;
+    if (s.open === "readiness") return document.getElementById("fresh-week").click();
     if (s.open === "train") {
       window.switchWorkoutSubTab?.("overview");
       document.querySelector('.nav-btn[data-tab="workouts"]')?.click();

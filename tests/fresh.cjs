@@ -127,6 +127,17 @@ const fs = require("node:fs");
     }
     await page.evaluate(() => {
       window.openProfileTab("me");
+      const menu = document.querySelector("#fresh-menu");
+      assertMenu();
+      function assertMenu() {
+        if (!menu.offsetHeight || menu.querySelectorAll("strong").length !== 5 || document.querySelector(".me-logout-btn").offsetHeight) throw Error("Sen ana menü");
+      }
+      for (const item of menu.querySelectorAll("[data-me-page]")) {
+        item.click();
+        if (menu.offsetHeight || !document.querySelector(".me-current")?.offsetHeight) throw Error(item.dataset.mePage);
+        document.querySelector("#me-back").click();
+        assertMenu();
+      }
       document.querySelector("#fresh-needs button").click();
       document.querySelector("[data-me-hit]").click();
     });
@@ -157,6 +168,14 @@ const fs = require("node:fs");
       check(document.documentElement.scrollWidth === 320, "Büyük yazı");
       window.testBack();
       check(document.querySelector("#fresh-week-detail").hidden, "Hafta geri");
+      const original = state.biometrics[0].readiness_score;
+      state.biometrics[0].readiness_score = 25;
+      renderDashboard();
+      click(".ts-rest");
+      check(document.querySelector("#fresh-week-detail").open && state._activeTab === "dashboard", "Dinlen ayrıntısı");
+      click("#fresh-week-detail header button");
+      state.biometrics[0].readiness_score = original;
+      renderDashboard();
       const layout = JSON.stringify(state.settings.home_layout);
       const ribbon = document.querySelector("#telemetry-ribbon");
       const before = ribbon.getBoundingClientRect().height;

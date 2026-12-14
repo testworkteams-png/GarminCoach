@@ -220,6 +220,29 @@
     window.openMeSettings("general");
     document.getElementById("fresh-picker").scrollIntoView({ block: "center" });
   });
+  const hub = document.getElementById("tab-me");
+  const up = document.getElementById("me-back");
+  function showPage(key) {
+    hub.classList.toggle("me-inside", !!key);
+    hub.querySelectorAll("[data-me-pane]").forEach(el => el.classList.toggle("me-current", el.dataset.mePane === key));
+    if (key) up.focus();
+  }
+  function goBack() {
+    const current = hub.querySelector(".me-current");
+    if (!current) return false;
+    showPage(null);
+    hub.querySelector('[data-me-page="' + current.dataset.mePane + '"]').focus();
+    return true;
+  }
+  up.addEventListener("click", goBack);
+  hub.querySelectorAll("[data-me-page]").forEach(btn => btn.addEventListener("click", () => showPage(btn.dataset.mePage)));
+  document.getElementById("me-ai").addEventListener("click", () => {
+    window.openMeSettings("connections");
+    const advanced = document.getElementById("st-conn-advanced");
+    advanced.open = true;
+    advanced.scrollIntoView({ block: "start" });
+  });
+
   function render() {
     if (document.getElementById("tab-me").classList.contains("active")) back.hidden = true;
     if (window.VitalArcFresh?.active()) {
@@ -228,7 +251,7 @@
       const medal = document.getElementById("fresh-medal");
       medal.hidden = !z;
       medal.innerHTML = z ? window.GarminProfile.zodiacMedallionSvg(z.sign, z.metal) : "";
-      document.getElementById("fresh-member").textContent = plan.tierLabel(plan.getTier()) + " · Hesap ayrıntıları ›";
+      document.getElementById("fresh-member").textContent = plan.tierLabel(plan.getTier()) + " · Profili düzenle ›";
     }
     renderDevices();
     renderReportSubs();
@@ -270,5 +293,5 @@
     if (ev.target?.id === "me-settings-search") renderSearch(ev.target.value);
   });
 
-  window.VitalArcMeHub = { render };
+  window.VitalArcMeHub = { render, back: goBack, reset: () => showPage(null) };
 })();

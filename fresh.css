@@ -131,11 +131,11 @@ html[data-family="fresh"] #home-today-steps .ts-body { flex-basis: 54%; min-heig
 html[data-family="fresh"] #home-today-steps .ts-check svg { border: 1px solid var(--sea-accent); }
 html[data-family="fresh"] #home-today-steps .ts-add { color: var(--sea-accent); min-height: 44px; }
 html[data-family="fresh"] #home-readiness-hero.hl-size-s .fresh-bars { display: none; }
-#fresh-week-detail { font-size: .8125rem; padding: 8px 0; }
+#fresh-week-detail { font-size: .9375rem; line-height: 1.5; }
 .fresh-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); font-size: .75rem; text-align: center; color: var(--sea-muted); }
 .fresh-days b { display: block; color: var(--sea-ink); font-size: .9375rem; }
 #fresh-values p { display: flex; justify-content: space-between; border-top: 1px solid var(--sea-line); padding: 8px 0; }
-#fresh-week-detail button { width: 100%; min-height: 44px; }
+#fresh-week-detail > button { width: 100%; color: var(--sea-accent); }
 html[data-family="fresh"] #tab-dashboard.active { gap: 14px; }
 html[data-family="fresh"] #tab-dashboard #home-finding-card { background: transparent; box-shadow: none; border: 0; padding: 6px 0; }
 html[data-family="fresh"] #home-finding-card .va-df-text { margin: 4px 0; font-size: .9375rem; }
@@ -282,20 +282,20 @@ html[data-family="fresh"] #fm-archive-source { width: 100%; min-height: 44px; ma
 html[data-family="fresh"] #tab-archive label.fm-card { display: block; }
 
 /* Sağlık ve bildirimler */
-#fs-dialog, #fh-detail, #fr-list {
+#fresh-week-detail, #fs-dialog, #fh-detail, #fr-list {
   margin: auto; border: 1px solid var(--sea-line); border-radius: 24px;
   width: min(96%, 530px); max-width: 100%; max-height: 91dvh; padding: 0 16px 22px;
   color: var(--sea-ink); background: var(--sea-bg); overflow-wrap: anywhere; overscroll-behavior: contain;
 }
-#fs-dialog::backdrop, #fh-detail::backdrop, #fr-list::backdrop { background: #07141dbd; }
-#fh-detail header {
+#fresh-week-detail::backdrop, #fs-dialog::backdrop, #fh-detail::backdrop, #fr-list::backdrop { background: #07141dbd; }
+#fresh-week-detail header, #fh-detail header {
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
   background: var(--sea-bg); position: sticky; top: 0; padding: 14px 0; z-index: 1;
 }
-#fh-detail h2, #fr-list h2 { font: 600 1.35rem/1.25 "IBM Plex Sans",sans-serif; margin: 0; }
+#fresh-week-detail h2, #fh-detail h2, #fr-list h2 { font: 600 1.35rem/1.25 "IBM Plex Sans",sans-serif; margin: 0; }
 #fr-list h2 { padding-block: 16px; }
 .fh-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-block: 12px; }
-.fh-grid button, #fh-detail button, .fr-item {
+#fresh-week-detail button, .fh-grid button, #fh-detail button, .fr-item {
   background: var(--sea-card); color: var(--sea-ink); border: 1px solid var(--sea-line); font: inherit;
   border-radius: 14px; padding: 10px 12px; min-height: 44px; cursor: pointer; white-space: normal;
   overflow-wrap: anywhere; text-align: start; max-width: 100%; min-width: 0;
@@ -480,3 +480,41 @@ html[data-family="fresh"] #fm-water:not([open]) { display:none; }
 
 .fc-win { padding:14px; font-size:1.15rem; font-weight:650; border-radius:14px; color:var(--sea-accent); background:var(--sea-mint); }
 html[data-family="fresh"] #ch-root .ch-dot line { pointer-events:none; }
+
+/* Sen — ayrıntılar yalnız seçilen bölümde. */
+html[data-family="fresh"] #tab-me [data-me-pane]:not(.me-current),
+html[data-family="fresh"] #tab-me.me-inside > :not(.me-current,#me-back),
+html[data-family="fresh"] #me-settings-list > :not(#me-row-admin),
+#tab-me:not(.me-inside) #me-back,
+#me-search-results:not(.hidden) ~ #fresh-menu,
+#tab-me .me-search:not(:focus-within) + #fresh-needs:not(:focus-within):has(+ .hidden) { display: none !important; }
+html[data-family="fresh"] #tab-me .me-head-card { position: relative; }
+#fresh-member::after { content: ""; position: absolute; inset: 0; }
+#fresh-medal { position: relative; }
+#fresh-menu button, #me-back, #tab-me > button.fresh-only[data-me-pane] {
+  display: flex; align-items: center; gap: 14px; padding: 12px 2px; width: 100%; min-height: 46px;
+  text-align: left; border: 0; border-bottom: 1px solid var(--sea-line); background: transparent;
+  color: var(--sea-accent); font: 600 1rem/1.35 "IBM Plex Sans", sans-serif; cursor: pointer;
+}
+#fresh-menu i { display: flex; }
+#fresh-menu svg { width: 23px; height: 23px; stroke-linejoin: round; stroke-linecap: round; }
+#fresh-menu strong { color: var(--sea-ink); font-weight: 600; }
+#fresh-menu small { display: block; color: var(--sea-muted); font-size: .8125rem; font-weight: 400; margin-top: 3px; }
+#fresh-menu button::after { content: "›"; margin-left: auto; font-size: 1.35rem; font-weight: 400; }
+#fresh-menu [data-me-page="advanced"] { font-size: .875rem; border: 0; color: var(--sea-muted); }
+#fresh-menu button:active { background: var(--sea-mint); }
+
+/* Bugün */
+html[data-family="fresh"] #red-alert-banner,
+html[data-family="fresh"] #immunity-radar-card:not(.is-open) :is(.immunity-gauge-box,.immunity-score-bar,.immunity-action-note,.immunity-compact-score) { display: none !important; }
+#fresh-alert:not([hidden]) {
+  display: flex; align-items: center; gap: 10px; order: -2; min-height: 46px; padding: 8px 14px;
+  color: #ffaaa5; background: #381f26; border: 0; border-radius: 14px; font: inherit; cursor: pointer;
+}
+#fresh-alert span { margin-left: auto; font-size: .875rem; }
+#fresh-alert.alert-warn { color: #ffda8e; background: #352c1a; }
+html[data-theme="weather_sunny"] #fresh-alert { color: #a22935; background: #fff0ef; }
+html[data-theme="weather_sunny"] #fresh-alert.alert-warn { color: #815108; background: #fff4d9; }
+html[data-family="fresh"] #home-today-steps .ts-rest { min-height: 48px; flex-basis: 100%; }
+html[data-family="fresh"] #home-today-steps .ts-rest span { color: var(--sea-accent); }
+html[data-family="fresh"] #immunity-radar-card:not(.is-open) .immunity-title-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
