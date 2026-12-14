@@ -868,10 +868,25 @@
     else document.querySelector('[data-tab="challenge"]')?.click();
   }
 
+  function back() {
+    if (!fresh()) return false;
+    if (busy) return true;
+    if (shareOpen) shareOpen = false;
+    else if (resultOpen) resultOpen = false;
+    else if (showGroup) showGroup = false;
+    else if (daysOpen) daysOpen = null;
+    else if (draft && !group) {
+      draft = null;
+      clearPending();
+    } else return false;
+    render();
+    return true;
+  }
+
   function changeFamily() {
     resetView();
     loaded = false;
     if (document.getElementById("tab-challenge")?.classList.contains("active")) open();
   }
-  window.VitalArcChallenge = { initForUser, open, joinFromLink, changeFamily };
+  window.VitalArcChallenge = { initForUser, open, joinFromLink, changeFamily, back };
 })();

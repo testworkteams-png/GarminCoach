@@ -12140,6 +12140,7 @@ function initCapacitorBackButton() {
       }
 
       if (VitalArcFresh.active()) {
+        if (state._activeTab === "challenge" && window.VitalArcChallenge.back()) return;
         if (document.querySelector("#ecg-sheet.open .hl-sheet")) return window.VitalArcCardio.closeSheet();
         if (document.getElementById("hle-overlay")?.classList.contains("open")) return window.VitalArcHomeLayout.closeEdit();
         if (state._activeTab === "dashboard" && !document.getElementById("fresh-week-detail").hidden) return document.getElementById("fresh-week").click();
