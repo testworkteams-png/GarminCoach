@@ -99,8 +99,7 @@
           document.getElementById("get-app").classList.add("hidden");
           return;
         }
-        var who = String(g.owner_name || ""); who = who.charAt(0).toLocaleUpperCase("tr-TR") + who.slice(1);
-        document.getElementById("title").textContent = who + " seni “" + g.group_name + "” yarışına davet etti";
+        document.getElementById("title").textContent = "“" + g.group_name + "” yarışına davet edildin";
         meta.textContent = "";
         meta.appendChild(document.createTextNode(g.member_count + " kişi yarışıyor · Kod "));
         var c = document.createElement("span"); c.className = "code"; c.textContent = code; meta.appendChild(c);

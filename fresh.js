@@ -29,6 +29,7 @@ window.VitalArcFresh = (() => {
     if (!fresh) document.getElementById("fresh-dismiss").click();
     VitalArcHealthDetail.reset();
     VitalArcSport.reset();
+    VitalArcChallenge.changeFamily();
     if (state.settings) {
       renderNotifications();
       VitalArcHealthHub.render();
@@ -51,6 +52,7 @@ window.VitalArcFresh = (() => {
     metric.close();
     VitalArcHealthDetail.reset();
     FreshReminders.reset();
+    VitalArcChallenge.initForUser(null, null);
     VitalArcSport.reset();
     verified = null;
     finishNameEdit();
