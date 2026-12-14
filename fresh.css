@@ -451,3 +451,6 @@ html[data-family="fresh"] #fresh-picker .is-active { border-color: var(--sea-acc
 .family-sample::after { content: ""; width: 48%; height: 24px; background: repeating-linear-gradient(90deg,currentColor 0 12%,transparent 12% 16%); clip-path: polygon(0 40%,30% 60%,55% 10%,75% 30%,100% 0,100% 100%,0 100%); }
 [data-family="professional"] .family-sample { background: #181916; color: #d4943a; font-family: 'Barlow Condensed', sans-serif; }
 [data-family="professional"] .family-sample::after { clip-path: none; background: repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 5px); }
+
+.bp-decisions:not([hidden]) { display:flex; flex-wrap:wrap; gap:6px; }
+.bp-decisions .btn { min-height:44px; white-space:normal; }
