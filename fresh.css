@@ -463,3 +463,9 @@ html[data-family="fresh"] #qa-menu-view .qa-grid { display:contents; }
 html[data-family="fresh"] #qa-menu-view .qa-group-label { display:none; }
 html[data-family="fresh"] #qa-menu-view :is(.qa-photo-row,.qa-foot,#fm-water) { grid-column:1/-1; }
 html[data-family="fresh"] #fm-water:not([open]) { display:none; }
+
+.fh-trend, #fh-detail progress { display:block; width:100%; margin:12px 0; color:var(--sea-accent); accent-color:var(--sea-accent); }
+.fh-pair > div { display:grid; grid-template-columns:1.25fr 1fr 1fr; align-items:center; gap:6px; padding:12px 0; overflow-wrap:anywhere; font-size:.875rem; }
+.fh-pair > div + div { border-top:1px solid var(--sea-line); }
+.fh-pair b { text-align:right; }
+.fh-pair b:last-child { color:var(--sea-accent); }

@@ -11,6 +11,9 @@ module.exports = async page => {
     state.biometrics[0].skin_temp_deviation = 0;
     view.open("temp");
     check(dialog.textContent.includes("0 °C"),"Sıfır sapma");
+    check(dialog.querySelector(".fh-pair").textContent.includes(shiftIsoDate(today,-1).slice(5)),"Önceki takvim günü");
+    view.open("heart");
+    check(dialog.querySelector(".fh-trend") && dialog.textContent.includes("en yüksek"),"Nabız eğrisi");
     view.open("temp",shiftIsoDate(today,-3));
     check(dialog.textContent.includes("Veri bekleniyor"),"Eksik ölçüm");
     dialog.close();
@@ -160,6 +163,9 @@ module.exports = async page => {
       insert(data){logs.push(data);return this;},single(){return {data:logs[0]};}
     };}};
     await GarminMeds.initForUser(state.auth,db);
+    VitalArcHealthDetail.open("meds");
+    if(!document.querySelector("#fh-detail progress") || !document.querySelector("#fh-detail").textContent.includes("½ tablet")) throw Error("Doz ve ilerleme");
+    document.querySelector("#fh-detail").close();
     await GarminMeds.markToday(med.id,"09:00");
     await GarminMeds.markToday(med.id,"09:00");
     med.times=["11:00"];

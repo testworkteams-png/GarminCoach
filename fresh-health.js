@@ -93,6 +93,18 @@ window.VitalArcHealthDetail = (() => {
       <p>Önceki günün adım sayısına göre iki grubun ortalaması. Bu ilişki neden göstermez.</p>`)+
       data.map(x=>row(x.date,number(x.steps)+" adım · "+duration(x.sleep))).join("");
   }
+  function trend(values,unit) {
+    const valid = values.filter(Number.isFinite);
+    if (valid.length<2) return "";
+    const min = Math.min(...valid), max = Math.max(...valid);
+    const x = i => 4+i*292/(values.length-1);
+    const y = v => max===min ? 30 : 54-(v-min)*48/(max-min);
+    const points = values.map((v,i)=>!Number.isFinite(v) ? "" :
+      (Number.isFinite(values[i-1]) ? `<line x1="${x(i-1)}" y1="${y(values[i-1])}" x2="${x(i)}" y2="${y(v)}" stroke="currentColor" stroke-width="2"/>` : "")+
+      `<circle cx="${x(i)}" cy="${y(v)}" r="2.5" fill="currentColor"/>`).join("");
+    return `<svg class="fh-trend" viewBox="0 0 300 60" aria-hidden="true">${points}</svg>`+
+      row("En düşük / ortalama / en yüksek", [min,mean(valid),max].map(v=>number(v)).join(" / ")+unit);
+  }
   function metric(k) {
     const [name,field,unit] = fields[k];
     const [r,...prior] = days(7);
@@ -105,7 +117,9 @@ window.VitalArcHealthDetail = (() => {
     let html = `<label>Gün<input type="date" data-field="date" max="${today()}" value="${date}"></label>`;
     if (k==="sleep" && tab===2) return html+findings();
     if ((k==="sleep" && tab===1) || k==="hr") {
-      html += ranges()+days(range).filter(p=>Number.isFinite(p[field])).map(p=>action("night:"+p.log_date,p.log_date+" · "+fmt(p[field])+(k==="hr"&&p.raw_payload?.telemetry_extra?.rhr_estimated?" · Tahmini":""))).join("");
+      html += ranges();
+      if (k==="hr") html += trend(days(range).reverse().map(p=>p.rhr)," bpm");
+      html += days(range).filter(p=>Number.isFinite(p[field])).map(p=>action("night:"+p.log_date,p.log_date+" · "+fmt(p[field])+(k==="hr"&&p.raw_payload?.telemetry_extra?.rhr_estimated?" · Tahmini":""))).join("");
       if (k==="sleep") return html+"<p>Yalnız kayıtlı geceler gösterilir.</p>";
     }
     const last = (state.biometrics||[]).find(p=>p.log_date<date && Number.isFinite(p[field]));
@@ -128,12 +142,26 @@ window.VitalArcHealthDetail = (() => {
       }).join("");
       const bedTime = (sleepTsMs(si.sleep_end_gmt)-sleepTsMs(si.sleep_start_gmt))/1000;
       const estimated = String(state.settings?.device_brand || "garmin").toLowerCase()!=="garmin";
-      html += card("Evreler",graph+spans+row("Yatakta",duration(bedTime>0?bedTime:null))+row(estimated?"Tahmini puan":"Puan",number(r.sleep_score)))+
+      html += card("Aynı gün",row("Dinlenik nabız",number(r.rhr," bpm"))+row("Ortalama SpO₂",number(r.spo2_avg," %")))+
+        card("Evreler",graph+spans+row("Yatakta",duration(bedTime>0?bedTime:null))+row(estimated?"Tahmini puan":"Puan",number(r.sleep_score)))+
         card("Kişisel Uyku Ritmi",row("Yatış",sleepClock(sleepTsMs(extra.sleep_insights?.sleep_start_gmt)) || "—")+
         (bed.length>=2 ? row(bed.length+" gece · ortalama yatış",clock(Math.round(mean(bed)))) : "<p>Yatış saatleri bekleniyor.</p>"));
     }
-    if (k==="resp") html += row("Gece solunumu",number(r.sleep_respiration_avg," /dk"))+row("En düşük SpO₂",number(r.spo2_min," %"));
-    if (k==="hrv") html += row("Uyku",duration(r.sleep_seconds))+row("Dinlenik nabız",number(r.rhr," bpm"))+action("night:"+date,"Uykuya geç");
+    const pairs = {
+      hrv:["sleep","hrv","hr"], temp:["temp","hrv","hr"], resp:["resp","low","breath"]
+    }[k];
+    if (pairs) {
+      const previous = prior[0];
+      const render = (label,left,right) => `<div><span>${e(label)}</span><b>${e(left)}</b><b>${e(right)}</b></div>`;
+      const extraFields = {low:["En düşük SpO₂","spo2_min"," %"],breath:["Solunum","sleep_respiration_avg"," /dk"]};
+      html += '<section class="fm-card fh-pair">'+render("Önceki gün",previous.log_date.slice(5),date.slice(5))+
+        pairs.map(id=>{
+          const [title,col,suffix] = fields[id] || extraFields[id];
+          const display = p => id==="sleep" ? duration(p[col]) : number(p[col],suffix);
+          return render(title,display(previous),display(r));
+        }).join("")+"</section>";
+    }
+    if (k==="hrv") html += action("night:"+date,"Uykuya geç");
     if (k==="bb") html += row("Son cihaz değeri",number(extra.bb_current))+row("Günlük stres",number(r.stress_avg))+action("stress","Stresi incele");
     if (k==="temp") html += "<p>Cihazın bildirdiği sıcaklık sapması.</p>";
     return html+(k==="temp"?"":action("graph:"+(k==="resp"?"resp_spo2":k),"Ayrıntılı grafik"));
@@ -175,7 +203,9 @@ window.VitalArcHealthDetail = (() => {
       if (first===second) return html+"<p>Farklı iki ölçüm seç.</p>";
     }
     const a = records[tab===2?first:0], b = records[second];
-    return html+card(tab===2?"Ölçüm · Referans · Fark":names[0],[["Kilo","weight_kg"," kg"],["Yağ","body_fat_pct"," %"],["Kas","muscle_mass_kg"," kg"],["Su","body_water_pct"," %"],["VKİ","bmi",""]].map(([title,f,u])=>{
+    if (!tab) html += card("Son ölçüm · "+names[0],`<div class="fh-value">${number(a.weight_kg," kg")}</div>`+
+      trend(records.slice(0,7).reverse().map(r=>r.weight_kg)," kg"));
+    return html+card(tab===2?"Ölçüm · Referans · Fark":"Vücut bileşimi",[["Kilo","weight_kg"," kg"],["Yağ","body_fat_pct"," %"],["Kas","muscle_mass_kg"," kg"],["Su","body_water_pct"," %"],["VKİ","bmi",""]].map(([title,f,u])=>{
       const delta = Number.isFinite(a?.[f]) && Number.isFinite(b?.[f]) ? a[f]-b[f] : null;
       return row(title,number(a?.[f],u)+(tab===2?" · "+number(b?.[f],u)+" · "+(delta>0?"+":"")+number(delta,u):""));
     }).join(""));
@@ -185,7 +215,12 @@ window.VitalArcHealthDetail = (() => {
     if (!series) return "<p>Tahlil sonuçları alınamadı.</p>";
     const point = p => row(p.date,number(p.value)+" "+p.unit)+row("Referans",p.ref_low==null && p.ref_high==null ? "Belirtilmemiş" : number(p.ref_low)+" – "+number(p.ref_high));
     if (tab===2 || !series.length) return action("section:labs","Raporları aç ve tahlil ekle");
-    if (!tab) return action("filter","Aralık dışı",abnormal)+series.map((s,i)=>abnormal&&!s.isAbnormal?"":card(s.name,point(s.latest)+action("lab:"+i,"Değişim"))).join("");
+    if (!tab) {
+      const latest = series.map(s=>s.latest).sort((a,b)=>b.date.localeCompare(a.date))[0];
+      const count = series.filter(s=>s.latest.report_id===latest.report_id && s.latest.date===latest.date).length;
+      return card("Son rapor · "+latest.date,row(latest.lab_name || "Kurum belirtilmemiş",count+" güncel sonuç"))+
+        action("filter","Aralık dışı",abnormal)+series.map((s,i)=>abnormal&&!s.isAbnormal?"":card(s.name,point(s.latest)+action("lab:"+i,"Değişim"))).join("");
+    }
     const s = series[test] || series[0];
     const points = [...s.points].reverse();
     return select("Test","test",series.map(x=>x.name),test)+points.map((p,i)=>{
@@ -199,7 +234,12 @@ window.VitalArcHealthDetail = (() => {
     return (tab===2 ? "<p>İşaretli alımlar ve güncel plana göre kaydı bulunmayan saatler.</p>" : "") + days(tab===2?7:1,today()).map(d=>{
       const slots = tab===2 ? GarminMeds.historyForDate(d.log_date) :
         GarminMeds.todaySlots().map(x=>({slot:x.slot,name:x.med.name,dose:x.med.dose,taken:x.taken}));
-      return card(d.log_date,slots.map(x=>row([x.slot,x.name,x.dose].filter(Boolean).join(" · "),x.taken?"Alındı":"Kayıt yok")).join("")+
+      const done = slots.filter(s=>s.taken).length;
+      const next = slots.find(s=>!s.taken);
+      const progress = !tab && slots.length ? card(done+" / "+slots.length+" alım kaydedildi",
+        `<progress aria-label="Günlük alımlar" value="${done}" max="${slots.length}"></progress>`+
+        (next ? row("İlk kayıtsız saat",next.slot+" · "+next.name) : "<p>Bugünkü plan tamamlandı.</p>")) : "";
+      return progress+card(d.log_date,slots.map(x=>row([x.slot,x.name,x.dose].filter(Boolean).join(" · "),x.taken?"Alındı":"Kayıt yok")).join("")+
         action("medDay:"+d.log_date,slots.length?"Saatleri incele":"Gerektiğinde kullanılanlar"));
     }).join("");
   }
