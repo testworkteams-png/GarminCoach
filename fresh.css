@@ -1027,3 +1027,41 @@ html[data-family="fresh"] #quick-add-sheet .qa-tile {
   background: var(--sea-mint);
   border-color: transparent;
 }
+
+/* Bugün alt kartları (Bağışıklık radarı, Yürüyüş ve hava, Detaylı grafikler + çipler) */
+html[data-family="fresh"] #tab-dashboard,
+html[data-family="fresh"][data-theme="weather_sunny"] #tab-dashboard:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  --va-lift: var(--sea-card);
+  --va-lift-head: var(--sea-mint);
+  --va-lift-line: var(--sea-line);
+  --va-lift-div: var(--sea-line);
+  --va-lift-label: var(--sea-muted);
+}
+html[data-family="fresh"] #tab-dashboard :is(#immunity-radar-card.immunity-accordion, #evening-weather-card.weather-accordion, #lab-carousel-section.lab-carousel-accordion),
+html[data-family="fresh"][data-theme="weather_sunny"] #tab-dashboard :is(#immunity-radar-card.immunity-accordion, #evening-weather-card.weather-accordion, #lab-carousel-section.lab-carousel-accordion):where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  background: var(--sea-card);
+  border-color: var(--sea-line);
+  border-radius: 18px;
+}
+html[data-family="fresh"] #tab-dashboard #immunity-radar-card.immunity-accordion.is-elevated,
+html[data-family="fresh"][data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.immunity-accordion.is-elevated:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  background: var(--sea-card);
+  border-color: var(--sea-line);
+  border-left: 3px solid var(--imm-tone, var(--sea-accent));
+}
+html[data-family="fresh"] #tab-dashboard .lab-quick-chip,
+html[data-family="fresh"][data-theme="weather_sunny"] #tab-dashboard .lab-quick-chip:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  background: var(--sea-mint);
+  border-color: var(--sea-line);
+  color: var(--sea-accent);
+}
+html[data-family="fresh"] #tab-dashboard .lab-quick-chip:hover,
+html[data-family="fresh"][data-theme="weather_sunny"] #tab-dashboard .lab-quick-chip:hover:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  background: var(--sea-accent);
+  border-color: var(--sea-accent);
+  color: var(--sea-bg);
+}
+html[data-family="fresh"] #tab-dashboard :is(#immunity-radar-card.is-open .immunity-acc-inner, #evening-weather-card.is-open .weather-acc-inner, #lab-carousel-section.is-open .lab-acc-inner) {
+  background: var(--sea-bg);
+  border-color: var(--sea-line);
+}

@@ -280,8 +280,19 @@ const fs = require("node:fs");
       check(getComputedStyle(document.body).backgroundColor === "rgb(12, 23, 32)", "Kilo sekmesi Fresh koyu arka plan");
       check(getComputedStyle(document.querySelector("#body-structure-card")).backgroundColor === "rgb(18, 35, 46)", "Kilo altı Fresh kart rengi");
 
+      // v345: Bugün alt kartları ve çipler Fresh Sea olmalı, Profesyonel korunmalı
+      window.openProfileTab("dashboard");
+      const imm = document.querySelector("#immunity-radar-card");
+      imm.classList.add("is-elevated");
+      check(getComputedStyle(imm).backgroundColor === "rgb(18, 35, 46)", "Bağışıklık radarı Fresh Sea");
+      check(getComputedStyle(document.querySelector("#evening-weather-card")).backgroundColor === "rgb(18, 35, 46)", "Yürüyüş ve hava Fresh Sea");
+      check(getComputedStyle(document.querySelector("#lab-carousel-section")).backgroundColor === "rgb(18, 35, 46)", "Detaylı grafikler Fresh Sea");
+      check(getComputedStyle(document.querySelector("#tab-dashboard .lab-quick-chip")).borderColor === "rgb(41, 67, 77)", "Grafik hızlı çip Fresh Sea kenarlık");
+
       click('[data-family="professional"]');
       check(document.querySelector('option[value="body_battery_max"]').textContent.trim() === "Body Battery Maks", "Profesyonel select geri dönüş");
+      check(getComputedStyle(document.querySelector("#evening-weather-card")).backgroundColor === "rgb(30, 31, 27)", "Profesyonel kart korunumu");
+      imm.classList.remove("is-elevated");
       click('[data-family="fresh"]');
       GarminThemeEngine.setAppearance("auto");
       window.openProfileTab("dashboard");
