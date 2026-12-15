@@ -80,12 +80,19 @@
   const fresh = () => window.VitalArcFresh?.active();
   const button = (action, label) => `<button type="button" class="btn ch-btn" data-ch-act="${action}">${esc(label)}</button>`;
   const weekLabel = start => fmtDateDmy(start) + " – " + fmtDateDmy(shiftIsoDate(start,6));
-  let draft = null, podium = [], resultOpen = false, shareOpen = false, generation = 0;
+  const isEnded = () => Boolean(group?.is_ended || group?.round_status === "ended" || (group?.round_end && getIstanbulTodayIso() > String(group.round_end).slice(0, 10)));
+  const roundMode = () => (group?.round_mode === "first_to_goal" ? "first_to_goal" : "most_steps");
+  const roundRangeLabel = () => {
+    const rs = group?.round_start || rows[0]?.week_start;
+    const re = group?.round_end || rows[0]?.week_end;
+    return rs && re ? `${fmtDateDmy(String(rs).slice(0, 10))} – ${fmtDateDmy(String(re).slice(0, 10))}` : "";
+  };
+  let draft = null, podium = [], resultOpen = false, shareOpen = false, rematchOpen = false, generation = 0;
   function resetView() {
     generation++;
     draft = null;
     podium = [];
-    resultOpen = shareOpen = showGroup = busy = false;
+    resultOpen = shareOpen = rematchOpen = showGroup = busy = false;
     daysOpen = null;
     Object.keys(daysCache).forEach(k=>delete daysCache[k]);
     shownSig = "";
@@ -227,7 +234,7 @@
     if (group?.group_id!==next?.group_id || group?.consented!==next?.consented) {
       draft = daysOpen = null;
       Object.keys(daysCache).forEach(k=>delete daysCache[k]);
-      showGroup = shareOpen = resultOpen = false;
+      showGroup = shareOpen = resultOpen = rematchOpen = false;
     }
     group = next;
     podium = [];
@@ -281,11 +288,14 @@
     const list = daysCache[ref];
     if (!list) return `<div class="ch-days"><span class="ch-muted">Günlük adımlar yüklenemedi.</span></div>`;
     const todayIso = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+    const wdNames = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
     return `<div class="ch-days">${list
-      .map((d, i) => {
+      .map((d) => {
         const iso = String(d.day_date).slice(0, 10);
         const future = iso > todayIso;
-        return `<span class="ch-day${iso === todayIso ? " is-today" : ""}"><span class="ch-muted">${DAY_NAMES[i] || ""}</span><span class="mono">${future ? "–" : fmt(d.day_steps)}</span></span>`;
+        const wd = wdNames[new Date(`${iso}T12:00:00+03:00`).getDay()] || "";
+        const lbl = list.length > 7 ? `${iso.slice(8)} ${wd}` : wd;
+        return `<span class="ch-day${iso === todayIso ? " is-today" : ""}"><span class="ch-muted">${lbl}</span><span class="mono">${future ? "–" : fmt(d.day_steps)}</span></span>`;
       })
       .join("")}</div>`;
   }
@@ -307,7 +317,7 @@
     }
   }
 
-  const viewSig = () => JSON.stringify([fresh(),draft,podium,resultOpen,shareOpen,group, rows, champ, showGroup, daysOpen, daysOpen ? daysCache[daysOpen] : null]);
+  const viewSig = () => JSON.stringify([fresh(),draft,podium,resultOpen,shareOpen,rematchOpen,group, rows, champ, showGroup, daysOpen, daysOpen ? daysCache[daysOpen] : null]);
 
   function emptyHtml() {
     return `<section class="card ch-card">
@@ -363,11 +373,21 @@
   const goalLeft = () => Math.max(0, Number(group?.goal_changes_left ?? 2));
   const DAY = 86400000;
 
-  // Haftanın geçen kısmı (0–1), hafta Pazartesi 00:00 (TR) başlar.
+  function roundSpanMs() {
+    const rs = group?.round_start || rows[0]?.week_start;
+    const re = group?.round_end || rows[0]?.week_end;
+    const start = rs ? Date.parse(`${String(rs).slice(0, 10)}T00:00:00+03:00`) : NaN;
+    if (!Number.isFinite(start)) return { start: NaN, span: 7 * DAY };
+    const end = re ? Date.parse(`${String(re).slice(0, 10)}T23:59:59+03:00`) : NaN;
+    const span = Number.isFinite(end) && end >= start ? end - start + 1000 : 7 * DAY;
+    return { start, span };
+  }
+
+  // Turun geçen kısmı (0–1).
   function weekProgress() {
-    const start = rows[0]?.week_start ? Date.parse(`${rows[0].week_start}T00:00:00+03:00`) : NaN;
+    const { start, span } = roundSpanMs();
     if (!Number.isFinite(start)) return null;
-    return Math.max(0, Math.min(1, (Date.now() - start) / (7 * DAY)));
+    return Math.max(0, Math.min(1, (Date.now() - start) / span));
   }
 
   // Şerit (yarıçap r, merkez y=75) üzerinde oran → nokta; tur başlangıç çizgisinden (x=170) saat yönünde.
@@ -447,7 +467,11 @@
       .join("");
     const me = rows[meIdx];
     let big = "", sub = "";
-    if (me && rows.length > 1 && meIdx === 0) {
+    if (me && roundMode() === "first_to_goal") {
+      const rem = Math.max(0, GOAL - (Number(me.steps) || 0));
+      big = fmt(rem);
+      sub = rem === 0 ? "HEDEFE ULAŞTIN" : "ADIM KALDI";
+    } else if (me && rows.length > 1 && meIdx === 0) {
       big = fmt(me.steps - rows[1].steps);
       sub = "ADIM ÖNDESİN";
     } else if (me && rows.length > 1) {
@@ -455,9 +479,9 @@
       sub = "ADIM GERİDESİN";
     } else if (me) {
       big = fmt(me.steps);
-      sub = "ADIM BU HAFTA";
+      sub = "ADIM BU TUR";
     }
-    if (fresh() && rows.length>1 && big==="0") sub = "ADIMLAR EŞİT";
+    if (fresh() && roundMode() !== "first_to_goal" && rows.length>1 && big==="0") sub = "ADIMLAR EŞİT";
     const wp = weekProgress();
     const pace = wp == null ? "" : (() => {
       const pf = Math.min(1, (GOAL * wp) / lap);
@@ -487,6 +511,8 @@
 
   function freshStatsHtml(meIdx) {
     const wp = weekProgress();
+    const { span } = roundSpanMs();
+    const spanDays = Math.max(1, Math.round(span / DAY));
     const me = rows[meIdx];
     const GOAL = goal();
     if (!me || wp == null) return "";
@@ -495,33 +521,86 @@
     const diff = (Number(me.steps) || 0) - target;
     const paceSub = diff >= 0 ? (diff === 0 ? "Tempoya ulaştın" : `+${fmt(diff)} öndesin`) : `${fmt(-diff)} kaldı`;
     items.push(`<div class="fc-stat"><span class="fc-stat-k"><i class="fc-pace-dot" aria-hidden="true"></i>Hedef temposu</span><strong>${fmt(target)}</strong><small>${paceSub}</small></div>`);
-    if (wp * 7 >= 1) {
+    if (wp * spanDays >= 1) {
       const proj = (r) => Math.round(((Number(r.steps) || 0) / wp) / 100) * 100;
       const mine = proj(me);
-      let projSub = mine >= GOAL ? "Hedefi geçersin" : `Hedefe +${fmt(Math.ceil((GOAL - me.steps) / Math.max(1, Math.ceil((1 - wp) * 7))))}/gün`;
+      let projSub = mine >= GOAL ? "Hedefi geçersin" : `Hedefe +${fmt(Math.ceil((GOAL - me.steps) / Math.max(1, Math.ceil((1 - wp) * spanDays))))}/gün`;
       if (meIdx > 0) {
         const lead = proj(rows[0]);
         projSub = mine > lead ? "1.'yi geçersin" : `1. ~${fmt(lead)}`;
       }
-      items.push(`<div class="fc-stat"><span class="fc-stat-k">Pazar tahmini</span><strong>~${fmt(mine)}</strong><small>${projSub}</small></div>`);
+      items.push(`<div class="fc-stat"><span class="fc-stat-k">Bitiş tahmini</span><strong>~${fmt(mine)}</strong><small>${projSub}</small></div>`);
     }
     return items.length ? `<div class="fc-stats">${items.join("")}</div>` : "";
   }
 
-  // v258 — Bu tempoyla hafta sonu: kendi ve liderin haftalık tahmini (yalnız en az bir gün geçtiyse).
+  // v258 — Bu tempoyla bitiş tahmini: kendi ve liderin toplam tahmini (yalnız en az bir gün geçtiyse).
   function projHtml(meIdx) {
     const wp = weekProgress();
+    const { span } = roundSpanMs();
+    const spanDays = Math.max(1, Math.round(span / DAY));
     const me = rows[meIdx];
-    if (!me || wp == null || wp * 7 < 1) return "";
+    if (!me || wp == null || wp * spanDays < 1) return "";
     const proj = (r) => Math.round(((Number(r.steps) || 0) / wp) / 100) * 100;
     const mine = proj(me);
     const GOAL = goal();
-    let tail = mine >= GOAL ? " · hedefi geçersin" : ` · hedefe günde +${fmt(Math.ceil((GOAL - me.steps) / Math.max(1, Math.ceil((1 - wp) * 7))))} gerek`;
+    let tail = mine >= GOAL ? " · hedefi geçersin" : ` · hedefe günde +${fmt(Math.ceil((GOAL - me.steps) / Math.max(1, Math.ceil((1 - wp) * spanDays))))} gerek`;
     if (meIdx > 0) {
       const lead = proj(rows[0]);
       tail = mine > lead ? " · bu tempoyla 1.'yi geçersin" : ` · 1. ~${fmt(lead)}`;
     }
-    return `<p class="ch-note">Bu tempoyla Pazar ~<strong>${fmt(mine)}</strong> adım${tail}</p>`;
+    return `<p class="ch-note">Bu tempoyla bitişte ~<strong>${fmt(mine)}</strong> adım${tail}</p>`;
+  }
+
+  function endedCardHtml() {
+    const top = rows.length
+      ? rows.slice(0, 3).map((r, i) => ({ rank: i + 1, display_name: r.display_name, steps: r.steps, is_me: r.is_me }))
+      : (podium || []);
+    const win = top.find((r) => r.rank === 1);
+    const places = [2, 1, 3].map((n) => {
+      const r = top.find((x) => x.rank === n);
+      return `<div><span>${r?.is_me ? "Sen" : esc(r?.display_name || "—")}</span><b>${r ? fmt(r.steps) : "—"}</b><strong>${n}</strong></div>`;
+    }).join("");
+    const range = roundRangeLabel();
+    const modeTxt = roundMode() === "first_to_goal" ? `Hedefe ilk ulaşan · ${fmt(goal())}` : `En çok adım · ${fmt(goal())}`;
+    const rematchHtml = group.is_owner
+      ? (rematchOpen
+        ? `<div class="fc-rematch-form">
+            <label for="ch-rematch-days">Süre</label>
+            <select id="ch-rematch-days" class="ch-input">
+              <option value="3">3 gün (Sprint)</option>
+              <option value="7" selected>1 hafta (7 gün)</option>
+              <option value="14">2 hafta (14 gün)</option>
+            </select>
+            <label for="ch-rematch-mode">Kural</label>
+            <select id="ch-rematch-mode" class="ch-input">
+              <option value="most_steps"${roundMode() === "most_steps" ? " selected" : ""}>En çok adım</option>
+              <option value="first_to_goal"${roundMode() === "first_to_goal" ? " selected" : ""}>Hedefe ilk ulaşan</option>
+            </select>
+            <label for="ch-rematch-goal">Adım hedefi</label>
+            <input id="ch-rematch-goal" class="ch-input mono" type="number" min="10000" max="500000" step="5000" value="${esc(goal())}" />
+            <div class="ch-inline">
+              <button type="button" class="btn ch-btn fc-rematch-btn" data-ch-act="start_round">Rövanşı başlat</button>
+              <button type="button" class="btn ch-btn" data-ch-act="cancel_rematch">Vazgeç</button>
+            </div>
+          </div>`
+        : `<button type="button" class="btn ch-btn fc-rematch-btn" data-ch-act="rematch">Yeni mücadele başlat (Rövanş)</button>`)
+      : `<p class="ch-note">Yeni mücadeleyi grup kurucusu başlatır.</p>`;
+    return `<section class="card ch-card fc-ended-card">
+      <div class="ch-head">
+        <span class="hh-attn-label mono">${esc(String(group.name).toLocaleUpperCase("tr-TR"))} · MÜCADELE BİTTİ</span>
+        <span class="ch-muted mono">${esc(range)}</span>
+      </div>
+      <p class="ch-note">${esc(modeTxt)}</p>
+      <div class="fc-result"><small>FİNAL KÜRSÜSÜ</small>
+        ${win && Number(win.steps) > 0 && top.length >= 2
+          ? `<p class="fc-win">${win.is_me ? "Şampiyon sensin" : esc(win.display_name)}</p>${fmt(win.steps)} adım`
+          : `<p class="fc-win">Tur tamamlandı</p>En az 2 katılımcı ile kupa verilir`}
+        <div class="fc-podium">${places}</div>
+      </div>
+      ${fresh() && win?.is_me && top.length >= 2 && Number(win.steps) > 0 ? `<button type="button" class="btn ch-btn" data-ch-act="share_win">🏆 Şampiyonluk kartını paylaş</button>` : ""}
+      ${rematchHtml}
+    </section>`;
   }
 
   // v294 — Son bakıştan beri ilerleyen noktalar eski yerinden pist boyunca yenisine kayar (rAF; değişiklik yoksa kıpırdamaz).
@@ -556,36 +635,38 @@
   }
 
   function groupHtml() {
+    const ended = isEnded();
     const meIdx = rows.findIndex((r) => r.is_me);
     const msg = "Yarış için en az bir kişiyi davet et.";
-    const end = rows[0]?.week_end ? Date.parse(`${rows[0].week_end}T23:59:59+03:00`) : NaN;
+    const endIso = group?.round_end || rows[0]?.week_end;
+    const end = endIso ? Date.parse(`${String(endIso).slice(0, 10)}T23:59:59+03:00`) : NaN;
     const daysLeft = Number.isFinite(end) ? Math.max(0, Math.floor((end - Date.now()) / 86400000)) : null;
     const daysRem = daysLeft == null ? null : daysLeft + 1; // bugün dahil kalan gün
     const leftTxt = daysLeft == null ? "" : daysLeft === 0 ? "bugün bitiyor" : `bitişe ${daysLeft} gün`;
     // v250 — Bugünün yıldızı: bugün en çok yürüyen (eşitlikte yıldız yok).
     const todayMax = Math.max(0, ...rows.map((r) => Number(r.today_steps) || 0));
-    const starRef = todayMax > 0 && rows.filter((r) => Number(r.today_steps) === todayMax).length === 1
+    const starRef = !ended && todayMax > 0 && rows.filter((r) => Number(r.today_steps) === todayMax).length === 1
       ? rows.find((r) => Number(r.today_steps) === todayMax).member_ref
       : null;
     // v256 — Detay: kendi satırımda öndekine yetişmek için gereken günlük fazla adım.
     // v295 — Diğer satırlarda: saat markası · son eşitleme (eskiyse kehribar). Bugünkü adım sağda, haftalık sayının altında.
     const detailLine = (r, i) => {
-      if (r.is_me && i > 0 && daysRem) {
+      if (!ended && r.is_me && i > 0 && daysRem) {
         const gap = (Number(rows[i - 1].steps) || 0) - (Number(r.steps) || 0) + 1;
         return esc(`${i}.'ye yetişmek için günde\u00a0+${fmt(Math.ceil(gap / daysRem))}`);
       }
       const s = syncLabel(r.last_sync);
       return `${esc(r.device)} · <span class="${s.stale ? "ch-stale" : ""}">${esc(s.txt)}</span>`;
     };
-    const champHtml = fresh() ? "" : champ
+    const champHtml = fresh() || ended ? "" : champ
       ? `<section class="card ch-card ch-champ">
           <span class="ch-champ-cup" aria-hidden="true">🏆</span>
-          <span class="ch-champ-txt"><span class="ch-muted mono">GEÇEN HAFTANIN ŞAMPİYONU</span>
+          <span class="ch-champ-txt"><span class="ch-muted mono">ÖNCEKİ TURUN ŞAMPİYONU</span>
           <strong>${champ.is_me ? "Sensin!" : esc(champ.display_name)}</strong><span class="ch-muted">${fmt(champ.steps)} adım</span></span>
         </section>`
       : "";
     const cheerBtn = (r, i) => {
-      if (meIdx < 0) return "";
+      if (ended || meIdx < 0) return "";
       if (r.is_me) return `<span class="ch-cheer-gap" aria-hidden="true"></span>`; // v296 — sayı diğer satırlarla aynı sütunda
       const poke = i > meIdx; // arkamdakini dürt, öndekini alkışla
       if (r.cheered_today) return `<span class="ch-cheer is-done" title="Bugün gönderdin">✓</span>`;
@@ -598,42 +679,54 @@
           <div class="ch-inline">
             <button type="button" class="btn btn-sm ch-btn" data-ch-act="rename">Adı değiştir</button>
             <button type="button" class="btn btn-sm ch-btn" data-ch-act="newcode">Kodu yenile</button>
-            <button type="button" class="btn btn-sm ch-btn" data-ch-act="goal">Hedefi değiştir · ${goalLeft() > 0 ? `${goalLeft()} hak` : "Pazartesi"}</button>
+            ${ended ? "" : `<button type="button" class="btn btn-sm ch-btn" data-ch-act="goal">Hedefi değiştir · ${goalLeft() > 0 ? `${goalLeft()} hak` : "Pazartesi"}</button>`}
+            ${ended ? "" : `<button type="button" class="btn btn-sm ch-btn" data-ch-act="end_round">Mücadeleyi bitir</button>`}
           </div>
           ${rows.filter((r) => !r.is_me).map((r) => `<div class="ch-head ch-member"><span>${esc(r.display_name)} <span class="ch-muted">· ${esc(r.device)}</span></span>
             <button type="button" class="ch-kick" data-ch-act="kick" data-ch-ref="${esc(r.member_ref)}" data-ch-name="${esc(r.display_name)}">Çıkar</button></div>`).join("")}
           <button type="button" class="ch-leave" data-ch-act="delete">Grubu sil</button>
         </div>`
       : "";
-    return `${champHtml}<section class="card ch-card">
+    const skipBanner = !ended && group.is_skipped
+      ? `<section class="card ch-card fc-skip-banner">
+          <strong>Bu turu pas geçtin</strong>
+          <p class="ch-note">Sıralamada görünmüyorsun. İstediğin an tura geri katılabilirsin.</p>
+          <button type="button" class="btn ch-btn" data-ch-act="unskip">Bu tura katıl</button>
+        </section>`
+      : "";
+    const topCard = ended
+      ? endedCardHtml()
+      : `<section class="card ch-card">
         <div class="ch-head">
-          <span class="hh-attn-label mono">${esc(String(group.name).toLocaleUpperCase("tr-TR"))} · BU HAFTA</span>
+          <span class="hh-attn-label mono">${esc(String(group.name).toLocaleUpperCase("tr-TR"))} · ${roundMode() === "first_to_goal" ? "HEDEFE İLK" : "AKTİF TUR"}</span>
           <span class="ch-muted mono">${esc(leftTxt)}</span>
         </div>
         ${trackHtml(meIdx)}
         ${fresh()
           ? `<div class="fc-bar">
-              <p class="ch-lead">${rows.length < 2 ? msg : meIdx >= 0 ? `<strong>${meIdx + 1}.</strong> sıradasın · ${rows.length} kişi` : ""}</p>
+              <p class="ch-lead">${rows.length < 2 ? msg : meIdx >= 0 ? `<strong>${meIdx + 1}.</strong> sıradasın · ${rows.length} kişi` : `${rows.length} kişi yarışıyor`}</p>
               <button type="button" class="fc-pill" data-ch-act="result">🏆 Kürsü ›</button>
             </div>
             ${freshStatsHtml(meIdx)}`
-          : `<p class="ch-lead">${rows.length < 2 ? msg : meIdx >= 0 ? `<strong>${meIdx + 1}.</strong> sıradasın · ${rows.length} kişi yarışıyor` : ""}</p>
+          : `<p class="ch-lead">${rows.length < 2 ? msg : meIdx >= 0 ? `<strong>${meIdx + 1}.</strong> sıradasın · ${rows.length} kişi yarışıyor` : `${rows.length} kişi yarışıyor`}</p>
             ${projHtml(meIdx)}`}
-      </section>
-      <h2 class="ch-h2">SIRALAMA</h2>
+      </section>`;
+    const skipBtn = ended ? "" : `<button type="button" class="btn btn-sm ch-btn" data-ch-act="${group.is_skipped ? "unskip" : "skip"}">${group.is_skipped ? "Bu tura katıl" : "Bu turu pas geç"}</button>`;
+    return `${champHtml}${skipBanner}${topCard}
+      <h2 class="ch-h2">${ended ? "FİNAL SIRALAMASI" : "SIRALAMA"}</h2>
       <section class="card ch-list">
-        ${rows
+        ${rows.length ? rows
           .map(
             (r, i) => `<div class="ch-row${r.is_me ? " is-me" : ""}" data-ch-act="days" data-ch-ref="${esc(r.member_ref)}" role="button" tabindex="0" aria-expanded="${daysOpen === r.member_ref}">
               <span class="ch-pos${i === 0 ? " is-first" : ""}">${i + 1}</span>
-              <span class="ch-who"><span class="ch-name">${r.is_me ? "Sen" : esc(r.display_name)}${r.member_ref === starRef ? ` <span class="ch-star" title="Bugünün yıldızı">⚡</span>` : ""}${Number(r.trophies) > 0 ? ` <span class="ch-badge" title="Kazandığı hafta">🏆 ${esc(r.trophies)}</span>` : ""}${r.is_owner ? ` <span class="ch-badge mono">KURUCU</span>` : ""}</span><span class="ch-muted mono">${detailLine(r, i)}</span></span>
-              <span class="ch-num"><span class="ch-steps">${fmt(r.steps)}</span>${Number(r.today_steps) > 0 ? `<span class="ch-today mono">bugün +${fmt(r.today_steps)}</span>` : ""}</span>
+              <span class="ch-who"><span class="ch-name">${r.is_me ? "Sen" : esc(r.display_name)}${r.member_ref === starRef ? ` <span class="ch-star" title="Bugünün yıldızı">⚡</span>` : ""}${Number(r.trophies) > 0 ? ` <span class="ch-badge" title="Kazandığı tur">🏆 ${esc(r.trophies)}</span>` : ""}${r.is_owner ? ` <span class="ch-badge mono">KURUCU</span>` : ""}</span><span class="ch-muted mono">${detailLine(r, i)}</span></span>
+              <span class="ch-num"><span class="ch-steps">${fmt(r.steps)}</span>${!ended && Number(r.today_steps) > 0 ? `<span class="ch-today mono">bugün +${fmt(r.today_steps)}</span>` : ""}</span>
               ${cheerBtn(r, i)}
             </div>${daysOpen === r.member_ref ? daysHtml(r.member_ref) : ""}`
           )
-          .join("")}
+          .join("") : `<p class="ch-note" style="padding:12px 14px;margin:0;">Bu turda henüz aktif katılımcı yok.</p>`}
       </section>
-      <p class="ch-note">Öndekini alkışla, arkandakini dürt (kişi başına günde bir). ⚡ bugünün yıldızı, 🏆 kazanılan hafta. ${fresh()?"Günlük döküm için sıraya veya piste dokun. Saat bilgisi son kayıt güncellemesini gösterir.":"Yalnız adın ve saatinden gelen adım sayın paylaşılır."}</p>
+      <p class="ch-note">${ended ? "🏆 kazanılan tur. " : "Öndekini alkışla, arkandakini dürt (kişi başına günde bir). ⚡ bugünün yıldızı, 🏆 kazanılan tur. "}${fresh()?"Günlük döküm için sıraya veya piste dokun. Saat bilgisi son kayıt güncellemesini gösterir.":"Yalnız adın ve saatinden gelen adım sayın paylaşılır."}</p>
       <h2 class="ch-h2">DAVET VE GRUP</h2>
       <div class="me-group-card quick-actions-list ch-menu">
         ${menuItem("invite", ICON_SHARE, "Arkadaş davet et", "WhatsApp, Telegram, SMS… · kod ve link hazır gider")}
@@ -644,7 +737,7 @@
           ? `<section class="card ch-card ch-group">
               <div class="ch-head"><span>Davet kodu</span><strong class="mono ch-code">${esc(group.invite_code)}</strong></div>
               <div class="ch-head"><span>Üye</span><span class="mono">${esc(group.member_count)} / 20</span></div>
-              <div class="ch-head"><span>Haftalık hedef</span><span class="mono">${fmt(goal())} adım</span></div>
+              <div class="ch-head"><span>Tur hedefi</span><span class="mono">${fmt(goal())} adım</span></div>
               <div class="toggle-row ch-toggle">
                 <div class="st-toggle-copy">
                   <div class="st-toggle-title">Mücadele bildirimleri</div>
@@ -655,6 +748,7 @@
                   <span class="toggle-slider"></span>
                 </label>
               </div>
+              ${skipBtn}
               ${ownerHtml}
               <button type="button" class="ch-leave" data-ch-act="leave">Gruptan ayrıl</button>
             </section>`
@@ -719,11 +813,15 @@
         return load();
       }
       if (kind==="send") return sendPoster();
-      if (["result","race","poster"].includes(kind)) {
+      if (["result","race","poster","share_win"].includes(kind)) {
         resultOpen = kind!=="race";
-        shareOpen = kind==="poster" && !shareOpen && !!winner()?.is_me;
+        shareOpen = (kind==="poster" || kind==="share_win") && (kind==="share_win" || !shareOpen) && !!winner()?.is_me;
         return render();
       }
+    }
+    if (kind === "rematch" || kind === "cancel_rematch") {
+      rematchOpen = kind === "rematch";
+      return render();
     }
     if (kind === "cheer") return cheer(btn);
     if (kind === "days") return toggleDays(btn);
@@ -785,10 +883,10 @@
       rpc = () => sb.rpc("challenge_rename", { p_group: group.group_id, p_name: name });
     } else if (kind === "goal") {
       if (goalLeft() < 1) return toast("Bu hafta hedefi 2 kez değiştirdin; Pazartesi yenilenir");
-      const raw = window.prompt(`Grubun haftalık adım hedefi (10.000–300.000). Bu hafta ${goalLeft()} değişiklik hakkın var; gruptakilere bildirim gider.`, String(goal()));
+      const raw = window.prompt(`Grubun adım hedefi (10.000–500.000). Bu hafta ${goalLeft()} değişiklik hakkın var; gruptakilere bildirim gider.`, String(goal()));
       if (raw == null) return;
       const val = Math.round(Number(String(raw).replace(/[^\d]/g, "")) / 1000) * 1000;
-      if (!(val >= 10000 && val <= 300000)) return toast("Hedef 10.000 ile 300.000 adım arasında olmalı");
+      if (!(val >= 10000 && val <= 500000)) return toast("Hedef 10.000 ile 500.000 adım arasında olmalı");
       if (val === goal()) return;
       // Değiştirme + üyelere bildirim tek sunucu işlemi (motor v108 challengeSetGoal).
       rpc = async () => {
@@ -805,6 +903,44 @@
           return { error: e?.message || "Hedef değiştirilemedi" };
         }
       };
+    } else if (kind === "start_round") {
+      const durationDays = Number(document.getElementById("ch-rematch-days")?.value || 7);
+      const mode = document.getElementById("ch-rematch-mode")?.value === "first_to_goal" ? "first_to_goal" : "most_steps";
+      const val = Math.round(Number(document.getElementById("ch-rematch-goal")?.value || 0) / 1000) * 1000;
+      if (![3, 7, 14].includes(durationDays)) return toast("Süre 3, 7 veya 14 gün olmalı");
+      if (!(val >= 10000 && val <= 500000)) return toast("Hedef 10.000 ile 500.000 adım arasında olmalı");
+      rpc = async () => {
+        try {
+          const { data, error } = await sb.functions.invoke("garmin-coach-engine", {
+            body: { action: "challengeStartRound", group_id: group.group_id, duration_days: durationDays, mode, goal: val },
+          });
+          if (error) {
+            const j = await error.context?.json?.().catch(() => null);
+            return { error: j?.error || error.message || "Yeni mücadele başlatılamadı" };
+          }
+          return data?.ok ? {} : { error: data?.error || "Yeni mücadele başlatılamadı" };
+        } catch (e) {
+          return { error: e?.message || "Yeni mücadele başlatılamadı" };
+        }
+      };
+    } else if (kind === "end_round") {
+      if (!window.confirm("Mevcut mücadeleyi şimdi bitirmek istiyor musun? Mevcut sıralamaya göre sonuç kesinleşir.")) return;
+      rpc = async () => {
+        try {
+          const { data, error } = await sb.functions.invoke("garmin-coach-engine", {
+            body: { action: "challengeEndRound", group_id: group.group_id },
+          });
+          if (error) {
+            const j = await error.context?.json?.().catch(() => null);
+            return { error: j?.error || error.message || "Mücadele bitirilemedi" };
+          }
+          return data?.ok ? {} : { error: data?.error || "Mücadele bitirilemedi" };
+        } catch (e) {
+          return { error: e?.message || "Mücadele bitirilemedi" };
+        }
+      };
+    } else if (kind === "skip" || kind === "unskip") {
+      rpc = () => sb.rpc("challenge_set_round_skip", { p_group: group.group_id, p_skip: kind === "skip" });
     } else if (kind === "newcode") {
       if (!window.confirm("Yeni davet kodu oluşturulsun mu? Eski kod ve eski davet linkleri çalışmaz; gruptakiler etkilenmez.")) return;
       rpc = () => sb.rpc("challenge_new_code", { p_group: group.group_id });
@@ -826,6 +962,7 @@
     if (error) return toast(errText(error));
     const stayOpen = kind === "rename" || kind === "newcode" || kind === "kick" || kind === "goal";
     showGroup = stayOpen;
+    if (kind === "start_round") rematchOpen = false;
     if (kind === "join") clearPending();
     const msgs = {
       consent: "Onaylandı · Sıralamadasın",
@@ -835,6 +972,10 @@
       rename: "Grup adı değişti",
       newcode: "Yeni davet kodu hazır",
       goal: "Hedef güncellendi · gruba bildirim gitti",
+      start_round: "Yeni mücadele başladı!",
+      end_round: "Mücadele bitirildi",
+      skip: "Bu turu pas geçtin",
+      unskip: "Tura katıldın",
       kick: "Üye gruptan çıkarıldı",
       delete: "Grup silindi",
     };
@@ -880,6 +1021,11 @@
   });
 
   document.addEventListener("change", ev=>{
+    if (ev.target.id === "ch-rematch-days") {
+      const g = document.getElementById("ch-rematch-goal");
+      const d = Number(ev.target.value);
+      if (g && (d === 3 || d === 7 || d === 14)) g.value = String(d * 10000);
+    }
     if (!fresh()) return;
     if (ev.target.id==="fc-steps") drawPoster();
     if (ev.target.id==="ch-consent") {
@@ -914,7 +1060,7 @@
       if (busy) return;
       loaded = false;
       draft = null;
-      resultOpen = shareOpen = false;
+      resultOpen = shareOpen = rematchOpen = false;
     }
     render();
     load();
@@ -939,6 +1085,7 @@
     if (busy) return true;
     if (shareOpen) shareOpen = false;
     else if (resultOpen) resultOpen = false;
+    else if (rematchOpen) rematchOpen = false;
     else if (showGroup) showGroup = false;
     else if (daysOpen) daysOpen = null;
     else if (draft && !group) {

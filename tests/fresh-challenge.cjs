@@ -22,27 +22,44 @@ const fs = require("node:fs");
       document.querySelector("#app-boot-splash")?.remove();
       window.openProfileTab("challenge");
       const start = getMondayOfWeekIso(getIstanbulTodayIso());
-      window.fixture = {joined:false,win:true,eligible:true,entered:0,board:0};
+      window.fixture = {joined:false,win:true,eligible:true,entered:0,board:0,mode:"most_steps",ended:false,skipped:false,owner:true,starts:0};
       const f = window.fixture;
-      const client = {rpc:async(name,p)=>{
-        let data = [];
-        if (name==="challenge_my_group" && f.joined) data=[{group_id:"g",name:"Deneme",consented:true,is_owner:true,invite_code:"VA-ABCD",member_count:3}];
-        if (name==="challenge_preview") data=[{eligible:f.eligible,week_start:start,weekly_goal:70000,group_name:"Deneme",member_count:2,my_steps:100}];
-        if (name==="challenge_enter") {
-          if (!p.p_consent || p.p_action!=="join" || p.p_value!=="VA-ABCD") throw Error("Onay");
-          f.entered++;
-          f.joined=true;
-          data=false;
-        }
-        if (name==="challenge_leaderboard") {
-          f.board++;
-          data=[0,1,2,3,4,5].map(i=>({member_ref:"r"+i,display_name:"Diğer"+i,device:"Saat",steps:100-i,
-            is_me:i===0,week_start:start,week_end:shiftIsoDate(start,6)}));
-        }
-        if (name==="challenge_member_days") data=Array.from({length:7},(_,i)=>({day_date:shiftIsoDate(start,i),day_steps:i?0:100}));
-        if (name==="challenge_podium") data=[1,2,3].map(rank=>({rank,steps:100,is_me:f.win && rank===1,display_name:"Diğer"+rank,week_start:shiftIsoDate(start,-14)}));
-        return {data};
-      }};
+      const client = {
+        rpc:async(name,p)=>{
+          let data = [];
+          if (name==="challenge_my_group" && f.joined) data=[{
+            group_id:"g",name:"Deneme",consented:true,is_owner:f.owner,invite_code:"VA-ABCD",member_count:3,
+            weekly_goal:70000,goal_changes_left:2,round_no:1,round_status:f.ended?"ended":"active",
+            round_mode:f.mode,round_start:start,round_end:shiftIsoDate(start,6),is_ended:f.ended,is_skipped:f.skipped
+          }];
+          if (name==="challenge_preview") data=[{eligible:f.eligible,week_start:start,weekly_goal:70000,group_name:"Deneme",member_count:2,my_steps:100}];
+          if (name==="challenge_enter") {
+            if (!p.p_consent || p.p_action!=="join" || p.p_value!=="VA-ABCD") throw Error("Onay");
+            f.entered++;
+            f.joined=true;
+            data=false;
+          }
+          if (name==="challenge_leaderboard") {
+            f.board++;
+            data=[0,1,2,3,4,5].map(i=>({member_ref:"r"+i,display_name:"Diğer"+i,device:"Saat",steps:100-i,
+              is_me:i===0,week_start:start,week_end:shiftIsoDate(start,6)}));
+          }
+          if (name==="challenge_member_days") data=Array.from({length:7},(_,i)=>({day_date:shiftIsoDate(start,i),day_steps:i?0:100}));
+          if (name==="challenge_podium") data=[1,2,3].map(rank=>({rank,steps:100,is_me:f.win && rank===1,display_name:"Diğer"+rank,week_start:shiftIsoDate(start,-14)}));
+          if (name==="challenge_set_round_skip") { f.skipped=!!p.p_skip; data=f.skipped; }
+          return {data};
+        },
+        functions:{invoke:async(fn,{body})=>{
+          if (fn==="garmin-coach-engine" && body?.action==="challengeStartRound") {
+            if (body.duration_days!==3 || body.mode!=="first_to_goal" || body.goal!==30000) throw Error("Rövanş parametreleri");
+            f.starts++;
+            f.ended=false;
+            f.mode=body.mode;
+            return {data:{ok:true,round_no:2}};
+          }
+          return {data:{ok:true}};
+        }}
+      };
       VitalArcChallenge.initForUser(state.auth,client);
     });
     for (const width of [320,390,430]) {
@@ -53,6 +70,10 @@ const fs = require("node:fs");
           const q = sel=>document.querySelector("#ch-root "+sel);
           const check = (v,msg)=>{if(!v) throw Error(msg);};
           const tick = ()=>new Promise(resolve=>setTimeout(resolve,0));
+          const waitFor = async (fn,msg)=>{
+            for(let i=0;i<30;i++){if(fn())return;await tick();}
+            throw Error(msg);
+          };
           const press = async action=>{
             const b=q('[data-ch-act="'+action+'"]');
             check(b,"Eksik düğme "+action);
@@ -61,7 +82,7 @@ const fs = require("node:fs");
             check(document.documentElement.scrollWidth<=innerWidth,"Taşma "+action);
           };
           const f = window.fixture;
-          Object.assign(f,{joined:false,win:true,eligible:false,board:0,entered:0});
+          Object.assign(f,{joined:false,win:true,eligible:false,board:0,entered:0,mode:"most_steps",ended:false,skipped:false,owner:true,starts:0});
           VitalArcChallenge.open();
           await tick();
           q("#ch-new-name").value="Deneme";
@@ -99,6 +120,29 @@ const fs = require("node:fs");
           await tick();
           await press("result");
           check(!q("[data-ch-act=poster]"),"Kazanan erişimi");
+          f.mode="first_to_goal";
+          VitalArcChallenge.open();
+          await waitFor(()=>q(".ch-track")?.textContent.includes("ADIM KALDI"),"Hedefe ilk modu");
+          f.skipped=true;
+          VitalArcChallenge.open();
+          await waitFor(()=>q(".fc-skip-banner") && q('[data-ch-act="unskip"]'),"Pas geçme şeridi");
+          f.skipped=false;
+          f.ended=true;
+          f.owner=false;
+          VitalArcChallenge.open();
+          await waitFor(()=>q(".fc-ended-card") && q(".fc-podium") && !q('[data-ch-act="rematch"]') && document.querySelector("#ch-root").textContent.includes("FİNAL SIRALAMASI"),"Biten tur üye görünümü");
+          check(document.documentElement.scrollWidth<=innerWidth,"Biten tur taşma");
+          f.owner=true;
+          VitalArcChallenge.open();
+          await waitFor(()=>q('[data-ch-act="rematch"]'),"Kurucu rövanş düğmesi");
+          await press("rematch");
+          q("#ch-rematch-days").value="3";
+          q("#ch-rematch-days").dispatchEvent(new Event("change",{bubbles:true}));
+          check(q("#ch-rematch-goal").value==="30000","Rövanş 3 gün hedef önerisi");
+          q("#ch-rematch-mode").value="first_to_goal";
+          await press("start_round");
+          await waitFor(()=>f.starts===1 && !f.ended && q(".ch-track"),"Rövanş başlatma");
+          check(document.documentElement.scrollWidth<=innerWidth,"Rövanş sonrası taşma");
         },theme);
       }
     }

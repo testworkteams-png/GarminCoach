@@ -354,84 +354,97 @@ function challengeRank(rows: any[]) {
 
 const trSteps = (n: number) => Math.round(n).toLocaleString("tr-TR");
 
+async function sendChallengeEndNotifications(supabase: any, groupId: string, rows: any[]): Promise<number> {
+  let sent = 0;
+  for (const me of rows || []) {
+    if (!me?.is_first_group || Number(me.total_players) < 2 || Number(me.winner_steps) <= 0) continue;
+    const roundNo = Number(me.round_no || 1);
+    const { data: dup } = await supabase
+      .from("notifications")
+      .select("id")
+      .eq("user_id", me.user_id)
+      .eq("type", "CHALLENGE")
+      .contains("payload", { kind: "challenge_round_end", group_id: groupId, round_no: roundNo })
+      .limit(1);
+    if (dup?.length) continue;
+    const body = me.rank === 1
+      ? (me.round_mode === "first_to_goal"
+        ? `Hedefe ilk ulaşan sensin! ${trSteps(me.steps)} adımla mücadeleyi kazandın.`
+        : `Tebrikler, ${trSteps(me.steps)} adımla mücadeleyi 1. bitirdin.`)
+      : `Mücadele bitti. Kazanan ${me.winner_name} · ${trSteps(me.winner_steps)} adım. Sen ${me.rank}. oldun (${trSteps(me.steps)} adım).`;
+    await sendUserNotification(supabase, me.user_id, {
+      type: "CHALLENGE",
+      title: me.rank === 1 ? `${me.group_name}: mücadelenin birincisi sensin` : `${me.group_name}: mücadele bitti`,
+      body,
+      report_date: String(me.round_end || challengeIstNow().today),
+      payload: {
+        kind: "challenge_round_end",
+        tab: "challenge",
+        group_id: groupId,
+        round_no: roundNo,
+        rank: me.rank,
+        size: me.total_players,
+      },
+      color: "#d4943a",
+    });
+    sent++;
+  }
+  return sent;
+}
+
 async function challengeTick(supabase: any, opts: { force?: string } = {}) {
   const now = challengeIstNow();
   const out: Record<string, any> = { ok: true, today: now.today, hour: now.hour, weekly: 0, overtake: 0 };
+  const { data: boardRows, error: bErr } = await supabase.rpc("challenge_active_board");
+  if (bErr) throw bErr;
 
-  // 1) Haftalık sonuç (Pazartesi 09:xx)
-  if ((now.isMonday && now.hour === 9) || opts.force === "weekly") {
-    const lastStart = now.shift(now.weekStart, -7);
-    const { data, error } = await supabase.rpc("challenge_week_board", { p_week_start: lastStart });
-    if (error) throw error;
-    for (const [, arr] of challengeRank(data)) {
-      if (arr.length < 2 || arr[0].steps <= 0) continue;
-      const win = arr[0];
-      // v107 — Kupa dolabı: haftanın sıralaması bir kez kaydedilir (kupa = rank 1).
-      await supabase.from("challenge_week_results").upsert(
-        arr.map((r: any) => ({ group_id: r.group_id, week_start: lastStart, user_id: r.user_id, rank: r.rank, steps: r.steps })),
-        { onConflict: "group_id,week_start,user_id", ignoreDuplicates: true }
-      );
-      for (const me of arr) {
-        if (!me.is_first_group) continue;
-        const { data: dup } = await supabase
-          .from("notifications")
-          .select("id")
-          .eq("user_id", me.user_id)
-          .eq("type", "CHALLENGE")
-          .eq("report_date", lastStart)
-          .contains("payload", { kind: "challenge_weekly" })
-          .limit(1);
-        if (dup?.length) continue;
-        const body = me.rank === 1
-          ? `Tebrikler, geçen haftayı ${trSteps(me.steps)} adımla birinci bitirdin. Yeni hafta başladı.`
-          : `Kazanan ${win.first_name} · ${trSteps(win.steps)} adım. Sen ${me.rank}. oldun (${trSteps(me.steps)} adım). Yeni hafta başladı.`;
-        await sendUserNotification(supabase, me.user_id, {
-          type: "CHALLENGE",
-          title: me.rank === 1 ? `${me.group_name}: haftanın birincisi sensin` : `${me.group_name}: haftanın sonucu`,
-          body,
-          report_date: lastStart,
-          payload: { kind: "challenge_weekly", tab: "challenge", group_id: me.group_id, rank: me.rank, size: arr.length },
-          color: "#d4943a",
-        });
-        out.weekly++;
-      }
+  const canOvertake = (now.hour >= 9 && now.hour <= 22) || opts.force === "overtake";
+  const mem = new Map<string, any>();
+  if (canOvertake) {
+    const { data: memRows } = await supabase.from("challenge_members").select("group_id, user_id, last_rank, overtake_notified_on");
+    for (const m of memRows || []) {
+      mem.set(`${m.group_id}:${m.user_id}`, m);
     }
-    // Yeni haftada sıra yeniden başlar; ilk saatlik geçiş sadece taban sırayı kaydeder.
-    await supabase.from("challenge_members").update({ last_rank: null }).not("last_rank", "is", null);
   }
 
-  // 2) Geçilme uyarısı (09:00–22:59)
-  if ((now.hour >= 9 && now.hour <= 22) || opts.force === "overtake") {
-    const { data, error } = await supabase.rpc("challenge_week_board", { p_week_start: now.weekStart });
-    if (error) throw error;
-    const { data: memRows } = await supabase.from("challenge_members").select("group_id, user_id, last_rank, overtake_notified_on");
-    const mem = new Map<string, any>((memRows || []).map((m: any) => [`${m.group_id}:${m.user_id}`, m] as [string, any]));
-    for (const [, arr] of challengeRank(data)) {
-      if (arr.length < 2) continue;
-      const prevRank = new Map<string, number | null>(arr.map((r: any) => [r.user_id, mem.get(`${r.group_id}:${r.user_id}`)?.last_rank ?? null] as [string, number | null]));
-      for (const me of arr) {
-        const m = mem.get(`${me.group_id}:${me.user_id}`);
-        const before = m?.last_rank ?? null;
-        if (before != null && me.rank > before && me.is_first_group && m?.overtake_notified_on !== now.today) {
-          // Beni geçen: önceden arkamdaydı, şimdi önümde ve adımı benden fazla.
-          const passer = arr.find((o: any) => o.user_id !== me.user_id && o.rank < me.rank && o.steps > me.steps && (prevRank.get(o.user_id) ?? 0) > before);
-          if (passer) {
-            const gap = passer.steps - me.steps;
-            await sendUserNotification(supabase, me.user_id, {
-              type: "CHALLENGE",
-              title: `${passer.first_name} seni geçti`,
-              body: `${me.group_name}: şimdi ${me.rank}. sıradasın, aradaki fark ${trSteps(gap)} adım. Bir yürüyüşle geri alabilirsin.`,
-              report_date: now.today,
-              payload: { kind: "challenge_overtake", tab: "challenge", group_id: me.group_id, rank: me.rank },
-              color: "#d4943a",
-            });
-            await supabase.from("challenge_members").update({ overtake_notified_on: now.today }).eq("group_id", me.group_id).eq("user_id", me.user_id);
-            out.overtake++;
-          }
+  for (const [gid, arr] of challengeRank(boardRows || [])) {
+    if (!arr.length) continue;
+    const sample = arr[0];
+    const expired = now.today > String(sample.round_end || "");
+    const goalReached = sample.round_mode === "first_to_goal" && Number(sample.steps) >= Number(sample.weekly_goal || 0);
+    if (expired || goalReached || opts.force === "finish") {
+      const { data: fin, error: fErr } = await supabase.rpc("challenge_finish_round_record", { p_group: gid });
+      if (fErr) throw fErr;
+      out.weekly += await sendChallengeEndNotifications(supabase, gid, fin || []);
+      continue;
+    }
+
+    if (!canOvertake || arr.length < 2) continue;
+    const prevRank = new Map<string, number | null>(
+      arr.map((r: any) => [r.user_id, mem.get(`${r.group_id}:${r.user_id}`)?.last_rank ?? null] as [string, number | null])
+    );
+    for (const me of arr) {
+      const m = mem.get(`${me.group_id}:${me.user_id}`);
+      const before = m?.last_rank ?? null;
+      if (before != null && me.rank > before && me.is_first_group && m?.overtake_notified_on !== now.today) {
+        // Beni geçen: önceden arkamdaydı, şimdi önümde ve adımı benden fazla.
+        const passer = arr.find((o: any) => o.user_id !== me.user_id && o.rank < me.rank && o.steps > me.steps && (prevRank.get(o.user_id) ?? 0) > before);
+        if (passer) {
+          const gap = passer.steps - me.steps;
+          await sendUserNotification(supabase, me.user_id, {
+            type: "CHALLENGE",
+            title: `${passer.first_name} seni geçti`,
+            body: `${me.group_name}: şimdi ${me.rank}. sıradasın, aradaki fark ${trSteps(gap)} adım. Bir yürüyüşle geri alabilirsin.`,
+            report_date: now.today,
+            payload: { kind: "challenge_overtake", tab: "challenge", group_id: me.group_id, rank: me.rank },
+            color: "#d4943a",
+          });
+          await supabase.from("challenge_members").update({ overtake_notified_on: now.today }).eq("group_id", me.group_id).eq("user_id", me.user_id);
+          out.overtake++;
         }
-        if (before !== me.rank) {
-          await supabase.from("challenge_members").update({ last_rank: me.rank }).eq("group_id", me.group_id).eq("user_id", me.user_id);
-        }
+      }
+      if (before !== me.rank) {
+        await supabase.from("challenge_members").update({ last_rank: me.rank }).eq("group_id", me.group_id).eq("user_id", me.user_id);
       }
     }
   }
@@ -5630,6 +5643,51 @@ Deno.serve(async (req: Request) => {
         color: "#d4943a",
       })));
       return reply({ ok: true, goal: row.new_goal, changes_left: row.changes_left, notified: users.length });
+    }
+
+    // Mücadele Model A — Kurucu yeni tur (rövanş) başlatır; üyelere bildirim gider.
+    if (action === "challengeStartRound") {
+      if (!authUser) return reply({ ok: false, error: "Oturum gerekli." }, 401);
+      const groupId = String(body?.group_id || "");
+      const durationDays = Number(body?.duration_days) || 7;
+      const mode = body?.mode === "first_to_goal" ? "first_to_goal" : "most_steps";
+      const goalVal = Math.round(Number(body?.goal) || 70000);
+      const { data: rec, error: sErr } = await supabase.rpc("challenge_start_round_record", {
+        p_owner: authUser.id,
+        p_group: groupId,
+        p_duration_days: durationDays,
+        p_mode: mode,
+        p_goal: goalVal,
+      });
+      if (sErr) return reply({ ok: false, error: String(sErr.message || sErr).replace(/^.*?ERROR:\s*/i, "") }, 400);
+      const row = Array.isArray(rec) ? rec[0] : rec;
+      if (!row) return reply({ ok: false, error: "Grup bulunamadı." }, 400);
+      const nf = (n: number) => Number(n || 0).toLocaleString("tr-TR");
+      const durTxt = durationDays === 3 ? "3 gün" : durationDays === 14 ? "2 hafta" : "1 hafta";
+      const modeTxt = mode === "first_to_goal" ? "Hedefe ilk ulaşan" : "En çok adım";
+      const users: string[] = Array.isArray(row.notify_users) ? row.notify_users : [];
+      await Promise.allSettled(users.map((uid) => sendUserNotification(supabase, uid, {
+        type: "CHALLENGE",
+        title: `🏁 ${row.owner_name} yeni mücadele başlattı`,
+        body: `${row.group_name}: ${durTxt} · ${modeTxt} (${nf(row.goal_steps)} adım). Katılmak istemezsen bu turu pas geçebilirsin.`,
+        report_date: String(row.round_start || challengeIstNow().today),
+        payload: { kind: "challenge_round_start", tab: "challenge", group_id: groupId, round_no: row.round_no },
+        color: "#d4943a",
+      })));
+      return reply({ ok: true, round_no: row.round_no, round_start: row.round_start, round_end: row.round_end, notified: users.length });
+    }
+
+    // Mücadele Model A — Kurucu mevcut turu erken bitirir.
+    if (action === "challengeEndRound") {
+      if (!authUser) return reply({ ok: false, error: "Oturum gerekli." }, 401);
+      const groupId = String(body?.group_id || "");
+      const { data: rec, error: fErr } = await supabase.rpc("challenge_finish_round_record", {
+        p_group: groupId,
+        p_owner: authUser.id,
+      });
+      if (fErr) return reply({ ok: false, error: String(fErr.message || fErr).replace(/^.*?ERROR:\s*/i, "") }, 400);
+      const notified = await sendChallengeEndNotifications(supabase, groupId, rec || []);
+      return reply({ ok: true, notified });
     }
 
     if (action === "purgeDeletedAccounts") {

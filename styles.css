@@ -20828,6 +20828,20 @@ html[data-theme="weather_sunny"] #telemetry-ribbon[data-atmo="weather_sunny"]:no
 .ch-legend .is-pace i { background: transparent; border: 1.5px dashed var(--accent, #d4943a); }
 /* v259 — kurucu araçları: üç buton dar ekranda alt satıra geçer */
 .ch-owner-tools .ch-inline { flex-wrap: wrap; }
+/* Model A — Biten mücadele kürsüsü ve rövanş formu (Profesyonel tema uyumu) */
+.fc-result { margin: 12px 0; padding: 16px 10px 0; text-align: center; color: var(--text); background: color-mix(in srgb, var(--accent, #d4943a) 12%, transparent); border: 1px solid var(--border); border-radius: 14px; overflow-wrap: anywhere; }
+.fc-result small { font-family: "IBM Plex Mono", monospace; font-size: 10px; letter-spacing: 0.1em; color: var(--text-secondary); }
+.fc-result .fc-win { margin: 4px 0; font-size: 1.25rem; font-weight: 700; color: var(--text); }
+.fc-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; text-align: center; gap: 6px; margin: 16px 0 0; }
+.fc-podium div { display: grid; gap: 4px; font-size: .78rem; }
+.fc-podium strong { padding: 8px 0; border-radius: 10px 10px 4px 4px; font-size: 1.35rem; height: 72px; color: var(--bg-card, #181916); background: var(--text-secondary); }
+.fc-podium div:nth-child(2) strong { background: var(--accent, #d4943a); color: #131412; height: 98px; }
+.fc-podium div:last-child strong { height: 54px; }
+.fc-rematch-btn { background: var(--accent, #d4943a); color: #131412; border: 0; font-weight: 600; width: 100%; margin-top: 8px; }
+.fc-rematch-form { display: grid; gap: 6px; margin-top: 10px; }
+.fc-rematch-form label { font-size: 12px; color: var(--text-secondary); }
+.fc-skip-banner { display: grid; gap: 6px; }
+.fc-skip-banner .ch-note { margin: 0; }
 /* v266 — yönetici paneli kullanıcı teşhisi */
 .adm-dbg { display: grid; gap: 10px; }
 .adm-dbg:empty { display: none; }

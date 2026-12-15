@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** Canlı `vitalarc-shell-v363` ve `app-updater.js` → `v363` (15 Aralık 2026, `d78dc66`); yerel `vitalarc-shell-v364` ve `app-updater.js` → `v364` (yayın bekliyor).
+- **Güncel Service Worker Sürümü:** Canlı `vitalarc-shell-v363` ve `app-updater.js` → `v363` (15 Aralık 2026, `d78dc66`); yerel `vitalarc-shell-v365` ve `app-updater.js` → `v365` (yayın bekliyor).
 
 **Önceki sürümlerin o tarihteki durumu**
 
@@ -49,10 +49,16 @@
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
 
+**Yerel v365 · Mücadele Model A (Grup Kalıcı, Mücadele Biter + Rövanş · yayın bekliyor).** Canlı web `v363` (`d78dc66`), Edge `garmin-coach-engine` `v134` ve APK `v1.0.69` değişmedi; push/canlı DB/Edge dağıtımı yapılmadı.
+- **SQL (`supabase/migrations/20261215000002_challenge_rounds.sql`):** `challenge_groups` (`round_no`, `round_status`, `round_mode`, `round_start`, `round_end`, `round_ended_at`, `round_winner_id`, `weekly_goal` 10.000–500.000), `challenge_members` (`skipped_round`), `challenge_week_results` (tur bazlı PK). Güncellenen RPC'ler: `challenge_my_group`, `challenge_leaderboard`, `challenge_member_days`, `challenge_preview`, `challenge_podium`, `challenge_last_champion`, `challenge_goal_change_record`; yeni RPC'ler: `challenge_set_round_skip`, `challenge_active_board`, `challenge_finish_round_record`, `challenge_start_round_record`. (`challenge_week_board` PGlite test uyumu için korundu.)
+- **Motor (`supabase/functions/garmin-coach-engine/index.ts`):** `challengeTick` biten (`round_end < today`) veya `first_to_goal` hedefe ulaşan turları `challenge_finish_round_record` ile kapatıp `"Yeni hafta başladı"` olmadan final bildirimi gönderir; yeni eylemler `challengeStartRound` (3/7/14 gün, `most_steps`/`first_to_goal`, `10.000–500.000`) ve `challengeEndRound`.
+- **Web (`challenge.js`, `fresh.css`, `styles.css`, `sw.js`, `app-updater.js` → `v365`):** Biten turda final kürsüsü (`endedCardHtml`), kurucu için tek tıkla rövanş formu ve erken bitirme (`end_round`), aktif turda üye pas geçme / geri katılma (`skip`/`unskip`), `first_to_goal` modunda `"ADIM KALDI"`, çok günlük döküm etiketleri.
+- **Doğrulama:** JSC sözdizimi, HTML `id` eşleşmesi, motor TS strip + `node --check`, `tests/fresh-challenge-rounds.cjs`, `tests/fresh-challenge.cjs` (320/390/430 px × açık/koyu 6 görünüm + Model A senaryoları), `tests/fresh.cjs` ve `prepare_android_web.py` (`v365`) geçti. `PGLITE_PATH` olmadığından `tests/fresh-db.cjs --chrome` ve canlı SQL/Deno çalıştırılmadı.
+- **Yayın sırası uyarısı:** Canlıya alırken **1.** `20261215000002_challenge_rounds.sql` migrasyonunu uygula, **2.** `garmin-coach-engine` Edge Function'ı dağıt, **3.** Web `v365` push'u yap. (Not: Yerelde `.github/workflows/build-android-apk.yml` Aşama 2 değişikliği de bulunduğundan `main` push'u rutin APK `v1.0.70` derlemesini de tetikler.)
+
 **Yerel v364 · Fresh Mücadele pist kartı sadeleştirmesi (yayın bekliyor).** Canlı web `v363` (`d78dc66`) ve canlı APK `v1.0.69` değişmedi; push/yayın yapılmadı.
 - **Yalnız Fresh (`challenge.js`, `fresh.css`):** Pist altındaki tekrarlı `.ch-legend` kişi+adım listesi kaldırıldı; sıralama/adım detayları tek yerde (`SIRALAMA`) kaldı. Hedef temposu ve Pazar tahmini 2'li kompakt `.fc-stats` şeridinde birleştirildi; büyük "Haftalık sonuç ve kürsü" butonu `🏆 Kürsü ›` (`.fc-pill`) hap düğmesine alındı; hedef temposu pistte çentikle (`.ch-track-pace-mark`) çizildi ve aynı baş harfli üyeler 2 harfle ayrıştırıldı. Profesyonel tema değişmedi.
 - **Doğrulama:** JSC sözdizimi, HTML `id` eşleşmesi, `tests/fresh-challenge.cjs` (320/390/430 px × açık/koyu 6 görünüm + taşma + legend/stat kontrolleri), `tests/fresh.cjs` ve `prepare_android_web.py` (`v364`, 49 kabuk dosyası) geçti. `PGLITE_PATH` olmadığından `tests/fresh-db.cjs --chrome` çalıştırılmadı (DB değişmedi).
-- **Sıradaki planlı iş (Mücadele Model A):** Grup ve kupa dolabı kalıcı olacak, ancak mücadele bitiş anında kendiliğinden yeniden başlamayıp sona erecek; final kürsü/özet ekranı ve kurucu için tek tıkla **"Yeni Mücadele / Rövanş Başlat"** (süre + En Çok Adım / Hedefe İlk Ulaşan seçenekleri) tasarlanacak (kullanıcı onaylı: Model A).
 
 **Canlı v363 · Web/PWA yayında, APK v1.0.69 korundu.** Uzak main `d78dc66`. Pages 49558825891 başarılı; değişen 6/6 canlı web dosyası (`sw.js`, `app-updater.js`, `body-scale.js`, `fresh-reminders.js`, `entitlements.js`, `index.html`) SHA-256 eşleşmesiyle doğrulandı. Ek APK/Edge iş akışı tetiklenmedi.
 - [body-scale.js](body-scale.js) içinde marka bağımsız 3'lü bağlama duyarlı tartılma bildirimi (`buildWeighInNotifCopy`: Health Connect tartı bağlı / Pro OCR / Temel-Plus elle kayıt) eklendi; bildirim ve Profesyonel arayüzdeki ürün/marka ifadeleri (`Honor Scale 2` / `Huawei/Honor`) kaldırıldı ([body-scale.js](body-scale.js), [entitlements.js](entitlements.js)).
@@ -829,6 +835,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **15 Aralık 2026 · Yerel v365 (Mücadele Model A)** — Grup kalıcı, mücadele biter + kurucu tek tıkla rövanş başlatır: SQL migrasyonu (`20261215000002_challenge_rounds.sql`), `garmin-coach-engine` (`challengeTick` bitiş & `first_to_goal` kontrolü, `challengeStartRound`, `challengeEndRound`) ve Web `v365` (`challenge.js`, `fresh.css`, `styles.css`, `sw.js`, `app-updater.js`; biten tur final kürsüsü, rövanş formu 3/7/14 gün + `most_steps`/`first_to_goal`, aktif turda pas geçme `skip`/`unskip`, erken bitirme `end_round`). JSC, HTML `id`, engine `node --check`, `tests/fresh-challenge-rounds.cjs`, `tests/fresh-challenge.cjs` (6 görünüm), `tests/fresh.cjs` ve Android web paketi (`v365`) geçti; `PGLITE_PATH` olmadığından `fresh-db.cjs` çalıştırılmadı. Canlıya alım sırası: 1. SQL migrasyonu, 2. Edge Function, 3. Web push. Yayın yok.
 
 - **15 Aralık 2026 · Yerel v364** — Yalnız Fresh Mücadele pist kartındaki tekrarlar kaldırıldı (`.ch-legend` temizliği, 2'li kompakt hedef temposu/Pazar tahmini `.fc-stats` şeridi, `🏆 Kürsü ›` `.fc-pill` düğmesi, pist çentik işaretçisi, aynı baş harf 2 harf ayrımı; `challenge.js`, `fresh.css`, `sw.js`, `app-updater.js`, `tests/fresh-challenge.cjs`). Profesyonel tema korundu. JSC, HTML `id`, `tests/fresh-challenge.cjs` (6 görünüm), `tests/fresh.cjs` ve Android web paketi (`v364`) geçti. Canlı web `v363` ve APK `v1.0.69` değişmedi; yayın yok.
 

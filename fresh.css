@@ -404,6 +404,12 @@ html[data-family="fresh"] #ch-root .fc-stat-k { display: inline-flex; align-item
 html[data-family="fresh"] #ch-root .fc-stat strong { font: 700 1.05rem/1.2 "IBM Plex Mono",monospace; color: var(--sea-ink); }
 html[data-family="fresh"] #ch-root .fc-stat small { font-size: .74rem; color: var(--sea-accent); }
 html[data-family="fresh"] #ch-root .fc-pace-dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px dashed var(--sea-accent); flex-shrink: 0; }
+html[data-family="fresh"] #ch-root .fc-rematch-btn { background: var(--sea-accent); color: var(--sea-bg); font-weight: 600; }
+html[data-family="fresh"] #ch-root .fc-rematch-form { display: grid; gap: 6px; margin-top: 10px; }
+html[data-family="fresh"] #ch-root .fc-rematch-form label { font-size: .78rem; color: var(--sea-muted); }
+html[data-family="fresh"] #ch-root .fc-rematch-form .ch-input { margin: 0 0 4px; }
+html[data-family="fresh"] #ch-root .fc-skip-banner { display: grid; gap: 6px; }
+html[data-family="fresh"] #ch-root .fc-skip-banner .ch-note { margin: 0; }
 html[data-family="fresh"] #ch-root .ch-inline { flex-wrap: wrap; }
 .fc-person { display: grid; grid-template-columns: 1fr auto; gap: 6px; background: var(--sea-mint); padding: 14px; border-radius: 16px; }
 .fc-person > div { min-width:0; }
