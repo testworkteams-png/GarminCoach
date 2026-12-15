@@ -9,7 +9,8 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** Yerel `vitalarc-shell-v357` ve `app-updater.js` → `v357`. Canlı v345.
+- **Güncel Service Worker Sürümü:** Yerel `vitalarc-shell-v358` ve `app-updater.js` → `v358`. Canlı v345.
+- **Yerel v358** · Tartı ve hatırlatma kartları, paket doğrulaması. Yayın yapılmadı.
 - **Yerel v357** · Cihaz rolleri, kaynak kıyası ve bağlantı kontrolü. Yayın yapılmadı.
 - **Yerel v356** · Anatomi, rota, haftalık hedefler ve Koç geçişleri. Yayın yapılmadı.
 - **Yerel v355** · Günlük arşiv ve Sen ayarları. Yayın yapılmadı.
@@ -44,17 +45,23 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
-**Yerel v353 ve Android** — Önce 20261215000001_fresh_flag_insert.sql, ardından onaylı dağıtım. Yönet → Fresh beta ile seçilen aktif hesaplar ve sahip. Web kabuğu ve APK paketlemesi aynı kaynakları kullanır. Mevcut APK canlı URL üzerinden açılır. İş akışı değiştiği için bu geçmişin main dalına gönderimi Android yayını da tetikler. Web, APK ve DB yayın onayı alınmadı. Gerçek kullanıcıya yetki verilmedi.
+**Yerel v358 ve Android** — Önce 20261215000001_fresh_flag_insert.sql, ardından onaylı dağıtım. Yönet → Fresh beta ile seçilen aktif hesaplar ve sahip. Web kabuğu ve APK paketlemesi aynı kaynakları kullanır. Mevcut APK canlı URL üzerinden açılır. İş akışı değiştiği için bu geçmişin main dalına gönderimi Android yayını da tetikler. Web, APK ve DB yayın onayı alınmadı. Gerçek kullanıcıya yetki verilmedi.
+**Güncel denetim** — v346–v358 kapsamında 45 ve 70 ana düzenleri eklendi. v345 raporundaki 49 kısmi grupta işlev, görünüm veya test çalışması yapıldı. Birebir tasarım eşleşmesi ve kullanıcı kabulü ayrıca değerlendirilmeli. 42, 58, 61 ve 75 yalnız yerel örneklerde test edildi. 52 için aynı benzetilmiş bağlantıda izin reddi ve düzelme geçti. Gerçek uyku nabzı kaynağı doğrulanmadı. Ölçüm gelmezse ayrı bekleme durumu gösterilir.
+
+**Karşılaştırma** — Depo dışında `~/.codex/visualizations/2026/12/14/01a275fc-1543-7d92-83c9-04d6b135d52c/Fresh-v358.html` içinde 76 prototip ve paket görüntüsü, düzenleyici sekmeleri ve örnek yönetici erişimi. Görüntüler v357 ile yenilenmiş v358 ekranlarından. 320, 390 ve 430 px genişliklerde 228 belge kontrolünde yatay taşma yok. Tarayıcı testi ve cihaz kurulumu ayrı tutuldu.
+
+**Yayın öncesi** — Yerel testler gerçek kullanıcıya erişim vermedi. Açma sonraki doğrulanmış oturumda, iptal veri yenilemesinde etkili. Yayın onayında DB, Web/PWA ve otomatik APK tetiklemesini birlikte değerlendir. Kimlik ve izin akışları, imzalı kurulum, Health Connect, kamera, harita, EKG, bildirim, saat ve paylaşım için gerçek cihaz kontrolü bekliyor.
+
 
 
 **Codex ve Antigravity** — Web/PWA v345 (`d9cb37a`) yayın kaydı `0953033`. Aynı yerel `GarminConnect` klasörünü kullan. [Fresh uygulama planı](#fresh-uygulama-planı) içindeki v336 incelemesi ile v343 sadeleştirmesi tarihsel kayıttır. Denetim sonrası yerel geliştirme ve yönetici kontrollü beta onaylandı. Yeni yayın için ayrıca onay bekleniyor.
 
 **v345 yeniden denetim** — Git dışında `~/.codex/visualizations/2026/12/14/01a275fc-1543-7d92-83c9-04d6b135d52c/audit345/Fresh-v345.html` ve aynı dizinde taşınabilir `Fresh-v345.zip`. 76 grubun her birinde bir referans ve güncel uygulama görüntüsü, gözlem, kontrol ve öneri var. 21 ana karar karşılandı, 49 kısmi, 2 ana düzen eksik (45 yerinde kart düzenleme, 70 görsel iptal takvimi), 4 ek doğrulama gerekiyor (42 giriş, 58 Android güncelleme, 61 izli EKG, 75 kilit ekranı). Ana karar değerlendirmesi bütün alt işlemler için kabul anlamına gelmez. Öncelik önerisi 45, 70, 51, 68, 2, 20, 39, 40 ve 73. Seçilen öneriler için ayrıca onay al.
 
-**Denetim sınırları** — Dış istekleri kapalı yerel mobil Chrome, örnek veriler, 390 px görüntüler ve 320/390/430 px belge genişliği ölçümü. 228 ölçümde sayfa genelinde yatay taşma görülmedi. Bazı ekranlar doğrudan açıldı. Tüm alternatifler veya gerçek cihaz işlemleri sınanmadı. Standart `tests/fresh.cjs` üç denemede Kilo koyu zemin kontrolünde durdu, son tekrarda geçti. Ayrı tanı koşusunda beklenen renk görüldü, neden henüz doğrulanmadı. Mücadele, yerel PostgreSQL ve çevrimdışı akış, motorlar, tartı, rapor araması, filtreler ve görsel yükleme kontrolleri geçti.
+**v345 denetim sınırları** — Dış istekleri kapalı yerel mobil Chrome, örnek veriler, 390 px görüntüler ve 320/390/430 px belge genişliği ölçümü. 228 ölçümde sayfa genelinde yatay taşma görülmedi. Bazı ekranlar doğrudan açıldı. Tüm alternatifler veya gerçek cihaz işlemleri sınanmadı. Standart `tests/fresh.cjs` üç denemede Kilo koyu zemin kontrolünde durdu, son tekrarda geçti. Ayrı tanı koşusunda beklenen renk görüldü, neden henüz doğrulanmadı. Mücadele, yerel PostgreSQL ve çevrimdışı akış, motorlar, tartı, rapor araması, filtreler ve görsel yükleme kontrolleri geçti.
 
 1. Önce sahip telefonunda v345’in yüklendiğini kontrol et. Sen’de beş ana bölüm, arama, Gelişmiş ve geri dönüşü dene. Bugün’de hem puan hem Dinlen aynı hazırlık ayrıntısını açmalı. Radar kapanıp açılmalı. İkaz varsa yalnız Bugün’de özet görünmeli. Tüm ikazlar incelenince özet kalkmalı, şeritten ayrıntılara erişilebilmeli.
-2. Gerçek cihazda oturum, eşitleme, bildirim yönlendirmesi ve paylaşım henüz doğrulanmadı. Mobil Chrome denemeleri örnek oturumla yapıldı. Fiziksel cihaza erişim yoksa bu kontrolleri beklemede bırak. Bulguları ekran, işlem, beklenen ve gözlenen sonuçla listele. Geliştirmeden önce kullanıcı onayı al.
+2. Gerçek cihazda oturum, eşitleme, bildirim yönlendirmesi ve paylaşım henüz doğrulanmadı. Mobil Chrome denemeleri örnek oturumla yapıldı. Fiziksel cihaza erişim yoksa bu kontrolleri beklemede bırak. Bulguları ekran, işlem, beklenen ve gözlenen sonuçla listele. Yeni kapsam ve yayın için kullanıcı onayı al.
 3. Yayındaki Fresh yalnız sahipte. Yerel hedef doğrulanmış sahip ve yönetici tarafından seçilen kullanıcılar. Profesyonel tema, telemetri şeridi, Ölçümler, Yürüyüş ve Hava ile önceki düzeltmeleri koru. Her onaylı aşamada testleri çalıştır, bu dosyayı güncelle ve yerel commit oluştur. Yeni yayın için ayrıca açık onay gerekir.
 
 **Kod ve testler** — Sen için `me-hub.js`, hazırlık ve erişim için `fresh.js`, Dinlen için `today-steps.js`, ikazlar için `app.js` ve `fresh-health.js`, görünüm için `index.html` ve `fresh.css`. Chrome ve Playwright ile `node tests/fresh.cjs` ve `node tests/fresh-challenge.cjs` çalıştır. Yerel PostgreSQL ve çevrimdışı akış için PGlite ile `node tests/fresh-db.cjs --chrome` kullan. Canlı hesap bilgisi gerekmez.
@@ -769,6 +776,7 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **Yerel v358 · 2026-12-15 · Tartı ve hatırlatma kartları, paket doğrulaması** — Tartı zamanlaması aynı bölümde. Su ve hareket ilerlemesi, erteleme, sessiz gün ve saniyeli saat girdisi kontrol edildi. Uygulama ve 54 dosyalık Android web paketinde Chrome ve Mücadele geçti. JSC, kimlik, şerit, YAML, hesap, spor, tarama, elle giriş, bildirim gizliliği, tartı aktarımı, yerel PostgreSQL ve çevrimdışı kontroller geçti. İmzalı APK üretilmedi. Yayın yapılmadı.
 - **Yerel v357 · 2026-12-15 · Cihaz rolleri, kaynak kıyası ve bağlantı kontrolü** — 19, 23 ve 52 için güncel kaynak rolü ve varsa son veri tarihi, ortak gün sütunları ve döküm, ilk bağlantı sorunu ve sonraki işlem. İzin reddi ve düzeldikten sonra yeniden kontrol aynı örnek Android köprüsünde geçti. JSC, kimlik, Chrome, Mücadele ve yerel PostgreSQL geçti. Fiziksel izin ve cihaz testi yapılmadı.
 - **Yerel v356 · 2026-12-15 · Anatomi, rota, haftalık hedefler ve Koç geçişleri** — 10, 11, 17, 22, 37, 41 ve 47 için rota ve nabız sırası, kas bölgesi çizimleri, toplam tekrar, hedef farkı, haftalık kayıtlı günler, aynı gün Koç paneli, yatış saati ve yıl özetine dönüş. JSC, kimlik, Chrome, Mücadele ve spor motoru geçti. Harita zemini, gerçek Koç yanıtı ve saha verisi ayrıca doğrulanmalı.
 - **Yerel v355 · 2026-12-15 · Günlük arşiv ve Sen ayarları** — 18, 21, 43, 53–56, 59, 64, 69, 72 için günlük kaynak dökümü, paylaşım özeti, hedef önceliği, profil, şehir, eşik uyumu, Koç örneği, elle giriş önizlemesi, varsa eşitleme adetleri, giriş yöntemleri ve deneme takvimi. JSC, kimlik, Chrome, Mücadele, hesap ve elle giriş motorları geçti. Otomatik tartı ve gerçek sağlayıcılar cihazda doğrulanmalı.

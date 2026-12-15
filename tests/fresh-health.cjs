@@ -33,7 +33,7 @@ module.exports = async page => {
       VitalArcBpDoctor.loadPlan = ()=>({start:today,m:"08:00",e:"21:00",created:"test"});
       GarminMeds.loaded = ()=>true;
       GarminMeds.slotsForDate = ()=>[{slot:time,med:{id:"a",name:"<b>Örnek</b>"},taken}];
-      GarminBodyScale.reminderSettings = ()=>({weigh_in_reminder_time:"00:00"});
+      GarminBodyScale.reminderSettings = ()=>({weigh_in_reminder_time:"00:00:00"});
       GarminBodyScale.getRecords = ()=>[];
       openManualScaleModal = ()=>opened++;
       const start = Date.parse(today+"T00:00:00+03:00");
@@ -67,6 +67,7 @@ module.exports = async page => {
       q("#fr-mute").click();
       q("#fr-scale").value="days";
       q("#fr-scale").dispatchEvent(new Event("change",{bubbles:true}));
+      check(q("#inp-weigh-interval").disabled && q("#fr-info progress"),"Özel aralık ve su ilerlemesi");
       const weekday = new Date(today).getUTCDay();
       const button = q('[data-weekday="'+weekday+'"]');
       if(button.ariaPressed==="true") button.click();

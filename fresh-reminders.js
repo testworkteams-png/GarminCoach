@@ -1,7 +1,7 @@
 // Aynı dakika için tek alarm. Bildirimde ad, doz veya ölçüm değeri taşınmaz.
 window.FreshReminders = (() => {
   const sheet = document.getElementById("fr-list");
-  const options = document.getElementById("fr-options");
+  const options = document.querySelectorAll("#fr-options,#fr-scale-card");
   const status = document.getElementById("fr-status");
   const info = document.getElementById("fr-info");
   const field = key => document.getElementById("fr-"+key);
@@ -65,7 +65,7 @@ window.FreshReminders = (() => {
     if (scale && scale.weigh_in_reminder_enabled!==false) {
       const last = getIstanbulIsoForDate(GarminBodyScale.getRecords()[0]?.measured_at);
       const interval = Math.max(1,Number(scale.weigh_in_interval_days || 3));
-      if (weighDay(day,p,last,interval)) add("scale",scale.weigh_in_reminder_time || "08:00","Tartıl",interval);
+      if (weighDay(day,p,last,interval)) add("scale",(scale.weigh_in_reminder_time || "08:00").slice(0,5),"Tartıl",interval);
     }
     if (day===today()) {
       const last = state.lastWaterAt || 0;
@@ -151,13 +151,14 @@ window.FreshReminders = (() => {
     const p = prefs();
     for (const f of fields) document.getElementById("fr-"+f)[f==="move"?"checked":"value"] = p[f];
     document.getElementById("inp-bp-rem-days").disabled = !!Number(p.interval);
+    document.getElementById("inp-weigh-interval").disabled=p.scale!=="auto";
     field("custom").hidden = p.scale==="auto";
     field("period-row").hidden = p.scale!=="period";
     field("days").hidden = p.scale!=="days";
     for (const btn of field("days").children) btn.setAttribute("aria-pressed",String(p.days.includes(Number(btn.dataset.weekday))));
     const scale = GarminBodyScale.reminderSettings();
     const measured = getIstanbulIsoForDate(GarminBodyScale.getRecords()[0]?.measured_at);
-    const time = scale?.weigh_in_reminder_time || "08:00";
+    const time = (scale?.weigh_in_reminder_time || "08:00").slice(0,5);
     let day = p.scale!=="auto" && p.start>today() ? p.start : today();
     const on = scale && scale.weigh_in_reminder_enabled!==false;
     if (on) for (let i=0;i<15;i++,day=shiftIsoDate(day,1)) {
@@ -174,14 +175,23 @@ window.FreshReminders = (() => {
     field("actions").hidden = p.water==="0";
     field("mute").textContent = p.mute===today() ? "Sesi geri aç" : "Bugün sustur";
     field("later").disabled = !next || getIstanbulIsoForDate(Math.max(Date.now(),next)+1800000)!==today();
-    info.textContent = (loaded ? "Bugün "+state.hydrationTodayMl+" / "+goal+" ml · " : "")+
-      (p.mute===today() ? "Bugün sessiz · " : next ? "Su · "+getIstanbulClockStr(new Date(next).toISOString())+" · " : "")+
-      (!loaded?"Su kayıtları alınamadı":last?"Son su kaydı · "+getIstanbulClockStr(new Date(last).toISOString()):"Bugün su kaydı yok")+
-      (workout ? state.waterSessions?.has(String(workout.activity_id))?" · Antrenman su kaydı var.":" · Bugün antrenman kaydın var.":"");
-    field("motion").textContent = !p.move ? "" : "Bildirim · Hatırlatmanı uygulamada incele."+(left==null?" · Mola için kontrol saatinde güncel adım gerekiyor":left<=0?" · Hedef tamamlandı":" · Son kayda göre kalan "+left+" adım. Ara hedef +"+Math.min(left,200)+" adım.");
+    const progress = (label,value,max,unit) => `<b>${label} · ${arNum(value)} / ${arNum(max)} ${unit}</b>
+      <progress aria-label="${label}" value="${Number(value)}" max="${Number(max)}"></progress>`;
+    const clock = p.mute===today() ? "Bugün sessiz" : !next ? "" :
+      (next>Date.now()?"Sıradaki":"Bekleyen")+" · "+getIstanbulClockStr(next);
+    info.innerHTML = (loaded ? progress("Bugün",state.hydrationTodayMl,goal,"ml") : "")+
+      `<p>${!loaded?"Su kayıtları alınamadı":last?"Son su kaydı · "+getIstanbulClockStr(last):"Bugün su kaydı yok"}</p>`+
+      (clock ? `<strong>${clock}</strong>` : "")+
+      (workout ? state.waterSessions?.has(String(workout.activity_id))?"<p>Antrenman su kaydı var.</p>":"<p>Bugün antrenman kaydın var.</p>" : "");
+    const steps = state.biometrics?.find(r=>r.log_date===today())?.steps;
+    field("motion").innerHTML = !p.move ? "" :
+      (Number.isFinite(steps) ? progress("Son kayıt",steps,getUserGoals().steps,"adım") : "")+
+      (left==null?"<p>Mola için kontrol saatinde güncel adım gerekiyor.</p>":left<=0?"<p>Hedef tamamlandı</p>":
+        `<p>Kalan ${arNum(left)} adım · Ara hedef +${arNum(Math.min(left,200))} adım</p>`)+
+      "<small>Bildirim örneği · Hatırlatmanı uygulamada incele.</small>";
     renderNotifications();
   }
-  options.addEventListener("click",ev=>{
+  function onAction(ev) {
     const btn = ev.target.closest("button");
     if (!enabled() || !btn) return;
     const p = prefs();
@@ -198,8 +208,8 @@ window.FreshReminders = (() => {
     } else return;
     localStorage.setItem(storage(),JSON.stringify(p));
     sync();
-  });
-  options.addEventListener("change",ev=>{
+  }
+  function onChange(ev) {
     if (!enabled()) return;
     if (!ev.target.value || !ev.target.checkValidity()) return render();
     const p = prefs();
@@ -208,6 +218,10 @@ window.FreshReminders = (() => {
     if (ev.target.id==="fr-interval") p.anchor=today();
     localStorage.setItem(storage(),JSON.stringify(p));
     sync();
+  }
+  options.forEach(card=>{
+    card.addEventListener("click",onAction);
+    card.addEventListener("change",onChange);
   });
   async function clear(L,legacy) {
     const pending = await L.getPending();
@@ -266,6 +280,7 @@ window.FreshReminders = (() => {
     sheet.close();
     sheet.replaceChildren();
     document.getElementById("inp-bp-rem-days").disabled=false;
+    document.getElementById("inp-weigh-interval").disabled=false;
     field("next").textContent=field("motion").textContent=info.textContent=status.textContent="";
     const L = plugin();
     if (L) chain=chain.then(()=>clear(L,false)).catch(()=>{});

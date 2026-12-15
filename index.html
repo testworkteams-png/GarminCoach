@@ -2552,6 +2552,16 @@
                     <input type="time" id="inp-weigh-time" class="time-input-compact mono" value="08:00" data-on-change="saveScaleSettings()" aria-label="Tartılma Saati" />
                   </div>
                 </div>
+                <div class="fresh-only fm-card" id="fr-scale-card">
+                  <b>Tartı · bu cihaz</b>
+                  <label>Plan<select id="fr-scale"><option value="auto">Yukarıdaki ölçüm aralığı</option><option value="days">Haftanın günleri</option><option value="period">Başlangıçtan itibaren</option></select></label>
+                  <div id="fr-custom" hidden>
+                    <label>Başlangıç<input type="date" id="fr-start"></label>
+                    <label id="fr-period-row">Kaç günde bir<input type="number" min="1" max="14" id="fr-period"></label>
+                    <div id="fr-days" hidden></div>
+                  </div>
+                  <p id="fr-next" role="status"></p>
+                </div>
                 <div class="toggle-row">
                   <div class="st-toggle-copy">
                     <div class="st-toggle-title">Tansiyon ölçümü</div>
@@ -2577,14 +2587,6 @@
                   </div>
                 </div>
                 <div class="fresh-only fm-card" id="fr-options">
-                  <b>Tartı · bu cihaz</b>
-                  <label>Plan<select id="fr-scale"><option value="auto">Yukarıdaki ölçüm aralığı</option><option value="days">Haftanın günleri</option><option value="period">Başlangıçtan itibaren</option></select></label>
-                  <div id="fr-custom" hidden>
-                    <label>Başlangıç<input type="date" id="fr-start"></label>
-                    <label id="fr-period-row">Kaç günde bir<input type="number" min="1" max="14" id="fr-period"></label>
-                    <div id="fr-days" hidden></div>
-                  </div>
-                  <p id="fr-next" role="status"></p>
                   <b>Günlük hatırlatmalar</b>
                   <label>Tansiyon sıklığı<select id="fr-interval"><option value="0">Yukarıdaki günler</option>
                     <option value="2">2 günde bir</option><option value="3">3 günde bir</option>
@@ -2594,12 +2596,12 @@
                     <option value="120">Son kayıttan 2 saat sonra</option><option value="180">Son kayıttan 3 saat sonra</option>
                     <option value="fixed">Sabit saat</option></select></label>
                   <label>İlk veya sabit saat<input type="time" id="fr-time" value="10:00"></label>
-                  <p id="fr-info"></p>
+                  <div id="fr-info" role="status"></div>
                   <div id="fr-actions" hidden><button type="button" class="btn" id="fr-later">30 dk ertele</button>
                     <button type="button" class="btn" id="fr-mute">Bugün sustur</button></div>
                   <label>Adım hedefi ve hareket molası<input type="checkbox" id="fr-move"></label>
                   <label>Günlük kontrol saati<input type="time" id="fr-clock" value="18:00"></label>
-                  <p id="fr-motion"></p><p id="fr-status" role="status"></p>
+                  <div id="fr-motion"></div><p id="fr-status" role="status"></p>
                   <p>Uyku Ritmi ve döngü takibi sessiz kalır.</p>
                 </div>
                 <div class="toggle-row pro-only">
