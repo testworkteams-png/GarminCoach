@@ -109,19 +109,32 @@
       let title;
       let why;
       let goalMin = 30; // v263 — ilerleme çubuğu hedefi (başlıktaki alt sınır); dinlen önerisinde yok
+      // v378 — Profile göre: ankette haftada 0–1 gün diyen ya da (anket yoksa) son 28 günde 4 günden az hareket eden
+      // kişiye yoğun antrenman yerine yürüyüş; son 14 günde 6+ gün hareket ettikçe süre 20'den 30 dakikaya çıkar.
+      // Aktif kullanıcıda ankette seçilen ilk aktivite (yürüyüş dışı) başlığa yazılır.
+      const P = D.profile || {};
+      const beginner = P.freq === "0-1" || (!P.freq && (P.activeDays28 || 0) < 4);
+      const ACT = { run: "koşu", bike: "bisiklet", swim: "yüzme", strength: "ağırlık antrenmanı", yoga: "yoga / pilates", row: "kürek" };
+      const pref = (P.activities || []).map((a) => ACT[a]).find(Boolean);
+      let noun = beginner ? "tempolu yürüyüş" : pref || "orta yoğunlukta antrenman";
       if (r != null && r < 55) {
         title = "Dinlen: hafif yürüyüş veya esneme";
         goalMin = 0;
         why = `Hazırlık puanın ${r}/100; vücut toparlanmaya öncelik veriyor.`;
-      } else if (D.wk?.bestRot && (r == null || r >= 70)) {
+      } else if (!beginner && D.wk?.bestRot && (r == null || r >= 70)) {
         title = `Antrenman: ${D.wk.bestRot.title}`;
         why = `Kasların %${D.wk.bestRot.score} toparlandı${r != null ? `, hazırlık ${r}/100` : ""}.`;
       } else if (r != null && r < 70) {
-        title = "Hafif antrenman ya da tempolu yürüyüş";
-        goalMin = 20;
+        goalMin = beginner ? 15 : 20;
+        noun = beginner ? "kolay yürüyüş" : "hafif antrenman ya da tempolu yürüyüş";
+        title = beginner ? `${goalMin} dk ${noun}` : "Hafif antrenman ya da tempolu yürüyüş";
         why = `Hazırlık puanın ${r}/100; yüksek tempo yerine kolay tempo.`;
+      } else if (beginner) {
+        goalMin = (P.activeDays14 || 0) >= 6 ? 30 : 20;
+        title = `${goalMin} dk ${noun}`;
+        why = goalMin === 30 ? "Son iki haftada düzenli hareket ettin; süreyi biraz uzattık." : "Kısa ve kolay başla; düzenli yaptıkça süre artar.";
       } else {
-        title = "30–45 dk orta yoğunlukta antrenman";
+        title = `30–45 dk ${noun}`;
         why = r != null ? `Hazırlık puanın ${r}/100; orta yoğunluğa hazırsın.` : `Haftalık ${window.getUserGoals?.().activeMin || 150} dk aktif hedefine katkı.`;
       }
       // v282 — Akıllı hedefler açıksa bugünün dakikası haftalık hedefin kalanından gelir: (hedef − pazartesiden düne yapılan) ÷ bugün dahil
@@ -136,10 +149,11 @@
         } else {
           let t = Math.max(15, Math.min(60, Math.round(left / D.daysLeft / 5) * 5));
           if (baseMin === 20) t = Math.min(t, 20);
+          if (beginner) t = Math.min(t, baseMin + 10);
           if (G.recovery) t = Math.min(t, baseMin);
           if (t !== baseMin) {
             const arrow = t > baseMin ? "↑ " : "↓ ";
-            title = title.startsWith("Antrenman:") ? `${title} · ${arrow}${t} dk` : baseMin === 20 ? `${arrow}${t} dk hafif antrenman ya da tempolu yürüyüş` : `${arrow}${t} dk orta yoğunlukta antrenman`;
+            title = title.startsWith("Antrenman:") ? `${title} · ${arrow}${t} dk` : `${arrow}${t} dk ${noun}`;
           }
           goalMin = t;
           why = `Düne kadar ${Math.round(D.weekMinBefore || 0)} / ${G.activeMin} dk · ${D.daysLeft} gün${r != null ? ` · hazırlık ${r}` : ""}`; // v283

@@ -5749,7 +5749,8 @@ Deno.serve(async (req: Request) => {
           .eq("group_id", String(body?.group_id || "")).eq("user_id", authUser.id).maybeSingle();
         fromRef = fm?.member_ref ? String(fm.member_ref) : "";
       }
-      await sendUserNotification(supabase, row.to_user, {
+      // v140 — Tezahürat SQL'de kaydedildi; bildirim (≈10 sorgu + FCM) yanıtı bekletmesin diye yanıttan sonra gider.
+      const cheerTask = sendUserNotification(supabase, row.to_user, {
         type: "CHALLENGE",
         title: kind === "poke" ? `🔥 ${row.from_name} seni dürttü` : `👏 ${row.from_name} seni alkışladı`,
         body: kind === "poke"
@@ -5760,7 +5761,10 @@ Deno.serve(async (req: Request) => {
         color: "#d4943a",
         merge: { key: "challenge_day", mode: "digest" },
         ...(fromRef ? { extra_data: { cheer_ref: fromRef, cheer_kind: "poke", group_id: String(body?.group_id || "") } } : {}),
-      });
+      }).catch((e: any) => console.error("challenge cheer notify failed", e));
+      const cheerRt = (globalThis as any).EdgeRuntime;
+      if (cheerRt && typeof cheerRt.waitUntil === "function") cheerRt.waitUntil(cheerTask);
+      else await cheerTask;
       return reply({ ok: true });
     }
 

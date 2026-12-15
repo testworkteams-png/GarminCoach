@@ -1083,6 +1083,44 @@ function computeClientReadinessComponents(bio) {
   ];
 }
 
+// v378 — Hazırlık başlığı "sen" diliyle (kullanıcı kararı) ve en çok 3 rozet: puanı en çok taşıyan ve en çok düşüren
+// ölçüm (yalnız gerçekten gelen değerler) + 7 günlük eğilim. Ton: good ≥80, warn ≥55, bad.
+function readinessLabel(score) {
+  return score >= 80 ? "Formdasın" : score >= 60 ? "Dengedesin" : score >= 45 ? "Toparlanıyorsun" : "Dinlenme zamanı";
+}
+window.readinessLabel = readinessLabel;
+window.readinessBadges = (bio, scores) => {
+  if (!bio) return [];
+  const c = computeClientReadinessComponents(bio);
+  const base = Number(state.settings?.base_rhr ?? 46);
+  const items = [
+    bio.body_battery_max != null && { s: c[0].score, t: `Enerji ${c[0].score}` },
+    bio.sleep_score != null && { s: c[1].score, t: `Uyku ${c[1].score}` },
+    bio.hrv_nightly_avg != null && { s: c[2].score, t: c[2].score >= 85 ? "HRV dengeli" : c[2].score >= 60 ? "HRV biraz düşük" : "HRV düşük" },
+    bio.rhr != null && { s: c[3].score, t: Number(bio.rhr) <= base ? "Nabız sakin" : `Nabız +${Math.round(Number(bio.rhr) - base)}` },
+  ].filter(Boolean).sort((a, b) => b.s - a.s);
+  const tone = (n) => (n >= 80 ? "good" : n >= 55 ? "warn" : "bad");
+  const out = items.length ? [items[0]] : [];
+  if (items.length > 1) out.push(items[items.length - 1]);
+  const res = out.map((x) => ({ tone: tone(x.s), text: x.t }));
+  const v = (scores || []).map((n) => (n == null ? null : Math.round(Number(n))));
+  const today = v[v.length - 1];
+  if (today != null) {
+    const prev = v.slice(0, -1).filter((n) => n != null);
+    let up = 1, down = 1;
+    for (let i = v.length - 1; i > 0 && v[i] != null && v[i - 1] != null && v[i] > v[i - 1]; i--) up++;
+    for (let i = v.length - 1; i > 0 && v[i] != null && v[i - 1] != null && v[i] < v[i - 1]; i--) down++;
+    const y = v[v.length - 2];
+    let t = "";
+    if (prev.length >= 3 && today > Math.max(...prev)) t = "↑ 7 günün en iyisi";
+    else if (up >= 3) t = `↑ ${up} gündür yükseliyor`;
+    else if (down >= 3) t = `↓ ${down} gündür düşüyor`;
+    else if (y != null && Math.abs(today - y) >= 5) t = today > y ? `↑ dünden +${today - y}` : `↓ dünden −${y - today}`;
+    if (t) res.push({ tone: "trend", text: t });
+  }
+  return res;
+};
+
 function renderSleepDebtAndBedtime(targetId = "sleep-debt-box", variant = "") {
   const box = document.getElementById(targetId);
   if (!box) return;
@@ -1267,14 +1305,7 @@ function renderReadinessHero(latest) {
 
   const score = Math.max(0, Math.min(100, Math.round(Number(latest.readiness_score ?? 0))));
   const toneColor = score >= 80 ? "#5ba87d" : score >= 45 ? "#d4943a" : "#cc584c";
-  const badgeLabel =
-    score >= 80
-      ? "Yeşil ışık"
-      : score >= 60
-        ? "Kontrollü"
-        : score >= 45
-          ? "Toparlanma"
-          : "Dinlenme";
+  const badgeLabel = readinessLabel(score);
 
   scoreEl.textContent = String(score);
   badgeEl.innerHTML = `<span class="readiness-dot" style="background:${toneColor}"></span><span>${badgeLabel}</span>`;
@@ -3010,7 +3041,7 @@ function renderDashboard() {
   }
 
   const badge = document.getElementById("readiness-badge");
-  badge.textContent = score >= 80 ? "Yeşil Işık" : score >= 60 ? "Kontrollü" : "Toparlanma";
+  badge.textContent = readinessLabel(score);
   badge.className = `badge ${score >= 80 ? "badge-ok" : score >= 60 ? "badge-info" : "badge-warn"}`;
 
   const components = computeClientReadinessComponents(latest);
@@ -8701,6 +8732,21 @@ window.getTodayStepsData = () => {
     bestWalk: state._bestWalk || null,
     wk: state._wkHub || null,
     userId: state.auth?.userId || "",
+    // v378 — antrenman adımı profile göre: anketteki hareket sıklığı + seçilen aktiviteler ve son 14/28 günde
+    // antrenman yapılan gün sayısı (yürüyüş dahil; bugün hariç).
+    profile: (() => {
+      const sv = state.settings?.onboarding_survey;
+      const days = (n) => new Set((state.activities || [])
+        .filter((a) => !isMindfulActivity(a.activity_type))
+        .map((a) => getIstanbulIsoForDate(a.start_time_local))
+        .filter((d) => d && d < today && d >= shiftIsoDate(today, -n))).size;
+      return {
+        freq: sv && typeof sv === "object" ? sv.freq || null : null,
+        activities: sv && Array.isArray(sv.activities) ? sv.activities : [],
+        activeDays14: days(14),
+        activeDays28: days(28),
+      };
+    })(),
   };
 };
 // v285 — "Bugün için 3 adım" günlük sonucu (today-steps.js). Sessiz: hata olursa yalnız false döner, sonraki çizimde yeniden denenir.

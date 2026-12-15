@@ -234,9 +234,12 @@ window.VitalArcFresh = (() => {
     const status = score == null ? "Veri bekleniyor" : document.getElementById("hero-readiness-badge").textContent;
     const bars = scores.map((n) => n == null ? '<i class="gap"></i>' :
       `<i style="height:${Math.max(3, Math.min(100, Number(n)))}%"></i>`).join("");
-    weekButton.innerHTML = `<span>Günlük hazırlık<span class="fresh-score"><strong>${score == null ? "—" : Math.round(score)}</strong> ${escapeHtml(status)}</span></span>
+    const badges = score == null ? [] : window.readinessBadges?.(today, scores) || [];
+    const chips = badges.length ? '<span class="fresh-badges">' + badges.map((b) =>
+      `<span data-tone="${b.tone}">${escapeHtml(b.text)}</span>`).join("") + "</span>" : "";
+    weekButton.innerHTML = `<span>Günlük hazırlık<span class="fresh-score"><strong>${score == null ? "—" : Math.round(score)}</strong> ${escapeHtml(status)}</span>${chips}</span>
       <span><span class="fresh-bars" aria-hidden="true">${bars}</span>Son 7 gün ›</span>`;
-    weekButton.setAttribute("aria-label", "Günlük hazırlık, " + status + ". Son 7 gün " +
+    weekButton.setAttribute("aria-label", "Günlük hazırlık, " + status + (badges.length ? ". " + badges.map((b) => b.text).join(", ") : "") + ". Son 7 gün " +
       scores.map((v) => v ?? "eksik").join(", ") + ". Hazırlık ayrıntıları");
     if (stale || waiting) {
       const title = stale ? "Bugün henüz eşitlenmedi" : "Uyku kaydı bekleniyor";
@@ -259,7 +262,7 @@ window.VitalArcFresh = (() => {
       (parts.length ? `<p>Kaynak · ${escapeHtml(source === "all" ? "Health Connect" : source || "Belirtilmemiş")} · ${escapeHtml(when)}</p>
         <b>Ölçümler ve ağırlıkları</b>` : "") + parts.map((c, i) =>
         `<p>${escapeHtml(c.label)} <b>${inputs[i] == null ? "—" : escapeHtml(c.raw)}</b></p>`
-      ).join("") + "<p>0–44 Dinlenme · 45–59 Toparlanma · 60–79 Kontrollü · 80–100 Yeşil ışık</p>";
+      ).join("") + "<p>0–44 Dinlenme zamanı · 45–59 Toparlanıyorsun · 60–79 Dengedesin · 80–100 Formdasın</p>";
   }
 
   const icons = {

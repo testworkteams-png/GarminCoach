@@ -991,6 +991,11 @@
     busy = true;
     btn.disabled = true;
     const request = generation;
+    // v378 — İyimser: düğme ve mesaj hemen güncellenir; sunucu reddederse geri alınır.
+    const row = rows.find((x) => x.member_ref === ref);
+    if (row) row.cheered_today = true;
+    toast(kind === "poke" ? "🔥 Dürttün · bildirimi gidiyor" : "👏 Alkışın gidiyor");
+    render();
     let errMsg = "";
     try {
       const { data, error } = await sb.functions.invoke("garmin-coach-engine", {
@@ -1006,13 +1011,10 @@
     if (generation!==request) return;
     busy = false;
     if (errMsg) {
-      btn.disabled = false;
+      if (row) row.cheered_today = false;
+      render();
       return toast(errMsg);
     }
-    const r = rows.find((x) => x.member_ref === ref);
-    if (r) r.cheered_today = true;
-    toast(kind === "poke" ? "🔥 Dürttün · bildirimi gitti" : "👏 Alkışın gitti");
-    render();
   }
 
   document.addEventListener("click", (ev) => {

@@ -88,6 +88,11 @@ html[data-family="fresh"] #tab-dashboard #home-bars-card .card-title > span::bef
 #fresh-week > span:last-child { font-size: .8125rem; text-align: right; flex: none; }
 .fresh-score { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; color: var(--sea-accent); font-weight: 600; }
 .fresh-score strong { color: var(--sea-ink); font-size: 2.125rem; letter-spacing: -.04em; line-height: 1.1; }
+.fresh-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.fresh-badges span { font-size: .75rem; line-height: 1.2; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--sea-line); color: var(--sea-muted); }
+.fresh-badges span[data-tone="good"] { color: var(--f-lvl-1); border-color: color-mix(in srgb, var(--f-lvl-1) 45%, transparent); }
+.fresh-badges span[data-tone="warn"] { color: var(--f-lvl-2); border-color: color-mix(in srgb, var(--f-lvl-2) 45%, transparent); }
+.fresh-badges span[data-tone="bad"] { color: var(--f-lvl-4); border-color: color-mix(in srgb, var(--f-lvl-4) 45%, transparent); }
 .fresh-bars { display: flex; align-items: end; gap: 4px; height: 40px; margin-bottom: 3px; }
 .fresh-bars i { width: clamp(7px, 2.5vw, 14px); border-radius: 3px; background: #03a597; opacity: .48; }
 .fresh-bars i:last-child { opacity: 1; background: var(--sea-accent); }
