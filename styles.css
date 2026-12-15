@@ -13247,6 +13247,22 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
 .wk-row-delta.is-good { color: #7cc49b; }
 .wk-row-delta.is-warn { color: #e4ac5a; }
 
+.va-mini-route {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--border);
+}
+.va-mini-route svg { display: block; width: 56px; height: 40px; }
+.va-mr-line { stroke: var(--accent, #d4943a); opacity: 0.92; }
+.va-mr-start { fill: #5ba87d; }
+.va-mr-end { fill: var(--accent, #d4943a); }
+
 .wk-empty-state {
   padding: 20px 8px;
   text-align: center;

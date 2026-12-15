@@ -10,9 +10,10 @@ module.exports = async page => {
       evening_weather:{hourly_slots:[{hour:"23:00",temp_c:12}]}});
     const act = {activity_type:"running",activity_name:"Örnek <em>koşu</em>",activity_id:10,source_app:"garmin",
       start_time_local:shiftIsoDate(today,-1)+"T22:10:00Z",duration_seconds:1500,distance_meters:5000,
+      route_preview:[[41.021,29.101],[41.025,29.108],[41.031,29.114]],
       time_series:null,training_load:42,splits:{items:[{dist_m:1000,pace_s_km:300,elev_gain:4,elev_loss:7},
         {dist_m:1000,pace_s_km:310},{dist_m:300,pace_s_km:200}]}};
-    state.activities = [act,{...act,activity_id:11,activity_type:"cycling",source_app:"manual",training_load:null,splits:null}];
+    state.activities = [act,{...act,activity_id:11,activity_type:"cycling",source_app:"manual",training_load:null,splits:null,route_preview:null}];
     const stored = [state.sessionWater,state.hydrationDay,state.waterLoaded,state.hydrationTodayMl,state.waterDays];
     try {
       state.sessionWater = [{activity_id:10,amount_ml:300,created_at:act.start_time_local}];
@@ -44,6 +45,11 @@ module.exports = async page => {
         for (const tab of ["history","records","plan","overview"]) {
           switchWorkoutSubTab(tab);
           if (tab==="records") check(box.querySelectorAll(".fs-best").length===1,"Öne çıkan rekor");
+          if (tab==="overview") {
+            check(box.querySelector(".fs-wk-kpis") && box.querySelectorAll(".fs-wk-day").length===7 && box.querySelector(".fs-wk-goal"),"Fresh haftalık kart");
+            const sess = box.querySelectorAll(":scope > section > .fs-session");
+            check(sess.length===2 && sess[0].querySelector(".va-mini-route polyline") && !sess[1].querySelector(".va-mini-route"),"Mini SVG rota");
+          }
           check(box.offsetWidth>0 && box.scrollWidth<=box.clientWidth+1,"Taşma "+tab+" "+box.scrollWidth+" / "+box.clientWidth);
         }
         check(!q("#fs-workouts em") && box.textContent.includes("5:00 /km") && box.textContent.includes("12 km/sa"),"Birim ve kaçış");

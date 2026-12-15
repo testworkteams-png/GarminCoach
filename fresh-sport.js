@@ -32,10 +32,13 @@ window.VitalArcSport = (() => {
     return fmtPaceMinKm(t,d);
   };
   const stamp = a => fmtIstanbulDateTime(a.start_time_local) + " · " + source(a);
-  const sessions = items => items.map(a => `<button class="fs-session" type="button" data-fs="session" data-val="${esc(a.activity_id)}">
+  const sessions = items => items.map(a => {
+    const mini = window.renderMiniRouteSvg?.(a.route_preview || a.time_series?.route) || "";
+    return `<button class="fs-session${mini ? " has-route" : ""}" type="button" data-fs="session" data-val="${esc(a.activity_id)}">
     <strong>${esc(a.activity_name || label(a))}</strong><small>${esc(stamp(a))}</small>
     <b>${duration(a.duration_seconds)}</b>
-    <span>${esc([a.distance_meters > 0 && distance(a),pace(a),known(a.training_load) && num(a.training_load," puan")].filter(Boolean).join(" · "))}</span></button>`).join("") || "Seans kaydı yok.";
+    <span class="fs-session-meta">${esc([a.distance_meters > 0 && distance(a),pace(a),known(a.training_load) && num(a.training_load," puan")].filter(Boolean).join(" · "))}</span>${mini}</button>`;
+  }).join("") || "Seans kaydı yok.";
   let filter = "", selectedDay = "", tomorrow = false, recordFilter = "", waterBusy = false;
   let coachView = "";
   const restore = new Map();
@@ -86,18 +89,64 @@ window.VitalArcSport = (() => {
       return;
     }
     const monday = getMondayOfWeekIso(today());
-    const week = acts.filter(a => day(a)>=monday && day(a)<=today());
-    const days = Array.from({length:7},(_,i)=>shiftIsoDate(monday,i));
+    const sunday = shiftIsoDate(monday, 6);
+    const week = acts.filter(a => day(a) >= monday && day(a) <= sunday);
+    const days = Array.from({ length: 7 }, (_, i) => shiftIsoDate(monday, i));
     if (!days.includes(selectedDay)) selectedDay = "";
-    const current = items.filter(a=>days.includes(day(a)) && day(a)<=today());
-    const values = days.map(d=>sum(current.filter(a=>day(a)===d),"duration_seconds"));
-    const bars = days.map((d,i)=>`<button type="button" data-fs="day" data-val="${d}" aria-pressed="${selectedDay===d}" aria-label="${d} · ${duration(values[i])}">
-      <i style="height:${values[i]/Math.max(1,...values)*64}px"></i>${["Pt","Sa","Ça","Pe","Cu","Ct","Pz"][i]}</button>`).join("");
-    const shown = selectedDay ? current.filter(a=>day(a)===selectedDay) : current;
-    box.innerHTML = card("Bu hafta · "+current.length+" seans",picker+
-      `<strong class="fs-number">${duration(sum(current,"duration_seconds"))}</strong><small>sa : dk : sn · ${fmtDateDmy(monday)} itibarıyla</small>
-       <div class="fs-bars">${bars}</div>`+(selectedDay ? btn("day",fmtDateDmy(selectedDay)+" · Haftaya dön") : "")+sessions(shown)) +
-      insights(week,acts);
+    const current = items.filter(a => days.includes(day(a)) && day(a) <= today());
+    const currentSport = current.filter(a => !isMindfulActivity(a.activity_type));
+    const mindCnt = current.length - currentSport.length;
+    const weekLoad = Math.round(sum(currentSport, "training_load"));
+    const goals = window.getUserGoals?.() || {};
+    const activeGoal = goals.activeMin || 150;
+    const hub = window.getWorkoutHubData?.() || {};
+    const weekAzm = filter
+      ? currentSport.reduce((t, a) => t + (typeof computeActiveZoneMinutes === "function" ? computeActiveZoneMinutes(a) : Math.round(Number(a.duration_seconds || 0) / 60)), 0)
+      : Number(hub.weekAzm ?? currentSport.reduce((t, a) => t + (typeof computeActiveZoneMinutes === "function" ? computeActiveZoneMinutes(a) : Math.round(Number(a.duration_seconds || 0) / 60)), 0));
+    const weekDurMin = Math.round(sum(currentSport, "duration_seconds") / 60);
+    const azmPct = Math.min(100, Math.round((weekAzm / Math.max(1, activeGoal)) * 100));
+    const azmLeft = Math.max(0, activeGoal - weekAzm);
+    const dayNames = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+    const dayCells = days.map((d, i) => {
+      const dayActs = current.filter(a => day(a) === d);
+      const dayMin = Math.round(sum(dayActs, "duration_seconds") / 60);
+      const dots = dayActs.slice(0, 3).map(a => `<span class="fs-wk-dot" style="background:${getActivityTypeMeta(a.activity_type).color};"></span>`).join("");
+      const cls = `fs-wk-day${d === today() ? " is-today" : ""}${dayActs.length ? " has-act" : ""}`;
+      return `<button type="button" class="${cls}" data-fs="day" data-val="${d}" aria-pressed="${selectedDay === d}" aria-label="${d} · ${dayMin} dk">
+        <span class="fs-wk-dl">${dayNames[i]}</span>
+        <span class="fs-wk-dots">${dots || '<span class="fs-wk-empty"></span>'}</span>
+        <span class="fs-wk-dm">${dayMin > 0 ? `${dayMin}d` : "–"}</span>
+      </button>`;
+    }).join("");
+    let nextTxt = "Kas toparlanma planını incele";
+    if (known(hub.readiness) && Number(hub.readiness) < 55 && typeof supportsMetric === "function" && supportsMetric(state.settings, "readiness")) {
+      nextTxt = `Hazırlık <strong>${Math.round(Number(hub.readiness))}/100</strong> · Bugün hafif yürüyüş veya esneme önerilir`;
+    } else if (can("muscle_analytics") && hub.bestRot?.title) {
+      nextTxt = `Sıradaki öneri: <strong>${esc(hub.bestRot.title)}</strong> · %${esc(hub.bestRot.score)} hazır`;
+    }
+    const nextBanner = can("muscle_analytics")
+      ? `<button type="button" class="fs-wk-next" data-fs="plan"><span class="fs-wk-next-t">${nextTxt}</span><span class="fs-wk-next-c" aria-hidden="true">›</span></button>`
+      : "";
+    const shown = selectedDay ? current.filter(a => day(a) === selectedDay) : current;
+    box.innerHTML = card(`Bu hafta · ${fmtDateDmy(monday).slice(0, 5)} – ${fmtDateDmy(sunday).slice(0, 5)}`, picker +
+      `<div class="fs-wk-hero">
+         <div class="fs-wk-main">
+           <strong class="fs-number">${duration(sum(current, "duration_seconds"))}</strong>
+           <small class="fs-wk-sub">${currentSport.length} seans${mindCnt ? ` · ${mindCnt} zihin` : ""}</small>
+         </div>
+         <div class="fs-wk-kpis">
+           <div class="fs-wk-kpi"><span>Yük</span><strong>${weekLoad}</strong></div>
+           <div class="fs-wk-kpi"><span>Aktif dk</span><strong>${weekAzm}</strong></div>
+         </div>
+       </div>
+       <div class="fs-wk-goal">
+         <div class="fs-wk-goal-head"><span>Aktif dakika · ${weekAzm} / ${activeGoal} dk</span><b>${azmLeft ? `${azmLeft} dk kaldı` : "Hedef tamam"}</b></div>
+         <div class="fs-wk-track" aria-hidden="true"><i style="width:${azmPct}%"></i></div>
+         ${goals.smart ? `<small class="fs-wk-note">Süreye göre ${weekDurMin} / ${activeGoal} dk · Bugün kartı bunu kullanır</small>` : ""}
+       </div>
+       <div class="fs-wk-days" aria-label="Haftalık aktivite ritmi">${dayCells}</div>
+       ${nextBanner}` + (selectedDay ? btn("day", fmtDateDmy(selectedDay) + " · Haftaya dön") : "") + sessions(shown)) +
+      insights(week, acts);
   }
 
   function plan(acts) {
@@ -523,6 +572,7 @@ window.VitalArcSport = (() => {
       window.openWorkoutFromHub(val);
     }
     if (fs==="day") selectedDay = val===selectedDay ? "" : val;
+    if (fs==="plan") return window.switchWorkoutSubTab?.("plan");
     if (fs==="tomorrow") tomorrow = !tomorrow;
     if (fs==="record") recordFilter = val;
     if (["day","tomorrow","record"].includes(fs)) list(state.workoutSubTab);

@@ -12,7 +12,7 @@ const GOOGLE_WEB_CLIENT_ID = "159414861506-1t35uh1p8d9mg3bopk4g3hdmfelrrs6s.apps
 const ALERT_ACK_STORAGE_KEY = "garmincoach_ack_alerts_v1";
 const ALLOWED_GARMIN_HOSTS = new Set(["personal.connectapi.garmin.com", "connectapi.garmin.com"]);
 const ACTIVITY_LIST_COLS =
-  "activity_id,activity_name,activity_type,start_time_local,duration_seconds,distance_meters,calories,avg_hr,max_hr,avg_speed,avg_cadence,elevation_gain,aerobic_te,anaerobic_te,training_load,start_lat,start_lon,location_name,hr_zones,exercise_sets,muscle_heatmap,session_comparison,ai_post_workout_analysis,created_at,user_id,post_workout_notified_at,auto_detected,source_app";
+  "activity_id,activity_name,activity_type,start_time_local,duration_seconds,distance_meters,calories,avg_hr,max_hr,avg_speed,avg_cadence,elevation_gain,aerobic_te,anaerobic_te,training_load,start_lat,start_lon,location_name,hr_zones,exercise_sets,muscle_heatmap,session_comparison,ai_post_workout_analysis,created_at,user_id,post_workout_notified_at,auto_detected,source_app,route_preview";
 
 const authStorageAdapter = {
   getItem(key) {
@@ -6547,6 +6547,7 @@ function renderWorkouts() {
         sub: m.sub,
         auto: !!a.auto_detected,
         src: activitySourceLabel(a.source_app),
+        route: a.route_preview || a.time_series?.route || null,
       };
     }),
   };
@@ -6595,6 +6596,7 @@ function renderWorkouts() {
       const locTxt = !isMindfulActivity(a.activity_type) && a.location_name ? ` · ${escapeHtml(a.location_name)}` : (!isMindfulActivity(a.activity_type) && fallbackCity !== "--" ? ` · ${escapeHtml(fallbackCity)}` : "");
 
       const safeId = Number.isFinite(Number(a.activity_id)) ? Number(a.activity_id) : 0;
+      const miniRoute = window.renderMiniRouteSvg?.(a.route_preview || a.time_series?.route) || "";
       return `${grpHead}
       <button type="button" class="wk-row ${selected ? "is-selected" : ""}" data-on-click="selectActivity(${safeId})">
         <span class="wk-row-ic" style="color:${meta.color};">${getActivityTypeSvg(a.activity_type)}</span>
@@ -6602,6 +6604,7 @@ function renderWorkouts() {
           <div class="wk-row-title">${escapeHtml(a.activity_name)}${activitySourceBadgeHtml(a)}</div>
           <div class="wk-row-meta">${escapeHtml(dStr)} · ${escapeHtml(clock)}${locTxt}${a.auto_detected ? ` · <span class="wk-row-auto" title="Saatin ya da telefonun kendiliğinden algıladığı hareket; antrenman raporu gönderilmez">Otomatik algılandı</span>` : ""}</div>
         </div>
+        ${miniRoute}
         <div class="wk-row-right">
           <div class="wk-row-val mono">${escapeHtml(m.primary)}</div>
           <div class="wk-row-sub mono">${escapeHtml(m.sub)}</div>
@@ -8578,6 +8581,42 @@ window.saveGoalPatch = function (key, value, okMsg) {
 
 // v219 — Sağlık alanı: Vücut sekmesi Sağlık alt menüsünün ilk öğesi gibi davranır.
 window.getHealthHubVitals = () => state._hubVitals || null;
+window.renderMiniRouteSvg = function (pts) {
+  if (!Array.isArray(pts) || pts.length < 2) return "";
+  const valid = [];
+  for (const p of pts) {
+    if (!Array.isArray(p) || p.length < 2) continue;
+    const lat = Number(p[0]);
+    const lon = Number(p[1]);
+    if (Number.isFinite(lat) && Number.isFinite(lon)) valid.push([lat, lon]);
+  }
+  if (valid.length < 2) return "";
+  let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+  for (const [lat, lon] of valid) {
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+    if (lon < minLon) minLon = lon;
+    if (lon > maxLon) maxLon = lon;
+  }
+  const midLat = (minLat + maxLat) / 2;
+  const lonCos = Math.max(0.2, Math.cos((midLat * Math.PI) / 180));
+  const spanX = (maxLon - minLon) * lonCos;
+  const spanY = maxLat - minLat;
+  if (spanX < 1e-6 && spanY < 1e-6) return "";
+  const W = 56, H = 40, PAD = 5;
+  const scale = Math.min((W - PAD * 2) / Math.max(spanX, 1e-6), (H - PAD * 2) / Math.max(spanY, 1e-6));
+  const offX = (W - spanX * scale) / 2;
+  const offY = (H - spanY * scale) / 2;
+  const coords = valid.map(([lat, lon]) => [
+    Number((offX + (lon - minLon) * lonCos * scale).toFixed(1)),
+    Number((offY + (maxLat - lat) * scale).toFixed(1)),
+  ]);
+  const ptStr = coords.map(([x, y]) => `${x},${y}`).join(" ");
+  const [sx, sy] = coords[0];
+  const [ex, ey] = coords[coords.length - 1];
+  return `<span class="va-mini-route" aria-hidden="true"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><polyline class="va-mr-line" points="${ptStr}" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /><circle class="va-mr-start" cx="${sx}" cy="${sy}" r="2.2" /><circle class="va-mr-end" cx="${ex}" cy="${ey}" r="2.2" /></svg></span>`;
+};
+
 window.getWorkoutHubData = () => state._wkHub || null;
 // v226 — Ana Ekran "Bugün için 3 adım" (today-steps.js) için bugünün özet verisi.
 window.getTodayStepsData = () => {

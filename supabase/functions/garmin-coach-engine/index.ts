@@ -258,6 +258,27 @@ async function isAdminUser(supabase: any, authUser: any): Promise<boolean> {
   return data?.role === "admin";
 }
 
+function downsampleRoutePreview(route: unknown, maxPts = 28): [number, number][] | null {
+  if (!Array.isArray(route)) return null;
+  const pts: [number, number][] = [];
+  for (const p of route) {
+    if (!Array.isArray(p) || p.length < 2) continue;
+    const lat = Number(p[0]);
+    const lon = Number(p[1]);
+    if (Number.isFinite(lat) && Number.isFinite(lon)) {
+      pts.push([Number(lat.toFixed(4)), Number(lon.toFixed(4))]);
+    }
+  }
+  if (pts.length < 2) return null;
+  if (pts.length <= maxPts) return pts;
+  const out: [number, number][] = [];
+  const last = pts.length - 1;
+  for (let i = 0; i < maxPts; i++) {
+    out.push(pts[Math.round((i * last) / (maxPts - 1))]);
+  }
+  return out;
+}
+
 // v103 — "Hesabımı sil": talepten 7 gün sonra kalıcı silme (günlük cron: purgeDeletedAccounts).
 const ACCOUNT_DELETION_GRACE_DAYS = 7;
 
@@ -3918,6 +3939,7 @@ async function syncFromGarminForUser(
             exercise_sets: parsedSets,
             muscle_heatmap: muscleHeatmap,
             time_series: { labels: tsLabels, hr: hrSeries, elevation_m: elevSeries, cadence: cadenceSeries, route },
+            route_preview: downsampleRoutePreview(route),
             source_app: "garmin", // v223 — antrenman cihaz rozeti
             session_comparison: prevRow?.session_comparison || {
               water_ml: waterMl,
@@ -8900,6 +8922,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
             hr_zones: hrZones,
             muscle_heatmap: muscleHeatmap,
             time_series: { labels: tsLabels, hr: rawHrSeries, elevation_m: [], cadence: [], route: rawRoute },
+            route_preview: downsampleRoutePreview(rawRoute),
             session_comparison: !durChanged && prevAct?.session_comparison ? prevAct.session_comparison : freshSessionComp,
             ai_post_workout_analysis: (durChanged && prevIsDefaultHc) || !prevAct?.ai_post_workout_analysis
               ? freshAiPost

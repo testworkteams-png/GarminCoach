@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `vitalarc-shell-v368` ve `app-updater.js` → `v368` (15 Aralık 2026, `e56db7c`; GitHub Pages `49585419190` success, canlı `7/7` SHA-256 eşleşmesi doğrulandı).
+- **Güncel Service Worker Sürümü:** Canlı `vitalarc-shell-v368` ve `app-updater.js` → `v368` (15 Aralık 2026, `e56db7c`; GitHub Pages `49585419190` success, canlı `7/7` SHA-256 eşleşmesi doğrulandı); yerel `vitalarc-shell-v369` ve `app-updater.js` → `v369` (yayın bekliyor).
 
 **Önceki sürümlerin o tarihteki durumu**
 
@@ -48,6 +48,12 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
+
+**Yerel v369 · Fresh haftalık antrenman kartı + GPS'li aktivitelerde mini SVG rota önizlemesi (yayın bekliyor).** Canlı web `v368` (`e56db7c`), Edge ve APK `v1.0.70` değişmedi; push/SQL/Edge dağıtımı yapılmadı.
+- **Yalnız Fresh — Haftalık Antrenman Kartı (`fresh-sport.js`, `fresh.css`):** `overview` başlığı tarih aralığıyla güncellendi; süre (`00:50:00`) yanında `Yük` + `Aktif dk` kutuları, deniz gradyanlı aktif dakika hedef ilerleme çubuğu, akıllı hedef açıkken `Süreye göre ...` notu, 7 etkileşimli gün hücresi (branş renk noktaları + `XXd` / `–`) ve `Sıradaki öneri` (`data-fs="plan"`) Fresh Deniz tasarımına eklendi. Profesyonel tema korundu.
+- **Tüm Saatler — Mini SVG Rota (`20261215000003_activity_route_preview.sql`, `garmin-coach-engine`, `app.js`, `workout-hub.js`, `fresh-sport.js`, `styles.css`, `fresh.css`):** `activities` tablosuna hafif `route_preview` (`jsonb`, en fazla 28 `[lat, lon]` noktası) kolonu ve idempotent backfill eklendi; `garmin-coach-engine` Garmin `geoPolylineDTO` + Health Connect `ExerciseRoute` kayıtlarında `downsampleRoutePreview` ile otomatik doldurur (mevcut APK 120 noktalı rota aktarımını zaten desteklediğinden APK değişikliği gerekmez). `ACTIVITY_LIST_COLS`'a `,route_preview` eklendi; `renderMiniRouteSvg` Özet (`.hh-row`) ve Geçmiş (`.wk-row`, `.fs-session.has-route`) kartlarında GPS'li aktivitelerin yanında `56×40` mini SVG rota silueti çizer.
+- **Yayın sırası (onay sonrası):** 1. SQL migrasyonu (`20261215000003_activity_route_preview.sql`), 2. `garmin-coach-engine` Edge Function + Web `v369` (APK değişmez).
+- **Doğrulama:** JSC (`sw.js`, `app-updater.js`, `app.js`, `workout-hub.js`, `fresh-sport.js`), `ENGINE_SYNTAX_OK`, HTML `id` (`908`), `tests/fresh-challenge-rounds.cjs`, `tests/fresh-challenge.cjs`, `tests/fresh.cjs` (Fresh haftalık kart + mini SVG rota + 320/390/430 px açık/koyu sıfır taşma dahil) ve `prepare_android_web.py` (`v369`) geçti (`PGLITE_PATH` olmadığından `fresh-db.cjs` çalıştırılmadı).
 
 **Canlı v368 · Fresh Ölçümler Tümü tasarımı, Orijinal Fresh Deniz üst şeridi (#telemetry-ribbon) ve TİTCK ilaç kataloğu entegrasyonu yayında (`e56db7c`).** GitHub Pages (`49585419190`, `success`) üzerinden canlıya alındı; `sw.js` (`vitalarc-shell-v368`), `app-updater.js` (`v368`), `index.html`, `health-meds.js`, `styles.css`, `fresh.css`, `vendor/tr-meds-catalog.json` için `7/7` SHA-256 eşleşmesi doğrulandı. Edge ve APK `v1.0.70` değişmedi.
 - **Yalnız Fresh — Ölçümler → "Tümü" (`fresh.css`):** `#home-bars-acc-body .acc-smooth-pad` Fresh Deniz kartına (`--sea-card` / `--sea-line`), bölüm başlıkları `var(--sea-accent)`'e, satırlar `IBM Plex Sans` (`14px/600` etiket, `14.5px/700 tabular-nums` değer — `.mono` ezildi), ikonlar deniz vurgusuna ve çubuklar deniz gradyanına (`#137fb6 → #03a597`) uyarlandı. Profesyonel tema korundu.
@@ -852,6 +858,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **15 Aralık 2026 · Yerel v369** — Yalnız Fresh temasında Antrenman Özet haftalık kartı (`Yük`, `Aktif dk`, deniz gradyanlı aktif dakika hedef çubuğu, akıllı hedef notu, 7 etkileşimli gün hücresi + branş renk noktaları + `XXd`, `Sıradaki öneri`) Fresh Deniz diline alındı (`fresh-sport.js`, `fresh.css`); tüm saat markaları (Garmin + Health Connect `ExerciseRoute`) için `activities.route_preview` (`20261215000003_activity_route_preview.sql`, `garmin-coach-engine` `downsampleRoutePreview`) ve Özet/Geçmiş satırlarında `renderMiniRouteSvg` (`56×40` SVG rota) eklendi (`app.js`, `workout-hub.js`, `fresh-sport.js`, `styles.css`, `fresh.css`, `sw.js`, `app-updater.js`, `tests/fresh-sport.cjs`). Profesyonel tema korundu. JSC, `ENGINE_SYNTAX_OK`, HTML `id`, `tests/fresh-challenge-rounds.cjs`, `tests/fresh-challenge.cjs`, `tests/fresh.cjs` ve Android web paketi (`v369`) geçti. Canlı web `v368`, DB, Edge ve APK `v1.0.70` değişmedi; yayın yok.
 
 - **15 Aralık 2026 · v368** — Yalnız Fresh temasında Ölçümler → "Tümü" (`#home-bars-acc-body`) Fresh Deniz kart/satır/çubuk/font (`IBM Plex Sans`) tasarımına uyarlandı ve `#telemetry-ribbon` üst şeridi `[data-tier]` altın kenarlık/gölge sızıntısı kapatılarak orijinal Fresh Deniz görünümüne (deniz zemini `#142c38`/`#dbf7ee`, `#6ae6d4`/`#006f68` avatar, `999px` PRO rozeti, kıl çizgili saydam hava çubuğu) geri getirildi; TİTCK SKRS Aktif Ürünler (7.985 ürün, `vendor/tr-meds-catalog.json`, `scripts/sync_tr_meds_catalog.py`, `.github/workflows/sync-meds-catalog.yml`) İlaç Ekle (`#med-name` + `"Geri al"`) tamamlaması her iki temaya bağlandı (`sw.js`, `app-updater.js`, `index.html`, `health-meds.js`, `styles.css`, `fresh.css`, `tests/fresh.cjs`). Profesyonel tema ve şerit HTML yapısı korundu. JSC, HTML `id`, `CATALOG_OK`, `YAML_OK`, `tests/fresh.cjs`, `tests/fresh-challenge.cjs`, `tests/fresh-challenge-rounds.cjs`, Android web paketi (`v368`), GitHub Pages (`49585419190` success) ve canlı `7/7` SHA-256 eşleşmesi doğrulandı (`e56db7c`). Edge ve APK `v1.0.70` değişmedi.
 
