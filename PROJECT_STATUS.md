@@ -9,8 +9,8 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** Yerel `vitalarc-shell-v358` ve `app-updater.js` → `v358`. Canlı v345.
-- **Yerel v358** · Tartı ve hatırlatma kartları, paket doğrulaması. Yayın yapılmadı.
+- **Güncel Service Worker Sürümü:** Yerel `vitalarc-shell-v361` ve `app-updater.js` → `v361`. Yayın öncesi canlı v358 (15 Aralık 2026, `eba8886`).
+- **Canlı v358** · Yönetici kontrollü Fresh, tartı ve hatırlatma kartları. APK v1.0.68 değişmedi.
 - **Yerel v357** · Cihaz rolleri, kaynak kıyası ve bağlantı kontrolü. Yayın yapılmadı.
 - **Yerel v356** · Anatomi, rota, haftalık hedefler ve Koç geçişleri. Yayın yapılmadı.
 - **Yerel v355** · Günlük arşiv ve Sen ayarları. Yayın yapılmadı.
@@ -45,7 +45,16 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
-**15 Aralık · Web/PWA v358 yayını onaylandı.** Canlı Supabase SQL Editor üzerinden `20261215000001_fresh_flag_insert.sql` uygulandı. Önce ve sonra beta bayrağı açık hesap sayısı sıfır. INSERT ve UPDATE korumaları etkin ve SECURITY INVOKER, yönetici RPC’leri mevcut. Hesapları yönetici seçecek. APK yayını onaylanmadı. Android iş akışı ve paketleme betiği yerelde kalacak. Aşağıdaki yayın bekletme kayıtları önceki durumu anlatır.
+
+**v361 · Web/PWA onaylı, APK beklemede** — Fresh Bugün kapalı radar kadranı ve açıklaması geri geldi. Kısayollarım kaldırıldı. Ana sayfamı düzenle → Ölçümler ile seçim sırasına göre 4–6 favori, 5 ve 6 için sıkı görünüm. Tansiyon ve EKG seçilebilir. `home_layout.fresh_vitals` aynı JSON alanında saklanır, yoksa mevcut vitals kullanılır. Profesyonel seçimi ayrı korunur. Grafikler Fresh’te `#fresh-graphs` penceresine taşınır, diğer temada eski yerine döner. Üyelik ve beta yetkileri değişmedi. v359 ve v360 bu web sürümüne dahil. Android iş akışı ve hazırlama betiği yerelde kalmalı.
+
+
+**Yerel v360** — v359 incelemesindeki altı öncelik uygulandı. 31 ve 33 haftalık gün seçimi, 47 üyeliğe göre madalyalı yaş özeti, 67 kürsü, 76 yan yana ölçümler ve 13 son rekor. Örnek görünüm karşılaştırması depo dışında `~/.codex/visualizations/2026/12/15/01a279cb-12ab-75b1-935f-b8dcbb7038ab/Fresh-360.html`. Birebir görsel kabul ve fiziksel cihaz testi yapılmadı. Canlı v358. APK iş akışı değişikliği yerelde, doğrudan main push’u APK yayınını da tetikler.
+
+
+**Yerel v359** — Fresh üst şerit ve sahne önizlemesi düzeltildi. 76 grubun önceki paket ve prototip görüntülerine ait notlar ile yeni şerit örnekleri depo dışında `~/.codex/visualizations/2026/12/15/01a279cb-12ab-75b1-935f-b8dcbb7038ab/Fresh-359-inceleme.html` içinde. 31 ve 33 için haftalık seçici, 47, 67 ve 76 için kart düzenleri taslaktan farklı. Farklı kayıt veya sekmeyle çekilen görüntüler işlev eksikliğini kanıtlamaz. Gerçek cihaz kontrolleri bekliyor. Yayın yok. Sonraki web yayınında APK değişikliğini yine ayrı tut.
+
+**15 Aralık · Web/PWA v358 yayında.** Pages 49547571631 başarılı, değişen 22/22 web dosyası SHA-256 eşleşti. Uzak main `eba8886`. Yalnız Pages çalıştı. Yerel main geçmişi birleştirildi. Sonraki main push’u Android paketlemesini tetikler, ayrıca onay al. Fiziksel cihaz kontrolleri bekliyor. Canlı Supabase SQL Editor üzerinden `20261215000001_fresh_flag_insert.sql` uygulandı. Önce ve sonra beta bayrağı açık hesap sayısı sıfır. INSERT ve UPDATE korumaları etkin ve SECURITY INVOKER, yönetici RPC’leri mevcut. Hesapları yönetici seçecek. APK yayını onaylanmadı. Android iş akışı ve paketleme betiği yerelde kalacak. Aşağıdaki yayın bekletme kayıtları önceki durumu anlatır.
 
 **Doğrulama kaydı** — Uygulama kodu `4d2ad06` (v358). Git arşivinden temiz kopyada web ve yeniden üretilen Android www üzerinden Fresh ve Mücadele testleri geçti. Playwright ve Chrome, Node ve PGlite 0.6.3 kullanıldı. PGlite yerel PostgreSQL testinde `PGLITE_PATH` ile de verilebilir. Gerçek cihaz ve imzalı APK bekliyor. Uzak main `d9cb37a`, canlı sw.js ve app-updater.js dosyaları aynı commit ile SHA-256 düzeyinde eşleşti.
 
@@ -781,7 +790,13 @@
 
 ## 5. Son Tamamlanan Sürümler
 
-- **15 Aralık 2026 · Fresh v358** — Canlı ilk kayıt koruması uygulandı ve doğrulandı. Yerel Fresh, PGlite yetki testleri, jsc ve kimlik eşleşmeleri geçti. Web/PWA yayını APK değişikliklerinden ayrıldı.
+- **15 Aralık 2026 · v361** — Fresh Bugün radar, favori seçimi ve ayrı grafikler. 320/390/430 px Chrome, 4–6 favori, geri alma, tema dönüşü, radar ve grafik geçişleri, Fresh, Mücadele, PGlite, çevrimdışı kabuk, jsc, kimlik eşleşmesi ve Android web paketi doğrulandı. Gerçek cihaz kontrolü bekliyor.
+
+- **15 Aralık 2026 · Yerel v360** — Fresh sağlık haftası, uyku kartı, yaş özeti, son rekor, kürsü ve tansiyon karşılaştırması. Fresh ve Mücadele, PGlite + Chrome, çevrimdışı kabuk, jsc, statik ve dinamik kimlikler ile Android web paketi geçti. Yayın yok.
+
+- **15 Aralık 2026 · Yerel v359** — Fresh şeridinde tipografi, rozet, zil, eşitleme satırı, bulutlu sahne kontrastı ve hava ayrıntıları düzenlendi. Önizleme renkleri sahne niteliğinin bulunduğu kapsayıcıya bağlandı. 18 sahne, 320/390/430 px açık ve koyu örnek şerit, Fresh testleri, jsc ve şerit kimlikleri kontrol edildi. Canlı v358 değişmedi.
+
+- **15 Aralık 2026 · Fresh v358** — Web/PWA yayında (`eba8886`, 22/22 SHA-256). APK v1.0.68 korundu. Canlı ilk kayıt koruması uygulandı ve doğrulandı. Yerel Fresh, PGlite yetki testleri, jsc ve kimlik eşleşmeleri geçti. Web/PWA yayını APK değişikliklerinden ayrıldı.
 - **v358 temiz kopya doğrulaması · 2026-12-15** — 41 JavaScript dosyası JSC, 905 HTML kimliği, yeni kimlik başvuruları ve telemetri şeridi kontrol edildi. Chrome, Android web paketi, YAML, yerel PostgreSQL, çevrimdışı kabuk, motor, gizlilik ve aktarım testleri geçti. Önceki 14 yerel aşama kaydında PROJECT_STATUS.md mevcut. APK etiketi v1.0.68 olarak düzeltildi. Uygulama değişmedi, yayın beklemede.
 - **Yerel v358 · 2026-12-15 · Tartı ve hatırlatma kartları, paket doğrulaması** — Tartı zamanlaması aynı bölümde. Su ve hareket ilerlemesi, erteleme, sessiz gün ve saniyeli saat girdisi kontrol edildi. Uygulama ve 54 dosyalık Android web paketinde Chrome ve Mücadele geçti. JSC, kimlik, şerit, YAML, hesap, spor, tarama, elle giriş, bildirim gizliliği, tartı aktarımı, yerel PostgreSQL ve çevrimdışı kontroller geçti. İmzalı APK üretilmedi. Yayın yapılmadı.
 - **Yerel v357 · 2026-12-15 · Cihaz rolleri, kaynak kıyası ve bağlantı kontrolü** — 19, 23 ve 52 için güncel kaynak rolü ve varsa son veri tarihi, ortak gün sütunları ve döküm, ilk bağlantı sorunu ve sonraki işlem. İzin reddi ve düzeldikten sonra yeniden kontrol aynı örnek Android köprüsünde geçti. JSC, kimlik, Chrome, Mücadele ve yerel PostgreSQL geçti. Fiziksel izin ve cihaz testi yapılmadı.

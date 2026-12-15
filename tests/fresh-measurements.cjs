@@ -29,9 +29,43 @@ module.exports = async function (page) {
       sb.from = () => ({update:() => ({eq:async () => ({error:null})})});
       metric.querySelector("[data-pin]").click();
       await new Promise(resolve => setTimeout(resolve,0));
-      const order = state.settings.home_layout.vitals;
+      const order = state.settings.home_layout.fresh_vitals;
       check(order[0] === "sleep" && new Set(order).size === order.length,"Ölçüm sırası");
-    } finally { sb.from = from; state.settings.home_layout = prevLayout; }
+      const q = s=>document.querySelector(s);
+      const edit = () => {
+        VitalArcHomeLayout.openEdit();
+        q('[data-pane="metrics"]').click();
+      };
+      const pick = k=>q('.hle-fresh [data-hl-key="'+k+'"]').click();
+      const save = async () => {
+        q('.hle-fresh [data-hle-act="done"]').click();
+        await new Promise(resolve=>setTimeout(resolve,0));
+      };
+      edit();
+      pick("sleep");
+      check(q('.hle-fresh [data-hle-act="done"]').disabled,"En az dört");
+      pick("sleep");
+      pick("bp");
+      await save();
+      check(q('#home-vitals-strip[data-count="5"]'),"Beş favori");
+      edit();
+      pick("ecg");
+      q('.hle-fresh [data-hl-act="vital"]:not(.is-on)')?.click();
+      await save();
+      check(q('#home-vitals-strip[data-count="6"]') && state.settings.home_layout.fresh_vitals.length===6,"Altı favori");
+      check(state.settings.home_layout.vitals===prevLayout.vitals,"Profesyonel ölçümleri koru");
+      q('[data-vital="bp"]').click();
+      check(q("#fh-detail").open,"Tansiyon favorisi");
+      q("#fh-detail").close();
+      q('[data-vital="sleep"]').click();
+      q("#fm-metric [data-graph]").click();
+      check(q("#fresh-graphs").open && q("#lab-carousel-track").offsetWidth && state._labSlideIndex===0,"Ayrı uyku grafiği");
+      q("#fresh-graphs button").click();
+      check(!q("#fresh-graphs").open,"Grafikten dönüş");
+      q("[data-hl-undo]").click();
+      await new Promise(resolve=>setTimeout(resolve,0));
+      check(q('#home-vitals-strip[data-count="5"]'),"Favorileri geri al");
+    } finally { sb.from = from; state.settings.home_layout = prevLayout; renderDashboard(); }
     const old = { from:sb.from, can:VitalArcPlan.can, download:downloadTextBlob };
     const day = getIstanbulTodayIso();
     const tables = {
@@ -144,6 +178,7 @@ module.exports = async function (page) {
       const checks = form.querySelectorAll('[type="checkbox"]');
       check(!saved.length && checks[0].disabled && !form.querySelector('[type="time"]').value,"Eksik saat");
       check(form.querySelector(".different") && !checks[1].checked,"Kaynak kıyası");
+      check(form.querySelector(".bp-pair")?.children.length===2,"Yan yana ölçümler");
       const otherTime = form.querySelectorAll('[type="time"]')[1];
       const setTime = value => { otherTime.value=value; otherTime.dispatchEvent(new Event("change",{bubbles:true})); };
       setTime("12:01");

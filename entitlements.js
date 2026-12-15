@@ -720,6 +720,7 @@
   }
 
   function openUpgradeModal(featureOrTier, opts) {
+    document.getElementById("fresh-graphs")?.close();
     const modal = document.getElementById("plan-upgrade-modal");
     const bodyEl = document.getElementById("plan-upgrade-body");
     if (!modal || !bodyEl) {

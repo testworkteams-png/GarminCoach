@@ -121,6 +121,12 @@ const fs = require("node:fs");
       await page.setViewportSize({ width, height: 844 });
       for (const theme of ["weather_sunny", "classic"]) {
         await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+        await page.evaluate(() => {
+          const css = id => getComputedStyle(document.getElementById(id));
+          const temp = css("ribbon-weather-temp");
+          if (temp.fontSize !== "16px" || temp.textShadow !== "none" || !temp.fontFamily.includes("IBM Plex Sans")) throw Error("Fresh sıcaklık");
+          if (css("btn-notif-bell").backgroundColor !== "rgba(0, 0, 0, 0)" || css("ribbon-plan-badge").borderRadius !== "5px") throw Error("Fresh zil ve rozet");
+        });
         if (process.env.FRESH_SHOTS) await page.screenshot({ animations: "disabled", path: "/private/tmp/va-" + width + theme + ".png" });
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       }
@@ -189,8 +195,9 @@ const fs = require("node:fs");
       check(document.querySelector("#hle-overlay.open"), "Düzenle");
       click('[data-hle-act="toggle"][data-hle-key="biometrics"]');
       check(document.querySelector(".hle-strip.is-off[data-hle-key=biometrics]"), "Gizlenen kart");
-      click('[data-pane="widgets"]');
-      check(document.querySelector('.hle-fresh [data-hl-act="widget"]'), "Kısayollar");
+      check(!document.querySelector('.hle-fresh [data-hle-key="widgets"],.hle-fresh [data-hle-key="lab"]'), "Eski bölümler kaldırıldı");
+      click('[data-pane="metrics"]');
+      check(document.querySelector('.hle-fresh [data-hl-act="vital"]'), "Favoriler");
       click('[data-pane="presets"]');
       click('.hle-fresh [data-hl-act="preset"]');
       click('[data-pane="cards"]');
@@ -209,7 +216,11 @@ const fs = require("node:fs");
       const prior = localStorage.getItem(key);
       const scenes = document.querySelectorAll("[data-theme-id]");
       check(scenes.length === 18, "Galeri");
-      scenes.forEach((btn) => btn.click());
+      scenes.forEach((btn) => {
+        btn.click();
+        const stage = getComputedStyle(document.querySelector("#fresh-preview > div"));
+        check(stage.getPropertyValue("--fresh-sky") && stage.getPropertyValue("--fresh-day") && stage.backgroundImage.includes("gradient"), btn.dataset.themeId);
+      });
       check(localStorage.getItem(key) === prior && !document.querySelector("#fresh-preview").hidden, "Önizleme");
       click("#fresh-dismiss");
       check(document.querySelector("#fresh-preview").hidden, "Vazgeç");
@@ -297,10 +308,18 @@ const fs = require("node:fs");
       imm.classList.add("is-elevated");
       check(getComputedStyle(imm).backgroundColor === "rgb(18, 35, 46)", "Bağışıklık radarı Fresh Sea");
       check(getComputedStyle(document.querySelector("#evening-weather-card")).backgroundColor === "rgb(18, 35, 46)", "Yürüyüş ve hava Fresh Sea");
-      check(getComputedStyle(document.querySelector("#lab-carousel-section")).backgroundColor === "rgb(18, 35, 46)", "Detaylı grafikler Fresh Sea");
-      check(getComputedStyle(document.querySelector("#tab-dashboard .lab-quick-chip")).borderColor === "rgb(41, 67, 77)", "Grafik hızlı çip Fresh Sea kenarlık");
+      check(!document.querySelector("#tab-dashboard #lab-carousel-section") && !document.querySelector("#home-widgets-card").offsetHeight,"Sade Bugün");
+      imm.classList.remove("is-elevated");
+      imm.classList.add("is-compact");
+      toggleImmunityAccordion(false);
+      check(imm.querySelector(".immunity-gauge-box").offsetWidth>70 && imm.querySelector(".immunity-action-note").offsetHeight && !imm.querySelector(".immunity-compact-score").offsetHeight,"Kapalı radar");
+      focusHomeMetric("hr");
+      check(document.querySelector("#fresh-graphs").open && state._labSlideIndex===2, "Nabız grafiği");
+      window.testBack();
+      check(!document.querySelector("#fresh-graphs").open,"Grafik geri");
 
       click('[data-family="professional"]');
+      check(document.querySelector("#tab-dashboard #lab-carousel-section"),"Profesyonel grafik dönüşü");
       check(document.querySelector('option[value="body_battery_max"]').textContent.trim() === "Body Battery Maks", "Profesyonel select geri dönüş");
       check(getComputedStyle(document.querySelector("#evening-weather-card")).backgroundColor === "rgb(30, 31, 27)", "Profesyonel kart korunumu");
       imm.classList.remove("is-elevated");

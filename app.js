@@ -1645,10 +1645,17 @@ function renderHomeLiveCockpit(latest) {
     };
     window.VitalArcHealthHub?.render?.();
     window.VitalArcTodaySteps?.render?.();
+    if (fresh) {
+      vitalCatalog.bp = {key:"bp", label:"Tansiyon", val:bpSum.hasData ? `${bpSum.systolic}/${bpSum.diastolic}` : "—",
+        sub:bpSum.hasData ? bpSum.dateShort : "Veri bekleniyor", subColor:"var(--sea-muted)"};
+      vitalCatalog.ecg = {key:"ecg", label:"EKG", val:ecgSum.hasData ? ecgSum.statusLabel : "—",
+        sub:ecgSum.hasData ? ecgSum.dateShort : "Veri bekleniyor", subColor:"var(--sea-muted)"};
+    }
+    const limit = fresh ? Math.min(6,Math.max(4,focusProf.vitalKeys?.length || 4)) : 4;
     const orderedKeys = [...(focusProf.vitalKeys || ["sleep", "hrv", "bb", "today_live"]), "sleep", "hr", "resp_spo2", "today_live", "stress"];
     const picked = [];
     for (const k of orderedKeys) {
-      if (picked.length >= 4) break;
+      if (picked.length >= limit) break;
       if (!vitalCatalog[k] || !isBarSupported(k)) continue;
       if (!picked.some((p) => p.key === k)) picked.push(vitalCatalog[k]);
     }
@@ -2367,6 +2374,12 @@ window.toggleLabCarouselAccordion = function (forceOpen) {
   if (!section) return;
   triggerHapticTap(8);
   const nextOpen = typeof forceOpen === "boolean" ? forceOpen : !section.classList.contains("is-open");
+  if (VitalArcFresh.active()) {
+    const graphs = document.getElementById("fresh-graphs");
+    if (!nextOpen) return graphs.close();
+    if (!graphs.open) graphs.showModal();
+    graphs.scrollTop = 0;
+  }
   section.classList.toggle("is-open", nextOpen);
   if (btn) btn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
   if (nextOpen) {
@@ -2437,7 +2450,7 @@ window.openLabDirectSlide = function (slideIndex) {
   triggerHapticTap(8);
   window.toggleLabCarouselAccordion?.(true);
   window.goToLabSlide?.(slideIndex);
-  scrollToGrowingElement(carousel);
+  if (!VitalArcFresh.active()) scrollToGrowingElement(carousel);
   const targetCard = carousel.querySelector(`.lab-carousel-slide[data-slide="${slideIndex}"] > .card`);
   if (targetCard) {
     targetCard.classList.remove("lab-slide-pulse");
@@ -2482,7 +2495,7 @@ window.focusHomeMetric = function (key) {
   }
   window.toggleLabCarouselAccordion?.(true);
   window.goToLabSlide?.(cfg.slide);
-  scrollToGrowingElement(carousel);
+  if (!VitalArcFresh.active()) scrollToGrowingElement(carousel);
 
   const targetCard = carousel.querySelector(`.lab-carousel-slide[data-slide="${cfg.slide}"] > .card`);
   if (targetCard) {
@@ -12254,7 +12267,7 @@ function initCapacitorBackButton() {
       const trace = document.querySelector("#ecg-trace-viewer.open");
       if (trace) return trace.classList.remove("open");
       if (document.querySelector("#ecg-sheet.open .ecg-result")) return window.VitalArcCardio.closeSheet();
-      const detail = document.querySelector("#fs-dialog[open], #fr-list[open], #fh-detail[open], #fm-metric[open]");
+      const detail = document.querySelector("#fs-dialog[open], #fr-list[open], #fh-detail[open], #fm-metric[open], #fresh-graphs[open]");
       if (detail) return detail.close();
       const openModalIds = [
         "workout-modal",

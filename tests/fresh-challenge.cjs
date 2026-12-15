@@ -86,6 +86,7 @@ const fs = require("node:fs");
           await press("result");
           check(q(".fc-podium") && !q(".ch-track") && q("h2").textContent.includes("Son kayıtlı"),"Hafta");
           check(q(".fc-win").textContent==="Şampiyon sensin","Eski haftanın şampiyon başlığı");
+          check(q(".fc-result .fc-podium") && q(".fc-result").scrollWidth<=q(".fc-result").clientWidth+1,"Kürsü kartı");
           await press("poster");
           check(!q("#fc-steps").checked,"Gizli adım");
           const before=q("canvas").toDataURL();

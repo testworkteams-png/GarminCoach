@@ -1427,6 +1427,7 @@
   }
 
   function openSheet(html) {
+    document.getElementById("fresh-graphs")?.close();
     const el = ensureSheet();
     el.querySelector("#ecg-sheet-card").innerHTML = html;
     el.classList.add("open");
@@ -1688,6 +1689,15 @@
           const local = x.measured_at && new Date(Date.parse(x.measured_at)+10800000).toISOString();
           const other = local ? {...x,date:local.slice(0,10),time:local.slice(11,16)} : x;
           const values = describe(other);
+          if (fresh) {
+            const current = describe(r);
+            const panel = (title,parts) => {
+              const value = (i,text=parts[i]) => `<span class="${current[i]!==values[i]?"different":""}">${esc(text)}</span>`;
+              return `<section><b>${title}</b><small>${value(5,parts[5]==="manual"?"Elle":parts[5])}</small><strong>${value(2)}/${value(3)}</strong>mmHg
+                <small>${value(0,fmtDateDmy(parts[0]))}</small><b>${value(1)}</b><small>Nabız · ${value(4)}${parts[4]==="—"?"":" /dk"}</small></section>`;
+            };
+            return `<strong>Olası tekrar</strong><div class="bp-pair">${panel(local?"Kayıtlı":"Liste",values)}${panel("Görüntü",current)}</div>`;
+          }
           return `<strong>Olası tekrar</strong><div><span>Yeni</span><span>${local ? "Kayıtlı" : "Liste"}</span></div>${describe(r).map((v,j) =>
             `<div class="${v !== values[j] ? "different" : ""}"><span>${esc(v)}</span><span>${esc(values[j])}</span></div>`).join("")}`;
         }).join("");

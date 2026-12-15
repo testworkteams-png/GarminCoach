@@ -11,7 +11,18 @@ module.exports = async page => {
     state.biometrics[0].skin_temp_deviation = 0;
     view.open("temp");
     check(dialog.textContent.includes("0 °C"),"Sıfır sapma");
-    check(dialog.querySelector(".fh-pair").textContent.includes(shiftIsoDate(today,-1).slice(5)),"Önceki takvim günü");
+    for (const k of ["hrv","temp"]) {
+      view.open(k);
+      const week = dialog.querySelectorAll(".fh-calendar button");
+      check(week.length===7 && week[6].ariaPressed==="true","Haftalık seçim");
+      week[0].click();
+      check(dialog.querySelector(".fh-calendar button").ariaPressed==="true" && dialog.querySelector("[data-field=date]").value===shiftIsoDate(today,-6),"Hafta başı");
+      dialog.querySelector(".fh-calendar button:last-child").click();
+      if (k==="hrv") {
+        check(dialog.querySelector(".fh-night-stats") && dialog.querySelector(".fh-night").dataset.fh==="night:"+today,"Gece bağlantısı");
+      }
+    }
+    check(dialog.querySelector(".fh-pair").textContent.includes(fmtDateDmy(shiftIsoDate(today,-1)).slice(0,5)),"Önceki takvim günü");
     const initial = state.biometrics[0];
     state.biometrics[0] = {...initial,deep_sleep_seconds:1800,light_sleep_seconds:3600,rem_sleep_seconds:0,
       raw_payload:{telemetry_extra:{sleep_insights:{stages_start:today+"T00:00:00Z",stages:[[1,0,3600],[2,3600,5400]]}}}};

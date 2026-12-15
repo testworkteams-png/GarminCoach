@@ -116,6 +116,7 @@
     if (st.avg_sleep_h != null) tiles.push(tile("Ort. uyku", `${fmtNum(st.avg_sleep_h, 1)} <small>sa</small>`, st.avg_sleep_score ? `skor ${esc(st.avg_sleep_score)}` : ""));
     if (st.avg_steps != null) tiles.push(tile("Ort. adım", fmtNum(st.avg_steps), "günlük"));
     const fresh = window.VitalArcFresh?.active();
+    const badge = fresh && window.VitalArcPlan?.getZodiacBadgeState?.();
     const summaryCount = tiles.length;
     const rhr = trend(st.rhr_start, st.rhr_end, "atım/dk", true);
     if (rhr && (!fresh || st.data_days >= 42)) tiles.push(tile("Dinlenik nabız", rhr.value, rhr.sub));
@@ -138,11 +139,15 @@
 
     bodyEl.innerHTML = `
       <div class="age-report">
-        <div class="age-report-head">
+        ${fresh ? `<div class="age-season"><div>${window.GarminProfile?.getAgeInfo?.(getSettings())?.isBirthday ? "İyi ki doğdun!" : "Geçen yaşın raporu"}
+          <strong>${esc(report.new_age)} yaşındasın</strong>${esc(report.prev_age)} yaşın özeti</div>
+          ${badge ? window.GarminProfile.zodiacMedallionSvg(badge.sign,badge.metal) : ""}</div>
+          <div class="age-report-period">${esc(fmtDateTr(report.period_start))} – ${esc(fmtDateTr(report.period_end))}</div>
+          <p>${coverage}</p>` : `<div class="age-report-head">
           <div class="age-report-age"><span>${esc(report.prev_age)}</span><span class="age-report-sep">→</span><span class="is-new">${esc(report.new_age)}</span></div>
           <div class="age-report-period mono">${esc(fmtDateTr(report.period_start))} – ${esc(fmtDateTr(report.period_end))}</div>
           <div class="age-report-cov mono">${coverage}</div>
-        </div>
+        </div>`}
         <div class="age-report-note">${esc(report.note || "")}</div>
         ${fresh ? `<h3 tabindex="-1" id="age-summary">Yılın özeti</h3><div class="age-tiles">${tiles.slice(0,summaryCount).join("")}</div>
           ${topType || longest ? `<details class="fm-card"><summary>Anılar</summary>${topType}${longest}</details>` : ""}
