@@ -2281,6 +2281,7 @@ function renderImmunityRadar(s) {
   const isElevated = radar.score >= 25;
   card.classList.toggle("is-elevated", isElevated);
   card.classList.toggle("is-compact", !isElevated);
+  card.dataset.immLevel = radar.score >= 75 ? "4" : radar.score >= 50 ? "3" : radar.score >= 25 ? "2" : "1";
   card.style.setProperty("--imm-tone", getImmunityDotColor(radar.score));
   card.style.setProperty("--imm-score", String(Math.min(100, Math.max(0, radar.score))));
 
@@ -3120,36 +3121,55 @@ function renderDashboard() {
       const isMajor = i % 6 === 0;
       const isFilled = i < activeCount;
       const isPointer = i === activeCount - 1;
-      const zoneColor = i < 6 ? "#5ba87d" : i < 12 ? "#d4943a" : i < 18 ? "#d4783a" : "#cc584c";
+      const zoneNum = i < 6 ? 1 : i < 12 ? 2 : i < 18 ? 3 : 4;
+      const zoneColor = zoneNum === 1 ? "#5ba87d" : zoneNum === 2 ? "#d4943a" : zoneNum === 3 ? "#d4783a" : "#cc584c";
       const cls = `wtick${isMajor ? " is-major" : ""}${isFilled ? " is-filled" : ""}${isPointer ? " is-pointer" : ""}`;
       const st = isFilled ? ` style="background:${zoneColor};"` : "";
-      tickHtml.push(`<span class="${cls}"${st}></span>`);
+      tickHtml.push(`<span class="${cls}" data-zone="${zoneNum}"${st}></span>`);
     }
     aqiRulerEl.innerHTML = tickHtml.join("");
   }
 
   const statsEl = document.getElementById("evening-weather-stats");
   if (statsEl) {
+    const sunPair = `${w.sunrise ?? "--"}–${w.sunset ?? "--"}`;
+    const humUv = `${humText} · UV ${uvText}`;
     statsEl.innerHTML = `
-      <div class="weather-metric-cell">
+      <div class="weather-metric-cell" data-wm="wind">
         <span class="weather-metric-lbl">Rüzgar</span>
         <strong class="weather-metric-val">${escapeHtml(curWind)}</strong>
         <span class="weather-metric-sub mono">km/s</span>
+        <div class="fresh-only wm-mini">
+          <span class="wm-k"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>Rüzgar</span>
+          <strong class="wm-v mono">${escapeHtml(curWind)} km/s</strong>
+        </div>
       </div>
-      <div class="weather-metric-cell">
+      <div class="weather-metric-cell" data-wm="precip">
         <span class="weather-metric-lbl">Yağış olasılığı</span>
         <strong class="weather-metric-val">%${curPrecip}</strong>
         <span class="weather-metric-sub mono">Anlık saat</span>
+        <div class="fresh-only wm-mini">
+          <span class="wm-k"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>Yağış</span>
+          <strong class="wm-v mono">%${escapeHtml(curPrecip)}</strong>
+        </div>
       </div>
-      <div class="weather-metric-cell">
+      <div class="weather-metric-cell" data-wm="sun">
         <span class="weather-metric-lbl">Gün doğumu / batımı</span>
         <strong class="weather-metric-val">${w.sunrise ?? "--"}</strong>
         <span class="weather-metric-sub mono">Batım ${w.sunset ?? "--"}</span>
+        <div class="fresh-only wm-mini">
+          <span class="wm-k"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>Gün ışığı</span>
+          <strong class="wm-v mono">${escapeHtml(sunPair)}</strong>
+        </div>
       </div>
-      <div class="weather-metric-cell">
+      <div class="weather-metric-cell" data-wm="hum">
         <span class="weather-metric-lbl">Nem ve UV</span>
         <strong class="weather-metric-val">${humText}</strong>
         <span class="weather-metric-sub mono">UV ${uvText}</span>
+        <div class="fresh-only wm-mini">
+          <span class="wm-k"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v3m0 12v3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1M3 12h3m12 0h3M5.6 18.4l2.1-2.1m8.6-8.6l2.1-2.1"/></svg>Nem · UV</span>
+          <strong class="wm-v mono">${escapeHtml(humUv)}</strong>
+        </div>
       </div>
     `;
   }

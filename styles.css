@@ -9940,6 +9940,10 @@ table td {
   fill: #eceae2;
 }
 
+.imm-fresh-needle {
+  display: none;
+}
+
 .dial-needle-hub {
   fill: var(--bg-surface);
   stroke: #eceae2;

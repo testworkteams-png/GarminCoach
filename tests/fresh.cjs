@@ -313,6 +313,17 @@ const fs = require("node:fs");
       imm.classList.add("is-compact");
       toggleImmunityAccordion(false);
       check(imm.querySelector(".immunity-gauge-box").offsetWidth>70 && imm.querySelector(".immunity-action-note").offsetHeight && !imm.querySelector(".immunity-compact-score").offsetHeight,"Kapalı radar");
+      const prevWeather = state.settings.weather_cache;
+      state.settings.weather_cache = { temp_c: 16, feels_like_c: 15, aqi_max: 28, pm25_max: 8, wind_kmh: 14, precip_prob: 20, sunrise: "07:48", sunset: "17:32", humidity: 64, uv_index: 2, hourly: [{ hour: "12:00", temp_c: 16, aqi: 28, precip_prob: 20, wind_kmh: 14 }] };
+      renderDashboard();
+      toggleImmunityAccordion(true);
+      toggleWeatherAccordion(true);
+      check(getComputedStyle(imm.querySelector(".imm-fresh-needle")).display !== "none" && getComputedStyle(imm.querySelector(".dial-needle-blade")).display === "none", "Fresh ibre");
+      check(imm.querySelectorAll("#immunity-level-legend span").length === 4, "Bağışıklık 4 seviye");
+      const wCard = document.querySelector("#evening-weather-card");
+      check(wCard.querySelectorAll(".wm-mini").length === 4 && getComputedStyle(wCard.querySelector(".wm-mini")).display !== "none", "Fresh hava mikro satırlar");
+      check(document.querySelector("#evening-weather-stats").offsetHeight <= 145, "Hava 4 alanı kompakt yükseklik");
+      check(getComputedStyle(wCard.querySelector(".weather-hero-temp")).fontFamily.includes("IBM Plex Sans"), "Fresh hava fontu");
       focusHomeMetric("hr");
       check(document.querySelector("#fresh-graphs").open && state._labSlideIndex===2, "Nabız grafiği");
       window.testBack();
@@ -322,18 +333,28 @@ const fs = require("node:fs");
       check(document.querySelector("#tab-dashboard #lab-carousel-section"),"Profesyonel grafik dönüşü");
       check(document.querySelector('option[value="body_battery_max"]').textContent.trim() === "Body Battery Maks", "Profesyonel select geri dönüş");
       check(getComputedStyle(document.querySelector("#evening-weather-card")).backgroundColor === "rgb(30, 31, 27)", "Profesyonel kart korunumu");
+      check(getComputedStyle(imm.querySelector(".imm-fresh-needle")).display === "none" && getComputedStyle(imm.querySelector(".dial-needle-blade")).display !== "none", "Profesyonel ibre korunumu");
+      check(getComputedStyle(wCard.querySelector(".wm-mini")).display === "none", "Profesyonel hava mikro satırları gizli");
       imm.classList.remove("is-elevated");
       click('[data-family="fresh"]');
       GarminThemeEngine.setAppearance("auto");
       window.openProfileTab("dashboard");
+      state._prevWeatherForTest = prevWeather;
     });
     for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 844 });
       for (const theme of ["light", "dark"]) {
         await page.evaluate((t) => GarminThemeEngine.setAppearance(t), theme);
-        for (const tabName of ["body", "workouts", "weekly", "bp", "challenge"]) {
+        for (const tabName of ["dashboard", "body", "workouts", "weekly", "bp", "challenge"]) {
           await page.evaluate((name) => {
             window.openProfileTab(name);
+            if (name === "dashboard") {
+              const imm = document.querySelector("#immunity-radar-card");
+              const wc = document.querySelector("#evening-weather-card");
+              if (imm.scrollWidth > imm.clientWidth + 1 || wc.scrollWidth > wc.clientWidth + 1) {
+                throw Error("v366 card overflow: " + window.innerWidth + " " + document.documentElement.dataset.theme);
+              }
+            }
             if (document.documentElement.scrollWidth > window.innerWidth + 1) {
               throw Error("v344 overflow: " + name + " " + window.innerWidth + " " + document.documentElement.dataset.theme + " " + document.documentElement.scrollWidth);
             }
@@ -343,6 +364,11 @@ const fs = require("node:fs");
     }
     await page.setViewportSize({ width: 320, height: 844 });
     await page.evaluate(() => {
+      toggleImmunityAccordion(false);
+      toggleWeatherAccordion(false);
+      state.settings.weather_cache = state._prevWeatherForTest;
+      delete state._prevWeatherForTest;
+      renderDashboard();
       const check = (v, msg) => { if (!v) throw Error(msg); };
       GarminThemeEngine.setAppearance("auto");
       window.openProfileTab("dashboard");

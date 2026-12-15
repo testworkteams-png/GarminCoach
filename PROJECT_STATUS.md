@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** Canlı ve yerel `vitalarc-shell-v365` ve `app-updater.js` → `v365` (15 Aralık 2026, `234e018`).
+- **Güncel Service Worker Sürümü:** Canlı `vitalarc-shell-v365` ve `app-updater.js` → `v365` (15 Aralık 2026, `234e018`); yerel `vitalarc-shell-v366` ve `app-updater.js` → `v366` (yayın bekliyor).
 
 **Önceki sürümlerin o tarihteki durumu**
 
@@ -48,6 +48,13 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
+
+**Yerel v366 · Fresh Bağışıklık Radarı (K1 ibre + 4 renk + sığma) ve Yürüyüş & Hava (H1 2×2 mikro satırlar + kompakt hero/AQI) yenilemesi (yayın bekliyor).** Canlı web `v365` (`234e018`), Edge ve APK `v1.0.70` değişmedi; push/yayın yapılmadı.
+- **Yalnız Fresh (`index.html`, `app.js`, `styles.css`, `fresh.css`, `sw.js`, `app-updater.js` → `v366`):**
+  - **Ortak 4 semantik renk (`--f-lvl-1..4`):** Güvende/İyi, İzle/Orta, Yüksek/Hassas, Kritik/Yüksek AQI için koyu ve açık Fresh Deniz yüksek kontrastlı 4 ayrı renk tanımlandı; `IBM Plex Sans / Mono` fontlarıyla birleştirildi.
+  - **Bağışıklık Radarı (K1):** Sivri üçgen ibre ve tırtıklar yerine 4 renkli kalın yuvarlatılmış yay + yuvarlatılmış Fresh ibresi (`.imm-fresh-needle`), açılınca 4 renkli seviye anahtarı (`#immunity-level-legend`), iç boşluklu `--sea-mint` 2×2 alt kartlar (`min-width: 0`).
+  - **Yürüyüş ve Hava (H1):** 4 alan (Rüzgar, Yağış, Gün ışığı, Nem · UV) için 2×2 yatay mikro satır kartları (`.wm-mini`), `32px` IBM Plex Sans hero rakamları, 4 renkli AQI çubuğu/cetveli ve ferah iç boşluklar. Profesyonel tema değişmedi.
+- **Doğrulama:** JSC sözdizimi, HTML `id` eşleşmesi, `tests/fresh.cjs` (320/390/430 px × açık/koyu açık akordeon taşma + Fresh ibre/font/4 seviye/mikro satır/kompakt yükseklik + Profesyonel korunum kontrolleri), `tests/fresh-challenge.cjs`, `tests/fresh-challenge-rounds.cjs` ve `prepare_android_web.py` (`v366`) geçti (`PGLITE_PATH` olmadığından `fresh-db.cjs` çalıştırılmadı).
 
 **v365 · Web/PWA, SQL migrasyonu, Edge Function ve rutin APK v1.0.70 yayında.** Uzak main `234e018`.
 - **SQL (`20261215000002_challenge_rounds.sql`):** Supabase SQL Editor üzerinden canlıda uygulandı ve doğrulandı (`groups_total: 1`, `groups_active: 1`, 4 yeni RPC mevcut: `challenge_active_board`, `challenge_finish_round_record`, `challenge_set_round_skip`, `challenge_start_round_record`). Tekrar çalıştırma.
@@ -834,6 +841,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **15 Aralık 2026 · Yerel v366** — Yalnız Fresh temasında Bugün altındaki Bağışıklık Radarı (K1 yuvarlatılmış ibre + 4 renkli yay ve seviye anahtarı + `IBM Plex Sans` + ferah `--sea-mint` 2×2 kartlar) ve Yürüyüş & Hava (H1 2×2 yatay mikro satırlar `.wm-mini` + kompakt `32px` hero + 4 renkli AQI çubuğu/cetveli) yenilendi (`index.html`, `app.js`, `styles.css`, `fresh.css`, `sw.js`, `app-updater.js`, `tests/fresh.cjs`). Profesyonel tema korundu. JSC, HTML `id`, `tests/fresh.cjs` (açık akordeon 320/390/430 px açık/koyu), `tests/fresh-challenge.cjs`, `tests/fresh-challenge-rounds.cjs` ve Android web paketi (`v366`) geçti. Canlı web `v365` ve APK `v1.0.70` değişmedi; yayın yok.
 
 - **15 Aralık 2026 · Canlı v365, SQL migrasyonu, Edge dağıtımı ve rutin APK v1.0.70** — Uzak main `234e018` (Pages `49563475424` 5/5 SHA-256 eşleşti; Edge `49563480589` tüm fonksiyonlar dağıtıldı; APK `49563481378` `v1.0.70` kod 170 rutin yayınlandı, Supabase `checkAppUpdate` 170 döndü). SQL migrasyonu (`20261215000002_challenge_rounds.sql`) canlıda uygulandı ve 4 yeni RPC doğrulandı. Mücadele Model A (grup kalıcı, mücadele biter + rövanş 3/7/14 gün, `most_steps`/`first_to_goal`, pas geçme `skip`/`unskip`, erken bitirme `end_round`) + `v364` pist sadeleştirmesi + Aşama 2 Android tartı bildirimi temizliği (`"Ölçüm Ekle"` düğmesi) yayında. JSC, HTML `id`, engine `node --check`, `tests/fresh-challenge-rounds.cjs`, `tests/fresh-challenge.cjs`, `tests/fresh.cjs` ve Android web paketi (`v365`) geçti.
 

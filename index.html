@@ -597,12 +597,13 @@
                   <svg viewBox="0 0 150 94" width="132" height="82">
                     <path d="M 15 70 A 60 60 0 0 1 135 70" fill="none" stroke="rgba(236, 234, 226, 0.12)" stroke-width="6.5" stroke-linecap="round" />
                     <path class="dial-ticks" d="M 25 70 A 50 50 0 0 1 125 70" fill="none" stroke-width="2" stroke-dasharray="1.5 7.2" />
-                    <path d="M 15 70 A 60 60 0 0 1 42 19" fill="none" stroke="#5ba87d" stroke-width="6.5" stroke-linecap="round" opacity="0.92" />
-                    <path d="M 47 16 A 60 60 0 0 1 75 10" fill="none" stroke="#d4943a" stroke-width="6.5" opacity="0.92" />
-                    <path d="M 80 10 A 60 60 0 0 1 108 19" fill="none" stroke="#d4783a" stroke-width="6.5" opacity="0.92" />
-                    <path d="M 113 23 A 60 60 0 0 1 135 70" fill="none" stroke="#cc584c" stroke-width="6.5" stroke-linecap="round" opacity="0.92" />
+                    <path d="M 15 70 A 60 60 0 0 1 42 19" fill="none" stroke="#5ba87d" stroke-width="6.5" stroke-linecap="round" opacity="0.92" class="imm-arc imm-arc-1" />
+                    <path d="M 47 16 A 60 60 0 0 1 75 10" fill="none" stroke="#d4943a" stroke-width="6.5" opacity="0.92" class="imm-arc imm-arc-2" />
+                    <path d="M 80 10 A 60 60 0 0 1 108 19" fill="none" stroke="#d4783a" stroke-width="6.5" opacity="0.92" class="imm-arc imm-arc-3" />
+                    <path d="M 113 23 A 60 60 0 0 1 135 70" fill="none" stroke="#cc584c" stroke-width="6.5" stroke-linecap="round" opacity="0.92" class="imm-arc imm-arc-4" />
                     <g id="immunity-needle" transform="rotate(-76 75 70)">
                       <polygon class="dial-needle-blade" points="75,26 77.4,70 72.6,70" />
+                      <line class="imm-fresh-needle" x1="75" y1="68" x2="75" y2="23" stroke-width="3.6" stroke-linecap="round" />
                       <circle class="dial-needle-hub" cx="75" cy="70" r="4.8" />
                       <circle cx="75" cy="70" r="2.6" fill="#5ba87d" id="immunity-needle-dot" />
                     </g>
@@ -616,6 +617,12 @@
           <div class="immunity-acc-body" id="immunity-acc-body">
             <div class="immunity-acc-inner">
               <div class="acc-smooth-pad">
+                <div class="fresh-only imm-legend" id="immunity-level-legend" aria-label="4 bağışıklık seviyesi">
+                  <span data-lvl="1"><i aria-hidden="true"></i>Güvende</span>
+                  <span data-lvl="2"><i aria-hidden="true"></i>İzle</span>
+                  <span data-lvl="3"><i aria-hidden="true"></i>Yüksek</span>
+                  <span data-lvl="4"><i aria-hidden="true"></i>Kritik</span>
+                </div>
                 <div class="card-sub immunity-meta-sub" id="immunity-meta-sub">14 günlük kişisel baz çizgisine göre günlük tarama</div>
                 <div class="immunity-signals-row hidden" id="immunity-signals-row"></div>
                 <div class="immunity-grid" id="immunity-cards-grid"></div>
