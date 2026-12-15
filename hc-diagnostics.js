@@ -288,7 +288,13 @@
       : `<div class="hcd-sum is-ok">Bağlantı sorunsuz · ${okN} veri türü geliyor</div>`;
     const needPerm = a.rows.some((r) => r.state === "perm");
     const needSync = a.rows.some((r) => r.state === "notsynced");
-    return `${sourceSilent(a) ? sourceBlockHtml(settings()) : ""}${head}
+    const first = a.rows.find(row=>a.problems.includes(row));
+    const next = first?.state==="perm" ? ["perm","İzinleri güncelle"] : first?.state==="notsynced" ? ["sync","Şimdi eşitle"] :
+      first?.state==="nodata" ? ["settings","Health Connect ayarları"] : ["rerun","Tekrar kontrol et"];
+    const priority = window.VitalArcFresh?.active() && first ? `<div class="fm-card" data-hc-priority>
+      <b>${esc(first.label)} · ${esc(first.title)}</b><p>${esc(first.hint)}</p>
+      <button type="button" class="btn" data-hcd-act="${next[0]}">${next[1]}</button></div>` : "";
+    return `${priority}${sourceSilent(a) ? sourceBlockHtml(settings()) : ""}${head}
       <div class="hcd-list">${rowsHtml(a)}</div>
       <div class="ecg-sheet-note">Son 30 gün, Health Connect'teki kayıtlar · kontrol ${esc(fmtAgo(diag.at))}. Health Connect başka uygulamaların yazma iznini göstermez; "veri yok" görünüyorsa kaynak uygulamanın paylaşımını kontrol et.</div>
       <div class="ecg-sheet-actions hcd-actions">

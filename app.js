@@ -8433,7 +8433,18 @@ window.renderMeHub = function () {
   window.VitalArcMeHub?.render?.();
 };
 // v225 — Sen › Cihazlarım için: son günlerde veri gönderen saat paketleri ve paket → ad eşlemesi.
-window.getMeDevicesData = () => ({ watches: state._meWatches || [], label: activitySourceLabel });
+window.getMeDevicesData = () => {
+  const dates = new Map();
+  if (window.VitalArcFresh?.active()) {
+    for (const r of state.biometrics || []) {
+      if (r.log_date<shiftIsoDate(getIstanbulTodayIso(),-29)) continue;
+      const ex = r.raw_payload?.telemetry_extra || {};
+      const apps = [...(Array.isArray(ex.multi_watch)?ex.multi_watch:[]),...Object.values(ex.field_sources || {}).flatMap(v=>v?.s || [])];
+      for (const pkg of apps) if (pkg && (!dates.has(pkg) || dates.get(pkg)<r.log_date)) dates.set(pkg,r.log_date);
+    }
+  }
+  return { watches: [...new Set([...(state._meWatches || []),...dates.keys()])], dates, label:activitySourceLabel };
+};
 
 window.openMeSettings = function (sub) {
   triggerHapticTap(8);
@@ -11989,6 +12000,7 @@ window.logoutApp = async function () {
   state.integration = null;
   state.syncLogs = [];
   state.latestTransfer = null;
+  state._meWatches = [];
   archiveSource.value = "all";
   document.getElementById("fm-day").onchange = null;
   for (const id of ["fm-day","fm-day-values","fm-sources","fa-logins","fh-adaptive"]) document.getElementById(id).replaceChildren();

@@ -9,7 +9,8 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** Yerel `vitalarc-shell-v356` ve `app-updater.js` → `v356`. Canlı v345.
+- **Güncel Service Worker Sürümü:** Yerel `vitalarc-shell-v357` ve `app-updater.js` → `v357`. Canlı v345.
+- **Yerel v357** · Cihaz rolleri, kaynak kıyası ve bağlantı kontrolü. Yayın yapılmadı.
 - **Yerel v356** · Anatomi, rota, haftalık hedefler ve Koç geçişleri. Yayın yapılmadı.
 - **Yerel v355** · Günlük arşiv ve Sen ayarları. Yayın yapılmadı.
 - **Yerel v354** · Günlük alımlar, tahlil seçimi ve ölçüm planı. Yayın yapılmadı.
@@ -768,6 +769,7 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **Yerel v357 · 2026-12-15 · Cihaz rolleri, kaynak kıyası ve bağlantı kontrolü** — 19, 23 ve 52 için güncel kaynak rolü ve varsa son veri tarihi, ortak gün sütunları ve döküm, ilk bağlantı sorunu ve sonraki işlem. İzin reddi ve düzeldikten sonra yeniden kontrol aynı örnek Android köprüsünde geçti. JSC, kimlik, Chrome, Mücadele ve yerel PostgreSQL geçti. Fiziksel izin ve cihaz testi yapılmadı.
 - **Yerel v356 · 2026-12-15 · Anatomi, rota, haftalık hedefler ve Koç geçişleri** — 10, 11, 17, 22, 37, 41 ve 47 için rota ve nabız sırası, kas bölgesi çizimleri, toplam tekrar, hedef farkı, haftalık kayıtlı günler, aynı gün Koç paneli, yatış saati ve yıl özetine dönüş. JSC, kimlik, Chrome, Mücadele ve spor motoru geçti. Harita zemini, gerçek Koç yanıtı ve saha verisi ayrıca doğrulanmalı.
 - **Yerel v355 · 2026-12-15 · Günlük arşiv ve Sen ayarları** — 18, 21, 43, 53–56, 59, 64, 69, 72 için günlük kaynak dökümü, paylaşım özeti, hedef önceliği, profil, şehir, eşik uyumu, Koç örneği, elle giriş önizlemesi, varsa eşitleme adetleri, giriş yöntemleri ve deneme takvimi. JSC, kimlik, Chrome, Mücadele, hesap ve elle giriş motorları geçti. Otomatik tartı ve gerçek sağlayıcılar cihazda doğrulanmalı.
 - **Yerel v354 · 2026-12-15 · Günlük alımlar, tahlil seçimi ve ölçüm planı** — 7, 8, 24, 48 için alım ve geri alma, yarım doz geçmişi, rapora göre sonuç ve aralık filtresi, eşleşen günler için fark ve çubuklar, tansiyonda günün oturumları. JSC, kimlik, Chrome, Mücadele ve ölçüm motoru geçti. Canlı kayıt yazılmadı.

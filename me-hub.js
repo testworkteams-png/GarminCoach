@@ -38,14 +38,29 @@
     out.push({ name: main, role: `Ana saat${sync ? ` · ${sync}` : ""}`, sync: true });
 
     const D = window.getMeDevicesData?.() || {};
+    const fresh = window.VitalArcFresh?.active();
+    let primary,secondary;
+    if (fresh) {
+      try {
+        primary = window.VitalArcHealthConnect?.getPreferredSource?.();
+        secondary = window.VitalArcHealthConnect?.getSecondarySource?.();
+      } catch (_) {}
+      out[0].role = "Ana saat"+(sync ? " · Eşitleme "+sync : "");
+    }
     const mainN = norm(main);
     const seen = new Set();
     (D.watches || []).forEach((pkg) => {
       const lbl = D.label?.(pkg) || pkg;
       const n = norm(lbl);
-      if (!lbl || seen.has(n) || mainN.includes(n) || n.includes(mainN)) return;
+      if (!lbl || seen.has(n)) return;
+      const date = D.dates?.get(pkg);
+      const last = date ? " · Son veri "+fmtDateDmy(date) : "";
+      if (mainN.includes(n) || n.includes(mainN)) {
+        if (fresh && last && !out[0].role.includes("Son veri")) out[0].role += last;
+        return;
+      }
       seen.add(n);
-      out.push({ name: lbl, role: "Bugünkü veriye katkı verdi" });
+      out.push({ name: lbl, role: fresh ? (pkg===primary?"Birincil kaynak":pkg===secondary?"İkinci kaynak":"Veri kaynağı")+last : "Bugünkü veriye katkı verdi" });
     });
 
     const C = window.VitalArcCardio || {};
