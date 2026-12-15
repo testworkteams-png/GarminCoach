@@ -1122,3 +1122,8 @@ html[data-family="fresh"] #biometric-modal .field[data-saved]::before { content:
 html[data-family="fresh"] #biometric-modal .field[data-saved=true] { order:1; }
 html[data-family="fresh"] #biometric-modal .field[data-saved=true]::before { content:"Kayıtlı"; }
 html[data-family="fresh"] #biometric-modal form > :last-child { order:2; }
+html[data-family="fresh"] .wk-detail-adaptive[data-sport-mode="cardio"] #wk-zones-card { order:2; }
+html[data-family="fresh"] .wk-detail-adaptive[data-sport-mode="cardio"] #wk-splits-card { order:3; }
+#fs-coach-panel { min-width:0; overflow-wrap:anywhere; }
+#fs-coach-panel:not(:empty) { margin-top:12px; }
+#rep-summary [data-fs=coach][aria-pressed=true] { background:var(--sea-accent); color:var(--sea-bg); }

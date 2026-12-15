@@ -144,10 +144,11 @@
           <div class="age-report-cov mono">${coverage}</div>
         </div>
         <div class="age-report-note">${esc(report.note || "")}</div>
-        ${fresh ? `<h3>Yılın özeti</h3><div class="age-tiles">${tiles.slice(0,summaryCount).join("")}</div>
+        ${fresh ? `<h3 tabindex="-1" id="age-summary">Yılın özeti</h3><div class="age-tiles">${tiles.slice(0,summaryCount).join("")}</div>
           ${topType || longest ? `<details class="fm-card"><summary>Anılar</summary>${topType}${longest}</details>` : ""}
           ${tiles.length > summaryCount ? `<details class="fm-card"><summary>Değişim ve kondisyon</summary><div class="age-tiles">${tiles.slice(summaryCount).join("")}</div></details>` : ""}`
           : `<div class="age-tiles">${tiles.join("")}</div>${topType}${longest}`}
+        ${fresh ? '<button type="button" class="btn" data-zodiac-action="summary">Özet ölçümlere dön</button>' : ""}
       </div>`;
   }
 
@@ -194,6 +195,7 @@
     if (actionEl) {
       const act = actionEl.getAttribute("data-zodiac-action");
       if (act === "report") openReport();
+      if (act === "summary") document.getElementById("age-summary")?.focus();
       if (act === "plan") {
         closeAll();
         window.VitalArcPlan?.openUpgradeModal?.();

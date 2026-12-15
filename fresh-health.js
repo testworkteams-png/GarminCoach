@@ -160,6 +160,7 @@ window.VitalArcHealthDetail = (() => {
     } else if (k!=="hr") {
       html += card(k==="temp" ? "Cilt sıcaklığı · Referanstan sapma" : name,
         `<div class="fh-value">${fmt(v)}</div><p>${Number.isFinite(v) ? e(src || "Kaynak belirtilmemiş") : "Veri bekleniyor"+(last?" · Son kayıt "+e(last.log_date):"")}</p>`+
+        (k==="sleep" && extra.sleep_insights?.sleep_start_gmt ? row("Yatış",sleepClock(sleepTsMs(extra.sleep_insights.sleep_start_gmt)) || "—") : "")+
         (k==="sleep" ? row(String(state.settings?.device_brand || "garmin").toLowerCase()!=="garmin" ? "Tahmini puan" : "Puan",number(r.sleep_score)) : "")+
         (avg==null ? "" : row("Önceki "+values.length+" gün ort.",fmt(avg))+
         (Number.isFinite(v)?row("Ortalamadan fark",(diff>0?"+":diff<0?"−":"")+fmt(Math.abs(diff))):"")));

@@ -5894,6 +5894,27 @@ function renderDualAnatomySvg(heatmap, mode = "load") {
     return "#5ba87d";
   };
   const clickAttr = (name) => `data-on-click="selectMuscle('${escapeHtml(name)}', ${Number(hm[name]) || 0}, '${isRecovery ? "recovery" : "load"}')"`;
+  if (window.VitalArcFresh?.active()) {
+    const part = (name,d) => `<path class="muscle-part" ${clickAttr(name)} fill="${col(hm[name])}" d="${d}"><title>${name}</title></path>`;
+    const half = back =>
+      part("Omuz","M52 46 Q36 45 34 64 L45 61 Q48 52 52 46Z")+
+      part("Ön Kol","M34 65 L45 62 Q44 78 35 89 Q33 102 22 118 L17 116 Q20 99 27 87Z")+
+      (back ? part("Sırt","M69 40 L54 46 Q42 60 50 72 L58 93 L69 84Z")+
+        part("Core","M69 86 L57 95 L53 110 Q62 108 69 115Z") :
+        part("Göğüs","M54 47 L69 51 L69 69 Q58 76 48 65 Q48 55 54 47Z")+
+        part("Core","M50 69 Q57 75 69 72 L69 116 L54 109 Q58 96 50 69Z"))+
+      part("Bacak","M54 111 Q46 128 52 149 L55 161 Q49 174 59 199 L64 199 L65 164 L69 119 Q62 110 54 111Z");
+    const side = back => {
+      const paths = half(back);
+      return `<svg width="128" height="202" viewBox="0 0 140 220" aria-label="${back?"Arka":"Ön"} anatomi">
+        <text x="70" y="12" text-anchor="middle" fill="currentColor" font-size="10">${back?"ARKA":"ÖN"}</text>
+        <path fill="currentColor" opacity=".35" d="M60 29Q58 16 70 16Q82 16 80 29L76 40L81 45L70 49L59 45L64 40Z M58 201H65V211H48Z M82 201H75V211H92Z"/>
+        ${paths}<g transform="translate(140 0) scale(-1 1)">${paths}</g>
+        <path stroke="currentColor" opacity=".35" fill="none" pointer-events="none" d="M55 161H65M75 161H85${back?"M55 52L68 65M85 52L72 65":"M60 74V104M80 74V104M60 83H80M60 94H80"}"/>
+      </svg>`;
+    };
+    return '<div class="anatomy-svgs">'+side(false)+side(true)+'</div>';
+  }
   return `
   <div class="anatomy-svgs">
     <svg width="128" height="202" viewBox="0 0 140 220" aria-label="Ön Anatomi">

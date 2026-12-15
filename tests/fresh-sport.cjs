@@ -107,8 +107,13 @@ module.exports = async page => {
     VitalArcPlan.can = ()=>true;
     renderReportSummary();
     check(document.querySelectorAll("[data-fs=coach]").length===3,"Pro");
+    for (const b of document.querySelectorAll("[data-fs=coach]")) {
+      b.click();
+      check(q("#fs-coach-panel #"+b.dataset.val),"Koç paneli "+b.dataset.val);
+    }
     for (const mode of ["weekly","monthly","yearly","daily"]) {
       switchCeoMode(mode);
+      check(q("#rep-details .coach-chat-box") && q("#rep-details #ai-daily-insight-card"),"Koç dönüşü");
       check(q("#rep-summary").textContent.includes("00:50:00"),"Dönem "+mode);
     }
     const profile = window.__VA_SETTINGS;
