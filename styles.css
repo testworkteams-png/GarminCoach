@@ -5026,6 +5026,71 @@ button.med-day {
 }
 .med-dose-stepbtn:active { border-color: var(--accent); color: var(--accent); }
 
+.med-catalog-suggest {
+  margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  overflow: hidden;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.med-cat-head {
+  padding: 8px 11px 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+}
+.med-cat-item {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.med-cat-item:last-child { border-bottom: 0; }
+.med-cat-item:hover,
+.med-cat-item:active { background: var(--bg-hover); }
+.med-cat-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.med-cat-code {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.med-cat-picked {
+  min-height: 44px;
+  padding: 6px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.med-cat-undo {
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .med-check-row {
   display: inline-flex;
   align-items: center;

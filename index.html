@@ -3593,7 +3593,7 @@
         <button type="button" class="med-preset-chip" data-on-click="applyMedPreset('demir')">Demir</button>
       </div>
       <form class="form-grid" data-on-submit="submitMedModal(event)">
-        <div class="field" style="grid-column:1 / -1;"><label for="med-name">İlaç / Takviye Adı *</label><input id="med-name" type="text" required maxlength="80" placeholder="Örn. Arveles 25 mg veya D3 Vitamini" /></div>
+        <div class="field" style="grid-column:1 / -1;"><label for="med-name">İlaç / Takviye Adı *</label><input id="med-name" type="text" required maxlength="180" autocomplete="off" placeholder="Örn. Arveles 25 mg, D3 Vitamini veya barkod" /><div id="med-catalog-suggest" class="med-catalog-suggest hidden" role="listbox" aria-label="İlaç kataloğu önerileri" aria-live="polite"></div></div>
         <div class="field"><label for="med-kind">Tür</label>
           <select id="med-kind">
             <option value="medication">İlaç</option>

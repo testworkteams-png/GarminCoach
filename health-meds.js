@@ -36,6 +36,10 @@
     listenerAttached: false,
     progTimer: null,
     progVal: 0,
+    catalog: null,
+    catalogLoading: false,
+    catalogUndoPrev: null,
+    catalogUndoPicked: null,
   };
 
   const TR_WEEKDAY_FMT = new Intl.DateTimeFormat("tr-TR", { weekday: "short" });
@@ -465,6 +469,138 @@
     if (el) el.checked = Boolean(v);
   }
 
+  function trFold(s) {
+    return String(s || "")
+      .replace(/İ/g, "i")
+      .replace(/I/g, "i")
+      .replace(/ı/g, "i")
+      .replace(/Ş/g, "s")
+      .replace(/ş/g, "s")
+      .replace(/Ğ/g, "g")
+      .replace(/ğ/g, "g")
+      .replace(/Ü/g, "u")
+      .replace(/ü/g, "u")
+      .replace(/Ö/g, "o")
+      .replace(/ö/g, "o")
+      .replace(/Ç/g, "c")
+      .replace(/ç/g, "c")
+      .replace(/\u0307/g, "")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function formatCatalogDate(iso) {
+    const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? `${m[3]}.${m[2]}.${m[1]}` : "";
+  }
+
+  function clearCatalogSuggest() {
+    const box = document.getElementById("med-catalog-suggest");
+    if (!box) return;
+    box.classList.add("hidden");
+    box.replaceChildren();
+    st.catalogUndoPrev = null;
+    st.catalogUndoPicked = null;
+  }
+
+  function ensureMedCatalog() {
+    if (st.catalog || st.catalogLoading) return;
+    st.catalogLoading = true;
+    fetch("./vendor/tr-meds-catalog.json")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.items) && data.items.length) {
+          st.catalog = {
+            updated: formatCatalogDate(data.updated),
+            items: data.items.map((pair) => {
+              const name = String(pair?.[0] || "").trim();
+              const code = String(pair?.[1] || "").trim();
+              return { name, code, key: trFold(name) };
+            }),
+          };
+          const input = document.getElementById("med-name");
+          if (input && document.getElementById("med-modal")?.classList.contains("open") && input.value.trim().length >= 2) {
+            renderMedCatalogSuggest(input.value);
+          }
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        st.catalogLoading = false;
+      });
+  }
+
+  function lookupMedCatalog(rawQuery) {
+    if (!st.catalog?.items?.length) return [];
+    const trimmed = String(rawQuery || "").trim();
+    if (/^\d{6,14}$/.test(trimmed)) {
+      const exact = [];
+      const prefix = [];
+      for (const item of st.catalog.items) {
+        if (!item.code) continue;
+        if (item.code === trimmed) exact.push(item);
+        else if (item.code.startsWith(trimmed)) prefix.push(item);
+        if (exact.length >= 6) break;
+      }
+      return exact.concat(prefix).slice(0, 6);
+    }
+    const q = trFold(trimmed);
+    if (q.length < 2) return [];
+    const starts = [];
+    const wordStarts = [];
+    const contains = [];
+    const wq = " " + q;
+    for (const item of st.catalog.items) {
+      if (item.key.startsWith(q)) starts.push(item);
+      else if (item.key.includes(wq)) wordStarts.push(item);
+      else if (item.key.includes(q)) contains.push(item);
+      if (starts.length >= 8) break;
+    }
+    return starts.concat(wordStarts, contains).slice(0, 8);
+  }
+
+  function renderMedCatalogSuggest(rawQuery) {
+    const box = document.getElementById("med-catalog-suggest");
+    if (!box) return;
+    st.catalogUndoPrev = null;
+    st.catalogUndoPicked = null;
+    const trimmed = String(rawQuery || "").trim();
+    const isBarcode = /^\d{6,14}$/.test(trimmed);
+    if (!st.catalog?.items?.length || (!isBarcode && trFold(trimmed).length < 2)) {
+      box.classList.add("hidden");
+      box.replaceChildren();
+      return;
+    }
+    const matches = lookupMedCatalog(trimmed);
+    box.replaceChildren();
+    const head = document.createElement("div");
+    head.className = "med-cat-head";
+    head.textContent = matches.length
+      ? `TİTCK Aktif Ürünler${st.catalog.updated ? ` (${st.catalog.updated})` : ""} · Ürünü kutudan doğrula`
+      : "TİTCK listesinde eşleşme yok · Elle devam edebilirsin";
+    box.appendChild(head);
+    for (const item of matches) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "med-cat-item";
+      btn.setAttribute("role", "option");
+      btn.setAttribute("data-med-cat-pick", item.name);
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "med-cat-name";
+      nameSpan.textContent = item.name;
+      btn.appendChild(nameSpan);
+      if (item.code) {
+        const codeSpan = document.createElement("span");
+        codeSpan.className = "med-cat-code";
+        codeSpan.textContent = `…${item.code.slice(-4)}`;
+        btn.appendChild(codeSpan);
+      }
+      box.appendChild(btn);
+    }
+    box.classList.remove("hidden");
+  }
+
   function openModal(id) {
     if (!st.auth?.authenticated) return toast("Önce giriş yapmalısın.");
     window.closeQuickAddSheet?.();
@@ -486,11 +622,14 @@
     setChecked("med-reminder", m ? m.reminder_enabled !== false : true);
     const t = document.getElementById("med-modal-title");
     if (t) t.textContent = m ? "İlaç / Takviye Düzenle" : "İlaç / Takviye Ekle";
+    clearCatalogSuggest();
+    ensureMedCatalog();
     document.getElementById("med-modal")?.classList.add("open");
   }
 
   function closeModal() {
     document.getElementById("med-modal")?.classList.remove("open");
+    clearCatalogSuggest();
     st.editingId = null;
   }
 
@@ -498,6 +637,7 @@
     const p = PRESETS[key];
     if (!p) return;
     setVal("med-name", p.name);
+    clearCatalogSuggest();
     setVal("med-kind", p.kind);
     setVal("med-dose", p.dose);
     setVal("med-purpose", p.purpose);
@@ -1335,6 +1475,46 @@
   function bindDelegatedMedListeners() {
     if (st.delegatedBound) return;
     st.delegatedBound = true;
+    const medNameInput = document.getElementById("med-name");
+    const catBox = document.getElementById("med-catalog-suggest");
+    if (medNameInput) {
+      medNameInput.addEventListener("input", () => {
+        renderMedCatalogSuggest(medNameInput.value);
+      });
+    }
+    if (catBox) {
+      catBox.addEventListener("click", (ev) => {
+        const pickBtn = ev.target?.closest?.("[data-med-cat-pick]");
+        if (pickBtn && medNameInput) {
+          const picked = pickBtn.getAttribute("data-med-cat-pick") || "";
+          const prev = medNameInput.value;
+          medNameInput.value = picked;
+          st.catalogUndoPrev = prev;
+          st.catalogUndoPicked = picked;
+          catBox.replaceChildren();
+          const row = document.createElement("div");
+          row.className = "med-cat-picked";
+          const note = document.createElement("span");
+          note.textContent = "Yalnızca ürün adı dolduruldu";
+          const undo = document.createElement("button");
+          undo.type = "button";
+          undo.className = "med-cat-undo";
+          undo.setAttribute("data-med-cat-undo", "1");
+          undo.textContent = "Geri al";
+          row.append(note, undo);
+          catBox.appendChild(row);
+          catBox.classList.remove("hidden");
+          return;
+        }
+        const undoBtn = ev.target?.closest?.("[data-med-cat-undo]");
+        if (undoBtn && medNameInput) {
+          if (st.catalogUndoPicked !== null && medNameInput.value === st.catalogUndoPicked) {
+            medNameInput.value = st.catalogUndoPrev || "";
+          }
+          renderMedCatalogSuggest(medNameInput.value);
+        }
+      });
+    }
     const containers = ["med-today-list", "med-prn-list", "med-week-strip", "med-list", "med-scan-list"];
     containers.forEach((cid) => {
       const container = document.getElementById(cid);

@@ -115,6 +115,32 @@ const fs = require("node:fs");
     });
     await require("./fresh-sport.cjs")(page);
     await require("./fresh-health.cjs")(page);
+    await page.evaluate(async () => {
+      const check = (v, msg) => { if (!v) throw Error(msg); };
+      const db = {from(){return {
+        select(){return this;},eq(){return this;},order(){return this;},gte(){return this;},
+        limit(){return {data:[]};}
+      };}};
+      await GarminMeds.initForUser({authenticated:true, userId:SCALE_EXPORT_OWNER_UID}, db);
+      GarminMeds.openModal();
+      const input = document.getElementById("med-name");
+      const box = document.getElementById("med-catalog-suggest");
+      const dose = document.getElementById("med-dose");
+      dose.value = "1 tablet";
+      input.value = "arveles";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      for (let i = 0; i < 40 && box.classList.contains("hidden"); i++) await new Promise((r) => setTimeout(r, 25));
+      const items = box.querySelectorAll("[data-med-cat-pick]");
+      check(items.length >= 1 && box.textContent.includes("TİTCK"), "İlaç kataloğu önerileri");
+      items[0].click();
+      check(input.value !== "arveles" && input.value.toUpperCase().includes("ARVELES") && dose.value === "1 tablet", "İlaç kataloğu ad doldurma");
+      const undo = box.querySelector("[data-med-cat-undo]");
+      check(undo, "İlaç kataloğu geri al");
+      undo.click();
+      check(input.value === "arveles", "İlaç kataloğu geri alma");
+      GarminMeds.closeModal();
+      GarminMeds.reset();
+    });
     await require("./fresh-measurements.cjs")(page);
     await require("./fresh-account.cjs")(page);
     for (const width of [320,390,430]) {
@@ -125,7 +151,8 @@ const fs = require("node:fs");
           const css = id => getComputedStyle(document.getElementById(id));
           const temp = css("ribbon-weather-temp");
           if (temp.fontSize !== "16px" || temp.textShadow !== "none" || !temp.fontFamily.includes("IBM Plex Sans")) throw Error("Fresh sıcaklık");
-          if (css("btn-notif-bell").backgroundColor !== "rgba(0, 0, 0, 0)" || css("ribbon-plan-badge").borderRadius !== "5px") throw Error("Fresh zil ve rozet");
+          const barBg = getComputedStyle(document.querySelector("#telemetry-ribbon .ribbon-weather-bar")).backgroundColor;
+          if (css("telemetry-ribbon").boxShadow !== "none" || css("ribbon-plan-badge").borderRadius !== "999px" || barBg !== "rgba(0, 0, 0, 0)") throw Error("Fresh şerit rozet ve hava çubuğu");
         });
         if (process.env.FRESH_SHOTS) await page.screenshot({ animations: "disabled", path: "/private/tmp/va-" + width + theme + ".png" });
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
@@ -274,7 +301,9 @@ const fs = require("node:fs");
 
       // Şerit koyu -> açık -> Profesyonel dönüş kontrolü
       GarminThemeEngine.setAppearance("dark");
-      check(getComputedStyle(ribbon).backgroundColor === "rgb(23, 33, 44)", "Fresh koyu şerit zemini");
+      check(getComputedStyle(ribbon).backgroundColor === "rgb(20, 44, 56)", "Fresh koyu şerit zemini");
+      check(getComputedStyle(document.querySelector("#btn-profile-menu")).color === "rgb(106, 230, 212)", "Fresh koyu avatar rengi");
+      check(getComputedStyle(ribbon).boxShadow === "none", "Fresh koyu şerit gölgesiz");
     });
     await page.evaluate(() => GarminThemeEngine.setAppearance("light"));
     await page.evaluate(async () => {
@@ -284,6 +313,8 @@ const fs = require("node:fs");
     await page.evaluate(() => {
       const check = (v, msg) => { if (!v) throw Error(msg); };
       check(getComputedStyle(document.querySelector("#telemetry-ribbon .ribbon-title")).color === "rgb(16, 58, 67)", "Fresh açık şerit başlık rengi");
+      check(getComputedStyle(document.querySelector("#btn-profile-menu")).color === "rgb(0, 111, 104)", "Fresh açık avatar rengi");
+      check(getComputedStyle(document.querySelector("#telemetry-ribbon")).boxShadow === "none", "Fresh açık şerit gölgesiz");
       check(getComputedStyle(document.body).backgroundColor === "rgb(252, 254, 253)", "Fresh açık zemin #fcfefd");
       for (const tabName of ["body", "workouts", "weekly", "bp", "challenge"]) {
         window.openProfileTab(tabName);
@@ -313,6 +344,7 @@ const fs = require("node:fs");
       imm.classList.add("is-compact");
       toggleImmunityAccordion(false);
       toggleWeatherAccordion(false);
+      toggleHomeBarsAccordion(false);
       check(imm.querySelector(".immunity-gauge-box").offsetWidth>70 && imm.querySelector(".immunity-action-note").offsetHeight && !imm.querySelector(".immunity-compact-score").offsetHeight,"Kapalı radar");
       const prevWeather = state.settings.weather_cache;
       state.settings.weather_cache = { temp_c: 16, feels_like_c: 15, aqi_max: 28, pm25_max: 8, wind_kmh: 14, precip_prob: 20, sunrise: "07:48", sunset: "17:32", humidity: 64, uv_index: 2, hourly: [{ hour: "12:00", temp_c: 16, aqi: 28, precip_prob: 20, wind_kmh: 14 }] };
@@ -332,7 +364,14 @@ const fs = require("node:fs");
       checkFreshTypo("kapalı");
       toggleImmunityAccordion(true);
       toggleWeatherAccordion(true);
+      toggleHomeBarsAccordion(true);
       checkFreshTypo("açık");
+      check(getComputedStyle(document.querySelector("#home-bars-acc-body .acc-smooth-pad")).backgroundColor === "rgb(18, 35, 46)", "Fresh Ölçümler Tümü kart rengi");
+      const hbVal = document.querySelector("#home-bars-acc-body .home-bar-value strong");
+      if (hbVal) {
+        const hbf = getComputedStyle(hbVal).fontFamily;
+        check(hbf.includes("IBM Plex Sans") && !hbf.includes("IBM Plex Mono"), "Fresh Ölçümler Tümü fontu");
+      }
       check(getComputedStyle(imm.querySelector(".imm-fresh-needle")).display !== "none" && getComputedStyle(imm.querySelector(".dial-needle-blade")).display === "none", "Fresh ibre");
       check(imm.querySelectorAll("#immunity-level-legend span").length === 4, "Bağışıklık 4 seviye");
       const wCard = document.querySelector("#evening-weather-card");
@@ -353,6 +392,8 @@ const fs = require("node:fs");
       check(getComputedStyle(document.querySelector(".immunity-acc-toggle")).fontFamily.includes("IBM Plex Sans"), "Profesyonel bağışıklık buton fontu");
       check(getComputedStyle(document.querySelector(".weather-acc-toggle")).fontFamily.includes("IBM Plex Sans"), "Profesyonel hava buton fontu");
       check(getComputedStyle(document.querySelector("#weather-sum-inline")).fontFamily.includes("IBM Plex Mono"), "Profesyonel hava özet mono korunumu");
+      const hbValPro = document.querySelector("#home-bars-acc-body .home-bar-value strong");
+      if (hbValPro) check(getComputedStyle(hbValPro).fontFamily.includes("IBM Plex Mono"), "Profesyonel Ölçümler Tümü mono korunumu");
       check(getComputedStyle(document.querySelector("#immunity-inner-badge"), "::before").content === "none", "Profesyonel bağışıklık noktasız");
       imm.classList.remove("is-elevated");
       click('[data-family="fresh"]');
@@ -385,6 +426,7 @@ const fs = require("node:fs");
     await page.evaluate(() => {
       toggleImmunityAccordion(false);
       toggleWeatherAccordion(false);
+      toggleHomeBarsAccordion(false);
       const immClosed = document.querySelector("#immunity-radar-card");
       const wClosed = document.querySelector("#evening-weather-card");
       if (immClosed.scrollWidth > immClosed.clientWidth + 1 || wClosed.scrollWidth > wClosed.clientWidth + 1) {

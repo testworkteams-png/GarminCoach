@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `vitalarc-shell-v367` ve `app-updater.js` → `v367` (15 Aralık 2026, `bb2614a`; GitHub Pages `49569936837` success, canlı `4/4` SHA-256 eşleşmesi doğrulandı).
+- **Güncel Service Worker Sürümü:** Canlı `vitalarc-shell-v367` ve `app-updater.js` → `v367` (15 Aralık 2026, `bb2614a`; GitHub Pages `49569936837` success, canlı `4/4` SHA-256 eşleşmesi doğrulandı); yerel `vitalarc-shell-v368` ve `app-updater.js` → `v368` (yayın bekliyor).
 
 **Önceki sürümlerin o tarihteki durumu**
 
@@ -48,6 +48,12 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
+
+**Yerel v368 · Fresh Ölçümler Tümü tasarımı, Orijinal Fresh Deniz üst şeridi (#telemetry-ribbon) ve TİTCK ilaç kataloğu entegrasyonu (yayın bekliyor).** Canlı web `v367` (`bb2614a`), Edge ve APK `v1.0.70` değişmedi; push/yayın yapılmadı.
+- **Yalnız Fresh — Ölçümler → "Tümü" (`fresh.css`):** `#home-bars-acc-body .acc-smooth-pad` Fresh Deniz kartına (`--sea-card` / `--sea-line`), bölüm başlıkları `var(--sea-accent)`'e, satırlar `IBM Plex Sans` (`14px/600` etiket, `14.5px/700 tabular-nums` değer — `.mono` ezildi), ikonlar deniz vurgusuna ve çubuklar deniz gradyanına (`#137fb6 → #03a597`) uyarlandı. Profesyonel tema korundu.
+- **Yalnız Fresh — Üst dinamik şerit (`fresh.css`):** Koyu ve açık Fresh'te `styles.css` `[data-tier="pro"]` altın kenarlık/gölge sızıntısını kapatan seçiciler eklendi; `v359`'da değişen sarı avatar dairesi, kurşuni bulutlu zemin, ekstra koyu hava kutusu ve köşeli PRO rozeti orijinal Fresh Deniz tasarımına (`#142c38`/`#dbf7ee`, yarı saydam `10px` kutulu `#6ae6d4`/`#006f68` avatar + cinsiyet + zil, `999px` PRO rozeti, üst kıl çizgili saydam hava çubuğu) geri getirildi. `#telemetry-ribbon` HTML yapısı ve Profesyonel tema korundu.
+- **Her iki tema — TİTCK İlaç Kataloğu (`scripts/sync_tr_meds_catalog.py`, `vendor/tr-meds-catalog.json`, `.github/workflows/sync-meds-catalog.yml`, `index.html`, `health-meds.js`, `styles.css`, `fresh.css`):** Daha önce yalnız prototipte kalan TİTCK entegrasyonu (`turkish-medicine-api` mantığıyla `titck.gov.tr/dinamikmodul/43` SKRS e-Reçete Aktif Ürünler sayfasından haftalık Pazartesi 09:00 TSİ güncelleyici) 7.985 ürünlü `vendor/tr-meds-catalog.json` ile bağlandı. İlaç Ekle formunda (`#med-name`, `maxlength="180"`) Türkçe karakter katlamalı ad ve 6–14 haneli barkod tamamlaması ile `"Geri al"` düğmesi eklendi (doz/saat/stok korunur).
+- **Doğrulama:** JSC sözdizimi (`sw.js`, `app-updater.js`, `health-meds.js`, `app.js`), HTML `id` eşleşmesi (`908` kimlik), `CATALOG_OK 7985 2026-12-08`, `YAML_OK` (`.github/workflows/sync-meds-catalog.yml`), `tests/fresh-challenge-rounds.cjs`, `tests/fresh-challenge.cjs`, `tests/fresh.cjs` (TİTCK katalog önerisi + geri alma, koyu/açık Fresh Deniz şerit, Fresh Ölçümler Tümü, `320px` taşma yokluğu ve Profesyonel `.mono` korunumu dahil) ve `prepare_android_web.py` (`v368`, `www/vendor/tr-meds-catalog.json` dahil) geçti (`PGLITE_PATH` olmadığından `fresh-db.cjs` çalıştırılmadı).
 
 **Canlı v367 · Bugün kartları tipografi hizası ve Fresh renkli noktalı kapalı rozetler yayında (`bb2614a`).** GitHub Pages (`49569936837`, `success`) üzerinden canlıya alındı; `sw.js` (`vitalarc-shell-v367`), `app-updater.js` (`v367`), `styles.css`, `fresh.css` için `4/4` SHA-256 eşleşmesi doğrulandı. Edge ve APK `v1.0.70` değişmedi.
 - **Her iki tema (`styles.css`):** `.weather-acc-toggle`, `.immunity-acc-toggle`, `.lab-acc-toggle`, `.home-bars-acc-toggle` butonlarına `font-family: inherit` eklendi; akordeon başlık/özet metinlerinin tarayıcı varsayılan sistem fontuna düşmesi giderildi, Profesyonel `.mono` kuralları korundu.
@@ -846,6 +852,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **15 Aralık 2026 · Yerel v368** — Yalnız Fresh temasında Ölçümler → "Tümü" (`#home-bars-acc-body`) Fresh Deniz kart/satır/çubuk/font (`IBM Plex Sans`) tasarımına uyarlandı ve `#telemetry-ribbon` üst şeridi `[data-tier]` altın kenarlık/gölge sızıntısı kapatılarak orijinal Fresh Deniz görünümüne (deniz zemini `#142c38`/`#dbf7ee`, `#6ae6d4`/`#006f68` avatar, `999px` PRO rozeti, kıl çizgili saydam hava çubuğu) geri getirildi; TİTCK SKRS Aktif Ürünler (7.985 ürün, `vendor/tr-meds-catalog.json`, `scripts/sync_tr_meds_catalog.py`, `.github/workflows/sync-meds-catalog.yml`) İlaç Ekle (`#med-name` + `"Geri al"`) tamamlaması her iki temaya bağlandı (`sw.js`, `app-updater.js`, `index.html`, `health-meds.js`, `styles.css`, `fresh.css`, `tests/fresh.cjs`). Profesyonel tema ve şerit HTML yapısı korundu. JSC, HTML `id`, `CATALOG_OK`, `YAML_OK`, `tests/fresh.cjs`, `tests/fresh-challenge.cjs`, `tests/fresh-challenge-rounds.cjs` ve Android web paketi (`v368`) geçti. Canlı web `v367` ve APK `v1.0.70` değişmedi; yayın yok.
 
 - **15 Aralık 2026 · v367** — Bugün akordeon başlık butonlarındaki (`Bağışıklık radarı`, `Yürüyüş ve hava`, `Detaylı grafikler`, `Ölçümler`) sistem fontu kırılması `font-family: inherit` ile her iki temada giderildi (`styles.css`); yalnız Fresh temasında alt kart başlıkları (`15.5px / 600` `IBM Plex Sans`), alt açıklama (`13px`), kapalı hava özeti (`12.5px` `IBM Plex Sans tabular-nums`) ve 4 renkli noktalı (`--f-lvl-1..4`) kapalı durum rozetleri (`#immunity-inner-badge`, `#weather-sum-aqi`) hizalandı (`fresh.css`, `sw.js`, `app-updater.js`, `tests/fresh.cjs`). Profesyonel tema korundu. JSC, HTML `id`, `tests/fresh.cjs`, `tests/fresh-challenge.cjs`, `tests/fresh-challenge-rounds.cjs`, Android web paketi (`v367`), GitHub Pages (`49569936837` success) ve canlı `4/4` SHA-256 eşleşmesi doğrulandı (`bb2614a`). Edge ve APK `v1.0.70` değişmedi.
 
