@@ -35,9 +35,18 @@ export function inQuietHours(now = new Date()): boolean {
   return m >= 23 * 60 || m < 8 * 60 + 30;
 }
 
-// Sessiz saatte bile gidenler: yönetim, yönetici duyurusu ve çok yüksek tansiyon (112 uyarısı taşır).
+// Sessiz saatte bile gidenler: yönetim, yönetici duyurusu, uygulama güncellemesi (tek seferlik duyuru),
+// kullanıcının kendi seçtiği saatte gelen AI özeti ve çok yüksek tansiyon (112 uyarısı taşır).
 export function quietExempt(type: string, payload: any): boolean {
-  return type === "ADMIN_ALERT" || payload?.kind === "admin_notice" || payload?.bp_crisis === true;
+  return type === "ADMIN_ALERT" || type === "APP_UPDATE" || type === "AI_INSIGHT" ||
+    payload?.kind === "admin_notice" || payload?.bp_crisis === true;
+}
+
+// Saklama dışı: tartı yapay zekâ yorumu bildirim kaydında önbelleklenir (parse-scale-screenshot), silinirse yeniden üretilir.
+const KEEP_KINDS_FILTER = "payload->>kind.is.null,payload->>kind.neq.body_ai_commentary";
+
+function logErr(where: string, res: any) {
+  if (res?.error) console.error(`notif-rules ${where}:`, res.error.message || res.error);
 }
 
 // Bugün gönderilmiş, sınıra giren push sayısı (birleştirilmiş kayıtta payload.push_count).
@@ -64,31 +73,35 @@ export async function retireOlder(supabase: any, userId: string, type: string, k
     .is("read_at", null)
     .neq("id", keepId);
   if (kind) q = q.contains("payload", { kind });
-  await q;
+  logErr("retire", await q);
 }
 
 // Saklama: okunmuş 7 gün, okunmamış 30 gün, kullanıcı başına en çok 50 kayıt.
 export async function pruneNotifications(supabase: any, userId: string, now = new Date()) {
   const day = 86400 * 1000;
-  await supabase
+  logErr("prune read", await supabase
     .from("notifications")
     .delete()
     .eq("user_id", userId)
     .not("read_at", "is", null)
-    .lt("created_at", new Date(now.getTime() - KEEP_READ_DAYS * day).toISOString());
-  await supabase
+    .lt("created_at", new Date(now.getTime() - KEEP_READ_DAYS * day).toISOString())
+    .or(KEEP_KINDS_FILTER));
+  logErr("prune old", await supabase
     .from("notifications")
     .delete()
     .eq("user_id", userId)
-    .lt("created_at", new Date(now.getTime() - KEEP_UNREAD_DAYS * day).toISOString());
-  const { data: extra } = await supabase
+    .lt("created_at", new Date(now.getTime() - KEEP_UNREAD_DAYS * day).toISOString())
+    .or(KEEP_KINDS_FILTER));
+  const extraRes = await supabase
     .from("notifications")
     .select("id")
     .eq("user_id", userId)
+    .or(KEEP_KINDS_FILTER)
     .order("created_at", { ascending: false })
     .range(KEEP_MAX_ROWS, KEEP_MAX_ROWS + 500);
-  const ids = (Array.isArray(extra) ? extra : []).map((r: any) => r.id).filter(Boolean);
-  if (ids.length) await supabase.from("notifications").delete().eq("user_id", userId).in("id", ids);
+  logErr("prune cap select", extraRes);
+  const ids = (Array.isArray(extraRes?.data) ? extraRes.data : []).map((r: any) => r.id).filter(Boolean);
+  if (ids.length) logErr("prune cap", await supabase.from("notifications").delete().eq("user_id", userId).in("id", ids));
 }
 
 // Telefona gidecek kısa metin: başlık ≤40, 1. satır ≤70 (kapalı görünüm), açılınca en çok 2 satır.

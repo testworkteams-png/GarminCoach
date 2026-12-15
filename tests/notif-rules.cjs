@@ -18,7 +18,7 @@ function makeDb(rows){
       single(){return chain;}, maybeSingle(){q.maybe=true;return chain;},
       then(res){res(rows(q));},
     };
-    for (const m of ["eq","in","is","not","neq","lt","gte","contains"]) chain[m]=(...a)=>{q.f.push([m,...a]);return chain;};
+    for (const m of ["eq","in","is","not","neq","lt","gte","contains","or"]) chain[m]=(...a)=>{q.f.push([m,...a]);return chain;};
     return chain;
   }};
   return db;
@@ -47,6 +47,9 @@ function makeDb(rows){
   assert.equal(R.quietExempt("BP_READING",{}),false);
   assert.equal(R.quietExempt("HEALTH_ALERT",{kind:"admin_notice"}),true);
   assert.equal(R.quietExempt("CHALLENGE",{}),false);
+  assert.equal(R.quietExempt("APP_UPDATE",{}),true);
+  assert.equal(R.quietExempt("AI_INSIGHT",{}),true);
+  assert.equal(R.quietExempt("WORKOUT_REPORT",{}),false);
 
   // 3) Günlük sınır sayımı: birleştirilmiş kayıtta push_count toplanır
   const capDb = makeDb(()=>({data:[{payload:{}},{payload:{push_count:3}}]}));
@@ -59,6 +62,8 @@ function makeDb(rows){
   assert.equal(dels.length,3);
   assert.ok(dels[0].f.some(f=>f[0]==="not" && f[1]==="read_at"));
   assert.deepEqual(dels[2].f.find(f=>f[0]==="in"),["in","id",["a","b"]]);
+  // Tartı yapay zekâ yorumu (önbellek) saklama silmesine girmez
+  for (const q of [dels[0],dels[1],prDb.log.find(q=>q.op==="select")]) assert.ok(q.f.some(f=>f[0]==="or" && f[1].includes("body_ai_commentary")));
   assert.deepEqual(prDb.log.find(q=>q.op==="select").f.find(f=>f[0]==="range"),["range",50,550]);
 
   // 5) sendUserNotification: mücadele olayı bugünkü okunmamış kayda birleşir, telefona kısa özet gider
@@ -73,7 +78,7 @@ function makeDb(rows){
     inQuietHours=()=>${quiet};
     ${code}
   `)+"\nreturn sendUserNotification")(async(_,res)=>{pushes.push(JSON.parse(res.body).message.data);return {ok:true};});
-  const prev = {id:"n1", title:"Ayşe seni geçti", body:"eski", payload:{merge_key:"challenge_day", merge_count:1, push_count:1}};
+  const prev = {id:"n1", title:"Üye A seni geçti", body:"eski", payload:{merge_key:"challenge_day", merge_count:1, push_count:1}};
   const db = makeDb(q=>{
     if (q.table==="user_push_tokens") return {data:[{id:"k",fcm_token:"tok",private_preview:false}]};
     if (q.table==="athlete_settings") return {data:{notif_prefs:{}}};
@@ -83,14 +88,14 @@ function makeDb(rows){
     return {data:[]};
   });
   const send = make(false);
-  await send(db,"u",{type:"CHALLENGE",title:"👏 Mehmet seni alkışladı",body:"Grup: tebrik etti.",payload:{kind:"challenge_cheer"},merge:{key:"challenge_day",mode:"digest"}});
+  await send(db,"u",{type:"CHALLENGE",title:"👏 Üye B seni alkışladı",body:"Grup: tebrik etti.",payload:{kind:"challenge_cheer"},merge:{key:"challenge_day",mode:"digest"}});
   const upd = db.log.find(q=>q.op==="update" && q.body.title);
   assert.ok(upd, "birleştirme güncellemesi yok");
   assert.equal(db.log.some(q=>q.op==="insert"),false, "yeni kayıt açılmamalı");
   assert.equal(upd.body.title,"🔥 Mücadelede bugün 2 hareket");
   assert.equal(upd.body.payload.merge_count,2);
   assert.equal(pushes.length,1);
-  assert.equal(pushes[0].full_body,"👏 Mehmet seni alkışladı\nAyşe seni geçti");
+  assert.equal(pushes[0].full_body,"👏 Üye B seni alkışladı\nÜye A seni geçti");
   const pc = db.log.filter(q=>q.op==="update" && q.body.push_status==="SENT")[0];
   assert.equal(pc.body.payload.push_count,2);
 

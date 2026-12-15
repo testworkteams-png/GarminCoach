@@ -8,7 +8,7 @@ const db = {from(table){
   return {
     select(){return this;},eq(){return this;},insert(){return this;},update(){return this;},
     delete(){return this;},in(){return this;},is(){return this;},not(){return this;},neq(){return this;},lt(){return this;},
-    gte(){return this;},order(){return this;},range(){return this;},limit(){return this;},contains(){return this;},
+    gte(){return this;},order(){return this;},range(){return this;},limit(){return this;},contains(){return this;},or(){return this;},
     data: table==="user_push_tokens"?clients:null,
     single(){return {data:{id:"notification"}};},maybeSingle(){return {data:{}};}
   };

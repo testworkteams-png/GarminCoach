@@ -12,7 +12,6 @@ import { buildSurveyPromptNote } from "../_shared/goal-templates.ts";
 import {
   DAILY_PUSH_CAP,
   cappedPushesToday,
-  inQuietHours,
   pruneNotifications,
   pushCopy,
   retireOlder,
@@ -405,7 +404,7 @@ async function sendFcmAndInAppNotification(
   const inAppBody = `${insight.summary} Öneri: ${insight.action_tip}`.slice(0, 320);
 
   // v370 — Sabah raporu bugün telefona gittiyse özet ayrı push olmaz (kayıt okunmuş olarak kutuya düşer);
-  // sessiz saatte ve günlük sınır dolduysa da push gitmez.
+  // günlük sınır dolduysa da push gitmez. Sessiz saat uygulanmaz: gönderim saatini kullanıcı kendisi seçer.
   let skipPush = false;
   let preRead = false;
   if (!forceTest) {
@@ -420,7 +419,7 @@ async function sendFcmAndInAppNotification(
     if (morning && morning.length > 0) {
       skipPush = true;
       preRead = true;
-    } else if (inQuietHours() || (await cappedPushesToday(supabase, userId)) >= DAILY_PUSH_CAP) {
+    } else if ((await cappedPushesToday(supabase, userId)) >= DAILY_PUSH_CAP) {
       skipPush = true;
     }
   }
@@ -461,7 +460,7 @@ async function sendFcmAndInAppNotification(
       console.error("notif hygiene failed", e);
     }
     if (skipPush) {
-      return { sent: false, reason: preRead ? "MERGED_INTO_MORNING" : "QUIET_OR_CAP", notification: inserted };
+      return { sent: false, reason: preRead ? "MERGED_INTO_MORNING" : "DAILY_CAP", notification: inserted };
     }
   }
 
