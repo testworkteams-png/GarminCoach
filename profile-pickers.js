@@ -491,7 +491,7 @@
     const same = (settings().gender || "unspecified") === g;
     if (!same && !await window.saveProfilePatch?.({ gender: g }, "Cinsiyet kaydedildi")) return;
     if (window.VitalArcFresh?.active()) {
-      localStorage.setItem("va_owner_gender_skipped", g === "unspecified" ? "1" : "0");
+      localStorage.setItem(VitalArcFresh.preference("gender_skipped"), g === "unspecified" ? "1" : "0");
       window.renderDashboard();
     }
     render();

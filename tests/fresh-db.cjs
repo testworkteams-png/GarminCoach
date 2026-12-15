@@ -22,7 +22,7 @@ const rank = new Function(stripTypeScriptTypes(engine.slice(engine.indexOf("func
         select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
       $$;
       grant usage on schema auth to authenticated;
-      create table athlete_settings(user_id uuid primary key, display_name text, device_brand text,
+      create table athlete_settings(role text default 'user', updated_at timestamptz, user_id uuid primary key, display_name text, device_brand text,
         deletion_requested_at timestamptz, is_active boolean default true, notif_prefs jsonb not null default '{}');
       create table daily_biometrics(user_id uuid, log_date date, steps int, updated_at timestamptz default now(), primary key(user_id,log_date));
       create table activities(user_id uuid,start_time_local timestamptz,activity_type text,duration_seconds int,
@@ -35,6 +35,9 @@ const rank = new Function(stripTypeScriptTypes(engine.slice(engine.indexOf("func
     const dir="supabase/migrations/";
     for (const name of fs.readdirSync(dir).sort().filter(n=>n.endsWith(".sql") && !n.includes("cron") &&
       (n.includes("challenge") || /^2026121300000[1-5]_/.test(n)))) {
+      await db.exec(fs.readFileSync(dir+name,"utf8"));
+    }
+    for (const name of ["20261209000013_feature_flags_home_layout.sql","20261215000001_fresh_flag_insert.sql"]) {
       await db.exec(fs.readFileSync(dir+name,"utf8"));
     }
     const users = await query("insert into auth.users select gen_random_uuid() from generate_series(1,4) returning id");
@@ -51,6 +54,26 @@ const rank = new Function(stripTypeScriptTypes(engine.slice(engine.indexOf("func
       await query("insert into manual_biometrics(user_id,log_date,steps) values ($1,$2,999)",[id,monday]);
     }
     await query("update athlete_settings set notif_prefs= $1 where user_id=$2",[{health:false,challenge:true},b]);
+    await db.exec("grant select, insert, update(feature_flags) on athlete_settings to authenticated");
+    await login(b);
+    const flag = "select admin_set_feature_flag($1,'fresh_beta',$2) as flags";
+    await assert.rejects(query(flag,[b,true]),{code:"42501"});
+    await assert.rejects(query("select admin_feature_flags()"),{code:"42501"});
+    const initial = await one(`insert into athlete_settings(user_id,feature_flags) values(gen_random_uuid(),'{"fresh_beta":true}') returning feature_flags`);
+    assert.deepEqual(initial.feature_flags,{});
+    const direct = await one(`update athlete_settings set feature_flags='{"fresh_beta":true}' where user_id=$1 returning feature_flags`,[b]);
+    assert.deepEqual(direct.feature_flags,{});
+    await db.exec("reset role");
+    await query("delete from athlete_settings where user_id not in (select id from auth.users)");
+    await query("update athlete_settings set role='admin' where user_id=$1",[a]);
+    await login(a);
+    assert.equal((await one(flag,[b,true])).flags.fresh_beta,true);
+    const flags = (await one("select admin_feature_flags() as list")).list;
+    assert.deepEqual(flags.filter(r=>r.feature_flags.fresh_beta).map(r=>r.user_id),[b]);
+    assert.deepEqual((await one(flag,[b,false])).flags,{});
+    await db.exec("reset role");
+    await query("update athlete_settings set role='user' where user_id=$1",[a]);
+    console.log("Fresh beta · yönetici açma, geri alma ve öz yetkilendirme engeli geçti.");
     const insert = "insert into activities values ($1,now()::date,'walking',600,'manual','{\"manual_entry\":true}')";
     await query(insert,[a]);
     await assert.rejects(query(insert,[a]),{code:"23505"});

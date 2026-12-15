@@ -349,6 +349,55 @@ const fs = require("node:fs");
       await pending;
       if (!document.querySelector("#fresh-picker").hidden || VitalArcFresh.active()) throw Error("Hesap değişimi");
     });
+    await page.evaluate(async () => {
+      const check = (v,msg) => { if (!v) throw Error(msg); };
+      const member = { user_id:"example", is_active:true, feature_flags:{}, display_name:"Örnek" };
+      const rpc = async (name,args) => {
+        if (name==="admin_feature_flags") return {data:[member]};
+        if (name==="admin_set_feature_flag") {
+          check(args.p_user_id===member.user_id && args.p_flag==="fresh_beta","Hedef kullanıcı");
+          member.feature_flags.fresh_beta=args.p_on;
+          return {data:member.feature_flags};
+        }
+        return {data:{}};
+      };
+      GarminAdmin.initForUser({role:"admin"},{userId:"manager"},async()=>Response.json({ok:true,users:[member]}),{rpc});
+      await GarminAdmin.loadOverview();
+      GarminAdmin.openUserModal(member.user_id);
+      await new Promise(r=>setTimeout(r,20));
+      const toggle=document.getElementById("adm-fresh-toggle");
+      check(!toggle.disabled && toggle.textContent==="Betayı aç","Yönetici beta düğmesi");
+      toggle.click();
+      await new Promise(r=>setTimeout(r,20));
+      check(member.feature_flags.fresh_beta===true && toggle.textContent==="Betayı kapat","Beta açıldı");
+      toggle.click();
+      await new Promise(r=>setTimeout(r,20));
+      check(member.feature_flags.fresh_beta===false,"Beta geri alındı");
+      GarminAdmin.closeUserModal();
+      GarminAdmin.initForUser(null,null,null,null);
+      state.auth={userId:member.user_id,authenticated:true,accessToken:"test"};
+      state.settings=member;
+      sb.auth.getUser=async()=>({data:{user:{id:member.user_id}}});
+      sb.from=()=>({select(){return this},eq(){return this},maybeSingle:async()=>({data:member})});
+      const login=()=>VitalArcFresh.authenticate(state.auth);
+      await login();
+      check(!VitalArcFresh.active(),"İzinsiz kullanıcı");
+      member.feature_flags.fresh_beta=true;
+      member.is_active=false;
+      await login();
+      check(!VitalArcFresh.active(),"Pasif hesap");
+      member.is_active=true;
+      localStorage.setItem("va_owner_family","professional");
+      await login();
+      check(VitalArcFresh.active(),"Açık beta");
+      document.querySelector('#fresh-picker [data-family="professional"]').click();
+      await login();
+      check(!VitalArcFresh.active() && !document.getElementById("fresh-picker").hidden,"Kişisel tercih");
+      document.querySelector('#fresh-picker [data-family="fresh"]').click();
+      member.feature_flags={};
+      VitalArcFresh.checkAccess(member);
+      check(!VitalArcFresh.active() && document.getElementById("fresh-picker").hidden,"Yetki geri alındı");
+    });
     assert.deepEqual(errors, []);
     console.log("Fresh görünüm kontrolleri geçti.");
   } finally {

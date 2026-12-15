@@ -668,6 +668,7 @@ async function loadAllData() {
       (state.activities || []).filter((a) => a.time_series !== undefined).map((a) => [a.activity_id, { time_series: a.time_series, splits: a.splits }])
     );
     state.settings = settingsRes.data || null;
+    VitalArcFresh.checkAccess(state.settings);
     state.biometrics = bioRes.data || [];
     state.manualBiometrics = manualRes.data || [];
     state.activities = (actRes.data || []).map((a) =>

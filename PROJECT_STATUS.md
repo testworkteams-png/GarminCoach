@@ -9,7 +9,8 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** Yerel `vitalarc-shell-v346` ve `app-updater.js` → `v346`. Canlı v345.
+- **Güncel Service Worker Sürümü:** Yerel `vitalarc-shell-v347` ve `app-updater.js` → `v347`. Canlı v345.
+- **Yerel v347** · Yönetici kontrollü Fresh betası. Yayın yapılmadı.
 - **Yerel v346** · Kart önizlemeli düzenleyici ve yedi günlük iptal takvimi. Yayın yapılmadı.
 - **Canlı v345 · 2026-12-14** — Web/PWA `d9cb37a`. GitHub Pages derlendi (`37.1` sn); `sw.js`, `app-updater.js` ve `fresh.css` canlı sitede SHA-256 eşleşmesiyle doğrulandı. Fresh yalnız sahip hesabında açık; Profesyonel korundu.
 - **Yerel v345 · 2026-12-14** — Fresh Bugün alt akordeon kartları (`#immunity-radar-card`, `#evening-weather-card`, `#lab-carousel-section`) ve `.lab-quick-chip` çipleri Fresh Deniz paletine uyarlandı (`--va-lift*` değişkenleri ve sabit kehribar kenarlık/zemin geçersiz kılındı). Canlı web v344 (`27e80a9`) değişmedi; yayın yok.
@@ -756,6 +757,7 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **Yerel v347 · 2026-12-15 · Yönetici kontrollü Fresh betası** — Yönet → Fresh beta ile kullanıcı bazında açma ve kapatma. Doğrulanmış sahip veya aktif ve fresh_beta yetkili hesap, kişiye özel tercihler, veri yenilemede iptal kontrolü. Önce 20261215000001_fresh_flag_insert.sql uygulanmalı. Yerel PostgreSQL, yetki, Chrome, JSC, kimlik ve Mücadele kontrolleri geçti. Canlı DB ve kullanıcılar değişmedi.
 - **Yerel v346 · 2026-12-15 · Kart önizlemeli düzenleyici ve yedi günlük iptal takvimi** — 45 ve 70 için kartlar, hazır düzen ve kısayollar tek taslakta. İptal süresi talep öncesi ve bekleyen durumda TSİ ile gösteriliyor. Silme yetkisi değişmedi. JSC, kimlikler, şerit, Fresh, Mücadele ve üç genişlikte düzenleyici denemesi geçti. Tema testinde sabit bekleme yerine geçişin bitişi izleniyor.
 - **Canlı v345 · 2026-12-14 · Fresh sahip betası** — `d9cb37a` ile v345 web/PWA yayını tamamlandı. GitHub Pages derlemesi (`status: built`, 37.1 sn) ve canlı sitede `sw.js` (`vitalarc-shell-v345`), `app-updater.js` (`v345`) ve `fresh.css` SHA-256 eşleşmesiyle doğrulandı. Fresh yalnızca sahip oturumunda açık kalmaya devam ediyor.
 - **Yerel v345 · 2026-12-14 · Fresh Bugün akordeon kartları ve çipler (`fresh.css`, `tests/fresh.cjs`, `sw.js`, `app-updater.js`)** — `styles.css` içinde `#tab-dashboard` üzerinde tanımlı `--va-lift*` değişkenleri Fresh kökünü gölgeliyordu; `html[data-family="fresh"] #tab-dashboard` (koyu ve `weather_sunny`) altında Fresh Deniz değişkenlerine bağlandı. `#immunity-radar-card` (`.is-elevated` dahil), `#evening-weather-card`, `#lab-carousel-section` ve `#tab-dashboard .lab-quick-chip` kart/çip renkleri ile açık iç panelleri Fresh Deniz paletine (`var(--sea-card)`, `var(--sea-line)`, `var(--sea-mint)`) uyarlandı; Profesyonel (`rgb(30, 31, 27)`) korundu. Doğrulama: `jsc` (`sw.js`, `app-updater.js`), `node --check tests/fresh.cjs`, başsız Chrome CDP üzerinden `tests/fresh.cjs` ve `tests/fresh-challenge.cjs` 0 hata ile geçti. Yayın yok.

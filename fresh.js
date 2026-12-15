@@ -1,4 +1,4 @@
-// Sahip betası. Seçici yalnız sunucuda doğrulanmış sahip oturumunda görünür.
+// Fresh erişimi her oturumda sunucuda doğrulanır. Yerel tercih yetki vermez.
 window.VitalArcFresh = (() => {
   const BETA_ENABLED = true;
   const root = document.documentElement;
@@ -24,13 +24,22 @@ window.VitalArcFresh = (() => {
   let verified = null;
   let attempt = 0;
 
-  function ownerSession(auth) {
+  function validSession(auth) {
     return BETA_ENABLED && auth === state.auth && auth?.authenticated === true &&
-      auth.userId === SCALE_EXPORT_OWNER_UID && !!auth.accessToken;
+      !!auth.userId && !!auth.accessToken;
+  }
+
+  function preference(key) {
+    const uid = verified?.userId;
+    return uid === SCALE_EXPORT_OWNER_UID ? "va_owner_" + key : "va_fresh_" + uid + "_" + key;
+  }
+
+  function allowed(row, uid) {
+    return row?.user_id === uid && row.is_active === true && row.feature_flags?.fresh_beta === true;
   }
 
   function active() {
-    return !!verified && ownerSession(verified) && root.dataset.family === "fresh";
+    return !!verified && validSession(verified) && root.dataset.family === "fresh";
   }
 
   function apply(fresh) {
@@ -86,6 +95,7 @@ window.VitalArcFresh = (() => {
   function reset() {
     attempt++;
     if (!verified) return;
+    window.VitalArcHomeLayout?.closeEdit();
     metric.close();
     VitalArcHealthDetail.reset();
     FreshReminders.reset();
@@ -129,30 +139,42 @@ window.VitalArcFresh = (() => {
 
   async function authenticate(auth) {
     reset();
-    if (!ownerSession(auth)) return;
+    if (!validSession(auth)) return;
     const id = attempt;
     try {
+      const uid = auth.userId;
       const { data, error } = await sb.auth.getUser(auth.accessToken);
-      if (error || data?.user?.id !== SCALE_EXPORT_OWNER_UID || id !== attempt || !ownerSession(auth)) return;
+      if (error || data?.user?.id !== uid || id !== attempt || !validSession(auth)) return;
+      if (uid !== SCALE_EXPORT_OWNER_UID) {
+        const grant = await sb.from("athlete_settings").select("user_id,is_active,feature_flags").eq("user_id", uid).maybeSingle();
+        if (grant.error || !allowed(grant.data, uid) || id !== attempt || !validSession(auth)) return;
+      }
       verified = auth;
       picker.hidden = false;
-      signature.checked = localStorage.getItem("va_owner_signature") !== "off";
-      apply(localStorage.getItem("va_owner_family") !== "professional");
+      signature.checked = localStorage.getItem(preference("signature")) !== "off";
+      apply(localStorage.getItem(preference("family")) !== "professional");
     } catch (_) {
       if (id === attempt) reset();
     }
   }
 
+  function checkAccess(row) {
+    if (!verified || verified.userId === SCALE_EXPORT_OWNER_UID || allowed(row, verified.userId)) return;
+    apply(false);
+    reset();
+    FreshReminders.changeFamily();
+  }
+
   picker.addEventListener("click", (ev) => {
     const family = ev.target.closest("[data-family]")?.dataset.family;
-    if (!["fresh","professional"].includes(family) || !verified || !ownerSession(verified)) return;
-    localStorage.setItem("va_owner_family", family);
+    if (!["fresh","professional"].includes(family) || !verified || !validSession(verified)) return;
+    localStorage.setItem(preference("family"), family);
     apply(family === "fresh");
     FreshReminders.changeFamily();
   });
   signature.addEventListener("change", () => {
     if (!active()) return;
-    localStorage.setItem("va_owner_signature", signature.checked ? "on" : "off");
+    localStorage.setItem(preference("signature"), signature.checked ? "on" : "off");
     document.getElementById("fresh-signature").hidden = !signature.checked;
   });
 
@@ -352,7 +374,7 @@ window.VitalArcFresh = (() => {
     document.getElementById("hourly-walk-strip").scrollIntoView({ block: "center" });
   });
   function genderSkipped() {
-    return active() && localStorage.getItem("va_owner_gender_skipped") === "1";
+    return active() && localStorage.getItem(preference("gender_skipped")) === "1";
   }
   const archive = document.getElementById("fm-export");
   function archiveSummary() {
@@ -395,5 +417,5 @@ window.VitalArcFresh = (() => {
       document.getElementById("inp-notif-time").closest(".st-group").scrollIntoView();
     }
   });
-  return { authenticate, reset, active, week, trend, icon, value, renderAccount, finishNameEdit, genderSkipped };
+  return { authenticate, reset, active, checkAccess, preference, week, trend, icon, value, renderAccount, finishNameEdit, genderSkipped };
 })();
