@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `vitalarc-shell-v366` ve `app-updater.js` → `v366` (15 Aralık 2026, `fd01a31`; GitHub Pages `49567440281` success, canlı `6/6` SHA-256 eşleşmesi doğrulandı).
+- **Güncel Service Worker Sürümü:** Canlı `vitalarc-shell-v366` ve `app-updater.js` → `v366` (15 Aralık 2026, `fd01a31`; GitHub Pages `49567440281` success, canlı `6/6` SHA-256 eşleşmesi doğrulandı); yerel `vitalarc-shell-v367` ve `app-updater.js` → `v367` (yayın bekliyor).
 
 **Önceki sürümlerin o tarihteki durumu**
 
@@ -48,6 +48,11 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
+
+**Yerel v367 · Bugün kartları tipografi hizası ve Fresh renkli noktalı kapalı rozetler (yayın bekliyor).** Canlı web `v366` (`fd01a31`), Edge ve APK `v1.0.70` değişmedi; push/yayın yapılmadı.
+- **Her iki tema (`styles.css`):** `.weather-acc-toggle`, `.immunity-acc-toggle`, `.lab-acc-toggle`, `.home-bars-acc-toggle` butonlarına `font-family: inherit` eklendi; akordeon başlık/özet metinlerinin tarayıcı varsayılan sistem fontuna düşmesi giderildi, Profesyonel `.mono` kuralları korundu.
+- **Yalnız Fresh (`fresh.css`, `sw.js`, `app-updater.js` → `v367`):** Bugün alt akordeon kart başlıkları (`15.5px / 600` `IBM Plex Sans`), `#immunity-action-note` (`13px / 400`), `#weather-sum-inline` (`12.5px / 600` `IBM Plex Sans tabular-nums`, `weather_sunny` uyumu dahil) ve `#immunity-inner-badge` + `#weather-sum-aqi` (`12px / 600` `IBM Plex Sans` + 4 seviye `--f-lvl-1..4` renkli `7px` nokta `::before`) güncellendi.
+- **Doğrulama:** JSC sözdizimi, HTML `id` eşleşmesi, `tests/fresh.cjs` (kapalı/açık Fresh `IBM Plex Sans` + `15.5px/600` + `7px` nokta + 320px kapalı taşma + Profesyonel korunumu), `tests/fresh-challenge.cjs`, `tests/fresh-challenge-rounds.cjs` ve `prepare_android_web.py` (`v367`) geçti (`PGLITE_PATH` olmadığından `fresh-db.cjs` çalıştırılmadı).
 
 **Canlı v366 · Fresh Bağışıklık Radarı (K1 ibre + 4 renk + sığma) ve Yürüyüş & Hava (H1 2×2 mikro satırlar + kompakt hero/AQI) yenilemesi yayında (`fd01a31`).** GitHub Pages (`49567440281`, `success`) üzerinden canlıya alındı; `sw.js` (`vitalarc-shell-v366`), `app-updater.js` (`v366`), `index.html`, `app.js`, `styles.css`, `fresh.css` için `6/6` SHA-256 eşleşmesi doğrulandı. Edge ve APK `v1.0.70` değişmedi.
 - **Yalnız Fresh (`index.html`, `app.js`, `styles.css`, `fresh.css`, `sw.js`, `app-updater.js` → `v366`):**
@@ -841,6 +846,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **15 Aralık 2026 · Yerel v367** — Bugün akordeon başlık butonlarındaki (`Bağışıklık radarı`, `Yürüyüş ve hava`, `Detaylı grafikler`, `Ölçümler`) sistem fontu kırılması `font-family: inherit` ile her iki temada giderildi (`styles.css`); yalnız Fresh temasında alt kart başlıkları (`15.5px / 600` `IBM Plex Sans`), alt açıklama (`13px`), kapalı hava özeti (`12.5px` `IBM Plex Sans tabular-nums`) ve 4 renkli noktalı (`--f-lvl-1..4`) kapalı durum rozetleri (`#immunity-inner-badge`, `#weather-sum-aqi`) hizalandı (`fresh.css`, `sw.js`, `app-updater.js`, `tests/fresh.cjs`). Profesyonel tema korundu. JSC, HTML `id`, `tests/fresh.cjs`, `tests/fresh-challenge.cjs`, `tests/fresh-challenge-rounds.cjs` ve Android web paketi (`v367`) geçti. Canlı web `v366` ve APK `v1.0.70` değişmedi; yayın yok.
 
 - **15 Aralık 2026 · v366** — Yalnız Fresh temasında Bugün altındaki Bağışıklık Radarı (K1 yuvarlatılmış ibre + 4 renkli yay ve seviye anahtarı + `IBM Plex Sans` + ferah `--sea-mint` 2×2 kartlar) ve Yürüyüş & Hava (H1 2×2 yatay mikro satırlar `.wm-mini` + kompakt `32px` hero + 4 renkli AQI çubuğu/cetveli) yenilendi (`index.html`, `app.js`, `styles.css`, `fresh.css`, `sw.js`, `app-updater.js`, `tests/fresh.cjs`). Profesyonel tema korundu. JSC, HTML `id`, `tests/fresh.cjs` (açık akordeon 320/390/430 px açık/koyu), `tests/fresh-challenge.cjs`, `tests/fresh-challenge-rounds.cjs`, Android web paketi (`v366`), GitHub Pages (`49567440281` success) ve canlı `6/6` SHA-256 eşleşmesi doğrulandı (`fd01a31`). Edge ve APK `v1.0.70` değişmedi.
 

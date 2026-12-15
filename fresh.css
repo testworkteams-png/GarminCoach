@@ -1186,6 +1186,52 @@ html[data-family="fresh"][data-theme="weather_sunny"] #tab-dashboard {
   --f-lvl-4: #c62e39;
 }
 /* Fresh Bugün · Bağışıklık Radarı (K1 ibre + 4 renk + sığma) ve Yürüyüş & Hava (H1 2×2 mikro satırlar + 4 renk) */
+html[data-family="fresh"] #tab-dashboard :is(#immunity-radar-card, #evening-weather-card, #lab-carousel-section) .card-title {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--sea-ink);
+}
+html[data-family="fresh"] #tab-dashboard #immunity-radar-card #immunity-action-note {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--sea-muted);
+}
+html[data-family="fresh"] #tab-dashboard #evening-weather-card .weather-sum-inline,
+html[data-family="fresh"][data-theme="weather_sunny"] #tab-dashboard #evening-weather-card .weather-sum-inline:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--sea-muted);
+}
+html[data-family="fresh"] #tab-dashboard :is(#immunity-inner-badge, #weather-sum-aqi) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--sea-ink);
+  white-space: nowrap;
+}
+html[data-family="fresh"] #tab-dashboard :is(#immunity-inner-badge, #weather-sum-aqi)::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--f-lvl-1);
+}
+html[data-family="fresh"] #tab-dashboard :is(#immunity-inner-badge, #weather-sum-aqi).badge-ok::before { background: var(--f-lvl-1); }
+html[data-family="fresh"] #tab-dashboard :is(#immunity-inner-badge, #weather-sum-aqi).badge-warn::before { background: var(--f-lvl-2); }
+html[data-family="fresh"] #tab-dashboard :is(#immunity-inner-badge, #weather-sum-aqi).badge-orange::before { background: var(--f-lvl-3); }
+html[data-family="fresh"] #tab-dashboard :is(#immunity-inner-badge, #weather-sum-aqi).badge-crit::before { background: var(--f-lvl-4); }
 html[data-family="fresh"] #tab-dashboard #lab-carousel-section.is-open .lab-acc-inner {
   background: var(--sea-bg);
   border-color: var(--sea-line);

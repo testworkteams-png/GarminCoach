@@ -10366,6 +10366,13 @@ html[data-theme="weather_sunny"] .ring-legend-item:where(:not(.va-ribbon-dark, .
   outline: none;
 }
 
+.weather-acc-toggle,
+.immunity-acc-toggle,
+.lab-acc-toggle,
+.home-bars-acc-toggle {
+  font-family: inherit;
+}
+
 .weather-acc-toggle:focus-visible,
 .immunity-acc-toggle:focus-visible,
 .lab-acc-toggle:focus-visible,

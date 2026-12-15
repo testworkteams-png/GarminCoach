@@ -312,12 +312,27 @@ const fs = require("node:fs");
       imm.classList.remove("is-elevated");
       imm.classList.add("is-compact");
       toggleImmunityAccordion(false);
+      toggleWeatherAccordion(false);
       check(imm.querySelector(".immunity-gauge-box").offsetWidth>70 && imm.querySelector(".immunity-action-note").offsetHeight && !imm.querySelector(".immunity-compact-score").offsetHeight,"Kapalı radar");
       const prevWeather = state.settings.weather_cache;
       state.settings.weather_cache = { temp_c: 16, feels_like_c: 15, aqi_max: 28, pm25_max: 8, wind_kmh: 14, precip_prob: 20, sunrise: "07:48", sunset: "17:32", humidity: 64, uv_index: 2, hourly: [{ hour: "12:00", temp_c: 16, aqi: 28, precip_prob: 20, wind_kmh: 14 }] };
       renderDashboard();
+      const checkFreshTypo = (phase) => {
+        for (const sel of [".immunity-panel-title", ".weather-acc-title", "#immunity-action-note", "#weather-sum-inline", "#weather-sum-aqi"]) {
+          const ff = getComputedStyle(document.querySelector(sel)).fontFamily;
+          check(ff.includes("IBM Plex Sans") && !ff.includes("IBM Plex Mono"), `Fresh tipografi (${phase}) ${sel}`);
+        }
+        for (const sel of [".immunity-panel-title", ".weather-acc-title"]) {
+          const cs = getComputedStyle(document.querySelector(sel));
+          check(cs.fontSize === "15.5px" && cs.fontWeight === "600", `Fresh başlık boyutu (${phase}) ${sel}`);
+        }
+        check(getComputedStyle(document.querySelector("#immunity-inner-badge"), "::before").width === "7px", `Fresh bağışıklık renkli nokta (${phase})`);
+        check(getComputedStyle(document.querySelector("#weather-sum-aqi"), "::before").width === "7px", `Fresh hava AQI renkli nokta (${phase})`);
+      };
+      checkFreshTypo("kapalı");
       toggleImmunityAccordion(true);
       toggleWeatherAccordion(true);
+      checkFreshTypo("açık");
       check(getComputedStyle(imm.querySelector(".imm-fresh-needle")).display !== "none" && getComputedStyle(imm.querySelector(".dial-needle-blade")).display === "none", "Fresh ibre");
       check(imm.querySelectorAll("#immunity-level-legend span").length === 4, "Bağışıklık 4 seviye");
       const wCard = document.querySelector("#evening-weather-card");
@@ -335,6 +350,10 @@ const fs = require("node:fs");
       check(getComputedStyle(document.querySelector("#evening-weather-card")).backgroundColor === "rgb(30, 31, 27)", "Profesyonel kart korunumu");
       check(getComputedStyle(imm.querySelector(".imm-fresh-needle")).display === "none" && getComputedStyle(imm.querySelector(".dial-needle-blade")).display !== "none", "Profesyonel ibre korunumu");
       check(getComputedStyle(wCard.querySelector(".wm-mini")).display === "none", "Profesyonel hava mikro satırları gizli");
+      check(getComputedStyle(document.querySelector(".immunity-acc-toggle")).fontFamily.includes("IBM Plex Sans"), "Profesyonel bağışıklık buton fontu");
+      check(getComputedStyle(document.querySelector(".weather-acc-toggle")).fontFamily.includes("IBM Plex Sans"), "Profesyonel hava buton fontu");
+      check(getComputedStyle(document.querySelector("#weather-sum-inline")).fontFamily.includes("IBM Plex Mono"), "Profesyonel hava özet mono korunumu");
+      check(getComputedStyle(document.querySelector("#immunity-inner-badge"), "::before").content === "none", "Profesyonel bağışıklık noktasız");
       imm.classList.remove("is-elevated");
       click('[data-family="fresh"]');
       GarminThemeEngine.setAppearance("auto");
@@ -366,6 +385,11 @@ const fs = require("node:fs");
     await page.evaluate(() => {
       toggleImmunityAccordion(false);
       toggleWeatherAccordion(false);
+      const immClosed = document.querySelector("#immunity-radar-card");
+      const wClosed = document.querySelector("#evening-weather-card");
+      if (immClosed.scrollWidth > immClosed.clientWidth + 1 || wClosed.scrollWidth > wClosed.clientWidth + 1) {
+        throw Error("v367 closed card overflow: 320 " + document.documentElement.dataset.theme);
+      }
       state.settings.weather_cache = state._prevWeatherForTest;
       delete state._prevWeatherForTest;
       renderDashboard();
