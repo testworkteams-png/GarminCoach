@@ -51,6 +51,8 @@
     { key: "stress", label: "Stres" },
     { key: "resp_spo2", label: "SpO₂ / solunum" },
     { key: "today_live", label: "Adım" },
+    { key: "bp", label: "Tansiyon" },
+    { key: "ecg", label: "EKG" },
   ];
   const PRESETS = {
     simple: {
@@ -118,7 +120,12 @@
   // getHomeProfile çıktısının üstüne kullanıcının tercihini uygular (sıra + öne çıkan metrikler).
   function apply(profile, s) {
     const l = layout(s);
-    if (!profile || !l) return profile;
+    if (!profile) return profile;
+    if (window.VitalArcFresh?.active()) {
+      const selected = l?.fresh_vitals || l?.vitals;
+      profile = { ...profile, vitalKeys: fitVitals(selected?.length ? selected : profile.vitalKeys?.slice(0,4)) };
+    }
+    if (!l) return profile;
     const next = { ...profile };
     if (Array.isArray(l.order) && l.order.length) {
       const orders = {};
@@ -126,7 +133,7 @@
       next.orders = orders;
       next.userOrder = true;
     }
-    if (Array.isArray(l.vitals) && l.vitals.length) {
+    if (!window.VitalArcFresh?.active() && Array.isArray(l.vitals) && l.vitals.length) {
       next.vitalKeys = l.vitals.filter((k) => VIT_KEYS.includes(k)).slice(0, 4);
     }
     return next;
@@ -138,10 +145,15 @@
     const l = layout(s);
     const hidden = new Set(on && l && Array.isArray(l.hidden) ? l.hidden : []);
     const sizes = on && l ? cleanSizes(l.sizes) : {};
+    const fresh = window.VitalArcFresh?.active();
     SECTIONS.forEach((sec) => {
       const el = document.getElementById(sec.id);
       if (!el) return;
-      el.classList.toggle("hl-off", !sec.locked && hidden.has(sec.key));
+      el.classList.toggle("hl-off", !(fresh && sec.key === "lab") && !sec.locked && hidden.has(sec.key));
+      if (fresh && ["lab","widgets","biometrics"].includes(sec.key)) {
+        el.classList.remove("hl-size-s","hl-size-l");
+        return;
+      }
       el.classList.toggle("hl-size-s", sizes[sec.key] === "s");
       el.classList.toggle("hl-size-l", sizes[sec.key] === "l");
       // Büyük: oturumda bir kez açık başlatılır; kullanıcı kapatırsa kapalı kalır.
@@ -192,12 +204,15 @@
   // v195.1 — Profile/saate uymayan seçenekler düzenleyicide gösterilmez:
   // döngü yalnız kadın profilde, "Hedefim" yalnız ankette hedef seçilmişse, metrikler saatin desteklediklerinden.
   function sectionAvailable(key, s = settings(), prof = autoProfile()) {
+    if (window.VitalArcFresh?.active() && (key === "widgets" || key === "lab")) return false;
     if (key === "cycle") return String(s?.gender || "").toLowerCase() === "female";
     if (key === "goal") return Array.isArray(prof?.goals) && prof.goals.length > 0;
     return true;
   }
   function vitalSupported(key, s = settings()) {
-    const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(s, []) || {};
+    const fresh = window.VitalArcFresh?.active();
+    if (key === "bp" || key === "ecg") return fresh;
+    const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(s, fresh ? state.biometrics : []) || {};
     if (key === "hrv") return caps.hrv !== false;
     if (key === "bb") return caps.body_battery !== false;
     if (key === "stress") return caps.stress !== false;
@@ -206,8 +221,8 @@
   }
   // Seçimi desteklenenlerle sınırlar, eksik kalırsa uygun metriklerle 4'e tamamlar.
   function fitVitals(list) {
-    const out = (list || []).filter((k, i, a) => VIT_KEYS.includes(k) && vitalSupported(k) && a.indexOf(k) === i).slice(0, 4);
-    for (const k of ["sleep", "hr", "today_live", "hrv", "resp_spo2", "bb", "stress"]) {
+    const out = (Array.isArray(list) ? list : []).filter((k, i, a) => VIT_KEYS.includes(k) && vitalSupported(k) && a.indexOf(k) === i).slice(0, window.VitalArcFresh?.active() ? 6 : 4);
+    for (const k of ["sleep", "hr", "today_live", "hrv", "resp_spo2", "bb", "stress", "bp"]) {
       if (out.length >= 4) break;
       if (!out.includes(k) && vitalSupported(k)) out.push(k);
     }
@@ -219,12 +234,13 @@
     const l = layout(s);
     const prof = autoProfile();
     const autoOrder = autoOrderOf(prof);
+    const favorites = (window.VitalArcFresh?.active() && l?.fresh_vitals) || l?.vitals;
     return {
       preset: l?.preset || null,
       sizes: cleanSizes(l?.sizes),
       order: cleanOrder(l?.order?.length ? l.order : autoOrder),
       hidden: Array.isArray(l?.hidden) ? l.hidden.filter((k) => SEC_KEYS.includes(k)) : [],
-      vitals: fitVitals(Array.isArray(l?.vitals) && l.vitals.length ? l.vitals : prof.vitalKeys || ["sleep", "hrv", "bb", "today_live"]),
+      vitals: fitVitals(favorites?.length ? favorites : prof.vitalKeys?.slice(0,4)),
       widgets: Array.isArray(l?.widgets) ? l.widgets.slice() : null,
     };
   }
@@ -261,11 +277,12 @@
     const vit = VITALS.filter((v) => vitalSupported(v.key)).map((v) => {
       const on = d.vitals.includes(v.key);
       const lbl = v.key === "bb" && window.VitalArcFresh?.active?.() ? "Vital Enerji" : v.label;
-      return `<button type="button" class="hl-chip${on ? " is-on" : ""}" data-hl-act="vital" data-hl-key="${esc(v.key)}">${esc(lbl)}</button>`;
+      return `<button type="button" class="hl-chip${on ? " is-on" : ""}" data-hl-act="vital" aria-pressed="${on}" data-hl-key="${esc(v.key)}">${pane==="metrics" && on ? (d.vitals.indexOf(v.key)+1)+" · " : ""}${esc(lbl)}</button>`;
     }).join("");
     if (pane === "presets") return `<div class="hl-presets">${presets}</div>`;
-    if (pane === "widgets") return widgetsHtml(d);
-    if (pane === "metrics") return `<div class="hl-chips">${vit}</div>`;
+    if (pane === "metrics") return `<div class="hl-sec-title">Favoriler · ${d.vitals.length}/6</div>
+      <p>4–6 favori seç. İlk seçtiğin ölçüm ilk sırada görünür. 5 veya 6 favoride kartlar daha az yer kaplar.</p>
+      <div class="hl-chips">${vit}</div>${d.vitals.length<4?`<p role="status">Kaydetmek için ${4-d.vitals.length} ölçüm daha seç.</p>`:""}`;
     return `<div class="hl-sheet">
       <div class="hl-head"><h3>Hazır düzenler ve metrikler</h3>
         <button type="button" class="btn btn-sm" data-hl-act="close">Kapat</button></div>
@@ -310,10 +327,15 @@
     redraw();
   }
 
-  async function persist(value) {
+  async function persist(value, restore=false) {
     const sb = C().getSb?.();
     const uid = C().getAuth?.()?.userId;
     if (!sb || !uid) throw new Error("Oturum bulunamadı.");
+    if (!restore && value && window.VitalArcFresh?.active()) {
+      value = { ...value, fresh_vitals:value.vitals, vitals:layout(settings())?.vitals ?? null };
+    } else if (!restore && value && layout(settings())?.fresh_vitals) {
+      value = { ...value, fresh_vitals:layout(settings()).fresh_vitals };
+    }
     const { error } = await sb.from("athlete_settings").update({ home_layout: value }).eq("user_id", uid);
     if (error) throw new Error(error.message || "Kaydedilemedi.");
     if (uid !== C().getAuth?.()?.userId) return;
@@ -401,7 +423,7 @@
       d.preset = key;
       d.order = cleanOrder(p.order || autoOrderOf(prof));
       d.hidden = [...p.hidden];
-      d.vitals = fitVitals(p.vitals || prof.vitalKeys || ["sleep", "hrv", "bb", "today_live"]);
+      d.vitals = fitVitals(p.vitals || prof.vitalKeys?.slice(0,4) || ["sleep", "hrv", "bb", "today_live"]);
     } else if (act === "toggle") {
       d.hidden = d.hidden.includes(key) ? d.hidden.filter((k) => k !== key) : [...d.hidden, key];
       d.preset = null;
@@ -427,11 +449,12 @@
       d.widgets = null;
     } else if (act === "vital") {
       if (d.vitals.includes(key)) d.vitals = d.vitals.filter((k) => k !== key);
-      else if (d.vitals.length < 4) d.vitals = [...d.vitals, key];
+      else if (d.vitals.length < (inline ? 6 : 4)) d.vitals = [...d.vitals, key];
       else {
-        C().toast?.("En fazla 4 metrik seçebilirsin; önce birini kaldır.");
+        C().toast?.(inline ? "En fazla 6 ölçüm seçebilirsin. Önce birini kaldır." : "En fazla 4 metrik seçebilirsin; önce birini kaldır.");
         return;
       }
+      if (inline) d.hidden = d.hidden.filter(k=>k!=="biometrics");
       d.preset = null;
     } else return;
     if (inline) redrawEdit(); else redraw();
@@ -465,37 +488,32 @@
       const name = key === "bb" ? "Vital Enerji" : VITALS.find(v => v.key === key)?.label;
       return `<span>${esc(name)} <b>${esc(txt('[data-vital="' + key + '"] .vital-tile-val') || "—")}</b></span>`;
     }).join("");
-    if (sec.key === "widgets") {
-      const keys = _edit.widgets || window.VitalArcWidgets?.autoKeys?.() || [];
-      return esc(keys.map(k => window.VitalArcWidgets.WIDGETS.find(w => w.key === k)?.label).join(" · ") || "Kısayol seç");
-    }
     const summary = txt(".fresh-score") || txt(".ts-body strong") || txt("#immunity-inner-badge") ||
       txt(".card-sub") || txt("strong") || txt(".card-title") || txt("p");
     return esc(summary.slice(0,100) || "Veri bekleniyor");
   }
 
   function freshEditor() {
-    const tabs = {cards:"Kartlar", presets:"Hazır düzen", widgets:"Kısayollar"};
+    const tabs = {cards:"Kartlar", presets:"Hazır düzen", metrics:"Ölçümler"};
     const cards = _edit.order.filter(k => sectionAvailable(k)).map(k => {
       const sec = SECTIONS.find(x => x.key === k);
       const off = _edit.hidden.includes(k);
       const size = _edit.sizes[k] || "m";
       const control = (act,label,disabled=false) => `<button type="button" data-hle-act="${act}" data-hle-key="${k}" ${disabled?"disabled":""}>${label}</button>`;
       return `<li class="hle-strip${off?" is-off":""}" data-hle-key="${k}">
-        <div class="hle-title"><strong>${esc(({biometrics:"Ölçümler",widgets:"Kısayollarım",steps:"Planım"})[k] || sec.label)}</strong>
+        <div class="hle-title"><strong>${esc(({biometrics:"Ölçümler",steps:"Planım"})[k] || sec.label)}</strong>
         <span class="hle-handle" data-hle-handle="1" aria-label="Sürükle">⠿</span></div>
         ${off?"":`<div class="hle-preview size-${size}">${preview(sec)}</div>`}
-        <div class="hle-tools">${sec.locked?"":control("toggle",off?"Göster":"Gizle")}${!off && SIZES[k]?control("size",SIZE_LABEL[size]):""}
+        <div class="hle-tools">${sec.locked?"":control("toggle",off?"Göster":"Gizle")}${!off && k!=="biometrics" && SIZES[k]?control("size",SIZE_LABEL[size]):""}
         ${!off && k==="biometrics"?control("metrics","Ölçümleri seç"):""}
         <button type="button" data-hl-act="up" data-hl-key="${k}" aria-label="Yukarı">↑</button>
-        <button type="button" data-hl-act="down" data-hl-key="${k}" aria-label="Aşağı">↓</button></div>
-        ${!off && k==="biometrics" && _edit.metricsOpen?sheetHtml(_edit,"metrics"):""}</li>`;
+        <button type="button" data-hl-act="down" data-hl-key="${k}" aria-label="Aşağı">↓</button></div></li>`;
     }).join("");
     return `<div class="hle-panel hle-fresh" role="dialog" aria-label="Ana sayfam">
       <div class="hle-head"><strong>Ana sayfam</strong><button type="button" data-hle-act="cancel">Vazgeç</button></div>
       <div class="hle-tabs">${Object.entries(tabs).map(([key,title])=>`<button type="button" data-hle-act="page" data-pane="${key}" aria-pressed="${pane===key}">${title}</button>`).join("")}</div>
       ${pane==="cards"?`<ul class="hle-list" id="hle-list">${cards}</ul>`:`<div class="hle-list">${sheetHtml(_edit,pane)}</div>`}
-      <button type="button" class="btn btn-primary" data-hle-act="done">Kaydet ve gör</button></div>`;
+      <button type="button" class="btn btn-primary" data-hle-act="done" ${_edit.vitals.length<4?"disabled":""}>Kaydet ve gör</button></div>`;
   }
 
   function editHtml() {
@@ -584,8 +602,9 @@
   }
 
   async function doneEdit() {
-    if (!_edit.vitals.length) return C().toast?.("En az bir ölçüm seç.");
     const fresh = window.VitalArcFresh?.active();
+    if (fresh && _edit.vitals.length<4) return C().toast?.("En az 4 ölçüm seç.");
+    if (!_edit.vitals.length) return C().toast?.("En az bir ölçüm seç.");
     const value = {
       v: 1,
       preset: fresh ? _edit.preset : null,
@@ -701,13 +720,10 @@
     if (b.getAttribute("data-hl-act") === "edit") return openEdit();
     if (!_edit) return;
     const act = b.getAttribute("data-hle-act");
-    if (act === "page") {
-      pane = b.dataset.pane;
+    if (act === "page" || act === "metrics") {
+      pane = act === "metrics" ? "metrics" : b.dataset.pane;
       redrawEdit();
       document.querySelector("#hle-overlay .hle-list").scrollTop = 0;
-    } else if (act === "metrics") {
-      _edit.metricsOpen = !_edit.metricsOpen;
-      redrawEdit();
     } else if (act === "done") doneEdit();
     else if (act === "cancel") closeEdit();
     else if (act === "more") {
@@ -821,7 +837,7 @@
     bar?.classList.remove("show");
     clearTimeout(_undoTimer);
     try {
-      await persist(prev);
+      await persist(prev,true);
       _openedOnce.clear();
       rerenderHome();
       C().toast?.("Önceki düzen geri getirildi.");

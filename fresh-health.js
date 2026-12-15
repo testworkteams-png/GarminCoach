@@ -231,7 +231,7 @@ window.VitalArcHealthDetail = (() => {
     const plan = VitalArcBpDoctor.loadPlan();
     return (plan && plan.start<=today() && today()<shiftIsoDate(plan.start,7) ? card("Haftalık plan",["M","E"].map(s=>row(s==="M"?"Bugün · Sabah":"Bugün · Akşam",
       records.filter(r=>{const x=VitalArcBpDoctor.slotOf(Date.parse(r.measured_at));return x.day===today() && x.slot===s;}).length+" ölçüm")).join("")) : "")+
-      action("section:bp","Tansiyon")+action("plan","Haftalık plan")+action("pdf","Doktor raporu")+
+      action("section:bp","Tansiyon")+action("graph:bp","Ayrıntılı grafik")+action("plan","Haftalık plan")+action("pdf","Doktor raporu")+
       sources(records,label)+records.filter(r=>!source || label(r)===source).map(r=>row(fmtIstanbulDateTime(r.measured_at)+" · "+label(r),r.systolic+"/"+r.diastolic)).join("");
   }
   function sources(records,label) {
@@ -382,7 +382,6 @@ window.VitalArcHealthDetail = (() => {
       }
       if (cmd==="pdf") VitalArcBpDoctor.openPeriodPicker();
       if (cmd==="graph") {
-        document.querySelector('.nav-btn[data-tab="dashboard"]').click();
         if (arg==="sleep" && sleepNightList().some(r=>r.log_date===date)) {
           sleepViewDate=date;
           renderLabSleepSlide(state.biometrics[0]);

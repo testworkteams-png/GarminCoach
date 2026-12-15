@@ -42,7 +42,21 @@ window.VitalArcFresh = (() => {
     return !!verified && validSession(verified) && root.dataset.family === "fresh";
   }
 
+  const graphs = document.getElementById("fresh-graphs");
+  const lab = document.getElementById("lab-carousel-section");
+  function graphLayout(fresh) {
+    if (fresh === (lab.parentNode === graphs)) return;
+    graphs.close();
+    lab.classList.remove("is-open");
+    document.getElementById("lab-acc-toggle").setAttribute("aria-expanded","false");
+    (fresh ? graphs : document.getElementById("tab-dashboard")).append(lab);
+  }
+  graphs.addEventListener("close", () => {
+    if (!graphs.open && lab.parentNode === graphs) lab.classList.remove("is-open");
+  });
+
   function apply(fresh) {
+    graphLayout(fresh);
     if (!fresh && nameInput.form.classList.contains("fresh-editing")) finishNameEdit();
     if (!fresh) {
       closeWeek();
@@ -97,6 +111,7 @@ window.VitalArcFresh = (() => {
     if (!verified) return;
     window.VitalArcHomeLayout?.closeEdit();
     metric.close();
+    graphLayout(false);
     VitalArcHealthDetail.reset();
     FreshReminders.reset();
     VitalArcChallenge.initForUser(null, null);
@@ -276,6 +291,10 @@ window.VitalArcFresh = (() => {
     const tile = ev.target.closest("[data-vital]");
     if (!tile || !active()) return;
     const key = tile.dataset.vital;
+    if (key==="bp" || key==="ecg") {
+      ev.stopPropagation();
+      return VitalArcHealthDetail.open(key);
+    }
     const field = key === "today_live" ? "steps" : fields[key];
     if (!field && key !== "bb") return;
     ev.stopPropagation();

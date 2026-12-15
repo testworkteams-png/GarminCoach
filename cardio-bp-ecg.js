@@ -1427,6 +1427,7 @@
   }
 
   function openSheet(html) {
+    document.getElementById("fresh-graphs")?.close();
     const el = ensureSheet();
     el.querySelector("#ecg-sheet-card").innerHTML = html;
     el.classList.add("open");
