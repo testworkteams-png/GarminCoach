@@ -661,10 +661,17 @@ jobs:
               }
 
               private static PendingIntent buildOpenAppPendingIntent(Context ctx, int reqCode, String routeJson) {
+                  return buildOpenAppPendingIntent(ctx, reqCode, routeJson, 0);
+              }
+
+              private static PendingIntent buildOpenAppPendingIntent(Context ctx, int reqCode, String routeJson, int dismissNotifId) {
                   Intent i = new Intent(ctx, MainActivity.class);
                   i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                   if (routeJson != null && !routeJson.isEmpty()) {
                       i.putExtra("garmin_notif_route", routeJson);
+                  }
+                  if (dismissNotifId != 0) {
+                      i.putExtra("garmin_dismiss_notif_id", dismissNotifId);
                   }
                   int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
                   return PendingIntent.getActivity(ctx, reqCode, i, flags);
@@ -1072,21 +1079,12 @@ jobs:
                   String fullBody
               ) {
                   ensureChannels(ctx);
-                  String safeTitle = (title != null && !title.isEmpty()) ? title : "Tartılma Zamanı (Honor Scale 2)";
-                  String safeFull = (fullBody != null && !fullBody.isEmpty()) ? fullBody : "Sabah tartını yapıp ekran görüntüsünü ekleyebilirsin.";
+                  String safeTitle = (title != null && !title.isEmpty()) ? title : "Tartılma zamanı";
+                  String safeFull = (fullBody != null && !fullBody.isEmpty()) ? fullBody : "Sabah aç karnına tartılıp ölçümünü ekleyebilirsin.";
                   String safeShort = (shortBody != null && !shortBody.isEmpty()) ? shortBody : safeFull;
 
                   PendingIntent tapPi = buildOpenAppPendingIntent(ctx, notifId + 25000, "{\"tab\":\"body\"}");
-
-                  Intent doneIntent = new Intent(ctx, GarminNotifActionReceiver.class);
-                  doneIntent.setAction(GarminNotifActionReceiver.ACTION_WEIGH_IN_DONE);
-                  doneIntent.putExtra("notif_id", notifId);
-                  PendingIntent donePi = PendingIntent.getBroadcast(
-                      ctx,
-                      actionReqBase(notifId) + 14,
-                      doneIntent,
-                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                  );
+                  PendingIntent addPi = buildOpenAppPendingIntent(ctx, actionReqBase(notifId) + 14, "{\"tab\":\"body\"}", notifId);
 
                   Intent snoozeIntent = new Intent(ctx, GarminNotifActionReceiver.class);
                   snoozeIntent.setAction(GarminNotifActionReceiver.ACTION_WEIGH_IN_SNOOZE);
@@ -1119,11 +1117,14 @@ jobs:
                       .setStyle(new NotificationCompat.BigTextStyle()
                           .bigText(safeFull)
                           .setBigContentTitle(safeTitle)
-                          .setSummaryText("Vücut Kompozisyonu"))
+                          .setSummaryText("Kilo ve Vücut"))
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
                       .setAutoCancel(true)
                       .setContentIntent(tapPi)
-                      .addAction(buildWatchAction("Tartıldım", donePi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ))
+                      .addAction(new NotificationCompat.Action.Builder(0, "Ölçüm Ekle", addPi)
+                          .setShowsUserInterface(true)
+                          .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_NONE)
+                          .build())
                       .addAction(buildWatchAction("1 Saat Ertele", snoozePi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE))
                       .addAction(buildWatchAction("Bugün Atla", skipPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
 
@@ -1769,7 +1770,7 @@ jobs:
                   try {
                       JSONObject obj = new JSONObject();
                       obj.put("trigger_at_ms", triggerAtMs);
-                      obj.put("title", title != null ? title : "Tartılma Zamanı (Honor Scale 2)");
+                      obj.put("title", title != null ? title : "Tartılma zamanı");
                       obj.put("short_body", shortBody != null ? shortBody : "");
                       obj.put("full_body", fullBody != null ? fullBody : "");
                       prefs(ctx).edit().putString(KEY_WEIGH_IN_REMINDER, obj.toString()).apply();
@@ -1779,7 +1780,7 @@ jobs:
                   Intent i = new Intent(ctx, GarminSnoozeAlarmReceiver.class);
                   i.putExtra("snooze_kind", "weigh_in");
                   i.putExtra("orig_notif_id", WEIGH_IN_ALARM_ID);
-                  i.putExtra("title", title != null ? title : "Tartılma Zamanı (Honor Scale 2)");
+                  i.putExtra("title", title != null ? title : "Tartılma zamanı");
                   i.putExtra("short_body", shortBody != null ? shortBody : "");
                   i.putExtra("full_body", fullBody != null ? fullBody : "");
                   scheduleSingleAlarm(ctx, am, WEIGH_IN_ALARM_ID, triggerAtMs, i);
@@ -1792,7 +1793,7 @@ jobs:
                   Intent i = new Intent(ctx, GarminSnoozeAlarmReceiver.class);
                   i.putExtra("snooze_kind", "weigh_in");
                   i.putExtra("orig_notif_id", WEIGH_IN_ALARM_ID);
-                  i.putExtra("title", title != null ? title : "Tartılma Zamanı (Honor Scale 2)");
+                  i.putExtra("title", title != null ? title : "Tartılma zamanı");
                   i.putExtra("short_body", shortBody != null ? shortBody : "");
                   i.putExtra("full_body", fullBody != null ? fullBody : "");
                   scheduleSingleAlarm(ctx, am, WEIGH_IN_SNOOZE_ALARM_ID, triggerAt, i);
@@ -1844,7 +1845,7 @@ jobs:
                       Intent i = new Intent(ctx, GarminSnoozeAlarmReceiver.class);
                       i.putExtra("snooze_kind", "weigh_in");
                       i.putExtra("orig_notif_id", WEIGH_IN_ALARM_ID);
-                      i.putExtra("title", obj.optString("title", "Tartılma Zamanı (Honor Scale 2)"));
+                      i.putExtra("title", obj.optString("title", "Tartılma zamanı"));
                       i.putExtra("short_body", obj.optString("short_body", ""));
                       i.putExtra("full_body", obj.optString("full_body", ""));
                       scheduleSingleAlarm(ctx, am, WEIGH_IN_ALARM_ID, triggerAt, i);
@@ -6065,6 +6066,16 @@ jobs:
 
               private void handleNotifRouteIntent(Intent intent) {
                   if (intent == null) return;
+                  int dismissId = intent.getIntExtra("garmin_dismiss_notif_id", 0);
+                  if (dismissId != 0) {
+                      intent.removeExtra("garmin_dismiss_notif_id");
+                      try {
+                          androidx.core.app.NotificationManagerCompat.from(this).cancel(dismissId);
+                      } catch (Throwable ignored) {}
+                      if (dismissId == GarminNotifHelper.WEIGH_IN_ALARM_ID) {
+                          GarminNotifHelper.cancelWeighInSnoozeAlarm(getApplicationContext());
+                      }
+                  }
                   String route = intent.getStringExtra("garmin_notif_route");
                   if (route != null && !route.trim().isEmpty()) {
                       pendingNotifRouteJson = route;
