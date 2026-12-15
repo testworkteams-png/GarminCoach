@@ -14,7 +14,7 @@
     records: [],
     settings: {
       garmin_auto_sync_scale: true,
-      weigh_in_reminder_enabled: true,
+      weigh_in_reminder_enabled: false,
       weigh_in_interval_days: 3,
       weigh_in_reminder_time: "08:00",
     },
@@ -528,7 +528,7 @@
         badgeEl.className = "badge badge-info";
         badgeEl.textContent = "Kayıt Yok";
       }
-      gridEl.innerHTML = `<p class="card-sub" style="grid-column:1/-1;">Henüz vücut ölçümü kaydı yok. <strong>Tara</strong> veya <strong>Ekle</strong> ile ${window.VitalArcFresh?.active?.() ? "tartı" : "Honor Scale 2"} verisini ekleyebilirsin.</p>`;
+      gridEl.innerHTML = `<p class="card-sub" style="grid-column:1/-1;">Henüz vücut ölçümü kaydı yok. <strong>Tara</strong> veya <strong>Ekle</strong> ile tartı verisini ekleyebilirsin.</p>`;
       return;
     }
 
@@ -1056,10 +1056,10 @@
     const badgeEl = document.getElementById("scale-settings-badge");
 
     if (autoEl) autoEl.checked = moduleState.settings.garmin_auto_sync_scale !== false;
-    if (remEl) remEl.checked = moduleState.settings.weigh_in_reminder_enabled !== false;
+    if (remEl) remEl.checked = moduleState.settings.weigh_in_reminder_enabled === true;
     if (intEl) intEl.value = String(moduleState.settings.weigh_in_interval_days || 3);
     if (timeEl) timeEl.value = moduleState.settings.weigh_in_reminder_time || "08:00";
-    if (timeRow) timeRow.style.opacity = moduleState.settings.weigh_in_reminder_enabled === false ? "0.45" : "1";
+    if (timeRow) timeRow.style.opacity = moduleState.settings.weigh_in_reminder_enabled === true ? "1" : "0.45";
 
     const syncedRecs = moduleState.records.filter((r) => exportable(r) && r.garmin_synced);
     const pendingRecs = moduleState.records.filter((r) => exportable(r) && !r.garmin_synced && !r.garmin_sync_error);
@@ -1129,11 +1129,38 @@
     } catch (_) {}
   }
 
+  function buildWeighInNotifCopy() {
+    const hasHcScale = Boolean(window.VitalArcAccessory?.connected?.("body")) || moduleState.records[0]?.source === "health_connect";
+    const canOcr = Boolean(window.VitalArcPlan?.can?.("scale_ocr_ai"));
+    if (hasHcScale) {
+      return {
+        title: "Tartılma zamanı",
+        shortBody: "Sabah aç karnına tartılabilirsin; ölçümün otomatik eşitlenir.",
+        fullBody: "Sabah aç karnına tartını yap. Bağlı tartından gelen ölçüm Health Connect üzerinden VitalArc'a otomatik aktarılır; istersen uygulamadan elle de ekleyebilirsin.",
+        summaryText: "Kilo ve Vücut",
+      };
+    }
+    if (canOcr) {
+      return {
+        title: "Tartılma zamanı",
+        shortBody: "Sabah aç karnına tartılıp ölçümünü ekleyebilirsin.",
+        fullBody: "Sabah aç karnına tartını yap; ＋ menüsünden elle girebilir ya da tartı uygulamasının ekran görüntüsünü VitalArc ile paylaşabilirsin.",
+        summaryText: "Kilo ve Vücut",
+      };
+    }
+    return {
+      title: "Tartılma zamanı",
+      shortBody: "Sabah aç karnına tartılıp kilonu kaydedebilirsin.",
+      fullBody: "Sabah aç karnına tartını yapıp kilonu VitalArc'taki ＋ menüsünden hızlıca kaydedebilirsin.",
+      summaryText: "Kilo ve Vücut",
+    };
+  }
+
   async function syncWeighInReminder() {
     if (window.VitalArcFresh?.active()) return FreshReminders.sync();
     attachNotifListener();
     const hintEl = document.getElementById("scale-reminder-hint");
-    const enabled = moduleState.settings.weigh_in_reminder_enabled !== false;
+    const enabled = moduleState.settings.weigh_in_reminder_enabled === true;
     const intervalDays = Math.max(1, Number(moduleState.settings.weigh_in_interval_days || 3));
     const timeStr = moduleState.settings.weigh_in_reminder_time || "08:00";
     const [hh, mm] = timeStr.split(":").map((x) => Number(x) || 0);
@@ -1179,17 +1206,18 @@
       }
 
       try {
+        const notifCopy = buildWeighInNotifCopy();
         nativeNotif.requestNotificationPermission?.();
         nativeNotif.scheduleWeighInReminder(
           nextDate.getTime(),
-          "Tartılma Zamanı (Honor Scale 2)",
-          "Sabah tartını yapıp ekran görüntüsünü ekleyebilirsin.",
-          "Sabah aç karnına tartını yapıp Honor Scale 2 ekran görüntüsünü ＋ menüsünden veya Paylaş butonundan doğrudan VitalArc'a aktarabilirsin."
+          notifCopy.title,
+          notifCopy.shortBody,
+          notifCopy.fullBody
         );
         if (hintEl) {
           hintEl.textContent =
             skippedTodayReason ||
-            `✅ APK Hatırlatıcısı kuruldu (Tartıldım / 1 Saat Ertele / Bugün Atla butonlu): ${fmtChartDay(nextDate.toISOString())} saat ${timeStr} (${intervalDays} günde bir).`;
+            `✅ APK Hatırlatıcısı kuruldu: ${fmtChartDay(nextDate.toISOString())} saat ${timeStr} (${intervalDays} günde bir).`;
         }
       } catch (err) {
         if (hintEl) hintEl.textContent = `Bildirim zamanlama uyarısı: ${err.message || err}`;
@@ -1223,14 +1251,15 @@
         return;
       }
 
+      const notifCopy = buildWeighInNotifCopy();
       await localNotifs.schedule({
         notifications: [
           {
             id: WEIGH_IN_NOTIF_ID,
-            title: "⚖️ Tartılma Zamanı (Honor Scale 2)",
-            body: "Sabah tartını yapıp ekran görüntüsünü ＋ menüsünden ekleyebilirsin.",
-            largeBody: "Sabah aç karnına tartını yapıp Honor Scale 2 ekran görüntüsünü ＋ menüsünden veya Paylaş butonundan doğrudan VitalArc'a aktarabilirsin.",
-            summaryText: "Vücut Kompozisyonu",
+            title: notifCopy.title,
+            body: notifCopy.shortBody,
+            largeBody: notifCopy.fullBody,
+            summaryText: notifCopy.summaryText,
             schedule: { at: nextDate, allowWhileIdle: true },
             extra: { tab: "body" },
           },
@@ -1284,9 +1313,16 @@
     if (!setRes.error && setRes.data) {
       moduleState.settings = {
         garmin_auto_sync_scale: setRes.data.garmin_auto_sync_scale !== false,
-        weigh_in_reminder_enabled: setRes.data.weigh_in_reminder_enabled !== false,
+        weigh_in_reminder_enabled: setRes.data.weigh_in_reminder_enabled === true,
         weigh_in_interval_days: Number(setRes.data.weigh_in_interval_days || 3),
         weigh_in_reminder_time: setRes.data.weigh_in_reminder_time || "08:00",
+      };
+    } else if (!setRes.error && !setRes.data) {
+      moduleState.settings = {
+        garmin_auto_sync_scale: true,
+        weigh_in_reminder_enabled: false,
+        weigh_in_interval_days: 3,
+        weigh_in_reminder_time: "08:00",
       };
     }
 
@@ -1512,7 +1548,7 @@
     const loadingEl = document.getElementById("scale-ai-loading");
     const saveBtn = document.getElementById("btn-scale-save");
     if (loadingEl) {
-      loadingEl.textContent = `${window.VitalArcFresh?.active?.() ? "Tartı" : "Honor Scale 2"} ekran görüntüsü yapay zeka ile okunuyor (görsel sunucuya kaydedilmez)...`;
+      loadingEl.textContent = "Tartı ekran görüntüsü yapay zeka ile okunuyor (görsel sunucuya kaydedilmez)...";
       loadingEl.classList.remove("hidden");
     }
     if (saveBtn) saveBtn.disabled = true;

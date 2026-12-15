@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** Canlı ve yerel `vitalarc-shell-v362` ve `app-updater.js` → `v362` (15 Aralık 2026, `a72b3e5`).
+- **Güncel Service Worker Sürümü:** Canlı `vitalarc-shell-v362` ve `app-updater.js` → `v362` (15 Aralık 2026, `a72b3e5`); yerel `vitalarc-shell-v363` ve `app-updater.js` → `v363` (yayın bekliyor).
 
 **Önceki sürümlerin o tarihteki durumu**
 
@@ -48,6 +48,12 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
+
+**Yerel v363 · Tartı bildirimi marka temizliği ve varsayılan kapalı kuralı (yayın bekliyor).** Canlı web `v362` (`a72b3e5`) ve rutin APK `v1.0.69` değişmedi; push/yayın yapılmadı.
+- [body-scale.js](body-scale.js) içinde marka bağımsız 3'lü bağlama duyarlı tartılma bildirimi (`buildWeighInNotifCopy`: Health Connect tartı bağlı / Pro OCR / Temel-Plus elle kayıt) eklendi; bildirim ve Profesyonel arayüzdeki ürün/marka ifadeleri (`Honor Scale 2` / `Huawei/Honor`) kaldırıldı ([body-scale.js](body-scale.js), [entitlements.js](entitlements.js)).
+- Tartılma hatırlatıcısı yeni veya ayarı olmayan kullanıcılar için varsayılan kapalı (`weigh_in_reminder_enabled === true`) yapıldı ([body-scale.js](body-scale.js), [fresh-reminders.js](fresh-reminders.js), [index.html](index.html)).
+- **Doğrulama:** JSC sözdizimi, HTML `id` eşleşmesi, marka kalıntı taraması, `tests/fresh.cjs` (yeni tartı bildirimi regresyonları dahil), `tests/fresh-challenge.cjs` ve `prepare_android_web.py` (v363, 49 kabuk dosyası) geçti. `PGLITE_PATH` bu ortamda bulunmadığından `tests/fresh-db.cjs --chrome` çalıştırılmadı (DB şeması değişmedi).
+- **Bekleyen APK (Aşama 2):** `.github/workflows/build-android-apk.yml` içindeki 5 yedek `"Tartılma Zamanı (Honor Scale 2)"` başlığının `"Tartılma zamanı"` yapılması ve bildirimin hiçbir kayıt ekranı açmayan `"Tartıldım"` düğmesinin düzeltilmesi/kaldırılması bir sonraki gerçek native APK işine bırakıldı.
 
 **v362 · Web ve rutin APK v1.0.69 yayında.** Uzak main `a72b3e5`. Pages 49554461272 ile değişen 3/3 canlı dosyanın SHA-256 değeri eşleşti. Android 49554464634 ile imza (v2), indirilen APK özeti ve 54/54 paket dosyası doğrulandı. Supabase güncelleme servisi 169, routine, zorunlu alt sınır 0 döndü. Fresh düzen kaydı ve Geri al düğmesi açık ve koyu paleti kullanıyor. Profesyonel korunuyor. Android paketi PWA listesinden hazırlanıyor. Duyuru yok. Fiziksel Android cihaz bulunmadı. Kurulum, izin, bildirim, EKG ve paylaşım cihazda bekliyor.
 
@@ -818,6 +824,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **15 Aralık 2026 · Yerel v363** — Tartılma bildirimi marka bağımsız 3'lü bağlama duyarlı metne (Health Connect bağlı / Pro / Temel-Plus) geçirildi, yeni veya ayarı olmayan kullanıcılar için varsayılan kapalı yapıldı ve Profesyonel arayüzdeki tartı marka kalıntıları temizlendi (`body-scale.js`, `fresh-reminders.js`, `index.html`, `entitlements.js`, `sw.js`, `app-updater.js`). JSC, HTML `id`, `tests/fresh.cjs` (tartı bildirimi regresyonlarıyla), `tests/fresh-challenge.cjs` ve Android web paketi (`v363`) geçti; `PGLITE_PATH` olmadığından `fresh-db.cjs` çalıştırılmadı. Canlı web `v362` ve APK `v1.0.69` değişmedi.
 
 - **15 Aralık 2026 · Araçlar arası devir** — Claude Code, Antigravity ve Codex için ortak başlangıç, yayın kapsamı, Fresh testleri ve fiziksel cihaz kontrol listesi güncellendi. Uygulama sürümü değişmedi.
 

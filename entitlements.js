@@ -61,7 +61,7 @@
     ai_coach: { tier: "pro", title: "AI Performans Koçu Sohbeti", desc: "Kendi uyku, HRV, antrenman yükü ve hava verilerinizle kişiselleştirilmiş koç sohbeti." },
     ceo_reports: { tier: "pro", title: "Haftalık Strateji & Aylık CEO AI Raporları", desc: "Dönemsel ilerleme karnesi, MoM trend analizi ve yönetici aksiyon planı." },
     workout_ai: { tier: "pro", title: "Antrenman Sonrası AI Analizi", desc: "Her antrenmandan sonra önceki benzer seanslarla kıyaslamalı AI yorum ve toparlanma reçetesi." },
-    scale_ocr_ai: { tier: "pro", title: "Tartı Görseli AI Okuyucu & Vücut Yorumu", desc: "Huawei/Honor akıllı tartı ekran görüntüsünden otomatik veri okuma ve tek seferlik AI değerlendirme." },
+    scale_ocr_ai: { tier: "pro", title: "Tartı Görseli AI Okuyucu & Vücut Yorumu", desc: "Akıllı tartı ekran görüntüsünden otomatik veri okuma ve tek seferlik AI değerlendirme." },
     lab_ocr_ai: { tier: "pro", title: "Kan Tahlili PDF/Görsel AI Analizi", desc: "E-Nabız PDF veya laboratuvar fotoğrafını otomatik ayrıştırma ve birleşik AI tahlil özeti." },
     ecg_ocr_ai: { tier: "pro", title: "EKG PDF/Görsel AI Okuyucu", desc: "Samsung Health Monitor / Apple Watch EKG PDF veya ekran görüntüsünden ritim, nabız ve aralıkları otomatik okuma." },
     bp_ocr_ai: { tier: "pro", title: "Tansiyon Listesi Ekran Görüntüsü AI Okuyucu", desc: "Saat ya da tansiyon aleti uygulamasındaki (Samsung Health Monitor, OMRON, Withings…) tansiyon listesinin ekran görüntüsünden tüm ölçümleri (tarih, büyük/küçük, nabız) tek seferde alma." },

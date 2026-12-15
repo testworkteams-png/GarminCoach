@@ -62,7 +62,7 @@ window.FreshReminders = (() => {
       }
     }
     const scale = GarminBodyScale.reminderSettings();
-    if (scale && scale.weigh_in_reminder_enabled!==false) {
+    if (scale && scale.weigh_in_reminder_enabled===true) {
       const last = getIstanbulIsoForDate(GarminBodyScale.getRecords()[0]?.measured_at);
       const interval = Math.max(1,Number(scale.weigh_in_interval_days || 3));
       if (weighDay(day,p,last,interval)) add("scale",(scale.weigh_in_reminder_time || "08:00").slice(0,5),"Tartıl",interval);
@@ -160,7 +160,7 @@ window.FreshReminders = (() => {
     const measured = getIstanbulIsoForDate(GarminBodyScale.getRecords()[0]?.measured_at);
     const time = (scale?.weigh_in_reminder_time || "08:00").slice(0,5);
     let day = p.scale!=="auto" && p.start>today() ? p.start : today();
-    const on = scale && scale.weigh_in_reminder_enabled!==false;
+    const on = Boolean(scale && scale.weigh_in_reminder_enabled===true);
     if (on) for (let i=0;i<15;i++,day=shiftIsoDate(day,1)) {
       if (at(day,time)>Date.now() && weighDay(day,p,measured,scale.weigh_in_interval_days || 3)) break;
     }

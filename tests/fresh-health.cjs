@@ -44,11 +44,14 @@ module.exports = async page => {
       VitalArcBpDoctor.loadPlan = ()=>({start:today,m:"08:00",e:"21:00",created:"test"});
       GarminMeds.loaded = ()=>true;
       GarminMeds.slotsForDate = ()=>[{slot:time,med:{id:"a",name:"<b>Örnek</b>"},taken}];
-      GarminBodyScale.reminderSettings = ()=>({weigh_in_reminder_time:"00:00:00"});
+      GarminBodyScale.reminderSettings = ()=>({weigh_in_reminder_enabled:true,weigh_in_reminder_time:"00:00:00"});
       GarminBodyScale.getRecords = ()=>[];
       openManualScaleModal = ()=>opened++;
       const start = Date.parse(today+"T00:00:00+03:00");
       const groups = FreshReminders.groups(start-1);
+      GarminBodyScale.reminderSettings = ()=>({weigh_in_reminder_time:"00:00:00"});
+      if (FreshReminders.groups(start-1).some(g=>g.extra.keys.some(k=>JSON.parse(k)[0]==="scale"))) throw Error("Varsayılan kapalı tartı");
+      GarminBodyScale.reminderSettings = ()=>({weigh_in_reminder_enabled:true,weigh_in_reminder_time:"00:00:00"});
       const originalCap = window.Capacitor;
       let schedules=0, display="denied", cancelled=[];
       try {
@@ -228,6 +231,46 @@ module.exports = async page => {
     const history = GarminMeds.historyForDate(getIstanbulTodayIso());
     if(logs.length!==1 || history[0].dose!=="½ tablet" || !history[0].taken || history[1].taken) throw Error("Doz geçmişi");
     GarminMeds.reset();
+  });
+  await page.evaluate(async()=>{
+    const saved = [VitalArcFresh.active,VitalArcAccessory.connected,VitalArcPlan.can,window.GarminNativeNotif];
+    let settingRow = null, scheduled = [], cancelled = 0;
+    const db = {from(table){return {
+      select(){return this;},eq(){return this;},order(){return this;},
+      limit(){return {data:[],error:null};},
+      maybeSingle(){return {data:table==="user_settings"?settingRow:null,error:null};}
+    };}};
+    try {
+      VitalArcFresh.active = ()=>false;
+      window.GarminNativeNotif = {
+        requestNotificationPermission(){},
+        cancelWeighInReminder(){cancelled++;},
+        scheduleWeighInReminder(at,title,shortBody,fullBody){scheduled.push({at,title,shortBody,fullBody});}
+      };
+      await GarminBodyScale.initForUser(state.auth,db);
+      if (scheduled.length || !cancelled) throw Error("Yeni kullanıcıda tartı bildirimi kapalı kalmalı");
+      settingRow = {weigh_in_reminder_enabled:true,weigh_in_interval_days:3,weigh_in_reminder_time:"08:00"};
+      VitalArcAccessory.connected = k=>k==="body";
+      VitalArcPlan.can = ()=>false;
+      await GarminBodyScale.refresh();
+      let last = scheduled.at(-1);
+      if (!last || last.title!=="Tartılma zamanı" || !last.fullBody.includes("Health Connect") || /honor/i.test(last.fullBody))
+        throw Error("HC bağlı tartı bildirimi: "+JSON.stringify(last));
+      VitalArcAccessory.connected = ()=>false;
+      VitalArcPlan.can = k=>k==="scale_ocr_ai";
+      await GarminBodyScale.syncWeighInReminder();
+      last = scheduled.at(-1);
+      if (!last || !last.fullBody.includes("ekran görüntüsünü") || /honor/i.test(last.fullBody))
+        throw Error("Pro tartı bildirimi: "+JSON.stringify(last));
+      VitalArcPlan.can = ()=>false;
+      await GarminBodyScale.syncWeighInReminder();
+      last = scheduled.at(-1);
+      if (!last || !last.fullBody.includes("＋ menüsünden") || last.fullBody.includes("ekran görüntüsü") || /honor/i.test(last.fullBody))
+        throw Error("Temel tartı bildirimi: "+JSON.stringify(last));
+    } finally {
+      [VitalArcFresh.active,VitalArcAccessory.connected,VitalArcPlan.can,window.GarminNativeNotif] = saved;
+      GarminBodyScale.reset();
+    }
   });
   for (const width of [320,390,430]) {
     await page.setViewportSize({width,height:844});
