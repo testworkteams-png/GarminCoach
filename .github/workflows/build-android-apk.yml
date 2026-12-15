@@ -775,14 +775,16 @@ jobs:
                   );
               }
 
-              // v1.0.71 — Tepside kanal başına grup + sessiz özet; aynı kimlikle güncellenen bildirim (birleşik kayıt) tekrar ses çıkarmaz.
+              // v1.0.71 — Tepside kanal başına grup + sessiz özet. quietUpdate yalnız mücadele özetinde: aynı kimlikle güncellenince tekrar ses çıkarmaz.
+              // Tansiyon gibi ölçüm bildirimleri her güncellemede uyarır (sonraki ölçüm çok yüksek olabilir).
               public static final int GROUP_SUMMARY_BASE_ID = 407000;
-              private static void notifyGrouped(Context ctx, int notifId, NotificationCompat.Builder b, String channel) {
+              public static final int BP_REMEASURE_NOTIF_ID = 404950; // rapor kimlikleri 404000–404899 dışında
+              private static void notifyGrouped(Context ctx, int notifId, NotificationCompat.Builder b, String channel, boolean quietUpdate) {
                   String ch = (channel != null && !channel.isEmpty()) ? channel : CHANNEL_WORKOUTS;
                   String group = "vitalarc_" + ch;
                   b.setGroup(group)
                       .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
-                      .setOnlyAlertOnce(true);
+                      .setOnlyAlertOnce(quietUpdate);
                   notifySafely(ctx, notifId, b);
                   if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return;
                   int summaryId = GROUP_SUMMARY_BASE_ID + (Math.abs(group.hashCode()) % 50);
@@ -833,7 +835,7 @@ jobs:
                       .setContentIntent(tapPi)
                       .setDeleteIntent(readPi);
 
-                  notifyGrouped(ctx, notifId, b, CHANNEL_AI_INSIGHTS);
+                  notifyGrouped(ctx, notifId, b, CHANNEL_AI_INSIGHTS, false);
               }
 
               public static void showMedicationNotification(
@@ -978,7 +980,7 @@ jobs:
                       .addAction(buildWatchAction("+250 ml Su", water250Pi, NotificationCompat.Action.SEMANTIC_ACTION_NONE))
                       .addAction(buildWatchAction("+500 ml Su", water500Pi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
 
-                  notifyGrouped(ctx, notifId, b, CHANNEL_WORKOUTS);
+                  notifyGrouped(ctx, notifId, b, CHANNEL_WORKOUTS, false);
               }
 
               public static void showMorningReportNotification(
@@ -1014,7 +1016,7 @@ jobs:
                       .setContentIntent(tapPi)
                       .setDeleteIntent(readPi);
 
-                  notifyGrouped(ctx, notifId, b, CHANNEL_WORKOUTS);
+                  notifyGrouped(ctx, notifId, b, CHANNEL_WORKOUTS, false);
               }
 
               public static void showGenericRichNotification(
@@ -1060,7 +1062,7 @@ jobs:
                       b.addAction(buildWatchAction("Tekrar ölç", againPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
                   }
 
-                  notifyGrouped(ctx, notifId, b, ch);
+                  notifyGrouped(ctx, notifId, b, ch, "CHALLENGE".equals(type));
               }
 
               public static void showWeighInNotification(
@@ -2494,7 +2496,7 @@ jobs:
                   if (ACTION_BP_REMEASURE.equals(action)) {
                       String ch = intent.getStringExtra("channel");
                       String safeCh = (ch != null && !ch.isEmpty()) ? ch : GarminNotifHelper.CHANNEL_REMINDERS;
-                      GarminNotifHelper.scheduleReportSnoozeAlarm(appCtx, notifId, intent, 2);
+                      GarminNotifHelper.scheduleReportSnoozeAlarm(appCtx, GarminNotifHelper.BP_REMEASURE_NOTIF_ID, intent, 2);
                       GarminNotifHelper.showActionResultAndAutoCancel(
                           appCtx,
                           notifId,
