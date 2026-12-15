@@ -47,6 +47,21 @@ module.exports = async function (page) {
       pick("sleep");
       pick("bp");
       await save();
+      const bar = q("#hl-undo.show");
+      check(bar?.textContent.includes("düzenin kaydedildi"),"Kayıt mesajı");
+      const root = document.documentElement;
+      const theme = root.dataset.theme;
+      for (const [mode,bg,accent] of [
+        ["classic","rgb(18, 35, 46)","rgb(106, 230, 212)"],
+        ["weather_sunny","rgb(255, 255, 255)","rgb(0, 111, 104)"]
+      ]) {
+        root.dataset.theme = mode;
+        const undo = bar.querySelector("button");
+        check(getComputedStyle(bar).backgroundColor===bg && getComputedStyle(undo).color===accent,"Fresh kayıt renkleri " + mode);
+        check(undo.offsetHeight>=44 && bar.scrollWidth<=bar.clientWidth,"Geri al yerleşimi");
+      }
+      if (theme == null) delete root.dataset.theme;
+      else root.dataset.theme = theme;
       check(q('#home-vitals-strip[data-count="5"]'),"Beş favori");
       edit();
       pick("ecg");

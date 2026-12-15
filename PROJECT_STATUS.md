@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** Canlı ve yerel `vitalarc-shell-v361` ve `app-updater.js` → `v361` (15 Aralık 2026, `c17d568`).
+- **Güncel Service Worker Sürümü:** Yerel `vitalarc-shell-v362` ve `app-updater.js` → `v362`. Son doğrulanan canlı web v361 (15 Aralık 2026, `c17d568`).
 - **Önceki v358** · Yönetici kontrollü Fresh, tartı ve hatırlatma kartları. APK v1.0.68 değişmedi.
 - **Yerel v357** · Cihaz rolleri, kaynak kıyası ve bağlantı kontrolü. Yayın yapılmadı.
 - **Yerel v356** · Anatomi, rota, haftalık hedefler ve Koç geçişleri. Yayın yapılmadı.
@@ -46,7 +46,9 @@
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
 
-**Canlı doğrulama** — Uzak main `c17d568`, yalnız Pages çalıştı (49552913783). Canlı 13/13 web dosyası SHA-256 eşleşti. Son APK v1.0.68. Yerel ana dal doğrudan gönderilirse APK da tetiklenir. Ayrı onay olmadan gönderme. Yerel görseller `~/.codex/visualizations/2026/12/15/01a279cb-12ab-75b1-935f-b8dcbb7038ab/Fresh-361.html`. Aşağıdaki v358 canlı durumları tarihsel kayıttır.
+**v362 · Web ve rutin APK yayını onaylandı.** Fresh düzen kaydı ve Geri al düğmesi açık ve koyu paleti kullanıyor. Profesyonel korunuyor. Android paketi PWA listesinden hazırlanıyor. Duyuru yok. Fiziksel Android cihaz bulunmadı. Kurulum, izin, bildirim, EKG ve paylaşım cihazda bekliyor.
+
+**Önceki canlı doğrulama** — Uzak main `c17d568`, yalnız Pages çalıştı (49552913783). Canlı 13/13 web dosyası SHA-256 eşleşti. Son APK v1.0.68. Yerel ana dal doğrudan gönderilirse APK da tetiklenir. Ayrı onay olmadan gönderme. Yerel görseller `~/.codex/visualizations/2026/12/15/01a279cb-12ab-75b1-935f-b8dcbb7038ab/Fresh-361.html`. Aşağıdaki v358 canlı durumları tarihsel kayıttır.
 
 **v361 · Web/PWA yayında, APK beklemede** — Fresh Bugün kapalı radar kadranı ve açıklaması geri geldi. Kısayollarım kaldırıldı. Ana sayfamı düzenle → Ölçümler ile seçim sırasına göre 4–6 favori, 5 ve 6 için sıkı görünüm. Tansiyon ve EKG seçilebilir. `home_layout.fresh_vitals` aynı JSON alanında saklanır, yoksa mevcut vitals kullanılır. Profesyonel seçimi ayrı korunur. Grafikler Fresh’te `#fresh-graphs` penceresine taşınır, diğer temada eski yerine döner. Üyelik ve beta yetkileri değişmedi. v359 ve v360 bu web sürümüne dahil. Android iş akışı ve hazırlama betiği yerelde kalmalı.
 
@@ -791,6 +793,8 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **15 Aralık 2026 · v362** — Fresh ana sayfa düzeni kayıt mesajı ve Geri al düğmesi. 320/390/430 px açık ve koyu Chrome, APK web paketi, Fresh, Mücadele, PGlite, çevrimdışı kabuk, jsc ve kimlik kontrolleri geçti.
 
 - **15 Aralık 2026 · Canlı v361** — Web/PWA `c17d568`, 13/13 dosya eşleşti. Fresh Bugün radar, favori seçimi ve ayrı grafikler. 320/390/430 px Chrome, 4–6 favori, geri alma, tema dönüşü, radar ve grafik geçişleri, Fresh, Mücadele, PGlite, çevrimdışı kabuk, jsc, kimlik eşleşmesi ve Android web paketi doğrulandı. Gerçek cihaz kontrolü bekliyor.
 

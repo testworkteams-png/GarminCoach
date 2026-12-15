@@ -584,6 +584,27 @@ html[data-family="fresh"][data-theme="weather_sunny"] .quick-action-icon:where(:
   border-color: var(--sea-line);
   color: var(--sea-accent);
 }
+html[data-family="fresh"] #hl-undo {
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 24px));
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  box-shadow: 0 8px 24px rgba(0, 20, 30, .18);
+  font: 500 .875rem/1.4 "IBM Plex Sans", sans-serif;
+}
+html[data-family="fresh"] #hl-undo button {
+  flex: none;
+  white-space: nowrap;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--sea-mint);
+  color: var(--sea-accent);
+  font: inherit;
+  font-weight: 700;
+}
+html[data-family="fresh"] #hl-undo,
 html[data-family="fresh"] .toast {
   background: var(--sea-card);
   border-color: var(--sea-accent);
