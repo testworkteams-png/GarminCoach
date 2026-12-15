@@ -500,7 +500,7 @@ html[data-family="fresh"] #fresh-picker .is-active { border-color: var(--sea-acc
 html[data-family="fresh"] #qa-menu-view:not(.hidden) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 html[data-family="fresh"] #qa-menu-view .qa-grid { display:contents; }
 html[data-family="fresh"] #qa-menu-view .qa-group-label { display:none; }
-html[data-family="fresh"] #qa-menu-view :is(.qa-photo-row,.qa-foot,#fm-water) { grid-column:1/-1; }
+html[data-family="fresh"] #qa-menu-view :is(.qa-foot,#fm-water) { grid-column:1/-1; }
 html[data-family="fresh"] #fm-water:not([open]) { display:none; }
 
 .fh-trend, #fh-detail progress { display:block; width:100%; margin:12px 0; color:var(--sea-accent); accent-color:var(--sea-accent); }
@@ -1652,3 +1652,12 @@ html[data-family="fresh"] #med-modal .med-cat-undo {
   color: var(--sea-accent);
   border-color: var(--sea-line);
 }
+
+/* v375 — Ölçümler yön rengi: yeni arayüz seviye renkleri */
+html[data-family="fresh"] .vital-tile[data-tone="good"] { --vt-tone: var(--f-lvl-1); }
+html[data-family="fresh"] .vital-tile[data-tone="warn"] { --vt-tone: var(--f-lvl-2); }
+html[data-family="fresh"] .vital-tile[data-tone="bad"] { --vt-tone: var(--f-lvl-4); }
+html[data-family="fresh"] #home-vitals-strip .vital-tile[data-tone] strong.vital-tile-val { color: var(--vt-tone); }
+html[data-family="fresh"] .home-vitals-opp-btn { color: var(--sea-ink); border-left-color: var(--f-lvl-2); border-radius: 0; }
+html[data-family="fresh"] .home-vitals-opp-btn[data-tone="bad"] { border-left-color: var(--f-lvl-4); }
+html[data-family="fresh"] .home-vitals-opp-btn span { color: var(--sea-muted); }

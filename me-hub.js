@@ -270,8 +270,7 @@
     }
     renderDevices();
     renderReportSubs();
-    const v = document.getElementById("me-version");
-    if (v) v.textContent = (document.getElementById("profile-version-tag")?.textContent || "").trim();
+    window.VitalArcUpdater?.renderVersionTags?.(); // v375 — sürüm satırı (güncelleme düğmesi) app-updater.js'te
   }
 
   document.addEventListener("click", (ev) => {

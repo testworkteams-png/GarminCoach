@@ -566,6 +566,7 @@
           </div>
           <p class="home-bio-src hidden" id="home-bio-sources" aria-live="polite"></p>
           <div class="home-vitals-strip" id="home-vitals-strip" aria-label="Günlük Temel Biyometri Özeti"></div>
+          <p class="home-vitals-opp" id="home-vitals-opp" aria-live="polite" hidden></p>
           <div class="home-bars-acc-body" id="home-bars-acc-body">
             <div class="home-bars-acc-inner">
               <div class="acc-smooth-pad">
@@ -3230,12 +3231,12 @@
         </details>
       <div class="qa-group-label">Ölç</div>
         <div class="qa-grid">
-          <button type="button" class="qa-tile" data-qa="bp" data-on-click="quickAdd('bp')">
+          <button type="button" class="qa-tile" data-qa="bp" data-on-click="quickAdd('bp_pick')">
             <span class="qa-tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></span>
             <strong>Tansiyon</strong>
-            <span>Elle gir</span>
+            <span>Elle veya cihaz ekranından</span>
           </button>
-          <button type="button" class="qa-tile" data-qa="scale" data-on-click="quickAdd('scale')">
+          <button type="button" class="qa-tile" data-qa="scale" data-on-click="quickAdd('scale_pick')">
             <span class="qa-tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 10a3 3 0 0 1 6 0"/><line x1="12" y1="10" x2="14" y2="8"/></svg></span>
             <strong>Tartı</strong>
             <span>Kilo ve vücut yapısı</span>
@@ -3264,14 +3265,20 @@
             <span>PDF veya fotoğraf</span>
           </button>
         </div>
-        <button type="button" class="qa-tile fresh-only" data-on-click="quickAdd('photo')"><span class="qa-tile-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span><strong>Cihaz ekranı</strong><span>Fotoğraftan oku</span></button>
         <button type="button" class="qa-tile fresh-only" data-on-click="quickAdd('water')"><span class="qa-tile-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg></span><strong>Su</strong><span>VitalArc</span></button>
-      <div class="qa-group-label">Fotoğraftan oku</div>
-        <div class="qa-photo-row">
-          <button type="button" class="qa-photo-btn" data-on-click="quickAdd('bp_photo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Tansiyon cihazı ekranı</span></button>
-          <button type="button" class="qa-photo-btn" data-on-click="quickAdd('scale_photo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Tartı uygulaması ekranı</span></button>
-        </div>
       <p class="qa-foot">Görseller saklanmaz; yalnızca okunan değerleri kontrol edip kaydedersin.</p>
+      </div>
+      <div id="qa-choice-view" class="hidden">
+        <div class="qa-photo-row" id="qa-choice-bp">
+          <button type="button" class="qa-photo-btn" data-on-click="quickAdd('bp')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>Elle gir</span></button>
+          <button type="button" class="qa-photo-btn" data-on-click="quickAdd('bp_photo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Cihaz ekranından oku</span></button>
+        </div>
+        <div class="qa-photo-row" id="qa-choice-scale">
+          <button type="button" class="qa-photo-btn" data-on-click="quickAdd('scale')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>Elle gir</span></button>
+          <button type="button" class="qa-photo-btn" data-on-click="quickAdd('scale_photo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Uygulama ekranından oku</span></button>
+        </div>
+        <p class="qa-foot">Görseller saklanmaz; yalnızca okunan değerleri kontrol edip kaydedersin.</p>
+        <button type="button" class="btn qa-choice-back" data-on-click="quickAddBack()">Geri</button>
       </div>
       <form id="qa-bp-view" class="qa-bp-form hidden" data-on-submit="quickAddSaveBp(event)">
         <div class="qa-bp-grid">
@@ -3584,6 +3591,7 @@
         </div>
         <button type="button" class="va-close-btn" data-on-click="closeMedModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
+      <button type="button" class="med-scan-row" id="med-scan-row" data-on-click="scanMedFromModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span><strong>Etiketten oku</strong><small>Kutu, etiket fotoğrafı ya da e-Reçete PDF'i · bilgiler forma gelir</small></span><span aria-hidden="true">›</span></button>
       <div class="med-preset-strip" id="med-preset-strip">
         <button type="button" class="med-preset-chip" data-on-click="applyMedPreset('d3')">D3 2000 IU</button>
         <button type="button" class="med-preset-chip" data-on-click="applyMedPreset('folat')">Folat (B9)</button>

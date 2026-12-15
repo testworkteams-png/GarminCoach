@@ -20241,6 +20241,17 @@ html[data-theme="weather_sunny"] .va-hw-tile:where(:not(.va-ribbon-dark, .va-rib
 }
 .qa-photo-btn svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--text-secondary); }
 .qa-foot { margin: 12px 2px 0; font-size: 12px; line-height: 1.45; color: var(--text-muted); }
+/* v375 — İlaç formunda Etiketten oku satırı */
+.med-scan-row { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--border); background: transparent; color: var(--text); font-family: inherit; text-align: left; cursor: pointer; }
+.med-scan-row[hidden] { display: none; }
+.med-scan-row svg { width: 22px; height: 22px; flex-shrink: 0; color: var(--accent, var(--amber)); }
+.med-scan-row > span:nth-of-type(1) { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.med-scan-row strong { font-size: 14px; font-weight: 600; }
+.med-scan-row small { font-size: 12px; color: var(--text-secondary); line-height: 1.35; }
+/* v375 — Tansiyon / Tartı seçim görünümü (Elle gir · Cihaz ekranından oku) */
+#qa-choice-view { display: flex; flex-direction: column; gap: 10px; }
+#qa-choice-view .qa-photo-btn { min-height: 56px; font-size: 14px; }
+.qa-choice-back { align-self: flex-start; }
 .qa-bp-form { display: flex; flex-direction: column; gap: 12px; }
 .qa-bp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .qa-bp-form label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-secondary); }
@@ -20478,6 +20489,8 @@ html[data-theme="weather_sunny"] .va-hw-tile:where(:not(.va-ribbon-dark, .va-rib
 #me-search-results { margin-bottom: 18px; }
 .me-search-empty { padding: 16px 0; font-size: 14px; color: var(--text-secondary); }
 .me-version { margin: 14px 0 4px; text-align: center; font-size: 11.5px; color: var(--text-muted); }
+.me-version-update { font: inherit; color: var(--accent, var(--amber)); background: transparent; border: 1px solid currentColor; border-radius: 999px; padding: 8px 14px; min-height: 40px; cursor: pointer; }
+.me-version-update:disabled { opacity: .6; cursor: default; }
 .me-hit-flash { outline: 2px solid var(--accent, var(--amber)); outline-offset: 4px; border-radius: 6px; transition: outline-color 0.3s; }
 .me-report-tile span { white-space: nowrap; }
 
@@ -21136,3 +21149,17 @@ html[data-theme="weather_sunny"] #tab-dashboard .lab-quick-chip:hover:where(:not
 /* Denetim U-01/U-02 (v322) — kontrast tokenları değişti; korunan üst şerit (#telemetry-ribbon) önceki değerleri korur. */
 #telemetry-ribbon { --text-muted: #6e6c64; }
 html[data-theme="weather_sunny"] #telemetry-ribbon { --text-muted: #787a72; --accent: #a86d1c; --cyan: #a86d1c; --amber: #a86d1c; }
+
+/* v375 — Ölçümler: yön rengi (iyi / dikkat / zayıf) + Bugünün fırsatı */
+.vital-tile { --vt-tone: currentColor; }
+.vital-tile[data-tone="good"] { --vt-tone: var(--emerald); }
+.vital-tile[data-tone="warn"] { --vt-tone: var(--amber); }
+.vital-tile[data-tone="bad"] { --vt-tone: var(--red); }
+#tab-dashboard .vital-tile[data-tone] .vital-tile-val { color: var(--vt-tone); }
+.vital-tone-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--vt-tone); vertical-align: middle; }
+.home-vitals-opp { margin: 8px 0 0; }
+.home-vitals-opp[hidden] { display: none; }
+.home-vitals-opp-btn { display: block; width: 100%; padding: 10px 12px; border: 0; border-left: 3px solid var(--amber); border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer; }
+.home-vitals-opp-btn[data-tone="bad"] { border-left-color: var(--red); }
+.home-vitals-opp-btn strong { font-weight: 600; }
+.home-vitals-opp-btn span { color: var(--text-secondary); }

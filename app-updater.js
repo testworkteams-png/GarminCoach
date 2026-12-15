@@ -1,7 +1,7 @@
 (function () {
   const DEFAULT_REPO_URL = "https://github.com/testworkteams-png/GarminCoach";
   const DISMISS_STORAGE_KEY = "vitalarc_update_dismiss_v1";
-  const WEB_BUILD_VERSION = "v374";
+  const WEB_BUILD_VERSION = "v375";
   const LAST_APK_KEY = "vitalarc_last_apk_code_v1";
   const SILENT_ASKED_KEY = "vitalarc_silent_scheduled_v1";
   window.__VITALARC_SW_VERSION = WEB_BUILD_VERSION;
@@ -508,6 +508,14 @@
       el.textContent = label;
       el.classList.toggle("has-update", hasUpdate);
     });
+    // v375 — Sen ekranının altındaki sürüm satırı: güncelleme varsa tek dokunuşla indirmeyi başlatır.
+    const me = document.getElementById("me-version");
+    if (me) {
+      const busy = _state.download?.state === "downloading" || _state.download?.state === "verifying";
+      me.innerHTML = hasUpdate
+        ? `<button type="button" class="me-version-update" ${busy ? "disabled" : ""} data-on-click="window.VitalArcUpdater.startUpdate()">${esc(baseText)} · ${busy ? "İndiriliyor…" : "Güncelleme var · Şimdi güncelle"}</button>`
+        : esc(label);
+    }
   }
 
   function openVersionSettings() {
@@ -794,6 +802,7 @@
 
   window.VitalArcUpdater = {
     init,
+    renderVersionTags,
     collectClientInfo,
     reportClientInfo,
     checkNow,

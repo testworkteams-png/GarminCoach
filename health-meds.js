@@ -622,6 +622,8 @@
     setChecked("med-reminder", m ? m.reminder_enabled !== false : true);
     const t = document.getElementById("med-modal-title");
     if (t) t.textContent = m ? "İlaç / Takviye Düzenle" : "İlaç / Takviye Ekle";
+    const scanRow = document.getElementById("med-scan-row");
+    if (scanRow) scanRow.hidden = !!m; // v375 — düzenlemede etiket okuma satırı yok
     clearCatalogSuggest();
     ensureMedCatalog();
     document.getElementById("med-modal")?.classList.add("open");
@@ -1597,6 +1599,11 @@
   window.stepMedDose = stepDose;
   window.submitMedModal = submitModal;
   window.triggerMedPhotoScan = triggerPhotoScan;
+  // v375 — İlaç ekle formundan etiket okuma: form kapanır, mevcut tarama akışı (kontrol et & kaydet) açılır.
+  window.scanMedFromModal = function () {
+    closeModal();
+    triggerPhotoScan();
+  };
   window.closeMedScanSourceSheet = closeMedScanSourceSheet;
   window.pickMedPhotoSource = pickMedPhotoSource;
   window.closeMedScanModal = closeScanModal;

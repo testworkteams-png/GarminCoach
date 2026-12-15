@@ -1724,11 +1724,56 @@ function renderHomeLiveCockpit(latest) {
       if (steps && todayRec.steps == null) Object.assign(steps, { val: "—", sub: "Veri bekleniyor" });
       else if (steps) Object.assign(steps, { val: Number(todayRec.steps).toLocaleString("tr-TR"), sub: todayDateShort });
     }
+    // v375 — Ölçüye göre yön rengi (iyi / dikkat / zayıf): yüksek iyi (uyku, HRV, enerji, SpO₂, adım),
+    // düşük iyi (dinlenik nabız — son 7 gecenin ortancasına göre, stres), tansiyon/EKG kendi sınıfından.
+    const rhrPrev = allBio.filter((r) => r && r !== nightRec && r.rhr != null).slice(0, 7).map((r) => Number(r.rhr)).sort((x, y) => x - y);
+    const rhrBase = rhrPrev.length >= 3 ? rhrPrev[Math.floor(rhrPrev.length / 2)] : null;
+    const hexTone = (c) => ({ "#5ba87d": "good", "#d4943a": "warn", "#d4783a": "warn", "#cc584c": "bad" })[String(c || "").toLowerCase()] || null;
+    const band = (x, goodMin, warnMin) => (x == null ? null : x >= goodMin ? "good" : x >= warnMin ? "warn" : "bad");
+    const stepTone = () => {
+      if (todayRec.log_date !== getIstanbulTodayIso() || todayRec.steps == null) return null;
+      if (todayStepPct >= 100) return "good";
+      const h = new Date().getHours() + new Date().getMinutes() / 60;
+      if (h < 10) return null; // sabah erken: yorum yok
+      const pace = Math.min(100, Math.max(0, ((h - 8) / 14) * 100));
+      return band(todayStepPct, pace, pace * 0.6);
+    };
+    const TONES = {
+      sleep: () => (sleepScore != null ? band(sleepScore, 80, 60) : nightRec.sleep_seconds != null ? band(nightRec.sleep_seconds / 3600, 7, 6) : null),
+      hrv: () => ({ Dengeli: "good", Sınırda: "warn", Dengesiz: "warn", Düşük: "bad", Zayıf: "bad" })[hrvStatus] || null,
+      hr: () => (rhrVal == null || rhrBase == null ? null : rhrVal - rhrBase <= 2 ? "good" : rhrVal - rhrBase <= 6 ? "warn" : "bad"),
+      bb: () => band(bbNum, 60, 30),
+      stress: () => (stressVal == null ? null : stressVal <= 25 ? "good" : stressVal <= 50 ? "warn" : "bad"),
+      resp_spo2: () => (spo2Val == null ? null : spo2Val >= 95 ? "good" : spo2Val > spo2Warn ? "warn" : "bad"),
+      today_live: stepTone,
+      bp: () => (bpSum.hasData ? hexTone(bpSum.color) : null),
+      ecg: () => (ecgSum.hasData ? hexTone(ecgSum.color) : null),
+    };
+    const TONE_WORD = { good: "İyi", warn: "Dikkat", bad: "Zayıf" };
+    picked.forEach((v) => { v.tone = TONES[v.key]?.() || null; });
+    // Bugünün fırsatı: en zayıf ölçü (tansiyon/EKG ikaz sistemine bırakılır), tek satır öneri.
+    const OPP_TIP = {
+      sleep: "Bu gece 30 dk erken yatmayı dene.",
+      hr: "Nabzın her zamankinden yüksek; bugün yüklenmeyi hafif tut.",
+      hrv: "Toparlanma düşük; yoğun antrenman yerine hafif hareket seç.",
+      bb: "Enerjin düşük; gün içinde kısa bir mola ver.",
+      stress: "Stres yüksek; 2 dakikalık sakin nefes dene.",
+      resp_spo2: "Gece oksijeni düşük göründü; saatin bileğe tam oturduğundan emin ol.",
+      today_live: "Hedefin gerisindesin; kısa bir yürüyüş açığı kapatır.",
+    };
+    const oppEl = document.getElementById("home-vitals-opp");
+    if (oppEl) {
+      const opp = ["bad", "warn"].map((t) => picked.find((v) => v.tone === t && OPP_TIP[v.key])).find(Boolean);
+      oppEl.hidden = !opp;
+      oppEl.innerHTML = opp
+        ? `<button type="button" class="home-vitals-opp-btn" data-tone="${opp.tone}" data-on-click="focusHomeMetric('${escapeHtml(opp.key)}')"><strong>Bugünün fırsatı · ${escapeHtml(opp.label)}</strong> <span>${escapeHtml(OPP_TIP[opp.key])}</span></button>`
+        : "";
+    }
     vitalsStripEl.innerHTML = picked
       .map(
         (v) => `
-      <button type="button" class="vital-tile"${fresh ? ` data-vital="${escapeHtml(v.key)}"` : ""} data-on-click="focusHomeMetric('${escapeHtml(v.key)}')"${v.title ? ` title="${escapeHtml(v.title)}"` : ""}>
-        <span class="vital-tile-lbl">${fresh ? VitalArcFresh.icon(v.key) : ""}${escapeHtml(v.label)}</span>
+      <button type="button" class="vital-tile"${fresh ? ` data-vital="${escapeHtml(v.key)}"` : ""}${v.tone ? ` data-tone="${v.tone}"` : ""} data-on-click="focusHomeMetric('${escapeHtml(v.key)}')"${v.title || v.tone ? ` title="${escapeHtml([v.title, v.tone ? `Durum: ${TONE_WORD[v.tone]}` : ""].filter(Boolean).join(" · "))}"` : ""}>
+        <span class="vital-tile-lbl">${fresh ? VitalArcFresh.icon(v.key) : ""}${escapeHtml(v.label)}${v.tone ? `<i class="vital-tone-dot" aria-hidden="true"></i><span class="sr-only">, ${TONE_WORD[v.tone]}</span>` : ""}</span>
         <strong class="vital-tile-val">${fresh ? VitalArcFresh.value(v) : escapeHtml(v.val)}</strong>
         ${fresh ? VitalArcFresh.trend(v.key, allBio, todayStepPct) : ""}
         <span class="vital-tile-sub" style="color:${v.subColor};">${escapeHtml(v.sub)}</span>
@@ -8697,13 +8742,18 @@ window.openHealthSection = function (sub) {
 
 // v219 — Tek kapılı Hızlı Ekle. Dosya seçiciler kullanıcı dokunuşu içinde, eşzamanlı açılır.
 function quickAddSetView(view) {
+  // v375 — "bp_pick" / "scale_pick": Tansiyon ve Tartı tek kutu → Elle gir · Cihaz ekranından oku.
   const isBp = view === "bp";
-  document.getElementById("qa-menu-view")?.classList.toggle("hidden", isBp);
+  const pick = view === "bp_pick" || view === "scale_pick";
+  document.getElementById("qa-menu-view")?.classList.toggle("hidden", isBp || pick);
   document.getElementById("qa-bp-view")?.classList.toggle("hidden", !isBp);
+  document.getElementById("qa-choice-view")?.classList.toggle("hidden", !pick);
+  document.getElementById("qa-choice-bp")?.classList.toggle("hidden", view !== "bp_pick");
+  document.getElementById("qa-choice-scale")?.classList.toggle("hidden", view !== "scale_pick");
   const t = document.getElementById("qa-title");
   const st = document.getElementById("qa-sub");
-  if (t) t.textContent = isBp ? "Tansiyon ekle" : "Ne eklemek istiyorsun?";
-  if (st) st.textContent = isBp ? "Büyük ve küçük değer zorunlu; nabız isteğe bağlı" : "Ölçüm, antrenman, ilaç veya tahlil: hepsi buradan";
+  if (t) t.textContent = isBp || view === "bp_pick" ? "Tansiyon ekle" : view === "scale_pick" ? "Tartı ölçümü ekle" : "Ne eklemek istiyorsun?";
+  if (st) st.textContent = isBp ? "Büyük ve küçük değer zorunlu; nabız isteğe bağlı" : pick ? "Elle gir ya da cihazın ekran görüntüsünden oku" : "Ölçüm, antrenman, ilaç veya tahlil: hepsi buradan";
 }
 
 window.quickAddBack = function () {
@@ -8715,9 +8765,9 @@ window.quickAdd = function (kind) {
   const closeSheet = () => window.closeQuickAddSheet?.();
   const cardio = window.VitalArcCardio;
   switch (kind) {
-    case "photo":
-      document.querySelector(".qa-photo-btn").focus();
-      document.querySelector(".qa-photo-row").scrollIntoView({block:"center"});
+    case "bp_pick":
+    case "scale_pick":
+      quickAddSetView(kind);
       return;
     case "water":
       waterPanel.open = true;
