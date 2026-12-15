@@ -61,6 +61,7 @@ Bu projede geliştirme **dönüşümlü** olarak Codex, Claude Code ve Antigravi
 - **Yayın yetkisi** yalnız açıkça onaylanan kapsam için geçerlidir. Eski onayı yeni push, canlı migrasyon, Actions çalıştırma, APK yayını, duyuru veya gerçek hesaba beta erişimi için kullanma. Push öncesinde uzak main ile gönderilecek tüm farkları ve iş akışlarının `on.push.paths` koşullarını kontrol et. Web onayı tek başına APK veya Edge dağıtımını kapsamaz.
 - **Oturum sonunda:** Yapılan her değişiklik `PROJECT_STATUS.md` ile birlikte commit edilmiş olmalı; sonraki araç yalnızca bu dosyaya ve git geçmişine bakarak kaldığı yerden devam edebilmelidir. Yarım kalan iş varsa `PROJECT_STATUS.md` içine not düş.
 - **Kural değişikliklerinde:** Ortak bir kural (sürümleme, dağıtım, doğrulama, güvenlik, bu senkron kuralı) eklendiğinde veya değiştiğinde `AGENTS.md`, `CLAUDE.md` ve `GEMINI.md` dosyalarını **aynı commit içinde** birlikte güncelle. Araca özgü kurallar yalnızca ilgili dosyada kalabilir.
+- **Yerel yayın öncesi kontrol:** Bu Mac’te VitalArc entegrasyonunu sınarken `npm run test:release` kullan. Bu komut yerel testleri çalıştırır ve yayın yapmaz. Manuel test için `npm run local:setup` ve `npm run local:app` kullan. Yalnız sentetik hesaplarla çalış, parolaları çıktılara veya depoya taşıma. Yerel test sırasında canlı Supabase’e bağlanma.
 - **Tek doğru kaynak:** Proje durumu yalnızca `PROJECT_STATUS.md` içinde tutulur; kural dosyalarına durum kopyası yazılmaz.
 
 ## 6. Codex'e Özgü Notlar

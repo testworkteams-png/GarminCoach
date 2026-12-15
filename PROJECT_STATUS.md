@@ -49,7 +49,7 @@
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
 
-**Ortak geliştirme ortamı · 15 Aralık** — Bu Mac’te Docker Engine 29.5.2 (Colima) ve Supabase CLI 3.6.0 ile PostgreSQL 17.12 kuruldu. `npm run doctor`, `npm run test:all`, `npm run local:stop`, `npm run local:start` ve `npm run test:local` geçti. Yeniden başlatmada 54321–54324 yalnız 127.0.0.1 üzerinde. Test tablosunun geri alındığı doğrulandı. Komut listesi aşağıda **Ortak yerel testler** bölümünde. Fiziksel cihaz doğrulaması yapılmadı. Bu yerel değişiklik yayımlanmadı. **Sonraki main push’u package.json nedeniyle rutin APK iş akışını tetikler**, yayın kapsamını ayrıca kontrol et.
+**Yerel test ortamı · 15 Aralık** — Web v370 kaynakları ve beş Edge işlevi ayrı geçici kopyada çalışır. Bu Mac’te `npm run doctor` ve temiz zsh oturumunda `npm run test:release` geçti. Garmin, Samsung ve Fitbit oturumlarında gerçek yerel Auth girişi, yedi tabloda kullanıcı yalıtımı, profil ve Fresh adım gösterimi doğrulandı. Beş işlevin oturumsuz veya yapılandırmasız çağrıları, tarayıcı dış bağlantı engeli, farklı kökene 403 ve yalnızca 127.0.0.1 dinleme kontrol edildi. Fiziksel cihaz testi yapılmadı. Canlı Supabase’e bağlanılmadı. **Sonraki main push’u package.json nedeniyle rutin APK iş akışını tetikler.** Komutlar aşağıdaki Ortak yerel testler bölümünde.
 
 **Canlı v370 · Bildirim düzeni A + B (sunucu + web) yayında (`8d20d6c`).** Kullanıcı onayıyla push edildi. `Deploy Supabase Edge Functions` (`49604250745`, success; `garmin-coach-engine` v137, `ai-insights-engine` v41 etkin, yeni sürüm açıldı ve ilk isteğe 200 döndü) ve GitHub Pages (`49604245672`, success); `sw.js`, `app-updater.js`, `app.js`, `styles.css` için `4/4` SHA-256 eşleşmesi doğrulandı. APK `v1.0.70` değişmedi. Fiziksel cihazda bildirim görünümü test edilmedi.
 - **Ortak kurallar (`supabase/functions/_shared/notif-rules.ts`, yeni):** telefona kısa kopya (`pushCopy`: başlık ≤40, kapalıda 1 satır ≤70, açılınca en çok 2 satır; kutudaki `body` tam metni korur), sessiz saat 23:00–08:30 İstanbul (`inQuietHours`; muaf: `ADMIN_ALERT`, `APP_UPDATE` (tek seferlik duyuru), `AI_INSIGHT` (saati kullanıcı seçer), `admin_notice`, `payload.bp_crisis`), günlük push sınırı 5 (`CAPPED_TYPES`: sabah, haftalık, aylık, AI özeti, mücadele; antrenman raporu kullanıcı kararıyla sınır dışı; birleşik kayıtta `payload.push_count` sayılır), bayatlayan raporu okundu sayma (`retireOlder`: sabah, AI özeti, haftalık, aylık; kırmızı bayrak yalnız `payload.kind = red_flags`), saklama (`pruneNotifications`: okunmuş 7 g, okunmamış 30 g, kullanıcı başına en çok 50 kayıt; her yeni kayıtta, migrasyon/zamanlayıcı yok; tartı YZ yorumu önbelleği `payload.kind = body_ai_commentary` saklama dışı; Supabase hataları `console.error` ile günlüğe yazılır; `service_role` için `notifications` SELECT/INSERT/UPDATE/DELETE yetkisi canlıda doğrulandı).
@@ -120,10 +120,16 @@
 | `npm run test:edge` | TypeScript sözdizimi, motor testleri ve sahte tartı aktarımı (başarısız aktarım da sınanır) |
 | `npm run test:all` | Yukarıdaki check, edge, web ve db testleri. Docker gerekmez. |
 | `npm run local:start` | Colima ve yerel Supabase’i başlatır. Studio [127.0.0.1:54323](http://127.0.0.1:54323), API 54321, PostgreSQL 54322. |
-| `npm run test:local` | Ayrı yerel Studio ve PostgreSQL testi. Boş şemada Fresh ilk kayıt yetkisini sınayıp işlemi geri alır. |
+| `npm run local:setup` | Colima ve Supabase’i açar. Boş veritabanında şemayı ve sentetik hesapları hazırlar. Tekrarda yalnız eksik demo günlerini ekler. |
+| `npm run local:app` | Ön planda [yerel VitalArc](http://127.0.0.1:4173) çalışır. Ctrl+C ile kapat, kod değiştiğinde yeniden başlat. |
+| `npm run local:accounts` | Yalnız özel terminalde üç yerel giriş bilgisini gösterir. Rastgele parolalar depo dışında `~/.local/vitalarc/local/accounts.json` dosyasında (0600). |
+| `npm run test:local` | Studio, PostgreSQL geçici tablo ve Fresh yetkisi, ardından 4174’te ayrı Deno ve Chrome ile `tests/local.cjs`. Test sunucusu otomatik kapanır. |
+| `npm run test:release` | Ortak yayın öncesi kontrol. Sırayla test:all, local:setup ve test:local çalışır. Push veya dağıtım yapmaz. |
 | `npm run local:stop` | Yerel Supabase’i durdurur. Docker diğer işler için açık kalır. |
 
-Yerel CLI dizini `~/.local/vitalarc/local` (proje `vitalarc-local`). Colima 3 CPU, 5 GiB bellek ve 40 GiB diskle kuruldu. Depodaki eski migrasyonlar canlı URL’ye çağrı yapan cron tanımları içerebildiği için bu dizine kopyalanmadı. Bu ortam canlı şemanın kopyası değildir. Uygulamanın mevcut sunucu bağlantısı değişmedi. `npm run dev` tek başına yerel Supabase’e yönlendirme yapmaz.
+Yerel CLI dizini `~/.local/vitalarc/local` (proje `vitalarc-local`). Colima 3 CPU, 5 GiB bellek ve 40 GiB diskle kuruldu. `scripts/local/schema.py` 97 SQL dosyasından 8 zamanlayıcı dosyasını ve 3 karma dosyanın zamanlayıcı bölümlerini dışarıda bırakır. `legacy.sql` uygulamadan çıkarılan body_composition ve user_settings alanlarını, şema betiği eksik iki Garmin oturum sütununu tamamlar. Canlı şemayla birebir eşlik doğrulanmadı. Kurulumda 43 public tablo, 49 RLS politikası ve sıfır cron işi görüldü. Yeni migrasyon için önce yerel uyarlamayı incele. Kurulu şemaya otomatik sıfırlama veya yükseltme yapılmaz.
+
+`scripts/local/seed.sql` ve `daily.sql` üç sentetik profil için 14 günlük örnekler, aktiviteler, tartı, tansiyon ve EKG sağlar. `lab.py` geçici web paketini yerel API’ye yönlendirir. `server.ts` beş işlevin kodunu sınırlı ağ izinli Deno sürecinde çalıştırır. Bu Mac’te Deno önbelleğinde `npm:@supabase/supabase-js@2.120.0` hazırdır. Gerçek AI, OAuth, mağaza ve cihaz servisleri bağlı değildir. Servis çalışanı yerel kopyada kapalıdır. `npm run dev` orijinal bağlantıları korur, izole test için yalnız `local:app` kullan.
 
 #### Fresh yayın geçmişi · v361 ve öncesi
 
@@ -874,6 +880,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **15 Aralık 2026 · Yerel entegrasyon (web v370 değişmedi)** — İzole şema, sentetik Garmin/Samsung/Fitbit hesapları, yerel Deno ve Chrome testi, ortak yayın öncesi kontrol eklendi. Canlı ortamda işlem yapılmadı.
 
 - **15 Aralık 2026 · Yerel geliştirme (web v370 değişmedi)** — `package.json`, `scripts/check_local.py` ve `scripts/local_supabase.sh` ile ortak testler ve ayrı Colima/Supabase yönetimi eklendi. Canlı şema, cron ve Edge değişmedi.
 
