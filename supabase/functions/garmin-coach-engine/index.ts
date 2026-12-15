@@ -435,7 +435,7 @@ async function challengeTick(supabase: any, opts: { force?: string } = {}) {
   const canOvertake = (now.hour >= 9 && now.hour <= 22) || opts.force === "overtake";
   const mem = new Map<string, any>();
   if (canOvertake) {
-    const { data: memRows } = await supabase.from("challenge_members").select("group_id, user_id, last_rank, overtake_notified_on");
+    const { data: memRows } = await supabase.from("challenge_members").select("group_id, user_id, last_rank, overtake_notified_on, member_ref");
     for (const m of memRows || []) {
       mem.set(`${m.group_id}:${m.user_id}`, m);
     }
@@ -473,6 +473,10 @@ async function challengeTick(supabase: any, opts: { force?: string } = {}) {
             payload: { kind: "challenge_overtake", tab: "challenge", group_id: me.group_id, rank: me.rank },
             color: "#d4943a",
             merge: { key: "challenge_day", mode: "digest" },
+            // v372 — Telefonda "Alkışla" düğmesi: uygulama açılıp seni geçen kişiye alkış gönderilir.
+            ...(mem.get(`${me.group_id}:${passer.user_id}`)?.member_ref
+              ? { extra_data: { cheer_ref: String(mem.get(`${me.group_id}:${passer.user_id}`).member_ref), cheer_kind: "clap", group_id: String(me.group_id) } }
+              : {}),
           });
           await supabase.from("challenge_members").update({ overtake_notified_on: now.today }).eq("group_id", me.group_id).eq("user_id", me.user_id);
           out.overtake++;
@@ -5735,6 +5739,13 @@ Deno.serve(async (req: Request) => {
       if (cErr) return reply({ ok: false, error: String(cErr.message || cErr).replace(/^.*?ERROR:\s*/i, "") }, 400);
       const row = Array.isArray(rec) ? rec[0] : rec;
       if (!row?.to_user) return reply({ ok: false, error: "Üye bulunamadı." }, 400);
+      // v372 — Dürtülen kişinin telefonunda "Geri dürt" düğmesi için gönderenin üye referansı.
+      let fromRef = "";
+      if (kind === "poke") {
+        const { data: fm } = await supabase.from("challenge_members").select("member_ref")
+          .eq("group_id", String(body?.group_id || "")).eq("user_id", authUser.id).maybeSingle();
+        fromRef = fm?.member_ref ? String(fm.member_ref) : "";
+      }
       await sendUserNotification(supabase, row.to_user, {
         type: "CHALLENGE",
         title: kind === "poke" ? `🔥 ${row.from_name} seni dürttü` : `👏 ${row.from_name} seni alkışladı`,
@@ -5745,6 +5756,7 @@ Deno.serve(async (req: Request) => {
         payload: { kind: "challenge_cheer", cheer: kind, tab: "challenge", group_id: String(body?.group_id || "") },
         color: "#d4943a",
         merge: { key: "challenge_day", mode: "digest" },
+        ...(fromRef ? { extra_data: { cheer_ref: fromRef, cheer_kind: "poke", group_id: String(body?.group_id || "") } } : {}),
       });
       return reply({ ok: true });
     }

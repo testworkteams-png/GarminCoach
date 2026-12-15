@@ -998,6 +998,20 @@ Deno.serve(async (req: Request) => {
         return jsonResp({ ok: true, kind: "mark_read", marked }, 200, req);
       }
 
+      // v372 — Sağlık uyarısında "Anladım": okundu + onaylandı (İkazlar paneli bunu okur).
+      if (kind === "ack_alert") {
+        const rawId = String(body.notification_id || "").trim();
+        if (!UUID_RE.test(rawId)) return jsonResp({ ok: false, error: "Geçersiz bildirim." }, 400, req);
+        const { data: row } = await supabase.from("notifications").select("payload")
+          .eq("id", rawId).eq("user_id", verifiedUserId).eq("type", "HEALTH_ALERT").maybeSingle();
+        if (!row) return jsonResp({ ok: false, error: "Bildirim bulunamadı." }, 404, req);
+        const { error: ackErr } = await supabase.from("notifications")
+          .update({ read_at: new Date().toISOString(), payload: { ...(row.payload || {}), acknowledged: true } })
+          .eq("id", rawId).eq("user_id", verifiedUserId);
+        if (ackErr) console.error("nativeQuickAction ack_alert err:", ackErr);
+        return jsonResp({ ok: !ackErr, kind: "ack_alert" }, ackErr ? 400 : 200, req);
+      }
+
       if (kind === "ai_feedback") {
         const insightId = String(body.insight_id || "").trim();
         const fb = Number(body.feedback);

@@ -2805,6 +2805,11 @@ function renderDashboard() {
     try {
       isAcked = VitalArcFresh.active() ? VitalArcHealthDetail.acknowledged(sig) : localStorage.getItem(ALERT_ACK_STORAGE_KEY) === sig;
     } catch (_) {}
+    // v372 — Telefon bildiriminde "Anladım" dendiyse (aynı günün sağlık uyarısı) panel onaylı açılır.
+    if (!isAcked && !cardioAlerts.length && (state.notifications || []).some((n) =>
+      n.type === "HEALTH_ALERT" && n.payload?.kind === "red_flags" && n.payload?.acknowledged && n.report_date === latest.log_date)) {
+      isAcked = true;
+    }
 
     const itemsHtml = [
       ...flags.map((f) => {
@@ -11129,6 +11134,9 @@ window.handleNativeNotifRoute = function () {
       setTimeout(() => window.focusAiInsightCard?.(), 180);
     }
     if (data.type === "BP_READING" || data.focus_card === "bp") focusBpCardFromNotif();
+    if (data.cheer_do && data.cheer_ref && data.group_id) {
+      window.VitalArcChallenge?.cheerFromNotif?.(String(data.group_id), String(data.cheer_ref), String(data.cheer_kind || ""));
+    }
     // v214 — Android ana ekran widget'ı: dokunulan kısayolun ekranını aç.
     if (data.widget) setTimeout(() => window.VitalArcWidgets?.open?.(String(data.widget)), 120);
   };

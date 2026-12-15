@@ -745,6 +745,16 @@ jobs:
                   );
               }
 
+              // v1.0.72 — Sağlık uyarısı "Anladım": sunucuda okundu + onaylandı (nativeQuickAction ack_alert).
+              private static PendingIntent buildAckAlertPi(Context ctx, int notifId, int offset, String notificationId) {
+                  Intent i = new Intent(ctx, GarminNotifActionReceiver.class);
+                  i.setAction(GarminNotifActionReceiver.ACTION_ACK_ALERT);
+                  i.putExtra("notif_id", notifId);
+                  i.putExtra("notification_id", notificationId != null ? notificationId : "");
+                  return PendingIntent.getBroadcast(ctx, actionReqBase(notifId) + offset, i,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+              }
+
               // v1.0.71 — "Tekrar ölç": 2 dk sonra düğmesiz bir ölçüm hatırlatması (rapor erteleme alarmı ile).
               private static PendingIntent buildBpRemeasurePi(
                   Context ctx,
@@ -1056,7 +1066,23 @@ jobs:
                       .setDeleteIntent(readPi);
                   // v1.0.71 — Türe göre en çok bir düğme; dokunmak uygulamayı ilgili ekranda açar.
                   if ("HEALTH_ALERT".equals(type)) {
-                      b.addAction(buildWatchAction("Anladım", readPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ));
+                      // v1.0.72 — Anladım: okundu + İkazlar panelinde onaylandı.
+                      PendingIntent ackPi = buildAckAlertPi(ctx, notifId, 14, notificationId);
+                      b.addAction(buildWatchAction("Anladım", ackPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ));
+                  } else if ("ADMIN_ALERT".equals(type)) {
+                      b.addAction(new NotificationCompat.Action.Builder(0, "Talebi aç", tapPi).setShowsUserInterface(true).build());
+                  } else if ("CHALLENGE".equals(type)) {
+                      // v1.0.72 — Dürtülünce "Geri dürt", geçilince "Alkışla": uygulama açılır ve tezahürat gönderilir.
+                      try {
+                          JSONObject r = new JSONObject(routeJson != null ? routeJson : "{}");
+                          String cheerRef = r.optString("cheer_ref", "");
+                          if (!cheerRef.isEmpty()) {
+                              boolean poke = "poke".equals(r.optString("cheer_kind", ""));
+                              r.put("cheer_do", "1");
+                              PendingIntent cheerPi = buildOpenAppPendingIntent(ctx, actionReqBase(notifId) + 17, r.toString(), notifId);
+                              b.addAction(new NotificationCompat.Action.Builder(0, poke ? "Geri dürt" : "Alkışla", cheerPi).setShowsUserInterface(true).build());
+                          }
+                      } catch (Throwable ignored) {}
                   } else if ("BP_READING".equals(type)) {
                       PendingIntent againPi = buildBpRemeasurePi(ctx, notifId, 13, ch, colorHex, routeJson, notificationId);
                       b.addAction(buildWatchAction("Tekrar ölç", againPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
@@ -2200,6 +2226,9 @@ jobs:
                           if (data.containsKey("activity_id")) route.put("activity_id", data.get("activity_id"));
                           if (data.containsKey("insight_id")) route.put("insight_id", data.get("insight_id"));
                           if (data.containsKey("notification_id")) route.put("notification_id", data.get("notification_id"));
+                          if (data.containsKey("cheer_ref")) route.put("cheer_ref", data.get("cheer_ref"));
+                          if (data.containsKey("cheer_kind")) route.put("cheer_kind", data.get("cheer_kind"));
+                          if (data.containsKey("group_id")) route.put("group_id", data.get("group_id"));
                       }
                       routeJson = route.toString();
                   } catch (Throwable ignored) {}
@@ -2429,6 +2458,7 @@ jobs:
               public static final String ACTION_MARK_READ = "com.testworkteams.garmincoach.ACTION_MARK_READ";
               public static final String ACTION_REPORT_SNOOZE = "com.testworkteams.garmincoach.ACTION_REPORT_SNOOZE";
               public static final String ACTION_BP_REMEASURE = "com.testworkteams.garmincoach.ACTION_BP_REMEASURE";
+              public static final String ACTION_ACK_ALERT = "com.testworkteams.garmincoach.ACTION_ACK_ALERT";
               public static final String ACTION_WEIGH_IN_DONE = "com.testworkteams.garmincoach.ACTION_WEIGH_IN_DONE";
               public static final String ACTION_WEIGH_IN_SNOOZE = "com.testworkteams.garmincoach.ACTION_WEIGH_IN_SNOOZE";
               public static final String ACTION_WEIGH_IN_SKIP = "com.testworkteams.garmincoach.ACTION_WEIGH_IN_SKIP";
@@ -2544,6 +2574,29 @@ jobs:
                           "Tartılma hatırlatıcısı 60 dakika sonraya kuruldu.",
                           true
                       );
+                      return;
+                  }
+
+                  if (ACTION_ACK_ALERT.equals(action)) {
+                      try {
+                          NotificationManagerCompat.from(context).cancel(notifId);
+                      } catch (Throwable ignored) {}
+                      final String ackId = intent.getStringExtra("notification_id");
+                      final PendingResult ackPr = goAsync();
+                      Executors.newSingleThreadExecutor().execute(() -> {
+                          try {
+                              JSONObject body = new JSONObject();
+                              body.put("action", "nativeQuickAction");
+                              body.put("kind", "ack_alert");
+                              body.put("notification_id", ackId != null ? ackId : "");
+                              if (GarminNotifHelper.postQuickAction(appCtx, body)) {
+                                  MainActivity.evalJsIfAlive("window.refreshNotifications && window.refreshNotifications();");
+                              }
+                          } catch (Throwable ignored) {
+                          } finally {
+                              ackPr.finish();
+                          }
+                      });
                       return;
                   }
 

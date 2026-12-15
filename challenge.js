@@ -1101,5 +1101,24 @@
     loaded = false;
     if (document.getElementById("tab-challenge")?.classList.contains("active")) open();
   }
-  window.VitalArcChallenge = { initForUser, open, joinFromLink, changeFamily, back };
+  // v372 — Telefon bildirimindeki "Geri dürt" / "Alkışla": uygulama açılınca tezahürat gönderilir (sunucu doğrular, günde bir).
+  async function cheerFromNotif(groupId, ref, kind) {
+    if (!sb || !groupId || !ref) return;
+    const k = kind === "poke" ? "poke" : "clap";
+    let errMsg = "";
+    try {
+      const { data, error } = await sb.functions.invoke("garmin-coach-engine", {
+        body: { action: "challengeCheer", group_id: groupId, member_ref: ref, kind: k },
+      });
+      if (error) {
+        const j = await error.context?.json?.().catch(() => null);
+        errMsg = j?.error || error.message || "Gönderilemedi";
+      } else if (!data?.ok) errMsg = data?.error || "Gönderilemedi";
+    } catch (e) {
+      errMsg = e?.message || "Gönderilemedi";
+    }
+    toast(errMsg || (k === "poke" ? "🔥 Geri dürttün · bildirimi gitti" : "👏 Alkışın gitti"));
+  }
+
+  window.VitalArcChallenge = { initForUser, open, joinFromLink, changeFamily, back, cheerFromNotif };
 })();
