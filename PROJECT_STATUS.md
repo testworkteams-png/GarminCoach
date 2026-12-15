@@ -1,6 +1,6 @@
 # VitalArc — Proje Durum Özeti (`PROJECT_STATUS.md`)
 
-> Bu dosya, yeni bir geliştirme veya Antigravity sohbeti açıldığında uzun sohbet geçmişi taşımadan projenin güncel mimarisini, canlı sürümlerini ve teknik kurallarını tek bakışta aktarmak için hazırlanmıştır.
+> Bu dosya, Codex, Claude Code veya Antigravity ile yeni bir sohbet açıldığında uzun sohbet geçmişi taşımadan projenin güncel mimarisini, canlı sürümlerini ve teknik kurallarını tek bakışta aktarmak için hazırlanmıştır.
 
 ---
 
@@ -10,6 +10,9 @@
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
 - **Güncel Service Worker Sürümü:** Canlı ve yerel `vitalarc-shell-v362` ve `app-updater.js` → `v362` (15 Aralık 2026, `a72b3e5`).
+
+**Önceki sürümlerin o tarihteki durumu**
+
 - **Önceki v358** · Yönetici kontrollü Fresh, tartı ve hatırlatma kartları. APK v1.0.68 değişmedi.
 - **Yerel v357** · Cihaz rolleri, kaynak kıyası ve bağlantı kontrolü. Yayın yapılmadı.
 - **Yerel v356** · Anatomi, rota, haftalık hedefler ve Koç geçişleri. Yayın yapılmadı.
@@ -47,6 +50,28 @@
 #### Fresh · Güncel devir (15 Aralık 2026)
 
 **v362 · Web ve rutin APK v1.0.69 yayında.** Uzak main `a72b3e5`. Pages 49554461272 ile değişen 3/3 canlı dosyanın SHA-256 değeri eşleşti. Android 49554464634 ile imza (v2), indirilen APK özeti ve 54/54 paket dosyası doğrulandı. Supabase güncelleme servisi 169, routine, zorunlu alt sınır 0 döndü. Fresh düzen kaydı ve Geri al düğmesi açık ve koyu paleti kullanıyor. Profesyonel korunuyor. Android paketi PWA listesinden hazırlanıyor. Duyuru yok. Fiziksel Android cihaz bulunmadı. Kurulum, izin, bildirim, EKG ve paylaşım cihazda bekliyor.
+
+**Claude Code, Antigravity ve Codex için devam noktası**
+
+- Aynı Mac’te `~/Desktop/GarminConnect` içindeki mevcut `main` ile devam et. `a72b3e5` yayın kodu, `7b098f4` canlı doğrulama kaydı. Bu devir güncellemesi yalnız belgelerdedir. Sonraki farklar için `git diff --stat origin/main HEAD` çalıştır. Önceki yayın onayı tamamlandı.
+- Fresh erişimi sunucuda doğrulanan sahip ve yöneticinin **Yönet → Fresh beta** üzerinden seçtiği aktif hesaplarla sınırlı. `admin-panel.js` içinde `admin_set_feature_flag` ile `fresh_beta` yönetilir. Açılışı doğrulanmış oturumda, iptali veri yenilemesinde kontrol et. `supabase/migrations/20261215000001_fresh_flag_insert.sql` canlıda uygulandı ve doğrulandı. Tekrar çalıştırma. Bu devir hesap seçimi veya yetki değişikliği içermez.
+- Profesyonel temayı, üst telemetri şeridini, Fresh hava ve tarih alanını, Sen aramasını ve geri dönüşünü koru. Bugün’de kapalı radar kadranı ve açıklaması, Kısayollarım yerine 4–6 favori ve dokununca açılan ayrı grafikler var. Düzen kaydında `#hl-undo` ile Geri al açık ve koyu Fresh renklerini kullanır.
+- Kodda önce `fresh.js`, `fresh.css`, `home-layout.js`, `me-hub.js` ve ilgili ekran için `fresh-health.js`, `fresh-reminders.js`, `fresh-sport.js` dosyalarına bak. [Fresh uygulama planı](#fresh-uygulama-planı) tasarım geçmişini açıklar.
+- **Sıradaki saha kontrolü** için uygun Android cihazda imzalı v1.0.69 ile yerinde yükseltmeyi, oturumun korunmasını ve web v362 etiketini doğrula. Gerçek Health Connect ve kamera izinleri, saat eşitleme, bildirimden doğru ekrana dönüş, izli EKG, harita ve paylaşımı dene. Cihaz yoksa beklemede bırak. Sonuçları kişisel veri olmadan ekran, işlem, beklenen ve gözlenen sonuçla kaydet.
+- Aynı Mac’te 76 grup karşılaştırması `~/.codex/visualizations/2026/12/14/01a275fc-1543-7d92-83c9-04d6b135d52c/Fresh-v358.html` içinde. Sonraki görseller `~/.codex/visualizations/2026/12/15/01a279cb-12ab-75b1-935f-b8dcbb7038ab/` altında `Fresh-359-inceleme.html`, `Fresh-360.html`, `Fresh-361.html`. Bunlar sürüm bazlı yerel örneklerdir.
+
+**Yerel Fresh doğrulaması** için depo kökünde Node 24, Playwright, Chrome ve PGlite 0.6.3 kullanıldı. Playwright için gerekirse `NODE_PATH` modül dizinini, PGlite için `PGLITE_PATH` paket giriş dosyasını göstermeli. Bu Mac’te Playwright için `NODE_PATH="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules"` kullanıldı. PGlite önceki oturumda geçici dizinden çalıştı. Modül bulunamazsa depo dışında PGlite 0.6.3 paketinin `dist/index.cjs` yolunu `PGLITE_PATH` olarak dışa aktar. Bu testler örnek oturum ve bellekte PostgreSQL kullanır. Son komut Android web içeriğini geçici dizinde hazırlar ve imzalı APK üretmez.
+
+```sh
+node tests/fresh.cjs
+node tests/fresh-challenge.cjs
+node tests/fresh-db.cjs --chrome
+(repo="$PWD" && cd "$(mktemp -d)" && python3 "$repo/scripts/prepare_android_web.py")
+```
+
+#### Fresh yayın geçmişi · v361 ve öncesi
+
+Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir. Güncel işlemler için yukarıdaki devir kaydını kullan.
 
 **Önceki canlı doğrulama** — Uzak main `c17d568`, yalnız Pages çalıştı (49552913783). Canlı 13/13 web dosyası SHA-256 eşleşti. Son APK v1.0.68. Yerel ana dal doğrudan gönderilirse APK da tetiklenir. Ayrı onay olmadan gönderme. Yerel görseller `~/.codex/visualizations/2026/12/15/01a279cb-12ab-75b1-935f-b8dcbb7038ab/Fresh-361.html`. Aşağıdaki v358 canlı durumları tarihsel kayıttır.
 
@@ -520,7 +545,7 @@
 
 ### Fresh uygulama planı
 
-**14 Aralık 2026 · Altı aşama yerelde uygulandı ve bütünleşik testler geçti. Sahip betası v345 ile canlı.** Bu plan yalnız Fresh için geçerlidir. Aşağıdaki eski sprint sırası tarihsel bağlamdır. Onaylanan tasarım tercihleri üstteki ekran envanterinde tutulur. Önceki taslaklarla çelişen yerlerde son kararlar geçerli.
+**14 Aralık 2026 · Altı aşama yerelde uygulandı ve bütünleşik testler geçti.** v345 yalnız sahip betasıydı. Güncel erişim ve saha kontrolleri için ilk bölümdeki **Fresh · Güncel devir** kaydını esas al. Bu plan yalnız Fresh için geçerlidir. Aşağıdaki eski sprint sırası tarihsel bağlamdır. Onaylanan tasarım tercihleri üstteki ekran envanterinde tutulur. Önceki taslaklarla çelişen yerlerde son kararlar geçerli.
 
 #### Tutarlılık kontrolü
 
@@ -793,6 +818,8 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **15 Aralık 2026 · Araçlar arası devir** — Claude Code, Antigravity ve Codex için ortak başlangıç, yayın kapsamı, Fresh testleri ve fiziksel cihaz kontrol listesi güncellendi. Uygulama sürümü değişmedi.
 
 - **15 Aralık 2026 · Canlı v362 ve rutin APK v1.0.69** — Fresh ana sayfa düzeni kayıt mesajı ve Geri al düğmesi. 320/390/430 px açık ve koyu Chrome, APK web paketi, Fresh, Mücadele, PGlite, çevrimdışı kabuk, jsc ve kimlik kontrolleri geçti.
 
