@@ -40,6 +40,8 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
+**Yerel v353 ve Android** — Önce 20261215000001_fresh_flag_insert.sql, ardından onaylı dağıtım. Yönet → Fresh beta ile seçilen aktif hesaplar ve sahip. Web kabuğu ve APK paketlemesi aynı kaynakları kullanır. Mevcut APK canlı URL üzerinden açılır. İş akışı değiştiği için bu geçmişin main dalına gönderimi Android yayını da tetikler. Web, APK ve DB yayın onayı alınmadı. Gerçek kullanıcıya yetki verilmedi.
+
 
 **Codex ve Antigravity** — Web/PWA v345 (`d9cb37a`) yayın kaydı `0953033`. Aynı yerel `GarminConnect` klasörünü kullan. [Fresh uygulama planı](#fresh-uygulama-planı) içindeki v336 incelemesi ile v343 sadeleştirmesi tarihsel kayıttır. Denetim sonrası yerel geliştirme ve yönetici kontrollü beta onaylandı. Yeni yayın için ayrıca onay bekleniyor.
 
@@ -763,6 +765,7 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **Android paket hazırlığı · 2026-12-15** — scripts/prepare_android_web.py PWA listesinden www üretir. Yerel v353 kabuğu, vendor, PDF ve sürüm uyumu kontrol edildi. 54 dosyalık paketten Chrome ve Mücadele testleri, YAML doğrulaması geçti. SDK ve JDK yok. İmzalı derleme ve fiziksel kurulum yapılmadı.
 - **Yerel v353 · 2026-12-15 · Android güncelleme durumları ve EKG geri dönüşü** — 42, 58, 61, 75 için yerel giriş ve davet kontrolü, kodla sıfırlama, Android kurulum bekleme, başarısızlık ve güncel durumlar, yapay iz ve geçmiş ile EKG tam ekran geri tuşu, çıkışta temizlik. JSC, kimlik, Chrome, Mücadele, PostgreSQL ve çevrimdışı kabuk geçti. Gerçek servis, kurulum, cihaz ve bildirim teslimi doğrulanmadı.
 - **Yerel v352 · 2026-12-15 · Spor kapsamı, dönem kıyası ve seans su kayıtları** — 12, 13, 25, 26, 28, 29, 34–36 ve 50 kapsamında plan ve toparlanma, önceki rekor, seans ve günlük su dökümü, özel miktar, yük ve süre kapsamı, seçilen gün, kondisyon farkı, hava saatleri ve ortak gün karşılaştırması geliştirildi. JSC, kimlik, Chrome, Mücadele ve spor motoru geçti. Sahada veri ve görsel uyum ayrıca doğrulanmalı.
 - **Yerel v351 · 2026-12-15 · Uyku, ölçüm farkları ve bildirim filtresi** — 4, 5, 31–33 ve 38 için uyku puanı, ayrı dinlenik ve uyku nabzı, gece bağlamı, gün farkları, oksijen haftası ve okunmamış filtresi. Kaynakta uyku ortalama nabzı doğrulanamadığı için yoksa veri bekleniyor. Örnek evre çizelgesi, filtre, JSC, kimlik, Chrome ve Mücadele geçti.

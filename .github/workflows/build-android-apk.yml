@@ -72,10 +72,7 @@ jobs:
           java-version: '17'
 
       - name: Prepare web bundle (www)
-        run: |
-          mkdir -p www
-          cp index.html styles.css theme-engine.js profile-device.js health-connect.js menstrual-cycle.js admin-panel.js entitlements.js app-updater.js ai-insights.js body-scale.js health-meds.js lab-reports.js app.js manifest.json icon.svg sw.js www/
-          cp -r vendor www/
+        run: python3 scripts/prepare_android_web.py
 
       - name: Install npm dependencies
         run: npm install
