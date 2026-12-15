@@ -9884,11 +9884,14 @@ window.exportUserHealthData = async function (format) {
     }
     const sections = [...document.querySelectorAll("#fm-export input:checked")].map(el => el.value);
     if (!sections.length && !isCsv) return showToast("En az bir bölüm seç.");
+    const span = window.VitalArcFresh?.active() ? Number(document.getElementById("fm-period").value) : 0;
+    const dateTag = getIstanbulTodayIso();
+    const start = span && shiftIsoDate(dateTag,1-span);
+    const within = day => !span || day>=start && day<=dateTag;
     const [daily,manual] = isCsv || sections.includes("daily") ?
       await Promise.all([readHealthRows("daily_biometrics",uid,"log_date"),readHealthRows("manual_biometrics",uid,"log_date")]) : [[],[]];
-    const bios = [...arCollect({biometrics:daily,manualBiometrics:manual},[],[],"all").bioMap.values()]
+    const bios = [...arCollect({biometrics:daily.filter(r=>within(r.log_date)),manualBiometrics:manual.filter(r=>within(r.log_date))},[],[],"all").bioMap.values()]
       .sort((a,b) => b.log_date.localeCompare(a.log_date));
-    const dateTag = getIstanbulTodayIso();
     if (isCsv) {
       if (!bios.length) {
         showToast("Dışa aktarılacak biyometri verisi bulunamadı");
@@ -9970,6 +9973,24 @@ window.exportUserHealthData = async function (format) {
     }
     for (const [table,key] of Object.entries(tables)) {
       if (sections.some(group => group.split(",").includes(table))) exportPayload[table] = await readHealthRows(table,uid,key);
+    }
+    if (span) {
+      exportPayload.period = {from:start,to:dateTag};
+      const dates = {manual_biometrics:"log_date",activities:"start_time_local",body_composition:"measured_at",
+        blood_pressure_logs:"measured_at",ecg_records:"recorded_at",hydration_logs:"log_date",medication_logs:"log_date",
+        lab_reports:"report_date",menstrual_cycles:"start_date",cycle_day_logs:"log_date"};
+      for (const [table,key] of Object.entries(dates)) {
+        if (!exportPayload[table]) continue;
+        exportPayload[table] = exportPayload[table].filter(r => within(key.endsWith("_date") ? r[key] : getIstanbulIsoForDate(r[key])));
+      }
+      if (exportPayload.lab_results) {
+        const reports = new Set(exportPayload.lab_reports.map(r=>r.id));
+        exportPayload.lab_results = exportPayload.lab_results.filter(r=>reports.has(r.report_id));
+      }
+      if (exportPayload.medications) {
+        const meds = new Set(exportPayload.medication_logs.map(r=>r.medication_id));
+        exportPayload.medications = exportPayload.medications.filter(r=>within(r.start_date) || meds.has(r.id));
+      }
     }
     if (uid !== state.auth.userId) throw Error("Oturum değişti.");
     downloadTextBlob(

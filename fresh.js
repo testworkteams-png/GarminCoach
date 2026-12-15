@@ -379,9 +379,18 @@ window.VitalArcFresh = (() => {
     return active() && localStorage.getItem(preference("gender_skipped")) === "1";
   }
   const archive = document.getElementById("fm-export");
+  const period = document.getElementById("fm-period");
+  const pdf = document.getElementById("fm-pdf");
+  pdf.addEventListener("click", () => {
+    if (!active()) return;
+    window.openProfileTab("archive");
+    document.querySelector('[data-ar-range="'+(Number(period.value) || 30)+'"]')?.click();
+    document.getElementById("btn-archive-pdf").scrollIntoView({block:"center"});
+  });
   function archiveSummary() {
+    pdf.textContent = "PDF önizlemesi · "+(Number(period.value) || 30)+" gün";
     if (active()) archive.querySelector("summary").textContent =
-      "JSON · Tüm dönemler · "+archive.querySelectorAll("input:checked").length+" bölüm seçili";
+      "JSON · "+period.selectedOptions[0].textContent+" · "+archive.querySelectorAll("input:checked").length+" bölüm seçili";
   }
   archive.addEventListener("change",archiveSummary);
   function renderAccount() {

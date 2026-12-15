@@ -80,6 +80,17 @@ module.exports = async function (page) {
       await exportUserHealthData("json");
       const json = JSON.parse(files.pop()[2]);
       check(json.biometrics[0].steps === 0 && json.biometrics[0].original.steps === 8 && json.hydration_logs.length === 501,"JSON");
+      const period = document.getElementById("fm-period");
+      period.value="30";
+      tables.daily_biometrics.push({log_date:shiftIsoDate(day,-30),steps:400});
+      tables.lab_reports=[{id:1,report_date:shiftIsoDate(day,-29)},{id:2,report_date:shiftIsoDate(day,-30)}];
+      tables.lab_results=[{id:4,report_id:1},{id:5,report_id:2}];
+      await exportUserHealthData("json");
+      const subset=JSON.parse(files.pop()[2]);
+      check(subset.biometrics.length===1 && subset.lab_results.length===1 && subset.lab_results[0].report_id===1,"Dönem ve bağlı sonuçlar");
+      await exportUserHealthData("csv");
+      check(files.pop()[2].split("\n").length===2,"CSV dönemi");
+      period.value="0";
       document.getElementById("toast").classList.remove("show");
       document.getElementById("med-dose").value = "1 tablet";
       const slots = document.getElementById("med-times");
