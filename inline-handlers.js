@@ -34,7 +34,7 @@
     "switchStressChartMode", "switchTrendMode", "switchWorkoutSubTab", "toggleActivityFilter", "toggleAiInsightAccordion",
     "toggleAlertsDrawer", "toggleAuthPassword", "toggleCalmThemeMode", "toggleHomeBarsAccordion", "toggleImmunityAccordion",
     "toggleLabAiExpand", "toggleLabCarouselAccordion", "toggleMapLayer", "toggleNotifDrawer", "toggleWeatherAccordion",
-    "toggleWorkoutAiExpand", "toggleWorkoutFields", "runEngineAction", "triggerLabUpload", "triggerMedPhotoScan", "scanMedFromModal",
+    "toggleWorkoutAiExpand", "toggleWorkoutFields", "runEngineAction", "triggerLabUpload", "triggerMedPhotoScan", "scanMedFromModal", "testNotifSound",
     "triggerScaleScreenshotUpload", "updateSettingsDirtyState", "validateInviteCodeInput"
   );
   var EVENT_CALLS = toSet("preventDefault", "stopPropagation");

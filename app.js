@@ -11195,8 +11195,16 @@ window.handleNativeNotifRoute = function () {
   }
 };
 
+// v376 — Ayarlar → Bildirim sesleri: kanalın gerçek sesiyle örnek bildirim (APK v1.0.73+).
+window.testNotifSound = function (kind) {
+  const ok = window.GarminNativeNotif?.testNotifSound?.(String(kind || ""));
+  showToast(ok ? "Örnek bildirim gönderildi" : "Bu özellik uygulamanın güncel Android sürümünde çalışır");
+};
+
 async function initNativePushIfAvailable() {
   registerWorkoutLocalNotificationActions();
+  const soundsCard = document.getElementById("notif-sounds-card");
+  if (soundsCard) soundsCard.hidden = typeof window.GarminNativeNotif?.testNotifSound !== "function";
   if (state._pushInitialized) return;
   if (!state.auth.authenticated) return;
 

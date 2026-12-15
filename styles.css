@@ -21163,3 +21163,9 @@ html[data-theme="weather_sunny"] #telemetry-ribbon { --text-muted: #787a72; --ac
 .home-vitals-opp-btn[data-tone="bad"] { border-left-color: var(--red); }
 .home-vitals-opp-btn strong { font-weight: 600; }
 .home-vitals-opp-btn span { color: var(--text-secondary); }
+
+/* v376 — Bildirim sesleri satırları */
+#notif-sounds-card[hidden] { display: none; }
+.notif-sound-row { width: 100%; background: transparent; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.notif-sound-row .st-toggle-copy { display: flex; flex-direction: column; }
+.notif-sound-play { flex-shrink: 0; font-size: 13px; color: var(--accent, var(--amber)); }

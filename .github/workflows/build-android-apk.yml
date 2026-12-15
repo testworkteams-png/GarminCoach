@@ -94,6 +94,9 @@ jobs:
       - name: Add Android Capacitor platform
         run: npx cap add android
 
+      - name: Generate notification sounds
+        run: python3 scripts/notif_sounds.py android/app/src/main/res/raw
+
       - name: Generate Android launcher and notification icons
         run: |
           sudo apt-get update
@@ -563,6 +566,7 @@ jobs:
           import android.content.SharedPreferences;
           import android.content.pm.PackageInfo;
           import android.graphics.Color;
+          import android.media.AudioAttributes;
           import android.net.Uri;
           import android.os.Build;
           import android.service.notification.StatusBarNotification;
@@ -601,11 +605,19 @@ jobs:
               public static final String KEY_MED_SNOOZES = "med_snoozes_json";
               public static final String KEY_WEIGH_IN_REMINDER = "weigh_in_reminder_json";
 
-              public static final String CHANNEL_AI_INSIGHTS = "ai_insights";
-              public static final String CHANNEL_MEDICATIONS = "medications";
-              public static final String CHANNEL_WORKOUTS = "workouts_reports";
-              public static final String CHANNEL_REMINDERS = "reminders";
-              public static final String CHANNEL_APP_UPDATES = "app_updates";
+              // v1.0.73 — Önem sırasına göre kanallar ve kendi seslerimiz (res/raw, scripts/notif_sounds.py).
+              // Android'de kanal sesi/önemi oluşturulduktan sonra değişmez; bu yüzden yeni kimlikler (va_*) açıldı.
+              public static final String CHANNEL_CRITICAL = "va_critical";      // çok yüksek tansiyon, kritik ikaz
+              public static final String CHANNEL_MEDICATIONS = "va_meds";        // ilaç dozları
+              public static final String CHANNEL_REMINDERS = "va_measure";      // ölçüm, sağlık uyarısı, tartı
+              public static final String CHANNEL_CHALLENGE = "va_challenge";    // mücadele
+              public static final String CHANNEL_WORKOUTS = "va_reports";       // sabah/haftalık/aylık/antrenman raporu (sessiz)
+              public static final String CHANNEL_AI_INSIGHTS = "va_reports";    // günlük AI özeti (sessiz)
+              public static final String CHANNEL_APP_UPDATES = "va_updates";    // sürüm (sessiz)
+              private static final String[][] LEGACY_CHANNELS = {
+                  {"reminders", CHANNEL_REMINDERS}, {"medications", CHANNEL_MEDICATIONS}, {"app_updates", CHANNEL_APP_UPDATES},
+                  {"ai_insights", CHANNEL_WORKOUTS}, {"workouts_reports", CHANNEL_WORKOUTS},
+              };
               public static final String KEY_UPDATE_SKIP_CODE = "app_update_skip_code";
               public static final String KEY_UPDATE_NOTIF_CODE = "app_update_notif_code";
               public static final int APP_UPDATE_NOTIF_ID = 406001;
@@ -656,22 +668,87 @@ jobs:
                   if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
                   NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
                   if (nm == null) return;
-
-                  createChannel(nm, CHANNEL_AI_INSIGHTS, "Günlük AI Özeti", "Günlük yapay zeka sağlık ve performans özetleri", Color.parseColor("#00E5A3"));
-                  createChannel(nm, CHANNEL_MEDICATIONS, "İlaç & Takviye Hatırlatıcıları", "Günlük ilaç ve vitamin doz hatırlatmaları", Color.parseColor("#38BDF8"));
-                  createChannel(nm, CHANNEL_WORKOUTS, "Antrenman & CEO Raporları", "Antrenman sonrası analizler, sabah, haftalık ve aylık raporlar", Color.parseColor("#00E5FF"));
-                  createChannel(nm, CHANNEL_REMINDERS, "Tartı & Diğer Hatırlatıcılar", "Tartılma ve genel hatırlatıcı bildirimleri", Color.parseColor("#38BDF8"));
-                  createChannel(nm, CHANNEL_APP_UPDATES, "Uygulama Güncellemeleri", "Yeni VitalArc Android sürümü bildirimleri (İndir · Ertele · Atla)", Color.parseColor("#D4943A"));
+                  // Eski kanalda bildirimi kapatan kullanıcının tercihi yeni kanala taşınır (kritik ve mücadele yeni).
+                  Set<String> blocked = new HashSet<>();
+                  Set<String> legacyOpen = new HashSet<>();
+                  for (String[] m : LEGACY_CHANNELS) {
+                      NotificationChannel old = nm.getNotificationChannel(m[0]);
+                      if (old == null) continue;
+                      if (old.getImportance() == NotificationManager.IMPORTANCE_NONE) blocked.add(m[1]); else legacyOpen.add(m[1]);
+                  }
+                  blocked.removeAll(legacyOpen); // raporlar: iki eski kanaldan biri açıksa açık kalır
+                  createChannel(ctx, nm, CHANNEL_CRITICAL, "Kritik sağlık uyarıları", "Çok yüksek tansiyon ve kritik ikazlar · belirgin ses, uzun titreşim",
+                      NotificationManager.IMPORTANCE_HIGH, "va_critical", new long[]{0, 400, 200, 400, 200, 700}, "#EF5A60", false);
+                  createChannel(ctx, nm, CHANNEL_MEDICATIONS, "İlaç hatırlatıcıları", "İlaç ve takviye doz zamanı · iki notalı zil",
+                      NotificationManager.IMPORTANCE_HIGH, "va_meds", new long[]{0, 250, 150, 250}, "#38BDF8", blocked.contains(CHANNEL_MEDICATIONS));
+                  createChannel(ctx, nm, CHANNEL_REMINDERS, "Ölçümler ve hatırlatıcılar", "Tansiyon ölçümü, sağlık uyarısı, tartı · yumuşak tek ton",
+                      NotificationManager.IMPORTANCE_DEFAULT, "va_measure", new long[]{0, 120}, "#38BDF8", blocked.contains(CHANNEL_REMINDERS));
+                  createChannel(ctx, nm, CHANNEL_CHALLENGE, "Mücadele", "Geçilme, dürtme ve alkış · kısa ses",
+                      NotificationManager.IMPORTANCE_DEFAULT, "va_challenge", new long[]{0, 60, 80, 60}, "#D4943A", false);
+                  createChannel(ctx, nm, CHANNEL_WORKOUTS, "Raporlar ve özetler", "Sabah, haftalık, aylık, antrenman raporu ve AI özeti · sessiz, tepside",
+                      NotificationManager.IMPORTANCE_LOW, null, null, "#00E5FF", blocked.contains(CHANNEL_WORKOUTS));
+                  createChannel(ctx, nm, CHANNEL_APP_UPDATES, "Uygulama güncellemeleri", "Yeni VitalArc Android sürümü · sessiz",
+                      NotificationManager.IMPORTANCE_LOW, null, null, "#D4943A", blocked.contains(CHANNEL_APP_UPDATES));
+                  for (String[] m : LEGACY_CHANNELS) {
+                      try { nm.deleteNotificationChannel(m[0]); } catch (Throwable ignored) {}
+                  }
               }
 
-              private static void createChannel(NotificationManager nm, String id, String name, String desc, int color) {
+              private static void createChannel(Context ctx, NotificationManager nm, String id, String name, String desc,
+                                                int importance, String sound, long[] vibration, String color, boolean blockedBefore) {
                   if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-                  NotificationChannel ch = new NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH);
+                  boolean exists = nm.getNotificationChannel(id) != null;
+                  NotificationChannel ch = new NotificationChannel(id, name, !exists && blockedBefore ? NotificationManager.IMPORTANCE_NONE : importance);
                   ch.setDescription(desc);
                   ch.enableLights(true);
-                  ch.setLightColor(color);
-                  ch.enableVibration(true);
+                  ch.setLightColor(Color.parseColor(color));
+                  int res = sound != null ? ctx.getResources().getIdentifier(sound, "raw", ctx.getPackageName()) : 0;
+                  if (res != 0) {
+                      ch.setSound(Uri.parse("android.resource://" + ctx.getPackageName() + "/" + res),
+                          new AudioAttributes.Builder()
+                              .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                              .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                              .build());
+                  } else if (sound == null) {
+                      ch.setSound(null, null);
+                  }
+                  ch.enableVibration(vibration != null);
+                  if (vibration != null) ch.setVibrationPattern(vibration);
                   nm.createNotificationChannel(ch);
+              }
+
+              // Sunucunun gönderdiği kanal adı eski olabilir (reminders, workouts_reports, ai_insights): türe göre yeni kanala çevrilir.
+              public static String resolveChannel(String hint, String type, String soundClass) {
+                  if ("critical".equals(soundClass)) return CHANNEL_CRITICAL;
+                  if (hint != null && hint.startsWith("va_")) return hint;
+                  if ("CHALLENGE".equals(type)) return CHANNEL_CHALLENGE;
+                  if ("APP_UPDATE".equals(type)) return CHANNEL_APP_UPDATES;
+                  if ("HEALTH_ALERT".equals(type) || "BP_READING".equals(type) || "ADMIN_ALERT".equals(type)) return CHANNEL_REMINDERS;
+                  if ("medications".equals(hint)) return CHANNEL_MEDICATIONS;
+                  if ("app_updates".equals(hint)) return CHANNEL_APP_UPDATES;
+                  if ("reminders".equals(hint) && type == null) return CHANNEL_REMINDERS;
+                  return CHANNEL_WORKOUTS;
+              }
+
+              // v1.0.73 — Ayarlar → Bildirim seslerini dene: kanalın gerçek sesi ve titreşimiyle örnek bildirim.
+              public static boolean showSoundTest(Context ctx, String kind) {
+                  ensureChannels(ctx);
+                  String ch; String title; int id;
+                  if ("critical".equals(kind)) { ch = CHANNEL_CRITICAL; title = "Kritik sağlık uyarısı"; id = 404991; }
+                  else if ("meds".equals(kind)) { ch = CHANNEL_MEDICATIONS; title = "İlaç hatırlatıcısı"; id = 404992; }
+                  else if ("measure".equals(kind)) { ch = CHANNEL_REMINDERS; title = "Ölçüm ve hatırlatıcı"; id = 404993; }
+                  else if ("challenge".equals(kind)) { ch = CHANNEL_CHALLENGE; title = "Mücadele"; id = 404994; }
+                  else if ("reports".equals(kind)) { ch = CHANNEL_WORKOUTS; title = "Rapor ve özet (sessiz)"; id = 404995; }
+                  else return false;
+                  NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, ch)
+                      .setSmallIcon(R.drawable.ic_stat_garmincoach)
+                      .setColor(Color.parseColor("#D4943A"))
+                      .setContentTitle("Ses denemesi · " + title)
+                      .setContentText("Bu türdeki bildirimler böyle duyulur. Telefon ayarından değiştirebilirsin.")
+                      .setAutoCancel(true)
+                      .setTimeoutAfter(15000);
+                  notifySafely(ctx, id, b);
+                  return true;
               }
 
               private static PendingIntent buildOpenAppPendingIntent(Context ctx, int reqCode, String routeJson) {
@@ -1043,7 +1120,7 @@ jobs:
                   String notificationId
               ) {
                   ensureChannels(ctx);
-                  String ch = (channelId != null && !channelId.isEmpty()) ? channelId : CHANNEL_WORKOUTS;
+                  String ch = resolveChannel(channelId, type, null);
                   String safeTitle = (title != null && !title.isEmpty()) ? title : "VitalArc";
                   String safeFull = (fullBody != null && !fullBody.isEmpty()) ? fullBody : shortBody;
                   String safeShort = (shortBody != null && !shortBody.isEmpty()) ? shortBody : safeFull;
@@ -1395,6 +1472,7 @@ jobs:
                   boolean success
               ) {
                   ensureChannels(ctx);
+                  channelId = resolveChannel(channelId, null, null);
                   try {
                       NotificationManagerCompat.from(ctx).cancel(notifId);
                   } catch (Throwable ignored) {}
@@ -2191,6 +2269,8 @@ jobs:
                   String activityId = data != null ? data.get("activity_id") : "";
                   String insightId = data != null ? data.get("insight_id") : "";
                   String notificationId = data != null ? data.get("notification_id") : "";
+                  // v1.0.73 — Kanal türe ve sunucunun ses sınıfına göre (critical: kriz tansiyonu / kritik ikaz).
+                  channel = GarminNotifHelper.resolveChannel(channel, type, data != null ? data.get("sound_class") : null);
 
                   if ((title == null || title.isEmpty()) && remoteMessage.getNotification() != null) {
                       title = remoteMessage.getNotification().getTitle();
@@ -5276,6 +5356,11 @@ jobs:
               }
 
               public class NotifBridge {
+                  @JavascriptInterface
+                  public boolean testNotifSound(String kind) {
+                      return GarminNotifHelper.showSoundTest(MainActivity.this, kind);
+                  }
+
                   @JavascriptInterface
                   public void saveActionToken(String token) {
                       GarminNotifHelper.saveActionToken(MainActivity.this, token);

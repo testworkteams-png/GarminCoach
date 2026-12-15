@@ -108,6 +108,9 @@ function makeDb(rows){
   assert.ok(quietDb.log.some(q=>q.op==="insert"));
   await quiet(quietDb,"u",{type:"BP_READING",title:"t",body:"b",payload:{bp_crisis:true}});
   assert.equal(pushes.length,1);
+  // Kriz tansiyonu telefonda kritik kanala gider (sound_class)
+  assert.equal(pushes[0].sound_class,"critical");
+  assert.equal(pushes[0].channel !== undefined,true);
 
   // 7) Günlük sınır doluysa mücadele push'u gitmez
   pushes.length=0;

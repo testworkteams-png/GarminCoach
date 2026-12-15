@@ -2442,6 +2442,8 @@ async function sendUserNotification(
         ...(notif.payload?.tab ? { tab: String(notif.payload.tab) } : {}),
         ...(notif.payload?.mode ? { mode: String(notif.payload.mode) } : {}),
         ...(notif.payload?.rehyd_ml != null ? { rehyd_ml: String(notif.payload.rehyd_ml) } : {}),
+        // v1.0.73 — Ses sınıfı: kriz tansiyonu ve kritik ikaz telefonda ayrı, belirgin sesli kanala gider (eski APK yok sayar).
+        ...(notif.payload?.bp_crisis || notif.payload?.critical ? { sound_class: "critical" } : {}),
         ...(notif.type === "WORKOUT_REPORT"
           ? {
               action_type: "WORKOUT_REPORT_ACTIONS",
@@ -4629,7 +4631,8 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
         title: `⚠️ ${firstName ? `${firstName}, ` : ""}Sağlık & Toparlanma Uyarısı (${redFlags.length})`,
         body: `${redFlags.map((f: any) => f.message).join(" · ")}. Bugün hafif tempoda kalman önerilir.`,
         report_date: ist.dateStr,
-        payload: { tab: "dashboard", kind: "red_flags" },
+        // v1.0.73 — Kritik bayrak varsa telefonda "Kritik sağlık uyarıları" kanalı (belirgin ses).
+        payload: { tab: "dashboard", kind: "red_flags", ...(redFlags.some((f: any) => f?.severity === "CRITICAL") ? { critical: true } : {}) },
         push: {
           title: `⚠️ Sağlık uyarısı${redFlags.length > 1 ? ` (${redFlags.length})` : ""}`,
           line1: String(redFlags[0]?.message || ""),

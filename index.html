@@ -2527,6 +2527,53 @@
               </div>
             </section>
 
+            <!-- v376 — Bildirim sesleri: kanal başına örnek bildirim (yalnız Android APK, GarminNativeNotif.testNotifSound) -->
+            <section class="st-group" id="notif-sounds-card" hidden>
+              <header class="st-group-head">
+                <div>
+                  <h3 class="st-group-title">Bildirim sesleri</h3>
+                  <p class="st-group-sub">Her tür kendi sesiyle gelir; dokun, örnek bildirimle dinle. Sesi telefonun bildirim ayarından değiştirebilirsin.</p>
+                </div>
+              </header>
+              <div class="toggle-list st-toggle-list">
+                <button type="button" class="toggle-row notif-sound-row" data-on-click="testNotifSound('critical')">
+                  <span class="st-toggle-copy">
+                    <span class="st-toggle-title">Kritik sağlık uyarısı</span>
+                    <span class="st-toggle-sub">Çok yüksek tansiyon, kritik ikaz · belirgin ses, uzun titreşim</span>
+                  </span>
+                  <span class="notif-sound-play" aria-hidden="true">Dinle ›</span>
+                </button>
+                <button type="button" class="toggle-row notif-sound-row" data-on-click="testNotifSound('meds')">
+                  <span class="st-toggle-copy">
+                    <span class="st-toggle-title">İlaç hatırlatıcısı</span>
+                    <span class="st-toggle-sub">Doz zamanı · iki notalı zil</span>
+                  </span>
+                  <span class="notif-sound-play" aria-hidden="true">Dinle ›</span>
+                </button>
+                <button type="button" class="toggle-row notif-sound-row" data-on-click="testNotifSound('measure')">
+                  <span class="st-toggle-copy">
+                    <span class="st-toggle-title">Ölçüm ve hatırlatıcı</span>
+                    <span class="st-toggle-sub">Tansiyon ölçümü, sağlık uyarısı, tartı · yumuşak tek ton</span>
+                  </span>
+                  <span class="notif-sound-play" aria-hidden="true">Dinle ›</span>
+                </button>
+                <button type="button" class="toggle-row notif-sound-row" data-on-click="testNotifSound('challenge')">
+                  <span class="st-toggle-copy">
+                    <span class="st-toggle-title">Mücadele</span>
+                    <span class="st-toggle-sub">Geçilme, dürtme, alkış · kısa ses</span>
+                  </span>
+                  <span class="notif-sound-play" aria-hidden="true">Dinle ›</span>
+                </button>
+                <button type="button" class="toggle-row notif-sound-row" data-on-click="testNotifSound('reports')">
+                  <span class="st-toggle-copy">
+                    <span class="st-toggle-title">Raporlar ve özetler</span>
+                    <span class="st-toggle-sub">Sabah, haftalık, antrenman raporu, AI özeti · sessiz, yalnız tepside</span>
+                  </span>
+                  <span class="notif-sound-play" aria-hidden="true">Dinle ›</span>
+                </button>
+              </div>
+            </section>
+
             <section class="st-group" id="scale-reminder-card">
               <header class="st-group-head">
                 <div>
