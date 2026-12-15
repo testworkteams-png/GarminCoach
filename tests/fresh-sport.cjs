@@ -13,6 +13,21 @@ module.exports = async page => {
       time_series:null,training_load:42,splits:{items:[{dist_m:1000,pace_s_km:300,elev_gain:4,elev_loss:7},
         {dist_m:1000,pace_s_km:310},{dist_m:300,pace_s_km:200}]}};
     state.activities = [act,{...act,activity_id:11,activity_type:"cycling",source_app:"manual",training_load:null,splits:null}];
+    const stored = [state.sessionWater,state.hydrationDay,state.waterLoaded,state.hydrationTodayMl,state.waterDays];
+    try {
+      state.sessionWater = [{activity_id:10,amount_ml:300,created_at:act.start_time_local}];
+      state.hydrationDay=today;
+      state.waterLoaded=true;
+      state.hydrationTodayMl=400;
+      state.waterDays={[today]:400};
+      const picker = document.getElementById("fm-activity");
+      picker.innerHTML='<option value="10">Test</option>';
+      picker.dispatchEvent(new Event("change",{bubbles:true}));
+      if (!document.getElementById("fm-water-session").textContent.includes("300 ml") ||
+          !document.getElementById("fm-water-total").textContent.includes("400 ml")) throw Error("Seans su kapsamı");
+    } finally {
+      [state.sessionWater,state.hydrationDay,state.waterLoaded,state.hydrationTodayMl,state.waterDays]=stored;
+    }
     state.workoutSubTab = "overview";
     state.workoutViewMode = "list";
     window.openProfileTab("workouts");

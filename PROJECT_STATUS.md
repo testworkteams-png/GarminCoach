@@ -9,7 +9,8 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** Yerel `vitalarc-shell-v351` ve `app-updater.js` → `v351`. Canlı v345.
+- **Güncel Service Worker Sürümü:** Yerel `vitalarc-shell-v352` ve `app-updater.js` → `v352`. Canlı v345.
+- **Yerel v352** · Spor kapsamı, dönem kıyası ve seans su kayıtları. Yayın yapılmadı.
 - **Yerel v351** · Uyku, ölçüm farkları ve bildirim filtresi. Yayın yapılmadı.
 - **Yerel v350** · Dönemli veri indirme ve PDF geçişi. Yayın yapılmadı.
 - **Yerel v349** · Tartı günleri, su ve hareket hatırlatmaları. Yayın yapılmadı.
@@ -761,6 +762,7 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **Yerel v352 · 2026-12-15 · Spor kapsamı, dönem kıyası ve seans su kayıtları** — 12, 13, 25, 26, 28, 29, 34–36 ve 50 kapsamında plan ve toparlanma, önceki rekor, seans ve günlük su dökümü, özel miktar, yük ve süre kapsamı, seçilen gün, kondisyon farkı, hava saatleri ve ortak gün karşılaştırması geliştirildi. JSC, kimlik, Chrome, Mücadele ve spor motoru geçti. Sahada veri ve görsel uyum ayrıca doğrulanmalı.
 - **Yerel v351 · 2026-12-15 · Uyku, ölçüm farkları ve bildirim filtresi** — 4, 5, 31–33 ve 38 için uyku puanı, ayrı dinlenik ve uyku nabzı, gece bağlamı, gün farkları, oksijen haftası ve okunmamış filtresi. Kaynakta uyku ortalama nabzı doğrulanamadığı için yoksa veri bekleniyor. Örnek evre çizelgesi, filtre, JSC, kimlik, Chrome ve Mücadele geçti.
 - **Yerel v350 · 2026-12-15 · Dönemli veri indirme ve PDF geçişi** — 73 için CSV ve JSON tarih kapsamı, bağlı tahliller, dönem içi alımların ilaç tanımları ve arşiv PDF ekranına geçiş. Tüm dönemler seçiminde PDF için 30 gün önerilir. Üyelik kontrolleri korundu. JSC, kimlik, Chrome dönem sınırı, eksik sayfa, PDF ve Mücadele geçti.
 - **Yerel v349 · 2026-12-15 · Tartı günleri, su ve hareket hatırlatmaları** — 20, 39, 40 için cihaza ve kullanıcıya özel haftanın günleri veya başlangıçtan 1–14 günlük aralık, sıradaki tartı, su için 30 dk erteleme ve bugün susturma, hareket için ara hedef ve bildirim örneği. JSC, kimlik, Chrome, Mücadele ve benzetilmiş telefon planı geçti. Gerçek bildirim teslimi bekliyor.

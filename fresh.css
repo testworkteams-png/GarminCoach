@@ -1113,3 +1113,4 @@ html[data-family="fresh"] #tab-dashboard :is(#immunity-radar-card.is-open .immun
 #notif-list .fh-tabs [aria-pressed=true] { background:var(--sea-accent); color:var(--sea-bg); }
 #fh-detail .fh-pair small { display:block; text-align:right; color:var(--sea-muted); padding-bottom:8px; }
 #fh-detail .fh-week-strip [data-fh] { overflow-wrap:anywhere; }
+#fm-water #fm-ml, #fm-export #fm-period { max-width:100%; min-width:0; min-height:44px; font:inherit; border:1px solid var(--sea-line); border-radius:12px; padding:8px; color:var(--sea-ink); background:var(--sea-bg); }

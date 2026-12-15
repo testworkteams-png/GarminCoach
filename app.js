@@ -10792,13 +10792,20 @@ const waterPanel = document.getElementById("fm-water");
 function waterSummary() {
   const goal = VitalArcWidgets.waterGoal(state);
   const ml = state.hydrationTodayMl;
-  document.getElementById("fm-water-total").textContent = state.waterLoaded && state.hydrationDay===getIstanbulTodayIso() && Number.isFinite(ml)
-    ? `Bugün ${ml} / ${goal.total} ml · Kalan ${Math.max(0,goal.total-ml)} ml · Temel ${goal.base} ml · Antrenman +${goal.sport} ml`
-    : "Bugünkü su kaydı bekleniyor";
-  document.getElementById("fm-water-week").textContent = "Son 7 gün · " + (Object.entries(state.waterDays || {}).sort().reverse()
-    .map(([d,ml]) => d.slice(5)+" · "+ml+" ml").join(" / ") || "Kayıt yok");
+  const ready = state.waterLoaded && state.hydrationDay===getIstanbulTodayIso() && Number.isFinite(ml);
+  const line = (label,value) => `<div class="fh-row"><span>${escapeHtml(label)}</span><strong>${Number(value)} ml</strong></div>`;
+  document.getElementById("fm-water-total").innerHTML = ready ?
+    line("Bugün",ml)+line("Temel hedef",goal.base)+line("Antrenman katkısı",goal.sport)+line("Toplam hedef",goal.total)+line("Kalan",Math.max(0,goal.total-ml)) :
+    "Bugünkü su kaydı bekleniyor";
+  const activity = document.getElementById("fm-activity").value;
+  const logs = (state.sessionWater || []).filter(r=>String(r.activity_id)===activity);
+  document.getElementById("fm-water-session").innerHTML = activity && ready ?
+    line("Günlük toplama dahil",logs.reduce((sum,r)=>sum+Number(r.amount_ml),0))+logs.map(r=>line(getIstanbulClockStr(r.created_at),r.amount_ml)).join("") : "";
+  document.getElementById("fm-water-week").innerHTML = ready ? Object.entries(state.waterDays || {}).sort().reverse()
+    .map(([d,v])=>line(fmtDateDmy(d),v)).join("") || "Kayıt yok" : "Kayıtlar bekleniyor";
   waterPanel.querySelector('[data-water="undo"]').disabled = !state.hydrationLastAdd;
 }
+document.getElementById("fm-activity").addEventListener("change",waterSummary);
 waterPanel.addEventListener("toggle", () => {
   if (!waterPanel.open) return;
   document.getElementById("fm-activity").innerHTML = '<option value="">Günlük kayıt</option>' + (state.activities || [])
@@ -10809,10 +10816,12 @@ waterPanel.addEventListener("toggle", () => {
 waterPanel.addEventListener("click", async ev => {
   const amount = ev.target.dataset.water;
   if (!amount || waterPanel.inert) return;
+  const input = document.getElementById("fm-ml");
+  if (amount==="custom" && (!input.value || !input.reportValidity())) return input.focus();
   waterPanel.inert = true;
   try {
     if (amount === "undo") await undoLastHydration();
-    else await addHydrationMl(Number(amount),document.getElementById("fm-activity").value,"app");
+    else await addHydrationMl(amount==="custom" ? input.valueAsNumber : Number(amount),document.getElementById("fm-activity").value,"app");
     waterSummary();
   } finally { waterPanel.inert = false; }
 });
@@ -11924,6 +11933,7 @@ window.logoutApp = async function () {
   state.latestTransfer = null;
   archiveSource.value = "all";
   state.waterDays = {};
+  state.sessionWater = [];
   state.hydrationLastAdd = null;
   waterPanel.open = false;
   state.selectedActivityId = null;

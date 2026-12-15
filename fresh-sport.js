@@ -92,8 +92,8 @@ window.VitalArcSport = (() => {
     const map = Object.fromEntries(Object.keys(hours).map(m=>[m,Math.min(100,Math.floor(hours[m]*100/48))]));
     return card(tomorrow ? "Yarın · Aynı saatte" : "Bugünün planı", btn("tomorrow",tomorrow?"Bugüne dön":"Yarını gör")+
       "<p>Son kayıt üzerinden 48 saatlik tahmin. Yarın için yeni seans olmadığı varsayılır.</p>"+
-      getStrengthPlan().map(p=>row(p.title,status(p.muscles))+btn("preset",p.title+" kaydet",p.id)).join(""))+
-      card("Bölgelere göre toparlanma",(Object.keys(map).length ? '<div class="fs-plan-map">'+btn("expand","İki yüzü büyüt")+renderDualAnatomySvg(map,"recovery")+'<output data-known="'+esc(Object.keys(map).join("|"))+'"></output></div>' : "")+
+      getStrengthPlan().map(p=>row(p.title,status(p.muscles))+btn("preset",p.title+" kaydet",p.id)).join("")+
+      "<h4>Bölgelere göre toparlanma</h4>"+(Object.keys(map).length ? '<div class="fs-plan-map">'+btn("expand","İki yüzü büyüt")+renderDualAnatomySvg(map,"recovery")+'<output data-known="'+esc(Object.keys(map).join("|"))+'"></output></div>' : "")+
         STRENGTH_MUSCLES.map(m=>row(m,known(map[m]) ? "%"+map[m] : "Kayıt yok")+
           (known(map[m]) ? `<progress aria-label="${esc(m)}" max="100" value="${map[m]}"></progress>` : "")).join(""));
   }
@@ -109,7 +109,7 @@ window.VitalArcSport = (() => {
             (value===old.value && known(reps) && known(old.reps) && reps>old.reps)) {
           const text = faster ? fmtRowingSplit500(a.duration_seconds,a.distance_meters) :
             num(value,unit)+(known(reps)?" · "+num(reps," tekrar"):"");
-          best.set(title,{title,a,value,reps,text,previous:old?.text,strength:unit===" kg"});
+          best.set(title,{title,a,value,reps,text,previous:old ? {date:day(old.a),text:old.text,delta:faster?num(Math.round((old.value-value)*500)," sn/500 m"):num(value-old.value,unit)} : null,strength:unit===" kg"});
         }
       };
       if (getWorkoutSportMode(a)==="strength") {
@@ -128,7 +128,7 @@ window.VitalArcSport = (() => {
       .sort((x,y)=>Date.parse(y.a.start_time_local)-Date.parse(x.a.start_time_local));
     return card("Yüklü seanslarda en iyiler",btn("record","Tümü")+btn("record","Branş","sport")+btn("record","Kuvvet","strength")+
       (entries.map(({a,title,text,previous},i)=>row((i===0?"Son rekor · ":"")+title,text)+
-        (previous ? row("Önceki rekor",previous) : "<small>İlk kayıt</small>")+sessions([a])).join("") || "<p>Karşılaştırılabilir kayıt yok.</p>"));
+        (previous ? row("Önceki rekor · "+fmtDateDmy(previous.date),previous.text)+row("Fark · "+fmtDateDmy(day(a)),previous.delta) : "<small>İlk kayıt</small>")+sessions([a])).join("") || "<p>Karşılaştırılabilir kayıt yok.</p>"));
   }
 
 
@@ -149,6 +149,7 @@ window.VitalArcSport = (() => {
     const load = Array.from({length:can("history_extended")?4:1},(_,i)=>{
       const from = shiftIsoDate(getMondayOfWeekIso(today()),-7*i);
       const group = acts.filter(a=>day(a)>=from && day(a)<=shiftIsoDate(from,6));
+      const timed = group.filter(a=>known(a.duration_seconds));
       const rated = group.filter(a=>known(a.training_load));
       const bySource = [...new Set(group.map(source))].map(name=>{
         const subset = group.filter(a=>source(a)===name);
@@ -156,19 +157,25 @@ window.VitalArcSport = (() => {
         return row(name+" · "+scored.length+"/"+subset.length+" puanlı",num(scored.length ? sum(scored,"training_load") : null," puan")+" · "+duration(sum(subset,"duration_seconds")));
       }).join("");
       return fold(fmtDateDmy(from)+" · "+num(rated.length?sum(rated,"training_load"):null," puan")+" · "+rated.length+"/"+group.length+" puanlı",
-        row("Puanlı seans",rated.length+" / "+group.length)+row("Kayıtlı süre",duration(sum(group,"duration_seconds")))+bySource+sessions(group));
+        row("Puanlı seans",rated.length+" / "+group.length)+row("Toplam yük · puanlı seanslar",num(rated.length?sum(rated,"training_load"):null," puan"))+row("Toplam süre · "+timed.length+" kayıt",duration(timed.length?sum(timed,"duration_seconds"):null))+bySource+sessions(group));
     }).join("");
     const readiness = extra(now).training_readiness;
     const caps = GarminProfile.resolveEffectiveCapabilities(state.settings || {},bio);
     const device = !isHcAccount() && caps.training_readiness!==false && readiness ?
       (known(readiness.score)?row("Garmin · Hazırlık",num(readiness.score," / 100")):"")+
       (known(readiness.recovery_time_min)?row("Kayıt anında toparlanma",num(readiness.recovery_time_min," dk")):"") : "";
-    const yesterday = bio.find(r=>r.log_date===shiftIsoDate(today(),-1));
+    const focusDay = selectedDay || today();
+    const focus = bio.find(r=>r.log_date===focusDay);
+    const yesterday = (state.biometrics || []).find(r=>r.log_date===shiftIsoDate(focusDay,-1));
     const compare = [["Uyku","sleep_seconds",""],["Gece HRV","hrv_nightly_avg"," ms"],["Dinlenik nabız","rhr"," bpm"]].map(([name,k,u])=>{
       const show = r => !known(r?.[k]) ? "—" : k==="sleep_seconds" ? duration(r[k]) : num(r[k],u);
-      return row(name,show(yesterday)+" → "+show(now));
+      return row(name,show(yesterday)+" → "+show(focus));
     }).join("");
-    const before = device+(device && readiness.timestamp ? row("Garmin kaydı",fmtIstanbulDateTime(readiness.timestamp)) : "")+bio.map(r=>row(fmtDateDmy(r.log_date),[duration(r.sleep_seconds),num(r.hrv_nightly_avg," ms"),num(r.rhr," bpm")].join(" · "))).join("");
+    const before = focusDay===today() ? device+(device && readiness.timestamp ? row("Garmin kaydı",fmtIstanbulDateTime(readiness.timestamp)) : "") : "";
+    const [latest,prev] = recent(can("history_extended")?90:7).filter(r=>r.vo2_max>0);
+    const condition = latest ? row(fmtDateDmy(latest.log_date),num(latest.vo2_max," ml/kg/dk"))+
+      (prev?row("Fark · "+fmtDateDmy(prev.log_date),(latest.vo2_max>prev.vo2_max?"+":"")+num(latest.vo2_max-prev.vo2_max," ml/kg/dk")):"")+
+      row("Aynı gün · Dinlenik nabız",num(latest.rhr," bpm")) : "Kayıt yok.";
     const fitness = (can("history_extended") ? [30,90] : [7]).map(n=>{
       const rows = recent(n).filter(r=>r.vo2_max>0);
       const first = rows.at(-1), last = rows[0];
@@ -180,15 +187,17 @@ window.VitalArcSport = (() => {
       return {date:r.log_date,active:r.active_kilocalories??met.active_kcal,total:met.total_kcal,base:met.bmr_kcal,sources:extra(r).kcal_sources};
     });
     const closed = calories.filter(c=>c.date!==today());
-    const sources = calories.filter(c=>c.date===today()).flatMap(c=>Object.entries(c.sources||{}));
-    const energy = (sources.length ? card("Bugünün kaynakları",sources.map(([pkg,v])=>row(activitySourceLabel(pkg),"Aktif "+num(v?.a," kcal")+" · Toplam "+num(v?.t," kcal"))).join("")) : "")+
+    const energyDay = calories.find(c=>c.date===focusDay);
+    const sources = calories.filter(c=>c.date===focusDay).flatMap(c=>Object.entries(c.sources||{}));
+    const energy = row(fmtDateDmy(focusDay),"Aktif "+num(energyDay?.active," kcal")+" · Toplam "+num(energyDay?.total," kcal"))+
+      (sources.length ? card("Günün kaynakları",sources.map(([pkg,v])=>row(activitySourceLabel(pkg),"Aktif "+num(v?.a," kcal")+" · Toplam "+num(v?.t," kcal"))).join("")) : "")+
       ["active","total","base"].map((k,i)=>row(["Aktif","Toplam","Bazal"][i]+" · "+closed.filter(c=>known(c[k])).length+" tam gün",num(average(closed,k)," kcal"))).join("")+
       calories.map(c=>fold(fmtDateDmy(c.date)+" · Aktif "+num(c.active," kcal"),row("Toplam",num(c.total," kcal"))+row("Bazal",num(c.base," kcal"))+
-        Object.entries(c.date===today()?{}:c.sources||{}).map(([pkg,v])=>row(activitySourceLabel(pkg),"Aktif "+num(v?.a," kcal")+" · Toplam "+num(v?.t," kcal"))).join(""))).join("");
-    return fold("Antrenman öncesi","Dün → Bugün"+compare+fold("Son 7 gün · Uyku, HRV ve nabız",before||"<p>Kayıt yok.</p>"))+
-      fold("Hava ve giyim",weather(now))+fold("Hedeflerim",targets)+
+        Object.entries(c.date===focusDay?{}:c.sources||{}).map(([pkg,v])=>row(activitySourceLabel(pkg),"Aktif "+num(v?.a," kcal")+" · Toplam "+num(v?.t," kcal"))).join(""))).join("");
+    return fold("Antrenman öncesi · "+fmtDateDmy(focusDay),"Önceki gün → Seçilen gün"+compare+before+fold("Son 7 gün",bio.map(r=>row(fmtDateDmy(r.log_date),[duration(r.sleep_seconds),num(r.hrv_nightly_avg," ms"),num(r.rhr," bpm")].join(" · "))).join("")))+
+      fold("Hava ve giyim · Bugün",weather(now))+fold("Hedeflerim",targets)+
       fold("Antrenman yükü · Tüm branşlar","Yüklü seanslar · Hafta başlangıcı"+load)+
-      fold("Kondisyon · VO₂ Max · "+num(recent(can("history_extended")?90:7).find(r=>r.vo2_max>0)?.vo2_max," ml/kg/dk"),"Tarihler kayıt günüdür. Aynı tahmin sonraki günlere taşınabilir."+fitness)+
+      fold("Kondisyon · VO₂ Max · "+num(latest?.vo2_max," ml/kg/dk"),condition+"<p>Tarihler kayıt günüdür. Aynı tahmin sonraki günlere taşınabilir.</p>"+fitness)+
       fold("Kalori · Son 7 gün","Ortalamalar bugünü dışarıda bırakır. Kaynaklar toplanmaz."+energy);
   }
 
@@ -203,7 +212,7 @@ window.VitalArcSport = (() => {
         row("Yağış · Rüzgâr",num(s.precip_prob," %")+" · "+num(s.wind_kmh," km/sa"))+
         "<p>"+wear+(s.precip_prob>=50?" ve yağmurluk":"")+"</p>";
     };
-    return "Bugün · TSİ"+[0,1].slice(0,slots.length).map(i=>`<label>Saat ${i+1}<select data-fs-select="weather">${slots.map((s,j)=>option(j,s.hour,i===j)).join("")}</select></label>
+    return "Bugün · TSİ"+[0,1].slice(0,slots.length).map(i=>`<label>Saat ${i+1}<select data-fs-select="weather">${slots.map((s,j)=>option(j,s.hour+" · "+num(s.temp_c," °C"),i===j)).join("")}</select></label>
       <div>${slots.map((s,j)=>`<div ${i===j?"":"hidden"}>${describe(s)}</div>`).join("")}</div>`).join("");
   }
 
@@ -275,7 +284,8 @@ window.VitalArcSport = (() => {
     el("rehydration-daily-badge").textContent = current && loaded ? "Bugün "+num(state.hydrationTodayMl," ml") : "";
     el("rehydration-panel").innerHTML = (target>0 ? row("Tahmini ek miktar",num(target," ml")) : "")+
       (current ? row("Seansa bağlı · Günlük toplama dahil",loaded ? num(sum(logs,"amount_ml")," ml") : "—")+
-        (loaded ? row("Bugünkü toplam",num(state.hydrationTodayMl," ml")) : "")+btn("water","250 ml ekle",a.activity_id)+(state.hydrationLastAdd?.activityId===Number(a.activity_id)?btn("unwater","Geri al",a.activity_id):"")
+        (loaded ? row("Bugünkü toplam",num(state.hydrationTodayMl," ml"))+
+          (logs.length ? fold("Seans kayıtları · "+logs.length,logs.map(r=>row(getIstanbulClockStr(r.created_at),num(r.amount_ml," ml"))).join("")) : "") : "")+btn("water","250 ml ekle",a.activity_id)+(state.hydrationLastAdd?.activityId===Number(a.activity_id)?btn("unwater","Geri al",a.activity_id):"")
         : "Su yalnız bugünkü seansa eklenebilir.");
   }
 
@@ -324,6 +334,7 @@ window.VitalArcSport = (() => {
     const acts = state.activities.filter(a=>day(a)>=from && day(a)<=end);
     const range = (f,t)=>fmtDateDmy(f)+(f===t?"":" – "+fmtDateDmy(t));
     const metrics = [["steps","Adım",""],["sleep_seconds","Uyku",""],["rhr","Dinlenik nabız"," bpm"],["hrv_nightly_avg","Gece HRV"," ms"]];
+    let highlight = "";
     const comparisons = metrics.map(([key,name,unit])=>{
       const fmt = v=>key==="sleep_seconds"?duration(v):num(v,unit);
       const a = cur.filter(r=>known(r[key])), b = prev.filter(r=>known(r[key]));
@@ -332,6 +343,7 @@ window.VitalArcSport = (() => {
       const left = average(matched.map(pair=>pair[0]),key), right = average(matched.map(pair=>pair[1]),key);
       const valid = matched.length>=(mode==="daily"?1:3);
       const trend = valid ? (left===right?"Aynı":left>right?"Daha yüksek":"Daha düşük") : "Ortak gün yetersiz";
+      if (!highlight && valid && left!==right) highlight = row(name+" · "+matched.length+" ortak gün",fmt(Math.abs(left-right))+" "+trend.toLocaleLowerCase("tr-TR"));
       const field = {steps:"steps",rhr:"rhr",sleep_seconds:"sleep",hrv_nightly_avg:"hrv"}[key];
       const sourceNames = r => {
         const names = extra(r).field_sources?.[field]?.s;
@@ -347,7 +359,7 @@ window.VitalArcSport = (() => {
     const sessionSummary = acts.length ? acts.length+" seans · "+duration(sum(acts,"duration_seconds")) : "Yüklü seans yok";
     const coach = mode==="daily" && ai("daily_ai") ? card("VitalArc Koç",btn("coach","Özet","ai-daily-insight-card")+
       btn("coach","Ölçümler","fs-measures")+(ai("ai_coach")?btn("coach","Sohbet","coach-question-input"):"")):"";
-    box.innerHTML = (mode==="daily"?finding():"")+card(range(from,end),`<strong>${sessionSummary}</strong>`+
+    box.innerHTML = (mode==="daily"?finding():"")+card(range(from,end),highlight+`<strong>${sessionSummary}</strong>`+
       (acts.length?fold("Yüklü seansları incele",sessions(acts)):"")+"<p>Günlük ortalamalar · Önceki dönem "+range(start,until)+'</p><div id="fs-measures">'+comparisons+'</div>')+coach;
   }
 
