@@ -24,9 +24,10 @@ from (
           ord,
           count(*) over () as total,
           greatest(1, ceil((count(*) over () - 1)::numeric / 26))::int as stride
-        from jsonb_array_elements(act.time_series->'route') with ordinality as r(elem, ord)
-        where jsonb_typeof(elem) = 'array'
-          and jsonb_array_length(elem) >= 2
+        from jsonb_array_elements(
+          case when jsonb_typeof(act.time_series->'route') = 'array' then act.time_series->'route' else '[]'::jsonb end
+        ) with ordinality as r(elem, ord)
+        where (case when jsonb_typeof(elem) = 'array' then jsonb_array_length(elem) else 0 end) >= 2
           and (elem->>0) ~ '^-?\d+(\.\d+)?$'
           and (elem->>1) ~ '^-?\d+(\.\d+)?$'
       ) p
@@ -40,10 +41,8 @@ from (
     ) as preview
   from public.activities act
   where act.route_preview is null
-    and jsonb_typeof(act.time_series->'route') = 'array'
-    and jsonb_array_length(act.time_series->'route') >= 2
+    and (case when jsonb_typeof(act.time_series->'route') = 'array' then jsonb_array_length(act.time_series->'route') else 0 end) >= 2
 ) sub
 where a.user_id = sub.user_id
   and a.activity_id = sub.activity_id
-  and sub.preview is not null
-  and jsonb_array_length(sub.preview) >= 2;
+  and (case when jsonb_typeof(sub.preview) = 'array' then jsonb_array_length(sub.preview) else 0 end) >= 2;
