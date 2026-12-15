@@ -1657,6 +1657,14 @@
     const status = form.querySelector('[role="status"]');
     const submit = form.querySelector('[type="submit"]');
     const filter = form.querySelector("select");
+    let selected;
+    if (fresh) for (const box of boxes) {
+      const button = document.createElement("button");
+      button.className = "scan-summary";
+      button.type = "button";
+      button.onclick = () => { selected = box; refresh(); };
+      box.querySelector("legend").append(button);
+    }
     function refresh() {
       const drafts = boxes.map((box,i) => {
         const r = { ...rows[i] };
@@ -1699,11 +1707,20 @@
         const signature = JSON.stringify([r,near]);
         if (box.dataset.signature !== signature) cb.checked = false;
         box.dataset.signature = signature;
+        if (fresh) {
+          box.dataset.missing = String(bad);
+          const tag = box.dataset.choice === "skip" ? "Atlandı" : bad ? "Eksik" : cb.checked ? "Seçildi" : near.length ? "Kontrol et" : "Hazır";
+          box.querySelector(".scan-summary").textContent = tag+" · "+describe(r).join(" · ");
+        }
         if (!box.contains(document.activeElement))
           box.hidden = filter.selectedIndex === 1 ? !bad : filter.selectedIndex === 2 && !near.length;
         if (!cb.disabled && cb.checked) chosen.push({user_id:uid, measured_at:new Date(ms).toISOString(), source:"screenshot_ai",
           systolic:r.systolic, diastolic:r.diastolic, pulse_bpm:r.pulse_bpm, origin_app:r.origin_app, measurement_location:r.measurement_location});
       });
+      if (fresh) {
+        if (!selected || selected.hidden) selected = boxes.find(b => !b.hidden && b.dataset.missing === "true") || boxes.find(b => !b.hidden);
+        boxes.forEach(b => b.querySelector(".scan-summary").setAttribute("aria-expanded",String(selected === b)));
+      }
       if (fresh) form.querySelector("[data-counts]").textContent = (rows.length-missing-uncertain-skipped)+" hazır · "+missing+" eksik · "+uncertain+" bekliyor · "+skipped+" atlandı";
       submit.disabled = !chosen.length;
       status.textContent = chosen.length + " / " + rows.length + " seçildi";

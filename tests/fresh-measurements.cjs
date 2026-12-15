@@ -8,7 +8,30 @@ module.exports = async function (page) {
     check(metric.open && metric.querySelectorAll("[data-day]").length === 7,"Ölçüm haftası");
     metric.querySelector('[data-day="3"]').click();
     check(metric.textContent.includes("Veri bekleniyor"),"Eksik gün");
-    metric.close();
+    await GarminLabs.initForUser(state.auth,null);
+    openLabModal();
+    const draft = document.querySelector("#lab-draft-body");
+    draft.querySelector(".lab-in-name").value = "Test";
+    const input = draft.querySelector(".lab-in-value");
+    input.value = "0";
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+    check(document.querySelector(".lab-progress").textContent.includes("0 eksik"),"Sıfır sonuç");
+    addLabDraftRow();
+    check(draft.querySelectorAll(".scan-summary[aria-expanded=true]").length===1 && draft.rows[1].dataset.missing==="true","Yeni test");
+    removeLabDraftRow(1);
+    check(draft.querySelector(".lab-in-value").value==="0","Sonucu koru");
+    closeLabModal();
+    VitalArcCardio.init({sb,getAuth:()=>state.auth,escapeHtml});
+    VitalArcHomeLayout.init({getSettings:()=>state.settings});
+    const prevLayout = state.settings.home_layout;
+    const from = sb.from;
+    try {
+      sb.from = () => ({update:() => ({eq:async () => ({error:null})})});
+      metric.querySelector("[data-pin]").click();
+      await new Promise(resolve => setTimeout(resolve,0));
+      const order = state.settings.home_layout.vitals;
+      check(order[0] === "sleep" && new Set(order).size === order.length,"Ölçüm sırası");
+    } finally { sb.from = from; state.settings.home_layout = prevLayout; }
     const old = { from:sb.from, can:VitalArcPlan.can, download:downloadTextBlob };
     const day = getIstanbulTodayIso();
     const tables = {
@@ -97,6 +120,10 @@ module.exports = async function (page) {
       await VitalArcCardio.uploadBpScreenshot(file);
       const form = document.querySelector("#bp-review");
       check(form,document.querySelector("#ecg-sheet-card")?.innerText || "Tarama");
+      const summaries = form.querySelectorAll(".scan-summary");
+      check(summaries[0].ariaExpanded === "true" && summaries[1].ariaExpanded === "false","Önce eksik");
+      summaries[1].click();
+      check(summaries[0].ariaExpanded === "false" && summaries[1].ariaExpanded === "true","Tek ölçümü düzenle");
       const checks = form.querySelectorAll('[type="checkbox"]');
       check(!saved.length && checks[0].disabled && !form.querySelector('[type="time"]').value,"Eksik saat");
       check(form.querySelector(".different") && !checks[1].checked,"Kaynak kıyası");

@@ -316,6 +316,7 @@
     if (!sb || !uid) throw new Error("Oturum bulunamadı.");
     const { error } = await sb.from("athlete_settings").update({ home_layout: value }).eq("user_id", uid);
     if (error) throw new Error(error.message || "Kaydedilemedi.");
+    if (uid !== C().getAuth?.()?.userId) return;
     const s = settings();
     if (s) s.home_layout = value;
   }
@@ -325,6 +326,20 @@
       window.renderDashboard?.();
     } catch (_) {}
     applyDom();
+  }
+
+  async function pinVital(key) {
+    if (!window.VitalArcFresh?.active() || !VIT_KEYS.includes(key)) return;
+    const d = currentDraft();
+    const prev = settings()?.home_layout ?? null;
+    const uid = C().getAuth?.()?.userId;
+    try {
+      await persist({ ...d, v:1, preset:null, hidden:d.hidden.filter(k => k !== "biometrics"),
+        vitals:fitVitals([key,...d.vitals]), updated_at:new Date().toISOString() });
+      if (uid !== C().getAuth?.()?.userId) return;
+      rerenderHome();
+      showUndo("Ölçüm ilk sıraya taşındı.", prev);
+    } catch (e) { C().toast?.("Kaydedilemedi · "+e.message); }
   }
 
   async function save() {
@@ -851,5 +866,5 @@
     if (typeof deps?.getSettings === "function") _getSettings = deps.getSettings;
   }
 
-  window.VitalArcHomeLayout = { init, enabled, apply, applyDom, open, openEdit, closeEdit, PRESETS, SECTIONS, VITALS, SIZES };
+  window.VitalArcHomeLayout = { init, enabled, pinVital, apply, applyDom, open, openEdit, closeEdit, PRESETS, SECTIONS, VITALS, SIZES };
 })();

@@ -301,6 +301,7 @@ window.VitalArcFresh = (() => {
           <i style="height:${values[i] == null ? 0 : Math.max(3,90*values[i]/Math.max(1,...values.filter(Number.isFinite)))}px"></i>${d.slice(-2)}</button>`).join("")}</div>
         <section class="fm-card">Önceki günler<p>${reference.length ? reference.length+" kayıtlı gün ortalaması · "+format(average) : "Karşılaştırma verisi yok"}${Number.isFinite(values[index]) && reference.length ? "<br>Fark · "+(delta<0?"−":delta>0?"+":"")+format(Math.abs(delta)) : ""}</p>${stages}</section>
         ${key === "today_live" ? "" : '<button type="button" class="btn" data-health-detail>Günü incele</button>'}
+        <button type="button" class="btn" data-pin>İlk sıraya taşı</button>
         <button type="button" data-graph class="btn btn-primary">Ayrıntılı grafiği aç</button>`;
     }
     const latestIndex = dates.indexOf(state.biometrics?.[0]?.log_date);
@@ -310,6 +311,7 @@ window.VitalArcFresh = (() => {
       if (!target) return;
       if (target.hasAttribute("data-day")) return draw(Number(target.dataset.day));
       metric.close();
+      if (target.hasAttribute("data-pin")) return VitalArcHomeLayout.pinVital(key);
       if (target.hasAttribute("data-health-detail")) {
         const day = metric.querySelector('[data-day][aria-pressed="true"]');
         VitalArcHealthDetail.open(key, dates[day.dataset.day]);

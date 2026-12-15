@@ -9,7 +9,8 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** Yerel `vitalarc-shell-v347` ve `app-updater.js` → `v347`. Canlı v345.
+- **Güncel Service Worker Sürümü:** Yerel `vitalarc-shell-v348` ve `app-updater.js` → `v348`. Canlı v345.
+- **Yerel v348** · Ölçüm sırası ve tarama listeleri. Yayın yapılmadı.
 - **Yerel v347** · Yönetici kontrollü Fresh betası. Yayın yapılmadı.
 - **Yerel v346** · Kart önizlemeli düzenleyici ve yedi günlük iptal takvimi. Yayın yapılmadı.
 - **Canlı v345 · 2026-12-14** — Web/PWA `d9cb37a`. GitHub Pages derlendi (`37.1` sn); `sw.js`, `app-updater.js` ve `fresh.css` canlı sitede SHA-256 eşleşmesiyle doğrulandı. Fresh yalnız sahip hesabında açık; Profesyonel korundu.
@@ -757,6 +758,7 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **Yerel v348 · 2026-12-15 · Ölçüm sırası ve tarama listeleri** — 2, 51, 68 için ilk sıraya alma ve geri alma, laboratuvarda eksik sayısı, taramalarda tek satır düzenleme. Tansiyon tekrar ve onay kontrolleri korundu. JSC, kimlik, Chrome ve Mücadele testleri geçti. Kamera ve gerçek katalog sahada doğrulanmalı.
 - **Yerel v347 · 2026-12-15 · Yönetici kontrollü Fresh betası** — Yönet → Fresh beta ile kullanıcı bazında açma ve kapatma. Doğrulanmış sahip veya aktif ve fresh_beta yetkili hesap, kişiye özel tercihler, veri yenilemede iptal kontrolü. Önce 20261215000001_fresh_flag_insert.sql uygulanmalı. Yerel PostgreSQL, yetki, Chrome, JSC, kimlik ve Mücadele kontrolleri geçti. Canlı DB ve kullanıcılar değişmedi.
 - **Yerel v346 · 2026-12-15 · Kart önizlemeli düzenleyici ve yedi günlük iptal takvimi** — 45 ve 70 için kartlar, hazır düzen ve kısayollar tek taslakta. İptal süresi talep öncesi ve bekleyen durumda TSİ ile gösteriliyor. Silme yetkisi değişmedi. JSC, kimlikler, şerit, Fresh, Mücadele ve üç genişlikte düzenleyici denemesi geçti. Tema testinde sabit bekleme yerine geçişin bitişi izleniyor.
 - **Canlı v345 · 2026-12-14 · Fresh sahip betası** — `d9cb37a` ile v345 web/PWA yayını tamamlandı. GitHub Pages derlemesi (`status: built`, 37.1 sn) ve canlı sitede `sw.js` (`vitalarc-shell-v345`), `app-updater.js` (`v345`) ve `fresh.css` SHA-256 eşleşmesiyle doğrulandı. Fresh yalnızca sahip oturumunda açık kalmaya devam ediyor.

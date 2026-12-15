@@ -1065,10 +1065,53 @@
     return rows;
   }
 
-  function renderDraft() {
+  function reviewRows(body, selected) {
+    const table = body.closest("table");
+    const rows = [...body.rows];
+    const count = document.createElement("p");
+    count.className = "lab-progress";
+    count.setAttribute("role","status");
+    table.parentElement.before(count);
+    function select(tr) {
+      for (const row of rows) row.querySelector(".scan-summary").setAttribute("aria-expanded",String(row === tr));
+    }
+    function update() {
+      let missing = 0;
+      for (const tr of rows) {
+        const name = tr.querySelector(".lab-in-name").value.trim();
+        const value = tr.querySelector(".lab-in-value").value;
+        const unit = tr.querySelector(".lab-in-unit").value.trim();
+        const incomplete = !name || !value;
+        if (incomplete) missing++;
+        tr.dataset.missing = String(incomplete);
+        tr.querySelector(".scan-summary").textContent = (incomplete ? "Eksik · " : "")+(name || "Test adı")+" · "+(value || "—")+" "+unit;
+      }
+      count.textContent = rows.length+" test · "+missing+" eksik";
+    }
+    for (const tr of rows) {
+      [...tr.cells].forEach((cell,i) => {
+        const label = ["Test","Sonuç","Birim","Ref. alt","Ref. üst","Kaldır"][i];
+        cell.dataset.label = label;
+        cell.querySelector("input,button").setAttribute("aria-label",label);
+      });
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "scan-summary";
+      btn.onclick = () => select(tr);
+      tr.insertCell(0).append(btn);
+    }
+    body.oninput = update;
+    update();
+    select(rows[selected] || rows.find(tr => tr.dataset.missing === "true") || rows[0]);
+  }
+
+  function renderDraft(selected) {
     const body = document.getElementById("lab-draft-body");
     if (!body || !st.draft) return;
+    document.querySelector("#lab-modal .lab-progress")?.remove();
+    body.oninput = null;
     body.innerHTML = st.draft.rows.map(rowHtml).join("");
+    if (window.VitalArcFresh?.active()) reviewRows(body,selected);
     const d = document.getElementById("lab-draft-date");
     const l = document.getElementById("lab-draft-lab");
     if (d) d.value = st.draft.report_date || (st.draft.source === "ai" ? "" : new Date().toISOString().slice(0, 10));
@@ -1109,7 +1152,8 @@
     st.draft.report_date = document.getElementById("lab-draft-date")?.value || null;
     st.draft.lab_name = document.getElementById("lab-draft-lab")?.value || "";
     st.draft.rows.push({ name: "", raw_name: "", value: null, unit: "", ref_low: null, ref_high: null });
-    renderDraft();
+    renderDraft(st.draft.rows.length-1);
+    document.querySelector("#lab-draft-body .scan-summary[aria-expanded=true]")?.focus();
   }
 
   function removeRow(i) {
