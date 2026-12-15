@@ -8319,7 +8319,11 @@ function renderNotifications() {
   if (!listEl) return;
 
   const fresh = VitalArcFresh.active();
-  const due = fresh ? FreshReminders.inbox() : "";
+  if (!fresh || !list.length) delete listEl.dataset.unread;
+  const onlyUnread = fresh && listEl.dataset.unread==="1";
+  const due = fresh && !onlyUnread ? FreshReminders.inbox() : "";
+  const filters = fresh ? `<div class="fh-tabs"><button type="button" class="btn" data-read-filter="0" aria-pressed="${!onlyUnread}">Tümü</button>
+    <button type="button" class="btn" data-read-filter="1" aria-pressed="${onlyUnread}">Okunmamış · ${unread}</button></div>` : "";
   if (!list.length) {
     listEl.innerHTML = due || `<p class="card-sub">Bildirim kutun temiz. Yeni uyku raporu veya antrenman geldiğinde burada görünecek.</p>`;
     return;
@@ -8328,6 +8332,12 @@ function renderNotifications() {
   if (listEl.dataset.delegated !== "1") {
     listEl.dataset.delegated = "1";
     listEl.addEventListener("click", (ev) => {
+      const filter = ev.target.closest("[data-read-filter]");
+      if (filter) {
+        listEl.dataset.unread = filter.dataset.readFilter;
+        renderNotifications();
+        return;
+      }
       const delBtn = ev.target?.closest?.("[data-notif-del]");
       if (delBtn) {
         window.deleteNotificationItem?.(ev, delBtn.getAttribute("data-notif-del") || "");
@@ -8347,7 +8357,8 @@ function renderNotifications() {
     return escapeHtml(String(text || "").replace(new RegExp("(^|\\s)"+name+"[,!]+\\s*","giu"),"$1"));
   };
   let priorDay;
-  listEl.innerHTML = due + (fresh ? [...list].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)) : list)
+  listEl.innerHTML = filters + due + (onlyUnread && !unread ? "<p>Okunmamış bildirim yok.</p>" : "") +
+    (fresh ? list.filter(n=>!onlyUnread || !n.read_at).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)) : list)
     .map((n) => {
       const timeStr = fmtIstanbulDateTime(n.created_at);
       const day = getIstanbulIsoForDate(n.created_at);

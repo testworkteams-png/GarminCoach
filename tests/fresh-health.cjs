@@ -12,7 +12,16 @@ module.exports = async page => {
     view.open("temp");
     check(dialog.textContent.includes("0 °C"),"Sıfır sapma");
     check(dialog.querySelector(".fh-pair").textContent.includes(shiftIsoDate(today,-1).slice(5)),"Önceki takvim günü");
+    const initial = state.biometrics[0];
+    state.biometrics[0] = {...initial,deep_sleep_seconds:1800,light_sleep_seconds:3600,rem_sleep_seconds:0,
+      raw_payload:{telemetry_extra:{sleep_insights:{stages_start:today+"T00:00:00Z",stages:[[1,0,3600],[2,3600,5400]]}}}};
+    view.open("sleep");
+    check(dialog.querySelector(".fm-card").textContent.toLowerCase().includes("puan") && dialog.querySelectorAll("details").length>=2,"Uyku evreleri ve puan");
+    view.open("resp");
+    check(dialog.querySelectorAll(".fh-week-strip button").length===7 && dialog.querySelectorAll(".fh-pair small").length===3,"Solunum farkları");
+    state.biometrics[0]=initial;
     view.open("heart");
+    check(dialog.textContent.includes("Uyku ortalaması · Veri bekleniyor"),"Eksik uyku nabzı");
     check(dialog.querySelector(".fh-trend") && dialog.textContent.includes("en yüksek"),"Nabız eğrisi");
     view.open("temp",shiftIsoDate(today,-3));
     check(dialog.textContent.includes("Veri bekleniyor"),"Eksik ölçüm");
@@ -137,9 +146,13 @@ module.exports = async page => {
       taken=true;
       VitalArcReminders.load=()=>({});
       VitalArcBpDoctor.loadPlan=()=>null;
-      state.notifications=[{created_at:new Date().toISOString(),id:"a",title:"a"},{created_at:new Date().toISOString(),id:"b",title:"b"}];
+      state.notifications=[{created_at:new Date().toISOString(),id:"a",title:"a"},{created_at:new Date().toISOString(),id:"b",title:"b",read_at:new Date().toISOString()}];
       renderNotifications();
-      check(q("#notif-list").querySelectorAll("h3").length===1,"Gün gün");
+      check(q("#notif-list").querySelectorAll("h3").length===1, "Gün gün");
+      q('[data-read-filter="1"]').click();
+      check(q("[data-notif-id=a]") && !q("[data-notif-id=b]"),"Okunmamış");
+      q('[data-read-filter="0"]').click();
+      check(q("[data-notif-id=b]"),"Tümü");
     } finally {
       [VitalArcReminders.load,VitalArcBpDoctor.loadPlan,GarminMeds.loaded,GarminMeds.slotsForDate,GarminBodyScale.reminderSettings,openManualScaleModal,VitalArcCardio.getBpLogs,GarminLabs.getSeries,GarminBodyScale.getRecords]=saved;
       state.notifications=[];

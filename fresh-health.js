@@ -118,6 +118,14 @@ window.VitalArcHealthDetail = (() => {
     const src = extra.field_sources?.[field]?.s?.join(" + ") || extra.field_sources?.[({hr:"rhr",resp:"spo2",temp:"skin_temp",bb:"body_battery"}[k] || k)]?.s?.join(" + ") || extra.source_app || r.raw_payload?.source_app;
     let html = `<label>Gün<input type="date" data-field="date" max="${today()}" value="${date}"></label>`;
     if (k==="sleep" && tab===2) return html+findings();
+    if (k==="hr") {
+      const si = extra.sleep_insights;
+      html += card("Nabız · "+e(date), row((extra.rhr_estimated ? "Tahmini dinlenik · " : "Dinlenik · ")+(src || "Kaynak belirtilmemiş"),fmt(v))+
+        row("Uyku ortalaması · "+(Number.isFinite(si?.avg_hr) ? si.source_app || "Uyku kaydı" : "Veri bekleniyor"),fmt(si?.avg_hr)));
+    }
+    if (k==="hrv") html += card("Gece · "+e(date),row("Uyku süresi",duration(r.sleep_seconds))+action("night:"+date,"Uykuya geç"));
+    if (k==="resp") html += '<div class="fh-week-strip">'+days(7).reverse().map(d=>
+      action("date:"+d.log_date,d.log_date.slice(8)+" · "+number(d.spo2_avg,"%"),date===d.log_date)).join("")+"</div>";
     if ((k==="sleep" && tab===1) || k==="hr") {
       html += ranges();
       if (k==="hr") html += trend(days(range).reverse().map(p=>p.rhr)," bpm");
@@ -142,12 +150,12 @@ window.VitalArcHealthDetail = (() => {
         `<div class="fh-battery" role="img" aria-label="Enerji seviyesi ${filled*5}%">${segs}</div>`+
         `<div class="fh-battery-meta"><span>En düşük <strong>${e(number(low))}</strong></span><span>En yüksek <strong>${e(number(high))}</strong></span></div>`+
         `<p>${Number.isFinite(cur) ? e(src || "Cihaz değeri") : "Veri bekleniyor"+(last?" · Son kayıt "+e(last.log_date):"")}</p>`);
-    } else {
-      html += card(name,
+    } else if (k!=="hr") {
+      html += card(k==="temp" ? "Cilt sıcaklığı · Referanstan sapma" : name,
         `<div class="fh-value">${fmt(v)}</div><p>${Number.isFinite(v) ? e(src || "Kaynak belirtilmemiş") : "Veri bekleniyor"+(last?" · Son kayıt "+e(last.log_date):"")}</p>`+
-        (k==="hr" && extra.rhr_estimated ? "<p>Tahmini nabız</p>" : "")+
+        (k==="sleep" ? row(String(state.settings?.device_brand || "garmin").toLowerCase()!=="garmin" ? "Tahmini puan" : "Puan",number(r.sleep_score)) : "")+
         (avg==null ? "" : row("Önceki "+values.length+" gün ort.",fmt(avg))+
-        (Number.isFinite(v)?row("Değişim",(diff>0?"+":diff<0?"−":"")+fmt(Math.abs(diff))):"")));
+        (Number.isFinite(v)?row("Ortalamadan fark",(diff>0?"+":diff<0?"−":"")+fmt(Math.abs(diff))):"")));
     }
     if (k==="sleep") {
       const bed = days(7).map(sleepBedMinutes).filter(Number.isFinite);
@@ -162,9 +170,8 @@ window.VitalArcHealthDetail = (() => {
         return periods ? `<details><summary>${name} · ${duration(phases[i])}</summary>${periods}</details>` : row(name,duration(phases[i]));
       }).join("");
       const bedTime = (sleepTsMs(si.sleep_end_gmt)-sleepTsMs(si.sleep_start_gmt))/1000;
-      const estimated = String(state.settings?.device_brand || "garmin").toLowerCase()!=="garmin";
       html += card("Aynı gün",row("Dinlenik nabız",number(r.rhr," bpm"))+row("Ortalama SpO₂",number(r.spo2_avg," %")))+
-        card("Evreler",graph+spans+row("Yatakta",duration(bedTime>0?bedTime:null))+row(estimated?"Tahmini puan":"Puan",number(r.sleep_score)))+
+        card("Evreler",graph+spans+row("Yatakta",duration(bedTime>0?bedTime:null)))+
         card("Kişisel Uyku Ritmi",row("Yatış",sleepClock(sleepTsMs(extra.sleep_insights?.sleep_start_gmt)) || "—")+
         (bed.length>=2 ? row(bed.length+" gece · ortalama yatış",clock(Math.round(mean(bed)))) : "<p>Yatış saatleri bekleniyor.</p>"));
     }
@@ -179,10 +186,12 @@ window.VitalArcHealthDetail = (() => {
         pairs.map(id=>{
           const [title,col,suffix] = fields[id] || extraFields[id];
           const display = p => id==="sleep" ? duration(p[col]) : number(p[col],suffix);
-          return render(title,display(previous),display(r));
+          const change = r[col]-previous[col];
+          const delta = Number.isFinite(r[col]) && Number.isFinite(previous[col]) ?
+            (change>0?"+":change<0?"−":"")+(id==="sleep"?duration(Math.abs(change)):number(Math.abs(change),suffix)) : "—";
+          return render(title,display(previous),display(r))+`<small>Önceki günden fark · ${e(delta)}</small>`;
         }).join("")+"</section>";
     }
-    if (k==="hrv") html += action("night:"+date,"Uykuya geç");
     if (k==="bb") html += card("Stres dengesi",row("Günlük stres",number(r.stress_avg))+row("Uyku stresi",number(r.sleep_stress_avg)))+action("stress","Stresi incele");
     if (k==="temp") html += "<p>Cihazın bildirdiği sıcaklık sapması.</p>";
     return html+(k==="temp"?"":action("graph:"+(k==="resp"?"resp_spo2":k),"Ayrıntılı grafik"));

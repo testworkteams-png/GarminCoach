@@ -1110,3 +1110,6 @@ html[data-family="fresh"] #tab-dashboard :is(#immunity-radar-card.is-open .immun
 #fr-days button { flex:1; min-height:44px; padding:6px; }
 #fr-days [aria-pressed=true] { color:var(--sea-bg); background:var(--sea-accent); }
 #fr-options #fr-period { width:5em; }
+#notif-list .fh-tabs [aria-pressed=true] { background:var(--sea-accent); color:var(--sea-bg); }
+#fh-detail .fh-pair small { display:block; text-align:right; color:var(--sea-muted); padding-bottom:8px; }
+#fh-detail .fh-week-strip [data-fh] { overflow-wrap:anywhere; }
