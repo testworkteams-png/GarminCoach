@@ -60,8 +60,8 @@ def edge():
             require('node:child_process').execFileSync(process.execPath,
               ['--check', '--input-type=module'], {input, stdio: ['pipe','inherit','inherit']});
         """, file)
-    for test in ("account-engine", "fresh-challenge-rounds", "fresh-push", "fresh-sport-engine",
-                 "manual-biometrics", "measurement-engine", "notif-rules"):
+    for test in ("account-engine", "fresh-challenge-rounds", "fresh-push", "feedback-triage",
+                 "fresh-sport-engine", "manual-biometrics", "measurement-engine", "notif-rules"):
         run("node", f"tests/{test}.cjs")
     run(sys.executable, "tests/scale-transfer.py")
 

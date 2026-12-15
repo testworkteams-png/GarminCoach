@@ -163,7 +163,7 @@ const fs = require("node:fs");
       const menu = document.querySelector("#fresh-menu");
       assertMenu();
       function assertMenu() {
-        if (!menu.offsetHeight || menu.querySelectorAll("strong").length !== 5 || document.querySelector(".me-logout-btn").offsetHeight) throw Error("Sen ana menü");
+        if (!menu.offsetHeight || menu.querySelectorAll("strong").length !== 6 || document.querySelector(".me-logout-btn").offsetHeight) throw Error("Sen ana menü");
       }
       for (const item of menu.querySelectorAll("[data-me-page]")) {
         item.click();

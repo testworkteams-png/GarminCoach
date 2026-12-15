@@ -240,7 +240,8 @@
   function showPage(key) {
     hub.classList.toggle("me-inside", !!key);
     hub.querySelectorAll("[data-me-pane]").forEach(el => el.classList.toggle("me-current", el.dataset.mePane === key));
-    if (key) up.focus();
+    if (key === "feedback") fbText.focus();
+    else if (key) up.focus();
   }
   function goBack() {
     const current = hub.querySelector(".me-current");
@@ -301,6 +302,41 @@
     }
     const hit = t.closest("[data-me-hit]");
     if (hit) openHit(Number(hit.getAttribute("data-me-hit")));
+  });
+
+  // v381 — Geri bildirim: kısa onay yalnız satırın alt yazısında; sınıflama sunucuda ve kullanıcıya gösterilmez.
+  const fbText = document.getElementById("me-fb-text");
+  const fbSend = document.getElementById("me-fb-send");
+  const fbStatus = document.getElementById("me-fb-status");
+  const FB_IDLE = fbStatus.textContent;
+  let fbBusy = false;
+  function fbSync() {
+    const n = fbText.value.trim().length;
+    document.getElementById("me-fb-count").textContent = fbText.value.length + "/1000";
+    fbSend.disabled = fbBusy || n < 3;
+  }
+  fbText.addEventListener("input", () => {
+    if (!fbBusy) fbStatus.textContent = FB_IDLE;
+    fbSync();
+  });
+  fbSend.addEventListener("click", async () => {
+    if (fbSend.disabled) return;
+    fbBusy = true;
+    fbSync();
+    fbStatus.textContent = "Gönderiliyor…";
+    let msg;
+    try {
+      const res = await apiCall({ action: "submitAppFeedback", text: fbText.value, app_version: window.__VITALARC_SW_VERSION || null });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) throw new Error(json.error || "Gönderilemedi.");
+      fbText.value = "";
+      msg = "Teşekkürler, ekibe iletildi";
+    } catch (err) {
+      msg = err instanceof TypeError || !err?.message ? "Gönderilemedi. Bağlantını kontrol edip yeniden dene." : err.message;
+    }
+    fbBusy = false;
+    fbSync();
+    fbStatus.textContent = msg;
   });
 
   document.addEventListener("input", (ev) => {

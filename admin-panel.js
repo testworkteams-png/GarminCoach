@@ -17,6 +17,7 @@
     { id: "invites", label: "Davetler", icon: "ticket" },
     { id: "database", label: "Veritabanı", icon: "db" },
     { id: "ai", label: "Yapay Zekâ", icon: "spark" },
+    { id: "feedback", label: "Geri bildirim", icon: "chat" },
     { id: "system", label: "Sistem", icon: "cog" },
   ];
   const TAB_KEY = "vitalarc-admin-tab";
@@ -163,6 +164,7 @@
     check: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
     search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
     chevron: '<polyline points="9 18 15 12 9 6"/>',
+    chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
     spark: '<path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/><path d="M19 3v4M17 5h4"/>',
   };
   function ic(name, cls = "adm-ic") {
@@ -547,7 +549,7 @@
   function renderView() {
     const el = document.getElementById("adm-view");
     if (!el) return;
-    const map = { overview: viewOverview, users: viewUsers, invites: viewInvites, database: viewDatabase, ai: viewAi, system: viewSystem };
+    const map = { overview: viewOverview, users: viewUsers, invites: viewInvites, database: viewDatabase, ai: viewAi, feedback: viewFeedback, system: viewSystem };
     el.innerHTML = (map[_state.tab] || viewOverview)();
   }
 
@@ -1634,9 +1636,91 @@
     if (_state.tab === "ai") renderView();
   }
 
+  // v381 — "Geri bildirim" sekmesi: YZ sınıfına göre gruplar. Silme yalnız yönetici onayıyla; saçma işaretliler toplu temizlenir.
+  const FB_GROUPS = [
+    { id: "fits", title: "Uygun", sub: "Uygulamayla ilgili, anlaşılır", tone: "ok" },
+    { id: "unclear", title: "Belirsiz", sub: "İlgili olabilir ama net değil", tone: "info" },
+    { id: "pending", title: "Beklemede", sub: "YZ henüz sınıflamadı", tone: "warn" },
+    { id: "nonsense", title: "Saçma veya tutarsız", sub: "YZ ya da kural işaretledi; onayınla silinir", tone: "crit" },
+  ];
+  const FB_KIND = { hata: "Hata", ozellik: "Özellik isteği", tasarim: "Tasarım", veri: "Veri / eşitleme", diger: "Diğer" };
+  const FB_FEASIBLE = { yes: "Yapılabilir", partly: "Kısmen yapılabilir", no: "Yapılamaz" };
+
+  async function loadFeedback(force) {
+    if (_state.fbLoading && !force) return;
+    _state.fbLoading = true;
+    try {
+      _state.fb = (await callApi({ action: "adminListFeedback" })).items || [];
+      _state.fbErr = null;
+    } catch (e) {
+      _state.fbErr = String(e?.message || e);
+      _state.fb = [];
+    } finally {
+      _state.fbLoading = false;
+    }
+    if (_state.tab === "feedback") renderView();
+  }
+
+  async function fbReclassify(id) {
+    try {
+      const { item } = await callApi({ action: "adminReclassifyFeedback", feedback_id: id });
+      const row = (_state.fb || []).find((r) => r.id === id);
+      if (row) Object.assign(row, item);
+    } catch (e) {
+      window.alert(e?.message || "Sınıflanamadı.");
+    }
+    if (_state.tab === "feedback") renderView();
+  }
+
+  async function fbDelete(ids, question) {
+    if (!ids.length || !window.confirm(question)) return;
+    try {
+      await callApi({ action: "adminDeleteFeedback", feedback_ids: ids });
+      _state.fb = (_state.fb || []).filter((r) => !ids.includes(r.id));
+    } catch (e) {
+      window.alert(e?.message || "Silinemedi.");
+    }
+    if (_state.tab === "feedback") renderView();
+  }
+
+  function viewFeedback() {
+    if (_state.fb == null && !_state.fbLoading) loadFeedback();
+    const refresh = `<button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.loadFeedback(true)">Yenile</button>`;
+    if (_state.fbErr) return section("Geri bildirimler", "", `<div class="adm-empty is-crit">${ic("alert")}<div><strong>Liste alınamadı</strong><p>${esc(_state.fbErr)}</p></div></div>`, refresh);
+    const list = _state.fb;
+    if (list == null) return section("Geri bildirimler", "", `<div class="adm-skel adm-skel-block"></div>`, refresh);
+    if (!list.length) return section("Geri bildirimler", "Sen → Geri bildirim ekranından gelenler", `<div class="adm-allgood">${ic("check")}<span>Henüz geri bildirim yok.</span></div>`, refresh);
+    let first = true;
+    return FB_GROUPS.map((g) => {
+      const rows = list.filter((r) => r.status === g.id);
+      if (!rows.length) return "";
+      const lead = first ? refresh : "";
+      first = false;
+      const items = rows
+        .map((r) => {
+          const meta = [r.display_name || "Kullanıcı", fmtRel(r.created_at), r.app_version, FB_KIND[r.kind], FB_FEASIBLE[r.feasible]]
+            .filter(Boolean)
+            .map(esc)
+            .join(" · ");
+          const id = esc(r.id);
+          return `<li class="adm-issue is-${g.tone}">
+            <span class="adm-issue-dot"></span>
+            <div class="adm-issue-copy">${r.ai_summary ? `<strong>${esc(r.ai_summary)}</strong>` : ""}<span>${meta}</span>
+              <p class="adm-fb-body">${esc(r.body)}</p>${r.ai_reason ? `<span>${r.classified_by === "rule" ? "Kural" : "YZ"}: ${esc(r.ai_reason)}</span>` : ""}</div>
+            ${g.id === "pending" ? `<button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.fbReclassify('${id}')">Sınıfla</button>` : ""}
+            <button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.fbDeleteOne('${id}')">Sil</button>
+          </li>`;
+        })
+        .join("");
+      const purge = g.id === "nonsense" ? `<button type="button" class="btn btn-sm" data-on-click="window.GarminAdmin.fbPurgeFlagged()">İşaretlileri temizle (${rows.length})</button>` : "";
+      return section(`${esc(g.title)} · ${rows.length}`, esc(g.sub), `<ul class="adm-issues">${items}</ul>`, purge + lead);
+    }).join("");
+  }
+
   // v200 — "Yapay Zekâ" sekmesi: ai_usage_events özetleri (model, özellik, kullanıcı, hata, maliyet) + model fiyatları.
   const AI_FEATURE_LABELS = {
     daily_insight: "Günlük YZ içgörüsü",
+    feedback_triage: "Geri bildirim sınıflama",
     daily_coach: "Sabah koç notu",
     workout_analysis: "Antrenman analizi",
     weekly_report: "Haftalık strateji",
@@ -2499,6 +2583,13 @@
     loadHcDiag,
     loadUserDebug,
     loadAiTier,
+    loadFeedback,
+    fbReclassify,
+    fbDeleteOne: (id) => fbDelete([id], "Bu geri bildirim silinsin mi? Geri alınamaz."),
+    fbPurgeFlagged: () => {
+      const ids = (_state.fb || []).filter((r) => r.status === "nonsense").map((r) => r.id);
+      fbDelete(ids, `YZ'nin saçma veya tutarsız işaretlediği ${ids.length} geri bildirim silinsin mi? Geri alınamaz.`);
+    },
     loadAiDash,
     loadLayoutStats,
     loadFunnel,

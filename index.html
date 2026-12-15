@@ -3180,6 +3180,7 @@
           <button type="button" data-me-page="personal"><i data-me-icon="personal"></i><span><strong>Kişiselleştirme</strong><small>Tema, ana ekran, hedefler ve konum</small></span></button>
           <button type="button" data-on-click="openMeSettings('notifications')"><i data-me-icon="notifications"></i><span><strong>Bildirimler</strong><small>Hatırlatıcılar ve uyarı eşikleri</small></span></button>
           <button type="button" data-on-click="openMeSettings('account')"><i data-me-icon="account"></i><span><strong>Hesap ve gizlilik</strong><small>Üyelik, şifre, veriler ve güncellemeler</small></span></button>
+          <button type="button" data-me-page="feedback"><i data-me-icon="feedback"></i><span><strong>Geri bildirim</strong><small>Hata, öneri veya istek yaz</small></span></button>
           <button type="button" data-me-page="advanced">Gelişmiş</button>
         </nav>
         <button type="button" class="fresh-only" data-me-pane="devices" data-on-click="openMeSettings('connections')">Bağlantıları yönet ›</button>
@@ -3217,6 +3218,14 @@
             </div>
             <span class="quick-action-chevron" aria-hidden="true">›</span>
           </button>
+          <button type="button" class="quick-action-item" data-me-page="feedback">
+            <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+            <div class="quick-action-body">
+              <strong>Geri bildirim</strong>
+              <span>Hata, öneri veya istek yaz</span>
+            </div>
+            <span class="quick-action-chevron" aria-hidden="true">›</span>
+          </button>
           <button type="button" id="me-row-admin" class="quick-action-item hidden" data-tab="admin">
             <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
             <div class="quick-action-body">
@@ -3225,6 +3234,24 @@
             </div>
             <span class="quick-action-chevron" aria-hidden="true">›</span>
           </button>
+        </div>
+
+        <!-- v381 — Geri bildirim (me-hub.js → garmin-coach-engine submitAppFeedback) -->
+        <div data-me-pane="feedback" id="me-feedback">
+          <h3 class="me-group-title">Geri bildirim</h3>
+          <p class="card-sub" id="me-fb-hint">Aksayan bir şey, istediğin bir özellik ya da bir fikir yaz. Kişisel sağlık değerlerini paylaşman gerekmez.</p>
+          <textarea id="me-fb-text" rows="6" maxlength="1000" aria-describedby="me-fb-hint me-fb-count" placeholder="Örn. Uyku grafiğinde haftaları kıyaslayabilmek isterim."></textarea>
+          <div class="me-fb-count mono" id="me-fb-count">0/1000</div>
+          <div class="me-group-card quick-actions-list">
+            <button type="button" class="quick-action-item" id="me-fb-send" disabled>
+              <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></span>
+              <div class="quick-action-body">
+                <strong>Gönder</strong>
+                <span id="me-fb-status" aria-live="polite">Ekip okur; anlamsız metinler otomatik ayıklanır</span>
+              </div>
+              <span class="quick-action-chevron" aria-hidden="true">›</span>
+            </button>
+          </div>
         </div>
 
         <button type="button" data-me-pane="advanced" class="btn me-logout-btn" data-on-click="logoutApp()">Oturumu kapat</button>

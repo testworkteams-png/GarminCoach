@@ -14,6 +14,7 @@ import {
   aiAllowedForTier,
 } from "../_shared/ai-client.ts";
 import { buildSurveyPromptNote, type GoalFeature } from "../_shared/goal-templates.ts";
+import { buildFeedbackPrompt, cleanFeedbackText, normalizeTriage, ruleVerdict } from "../_shared/feedback-triage.ts";
 import {
   CAPPED_TYPES,
   DAILY_PUSH_CAP,
@@ -258,6 +259,32 @@ async function listAdminUserIds(supabase: any): Promise<string[]> {
     for (const r of data || []) if (r?.user_id) ids.add(String(r.user_id));
   } catch (_) {}
   return [...ids];
+}
+
+// v381 — Geri bildirim sınıflaması: bariz anlamsız metin kuralla, diğerleri ortak YZ havuzuyla (kullanıcının paketi ve
+// kişisel anahtarı kullanılmaz). YZ yanıt vermezse kayıt "pending" kalır; yönetici yeniden sınıflayabilir.
+async function triageAppFeedback(supabase: any, id: string, text: string, userId: string | null) {
+  const rule = ruleVerdict(text);
+  let patch: Record<string, unknown> | null = rule
+    ? { status: "nonsense", kind: null, feasible: null, ai_summary: null, ai_reason: rule.reason, classified_by: "rule" }
+    : null;
+  if (!patch) {
+    const res = await callAiJson(withPlanTier(resolveUserAiConfig(null), "pro"), {
+      prompt: buildFeedbackPrompt(text),
+      temperature: 0,
+      maxOutputTokens: 300,
+      timeoutMs: 12000,
+      totalDeadlineMs: 20000,
+      usage: { userId, feature: "feedback_triage" },
+    });
+    const t = res.ok ? normalizeTriage(res.data) : null;
+    if (t) patch = { ...t, classified_by: "ai" };
+  }
+  if (!patch) return null;
+  patch.classified_at = new Date().toISOString();
+  const { error } = await supabase.from("app_feedback").update(patch).eq("id", id);
+  if (error) throw new Error(error.message);
+  return patch;
 }
 
 async function isAdminUser(supabase: any, authUser: any): Promise<boolean> {
@@ -6195,6 +6222,30 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    // v381 — Sen → Geri bildirim. Kayıt önce yazılır, sınıflama yanıttan sonra (mümkünse) çalışır; kullanıcıya sonuç gösterilmez.
+    if (action === "submitAppFeedback") {
+      if (!authUser) return reply({ ok: false, error: "Oturum gerekli." }, 401);
+      const text = cleanFeedbackText(body?.text);
+      if (text.length < 3) return reply({ ok: false, error: "Geri bildirim çok kısa." }, 400);
+      const { count } = await supabase
+        .from("app_feedback")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", authUser.id)
+        .gte("created_at", new Date(Date.now() - 86400000).toISOString());
+      if ((count || 0) >= 5) return reply({ ok: false, error: "Bugünlük geri bildirim sınırı doldu. Yarın yeniden yazabilirsin." }, 429);
+      const { data: row, error: fbErr } = await supabase
+        .from("app_feedback")
+        .insert({ user_id: authUser.id, body: text, app_version: String(body?.app_version || "").slice(0, 24) || null })
+        .select("id")
+        .single();
+      if (fbErr || !row) return reply({ ok: false, error: "Geri bildirim kaydedilemedi." }, 500);
+      const fbTask = triageAppFeedback(supabase, row.id, text, authUser.id).catch((e: any) => console.error("feedback triage failed", e));
+      const fbRt = (globalThis as any).EdgeRuntime;
+      if (fbRt && typeof fbRt.waitUntil === "function") fbRt.waitUntil(fbTask);
+      else await fbTask;
+      return reply({ ok: true });
+    }
+
     if (action.startsWith("admin")) {
       const adminAllowed = await isAdminUser(supabase, authUser);
       if (!adminAllowed) {
@@ -6203,6 +6254,40 @@ Deno.serve(async (req: Request) => {
 
       // v133 — Güncelleme bildirimini (İndir · Ertele · Atla) yalnızca yöneticinin kendi cihazına test olarak gönderir.
       // Kod, yüklü APK'dan bir fazla gösterilir ki cihaz bildirimi bastırmasın; İndir son yayımlanan APK'yı indirir.
+      // v381 — Geri bildirim incelemesi: liste, yeniden sınıflama ve onaylı silme (yalnız gönderilen kimlikler).
+      if (action === "adminListFeedback") {
+        const { data: items, error: lErr } = await supabase
+          .from("app_feedback")
+          .select("id,user_id,body,app_version,status,kind,feasible,ai_summary,ai_reason,classified_by,classified_at,created_at")
+          .order("created_at", { ascending: false })
+          .limit(200);
+        if (lErr) return reply({ ok: false, error: lErr.message }, 500);
+        const uids = [...new Set((items || []).map((r: any) => r.user_id))];
+        const { data: names } = uids.length
+          ? await supabase.from("athlete_settings").select("user_id,display_name").in("user_id", uids)
+          : { data: [] };
+        const nameOf = new Map((names || []).map((n: any) => [n.user_id, n.display_name]));
+        return reply({ ok: true, items: (items || []).map((r: any) => ({ ...r, display_name: nameOf.get(r.user_id) || null })) });
+      }
+
+      if (action === "adminReclassifyFeedback") {
+        const id = String(body?.feedback_id || "");
+        if (!HC_UUID_RE.test(id)) return reply({ ok: false, error: "Geçersiz kayıt." }, 400);
+        const { data: row } = await supabase.from("app_feedback").select("id,user_id,body").eq("id", id).maybeSingle();
+        if (!row) return reply({ ok: false, error: "Kayıt bulunamadı." }, 404);
+        const patch = await triageAppFeedback(supabase, row.id, row.body, row.user_id);
+        if (!patch) return reply({ ok: false, error: "YZ şu an yanıt vermedi. Kayıt beklemede kaldı." }, 503);
+        return reply({ ok: true, item: { id, ...patch } });
+      }
+
+      if (action === "adminDeleteFeedback") {
+        const ids = Array.isArray(body?.feedback_ids) ? body.feedback_ids.map(String).filter((x: string) => HC_UUID_RE.test(x)) : [];
+        if (!ids.length || ids.length > 200) return reply({ ok: false, error: "Silinecek kayıt seçilmedi." }, 400);
+        const { data: gone, error: dErr } = await supabase.from("app_feedback").delete().in("id", ids).select("id");
+        if (dErr) return reply({ ok: false, error: dErr.message }, 500);
+        return reply({ ok: true, deleted: (gone || []).length });
+      }
+
       if (action === "adminTestAppUpdate") {
         const rel = await fetchLatestGithubReleaseCached(true);
         const apkUrl = String(rel?.apk_url || "");
