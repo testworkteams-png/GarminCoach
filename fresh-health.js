@@ -23,7 +23,7 @@ window.VitalArcHealthDetail = (() => {
   const titles = {heart:"Kalp sağlığı", body:"Vücut analizi", labs:"Tahliller", meds:"İlaç ve takviye", findings:"Kişisel bulgular"};
   const tabs = {heart:["Nabız","Tansiyon","EKG"], sleep:["Gece","Geçmiş","Bulgular"], body:["Özet","Geçmiş","Karşılaştır"],
     meds:["Bugün","Listem","Geçmiş"], labs:["Sonuçlar","Değişim","Raporlar"]};
-  let key, date, tab, range, source, first, second, abnormal, test;
+  let key, date, tab, range, source, first, second, abnormal, test, report;
   function reset() {
     document.getElementById("alerts-drawer-list").onclick = null;
     signature = null;
@@ -62,7 +62,7 @@ window.VitalArcHealthDetail = (() => {
     date = d;
     range = 7;
     source = "";
-    first = test = 0;
+    first = test = report = 0;
     second = 1;
     abnormal = false;
     draw();
@@ -89,12 +89,18 @@ window.VitalArcHealthDetail = (() => {
       ? [{date:r.log_date,sleep:r.sleep_seconds,steps:pairs[i+1].steps}] : []);
     const groups = [...data].sort((a,b)=>a.steps-b.steps);
     const count = Math.floor(data.length/2);
-    const summary = count >= 3 && groups[count-1].steps < groups[groups.length-count].steps
-      ? [groups.slice(0,count),groups.slice(-count)].map(g=>row(number(Math.round(mean(g.map(x=>x.steps))))+" adım",duration(mean(g.map(x=>x.sleep))))).join("")
-      : "<p>Karşılaştırma için yeterli farklı gün yok.</p>";
+    let summary = "<p>Karşılaştırma için yeterli farklı gün yok.</p>";
+    if (count >= 3 && groups[count-1].steps < groups[groups.length-count].steps) {
+      const halves = [groups.slice(0,count),groups.slice(-count)].map(g=>({
+        steps:Math.round(mean(g.map(x=>x.steps))),sleep:mean(g.map(x=>x.sleep))
+      }));
+      const change = Math.round((halves[1].sleep-halves[0].sleep)/60);
+      summary = "<p>Adımın yüksek olduğu grupta ortalama uyku "+(change ? Math.abs(change)+" dk daha "+(change>0?"uzun":"kısa") : "aynı")+" · grup başına "+count+" gece.</p>"+
+        halves.map(g=>row(number(g.steps)+" adım",duration(g.sleep))+`<progress aria-label="Uyku süresi" max="${Math.max(1,...halves.map(h=>h.sleep))}" value="${Math.max(0,g.sleep)}"></progress>`).join("");
+    }
     return card("Adım ve ertesi sabahın uykusu",`<p>Son 30 gece · ${data.length} eşleşme</p>${summary}
       <p>Önceki günün adım sayısına göre iki grubun ortalaması. Bu ilişki neden göstermez.</p>`)+
-      data.map(x=>row(x.date,number(x.steps)+" adım · "+duration(x.sleep))).join("");
+      "<details><summary>Gün gün karşılaştır</summary>"+data.map(x=>row(x.date,number(x.steps)+" adım · "+duration(x.sleep))).join("")+"</details>";
   }
   function trend(values,unit) {
     const valid = values.filter(Number.isFinite);
@@ -267,10 +273,14 @@ window.VitalArcHealthDetail = (() => {
     const point = p => row(p.date,number(p.value)+" "+p.unit)+row("Referans",p.ref_low==null && p.ref_high==null ? "Belirtilmemiş" : number(p.ref_low)+" – "+number(p.ref_high));
     if (tab===2 || !series.length) return action("section:labs","Raporları aç ve tahlil ekle");
     if (!tab) {
-      const latest = series.map(s=>s.latest).sort((a,b)=>b.date.localeCompare(a.date))[0];
-      const count = series.filter(s=>s.latest.report_id===latest.report_id && s.latest.date===latest.date).length;
-      return card("Son rapor · "+latest.date,row(latest.lab_name || "Kurum belirtilmemiş",count+" güncel sonuç"))+
-        action("filter","Aralık dışı",abnormal)+series.map((s,i)=>abnormal&&!s.isAbnormal?"":card(s.name,point(s.latest)+action("lab:"+i,"Değişim"))).join("");
+      const id = p => p.report_id || p.date;
+      const reports = [...new Map(series.flatMap(s=>s.points.map(p=>[id(p),p]))).values()].sort((a,b)=>b.date.localeCompare(a.date));
+      const selected = reports[report] || reports[0];
+      const tests = series.flatMap((s,i)=>s.points.filter(p=>id(p)===id(selected)).map(p=>({s,i,p})));
+      const results = tests.filter(({p})=>!abnormal || ["low","high"].includes(p.flag));
+      return select("Rapor","report",reports.map((r,i)=>r.date+" · "+(r.lab_name || "Rapor "+(i+1))),report)+
+        row("Gösterilen sonuç",results.length+" / "+tests.length)+action("filter","Aralık dışı",abnormal)+
+        results.map(({s,i,p})=>card(s.name,point(p)+action("lab:"+i,"Değişim"))).join("");
     }
     const s = series[test] || series[0];
     const points = [...s.points].reverse();
@@ -284,13 +294,14 @@ window.VitalArcHealthDetail = (() => {
     if (tab===1) return action("manage","Listemi düzenle");
     return (tab===2 ? "<p>İşaretli alımlar ve güncel plana göre kaydı bulunmayan saatler.</p>" : "") + days(tab===2?7:1,today()).map(d=>{
       const slots = tab===2 ? GarminMeds.historyForDate(d.log_date) :
-        GarminMeds.todaySlots().map(x=>({slot:x.slot,name:x.med.name,dose:x.med.dose,taken:x.taken}));
+        GarminMeds.todaySlots().map(x=>({id:x.med.id,slot:x.slot,name:x.med.name,dose:x.med.dose,taken:x.taken}));
       const done = slots.filter(s=>s.taken).length;
       const next = slots.find(s=>!s.taken);
       const progress = !tab && slots.length ? card(done+" / "+slots.length+" alım kaydedildi",
         `<progress aria-label="Günlük alımlar" value="${done}" max="${slots.length}"></progress>`+
         (next ? row("İlk kayıtsız saat",next.slot+" · "+next.name) : "<p>Bugünkü plan tamamlandı.</p>")) : "";
-      return progress+card(d.log_date,slots.map(x=>row([x.slot,x.name,x.dose].filter(Boolean).join(" · "),x.taken?"Alındı":"Kayıt yok")).join("")+
+      return progress+card(d.log_date,slots.map(x=>row([x.slot,x.name,x.dose].filter(Boolean).join(" · "),x.taken?"Alındı":"Kayıt yok")+
+        (tab ? "" : action("dose:"+JSON.stringify([d.log_date,x.id,x.slot,x.taken,x.dose]),x.taken?"Alımı geri al":"Aldım"))).join("")+
         action("medDay:"+d.log_date,slots.length?"Saatleri incele":"Gerektiğinde kullanılanlar"));
     }).join("");
   }
@@ -310,14 +321,31 @@ window.VitalArcHealthDetail = (() => {
     if (dataset.field==="date") date=value;
     if (dataset.field==="first") first=Number(value);
     if (dataset.field==="second") second=Number(value);
+    if (dataset.field==="report") report=Number(value);
     if (dataset.field==="test") test=Number(value);
     draw();
   });
-  dialog.addEventListener("click",ev=>{
+  dialog.addEventListener("click",async ev=>{
     const btn = ev.target.closest("[data-fh]");
     if (!btn || !VitalArcFresh.active()) return;
     const [cmd,...args] = btn.dataset.fh.split(":");
     const arg = args.join(":");
+    if (cmd==="dose") {
+      const [day,id,slot,taken,dose] = JSON.parse(arg);
+      const item = GarminMeds.todaySlots().find(x=>x.med.id===id && x.slot===slot);
+      if (!GarminMeds.loaded() || day!==today() || !item || item.taken!==taken || (item.med.dose??null)!==dose) {
+        draw();
+        return showToast("Plan değişti. Güncel saati kontrol et.");
+      }
+      btn.disabled=true;
+      try {
+        selectMedDate(day);
+        await toggleMedTaken(id,slot);
+      } finally {
+        if (dialog.open && key==="meds" && VitalArcFresh.active()) draw();
+      }
+      return;
+    }
     if (cmd==="tab") {tab=Number(arg);source="";}
     else if (cmd==="date") {if (/^\d{4}-\d{2}-\d{2}$/.test(arg)) date=arg;}
     else if (cmd==="range") {range=Number(arg);source="";}

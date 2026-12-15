@@ -9,7 +9,8 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** Yerel `vitalarc-shell-v353` ve `app-updater.js` → `v353`. Canlı v345.
+- **Güncel Service Worker Sürümü:** Yerel `vitalarc-shell-v354` ve `app-updater.js` → `v354`. Canlı v345.
+- **Yerel v354** · Günlük alımlar, tahlil seçimi ve ölçüm planı. Yayın yapılmadı.
 - **Yerel v353** · Android güncelleme durumları ve EKG geri dönüşü. Yayın yapılmadı.
 - **Yerel v352** · Spor kapsamı, dönem kıyası ve seans su kayıtları. Yayın yapılmadı.
 - **Yerel v351** · Uyku, ölçüm farkları ve bildirim filtresi. Yayın yapılmadı.
@@ -765,6 +766,7 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+- **Yerel v354 · 2026-12-15 · Günlük alımlar, tahlil seçimi ve ölçüm planı** — 7, 8, 24, 48 için alım ve geri alma, yarım doz geçmişi, rapora göre sonuç ve aralık filtresi, eşleşen günler için fark ve çubuklar, tansiyonda günün oturumları. JSC, kimlik, Chrome, Mücadele ve ölçüm motoru geçti. Canlı kayıt yazılmadı.
 - **Android paket hazırlığı · 2026-12-15** — scripts/prepare_android_web.py PWA listesinden www üretir. Yerel v353 kabuğu, vendor, PDF ve sürüm uyumu kontrol edildi. 54 dosyalık paketten Chrome ve Mücadele testleri, YAML doğrulaması geçti. SDK ve JDK yok. İmzalı derleme ve fiziksel kurulum yapılmadı.
 - **Yerel v353 · 2026-12-15 · Android güncelleme durumları ve EKG geri dönüşü** — 42, 58, 61, 75 için yerel giriş ve davet kontrolü, kodla sıfırlama, Android kurulum bekleme, başarısızlık ve güncel durumlar, yapay iz ve geçmiş ile EKG tam ekran geri tuşu, çıkışta temizlik. JSC, kimlik, Chrome, Mücadele, PostgreSQL ve çevrimdışı kabuk geçti. Gerçek servis, kurulum, cihaz ve bildirim teslimi doğrulanmadı.
 - **Yerel v352 · 2026-12-15 · Spor kapsamı, dönem kıyası ve seans su kayıtları** — 12, 13, 25, 26, 28, 29, 34–36 ve 50 kapsamında plan ve toparlanma, önceki rekor, seans ve günlük su dökümü, özel miktar, yük ve süre kapsamı, seçilen gün, kondisyon farkı, hava saatleri ve ortak gün karşılaştırması geliştirildi. JSC, kimlik, Chrome, Mücadele ve spor motoru geçti. Sahada veri ve görsel uyum ayrıca doğrulanmalı.

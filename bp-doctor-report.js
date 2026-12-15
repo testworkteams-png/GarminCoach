@@ -194,7 +194,15 @@
         .join("");
     const mRow = cells("M");
     const eRow = cells("E");
+    const task = window.VitalArcFresh?.active() && days.includes(today) && !finished ?
+      ["M","E"].map(slot=>{
+        const n = rows.filter(x=>x.day===today && x.slot===slot).length;
+        const state = cellState(today,slot,n,now);
+        const time = slot==="M" ? "Sabah "+plan.m : "Akşam "+plan.e;
+        return `<div class="fh-row"><span>${esc(time)}</span><strong>${state==="done"?"Tamamlandı":state==="miss"?"Süre geçti":n+" / 2 ölçüm"}</strong></div>`;
+      }).join("") : "";
     el.innerHTML = `<div class="bpdoc-plan">
+        ${task ? "<b>Bugünün ölçümleri</b>"+task : ""}
         <div class="bpdoc-plan-head">
           <div>
             <div class="bpdoc-title">${finished ? "Ölçüm planı tamamlandı" : `Doktor ölçüm planı · Gün ${dayIdx}/${PLAN_DAYS}`}</div>

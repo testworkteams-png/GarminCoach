@@ -106,6 +106,13 @@ module.exports = async page => {
       const points=[{date:today,value:2,unit:"a"},{date:today,value:1,unit:"b"}];
       GarminLabs.getSeries=()=>[{name:"Örnek",points,latest:points[1]}];
       view.open("labs");
+      const older={date:shiftIsoDate(today,-1),value:3,unit:"mg",report_id:2,flag:"high"};
+      points.unshift(older);
+      view.open("labs");
+      const picker=q('[data-field="report"]');
+      picker.value="1";
+      picker.dispatchEvent(new Event("change",{bubbles:true}));
+      check(dialog.textContent.includes("3 mg"),"Rapora ait sonuç");
       q('[data-fh="lab:0"]').click();
       check(dialog.textContent.includes("karşılaştırılamıyor"),"Farklı birimler");
       dialog.close();
@@ -190,11 +197,17 @@ module.exports = async page => {
     const db = {from(table){return {
       select(){return this;},eq(){return this;},order(){return this;},gte(){return this;},
       limit(){return {data:table==="medications"?[med]:[...logs]};},
+      delete(){logs.length=0;return this;},
       insert(data){logs.push(data);return this;},single(){return {data:logs[0]};}
     };}};
     await GarminMeds.initForUser(state.auth,db);
     VitalArcHealthDetail.open("meds");
     if(!document.querySelector("#fh-detail progress") || !document.querySelector("#fh-detail").textContent.includes("½ tablet")) throw Error("Doz ve ilerleme");
+    for(const total of [1,0]){
+      document.querySelector('[data-fh^="dose:"]').click();
+      await new Promise(r=>setTimeout(r,0));
+      if(logs.length!==total) throw Error("Günlük alım ve geri alma");
+    }
     document.querySelector("#fh-detail").close();
     await GarminMeds.markToday(med.id,"09:00");
     await GarminMeds.markToday(med.id,"09:00");
