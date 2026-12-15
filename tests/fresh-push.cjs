@@ -7,16 +7,21 @@ const clients = ["fresh","pro"].map((fcm_token,i)=>({fcm_token,private_preview:i
 const db = {from(table){
   return {
     select(){return this;},eq(){return this;},insert(){return this;},update(){return this;},
+    delete(){return this;},in(){return this;},is(){return this;},not(){return this;},neq(){return this;},lt(){return this;},
+    gte(){return this;},order(){return this;},range(){return this;},limit(){return this;},contains(){return this;},
     data: table==="user_push_tokens"?clients:null,
     single(){return {data:{id:"notification"}};},maybeSingle(){return {data:{}};}
   };
 }};
+const rules = stripTypeScriptTypes(readFileSync("supabase/functions/_shared/notif-rules.ts","utf8").replace(/^export /gm,""));
 function load(name,start,end){
   const source = readFileSync("supabase/functions/"+name+"/index.ts","utf8");
   const code = source.slice(source.indexOf("async function "+start+"("),source.indexOf(end,source.indexOf("async function "+start+"(")));
   return new Function("fetch",stripTypeScriptTypes(`
     const Deno={env:{get:()=>true}}, getFcmAccessToken=()=>({});
     const deterministicReportNotifId=()=>"1", deterministicNotifId=()=>"2", formatFirstName=()=>"sample";
+    ${rules}
+    inQuietHours=()=>false;
     ${code}
   `)+"\nreturn "+start)((_,res)=>{sent.push(JSON.parse(res.body).message);return {ok:true};});
 }

@@ -1,0 +1,105 @@
+// v370 — Bildirim düzeni (A + B): telefonda kısa metin, sessiz saat, günlük push sınırı, kutu birleştirme ve saklama.
+// İki motor (garmin-coach-engine, ai-insights-engine) aynı kuralları kullanır. Kutudaki kayıt (`body`) tam metni korur;
+// telefona yalnız başlık + 1–2 kısa satır gider, ayrıntı uygulamada okunur.
+
+export const PUSH_TITLE_MAX = 40;
+export const PUSH_LINE_MAX = 70;
+export const DAILY_PUSH_CAP = 5;
+export const KEEP_READ_DAYS = 7;
+export const KEEP_UNREAD_DAYS = 30;
+export const KEEP_MAX_ROWS = 50;
+
+// Sistem kendiliğinden ürettiği türler günlük sınıra girer; uyarı, ölçüm, güncelleme ve yönetim girmez.
+export const CAPPED_TYPES = ["MORNING_REPORT", "WORKOUT_REPORT", "WEEKLY_CEO", "MONTHLY_CEO", "AI_INSIGHT", "CHALLENGE"];
+// Yeni kayıt gelince aynı türün eski okunmamış kaydı okundu sayılır (rapor bayatlar).
+export const RETIRE_TYPES = ["MORNING_REPORT", "AI_INSIGHT", "WEEKLY_CEO", "MONTHLY_CEO"];
+
+export function clipText(text: unknown, max: number): string {
+  const s = String(text ?? "").replace(/\s+/g, " ").trim();
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max - 1);
+  const sp = cut.lastIndexOf(" ");
+  return `${(sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,;:·.–-]+$/, "")}…`;
+}
+
+// İstanbul (UTC+3, yaz saati yok) günü ve dakikası.
+export function istanbulNow(now = new Date()): { dateStr: string; minutes: number; dayStartIso: string } {
+  const t = new Date(now.getTime() + 3 * 3600 * 1000);
+  const dateStr = t.toISOString().slice(0, 10);
+  return { dateStr, minutes: t.getUTCHours() * 60 + t.getUTCMinutes(), dayStartIso: `${dateStr}T00:00:00+03:00` };
+}
+
+// 23:00–08:30 arası sessiz saat: push gitmez, kayıt kutuda kalır.
+export function inQuietHours(now = new Date()): boolean {
+  const m = istanbulNow(now).minutes;
+  return m >= 23 * 60 || m < 8 * 60 + 30;
+}
+
+// Sessiz saatte bile gidenler: yönetim, yönetici duyurusu ve çok yüksek tansiyon (112 uyarısı taşır).
+export function quietExempt(type: string, payload: any): boolean {
+  return type === "ADMIN_ALERT" || payload?.kind === "admin_notice" || payload?.bp_crisis === true;
+}
+
+// Bugün gönderilmiş, sınıra giren push sayısı (birleştirilmiş kayıtta payload.push_count).
+export async function cappedPushesToday(supabase: any, userId: string, now = new Date()): Promise<number> {
+  const { data } = await supabase
+    .from("notifications")
+    .select("payload")
+    .eq("user_id", userId)
+    .in("type", CAPPED_TYPES)
+    .eq("push_status", "SENT")
+    .gte("push_sent_at", istanbulNow(now).dayStartIso)
+    .limit(50);
+  return (Array.isArray(data) ? data : []).reduce((n: number, r: any) => n + Math.max(1, Number(r?.payload?.push_count) || 1), 0);
+}
+
+// Eski okunmamış raporları okundu say (aynı tür; kind verilirse yalnız o kind).
+export async function retireOlder(supabase: any, userId: string, type: string, keepId: string | null, kind?: string) {
+  if (!keepId) return;
+  let q = supabase
+    .from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("user_id", userId)
+    .eq("type", type)
+    .is("read_at", null)
+    .neq("id", keepId);
+  if (kind) q = q.contains("payload", { kind });
+  await q;
+}
+
+// Saklama: okunmuş 7 gün, okunmamış 30 gün, kullanıcı başına en çok 50 kayıt.
+export async function pruneNotifications(supabase: any, userId: string, now = new Date()) {
+  const day = 86400 * 1000;
+  await supabase
+    .from("notifications")
+    .delete()
+    .eq("user_id", userId)
+    .not("read_at", "is", null)
+    .lt("created_at", new Date(now.getTime() - KEEP_READ_DAYS * day).toISOString());
+  await supabase
+    .from("notifications")
+    .delete()
+    .eq("user_id", userId)
+    .lt("created_at", new Date(now.getTime() - KEEP_UNREAD_DAYS * day).toISOString());
+  const { data: extra } = await supabase
+    .from("notifications")
+    .select("id")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .range(KEEP_MAX_ROWS, KEEP_MAX_ROWS + 500);
+  const ids = (Array.isArray(extra) ? extra : []).map((r: any) => r.id).filter(Boolean);
+  if (ids.length) await supabase.from("notifications").delete().eq("user_id", userId).in("id", ids);
+}
+
+// Telefona gidecek kısa metin: başlık ≤40, 1. satır ≤70 (kapalı görünüm), açılınca en çok 2 satır.
+export function pushCopy(
+  title: string,
+  body: string,
+  push?: { title?: string; line1?: string; line2?: string },
+): { title: string; short: string; full: string } {
+  const lines = String(body || "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const t = clipText(push?.title || title || "VitalArc", PUSH_TITLE_MAX);
+  const l1 = clipText(push?.line1 ?? lines[0] ?? "", PUSH_LINE_MAX);
+  const l2 = clipText(push ? push.line2 ?? "" : lines[1] ?? "", PUSH_LINE_MAX);
+  return { title: t, short: l1, full: l2 ? `${l1}\n${l2}` : l1 };
+}

@@ -2147,6 +2147,15 @@ html[data-theme="weather_sunny"] .auth-error-box:where(:not(.va-ribbon-dark, .va
   background: rgba(52, 199, 138, 0.06);
 }
 
+/* v370 — Kutuda uzun metin en çok 3 satır; birleşik kayıtların (mücadele, tansiyon) satır sonları korunur. Ayrıntı dokununca açılan ekranda. */
+.notif-item-body {
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .notif-head-actions {
   display: flex;
   align-items: center;

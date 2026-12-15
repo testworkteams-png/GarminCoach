@@ -14,6 +14,19 @@ import {
   aiAllowedForTier,
 } from "../_shared/ai-client.ts";
 import { buildSurveyPromptNote, type GoalFeature } from "../_shared/goal-templates.ts";
+import {
+  CAPPED_TYPES,
+  DAILY_PUSH_CAP,
+  RETIRE_TYPES,
+  cappedPushesToday,
+  clipText,
+  inQuietHours,
+  istanbulNow,
+  pruneNotifications,
+  pushCopy,
+  quietExempt,
+  retireOlder,
+} from "../_shared/notif-rules.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://vitalarc.alidincerozdemir.com",
@@ -459,6 +472,7 @@ async function challengeTick(supabase: any, opts: { force?: string } = {}) {
             report_date: now.today,
             payload: { kind: "challenge_overtake", tab: "challenge", group_id: me.group_id, rank: me.rank },
             color: "#d4943a",
+            merge: { key: "challenge_day", mode: "digest" },
           });
           await supabase.from("challenge_members").update({ overtake_notified_on: now.today }).eq("group_id", me.group_id).eq("user_id", me.user_id);
           out.overtake++;
@@ -2133,7 +2147,7 @@ async function buildBpReadingNotice(
   userId: string,
   settings: any,
   newRows: Array<{ measured_at: string; systolic: number; diastolic: number; pulse_bpm: number | null; origin_app: string | null; measurement_location: string | null }>,
-): Promise<{ title: string; body: string; color: string; measured_at: string } | null> {
+): Promise<{ title: string; body: string; color: string; measured_at: string; crisis: boolean; push: { title: string; line1: string; line2: string } } | null> {
   const rows = newRows
     .map((r) => ({ ...r, ms: Date.parse(r.measured_at) }))
     .filter((r) => Number.isFinite(r.ms))
@@ -2253,7 +2267,16 @@ async function buildBpReadingNotice(
   const firstName = formatAthleteFirstName(settings?.display_name);
   const emoji = elevated ? "⚠️" : "🩺";
   const title = `${emoji} ${firstName ? `${firstName}, t` : "T"}ansiyonun ${sys}/${dia} · ${cat.label}`;
-  return { title, body: lines.join("\n"), color: cat.color, measured_at: new Date(latest.ms).toISOString() };
+  // v370 — Telefon için kısa kopya: değer + kategori, kişisel ortalamaya göre durum, tek eylem.
+  const pushLine2 = cat.key === "crisis"
+    ? "5 dk dinlenip tekrar ölç; belirti varsa 112'yi ara."
+    : elevated ? "1-2 dk sonra bir ölçüm daha al. Ayrıntı uygulamada." : "Ayrıntı uygulamada.";
+  const push = {
+    title: `${emoji} Tansiyon ${sys}/${dia} · ${cat.label}`,
+    line1: deltaTxt.charAt(0).toLocaleUpperCase("tr") + deltaTxt.slice(1) + ".",
+    line2: pushLine2,
+  };
+  return { title, body: lines.join("\n"), color: cat.color, measured_at: new Date(latest.ms).toISOString(), crisis: cat.key === "crisis", push };
 }
 
 async function sendUserNotification(
@@ -2269,27 +2292,83 @@ async function sendUserNotification(
     channel?: string;
     color?: string;
     extra_data?: Record<string, string>;
+    // v370 — Telefona giden kısa metin (başlık + en çok 2 satır); verilmezse başlık/gövdeden kırpılır.
+    push?: { title?: string; line1?: string; line2?: string };
+    // v370 — Kutu birleştirme: aynı gün, aynı anahtarlı okunmamış kayıt varsa yeni kayıt açılmaz, o güncellenir.
+    // "digest" son olayları alt alta toplar (mücadele), "latest" son olayı yazar ve sayar (tansiyon).
+    merge?: { key: string; mode: "digest" | "latest" };
   }
 ) {
   let pushStatus: "IN_APP_ONLY" | "SENT" | "FAILED" = "IN_APP_ONLY";
   let pushSentAt: string | null = null;
+  const nowIst = istanbulNow();
+  let push = notif.push;
 
-  const { data: preInserted } = await supabase
-    .from("notifications")
-    .insert({
-      user_id: userId,
-      type: notif.type,
-      title: notif.title,
-      body: notif.body,
-      payload: notif.payload || {},
-      activity_id: notif.activity_id ?? null,
-      report_date: notif.report_date ?? null,
-      push_status: "IN_APP_ONLY",
-      push_sent_at: null,
-    })
-    .select("*")
-    .single();
-  let inserted: any = preInserted || null;
+  let inserted: any = null;
+  if (notif.merge) {
+    const { data: prev } = await supabase
+      .from("notifications")
+      .select("id, payload, title, body")
+      .eq("user_id", userId)
+      .eq("type", notif.type)
+      .eq("report_date", nowIst.dateStr)
+      .is("read_at", null)
+      .contains("payload", { merge_key: notif.merge.key })
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (prev?.id) {
+      const count = Math.max(1, Number(prev.payload?.merge_count) || 1) + 1;
+      const events = [{ title: notif.title, body: notif.body }, ...(Array.isArray(prev.payload?.events) ? prev.payload.events : [{ title: prev.title, body: prev.body }])].slice(0, 6);
+      const digest = notif.merge.mode === "digest";
+      const title = digest ? `🔥 Mücadelede bugün ${count} hareket` : notif.title;
+      const body = digest
+        ? events.map((e: any) => `• ${e.title}`).join("\n")
+        : `Bugünkü ${count}. ölçüm.\n${notif.body}`;
+      if (digest) push = { title, line1: events[0]?.title, line2: events[1]?.title };
+      const { data: upd } = await supabase
+        .from("notifications")
+        .update({
+          title,
+          body,
+          payload: { ...(notif.payload || {}), merge_key: notif.merge.key, merge_count: count, push_count: prev.payload?.push_count || 0, ...(digest ? { events } : {}) },
+          activity_id: notif.activity_id ?? null,
+          created_at: new Date().toISOString(),
+        })
+        .eq("id", prev.id)
+        .eq("user_id", userId)
+        .select("*")
+        .single();
+      inserted = upd || null;
+    }
+  }
+  if (!inserted) {
+    const { data: preInserted } = await supabase
+      .from("notifications")
+      .insert({
+        user_id: userId,
+        type: notif.type,
+        title: notif.title,
+        body: notif.body,
+        payload: { ...(notif.payload || {}), ...(notif.merge ? { merge_key: notif.merge.key, merge_count: 1 } : {}) },
+        activity_id: notif.activity_id ?? null,
+        report_date: notif.merge ? nowIst.dateStr : notif.report_date ?? null,
+        push_status: "IN_APP_ONLY",
+        push_sent_at: null,
+      })
+      .select("*")
+      .single();
+    inserted = preInserted || null;
+  }
+
+  // v370 — Kutu düzeni: bayatlayan raporlar okundu sayılır, eski kayıtlar silinir (okunmuş 7 g, okunmamış 30 g, en çok 50).
+  try {
+    if (RETIRE_TYPES.includes(notif.type)) await retireOlder(supabase, userId, notif.type, inserted?.id ?? null);
+    else if (notif.type === "HEALTH_ALERT" && notif.payload?.kind === "red_flags") await retireOlder(supabase, userId, notif.type, inserted?.id ?? null, "red_flags");
+    await pruneNotifications(supabase, userId);
+  } catch (e) {
+    console.error("notif hygiene failed", e);
+  }
 
   // v102 — Bildirim türü tercihi (athlete_settings.notif_prefs): kapalı türün push'u gönderilmez, kayıt kutuda kalır.
   // Yönetici duyurusu (payload.kind = admin_notice) ve uygulama güncellemesi bu tercihlerden etkilenmez.
@@ -2310,6 +2389,14 @@ async function sendUserNotification(
     if (prefRow?.notif_prefs?.[prefKey] === false) {
       return { ...(inserted || {}), push_status: "IN_APP_ONLY", muted_by_pref: prefKey };
     }
+  }
+
+  // v370 — Sessiz saat (23:00–08:30) ve günlük sınır (sistem raporları + mücadele günde en çok 5 push): kayıt kutuda kalır.
+  if (inQuietHours() && !quietExempt(notif.type, notif.payload)) {
+    return { ...(inserted || {}), push_status: "IN_APP_ONLY", muted_by_pref: "quiet_hours" };
+  }
+  if (CAPPED_TYPES.includes(notif.type) && (await cappedPushesToday(supabase, userId)) >= DAILY_PUSH_CAP) {
+    return { ...(inserted || {}), push_status: "IN_APP_ONLY", muted_by_pref: "daily_cap" };
   }
 
   const { data: tokens } = await supabase
@@ -2334,15 +2421,14 @@ async function sendUserNotification(
         BP_READING: "Tansiyon Ölçümü",
         CHALLENGE: "Mücadele",
       };
-      const fullBody = String(notif.body || "").trim();
-      const firstLine = fullBody.split("\n")[0]?.trim() || "";
-      const shortBody = (firstLine || fullBody).slice(0, 140);
+      // v370 — Telefona tam metin gitmez: başlık ≤40, kapalıda 1 satır, açılınca en çok 2 satır; ayrıntı uygulamada.
+      const copy = pushCopy(String(notif.title || "VitalArc"), String(notif.body || ""), push);
       const flatData: Record<string, string> = {
         type: notif.type,
         channel: notif.channel || "workouts_reports",
-        title: String(notif.title || "VitalArc"),
-        short_body: shortBody,
-        full_body: fullBody,
+        title: copy.title,
+        short_body: copy.short,
+        full_body: copy.full,
         color: notif.color || "#00E5FF",
         summary_text: summaryLabels[notif.type] || "VitalArc",
         notification_id: inserted?.id ? String(inserted.id) : "",
@@ -2412,6 +2498,7 @@ async function sendUserNotification(
       .update({
         push_status: pushStatus,
         push_sent_at: pushSentAt,
+        ...(pushStatus === "SENT" ? { payload: { ...(inserted.payload || {}), push_count: (Number(inserted.payload?.push_count) || 0) + 1 } } : {}),
       })
       .eq("id", inserted.id)
       .eq("user_id", userId)
@@ -4223,6 +4310,11 @@ JSON döndür: {"summary":"1-2 kısa vurucu kondisyon cümlesi","highlight":"En 
       activity_id: Number(latest.activity_id),
       report_date: toIstanbulDateStr(latest.start_time_local || nowIso),
       payload: { tab: "workouts", activity_id: Number(latest.activity_id), rehyd_ml: rehydMl },
+      push: {
+        title: `${workoutEmoji} ${latest.activity_name}`,
+        line1: metricsLine || summaryText,
+        line2: metricsLine ? `💧 ~${rehydMl} ml su iç · ${summaryText}` : `💧 ~${rehydMl} ml su iç.`,
+      },
     });
   }
 
@@ -4533,7 +4625,12 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
         title: `⚠️ ${firstName ? `${firstName}, ` : ""}Sağlık & Toparlanma Uyarısı (${redFlags.length})`,
         body: `${redFlags.map((f: any) => f.message).join(" · ")}. Bugün hafif tempoda kalman önerilir.`,
         report_date: ist.dateStr,
-        payload: { tab: "dashboard" },
+        payload: { tab: "dashboard", kind: "red_flags" },
+        push: {
+          title: `⚠️ Sağlık uyarısı${redFlags.length > 1 ? ` (${redFlags.length})` : ""}`,
+          line1: String(redFlags[0]?.message || ""),
+          line2: "Bugün hafif tempoda kal. Ayrıntı uygulamada.",
+        },
       });
     }
   }
@@ -4557,7 +4654,8 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
 
   // Send Morning Report notification once per day after finalized wake/sleep data arrives
   let morningNotified = false;
-  if (wakeStatus.ready && !alreadyNotifiedToday && Boolean(aiDailyBrief?.headline)) {
+  // v370 — Sessiz saatte (23:00–08:30) sabah raporu talep edilmez; 08:30 sonrası ilk eşitlemede kayıt + push birlikte gelir.
+  if (wakeStatus.ready && !alreadyNotifiedToday && Boolean(aiDailyBrief?.headline) && !inQuietHours()) {
     const { data: claimedMorning } = await supabase
       .from("athlete_settings")
       .update({ last_morning_notif_date: ist.dateStr, updated_at: new Date().toISOString() })
@@ -4576,6 +4674,11 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
         body: `${aiDailyBrief?.headline || "Günlük durum özeti hazır."} (${slpH}, Nabız ${bio.rhr ?? "--"}${hrvPart}${bbPart}).`,
         report_date: ist.dateStr,
         payload: { tab: "dashboard" },
+        push: {
+          title: `☀️ Hazırlık ${readiness}/100`,
+          line1: aiDailyBrief?.headline || "Günlük durum özeti hazır.",
+          line2: `${slpH} · Nabız ${bio.rhr ?? "--"}${hrvPart}`,
+        },
       });
       morningNotified = true;
     }
@@ -4799,6 +4902,7 @@ JSON döndür: {"ai_executive_summary": "...", "weekly_schedule": [{"day":"Pazar
       body: execSummary.slice(0, 220),
       report_date: ist.dateStr,
       payload: { tab: "weekly", mode: "weekly" },
+      push: { title: "📊 Haftalık raporun hazır", line1: execSummary, line2: "Ayrıntılar uygulamada." },
     });
   }
 
@@ -5014,6 +5118,7 @@ JSON döndür (başka metin ekleme):
       body: ceoBrief.verdict_headline,
       report_date: ist.dateStr,
       payload: { tab: "weekly", mode: "monthly" },
+      push: { title: `📈 Aylık raporun hazır · ${ceoBrief.trajectory}`, line1: ceoBrief.verdict_headline, line2: "Ayrıntılar uygulamada." },
     });
   }
 
@@ -5639,6 +5744,7 @@ Deno.serve(async (req: Request) => {
         report_date: challengeIstNow().today,
         payload: { kind: "challenge_cheer", cheer: kind, tab: "challenge", group_id: String(body?.group_id || "") },
         color: "#d4943a",
+        merge: { key: "challenge_day", mode: "digest" },
       });
       return reply({ ok: true });
     }
@@ -9093,7 +9199,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         body.notify_new_readings === true ||
         body.notify_new_bp === true ||
         (body.notify_new_readings !== false && body.notify_new_bp !== false && hcTokenUser != null);
-      let bpNotice: { title: string; body: string } | null = null;
+      let bpNotice: Awaited<ReturnType<typeof buildBpReadingNotice>> = null;
       if (newBpRows.length > 0) {
         try {
           bpNotice = await buildBpReadingNotice(supabase, userId, settings, newBpRows);
@@ -9105,8 +9211,11 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
               body: bpNotice.body,
               channel: "reminders",
               color: bpNotice.color,
-              payload: { tab: "dashboard", focus_card: "bp", measured_at: bpNotice.measured_at },
-              extra_data: { focus_card: "bp", notif_id: deterministicReportNotifId(`BP_READING:${bpNotice.measured_at}`) },
+              payload: { tab: "dashboard", focus_card: "bp", measured_at: bpNotice.measured_at, ...(bpNotice.crisis ? { bp_crisis: true } : {}) },
+              // v370 — Günde tek kutu kaydı ve tek telefon bildirimi yuvası (yeni ölçüm eskisinin yerine geçer).
+              extra_data: { focus_card: "bp", notif_id: deterministicReportNotifId(`BP_READING:${getIstanbulNow().dateStr}`) },
+              push: bpNotice.push,
+              merge: { key: "bp_day", mode: "latest" },
             });
           }
         } catch (e) {

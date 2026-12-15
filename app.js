@@ -8430,7 +8430,7 @@ function renderNotifications() {
             <button type="button" class="notif-del-btn" data-notif-del="${escapeHtml(n.id)}" title="Bildirimi sil" aria-label="Bildirimi sil">×</button>
           </div>
         </div>
-        <div class="card-sub" style="color:var(--text-secondary); line-height:1.4;">${copy(n.body)}</div>
+        <div class="card-sub notif-item-body" style="color:var(--text-secondary); line-height:1.4;">${copy(n.body)}</div>
       </div>`;
     })
     .join("");
@@ -11075,6 +11075,17 @@ function focusBpCardFromNotif() {
   }, 260);
 }
 
+// v370 — Telefondaki bildirime dokununca kutudaki kaydı da okundu say (rozet ve kutu temizlenir).
+function markNotifReadFromPush(id) {
+  if (!id || !state.auth.authenticated) return;
+  const n = (state.notifications || []).find((x) => x.id === id);
+  if (n && !n.read_at) {
+    n.read_at = new Date().toISOString();
+    renderNotifications();
+  }
+  apiCall({ action: "markNotificationsRead", notification_id: id }).catch(() => {});
+}
+
 window.handleNativeNotifRoute = function () {
   const raw = window.GarminNativeNotif?.consumePendingNotifRoute?.();
   if (!raw) return;
@@ -11088,6 +11099,7 @@ window.handleNativeNotifRoute = function () {
     addHydrationMl(data.action_id === "ADD_WATER_500" ? 500 : 250, data.activity_id || null, "notif_action");
     return;
   }
+  markNotifReadFromPush(data.notification_id);
   if (data.type === "APP_UPDATE") {
     window.VitalArcUpdater?.checkNow?.({ manual: false });
     window.VitalArcUpdater?.openVersionSettings?.();
@@ -11170,6 +11182,7 @@ async function initNativePushIfAvailable() {
 
       push.addListener("pushNotificationActionPerformed", (action) => {
         const data = action?.notification?.data || {};
+        markNotifReadFromPush(data.notification_id);
         loadAllData()
           .then(() => {
             if (VitalArcFresh.active() && data.type === "BP_READING") return VitalArcHealthDetail.open("bp");

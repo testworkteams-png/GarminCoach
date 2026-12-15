@@ -9,6 +9,14 @@ import {
   withPlanTier,
 } from "../_shared/ai-client.ts";
 import { buildSurveyPromptNote } from "../_shared/goal-templates.ts";
+import {
+  DAILY_PUSH_CAP,
+  cappedPushesToday,
+  inQuietHours,
+  pruneNotifications,
+  pushCopy,
+  retireOlder,
+} from "../_shared/notif-rules.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://vitalarc.alidincerozdemir.com",
@@ -386,9 +394,36 @@ async function sendFcmAndInAppNotification(
     firstName && rawTitle.toLocaleLowerCase("tr-TR").includes(firstName.toLocaleLowerCase("tr-TR"))
   );
   const title = `✨ ${firstName && !hasNameInTitle ? `${firstName}, ` : ""}${rawTitle}`;
-  const shortBody = String(insight.summary || "").trim().slice(0, 140);
-  const fullBody = `${String(insight.summary || "").trim()}\n\n💡 Öneri: ${String(insight.action_tip || "").trim()}`.trim();
+  // v370 — Telefona kısa kopya (başlık ≤40, en çok 2 satır); tam metin kutuda ve uygulamadaki kartta.
+  const copy = pushCopy(title, "", {
+    title: `✨ ${rawTitle}`,
+    line1: String(insight.summary || "").trim(),
+    line2: insight.action_tip ? `💡 ${String(insight.action_tip).trim()}` : "",
+  });
+  const shortBody = copy.short;
+  const fullBody = copy.full;
   const inAppBody = `${insight.summary} Öneri: ${insight.action_tip}`.slice(0, 320);
+
+  // v370 — Sabah raporu bugün telefona gittiyse özet ayrı push olmaz (kayıt okunmuş olarak kutuya düşer);
+  // sessiz saatte ve günlük sınır dolduysa da push gitmez.
+  let skipPush = false;
+  let preRead = false;
+  if (!forceTest) {
+    const { data: morning } = await supabase
+      .from("notifications")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("type", "MORNING_REPORT")
+      .eq("report_date", dateStr)
+      .eq("push_status", "SENT")
+      .limit(1);
+    if (morning && morning.length > 0) {
+      skipPush = true;
+      preRead = true;
+    } else if (inQuietHours() || (await cappedPushesToday(supabase, userId)) >= DAILY_PUSH_CAP) {
+      skipPush = true;
+    }
+  }
 
   let pushStatus: "IN_APP_ONLY" | "SENT" | "FAILED" = "IN_APP_ONLY";
   let pushSentAt: string | null = null;
@@ -407,6 +442,7 @@ async function sendFcmAndInAppNotification(
         report_date: dateStr,
         push_status: "IN_APP_ONLY",
         push_sent_at: null,
+        ...(preRead ? { read_at: new Date().toISOString() } : {}),
         payload: {
           tab: "weekly",
           mode: "daily",
@@ -418,6 +454,15 @@ async function sendFcmAndInAppNotification(
       .select("*")
       .single();
     inserted = preInserted || null;
+    try {
+      if (!preRead) await retireOlder(supabase, userId, "AI_INSIGHT", inserted?.id ?? null);
+      await pruneNotifications(supabase, userId);
+    } catch (e) {
+      console.error("notif hygiene failed", e);
+    }
+    if (skipPush) {
+      return { sent: false, reason: preRead ? "MERGED_INTO_MORNING" : "QUIET_OR_CAP", notification: inserted };
+    }
   }
 
   const notificationIdStr = !forceTest && inserted?.id ? String(inserted.id) : "";
@@ -454,7 +499,7 @@ async function sendFcmAndInAppNotification(
                 data: {
                   type: "AI_INSIGHT",
                   channel: "ai_insights",
-                  title: visible ? title : "VitalArc",
+                  title: visible ? copy.title : "VitalArc",
                   short_body: visible ? shortBody : "Yeni bildirimin var.",
                   full_body: visible ? fullBody : "Ayrıntıları uygulamada incele.",
                   summary_text: !visible ? "VitalArc" : forceTest ? "AI Özeti (Test)" : "AI Özeti",

@@ -1,0 +1,119 @@
+// v370 — Bildirim düzeni kuralları: kısa telefon metni, sessiz saat, günlük sınır, kutu birleştirme ve saklama.
+const assert = require("node:assert/strict");
+const {readFileSync} = require("node:fs");
+const {stripTypeScriptTypes} = require("node:module");
+const rules = stripTypeScriptTypes(readFileSync("supabase/functions/_shared/notif-rules.ts","utf8").replace(/^export /gm,""));
+const R = new Function(rules+"\nreturn {clipText,pushCopy,inQuietHours,quietExempt,istanbulNow,cappedPushesToday,pruneNotifications};")();
+
+// Kayıt tutan sahte veritabanı: her sorgu zinciri {table, op, filters} olarak kaydedilir.
+function makeDb(rows){
+  const log = [];
+  const sent = [];
+  const db = {log, sent, from(table){
+    const q = {table, op:"select", f:[], body:null};
+    log.push(q);
+    const chain = {
+      select(){return chain;}, insert(b){q.op="insert";q.body=b;return chain;}, update(b){q.op="update";q.body=b;return chain;},
+      delete(){q.op="delete";return chain;}, order(){return chain;}, limit(){return chain;}, range(a,b){q.f.push(["range",a,b]);return chain;},
+      single(){return chain;}, maybeSingle(){q.maybe=true;return chain;},
+      then(res){res(rows(q));},
+    };
+    for (const m of ["eq","in","is","not","neq","lt","gte","contains"]) chain[m]=(...a)=>{q.f.push([m,...a]);return chain;};
+    return chain;
+  }};
+  return db;
+}
+
+(async()=>{
+  // 1) Kırpma ve kısa kopya
+  assert.equal(R.clipText("kısa",10),"kısa");
+  const long = R.clipText("Bugün toparlanman iyi görünüyor ve orta tempolu bir antrenman yapabilirsin, akşam erken yat",70);
+  assert.ok(long.length<=70 && long.endsWith("…"), long);
+  const c = R.pushCopy("Başlık", "Birinci satır\nİkinci satır\nÜçüncü satır");
+  assert.equal(c.full, "Birinci satır\nİkinci satır");
+  assert.equal(c.short, "Birinci satır");
+  const p = R.pushCopy("x", "uzun gövde", {title:"☀️ Hazırlık 72/100", line1:"Satır 1", line2:""});
+  assert.equal(p.full,"Satır 1");
+  assert.ok(R.pushCopy("A".repeat(80),"").title.length<=40);
+
+  // 2) Sessiz saat (İstanbul = UTC+3): 23:00–08:30
+  const at = (h,m)=>new Date(Date.UTC(2026,11,15,h-3,m));
+  assert.equal(R.inQuietHours(at(23,0)),true);
+  assert.equal(R.inQuietHours(at(8,29)),true);
+  assert.equal(R.inQuietHours(at(8,30)),false);
+  assert.equal(R.inQuietHours(at(22,59)),false);
+  assert.equal(R.istanbulNow(at(1,0)).dateStr,"2026-12-15");
+  assert.equal(R.quietExempt("BP_READING",{bp_crisis:true}),true);
+  assert.equal(R.quietExempt("BP_READING",{}),false);
+  assert.equal(R.quietExempt("HEALTH_ALERT",{kind:"admin_notice"}),true);
+  assert.equal(R.quietExempt("CHALLENGE",{}),false);
+
+  // 3) Günlük sınır sayımı: birleştirilmiş kayıtta push_count toplanır
+  const capDb = makeDb(()=>({data:[{payload:{}},{payload:{push_count:3}}]}));
+  assert.equal(await R.cappedPushesToday(capDb,"u"),4);
+
+  // 4) Saklama: iki zaman silmesi + 50 üstü kayıtlar
+  const prDb = makeDb(q=>q.op==="select"?{data:[{id:"a"},{id:"b"}]}:{data:null});
+  await R.pruneNotifications(prDb,"u",at(12,0));
+  const dels = prDb.log.filter(q=>q.op==="delete");
+  assert.equal(dels.length,3);
+  assert.ok(dels[0].f.some(f=>f[0]==="not" && f[1]==="read_at"));
+  assert.deepEqual(dels[2].f.find(f=>f[0]==="in"),["in","id",["a","b"]]);
+  assert.deepEqual(prDb.log.find(q=>q.op==="select").f.find(f=>f[0]==="range"),["range",50,550]);
+
+  // 5) sendUserNotification: mücadele olayı bugünkü okunmamış kayda birleşir, telefona kısa özet gider
+  const src = readFileSync("supabase/functions/garmin-coach-engine/index.ts","utf8");
+  const start = src.indexOf("async function sendUserNotification(");
+  const code = src.slice(start, src.indexOf("// --- Multi-Tenant Auth Helpers", start));
+  const pushes = [];
+  const make = (quiet)=>new Function("fetch", stripTypeScriptTypes(`
+    const Deno={env:{get:()=>"{}"}}, getFcmAccessToken=()=>({token:"t",projectId:"p"});
+    const deterministicReportNotifId=()=>"1";
+    ${rules}
+    inQuietHours=()=>${quiet};
+    ${code}
+  `)+"\nreturn sendUserNotification")(async(_,res)=>{pushes.push(JSON.parse(res.body).message.data);return {ok:true};});
+  const prev = {id:"n1", title:"Ayşe seni geçti", body:"eski", payload:{merge_key:"challenge_day", merge_count:1, push_count:1}};
+  const db = makeDb(q=>{
+    if (q.table==="user_push_tokens") return {data:[{id:"k",fcm_token:"tok",private_preview:false}]};
+    if (q.table==="athlete_settings") return {data:{notif_prefs:{}}};
+    if (q.op==="select" && q.maybe && q.f.some(f=>f[0]==="contains")) return {data:prev};
+    if (q.op==="update") return {data:{id:"n1", payload:q.body.payload||{merge_key:"challenge_day",merge_count:2,push_count:1}}};
+    if (q.op==="select" && q.f.some(f=>f[0]==="gte")) return {data:[{payload:{push_count:1}}]};
+    return {data:[]};
+  });
+  const send = make(false);
+  await send(db,"u",{type:"CHALLENGE",title:"👏 Mehmet seni alkışladı",body:"Grup: tebrik etti.",payload:{kind:"challenge_cheer"},merge:{key:"challenge_day",mode:"digest"}});
+  const upd = db.log.find(q=>q.op==="update" && q.body.title);
+  assert.ok(upd, "birleştirme güncellemesi yok");
+  assert.equal(db.log.some(q=>q.op==="insert"),false, "yeni kayıt açılmamalı");
+  assert.equal(upd.body.title,"🔥 Mücadelede bugün 2 hareket");
+  assert.equal(upd.body.payload.merge_count,2);
+  assert.equal(pushes.length,1);
+  assert.equal(pushes[0].full_body,"👏 Mehmet seni alkışladı\nAyşe seni geçti");
+  const pc = db.log.filter(q=>q.op==="update" && q.body.push_status==="SENT")[0];
+  assert.equal(pc.body.payload.push_count,2);
+
+  // 6) Sessiz saatte push gitmez (kayıt yine yazılır), kritik tansiyon gider
+  pushes.length=0;
+  const quietDb = makeDb(q=>q.table==="user_push_tokens"?{data:[{id:"k",fcm_token:"tok",private_preview:false}]}:q.table==="athlete_settings"?{data:{notif_prefs:{}}}:{data:{id:"x",payload:{}}});
+  const quiet = make(true);
+  const r1 = await quiet(quietDb,"u",{type:"WORKOUT_REPORT",title:"Koşu",body:"uzun\nmetin"});
+  assert.equal(r1.muted_by_pref,"quiet_hours");
+  assert.ok(quietDb.log.some(q=>q.op==="insert"));
+  await quiet(quietDb,"u",{type:"BP_READING",title:"t",body:"b",payload:{bp_crisis:true}});
+  assert.equal(pushes.length,1);
+
+  // 7) Günlük sınır doluysa mücadele push'u gitmez
+  pushes.length=0;
+  const fullDb = makeDb(q=>{
+    if (q.table==="athlete_settings") return {data:{notif_prefs:{}}};
+    if (q.op==="select" && q.f.some(f=>f[0]==="gte")) return {data:[{payload:{push_count:5}}]};
+    return {data:{id:"y",payload:{}}};
+  });
+  const r2 = await send(fullDb,"u",{type:"CHALLENGE",title:"🎯 hedef",body:"b"});
+  assert.equal(r2.muted_by_pref,"daily_cap");
+  assert.equal(pushes.length,0);
+
+  console.log("Bildirim düzeni kuralları geçti.");
+})().catch(e=>{console.error(e);process.exitCode=1;});
