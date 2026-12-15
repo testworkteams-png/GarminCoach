@@ -148,8 +148,10 @@ window.VitalArcSport = (() => {
     const entries = [...best.values()].filter(r=>!recordFilter || (recordFilter==="strength")===r.strength)
       .sort((x,y)=>Date.parse(y.a.start_time_local)-Date.parse(x.a.start_time_local));
     return card("Yüklü seanslarda en iyiler",btn("record","Tümü")+btn("record","Branş","sport")+btn("record","Kuvvet","strength")+
-      (entries.map(({a,title,text,previous},i)=>row((i===0?"Son rekor · ":"")+title,text)+
-        (previous ? row("Önceki rekor · "+fmtDateDmy(previous.date),previous.text)+row("Fark · "+fmtDateDmy(day(a)),previous.delta) : "<small>İlk kayıt</small>")+sessions([a])).join("") || "<p>Karşılaştırılabilir kayıt yok.</p>"));
+      (entries.map(({a,title,text,previous},i)=>{
+        const detail = (previous ? row("Önceki rekor · "+fmtDateDmy(previous.date),previous.text)+row("Fark · "+fmtDateDmy(day(a)),previous.delta) : "<small>İlk kayıt</small>")+sessions([a]);
+        return i ? row(title,text)+detail : `<div class="fs-best"><small>Son rekor · ${esc(fmtDateDmy(day(a)))}</small><b>${esc(title)}</b><strong>${esc(text)}</strong>${detail}</div>`;
+      }).join("") || "<p>Karşılaştırılabilir kayıt yok.</p>"));
   }
 
 

@@ -43,6 +43,7 @@ module.exports = async page => {
         const box = q("#fs-workouts");
         for (const tab of ["history","records","plan","overview"]) {
           switchWorkoutSubTab(tab);
+          if (tab==="records") check(box.querySelectorAll(".fs-best").length===1,"Öne çıkan rekor");
           check(box.offsetWidth>0 && box.scrollWidth<=box.clientWidth+1,"Taşma "+tab+" "+box.scrollWidth+" / "+box.clientWidth);
         }
         check(!q("#fs-workouts em") && box.textContent.includes("5:00 /km") && box.textContent.includes("12 km/sa"),"Birim ve kaçış");
@@ -118,11 +119,12 @@ module.exports = async page => {
     }
     const profile = window.__VA_SETTINGS;
     window.__VA_SETTINGS = state.settings;
-    apiCall = async payload=>({ok:true,json:async()=>({report:{prev_age:30,new_age:31,note:payload.fresh?"Örnek yıl":"",stats:{
-      data_days:10,rhr_start:66,rhr_end:64,top_activity_type:{type:"running",count:2}}}})});
+    apiCall = async payload=>({ok:true,json:async()=>({report:{prev_age:30,new_age:31,period_start:"2025-12-15",period_end:"2026-12-14",note:payload.fresh?"Örnek yıl":"",stats:{
+      data_days:10,data_from:"2026-12-05",data_to:"2026-12-14",activity_count:3,total_km:18,total_hours:2,rhr_start:66,rhr_end:64,top_activity_type:{type:"running",count:2}}}})});
     q("[data-zodiac-action=report]").click();
     await new Promise(resolve=>setTimeout(resolve,0));
     const year = q("#age-report-body").textContent;
+    check(q(".age-season strong")?.textContent==="31 yaşındasın","Yaş özeti");
     check(year.includes("Örnek yıl") && year.includes("Anılar") && !year.includes("Dinlenik nabız"),"Yaş raporu");
     q("#age-report-modal [data-zodiac-close=btn]").click();
     window.__VA_SETTINGS = profile;

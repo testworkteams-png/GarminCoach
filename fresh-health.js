@@ -23,7 +23,7 @@ window.VitalArcHealthDetail = (() => {
   const titles = {heart:"Kalp sağlığı", body:"Vücut analizi", labs:"Tahliller", meds:"İlaç ve takviye", findings:"Kişisel bulgular"};
   const tabs = {heart:["Nabız","Tansiyon","EKG"], sleep:["Gece","Geçmiş","Bulgular"], body:["Özet","Geçmiş","Karşılaştır"],
     meds:["Bugün","Listem","Geçmiş"], labs:["Sonuçlar","Değişim","Raporlar"]};
-  let key, date, tab, range, source, first, second, abnormal, test, report;
+  let key, date, weekEnd, tab, range, source, first, second, abnormal, test, report;
   function reset() {
     document.getElementById("alerts-drawer-list").onclick = null;
     signature = null;
@@ -59,7 +59,7 @@ window.VitalArcHealthDetail = (() => {
     tab = k === "bp" ? 1 : k === "ecg" ? 2 : 0;
     key = ["bp","hr","ecg"].includes(k) ? "heart" : k === "resp_spo2" ? "resp" : k;
     if (!Object.hasOwn(titles,key) && !Object.hasOwn(fields,key)) return false;
-    date = d;
+    date = weekEnd = d;
     range = 7;
     source = "";
     first = test = report = 0;
@@ -130,7 +130,17 @@ window.VitalArcHealthDetail = (() => {
       html += card("Nabız · "+e(date), row((extra.rhr_estimated ? "Tahmini dinlenik · " : "Dinlenik · ")+(src || "Kaynak belirtilmemiş"),fmt(v))+
         row("Uyku ortalaması · "+(Number.isFinite(si?.avg_hr) ? si.source_app || "Uyku kaydı" : "Veri bekleniyor"),fmt(si?.avg_hr)));
     }
-    if (k==="hrv") html += card("Gece · "+e(date),row("Uyku süresi",duration(r.sleep_seconds))+action("night:"+date,"Uykuya geç"));
+    if (k==="hrv" || k==="temp") {
+      const week = days(7,weekEnd).reverse();
+      html += '<div class="fh-week-strip fh-calendar">'+week.map(({log_date:d})=>{
+        const weekday = ["Paz","Pzt","Sal","Çar","Per","Cum","Cmt"][new Date(d).getUTCDay()];
+        return `<button type="button" data-fh="date:${e(d)}" aria-label="${e(fmtDateDmy(d))}" aria-pressed="${date===d}">${weekday}<b>${Number(d.slice(8))}</b></button>`;
+      }).join("")+"</div>";
+    }
+    if (k==="hrv") {
+      html += `<button class="fh-night" type="button" data-fh="night:${e(date)}">${e(fmtDateDmy(date))} · Uykuya geç<strong>${duration(r.sleep_seconds)} ☾</strong></button>
+        <div class="fh-night-stats"><div>Gece HRV<strong>${fmt(v)}</strong></div><div>Dinlenik nabız<strong>${number(r.rhr," bpm")}</strong></div></div>`;
+    }
     if (k==="resp") html += '<div class="fh-week-strip">'+days(7).reverse().map(d=>
       action("date:"+d.log_date,d.log_date.slice(8)+" · "+number(d.spo2_avg,"%"),date===d.log_date)).join("")+"</div>";
     if ((k==="sleep" && tab===1) || k==="hr") {
@@ -140,6 +150,7 @@ window.VitalArcHealthDetail = (() => {
       if (k==="sleep") return html+"<p>Yalnız kayıtlı geceler gösterilir.</p>";
     }
     const last = (state.biometrics||[]).find(p=>p.log_date<date && Number.isFinite(p[field]));
+    let reference = "";
     if (k==="bb") {
       const week = days(7,today()).reverse();
       const weekStrip = `<div class="fh-week-strip">${week.map(d=>{
@@ -158,12 +169,15 @@ window.VitalArcHealthDetail = (() => {
         `<div class="fh-battery-meta"><span>En düşük <strong>${e(number(low))}</strong></span><span>En yüksek <strong>${e(number(high))}</strong></span></div>`+
         `<p>${Number.isFinite(cur) ? e(src || "Cihaz değeri") : "Veri bekleniyor"+(last?" · Son kayıt "+e(last.log_date):"")}</p>`);
     } else if (k!=="hr") {
-      html += card(k==="temp" ? "Cilt sıcaklığı · Referanstan sapma" : name,
-        `<div class="fh-value">${fmt(v)}</div><p>${Number.isFinite(v) ? e(src || "Kaynak belirtilmemiş") : "Veri bekleniyor"+(last?" · Son kayıt "+e(last.log_date):"")}</p>`+
+      const details = `<p>${Number.isFinite(v) ? e(src || "Kaynak belirtilmemiş") : "Veri bekleniyor"+(last?" · Son kayıt "+e(last.log_date):"")}</p>`+
         (k==="sleep" && extra.sleep_insights?.sleep_start_gmt ? row("Yatış",sleepClock(sleepTsMs(extra.sleep_insights.sleep_start_gmt)) || "—") : "")+
         (k==="sleep" ? row(String(state.settings?.device_brand || "garmin").toLowerCase()!=="garmin" ? "Tahmini puan" : "Puan",number(r.sleep_score)) : "")+
         (avg==null ? "" : row("Önceki "+values.length+" gün ort.",fmt(avg))+
-        (Number.isFinite(v)?row("Ortalamadan fark",(diff>0?"+":diff<0?"−":"")+fmt(Math.abs(diff))):"")));
+        (Number.isFinite(v)?row("Ortalamadan fark",(diff>0?"+":diff<0?"−":"")+fmt(Math.abs(diff))):""));
+      if (k==="hrv" || k==="temp") {
+        reference = `<details class="fm-card"><summary>${k==="hrv"?"HRV":"Cilt sıcaklığı"} · Kaynak ve ortalama</summary>${details}</details>`;
+        if (!Number.isFinite(v)) html += "<p>Veri bekleniyor</p>";
+      } else html += card(name,`<div class="fh-value">${fmt(v)}</div>`+details);
     }
     if (k==="sleep") {
       const bed = days(7).map(sleepBedMinutes).filter(Number.isFinite);
@@ -190,19 +204,19 @@ window.VitalArcHealthDetail = (() => {
       const previous = prior[0];
       const render = (label,left,right) => `<div><span>${e(label)}</span><b>${e(left)}</b><b>${e(right)}</b></div>`;
       const extraFields = {low:["En düşük SpO₂","spo2_min"," %"],breath:["Solunum","sleep_respiration_avg"," /dk"]};
-      html += '<section class="fm-card fh-pair">'+render("Önceki gün",previous.log_date.slice(5),date.slice(5))+
+      html += '<section class="fm-card fh-pair">'+render(k==="hrv"?"Önceki gece":"Önceki gün",fmtDateDmy(previous.log_date).slice(0,5),fmtDateDmy(date).slice(0,5))+
         pairs.map(id=>{
           const [title,col,suffix] = fields[id] || extraFields[id];
           const display = p => id==="sleep" ? duration(p[col]) : number(p[col],suffix);
           const change = r[col]-previous[col];
           const delta = Number.isFinite(r[col]) && Number.isFinite(previous[col]) ?
             (change>0?"+":change<0?"−":"")+(id==="sleep"?duration(Math.abs(change)):number(Math.abs(change),suffix)) : "—";
-          return render(title,display(previous),display(r))+`<small>Önceki günden fark · ${e(delta)}</small>`;
+          return render(id==="temp"?"Referanstan fark":title,display(previous),display(r))+`<small>Önceki günden fark · ${e(delta)}</small>`;
         }).join("")+"</section>";
     }
     if (k==="bb") html += card("Stres dengesi",row("Günlük stres",number(r.stress_avg))+row("Uyku stresi",number(r.sleep_stress_avg)))+action("stress","Stresi incele");
     if (k==="temp") html += "<p>Cihazın bildirdiği sıcaklık sapması.</p>";
-    return html+(k==="temp"?"":action("graph:"+(k==="resp"?"resp_spo2":k),"Ayrıntılı grafik"));
+    return html+reference+(k==="temp"?"":action("graph:"+(k==="resp"?"resp_spo2":k),"Ayrıntılı grafik"));
   }
   function heart() {
     if (!tab) return metric("hr");
@@ -319,7 +333,7 @@ window.VitalArcHealthDetail = (() => {
   dialog.addEventListener("change",ev=>{
     const {value,dataset} = ev.target;
     if (!ev.target.validity.valid || !value) return;
-    if (dataset.field==="date") date=value;
+    if (dataset.field==="date") date=weekEnd=value;
     if (dataset.field==="first") first=Number(value);
     if (dataset.field==="second") second=Number(value);
     if (dataset.field==="report") report=Number(value);

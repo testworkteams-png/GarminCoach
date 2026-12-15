@@ -155,8 +155,9 @@
     }).join("");
     return `<section class="fm-card"><h2>${start && start!==latest?"Son kayıtlı sonuç":"Haftalık sonuç"}</h2>
       ${weekLabel(start||latest)}
-      ${winner()?.is_me ? '<p class="fc-win">Şampiyon sensin</p>' : ""}
-      ${start?`<div class="fc-podium">${places}</div>`:"<p>Kesinleşmiş sonuç bulunamadı.</p>"}
+      ${start?`<div class="fc-result"><small>HAFTALIK ADIM YARIŞI</small>
+        ${winner() ? `<p class="fc-win">${winner().is_me?"Şampiyon sensin":esc(winner().display_name || "Birinci")}</p>${fmt(winner().steps)} adım` : ""}
+        <div class="fc-podium">${places}</div></div>`:"<p>Kesinleşmiş sonuç bulunamadı.</p>"}
       ${start && start!==latest?"<p>Bu sonuç daha eski bir haftaya ait.</p>":""}
       <p>Sonuçlar pazartesi 09.00 TSİ’de hazırlanır. Kupa için en az iki katılımcı ve pozitif lider toplamı gerekir. Eşitlikte önce katılan öndedir.</p>
       ${winner()?.is_me ? button("poster","Kartımı önizle") : ""}

@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** Yerel `vitalarc-shell-v359` ve `app-updater.js` → `v359`. Canlı v358 (15 Aralık 2026, `eba8886`).
+- **Güncel Service Worker Sürümü:** Yerel `vitalarc-shell-v360` ve `app-updater.js` → `v360`. Canlı v358 (15 Aralık 2026, `eba8886`).
 - **Canlı v358** · Yönetici kontrollü Fresh, tartı ve hatırlatma kartları. APK v1.0.68 değişmedi.
 - **Yerel v357** · Cihaz rolleri, kaynak kıyası ve bağlantı kontrolü. Yayın yapılmadı.
 - **Yerel v356** · Anatomi, rota, haftalık hedefler ve Koç geçişleri. Yayın yapılmadı.
@@ -45,6 +45,9 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
+
+**Yerel v360** — v359 incelemesindeki altı öncelik uygulandı. 31 ve 33 haftalık gün seçimi, 47 üyeliğe göre madalyalı yaş özeti, 67 kürsü, 76 yan yana ölçümler ve 13 son rekor. Örnek görünüm karşılaştırması depo dışında `~/.codex/visualizations/2026/12/15/01a279cb-12ab-75b1-935f-b8dcbb7038ab/Fresh-360.html`. Birebir görsel kabul ve fiziksel cihaz testi yapılmadı. Canlı v358. APK iş akışı değişikliği yerelde, doğrudan main push’u APK yayınını da tetikler.
+
 
 **Yerel v359** — Fresh üst şerit ve sahne önizlemesi düzeltildi. 76 grubun önceki paket ve prototip görüntülerine ait notlar ile yeni şerit örnekleri depo dışında `~/.codex/visualizations/2026/12/15/01a279cb-12ab-75b1-935f-b8dcbb7038ab/Fresh-359-inceleme.html` içinde. 31 ve 33 için haftalık seçici, 47, 67 ve 76 için kart düzenleri taslaktan farklı. Farklı kayıt veya sekmeyle çekilen görüntüler işlev eksikliğini kanıtlamaz. Gerçek cihaz kontrolleri bekliyor. Yayın yok. Sonraki web yayınında APK değişikliğini yine ayrı tut.
 
@@ -783,6 +786,8 @@
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **15 Aralık 2026 · Yerel v360** — Fresh sağlık haftası, uyku kartı, yaş özeti, son rekor, kürsü ve tansiyon karşılaştırması. Fresh ve Mücadele, PGlite + Chrome, çevrimdışı kabuk, jsc, statik ve dinamik kimlikler ile Android web paketi geçti. Yayın yok.
 
 - **15 Aralık 2026 · Yerel v359** — Fresh şeridinde tipografi, rozet, zil, eşitleme satırı, bulutlu sahne kontrastı ve hava ayrıntıları düzenlendi. Önizleme renkleri sahne niteliğinin bulunduğu kapsayıcıya bağlandı. 18 sahne, 320/390/430 px açık ve koyu örnek şerit, Fresh testleri, jsc ve şerit kimlikleri kontrol edildi. Canlı v358 değişmedi.
 

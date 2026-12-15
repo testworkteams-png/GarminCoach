@@ -393,10 +393,13 @@ html[data-family="fresh"] #ch-root .ch-inline { flex-wrap: wrap; }
 .fc-person { display: grid; grid-template-columns: 1fr auto; gap: 6px; background: var(--sea-mint); padding: 14px; border-radius: 16px; }
 .fc-person > div { min-width:0; }
 .fc-person b { display:block; overflow-wrap:anywhere; font-size: 1.35rem; color: var(--sea-accent); }
-.fc-podium { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: end; text-align: center; gap: 6px; margin: 22px 0; }
+.fc-result { margin: 14px 0; padding: 20px 10px 0; text-align: center; color: #f4fffc; background: #005e5c; border-radius: 20px; overflow-wrap: anywhere; }
+.fc-result small { font-weight: 600; letter-spacing: .12em; }
+.fc-result .fc-win { margin: 5px 0; font-size: 1.5rem; font-weight: 700; color: white; }
+.fc-podium { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: end; text-align: center; gap: 6px; margin: 22px 0 0; }
 .fc-podium div { display: grid; gap: 5px; font-size: .8rem; }
-.fc-podium strong { padding: 10px 0; border-radius: 14px 14px 4px 4px; font-size: 1.5rem; height: 80px; color: var(--sea-accent); background: var(--sea-mint); }
-.fc-podium div:nth-child(2) strong { background: var(--sea-accent); color: var(--sea-bg); height: 112px; }
+.fc-podium strong { padding: 10px 0; border-radius: 14px 14px 4px 4px; font-size: 1.5rem; height: 80px; color: white; background: #287f79; }
+.fc-podium div:nth-child(2) strong { background: #afffe2; color: #004b4a; height: 112px; }
 .fc-podium div:last-child strong { height: 58px; }
 html[data-family="fresh"] #ch-root canvas { width: 100%; height: auto; border-radius: 18px; }
 
@@ -488,7 +491,6 @@ html[data-family="fresh"] #fm-water:not([open]) { display:none; }
 .fs-session :is(small,span) { grid-column:1/-1; }
 #fs-workouts progress { width:100%; height:8px; accent-color:var(--sea-accent); }
 
-.fc-win { padding:14px; font-size:1.15rem; font-weight:650; border-radius:14px; color:var(--sea-accent); background:var(--sea-mint); }
 html[data-family="fresh"] #ch-root .ch-dot line { pointer-events:none; }
 
 /* Sen — ayrıntılar yalnız seçilen bölümde. */
@@ -1169,3 +1171,30 @@ html[data-family="fresh"] .wk-detail-adaptive[data-sport-mode="cardio"] #wk-spli
 #fr-options progress { width:100%; height:10px; accent-color:var(--sea-accent); }
 #fr-options :is(#fr-info,#fr-motion) p { margin:0; }
 html[data-family="fresh"] #scale-reminder-options:has(select:disabled) select { display:none; }
+
+/* Fresh · Haftalık sağlık ayrıntıları ve öne çıkan sonuçlar */
+#fh-detail .fh-calendar { gap: 2px; }
+#fh-detail .fh-calendar button { padding-inline: 0; border: none; font-size: .7rem; }
+#fh-detail .fh-calendar button[aria-pressed="true"] { background: var(--sea-accent); color: var(--sea-bg); }
+#fh-detail .fh-calendar button[aria-pressed="true"] b { color: inherit; }
+#fh-detail .fh-night { background: #213e54; color: #effaff; padding: 16px; font-size: .875rem; }
+#fh-detail .fh-calendar ~ .fh-pair > div:first-child { background: var(--sea-mint); padding: 10px 6px; border-radius: 10px; }
+.fh-night-stats { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 10px 0; }
+.fh-night-stats div, .fs-best, .age-season, .bp-pair section {
+  min-width: 0; padding: 12px; border-radius: 16px; background: var(--sea-mint); color: var(--sea-ink); overflow-wrap: anywhere;
+}
+.fh-night strong, .age-season strong, .fs-best > strong { display: block; margin-top: 6px; font-size: 1.65rem; line-height: 1.2; }
+.fh-night-stats strong { display: block; margin-top: 6px; font-size: 1.2rem; }
+.fs-best { margin: 12px 0; }
+.fs-best > b { display: block; margin-top: 8px; }
+.fs-best > small { color: var(--sea-accent); }
+.age-season { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px; }
+.age-season svg { width: 30%; max-width: 88px; height: auto; flex: none; }
+html[data-family="fresh"] .age-report-note { background: transparent; border: 0; padding: 0; }
+html[data-family="fresh"] .age-tile { border: 1px solid var(--sea-line); border-radius: 14px; }
+html[data-family="fresh"] .age-tile-val { font-family: inherit; color: var(--sea-ink); }
+.bp-compare .bp-pair { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 6px 0; }
+.bp-pair section { display: grid; align-content: start; gap: 6px; padding: 9px; font-size: .875rem; }
+.bp-pair section + section { background: var(--sea-bg); }
+.bp-pair strong { font-size: clamp(1rem,5vw,1.4rem); }
+.bp-pair .different { color: var(--sea-accent); text-decoration: underline; text-underline-offset: 2px; }

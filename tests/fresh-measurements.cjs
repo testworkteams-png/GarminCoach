@@ -144,6 +144,7 @@ module.exports = async function (page) {
       const checks = form.querySelectorAll('[type="checkbox"]');
       check(!saved.length && checks[0].disabled && !form.querySelector('[type="time"]').value,"Eksik saat");
       check(form.querySelector(".different") && !checks[1].checked,"Kaynak kıyası");
+      check(form.querySelector(".bp-pair")?.children.length===2,"Yan yana ölçümler");
       const otherTime = form.querySelectorAll('[type="time"]')[1];
       const setTime = value => { otherTime.value=value; otherTime.dispatchEvent(new Event("change",{bubbles:true})); };
       setTime("12:01");
