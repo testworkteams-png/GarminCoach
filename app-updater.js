@@ -1,7 +1,7 @@
 (function () {
   const DEFAULT_REPO_URL = "https://github.com/testworkteams-png/GarminCoach";
   const DISMISS_STORAGE_KEY = "vitalarc_update_dismiss_v1";
-  const WEB_BUILD_VERSION = "v352";
+  const WEB_BUILD_VERSION = "v353";
   const LAST_APK_KEY = "vitalarc_last_apk_code_v1";
   const SILENT_ASKED_KEY = "vitalarc_silent_scheduled_v1";
   window.__VITALARC_SW_VERSION = WEB_BUILD_VERSION;
@@ -567,6 +567,9 @@
 
     const required = info.isAndroidNative && info.versionCode > 0 && info.versionCode < Number(remote?.min_required_version_code);
     const summary = isActiveDl ? "İndirme sürüyor" : dl.state === "error" ? "İndirme başarısız"
+      : dl.state === "install_incomplete" ? "Kurulum tamamlanmadı"
+      : dl.state === "installing" ? "Kurulum bekleniyor"
+      : dl.state === "permission_required" ? "Kurulum izni gerekiyor"
       : required ? "Güncelleme gerekli" : _state.checking ? "Kontrol ediliyor…"
       : _state.checkFailed || !latestCode ? "Sürüm doğrulanamadı" : !info.isAndroidNative ? "Web uygulaması"
       : ust?.needs_confirm ? "Kurulum onayı gerekiyor" : hasUpdate

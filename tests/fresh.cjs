@@ -398,6 +398,7 @@ const fs = require("node:fs");
       VitalArcFresh.checkAccess(member);
       check(!VitalArcFresh.active() && document.getElementById("fresh-picker").hidden,"Yetki geri alındı");
     });
+    await require("./fresh-mobile.cjs")(page,owner);
     assert.deepEqual(errors, []);
     console.log("Fresh görünüm kontrolleri geçti.");
   } finally {

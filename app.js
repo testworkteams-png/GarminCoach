@@ -11904,6 +11904,7 @@ window.logoutApp = async function () {
   state.map = null;
 
   VitalArcFresh.reset();
+  window.VitalArcCardio?.clearSession();
   window.VitalArcPlan?.resetSession();
   window.VitalArcOnboarding?.close();
   document.getElementById("password-settings-form").reset();
@@ -12179,6 +12180,9 @@ function initCapacitorBackButton() {
 
   try {
     capApp.addListener("backButton", () => {
+      const trace = document.querySelector("#ecg-trace-viewer.open");
+      if (trace) return trace.classList.remove("open");
+      if (document.querySelector("#ecg-sheet.open .ecg-result")) return window.VitalArcCardio.closeSheet();
       const detail = document.querySelector("#fs-dialog[open], #fr-list[open], #fh-detail[open], #fm-metric[open]");
       if (detail) return detail.close();
       const openModalIds = [

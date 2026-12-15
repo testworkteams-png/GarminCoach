@@ -2048,7 +2048,9 @@
 
   async function getTraceSource(rec) {
     if (_traceCache.has(rec.id)) return _traceCache.get(rec.id);
+    const session = deps.getAuth();
     const { data, error } = await deps.sb.storage.from("ecg-files").download(rec.source_path);
+    if (session !== deps.getAuth()) throw Error("Oturum değişti.");
     if (error || !data) throw new Error(error?.message || "indirilemedi");
     const src = { blob: data, mime: rec.source_mime || data.type || "" };
     _traceCache.set(rec.id, src);
@@ -2094,6 +2096,7 @@
       const img = document.createElement("img");
       img.alt = "EKG izi";
       img.className = "ecg-trace-img";
+      img.onload = img.onerror = () => URL.revokeObjectURL(img.src);
       img.src = URL.createObjectURL(src.blob);
       img.style.width = `${cssWidth}px`;
       host.appendChild(img);
@@ -2358,8 +2361,17 @@
     if (deps.sb) loadDeviceCatalog();
   }
 
+  function clearSession() {
+    closeSheet();
+    _sheetEl?.querySelector("#ecg-sheet-card")?.replaceChildren();
+    document.getElementById("ecg-trace-viewer")?.remove();
+    _traceCache.clear();
+    _bpLogs = [];
+    _ecgRecs = [];
+  }
+
   window.VitalArcCardio = {
-    init,
+    init, clearSession,
     setData,
     reload,
     renderSlides,
