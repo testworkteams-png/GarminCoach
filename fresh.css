@@ -730,7 +730,10 @@ html[data-family="fresh"] #tab-bp .bps-hero-val {
 
 /* Adım 2: Üst dinamik şerit (#telemetry-ribbon) — Fresh 71 (koyu & açık) */
 html[data-family="fresh"] #telemetry-ribbon.telemetry-ribbon {
-  border-radius: 18px;
+  border-radius: 16px;
+  padding: 12px 13px;
+  gap: 0;
+  font-variant-numeric: tabular-nums;
   border: 1px solid rgba(106, 230, 212, 0.16);
   color: #f2f5ef;
   background: #17212c;
@@ -739,48 +742,48 @@ html[data-family="fresh"] #telemetry-ribbon.telemetry-ribbon .ribbon-atmo-stage 
   background: linear-gradient(130deg, #17212c, var(--fresh-sky, #1c3a47));
 }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="classic"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="classic"] { --fresh-sky: #16303c; --fresh-day: #e5f3ef; }
+html[data-family="fresh"] #fresh-preview[data-scene="classic"] { --fresh-sky: #16303c; --fresh-day: #e5f3ef; }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="weather_rain"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="weather_rain"] { --fresh-sky: #204761; --fresh-day: #b8dfeb; }
+html[data-family="fresh"] #fresh-preview[data-scene="weather_rain"] { --fresh-sky: #204761; --fresh-day: #b8dfeb; }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="weather_snow"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="weather_snow"] { --fresh-sky: #3c597e; --fresh-day: #a4cce8; }
+html[data-family="fresh"] #fresh-preview[data-scene="weather_snow"] { --fresh-sky: #3c597e; --fresh-day: #a4cce8; }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="weather_sunny"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="weather_sunny"] { --fresh-sky: #825317; --fresh-day: #ffe8ad; }
+html[data-family="fresh"] #fresh-preview[data-scene="weather_sunny"] { --fresh-sky: #825317; --fresh-day: #ffe8ad; }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="weather_night"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="weather_night"] { --fresh-sky: #152552; --fresh-day: #bac9ed; }
+html[data-family="fresh"] #fresh-preview[data-scene="weather_night"] { --fresh-sky: #152552; --fresh-day: #bac9ed; }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="weather_cloudy"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="weather_cloudy"] { --fresh-sky: #45505b; --fresh-day: #c0d3df; }
+html[data-family="fresh"] #fresh-preview[data-scene="weather_cloudy"] { --fresh-sky: #45505b; --fresh-day: #c0d3df; }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="weather_fog"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="weather_fog"] { --fresh-sky: #466262; --fresh-day: #c5dcd9; }
+html[data-family="fresh"] #fresh-preview[data-scene="weather_fog"] { --fresh-sky: #466262; --fresh-day: #c5dcd9; }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="weather_storm"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="weather_storm"] { --fresh-sky: #31395c; --fresh-day: #b1c3e2; }
+html[data-family="fresh"] #fresh-preview[data-scene="weather_storm"] { --fresh-sky: #31395c; --fresh-day: #b1c3e2; }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="weather_wind"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="weather_wind"] { --fresh-sky: #235761; --fresh-day: #bce4e0; }
+html[data-family="fresh"] #fresh-preview[data-scene="weather_wind"] { --fresh-sky: #235761; --fresh-day: #bce4e0; }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="dogum_gunu"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="dogum_gunu"] { --fresh-sky: #71395d; --fresh-day: #ffd9db; }
+html[data-family="fresh"] #fresh-preview[data-scene="dogum_gunu"] { --fresh-sky: #71395d; --fresh-day: #ffd9db; }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="yilbasi"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="yilbasi"] { --fresh-sky: #174c45; --fresh-day: #b1d9dd; }
+html[data-family="fresh"] #fresh-preview[data-scene="yilbasi"] { --fresh-sky: #174c45; --fresh-day: #b1d9dd; }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="cumhuriyet"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="cumhuriyet"] { --fresh-sky: #872632; --fresh-day: #ffd4cf; }
+html[data-family="fresh"] #fresh-preview[data-scene="cumhuriyet"] { --fresh-sky: #872632; --fresh-day: #ffd4cf; }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="nisan23"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="nisan23"] { --fresh-sky: #963e46; --fresh-day: #ffdfcd; }
+html[data-family="fresh"] #fresh-preview[data-scene="nisan23"] { --fresh-sky: #963e46; --fresh-day: #ffdfcd; }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="mayis19"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="mayis19"] { --fresh-sky: #82343b; --fresh-day: #ffdcda; }
+html[data-family="fresh"] #fresh-preview[data-scene="mayis19"] { --fresh-sky: #82343b; --fresh-day: #ffdcda; }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="agustos30"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="agustos30"] { --fresh-sky: #7b2428; --fresh-day: #ffd5cc; }
+html[data-family="fresh"] #fresh-preview[data-scene="agustos30"] { --fresh-sky: #7b2428; --fresh-day: #ffd5cc; }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="kasim10"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="kasim10"] { --fresh-sky: #242425; --fresh-day: #d1d9dc; }
+html[data-family="fresh"] #fresh-preview[data-scene="kasim10"] { --fresh-sky: #242425; --fresh-day: #d1d9dc; }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="ramazan"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="ramazan"] { --fresh-sky: #1c5952; --fresh-day: #c2e7d8; }
+html[data-family="fresh"] #fresh-preview[data-scene="ramazan"] { --fresh-sky: #1c5952; --fresh-day: #c2e7d8; }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="kurban"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="kurban"] { --fresh-sky: #41572c; --fresh-day: #d2e6bc; }
+html[data-family="fresh"] #fresh-preview[data-scene="kurban"] { --fresh-sky: #41572c; --fresh-day: #d2e6bc; }
 html[data-family="fresh"] #telemetry-ribbon[data-atmo="halloween"],
-html[data-family="fresh"] #fresh-preview > div[data-scene="halloween"] { --fresh-sky: #654025; --fresh-day: #f7d5b8; }
+html[data-family="fresh"] #fresh-preview[data-scene="halloween"] { --fresh-sky: #654025; --fresh-day: #f7d5b8; }
 
-html[data-family="fresh"] #fresh-preview > div[data-scene] {
+html[data-family="fresh"] #fresh-preview[data-scene] > div {
   background: linear-gradient(130deg, #17212c, var(--fresh-sky, #1c3a47));
 }
-html[data-family="fresh"][data-theme="weather_sunny"] #fresh-preview > div[data-scene] {
+html[data-family="fresh"][data-theme="weather_sunny"] #fresh-preview[data-scene] > div {
   background: linear-gradient(116deg, #edf9f6 0%, var(--fresh-day, #dff2ed) 86%);
   border: 1px solid rgba(17, 69, 84, 0.12);
 }
@@ -788,10 +791,16 @@ html[data-family="fresh"][data-theme="weather_sunny"] #fresh-preview > div[data-
 html[data-family="fresh"] #telemetry-ribbon.telemetry-ribbon .ribbon-atmo-scrim {
   background: linear-gradient(105deg, rgba(7, 23, 29, 0.35), transparent 75%, rgba(9, 21, 30, 0.2));
 }
+html[data-family="fresh"] #telemetry-ribbon[data-atmo="weather_cloudy"] .ribbon-atmo-scrim {
+  background: linear-gradient(110deg, #07171dbd, #09151e80);
+}
 html[data-family="fresh"] #telemetry-ribbon.telemetry-ribbon .ribbon-title {
   font-family: "IBM Plex Sans", sans-serif;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 17px;
+  letter-spacing: -0.5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
   color: #f2f5ef;
   text-shadow: none;
 }
@@ -800,13 +809,18 @@ html[data-family="fresh"] #telemetry-ribbon.telemetry-ribbon :is(.ribbon-meta-bt
   text-shadow: none;
 }
 html[data-family="fresh"] #telemetry-ribbon.telemetry-ribbon .ribbon-tier-pill {
-  background: rgba(245, 204, 137, 0.18);
+  font: 600 11px/1.3 "IBM Plex Sans", sans-serif;
+  letter-spacing: normal;
+  border-radius: 5px;
+  padding: 3px 5px;
+  background: rgba(245, 204, 137, 0.16);
   color: #ffd48d;
   border-color: rgba(245, 204, 137, 0.28);
 }
 html[data-family="fresh"] #telemetry-ribbon.telemetry-ribbon .ribbon-actions .ribbon-icon-btn {
-  background: rgba(8, 20, 35, 0.42);
-  border-color: rgba(234, 245, 248, 0.16);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
   color: #f2f5ef;
 }
 html[data-family="fresh"] #telemetry-ribbon.telemetry-ribbon .ribbon-actions .profile-avatar-btn {
@@ -818,12 +832,40 @@ html[data-family="fresh"] #telemetry-ribbon.telemetry-ribbon .ribbon-actions .pr
 html[data-family="fresh"] #telemetry-ribbon.telemetry-ribbon .ribbon-weather-bar {
   background: rgba(8, 20, 35, 0.42);
   border-top: 0;
-  border-radius: 12px;
-  padding: 8px 10px;
-  margin-top: 6px;
+  border-radius: 11px;
+  padding: 8px 9px;
+  margin-top: 0;
+  gap: 5px;
+  flex-wrap: wrap;
 }
 html[data-family="fresh"] #telemetry-ribbon.telemetry-ribbon .ribbon-weather-ic {
+  filter: none;
   color: #b8e5ff;
+}
+
+html[data-family="fresh"] #telemetry-ribbon .ribbon-title-row { flex-wrap: wrap; gap: 5px; }
+html[data-family="fresh"] #telemetry-ribbon .ribbon-actions { gap: 8px; }
+html[data-family="fresh"] #telemetry-ribbon #btn-alerts-toggle { color: #ffbf95; }
+html[data-family="fresh"] #telemetry-ribbon #btn-alerts-toggle.alerts-critical { color: #ff9999; }
+html[data-family="fresh"] #telemetry-ribbon .ribbon-meta-line { gap: 6px; margin: 8px 0 9px; flex-wrap: wrap; }
+html[data-family="fresh"] #telemetry-ribbon #ribbon-sep-sync:not(.hidden) { display: inline; }
+html[data-family="fresh"] #telemetry-ribbon .ribbon-sync-stamp { margin-left: 0; }
+html[data-family="fresh"] #telemetry-ribbon :is(.ribbon-sync-stamp,.ribbon-meta-btn,.ribbon-weather-meta,.ribbon-weather-cond,.ribbon-weather-temp) {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 12px;
+  text-shadow: none;
+}
+html[data-family="fresh"] #telemetry-ribbon .ribbon-weather-temp { font-size: 16px; }
+html[data-family="fresh"] #telemetry-ribbon .ribbon-weather-main { flex: auto; flex-wrap: wrap; gap: 5px; }
+html[data-family="fresh"] #telemetry-ribbon .ribbon-weather-right { margin-left: auto; gap: 5px; }
+html[data-family="fresh"] #telemetry-ribbon .ribbon-weather-ic,
+html[data-family="fresh"] #telemetry-ribbon .ribbon-weather-ic svg { width: 17px; height: 17px; }
+@media (max-width: 350px) {
+  html[data-family="fresh"] #telemetry-ribbon.telemetry-ribbon { padding: 10px; }
+  html[data-family="fresh"] #telemetry-ribbon.telemetry-ribbon .ribbon-title { font-size: 15px; }
+  html[data-family="fresh"] #telemetry-ribbon :is(.ribbon-sync-stamp,.ribbon-meta-btn,.ribbon-weather-meta,.ribbon-weather-cond) { font-size: 11px; }
+  html[data-family="fresh"] #telemetry-ribbon .ribbon-actions { gap: 5px; }
+  html[data-family="fresh"] #telemetry-ribbon.telemetry-ribbon .ribbon-weather-bar { padding: 7px 6px; }
 }
 
 /* Açık Fresh şerit (styles.css .va-ribbon-dark ve light kurallarını özgüllükle ezer) */
@@ -875,14 +917,13 @@ html[data-family="fresh"][data-theme="weather_sunny"] #telemetry-ribbon.telemetr
   border-color: rgba(126, 80, 11, 0.18);
 }
 html[data-family="fresh"][data-theme="weather_sunny"] #telemetry-ribbon.telemetry-ribbon .ribbon-actions .ribbon-icon-btn {
-  background: rgba(255, 255, 255, 0.65);
-  border-color: rgba(16, 58, 67, 0.12);
   color: #103a43;
 }
-html[data-family="fresh"][data-theme="weather_sunny"] #telemetry-ribbon.telemetry-ribbon .ribbon-actions .alerts-toggle-btn {
-  background: rgba(255, 240, 234, 0.88);
-  border-color: rgba(158, 65, 21, 0.22);
+html[data-family="fresh"][data-theme="weather_sunny"] #telemetry-ribbon.telemetry-ribbon #btn-alerts-toggle {
   color: #9e4115;
+}
+html[data-family="fresh"][data-theme="weather_sunny"] #telemetry-ribbon #btn-alerts-toggle.alerts-critical {
+  color: #a51927;
 }
 html[data-family="fresh"][data-theme="weather_sunny"] #telemetry-ribbon.telemetry-ribbon .ribbon-actions .profile-avatar-btn {
   background: #066c69;
@@ -892,10 +933,6 @@ html[data-family="fresh"][data-theme="weather_sunny"] #telemetry-ribbon.telemetr
 html[data-family="fresh"][data-theme="weather_sunny"] #telemetry-ribbon.telemetry-ribbon .ribbon-weather-bar {
   background: rgba(255, 255, 255, 0.85);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6);
-  border-top: 0;
-  border-radius: 12px;
-  padding: 8px 10px;
-  margin-top: 6px;
 }
 html[data-family="fresh"][data-theme="weather_sunny"] #telemetry-ribbon.telemetry-ribbon :is(.ribbon-weather-temp, .ribbon-weather-cond, .ribbon-weather-chev) {
   color: #103a43;

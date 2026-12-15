@@ -121,6 +121,12 @@ const fs = require("node:fs");
       await page.setViewportSize({ width, height: 844 });
       for (const theme of ["weather_sunny", "classic"]) {
         await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+        await page.evaluate(() => {
+          const css = id => getComputedStyle(document.getElementById(id));
+          const temp = css("ribbon-weather-temp");
+          if (temp.fontSize !== "16px" || temp.textShadow !== "none" || !temp.fontFamily.includes("IBM Plex Sans")) throw Error("Fresh sıcaklık");
+          if (css("btn-notif-bell").backgroundColor !== "rgba(0, 0, 0, 0)" || css("ribbon-plan-badge").borderRadius !== "5px") throw Error("Fresh zil ve rozet");
+        });
         if (process.env.FRESH_SHOTS) await page.screenshot({ animations: "disabled", path: "/private/tmp/va-" + width + theme + ".png" });
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       }
@@ -209,7 +215,11 @@ const fs = require("node:fs");
       const prior = localStorage.getItem(key);
       const scenes = document.querySelectorAll("[data-theme-id]");
       check(scenes.length === 18, "Galeri");
-      scenes.forEach((btn) => btn.click());
+      scenes.forEach((btn) => {
+        btn.click();
+        const stage = getComputedStyle(document.querySelector("#fresh-preview > div"));
+        check(stage.getPropertyValue("--fresh-sky") && stage.getPropertyValue("--fresh-day") && stage.backgroundImage.includes("gradient"), btn.dataset.themeId);
+      });
       check(localStorage.getItem(key) === prior && !document.querySelector("#fresh-preview").hidden, "Önizleme");
       click("#fresh-dismiss");
       check(document.querySelector("#fresh-preview").hidden, "Vazgeç");
