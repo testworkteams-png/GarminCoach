@@ -14,6 +14,28 @@
     return new Date(t).toLocaleString("tr-TR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }) + " TSİ";
   }
 
+  function calendar(id, start) {
+    const day = 86400000;
+    const elapsed = Math.floor((Date.now() - start) / day);
+    const host = $(id);
+    host.replaceChildren();
+    const title = document.createElement("strong");
+    title.textContent = elapsed >= GRACE_DAYS ? "İptal süresi doldu" : "7 günlük iptal süresi";
+    host.append(title);
+    for (let i = 0; i < GRACE_DAYS; i++) {
+      const cell = document.createElement("span");
+      const date = new Date(start + i * day);
+      cell.textContent = date.toLocaleDateString("tr-TR", { timeZone:"Europe/Istanbul", day:"numeric", month:"short" });
+      if (i === elapsed) cell.setAttribute("aria-current", "step");
+      if (i < elapsed) cell.className = "past";
+      host.append(cell);
+    }
+    const note = document.createElement("p");
+    note.textContent = id === "fa-grace" ? "Talep gönderilince oturum kapanır. Süre dolmadan yeniden giriş yapıp silmeyi iptal edebilirsin." :
+      elapsed >= GRACE_DAYS ? "Hesap kalıcı silme işlemini bekliyor." : "Hesabını ve kayıtlarını korumak için silmeyi iptal et.";
+    host.append(note);
+  }
+
   function protectedAccount() {
     const settings = deps?.getSettings?.();
     return !settings || settings.role === "admin" || deps?.isOwner?.() || window.__vaHasPassword == null;
@@ -38,6 +60,7 @@
 
   function openDelete() {
     if (protectedAccount()) return;
+    calendar("fa-grace", Date.now());
     $("fa-delete-date").textContent = "Şimdi talep edersen yaklaşık " + purgeDateText(Date.now()) + " tarihine kadar iptal edebilirsin.";
     ["acct-del-password", "acct-del-confirm"].forEach((id) => {
       const el = $(id);
@@ -94,6 +117,7 @@
     const modal = $("account-pending-modal");
     if (!modal) return;
     if (at) {
+      calendar("fa-pending-grace", Date.parse(at));
       const d = $("acct-pending-date");
       if (d) d.textContent = purgeDateText(at);
       const expired = Date.parse(at) + GRACE_DAYS * 86400000 <= Date.now();

@@ -188,10 +188,15 @@ const fs = require("node:fs");
       click('[data-hl-act="edit"]');
       check(document.querySelector("#hle-overlay.open"), "Düzenle");
       click('[data-hle-act="toggle"][data-hle-key="biometrics"]');
-      click('[data-hle-act="more"]');
-      check(document.querySelector("#ecg-sheet.open .hl-sheet .hl-row.is-off") && document.querySelector('[data-hl-act="widget"]'), "Kısayollar");
+      check(document.querySelector(".hle-strip.is-off[data-hle-key=biometrics]"), "Gizlenen kart");
+      click('[data-pane="widgets"]');
+      check(document.querySelector('.hle-fresh [data-hl-act="widget"]'), "Kısayollar");
+      click('[data-pane="presets"]');
+      click('.hle-fresh [data-hl-act="preset"]');
+      click('[data-pane="cards"]');
+      check(document.querySelector(".hle-preview"), "Kart önizlemesi");
       window.testBack();
-      check(!document.querySelector("#ecg-sheet.open"), "Düzen geri");
+      check(!document.querySelector("#hle-overlay.open") && JSON.stringify(state.settings.home_layout) === layout, "Düzen geri");
       for (const btn of document.querySelectorAll("#fresh-needs button")) {
         btn.click();
         check(document.querySelector("[data-me-hit]"), btn.textContent);
@@ -261,7 +266,10 @@ const fs = require("node:fs");
       check(getComputedStyle(ribbon).backgroundColor === "rgb(23, 33, 44)", "Fresh koyu şerit zemini");
     });
     await page.evaluate(() => GarminThemeEngine.setAppearance("light"));
-    await page.waitForTimeout(300);
+    await page.evaluate(async () => {
+      getComputedStyle(document.body).backgroundColor;
+      await Promise.all(document.body.getAnimations().map(a => a.finished.catch(() => {})));
+    });
     await page.evaluate(() => {
       const check = (v, msg) => { if (!v) throw Error(msg); };
       check(getComputedStyle(document.querySelector("#telemetry-ribbon .ribbon-title")).color === "rgb(16, 58, 67)", "Fresh açık şerit başlık rengi");
@@ -272,7 +280,10 @@ const fs = require("node:fs");
       }
     });
     await page.evaluate(() => GarminThemeEngine.setAppearance("dark"));
-    await page.waitForTimeout(300);
+    await page.evaluate(async () => {
+      getComputedStyle(document.body).backgroundColor;
+      await Promise.all(document.body.getAnimations().map(a => a.finished.catch(() => {})));
+    });
     await page.evaluate(() => {
       const check = (v, msg) => { if (!v) throw Error(msg); };
       const click = (sel) => document.querySelector(sel).click();

@@ -128,6 +128,7 @@ module.exports = async function checkAccount(page) {
     check($("acct-pending-cancel").disabled, "Yedi gün geçti");
     settings.deletion_requested_at = trial(-86400000);
     VitalArcAccountDelete.checkPending();
+    check($("fa-pending-grace").querySelectorAll("span").length === 7 && $("fa-pending-grace").querySelector(".past"), "İptal takvimi");
     $("acct-pending-cancel").click();
     await new Promise((r) => setTimeout(r, 20));
     check($("account-pending-modal").classList.contains("open") && $("fa-cancel-error").textContent, "İptal hatası");

@@ -233,8 +233,7 @@
     return (window.VitalArcWidgets?.WIDGETS || []).map((w) => w.key);
   }
 
-  function sheetHtml() {
-    const d = _draft;
+  function sheetHtml(d = _draft, pane = "") {
     const presets = Object.entries(PRESETS)
       .map(
         ([k, p]) => `<button type="button" class="hl-preset${d.preset === k ? " is-on" : ""}" data-hl-act="preset" data-hl-key="${esc(k)}">
@@ -264,6 +263,9 @@
       const lbl = v.key === "bb" && window.VitalArcFresh?.active?.() ? "Vital Enerji" : v.label;
       return `<button type="button" class="hl-chip${on ? " is-on" : ""}" data-hl-act="vital" data-hl-key="${esc(v.key)}">${esc(lbl)}</button>`;
     }).join("");
+    if (pane === "presets") return `<div class="hl-presets">${presets}</div>`;
+    if (pane === "widgets") return widgetsHtml(d);
+    if (pane === "metrics") return `<div class="hl-chips">${vit}</div>`;
     return `<div class="hl-sheet">
       <div class="hl-head"><h3>Hazır düzenler ve metrikler</h3>
         <button type="button" class="btn btn-sm" data-hl-act="close">Kapat</button></div>
@@ -372,11 +374,12 @@
     const act = b.getAttribute("data-hl-act");
     const key = b.getAttribute("data-hl-key") || "";
     if (act === "open") return open();
-    if (!_draft) return;
+    const inline = !!b.closest(".hle-fresh");
+    const d = inline ? _edit : _draft;
+    if (!d) return;
     if (act === "close") return C().closeSheet?.();
     if (act === "save") return save();
     if (act === "reset") return reset();
-    const d = _draft;
     if (act === "preset" && PRESETS[key]) {
       const p = PRESETS[key];
       const prof = autoProfile();
@@ -416,7 +419,7 @@
       }
       d.preset = null;
     } else return;
-    redraw();
+    if (inline) redrawEdit(); else redraw();
   });
 
   // ── v197 — Düzenleme modu: bölüme basılı tut (≈0,5 sn) ya da "Ana sayfamı düzenle" → bölümler tek satırlık şeritlere
@@ -439,7 +442,49 @@
     } catch (_) {}
   }
 
+  let pane = "cards";
+  function preview(sec) {
+    const root = document.getElementById(sec.id);
+    const txt = selector => root?.querySelector(selector)?.textContent.trim() || "";
+    if (sec.key === "biometrics") return _edit.vitals.map(key => {
+      const name = key === "bb" ? "Vital Enerji" : VITALS.find(v => v.key === key)?.label;
+      return `<span>${esc(name)} <b>${esc(txt('[data-vital="' + key + '"] .vital-tile-val') || "—")}</b></span>`;
+    }).join("");
+    if (sec.key === "widgets") {
+      const keys = _edit.widgets || window.VitalArcWidgets?.autoKeys?.() || [];
+      return esc(keys.map(k => window.VitalArcWidgets.WIDGETS.find(w => w.key === k)?.label).join(" · ") || "Kısayol seç");
+    }
+    const summary = txt(".fresh-score") || txt(".ts-body strong") || txt("#immunity-inner-badge") ||
+      txt(".card-sub") || txt("strong") || txt(".card-title") || txt("p");
+    return esc(summary.slice(0,100) || "Veri bekleniyor");
+  }
+
+  function freshEditor() {
+    const tabs = {cards:"Kartlar", presets:"Hazır düzen", widgets:"Kısayollar"};
+    const cards = _edit.order.filter(k => sectionAvailable(k)).map(k => {
+      const sec = SECTIONS.find(x => x.key === k);
+      const off = _edit.hidden.includes(k);
+      const size = _edit.sizes[k] || "m";
+      const control = (act,label,disabled=false) => `<button type="button" data-hle-act="${act}" data-hle-key="${k}" ${disabled?"disabled":""}>${label}</button>`;
+      return `<li class="hle-strip${off?" is-off":""}" data-hle-key="${k}">
+        <div class="hle-title"><strong>${esc(({biometrics:"Ölçümler",widgets:"Kısayollarım",steps:"Planım"})[k] || sec.label)}</strong>
+        <span class="hle-handle" data-hle-handle="1" aria-label="Sürükle">⠿</span></div>
+        ${off?"":`<div class="hle-preview size-${size}">${preview(sec)}</div>`}
+        <div class="hle-tools">${sec.locked?"":control("toggle",off?"Göster":"Gizle")}${!off && SIZES[k]?control("size",SIZE_LABEL[size]):""}
+        ${!off && k==="biometrics"?control("metrics","Ölçümleri seç"):""}
+        <button type="button" data-hl-act="up" data-hl-key="${k}" aria-label="Yukarı">↑</button>
+        <button type="button" data-hl-act="down" data-hl-key="${k}" aria-label="Aşağı">↓</button></div>
+        ${!off && k==="biometrics" && _edit.metricsOpen?sheetHtml(_edit,"metrics"):""}</li>`;
+    }).join("");
+    return `<div class="hle-panel hle-fresh" role="dialog" aria-label="Ana sayfam">
+      <div class="hle-head"><strong>Ana sayfam</strong><button type="button" data-hle-act="cancel">Vazgeç</button></div>
+      <div class="hle-tabs">${Object.entries(tabs).map(([key,title])=>`<button type="button" data-hle-act="page" data-pane="${key}" aria-pressed="${pane===key}">${title}</button>`).join("")}</div>
+      ${pane==="cards"?`<ul class="hle-list" id="hle-list">${cards}</ul>`:`<div class="hle-list">${sheetHtml(_edit,pane)}</div>`}
+      <button type="button" class="btn btn-primary" data-hle-act="done">Kaydet ve gör</button></div>`;
+  }
+
   function editHtml() {
+    if (window.VitalArcFresh?.active()) return freshEditor();
     const s = settings();
     const prof = autoProfile();
     const strips = _edit.order
@@ -476,7 +521,8 @@
   function openEdit() {
     if (!enabled()) return;
     const d = currentDraft();
-    _edit = { order: d.order, hidden: d.hidden, vitals: d.vitals, preset: d.preset, sizes: { ...d.sizes } };
+    pane = "cards";
+    _edit = d;
     let host = document.getElementById("hle-overlay");
     if (!host) {
       host = document.createElement("div");
@@ -499,7 +545,9 @@
 
   function closeEdit() {
     _edit = null;
-    document.getElementById("hle-overlay")?.classList.remove("open");
+    const host = document.getElementById("hle-overlay");
+    host?.classList.remove("open");
+    host?.replaceChildren();
     document.documentElement.classList.remove("hle-lock");
   }
 
@@ -508,7 +556,9 @@
     if (!host || !_edit) return;
     // v230 — her dokunuşta panelin kayma/sallanma animasyonu yeniden oynamasın (titreme gibi görünüyordu).
     host.classList.add("hle-static");
+    const top = host.querySelector(".hle-list")?.scrollTop || 0;
     host.innerHTML = editHtml();
+    host.querySelector(".hle-list").scrollTop = top;
   }
 
   // Görünen şerit sırası → tam sıra (görünmeyen bölümler göreli yerlerini korur).
@@ -519,13 +569,15 @@
   }
 
   async function doneEdit() {
+    if (!_edit.vitals.length) return C().toast?.("En az bir ölçüm seç.");
+    const fresh = window.VitalArcFresh?.active();
     const value = {
       v: 1,
-      preset: null,
+      preset: fresh ? _edit.preset : null,
       order: _edit.order,
       hidden: _edit.hidden,
       vitals: _edit.vitals,
-      widgets: Array.isArray(layout(settings())?.widgets) ? layout(settings()).widgets : null,
+      widgets: fresh ? _edit.widgets : Array.isArray(layout(settings())?.widgets) ? layout(settings()).widgets : null,
       sizes: cleanSizes(_edit.sizes),
       updated_at: new Date().toISOString(),
     };
@@ -634,7 +686,14 @@
     if (b.getAttribute("data-hl-act") === "edit") return openEdit();
     if (!_edit) return;
     const act = b.getAttribute("data-hle-act");
-    if (act === "done") doneEdit();
+    if (act === "page") {
+      pane = b.dataset.pane;
+      redrawEdit();
+      document.querySelector("#hle-overlay .hle-list").scrollTop = 0;
+    } else if (act === "metrics") {
+      _edit.metricsOpen = !_edit.metricsOpen;
+      redrawEdit();
+    } else if (act === "done") doneEdit();
     else if (act === "cancel") closeEdit();
     else if (act === "more") {
       const draft = _edit;

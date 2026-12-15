@@ -1065,3 +1065,28 @@ html[data-family="fresh"] #tab-dashboard :is(#immunity-radar-card.is-open .immun
   background: var(--sea-bg);
   border-color: var(--sea-line);
 }
+
+/* Kartlar, hazır düzen ve kısayollar aynı taslağı paylaşır. */
+#hle-overlay .hle-fresh { height: 94dvh; max-height: 94dvh; background: var(--sea-bg); color: var(--sea-ink); }
+.hle-fresh :is(.hle-title,.hle-head,.hle-tabs,.hle-tools) { display:flex; align-items:center; gap:4px; flex-wrap:wrap; justify-content:space-between; }
+.hle-fresh .hle-tabs { flex-wrap:nowrap; }
+.hle-fresh button:not(.btn-primary), .hle-fresh .hle-handle { min-height:44px; min-width:40px; font:inherit; font-size:.875rem; color:var(--sea-accent); border:0; border-radius:12px; background:transparent; cursor:pointer; }
+.hle-fresh .hle-handle { font-size:1.5rem; }
+.hle-fresh .hle-tabs button { flex:auto; font-size:.82rem; overflow-wrap:anywhere; }
+.hle-fresh button:is([aria-pressed=true],.is-on), .hle-fresh .hle-preview, .fa-grace span { background:var(--sea-mint); color:var(--sea-accent); }
+.hle-fresh .hle-list { flex:1; }
+#hle-overlay .hle-fresh .hle-strip { display:block; flex:none; padding:6px 12px; background:var(--sea-card); border-color:var(--sea-line); animation:none; }
+.hle-fresh .hle-preview { display:grid; gap:6px; padding:12px; border-radius:14px; font-size:.94rem; overflow-wrap:anywhere; }
+.hle-fresh [data-hle-key=biometrics] .hle-preview { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.hle-fresh .hle-preview.size-s { padding:5px; font-size:.8rem; }
+.hle-fresh .hle-preview.size-l { padding:20px; font-size:1.1rem; }
+.hle-fresh .hle-preview b { display:block; color:var(--sea-ink); }
+.hle-fresh .hle-tools { justify-content:flex-start; }
+.hle-fresh [data-hl-act=up] { margin-left:auto; }
+.hle-fresh .hl-chip, .hle-fresh .hl-preset { border:1px solid var(--sea-line); }
+.hle-fresh .hl-preset span,.hle-fresh .hl-note { color:var(--sea-muted); }
+.fa-grace { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; margin:14px 0; color:var(--sea-ink); }
+.fa-grace strong,.fa-grace p { grid-column:1/-1; padding:6px 0; font-size:.875rem; }
+.fa-grace span { padding:10px 2px; border-radius:10px; text-align:center; font-size:.78rem; overflow-wrap:anywhere; }
+.fa-grace span.past { color:var(--sea-muted); background:var(--sea-bg); }
+.fa-grace [aria-current] { background:var(--sea-accent); color:var(--sea-bg); }
