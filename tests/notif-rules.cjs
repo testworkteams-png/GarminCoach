@@ -119,6 +119,16 @@ function makeDb(rows){
   const r2 = await send(fullDb,"u",{type:"CHALLENGE",title:"🎯 hedef",body:"b"});
   assert.equal(r2.muted_by_pref,"daily_cap");
   assert.equal(pushes.length,0);
+  // Antrenman raporu sınır dolu olsa da gider (kullanıcının başlattığı oturum)
+  const fullDbW = makeDb(q=>{
+    if (q.table==="user_push_tokens") return {data:[{id:"k",fcm_token:"tok",private_preview:false}]};
+    if (q.table==="athlete_settings") return {data:{notif_prefs:{}}};
+    if (q.op==="select" && q.f.some(f=>f[0]==="gte")) return {data:[{payload:{push_count:5}}]};
+    return {data:{id:"w",payload:{}}};
+  });
+  const r3 = await send(fullDbW,"u",{type:"WORKOUT_REPORT",title:"Koşu",body:"b"});
+  assert.notEqual(r3.muted_by_pref,"daily_cap");
+  assert.equal(pushes.length,1);
 
   console.log("Bildirim düzeni kuralları geçti.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

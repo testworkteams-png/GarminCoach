@@ -9,8 +9,9 @@ export const KEEP_READ_DAYS = 7;
 export const KEEP_UNREAD_DAYS = 30;
 export const KEEP_MAX_ROWS = 50;
 
-// Sistem kendiliğinden ürettiği türler günlük sınıra girer; uyarı, ölçüm, güncelleme ve yönetim girmez.
-export const CAPPED_TYPES = ["MORNING_REPORT", "WORKOUT_REPORT", "WEEKLY_CEO", "MONTHLY_CEO", "AI_INSIGHT", "CHALLENGE"];
+// Sistemin kendiliğinden ürettiği türler günlük sınıra girer; uyarı, ölçüm, güncelleme, yönetim ve
+// kullanıcının kendi başlattığı antrenmanın raporu (WORKOUT_REPORT) girmez.
+export const CAPPED_TYPES = ["MORNING_REPORT", "WEEKLY_CEO", "MONTHLY_CEO", "AI_INSIGHT", "CHALLENGE"];
 // Yeni kayıt gelince aynı türün eski okunmamış kaydı okundu sayılır (rapor bayatlar).
 export const RETIRE_TYPES = ["MORNING_REPORT", "AI_INSIGHT", "WEEKLY_CEO", "MONTHLY_CEO"];
 
