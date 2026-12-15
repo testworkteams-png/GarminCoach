@@ -172,6 +172,12 @@
   }
 
   function resultHtml(r) {
+    const fresh = window.VitalArcFresh?.active();
+    const columns = fresh && r.compared.length ? `<section class="fm-card fh-pair">
+      <div><span>Ortak günler</span><b>${esc(nm(r.a))}</b><b>${esc(nm(r.b))}</b></div>
+      ${r.compared.map(c=>`<div><span>${esc(c.m.label)} · ${c.pairs.length} gün</span><b>${esc(c.m.fmt(c.ma))}</b><b>${esc(c.m.fmt(c.mb))}</b></div>
+        <details><summary>Gün gün · ${esc(c.m.label)}</summary>${c.pairs.map(p=>`<p>${esc(p.d)} · ${esc(c.m.fmt(p.a))} / ${esc(c.m.fmt(p.b))}</p>`).join("")}</details>`).join("")}
+      </section>` : "";
     const cmp = r.compared
       .map(
         (c) => `<div class="wc-row${c.near ? " is-near" : ""}">
@@ -200,7 +206,7 @@
       "Ana ekranda iki saat yakın ölçtüğünde ortalaması, belirgin farklı ölçtüğünde daha güvenilir olanı kullanılır.",
       phone.length ? `${nm(phone[0])} adımı telefonun saydığı adımları da içerebilir.` : null,
     ].filter(Boolean);
-    return `${cmp || '<div class="ecg-sheet-note">Henüz iki saatin aynı gün ölçtüğü yeterli veri yok (en az 3 gün gerekir).</div>'}
+    return `${columns}${cmp || '<div class="ecg-sheet-note">Henüz iki saatin aynı gün ölçtüğü yeterli veri yok (en az 3 gün gerekir).</div>'}
       ${miss}
       ${barsHtml(r)}
       <div class="ecg-sheet-note">${notes.map(esc).join(" ")}</div>

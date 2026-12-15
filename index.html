@@ -1772,6 +1772,10 @@
           <select id="fm-archive-source"><option value="all">Tümü · düzeltmelerle</option><option value="original">Özgün kayıtlar</option><option value="manual">Yalnız elle girilenler</option></select>
         </label>
         <details class="fresh-only fm-card"><summary>Ölçüm kaynakları</summary><div id="fm-sources"></div></details>
+        <section class="fresh-only fm-card" id="fm-day-card">
+          <label>Günlük ölçümler<select id="fm-day"></select></label>
+          <div id="fm-day-values"></div>
+        </section>
         <div class="ar-table" id="archive-table" aria-live="polite"></div>
         <p class="ar-hint">Bir güne dokununca o günün ayrıntısı açılır: her değerin hangi cihazdan geldiği. CSV ve PDF seçili değer türünü ve dönemi kullanır.</p>
         <div class="ar-actions">
@@ -1948,7 +1952,7 @@
                     <div id="bg-loc-actions" class="st-action-row st-bgloc-actions"></div>
                   </div>
                   <div class="fresh-only fa-note" id="fa-hours"></div>
-                  <button type="button" class="fresh-only fa-link" id="fa-weather">Saatlik tahmini aç ›</button>
+                  <button type="button" class="fresh-only fa-link" id="fa-weather">Bugün · Açık Hava tahminini aç ›</button>
                   <div class="field st-city-field">
                     <label for="inp-city">Şehri elle yaz</label>
                     <input id="inp-city" placeholder="Boş bırakılırsa GPS kullanılır" />
@@ -1983,6 +1987,7 @@
                     <svg class="st-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
                   </summary>
                   <div class="st-disclosure-body">
+                    <div class="fresh-only fm-card" id="fh-adaptive"></div>
                     <div class="st-threshold-pairs">
                       <div class="st-threshold-pair">
                         <div class="st-pair-label">Dinlenik nabız</div>
@@ -2547,6 +2552,16 @@
                     <input type="time" id="inp-weigh-time" class="time-input-compact mono" value="08:00" data-on-change="saveScaleSettings()" aria-label="Tartılma Saati" />
                   </div>
                 </div>
+                <div class="fresh-only fm-card" id="fr-scale-card">
+                  <b>Tartı · bu cihaz</b>
+                  <label>Plan<select id="fr-scale"><option value="auto">Yukarıdaki ölçüm aralığı</option><option value="days">Haftanın günleri</option><option value="period">Başlangıçtan itibaren</option></select></label>
+                  <div id="fr-custom" hidden>
+                    <label>Başlangıç<input type="date" id="fr-start"></label>
+                    <label id="fr-period-row">Kaç günde bir<input type="number" min="1" max="14" id="fr-period"></label>
+                    <div id="fr-days" hidden></div>
+                  </div>
+                  <p id="fr-next" role="status"></p>
+                </div>
                 <div class="toggle-row">
                   <div class="st-toggle-copy">
                     <div class="st-toggle-title">Tansiyon ölçümü</div>
@@ -2572,14 +2587,6 @@
                   </div>
                 </div>
                 <div class="fresh-only fm-card" id="fr-options">
-                  <b>Tartı · bu cihaz</b>
-                  <label>Plan<select id="fr-scale"><option value="auto">Yukarıdaki ölçüm aralığı</option><option value="days">Haftanın günleri</option><option value="period">Başlangıçtan itibaren</option></select></label>
-                  <div id="fr-custom" hidden>
-                    <label>Başlangıç<input type="date" id="fr-start"></label>
-                    <label id="fr-period-row">Kaç günde bir<input type="number" min="1" max="14" id="fr-period"></label>
-                    <div id="fr-days" hidden></div>
-                  </div>
-                  <p id="fr-next" role="status"></p>
                   <b>Günlük hatırlatmalar</b>
                   <label>Tansiyon sıklığı<select id="fr-interval"><option value="0">Yukarıdaki günler</option>
                     <option value="2">2 günde bir</option><option value="3">3 günde bir</option>
@@ -2589,12 +2596,12 @@
                     <option value="120">Son kayıttan 2 saat sonra</option><option value="180">Son kayıttan 3 saat sonra</option>
                     <option value="fixed">Sabit saat</option></select></label>
                   <label>İlk veya sabit saat<input type="time" id="fr-time" value="10:00"></label>
-                  <p id="fr-info"></p>
+                  <div id="fr-info" role="status"></div>
                   <div id="fr-actions" hidden><button type="button" class="btn" id="fr-later">30 dk ertele</button>
                     <button type="button" class="btn" id="fr-mute">Bugün sustur</button></div>
                   <label>Adım hedefi ve hareket molası<input type="checkbox" id="fr-move"></label>
                   <label>Günlük kontrol saati<input type="time" id="fr-clock" value="18:00"></label>
-                  <p id="fr-motion"></p><p id="fr-status" role="status"></p>
+                  <div id="fr-motion"></div><p id="fr-status" role="status"></p>
                   <p>Uyku Ritmi ve döngü takibi sessiz kalır.</p>
                 </div>
                 <div class="toggle-row pro-only">
@@ -2645,6 +2652,10 @@
               <button type="button" data-fa-target="st-plan-section">Üyeliğim</button>
               <button type="button" data-fa-target="st-app-version-section">Sürüm</button>
             </nav>
+            <div class="fresh-only fm-card"><b>Paylaşım ve indirme</b>
+              <p>Mücadele grubuna katılırsan ilk adın ve adımların görünür. Aynı adda soyadının baş harfi eklenebilir.</p>
+              <button type="button" class="btn" data-fa-target="fm-export">Dönem ve veri seç</button>
+            </div>
             <section class="st-group" id="st-plan-section">
               <header class="st-group-head">
                 <div>
@@ -2664,6 +2675,7 @@
               </header>
               <div class="st-group-body">
                 <button type="button" class="fresh-only fs-btn" data-zodiac-action="report">Geçen yaşın raporu</button>
+                <div class="fresh-only" id="fa-logins"></div>
                 <div class="fresh-only fa-name"><strong id="fa-display"></strong><button class="fa-link" type="button" id="fa-edit">Düzenle</button></div>
                 <form id="auth-settings-form" class="st-form-2col" data-on-submit="saveDisplayName(event)">
                   <div class="field">
@@ -2726,7 +2738,7 @@
               <div class="st-export-row">
                 <div class="st-toggle-copy">
                   <div class="st-toggle-title">Verilerimi indir</div>
-                  <div class="st-toggle-sub">CSV · Günlük ölçümler ve elle düzeltmeler. JSON · Seçili bölümlerin tüm dönemleri. Belge dosyaları dahil değil.</div>
+                  <div class="st-toggle-sub">CSV · Günlük ölçümler ve elle düzeltmeler. JSON · Seçili bölümler. Belge dosyaları dahil değil.</div>
                   <details id="fm-export"><summary>JSON içeriğini seç</summary>
                     <div class="fresh-only">
                       <label>Dönem<select id="fm-period"><option value="0">Tüm dönemler</option><option value="30">30 gün</option><option value="90">90 gün</option><option value="365">1 yıl</option></select></label>

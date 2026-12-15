@@ -658,7 +658,7 @@ async function loadAllData() {
       sb.from("blood_pressure_logs").select("*").eq("user_id", uid).order("measured_at", { ascending: false }).limit(60).then((r) => r, () => ({ data: null, error: true })),
       sb.from("ecg_records").select("*").eq("user_id", uid).order("recorded_at", { ascending: false }).limit(40).then((r) => r, () => ({ data: null, error: true })),
       sb.from("manual_biometrics").select("*").eq("user_id", uid).order("log_date", { ascending: false }).limit(365),
-      window.VitalArcFresh?.active() ? sb.from("sync_logs").select("job_type,created_at,status").eq("user_id",uid)
+      window.VitalArcFresh?.active() ? sb.from("sync_logs").select("job_type,created_at,status,details").eq("user_id",uid)
         .in("job_type",transferJobs).eq("status","OK").order("created_at",{ascending:false}).limit(1) : null,
     ]);
 
@@ -5894,6 +5894,27 @@ function renderDualAnatomySvg(heatmap, mode = "load") {
     return "#5ba87d";
   };
   const clickAttr = (name) => `data-on-click="selectMuscle('${escapeHtml(name)}', ${Number(hm[name]) || 0}, '${isRecovery ? "recovery" : "load"}')"`;
+  if (window.VitalArcFresh?.active()) {
+    const part = (name,d) => `<path class="muscle-part" ${clickAttr(name)} fill="${col(hm[name])}" d="${d}"><title>${name}</title></path>`;
+    const half = back =>
+      part("Omuz","M52 46 Q36 45 34 64 L45 61 Q48 52 52 46Z")+
+      part("Ön Kol","M34 65 L45 62 Q44 78 35 89 Q33 102 22 118 L17 116 Q20 99 27 87Z")+
+      (back ? part("Sırt","M69 40 L54 46 Q42 60 50 72 L58 93 L69 84Z")+
+        part("Core","M69 86 L57 95 L53 110 Q62 108 69 115Z") :
+        part("Göğüs","M54 47 L69 51 L69 69 Q58 76 48 65 Q48 55 54 47Z")+
+        part("Core","M50 69 Q57 75 69 72 L69 116 L54 109 Q58 96 50 69Z"))+
+      part("Bacak","M54 111 Q46 128 52 149 L55 161 Q49 174 59 199 L64 199 L65 164 L69 119 Q62 110 54 111Z");
+    const side = back => {
+      const paths = half(back);
+      return `<svg width="128" height="202" viewBox="0 0 140 220" aria-label="${back?"Arka":"Ön"} anatomi">
+        <text x="70" y="12" text-anchor="middle" fill="currentColor" font-size="10">${back?"ARKA":"ÖN"}</text>
+        <path fill="currentColor" opacity=".35" d="M60 29Q58 16 70 16Q82 16 80 29L76 40L81 45L70 49L59 45L64 40Z M58 201H65V211H48Z M82 201H75V211H92Z"/>
+        ${paths}<g transform="translate(140 0) scale(-1 1)">${paths}</g>
+        <path stroke="currentColor" opacity=".35" fill="none" pointer-events="none" d="M55 161H65M75 161H85${back?"M55 52L68 65M85 52L72 65":"M60 74V104M80 74V104M60 83H80M60 94H80"}"/>
+      </svg>`;
+    };
+    return '<div class="anatomy-svgs">'+side(false)+side(true)+'</div>';
+  }
   return `
   <div class="anatomy-svgs">
     <svg width="128" height="202" viewBox="0 0 140 220" aria-label="Ön Anatomi">
@@ -8412,7 +8433,18 @@ window.renderMeHub = function () {
   window.VitalArcMeHub?.render?.();
 };
 // v225 — Sen › Cihazlarım için: son günlerde veri gönderen saat paketleri ve paket → ad eşlemesi.
-window.getMeDevicesData = () => ({ watches: state._meWatches || [], label: activitySourceLabel });
+window.getMeDevicesData = () => {
+  const dates = new Map();
+  if (window.VitalArcFresh?.active()) {
+    for (const r of state.biometrics || []) {
+      if (r.log_date<shiftIsoDate(getIstanbulTodayIso(),-29)) continue;
+      const ex = r.raw_payload?.telemetry_extra || {};
+      const apps = [...(Array.isArray(ex.multi_watch)?ex.multi_watch:[]),...Object.values(ex.field_sources || {}).flatMap(v=>v?.s || [])];
+      for (const pkg of apps) if (pkg && (!dates.has(pkg) || dates.get(pkg)<r.log_date)) dates.set(pkg,r.log_date);
+    }
+  }
+  return { watches: [...new Set([...(state._meWatches || []),...dates.keys()])], dates, label:activitySourceLabel };
+};
 
 window.openMeSettings = function (sub) {
   triggerHapticTap(8);
@@ -9113,6 +9145,19 @@ function renderArchiveNow() {
     : `<div class="ar-empty">Bu dönemde ${AR_STATE.metric === "all" ? "" : "bu değer için "}kayıt yok.</div>`;
 
   if (window.VitalArcFresh?.active()) {
+    const dayPicker = document.getElementById("fm-day");
+    const previous = dayPicker.value;
+    const available = days.filter(d => cols.some(([,get])=>get(bioMap.get(d),bpMap.get(d),wMap.get(d))!=null) ||
+      AR_STATE.metric==="all" && bioMap.get(d)?.manual);
+    dayPicker.replaceChildren(...available.map(d=>new Option(fmtDateDmy(d),d)));
+    if (available.includes(previous)) dayPicker.value=previous;
+    dayPicker.onchange=()=>{
+      const d=dayPicker.value;
+      const panel=document.getElementById("fm-day-values");
+      panel.innerHTML=d ? arDetailHtml(d,bioMap.get(d),bpMap.get(d),wMap.get(d)) : "Seçimde kayıt yok.";
+      panel.querySelector(".ar-detail")?.removeAttribute("id");
+    };
+    dayPicker.onchange();
     const coverage = new Map();
     const byMetric = new Map();
     const record = (src,day) => {
@@ -9686,7 +9731,9 @@ function renderSettings(force = false) {
       }
       const timeline = [...groups].map(([day,list])=>`<details><summary>${escapeHtml(day)} · ${list.length} aktarım işlemi</summary>${list.map(l=>
         `<p>${escapeHtml(getIstanbulClockStr(l.created_at))} · ${escapeHtml(formatSyncJobLabel(l.job_type))} · ${escapeHtml(l.status)}</p>`).join("")}</details>`).join("");
-      logsTableEl.innerHTML = `<div class="fm-card">Son başarılı işlem · ${escapeHtml(summary)}<p>Başarılı işlem yeni ölçüm geldiğini göstermez.</p>
+      const scope = [["syncedDays","gün"],["syncedActivities","antrenman"],["syncedBody","tartı"],["syncedBp","tansiyon"]]
+        .filter(([key])=>Number.isInteger(latest?.details?.[key])).map(([key,name])=>latest.details[key]+" "+name);
+      logsTableEl.innerHTML = `<div class="fm-card">Son başarılı işlem · ${escapeHtml(summary)}${scope.length?"<p>"+scope.join(" · ")+"</p>":""}<p>Başarılı işlem yeni ölçüm geldiğini göstermez.</p>
         ${timeline}
         <details><summary>Kaynaklar · ${transfers.length} işlem</summary>${transfers.map(l =>
           `<p>${escapeHtml(formatSyncJobLabel(l.job_type))} · ${escapeHtml(formatSyncLogTime(l.created_at))} · ${escapeHtml(l.status)}</p>`).join("")}</details>
@@ -9725,6 +9772,13 @@ function applyAdaptiveThresholdLock() {
     el.disabled = on;
     if (on) el.value = s[key] ?? DEFAULT_BIOMETRIC_THRESHOLDS[key];
   });
+  const adaptive = document.getElementById("fh-adaptive");
+  if (adaptive && window.VitalArcFresh?.active()) {
+    const waiting = [["rhr","Nabız"],["hrv_nightly_avg","HRV"],["spo2_avg","SpO₂"],["sleep_respiration_avg","Solunum"],["skin_temp_deviation","Sıcaklık"],["sleep_stress_avg","Uyku stresi"]]
+      .filter(([key])=>!(state.biometrics||[]).some(r=>r.log_date>=shiftIsoDate(getIstanbulTodayIso(),-13) && Number.isFinite(r[key])));
+    adaptive.textContent="Uyum · "+(on?"Nabız ve HRV otomatik, diğer eşikler sabit.":"Tüm eşikler sabit.")+
+      (waiting.length?" Son 14 günde veri bekleyenler · "+waiting.map(([,name])=>name).join(", "):"");
+  }
   const note = document.getElementById("st-thresholds-note");
   if (note) {
     note.textContent = on
@@ -10491,6 +10545,7 @@ async function loadBiometricDay() {
   const date = bioDate.value;
   const uid = state.auth.userId;
   const draft = bioDraft = { date, uid };
+  document.getElementById("fm-missing").textContent="";
   bioForm.querySelector('[type="submit"]').disabled = true;
   for (const id of Object.values(biometricFields)) {
     const input = document.getElementById(id);
@@ -10511,9 +10566,19 @@ async function loadBiometricDay() {
     const input = document.getElementById(id);
     input.disabled = false;
     input.placeholder = String(draft.row[key] ?? "—");
+    input.closest(".field").dataset.saved = String(!missing.includes(key));
   }
   bioForm.querySelector('[type="submit"]').disabled = false;
 }
+bioForm.addEventListener("input",()=>{
+  if (!window.VitalArcFresh?.active() || !bioDraft?.row || bioDate.value!==bioDraft.date) return;
+  const changes = Object.entries(biometricFields).flatMap(([key,id])=>{
+    const el=document.getElementById(id);
+    return el.value && el.validity.valid && el.valueAsNumber!==bioDraft.row[key] ?
+      [el.labels[0].textContent+" · "+(bioDraft.row[key]??"—")+" → "+el.value] : [];
+  });
+  document.getElementById("fm-missing").textContent = ["Saat kaydı korunur. Elle giriş ayrı saklanır.",...changes].join(" • ");
+});
 bioDate.addEventListener("change", loadBiometricDay);
 window.openBiometricModal = () => {
   bioDate.disabled = false;
@@ -11331,6 +11396,9 @@ function renderGoogleLinkRow(providers) {
   if (btn) btn.classList.toggle("hidden", !known || linked);
   // v270 — Şifre yalnız e-posta/şifre kimliği olan hesapta değiştirilebilir.
   const hasPassword = known && providers.includes("email");
+  document.getElementById("fa-logins").innerHTML = [["mail","E-posta",hasPassword],["key","Şifre",hasPassword],["google","Google",linked]]
+    .filter(([id])=>id!=="google" || GOOGLE_LOGIN_ENABLED).map(([id,name,on])=>
+      `<div class="fh-row"><span>${VitalArcFresh.icon(id)} ${name}</span><strong>${!known?"Doğrulanamadı":on?"Bağlı":"Bağlı değil"}</strong></div>`).join("");
   document.getElementById("st-password-acc")?.classList.toggle("hidden", !hasPassword);
   document.getElementById("st-password-none")?.classList.toggle("hidden", !known || hasPassword);
 }
@@ -11932,7 +12000,10 @@ window.logoutApp = async function () {
   state.integration = null;
   state.syncLogs = [];
   state.latestTransfer = null;
+  state._meWatches = [];
   archiveSource.value = "all";
+  document.getElementById("fm-day").onchange = null;
+  for (const id of ["fm-day","fm-day-values","fm-sources","fa-logins","fh-adaptive"]) document.getElementById(id).replaceChildren();
   state.waterDays = {};
   state.sessionWater = [];
   state.hydrationLastAdd = null;

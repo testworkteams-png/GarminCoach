@@ -61,6 +61,17 @@ module.exports = async (page,owner) => {
     const rows=[1,2].map(id=>({id,recorded_at:new Date(Date.now()-id*86400000).toISOString(),source_path:"sample.png",avg_hr:60+id,ai_comment:"Test"}));
     const cardio=VitalArcCardio;
     cardio.init({getAuth:()=>state.auth,sb:{storage:{from:()=>({download:async()=>({data})})}}});
+    VitalArcHC.isHealthConnectUser=()=>true;
+    let granted=false;
+    window.VitalArcHealthConnect={getStatusJson:()=>"{}",diagnoseAsync:id=>VitalArcHcDiag.onNativeDiagResult(id,{
+      at:Date.now(),types:{steps:{granted,count:granted?1:0}}
+    })};
+    await VitalArcHcDiag.open();
+    check(q("[data-hc-priority] [data-hcd-act=perm]"),"İzin reddi");
+    granted=true;
+    await VitalArcHcDiag.open();
+    check(!q("[data-hc-priority]") && q("#ecg-sheet .hcd-sum.is-ok"),"İzin dönüşü");
+    cardio.closeSheet();
     cardio.setData([],rows);
     cardio.openEcgResult(rows[0]);
     await new Promise(r=>setTimeout(r,0));

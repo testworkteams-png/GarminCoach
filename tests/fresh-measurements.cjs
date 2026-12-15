@@ -44,7 +44,7 @@ module.exports = async function (page) {
     VitalArcPlan.can = () => true;
     downloadTextBlob = (...args) => files.push(args);
     sb.from = table => ({
-      select(){ return this; }, eq(){return this;}, order(){return this;}, limit(){return {data:[]};},
+      select(){ return this; }, eq(){return this;}, order(){return this;}, gte(){return this;}, limit(){return {data:table==="device_daily_metrics"?tables[table]:[]};},
       range(start,end) {
         const data = tables[table] || [];
         return { data:data.slice(start,end+1).map(r => ({...r,user_id:uid})),count:data.length,error:failure === table };
@@ -97,6 +97,12 @@ module.exports = async function (page) {
       slots.value = "09:00, 20:00";
       slots.dispatchEvent(new Event("change"));
       check(document.querySelectorAll("#med-halves input").length === 2,"Yarım tablet saatleri");
+      tables.device_daily_metrics=[1,2,3].flatMap(i=>["com.fitbit.FitbitMobile","com.huawei.health"].map((source,j)=>({
+        source,log_date:shiftIsoDate(day,-i),metrics:{steps:1200+i+j}
+      })));
+      await VitalArcWatchCompare.open();
+      check(document.querySelector("#ecg-sheet .fh-pair details")?.textContent.includes("Adım"),"Saat sütunları");
+      VitalArcCardio.closeSheet();
       let first = "a", second = "b", writes = 0;
       window.VitalArcHealthConnect = {
         getStatusJson:()=>JSON.stringify({sdk_code:3,has_core_permissions:true}),

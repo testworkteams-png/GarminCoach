@@ -319,12 +319,12 @@ html[data-family="fresh"] #tab-archive label.fm-card { display: block; }
   color: var(--sea-accent); background: var(--sea-mint);
 }
 #fh-detail .fh-value { font: 600 2rem/1.5 "IBM Plex Sans",sans-serif; }
-.fh-row, :is(#fr-options,#fh-detail,#fh-pdf) label {
+.fh-row, :is(#fr-options,#fr-scale-card,#fh-detail,#fh-pdf) label {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
   border-top: 1px solid var(--sea-line); padding: 12px 0; min-height: 44px;
 }
-.fh-row span, :is(#fh-detail,#fr-options,#fh-impact) p { color: var(--sea-muted); line-height: 1.52; }
-:is(#fr-options,#fh-detail,#fh-pdf) :is(input,select) {
+.fh-row span, :is(#fh-detail,#fr-options,#fr-scale-card,#fh-impact) p { color: var(--sea-muted); line-height: 1.52; }
+:is(#fr-options,#fr-scale-card,#fh-detail,#fh-pdf) :is(input,select) {
   max-width: 100%; min-width: 0; min-height: 44px; padding: 8px; font: inherit; color: var(--sea-ink);
   border: 1px solid var(--sea-line); background: var(--sea-bg); border-radius: 12px;
 }
@@ -1105,12 +1105,30 @@ html[data-family="fresh"] #tab-dashboard :is(#immunity-radar-card.is-open .immun
 #lab-draft-body tr:has(.scan-summary) td:is(:first-child,:nth-child(2),:last-child) { grid-column:1/-1; }
 #lab-draft-body td[data-label]::before { content:attr(data-label); display:block; font-size:.8rem; }
 #lab-draft-body td[data-label] input { width:100%; min-width:0; min-height:44px; }
-#fr-options [hidden] { display:none; }
+:is(#fr-options,#fr-scale-card) [hidden] { display:none; }
 #fr-days:not([hidden]), #fr-actions:not([hidden]) { display:flex; gap:6px; flex-wrap:wrap; }
 #fr-days button { flex:1; min-height:44px; padding:6px; }
 #fr-days [aria-pressed=true] { color:var(--sea-bg); background:var(--sea-accent); }
-#fr-options #fr-period { width:5em; }
+#fr-scale-card #fr-period { width:5em; }
 #notif-list .fh-tabs [aria-pressed=true] { background:var(--sea-accent); color:var(--sea-bg); }
 #fh-detail .fh-pair small { display:block; text-align:right; color:var(--sea-muted); padding-bottom:8px; }
 #fh-detail .fh-week-strip [data-fh] { overflow-wrap:anywhere; }
 #fm-water #fm-ml, #fm-export #fm-period { max-width:100%; min-width:0; min-height:44px; font:inherit; border:1px solid var(--sea-line); border-radius:12px; padding:8px; color:var(--sea-ink); background:var(--sea-bg); }
+#fm-day { display:block; width:100%; min-height:44px; border-radius:12px; background:var(--sea-bg); color:var(--sea-ink); font:inherit; border:1px solid var(--sea-line); }
+#fm-day-values .ar-dl { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:8px 0; overflow-wrap:anywhere; }
+#fm-day-values .ar-dl em { grid-column:1/-1; }
+.fa-trial { display:grid; gap:6px; padding-inline-start:12px; border-inline-start:3px solid var(--sea-accent); margin:12px 0; }
+html[data-family="fresh"] #biometric-modal .field[data-saved]::before { content:"Eksik"; color:var(--sea-muted); font-size:.8rem; }
+html[data-family="fresh"] #biometric-modal .field[data-saved=true] { order:1; }
+html[data-family="fresh"] #biometric-modal .field[data-saved=true]::before { content:"Kayıtlı"; }
+html[data-family="fresh"] #biometric-modal form > :last-child { order:2; }
+html[data-family="fresh"] .wk-detail-adaptive[data-sport-mode="cardio"] #wk-zones-card { order:2; }
+html[data-family="fresh"] .wk-detail-adaptive[data-sport-mode="cardio"] #wk-splits-card { order:3; }
+#fs-coach-panel { min-width:0; overflow-wrap:anywhere; }
+#fs-coach-panel:not(:empty) { margin-top:12px; }
+#rep-summary [data-fs=coach][aria-pressed=true] { background:var(--sea-accent); color:var(--sea-bg); }
+
+#fr-info:not(:empty), #fr-motion:not(:empty), #fr-next:not(:empty) { display:grid; gap:8px; padding:14px; margin:8px 0; border-radius:14px; background:var(--sea-mint); }
+#fr-options progress { width:100%; height:10px; accent-color:var(--sea-accent); }
+#fr-options :is(#fr-info,#fr-motion) p { margin:0; }
+html[data-family="fresh"] #scale-reminder-options:has(select:disabled) select { display:none; }

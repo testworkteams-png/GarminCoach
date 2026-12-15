@@ -248,6 +248,9 @@ window.VitalArcFresh = (() => {
   }
 
   const icons = {
+    mail:"M3 5h18v14H3z M3 6l9 7 9-7",
+    key:"M14 12a6 6 0 1 0-5 3L4 20h5v-3h3v-3z M15 7h1",
+    google:"M20 6a10 10 0 1 0 2 6H12",
     devices: "M8 6V2h8v4M8 18v4h8v-4M8 6h8q3 0 3 3v6q0 3-3 3H8q-3 0-3-3V9q0-3 3-3ZM12 9v3l2 1",
     reports: "M5 3h10l4 4v14H5ZM9 17v-4m3 4V8m3 9v-6",
     personal: "M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7ZM13 15h4v4h-4Z",
@@ -360,7 +363,8 @@ window.VitalArcFresh = (() => {
     nameInput.focus();
   });
   document.getElementById("fa-cancel").addEventListener("click", finishNameEdit);
-  document.querySelector(".fa-account-links").addEventListener("click", (ev) => {
+  document.addEventListener("click", (ev) => {
+    if (!active()) return;
     const id = ev.target.dataset.faTarget;
     if (id==="fm-export") document.getElementById(id).open = true;
     if (id) document.getElementById(id)?.scrollIntoView({ block: "start" });
@@ -405,7 +409,9 @@ window.VitalArcFresh = (() => {
       !slot.day_offset && parseInt(slot.hour, 10) >= getIstanbulHour() && slot.temp_c != null
     ).slice(0, 3);
     const city = state.settings?.manual_city_override;
-    document.getElementById("fa-hours").textContent = (city ? city+" · Sabit şehir" : "Otomatik konum")+
+    const autoCity = state.settings?.active_city || state.settings?.default_city;
+    const weatherDate = data?.evening_weather ? data.log_date : null;
+    document.getElementById("fa-hours").textContent = (city ? city+" · Sabit şehir" : [autoCity,"Otomatik konum"].filter(Boolean).join(" · "))+(weatherDate?" · Tahmin günü "+fmtDateDmy(weatherDate):"")+
       " · "+(hours.length ? hours.map((s) => s.hour + " · " + Math.round(s.temp_c) + "°").join("   ")
       : "Bugün için saatlik tahmin bekleniyor.");
     document.getElementById("fa-weather").disabled = !hours.length;
@@ -414,12 +420,14 @@ window.VitalArcFresh = (() => {
       ["Antrenman", state.activities?.[0]?.start_time_local],
     ];
     const label = state.integration?.ai_allowed === false ? "YZ erişimi kapalı" : p.can("ai_coach") ? "Günlük özet ve Koç sohbeti" : p.can("daily_ai") ? "Günlük özet" : "YZ Koçu kapalı";
+    const tone = state.settings?.onboarding_survey?.tone;
+    const [style,sample] = ({brief:["Kısa ve net","Bu hafta daha uzun yürüdün."],detailed:["Detaylı","Bu haftanın kayıtlı yürüyüş süresi geçen haftanın aynı günlerinden daha uzun."],motivating:["Motive edici","Bu hafta yürüyüşe daha fazla zaman ayırdın. Bu ilerlemeyi kutla!"]})[["brief","detailed","motivating"].includes(tone) ? tone : "default"] || ["Üslup seç","Bu hafta yürüyüş süren geçen haftaya göre arttı."];
     coach.innerHTML = `<b>${p.tierLabel(p.getTier())} · ${label}</b>
-      ${p.can("daily_ai") && state.integration?.ai_allowed !== false ? `<details><summary>Örnek ve veriler</summary>
-        <p>Örnek yorum · Bu hafta yürüyüş süren geçen haftaya göre arttı.</p>
+      ${p.can("daily_ai") && state.integration?.ai_allowed !== false ? `<p>${style} · Örnek</p><p>${sample}</p>
+        <button type="button" class="fa-link" data-ob-open>Koç üslubunu düzenle</button>
+        <details><summary>Örnek ve veriler</summary>
         <p>Son kayıtlardaki veriler</p>
         ${sources.map(([name, value]) => `<div>${name} · ${value == null ? "Veri yok" : "Kayıt var"}</div>`).join("")}
-        <button type="button" class="fa-link" data-ob-open>Koç üslubunu düzenle</button>
         <button type="button" class="fa-link" data-fa-daily>Günlük özet ayarları</button></details>` : ""}`;
   }
   document.getElementById("fa-coach").addEventListener("click", (ev) => {

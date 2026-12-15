@@ -37,7 +37,28 @@ window.VitalArcSport = (() => {
     <b>${duration(a.duration_seconds)}</b>
     <span>${esc([a.distance_meters > 0 && distance(a),pace(a),known(a.training_load) && num(a.training_load," puan")].filter(Boolean).join(" · "))}</span></button>`).join("") || "Seans kaydı yok.";
   let filter = "", selectedDay = "", tomorrow = false, recordFilter = "", waterBusy = false;
+  let coachView = "";
+  const restore = new Map();
+  function restoreCoach() {
+    for (const [node,mark] of restore) mark.replaceWith(node);
+    restore.clear();
+  }
+  function coachPane(id) {
+    const panel = el("fs-coach-panel");
+    if (!panel) return;
+    restoreCoach();
+    coachView = id;
+    for (const button of document.querySelectorAll('[data-fs="coach"]')) button.setAttribute("aria-pressed",String(button.dataset.val===id));
+    if (!id) return;
+    const node = id==="coach-question-input" ? el(id).closest(".coach-chat-box") : el(id);
+    const mark = document.createComment("coach");
+    node.before(mark);
+    restore.set(node,mark);
+    panel.append(node);
+  }
   function reset() {
+    restoreCoach();
+    coachView = "";
     modal.close();
     modal.replaceChildren();
     filter = selectedDay = recordFilter = "";
@@ -144,7 +165,9 @@ window.VitalArcSport = (() => {
     const targets = goal("Bugün · Adım",now?.steps,goals.steps)+
       (goals.recovery ? row("Toparlanma günü · Normal hedef",num(goals.stepsBase)) : "")+
       goal("Bu hafta · Aktif dk",minutes || (weekBio.some(r=>known(r.moderate_intensity_minutes)||known(r.vigorous_intensity_minutes)) ? 0 : null),goals.activeMin)+
-      (goals.weightKg ? row("Son tartı / Hedef",num(weight?.weight_kg," kg")+" / "+num(goals.weightKg," kg")) : "")+
+      row("Son tartı / Hedef",num(weight?.weight_kg," kg")+" / "+num(goals.weightKg," kg"))+
+      (goals.weightKg && known(weight?.weight_kg) ? row("Hedefe fark",num(Math.abs(weight.weight_kg-goals.weightKg)," kg")) : "")+
+      row("Akıllı hedefler",goals.smart?"Açık":"Kapalı")+
       btn("goals","Hedefleri düzenle");
     const load = Array.from({length:can("history_extended")?4:1},(_,i)=>{
       const from = shiftIsoDate(getMondayOfWeekIso(today()),-7*i);
@@ -225,7 +248,8 @@ window.VitalArcSport = (() => {
       "Ortalama nabız": x.avg_hr>0 ? num(x.avg_hr," bpm") : null,
       "Yük": known(x.training_load) ? num(x.training_load," puan") : null,
       "Enerji": known(x.calories) ? num(x.calories," kcal") : null,
-      "Toplam set": x.session_comparison?.total_sets,
+      "Toplam set": x.session_comparison?.total_sets ?? (x.exercise_sets?.length && x.exercise_sets.every(s=>known(s.sets)) ? sum(x.exercise_sets,"sets") : null),
+      "Toplam tekrar": x.exercise_sets?.length && x.exercise_sets.every(s=>known(s.total_reps)) ? sum(x.exercise_sets,"total_reps") : null,
       "Hacim": getActivityTotalVolumeKg(x)>0 ? num(getActivityTotalVolumeKg(x)," kg") : null,
     });
     const current = Object.entries(fields(a)).filter(([,value])=>value!=null);
@@ -311,7 +335,9 @@ window.VitalArcSport = (() => {
 
 
   function report() {
+    restoreCoach();
     const mode = state.ceoMode || "daily";
+    if (mode!=="daily" || !ai("daily_ai") || (coachView==="coach-question-input" && !ai("ai_coach"))) coachView="";
     const box = el("rep-summary");
     const details = el("rep-details");
     details.classList.toggle("fs-unavailable",mode==="yearly" ? !can("history_extended") : mode!=="daily" && !ai("ceo_reports"));
@@ -357,10 +383,15 @@ window.VitalArcSport = (() => {
         (graph?fold("Grafikte incele",graph+(daily?fold("Gün gün karşılaştır",daily):"")):"Kayıt yok."));
     }).join("");
     const sessionSummary = acts.length ? acts.length+" seans · "+duration(sum(acts,"duration_seconds")) : "Yüklü seans yok";
-    const coach = mode==="daily" && ai("daily_ai") ? card("VitalArc Koç",btn("coach","Özet","ai-daily-insight-card")+
-      btn("coach","Ölçümler","fs-measures")+(ai("ai_coach")?btn("coach","Sohbet","coach-question-input"):"")):"";
-    box.innerHTML = (mode==="daily"?finding():"")+card(range(from,end),highlight+`<strong>${sessionSummary}</strong>`+
+    const logged = cur.filter(r=>known(r.steps));
+    const goals = getUserGoals();
+    const achieved = logged.filter(r=>r.steps>=(r.log_date===today()?goals.steps:goals.stepsBase)).length;
+    const goalDays = mode==="weekly" && logged.length ? row("Bugünkü hedeflerle · adım",achieved+" / "+logged.length+" kayıtlı gün") : "";
+    const coach = mode==="daily" && ai("daily_ai") ? card("VitalArc Koç · "+fmtDateDmy(end),btn("coach","Özet","ai-daily-insight-card")+
+      btn("coach","Ölçümler","fs-measures")+(ai("ai_coach")?btn("coach","Sohbet","coach-question-input"):"")+'<div id="fs-coach-panel"></div>'):"";
+    box.innerHTML = (mode==="daily"?finding():"")+card(range(from,end),goalDays+highlight+`<strong>${sessionSummary}</strong>`+
       (acts.length?fold("Yüklü seansları incele",sessions(acts)):"")+"<p>Günlük ortalamalar · Önceki dönem "+range(start,until)+'</p><div id="fs-measures">'+comparisons+'</div>')+coach;
+    if (coachView) coachPane(coachView);
   }
 
 
@@ -499,9 +530,9 @@ window.VitalArcSport = (() => {
       el("pk-row-steps").scrollIntoView({block:"center"});
     }
     if (fs==="coach" && ai(val==="coach-question-input"?"ai_coach":"daily_ai")) {
-      if (val!=="fs-measures") el("rep-details").open = true;
+      coachPane(val);
       if (val==="ai-daily-insight-card" && !el(val).classList.contains("is-open")) window.toggleAiInsightAccordion();
-      el(val).scrollIntoView({block:"center"});
+      el("fs-coach-panel").parentElement.scrollIntoView({block:"start"});
       if (val==="coach-question-input") el(val).focus();
     }
     const a = state.activities.find(x=>Number(x.activity_id)===Number(state.selectedActivityId));
