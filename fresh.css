@@ -1114,3 +1114,11 @@ html[data-family="fresh"] #tab-dashboard :is(#immunity-radar-card.is-open .immun
 #fh-detail .fh-pair small { display:block; text-align:right; color:var(--sea-muted); padding-bottom:8px; }
 #fh-detail .fh-week-strip [data-fh] { overflow-wrap:anywhere; }
 #fm-water #fm-ml, #fm-export #fm-period { max-width:100%; min-width:0; min-height:44px; font:inherit; border:1px solid var(--sea-line); border-radius:12px; padding:8px; color:var(--sea-ink); background:var(--sea-bg); }
+#fm-day { display:block; width:100%; min-height:44px; border-radius:12px; background:var(--sea-bg); color:var(--sea-ink); font:inherit; border:1px solid var(--sea-line); }
+#fm-day-values .ar-dl { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:8px 0; overflow-wrap:anywhere; }
+#fm-day-values .ar-dl em { grid-column:1/-1; }
+.fa-trial { display:grid; gap:6px; padding-inline-start:12px; border-inline-start:3px solid var(--sea-accent); margin:12px 0; }
+html[data-family="fresh"] #biometric-modal .field[data-saved]::before { content:"Eksik"; color:var(--sea-muted); font-size:.8rem; }
+html[data-family="fresh"] #biometric-modal .field[data-saved=true] { order:1; }
+html[data-family="fresh"] #biometric-modal .field[data-saved=true]::before { content:"Kayıtlı"; }
+html[data-family="fresh"] #biometric-modal form > :last-child { order:2; }

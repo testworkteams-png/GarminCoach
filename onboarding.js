@@ -185,8 +185,6 @@
     return `
       <div class="va-ob-toprow">${progressHtml()}<button type="button" class="va-ob-later" data-ob-skip>Sonra</button></div>
       <h2 id="va-ob-title" class="va-ob-title">${esc(q.title)}</h2>
-      ${st.fresh && key === "goals" ? `<div class="fa-package"><b>${esc(window.VitalArcPlan.tierLabel(window.VitalArcPlan.getTier()))}</b>
-        <p>${esc(window.VitalArcPlan.sourceLine())}</p>${window.VitalArcPlan.comparison()}</div>` : ""}
       <p class="va-ob-hint">${esc(q.hint)}</p>
       <div class="va-ob-options ${grid}" role="${q.multi ? "group" : "radiogroup"}">
         ${opts
@@ -198,6 +196,8 @@
           )
           .join("")}
       </div>
+      ${st.fresh && key === "goals" ? `<div class="fa-package"><b>${esc(window.VitalArcPlan.tierLabel(window.VitalArcPlan.getTier()))}</b>
+        <p>${esc(window.VitalArcPlan.sourceLine())}</p>${window.VitalArcPlan.comparison()}</div>` : ""}
       <div class="va-ob-actions">
         ${st.step ? '<button type="button" class="va-ob-btn is-ghost" data-ob-back>← Geri</button>' : ""}
         <button type="button" class="va-ob-btn is-primary" data-ob-next ${canNext ? "" : "disabled"}>${q.optional && !val.length ? "Atla" : "Devam"}</button>

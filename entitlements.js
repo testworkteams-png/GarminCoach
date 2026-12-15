@@ -526,7 +526,11 @@
       return `<tr><th scope="row"><label><input type="checkbox" data-need="${tier}"> ${label}</label></th>
         ${Object.values(TIERS).map((t) => `<td>${t.rank >= TIERS[tier].rank ? "✓" : "—"}</td>`).join("")}</tr>`;
     }).join("");
-    return `<details class="fa-compare"><summary>Paketleri karşılaştır</summary>
+    const dates = _source==="trial" ? `<div class="fa-trial">
+      ${_trialStartedAt ? "<span>Başlangıç · "+esc(formatDateTr(_trialStartedAt))+"</span>" : ""}
+      <strong>Bugün · ${esc(trialDaysLeft())} gün kaldı</strong>
+      <span>${esc(formatDateTr(_trialEndsAt))} · ${esc(tierLabel(afterTrial()))} planına geçiş</span></div>` : "";
+    return dates+`<details class="fa-compare"><summary>Paketleri karşılaştır</summary>
       <p>İstediğin özellikleri seç. Seçim üyeliğini değiştirmez.</p>
       <table><thead><tr><th>Özellik</th><th>Temel</th><th>Plus</th><th>Pro</th></tr></thead>
       <tbody>${rows}</tbody></table><output aria-live="polite"></output></details>`;

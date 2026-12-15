@@ -658,7 +658,7 @@ async function loadAllData() {
       sb.from("blood_pressure_logs").select("*").eq("user_id", uid).order("measured_at", { ascending: false }).limit(60).then((r) => r, () => ({ data: null, error: true })),
       sb.from("ecg_records").select("*").eq("user_id", uid).order("recorded_at", { ascending: false }).limit(40).then((r) => r, () => ({ data: null, error: true })),
       sb.from("manual_biometrics").select("*").eq("user_id", uid).order("log_date", { ascending: false }).limit(365),
-      window.VitalArcFresh?.active() ? sb.from("sync_logs").select("job_type,created_at,status").eq("user_id",uid)
+      window.VitalArcFresh?.active() ? sb.from("sync_logs").select("job_type,created_at,status,details").eq("user_id",uid)
         .in("job_type",transferJobs).eq("status","OK").order("created_at",{ascending:false}).limit(1) : null,
     ]);
 
@@ -9113,6 +9113,19 @@ function renderArchiveNow() {
     : `<div class="ar-empty">Bu dönemde ${AR_STATE.metric === "all" ? "" : "bu değer için "}kayıt yok.</div>`;
 
   if (window.VitalArcFresh?.active()) {
+    const dayPicker = document.getElementById("fm-day");
+    const previous = dayPicker.value;
+    const available = days.filter(d => cols.some(([,get])=>get(bioMap.get(d),bpMap.get(d),wMap.get(d))!=null) ||
+      AR_STATE.metric==="all" && bioMap.get(d)?.manual);
+    dayPicker.replaceChildren(...available.map(d=>new Option(fmtDateDmy(d),d)));
+    if (available.includes(previous)) dayPicker.value=previous;
+    dayPicker.onchange=()=>{
+      const d=dayPicker.value;
+      const panel=document.getElementById("fm-day-values");
+      panel.innerHTML=d ? arDetailHtml(d,bioMap.get(d),bpMap.get(d),wMap.get(d)) : "Seçimde kayıt yok.";
+      panel.querySelector(".ar-detail")?.removeAttribute("id");
+    };
+    dayPicker.onchange();
     const coverage = new Map();
     const byMetric = new Map();
     const record = (src,day) => {
@@ -9686,7 +9699,9 @@ function renderSettings(force = false) {
       }
       const timeline = [...groups].map(([day,list])=>`<details><summary>${escapeHtml(day)} · ${list.length} aktarım işlemi</summary>${list.map(l=>
         `<p>${escapeHtml(getIstanbulClockStr(l.created_at))} · ${escapeHtml(formatSyncJobLabel(l.job_type))} · ${escapeHtml(l.status)}</p>`).join("")}</details>`).join("");
-      logsTableEl.innerHTML = `<div class="fm-card">Son başarılı işlem · ${escapeHtml(summary)}<p>Başarılı işlem yeni ölçüm geldiğini göstermez.</p>
+      const scope = [["syncedDays","gün"],["syncedActivities","antrenman"],["syncedBody","tartı"],["syncedBp","tansiyon"]]
+        .filter(([key])=>Number.isInteger(latest?.details?.[key])).map(([key,name])=>latest.details[key]+" "+name);
+      logsTableEl.innerHTML = `<div class="fm-card">Son başarılı işlem · ${escapeHtml(summary)}${scope.length?"<p>"+scope.join(" · ")+"</p>":""}<p>Başarılı işlem yeni ölçüm geldiğini göstermez.</p>
         ${timeline}
         <details><summary>Kaynaklar · ${transfers.length} işlem</summary>${transfers.map(l =>
           `<p>${escapeHtml(formatSyncJobLabel(l.job_type))} · ${escapeHtml(formatSyncLogTime(l.created_at))} · ${escapeHtml(l.status)}</p>`).join("")}</details>
@@ -9725,6 +9740,13 @@ function applyAdaptiveThresholdLock() {
     el.disabled = on;
     if (on) el.value = s[key] ?? DEFAULT_BIOMETRIC_THRESHOLDS[key];
   });
+  const adaptive = document.getElementById("fh-adaptive");
+  if (adaptive && window.VitalArcFresh?.active()) {
+    const waiting = [["rhr","Nabız"],["hrv_nightly_avg","HRV"],["spo2_avg","SpO₂"],["sleep_respiration_avg","Solunum"],["skin_temp_deviation","Sıcaklık"],["sleep_stress_avg","Uyku stresi"]]
+      .filter(([key])=>!(state.biometrics||[]).some(r=>r.log_date>=shiftIsoDate(getIstanbulTodayIso(),-13) && Number.isFinite(r[key])));
+    adaptive.textContent="Uyum · "+(on?"Nabız ve HRV otomatik, diğer eşikler sabit.":"Tüm eşikler sabit.")+
+      (waiting.length?" Son 14 günde veri bekleyenler · "+waiting.map(([,name])=>name).join(", "):"");
+  }
   const note = document.getElementById("st-thresholds-note");
   if (note) {
     note.textContent = on
@@ -10491,6 +10513,7 @@ async function loadBiometricDay() {
   const date = bioDate.value;
   const uid = state.auth.userId;
   const draft = bioDraft = { date, uid };
+  document.getElementById("fm-missing").textContent="";
   bioForm.querySelector('[type="submit"]').disabled = true;
   for (const id of Object.values(biometricFields)) {
     const input = document.getElementById(id);
@@ -10511,9 +10534,19 @@ async function loadBiometricDay() {
     const input = document.getElementById(id);
     input.disabled = false;
     input.placeholder = String(draft.row[key] ?? "—");
+    input.closest(".field").dataset.saved = String(!missing.includes(key));
   }
   bioForm.querySelector('[type="submit"]').disabled = false;
 }
+bioForm.addEventListener("input",()=>{
+  if (!window.VitalArcFresh?.active() || !bioDraft?.row || bioDate.value!==bioDraft.date) return;
+  const changes = Object.entries(biometricFields).flatMap(([key,id])=>{
+    const el=document.getElementById(id);
+    return el.value && el.validity.valid && el.valueAsNumber!==bioDraft.row[key] ?
+      [el.labels[0].textContent+" · "+(bioDraft.row[key]??"—")+" → "+el.value] : [];
+  });
+  document.getElementById("fm-missing").textContent = ["Saat kaydı korunur. Elle giriş ayrı saklanır.",...changes].join(" • ");
+});
 bioDate.addEventListener("change", loadBiometricDay);
 window.openBiometricModal = () => {
   bioDate.disabled = false;
@@ -11331,6 +11364,9 @@ function renderGoogleLinkRow(providers) {
   if (btn) btn.classList.toggle("hidden", !known || linked);
   // v270 — Şifre yalnız e-posta/şifre kimliği olan hesapta değiştirilebilir.
   const hasPassword = known && providers.includes("email");
+  document.getElementById("fa-logins").innerHTML = [["mail","E-posta",hasPassword],["key","Şifre",hasPassword],["google","Google",linked]]
+    .filter(([id])=>id!=="google" || GOOGLE_LOGIN_ENABLED).map(([id,name,on])=>
+      `<div class="fh-row"><span>${VitalArcFresh.icon(id)} ${name}</span><strong>${!known?"Doğrulanamadı":on?"Bağlı":"Bağlı değil"}</strong></div>`).join("");
   document.getElementById("st-password-acc")?.classList.toggle("hidden", !hasPassword);
   document.getElementById("st-password-none")?.classList.toggle("hidden", !known || hasPassword);
 }
@@ -11933,6 +11969,8 @@ window.logoutApp = async function () {
   state.syncLogs = [];
   state.latestTransfer = null;
   archiveSource.value = "all";
+  document.getElementById("fm-day").onchange = null;
+  for (const id of ["fm-day","fm-day-values","fm-sources","fa-logins","fh-adaptive"]) document.getElementById(id).replaceChildren();
   state.waterDays = {};
   state.sessionWater = [];
   state.hydrationLastAdd = null;

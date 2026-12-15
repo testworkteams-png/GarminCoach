@@ -71,12 +71,17 @@ module.exports = async function checkAccount(page) {
       check(!!document.querySelector("[data-ob-pick=tone]") === (tier !== "free"), "Üslup " + tier);
       VitalArcOnboarding.close();
     }
+    renderArchiveNow();
+    check($("fm-day").options.length && $("fm-day-values").querySelector(".ar-dl"),"Günlük arşiv");
+    document.querySelector(".fm-card [data-fa-target=fm-export]").click();
+    check($("fm-export").open,"Gizlilik özeti");
+    $("fm-export").open=false;
     renderGoogleLinkRow(null);
     check($("st-password-acc").classList.contains("hidden"), "Yöntem bilinmiyor");
     renderGoogleLinkRow(["google"]);
     check($("st-password-acc").classList.contains("hidden") && $("st-google-link-btn").classList.contains("hidden"), "Yalnız Google");
     renderGoogleLinkRow(["google", "email"]);
-    check(!$("st-password-acc").classList.contains("hidden"), "İki yöntem");
+    check(!$("st-password-acc").classList.contains("hidden") && $("fa-logins").textContent.includes("Bağlı"), "İki yöntem");
     $("fa-edit").click();
     $("inp-auth-username").value = "<svg> Test";
     $("inp-auth-username").dispatchEvent(new Event("input", { bubbles: true }));

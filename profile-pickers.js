@@ -64,7 +64,8 @@
         document.getElementById("pk-row-" + key).classList.toggle("fa-empty", missing);
       }
       const count = Object.values(fields).filter(Boolean).length;
-      setText("fa-missing", count ? count + " bilgi eksik · Önce eksikler" : "Profilin tamam");
+      const labels = {birth:"Doğum tarihi",height:"Boy",weight:"Kilo",gender:"Cinsiyet"};
+      setText("fa-missing", count ? (4-count)+" / 4 tamam · Eksikler · "+Object.keys(fields).filter(k=>fields[k]).map(k=>labels[k]).join(", ") : "Profilin tamam");
     }
     setText("pk-val-birth", bd ? `${bd.d} ${MONTHS[bd.m - 1]} ${bd.y}` : "Seç");
     setText("pk-sub-birth", bd && age != null ? `${age} yaş · nabız bölgeleri için` : "Yaş → nabız bölgeleri ve sağlık yaşı");
