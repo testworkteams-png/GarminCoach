@@ -389,6 +389,21 @@ html[data-family="fresh"] #ch-root .ch-row { padding-inline: 9px; gap: 6px; }
 html[data-family="fresh"] #ch-root .ch-days { grid-template-columns: repeat(7,minmax(0,1fr)); padding-inline: 5px; gap: 1px; font-size: clamp(9px,2.65vw,12px); }
 html[data-family="fresh"] #ch-root .ch-dot { cursor: pointer; }
 html[data-family="fresh"] #ch-root .ch-track-big { font: 700 28px "IBM Plex Sans",sans-serif; }
+html[data-family="fresh"] #ch-root .ch-track-pace-mark line { stroke: var(--sea-accent); stroke-width: 2; stroke-dasharray: 3 2; stroke-linecap: round; }
+html[data-family="fresh"] #ch-root .ch-track-pace-mark circle { fill: var(--sea-accent); stroke: var(--sea-card); stroke-width: 1.5; }
+html[data-family="fresh"] #ch-root .fc-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+html[data-family="fresh"] #ch-root .fc-bar .ch-lead { margin: 0; font-size: .92rem; }
+html[data-family="fresh"] #ch-root .fc-pill {
+  display: inline-flex; align-items: center; gap: 5px; background: var(--sea-mint); color: var(--sea-accent);
+  border: 0; border-radius: 999px; padding: 8px 13px; min-height: 44px;
+  font: 600 .82rem/1.2 "IBM Plex Sans",sans-serif; white-space: nowrap; flex-shrink: 0; cursor: pointer;
+}
+html[data-family="fresh"] #ch-root .fc-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: 8px; margin-top: 10px; }
+html[data-family="fresh"] #ch-root .fc-stat { background: var(--sea-mint); border-radius: 14px; padding: 10px 12px; display: grid; gap: 2px; min-width: 0; }
+html[data-family="fresh"] #ch-root .fc-stat-k { display: inline-flex; align-items: center; gap: 6px; font-size: .72rem; color: var(--sea-muted); }
+html[data-family="fresh"] #ch-root .fc-stat strong { font: 700 1.05rem/1.2 "IBM Plex Mono",monospace; color: var(--sea-ink); }
+html[data-family="fresh"] #ch-root .fc-stat small { font-size: .74rem; color: var(--sea-accent); }
+html[data-family="fresh"] #ch-root .fc-pace-dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px dashed var(--sea-accent); flex-shrink: 0; }
 html[data-family="fresh"] #ch-root .ch-inline { flex-wrap: wrap; }
 .fc-person { display: grid; grid-template-columns: 1fr auto; gap: 6px; background: var(--sea-mint); padding: 14px; border-radius: 16px; }
 .fc-person > div { min-width:0; }

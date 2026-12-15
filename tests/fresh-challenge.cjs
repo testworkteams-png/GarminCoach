@@ -79,6 +79,8 @@ const fs = require("node:fs");
           check(f.entered===1 && f.board===1 && state.settings.notif_prefs.challenge===false,"Katılım ve tercih");
           const dots = [...document.querySelectorAll("#ch-root .ch-dot circle")].map(c=>c.getBoundingClientRect());
           check(dots.length===6 && dots.every((a,i)=>dots.slice(i+1).every(b=>Math.hypot(a.x-b.x,a.y-b.y)>a.width)),"Yakın pist işaretleri");
+          check(!q(".ch-legend"),"Pistte tekrarlı kişi listesi olmamalı");
+          check(q(".fc-bar") && q(".fc-pill[data-ch-act=result]") && q(".fc-stats"),"Kompakt özet şeridi ve kürsü hap düğmesi");
           await press("days");
           check(document.querySelectorAll("#ch-root .ch-day").length===7,"Döküm");
           await press("group");

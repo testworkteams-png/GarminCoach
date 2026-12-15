@@ -407,6 +407,14 @@
     else if (rows.length > 5) shown = rows.slice(0, 6);
     const last = [-1, -1, -1]; // her şeritteki son noktanın konumu (oran)
     const placed = [];
+    const firstCounts = new Map();
+    if (fresh()) {
+      for (const x of shown) {
+        if (x.is_me) continue;
+        const ch = String(x.display_name || "?").trim().charAt(0).toLocaleUpperCase("tr-TR") || "?";
+        firstCounts.set(ch, (firstCounts.get(ch) || 0) + 1);
+      }
+    }
     const dots = shown
       .map((r) => {
         const f = Math.max(0, Math.min(0.95, (Number(r.steps) || 0) / lap));
@@ -426,7 +434,10 @@
             break;
           }
         }
-        const letter = r.is_me ? "S" : String(r.display_name || "?").trim().charAt(0).toLocaleUpperCase("tr-TR") || "?";
+        const rawName = String(r.display_name || "?").trim();
+        const ch1 = rawName.charAt(0).toLocaleUpperCase("tr-TR") || "?";
+        const ch2 = rawName.charAt(1) ? rawName.charAt(1).toLocaleLowerCase("tr-TR") : "";
+        const letter = r.is_me ? "S" : (fresh() && (firstCounts.get(ch1) || 0) > 1 && ch2 ? ch1 + ch2 : ch1);
         const jump = fresh() ? `data-ch-act="days" data-ch-ref="${esc(r.member_ref)}" role="button" tabindex="0" aria-label="${esc(r.is_me?"Sen":r.display_name)} · Günlük adımlar"` : "";
         return `<g ${jump} class="ch-dot${r.is_me ? " is-me" : ""}" data-ref="${esc(r.member_ref)}" data-f="${f.toFixed(4)}" data-r="${LANE_R[lane]}" transform="${at(f, LANE_R[lane])}">
             ${offset}<circle r="11" /><text y="4" text-anchor="middle">${esc(letter)}</text>${offset?"</g>":""}
@@ -449,10 +460,16 @@
     if (fresh() && rows.length>1 && big==="0") sub = "ADIMLAR EŞİT";
     const wp = weekProgress();
     const pace = wp == null ? "" : (() => {
-      const [x, y] = lanePoint(Math.min(1, (GOAL * wp) / lap));
+      const pf = Math.min(1, (GOAL * wp) / lap);
+      if (fresh()) {
+        const [x1, y1] = lanePoint(pf, 47);
+        const [x2, y2] = lanePoint(pf, 73);
+        return `<g class="ch-track-pace-mark"><line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" /><circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="3.5" /></g>`;
+      }
+      const [x, y] = lanePoint(pf);
       return `<circle class="ch-track-pace" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" />`;
     })();
-    const legend = shown
+    const legend = fresh() ? "" : shown
       .map((r) => `<span class="${r.is_me ? "is-me" : ""}"><i aria-hidden="true"></i>${r.is_me ? "Sen" : esc(r.display_name)} ${fmt(r.steps)}</span>`)
       .join("") + (pace ? `<span class="is-pace"><i aria-hidden="true"></i>hedef temposu</span>` : "");
     return `<svg class="ch-track" viewBox="${fresh()?"-12 -14 364 180":"0 -8 340 166"}" role="${fresh()?"group":"img"}" aria-label="Pist: ${esc(sub.toLocaleLowerCase("tr-TR"))} ${esc(big)}">
@@ -460,13 +477,35 @@
         <path class="ch-track-mid" d="${LANE0}" />
         <line class="ch-track-start" x1="170" y1="-4" x2="170" y2="34" />
         ${lap === GOAL ? `<text class="ch-track-sub" x="176" y="44">HEDEF ${fmt(GOAL)}</text>` : ""}
-        ${pace}
+        ${fresh() ? "" : pace}
         <text class="ch-track-big" x="170" y="80" text-anchor="middle">${big}</text>
         <text class="ch-track-sub" x="170" y="98" text-anchor="middle">${sub}</text>
         ${dots}
-      </svg>
-      <div class="ch-legend mono">${legend}</div>
-      ${fresh() && wp!=null && me ? `<p class="ch-note">Hedef temposu · ${fmt(Math.round(GOAL*wp))} adım · ${me.steps>=Math.round(GOAL*wp)?"Tempoya ulaştın":fmt(Math.round(GOAL*wp)-me.steps)+" adım kaldı"}</p>` : ""}`;
+        ${fresh() ? pace : ""}
+      </svg>${fresh() ? "" : `\n      <div class="ch-legend mono">${legend}</div>`}`;
+  }
+
+  function freshStatsHtml(meIdx) {
+    const wp = weekProgress();
+    const me = rows[meIdx];
+    const GOAL = goal();
+    if (!me || wp == null) return "";
+    const items = [];
+    const target = Math.round(GOAL * wp);
+    const diff = (Number(me.steps) || 0) - target;
+    const paceSub = diff >= 0 ? (diff === 0 ? "Tempoya ulaştın" : `+${fmt(diff)} öndesin`) : `${fmt(-diff)} kaldı`;
+    items.push(`<div class="fc-stat"><span class="fc-stat-k"><i class="fc-pace-dot" aria-hidden="true"></i>Hedef temposu</span><strong>${fmt(target)}</strong><small>${paceSub}</small></div>`);
+    if (wp * 7 >= 1) {
+      const proj = (r) => Math.round(((Number(r.steps) || 0) / wp) / 100) * 100;
+      const mine = proj(me);
+      let projSub = mine >= GOAL ? "Hedefi geçersin" : `Hedefe +${fmt(Math.ceil((GOAL - me.steps) / Math.max(1, Math.ceil((1 - wp) * 7))))}/gün`;
+      if (meIdx > 0) {
+        const lead = proj(rows[0]);
+        projSub = mine > lead ? "1.'yi geçersin" : `1. ~${fmt(lead)}`;
+      }
+      items.push(`<div class="fc-stat"><span class="fc-stat-k">Pazar tahmini</span><strong>~${fmt(mine)}</strong><small>${projSub}</small></div>`);
+    }
+    return items.length ? `<div class="fc-stats">${items.join("")}</div>` : "";
   }
 
   // v258 — Bu tempoyla hafta sonu: kendi ve liderin haftalık tahmini (yalnız en az bir gün geçtiyse).
@@ -572,9 +611,14 @@
           <span class="ch-muted mono">${esc(leftTxt)}</span>
         </div>
         ${trackHtml(meIdx)}
-        ${fresh()?button("result","Haftalık sonuç ve kürsü"):""}
-        <p class="ch-lead">${rows.length < 2 ? msg : meIdx >= 0 ? `<strong>${meIdx + 1}.</strong> sıradasın · ${rows.length} kişi yarışıyor` : ""}</p>
-        ${projHtml(meIdx)}
+        ${fresh()
+          ? `<div class="fc-bar">
+              <p class="ch-lead">${rows.length < 2 ? msg : meIdx >= 0 ? `<strong>${meIdx + 1}.</strong> sıradasın · ${rows.length} kişi` : ""}</p>
+              <button type="button" class="fc-pill" data-ch-act="result">🏆 Kürsü ›</button>
+            </div>
+            ${freshStatsHtml(meIdx)}`
+          : `<p class="ch-lead">${rows.length < 2 ? msg : meIdx >= 0 ? `<strong>${meIdx + 1}.</strong> sıradasın · ${rows.length} kişi yarışıyor` : ""}</p>
+            ${projHtml(meIdx)}`}
       </section>
       <h2 class="ch-h2">SIRALAMA</h2>
       <section class="card ch-list">

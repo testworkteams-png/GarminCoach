@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** Canlı ve yerel `vitalarc-shell-v363` ve `app-updater.js` → `v363` (15 Aralık 2026, `d78dc66`).
+- **Güncel Service Worker Sürümü:** Canlı `vitalarc-shell-v363` ve `app-updater.js` → `v363` (15 Aralık 2026, `d78dc66`); yerel `vitalarc-shell-v364` ve `app-updater.js` → `v364` (yayın bekliyor).
 
 **Önceki sürümlerin o tarihteki durumu**
 
@@ -49,7 +49,12 @@
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
 
-**v363 · Web/PWA yayında, APK v1.0.69 korundu.** Uzak main `d78dc66`. Pages 49558825891 başarılı; değişen 6/6 canlı web dosyası (`sw.js`, `app-updater.js`, `body-scale.js`, `fresh-reminders.js`, `entitlements.js`, `index.html`) SHA-256 eşleşmesiyle doğrulandı. Ek APK/Edge iş akışı tetiklenmedi.
+**Yerel v364 · Fresh Mücadele pist kartı sadeleştirmesi (yayın bekliyor).** Canlı web `v363` (`d78dc66`) ve canlı APK `v1.0.69` değişmedi; push/yayın yapılmadı.
+- **Yalnız Fresh (`challenge.js`, `fresh.css`):** Pist altındaki tekrarlı `.ch-legend` kişi+adım listesi kaldırıldı; sıralama/adım detayları tek yerde (`SIRALAMA`) kaldı. Hedef temposu ve Pazar tahmini 2'li kompakt `.fc-stats` şeridinde birleştirildi; büyük "Haftalık sonuç ve kürsü" butonu `🏆 Kürsü ›` (`.fc-pill`) hap düğmesine alındı; hedef temposu pistte çentikle (`.ch-track-pace-mark`) çizildi ve aynı baş harfli üyeler 2 harfle ayrıştırıldı. Profesyonel tema değişmedi.
+- **Doğrulama:** JSC sözdizimi, HTML `id` eşleşmesi, `tests/fresh-challenge.cjs` (320/390/430 px × açık/koyu 6 görünüm + taşma + legend/stat kontrolleri), `tests/fresh.cjs` ve `prepare_android_web.py` (`v364`, 49 kabuk dosyası) geçti. `PGLITE_PATH` olmadığından `tests/fresh-db.cjs --chrome` çalıştırılmadı (DB değişmedi).
+- **Sıradaki planlı iş (Mücadele Model A):** Grup ve kupa dolabı kalıcı olacak, ancak mücadele bitiş anında kendiliğinden yeniden başlamayıp sona erecek; final kürsü/özet ekranı ve kurucu için tek tıkla **"Yeni Mücadele / Rövanş Başlat"** (süre + En Çok Adım / Hedefe İlk Ulaşan seçenekleri) tasarlanacak (kullanıcı onaylı: Model A).
+
+**Canlı v363 · Web/PWA yayında, APK v1.0.69 korundu.** Uzak main `d78dc66`. Pages 49558825891 başarılı; değişen 6/6 canlı web dosyası (`sw.js`, `app-updater.js`, `body-scale.js`, `fresh-reminders.js`, `entitlements.js`, `index.html`) SHA-256 eşleşmesiyle doğrulandı. Ek APK/Edge iş akışı tetiklenmedi.
 - [body-scale.js](body-scale.js) içinde marka bağımsız 3'lü bağlama duyarlı tartılma bildirimi (`buildWeighInNotifCopy`: Health Connect tartı bağlı / Pro OCR / Temel-Plus elle kayıt) eklendi; bildirim ve Profesyonel arayüzdeki ürün/marka ifadeleri (`Honor Scale 2` / `Huawei/Honor`) kaldırıldı ([body-scale.js](body-scale.js), [entitlements.js](entitlements.js)).
 - Tartılma hatırlatıcısı yeni veya ayarı olmayan kullanıcılar için varsayılan kapalı (`weigh_in_reminder_enabled === true`) yapıldı ([body-scale.js](body-scale.js), [fresh-reminders.js](fresh-reminders.js), [index.html](index.html)).
 - **Doğrulama:** JSC sözdizimi, HTML `id` eşleşmesi, marka kalıntı taraması, `tests/fresh.cjs` (yeni tartı bildirimi regresyonları dahil), `tests/fresh-challenge.cjs` ve `prepare_android_web.py` (v363, 49 kabuk dosyası) geçti. `PGLITE_PATH` bu ortamda bulunmadığından `tests/fresh-db.cjs --chrome` çalıştırılmadı (DB şeması değişmedi).
@@ -824,6 +829,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **15 Aralık 2026 · Yerel v364** — Yalnız Fresh Mücadele pist kartındaki tekrarlar kaldırıldı (`.ch-legend` temizliği, 2'li kompakt hedef temposu/Pazar tahmini `.fc-stats` şeridi, `🏆 Kürsü ›` `.fc-pill` düğmesi, pist çentik işaretçisi, aynı baş harf 2 harf ayrımı; `challenge.js`, `fresh.css`, `sw.js`, `app-updater.js`, `tests/fresh-challenge.cjs`). Profesyonel tema korundu. JSC, HTML `id`, `tests/fresh-challenge.cjs` (6 görünüm), `tests/fresh.cjs` ve Android web paketi (`v364`) geçti. Canlı web `v363` ve APK `v1.0.69` değişmedi; yayın yok.
 
 - **15 Aralık 2026 · Yerel APK hazırlığı (Aşama 2 · yayın yok)** — `.github/workflows/build-android-apk.yml` içinde tartı bildirimi yedek başlıklarından `Honor Scale 2` kaldırıldı (`"Tartılma zamanı"`, özet `"Kilo ve Vücut"`), `"Tartıldım"` düğmesi uygulamayı Kilo sekmesinde açıp bildirimi ve erteleme alarmını kapatan **"Ölçüm Ekle"** düğmesine dönüştürüldü (`YAML_OK`, marka taraması geçti). Canlı web `v363` ve canlı APK `v1.0.69` değişmedi; sonraki `main` push'u APK derlemesini tetikleyeceği için yayın onayı bekliyor.
 
