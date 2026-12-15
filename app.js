@@ -10994,7 +10994,6 @@ async function registerWorkoutLocalNotificationActions() {
             actions: [
               { id: "ADD_WATER_250", title: "+250 ml Su" },
               { id: "ADD_WATER_500", title: "+500 ml Su" },
-              { id: "MARK_READ", title: "Okundu" },
             ],
           },
         ],

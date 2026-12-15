@@ -745,30 +745,26 @@ jobs:
                   );
               }
 
-              private static PendingIntent buildReportSnoozePi(
+              // v1.0.71 — "Tekrar ölç": 2 dk sonra düğmesiz bir ölçüm hatırlatması (rapor erteleme alarmı ile).
+              private static PendingIntent buildBpRemeasurePi(
                   Context ctx,
                   int notifId,
                   int offset,
-                  String type,
                   String channel,
-                  String title,
-                  String shortBody,
-                  String fullBody,
-                  String summaryText,
                   String colorHex,
                   String routeJson,
                   String notificationId
               ) {
                   Intent i = new Intent(ctx, GarminNotifActionReceiver.class);
-                  i.setAction(GarminNotifActionReceiver.ACTION_REPORT_SNOOZE);
+                  i.setAction(GarminNotifActionReceiver.ACTION_BP_REMEASURE);
                   i.putExtra("notif_id", notifId);
-                  i.putExtra("type", type != null ? type : "");
-                  i.putExtra("channel", channel != null ? channel : CHANNEL_WORKOUTS);
-                  i.putExtra("title", title != null ? title : "");
-                  i.putExtra("short_body", shortBody != null ? shortBody : "");
-                  i.putExtra("full_body", fullBody != null ? fullBody : "");
-                  i.putExtra("summary_text", summaryText != null ? summaryText : "");
-                  i.putExtra("color", colorHex != null ? colorHex : "#00E5FF");
+                  i.putExtra("type", "BP_REMEASURE");
+                  i.putExtra("channel", channel != null ? channel : CHANNEL_REMINDERS);
+                  i.putExtra("title", "🩺 Tekrar ölçme zamanı");
+                  i.putExtra("short_body", "Bir ölçüm daha al; iki ölçümün ortalaması daha güvenilir.");
+                  i.putExtra("full_body", "Bir ölçüm daha al; iki ölçümün ortalaması daha güvenilir.");
+                  i.putExtra("summary_text", "Tansiyon");
+                  i.putExtra("color", colorHex != null ? colorHex : "#38BDF8");
                   i.putExtra("route_json", routeJson != null ? routeJson : "{}");
                   i.putExtra("notification_id", notificationId != null ? notificationId : "");
                   return PendingIntent.getBroadcast(
@@ -777,6 +773,30 @@ jobs:
                       i,
                       PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
                   );
+              }
+
+              // v1.0.71 — Tepside kanal başına grup + sessiz özet; aynı kimlikle güncellenen bildirim (birleşik kayıt) tekrar ses çıkarmaz.
+              public static final int GROUP_SUMMARY_BASE_ID = 407000;
+              private static void notifyGrouped(Context ctx, int notifId, NotificationCompat.Builder b, String channel) {
+                  String ch = (channel != null && !channel.isEmpty()) ? channel : CHANNEL_WORKOUTS;
+                  String group = "vitalarc_" + ch;
+                  b.setGroup(group)
+                      .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+                      .setOnlyAlertOnce(true);
+                  notifySafely(ctx, notifId, b);
+                  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return;
+                  int summaryId = GROUP_SUMMARY_BASE_ID + (Math.abs(group.hashCode()) % 50);
+                  NotificationCompat.Builder s = new NotificationCompat.Builder(ctx, ch)
+                      .setSmallIcon(R.drawable.ic_stat_garmincoach)
+                      .setColor(Color.parseColor("#D4943A"))
+                      .setContentTitle("VitalArc")
+                      .setGroup(group)
+                      .setGroupSummary(true)
+                      .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+                      .setSilent(true)
+                      .setAutoCancel(true)
+                      .setContentIntent(buildOpenAppPendingIntent(ctx, summaryId, "{}"));
+                  notifySafely(ctx, summaryId, s);
               }
 
               public static void showAiInsightNotification(
@@ -796,37 +816,7 @@ jobs:
                   String safeShort = (shortBody != null && !shortBody.isEmpty()) ? shortBody : safeFull;
 
                   PendingIntent tapPi = buildOpenAppPendingIntent(ctx, notifId + 10000, routeJson);
-
-                  Intent upIntent = new Intent(ctx, GarminNotifActionReceiver.class);
-                  upIntent.setAction(GarminNotifActionReceiver.ACTION_AI_FEEDBACK);
-                  upIntent.putExtra("notif_id", notifId);
-                  upIntent.putExtra("insight_id", insightId != null ? insightId : "");
-                  upIntent.putExtra("notification_id", notificationId != null ? notificationId : "");
-                  upIntent.putExtra("feedback", 1);
-                  upIntent.putExtra("title", safeTitle);
-                  upIntent.putExtra("full_body", safeFull);
-                  PendingIntent upPi = PendingIntent.getBroadcast(
-                      ctx,
-                      actionReqBase(notifId) + 1,
-                      upIntent,
-                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                  );
-
-                  Intent downIntent = new Intent(ctx, GarminNotifActionReceiver.class);
-                  downIntent.setAction(GarminNotifActionReceiver.ACTION_AI_FEEDBACK);
-                  downIntent.putExtra("notif_id", notifId);
-                  downIntent.putExtra("insight_id", insightId != null ? insightId : "");
-                  downIntent.putExtra("notification_id", notificationId != null ? notificationId : "");
-                  downIntent.putExtra("feedback", -1);
-                  downIntent.putExtra("title", safeTitle);
-                  downIntent.putExtra("full_body", safeFull);
-                  PendingIntent downPi = PendingIntent.getBroadcast(
-                      ctx,
-                      actionReqBase(notifId) + 2,
-                      downIntent,
-                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                  );
-
+                  // v1.0.71 — Düğme yok (Faydalı / Geliştir uygulamadaki kartta); kaydırıp kapatınca okundu sayılır.
                   PendingIntent readPi = buildMarkReadPi(ctx, notifId, 3, notificationId, "MORNING_REPORT");
 
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_AI_INSIGHTS)
@@ -841,11 +831,9 @@ jobs:
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
                       .setAutoCancel(true)
                       .setContentIntent(tapPi)
-                      .addAction(buildWatchAction("Faydalı", upPi, NotificationCompat.Action.SEMANTIC_ACTION_THUMBS_UP))
-                      .addAction(buildWatchAction("Geliştir", downPi, NotificationCompat.Action.SEMANTIC_ACTION_THUMBS_DOWN))
-                      .addAction(buildWatchAction("Okundu", readPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ));
+                      .setDeleteIntent(readPi);
 
-                  notifySafely(ctx, notifId, b);
+                  notifyGrouped(ctx, notifId, b, CHANNEL_AI_INSIGHTS);
               }
 
               public static void showMedicationNotification(
@@ -986,11 +974,11 @@ jobs:
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
                       .setAutoCancel(true)
                       .setContentIntent(tapPi)
+                      .setDeleteIntent(readPi)
                       .addAction(buildWatchAction("+250 ml Su", water250Pi, NotificationCompat.Action.SEMANTIC_ACTION_NONE))
-                      .addAction(buildWatchAction("+500 ml Su", water500Pi, NotificationCompat.Action.SEMANTIC_ACTION_NONE))
-                      .addAction(buildWatchAction("Okundu", readPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ));
+                      .addAction(buildWatchAction("+500 ml Su", water500Pi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
 
-                  notifySafely(ctx, notifId, b);
+                  notifyGrouped(ctx, notifId, b, CHANNEL_WORKOUTS);
               }
 
               public static void showMorningReportNotification(
@@ -1010,7 +998,6 @@ jobs:
                   String safeShort = (shortBody != null && !shortBody.isEmpty()) ? shortBody : safeFull;
 
                   PendingIntent tapPi = buildOpenAppPendingIntent(ctx, notifId + 30000, routeJson);
-                  PendingIntent water250Pi = buildWaterPi(ctx, notifId, 10, 250, "", notificationId);
                   PendingIntent readPi = buildMarkReadPi(ctx, notifId, 11, notificationId, "MORNING_REPORT");
 
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_WORKOUTS)
@@ -1025,10 +1012,9 @@ jobs:
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
                       .setAutoCancel(true)
                       .setContentIntent(tapPi)
-                      .addAction(buildWatchAction("+250 ml Su", water250Pi, NotificationCompat.Action.SEMANTIC_ACTION_NONE))
-                      .addAction(buildWatchAction("Okundu", readPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ));
+                      .setDeleteIntent(readPi);
 
-                  notifySafely(ctx, notifId, b);
+                  notifyGrouped(ctx, notifId, b, CHANNEL_WORKOUTS);
               }
 
               public static void showGenericRichNotification(
@@ -1052,20 +1038,6 @@ jobs:
 
                   PendingIntent tapPi = buildOpenAppPendingIntent(ctx, notifId + 30000, routeJson);
                   PendingIntent readPi = buildMarkReadPi(ctx, notifId, 12, notificationId, type);
-                  PendingIntent snoozePi = buildReportSnoozePi(
-                      ctx,
-                      notifId,
-                      13,
-                      type,
-                      ch,
-                      safeTitle,
-                      safeShort,
-                      safeFull,
-                      summaryText != null && !summaryText.isEmpty() ? summaryText : "Rapor",
-                      colorHex,
-                      routeJson,
-                      notificationId
-                  );
 
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, ch)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
@@ -1079,10 +1051,16 @@ jobs:
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
                       .setAutoCancel(true)
                       .setContentIntent(tapPi)
-                      .addAction(buildWatchAction("Okundu", readPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ))
-                      .addAction(buildWatchAction("1 Saat Ertele", snoozePi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE));
+                      .setDeleteIntent(readPi);
+                  // v1.0.71 — Türe göre en çok bir düğme; dokunmak uygulamayı ilgili ekranda açar.
+                  if ("HEALTH_ALERT".equals(type)) {
+                      b.addAction(buildWatchAction("Anladım", readPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ));
+                  } else if ("BP_READING".equals(type)) {
+                      PendingIntent againPi = buildBpRemeasurePi(ctx, notifId, 13, ch, colorHex, routeJson, notificationId);
+                      b.addAction(buildWatchAction("Tekrar ölç", againPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
+                  }
 
-                  notifySafely(ctx, notifId, b);
+                  notifyGrouped(ctx, notifId, b, ch);
               }
 
               public static void showWeighInNotification(
@@ -1097,8 +1075,8 @@ jobs:
                   String safeFull = (fullBody != null && !fullBody.isEmpty()) ? fullBody : "Sabah aç karnına tartılıp ölçümünü ekleyebilirsin.";
                   String safeShort = (shortBody != null && !shortBody.isEmpty()) ? shortBody : safeFull;
 
-                  PendingIntent tapPi = buildOpenAppPendingIntent(ctx, notifId + 25000, "{\"tab\":\"body\"}");
-                  PendingIntent addPi = buildOpenAppPendingIntent(ctx, actionReqBase(notifId) + 14, "{\"tab\":\"body\"}", notifId);
+                  // v1.0.71 — Dokunmak = ölçüm ekle (Kilo sekmesi; bildirimi ve ertelemeyi kapatır).
+                  PendingIntent tapPi = buildOpenAppPendingIntent(ctx, actionReqBase(notifId) + 14, "{\"tab\":\"body\"}", notifId);
 
                   Intent snoozeIntent = new Intent(ctx, GarminNotifActionReceiver.class);
                   snoozeIntent.setAction(GarminNotifActionReceiver.ACTION_WEIGH_IN_SNOOZE);
@@ -1135,12 +1113,8 @@ jobs:
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
                       .setAutoCancel(true)
                       .setContentIntent(tapPi)
-                      .addAction(new NotificationCompat.Action.Builder(0, "Ölçüm Ekle", addPi)
-                          .setShowsUserInterface(true)
-                          .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_NONE)
-                          .build())
-                      .addAction(buildWatchAction("1 Saat Ertele", snoozePi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE))
-                      .addAction(buildWatchAction("Bugün Atla", skipPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
+                      .addAction(buildWatchAction("1 sa ertele", snoozePi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE))
+                      .addAction(buildWatchAction("Bugün atla", skipPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
 
                   notifySafely(ctx, notifId, b);
               }
@@ -1195,8 +1169,6 @@ jobs:
                       appUpdateIntent(ctx, GarminNotifActionReceiver.ACTION_UPDATE_DOWNLOAD, safeTitle, safeShort, safeFull, vn, versionCode, apkUrl), fl);
                   PendingIntent snPi = PendingIntent.getBroadcast(ctx, base + 2,
                       appUpdateIntent(ctx, GarminNotifActionReceiver.ACTION_UPDATE_SNOOZE, safeTitle, safeShort, safeFull, vn, versionCode, apkUrl), fl);
-                  PendingIntent skPi = PendingIntent.getBroadcast(ctx, base + 3,
-                      appUpdateIntent(ctx, GarminNotifActionReceiver.ACTION_UPDATE_SKIP, safeTitle, safeShort, safeFull, vn, versionCode, apkUrl), fl);
                   PendingIntent tapPi = buildOpenAppPendingIntent(ctx, APP_UPDATE_NOTIF_ID + 30000, "{\"type\":\"APP_UPDATE\"}");
 
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_APP_UPDATES)
@@ -1209,8 +1181,7 @@ jobs:
                       .setAutoCancel(true)
                       .setContentIntent(tapPi)
                       .addAction(buildWatchAction("İndir", dlPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE))
-                      .addAction(buildWatchAction("Ertele", snPi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE))
-                      .addAction(buildWatchAction("Atla", skPi, NotificationCompat.Action.SEMANTIC_ACTION_DELETE));
+                      .addAction(buildWatchAction("Sonra", snPi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE));
                   notifySafely(ctx, APP_UPDATE_NOTIF_ID, b);
               }
 
@@ -2455,6 +2426,7 @@ jobs:
               public static final String ACTION_ADD_WATER = "com.testworkteams.garmincoach.ACTION_ADD_WATER";
               public static final String ACTION_MARK_READ = "com.testworkteams.garmincoach.ACTION_MARK_READ";
               public static final String ACTION_REPORT_SNOOZE = "com.testworkteams.garmincoach.ACTION_REPORT_SNOOZE";
+              public static final String ACTION_BP_REMEASURE = "com.testworkteams.garmincoach.ACTION_BP_REMEASURE";
               public static final String ACTION_WEIGH_IN_DONE = "com.testworkteams.garmincoach.ACTION_WEIGH_IN_DONE";
               public static final String ACTION_WEIGH_IN_SNOOZE = "com.testworkteams.garmincoach.ACTION_WEIGH_IN_SNOOZE";
               public static final String ACTION_WEIGH_IN_SKIP = "com.testworkteams.garmincoach.ACTION_WEIGH_IN_SKIP";
@@ -2513,6 +2485,22 @@ jobs:
                           GarminNotifHelper.CHANNEL_MEDICATIONS,
                           "15 dk ertelendi",
                           safeName + " için hatırlatıcı 15 dakika sonraya kuruldu.",
+                          true
+                      );
+                      return;
+                  }
+
+                  // v1.0.71 — Tansiyon "Tekrar ölç": 2 dk sonra düğmesiz ölçüm hatırlatması.
+                  if (ACTION_BP_REMEASURE.equals(action)) {
+                      String ch = intent.getStringExtra("channel");
+                      String safeCh = (ch != null && !ch.isEmpty()) ? ch : GarminNotifHelper.CHANNEL_REMINDERS;
+                      GarminNotifHelper.scheduleReportSnoozeAlarm(appCtx, notifId, intent, 2);
+                      GarminNotifHelper.showActionResultAndAutoCancel(
+                          appCtx,
+                          notifId,
+                          safeCh,
+                          "2 dk sonra hatırlatacağım",
+                          "Sakin otur; ikinci ölçüm ortalamayı daha güvenilir yapar.",
                           true
                       );
                       return;

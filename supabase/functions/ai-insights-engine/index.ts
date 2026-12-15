@@ -1475,7 +1475,7 @@ Deno.serve(async (req: Request) => {
         id: `test-${ist.dateStr}`,
         title: "Günlük AI Özeti Hazır",
         summary: "Garmin biyometrik verilerin ve toparlanma eğrin analiz edildi; bugünkü yük dengen kontrol altında.",
-        action_tip: "Bildirimi aşağı çekip Faydalı veya Geliştirilmeli butonlarıyla deneyimini oylayabilirsin.",
+        action_tip: "Bildirime dokunup uygulamadaki kartta Faydalı veya Geliştir ile oylayabilirsin.",
       };
       const pushRes = await sendFcmAndInAppNotification(
         supabase,
