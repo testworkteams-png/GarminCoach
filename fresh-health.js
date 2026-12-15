@@ -410,12 +410,20 @@ window.VitalArcHealthDetail = (() => {
   }
   document.addEventListener("input",ev=>{ if (ev.target.id?.endsWith("-warn")) impact(); });
   const reviewed = new Set();
-  let signature, completed = false;
+  let signature, completed = false, markedAll = false;
+  // v372 — Telefon bildiriminde "Anladım": bu imzadaki tüm gruplar incelendi sayılır (bir kez).
+  function markAll(sig) {
+    acknowledged(sig);
+    if (markedAll) return;
+    markedAll = true;
+    completed = true;
+  }
   function acknowledged(sig) {
     if (signature !== sig) {
       signature = sig;
       reviewed.clear();
       completed = false;
+      markedAll = false;
     }
     return completed;
   }
@@ -425,6 +433,7 @@ window.VitalArcHealthDetail = (() => {
     const rest = items.filter(x=>!x.itemCrit);
     const groups = critical.map(x=>[x]);
     if (rest.length) groups.push(rest);
+    if (completed && reviewed.size < groups.length) groups.forEach((_,i)=>reviewed.add(i));
     host.innerHTML = groups.map((group,i)=>card(group[0].itemCrit?"Kritik ikaz":"Eşik uyarıları",
       group.map(x=>`<p>${e(x.head)} ${e(x.body)}</p>`).join("")+
       `<button type="button" class="fr-item" data-ack="${i}">${reviewed.has(i)?"İncelendi · Geri al":"Anladım"}</button>`)).join("");
@@ -437,5 +446,5 @@ window.VitalArcHealthDetail = (() => {
       renderDashboard();
     };
   }
-  return {grid,open,impact,reset,alerts,acknowledged};
+  return {grid,open,impact,reset,alerts,acknowledged,markAll};
 })();

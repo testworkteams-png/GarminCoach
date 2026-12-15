@@ -2802,14 +2802,14 @@ function renderDashboard() {
     const sig = `${getRedFlagsSignature(latest.log_date, flags)}|${cardioAlerts.map((a) => VitalArcFresh.active() ? JSON.stringify(a) : a.title).join(",")}`;
     state._activeAlertSig = sig;
     let isAcked = false;
+    // v372 — Telefon bildiriminde "Anladım" dendiyse (bu günlüğe ait sağlık uyarısı) panel onaylı açılır.
+    const phoneAcked = !cardioAlerts.length && (state.notifications || []).some((n) =>
+      n.type === "HEALTH_ALERT" && n.payload?.kind === "red_flags" && n.payload?.acknowledged && String(n.report_date || "") >= String(latest.log_date || ""));
     try {
+      if (phoneAcked && VitalArcFresh.active()) VitalArcHealthDetail.markAll(sig);
       isAcked = VitalArcFresh.active() ? VitalArcHealthDetail.acknowledged(sig) : localStorage.getItem(ALERT_ACK_STORAGE_KEY) === sig;
     } catch (_) {}
-    // v372 — Telefon bildiriminde "Anladım" dendiyse (aynı günün sağlık uyarısı) panel onaylı açılır.
-    if (!isAcked && !cardioAlerts.length && (state.notifications || []).some((n) =>
-      n.type === "HEALTH_ALERT" && n.payload?.kind === "red_flags" && n.payload?.acknowledged && n.report_date === latest.log_date)) {
-      isAcked = true;
-    }
+    if (phoneAcked && !VitalArcFresh.active()) isAcked = true;
 
     const itemsHtml = [
       ...flags.map((f) => {
