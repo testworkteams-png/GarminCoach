@@ -49,6 +49,8 @@
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
 
+**Ortak geliştirme ortamı · 15 Aralık** — Bu Mac’te Docker Engine 29.5.2 (Colima) ve Supabase CLI 3.6.0 ile PostgreSQL 17.12 kuruldu. `npm run doctor`, `npm run test:all`, `npm run local:stop`, `npm run local:start` ve `npm run test:local` geçti. Yeniden başlatmada 54321–54324 yalnız 127.0.0.1 üzerinde. Test tablosunun geri alındığı doğrulandı. Komut listesi aşağıda **Ortak yerel testler** bölümünde. Fiziksel cihaz doğrulaması yapılmadı. Bu yerel değişiklik yayımlanmadı. **Sonraki main push’u package.json nedeniyle rutin APK iş akışını tetikler**, yayın kapsamını ayrıca kontrol et.
+
 **Canlı v370 · Bildirim düzeni A + B (sunucu + web) yayında (`8d20d6c`).** Kullanıcı onayıyla push edildi. `Deploy Supabase Edge Functions` (`49604250745`, success; `garmin-coach-engine` v137, `ai-insights-engine` v41 etkin, yeni sürüm açıldı ve ilk isteğe 200 döndü) ve GitHub Pages (`49604245672`, success); `sw.js`, `app-updater.js`, `app.js`, `styles.css` için `4/4` SHA-256 eşleşmesi doğrulandı. APK `v1.0.70` değişmedi. Fiziksel cihazda bildirim görünümü test edilmedi.
 - **Ortak kurallar (`supabase/functions/_shared/notif-rules.ts`, yeni):** telefona kısa kopya (`pushCopy`: başlık ≤40, kapalıda 1 satır ≤70, açılınca en çok 2 satır; kutudaki `body` tam metni korur), sessiz saat 23:00–08:30 İstanbul (`inQuietHours`; muaf: `ADMIN_ALERT`, `APP_UPDATE` (tek seferlik duyuru), `AI_INSIGHT` (saati kullanıcı seçer), `admin_notice`, `payload.bp_crisis`), günlük push sınırı 5 (`CAPPED_TYPES`: sabah, haftalık, aylık, AI özeti, mücadele; antrenman raporu kullanıcı kararıyla sınır dışı; birleşik kayıtta `payload.push_count` sayılır), bayatlayan raporu okundu sayma (`retireOlder`: sabah, AI özeti, haftalık, aylık; kırmızı bayrak yalnız `payload.kind = red_flags`), saklama (`pruneNotifications`: okunmuş 7 g, okunmamış 30 g, kullanıcı başına en çok 50 kayıt; her yeni kayıtta, migrasyon/zamanlayıcı yok; tartı YZ yorumu önbelleği `payload.kind = body_ai_commentary` saklama dışı; Supabase hataları `console.error` ile günlüğe yazılır; `service_role` için `notifications` SELECT/INSERT/UPDATE/DELETE yetkisi canlıda doğrulandı).
 - **`garmin-coach-engine` `sendUserNotification`:** yeni `push` (kısa kopya) ve `merge` (`digest` / `latest`) alanları. Mücadele geçme + alkış/dürtme olayları günde tek okunmamış kayıtta (`merge_key: challenge_day`, başlık `Mücadelede bugün N hareket`), tansiyon ölçümleri günde tek kayıtta (`bp_day`, `Bugünkü N. ölçüm`) birleşir; Android tepsi kimliği güne sabitlendi. Tur başı/sonu ve hedef ayrı kalır. Sabah raporu sessiz saatte talep edilmez (08:30 sonrası ilk eşitlemede gelir); sessiz saatte antrenman raporu yalnız kutuya düşer. Sabah, antrenman, sağlık, haftalık, aylık, tansiyon için tür bazlı kısa metinler.
@@ -107,14 +109,21 @@
 - **Sıradaki saha kontrolü** için uygun Android cihazda imzalı v1.0.69 ile yerinde yükseltmeyi, oturumun korunmasını ve web v362 etiketini doğrula. Gerçek Health Connect ve kamera izinleri, saat eşitleme, bildirimden doğru ekrana dönüş, izli EKG, harita ve paylaşımı dene. Cihaz yoksa beklemede bırak. Sonuçları kişisel veri olmadan ekran, işlem, beklenen ve gözlenen sonuçla kaydet.
 - Aynı Mac’te 76 grup karşılaştırması `~/.codex/visualizations/2026/12/14/01a275fc-1543-7d92-83c9-04d6b135d52c/Fresh-v358.html` içinde. Sonraki görseller `~/.codex/visualizations/2026/12/15/01a279cb-12ab-75b1-935f-b8dcbb7038ab/` altında `Fresh-359-inceleme.html`, `Fresh-360.html`, `Fresh-361.html`. Bunlar sürüm bazlı yerel örneklerdir.
 
-**Yerel Fresh doğrulaması** için depo kökünde Node 24, Playwright, Chrome ve PGlite 0.6.3 kullanıldı. Playwright için gerekirse `NODE_PATH` modül dizinini, PGlite için `PGLITE_PATH` paket giriş dosyasını göstermeli. Bu Mac’te Playwright için `NODE_PATH="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules"` kullanıldı. PGlite önceki oturumda geçici dizinden çalıştı. Modül bulunamazsa depo dışında PGlite 0.6.3 paketinin `dist/index.cjs` yolunu `PGLITE_PATH` olarak dışa aktar. Bu testler örnek oturum ve bellekte PostgreSQL kullanır. Son komut Android web içeriğini geçici dizinde hazırlar ve imzalı APK üretmez.
+**Ortak yerel testler (Codex, Claude Code, Antigravity)** · Bu Mac’te depo kökünden yeni zsh oturumu kullan. `~/.local/vitalarc/env.zsh` ortak araç yollarını, `NODE_PATH` ve `PGLITE_PATH` değişkenlerini sağlar. Node 24, Playwright 1.62.1, Chrome, PGlite 0.6.3 ve Python 3.11 kullanılır. Garmin bağımlılıkları için `vitalarc-python` ayrı sanal ortamı açar.
 
-```sh
-node tests/fresh.cjs
-node tests/fresh-challenge.cjs
-node tests/fresh-db.cjs --chrome
-(repo="$PWD" && cd "$(mktemp -d)" && python3 "$repo/scripts/prepare_android_web.py")
-```
+| Komut | Kapsam |
+|---|---|
+| `npm run doctor` | Araç yolları, Node sürümü ve test modülleri |
+| `npm run check` | JSC (yoksa Node), HTML kimlikleri ve sabit getElementById başvuruları, geçici dizinde Android web paketi |
+| `npm run test:web` | Fresh ve Mücadele için örnek Chrome oturumları |
+| `npm run test:db` | Bellekte PGlite, seçili migrasyonlar, RLS ve Chrome akışları |
+| `npm run test:edge` | TypeScript sözdizimi, motor testleri ve sahte tartı aktarımı (başarısız aktarım da sınanır) |
+| `npm run test:all` | Yukarıdaki check, edge, web ve db testleri. Docker gerekmez. |
+| `npm run local:start` | Colima ve yerel Supabase’i başlatır. Studio [127.0.0.1:54323](http://127.0.0.1:54323), API 54321, PostgreSQL 54322. |
+| `npm run test:local` | Ayrı yerel Studio ve PostgreSQL testi. Boş şemada Fresh ilk kayıt yetkisini sınayıp işlemi geri alır. |
+| `npm run local:stop` | Yerel Supabase’i durdurur. Docker diğer işler için açık kalır. |
+
+Yerel CLI dizini `~/.local/vitalarc/local` (proje `vitalarc-local`). Colima 3 CPU, 5 GiB bellek ve 40 GiB diskle kuruldu. Depodaki eski migrasyonlar canlı URL’ye çağrı yapan cron tanımları içerebildiği için bu dizine kopyalanmadı. Bu ortam canlı şemanın kopyası değildir. Uygulamanın mevcut sunucu bağlantısı değişmedi. `npm run dev` tek başına yerel Supabase’e yönlendirme yapmaz.
 
 #### Fresh yayın geçmişi · v361 ve öncesi
 
@@ -865,6 +874,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **15 Aralık 2026 · Yerel geliştirme (web v370 değişmedi)** — `package.json`, `scripts/check_local.py` ve `scripts/local_supabase.sh` ile ortak testler ve ayrı Colima/Supabase yönetimi eklendi. Canlı şema, cron ve Edge değişmedi.
 
 - **15 Aralık 2026 · v370** — Bildirim düzeni A + B: telefona kısa kopya (başlık + en çok 2 satır), sessiz saat 23:00–08:30, günlük 5 push sınırı (antrenman raporu hariç), mücadele/tansiyon günlük birleştirme, bayat raporları okundu sayma, kutu saklama (7 g / 30 g / 50 kayıt), AI özetinin sabah raporuna katılması, push'a dokununca okundu (`_shared/notif-rules.ts`, `garmin-coach-engine`, `ai-insights-engine`, `app.js`, `styles.css`, `sw.js`, `app-updater.js`, `tests/notif-rules.cjs`, `tests/fresh-push.cjs`). Canlı: Edge `49604250745` (`garmin-coach-engine` v137, `ai-insights-engine` v41), Pages `49604245672`, `4/4` SHA-256 (`8d20d6c`).
 - **15 Aralık 2026 · v369** — Yalnız Fresh temasında Antrenman Özet haftalık kartı (`Yük`, `Aktif dk`, deniz gradyanlı aktif dakika hedef çubuğu, akıllı hedef notu, 7 etkileşimli gün hücresi + branş renk noktaları + `XXd`, `Sıradaki öneri`) Fresh Deniz diline alındı (`fresh-sport.js`, `fresh.css`); tüm saat markaları (Garmin + Health Connect `ExerciseRoute`) için `activities.route_preview` (`20261215000003_activity_route_preview.sql`, `garmin-coach-engine` `downsampleRoutePreview`) ve Özet/Geçmiş satırlarında `renderMiniRouteSvg` (`56×40` SVG rota) eklendi (`app.js`, `workout-hub.js`, `fresh-sport.js`, `styles.css`, `fresh.css`, `sw.js`, `app-updater.js`, `tests/fresh-sport.cjs`). Profesyonel tema korundu. JSC, `ENGINE_SYNTAX_OK`, HTML `id`, `tests/fresh-challenge-rounds.cjs`, `tests/fresh-challenge.cjs`, `tests/fresh.cjs`, Android web paketi (`v369`), canlı SQL (`total_activities: 113`, `with_route_preview: 16`), Edge (`49593663727` success), GitHub Pages (`49593661056` success) ve canlı `7/7` SHA-256 eşleşmesi doğrulandı (`9d7c33c`). APK `v1.0.70` değişmedi.

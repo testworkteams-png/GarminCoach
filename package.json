@@ -4,6 +4,15 @@
   "description": "VitalArc - Web, PWA & Android APK biyometri uygulaması",
   "scripts": {
     "dev": "python3 -m http.server 8080",
+    "doctor": "python3 scripts/check_local.py doctor",
+    "check": "python3 scripts/check_local.py",
+    "test:web": "node tests/fresh.cjs && node tests/fresh-challenge.cjs",
+    "test:db": "node tests/fresh-db.cjs --chrome",
+    "test:edge": "python3 scripts/check_local.py edge",
+    "test:all": "npm run check && npm run test:edge && npm run test:web && npm run test:db",
+    "local:start": "sh scripts/local_supabase.sh start",
+    "local:stop": "sh scripts/local_supabase.sh stop",
+    "test:local": "sh scripts/local_supabase.sh test",
     "cap:init": "npx cap add android",
     "cap:sync": "npx cap sync android",
     "cap:open": "npx cap open android"
