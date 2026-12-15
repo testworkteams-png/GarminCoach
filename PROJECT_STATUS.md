@@ -9,7 +9,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Güncel Service Worker Sürümü:** `vitalarc-shell-v374` ve `app-updater.js` → `v374` (15 Aralık 2026, `45289d3`, acil yayın; Pages `49619424447` success, canlı 3/3). Önceki v373 (`3f6dc1a`, Pages `49616262716`). Önceki v371 (`a1692a8`, acil yayın; Pages `49612975052` success, `VitalArc Tests` `49612977786` success, canlı `4/4` SHA-256). Önceki v370 (`8d20d6c`; Edge `49604250745` success — `garmin-coach-engine` v137, `ai-insights-engine` v41; Pages `49604245672` success, canlı `4/4` SHA-256 eşleşmesi doğrulandı).
+- **Güncel Service Worker Sürümü (canlı):** `vitalarc-shell-v375` ve `app-updater.js` → `v375` (15 Aralık 2026, `cdd3e03`, acil yayın — yalnız üst panel Sade anahtarı, uzak main'den düzeltme dalıyla; Pages `49637149293` success, `VitalArc Tests` `49637152408` success, canlı 4/4 SHA-256). **Yerel main v380:** acil düzeltme birleştirildi, 18 Aralık işleri (v375–v379 yerel numaraları) henüz yayınlanmadı. Önceki canlı v374 (`45289d3`, Pages `49619424447`). Önceki v373 (`3f6dc1a`, Pages `49616262716`). Önceki v371 (`a1692a8`, acil yayın; Pages `49612975052` success, `VitalArc Tests` `49612977786` success, canlı `4/4` SHA-256). Önceki v370 (`8d20d6c`; Edge `49604250745` success — `garmin-coach-engine` v137, `ai-insights-engine` v41; Pages `49604245672` success, canlı `4/4` SHA-256 eşleşmesi doğrulandı).
 
 **Önceki sürümlerin o tarihteki durumu**
 
@@ -930,6 +930,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **15 Aralık 2026 · v380 (yerel)** — Canlı acil v375 (`cdd3e03`) yerel main'e birleştirildi; kod değişmedi (Sade anahtarı yerelde v379 olarak zaten vardı), yalnız sürüm v380.
+- **15 Aralık 2026 · v375 (acil, canlı `cdd3e03`, düzeltme dalı)** — Ana sayfamı düzenle → **Üst panel Tam / Sade**: Sade şeritte hava animasyonu, saat/konum satırı ve hava çubuğu gizlenir; başlık, PRO rozeti, İkazlar, zil ve profil kalır (kullanıcı kararı; şerit varsayılan Tam, korunur). Kayıt `athlete_settings.home_layout.ribbon = "compact"`. Yalnız `home-layout.js`, `styles.css`, `sw.js`, `app-updater.js`; yerel main'deki 18 Aralık işleri bu pakete girmedi. Yerel demo hesabında 375 px doğrulandı; fiziksel cihaz kontrolü bekliyor. Canlı 4/4 SHA-256 eşleşti.
 - **15 Aralık 2026 · v379 (yerel, acil yayın talebi)** — Ana sayfamı düzenle → Üst panel Tam / Sade: Sade şeritte yalnız başlık, zil ve profil kalır (`home-layout.js`, `styles.css`, `sw.js`, `app-updater.js`).
 - **15 Aralık 2026 · v376 + APK v1.0.73 (yerel, 18 Aralık yayını)** — Bildirim sesleri: önem sırasına göre 6 kanal ve kendi seslerimiz, kriz için `sound_class`, Ayarlar'da ses deneme (`build-android-apk.yml`, `scripts/notif_sounds.py`, `garmin-coach-engine`, `app.js`, `index.html`, `styles.css`, `inline-handlers.js`, `tests/notif-rules.cjs`, `sw.js`, `app-updater.js`). Yayın bekliyor.
 - **15 Aralık 2026 · v375 (yerel, 18 Aralık yayını)** — Ölçümler yön rengi + Bugünün fırsatı, Ekle menüsünde Tansiyon/Tartı tek giriş (Cihaz ekranı kalktı), ilaç formunda Etiketten oku, Sen sürüm satırından doğrudan güncelleme (`app.js`, `index.html`, `styles.css`, `fresh.css`, `health-meds.js`, `inline-handlers.js`, `app-updater.js`, `me-hub.js`, `sw.js`). Yayın bekliyor.
