@@ -49,7 +49,15 @@
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
 
-**Yerel test ortamı · 15 Aralık** — Web v370 kaynakları ve beş Edge işlevi ayrı geçici kopyada çalışır. Bu Mac’te `npm run doctor` ve temiz zsh oturumunda `npm run test:release` geçti. Garmin, Samsung ve Fitbit oturumlarında gerçek yerel Auth girişi, yedi tabloda kullanıcı yalıtımı, profil ve Fresh adım gösterimi doğrulandı. Beş işlevin oturumsuz veya yapılandırmasız çağrıları, tarayıcı dış bağlantı engeli, farklı kökene 403 ve yalnızca 127.0.0.1 dinleme kontrol edildi. Fiziksel cihaz testi yapılmadı. Canlı Supabase’e bağlanılmadı. **Sonraki main push’u package.json nedeniyle rutin APK iş akışını tetikler.** Komutlar aşağıdaki Ortak yerel testler bölümünde.
+**Aşama 5 · Yerel yayın kontrolleri (15 Aralık)** — Bu Mac’te `core.hooksPath=.githooks` etkin. `pre-commit` kayıt adayını, `pre-push` gönderilecek sürümü geçici Git arşivinde `npm run test:release` ile doğrular. Merge ve applypatch kancaları da commit kontrolüne gider. Test başarısızsa işlem durur. Kancalar bu depo için geçerlidir. Başka bir bilgisayarda ve doğrudan GitHub’da aynı koruma yoktur.
+
+**Takvim ve onay** — İstanbul saatine göre 18, 22, 26, 30 Aralık 2026, 3 Ocak 2027 ve devamında her dört günde bir tam gün. Otomatik yayın yok. `npm run release:status` takvimi ve yerel bekleyen commit’leri gösterir. Önce uzak main farkını incele. Web için `npm run release:web`, ayrı onaylarla uzak main üzerinden APK için `npm run release:apk`, Edge için `npm run release:edge -- --function <ad>`. Acil web için `npm run release:web -- --urgent "gerekçe"` yalnız tarih kısıtını kaldırır. İlgisiz bekleyen işleri ayır. Her yayın için `scripts/approve.applescript` Mac penceresi açılır. Vazgeçme, 180 saniye yanıtsızlık veya pencere hatası yayını durdurur.
+
+**GitHub’a henüz gönderilmedi.** Uzakta eski kurallar geçerli. Bu değişiklikler main’e ulaştığında APK ve Edge yalnız ayrı imzalı workflow_dispatch ile çalışır. `scripts/release.py` onayı commit, tür, kapsam ve zamana bağlar. Mac’te özel dosya `~/.local/vitalarc/release.pem` (0600), doğrulama anahtarı `.github/release-public.pem`. İmza kontrolü en fazla 30 dakikalık onayı ve ilk çalıştırmayı kabul eder. `quality.yml` push, PR ve yayından önce bağımsız testleri çalıştırır. Katalog işi doğrudan push yerine inceleme için 14 günlük çıktı üretir. GitHub Pages mevcut main kaynağını kullanır. Canlı SQL ayrı onay gerektirir.
+
+**Yerel doğrulama** — Git kancalarında geçici indeksle kasıtlı test hatası iki işlemi de durdurdu. Kapalı gün reddi, takvim, acil durumda test koşulu, iptal, imza ve kapsam ayrımı sınandı. Mac betiği derlendi. YAML actionlint ile doğrulandı (ShellCheck hariç). Canlı pencere onayı, uzak Actions ve yayın denenmedi. Cihaz kontrolleri önceki devirdeki gibi bekliyor.
+
+**Yerel test ortamı · 15 Aralık** — Web v370 kaynakları ve beş Edge işlevi ayrı geçici kopyada çalışır. Bu Mac’te `npm run doctor` ve temiz zsh oturumunda `npm run test:release` geçti. Garmin, Samsung ve Fitbit oturumlarında gerçek yerel Auth girişi, yedi tabloda kullanıcı yalıtımı, profil ve Fresh adım gösterimi doğrulandı. Beş işlevin oturumsuz veya yapılandırmasız çağrıları, tarayıcı dış bağlantı engeli, farklı kökene 403 ve yalnızca 127.0.0.1 dinleme kontrol edildi. Fiziksel cihaz testi yapılmadı. Canlı Supabase’e bağlanılmadı. Komutlar aşağıdaki Ortak yerel testler bölümünde.
 
 **Canlı v370 · Bildirim düzeni A + B (sunucu + web) yayında (`8d20d6c`).** Kullanıcı onayıyla push edildi. `Deploy Supabase Edge Functions` (`49604250745`, success; `garmin-coach-engine` v137, `ai-insights-engine` v41 etkin, yeni sürüm açıldı ve ilk isteğe 200 döndü) ve GitHub Pages (`49604245672`, success); `sw.js`, `app-updater.js`, `app.js`, `styles.css` için `4/4` SHA-256 eşleşmesi doğrulandı. APK `v1.0.70` değişmedi. Fiziksel cihazda bildirim görünümü test edilmedi.
 - **Ortak kurallar (`supabase/functions/_shared/notif-rules.ts`, yeni):** telefona kısa kopya (`pushCopy`: başlık ≤40, kapalıda 1 satır ≤70, açılınca en çok 2 satır; kutudaki `body` tam metni korur), sessiz saat 23:00–08:30 İstanbul (`inQuietHours`; muaf: `ADMIN_ALERT`, `APP_UPDATE` (tek seferlik duyuru), `AI_INSIGHT` (saati kullanıcı seçer), `admin_notice`, `payload.bp_crisis`), günlük push sınırı 5 (`CAPPED_TYPES`: sabah, haftalık, aylık, AI özeti, mücadele; antrenman raporu kullanıcı kararıyla sınır dışı; birleşik kayıtta `payload.push_count` sayılır), bayatlayan raporu okundu sayma (`retireOlder`: sabah, AI özeti, haftalık, aylık; kırmızı bayrak yalnız `payload.kind = red_flags`), saklama (`pruneNotifications`: okunmuş 7 g, okunmamış 30 g, kullanıcı başına en çok 50 kayıt; her yeni kayıtta, migrasyon/zamanlayıcı yok; tartı YZ yorumu önbelleği `payload.kind = body_ai_commentary` saklama dışı; Supabase hataları `console.error` ile günlüğe yazılır; `service_role` için `notifications` SELECT/INSERT/UPDATE/DELETE yetkisi canlıda doğrulandı).
@@ -118,7 +126,8 @@
 | `npm run test:web` | Fresh ve Mücadele için örnek Chrome oturumları |
 | `npm run test:db` | Bellekte PGlite, seçili migrasyonlar, RLS ve Chrome akışları |
 | `npm run test:edge` | TypeScript sözdizimi, motor testleri ve sahte tartı aktarımı (başarısız aktarım da sınanır) |
-| `npm run test:all` | Yukarıdaki check, edge, web ve db testleri. Docker gerekmez. |
+| `npm run test:policy` | Takvim, iptal, test hatası ve imza kapsamı |
+| `npm run test:all` | Policy, check, edge, web ve db testleri. Docker gerekmez. |
 | `npm run local:start` | Colima ve yerel Supabase’i başlatır. Studio [127.0.0.1:54323](http://127.0.0.1:54323), API 54321, PostgreSQL 54322. |
 | `npm run local:setup` | Colima ve Supabase’i açar. Boş veritabanında şemayı ve sentetik hesapları hazırlar. Tekrarda yalnız eksik demo günlerini ekler. |
 | `npm run local:app` | Ön planda [yerel VitalArc](http://127.0.0.1:4173) çalışır. Ctrl+C ile kapat, kod değiştiğinde yeniden başlat. |
@@ -873,13 +882,15 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 4. Geliştirme ve Yayınlama Kuralları (Yeni Sohbet Kılavuzu)
 1. **Ön Yüz Sürümü (iki yer):** Ön yüz dosyalarında (`index.html`, `styles.css`, `*.js`) herhangi bir değişiklik yapıldığında `sw.js` içindeki `CACHE_NAME` (`vitalarc-shell-v150` → `vitalarc-shell-v151`) ve `app-updater.js` içindeki `WEB_BUILD_VERSION` (`v150` → `v151`) birlikte artırılır. `WEB_BUILD_VERSION` profil menüsü sürüm imzasını ve yönetim paneli sürüm rozetinin referansını besler.
-2. **Edge Function Dağıtımı:** Dağıtım GitHub Actions ile yapılır (`.github/workflows/deploy-edge-functions.yml`, `SUPABASE_ACCESS_TOKEN` depo secret'ı): `main` dalına `supabase/functions/**` push'u beş fonksiyonu otomatik dağıtır; tek fonksiyon için `gh workflow run deploy-edge-functions.yml -f function_name=<ad>`. Workflow `--no-verify-jwt` ve `deno.json` import map ile dağıtır; MCP `deploy_edge_function` yalnızca küçük fonksiyonlarda yedek yoldur ve aynı ayarlarla (`verify_jwt: false`, `import_map_path: "deno.json"`) kullanılır (`garmin-coach-engine` ~260 KB olduğundan MCP ile elle aktarılmaz). Dağıtım sonrası Supabase'deki fonksiyon sürümünü doğrula ve `PROJECT_STATUS.md`'ye yaz. Takılan GitHub kuyruğu için `CLAUDE.md` / `GEMINI.md` §Dağıtım kuralına bakın.
+2. **Ayrı yayınlar** — Web, APK ve Edge için yukarıdaki takvim ve Mac onayını kullan. Edge iş akışı `--no-verify-jwt` ve `deno.json` import map ile dağıtır. Dağıtımdan sonra işlev sürümünü doğrula. Web yayını sonrasında canlı sürümü kontrol et.
 3. **Doğrulama:** Push öncesinde JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`) ile sözdizimi/smoke testi ve HTML `id` eşleşme kontrolü çalıştırın; GitHub Pages yayını (normalde ~40 sn) sonrası `https://vitalarc.alidincerozdemir.com/sw.js` üzerinden yeni sürümü doğrulayın.
 4. **Sohbet Hijyeni:** Antigravity'de yeni bir özellik eklerken yeni sohbet açıp *"PROJECT_STATUS.md dosyasını oku, ..."* diyerek başlamak gereksiz bağlam ve token tüketimini önler.
 
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **15 Aralık 2026 · Aşama 5 (yerel, web v370 korundu)** — Üç araç için Git kancaları, dört günlük takvim, gerekçeli acil yayın ve ayrı Mac onayları. GitHub testleri, imzalı APK/Edge akışları ve katalog çıktısı yerelde hazır. Yayın yok.
 
 - **15 Aralık 2026 · Yerel entegrasyon (web v370 değişmedi)** — İzole şema, sentetik Garmin/Samsung/Fitbit hesapları, yerel Deno ve Chrome testi, ortak yayın öncesi kontrol eklendi. Canlı ortamda işlem yapılmadı.
 
