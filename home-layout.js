@@ -146,6 +146,8 @@
     const hidden = new Set(on && l && Array.isArray(l.hidden) ? l.hidden : []);
     const sizes = on && l ? cleanSizes(l.sizes) : {};
     const fresh = window.VitalArcFresh?.active();
+    // v375 — Üst panel "Sade": hava animasyonu, saat/konum satırı ve hava çubuğu gizlenir; başlık, zil ve profil kalır.
+    document.getElementById("telemetry-ribbon")?.classList.toggle("ribbon-compact", on && l?.ribbon === "compact");
     SECTIONS.forEach((sec) => {
       const el = document.getElementById(sec.id);
       if (!el) return;
@@ -242,6 +244,7 @@
       hidden: Array.isArray(l?.hidden) ? l.hidden.filter((k) => SEC_KEYS.includes(k)) : [],
       vitals: fitVitals(favorites?.length ? favorites : prof.vitalKeys?.slice(0,4)),
       widgets: Array.isArray(l?.widgets) ? l.widgets.slice() : null,
+      ribbon: l?.ribbon === "compact" ? "compact" : null,
     };
   }
   // v213 — Kısayollarım: null = otomatik (verisi olan ilk 4 kart).
@@ -378,6 +381,7 @@
       vitals: d.preset === "all" ? null : d.vitals,
       widgets: d.widgets && d.widgets.length ? d.widgets : null,
       sizes: d.preset === "all" ? {} : cleanSizes(d.sizes),
+      ribbon: d.ribbon || null,
       updated_at: new Date().toISOString(),
     };
     const prev = settings()?.home_layout ?? null;
@@ -493,6 +497,17 @@
     return esc(summary.slice(0,100) || "Veri bekleniyor");
   }
 
+  // v375 — Üst panel anahtarı (Tam / Sade); sürüklenen listenin dışında durur.
+  function ribbonRow(fresh) {
+    const compact = _edit.ribbon === "compact";
+    const btn = `<button type="button" class="hle-eye" data-hle-act="ribbon" aria-pressed="${compact}" aria-label="Üst panel: ${compact ? "Sade" : "Tam"}">${compact ? "Sade" : "Tam"}</button>`;
+    const sub = compact ? "Yalnız başlık, zil ve profil" : "Hava, saat ve konum görünür";
+    if (fresh) return `<div class="hle-strip hle-ribbon"><div class="hle-title"><strong>Üst panel</strong></div>
+      <div class="hle-preview">${sub}</div><div class="hle-tools">${btn}</div></div>`;
+    return `<div class="hle-strip hle-ribbon"><span class="hle-ico" aria-hidden="true">▭\uFE0E</span>
+      <span class="hle-name">Üst panel <small>${sub}</small></span>${btn}</div>`;
+  }
+
   function freshEditor() {
     const tabs = {cards:"Kartlar", presets:"Hazır düzen", metrics:"Ölçümler"};
     const cards = _edit.order.filter(k => sectionAvailable(k)).map(k => {
@@ -512,7 +527,7 @@
     return `<div class="hle-panel hle-fresh" role="dialog" aria-label="Ana sayfam">
       <div class="hle-head"><strong>Ana sayfam</strong><button type="button" data-hle-act="cancel">Vazgeç</button></div>
       <div class="hle-tabs">${Object.entries(tabs).map(([key,title])=>`<button type="button" data-hle-act="page" data-pane="${key}" aria-pressed="${pane===key}">${title}</button>`).join("")}</div>
-      ${pane==="cards"?`<ul class="hle-list" id="hle-list">${cards}</ul>`:`<div class="hle-list">${sheetHtml(_edit,pane)}</div>`}
+      ${pane==="cards"?`${ribbonRow(true)}<ul class="hle-list" id="hle-list">${cards}</ul>`:`<div class="hle-list">${sheetHtml(_edit,pane)}</div>`}
       <button type="button" class="btn btn-primary" data-hle-act="done" ${_edit.vitals.length<4?"disabled":""}>Kaydet ve gör</button></div>`;
   }
 
@@ -543,6 +558,7 @@
         <div><strong>Ana sayfamı düzenle</strong><p>Sıralamak için ⠿ tutamacından sürükle. Gizlemek için “Açık”, boyut için “Normal” düğmesine dokun.</p></div>
         <button type="button" class="btn btn-primary btn-sm" data-hle-act="done">Bitti</button>
       </div>
+      ${ribbonRow(false)}
       <ul class="hle-list" id="hle-list">${strips}</ul>
       <div class="hle-foot">
         <button type="button" class="btn btn-sm" data-hle-act="more">${window.VitalArcFresh?.active() ? "Hazır düzenler ve kısayollar" : "Hazır düzenler ve metrikler"}</button>
@@ -613,6 +629,7 @@
       vitals: _edit.vitals,
       widgets: fresh ? _edit.widgets : Array.isArray(layout(settings())?.widgets) ? layout(settings()).widgets : null,
       sizes: cleanSizes(_edit.sizes),
+      ribbon: _edit.ribbon || null,
       updated_at: new Date().toISOString(),
     };
     const prev = settings()?.home_layout ?? null;
@@ -740,6 +757,10 @@
       _edit.sizes[k] = opts[(opts.indexOf(cur) + 1) % opts.length];
       if (_edit.sizes[k] === "m") delete _edit.sizes[k];
       _edit.preset = null;
+      haptic("light");
+      redrawEdit();
+    } else if (act === "ribbon") {
+      _edit.ribbon = _edit.ribbon === "compact" ? null : "compact";
       haptic("light");
       redrawEdit();
     } else if (act === "toggle") {

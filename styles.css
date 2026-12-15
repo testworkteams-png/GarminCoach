@@ -21136,3 +21136,11 @@ html[data-theme="weather_sunny"] #tab-dashboard .lab-quick-chip:hover:where(:not
 /* Denetim U-01/U-02 (v322) — kontrast tokenları değişti; korunan üst şerit (#telemetry-ribbon) önceki değerleri korur. */
 #telemetry-ribbon { --text-muted: #6e6c64; }
 html[data-theme="weather_sunny"] #telemetry-ribbon { --text-muted: #787a72; --accent: #a86d1c; --cyan: #a86d1c; --amber: #a86d1c; }
+
+/* v375 — Üst panel "Sade" (Ana sayfamı düzenle → Üst panel): başlık, zil ve profil kalır */
+#telemetry-ribbon.ribbon-compact .ribbon-atmo-stage,
+#telemetry-ribbon.ribbon-compact .ribbon-meta-line,
+#telemetry-ribbon.ribbon-compact .ribbon-weather-bar { display: none !important; }
+#telemetry-ribbon.ribbon-compact { min-height: 0 !important; }
+.hle-strip.hle-ribbon { flex: none; animation: none; margin: 0 2px 8px; }
+.hle-ribbon .hle-name small { display: block; font-size: 12px; opacity: 0.65; }
