@@ -52,6 +52,18 @@ module.exports = async page => {
       state.hydrationTodayMl=0;
       const clock = getIstanbulClockStr(new Date().toISOString());
       localStorage.setItem(prefKey,JSON.stringify({water:"fixed",time:"00:00",move:true,clock}));
+      FreshReminders.sync();
+      q("#fr-mute").click();
+      check(!FreshReminders.inbox().includes("Su kaydı"),"Su sessiz");
+      q("#fr-mute").click();
+      q("#fr-scale").value="days";
+      q("#fr-scale").dispatchEvent(new Event("change",{bubbles:true}));
+      const weekday = new Date(today).getUTCDay();
+      const button = q('[data-weekday="'+weekday+'"]');
+      if(button.ariaPressed==="true") button.click();
+      check(!FreshReminders.groups(start-1)[0].extra.keys.some(k=>JSON.parse(k)[0]==="scale"),"Bugün tartı kapalı");
+      button.click();
+      check(FreshReminders.groups(start-1)[0].extra.keys.some(k=>JSON.parse(k)[0]==="scale"),"Tartı günü");
       current.updated_at=new Date(Date.now()-3600000).toISOString();
       check(!FreshReminders.inbox().includes("Hareket molası") && FreshReminders.inbox().includes("Su kaydı"),"Geciken adım sessiz");
       current.updated_at=new Date().toISOString();

@@ -1105,3 +1105,8 @@ html[data-family="fresh"] #tab-dashboard :is(#immunity-radar-card.is-open .immun
 #lab-draft-body tr:has(.scan-summary) td:is(:first-child,:nth-child(2),:last-child) { grid-column:1/-1; }
 #lab-draft-body td[data-label]::before { content:attr(data-label); display:block; font-size:.8rem; }
 #lab-draft-body td[data-label] input { width:100%; min-width:0; min-height:44px; }
+#fr-options [hidden] { display:none; }
+#fr-days:not([hidden]), #fr-actions:not([hidden]) { display:flex; gap:6px; flex-wrap:wrap; }
+#fr-days button { flex:1; min-height:44px; padding:6px; }
+#fr-days [aria-pressed=true] { color:var(--sea-bg); background:var(--sea-accent); }
+#fr-options #fr-period { width:5em; }

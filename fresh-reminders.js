@@ -4,7 +4,10 @@ window.FreshReminders = (() => {
   const options = document.getElementById("fr-options");
   const status = document.getElementById("fr-status");
   const info = document.getElementById("fr-info");
-  const fields = ["interval","water","time","move","clock"];
+  const field = key => document.getElementById("fr-"+key);
+  const fields = ["interval","water","time","move","clock","scale","period","start"];
+  field("days").innerHTML = ["Pzt","Sal","Çar","Per","Cum","Cmt","Paz"].map((label,i) =>
+    `<button type="button" class="btn" data-weekday="${(i+1)%7}">${label}</button>`).join("");
   const enabled = () => window.VitalArcFresh?.active();
   const plugin = () => window.Capacitor?.Plugins?.LocalNotifications;
   const today = () => getIstanbulTodayIso();
@@ -13,7 +16,7 @@ window.FreshReminders = (() => {
   const base = 305000;
   let generation = 0, chain = Promise.resolve(), listening = false;
   function prefs() {
-    return {interval:"0",water:"0",time:"10:00",move:false,clock:"18:00",...JSON.parse(localStorage.getItem(storage()) || "{}")};
+    return {scale:"auto",period:"3",start:today(),days:[1,3,5],interval:"0",water:"0",time:"10:00",move:false,clock:"18:00",...JSON.parse(localStorage.getItem(storage()) || "{}")};
   }
   function movement(clock) {
     const rec = state.biometrics?.find(r=>r.log_date===today());
@@ -21,6 +24,19 @@ window.FreshReminders = (() => {
     const age = Math.max(Date.now(),at(today(),clock))-updated;
     if (!Number.isFinite(rec?.steps) || rec.steps_manual || !Number.isFinite(age) || age<0 || age>15*60000) return null;
     return Math.max(0,getUserGoals().steps-rec.steps);
+  }
+  function weighDay(day,p,last,interval) {
+    if (last && day<=last) return false;
+    if (p.scale==="days") return day>=p.start && p.days.includes(new Date(day).getUTCDay());
+    if (p.scale==="period") return day>=p.start && (Date.parse(day)-Date.parse(p.start))/86400000 % Number(p.period)===0;
+    return !last || day>=shiftIsoDate(last,interval);
+  }
+  function waterTime(p,last) {
+    if (!state.waterLoaded || state.hydrationDay!==today() || p.water==="0" || p.mute===today() ||
+        state.hydrationTodayMl>=VitalArcWidgets.waterGoal(state).total) return null;
+    const when = p.later>last && getIstanbulIsoForDate(p.later)===today() ? p.later :
+      last && p.water!=="fixed" ? last+Number(p.water)*60000 : at(today(),p.time);
+    return when>last && getIstanbulIsoForDate(when)===today() ? when : null;
   }
   function tasks(day) {
     const result = [], p = prefs(), bp = VitalArcReminders.load(), plan = VitalArcBpDoctor.loadPlan();
@@ -49,14 +65,12 @@ window.FreshReminders = (() => {
     if (scale && scale.weigh_in_reminder_enabled!==false) {
       const last = getIstanbulIsoForDate(GarminBodyScale.getRecords()[0]?.measured_at);
       const interval = Math.max(1,Number(scale.weigh_in_interval_days || 3));
-      if (!last || day>=shiftIsoDate(last,interval)) add("scale",scale.weigh_in_reminder_time || "08:00","Tartıl",interval);
+      if (weighDay(day,p,last,interval)) add("scale",scale.weigh_in_reminder_time || "08:00","Tartıl",interval);
     }
     if (day===today()) {
       const last = state.lastWaterAt || 0;
-      if (state.waterLoaded && state.hydrationDay===day && p.water!=="0" && state.hydrationTodayMl<VitalArcWidgets.waterGoal(state).total) {
-        const when = last && p.water!=="fixed" ? last+Number(p.water)*60000 : at(day,p.time);
-        if (when>last && getIstanbulIsoForDate(when)===day) add("water",getIstanbulClockStr(new Date(when).toISOString()),"Su kaydı",last);
-      }
+      const when = waterTime(p,last);
+      if (when) add("water",getIstanbulClockStr(new Date(when).toISOString()),"Su kaydı",last);
       const left = movement(p.clock);
       if (p.move && left>0) add("move",p.clock,"Hareket molası · "+left+" adım kaldı · Ara hedef +"+Math.min(left,200),getUserGoals().steps);
     }
@@ -137,25 +151,60 @@ window.FreshReminders = (() => {
     const p = prefs();
     for (const f of fields) document.getElementById("fr-"+f)[f==="move"?"checked":"value"] = p[f];
     document.getElementById("inp-bp-rem-days").disabled = !!Number(p.interval);
-    const last = state.lastWaterAt;
+    field("custom").hidden = p.scale==="auto";
+    field("period-row").hidden = p.scale!=="period";
+    field("days").hidden = p.scale!=="days";
+    for (const btn of field("days").children) btn.setAttribute("aria-pressed",String(p.days.includes(Number(btn.dataset.weekday))));
+    const scale = GarminBodyScale.reminderSettings();
+    const measured = getIstanbulIsoForDate(GarminBodyScale.getRecords()[0]?.measured_at);
+    const time = scale?.weigh_in_reminder_time || "08:00";
+    let day = p.scale!=="auto" && p.start>today() ? p.start : today();
+    const on = scale && scale.weigh_in_reminder_enabled!==false;
+    if (on) for (let i=0;i<15;i++,day=shiftIsoDate(day,1)) {
+      if (at(day,time)>Date.now() && weighDay(day,p,measured,scale.weigh_in_interval_days || 3)) break;
+    }
+    field("next").textContent = !scale ? "Tartı verisi bekleniyor" : !on ? "Tartı hatırlatması kapalı" :
+      "Sıradaki tartı · "+day+" · "+time+(day>=shiftIsoDate(today(),14) ? " · 14 günlük planın dışında" : "");
+    const last = state.lastWaterAt || 0;
     const workout = state.activities?.find(a=>getIstanbulIsoForDate(a.start_time_local)===today());
     const left = movement(p.clock);
     const loaded = state.waterLoaded && state.hydrationDay===today();
     const goal = VitalArcWidgets.waterGoal(state).total;
-    const next = loaded && p.water!=="0" && state.hydrationTodayMl<goal ?
-      (p.water==="fixed" || !last ? at(today(),p.time) : last+Number(p.water)*60000) : null;
+    const next = waterTime(p,last);
+    field("actions").hidden = p.water==="0";
+    field("mute").textContent = p.mute===today() ? "Sesi geri aç" : "Bugün sustur";
+    field("later").disabled = !next || getIstanbulIsoForDate(Math.max(Date.now(),next)+1800000)!==today();
     info.textContent = (loaded ? "Bugün "+state.hydrationTodayMl+" / "+goal+" ml · " : "")+
-      (next>Date.now() && getIstanbulIsoForDate(next)===today() && next>last ? "Planlanan saat "+getIstanbulClockStr(next)+" · " : "")+
+      (p.mute===today() ? "Bugün sessiz · " : next ? "Su · "+getIstanbulClockStr(new Date(next).toISOString())+" · " : "")+
       (!loaded?"Su kayıtları alınamadı":last?"Son su kaydı · "+getIstanbulClockStr(new Date(last).toISOString()):"Bugün su kaydı yok")+
-      (workout ? state.waterSessions?.has(String(workout.activity_id))?" · Antrenman su kaydı var.":" · Bugün antrenman kaydın var.":"")+
-      (!p.move?"":left==null?" · Mola için kontrol saatinde güncel adım gerekiyor":left<=0?" · Hedef tamamlandı":" · Son kayda göre kalan "+left+" adım. Ara hedef +"+Math.min(left,200)+" adım.");
+      (workout ? state.waterSessions?.has(String(workout.activity_id))?" · Antrenman su kaydı var.":" · Bugün antrenman kaydın var.":"");
+    field("motion").textContent = !p.move ? "" : "Bildirim · Hatırlatmanı uygulamada incele."+(left==null?" · Mola için kontrol saatinde güncel adım gerekiyor":left<=0?" · Hedef tamamlandı":" · Son kayda göre kalan "+left+" adım. Ara hedef +"+Math.min(left,200)+" adım.");
     renderNotifications();
   }
+  options.addEventListener("click",ev=>{
+    const btn = ev.target.closest("button");
+    if (!enabled() || !btn) return;
+    const p = prefs();
+    if (btn.dataset.weekday!=null) {
+      const d = Number(btn.dataset.weekday);
+      if (p.days.includes(d) && p.days.length===1) return showToast("En az bir gün seç.");
+      p.days = p.days.includes(d) ? p.days.filter(i=>i!==d) : [...p.days,d];
+    } else if (btn===field("mute")) p.mute = p.mute===today() ? "" : today();
+    else if (btn===field("later")) {
+      const next = waterTime(p,state.lastWaterAt || 0);
+      if (!next) return render();
+      p.later = Math.ceil(Math.max(Date.now(),next)/60000)*60000 + 1800000;
+      if (getIstanbulIsoForDate(p.later)!==today()) return render();
+    } else return;
+    localStorage.setItem(storage(),JSON.stringify(p));
+    sync();
+  });
   options.addEventListener("change",ev=>{
     if (!enabled()) return;
-    if (!ev.target.value) return render();
+    if (!ev.target.value || !ev.target.checkValidity()) return render();
     const p = prefs();
     for (const f of fields) p[f]=document.getElementById("fr-"+f)[f==="move"?"checked":"value"];
+    if (["fr-water","fr-time"].includes(ev.target.id)) delete p.later;
     if (ev.target.id==="fr-interval") p.anchor=today();
     localStorage.setItem(storage(),JSON.stringify(p));
     sync();
@@ -217,7 +266,7 @@ window.FreshReminders = (() => {
     sheet.close();
     sheet.replaceChildren();
     document.getElementById("inp-bp-rem-days").disabled=false;
-    info.textContent=status.textContent="";
+    field("next").textContent=field("motion").textContent=info.textContent=status.textContent="";
     const L = plugin();
     if (L) chain=chain.then(()=>clear(L,false)).catch(()=>{});
   }
