@@ -455,7 +455,7 @@ jobs:
                   '            android:resource="@color/notif_accent" />',
                   '        <meta-data',
                   '            android:name="com.google.firebase.messaging.default_notification_channel_id"',
-                  '            android:value="workouts_reports" />',
+                  '            android:value="va_reports" />',
                   '',
                   '        <service',
                   '            android:name=".GarminFirebaseMessagingService"',
@@ -678,38 +678,38 @@ jobs:
                   }
                   blocked.removeAll(legacyOpen); // raporlar: iki eski kanaldan biri açıksa açık kalır
                   createChannel(ctx, nm, CHANNEL_CRITICAL, "Kritik sağlık uyarıları", "Çok yüksek tansiyon ve kritik ikazlar · belirgin ses, uzun titreşim",
-                      NotificationManager.IMPORTANCE_HIGH, "va_critical", new long[]{0, 400, 200, 400, 200, 700}, "#EF5A60", false);
+                      NotificationManager.IMPORTANCE_HIGH, R.raw.va_critical, new long[]{0, 400, 200, 400, 200, 700}, "#EF5A60", false);
                   createChannel(ctx, nm, CHANNEL_MEDICATIONS, "İlaç hatırlatıcıları", "İlaç ve takviye doz zamanı · iki notalı zil",
-                      NotificationManager.IMPORTANCE_HIGH, "va_meds", new long[]{0, 250, 150, 250}, "#38BDF8", blocked.contains(CHANNEL_MEDICATIONS));
+                      NotificationManager.IMPORTANCE_HIGH, R.raw.va_meds, new long[]{0, 250, 150, 250}, "#38BDF8", blocked.contains(CHANNEL_MEDICATIONS));
                   createChannel(ctx, nm, CHANNEL_REMINDERS, "Ölçümler ve hatırlatıcılar", "Tansiyon ölçümü, sağlık uyarısı, tartı · yumuşak tek ton",
-                      NotificationManager.IMPORTANCE_DEFAULT, "va_measure", new long[]{0, 120}, "#38BDF8", blocked.contains(CHANNEL_REMINDERS));
+                      NotificationManager.IMPORTANCE_DEFAULT, R.raw.va_measure, new long[]{0, 120}, "#38BDF8", blocked.contains(CHANNEL_REMINDERS));
                   createChannel(ctx, nm, CHANNEL_CHALLENGE, "Mücadele", "Geçilme, dürtme ve alkış · kısa ses",
-                      NotificationManager.IMPORTANCE_DEFAULT, "va_challenge", new long[]{0, 60, 80, 60}, "#D4943A", false);
+                      NotificationManager.IMPORTANCE_DEFAULT, R.raw.va_challenge, new long[]{0, 60, 80, 60}, "#D4943A", false);
                   createChannel(ctx, nm, CHANNEL_WORKOUTS, "Raporlar ve özetler", "Sabah, haftalık, aylık, antrenman raporu ve AI özeti · sessiz, tepside",
-                      NotificationManager.IMPORTANCE_LOW, null, null, "#00E5FF", blocked.contains(CHANNEL_WORKOUTS));
+                      NotificationManager.IMPORTANCE_LOW, 0, null, "#00E5FF", blocked.contains(CHANNEL_WORKOUTS));
                   createChannel(ctx, nm, CHANNEL_APP_UPDATES, "Uygulama güncellemeleri", "Yeni VitalArc Android sürümü · sessiz",
-                      NotificationManager.IMPORTANCE_LOW, null, null, "#D4943A", blocked.contains(CHANNEL_APP_UPDATES));
+                      NotificationManager.IMPORTANCE_LOW, 0, null, "#D4943A", blocked.contains(CHANNEL_APP_UPDATES));
                   for (String[] m : LEGACY_CHANNELS) {
                       try { nm.deleteNotificationChannel(m[0]); } catch (Throwable ignored) {}
                   }
               }
 
               private static void createChannel(Context ctx, NotificationManager nm, String id, String name, String desc,
-                                                int importance, String sound, long[] vibration, String color, boolean blockedBefore) {
+                                                int importance, int soundRes, long[] vibration, String color, boolean blockedBefore) {
                   if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
                   boolean exists = nm.getNotificationChannel(id) != null;
                   NotificationChannel ch = new NotificationChannel(id, name, !exists && blockedBefore ? NotificationManager.IMPORTANCE_NONE : importance);
                   ch.setDescription(desc);
                   ch.enableLights(true);
                   ch.setLightColor(Color.parseColor(color));
-                  int res = sound != null ? ctx.getResources().getIdentifier(sound, "raw", ctx.getPackageName()) : 0;
-                  if (res != 0) {
-                      ch.setSound(Uri.parse("android.resource://" + ctx.getPackageName() + "/" + res),
+                  // Ses kaynakları R.raw ile bağlı: WAV'lar APK'da yoksa derleme kırılır (kanal sesi sonradan düzeltilemez).
+                  if (soundRes != 0) {
+                      ch.setSound(Uri.parse("android.resource://" + ctx.getPackageName() + "/" + soundRes),
                           new AudioAttributes.Builder()
                               .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                               .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                               .build());
-                  } else if (sound == null) {
+                  } else {
                       ch.setSound(null, null);
                   }
                   ch.enableVibration(vibration != null);
@@ -1161,7 +1161,7 @@ jobs:
                           }
                       } catch (Throwable ignored) {}
                   } else if ("BP_READING".equals(type)) {
-                      PendingIntent againPi = buildBpRemeasurePi(ctx, notifId, 13, ch, colorHex, routeJson, notificationId);
+                      PendingIntent againPi = buildBpRemeasurePi(ctx, notifId, 13, CHANNEL_REMINDERS, colorHex, routeJson, notificationId); // kriz sonrası hatırlatma yumuşak tonla
                       b.addAction(buildWatchAction("Tekrar ölç", againPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
                   }
 
