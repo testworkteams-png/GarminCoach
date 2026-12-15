@@ -21169,3 +21169,11 @@ html[data-theme="weather_sunny"] #telemetry-ribbon { --text-muted: #787a72; --ac
 .notif-sound-row { width: 100%; background: transparent; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .notif-sound-row .st-toggle-copy { display: flex; flex-direction: column; }
 .notif-sound-play { flex-shrink: 0; font-size: 13px; color: var(--accent, var(--amber)); }
+
+/* v379 — Üst panel "Sade" (Ana sayfamı düzenle → Üst panel): başlık, zil ve profil kalır */
+#telemetry-ribbon.ribbon-compact .ribbon-atmo-stage,
+#telemetry-ribbon.ribbon-compact .ribbon-meta-line,
+#telemetry-ribbon.ribbon-compact .ribbon-weather-bar { display: none !important; }
+#telemetry-ribbon.ribbon-compact { min-height: 0 !important; }
+.hle-strip.hle-ribbon { flex: none; animation: none; margin: 0 2px 8px; }
+.hle-ribbon .hle-name small { display: block; font-size: 12px; opacity: 0.65; }
