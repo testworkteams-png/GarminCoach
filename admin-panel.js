@@ -2116,8 +2116,10 @@
     try {
       if (next != null) {
         const result = await _state.sb.rpc("admin_set_feature_flag", { p_user_id:uid, p_flag:"fresh_beta", p_on:next });
-        if (!current()) return;
         if (result.error) throw result.error;
+        // v374 — Kullanıcıya haber ver (açılınca kısa bildirim, kapanınca yalnız kutuda); hata yönetimi akışı durdurmaz.
+        callApi({ action: "adminNotifyBeta", target_user_id: uid }).catch(() => {});
+        if (!current()) return;
       }
       const {data,error} = await _state.sb.rpc("admin_feature_flags");
       if (!current()) return;

@@ -2381,7 +2381,7 @@ async function sendUserNotification(
       ? "workout"
       : notif.type === "WEEKLY_CEO" || notif.type === "MONTHLY_CEO"
         ? "reports"
-        : notif.type === "HEALTH_ALERT" && notif.payload?.kind !== "admin_notice"
+        : notif.type === "HEALTH_ALERT" && !["admin_notice", "beta_on"].includes(String(notif.payload?.kind || ""))
           ? "health"
           : notif.type === "BP_READING"
             ? "new_reading"
@@ -6442,6 +6442,44 @@ Deno.serve(async (req: Request) => {
           channel: "reminders",
           color: "#D4943A",
           extra_data: { tab: "dashboard" },
+        });
+        return reply({ ok: true, push_status: sent?.push_status || null });
+      }
+
+      // v374 — Beta erişimi değişince kullanıcıya haber: açılınca kısa push, kapanınca yalnız kutuda kayıt.
+      // Durum sunucuda okunur (istemci söylemez); son beta bildirimi aynı durumdaysa tekrar gönderilmez.
+      // Tür HEALTH_ALERT (telefonda yalnız "Anladım"); ADMIN_ALERT yöneticiye gider ve "Talebi aç" gösterir.
+      if (action === "adminNotifyBeta") {
+        const targetId = String(body.target_user_id || "").trim();
+        if (!HC_UUID_RE.test(targetId) || targetId === OWNER_UUID) return reply({ ok: false, error: "Geçersiz kullanıcı." }, 400);
+        const { data: tSet } = await supabase.from("athlete_settings").select("feature_flags").eq("user_id", targetId).maybeSingle();
+        if (!tSet) return reply({ ok: false, error: "Kullanıcı bulunamadı." }, 404);
+        const on = tSet.feature_flags?.fresh_beta === true;
+        const kind = on ? "beta_on" : "beta_off";
+        const { data: last } = await supabase.from("notifications").select("payload")
+          .eq("user_id", targetId).eq("type", "HEALTH_ALERT").in("payload->>kind", ["beta_on", "beta_off"])
+          .order("created_at", { ascending: false }).limit(1).maybeSingle();
+        if (last?.payload?.kind === kind) return reply({ ok: true, skipped: "same_state" });
+        if (!on) {
+          const { error: insErr } = await supabase.from("notifications").insert({
+            user_id: targetId,
+            type: "HEALTH_ALERT",
+            title: "Eski arayüze dönüldü",
+            body: "Beta erişimin kapatıldı. Uygulama bir sonraki açılışta önceki arayüzle açılır.",
+            payload: { tab: "me", kind },
+            push_status: "IN_APP_ONLY",
+          });
+          return reply({ ok: !insErr, push_status: "IN_APP_ONLY" }, insErr ? 500 : 200);
+        }
+        const sent: any = await sendUserNotification(supabase, targetId, {
+          type: "HEALTH_ALERT",
+          title: "Yeni arayüz betasına alındın",
+          body: "VitalArc'ın yeni arayüzü hesabında açıldı; bir sonraki açılışta görünür.\nDene ve görüşünü Sen ekranından gönder.",
+          payload: { tab: "me", kind },
+          channel: "reminders",
+          color: "#D4943A",
+          extra_data: { tab: "me" },
+          push: { title: "Yeni arayüz betasına alındın", line1: "Dene ve görüşünü Sen ekranından gönder" },
         });
         return reply({ ok: true, push_status: sent?.push_status || null });
       }
