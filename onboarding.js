@@ -648,6 +648,21 @@
       const silent = D.sourceSilent(D.analyze(diag, s));
       items.push({ key: "source", done: !silent, lbl: `${name} paylaşımını aç`, why: `Uyku, nabız ve adım ${name} uygulamasından Health Connect'e yazılınca gelir` });
     }
+    const allGrantedNow = Number(hcSt?.total_permissions || 0) > 0 && Number(hcSt?.granted_count) >= Number(hcSt?.total_permissions);
+    if (hcUser && connected && diag?.types && D?.analyze && !allGrantedNow) {
+      const missingPerms = D.analyze(diag, s).rows.filter(
+        (r) => r.state === "perm" && (r.group === "core" || r.key === "menstruation")
+      );
+      if (missingPerms.length) {
+        const names = missingPerms.map((r) => r.label).join(", ");
+        items.push({
+          key: "hc_perm",
+          done: false,
+          lbl: `Eksik Health Connect izni (${names})`,
+          why: "Verinin gelmesi için Health Connect ayarlarından bu izinleri yeniden aç",
+        });
+      }
+    }
     if (hcUser && hasData && hcSt && diag && typeof diag.background_granted === "boolean") {
       // Health Connect ayarından dönüşte 12 saatlik kontrolü beklemeden: izin sayısı tamamsa arka plan da verilmiştir.
       const allGranted = Number(hcSt.total_permissions || 0) > 0 && Number(hcSt.granted_count) >= Number(hcSt.total_permissions);
@@ -669,6 +684,8 @@
       const app = window.VitalArcHcDiag?.sourceApp?.(_lastSettings || settingsNow());
       if (app && typeof hcB?.openSourceApp === "function") hcB.openSourceApp(app.pkg);
       else window.VitalArcHcDiag?.open?.();
+    } else if (key === "hc_perm") {
+      window.VitalArcHcDiag?.open?.();
     } else if (key === "bg") {
       if (window.VitalArcHC?.requestBackgroundAccess) window.VitalArcHC.requestBackgroundAccess();
       else hcB?.openHealthConnectSettings?.();
