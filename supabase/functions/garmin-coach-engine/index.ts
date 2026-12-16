@@ -4672,7 +4672,8 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
         // v1.0.73 — Kritik bayrak varsa telefonda "Kritik sağlık uyarıları" kanalı (belirgin ses).
         payload: { tab: "dashboard", kind: "red_flags", ...(redFlags.some((f: any) => f?.severity === "CRITICAL") ? { critical: true } : {}) },
         push: {
-          title: `⚠️ Sağlık uyarısı${redFlags.length > 1 ? ` (${redFlags.length})` : ""}`,
+          // v386 — Başlıkta ikaz sayısı + ilk ikazın kısa hâli.
+          title: `⚠️ ${redFlags.length > 1 ? `${redFlags.length} ikaz` : "Sağlık uyarısı"} · ${({ RHR: "Dinlenik nabız yüksek", HRV: "Gece toparlanması düşük", RESP: "Gece solunumu yüksek" } as Record<string, string>)[String(redFlags[0]?.metric)] || String(redFlags[0]?.message || "").split(/[.:(]/)[0].trim()}`.replace(/ · $/, ""),
           line1: String(redFlags[0]?.message || ""),
           line2: "Bugün hafif tempoda kal. Ayrıntı uygulamada.",
         },

@@ -1,4 +1,4 @@
-// Aynı dakika için tek alarm. Bildirimde ad, doz veya ölçüm değeri taşınmaz.
+// Aynı dakika için tek alarm. v384'ten beri tek türlü bildirimde kısa bilgi (su miktarı, kalan adım, ilaç adı) yazılır.
 window.FreshReminders = (() => {
   const sheet = document.getElementById("fr-list");
   const options = document.querySelectorAll("#fr-options,#fr-scale-card");

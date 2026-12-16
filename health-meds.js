@@ -1388,7 +1388,7 @@
     if (nativeNotif && typeof nativeNotif.scheduleMedReminders === "function") {
       if (hintEl) hintEl.classList.toggle("hidden", fresh);
       try {
-        nativeNotif.requestNotificationPermission?.();
+        if (!fresh) nativeNotif.requestNotificationPermission?.(); // Fresh kendiliğinden izin sormaz (v1.0.60 kararı)
         if (ln) {
           const pending = await ln.getPending().catch(() => ({ notifications: [] }));
           const old = (pending.notifications || []).filter((n) => n.id >= NOTIF_BASE_ID && n.id < NOTIF_BASE_ID + 1000);

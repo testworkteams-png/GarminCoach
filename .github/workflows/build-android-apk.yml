@@ -1261,7 +1261,7 @@ jobs:
                           PendingIntent measurePi = buildOpenAppPendingIntent(ctx, actionReqBase(notifId) + 2, routeJson, notifId);
                           b.addAction(new NotificationCompat.Action.Builder(0, "Ölç", measurePi).setShowsUserInterface(true).build());
                           b.addAction(buildWatchAction("30 dk sonra", laterPi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE));
-                          b.addAction(buildWatchAction("Bugün atla", dismissPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
+                          b.addAction(buildWatchAction("Atla", dismissPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
                       } else if ("FRESH_WATER".equals(type)) {
                           b.addAction(buildWatchAction("+250 ml", buildWaterPi(ctx, notifId, 7, 250, "", ""), NotificationCompat.Action.SEMANTIC_ACTION_NONE));
                           b.addAction(buildWatchAction("+500 ml", buildWaterPi(ctx, notifId, 8, 500, "", ""), NotificationCompat.Action.SEMANTIC_ACTION_NONE));

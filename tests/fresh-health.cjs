@@ -82,6 +82,13 @@ module.exports = async page => {
           check(Array.isArray(freshJson) && freshJson.length && schedules===before,"APK hatırlatma listesi");
           const bpItem = freshJson.find(x=>x.type==="FRESH_BP");
           check(bpItem && bpItem.title.startsWith("🩺") && JSON.parse(JSON.parse(bpItem.route).fr_keys).length,"Tansiyon Ölç rotası");
+          // v386 — Fresh'te ilaç hatırlatması APK köprüsüne gider (Fresh listesine değil).
+          let medJson = null;
+          window.GarminNativeNotif.scheduleMedReminders = json=>{medJson=JSON.parse(json);};
+          GarminMeds.loaded = saved[2]; GarminMeds.slotsForDate = saved[3];
+          await GarminMeds.syncReminders();
+          check(Array.isArray(medJson),"Fresh ilaç APK hatırlatması");
+          GarminMeds.loaded = ()=>true; GarminMeds.slotsForDate = ()=>[{slot:time,med:{id:"a",name:"<b>Örnek</b>"},taken}];
         } finally {window.GarminNativeNotif=originalNative;}
       } finally {window.Capacitor=originalCap;}
       const prefKey="va_fresh_reminders_"+state.auth.userId;

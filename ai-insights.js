@@ -168,14 +168,13 @@
         ? `${String(insight.summary).trim()}${insight.action_tip ? `\n\n💡 Öneri: ${String(insight.action_tip).trim()}` : ""}`
         : shortBody;
 
-      const privatePreview = window.VitalArcFresh?.active();
       await localNotifs.schedule({
         notifications: [
           {
             id: DAILY_NOTIF_ID,
-            title: privatePreview ? "✨ Günlük özetin hazır" : insight?.title ? `✨ ${insight.title}` : "✨ Active Intelligence · Günlük AI Özeti",
-            body: privatePreview ? "Bugünün önerisi uygulamada." : shortBody,
-            largeBody: privatePreview ? "Bugünün önerisi uygulamada." : fullBody,
+            title: insight?.title ? `✨ ${insight.title}` : "✨ Active Intelligence · Günlük AI Özeti",
+            body: shortBody,
+            largeBody: fullBody,
             summaryText: "Günlük AI Özeti",
             schedule: {
               on: { hour, minute },
