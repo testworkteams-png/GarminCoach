@@ -499,7 +499,7 @@ async function challengeTick(supabase: any, opts: { force?: string } = {}) {
             title: `${passer.first_name} seni geçti`,
             body: `${me.group_name}: şimdi ${me.rank}. sıradasın, aradaki fark ${trSteps(gap)} adım. Bir yürüyüşle geri alabilirsin.`,
             report_date: now.today,
-            payload: { kind: "challenge_overtake", tab: "challenge", group_id: me.group_id, rank: me.rank },
+            payload: { kind: "challenge_overtake", tab: "challenge", group_id: me.group_id, rank: me.rank, from_name: passer.first_name },
             color: "#d4943a",
             merge: { key: "challenge_day", mode: "digest" },
             // v372 — Telefonda "Alkışla" düğmesi: uygulama açılıp seni geçen kişiye alkış gönderilir.
@@ -5788,7 +5788,8 @@ Deno.serve(async (req: Request) => {
           ? `${row.group_name}: "Yetiş bakalım!" Bir yürüyüşe ne dersin?`
           : `${row.group_name}: bu haftaki adımların için tebrik etti.`,
         report_date: challengeIstNow().today,
-        payload: { kind: "challenge_cheer", cheer: kind, tab: "challenge", group_id: String(body?.group_id || "") },
+        // v382 — from_name: gruptaki görünen ad; gizli önizlemede de kimin dürttüğü görünür.
+        payload: { kind: "challenge_cheer", cheer: kind, tab: "challenge", group_id: String(body?.group_id || ""), from_name: row.from_name },
         color: "#d4943a",
         merge: { key: "challenge_day", mode: "digest" },
         ...(fromRef ? { extra_data: { cheer_ref: fromRef, cheer_kind: "poke", group_id: String(body?.group_id || "") } } : {}),

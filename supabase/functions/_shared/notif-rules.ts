@@ -124,6 +124,8 @@ export function privatePushCopy(type: string, payload?: any): { title: string; s
   const c = (title: string, l1: string, l2 = "") => ({ title, short: l1, full: l2 ? `${l1}\n${l2}` : l1 });
   const kind = String(payload?.kind || "");
   const count = Number(payload?.merge_count) || 1;
+  // v382 — Mücadelede gönderenin gruptaki görünen adı (uygulamada da görünen); adım ve sıra yazılmaz.
+  const who = clipText(payload?.from_name, 18);
   switch (type) {
     case "MORNING_REPORT": return c("☀️ Sabah raporun hazır", "Hazırlık ve uyku özetin uygulamada.");
     case "WORKOUT_REPORT": return c("⚡ Antrenman raporun hazır", "Analiz ve su önerisi uygulamada.");
@@ -139,18 +141,23 @@ export function privatePushCopy(type: string, payload?: any): { title: string; s
       if (kind === "beta_on") return c("Yeni arayüz betasına alındın", "Dene ve görüşünü Sen ekranından gönder");
       if (kind === "admin_notice") return c("📣 VitalArc duyurusu", "Duyuruyu uygulamada oku.");
       return c("⚠️ Sağlık bildirimi", "Ayrıntı uygulamada.");
-    case "CHALLENGE":
-      if (count > 1) return c(`🔥 Mücadelede bugün ${count} hareket`, "Ayrıntı ve sıralama uygulamada.");
-      if (kind === "challenge_cheer") {
-        return payload?.cheer === "poke"
-          ? c("🔥 Mücadelede dürtüldün", "Geri dürtebilir ya da yürüyüşe çıkabilirsin.")
-          : c("👏 Mücadelede alkış aldın", "Kim alkışladı, uygulamada gör.");
+    case "CHALLENGE": {
+      const more = count > 1 ? `Bugün ${count} hareket, ayrıntı uygulamada.` : "";
+      if (kind === "challenge_cheer" && payload?.cheer === "poke") {
+        return c(who ? `🔥 ${who} seni dürttü` : "🔥 Mücadelede dürtüldün", more || "Geri dürtmek için dokun ya da yürüyüşe çık.");
       }
-      if (kind === "challenge_overtake") return c("🏃 Mücadelede geçildin", "Bir yürüyüşle geri alabilirsin.");
+      if (kind === "challenge_cheer") {
+        return c(who ? `👏 ${who} seni alkışladı` : "👏 Mücadelede alkış aldın", more || (who ? "Adımların için tebrik etti." : "Kim alkışladı, uygulamada gör."));
+      }
+      if (kind === "challenge_overtake") {
+        return c(who ? `🏃 ${who} seni geçti` : "🏃 Mücadelede geçildin", more || "Bir yürüyüşle geri alabilirsin.");
+      }
+      if (count > 1) return c(`🔥 Mücadelede bugün ${count} hareket`, "Ayrıntı ve sıralama uygulamada.");
       if (kind === "challenge_round_end") return c("🏁 Mücadele bitti", "Sonuç ve sıralama uygulamada.");
       if (kind === "challenge_round_start") return c("🏁 Yeni mücadele başladı", "Ayrıntı uygulamada.");
       if (kind === "challenge_goal") return c("🎯 Haftalık hedef değişti", "Yeni hedef uygulamada.");
       return c("🏆 Mücadelede yenilik var", "Ayrıntı uygulamada.");
+    }
     case "APP_UPDATE": return c("⬆️ Yeni sürüm hazır", "Güncellemek için uygulamayı aç.");
     case "ADMIN_ALERT": return c("🛠️ Yönetim bildirimi", "Talebi uygulamada incele.");
     default: return c("📬 VitalArc bildirimi", "Ne olduğunu uygulamada gör.");

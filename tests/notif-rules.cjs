@@ -47,7 +47,15 @@ function makeDb(rows){
   }
   assert.equal(R.privatePushCopy("MORNING_REPORT").title,"☀️ Sabah raporun hazır");
   assert.equal(R.privatePushCopy("CHALLENGE",{kind:"challenge_cheer",cheer:"poke"}).title,"🔥 Mücadelede dürtüldün");
-  assert.equal(R.privatePushCopy("CHALLENGE",{kind:"challenge_cheer",merge_count:3}).title,"🔥 Mücadelede bugün 3 hareket");
+  assert.equal(R.privatePushCopy("CHALLENGE",{kind:"challenge_goal",merge_count:3}).title,"🔥 Mücadelede bugün 3 hareket");
+  // v382 — Kimin dürttüğü/alkışladığı/geçtiği görünür; birleşik kayıtta son olayın kişisi + günün sayısı.
+  const poke = R.privatePushCopy("CHALLENGE",{kind:"challenge_cheer",cheer:"poke",from_name:"Ayşe"});
+  assert.equal(poke.title,"🔥 Ayşe seni dürttü");
+  assert.equal(R.privatePushCopy("CHALLENGE",{kind:"challenge_cheer",cheer:"clap",from_name:"Ayşe"}).title,"👏 Ayşe seni alkışladı");
+  assert.equal(R.privatePushCopy("CHALLENGE",{kind:"challenge_overtake",from_name:"Ayşe"}).title,"🏃 Ayşe seni geçti");
+  const pokeDay = R.privatePushCopy("CHALLENGE",{kind:"challenge_cheer",cheer:"poke",from_name:"Ayşe",merge_count:3});
+  assert.equal(pokeDay.title,"🔥 Ayşe seni dürttü"); assert.equal(pokeDay.short,"Bugün 3 hareket, ayrıntı uygulamada.");
+  assert.ok(R.privatePushCopy("CHALLENGE",{kind:"challenge_cheer",cheer:"poke",from_name:"Çok Uzun Bir İsim Soyisim Örneği"}).title.length<=40);
   assert.equal(R.privatePushCopy("BILINMEYEN").short,"Ne olduğunu uygulamada gör.");
   // v382 — Her bildirim açıklamalı: boş kısa satır türün açıklamasına düşer, dolu olan korunur.
   assert.equal(R.describedCopy(R.pushCopy("⚠️ Sağlık uyarısı",""),"HEALTH_ALERT",{kind:"red_flags"}).short,"Bugün hafif tempoda kal. Ayrıntı uygulamada.");
