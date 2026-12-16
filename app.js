@@ -11207,6 +11207,10 @@ window.handleNativeNotifRoute = function () {
     return;
   }
   const runRoute = () => {
+    // v385 — APK'daki Fresh hatırlatması (Ölç / dokunma): ilgili kayıt ekranı.
+    if (data.fr_keys && VitalArcFresh.active()) {
+      try { return FreshReminders.route(JSON.parse(data.fr_keys)); } catch (_) { return; }
+    }
     if (VitalArcFresh.active() && data.type === "BP_READING") return VitalArcHealthDetail.open("bp");
     const isDailyPush =
       data.type === "MORNING_REPORT" ||

@@ -18,6 +18,8 @@ window.FreshReminders = (() => {
   const native = () => window.GarminNativeNotif;
   const nativeMed = () => typeof native()?.scheduleMedReminders==="function";
   const nativeScale = () => typeof native()?.scheduleWeighInReminder==="function";
+  // v385 — APK v1.0.73+: tansiyon/su/hareket uygulamanın düğmeli bildirimiyle (Ölç · 30 dk sonra · Bugün atla vb.).
+  const nativeFresh = () => typeof native()?.scheduleFreshReminders==="function";
   let generation = 0, chain = Promise.resolve(), listening = false;
   function prefs() {
     return {scale:"auto",period:"3",start:today(),days:[1,3,5],interval:"0",water:"0",time:"10:00",move:false,clock:"18:00",...JSON.parse(localStorage.getItem(storage()) || "{}")};
@@ -101,18 +103,18 @@ window.FreshReminders = (() => {
       const kinds = [...new Set(list.map(k=>JSON.parse(k)[0]))].filter(k=>KIND[k]);
       if (kinds.length===1) {
         const k = kinds[0], label = labels.get(list[0]) || KIND[k][1];
-        if (k==="bp") return {title:"🩺 "+label,body:"Ölçmek için dokun.",actionTypeId:"fr-bp"};
-        if (k==="water") return {title:"💧 Su içme zamanı",body:water()};
-        if (k==="move") return {title:"🚶 "+label.split(" · ")[0],body:label.split(" · ").slice(1).join(" · ") || "Kısa bir yürüyüş yap."};
+        if (k==="bp") return {title:"🩺 "+label,body:"Ölçmek için dokun.",actionTypeId:"fr-bp",type:"FRESH_BP"};
+        if (k==="water") return {title:"💧 Su içme zamanı",body:water(),type:"FRESH_WATER"};
+        if (k==="move") return {title:"🚶 "+label.split(" · ")[0],body:label.split(" · ").slice(1).join(" · ") || "Kısa bir yürüyüş yap.",type:"FRESH_MOVE"};
         if (k==="med") return {title:"💊 İlaç zamanı",body:list.map(x=>labels.get(x)).join(" · ")};
         return {title:KIND[k].join(" "),body:"Kaydetmek için dokun."};
       }
       return {title:"⏰ "+list.length+" hatırlatma",body:kinds.map(k=>KIND[k][1]).join(" · ")+". Kaydetmek için dokun."};
     };
-    return [...byTime].map(([ms,keys],i)=>({
-      id:base+i, ...describe(keys),
-      schedule:{at:new Date(ms),allowWhileIdle:true}, extra:{kind:"fresh",keys:[...keys]}
-    }));
+    return [...byTime].map(([ms,keys],i)=>{
+      const {type="FRESH_MIXED",...copy} = describe(keys);
+      return {id:base+i, ...copy, schedule:{at:new Date(ms),allowWhileIdle:true}, extra:{kind:"fresh",keys:[...keys],type}};
+    });
   }
   // v384 — Sıradaki tartı günü (Fresh kuralı) APK'nın tartı bildirimine verilir: Tartıl · 1 sa sonra · Bugün atla.
   function scheduleNativeScale() {
@@ -296,13 +298,21 @@ window.FreshReminders = (() => {
       await clear(L,true);
       if (!current()) return {ok:false};
       if (perm.display!=="granted") {
+        if (nativeFresh()) native().scheduleFreshReminders("[]");
         status.textContent = "Telefon bildirimi kapalı. Hatırlatmalar uygulamada görünür.";
         return {ok:false,reason:"perm"};
       }
       if (nativeScale()) scheduleNativeScale();
-      await L.registerActionTypes?.({types:[{id:"fr-bp",actions:[{id:"measure",title:"Ölç"}]}]});
       const notifications = groups(Date.now());
-      if (notifications.length) await L.schedule({notifications});
+      if (nativeFresh()) {
+        native().scheduleFreshReminders(JSON.stringify(notifications.map(n=>({
+          at:n.schedule.at.getTime(), type:n.extra.type, title:n.title, body:n.body,
+          route:JSON.stringify({type:n.extra.type,fr_keys:JSON.stringify(n.extra.keys)})
+        }))));
+      } else {
+        await L.registerActionTypes?.({types:[{id:"fr-bp",actions:[{id:"measure",title:"Ölç"}]}]});
+        if (notifications.length) await L.schedule({notifications});
+      }
       if (current()) status.textContent = "Önümüzdeki 14 gün · "+notifications.length+" bildirim. Su ve hareket yalnız bugün için planlanır.";
       return {ok:true,count:notifications.length};
     }).catch(()=>{
@@ -319,6 +329,7 @@ window.FreshReminders = (() => {
     document.getElementById("inp-weigh-interval").disabled=false;
     field("next").textContent=field("motion").textContent=info.textContent=status.textContent="";
     const L = plugin();
+    if (nativeFresh()) native().scheduleFreshReminders("[]");
     if (L) chain=chain.then(()=>clear(L,false)).catch(()=>{});
   }
   function changeFamily() {

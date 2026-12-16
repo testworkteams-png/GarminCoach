@@ -862,12 +862,100 @@ jobs:
                   );
               }
 
+              // v1.0.73 — "30 dk sonra": bildirim kapanır, aynı içerik rapor erteleme alarmıyla 30 dk sonra yeniden gelir.
+              private static PendingIntent buildRemindLaterPi(Context ctx, int notifId, int offset, String channel, String type,
+                      String title, String shortBody, String fullBody, String summaryText, String colorHex, String routeJson) {
+                  Intent i = new Intent(ctx, GarminNotifActionReceiver.class);
+                  i.setAction(GarminNotifActionReceiver.ACTION_REMIND_LATER);
+                  i.putExtra("notif_id", notifId);
+                  i.putExtra("type", type);
+                  i.putExtra("channel", channel);
+                  i.putExtra("title", title);
+                  i.putExtra("short_body", shortBody);
+                  i.putExtra("full_body", fullBody);
+                  i.putExtra("summary_text", summaryText);
+                  i.putExtra("color", colorHex);
+                  i.putExtra("route_json", routeJson != null ? routeJson : "{}");
+                  i.putExtra("notification_id", "");
+                  return PendingIntent.getBroadcast(ctx, actionReqBase(notifId) + offset, i,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+              }
+
+              // v1.0.73 — "Bugün atla" / "Tamam": yalnız bildirimi kapatır (sunucu kaydı yok).
+              private static PendingIntent buildDismissPi(Context ctx, int notifId, int offset) {
+                  Intent i = new Intent(ctx, GarminNotifActionReceiver.class);
+                  i.setAction(GarminNotifActionReceiver.ACTION_DISMISS);
+                  i.putExtra("notif_id", notifId);
+                  return PendingIntent.getBroadcast(ctx, actionReqBase(notifId) + offset, i,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+              }
+
+              // v1.0.73 — Fresh hatırlatmaları (tansiyon, su, hareket, karışık): web 14 günlük listeyi verir,
+              // her öğe tek seferlik alarm; açılışta ve yeniden başlatmada listeden yeniden kurulur.
+              public static final int FRESH_ALARM_BASE_ID = 409000;
+              public static final int FRESH_NOTIF_BASE_ID = 409500;
+              public static final int FRESH_ALARM_MAX = 150;
+              private static final String KEY_FRESH_REMINDERS = "fresh_reminders_v1";
+
+              public static void scheduleFreshReminders(Context ctx, String jsonArrayStr) {
+                  prefs(ctx).edit().putString(KEY_FRESH_REMINDERS, jsonArrayStr != null ? jsonArrayStr : "[]").apply();
+                  rescheduleFreshRemindersFromPrefs(ctx);
+              }
+
+              public static void rescheduleFreshRemindersFromPrefs(Context ctx) {
+                  AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                  if (am == null) return;
+                  for (int idx = 0; idx < FRESH_ALARM_MAX; idx++) {
+                      PendingIntent pi = PendingIntent.getBroadcast(ctx, FRESH_ALARM_BASE_ID + idx,
+                          new Intent(ctx, GarminSnoozeAlarmReceiver.class), PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+                      if (pi != null) {
+                          am.cancel(pi);
+                          pi.cancel();
+                      }
+                  }
+                  try {
+                      JSONArray arr = new JSONArray(prefs(ctx).getString(KEY_FRESH_REMINDERS, "[]"));
+                      long nowMs = System.currentTimeMillis();
+                      for (int idx = 0; idx < Math.min(arr.length(), FRESH_ALARM_MAX); idx++) {
+                          JSONObject it = arr.optJSONObject(idx);
+                          if (it == null || it.optLong("at", 0L) <= nowMs) continue;
+                          Intent i = new Intent(ctx, GarminSnoozeAlarmReceiver.class);
+                          i.putExtra("snooze_kind", "report");
+                          i.putExtra("orig_notif_id", FRESH_NOTIF_BASE_ID + idx);
+                          i.putExtra("type", it.optString("type", "FRESH_MIXED"));
+                          i.putExtra("channel", CHANNEL_REMINDERS);
+                          i.putExtra("title", it.optString("title", "VitalArc"));
+                          i.putExtra("short_body", it.optString("body", ""));
+                          i.putExtra("full_body", it.optString("body", ""));
+                          i.putExtra("summary_text", "Hatırlatma");
+                          i.putExtra("color", "#D4943A");
+                          i.putExtra("route_json", it.optString("route", "{}"));
+                          i.putExtra("notification_id", "");
+                          scheduleSingleAlarm(ctx, am, FRESH_ALARM_BASE_ID + idx, it.optLong("at", 0L), i);
+                      }
+                  } catch (Throwable ignored) {}
+              }
+
               // v1.0.71 — Tepside kanal başına grup + sessiz özet. quietUpdate yalnız mücadele özetinde: aynı kimlikle güncellenince tekrar ses çıkarmaz.
               // Tansiyon gibi ölçüm bildirimleri her güncellemede uyarır (sonraki ölçüm çok yüksek olabilir).
               public static final int GROUP_SUMMARY_BASE_ID = 407000;
               public static final int BP_REMEASURE_NOTIF_ID = 404950; // rapor kimlikleri 404000–404899 dışında
+              // v1.0.73 — Kilit ekranı: sunucu public_title/public_body gönderdiyse (Fresh) kilitliyken değersiz sürüm görünür.
+              public static final ThreadLocal<String[]> PUBLIC_COPY = new ThreadLocal<>();
+              private static void applyPublicVersion(Context ctx, NotificationCompat.Builder b, String channel) {
+                  String[] pc = PUBLIC_COPY.get();
+                  if (pc == null || pc[0] == null || pc[0].isEmpty()) return;
+                  NotificationCompat.Builder pub = new NotificationCompat.Builder(ctx, channel)
+                      .setSmallIcon(R.drawable.ic_stat_garmincoach)
+                      .setColor(Color.parseColor("#D4943A"))
+                      .setContentTitle(pc[0])
+                      .setContentText(pc[1] != null ? pc[1] : "");
+                  b.setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(pub.build());
+              }
+
               private static void notifyGrouped(Context ctx, int notifId, NotificationCompat.Builder b, String channel, boolean quietUpdate) {
                   String ch = (channel != null && !channel.isEmpty()) ? channel : CHANNEL_WORKOUTS;
+                  applyPublicVersion(ctx, b, ch);
                   String group = "vitalarc_" + ch;
                   b.setGroup(group)
                       .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
@@ -905,7 +993,7 @@ jobs:
                   String safeShort = (shortBody != null && !shortBody.isEmpty()) ? shortBody : safeFull;
 
                   PendingIntent tapPi = buildOpenAppPendingIntent(ctx, notifId + 10000, routeJson);
-                  // v1.0.71 — Düğme yok (Faydalı / Geliştir uygulamadaki kartta); kaydırıp kapatınca okundu sayılır.
+                  // v1.0.73 — "Okundu" düğmesi geri geldi (kullanıcı kararı, 16 Aralık); kaydırmak da okundu sayar.
                   PendingIntent readPi = buildMarkReadPi(ctx, notifId, 3, notificationId, "MORNING_REPORT");
 
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_AI_INSIGHTS)
@@ -920,7 +1008,8 @@ jobs:
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
                       .setAutoCancel(true)
                       .setContentIntent(tapPi)
-                      .setDeleteIntent(readPi);
+                      .setDeleteIntent(readPi)
+                      .addAction(buildWatchAction("Okundu", readPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ));
 
                   notifyGrouped(ctx, notifId, b, CHANNEL_AI_INSIGHTS, false);
               }
@@ -1017,7 +1106,8 @@ jobs:
                       .addAction(buildWatchAction("15 dk Ertele", snoozePi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE))
                       .addAction(buildWatchAction("Atla", skipPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
 
-                  notifySafely(ctx, notifId, b);
+                  // v1.0.73 — Aynı saatteki dozlar tepside tek grupta; her doz kendi düğmesiyle işaretlenir.
+                  notifyGrouped(ctx, notifId, b, CHANNEL_MEDICATIONS, false);
               }
 
               private static int parseColorOrDefault(String hex, String fallback) {
@@ -1065,7 +1155,8 @@ jobs:
                       .setContentIntent(tapPi)
                       .setDeleteIntent(readPi)
                       .addAction(buildWatchAction("+250 ml Su", water250Pi, NotificationCompat.Action.SEMANTIC_ACTION_NONE))
-                      .addAction(buildWatchAction("+500 ml Su", water500Pi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
+                      .addAction(buildWatchAction("+500 ml Su", water500Pi, NotificationCompat.Action.SEMANTIC_ACTION_NONE))
+                      .addAction(buildWatchAction("Okundu", readPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ));
 
                   notifyGrouped(ctx, notifId, b, CHANNEL_WORKOUTS, false);
               }
@@ -1101,7 +1192,8 @@ jobs:
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
                       .setAutoCancel(true)
                       .setContentIntent(tapPi)
-                      .setDeleteIntent(readPi);
+                      .setDeleteIntent(readPi)
+                      .addAction(buildWatchAction("Okundu", readPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ));
 
                   notifyGrouped(ctx, notifId, b, CHANNEL_WORKOUTS, false);
               }
@@ -1160,6 +1252,26 @@ jobs:
                               b.addAction(new NotificationCompat.Action.Builder(0, poke ? "Geri dürt" : "Alkışla", cheerPi).setShowsUserInterface(true).build());
                           }
                       } catch (Throwable ignored) {}
+                  } else if (type != null && type.startsWith("FRESH_")) {
+                      // v1.0.73 — Fresh hatırlatmaları: tansiyon Ölç · 30 dk sonra · Bugün atla; su +250 · +500 · 30 dk sonra; hareket Tamam · 30 dk sonra.
+                      b.setDeleteIntent(null);
+                      PendingIntent laterPi = buildRemindLaterPi(ctx, notifId, 18, ch, type, safeTitle, safeShort, safeFull, summaryText, colorHex, routeJson);
+                      PendingIntent dismissPi = buildDismissPi(ctx, notifId, 19);
+                      if ("FRESH_BP".equals(type)) {
+                          PendingIntent measurePi = buildOpenAppPendingIntent(ctx, actionReqBase(notifId) + 2, routeJson, notifId);
+                          b.addAction(new NotificationCompat.Action.Builder(0, "Ölç", measurePi).setShowsUserInterface(true).build());
+                          b.addAction(buildWatchAction("30 dk sonra", laterPi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE));
+                          b.addAction(buildWatchAction("Bugün atla", dismissPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
+                      } else if ("FRESH_WATER".equals(type)) {
+                          b.addAction(buildWatchAction("+250 ml", buildWaterPi(ctx, notifId, 7, 250, "", ""), NotificationCompat.Action.SEMANTIC_ACTION_NONE));
+                          b.addAction(buildWatchAction("+500 ml", buildWaterPi(ctx, notifId, 8, 500, "", ""), NotificationCompat.Action.SEMANTIC_ACTION_NONE));
+                          b.addAction(buildWatchAction("30 dk sonra", laterPi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE));
+                      } else if ("FRESH_MOVE".equals(type)) {
+                          b.addAction(buildWatchAction("Tamam", dismissPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
+                          b.addAction(buildWatchAction("30 dk sonra", laterPi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE));
+                      }
+                  } else if ("WEEKLY_CEO".equals(type) || "MONTHLY_CEO".equals(type)) {
+                      b.addAction(buildWatchAction("Okundu", readPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ));
                   } else if ("BP_READING".equals(type)) {
                       PendingIntent againPi = buildBpRemeasurePi(ctx, notifId, 13, CHANNEL_REMINDERS, colorHex, routeJson, notificationId); // kriz sonrası hatırlatma yumuşak tonla
                       b.addAction(buildWatchAction("Tekrar ölç", againPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
@@ -1218,7 +1330,9 @@ jobs:
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
                       .setAutoCancel(true)
                       .setContentIntent(tapPi)
-                      .addAction(buildWatchAction("1 sa ertele", snoozePi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE))
+                      // v1.0.73 — "Tartıl": uygulamayı Kilo sekmesinde ölçüm eklemeye açar (dokunmakla aynı).
+                      .addAction(new NotificationCompat.Action.Builder(0, "Tartıl", tapPi).setShowsUserInterface(true).build())
+                      .addAction(buildWatchAction("1 sa sonra", snoozePi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE))
                       .addAction(buildWatchAction("Bugün atla", skipPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
 
                   notifySafely(ctx, notifId, b);
@@ -2269,6 +2383,8 @@ jobs:
                   String activityId = data != null ? data.get("activity_id") : "";
                   String insightId = data != null ? data.get("insight_id") : "";
                   String notificationId = data != null ? data.get("notification_id") : "";
+                  GarminNotifHelper.PUBLIC_COPY.set(data != null && data.get("public_title") != null
+                      ? new String[] { data.get("public_title"), data.get("public_body") } : null);
                   // v1.0.73 — Kanal türe ve sunucunun ses sınıfına göre (critical: kriz tansiyonu / kritik ikaz).
                   channel = GarminNotifHelper.resolveChannel(channel, type, data != null ? data.get("sound_class") : null);
 
@@ -2545,6 +2661,8 @@ jobs:
               public static final String ACTION_UPDATE_DOWNLOAD = "com.testworkteams.garmincoach.ACTION_UPDATE_DOWNLOAD";
               public static final String ACTION_UPDATE_SNOOZE = "com.testworkteams.garmincoach.ACTION_UPDATE_SNOOZE";
               public static final String ACTION_UPDATE_SKIP = "com.testworkteams.garmincoach.ACTION_UPDATE_SKIP";
+              public static final String ACTION_REMIND_LATER = "com.testworkteams.garmincoach.ACTION_REMIND_LATER";
+              public static final String ACTION_DISMISS = "com.testworkteams.garmincoach.ACTION_DISMISS";
 
               @Override
               public void onReceive(Context context, Intent intent) {
@@ -2573,6 +2691,15 @@ jobs:
 
                   if (ACTION_UPDATE_SKIP.equals(action)) {
                       GarminNotifHelper.skipAppUpdateVersion(appCtx, intent.getLongExtra("version_code", 0L));
+                      return;
+                  }
+
+                  // v1.0.73 — Fresh hatırlatması "30 dk sonra" ve "Bugün atla" / "Tamam".
+                  if (ACTION_REMIND_LATER.equals(action) || ACTION_DISMISS.equals(action)) {
+                      try {
+                          NotificationManagerCompat.from(context).cancel(notifId);
+                      } catch (Throwable ignored) {}
+                      if (ACTION_REMIND_LATER.equals(action)) GarminNotifHelper.scheduleReportSnoozeAlarm(appCtx, notifId, intent, 30);
                       return;
                   }
 
@@ -3087,6 +3214,7 @@ jobs:
                   if (Intent.ACTION_BOOT_COMPLETED.equals(act) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(act)) {
                       GarminNotifHelper.rescheduleMedRemindersFromPrefs(context.getApplicationContext());
                       GarminNotifHelper.rescheduleWeighInReminderFromPrefs(context.getApplicationContext());
+                      GarminNotifHelper.rescheduleFreshRemindersFromPrefs(context.getApplicationContext());
                   }
                   // v1.0.47 — Güncelleme kuruldu (sessiz ya da elle): durum kaydı; uygulama açılınca web "güncellendi" der.
                   if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(act)) {
@@ -5380,6 +5508,11 @@ jobs:
                   public boolean isFcmAvailable() {
                       String tk = GarminNotifHelper.getFcmToken(MainActivity.this);
                       return tk != null && !tk.isEmpty();
+                  }
+
+                  @JavascriptInterface
+                  public void scheduleFreshReminders(String jsonArrayStr) {
+                      GarminNotifHelper.scheduleFreshReminders(MainActivity.this, jsonArrayStr);
                   }
 
                   @JavascriptInterface

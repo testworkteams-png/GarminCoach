@@ -74,6 +74,14 @@ module.exports = async page => {
           check(!FreshReminders.groups(start-1).some(g=>g.extra.keys.some(k=>["med","scale"].includes(JSON.parse(k)[0]))),"Yerel ilaç ve tartı");
           await FreshReminders.sync();
           check(scaleCalls.length===1 && scaleCalls[0][1]==="⚖️ Tartılma zamanı" && scaleCalls[0][0]>Date.now(),"Tartı APK bildirimi");
+          // v385 — APK v1.0.73: tansiyon/su/hareket uygulamanın düğmeli alarmıyla; Capacitor zamanlaması yapılmaz.
+          let freshJson = null;
+          const before = schedules;
+          window.GarminNativeNotif.scheduleFreshReminders = json=>{freshJson=JSON.parse(json);};
+          await FreshReminders.sync();
+          check(Array.isArray(freshJson) && freshJson.length && schedules===before,"APK hatırlatma listesi");
+          const bpItem = freshJson.find(x=>x.type==="FRESH_BP");
+          check(bpItem && bpItem.title.startsWith("🩺") && JSON.parse(JSON.parse(bpItem.route).fr_keys).length,"Tansiyon Ölç rotası");
         } finally {window.GarminNativeNotif=originalNative;}
       } finally {window.Capacitor=originalCap;}
       const prefKey="va_fresh_reminders_"+state.auth.userId;
