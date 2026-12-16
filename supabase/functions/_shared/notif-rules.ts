@@ -109,13 +109,15 @@ export async function pruneNotifications(supabase: any, userId: string, now = ne
 export function pushCopy(
   title: string,
   body: string,
-  push?: { title?: string; line1?: string; line2?: string },
+  push?: { title?: string; line1?: string; line2?: string; line3?: string },
 ): { title: string; short: string; full: string } {
   const lines = String(body || "").split("\n").map((l) => l.trim()).filter(Boolean);
   const t = clipText(push?.title || title || "VitalArc", PUSH_TITLE_MAX);
   const l1 = clipText(push?.line1 ?? lines[0] ?? "", PUSH_LINE_MAX);
   const l2 = clipText(push ? push.line2 ?? "" : lines[1] ?? "", PUSH_LINE_MAX);
-  return { title: t, short: l1, full: l2 ? `${l1}\n${l2}` : l1 };
+  // v384 — Raporlarda isteğe bağlı 3. satır (yalnız push.line3 verilirse; gövdeden kırpma 2 satır kalır).
+  const l3 = clipText(push?.line3 ?? "", PUSH_LINE_MAX);
+  return { title: t, short: l1, full: [l1, l2, l3].filter(Boolean).join("\n") };
 }
 
 // v382 — Gizli önizlemeli telefon (Fresh): ad ve ölçüm değeri olmadan, türe göre ne olduğunu söyleyen sabit metin.

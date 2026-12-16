@@ -34,6 +34,9 @@ function makeDb(rows){
   assert.equal(c.short, "Birinci satır");
   const p = R.pushCopy("x", "uzun gövde", {title:"☀️ Hazırlık 72/100", line1:"Satır 1", line2:""});
   assert.equal(p.full,"Satır 1");
+  // v384 — İsteğe bağlı 3. satır yalnız push.line3 ile.
+  assert.equal(R.pushCopy("x","",{line1:"a",line2:"b",line3:"c"}).full,"a\nb\nc");
+  assert.equal(R.pushCopy("x","",{line1:"a",line2:"",line3:"c"}).full,"a\nc");
   assert.ok(R.pushCopy("A".repeat(80),"").title.length<=40);
   // v382 — Gizli önizleme: türe göre açıklama, ölçüm değeri yok, başlık ≤40.
   const priv = [

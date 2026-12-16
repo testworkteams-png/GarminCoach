@@ -501,10 +501,11 @@ async function sendFcmAndInAppNotification(
                 data: {
                   type: "AI_INSIGHT",
                   channel: "ai_insights",
-                  // v382 — Gizli önizlemede değersiz, türü söyleyen açıklama.
-                  title: visible ? copy.title : privCopy.title,
-                  short_body: visible ? shortBody : privCopy.short,
-                  full_body: visible ? fullBody : privCopy.full,
+                  // v384 — Telefonda tam metin; gizli önizlemede kilit ekranı için değersiz public_*.
+                  title: copy.title,
+                  short_body: shortBody,
+                  full_body: fullBody,
+                  ...(visible ? {} : { public_title: privCopy.title, public_body: privCopy.short }),
                   summary_text: forceTest ? "AI Özeti (Test)" : "AI Özeti",
                   tab: "weekly",
                   mode: "daily",

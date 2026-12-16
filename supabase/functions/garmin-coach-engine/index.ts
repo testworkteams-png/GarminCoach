@@ -1040,6 +1040,15 @@ function calculateReadinessScore(
   return Math.min(100, Math.max(0, Math.round(total / weightSum)));
 }
 
+// v384 — Saniye/km → "5:38".
+function paceLabel(secPerKm: number): string {
+  const s = Math.round(secPerKm);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+// v384 — İstemcideki (app.js) hazırlık etiketleriyle aynı eşikler.
+const READINESS_LABEL: Record<string, string> = { OPTIMAL: "Formdasın", MODERATE: "Dengedesin", LOW: "Toparlanıyorsun", CRITICAL: "Dinlenme zamanı" };
+
 function getReadinessStatus(score: number): "OPTIMAL" | "MODERATE" | "LOW" | "CRITICAL" {
   if (score >= 80) return "OPTIMAL";
   if (score >= 60) return "MODERATE";
@@ -2456,7 +2465,7 @@ async function sendUserNotification(
       };
       // v370 — Telefona tam metin gitmez: başlık ≤40, kapalıda 1 satır, açılınca en çok 2 satır; ayrıntı uygulamada.
       const copy = describedCopy(pushCopy(String(notif.title || "VitalArc"), String(notif.body || ""), push), notif.type, inserted?.payload || notif.payload);
-      // v382 — Gizli önizlemeli telefona türe göre değersiz açıklama (ad, ölçüm değeri, kişi adı yok).
+      // v382 — Kilit ekranı için türe göre değersiz açıklama (ad, ölçüm değeri yok).
       const privCopy = privatePushCopy(notif.type, inserted?.payload || notif.payload);
       const flatData: Record<string, string> = {
         type: notif.type,
@@ -2498,14 +2507,10 @@ async function sendUserNotification(
             body: JSON.stringify({
               message: {
                 token: tk.fcm_token,
-                data: tk.private_preview ? {
-                  type: flatData.type, channel: flatData.channel, notification_id: flatData.notification_id,
-                  notif_id: flatData.notif_id, title: privCopy.title, summary_text: flatData.summary_text,
-                  short_body: privCopy.short, full_body: privCopy.full,
-                  ...(flatData.activity_id ? { activity_id: flatData.activity_id } : {}),
-                  ...(flatData.tab ? { tab: flatData.tab } : {}),
-                  ...(flatData.mode ? { mode: flatData.mode } : {}),
-                } : flatData,
+                // v384 — Gizli önizleme: telefonda tam metin; kilit ekranı için değersiz public_* (APK v1.0.73+ kullanır).
+                data: tk.private_preview
+                  ? { ...flatData, public_title: privCopy.title, public_body: privCopy.short }
+                  : flatData,
                 android: { priority: "high" },
               },
             }),
@@ -4347,10 +4352,12 @@ JSON döndür: {"summary":"1-2 kısa vurucu kondisyon cümlesi","highlight":"En 
       activity_id: Number(latest.activity_id),
       report_date: toIstanbulDateStr(latest.start_time_local || nowIso),
       payload: { tab: "workouts", activity_id: Number(latest.activity_id), rehyd_ml: rehydMl },
+      // v384 — Telefonda 3 satır: başlıkta mesafe/süre, ölçüler, kısa değerlendirme, su.
       push: {
-        title: `${workoutEmoji} ${latest.activity_name}`,
-        line1: metricsLine || summaryText,
-        line2: metricsLine ? `💧 ~${rehydMl} ml su iç · ${summaryText}` : `💧 ~${rehydMl} ml su iç.`,
+        title: `${workoutEmoji} ${latest.activity_name}${distKm > 0 ? ` · ${String(distKm).replace(".", ",")} km` : ""} · ${durMin} dk`,
+        line1: [distKm >= 0.5 ? `Tempo ${paceLabel(Number(latest.duration_seconds || durMin * 60) / distKm)}/km` : "", ...metricParts.filter((p) => !p.startsWith("⏳"))].filter(Boolean).join(" · ") || summaryText,
+        line2: String(comparison?.verdict || "").trim() || summaryText,
+        line3: `💧 ~${rehydMl} ml su iç`,
       },
     });
   }
@@ -4712,10 +4719,14 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
         body: `${aiDailyBrief?.headline || "Günlük durum özeti hazır."} (${slpH}, Nabız ${bio.rhr ?? "--"}${hrvPart}${bbPart}).`,
         report_date: ist.dateStr,
         payload: { tab: "dashboard" },
+        // v384 — Telefonda 3 satır: ölçüler, öneri, ikaz (yoksa enerji).
         push: {
-          title: `☀️ Hazırlık ${readiness}/100`,
-          line1: aiDailyBrief?.headline || "Günlük durum özeti hazır.",
-          line2: `${slpH} · Nabız ${bio.rhr ?? "--"}${hrvPart}`,
+          title: `☀️ Hazırlık ${readiness} · ${READINESS_LABEL[readinessStatus] || ""}`.replace(/ · $/, ""),
+          line1: `${slpH} · Dinlenik nabız ${bio.rhr ?? "--"}${hrvPart.replace(", ", " · ")}`,
+          line2: aiDailyBrief?.headline || "Günlük durum özeti hazır.",
+          line3: redFlags.length
+            ? `⚠️ ${redFlags.length} ikaz: ${String(redFlags[0]?.message || "")}`
+            : bio.body_battery_max != null ? `Enerji ${bio.body_battery_max}/100` : "",
         },
       });
       morningNotified = true;
@@ -4940,7 +4951,12 @@ JSON döndür: {"ai_executive_summary": "...", "weekly_schedule": [{"day":"Pazar
       body: execSummary.slice(0, 220),
       report_date: ist.dateStr,
       payload: { tab: "weekly", mode: "weekly" },
-      push: { title: "📊 Haftalık raporun hazır", line1: execSummary, line2: "Ayrıntılar uygulamada." },
+      // v384 — Kısa bilgi: antrenman sayısı ve mesafe, ortalamalar, odak.
+      push: {
+        title: `📊 Haftan: ${cardioActs.length + strengthActs.length} antrenman${totalKm > 0 ? ` · ${String(totalKm).replace(".", ",")} km` : ""}`,
+        line1: `Hazırlık ort. ${readyCur} · HRV ${hrvCur} · Nabız ${rhrCur}`,
+        line2: readyCur < 70 ? "Odak: uyku süresi." : execSummary,
+      },
     });
   }
 

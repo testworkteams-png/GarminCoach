@@ -30,10 +30,16 @@ function load(name,start,end){
   await load("ai-insights-engine","sendFcmAndInAppNotification","function avgNums")(db,"user",{fcm_token:"fresh"},{id:"example",summary:"sample",title:"sample"},"2026-01-01",true);
   assert.equal(sent.length,4);
   for(const {token,data} of sent){
-    assert.equal(JSON.stringify(data).includes("sample"),token==="pro");
+    // v384 — Gizli önizlemeli telefon da tam metni alır; kilit ekranı için public_* değersiz kalır.
+    assert.ok(JSON.stringify(data).includes("sample"), JSON.stringify(data));
     assert.ok(data.type && data.notif_id);
-    // v382 — Gizli önizlemede genel "Yeni bildirimin var." değil, türü söyleyen değersiz açıklama.
-    if(token==="fresh") assert.ok(data.title!=="VitalArc" && data.short_body && !data.short_body.includes("Yeni bildirimin var"), JSON.stringify(data));
+    if(token==="fresh") {
+      assert.ok(data.public_title && data.public_body, JSON.stringify(data));
+      assert.ok(!/sample|\d/.test(data.public_title+data.public_body), JSON.stringify(data));
+      assert.ok(!data.public_body.includes("Yeni bildirimin var"));
+    } else {
+      assert.equal(data.public_title, undefined);
+    }
   }
-  console.log("İki motorda cihaz bazlı bildirim gizliliği geçti.");
+  console.log("İki motorda tam metin + kilit ekranı için değersiz public_* geçti.");
 })().catch(e=>{console.error(e);process.exitCode=1;});
