@@ -85,7 +85,16 @@ UNCONFIRMED = "Teslim doğrulanamadı. Tekrar göndermeden önce Garmin Connect 
 
 def confirmed(result: Any) -> bool:
     if isinstance(result, dict):
-        return result.get("success") is True and not result.get("error")
+        if result.get("error"):
+            return False
+        if result.get("success") is True:
+            return True
+        imp = result.get("detailedImportResult")
+        if isinstance(imp, dict):
+            return not imp.get("failures") and bool(
+                imp.get("successes") or imp.get("uploadId") or imp.get("uploadUuid")
+            )
+        return False
     return result is True or 200 <= (getattr(result, "status_code", None) or 0) < 300
 
 

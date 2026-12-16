@@ -14,6 +14,11 @@ with patch.dict("sys.modules", garminconnect=SimpleNamespace(Garmin=lambda *args
 assert not job["confirmed"](None)
 assert not job["confirmed"]({"success": False})
 assert job["confirmed"](SimpleNamespace(status_code=204))
+assert job["confirmed"]({"detailedImportResult": {"uploadId": 123, "successes": [{"internalId": 1}], "failures": []}})
+assert job["confirmed"]({"detailedImportResult": {"uploadUuid": {"uuid": "u"}, "successes": [], "failures": []}})
+assert not job["confirmed"]({"detailedImportResult": {"uploadId": 123, "successes": [], "failures": [{"messages": [{"content": "err"}]}]}})
+assert not job["confirmed"]({"detailedImportResult": {}})
+assert not job["confirmed"]({"success": True, "error": "fail"})
 record = dict(user_id=owner, id="test", source="manual", weight_kg=70, measured_at="2025-01-01T00:00:00Z")
 queue = db.table.return_value
 for name in ("select","eq","in_","is_","order","update"):
