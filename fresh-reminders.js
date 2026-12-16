@@ -85,8 +85,15 @@ window.FreshReminders = (() => {
         byTime.get(t.ms).add(t.key);
       }
     }
+    // v382 — Açıklamalı ama değersiz: yalnız hatırlatma türü yazılır (ilaç adı, doz, ölçüm yok).
+    const KIND = {med:["💊","İlaç zamanı"],bp:["🩺","Tansiyon ölçüm zamanı"],scale:["⚖️","Tartılma zamanı"],water:["💧","Su içme zamanı"],move:["🚶","Hareket molası"]};
+    const describe = keys => {
+      const kinds = [...new Set([...keys].map(k=>JSON.parse(k)[0]))].filter(k=>KIND[k]);
+      if (kinds.length===1) return {title:KIND[kinds[0]].join(" "),body:"Kaydetmek için dokun."};
+      return {title:"⏰ "+(kinds.length||keys.size)+" hatırlatma",body:kinds.map(k=>KIND[k][1]).join(" · ")+". Kaydetmek için dokun."};
+    };
     return [...byTime].map(([ms,keys],i)=>({
-      id:base+i, title:"VitalArc", body:"Hatırlatmanı uygulamada incele.",
+      id:base+i, ...describe(keys),
       schedule:{at:new Date(ms),allowWhileIdle:true}, extra:{kind:"fresh",keys:[...keys]}
     }));
   }

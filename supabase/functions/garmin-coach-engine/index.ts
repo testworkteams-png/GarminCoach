@@ -24,6 +24,7 @@ import {
   inQuietHours,
   istanbulNow,
   pruneNotifications,
+  describedCopy,
   privatePushCopy,
   pushCopy,
   quietExempt,
@@ -2454,7 +2455,7 @@ async function sendUserNotification(
         CHALLENGE: "Mücadele",
       };
       // v370 — Telefona tam metin gitmez: başlık ≤40, kapalıda 1 satır, açılınca en çok 2 satır; ayrıntı uygulamada.
-      const copy = pushCopy(String(notif.title || "VitalArc"), String(notif.body || ""), push);
+      const copy = describedCopy(pushCopy(String(notif.title || "VitalArc"), String(notif.body || ""), push), notif.type, inserted?.payload || notif.payload);
       // v382 — Gizli önizlemeli telefona türe göre değersiz açıklama (ad, ölçüm değeri, kişi adı yok).
       const privCopy = privatePushCopy(notif.type, inserted?.payload || notif.payload);
       const flatData: Record<string, string> = {

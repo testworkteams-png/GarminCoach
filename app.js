@@ -11136,14 +11136,15 @@ async function showWorkoutReportLocalNotification(data) {
     }
     if (perm && perm.display !== "granted") return false;
     await registerWorkoutLocalNotificationActions();
-    const fullBody = VitalArcFresh.active() ? "Ayrıntıları uygulamada incele." : String(data?.full_body || data?.body || "").trim();
-    const shortBody = VitalArcFresh.active() ? "Yeni bildirimin var." : String(data?.short_body || fullBody.split("\n")[0] || fullBody).slice(0, 140);
+    // v382 — Fresh: değersiz ama açıklamalı metin (sunucunun gizli önizleme metniyle aynı).
+    const fullBody = VitalArcFresh.active() ? "Analiz ve su önerisi uygulamada." : String(data?.full_body || data?.body || "").trim();
+    const shortBody = VitalArcFresh.active() ? fullBody : String(data?.short_body || fullBody.split("\n")[0] || fullBody).slice(0, 140);
     const notifId = Number(data?.notif_id) || Math.floor(405000 + (Date.now() % 90000));
     await ln.schedule({
       notifications: [
         {
           id: notifId,
-          title: VitalArcFresh.active() ? "VitalArc" : String(data?.title || "⚡ Antrenman Raporu"),
+          title: VitalArcFresh.active() ? "⚡ Antrenman raporun hazır" : String(data?.title || "⚡ Antrenman Raporu"),
           body: shortBody,
           largeBody: fullBody,
           summaryText: String(data?.summary_text || "Antrenman Raporu"),

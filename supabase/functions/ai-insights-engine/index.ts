@@ -13,6 +13,7 @@ import {
   DAILY_PUSH_CAP,
   cappedPushesToday,
   pruneNotifications,
+  describedCopy,
   privatePushCopy,
   pushCopy,
   retireOlder,
@@ -395,11 +396,11 @@ async function sendFcmAndInAppNotification(
   );
   const title = `✨ ${firstName && !hasNameInTitle ? `${firstName}, ` : ""}${rawTitle}`;
   // v370 — Telefona kısa kopya (başlık ≤40, en çok 2 satır); tam metin kutuda ve uygulamadaki kartta.
-  const copy = pushCopy(title, "", {
+  const copy = describedCopy(pushCopy(title, "", {
     title: `✨ ${rawTitle}`,
     line1: String(insight.summary || "").trim(),
     line2: insight.action_tip ? `💡 ${String(insight.action_tip).trim()}` : "",
-  });
+  }), "AI_INSIGHT");
   const privCopy = privatePushCopy("AI_INSIGHT");
   const shortBody = copy.short;
   const fullBody = copy.full;

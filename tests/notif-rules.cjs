@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const {readFileSync} = require("node:fs");
 const {stripTypeScriptTypes} = require("node:module");
 const rules = stripTypeScriptTypes(readFileSync("supabase/functions/_shared/notif-rules.ts","utf8").replace(/^export /gm,""));
-const R = new Function(rules+"\nreturn {clipText,pushCopy,privatePushCopy,inQuietHours,quietExempt,istanbulNow,cappedPushesToday,pruneNotifications};")();
+const R = new Function(rules+"\nreturn {clipText,pushCopy,privatePushCopy,describedCopy,inQuietHours,quietExempt,istanbulNow,cappedPushesToday,pruneNotifications};")();
 
 // Kayıt tutan sahte veritabanı: her sorgu zinciri {table, op, filters} olarak kaydedilir.
 function makeDb(rows){
@@ -48,7 +48,11 @@ function makeDb(rows){
   assert.equal(R.privatePushCopy("MORNING_REPORT").title,"☀️ Sabah raporun hazır");
   assert.equal(R.privatePushCopy("CHALLENGE",{kind:"challenge_cheer",cheer:"poke"}).title,"🔥 Mücadelede dürtüldün");
   assert.equal(R.privatePushCopy("CHALLENGE",{kind:"challenge_cheer",merge_count:3}).title,"🔥 Mücadelede bugün 3 hareket");
-  assert.equal(R.privatePushCopy("BILINMEYEN").short,"Yeni bildirimin var.");
+  assert.equal(R.privatePushCopy("BILINMEYEN").short,"Ne olduğunu uygulamada gör.");
+  // v382 — Her bildirim açıklamalı: boş kısa satır türün açıklamasına düşer, dolu olan korunur.
+  assert.equal(R.describedCopy(R.pushCopy("⚠️ Sağlık uyarısı",""),"HEALTH_ALERT",{kind:"red_flags"}).short,"Bugün hafif tempoda kal. Ayrıntı uygulamada.");
+  assert.equal(R.describedCopy(R.pushCopy("x","Dolu satır"),"MORNING_REPORT").short,"Dolu satır");
+  for (const t of ["APP_UPDATE","ADMIN_ALERT","BILINMEYEN"]) assert.ok(!/Yeni bildirimin var/.test(R.privatePushCopy(t).short));
 
   // 2) Sessiz saat (İstanbul = UTC+3): 23:00–08:30
   const at = (h,m)=>new Date(Date.UTC(2026,11,15,h-3,m));

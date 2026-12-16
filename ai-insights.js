@@ -173,10 +173,10 @@
         notifications: [
           {
             id: DAILY_NOTIF_ID,
-            title: privatePreview ? "VitalArc" : insight?.title ? `✨ ${insight.title}` : "✨ Active Intelligence · Günlük AI Özeti",
-            body: privatePreview ? "Yeni bildirimin var." : shortBody,
-            largeBody: privatePreview ? "Ayrıntıları uygulamada incele." : fullBody,
-            summaryText: privatePreview ? "VitalArc" : "Günlük AI Özeti",
+            title: privatePreview ? "✨ Günlük özetin hazır" : insight?.title ? `✨ ${insight.title}` : "✨ Active Intelligence · Günlük AI Özeti",
+            body: privatePreview ? "Bugünün önerisi uygulamada." : shortBody,
+            largeBody: privatePreview ? "Bugünün önerisi uygulamada." : fullBody,
+            summaryText: "Günlük AI Özeti",
             schedule: {
               on: { hour, minute },
               repeats: true,

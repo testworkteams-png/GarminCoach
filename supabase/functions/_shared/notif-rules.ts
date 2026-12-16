@@ -151,6 +151,13 @@ export function privatePushCopy(type: string, payload?: any): { title: string; s
       if (kind === "challenge_round_start") return c("🏁 Yeni mücadele başladı", "Ayrıntı uygulamada.");
       if (kind === "challenge_goal") return c("🎯 Haftalık hedef değişti", "Yeni hedef uygulamada.");
       return c("🏆 Mücadelede yenilik var", "Ayrıntı uygulamada.");
-    default: return c("VitalArc", "Yeni bildirimin var.", "Ayrıntıları uygulamada incele.");
+    case "APP_UPDATE": return c("⬆️ Yeni sürüm hazır", "Güncellemek için uygulamayı aç.");
+    case "ADMIN_ALERT": return c("🛠️ Yönetim bildirimi", "Talebi uygulamada incele.");
+    default: return c("📬 VitalArc bildirimi", "Ne olduğunu uygulamada gör.");
   }
+}
+
+// v382 — Her bildirim açıklamalı: kısa satır boş kalırsa türün değersiz açıklaması kullanılır.
+export function describedCopy(copy: { title: string; short: string; full: string }, type: string, payload?: any) {
+  return copy.short ? copy : privatePushCopy(type, payload);
 }
