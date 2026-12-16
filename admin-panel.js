@@ -2303,6 +2303,13 @@
   // Dönen: { tone: ok|warn|crit|muted, text }
   function dbgDiagnose(key, group, cov, t, hasDiag, brand, capOff) {
     const days = Number(cov?.days30) || 0;
+    if (hasDiag && t && !t.granted) {
+      if (capOff && !(t.count > 0) && !days) return { tone: "muted", text: "Saat bu veriyi sağlamıyor" };
+      return {
+        tone: group === "opt" ? "warn" : "crit",
+        text: days > 0 ? "İzin kaldırılmış (eskiden geliyordu)" : "İzin verilmemiş",
+      };
+    }
     if (days > 0) {
       const ago = dbgDaysAgo(cov.last_at);
       if (group === "core" && key !== "exercise" && ago != null && ago >= 3) return { tone: "warn", text: `${ago} gündür gelmiyor` };
@@ -2354,14 +2361,17 @@
     const brand = String(cl.device_brand || "").toLowerCase();
     const female = String(cl.gender || "").toLowerCase() === "female";
     const covMap = Object.fromEntries((d.coverage || []).map((c) => [c.key, c]));
+    const accScope = diag?.scope === "accessory";
+    const accKinds = Array.isArray(diag?.kinds) ? diag.kinds : ["blood_pressure", "body"];
+    const accKeys = [...(accKinds.includes("blood_pressure") ? ["blood_pressure"] : []), ...(accKinds.includes("body") ? ["weight", "body_fat"] : [])];
 
     // 1) Veri zinciri
     const rows = DBG_TYPES.filter(([k]) => k !== "menstruation" || female || covMap[k]?.last_at || types[k]?.count > 0).map(([k, label, group, cap]) => {
       const c = covMap[k] || {};
-      const t = types[k];
+      const t = accScope && !accKeys.includes(k) ? null : types[k];
       const dx = dbgDiagnose(k, group, c, t, Boolean(diag), brand, Boolean(cap) && (cl.device_capabilities || {})[cap] === false);
       const perm = !diag || !t ? `<span class="adm-dbg-na">—</span>` : t.granted ? `<span class="adm-dbg-yes">✓</span>` : `<span class="adm-dbg-no">✗</span>`;
-      const hc = !diag || !t ? `<span class="adm-dbg-na">—</span>` : `${esc(t.count || 0)}${t.more ? "+" : ""}`;
+      const hc = !diag || !t || !t.granted ? `<span class="adm-dbg-na">—</span>` : `${esc(t.count || 0)}${t.more ? "+" : ""}`;
       const ago = dbgDaysAgo(c.last_at);
       const db = c.last_at ? `${esc(c.days30 || 0)}/30 · ${ago != null && ago <= 0 ? "bugün" : `${esc(ago)} g önce`}` : `<span class="adm-dbg-na">hiç</span>`;
       const hcSrc = t?.origins ? dbgSrc(Object.keys(t.origins)) : [];

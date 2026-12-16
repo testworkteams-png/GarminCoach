@@ -23,6 +23,7 @@
   };
 
   let _syncInFlight = null;
+  let _permBefore = null;
   let _cbSeq = 0;
   const _pendingReads = new Map();
 
@@ -505,6 +506,25 @@
       hintHtml = `Health Connect izinleri aktif (<strong>${esc(st.granted_count)}/${esc(st.total_permissions)}</strong> veri türü)${bgPart}.${bpHint ? ` ${bpHint}` : ""}`;
     }
 
+    const allGrantedNow = st.total_permissions > 0 && st.granted_count >= st.total_permissions;
+    const lastDiag = window.VitalArcHcDiag?.last?.();
+    const missingPermRows =
+      nativeOk && st.sdk_code === 3 && !allGrantedNow && lastDiag?.types && window.VitalArcHcDiag?.analyze
+        ? window.VitalArcHcDiag.analyze(lastDiag, deps.getSettings?.() || {}).rows.filter((r) => r.state === "perm")
+        : [];
+    const missingCount =
+      nativeOk && st.sdk_code === 3 && st.total_permissions > 0 && st.granted_count < st.total_permissions
+        ? st.total_permissions - st.granted_count
+        : 0;
+    const hasMissingPerm = nativeOk && st.sdk_code === 3 && (missingPermRows.length > 0 || missingCount > 0);
+    const missingLabel = missingPermRows.length
+      ? `Eksik izin: ${missingPermRows.slice(0, 3).map((r) => r.label).join(", ")}`
+      : `Eksik izin var (${st.granted_count}/${st.total_permissions})`;
+    if (missingPermRows.length > 0 && badgeCls === "badge badge-ok mono") {
+      badgeTxt = "Eksik İzin";
+      badgeCls = "badge badge-warn mono";
+    }
+
     if (badgeEl) {
       badgeEl.textContent = badgeTxt;
       badgeEl.className = badgeCls;
@@ -512,13 +532,14 @@
     if (hintEl) {
       if (window.VitalArcFresh?.active()) {
         const next = !nativeOk ? "Android uygulamasından aç" : !st.has_core_permissions ? badgeTxt :
+          hasMissingPerm ? missingLabel :
           st.last_bg_sync_error ? "Bağlantıyı kontrol et" : "İzinler açık";
         hintHtml = `<strong>${esc(next)}</strong><details><summary>Veri yolu</summary>
           Saat → saat uygulaması → Health Connect → VitalArc<br>${hintHtml}
           ${nativeOk ? '<button class="btn" type="button" data-hcd-act="open">Ölçümleri kontrol et</button>' : ""}</details>`;
       }
       hintEl.innerHTML = hintHtml;
-      hintEl.dataset.state = st.has_core_permissions || integ?.connection_status === "CONNECTED" ? "ok" : nativeOk ? "warn" : "idle";
+      hintEl.dataset.state = hasMissingPerm ? "warn" : st.has_core_permissions || integ?.connection_status === "CONNECTED" ? "ok" : nativeOk ? "warn" : "idle";
     }
 
     renderSourcePicker(st, nativeOk);
@@ -703,8 +724,10 @@
       setBtnLabel(btn, "İzin ekranı açılıyor...");
     }
     try {
+      _permBefore = { granted: Number(st.granted_count || 0), total: Number(st.total_permissions || 0) };
       window.VitalArcHealthConnect.requestPermissions();
     } catch (e) {
+      _permBefore = null;
       renderConnectionCard();
       toast(`Health Connect başlatılamadı: ${e.message}`);
     }
@@ -738,13 +761,27 @@
       else redraw();
       return;
     }
+    const before = _permBefore;
+    _permBefore = null;
     let parsed = null;
     try {
       parsed = typeof statusJson === "string" ? JSON.parse(statusJson) : statusJson;
     } catch (_) {}
     renderConnectionCard();
     window.VitalArcAccessory?.render?.();
-    const granted = Number(parsed?.granted_count ?? getStatus().granted_count ?? 0);
+    const stNow = getStatus();
+    const granted = Number(parsed?.granted_count ?? stNow.granted_count ?? 0);
+    const total = Number(parsed?.total_permissions ?? stNow.total_permissions ?? before?.total ?? 0);
+    if (before && before.granted > 0 && granted <= before.granted && total > 0 && granted < total) {
+      toast("Eksik izinler açılmadı. Android izin penceresini göstermediyse Health Connect ayarlarından elle aç.");
+      const redraw = () => {
+        renderConnectionCard();
+        window.VitalArcOnboarding?.renderProfileCard?.(deps.getSettings?.() || {});
+      };
+      if (window.VitalArcHcDiag?.run) window.VitalArcHcDiag.run().then(redraw, redraw);
+      else redraw();
+      return;
+    }
     if (granted > 0 || parsed?.has_core_permissions) {
       // v290 — İzin onayında 30 gün eşitlenir: bulgu kartının 14 günlük eşiği ilk gün aşılır, ilişkiler için de veri birikir.
       // Kaynak uygulama veri yazıyorsa Bugün ekranına geçilip ilk bulgu gösterilir (bir kez).
