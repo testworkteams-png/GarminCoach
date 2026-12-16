@@ -32,6 +32,8 @@ function load(name,start,end){
   for(const {token,data} of sent){
     assert.equal(JSON.stringify(data).includes("sample"),token==="pro");
     assert.ok(data.type && data.notif_id);
+    // v382 — Gizli önizlemede genel "Yeni bildirimin var." değil, türü söyleyen değersiz açıklama.
+    if(token==="fresh") assert.ok(data.title!=="VitalArc" && data.short_body && !data.short_body.includes("Yeni bildirimin var"), JSON.stringify(data));
   }
   console.log("İki motorda cihaz bazlı bildirim gizliliği geçti.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -13,6 +13,7 @@ import {
   DAILY_PUSH_CAP,
   cappedPushesToday,
   pruneNotifications,
+  privatePushCopy,
   pushCopy,
   retireOlder,
 } from "../_shared/notif-rules.ts";
@@ -399,6 +400,7 @@ async function sendFcmAndInAppNotification(
     line1: String(insight.summary || "").trim(),
     line2: insight.action_tip ? `💡 ${String(insight.action_tip).trim()}` : "",
   });
+  const privCopy = privatePushCopy("AI_INSIGHT");
   const shortBody = copy.short;
   const fullBody = copy.full;
   const inAppBody = `${insight.summary} Öneri: ${insight.action_tip}`.slice(0, 320);
@@ -498,10 +500,11 @@ async function sendFcmAndInAppNotification(
                 data: {
                   type: "AI_INSIGHT",
                   channel: "ai_insights",
-                  title: visible ? copy.title : "VitalArc",
-                  short_body: visible ? shortBody : "Yeni bildirimin var.",
-                  full_body: visible ? fullBody : "Ayrıntıları uygulamada incele.",
-                  summary_text: !visible ? "VitalArc" : forceTest ? "AI Özeti (Test)" : "AI Özeti",
+                  // v382 — Gizli önizlemede değersiz, türü söyleyen açıklama.
+                  title: visible ? copy.title : privCopy.title,
+                  short_body: visible ? shortBody : privCopy.short,
+                  full_body: visible ? fullBody : privCopy.full,
+                  summary_text: forceTest ? "AI Özeti (Test)" : "AI Özeti",
                   tab: "weekly",
                   mode: "daily",
                   focus_card: "ai-daily-insight-card",

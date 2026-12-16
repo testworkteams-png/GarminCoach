@@ -24,6 +24,7 @@ import {
   inQuietHours,
   istanbulNow,
   pruneNotifications,
+  privatePushCopy,
   pushCopy,
   quietExempt,
   retireOlder,
@@ -2454,6 +2455,8 @@ async function sendUserNotification(
       };
       // v370 — Telefona tam metin gitmez: başlık ≤40, kapalıda 1 satır, açılınca en çok 2 satır; ayrıntı uygulamada.
       const copy = pushCopy(String(notif.title || "VitalArc"), String(notif.body || ""), push);
+      // v382 — Gizli önizlemeli telefona türe göre değersiz açıklama (ad, ölçüm değeri, kişi adı yok).
+      const privCopy = privatePushCopy(notif.type, inserted?.payload || notif.payload);
       const flatData: Record<string, string> = {
         type: notif.type,
         channel: notif.channel || "workouts_reports",
@@ -2496,8 +2499,8 @@ async function sendUserNotification(
                 token: tk.fcm_token,
                 data: tk.private_preview ? {
                   type: flatData.type, channel: flatData.channel, notification_id: flatData.notification_id,
-                  notif_id: flatData.notif_id, title: "VitalArc", summary_text: "VitalArc",
-                  short_body: "Yeni bildirimin var.", full_body: "Ayrıntıları uygulamada incele.",
+                  notif_id: flatData.notif_id, title: privCopy.title, summary_text: flatData.summary_text,
+                  short_body: privCopy.short, full_body: privCopy.full,
                   ...(flatData.activity_id ? { activity_id: flatData.activity_id } : {}),
                   ...(flatData.tab ? { tab: flatData.tab } : {}),
                   ...(flatData.mode ? { mode: flatData.mode } : {}),

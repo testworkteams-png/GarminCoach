@@ -117,3 +117,40 @@ export function pushCopy(
   const l2 = clipText(push ? push.line2 ?? "" : lines[1] ?? "", PUSH_LINE_MAX);
   return { title: t, short: l1, full: l2 ? `${l1}\n${l2}` : l1 };
 }
+
+// v382 — Gizli önizlemeli telefon (Fresh): ad ve ölçüm değeri olmadan, türe göre ne olduğunu söyleyen sabit metin.
+// Kutudaki kayıt ve uygulamadaki kart tam metni korur. Bilinmeyen tür genel metne düşer.
+export function privatePushCopy(type: string, payload?: any): { title: string; short: string; full: string } {
+  const c = (title: string, l1: string, l2 = "") => ({ title, short: l1, full: l2 ? `${l1}\n${l2}` : l1 });
+  const kind = String(payload?.kind || "");
+  const count = Number(payload?.merge_count) || 1;
+  switch (type) {
+    case "MORNING_REPORT": return c("☀️ Sabah raporun hazır", "Hazırlık ve uyku özetin uygulamada.");
+    case "WORKOUT_REPORT": return c("⚡ Antrenman raporun hazır", "Analiz ve su önerisi uygulamada.");
+    case "WEEKLY_CEO": return c("📊 Haftalık raporun hazır", "Haftanın özeti uygulamada.");
+    case "MONTHLY_CEO": return c("📈 Aylık raporun hazır", "Ayın özeti uygulamada.");
+    case "AI_INSIGHT": return c("✨ Günlük özetin hazır", "Bugünün önerisi uygulamada.");
+    case "BP_READING":
+      return payload?.bp_crisis
+        ? c("🩺 Tansiyon ölçümüne hemen bak", "Ölçümü uygulamada hemen incele.")
+        : c("🩺 Tansiyon ölçümün kaydedildi", "Sonuç ve sınıf uygulamada.");
+    case "HEALTH_ALERT":
+      if (kind === "red_flags") return c("⚠️ Sağlık uyarısı", "Bugün hafif tempoda kal. Ayrıntı uygulamada.");
+      if (kind === "beta_on") return c("Yeni arayüz betasına alındın", "Dene ve görüşünü Sen ekranından gönder");
+      if (kind === "admin_notice") return c("📣 VitalArc duyurusu", "Duyuruyu uygulamada oku.");
+      return c("⚠️ Sağlık bildirimi", "Ayrıntı uygulamada.");
+    case "CHALLENGE":
+      if (count > 1) return c(`🔥 Mücadelede bugün ${count} hareket`, "Ayrıntı ve sıralama uygulamada.");
+      if (kind === "challenge_cheer") {
+        return payload?.cheer === "poke"
+          ? c("🔥 Mücadelede dürtüldün", "Geri dürtebilir ya da yürüyüşe çıkabilirsin.")
+          : c("👏 Mücadelede alkış aldın", "Kim alkışladı, uygulamada gör.");
+      }
+      if (kind === "challenge_overtake") return c("🏃 Mücadelede geçildin", "Bir yürüyüşle geri alabilirsin.");
+      if (kind === "challenge_round_end") return c("🏁 Mücadele bitti", "Sonuç ve sıralama uygulamada.");
+      if (kind === "challenge_round_start") return c("🏁 Yeni mücadele başladı", "Ayrıntı uygulamada.");
+      if (kind === "challenge_goal") return c("🎯 Haftalık hedef değişti", "Yeni hedef uygulamada.");
+      return c("🏆 Mücadelede yenilik var", "Ayrıntı uygulamada.");
+    default: return c("VitalArc", "Yeni bildirimin var.", "Ayrıntıları uygulamada incele.");
+  }
+}

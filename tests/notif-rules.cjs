@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const {readFileSync} = require("node:fs");
 const {stripTypeScriptTypes} = require("node:module");
 const rules = stripTypeScriptTypes(readFileSync("supabase/functions/_shared/notif-rules.ts","utf8").replace(/^export /gm,""));
-const R = new Function(rules+"\nreturn {clipText,pushCopy,inQuietHours,quietExempt,istanbulNow,cappedPushesToday,pruneNotifications};")();
+const R = new Function(rules+"\nreturn {clipText,pushCopy,privatePushCopy,inQuietHours,quietExempt,istanbulNow,cappedPushesToday,pruneNotifications};")();
 
 // Kayıt tutan sahte veritabanı: her sorgu zinciri {table, op, filters} olarak kaydedilir.
 function makeDb(rows){
@@ -35,6 +35,20 @@ function makeDb(rows){
   const p = R.pushCopy("x", "uzun gövde", {title:"☀️ Hazırlık 72/100", line1:"Satır 1", line2:""});
   assert.equal(p.full,"Satır 1");
   assert.ok(R.pushCopy("A".repeat(80),"").title.length<=40);
+  // v382 — Gizli önizleme: türe göre açıklama, ölçüm değeri yok, başlık ≤40.
+  const priv = [
+    ["MORNING_REPORT",{}],["WORKOUT_REPORT",{}],["WEEKLY_CEO",{}],["MONTHLY_CEO",{}],["AI_INSIGHT",{}],
+    ["BP_READING",{}],["BP_READING",{bp_crisis:true}],["HEALTH_ALERT",{kind:"red_flags"}],["HEALTH_ALERT",{kind:"admin_notice"}],
+    ["CHALLENGE",{kind:"challenge_cheer",cheer:"poke"}],["CHALLENGE",{kind:"challenge_cheer",cheer:"clap"}],
+    ["CHALLENGE",{kind:"challenge_overtake"}],["CHALLENGE",{kind:"challenge_round_end"}],["CHALLENGE",{kind:"challenge_goal"}],
+  ].map(([t,pl])=>R.privatePushCopy(t,pl));
+  for (const x of priv) {
+    assert.ok(x.title.length<=40 && x.short.length<=70 && x.title!=="VitalArc" && !/\d/.test(x.title+x.full), JSON.stringify(x));
+  }
+  assert.equal(R.privatePushCopy("MORNING_REPORT").title,"☀️ Sabah raporun hazır");
+  assert.equal(R.privatePushCopy("CHALLENGE",{kind:"challenge_cheer",cheer:"poke"}).title,"🔥 Mücadelede dürtüldün");
+  assert.equal(R.privatePushCopy("CHALLENGE",{kind:"challenge_cheer",merge_count:3}).title,"🔥 Mücadelede bugün 3 hareket");
+  assert.equal(R.privatePushCopy("BILINMEYEN").short,"Yeni bildirimin var.");
 
   // 2) Sessiz saat (İstanbul = UTC+3): 23:00–08:30
   const at = (h,m)=>new Date(Date.UTC(2026,11,15,h-3,m));
