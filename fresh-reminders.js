@@ -14,6 +14,10 @@ window.FreshReminders = (() => {
   const storage = () => "va_fresh_reminders_"+state.auth.userId;
   const at = (day,t) => Date.parse(day+"T"+t+":00+03:00");
   const base = 305000;
+  // v384 — APK'da ilaç ve tartı uygulamanın kendi düğmeli bildirimleriyle (Aldım · Ertele · Atla / Tartıl) gider.
+  const native = () => window.GarminNativeNotif;
+  const nativeMed = () => typeof native()?.scheduleMedReminders==="function";
+  const nativeScale = () => typeof native()?.scheduleWeighInReminder==="function";
   let generation = 0, chain = Promise.resolve(), listening = false;
   function prefs() {
     return {scale:"auto",period:"3",start:today(),days:[1,3,5],interval:"0",water:"0",time:"10:00",move:false,clock:"18:00",...JSON.parse(localStorage.getItem(storage()) || "{}")};
@@ -78,24 +82,47 @@ window.FreshReminders = (() => {
   }
   function groups(now) {
     const byTime = new Map();
+    const labels = new Map();
     for (let i=0;i<14;i++) {
       for (const t of tasks(shiftIsoDate(today(),i))) {
         if (t.ms<=now) continue;
+        if (t.kind==="med" && nativeMed() || t.kind==="scale" && nativeScale()) continue;
+        labels.set(t.key,t.label);
         if (!byTime.has(t.ms)) byTime.set(t.ms,new Set());
         byTime.get(t.ms).add(t.key);
       }
     }
-    // v382 — Açıklamalı ama değersiz: yalnız hatırlatma türü yazılır (ilaç adı, doz, ölçüm yok).
+    // v384 — Tek tür: kendi başlığı + kısa bilgi (tansiyonda "Ölç" düğmesi); birden çok tür: sayı + türler.
     const KIND = {med:["💊","İlaç zamanı"],bp:["🩺","Tansiyon ölçüm zamanı"],scale:["⚖️","Tartılma zamanı"],water:["💧","Su içme zamanı"],move:["🚶","Hareket molası"]};
+    const water = () => state.waterLoaded && state.hydrationDay===today() ?
+      "Bugün "+arNum(state.hydrationTodayMl)+" / "+arNum(VitalArcWidgets.waterGoal(state).total)+" ml" : "Su kaydını ekle.";
     const describe = keys => {
-      const kinds = [...new Set([...keys].map(k=>JSON.parse(k)[0]))].filter(k=>KIND[k]);
-      if (kinds.length===1) return {title:KIND[kinds[0]].join(" "),body:"Kaydetmek için dokun."};
-      return {title:"⏰ "+(kinds.length||keys.size)+" hatırlatma",body:kinds.map(k=>KIND[k][1]).join(" · ")+". Kaydetmek için dokun."};
+      const list = [...keys];
+      const kinds = [...new Set(list.map(k=>JSON.parse(k)[0]))].filter(k=>KIND[k]);
+      if (kinds.length===1) {
+        const k = kinds[0], label = labels.get(list[0]) || KIND[k][1];
+        if (k==="bp") return {title:"🩺 "+label,body:"Ölçmek için dokun.",actionTypeId:"fr-bp"};
+        if (k==="water") return {title:"💧 Su içme zamanı",body:water()};
+        if (k==="move") return {title:"🚶 "+label.split(" · ")[0],body:label.split(" · ").slice(1).join(" · ") || "Kısa bir yürüyüş yap."};
+        if (k==="med") return {title:"💊 İlaç zamanı",body:list.map(x=>labels.get(x)).join(" · ")};
+        return {title:KIND[k].join(" "),body:"Kaydetmek için dokun."};
+      }
+      return {title:"⏰ "+list.length+" hatırlatma",body:kinds.map(k=>KIND[k][1]).join(" · ")+". Kaydetmek için dokun."};
     };
     return [...byTime].map(([ms,keys],i)=>({
       id:base+i, ...describe(keys),
       schedule:{at:new Date(ms),allowWhileIdle:true}, extra:{kind:"fresh",keys:[...keys]}
     }));
+  }
+  // v384 — Sıradaki tartı günü (Fresh kuralı) APK'nın tartı bildirimine verilir: Tartıl · 1 sa sonra · Bugün atla.
+  function scheduleNativeScale() {
+    let next = null;
+    for (let i=0;i<14 && !next;i++) next = tasks(shiftIsoDate(today(),i)).find(t=>t.kind==="scale" && t.ms>Date.now());
+    if (!next) return native().cancelWeighInReminder?.();
+    const last = GarminBodyScale.getRecords()[0]?.measured_at;
+    const ago = last ? Math.round((Date.now()-Date.parse(last))/86400000) : null;
+    native().scheduleWeighInReminder(next.ms,"⚖️ Tartılma zamanı","Tartıl'a dokun, ölçümü ekle.",
+      ago!=null && ago>0 ? "Son ölçüm "+ago+" gün önce. Tartıl'a dokun, ölçümü ekle." : "Tartıl'a dokun, ölçümü ekle.");
   }
   function due() {
     return tasks(today()).filter(t=>t.ms<=Date.now());
@@ -195,7 +222,7 @@ window.FreshReminders = (() => {
       (Number.isFinite(steps) ? progress("Son kayıt",steps,getUserGoals().steps,"adım") : "")+
       (left==null?"<p>Mola için kontrol saatinde güncel adım gerekiyor.</p>":left<=0?"<p>Hedef tamamlandı</p>":
         `<p>Kalan ${arNum(left)} adım · Ara hedef +${arNum(Math.min(left,200))} adım</p>`)+
-      "<small>Bildirim örneği · Hatırlatmanı uygulamada incele.</small>";
+      "<small>Bildirim örneği · 🚶 Hareket molası · kalan adım ve ara hedef.</small>";
     renderNotifications();
   }
   function onAction(ev) {
@@ -264,14 +291,16 @@ window.FreshReminders = (() => {
         status.textContent = "Kayıtlar eksik. Telefon planı yenilenemedi.";
         return {ok:false,reason:"incomplete"};
       }
-      window.GarminNativeNotif?.cancelAllMedReminders?.();
-      window.GarminNativeNotif?.cancelWeighInReminder?.();
+      if (!nativeMed()) native()?.cancelAllMedReminders?.();
+      if (!nativeScale()) native()?.cancelWeighInReminder?.();
       await clear(L,true);
       if (!current()) return {ok:false};
       if (perm.display!=="granted") {
         status.textContent = "Telefon bildirimi kapalı. Hatırlatmalar uygulamada görünür.";
         return {ok:false,reason:"perm"};
       }
+      if (nativeScale()) scheduleNativeScale();
+      await L.registerActionTypes?.({types:[{id:"fr-bp",actions:[{id:"measure",title:"Ölç"}]}]});
       const notifications = groups(Date.now());
       if (notifications.length) await L.schedule({notifications});
       if (current()) status.textContent = "Önümüzdeki 14 gün · "+notifications.length+" bildirim. Su ve hareket yalnız bugün için planlanır.";
@@ -296,7 +325,10 @@ window.FreshReminders = (() => {
     if (plugin()) GarminAiInsights.syncLocalDailyNotification(GarminAiInsights.getState().insight);
     const token = window.GarminNativeNotif?.getFcmToken?.();
     if (token) registerFcmTokenToServer(token);
-    if (enabled()) return sync();
+    if (enabled()) {
+      if (nativeMed()) GarminMeds.syncReminders();
+      return sync();
+    }
     reset();
     VitalArcReminders.sync();
     GarminMeds.syncReminders();

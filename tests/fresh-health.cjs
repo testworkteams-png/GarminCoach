@@ -66,6 +66,15 @@ module.exports = async page => {
         display="granted";
         await Promise.all([FreshReminders.sync(),FreshReminders.sync()]);
         check(schedules===1,"Tek zamanlama");
+        // v384 — APK varsa ilaç ve tartı uygulamanın düğmeli bildirimine gider, Fresh listesine girmez.
+        const originalNative = window.GarminNativeNotif;
+        const scaleCalls = [];
+        try {
+          window.GarminNativeNotif = {scheduleMedReminders(){},scheduleWeighInReminder:(...a)=>scaleCalls.push(a),cancelWeighInReminder(){}};
+          check(!FreshReminders.groups(start-1).some(g=>g.extra.keys.some(k=>["med","scale"].includes(JSON.parse(k)[0]))),"Yerel ilaç ve tartı");
+          await FreshReminders.sync();
+          check(scaleCalls.length===1 && scaleCalls[0][1]==="⚖️ Tartılma zamanı" && scaleCalls[0][0]>Date.now(),"Tartı APK bildirimi");
+        } finally {window.GarminNativeNotif=originalNative;}
       } finally {window.Capacitor=originalCap;}
       const prefKey="va_fresh_reminders_"+state.auth.userId;
       const current = state.biometrics[0];

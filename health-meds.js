@@ -1335,9 +1335,23 @@
     } catch (_) {}
   }
 
+  // v384 — Bildirim başlığı için kısa ad (≤14): sığan kelimeler, sığmazsa ilk kelime kısaltılır.
+  function shortMedName(name) {
+    const s = String(name || "").trim();
+    if (s.length <= 14) return s;
+    let out = "";
+    for (const w of s.split(/\s+/)) {
+      if ((out ? out.length + 1 : 0) + w.length > 14) break;
+      out = out ? out + " " + w : w;
+    }
+    return out || s.slice(0, 12) + ".";
+  }
+
   async function syncReminders(cancelOnly = false) {
     const hintEl = document.getElementById("med-reminder-hint");
-    if (!cancelOnly && window.VitalArcFresh?.active()) {
+    // v384 — Fresh'te APK varsa ilaçlar uygulamanın düğmeli bildirimiyle (Aldım · 15 dk Ertele · Atla), adlar kısaltılmış.
+    const fresh = !cancelOnly && window.VitalArcFresh?.active();
+    if (fresh && typeof window.GarminNativeNotif?.scheduleMedReminders !== "function") {
       hintEl?.classList.add("hidden");
       return FreshReminders.sync();
     }
@@ -1372,7 +1386,7 @@
     });
 
     if (nativeNotif && typeof nativeNotif.scheduleMedReminders === "function") {
-      if (hintEl) hintEl.classList.remove("hidden");
+      if (hintEl) hintEl.classList.toggle("hidden", fresh);
       try {
         nativeNotif.requestNotificationPermission?.();
         if (ln) {
@@ -1391,7 +1405,7 @@
             nativeItems.push({
               id: NOTIF_BASE_ID + idx++,
               med_id: m.id,
-              name: m.name,
+              name: fresh ? shortMedName(m.name) : m.name,
               icon,
               slot,
               dose: doseAt(m,slot) || "",
