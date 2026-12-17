@@ -1638,6 +1638,7 @@ jobs:
               }
 
               private static void cancelMedSnoozeBySnoozeId(Context ctx, int snoozeId) {
+                  forgetSnoozeAlarm(ctx, snoozeId);
                   AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
                   if (am == null) return;
                   Intent i = new Intent(ctx, GarminSnoozeAlarmReceiver.class);
@@ -1692,7 +1693,7 @@ jobs:
                   i.putExtra("purpose", srcIntent.getStringExtra("purpose"));
                   i.putExtra("notes", srcIntent.getStringExtra("notes"));
                   i.putExtra("log_date", safeLogDate);
-                  scheduleSingleAlarm(ctx, am, snoozeId, triggerAt, i);
+                  scheduleSnoozeAlarm(ctx, am, snoozeId, triggerAt, i);
 
                   try {
                       JSONObject map = loadMedSnoozes(ctx);
@@ -1969,7 +1970,7 @@ jobs:
                   i.putExtra("color", srcIntent.getStringExtra("color"));
                   i.putExtra("route_json", srcIntent.getStringExtra("route_json"));
                   i.putExtra("notification_id", srcIntent.getStringExtra("notification_id"));
-                  scheduleSingleAlarm(ctx, am, snoozeId, triggerAt, i);
+                  scheduleSnoozeAlarm(ctx, am, snoozeId, triggerAt, i);
               }
 
               public static void scheduleWeighInReminder(Context ctx, long triggerAtMs, String title, String shortBody, String fullBody) {
@@ -2003,10 +2004,11 @@ jobs:
                   i.putExtra("title", title != null ? title : "Tartılma zamanı");
                   i.putExtra("short_body", shortBody != null ? shortBody : "");
                   i.putExtra("full_body", fullBody != null ? fullBody : "");
-                  scheduleSingleAlarm(ctx, am, WEIGH_IN_SNOOZE_ALARM_ID, triggerAt, i);
+                  scheduleSnoozeAlarm(ctx, am, WEIGH_IN_SNOOZE_ALARM_ID, triggerAt, i);
               }
 
               public static void cancelWeighInSnoozeAlarm(Context ctx) {
+                  forgetSnoozeAlarm(ctx, WEIGH_IN_SNOOZE_ALARM_ID);
                   AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
                   if (am == null) return;
                   Intent i = new Intent(ctx, GarminSnoozeAlarmReceiver.class);
@@ -2234,6 +2236,72 @@ jobs:
                       }
                   } catch (Throwable ignored) {
                   }
+              }
+
+              // v1.0.73 — Ertelemeler (ilaç 15 dk, hatırlatma 30 dk, tartı 1 sa, tansiyon tekrar ölçüm) saklanır;
+              // telefon yeniden başlatılınca ya da uygulama güncellenince geri kurulur. Çalınca veya iptal edilince kayıt silinir.
+              private static final String KEY_SNOOZE_ALARMS = "snooze_alarms_v1";
+              private static final long SNOOZE_MISSED_KEEP_MS = 2L * 60L * 60000L;
+
+              private static void scheduleSnoozeAlarm(Context ctx, AlarmManager am, int alarmId, long triggerAtMs, Intent intent) {
+                  intent.putExtra("snooze_alarm_id", alarmId);
+                  scheduleSingleAlarm(ctx, am, alarmId, triggerAtMs, intent);
+                  try {
+                      JSONObject str = new JSONObject(), ints = new JSONObject(), longs = new JSONObject();
+                      android.os.Bundle ex = intent.getExtras();
+                      if (ex != null) {
+                          for (String k : ex.keySet()) {
+                              Object v = ex.get(k);
+                              if (v instanceof String) str.put(k, v);
+                              else if (v instanceof Integer) ints.put(k, v);
+                              else if (v instanceof Long) longs.put(k, v);
+                          }
+                      }
+                      JSONObject rec = new JSONObject();
+                      rec.put("at", triggerAtMs);
+                      rec.put("s", str);
+                      rec.put("i", ints);
+                      rec.put("l", longs);
+                      JSONObject map = new JSONObject(prefs(ctx).getString(KEY_SNOOZE_ALARMS, "{}"));
+                      map.put(String.valueOf(alarmId), rec);
+                      prefs(ctx).edit().putString(KEY_SNOOZE_ALARMS, map.toString()).apply();
+                  } catch (Throwable ignored) {}
+              }
+
+              public static void forgetSnoozeAlarm(Context ctx, int alarmId) {
+                  try {
+                      JSONObject map = new JSONObject(prefs(ctx).getString(KEY_SNOOZE_ALARMS, "{}"));
+                      if (map.remove(String.valueOf(alarmId)) != null) {
+                          prefs(ctx).edit().putString(KEY_SNOOZE_ALARMS, map.toString()).apply();
+                      }
+                  } catch (Throwable ignored) {}
+              }
+
+              public static void rescheduleSnoozeAlarmsFromPrefs(Context ctx) {
+                  AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                  if (am == null) return;
+                  try {
+                      JSONObject map = new JSONObject(prefs(ctx).getString(KEY_SNOOZE_ALARMS, "{}"));
+                      JSONObject keep = new JSONObject();
+                      long nowMs = System.currentTimeMillis();
+                      Iterator<String> keys = map.keys();
+                      while (keys.hasNext()) {
+                          String k = keys.next();
+                          JSONObject rec = map.optJSONObject(k);
+                          long at = rec != null ? rec.optLong("at", 0L) : 0L;
+                          if (at <= 0L || at < nowMs - SNOOZE_MISSED_KEEP_MS) continue; // kapalıyken çok önce kaçırılan atılır
+                          Intent i = new Intent(ctx, GarminSnoozeAlarmReceiver.class);
+                          JSONObject str = rec.optJSONObject("s"), ints = rec.optJSONObject("i"), longs = rec.optJSONObject("l");
+                          if (str != null) for (Iterator<String> it = str.keys(); it.hasNext();) { String x = it.next(); i.putExtra(x, str.optString(x)); }
+                          if (ints != null) for (Iterator<String> it = ints.keys(); it.hasNext();) { String x = it.next(); i.putExtra(x, ints.optInt(x)); }
+                          if (longs != null) for (Iterator<String> it = longs.keys(); it.hasNext();) { String x = it.next(); i.putExtra(x, longs.optLong(x)); }
+                          int alarmId = Integer.parseInt(k);
+                          // Kapalıyken vakti geçen erteleme açılıştan kısa süre sonra gelir.
+                          scheduleSingleAlarm(ctx, am, alarmId, Math.max(at, nowMs + 10000L), i);
+                          keep.put(k, rec);
+                      }
+                      prefs(ctx).edit().putString(KEY_SNOOZE_ALARMS, keep.toString()).apply();
+                  } catch (Throwable ignored) {}
               }
 
               public static void scheduleSingleAlarm(Context ctx, AlarmManager am, int alarmId, long triggerAtMs, Intent intent) {
@@ -3018,6 +3086,8 @@ jobs:
               @Override
               public void onReceive(Context context, Intent intent) {
                   if (intent == null) return;
+                  int snoozeAlarmId = intent.getIntExtra("snooze_alarm_id", -1);
+                  if (snoozeAlarmId > 0) GarminNotifHelper.forgetSnoozeAlarm(context, snoozeAlarmId);
                   String kind = intent.getStringExtra("snooze_kind");
                   int origNotifId = intent.getIntExtra("orig_notif_id", GarminNotifHelper.WEIGH_IN_ALARM_ID);
 
@@ -3217,6 +3287,7 @@ jobs:
                       GarminNotifHelper.rescheduleMedRemindersFromPrefs(context.getApplicationContext());
                       GarminNotifHelper.rescheduleWeighInReminderFromPrefs(context.getApplicationContext());
                       GarminNotifHelper.rescheduleFreshRemindersFromPrefs(context.getApplicationContext());
+                      GarminNotifHelper.rescheduleSnoozeAlarmsFromPrefs(context.getApplicationContext());
                   }
                   // v1.0.47 — Güncelleme kuruldu (sessiz ya da elle): durum kaydı; uygulama açılınca web "güncellendi" der.
                   if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(act)) {
