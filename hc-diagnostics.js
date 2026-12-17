@@ -425,12 +425,23 @@
       return;
     }
     const d = loadLast();
-    if (d && Date.now() - Number(d.at || 0) < AUTO_MS) {
+    if (d && Date.now() - Number(d.at || 0) < AUTO_MS && !permChanged(d)) {
       renderSummary();
       return;
     }
     setTimeout(() => run().catch(() => {}), 8000);
   }
+  // v398 — İzin telefon ayarlarından açılıp kapatılınca 12 saat beklenmez: canlı izin sayısı son tanıdan farklıysa
+  // tanı yeniden çalışır (yönetici paneli eski "izin yok" kaydını göstermesin).
+  function permChanged(d) {
+    const n = Number(HC().getStatus?.()?.granted_count);
+    return d?.granted_count != null && Number.isFinite(n) && n !== Number(d.granted_count);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || !supported() || !uid()) return;
+    const d = loadLast();
+    if (d && permChanged(d)) run().catch(() => {});
+  });
 
   document.addEventListener("click", (ev) => {
     const b = ev.target?.closest?.("[data-hcd-act]");
