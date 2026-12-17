@@ -2724,16 +2724,34 @@ function buildDeepAthleteContext(recentBios: any[], recentActs: any[], _settings
   };
 }
 
+// v388 — İkazlar ölçü değil sorun bazında (web `groupAlertItems` ile aynı gruplar): bildirim başlığı ve satırları için.
+const ALERT_ISSUES: Record<string, [string, string]> = {
+  RHR: ["rec", "Toparlanma eksik"], HRV: ["rec", "Toparlanma eksik"], RESP: ["rec", "Toparlanma eksik"],
+  SLEEP_STRESS: ["rec", "Toparlanma eksik"], SKIN_TEMP: ["temp", "Vücut ısısı yüksek"], SPO2: ["spo2", "Gece oksijeni düşük"],
+};
+function alertIssueSummary(flags: any[]): string {
+  const groups = new Map<string, { title: string; n: number }>();
+  for (const f of flags) {
+    const [key, title] = ALERT_ISSUES[String(f?.metric || "").toUpperCase()] ||
+      [String(f?.metric), String(f?.message || "Sağlık uyarısı").split(/[.:(]/)[0].trim()];
+    const g = groups.get(key) || { title, n: 0 };
+    g.n++;
+    groups.set(key, g);
+  }
+  const list = [...groups.values()];
+  if (!list.length) return "";
+  return `${list[0].title}${list[0].n > 1 ? ` (${list[0].n} ölçüm)` : ""}${list.length > 1 ? ` · +${list.length - 1} ikaz` : ""}`;
+}
+
 function yerelGunlukYorumOlustur(bio: any, weather: any, flags: any[], ist: IstanbulTime, settings: any) {
   const score = bio?.readiness_score ?? 75;
   // S1 (v89) — doğum yılı boş olabilir (kayıtta sorulmuyor); sahte yaş yazılmaz.
   const age = settings?.birth_year ? new Date().getUTCFullYear() - Number(settings.birth_year) : null;
-  const isStrengthDay = ["Pazartesi", "Salı", "Cuma"].includes(ist.dayOfWeekTr);
   const hasAlert = flags.length > 0;
 
   let headline = `${ist.dayOfWeekTr} Hazırlık ${score}/100`;
   if (hasAlert) {
-    headline = `Dikkat Gerektiriyor (${flags.length} Uyarı) — Toparlanma Öncelikli Gün`;
+    headline = `${alertIssueSummary(flags)} — Toparlanma Öncelikli Gün`;
   } else if (score >= 80) {
     headline = `${ist.dayOfWeekTr} Optimum Hazırlık (${score}/100) — Güçlü Antrenmana Hazır`;
   }
@@ -2746,8 +2764,9 @@ function yerelGunlukYorumOlustur(bio: any, weather: any, flags: any[], ist: Ista
   let strengthRec = "Bugün aktif dinlenme / hafif esneme günü.";
   if (hasAlert || score < 55) {
     strengthRec = "Vücut uyarısı veya düşük enerji nedeniyle ağır setleri bugün ertele; 15 dk hafif esneme yeterli.";
-  } else if (isStrengthDay) {
-    strengthRec = `${ist.dayOfWeekTr} kuvvet günü: Evde 6–10 kg dambıl ile kontrollü 4x15 set (60 sn dinlenme).`;
+  } else if (score >= 80) {
+    // v388 — Sabit gün/dambıl programı kaldırıldı (tek bir kişinin rutiniydi); planlı antrenmana yön verir.
+    strengthRec = "Hazırlığın yüksek; planladığın antrenmanı normal yoğunlukta yapabilirsin.";
   }
 
   const aqiNote = weather?.dial_level === "KIRMIZI"
@@ -2759,6 +2778,7 @@ function yerelGunlukYorumOlustur(bio: any, weather: any, flags: any[], ist: Ista
     morning_coach_note: morningNote,
     strength_prescription: strengthRec,
     evening_walk_plan: `${aqiNote} Öneri: ${weather?.clothing_advice ?? "Hafif katmanlı giyim."}`,
+    actions: [strengthRec.split(/(?<=[.;])\s+/)[0], weather?.dial_level === "KIRMIZI" ? "Akşam açık hava yerine evde hafif hareket seç." : "Akşam 30–40 dk tempolu yürüyüş yap."],
     source: "LOCAL_DETERMINISTIC",
   };
 }
@@ -4604,7 +4624,8 @@ Bugün (${ist.dateStr}): Hazırlık ${readiness}/100, Maks Enerji ${bio.body_bat
 Derin Bağlam: ${JSON.stringify(deepContext)}.
 Akşam hava penceresi (${eveningWeather.city}): ${eveningWeather.temp_c}°C, Hava Kalitesi ${eveningWeather.aqi_max} (${eveningWeather.dial_level}), gün batımı ${eveningWeather.sunset}, kıyafet: ${eveningWeather.clothing_advice}.
 Uyarılar: ${JSON.stringify(redFlags)}.
-JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "...", "strength_prescription": "...", "evening_walk_plan": "..."}`;
+Kurallar (v388 — sabah raporu tek bakışta okunmalı): headline en fazla 60 karakter ve bugünün kararını söylesin. morning_coach_note en fazla 2 cümle, nedenini anlatsın. strength_prescription ve evening_walk_plan en fazla 2'şer cümle; kişinin son antrenmanlarına dayan, veride olmayan ağırlık, saat veya program uydurma. actions: bugün yapılacak en fazla 3 madde, her biri en fazla 70 karakter, emir kipinde. Aynı kökten gelen uyarıları (nabız, HRV, solunum, uyku stresi) tek sorun olarak ele al, tek tek sayma.
+JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "...", "strength_prescription": "...", "evening_walk_plan": "...", "actions": ["...", "..."]}`;
 
     const canDailyAi = hasPlanTier(resolveEffectiveTier(activeSettings, userId), "plus");
     let aiResult: any = null;
@@ -4619,6 +4640,11 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
       );
       if (aiRes.ok && aiRes.data) {
         aiResult = { ...aiRes.data, model_used: aiRes.modelUsed };
+        // v388 — actions: en fazla 3 kısa dize; geçersizse alan düşer, istemci eski alanlardan çıkarır.
+        const acts = Array.isArray(aiResult.actions)
+          ? aiResult.actions.filter((x: unknown) => typeof x === "string" && x.trim()).slice(0, 3).map((x: string) => x.trim().slice(0, 90))
+          : [];
+        if (acts.length) aiResult.actions = acts; else delete aiResult.actions;
       } else if (aiConfig.isPersonal) {
         aiWarning = aiRes.errorMessage || "Kişisel YZ anahtarınız yanıt vermedi.";
       }
@@ -4666,14 +4692,14 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
       redAlertTriggered = true;
       await sendUserNotification(supabase, userId, {
         type: "HEALTH_ALERT",
-        title: `⚠️ ${firstName ? `${firstName}, ` : ""}Sağlık & Toparlanma Uyarısı (${redFlags.length})`,
+        title: `⚠️ ${firstName ? `${firstName}, ` : ""}${alertIssueSummary(redFlags)}`,
         body: `${redFlags.map((f: any) => f.message).join(" · ")}. Bugün hafif tempoda kalman önerilir.`,
         report_date: ist.dateStr,
         // v1.0.73 — Kritik bayrak varsa telefonda "Kritik sağlık uyarıları" kanalı (belirgin ses).
         payload: { tab: "dashboard", kind: "red_flags", ...(redFlags.some((f: any) => f?.severity === "CRITICAL") ? { critical: true } : {}) },
         push: {
-          // v386 — Başlıkta ikaz sayısı + ilk ikazın kısa hâli.
-          title: `⚠️ ${redFlags.length > 1 ? `${redFlags.length} ikaz` : "Sağlık uyarısı"} · ${({ RHR: "Dinlenik nabız yüksek", HRV: "Gece toparlanması düşük", RESP: "Gece solunumu yüksek" } as Record<string, string>)[String(redFlags[0]?.metric)] || String(redFlags[0]?.message || "").split(/[.:(]/)[0].trim()}`.replace(/ · $/, ""),
+          // v388 — Başlıkta ölçü sayısı değil sorun: "Toparlanma eksik (4 ölçüm)".
+          title: `⚠️ ${alertIssueSummary(redFlags)}`,
           line1: String(redFlags[0]?.message || ""),
           line2: "Bugün hafif tempoda kal. Ayrıntı uygulamada.",
         },
@@ -4726,7 +4752,7 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
           line1: `${slpH} · Dinlenik nabız ${bio.rhr ?? "--"}${hrvPart.replace(", ", " · ")}`,
           line2: aiDailyBrief?.headline || "Günlük durum özeti hazır.",
           line3: redFlags.length
-            ? `⚠️ ${redFlags.length} ikaz: ${String(redFlags[0]?.message || "")}`
+            ? `⚠️ ${alertIssueSummary(redFlags)}`
             : bio.body_battery_max != null ? `Enerji ${bio.body_battery_max}/100` : "",
         },
       });
