@@ -81,9 +81,10 @@ module.exports = async page => {
     const today = getIstanbulTodayIso();
     const backup = state.biometrics;
     state.biometrics = Array.from({length:14},(_,i)=>({log_date:shiftIsoDate(today,-i),steps:i*500,rhr:75-i*2}));
-    check(VitalArcSport.finding().includes("daha yüksek"),"Tek bulgu");
+    check(VitalArcSport.finding().includes("daha yüksek") && VitalArcSport.finding().includes("<strong>13</strong>"),"Tek bulgu");
     state.biometrics.splice(7,1);
-    check(VitalArcSport.finding().includes("<strong>11</strong>"),"Eksik gün atlanmaz");
+    // v388 — Bulgu yoksa kart hiç çıkmaz; eksik gün köprülenseydi 12 eşleşmeyle bulgu oluşurdu.
+    check(VitalArcSport.finding()==="","Eksik gün atlanmaz");
     state.biometrics = backup;
     const strength = {...state.activities[0],activity_id:13,activity_type:"strength_training",muscle_heatmap:{"Core":80},splits:null};
     state.activities.push(strength);
@@ -118,6 +119,22 @@ module.exports = async page => {
       b.click();
       check(q("#fs-coach-panel #"+b.dataset.val),"Koç paneli "+b.dataset.val);
     }
+    const keepBio = state.biometrics;
+    state.biometrics = [{log_date:today,readiness_score:58,rhr:53,red_flags:[{metric:"RHR",severity:"WARN",value:53,threshold:51}],
+      ai_daily_brief:{headline:"Başlık",morning_coach_note:"Günaydın! Dün gece uykun kısa kaldı ve nabzın biraz yüksek.",strength_prescription:"Ağır setleri ertele. Ek cümle.",evening_walk_plan:"Hava iyi. 30 dk yürüyüş uygun."}},
+      ...[1,2,3].map(i=>({log_date:shiftIsoDate(today,-i),rhr:50}))];
+    renderReportSummary();
+    const top = q("#rep-summary section");
+    check(top.textContent.includes("Sabah raporu") && top.querySelector(".fs-ready b").textContent==="58" && [...top.querySelectorAll(".fs-todo")].map(x=>x.textContent).join("|")==="Ağır setleri ertele.|30 dk yürüyüş uygun." && top.textContent.includes("↑3 bpm"),"Sabah raporu");
+    top.querySelector("[data-fs=alerts]").click();
+    check(!q("#alerts-drawer").classList.contains("hidden"),"Sabah raporundan ikaz");
+    q("#alerts-drawer").classList.add("hidden");
+    VitalArcPlan.can = ()=>false;
+    renderReportSummary();
+    check(!q("#rep-summary .fs-headline") && !q("#rep-summary .fs-todo") && q("#rep-summary .fs-ready"),"Temel sabah raporu");
+    VitalArcPlan.can = ()=>true;
+    state.biometrics = keepBio;
+    renderReportSummary();
     for (const mode of ["weekly","monthly","yearly","daily"]) {
       switchCeoMode(mode);
       check(q("#rep-details .coach-chat-box") && q("#rep-details #ai-daily-insight-card"),"Koç dönüşü");

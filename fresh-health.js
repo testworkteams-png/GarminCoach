@@ -474,5 +474,5 @@ window.VitalArcHealthDetail = (() => {
       renderDashboard();
     };
   }
-  return {grid,open,impact,reset,alerts,acknowledged,markAll};
+  return {grid,open,impact,reset,alerts,acknowledged,markAll,alertTitle};
 })();

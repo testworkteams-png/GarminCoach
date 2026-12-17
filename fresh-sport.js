@@ -372,6 +372,7 @@ window.VitalArcSport = (() => {
       return {date:r.log_date,next:next?.log_date,x:r.steps,y:next?.rhr};
     }).filter(p=>known(p.x) && p.y>0);
     const result = VitalArcFinding.stepComparison(pairs);
+    if (!result?.notable) return "";  // v388 — Üst alanda yalnız gerçek bulgu; "fark yok" gösterilmez.
     const title = "Adım ve ertesi sabah nabzı";
     const message = result?.notable ?
       "Daha az adım attığın günlerin ertesi sabahı dinlenik nabzın ortalama "+num(Math.round(result.d)," bpm")+" daha yüksek. Bu ilişki neden göstermez."
@@ -384,6 +385,44 @@ window.VitalArcSport = (() => {
         row(fmtDateDmy(p.date)+" → "+fmtDateDmy(p.next),num(p.x," adım")+" · "+num(p.y," bpm"))).join(""))) : ""));
   }
 
+
+  // v388 — Sabah raporu: karar (hazırlık + başlık), kişisel 14 gün ortancasına göre ölçüler, en fazla 3 öneri, tek satır ikaz.
+  // Koç metninin tamamı katlanır alanda. Eski 4 alanlı özetle uyumlu: öneriler cümle kırpmayla çıkarılır.
+  const sentences = t => String(t||"").trim().split(/(?<=[.!?])\s+/).filter(Boolean);
+  function morning() {
+    const rows = recent(15), now = rows.find(r=>r.log_date===today());
+    if (!now) return "";
+    const base = rows.filter(r=>r!==now);
+    const median = key => {
+      const v = base.map(r=>r[key]).filter(known).map(Number).sort((x,y)=>x-y);
+      return v.length>=3 ? v[Math.floor(v.length/2)] : null;
+    };
+    const hm = s => { const m = Math.round(s/60); return Math.floor(m/60)+" sa "+String(m%60).padStart(2,"0")+" dk"; };
+    const metrics = [["sleep_seconds","Uyku",hm,60," dk",15],["rhr","Dinlenik nabız",v=>num(v," bpm"),1," bpm",1],
+      ["hrv_nightly_avg","HRV",v=>num(v," ms"),1," ms",2],["body_battery_max","Vital Enerji",v=>num(v," / 100"),1,"",5]];
+    const values = metrics.filter(([key])=>known(now[key])).map(([key,name,fmt,div,unit,tol])=>{
+      const m = median(key), d = m==null ? null : Math.round((now[key]-m)/div);
+      const delta = d==null ? "" : Math.abs(d)<tol ? " · normalinde" : " · "+(d>0?"↑":"↓")+Math.abs(d)+unit;
+      return row(name,fmt(now[key])+delta);
+    }).join("");
+    const score = known(now.readiness_score) ? Math.round(now.readiness_score) : null;
+    const brief = ai("daily_ai") ? now.ai_daily_brief : null;
+    const reason = brief && brief.source!=="LOCAL_DETERMINISTIC" ? sentences(brief.morning_coach_note).find(x=>x.length>=30) : "";
+    const actions = !brief ? [] : Array.isArray(brief.actions) ? brief.actions.slice(0,3) :
+      [sentences(brief.strength_prescription)[0],sentences(brief.evening_walk_plan).find(x=>/yürüyüş|esneme|koşu|egzersiz|dinlen/i.test(x))].filter(Boolean);
+    const flags = Array.isArray(now.red_flags) ? now.red_flags : [];
+    const groups = groupAlertItems([...flags.map(f=>({flag:f,itemCrit:f?.severity==="CRITICAL"})),
+      ...(window.VitalArcCardio?.getActiveAlerts?.()||[]).map(a=>({cardio:true,itemCrit:a.level==="critical",head:a.title+": "}))]);
+    const notes = brief ? [["Durum",brief.morning_coach_note],["Antrenman",brief.strength_prescription],["Akşam",brief.evening_walk_plan]]
+      .filter(([,t])=>t).map(([k,t])=>`<p><b>${esc(k)}</b> · ${esc(t)}</p>`).join("") : "";
+    return card("Sabah raporu · "+fmtDateDmy(today()),
+      (score!=null ? `<p class="fs-ready"><b>${score}</b><span>${esc(readinessLabel(score))}</span></p>` : "")+
+      (brief?.headline ? `<p class="fs-headline">${esc(brief.headline)}</p>` : "")+(reason ? `<p>${esc(reason)}</p>` : "")+
+      (values ? values+'<p class="fs-note">Oklar son 14 günün ortancasına göre.</p>' : "")+
+      (actions.length ? "<h4>Bugün</h4>"+actions.map(x=>`<div class="fh-row fs-todo">${esc(x)}</div>`).join("") : "")+
+      (groups.length ? btn("alerts","⚠ "+VitalArcHealthDetail.alertTitle(groups[0])+(groups.length>1?" · +"+(groups.length-1)+" ikaz":"")+" · İncele ›") : "")+
+      (notes ? fold("Koç notunun tamamı",notes) : ""));
+  }
 
   function report() {
     restoreCoach();
@@ -419,19 +458,20 @@ window.VitalArcSport = (() => {
       const matched = a.map(r=>[r,previousDays.get(shiftIsoDate(start,(Date.parse(r.log_date)-Date.parse(from))/86400000))]).filter(pair=>pair[1]);
       const left = average(matched.map(pair=>pair[0]),key), right = average(matched.map(pair=>pair[1]),key);
       const valid = matched.length>=(mode==="daily"?1:3);
-      const trend = valid ? (left===right?"Aynı":left>right?"Daha yüksek":"Daha düşük") : "Ortak gün yetersiz";
-      if (!highlight && valid && left!==right) highlight = row(name+" · "+matched.length+" ortak gün",fmt(Math.abs(left-right))+" "+trend.toLocaleLowerCase("tr-TR"));
+      const daily = mode==="daily";  // v388 — Günde "ortak gün/dönem" dili yerine dünle kıyas.
+      const trend = valid ? (left===right?(daily?"Dünle aynı":"Aynı"):left>right?(daily?"Dünden yüksek":"Daha yüksek"):(daily?"Dünden düşük":"Daha düşük")) : (daily?"Dün kaydı yok":"Ortak gün yetersiz");
+      if (!highlight && valid && left!==right) highlight = row(daily ? name : name+" · "+matched.length+" ortak gün",fmt(Math.abs(left-right))+" "+trend.toLocaleLowerCase("tr-TR"));
       const field = {steps:"steps",rhr:"rhr",sleep_seconds:"sleep",hrv_nightly_avg:"hrv"}[key];
       const sourceNames = r => {
         const names = extra(r).field_sources?.[field]?.s;
         return Array.isArray(names) ? names.map(activitySourceLabel).filter(Boolean).join(" + ") : "";
       };
-      const daily = matched.map(([x,y])=>row(range(x.log_date,x.log_date)+" / "+fmtDateDmy(y.log_date),fmt(x[key])+" / "+fmt(y[key]))).join("");
+      const byDay = matched.map(([x,y])=>row(range(x.log_date,x.log_date)+" / "+fmtDateDmy(y.log_date),fmt(x[key])+" / "+fmt(y[key]))).join("");
       const max = Math.max(1,...a.map(r=>r[key]));
       const graph = [...a].reverse().map(r=>row([fmtDateDmy(r.log_date),sourceNames(r)].filter(Boolean).join(" · "),fmt(r[key]))+`<progress aria-label="${name}" value="${Number(r[key])}" max="${max}"></progress>`).join("");
-      return fold(name+" · "+fmt(average(a,key))+" · "+a.length+" gün"+(valid ? " · "+trend : ""),trend+
-        (valid?row("Aynı sıra · "+matched.length+" gün",fmt(left)+" / "+fmt(right)):"")+
-        (graph?fold("Grafikte incele",graph+(daily?fold("Gün gün karşılaştır",daily):"")):"Kayıt yok."));
+      return fold(name+" · "+fmt(average(a,key))+(daily ? "" : " · "+a.length+" gün")+(valid ? " · "+trend : ""),trend+
+        (valid?row(daily ? "Bugün / dün" : "Aynı sıra · "+matched.length+" gün",fmt(left)+" / "+fmt(right)):"")+
+        (graph?fold("Grafikte incele",graph+(byDay?fold("Gün gün karşılaştır",byDay):"")):"Kayıt yok."));
     }).join("");
     const sessionSummary = acts.length ? acts.length+" seans · "+duration(sum(acts,"duration_seconds")) : "Yüklü seans yok";
     const logged = cur.filter(r=>known(r.steps));
@@ -440,8 +480,8 @@ window.VitalArcSport = (() => {
     const goalDays = mode==="weekly" && logged.length ? row("Bugünkü hedeflerle · adım",achieved+" / "+logged.length+" kayıtlı gün") : "";
     const coach = mode==="daily" && ai("daily_ai") ? card("VitalArc Koç · "+fmtDateDmy(end),btn("coach","Özet","ai-daily-insight-card")+
       btn("coach","Ölçümler","fs-measures")+(ai("ai_coach")?btn("coach","Sohbet","coach-question-input"):"")+'<div id="fs-coach-panel"></div>'):"";
-    box.innerHTML = (mode==="daily"?finding():"")+card(range(from,end),goalDays+highlight+`<strong>${sessionSummary}</strong>`+
-      (acts.length?fold("Yüklü seansları incele",sessions(acts)):"")+"<p>Günlük ortalamalar · Önceki dönem "+range(start,until)+'</p><div id="fs-measures">'+comparisons+'</div>')+coach;
+    box.innerHTML = (mode==="daily"?morning()+finding():"")+card(range(from,end),goalDays+highlight+`<strong>${sessionSummary}</strong>`+
+      (acts.length?fold("Yüklü seansları incele",sessions(acts)):"")+"<p>"+(mode==="daily" ? "Dünle karşılaştırma" : "Günlük ortalamalar · Önceki dönem "+range(start,until))+'</p><div id="fs-measures">'+comparisons+'</div>')+coach;
     if (coachView) coachPane(coachView);
   }
 
@@ -576,6 +616,7 @@ window.VitalArcSport = (() => {
     if (fs==="tomorrow") tomorrow = !tomorrow;
     if (fs==="record") recordFilter = val;
     if (["day","tomorrow","record"].includes(fs)) list(state.workoutSubTab);
+    if (fs==="alerts") window.acknowledgeRedFlags();  // Fresh: ikaz çekmecesini açar (kapatmaz)
     if (fs==="goals") {
       window.openProfileTab("settings");
       window.switchSettingsSubTab("general");

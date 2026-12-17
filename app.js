@@ -3438,8 +3438,8 @@ function renderDashboard() {
 
   document.getElementById("ai-daily-blocks").innerHTML = `
     <div class="coach-block"><h4>Fizyolojik Durum</h4><p>${escapeHtml(brief.morning_coach_note || "--")}</p></div>
-    <div class="coach-block" style="border-left-color:var(--cyan);"><h4>Kuvvet & Dambıl Planı (6–10 kg)</h4><p>${escapeHtml(brief.strength_prescription || "--")}</p></div>
-    <div class="coach-block" style="border-left-color:var(--amber);"><h4>17:00–21:00 Akşam Yürüyüşü</h4><p>${escapeHtml(brief.evening_walk_plan || "--")}</p></div>
+    <div class="coach-block" style="border-left-color:var(--cyan);"><h4>Antrenman Önerisi</h4><p>${escapeHtml(brief.strength_prescription || "--")}</p></div>
+    <div class="coach-block" style="border-left-color:var(--amber);"><h4>Akşam Planı</h4><p>${escapeHtml(brief.evening_walk_plan || "--")}</p></div>
   `;
 
   renderTrendChart();
@@ -12966,7 +12966,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const alertsDrawer = document.getElementById("alerts-drawer");
     if (alertsDrawer && !alertsDrawer.classList.contains("hidden") && !alertsDrawer.parentElement?.contains(e.target) &&
-        !(VitalArcFresh.active() && (e.target.closest("#btn-red-alert-ack, #fresh-alert") || e.composedPath().includes(alertsDrawer)))) {
+        !(VitalArcFresh.active() && (e.target.closest("#btn-red-alert-ack, #fresh-alert, #rep-summary [data-fs=alerts]") || e.composedPath().includes(alertsDrawer)))) {
       alertsDrawer.classList.add("hidden");
     }
   });
