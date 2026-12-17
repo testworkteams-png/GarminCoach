@@ -516,7 +516,8 @@
       nativeOk && st.sdk_code === 3 && st.total_permissions > 0 && st.granted_count < st.total_permissions
         ? st.total_permissions - st.granted_count
         : 0;
-    const hasMissingPerm = nativeOk && st.sdk_code === 3 && (missingPermRows.length > 0 || missingCount > 0);
+    // v397 — Tanı varsa yalnız gerçekten gereken türler sayılır; saatin üretmediği türler kalıcı "Eksik izin" uyarısı vermez.
+    const hasMissingPerm = nativeOk && st.sdk_code === 3 && (lastDiag?.types ? missingPermRows.length > 0 : missingCount > 0);
     const missingLabel = missingPermRows.length
       ? `Eksik izin: ${missingPermRows.slice(0, 3).map((r) => r.label).join(", ")}`
       : `Eksik izin var (${st.granted_count}/${st.total_permissions})`;

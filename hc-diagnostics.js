@@ -339,6 +339,9 @@
   function renderSummary() {
     renderPermHosts();
     window.VitalArcHealthDetail?.refreshPerm?.();
+    // v397 — Tanı her yenilendiğinde Health Connect kartı ve kurulum kartı da aynı sonuçtan çizilir (eski liste kalmaz).
+    HC().renderConnectionCard?.();
+    if (document.getElementById("home-profile-card")?.childElementCount) window.VitalArcOnboarding?.renderProfileCard?.(settings());
     const el = document.getElementById("hc-diag-summary");
     if (!el) return;
     const d = loadLast();

@@ -659,7 +659,7 @@
           key: "hc_perm",
           done: false,
           lbl: `Eksik Health Connect izni (${names})`,
-          why: "Verinin gelmesi için Health Connect ayarlarından bu izinleri yeniden aç",
+          why: "Dokun, açılan Health Connect ekranında bu türleri aç",
         });
       }
     }
@@ -685,7 +685,9 @@
       if (app && typeof hcB?.openSourceApp === "function") hcB.openSourceApp(app.pkg);
       else window.VitalArcHcDiag?.open?.();
     } else if (key === "hc_perm") {
-      window.VitalArcHcDiag?.open?.();
+      // v397 — Ara pencere yok: doğrudan Health Connect izin ekranı açılır.
+      if (window.VitalArcHC?.requestPermissions) window.VitalArcHC.requestPermissions();
+      else window.VitalArcHcDiag?.open?.();
     } else if (key === "bg") {
       if (window.VitalArcHC?.requestBackgroundAccess) window.VitalArcHC.requestBackgroundAccess();
       else hcB?.openHealthConnectSettings?.();
