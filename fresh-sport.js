@@ -213,7 +213,7 @@ window.VitalArcSport = (() => {
       week.reduce((s,a)=>s+computeActiveZoneMinutes(a),0));
     const goal = (title,v,target) => row(title,num(v)+" / "+num(target))+
       (known(v) ? `<progress max="${Number(target)}" value="${Number(v)}" aria-label="${title}"></progress>` : "");
-    const targets = goal("Bugün · Adım",now?.steps,goals.steps)+
+    const targets = `<div data-hc-perm="steps">${window.VitalArcHcDiag?.permRowHtml?.("steps") || ""}</div>`+goal("Bugün · Adım",now?.steps,goals.steps)+
       (goals.recovery ? row("Toparlanma günü · Normal hedef",num(goals.stepsBase)) : "")+
       goal("Bu hafta · Aktif dk",minutes || (weekBio.some(r=>known(r.moderate_intensity_minutes)||known(r.vigorous_intensity_minutes)) ? 0 : null),goals.activeMin)+
       row("Son tartı / Hedef",num(weight?.weight_kg," kg")+" / "+num(goals.weightKg," kg"))+

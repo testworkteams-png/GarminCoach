@@ -795,6 +795,7 @@
     const cycLen = Number(_state.settings?.cycle_length_days || info?.cycleLength || 28);
     const perLen = Number(_state.settings?.period_length_days || info?.periodLength || 5);
     wrap.innerHTML = `
+      <div data-hc-perm="menstruation">${window.VitalArcHcDiag?.permRowHtml?.("menstruation") || ""}</div>
       ${renderHero(info)}
       ${window.VitalArcFresh?.active() ? `<details class="fm-card" ${wrap.querySelector("[data-calendar][open]") ? "open" : ""} data-calendar><summary>Takvim ve günlük kayıt</summary>${renderCalendar(info)}${renderDaySheet(info)}</details>
       <details class="fm-card"><summary>Geçmiş</summary>${renderLengthChart(info)}${_state.cycles.map(c => `<p>${esc(c.start_date)} · ${esc(c.end_date || "Bitiş girilmedi")}</p>`).join("")}</details>` :

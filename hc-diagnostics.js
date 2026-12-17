@@ -337,6 +337,8 @@
 
   // Ayarlar → Health Connect kartındaki özet satırı
   function renderSummary() {
+    renderPermHosts();
+    window.VitalArcHealthDetail?.refreshPerm?.();
     const el = document.getElementById("hc-diag-summary");
     if (!el) return;
     const d = loadLast();
@@ -351,6 +353,66 @@
     el.textContent = a.problems.length
       ? `Son kontrol (${fmtAgo(d.at)}): ${a.problems.map((r) => r.label).join(", ")} gelmiyor · ayrıntı için "Bağlantı Kontrolü"`
       : `Son kontrol (${fmtAgo(d.at)}): tüm temel veri türleri geliyor`;
+  }
+
+  // v396 — Bağlamsal izin satırı: bir veri türünün okuma izni yoksa, o verinin göründüğü kartta tek satır çıkar.
+  // Kart boş bir `data-hc-perm="sleep,hrv"` kabı koyar; bu modül kabı doldurur. Yalnız "perm" durumu satır alır
+  // (veri yok / saat desteklemiyor durumunda izin istenmez). Yalnız kısmi izinde çıkar (en az bir izin verilmiş).
+  // "Şimdi değil" o türleri 30 gün gizler; bildirim yok.
+  const PERM_WHY = {
+    sleep: "Uykunu nabız, HRV ve tansiyonunla ilişkilendirebilmemiz için",
+    heart_rate: "Gün içi nabız eğrin ve antrenman yükün için",
+    resting_hr: "Toparlanma ve hazırlık hesabın için",
+    steps: "Günlük hareketin ve adım hedeflerin için",
+    exercise: "Antrenmanlarını ve yük dengeni görebilmemiz için",
+    hrv: "Otonom dengeni ve stres yükünü izleyebilmemiz için",
+    spo2: "Gece kan oksijenini izleyebilmemiz için",
+    respiration: "Gece solunum hızını izleyebilmemiz için",
+    vo2max: "Aerobik kapasiteni izleyebilmemiz için",
+    skin_temp: "Gece sıcaklık sapmanı izleyebilmemiz için",
+    blood_pressure: "Tansiyon aletinin ölçümlerini saatinle tek yerde görebilmen için",
+    weight: "Tartı ölçümlerini otomatik alabilmemiz için",
+    body_fat: "Vücut kompozisyonunu izleyebilmemiz için",
+    menstruation: "Döngü kayıtlarını otomatik alabilmemiz için",
+  };
+  const PERM_LATER_MS = 30 * 86400000;
+  const laterKey = () => `vitalarc_hc_perm_later_${uid()}`;
+  function laterMap() {
+    try {
+      return JSON.parse(localStorage.getItem(laterKey()) || "{}") || {};
+    } catch (_) {
+      return {};
+    }
+  }
+  function missingPerms(keysCsv) {
+    const keys = String(keysCsv || "").split(",").map((k) => k.trim()).filter(Boolean);
+    const d = loadLast();
+    // Hiç izin yokken her kartta satır çıkmaz; o durumu Health Connect bağlantı kartı tek yerden karşılar.
+    if (!keys.length || !supported() || !d?.types || !(Number(HC().getStatus?.()?.granted_count) > 0)) return [];
+    const later = laterMap();
+    return analyze(d, settings()).rows.filter(
+      (r) => r.state === "perm" && keys.includes(r.key) && !(Date.now() - Number(later[r.key] || 0) < PERM_LATER_MS)
+    );
+  }
+  function permRowHtml(keysCsv) {
+    const rows = missingPerms(keysCsv);
+    if (!rows.length) return "";
+    const title = `${rows.map((r) => r.label).join(", ")} ${rows.length > 1 ? "izinleri" : "izni"} kapalı`;
+    return `<div class="quick-actions-list hc-perm-row">
+      <button type="button" class="quick-action-item" data-hcd-act="perm">
+        <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+        <div class="quick-action-body"><strong>${esc(title)}</strong><span>${esc(PERM_WHY[rows[0].key] || "Bu veriyi gösterebilmemiz için")} Health Connect'te aç.</span></div>
+        <span class="quick-action-chevron" aria-hidden="true">›</span>
+      </button>
+      <button type="button" class="quick-action-item hc-perm-later" data-hcd-act="later" data-hcd-keys="${esc(rows.map((r) => r.key).join(","))}">
+        <div class="quick-action-body"><span>Şimdi değil</span></div>
+      </button>
+    </div>`;
+  }
+  function renderPermHosts(root) {
+    (root || document).querySelectorAll("[data-hc-perm]").forEach((h) => {
+      h.innerHTML = permRowHtml(h.dataset.hcPerm);
+    });
   }
 
   // Oturum açıldıktan sonra 12 saatte bir sessiz kontrol (yönetici paneli güncel durumu görsün).
@@ -379,6 +441,15 @@
       if (kinds.length && typeof b?.requestPermissionsFor === "function") b.requestPermissionsFor(kinds.join(","));
       else HC().requestPermissions?.();
     }
+    else if (act === "later") {
+      const map = laterMap();
+      String(b.getAttribute("data-hcd-keys") || "").split(",").filter(Boolean).forEach((k) => { map[k] = Date.now(); });
+      try {
+        localStorage.setItem(laterKey(), JSON.stringify(map));
+      } catch (_) {}
+      renderPermHosts();
+      window.VitalArcHealthDetail?.refreshPerm?.();
+    }
     else if (act === "settings") HC().openSettings?.();
     else if (act === "source") {
       const app = sourceApp(settings());
@@ -404,5 +475,5 @@
     } catch (_) {}
   }
 
-  window.VitalArcHcDiag = { open, run, analyze, autoRun, renderSummary, supported, onNativeDiagResult, checkAfterConnect, last: loadLast, sourceSilent, sourceApp };
+  window.VitalArcHcDiag = { open, run, analyze, autoRun, renderSummary, supported, onNativeDiagResult, checkAfterConnect, last: loadLast, sourceSilent, sourceApp, missingPerms, permRowHtml, renderPermHosts };
 })();

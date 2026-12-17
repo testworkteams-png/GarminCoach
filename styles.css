@@ -19819,6 +19819,11 @@ html[data-theme="weather_sunny"] .adm-devsrc-form input:where(:not(.va-ribbon-da
 .hcd-src { font-size: 11.5px; color: rgba(236, 234, 226, 0.5); margin-top: 2px; }
 .hcd-hint { font-size: 12px; color: rgba(236, 234, 226, 0.75); margin-top: 4px; line-height: 1.4; }
 .hcd-actions { flex-wrap: wrap; }
+/* v396 — Bağlamsal Health Connect izin satırı (kart içi; boşken yer kaplamaz) */
+.hc-perm-host:empty, [data-hc-perm]:empty { display: none; }
+.hc-perm-row { margin: 10px 0; }
+.hc-perm-row .quick-action-item.hc-perm-later { min-height: 40px; }
+.hc-perm-row .hc-perm-later .quick-action-body span { color: var(--text-muted); font-size: 12.5px; }
 .hcd-inline { margin-top: 10px; font-size: 12.5px; padding: 8px 10px; border-radius: 8px; }
 .hcd-inline.is-ok { background: rgba(84, 180, 120, 0.1); color: #7fd3a0; }
 .hcd-inline.is-warn { background: rgba(212, 148, 58, 0.1); color: #e5ad5a; }

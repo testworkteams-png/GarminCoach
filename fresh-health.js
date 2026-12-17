@@ -23,6 +23,10 @@ window.VitalArcHealthDetail = (() => {
   const titles = {heart:"Kalp sağlığı", body:"Vücut analizi", labs:"Tahliller", meds:"İlaç ve takviye", findings:"Kişisel bulgular"};
   const tabs = {heart:["Nabız","Tansiyon","EKG"], sleep:["Gece","Geçmiş","Bulgular"], body:["Özet","Geçmiş","Karşılaştır"],
     meds:["Bugün","Listem","Geçmiş"], labs:["Sonuçlar","Değişim","Raporlar"]};
+  // v396 — Ayrıntıda ve kutucukta gösterilen Health Connect türleri (izin kapalıysa bağlamsal satır).
+  const PERM = {heart:"heart_rate,resting_hr", hr:"heart_rate,resting_hr", bp:"blood_pressure", sleep:"sleep", hrv:"hrv",
+    resp:"spo2,respiration", temp:"skin_temp", body:"weight,body_fat"};
+  const permKeys = () => key==="heart" ? ["heart_rate,resting_hr","blood_pressure",""][tab] : PERM[key] || "";
   let key, date, weekEnd, tab, range, source, first, second, abnormal, test, report;
   function reset() {
     document.getElementById("alerts-drawer-list").onclick = null;
@@ -50,7 +54,7 @@ window.VitalArcHealthDetail = (() => {
       ["body","Vücut analizi",number(body?.weight_kg," kg"),body && fmtIstanbulDateTime(body.measured_at)]
     ];
     menu.innerHTML = tiles.map(([k,label,value,time]) =>
-      `<button type="button" class="fh-metric" data-fh="${k}" data-date="${k==="sleep" || k==="heart" ? e(time || today()) : today()}">${label}<strong>${e(value)}</strong><small>${e(time || ((k==="bp" && state.bpLoadError || k==="body" && GarminBodyScale.loadFailed()) ? "Okunamadı" : "Veri bekleniyor"))}</small></button>`).join("") +
+      `<button type="button" class="fh-metric" data-fh="${k}" data-date="${k==="sleep" || k==="heart" ? e(time || today()) : today()}">${label}<strong>${e(value)}</strong><small>${e(time || ((k==="bp" && state.bpLoadError || k==="body" && GarminBodyScale.loadFailed()) ? "Okunamadı" : window.VitalArcHcDiag?.missingPerms?.(PERM[k])?.length ? "İzin kapalı" : "Veri bekleniyor"))}</small></button>`).join("") +
       ["meds","findings","bb","temp"].map(k =>
       `<button type="button" data-fh="${k}">${VitalArcFresh.icon(k === "heart" ? "hr" : k)}${titles[k] || fields[k][0]}</button>`).join("");
   }
@@ -342,7 +346,13 @@ window.VitalArcHealthDetail = (() => {
     const title = titles[key] || fields[key][0];
     const content = ({heart,body,labs,meds,findings})[key]?.() ?? metric(key);
     dialog.innerHTML = `<header><h2 id="fh-title">${title}</h2>${action("close","Kapat")}</header>
-      <div class="fh-tabs">${(tabs[key] || []).map((label,i)=>action("tab:"+i,label,tab===i)).join("")}</div>${content}`;
+      <div class="fh-tabs">${(tabs[key] || []).map((label,i)=>action("tab:"+i,label,tab===i)).join("")}</div>
+      <div data-hc-perm="${e(permKeys())}">${window.VitalArcHcDiag?.permRowHtml?.(permKeys()) || ""}</div>${content}`;
+  }
+  function refreshPerm() {
+    if (!VitalArcFresh.active()) return;
+    if (menu.childElementCount) grid();
+    if (dialog.open) window.VitalArcHcDiag?.renderPermHosts?.(dialog);
   }
   menu.addEventListener("click",ev=>{
     const btn = ev.target.closest("[data-fh]");
@@ -502,5 +512,5 @@ window.VitalArcHealthDetail = (() => {
       renderDashboard();
     };
   }
-  return {grid,open,impact,reset,alerts,acknowledged,markAll,alertTitle};
+  return {grid,open,impact,reset,alerts,acknowledged,markAll,alertTitle,refreshPerm};
 })();

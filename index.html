@@ -546,6 +546,7 @@
               <button type="button" class="btn btn-sm" data-on-click="window.GarminCycle?.openQuickLog?.()">Kayıt / Detay →</button>
             </div>
           </div>
+          <div class="hc-perm-host" data-hc-perm="menstruation"></div>
           <div class="cycle-dash-meta" id="cycle-dash-meta">Döngü günü bilgisi bekleniyor...</div>
           <div class="cycle-dash-track">
             <div class="cycle-dash-fill" id="cycle-dash-fill" style="width:0%"></div>
@@ -768,6 +769,7 @@
                     <div class="card-sub">Gece skoru, evreler ve haftalık uyku özeti</div>
                   </div>
                 </div>
+                <div class="hc-perm-host" data-hc-perm="sleep"></div>
                 <div class="lab-sleep-daynav">
                   <button type="button" class="btn btn-sm lab-carousel-arrow" data-sleep-nav="1" aria-label="Önceki gece">‹</button>
                   <strong class="mono" id="lab-sleep-date">--</strong>
@@ -805,6 +807,7 @@
                     <span class="badge badge-ok" id="hrv-peak-badge">Tepe -- ms</span>
                   </div>
                 </div>
+                <div class="hc-perm-host" data-hc-perm="hrv"></div>
                 <div class="lab-kpi-grid lab-kpi-3" id="lab-hrv-kpis"></div>
                 <div id="lab-hrv-corridor" class="mt-12"></div>
                 <div class="chart-wrap mt-12" style="height:200px;">
@@ -829,6 +832,7 @@
                     <span class="badge badge-info" id="intraday-rhr-badge">7G RHR: --</span>
                   </div>
                 </div>
+                <div class="hc-perm-host" data-hc-perm="heart_rate,resting_hr"></div>
                 <div class="lab-kpi-grid lab-kpi-3" id="lab-hr-kpis"></div>
                 <div class="chart-wrap mt-12" style="height:215px;">
                   <canvas id="intradayHrChart"></canvas>
@@ -901,6 +905,7 @@
                   </div>
                   <span class="badge badge-ok mono" id="lab-vo2-badge">--</span>
                 </div>
+                <div class="hc-perm-host" data-hc-perm="vo2max"></div>
                 <div id="lab-vo2-scale"></div>
                 <div class="lab-kpi-grid lab-kpi-3 mt-12" id="lab-vo2-kpis"></div>
                 <div class="chart-wrap mt-12" style="height:190px;">
@@ -956,6 +961,7 @@
                   </div>
                   <span class="badge badge-ok mono" id="lab-resp-badge">--</span>
                 </div>
+                <div class="hc-perm-host" data-hc-perm="spo2,respiration,skin_temp"></div>
                 <div class="lab-kpi-grid lab-kpi-2" id="lab-resp-kpis"></div>
                 <div class="lab-insight-note hidden" id="lab-resp-temp-note"></div>
                 <div class="chart-wrap mt-12" style="height:190px;">
@@ -979,6 +985,7 @@
                     <input type="file" id="bp-shot-input" accept="image/png,image/jpeg,image/webp" class="hidden" data-on-change="window.VitalArcCardio?.uploadBpScreenshotFile?.(this)" />
                   </div>
                 </div>
+                <div class="hc-perm-host" data-hc-perm="blood_pressure"></div>
                 <div class="cardio-latest-box" id="lab-bp-latest"></div>
                 <form class="cardio-form hidden" id="bp-add-form" data-on-submit="window.VitalArcCardio?.saveBpForm?.(event)">
                   <div class="cardio-form-grid">
@@ -1071,6 +1078,7 @@
                     <span class="badge badge-info mono" id="lab-move-badge">--</span>
                   </div>
                 </div>
+                <div class="hc-perm-host" data-hc-perm="steps"></div>
                 <div class="lab-compare-strip" id="lab-move-compare"></div>
                 <div class="lab-kpi-grid lab-kpi-2 mt-12" id="lab-move-kpis"></div>
                 <div class="lab-subbar mt-12">
@@ -1244,6 +1252,7 @@
               </div>
             </div>
 
+            <div class="hc-perm-host" data-hc-perm="exercise"></div>
             <div class="wk-feed" id="activity-list"></div>
           </div>
 
@@ -2910,6 +2919,7 @@
             <div class="card-title">Vücut yapısı</div>
             <span class="badge badge-info">kg dağılımı</span>
           </div>
+          <div class="hc-perm-host" data-hc-perm="weight,body_fat"></div>
           <div class="body-donut-layout" id="body-donut-layout">
             <div class="body-donut-wrap">
               <canvas id="bodyStructureDonut"></canvas>
