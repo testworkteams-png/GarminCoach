@@ -1683,3 +1683,24 @@ html[data-family="fresh"] .home-vitals-opp-btn span { color: var(--sea-muted); }
 #rep-summary h4 { margin: 14px 0 2px; font-size: .9rem; }
 #rep-summary .fs-todo { justify-content: flex-start; color: var(--sea-ink); }
 html[data-family="fresh"] #rep-details :is(#ai-daily-blocks,.card-header:has(#ai-headline)) { display: none; }
+/* v389 — Tansiyon listesi: gün başlığı, hizalı satır (saat | değer + cihaz · nabız | sınıf) */
+#fh-detail .fh-bp-count { margin: 4px 0 0; font-size: .8rem; }
+#fh-detail .fh-bp-day { margin: 16px 0 2px; font-size: .85rem; color: var(--sea-muted); font-weight: 600; }
+#fh-detail .fh-bp-row {
+  display: grid; grid-template-columns: 3.2em 1fr auto; align-items: center; gap: 10px;
+  border-top: 1px solid var(--sea-line); padding: 10px 0; min-height: 44px;
+}
+#fh-detail .fh-bp-row time { font: 500 .9rem "IBM Plex Mono",monospace; color: var(--sea-muted); }
+#fh-detail .fh-bp-row span { display: grid; min-width: 0; }
+#fh-detail .fh-bp-row strong { font: 600 1.15rem/1.3 "IBM Plex Sans",sans-serif; }
+#fh-detail .fh-bp-row small { color: var(--sea-muted); font-size: .78rem; overflow-wrap: anywhere; }
+#fh-detail .fh-bp-cat { font-style: normal; font-size: .78rem; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+#fh-detail .fh-bp-cat.is-optimal { color: #5bc08a; background: rgba(91,168,125,.14); }
+#fh-detail .fh-bp-cat.is-normal { color: #5cb8e8; background: rgba(56,189,248,.12); }
+#fh-detail .fh-bp-cat.is-warn { color: #e3a343; background: rgba(212,148,58,.15); }
+#fh-detail .fh-bp-cat.is-danger { color: #e0675b; background: rgba(204,88,76,.16); }
+#fh-detail .fh-bp-cat.is-muted { color: var(--sea-muted); }
+html[data-theme="weather_sunny"] #fh-detail .fh-bp-cat.is-optimal { color: #2f7a52; }
+html[data-theme="weather_sunny"] #fh-detail .fh-bp-cat.is-normal { color: #1f6f99; }
+html[data-theme="weather_sunny"] #fh-detail .fh-bp-cat.is-warn { color: #8a5a10; }
+html[data-theme="weather_sunny"] #fh-detail .fh-bp-cat.is-danger { color: #a22935; }

@@ -218,6 +218,11 @@ module.exports = async page => {
     try {
       VitalArcCardio.init({getAuth:()=>state.auth,escapeHtml});
       VitalArcCardio.getBpLogs=()=>rows;
+      VitalArcHealthDetail.open("bp");
+      const det=document.querySelector("#fh-detail");
+      if (det.querySelectorAll(".fh-bp-row").length!==38 || det.querySelectorAll(".fh-bp-day").length!==1 || !det.querySelector(".fh-bp-cat").textContent.includes("Optimal") || !det.textContent.includes("Elle · nabız 60"))
+        throw Error("Tansiyon listesi");
+      det.close?.();
       readHealthRows=async()=>rows;
       let result;
       arPdfFromJpegs=(pages,title)=>{result=original[2](pages,title);return result;};

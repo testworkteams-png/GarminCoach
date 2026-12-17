@@ -227,12 +227,30 @@ window.VitalArcHealthDetail = (() => {
     }
     if (state.bpLoadError) return "<p>Ölçümler alınamadı.</p>";
     const records = VitalArcCardio.getBpLogs();
-    const label = r => VitalArcCardio.bpDevice(r).long;
+    const label = r => VitalArcCardio.bpDevice(r).short;
     const plan = VitalArcBpDoctor.loadPlan();
     return (plan && plan.start<=today() && today()<shiftIsoDate(plan.start,7) ? card("Haftalık plan",["M","E"].map(s=>row(s==="M"?"Bugün · Sabah":"Bugün · Akşam",
       records.filter(r=>{const x=VitalArcBpDoctor.slotOf(Date.parse(r.measured_at));return x.day===today() && x.slot===s;}).length+" ölçüm")).join("")) : "")+
       action("section:bp","Tansiyon")+action("graph:bp","Ayrıntılı grafik")+action("plan","Haftalık plan")+action("pdf","Doktor raporu")+
-      sources(records,label)+records.filter(r=>!source || label(r)===source).map(r=>row(fmtIstanbulDateTime(r.measured_at)+" · "+label(r),r.systolic+"/"+r.diastolic)).join("");
+      sources(records,label)+bpList(records.filter(r=>!source || label(r)===source),label);
+  }
+  // v389 — Tansiyon listesi gün başlıklı; her satır aynı düzen: saat | değer + cihaz · nabız | sınıf.
+  function bpList(records,label) {
+    if (!records.length) return "<p>Kayıt yok.</p>";
+    const dayName = d => {
+      const long = new Date(d+"T12:00:00Z").toLocaleDateString("tr-TR",{day:"numeric",month:"long",weekday:"long",timeZone:"UTC"});
+      return d===today() ? "Bugün · "+long : d===shiftIsoDate(today(),-1) ? "Dün · "+long : long;
+    };
+    let last = "";
+    return `<p class="fh-bp-count">${records.length} ölçüm</p>`+records.map(r=>{
+      const d = dateOf(r.measured_at), cat = VitalArcCardio.classifyBp(r.systolic,r.diastolic);
+      const head = d===last ? "" : `<h4 class="fh-bp-day">${e(dayName(d))}</h4>`;
+      last = d;
+      const sub = [label(r),r.pulse_bpm!=null ? "nabız "+r.pulse_bpm : ""].filter(Boolean).join(" · ");
+      return head+`<div class="fh-bp-row"><time>${e(getIstanbulClockStr(r.measured_at))}</time>`+
+        `<span><strong>${e(r.systolic+"/"+r.diastolic)}</strong><small>${e(sub)}</small></span>`+
+        `<em class="fh-bp-cat is-${e(cat.cls)}">${e(cat.label)}</em></div>`;
+    }).join("");
   }
   function sources(records,label) {
     const names = ["",...new Set(records.map(label))];
