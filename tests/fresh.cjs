@@ -6,7 +6,7 @@ const fs = require("node:fs");
 (async () => {
   const browser = await chromium.launch({ channel: "chrome" });
   try {
-    const page = await browser.newPage({ reducedMotion: "reduce", serviceWorkers: "block", viewport: { width: 390, height: 844 } });
+    const page = await browser.newPage({ reducedMotion: "reduce", serviceWorkers: "block", timezoneId: "Europe/Istanbul", viewport: { width: 390, height: 844 } });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     let enabled = false;

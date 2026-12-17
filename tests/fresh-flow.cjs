@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 module.exports = async (query,group,code)=>{
   const browser = await chromium.launch({channel:"chrome"});
   try {
-    const context = await browser.newContext({reducedMotion:"reduce",viewport:{width:320,height:844}});
+    const context = await browser.newContext({reducedMotion:"reduce",timezoneId:"Europe/Istanbul",viewport:{width:320,height:844}});
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror",e=>errors.push(e.message));

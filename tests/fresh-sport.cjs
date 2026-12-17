@@ -163,7 +163,7 @@ module.exports = async page => {
     f.minutes.value="30"; f.start.value="23:59"; f.km.value="5"; f.sets.value="3";
     form.dispatchEvent(new Event("input"));
     check(!form.checkValidity(),"Gelecek");
-    f.date.value=shiftIsoDate(getIstanbulTodayIso(),-1);
+    f.date.value=shiftIsoDate(getIstanbulTodayIso(),-2); // -1 gün 23:59 + 30 dk, 00:00–00:29 arasında geleceğe düşer
     form.dispatchEvent(new Event("input"));
     const tick = ()=>new Promise(resolve=>setTimeout(resolve,0));
     form.requestSubmit();

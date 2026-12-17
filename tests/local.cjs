@@ -25,7 +25,7 @@ async function run() {
       assert.equal(probe.status,name==="store-webhook" ? 503 : 401,name+" HTTP "+probe.status);
     }
     for (const brand of ["garmin","samsung","fitbit"]) {
-      const page = await browser.newPage({serviceWorkers:"block",viewport:{width:390,height:844}});
+      const page = await browser.newPage({serviceWorkers:"block",timezoneId:"Europe/Istanbul",viewport:{width:390,height:844}});
       const external = [];
       await page.route("**/*", route => {
         const url = new URL(route.request().url());
