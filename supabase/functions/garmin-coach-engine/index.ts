@@ -25,7 +25,9 @@ import {
   istanbulNow,
   pruneNotifications,
   describedCopy,
+  lockCopySupported,
   privatePushCopy,
+  privateTokenData,
   pushCopy,
   quietExempt,
   retireOlder,
@@ -2467,6 +2469,7 @@ async function sendUserNotification(
       const copy = describedCopy(pushCopy(String(notif.title || "VitalArc"), String(notif.body || ""), push), notif.type, inserted?.payload || notif.payload);
       // v382 — Kilit ekranı için türe göre değersiz açıklama (ad, ölçüm değeri yok).
       const privCopy = privatePushCopy(notif.type, inserted?.payload || notif.payload);
+      const lockOk = tokens.some((tk: any) => tk.private_preview) ? await lockCopySupported(supabase, userId) : false;
       const flatData: Record<string, string> = {
         type: notif.type,
         channel: notif.channel || "workouts_reports",
@@ -2508,9 +2511,8 @@ async function sendUserNotification(
               message: {
                 token: tk.fcm_token,
                 // v384 — Gizli önizleme: telefonda tam metin; kilit ekranı için değersiz public_* (APK v1.0.73+ kullanır).
-                data: tk.private_preview
-                  ? { ...flatData, public_title: privCopy.title, public_body: privCopy.short }
-                  : flatData,
+                // v390 — Eski APK'da tümüyle değersiz metin (public_* okunmadığı için kilit ekranında değer görünmesin).
+                data: tk.private_preview ? privateTokenData(flatData, privCopy, lockOk) : flatData,
                 android: { priority: "high" },
               },
             }),
@@ -2778,7 +2780,8 @@ function yerelGunlukYorumOlustur(bio: any, weather: any, flags: any[], ist: Ista
     morning_coach_note: morningNote,
     strength_prescription: strengthRec,
     evening_walk_plan: `${aqiNote} Öneri: ${weather?.clothing_advice ?? "Hafif katmanlı giyim."}`,
-    actions: [strengthRec.split(/(?<=[.;])\s+/)[0], weather?.dial_level === "KIRMIZI" ? "Akşam açık hava yerine evde hafif hareket seç." : "Akşam 30–40 dk tempolu yürüyüş yap."],
+    actions: [strengthRec.split(/(?<=[.;])\s+/)[0], weather?.dial_level === "KIRMIZI" ? "Akşam açık hava yerine evde hafif hareket seç."
+      : hasAlert || score < 55 ? "Akşam kısa ve hafif bir yürüyüş yeterli." : "Akşam 30–40 dk tempolu yürüyüş yap."],
     source: "LOCAL_DETERMINISTIC",
   };
 }
@@ -4981,8 +4984,9 @@ JSON döndür: {"ai_executive_summary": "...", "weekly_schedule": [{"day":"Pazar
       // v384 — Kısa bilgi: antrenman sayısı ve mesafe, ortalamalar, odak.
       push: {
         title: `📊 Haftan: ${cardioActs.length + strengthActs.length} antrenman${totalKm > 0 ? ` · ${String(totalKm).replace(".", ",")} km` : ""}`,
-        line1: `Hazırlık ort. ${readyCur} · HRV ${hrvCur} · Nabız ${rhrCur}`,
-        line2: readyCur < 70 ? "Odak: uyku süresi." : execSummary,
+        // v390 — Verisi olmayan ölçü (avg 0) yazılmaz; hazırlık yoksa odak satırı özetten gelir.
+        line1: [readyCur ? `Hazırlık ort. ${readyCur}` : "", hrvCur ? `HRV ${hrvCur}` : "", rhrCur ? `Nabız ${rhrCur}` : ""].filter(Boolean).join(" · ") || execSummary,
+        line2: readyCur && readyCur < 70 ? "Odak: uyku süresi." : execSummary,
       },
     });
   }

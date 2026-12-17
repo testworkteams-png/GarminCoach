@@ -166,6 +166,19 @@ export function privatePushCopy(type: string, payload?: any): { title: string; s
   }
 }
 
+// v390 — Gizli önizlemeli telefona tam metin yalnız kilit ekranında public_* gösteren APK'ya (v1.0.73, sürüm kodu
+// 173+; kod = 100 + derleme sırası) gider. Eski APK public_* alanını yok sayar; ona eskisi gibi değersiz metin gider.
+export const LOCK_COPY_MIN_APK = 173;
+export async function lockCopySupported(supabase: any, userId: string): Promise<boolean> {
+  const { data } = await supabase.from("athlete_settings").select("client_info,client_info_apk").eq("user_id", userId).maybeSingle();
+  return Number(data?.client_info_apk?.apk_code || data?.client_info?.apk_code || 0) >= LOCK_COPY_MIN_APK;
+}
+export function privateTokenData(flat: Record<string, string>, priv: { title: string; short: string; full: string }, supported: boolean) {
+  return supported
+    ? { ...flat, public_title: priv.title, public_body: priv.short }
+    : { ...flat, title: priv.title, short_body: priv.short, full_body: priv.full, summary_text: "VitalArc" };
+}
+
 // v382 — Her bildirim açıklamalı: kısa satır boş kalırsa türün değersiz açıklaması kullanılır.
 export function describedCopy(copy: { title: string; short: string; full: string }, type: string, payload?: any) {
   return copy.short ? copy : privatePushCopy(type, payload);

@@ -14,7 +14,9 @@ import {
   cappedPushesToday,
   pruneNotifications,
   describedCopy,
+  lockCopySupported,
   privatePushCopy,
+  privateTokenData,
   pushCopy,
   retireOlder,
 } from "../_shared/notif-rules.ts";
@@ -489,6 +491,7 @@ async function sendFcmAndInAppNotification(
     const auth = await getFcmAccessToken(fcmSa);
     if (auth) {
       const notifIdStr = deterministicNotifId(`ai:${dateStr}:${insight.id}`);
+      const lockOk = visiblePreviews.size < tokenSet.size ? await lockCopySupported(supabase, userId) : false;
       const results = await Promise.allSettled(
         Array.from(tokenSet).map(async (tk) => {
           const visible = visiblePreviews.has(tk);
@@ -498,14 +501,13 @@ async function sendFcmAndInAppNotification(
             body: JSON.stringify({
               message: {
                 token: tk,
-                data: {
+                // v384 — Telefonda tam metin; gizli önizlemede kilit ekranı için değersiz public_* (v390: eski APK'da tümüyle değersiz).
+                data: ((d: Record<string, string>) => visible ? d : privateTokenData(d, privCopy, lockOk))({
                   type: "AI_INSIGHT",
                   channel: "ai_insights",
-                  // v384 — Telefonda tam metin; gizli önizlemede kilit ekranı için değersiz public_*.
                   title: copy.title,
                   short_body: shortBody,
                   full_body: fullBody,
-                  ...(visible ? {} : { public_title: privCopy.title, public_body: privCopy.short }),
                   summary_text: forceTest ? "AI Özeti (Test)" : "AI Özeti",
                   tab: "weekly",
                   mode: "daily",
@@ -513,7 +515,7 @@ async function sendFcmAndInAppNotification(
                   insight_id: String(insight.id || ""),
                   notification_id: notificationIdStr,
                   notif_id: notifIdStr,
-                },
+                }),
                 android: { priority: "high" },
               },
             }),

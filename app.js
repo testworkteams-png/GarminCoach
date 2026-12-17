@@ -1777,7 +1777,8 @@ function renderHomeLiveCockpit(latest) {
     const stepTone = () => {
       if (todayRec.log_date !== getIstanbulTodayIso() || todayRec.steps == null) return null;
       if (todayStepPct >= 100) return "good";
-      const h = new Date().getHours() + new Date().getMinutes() / 60;
+      const [hh, mm] = getIstanbulClockStr(new Date().toISOString()).split(":").map(Number); // v390 — İstanbul saati
+      const h = hh + mm / 60;
       if (h < 10) return null; // sabah erken: yorum yok
       const pace = Math.min(100, Math.max(0, ((h - 8) / 14) * 100));
       return band(todayStepPct, pace, pace * 0.6);
@@ -1796,10 +1797,12 @@ function renderHomeLiveCockpit(latest) {
     const TONE_WORD = { good: "İyi", warn: "Dikkat", bad: "Zayıf" };
     picked.forEach((v) => { v.tone = TONES[v.key]?.() || null; });
     // Bugünün fırsatı: en zayıf ölçü (tansiyon/EKG ikaz sistemine bırakılır), tek satır öneri.
+    // v390 — Hazırlık ≥70 iken "Bugün için" adımı orta yoğunluk önerir; nabız/HRV satırı onunla çelişmesin.
+    const readyOk = latest?.log_date === getIstanbulTodayIso() && Number(latest?.readiness_score) >= 70;
     const OPP_TIP = {
       sleep: "Bu gece 30 dk erken yatmayı dene.",
-      hr: "Nabzın her zamankinden yüksek; bugün yüklenmeyi hafif tut.",
-      hrv: "Toparlanma düşük; yoğun antrenman yerine hafif hareket seç.",
+      hr: readyOk ? "Nabzın her zamankinden yüksek; antrenmanda zorlanırsan tempoyu düşür." : "Nabzın her zamankinden yüksek; bugün yüklenmeyi hafif tut.",
+      hrv: readyOk ? "Toparlanma biraz düşük; antrenmanda zorlanırsan tempoyu düşür." : "Toparlanma düşük; yoğun antrenman yerine hafif hareket seç.",
       bb: "Enerjin düşük; gün içinde kısa bir mola ver.",
       stress: "Stres yüksek; 2 dakikalık sakin nefes dene.",
       resp_spo2: "Gece oksijeni düşük göründü; saatin bileğe tam oturduğundan emin ol.",
