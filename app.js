@@ -9106,12 +9106,16 @@ function updateGarminOnboardingBanner() {
   const brand = String(state.settings?.device_brand || "garmin").toLowerCase();
   const integ = state.integration;
   const isHc = brand === "samsung" || brand === "fitbit" || integ?.provider === "health_connect";
+  // v393 — Yanlış marka düğmesi seçili markayı söyler (önce yalnız Garmin dalında ayarlanıyordu, HC kartında "Garmin" kalıyordu).
+  const notMineBtn = document.getElementById("garmin-setup-not-garmin");
+  if (notMineBtn) notMineBtn.textContent = `Saatim ${isHc ? (brand === "fitbit" ? "Fitbit" : "Samsung") : "Garmin"} değil`;
 
   if (isHc) {
     const nativeOk = Boolean(window.VitalArcHC?.isNativeAvailable?.());
     const hcStatus = nativeOk ? window.VitalArcHC?.getStatus?.() : null;
     const isConnected = integ?.connection_status === "CONNECTED" && (!nativeOk || hcStatus?.has_core_permissions);
     banner.classList.toggle("hidden", isConnected);
+    notMineBtn?.classList.remove("hidden");
     if (!isConnected) {
       if (titleEl) titleEl.textContent = brand === "fitbit" ? "Fitbit / Health Connect Bağlantısı Bekleniyor" : "Samsung / Health Connect Bağlantısı Bekleniyor";
       if (subEl) {
@@ -9129,7 +9133,7 @@ function updateGarminOnboardingBanner() {
   }
   if (titleEl) titleEl.textContent = "Garmin Saat Bağlantısı Bekleniyor";
   // v162 — Yanlış marka ile kayıt olan kullanıcı tek dokunuşla marka ayarına gidebilsin.
-  document.getElementById("garmin-setup-not-garmin")?.classList.toggle("hidden", Boolean(integ?.has_garmin_key));
+  notMineBtn?.classList.toggle("hidden", Boolean(integ?.has_garmin_key));
   if (subEl) {
     subEl.textContent =
       "Kendi Garmin API anahtarınızı bağladığınızda sabah uyku özetiniz, antrenman sonrası raporunuz ve aylık CEO bilançonuz otomatik akmaya başlar.";
