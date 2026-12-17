@@ -21,6 +21,7 @@
     "local:accounts": "python3 -B scripts/local/lab.py accounts",
     "test:release": "npm run test:all && npm run local:setup && npm run test:local",
     "local:stop": "sh scripts/local_supabase.sh stop",
+    "test:visual": "node tests/local.cjs --visual",
     "test:local": "sh scripts/local_supabase.sh test",
     "cap:init": "npx cap add android",
     "cap:sync": "npx cap sync android",

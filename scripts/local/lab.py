@@ -75,6 +75,8 @@ def prepare(folder, env):
     html = re.sub(r'  <(?:meta http-equiv="Content-Security-Policy"|link [^>]*https://)[^>]*>', '', index.read_text())
     html = html.replace('<title>', '<title>[YEREL] ').replace('Tekrar hoş geldin', 'Yerel test · Sentetik veriler')
     html = html.replace('<script>', '<script type="text/plain">').replace('id="auth-google-btn"', 'disabled id="auth-google-btn"')
+    buttons = "".join(f'<button type="button" class="btn" data-demo="{b}">{b.title()}</button>' for b in brands)
+    html = html.replace('<div id="auth-error-msg"', f'<div class="auth-tabs" id="demo-login" style="grid-template-columns:repeat(3,1fr);gap:4px">{buttons}</div><div id="auth-error-msg"')
     index.write_text(html)
     for file in web.glob("*.js"):
         text = re.sub(r'https://[a-z0-9]+\.supabase\.co\b', api, file.read_text())
@@ -84,6 +86,28 @@ def prepare(folder, env):
         text = text.replace('auth: { storage: authStorageAdapter },', '''auth: { storage: authStorageAdapter },
   global: { fetch: (url, opts) => fetch(String(url).replace(SUPABASE_URL + "/functions/v1/", "/functions/v1/"), opts) },''')
         file.write_text(text)
+    # Yalnız geçici web kopyasında. Oturumu uygulamanın kendi giriş akışı tamamlar.
+    with (web/"app.js").open("a") as app:
+        app.write("""
+document.getElementById("demo-login").addEventListener("click", async event => {
+  const brand = event.target.closest("[data-demo]")?.dataset.demo;
+  if (!brand) return;
+  const buttons = document.querySelectorAll("#demo-login button");
+  buttons.forEach(b => b.disabled = true);
+  setAuthError("");
+  try {
+    const response = await fetch("/demo-login/" + brand, {
+      method: "POST", headers: {apikey: SUPABASE_PUBLISHABLE_KEY}
+    });
+    if (!response.ok) throw Error();
+    await completeAuthSuccess(await response.json(), false);
+  } catch {
+    setAuthError("Yerel demo girişi başarısız. Yerel Supabase ve test hesaplarını kontrol et.");
+  } finally {
+    buttons.forEach(b => b.disabled = false);
+  }
+});
+""")
     shutil.copy("scripts/local/server.ts", folder)
     shutil.copytree("supabase/functions/_shared", folder/"_shared")
     imports, routes = [], []
@@ -110,8 +134,8 @@ def serve(test):
     with tempfile.TemporaryDirectory() as tmp:
         prepare(Path(tmp), env)
         cmd = ["deno","run","--cached-only","--no-lock","--no-prompt","--node-modules-dir=none",
-               "--allow-read=www", "--allow-env",
-               f"--allow-net=127.0.0.1:{port},127.0.0.1:54321", "server.ts", str(port)]
+               f"--allow-read=www,{accounts}", "--allow-env",
+               f"--allow-net=127.0.0.1:{port},127.0.0.1:54321", "server.ts", str(port), str(accounts)]
         server = subprocess.Popen(cmd, cwd=tmp, env={**env, "HOME":str(home), "PATH":os.environ["PATH"],
                                                      "DENO_NO_UPDATE_CHECK":"1"})
         try:

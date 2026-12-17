@@ -2,22 +2,30 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const site = "http://127.0.0.1:4174";
+const visual = process.argv.includes("--visual");
+const site = visual ? "http://127.0.0.1:4173" : "http://127.0.0.1:4174";
 const api = "http://127.0.0.1:54321";
-const accounts = JSON.parse(fs.readFileSync(process.env.HOME + "/.local/vitalarc/local/accounts.json"));
+const accounts = visual ? null : JSON.parse(fs.readFileSync(process.env.HOME + "/.local/vitalarc/local/accounts.json"));
 const engine = site + "/functions/v1/garmin-coach-engine";
 
 async function run() {
   const browser = await chromium.launch({ channel:"chrome" });
   try {
-    assert.equal(Object.keys(accounts).length,3);
+    const shots = visual && fs.mkdtempSync("/private/tmp/vitalarc-ui-");
+    const loginUrl = site + "/demo-login/";
+    for (const [method,brand,origin,expected] of [
+      ["GET","garmin",site,403],["POST","garmin","https://example.invalid",403],
+      ["POST","unknown",site,404]
+    ]) {
+      const result = await fetch(loginUrl + brand,{method,headers:{origin}});
+      assert.equal(result.status,expected,"Yerel demo girişi denetimi. local:app güncel olmalı.");
+    }
     for (const name of ["garmin-coach-engine","ai-insights-engine","parse-lab-report","parse-scale-screenshot","store-webhook"]) {
       const probe = await fetch(site+"/functions/v1/"+name,{method:"POST",body:JSON.stringify({action:"getIntegrationStatus"})});
       assert.equal(probe.status,name==="store-webhook" ? 503 : 401,name+" HTTP "+probe.status);
     }
-    for (const [email,password] of Object.entries(accounts)) {
-      const brand = email.split("@")[0];
-      const page = await browser.newPage({serviceWorkers:"block"});
+    for (const brand of ["garmin","samsung","fitbit"]) {
+      const page = await browser.newPage({serviceWorkers:"block",viewport:{width:390,height:844}});
       const external = [];
       await page.route("**/*", route => {
         const url = new URL(route.request().url());
@@ -38,11 +46,21 @@ async function run() {
         return Promise.race([violation,new Promise(resolve=>setTimeout(resolve,1000))]);
       });
       assert.equal(blocked,"connect-src");
-      await page.fill("#login-username",email,{timeout:8000});
-      await page.fill("#login-password",password);
-      const login = page.waitForResponse(r=>r.url()===engine && r.request().postDataJSON()?.action==="loginUser");
-      await page.click("#auth-login-btn");
-      const res = await login;
+      if (!visual) {
+        // Normal parola akışı da ayrı bir tarayıcı oturumunda sınanır.
+        const email = brand + "@vitalarc.test";
+        await page.fill("#login-username",email,{timeout:8000});
+        await page.fill("#login-password",accounts[email]);
+        const login = page.waitForResponse(r=>r.url()===engine && r.request().postDataJSON()?.action==="loginUser");
+        await page.click("#auth-login-btn");
+        assert.equal((await login).status(),200);
+        await page.waitForSelector("#auth-gate-overlay",{state:"hidden",timeout:10000});
+        await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
+        await page.reload();
+      }
+      const demo = page.waitForResponse(r=>r.url()===loginUrl+brand,{timeout:10000});
+      await page.click('[data-demo="'+brand+'"]',{timeout:8000});
+      const res = await demo;
       assert.equal(res.status(),200,brand+" giriş HTTP "+res.status());
       const {session,user} = await res.json();
       const headers = {Authorization:"Bearer "+session.access_token,apikey:res.request().headers().apikey};
@@ -70,11 +88,18 @@ async function run() {
       await page.waitForSelector('[data-vital="today_live"]',{timeout:5000});
       await page.waitForFunction(value=>document.querySelector('[data-vital="today_live"]')
         ?.textContent.includes(value),steps.toLocaleString("tr-TR"),{timeout:6000});
+      if (visual) {
+        const skip = page.locator("[data-ob-skip]:visible").first();
+        if (await skip.isVisible()) await skip.click();
+        await page.waitForSelector("#va-onboarding",{state:"hidden",timeout:5000});
+        await page.screenshot({path:shots+"/"+brand+".png",animations:"disabled"});
+      }
       assert.deepEqual(errors,[]);
       assert.deepEqual(external,[]);
       console.log(brand+" · giriş, profil, Edge ve 7 tablo RLS geçti.");
       await page.close();
     }
+    if (visual) console.log("Giriş sonrası görüntüler",shots);
   } finally { await browser.close(); }
 }
 run().catch(err=>{ console.error(err.message); process.exitCode=1; });

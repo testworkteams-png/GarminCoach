@@ -17,6 +17,22 @@ Deno.serve({hostname:"127.0.0.1",port}, async req => {
   if (req.headers.get("host") !== host || (origin && origin !== "http://" + host))
     return new Response(null, {status:403});
   const path = new URL(req.url).pathname;
+  const demo = /^\/demo-login\/(garmin|samsung|fitbit)$/.exec(path);
+  if (demo) {
+    if (req.method !== "POST" || origin !== "http://" + host)
+      return new Response(null, {status:403});
+    const identifier = demo[1] + "@vitalarc.test";
+    const password = JSON.parse(await Deno.readTextFile(Deno.args[1]))[identifier];
+    if (!password) return new Response(null, {status:503});
+    const engine = "/functions/v1/garmin-coach-engine";
+    const result = await handlers.get(engine)!(new Request("http://" + host + engine, {
+      method:"POST", headers:{"Content-Type":"application/json",origin},
+      body:JSON.stringify({action:"loginUser",identifier,password})
+    }));
+    return new Response(result.body, {status:result.status,headers:{
+      "Content-Type":"application/json","Cache-Control":"no-store"
+    }});
+  }
   const fn = handlers.get(path);
   if (fn) return fn(req);
   const file = path === "/" ? "index.html" : path.slice(1);
