@@ -41,6 +41,8 @@ const ACT = {
     return "Tartı hatırlatması 1 dk sonra.";
   },
   reboot: () => { const at = Date.now() + 300000; fresh([BP(at), WATER(at + 1000)]); return "5 dk sonrasına kuruldu. Şimdi cihazı yeniden başlat."; },
+  bpDone: () => { window.GarminNativeNotif.cancelReminderSnoozes(JSON.stringify({ FRESH_BP: Date.now() })); return "Tansiyon ölçüldü bilgisi gönderildi."; },
+  logout: () => { window.GarminNativeNotif.cancelReminderSnoozes("*"); return "Çıkış bilgisi gönderildi."; },
   clear: () => {
     const n = window.GarminNativeNotif;
     queued = [];

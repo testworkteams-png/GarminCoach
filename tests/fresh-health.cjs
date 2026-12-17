@@ -78,8 +78,15 @@ module.exports = async page => {
           let freshJson = null;
           const before = schedules;
           window.GarminNativeNotif.scheduleFreshReminders = json=>{freshJson=JSON.parse(json);};
+          const snoozeCalls = [];
+          window.GarminNativeNotif.cancelReminderSnoozes = arg=>snoozeCalls.push(arg);
           await FreshReminders.sync();
           check(Array.isArray(freshJson) && freshJson.length && schedules===before,"APK hatırlatma listesi");
+          const doneArg = JSON.parse(snoozeCalls[0] || "{}");
+          check(snoozeCalls.length===1 && ["FRESH_BP","FRESH_MOVE"].every(k=>Number.isFinite(doneArg[k])),"Erteleme iptal bilgisi");
+          FreshReminders.reset();
+          check(snoozeCalls[1]==="*","Çıkışta erteleme iptali");
+          await FreshReminders.sync();
           const bpItem = freshJson.find(x=>x.type==="FRESH_BP");
           check(bpItem && bpItem.title.startsWith("🩺") && JSON.parse(JSON.parse(bpItem.route).fr_keys).length,"Tansiyon Ölç rotası");
           // v386 — Fresh'te ilaç hatırlatması APK köprüsüne gider (Fresh listesine değil).

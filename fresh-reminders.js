@@ -44,6 +44,17 @@ window.FreshReminders = (() => {
       last && p.water!=="fixed" ? last+Number(p.water)*60000 : at(today(),p.time);
     return when>last && getIstanbulIsoForDate(when)===today() ? when : null;
   }
+  // v395 — APK'daki "30 dk sonra" ertelemesi, iş ertelemeden sonra yapıldıysa (ölçüm, su kaydı, hedef, susturma) iptal edilir.
+  function doneTimes() {
+    const p = prefs(), now = Date.now(), day = today();
+    const bp = VitalArcCardio.getBpLogs().filter(r=>getIstanbulIsoForDate(r.measured_at)===day)
+      .map(r=>Math.max(Date.parse(r.created_at)||0,Date.parse(r.measured_at)||0));
+    const done = {FRESH_BP:Math.max(0,...bp)};
+    if (state.waterLoaded && state.hydrationDay===day) done.FRESH_WATER = waterTime(p,state.lastWaterAt || 0) ? state.lastWaterAt || 0 : now;
+    const left = movement(p.clock);
+    done.FRESH_MOVE = !p.move || left!=null && left<=0 ? now : 0;
+    return done;
+  }
   function tasks(day) {
     const result = [], p = prefs(), bp = VitalArcReminders.load(), plan = VitalArcBpDoctor.loadPlan();
     const add = (kind,time,label,version="",id="") => {
@@ -305,6 +316,7 @@ window.FreshReminders = (() => {
       if (nativeScale()) scheduleNativeScale();
       const notifications = groups(Date.now());
       if (nativeFresh()) {
+        native().cancelReminderSnoozes?.(JSON.stringify(doneTimes()));
         native().scheduleFreshReminders(JSON.stringify(notifications.map(n=>({
           at:n.schedule.at.getTime(), type:n.extra.type, title:n.title, body:n.body,
           route:JSON.stringify({type:n.extra.type,fr_keys:JSON.stringify(n.extra.keys)})
@@ -330,6 +342,7 @@ window.FreshReminders = (() => {
     field("next").textContent=field("motion").textContent=info.textContent=status.textContent="";
     const L = plugin();
     if (nativeFresh()) native().scheduleFreshReminders("[]");
+    native()?.cancelReminderSnoozes?.("*");
     if (L) chain=chain.then(()=>clear(L,false)).catch(()=>{});
   }
   function changeFamily() {

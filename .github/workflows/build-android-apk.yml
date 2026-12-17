@@ -2259,6 +2259,7 @@ jobs:
                       }
                       JSONObject rec = new JSONObject();
                       rec.put("at", triggerAtMs);
+                      rec.put("set", System.currentTimeMillis());
                       rec.put("s", str);
                       rec.put("i", ints);
                       rec.put("l", longs);
@@ -2274,6 +2275,27 @@ jobs:
                       if (map.remove(String.valueOf(alarmId)) != null) {
                           prefs(ctx).edit().putString(KEY_SNOOZE_ALARMS, map.toString()).apply();
                       }
+                  } catch (Throwable ignored) {}
+              }
+
+              // Hatırlatma türü ertelemeler (Fresh "30 dk sonra", tansiyon tekrar ölçümü, rapor "sonra hatırlat") iptali.
+              // "*" → hepsi (çıkış/hesap değişimi). {"FRESH_BP": ms, ...} → o tür, ertelemeden sonra yapıldıysa (ölçüm, su kaydı vb.).
+              public static void cancelReminderSnoozes(Context ctx, String doneJson) {
+                  try {
+                      boolean all = doneJson == null || "*".equals(doneJson.trim());
+                      JSONObject done = all ? null : new JSONObject(doneJson);
+                      JSONObject map = new JSONObject(prefs(ctx).getString(KEY_SNOOZE_ALARMS, "{}"));
+                      List<Integer> ids = new ArrayList<>();
+                      Iterator<String> keys = map.keys();
+                      while (keys.hasNext()) {
+                          String k = keys.next();
+                          JSONObject rec = map.optJSONObject(k);
+                          JSONObject str = rec != null ? rec.optJSONObject("s") : null;
+                          if (str == null || !"report".equals(str.optString("snooze_kind"))) continue;
+                          long doneAt = all ? Long.MAX_VALUE : done.optLong(str.optString("type"), 0L);
+                          if (doneAt > rec.optLong("set", 0L)) ids.add(Integer.parseInt(k));
+                      }
+                      for (int id : ids) cancelMedSnoozeBySnoozeId(ctx, id); // alarmı iptal eder ve kaydı siler
                   } catch (Throwable ignored) {}
               }
 
@@ -5596,6 +5618,12 @@ jobs:
                   @JavascriptInterface
                   public void cancelAllMedReminders() {
                       GarminNotifHelper.cancelAllMedReminders(MainActivity.this);
+                  }
+
+                  // v1.0.73 — Hatırlatma ertelemelerini iptal: "*" ya da {"FRESH_BP": yapıldığı ms, ...}.
+                  @JavascriptInterface
+                  public void cancelReminderSnoozes(String doneJson) {
+                      GarminNotifHelper.cancelReminderSnoozes(MainActivity.this, doneJson);
                   }
 
                   @JavascriptInterface
