@@ -345,6 +345,8 @@ jobs:
               "android.permission.WAKE_LOCK",
               "android.permission.POST_NOTIFICATIONS",
               "android.permission.SCHEDULE_EXACT_ALARM",
+              # v1.0.73 — Android 13+ kurulumda kendiliğinden verilir (Play dışı dağıtım); ilaç ve hatırlatmalar esnek alarma düşmesin.
+              "android.permission.USE_EXACT_ALARM",
               "android.permission.RECEIVE_BOOT_COMPLETED",
               "android.permission.ACCESS_COARSE_LOCATION",
               "android.permission.ACCESS_FINE_LOCATION",
