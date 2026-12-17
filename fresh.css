@@ -1666,3 +1666,12 @@ html[data-family="fresh"] #home-vitals-strip .vital-tile[data-tone] strong.vital
 html[data-family="fresh"] .home-vitals-opp-btn { color: var(--sea-ink); border-left-color: var(--f-lvl-2); border-radius: 0; }
 html[data-family="fresh"] .home-vitals-opp-btn[data-tone="bad"] { border-left-color: var(--f-lvl-4); }
 html[data-family="fresh"] .home-vitals-opp-btn span { color: var(--sea-muted); }
+/* v387 — İkaz kartı: sorun başlığı + seviye, ölçü satırları, tek öneri, "Neden?" açıklaması */
+#alerts-drawer-list .fa-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#alerts-drawer-list .fa-head span { font-size: .75rem; color: #b98a1e; }
+#alerts-drawer-list .is-crit .fa-head span { color: #c2404c; }
+#alerts-drawer-list .fa-card strong small { color: var(--sea-muted); font-weight: 400; margin-left: 6px; }
+#alerts-drawer-list .fa-sub { color: var(--sea-muted); margin: 2px 0 0; }
+#alerts-drawer-list .fa-act { color: var(--sea-ink); font-weight: 600; margin-block: 10px 4px; }
+#alerts-drawer-list .fa-card details { color: var(--sea-muted); }
+#alerts-drawer-list .fa-card summary { color: var(--sea-accent); cursor: pointer; min-height: 44px; display: flex; align-items: center; }

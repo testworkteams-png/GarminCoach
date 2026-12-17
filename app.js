@@ -1177,6 +1177,19 @@ function describeRedFlag(f) {
   return `${f?.message || "Fizyolojik eşik aşıldı"}: Bugün antrenman şiddetini vücut sinyaline göre bir kademe düşür.`;
 }
 
+// v387 — İkaz sayacı ölçü değil sorun sayar: aynı kökten gelen eşik aşımları (ör. nabız, HRV, solunum, uyku stresi =
+// toparlanma) tek grupta toplanır. Kardiyo ikazları ve kritik bilinmeyen ikazlar ayrı, kalan bilinmeyenler tek grupta.
+const ALERT_CLUSTER = { RHR: "rec", HRV: "rec", RESP: "rec", SLEEP_STRESS: "rec", SKIN_TEMP: "temp", SPO2: "spo2" };
+function groupAlertItems(items) {
+  const groups = new Map();
+  items.forEach((x, i) => {
+    const key = ALERT_CLUSTER[String(x.flag?.metric || "").toUpperCase()] || (x.cardio || x.itemCrit ? `i${i}` : "other");
+    if (!groups.has(key)) groups.set(key, { key, items: [] });
+    groups.get(key).items.push(x);
+  });
+  return [...groups.values()].map((g) => ({ ...g, crit: g.items.some((x) => x.itemCrit) })).sort((a, b) => b.crit - a.crit);
+}
+
 // v167 — İkazların hangi günün verisine ait olduğu (geri bildirim: "ikazlarda tarih olmalı").
 // İkazlar en son eşitlenen günün kaydından gelir; o gün bugün değilse açıkça yazılır.
 function alertDayInfo(logDate) {
@@ -2874,7 +2887,7 @@ function renderDashboard() {
   const cardioAlerts = window.VitalArcCardio?.getActiveAlerts?.() || [];
 
   if (flags.length > 0 || cardioAlerts.length > 0) {
-    const isCritical = flags.some((f) => f.severity === "CRITICAL") || flags.length >= 3 || cardioAlerts.some((a) => a.level === "critical");
+    const isCritical = flags.some((f) => f.severity === "CRITICAL") || cardioAlerts.some((a) => a.level === "critical");
     const sig = `${getRedFlagsSignature(latest.log_date, flags)}|${cardioAlerts.map((a) => VitalArcFresh.active() ? JSON.stringify(a) : a.title).join(",")}`;
     state._activeAlertSig = sig;
     let isAcked = false;
@@ -2893,12 +2906,13 @@ function renderDashboard() {
         const idx = full.indexOf(":");
         const head = idx > 0 ? full.slice(0, idx + 1) : "";
         const body = idx > 0 ? full.slice(idx + 1) : full;
-        return { head, body, itemCrit: f?.severity === "CRITICAL" };
+        return { head, body, itemCrit: f?.severity === "CRITICAL", flag: f };
       }),
       ...cardioAlerts.map((a) => ({
         head: `${a.title}: `,
         body: a.msg,
         itemCrit: a.level === "critical",
+        cardio: true,
       })),
     ];
 
@@ -2952,7 +2966,7 @@ function renderDashboard() {
     if (alertsBtnIcon) alertsBtnIcon.classList.toggle("is-critical", isCritical);
     if (alertsCountBadge) {
       alertsCountBadge.className = `badge ${isCritical ? "badge-crit" : "badge-warn"}`;
-      alertsCountBadge.textContent = String(totalAlertsCount);
+      alertsCountBadge.textContent = String(groupAlertItems(itemsHtml).length);
     }
     if (alertsDrawerTitle) {
       alertsDrawerTitle.textContent = isCritical ? "Kritik İkazlar" : "İkazlar";

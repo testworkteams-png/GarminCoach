@@ -178,6 +178,10 @@ module.exports = async page => {
       q("#alerts-drawer [data-ack]").click();
       q("#alerts-drawer [data-ack]").click();
       check(!q("#fresh-alert").hidden,"İkaz geri alma");
+      state.biometrics[0].red_flags=[{metric:"RHR",severity:"WARN",value:53,threshold:51},{metric:"HRV",severity:"WARN",value:43,threshold:48},{metric:"RESP",severity:"WARN",value:18,threshold:18},{metric:"SLEEP_STRESS",severity:"WARN",value:40,threshold:23}];
+      renderDashboard();
+      const list=q("#alerts-drawer-list");
+      check(q("#alerts-count-badge").textContent==="1" && list.querySelectorAll("[data-ack]").length===1 && list.textContent.includes("Toparlanma eksik") && list.textContent.includes("sınırda") && !list.textContent.includes("Kalp Dengesi") && q("#alerts-drawer-title").textContent==="İkazlar","Toparlanma tek sorun");
       state.biometrics[0].red_flags=[];
       renderDashboard();
       renderSettings(true);

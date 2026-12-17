@@ -427,16 +427,44 @@ window.VitalArcHealthDetail = (() => {
     }
     return completed;
   }
+  // v387 — Sorun başına tek kart: başlık + seviye, ölçü satırları, tek öneri; açıklamalar "Neden?" altında.
+  const ALERT_TEXT = {
+    rec: ["Toparlanma eksik","Bugün yoğun antrenman yerine hafif yürüyüş ve erken uyku.","Bugün antrenmanı ertele; dinlenmeye ve uykuya öncelik ver."],
+    temp: ["Vücut ısısı yüksek","Bugün yükü hafiflet ve bol sıvı al.","Bugün dinlen ve bol sıvı al; yükselme sürerse doktora danış."],
+    spo2: ["Gece oksijeni düşük","Bugün yoğun efordan kaçın ve odayı havalandır.","Bugün yoğun efordan kaçın; düşüklük sürerse doktora danış."],
+  };
+  const METRIC = {RHR:["Dinlenik nabız"," atım/dk"],HRV:["HRV",""],RESP:["Gece solunumu"," nefes/dk"],SLEEP_STRESS:["Uyku stresi",""],SKIN_TEMP:["Deri sıcaklığı","°C"],SPO2:["Gece SpO₂",""]};
+  function metricRow(f) {
+    const m = String(f.metric).toUpperCase(), [name,unit] = METRIC[m];
+    const fmt = x => m==="SPO2" ? "%"+x : (m==="SKIN_TEMP" && x>0 ? "+" : "")+x+unit;
+    const edge = Number(f.value)===Number(f.threshold), arrow = edge ? "" : m==="HRV"||m==="SPO2" ? " ↓" : " ↑";
+    return `<div class="fh-row"><span>${e(name)}</span><strong>${e(fmt(f.value)+arrow)} <small>${edge?"sınırda":"sınır "+e(String(f.threshold))}</small></strong></div>`;
+  }
+  // Açıklama: ilk cümle(ler); sondaki eylem cümlesi karttaki tek öneriyle tekrar etmesin.
+  function why(x) {
+    const s = String(x.body).trim().split(/(?<=\.)\s+/);
+    if (s.length>1) s.pop();
+    return `<p><b>${e(METRIC[String(x.flag.metric).toUpperCase()][0])}</b> · ${e(s.join(" "))}</p>`;
+  }
+  function alertBody(g) {
+    const text = ALERT_TEXT[g.key];
+    if (!text) return g.items.map(x=>`<p>${x.cardio?"":e(x.head)+" "}${e(x.body)}</p>`).join("");
+    return (g.items.length>1?`<p class="fa-sub">${g.items.length} ölçüm kişisel sınırında veya dışında</p>`:"")+
+      g.items.map(x=>metricRow(x.flag)).join("")+
+      `<p class="fa-act">${e(text[g.crit?2:1])}</p>`+
+      `<details><summary>Neden?</summary>${g.items.map(why).join("")}</details>`;
+  }
+  function alertTitle(g) {
+    const first = g.items[0];
+    return ALERT_TEXT[g.key]?.[0] || (first.cardio ? first.head.replace(/:\s*$/,"") : g.crit ? "Kritik ikaz" : "Eşik uyarıları");
+  }
   function alerts(host,items,sig) {
     acknowledged(sig);
-    const critical = items.filter(x=>x.itemCrit);
-    const rest = items.filter(x=>!x.itemCrit);
-    const groups = critical.map(x=>[x]);
-    if (rest.length) groups.push(rest);
+    const groups = groupAlertItems(items);
     if (completed && reviewed.size < groups.length) groups.forEach((_,i)=>reviewed.add(i));
-    host.innerHTML = groups.map((group,i)=>card(group[0].itemCrit?"Kritik ikaz":"Eşik uyarıları",
-      group.map(x=>`<p>${e(x.head)} ${e(x.body)}</p>`).join("")+
-      `<button type="button" class="fr-item" data-ack="${i}">${reviewed.has(i)?"İncelendi · Geri al":"Anladım"}</button>`)).join("");
+    host.innerHTML = groups.map((g,i)=>`<section class="fm-card fa-card${g.crit?" is-crit":""}">`+
+      `<header class="fa-head"><b>${e(alertTitle(g))}</b><span>${g.crit?"Kritik":"Dikkat"}</span></header>`+alertBody(g)+
+      `<button type="button" class="fr-item" data-ack="${i}">${reviewed.has(i)?"İncelendi · Geri al":"Anladım"}</button></section>`).join("");
     host.onclick = ev => {
       const id = ev.target.dataset.ack;
       if (id==null || signature!==sig || !VitalArcFresh.active()) return;
