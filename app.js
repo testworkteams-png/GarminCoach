@@ -894,10 +894,11 @@ function renderTopbar() {
     profileSubEl.textContent = `${watchName || brandLabel} · Hazırlık ${latest?.readiness_score ?? "--"}/100`;
   }
 
-  const dashPanel = document.getElementById("tab-dashboard");
+  // v392 — Başlık açık sekmeye göre: hesap değişiminde çıkış "Ana Ekran" yazar, sekme ise yerinde kalabilir.
+  const activeTab = document.querySelector(".tab-panel.active")?.id?.replace(/^tab-/, "");
   const titleEl = document.getElementById("page-title");
-  if (titleEl && dashPanel?.classList.contains("active")) {
-    titleEl.textContent = getDashboardDateTitle();
+  if (titleEl && TAB_TITLES[activeTab]) {
+    titleEl.textContent = activeTab === "dashboard" ? getDashboardDateTitle() : TAB_TITLES[activeTab];
   }
 
   if (s) {
