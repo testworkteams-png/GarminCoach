@@ -435,6 +435,11 @@ window.VitalArcHealthDetail = (() => {
     if (markedAll) return;
     markedAll = true;
     completed = true;
+    save();
+  }
+  // v390 — Onay imzasıyla yerelde saklanır (çıkışta silinen ortak anahtar); imza gün ve uyarılarla değişince sıfırlanır.
+  function save() {
+    try { localStorage.setItem(ALERT_ACK_STORAGE_KEY, JSON.stringify({sig:signature,r:[...reviewed],all:completed,m:markedAll})); } catch (_) {}
   }
   function acknowledged(sig) {
     if (signature !== sig) {
@@ -442,6 +447,10 @@ window.VitalArcHealthDetail = (() => {
       reviewed.clear();
       completed = false;
       markedAll = false;
+      try {
+        const v = JSON.parse(localStorage.getItem(ALERT_ACK_STORAGE_KEY) || "null");
+        if (v?.sig === sig) { v.r.forEach(i=>reviewed.add(i)); completed = !!v.all; markedAll = !!v.m; }
+      } catch (_) {}
     }
     return completed;
   }
@@ -489,6 +498,7 @@ window.VitalArcHealthDetail = (() => {
       const i = Number(id);
       if (reviewed.has(i)) reviewed.delete(i); else reviewed.add(i);
       completed = reviewed.size===groups.length;
+      save();
       renderDashboard();
     };
   }

@@ -162,6 +162,8 @@ module.exports = async page => {
       check(!view.acknowledged("s"),"Kısmi onay");
       host.querySelector('[data-ack="1"]').click();
       check(view.acknowledged("s"),"Toplu inceleme");
+      view.acknowledged("x"); // v390 — başka imzaya geçip dönmek sayfa yenilemesi gibi depodan okur
+      check(view.acknowledged("s") && JSON.parse(localStorage.getItem(ALERT_ACK_STORAGE_KEY)).sig==="s","Yenilemede onay kalır");
       host.querySelector("button").click();
       check(!view.acknowledged("s"),"Geri alma");
       host.replaceChildren();
