@@ -5,7 +5,7 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Yerel web v401** · `sw.js` → `vitalarc-shell-v401`, `app-updater.js` → `v401`. Denge üst bölümü ve Bugün düzeni yenilendi. Canlı web v398 ve APK v1.0.73 değişmedi.
+- **Yerel web v402** · `sw.js` → `vitalarc-shell-v402`, `app-updater.js` → `v402`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
@@ -49,6 +49,12 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
+
+**18 Aralık · Ufuk v402** — Son kullanıcı kararıyla toplam üç tasarım var. Sen → Kişiselleştirme → Tema ve görünüm → Tasarım menüsünde Profesyonel, Fresh ve Ufuk yer alır. Doğrulanmış sahip ve Fresh beta erişimi korunur. Hesap bazlı `denge` tercihi ilk doğrulamada `ufuk` olur. `ufuk.css` önceki `denge.css` dosyasının yerini alır. Yeni `ufuk.js` ile iki dosya SW ve Android kabuğuna dahil. Fresh altyapısı ve `data-ufuk` birlikte kullanılır. Bugün hazırlık halkası ve haftalık karşılaştırma, dokununca uyku ve hazırlık ayrıntıları, sıradaki iş ve genişleyen plan, düzenlenebilir ölçümler ve su kaydı. Üst bilgi açılınca manzara kapanır. Ana ekranda hazırlık başlığa sabitlenir. Kayıtlı kart sıraları silinmez.
+
+**Otomatik manzara** — İstanbul saatinde 06/10/17/20 geçişleri, güne göre göl, kıyı veya orman, mevcut tema motorunun hava kodu ve hazırlık puanına göre renk doygunluğu. Puan yoksa nötr, hava kodu yoksa yağış ve güneş gösterilmez. Hareketler yalnız görünürken ve efektler açıksa çalışır. Azaltılmış hareket tercihi desteklenir. Yeni servis veya veri tabanı değişikliği yok.
+
+**Doğrulama** — Yerel Pixel 7 API 34 test APK'sında sentetik hesap ile önceki tercih geçişi, üç tasarım, açık/koyu, %130 yazı, hazırlık ve uyku, plan, favori ölçümler, su paneli, antrenman alt ekranları, sağlık, ilaç, tahlil, vücut, tansiyon, rapor, arşiv, Mücadele, Sen ve ayarlar incelendi. Örnek saat, hava kodu ve puanlarla sahneler ve animasyonlar denendi. Şerit çakışması ve açık tema açıklama kontrastı düzeltildi. Fiziksel cihazda pil, gerçek hava akışı, saat eşitleme ve izinler bekliyor. Web, APK ve Edge yayını yapılmadı.
 
 **18 Aralık · Denge v401** — Kullanıcının görseli ve açık talebiyle yalnız Denge'de üst şerit sadeleştirildi. Tarih ve hava satırı üyelik, cihaz, konum, son eşitleme, hava ve varsa bağlantı kartını açar. Yanındaki küçük nokta bekleyen bağlantıyı gösterir. Zil, ikazlar ve profil ilk görünümde kalır. Sekme değişimi ayrıntıları kapatır. Bugün'de imza ve düzenleme ipucu alta, profil tamamlama plan ve ölçümlerin sonrasına alındı. Uyku kaynağı ve uyanış saati yalnız mevcutsa görünür. Pixel 7 API 34 yerel test APK'sı ve sentetik hesapla açık/koyu gezinme, şerit açma, bildirim, profil, Geri ve klavye denendi. %130 yazıda Bugün, Sağlık ve Antrenman yatay taşmadı. Fiziksel cihaz ve gerçek izin akışları bekliyor. Yayın yok.
 
@@ -967,6 +973,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **18 Aralık 2026 · Yerel v402 · Ufuk** — Profesyonel, Fresh ve Ufuk. Denge tercih geçişi, dinamik SVG manzara ve hareketler, hazırlık ve kişisel karşılaştırma, ölçüm ızgarası, plan ve su kısayolları, sağlık ve arşiv okunabilirliği. `tests/fresh.cjs` üç seçenek, eski tercih, sahne ve eksik veri durumları, azaltılmış efektler, şerit açma ve 320/390/430 px iki palet kontrolleri. JSC, kimlikler, 51 dosyalı kabuk ve `npm run test:release` geçti. Emülatör sonucu güncel devirde.
 
 - **18 Aralık 2026 · Yerel v401 · Denge üst bölüm** — Ortak sayfa başlığı, açılır tarih ve hava satırı, sade Bugün akışı, uyku kaynağı ve uyanış zamanı. `tests/fresh.cjs` 320/390/430 px iki palette şerit, sekme değişimi, bağlantı kartı ve uyku bilgilerini denetler. JSC, HTML kimlikleri, Android kabuğu ve `npm run test:release` geçti. Pixel 7 kontrolü güncel devirde.
 

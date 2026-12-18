@@ -34,7 +34,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="fresh.css" />
-  <link rel="stylesheet" href="denge.css" />
+  <link rel="stylesheet" href="ufuk.css" />
 </head>
 <body>
   <div id="ptr-indicator" class="ptr-indicator" aria-hidden="true">↓ Yenilemek için çek</div>
@@ -332,7 +332,7 @@
         <div class="ribbon-top">
           <div class="ribbon-heading">
             <div class="ribbon-title-row">
-              <span id="denge-today" hidden>Bugün</span>
+              <span id="ufuk-today" hidden>Bugün</span>
               <div class="ribbon-title" id="page-title">Günlük Özet</div>
               <button type="button" id="ribbon-plan-badge" class="ribbon-tier-pill hidden" data-on-click="window.VitalArcPlan?.onRibbonBadgeClick?.()" title="Üyelik Planı"></button>
             </div>
@@ -429,10 +429,11 @@
             </div>
           </div>
         </div>
-        <button type="button" id="denge-context" hidden aria-expanded="false" aria-controls="ribbon-plan-badge ribbon-meta ribbon-weather-bar garmin-setup-banner" title="Saat bağlantısı, üyelik ve hava ayrıntıları">
-          <span id="denge-context-label"></span>
+        <button type="button" id="ufuk-context" hidden aria-expanded="false" aria-controls="ribbon-plan-badge ribbon-meta ribbon-weather-bar garmin-setup-banner" title="Saat bağlantısı, üyelik ve hava ayrıntıları">
+          <span id="ufuk-context-label"></span>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m4 6 4 4 4-4"/></svg>
         </button>
+        <div id="ufuk-horizon" hidden><div id="ufuk-scene" aria-hidden="true"></div></div>
         <div id="ribbon-meta" class="ribbon-meta-line" aria-label="Bağlam Özeti">
           <span id="ribbon-gender-badge" class="gender-mini-badge hidden" aria-label="Cinsiyet"></span>
           <button type="button" class="ribbon-meta-btn" id="mobile-watch-pill" data-on-click="openWatchSettings()" title="Saat modelini düzenlemek için tıklayın">Garmin Saat</button>
@@ -515,7 +516,6 @@
         <div class="fresh-only" id="fresh-signature"><strong>VitalArc</strong><span>Bugün</span></div>
         <!-- Frameless Chronometer Readiness Band -->
         <div class="readiness-hero-card" id="home-readiness-hero">
-          <button type="button" id="denge-sleep" hidden></button>
           <button type="button" class="fresh-only" id="fresh-week" aria-expanded="false" aria-controls="fresh-week-detail"></button>
           <button type="button" id="fresh-connect" class="fresh-only" hidden data-on-click="openMeSettings('connections')"></button>
           <div class="readiness-hero-top">
@@ -571,9 +571,14 @@
                 <span class="home-bars-acc-chevron" aria-hidden="true"></span>
               </span>
             </button>
+            <button type="button" id="ufuk-edit" hidden>Düzenle</button>
           </div>
           <p class="home-bio-src hidden" id="home-bio-sources" aria-live="polite"></p>
           <div class="home-vitals-strip" id="home-vitals-strip" aria-label="Günlük Temel Biyometri Özeti"></div>
+          <div id="ufuk-water" hidden>
+            <button type="button" id="ufuk-water-log">Su <span></span></button>
+            <button type="button" id="ufuk-water-add" aria-label="250 ml su ekle">+250 ml</button>
+          </div>
           <p class="home-vitals-opp" id="home-vitals-opp" aria-live="polite" hidden></p>
           <div class="home-bars-acc-body" id="home-bars-acc-body">
             <div class="home-bars-acc-inner">
@@ -2124,8 +2129,8 @@
                     <div class="st-toggle-title">Tasarım</div>
                     <div class="st-seg" role="group" aria-label="Tasarım">
                       <button type="button" class="st-seg-btn" data-family="professional"><span class="fresh-only family-sample" aria-hidden="true">82</span>Profesyonel</button>
-                      <button type="button" class="st-seg-btn" data-family="fresh"><span class="fresh-only family-sample" aria-hidden="true">82</span>Fresh · Deniz</button>
-                      <button type="button" class="st-seg-btn" data-family="denge"><span class="fresh-only family-sample" aria-hidden="true">82</span>Denge</button>
+                      <button type="button" class="st-seg-btn" data-family="fresh"><span class="fresh-only family-sample" aria-hidden="true">82</span>Fresh</button>
+                      <button type="button" class="st-seg-btn" data-family="ufuk"><span class="fresh-only family-sample" aria-hidden="true">82</span>Ufuk</button>
                     </div>
                     <label class="fresh-only"><input type="checkbox" id="fresh-show-signature" /> İmza başlığını göster</label>
                   </div>
@@ -4007,10 +4012,12 @@
   <dialog id="fr-list" aria-label="Hatırlatmalar"></dialog>
   <dialog class="fresh-only" id="fresh-week-detail" aria-labelledby="fresh-week-title" hidden>
     <header><h2 id="fresh-week-title">Günlük hazırlık</h2><button type="button">Kapat</button></header>
+    <button type="button" id="ufuk-sleep" hidden></button>
     <div id="fresh-values"></div>
     <button type="button" data-on-click="openDailyReportView()">Günlük raporu aç ›</button>
   </dialog>
   <dialog id="fh-detail" aria-labelledby="fh-title"></dialog>
+  <script defer src="ufuk.js"></script>
   <script defer src="fresh.js"></script>
   <script defer src="fresh-health.js"></script>
   <script defer src="fresh-sport.js"></script>

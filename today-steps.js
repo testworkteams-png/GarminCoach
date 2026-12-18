@@ -327,6 +327,12 @@
     if (fresh) {
       const full = card.classList.contains("plan-open");
       const allDone = doneN === steps.length;
+      if (!full && document.documentElement.hasAttribute("data-ufuk")) {
+        const index = steps.findIndex(s => !s.done);
+        const label = { train:"Antrenman", meds:"İlaçlar", bp:"Ölçüm ekle" }[steps[index]?.open];
+        if (label) card.querySelectorAll(".ts-step")[index].insertAdjacentHTML("beforeend",
+          `<button type="button" class="ufuk-action" data-ts-open="${index}">${label} ›</button>`);
+      }
       const finding = document.getElementById("home-finding-card");
       const available = !finding.classList.contains("hidden") && !finding.classList.contains("hl-off");
       if (!available) card.classList.remove("finding-open");

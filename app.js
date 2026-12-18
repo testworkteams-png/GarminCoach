@@ -422,7 +422,7 @@ function setupTabs() {
         if (titleEl && TAB_TITLES[target]) {
           titleEl.textContent = target === "dashboard" ? getDashboardDateTitle() : TAB_TITLES[target];
         }
-        document.getElementById("denge-context").setAttribute("aria-expanded", "false");
+        document.getElementById("ufuk-context").setAttribute("aria-expanded", "false");
         renderTabIfDirty(target);
         if (target === "admin") {
           requestAnimationFrame(() => window.GarminAdmin?.loadOverview?.(false));
@@ -1694,7 +1694,7 @@ function renderHomeLiveCockpit(latest) {
     if (fresh) {
       vitalCatalog.bp = {key:"bp", label:"Tansiyon", val:bpSum.hasData ? `${bpSum.systolic}/${bpSum.diastolic}` : "—",
         sub:bpSum.hasData ? bpSum.dateShort : "Veri bekleniyor", subColor:"var(--sea-muted)"};
-      if (bpSum.hasData && document.documentElement.hasAttribute("data-denge")) {
+      if (bpSum.hasData && document.documentElement.hasAttribute("data-ufuk")) {
         const device = VitalArcCardio.bpDevice(VitalArcCardio.getBpLogs()[0]).short;
         vitalCatalog.bp.sub = [device, bpSum.dateShort].filter(Boolean).join(" · ");
       }
@@ -2783,7 +2783,7 @@ function renderDashboard() {
   }
   if (focusProf?.orders) {
     const orderTargets = [
-      ["home-profile-card", document.documentElement.hasAttribute("data-denge") ? Math.max(focusProf.orders.biometrics ?? 30, focusProf.orders.steps ?? 11) + 1 : 14],
+      ["home-profile-card", document.documentElement.hasAttribute("data-ufuk") ? Math.max(focusProf.orders.biometrics ?? 30, focusProf.orders.steps ?? 11) + 1 : 14],
       ["home-finding-card", focusProf.orders.finding ?? (focusProf.orders.readiness ?? 10) + 2],
       ["home-goal-card", 15],
       ["home-readiness-hero", focusProf.orders.readiness],
@@ -10964,6 +10964,7 @@ function applyHydrationRows(rows) {
   state.hydrationTodayMl = list.filter((r) => String(r.log_date || today).slice(0, 10) === today).reduce((s, r) => s + (Number(r.amount_ml) || 0), 0);
   state.hydrationDay = today;
   state.waterLoaded = Array.isArray(rows);
+  VitalArcUfuk.hydration();
   state.sessionWater = list.filter(r => r.log_date === today && r.activity_id);
   state.waterSessions = new Set(list.filter(r=>r.log_date===today && r.activity_id).map(r=>String(r.activity_id)));
   state.lastWaterAt = Math.max(0,...list.filter(r=>r.log_date===today).map(r=>Date.parse(r.created_at)||0));

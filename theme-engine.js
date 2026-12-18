@@ -2113,6 +2113,7 @@
     renderAmbientParticles();
     updateRibbonAtmosphere(active, overrideMode, lastWeather);
     ribbonAtmoStage.setMode(active.id, isCalmMode(), lastWeather);
+    window.VitalArcUfuk?.update();
     if (preview && !preview.hidden && preview.dataset.scene && previewStage) {
       previewStage.setMode(preview.dataset.scene, isCalmMode(), lastWeather);
     }

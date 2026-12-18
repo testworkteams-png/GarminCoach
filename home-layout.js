@@ -124,7 +124,7 @@
     if (window.VitalArcFresh?.active()) {
       const selected = l?.fresh_vitals || l?.vitals;
       profile = { ...profile, vitalKeys: fitVitals(selected?.length ? selected : profile.vitalKeys?.slice(0,4)) };
-      if (!l?.order?.length && document.documentElement.hasAttribute("data-denge")) {
+      if (!l?.order?.length && document.documentElement.hasAttribute("data-ufuk")) {
         profile.orders = dengeOrders(profile);
       }
     }
@@ -203,7 +203,7 @@
     return { ...prof.orders, biometrics: first + 1, steps: first + 2, finding: first + 3 };
   }
   function autoOrderOf(prof) {
-    const orders = document.documentElement.hasAttribute("data-denge") ? dengeOrders(prof) : prof.orders;
+    const orders = document.documentElement.hasAttribute("data-ufuk") ? dengeOrders(prof) : prof.orders;
     return cleanOrder(
       Object.entries({ steps: 11, finding: 12, goal: 15, widgets: (orders?.biometrics ?? 30) + 5, ...(orders || {}) })
         .sort((a, b) => a[1] - b[1])
@@ -575,10 +575,10 @@
     </div>`;
   }
 
-  function openEdit() {
+  function openEdit(initialPane = "cards") {
     if (!enabled()) return;
     const d = currentDraft();
-    pane = "cards";
+    pane = initialPane === "metrics" ? "metrics" : "cards";
     _edit = d;
     let host = document.getElementById("hle-overlay");
     if (!host) {

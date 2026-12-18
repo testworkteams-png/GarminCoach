@@ -5,12 +5,12 @@ window.VitalArcFresh = (() => {
   const picker = document.getElementById("fresh-picker");
   const signature = document.getElementById("fresh-show-signature");
   const weekButton = document.getElementById("fresh-week");
-  const contextButton = document.getElementById("denge-context");
-  const contextLabel = document.getElementById("denge-context-label");
+  const contextButton = document.getElementById("ufuk-context");
+  const contextLabel = document.getElementById("ufuk-context-label");
   const locationPill = document.getElementById("pill-location");
   const temperature = document.getElementById("ribbon-weather-temp");
   function syncContext() {
-    if (!root.hasAttribute("data-denge")) return;
+    if (!root.hasAttribute("data-ufuk")) return;
     const city = locationPill.textContent.trim();
     const temp = temperature.textContent.trim();
     const weather = [city === "--" || city === "Konum..." ? "" : city, /\d/.test(temp) ? temp : ""].filter(Boolean).join(" ");
@@ -24,7 +24,7 @@ window.VitalArcFresh = (() => {
   contextButton.addEventListener("click", () => {
     contextButton.setAttribute("aria-expanded", String(contextButton.getAttribute("aria-expanded") !== "true"));
   });
-  const sleepButton = document.getElementById("denge-sleep");
+  const sleepButton = document.getElementById("ufuk-sleep");
   sleepButton.addEventListener("click", () => VitalArcHealthDetail.open("sleep"));
   const detail = document.getElementById("fresh-week-detail");
   weekButton.addEventListener("click", () => {
@@ -87,8 +87,9 @@ window.VitalArcFresh = (() => {
       document.getElementById("home-today-steps").classList.remove("plan-open", "finding-open");
     }
     root.dataset.family = fresh ? "fresh" : "professional";
-    root.toggleAttribute("data-denge", family === "denge");
-    contextButton.hidden = family !== "denge";
+    root.toggleAttribute("data-ufuk", family === "ufuk");
+    VitalArcUfuk.activate(family === "ufuk");
+    contextButton.hidden = family !== "ufuk";
     contextButton.setAttribute("aria-expanded", "false");
     syncContext();
     sleepButton.hidden = true;
@@ -158,7 +159,8 @@ window.VitalArcFresh = (() => {
     document.getElementById("fresh-member").textContent = "";
     document.getElementById("home-today-steps").classList.remove("plan-open", "finding-open");
     delete root.dataset.family;
-    root.removeAttribute("data-denge");
+    root.removeAttribute("data-ufuk");
+    VitalArcUfuk.activate(false);
     contextButton.hidden = true;
     contextLabel.textContent = "";
     contextButton.removeAttribute("aria-label");
@@ -201,8 +203,12 @@ window.VitalArcFresh = (() => {
       verified = auth;
       picker.hidden = false;
       signature.checked = localStorage.getItem(preference("signature")) !== "off";
-      const saved = localStorage.getItem(preference("family"));
-      apply(["professional","denge"].includes(saved) ? saved : "fresh");
+      let saved = localStorage.getItem(preference("family"));
+      if (saved === "denge") {
+        saved = "ufuk";
+        localStorage.setItem(preference("family"), saved);
+      }
+      apply(["professional","ufuk"].includes(saved) ? saved : "fresh");
     } catch (_) {
       if (id === attempt) reset();
     }
@@ -217,7 +223,7 @@ window.VitalArcFresh = (() => {
 
   picker.addEventListener("click", (ev) => {
     const family = ev.target.closest("[data-family]")?.dataset.family;
-    if (!["fresh","professional","denge"].includes(family) || !verified || !validSession(verified)) return;
+    if (!["fresh","professional","ufuk"].includes(family) || !verified || !validSession(verified)) return;
     localStorage.setItem(preference("family"), family);
     apply(family);
     FreshReminders.changeFamily();
@@ -248,7 +254,7 @@ window.VitalArcFresh = (() => {
     });
   }
 
-  function renderDengeSleep(rows, series, source) {
+  function renderUfukSleep(rows, series, source) {
     const seconds = series[6]?.sleep_seconds;
     sleepButton.hidden = !(Number.isFinite(seconds) && seconds > 0);
     sleepButton.replaceChildren();
@@ -283,7 +289,7 @@ window.VitalArcFresh = (() => {
     const waiting = today && score == null && today.sleep_score == null && today.sleep_seconds == null;
     const date = latest?.log_date;
     const when = date ? date.slice(8) + "." + date.slice(5,7) + "." + date.slice(0,4) : "";
-    document.getElementById("fresh-measures").textContent = !stale ? "Ölçümler" :
+    document.getElementById("fresh-measures").textContent = !stale ? (root.hasAttribute("data-ufuk") ? "Ölçümlerim" : "Ölçümler") :
       yesterday ? "Dünkü ölçümler" : "Ölçümler · " + when;
     const connect = document.getElementById("fresh-connect");
     connect.hidden = !!today && !waiting;
@@ -309,15 +315,16 @@ window.VitalArcFresh = (() => {
     }
     const extra = today?.raw_payload?.telemetry_extra;
     const source = extra?.multi_watch?.join?.(" + ") || extra?.source_app || today?.raw_payload?.source_app;
-    if (root.hasAttribute("data-denge")) {
-      renderDengeSleep(rows, series, extra?.field_sources?.sleep?.s?.join(" + ") || extra?.source_app || today?.raw_payload?.source_app);
+    if (root.hasAttribute("data-ufuk")) {
+      VitalArcUfuk.render(today, rows);
+      renderUfukSleep(rows, series, extra?.field_sources?.sleep?.s?.join(" + ") || extra?.source_app || today?.raw_payload?.source_app);
     }
     const inputs = [today?.body_battery_max, today?.sleep_score, today?.hrv_nightly_avg, today?.rhr];
     const parts = today && score != null ? computeClientReadinessComponents(today) : [];
     document.getElementById("fresh-values").innerHTML =
       `<p class="fresh-score"><strong>${score == null ? "—" : Math.round(score)}</strong> ${escapeHtml(status)}</p>` +
       (score != null && score < 55 ? "<p>Hazırlık puanın 55’in altında olduğu için bugünkü planda dinlenme öneriliyor.</p>" : "") +
-      (!sleepButton.hidden ? chips : "") +
+      (root.hasAttribute("data-ufuk") ? chips : "") +
       '<b>Son 7 gün</b><div class="fresh-days">' + scores.map((v, i) => {
         const date = shiftIsoDate(getIstanbulTodayIso(), i - 6);
         return `<span>${date.slice(8)}.${date.slice(5,7)}<b>${v == null ? "—" : Math.round(v)}</b></span>`;

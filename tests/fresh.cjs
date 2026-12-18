@@ -75,12 +75,39 @@ const fs = require("node:fs");
     assert.equal(await page.locator("#home-vitals-strip button").count(), 4);
     await page.evaluate(async () => {
       const choose = key => document.querySelector(`#fresh-picker [data-family="${key}"]`).click();
-      const sleep = document.getElementById("denge-sleep");
-      const check = (ok,msg) => { if (!ok) throw Error("Denge · "+msg); };
-      choose("denge");
+      const sleep = document.getElementById("ufuk-sleep");
+      const check = (ok,msg) => { if (!ok) throw Error("Ufuk · "+msg); };
+      check([...document.querySelectorAll("#fresh-picker [data-family]")].map(b=>b.dataset.family).join() === "professional,fresh,ufuk", "üç tasarım");
+      localStorage.setItem(VitalArcFresh.preference("family"), "denge");
       await VitalArcFresh.authenticate(state.auth);
-      check(document.documentElement.hasAttribute("data-denge") && !sleep.hidden, "kayıtlı tercih");
+      check(localStorage.getItem(VitalArcFresh.preference("family")) === "ufuk", "önceki seçim taşındı");
+      choose("ufuk");
+      await VitalArcFresh.authenticate(state.auth);
+      check(document.documentElement.hasAttribute("data-ufuk") && !sleep.hidden, "kayıtlı tercih");
       check(!sleep.textContent.includes("ortalama"), "eksik gece");
+      const scene = document.getElementById("ufuk-scene");
+      const header = document.getElementById("telemetry-ribbon");
+      const oldWeather = GarminThemeEngine.getLiveWeather, oldHour = getIstanbulHour;
+      const oldCalm = GarminThemeEngine.isCalmMode;
+      try {
+        for (const [hour,phase,code,weather,score,energy] of [
+          [6,"morning",0,"clear",81,"high"], [12,"day",3,"cloudy",63,"balanced"],
+          [17,"evening",61,"rain",44,"low"], [20,"night",71,"snow",null,"neutral"]
+        ]) {
+          getIstanbulHour = () => hour;
+          GarminThemeEngine.getLiveWeather = () => ({weather_code:code});
+          VitalArcFresh.week([{...state.biometrics[0],readiness_score:score}]);
+          check(header.dataset.phase===phase && scene.dataset.weather===weather && scene.dataset.energy===energy, "sahne "+phase);
+          check(scene.querySelector("svg") && (score!==null || !document.querySelector(".ufuk-ring")), "eksik puan");
+        }
+        GarminThemeEngine.isCalmMode = () => true;
+        VitalArcUfuk.update();
+        check(scene.classList.contains("still"), "efektler kapalı");
+      } finally {
+        getIstanbulHour = oldHour;
+        GarminThemeEngine.getLiveWeather = oldWeather;
+        GarminThemeEngine.isCalmMode = oldCalm;
+      }
       const rows = Array.from({length:8},(_,i)=>({
         log_date:shiftIsoDate(getIstanbulTodayIso(),-i),sleep_seconds:i ? 24000 : 25920
       }));
@@ -88,12 +115,22 @@ const fs = require("node:fs");
       VitalArcFresh.week(rows);
       check(sleep.textContent.includes("Garmin · 07:12"), "uyku kaynağı ve uyanış");
       check(sleep.textContent.includes("32 dk daha uzun"), "önceki yedi gece");
+      document.getElementById("fresh-week").click();
+      check(sleep.offsetWidth, "hazırlıktan uykuya erişim");
       sleep.click();
       const dialog = document.getElementById("fh-detail");
       check(dialog.open, "uyku ayrıntısı");
       dialog.close();
       VitalArcFresh.week(rows.slice(1));
       check(sleep.hidden && !sleep.textContent, "eski ölçüm temizlendi");
+      check(scene.dataset.energy==="neutral" && !document.querySelector(".ufuk-ring"), "eski puan temizlendi");
+      const originalAdd = VitalArcHydration.add;
+      let added = 0;
+      try {
+        VitalArcHydration.add = async ml => { added += ml; };
+        document.getElementById("ufuk-water-add").click();
+        check(added===250, "hızlı su kaydı");
+      } finally { VitalArcHydration.add = originalAdd; }
       renderDashboard();
     });
     for (const width of [320,390,430]) {
@@ -101,18 +138,20 @@ const fs = require("node:fs");
       for (const theme of ["weather_sunny","classic"]) {
         await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width);
-        assert.equal(await page.locator("#home-vitals-strip").evaluate(el=>getComputedStyle(el).flexDirection),"column");
-        assert.equal(await page.locator("#denge-sleep").evaluate(el=>getComputedStyle(el).backgroundColor),
+        assert.equal(await page.locator("#home-vitals-strip").evaluate(el=>getComputedStyle(el).display),"grid");
+        assert.equal(await page.locator("#ufuk-sleep").evaluate(el=>getComputedStyle(el).backgroundColor),
           theme==="classic" ? "rgb(32, 42, 64)" : "rgb(228, 234, 248)");
         await page.evaluate(() => {
           const q = selector => document.querySelector(selector);
           function fits(name, el) {
             if (!el?.offsetWidth || el.scrollWidth > el.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth + 1)
-              throw Error("Denge · " + name + " · " + innerWidth + " · " + document.documentElement.dataset.theme);
+              throw Error("Ufuk · " + name + " · " + innerWidth + " · " + document.documentElement.dataset.theme);
           }
-          const context = q("#denge-context");
+          const context = q("#ufuk-context");
           fits("tarih ve hava",context);
-          fits("Bugün",q("#denge-today"));
+          fits("Bugün",q("#ufuk-today"));
+          fits("hazırlık",q("#fresh-week"));
+          for (const tile of document.querySelectorAll("#home-vitals-strip button")) fits("ölçüm",tile);
           const setup = q("#garmin-setup-banner");
           const hidden = setup.classList.contains("hidden");
           setup.classList.remove("hidden");
@@ -121,7 +160,8 @@ const fs = require("node:fs");
           assertRibbon(true);
           function assertRibbon(open) {
             if (context.getAttribute("aria-expanded") !== String(open) || !!setup.offsetWidth !== open ||
-                !!q("#ribbon-weather-bar").offsetWidth !== open) throw Error("Denge üst bölüm");
+                !!q("#ribbon-weather-bar").offsetWidth !== open) throw Error("Ufuk üst bölüm");
+            if (!!q("#ufuk-horizon").offsetHeight === open) throw Error("Ufuk ayrıntılarla çakışıyor");
             fits("bildirim",q("#btn-notif-bell"));
             fits("profil",q("#btn-profile-menu"));
           }
@@ -134,13 +174,13 @@ const fs = require("node:fs");
           }
           const sleep = q('#fh-grid [data-fh="sleep"]');
           fits("uyku satırı",sleep);
-          if (!sleep.querySelector(".fresh-line")) throw Error("Denge · uyku grafiği");
+          if (!sleep.querySelector(".fresh-line")) throw Error("Ufuk · uyku grafiği");
           sleep.click();
           fits("uyku ayrıntısı",q("#fh-detail"));
           q("#fh-detail").close();
           openQuickAddSheet();
           const tiles = document.querySelectorAll("#qa-menu-view .qa-tile");
-          if (tiles.length !== 7) throw Error("Denge · Ekle işlemleri");
+          if (tiles.length !== 7) throw Error("Ufuk · Ekle işlemleri");
           for (const tile of tiles) fits(tile.innerText,tile);
           tiles[0].click();
           q("#qa-choice-bp button").click();
@@ -152,7 +192,9 @@ const fs = require("node:fs");
     }
     await page.setViewportSize({ width:390, height:844 });
     await page.evaluate(() => document.querySelector('#fresh-picker [data-family="fresh"]').click());
-    assert.equal(await page.locator("#denge-sleep").isVisible(),false);
+    assert.equal(await page.locator("#ufuk-sleep").isVisible(),false);
+    assert.equal(await page.locator("#home-readiness-hero #fresh-week").count(),1);
+    assert.equal(await page.locator("#ufuk-scene svg").count(),0);
     await page.evaluate(() => {
       const find = (sel) => document.querySelector(sel);
       const check = (v, label) => { if (!v) throw Error(label); };

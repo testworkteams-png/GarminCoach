@@ -1,0 +1,392 @@
+/* Ufuk, Fresh ile aynı ekranları ve kişisel düzeni kullanır. */
+#fresh-picker .st-seg { flex-wrap: wrap; }
+#fresh-picker [data-family="ufuk"] .family-sample { background: radial-gradient(circle at 75% 50%,#ffefc8 0 12px,transparent 13px),linear-gradient(#bbdbef,#ffd2aa); color:#183744; position:relative; overflow:hidden; }
+#fresh-picker [data-family="ufuk"] .family-sample::after {
+  position:absolute; right:0; bottom:0; width:76%; background:#285367;
+  clip-path:polygon(0 100%,25% 22%,48% 88%,64% 56%,73% 82%,100% 11%,100% 100%);
+}
+html[data-family="fresh"] #fresh-picker [data-family="ufuk"] { grid-column: 1/-1; }
+html[data-family="fresh"][data-ufuk] {
+  --sea-bg: #101416; --sea-card: #1b2125; --sea-ink: #f2f4f4; --sea-muted: #acbac3;
+  --sea-line: #31393f; --sea-accent: #8ed9d0; --sea-mint: #223e3d; --sea-blue: #b6c8ff;
+  --ufuk-sleep: #202a40; --ufuk-heart: #f397a2; --shadow: none;
+}
+html[data-family="fresh"][data-ufuk][data-theme="weather_sunny"] {
+  --sea-bg: #f2f4f6; --sea-card: #fff; --sea-ink: #192932; --sea-muted: #53636f;
+  --sea-line: #e6eaed; --sea-accent: #176965; --sea-mint: #dcedea; --sea-blue: #435c96;
+  --ufuk-sleep: #e4eaf8; --ufuk-heart: #c05262;
+}
+/* Tarih satırı mevcut şeridi açar. Uyarılar ve bildirimler iki durumda da görünür. */
+html[data-ufuk] #telemetry-ribbon #ufuk-context {
+  display: flex; align-items: center; gap: 6px; padding: 0; min-height: 44px;
+  text-align: left; font: 450 .9375rem/1.4 var(--font-display); border: 0;
+  background: transparent; color: inherit; position: relative; z-index: 1;
+}
+#ufuk-context svg { flex: none; }
+#ufuk-context[aria-expanded="true"] svg { transform: rotate(180deg); }
+html[data-ufuk] #telemetry-ribbon:has(#ufuk-context[aria-expanded="false"]) {
+  background: transparent; color: var(--sea-ink); border: 0; padding: 6px 5px 0;
+  margin-bottom: 10px; min-height: 0; border-radius: 0; overflow: visible;
+}
+html[data-ufuk] #telemetry-ribbon:has(#ufuk-context[aria-expanded="false"]) :is(.ribbon-atmo-stage,#ribbon-meta,#ribbon-weather-bar,#ribbon-plan-badge),
+html[data-ufuk] #telemetry-ribbon:has(#ufuk-context[aria-expanded="false"]) ~ #garmin-setup-banner,
+html[data-ufuk] #telemetry-ribbon:has(~ #tab-dashboard.active) #page-title { display: none; }
+html[data-ufuk] #telemetry-ribbon:has(~ #tab-dashboard.active) #ufuk-today { display: block; }
+html[data-ufuk] #telemetry-ribbon:has(#ufuk-context[aria-expanded="false"]) #ufuk-context { color: var(--sea-muted); }
+html[data-ufuk] #telemetry-ribbon:has(#ufuk-context[aria-expanded="false"]) :is(#page-title,#ufuk-today) {
+  color: var(--sea-ink); font: 650 clamp(1.55rem,7.8vw,2.25rem)/1.13 var(--font-display);
+  letter-spacing: -.045em; white-space: normal; overflow-wrap: anywhere; text-transform: none;
+}
+html[data-ufuk] #telemetry-ribbon:has(#ufuk-context[aria-expanded="false"]) #btn-notif-bell,
+html[data-ufuk] #telemetry-ribbon:has(#ufuk-context[aria-expanded="false"]) #btn-profile-menu {
+  background: transparent; color: var(--sea-ink); border: none; box-shadow: none;
+  width: 44px; height: 44px; padding: 0; border-radius: 50%;
+}
+html[data-ufuk] #telemetry-ribbon #btn-notif-bell svg { width: 24px; height: 24px; }
+html[data-ufuk] #telemetry-ribbon:has(#ufuk-context[aria-expanded="false"]) #btn-profile-menu {
+  background: var(--sea-mint); color: var(--sea-accent);
+}
+html[data-ufuk] #telemetry-ribbon #profile-avatar-initials { font: 650 1rem/1 var(--font-display); }
+html[data-ufuk] #telemetry-ribbon:has(#ufuk-context[aria-expanded="true"]) .ribbon-title-row { flex-wrap: wrap; }
+html[data-ufuk] #telemetry-ribbon:has(#ufuk-context[aria-expanded="true"]) #ufuk-today { font-size: 1.15rem; font-weight: 650; }
+html[data-ufuk] #garmin-setup-banner, html[data-ufuk] #tab-dashboard #hl-hint {
+  border-radius: 18px; border: 0 !important; background: var(--sea-card) !important;
+  padding: 16px; color: var(--sea-ink);
+}
+html[data-ufuk] #tab-dashboard #hl-hint { order: 950; }
+html[data-ufuk] #tab-dashboard #home-profile-card {
+  background: var(--sea-card); padding: 16px; border: 0; border-radius: var(--ufuk-radius);
+}
+html[data-ufuk] #home-profile-card .va-goal-title {
+  font: var(--ufuk-label); letter-spacing: -.02em; text-transform: none; color: var(--sea-ink);
+}
+html[data-ufuk] #tab-dashboard #home-profile-card .va-prof-item { border-color: var(--sea-line); }
+html[data-ufuk] #telemetry-ribbon:has(~ #garmin-setup-banner:not(.hidden)) #ufuk-context::after {
+  content: ""; width: 6px; height: 6px; background: var(--sea-accent); border-radius: 50%;
+}
+html[data-ufuk] #telemetry-ribbon.ribbon-compact:has(#ufuk-context[aria-expanded="true"]) :is(#ribbon-meta,#ribbon-weather-bar) { display: flex !important; }
+html[data-ufuk] #tab-dashboard #fresh-signature { order: 999; justify-content: center; color: var(--sea-muted); font-size: .875rem; }
+html[data-ufuk] #fresh-week-detail #ufuk-sleep:not([hidden]) {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; width: 100%; gap: 12px;
+  background: var(--ufuk-sleep); color: var(--sea-blue); border: 0; border-radius: 22px;
+  padding: clamp(15px,4.7vw,22px); text-align: left; font: 600 .9375rem/1.4 "IBM Plex Sans",sans-serif;
+}
+#ufuk-sleep strong { display: block; color: var(--sea-ink); font-size: clamp(1.35rem,7.6vw,2rem); letter-spacing: -.04em; }
+#ufuk-sleep small { color: var(--sea-muted); font-weight: 400; overflow-wrap: anywhere; }
+#ufuk-sleep > span:nth-child(2) { text-align: center; font-size: .8125rem; font-weight: 400; }
+#ufuk-sleep .fresh-bars { height: 60px; gap: clamp(4px,1.3vw,7px); }
+#ufuk-sleep .fresh-bars i:not(.gap) { background: var(--sea-blue); border-radius: 8px; width: clamp(8px,3vw,14px); }
+#ufuk-sleep > span:last-child { grid-column: 1/-1; border-top: 1px solid color-mix(in srgb,var(--sea-blue) 25%,transparent); padding-top: 10px; color: var(--sea-ink); font-weight: 400; font-size: .9375rem; }
+#ufuk-sleep b { color: var(--sea-blue); }
+html[data-ufuk] [data-vital="hr"] .fresh-line { color: var(--ufuk-heart); }
+html[data-ufuk] .fresh-track i { background: var(--sea-accent); }
+html[data-family="fresh"][data-ufuk] .mobile-nav { background: var(--sea-card); }
+html[data-ufuk] #tab-dashboard #home-bars-card.home-bars-card { background: transparent; }
+html[data-ufuk] #tab-dashboard #home-bars-card .card-title { font-size: 1.25rem; }
+html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile[data-tone="good"] strong.vital-tile-val { color: var(--sea-ink); }
+
+html[data-family="fresh"][data-ufuk] .mobile-nav button.mobile-nav-fab { background: transparent; }
+html[data-ufuk] .mobile-nav button.mobile-nav-fab svg { width: 36px; height: 36px; padding: 7px; border-radius: 50%; }
+
+/* Ortak zemin, metin ve seçim durumları */
+html[data-ufuk] {
+  --font-display: "IBM Plex Sans", sans-serif;
+  --ufuk-title: 600 1.2rem/1.3 var(--font-display);
+  --ufuk-label: 600 1rem/1.35 var(--font-display);
+  --ufuk-note: 400 .84rem/1.45 var(--font-display);
+  --ufuk-control: 600 .9rem/1.3 var(--font-display);
+  --ufuk-radius: 19px;
+  --ufuk-bp: #b9a8e6;
+  color-scheme: dark;
+}
+html[data-ufuk][data-theme="weather_sunny"] { color-scheme: light; --ufuk-bp: #745b98; }
+html[data-ufuk][data-theme="weather_sunny"] :is(#fresh-values,#home-vitals-strip) {
+  --f-lvl-1: #086c5b; --f-lvl-2: #915400; --f-lvl-4: #b42340;
+}
+html[data-ufuk] :is(button,a,input,textarea,select,summary):focus-visible {
+  outline: 2px solid var(--sea-accent); outline-offset: -2px;
+}
+html[data-ufuk] :is(#tab-workouts,#tab-weekly,#tab-health,#tab-body,#tab-settings,#tab-archive,#tab-bp,#tab-challenge,#tab-admin,#tab-me,.modal-card,.bottom-sheet,dialog) {
+  font-family: var(--font-display); font-variant-numeric: tabular-nums;
+}
+html[data-ufuk] :is(.tab-panel:not(#tab-dashboard),.modal-card,.bottom-sheet,dialog)
+  :is(.card-title,.st-panel-head h2,.ar-title,.ecg-sheet-title,.adm-card-title,.vp-title,.hle-title,.hh-group-title) {
+  font: var(--ufuk-title); letter-spacing: -.025em; text-transform: none; color: var(--sea-ink);
+}
+html[data-family="fresh"][data-ufuk] :is(.fm-card,.hh-group-card,.wk-section,.wk-detail-hero,.rep-details,.st-group,.body-main-card,.ar-card,.adm-card,.adm-kpi,.ch-card,.ch-list,.me-group-card) {
+  border-color: transparent; background: var(--sea-card); border-radius: var(--ufuk-radius); box-shadow: none; color: var(--sea-ink);
+}
+html[data-ufuk] :is(#fs-workouts,#fs-dialog,#rep-summary,#fh-detail,#ch-root) .fm-card {
+  padding: 15px; border: 0; margin-block: 12px;
+}
+html[data-ufuk] :is(#fs-workouts,#fs-dialog,#rep-summary,#fh-detail,#ch-root) .fm-card > :is(h2,h3,b,summary) {
+  font: var(--ufuk-label); letter-spacing: -.015em; color: var(--sea-ink); overflow-wrap: anywhere;
+}
+html[data-ufuk] :is(#health-sub-nav,#body-sub-nav,#wk-sub-nav,#tab-weekly .report-mode-tabs.chip-group,.bps-period,#fh-detail .fh-tabs) {
+  padding: 4px; gap: 4px; border: 0; border-radius: 16px;
+  background: var(--sea-card); box-shadow: none;
+}
+html[data-ufuk] :is(#health-sub-nav,#body-sub-nav,#wk-sub-nav,#tab-weekly .report-mode-tabs.chip-group,.bps-period,#fh-detail .fh-tabs) > button {
+  flex: 1 1 auto; min-width: 0; min-height: 44px; margin: 0; padding: 6px;
+  font: var(--ufuk-control); letter-spacing: normal; text-transform: none; white-space: normal;
+  background: transparent; border: 0; border-radius: 12px; box-shadow: none; color: var(--sea-muted);
+}
+html[data-ufuk] :is(#health-sub-nav,#body-sub-nav,#wk-sub-nav,#tab-weekly .report-mode-tabs.chip-group,.bps-period,#fh-detail .fh-tabs) > button:is(.active,.is-active,[aria-pressed="true"]) {
+  background: var(--sea-mint); color: var(--sea-accent); box-shadow: none;
+}
+html[data-ufuk] :is(#tab-archive .ar-chip,#tab-archive .ar-range-btn,#tab-admin .adm-tab,.fs-btn,.fh-row,.fr-item,.hh-back-btn,.ar-back,.bps-back,#me-back) {
+  min-height: 44px; font-family: var(--font-display);
+}
+html[data-ufuk] :is(#tab-archive .ar-chip.active,#tab-archive .ar-range-btn.active,#tab-admin .adm-tab.is-active,.fs-picks [aria-pressed=true]) {
+  background: var(--sea-mint); color: var(--sea-accent); border-color: var(--sea-accent);
+}
+
+/* Sağlık özeti, ölçüm ayrıntıları ve takip */
+html[data-ufuk] #fh-grid {
+  gap: 0; background: var(--sea-card); border-radius: var(--ufuk-radius); padding: 0 14px;
+}
+html[data-ufuk] #fh-grid button {
+  border: 0; border-radius: 0; border-bottom: 1px solid var(--sea-line); background: transparent;
+  padding: 13px 0; font: var(--ufuk-label); color: var(--sea-ink);
+}
+html[data-ufuk] #fh-grid button.fh-metric {
+  grid-column: 1/-1; grid-template-columns: minmax(0,1fr) 18% minmax(0,34%);
+  align-items: center; gap: 3px 6px; min-height: 72px;
+}
+html[data-ufuk] #fh-grid .fh-metric strong {
+  grid-area: 1/3/3; text-align: right; font: var(--ufuk-title); color: var(--sea-ink);
+}
+html[data-ufuk] #fh-grid .fh-metric small { grid-area: 2/1/3/3; font: var(--ufuk-note); color: var(--sea-muted); }
+html[data-ufuk] #fh-grid .fresh-line { grid-area: 1/2; height: 19px; }
+html[data-ufuk] #fh-grid [data-fh="heart"] svg { color: var(--ufuk-heart); }
+html[data-ufuk] #fh-grid button:not(.fh-metric) {
+  grid-template-columns: auto minmax(0,1fr); align-items: center; font-size: .9rem; padding-inline-end: 6px;
+}
+html[data-ufuk] #fh-grid button:nth-last-child(-n+2) { border: 0; }
+html[data-ufuk] #hh-root .hh-group-card { grid-template-columns: minmax(0,1fr); gap: 0; background: var(--sea-card); padding-inline: 14px; }
+html[data-ufuk] #hh-root .hh-row {
+  flex-direction: row; align-items: center; justify-content: space-between; padding: 14px 0;
+  border: 0; border-radius: 0; min-height: 58px;
+}
+html[data-ufuk] #hh-root .hh-row + .hh-row { border-top: 1px solid var(--sea-line); }
+html[data-ufuk] #hh-root .hh-row-side { max-width: 48%; align-items: flex-end; text-align: right; }
+html[data-ufuk] #hh-root :is(.hh-row-main,.hh-row-side,.hh-row-badges) { min-width: 0; overflow-wrap: anywhere; }
+html[data-ufuk] #hh-root :is(.hh-row-name,.hh-row-val) { font: var(--ufuk-label); }
+html[data-ufuk] #fh-detail .fm-card:has(.fh-value) { background: var(--ufuk-sleep); }
+html[data-ufuk] #fh-detail .fh-value { color: var(--sea-ink); letter-spacing: -.035em; }
+html[data-ufuk] #fh-detail .fh-trend { color: var(--sea-blue); }
+html[data-ufuk] #fh-detail .fh-row { gap: 4px 12px; }
+html[data-ufuk] #fh-detail .fh-row strong { margin-left: auto; text-align: right; }
+html[data-ufuk] #fh-detail .fh-week-strip button { min-height: 48px; }
+html[data-ufuk] :is(#tab-body,#tab-bp,#tab-health,#ecg-sheet-card) :is(.bps-hero,.ecg-result,.lab-ai-box,.body-main-card,.cy-hero) {
+  background: var(--sea-card); border-radius: var(--ufuk-radius); border-color: var(--sea-line); box-shadow: none;
+}
+html[data-ufuk] :is(#tab-body,#tab-health,#tab-bp,#ecg-sheet-card) :is(.body-param,.med-row,.lab-result-row,.ecg-choice,.bps-row) {
+  border-color: var(--sea-line); color: var(--sea-ink); font-family: var(--font-display);
+}
+html[data-ufuk] :is(#tab-body,#tab-health,#tab-bp) .btn { min-height: 44px; border-radius: 12px; }
+
+/* Antrenman, raporlar, arşiv ve mücadele */
+html[data-ufuk] #fs-workouts .fs-wk-hero {
+  padding: 14px; border-radius: 16px; background: var(--ufuk-sleep); align-items: center;
+}
+html[data-ufuk] #fs-workouts .fs-wk-kpi { background: var(--sea-card); }
+html[data-ufuk] .fs-number { font-size: 1.8rem; font-variant-numeric: tabular-nums; }
+html[data-ufuk] .fs-wk-track i { background: var(--sea-accent); }
+html[data-ufuk] #fs-workouts .fs-picks:has([data-fs="sport"]:only-child) { display: none; }
+html[data-ufuk] .fs-session { background: var(--sea-card); padding: 12px; border-radius: 14px; }
+html[data-ufuk] .fs-session b { color: var(--sea-ink); }
+html[data-ufuk] :is(#fs-workouts,#fs-dialog) :is(.fs-btn,.fs-wk-next) { font: var(--ufuk-control); border: 0; }
+html[data-ufuk] #rep-summary > .fm-card:first-child { background: var(--ufuk-sleep); }
+html[data-ufuk] #rep-summary .fresh-score { color: var(--sea-blue); }
+html[data-ufuk] #tab-archive :is(.ar-detail,.ar-list-item,.ar-doc,.ar-card) {
+  border-radius: 15px; box-shadow: none; background: var(--sea-card);
+}
+html[data-ufuk] #tab-archive .ar-row { min-height: 52px; color: var(--sea-ink); border-color: var(--sea-line); }
+html[data-ufuk] #ch-root :is(.ch-card,.ch-list,.ch-menu,.fm-card) { border: 0; border-radius: var(--ufuk-radius); }
+html[data-ufuk] #ch-root .fc-stat { background: var(--ufuk-sleep); }
+html[data-ufuk] #ch-root .ch-row { padding: 12px; border-color: var(--sea-line); }
+html[data-ufuk] #ch-root :is(.ch-btn,.fc-pill) { min-height: 46px; font: var(--ufuk-control); }
+
+/* Sen, profil, cihazlar, hesap ve ayarlar */
+html[data-ufuk] #tab-me .me-head-card { background: var(--ufuk-sleep); padding: 18px; }
+html[data-ufuk] #me-initials { background: var(--sea-blue); color: var(--sea-card); }
+html[data-ufuk] #tab-me .me-search { border: 0; border-radius: 15px; min-height: 48px; }
+html[data-ufuk] #tab-me .me-search:focus-within { box-shadow: inset 0 0 0 2px var(--sea-accent); }
+html[data-ufuk] #tab-me :is(#fresh-menu,#fresh-personal,.me-group-card,#me-report-grid) {
+  background: var(--sea-card); padding-inline: 14px; border-radius: var(--ufuk-radius);
+}
+html[data-ufuk] #tab-me .me-group-title { font: var(--ufuk-title); color: var(--sea-ink); padding-block: 12px; }
+html[data-ufuk] #tab-me :is(#me-back,#fresh-menu button,#fresh-personal button,.me-report-tile) { min-height: 50px; }
+html[data-ufuk] #tab-me #fresh-menu i {
+  flex: none; padding: 8px; background: var(--sea-mint); color: var(--sea-accent); border-radius: 12px;
+}
+html[data-ufuk] #tab-me #fresh-menu [data-me-page="reports"] i { background: var(--ufuk-sleep); color: var(--sea-blue); }
+html[data-ufuk] #tab-me :is(#fresh-menu,#fresh-personal) button:last-child { border: 0; }
+html[data-ufuk] #tab-settings .st-group { border: 0; box-shadow: none; border-radius: var(--ufuk-radius); }
+html[data-ufuk] #tab-settings .st-group-head { background: var(--sea-card); border-color: var(--sea-line); }
+html[data-ufuk] #tab-settings .st-group-title { font-size: 1.125rem; }
+html[data-ufuk] #tab-settings :is(.pk-row,.st-disclosure,.st-export-row,.me-dev-row,.plan-account-card) {
+  border-radius: 14px; background: var(--sea-card); border-color: var(--sea-line); box-shadow: none;
+}
+html[data-ufuk] #tab-settings .pk-val { font: var(--ufuk-control); color: var(--sea-accent); }
+html[data-ufuk] :is(#fresh-search-back,.st-seg-btn,.vp-actions button,.vp-card,.va-ob-opt,.hle-panel button) { min-height: 44px; }
+html[data-ufuk] :is(#va-picker-sheet .vp-card.is-on,.hle-panel [aria-pressed="true"],.st-seg .st-seg-btn.is-active) {
+  color: var(--sea-accent); background: var(--sea-mint); border-color: var(--sea-accent);
+}
+
+/* Ekle: aynı işlem düğmeleri, dokunulabilir satırlar */
+html[data-ufuk] #quick-add-sheet #qa-menu-view:not(.hidden) { grid-template-columns: minmax(0,1fr); gap: 0; }
+html[data-ufuk] #quick-add-sheet #qa-menu-view .qa-tile {
+  display: grid; grid-template-columns: 40px minmax(0,1fr) 14px; align-items: center;
+  gap: 2px 12px; min-height: 66px; padding: 10px 14px; border: 0; border-bottom: 1px solid var(--sea-line);
+  border-radius: 0; background: var(--sea-card); text-align: left;
+}
+html[data-ufuk] #quick-add-sheet #qa-menu-view [data-qa="bp"] { border-radius: 16px 16px 0 0; }
+html[data-ufuk] #quick-add-sheet #qa-menu-view .qa-tile.fresh-only { border-radius: 0 0 16px 16px; border: 0; }
+html[data-ufuk] #qa-menu-view .qa-tile-ic {
+  grid-area: 1/1/3; display: grid; place-items: center; width: 40px; height: 40px; margin: 0;
+  background: var(--sea-mint); color: var(--sea-accent); border-radius: 13px;
+}
+html[data-ufuk] #qa-menu-view :is([data-qa="bp"],[data-qa="ecg"],[data-qa="lab"]) .qa-tile-ic {
+  background: var(--ufuk-sleep); color: var(--sea-blue);
+}
+html[data-ufuk] #qa-menu-view .qa-tile strong { font: var(--ufuk-label); }
+html[data-ufuk] #qa-menu-view .qa-tile > span:last-child { grid-column: 2; color: var(--sea-muted); font: var(--ufuk-note); }
+html[data-ufuk] #qa-menu-view .qa-tile::after { content: "›"; grid-area: 1/3/3; color: var(--sea-muted); font-size: 1.3rem; }
+html[data-ufuk] #quick-add-sheet .qa-bp-form input { background: var(--sea-card); border-radius: 12px; }
+html[data-ufuk] #quick-add-sheet .qa-bp-grid input { font: 600 1.45rem var(--font-display); text-align: center; }
+html[data-ufuk] #quick-add-sheet .qa-photo-btn { color: var(--sea-accent); background: var(--sea-card); border: 1px solid var(--sea-line); min-height: 50px; }
+
+/* Ayrıntı, bildirim, düzenleyici ve yönetim yüzeyleri */
+html[data-family="fresh"][data-ufuk] :is(.modal-card,.bottom-sheet,.hle-panel,.notif-drawer,dialog) {
+  color: var(--sea-ink); border-color: var(--sea-line); background: var(--sea-bg);
+}
+html[data-ufuk] :is(.bottom-sheet,.hle-panel) { border-radius: 24px 24px 0 0; }
+html[data-ufuk] :is(.modal-card,dialog) { border-radius: 22px; }
+html[data-ufuk] :is(.modal-card,.bottom-sheet,dialog,.notif-drawer) :is(.btn,.va-close-btn,.notif-del-btn) {
+  min-height: 44px; font-family: var(--font-display); box-shadow: none;
+}
+html[data-ufuk] :is(.modal-card,.bottom-sheet,dialog,.notif-drawer) .va-close-btn { min-width: 44px; color: var(--sea-ink); background: var(--sea-card); }
+html[data-ufuk] :is(.modal-card,.bottom-sheet,dialog,.st-group) :is(input[type="text"],input[type="number"],input[type="date"],input[type="datetime-local"],select,textarea) {
+  min-height: 44px; max-width: 100%; min-width: 0; font-family: var(--font-display); border-radius: 12px;
+}
+html[data-ufuk] :is(#notif-drawer,#alerts-drawer) .notif-item { background: var(--sea-card); border-color: var(--sea-line); }
+html[data-ufuk] #notif-drawer .notif-item.unread { background: var(--sea-mint); }
+html[data-ufuk] :is(#tab-admin,.adm-modal-card) :is(.adm-card,.adm-kpi,.adm-header,.adm-card-head,.adm-tabs) {
+  color: var(--sea-ink); background: var(--sea-card); border-color: var(--sea-line); box-shadow: none;
+}
+html[data-ufuk] #body-history-acc .card-title { display: block; font-size: 1rem; }
+html[data-ufuk] #body-history-count { white-space: nowrap; }
+html[data-ufuk] #tab-admin :is(.adm-kpi-value,.adm-card-title) { font-family: var(--font-display); letter-spacing: -.02em; }
+html[data-ufuk] #tab-admin .adm-tab:not(.is-active) { color: var(--sea-muted); background: var(--sea-card); }
+html[data-ufuk] #profile-menu-panel :is(.profile-menu-item,.profile-menu-head) {
+  border-color: var(--sea-line); color: var(--sea-ink);
+}
+html[data-ufuk] #profile-menu-panel :is(.profile-item-ic,.profile-head-avatar,.profile-menu-item.active) {
+  background: var(--sea-mint); color: var(--sea-accent);
+}
+html[data-ufuk] #profile-menu-panel :is(.profile-item-copy span,.profile-head-sub) { color: var(--sea-muted); }
+html[data-ufuk] #tab-health #fh-grid [data-fh="sleep"] .fresh-line { color: var(--sea-blue); }
+html[data-ufuk] #tab-health #fh-grid [data-fh="bp"] strong { color: var(--ufuk-bp); }
+
+/* Saat atmosferi gökyüzüne, görünüm tercihi uygulama yüzeylerine aittir. */
+#ufuk-horizon { display: none; }
+html[data-ufuk] #telemetry-ribbon[data-phase] {
+  --sky: #c8e6f3; --haze: #ffefda; --hill: #8faebb; --mid: #477989;
+  --front: #154958; --near: #0b3241; --lake: #b8d8dc;
+  --sky-ink: #162f3b; --sky-accent: #076b67;
+}
+html[data-ufuk] #telemetry-ribbon[data-phase="morning"] {
+  --sky: #f6e4de; --haze: #ffdaab; --hill: #b49aab; --mid: #766f91; --front: #49435f; --near: #35334a; --lake: #f2c8b7;
+}
+html[data-ufuk] #telemetry-ribbon[data-phase="evening"] {
+  --sky: #f6d5c5; --haze: #ffbb76; --hill: #ae6878; --mid: #754c70; --front: #453b61; --near: #282943; --lake: #9c687f;
+}
+html[data-ufuk] #telemetry-ribbon[data-phase="night"] {
+  --sky: #142a48; --haze: #667599; --hill: #495d82; --mid: #2c456a; --front: #142c4b; --near: #0b1c2a;
+  --lake: #4f668a; --sky-ink: #f4f8ff; --sky-accent: #94ebd9;
+}
+html[data-ufuk] #telemetry-ribbon:not([data-phase="night"]):has(#ufuk-scene:is([data-weather="rain"],[data-weather="snow"],[data-weather="cloudy"])) {
+  --sky: #d0dfe8; --haze: #ebeff6; --hill: #8299af; --mid: #50738c; --lake: #9bb7ce;
+}
+html[data-ufuk] #telemetry-ribbon:has(~ #tab-dashboard.active):has(#ufuk-context[aria-expanded="false"]) {
+  isolation: isolate; background: var(--sky); border-radius: 22px; padding: 14px 16px 0; margin-bottom: 14px;
+}
+html[data-ufuk] #telemetry-ribbon:has(~ #tab-dashboard.active):has(#ufuk-context[aria-expanded="false"]) :is(#ufuk-today,#ufuk-context,#btn-notif-bell) {
+  color: var(--sky-ink);
+}
+html[data-ufuk] #telemetry-ribbon:has(~ #tab-dashboard.active) #ufuk-context[aria-expanded="false"] + #ufuk-horizon:not([hidden]) { display: block; padding-bottom: 122px; }
+#ufuk-scene { position: absolute; inset: auto 0 0; height: 124px; pointer-events:none; overflow:hidden; border-radius:0 0 22px 22px; background:linear-gradient(transparent,var(--haze) 65%); }
+#ufuk-scene svg { width:100%; height:100%; display:block; }
+#ufuk-scene[data-energy="low"] svg { filter:saturate(.62); }
+#ufuk-scene[data-energy="high"] svg { filter:saturate(1.18); }
+html[data-ufuk] #tab-dashboard #home-readiness-hero:has(#fresh-connect[hidden]) { display:none; }
+html[data-ufuk] #telemetry-ribbon.ribbon-compact #ufuk-scene { display:none; }
+html[data-ufuk] #telemetry-ribbon.ribbon-compact:has(~ #tab-dashboard.active) #ufuk-context + #ufuk-horizon:not([hidden]) { padding-bottom:16px; }
+#ufuk-horizon #fresh-week {
+  display:flex; align-items:center; gap:14px; padding:4px 0; margin:0; width:100%;
+  background:none; color:var(--sky-ink); position:relative; border:0;
+}
+#ufuk-horizon #fresh-week .ufuk-summary { flex:1; text-align:left; font:400 .9rem/1.4 var(--font-display); color:inherit; overflow-wrap:anywhere; }
+#ufuk-horizon .ufuk-summary strong { display:block; font-size:1.22rem; letter-spacing:-.035em; margin-bottom:5px; }
+.ufuk-ring { display:flex; flex-direction:column; align-items:center; justify-content:center; width:clamp(76px,22vw,100px); aspect-ratio:1; position:relative; font-size:.74rem; flex:none; }
+.ufuk-ring strong { font-size:2.1rem; line-height:1.05; letter-spacing:-.05em; }
+.ufuk-ring svg { position:absolute; inset:0; width:100%; fill:none; stroke:var(--sky-accent); stroke-width:6; transform:rotate(-90deg); stroke-linecap:round; }
+.ufuk-ring circle:first-child { opacity:.15; }
+html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:0; background:transparent;
+}
+html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] .vital-tile {
+  display:flex; background:var(--sea-card); border-radius:18px; gap:7px; padding:14px; min-height:124px;
+}
+html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] .vital-tile :is(.fresh-track,.fresh-line) {display:block; width:100%; margin-block:auto;}
+html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] .vital-tile .fresh-line {height:25px;}
+html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] .vital-tile strong {font-size:1.45rem; letter-spacing:-.035em;}
+html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile-sub { order:4; color:var(--sea-muted); }
+html[data-ufuk] #tab-dashboard #home-today-steps { background:var(--sea-card); border-radius:19px; }
+html[data-ufuk] #home-today-steps:not(.plan-open) .ts-step:not(.is-done) ~ .ts-step { display:none; }
+html[data-ufuk] #home-today-steps:not(.plan-open) .ts-step:not(.is-done) .ts-body::before {
+  content:"Sırada"; color:var(--sea-accent); font-size:.79rem; font-weight:600;
+}
+html[data-ufuk] #home-today-steps .plan-tools { border-top:1px solid var(--sea-line); margin-top:8px; }
+@keyframes ufuk-drift { to { transform:translateX(25px); } }
+@keyframes ufuk-fall { 0% { opacity:0; } 25%,75% { opacity:.82; } 100% { opacity:0; transform:translate(-6px,24px); } }
+@keyframes ufuk-glow { from { opacity:.12; } to { opacity:.75; } }
+#ufuk-scene .beam { opacity:.4; }
+#ufuk-scene .rain { opacity:.72; }
+@media (prefers-reduced-motion:no-preference) {
+  #ufuk-scene.in-view:not(.still) :is(.birds,.clouds) { animation:ufuk-drift 14s ease-in-out infinite alternate; }
+  #ufuk-scene.in-view:not(.still) :is(.beam,.reflection) { animation:ufuk-glow 4s ease-in-out infinite alternate; }
+  #ufuk-scene.in-view:not(.still) :is(.snow,.rain) { animation:ufuk-fall 3s linear infinite; }
+  #ufuk-scene.in-view:not(.still) .rain { animation-duration:1.1s; }
+}
+html[data-ufuk]:not([data-theme="weather_sunny"]) #telemetry-ribbon[data-phase]:not([data-phase="night"]) {
+  --sky:#203c50; --haze:#7da0ad; --sky-ink:#f4f9ff; --sky-accent:#91e6d6;
+  --hill:#507489; --mid:#30576c; --lake:#638ba4;
+}
+html[data-ufuk]:not([data-theme="weather_sunny"]) #telemetry-ribbon:is([data-phase="morning"],[data-phase="evening"]) {
+  --sky:#392f4d; --haze:#dc947c; --hill:#976b86; --mid:#624964;
+}
+html[data-ufuk] #telemetry-ribbon #ufuk-scene .layer-1 { animation-delay:-1.5s; }
+html[data-ufuk] #tab-dashboard #home-today-steps { padding:12px 14px 4px; }
+html[data-ufuk] #tab-dashboard #home-today-steps .ts-body { flex:1 1 120px; }
+html[data-ufuk] #home-today-steps .ufuk-action, #ufuk-water-add {
+  padding:10px 12px; border:0; border-radius:22px; color:var(--sea-card); background:var(--sea-accent);
+  min-height:44px; font:600 .84rem var(--font-display);
+}
+html[data-ufuk] #tab-dashboard #home-bars-card .home-bars-acc-head { display:flex; align-items:center; gap:14px; }
+html[data-ufuk] #home-bars-acc-toggle { flex:1; min-width:0; }
+#ufuk-edit, #ufuk-water-log { min-height:44px; border:0; color:var(--sea-accent); background:none; font:var(--ufuk-control); }
+#ufuk-water:not([hidden]) { display:flex; align-items:center; gap:10px; padding:10px 14px; margin-top:10px; background:var(--sea-card); border-radius:18px; }
+#ufuk-water-log { display:flex; flex:1; justify-content:space-between; align-items:center; color:var(--sea-ink); font:var(--ufuk-label); }
+#ufuk-water-log span { color:var(--sea-muted); font:var(--ufuk-control); }
+html[data-ufuk] .tab-panel .auth-hint-box { color:var(--sea-ink); background:var(--sea-mint); border:none; border-radius:14px; line-height:1.5; }
+html[data-ufuk] #tab-health :is(#lab-triage-hero,#med-card,#med-manage-acc) {
+  background:var(--sea-card); border-radius:var(--ufuk-radius); padding:14px; border:none;
+}
+html[data-ufuk] #tab-health .health-triage-label { font:var(--ufuk-label); color:var(--sea-ink); }
+html[data-ufuk] #tab-archive .ar-head .ar-title { display:none; }
+html[data-ufuk] .tab-panel .ar-back { border:0; border-radius:14px; background:transparent; color:var(--sea-accent); }
+
+html[data-ufuk] #tab-dashboard #home-vitals-strip [data-vital="sleep"] .fresh-line { color:var(--sea-blue); }
