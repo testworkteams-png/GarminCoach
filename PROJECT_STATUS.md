@@ -5,7 +5,7 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Yerel web v405** · `sw.js` → `vitalarc-shell-v405`, `app-updater.js` → `v405`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
+- **Yerel web v406** · `sw.js` → `vitalarc-shell-v406`, `app-updater.js` → `v406`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
@@ -52,15 +52,17 @@
 
 ##### “Kaldığımız yerden devam et” — Ufuk Android
 
-Aynı Mac'teki mevcut çalışma klasörünü kullan. Son uygulama commit'i `f44bdf0` (v405). Yerel değişiklikler henüz yayımlanmadı. Önce Git durumunu ve aşağıdaki raporu incele. Ufuk'u açık ve koyu modda Figma ile karşılaştırmaya devam et. Profesyonel, Fresh ve tüm mevcut işlevleri koru. Ufuk manzaraları saat, hava durumu ve enerjiye göre otomatik değişiyor.
+Aynı Mac'teki mevcut çalışma klasörünü kullan. Son uygulama sürümü v406. Yerel değişiklikler henüz yayımlanmadı. Önce Git durumunu ve aşağıdaki raporu incele. Ufuk'u açık ve koyu modda Figma ile karşılaştırmaya devam et. Profesyonel, Fresh ve tüm mevcut işlevleri koru. Ufuk manzaraları saat, hava durumu ve enerjiye göre otomatik değişiyor.
 
 - [Figma tasarım dosyası](https://www.figma.com/design/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?node-id=13-10823) · [Açık prototip](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=13%3A10813&node-id=13-10823&scaling=scale-down&hide-ui=1) · [Koyu prototip](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=13%3A10813&node-id=13-11028&scaling=scale-down&hide-ui=1)
 - [Yerel v405 karşılaştırma raporu](.local-reports/Ufuk-v405-Karsilastirma.html) bu Mac'te tarayıcıda açılır. Rapor Git dışında tutuluyor. 119 ekranın her iki Figma karesine bağlantı ve 162 emülatör görüntüsü içeriyor. 81 çiftin 12'si kısmi. Görüntü alınması tüm işlemlerin doğrulandığı anlamına gelmiyor.
 
+**18 Aralık · Ufuk v406** — [Yerel seans raporu](.local-reports/Ufuk-v406-Seans.html) v405 raporunu tamamlar. Açık ve koyu Pixel 7 emülatöründe 19 manuel kuvvet kaydı ve geri alma, 23 seansa su ekleme, günlük toplama tek yansıma ve geri alma geçti. Standart beta hesabı manuel kayıtta 403 aldı. Yalnız geçici yerel Edge kopyasında sentetik Garmin hesabı sahip rolüyle sınandı. Erişim kuralı değişmedi. Bellekte örnek seanslarla 19 hareket dökümü, 17 tur açma, 18 beş nabız bölgesi ve 119 renkli rota çizgisi görüntülendi. Hareket düzenleme ve dış harita katmanları doğrulanmadı. Figma için kayıtlı katman adları kullanıldı. Önceki yerel sunucu 4173 v405, yeni sürüm için yeniden başlatılmalı. Sırada 08 ve 10 var.
+
 **Sıradaki işler** — Numaralar rapordaki ekran kimlikleriyle eşleşir.
 
-1. **Kısmi (12)** — Önce sentetik seansla 19 Kuvvet kaydını ve 23 Seans sonrası su akışını iki modda sına. Ardından 08 İkazlar, 10 Koç, 26 Uyku ritmi, 29 Doktor takibi, 56 Kürsü, 75 Hesap silme seçenekleri, 89 dolu haftalık rapor, 90 iki saat karşılaştırması, 91 veri indirme ve 92 PDF önizlemesini kontrol et. Gerçek hesap silme veya dışarıya paylaşım yapma.
-2. **Açık (28)** — Tur, nabız ve rota içeren seansla 17, 18, 119. Uygun test profiliyle 35 Döngü, 77 Saat önceliği ve 79 Tartı aktarımı. Sentetik EKG, tahlil ve tekrarlı kayıtla 45, 48, 50, 53. Grup işlemleri 58–59, giriş ve ilk kurulum 93–100, yetkili yerel test hesabıyla yönetim 101–108.
+1. **Kısmi · sıradaki 10** — 08 İkazlar, 10 Koç, 26 Uyku ritmi, 29 Doktor takibi, 56 Kürsü, 75 Hesap silme seçenekleri, 89 dolu haftalık rapor, 90 iki saat karşılaştırması, 91 veri indirme ve 92 PDF önizlemesini kontrol et. Gerçek hesap silme veya dışarıya paylaşım yapma.
+2. **Açık (25)** — Uygun test profiliyle 35 Döngü, 77 Saat önceliği ve 79 Tartı aktarımı. Sentetik EKG, tahlil ve tekrarlı kayıtla 45, 48, 50, 53. Grup işlemleri 58–59, giriş ve ilk kurulum 93–100, yetkili yerel test hesabıyla yönetim 101–108.
 3. **Öneri (10)** — 109–118 Figma fikirlerini ayrı değerlendir. Yeni özellik kapsamını kullanıcıyla netleştir.
 4. Her düzeltmeyi iki modda tekrar sına ve sonuçları bu devre yaz. Yerel testlerde yalnız sentetik hesapları kullan. Fiziksel cihaz ve gerçek hesap testi bekliyor. “Devam et” yayın veya beta yetkisi vermez. Web, APK, Edge ve gerçek hesaba beta erişimi için ayrı onay gerekir.
 
@@ -993,6 +995,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **18 Aralık 2026 · Yerel v406 · Ufuk seans kartları** — Özet ve ayrıntılarda iç boşluk ve kart aralığı düzeltildi. `tests/fresh-sport.cjs` açık ve koyu modda 320 ve 412 px genişlikte kart ayrımını ve taşmayı denetliyor. `npm run check` ve `npm run test:web` geçti. Yayın yok.
 
 - **18 Aralık 2026 · Yerel v405 · Ufuk ekran karşılaştırması** — Hazırlık, seçili tarihe göre yedi gecelik uyku grafiği, raporlar, hesap ve kişiselleştirme kartları güncellendi. Mevcut sakin mod, bildirim merkezi ve ayar hedeflerine Ufuk içinden erişim eklendi. Canlı web, APK ve Edge sürümleri değişmedi.
 

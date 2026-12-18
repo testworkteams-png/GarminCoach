@@ -206,6 +206,9 @@ html[data-ufuk] #fs-workouts .fs-picks:has([data-fs="sport"]:only-child) { displ
 html[data-ufuk] .fs-session { background: var(--sea-card); padding: 12px; border-radius: 14px; }
 html[data-ufuk] .fs-session b { color: var(--sea-ink); }
 html[data-ufuk] :is(#fs-workouts,#fs-dialog) :is(.fs-btn,.fs-wk-next) { font: var(--ufuk-control); border: 0; }
+html[data-ufuk] #workouts-detail-view :is(.wk-detail-hero,.wk-section) {
+  padding: 15px; margin-bottom: 12px; min-width: 0;
+}
 html[data-ufuk] #rep-summary > .fm-card:first-child { background: var(--ufuk-sleep); }
 html[data-ufuk] #rep-summary .fresh-score { color: var(--sea-blue); }
 html[data-ufuk] #tab-archive :is(.ar-detail,.ar-list-item,.ar-doc,.ar-card) {

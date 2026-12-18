@@ -33,13 +33,29 @@ module.exports = async page => {
     state.workoutViewMode = "list";
     window.openProfileTab("workouts");
     renderWorkouts();
-    const pick = family => document.querySelector(`#fresh-picker [data-family="${family}"]`).click();
-    pick("ufuk");
+    document.querySelector('#fresh-picker [data-family="ufuk"]').click();
     renderWorkouts();
     const bars = [...document.querySelectorAll("#fs-workouts .ufuk-duration i")];
     if (bars.length !== 7 || bars.filter(bar=>bar.style.height==="100%").length !== 1 ||
         bars.filter(bar=>bar.style.height==="0%").length !== 6) throw Error("Ufuk haftalık süre dağılımı");
-    pick("fresh");
+  });
+  for (const width of [320,412]) {
+    await page.setViewportSize({width,height:839});
+    for (const theme of ["weather_sunny","classic"]) {
+      await page.evaluate(t=>{
+        document.documentElement.dataset.theme=t;
+        document.querySelector("#fs-workouts .fs-session").click();
+        const hero = document.querySelector(".wk-detail-hero").getBoundingClientRect();
+        const water = document.querySelector("#rehydration-section").getBoundingClientRect();
+        const kpis = document.querySelector("#selected-act-kpis").getBoundingClientRect();
+        if (!hero.width || !water.width || kpis.left<=hero.left || kpis.right>=hero.right || water.top<=hero.bottom ||
+            document.documentElement.scrollWidth>innerWidth) throw Error("Ufuk seans kartları "+innerWidth+" "+t);
+        closeWorkoutDetail();
+      },theme);
+    }
+  }
+  await page.evaluate(()=>{
+    document.querySelector('#fresh-picker [data-family="fresh"]').click();
     renderWorkouts();
     if (document.querySelector("#fs-workouts .ufuk-duration")) throw Error("Fresh içinde Ufuk grafiği");
   });
