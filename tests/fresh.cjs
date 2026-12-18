@@ -149,7 +149,7 @@ const fs = require("node:fs");
         assert.equal(await page.locator("#home-vitals-strip").evaluate(el=>getComputedStyle(el).display),"grid");
         assert.equal(await page.locator("#ufuk-sleep").evaluate(el=>getComputedStyle(el).backgroundColor),
           theme==="classic" ? "rgb(32, 42, 64)" : "rgb(228, 234, 248)");
-        await page.evaluate(() => {
+        await page.evaluate(async () => {
           const q = selector => document.querySelector(selector);
           function fits(name, el) {
             if (!el?.offsetWidth || el.scrollWidth > el.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth + 1)
@@ -205,7 +205,36 @@ const fs = require("node:fs");
           sleep.click();
           fits("uyku ayrıntısı",q("#fh-detail"));
           fits("son yedi gece",q("#fh-detail .ufuk-nights"));
+          const night = (day,start,end,hours)=>({log_date:day,sleep_seconds:hours*3600,
+            raw_payload:{telemetry_extra:{sleep_insights:{sleep_start_gmt:start,sleep_end_gmt:end}}}});
+          state.biometrics = [
+            night("2025-01-04","2025-01-04T00:30:00+03:00","2025-01-04T08:30:00+03:00",8),
+            night("2025-01-03","2025-01-02T23:30:00+03:00","2025-01-03T06:30:00+03:00",7),
+            night("2024-12-25",null,null,6)
+          ];
+          VitalArcHealthDetail.open("sleep","2025-01-04");
+          q('[data-fh="tab:3"]').click();
+          fits("ritim",q("#fh-detail"));
+          const rhythm = q("#fh-detail").innerText;
+          for (const value of ["7 sa 30 dk","00:00","07:30","Hafta sonu · 1 gece","Hafta içi · 1 gece"])
+            if (!rhythm.includes(value)) throw Error("Ufuk ritim "+value);
+          q('[data-fh="range:30"]').click();
+          if (!q("#fh-detail").innerText.includes("3 gece") || !q("#fh-detail").innerText.includes("yatış · 2 gece"))
+            throw Error("Ufuk eksik saat");
+          state.biometrics = savedRows;
           q("#fh-detail").close();
+          VitalArcHealthDetail.open("bp");
+          q('[data-fh="plan"]').click();
+          q('[data-bpdoc-act="open-start"]').click();
+          fits("plan saatleri",q(".bpdoc-times"));
+          q('[data-bpdoc-act="start"]').click();
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+          fits("haftalık takip",q(".bpdoc-grid"));
+          if (!q("#fresh-graphs").open || document.querySelectorAll(".bpdoc-cell").length!==14)
+            throw Error("Ufuk doktor planı");
+          q('[data-bpdoc-act="stop"]').click();
+          await Promise.resolve();
+          q("#fresh-graphs").close();
           openMeSettings("notifications");
           q("#ufuk-notifications").click();
           fits("bildirim merkezi",q("#notif-drawer"));

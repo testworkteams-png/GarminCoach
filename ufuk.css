@@ -508,3 +508,19 @@ html[data-ufuk] #coach-question-input { min-width: 0; background: var(--sea-bg);
 html[data-ufuk] #coach-chat-reply { background: var(--sea-mint); border: 0; font-size: .94rem; line-height: 1.5; }
 html[data-ufuk] #coach-chat-reply > div:first-child { flex-wrap: wrap; }
 html[data-ufuk] #coach-chat-reply :is(.badge,.btn) { white-space: normal; max-width: 100%; }
+
+html[data-ufuk] #lab-bp-doctor :is(.bpdoc-cta,.bpdoc-plan) {
+  background: var(--sea-bg); border: 0; border-radius: var(--ufuk-radius); padding: 12px; gap: 12px;
+}
+html[data-ufuk] #lab-bp-doctor .bpdoc-title { color: var(--sea-ink); font: var(--ufuk-label); }
+html[data-ufuk] #lab-bp-doctor :is(.bpdoc-sub,.bpdoc-legend,.bpdoc-day,.bpdoc-rowlbl) { color: var(--sea-muted); }
+html[data-ufuk] #lab-bp-doctor :is(.bpdoc-sub,.bpdoc-legend) { font: var(--ufuk-note); }
+html[data-ufuk] #lab-bp-doctor .bpdoc-grid { grid-template-columns: auto repeat(7,minmax(0,1fr)); gap: 3px; }
+html[data-ufuk] #lab-bp-doctor .bpdoc-cell { border-color: var(--sea-line); height: 32px; }
+html[data-ufuk] #lab-bp-doctor :is(.is-done,.is-today) { background: var(--sea-accent); color: var(--sea-bg); border-radius: 7px; }
+html[data-ufuk] #lab-bp-doctor :is(.is-part,.is-now) {
+  background: var(--sea-mint); color: var(--sea-accent); border-color: var(--sea-accent); animation: none;
+}
+html[data-ufuk] #lab-bp-doctor .btn { min-height: 44px; }
+html[data-ufuk] #ecg-sheet-card .bpdoc-times { grid-template-columns: repeat(2,minmax(0,1fr)); }
+html[data-ufuk] #ecg-sheet-card .bpdoc-times input { min-width: 0; width: 100%; }

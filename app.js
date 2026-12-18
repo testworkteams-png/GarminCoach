@@ -4142,8 +4142,10 @@ function sleepClock(ms) {
     : null;
 }
 function sleepBedMinutes(rec) {
-  const ms = sleepTsMs(rec?.raw_payload?.telemetry_extra?.sleep_insights?.sleep_start_gmt);
-  const c = sleepClock(ms);
+  return sleepClockMinutes(rec?.raw_payload?.telemetry_extra?.sleep_insights?.sleep_start_gmt);
+}
+function sleepClockMinutes(timestamp) {
+  const c = sleepClock(sleepTsMs(timestamp));
   if (!c) return null;
   const [h, m] = c.split(":").map(Number);
   return (h < 18 ? h + 24 : h) * 60 + m; // gece yarısını aşan yatışlar aynı eksende

@@ -128,6 +128,27 @@ window.VitalArcHealthDetail = (() => {
     return `<svg class="fh-trend" viewBox="0 0 300 60" aria-hidden="true">${points}</svg>`+
       row("En düşük / ortalama / en yüksek", [min,mean(valid),max].map(v=>number(v)).join(" / ")+unit);
   }
+  function sleepRhythm() {
+    const nights = days(range).filter(r=>Number.isFinite(r.sleep_seconds) && r.sleep_seconds>0);
+    if (!nights.length) return ranges()+"<p>Bu dönemde uyku kaydı yok.</p>";
+    const weekend = r=>[0,6].includes(new Date(r.log_date+"T12:00:00Z").getUTCDay());
+    const average = rows=>duration(mean(rows.map(r=>r.sleep_seconds)));
+    const bed = nights.map(sleepBedMinutes).filter(Number.isFinite);
+    const wake = nights.map(r=>sleepClockMinutes(r.raw_payload?.telemetry_extra?.sleep_insights?.sleep_end_gmt)).filter(Number.isFinite);
+    const clock = times=>{
+      if (times.length<2) return "—";
+      const m = Math.round(mean(times));
+      return String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+    };
+    const work = nights.filter(r=>!weekend(r)), rest = nights.filter(weekend);
+    return ranges()+card("Uyku ritmi · "+nights.length+" gece",
+      row("Ortalama uyku",average(nights))+
+      row("Ortalama yatış · "+bed.length+" gece",clock(bed))+
+      row("Ortalama uyanış · "+wake.length+" gece",clock(wake))+
+      (bed.length<2 || wake.length<2 ? "<p>Saat ortalaması için en az iki kayıt gerekir.</p>" : ""))+
+      card("Uyanılan güne göre uyku süresi",row("Hafta içi · "+work.length+" gece",average(work))+
+        row("Hafta sonu · "+rest.length+" gece",average(rest)));
+  }
   function metric(k) {
     const [name,field,unit] = fields[k];
     const [r,...prior] = days(7);
@@ -138,6 +159,7 @@ window.VitalArcHealthDetail = (() => {
     const diff = k==="sleep" ? Math.round((v-avg)/60)*60 : Math.round((v-avg)*100)/100;
     const src = extra.field_sources?.[field]?.s?.join(" + ") || extra.field_sources?.[({hr:"rhr",resp:"spo2",temp:"skin_temp",bb:"body_battery"}[k] || k)]?.s?.join(" + ") || extra.source_app || r.raw_payload?.source_app;
     let html = `<label>Gün<input type="date" data-field="date" max="${today()}" value="${date}"></label>`;
+    if (k==="sleep" && tab===3) return html+sleepRhythm();
     if (k==="sleep" && tab===2) return html+findings();
     if (k==="hr") {
       const si = extra.sleep_insights;
@@ -359,9 +381,10 @@ window.VitalArcHealthDetail = (() => {
   }
   function draw() {
     const title = titles[key] || fields[key][0];
+    const labels = key==="sleep" && document.documentElement.hasAttribute("data-ufuk") ? [...tabs.sleep,"Ritim"] : tabs[key] || [];
     const content = ({heart,body,labs,meds,findings})[key]?.() ?? metric(key);
     dialog.innerHTML = `<header><h2 id="fh-title">${title}</h2>${action("close","Kapat")}</header>
-      <div class="fh-tabs">${(tabs[key] || []).map((label,i)=>action("tab:"+i,label,tab===i)).join("")}</div>
+      <div class="fh-tabs">${labels.map((label,i)=>action("tab:"+i,label,tab===i)).join("")}</div>
       <div data-hc-perm="${e(permKeys())}">${window.VitalArcHcDiag?.permRowHtml?.(permKeys()) || ""}</div>${content}`;
   }
   function refreshPerm() {
