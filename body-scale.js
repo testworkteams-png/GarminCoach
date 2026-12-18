@@ -31,6 +31,9 @@
     escListenerAttached: false,
   };
 
+  let _ufukScaleTab = "status";
+  const isUfukScale = () => Boolean(window.VitalArcFresh?.active() && document.documentElement.hasAttribute("data-ufuk"));
+
   const TR_DATE_SHORT_FMT = new Intl.DateTimeFormat("tr-TR", {
     timeZone: "Europe/Istanbul",
     day: "2-digit",
@@ -1081,7 +1084,104 @@
       }
     }
 
-    if (statusBox) {
+    const retryBtn = document.getElementById("btn-retry-scale-sync");
+    if (retryBtn) {
+      retryBtn.textContent =
+        errorRecs.length > 0
+          ? `Hatalı kayıtları tekrar dene (${errorRecs.length})`
+          : "Bekleyen aktarımları kontrol et";
+      retryBtn.hidden = false;
+    }
+
+    if (statusBox && isUfukScale()) {
+      const tab = _ufukScaleTab === "history" ? "history" : "status";
+      _ufukScaleTab = tab;
+      const latest = moduleState.records[0] || null;
+      const latestVal = latest?.weight_kg != null ? `${fmtTr(latest.weight_kg, 1)} kg` : "Ölçüm yok";
+      const latestMeta = latest?.measured_at ? `${fmtDateShort(latest.measured_at)} · ${scaleSource(latest)}` : "İlk tartı ölçümü bekleniyor";
+      const garminVal = errorRecs.length
+        ? `${errorRecs.length} hata`
+        : pendingRecs.length
+        ? `${pendingRecs.length} bekliyor`
+        : syncedRecs.length
+        ? "İstek işlendi"
+        : "Hazır";
+      const historyRows = moduleState.records.length
+        ? moduleState.records
+            .map((r) => {
+              const stTxt = !exportable(r) ? "Aktarım dışı" : r.garmin_synced ? "İstek işlendi" : r.garmin_sync_error ? "Hata" : "Bekliyor";
+              const wTxt = r.weight_kg != null ? `${fmtTr(r.weight_kg, 1)} kg` : "--";
+              return `<div class="ufuk-scale-row">
+                <div class="ufuk-scale-row-main">
+                  <strong>${esc(fmtDateShort(r.measured_at))}</strong>
+                  <small>${esc(scaleSource(r))} · ${esc(stTxt)}</small>
+                </div>
+                <span class="ufuk-scale-val${r.garmin_sync_error && exportable(r) && !r.garmin_synced ? " is-err" : ""} mono">${esc(wTxt)}</span>
+              </div>`;
+            })
+            .join("")
+        : `<p class="ufuk-scale-note">Henüz tartı kaydı yok.</p>`;
+
+      statusBox.innerHTML = `
+        <div class="ufuk-scale-tabs" role="tablist" aria-label="Tartı aktarımı görünümleri">
+          <button type="button" role="tab" data-scale-tab="status" aria-pressed="${tab === "status"}">Durum</button>
+          <button type="button" role="tab" data-scale-tab="history" aria-pressed="${tab === "history"}">Geçmiş</button>
+        </div>
+        <div data-scale-pane="status"${tab === "status" ? "" : " hidden"}>
+          <div class="ufuk-scale-hero">
+            <span class="ufuk-scale-hero-lbl">Son tartım</span>
+            <strong class="ufuk-scale-hero-val">${esc(latestVal)}</strong>
+            <span class="ufuk-scale-hero-meta">${esc(latestMeta)}</span>
+          </div>
+          <h4 class="ufuk-scale-title">Veri yolu</h4>
+          <div class="ufuk-scale-rows">
+            <div class="ufuk-scale-row">
+              <div class="ufuk-scale-row-main">
+                <strong>Tartı</strong>
+                <small>${esc(latest ? scaleSource(latest) : "Son ölçüm")}</small>
+              </div>
+              <span class="ufuk-scale-val">${latest ? "Alındı" : "Bekleniyor"}</span>
+            </div>
+            <div class="ufuk-scale-row">
+              <div class="ufuk-scale-row-main">
+                <strong>VitalArc</strong>
+                <small>Vücut analizi · ${esc(moduleState.records.length)} kayıt</small>
+              </div>
+              <span class="ufuk-scale-val">${moduleState.records.length ? "Kaydedildi" : "Boş"}</span>
+            </div>
+            <div class="ufuk-scale-row">
+              <div class="ufuk-scale-row-main">
+                <strong>Garmin Connect</strong>
+                <small>Aktarım · 09.00 ve 21.00 TSİ</small>
+              </div>
+              <span class="ufuk-scale-val${errorRecs.length ? " is-err" : ""}">${esc(garminVal)}</span>
+            </div>
+          </div>
+          ${errorRecs[0]?.garmin_sync_error ? `<p class="ufuk-scale-err">Son hata: ${esc(errorRecs[0].garmin_sync_error)}</p>` : ""}
+          <p class="ufuk-scale-note">Elle ve görselle eklenen ölçümler Garmin Connect’e aktarılır. Gönderim, cihazda görüldüğünü doğrulamaz. Health Connect kayıtları yalnızca VitalArc’ta kalır.</p>
+        </div>
+        <div data-scale-pane="history"${tab === "history" ? "" : " hidden"}>
+          <h4 class="ufuk-scale-title">Geçmiş</h4>
+          <div class="ufuk-scale-rows">${historyRows}</div>
+        </div>`;
+      if (retryBtn) retryBtn.hidden = tab !== "status";
+      if (!statusBox.dataset.ufukBound) {
+        statusBox.dataset.ufukBound = "1";
+        statusBox.addEventListener("click", (ev) => {
+          const btn = ev.target?.closest?.("[data-scale-tab]");
+          if (!btn || !statusBox.contains(btn)) return;
+          _ufukScaleTab = btn.dataset.scaleTab === "history" ? "history" : "status";
+          statusBox.querySelectorAll("[data-scale-tab]").forEach((t) => {
+            t.setAttribute("aria-pressed", String(t.dataset.scaleTab === _ufukScaleTab));
+          });
+          statusBox.querySelectorAll("[data-scale-pane]").forEach((p) => {
+            p.hidden = p.dataset.scalePane !== _ufukScaleTab;
+          });
+          const rb = document.getElementById("btn-retry-scale-sync");
+          if (rb) rb.hidden = _ufukScaleTab !== "status";
+        });
+      }
+    } else if (statusBox) {
       const lastSync = syncedRecs
         .map((r) => r.garmin_synced_at)
         .filter(Boolean)
@@ -1102,14 +1202,6 @@
         <details><summary>Veri yolu ve geçmiş</summary>
         Elle ve görselle eklenen ölçümler → Garmin Connect. Plan 09.00 ve 21.00 TSİ. Gönderim, cihazda görüldüğünü doğrulamaz. Health Connect → yalnız VitalArc.
         ${moduleState.records.map(r => `<p>${esc(fmtDateShort(r.measured_at))} · ${scaleSource(r)} · ${!exportable(r) ? "Aktarım dışı" : r.garmin_synced ? "İstek işlendi" : r.garmin_sync_error ? "Hata" : "Bekliyor"}</p>`).join("")}</details>`;
-    }
-
-    const retryBtn = document.getElementById("btn-retry-scale-sync");
-    if (retryBtn) {
-      retryBtn.textContent =
-        errorRecs.length > 0
-          ? `Hatalı kayıtları tekrar dene (${errorRecs.length})`
-          : "Bekleyen aktarımları kontrol et";
     }
   }
 
@@ -1442,6 +1534,7 @@
   }
 
   function reset() {
+    _ufukScaleTab = "status";
     moduleState.loaded = false;
     moduleState.auth = null;
     moduleState.records = [];
@@ -2000,6 +2093,7 @@
     closeBodyMetricModal,
     requestBodyAiCommentary,
     openSavedBodyAiCommentary,
+    renderScaleSettings,
     checkNativeSharedImage,
   };
 })();

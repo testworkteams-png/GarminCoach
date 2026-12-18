@@ -8862,16 +8862,30 @@ function quickAddSetView(view) {
   // v375 — "bp_pick" / "scale_pick": Tansiyon ve Tartı tek kutu → Elle gir · Cihaz ekranından oku.
   const isBp = view === "bp";
   const pick = view === "bp_pick" || view === "scale_pick";
-  document.getElementById("qa-menu-view")?.classList.toggle("hidden", isBp || pick);
+  const isEcg = view === "ecg_pick";
+  document.getElementById("qa-menu-view")?.classList.toggle("hidden", isBp || pick || isEcg);
   document.getElementById("qa-bp-view")?.classList.toggle("hidden", !isBp);
   document.getElementById("qa-choice-view")?.classList.toggle("hidden", !pick);
+  document.getElementById("qa-ecg-view")?.classList.toggle("hidden", !isEcg);
   document.getElementById("qa-choice-bp")?.classList.toggle("hidden", view !== "bp_pick");
   document.getElementById("qa-choice-scale")?.classList.toggle("hidden", view !== "scale_pick");
   const t = document.getElementById("qa-title");
   const st = document.getElementById("qa-sub");
   const menuTitle = document.documentElement.hasAttribute("data-ufuk") ? "Hızlı ekle" : "Ne eklemek istiyorsun?";
-  if (t) t.textContent = isBp || view === "bp_pick" ? "Tansiyon ekle" : view === "scale_pick" ? "Tartı ölçümü ekle" : menuTitle;
-  if (st) st.textContent = isBp ? "Büyük ve küçük değer zorunlu; nabız isteğe bağlı" : pick ? "Elle gir ya da cihazın ekran görüntüsünden oku" : "Ölçüm, antrenman, ilaç veya tahlil: hepsi buradan";
+  if (t) t.textContent = isBp || view === "bp_pick" ? "Tansiyon ekle" : view === "scale_pick" ? "Tartı ölçümü ekle" : isEcg ? "EKG ekle" : menuTitle;
+  if (st) st.textContent = isBp ? "Büyük ve küçük değer zorunlu; nabız isteğe bağlı" : pick ? "Elle gir ya da cihazın ekran görüntüsünden oku" : isEcg ? "Saat uygulamasından dışa aktardığın EKG belgesini seç" : "Ölçüm, antrenman, ilaç veya tahlil: hepsi buradan";
+  if (isEcg) {
+    const devEl = document.getElementById("qa-ecg-device");
+    const lastEl = document.getElementById("qa-ecg-last");
+    if (devEl) {
+      const brand = state.settings?.device_brand ? String(state.settings.device_brand).replace(/^\w/, (c) => c.toUpperCase()) : "";
+      devEl.textContent = state.settings?.device_model || brand || "Saat";
+    }
+    if (lastEl) {
+      const latest = window.VitalArcCardio?.getEcgHistory?.()?.[0];
+      lastEl.textContent = latest ? `${fmtIstanbulDateTime(latest.date)} · ${latest.label}` : "Belgeden otomatik okunur";
+    }
+  }
 }
 
 window.quickAddBack = function () {
@@ -8907,8 +8921,29 @@ window.quickAdd = function (kind) {
       closeSheet();
       return;
     case "ecg":
+      if (document.documentElement.hasAttribute("data-ufuk")) {
+        quickAddSetView("ecg_pick");
+        return;
+      }
       cardio?.openEcgPicker?.();
       closeSheet();
+      return;
+    case "ecg_pdf":
+      cardio?.openEcgPicker?.("pdf");
+      closeSheet();
+      return;
+    case "ecg_image":
+      cardio?.openEcgPicker?.("image");
+      closeSheet();
+      return;
+    case "ecg_file":
+      cardio?.openEcgPicker?.();
+      closeSheet();
+      return;
+    case "ecg_manual":
+      closeSheet();
+      window.focusHomeMetric?.("ecg");
+      cardio?.toggleEcgForm?.(true);
       return;
     case "scale":
       window.openManualScaleModal?.();

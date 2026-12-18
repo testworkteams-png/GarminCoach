@@ -5,7 +5,7 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Yerel web v412** · `sw.js` → `vitalarc-shell-v412`, `app-updater.js` → `v412`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
+- **Yerel web v413** · `sw.js` → `vitalarc-shell-v413`, `app-updater.js` → `v413`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
@@ -52,10 +52,12 @@
 
 ##### “Kaldığımız yerden devam et” — Ufuk Android
 
-Aynı Mac'teki mevcut çalışma klasörünü kullan. Son uygulama sürümü v412. Yerel değişiklikler henüz yayımlanmadı. Önce Git durumunu ve aşağıdaki raporu incele. Ufuk'u açık ve koyu modda Figma ile karşılaştırmaya devam et. Profesyonel, Fresh ve tüm mevcut işlevleri koru. Ufuk manzaraları saat, hava durumu ve enerjiye göre otomatik değişiyor.
+Aynı Mac'teki mevcut çalışma klasörünü kullan. Son uygulama sürümü v413. Yerel değişiklikler henüz yayımlanmadı. Önce Git durumunu ve aşağıdaki raporu incele. Ufuk'u açık ve koyu modda Figma ile karşılaştırmaya devam et. Profesyonel, Fresh ve tüm mevcut işlevleri koru. Ufuk manzaraları saat, hava durumu ve enerjiye göre otomatik değişiyor.
 
 - [Figma tasarım dosyası](https://www.figma.com/design/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?node-id=13-10823) · [Açık prototip](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=13%3A10813&node-id=13-10823&scaling=scale-down&hide-ui=1) · [Koyu prototip](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=13%3A10813&node-id=13-11028&scaling=scale-down&hide-ui=1)
 - [Yerel v405 karşılaştırma raporu](.local-reports/Ufuk-v405-Karsilastirma.html) bu Mac'te tarayıcıda açılır. Rapor Git dışında tutuluyor. 119 ekranın her iki Figma karesine bağlantı ve 162 emülatör görüntüsü içeriyor. 81 çiftin 12'si kısmi. Görüntü alınması tüm işlemlerin doğrulandığı anlamına gelmiyor.
+
+**18 Aralık · Ufuk v413** — [Yerel Tartı ve EKG ekle raporu](.local-reports/Ufuk-v413-Tarti-EKG.html) iki modda 6 Chrome 412 × 839 görüntüsü ve Figma katman adlarını içeriyor (emülatör bağlı değildi). 79 Ayarlar → Bağlantılar → Tartıyı Garmin'e de gönder (`Durum` ve `Geçmiş` sekmeleri): son tartım kartı, 3 adımlı veri yolu (`Tartı`, `VitalArc`, `Garmin Connect`), tartı kayıt geçmişi ve yalnız `Durum` sekmesinde görünen `Bekleyen aktarımları kontrol et` düğmesi sınandı. 45 Ekle → EKG (`#qa-ecg-view`): `PDF seç` (`application/pdf`), `Görsel seç` (`image/png,image/jpeg,image/webp`), cihaz ve son kayıt bilgileri, `Belge seç ve oku` ve `Elle kayıt ekle` akışları doğrulandı. Profesyonel ve Fresh görünümleri korundu. Fiziksel cihaz, gerçek EKG dosyası yükleme/YZ ayrıştırma ve gerçek hesap bekliyor.
 
 **18 Aralık · Ufuk v412** — [Yerel Döngü ve Saat önceliği raporu](.local-reports/Ufuk-v412-Dongu-Saat.html) iki modda 12 Chrome 412 × 839 görüntüsü ve Figma katman adlarını içeriyor (emülatör bağlı değildi). 35 Sağlık → Döngü (`Bugün`, `Takvim`, `Geçmiş` sekmeleri): `Bugün` sekmesinde ay takvimi, `Son başlangıç`, `Ortalama döngü`, `Kayıt geçmişi`, `Gizlilik` ve `Kayıt ekle` akışı; `Takvim` gün dokunuşuyla günlük kayıt satırları; `Geçmiş` döngü halkası, uzunluk çubukları, kişisel bulgular ve tekilleştirilmiş dönem geçmişi doğrulandı. 77 Ayarlar → Bağlantılar → Saat önceliği (`Roller` ve `Sıra` sekmeleri): ana/yedek saat seçimleri, taslak `Yer değiştir`, canlı ölçüm dağılımı (algılanan tansiyon aleti dahil), `Sıra` sekmesinde canlı öncelik sırası, `Tercihleri kaydet` doğrulaması ve `Ölçümleri karşılaştır` açılışı sınandı. Profesyonel ve Fresh görünümleri korundu. Fiziksel cihaz, gerçek hesap ve canlı Health Connect eşitlemesi bekliyor.
 
@@ -73,8 +75,8 @@ Aynı Mac'teki mevcut çalışma klasörünü kullan. Son uygulama sürümü v41
 
 **Sıradaki işler** — Numaralar rapordaki ekran kimlikleriyle eşleşir.
 
-1. **Kısmi 12 ekranın incelemesi ile 35 Döngü ve 77 Saat önceliği tamamlandı** — Sırada 79 Tartı aktarımı var. Gerçek hesap silme veya dışarıya paylaşım yapma.
-2. **Açık (23)** — Uygun test profiliyle 79 Tartı aktarımı. Sentetik EKG, tahlil ve tekrarlı kayıtla 45, 48, 50, 53. Grup işlemleri 58–59, giriş ve ilk kurulum 93–100, yetkili yerel test hesabıyla yönetim 101–108.
+1. **79 Tartı aktarımı ve 45 EKG ekle tamamlandı** — Sırada 48 Tahlil ekle, 50 Tarama kontrolü ve 53 Olası tekrar var. Gerçek hesap silme veya dışarıya paylaşım yapma.
+2. **Açık (21)** — Örnek tahlil ve çakışan kayıtlarla 48 Tahlil ekle, 50 Tarama kontrolü, 53 Olası tekrar. Grup işlemleri 58–59, giriş ve ilk kurulum 93–100, yetkili yerel test hesabıyla yönetim 101–108.
 3. **Öneri (10)** — 109–118 Figma fikirlerini ayrı değerlendir. Yeni özellik kapsamını kullanıcıyla netleştir.
 4. Her düzeltmeyi iki modda tekrar sına ve sonuçları bu devre yaz. Yerel testlerde yalnız sentetik hesapları kullan. Fiziksel cihaz ve gerçek hesap testi bekliyor. “Devam et” yayın veya beta yetkisi vermez. Web, APK, Edge ve gerçek hesaba beta erişimi için ayrı onay gerekir.
 
@@ -1007,6 +1009,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **18 Aralık 2026 · Yerel v413 · Ufuk Tartı aktarımı ve EKG ekle** — Ufuk için `body-scale.js` ve `fresh.js` içinde `Durum`/`Geçmiş` sekmeli tartı aktarımı görünümü, `index.html`, `app.js` ve `cardio-bp-ecg.js` içinde `PDF seç` / `Görsel seç` / `Elle kayıt ekle` seçenekli `#qa-ecg-view` EKG ekle görünümü ve `ufuk.css` açık/koyu stilleri eklendi. `tests/fresh-measurements.cjs` yeni akışları ve iki modda taşma sınırlarını sınar. `npm run test:all` ve Chrome 412 × 839 açık/koyu görsel denetimi geçti. Yayın yok.
 
 - **18 Aralık 2026 · Yerel v412 · Ufuk Döngü takibi ve Saat önceliği** — Ufuk için `menstrual-cycle.js` içinde `Bugün`/`Takvim`/`Geçmiş` sekmeli döngü görünümü, `health-connect.js` ve `fresh.js` içinde `Roller`/`Sıra` sekmeli saat önceliği görünümü ve `ufuk.css` açık/koyu stilleri eklendi. `tests/fresh-health.cjs` ve `tests/fresh-measurements.cjs` yeni akışları ve iki modda taşma sınırlarını sınar. `npm run test:all` ve Chrome 412 × 839 açık/koyu görsel denetimi geçti. Yayın yok.
 

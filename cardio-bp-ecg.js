@@ -1283,12 +1283,20 @@
     });
   }
 
-  function openEcgPicker() {
+  function openEcgPicker(mode) {
     if (window.VitalArcPlan && !window.VitalArcPlan.can("ecg_ocr_ai")) {
       window.VitalArcPlan.openUpgradeModal("ecg_ocr_ai");
       return;
     }
-    document.getElementById("ecg-file-input")?.click();
+    const input = document.getElementById("ecg-file-input");
+    if (!input) return;
+    input.accept =
+      mode === "pdf"
+        ? "application/pdf"
+        : mode === "image"
+        ? "image/png,image/jpeg,image/webp"
+        : "application/pdf,image/png,image/jpeg,image/webp";
+    input.click();
   }
 
   // v177 — EKG sonuç ekranı: ritim açıklaması, nabız bağlamı, önceki kayıtlarla kıyas ve ne yapmalı önerisi.

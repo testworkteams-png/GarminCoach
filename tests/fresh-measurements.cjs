@@ -245,6 +245,98 @@ module.exports = async function (page) {
       delete window.VitalArcHealthConnect;
       localStorage.removeItem("vitalarc_hc_watch_sources");
       VitalArcHC.renderConnectionCard();
+
+      const hadExport = document.documentElement.classList.contains("va-scale-export");
+      const prevThemeScale = document.documentElement.dataset.theme;
+      const scaleCard = document.getElementById("scale-settings-card");
+      const inpEcg = document.getElementById("ecg-file-input");
+      const origEcgClick = inpEcg.click.bind(inpEcg);
+      let ecgClicks = 0;
+      inpEcg.click = () => { ecgClicks++; };
+      try {
+        document.documentElement.classList.add("va-scale-export");
+        document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+        window.openMeSettings("connections");
+        const scaleDb = {
+          from(table) {
+            return {
+              select() { return this; },
+              eq() { return this; },
+              order() { return this; },
+              limit() {
+                if (table === "body_composition") {
+                  return {
+                    data: [
+                      { id: "s1", measured_at: new Date().toISOString(), weight_kg: 70.2, source: "manual", garmin_synced: true, garmin_synced_at: new Date().toISOString() },
+                      { id: "s2", measured_at: shiftIsoDate(day, -1) + "T08:00:00Z", weight_kg: 70.5, source: "screenshot_ai", garmin_synced: false },
+                      { id: "s3", measured_at: shiftIsoDate(day, -2) + "T08:00:00Z", weight_kg: 70.8, source: "health_connect", garmin_synced: false },
+                    ],
+                    error: null,
+                  };
+                }
+                return { data: [], error: null };
+              },
+              maybeSingle() {
+                return { data: table === "user_settings" ? { garmin_auto_sync_scale: true, weigh_in_reminder_enabled: false } : null, error: null };
+              },
+            };
+          },
+        };
+        await GarminBodyScale.initForUser(state.auth, scaleDb);
+        const sBox = document.getElementById("scale-sync-status-box");
+        const retryBtn = document.getElementById("btn-retry-scale-sync");
+        check(sBox.querySelectorAll("[data-scale-tab]").length === 2, "Ufuk tartı sekmeleri");
+        check(sBox.querySelector(".ufuk-scale-hero-val")?.textContent.includes("70,2") && sBox.querySelectorAll('[data-scale-pane="status"] .ufuk-scale-row').length === 3, "Ufuk tartı Durum");
+        check(!retryBtn.hidden, "Ufuk tartı düğmesi görünür");
+        sBox.querySelector('[data-scale-tab="history"]').click();
+        check(!sBox.querySelector('[data-scale-pane="history"]').hidden && retryBtn.hidden && sBox.querySelectorAll('[data-scale-pane="history"] .ufuk-scale-row').length === 3, "Ufuk tartı Geçmiş");
+        sBox.querySelector('[data-scale-tab="status"]').click();
+        check(!retryBtn.hidden, "Ufuk tartı Durum dönüşü");
+        for (const t of ["classic", "weather_sunny"]) {
+          document.documentElement.dataset.theme = t;
+          if (!scaleCard.clientWidth || scaleCard.scrollWidth > scaleCard.clientWidth + 1) throw Error("Ufuk tartı genişlik " + t);
+        }
+
+        document.querySelector('#fresh-picker [data-family="fresh"]').click();
+        check(sBox.querySelector("details") && !sBox.querySelector("[data-scale-tab]"), "Fresh tartı dönüşü");
+
+        document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+        window.openQuickAddSheet();
+        quickAdd("ecg");
+        const ecgView = document.getElementById("qa-ecg-view");
+        check(!ecgView.classList.contains("hidden") && document.getElementById("qa-title").textContent === "EKG ekle", "Ufuk EKG ekle görünümü");
+        check(document.getElementById("qa-ecg-device").textContent.length > 0 && document.getElementById("qa-ecg-last").textContent.length > 0, "Ufuk EKG kayıt bilgileri");
+        for (const t of ["classic", "weather_sunny"]) {
+          document.documentElement.dataset.theme = t;
+          const sheet = document.querySelector("#quick-add-sheet .bottom-sheet");
+          if (!sheet.clientWidth || sheet.scrollWidth > sheet.clientWidth + 1) throw Error("Ufuk EKG ekle genişlik " + t);
+        }
+        quickAdd("ecg_pdf");
+        check(ecgClicks === 1 && inpEcg.accept === "application/pdf" && !document.getElementById("quick-add-sheet").classList.contains("open"), "Ufuk EKG PDF seç");
+        window.openQuickAddSheet();
+        quickAdd("ecg");
+        quickAdd("ecg_image");
+        check(ecgClicks === 2 && inpEcg.accept === "image/png,image/jpeg,image/webp", "Ufuk EKG görsel seç");
+        window.openQuickAddSheet();
+        quickAdd("ecg");
+        quickAddBack();
+        check(ecgView.classList.contains("hidden") && !document.getElementById("qa-menu-view").classList.contains("hidden"), "Ufuk EKG geri");
+        window.closeQuickAddSheet();
+
+        document.querySelector('#fresh-picker [data-family="fresh"]').click();
+        window.openQuickAddSheet();
+        quickAdd("ecg");
+        check(ecgClicks === 3 && inpEcg.accept === "application/pdf,image/png,image/jpeg,image/webp", "Fresh EKG doğrudan seçici");
+      } finally {
+        inpEcg.click = origEcgClick;
+        window.closeQuickAddSheet();
+        GarminBodyScale.reset();
+        document.documentElement.classList.toggle("va-scale-export", hadExport);
+        if (prevThemeScale == null) delete document.documentElement.dataset.theme;
+        else document.documentElement.dataset.theme = prevThemeScale;
+        document.querySelector('#fresh-picker [data-family="fresh"]').click();
+        window.openProfileTab("dashboard");
+      }
       const canvas = document.createElement("canvas");
       canvas.width = 400; canvas.height = 300;
       const file = await new Promise(resolve => canvas.toBlob(resolve));

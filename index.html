@@ -3396,6 +3396,40 @@
         <p class="qa-foot">Görseller saklanmaz; yalnızca okunan değerleri kontrol edip kaydedersin.</p>
         <button type="button" class="btn qa-choice-back" data-on-click="quickAddBack()">Geri</button>
       </div>
+      <div id="qa-ecg-view" class="hidden">
+        <div class="ufuk-ecg-info">
+          <strong>Kaydı içe aktar</strong>
+          <p>Saat uygulamasından dışa aktardığın EKG belgesini seç.</p>
+        </div>
+        <div class="ufuk-ecg-picks">
+          <button type="button" class="ufuk-ecg-pick" data-on-click="quickAdd('ecg_pdf')">
+            <span class="ufuk-ecg-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
+            <span class="ufuk-ecg-copy"><strong>PDF seç</strong><small>Telefonundaki dosyalardan</small></span>
+            <span class="ufuk-ecg-chev" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="ufuk-ecg-pick" data-on-click="quickAdd('ecg_image')">
+            <span class="ufuk-ecg-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5-7 7"/></svg></span>
+            <span class="ufuk-ecg-copy"><strong>Görsel seç</strong><small>Ekran görüntüsü</small></span>
+            <span class="ufuk-ecg-chev" aria-hidden="true">›</span>
+          </button>
+        </div>
+        <h4 class="ufuk-ecg-meta-title">Kayıt bilgileri</h4>
+        <div class="ufuk-ecg-fields">
+          <div class="ufuk-ecg-field">
+            <span>Cihaz</span>
+            <strong id="qa-ecg-device">Saat</strong>
+          </div>
+          <div class="ufuk-ecg-field">
+            <span>Son kayıt</span>
+            <strong id="qa-ecg-last">Belgeden otomatik okunur</strong>
+          </div>
+        </div>
+        <div class="ufuk-ecg-actions">
+          <button type="button" class="ufuk-ecg-prim" data-on-click="quickAdd('ecg_file')">Belge seç ve oku</button>
+          <button type="button" class="ufuk-ecg-sec" data-on-click="quickAdd('ecg_manual')">Elle kayıt ekle</button>
+          <button type="button" class="btn qa-choice-back" data-on-click="quickAddBack()">Geri</button>
+        </div>
+      </div>
       <form id="qa-bp-view" class="qa-bp-form hidden" data-on-submit="quickAddSaveBp(event)">
         <div class="qa-bp-grid">
           <label><span>Büyük</span><input type="number" id="qa-bp-sys" inputmode="numeric" min="60" max="260" placeholder="120" required /></label>
