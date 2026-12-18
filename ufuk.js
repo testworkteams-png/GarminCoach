@@ -7,7 +7,12 @@ window.VitalArcUfuk = (() => {
   const statusSlot = document.getElementById("ufuk-status-slot");
   const scenePicker = document.getElementById("ufuk-scene-picker");
   const sceneNote = document.getElementById("ufuk-scene-preset-note");
+  const simpleInput = document.getElementById("ufuk-simple-home");
+  const smartNotifEl = document.getElementById("ufuk-smart-notif");
   const PRESET_KEY = "va_ufuk_scene_preset";
+  const SIMPLE_KEY = "va_ufuk_simple_home";
+  const SMART_NOTIF_KEY = "va_ufuk_smart_notif";
+  const SMART_NOTIF_DEFAULT = { bundle: true, importantOnly: false, duringWorkout: true, quiet: true, start: "22:30", end: "07:30" };
   const PRESETS = {
     auto: { label: "Otomatik", note: "Saate ve havaya göre otomatik" },
     lake: { label: "Göl", note: "Sakin gündüz gölü", land: "lake", phase: "day", weather: "clear" },
@@ -39,7 +44,76 @@ window.VitalArcUfuk = (() => {
   });
   statusSlot?.addEventListener("click", event => {
     if (event.target.closest("[data-ufuk-open-conn]")) openMeSettings("connections");
+    else if (event.target.closest("[data-ufuk-open-edit]")) VitalArcHomeLayout.openEdit("metrics");
+    else if (event.target.closest("[data-ufuk-simple-off]")) setSimpleHome(false);
   });
+  simpleInput?.addEventListener("change", () => setSimpleHome(simpleInput.checked));
+  smartNotifEl?.addEventListener("change", () => {
+    setSmartNotif({
+      bundle: Boolean(document.getElementById("ufuk-sn-bundle")?.checked),
+      importantOnly: Boolean(document.getElementById("ufuk-sn-important")?.checked),
+      duringWorkout: Boolean(document.getElementById("ufuk-sn-workout")?.checked),
+      quiet: Boolean(document.getElementById("ufuk-sn-quiet")?.checked),
+      start: document.getElementById("ufuk-sn-start")?.value || SMART_NOTIF_DEFAULT.start,
+      end: document.getElementById("ufuk-sn-end")?.value || SMART_NOTIF_DEFAULT.end
+    });
+  });
+
+  function isSimpleHome() {
+    try { return localStorage.getItem(SIMPLE_KEY) === "1"; } catch { return false; }
+  }
+
+  function syncSimpleUi() {
+    const on = !horizon.hidden && isSimpleHome();
+    document.documentElement.toggleAttribute("data-ufuk-simple", on);
+    if (on) document.documentElement.setAttribute("data-ufuk-simple", "1");
+    if (simpleInput) simpleInput.checked = isSimpleHome();
+  }
+
+  function setSimpleHome(on) {
+    try { localStorage.setItem(SIMPLE_KEY, on ? "1" : "0"); } catch {}
+    syncSimpleUi();
+    renderStatusCards();
+  }
+
+  function getSmartNotif() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SMART_NOTIF_KEY) || "null");
+      if (!raw || typeof raw !== "object") return { ...SMART_NOTIF_DEFAULT };
+      return {
+        bundle: typeof raw.bundle === "boolean" ? raw.bundle : SMART_NOTIF_DEFAULT.bundle,
+        importantOnly: typeof raw.importantOnly === "boolean" ? raw.importantOnly : SMART_NOTIF_DEFAULT.importantOnly,
+        duringWorkout: typeof raw.duringWorkout === "boolean" ? raw.duringWorkout : SMART_NOTIF_DEFAULT.duringWorkout,
+        quiet: typeof raw.quiet === "boolean" ? raw.quiet : SMART_NOTIF_DEFAULT.quiet,
+        start: /^\d{2}:\d{2}$/.test(String(raw.start || "")) ? raw.start : SMART_NOTIF_DEFAULT.start,
+        end: /^\d{2}:\d{2}$/.test(String(raw.end || "")) ? raw.end : SMART_NOTIF_DEFAULT.end
+      };
+    } catch {
+      return { ...SMART_NOTIF_DEFAULT };
+    }
+  }
+
+  function syncSmartNotifUi() {
+    if (!smartNotifEl) return;
+    const cfg = getSmartNotif();
+    const bind = (id, prop, val) => { const el = document.getElementById(id); if (el) el[prop] = val; };
+    bind("ufuk-sn-bundle", "checked", cfg.bundle);
+    bind("ufuk-sn-important", "checked", cfg.importantOnly);
+    bind("ufuk-sn-workout", "checked", cfg.duringWorkout);
+    bind("ufuk-sn-quiet", "checked", cfg.quiet);
+    bind("ufuk-sn-start", "value", cfg.start);
+    bind("ufuk-sn-end", "value", cfg.end);
+    const badge = document.getElementById("ufuk-sn-quiet-badge");
+    if (badge) badge.textContent = cfg.quiet ? `${cfg.start} – ${cfg.end}` : "Kapalı";
+    const times = document.getElementById("ufuk-sn-times");
+    if (times) times.hidden = !cfg.quiet;
+  }
+
+  function setSmartNotif(patch) {
+    const next = { ...getSmartNotif(), ...(patch || {}) };
+    try { localStorage.setItem(SMART_NOTIF_KEY, JSON.stringify(next)); } catch {}
+    syncSmartNotifUi();
+  }
 
   function getPreset() {
     try {
@@ -157,6 +231,44 @@ window.VitalArcUfuk = (() => {
         </ul>
         <button type="button" class="ufuk-status-btn" data-ufuk-open-conn>Bağlantıyı kontrol et</button>
       </section>`);
+    } else if (isSimpleHome()) {
+      const todayIso = getIstanbulTodayIso();
+      const rec = rows.find(r => r.log_date === todayIso) || rows[0] || null;
+      const goal = Math.max(1000, Number(state.settings?.daily_step_goal) || 8000);
+      const hasSteps = Number.isFinite(rec?.steps) && rec.steps >= 0;
+      const goalHeadline = hasSteps
+        ? (rec.steps >= goal
+          ? "Günlük adım hedefine ulaştın"
+          : `${Math.round(goal - rec.steps).toLocaleString("tr-TR")} adım kaldı`)
+        : "Bugün sakin temponu koru";
+      const goalSub = hasSteps
+        ? `${Math.round(rec.steps).toLocaleString("tr-TR")} / ${goal.toLocaleString("tr-TR")} adım`
+        : `Günlük hedef ${goal.toLocaleString("tr-TR")} adım`;
+      const sleepText = Number.isFinite(rec?.sleep_seconds) && rec.sleep_seconds > 0
+        ? fmtSleepHoursCompact(rec.sleep_seconds).replace("s ", " sa ").replace("dk", " dk")
+        : "—";
+      const stepsText = hasSteps ? Math.round(rec.steps).toLocaleString("tr-TR") : "—";
+      const rhrText = Number.isFinite(rec?.rhr) && rec.rhr > 0 ? `${Math.round(rec.rhr)} bpm` : "—";
+      cards.push(`<section class="ufuk-status-card ufuk-simple-card" data-ufuk-prop="109" aria-label="Sade başlangıç">
+        <div class="ufuk-status-head">
+          <div>
+            <div class="ufuk-status-eyebrow">Sade başlangıç</div>
+            <h3 class="ufuk-status-title">Bugün tek hedef</h3>
+          </div>
+          <button type="button" class="ufuk-link-btn" data-ufuk-open-edit>Düzenle</button>
+        </div>
+        <div class="ufuk-simple-goal">
+          <strong>${escapeHtml(goalHeadline)}</strong>
+          <span>${escapeHtml(goalSub)}</span>
+        </div>
+        <div class="ufuk-simple-label">Önceliklerin</div>
+        <div class="ufuk-simple-priorities">
+          <div class="ufuk-off-tile"><span>Uyku</span><strong>${escapeHtml(sleepText)}</strong></div>
+          <div class="ufuk-off-tile"><span>Adım</span><strong>${escapeHtml(stepsText)}</strong></div>
+          <div class="ufuk-off-tile"><span>Nabız</span><strong>${escapeHtml(rhrText)}</strong></div>
+        </div>
+        <button type="button" class="ufuk-status-btn ufuk-status-btn-ghost" data-ufuk-simple-off>Tüm kartları göster</button>
+      </section>`);
     }
     statusSlot.innerHTML = cards.join("");
     statusSlot.hidden = cards.length === 0;
@@ -196,6 +308,7 @@ window.VitalArcUfuk = (() => {
     if (!on) {
       if (week.parentElement === horizon) document.getElementById("home-readiness-hero").prepend(week);
       delete header.dataset.phase;
+      document.documentElement.removeAttribute("data-ufuk-simple");
       if (statusSlot) {
         statusSlot.hidden = true;
         statusSlot.replaceChildren();
@@ -205,6 +318,8 @@ window.VitalArcUfuk = (() => {
     horizon.append(week);
     observer.observe(horizon);
     syncPresetUi();
+    syncSimpleUi();
+    syncSmartNotifUi();
     timer = setInterval(update, 60000);
     update();
     renderStatusCards();
@@ -305,5 +420,5 @@ window.VitalArcUfuk = (() => {
   document.addEventListener("visibilitychange", update);
   window.addEventListener("online", () => renderStatusCards());
   window.addEventListener("offline", () => renderStatusCards());
-  return { activate, update, render, hydration, getPreset, setPreset, renderStatusCards };
+  return { activate, update, render, hydration, getPreset, setPreset, renderStatusCards, isSimpleHome, setSimpleHome, getSmartNotif, setSmartNotif };
 })();

@@ -2160,6 +2160,7 @@
                         <button type="button" class="ufuk-scene-opt" role="radio" aria-checked="false" data-ufuk-preset="rain"><i class="ufuk-swatch" data-swatch="rain" aria-hidden="true"></i><span>Yağmur</span></button>
                       </div>
                     </div>
+                    <label class="ufuk-only"><input type="checkbox" id="ufuk-simple-home" /> Sade başlangıç</label>
                   </div>
                   <div class="toggle-row">
                     <div class="st-toggle-copy">
@@ -2475,6 +2476,62 @@
               <div class="ar-head"><h2 class="ar-title">Bildirimler ve hatırlatıcılar</h2><span class="ar-sub">Ne zaman, neyi hatırlatalım</span></div>
             </div>
             <button type="button" class="ufuk-only" id="ufuk-notifications"><i data-me-icon="notifications"></i>Bildirim merkezi<span aria-hidden="true">›</span></button>
+            <section id="ufuk-smart-notif" class="st-group ufuk-only ufuk-smart-notif" data-ufuk-prop="112" aria-label="Akıllı bildirimler">
+              <header class="st-group-head">
+                <div>
+                  <div class="ufuk-status-eyebrow">Akıllı bildirimler</div>
+                  <h3 class="st-group-title">Daha az kesinti</h3>
+                  <p class="st-group-sub">Bildirim yoğunluğunu ve sessiz saatlerini belirle</p>
+                </div>
+                <span class="ufuk-status-pill" id="ufuk-sn-quiet-badge">22:30 – 07:30</span>
+              </header>
+              <div class="toggle-list st-toggle-list">
+                <div class="toggle-row">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Özet olarak birleştir</div>
+                    <div class="st-toggle-sub">Günlük bildirimleri tek sakin özette toplar</div>
+                  </div>
+                  <label class="toggle-switch" aria-label="Özet olarak birleştir">
+                    <input type="checkbox" id="ufuk-sn-bundle" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <div class="toggle-row">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Yalnız önemli uyarılar</div>
+                    <div class="st-toggle-sub">Düşük öncelikli hatırlatmaları sessize alır</div>
+                  </div>
+                  <label class="toggle-switch" aria-label="Yalnız önemli uyarılar">
+                    <input type="checkbox" id="ufuk-sn-important" />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <div class="toggle-row">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Antrenman sırasında sustur</div>
+                    <div class="st-toggle-sub">Aktif seans sırasında bildirim göstermez</div>
+                  </div>
+                  <label class="toggle-switch" aria-label="Antrenman sırasında sustur">
+                    <input type="checkbox" id="ufuk-sn-workout" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <div class="toggle-row ufuk-quiet-row">
+                  <div class="st-toggle-copy">
+                    <div class="st-toggle-title">Sessiz saatler</div>
+                    <div class="st-toggle-sub">Bu aralıkta bildirimler sessizce tepside bekler</div>
+                  </div>
+                  <label class="toggle-switch" aria-label="Sessiz saatler">
+                    <input type="checkbox" id="ufuk-sn-quiet" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <div class="ufuk-quiet-times" id="ufuk-sn-times">
+                  <label><span>Başlangıç</span><input type="time" id="ufuk-sn-start" class="time-input-compact mono" value="22:30" /></label>
+                  <label><span>Bitiş</span><input type="time" id="ufuk-sn-end" class="time-input-compact mono" value="07:30" /></label>
+                </div>
+              </div>
+            </section>
             <section class="st-group" id="ai-insights-settings-card">
               <header class="st-group-head">
                 <div>

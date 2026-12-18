@@ -796,11 +796,46 @@ const fs = require("node:fs");
         check(getComputedStyle(document.getElementById("ufuk-status-slot")).display === "none", "110/111 Fresh'te gizli");
         document.querySelector('#fresh-picker [data-family="professional"]').click();
         check(getComputedStyle(picker).display === "none", "118 Profesyonel'de gizli");
+
+        // 109 · Sade başlangıç & 112 · Akıllı bildirimler
+        document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+        window.openProfileTab("dashboard");
+        VitalArcFresh.week(sampleRows);
+        VitalArcUfuk.setSimpleHome(true);
+        check(document.documentElement.getAttribute("data-ufuk-simple") === "1", "109 data-ufuk-simple açık");
+        for (const mode of ["weather_sunny", "classic"]) {
+          document.documentElement.dataset.theme = mode;
+          const simpleCard = document.querySelector('[data-ufuk-prop="109"]');
+          check(simpleCard && simpleCard.offsetWidth > 0, "109 kartı görünür " + mode);
+          check(simpleCard.textContent.includes("Bugün tek hedef") && simpleCard.textContent.includes("Önceliklerin") && simpleCard.textContent.includes("Uyku"), "109 içerik " + mode);
+          check(getComputedStyle(document.getElementById("immunity-radar-card")).display === "none", "109 ikincil kart gizli " + mode);
+          check(document.documentElement.scrollWidth <= innerWidth, "109 taşma " + mode);
+        }
+        document.querySelector('[data-ufuk-simple-off]').click();
+        check(!document.documentElement.hasAttribute("data-ufuk-simple"), "109 kapatıldı");
+        openMeSettings("notifications");
+        const smartCard = document.getElementById("ufuk-smart-notif");
+        check(smartCard && smartCard.offsetWidth > 0, "112 kartı görünür");
+        document.getElementById("ufuk-sn-important").click();
+        check(VitalArcUfuk.getSmartNotif().importantOnly === true, "112 önemli uyarılar kaydedildi");
+        document.getElementById("ufuk-sn-quiet").click();
+        check(document.getElementById("ufuk-sn-quiet-badge").textContent === "Kapalı" && document.getElementById("ufuk-sn-times").hidden, "112 sessiz saatler kapandı");
+        for (const mode of ["weather_sunny", "classic"]) {
+          document.documentElement.dataset.theme = mode;
+          check(document.documentElement.scrollWidth <= innerWidth, "112 taşma " + mode);
+        }
+        document.querySelector('#fresh-picker [data-family="fresh"]').click();
+        check(getComputedStyle(smartCard).display === "none", "112 Fresh'te gizli");
+        document.querySelector('#fresh-picker [data-family="professional"]').click();
+        check(getComputedStyle(smartCard).display === "none", "112 Profesyonel'de gizli");
         document.querySelector('#fresh-picker [data-family="fresh"]').click();
       } finally {
         state.settings.watch_brand = savedBrand;
         state.settings.garmin_connected = savedConnected;
         localStorage.setItem("va_ufuk_scene_preset", "auto");
+        localStorage.setItem("va_ufuk_simple_home", "0");
+        localStorage.removeItem("va_ufuk_smart_notif");
+        VitalArcUfuk.setSimpleHome(false);
         VitalArcFresh.week(savedRows);
         window.openProfileTab("dashboard");
       }

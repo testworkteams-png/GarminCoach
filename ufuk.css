@@ -1547,3 +1547,97 @@ html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="dawn"] {
 html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="rain"] {
   background: linear-gradient(180deg, #647b91 0%, #3d5669 58%, #223544 100%);
 }
+/* 109 · Sade başlangıç */
+html[data-family="fresh"][data-ufuk][data-ufuk-simple="1"] #tab-dashboard > :is(
+  #home-today-steps,
+  #home-finding-card,
+  #home-profile-card,
+  #home-goal-card,
+  #cycle-dashboard-card,
+  #home-widgets-card,
+  #immunity-radar-card,
+  #evening-weather-card,
+  #lab-carousel-section
+) {
+  display: none !important;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-simple-goal {
+  background: var(--sea-mint); border-radius: 16px; padding: 14px; display: grid; gap: 4px;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-simple-goal strong {
+  font: var(--ufuk-label); font-size: 16px; color: var(--sea-accent);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-simple-goal span {
+  font: var(--ufuk-note); font-size: 12.5px; color: var(--sea-ink);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-simple-label {
+  font: var(--ufuk-note); font-size: 12px; font-weight: 600; color: var(--sea-muted);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-simple-priorities {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-simple-priorities .ufuk-off-tile strong {
+  font-size: 15px;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-link-btn {
+  background: transparent; color: var(--sea-accent); border: 0; padding: 6px 8px;
+  font: var(--ufuk-control); cursor: pointer; flex-shrink: 0;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-status-btn-ghost {
+  background: var(--sea-bg); color: var(--sea-ink);
+}
+/* 112 · Akıllı bildirimler */
+html[data-family="fresh"][data-ufuk] #ufuk-smart-notif {
+  background: var(--sea-card); border: 0; border-radius: 20px; padding: 16px;
+  margin-bottom: 12px; box-shadow: none;
+}
+html[data-family="fresh"][data-ufuk] #ufuk-smart-notif .st-group-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  padding: 0 0 10px; border-bottom: 1px solid var(--sea-line);
+}
+html[data-family="fresh"][data-ufuk] #ufuk-smart-notif .ufuk-quiet-times:not([hidden]) {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  background: var(--sea-bg); border-radius: 14px; padding: 10px 12px; margin-top: 8px;
+}
+html[data-family="fresh"][data-ufuk] #ufuk-smart-notif .ufuk-quiet-times label {
+  display: grid; gap: 4px; font: var(--ufuk-note); font-size: 12px; color: var(--sea-muted);
+}
+html[data-family="fresh"][data-ufuk] #ufuk-smart-notif .ufuk-quiet-times input[type="time"] {
+  width: 100%; min-height: 40px; border-radius: 10px; border: 1px solid var(--sea-line);
+  background: var(--sea-card); color: var(--sea-ink); padding: 0 10px;
+}
+/* 114 · Başarı paylaşımı */
+html[data-family="fresh"][data-ufuk] .ufuk-share-card {
+  background: var(--sea-bg); border-radius: 20px; padding: 14px; display: grid;
+  gap: 10px; margin: 10px 0;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-share-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-share-head small {
+  display: block; font: var(--ufuk-note); font-size: 12px; color: var(--sea-muted);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-share-head strong {
+  font: var(--ufuk-label); font-size: 16px; color: var(--sea-ink);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-share-card canvas {
+  width: 100%; max-width: 300px; height: auto; border-radius: 16px;
+  justify-self: center; display: block;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-share-opts {
+  background: var(--sea-card); border-radius: 14px; padding: 8px 12px; display: grid; gap: 4px;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-share-opts-title {
+  font: var(--ufuk-note); font-size: 12px; font-weight: 600; color: var(--sea-muted);
+  padding-bottom: 4px;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-share-opts .ch-consent {
+  margin: 0; padding: 6px 0; display: flex; align-items: center; gap: 10px;
+  font: var(--ufuk-note); font-size: 13px; color: var(--sea-ink);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-share-opts .ch-consent + .ch-consent {
+  border-top: 1px solid var(--sea-line);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-share-note {
+  margin: 0; font: var(--ufuk-note); font-size: 12px; color: var(--sea-muted); text-align: center;
+}

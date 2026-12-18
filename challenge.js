@@ -240,9 +240,24 @@
       <p>Sonuçlar pazartesi 09.00 TSİ’de hazırlanır. Kupa için en az iki katılımcı ve pozitif lider toplamı gerekir. Eşitlikte önce katılan öndedir.</p>
       ${start && document.documentElement.hasAttribute("data-ufuk") ? personalSteps(start) : ""}
       ${winner()?.is_me ? button("poster","Kartımı önizle") : ""}
-      ${shareOpen && winner()?.is_me ? `<canvas width="900" height="900" aria-label="VitalArc haftalık şampiyonluk kartı"></canvas>
-        <label class="ch-consent"><input type="checkbox" id="fc-steps" autocomplete="off">Adımımı karta ekle</label>
-        <p>İsim ve grup adı karta eklenmez.</p>${button("send","Kartı paylaş veya indir")}`:""}
+      ${shareOpen && winner()?.is_me ? (document.documentElement.hasAttribute("data-ufuk")
+        ? `<div class="ufuk-share-card" data-ufuk-prop="114">
+            <div class="ufuk-share-head">
+              <div><small>Haftanın hedefi</small><strong>Başarı paylaşımı</strong></div>
+            </div>
+            <canvas width="900" height="900" aria-label="VitalArc haftalık şampiyonluk kartı"></canvas>
+            <div class="ufuk-share-opts">
+              <div class="ufuk-share-opts-title">Kartta göster</div>
+              <label class="ch-consent"><input type="checkbox" id="fc-steps" autocomplete="off"><span>Adım toplamı</span></label>
+              <label class="ch-consent"><input type="checkbox" id="fc-goal" checked autocomplete="off"><span>Haftanın hedefi</span></label>
+              <label class="ch-consent"><input type="checkbox" id="fc-week" checked autocomplete="off"><span>Hafta tarihleri</span></label>
+            </div>
+            <p class="ufuk-share-note">İsim ve grup adı karta eklenmez.</p>
+            ${button("send","Kartı paylaş veya indir")}
+          </div>`
+        : `<canvas width="900" height="900" aria-label="VitalArc haftalık şampiyonluk kartı"></canvas>
+          <label class="ch-consent"><input type="checkbox" id="fc-steps" autocomplete="off">Adımımı karta ekle</label>
+          <p>İsim ve grup adı karta eklenmez.</p>${button("send","Kartı paylaş veya indir")}`) : ""}
       ${button("race","Piste dön")}</section>`;
   }
 
@@ -266,9 +281,16 @@
     ctx.fillStyle="#ffffff";
     ctx.font="bold 60px sans-serif";
     ctx.fillText("Haftanın şampiyonu",450,630);
-    ctx.font="38px sans-serif";
-    ctx.fillText(weekLabel(win.week_start),450,710);
-    if (document.getElementById("fc-steps").checked) ctx.fillText(fmt(win.steps)+" adım",450,800);
+    const weekEl = document.getElementById("fc-week");
+    const goalEl = document.getElementById("fc-goal");
+    const stepsEl = document.getElementById("fc-steps");
+    ctx.font="36px sans-serif";
+    if (!weekEl || weekEl.checked) ctx.fillText(weekLabel(win.week_start),450,695);
+    if (goalEl?.checked) ctx.fillText("Haftanın hedefi · "+fmt(group?.weekly_goal || 70000)+" adım",450,755);
+    if (stepsEl?.checked) {
+      ctx.font="bold 40px sans-serif";
+      ctx.fillText(fmt(win.steps)+" adım",450,815);
+    }
   }
 
   async function sendPoster() {
@@ -1115,7 +1137,7 @@
       if (g && (d === 3 || d === 7 || d === 14)) g.value = String(d * 10000);
     }
     if (!fresh()) return;
-    if (ev.target.id==="fc-steps") drawPoster();
+    if (["fc-steps","fc-goal","fc-week"].includes(ev.target.id)) drawPoster();
     if (ev.target.id==="ch-entry-notif") {
       entryNotifTouched = true;
       entryNotifVal = !!ev.target.checked;

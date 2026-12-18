@@ -127,6 +127,25 @@ const fs = require("node:fs");
           check(!q("[data-ch-act=poster]"),"Kazanan erişimi");
           const counts = [...document.querySelectorAll("#ch-root .ufuk-steps strong")].map(el=>el.textContent);
           check(counts.length===7 && counts[0]==="0" && counts.slice(1).every(v=>v==="—"),"Sonuç haftası ve eksik gün");
+          // 114 · Başarı paylaşımı (Ufuk, kazanan)
+          f.win = true;
+          VitalArcChallenge.open();
+          await tick();
+          await press("result");
+          await press("poster");
+          const shareCard = q('[data-ufuk-prop="114"]');
+          check(shareCard && shareCard.textContent.includes("Haftanın hedefi") && shareCard.textContent.includes("Kartta göster"), "114 paylaşım kartı");
+          check(!q("#fc-steps").checked && q("#fc-goal").checked && q("#fc-week").checked, "114 varsayılan seçenekler");
+          const beforeU = q("canvas").toDataURL();
+          q("#fc-steps").click();
+          check(beforeU !== q("canvas").toDataURL(), "114 adım canvas değişimi");
+          const beforeGoal = q("canvas").toDataURL();
+          q("#fc-goal").click();
+          check(beforeGoal !== q("canvas").toDataURL(), "114 hedef canvas değişimi");
+          for (const mode of ["weather_sunny", "classic"]) {
+            document.documentElement.dataset.theme = mode;
+            check(document.documentElement.scrollWidth <= innerWidth, "114 taşma " + mode);
+          }
           state.biometrics = saved;
           document.querySelector('#fresh-picker [data-family="fresh"]').click();
           f.mode="first_to_goal";

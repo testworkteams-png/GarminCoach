@@ -5,7 +5,7 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Yerel web v420** · `sw.js` → `vitalarc-shell-v420`, `app-updater.js` → `v420`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
+- **Yerel web v421** · `sw.js` → `vitalarc-shell-v421`, `app-updater.js` → `v421`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
@@ -52,10 +52,12 @@
 
 ##### “Kaldığımız yerden devam et” — Ufuk Android
 
-Aynı Mac'teki mevcut çalışma klasörünü kullan. Son uygulama sürümü v420. Yerel değişiklikler henüz yayımlanmadı. Önce Git durumunu ve aşağıdaki raporu incele. Ufuk'u açık ve koyu modda Figma ile karşılaştırmaya devam et. Profesyonel, Fresh ve tüm mevcut işlevleri koru. Ufuk manzaraları saat, hava durumu ve enerjiye göre otomatik değişiyor.
+Aynı Mac'teki mevcut çalışma klasörünü kullan. Son uygulama sürümü v421. Yerel değişiklikler henüz yayımlanmadı. Önce Git durumunu ve aşağıdaki raporu incele. Ufuk'u açık ve koyu modda Figma ile karşılaştırmaya devam et. Profesyonel, Fresh ve tüm mevcut işlevleri koru. Ufuk manzaraları saat, hava durumu ve enerjiye göre otomatik değişiyor.
 
 - [Figma tasarım dosyası](https://www.figma.com/design/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?node-id=13-10823) · [Açık prototip](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=13%3A10813&node-id=13-10823&scaling=scale-down&hide-ui=1) · [Koyu prototip](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=13%3A10813&node-id=13-11028&scaling=scale-down&hide-ui=1)
 - [Yerel v405 karşılaştırma raporu](.local-reports/Ufuk-v405-Karsilastirma.html) bu Mac'te tarayıcıda açılır. Rapor Git dışında tutuluyor. 119 ekranın her iki Figma karesine bağlantı ve 162 emülatör görüntüsü içeriyor. 81 çiftin 12'si kısmi. Görüntü alınması tüm işlemlerin doğrulandığı anlamına gelmiyor.
+
+**18 Aralık · Ufuk v421** — [Yerel Son Öneriler raporu](.local-reports/Ufuk-v421-Son-Oneriler.html) iki modda 6 Chrome 412 × 839 görüntüsü ve Figma bağlantıları (`13-28528`/`13-28603`, `13-28966`/`13-29039`, `13-29258`/`13-29334`) içeriyor (emülatör bağlı değildi; sentetik verilerle sınandı). 109 Sade başlangıç (`index.html`, `ufuk.js` `#ufuk-simple-home`, `[data-ufuk-prop="109"]`): `Bugün tek hedef`, 3 öncelik kutusu (`Uyku`, `Adım`, `Nabız`), `Düzenle` ve `Tüm kartları göster` düğmesi eklendi; açıkken ikincil kartlar gizlenir (`data-ufuk-simple="1"`). 112 Akıllı bildirimler (`#ufuk-smart-notif`, `[data-ufuk-prop="112"]`): `Daha az kesinti`, `Özet olarak birleştir`, `Yalnız önemli uyarılar`, `Antrenman sırasında sustur` ve `Sessiz saatler` başlangıç/bitiş aralığı (`va_ufuk_smart_notif`) eklendi. 114 Başarı paylaşımı (`challenge.js` `[data-ufuk-prop="114"]`): şampiyonluk posterinde `Adım toplamı` (varsayılan kapalı), `Haftanın hedefi` ve `Hafta tarihleri` seçenekleriyle canlı canvas güncellemesi eklendi. Profesyonel ve Fresh görünümleri korundu. Böylece 119 Figma ekran ve önerisinin tamamı yerelde tamamlandı.
 
 **18 Aralık · Ufuk v420** — [Yerel Durum ve Manzara raporu](.local-reports/Ufuk-v420-Durum-Manzara.html) iki modda 6 Chrome 412 × 839 görüntüsü ve Figma bağlantıları (`13-28678`/`13-28749`, `13-28820`/`13-28893`, `13-29880`/`13-29969`) içeriyor (emülatör bağlı değildi; sentetik verilerle sınandı). 110 İlk eşitleme (`index.html`, `ufuk.js` `[data-ufuk-prop="110"]`): veri yokken 3 adımlı canlı bağlantı durumu kartı (`Saat bağlantısı`, `İzinler`, `İlk aktarım`) ve tek `Bağlantıyı kontrol et` düğmesi eklendi (çift `#fresh-connect` düğmesi gizlendi, açık modda `Veri bekleniyor` kontrastı düzeltildi). 111 Çevrimdışı (`[data-ufuk-prop="111"]`): `online`/`offline` olaylarıyla son eşitleme saati, `Uyku` ve `Adım` önbellek özetini gösterir. 118 Manzara seçimi (`#ufuk-scene-picker`, `va_ufuk_scene_preset`): `Otomatik`, `Göl`, `Koyu göl`, `Şafak` ve `Yağmur` seçimleri eklendi; varsayılan `Otomatik` korundu. Profesyonel ve Fresh görünümleri korundu.
 
@@ -91,7 +93,7 @@ Aynı Mac'teki mevcut çalışma klasörünü kullan. Son uygulama sürümü v42
 
 1. **113, 115, 116 ve 117 Ufuk önerileri tamamlandı** — Tüm açık Ufuk ekranları ve seçilen öneri paketi tamamlandı; fiziksel cihaz doğrulaması ve onaylı yayın bekliyor. Gerçek hesap silme veya dışarıya paylaşım yapma.
 2. **Açık (0)** — Açık Ufuk ekranı kalmadı.
-3. **Öneri (3)** — 109, 112 ve 114 Figma fikirlerini ayrıca değerlendir. Yeni özellik kapsamını kullanıcıyla netleştir.
+3. **Öneri (0)** — 119 Figma ekran ve önerisinin tamamı yerelde tamamlandı; fiziksel cihaz doğrulaması, gerçek hesap saha testi ve onaylı yayın bekliyor.
 4. Her düzeltmeyi iki modda tekrar sına ve sonuçları bu devre yaz. Yerel testlerde yalnız sentetik hesapları kullan. Fiziksel cihaz ve gerçek hesap testi bekliyor. “Devam et” yayın veya beta yetkisi vermez. Web, APK, Edge ve gerçek hesaba beta erişimi için ayrı onay gerekir.
 
 **18 Aralık · Ufuk v405** — Yerel Android test paketi. Figma telefon prototipindeki 119 numaralı ekran çiftinin katman yapısı incelendi. Pixel 7 emülatöründe sentetik hesapla 412 × 839 WebView'da 81 karşılığın açık ve koyu görüntüleri alındı. Bazı karşılıklar kart, boş durum veya işlem öncesi seçim adımıdır. Belge genişliğinde taşma yok. Bildirim merkezinin aynı dokunuşla kapanması, efekt anahtarının Fresh'e geçirmesi, seçili branş ve boş haftalık grafikler düzeltildi. Konum ve eşikler için kısayollar eklendi. `tests/fresh.cjs` tema yalıtımı, efektler, kısayollar, bildirim ve uyku grafiğini denetliyor. Yerel `npm run check` ve `npm run test:web` geçti. Açık kalan 38 çift için özel seans, cihaz ve hesap durumları, dosya seçimi, grup işlemleri, giriş ve ilk kurulum, yönetici erişimi ve 109–118 tasarım önerileri ayrı inceleme gerektiriyor. Gerçek cihaz, canlı hesap ve yayın bekliyor.
@@ -1023,6 +1025,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **18 Aralık 2026 · Yerel v421 · Ufuk Sade başlangıç, Akıllı bildirimler ve Başarı paylaşımı** — Ufuk için `index.html`, `ufuk.js`, `challenge.js` ve `ufuk.css` içinde 109 Sade başlangıç (`#ufuk-simple-home`, `va_ufuk_simple_home`, `[data-ufuk-prop="109"]`: `Bugün tek hedef`, `Önceliklerin`, `Düzenle`, `Tüm kartları göster`, ikincil kart gizleme), 112 Akıllı bildirimler (`#ufuk-smart-notif`, `va_ufuk_smart_notif`, `[data-ufuk-prop="112"]`: `Daha az kesinti`, `Sessiz saatler` aralığı) ve 114 Başarı paylaşımı (`[data-ufuk-prop="114"]`: şampiyonluk posteri için `Adım toplamı`, `Haftanın hedefi`, `Hafta tarihleri` seçimleri ve canlı canvas) eklendi. `tests/fresh.cjs` ve `tests/fresh-challenge.cjs` yeni akışları, Fresh/Profesyonel gizliliğini ve açık/koyu taşma sınırlarını sınar. `npm run test:all` ve Chrome 412 × 839 açık/koyu 6 ekran görsel denetimi geçti. Yayın yok.
 
 - **18 Aralık 2026 · Yerel v420 · Ufuk İlk eşitleme, Çevrimdışı ve Manzara seçimi** — Ufuk için `index.html`, `ufuk.js` ve `ufuk.css` içinde 110 İlk eşitleme (`#ufuk-status-slot`, `[data-ufuk-prop="110"]`: veri yokken `Saat bağlantısı`, `İzinler`, `İlk aktarım` ve tek `Bağlantıyı kontrol et` düğmesi; açık modda `Veri bekleniyor` kontrast düzeltmesi), 111 Çevrimdışı (`[data-ufuk-prop="111"]`: `online`/`offline` olaylarıyla son eşitleme saati, `Uyku` ve `Adım` özeti) ve 118 Manzara seçimi (`#ufuk-scene-picker`, `va_ufuk_scene_preset`: `Otomatik / Göl / Koyu göl / Şafak / Yağmur`, varsayılan `Otomatik` korundu) eklendi. `tests/fresh.cjs` 110, 111 ve 118 akışlarını, Fresh/Profesyonel gizliliğini ve açık/koyu taşma sınırlarını sınar. `npm run test:all` ve Chrome 412 × 839 açık/koyu 6 ekran görsel denetimi geçti. Yayın yok.
 
