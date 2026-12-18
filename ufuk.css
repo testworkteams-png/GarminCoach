@@ -579,3 +579,134 @@ html[data-ufuk] .ufuk-bp-summary strong { display: block; font-size: 1.2rem; }
 html[data-ufuk] .ufuk-pdf-pages button { min-height: 44px; }
 html[data-ufuk] #fh-pdf label:has(#fh-times) { justify-content: flex-start; }
 html[data-ufuk] #ecg-sheet-card .ufuk-pdf-pages + .bpdoc-preview { max-height: 40dvh; }
+
+/* 35 · Döngü takibi */
+html[data-ufuk] .ufuk-cy-tabs {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 4px; gap: 4px; border-radius: 16px; background: var(--sea-card); margin-bottom: 12px;
+}
+html[data-ufuk] .ufuk-cy-tabs button {
+  min-height: 44px; border: 0; border-radius: 12px; padding: 6px;
+  background: transparent; color: var(--sea-muted); font: var(--ufuk-control); cursor: pointer;
+}
+html[data-ufuk] .ufuk-cy-tabs button:is(.is-active, [aria-selected="true"]) {
+  background: var(--sea-mint); color: var(--sea-accent);
+}
+html[data-ufuk] #health-panel-cycle-body .cycle-hero-card {
+  background: var(--sea-card); border: 0; border-radius: 20px; padding: 16px;
+  margin-bottom: 10px; color: var(--sea-ink); box-shadow: none;
+}
+html[data-ufuk] #health-panel-cycle-body :is(.cy-ring-day, .cy-next) {
+  font-family: var(--font-display); font-variant-numeric: tabular-nums;
+}
+html[data-ufuk] #health-panel-cycle-body .cy-cal-head { gap: 8px; margin-bottom: 12px; }
+html[data-ufuk] #health-panel-cycle-body .cy-cal-head strong { font: var(--ufuk-label); color: var(--sea-ink); }
+html[data-ufuk] #health-panel-cycle-body .cy-nav {
+  width: 44px; height: 44px; border: 0; border-radius: 14px;
+  background: var(--sea-mint); color: var(--sea-accent); font-size: 20px;
+}
+html[data-ufuk] #health-panel-cycle-body .cy-cal { gap: 6px 4px; }
+html[data-ufuk] #health-panel-cycle-body .cy-dow { font: var(--ufuk-note); font-size: 12px; color: var(--sea-muted); }
+html[data-ufuk] #health-panel-cycle-body .cy-day {
+  height: 36px; border-radius: 14px; font: var(--ufuk-note); color: var(--sea-ink);
+}
+html[data-ufuk] #health-panel-cycle-body .cy-day.is-period {
+  background: var(--ufuk-sleep); color: var(--sea-ink); font-weight: 600;
+}
+html[data-ufuk] #health-panel-cycle-body .cy-day.is-predicted { border: 1.5px dashed var(--sea-blue); }
+html[data-ufuk] #health-panel-cycle-body .cy-day.is-ovul {
+  background: var(--sea-mint); border-color: transparent; color: var(--sea-accent); font-weight: 600;
+}
+html[data-ufuk] #health-panel-cycle-body .cy-day.is-today {
+  box-shadow: inset 0 0 0 2px var(--sea-accent); font-weight: 600;
+}
+html[data-ufuk] #health-panel-cycle-body .cy-day.is-sel {
+  background: var(--sea-accent); color: var(--sea-card); outline: none; box-shadow: none; font-weight: 600;
+}
+html[data-ufuk] #health-panel-cycle-body .cy-day.has-log::after { background: var(--sea-accent); }
+html[data-ufuk] #health-panel-cycle-body .cy-day.is-sel.has-log::after { background: var(--sea-card); }
+html[data-ufuk] #health-panel-cycle-body .cy-sw.is-period { background: var(--ufuk-sleep); border: 1px solid var(--sea-blue); }
+html[data-ufuk] #health-panel-cycle-body .cy-sw.is-predicted { border-color: var(--sea-blue); }
+html[data-ufuk] #health-panel-cycle-body .cy-sw.is-ovul { background: var(--sea-mint); border-color: var(--sea-accent); }
+html[data-ufuk] #health-panel-cycle-body .cy-sw.has-log { background: var(--sea-accent); }
+html[data-ufuk] #health-panel-cycle-body :is(.cy-opt.is-on, .cy-opt b) { color: var(--sea-accent); }
+html[data-ufuk] #health-panel-cycle-body .cy-bar i { background: var(--sea-accent); }
+html[data-ufuk] #health-panel-cycle-body .cy-rows .quick-action-item { min-height: 52px; border-color: var(--sea-line); }
+html[data-ufuk] .ufuk-cy-rows { display: grid; gap: 8px; margin-bottom: 10px; }
+html[data-ufuk] .ufuk-cy-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 68px; padding: 12px 16px; border: 0; border-radius: 16px;
+  background: var(--sea-card); color: var(--sea-ink); text-align: left;
+}
+html[data-ufuk] button.ufuk-cy-row { cursor: pointer; }
+html[data-ufuk] .ufuk-cy-row-main { display: grid; gap: 2px; min-width: 0; }
+html[data-ufuk] .ufuk-cy-row-main strong { font: var(--ufuk-label); color: var(--sea-ink); }
+html[data-ufuk] .ufuk-cy-row-main small { font: var(--ufuk-note); color: var(--sea-muted); overflow-wrap: anywhere; }
+html[data-ufuk] .ufuk-cy-row-val { flex-shrink: 0; font: var(--ufuk-control); color: var(--sea-accent); text-align: right; }
+html[data-ufuk] .ufuk-cy-privacy {
+  padding: 16px; border-radius: 20px; background: var(--ufuk-sleep); color: var(--sea-ink); margin-bottom: 12px;
+}
+html[data-ufuk] .ufuk-cy-privacy strong { display: block; font: var(--ufuk-control); color: var(--sea-muted); margin-bottom: 6px; }
+html[data-ufuk] .ufuk-cy-privacy p { margin: 0; font: var(--ufuk-note); color: var(--sea-ink); }
+html[data-ufuk] .ufuk-cy-primary {
+  width: 100%; min-height: 50px; border: 0; border-radius: 16px;
+  background: var(--sea-accent); color: var(--sea-card); font: var(--ufuk-label); cursor: pointer;
+}
+
+/* 77 · Saat önceliği */
+html[data-ufuk] #settings-hc-source { min-width: 0; }
+html[data-ufuk] .ufuk-hc-head strong { font: var(--ufuk-label); color: var(--sea-ink); }
+html[data-ufuk] .ufuk-hc-tabs {
+  display: grid; grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px;
+  border-radius: 16px; background: var(--sea-bg); margin: 8px 0 12px;
+}
+html[data-ufuk] .ufuk-hc-tabs button {
+  min-height: 44px; border: 0; border-radius: 12px; padding: 6px;
+  background: transparent; color: var(--sea-muted); font: var(--ufuk-control); cursor: pointer;
+}
+html[data-ufuk] .ufuk-hc-tabs button[aria-pressed="true"] {
+  background: var(--sea-mint); color: var(--sea-accent);
+}
+html[data-ufuk] .ufuk-hc-info {
+  padding: 15px 16px; border-radius: 20px; background: var(--ufuk-sleep); color: var(--sea-ink); margin-bottom: 10px;
+}
+html[data-ufuk] .ufuk-hc-info strong { display: block; font: var(--ufuk-control); color: var(--sea-muted); margin-bottom: 6px; }
+html[data-ufuk] .ufuk-hc-info p { margin: 0; font: var(--ufuk-note); color: var(--sea-ink); }
+html[data-ufuk] :is(.ufuk-hc-fields, .ufuk-hc-metrics, .ufuk-hc-rank, .ufuk-hc-actions) {
+  display: grid; gap: 8px; margin-bottom: 10px;
+}
+html[data-ufuk] :is(.ufuk-hc-field, .ufuk-hc-metric) {
+  display: grid; gap: 4px; padding: 10px 14px; border-radius: 14px;
+  background: var(--sea-bg); min-width: 0;
+}
+html[data-ufuk] :is(.ufuk-hc-field label, .ufuk-hc-metric span) {
+  font: var(--ufuk-note); font-size: 12px; color: var(--sea-muted);
+}
+html[data-ufuk] .ufuk-hc-metric strong {
+  font: var(--ufuk-label); color: var(--sea-ink); overflow-wrap: anywhere;
+}
+html[data-ufuk] .ufuk-hc-field select {
+  width: 100%; min-height: 44px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--sea-line); background: var(--sea-card); color: var(--sea-ink); font: var(--ufuk-label);
+}
+html[data-ufuk] .ufuk-hc-subtitle {
+  margin: 4px 0 8px; font: var(--ufuk-title); font-size: 1.125rem; color: var(--sea-ink);
+}
+html[data-ufuk] .ufuk-hc-rank-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 64px; padding: 12px 14px; border-radius: 16px; background: var(--sea-bg);
+}
+html[data-ufuk] .ufuk-hc-rank-main { display: grid; gap: 2px; min-width: 0; }
+html[data-ufuk] .ufuk-hc-rank-main strong { font: var(--ufuk-label); color: var(--sea-ink); overflow-wrap: anywhere; }
+html[data-ufuk] .ufuk-hc-rank-main small { font: var(--ufuk-note); color: var(--sea-muted); }
+html[data-ufuk] .ufuk-hc-rank-role { flex-shrink: 0; font: var(--ufuk-control); color: var(--sea-accent); }
+html[data-ufuk] .ufuk-hc-note { margin: 0 0 10px; font: var(--ufuk-note); color: var(--sea-muted); }
+html[data-ufuk] .ufuk-hc-sec {
+  width: 100%; min-height: 50px; border: 0; border-radius: 16px;
+  background: var(--sea-mint); color: var(--sea-accent); font: var(--ufuk-label); cursor: pointer;
+}
+html[data-ufuk] .ufuk-hc-prim {
+  width: 100%; min-height: 50px; border: 0; border-radius: 16px;
+  background: var(--sea-accent); color: var(--sea-card); font: var(--ufuk-label); cursor: pointer;
+}
+html[data-ufuk] .ufuk-hc-actions button:disabled { opacity: .48; cursor: not-allowed; }

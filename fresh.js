@@ -122,6 +122,7 @@ window.VitalArcFresh = (() => {
       renderNotifications();
       VitalArcHealthHub.render();
       GarminCycle.renderHealthPanel();
+      window.VitalArcHC?.renderConnectionCard?.();
       VitalArcHealthDetail.impact();
       renderDashboard();
       renderWorkouts();

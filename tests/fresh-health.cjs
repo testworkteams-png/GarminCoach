@@ -349,5 +349,62 @@ module.exports = async page => {
     }
   }
   await page.setViewportSize({width:390,height:844});
+  await page.evaluate(async()=>{
+    const check=(ok,msg)=>{ if(!ok) throw Error("Ufuk döngü · "+msg); };
+    const savedSettings=state.settings;
+    const savedTab=state.activeTab;
+    const today=getIstanbulTodayIso();
+    const s1=shiftIsoDate(today,-17), s2=shiftIsoDate(today,-45);
+    const db={from(table){return {
+      select(){return this;}, eq(){return this;}, order(){return this;}, gte(){return this;},
+      limit(){
+        if(table==="menstrual_cycles") return {data:[{id:"c1",start_date:s1,end_date:shiftIsoDate(s1,4)},{id:"c2",start_date:s2,end_date:shiftIsoDate(s2,4)}],error:null};
+        if(table==="cycle_day_logs") return {data:[{log_date:today,mood:"calm"}],error:null};
+        return {data:[],error:null};
+      }
+    };}};
+    try {
+      state.settings={...savedSettings,gender:"female",cycle_length_days:28,period_length_days:5};
+      await GarminCycle.initForUser(state.settings,state.auth,db);
+      document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+      window.openProfileTab("health");
+      window.switchHealthSubTab("cycle");
+      const wrap=document.getElementById("health-panel-cycle-body");
+      check(wrap.querySelectorAll(".ufuk-cy-tabs button").length===3,"üç sekme");
+      check(!wrap.querySelector("[data-calendar]") && wrap.querySelector(".ufuk-cy-privacy") && wrap.textContent.includes("18. gün"),"Bugün özeti");
+      wrap.querySelector(".ufuk-cy-primary").click();
+      check(wrap.querySelector('[data-cy-tab="calendar"].is-active') && wrap.querySelector(".cy-rows"),"Kayıt ekle → Takvim");
+      wrap.querySelector('[data-cy-tab="today"]').click();
+      wrap.querySelector('[data-cy-day]').click();
+      check(wrap.querySelector('[data-cy-tab="calendar"].is-active') && wrap.querySelector(".cy-rows"),"Takvim gününden kayıt");
+      wrap.querySelector('[data-cy-tab="today"]').click();
+      wrap.querySelector('button.ufuk-cy-row[data-cy-tab="history"]').click();
+      check(wrap.querySelector('[data-cy-tab="history"].is-active') && wrap.querySelector(".cy-ring") && wrap.querySelectorAll("details.cy-more[open]").length===1,"Geçmiş sekmesi tekil");
+      document.querySelector('#fresh-picker [data-family="fresh"]').click();
+      check(!wrap.querySelector(".ufuk-cy-tabs") && wrap.querySelector("[data-calendar]"),"Fresh dönüşü");
+      document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+      wrap.querySelector('[data-cy-tab="today"]').click();
+    } finally {
+      window._ufukCycleCleanup = async ()=>{
+        state.settings=savedSettings;
+        await GarminCycle.initForUser(savedSettings,state.auth,null);
+        window.switchHealthSubTab?.("overview");
+        document.querySelector('#fresh-picker [data-family="fresh"]').click();
+        window.openProfileTab(savedTab||"dashboard");
+      };
+    }
+  });
+  for (const width of [320,390,412]) {
+    await page.setViewportSize({width,height:844});
+    for (const theme of ["classic","weather_sunny"]) {
+      await page.evaluate(t=>{
+        document.documentElement.dataset.theme=t;
+        const p=document.getElementById("health-panel-cycle");
+        if (!p.clientWidth || p.scrollWidth>p.clientWidth+1) throw Error("Ufuk döngü genişlik "+innerWidth+" "+t+" "+p.scrollWidth+"/"+p.clientWidth);
+      },theme);
+    }
+  }
+  await page.evaluate(()=>window._ufukCycleCleanup());
+  await page.setViewportSize({width:390,height:844});
   console.log("Fresh sağlık ve hatırlatma kontrolleri geçti.");
 };

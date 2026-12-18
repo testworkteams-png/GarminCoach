@@ -36,7 +36,12 @@
     selDate: null,
     openPicker: null,
     loadedForUser: null,
+    ufukTab: "today",
   };
+
+  function isUfuk() {
+    return Boolean(window.VitalArcFresh?.active() && document.documentElement.hasAttribute("data-ufuk"));
+  }
 
   function esc(v) {
     return String(v ?? "")
@@ -197,6 +202,11 @@
   }
 
   async function initForUser(settings, auth, sb) {
+    const nextUid = auth?.userId || null;
+    if (_state.loadedForUser !== nextUid) {
+      _state.ufukTab = "today";
+      _state.loadedForUser = nextUid;
+    }
     _state.settings = settings || null;
     _state.auth = auth || null;
     _state.sb = sb || null;
@@ -759,7 +769,7 @@
           .join("")
       : `<p class="card-sub">Henüz dönem kaydı yok.</p>`;
     return `
-      <details class="cycle-hero-card cy-more">
+      <details class="cycle-hero-card cy-more"${isUfuk() ? " open" : ""}>
         <summary class="cycle-form-title">Geçmiş ve varsayılanlar</summary>
         <div class="st-form-2col">
           <div class="field">
@@ -775,6 +785,49 @@
         <div class="cycle-form-title" style="margin-top:14px">Dönem geçmişi</div>
         ${historyHtml}
       </details>`;
+  }
+
+  function renderUfukToday(info, cycLen) {
+    const lastSub = info?.hasData
+      ? `${fmtTrLong(info.latestStart)} · ${info.phaseLabel}`
+      : (info?.phaseLabel || "Başlangıç tarihi bekleniyor");
+    const lastVal = info?.hasData ? `${info.cycleDay}. gün` : "Kurulum";
+    const avgSub = info?.hasData
+      ? (info.cycleLengths?.length >= 2
+        ? `Son kayıtlar · sonraki ${fmtTrShort(info.nextPeriodEarliest)} – ${fmtTrShort(info.nextPeriodLatest)}`
+        : `Varsayılan · sonraki ${fmtTrShort(info.nextPeriodIso)}`)
+      : "Varsayılan süre";
+    const histSub = _state.cycles.length ? `${_state.cycles.length} dönem kaydı` : "Önceki döngüler";
+    return `
+      ${renderCalendar(info)}
+      <div class="ufuk-cy-rows">
+        <div class="ufuk-cy-row">
+          <div class="ufuk-cy-row-main">
+            <strong>Son başlangıç</strong>
+            <small>${esc(lastSub)}</small>
+          </div>
+          <span class="ufuk-cy-row-val mono">${esc(lastVal)}</span>
+        </div>
+        <div class="ufuk-cy-row">
+          <div class="ufuk-cy-row-main">
+            <strong>Ortalama döngü</strong>
+            <small>${esc(avgSub)}</small>
+          </div>
+          <span class="ufuk-cy-row-val mono">${esc(cycLen)} gün</span>
+        </div>
+        <button type="button" class="ufuk-cy-row" data-cy-tab="history">
+          <div class="ufuk-cy-row-main">
+            <strong>Kayıt geçmişi</strong>
+            <small>${esc(histSub)}</small>
+          </div>
+          <span class="ufuk-cy-row-val">İncele ›</span>
+        </button>
+      </div>
+      <div class="ufuk-cy-privacy">
+        <strong>Gizlilik</strong>
+        <p>Döngü kayıtların yalnızca senin hesabına bağlıdır. Döngü bildirimleri telefona gönderilmez; tahminler bilgilendirme amaçlıdır ve doğum kontrolü yerine geçmez.</p>
+      </div>
+      <button type="button" class="ufuk-cy-primary" data-cy-tab="calendar">Kayıt ekle</button>`;
   }
 
   function renderHealthPanel() {
@@ -794,6 +847,26 @@
 
     const cycLen = Number(_state.settings?.cycle_length_days || info?.cycleLength || 28);
     const perLen = Number(_state.settings?.period_length_days || info?.periodLength || 5);
+    if (isUfuk()) {
+      const tab = ["today", "calendar", "history"].includes(_state.ufukTab) ? _state.ufukTab : "today";
+      _state.ufukTab = tab;
+      const tabBtn = (id, label) => `<button type="button" role="tab" aria-selected="${tab === id}" class="${tab === id ? "is-active" : ""}" data-cy-tab="${id}">${label}</button>`;
+      const content = tab === "today"
+        ? renderUfukToday(info, cycLen)
+        : tab === "calendar"
+        ? `${renderCalendar(info)}${renderDaySheet(info)}`
+        : `${renderHero(info)}${renderLengthChart(info)}${renderInsights(info)}${renderSymptomPattern(info)}${renderDoctorSummary(info)}${renderMore(info, cycLen, perLen)}<p class="cycle-hero-sub">Döngü kayıtların yalnızca senin hesabına bağlıdır. Tahminler bilgilendirme amaçlıdır; doğum kontrolü yerine geçmez.</p>`;
+      wrap.innerHTML = `
+        <div class="ufuk-cy-tabs" role="tablist" aria-label="Döngü görünümleri">
+          ${tabBtn("today", "Bugün")}
+          ${tabBtn("calendar", "Takvim")}
+          ${tabBtn("history", "Geçmiş")}
+        </div>
+        <div data-hc-perm="menstruation">${window.VitalArcHcDiag?.permRowHtml?.("menstruation") || ""}</div>
+        ${content}
+      `;
+      return;
+    }
     wrap.innerHTML = `
       <div data-hc-perm="menstruation">${window.VitalArcHcDiag?.permRowHtml?.("menstruation") || ""}</div>
       ${renderHero(info)}
@@ -812,11 +885,16 @@
     if (wrap.dataset.cyBound) return;
     wrap.dataset.cyBound = "1";
     wrap.addEventListener("click", (ev) => {
-      const t = ev.target.closest("[data-cy-day],[data-cy-nav],[data-cy-row],[data-cy-opt],[data-cy-act],[data-cy-del]");
+      const t = ev.target.closest("[data-cy-tab],[data-cy-day],[data-cy-nav],[data-cy-row],[data-cy-opt],[data-cy-act],[data-cy-del]");
       if (!t || !wrap.contains(t)) return;
-      if (t.dataset.cyDay) {
+      if (t.dataset.cyTab) {
+        _state.ufukTab = t.dataset.cyTab;
+        _state.openPicker = null;
+        renderHealthPanel();
+      } else if (t.dataset.cyDay) {
         _state.selDate = t.dataset.cyDay;
         _state.openPicker = null;
+        if (isUfuk() && _state.ufukTab === "today") _state.ufukTab = "calendar";
         renderHealthPanel();
       } else if (t.dataset.cyNav) {
         const [y, m] = _state.viewMonth.split("-").map(Number);

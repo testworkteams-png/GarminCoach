@@ -190,6 +190,58 @@ module.exports = async function (page) {
       check(!writes && !document.querySelector("#sel-hc-source-2").value,"Rol önizlemesi");
       document.querySelector("#settings-hc-source button").click();
       check(writes === 2 && first === "b" && second === "","Rol kaydı");
+      const prevTheme = document.documentElement.dataset.theme;
+      const hcCard = document.getElementById("hc-integration-card");
+      const wasHidden = hcCard.classList.contains("hidden");
+      try {
+        hcCard.classList.remove("hidden");
+        document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+        window.openMeSettings("connections");
+        const box = document.querySelector("#settings-hc-source");
+        check(box.querySelectorAll("[data-hc-tab]").length === 2, "Ufuk saat önceliği sekmeleri");
+        check(box.querySelector('[data-hc-tab="roles"][aria-pressed="true"]') && !box.querySelector('[data-hc-pane="roles"]').hidden, "Ufuk Roller sekmesi");
+        let uWrites = 0;
+        const uBridge = {
+          getStatusJson:()=>JSON.stringify({sdk_code:3,has_core_permissions:true}),
+          getPreferredSource:()=>first, getSecondarySource:()=>second,
+          setPreferredSource:v=>{first=v;uWrites++;}, setSecondarySource:v=>{second=v;uWrites++;}
+        };
+        window.VitalArcHealthConnect = uBridge;
+        first = "com.garmin.android.apps.connectmobile";
+        second = "com.sec.android.app.shealth";
+        localStorage.setItem("vitalarc_hc_watch_sources", JSON.stringify([
+          {pkg:"com.garmin.android.apps.connectmobile",score:90},
+          {pkg:"com.sec.android.app.shealth",score:80},
+          {pkg:"com.fitbit.FitbitMobile",score:70}
+        ]));
+        VitalArcHC.renderConnectionCard();
+        box.querySelector('[data-hc-role="swap"]').click();
+        check(!uWrites && box.querySelector("#sel-hc-source").value === "com.sec.android.app.shealth" && box.querySelector("#sel-hc-source-2").value === "com.garmin.android.apps.connectmobile", "Ufuk yer değiştir taslak");
+        box.querySelector('[data-hc-tab="order"]').click();
+        check(!box.querySelector('[data-hc-pane="order"]').hidden && box.querySelector('[data-hc-rank]').textContent.includes("1  Samsung Health"), "Ufuk Sıra taslağı");
+        box.querySelector('[data-hc-tab="roles"]').click();
+        check(box.querySelector("#sel-hc-source").value === "com.sec.android.app.shealth", "Ufuk taslak korundu");
+        box.querySelector('[data-hc-role="apply"]').click();
+        check(uWrites === 2 && first === "com.sec.android.app.shealth" && second === "com.garmin.android.apps.connectmobile", "Ufuk rol kaydı");
+        tables.device_daily_metrics = [1,2,3].flatMap(i=>["com.garmin.android.apps.connectmobile","com.sec.android.app.shealth"].map((source,j)=>({
+          source, log_date:shiftIsoDate(day,-i), metrics:{steps:5000+i*100+j*200}
+        })));
+        await VitalArcWatchCompare.load(true);
+        box.querySelector('[data-wc-open]').click();
+        await new Promise(resolve=>setTimeout(resolve,40));
+        check(document.querySelector("#ecg-sheet.open"), "Ufuk saat karşılaştırma açılışı");
+        VitalArcCardio.closeSheet();
+        for (const t of ["classic","weather_sunny"]) {
+          document.documentElement.dataset.theme = t;
+          if (!hcCard.clientWidth || hcCard.scrollWidth > hcCard.clientWidth + 1) throw Error("Ufuk saat genişlik "+t+" "+hcCard.scrollWidth+"/"+hcCard.clientWidth);
+        }
+      } finally {
+        hcCard.classList.toggle("hidden", wasHidden);
+        if (prevTheme == null) delete document.documentElement.dataset.theme;
+        else document.documentElement.dataset.theme = prevTheme;
+        document.querySelector('#fresh-picker [data-family="fresh"]').click();
+        window.openProfileTab("dashboard");
+      }
       delete window.VitalArcHealthConnect;
       localStorage.removeItem("vitalarc_hc_watch_sources");
       VitalArcHC.renderConnectionCard();
