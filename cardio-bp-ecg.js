@@ -1638,6 +1638,7 @@
 
   function reviewBp(rows, uid, warning, existing) {
     const fresh = window.VitalArcFresh?.active();
+    const ufuk = fresh && document.documentElement.hasAttribute("data-ufuk");
     const fields = [
       ["date", "Tarih", "date"], ["time", "Saat (TSİ)", "time"],
       ["systolic", "Büyük", "number", 60, 260], ["diastolic", "Küçük", "number", 30, 180],
@@ -1695,7 +1696,7 @@
         const compare = box.querySelector(".bp-compare");
         compare.innerHTML = bad ? "Tarih, saat ve değerleri kontrol et." : near.map(x => {
           const local = x.measured_at && new Date(Date.parse(x.measured_at)+10800000).toISOString();
-          const other = local ? {...x,date:local.slice(0,10),time:local.slice(11,16)} : x;
+          const other = local ? {...x,date:local.slice(0,10),time:local.slice(11,16),origin_app:ufuk?(bpDevice(x)?.short||x.origin_app):x.origin_app} : x;
           const values = describe(other);
           if (fresh) {
             const current = describe(r);
@@ -1704,7 +1705,10 @@
               return `<section><b>${title}</b><small>${value(5,parts[5]==="manual"?"Elle":parts[5])}</small><strong>${value(2)}/${value(3)}</strong>mmHg
                 <small>${value(0,fmtDateDmy(parts[0]))}</small><b>${value(1)}</b><small>Nabız · ${value(4)}${parts[4]==="—"?"":" /dk"}</small></section>`;
             };
-            return `<strong>Olası tekrar</strong><div class="bp-pair">${panel(local?"Kayıtlı":"Liste",values)}${panel("Görüntü",current)}</div>`;
+            const head = ufuk
+              ? `<div class="ufuk-dup-banner"><strong>Aynı zamana yakın iki kayıt</strong><p>İki ölçümü karşılaştırıp kaydetmek istediğini seç.</p></div>`
+              : "<strong>Olası tekrar</strong>";
+            return `${head}<div class="bp-pair">${panel(local ? (ufuk ? "Mevcut kayıt" : "Kayıtlı") : (ufuk ? "Listede" : "Liste"), values)}${panel(ufuk ? "Taranan kayıt" : "Görüntü", current)}</div>`;
           }
           return `<strong>Olası tekrar</strong><div><span>Yeni</span><span>${local ? "Kayıtlı" : "Liste"}</span></div>${describe(r).map((v,j) =>
             `<div class="${v !== values[j] ? "different" : ""}"><span>${esc(v)}</span><span>${esc(values[j])}</span></div>`).join("")}`;

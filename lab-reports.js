@@ -1077,6 +1077,7 @@
     }
     function update() {
       let missing = 0;
+      const ufuk = document.documentElement.hasAttribute("data-ufuk");
       for (const tr of rows) {
         const name = tr.querySelector(".lab-in-name").value.trim();
         const value = tr.querySelector(".lab-in-value").value;
@@ -1084,9 +1085,20 @@
         const incomplete = !name || !value;
         if (incomplete) missing++;
         tr.dataset.missing = String(incomplete);
-        tr.querySelector(".scan-summary").textContent = (incomplete ? "Eksik · " : "")+(name || "Test adı")+" · "+(value || "—")+" "+unit;
+        const sumBtn = tr.querySelector(".scan-summary");
+        if (ufuk) {
+          const valTxt = value ? `${value}${unit ? ` ${unit}` : ""}` : "Belgeden gir";
+          sumBtn.innerHTML = `<span class="ufuk-scan-main"><strong>${esc(name || "Test adı")}</strong><small>${incomplete ? "Eksik alan" : "Okunan değer"}</small></span><span class="ufuk-scan-val">${esc(valTxt)}</span>`;
+        } else {
+          sumBtn.textContent = (incomplete ? "Eksik · " : "") + (name || "Test adı") + " · " + (value || "—") + " " + unit;
+        }
       }
-      count.textContent = rows.length+" test · "+missing+" eksik";
+      if (ufuk) {
+        const ready = rows.length - missing;
+        count.innerHTML = `<span class="ufuk-scan-eyebrow">Tahlil sonuçları</span><strong class="ufuk-scan-total">${rows.length} satır</strong><span class="ufuk-scan-sub">${ready} hazır · ${missing} eksik</span>`;
+      } else {
+        count.textContent = rows.length + " test · " + missing + " eksik";
+      }
     }
     for (const tr of rows) {
       [...tr.cells].forEach((cell,i) => {
@@ -1453,7 +1465,7 @@
     });
   }
 
-  function triggerUpload() {
+  function triggerUpload(mode) {
     window.closeQuickAddSheet?.();
     if (!st.auth?.authenticated) return toast("Önce giriş yapmalısın.");
     if (window.VitalArcPlan && !window.VitalArcPlan.can("lab_ocr_ai")) {
@@ -1461,7 +1473,10 @@
       return;
     }
     bindInput();
-    document.getElementById("lab-file-input")?.click();
+    const input = document.getElementById("lab-file-input");
+    if (!input) return;
+    input.accept = mode === "pdf" ? "application/pdf" : mode === "image" ? "image/*" : "application/pdf,image/*";
+    input.click();
   }
 
   // v177 — Paylaşılan PDF EKG de olabilir (Samsung Health Monitor "PDF paylaş"); önce türü sorulur.
@@ -1691,7 +1706,7 @@
   window.goToHlSlide = () => {};
   window.moveHlCarousel = () => {};
   window.triggerLabUpload = triggerUpload;
-  window.openLabModal = () => openModal();
+  window.openLabModal = openModal;
   window.closeLabModal = closeModal;
   window.addLabDraftRow = addRow;
   window.removeLabDraftRow = removeRow;
@@ -1711,6 +1726,7 @@
     getSummary,
     getSeries: () => st.loadFailed ? null : st.series,
     initForUser,
+    openModal,
     reset,
     refresh,
     checkNativeSharedPdf,

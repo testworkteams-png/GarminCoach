@@ -8863,17 +8863,19 @@ function quickAddSetView(view) {
   const isBp = view === "bp";
   const pick = view === "bp_pick" || view === "scale_pick";
   const isEcg = view === "ecg_pick";
-  document.getElementById("qa-menu-view")?.classList.toggle("hidden", isBp || pick || isEcg);
+  const isLab = view === "lab_pick";
+  document.getElementById("qa-menu-view")?.classList.toggle("hidden", isBp || pick || isEcg || isLab);
   document.getElementById("qa-bp-view")?.classList.toggle("hidden", !isBp);
   document.getElementById("qa-choice-view")?.classList.toggle("hidden", !pick);
   document.getElementById("qa-ecg-view")?.classList.toggle("hidden", !isEcg);
+  document.getElementById("qa-lab-view")?.classList.toggle("hidden", !isLab);
   document.getElementById("qa-choice-bp")?.classList.toggle("hidden", view !== "bp_pick");
   document.getElementById("qa-choice-scale")?.classList.toggle("hidden", view !== "scale_pick");
   const t = document.getElementById("qa-title");
   const st = document.getElementById("qa-sub");
   const menuTitle = document.documentElement.hasAttribute("data-ufuk") ? "Hızlı ekle" : "Ne eklemek istiyorsun?";
-  if (t) t.textContent = isBp || view === "bp_pick" ? "Tansiyon ekle" : view === "scale_pick" ? "Tartı ölçümü ekle" : isEcg ? "EKG ekle" : menuTitle;
-  if (st) st.textContent = isBp ? "Büyük ve küçük değer zorunlu; nabız isteğe bağlı" : pick ? "Elle gir ya da cihazın ekran görüntüsünden oku" : isEcg ? "Saat uygulamasından dışa aktardığın EKG belgesini seç" : "Ölçüm, antrenman, ilaç veya tahlil: hepsi buradan";
+  if (t) t.textContent = isBp || view === "bp_pick" ? "Tansiyon ekle" : view === "scale_pick" ? "Tartı ölçümü ekle" : isEcg ? "EKG ekle" : isLab ? "Tahlil ekle" : menuTitle;
+  if (st) st.textContent = isBp ? "Büyük ve küçük değer zorunlu; nabız isteğe bağlı" : pick ? "Elle gir ya da cihazın ekran görüntüsünden oku" : isEcg ? "Saat uygulamasından dışa aktardığın EKG belgesini seç" : isLab ? "E-Nabız PDF'i, fotoğraf yükle veya elle gir" : "Ölçüm, antrenman, ilaç veya tahlil: hepsi buradan";
   if (isEcg) {
     const devEl = document.getElementById("qa-ecg-device");
     const lastEl = document.getElementById("qa-ecg-last");
@@ -8884,6 +8886,13 @@ function quickAddSetView(view) {
     if (lastEl) {
       const latest = window.VitalArcCardio?.getEcgHistory?.()?.[0];
       lastEl.textContent = latest ? `${fmtIstanbulDateTime(latest.date)} · ${latest.label}` : "Belgeden otomatik okunur";
+    }
+  }
+  if (isLab) {
+    const dateEl = document.getElementById("qa-lab-date");
+    if (dateEl) {
+      const latestDate = window.GarminLabs?.getSummary?.()?.latestDate;
+      dateEl.textContent = latestDate ? `Son rapor · ${fmtDateDmy(latestDate)}` : "Belgeden otomatik okunur";
     }
   }
 }
@@ -8952,7 +8961,23 @@ window.quickAdd = function (kind) {
       window.triggerScaleScreenshotUpload?.();
       return;
     case "lab":
+      if (document.documentElement.hasAttribute("data-ufuk")) {
+        quickAddSetView("lab_pick");
+        return;
+      }
       window.triggerLabUpload?.();
+      return;
+    case "lab_pdf":
+      window.triggerLabUpload?.("pdf");
+      return;
+    case "lab_image":
+      window.triggerLabUpload?.("image");
+      return;
+    case "lab_file":
+      window.triggerLabUpload?.();
+      return;
+    case "lab_manual":
+      window.openLabModal?.();
       return;
     case "workout":
       closeSheet();

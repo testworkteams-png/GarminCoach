@@ -764,6 +764,93 @@ html[data-ufuk] #btn-retry-scale-sync {
 }
 html[data-ufuk] #btn-retry-scale-sync[hidden] { display: none; }
 
+/* 48 · Tahlil ekle */
+html[data-ufuk] .ufuk-lab-tabs {
+  display: grid; grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px;
+  border-radius: 16px; background: var(--sea-card); margin-bottom: 12px;
+}
+html[data-ufuk] .ufuk-lab-tabs button {
+  min-height: 44px; border: 0; border-radius: 12px; padding: 6px;
+  background: transparent; color: var(--sea-muted); font: var(--ufuk-control); cursor: pointer;
+}
+html[data-ufuk] .ufuk-lab-tabs button[aria-pressed="true"] {
+  background: var(--sea-mint); color: var(--sea-accent);
+}
+
+/* 50 · Tarama kontrolü */
+html[data-ufuk] #lab-modal .lab-progress {
+  display: grid; gap: 4px; padding: 16px; border-radius: 20px;
+  background: var(--sea-mint); color: var(--sea-ink); margin: 12px 0;
+}
+html[data-ufuk] #lab-modal .ufuk-scan-eyebrow { font: var(--ufuk-control); color: var(--sea-muted); }
+html[data-ufuk] #lab-modal .ufuk-scan-total {
+  font: 600 1.625rem/1.2 var(--font-display); letter-spacing: -.03em; color: var(--sea-ink);
+}
+html[data-ufuk] #lab-modal .ufuk-scan-sub { font: var(--ufuk-note); color: var(--sea-muted); }
+html[data-ufuk] #lab-modal .form-grid .field {
+  background: var(--sea-card); padding: 10px 12px; border-radius: 14px;
+}
+html[data-ufuk] #lab-draft-body tr:has(.scan-summary) {
+  background: var(--sea-card); border-radius: 16px; padding: 6px 10px; margin-bottom: 8px;
+}
+html[data-ufuk] #lab-draft-body .scan-summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 6px; background: transparent; border-radius: 12px;
+}
+html[data-ufuk] #lab-draft-body .scan-summary::after { content: "›"; color: var(--sea-accent); font-size: 1.2rem; }
+html[data-ufuk] #lab-draft-body .scan-summary[aria-expanded="true"] { box-shadow: none; color: var(--sea-ink); }
+html[data-ufuk] #lab-draft-body .scan-summary[aria-expanded="true"]::after { content: "⌄"; }
+html[data-ufuk] #lab-draft-body .ufuk-scan-main { display: grid; gap: 2px; min-width: 0; text-align: left; }
+html[data-ufuk] #lab-draft-body .ufuk-scan-main strong { font: var(--ufuk-label); color: var(--sea-ink); }
+html[data-ufuk] #lab-draft-body .ufuk-scan-main small { font: var(--ufuk-note); color: var(--sea-muted); }
+html[data-ufuk] #lab-draft-body .ufuk-scan-val {
+  margin-left: auto; flex-shrink: 0; font: var(--ufuk-control); color: var(--sea-accent); text-align: right;
+}
+html[data-ufuk] #lab-draft-body tr[data-missing="true"] .ufuk-scan-val { color: var(--ufuk-heart); }
+html[data-ufuk] #lab-save-btn {
+  background: var(--sea-accent); color: var(--sea-card); border: 0; border-radius: 14px;
+  min-height: 48px; font: var(--ufuk-label);
+}
+
+/* 53 · Olası tekrar */
+html[data-ufuk] #bp-review [data-counts] {
+  display: block; padding: 12px 14px; border-radius: 16px;
+  background: var(--sea-mint); color: var(--sea-accent); font: var(--ufuk-control); border: 0;
+}
+html[data-ufuk] #bp-review fieldset {
+  background: var(--sea-card); border: 0; border-radius: 18px; padding: 14px;
+}
+html[data-ufuk] #bp-review .scan-summary {
+  background: var(--sea-bg); border-radius: 12px; min-height: 46px;
+}
+html[data-ufuk] #bp-review .bp-compare > .ufuk-dup-banner {
+  display: block; padding: 14px 16px; border-radius: 18px; background: var(--ufuk-sleep); color: var(--sea-ink); margin: 10px 0 8px;
+}
+html[data-ufuk] #bp-review .ufuk-dup-banner strong { display: block; font: var(--ufuk-control); color: var(--sea-muted); margin-bottom: 4px; }
+html[data-ufuk] #bp-review .ufuk-dup-banner p { margin: 0; font: var(--ufuk-note); color: var(--sea-ink); }
+html[data-ufuk] #bp-review .bp-compare .bp-pair {
+  display: grid; grid-template-columns: 1fr; gap: 8px; padding: 0 0 8px;
+}
+html[data-ufuk] #bp-review .bp-pair section {
+  background: var(--sea-bg); border-radius: 16px; padding: 12px 14px; border: 0;
+}
+html[data-ufuk] #bp-review .bp-pair strong { color: var(--sea-accent); }
+html[data-ufuk] #bp-review .bp-decisions:not([hidden]) {
+  display: grid; gap: 8px; margin-top: 8px;
+}
+html[data-ufuk] #bp-review .bp-decisions [data-choice="skip"] {
+  width: 100%; min-height: 48px; border: 0; border-radius: 14px;
+  background: var(--sea-accent); color: var(--sea-card); font: var(--ufuk-label);
+}
+html[data-ufuk] #bp-review .bp-decisions :is([data-choice="time"], [data-choice="wait"]) {
+  width: 100%; min-height: 48px; border: 0; border-radius: 14px;
+  background: var(--sea-mint); color: var(--sea-accent); font: var(--ufuk-control);
+}
+html[data-ufuk] #bp-review [type="submit"] {
+  width: 100%; min-height: 50px; border: 0; border-radius: 16px;
+  background: var(--sea-accent); color: var(--sea-card); font: var(--ufuk-label);
+}
+
 /* 45 · EKG ekle */
 html[data-ufuk] .ufuk-ecg-info {
   padding: 15px 16px; border-radius: 20px; background: var(--ufuk-sleep); color: var(--sea-ink); margin-bottom: 10px;

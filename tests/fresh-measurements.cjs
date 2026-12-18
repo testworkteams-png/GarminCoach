@@ -438,6 +438,116 @@ module.exports = async function (page) {
       window.closeQuickAddSheet();
     });
   }
+  await page.evaluate(async () => {
+    const check = (ok, msg) => { if (!ok) throw Error("Ufuk tarama · " + msg); };
+    const oldCan = VitalArcPlan.can;
+    const oldFrom = sb.from;
+    const prevTheme = document.documentElement.dataset.theme;
+    const labInp = document.getElementById("lab-file-input");
+    const origLabClick = labInp.click.bind(labInp);
+    let labClicks = 0;
+    labInp.click = () => { labClicks++; };
+    try {
+      VitalArcPlan.can = () => true;
+      document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+
+      // 48 · Tahlil ekle
+      window.openQuickAddSheet();
+      quickAdd("lab");
+      const labView = document.getElementById("qa-lab-view");
+      check(!labView.classList.contains("hidden") && document.getElementById("qa-title").textContent === "Tahlil ekle", "Tahlil ekle görünümü");
+      for (const t of ["classic", "weather_sunny"]) {
+        document.documentElement.dataset.theme = t;
+        const s = document.querySelector("#quick-add-sheet .bottom-sheet");
+        check(s.clientWidth && s.scrollWidth <= s.clientWidth + 1, "Tahlil ekle genişlik " + t);
+      }
+      quickAdd("lab_pdf");
+      check(labClicks === 1 && labInp.accept === "application/pdf", "Tahlil PDF seç");
+      window.openQuickAddSheet();
+      quickAdd("lab");
+      quickAdd("lab_image");
+      check(labClicks === 2 && labInp.accept === "image/*", "Tahlil fotoğraf seç");
+      window.openQuickAddSheet();
+      quickAdd("lab");
+      quickAdd("lab_manual");
+      check(document.getElementById("lab-modal").classList.contains("open"), "Tahlil elle ekleme");
+      closeLabModal();
+
+      // 50 · Tarama kontrolü
+      GarminLabs.openModal({
+        report_date: "2026-12-16",
+        lab_name: "Örnek Lab",
+        source: "ai",
+        rows: [
+          { name: "Hemoglobin", raw_name: "Hemoglobin", value: 14, unit: "g/dL", ref_low: 12, ref_high: 16 },
+          { name: "TSH", raw_name: "TSH", value: null, unit: "mIU/L", ref_low: 0.4, ref_high: 4.0 },
+        ],
+      });
+      const labProg = document.querySelector("#lab-modal .lab-progress");
+      check(labProg?.textContent.includes("Tahlil sonuçları") && labProg.textContent.includes("2 satır") && labProg.textContent.includes("1 hazır · 1 eksik"), "Tarama kontrolü özeti");
+      check(document.querySelector("#lab-draft-body").textContent.includes("Belgeden gir"), "Tarama eksik satır");
+      for (const t of ["classic", "weather_sunny"]) {
+        document.documentElement.dataset.theme = t;
+        const mc = document.querySelector("#lab-modal .modal-card");
+        check(mc.clientWidth && mc.scrollWidth <= mc.clientWidth + 1, "Tarama kontrolü genişlik " + t);
+      }
+      closeLabModal();
+
+      // 53 · Olası tekrar
+      sb.from = (table) => {
+        const rows = table === "blood_pressure_logs"
+          ? [{ id: "bp-old", user_id: state.auth.userId, measured_at: "2025-01-01T09:00:00.000Z", systolic: 118, diastolic: 76, pulse_bpm: 64, source: "health_connect", origin_app: "com.omronhealthcare.omronconnect" }]
+          : [];
+        return {
+          select() { return this; },
+          eq() { return this; },
+          order() { return this; },
+          gte() { return this; },
+          limit() { return { data: rows, error: null }; },
+          range(s, e) { return { data: rows.slice(s, e + 1), count: rows.length, error: null }; },
+        };
+      };
+      const canvas = document.createElement("canvas");
+      canvas.width = 320; canvas.height = 240;
+      const bpFile = await new Promise((resolve) => canvas.toBlob(resolve));
+      VitalArcCardio.init({
+        sb,
+        getAuth: () => state.auth,
+        escapeHtml,
+        apiCall: async () => ({
+          ok: true,
+          json: async () => ({ ok: true, readings: [{ date: "2025-01-01", time: "12:01", systolic: 118, diastolic: 76, pulse_bpm: 64 }] }),
+        }),
+      });
+      await VitalArcCardio.uploadBpScreenshot(bpFile);
+      const dupBanner = document.querySelector("#bp-review .ufuk-dup-banner");
+      check(dupBanner?.textContent.includes("Aynı zamana yakın iki kayıt"), "Olası tekrar başlığı");
+      check(document.querySelector("#bp-review .bp-pair")?.textContent.includes("Mevcut kayıt") && document.querySelector("#bp-review .bp-pair")?.textContent.includes("Taranan kayıt"), "Olası tekrar panelleri");
+      check(document.querySelector("#bp-review [data-choice='skip']")?.textContent === "Kayıtlı olanı koru", "Kayıtlı olanı koru düğmesi");
+      for (const t of ["classic", "weather_sunny"]) {
+        document.documentElement.dataset.theme = t;
+        const card = document.querySelector("#ecg-sheet-card");
+        check(card.clientWidth && card.scrollWidth <= card.clientWidth + 1, "Olası tekrar genişlik " + t);
+      }
+      VitalArcCardio.closeSheet();
+
+      document.querySelector('#fresh-picker [data-family="fresh"]').click();
+      window.openQuickAddSheet();
+      quickAdd("lab");
+      check(labClicks === 3 && labInp.accept === "application/pdf,image/*", "Fresh tahlil doğrudan seçici");
+    } finally {
+      labInp.click = origLabClick;
+      window.closeQuickAddSheet();
+      closeLabModal();
+      VitalArcCardio.closeSheet();
+      VitalArcPlan.can = oldCan;
+      sb.from = oldFrom;
+      if (prevTheme == null) delete document.documentElement.dataset.theme;
+      else document.documentElement.dataset.theme = prevTheme;
+      document.querySelector('#fresh-picker [data-family="fresh"]').click();
+      window.openProfileTab("dashboard");
+    }
+  });
   await page.evaluate(() => window.openProfileTab("dashboard"));
   console.log("Fresh arşiv, kaynak ve tarama kontrolleri geçti.");
 };
