@@ -5,7 +5,7 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Yerel web v402** · `sw.js` → `vitalarc-shell-v402`, `app-updater.js` → `v402`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
+- **Yerel web v403** · `sw.js` → `vitalarc-shell-v403`, `app-updater.js` → `v403`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
@@ -49,6 +49,8 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
+
+**18 Aralık · Ufuk v403** — Bugün üst kartında manzara genişliğe göre 62–84 px. Pixel 7 API 34 emülatöründe sentetik hesapla 412 CSS px genişlikte kart 325 px'den 275 px'e indi, ölçümler 52 px yukarı taşındı. Açık ve koyu görünüm kontrol edildi. Fiziksel cihaz doğrulaması bekliyor. Yayın yok.
 
 **18 Aralık · Ufuk v402** — Son kullanıcı kararıyla toplam üç tasarım var. Sen → Kişiselleştirme → Tema ve görünüm → Tasarım menüsünde Profesyonel, Fresh ve Ufuk yer alır. Doğrulanmış sahip ve Fresh beta erişimi korunur. Hesap bazlı `denge` tercihi ilk doğrulamada `ufuk` olur. `ufuk.css` önceki `denge.css` dosyasının yerini alır. Yeni `ufuk.js` ile iki dosya SW ve Android kabuğuna dahil. Fresh altyapısı ve `data-ufuk` birlikte kullanılır. Bugün hazırlık halkası ve haftalık karşılaştırma, dokununca uyku ve hazırlık ayrıntıları, sıradaki iş ve genişleyen plan, düzenlenebilir ölçümler ve su kaydı. Üst bilgi açılınca manzara kapanır. Ana ekranda hazırlık başlığa sabitlenir. Kayıtlı kart sıraları silinmez.
 
@@ -973,6 +975,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **18 Aralık 2026 · Yerel v403 · Ufuk kart yüksekliği** — `ufuk.css` içinde Bugün manzarası, hazırlık halkası ve boşluklar küçültüldü. Pixel 7 karşılaştırması güncel devirde. Yerel commit kancası `npm run test:release` ile doğrular.
 
 - **18 Aralık 2026 · Yerel v402 · Ufuk** — Profesyonel, Fresh ve Ufuk. Denge tercih geçişi, dinamik SVG manzara ve hareketler, hazırlık ve kişisel karşılaştırma, ölçüm ızgarası, plan ve su kısayolları, sağlık ve arşiv okunabilirliği. `tests/fresh.cjs` üç seçenek, eski tercih, sahne ve eksik veri durumları, azaltılmış efektler, şerit açma ve 320/390/430 px iki palet kontrolleri. JSC, kimlikler, 51 dosyalı kabuk ve `npm run test:release` geçti. Emülatör sonucu güncel devirde.
 
