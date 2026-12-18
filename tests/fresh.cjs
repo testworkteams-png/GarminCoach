@@ -73,6 +73,40 @@ const fs = require("node:fs");
     assert.equal(await page.locator(".fresh-bars i").count(), 7);
     assert.equal(await page.locator(".fresh-bars .gap").count(), 1);
     assert.equal(await page.locator("#home-vitals-strip button").count(), 4);
+    await page.evaluate(async () => {
+      const choose = key => document.querySelector(`#fresh-picker [data-family="${key}"]`).click();
+      const sleep = document.getElementById("denge-sleep");
+      const check = (ok,msg) => { if (!ok) throw Error("Denge · "+msg); };
+      choose("denge");
+      await VitalArcFresh.authenticate(state.auth);
+      check(document.documentElement.hasAttribute("data-denge") && !sleep.hidden, "kayıtlı tercih");
+      check(!sleep.textContent.includes("ortalama"), "eksik gece");
+      const rows = Array.from({length:8},(_,i)=>({
+        log_date:shiftIsoDate(getIstanbulTodayIso(),-i),sleep_seconds:i ? 24000 : 25920
+      }));
+      VitalArcFresh.week(rows);
+      check(sleep.textContent.includes("32 dk daha uzun"), "önceki yedi gece");
+      sleep.click();
+      const dialog = document.getElementById("fh-detail");
+      check(dialog.open, "uyku ayrıntısı");
+      dialog.close();
+      VitalArcFresh.week(rows.slice(1));
+      check(sleep.hidden && !sleep.textContent, "eski ölçüm temizlendi");
+      renderDashboard();
+    });
+    for (const width of [320,390,430]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const theme of ["weather_sunny","classic"]) {
+        await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width);
+        assert.equal(await page.locator("#home-vitals-strip").evaluate(el=>getComputedStyle(el).flexDirection),"column");
+        assert.equal(await page.locator("#denge-sleep").evaluate(el=>getComputedStyle(el).backgroundColor),
+          theme==="classic" ? "rgb(32, 42, 64)" : "rgb(228, 234, 248)");
+      }
+    }
+    await page.setViewportSize({ width:390, height:844 });
+    await page.evaluate(() => document.querySelector('#fresh-picker [data-family="fresh"]').click());
+    assert.equal(await page.locator("#denge-sleep").isVisible(),false);
     await page.evaluate(() => {
       const find = (sel) => document.querySelector(sel);
       const check = (v, label) => { if (!v) throw Error(label); };

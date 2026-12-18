@@ -124,6 +124,9 @@
     if (window.VitalArcFresh?.active()) {
       const selected = l?.fresh_vitals || l?.vitals;
       profile = { ...profile, vitalKeys: fitVitals(selected?.length ? selected : profile.vitalKeys?.slice(0,4)) };
+      if (!l?.order?.length && document.documentElement.hasAttribute("data-denge")) {
+        profile.orders = dengeOrders(profile);
+      }
     }
     if (!l) return profile;
     const next = { ...profile };
@@ -195,9 +198,14 @@
     const s = settings();
     return window.GarminProfile?.getHomeProfile?.(s) || window.GarminProfile?.getFocusProfile?.(s?.focus_mode) || {};
   }
+  function dengeOrders(prof) {
+    const first = prof.orders?.readiness ?? 10;
+    return { ...prof.orders, biometrics: first + 1, steps: first + 2, finding: first + 3 };
+  }
   function autoOrderOf(prof) {
+    const orders = document.documentElement.hasAttribute("data-denge") ? dengeOrders(prof) : prof.orders;
     return cleanOrder(
-      Object.entries({ steps: 11, finding: 12, goal: 15, widgets: (prof.orders?.biometrics ?? 30) + 5, ...(prof.orders || {}) })
+      Object.entries({ steps: 11, finding: 12, goal: 15, widgets: (orders?.biometrics ?? 30) + 5, ...(orders || {}) })
         .sort((a, b) => a[1] - b[1])
         .map(([k]) => k)
     );

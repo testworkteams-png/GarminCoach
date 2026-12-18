@@ -5,6 +5,8 @@ window.VitalArcFresh = (() => {
   const picker = document.getElementById("fresh-picker");
   const signature = document.getElementById("fresh-show-signature");
   const weekButton = document.getElementById("fresh-week");
+  const sleepButton = document.getElementById("denge-sleep");
+  sleepButton.addEventListener("click", () => VitalArcHealthDetail.open("sleep"));
   const detail = document.getElementById("fresh-week-detail");
   weekButton.addEventListener("click", () => {
     if (detail.open) return closeWeek();
@@ -55,7 +57,8 @@ window.VitalArcFresh = (() => {
     if (!graphs.open && lab.parentNode === graphs) lab.classList.remove("is-open");
   });
 
-  function apply(fresh) {
+  function apply(family) {
+    const fresh = family !== "professional";
     graphLayout(fresh);
     if (!fresh && nameInput.form.classList.contains("fresh-editing")) finishNameEdit();
     if (!fresh) {
@@ -65,8 +68,11 @@ window.VitalArcFresh = (() => {
       document.getElementById("home-today-steps").classList.remove("plan-open", "finding-open");
     }
     root.dataset.family = fresh ? "fresh" : "professional";
+    root.toggleAttribute("data-denge", family === "denge");
+    sleepButton.hidden = true;
+    sleepButton.replaceChildren();
     picker.querySelectorAll("[data-family]").forEach((btn) => {
-      const selected = btn.dataset.family === root.dataset.family;
+      const selected = btn.dataset.family === family;
       btn.classList.toggle("is-active", selected);
       btn.setAttribute("aria-pressed", String(selected));
     });
@@ -130,6 +136,9 @@ window.VitalArcFresh = (() => {
     document.getElementById("fresh-member").textContent = "";
     document.getElementById("home-today-steps").classList.remove("plan-open", "finding-open");
     delete root.dataset.family;
+    root.removeAttribute("data-denge");
+    sleepButton.hidden = true;
+    sleepButton.replaceChildren();
     weekButton.replaceChildren();
     closeWeek();
     VitalArcMeHub.reset();
@@ -167,7 +176,8 @@ window.VitalArcFresh = (() => {
       verified = auth;
       picker.hidden = false;
       signature.checked = localStorage.getItem(preference("signature")) !== "off";
-      apply(localStorage.getItem(preference("family")) !== "professional");
+      const saved = localStorage.getItem(preference("family"));
+      apply(["professional","denge"].includes(saved) ? saved : "fresh");
     } catch (_) {
       if (id === attempt) reset();
     }
@@ -175,16 +185,16 @@ window.VitalArcFresh = (() => {
 
   function checkAccess(row) {
     if (!verified || verified.userId === SCALE_EXPORT_OWNER_UID || allowed(row, verified.userId)) return;
-    apply(false);
+    apply("professional");
     reset();
     FreshReminders.changeFamily();
   }
 
   picker.addEventListener("click", (ev) => {
     const family = ev.target.closest("[data-family]")?.dataset.family;
-    if (!["fresh","professional"].includes(family) || !verified || !validSession(verified)) return;
+    if (!["fresh","professional","denge"].includes(family) || !verified || !validSession(verified)) return;
     localStorage.setItem(preference("family"), family);
-    apply(family === "fresh");
+    apply(family);
     FreshReminders.changeFamily();
   });
   signature.addEventListener("change", () => {
@@ -211,6 +221,28 @@ window.VitalArcFresh = (() => {
       const date = shiftIsoDate(today, i - 6);
       return rows.find((row) => row.log_date === date);
     });
+  }
+
+  function renderDengeSleep(rows, series, source) {
+    const seconds = series[6]?.sleep_seconds;
+    sleepButton.hidden = !(Number.isFinite(seconds) && seconds > 0);
+    sleepButton.replaceChildren();
+    if (sleepButton.hidden) return;
+    const nights = series.map(row => row?.sleep_seconds);
+    const start = shiftIsoDate(series[6].log_date, -7);
+    const previous = [rows.find(r => r.log_date === start)?.sleep_seconds, ...nights.slice(0,6)];
+    const valid = n => Number.isFinite(n) && n > 0;
+    const max = Math.max(...nights.filter(valid));
+    const bars = nights.map(n => valid(n) ? `<i style="height:${100*n/max}%"></i>` : '<i class="gap"></i>').join("");
+    let summary = "Uyku ayrıntılarını gör ›";
+    if (previous.every(valid)) {
+      const diff = Math.round((seconds - previous.reduce((a,b) => a+b, 0)/7)/60);
+      summary = diff === 0 ? "Uyku süren önceki 7 gecenin ortalamasıyla aynı." :
+        `Önceki 7 gecenin ortalamasından <b>${Math.abs(diff)} dk daha ${diff > 0 ? "uzun" : "kısa"} uyudun.</b>`;
+    }
+    const device = source && source !== "all" ? `<small>${escapeHtml(String(source))}</small>` : "";
+    sleepButton.innerHTML = `<span>Geçen gece<strong>${fmtSleepHoursCompact(seconds).replace("s ", " sa ").replace("dk", " dk")}</strong>${device}</span>
+      <span><span class="fresh-bars" aria-hidden="true">${bars}</span>Son 7 gece</span><span>${summary}</span>`;
   }
 
   function week(rows) {
@@ -250,11 +282,15 @@ window.VitalArcFresh = (() => {
     }
     const extra = today?.raw_payload?.telemetry_extra;
     const source = extra?.multi_watch?.join?.(" + ") || extra?.source_app || today?.raw_payload?.source_app;
+    if (root.hasAttribute("data-denge")) {
+      renderDengeSleep(rows, series, extra?.field_sources?.sleep?.s?.join(" + ") || extra?.source_app || today?.raw_payload?.source_app);
+    }
     const inputs = [today?.body_battery_max, today?.sleep_score, today?.hrv_nightly_avg, today?.rhr];
     const parts = today && score != null ? computeClientReadinessComponents(today) : [];
     document.getElementById("fresh-values").innerHTML =
       `<p class="fresh-score"><strong>${score == null ? "—" : Math.round(score)}</strong> ${escapeHtml(status)}</p>` +
       (score != null && score < 55 ? "<p>Hazırlık puanın 55’in altında olduğu için bugünkü planda dinlenme öneriliyor.</p>" : "") +
+      (!sleepButton.hidden ? chips : "") +
       '<b>Son 7 gün</b><div class="fresh-days">' + scores.map((v, i) => {
         const date = shiftIsoDate(getIstanbulTodayIso(), i - 6);
         return `<span>${date.slice(8)}.${date.slice(5,7)}<b>${v == null ? "—" : Math.round(v)}</b></span>`;

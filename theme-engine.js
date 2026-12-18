@@ -2105,7 +2105,7 @@
     if (metaTheme) {
       metaTheme.setAttribute(
         "content",
-        isFresh ? (light ? "#fcfefd" : "#0c1720") : (light ? "#f1f2ee" : "#131412")
+        isFresh ? getComputedStyle(document.documentElement).getPropertyValue("--sea-bg").trim() : (light ? "#f1f2ee" : "#131412")
       );
     }
     syncAppearanceUi();

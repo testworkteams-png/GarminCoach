@@ -5,6 +5,7 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
+- **Yerel web v399** · `sw.js` → `vitalarc-shell-v399`, `app-updater.js` → `v399`. Denge tasarımı yerelde. Canlı web v398 ve APK v1.0.73 değişmedi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
@@ -48,6 +49,8 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
+
+**18 Aralık · Denge (yerel v399)** — Sen → Kişiselleştirme → Tasarım içinde Profesyonel ve Fresh · Deniz yanında isteğe bağlı Denge. Mevcut sahip/Fresh beta doğrulaması ve hesap bazlı yerel tercih kullanılır. Denge, Fresh işlevlerini `data-family="fresh"` ile paylaşır, görünümü `data-denge` ayırır. Otomatik, açık ve koyu tercihleri bağımsızdır. Kişisel sıra yokken hazırlık ve uyku, ölçümler, plan sırası uygulanır. Cihazda tema değişimi, büyük yazı, geri tuşu ve oturum sonrası tercih doğrulaması bekliyor.
 
 **Aşama 5 · Yerel yayın kontrolleri (15 Aralık)** — Bu Mac’te `core.hooksPath=.githooks` etkin. `pre-commit` kayıt adayını, `pre-push` gönderilecek sürümü geçici Git arşivinde `npm run test:release` ile doğrular. Merge ve applypatch kancaları da commit kontrolüne gider. Test başarısızsa işlem durur. Kancalar bu depo için geçerlidir. Başka bir bilgisayarda ve doğrudan GitHub’da aynı koruma yoktur.
 
@@ -958,6 +961,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **18 Aralık 2026 · Yerel v399 · Denge** — Tasarım seçimi, ayar araması, iki palet ve mobil tema rengi. Bugün ekranında geçerli uyku kaydı varsa haftalık grafik ve yalnız önceki yedi gece tamken kıyas, ayrıntıya geçiş, satır düzeninde ölçümler ve tansiyon kaynağı. Üst şerit, hazırlık ayrıntısı, kart tercihleri ve önceki tasarımlar korundu. JSC, HTML kimlikleri, `tests/fresh.cjs` ile 320/390/430 px açık ve koyu görünüm, eksik kayıt, tercih ve dönüş kontrolleri ile `npm run test:release` geçti. Yerel sentetik doğrulama yapıldı. Fiziksel cihaz ve yayın bekliyor. APK, Edge ve veritabanında değişiklik yok.
 
 - **18 Aralık 2026 · Canlı web v398 + Edge (`garmin-coach-engine` v140, `ai-insights-engine` v43) + migrasyon `app_feedback` + APK v1.0.73 (rutin, versionCode 173) (normal pencere, `--urgent` yok)** — v376’dan sonraki yerel paket (v377–v398: Sen → Geri bildirim, açıklamalı bildirimler, sorun bazlı ikaz kartı, sade sabah raporu, Fresh tansiyon listesi, kart içi Health Connect izin satırı, izin akışı sadeleştirme ve izin değişikliğinde tanı yenileme) canlıda. Migrasyon Supabase bağlantısıyla uygulandı (RLS açık, yalnız `service_role`). İlk Edge denemesi CI’de saat dilimine bağlı testte düştü; testler `Europe/Istanbul` saat dilimine sabitlendi (`66a73cb`, uygulama kodu değişmedi) ve yeniden yayınlandı. APK v1.0.73 GitHub Release + `latest_release` 173 doğrulandı, zorunlu alt sınır değişmedi. Sıradaki: `apk-1.0.74-hc-tek-tur-izin` dalı artık main’e birleştirilebilir. Açık cihaz testleri ve geri bildirim YZ sınıflaması doğrulaması yayın planı kaydında.
 - **17 Aralık 2026 · Yerel test aracı (uygulama sürümü değişmedi, yayına girmez)** — `npm run local:app` giriş ekranına yalnız geçici kopyada Garmin / Samsung / Fitbit **demo giriş** düğmeleri: `scripts/local/server.ts` → `POST /demo-login/<marka>` (yalnız aynı köken, GET ve yabancı köken 403, bilinmeyen marka 404), parola sunucu tarafında `~/.local/vitalarc/local/accounts.json` dosyasından okunur ve tarayıcıya gitmez; oturumu uygulamanın kendi `loginUser` akışı açar. `tests/local.cjs` hem parola akışını hem demo girişini sınar; yeni `npm run test:visual` açık `local:app` (4173) üzerinde üç hesabın giriş sonrası ekran görüntüsünü `/private/tmp/vitalarc-ui-*` altına alır.

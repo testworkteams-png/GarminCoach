@@ -139,7 +139,7 @@
   // ---- Ayarlarda ara ----
   let index = null;
   const needs = {
-    "Tasarım": "temayi degistir fresh deniz profesyonel imza basligi",
+    "Tasarım": "temayi degistir fresh deniz denge profesyonel imza basligi",
     "Tema": "aydinlik karanlik acik koyu otomatik",
     "Ana sayfamı düzenle": "kartlari duzenle sirala gizle kisayollar hazir duzen",
     "Saatim": "saat bagla degistir marka model",

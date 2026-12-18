@@ -1693,6 +1693,10 @@ function renderHomeLiveCockpit(latest) {
     if (fresh) {
       vitalCatalog.bp = {key:"bp", label:"Tansiyon", val:bpSum.hasData ? `${bpSum.systolic}/${bpSum.diastolic}` : "—",
         sub:bpSum.hasData ? bpSum.dateShort : "Veri bekleniyor", subColor:"var(--sea-muted)"};
+      if (bpSum.hasData && document.documentElement.hasAttribute("data-denge")) {
+        const device = VitalArcCardio.bpDevice(VitalArcCardio.getBpLogs()[0]).short;
+        vitalCatalog.bp.sub = [device, bpSum.dateShort].filter(Boolean).join(" · ");
+      }
       vitalCatalog.ecg = {key:"ecg", label:"EKG", val:ecgSum.hasData ? ecgSum.statusLabel : "—",
         sub:ecgSum.hasData ? ecgSum.dateShort : "Veri bekleniyor", subColor:"var(--sea-muted)"};
     }
