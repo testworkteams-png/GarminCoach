@@ -240,6 +240,10 @@
   function showPage(key) {
     hub.classList.toggle("me-inside", !!key);
     hub.querySelectorAll("[data-me-pane]").forEach(el => el.classList.toggle("me-current", el.dataset.mePane === key));
+    if (key === "personal" && document.documentElement.hasAttribute("data-ufuk")) {
+      const labels = { auto:"Otomatik", dark:"Koyu", light:"Açık" };
+      document.getElementById("ufuk-appearance-label").textContent = "Ufuk · " + labels[GarminThemeEngine.getAppearance()];
+    }
     if (key === "feedback") fbText.focus();
     else if (key) up.focus();
   }

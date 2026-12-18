@@ -18,6 +18,24 @@ window.VitalArcUfuk = (() => {
     try { await VitalArcHydration.add(250); }
     finally { add.disabled = false; }
   });
+  document.getElementById("ufuk-effects").addEventListener("change", event => {
+    if (event.target.checked === GarminThemeEngine.isCalmMode()) toggleCalmThemeMode();
+    update();
+  });
+  document.getElementById("ufuk-notifications").addEventListener("click", event => {
+    // Belgedeki dışarı tıklama işleyicisi çekmeceyi aynı anda kapatmasın.
+    event.stopPropagation();
+    toggleNotifDrawer();
+  });
+  document.querySelectorAll("[data-ufuk-target]").forEach(button => {
+    button.addEventListener("click", () => {
+      const section = document.getElementById(button.dataset.ufukTarget);
+      openMeSettings("general");
+      if (section.tagName === "DETAILS") section.open = true;
+      section.scrollIntoView({ block: "start", behavior: "instant" });
+    });
+  });
+
   function hydration() {
     edit.hidden = horizon.hidden || !VitalArcHomeLayout.enabled();
     const ready = !horizon.hidden && state.waterLoaded && state.hydrationDay === getIstanbulTodayIso();

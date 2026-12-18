@@ -5,7 +5,7 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Yerel web v404** · `sw.js` → `vitalarc-shell-v404`, `app-updater.js` → `v404`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
+- **Yerel web v405** · `sw.js` → `vitalarc-shell-v405`, `app-updater.js` → `v405`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
@@ -49,6 +49,8 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
+
+**18 Aralık · Ufuk v405** — Yerel Android test paketi. Figma telefon prototipindeki 119 numaralı ekran çiftinin katman yapısı incelendi. Pixel 7 emülatöründe sentetik hesapla 412 × 839 WebView'da 81 karşılığın açık ve koyu görüntüleri alındı. Bazı karşılıklar kart, boş durum veya işlem öncesi seçim adımıdır. Belge genişliğinde taşma yok. Bildirim merkezinin aynı dokunuşla kapanması, efekt anahtarının Fresh'e geçirmesi, seçili branş ve boş haftalık grafikler düzeltildi. Konum ve eşikler için kısayollar eklendi. `tests/fresh.cjs` tema yalıtımı, efektler, kısayollar, bildirim ve uyku grafiğini denetliyor. Yerel `npm run check` ve `npm run test:web` geçti. Açık kalan 38 çift için özel seans, cihaz ve hesap durumları, dosya seçimi, grup işlemleri, giriş ve ilk kurulum, yönetici erişimi ve 109–118 tasarım önerileri ayrı inceleme gerektiriyor. Gerçek cihaz, canlı hesap ve yayın bekliyor.
 
 **18 Aralık · Ufuk v404** — Figma telefon testi 02 temel alınarak mevcut etkileşimli ekranlar güncellendi. Prototipin test çubuğu ve örnek senaryoları uygulamaya eklenmedi. Saat, hava, enerji, kullanıcı sırası ve erişim kuralları korunuyor. Pixel 7 API 34 emülatöründe 412 × 839 CSS px, yerel Gradle debug paketi (.devicetest) ve 127.0.0.1:4173 üzerinden sentetik Garmin oturumu kullanıldı. İki palette hazırlık → uyku → Android Geri, plan, antrenman sekmeleri, hızlı ekleme → tansiyon, sağlık ayrıntıları, Mücadele, Sen, raporlar, cihazlar ve kişiselleştirme ile üç tasarım arasında geçiş doğrulandı. %130 yazı ölçeğinde Bugün, Ekle ve tansiyon görünümü kontrol edildi ve varsayılan ölçek geri alındı. JSC, HTML kimlikleri, Android kabuk eşleşmesi ve web testleri geçti. Fiziksel cihaz ve gerçek cihaz eşitlemesi bekliyor. Canlıya yayın yok.
 
@@ -977,6 +979,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **18 Aralık 2026 · Yerel v405 · Ufuk ekran karşılaştırması** — Hazırlık, seçili tarihe göre yedi gecelik uyku grafiği, raporlar, hesap ve kişiselleştirme kartları güncellendi. Mevcut sakin mod, bildirim merkezi ve ayar hedeflerine Ufuk içinden erişim eklendi. Canlı web, APK ve Edge sürümleri değişmedi.
 
 - **18 Aralık 2026 · Yerel v404 · Ufuk mobil tasarım** — Bugün kartları, eksik geceleri boş bırakan uyku grafiği, haftalık antrenman süresi, sağlık ve profil satırları, Ekle menüsü ve Mücadele özetleri güncellendi. Açık modda Ekle etiketi okunur hale getirildi. Tema geçişi, grafik ve renk kontrolleri eklendi. Emülatör kapsamı güncel devirde.
 

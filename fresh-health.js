@@ -191,7 +191,12 @@ window.VitalArcHealthDetail = (() => {
       if (k==="hrv" || k==="temp") {
         reference = `<details class="fm-card"><summary>${k==="hrv"?"HRV":"Cilt sıcaklığı"} · Kaynak ve ortalama</summary>${details}</details>`;
         if (!Number.isFinite(v)) html += "<p>Veri bekleniyor</p>";
-      } else html += card(name,`<div class="fh-value">${fmt(v)}</div>`+details);
+      } else {
+        const chart = k === "sleep" && document.documentElement.hasAttribute("data-ufuk")
+          ? VitalArcFresh.trend("sleep", state.biometrics || [], null, date) : "";
+        html += card(name, `<div class="fh-value">${fmt(v)}</div>` +
+          (chart ? `<div class="ufuk-nights">${chart}Son 7 gece</div>` : "") + details);
+      }
     }
     if (k==="sleep") {
       const bed = days(7).map(sleepBedMinutes).filter(Number.isFinite);

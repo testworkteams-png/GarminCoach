@@ -222,7 +222,7 @@ window.VitalArcFresh = (() => {
   }
 
   picker.addEventListener("click", (ev) => {
-    const family = ev.target.closest("[data-family]")?.dataset.family;
+    const family = ev.target.closest("button[data-family]")?.dataset.family;
     if (!["fresh","professional","ufuk"].includes(family) || !verified || !validSession(verified)) return;
     localStorage.setItem(preference("family"), family);
     apply(family);
@@ -246,8 +246,7 @@ window.VitalArcFresh = (() => {
     return text.replace(/\s*(s|dk|bpm|ms)\b/g, (_, unit) => " <small>" + (unit === "s" ? "sa" : unit) + "</small>");
   }
 
-  function days(rows) {
-    const today = getIstanbulTodayIso();
+  function days(rows, today = getIstanbulTodayIso()) {
     return Array.from({ length: 7 }, (_, i) => {
       const date = shiftIsoDate(today, i - 6);
       return rows.find((row) => row.log_date === date);
@@ -331,7 +330,7 @@ window.VitalArcFresh = (() => {
       }).join("") + "</div>" +
       (parts.length ? `<p>Kaynak · ${escapeHtml(source === "all" ? "Health Connect" : source || "Belirtilmemiş")} · ${escapeHtml(when)}</p>
         <b>Ölçümler ve ağırlıkları</b>` : "") + parts.map((c, i) =>
-        `<p>${escapeHtml(c.label)} <b>${inputs[i] == null ? "—" : escapeHtml(c.raw)}</b></p>`
+        `<p class="readiness-part">${escapeHtml(c.label)} <b>${inputs[i] == null ? "—" : escapeHtml(c.raw)}</b></p>`
       ).join("") + "<p>0–44 Dinlenme zamanı · 45–59 Toparlanıyorsun · 60–79 Dengedesin · 80–100 Formdasın</p>";
   }
 
@@ -419,8 +418,8 @@ window.VitalArcFresh = (() => {
     metric.showModal();
   });
 
-  function trend(key, rows, pct) {
-    const series = days(rows);
+  function trend(key, rows, pct, endDate) {
+    const series = days(rows, endDate);
     if (key === "today_live") {
       if (series[6]?.steps == null) return "";
       return `<span class="fresh-track"><i style="width:${pct}%"></i></span>`;

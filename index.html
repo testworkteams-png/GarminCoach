@@ -1949,7 +1949,7 @@
             </section>
             <form id="settings-form" class="st-form-stack" novalidate data-on-submit="saveSettings(event)" data-on-input="updateSettingsDirtyState()" data-on-change="updateSettingsDirtyState()">
               <!-- Konum ve hava -->
-              <section class="st-group">
+              <section class="st-group" id="st-location-card">
                 <header class="st-group-head">
                   <div>
                     <h3 class="st-group-title">Konum ve hava</h3>
@@ -2132,7 +2132,9 @@
                       <button type="button" class="st-seg-btn" data-family="fresh"><span class="fresh-only family-sample" aria-hidden="true">82</span>Fresh</button>
                       <button type="button" class="st-seg-btn" data-family="ufuk"><span class="fresh-only family-sample" aria-hidden="true">82</span>Ufuk</button>
                     </div>
+                    <p class="ufuk-only ufuk-about">Manzara saate ve hava durumuna göre değişir. Hazırlık puanın renklerin canlılığını belirler.</p>
                     <label class="fresh-only"><input type="checkbox" id="fresh-show-signature" /> İmza başlığını göster</label>
+                    <label class="ufuk-only"><input type="checkbox" id="ufuk-effects" /> Manzara efektleri</label>
                   </div>
                   <div class="toggle-row">
                     <div class="st-toggle-copy">
@@ -2447,6 +2449,7 @@
               <button type="button" class="ar-back" data-on-click="openProfileTab('me')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Sen</button>
               <div class="ar-head"><h2 class="ar-title">Bildirimler ve hatırlatıcılar</h2><span class="ar-sub">Ne zaman, neyi hatırlatalım</span></div>
             </div>
+            <button type="button" class="ufuk-only" id="ufuk-notifications"><i data-me-icon="notifications"></i>Bildirim merkezi<span aria-hidden="true">›</span></button>
             <section class="st-group" id="ai-insights-settings-card">
               <header class="st-group-head">
                 <div>
@@ -2728,6 +2731,7 @@
               <button type="button" data-fa-target="st-identity">Hesabım</button>
               <button type="button" data-fa-target="st-plan-section">Üyeliğim</button>
               <button type="button" data-fa-target="st-app-version-section">Sürüm</button>
+              <button type="button" class="ufuk-only" data-fa-target="fa-delete-row">Hesap silme seçenekleri</button>
             </nav>
             <div class="fresh-only fm-card"><b>Paylaşım ve indirme</b>
               <p>Mücadele grubuna katılırsan ilk adın ve adımların görünür. Aynı adda soyadının baş harfi eklenebilir.</p>
@@ -3156,9 +3160,11 @@
 
         <div class="fresh-only" data-me-pane="personal" id="fresh-personal">
           <h3 class="me-group-title">Kişiselleştirme</h3>
-          <button type="button" id="fresh-look">Tema ve görünüm <span aria-hidden="true">›</span></button>
-          <button type="button" data-on-click="openHomeLayoutEditor()">Ana ekran <span aria-hidden="true">›</span></button>
-          <button type="button" data-on-click="openMeSettings('general')">Profil, hedefler ve konum <span aria-hidden="true">›</span></button>
+          <button type="button" id="fresh-look"><i class="ufuk-only" data-me-icon="personal"></i><span class="ufuk-copy">Tema ve görünüm<small class="ufuk-only" id="ufuk-appearance-label"></small></span><span aria-hidden="true">›</span></button>
+          <button type="button" data-on-click="openHomeLayoutEditor()"><i class="ufuk-only" data-me-icon="today_live"></i><span class="ufuk-copy">Ana ekran<small class="ufuk-only">Kartlar, hazır düzen ve ölçümler</small></span><span aria-hidden="true">›</span></button>
+          <button type="button" data-on-click="openMeSettings('general')"><i class="ufuk-only" data-me-icon="account"></i><span class="ufuk-copy">Profil, hedefler ve konum<small class="ufuk-only">Kişisel bilgiler ve aktivite</small></span><span aria-hidden="true">›</span></button>
+          <button type="button" class="ufuk-only" data-ufuk-target="st-location-card"><i data-me-icon="temp"></i><span class="ufuk-copy">Konum ve hava<small>Şehir ve konum tercihleri</small></span><span aria-hidden="true">›</span></button>
+          <button type="button" class="ufuk-only" data-ufuk-target="st-thresholds-acc"><i data-me-icon="hr"></i><span class="ufuk-copy">Uyarı eşikleri<small>Dinlenik nabız ve HRV</small></span><span aria-hidden="true">›</span></button>
         </div>
         <h3 data-me-pane="reports" class="me-group-title"><span class="pro-only">Raporlar</span><span class="fresh-only">Raporlar ve kayıtlar</span></h3>
         <div class="me-report-grid" data-me-pane="reports" id="me-report-grid">

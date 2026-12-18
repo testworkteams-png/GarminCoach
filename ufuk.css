@@ -137,9 +137,10 @@ html[data-ufuk] :is(#health-sub-nav,#body-sub-nav,#wk-sub-nav,#tab-weekly .repor
 html[data-ufuk] :is(#tab-archive .ar-chip,#tab-archive .ar-range-btn,#tab-admin .adm-tab,.fs-btn,.fh-row,.fr-item,.hh-back-btn,.ar-back,.bps-back,#me-back) {
   min-height: 44px; font-family: var(--font-display);
 }
-html[data-ufuk] :is(#tab-archive .ar-chip.active,#tab-archive .ar-range-btn.active,#tab-admin .adm-tab.is-active,.fs-picks [aria-pressed=true]) {
+html[data-ufuk] :is(#tab-archive .ar-chip.active,#tab-archive .ar-range-btn.active,#tab-admin .adm-tab.is-active) {
   background: var(--sea-mint); color: var(--sea-accent); border-color: var(--sea-accent);
 }
+html[data-ufuk] .fs-picks [aria-pressed="true"] { background: var(--sea-accent); color: var(--sea-bg); }
 
 /* Sağlık özeti, ölçüm ayrıntıları ve takip */
 html[data-ufuk] #fh-grid {
@@ -422,3 +423,69 @@ html[data-ufuk] #tab-dashboard #home-vitals-strip [data-vital="sleep"] .fresh-li
   html[data-ufuk] #ufuk-scene:not(.still) svg { animation:ufuk-arrive .55s ease-out; }
 }
 @keyframes ufuk-arrive { from { opacity:0; } to { opacity:1; } }
+
+/* Kişiselleştirme ve hesap kısayolları */
+html:not([data-ufuk]) .ufuk-only { display: none !important; }
+#fresh-personal .ufuk-copy { color: inherit; font: inherit; text-align: left; }
+html[data-ufuk] #fresh-personal .ufuk-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+html[data-ufuk] #fresh-personal small { display: block; margin-top: 3px; color: var(--sea-muted); font: var(--ufuk-note); }
+html[data-ufuk] #tab-me #fresh-personal button, html[data-ufuk] #ufuk-notifications {
+  display: flex; align-items: center; gap: 12px; color: var(--sea-ink); font: var(--ufuk-label);
+}
+html[data-ufuk] :is(#fresh-personal,#ufuk-notifications) i {
+  display: grid; place-items: center; width: 42px; height: 42px; flex: none;
+  background: var(--sea-mint); border-radius: 14px; color: var(--sea-accent);
+}
+html[data-ufuk] :is(#fresh-personal,#ufuk-notifications) i svg { width: 22px; height: 22px; stroke-linejoin: round; stroke-linecap: round; }
+html[data-ufuk] #ufuk-notifications {
+  width: 100%; background: var(--sea-card); border: 0; padding: 12px; border-radius: 16px; text-align: left;
+}
+html[data-ufuk] #ufuk-notifications span { margin-left: auto; color: var(--sea-accent); }
+html[data-ufuk] #fresh-picker .ufuk-about {
+  padding: 14px; border-radius: 16px; background: var(--ufuk-sleep); color: var(--sea-ink);
+  font: var(--ufuk-note); margin: 12px 0 4px;
+}
+html[data-ufuk] #fresh-picker label { min-height: 52px; justify-content: space-between; font: var(--ufuk-control); }
+html[data-ufuk] #fresh-picker label input {
+  order: 1; appearance: none; width: 48px; height: 30px; margin: 0; flex: none;
+  background: var(--sea-line); border: 0; padding: 3px; border-radius: 20px; box-sizing: border-box;
+}
+html[data-ufuk] #fresh-picker label input::before {
+  content: ""; display: block; width: 24px; height: 24px; border-radius: 50%; background: var(--sea-card);
+}
+html[data-ufuk] #fresh-picker label input:checked { background: var(--sea-accent); }
+html[data-ufuk] #fresh-picker label input:checked::before { transform: translateX(18px); }
+html[data-ufuk] #theme-settings-card #btn-theme-calm { display: none; }
+html[data-ufuk] #st-panel-account .fa-account-links { display: grid; grid-template-columns: 1fr; gap: 8px; border: none; }
+html[data-ufuk] .fa-account-links button {
+  display: flex; align-items: center; justify-content: space-between; padding: 14px 16px;
+  text-align: left; min-height: 56px; color: var(--sea-ink); font: var(--ufuk-label);
+  border-radius: 16px; background: var(--sea-card);
+}
+html[data-ufuk] .fa-account-links button::after { content: "›"; color: var(--sea-accent); }
+
+/* Hazırlık, uyku ve dönem raporları */
+html[data-ufuk] #ceo-weekly-view .grid-2:has(#weekly-scorecard:empty):has(#weekly-cardio-strength:empty),
+html[data-ufuk] #ceo-weekly-view .card:has(#weekly-schedule-cards:empty) { display: none; }
+html[data-ufuk] #fresh-week-detail #ufuk-sleep:not([hidden]) { grid-template-columns: 1fr; gap: 8px; padding: 16px; }
+html[data-ufuk] #ufuk-sleep .fresh-bars { height: 52px; gap: 5px; }
+html[data-ufuk] #ufuk-sleep .fresh-bars i { flex: 1; }
+html[data-ufuk] #ufuk-sleep > span:first-child small { display: block; }
+html[data-ufuk] #ufuk-sleep > span:last-child { font-size: .84rem; padding-top: 7px; }
+html[data-ufuk] #fresh-values .fresh-score { justify-content: flex-start; align-items: center; gap: 12px; font: var(--ufuk-title); color: var(--sea-ink); }
+html[data-ufuk] #fresh-values .readiness-part, html[data-ufuk] #rep-summary .fm-card > .fh-row {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px;
+  min-height: 56px; border: 0; padding: 12px 14px; background: var(--sea-card); border-radius: 15px; margin: 8px 0;
+}
+html[data-ufuk] #fresh-values .readiness-part b, html[data-ufuk] #rep-summary .fh-row strong {
+  margin-left: auto; text-align: right; color: var(--sea-accent); font: var(--ufuk-control);
+}
+html[data-ufuk] #rep-summary .fm-card:first-child { background: var(--sea-mint); }
+html[data-ufuk] #rep-summary .fs-ready { display: flex; align-items: center; gap: 12px; font: var(--ufuk-title); }
+html[data-ufuk] #fh-detail .ufuk-nights { font: var(--ufuk-note); color: var(--sea-muted); text-align: right; }
+html[data-ufuk] #fh-detail .ufuk-nights svg { width: 100%; height: 52px; display: block; margin: 10px 0 4px; color: var(--sea-blue); }
+html[data-ufuk] #fh-detail .fh-tabs:not(:empty) { padding: 4px; gap: 2px; border-radius: 16px; background: var(--sea-card); }
+html[data-ufuk] #fh-detail .fh-tabs button { min-height: 44px; border-radius: 12px; }
+html[data-ufuk] :is(#notif-drawer,#alerts-drawer) .notif-item { padding: 12px; border: 0; border-radius: 16px; margin-block: 8px; }
+html[data-ufuk] :is(#notif-drawer,#alerts-drawer) .notif-item-title { font: var(--ufuk-control); }
+html[data-ufuk] :is(#notif-drawer,#alerts-drawer) .notif-item-meta { font: var(--ufuk-note); }
