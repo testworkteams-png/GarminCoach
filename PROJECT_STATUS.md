@@ -50,6 +50,8 @@
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
 
+**18 Aralık · Denge v400 emülatör kontrolü** — Pixel 7 API 34, yerel test APK'sı ve sentetik Garmin hesabı. Açık ve koyu Bugün, Sağlık, Antrenman ve Mücadele ekranlarında sayfa genişliği 412 CSS pikseli aşmadı. Kaydırma, Uyku ayrıntısından Android Geri ile dönüş, Ekle → Tansiyon ekranında klavye ve Geri sırası çalıştı. %130 yazıda hızlı ekleme ve form düğmeleri erişilebilir kaldı. Yazı ölçeği geri alındı. Soğuk açılışta geçici demo oturumuna tekrar girişle Denge ve açık renk seçimi korundu. Bağlantı bekleme kartı tüm sekmelerde üst alanı kaplıyor. Fiziksel cihaz ve izin akışları hâlâ bekliyor.
+
 **18 Aralık · Denge (yerel v400)** — `denge.css` artık `fresh.css` sonrasında yüklenir ve SW kabuğuna dahildir. Mevcut sahip/Fresh beta doğrulaması sürer. Oturum içi ekranlarda `data-denge` ile açık ve koyu görünüm uygulanır. Sağlık özetinde mevcut kayıtlardan nabız ve uyku eğrileri, tansiyon kaynağı ve tarih gösterilir. Yerel sentetik tarayıcı, Mücadele ve entegrasyon testleri geçti. Fiziksel Android'de büyük yazı, klavye, Geri, kaydırma ve cihaz izin pencereleriyle geçişler bekliyor. Yayın yapılmadı.
 
 **18 Aralık · Denge (yerel v399)** — Sen → Kişiselleştirme → Tasarım içinde Profesyonel ve Fresh · Deniz yanında isteğe bağlı Denge. Mevcut sahip/Fresh beta doğrulaması ve hesap bazlı yerel tercih kullanılır. Denge, Fresh işlevlerini `data-family="fresh"` ile paylaşır, görünümü `data-denge` ayırır. Otomatik, açık ve koyu tercihleri bağımsızdır. Kişisel sıra yokken hazırlık ve uyku, ölçümler, plan sırası uygulanır. Cihazda tema değişimi, büyük yazı, geri tuşu ve oturum sonrası tercih doğrulaması bekliyor.
