@@ -890,3 +890,93 @@ html[data-ufuk] .ufuk-ecg-sec {
   width: 100%; min-height: 48px; border: 0; border-radius: 16px;
   background: var(--sea-mint); color: var(--sea-accent); font: var(--ufuk-control); cursor: pointer;
 }
+
+/* 58 · Davet & 59 · Grup oluştur */
+html[data-ufuk] #ch-root .ufuk-ch-card {
+  background: var(--sea-card); display: grid; gap: 8px;
+}
+html[data-ufuk] #ch-root .ufuk-ch-flow {
+  background: transparent; padding: 0; margin: 0; display: grid; gap: 10px;
+}
+html[data-ufuk] #ch-root .ufuk-ch-hero {
+  background: var(--sea-mint); border-radius: 20px; padding: 16px 18px;
+  display: grid; gap: 6px; color: var(--sea-ink);
+}
+html[data-ufuk] #ch-root .ufuk-ch-hero small {
+  font: var(--ufuk-note); color: var(--sea-muted);
+}
+html[data-ufuk] #ch-root .ufuk-ch-hero strong {
+  font: 700 1.85rem/1.15 var(--font-display); letter-spacing: -.03em; color: var(--sea-ink);
+}
+html[data-ufuk] #ch-root .ufuk-ch-hero span {
+  font: var(--ufuk-note); color: var(--sea-muted);
+}
+html[data-ufuk] #ch-root .ufuk-ch-banner {
+  background: var(--ufuk-sleep); border-radius: 20px; padding: 15px 16px;
+  display: grid; gap: 5px; color: var(--sea-ink);
+}
+html[data-ufuk] #ch-root .ufuk-ch-banner strong {
+  font: var(--ufuk-control); color: var(--sea-muted);
+}
+html[data-ufuk] #ch-root .ufuk-ch-banner p {
+  margin: 0; font: var(--ufuk-note); color: var(--sea-ink);
+}
+html[data-ufuk] #ch-root .ufuk-ch-acc {
+  background: var(--sea-card); border-radius: 16px; overflow: hidden;
+}
+html[data-ufuk] #ch-root .ufuk-ch-acc > summary {
+  list-style: none; display: grid; grid-template-columns: 42px minmax(0,1fr) 16px;
+  align-items: center; gap: 2px 12px; min-height: 66px; padding: 12px 14px;
+  cursor: pointer; color: var(--sea-ink);
+}
+html[data-ufuk] #ch-root .ufuk-ch-acc > summary::-webkit-details-marker { display: none; }
+html[data-ufuk] #ch-root .ufuk-ch-ic {
+  display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px;
+  background: var(--sea-mint); color: var(--sea-accent);
+}
+html[data-ufuk] #ch-root .ufuk-ch-ic svg { width: 22px; height: 22px; }
+html[data-ufuk] #ch-root .ufuk-ch-copy { display: grid; gap: 2px; min-width: 0; }
+html[data-ufuk] #ch-root .ufuk-ch-copy strong { font: var(--ufuk-label); color: var(--sea-ink); }
+html[data-ufuk] #ch-root .ufuk-ch-copy small { font: var(--ufuk-note); color: var(--sea-muted); }
+html[data-ufuk] #ch-root .ufuk-ch-chev {
+  font-size: 1.25rem; color: var(--sea-accent); text-align: right; transition: transform .15s ease;
+}
+html[data-ufuk] #ch-root .ufuk-ch-acc[open] .ufuk-ch-chev { transform: rotate(90deg); }
+html[data-ufuk] #ch-root .ufuk-ch-acc-body {
+  padding: 0 14px 14px; display: grid; gap: 8px; border-top: 1px solid var(--sea-line); padding-top: 10px;
+}
+html[data-ufuk] #ch-root .ufuk-ch-acc-body p { margin: 0; font: var(--ufuk-note); color: var(--sea-muted); }
+html[data-ufuk] #ch-root .ufuk-ch-field {
+  background: var(--sea-card); border-radius: 16px; min-height: 68px; padding: 11px 16px;
+  display: grid; gap: 4px; align-content: center;
+}
+html[data-ufuk] #ch-root .ufuk-ch-field:focus-within { box-shadow: inset 0 0 0 2px var(--sea-accent); }
+html[data-ufuk] #ch-root .ufuk-ch-field span { font: var(--ufuk-note); font-size: 12px; color: var(--sea-muted); }
+html[data-ufuk] #ch-root .ufuk-ch-field strong { font: var(--ufuk-label); color: var(--sea-ink); overflow-wrap: anywhere; }
+html[data-ufuk] #ch-root #ch-create-name {
+  width: 100%; border: 0; background: transparent; padding: 0; margin: 0; outline: 0;
+  font: var(--ufuk-label); color: var(--sea-ink); min-height: 24px;
+}
+html[data-ufuk] #ch-root #ch-create-name::placeholder { color: var(--sea-muted); opacity: .75; }
+html[data-ufuk] #ch-root .ufuk-ch-toggle {
+  background: var(--sea-card); border-radius: 16px; min-height: 60px; padding: 12px 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  font: var(--ufuk-label); color: var(--sea-ink);
+}
+html[data-ufuk] #ch-root .ufuk-ch-consent {
+  background: var(--sea-card); border-radius: 16px; padding: 12px 16px; margin: 0;
+  display: flex; align-items: center; gap: 10px; font: var(--ufuk-note); color: var(--sea-ink);
+}
+html[data-ufuk] #ch-root .ufuk-ch-warn {
+  margin: 0; background: var(--ufuk-sleep); border-radius: 16px; padding: 13px 16px;
+  color: var(--sea-ink); font: var(--ufuk-note);
+}
+html[data-ufuk] #ch-root .ufuk-ch-prim {
+  width: 100%; min-height: 50px; border: 0; border-radius: 16px;
+  background: var(--sea-accent); color: var(--sea-card); font: var(--ufuk-label); cursor: pointer;
+}
+html[data-ufuk] #ch-root .ufuk-ch-prim:disabled { opacity: .48; cursor: not-allowed; }
+html[data-ufuk] #ch-root .ufuk-ch-sec {
+  width: 100%; min-height: 50px; border: 0; border-radius: 16px;
+  background: var(--sea-mint); color: var(--sea-accent); font: var(--ufuk-control); cursor: pointer;
+}

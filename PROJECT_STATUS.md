@@ -5,7 +5,7 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Yerel web v414** · `sw.js` → `vitalarc-shell-v414`, `app-updater.js` → `v414`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
+- **Yerel web v415** · `sw.js` → `vitalarc-shell-v415`, `app-updater.js` → `v415`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
@@ -52,10 +52,12 @@
 
 ##### “Kaldığımız yerden devam et” — Ufuk Android
 
-Aynı Mac'teki mevcut çalışma klasörünü kullan. Son uygulama sürümü v414. Yerel değişiklikler henüz yayımlanmadı. Önce Git durumunu ve aşağıdaki raporu incele. Ufuk'u açık ve koyu modda Figma ile karşılaştırmaya devam et. Profesyonel, Fresh ve tüm mevcut işlevleri koru. Ufuk manzaraları saat, hava durumu ve enerjiye göre otomatik değişiyor.
+Aynı Mac'teki mevcut çalışma klasörünü kullan. Son uygulama sürümü v415. Yerel değişiklikler henüz yayımlanmadı. Önce Git durumunu ve aşağıdaki raporu incele. Ufuk'u açık ve koyu modda Figma ile karşılaştırmaya devam et. Profesyonel, Fresh ve tüm mevcut işlevleri koru. Ufuk manzaraları saat, hava durumu ve enerjiye göre otomatik değişiyor.
 
 - [Figma tasarım dosyası](https://www.figma.com/design/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?node-id=13-10823) · [Açık prototip](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=13%3A10813&node-id=13-10823&scaling=scale-down&hide-ui=1) · [Koyu prototip](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=13%3A10813&node-id=13-11028&scaling=scale-down&hide-ui=1)
 - [Yerel v405 karşılaştırma raporu](.local-reports/Ufuk-v405-Karsilastirma.html) bu Mac'te tarayıcıda açılır. Rapor Git dışında tutuluyor. 119 ekranın her iki Figma karesine bağlantı ve 162 emülatör görüntüsü içeriyor. 81 çiftin 12'si kısmi. Görüntü alınması tüm işlemlerin doğrulandığı anlamına gelmiyor.
+
+**18 Aralık · Ufuk v415** — [Yerel Davet ve Grup oluştur raporu](.local-reports/Ufuk-v415-Grup-Islemleri.html) iki modda 4 Chrome 412 × 839 görüntüsü ve Figma bağlantıları (`13-20841`/`13-20919`, `13-20997`/`13-21069`) içeriyor (emülatör bağlı değildi). 58 Mücadele → Davet (`[data-ufuk-ch="invite"]`): `70.000 adım` özet kartı, `Katılım öncesi` gizlilik kutusu, `Paylaşılan veriler` ve `Geçerli kaynaklar` açılır satırları, `Bildirimleri aç` anahtarı, açık onay kilidi ve `Vazgeç` / `Gruba katıl` akışı doğrulandı. 59 Mücadele → Grup oluştur (`[data-ufuk-ch="create"]`): `Grup adı` (`#ch-create-name`), `Haftalık hedef`, `Tur başlangıcı`, `Görünen ad` alanları, `Haftalık bildirim` anahtarı, `Davet` bilgi kutusu, boş ad engeli, saat uygunluğu kontrolü ve `Grubu oluştur` / `Vazgeç` akışı sınandı. Profesyonel ve Fresh görünümleri korundu. Fiziksel cihaz ve gerçek hesap bekliyor.
 
 **18 Aralık · Ufuk v414** — [Yerel Tahlil ve Tarama kontrolü raporu](.local-reports/Ufuk-v414-Tahlil-Tarama.html) iki modda 6 Chrome 412 × 839 görüntüsü ve Figma katman adlarını içeriyor (emülatör bağlı değildi). 48 Ekle → Tahlil (`#qa-lab-view`): `Belge`/`Elle` sekme geçişi, `PDF yükle` (`application/pdf`), `Fotoğraf seç` (`image/*`), Tarih ve Kurum alanları ve bilgi kutusu doğrulandı. 50 Tarama kontrolü (`#lab-modal`): `Tahlil sonuçları` başlığı, `N satır` / `X hazır · Y eksik` özet çubuğu, ilerleme göstergesi ve satır düzenleme akışı doğrulandı. 53 Olası tekrar (`#bp-review`): `.ufuk-dup-banner` (`Aynı zamana yakın iki kayıt`), `Mevcut kayıt` (OMRON rozetli) ve `Taranan kayıt` yan yana kıyas kartları ve satır bazlı karar düğmeleri sınandı. Profesyonel ve Fresh görünümleri korundu. Fiziksel cihaz, gerçek PDF/görsel YZ ayrıştırma ve gerçek hesap bekliyor.
 
@@ -77,8 +79,8 @@ Aynı Mac'teki mevcut çalışma klasörünü kullan. Son uygulama sürümü v41
 
 **Sıradaki işler** — Numaralar rapordaki ekran kimlikleriyle eşleşir.
 
-1. **48 Tahlil ekle, 50 Tarama kontrolü ve 53 Olası tekrar tamamlandı** — Sırada 58–59 Grup işlemleri var. Gerçek hesap silme veya dışarıya paylaşım yapma.
-2. **Açık (18)** — Grup işlemleri 58–59, giriş ve ilk kurulum 93–100, yetkili yerel test hesabıyla yönetim 101–108.
+1. **58 Davet ve 59 Grup oluştur tamamlandı** — Sırada 93–100 giriş ve ilk kurulum, ardından yetkili yerel test hesabıyla yönetim 101–108 var. Gerçek hesap silme veya dışarıya paylaşım yapma.
+2. **Açık (16)** — Giriş ve ilk kurulum 93–100, yetkili yerel test hesabıyla yönetim 101–108.
 3. **Öneri (10)** — 109–118 Figma fikirlerini ayrı değerlendir. Yeni özellik kapsamını kullanıcıyla netleştir.
 4. Her düzeltmeyi iki modda tekrar sına ve sonuçları bu devre yaz. Yerel testlerde yalnız sentetik hesapları kullan. Fiziksel cihaz ve gerçek hesap testi bekliyor. “Devam et” yayın veya beta yetkisi vermez. Web, APK, Edge ve gerçek hesaba beta erişimi için ayrı onay gerekir.
 
@@ -1011,6 +1013,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **18 Aralık 2026 · Yerel v415 · Ufuk Davet ve Grup oluştur** — Ufuk için `challenge.js` ve `ufuk.css` içinde 58 Davet (`[data-ufuk-ch="invite"]`: özet kart, katılım öncesi kutusu, `Paylaşılan veriler`/`Geçerli kaynaklar` açılır kartları, bildirim anahtarı, onay kilidi) ve 59 Grup oluştur (`[data-ufuk-ch="create"]`: grup adı girişi, haftalık hedef, tur başlangıcı, görünen ad, haftalık bildirim anahtarı, davet bilgi kutusu ve boş ad/uygunluk denetimleri) eklendi. `tests/fresh-challenge.cjs` açık/koyu modlarda 58 ve 59 akışları ile taşma sınırlarını sınar. `npm run test:all` ve Chrome 412 × 839 açık/koyu görsel denetimi geçti. Yayın yok.
 
 - **18 Aralık 2026 · Yerel v414 · Ufuk Tahlil ekle, Tarama kontrolü ve Olası tekrar** — Ufuk için `index.html`, `app.js` ve `lab-reports.js` içinde `Belge`/`Elle` sekmeli ve `PDF yükle` / `Fotoğraf seç` kartlı `#qa-lab-view` tahlil ekle görünümü, `lab-reports.js` içinde özet çubuklu ve ilerleme göstergeli `#lab-modal` tarama kontrolü görünümü, `cardio-bp-ecg.js` içinde `.ufuk-dup-banner` ve `Mevcut kayıt`/`Taranan kayıt` çiftli `#bp-review` olası tekrar görünümü ve `ufuk.css` açık/koyu stilleri eklendi. `tests/fresh-measurements.cjs` 48, 50 ve 53 akışlarını ve iki modda taşma sınırlarını sınar. `npm run test:all` ve Chrome 412 × 839 açık/koyu görsel denetimi geçti. Yayın yok.
 

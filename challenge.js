@@ -78,6 +78,7 @@
   }
 
   const fresh = () => window.VitalArcFresh?.active();
+  const ufuk = () => fresh() && document.documentElement.hasAttribute("data-ufuk");
   const button = (action, label) => `<button type="button" class="btn ch-btn" data-ch-act="${action}">${esc(label)}</button>`;
   const weekLabel = start => fmtDateDmy(start) + " – " + fmtDateDmy(shiftIsoDate(start,6));
   const isEnded = () => Boolean(group?.is_ended || group?.round_status === "ended" || (group?.round_end && getIstanbulTodayIso() > String(group.round_end).slice(0, 10)));
@@ -88,11 +89,13 @@
     return rs && re ? `${fmtDateDmy(String(rs).slice(0, 10))} – ${fmtDateDmy(String(re).slice(0, 10))}` : "";
   };
   let draft = null, podium = [], resultOpen = false, shareOpen = false, rematchOpen = false, generation = 0;
+  let entryNotifTouched = false, entryNotifVal = false;
   function resetView() {
     generation++;
     draft = null;
     podium = [];
     resultOpen = shareOpen = rematchOpen = showGroup = busy = false;
+    entryNotifTouched = entryNotifVal = false;
     daysOpen = null;
     Object.keys(daysCache).forEach(k=>delete daysCache[k]);
     shownSig = "";
@@ -101,6 +104,7 @@
 
   async function preview(action, value) {
     if (busy) return;
+    entryNotifTouched = entryNotifVal = false;
     const request = ++generation;
     busy = true;
     const {data,error} = await sb.rpc("challenge_preview",{p_code:action==="create"?null:value});
@@ -118,7 +122,62 @@
     render();
   }
 
+  function ufukEntryHtml() {
+    if (!draft) return `<section class="fm-card ufuk-ch-card">
+      <h2>Haftalık adım yarışı</h2><p>Onay verene kadar bilgilerin paylaşılmaz.</p>
+      <label for="ch-join-code">Davet kodu</label>
+      <input id="ch-join-code" class="ch-input" maxlength="9" autocomplete="off" placeholder="VA-XXXXXX" value="${esc(pendingCode)}">
+      <button type="button" class="ufuk-ch-prim" data-ch-act="preview">Daveti incele</button><p role="alert"></p></section>
+      <section class="fm-card ufuk-ch-card"><label for="ch-new-name">Yeni grup</label>
+      <input class="ch-input" id="ch-new-name" maxlength="40" placeholder="Sabah yürüyüşleri">
+      <button type="button" class="ufuk-ch-sec" data-ch-act="setup">Grup oluştur</button></section>`;
+    const d = draft, create = d.action === "create";
+    const full = d.action === "join" && d.member_count >= 20;
+    const first = String(state.settings?.display_name || "").trim().split(/\s+/)[0] || "Üye";
+    const notify = state.settings?.notif_prefs?.challenge === true;
+    const notifChecked = entryNotifTouched ? entryNotifVal : notify;
+    const day = getIstanbulTodayIso();
+    const record = state.biometrics?.find((r) => r.log_date === day);
+    const steps = record && !record.steps_manual && Number.isFinite(record.steps) ? fmt(record.steps) : "—";
+    const altBtn = `<button type="button" class="ufuk-ch-sec" data-ch-act="${group ? "leave" : "cancel"}">${group ? "Gruptan ayrıl" : "Vazgeç"}</button>`;
+    const consentBox = `<label class="ch-consent ufuk-ch-consent"><input id="ch-consent" type="checkbox" autocomplete="off"><span>Bu bilgileri grup üyeleriyle paylaşmayı kabul ediyorum.</span></label>`;
+    if (create) {
+      const toggleLabel = "Haftalık bildirim";
+      const gateHtml = !d.eligible
+        ? `<p class="ufuk-ch-warn">Son 7 günde uygun saat adımı yok. Saatini eşitle ve yeniden dene.</p>${altBtn}`
+        : `${consentBox}<button type="button" class="ufuk-ch-prim" disabled data-ch-act="enter">Grubu oluştur</button>${altBtn}`;
+      return `<section class="fm-card ufuk-ch-flow" data-ufuk-ch="create">
+        <label class="ufuk-ch-field" for="ch-create-name"><span>Grup adı</span><input id="ch-create-name" type="text" maxlength="40" placeholder="Sabah yürüyüşleri" value="${esc(d.value || "")}"></label>
+        <div class="ufuk-ch-field"><span>Haftalık hedef</span><strong>${fmt(d.weekly_goal || 70000)} adım</strong></div>
+        <div class="ufuk-ch-field"><span>Tur başlangıcı</span><strong>Pazartesi</strong></div>
+        <div class="ufuk-ch-field"><span>Görünen ad</span><strong>${esc(first)}</strong></div>
+        <div class="ufuk-ch-toggle"><span>${toggleLabel}</span><label class="toggle-switch" aria-label="${toggleLabel}"><input id="ch-entry-notif" type="checkbox"${notifChecked ? " checked" : ""}><span class="toggle-slider"></span></label></div>
+        <div class="ufuk-ch-banner"><strong>Davet</strong><p>Grubu oluşturduktan sonra katılım bağlantısını paylaşabilirsin.</p></div>
+        ${gateHtml}</section>`;
+    }
+    const gateHtml = full
+      ? `<p class="ufuk-ch-warn">Grup dolu (20/20 üye).</p>${altBtn}`
+      : !d.eligible
+        ? `<p class="ufuk-ch-warn">Son 7 günde uygun saat adımı yok. Saatini eşitle ve yeniden dene.</p>${altBtn}`
+        : `${consentBox}${altBtn}<button type="button" class="ufuk-ch-prim" disabled data-ch-act="enter">${group ? "Onayla" : "Gruba katıl"}</button>`;
+    return `<section class="fm-card ufuk-ch-flow" data-ufuk-ch="invite">
+      <div class="ufuk-ch-hero"><small>Haftalık adım yarışı${d.group_name ? " · " + esc(d.group_name) : ""}</small>
+        <strong>${fmt(d.weekly_goal)} adım</strong>
+        <span>7 gün · Pazartesi başlangıç${d.member_count != null ? " · " + fmt(d.member_count) + "/20 üye" : ""}</span></div>
+      <div class="ufuk-ch-banner"><strong>Katılım öncesi</strong><p>Katılana kadar diğer üyelerin isimlerini ve adımlarını görmezsin.</p></div>
+      <details class="ufuk-ch-acc"><summary><span class="ufuk-ch-ic" aria-hidden="true">${ICON_SHIELD}</span><span class="ufuk-ch-copy"><strong>Paylaşılan veriler</strong><small>Günlük adımlar ve görünen ad</small></span><span class="ufuk-ch-chev" aria-hidden="true">›</span></summary>
+        <div class="ufuk-ch-acc-body"><div class="fc-person"><strong>${esc(first)}</strong><span>${esc(state.settings?.device_brand || "Saat")}</span>
+          <div><small>Bugün · adım</small><b>${steps}</b></div>
+          <div><small>Hafta · adım</small><b>${d.my_steps == null ? "—" : fmt(d.my_steps)}</b></div></div>
+          <p>Adın benzerse soyadının ilk harfi eklenebilir. Nabız, uyku ve konum paylaşılmaz.</p></div></details>
+      <details class="ufuk-ch-acc"><summary><span class="ufuk-ch-ic" aria-hidden="true">${ICON_WATCH}</span><span class="ufuk-ch-copy"><strong>Geçerli kaynaklar</strong><small>Saat verisi</small></span><span class="ufuk-ch-chev" aria-hidden="true">›</span></summary>
+        <div class="ufuk-ch-acc-body"><p>${weekLabel(d.week_start)} · Pazartesiden pazara, katılmadan önceki günler dahil. Saatin eşitleme anı ile günlük kaydın güncellenme zamanı farklı olabilir. Elle işaretli adımlar sayılmaz.</p></div></details>
+      <div class="ufuk-ch-toggle"><span>Bildirimleri aç</span><label class="toggle-switch" aria-label="Bildirimleri aç"><input id="ch-entry-notif" type="checkbox"${notifChecked ? " checked" : ""}><span class="toggle-slider"></span></label></div>
+      ${gateHtml}</section>`;
+  }
+
   function entryHtml() {
+    if (ufuk()) return ufukEntryHtml();
     if (!draft) return `<section class="fm-card">
       <h2>Haftalık adım yarışı</h2><p>Onay verene kadar bilgilerin paylaşılmaz.</p>
       <label for="ch-join-code">Davet kodu</label>
@@ -330,7 +389,7 @@
     }
   }
 
-  const viewSig = () => JSON.stringify([fresh(),draft,podium,resultOpen,shareOpen,rematchOpen,group, rows, champ, showGroup, daysOpen, daysOpen ? daysCache[daysOpen] : null]);
+  const viewSig = () => JSON.stringify([fresh(),ufuk(),draft,podium,resultOpen,shareOpen,rematchOpen,group, rows, champ, showGroup, daysOpen, daysOpen ? daysCache[daysOpen] : null]);
 
   function emptyHtml() {
     return `<section class="card ch-card">
@@ -369,6 +428,8 @@
   const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   const ICON_SHARE = svg('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>');
   const ICON_GROUP = svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.6 5.2"/>');
+  const ICON_SHIELD = svg('<path d="M12 3l7 3v5c0 4.6-3 8.5-7 10-4-1.5-7-5.4-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/>');
+  const ICON_WATCH = svg('<rect x="7" y="6" width="10" height="12" rx="2.5"/><path d="M9 6V3h6v3M9 18v3h6v-3"/>');
   const menuItem = (act, icon, title, sub, open) => `<button type="button" class="quick-action-item" data-ch-act="${act}"${open === undefined ? "" : ` aria-expanded="${open}"`}>
       <span class="quick-action-icon" aria-hidden="true">${icon}</span>
       <span class="quick-action-body"><strong>${esc(title)}</strong><span>${esc(sub)}</span></span>
@@ -797,32 +858,44 @@
       if (kind==="cancel") {
         clearPending();
         draft = null;
+        entryNotifTouched = entryNotifVal = false;
         return render();
       }
       if (kind==="preview" || kind==="setup") {
         const create = kind==="setup";
         const input = document.getElementById(create?"ch-new-name":"ch-join-code").value.trim();
-        if (create) return input ? preview("create",input) : toast("Grup adını yaz");
+        if (create) return input || ufuk() ? preview("create",input) : toast("Grup adını yaz");
         const code = input.toUpperCase().replace(/^VA-/,"");
         if (!/^(?:[A-Z2-9]{4}|[A-Z2-9]{6})$/.test(code)) return toast("Davet kodunu kontrol et");
         return preview("join","VA-"+code);
       }
       if (kind==="enter") {
         if (!draft?.eligible || !document.getElementById("ch-consent")?.checked) return;
+        let val = draft.action === "consent" ? group.group_id : draft.value;
+        if (draft.action === "create") {
+          const nameEl = document.getElementById("ch-create-name");
+          if (nameEl) val = nameEl.value.trim();
+          if (!val) return toast("Grup adını yaz");
+        }
         const request = generation;
         busy = btn.disabled = true;
         const {data,error} = await sb.rpc("challenge_enter",{p_action:draft.action,
-          p_value:draft.action==="consent"?group.group_id:draft.value,p_consent:true});
+          p_value:val,p_consent:true});
         if (request!==generation) return;
         busy = false;
         if (error) {
           render();
           return toast(errText(error));
         }
-        state.settings.notif_prefs = {...state.settings.notif_prefs,challenge:data===true};
-        document.querySelectorAll('[data-notif-pref="challenge"]').forEach(input=>input.checked=data===true);
+        const nextNotif = entryNotifTouched && entryNotifVal !== (data === true) ? entryNotifVal : data === true;
+        state.settings.notif_prefs = {...state.settings.notif_prefs,challenge:nextNotif};
+        document.querySelectorAll('[data-notif-pref="challenge"]').forEach(input=>input.checked=nextNotif);
+        if (entryNotifTouched && entryNotifVal !== (data === true)) {
+          window.VitalArcReminders?.setNotifPref?.("challenge", entryNotifVal);
+        }
         clearPending();
         draft = null;
+        entryNotifTouched = entryNotifVal = false;
         return load();
       }
       if (kind==="send") return sendPoster();
@@ -1043,6 +1116,10 @@
     }
     if (!fresh()) return;
     if (ev.target.id==="fc-steps") drawPoster();
+    if (ev.target.id==="ch-entry-notif") {
+      entryNotifTouched = true;
+      entryNotifVal = !!ev.target.checked;
+    }
     if (ev.target.id==="ch-consent") {
       const enter = root().querySelector('[data-ch-act="enter"]');
       if (enter) enter.disabled = busy || !ev.target.checked;
