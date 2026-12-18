@@ -11,3 +11,4 @@ node_modules/
 *.p12
 *.pfx
 .claude/settings.local.json
+/.local-reports/Ufuk-v405-Karsilastirma.html
