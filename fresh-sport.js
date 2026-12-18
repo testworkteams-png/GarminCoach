@@ -1,6 +1,7 @@
 // Fresh · Seanslar ve dönemler İstanbul takvimini paylaşır.
 window.VitalArcSport = (() => {
   const el = id => document.getElementById(id);
+  const isUfuk = () => document.documentElement.hasAttribute("data-ufuk");
   const modal = el("fs-dialog");
   const esc = value => escapeHtml(value);
   const can = key => window.VitalArcPlan.can(key);
@@ -430,6 +431,148 @@ window.VitalArcSport = (() => {
       (notes ? fold("Koç notunun tamamı",notes) : ""));
   }
 
+  function ufukCoachEvidence() {
+    const cutoff = shiftIsoDate(today(), -60);
+    const bioList = (state.biometrics || []).filter(r => r && r.log_date);
+    const bioMap = new Map(bioList.map(r => [String(r.log_date).slice(0, 10), r]));
+    const actMap = new Map();
+    for (const a of (state.activities || [])) {
+      const d = day(a);
+      if (!d) continue;
+      if (!actMap.has(d)) actMap.set(d, []);
+      actMap.get(d).push(a);
+    }
+    const goalSteps = getUserGoals().stepsBase || 10000;
+    const nights = bioList
+      .filter(r => String(r.log_date).slice(0, 10) >= cutoff && known(r.sleep_seconds) && Number(r.sleep_seconds) > 0)
+      .sort((a, b) => String(b.log_date).localeCompare(String(a.log_date)));
+    const walkDays = [], otherDays = [];
+    for (const r of nights) {
+      const d = String(r.log_date).slice(0, 10);
+      const prev = shiftIsoDate(d, -1);
+      const prevActs = actMap.get(prev) || [];
+      const prevBio = bioMap.get(prev);
+      const prevSteps = prevBio && known(prevBio.steps) ? Number(prevBio.steps) : null;
+      const isWalk = prevActs.length > 0 || (prevSteps != null && prevSteps >= goalSteps);
+      const entry = { date: d, prev, sleep_seconds: Number(r.sleep_seconds), prevActs, prevSteps, isWalk };
+      (isWalk ? walkDays : otherDays).push(entry);
+    }
+    if (walkDays.length < 2 || otherDays.length < 2) {
+      return `<section class="fm-card ufuk-ev-card" data-ufuk-prop="113">
+        <div class="ufuk-ev-kicker">Koçun önerisi · Uyku düzeni</div>
+        <h3>Bu öneri nereden geliyor?</h3>
+        <p class="ufuk-ev-note">Yürüyüş olan ve olmayan en az 2'şer gece yüklendiğinde uyku karşılaştırması burada görünür.</p>
+      </section>`;
+    }
+    const hm = s => { const m = Math.round(s / 60); return Math.floor(m / 60) + " sa " + String(m % 60).padStart(2, "0") + " dk"; };
+    const avgWalk = Math.round(sum(walkDays, "sleep_seconds") / walkDays.length);
+    const avgOther = Math.round(sum(otherDays, "sleep_seconds") / otherDays.length);
+    const diffMin = Math.round((avgWalk - avgOther) / 60);
+    const headline = diffMin === 0
+      ? "İki grupta ortalama uyku süren aynı."
+      : diffMin > 0
+        ? `Yürüyüş/aktivite olan günlerden sonra ortalama +${diffMin} dk daha uzun uyudun.`
+        : `Diğer günlerden sonra ortalama +${Math.abs(diffMin)} dk daha uzun uyudun.`;
+    const sample = [...walkDays, ...otherDays]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 10)
+      .map(x => {
+        const tag = x.prevActs.length
+          ? label(x.prevActs[0])
+          : x.prevSteps != null ? num(x.prevSteps, " adım") : "Aktivite yok";
+        return row(`${fmtDateDmy(x.date)} · ${tag}`, hm(x.sleep_seconds));
+      }).join("");
+    return `<section class="fm-card ufuk-ev-card" data-ufuk-prop="113">
+      <div class="ufuk-ev-kicker">Koçun önerisi · Uyku düzeni</div>
+      <h3>Bu öneri nereden geliyor?</h3>
+      <p class="ufuk-ev-lead">${esc(headline)}</p>
+      <div class="ufuk-ev-pair">
+        <div class="ufuk-ev-box is-on"><span>Yürüyüş olan günler</span><strong>${hm(avgWalk)}</strong><small>${walkDays.length} gece</small></div>
+        <div class="ufuk-ev-box"><span>Diğer günler</span><strong>${hm(avgOther)}</strong><small>${otherDays.length} gece</small></div>
+      </div>
+      <details class="ufuk-ev-acc"><summary>Dayanaklar · son ${Math.min(10, walkDays.length + otherDays.length)} gece</summary><div class="ufuk-ev-list">${sample}</div></details>
+    </section>`;
+  }
+
+  function ufukYearlyRhythm(end) {
+    const bioAll = (state.biometrics || []).filter(r => r && r.log_date);
+    const actsAll = (state.activities || []).filter(a => a && a.start_time_local);
+    let yr = String(end).slice(0, 4);
+    if (bioAll.filter(r => String(r.log_date).slice(0, 4) === yr).length < 3) {
+      const years = [...bioAll.map(r => String(r.log_date).slice(0, 4)), ...actsAll.map(a => String(day(a)).slice(0, 4))].filter(Boolean).sort();
+      if (years.length) yr = years[years.length - 1];
+    }
+    const bio = bioAll.filter(r => String(r.log_date).slice(0, 4) === yr);
+    const acts = actsAll.filter(a => String(day(a)).slice(0, 4) === yr);
+    if (!bio.length && !acts.length) {
+      return `<section class="fm-card ufuk-yr-card" data-ufuk-prop="115">
+        <div class="ufuk-ev-kicker">Geçen yıl · ${esc(yr)}</div>
+        <h3>Yılın ritmi</h3>
+        <p class="ufuk-ev-note">Yıllık ritim için en az bir ölçüm veya seans gerekli.</p>
+      </section>`;
+    }
+    const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+    const monthTotals = Array(12).fill(0);
+    const goalSteps = getUserGoals().stepsBase || 10000;
+    const sources = new Set();
+    const goalDays = [], activeDays = [];
+    for (const r of bio) {
+      const m = Number(String(r.log_date).slice(5, 7)) - 1;
+      if (known(r.steps) && Number(r.steps) > 0 && m >= 0 && m < 12) {
+        monthTotals[m] += Number(r.steps);
+        activeDays.push(String(r.log_date).slice(0, 10));
+        if (Number(r.steps) >= goalSteps) goalDays.push(String(r.log_date).slice(0, 10));
+      }
+      const fs = extra(r).field_sources;
+      if (fs && typeof fs === "object") {
+        Object.values(fs).forEach(entry => (entry?.s || []).forEach(src => { const l = activitySourceLabel(src); if (l) sources.add(l); }));
+      }
+    }
+    const maxMonth = Math.max(0, ...monthTotals);
+    const bestMonthIdx = maxMonth > 0 ? monthTotals.indexOf(maxMonth) : -1;
+    const calcStreak = list => {
+      const uniq = [...new Set(list)].sort();
+      let best = 0, cur = 0, prev = null;
+      for (const d of uniq) {
+        cur = prev && shiftIsoDate(prev, 1) === d ? cur + 1 : 1;
+        if (cur > best) best = cur;
+        prev = d;
+      }
+      return best;
+    };
+    const goalStreak = calcStreak(goalDays);
+    const activeStreak = calcStreak(activeDays);
+    const streakVal = goalStreak > 0 ? `${goalStreak} gün` : activeStreak > 0 ? `${activeStreak} gün` : "—";
+    const streakSub = goalStreak > 0 ? "Hedef günü serisi" : activeStreak > 0 ? "Aktif gün serisi" : "Veri bekleniyor";
+    const sportMap = new Map();
+    for (const a of acts) {
+      const k = label(a);
+      const cur = sportMap.get(k) || { count: 0, sec: 0 };
+      cur.count += 1;
+      cur.sec += Number(a.duration_seconds) || 0;
+      sportMap.set(k, cur);
+      const sl = activitySourceLabel(a.source_app);
+      if (sl) sources.add(sl);
+    }
+    const topSport = [...sportMap.entries()].sort((a, b) => b[1].count - a[1].count)[0] || null;
+    const bars = monthTotals.map((val, i) => {
+      const h = maxMonth > 0 ? Math.max(val > 0 ? 8 : 2, Math.round((val / maxMonth) * 100)) : 2;
+      return `<div class="ufuk-yr-col${i === bestMonthIdx ? " is-best" : ""}" title="${MONTHS[i]}: ${num(val, " adım")}"><i style="height:${h}%"></i><span>${MONTHS[i]}</span></div>`;
+    }).join("");
+    const srcHtml = sources.size ? `<div class="ufuk-yr-sources">${[...sources].map(s => `<span>${esc(s)}</span>`).join("")}</div>` : "";
+    return `<section class="fm-card ufuk-yr-card" data-ufuk-prop="115">
+      <div class="ufuk-ev-kicker">Yılın öne çıkanları · ${esc(yr)}</div>
+      <h3>Yılın ritmi</h3>
+      <div class="ufuk-yr-grid">
+        <div class="ufuk-yr-stat"><span>En hareketli ay</span><strong>${bestMonthIdx >= 0 ? MONTHS[bestMonthIdx] : "—"}</strong><small>${bestMonthIdx >= 0 ? num(maxMonth, " adım") : "Veri yok"}</small></div>
+        <div class="ufuk-yr-stat"><span>En uzun seri</span><strong>${esc(streakVal)}</strong><small>${esc(streakSub)}</small></div>
+        <div class="ufuk-yr-stat"><span>En sık etkinlik</span><strong>${topSport ? esc(topSport[0]) : "—"}</strong><small>${topSport ? `${topSport[1].count} seans · ${duration(topSport[1].sec)}` : "Seans yok"}</small></div>
+      </div>
+      <div class="ufuk-yr-bars" aria-label="Aylık adım ritmi">${bars}</div>
+      ${srcHtml}
+    </section>`;
+  }
+
   function report() {
     restoreCoach();
     const mode = state.ceoMode || "daily";
@@ -486,7 +629,10 @@ window.VitalArcSport = (() => {
     const goalDays = mode==="weekly" && logged.length ? row("Bugünkü hedeflerle · adım",achieved+" / "+logged.length+" kayıtlı gün") : "";
     const coach = mode==="daily" && ai("daily_ai") ? card("VitalArc Koç · "+fmtDateDmy(end),btn("coach","Özet","ai-daily-insight-card")+
       btn("coach","Ölçümler","fs-measures")+(ai("ai_coach")?btn("coach","Sohbet","coach-question-input"):"")+'<div id="fs-coach-panel"></div>'):"";
-    box.innerHTML = (mode==="daily"?morning()+finding():"")+card(range(from,end),goalDays+highlight+`<strong>${sessionSummary}</strong>`+
+    box.innerHTML = (mode==="daily"?morning()+finding():"")+
+      (isUfuk() && mode==="daily" ? ufukCoachEvidence() : "")+
+      (isUfuk() && mode==="yearly" ? ufukYearlyRhythm(end) : "")+
+      card(range(from,end),goalDays+highlight+`<strong>${sessionSummary}</strong>`+
       (acts.length?fold("Yüklü seansları incele",sessions(acts)):"")+"<p>"+(mode==="daily" ? "Dünle karşılaştırma" : "Günlük ortalamalar · Önceki dönem "+range(start,until))+'</p><div id="fs-measures">'+comparisons+'</div>')+coach;
     if (coachView) coachPane(coachView);
   }

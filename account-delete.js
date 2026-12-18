@@ -122,7 +122,12 @@
     if (at) {
       calendar("fa-pending-grace", Date.parse(at));
       const d = $("acct-pending-date");
-      if (d) d.textContent = purgeDateText(at);
+      const planned = purgeDateText(at);
+      if (d) d.textContent = planned;
+      const reqEl = $("acct-pending-requested");
+      if (reqEl) reqEl.textContent = new Date(at).toLocaleString("tr-TR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }) + " TSİ";
+      const planEl = $("acct-pending-planned");
+      if (planEl) planEl.textContent = planned;
       const expired = Date.parse(at) + GRACE_DAYS * 86400000 <= Date.now();
       $("acct-pending-cancel").disabled = expired;
       if (expired) $("fa-cancel-error").textContent = "İptal süresi doldu.";
@@ -170,6 +175,15 @@
       const selection = $("fm-export");
       selection.open = true;
       selection.scrollIntoView({block:"center"});
+    }
+    else if (act === "pending-export") {
+      $("account-pending-modal")?.classList.remove("open");
+      window.openMeSettings?.("account");
+      const selection = $("fm-export");
+      if (selection) {
+        selection.open = true;
+        selection.scrollIntoView({ block: "center" });
+      }
     }
     else if (act === "close") closeDelete();
     else if (act === "submit") submitDelete();

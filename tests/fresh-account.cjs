@@ -196,6 +196,25 @@ module.exports = async function checkAccount(page) {
     settings.deletion_requested_at = trial(-86400000);
     VitalArcAccountDelete.checkPending();
     check($("fa-pending-grace").querySelectorAll("span").length === 7 && $("fa-pending-grace").querySelector(".past"), "İptal takvimi");
+    document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+    VitalArcAccountDelete.checkPending();
+    check($("acct-pending-requested").textContent.includes("TSİ") && $("acct-pending-planned").textContent.includes("TSİ"), "Ufuk 116 tarih alanları");
+    document.querySelector('[data-acct-del="pending-export"]').click();
+    check(!$("account-pending-modal").classList.contains("open") && $("fm-export").open, "Ufuk 116 Verilerimi indir");
+    $("fm-export").open = false;
+    VitalArcAccountDelete.checkPending();
+    window.openMeSettings("account");
+    plan.renderAccountPlanCard();
+    for (const t of ["weather_sunny", "classic"]) {
+      document.documentElement.dataset.theme = t;
+      document.querySelector('[data-ufuk-plan-tab="plus"]').click();
+      check(document.querySelector('[data-ufuk-plan-panel="plus"]'), "Ufuk 117 Plus sekmesi " + t);
+      document.querySelector('[data-ufuk-plan-tab="pro"]').click();
+      check(document.querySelector('[data-ufuk-plan-panel="pro"]'), "Ufuk 117 Pro sekmesi " + t);
+      check(document.documentElement.scrollWidth <= innerWidth, "Ufuk 117 taşma " + t);
+    }
+    document.querySelector('#fresh-picker [data-family="fresh"]').click();
+    VitalArcAccountDelete.checkPending();
     $("acct-pending-cancel").click();
     await new Promise((r) => setTimeout(r, 20));
     check($("account-pending-modal").classList.contains("open") && $("fa-cancel-error").textContent, "İptal hatası");

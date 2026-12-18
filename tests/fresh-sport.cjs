@@ -183,6 +183,39 @@ module.exports = async page => {
     VitalArcPlan.can = ()=>true;
     state.biometrics = keepBio;
     renderReportSummary();
+    switchCeoMode("daily");
+    document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+    const keepBioU = state.biometrics, keepActU = state.activities, keepModeU = state.ceoMode;
+    const t0 = getIstanbulTodayIso();
+    state.biometrics = [
+      { log_date: shiftIsoDate(t0, -1), sleep_seconds: 28800, steps: 11000 },
+      { log_date: shiftIsoDate(t0, -2), sleep_seconds: 28200, steps: 12000 },
+      { log_date: shiftIsoDate(t0, -3), sleep_seconds: 25200, steps: 4000 },
+      { log_date: shiftIsoDate(t0, -4), sleep_seconds: 24600, steps: 3500 },
+      { log_date: shiftIsoDate(t0, -5), sleep_seconds: 25200, steps: 11500 },
+    ];
+    state.activities = [
+      { activity_id: 901, activity_type: "walking", activity_name: "Yürüyüş", start_time_local: shiftIsoDate(t0, -2) + "T10:00:00+03:00", duration_seconds: 2400, source_app: "garmin" },
+      { activity_id: 902, activity_type: "walking", activity_name: "Yürüyüş", start_time_local: shiftIsoDate(t0, -5) + "T18:00:00+03:00", duration_seconds: 1800, source_app: "com.sec.android.app.shealth" },
+    ];
+    for (const theme of ["weather_sunny", "classic"]) {
+      document.documentElement.dataset.theme = theme;
+      switchCeoMode("daily");
+      const ev = q('[data-ufuk-prop="113"]');
+      check(ev && ev.textContent.includes("Yürüyüş olan günler") && ev.querySelector(".ufuk-ev-acc"), "Ufuk 113 dolu " + theme);
+      check(document.documentElement.scrollWidth <= innerWidth, "Ufuk 113 taşma " + theme);
+      switchCeoMode("yearly");
+      const yr = q('[data-ufuk-prop="115"]');
+      check(yr && yr.textContent.includes("En hareketli ay") && yr.textContent.includes("En uzun seri") && yr.textContent.includes("Yürüyüş") && yr.querySelectorAll(".ufuk-yr-col").length === 12, "Ufuk 115 dolu " + theme);
+      check(document.documentElement.scrollWidth <= innerWidth, "Ufuk 115 taşma " + theme);
+    }
+    state.biometrics = [{ log_date: t0, sleep_seconds: 25200, steps: 5000 }];
+    state.activities = [];
+    switchCeoMode("daily");
+    check(q('[data-ufuk-prop="113"]').textContent.includes("en az 2'şer gece"), "Ufuk 113 yetersiz veri");
+    [state.biometrics, state.activities, state.ceoMode] = [keepBioU, keepActU, keepModeU];
+    document.querySelector('#fresh-picker [data-family="fresh"]').click();
+    switchCeoMode("daily");
     for (const mode of ["weekly","monthly","yearly","daily"]) {
       switchCeoMode(mode);
       check(q("#rep-details .coach-chat-box") && q("#rep-details #ai-daily-insight-card"),"Koç dönüşü");

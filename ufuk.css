@@ -1297,3 +1297,134 @@ html[data-family="fresh"][data-ufuk] .adm-modal-card :is(input:not([type="checkb
 html[data-family="fresh"][data-ufuk] .adm-modal-card .adm-modal-close {
   background: var(--sea-bg); border: 0; color: var(--sea-ink);
 }
+
+/* 113 · Koçun önerisi, 115 · Yılın ritmi, 116 · Silme beklemede, 117 · Üyelik seçenekleri */
+html[data-family="fresh"][data-ufuk] :is(.ufuk-ev-card, .ufuk-yr-card) {
+  background: var(--sea-card); border: 0; border-radius: var(--ufuk-radius);
+  padding: 16px; display: grid; gap: 10px;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-ev-kicker {
+  font: var(--ufuk-note); font-size: 12px; color: var(--sea-accent); font-weight: 600;
+}
+html[data-family="fresh"][data-ufuk] :is(.ufuk-ev-card, .ufuk-yr-card) h3 {
+  margin: 0; font: var(--ufuk-title); color: var(--sea-ink);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-ev-lead {
+  margin: 0; font: var(--ufuk-label); color: var(--sea-ink);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-ev-note {
+  margin: 0; font: var(--ufuk-note); color: var(--sea-muted);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-ev-pair {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-ev-box {
+  background: var(--sea-bg); border-radius: 16px; padding: 12px 14px;
+  display: grid; gap: 3px; min-width: 0;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-ev-box.is-on {
+  background: var(--sea-mint);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-ev-box span { font: var(--ufuk-note); font-size: 12px; color: var(--sea-muted); }
+html[data-family="fresh"][data-ufuk] .ufuk-ev-box strong { font: 700 1.15rem/1.2 var(--font-display); color: var(--sea-ink); }
+html[data-family="fresh"][data-ufuk] .ufuk-ev-box.is-on strong { color: var(--sea-accent); }
+html[data-family="fresh"][data-ufuk] .ufuk-ev-box small { font: var(--ufuk-note); font-size: 12px; color: var(--sea-muted); }
+html[data-family="fresh"][data-ufuk] .ufuk-ev-acc {
+  background: var(--sea-bg); border-radius: 14px; padding: 10px 12px;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-ev-acc > summary {
+  cursor: pointer; font: var(--ufuk-control); color: var(--sea-accent); min-height: 28px;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-ev-list { display: grid; gap: 4px; margin-top: 8px; }
+html[data-family="fresh"][data-ufuk] .ufuk-yr-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+}
+@media (max-width: 360px) {
+  html[data-family="fresh"][data-ufuk] .ufuk-yr-grid { grid-template-columns: 1fr; }
+}
+html[data-family="fresh"][data-ufuk] .ufuk-yr-stat {
+  background: var(--sea-bg); border-radius: 14px; padding: 10px 12px;
+  display: grid; gap: 2px; min-width: 0;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-yr-stat span { font: var(--ufuk-note); font-size: 11.5px; color: var(--sea-muted); }
+html[data-family="fresh"][data-ufuk] .ufuk-yr-stat strong { font: 700 1.05rem/1.2 var(--font-display); color: var(--sea-accent); overflow-wrap: anywhere; }
+html[data-family="fresh"][data-ufuk] .ufuk-yr-stat small { font: var(--ufuk-note); font-size: 11.5px; color: var(--sea-muted); }
+html[data-family="fresh"][data-ufuk] .ufuk-yr-bars {
+  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px;
+  align-items: end; height: 96px; padding: 10px 8px 6px;
+  background: var(--sea-bg); border-radius: 16px;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-yr-col {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-yr-col i {
+  display: block; width: 100%; max-width: 14px; border-radius: 999px;
+  background: var(--sea-line); min-height: 3px;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-yr-col.is-best i { background: var(--sea-accent); }
+html[data-family="fresh"][data-ufuk] .ufuk-yr-col span { font-size: 9px; color: var(--sea-muted); line-height: 1; }
+html[data-family="fresh"][data-ufuk] .ufuk-yr-sources { display: flex; flex-wrap: wrap; gap: 6px; }
+html[data-family="fresh"][data-ufuk] .ufuk-yr-sources span {
+  background: var(--sea-card); color: var(--sea-accent); border-radius: 999px;
+  padding: 4px 10px; font: var(--ufuk-note); font-size: 11.5px; font-weight: 600;
+}
+html[data-family="fresh"][data-ufuk] #account-pending-modal .acct-del-card {
+  border: 0; border-radius: 24px; background: var(--sea-card); color: var(--sea-ink);
+  box-shadow: none; display: grid; gap: 10px;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-pending-meta {
+  margin: 0; display: grid; gap: 6px;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-pending-meta > div {
+  background: var(--sea-bg); border-radius: 14px; padding: 10px 14px;
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-pending-meta dt { font: var(--ufuk-note); font-size: 12px; color: var(--sea-muted); }
+html[data-family="fresh"][data-ufuk] .ufuk-pending-meta dd { margin: 0; font: var(--ufuk-control); color: var(--sea-ink); text-align: right; }
+html[data-family="fresh"][data-ufuk] .ufuk-pending-export {
+  width: 100%; min-height: 48px; border: 0; border-radius: 14px;
+  background: var(--sea-mint); color: var(--sea-accent); font: var(--ufuk-control);
+}
+html[data-family="fresh"][data-ufuk] #account-pending-modal .acct-del-actions {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+}
+html[data-family="fresh"][data-ufuk] #account-pending-modal .acct-del-actions .btn {
+  min-height: 48px; border-radius: 14px; border: 0; background: var(--sea-bg); color: var(--sea-ink); font: var(--ufuk-control);
+}
+html[data-family="fresh"][data-ufuk] #account-pending-modal .acct-del-actions .btn-primary {
+  background: var(--sea-accent); color: var(--sea-card); font: var(--ufuk-label);
+}
+html[data-family="fresh"][data-ufuk] #st-plan-section .ufuk-plan-tabs {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  background: var(--sea-bg); border-radius: 999px; padding: 4px; margin: 8px 0;
+}
+html[data-family="fresh"][data-ufuk] #st-plan-section .ufuk-plan-tab {
+  min-height: 38px; border: 0; border-radius: 999px; background: transparent;
+  color: var(--sea-muted); font: var(--ufuk-control); cursor: pointer;
+}
+html[data-family="fresh"][data-ufuk] #st-plan-section .ufuk-plan-tab.is-on {
+  background: var(--sea-mint); color: var(--sea-accent);
+}
+html[data-family="fresh"][data-ufuk] #st-plan-section .ufuk-plan-panel {
+  background: var(--sea-bg); border-radius: 16px; padding: 14px; display: grid; gap: 6px; margin-bottom: 8px;
+}
+html[data-family="fresh"][data-ufuk] #st-plan-section .ufuk-plan-panel-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+html[data-family="fresh"][data-ufuk] #st-plan-section .ufuk-plan-panel-head strong {
+  font: var(--ufuk-label); color: var(--sea-ink);
+}
+html[data-family="fresh"][data-ufuk] #st-plan-section .ufuk-plan-cur {
+  background: var(--sea-mint); color: var(--sea-accent); border-radius: 999px;
+  padding: 2px 10px; font: var(--ufuk-note); font-size: 11.5px; font-weight: 600;
+}
+html[data-family="fresh"][data-ufuk] #st-plan-section .ufuk-plan-panel p {
+  margin: 0; font: var(--ufuk-note); color: var(--sea-muted);
+}
+html[data-family="fresh"][data-ufuk] #st-plan-section .ufuk-plan-panel ul {
+  margin: 2px 0 0; padding-left: 18px; display: grid; gap: 3px;
+  font: var(--ufuk-note); color: var(--sea-ink);
+}
+html[data-family="fresh"][data-ufuk] #st-plan-section .fa-compare table {
+  table-layout: fixed; width: 100%;
+}

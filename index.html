@@ -3562,7 +3562,12 @@
     <div class="modal-card acct-del-card">
       <div class="card-title" id="acct-pending-title">Hesabın silinmek üzere</div>
       <div class="fresh-only fa-grace" id="fa-pending-grace"></div>
+      <dl class="ufuk-only ufuk-pending-meta">
+        <div><dt>Talep tarihi</dt><dd id="acct-pending-requested">—</dd></div>
+        <div><dt>Planlanan tarih</dt><dd id="acct-pending-planned">—</dd></div>
+      </dl>
       <p class="acct-del-hint">İptal süresinin sonu <strong id="acct-pending-date">—</strong>. Sonrasında ilk günlük işlemde hesap kalıcı olarak silinir. Giriş yapmak talebi iptal etmez.</p>
+      <button type="button" class="ufuk-only btn ufuk-pending-export" data-acct-del="pending-export">Verilerimi indir</button>
       <p class="acct-del-error" id="fa-cancel-error" role="alert"></p>
       <div class="acct-del-actions">
         <button type="button" class="btn" data-acct-del="logout">Çıkış yap</button>

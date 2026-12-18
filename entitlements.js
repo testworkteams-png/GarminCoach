@@ -86,6 +86,7 @@
   let _source = "free"; // admin | plan | trial | store | free
   let _deps = { apiCall: null, reload: null, toast: null, sb: null };
   let _trialBusy = false;
+  let _ufukPlanTab = null;
 
   function esc(v) {
     return String(v ?? "")
@@ -536,6 +537,12 @@
       <tbody>${rows}</tbody></table><output aria-live="polite"></output></details>`;
   }
 
+  document.addEventListener("click", (ev) => {
+    const tabBtn = ev.target?.closest?.("[data-ufuk-plan-tab]");
+    if (!tabBtn) return;
+    _ufukPlanTab = normalizeTier(tabBtn.getAttribute("data-ufuk-plan-tab"));
+    renderAccountPlanCard();
+  });
   document.addEventListener("change", (ev) => {
     if (!ev.target.matches?.("[data-need]")) return;
     const box = ev.target.closest(".fa-compare");
@@ -560,6 +567,20 @@
       actions.push(`<button type="button" class="btn btn-sm" data-plan-action="restore">Satın Alımları Geri Yükle</button>`);
     }
 
+    const isUfuk = Boolean(window.VitalArcFresh?.active() && document.documentElement.hasAttribute("data-ufuk"));
+    const tabTier = TIERS[_ufukPlanTab] ? _ufukPlanTab : _effectiveTier;
+    const tabInfo = TIERS[tabTier] || tInfo;
+    const ufukTabsHtml = isUfuk
+      ? `<div class="ufuk-plan-tabs" role="tablist" aria-label="Üyelik seçenekleri">${["free", "plus", "pro"].map((k) => {
+          const on = k === tabTier;
+          return `<button type="button" role="tab" aria-selected="${on}" class="ufuk-plan-tab${on ? " is-on" : ""}" data-ufuk-plan-tab="${k}">${esc(TIERS[k].label)}</button>`;
+        }).join("")}</div>
+        <div class="ufuk-plan-panel" data-ufuk-plan-panel="${tabTier}">
+          <div class="ufuk-plan-panel-head"><strong>${esc(tabInfo.label)} Plan</strong>${tabTier === _effectiveTier ? `<span class="ufuk-plan-cur">Mevcut</span>` : ""}</div>
+          <p>${esc(tabInfo.tagline)}</p>
+          <ul>${tabInfo.highlights.slice(0, 4).map((h) => `<li>${esc(h)}</li>`).join("")}</ul>
+        </div>`
+      : "";
     host.innerHTML = `
       <div class="plan-account-card">
         <div class="plan-account-head">
@@ -578,6 +599,7 @@
         <ul class="plan-feature-list pro-only">
           ${tInfo.highlights.map((h) => `<li>✓ ${esc(h)}</li>`).join("")}
         </ul>
+        ${ufukTabsHtml}
         ${window.VitalArcFresh?.active() ? comparison() : ""}
       </div>
     `;
