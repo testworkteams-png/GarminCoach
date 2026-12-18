@@ -706,6 +706,33 @@ const fs = require("node:fs");
       VitalArcFresh.checkAccess(member);
       check(!VitalArcFresh.active() && document.getElementById("fresh-picker").hidden,"Yetki geri alındı");
     });
+    if (!(await owner())) throw Error("Yönetim Ufuk oturumu");
+    await page.evaluate(async () => {
+      const check = (v, msg) => { if (!v) throw Error(msg); };
+      const member = { user_id:"example", is_active:true, feature_flags:{}, display_name:"Örnek" };
+      const rpc = async (name) => ({ data: name === "admin_feature_flags" ? [member] : {} });
+      GarminAdmin.initForUser({role:"admin"},{userId:SCALE_EXPORT_OWNER_UID},async()=>Response.json({ok:true,users:[member]}),{rpc});
+      await GarminAdmin.loadOverview();
+      document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+      window.openProfileTab("admin");
+      for (const mode of ["weather_sunny", "classic"]) {
+        document.documentElement.dataset.theme = mode;
+        for (const tabId of ["overview", "users", "invites", "database", "ai", "feedback", "system"]) {
+          GarminAdmin.switchTab(tabId);
+          await new Promise((r) => setTimeout(r, 15));
+          const active = document.querySelector("#adm-tabs .adm-tab.is-active");
+          check(active && getComputedStyle(active).borderRadius === "999px", "Ufuk yönetim sekmesi " + tabId + " " + mode);
+          check(document.documentElement.scrollWidth <= innerWidth, "Ufuk yönetim taşma " + tabId + " " + mode);
+        }
+        GarminAdmin.openUserModal(member.user_id);
+        await new Promise((r) => setTimeout(r, 15));
+        check(document.querySelector(".adm-modal-card") && document.documentElement.scrollWidth <= innerWidth, "Ufuk hesap ayrıntısı " + mode);
+        GarminAdmin.closeUserModal();
+      }
+      document.querySelector('#fresh-picker [data-family="fresh"]').click();
+      window.openProfileTab("dashboard");
+      GarminAdmin.initForUser(null,null,null,null);
+    });
     await require("./fresh-mobile.cjs")(page,owner);
     assert.deepEqual(errors, []);
     console.log("Fresh görünüm kontrolleri geçti.");
