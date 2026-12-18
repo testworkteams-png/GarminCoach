@@ -5,7 +5,7 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Yerel web v400** · `sw.js` → `vitalarc-shell-v400`, `app-updater.js` → `v400`. Denge diğer ekranlara genişletildi. Canlı web v398 ve APK v1.0.73 değişmedi.
+- **Yerel web v401** · `sw.js` → `vitalarc-shell-v401`, `app-updater.js` → `v401`. Denge üst bölümü ve Bugün düzeni yenilendi. Canlı web v398 ve APK v1.0.73 değişmedi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
@@ -49,6 +49,8 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
+
+**18 Aralık · Denge v401** — Kullanıcının görseli ve açık talebiyle yalnız Denge'de üst şerit sadeleştirildi. Tarih ve hava satırı üyelik, cihaz, konum, son eşitleme, hava ve varsa bağlantı kartını açar. Yanındaki küçük nokta bekleyen bağlantıyı gösterir. Zil, ikazlar ve profil ilk görünümde kalır. Sekme değişimi ayrıntıları kapatır. Bugün'de imza ve düzenleme ipucu alta, profil tamamlama plan ve ölçümlerin sonrasına alındı. Uyku kaynağı ve uyanış saati yalnız mevcutsa görünür. Pixel 7 API 34 yerel test APK'sı ve sentetik hesapla açık/koyu gezinme, şerit açma, bildirim, profil, Geri ve klavye denendi. %130 yazıda Bugün, Sağlık ve Antrenman yatay taşmadı. Fiziksel cihaz ve gerçek izin akışları bekliyor. Yayın yok.
 
 **18 Aralık · Denge v400 emülatör kontrolü** — Pixel 7 API 34, yerel test APK'sı ve sentetik Garmin hesabı. Açık ve koyu Bugün, Sağlık, Antrenman ve Mücadele ekranlarında sayfa genişliği 412 CSS pikseli aşmadı. Kaydırma, Uyku ayrıntısından Android Geri ile dönüş, Ekle → Tansiyon ekranında klavye ve Geri sırası çalıştı. %130 yazıda hızlı ekleme ve form düğmeleri erişilebilir kaldı. Yazı ölçeği geri alındı. Soğuk açılışta geçici demo oturumuna tekrar girişle Denge ve açık renk seçimi korundu. Bağlantı bekleme kartı tüm sekmelerde üst alanı kaplıyor. Fiziksel cihaz ve izin akışları hâlâ bekliyor.
 
@@ -965,6 +967,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **18 Aralık 2026 · Yerel v401 · Denge üst bölüm** — Ortak sayfa başlığı, açılır tarih ve hava satırı, sade Bugün akışı, uyku kaynağı ve uyanış zamanı. `tests/fresh.cjs` 320/390/430 px iki palette şerit, sekme değişimi, bağlantı kartı ve uyku bilgilerini denetler. JSC, HTML kimlikleri, Android kabuğu ve `npm run test:release` geçti. Pixel 7 kontrolü güncel devirde.
 
 - **18 Aralık 2026 · Yerel v400 · Denge ekranları** — Sağlık, antrenman, rapor, arşiv, vücut, tansiyon ve EKG, Mücadele, Sen, ayarlar, yönetim, bildirim ve kayıt pencerelerinde ortak kart, sekme ve form stilleri. `tests/fresh.cjs` içinde 320/390/430 px açık ve koyu ekran geçişleri, uyku ayrıntısı, yedi hızlı işlem ve tansiyon formu kontrolü eklendi. JSC, HTML kimlikleri, Android kabuğu ve `npm run test:release` geçti. Fiziksel cihaz testi bekliyor.
 

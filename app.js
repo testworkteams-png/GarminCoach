@@ -422,6 +422,7 @@ function setupTabs() {
         if (titleEl && TAB_TITLES[target]) {
           titleEl.textContent = target === "dashboard" ? getDashboardDateTitle() : TAB_TITLES[target];
         }
+        document.getElementById("denge-context").setAttribute("aria-expanded", "false");
         renderTabIfDirty(target);
         if (target === "admin") {
           requestAnimationFrame(() => window.GarminAdmin?.loadOverview?.(false));
@@ -2782,7 +2783,7 @@ function renderDashboard() {
   }
   if (focusProf?.orders) {
     const orderTargets = [
-      ["home-profile-card", 14],
+      ["home-profile-card", document.documentElement.hasAttribute("data-denge") ? Math.max(focusProf.orders.biometrics ?? 30, focusProf.orders.steps ?? 11) + 1 : 14],
       ["home-finding-card", focusProf.orders.finding ?? (focusProf.orders.readiness ?? 10) + 2],
       ["home-goal-card", 15],
       ["home-readiness-hero", focusProf.orders.readiness],

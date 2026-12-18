@@ -5,6 +5,25 @@ window.VitalArcFresh = (() => {
   const picker = document.getElementById("fresh-picker");
   const signature = document.getElementById("fresh-show-signature");
   const weekButton = document.getElementById("fresh-week");
+  const contextButton = document.getElementById("denge-context");
+  const contextLabel = document.getElementById("denge-context-label");
+  const locationPill = document.getElementById("pill-location");
+  const temperature = document.getElementById("ribbon-weather-temp");
+  function syncContext() {
+    if (!root.hasAttribute("data-denge")) return;
+    const city = locationPill.textContent.trim();
+    const temp = temperature.textContent.trim();
+    const weather = [city === "--" || city === "Konum..." ? "" : city, /\d/.test(temp) ? temp : ""].filter(Boolean).join(" ");
+    contextLabel.textContent = [getDashboardDateTitle().replace(/(\d+ \S+), /, "$1 "), weather].filter(Boolean).join("  ·  ");
+    contextButton.setAttribute("aria-label", contextLabel.textContent + ". Saat bağlantısı, üyelik ve hava ayrıntıları");
+  }
+  const contextUpdates = new MutationObserver(syncContext);
+  for (const el of [locationPill, temperature, document.getElementById("page-title")]) {
+    contextUpdates.observe(el, {childList:true, characterData:true, subtree:true});
+  }
+  contextButton.addEventListener("click", () => {
+    contextButton.setAttribute("aria-expanded", String(contextButton.getAttribute("aria-expanded") !== "true"));
+  });
   const sleepButton = document.getElementById("denge-sleep");
   sleepButton.addEventListener("click", () => VitalArcHealthDetail.open("sleep"));
   const detail = document.getElementById("fresh-week-detail");
@@ -69,6 +88,9 @@ window.VitalArcFresh = (() => {
     }
     root.dataset.family = fresh ? "fresh" : "professional";
     root.toggleAttribute("data-denge", family === "denge");
+    contextButton.hidden = family !== "denge";
+    contextButton.setAttribute("aria-expanded", "false");
+    syncContext();
     sleepButton.hidden = true;
     sleepButton.replaceChildren();
     picker.querySelectorAll("[data-family]").forEach((btn) => {
@@ -137,6 +159,9 @@ window.VitalArcFresh = (() => {
     document.getElementById("home-today-steps").classList.remove("plan-open", "finding-open");
     delete root.dataset.family;
     root.removeAttribute("data-denge");
+    contextButton.hidden = true;
+    contextLabel.textContent = "";
+    contextButton.removeAttribute("aria-label");
     sleepButton.hidden = true;
     sleepButton.replaceChildren();
     weekButton.replaceChildren();
@@ -238,9 +263,11 @@ window.VitalArcFresh = (() => {
     if (previous.every(valid)) {
       const diff = Math.round((seconds - previous.reduce((a,b) => a+b, 0)/7)/60);
       summary = diff === 0 ? "Uyku süren önceki 7 gecenin ortalamasıyla aynı." :
-        `Önceki 7 gecenin ortalamasından <b>${Math.abs(diff)} dk daha ${diff > 0 ? "uzun" : "kısa"} uyudun.</b>`;
+        `Geçen gece, önceki 7 gecenin ortalamasından <b>${Math.abs(diff)} dk daha ${diff > 0 ? "uzun" : "kısa"} uyudun.</b>`;
     }
-    const device = source && source !== "all" ? `<small>${escapeHtml(String(source))}</small>` : "";
+    const wake = sleepClock(sleepTsMs(series[6].raw_payload?.telemetry_extra?.sleep_insights?.sleep_end_gmt));
+    const meta = [source === "all" ? "Health Connect" : source, wake].filter(Boolean).join(" · ");
+    const device = meta ? `<small>${escapeHtml(meta)}</small>` : "";
     sleepButton.innerHTML = `<span>Geçen gece<strong>${fmtSleepHoursCompact(seconds).replace("s ", " sa ").replace("dk", " dk")}</strong>${device}</span>
       <span><span class="fresh-bars" aria-hidden="true">${bars}</span>Son 7 gece</span><span>${summary}</span>`;
   }

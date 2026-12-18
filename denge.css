@@ -12,21 +12,71 @@ html[data-family="fresh"][data-denge][data-theme="weather_sunny"] {
   --sea-line: #e6eaed; --sea-accent: #176965; --sea-mint: #dcedea; --sea-blue: #435c96;
   --denge-sleep: #e4eaf8; --denge-heart: #c05262;
 }
-html[data-denge] #fresh-signature { flex-direction: row-reverse; justify-content: space-between; font-size: 1.75rem; font-weight: 600; color: var(--sea-ink); }
-html[data-denge] #fresh-signature strong { font-size: .875rem; color: var(--sea-muted); }
+/* Tarih satırı mevcut şeridi açar. Uyarılar ve bildirimler iki durumda da görünür. */
+html[data-denge] #telemetry-ribbon #denge-context {
+  display: flex; align-items: center; gap: 6px; padding: 0; min-height: 44px;
+  text-align: left; font: 450 .9375rem/1.4 var(--font-display); border: 0;
+  background: transparent; color: inherit; position: relative; z-index: 1;
+}
+#denge-context svg { flex: none; }
+#denge-context[aria-expanded="true"] svg { transform: rotate(180deg); }
+html[data-denge] #telemetry-ribbon:has(#denge-context[aria-expanded="false"]) {
+  background: transparent; color: var(--sea-ink); border: 0; padding: 6px 5px 0;
+  margin-bottom: 10px; min-height: 0; border-radius: 0; overflow: visible;
+}
+html[data-denge] #telemetry-ribbon:has(#denge-context[aria-expanded="false"]) :is(.ribbon-atmo-stage,#ribbon-meta,#ribbon-weather-bar,#ribbon-plan-badge),
+html[data-denge] #telemetry-ribbon:has(#denge-context[aria-expanded="false"]) ~ #garmin-setup-banner,
+html[data-denge] #telemetry-ribbon:has(~ #tab-dashboard.active) #page-title { display: none; }
+html[data-denge] #telemetry-ribbon:has(~ #tab-dashboard.active) #denge-today { display: block; }
+html[data-denge] #telemetry-ribbon:has(#denge-context[aria-expanded="false"]) #denge-context { color: var(--sea-muted); }
+html[data-denge] #telemetry-ribbon:has(#denge-context[aria-expanded="false"]) :is(#page-title,#denge-today) {
+  color: var(--sea-ink); font: 650 clamp(1.55rem,7.8vw,2.25rem)/1.13 var(--font-display);
+  letter-spacing: -.045em; white-space: normal; overflow-wrap: anywhere; text-transform: none;
+}
+html[data-denge] #telemetry-ribbon:has(#denge-context[aria-expanded="false"]) #btn-notif-bell,
+html[data-denge] #telemetry-ribbon:has(#denge-context[aria-expanded="false"]) #btn-profile-menu {
+  background: transparent; color: var(--sea-ink); border: none; box-shadow: none;
+  width: 44px; height: 44px; padding: 0; border-radius: 50%;
+}
+html[data-denge] #telemetry-ribbon #btn-notif-bell svg { width: 24px; height: 24px; }
+html[data-denge] #telemetry-ribbon:has(#denge-context[aria-expanded="false"]) #btn-profile-menu {
+  background: var(--sea-mint); color: var(--sea-accent);
+}
+html[data-denge] #telemetry-ribbon #profile-avatar-initials { font: 650 1rem/1 var(--font-display); }
+html[data-denge] #telemetry-ribbon:has(#denge-context[aria-expanded="true"]) .ribbon-title-row { flex-wrap: wrap; }
+html[data-denge] #telemetry-ribbon:has(#denge-context[aria-expanded="true"]) #denge-today { font-size: 1.15rem; font-weight: 650; }
+html[data-denge] #garmin-setup-banner, html[data-denge] #tab-dashboard #hl-hint {
+  border-radius: 18px; border: 0 !important; background: var(--sea-card) !important;
+  padding: 16px; color: var(--sea-ink);
+}
+html[data-denge] #tab-dashboard #hl-hint { order: 950; }
+html[data-denge] #tab-dashboard #home-profile-card {
+  background: var(--sea-card); padding: 16px; border: 0; border-radius: var(--denge-radius);
+}
+html[data-denge] #home-profile-card .va-goal-title {
+  font: var(--denge-label); letter-spacing: -.02em; text-transform: none; color: var(--sea-ink);
+}
+html[data-denge] #tab-dashboard #home-profile-card .va-prof-item { border-color: var(--sea-line); }
+html[data-denge] #telemetry-ribbon:has(~ #garmin-setup-banner:not(.hidden)) #denge-context::after {
+  content: ""; width: 6px; height: 6px; background: var(--sea-accent); border-radius: 50%;
+}
+html[data-denge] #telemetry-ribbon.ribbon-compact:has(#denge-context[aria-expanded="true"]) :is(#ribbon-meta,#ribbon-weather-bar) { display: flex !important; }
+html[data-denge] #tab-dashboard #fresh-signature { order: 999; justify-content: center; color: var(--sea-muted); font-size: .875rem; }
 html[data-denge] #home-readiness-hero #denge-sleep:not([hidden]) {
   display: grid; grid-template-columns: 1fr auto; align-items: center; width: 100%; gap: 12px;
   background: var(--denge-sleep); color: var(--sea-blue); border: 0; border-radius: 22px;
-  padding: 16px; text-align: left; font: 600 .9375rem/1.4 "IBM Plex Sans",sans-serif;
+  padding: clamp(15px,4.7vw,22px); text-align: left; font: 600 .9375rem/1.4 "IBM Plex Sans",sans-serif;
 }
-#denge-sleep strong { display: block; color: var(--sea-ink); font-size: clamp(1.35rem,7vw,2rem); letter-spacing: -.04em; }
+#denge-sleep strong { display: block; color: var(--sea-ink); font-size: clamp(1.35rem,7.6vw,2rem); letter-spacing: -.04em; }
 #denge-sleep small { color: var(--sea-muted); font-weight: 400; overflow-wrap: anywhere; }
-#denge-sleep > span:nth-child(2) { text-align: right; font-size: .75rem; font-weight: 400; }
-#denge-sleep .fresh-bars { height: 54px; }
-#denge-sleep .fresh-bars i:not(.gap) { background: var(--sea-blue); border-radius: 8px; }
-#denge-sleep > span:last-child { grid-column: 1/-1; border-top: 1px solid color-mix(in srgb,var(--sea-blue) 25%,transparent); padding-top: 10px; color: var(--sea-ink); font-weight: 400; font-size: .875rem; }
+#denge-sleep > span:nth-child(2) { text-align: center; font-size: .8125rem; font-weight: 400; }
+#denge-sleep .fresh-bars { height: 60px; gap: clamp(4px,1.3vw,7px); }
+#denge-sleep .fresh-bars i:not(.gap) { background: var(--sea-blue); border-radius: 8px; width: clamp(8px,3vw,14px); }
+#denge-sleep > span:last-child { grid-column: 1/-1; border-top: 1px solid color-mix(in srgb,var(--sea-blue) 25%,transparent); padding-top: 10px; color: var(--sea-ink); font-weight: 400; font-size: .9375rem; }
 #denge-sleep b { color: var(--sea-blue); }
-html[data-denge] #denge-sleep:not([hidden]) + #fresh-week { font-size: .875rem; padding: 10px 6px; }
+html[data-denge] #denge-sleep:not([hidden]) + #fresh-week {
+  font-size: .875rem; padding: 14px 16px; margin-top: 10px; border-radius: var(--denge-radius); background: var(--sea-card);
+}
 html[data-denge] #denge-sleep:not([hidden]) + #fresh-week .fresh-score strong { font-size: 1.25rem; }
 html[data-denge] #denge-sleep:not([hidden]) + #fresh-week :is(.fresh-bars,.fresh-badges) { display: none; }
 html[data-family="fresh"][data-denge] #tab-dashboard #home-today-steps { background: var(--sea-card); }

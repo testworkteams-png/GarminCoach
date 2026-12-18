@@ -84,7 +84,9 @@ const fs = require("node:fs");
       const rows = Array.from({length:8},(_,i)=>({
         log_date:shiftIsoDate(getIstanbulTodayIso(),-i),sleep_seconds:i ? 24000 : 25920
       }));
+      rows[0].raw_payload = { telemetry_extra: { source_app: "Garmin", sleep_insights: { sleep_end_gmt: "2026-12-18T04:12:00Z" } } };
       VitalArcFresh.week(rows);
+      check(sleep.textContent.includes("Garmin · 07:12"), "uyku kaynağı ve uyanış");
       check(sleep.textContent.includes("32 dk daha uzun"), "önceki yedi gece");
       sleep.click();
       const dialog = document.getElementById("fh-detail");
@@ -108,9 +110,27 @@ const fs = require("node:fs");
             if (!el?.offsetWidth || el.scrollWidth > el.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth + 1)
               throw Error("Denge · " + name + " · " + innerWidth + " · " + document.documentElement.dataset.theme);
           }
+          const context = q("#denge-context");
+          fits("tarih ve hava",context);
+          fits("Bugün",q("#denge-today"));
+          const setup = q("#garmin-setup-banner");
+          const hidden = setup.classList.contains("hidden");
+          setup.classList.remove("hidden");
+          assertRibbon(false);
+          context.click();
+          assertRibbon(true);
+          function assertRibbon(open) {
+            if (context.getAttribute("aria-expanded") !== String(open) || !!setup.offsetWidth !== open ||
+                !!q("#ribbon-weather-bar").offsetWidth !== open) throw Error("Denge üst bölüm");
+            fits("bildirim",q("#btn-notif-bell"));
+            fits("profil",q("#btn-profile-menu"));
+          }
+          setup.classList.toggle("hidden",hidden);
           for (const tab of ["workouts","weekly","body","bp","me","health"]) {
             openProfileTab(tab);
             fits(tab,q("#tab-"+tab));
+            if (context.getAttribute("aria-expanded") !== "false") throw Error("Açık kalan üst bölüm");
+            fits("başlık",q("#page-title"));
           }
           const sleep = q('#fh-grid [data-fh="sleep"]');
           fits("uyku satırı",sleep);

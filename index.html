@@ -332,6 +332,7 @@
         <div class="ribbon-top">
           <div class="ribbon-heading">
             <div class="ribbon-title-row">
+              <span id="denge-today" hidden>Bugün</span>
               <div class="ribbon-title" id="page-title">Günlük Özet</div>
               <button type="button" id="ribbon-plan-badge" class="ribbon-tier-pill hidden" data-on-click="window.VitalArcPlan?.onRibbonBadgeClick?.()" title="Üyelik Planı"></button>
             </div>
@@ -428,7 +429,11 @@
             </div>
           </div>
         </div>
-        <div class="ribbon-meta-line" aria-label="Bağlam Özeti">
+        <button type="button" id="denge-context" hidden aria-expanded="false" aria-controls="ribbon-plan-badge ribbon-meta ribbon-weather-bar garmin-setup-banner" title="Saat bağlantısı, üyelik ve hava ayrıntıları">
+          <span id="denge-context-label"></span>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m4 6 4 4 4-4"/></svg>
+        </button>
+        <div id="ribbon-meta" class="ribbon-meta-line" aria-label="Bağlam Özeti">
           <span id="ribbon-gender-badge" class="gender-mini-badge hidden" aria-label="Cinsiyet"></span>
           <button type="button" class="ribbon-meta-btn" id="mobile-watch-pill" data-on-click="openWatchSettings()" title="Saat modelini düzenlemek için tıklayın">Garmin Saat</button>
           <span class="ribbon-sep ribbon-sep-watch" aria-hidden="true">·</span>
