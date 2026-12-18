@@ -4,7 +4,18 @@ window.VitalArcUfuk = (() => {
   const horizon = document.getElementById("ufuk-horizon");
   const scene = document.getElementById("ufuk-scene");
   const week = document.getElementById("fresh-week");
-  let timer, lastKey, recordDay, score;
+  const statusSlot = document.getElementById("ufuk-status-slot");
+  const scenePicker = document.getElementById("ufuk-scene-picker");
+  const sceneNote = document.getElementById("ufuk-scene-preset-note");
+  const PRESET_KEY = "va_ufuk_scene_preset";
+  const PRESETS = {
+    auto: { label: "Otomatik", note: "Saate ve havaya göre otomatik" },
+    lake: { label: "Göl", note: "Sakin gündüz gölü", land: "lake", phase: "day", weather: "clear" },
+    dark_lake: { label: "Koyu göl", note: "Gece gölü ve yıldızlar", land: "lake", phase: "night", weather: "clear" },
+    dawn: { label: "Şafak", note: "Sabah ışığında kıyı", land: "coast", phase: "morning", weather: "clear" },
+    rain: { label: "Yağmur", note: "Akşam ormanında yağmur", land: "forest", phase: "evening", weather: "rain" }
+  };
+  let timer, lastKey, recordDay, score, lastRows;
   const edit = document.getElementById("ufuk-edit");
   const water = document.getElementById("ufuk-water");
   const add = document.getElementById("ufuk-water-add");
@@ -22,6 +33,134 @@ window.VitalArcUfuk = (() => {
     if (event.target.checked === GarminThemeEngine.isCalmMode()) toggleCalmThemeMode();
     update();
   });
+  scenePicker?.addEventListener("click", event => {
+    const btn = event.target.closest("[data-ufuk-preset]");
+    if (btn) setPreset(btn.dataset.ufukPreset);
+  });
+  statusSlot?.addEventListener("click", event => {
+    if (event.target.closest("[data-ufuk-open-conn]")) openMeSettings("connections");
+  });
+
+  function getPreset() {
+    try {
+      const saved = localStorage.getItem(PRESET_KEY);
+      return saved && Object.prototype.hasOwnProperty.call(PRESETS, saved) ? saved : "auto";
+    } catch {
+      return "auto";
+    }
+  }
+
+  function syncPresetUi() {
+    if (!scenePicker) return;
+    const current = getPreset();
+    scenePicker.querySelectorAll("[data-ufuk-preset]").forEach(btn => {
+      const active = btn.dataset.ufukPreset === current;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-checked", String(active));
+    });
+    if (sceneNote) sceneNote.textContent = PRESETS[current].note;
+  }
+
+  function setPreset(id) {
+    const next = Object.prototype.hasOwnProperty.call(PRESETS, id) ? id : "auto";
+    try { localStorage.setItem(PRESET_KEY, next); } catch {}
+    syncPresetUi();
+    lastKey = null;
+    update();
+  }
+
+  function brandLabel(raw) {
+    const v = String(raw || "").trim().toLowerCase();
+    if (v === "garmin") return "Garmin";
+    if (v === "samsung") return "Samsung";
+    if (v === "fitbit") return "Fitbit";
+    if (v === "apple") return "Apple";
+    return "";
+  }
+
+  function formatSyncClock(latest) {
+    const syncEl = document.getElementById("pill-sync-time");
+    if (syncEl && !syncEl.classList.contains("hidden")) {
+      const txt = syncEl.textContent.trim();
+      if (txt) return txt;
+    }
+    const iso = latest?.updated_at || state.settings?.last_sync_at;
+    if (iso) {
+      const dt = new Date(iso);
+      if (Number.isFinite(dt.getTime())) {
+        try {
+          const parts = new Intl.DateTimeFormat("tr-TR", {
+            timeZone: "Europe/Istanbul",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: false
+          }).format(dt);
+          return parts.replace(":", ".");
+        } catch {}
+      }
+    }
+    return "Kayıtlı veri";
+  }
+
+  function renderStatusCards(opts = {}) {
+    if (!statusSlot) return;
+    if (horizon.hidden) {
+      statusSlot.hidden = true;
+      statusSlot.replaceChildren();
+      return;
+    }
+    const rows = Array.isArray(opts.rows) ? opts.rows : (Array.isArray(lastRows) ? lastRows : (state.biometrics || []));
+    const offline = typeof opts.offline === "boolean" ? opts.offline : (typeof navigator !== "undefined" && navigator.onLine === false);
+    const cards = [];
+    if (offline) {
+      const todayIso = getIstanbulTodayIso();
+      const rec = rows.find(r => r.log_date === todayIso) || rows[0] || null;
+      const sleepText = Number.isFinite(rec?.sleep_seconds) && rec.sleep_seconds > 0
+        ? fmtSleepHoursCompact(rec.sleep_seconds).replace("s ", " sa ").replace("dk", " dk")
+        : "—";
+      const stepsText = Number.isFinite(rec?.steps) && rec.steps >= 0
+        ? Math.round(rec.steps).toLocaleString("tr-TR")
+        : "—";
+      const clock = formatSyncClock(rec);
+      cards.push(`<section class="ufuk-status-card ufuk-offline-card" data-ufuk-prop="111" aria-label="Çevrimdışı son veriler">
+        <div class="ufuk-status-head">
+          <div>
+            <div class="ufuk-status-eyebrow">Bugün · Son eşitleme ${escapeHtml(clock)}</div>
+            <h3 class="ufuk-status-title">Son verilerin burada</h3>
+          </div>
+          <span class="ufuk-status-pill">Çevrimdışı</span>
+        </div>
+        <div class="ufuk-off-grid">
+          <div class="ufuk-off-tile"><span>Uyku</span><strong>${escapeHtml(sleepText)}</strong></div>
+          <div class="ufuk-off-tile"><span>Adım</span><strong>${escapeHtml(stepsText)}</strong></div>
+        </div>
+        <p class="ufuk-status-sub">İnternet bağlantısı gelince yeni ölçümler otomatik eşitlenir.</p>
+      </section>`);
+    } else if (rows.length === 0) {
+      const brand = brandLabel(state.settings?.watch_brand);
+      const connDone = Boolean(brand || state.settings?.garmin_connected || state.settings?.health_connect_enabled);
+      const connState = brand ? brand + " bağlı" : (connDone ? "Bağlı" : "Saat seçilmedi");
+      const permDone = brand === "Garmin" ? Boolean(state.settings?.garmin_connected) : Boolean(state.settings?.health_connect_enabled);
+      const permState = permDone ? "Hazır" : "Kontrol et";
+      cards.push(`<section class="ufuk-status-card ufuk-sync-card" data-ufuk-prop="110" aria-label="İlk eşitleme durumu">
+        <div class="ufuk-status-head">
+          <div>
+            <div class="ufuk-status-eyebrow">Bağlantı durumu</div>
+            <h3 class="ufuk-status-title">Saatinden veri bekliyoruz</h3>
+          </div>
+        </div>
+        <p class="ufuk-status-sub">İlk eşitleme tamamlandığında uyku, nabız ve günlük hazırlık burada görünecek.</p>
+        <ul class="ufuk-sync-steps">
+          <li class="${connDone ? "is-done" : "is-wait"}"><span>Saat bağlantısı</span><strong>${escapeHtml(connState)}</strong></li>
+          <li class="${permDone ? "is-done" : "is-wait"}"><span>İzinler</span><strong>${escapeHtml(permState)}</strong></li>
+          <li class="is-wait"><span>İlk aktarım</span><strong>Bekleniyor</strong></li>
+        </ul>
+        <button type="button" class="ufuk-status-btn" data-ufuk-open-conn>Bağlantıyı kontrol et</button>
+      </section>`);
+    }
+    statusSlot.innerHTML = cards.join("");
+    statusSlot.hidden = cards.length === 0;
+  }
   document.getElementById("ufuk-notifications").addEventListener("click", event => {
     // Belgedeki dışarı tıklama işleyicisi çekmeceyi aynı anda kapatmasın.
     event.stopPropagation();
@@ -52,17 +191,23 @@ window.VitalArcUfuk = (() => {
     hydration();
     clearInterval(timer);
     observer.disconnect();
-    lastKey = recordDay = score = null;
+    lastKey = recordDay = score = lastRows = null;
     scene.replaceChildren();
     if (!on) {
       if (week.parentElement === horizon) document.getElementById("home-readiness-hero").prepend(week);
       delete header.dataset.phase;
+      if (statusSlot) {
+        statusSlot.hidden = true;
+        statusSlot.replaceChildren();
+      }
       return;
     }
     horizon.append(week);
     observer.observe(horizon);
+    syncPresetUi();
     timer = setInterval(update, 60000);
     update();
+    renderStatusCards();
   }
 
   // Sabit dağılım sayesinde her çizimde ağaçlar ve yağış aynı noktadan başlar.
@@ -118,15 +263,17 @@ window.VitalArcUfuk = (() => {
       return;
     }
     const hour = getIstanbulHour();
-    const phase = hour < 6 || hour >= 20 ? "night" : hour < 10 ? "morning" : hour < 17 ? "day" : "evening";
+    const preset = getPreset();
+    const fixed = preset !== "auto" ? PRESETS[preset] : null;
+    const phase = fixed ? fixed.phase : (hour < 6 || hour >= 20 ? "night" : hour < 10 ? "morning" : hour < 17 ? "day" : "evening");
     const code = Number(GarminThemeEngine.getLiveWeather()?.weather_code ?? NaN);
-    const weather = !Number.isFinite(code) ? "unknown" : (code>=71 && code<=77 || code===85 || code===86) ? "snow" :
-      code>=51 ? "rain" : code>=2 ? "cloudy" : "clear";
-    const land = ["lake","coast","forest"][Math.floor(Date.parse(date)/86400000)%3];
+    const weather = fixed ? fixed.weather : (!Number.isFinite(code) ? "unknown" : (code>=71 && code<=77 || code===85 || code===86) ? "snow" :
+      code>=51 ? "rain" : code>=2 ? "cloudy" : "clear");
+    const land = fixed ? fixed.land : ["lake","coast","forest"][Math.floor(Date.parse(date)/86400000)%3];
     header.dataset.phase = phase;
     scene.dataset.energy = score == null ? "neutral" : score>=80 ? "high" : score>=60 ? "balanced" : "low";
     scene.dataset.weather = weather;
-    const key = [phase,land,weather].join("-");
+    const key = [preset,phase,land,weather].join("-");
     if (key === lastKey) return;
     lastKey = key;
     scene.dataset.land = land;
@@ -135,8 +282,10 @@ window.VitalArcUfuk = (() => {
 
   function render(today, rows) {
     recordDay = getIstanbulTodayIso();
+    lastRows = Array.isArray(rows) ? rows : [];
     score = Number.isFinite(today?.readiness_score) ? Math.round(today.readiness_score) : null;
     update();
+    renderStatusCards({ rows: lastRows });
     if (score == null) return;
     const status = readinessLabel(score);
     const prior = Array.from({length:7}, (_,i) => rows.find(r => r.log_date===shiftIsoDate(recordDay,-1-i)));
@@ -154,5 +303,7 @@ window.VitalArcUfuk = (() => {
   }
 
   document.addEventListener("visibilitychange", update);
-  return { activate, update, render, hydration };
+  window.addEventListener("online", () => renderStatusCards());
+  window.addEventListener("offline", () => renderStatusCards());
+  return { activate, update, render, hydration, getPreset, setPreset, renderStatusCards };
 })();

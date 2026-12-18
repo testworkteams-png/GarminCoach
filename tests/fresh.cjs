@@ -733,6 +733,78 @@ const fs = require("node:fs");
       window.openProfileTab("dashboard");
       GarminAdmin.initForUser(null,null,null,null);
     });
+    if (!(await owner())) throw Error("Ufuk v420 oturumu");
+    await page.evaluate(async () => {
+      const check = (v, msg) => { if (!v) throw Error(msg); };
+      document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+      window.openProfileTab("dashboard");
+      const savedRows = state.biometrics;
+      const savedBrand = state.settings?.watch_brand;
+      const savedConnected = state.settings?.garmin_connected;
+      try {
+        // 110 · İlk eşitleme
+        state.settings.watch_brand = "garmin";
+        state.settings.garmin_connected = true;
+        VitalArcFresh.week([]);
+        for (const mode of ["weather_sunny", "classic"]) {
+          document.documentElement.dataset.theme = mode;
+          const syncCard = document.querySelector('[data-ufuk-prop="110"]');
+          check(syncCard && syncCard.offsetWidth > 0, "110 kartı görünür " + mode);
+          check(syncCard.textContent.includes("Saatinden veri bekliyoruz"), "110 başlık " + mode);
+          check(syncCard.querySelectorAll(".ufuk-sync-steps li").length === 3, "110 3 adım " + mode);
+          check(document.documentElement.scrollWidth <= innerWidth, "110 taşma " + mode);
+        }
+        // 111 · Çevrimdışı
+        const sampleRows = savedRows.length ? savedRows : [{
+          log_date: getIstanbulTodayIso(),
+          sleep_seconds: 26100,
+          steps: 8420
+        }];
+        VitalArcFresh.week(sampleRows);
+        check(!document.querySelector('[data-ufuk-prop="110"]'), "110 veri gelince gizlenir");
+        VitalArcUfuk.renderStatusCards({ offline: true, rows: sampleRows });
+        for (const mode of ["weather_sunny", "classic"]) {
+          document.documentElement.dataset.theme = mode;
+          const offCard = document.querySelector('[data-ufuk-prop="111"]');
+          check(offCard && offCard.offsetWidth > 0, "111 kartı görünür " + mode);
+          check(offCard.textContent.includes("Son verilerin burada") && offCard.textContent.includes("Uyku") && offCard.textContent.includes("Adım"), "111 içerik " + mode);
+          check(document.documentElement.scrollWidth <= innerWidth, "111 taşma " + mode);
+        }
+        VitalArcUfuk.renderStatusCards({ offline: false, rows: sampleRows });
+        check(!document.querySelector('[data-ufuk-prop="111"]'), "111 çevrimiçi olunca gizlenir");
+
+        // 118 · Manzara seçimi
+        openMeSettings("general");
+        const picker = document.getElementById("ufuk-scene-picker");
+        const scene = document.getElementById("ufuk-scene");
+        const header = document.getElementById("telemetry-ribbon");
+        check(picker && picker.offsetWidth > 0, "118 seçici Ufukta görünür");
+        picker.querySelector('[data-ufuk-preset="rain"]').click();
+        check(scene.dataset.land === "forest" && scene.dataset.weather === "rain" && header.dataset.phase === "evening", "118 yağmur sahnesi");
+        check(localStorage.getItem("va_ufuk_scene_preset") === "rain", "118 yağmur kayıtlı");
+        picker.querySelector('[data-ufuk-preset="dark_lake"]').click();
+        check(scene.dataset.land === "lake" && header.dataset.phase === "night", "118 koyu göl sahnesi");
+        picker.querySelector('[data-ufuk-preset="auto"]').click();
+        check(localStorage.getItem("va_ufuk_scene_preset") === "auto", "118 otomatik sıfırlandı");
+        for (const mode of ["weather_sunny", "classic"]) {
+          document.documentElement.dataset.theme = mode;
+          check(document.documentElement.scrollWidth <= innerWidth, "118 taşma " + mode);
+        }
+        // Fresh ve Profesyonel'de gizli kalmalı
+        document.querySelector('#fresh-picker [data-family="fresh"]').click();
+        check(getComputedStyle(picker).display === "none", "118 Fresh'te gizli");
+        check(getComputedStyle(document.getElementById("ufuk-status-slot")).display === "none", "110/111 Fresh'te gizli");
+        document.querySelector('#fresh-picker [data-family="professional"]').click();
+        check(getComputedStyle(picker).display === "none", "118 Profesyonel'de gizli");
+        document.querySelector('#fresh-picker [data-family="fresh"]').click();
+      } finally {
+        state.settings.watch_brand = savedBrand;
+        state.settings.garmin_connected = savedConnected;
+        localStorage.setItem("va_ufuk_scene_preset", "auto");
+        VitalArcFresh.week(savedRows);
+        window.openProfileTab("dashboard");
+      }
+    });
     await require("./fresh-mobile.cjs")(page,owner);
     assert.deepEqual(errors, []);
     console.log("Fresh görünüm kontrolleri geçti.");

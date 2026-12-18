@@ -536,6 +536,7 @@
           <div class="readiness-tick-ruler" id="hero-readiness-ruler" aria-hidden="true"></div>
           <p class="readiness-hero-verdict" id="hero-readiness-verdict">Günlük hazırlık özeti hazırlanıyor</p>
         </div>
+        <div id="ufuk-status-slot" class="ufuk-only" hidden></div>
 
         <!-- v226 — Bugün için 3 adım (today-steps.js) -->
         <section class="card ts-card hidden" id="home-today-steps" aria-label="Bugün için 3 adım" aria-live="polite"></section>
@@ -2146,6 +2147,19 @@
                     <p class="ufuk-only ufuk-about">Manzara saate ve hava durumuna göre değişir. Hazırlık puanın renklerin canlılığını belirler.</p>
                     <label class="fresh-only"><input type="checkbox" id="fresh-show-signature" /> İmza başlığını göster</label>
                     <label class="ufuk-only"><input type="checkbox" id="ufuk-effects" /> Manzara efektleri</label>
+                    <div id="ufuk-scene-picker" class="ufuk-only ufuk-scene-picker" data-ufuk-prop="118">
+                      <div class="ufuk-scene-picker-head">
+                        <span class="st-toggle-title">Manzara seçimi</span>
+                        <span class="ufuk-scene-picker-sub" id="ufuk-scene-preset-note">Saate ve havaya göre otomatik</span>
+                      </div>
+                      <div class="ufuk-scene-grid" role="radiogroup" aria-label="Manzara seçimi">
+                        <button type="button" class="ufuk-scene-opt" role="radio" aria-checked="true" data-ufuk-preset="auto"><i class="ufuk-swatch" data-swatch="auto" aria-hidden="true"></i><span>Otomatik</span></button>
+                        <button type="button" class="ufuk-scene-opt" role="radio" aria-checked="false" data-ufuk-preset="lake"><i class="ufuk-swatch" data-swatch="lake" aria-hidden="true"></i><span>Göl</span></button>
+                        <button type="button" class="ufuk-scene-opt" role="radio" aria-checked="false" data-ufuk-preset="dark_lake"><i class="ufuk-swatch" data-swatch="dark_lake" aria-hidden="true"></i><span>Koyu göl</span></button>
+                        <button type="button" class="ufuk-scene-opt" role="radio" aria-checked="false" data-ufuk-preset="dawn"><i class="ufuk-swatch" data-swatch="dawn" aria-hidden="true"></i><span>Şafak</span></button>
+                        <button type="button" class="ufuk-scene-opt" role="radio" aria-checked="false" data-ufuk-preset="rain"><i class="ufuk-swatch" data-swatch="rain" aria-hidden="true"></i><span>Yağmur</span></button>
+                      </div>
+                    </div>
                   </div>
                   <div class="toggle-row">
                     <div class="st-toggle-copy">
