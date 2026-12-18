@@ -30,6 +30,7 @@ window.VitalArcUfuk = (() => {
   document.querySelectorAll("[data-ufuk-target]").forEach(button => {
     button.addEventListener("click", () => {
       const section = document.getElementById(button.dataset.ufukTarget);
+      document.getElementById("alerts-drawer").classList.add("hidden");
       openMeSettings("general");
       if (section.tagName === "DETAILS") section.open = true;
       section.scrollIntoView({ block: "start", behavior: "instant" });

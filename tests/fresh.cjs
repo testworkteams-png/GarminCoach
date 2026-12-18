@@ -177,6 +177,22 @@ const fs = require("node:fs");
             fits("profil",q("#btn-profile-menu"));
           }
           setup.classList.toggle("hidden",hidden);
+          const savedRows = state.biometrics;
+          state.biometrics = [
+            {...savedRows[0],log_date:getIstanbulTodayIso(),red_flags:[{metric:"RHR",severity:"WARN",value:60,threshold:55}]},
+            {log_date:shiftIsoDate(getIstanbulTodayIso(),-1),red_flags:[{metric:"HRV",value:44,threshold:49}]}
+          ];
+          renderDashboard();
+          q("#btn-alerts-toggle").click();
+          fits("ikazlar",q("#alerts-drawer"));
+          q(".ufuk-past-alerts summary").click();
+          fits("önceki ikazlar",q(".ufuk-past-alerts"));
+          if (!q(".ufuk-past-alerts").innerText.includes("HRV") || q("#alerts-count-badge").textContent!=="1")
+            throw Error("Ufuk · geçmiş ikaz ayrımı");
+          q("#alerts-drawer [data-ufuk-target]").click();
+          if (q("#alerts-drawer").offsetWidth || !q("#st-thresholds-acc").open) throw Error("Ufuk · ikazdan eşiklere");
+          state.biometrics = savedRows;
+          renderDashboard();
           for (const tab of ["workouts","weekly","body","bp","me","health"]) {
             openProfileTab(tab);
             fits(tab,q("#tab-"+tab));
@@ -197,7 +213,7 @@ const fs = require("node:fs");
           for (const target of ["st-location-card","st-thresholds-acc"]) {
             openProfileTab("me");
             q("#fresh-menu [data-me-page=personal]").click();
-            const button = q("[data-ufuk-target="+target+"]");
+            const button = q("#fresh-personal [data-ufuk-target="+target+"]");
             fits(target+" kısayolu",button);
             button.click();
             fits(target,q("#"+target));

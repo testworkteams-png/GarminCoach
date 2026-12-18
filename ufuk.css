@@ -492,3 +492,19 @@ html[data-ufuk] #fh-detail .fh-tabs button { min-height: 44px; border-radius: 12
 html[data-ufuk] :is(#notif-drawer,#alerts-drawer) .notif-item { padding: 12px; border: 0; border-radius: 16px; margin-block: 8px; }
 html[data-ufuk] :is(#notif-drawer,#alerts-drawer) .notif-item-title { font: var(--ufuk-control); }
 html[data-ufuk] :is(#notif-drawer,#alerts-drawer) .notif-item-meta { font: var(--ufuk-note); }
+
+html[data-ufuk] #alerts-drawer .notif-drawer-head { padding-block: 6px; font: var(--ufuk-label); }
+html[data-ufuk] #alerts-drawer-date { font: var(--ufuk-note); color: var(--sea-muted); }
+html[data-ufuk] #alerts-drawer-list .fa-card { margin: 0; padding: 14px; }
+html[data-ufuk] #alerts-drawer-list .fa-head span { color: var(--sea-ink); }
+html[data-ufuk] #alerts-drawer-list .is-crit .fa-head span { color: var(--ufuk-heart); }
+html[data-ufuk] .ufuk-past-alerts { padding-inline: 12px; font: var(--ufuk-control); }
+html[data-ufuk] .ufuk-past-alerts summary { padding-block: 12px; color: var(--sea-accent); cursor: pointer; }
+html[data-ufuk] .ufuk-past-alerts section { padding-block: 10px; border-top: 1px solid var(--sea-line); }
+html[data-ufuk] #fs-coach-panel .chip-group { flex-wrap: wrap; }
+html[data-ufuk] #fs-coach-panel :is(.chip,.btn,input) { min-height: 44px; font: var(--ufuk-control); }
+html[data-ufuk] #fs-coach-panel .chip { background: var(--sea-mint); color: var(--sea-accent); border: 0; }
+html[data-ufuk] #coach-question-input { min-width: 0; background: var(--sea-bg); color: var(--sea-ink); }
+html[data-ufuk] #coach-chat-reply { background: var(--sea-mint); border: 0; font-size: .94rem; line-height: 1.5; }
+html[data-ufuk] #coach-chat-reply > div:first-child { flex-wrap: wrap; }
+html[data-ufuk] #coach-chat-reply :is(.badge,.btn) { white-space: normal; max-width: 100%; }

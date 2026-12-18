@@ -51,6 +51,14 @@ module.exports = async page => {
         if (!hero.width || !water.width || kpis.left<=hero.left || kpis.right>=hero.right || water.top<=hero.bottom ||
             document.documentElement.scrollWidth>innerWidth) throw Error("Ufuk seans kartları "+innerWidth+" "+t);
         closeWorkoutDetail();
+        openProfileTab("weekly");
+        switchCeoMode("daily");
+        document.querySelector('[data-fs="coach"][data-val="coach-question-input"]').click();
+        const chat = document.querySelector("#fs-coach-panel .chat-input-row");
+        if (!chat.offsetWidth || chat.scrollWidth>chat.clientWidth+1 || document.documentElement.scrollWidth>innerWidth)
+          throw Error("Ufuk koç sohbeti "+innerWidth+" "+t);
+        switchCeoMode("weekly");
+        openProfileTab("workouts");
       },theme);
     }
   }

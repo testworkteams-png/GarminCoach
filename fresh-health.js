@@ -517,6 +517,13 @@ window.VitalArcHealthDetail = (() => {
     host.innerHTML = groups.map((g,i)=>`<section class="fm-card fa-card${g.crit?" is-crit":""}">`+
       `<header class="fa-head"><b>${e(alertTitle(g))}</b><span>${g.crit?"Kritik":"Dikkat"}</span></header>`+alertBody(g)+
       `<button type="button" class="fr-item" data-ack="${i}">${reviewed.has(i)?"İncelendi · Geri al":"Anladım"}</button></section>`).join("");
+    if (document.documentElement.hasAttribute("data-ufuk")) {
+      const previous = state.biometrics.slice(1).filter(day=>Array.isArray(day.red_flags) && day.red_flags.length);
+      if (previous.length) host.insertAdjacentHTML("beforeend",`<details class="ufuk-past-alerts"><summary>Önceki ikazlar · ${previous.length} gün</summary>`+
+        previous.map(day=>`<section><b>${e(fmtDateDmy(day.log_date))}</b>`+
+          day.red_flags.map(f=>METRIC[String(f.metric).toUpperCase()] ? metricRow(f) : `<p>${e(f.message || "Eşik uyarısı")}</p>`).join("")+
+          "</section>").join("")+"</details>");
+    }
     host.onclick = ev => {
       const id = ev.target.dataset.ack;
       if (id==null || signature!==sig || !VitalArcFresh.active()) return;
