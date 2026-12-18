@@ -152,6 +152,18 @@
   }
 
   const winner = () => podium?.find(r=>r.rank===1);
+  function personalSteps(start) {
+    const days = Array.from({length:7},(_,i)=>{
+      const date = shiftIsoDate(start,i);
+      return {date,steps:state.biometrics?.find(r=>r.log_date===date)?.steps};
+    });
+    const max = Math.max(1,...days.map(d=>Number.isFinite(d.steps)?d.steps:0));
+    return `<section class="ufuk-steps"><b>Günlük adımların</b><p>Kişisel kayıtların yarış sonucundan farklı olabilir.</p>`+
+      days.map(({date,steps})=>{
+        const known = Number.isFinite(steps);
+        return `<div><span>${fmtDateDmy(date).slice(0,5)}</span><i aria-hidden="true" style="width:${known?steps/max*100:0}%"></i><strong>${known?fmt(steps):"—"}</strong></div>`;
+      }).join("")+"</section>";
+  }
   function resultHtml() {
     if (!podium) return `<section class="fm-card">Sonuçlar alınamadı.${button("retry","Yenile")}${button("race","Piste dön")}</section>`;
     const start = podium[0]?.week_start;
@@ -167,6 +179,7 @@
         <div class="fc-podium">${places}</div></div>`:"<p>Kesinleşmiş sonuç bulunamadı.</p>"}
       ${start && start!==latest?"<p>Bu sonuç daha eski bir haftaya ait.</p>":""}
       <p>Sonuçlar pazartesi 09.00 TSİ’de hazırlanır. Kupa için en az iki katılımcı ve pozitif lider toplamı gerekir. Eşitlikte önce katılan öndedir.</p>
+      ${start && document.documentElement.hasAttribute("data-ufuk") ? personalSteps(start) : ""}
       ${winner()?.is_me ? button("poster","Kartımı önizle") : ""}
       ${shareOpen && winner()?.is_me ? `<canvas width="900" height="900" aria-label="VitalArc haftalık şampiyonluk kartı"></canvas>
         <label class="ch-consent"><input type="checkbox" id="fc-steps" autocomplete="off">Adımımı karta ekle</label>

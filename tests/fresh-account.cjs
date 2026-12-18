@@ -122,12 +122,19 @@ module.exports = async function checkAccount(page) {
     });
     VitalArcAccountDelete.checkPending();
     VitalArcAccountDelete.open();
-    check($("fa-delete-row").classList.contains("hidden") && !$("account-delete-modal").classList.contains("open"), "Sahip korunuyor");
+    check($("fa-delete-row").classList.contains("hidden") && $("ufuk-delete-options").classList.contains("hidden") && !$("account-delete-modal").classList.contains("open"), "Sahip korunuyor");
     owner = false;
     settings.role = "admin";
     VitalArcAccountDelete.checkPending();
-    check($("fa-delete-row").classList.contains("hidden"), "Yönetici korunuyor");
+    check($("fa-delete-row").classList.contains("hidden") && $("ufuk-delete-options").classList.contains("hidden"), "Yönetici korunuyor");
     settings.role = "user";
+    VitalArcAccountDelete.checkPending();
+    check(!$("ufuk-delete-options").classList.contains("hidden"), "Üye silme seçenekleri");
+    $("ufuk-delete-options").click();
+    check($("account-delete-modal").classList.contains("open") && $("acct-del-submit").disabled &&
+      $("fa-grace").querySelectorAll("span").length===7, "Silme öncesi onay ve takvim");
+    document.querySelector(".acct-del-actions [data-acct-del=close]").click();
+    check(!$("account-delete-modal").classList.contains("open") && !calls, "Talep göndermeden vazgeç");
     settings.deletion_requested_at = trial(-8 * 86400000);
     VitalArcAccountDelete.checkPending();
     check($("acct-pending-cancel").disabled, "Yedi gün geçti");

@@ -524,3 +524,23 @@ html[data-ufuk] #lab-bp-doctor :is(.is-part,.is-now) {
 html[data-ufuk] #lab-bp-doctor .btn { min-height: 44px; }
 html[data-ufuk] #ecg-sheet-card .bpdoc-times { grid-template-columns: repeat(2,minmax(0,1fr)); }
 html[data-ufuk] #ecg-sheet-card .bpdoc-times input { min-width: 0; width: 100%; }
+
+html[data-ufuk] #ch-root .fc-result { background: var(--sea-mint); color: var(--sea-ink); }
+html[data-ufuk] #ch-root .fc-win { color: var(--sea-accent); }
+html[data-ufuk] #ch-root .fc-podium strong { background: var(--sea-card); color: var(--sea-ink); }
+html[data-ufuk] #ch-root .fc-podium div:nth-child(2) strong { background: var(--sea-accent); color: var(--sea-bg); }
+html[data-ufuk] .ufuk-steps { margin-block: 16px; font: var(--ufuk-label); }
+html[data-ufuk] .ufuk-steps p { color: var(--sea-muted); font: var(--ufuk-note); }
+html[data-ufuk] .ufuk-steps div {
+  display: grid; grid-template-columns: 3.5em 1fr 5em; align-items: center; gap: 8px;
+  min-height: 34px; font: var(--ufuk-control); font-variant-numeric: tabular-nums;
+}
+html[data-ufuk] .ufuk-steps strong { text-align: right; }
+html[data-ufuk] .ufuk-steps i { height: 8px; border-radius: 4px; background: var(--sea-accent); }
+html[data-ufuk] #account-delete-modal .acct-del-card > [data-acct-del="archive"] { display: none; }
+html[data-ufuk] .ufuk-review { display: grid; gap: 6px; margin-block: 14px; }
+html[data-ufuk] .ufuk-review button {
+  display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 8px 12px;
+  border: none; border-radius: 12px; background: var(--sea-bg); color: var(--sea-ink); font: var(--ufuk-control);
+}
+html[data-ufuk] .ufuk-review button::after { content: "›"; color: var(--sea-accent); }

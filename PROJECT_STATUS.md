@@ -5,7 +5,7 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Yerel web v408** · `sw.js` → `vitalarc-shell-v408`, `app-updater.js` → `v408`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
+- **Yerel web v409** · `sw.js` → `vitalarc-shell-v409`, `app-updater.js` → `v409`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
@@ -52,12 +52,14 @@
 
 ##### “Kaldığımız yerden devam et” — Ufuk Android
 
-Aynı Mac'teki mevcut çalışma klasörünü kullan. Son uygulama sürümü v408. Yerel değişiklikler henüz yayımlanmadı. Önce Git durumunu ve aşağıdaki raporu incele. Ufuk'u açık ve koyu modda Figma ile karşılaştırmaya devam et. Profesyonel, Fresh ve tüm mevcut işlevleri koru. Ufuk manzaraları saat, hava durumu ve enerjiye göre otomatik değişiyor.
+Aynı Mac'teki mevcut çalışma klasörünü kullan. Son uygulama sürümü v409. Yerel değişiklikler henüz yayımlanmadı. Önce Git durumunu ve aşağıdaki raporu incele. Ufuk'u açık ve koyu modda Figma ile karşılaştırmaya devam et. Profesyonel, Fresh ve tüm mevcut işlevleri koru. Ufuk manzaraları saat, hava durumu ve enerjiye göre otomatik değişiyor.
 
 - [Figma tasarım dosyası](https://www.figma.com/design/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?node-id=13-10823) · [Açık prototip](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=13%3A10813&node-id=13-10823&scaling=scale-down&hide-ui=1) · [Koyu prototip](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=13%3A10813&node-id=13-11028&scaling=scale-down&hide-ui=1)
 - [Yerel v405 karşılaştırma raporu](.local-reports/Ufuk-v405-Karsilastirma.html) bu Mac'te tarayıcıda açılır. Rapor Git dışında tutuluyor. 119 ekranın her iki Figma karesine bağlantı ve 162 emülatör görüntüsü içeriyor. 81 çiftin 12'si kısmi. Görüntü alınması tüm işlemlerin doğrulandığı anlamına gelmiyor.
 
-**18 Aralık · Ufuk v408** — [Yerel Uyku ve Doktor raporu](.local-reports/Ufuk-v408-Uyku-Doktor.html) iki modda 8 görüntü içeriyor. 26 Sağlık → Uyku → Ritim, seçilen tarihle biten 7/30/90 günde yüklü geceleri kullanır. Hafta sonu uyanılan güne göre belirlenir. Eksik saatler ortalamaya girmez, saat başına en az iki kayıt gerekir. 29 Kalp sağlığı → Tansiyon → Haftalık plan. Başlatınca plan tablosu ortalanır. Pixel 7 emülatöründe iki modda plan başlatıldı ve bitirildi, örnek sabah ve akşam kayıtlarıyla tam ve kısmi dilimler sınandı. Kayıtlı Figma katman adları esas alındı. Gerçek hesap, fiziksel cihaz ve bildirim teslimi sınanmadı. Sırada 56 ve 75 var.
+**18 Aralık · Ufuk v409** — [Yerel Kürsü ve Hesap raporu](.local-reports/Ufuk-v409-Kursu-Hesap.html) iki modda 10 görüntü içeriyor. 56 sentetik sıralamayla ikinci sıra ve şampiyon kartı kontrol edildi. Kürsü toplamları sunucudan, sonuç başlangıcından itibaren yedi günlük kişisel adımlar yalnız yüklü biyometriden gelir. Günlük değerler yarışın resmî dökümü değildir. 75 üye hesabında Önce incele bağlantıları arşiv, cihazlar ve veri seçimini açıyor. Korumalı hesapta kısayol gizli. İptal takvimi, boş onay ve Vazgeç sınandı. Paylaşım, indirme ve silme talebi yok. Figma için kayıtlı katman adları kullanıldı. Fiziksel cihaz ve gerçek hesap bekliyor. Sırada 89 ve 90 var.
+
+**18 Aralık · Ufuk v408** — [Yerel Uyku ve Doktor raporu](.local-reports/Ufuk-v408-Uyku-Doktor.html) iki modda 8 görüntü içeriyor. 26 Sağlık → Uyku → Ritim, seçilen tarihle biten 7/30/90 günde yüklü geceleri kullanır. Hafta sonu uyanılan güne göre belirlenir. Eksik saatler ortalamaya girmez, saat başına en az iki kayıt gerekir. 29 Kalp sağlığı → Tansiyon → Haftalık plan. Başlatınca plan tablosu ortalanır. Pixel 7 emülatöründe iki modda plan başlatıldı ve bitirildi, örnek sabah ve akşam kayıtlarıyla tam ve kısmi dilimler sınandı. Kayıtlı Figma katman adları esas alındı. Gerçek hesap, fiziksel cihaz ve bildirim teslimi sınanmadı.
 
 **18 Aralık · Ufuk v407** — [Yerel İkazlar ve Koç raporu](.local-reports/Ufuk-v407-Ikaz-Koc.html) iki modda 10 görüntü içeriyor. 08 etkin ikaz çekmecesinde Eşik ayarları ve yüklü önceki günlerin ölçüm ikazları var. Geçmiş etkin sayaca ve onaya dahil değil. Dinlenik nabız, inceleme, geri alma ve eşiklere geçiş Pixel 7 emülatöründe sınandı. 10 Özet, Ölçümler ve Sohbet kontrol edildi. Serbest soru yerel Edge üzerinden kural tabanlı yanıt aldı ve öneriden Antrenman planına geçildi. Harici YZ, gerçek hesap ve fiziksel cihaz sınanmadı. Figma karşılaştırması kayıtlı katman adlarıyla sınırlı.
 
@@ -65,7 +67,7 @@ Aynı Mac'teki mevcut çalışma klasörünü kullan. Son uygulama sürümü v40
 
 **Sıradaki işler** — Numaralar rapordaki ekran kimlikleriyle eşleşir.
 
-1. **Kısmi · sıradaki 6** — 56 Kürsü, 75 Hesap silme seçenekleri, 89 dolu haftalık rapor, 90 iki saat karşılaştırması, 91 veri indirme ve 92 PDF önizlemesini kontrol et. Gerçek hesap silme veya dışarıya paylaşım yapma.
+1. **Kısmi · sıradaki 4** — 89 dolu haftalık rapor, 90 iki saat karşılaştırması, 91 veri indirme ve 92 PDF önizlemesini kontrol et. Gerçek hesap silme veya dışarıya paylaşım yapma.
 2. **Açık (25)** — Uygun test profiliyle 35 Döngü, 77 Saat önceliği ve 79 Tartı aktarımı. Sentetik EKG, tahlil ve tekrarlı kayıtla 45, 48, 50, 53. Grup işlemleri 58–59, giriş ve ilk kurulum 93–100, yetkili yerel test hesabıyla yönetim 101–108.
 3. **Öneri (10)** — 109–118 Figma fikirlerini ayrı değerlendir. Yeni özellik kapsamını kullanıcıyla netleştir.
 4. Her düzeltmeyi iki modda tekrar sına ve sonuçları bu devre yaz. Yerel testlerde yalnız sentetik hesapları kullan. Fiziksel cihaz ve gerçek hesap testi bekliyor. “Devam et” yayın veya beta yetkisi vermez. Web, APK, Edge ve gerçek hesaba beta erişimi için ayrı onay gerekir.
@@ -999,6 +1001,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **18 Aralık 2026 · Yerel v409 · Ufuk Kürsü ve hesap seçenekleri** — Kişisel adım dökümü, kürsü renkleri ve silme öncesi inceleme bağlantıları eklendi. `tests/fresh-challenge.cjs` sonuç haftası ile eksik/sıfır ayrımını, `tests/fresh-account.cjs` korumalı hesap, takvim ve vazgeçmeyi sınar. `npm run check` ve `npm run test:web` geçti. Yayın yok.
 
 - **18 Aralık 2026 · Yerel v408 · Ufuk uyku ritmi ve doktor takibi** — Ritim sekmesi, haftalık planın başlatma sonrası görünümü ve Ufuk renkleri. `tests/fresh.cjs` gece yarısı, eksik saat, dönem seçimi ve 14 ölçüm dilimini iki modda sınar. `npm run check` ve `npm run test:web` geçti. Yayın yok.
 

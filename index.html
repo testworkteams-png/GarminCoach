@@ -2732,7 +2732,7 @@
               <button type="button" data-fa-target="st-identity">Hesabım</button>
               <button type="button" data-fa-target="st-plan-section">Üyeliğim</button>
               <button type="button" data-fa-target="st-app-version-section">Sürüm</button>
-              <button type="button" class="ufuk-only" data-fa-target="fa-delete-row">Hesap silme seçenekleri</button>
+              <button type="button" class="ufuk-only hidden" id="ufuk-delete-options" data-acct-del="open">Hesap silme seçenekleri</button>
             </nav>
             <div class="fresh-only fm-card"><b>Paylaşım ve indirme</b>
               <p>Mücadele grubuna katılırsan ilk adın ve adımların görünür. Aynı adda soyadının baş harfi eklenebilir.</p>
@@ -3443,6 +3443,12 @@
         </div>
         <button type="button" class="va-close-btn" data-acct-del="close" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
+      <section class="ufuk-only ufuk-review">
+        <strong>Önce incele</strong>
+        <button type="button" data-acct-del="records">Kayıtlarım</button>
+        <button type="button" data-acct-del="connections">Bağlantılarım</button>
+        <button type="button" data-acct-del="archive">Verilerimi indir</button>
+      </section>
       <ul class="acct-del-list">
         <li>Hesabın hemen kapanır, bildirim almazsın.</li>
         <li>7 gün sonra tüm verilerin kalıcı silinir: saat ve uyku kayıtları, antrenmanlar, tansiyon, EKG, tahliller, ilaçlar, tartı ölçümleri ve raporlar.</li>

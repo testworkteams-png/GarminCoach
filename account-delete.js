@@ -72,6 +72,7 @@
     document.querySelector(".acct-del-pw-google")?.classList.toggle("hidden", !noPw);
     validate();
     $("account-delete-modal")?.classList.add("open");
+    $("account-delete-modal").querySelector(".acct-del-card").scrollTop = 0;
   }
 
   function closeDelete() {
@@ -111,8 +112,10 @@
   // Oturum açıkken ayarlar her yüklendiğinde çağrılır: bekleyen silme varsa tam ekran pencere.
   function checkPending() {
     const at = deps?.getSettings?.()?.deletion_requested_at || null;
-    $("fa-delete-row").classList.toggle("hidden", Boolean(protectedAccount()));
-    if (protectedAccount()) closeDelete();
+    const locked = Boolean(protectedAccount());
+    $("fa-delete-row").classList.toggle("hidden", locked);
+    $("ufuk-delete-options").classList.toggle("hidden", locked);
+    if (locked) closeDelete();
     $("fa-cancel-error").textContent = "";
     const modal = $("account-pending-modal");
     if (!modal) return;
@@ -157,6 +160,11 @@
     if (!el) return;
     const act = el.getAttribute("data-acct-del");
     if (act === "open") openDelete();
+    else if (act === "records" || act === "connections") {
+      closeDelete();
+      if (act === "records") window.openProfileTab("archive");
+      else window.openMeSettings("connections");
+    }
     else if (act === "archive") {
       closeDelete();
       const selection = $("fm-export");
