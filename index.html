@@ -2835,6 +2835,7 @@
                     <div class="fresh-only">
                       <label>Dönem<select id="fm-period"><option value="0">Tüm dönemler</option><option value="30">30 gün</option><option value="90">90 gün</option><option value="365">1 yıl</option></select></label>
                       <p>CSV günlük ölçümleri, JSON seçtiğin bölümleri içerir. Profil günceldir. İlaç ve döngü kayıtlarında başlangıç tarihi esas alınır. Dönemde alımı olan ilaçlar da eklenir.</p>
+                      <button type="button" class="ufuk-only btn" data-bpdoc-act="report">Tansiyon raporunu önizle</button>
                       <button type="button" id="fm-pdf" class="btn">PDF için arşivi aç</button>
                     </div>
                     <label><input type="checkbox" value="profile" checked> Profil ve eşikler</label>
@@ -2848,6 +2849,7 @@
                   </details>
                 </div>
                 <div class="st-export-actions">
+                  <strong class="ufuk-only">Dosya biçimi</strong>
                   <button type="button" class="btn btn-sm" id="btn-export-csv" data-on-click="exportUserHealthData('csv')">CSV</button>
                   <button type="button" class="btn btn-sm" id="btn-export-json" data-on-click="exportUserHealthData('json')">JSON</button>
                 </div>

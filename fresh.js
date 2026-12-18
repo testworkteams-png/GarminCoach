@@ -494,7 +494,7 @@ window.VitalArcFresh = (() => {
     document.getElementById("btn-archive-pdf").scrollIntoView({block:"center"});
   });
   function archiveSummary() {
-    pdf.textContent = "PDF önizlemesi · "+(Number(period.value) || 30)+" gün";
+    pdf.textContent = (root.hasAttribute("data-ufuk") ? "PDF için arşivi aç · " : "PDF önizlemesi · ")+(Number(period.value) || 30)+" gün";
     if (active()) archive.querySelector("summary").textContent =
       "JSON · "+period.selectedOptions[0].textContent+" · "+archive.querySelectorAll("input:checked").length+" bölüm seçili";
   }

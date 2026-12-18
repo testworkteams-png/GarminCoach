@@ -922,7 +922,10 @@
             g.font="bold 32px sans-serif";
             g.fillText("VitalArc · Saatli ölçümler · TSİ",60,80);
             g.font="22px sans-serif";
-            g.fillText("Tarih ve saat                 mmHg             Nabız              Kaynak",60,135);
+            g.fillText("Tarih ve saat",60,135);
+            g.fillText("mmHg",340,135);
+            g.fillText("Nabız",520,135);
+            g.fillText("Kaynak",680,135);
           }
           const y = 185+(i%36)*((PH-250)/36);
           g.fillText(fmtIstanbulDateTime(r.measured_at),60,y,260);
@@ -938,17 +941,47 @@
       const filename = `tansiyon-raporu-${data.start}_${data.end}.pdf`;
       _lastReport = { blob, filename, auth };
       const thin = data.rows.length < 6;
+      const ufuk = document.documentElement.hasAttribute("data-ufuk");
+      const pressure = avg => avg ? avg.s+"/"+avg.d : "—";
       C().openSheet?.(`<div class="ecg-sheet-head"><div>
           <div class="ecg-sheet-kicker mono">Doktor raporu · ${esc(fmtDay(data.start))}–${esc(fmtDay(data.end))} · ${esc(data.periodLabel)}</div>
           <div class="ecg-sheet-title">${data.all ? `Ortalama ${data.all.s}/${data.all.d} mmHg` : "Rapor hazır"}</div>
         </div></div>
+        ${ufuk ? `<div class="ufuk-bp-summary">
+          <span>Sabah<strong>${pressure(data.morning)}</strong></span>
+          <span>Akşam<strong>${pressure(data.evening)}</strong></span>
+        </div>${data.dropFirst ? "<p>İlk ölçüm günü ortalamalara dahil değil.</p>" : ""}` : ""}
         ${thin ? `<div class="ecg-error">Bu dönemde yalnızca ${data.rows.length} ölçüm var; anlamlı bir ortalama için ${data.daily ? "7 günlük planı tamamlaman" : "daha uzun bir dönem seçmen ya da 7 günlük planı yapman"} önerilir.</div>` : ""}
+        ${ufuk && pages.length>1 ? `<div class="ufuk-pdf-pages">
+          <button type="button" class="btn" disabled>Önceki</button>
+          <span aria-live="polite">1 / ${pages.length}</span>
+          <button type="button" class="btn">Sonraki</button>
+        </div>` : ""}
         <img class="bpdoc-preview" src="${esc(dataUrl)}" alt="Rapor önizlemesi" />
         <div class="ecg-sheet-note">${timed ? pages.length+" sayfalık" : "Tek sayfalık"} PDF · ${data.rows.length} ölçüm · ${esc(String(Math.round(blob.size / 1024)))} KB. Rapor yalnızca sende kalır; paylaşmadıkça kimse göremez.</div>
         <div class="ecg-sheet-actions">
           <button type="button" class="btn btn-sm" data-bpdoc-act="report">Başka dönem</button>
           <button type="button" class="btn btn-sm btn-primary" data-bpdoc-act="deliver">${window.VitalArcApp?.openExternalUrl ? "PDF'i aç" : "PDF'i paylaş / indir"}</button>
         </div>`);
+      const nav = document.querySelector("#ecg-sheet-card .ufuk-pdf-pages");
+      if (nav) {
+        let page = 0;
+        const [prev,next] = nav.querySelectorAll("button");
+        const preview = nav.nextElementSibling;
+        function show(index) {
+          page = index;
+          prev.disabled = index === 0;
+          next.disabled = index === pages.length-1;
+          nav.querySelector("span").textContent = (index+1)+" / "+pages.length;
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (page === index) preview.src = reader.result;
+          };
+          reader.readAsDataURL(new Blob([pages[index].bytes],{type:"image/jpeg"}));
+        }
+        prev.addEventListener("click", () => show(page-1));
+        next.addEventListener("click", () => show(page+1));
+      }
     } catch (e) {
       C().openSheet?.(`<div class="ecg-sheet-head"><div><div class="ecg-sheet-title">Rapor hazırlanamadı</div></div></div>
         <div class="ecg-error">${esc(String(e?.message || e))}</div>

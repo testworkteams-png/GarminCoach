@@ -5503,6 +5503,7 @@ jobs:
           import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
           import androidx.activity.result.ActivityResultLauncher;
+          import androidx.activity.result.contract.ActivityResultContracts;
           import androidx.credentials.Credential;
           import androidx.credentials.CredentialManager;
           import androidx.credentials.CredentialManagerCallback;
@@ -5989,7 +5990,51 @@ jobs:
                   });
               }
 
+              private ActivityResultLauncher<Intent> exportLauncher;
+              private String pendingExport;
+
+              private void finishExport(androidx.activity.result.ActivityResult result) {
+                  String text = pendingExport;
+                  pendingExport = null;
+                  if (result.getResultCode() != RESULT_OK || text == null) return;
+                  Uri target = result.getData() == null ? null : result.getData().getData();
+                  if (target == null || !"content".equals(target.getScheme())) return;
+                  new Thread(() -> {
+                      try (java.io.OutputStream out = getContentResolver().openOutputStream(target, "wt")) {
+                          out.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                      } catch (Exception e) {
+                          exportToast("Dosya kaydedilemedi.");
+                          return;
+                      }
+                      exportToast("Dosya kaydedildi.");
+                  }).start();
+              }
+
+              private void exportToast(String message) {
+                  runOnUiThread(() -> android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show());
+              }
+
               public class AppUpdateBridge {
+                  @JavascriptInterface
+                  public void saveHealthExport(String name, String text) {
+                      if (text == null || name == null || !name.matches("[a-zA-Z0-9_-]+[.](csv|json)")) return;
+                      runOnUiThread(() -> {
+                          if (pendingExport != null) return;
+                          pendingExport = text;
+                          Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                              .addCategory(Intent.CATEGORY_OPENABLE)
+                              .setType(name.endsWith(".csv") ? "text/csv" : "application/json")
+                              .putExtra(Intent.EXTRA_TITLE, name);
+                          try {
+                              exportLauncher.launch(intent);
+                          } catch (Exception e) {
+                              pendingExport = null;
+                              exportToast("Dosya seçici açılamadı.");
+                          }
+                      });
+                  }
+
+
                   // v1.0.45 — Kısayollarım ana ekran widget'ı: web'in son çizdiği kartların anlık görüntüsü.
                   // v1.0.47 — Rutin sürüm: arka planda sessiz kurulum planla (Android 12+). Kod JS'ten metin olarak gelir.
                   @JavascriptInterface
@@ -6345,6 +6390,7 @@ jobs:
                       PermissionController.createRequestPermissionResultContract(),
                       granted -> HealthConnectHelper.onPermissionCallback(MainActivity.this, granted)
                   );
+                  exportLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::finishExport);
                   activeInstance = new WeakReference<>(this);
                   GarminNotifHelper.ensureChannels(this);
                   GarminNotifHelper.clearStaleUpdateNotifications(this);

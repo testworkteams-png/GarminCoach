@@ -10134,6 +10134,11 @@ window.resetBiometricThresholds = function () {
 };
 
 function downloadTextBlob(filename, mimeType, content) {
+  if (window.VitalArcApp?.saveHealthExport) {
+    window.VitalArcApp.saveHealthExport(filename, content);
+    return;
+  }
+  if (window.VitalArcApp?.openExternalUrl) throw Error("Dosyayı kaydetmek için uygulamayı güncelle veya web sürümünü kullan.");
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

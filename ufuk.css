@@ -556,3 +556,26 @@ html[data-ufuk] :is(#ufuk-week-pair,.ufuk-watch-week) p { font: var(--ufuk-note)
 html[data-ufuk] #ecg-sheet-card .ufuk-watch-week { background: var(--sea-mint); border: 0; border-radius: 16px; padding: 14px; }
 html[data-ufuk] #ecg-sheet-card .ufuk-watch-week p { margin: 6px 0 0; }
 html[data-ufuk] #ecg-sheet-card .fh-pair summary { min-height: 44px; padding-block: 12px; }
+
+html[data-ufuk] #fm-export { margin-top: 8px; }
+html[data-ufuk] #fm-export summary { min-height: 44px; font: var(--ufuk-control); }
+html[data-ufuk] #fm-export label { border-top: 1px solid var(--sea-line); font: var(--ufuk-control); }
+html[data-ufuk] #fm-export p { color: var(--sea-muted); font: var(--ufuk-note); }
+html[data-ufuk] #fm-export .btn { white-space: normal; min-height: 44px; margin-block: 4px; width: 100%; }
+html[data-ufuk] #fm-export input { flex-shrink: 0; accent-color: var(--sea-accent); }
+html[data-ufuk] #fm-period { margin-left: auto; }
+html[data-ufuk] #st-panel-account .st-export-actions:has(#btn-export-csv) {
+  display: grid; grid-template-columns: 1fr 1fr; font: var(--ufuk-label);
+}
+html[data-ufuk] #st-panel-account .st-export-actions strong { grid-column: 1/-1; }
+html[data-ufuk] #st-panel-account :is(#btn-export-csv,#btn-export-json) {
+  background: var(--sea-mint); color: var(--sea-accent); min-height: 46px; font: var(--ufuk-control); border: 0;
+}
+html[data-ufuk] :is(.ufuk-pdf-pages,.ufuk-bp-summary) {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-block: 10px; font: var(--ufuk-control);
+}
+html[data-ufuk] .ufuk-bp-summary span { flex: 1; padding: 10px; background: var(--sea-mint); border-radius: 14px; }
+html[data-ufuk] .ufuk-bp-summary strong { display: block; font-size: 1.2rem; }
+html[data-ufuk] .ufuk-pdf-pages button { min-height: 44px; }
+html[data-ufuk] #fh-pdf label:has(#fh-times) { justify-content: flex-start; }
+html[data-ufuk] #ecg-sheet-card .ufuk-pdf-pages + .bpdoc-preview { max-height: 40dvh; }

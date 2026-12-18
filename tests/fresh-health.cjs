@@ -232,6 +232,7 @@ module.exports = async page => {
       if (det.querySelectorAll(".fh-bp-row").length!==38 || det.querySelectorAll(".fh-bp-day").length!==1 || !det.querySelector(".fh-bp-cat").textContent.includes("Optimal") || !det.textContent.includes("Elle · nabız 60"))
         throw Error("Tansiyon listesi");
       det.close?.();
+      document.querySelector('#fresh-picker [data-family="ufuk"]').click();
       readHealthRows=async()=>rows;
       let result;
       arPdfFromJpegs=(pages,title)=>{result=original[2](pages,title);return result;};
@@ -243,9 +244,23 @@ module.exports = async page => {
       for(let i=0;i<30&&!result;i++) await new Promise(r=>setTimeout(r,50));
       if (!result || !(await result.slice(0,500).text()).includes("/Count 3") || !document.querySelector("#ecg-sheet-card").textContent.includes("37 ölçüm"))
         throw Error("Kaynaklı saatli rapor "+document.querySelector("#ecg-sheet-card").textContent.slice(0,180));
+      const summary=document.querySelector(".ufuk-bp-summary");
+      if (summary?.textContent.trim().replace(/\s/g,"")!=="Sabah110/70Akşam—") throw Error("Sabah ve boş akşam özeti");
+      const nav=document.querySelector(".ufuk-pdf-pages");
+      const [prev,next]=nav.querySelectorAll("button");
+      const image=document.querySelector(".bpdoc-preview");
+      const first=image.src;
+      for (const [button,n] of [[next,2],[next,3],[prev,2],[prev,1]]) {
+        const before=image.src;
+        button.click();
+        for(let i=0;i<30&&image.src===before;i++) await new Promise(r=>setTimeout(r,30));
+        if (image.src===before || (image.src===first)!==(n===1) || nav.querySelector("span").textContent!==n+" / 3" ||
+            prev.disabled!==(n===1) || next.disabled!==(n===3)) throw Error("PDF sayfa geçişi "+n);
+      }
     } finally {
       [readHealthRows,VitalArcCardio.getBpLogs,arPdfFromJpegs]=original;
       VitalArcCardio.closeSheet();
+      document.querySelector('#fresh-picker [data-family="fresh"]').click();
     }
   });
   await page.evaluate(async()=>{
