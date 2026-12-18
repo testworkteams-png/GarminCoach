@@ -33,6 +33,29 @@ module.exports = async function checkAccount(page) {
       document.querySelector('[data-pwreset="open"]').click();
       check(!$("auth-reset-form").classList.contains("hidden"), "Şifre sıfırlama");
       document.querySelector('[data-pwreset="back"]').click();
+      document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+      for (const t of ["weather_sunny", "classic"]) {
+        document.documentElement.dataset.theme = t;
+        switchAuthMode("login");
+        check(document.documentElement.hasAttribute("data-ufuk") && !$("auth-login-form").classList.contains("hidden"), "Ufuk 93 Giriş " + t);
+        check($("auth-gate-overlay").scrollWidth <= innerWidth, "Ufuk 93 taşma " + t);
+        switchAuthMode("register");
+        delete code.form.dataset.verified;
+        code.value = "NEW";
+        check(!$("reg-name").getClientRects().length, "Ufuk 94 davet kilidi " + t);
+        window.fetch = async () => Response.json({ valid: true });
+        check(await validateInviteCodeInput() && $("reg-name").getClientRects().length, "Ufuk 94 doğrulanmış alanlar " + t);
+        check($("auth-gate-overlay").scrollWidth <= innerWidth, "Ufuk 94 taşma " + t);
+        switchAuthMode("login");
+        document.querySelector('[data-pwreset="open"]').click();
+        check(!$("pw-reset-step-1").classList.contains("hidden") && $("auth-default-hint").textContent === "Hesabına yeniden eriş", "Ufuk 95 Parolamı unuttum " + t);
+        check($("auth-gate-overlay").scrollWidth <= innerWidth, "Ufuk 95 taşma " + t);
+        document.querySelector('[data-pwreset="have-code"]').click();
+        check(!$("pw-reset-step-2").classList.contains("hidden") && $("auth-default-hint").textContent === "Güvenliğini koru", "Ufuk 96 Yeni parola " + t);
+        check($("auth-gate-overlay").scrollWidth <= innerWidth, "Ufuk 96 taşma " + t);
+        document.querySelector('[data-pwreset="back"]').click();
+      }
+      document.querySelector('#fresh-picker [data-family="fresh"]').click();
       $("auth-gate-overlay").classList.add("hidden");
       window.fetch = async () => Response.json({ ok: true, latest_version_code: 123, release_notes: "<b>Örnek</b>" });
       await VitalArcUpdater.checkNow();

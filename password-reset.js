@@ -17,6 +17,10 @@
   function showStep(n) {
     $("pw-reset-step-1")?.classList.toggle("hidden", n !== 1);
     $("pw-reset-step-2")?.classList.toggle("hidden", n !== 2);
+    if (document.documentElement.hasAttribute("data-ufuk")) {
+      const hint = $("auth-default-hint");
+      if (hint) hint.textContent = n === 2 ? "Güvenliğini koru" : "Hesabına yeniden eriş";
+    }
     if (n === 2) {
       const e1 = $("pw-reset-email")?.value?.trim();
       const e2 = $("pw-reset-email-2");
