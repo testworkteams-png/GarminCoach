@@ -57,6 +57,21 @@ module.exports = async page => {
         const chat = document.querySelector("#fs-coach-panel .chat-input-row");
         if (!chat.offsetWidth || chat.scrollWidth>chat.clientWidth+1 || document.documentElement.scrollWidth>innerWidth)
           throw Error("Ufuk koç sohbeti "+innerWidth+" "+t);
+        const saved = [state.weekly,state.biometrics];
+        const start = shiftIsoDate(getMondayOfWeekIso(getIstanbulTodayIso()),-7);
+        state.weekly = {week_start_date:start,zone_distribution:[{zone:"Z1",minutes:12}]};
+        state.biometrics = [0,2,3].map(i=>({log_date:shiftIsoDate(start,i),sleep_seconds:25200,rhr:55+i}));
+        switchCeoMode("weekly");
+        const data = state.charts.weekPair.data;
+        if (data.labels.length!==7 || data.datasets[0].data[0]!==7 || data.datasets[0].data[1]!==null ||
+            data.datasets[1].data[2]!==57 || state.charts.weeklyZones.data.datasets[0].data[0]!==12)
+          throw Error("Ufuk dolu rapor ve eksik gün");
+        const second = document.getElementById("ufuk-second");
+        second.value="sleep_hours";
+        second.dispatchEvent(new Event("change",{bubbles:true}));
+        if (!document.querySelector("#ufuk-week-pair .chart-wrap").hidden) throw Error("Aynı ölçüm");
+        second.value="rhr";
+        [state.weekly,state.biometrics] = saved;
         switchCeoMode("weekly");
         openProfileTab("workouts");
       },theme);

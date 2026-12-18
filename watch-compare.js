@@ -92,7 +92,7 @@
     };
     // Bugün dahil edilmez: gün sürüyor ve iki saat farklı saatlerde eşitlenir (yarım gün yanıltıcı fark verir).
     const today = istDay(Date.now());
-    const days = [...new Set([...A.keys(), ...B.keys()])].filter((d) => d !== today).sort().reverse();
+    const days = [...new Set([...A.keys(), ...B.keys()])].filter((d) => d < today).sort().reverse();
     const compared = [];
     const missing = [];
     for (const m of METRICS) {
@@ -171,8 +171,26 @@
       <div class="wc-bars">${rows}</div>`;
   }
 
+  function weeklySleep(r) {
+    const sleep = r.compared.find(c=>c.m.key==="sleep_seconds");
+    if (!sleep) return "";
+    const monday = getMondayOfWeekIso(istDay(Date.now()));
+    const byDay = new Map(sleep.pairs.map(p=>[p.d,p]));
+    const current = sleep.pairs.filter(p=>p.d>=monday && byDay.has(shiftDay(p.d,-7)));
+    const previous = current.map(p=>byDay.get(shiftDay(p.d,-7)));
+    const period = (label,days)=>`<div><span>${label}</span><b>${fmtDur(mean(days.map(p=>p.a)))}</b><b>${fmtDur(mean(days.map(p=>p.b)))}</b></div>`;
+    return `<section class="fm-card fh-pair ufuk-watch-week"><strong>Uyku süresi · Dönemler</strong>`+
+      (current.length>=MIN_PAIRS ?
+        `<div><span>Ortalama</span><b>${esc(nm(r.a))}</b><b>${esc(nm(r.b))}</b></div>`+
+        period("Bu hafta",current)+period("Geçen hafta",previous)+
+        `<p>İki haftada da her iki saatin kaydettiği ${current.length} eşleşen gün. Bugün hariç.</p>` :
+        "<p>İki haftayı karşılaştırmak için en az üç eşleşen gün gerekiyor. Her iki saatte de kayıt olmalı.</p>")+
+      "</section>";
+  }
+
   function resultHtml(r) {
     const fresh = window.VitalArcFresh?.active();
+    const weekly = fresh && document.documentElement.hasAttribute("data-ufuk") ? weeklySleep(r) : "";
     const columns = fresh && r.compared.length ? `<section class="fm-card fh-pair">
       <div><span>Ortak günler</span><b>${esc(nm(r.a))}</b><b>${esc(nm(r.b))}</b></div>
       ${r.compared.map(c=>`<div><span>${esc(c.m.label)} · ${c.pairs.length} gün</span><b>${esc(c.m.fmt(c.ma))}</b><b>${esc(c.m.fmt(c.mb))}</b></div>
@@ -206,7 +224,7 @@
       "Ana ekranda iki saat yakın ölçtüğünde ortalaması, belirgin farklı ölçtüğünde daha güvenilir olanı kullanılır.",
       phone.length ? `${nm(phone[0])} adımı telefonun saydığı adımları da içerebilir.` : null,
     ].filter(Boolean);
-    return `${columns}${cmp || '<div class="ecg-sheet-note">Henüz iki saatin aynı gün ölçtüğü yeterli veri yok (en az 3 gün gerekir).</div>'}
+    return `${weekly}${columns}${cmp || '<div class="ecg-sheet-note">Henüz iki saatin aynı gün ölçtüğü yeterli veri yok (en az 3 gün gerekir).</div>'}
       ${miss}
       ${barsHtml(r)}
       <div class="ecg-sheet-note">${notes.map(esc).join(" ")}</div>

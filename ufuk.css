@@ -544,3 +544,15 @@ html[data-ufuk] .ufuk-review button {
   border: none; border-radius: 12px; background: var(--sea-bg); color: var(--sea-ink); font: var(--ufuk-control);
 }
 html[data-ufuk] .ufuk-review button::after { content: "›"; color: var(--sea-accent); }
+
+html[data-ufuk] #ufuk-week-pair { margin-top: 14px; }
+html[data-ufuk] #ufuk-week-pair h3 { font: var(--ufuk-label); }
+html[data-ufuk] #ufuk-week-pair .builder-field { min-width: 0; flex: 1 1 220px; font: var(--ufuk-note); }
+html[data-ufuk] #ufuk-week-pair select {
+  min-height: 44px; background: var(--sea-bg); color: var(--sea-ink); border-color: var(--sea-line); font: var(--ufuk-control);
+}
+html[data-ufuk] #ufuk-week-pair .chart-wrap[hidden] { display: none; }
+html[data-ufuk] :is(#ufuk-week-pair,.ufuk-watch-week) p { font: var(--ufuk-note); color: var(--sea-muted); margin: 12px 0; }
+html[data-ufuk] #ecg-sheet-card .ufuk-watch-week { background: var(--sea-mint); border: 0; border-radius: 16px; padding: 14px; }
+html[data-ufuk] #ecg-sheet-card .ufuk-watch-week p { margin: 6px 0 0; }
+html[data-ufuk] #ecg-sheet-card .fh-pair summary { min-height: 44px; padding-block: 12px; }

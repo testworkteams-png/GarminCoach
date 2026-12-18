@@ -147,6 +147,7 @@ const state = {
     activitySeries: null,
     activityElev: null,
     customCompare: null,
+    weekPair: null,
     weeklyZones: null,
     yearlyTrend: null,
     bbIntraday: null,
@@ -3830,40 +3831,49 @@ window.renderCustomCompareChart = function () {
   const x1Key = document.getElementById("custom-x1")?.value || "hrv_nightly_avg";
   const x2Key = document.getElementById("custom-x2")?.value || "sleep_stress_avg";
   const chartType = document.getElementById("custom-chart-type")?.value || "line";
-  const freshActive = Boolean(window.VitalArcFresh?.active?.());
-  const rawM1 = CUSTOM_METRIC_META[x1Key] || CUSTOM_METRIC_META.hrv_nightly_avg;
-  const rawM2 = CUSTOM_METRIC_META[x2Key] || CUSTOM_METRIC_META.sleep_stress_avg;
-  const m1 = x1Key === "body_battery_max" && freshActive ? { ...rawM1, label: "Vital Enerji Maks" } : rawM1;
-  const m2 = x2Key === "body_battery_max" && freshActive ? { ...rawM2, label: "Vital Enerji Maks" } : rawM2;
+  drawComparison(ctx, "customCompare", [...state.biometrics].slice(0, 14).reverse(), x1Key, x2Key, chartType);
+};
 
-  const last14 = [...state.biometrics].slice(0, 14).reverse();
-  if (state.charts.customCompare) {
-    state.charts.customCompare.destroy();
-    state.charts.customCompare = null;
+function drawComparison(ctx, key, rows, x1Key, x2Key, chartType) {
+  const weekly = key === "weekPair";
+  const palette = weekly ? getComputedStyle(ctx) : null;
+  const ink = palette?.getPropertyValue("--sea-muted").trim();
+  const freshActive = Boolean(window.VitalArcFresh?.active?.());
+  const metric = (id, color) => {
+    const meta = CUSTOM_METRIC_META[id];
+    return { ...meta, color: palette?.getPropertyValue(color).trim() || meta.color,
+      label: freshActive && id === "body_battery_max" ? "Vital Enerji Maks" : meta.label };
+  };
+  const m1 = metric(x1Key, "--sea-blue");
+  const m2 = metric(x2Key, "--ufuk-heart");
+
+  if (state.charts[key]) {
+    state.charts[key].destroy();
+    state.charts[key] = null;
   }
   if (typeof Chart === "undefined") return;
 
-  state.charts.customCompare = new Chart(ctx, {
+  state.charts[key] = new Chart(ctx, {
     type: chartType,
     data: {
-      labels: last14.map((d) => String(d.log_date).slice(5)),
+      labels: rows.map((d) => weekly ? fmtDateDmy(d.log_date).slice(0,5) : String(d.log_date).slice(5)),
       datasets: [
         {
           label: m1.label,
-          data: last14.map((d) => m1.get(d)),
+          data: rows.map((d) => m1.get(d)),
           borderColor: m1.color,
           backgroundColor: chartType === "bar" ? `${m1.color}99` : `${m1.color}22`,
           fill: chartType === "line",
-          tension: 0.35,
+          tension: weekly ? 0 : 0.35,
           yAxisID: "y",
         },
         {
           label: m2.label,
-          data: last14.map((d) => m2.get(d)),
+          data: rows.map((d) => m2.get(d)),
           borderColor: m2.color,
           backgroundColor: chartType === "bar" ? `${m2.color}99` : `${m2.color}22`,
           fill: false,
-          tension: 0.35,
+          tension: weekly ? 0 : 0.35,
           yAxisID: "y1",
         },
       ],
@@ -3871,15 +3881,49 @@ window.renderCustomCompareChart = function () {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { labels: { color: "#cbd5e1" } } },
+      plugins: { legend: { labels: { color: ink || "#cbd5e1" } } },
       scales: {
-        x: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } },
+        x: { ticks: { color: ink || "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } },
         y: { position: "left", ticks: { color: m1.color }, grid: { color: "rgba(148,163,184,0.08)" } },
         y1: { position: "right", ticks: { color: m2.color }, grid: { drawOnChartArea: false } },
       },
     },
   });
-};
+}
+
+function renderWeeklyPair() {
+  const panel = document.getElementById("ufuk-week-pair");
+  const start = state.weekly?.week_start_date;
+  const visible = document.documentElement.hasAttribute("data-ufuk") && start;
+  panel.classList.toggle("hidden", !visible);
+  if (!visible) {
+    state.charts.weekPair?.destroy();
+    state.charts.weekPair = null;
+    return;
+  }
+  const [first, second] = panel.querySelectorAll("select");
+  if (!first.options.length) {
+    for (const select of [first, second]) {
+      for (const [key, metric] of Object.entries(CUSTOM_METRIC_META)) {
+        select.add(new Option(key === "body_battery_max" ? "Vital Enerji Maks" : metric.label, key));
+      }
+    }
+    first.value = "sleep_hours";
+    second.value = "rhr";
+    panel.addEventListener("change", renderWeeklyPair);
+  }
+  const today = getIstanbulTodayIso();
+  const days = Array.from({length:7}, (_,i) => shiftIsoDate(start,i)).filter(d => d <= today);
+  const rows = days.map(log_date => state.biometrics.find(r => r.log_date === log_date) || {log_date});
+  const pairs = rows.filter(r => [first,second].every(s => Number.isFinite(CUSTOM_METRIC_META[s.value].get(r))));
+  const same = first.value === second.value;
+  panel.querySelector("p").textContent = same ? "İki farklı ölçüm seç." : pairs.length < 2 ?
+    "Birlikte değişim için en az iki ortak gün gerekiyor." : pairs.length+" ortak gün · Sol ve sağ eksenler farklı ölçeklerde.";
+  panel.querySelector(".chart-wrap").hidden = same || pairs.length < 2;
+  if (!same && pairs.length >= 2) {
+    drawComparison(document.getElementById("ufuk-pair-chart"), "weekPair", rows, first.value, second.value, "line");
+  }
+}
 
 function formatBbEventLabel(ev) {
   const raw = String(ev?.label || "").trim();
@@ -7994,6 +8038,7 @@ window.switchCeoMode = function (mode) {
 };
 
 function renderWeekly() {
+  renderWeeklyPair();
   const w = state.weekly;
   if (!w) {
     document.getElementById("weekly-date-label").textContent = "Henüz haftalık rapor oluşturulmadı";
@@ -8064,6 +8109,7 @@ function renderWeekly() {
   const zList = w.zone_distribution || [];
   const zCtx = document.getElementById("weeklyZonesChart");
   if (zCtx) {
+    const ink = document.documentElement.hasAttribute("data-ufuk") ? getComputedStyle(zCtx).getPropertyValue("--sea-muted").trim() : "";
     if (state.charts.weeklyZones) {
       state.charts.weeklyZones.destroy();
       state.charts.weeklyZones = null;
@@ -8079,7 +8125,7 @@ function renderWeekly() {
           responsive: true,
           maintainAspectRatio: false,
           plugins: { legend: { display: false } },
-          scales: { x: { ticks: { color: "#cbd5e1" }, grid: { display: false } }, y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } } },
+          scales: { x: { ticks: { color: ink || "#cbd5e1" }, grid: { display: false } }, y: { ticks: { color: ink || "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } } },
         },
       });
     }

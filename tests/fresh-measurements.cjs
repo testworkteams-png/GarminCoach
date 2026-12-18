@@ -152,6 +152,26 @@ module.exports = async function (page) {
       await VitalArcWatchCompare.open();
       check(document.querySelector("#ecg-sheet .fh-pair details")?.textContent.includes("Adım"),"Saat sütunları");
       VitalArcCardio.closeSheet();
+      const now = Date.now;
+      try {
+        Date.now = ()=>Date.parse("2025-01-10T12:00:00+03:00");
+        document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+        tables.device_daily_metrics=[0,1,2,3,4,7,8,9,10,11].flatMap(i=>["com.fitbit.FitbitMobile","com.huawei.health"].map((source,j)=>({
+          source,log_date:shiftIsoDate("2025-01-10",-i),metrics:{sleep_seconds:i===0 || i===7 ? 36000 : i===4 && j ? null : (i<7?7:8)*3600}
+        })));
+        await VitalArcWatchCompare.load(true);
+        await VitalArcWatchCompare.open();
+        const periods = document.querySelector(".ufuk-watch-week").textContent;
+        check(periods.includes("3 eşleşen gün") && periods.includes("7 sa") && periods.includes("8 sa"),"İki saat ve iki hafta");
+        tables.device_daily_metrics = tables.device_daily_metrics.filter(r=>r.log_date!=="2025-01-09");
+        await VitalArcWatchCompare.load(true);
+        await VitalArcWatchCompare.open();
+        check(document.querySelector(".ufuk-watch-week").textContent.includes("en az üç"),"Eksik ortak gün");
+      } finally {
+        Date.now = now;
+        VitalArcCardio.closeSheet();
+        document.querySelector('#fresh-picker [data-family="fresh"]').click();
+      }
       let first = "a", second = "b", writes = 0;
       window.VitalArcHealthConnect = {
         getStatusJson:()=>JSON.stringify({sdk_code:3,has_core_permissions:true}),
