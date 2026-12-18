@@ -33,6 +33,15 @@ module.exports = async page => {
     state.workoutViewMode = "list";
     window.openProfileTab("workouts");
     renderWorkouts();
+    const pick = family => document.querySelector(`#fresh-picker [data-family="${family}"]`).click();
+    pick("ufuk");
+    renderWorkouts();
+    const bars = [...document.querySelectorAll("#fs-workouts .ufuk-duration i")];
+    if (bars.length !== 7 || bars.filter(bar=>bar.style.height==="100%").length !== 1 ||
+        bars.filter(bar=>bar.style.height==="0%").length !== 6) throw Error("Ufuk haftalık süre dağılımı");
+    pick("fresh");
+    renderWorkouts();
+    if (document.querySelector("#fs-workouts .ufuk-duration")) throw Error("Fresh içinde Ufuk grafiği");
   });
   for (const width of [320,390,430]) {
     await page.setViewportSize({width,height:844});

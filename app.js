@@ -8821,7 +8821,8 @@ function quickAddSetView(view) {
   document.getElementById("qa-choice-scale")?.classList.toggle("hidden", view !== "scale_pick");
   const t = document.getElementById("qa-title");
   const st = document.getElementById("qa-sub");
-  if (t) t.textContent = isBp || view === "bp_pick" ? "Tansiyon ekle" : view === "scale_pick" ? "Tartı ölçümü ekle" : "Ne eklemek istiyorsun?";
+  const menuTitle = document.documentElement.hasAttribute("data-ufuk") ? "Hızlı ekle" : "Ne eklemek istiyorsun?";
+  if (t) t.textContent = isBp || view === "bp_pick" ? "Tansiyon ekle" : view === "scale_pick" ? "Tartı ölçümü ekle" : menuTitle;
   if (st) st.textContent = isBp ? "Büyük ve küçük değer zorunlu; nabız isteğe bağlı" : pick ? "Elle gir ya da cihazın ekran görüntüsünden oku" : "Ölçüm, antrenman, ilaç veya tahlil: hepsi buradan";
 }
 

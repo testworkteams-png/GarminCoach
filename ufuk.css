@@ -19,7 +19,7 @@ html[data-family="fresh"][data-ufuk][data-theme="weather_sunny"] {
 /* Tarih satırı mevcut şeridi açar. Uyarılar ve bildirimler iki durumda da görünür. */
 html[data-ufuk] #telemetry-ribbon #ufuk-context {
   display: flex; align-items: center; gap: 6px; padding: 0; min-height: 44px;
-  text-align: left; font: 450 .9375rem/1.4 var(--font-display); border: 0;
+  text-align: left; font: 400 .84rem/1.4 var(--font-display); border: 0;
   background: transparent; color: inherit; position: relative; z-index: 1;
 }
 #ufuk-context svg { flex: none; }
@@ -34,7 +34,7 @@ html[data-ufuk] #telemetry-ribbon:has(~ #tab-dashboard.active) #page-title { dis
 html[data-ufuk] #telemetry-ribbon:has(~ #tab-dashboard.active) #ufuk-today { display: block; }
 html[data-ufuk] #telemetry-ribbon:has(#ufuk-context[aria-expanded="false"]) #ufuk-context { color: var(--sea-muted); }
 html[data-ufuk] #telemetry-ribbon:has(#ufuk-context[aria-expanded="false"]) :is(#page-title,#ufuk-today) {
-  color: var(--sea-ink); font: 650 clamp(1.55rem,7.8vw,2.25rem)/1.13 var(--font-display);
+  color: var(--sea-ink); font: 600 clamp(1.55rem,7.3vw,1.9rem)/1.13 var(--font-display);
   letter-spacing: -.045em; white-space: normal; overflow-wrap: anywhere; text-transform: none;
 }
 html[data-ufuk] #telemetry-ribbon:has(#ufuk-context[aria-expanded="false"]) #btn-notif-bell,
@@ -85,8 +85,8 @@ html[data-ufuk] #tab-dashboard #home-bars-card.home-bars-card { background: tran
 html[data-ufuk] #tab-dashboard #home-bars-card .card-title { font-size: 1.25rem; }
 html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile[data-tone="good"] strong.vital-tile-val { color: var(--sea-ink); }
 
-html[data-family="fresh"][data-ufuk] .mobile-nav button.mobile-nav-fab { background: transparent; }
-html[data-ufuk] .mobile-nav button.mobile-nav-fab svg { width: 36px; height: 36px; padding: 7px; border-radius: 50%; }
+html[data-family="fresh"][data-ufuk] .mobile-nav button.mobile-nav-fab { background: transparent; color: var(--sea-accent); }
+html[data-ufuk] .mobile-nav button.mobile-nav-fab svg { width: 40px; height: 40px; padding: 7px; border-radius: 50%; }
 
 /* Ortak zemin, metin ve seçim durumları */
 html[data-ufuk] {
@@ -143,18 +143,18 @@ html[data-ufuk] :is(#tab-archive .ar-chip.active,#tab-archive .ar-range-btn.acti
 
 /* Sağlık özeti, ölçüm ayrıntıları ve takip */
 html[data-ufuk] #fh-grid {
-  gap: 0; background: var(--sea-card); border-radius: var(--ufuk-radius); padding: 0 14px;
+  gap: 8px; background: transparent; padding: 0;
 }
 html[data-ufuk] #fh-grid button {
-  border: 0; border-radius: 0; border-bottom: 1px solid var(--sea-line); background: transparent;
-  padding: 13px 0; font: var(--ufuk-label); color: var(--sea-ink);
+  border: 0; border-radius: 16px; background: var(--sea-card);
+  padding: 11px 16px; font: var(--ufuk-label); color: var(--sea-ink);
 }
 html[data-ufuk] #fh-grid button.fh-metric {
   grid-column: 1/-1; grid-template-columns: minmax(0,1fr) 18% minmax(0,34%);
-  align-items: center; gap: 3px 6px; min-height: 72px;
+  align-items: center; align-content: center; gap: 3px 6px; min-height: 68px;
 }
 html[data-ufuk] #fh-grid .fh-metric strong {
-  grid-area: 1/3/3; text-align: right; font: var(--ufuk-title); color: var(--sea-ink);
+  grid-area: 1/3/3; text-align: right; font: var(--ufuk-control); color: var(--sea-accent);
 }
 html[data-ufuk] #fh-grid .fh-metric small { grid-area: 2/1/3/3; font: var(--ufuk-note); color: var(--sea-muted); }
 html[data-ufuk] #fh-grid .fresh-line { grid-area: 1/2; height: 19px; }
@@ -162,13 +162,15 @@ html[data-ufuk] #fh-grid [data-fh="heart"] svg { color: var(--ufuk-heart); }
 html[data-ufuk] #fh-grid button:not(.fh-metric) {
   grid-template-columns: auto minmax(0,1fr); align-items: center; font-size: .9rem; padding-inline-end: 6px;
 }
-html[data-ufuk] #fh-grid button:nth-last-child(-n+2) { border: 0; }
-html[data-ufuk] #hh-root .hh-group-card { grid-template-columns: minmax(0,1fr); gap: 0; background: var(--sea-card); padding-inline: 14px; }
-html[data-ufuk] #hh-root .hh-row {
-  flex-direction: row; align-items: center; justify-content: space-between; padding: 14px 0;
-  border: 0; border-radius: 0; min-height: 58px;
+html[data-ufuk] #fh-grid button:not(.fh-metric) svg {
+  width: 32px; height: 32px; padding: 6px; border-radius: 11px; background: var(--sea-mint);
 }
-html[data-ufuk] #hh-root .hh-row + .hh-row { border-top: 1px solid var(--sea-line); }
+html[data-ufuk] #hh-root .hh-group-card { grid-template-columns: minmax(0,1fr); gap: 8px; background: transparent; padding: 0; }
+html[data-ufuk] #hh-root .hh-row {
+  flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 16px;
+  background: var(--sea-card); border: 0; border-radius: 16px; min-height: 66px;
+}
+html[data-ufuk] #hh-root .hh-row .hh-row-val { color: var(--sea-accent); }
 html[data-ufuk] #hh-root .hh-row-side { max-width: 48%; align-items: flex-end; text-align: right; }
 html[data-ufuk] #hh-root :is(.hh-row-main,.hh-row-side,.hh-row-badges) { min-width: 0; overflow-wrap: anywhere; }
 html[data-ufuk] #hh-root :is(.hh-row-name,.hh-row-val) { font: var(--ufuk-label); }
@@ -187,10 +189,16 @@ html[data-ufuk] :is(#tab-body,#tab-health,#tab-bp,#ecg-sheet-card) :is(.body-par
 html[data-ufuk] :is(#tab-body,#tab-health,#tab-bp) .btn { min-height: 44px; border-radius: 12px; }
 
 /* Antrenman, raporlar, arşiv ve mücadele */
+html[data-ufuk] #fs-workouts .fm-card:has(> .fs-wk-hero) { background: transparent; padding: 0; }
 html[data-ufuk] #fs-workouts .fs-wk-hero {
-  padding: 14px; border-radius: 16px; background: var(--ufuk-sleep); align-items: center;
+  padding: 16px; border-radius: 20px; background: var(--sea-mint); align-items: center;
 }
-html[data-ufuk] #fs-workouts .fs-wk-kpi { background: var(--sea-card); }
+html[data-ufuk] #fs-workouts .fs-wk-kpi { background: transparent; padding: 4px; }
+html[data-ufuk] #fs-workouts .fs-wk-kpi strong { color: var(--sea-accent); }
+html[data-ufuk] #fs-workouts .fs-wk-day { min-width: 0; overflow-wrap: anywhere; }
+html[data-ufuk] .ufuk-duration { display: flex; align-items: end; height: 44px; width: 100%; }
+html[data-ufuk] .ufuk-duration i { width: 100%; background: var(--sea-accent); opacity: .55; border-radius: 4px; }
+html[data-ufuk] :is(.is-today,[aria-pressed="true"]) .ufuk-duration i { opacity: 1; }
 html[data-ufuk] .fs-number { font-size: 1.8rem; font-variant-numeric: tabular-nums; }
 html[data-ufuk] .fs-wk-track i { background: var(--sea-accent); }
 html[data-ufuk] #fs-workouts .fs-picks:has([data-fs="sport"]:only-child) { display: none; }
@@ -204,7 +212,14 @@ html[data-ufuk] #tab-archive :is(.ar-detail,.ar-list-item,.ar-doc,.ar-card) {
 }
 html[data-ufuk] #tab-archive .ar-row { min-height: 52px; color: var(--sea-ink); border-color: var(--sea-line); }
 html[data-ufuk] #ch-root :is(.ch-card,.ch-list,.ch-menu,.fm-card) { border: 0; border-radius: var(--ufuk-radius); }
-html[data-ufuk] #ch-root .fc-stat { background: var(--ufuk-sleep); }
+html[data-family="fresh"][data-ufuk] #ch-root .fc-stats { grid-template-columns: 1fr; }
+html[data-family="fresh"][data-ufuk] #ch-root .fc-stat {
+  grid-template-columns: minmax(0,1fr) auto; align-items: center; background: var(--sea-bg); padding: 12px 16px;
+}
+html[data-family="fresh"][data-ufuk] #ch-root .fc-stat-k { font: var(--ufuk-label); color: var(--sea-ink); }
+html[data-family="fresh"][data-ufuk] #ch-root .fc-stat strong { grid-area: 1/2/3; font: var(--ufuk-control); color: var(--sea-accent); }
+html[data-family="fresh"][data-ufuk] #ch-root .fc-stat small { font: var(--ufuk-note); color: var(--sea-muted); }
+html[data-ufuk] #ch-root .ch-h2 { font: var(--ufuk-title); letter-spacing: -.02em; }
 html[data-ufuk] #ch-root .ch-row { padding: 12px; border-color: var(--sea-line); }
 html[data-ufuk] #ch-root :is(.ch-btn,.fc-pill) { min-height: 46px; font: var(--ufuk-control); }
 
@@ -221,7 +236,11 @@ html[data-ufuk] #tab-me :is(#me-back,#fresh-menu button,#fresh-personal button,.
 html[data-ufuk] #tab-me #fresh-menu i {
   flex: none; padding: 8px; background: var(--sea-mint); color: var(--sea-accent); border-radius: 12px;
 }
-html[data-ufuk] #tab-me #fresh-menu [data-me-page="reports"] i { background: var(--ufuk-sleep); color: var(--sea-blue); }
+html[data-ufuk] #tab-me :is(#fresh-menu,#fresh-personal) { background: transparent; padding: 0; }
+html[data-ufuk] #tab-me :is(#fresh-menu,#fresh-personal) button {
+  background: var(--sea-card); border: 0; border-radius: 16px; padding: 12px 14px; min-height: 66px;
+}
+html[data-ufuk] #tab-me :is(#fresh-menu,#fresh-personal) button + button { margin-top: 8px; }
 html[data-ufuk] #tab-me :is(#fresh-menu,#fresh-personal) button:last-child { border: 0; }
 html[data-ufuk] #tab-settings .st-group { border: 0; box-shadow: none; border-radius: var(--ufuk-radius); }
 html[data-ufuk] #tab-settings .st-group-head { background: var(--sea-card); border-color: var(--sea-line); }
@@ -236,20 +255,16 @@ html[data-ufuk] :is(#va-picker-sheet .vp-card.is-on,.hle-panel [aria-pressed="tr
 }
 
 /* Ekle: aynı işlem düğmeleri, dokunulabilir satırlar */
-html[data-ufuk] #quick-add-sheet #qa-menu-view:not(.hidden) { grid-template-columns: minmax(0,1fr); gap: 0; }
+html[data-ufuk] #quick-add-sheet #qa-title { font: var(--ufuk-title); }
+html[data-ufuk] #quick-add-sheet #qa-menu-view:not(.hidden) { grid-template-columns: minmax(0,1fr); gap: 8px; }
 html[data-ufuk] #quick-add-sheet #qa-menu-view .qa-tile {
   display: grid; grid-template-columns: 40px minmax(0,1fr) 14px; align-items: center;
-  gap: 2px 12px; min-height: 66px; padding: 10px 14px; border: 0; border-bottom: 1px solid var(--sea-line);
-  border-radius: 0; background: var(--sea-card); text-align: left;
+  gap: 2px 12px; min-height: 66px; padding: 10px 14px; border: 0;
+  border-radius: 16px; background: var(--sea-card); text-align: left;
 }
-html[data-ufuk] #quick-add-sheet #qa-menu-view [data-qa="bp"] { border-radius: 16px 16px 0 0; }
-html[data-ufuk] #quick-add-sheet #qa-menu-view .qa-tile.fresh-only { border-radius: 0 0 16px 16px; border: 0; }
 html[data-ufuk] #qa-menu-view .qa-tile-ic {
   grid-area: 1/1/3; display: grid; place-items: center; width: 40px; height: 40px; margin: 0;
   background: var(--sea-mint); color: var(--sea-accent); border-radius: 13px;
-}
-html[data-ufuk] #qa-menu-view :is([data-qa="bp"],[data-qa="ecg"],[data-qa="lab"]) .qa-tile-ic {
-  background: var(--ufuk-sleep); color: var(--sea-blue);
 }
 html[data-ufuk] #qa-menu-view .qa-tile strong { font: var(--ufuk-label); }
 html[data-ufuk] #qa-menu-view .qa-tile > span:last-child { grid-column: 2; color: var(--sea-muted); font: var(--ufuk-note); }
@@ -311,7 +326,7 @@ html[data-ufuk] #telemetry-ribbon:not([data-phase="night"]):has(#ufuk-scene:is([
   --sky: #d0dfe8; --haze: #ebeff6; --hill: #8299af; --mid: #50738c; --lake: #9bb7ce;
 }
 html[data-ufuk] #telemetry-ribbon:has(~ #tab-dashboard.active):has(#ufuk-context[aria-expanded="false"]) {
-  isolation: isolate; background: var(--sky); border-radius: 22px; padding: 10px 16px 0; margin-bottom: 12px;
+  isolation: isolate; background: var(--sky); border-radius: 22px; padding: 8px 16px 0; margin-bottom: 8px;
 }
 html[data-ufuk] #telemetry-ribbon:has(~ #tab-dashboard.active):has(#ufuk-context[aria-expanded="false"]) :is(#ufuk-today,#ufuk-context,#btn-notif-bell) {
   color: var(--sky-ink);
@@ -330,9 +345,9 @@ html[data-ufuk] #telemetry-ribbon.ribbon-compact:has(~ #tab-dashboard.active) #u
   display:flex; align-items:center; gap:14px; padding:4px 0; margin:0; width:100%;
   background:none; color:var(--sky-ink); position:relative; border:0;
 }
-#ufuk-horizon #fresh-week .ufuk-summary { flex:1; text-align:left; font:400 .9rem/1.4 var(--font-display); color:inherit; overflow-wrap:anywhere; }
+#ufuk-horizon #fresh-week .ufuk-summary { flex:1; text-align:left; font:400 .82rem/1.4 var(--font-display); color:inherit; overflow-wrap:anywhere; }
 #ufuk-horizon .ufuk-summary strong { display:block; font-size:1.22rem; letter-spacing:-.035em; margin-bottom:5px; }
-.ufuk-ring { display:flex; flex-direction:column; align-items:center; justify-content:center; width:clamp(74px,19vw,86px); aspect-ratio:1; position:relative; font-size:.74rem; flex:none; }
+.ufuk-ring { display:flex; flex-direction:column; align-items:center; justify-content:center; width:clamp(72px,20vw,83px); aspect-ratio:1; position:relative; font-size:.74rem; flex:none; }
 .ufuk-ring strong { font-size:1.9rem; line-height:1.05; letter-spacing:-.05em; }
 .ufuk-ring svg { position:absolute; inset:0; width:100%; fill:none; stroke:var(--sky-accent); stroke-width:6; transform:rotate(-90deg); stroke-linecap:round; }
 .ufuk-ring circle:first-child { opacity:.15; }
@@ -340,18 +355,24 @@ html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] {
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:0; background:transparent;
 }
 html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] .vital-tile {
-  display:flex; background:var(--sea-card); border-radius:18px; gap:7px; padding:14px; min-height:124px;
+  display:flex; background:var(--sea-card); border-radius:16px; gap:2px; padding:8px 14px; min-height:104px;
 }
 html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] .vital-tile :is(.fresh-track,.fresh-line) {display:block; width:100%; margin-block:auto;}
-html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] .vital-tile .fresh-line {height:25px;}
-html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] .vital-tile strong {font-size:1.45rem; letter-spacing:-.035em;}
+html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] .vital-tile .fresh-line {height:21px;}
+html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] .vital-tile strong.vital-tile-val {
+  font-size:clamp(1.25rem,6.3vw,1.625rem); line-height:1.12; letter-spacing:-.035em; color:var(--sea-ink);
+}
+html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile-val small { font: inherit; }
+html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile-lbl { font-size:.84rem; }
+html[data-ufuk] #tab-dashboard #home-vitals-strip .fresh-track { height:7px; }
+html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile[data-vital="today_live"] small { font-size:.8rem; }
 html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile-sub { order:4; color:var(--sea-muted); }
 html[data-ufuk] #tab-dashboard #home-today-steps { background:var(--sea-card); border-radius:19px; }
 html[data-ufuk] #home-today-steps:not(.plan-open) .ts-step:not(.is-done) ~ .ts-step { display:none; }
 html[data-ufuk] #home-today-steps:not(.plan-open) .ts-step:not(.is-done) .ts-body::before {
   content:"Sırada"; color:var(--sea-accent); font-size:.79rem; font-weight:600;
 }
-html[data-ufuk] #home-today-steps .plan-tools { border-top:1px solid var(--sea-line); margin-top:8px; }
+html[data-ufuk] #home-today-steps .plan-tools { border-top:1px solid var(--sea-line); margin-top:5px; }
 @keyframes ufuk-drift { to { transform:translateX(25px); } }
 @keyframes ufuk-fall { 0% { opacity:0; } 25%,75% { opacity:.82; } 100% { opacity:0; transform:translate(-6px,24px); } }
 @keyframes ufuk-glow { from { opacity:.12; } to { opacity:.75; } }
@@ -371,7 +392,7 @@ html[data-ufuk]:not([data-theme="weather_sunny"]) #telemetry-ribbon:is([data-pha
   --sky:#392f4d; --haze:#dc947c; --hill:#976b86; --mid:#624964;
 }
 html[data-ufuk] #telemetry-ribbon #ufuk-scene .layer-1 { animation-delay:-1.5s; }
-html[data-ufuk] #tab-dashboard #home-today-steps { padding:12px 14px 4px; }
+html[data-ufuk] #tab-dashboard #home-today-steps { padding:8px 14px 2px; }
 html[data-ufuk] #tab-dashboard #home-today-steps .ts-body { flex:1 1 120px; }
 html[data-ufuk] #home-today-steps .ufuk-action, #ufuk-water-add {
   padding:10px 12px; border:0; border-radius:22px; color:var(--sea-card); background:var(--sea-accent);
@@ -392,3 +413,12 @@ html[data-ufuk] #tab-archive .ar-head .ar-title { display:none; }
 html[data-ufuk] .tab-panel .ar-back { border:0; border-radius:14px; background:transparent; color:var(--sea-accent); }
 
 html[data-ufuk] #tab-dashboard #home-vitals-strip [data-vital="sleep"] .fresh-line { color:var(--sea-blue); }
+
+@media (prefers-reduced-motion:no-preference) {
+  html[data-ufuk] :is(.mobile-nav button svg,.qa-tile,#fresh-menu button,.fh-grid button,.vital-tile) {
+    transition: background-color .18s ease-out, transform .14s ease-out;
+  }
+  html[data-ufuk] :is(.qa-tile,#fresh-menu button,.fh-grid button,.vital-tile):active { transform:scale(.985); }
+  html[data-ufuk] #ufuk-scene:not(.still) svg { animation:ufuk-arrive .55s ease-out; }
+}
+@keyframes ufuk-arrive { from { opacity:0; } to { opacity:1; } }

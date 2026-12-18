@@ -428,6 +428,16 @@ window.VitalArcFresh = (() => {
     const values = series.map((r) => key === "bb" ? r?.raw_payload?.telemetry_extra?.bb_current ?? r?.body_battery_max : r?.[fields[key]]);
     const valid = values.filter(Number.isFinite);
     if (valid.length < 2) return "";
+    if (key === "sleep" && root.hasAttribute("data-ufuk")) {
+      const max = Math.max(...valid);
+      if (max <= 0) return "";
+      const bars = values.map((v, i) => {
+        if (!Number.isFinite(v) || v <= 0) return "";
+        const h = 16 * v / max;
+        return `<rect x="${i * 18}" y="${16 - h}" width="12" height="${h}" rx="2" opacity="${i === 6 ? 1 : .55}"/>`;
+      }).join("");
+      return `<svg class="fresh-line" viewBox="0 0 120 16" preserveAspectRatio="none" aria-hidden="true" fill="currentColor">${bars}</svg>`;
+    }
     const min = Math.min(...valid);
     const range = Math.max(...valid) - min;
     const path = values.map((v, i) => {

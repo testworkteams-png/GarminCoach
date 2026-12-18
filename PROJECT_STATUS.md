@@ -5,7 +5,7 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Yerel web v403** · `sw.js` → `vitalarc-shell-v403`, `app-updater.js` → `v403`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
+- **Yerel web v404** · `sw.js` → `vitalarc-shell-v404`, `app-updater.js` → `v404`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
@@ -49,6 +49,8 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
+
+**18 Aralık · Ufuk v404** — Figma telefon testi 02 temel alınarak mevcut etkileşimli ekranlar güncellendi. Prototipin test çubuğu ve örnek senaryoları uygulamaya eklenmedi. Saat, hava, enerji, kullanıcı sırası ve erişim kuralları korunuyor. Pixel 7 API 34 emülatöründe 412 × 839 CSS px, yerel Gradle debug paketi (.devicetest) ve 127.0.0.1:4173 üzerinden sentetik Garmin oturumu kullanıldı. İki palette hazırlık → uyku → Android Geri, plan, antrenman sekmeleri, hızlı ekleme → tansiyon, sağlık ayrıntıları, Mücadele, Sen, raporlar, cihazlar ve kişiselleştirme ile üç tasarım arasında geçiş doğrulandı. %130 yazı ölçeğinde Bugün, Ekle ve tansiyon görünümü kontrol edildi ve varsayılan ölçek geri alındı. JSC, HTML kimlikleri, Android kabuk eşleşmesi ve web testleri geçti. Fiziksel cihaz ve gerçek cihaz eşitlemesi bekliyor. Canlıya yayın yok.
 
 **18 Aralık · Ufuk v403** — Bugün üst kartında manzara genişliğe göre 62–84 px. Pixel 7 API 34 emülatöründe sentetik hesapla 412 CSS px genişlikte kart 325 px'den 275 px'e indi, ölçümler 52 px yukarı taşındı. Açık ve koyu görünüm kontrol edildi. Fiziksel cihaz doğrulaması bekliyor. Yayın yok.
 
@@ -975,6 +977,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **18 Aralık 2026 · Yerel v404 · Ufuk mobil tasarım** — Bugün kartları, eksik geceleri boş bırakan uyku grafiği, haftalık antrenman süresi, sağlık ve profil satırları, Ekle menüsü ve Mücadele özetleri güncellendi. Açık modda Ekle etiketi okunur hale getirildi. Tema geçişi, grafik ve renk kontrolleri eklendi. Emülatör kapsamı güncel devirde.
 
 - **18 Aralık 2026 · Yerel v403 · Ufuk kart yüksekliği** — `ufuk.css` içinde Bugün manzarası, hazırlık halkası ve boşluklar küçültüldü. Pixel 7 karşılaştırması güncel devirde. Yerel commit kancası `npm run test:release` ile doğrular.
 

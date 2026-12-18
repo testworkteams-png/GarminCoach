@@ -107,15 +107,20 @@ window.VitalArcSport = (() => {
     const azmPct = Math.min(100, Math.round((weekAzm / Math.max(1, activeGoal)) * 100));
     const azmLeft = Math.max(0, activeGoal - weekAzm);
     const dayNames = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+    const ufuk = document.documentElement.hasAttribute("data-ufuk");
+    const daily = days.map(d => current.filter(a => day(a) === d));
+    const minutes = daily.map(acts => Math.round(sum(acts, "duration_seconds") / 60));
+    const peak = Math.max(...minutes);
     const dayCells = days.map((d, i) => {
-      const dayActs = current.filter(a => day(a) === d);
-      const dayMin = Math.round(sum(dayActs, "duration_seconds") / 60);
+      const dayActs = daily[i];
+      const dayMin = minutes[i];
       const dots = dayActs.slice(0, 3).map(a => `<span class="fs-wk-dot" style="background:${getActivityTypeMeta(a.activity_type).color};"></span>`).join("");
       const cls = `fs-wk-day${d === today() ? " is-today" : ""}${dayActs.length ? " has-act" : ""}`;
       return `<button type="button" class="${cls}" data-fs="day" data-val="${d}" aria-pressed="${selectedDay === d}" aria-label="${d} · ${dayMin} dk">
+        ${ufuk && peak > 0 ? `<span class="ufuk-duration" aria-hidden="true"><i style="height:${100 * dayMin / peak}%"></i></span>` : ""}
         <span class="fs-wk-dl">${dayNames[i]}</span>
         <span class="fs-wk-dots">${dots || '<span class="fs-wk-empty"></span>'}</span>
-        <span class="fs-wk-dm">${dayMin > 0 ? `${dayMin}d` : "–"}</span>
+        <span class="fs-wk-dm">${dayMin > 0 ? `${dayMin}${ufuk ? ' dk' : 'd'}` : "–"}</span>
       </button>`;
     }).join("");
     let nextTxt = "Kas toparlanma planını incele";
@@ -127,12 +132,13 @@ window.VitalArcSport = (() => {
     const nextBanner = can("muscle_analytics")
       ? `<button type="button" class="fs-wk-next" data-fs="plan"><span class="fs-wk-next-t">${nextTxt}</span><span class="fs-wk-next-c" aria-hidden="true">›</span></button>`
       : "";
+    const emptyWeek = ufuk && !current.length;
     const shown = selectedDay ? current.filter(a => day(a) === selectedDay) : current;
-    box.innerHTML = card(`Bu hafta · ${fmtDateDmy(monday).slice(0, 5)} – ${fmtDateDmy(sunday).slice(0, 5)}`, picker +
+    box.innerHTML = card(`Bu hafta · ${fmtDateDmy(monday).slice(0, 5)} – ${fmtDateDmy(sunday).slice(0, 5)}`, (ufuk ? "" : picker) +
       `<div class="fs-wk-hero">
          <div class="fs-wk-main">
-           <strong class="fs-number">${duration(sum(current, "duration_seconds"))}</strong>
-           <small class="fs-wk-sub">${currentSport.length} seans${mindCnt ? ` · ${mindCnt} zihin` : ""}</small>
+           <strong class="fs-number">${emptyWeek ? "Henüz seans yok" : duration(sum(current, "duration_seconds"))}</strong>
+           <small class="fs-wk-sub">${emptyWeek ? "Bu hafta" : `${currentSport.length} seans`}${mindCnt ? ` · ${mindCnt} zihin` : ""}</small>
          </div>
          <div class="fs-wk-kpis">
            <div class="fs-wk-kpi"><span>Yük</span><strong>${weekLoad}</strong></div>
@@ -145,7 +151,7 @@ window.VitalArcSport = (() => {
          ${goals.smart ? `<small class="fs-wk-note">Süreye göre ${weekDurMin} / ${activeGoal} dk · Bugün kartı bunu kullanır</small>` : ""}
        </div>
        <div class="fs-wk-days" aria-label="Haftalık aktivite ritmi">${dayCells}</div>
-       ${nextBanner}` + (selectedDay ? btn("day", fmtDateDmy(selectedDay) + " · Haftaya dön") : "") + sessions(shown)) +
+       ${nextBanner}` + (ufuk ? picker : "") + (selectedDay ? btn("day", fmtDateDmy(selectedDay) + " · Haftaya dön") : "") + (emptyWeek ? "" : sessions(shown))) +
       insights(week, acts);
   }
 
