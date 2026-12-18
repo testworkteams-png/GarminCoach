@@ -53,8 +53,18 @@ window.VitalArcHealthDetail = (() => {
       ["sleep","Uyku",duration(sleep?.sleep_seconds),sleep?.log_date],
       ["body","Vücut analizi",number(body?.weight_kg," kg"),body && fmtIstanbulDateTime(body.measured_at)]
     ];
-    menu.innerHTML = tiles.map(([k,label,value,time]) =>
-      `<button type="button" class="fh-metric" data-fh="${k}" data-date="${k==="sleep" || k==="heart" ? e(time || today()) : today()}">${label}<strong>${e(value)}</strong><small>${e(time || ((k==="bp" && state.bpLoadError || k==="body" && GarminBodyScale.loadFailed()) ? "Okunamadı" : window.VitalArcHcDiag?.missingPerms?.(PERM[k])?.length ? "İzin kapalı" : "Veri bekleniyor"))}</small></button>`).join("") +
+    const denge = document.documentElement.hasAttribute("data-denge");
+    menu.innerHTML = tiles.map(([k,label,value,time]) => {
+      const daily = k==="sleep" || k==="heart";
+      const date = daily && time ? time : today();
+      const trend = denge && daily ? VitalArcFresh.trend(k==="heart" ? "hr" : k, bio) : "";
+      let note = time;
+      if (denge && daily && time) note = time===today() ? "Bugün" : fmtDateDmy(time);
+      if (denge && k==="bp" && bp) note = [VitalArcCardio.bpDevice(bp).short,time].filter(Boolean).join(" · ");
+      if (!note) note = (k==="bp" && state.bpLoadError || k==="body" && GarminBodyScale.loadFailed()) ? "Okunamadı" :
+        window.VitalArcHcDiag?.missingPerms?.(PERM[k])?.length ? "İzin kapalı" : "Veri bekleniyor";
+      return `<button type="button" class="fh-metric" data-fh="${k}" data-date="${e(date)}">${label}${trend}<strong>${e(value)}</strong><small>${e(note)}</small></button>`;
+    }).join("") +
       ["meds","findings","bb","temp"].map(k =>
       `<button type="button" data-fh="${k}">${VitalArcFresh.icon(k === "heart" ? "hr" : k)}${titles[k] || fields[k][0]}</button>`).join("");
   }

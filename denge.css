@@ -1,0 +1,254 @@
+/* Denge, Fresh ile aynı ekranları ve kişisel düzeni kullanır. */
+#fresh-picker .st-seg { flex-wrap: wrap; }
+#fresh-picker [data-family="denge"] .family-sample { background: #e4eaf8; color: #435c96; }
+html[data-family="fresh"] #fresh-picker [data-family="denge"] { grid-column: 1/-1; }
+html[data-family="fresh"][data-denge] {
+  --sea-bg: #101416; --sea-card: #1b2125; --sea-ink: #f2f4f4; --sea-muted: #acbac3;
+  --sea-line: #31393f; --sea-accent: #8ed9d0; --sea-mint: #223e3d; --sea-blue: #b6c8ff;
+  --denge-sleep: #202a40; --denge-heart: #f397a2; --shadow: none;
+}
+html[data-family="fresh"][data-denge][data-theme="weather_sunny"] {
+  --sea-bg: #f2f4f6; --sea-card: #fff; --sea-ink: #192932; --sea-muted: #53636f;
+  --sea-line: #e6eaed; --sea-accent: #176965; --sea-mint: #dcedea; --sea-blue: #435c96;
+  --denge-sleep: #e4eaf8; --denge-heart: #c05262;
+}
+html[data-denge] #fresh-signature { flex-direction: row-reverse; justify-content: space-between; font-size: 1.75rem; font-weight: 600; color: var(--sea-ink); }
+html[data-denge] #fresh-signature strong { font-size: .875rem; color: var(--sea-muted); }
+html[data-denge] #home-readiness-hero #denge-sleep:not([hidden]) {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; width: 100%; gap: 12px;
+  background: var(--denge-sleep); color: var(--sea-blue); border: 0; border-radius: 22px;
+  padding: 16px; text-align: left; font: 600 .9375rem/1.4 "IBM Plex Sans",sans-serif;
+}
+#denge-sleep strong { display: block; color: var(--sea-ink); font-size: clamp(1.35rem,7vw,2rem); letter-spacing: -.04em; }
+#denge-sleep small { color: var(--sea-muted); font-weight: 400; overflow-wrap: anywhere; }
+#denge-sleep > span:nth-child(2) { text-align: right; font-size: .75rem; font-weight: 400; }
+#denge-sleep .fresh-bars { height: 54px; }
+#denge-sleep .fresh-bars i:not(.gap) { background: var(--sea-blue); border-radius: 8px; }
+#denge-sleep > span:last-child { grid-column: 1/-1; border-top: 1px solid color-mix(in srgb,var(--sea-blue) 25%,transparent); padding-top: 10px; color: var(--sea-ink); font-weight: 400; font-size: .875rem; }
+#denge-sleep b { color: var(--sea-blue); }
+html[data-denge] #denge-sleep:not([hidden]) + #fresh-week { font-size: .875rem; padding: 10px 6px; }
+html[data-denge] #denge-sleep:not([hidden]) + #fresh-week .fresh-score strong { font-size: 1.25rem; }
+html[data-denge] #denge-sleep:not([hidden]) + #fresh-week :is(.fresh-bars,.fresh-badges) { display: none; }
+html[data-family="fresh"][data-denge] #tab-dashboard #home-today-steps { background: var(--sea-card); }
+html[data-denge] #tab-dashboard #home-vitals-strip[data-count] {
+  display: flex; flex-direction: column; gap: 0; padding: 0 14px;
+  border-radius: 19px; background: var(--sea-card);
+}
+html[data-denge] #tab-dashboard #home-vitals-strip[data-count] .vital-tile {
+  display: grid; grid-template-columns: minmax(0,1fr) 19% minmax(0,34%);
+  align-items: center; align-content: center; gap: 3px 6px;
+  min-height: 72px; padding: 11px 0; background: var(--sea-card);
+}
+html[data-denge] #tab-dashboard #home-vitals-strip .vital-tile + .vital-tile { border-top: 1px solid var(--sea-line); }
+html[data-denge] #home-vitals-strip .vital-tile .vital-tile-lbl { grid-area: 1/1; }
+html[data-denge] #home-vitals-strip .vital-tile .vital-tile-sub { grid-area: 2/1/3/3; }
+html[data-denge] #home-vitals-strip .vital-tile strong.vital-tile-val { grid-area: 1/3/3; text-align: right; font-size: 1.25rem; }
+html[data-denge] #tab-dashboard #home-vitals-strip .vital-tile :is(.fresh-track,.fresh-line) { display: block; grid-area: 1/2; }
+html[data-denge] [data-vital="hr"] .fresh-line { color: var(--denge-heart); }
+html[data-denge] .fresh-track i { background: var(--sea-accent); }
+html[data-family="fresh"][data-denge] .mobile-nav { background: var(--sea-card); }
+html[data-denge] #tab-dashboard #home-bars-card.home-bars-card { background: transparent; }
+html[data-denge] #tab-dashboard #home-bars-card .card-title { font-size: 1.25rem; }
+html[data-denge] #tab-dashboard #home-vitals-strip .vital-tile[data-tone="good"] strong.vital-tile-val { color: var(--sea-ink); }
+html[data-denge] #home-vitals-strip .vital-tile-lbl > svg { display: none; }
+html[data-family="fresh"][data-denge] .mobile-nav button.mobile-nav-fab { background: transparent; }
+html[data-denge] .mobile-nav button.mobile-nav-fab svg { width: 36px; height: 36px; padding: 7px; border-radius: 50%; }
+
+/* Ortak zemin, metin ve seçim durumları */
+html[data-denge] {
+  --font-display: "IBM Plex Sans", sans-serif;
+  --denge-title: 600 1.2rem/1.3 var(--font-display);
+  --denge-label: 600 1rem/1.35 var(--font-display);
+  --denge-note: 400 .84rem/1.45 var(--font-display);
+  --denge-control: 600 .9rem/1.3 var(--font-display);
+  --denge-radius: 19px;
+  --denge-bp: #b9a8e6;
+  color-scheme: dark;
+}
+html[data-denge][data-theme="weather_sunny"] { color-scheme: light; --denge-bp: #7d69a9; }
+html[data-denge] :is(button,a,input,textarea,select,summary):focus-visible {
+  outline: 2px solid var(--sea-accent); outline-offset: -2px;
+}
+html[data-denge] :is(#tab-workouts,#tab-weekly,#tab-health,#tab-body,#tab-settings,#tab-archive,#tab-bp,#tab-challenge,#tab-admin,#tab-me,.modal-card,.bottom-sheet,dialog) {
+  font-family: var(--font-display); font-variant-numeric: tabular-nums;
+}
+html[data-denge] :is(.tab-panel:not(#tab-dashboard),.modal-card,.bottom-sheet,dialog)
+  :is(.card-title,.st-panel-head h2,.ar-title,.ecg-sheet-title,.adm-card-title,.vp-title,.hle-title,.hh-group-title) {
+  font: var(--denge-title); letter-spacing: -.025em; text-transform: none; color: var(--sea-ink);
+}
+html[data-family="fresh"][data-denge] :is(.fm-card,.hh-group-card,.wk-section,.wk-detail-hero,.rep-details,.st-group,.body-main-card,.ar-card,.adm-card,.adm-kpi,.ch-card,.ch-list,.me-group-card) {
+  border-color: transparent; background: var(--sea-card); border-radius: var(--denge-radius); box-shadow: none; color: var(--sea-ink);
+}
+html[data-denge] :is(#fs-workouts,#fs-dialog,#rep-summary,#fh-detail,#ch-root) .fm-card {
+  padding: 15px; border: 0; margin-block: 12px;
+}
+html[data-denge] :is(#fs-workouts,#fs-dialog,#rep-summary,#fh-detail,#ch-root) .fm-card > :is(h2,h3,b,summary) {
+  font: var(--denge-label); letter-spacing: -.015em; color: var(--sea-ink); overflow-wrap: anywhere;
+}
+html[data-denge] :is(#health-sub-nav,#body-sub-nav,#wk-sub-nav,#tab-weekly .report-mode-tabs.chip-group,.bps-period,#fh-detail .fh-tabs) {
+  padding: 4px; gap: 4px; border: 0; border-radius: 16px;
+  background: var(--sea-card); box-shadow: none;
+}
+html[data-denge] :is(#health-sub-nav,#body-sub-nav,#wk-sub-nav,#tab-weekly .report-mode-tabs.chip-group,.bps-period,#fh-detail .fh-tabs) > button {
+  flex: 1 1 auto; min-width: 0; min-height: 44px; margin: 0; padding: 6px;
+  font: var(--denge-control); letter-spacing: normal; text-transform: none; white-space: normal;
+  background: transparent; border: 0; border-radius: 12px; box-shadow: none; color: var(--sea-muted);
+}
+html[data-denge] :is(#health-sub-nav,#body-sub-nav,#wk-sub-nav,#tab-weekly .report-mode-tabs.chip-group,.bps-period,#fh-detail .fh-tabs) > button:is(.active,.is-active,[aria-pressed="true"]) {
+  background: var(--sea-mint); color: var(--sea-accent); box-shadow: none;
+}
+html[data-denge] :is(#tab-archive .ar-chip,#tab-archive .ar-range-btn,#tab-admin .adm-tab,.fs-btn,.fh-row,.fr-item,.hh-back-btn,.ar-back,.bps-back,#me-back) {
+  min-height: 44px; font-family: var(--font-display);
+}
+html[data-denge] :is(#tab-archive .ar-chip.active,#tab-archive .ar-range-btn.active,#tab-admin .adm-tab.is-active,.fs-picks [aria-pressed=true]) {
+  background: var(--sea-mint); color: var(--sea-accent); border-color: var(--sea-accent);
+}
+
+/* Sağlık özeti, ölçüm ayrıntıları ve takip */
+html[data-denge] #fh-grid {
+  gap: 0; background: var(--sea-card); border-radius: var(--denge-radius); padding: 0 14px;
+}
+html[data-denge] #fh-grid button {
+  border: 0; border-radius: 0; border-bottom: 1px solid var(--sea-line); background: transparent;
+  padding: 13px 0; font: var(--denge-label); color: var(--sea-ink);
+}
+html[data-denge] #fh-grid button.fh-metric {
+  grid-column: 1/-1; grid-template-columns: minmax(0,1fr) 18% minmax(0,34%);
+  align-items: center; gap: 3px 6px; min-height: 72px;
+}
+html[data-denge] #fh-grid .fh-metric strong {
+  grid-area: 1/3/3; text-align: right; font: var(--denge-title); color: var(--sea-ink);
+}
+html[data-denge] #fh-grid .fh-metric small { grid-area: 2/1/3/3; font: var(--denge-note); color: var(--sea-muted); }
+html[data-denge] #fh-grid .fresh-line { grid-area: 1/2; height: 19px; }
+html[data-denge] #fh-grid [data-fh="heart"] svg { color: var(--denge-heart); }
+html[data-denge] #fh-grid button:not(.fh-metric) {
+  grid-template-columns: auto minmax(0,1fr); align-items: center; font-size: .9rem; padding-inline-end: 6px;
+}
+html[data-denge] #fh-grid button:nth-last-child(-n+2) { border: 0; }
+html[data-denge] #hh-root .hh-group-card { grid-template-columns: minmax(0,1fr); gap: 0; background: var(--sea-card); padding-inline: 14px; }
+html[data-denge] #hh-root .hh-row {
+  flex-direction: row; align-items: center; justify-content: space-between; padding: 14px 0;
+  border: 0; border-radius: 0; min-height: 58px;
+}
+html[data-denge] #hh-root .hh-row + .hh-row { border-top: 1px solid var(--sea-line); }
+html[data-denge] #hh-root .hh-row-side { max-width: 48%; align-items: flex-end; text-align: right; }
+html[data-denge] #hh-root :is(.hh-row-main,.hh-row-side,.hh-row-badges) { min-width: 0; overflow-wrap: anywhere; }
+html[data-denge] #hh-root :is(.hh-row-name,.hh-row-val) { font: var(--denge-label); }
+html[data-denge] #fh-detail .fm-card:has(.fh-value) { background: var(--denge-sleep); }
+html[data-denge] #fh-detail .fh-value { color: var(--sea-ink); letter-spacing: -.035em; }
+html[data-denge] #fh-detail .fh-trend { color: var(--sea-blue); }
+html[data-denge] #fh-detail .fh-row { gap: 4px 12px; }
+html[data-denge] #fh-detail .fh-row strong { margin-left: auto; text-align: right; }
+html[data-denge] #fh-detail .fh-week-strip button { min-height: 48px; }
+html[data-denge] :is(#tab-body,#tab-bp,#tab-health,#ecg-sheet-card) :is(.bps-hero,.ecg-result,.lab-ai-box,.body-main-card,.cy-hero) {
+  background: var(--sea-card); border-radius: var(--denge-radius); border-color: var(--sea-line); box-shadow: none;
+}
+html[data-denge] :is(#tab-body,#tab-health,#tab-bp,#ecg-sheet-card) :is(.body-param,.med-row,.lab-result-row,.ecg-choice,.bps-row) {
+  border-color: var(--sea-line); color: var(--sea-ink); font-family: var(--font-display);
+}
+html[data-denge] :is(#tab-body,#tab-health,#tab-bp) .btn { min-height: 44px; border-radius: 12px; }
+
+/* Antrenman, raporlar, arşiv ve mücadele */
+html[data-denge] #fs-workouts .fs-wk-hero {
+  padding: 14px; border-radius: 16px; background: var(--denge-sleep); align-items: center;
+}
+html[data-denge] #fs-workouts .fs-wk-kpi { background: var(--sea-card); }
+html[data-denge] .fs-number { font-size: 1.8rem; font-variant-numeric: tabular-nums; }
+html[data-denge] .fs-wk-track i { background: var(--sea-accent); }
+html[data-denge] #fs-workouts .fs-picks:has([data-fs="sport"]:only-child) { display: none; }
+html[data-denge] .fs-session { background: var(--sea-card); padding: 12px; border-radius: 14px; }
+html[data-denge] .fs-session b { color: var(--sea-ink); }
+html[data-denge] :is(#fs-workouts,#fs-dialog) :is(.fs-btn,.fs-wk-next) { font: var(--denge-control); border: 0; }
+html[data-denge] #rep-summary > .fm-card:first-child { background: var(--denge-sleep); }
+html[data-denge] #rep-summary .fresh-score { color: var(--sea-blue); }
+html[data-denge] #tab-archive :is(.ar-detail,.ar-list-item,.ar-doc,.ar-card) {
+  border-radius: 15px; box-shadow: none; background: var(--sea-card);
+}
+html[data-denge] #tab-archive .ar-row { min-height: 52px; color: var(--sea-ink); border-color: var(--sea-line); }
+html[data-denge] #ch-root :is(.ch-card,.ch-list,.ch-menu,.fm-card) { border: 0; border-radius: var(--denge-radius); }
+html[data-denge] #ch-root .fc-stat { background: var(--denge-sleep); }
+html[data-denge] #ch-root .ch-row { padding: 12px; border-color: var(--sea-line); }
+html[data-denge] #ch-root :is(.ch-btn,.fc-pill) { min-height: 46px; font: var(--denge-control); }
+
+/* Sen, profil, cihazlar, hesap ve ayarlar */
+html[data-denge] #tab-me .me-head-card { background: var(--denge-sleep); padding: 18px; }
+html[data-denge] #me-initials { background: var(--sea-blue); color: var(--sea-card); }
+html[data-denge] #tab-me .me-search { border: 0; border-radius: 15px; min-height: 48px; }
+html[data-denge] #tab-me .me-search:focus-within { box-shadow: inset 0 0 0 2px var(--sea-accent); }
+html[data-denge] #tab-me :is(#fresh-menu,#fresh-personal,.me-group-card,#me-report-grid) {
+  background: var(--sea-card); padding-inline: 14px; border-radius: var(--denge-radius);
+}
+html[data-denge] #tab-me .me-group-title { font: var(--denge-title); color: var(--sea-ink); padding-block: 12px; }
+html[data-denge] #tab-me :is(#me-back,#fresh-menu button,#fresh-personal button,.me-report-tile) { min-height: 50px; }
+html[data-denge] #tab-me #fresh-menu i {
+  flex: none; padding: 8px; background: var(--sea-mint); color: var(--sea-accent); border-radius: 12px;
+}
+html[data-denge] #tab-me #fresh-menu [data-me-page="reports"] i { background: var(--denge-sleep); color: var(--sea-blue); }
+html[data-denge] #tab-me :is(#fresh-menu,#fresh-personal) button:last-child { border: 0; }
+html[data-denge] #tab-settings .st-group { border: 0; box-shadow: none; border-radius: var(--denge-radius); }
+html[data-denge] #tab-settings .st-group-head { background: var(--sea-card); border-color: var(--sea-line); }
+html[data-denge] #tab-settings .st-group-title { font-size: 1.125rem; }
+html[data-denge] #tab-settings :is(.pk-row,.st-disclosure,.st-export-row,.me-dev-row,.plan-account-card) {
+  border-radius: 14px; background: var(--sea-card); border-color: var(--sea-line); box-shadow: none;
+}
+html[data-denge] #tab-settings .pk-val { font: var(--denge-control); color: var(--sea-accent); }
+html[data-denge] :is(#fresh-search-back,.st-seg-btn,.vp-actions button,.vp-card,.va-ob-opt,.hle-panel button) { min-height: 44px; }
+html[data-denge] :is(#va-picker-sheet .vp-card.is-on,.hle-panel [aria-pressed="true"],.st-seg .st-seg-btn.is-active) {
+  color: var(--sea-accent); background: var(--sea-mint); border-color: var(--sea-accent);
+}
+
+/* Ekle: aynı işlem düğmeleri, dokunulabilir satırlar */
+html[data-denge] #quick-add-sheet #qa-menu-view:not(.hidden) { grid-template-columns: minmax(0,1fr); gap: 0; }
+html[data-denge] #quick-add-sheet #qa-menu-view .qa-tile {
+  display: grid; grid-template-columns: 40px minmax(0,1fr) 14px; align-items: center;
+  gap: 2px 12px; min-height: 66px; padding: 10px 14px; border: 0; border-bottom: 1px solid var(--sea-line);
+  border-radius: 0; background: var(--sea-card); text-align: left;
+}
+html[data-denge] #quick-add-sheet #qa-menu-view [data-qa="bp"] { border-radius: 16px 16px 0 0; }
+html[data-denge] #quick-add-sheet #qa-menu-view .qa-tile.fresh-only { border-radius: 0 0 16px 16px; border: 0; }
+html[data-denge] #qa-menu-view .qa-tile-ic {
+  grid-area: 1/1/3; display: grid; place-items: center; width: 40px; height: 40px; margin: 0;
+  background: var(--sea-mint); color: var(--sea-accent); border-radius: 13px;
+}
+html[data-denge] #qa-menu-view :is([data-qa="bp"],[data-qa="ecg"],[data-qa="lab"]) .qa-tile-ic {
+  background: var(--denge-sleep); color: var(--sea-blue);
+}
+html[data-denge] #qa-menu-view .qa-tile strong { font: var(--denge-label); }
+html[data-denge] #qa-menu-view .qa-tile > span:last-child { grid-column: 2; color: var(--sea-muted); font: var(--denge-note); }
+html[data-denge] #qa-menu-view .qa-tile::after { content: "›"; grid-area: 1/3/3; color: var(--sea-muted); font-size: 1.3rem; }
+html[data-denge] #quick-add-sheet .qa-bp-form input { background: var(--sea-card); border-radius: 12px; }
+html[data-denge] #quick-add-sheet .qa-bp-grid input { font: 600 1.45rem var(--font-display); text-align: center; }
+html[data-denge] #quick-add-sheet .qa-photo-btn { color: var(--sea-accent); background: var(--sea-card); border: 1px solid var(--sea-line); min-height: 50px; }
+
+/* Ayrıntı, bildirim, düzenleyici ve yönetim yüzeyleri */
+html[data-family="fresh"][data-denge] :is(.modal-card,.bottom-sheet,.hle-panel,.notif-drawer,dialog) {
+  color: var(--sea-ink); border-color: var(--sea-line); background: var(--sea-bg);
+}
+html[data-denge] :is(.bottom-sheet,.hle-panel) { border-radius: 24px 24px 0 0; }
+html[data-denge] :is(.modal-card,dialog) { border-radius: 22px; }
+html[data-denge] :is(.modal-card,.bottom-sheet,dialog,.notif-drawer) :is(.btn,.va-close-btn,.notif-del-btn) {
+  min-height: 44px; font-family: var(--font-display); box-shadow: none;
+}
+html[data-denge] :is(.modal-card,.bottom-sheet,dialog,.notif-drawer) .va-close-btn { min-width: 44px; color: var(--sea-ink); background: var(--sea-card); }
+html[data-denge] :is(.modal-card,.bottom-sheet,dialog,.st-group) :is(input[type="text"],input[type="number"],input[type="date"],input[type="datetime-local"],select,textarea) {
+  min-height: 44px; max-width: 100%; min-width: 0; font-family: var(--font-display); border-radius: 12px;
+}
+html[data-denge] :is(#notif-drawer,#alerts-drawer) .notif-item { background: var(--sea-card); border-color: var(--sea-line); }
+html[data-denge] #notif-drawer .notif-item.unread { background: var(--sea-mint); }
+html[data-denge] :is(#tab-admin,.adm-modal-card) :is(.adm-card,.adm-kpi,.adm-header,.adm-card-head,.adm-tabs) {
+  color: var(--sea-ink); background: var(--sea-card); border-color: var(--sea-line); box-shadow: none;
+}
+html[data-denge] #body-history-acc .card-title { display: block; font-size: 1rem; }
+html[data-denge] #body-history-count { white-space: nowrap; }
+html[data-denge] #tab-admin :is(.adm-kpi-value,.adm-card-title) { font-family: var(--font-display); letter-spacing: -.02em; }
+html[data-denge] #tab-admin .adm-tab:not(.is-active) { color: var(--sea-muted); background: var(--sea-card); }
+html[data-denge] #profile-menu-panel :is(.profile-menu-item,.profile-menu-head) {
+  border-color: var(--sea-line); color: var(--sea-ink);
+}
+html[data-denge] #profile-menu-panel :is(.profile-item-ic,.profile-head-avatar,.profile-menu-item.active) {
+  background: var(--sea-mint); color: var(--sea-accent);
+}
+html[data-denge] #profile-menu-panel :is(.profile-item-copy span,.profile-head-sub) { color: var(--sea-muted); }
+html[data-denge] #tab-health #fh-grid [data-fh="sleep"] .fresh-line { color: var(--sea-blue); }
+html[data-denge] #tab-health #fh-grid [data-fh="bp"] strong { color: var(--denge-bp); }

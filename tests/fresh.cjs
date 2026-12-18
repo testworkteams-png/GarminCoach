@@ -102,6 +102,32 @@ const fs = require("node:fs");
         assert.equal(await page.locator("#home-vitals-strip").evaluate(el=>getComputedStyle(el).flexDirection),"column");
         assert.equal(await page.locator("#denge-sleep").evaluate(el=>getComputedStyle(el).backgroundColor),
           theme==="classic" ? "rgb(32, 42, 64)" : "rgb(228, 234, 248)");
+        await page.evaluate(() => {
+          const q = selector => document.querySelector(selector);
+          function fits(name, el) {
+            if (!el?.offsetWidth || el.scrollWidth > el.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth + 1)
+              throw Error("Denge · " + name + " · " + innerWidth + " · " + document.documentElement.dataset.theme);
+          }
+          for (const tab of ["workouts","weekly","body","bp","me","health"]) {
+            openProfileTab(tab);
+            fits(tab,q("#tab-"+tab));
+          }
+          const sleep = q('#fh-grid [data-fh="sleep"]');
+          fits("uyku satırı",sleep);
+          if (!sleep.querySelector(".fresh-line")) throw Error("Denge · uyku grafiği");
+          sleep.click();
+          fits("uyku ayrıntısı",q("#fh-detail"));
+          q("#fh-detail").close();
+          openQuickAddSheet();
+          const tiles = document.querySelectorAll("#qa-menu-view .qa-tile");
+          if (tiles.length !== 7) throw Error("Denge · Ekle işlemleri");
+          for (const tile of tiles) fits(tile.innerText,tile);
+          tiles[0].click();
+          q("#qa-choice-bp button").click();
+          fits("tansiyon girişi",q("#qa-bp-view"));
+          closeQuickAddSheet();
+          openProfileTab("dashboard");
+        });
       }
     }
     await page.setViewportSize({ width:390, height:844 });

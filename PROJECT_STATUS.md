@@ -5,7 +5,7 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Yerel web v399** · `sw.js` → `vitalarc-shell-v399`, `app-updater.js` → `v399`. Denge tasarımı yerelde. Canlı web v398 ve APK v1.0.73 değişmedi.
+- **Yerel web v400** · `sw.js` → `vitalarc-shell-v400`, `app-updater.js` → `v400`. Denge diğer ekranlara genişletildi. Canlı web v398 ve APK v1.0.73 değişmedi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
@@ -49,6 +49,8 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (15 Aralık 2026)
+
+**18 Aralık · Denge (yerel v400)** — `denge.css` artık `fresh.css` sonrasında yüklenir ve SW kabuğuna dahildir. Mevcut sahip/Fresh beta doğrulaması sürer. Oturum içi ekranlarda `data-denge` ile açık ve koyu görünüm uygulanır. Sağlık özetinde mevcut kayıtlardan nabız ve uyku eğrileri, tansiyon kaynağı ve tarih gösterilir. Yerel sentetik tarayıcı, Mücadele ve entegrasyon testleri geçti. Fiziksel Android'de büyük yazı, klavye, Geri, kaydırma ve cihaz izin pencereleriyle geçişler bekliyor. Yayın yapılmadı.
 
 **18 Aralık · Denge (yerel v399)** — Sen → Kişiselleştirme → Tasarım içinde Profesyonel ve Fresh · Deniz yanında isteğe bağlı Denge. Mevcut sahip/Fresh beta doğrulaması ve hesap bazlı yerel tercih kullanılır. Denge, Fresh işlevlerini `data-family="fresh"` ile paylaşır, görünümü `data-denge` ayırır. Otomatik, açık ve koyu tercihleri bağımsızdır. Kişisel sıra yokken hazırlık ve uyku, ölçümler, plan sırası uygulanır. Cihazda tema değişimi, büyük yazı, geri tuşu ve oturum sonrası tercih doğrulaması bekliyor.
 
@@ -961,6 +963,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **18 Aralık 2026 · Yerel v400 · Denge ekranları** — Sağlık, antrenman, rapor, arşiv, vücut, tansiyon ve EKG, Mücadele, Sen, ayarlar, yönetim, bildirim ve kayıt pencerelerinde ortak kart, sekme ve form stilleri. `tests/fresh.cjs` içinde 320/390/430 px açık ve koyu ekran geçişleri, uyku ayrıntısı, yedi hızlı işlem ve tansiyon formu kontrolü eklendi. JSC, HTML kimlikleri, Android kabuğu ve `npm run test:release` geçti. Fiziksel cihaz testi bekliyor.
 
 - **18 Aralık 2026 · Yerel v399 · Denge** — Tasarım seçimi, ayar araması, iki palet ve mobil tema rengi. Bugün ekranında geçerli uyku kaydı varsa haftalık grafik ve yalnız önceki yedi gece tamken kıyas, ayrıntıya geçiş, satır düzeninde ölçümler ve tansiyon kaynağı. Üst şerit, hazırlık ayrıntısı, kart tercihleri ve önceki tasarımlar korundu. JSC, HTML kimlikleri, `tests/fresh.cjs` ile 320/390/430 px açık ve koyu görünüm, eksik kayıt, tercih ve dönüş kontrolleri ile `npm run test:release` geçti. Yerel sentetik doğrulama yapıldı. Fiziksel cihaz ve yayın bekliyor. APK, Edge ve veritabanında değişiklik yok.
 
