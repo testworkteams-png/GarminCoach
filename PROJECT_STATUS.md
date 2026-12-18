@@ -5,7 +5,7 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Yerel web v416** · `sw.js` → `vitalarc-shell-v416`, `app-updater.js` → `v416`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
+- **Yerel web v417** · `sw.js` → `vitalarc-shell-v417`, `app-updater.js` → `v417`. Üç tasarım var. Profesyonel, Fresh ve Ufuk. Canlı web v398 ve APK v1.0.73 değişmedi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
@@ -52,10 +52,12 @@
 
 ##### “Kaldığımız yerden devam et” — Ufuk Android
 
-Aynı Mac'teki mevcut çalışma klasörünü kullan. Son uygulama sürümü v416. Yerel değişiklikler henüz yayımlanmadı. Önce Git durumunu ve aşağıdaki raporu incele. Ufuk'u açık ve koyu modda Figma ile karşılaştırmaya devam et. Profesyonel, Fresh ve tüm mevcut işlevleri koru. Ufuk manzaraları saat, hava durumu ve enerjiye göre otomatik değişiyor.
+Aynı Mac'teki mevcut çalışma klasörünü kullan. Son uygulama sürümü v417. Yerel değişiklikler henüz yayımlanmadı. Önce Git durumunu ve aşağıdaki raporu incele. Ufuk'u açık ve koyu modda Figma ile karşılaştırmaya devam et. Profesyonel, Fresh ve tüm mevcut işlevleri koru. Ufuk manzaraları saat, hava durumu ve enerjiye göre otomatik değişiyor.
 
 - [Figma tasarım dosyası](https://www.figma.com/design/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?node-id=13-10823) · [Açık prototip](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=13%3A10813&node-id=13-10823&scaling=scale-down&hide-ui=1) · [Koyu prototip](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=13%3A10813&node-id=13-11028&scaling=scale-down&hide-ui=1)
 - [Yerel v405 karşılaştırma raporu](.local-reports/Ufuk-v405-Karsilastirma.html) bu Mac'te tarayıcıda açılır. Rapor Git dışında tutuluyor. 119 ekranın her iki Figma karesine bağlantı ve 162 emülatör görüntüsü içeriyor. 81 çiftin 12'si kısmi. Görüntü alınması tüm işlemlerin doğrulandığı anlamına gelmiyor.
+
+**18 Aralık · Ufuk v417** — [Yerel İlk kurulum raporu](.local-reports/Ufuk-v417-Ilk-Kurulum.html) iki modda 8 Chrome 412 × 839 görüntüsü ve Figma bağlantıları (`13-26918`/`13-26951`, `13-26984`/`13-27013`, `13-27042`/`13-27083`, `13-27124`/`13-27154`) içeriyor (emülatör bağlı değildi). `onboarding.js` (`STEPS_UFUK`: `u_goals` → `u_routine` → `u_watch` → `u_perms`) ve `ufuk.css` içinde 97 İlk hedefler (`1 / 4`), 98 Günlük düzen (`2 / 4`: adım, uyku, hareket sıklığı çipleri), 99 Saatini bağla (`3 / 4`: Garmin, Samsung, Fitbit / Pixel seçimi ve dinamik not) ve 100 İzinler (`4 / 4`: sağlık hatırlatmaları, mücadele bildirimleri, Health Connect/gizlilik kutusu ve `athlete_settings` yazımı) doğrulandı. Profesyonel ve Fresh anket akışları korundu. Fiziksel cihaz ve gerçek hesap bekliyor.
 
 **18 Aralık · Ufuk v416** — [Yerel Giriş ve Parola raporu](.local-reports/Ufuk-v416-Giris-Parola.html) iki modda 8 Chrome 412 × 839 görüntüsü ve Figma bağlantıları (`13-26700`/`13-26731`, `13-26762`/`13-26795`, `13-26828`/`13-26848`, `13-26868`/`13-26893`) içeriyor (emülatör bağlı değildi). 93 Giriş (`#auth-login-form`): Ufuk kart alanları, Google ile devam et + `veya` ayracı, parola göster düğmesi ve şifremi unuttum/kayıt alt bağlantıları doğrulandı. 94 Hesap oluştur (`#auth-register-form`): davetiyesiz form kilidi korunarak doğrulama sonrası 5 alan ve 3 sütunlu saat seçimi sınandı. 95 Parolamı unuttum (`#pw-reset-step-1`, `"Hesabına yeniden eriş"`) ve 96 Yeni parola (`#pw-reset-step-2`, `"Güvenliğini koru"`): `password-reset.js` alt başlıkları ve Google satırının gizlenmesi iki modda doğrulandı. Oturumsuz erişim kuralı (`VitalArcFresh.active() === false`), Profesyonel ve Fresh korundu. Fiziksel cihaz ve gerçek hesap bekliyor.
 
@@ -81,8 +83,8 @@ Aynı Mac'teki mevcut çalışma klasörünü kullan. Son uygulama sürümü v41
 
 **Sıradaki işler** — Numaralar rapordaki ekran kimlikleriyle eşleşir.
 
-1. **93–96 Giriş ve parola ekranları tamamlandı** — Sırada 97–100 ilk kurulum, ardından yetkili yerel test hesabıyla yönetim 101–108 var. Gerçek hesap silme veya dışarıya paylaşım yapma.
-2. **Açık (12)** — İlk kurulum 97–100, yetkili yerel test hesabıyla yönetim 101–108.
+1. **97–100 İlk kurulum tamamlandı** — Sırada yetkili yerel test hesabıyla yönetim 101–108 var. Gerçek hesap silme veya dışarıya paylaşım yapma.
+2. **Açık (8)** — Yetkili yerel test hesabıyla yönetim 101–108.
 3. **Öneri (10)** — 109–118 Figma fikirlerini ayrı değerlendir. Yeni özellik kapsamını kullanıcıyla netleştir.
 4. Her düzeltmeyi iki modda tekrar sına ve sonuçları bu devre yaz. Yerel testlerde yalnız sentetik hesapları kullan. Fiziksel cihaz ve gerçek hesap testi bekliyor. “Devam et” yayın veya beta yetkisi vermez. Web, APK, Edge ve gerçek hesaba beta erişimi için ayrı onay gerekir.
 
@@ -1015,6 +1017,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **18 Aralık 2026 · Yerel v417 · Ufuk Dört adımlı ilk kurulum** — Ufuk için `onboarding.js` (`STEPS_UFUK`: `u_goals` → `u_routine` → `u_watch` → `u_perms`) ve `ufuk.css` içinde 97 İlk hedefler (`1 / 4`), 98 Günlük düzen (`2 / 4`: adım/uyku/hareket sıklığı çipleri), 99 Saatini bağla (`3 / 4`: saat markası ve bağlantı notu) ve 100 İzinler (`4 / 4`: hatırlatma/bildirim anahtarları ve `goals`/`device_brand`/`notif_prefs` kalıcı kaydı) eklendi; Fresh ve Profesyonel kurulumları korundu. `tests/fresh-account.cjs` açık/koyu modlarda 1/4–4/4 geçişini, yama kaydını ve taşma sınırlarını sınar. `npm run test:all` ve Chrome 412 × 839 açık/koyu görsel denetimi geçti. Yayın yok.
 
 - **18 Aralık 2026 · Yerel v416 · Ufuk Giriş, Hesap oluştur ve Parola sıfırlama** — Ufuk için `password-reset.js` içinde 95–96 alt başlıkları (`Hesabına yeniden eriş`, `Güvenliğini koru`) ve `ufuk.css` içinde `#auth-gate-overlay` (93 Giriş, 94 Hesap oluştur, 95 Parolamı unuttum, 96 Yeni parola) açık/koyu stilleri eklendi. `tests/fresh-account.cjs` açık ve koyu modlarda 93–96 akışları ile taşma sınırlarını sınar. `npm run test:all` ve Chrome 412 × 839 açık/koyu görsel denetimi geçti. Yayın yok.
 

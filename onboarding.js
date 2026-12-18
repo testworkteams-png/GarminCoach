@@ -87,7 +87,9 @@
   // S1 (v203) — Hızlı anket 2 soru (hedef + üslup); diğer 4 soru "Daha fazla kişiselleştir" ile isteğe bağlı.
   const STEPS_QUICK = ["intro", "goals", "tone", "done"];
   const STEPS_FULL = ["intro", "goals", "tone", "freq", "activities", "tracking", "checkin", "done"];
+  const STEPS_UFUK = ["u_goals", "u_routine", "u_watch", "u_perms"];
   const steps = () => {
+    if (st.ufuk) return STEPS_UFUK;
     const list = st.full ? STEPS_FULL : STEPS_QUICK;
     return st.fresh ? list.filter((k) => k !== "intro" && (st.coach || (k !== "tone" && k !== "checkin"))) : list;
   };
@@ -104,6 +106,8 @@
     autoShown: false,
     full: false,
     gate: false,
+    ufuk: false,
+    ufukDraft: null,
   };
 
   function esc(v) {
@@ -245,11 +249,95 @@
       </div>`;
   }
 
+  function ufukStepHtml(step) {
+    const d = st.ufukDraft || {};
+    const idx = STEPS_UFUK.indexOf(step);
+    const bars = STEPS_UFUK.map((_, i) => `<span class="${i <= idx ? "is-on" : ""}"></span>`).join("");
+    const meta = {
+      u_goals: ["İlk hedefler", "1 / 4 · Önceliğin ne?"],
+      u_routine: ["Günlük düzen", "2 / 4 · Rutinini tanıyalım"],
+      u_watch: ["Saatini bağla", "3 / 4 · Veri kaynağı"],
+      u_perms: ["İzinler", "4 / 4 · Kontrol sende"],
+    }[step] || ["İlk kurulum", ""];
+    const head = `<div class="va-ob-toprow"><div class="va-ob-progress" aria-label="Adım ${idx + 1} / 4">${bars}</div><button type="button" class="va-ob-later" data-ob-skip>Sonra</button></div>
+      <div class="va-ob-kicker" lang="en">VitalArc</div>
+      <h2 id="va-ob-title" class="va-ob-title">${meta[0]}</h2>
+      <p class="ufuk-ob-sub">${meta[1]}</p>`;
+    if (step === "u_goals") {
+      const val = st.answers.goals || [];
+      return `${head}<p class="va-ob-hint">${esc(Q.goals.hint)}</p>
+        <div class="va-ob-options is-cards" role="group">
+          ${Q.goals.options.map((o) => {
+            const on = val.includes(o.v);
+            return `<button type="button" class="va-ob-opt${on ? " is-selected" : ""}" data-ob-pick="goals" data-ob-val="${esc(o.v)}" role="checkbox" aria-checked="${on}">
+              <span class="va-ob-opt-ic" aria-hidden="true">${esc(o.icon)}</span>
+              <span class="va-ob-opt-txt"><strong>${esc(o.t)}</strong><span>${esc(o.s)}</span></span>
+            </button>`;
+          }).join("")}
+        </div>
+        <div class="va-ob-actions is-single"><button type="button" class="va-ob-btn is-primary" data-ob-next ${val.length ? "" : "disabled"}>Devam</button></div>`;
+    }
+    if (step === "u_routine") {
+      const stepOpts = [6000, 8000, 10000, 12000];
+      const sleepOpts = [7, 7.5, 8, 8.5];
+      const freqOpts = [
+        ["0-1", "0–1 gün"],
+        ["2-3", "2–3 gün"],
+        ["4-5", "4–5 gün"],
+        ["6+", "6+ gün"],
+      ];
+      return `${head}<section class="ufuk-ob-card">
+          <div class="ufuk-ob-card-head"><strong>Günlük adım</strong><span>${Number(d.steps || 10000).toLocaleString("tr-TR")} adım</span></div>
+          <div class="ufuk-ob-chips">${stepOpts.map((v) => `<button type="button" class="ufuk-ob-chip${d.steps === v ? " is-on" : ""}" data-ob-u-steps="${v}" aria-pressed="${d.steps === v}">${(v / 1000).toLocaleString("tr-TR")}.000</button>`).join("")}</div>
+        </section>
+        <section class="ufuk-ob-card">
+          <div class="ufuk-ob-card-head"><strong>Uyku hedefi</strong><span>${String(d.sleep || 7.5).replace(".", ",")} sa</span></div>
+          <div class="ufuk-ob-chips">${sleepOpts.map((v) => `<button type="button" class="ufuk-ob-chip${d.sleep === v ? " is-on" : ""}" data-ob-u-sleep="${v}" aria-pressed="${d.sleep === v}">${String(v).replace(".", ",")} sa</button>`).join("")}</div>
+        </section>
+        <section class="ufuk-ob-card">
+          <div class="ufuk-ob-card-head"><strong>Haftalık hareket</strong><span>${esc(freqOpts.find(([k]) => k === st.answers.freq)?.[1] || "Seç")}</span></div>
+          <div class="ufuk-ob-chips">${freqOpts.map(([k, lbl]) => `<button type="button" class="ufuk-ob-chip${st.answers.freq === k ? " is-on" : ""}" data-ob-u-freq="${k}" aria-pressed="${st.answers.freq === k}">${lbl}</button>`).join("")}</div>
+        </section>
+        <div class="va-ob-actions"><button type="button" class="va-ob-btn is-ghost" data-ob-back>Geri</button><button type="button" class="va-ob-btn is-primary" data-ob-next>Devam</button></div>`;
+    }
+    if (step === "u_watch") {
+      const watches = [
+        ["garmin", "G", "Garmin", "Garmin Connect hesabıyla otomatik eşitleme"],
+        ["samsung", "S", "Samsung", "Galaxy Watch · Health Connect ile senkron"],
+        ["fitbit", "F", "Fitbit / Pixel", "Google Health Connect ile senkron"],
+      ];
+      const infoMap = {
+        garmin: "Garmin hesabını Ayarlar → Garmin Connect bölümünden bağladığında günlük ölçümler ve antrenmanlar otomatik akar.",
+        samsung: "Samsung Health verilerin Android uygulamasındaki Health Connect izni üzerinden VitalArc'a güvenle aktarılır.",
+        fitbit: "Google Health / Fitbit verilerin Android uygulamasındaki Health Connect izni üzerinden VitalArc'a güvenle aktarılır.",
+      };
+      return `${head}<div class="va-ob-options" role="radiogroup">
+          ${watches.map(([id, ic, t, s]) => {
+            const on = d.watch === id;
+            return `<button type="button" class="va-ob-opt${on ? " is-selected" : ""}" data-ob-u-watch="${id}" role="radio" aria-checked="${on}">
+              <span class="va-ob-opt-ic" aria-hidden="true">${ic}</span>
+              <span class="va-ob-opt-txt"><strong>${t}</strong><span>${s}</span></span>
+            </button>`;
+          }).join("")}
+        </div>
+        <div class="ufuk-ob-banner"><strong>Bağlantı notu</strong><p>${infoMap[d.watch] || infoMap.garmin}</p></div>
+        <div class="va-ob-actions"><button type="button" class="va-ob-btn is-ghost" data-ob-back>Geri</button><button type="button" class="va-ob-btn is-primary" data-ob-next>Devam</button></div>`;
+    }
+    const hcRow = (d.watch === "samsung" || d.watch === "fitbit") && window.VitalArcHealthConnect
+      ? `<button type="button" class="va-ob-opt" data-ob-setup="hc_perm"><span class="va-ob-opt-ic" aria-hidden="true">♡</span><span class="va-ob-opt-txt"><strong>Health Connect izinleri</strong><span>Uyku, nabız ve adım okuma iznini yönet</span></span><span class="ufuk-ob-chev" aria-hidden="true">›</span></button>`
+      : `<div class="ufuk-ob-banner"><strong>Gizlilik</strong><p>Tercihlerin yalnızca hesabında saklanır; tüm izin ve bildirimleri dilediğin an Ayarlar'dan değiştirebilirsin.</p></div>`;
+    return `${head}
+      <div class="ufuk-ob-toggle"><div><strong>Sağlık hatırlatmaları</strong><small>İlaç, tartı ve günlük takip uyarıları</small></div><label class="toggle-switch" aria-label="Sağlık hatırlatmaları"><input type="checkbox" data-ob-u-perm="health"${d.notifHealth ? " checked" : ""}><span class="toggle-slider"></span></label></div>
+      <div class="ufuk-ob-toggle"><div><strong>Mücadele bildirimleri</strong><small>Adım yarışı tezahürat ve tur özetleri</small></div><label class="toggle-switch" aria-label="Mücadele bildirimleri"><input type="checkbox" data-ob-u-perm="challenge"${d.notifChallenge ? " checked" : ""}><span class="toggle-slider"></span></label></div>
+      ${hcRow}
+      <div class="va-ob-actions"><button type="button" class="va-ob-btn is-ghost" data-ob-back>Geri</button><button type="button" class="va-ob-btn is-primary" data-ob-finish ${st.saving ? "disabled" : ""}>${st.saving ? "Kaydediliyor…" : "Kurulumu tamamla"}</button></div>`;
+  }
+
   function render() {
     const el = ensureOverlay();
     const step = steps()[st.step];
-    const body = step === "intro" ? introHtml() : step === "done" ? doneHtml() : questionHtml(step);
-    el.innerHTML = `<div class="va-ob-card">${body}</div>`;
+    const body = st.ufuk ? ufukStepHtml(step) : step === "intro" ? introHtml() : step === "done" ? doneHtml() : questionHtml(step);
+    el.innerHTML = `<div class="va-ob-card"${st.ufuk ? ` data-ufuk-ob="${esc(step)}"` : ""}>${body}</div>`;
     el.querySelector(".va-ob-card")?.scrollTo?.(0, 0);
   }
 
@@ -307,12 +395,27 @@
   function open(opts) {
     if (!st.ctx) return;
     st.gate = false;
-    st.answers = blankAnswers(settingsNow().onboarding_survey);
+    const s = settingsNow();
+    st.answers = blankAnswers(s.onboarding_survey);
     // Ayarlar → Hedeflerim'den (anket önceden yapılmışsa) tüm sorular açılır; ilk girişte hızlı 2 soru.
     st.full = Boolean(opts?.full);
     st.fresh = Boolean(window.VitalArcFresh?.active());
+    st.ufuk = Boolean(st.fresh && document.documentElement.hasAttribute("data-ufuk"));
     st.coach = window.VitalArcPlan?.can("daily_ai");
-    st.step = !st.fresh && opts?.skipIntro ? 1 : 0;
+    if (st.ufuk) {
+      const b = String(s.device_brand || "").toLowerCase();
+      st.ufukDraft = {
+        steps: Number(s.goals?.steps_daily) || 10000,
+        sleep: Number(s.goals?.sleep_target_hours) || 7.5,
+        watch: ["garmin", "samsung", "fitbit"].includes(b) ? b : "garmin",
+        notifHealth: s.notif_prefs?.health !== false,
+        notifChallenge: s.notif_prefs?.challenge === true,
+      };
+      st.step = 0;
+    } else {
+      st.ufukDraft = null;
+      st.step = !st.fresh && opts?.skipIntro ? 1 : 0;
+    }
     st.saving = false;
     const el = ensureOverlay();
     render();
@@ -351,8 +454,19 @@
     const prev = settingsNow();
     const survey = { v: SURVEY_VERSION, ...st.answers, at: new Date().toISOString() };
     const focus = window.GarminProfile?.deriveFocusFromSurvey?.(survey) || prev.focus_mode || "health";
+    const patch = { onboarding_survey: survey, onboarding_survey_due: false, focus_mode: focus };
+    if (st.ufuk && st.ufukDraft) {
+      survey.sleep_target_hours = st.ufukDraft.sleep;
+      patch.goals = { ...(prev.goals || {}), steps_daily: st.ufukDraft.steps, sleep_target_hours: st.ufukDraft.sleep };
+      patch.device_brand = st.ufukDraft.watch || prev.device_brand || "garmin";
+      patch.notif_prefs = {
+        ...(prev.notif_prefs || {}),
+        health: st.ufukDraft.notifHealth,
+        challenge: st.ufukDraft.notifChallenge,
+      };
+    }
     try {
-      await persist({ onboarding_survey: survey, onboarding_survey_due: false, focus_mode: focus });
+      await persist(patch);
       // Günlük YZ özet saatini ai-insights modülünün kendi akışıyla güncelle (native alarm dahil)
       const t = !st.fresh || window.VitalArcPlan.can("daily_ai") ? CHECKIN_TIME[survey.checkin] : null;
       const timeInp = document.getElementById("inp-notif-time");
@@ -802,9 +916,13 @@
   // ---------- Olay delegasyonu ----------
   document.addEventListener("click", (e) => {
     const t = e.target.closest?.(
-      "[data-ob-pick],[data-ob-next],[data-ob-back],[data-ob-skip],[data-ob-finish],[data-ob-open],[data-ob-go],[data-ob-more],[data-ob-profile-field],[data-ob-setup],[data-ob-profile-snooze],[data-ob-fb-rate],[data-ob-fb-send],[data-ob-fb-snooze],[data-ob-apk],[data-ob-gate-close],[data-ob-gate-survey]"
+      "[data-ob-pick],[data-ob-next],[data-ob-back],[data-ob-skip],[data-ob-finish],[data-ob-open],[data-ob-go],[data-ob-more],[data-ob-profile-field],[data-ob-setup],[data-ob-profile-snooze],[data-ob-fb-rate],[data-ob-fb-send],[data-ob-fb-snooze],[data-ob-apk],[data-ob-gate-close],[data-ob-gate-survey],[data-ob-u-steps],[data-ob-u-sleep],[data-ob-u-freq],[data-ob-u-watch]"
     );
     if (!t) return;
+    if (t.hasAttribute("data-ob-u-steps") && st.ufukDraft) { st.ufukDraft.steps = Number(t.getAttribute("data-ob-u-steps")) || 10000; return render(); }
+    if (t.hasAttribute("data-ob-u-sleep") && st.ufukDraft) { st.ufukDraft.sleep = Number(t.getAttribute("data-ob-u-sleep")) || 7.5; return render(); }
+    if (t.hasAttribute("data-ob-u-freq") && st.answers) { st.answers.freq = t.getAttribute("data-ob-u-freq"); return render(); }
+    if (t.hasAttribute("data-ob-u-watch") && st.ufukDraft) { st.ufukDraft.watch = t.getAttribute("data-ob-u-watch") || "garmin"; return render(); }
     if (t.hasAttribute("data-ob-apk")) return window.VitalArcUpdater?.openApkDownload?.();
     if (t.hasAttribute("data-ob-gate-close")) return close();
     if (t.hasAttribute("data-ob-gate-survey")) return open();
@@ -856,6 +974,13 @@
       return open({ skipIntro: done, full: done });
     }
     if (t.hasAttribute("data-ob-go")) return go(t.getAttribute("data-ob-go"));
+  });
+  document.addEventListener("change", (e) => {
+    const p = e.target?.closest?.("[data-ob-u-perm]");
+    if (!p || !st.ufukDraft) return;
+    const key = p.getAttribute("data-ob-u-perm");
+    if (key === "health") st.ufukDraft.notifHealth = !!p.checked;
+    else if (key === "challenge") st.ufukDraft.notifChallenge = !!p.checked;
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !document.getElementById("va-onboarding")?.classList.contains("hidden")) {

@@ -1108,3 +1108,112 @@ html[data-family="fresh"][data-ufuk] #auth-gate-overlay .auth-error-box:not(.hid
 html[data-family="fresh"][data-ufuk] #auth-gate-overlay .auth-foot {
   color: var(--sea-muted); font: var(--ufuk-note); margin-top: 14px;
 }
+
+/* 97–100 · İlk kurulum (1/4 → 4/4) */
+html[data-family="fresh"][data-ufuk] #va-onboarding {
+  background: var(--sea-bg); align-items: flex-start;
+  padding: max(20px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .va-ob-card {
+  max-width: 412px; width: 100%; background: transparent; border: 0; padding: 0;
+  box-shadow: none; gap: 12px; margin: 0 auto; animation: none;
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .va-ob-progress span {
+  height: 4px; border-radius: 999px; background: var(--sea-line);
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .va-ob-progress span.is-on {
+  background: var(--sea-accent);
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .va-ob-later {
+  font: var(--ufuk-control); color: var(--sea-accent); padding: 6px 8px; min-height: 36px;
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .va-ob-kicker {
+  font: var(--ufuk-control); letter-spacing: 0; text-transform: none; color: var(--sea-accent);
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .va-ob-title {
+  font: 600 1.8rem/1.15 var(--font-display); letter-spacing: -.03em; color: var(--sea-ink);
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .ufuk-ob-sub {
+  margin: -6px 0 0; font: var(--ufuk-control); color: var(--sea-muted);
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .va-ob-hint {
+  margin: -2px 0 2px; font: var(--ufuk-note); color: var(--sea-muted);
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .va-ob-options {
+  grid-template-columns: 1fr; gap: 8px;
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .va-ob-opt {
+  background: var(--sea-card); border: 0; border-radius: 16px;
+  min-height: 66px; padding: 12px 14px; align-items: center;
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .va-ob-opt.is-selected {
+  background: var(--sea-mint); box-shadow: inset 0 0 0 1.5px var(--sea-accent);
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .va-ob-opt-ic {
+  width: 42px; height: 42px; border: 0; border-radius: 14px;
+  background: var(--sea-mint); color: var(--sea-accent); font-size: 18px;
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .va-ob-opt-txt strong {
+  font: var(--ufuk-label); color: var(--sea-ink);
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .va-ob-opt-txt span {
+  font: var(--ufuk-note); font-size: 12px; color: var(--sea-muted);
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .ufuk-ob-chev {
+  margin-left: auto; font-size: 1.25rem; color: var(--sea-accent);
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .ufuk-ob-card {
+  background: var(--sea-card); border-radius: 18px; padding: 14px 16px;
+  display: grid; gap: 10px;
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .ufuk-ob-card-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .ufuk-ob-card-head strong {
+  font: var(--ufuk-label); color: var(--sea-ink);
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .ufuk-ob-card-head span {
+  font: var(--ufuk-control); color: var(--sea-accent);
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .ufuk-ob-chips {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+}
+@media (max-width: 350px) {
+  html[data-family="fresh"][data-ufuk] #va-onboarding .ufuk-ob-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .ufuk-ob-chip {
+  min-height: 44px; padding: 6px 4px; border: 0; border-radius: 12px;
+  background: var(--sea-bg); color: var(--sea-ink); font: var(--ufuk-control); cursor: pointer;
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .ufuk-ob-chip.is-on {
+  background: var(--sea-mint); color: var(--sea-accent); box-shadow: inset 0 0 0 1.5px var(--sea-accent);
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .ufuk-ob-banner {
+  background: var(--ufuk-sleep); border-radius: 18px; padding: 14px 16px;
+  color: var(--sea-ink); font: var(--ufuk-note); display: grid; gap: 4px;
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .ufuk-ob-banner strong {
+  font: var(--ufuk-control); color: var(--sea-muted);
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .ufuk-ob-banner p { margin: 0; }
+html[data-family="fresh"][data-ufuk] #va-onboarding .ufuk-ob-toggle {
+  background: var(--sea-card); border-radius: 16px; min-height: 66px; padding: 12px 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .ufuk-ob-toggle > div { display: grid; gap: 2px; min-width: 0; }
+html[data-family="fresh"][data-ufuk] #va-onboarding .ufuk-ob-toggle strong { font: var(--ufuk-label); color: var(--sea-ink); }
+html[data-family="fresh"][data-ufuk] #va-onboarding .ufuk-ob-toggle small { font: var(--ufuk-note); font-size: 12px; color: var(--sea-muted); }
+html[data-family="fresh"][data-ufuk] #va-onboarding .va-ob-actions {
+  display: grid; grid-template-columns: auto 1fr; gap: 10px; margin-top: 4px;
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .va-ob-actions.is-single {
+  grid-template-columns: 1fr;
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .va-ob-btn.is-primary {
+  min-height: 50px; border: 0; border-radius: 16px;
+  background: var(--sea-accent); color: var(--sea-card); font: var(--ufuk-label);
+}
+html[data-family="fresh"][data-ufuk] #va-onboarding .va-ob-btn.is-ghost {
+  min-height: 50px; border: 0; border-radius: 16px;
+  background: var(--sea-mint); color: var(--sea-accent); font: var(--ufuk-control);
+}

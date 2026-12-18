@@ -94,6 +94,38 @@ module.exports = async function checkAccount(page) {
       check(!!document.querySelector("[data-ob-pick=tone]") === (tier !== "free"), "Üslup " + tier);
       VitalArcOnboarding.close();
     }
+    document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+    let obSaved = null;
+    const mockObSb = { from: () => ({ update: (p) => ({ eq: async () => { obSaved = p; return { error: null }; } }) }) };
+    for (const t of ["weather_sunny", "classic"]) {
+      document.documentElement.dataset.theme = t;
+      obSaved = null;
+      VitalArcOnboarding.attach({ sb: mockObSb, userId: "ufuk-ob-" + t, getSettings: () => ({}), onSaved() {} });
+      VitalArcOnboarding.open();
+      check(document.querySelector('[data-ufuk-ob="u_goals"]') && document.querySelector(".ufuk-ob-sub").textContent.includes("1 / 4"), "Ufuk 97 İlk hedefler " + t);
+      check(document.querySelector("#va-onboarding").scrollWidth <= innerWidth, "Ufuk 97 taşma " + t);
+      document.querySelector('[data-ob-pick="goals"]').click();
+      document.querySelector("[data-ob-next]").click();
+      check(document.querySelector('[data-ufuk-ob="u_routine"]') && document.querySelector(".ufuk-ob-sub").textContent.includes("2 / 4"), "Ufuk 98 Günlük düzen " + t);
+      check(document.querySelector("#va-onboarding").scrollWidth <= innerWidth, "Ufuk 98 taşma " + t);
+      document.querySelector('[data-ob-u-steps="8000"]').click();
+      document.querySelector('[data-ob-u-sleep="8"]').click();
+      document.querySelector('[data-ob-u-freq="4-5"]').click();
+      document.querySelector("[data-ob-next]").click();
+      check(document.querySelector('[data-ufuk-ob="u_watch"]') && document.querySelector(".ufuk-ob-sub").textContent.includes("3 / 4"), "Ufuk 99 Saatini bağla " + t);
+      check(document.querySelector("#va-onboarding").scrollWidth <= innerWidth, "Ufuk 99 taşma " + t);
+      document.querySelector('[data-ob-u-watch="samsung"]').click();
+      document.querySelector("[data-ob-next]").click();
+      check(document.querySelector('[data-ufuk-ob="u_perms"]') && document.querySelector(".ufuk-ob-sub").textContent.includes("4 / 4"), "Ufuk 100 İzinler " + t);
+      check(document.querySelector("#va-onboarding").scrollWidth <= innerWidth, "Ufuk 100 taşma " + t);
+      document.querySelector('[data-ob-u-perm="challenge"]').click();
+      document.querySelector("[data-ob-finish]").click();
+      await new Promise((r) => setTimeout(r, 20));
+      check(obSaved?.goals?.steps_daily === 8000 && obSaved?.goals?.sleep_target_hours === 8 && obSaved?.device_brand === "samsung" && obSaved?.notif_prefs?.challenge === true, "Ufuk kurulum kaydı " + t);
+      VitalArcOnboarding.close();
+    }
+    document.querySelector('#fresh-picker [data-family="fresh"]').click();
+    VitalArcOnboarding.attach({ userId: sample.userId, getSettings: () => ({}) });
     renderArchiveNow();
     check($("fm-day").options.length && $("fm-day-values").querySelector(".ar-dl"),"Günlük arşiv");
     document.querySelector(".fm-card [data-fa-target=fm-export]").click();
