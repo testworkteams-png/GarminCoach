@@ -85,11 +85,11 @@ module.exports = async (query,group,code)=>{
     await wait(".ch-track");
     await page.evaluate(()=>{
       document.documentElement.style.fontSize="20px";
-      document.querySelector('[data-family="professional"]').click();
+      document.querySelector('#fresh-picker [data-family="ufuk"]').click();
     });
     await wait(".ch-track");
-    assert.equal(await page.locator('[data-ch-act="result"]').count(),0);
-    await page.evaluate(()=>document.querySelector('[data-family="fresh"]').click());
+    assert(await page.evaluate(()=>document.documentElement.hasAttribute("data-ufuk")));
+    await page.evaluate(()=>document.querySelector('#fresh-picker [data-family="fresh"]').click());
     await wait('[data-ch-act="result"]');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
     await page.evaluate(()=>VitalArcFresh.reset());

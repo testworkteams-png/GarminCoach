@@ -5,6 +5,7 @@
   position:absolute; right:0; bottom:0; width:76%; background:#285367;
   clip-path:polygon(0 100%,25% 22%,48% 88%,64% 56%,73% 82%,100% 11%,100% 100%);
 }
+html[data-family="fresh"] #fresh-picker [data-family="fresh"],
 html[data-family="fresh"] #fresh-picker [data-family="ufuk"] { grid-column: 1/-1; }
 html[data-family="fresh"][data-ufuk] {
   --sea-bg: #101416; --sea-card: #1b2125; --sea-ink: #f2f4f4; --sea-muted: #acbac3;

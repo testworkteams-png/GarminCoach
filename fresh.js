@@ -3,6 +3,7 @@ window.VitalArcFresh = (() => {
   const BETA_ENABLED = true;
   const root = document.documentElement;
   const picker = document.getElementById("fresh-picker");
+  const designRow = document.getElementById("fresh-design-row");
   const ufukButton = picker.querySelector('[data-family="ufuk"]');
   const signature = document.getElementById("fresh-show-signature");
   const weekButton = document.getElementById("fresh-week");
@@ -57,7 +58,7 @@ window.VitalArcFresh = (() => {
   }
 
   function allowed(row, uid) {
-    return row?.user_id === uid && row.is_active === true && row.feature_flags?.fresh_beta === true;
+    return row?.user_id === uid && row.is_active === true;
   }
 
   function active() {
@@ -82,17 +83,9 @@ window.VitalArcFresh = (() => {
   });
 
   function apply(family) {
-    const next = family === "ufuk" && !ufukAllowed() ? "fresh" : family;
-    const fresh = next !== "professional";
-    graphLayout(fresh);
-    if (!fresh && nameInput.form.classList.contains("fresh-editing")) finishNameEdit();
-    if (!fresh) {
-      closeWeek();
-      VitalArcMeHub.reset();
-      document.getElementById("fresh-search-back").hidden = true;
-      document.getElementById("home-today-steps").classList.remove("plan-open", "finding-open");
-    }
-    root.dataset.family = fresh ? "fresh" : "professional";
+    const next = family === "ufuk" && ufukAllowed() ? "ufuk" : "fresh";
+    graphLayout(true);
+    root.dataset.family = "fresh";
     root.toggleAttribute("data-ufuk", next === "ufuk");
     VitalArcUfuk.activate(next === "ufuk");
     contextButton.hidden = next !== "ufuk";
@@ -106,20 +99,19 @@ window.VitalArcFresh = (() => {
       btn.setAttribute("aria-pressed", String(selected));
     });
     document.getElementById("fresh-signature").hidden = !signature.checked;
-    if (!fresh) document.getElementById("fresh-dismiss").click();
     VitalArcHealthDetail.reset();
     VitalArcSport.reset();
     VitalArcChallenge.changeFamily();
     window.GarminThemeEngine?.applyCurrentTheme?.();
     window.applyChartDesignDefaults?.();
     document.querySelectorAll('option[value="body_battery_max"]').forEach((opt) => {
-      opt.textContent = fresh ? "Vital Enerji Maks" : "Body Battery Maks";
+      opt.textContent = "Vital Enerji Maks";
     });
     const bbDot = document.querySelector('.lab-carousel-dot[data-slide="3"]');
-    if (bbDot) bbDot.setAttribute("aria-label", fresh ? "Vital Enerji" : "Body Battery");
+    if (bbDot) bbDot.setAttribute("aria-label", "Vital Enerji");
     const bbRingLbl = document.getElementById("bb-ring-label");
     if (bbRingLbl && /^(BB|VE)\s/.test(bbRingLbl.textContent.trim())) {
-      bbRingLbl.textContent = bbRingLbl.textContent.trim().replace(/^(BB|VE)\b/, fresh ? "VE" : "BB");
+      bbRingLbl.textContent = bbRingLbl.textContent.trim().replace(/^(BB|VE)\b/, "VE");
     }
     if (state.settings) {
       if (typeof populateSettingsWatchSuggestions === "function") {
@@ -162,6 +154,7 @@ window.VitalArcFresh = (() => {
     document.getElementById("fa-hours").textContent = "";
     document.getElementById("fa-missing").textContent = "";
     picker.hidden = true;
+    if (designRow) designRow.hidden = true;
     if (ufukButton) ufukButton.hidden = true;
     document.getElementById("fresh-search-back").hidden = true;
     document.getElementById("fresh-medal").replaceChildren();
@@ -206,20 +199,24 @@ window.VitalArcFresh = (() => {
       const { data, error } = await sb.auth.getUser(auth.accessToken);
       if (error || data?.user?.id !== uid || id !== attempt || !validSession(auth)) return;
       if (uid !== SCALE_EXPORT_OWNER_UID) {
-        const grant = await sb.from("athlete_settings").select("user_id,is_active,feature_flags").eq("user_id", uid).maybeSingle();
+        const grant = await sb.from("athlete_settings").select("user_id,is_active").eq("user_id", uid).maybeSingle();
         if (grant.error || !allowed(grant.data, uid) || id !== attempt || !validSession(auth)) return;
       }
       verified = auth;
       const canUfuk = ufukAllowed(auth);
       picker.hidden = false;
+      if (designRow) designRow.hidden = !canUfuk;
       if (ufukButton) ufukButton.hidden = !canUfuk;
       signature.checked = localStorage.getItem(preference("signature")) !== "off";
       let saved = localStorage.getItem(preference("family"));
-      if (saved === "denge" && canUfuk) {
-        saved = "ufuk";
+      if (saved === "denge") {
+        saved = canUfuk ? "ufuk" : "fresh";
+        localStorage.setItem(preference("family"), saved);
+      } else if (saved === "professional") {
+        saved = "fresh";
         localStorage.setItem(preference("family"), saved);
       }
-      apply(saved === "professional" ? "professional" : (saved === "ufuk" && canUfuk ? "ufuk" : "fresh"));
+      apply(saved === "ufuk" && canUfuk ? "ufuk" : "fresh");
     } catch (_) {
       if (id === attempt) reset();
     }
@@ -227,14 +224,13 @@ window.VitalArcFresh = (() => {
 
   function checkAccess(row) {
     if (!verified || verified.userId === SCALE_EXPORT_OWNER_UID || allowed(row, verified.userId)) return;
-    apply("professional");
     reset();
     FreshReminders.changeFamily();
   }
 
   picker.addEventListener("click", (ev) => {
     const family = ev.target.closest("button[data-family]")?.dataset.family;
-    if (!["fresh","professional","ufuk"].includes(family) || !verified || !validSession(verified)) return;
+    if (!["fresh","ufuk"].includes(family) || !verified || !validSession(verified)) return;
     if (family === "ufuk" && !ufukAllowed()) return;
     localStorage.setItem(preference("family"), family);
     apply(family);
