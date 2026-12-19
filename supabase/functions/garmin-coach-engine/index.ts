@@ -304,6 +304,7 @@ async function isAdminUser(supabase: any, authUser: any): Promise<boolean> {
 
 function normalizeRouteCoords(route: unknown, decimals = 4): [number, number][] | null {
   if (!Array.isArray(route)) return null;
+  const SEMI_TO_DEG = 180 / 2147483648;
   const pts: [number, number][] = [];
   for (const p of route) {
     let lat = NaN;
@@ -319,6 +320,10 @@ function normalizeRouteCoords(route: unknown, decimals = 4): [number, number][] 
       continue;
     }
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    if (Math.abs(lat) > 90 && Math.abs(lat) <= 2147483648 && Math.abs(lon) > 180 && Math.abs(lon) <= 2147483648) {
+      lat *= SEMI_TO_DEG;
+      lon *= SEMI_TO_DEG;
+    }
     if (Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
     if (lat === 0 && lon === 0) continue;
     pts.push([Number(lat.toFixed(decimals)), Number(lon.toFixed(decimals))]);
@@ -326,9 +331,8 @@ function normalizeRouteCoords(route: unknown, decimals = 4): [number, number][] 
   return pts.length >= 2 ? pts : null;
 }
 
-function downsampleRoutePreview(route: unknown, maxPts = 28): [number, number][] | null {
-  const pts = normalizeRouteCoords(route, 4);
-  if (!pts) return null;
+function sampleRoutePoints(pts: [number, number][] | null, maxPts: number): [number, number][] | null {
+  if (!pts || pts.length < 2) return null;
   if (pts.length <= maxPts) return pts;
   const out: [number, number][] = [];
   const last = pts.length - 1;
@@ -338,13 +342,87 @@ function downsampleRoutePreview(route: unknown, maxPts = 28): [number, number][]
   return out;
 }
 
+function downsampleRoutePreview(route: unknown, maxPts = 28): [number, number][] | null {
+  return sampleRoutePoints(normalizeRouteCoords(route, 4), maxPts);
+}
+
+function decodeEncodedPolyline(encoded: string, precision = 5): [number, number][] | null {
+  if (typeof encoded !== "string" || encoded.length < 4) return null;
+  const factor = Math.pow(10, precision);
+  let index = 0;
+  let lat = 0;
+  let lon = 0;
+  const raw: [number, number][] = [];
+  while (index < encoded.length) {
+    let shift = 0;
+    let result = 0;
+    let byte = 0;
+    do {
+      if (index >= encoded.length) return normalizeRouteCoords(raw, 5);
+      byte = encoded.charCodeAt(index++) - 63;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+    } while (byte >= 0x20);
+    lat += (result & 1) ? ~(result >> 1) : (result >> 1);
+    shift = 0;
+    result = 0;
+    do {
+      if (index >= encoded.length) return normalizeRouteCoords(raw, 5);
+      byte = encoded.charCodeAt(index++) - 63;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+    } while (byte >= 0x20);
+    lon += (result & 1) ? ~(result >> 1) : (result >> 1);
+    raw.push([lat / factor, lon / factor]);
+  }
+  return normalizeRouteCoords(raw, 5);
+}
+
+function extractRouteFromGpxXml(xml: string, maxPts = 120): [number, number][] | null {
+  if (typeof xml !== "string" || !xml.includes("<trkpt")) return null;
+  const raw: [number, number][] = [];
+  const tagRe = /<trkpt\b[^>]*>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = tagRe.exec(xml)) !== null) {
+    const tag = m[0];
+    const latM = tag.match(/\blat\s*=\s*["'](-?\d+(?:\.\d+)?)["']/i);
+    const lonM = tag.match(/\blon\s*=\s*["'](-?\d+(?:\.\d+)?)["']/i);
+    if (latM && lonM) raw.push([Number(latM[1]), Number(lonM[1])]);
+  }
+  return sampleRoutePoints(normalizeRouteCoords(raw, 5), maxPts);
+}
+
+function extractRouteFromTcxXml(xml: string, maxPts = 120): [number, number][] | null {
+  if (typeof xml !== "string" || !xml.includes("<Position>")) return null;
+  const raw: [number, number][] = [];
+  const posRe = /<Position\b[^>]*>([\s\S]*?)<\/Position>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = posRe.exec(xml)) !== null) {
+    const block = m[1];
+    const latM = block.match(/<LatitudeDegrees>\s*(-?\d+(?:\.\d+)?)\s*<\/LatitudeDegrees>/i);
+    const lonM = block.match(/<LongitudeDegrees>\s*(-?\d+(?:\.\d+)?)\s*<\/LongitudeDegrees>/i);
+    if (latM && lonM) raw.push([Number(latM[1]), Number(lonM[1])]);
+  }
+  return sampleRoutePoints(normalizeRouteCoords(raw, 5), maxPts);
+}
+
 function extractRouteFromGarminDetails(detailsApi: any, maxPts = 120): [number, number][] | null {
-  let pts = normalizeRouteCoords(detailsApi?.geoPolylineDTO?.polyline, 5);
+  const poly = detailsApi?.geoPolylineDTO?.polyline;
+  let pts: [number, number][] | null =
+    typeof poly === "string" ? decodeEncodedPolyline(poly, 5) : normalizeRouteCoords(poly, 5);
   if (!pts) {
     const metrics = detailsApi?.activityDetailMetrics;
     const descriptors = Array.isArray(detailsApi?.metricDescriptors) ? detailsApi.metricDescriptors : [];
-    const latIdx = descriptors.find((d: any) => d?.key === "directLatitude")?.metricsIndex;
-    const lonIdx = descriptors.find((d: any) => d?.key === "directLongitude")?.metricsIndex;
+    const latKeyRe = /directlatitude|(?:^|[^a-z])lat(?:itude)?(?:$|[^a-z])/i;
+    const lonKeyRe = /directlongitude|(?:^|[^a-z])lon(?:gitude)?(?:$|[^a-z])/i;
+    const badKeyRe = /delta|start|end|elev|speed|pace|min|max|avg/i;
+    const findIdx = (re: RegExp) =>
+      descriptors.find((d: any) => {
+        const k = String(d?.key || "");
+        return re.test(k) && !badKeyRe.test(k) && Number.isFinite(Number(d?.metricsIndex));
+      })?.metricsIndex;
+    const latIdx = descriptors.find((d: any) => d?.key === "directLatitude")?.metricsIndex ?? findIdx(latKeyRe);
+    const lonIdx = descriptors.find((d: any) => d?.key === "directLongitude")?.metricsIndex ?? findIdx(lonKeyRe);
     if (Array.isArray(metrics) && latIdx != null && lonIdx != null) {
       const raw: [number, number][] = [];
       for (const m of metrics) {
@@ -355,14 +433,69 @@ function extractRouteFromGarminDetails(detailsApi: any, maxPts = 120): [number, 
       pts = normalizeRouteCoords(raw, 5);
     }
   }
-  if (!pts) return null;
-  if (pts.length <= maxPts) return pts;
-  const out: [number, number][] = [];
-  const last = pts.length - 1;
-  for (let i = 0; i < maxPts; i++) {
-    out.push(pts[Math.round((i * last) / (maxPts - 1))]);
+  return sampleRoutePoints(pts, maxPts);
+}
+
+function describePolyField(detailsApi: any): string {
+  const p = detailsApi?.geoPolylineDTO?.polyline;
+  if (Array.isArray(p)) return `arr:${p.length}`;
+  if (typeof p === "string") return `str:${p.length}`;
+  if (p == null) return "null";
+  return typeof p;
+}
+
+async function fetchGarminActivityRoute(
+  fetchSt: (path: string, accept?: string) => Promise<{ status: number; data?: any; text?: string }>,
+  actId: number,
+  firstDetailsRes?: { status: number; data?: any } | null,
+  maxPts = 120
+): Promise<{ route: [number, number][] | null; detailsData: any; diag: Record<string, any> }> {
+  const d1 = firstDetailsRes ?? (await fetchSt(`/activity-service/activity/${actId}/details?maxChartSize=36&maxPolylineSize=4000`));
+  const diag: Record<string, any> = {
+    d1: d1?.status ?? 0,
+    d1k: d1?.data && typeof d1.data === "object" ? Object.keys(d1.data).slice(0, 8) : [],
+    poly: describePolyField(d1?.data),
+    d2: 0,
+    gpx: 0,
+    tcx: 0,
+    src: null,
+  };
+  let route = extractRouteFromGarminDetails(d1?.data, maxPts);
+  let detailsData = d1?.data ?? null;
+  if (route) {
+    diag.src = "details1";
+    return { route, detailsData, diag };
   }
-  return out;
+  const d2 = await fetchSt(`/activity-service/activity/${actId}/details?maxChartSize=2000&maxPolylineSize=4000`);
+  diag.d2 = d2?.status ?? 0;
+  if (d2?.data) {
+    const r2 = extractRouteFromGarminDetails(d2.data, maxPts);
+    if (r2) {
+      diag.src = "details2";
+      return { route: r2, detailsData: detailsData || d2.data, diag };
+    }
+    if (!detailsData) detailsData = d2.data;
+  }
+  const xmlAccept = "application/xml, text/xml, */*";
+  const gpxRes = await fetchSt(`/download-service/export/gpx/activity/${actId}`, xmlAccept);
+  diag.gpx = gpxRes?.status ?? 0;
+  if (typeof gpxRes?.text === "string") {
+    const rGpx = extractRouteFromGpxXml(gpxRes.text, maxPts);
+    if (rGpx) {
+      diag.src = "gpx";
+      return { route: rGpx, detailsData, diag };
+    }
+  }
+  const tcxRes = await fetchSt(`/download-service/export/tcx/activity/${actId}`, xmlAccept);
+  diag.tcx = tcxRes?.status ?? 0;
+  if (typeof tcxRes?.text === "string") {
+    const rTcx = extractRouteFromTcxXml(tcxRes.text, maxPts);
+    if (rTcx) {
+      diag.src = "tcx";
+      return { route: rTcx, detailsData, diag };
+    }
+  }
+  return { route: null, detailsData, diag };
 }
 
 function isOutdoorGpsRouteCandidateRow(row: any): boolean {
@@ -3421,9 +3554,9 @@ async function syncFromGarminForUser(
   }
 
   let refreshInFlight: Promise<string> | null = null;
-  const fetchWithRetry = async (path: string) => {
+  const fetchWithRetry = async (path: string, accept = "application/json") => {
     let r = await fetch(`${base}${path}`, {
-      headers: { Authorization: `Bearer ${bearerToken}`, Accept: "application/json" },
+      headers: { Authorization: `Bearer ${bearerToken}`, Accept: accept },
       signal: AbortSignal.timeout(10000),
     });
     if (r.status === 401 && garminKey.startsWith("GCDC_")) {
@@ -3458,7 +3591,7 @@ async function syncFromGarminForUser(
       }
       bearerToken = await refreshInFlight;
       r = await fetch(`${base}${path}`, {
-        headers: { Authorization: `Bearer ${bearerToken}`, Accept: "application/json" },
+        headers: { Authorization: `Bearer ${bearerToken}`, Accept: accept },
         signal: AbortSignal.timeout(10000),
       });
     }
@@ -3472,12 +3605,16 @@ async function syncFromGarminForUser(
       return null;
     }
   };
-  const safeGetSt = async (path: string) => {
+  const safeGetSt = async (path: string, accept = "application/json") => {
     try {
-      const r = await fetchWithRetry(path);
-      return { status: r.status, data: r.ok ? await r.json() : null };
+      const r = await fetchWithRetry(path, accept);
+      if (!r.ok) return { status: r.status, data: null, text: "" };
+      if (accept.includes("xml")) {
+        return { status: r.status, data: null, text: await r.text() };
+      }
+      return { status: r.status, data: await r.json(), text: "" };
     } catch (_) {
-      return { status: 0, data: null };
+      return { status: 0, data: null, text: "" };
     }
   };
 
@@ -4022,21 +4159,17 @@ async function syncFromGarminForUser(
           continue;
         }
 
-        const [actSummaryApi, firstDetailsApi] = await Promise.all([
+        const [actSummaryApi, firstDetailsRes] = await Promise.all([
           safeGet(`/activity-service/activity/${actId}`),
-          safeGet(`/activity-service/activity/${actId}/details?maxChartSize=36&maxPolylineSize=120`),
+          safeGetSt(`/activity-service/activity/${actId}/details?maxChartSize=36&maxPolylineSize=4000`),
         ]);
-        let detailsApi = firstDetailsApi;
+        let detailsApi = firstDetailsRes?.data || null;
         let route = extractRouteFromGarminDetails(detailsApi, 120);
         if (!route && wantsGpsRoute) {
-          const fallbackDetails = await safeGet(`/activity-service/activity/${actId}/details?maxChartSize=120&maxPolylineSize=120`);
-          if (fallbackDetails) {
-            const fbRoute = extractRouteFromGarminDetails(fallbackDetails, 120);
-            if (fbRoute) {
-              route = fbRoute;
-              if (!detailsApi) detailsApi = fallbackDetails;
-            }
-          }
+          const rf = await fetchGarminActivityRoute(safeGetSt, Number(actId), firstDetailsRes, 120);
+          route = rf.route;
+          if (!detailsApi && rf.detailsData) detailsApi = rf.detailsData;
+          if (!route) console.log("garmin_route_miss", actId, JSON.stringify(rf.diag));
         }
 
         if (!deviceDebug.act_meta_checked && actSummaryApi) {
@@ -8200,6 +8333,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
           needGarmin.push(row);
         }
       }
+      const diag: Record<string, any> = {};
       if (needGarmin.length) {
         const { garminKey, base } = resolveGarminCredentials(integration);
         if (garminKey) {
@@ -8210,29 +8344,45 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
             bearer = "";
           }
           if (bearer) {
-            const getDet = async (path: string) => {
+            let refreshInFlight: Promise<string> | null = null;
+            const getSt = async (path: string, accept = "application/json") => {
               try {
-                const r = await fetch(`${base}${path}`, {
-                  headers: { Authorization: `Bearer ${bearer}`, Accept: "application/json" },
+                let r = await fetch(`${base}${path}`, {
+                  headers: { Authorization: `Bearer ${bearer}`, Accept: accept },
                   signal: AbortSignal.timeout(12000),
                 });
-                return r.ok ? await r.json() : null;
+                if (r.status === 401 && garminKey.startsWith("GCDC_")) {
+                  if (!refreshInFlight) {
+                    garminBearerCache.delete(`${base}::${garminKey}`);
+                    refreshInFlight = exchangeGarminBearerToken(base, garminKey, {
+                      supabase,
+                      userId,
+                      integration,
+                      forceRefresh: true,
+                    }).finally(() => {
+                      refreshInFlight = null;
+                    });
+                  }
+                  bearer = await refreshInFlight;
+                  r = await fetch(`${base}${path}`, {
+                    headers: { Authorization: `Bearer ${bearer}`, Accept: accept },
+                    signal: AbortSignal.timeout(12000),
+                  });
+                }
+                if (!r.ok) return { status: r.status, data: null, text: "" };
+                if (accept.includes("xml")) {
+                  return { status: r.status, data: null, text: await r.text() };
+                }
+                return { status: r.status, data: await r.json(), text: "" };
               } catch (_) {
-                return null;
+                return { status: 0, data: null, text: "" };
               }
             };
             for (const row of needGarmin) {
               const id = Number(row.activity_id);
-              let det = await getDet(`/activity-service/activity/${id}/details?maxChartSize=36&maxPolylineSize=120`);
-              let extracted = extractRouteFromGarminDetails(det, 120);
-              if (!extracted) {
-                const fbDet = await getDet(`/activity-service/activity/${id}/details?maxChartSize=120&maxPolylineSize=120`);
-                const fbRoute = extractRouteFromGarminDetails(fbDet, 120);
-                if (fbRoute) {
-                  det = fbDet;
-                  extracted = fbRoute;
-                }
-              }
+              const rf = await fetchGarminActivityRoute(getSt, id, null, 120);
+              diag[String(id)] = rf.diag;
+              const extracted = rf.route;
               if (!extracted) continue;
               const preview = downsampleRoutePreview(extracted);
               if (!preview) continue;
@@ -8254,10 +8404,15 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
                 updated++;
               }
             }
+          } else {
+            diag._auth = "no_bearer";
           }
+        } else {
+          diag._auth = "no_garmin_key";
         }
       }
-      return reply({ ok: true, routes, checked: (actRows || []).length, updated });
+      if (Object.keys(diag).length) console.log("backfill_route_diag", JSON.stringify(diag));
+      return reply({ ok: true, routes, checked: (actRows || []).length, updated, diag });
     }
 
     if (action === "yeniAntrenmanKontrol" || action === "sonAntrenmaniManuelAnalizEt") {
@@ -9258,7 +9413,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
       if (actCandidates.length > 0) {
         const { data: exActs } = await supabase
           .from("activities")
-          .select("activity_id,duration_seconds,post_workout_notified_at,ai_post_workout_analysis,session_comparison,time_series,route_preview")
+          .select("activity_id,duration_seconds,post_workout_notified_at,ai_post_workout_analysis,session_comparison,time_series,route_preview,start_lat,start_lon")
           .eq("user_id", userId)
           .in("activity_id", actCandidates.map((c) => c.actId));
         for (const ea of exActs || []) exActMap.set(Number(ea.activity_id), ea);
@@ -9350,12 +9505,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         const rawHrSeries = Array.isArray(a.hr_series)
           ? a.hr_series.slice(0, 240).map((v: any) => clampOptNum(v, 30, 240, true)).filter((v: any) => v != null) as number[]
           : [];
-        const rawRoute = Array.isArray(a.route)
-          ? a.route
-              .slice(0, 500)
-              .filter((p: any) => Array.isArray(p) && p.length >= 2 && Number.isFinite(Number(p[0])) && Number.isFinite(Number(p[1])))
-              .map((p: any) => [Number(Number(p[0]).toFixed(5)), Number(Number(p[1]).toFixed(5))])
-          : null;
+        const rawRoute = normalizeRouteCoords(a.route, 5);
 
         let hrZones: any[] | null = null;
         if (rawHrSeries.length >= 4) {
@@ -9402,6 +9552,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         };
         const prevIsDefaultHc = String(prevAct?.ai_post_workout_analysis?.highlight || "").includes("(Health Connect)");
 
+        const mergedHcRoute = rawRoute || normalizeRouteCoords(prevAct?.time_series?.route, 5) || null;
         const { error: actUpErr } = await supabase.from("activities").upsert(
           {
             user_id: userId,
@@ -9417,9 +9568,9 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
             avg_speed: avgSpeed,
             avg_cadence: 0,
             elevation_gain: Number(elevGain.toFixed(2)),
-            start_lat: rawRoute?.[0]?.[0] ?? null,
-            start_lon: rawRoute?.[0]?.[1] ?? null,
-            location_name: rawRoute?.length ? (settings?.active_city || null) : null,
+            start_lat: mergedHcRoute?.[0]?.[0] ?? prevAct?.start_lat ?? null,
+            start_lon: mergedHcRoute?.[0]?.[1] ?? prevAct?.start_lon ?? null,
+            location_name: mergedHcRoute?.length ? (settings?.active_city || null) : null,
             hr_zones: hrZones,
             muscle_heatmap: muscleHeatmap,
             time_series: {
@@ -9427,12 +9578,11 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
               hr: rawHrSeries,
               elevation_m: [],
               cadence: [],
-              route: rawRoute || normalizeRouteCoords(prevAct?.time_series?.route, 5) || null,
+              route: mergedHcRoute,
             },
             route_preview:
-              downsampleRoutePreview(rawRoute) ||
-              downsampleRoutePreview(prevAct?.route_preview) ||
-              downsampleRoutePreview(prevAct?.time_series?.route),
+              downsampleRoutePreview(mergedHcRoute) ||
+              downsampleRoutePreview(prevAct?.route_preview),
             session_comparison: !durChanged && prevAct?.session_comparison ? prevAct.session_comparison : freshSessionComp,
             ai_post_workout_analysis: (durChanged && prevIsDefaultHc) || !prevAct?.ai_post_workout_analysis
               ? freshAiPost

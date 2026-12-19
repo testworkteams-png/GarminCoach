@@ -366,6 +366,7 @@ jobs:
               "android.permission.health.READ_SKIN_TEMPERATURE",
               "android.permission.health.READ_VO2_MAX",
               "android.permission.health.READ_EXERCISE",
+              "android.permission.health.READ_EXERCISE_ROUTES",
               "android.permission.health.READ_DISTANCE",
               "android.permission.health.READ_ELEVATION_GAINED",
               "android.permission.health.READ_WEIGHT",
@@ -3469,6 +3470,7 @@ jobs:
                       .getString(KEY_SECONDARY_SOURCE, "").orEmpty()
               }
               private val IST_ZONE: ZoneId = ZoneId.of("Europe/Istanbul")
+              private const val PERM_EXERCISE_ROUTES = "android.permission.health.READ_EXERCISE_ROUTES"
 
               private val BASE_PERMS: Set<String> = setOf(
                   HealthPermission.getReadPermission(StepsRecord::class),
@@ -3520,6 +3522,7 @@ jobs:
                   if (isFeatureAvailable(client, HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY)) {
                       out.add(HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY)
                   }
+                  out.add(PERM_EXERCISE_ROUTES)
                   return out
               }
 
@@ -3571,6 +3574,13 @@ jobs:
                   obj.put("supports_source_pref", true)
                   obj.put("secondary_source", prefs.getString(KEY_SECONDARY_SOURCE, "").orEmpty())
                   obj.put("supports_secondary_source", true)
+                  obj.put("exercise_routes_granted", try {
+                      if (sdkCode == 3) {
+                          val client = HealthConnectClient.getOrCreate(context)
+                          val granted = runBlocking { client.permissionController.getGrantedPermissions() }
+                          granted.contains(PERM_EXERCISE_ROUTES)
+                      } else false
+                  } catch (_: Throwable) { false })
                   return obj.toString()
               }
 
@@ -3594,7 +3604,13 @@ jobs:
                           val client = HealthConnectClient.getOrCreate(context)
                           val perms = getRequestablePermissions(client)
                           withContext(Dispatchers.Main) {
-                              launcher.launch(perms)
+                              try {
+                                  launcher.launch(perms)
+                              } catch (_: Throwable) {
+                                  try {
+                                      launcher.launch(perms - PERM_EXERCISE_ROUTES)
+                                  } catch (_: Throwable) {}
+                              }
                           }
                       } catch (_: Throwable) {}
                   }
@@ -3647,6 +3663,9 @@ jobs:
                       perms.add(HealthPermission.getReadPermission(BodyWaterMassRecord::class))
                       perms.add(HealthPermission.getReadPermission(BasalMetabolicRateRecord::class))
                   }
+                  if (kinds.contains("exercise_routes")) {
+                      perms.add(PERM_EXERCISE_ROUTES)
+                  }
                   if (perms.isEmpty()) return false
                   CoroutineScope(Dispatchers.IO).launch {
                       try {
@@ -3658,7 +3677,13 @@ jobs:
                               perms.add(HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY)
                           }
                           withContext(Dispatchers.Main) {
-                              launcher.launch(perms)
+                              try {
+                                  launcher.launch(perms)
+                              } catch (_: Throwable) {
+                                  try {
+                                      launcher.launch(perms - PERM_EXERCISE_ROUTES)
+                                  } catch (_: Throwable) {}
+                              }
                           }
                       } catch (_: Throwable) {}
                   }
@@ -3792,6 +3817,39 @@ jobs:
                           diagCheck(client, granted, "hrv", HeartRateVariabilityRmssdRecord::class, filter, types)
                           diagCheck(client, granted, "steps", StepsRecord::class, filter, types)
                           diagCheck(client, granted, "exercise", ExerciseSessionRecord::class, filter, types)
+                          run {
+                              val routePerm = granted.contains(PERM_EXERCISE_ROUTES)
+                              val rObj = JSONObject()
+                              rObj.put("granted", routePerm)
+                              if (granted.contains(HealthPermission.getReadPermission(ExerciseSessionRecord::class))) {
+                                  try {
+                                      val exResp = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, filter, pageSize = 1000))
+                                      val rOrigins = HashMap<String, Int>()
+                                      var dataCount = 0
+                                      var consentCount = 0
+                                      for (rec in exResp.records) {
+                                          when (rec.exerciseRouteResult) {
+                                              is ExerciseRouteResult.Data -> {
+                                                  dataCount++
+                                                  val pkg = rec.metadata.dataOrigin.packageName
+                                                  rOrigins[pkg] = (rOrigins[pkg] ?: 0) + 1
+                                              }
+                                              is ExerciseRouteResult.ConsentRequired -> consentCount++
+                                              else -> {}
+                                          }
+                                      }
+                                      rObj.put("count", dataCount)
+                                      rObj.put("consent_required", consentCount)
+                                      rObj.put("more", exResp.pageToken != null)
+                                      val roj = JSONObject()
+                                      rOrigins.entries.sortedByDescending { it.value }.take(6).forEach { roj.put(it.key, it.value) }
+                                      rObj.put("origins", roj)
+                                  } catch (t: Throwable) {
+                                      rObj.put("error", (t.message ?: "rota kontrol hatası").take(160))
+                                  }
+                              }
+                              types.put("exercise_routes", rObj)
+                          }
                           diagCheck(client, granted, "spo2", OxygenSaturationRecord::class, filter, types)
                           diagCheck(client, granted, "respiration", RespiratoryRateRecord::class, filter, types)
                           diagCheck(client, granted, "vo2max", Vo2MaxRecord::class, filter, types)
@@ -3809,6 +3867,7 @@ jobs:
                           out.put("total_permissions", requestable.size)
                           out.put("history_granted", granted.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY))
                           out.put("background_granted", granted.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND))
+                          out.put("exercise_routes_granted", granted.contains(PERM_EXERCISE_ROUTES))
                           out.put("types", types)
                           result = out.toString()
                       } catch (t: Throwable) {
@@ -4858,14 +4917,21 @@ jobs:
 
                   // 4. Exercise Sessions
                   val actsJson = JSONArray()
+                  var routesConsentRequired = 0
                   if (granted.contains(HealthPermission.getReadPermission(ExerciseSessionRecord::class))) {
                       try {
                           // v1.0.32 — Aynı antrenmanı iki kaynak yazınca (kısa olanın en az %50'si örtüşüyorsa) tek kayda
-                          // indirilir: tercih edilen kaynak > rotası olan > en uzun.
+                          // indirilir: tercih edilen kaynak > rotası olan > onay bekleyen rotalı > en uzun.
                           fun exScore(e: ExerciseSessionRecord): Double {
                               val dur = (e.endTime.epochSecond - e.startTime.epochSecond).coerceAtLeast(0L).toDouble()
-                              val hasRoute = try { e.exerciseRouteResult is ExerciseRouteResult.Data } catch (_: Throwable) { false }
-                              return srcRank(e.metadata.dataOrigin.packageName) + (if (hasRoute) 1e9 else 0.0) + dur
+                              val routeBonus = try {
+                                  when (e.exerciseRouteResult) {
+                                      is ExerciseRouteResult.Data -> 1e9
+                                      is ExerciseRouteResult.ConsentRequired -> 5e8
+                                      else -> 0.0
+                                  }
+                              } catch (_: Throwable) { 0.0 }
+                              return srcRank(e.metadata.dataOrigin.packageName) + routeBonus + dur
                           }
                           fun overlapRatio(a: ExerciseSessionRecord, b: ExerciseSessionRecord): Double {
                               val st = maxOf(a.startTime.epochSecond, b.startTime.epochSecond)
@@ -4996,18 +5062,31 @@ jobs:
 
                               val routeArr = JSONArray()
                               try {
-                                  val rr = ex.exerciseRouteResult
-                                  if (rr is ExerciseRouteResult.Data) {
-                                      val pts = rr.exerciseRoute.route
-                                      val step = maxOf(1, pts.size / 120)
-                                      for (idx in pts.indices step step) {
-                                          val pt = pts[idx]
-                                          val pair = JSONArray()
-                                          pair.put((pt.latitude * 100000.0).roundToLong() / 100000.0)
-                                          pair.put((pt.longitude * 100000.0).roundToLong() / 100000.0)
-                                          routeArr.put(pair)
-                                          if (routeArr.length() >= 120) break
+                                  when (val rr = ex.exerciseRouteResult) {
+                                      is ExerciseRouteResult.Data -> {
+                                          val pts = rr.exerciseRoute.route.filter { pt ->
+                                              pt.latitude.isFinite() && pt.longitude.isFinite() &&
+                                                  kotlin.math.abs(pt.latitude) <= 90.0 &&
+                                                  kotlin.math.abs(pt.longitude) <= 180.0 &&
+                                                  (pt.latitude != 0.0 || pt.longitude != 0.0)
+                                          }
+                                          if (pts.size >= 2) {
+                                              val selected = if (pts.size <= 120) {
+                                                  pts
+                                              } else {
+                                                  val last = pts.size - 1
+                                                  (0 until 120).map { i -> pts[Math.round(i * last / 119.0).toInt().coerceIn(0, last)] }
+                                              }
+                                              for (pt in selected) {
+                                                  val pair = JSONArray()
+                                                  pair.put((pt.latitude * 100000.0).roundToLong() / 100000.0)
+                                                  pair.put((pt.longitude * 100000.0).roundToLong() / 100000.0)
+                                                  routeArr.put(pair)
+                                              }
+                                          }
                                       }
+                                      is ExerciseRouteResult.ConsentRequired -> routesConsentRequired++
+                                      else -> {}
                                   }
                               } catch (_: Throwable) {}
 
@@ -5213,6 +5292,8 @@ jobs:
                   root.put("activities", actsJson)
                   root.put("body_records", bodyJson)
                   root.put("blood_pressure_records", bpJson)
+                  root.put("exercise_routes_granted", granted.contains(PERM_EXERCISE_ROUTES))
+                  root.put("routes_consent_required", routesConsentRequired)
                   root.put("menstrual_dates", cycleArr)
                   return root.toString()
               }

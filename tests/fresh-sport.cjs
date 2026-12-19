@@ -329,6 +329,53 @@ module.exports = async page => {
     checkR(!dbReqIds.includes(953) && !dbReqIds.includes(954) && !bfReqIds.includes(953) && !bfReqIds.includes(954), "Kapalı/manuel hariç");
     checkR(bfReqIds.includes(952) && !bfReqIds.includes(951), "Motor yalnız DB'de bulunmayanı ister");
     checkR(document.querySelectorAll("#fs-workouts .fs-session.has-route").length === 2, "Ön yüz kurtarma sonrası 2 kenar rota");
+    const recoveredAct = state.activities.find(a => a.activity_id === 952);
+    checkR(recoveredAct && recoveredAct.time_series === undefined, "Backfill sonrası time_series tazeleme için temizlenir");
+    state.selectedActivityId = 952;
+    state.workoutViewMode = "detail";
+    renderWorkouts();
+    checkR(!document.getElementById("wk-map-card").classList.contains("hidden"), "Detay ekranı route_preview yedeği ile haritayı gösterir");
+    checkR(document.querySelectorAll("#fs-route button").length === 3, "Detay rota düğmeleri kurtarılmış rotayı görür");
+    closeWorkoutDetail();
+
+    // Health Connect exercise_routes izin satırı
+    const keepDiagFn = window.VitalArcHealthConnect?.diagnoseAsync;
+    const keepStatusFn = window.VitalArcHealthConnect?.getStatusJson;
+    const keepIsHcFn = window.VitalArcHC.isHealthConnectUser;
+    const keepHcKey = `vitalarc_hc_diag_${state.auth.userId}`;
+    const keepHcLs = localStorage.getItem(keepHcKey);
+    const keepHcSettings = state.settings;
+    let fakeDiagPayload = {
+      types: { exercise: { granted: true, count: 2 }, exercise_routes: { granted: false, count: 0, consent_required: 2 } },
+    };
+    try {
+      window.VitalArcHealthConnect = {
+        ...(window.VitalArcHealthConnect || {}),
+        diagnoseAsync(cbId) {
+          setTimeout(() => window.VitalArcHcDiag.onNativeDiagResult(cbId, JSON.stringify(fakeDiagPayload), null), 0);
+        },
+        getStatusJson: () => JSON.stringify({ granted_count: 3 }),
+      };
+      window.VitalArcHC.isHealthConnectUser = () => true;
+      state.settings = { ...(state.settings || {}), device_brand: "samsung" };
+      await window.VitalArcHcDiag.run();
+      const closedHtml = window.VitalArcHcDiag.permRowHtml("exercise,exercise_routes");
+      checkR(closedHtml.includes("Antrenman rotaları"), "HC exercise_routes kapalıyken izin satırı");
+      fakeDiagPayload = {
+        types: { exercise: { granted: true, count: 2 }, exercise_routes: { granted: true, count: 2, consent_required: 0 } },
+      };
+      await window.VitalArcHcDiag.run();
+      checkR(!window.VitalArcHcDiag.permRowHtml("exercise,exercise_routes"), "HC exercise_routes açıkken satır yok");
+    } finally {
+      window.VitalArcHC.isHealthConnectUser = keepIsHcFn;
+      state.settings = keepHcSettings;
+      if (keepHcLs == null) localStorage.removeItem(keepHcKey);
+      else localStorage.setItem(keepHcKey, keepHcLs);
+      if (keepDiagFn) window.VitalArcHealthConnect.diagnoseAsync = keepDiagFn;
+      else if (window.VitalArcHealthConnect) delete window.VitalArcHealthConnect.diagnoseAsync;
+      if (keepStatusFn) window.VitalArcHealthConnect.getStatusJson = keepStatusFn;
+      else if (window.VitalArcHealthConnect) delete window.VitalArcHealthConnect.getStatusJson;
+    }
 
     // HTTP 400 (Edge dağıtılmamış) sessizce durmalı
     let errCalls = 0;

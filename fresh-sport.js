@@ -90,8 +90,9 @@ window.VitalArcSport = (() => {
     const items = acts.filter(a => !filter || a.activity_type === filter);
     const picker = btn("preset","Saatsiz seans ekle")+
       '<div class="fs-picks">'+["",...types].map(t=>`<button type="button" class="fs-btn" data-fs="sport" data-val="${esc(t)}" aria-pressed="${t===filter}">${t ? esc(getActivityTypeMeta(t).label) : "Tümü"}</button>`).join("")+"</div>";
+    const permBanner = '<div data-hc-perm="exercise,exercise_routes">' + (window.VitalArcHcDiag?.permRowHtml?.("exercise,exercise_routes") || "") + "</div>";
     if (tab === "history") {
-      box.innerHTML = card("Geçmiş · "+items.length, picker + sessions(items));
+      box.innerHTML = card("Geçmiş · "+items.length, permBanner + picker + sessions(items));
       return;
     }
     const monday = getMondayOfWeekIso(today());
@@ -140,7 +141,7 @@ window.VitalArcSport = (() => {
       : "";
     const emptyWeek = ufuk && !current.length;
     const shown = selectedDay ? current.filter(a => day(a) === selectedDay) : current;
-    box.innerHTML = card(`Bu hafta · ${fmtDateDmy(monday).slice(0, 5)} – ${fmtDateDmy(sunday).slice(0, 5)}`, (ufuk ? "" : picker) +
+    box.innerHTML = card(`Bu hafta · ${fmtDateDmy(monday).slice(0, 5)} – ${fmtDateDmy(sunday).slice(0, 5)}`, permBanner + (ufuk ? "" : picker) +
       `<div class="fs-wk-hero">
          <div class="fs-wk-main">
            <strong class="fs-number">${emptyWeek ? "Henüz seans yok" : duration(sum(current, "duration_seconds"))}</strong>
@@ -328,7 +329,7 @@ window.VitalArcSport = (() => {
     if (!ai("workout_ai")) el("wk-ai-section").classList.add("hidden");
     if (a.exercise_sets?.length) el("strength-sets-table").innerHTML = a.exercise_sets.map(s=>
       fold(s.exercise||"Hareket",row("Set",num(s.sets))+row("Tekrar",num(s.reps))+row("Ağırlık",num(s.weight_kg," kg"))+row("Hacim",num(s.volume_kg," kg")))).join("");
-    const route = a.time_series?.route;
+    const route = window.getActivityRoutePoints ? window.getActivityRoutePoints(a) : a.time_series?.route;
     el("fs-route").innerHTML = route?.length>1 ? btn("route","Başlangıç","start")+btn("route","Bitiş","end")+btn("route","Tümü","all") : "";
     el("map-hr-legend").classList.toggle("fs-muted",!a.time_series?.hr?.some(v=>v>0));
     const zones = (Array.isArray(a.hr_zones)?a.hr_zones:[]).filter(z=>z.seconds>0 || z.pct>0);

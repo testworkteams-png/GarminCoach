@@ -7029,7 +7029,7 @@ function renderWorkoutDetail(act, isDetail) {
     ensureActivityTimeSeries(act.activity_id);
   }
   if (isDetail) renderActivitySplits(act, sportMode);
-  const route = act.time_series?.route;
+  const route = window.normalizeRoutePoints?.(act.time_series?.route) || window.normalizeRoutePoints?.(act.route_preview) || null;
   const ts = act.time_series || {};
   const hrSeries = Array.isArray(ts.hr) ? ts.hr : [];
   const mapCard = document.getElementById("wk-map-card");
@@ -7818,6 +7818,9 @@ async function flushMissingRoutePreviews() {
               const norm = window.normalizeRoutePoints(pts);
               if (act && norm) {
                 act.route_preview = norm;
+                if (!window.normalizeRoutePoints?.(act.time_series?.route)) {
+                  delete act.time_series;
+                }
                 updated++;
               }
             }

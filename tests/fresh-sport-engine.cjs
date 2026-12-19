@@ -60,8 +60,17 @@ const db = {from(table) {
   const bfEnd = src.indexOf('    if (action === "yeniAntrenmanKontrol"');
   const bfSrc = src.slice(bfStart, bfEnd);
   assert.ok(helperStart > 0 && helperEnd > helperStart && bfStart > 0 && bfEnd > bfStart, "rota kurtarma dilimleri");
-  const helpers = new Function(stripTypeScriptTypes(helperSrc) + "\nreturn { normalizeRouteCoords, downsampleRoutePreview, extractRouteFromGarminDetails, isOutdoorGpsRouteCandidateRow };")();
+  const helpers = new Function(stripTypeScriptTypes(helperSrc) + "\nreturn { normalizeRouteCoords, downsampleRoutePreview, decodeEncodedPolyline, extractRouteFromGpxXml, extractRouteFromTcxXml, extractRouteFromGarminDetails, fetchGarminActivityRoute, isOutdoorGpsRouteCandidateRow };")();
   assert.equal(helpers.normalizeRouteCoords([[0, 0], [41.02, 29.10]]), null);
+  assert.equal(helpers.normalizeRouteCoords([]), null);
+  const semiPts = helpers.normalizeRouteCoords([[489385549, 347120312], [489504854, 347239617]], 3);
+  assert.ok(semiPts && Math.abs(semiPts[0][0] - 41.02) < 0.01 && Math.abs(semiPts[0][1] - 29.095) < 0.02, "Garmin yarim daire donusumu");
+  const encPts = helpers.decodeEncodedPolyline("_p~iF~ps|U_ulLnnqC_mqNvxq`@", 5);
+  assert.ok(encPts && encPts.length === 3 && Math.abs(encPts[0][0] - 38.5) < 0.01, "Encoded polyline cozumu");
+  const gpxPts = helpers.extractRouteFromGpxXml('<gpx><trk><trkseg><trkpt lon="29.101" lat="41.021"></trkpt><trkpt lat="41.028" lon="29.110"/></trkseg></trk></gpx>', 10);
+  assert.deepEqual(gpxPts, [[41.021, 29.101], [41.028, 29.11]]);
+  const tcxPts = helpers.extractRouteFromTcxXml('<TrainingCenterDatabase><Trackpoint><Position><LatitudeDegrees>41.022</LatitudeDegrees><LongitudeDegrees>29.102</LongitudeDegrees></Position></Trackpoint><Trackpoint><Position><LatitudeDegrees>41.029</LatitudeDegrees><LongitudeDegrees>29.112</LongitudeDegrees></Position></Trackpoint></TrainingCenterDatabase>', 10);
+  assert.deepEqual(tcxPts, [[41.022, 29.102], [41.029, 29.112]]);
   assert.deepEqual(helpers.downsampleRoutePreview([{ lat: 41.02001, lon: 29.10001 }, { lat: 0, lon: 0 }, { latitude: 41.03001, longitude: 29.11001 }]), [[41.02, 29.1], [41.03, 29.11]]);
   assert.deepEqual(helpers.extractRouteFromGarminDetails({
     metricDescriptors: [{ key: "directLatitude", metricsIndex: 0 }, { key: "directLongitude", metricsIndex: 1 }],
@@ -104,20 +113,26 @@ const db = {from(table) {
     },
   };
   let fetchCalls = 0;
+  let refreshCalls = 0;
   const origFetch = global.fetch;
-  global.fetch = async () => {
+  global.fetch = async (url, init) => {
     fetchCalls++;
-    return {
-      ok: true,
-      json: async () => ({
-        metricDescriptors: [{ key: "directLatitude", metricsIndex: 0 }, { key: "directLongitude", metricsIndex: 1 }],
-        activityDetailMetrics: [{ metrics: [41.021, 29.101] }, { metrics: [41.026, 29.109] }],
-      }),
-    };
+    const u = String(url);
+    if (init?.headers?.Authorization === "Bearer expired") {
+      return { ok: false, status: 401, json: async () => ({}), text: async () => "" };
+    }
+    if (u.includes("/export/gpx/")) {
+      return {
+        ok: true,
+        status: 200,
+        text: async () => '<gpx><trk><trkseg><trkpt lat="41.021" lon="29.101"/><trkpt lat="41.026" lon="29.109"/></trkseg></trk></gpx>',
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({ geoPolylineDTO: { polyline: [] } }), text: async () => "" };
   };
   try {
     const runBackfill = new Function(
-      "body", "supabase", "userId", "integration", "resolveGarminCredentials", "exchangeGarminBearerToken",
+      "body", "supabase", "userId", "integration", "resolveGarminCredentials", "exchangeGarminBearerToken", "garminBearerCache",
       stripTypeScriptTypes(helperSrc + `\nasync function _runBf() { const action = "backfillActivityRoutes"; const reply = (d, status=200) => ({...d, status}); ${bfSrc} }`) + "\nreturn _runBf();"
     );
     const res = await runBackfill(
@@ -126,18 +141,24 @@ const db = {from(table) {
       "u1",
       {},
       () => ({ garminKey: "GCDC_TEST", base: "https://example.test" }),
-      async () => "tok"
+      async (_b, _k, opts) => {
+        if (opts?.forceRefresh) { refreshCalls++; return "fresh"; }
+        return "expired";
+      },
+      new Map()
     );
     assert.equal(res.status, 200);
-    assert.ok(res.routes["1"] && res.routes["2"], "DB ve Garmin yedek rotalari");
+    assert.ok(res.routes["1"] && res.routes["2"], "DB ve Garmin GPX yedek rotalari");
     assert.equal(res.routes["3"], undefined, "baska kullanici korumasi");
     assert.equal(res.checked, 7, "maks 8 benzersiz ID siniri");
-    assert.equal(fetchCalls, 1, "yalniz eksik Garmin satirina istek");
+    assert.equal(refreshCalls, 1, "401 sonrasi token yenilemesi");
+    assert.equal(fetchCalls, 4, "401 + details1 + details2 + gpx");
+    assert.equal(res.diag["2"].src, "gpx", "PII-siz diag kaynagi gpx");
     assert.deepEqual(actRows[1].time_series.hr, [105], "mevcut nabiz serisi korundu");
     assert.ok(savedUpdates.some((u) => u.id === 1 && u.patch.route_preview));
     assert.ok(savedUpdates.some((u) => u.id === 2 && u.patch.route_preview && u.patch.time_series?.route?.length === 2));
   } finally {
     global.fetch = origFetch;
   }
-  console.log("Rota kurtarma yardımcıları ve backfillActivityRoutes geçti.");
+  console.log("Rota kurtarma yardımcıları, GPX/TCX yedek ve backfillActivityRoutes geçti.");
 })().catch(err=>{console.error(err);process.exitCode=1;});
