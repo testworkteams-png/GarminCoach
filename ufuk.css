@@ -239,31 +239,22 @@ html[data-family="fresh"][data-ufuk] .fs-session.has-route .va-mini-route.ufuk-r
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 100%);
 }
 html[data-family="fresh"][data-ufuk] .ufuk-route-edge .ufuk-mr-topo {
-  stroke: var(--sea-accent); stroke-width: 1; opacity: .18;
-}
-html[data-family="fresh"][data-ufuk][data-theme="weather_sunny"] .ufuk-route-edge .ufuk-mr-topo {
-  opacity: .16;
+  stroke: var(--sea-accent); stroke-width: 1; opacity: .1;
 }
 html[data-family="fresh"][data-ufuk] .ufuk-route-edge .ufuk-mr-grid {
-  stroke: var(--sea-line); stroke-width: .9; opacity: .55;
-}
-html[data-family="fresh"][data-ufuk][data-theme="weather_sunny"] .ufuk-route-edge .ufuk-mr-grid {
-  opacity: .75;
+  stroke: var(--sea-line); stroke-width: .9; opacity: .35;
 }
 html[data-family="fresh"][data-ufuk] .ufuk-route-edge .ufuk-mr-glow {
-  stroke: var(--sea-accent); opacity: .24;
+  stroke: var(--sea-accent); stroke-width: 3.5; opacity: .11;
 }
 html[data-family="fresh"][data-ufuk] .ufuk-route-edge .va-mr-line {
-  stroke: var(--sea-accent); opacity: .96;
+  stroke: var(--sea-accent); stroke-width: 1.6; opacity: .96;
 }
 html[data-family="fresh"][data-ufuk] .ufuk-route-edge .va-mr-start {
-  fill: #5fd6a8; stroke: var(--sea-card); stroke-width: 1.5;
-}
-html[data-family="fresh"][data-ufuk][data-theme="weather_sunny"] .ufuk-route-edge .va-mr-start {
-  fill: #178a6a;
+  r: 2.6px; fill: var(--sea-card); stroke: var(--sea-accent); stroke-width: 1.25;
 }
 html[data-family="fresh"][data-ufuk] .ufuk-route-edge .va-mr-end {
-  fill: var(--sea-accent); stroke: var(--sea-card); stroke-width: 1.5;
+  r: 3px; fill: var(--sea-accent); stroke: var(--sea-card); stroke-width: 1.2;
 }
 html[data-family="fresh"][data-ufuk] .fs-best .fs-session {
   border: 1px solid color-mix(in srgb, var(--sea-line) 70%, transparent);

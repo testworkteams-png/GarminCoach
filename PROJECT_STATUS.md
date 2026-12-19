@@ -5,6 +5,7 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
+- **Yerel web v431** · `vitalarc-shell-v431` ve `WEB_BUILD_VERSION=v431`. Ufuk antrenman kartlarında ince rota çizgileri. Yayın yapılmadı.
 - **Canlı web v430 ve garmin-coach-engine v143** · 19 Aralık 2026, `1205b49`. Acil web ve Garmin Edge yayınları ayrı Mac onaylarıyla tamamlandı. Garmin FIT rota, grafik ve tur kurtarma canlıda. APK v1.0.74 ve ai-insights-engine v43 değişmedi. Health Connect rota izni için v1.0.75, 22 Aralık normal yayın penceresini bekliyor.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
@@ -49,6 +50,8 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (19 Aralık 2026)
+
+**Ufuk v431 · Yerel** — Özet, Geçmiş ve Rekorlar kartlarındaki küçük rota onaylanan ince çizgili tasarımla eşleşiyor. Ayrıntı haritası değişmedi. Fiziksel cihaz doğrulaması ve web yayını bekliyor.
 
 **Garmin antrenman verileri · canlı v430 ve Edge v143** — Eşitleme son altı antrenmanı kontrol eder. Daha eski kayıtlarda eksik grafik için ayrıntı açılır. Ufuk rota önizlemesi mevcut kurtarma kuyruğunu kullanır. Canlı Chrome oturumunda eksik GPS rotası, grafikler ve turların kurtarıldığı ve yenilemeden sonra korunduğu doğrulandı. Fiziksel saatle değer karşılaştırması yapılmadı. Android Health Connect rota izni için APK v1.0.75 ayrıca bekliyor.
 
@@ -1033,6 +1036,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **19 Aralık 2026 · Yerel v431 · Ufuk rota kartları** — `ufuk.css` içinde çizgi 1,6 SVG birimine indi. Parlama ve arka plan çizgileri hafifletildi. Başlangıç halka, bitiş dolu nokta. Sentetik rotalarla açık ve koyu Chrome görüntüleri 360, 390 ve 412 px genişlikte onaylanan örnekle piksel düzeyinde eşleşti. JS sözdizimi, HTML kimlikleri ve yerel yayın testleri geçti. Canlı sürümler değişmedi.
 
 - **19 Aralık 2026 · Canlı v430 ve garmin-coach-engine v143 · Garmin FIT kurtarma** — `1205b49` acil web ve Edge yayını. Pages `50522174312`, VitalArc Tests `50522175888` ve yalnız Garmin motorunu dağıtan `50522282989` başarılı. Canlı `sw.js`, `app-updater.js` ve `app.js` SHA-256 değerleri Git ile eşleşti. Supabase panelinde dağıtım 143 doğrulandı. Canlı antrenman ayrıntısında rota, nabız, kadans, rakım ve km turları sayfa yenilendiğinde de görüntülendi. APK, diğer Edge işlevleri, SQL ve zamanlayıcılar değişmedi.
 
