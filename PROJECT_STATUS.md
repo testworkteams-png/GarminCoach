@@ -5,7 +5,7 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Canlı web v421** · `sw.js` → `vitalarc-shell-v421`, `app-updater.js` → `v421` (`ad52a64`, 18 Aralık 2026 normal yayın penceresi; Pages `50378903814`, `VitalArc Tests` `50378908563`, canlı `5/5` SHA-256 eşleşmesi doğrulandı). Üç tasarım var: Profesyonel, Fresh ve Ufuk. **Canlı rutin Android APK:** `v1.0.74` (`build-android-apk.yml` `50379335663`, bildirim/şerit yok, `saveHealthExport` dosya seçici dahil). Edge (`garmin-coach-engine` v140, `ai-insights-engine` v43) ve SQL değişmedi.
+- **Yerel web v422** · `sw.js` → `vitalarc-shell-v422`, `app-updater.js` → `v422` (Ufuk yalnız sahip hesabına açıldı; acil web yayını hazırlanıyor). **Canlı web v421** (`ad52a64`, Pages `50378903814`, `VitalArc Tests` `50378908563`, canlı `5/5` SHA-256). Üç tasarım var: Profesyonel, Fresh ve Ufuk. **Canlı rutin Android APK:** `v1.0.74` (`build-android-apk.yml` `50379335663`, bildirim/şerit yok, `saveHealthExport` dosya seçici dahil). Edge (`garmin-coach-engine` v140, `ai-insights-engine` v43) ve SQL değişmedi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
@@ -56,6 +56,8 @@ Aynı Mac'teki mevcut çalışma klasörünü kullan. Canlı web v421 (`ad52a64`
 
 - [Figma tasarım dosyası](https://www.figma.com/design/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?node-id=13-10823) · [Açık prototip](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=13%3A10813&node-id=13-10823&scaling=scale-down&hide-ui=1) · [Koyu prototip](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=13%3A10813&node-id=13-11028&scaling=scale-down&hide-ui=1)
 - [Yerel v405 karşılaştırma raporu](.local-reports/Ufuk-v405-Karsilastirma.html) bu Mac'te tarayıcıda açılır. Rapor Git dışında tutuluyor. 119 ekranın her iki Figma karesine bağlantı ve 162 emülatör görüntüsü içeriyor. 81 çiftin 12'si kısmi. Görüntü alınması tüm işlemlerin doğrulandığı anlamına gelmiyor.
+
+**19 Aralık · Ufuk v422** — `fresh.js` içinde Ufuk erişimi yalnızca sahip hesabıyla sınırlandı (`ufukAllowed`: `SCALE_EXPORT_OWNER_UID`). `fresh_beta === true` olan diğer beta kullanıcılarında `Ufuk` düğmesi gizlenir, `localStorage` üzerinden `"ufuk"` yazılsa dahi oturumda `Fresh`'e düşülür ve programatik tıklama reddedilir. `tests/fresh.cjs` beta kısıtını ve sahip görünürlüğünü doğrular. APK, Edge ve SQL değişikliği gerekmez.
 
 **18 Aralık · Ufuk v421** — [Yerel Son Öneriler raporu](.local-reports/Ufuk-v421-Son-Oneriler.html) iki modda 6 Chrome 412 × 839 görüntüsü ve Figma bağlantıları (`13-28528`/`13-28603`, `13-28966`/`13-29039`, `13-29258`/`13-29334`) içeriyor (emülatör bağlı değildi; sentetik verilerle sınandı). 109 Sade başlangıç (`index.html`, `ufuk.js` `#ufuk-simple-home`, `[data-ufuk-prop="109"]`): `Bugün tek hedef`, 3 öncelik kutusu (`Uyku`, `Adım`, `Nabız`), `Düzenle` ve `Tüm kartları göster` düğmesi eklendi; açıkken ikincil kartlar gizlenir (`data-ufuk-simple="1"`). 112 Akıllı bildirimler (`#ufuk-smart-notif`, `[data-ufuk-prop="112"]`): `Daha az kesinti`, `Özet olarak birleştir`, `Yalnız önemli uyarılar`, `Antrenman sırasında sustur` ve `Sessiz saatler` başlangıç/bitiş aralığı (`va_ufuk_smart_notif`) eklendi. 114 Başarı paylaşımı (`challenge.js` `[data-ufuk-prop="114"]`): şampiyonluk posterinde `Adım toplamı` (varsayılan kapalı), `Haftanın hedefi` ve `Hafta tarihleri` seçenekleriyle canlı canvas güncellemesi eklendi. Profesyonel ve Fresh görünümleri korundu. Böylece 119 Figma ekran ve önerisinin tamamı yerelde tamamlandı.
 
@@ -1025,6 +1027,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **19 Aralık 2026 · Yerel v422 · Ufuk yalnız sahip hesabına sınırlandı** — `fresh.js` içinde `ufukAllowed` kontrolü eklendi (`apply`, `authenticate`, `reset` ve `#fresh-picker` tıklama işleyicisi). `fresh_beta` sahibi diğer beta kullanıcılarında Ufuk düğmesi gizlenir ve kayıtlı/zorlanan `ufuk` tercihi `fresh` olarak açılır; sahip hesabında Ufuk görünür ve kullanılabilir kalır. `tests/fresh.cjs` doğrulaması eklendi (`sw.js` → `vitalarc-shell-v422`, `app-updater.js` → `v422`).
 
 - **18 Aralık 2026 · Canlı yayın · Web v421 + rutin Android APK v1.0.74** — 18 Aralık normal yayın penceresinde iki ayrı Mac onayıyla `ad52a64` (`v399`–`v421`, 27 commit / 35 dosya) canlıya alındı: GitHub Pages (`50378903814`, success), `VitalArc Tests` (`50378908563`, success), canlı `5/5` SHA-256 eşleşmesi (`sw.js`, `app-updater.js`, `ufuk.js`, `ufuk.css`, `index.html`) ve rutin Android APK `v1.0.74` (`build-android-apk.yml` `50379335663`, success; bildirim/şerit yok, `saveHealthExport` dosya seçici dahil). Edge (`garmin-coach-engine` v140, `ai-insights-engine` v43) ve SQL değişmedi. Fiziksel cihaz / gerçek hesap saha doğrulaması bekliyor.
 

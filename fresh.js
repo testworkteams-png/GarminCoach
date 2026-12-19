@@ -3,6 +3,7 @@ window.VitalArcFresh = (() => {
   const BETA_ENABLED = true;
   const root = document.documentElement;
   const picker = document.getElementById("fresh-picker");
+  const ufukButton = picker.querySelector('[data-family="ufuk"]');
   const signature = document.getElementById("fresh-show-signature");
   const weekButton = document.getElementById("fresh-week");
   const contextButton = document.getElementById("ufuk-context");
@@ -63,6 +64,10 @@ window.VitalArcFresh = (() => {
     return !!verified && validSession(verified) && root.dataset.family === "fresh";
   }
 
+  function ufukAllowed(auth = verified) {
+    return validSession(auth) && auth.userId === SCALE_EXPORT_OWNER_UID;
+  }
+
   const graphs = document.getElementById("fresh-graphs");
   const lab = document.getElementById("lab-carousel-section");
   function graphLayout(fresh) {
@@ -77,7 +82,8 @@ window.VitalArcFresh = (() => {
   });
 
   function apply(family) {
-    const fresh = family !== "professional";
+    const next = family === "ufuk" && !ufukAllowed() ? "fresh" : family;
+    const fresh = next !== "professional";
     graphLayout(fresh);
     if (!fresh && nameInput.form.classList.contains("fresh-editing")) finishNameEdit();
     if (!fresh) {
@@ -87,15 +93,15 @@ window.VitalArcFresh = (() => {
       document.getElementById("home-today-steps").classList.remove("plan-open", "finding-open");
     }
     root.dataset.family = fresh ? "fresh" : "professional";
-    root.toggleAttribute("data-ufuk", family === "ufuk");
-    VitalArcUfuk.activate(family === "ufuk");
-    contextButton.hidden = family !== "ufuk";
+    root.toggleAttribute("data-ufuk", next === "ufuk");
+    VitalArcUfuk.activate(next === "ufuk");
+    contextButton.hidden = next !== "ufuk";
     contextButton.setAttribute("aria-expanded", "false");
     syncContext();
     sleepButton.hidden = true;
     sleepButton.replaceChildren();
     picker.querySelectorAll("[data-family]").forEach((btn) => {
-      const selected = btn.dataset.family === family;
+      const selected = btn.dataset.family === next;
       btn.classList.toggle("is-active", selected);
       btn.setAttribute("aria-pressed", String(selected));
     });
@@ -156,6 +162,7 @@ window.VitalArcFresh = (() => {
     document.getElementById("fa-hours").textContent = "";
     document.getElementById("fa-missing").textContent = "";
     picker.hidden = true;
+    if (ufukButton) ufukButton.hidden = true;
     document.getElementById("fresh-search-back").hidden = true;
     document.getElementById("fresh-medal").replaceChildren();
     document.getElementById("fresh-member").textContent = "";
@@ -203,14 +210,16 @@ window.VitalArcFresh = (() => {
         if (grant.error || !allowed(grant.data, uid) || id !== attempt || !validSession(auth)) return;
       }
       verified = auth;
+      const canUfuk = ufukAllowed(auth);
       picker.hidden = false;
+      if (ufukButton) ufukButton.hidden = !canUfuk;
       signature.checked = localStorage.getItem(preference("signature")) !== "off";
       let saved = localStorage.getItem(preference("family"));
-      if (saved === "denge") {
+      if (saved === "denge" && canUfuk) {
         saved = "ufuk";
         localStorage.setItem(preference("family"), saved);
       }
-      apply(["professional","ufuk"].includes(saved) ? saved : "fresh");
+      apply(saved === "professional" ? "professional" : (saved === "ufuk" && canUfuk ? "ufuk" : "fresh"));
     } catch (_) {
       if (id === attempt) reset();
     }
@@ -226,6 +235,7 @@ window.VitalArcFresh = (() => {
   picker.addEventListener("click", (ev) => {
     const family = ev.target.closest("button[data-family]")?.dataset.family;
     if (!["fresh","professional","ufuk"].includes(family) || !verified || !validSession(verified)) return;
+    if (family === "ufuk" && !ufukAllowed()) return;
     localStorage.setItem(preference("family"), family);
     apply(family);
     FreshReminders.changeFamily();
