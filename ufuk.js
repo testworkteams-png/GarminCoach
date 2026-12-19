@@ -308,6 +308,8 @@ window.VitalArcUfuk = (() => {
     if (!on) {
       if (week.parentElement === horizon) document.getElementById("home-readiness-hero").prepend(week);
       delete header.dataset.phase;
+      delete header.dataset.backdrop;
+      delete header.dataset.energy;
       document.documentElement.removeAttribute("data-ufuk-simple");
       if (statusSlot) {
         statusSlot.hidden = true;
@@ -325,44 +327,39 @@ window.VitalArcUfuk = (() => {
     renderStatusCards();
   }
 
-  // Sabit dağılım sayesinde her çizimde ağaçlar ve yağış aynı noktadan başlar.
-  function artwork(land, weather, phase) {
+  function backdropKey(phase, weather, preset) {
+    if (preset === "dark_lake") return "night";
+    if (preset === "dawn") return "dawn";
+    if (preset === "rain") return "rain";
+    if (preset === "lake") return "day";
+    if (phase === "night") return "night";
+    if (weather === "rain") return "rain";
+    if (weather === "snow") return "snow";
+    if (weather === "cloudy") return "cloudy";
+    if (phase === "morning") return "dawn";
+    if (phase === "evening") return "evening";
+    return "day";
+  }
+
+  // Sinematik atmosfer görselinin üzerine yalnız hafif hava hareketi katmanı çizer.
+  function artwork(_land, weather, phase) {
     let seed = 5;
     const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    const repeat = (count, fn) => Array.from({length:count}, fn).join("");
+    const repeat = (count, fn) => Array.from({ length: count }, fn).join("");
     const night = phase === "night";
-    const coast = land === "coast";
-    const sunX = coast ? 228 : 289;
-    const sunY = phase === "day" ? 31 : 48;
-    const trees = (base, size, color) => `<g fill="var(--${color})">${repeat(80, (_,i) => {
-      const x = i*6-22, edge = Math.abs(x-206)/206;
-      const y = Math.round(base - 38*edge*edge);
-      const h = Math.round(size*(0.4+rand())*(0.45+edge));
-      return `<path d="M${x} ${y-h}l-6 ${h}h12z"/>`;
-    })}<path d="M-25 ${base-50}Q206 ${base+44} 437 ${base-50}V150H-25Z"/></g>`;
-    const light = night ? '<path class="beam" fill="#ffefb2" d="M345 35L175 16V58L345 39Z"/>' : "";
-    const lighthouse = `<path fill="var(--near)" d="M412 60L354 69 310 82 277 91 342 98 210 122H412Z M337 78L342 40H354L359 78Z M338 40H358V43H338Z M339 33L348 26 357 33Z M112 81h25l-6 4h-15Z M123 59v20h-11Z"/>
-      <path fill="#ffe5ae" d="M343 33h10v7h-10Z M343 45h3l-2 24h-5Z"/>${light}`;
-    const clouds = weather === "clear" || weather === "unknown" ? "" : `<g class="clouds" fill="var(--hill)" opacity=".38">
-      <path d="M-45 35Q15 0 66 28Q120 13 185 44H-45Z M182 49Q248 19 300 36Q377 7 467 34V51Z"/></g>`;
     const rain = weather === "rain", snow = weather === "snow";
-    const drops = !rain && !snow ? "" : repeat(2, (_,i) => `<g class="${weather} layer-${i}">${repeat(48, () => {
-      const x = Math.round(rand()*440), y = Math.round(rand()*165)-35;
-      return rain ? `<path d="M${x} ${y}l-3 9" stroke="#d9f2ff"/>` : `<circle fill="white" cx="${x}" cy="${y}" r="${rand()>0.5?1:2}"/>`;
+    const drops = !rain && !snow ? "" : repeat(2, (_, i) => `<g class="${weather} layer-${i}">${repeat(42, () => {
+      const x = Math.round(rand() * 440), y = Math.round(rand() * 165) - 35;
+      return rain
+        ? `<path d="M${x} ${y}l-3 10" stroke="rgba(214,238,255,.55)" stroke-width="1"/>`
+        : `<circle fill="rgba(255,255,255,.68)" cx="${x}" cy="${y}" r="${rand() > 0.5 ? 1 : 1.8}"/>`;
     })}</g>`);
-    const stars = night && weather === "clear" ? repeat(30, () =>
-      `<circle cx="${Math.round(rand()*412)}" cy="${Math.round(rand()*55)}" r=".8" fill="white"/>`) : "";
-    const birds = !night && weather === "clear" ? '<path class="birds" d="M99 27q5-2 9 3 3-5 9-5m11-8q4 0 6 3 2-4 7-4m-64 4q4 0 6 3 2-4 7-4" stroke="var(--front)" fill="none"/>' : "";
-    return `<svg viewBox="0 0 412 126" preserveAspectRatio="none" focusable="false">
-      ${stars}${weather==="clear" ? `<circle cx="${sunX}" cy="${sunY}" r="17" fill="#fff4d5"/>` : ""}
-      ${clouds}${birds}
-      <path fill="var(--hill)" d="M0 30L42 45 87 34 139 59 188 40 252 65 297 58 354 36 412 17V128H0Z"/>
-      <path fill="var(--mid)" d="M0 39L61 58 108 60 175 77 226 69 295 78 412 35V128H0Z"/>
-      <path fill="var(--lake)" d="M0 76H412V130H0Z"/>
-      <path class="reflection" stroke="#ffefc5" stroke-width="1.6" transform="translate(${sunX} 0)" d="M-16 79h32m-37 5h25m-15 5h31m-38 6h17m-4 5h14"/>
-      <path fill="var(--front)" d="M0 50Q72 78 198 88L112 94 163 104 0 127Z"/>
-      ${coast ? lighthouse : land==="forest" ? trees(87,30,"front")+trees(116,41,"near") : trees(118,19,"near")}
-      ${drops}</svg>`;
+    const stars = night && weather === "clear" ? repeat(22, () =>
+      `<circle cx="${Math.round(rand() * 412)}" cy="${Math.round(rand() * 62)}" r="${rand() > 0.7 ? 1 : .7}" fill="rgba(255,255,255,.55)"/>`) : "";
+    const birds = !night && weather === "clear"
+      ? '<path class="birds" d="M292 34q4-2 8 2 3-4 8-4m14-8q3 0 5 2 2-3 6-3" stroke="rgba(255,255,255,.28)" stroke-width="1" fill="none"/>'
+      : "";
+    return `<svg viewBox="0 0 412 126" preserveAspectRatio="xMidYMid slice" focusable="false">${stars}${birds}${drops}</svg>`;
   }
 
   function update() {
@@ -385,10 +382,14 @@ window.VitalArcUfuk = (() => {
     const weather = fixed ? fixed.weather : (!Number.isFinite(code) ? "unknown" : (code>=71 && code<=77 || code===85 || code===86) ? "snow" :
       code>=51 ? "rain" : code>=2 ? "cloudy" : "clear");
     const land = fixed ? fixed.land : ["lake","coast","forest"][Math.floor(Date.parse(date)/86400000)%3];
+    const energy = score == null ? "neutral" : score>=80 ? "high" : score>=60 ? "balanced" : "low";
+    const backdrop = backdropKey(phase, weather, preset);
     header.dataset.phase = phase;
-    scene.dataset.energy = score == null ? "neutral" : score>=80 ? "high" : score>=60 ? "balanced" : "low";
+    header.dataset.backdrop = backdrop;
+    header.dataset.energy = energy;
+    scene.dataset.energy = energy;
     scene.dataset.weather = weather;
-    const key = [preset,phase,land,weather].join("-");
+    const key = [preset,phase,land,weather,backdrop].join("-");
     if (key === lastKey) return;
     lastKey = key;
     scene.dataset.land = land;

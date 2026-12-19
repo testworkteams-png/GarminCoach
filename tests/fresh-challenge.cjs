@@ -9,7 +9,7 @@ const fs = require("node:fs");
     page.on("pageerror",e=>errors.push(e.message));
     await page.route("**/*",route=>{
       const url = new URL(route.request().url()), file = url.pathname.slice(1);
-      if (url.origin!=="https://local.test" || !/^(vendor\/)?[\w.-]+\.(js|css|html|svg|json)$/.test(file) || !fs.existsSync(file)) return route.abort();
+      if (url.origin!=="https://local.test" || !/^(vendor\/)?[\w.-]+\.(js|css|html|svg|json|webp)$/.test(file) || !fs.existsSync(file)) return route.abort();
       return route.fulfill({path:file});
     });
     await page.goto("https://local.test/index.html");

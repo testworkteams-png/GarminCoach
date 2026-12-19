@@ -13,7 +13,7 @@ const fs = require("node:fs");
     await page.route("**/*", (route) => {
       const url = new URL(route.request().url());
       const file = url.pathname.slice(1);
-      if (url.origin !== "https://local.test" || !/^(vendor\/)?[\w.-]+\.(js|css|html|svg|json)$/.test(file) || !fs.existsSync(file)) return route.abort();
+      if (url.origin !== "https://local.test" || !/^(vendor\/)?[\w.-]+\.(js|css|html|svg|json|webp)$/.test(file) || !fs.existsSync(file)) return route.abort();
       if (file === "fresh.js" && !enabled) {
         return route.fulfill({ contentType: "application/javascript", body: fs.readFileSync(file, "utf8").replace("BETA_ENABLED = true", "BETA_ENABLED = false") });
       }
@@ -111,6 +111,23 @@ const fs = require("node:fs");
         GarminThemeEngine.isCalmMode = () => true;
         VitalArcUfuk.update();
         check(scene.classList.contains("still"), "efektler kapalı");
+        // v423 — Koyu temada gündüz bulutlu/yağmurlu ve Sade üst şerit (ribbon-compact) koyu kalmalı.
+        const oldTheme = document.documentElement.dataset.theme;
+        const hadCompact = header.classList.contains("ribbon-compact");
+        document.documentElement.dataset.theme = "classic";
+        header.classList.add("ribbon-compact");
+        for (const [code, bd] of [[3, "cloudy"], [61, "rain"]]) {
+          getIstanbulHour = () => 12;
+          GarminThemeEngine.getLiveWeather = () => ({ weather_code: code });
+          VitalArcUfuk.update();
+          check(header.dataset.backdrop === bd, "backdrop " + bd);
+          const bg = getComputedStyle(header).backgroundColor.match(/\d+/g).map(Number);
+          const fg = getComputedStyle(document.getElementById("ufuk-today")).color.match(/\d+/g).map(Number);
+          check(bg[0] < 60 && bg[1] < 70 && bg[2] < 85, "koyu üst kart zemini " + bd + " " + bg);
+          check(fg[0] > 200 && fg[1] > 200 && fg[2] > 200, "koyu üst kart yazısı " + bd + " " + fg);
+        }
+        if (!hadCompact) header.classList.remove("ribbon-compact");
+        document.documentElement.dataset.theme = oldTheme;
       } finally {
         getIstanbulHour = oldHour;
         GarminThemeEngine.getLiveWeather = oldWeather;
