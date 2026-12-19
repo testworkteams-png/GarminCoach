@@ -50,6 +50,12 @@
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (19 Aralık 2026)
 
+**D · Figma telefon prototipi — hesap değişimi için devir** — [13 · D · Telefon prototipi](https://www.figma.com/design/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?node-id=57-5997) sayfasında devam et. [Açık başlangıç](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=57%3A5997&node-id=57-5998&scaling=scale-down&hide-ui=1) · [Koyu başlangıç](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=57%3A5997&node-id=57-8112&scaling=scale-down&hide-ui=1). Özgün Ufuk ve 12. sayfadaki alternatifleri koru. D yalnızca Figma'da, uygulamaya aktarılmadı. Son işlemle 106 çerçeve var. Ana ekranlar yenilendi, bazı alt ekranlar eski Ufuk'tan uyarlandı.
+
+- Açık / koyu düğüm kimlikleri — Bugün `57:5998 / 57:8112`, Antrenman `57:7022 / 57:9136`, Hızlı Ekle `57:7619 / 57:9733`, Sağlık `57:7131 / 57:9245`, Mücadele `57:7738 / 57:9852`, Kürsü `67:9147 / 67:9868`.
+- D, A'nın üç puanını C'nin koç yorumuyla birleştirir. Manzaralı başlık, sabit alt menü ve iki tema korunur. Mücadele'de **oval pist mutlaka kalacak**. Kişi satırları günlük adımları açar. Son iş Kürsü'de koyu temanın beyaz kartlarını düzeltmek, 1–2–3 sıralaması ve kazanan kupası eklemek oldu. Tamamlanan turdaki üçüncü kişi örnektir. Aktif pist iki kişilidir.
+- Son Kürsü ekranları Figma'da görsel olarak incelendi, kişi bağlantıları kontrol edildi. Tüm alt ekranlar ve fiziksel telefon testi bekliyor. Yeni hesapta Figma düzenleme ve Mobbin erişimini kontrol et. Kullanıcı kısa Türkçe yanıt, Mobbin araştırması ve iki temada interaktif Figma ekranları istiyor. Sıradaki ekran seçilmedi. Bu devir kod değişikliği veya yayın onayı içermez.
+
 **Ufuk v431 · Canlı** — Özet, Geçmiş ve Rekorlar kartlarındaki ince rota canlı Chrome oturumunda koyu temada doğrulandı. Açık ve koyu tema karşılaştırması yerelde geçti. Fiziksel cihaz kontrolü bekliyor.
 
 **Garmin antrenman verileri · canlı v430 ve Edge v143** — Eşitleme son altı antrenmanı kontrol eder. Daha eski kayıtlarda eksik grafik için ayrıntı açılır. Ufuk rota önizlemesi mevcut kurtarma kuyruğunu kullanır. Canlı Chrome oturumunda eksik GPS rotası, grafikler ve turların kurtarıldığı ve yenilemeden sonra korunduğu doğrulandı. Fiziksel saatle değer karşılaştırması yapılmadı. Android Health Connect rota izni için APK v1.0.75 ayrıca bekliyor.
