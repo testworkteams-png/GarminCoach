@@ -33,13 +33,16 @@ window.VitalArcSport = (() => {
     return fmtPaceMinKm(t,d);
   };
   const stamp = a => fmtIstanbulDateTime(a.start_time_local) + " · " + source(a);
-  const sessions = items => items.map(a => {
-    const mini = window.renderMiniRouteSvg?.(a.route_preview || a.time_series?.route) || "";
-    return `<button class="fs-session${mini ? " has-route" : ""}" type="button" data-fs="session" data-val="${esc(a.activity_id)}">
+  const sessions = items => {
+    const ufuk = isUfuk();
+    return items.map(a => {
+      const mini = window.renderMiniRouteSvg?.(a.route_preview || a.time_series?.route, ufuk ? { edge: true } : null) || "";
+      return `<button class="fs-session${mini ? " has-route" : ""}" type="button" data-fs="session" data-val="${esc(a.activity_id)}">
     <strong>${esc(a.activity_name || label(a))}</strong><small>${esc(stamp(a))}</small>
     <b>${duration(a.duration_seconds)}</b>
     <span class="fs-session-meta">${esc([a.distance_meters > 0 && distance(a),pace(a),known(a.training_load) && num(a.training_load," puan")].filter(Boolean).join(" · "))}</span>${mini}</button>`;
-  }).join("") || "Seans kaydı yok.";
+    }).join("") || "Seans kaydı yok.";
+  };
   let filter = "", selectedDay = "", tomorrow = false, recordFilter = "", waterBusy = false;
   let coachView = "";
   const restore = new Map();

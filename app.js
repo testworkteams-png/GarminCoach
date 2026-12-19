@@ -8733,7 +8733,7 @@ window.saveGoalPatch = function (key, value, okMsg) {
 
 // v219 — Sağlık alanı: Vücut sekmesi Sağlık alt menüsünün ilk öğesi gibi davranır.
 window.getHealthHubVitals = () => state._hubVitals || null;
-window.renderMiniRouteSvg = function (pts) {
+window.renderMiniRouteSvg = function (pts, opts = null) {
   if (!Array.isArray(pts) || pts.length < 2) return "";
   const valid = [];
   for (const p of pts) {
@@ -8755,10 +8755,18 @@ window.renderMiniRouteSvg = function (pts) {
   const spanX = (maxLon - minLon) * lonCos;
   const spanY = maxLat - minLat;
   if (spanX < 1e-6 && spanY < 1e-6) return "";
-  const W = 56, H = 40, PAD = 5;
-  const scale = Math.min((W - PAD * 2) / Math.max(spanX, 1e-6), (H - PAD * 2) / Math.max(spanY, 1e-6));
-  const offX = (W - spanX * scale) / 2;
-  const offY = (H - spanY * scale) / 2;
+  const edge = Boolean(opts && opts.edge);
+  const W = edge ? 136 : 56;
+  const H = edge ? 92 : 40;
+  const padL = edge ? 26 : 5;
+  const padR = edge ? 14 : 5;
+  const padT = edge ? 14 : 5;
+  const padB = edge ? 14 : 5;
+  const boxW = W - padL - padR;
+  const boxH = H - padT - padB;
+  const scale = Math.min(boxW / Math.max(spanX, 1e-6), boxH / Math.max(spanY, 1e-6));
+  const offX = padL + (boxW - spanX * scale) / 2;
+  const offY = padT + (boxH - spanY * scale) / 2;
   const coords = valid.map(([lat, lon]) => [
     Number((offX + (lon - minLon) * lonCos * scale).toFixed(1)),
     Number((offY + (maxLat - lat) * scale).toFixed(1)),
@@ -8766,6 +8774,9 @@ window.renderMiniRouteSvg = function (pts) {
   const ptStr = coords.map(([x, y]) => `${x},${y}`).join(" ");
   const [sx, sy] = coords[0];
   const [ex, ey] = coords[coords.length - 1];
+  if (edge) {
+    return `<span class="va-mini-route ufuk-route-edge" aria-hidden="true"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet"><g class="ufuk-mr-map" fill="none"><path class="ufuk-mr-grid" d="M44,0 L30,92 M98,0 L86,92 M0,36 L136,30" /><path class="ufuk-mr-topo" d="M8,22 C36,12 58,34 88,24 C108,18 122,26 136,18" /><path class="ufuk-mr-topo" d="M4,54 C30,44 64,62 96,50 C114,43 124,52 136,46" /><path class="ufuk-mr-topo" d="M16,82 C46,72 78,86 108,74 C122,68 130,72 136,70" /></g><polyline class="ufuk-mr-glow" points="${ptStr}" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" /><polyline class="va-mr-line" points="${ptStr}" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /><circle class="va-mr-start" cx="${sx}" cy="${sy}" r="3.2" /><circle class="va-mr-end" cx="${ex}" cy="${ey}" r="3.5" /></svg></span>`;
+  }
   return `<span class="va-mini-route" aria-hidden="true"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><polyline class="va-mr-line" points="${ptStr}" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /><circle class="va-mr-start" cx="${sx}" cy="${sy}" r="2.2" /><circle class="va-mr-end" cx="${ex}" cy="${ey}" r="2.2" /></svg></span>`;
 };
 

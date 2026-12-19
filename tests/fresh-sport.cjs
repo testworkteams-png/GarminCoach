@@ -44,6 +44,25 @@ module.exports = async page => {
     for (const theme of ["weather_sunny","classic"]) {
       await page.evaluate(t=>{
         document.documentElement.dataset.theme=t;
+        const box = document.getElementById("fs-workouts");
+        const check = (v,name)=>{ if (!v) throw Error(name); };
+        for (const tab of ["overview","history","records"]) {
+          switchWorkoutSubTab(tab);
+          const cards = [...box.querySelectorAll(".fs-session")];
+          const routed = cards.filter(c=>c.classList.contains("has-route"));
+          const plain = cards.filter(c=>!c.classList.contains("has-route"));
+          check(routed.length>=1,"Ufuk kenar rota eksik "+tab+" "+innerWidth+" "+t);
+          for (const card of routed) {
+            const edge = card.querySelector(".va-mini-route.ufuk-route-edge");
+            check(edge && edge.querySelector(".va-mr-line") && edge.querySelector(".ufuk-mr-topo"),"Ufuk rota SVG "+tab);
+            const cr = card.getBoundingClientRect(), er = edge.getBoundingClientRect(), sr = card.querySelector("strong").getBoundingClientRect();
+            check(er.right>=cr.right-2 && er.width>=90,"Ufuk kenar hizası "+tab+" "+innerWidth);
+            check(sr.right<=er.left+12,"Ufuk metin çakışması "+tab+" "+innerWidth);
+          }
+          for (const card of plain) check(!card.querySelector(".ufuk-route-edge"),"GPS siz kart "+tab);
+          check(box.scrollWidth<=box.clientWidth+1,"Ufuk rota taşma "+tab+" "+innerWidth+" "+t);
+        }
+        switchWorkoutSubTab("overview");
         document.querySelector("#fs-workouts .fs-session").click();
         const hero = document.querySelector(".wk-detail-hero").getBoundingClientRect();
         const water = document.querySelector("#rehydration-section").getBoundingClientRect();
@@ -81,6 +100,7 @@ module.exports = async page => {
     document.querySelector('#fresh-picker [data-family="fresh"]').click();
     renderWorkouts();
     if (document.querySelector("#fs-workouts .ufuk-duration")) throw Error("Fresh içinde Ufuk grafiği");
+    if (document.querySelector("#fs-workouts .ufuk-route-edge")) throw Error("Fresh içinde Ufuk kenar rotası");
   });
   for (const width of [320,390,430]) {
     await page.setViewportSize({width,height:844});

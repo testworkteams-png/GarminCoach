@@ -206,6 +206,68 @@ html[data-ufuk] .fs-wk-track i { background: var(--sea-accent); }
 html[data-ufuk] #fs-workouts .fs-picks:has([data-fs="sport"]:only-child) { display: none; }
 html[data-ufuk] .fs-session { background: var(--sea-card); padding: 12px; border-radius: 14px; }
 html[data-ufuk] .fs-session b { color: var(--sea-ink); }
+html[data-family="fresh"][data-ufuk] .fs-session.has-route {
+  position: relative; overflow: hidden; min-height: 90px;
+  padding: 12px clamp(112px, 33vw, 144px) 12px 14px;
+  grid-template-columns: minmax(0, 1fr); align-content: center; gap: 3px;
+}
+html[data-family="fresh"][data-ufuk] .fs-session.has-route > :is(strong, b, small, .fs-session-meta) {
+  position: relative; z-index: 1; grid-column: 1; min-width: 0;
+}
+html[data-family="fresh"][data-ufuk] .fs-session.has-route > strong {
+  order: 1; font-size: .95rem; font-weight: 650; line-height: 1.25; color: var(--sea-ink);
+}
+html[data-family="fresh"][data-ufuk] .fs-session.has-route > b {
+  order: 2; grid-area: auto; justify-self: start; font-size: .88rem; font-weight: 650;
+  color: var(--sea-accent); font-variant-numeric: tabular-nums;
+}
+html[data-family="fresh"][data-ufuk] .fs-session.has-route > .fs-session-meta {
+  order: 3; font-size: .8rem; color: var(--sea-ink); opacity: .88;
+}
+html[data-family="fresh"][data-ufuk] .fs-session.has-route > small {
+  order: 4; font-size: .75rem; color: var(--sea-muted);
+}
+html[data-family="fresh"][data-ufuk] .fs-session.has-route .va-mini-route.ufuk-route-edge {
+  position: absolute; inset: 0 0 0 auto; grid-column: auto; grid-row: auto;
+  width: clamp(110px, 33vw, 142px); height: 100%; border: 0; border-radius: 0;
+  pointer-events: none; z-index: 0;
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--sea-mint) 52%, transparent) 38%, color-mix(in srgb, var(--sea-mint) 82%, transparent) 100%);
+}
+html[data-family="fresh"][data-ufuk] .fs-session.has-route .va-mini-route.ufuk-route-edge svg {
+  width: 100%; height: 100%; display: block;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 100%);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-route-edge .ufuk-mr-topo {
+  stroke: var(--sea-accent); stroke-width: 1; opacity: .18;
+}
+html[data-family="fresh"][data-ufuk][data-theme="weather_sunny"] .ufuk-route-edge .ufuk-mr-topo {
+  opacity: .16;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-route-edge .ufuk-mr-grid {
+  stroke: var(--sea-line); stroke-width: .9; opacity: .55;
+}
+html[data-family="fresh"][data-ufuk][data-theme="weather_sunny"] .ufuk-route-edge .ufuk-mr-grid {
+  opacity: .75;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-route-edge .ufuk-mr-glow {
+  stroke: var(--sea-accent); opacity: .24;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-route-edge .va-mr-line {
+  stroke: var(--sea-accent); opacity: .96;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-route-edge .va-mr-start {
+  fill: #5fd6a8; stroke: var(--sea-card); stroke-width: 1.5;
+}
+html[data-family="fresh"][data-ufuk][data-theme="weather_sunny"] .ufuk-route-edge .va-mr-start {
+  fill: #178a6a;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-route-edge .va-mr-end {
+  fill: var(--sea-accent); stroke: var(--sea-card); stroke-width: 1.5;
+}
+html[data-family="fresh"][data-ufuk] .fs-best .fs-session {
+  border: 1px solid color-mix(in srgb, var(--sea-line) 70%, transparent);
+}
 html[data-ufuk] :is(#fs-workouts,#fs-dialog) :is(.fs-btn,.fs-wk-next) { font: var(--ufuk-control); border: 0; }
 html[data-ufuk] #workouts-detail-view :is(.wk-detail-hero,.wk-section) {
   padding: 15px; margin-bottom: 12px; min-width: 0;

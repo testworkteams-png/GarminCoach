@@ -5,7 +5,7 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Yerel web v424** · `sw.js` → `vitalarc-shell-v424`, `app-updater.js` → `v424` (Aşama 1: `Profesyonel` seçeneği arayüzden kaldırıldı, `Fresh` tüm aktif kullanıcılara varsayılan yapıldı, `Ufuk` yalnız sahip hesabında; 22 Aralık normal yayın penceresine hazır). **Canlı web v423** (`1bf3f70`, Pages `50471011458`, `VitalArc Tests` `50471012998`, canlı `11/11` SHA-256). **Canlı rutin Android APK:** `v1.0.74` (`build-android-apk.yml` `50379335663`, bildirim/şerit yok, `saveHealthExport` dosya seçici dahil). Edge (`garmin-coach-engine` v140, `ai-insights-engine` v43) ve SQL değişmedi.
+- **Yerel web v425** · `sw.js` → `vitalarc-shell-v425`, `app-updater.js` → `v425` (Ufuk-özel antrenman **Özet / Geçmiş / Rekorlar** etkinlik kartlarında GPS'li açık alan seansları için sağ kenar topografik rota çizgileri; Fresh `56×40` mini rota korundu; 22 Aralık normal yayın penceresine hazır). **Yerel web v424** (Aşama 1: `Profesyonel` seçeneği kaldırıldı, `Fresh` varsayılan). **Canlı web v423** (`1bf3f70`, Pages `50471011458`, `VitalArc Tests` `50471012998`, canlı `11/11` SHA-256). **Canlı rutin Android APK:** `v1.0.74` (`build-android-apk.yml` `50379335663`, bildirim/şerit yok, `saveHealthExport` dosya seçici dahil). Edge (`garmin-coach-engine` v140, `ai-insights-engine` v43) ve SQL değişmedi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
@@ -1031,6 +1031,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **19 Aralık 2026 · Yerel v425 · Ufuk antrenman kartlarına sağ kenar GPS rota çizgileri** — Yalnız Ufuk tasarımında (`html[data-family="fresh"][data-ufuk]`), `app.js` içindeki `window.renderMiniRouteSvg(pts, opts)` fonksiyonuna `edge: true` modu eklendi (`136×92` viewBox içinde kontur/ızgara çizgileri, rota halesi, `.va-mr-line`, başlangıç/bitiş noktaları; varsayılan `56×40` Fresh çıktısı korundu). `fresh-sport.js` içindeki `sessions()` yalnız Ufuk aktifken `{ edge: true }` geçirir; böylece Özet, Geçmiş ve Rekorlar (`.fs-best` dahil) sekmelerindeki tüm GPS'li açık alan seans kartlarının sağ kenarında harita çizgileri görünür, GPS'siz kapalı alan seanslar sade kalır. `ufuk.css` açık/koyu temada sol kenar geçişli, metinle çakışmayan sağ kenar düzenini tanımlar. `tests/fresh-sport.cjs` içine `320/412` ve açık/koyu doğrulamalar eklendi. Yayın yok (22 Aralık normal penceresine hazır).
 
 - **19 Aralık 2026 · Yerel v424 · Aşama 1: Profesyonel seçeneği kaldırıldı, Fresh herkese varsayılan** — `index.html` `#fresh-picker` içinden `Profesyonel` düğmesi kaldırıldı ve `#fresh-design-row` ile sahip dışı hesaplarda tasarım satırı gizlendi; `fresh.js` içinde `allowed()` yalnız `is_active === true` kontrolüne indirildi, kayıtlı `professional` tercihleri `fresh` olarak taşındı, `Ufuk` yalnız sahipte açık bırakıldı; `ufuk.css` içinde sahip görünümünde `Fresh` ve `Ufuk` kartları eşit tam genişliğe alındı; `fresh.css` ölü `professional` örnek kuralları temizlendi; `tests/fresh.cjs` ve `tests/fresh-flow.cjs` güncellendi. `npm run test:all` ve Chrome `412 × 839` sahip/üye görsel kontrolü geçti. Yayın yok (22 Aralık normal penceresine hazır).
 
