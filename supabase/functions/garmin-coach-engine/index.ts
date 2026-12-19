@@ -302,18 +302,33 @@ async function isAdminUser(supabase: any, authUser: any): Promise<boolean> {
   return data?.role === "admin";
 }
 
-function downsampleRoutePreview(route: unknown, maxPts = 28): [number, number][] | null {
+function normalizeRouteCoords(route: unknown, decimals = 4): [number, number][] | null {
   if (!Array.isArray(route)) return null;
   const pts: [number, number][] = [];
   for (const p of route) {
-    if (!Array.isArray(p) || p.length < 2) continue;
-    const lat = Number(p[0]);
-    const lon = Number(p[1]);
-    if (Number.isFinite(lat) && Number.isFinite(lon)) {
-      pts.push([Number(lat.toFixed(4)), Number(lon.toFixed(4))]);
+    let lat = NaN;
+    let lon = NaN;
+    if (Array.isArray(p) && p.length >= 2) {
+      lat = Number(p[0]);
+      lon = Number(p[1]);
+    } else if (p && typeof p === "object") {
+      const obj = p as Record<string, unknown>;
+      lat = Number(obj.lat ?? obj.latitude);
+      lon = Number(obj.lon ?? obj.lng ?? obj.longitude);
+    } else {
+      continue;
     }
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
+    if (lat === 0 && lon === 0) continue;
+    pts.push([Number(lat.toFixed(decimals)), Number(lon.toFixed(decimals))]);
   }
-  if (pts.length < 2) return null;
+  return pts.length >= 2 ? pts : null;
+}
+
+function downsampleRoutePreview(route: unknown, maxPts = 28): [number, number][] | null {
+  const pts = normalizeRouteCoords(route, 4);
+  if (!pts) return null;
   if (pts.length <= maxPts) return pts;
   const out: [number, number][] = [];
   const last = pts.length - 1;
@@ -321,6 +336,50 @@ function downsampleRoutePreview(route: unknown, maxPts = 28): [number, number][]
     out.push(pts[Math.round((i * last) / (maxPts - 1))]);
   }
   return out;
+}
+
+function extractRouteFromGarminDetails(detailsApi: any, maxPts = 120): [number, number][] | null {
+  let pts = normalizeRouteCoords(detailsApi?.geoPolylineDTO?.polyline, 5);
+  if (!pts) {
+    const metrics = detailsApi?.activityDetailMetrics;
+    const descriptors = Array.isArray(detailsApi?.metricDescriptors) ? detailsApi.metricDescriptors : [];
+    const latIdx = descriptors.find((d: any) => d?.key === "directLatitude")?.metricsIndex;
+    const lonIdx = descriptors.find((d: any) => d?.key === "directLongitude")?.metricsIndex;
+    if (Array.isArray(metrics) && latIdx != null && lonIdx != null) {
+      const raw: [number, number][] = [];
+      for (const m of metrics) {
+        const arr = m?.metrics;
+        if (!Array.isArray(arr)) continue;
+        raw.push([Number(arr[latIdx]), Number(arr[lonIdx])]);
+      }
+      pts = normalizeRouteCoords(raw, 5);
+    }
+  }
+  if (!pts) return null;
+  if (pts.length <= maxPts) return pts;
+  const out: [number, number][] = [];
+  const last = pts.length - 1;
+  for (let i = 0; i < maxPts; i++) {
+    out.push(pts[Math.round((i * last) / (maxPts - 1))]);
+  }
+  return out;
+}
+
+function isOutdoorGpsRouteCandidateRow(row: any): boolean {
+  if (!row) return false;
+  if (String(row.source_app || "").toLowerCase() === "manual") return false;
+  const typeKey = String(row.activity_type || "");
+  if (/indoor|treadmill|strength|weight|meditat|breath|yoga|pilates|elliptical|stair|virtual|swim.*lap/i.test(typeKey)) {
+    return false;
+  }
+  const hasStart =
+    row.start_lat != null &&
+    row.start_lon != null &&
+    Number.isFinite(Number(row.start_lat)) &&
+    Number.isFinite(Number(row.start_lon)) &&
+    (Number(row.start_lat) !== 0 || Number(row.start_lon) !== 0);
+  if (hasStart) return true;
+  return Number(row.distance_meters || 0) >= 200;
 }
 
 // v103 — "Hesabımı sil": talepten 7 gün sonra kalıcı silme (günlük cron: purgeDeletedAccounts).
@@ -3925,7 +3984,7 @@ async function syncFromGarminForUser(
       const { data: existingActs } = actIds.length
         ? await supabase
             .from("activities")
-            .select("activity_id, post_workout_notified_at, ai_post_workout_analysis, session_comparison")
+            .select("activity_id, post_workout_notified_at, ai_post_workout_analysis, session_comparison, time_series, route_preview, start_lat, start_lon, distance_meters, activity_type, source_app")
             .eq("user_id", userId)
             .in("activity_id", actIds)
         : { data: [] };
@@ -3936,16 +3995,49 @@ async function syncFromGarminForUser(
         const actId = a.activityId;
         if (!actId) continue;
         const prevRow = existingMap.get(Number(actId));
-        if (prevRow && (onlyActs || detectedDevice?.name)) {
-          continue;
-        }
         const actType = a.activityType?.typeKey || "other";
         const actName = a.activityName || "Garmin Aktivite";
+        const prevHasPreview = Boolean(downsampleRoutePreview(prevRow?.route_preview));
+        const prevTsRoute = normalizeRouteCoords(prevRow?.time_series?.route, 5);
+        const wantsGpsRoute = isOutdoorGpsRouteCandidateRow({
+          source_app: prevRow?.source_app || "garmin",
+          activity_type: actType,
+          start_lat: a.startLatitude ?? prevRow?.start_lat,
+          start_lon: a.startLongitude ?? prevRow?.start_lon,
+          distance_meters: a.distance ?? prevRow?.distance_meters,
+        });
+        if (prevRow && !prevHasPreview && prevTsRoute) {
+          const previewFromTs = downsampleRoutePreview(prevTsRoute);
+          if (previewFromTs) {
+            await supabase
+              .from("activities")
+              .update({ route_preview: previewFromTs })
+              .eq("user_id", userId)
+              .eq("activity_id", actId);
+            prevRow.route_preview = previewFromTs;
+          }
+        }
+        const prevReadyPreview = prevHasPreview || Boolean(downsampleRoutePreview(prevRow?.route_preview));
+        if (prevRow && (onlyActs || detectedDevice?.name) && (!wantsGpsRoute || prevReadyPreview)) {
+          continue;
+        }
 
-        const [actSummaryApi, detailsApi] = await Promise.all([
+        const [actSummaryApi, firstDetailsApi] = await Promise.all([
           safeGet(`/activity-service/activity/${actId}`),
-          safeGet(`/activity-service/activity/${actId}/details?maxChartSize=36&maxPolylineSize=55`),
+          safeGet(`/activity-service/activity/${actId}/details?maxChartSize=36&maxPolylineSize=120`),
         ]);
+        let detailsApi = firstDetailsApi;
+        let route = extractRouteFromGarminDetails(detailsApi, 120);
+        if (!route && wantsGpsRoute) {
+          const fallbackDetails = await safeGet(`/activity-service/activity/${actId}/details?maxChartSize=120&maxPolylineSize=120`);
+          if (fallbackDetails) {
+            const fbRoute = extractRouteFromGarminDetails(fallbackDetails, 120);
+            if (fbRoute) {
+              route = fbRoute;
+              if (!detailsApi) detailsApi = fallbackDetails;
+            }
+          }
+        }
 
         if (!deviceDebug.act_meta_checked && actSummaryApi) {
           deviceDebug.act_meta_checked = true;
@@ -4013,12 +4105,7 @@ async function syncFromGarminForUser(
             })
           : null;
 
-        const poly = detailsApi?.geoPolylineDTO?.polyline;
-        const route = Array.isArray(poly)
-          ? poly
-              .filter((p: any) => Number.isFinite(Number(p?.lat)) && Number.isFinite(Number(p?.lon)))
-              .map((p: any) => [Number(Number(p.lat).toFixed(5)), Number(Number(p.lon).toFixed(5))])
-          : null;
+        // Rota detailsApi'den önce çıkarıldı (yedek çağrıyla birlikte).
 
         let hrSeries: number[] = [];
         let elevSeries: number[] = [];
@@ -4066,6 +4153,17 @@ async function syncFromGarminForUser(
         const anTe = safeFixed(a.anaerobicTrainingEffect, 1);
         const trLoad = safeFixed(a.activityTrainingLoad, 1);
 
+        const prevTs = prevRow?.time_series && typeof prevRow.time_series === "object" ? prevRow.time_series : null;
+        const mergedRoute = route || prevTsRoute || null;
+        const mergedTimeSeries = {
+          labels: tsLabels.length ? tsLabels : (Array.isArray(prevTs?.labels) ? prevTs.labels : []),
+          hr: hrSeries.length ? hrSeries : (Array.isArray(prevTs?.hr) ? prevTs.hr : []),
+          elevation_m: elevSeries.length ? elevSeries : (Array.isArray(prevTs?.elevation_m) ? prevTs.elevation_m : []),
+          cadence: cadenceSeries.length ? cadenceSeries : (Array.isArray(prevTs?.cadence) ? prevTs.cadence : []),
+          route: mergedRoute,
+        };
+        const mergedPreview = downsampleRoutePreview(mergedRoute) || downsampleRoutePreview(prevRow?.route_preview);
+
         const { error: actUpsertErr } = await supabase.from("activities").upsert(
           {
             user_id: userId,
@@ -4090,8 +4188,8 @@ async function syncFromGarminForUser(
             hr_zones: hrZones,
             exercise_sets: parsedSets,
             muscle_heatmap: muscleHeatmap,
-            time_series: { labels: tsLabels, hr: hrSeries, elevation_m: elevSeries, cadence: cadenceSeries, route },
-            route_preview: downsampleRoutePreview(route),
+            time_series: mergedTimeSeries,
+            route_preview: mergedPreview,
             source_app: "garmin", // v223 — antrenman cihaz rozeti
             session_comparison: prevRow?.session_comparison || {
               water_ml: waterMl,
@@ -8059,6 +8157,109 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       return reply({ ok: true, splits });
     }
 
+    if (action === "backfillActivityRoutes") {
+      const rawIds = Array.isArray(body.activity_ids) ? body.activity_ids : [];
+      const reqIds: number[] = [];
+      for (const raw of rawIds) {
+        const n = Number(raw);
+        if (Number.isSafeInteger(n) && n > 0 && !reqIds.includes(n)) reqIds.push(n);
+        if (reqIds.length >= 8) break;
+      }
+      if (!reqIds.length) return reply({ ok: true, routes: {}, checked: 0, updated: 0 });
+      const { data: actRows, error: actErr } = await supabase
+        .from("activities")
+        .select("activity_id, start_lat, start_lon, distance_meters, activity_type, source_app, time_series, route_preview, duration_seconds")
+        .eq("user_id", userId)
+        .in("activity_id", reqIds);
+      if (actErr) return reply({ ok: false, error: actErr.message }, 500);
+      const routes: Record<string, [number, number][]> = {};
+      const needGarmin: any[] = [];
+      let updated = 0;
+      for (const row of actRows || []) {
+        const existingPreview = downsampleRoutePreview(row.route_preview);
+        if (existingPreview) {
+          routes[String(row.activity_id)] = existingPreview;
+          continue;
+        }
+        const tsRoute = normalizeRouteCoords(row.time_series?.route, 5);
+        if (tsRoute) {
+          const preview = downsampleRoutePreview(tsRoute);
+          if (preview) {
+            await supabase
+              .from("activities")
+              .update({ route_preview: preview })
+              .eq("user_id", userId)
+              .eq("activity_id", row.activity_id);
+            routes[String(row.activity_id)] = preview;
+            updated++;
+            continue;
+          }
+        }
+        const src = String(row.source_app || "").toLowerCase();
+        if ((src === "garmin" || !src) && isOutdoorGpsRouteCandidateRow(row)) {
+          needGarmin.push(row);
+        }
+      }
+      if (needGarmin.length) {
+        const { garminKey, base } = resolveGarminCredentials(integration);
+        if (garminKey) {
+          let bearer = "";
+          try {
+            bearer = await exchangeGarminBearerToken(base, garminKey, { supabase, userId, integration });
+          } catch (_) {
+            bearer = "";
+          }
+          if (bearer) {
+            const getDet = async (path: string) => {
+              try {
+                const r = await fetch(`${base}${path}`, {
+                  headers: { Authorization: `Bearer ${bearer}`, Accept: "application/json" },
+                  signal: AbortSignal.timeout(12000),
+                });
+                return r.ok ? await r.json() : null;
+              } catch (_) {
+                return null;
+              }
+            };
+            for (const row of needGarmin) {
+              const id = Number(row.activity_id);
+              let det = await getDet(`/activity-service/activity/${id}/details?maxChartSize=36&maxPolylineSize=120`);
+              let extracted = extractRouteFromGarminDetails(det, 120);
+              if (!extracted) {
+                const fbDet = await getDet(`/activity-service/activity/${id}/details?maxChartSize=120&maxPolylineSize=120`);
+                const fbRoute = extractRouteFromGarminDetails(fbDet, 120);
+                if (fbRoute) {
+                  det = fbDet;
+                  extracted = fbRoute;
+                }
+              }
+              if (!extracted) continue;
+              const preview = downsampleRoutePreview(extracted);
+              if (!preview) continue;
+              const prevTs = row.time_series && typeof row.time_series === "object" ? row.time_series : {};
+              const nextTs = {
+                labels: Array.isArray(prevTs.labels) ? prevTs.labels : [],
+                hr: Array.isArray(prevTs.hr) ? prevTs.hr : [],
+                elevation_m: Array.isArray(prevTs.elevation_m) ? prevTs.elevation_m : [],
+                cadence: Array.isArray(prevTs.cadence) ? prevTs.cadence : [],
+                route: extracted,
+              };
+              const { error: updErr } = await supabase
+                .from("activities")
+                .update({ time_series: nextTs, route_preview: preview })
+                .eq("user_id", userId)
+                .eq("activity_id", id);
+              if (!updErr) {
+                routes[String(id)] = preview;
+                updated++;
+              }
+            }
+          }
+        }
+      }
+      return reply({ ok: true, routes, checked: (actRows || []).length, updated });
+    }
+
     if (action === "yeniAntrenmanKontrol" || action === "sonAntrenmaniManuelAnalizEt") {
       if (action === "sonAntrenmaniManuelAnalizEt") {
         if (!hasPlanTier(effectiveTier, "pro")) {
@@ -9057,7 +9258,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
       if (actCandidates.length > 0) {
         const { data: exActs } = await supabase
           .from("activities")
-          .select("activity_id,duration_seconds,post_workout_notified_at,ai_post_workout_analysis,session_comparison")
+          .select("activity_id,duration_seconds,post_workout_notified_at,ai_post_workout_analysis,session_comparison,time_series,route_preview")
           .eq("user_id", userId)
           .in("activity_id", actCandidates.map((c) => c.actId));
         for (const ea of exActs || []) exActMap.set(Number(ea.activity_id), ea);
@@ -9221,8 +9422,17 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
             location_name: rawRoute?.length ? (settings?.active_city || null) : null,
             hr_zones: hrZones,
             muscle_heatmap: muscleHeatmap,
-            time_series: { labels: tsLabels, hr: rawHrSeries, elevation_m: [], cadence: [], route: rawRoute },
-            route_preview: downsampleRoutePreview(rawRoute),
+            time_series: {
+              labels: tsLabels,
+              hr: rawHrSeries,
+              elevation_m: [],
+              cadence: [],
+              route: rawRoute || normalizeRouteCoords(prevAct?.time_series?.route, 5) || null,
+            },
+            route_preview:
+              downsampleRoutePreview(rawRoute) ||
+              downsampleRoutePreview(prevAct?.route_preview) ||
+              downsampleRoutePreview(prevAct?.time_series?.route),
             session_comparison: !durChanged && prevAct?.session_comparison ? prevAct.session_comparison : freshSessionComp,
             ai_post_workout_analysis: (durChanged && prevIsDefaultHc) || !prevAct?.ai_post_workout_analysis
               ? freshAiPost

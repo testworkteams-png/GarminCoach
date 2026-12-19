@@ -595,11 +595,21 @@ async function autoSyncGarminOnLaunch() {
       if (Array.isArray(bioRes.data)) state.biometrics = bioRes.data;
       if (Array.isArray(actRes.data)) {
         const prevTsMap = new Map(
-          (state.activities || []).filter((a) => a.time_series !== undefined).map((a) => [a.activity_id, { time_series: a.time_series, splits: a.splits }])
+          (state.activities || [])
+            .filter((a) => a.time_series !== undefined || (Array.isArray(a.route_preview) && a.route_preview.length >= 2))
+            .map((a) => [a.activity_id, { time_series: a.time_series, splits: a.splits, route_preview: a.route_preview }])
         );
-        state.activities = actRes.data.map((a) =>
-          prevTsMap.has(a.activity_id) ? { ...a, ...prevTsMap.get(a.activity_id) } : a
-        );
+        state.activities = actRes.data.map((a) => {
+          const prev = prevTsMap.get(a.activity_id);
+          if (!prev) return a;
+          const next = { ...a };
+          if (prev.time_series !== undefined) next.time_series = prev.time_series;
+          if (prev.splits !== undefined) next.splits = prev.splits;
+          if (!(Array.isArray(a.route_preview) && a.route_preview.length >= 2) && Array.isArray(prev.route_preview) && prev.route_preview.length >= 2) {
+            next.route_preview = prev.route_preview;
+          }
+          return next;
+        });
       }
       renderAll();
     } else if (metaEl && prevMeta) {
@@ -667,15 +677,25 @@ async function loadAllData() {
     if (!state.auth.authenticated || state.auth.userId !== uid) return;
 
     const prevTsMap = new Map(
-      (state.activities || []).filter((a) => a.time_series !== undefined).map((a) => [a.activity_id, { time_series: a.time_series, splits: a.splits }])
+      (state.activities || [])
+        .filter((a) => a.time_series !== undefined || (Array.isArray(a.route_preview) && a.route_preview.length >= 2))
+        .map((a) => [a.activity_id, { time_series: a.time_series, splits: a.splits, route_preview: a.route_preview }])
     );
     state.settings = settingsRes.data || null;
     VitalArcFresh.checkAccess(state.settings);
     state.biometrics = bioRes.data || [];
     state.manualBiometrics = manualRes.data || [];
-    state.activities = (actRes.data || []).map((a) =>
-      prevTsMap.has(a.activity_id) ? { ...a, ...prevTsMap.get(a.activity_id) } : a
-    );
+    state.activities = (actRes.data || []).map((a) => {
+      const prev = prevTsMap.get(a.activity_id);
+      if (!prev) return a;
+      const next = { ...a };
+      if (prev.time_series !== undefined) next.time_series = prev.time_series;
+      if (prev.splits !== undefined) next.splits = prev.splits;
+      if (!(Array.isArray(a.route_preview) && a.route_preview.length >= 2) && Array.isArray(prev.route_preview) && prev.route_preview.length >= 2) {
+        next.route_preview = prev.route_preview;
+      }
+      return next;
+    });
     if (state.activities.length > 0 && !state.activities.some((a) => a.activity_id === state.selectedActivityId)) {
       if (window.VitalArcFresh?.active()) state.workoutViewMode = "list";
       state.selectedActivityId = state.activities[0].activity_id;
@@ -6703,7 +6723,7 @@ function renderWorkouts() {
         sub: m.sub,
         auto: !!a.auto_detected,
         src: activitySourceLabel(a.source_app),
-        route: a.route_preview || a.time_series?.route || null,
+        route: window.getActivityRoutePoints(a),
       };
     }),
   };
@@ -6752,7 +6772,7 @@ function renderWorkouts() {
       const locTxt = !isMindfulActivity(a.activity_type) && a.location_name ? ` · ${escapeHtml(a.location_name)}` : (!isMindfulActivity(a.activity_type) && fallbackCity !== "--" ? ` · ${escapeHtml(fallbackCity)}` : "");
 
       const safeId = Number.isFinite(Number(a.activity_id)) ? Number(a.activity_id) : 0;
-      const miniRoute = window.renderMiniRouteSvg?.(a.route_preview || a.time_series?.route) || "";
+      const miniRoute = window.renderMiniRouteSvg?.(window.getActivityRoutePoints(a)) || "";
       return `${grpHead}
       <button type="button" class="wk-row ${selected ? "is-selected" : ""}" data-on-click="selectActivity(${safeId})">
         <span class="wk-row-ic" style="color:${meta.color};">${getActivityTypeSvg(a.activity_type)}</span>
@@ -7679,6 +7699,10 @@ async function ensureActivityTimeSeries(activityId) {
     if (!error) {
       act.time_series = data?.time_series || null;
       if (act.splits === undefined) act.splits = data?.splits || null;
+      if (!window.getActivityRoutePoints({ route_preview: act.route_preview }) && data?.time_series?.route) {
+        const preview = window.downsampleRoutePoints(data.time_series.route, 28);
+        if (preview) act.route_preview = preview;
+      }
       if (state.workoutViewMode === "detail" && Number(state.selectedActivityId) === numId) {
         renderWorkouts();
       }
@@ -7688,6 +7712,162 @@ async function ensureActivityTimeSeries(activityId) {
     _tsLoadingIds.delete(numId);
   }
 }
+
+const _routeHydrateTried = new Set();
+const _routeHydrateQueue = new Set();
+let _routeHydrateAuth = null;
+let _routeHydrateTimer = null;
+let _routeHydrateInFlight = false;
+let _routeHydrateRounds = 0;
+let _routeBackfillSupported = true;
+const _INDOOR_ROUTE_RE = /indoor|treadmill|strength|weight|meditat|breath|yoga|pilates|elliptical|stair|virtual|swim.*lap/i;
+
+function isOutdoorGpsRouteCandidate(a) {
+  if (!a || !Number.isFinite(Number(a.activity_id))) return false;
+  if (window.getActivityRoutePoints(a)) return false;
+  if (String(a.source_app || "").toLowerCase() === "manual") return false;
+  if (_INDOOR_ROUTE_RE.test(String(a.activity_type || ""))) return false;
+  const hasStart =
+    a.start_lat != null &&
+    a.start_lon != null &&
+    Number.isFinite(Number(a.start_lat)) &&
+    Number.isFinite(Number(a.start_lon)) &&
+    (Number(a.start_lat) !== 0 || Number(a.start_lon) !== 0);
+  if (hasStart) return true;
+  return Number(a.distance_meters || 0) >= 200 && getWorkoutSportMode(a) === "cardio";
+}
+
+function resetRouteHydrateStateIfAuthChanged() {
+  if (_routeHydrateAuth !== state.auth) {
+    _routeHydrateAuth = state.auth;
+    _routeHydrateTried.clear();
+    _routeHydrateQueue.clear();
+    _routeHydrateRounds = 0;
+    _routeBackfillSupported = true;
+    if (_routeHydrateTimer) {
+      clearTimeout(_routeHydrateTimer);
+      _routeHydrateTimer = null;
+    }
+  }
+}
+
+async function flushMissingRoutePreviews() {
+  _routeHydrateTimer = null;
+  resetRouteHydrateStateIfAuthChanged();
+  if (_routeHydrateInFlight || _routeHydrateRounds >= 3) return;
+  if (!state.auth?.authenticated || !state.auth?.userId) return;
+  if (!window.VitalArcFresh?.active?.() || !document.documentElement.hasAttribute("data-ufuk")) return;
+  const batchIds = [..._routeHydrateQueue].slice(0, 8);
+  if (!batchIds.length) return;
+  for (const id of batchIds) {
+    _routeHydrateQueue.delete(id);
+    _routeHydrateTried.add(id);
+  }
+  const session = state.auth;
+  const uid = session.userId;
+  _routeHydrateInFlight = true;
+  _routeHydrateRounds++;
+  let updated = 0;
+  try {
+    const byId = new Map((state.activities || []).map((a) => [Number(a.activity_id), a]));
+    const dbIds = batchIds.filter((id) => {
+      const a = byId.get(id);
+      return a && a.time_series === undefined;
+    });
+    if (dbIds.length && typeof sb !== "undefined" && sb?.from) {
+      try {
+        const { data, error } = await sb
+          .from("activities")
+          .select("activity_id,time_series")
+          .eq("user_id", uid)
+          .in("activity_id", dbIds);
+        if (state.auth !== session) return;
+        if (!error && Array.isArray(data)) {
+          for (const row of data) {
+            const act = byId.get(Number(row.activity_id));
+            if (!act) continue;
+            if (act.time_series === undefined) act.time_series = row.time_series || null;
+            const preview = window.downsampleRoutePoints(row.time_series?.route, 28);
+            if (preview && !window.getActivityRoutePoints({ route_preview: act.route_preview })) {
+              act.route_preview = preview;
+              updated++;
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    const garminIds = batchIds.filter((id) => {
+      const a = byId.get(id);
+      if (!a || window.getActivityRoutePoints(a)) return false;
+      const src = String(a.source_app || "").toLowerCase();
+      return src === "garmin" || (!src && !isHcAccount());
+    });
+    if (garminIds.length && _routeBackfillSupported && typeof apiCall === "function") {
+      try {
+        const res = await apiCall({ action: "backfillActivityRoutes", activity_ids: garminIds });
+        if (state.auth !== session) return;
+        if (res && res.status === 400) {
+          _routeBackfillSupported = false;
+        } else if (res && res.ok) {
+          const json = await res.json().catch(() => null);
+          if (state.auth !== session) return;
+          if (json?.ok && json.routes && typeof json.routes === "object") {
+            for (const [k, pts] of Object.entries(json.routes)) {
+              const act = byId.get(Number(k));
+              const norm = window.normalizeRoutePoints(pts);
+              if (act && norm) {
+                act.route_preview = norm;
+                updated++;
+              }
+            }
+          }
+        }
+      } catch (_) {
+        _routeBackfillSupported = false;
+      }
+    }
+
+    if (
+      updated > 0 &&
+      state.auth === session &&
+      window.VitalArcFresh?.active?.() &&
+      document.documentElement.hasAttribute("data-ufuk") &&
+      state._activeTab === "workouts"
+    ) {
+      renderWorkouts();
+    }
+  } finally {
+    _routeHydrateInFlight = false;
+    if (
+      state.auth === session &&
+      _routeHydrateQueue.size > 0 &&
+      _routeHydrateRounds < 3 &&
+      !_routeHydrateTimer
+    ) {
+      _routeHydrateTimer = setTimeout(flushMissingRoutePreviews, 0);
+    }
+  }
+}
+
+window.ensureMissingRoutePreviews = function (items) {
+  resetRouteHydrateStateIfAuthChanged();
+  if (!Array.isArray(items) || !items.length) return;
+  if (!state.auth?.authenticated || !state.auth?.userId) return;
+  if (!window.VitalArcFresh?.active?.() || !document.documentElement.hasAttribute("data-ufuk")) return;
+  if (_routeHydrateRounds >= 3) return;
+  let added = false;
+  for (const a of items) {
+    if (!isOutdoorGpsRouteCandidate(a)) continue;
+    const id = Number(a.activity_id);
+    if (_routeHydrateTried.has(id) || _routeHydrateQueue.has(id)) continue;
+    _routeHydrateQueue.add(id);
+    added = true;
+  }
+  if (added && !_routeHydrateInFlight && !_routeHydrateTimer) {
+    _routeHydrateTimer = setTimeout(flushMissingRoutePreviews, 0);
+  }
+};
 
 // Km bölümleri: DB'de yoksa motor Garmin'den bir kez çekip activities.splits'e önbelleğe alır
 const _splitsLoadingIds = new Set();
@@ -8739,16 +8919,52 @@ window.saveGoalPatch = function (key, value, okMsg) {
 
 // v219 — Sağlık alanı: Vücut sekmesi Sağlık alt menüsünün ilk öğesi gibi davranır.
 window.getHealthHubVitals = () => state._hubVitals || null;
-window.renderMiniRouteSvg = function (pts, opts = null) {
-  if (!Array.isArray(pts) || pts.length < 2) return "";
+window.normalizeRoutePoints = function (pts) {
+  if (!Array.isArray(pts) || pts.length < 2) return null;
   const valid = [];
   for (const p of pts) {
-    if (!Array.isArray(p) || p.length < 2) continue;
-    const lat = Number(p[0]);
-    const lon = Number(p[1]);
-    if (Number.isFinite(lat) && Number.isFinite(lon)) valid.push([lat, lon]);
+    let rawLat = NaN;
+    let rawLon = NaN;
+    if (Array.isArray(p) && p.length >= 2) {
+      rawLat = Number(p[0]);
+      rawLon = Number(p[1]);
+    } else if (p && typeof p === "object") {
+      rawLat = Number(p.lat ?? p.latitude);
+      rawLon = Number(p.lon ?? p.lng ?? p.longitude);
+    } else {
+      continue;
+    }
+    if (!Number.isFinite(rawLat) || !Number.isFinite(rawLon)) continue;
+    if (Math.abs(rawLat) > 90 || Math.abs(rawLon) > 180) continue;
+    if (rawLat === 0 && rawLon === 0) continue;
+    valid.push([rawLat, rawLon]);
   }
-  if (valid.length < 2) return "";
+  return valid.length >= 2 ? valid : null;
+};
+
+window.downsampleRoutePoints = function (pts, maxPts = 28) {
+  const valid = window.normalizeRoutePoints(pts);
+  if (!valid) return null;
+  const rounded = valid.map(([lat, lon]) => [Number(lat.toFixed(4)), Number(lon.toFixed(4))]);
+  if (rounded.length <= maxPts) return rounded;
+  const out = [];
+  const last = rounded.length - 1;
+  for (let i = 0; i < maxPts; i++) {
+    out.push(rounded[Math.round((i * last) / (maxPts - 1))]);
+  }
+  return out;
+};
+
+window.getActivityRoutePoints = function (act) {
+  if (!act || typeof act !== "object") return null;
+  const preview = window.normalizeRoutePoints(act.route_preview);
+  if (preview) return preview;
+  return window.normalizeRoutePoints(act.time_series?.route);
+};
+
+window.renderMiniRouteSvg = function (pts, opts = null) {
+  const valid = window.normalizeRoutePoints(pts);
+  if (!valid) return "";
   let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
   for (const [lat, lon] of valid) {
     if (lat < minLat) minLat = lat;

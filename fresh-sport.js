@@ -35,8 +35,10 @@ window.VitalArcSport = (() => {
   const stamp = a => fmtIstanbulDateTime(a.start_time_local) + " · " + source(a);
   const sessions = items => {
     const ufuk = isUfuk();
+    if (ufuk && items.length) window.ensureMissingRoutePreviews?.(items);
     return items.map(a => {
-      const mini = window.renderMiniRouteSvg?.(a.route_preview || a.time_series?.route, ufuk ? { edge: true } : null) || "";
+      const pts = window.getActivityRoutePoints ? window.getActivityRoutePoints(a) : (a.route_preview || a.time_series?.route);
+      const mini = window.renderMiniRouteSvg?.(pts, ufuk ? { edge: true } : null) || "";
       return `<button class="fs-session${mini ? " has-route" : ""}" type="button" data-fs="session" data-val="${esc(a.activity_id)}">
     <strong>${esc(a.activity_name || label(a))}</strong><small>${esc(stamp(a))}</small>
     <b>${duration(a.duration_seconds)}</b>

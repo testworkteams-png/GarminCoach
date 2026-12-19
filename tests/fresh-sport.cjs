@@ -278,6 +278,79 @@ module.exports = async page => {
     await tick();
     check(state.activities.length===2,"Geri alma");
     d.close();
+    const keepFromR = sb.from;
+    const waitTick = (ms = 20) => new Promise(r => setTimeout(r, ms));
+    const checkR = (v, n) => { if (!v) throw Error(n); };
+    checkR(window.getActivityRoutePoints({ route_preview: [], time_series: { route: [{ lat: 41.02, lon: 29.10 }, { lat: 0, lon: 0 }, { latitude: 41.03, longitude: 29.11 }] } })?.length === 2, "Rota yedeği ve (0,0) eleme");
+    checkR(window.renderMiniRouteSvg([{ lat: 41.02, lon: 29.10 }, { lat: 41.03, lon: 29.11 }], { edge: true }).includes("ufuk-route-edge"), "Nesne nokta mini SVG");
+    checkR(!window.renderMiniRouteSvg([[0, 0], [0, 0]], { edge: true }), "Sıfır nokta mini SVG boş");
+
+    const dbReqIds = [];
+    const bfReqIds = [];
+    sb.from = () => ({
+      select() { return this; },
+      eq() { return this; },
+      in(_k, ids) {
+        dbReqIds.push(...ids);
+        return Promise.resolve({
+          data: ids.map(id => id === 951
+            ? { activity_id: 951, time_series: { route: [[41.021, 29.101], [41.026, 29.108], [41.031, 29.114]] } }
+            : { activity_id: id, time_series: null }),
+          error: null,
+        });
+      },
+    });
+    apiCall = async payload => {
+      if (payload.action === "backfillActivityRoutes") {
+        bfReqIds.push(...payload.activity_ids);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            ok: true,
+            routes: { 952: [[41.020, 29.100], [41.025, 29.106], [41.030, 29.112]] },
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    };
+    const rDate = shiftIsoDate(getIstanbulTodayIso(), -1) + "T12:00:00+03:00";
+    state.activities = [
+      { activity_id: 951, activity_type: "walking", activity_name: "DB Yedek Yürüyüş", source_app: "garmin", start_time_local: rDate, duration_seconds: 2400, distance_meters: 4200, start_lat: 41.021, start_lon: 29.101, route_preview: null },
+      { activity_id: 952, activity_type: "walking", activity_name: "Motor Yedek Yürüyüş", source_app: "garmin", start_time_local: rDate, duration_seconds: 2600, distance_meters: 4500, start_lat: 41.020, start_lon: 29.100, route_preview: null },
+      { activity_id: 953, activity_type: "indoor_rowing", activity_name: "Kapalı Kürek", source_app: "garmin", start_time_local: rDate, duration_seconds: 1200, distance_meters: 2500, route_preview: null },
+      { activity_id: 954, activity_type: "walking", activity_name: "Manuel Yürüyüş", source_app: "manual", start_time_local: rDate, duration_seconds: 1800, distance_meters: 3000, start_lat: 41.02, start_lon: 29.1, route_preview: null },
+    ];
+    document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+    window.openProfileTab("workouts");
+    switchWorkoutSubTab("history");
+    await waitTick(30);
+    checkR(dbReqIds.includes(951) && dbReqIds.includes(952), "DB kurtarma adayları");
+    checkR(!dbReqIds.includes(953) && !dbReqIds.includes(954) && !bfReqIds.includes(953) && !bfReqIds.includes(954), "Kapalı/manuel hariç");
+    checkR(bfReqIds.includes(952) && !bfReqIds.includes(951), "Motor yalnız DB'de bulunmayanı ister");
+    checkR(document.querySelectorAll("#fs-workouts .fs-session.has-route").length === 2, "Ön yüz kurtarma sonrası 2 kenar rota");
+
+    // HTTP 400 (Edge dağıtılmamış) sessizce durmalı
+    let errCalls = 0;
+    apiCall = async payload => {
+      if (payload.action === "backfillActivityRoutes") {
+        errCalls++;
+        return { ok: false, status: 400, json: async () => ({ ok: false, error: "Bilinmeyen action" }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    };
+    state.activities = [
+      { activity_id: 961, activity_type: "walking", activity_name: "Sessiz 400", source_app: "garmin", start_time_local: rDate, duration_seconds: 2100, distance_meters: 3500, start_lat: 41.02, start_lon: 29.1, route_preview: null },
+      { activity_id: 962, activity_type: "walking", activity_name: "Sessiz 400-2", source_app: "garmin", start_time_local: rDate, duration_seconds: 2100, distance_meters: 3500, start_lat: 41.02, start_lon: 29.1, route_preview: null },
+    ];
+    switchWorkoutSubTab("history");
+    await waitTick(30);
+    window.ensureMissingRoutePreviews([{ activity_id: 963, activity_type: "walking", source_app: "garmin", distance_meters: 3500, start_lat: 41.02, start_lon: 29.1, route_preview: null }]);
+    await waitTick(30);
+    checkR(errCalls === 1, "HTTP 400 sonrası sessizce durur");
+    sb.from = keepFromR;
+    document.querySelector('#fresh-picker [data-family="fresh"]').click();
+
     [state.activities,state.settings,state.biometrics,VitalArcPlan.can,apiCall,state.integration] = window.sportBackup;
     delete window.sportBackup;
     state.selectedActivityId = null;
