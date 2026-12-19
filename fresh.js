@@ -358,6 +358,10 @@ window.VitalArcFresh = (() => {
     resp_spo2: "M12 2Q5 12 5 15a7 7 0 0 0 14 0Q19 12 12 2Z",
     temp: "M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0M12 8v10",
     findings: "M4 20v-6m6 6V8m6 12V4m5 16H2",
+    hrv: "M4 20v-6m6 6V8m6 12V4m5 16H2",
+    stress: "M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0M12 8v10",
+    bp: "M12 21 3 12C-2 4 8 0 12 7c4-7 14-3 9 5ZM7 12h2l1.5-3 2 6 1.5-3H17",
+    ecg: "M2 12h5l2.5-7 4 14 2.5-7H22",
     bb: "M2 6h17v12H2ZM22 10v4M6 10v4m4-4v4",
   };
   function icon(key) {
@@ -431,6 +435,12 @@ window.VitalArcFresh = (() => {
     if (key === "today_live") {
       if (series[6]?.steps == null) return "";
       return `<span class="fresh-track"><i style="width:${pct}%"></i></span>`;
+    }
+    if (key === "bp" && root.hasAttribute("data-ufuk")) {
+      const bp = window.VitalArcCardio?.getLatestSummary?.()?.bp;
+      if (!bp?.hasData || !Number.isFinite(Number(bp.systolic))) return "";
+      const bpPct = Math.max(20, Math.min(95, Math.round(((Number(bp.systolic) - 80) / 100) * 100)));
+      return `<span class="fresh-track ufuk-bp-track"><i style="width:${bpPct}%"></i></span>`;
     }
     const values = series.map((r) => key === "bb" ? r?.raw_payload?.telemetry_extra?.bb_current ?? r?.body_battery_max : r?.[fields[key]]);
     const valid = values.filter(Number.isFinite);

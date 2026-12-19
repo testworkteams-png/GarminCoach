@@ -834,6 +834,60 @@ const fs = require("node:fs");
         }
         document.querySelector('#fresh-picker [data-family="fresh"]').click();
         check(getComputedStyle(smartCard).display === "none", "112 Fresh'te gizli");
+
+        // v426 · Ufuk Ölçümlerim 4/6 özelleştirici + 2×3 mini grafikler
+        document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+        window.openProfileTab("dashboard");
+        const savedLayout = state.settings.home_layout ?? null;
+        const savedFrom = sb.from;
+        sb.from = (tbl) => tbl === "athlete_settings"
+          ? { update: () => ({ eq: async () => ({ error: null }) }) }
+          : savedFrom.call(sb, tbl);
+        try {
+          document.getElementById("ufuk-edit").click();
+          check(document.querySelector("#hle-overlay.open .ufuk-vm-seg"), "v426 özelleştirici açıldı");
+          document.querySelector('.ufuk-vm-seg [data-hl-key="6"]').click();
+          check(document.querySelectorAll(".ufuk-vm-mini-item").length === 6, "v426 6 önizleme kutucuğu");
+          check(document.querySelectorAll("#ufuk-vm-list .ufuk-vm-row").length === 6, "v426 6 seçili satır");
+          const firstKey = document.querySelector("#ufuk-vm-list .ufuk-vm-row").dataset.vmKey;
+          document.querySelector('#ufuk-vm-list [data-hl-act="vital-down"]').click();
+          check(document.querySelectorAll("#ufuk-vm-list .ufuk-vm-row")[1].dataset.vmKey === firstKey, "v426 aşağı sıralama");
+          document.querySelector('#ufuk-vm-list [data-hl-act="vital"][aria-pressed="true"]').click();
+          check(document.querySelectorAll("#ufuk-vm-list .ufuk-vm-row").length === 5, "v426 çıkarma");
+          document.querySelector('.ufuk-vm-avail [data-hl-act="vital"][aria-pressed="false"]').click();
+          check(document.querySelectorAll("#ufuk-vm-list .ufuk-vm-row").length === 6, "v426 geri ekleme");
+          check(document.querySelector('[data-hle-act="done"]').textContent.includes("Kaydet ve Bugün'e dön"), "v426 kaydet etiketi");
+          for (const mode of ["weather_sunny", "classic"]) {
+            document.documentElement.dataset.theme = mode;
+            const listEl = document.querySelector("#hle-overlay .hle-list");
+            check(listEl.scrollWidth <= listEl.clientWidth + 1, "v426 özelleştirici taşma " + mode);
+          }
+          document.querySelector('[data-hle-act="done"]').click();
+          await new Promise((r) => setTimeout(r, 40));
+          const strip = document.getElementById("home-vitals-strip");
+          check(strip.getAttribute("data-count") === "6" && strip.querySelectorAll(".vital-tile").length === 6, "v426 ana ekranda 6 kart");
+          check(document.getElementById("ufuk-measures-count").textContent === "6/6", "v426 6/6 rozeti");
+          const lines = [...strip.querySelectorAll(".fresh-line")];
+          check(lines.length >= 1 && lines.every((l) => getComputedStyle(l).display !== "none"), "v426 6 kartta mini grafik görünür");
+          for (const mode of ["weather_sunny", "classic"]) {
+            document.documentElement.dataset.theme = mode;
+            check(document.documentElement.scrollWidth <= innerWidth, "v426 2×3 taşma " + mode);
+          }
+          document.getElementById("ufuk-edit").click();
+          document.querySelector('.ufuk-vm-seg [data-hl-key="4"]').click();
+          document.querySelector('[data-hle-act="done"]').click();
+          await new Promise((r) => setTimeout(r, 40));
+          check(strip.getAttribute("data-count") === "4" && document.getElementById("ufuk-measures-count").textContent === "4/6", "v426 4 değere dönüş");
+          document.querySelector('#fresh-picker [data-family="fresh"]').click();
+          document.querySelector('[data-hl-act="edit"]').click();
+          document.querySelector('[data-pane="metrics"]').click();
+          check(!document.querySelector(".ufuk-vm-seg"), "v426 Fresh özelleştirici ayrı");
+          VitalArcHomeLayout.closeEdit();
+        } finally {
+          VitalArcHomeLayout.closeEdit();
+          sb.from = savedFrom;
+          state.settings.home_layout = savedLayout;
+        }
       } finally {
         state.settings.watch_brand = savedBrand;
         state.settings.garmin_connected = savedConnected;

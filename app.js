@@ -1730,6 +1730,12 @@ function renderHomeLiveCockpit(latest) {
       });
     }
     vitalsStripEl.setAttribute("data-count", String(picked.length));
+    const ufukCountEl = document.getElementById("ufuk-measures-count");
+    if (ufukCountEl) {
+      const showCount = document.documentElement.hasAttribute("data-ufuk") && picked.length > 0;
+      ufukCountEl.hidden = !showCount;
+      ufukCountEl.textContent = showCount ? `${picked.length}/6` : "";
+    }
     // v209 — Çoklu saat kaynak satırı: kutular arasında olmasa da iki saatten birleşen alanlar kart başlığında gösterilir.
     const bioSrcEl = document.getElementById("home-bio-sources");
     if (bioSrcEl) {

@@ -87,6 +87,7 @@
 
   const esc = (v) =>
     String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const isUfuk = () => document.documentElement.hasAttribute("data-ufuk");
   const C = () => window.VitalArcCardio || {};
   let _getSettings = () => null;
   let _draft = null;
@@ -260,6 +261,106 @@
     return (window.VitalArcWidgets?.WIDGETS || []).map((w) => w.key);
   }
 
+  const UFUK_FILL_ORDER = ["hrv", "bp", "hr", "stress", "resp_spo2", "ecg", "sleep", "bb", "today_live"];
+  function vitalLabel(key) {
+    const v = VITALS.find((x) => x.key === key);
+    if (!v) return key;
+    return key === "bb" && window.VitalArcFresh?.active?.() ? "Vital Enerji" : v.label;
+  }
+  function vitalSummary(key) {
+    const tile = document.querySelector(`#home-vitals-strip [data-vital="${key}"]`);
+    if (tile) {
+      const val = tile.querySelector(".vital-tile-val")?.textContent?.trim();
+      const sub = tile.querySelector(".vital-tile-sub")?.textContent?.trim();
+      if (val && val !== "—" && val !== "--") return [val, sub].filter(Boolean).join(" · ");
+    }
+    const row = Array.isArray(window.state?.biometrics) ? window.state.biometrics[0] : null;
+    if (key === "sleep" && row?.sleep_seconds != null) return window.fmtSleepHoursCompact?.(row.sleep_seconds) || "Kayıt var";
+    if (key === "hrv" && row?.hrv_nightly_avg != null) return `${Math.round(Number(row.hrv_nightly_avg))} ms`;
+    if (key === "hr" && row?.rhr != null) return `${Math.round(Number(row.rhr))} bpm`;
+    if (key === "bb") {
+      const bb = row?.raw_payload?.telemetry_extra?.bb_current ?? row?.body_battery_max;
+      if (bb != null) return `${Math.round(Number(bb))} / 100`;
+    }
+    if (key === "today_live" && row?.steps != null) return `${Number(row.steps).toLocaleString("tr-TR")} adım`;
+    if (key === "stress" && row?.stress_avg != null) return `Ort. ${Math.round(Number(row.stress_avg))}`;
+    if (key === "resp_spo2" && row?.spo2_avg != null) return `%${Math.round(Number(row.spo2_avg))}`;
+    if (key === "bp") {
+      const bp = C().getLatestSummary?.()?.bp;
+      if (bp?.hasData) {
+        const dev = C().bpDevice?.(C().getBpLogs?.()[0])?.short;
+        return [dev, `${bp.systolic}/${bp.diastolic}`].filter(Boolean).join(" · ");
+      }
+    }
+    if (key === "ecg") {
+      const ecg = C().getLatestSummary?.()?.ecg;
+      if (ecg?.hasData) return ecg.statusLabel || "Kayıt var";
+    }
+    return "Veri bekleniyor";
+  }
+  function ufukMetricsHtml(d) {
+    const supported = VITALS.filter((v) => vitalSupported(v.key)).map((v) => v.key);
+    const chosen = d.vitals.filter((k) => supported.includes(k));
+    const available = supported.filter((k) => !chosen.includes(k));
+    const isSix = chosen.length > 4;
+    const isFull = chosen.length >= 6;
+    const ico = (k) => window.VitalArcFresh?.icon?.(k) || "";
+    const shortName = (k) => (k === "hr" ? "Nabız" : k === "bb" ? "Enerji" : k === "resp_spo2" ? "SpO₂" : vitalLabel(k));
+    const miniItems = chosen
+      .map((k, i) => `<span class="ufuk-vm-mini-item" data-vm-key="${esc(k)}"><i class="ufuk-vm-dot" data-vm-dot="${esc(k)}" aria-hidden="true"></i><b>${i + 1}</b> ${esc(shortName(k))}</span>`)
+      .join("");
+    const selRows = chosen
+      .map((k, i) => `<li class="ufuk-vm-row" data-vm-key="${esc(k)}">
+        <span class="ufuk-vm-handle" data-hl-vital-handle="1" aria-label="Sürükle" role="button" tabindex="-1">⋮⋮</span>
+        <span class="ufuk-vm-num">${i + 1}</span>
+        <span class="ufuk-vm-ico" data-vm-ico="${esc(k)}" aria-hidden="true">${ico(k)}</span>
+        <span class="ufuk-vm-info"><strong>${esc(vitalLabel(k))}</strong><small>${esc(vitalSummary(k))}</small></span>
+        <span class="ufuk-vm-ctrls">
+          <button type="button" class="ufuk-vm-ctrl" data-hl-act="vital-up" data-hl-key="${esc(k)}" ${i === 0 ? "disabled" : ""} aria-label="Yukarı">↑</button>
+          <button type="button" class="ufuk-vm-ctrl" data-hl-act="vital-down" data-hl-key="${esc(k)}" ${i === chosen.length - 1 ? "disabled" : ""} aria-label="Aşağı">↓</button>
+          <button type="button" class="ufuk-vm-ctrl is-remove" data-hl-act="vital" data-hl-key="${esc(k)}" aria-pressed="true" aria-label="${esc(vitalLabel(k))} kaldır">−</button>
+        </span>
+      </li>`)
+      .join("");
+    const availRows = available
+      .map((k) => `<div class="ufuk-vm-avail-row" data-vm-key="${esc(k)}">
+        <span class="ufuk-vm-ico" data-vm-ico="${esc(k)}" aria-hidden="true">${ico(k)}</span>
+        <span class="ufuk-vm-info"><strong>${esc(vitalLabel(k))}</strong><small>${esc(vitalSummary(k))}</small></span>
+        <button type="button" class="ufuk-vm-add" data-hl-act="vital" data-hl-key="${esc(k)}" aria-pressed="false"${isFull ? ' data-full="1"' : ""}>+ Ekle</button>
+      </div>`)
+      .join("");
+    return `<div class="ufuk-vm">
+      <div class="ufuk-vm-intro">
+        <p>Ana ekranda kaç değer görüneceğini, sırasını ve kartlarını seç.</p>
+        <button type="button" class="ufuk-vm-reset" data-hl-act="vital-reset">Varsayılana dön</button>
+      </div>
+      <section class="ufuk-vm-preview-card" aria-label="Kart sayısı ve canlı önizleme">
+        <div class="ufuk-vm-seg" role="group" aria-label="Kart sayısı">
+          <button type="button" data-hl-act="vital-count" data-hl-key="4" aria-pressed="${!isSix}">4 değer · Geniş</button>
+          <button type="button" data-hl-act="vital-count" data-hl-key="6" aria-pressed="${isSix}">6 değer · Dengeli</button>
+        </div>
+        <div class="ufuk-vm-preview-head">
+          <span>CANLI ÖNİZLEME · ${isSix ? "2×3" : "2×2"} IZGARA</span>
+          <b>İlk sıra üstte</b>
+        </div>
+        <div class="ufuk-vm-mini-grid">${miniItems}</div>
+      </section>
+      <div class="ufuk-vm-sec-head">
+        <strong>Ana ekranda gösterilenler</strong>
+        <span class="ufuk-vm-badge">${chosen.length} / 6${isFull ? " dolu" : ""}</span>
+      </div>
+      ${chosen.length < 4 ? `<p class="ufuk-vm-warn" role="status">Kaydetmek için ${4 - chosen.length} ölçüm daha seç.</p>` : ""}
+      <ul class="ufuk-vm-list" id="ufuk-vm-list">${selRows}</ul>
+      ${available.length ? `<div class="ufuk-vm-avail">
+        <div class="ufuk-vm-avail-head">
+          <strong>Eklenebilir diğer ölçümler · ${available.length}</strong>
+          <small>${isFull ? "Yeni ölçüm eklemek için yukarıdan birini çıkar (en fazla 6)." : "Eklemek istediğin ölçüme dokun."}</small>
+        </div>
+        ${availRows}
+      </div>` : ""}
+    </div>`;
+  }
+
   function sheetHtml(d = _draft, pane = "") {
     const presets = Object.entries(PRESETS)
       .map(
@@ -291,7 +392,7 @@
       return `<button type="button" class="hl-chip${on ? " is-on" : ""}" data-hl-act="vital" aria-pressed="${on}" data-hl-key="${esc(v.key)}">${pane==="metrics" && on ? (d.vitals.indexOf(v.key)+1)+" · " : ""}${esc(lbl)}</button>`;
     }).join("");
     if (pane === "presets") return `<div class="hl-presets">${presets}</div>`;
-    if (pane === "metrics") return `<div class="hl-sec-title">Favoriler · ${d.vitals.length}/6</div>
+    if (pane === "metrics") return isUfuk() ? ufukMetricsHtml(d) : `<div class="hl-sec-title">Favoriler · ${d.vitals.length}/6</div>
       <p>4–6 favori seç. İlk seçtiğin ölçüm ilk sırada görünür. 5 veya 6 favoride kartlar daha az yer kaplar.</p>
       <div class="hl-chips">${vit}</div>${d.vitals.length<4?`<p role="status">Kaydetmek için ${4-d.vitals.length} ölçüm daha seç.</p>`:""}`;
     return `<div class="hl-sheet">
@@ -459,6 +560,31 @@
       }
     } else if (act === "widgets-auto") {
       d.widgets = null;
+    } else if (act === "vital-count") {
+      if (key === "4") {
+        d.vitals = fitVitals(d.vitals).slice(0, 4);
+      } else if (key === "6") {
+        const next = d.vitals.filter((k, i, a) => VIT_KEYS.includes(k) && vitalSupported(k) && a.indexOf(k) === i).slice(0, 6);
+        for (const k of UFUK_FILL_ORDER) {
+          if (next.length >= 6) break;
+          if (!next.includes(k) && vitalSupported(k)) next.push(k);
+        }
+        d.vitals = next;
+      }
+      if (inline) d.hidden = d.hidden.filter((k) => k !== "biometrics");
+      d.preset = null;
+      haptic("light");
+    } else if (act === "vital-up" || act === "vital-down") {
+      const idx = d.vitals.indexOf(key);
+      const swap = act === "vital-up" ? idx - 1 : idx + 1;
+      if (idx < 0 || swap < 0 || swap >= d.vitals.length) return;
+      [d.vitals[idx], d.vitals[swap]] = [d.vitals[swap], d.vitals[idx]];
+      d.preset = null;
+      haptic("light");
+    } else if (act === "vital-reset") {
+      d.vitals = fitVitals(autoProfile().vitalKeys?.slice(0, 4));
+      d.preset = null;
+      haptic("light");
     } else if (act === "vital") {
       if (d.vitals.includes(key)) d.vitals = d.vitals.filter((k) => k !== key);
       else if (d.vitals.length < (inline ? 6 : 4)) d.vitals = [...d.vitals, key];
@@ -536,7 +662,7 @@
       <div class="hle-head"><strong>Ana sayfam</strong><button type="button" data-hle-act="cancel">Vazgeç</button></div>
       <div class="hle-tabs">${Object.entries(tabs).map(([key,title])=>`<button type="button" data-hle-act="page" data-pane="${key}" aria-pressed="${pane===key}">${title}</button>`).join("")}</div>
       ${pane==="cards"?`${ribbonRow(true)}<ul class="hle-list" id="hle-list">${cards}</ul>`:`<div class="hle-list">${sheetHtml(_edit,pane)}</div>`}
-      <button type="button" class="btn btn-primary" data-hle-act="done" ${_edit.vitals.length<4?"disabled":""}>Kaydet ve gör</button></div>`;
+      <button type="button" class="btn btn-primary" data-hle-act="done" ${_edit.vitals.length<4?"disabled":""}>${isUfuk() && pane === "metrics" ? "Kaydet ve Bugün'e dön" : "Kaydet ve gör"}</button></div>`;
   }
 
   function editHtml() {
@@ -657,6 +783,28 @@
   // Sürükle-bırak (tutamaç).
   let _drag = null;
   function onHandleDown(ev) {
+    const vHandle = ev.target?.closest?.("[data-hl-vital-handle]");
+    if (vHandle && _edit) {
+      const row = vHandle.closest(".ufuk-vm-row");
+      const list = document.getElementById("ufuk-vm-list");
+      if (!row || !list) return;
+      ev.preventDefault();
+      const rect = row.getBoundingClientRect();
+      const ph = document.createElement("li");
+      ph.className = "hle-placeholder ufuk-vm-placeholder";
+      ph.style.height = `${rect.height}px`;
+      row.after(ph);
+      row.classList.add("is-dragging");
+      row.style.width = `${rect.width}px`;
+      row.style.left = `${rect.left}px`;
+      row.style.top = `${rect.top}px`;
+      _drag = { kind: "vital", strip: row, ph, list, offY: ev.clientY - rect.top, pid: ev.pointerId, lastY: ev.clientY, raf: 0 };
+      try {
+        vHandle.setPointerCapture(ev.pointerId);
+      } catch (_) {}
+      haptic("light");
+      return;
+    }
     const handle = ev.target?.closest?.("[data-hle-handle]");
     if (!handle || !_edit) return;
     const strip = handle.closest(".hle-strip");
@@ -672,7 +820,7 @@
     strip.style.width = `${rect.width}px`;
     strip.style.left = `${rect.left}px`;
     strip.style.top = `${rect.top}px`;
-    _drag = { strip, ph, list, offY: ev.clientY - rect.top, pid: ev.pointerId, lastY: ev.clientY, raf: 0 };
+    _drag = { kind: "card", strip, ph, list, offY: ev.clientY - rect.top, pid: ev.pointerId, lastY: ev.clientY, raf: 0 };
     try {
       handle.setPointerCapture(ev.pointerId);
     } catch (_) {}
@@ -681,7 +829,8 @@
   function placeAt(y) {
     const d = _drag;
     d.strip.style.top = `${y - d.offY}px`;
-    const others = [...d.list.querySelectorAll(".hle-strip:not(.is-dragging)")];
+    const selector = d.kind === "vital" ? ".ufuk-vm-row:not(.is-dragging)" : ".hle-strip:not(.is-dragging)";
+    const others = [...d.list.querySelectorAll(selector)];
     let before = null;
     for (const o of others) {
       const r = o.getBoundingClientRect();
@@ -703,13 +852,14 @@
   function autoScroll() {
     const d = _drag;
     if (!d) return;
-    const r = d.list.getBoundingClientRect();
+    const scroller = d.kind === "vital" ? d.list.closest(".hle-list") || d.list : d.list;
+    const r = scroller.getBoundingClientRect();
     const edge = 48;
     let dy = 0;
     if (d.lastY < r.top + edge) dy = -8;
     else if (d.lastY > r.bottom - edge) dy = 8;
     if (dy) {
-      d.list.scrollTop += dy;
+      scroller.scrollTop += dy;
       placeAt(d.lastY);
     }
     d.raf = requestAnimationFrame(autoScroll);
@@ -729,6 +879,13 @@
     d.strip.classList.remove("is-dragging");
     d.strip.style.cssText = "";
     d.ph.replaceWith(d.strip);
+    if (d.kind === "vital") {
+      _edit.vitals = [...d.list.querySelectorAll(".ufuk-vm-row")].map((el) => el.getAttribute("data-vm-key")).filter((k) => VIT_KEYS.includes(k));
+      _edit.preset = null;
+      haptic("medium");
+      redrawEdit();
+      return;
+    }
     const keys = [...d.list.querySelectorAll(".hle-strip")].map((el) => el.getAttribute("data-hle-key"));
     _edit.order = mergeVisibleOrder(keys);
     _edit.preset = null;

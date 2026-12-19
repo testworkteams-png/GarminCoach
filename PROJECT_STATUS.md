@@ -5,7 +5,7 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Canlı web v425** · `sw.js` → `vitalarc-shell-v425`, `app-updater.js` → `v425` (19 Aralık 2026, `e4f9893`, acil web yayını — `v424` Profesyonel seçeneğinin kaldırılması / Fresh herkese varsayılan + `v425` Ufuk antrenman kartlarında sağ kenar GPS rota çizgileri; Pages `50482768912` success, `VitalArc Tests` `50482770230` success, canlı `8/8` SHA-256 eşleşmesi). **Canlı rutin Android APK:** `v1.0.74` (`build-android-apk.yml` `50379335663`, bildirim/şerit yok, `saveHealthExport` dosya seçici dahil). Edge (`garmin-coach-engine` v140, `ai-insights-engine` v43) ve SQL değişmedi.
+- **Yerel web v426** · `sw.js` → `vitalarc-shell-v426`, `app-updater.js` → `v426` (Ufuk-özel **Ölçümlerim** kişiselleştirme ve **4 → 6 değer `2×3` Dengeli** mini grafikli düzen + canlı önizleme / sürükle-bırak / `↑ ↓ −` / `+ Ekle`; Fresh değişmedi; 22 Aralık normal yayın penceresine hazır). **Canlı web v425** · `sw.js` → `vitalarc-shell-v425`, `app-updater.js` → `v425` (19 Aralık 2026, `e4f9893`, acil web yayını — `v424` Profesyonel seçeneğinin kaldırılması / Fresh herkese varsayılan + `v425` Ufuk antrenman kartlarında sağ kenar GPS rota çizgileri; Pages `50482768912` success, `VitalArc Tests` `50482770230` success, canlı `8/8` SHA-256 eşleşmesi). **Canlı rutin Android APK:** `v1.0.74` (`build-android-apk.yml` `50379335663`, bildirim/şerit yok, `saveHealthExport` dosya seçici dahil). Edge (`garmin-coach-engine` v140, `ai-insights-engine` v43) ve SQL değişmedi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
@@ -1031,6 +1031,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **19 Aralık 2026 · Yerel v426 · Ufuk Ölçümlerim kişiselleştirme ve 4 → 6 değer (Seçenek A: 2×3 Dengeli)** — Figma çalışmasındaki (`119` & `120`) Seçenek A yalnız Ufuk tasarımına uygulandı: `index.html` ve `app.js` ile `#ufuk-measures-count` (`4/6`–`6/6`) rozeti eklendi; `fresh.js` içine `hrv`/`stress`/`bp`/`ecg` simgeleri ve Ufuk tansiyon mini durum çubuğu eklendi; `home-layout.js` içinde `ufukMetricsHtml()` ile `4 değer · Geniş` / `6 değer · Dengeli` seçicisi, canlı `2×2` / `2×3` önizleme ızgarası, sürükle-bırak tutacağı (`⋮⋮`), sıra numarası, canlı değer özeti, `↑ ↓ −` sıralama/çıkarma ve `Eklenebilir diğer ölçümler` (`+ Ekle`) eklendi (`Kaydet ve Bugün'e dön`); `ufuk.css` içinde 5–6 kartta `.fresh-line` mini grafikleri görünür kılındı ve açık/koyu token bağlı `320px` uyumlu stiller tanımlandı. Fresh değişmedi. `tests/fresh.cjs` doğrulamaları eklendi. Yayın yok (22 Aralık normal penceresine hazır).
 
 - **19 Aralık 2026 · Canlı v425 (acil web yayını) · v424 Profesyonel kaldırma + v425 Ufuk kenar rota çizgileri** — `e4f9893` Mac onayıyla canlıya alındı: GitHub Pages (`50482768912`, success), `VitalArc Tests` (`50482770230`, success), canlı `8/8` SHA-256 eşleşmesi (`sw.js`, `app-updater.js`, `index.html`, `app.js`, `fresh.js`, `fresh.css`, `fresh-sport.js`, `ufuk.css`). `v424` (`3925277`) ile `Profesyonel` seçeneği kaldırılıp `Fresh` tüm aktif kullanıcılara varsayılan yapıldı (`Ufuk` yalnız sahip hesabında); `v425` (`e4f9893`) ile yalnız Ufuk'ta Antrenman → Özet, Geçmiş ve Rekorlar kartlarının sağ kenarına GPS rota çizgileri eklendi. APK `v1.0.74`, Edge ve SQL değişmedi.
 
