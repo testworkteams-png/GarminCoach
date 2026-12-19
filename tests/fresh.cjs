@@ -888,6 +888,50 @@ const fs = require("node:fs");
           sb.from = savedFrom;
           state.settings.home_layout = savedLayout;
         }
+
+        // v427 · Ufuk Bugünün planı: bekleyenler önde + katlanır tamamlananlar + 3/3 kartı
+        document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+        window.openProfileTab("dashboard");
+        const stepCard = document.getElementById("home-today-steps");
+        const origRenderDash = () => VitalArcTodaySteps.render();
+        const waterKey = `va_ts:${state.auth.userId || "anon"}:${getIstanbulTodayIso()}`;
+        const savedWater = localStorage.getItem(waterKey);
+        try {
+          stepCard.classList.remove("plan-open");
+          origRenderDash();
+          const listBtn = stepCard.querySelector('[data-plan="list"]');
+          listBtn.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+          check(stepCard.classList.contains("plan-open"), "v427 plan açıldı");
+          check(document.activeElement !== stepCard.querySelector('[data-plan="list"]'), "v427 fare tıklamasında odak kutusu yok");
+          check(stepCard.querySelector(".ufuk-ts-title")?.textContent === "Bugünün planı", "v427 Ufuk başlığı");
+          const waterRow = [...stepCard.querySelectorAll(".ts-step")].find((el) => el.textContent.includes("Gün boyunca su iç"));
+          if (waterRow) {
+            waterRow.querySelector(".ts-check").click();
+            const toggle = stepCard.querySelector(".ufuk-ts-done-toggle");
+            const drawer = stepCard.querySelector(".ufuk-ts-done-list");
+            check(toggle && toggle.textContent.includes("tamamlandı"), "v427 tamamlanan şerit var");
+            check(drawer && drawer.hidden, "v427 çekmece başlangıçta kapalı");
+            check(!stepCard.querySelectorAll(":scope > .ts-step.is-done").length, "v427 tamamlanan ana listede yok");
+            toggle.click();
+            check(!stepCard.querySelector(".ufuk-ts-done-list").hidden, "v427 çekmece açıldı");
+            check(stepCard.querySelector(".ufuk-ts-done-list .ts-step.is-done"), "v427 tamamlanan çekmece içinde");
+            for (const mode of ["weather_sunny", "classic"]) {
+              document.documentElement.dataset.theme = mode;
+              check(document.documentElement.scrollWidth <= innerWidth, "v427 plan taşma " + mode);
+            }
+            stepCard.querySelector(".ufuk-ts-done-list .ts-check").click();
+          }
+          stepCard.classList.remove("plan-open");
+          // Fresh'te Ufuk çekmecesi olmamalı
+          document.querySelector('#fresh-picker [data-family="fresh"]').click();
+          origRenderDash();
+          check(!stepCard.querySelector(".ufuk-ts-done, .ufuk-ts-celebrate"), "v427 Fresh ayrı");
+        } finally {
+          if (savedWater == null) localStorage.removeItem(waterKey);
+          else localStorage.setItem(waterKey, savedWater);
+          stepCard.classList.remove("plan-open");
+          origRenderDash();
+        }
       } finally {
         state.settings.watch_brand = savedBrand;
         state.settings.garmin_connected = savedConnected;

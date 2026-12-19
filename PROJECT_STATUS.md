@@ -5,7 +5,7 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Canlı web v426** · `sw.js` → `vitalarc-shell-v426`, `app-updater.js` → `v426` (19 Aralık 2026, `2d9a99c`, acil web yayını — Ufuk-özel **Ölçümlerim** kişiselleştirme ve **4 → 6 değer `2×3` Dengeli** mini grafikli düzen + canlı önizleme / sürükle-bırak / `↑ ↓ −` / `+ Ekle`; Fresh değişmedi; Pages `50488017428` success, `VitalArc Tests` `50488018967` success, canlı `7/7` SHA-256 eşleşmesi). **Canlı rutin Android APK:** `v1.0.74` (`build-android-apk.yml` `50379335663`, bildirim/şerit yok, `saveHealthExport` dosya seçici dahil). Edge (`garmin-coach-engine` v140, `ai-insights-engine` v43) ve SQL değişmedi.
+- **Yerel web v427** · `sw.js` → `vitalarc-shell-v427`, `app-updater.js` → `v427` (Ufuk-özel **Bugünün planı**: bekleyen adımlar önde, tamamlananlar tek satırlık katlanır şeritte `✓ X tamamlandı · Gör ⌄`, `3/3` sakin onay kartı, eski monospace başlık/rozet temizliği ve dokunmatik odak kutusu düzeltmesi; Fresh değişmedi; 22 Aralık normal yayın penceresine hazır). **Canlı web v426** · `sw.js` → `vitalarc-shell-v426`, `app-updater.js` → `v426` (19 Aralık 2026, `2d9a99c`, acil web yayını — Ufuk-özel **Ölçümlerim** kişiselleştirme ve **4 → 6 değer `2×3` Dengeli** mini grafikli düzen + canlı önizleme / sürükle-bırak / `↑ ↓ −` / `+ Ekle`; Fresh değişmedi; Pages `50488017428` success, `VitalArc Tests` `50488018967` success, canlı `7/7` SHA-256 eşleşmesi). **Canlı rutin Android APK:** `v1.0.74` (`build-android-apk.yml` `50379335663`, bildirim/şerit yok, `saveHealthExport` dosya seçici dahil). Edge (`garmin-coach-engine` v140, `ai-insights-engine` v43) ve SQL değişmedi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
@@ -1031,6 +1031,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **19 Aralık 2026 · Yerel v427 · Ufuk Bugünün planı: bekleyenler önde + katlanır tamamlananlar + 3/3 kartı** — Figma çalışmasındaki (`122` & `123`) Seçenek A yalnız Ufuk tasarımına uygulandı: `today-steps.js` içinde `Planım` açıldığında bekleyen adımlar üstte gösterilir, tamamlananlar tek satırlık açılır şeritte (`✓ X tamamlandı · …   Gör ⌄`) toplanır, tüm adımlar bittiğinde sakin `Bugünün X adımı tamamlandı` kartı görünür ve `data-plan="list"` / `data-plan="done"` odağı yalnız klavye tıklamasında (`ev.detail === 0`) korunur. `ufuk.css` içinde eski monospace başlık ve rozetler (`BUGÜN İÇİN 3 ADIM`, cihaz etiketleri) Ufuk tipografisine ve yumuşak hap rozetlere geçirildi, dokunmatik tıklamada odak halkası kaldırıldı. Fresh değişmedi. `tests/fresh.cjs` doğrulamaları eklendi. Yayın yok (22 Aralık normal penceresine hazır).
 
 - **19 Aralık 2026 · Canlı v426 (acil web yayını) · Ufuk Ölçümlerim kişiselleştirme ve 4 → 6 değer (2×3 Dengeli)** — `2d9a99c` Mac onayıyla canlıya alındı: GitHub Pages (`50488017428`, success), `VitalArc Tests` (`50488018967`, success), canlı `7/7` SHA-256 eşleşmesi (`sw.js`, `app-updater.js`, `index.html`, `app.js`, `fresh.js`, `home-layout.js`, `ufuk.css`). APK `v1.0.74`, Edge ve SQL değişmedi.
 

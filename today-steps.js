@@ -17,6 +17,9 @@
   const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
 
   let current = [];
+  let doneDrawerOpen = false;
+  const isUfuk = () => document.documentElement.hasAttribute("data-ufuk");
+  const SHORT_DONE = { train: "Antrenman", med: "İlaçlar", bp: "Tansiyon", sleep: "Uyku", walk: "Yürüyüş", water: "Su" };
 
   const storeKey = (D) => `va_ts:${D.userId || "anon"}:${D.today}`;
   // v291 — Elle işaretlenen adımlar (uyku, yürüyüş, su) cihazlar arası eşitlenir: yerelde { id: { on, at } } tutulur,
@@ -268,6 +271,7 @@
     // v292 — Hepsi tamamsa kart tek satıra küçülür (yerinde kalır); "Aç" o gün için tam haline döndürür.
     // Bir adımın işareti kaldırılınca kendiliğinden tam hale döner.
     const fresh = window.VitalArcFresh?.active();
+    const ufuk = fresh && isUfuk();
     const compact = !fresh && doneN === steps.length && !expandedToday(D);
     card.classList.toggle("is-compact", compact);
     if (compact) {
@@ -280,16 +284,7 @@
         </div>`;
       return;
     }
-    card.innerHTML = `<div class="ts-head">
-        <span class="hh-attn-label mono">BUGÜN İÇİN ${steps.length} ADIM</span>
-        <span class="ts-head-end">
-          <span class="ts-count mono">${String(doneN).replace(".", ",")}/${steps.length}</span>
-          ${!fresh && doneN === steps.length ? `<button type="button" class="va-df-btn" data-ts-collapse aria-label="Bugün için adımları küçült">Küçült</button>` : ""}
-        </span>
-      </div>
-      ${steps
-        .map(
-          (s, i) => s.open === "readiness" ? `<div class="ts-step${s.done ? " is-done" : ""}">
+    const renderStep = (s, i) => s.open === "readiness" ? `<div class="ts-step${s.done ? " is-done" : ""}">
             <button type="button" class="ts-body ts-rest" data-ts-open="${i}">
               <strong>Dinlen</strong><span class="plan-dose">Hazırlık puanını incele ›</span>
             </button>
@@ -321,18 +316,77 @@
                     .join("")}${s.doses.length > 4 ? `<button type="button" class="ts-dose-more" data-ts-open="${i}">+${s.doses.length - 4} doz daha · tümünü gör</button>` : ""}</div>`
                 : ""
             }
+          </div>`;
+    if (ufuk) {
+      const full = card.classList.contains("plan-open");
+      const pendingIdx = steps.map((s, i) => (!s.done ? i : -1)).filter((i) => i >= 0);
+      const doneIdx = steps.map((s, i) => (s.done ? i : -1)).filter((i) => i >= 0);
+      if (!doneIdx.length) doneDrawerOpen = false;
+      const allDone = doneIdx.length === steps.length;
+      const pct = Math.min(100, Math.round((doneN / Math.max(1, steps.length)) * 100));
+      const doneNames = doneIdx.map((i) => steps[i].short || SHORT_DONE[steps[i].id] || steps[i].title).join(" · ");
+      const hasUndoable = doneIdx.some((i) => !steps[i].auto || steps[i].med);
+      const finding = document.getElementById("home-finding-card");
+      const available = !finding.classList.contains("hidden") && !finding.classList.contains("hl-off");
+      if (!available) card.classList.remove("finding-open");
+      const doneDrawerList = `<div class="ufuk-ts-done-list"${doneDrawerOpen ? "" : " hidden"}>${doneIdx.map((i) => renderStep(steps[i], i)).join("")}${hasUndoable ? '<small class="ufuk-ts-done-hint">Elle işaretlenen adımlara dokunarak geri alabilirsin.</small>' : ""}</div>`;
+      if (allDone) {
+        card.innerHTML = `<div class="ufuk-ts-celebrate">
+            <span class="ufuk-ts-celebrate-ico" aria-hidden="true">${TICK}</span>
+            <span class="ufuk-ts-celebrate-body"><strong>Bugünün ${steps.length} adımı tamamlandı</strong><small>${esc(doneNames)}</small></span>
+            <button type="button" class="ufuk-ts-done-act" data-plan="done" aria-expanded="${doneDrawerOpen}">${doneDrawerOpen ? "Gizle ⌃" : "Gör ⌄"}</button>
+          </div>
+          <div class="ufuk-ts-prog is-full" aria-hidden="true"><i style="width:100%"></i></div>
+          ${doneDrawerOpen ? `<div class="ufuk-ts-done is-open is-all">${doneDrawerList}</div>` : ""}
+          <div class="plan-tools">
+            ${available ? `<button type="button" data-plan="finding" aria-controls="home-finding-card" aria-expanded="${card.classList.contains("finding-open")}">Bulgu</button>` : ""}
+            ${window.VitalArcPlan.can("daily_ai") ? '<button type="button" data-plan="ai">YZ özeti</button>' : ""}
+          </div>`;
+        return;
+      }
+      const doneBlock = doneIdx.length
+        ? `<div class="ufuk-ts-done${doneDrawerOpen ? " is-open" : ""}">
+            <button type="button" class="ufuk-ts-done-toggle" data-plan="done" aria-expanded="${doneDrawerOpen}">
+              <span class="ufuk-ts-done-tick" aria-hidden="true">${TICK}</span>
+              <span class="ufuk-ts-done-sum"><strong>${doneIdx.length} tamamlandı</strong>${doneNames ? ` <small>· ${esc(doneNames)}</small>` : ""}</span>
+              <span class="ufuk-ts-done-act">${doneDrawerOpen ? "Gizle ⌃" : "Gör ⌄"}</span>
+            </button>
+            ${doneDrawerList}
           </div>`
-        )
-        .join("")}`;
+        : "";
+      card.innerHTML = `<div class="ts-head ufuk-ts-head">
+          <strong class="ufuk-ts-title">Bugünün planı</strong>
+          <span class="ufuk-ts-pill">${String(doneN).replace(".", ",")} / ${steps.length} tamam</span>
+        </div>
+        <div class="ufuk-ts-prog" aria-hidden="true"><i style="width:${pct}%"></i></div>
+        ${pendingIdx.map((i) => renderStep(steps[i], i)).join("")}
+        ${doneBlock}
+        <div class="plan-tools">
+          <button type="button" data-plan="list" aria-expanded="${full}">${full ? "Küçült" : `Planım · ${String(doneN).replace(".", ",")}/${steps.length}`}</button>
+          ${available ? `<button type="button" data-plan="finding" aria-controls="home-finding-card" aria-expanded="${card.classList.contains("finding-open")}">Bulgu</button>` : ""}
+          ${window.VitalArcPlan.can("daily_ai") ? '<button type="button" data-plan="ai">YZ özeti</button>' : ""}
+        </div>`;
+      if (!full && pendingIdx.length) {
+        const index = pendingIdx[0];
+        const label = { train: "Antrenman", meds: "İlaçlar", bp: "Ölçüm ekle" }[steps[index]?.open];
+        if (label) {
+          card.querySelector(".ts-step")?.insertAdjacentHTML("beforeend",
+            `<button type="button" class="ufuk-action" data-ts-open="${index}">${label} ›</button>`);
+        }
+      }
+      return;
+    }
+    card.innerHTML = `<div class="ts-head">
+        <span class="hh-attn-label mono">BUGÜN İÇİN ${steps.length} ADIM</span>
+        <span class="ts-head-end">
+          <span class="ts-count mono">${String(doneN).replace(".", ",")}/${steps.length}</span>
+          ${!fresh && doneN === steps.length ? `<button type="button" class="va-df-btn" data-ts-collapse aria-label="Bugün için adımları küçült">Küçült</button>` : ""}
+        </span>
+      </div>
+      ${steps.map(renderStep).join("")}`;
     if (fresh) {
       const full = card.classList.contains("plan-open");
       const allDone = doneN === steps.length;
-      if (!full && document.documentElement.hasAttribute("data-ufuk")) {
-        const index = steps.findIndex(s => !s.done);
-        const label = { train:"Antrenman", meds:"İlaçlar", bp:"Ölçüm ekle" }[steps[index]?.open];
-        if (label) card.querySelectorAll(".ts-step")[index].insertAdjacentHTML("beforeend",
-          `<button type="button" class="ufuk-action" data-ts-open="${index}">${label} ›</button>`);
-      }
       const finding = document.getElementById("home-finding-card");
       const available = !finding.classList.contains("hidden") && !finding.classList.contains("hl-off");
       if (!available) card.classList.remove("finding-open");
@@ -431,10 +485,15 @@
         const toggle = document.getElementById("ai-acc-toggle");
         if (toggle.getAttribute("aria-expanded") !== "true") toggle.click();
         toggle.scrollIntoView({ block: "center" });
-      } else if (tool.dataset.plan === "list") {
-        card.classList.toggle("plan-open");
+      } else if (tool.dataset.plan === "done") {
+        doneDrawerOpen = !doneDrawerOpen;
         render();
-        card.querySelector("[data-plan=list]")?.focus({ preventScroll: true });
+        if (ev.detail === 0) card.querySelector("[data-plan=done]")?.focus({ preventScroll: true });
+      } else if (tool.dataset.plan === "list") {
+        const opened = card.classList.toggle("plan-open");
+        if (!opened) doneDrawerOpen = false;
+        render();
+        if (ev.detail === 0) card.querySelector("[data-plan=list]")?.focus({ preventScroll: true });
       } else {
         const open = card.classList.toggle("finding-open");
         tool.setAttribute("aria-expanded", String(open));
