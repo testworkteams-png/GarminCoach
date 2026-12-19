@@ -287,9 +287,11 @@ module.exports = async page => {
 
     const dbReqIds = [];
     const bfReqIds = [];
+    let seriesRequests = 0;
     sb.from = () => ({
       select() { return this; },
       eq() { return this; },
+      maybeSingle() { return Promise.resolve({ data: { time_series: { hr: [null,null] }, splits: {items:[]} } }); },
       in(_k, ids) {
         dbReqIds.push(...ids);
         return Promise.resolve({
@@ -302,6 +304,12 @@ module.exports = async page => {
     });
     apiCall = async payload => {
       if (payload.action === "backfillActivityRoutes") {
+        if (payload.include_series) {
+          seriesRequests++;
+          return { ok:true, json:async()=>({ok:true, recovered:{952:{time_series:{
+            fit_checked:true, labels:["0:00","1:00","2:00"], hr:[100,110,120], cadence:[90,100,110], elevation_m:[10,14,12]
+          }}}}) };
+        }
         bfReqIds.push(...payload.activity_ids);
         return {
           ok: true,
@@ -336,6 +344,12 @@ module.exports = async page => {
     renderWorkouts();
     checkR(!document.getElementById("wk-map-card").classList.contains("hidden"), "Detay ekranı route_preview yedeği ile haritayı gösterir");
     checkR(document.querySelectorAll("#fs-route button").length === 3, "Detay rota düğmeleri kurtarılmış rotayı görür");
+    await waitTick(30);
+    checkR(seriesRequests === 1 && recoveredAct.time_series?.hr?.length === 3, "Rota varken eksik grafik bir kez kurtarılır");
+    checkR(!document.getElementById("wk-series-card").classList.contains("hidden") &&
+      state.charts.activitySeries?.data.datasets.length === 2, "Nabız ve kadans grafiği çizildi");
+    checkR(!document.getElementById("elev-profile-card").classList.contains("hidden") &&
+      state.charts.activityElev?.data.datasets[0].data[1] === 14, "Rakım grafiği çizildi");
     closeWorkoutDetail();
 
     // Health Connect exercise_routes izin satırı

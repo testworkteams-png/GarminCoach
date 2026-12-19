@@ -7025,7 +7025,7 @@ function renderWorkoutDetail(act, isDetail) {
   }
 
   // GPS Map & Time Series (lazy-fetch time_series and Leaflet only when viewing detail)
-  if (isDetail && act.time_series === undefined) {
+  if (isDetail) {
     ensureActivityTimeSeries(act.activity_id);
   }
   if (isDetail) renderActivitySplits(act, sportMode);
@@ -7129,8 +7129,8 @@ function renderWorkoutDetail(act, isDetail) {
     state.charts.activitySeries = null;
   }
   const datasets = [];
-  if (Array.isArray(ts.hr) && ts.hr.length) datasets.push({ label: "Nabız (atım/dk)", data: ts.hr, borderColor: "#cc584c", tension: 0.3 });
-  if (Array.isArray(ts.cadence) && ts.cadence.length) datasets.push({ label: "Kadans (spm)", data: ts.cadence, borderColor: "#5b9bd5", tension: 0.3 });
+  if (Array.isArray(ts.hr) && ts.hr.some(Number.isFinite)) datasets.push({ label: "Nabız (atım/dk)", data: ts.hr, borderColor: "#cc584c", tension: 0.3 });
+  if (Array.isArray(ts.cadence) && ts.cadence.some(Number.isFinite)) datasets.push({ label: "Kadans (spm)", data: ts.cadence, borderColor: "#5b9bd5", tension: 0.3 });
 
   if (seriesCard) seriesCard.classList.toggle("hidden", datasets.length === 0);
   if (datasets.length && sCtx && typeof Chart !== "undefined") {
@@ -7162,6 +7162,7 @@ function renderWorkoutDetail(act, isDetail) {
       let gain = act.elevation_gain != null ? Number(act.elevation_gain) : 0;
       if (!gain) {
         for (let i = 1; i < elevArr.length; i++) {
+          if (elevArr[i] == null || elevArr[i - 1] == null) continue;
           const d = Number(elevArr[i]) - Number(elevArr[i - 1]);
           if (d > 0) gain += d;
         }
@@ -7683,33 +7684,53 @@ function ensureLeafletLoaded() {
 }
 
 const _tsLoadingIds = new Set();
+const seriesAttempted = new WeakSet();
 async function ensureActivityTimeSeries(activityId) {
   const numId = Number(activityId);
-  if (!Number.isFinite(numId) || !state.auth.authenticated || !state.auth.userId) return;
+  const session = state.auth;
+  if (!Number.isFinite(numId) || !session.authenticated || !session.userId) return;
   const act = (state.activities || []).find((a) => Number(a.activity_id) === numId);
-  if (!act || act.time_series !== undefined || _tsLoadingIds.has(numId)) return;
+  if (!act || _tsLoadingIds.has(numId) || seriesAttempted.has(act)) return;
   _tsLoadingIds.add(numId);
   try {
-    const { data, error } = await sb
-      .from("activities")
-      .select("time_series,splits")
-      .eq("user_id", state.auth.userId)
-      .eq("activity_id", numId)
-      .maybeSingle();
-    if (!error) {
+    const loadFromDb = act.time_series === undefined || act.splits === undefined;
+    if (loadFromDb) {
+      const { data, error } = await sb
+        .from("activities")
+        .select("time_series,splits")
+        .eq("user_id", session.userId)
+        .eq("activity_id", numId)
+        .maybeSingle();
+      if (error || state.auth !== session) return;
       act.time_series = data?.time_series || null;
-      if (act.splits === undefined) act.splits = data?.splits || null;
-      if (!window.getActivityRoutePoints({ route_preview: act.route_preview }) && data?.time_series?.route) {
-        const preview = window.downsampleRoutePoints(data.time_series.route, 28);
+      if (!act.splits?.items?.length) act.splits = data?.splits || null;
+      if (!window.getActivityRoutePoints({ route_preview: act.route_preview }) && act.time_series?.route) {
+        const preview = window.downsampleRoutePoints(act.time_series.route, 28);
         if (preview) act.route_preview = preview;
       }
-      if (state.workoutViewMode === "detail" && Number(state.selectedActivityId) === numId) {
-        renderWorkouts();
+    }
+    const ts = act.time_series;
+    const missing = values => !Array.isArray(values) || values.filter(Number.isFinite).length < 2;
+    const repair = act.source_app === "garmin" && !ts?.fit_checked && (missing(ts?.hr) ||
+        (act.avg_cadence > 0 && missing(ts?.cadence)) || (act.elevation_gain > 0 && missing(ts?.elevation_m)));
+    if (!loadFromDb && !repair) return;
+    seriesAttempted.add(act);
+    if (repair) {
+      const res = await apiCall({ action: "backfillActivityRoutes", activity_ids: [numId], include_series: true });
+      const json = await res.json().catch(() => null);
+      if (state.auth !== session) return;
+      const patch = json?.recovered?.[numId];
+      if (patch?.time_series) {
+        act.time_series = patch.time_series;
+        if (patch.splits) act.splits = patch.splits;
+        if (patch.route_preview) act.route_preview = patch.route_preview;
       }
     }
   } catch (_) {
   } finally {
     _tsLoadingIds.delete(numId);
+    if (state.auth === session && seriesAttempted.has(act) &&
+        state.workoutViewMode === "detail" && Number(state.selectedActivityId) === numId) renderWorkouts();
   }
 }
 
@@ -7819,6 +7840,7 @@ async function flushMissingRoutePreviews() {
               if (act && norm) {
                 act.route_preview = norm;
                 if (!window.normalizeRoutePoints?.(act.time_series?.route)) {
+                  seriesAttempted.delete(act);
                   delete act.time_series;
                 }
                 updated++;
@@ -7893,7 +7915,7 @@ async function ensureActivitySplits(act) {
   if (state.auth !== session) return;
   // İstek sürerken liste yenilenmiş olabilir: güncel nesneye de yaz
   const cur = (state.activities || []).find((a) => Number(a.activity_id) === numId);
-  act.splits = result;
+  if (!act.splits?.items?.length) act.splits = result;
   if (cur && cur !== act && cur.splits == null) cur.splits = result;
   if (state.workoutViewMode === "detail" && Number(state.selectedActivityId) === numId) {
     renderActivitySplits(cur || act, getWorkoutSportMode(cur || act));

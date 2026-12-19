@@ -55,7 +55,7 @@ const db = {from(table) {
 
   const helperStart = src.indexOf("function normalizeRouteCoords(");
   const helperEnd = src.indexOf("// v103 —");
-  const helperSrc = src.slice(helperStart, helperEnd);
+  const helperSrc = src.slice(helperStart, helperEnd) + src.slice(src.indexOf("function computeKmSplitsFromDetails("), src.indexOf("function lapsToSplits("));
   const bfStart = src.indexOf('    if (action === "backfillActivityRoutes") {');
   const bfEnd = src.indexOf('    if (action === "yeniAntrenmanKontrol"');
   const bfSrc = src.slice(bfStart, bfEnd);
@@ -121,6 +121,9 @@ const db = {from(table) {
     if (init?.headers?.Authorization === "Bearer expired") {
       return { ok: false, status: 401, json: async () => ({}), text: async () => "" };
     }
+    if (u.includes("/files/activity/")) {
+      return { ok: u.endsWith("/100") || u.endsWith("/101"), status: u.endsWith("/2") ? 404 : 200 };
+    }
     if (u.includes("/export/gpx/")) {
       return {
         ok: true,
@@ -132,10 +135,15 @@ const db = {from(table) {
   };
   try {
     const runBackfill = new Function(
-      "body", "supabase", "userId", "integration", "resolveGarminCredentials", "exchangeGarminBearerToken", "garminBearerCache",
+      "readGarminFit", "body", "supabase", "userId", "integration", "resolveGarminCredentials", "exchangeGarminBearerToken", "garminBearerCache",
       stripTypeScriptTypes(helperSrc + `\nasync function _runBf() { const action = "backfillActivityRoutes"; const reply = (d, status=200) => ({...d, status}); ${bfSrc} }`) + "\nreturn _runBf();"
     );
+    const fit = {
+      route: Array.from({length:150}, (_,i)=>[40+i/1000,29]),
+      samples: Array.from({length:150}, (_,i)=>[110+i%30, 120+i, 72, i*10, i*5]),
+    };
     const res = await runBackfill(
+      async () => fit,
       { activity_ids: [1, 2, 3, 100, 101, 102, 103, 104, 105, 106, 107] },
       mockDb,
       "u1",
@@ -152,11 +160,39 @@ const db = {from(table) {
     assert.equal(res.routes["3"], undefined, "baska kullanici korumasi");
     assert.equal(res.checked, 7, "maks 8 benzersiz ID siniri");
     assert.equal(refreshCalls, 1, "401 sonrasi token yenilemesi");
-    assert.equal(fetchCalls, 4, "401 + details1 + details2 + gpx");
+    assert.equal(fetchCalls, 5, "401 + FIT 404 + details1 + details2 + gpx");
     assert.equal(res.diag["2"].src, "gpx", "PII-siz diag kaynagi gpx");
     assert.deepEqual(actRows[1].time_series.hr, [105], "mevcut nabiz serisi korundu");
     assert.ok(savedUpdates.some((u) => u.id === 1 && u.patch.route_preview));
     assert.ok(savedUpdates.some((u) => u.id === 2 && u.patch.route_preview && u.patch.time_series?.route?.length === 2));
+    const walking = actRows.find(r=>r.activity_id===100);
+    const indoor = actRows.find(r=>r.activity_id===101);
+    indoor.activity_type="strength_training";
+    indoor.route_preview=null;
+    indoor.distance_meters=0;
+    const repair = () => runBackfill(async r => r.status===200 && { ...fit, route: [] },
+      { activity_ids:[100,101,3], include_series:true }, mockDb, "u1", {},
+      ()=>({garminKey:"GCDC_TEST",base:"https://example.test"}), async()=>"fresh", new Map());
+    const restored = await repair();
+    assert.equal(restored.updated,2);
+    assert.equal(restored.recovered[100].time_series.hr.length,120);
+    assert.equal(walking.time_series.labels.at(-1),"12:25");
+    assert.equal(walking.time_series.cadence[0],144);
+    assert.equal(walking.splits.items.length,2);
+    assert.equal(walking.route_preview.length,2);
+    assert.equal(indoor.time_series.cadence[0],72);
+    assert.equal(indoor.time_series.route,null);
+    assert.equal((await repair()).updated,0);
+    const recover = new Function(stripTypeScriptTypes(helperSrc)+";return recoverGarminActivity")();
+    const result = await recover(async path=>{
+      assert.equal(path,"/download-service/files/activity/100");
+      return {status:200,data:fit};
+    },{...walking,time_series:{hr:[95,96],cadence:[null,null]},route_preview:null}, {status:404},true);
+    assert.equal(result.patch.time_series.route.length,120);
+    assert.deepEqual(result.patch.time_series.route.at(-1),[40.149,29]);
+    assert.deepEqual(result.patch.time_series.hr.filter(Number.isFinite),[95,96]);
+    assert.equal(result.patch.time_series.elevation_m.at(-1),269);
+    assert.equal(result.patch.splits,undefined);
   } finally {
     global.fetch = origFetch;
   }

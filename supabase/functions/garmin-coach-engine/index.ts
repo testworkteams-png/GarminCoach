@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { readGarminFit } from "../_shared/garmin-fit.ts";
 import { createClient } from "@supabase/supabase-js";
 import {
   callAiJson,
@@ -513,6 +514,103 @@ function isOutdoorGpsRouteCandidateRow(row: any): boolean {
     (Number(row.start_lat) !== 0 || Number(row.start_lon) !== 0);
   if (hasStart) return true;
   return Number(row.distance_meters || 0) >= 200;
+}
+
+const FIT_ACCEPT = "application/octet-stream, application/zip, */*";
+const hasSamples = (values: any) => Array.isArray(values) && values.filter(Number.isFinite).length >= 2;
+
+function needsGarminSeries(row: any) {
+  const ts = row?.time_series;
+  if (ts?.fit_checked) return false;
+  return !hasSamples(ts?.hr) || (row.avg_cadence > 0 && !hasSamples(ts?.cadence)) ||
+    (row.elevation_gain > 0 && !hasSamples(ts?.elevation_m));
+}
+
+function chartFromDetails(details: any, duration: number) {
+  const rows = details?.activityDetailMetrics;
+  const descriptors = details?.metricDescriptors;
+  if (!Array.isArray(rows) || !Array.isArray(descriptors) || !rows.length) return {};
+  const index = (...keys: string[]) => descriptors.find((d: any) => keys.includes(d.key))?.metricsIndex;
+  const hr = index("directHeartRate");
+  const el = index("directElevation");
+  const cad = index("directDoubleCadence", "directRunCadence", "directFractionalCadence");
+  const time = index("sumDuration");
+  const count = Math.min(120, rows.length);
+  const samples = Array.from({ length: count }, (_, i) =>
+    rows[Math.round(i * (rows.length - 1) / Math.max(1, count - 1))]?.metrics || []);
+  const series = (key: number, scale = 1) => samples.map(s =>
+    Number.isFinite(s[key]) ? Math.round(s[key] * scale) / scale : null);
+  return {
+    labels: samples.map((s, i) => {
+      const sec = Number.isFinite(s[time]) ? s[time] : i * duration / Math.max(1, count - 1);
+      return Math.floor(sec / 60) + ":" + String(Math.floor(sec % 60)).padStart(2, "0");
+    }),
+    hr: series(hr), elevation_m: series(el, 10), cadence: series(cad),
+  };
+}
+
+// Eksik alanları tamamla. Farklı örnek sayılarında ölçüm uydurmadan boşluk bırak.
+function mergeGarminSeries(previous: any, incoming: any) {
+  const out = { ...previous };
+  const keys = ["hr", "cadence", "elevation_m"];
+  for (const key of keys) {
+    if (!hasSamples(out[key]) && hasSamples(incoming[key])) out[key] = incoming[key];
+    if (!Array.isArray(out[key])) out[key] = [];
+  }
+  const n = Math.max(...keys.map(k => out[k].length));
+  if (!Array.isArray(out.labels)) out.labels = [];
+  if (n && out.labels?.length !== n && incoming.labels?.length === n) out.labels = incoming.labels;
+  for (const k of keys) {
+    const values = out[k];
+    if (!values.length || values.length === n) continue;
+    out[k] = Array(n).fill(null);
+    values.forEach((v: any, i: number) => {
+      out[k][Math.round(i * (n - 1) / Math.max(1, values.length - 1))] = v;
+    });
+  }
+  return out;
+}
+
+async function recoverGarminActivity(get: Parameters<typeof fetchGarminActivityRoute>[0], row: any, first: any, wantsRoute: boolean) {
+  const id = Number(row.activity_id);
+  const prev = row.time_series || {};
+  let route = normalizeRouteCoords(prev.route, 5) || extractRouteFromGarminDetails(first?.data, 120);
+  let ts = mergeGarminSeries(prev, chartFromDetails(first?.data, row.duration_seconds));
+  let diag: Record<string, any> = {};
+  let splits = null;
+  if ((wantsRoute && !route) || needsGarminSeries({ ...row, time_series: ts })) {
+    const res = await get(`/download-service/files/activity/${id}`, FIT_ACCEPT);
+    diag.fit = res.status;
+    const fit = res.data;
+    if (fit?.samples?.length) {
+      if (!route) route = sampleRoutePoints(normalizeRouteCoords(fit.route, 5), 120);
+      if (route) diag.src = "fit";
+      // FIT yürüyüş/koşu kadansı tek ayak çevrimidir.
+      const factor = /walk|run|hik|treadmill/i.test(row.activity_type) ? 2 : 1;
+      const details = {
+        metricDescriptors: ["directHeartRate", "directElevation", "directDoubleCadence", "sumDistance", "sumDuration"]
+          .map((key, metricsIndex) => ({ key, metricsIndex })),
+        activityDetailMetrics: fit.samples.map(([hr, el, cad, dist, t]: (number | null)[]) =>
+          ({ metrics: [hr, el, cad == null ? null : cad * factor, dist, t] })),
+      };
+      ts = mergeGarminSeries(ts, chartFromDetails(details, row.duration_seconds));
+      ts.fit_checked = true;
+      if (!row.splits?.items?.length && row.distance_meters >= 500 && !/swim/i.test(row.activity_type) &&
+          fit.samples.every((sample: any[]) => sample[3] == null || sample[3] <= 1000000)) {
+        const items = computeKmSplitsFromDetails(details);
+        if (items.length) splits = { source: "fit", unit_m: 1000, items };
+      }
+    }
+  }
+  if (!route && wantsRoute) {
+    const fallback = await fetchGarminActivityRoute(get, id, first, 120);
+    route = fallback.route;
+    diag = { ...diag, ...fallback.diag };
+    ts = mergeGarminSeries(ts, chartFromDetails(fallback.detailsData, row.duration_seconds));
+  }
+  ts.route = route;
+  const preview = downsampleRoutePreview(route) || downsampleRoutePreview(row.route_preview);
+  return { diag, patch: { time_series: ts, route_preview: preview, ...(splits ? { splits } : {}) } };
 }
 
 // v103 — "Hesabımı sil": talepten 7 gün sonra kalıcı silme (günlük cron: purgeDeletedAccounts).
@@ -3609,6 +3707,7 @@ async function syncFromGarminForUser(
     try {
       const r = await fetchWithRetry(path, accept);
       if (!r.ok) return { status: r.status, data: null, text: "" };
+      if (accept === FIT_ACCEPT) return { status: r.status, data: await readGarminFit(r), text: "" };
       if (accept.includes("xml")) {
         return { status: r.status, data: null, text: await r.text() };
       }
@@ -4121,7 +4220,7 @@ async function syncFromGarminForUser(
       const { data: existingActs } = actIds.length
         ? await supabase
             .from("activities")
-            .select("activity_id, post_workout_notified_at, ai_post_workout_analysis, session_comparison, time_series, route_preview, start_lat, start_lon, distance_meters, activity_type, source_app")
+            .select("activity_id, post_workout_notified_at, ai_post_workout_analysis, session_comparison, time_series, splits, duration_seconds, avg_cadence, elevation_gain, route_preview, start_lat, start_lon, distance_meters, activity_type, source_app")
             .eq("user_id", userId)
             .in("activity_id", actIds)
         : { data: [] };
@@ -4155,7 +4254,14 @@ async function syncFromGarminForUser(
           }
         }
         const prevReadyPreview = prevHasPreview || Boolean(downsampleRoutePreview(prevRow?.route_preview));
-        if (prevRow && (onlyActs || detectedDevice?.name) && (!wantsGpsRoute || prevReadyPreview)) {
+        if (prevRow && (onlyActs || detectedDevice?.name)) {
+          const missingRoute = wantsGpsRoute && !prevReadyPreview;
+          if ((missingRoute || needsGarminSeries(prevRow)) && (!prevRow.source_app || prevRow.source_app === "garmin")) {
+            const { patch } = await recoverGarminActivity(safeGetSt, prevRow, null, missingRoute);
+            if (patch.time_series.fit_checked || (missingRoute && patch.route_preview)) {
+              await supabase.from("activities").update(patch).eq("user_id", userId).eq("activity_id", actId);
+            }
+          }
           continue;
         }
 
@@ -4163,14 +4269,11 @@ async function syncFromGarminForUser(
           safeGet(`/activity-service/activity/${actId}`),
           safeGetSt(`/activity-service/activity/${actId}/details?maxChartSize=36&maxPolylineSize=4000`),
         ]);
-        let detailsApi = firstDetailsRes?.data || null;
-        let route = extractRouteFromGarminDetails(detailsApi, 120);
-        if (!route && wantsGpsRoute) {
-          const rf = await fetchGarminActivityRoute(safeGetSt, Number(actId), firstDetailsRes, 120);
-          route = rf.route;
-          if (!detailsApi && rf.detailsData) detailsApi = rf.detailsData;
-          if (!route) console.log("garmin_route_miss", actId, JSON.stringify(rf.diag));
-        }
+        const { patch: activityData, diag } = await recoverGarminActivity(safeGetSt, {
+          ...prevRow, activity_id: actId, activity_type: actType, duration_seconds: a.duration || 0,
+          distance_meters: a.distance, avg_cadence: a.averageRunningCadenceInStepsPerMinute, elevation_gain: a.elevationGain,
+        }, firstDetailsRes, wantsGpsRoute);
+        if (wantsGpsRoute && !activityData.route_preview) console.log("garmin_route_miss", JSON.stringify(diag));
 
         if (!deviceDebug.act_meta_checked && actSummaryApi) {
           deviceDebug.act_meta_checked = true;
@@ -4238,25 +4341,6 @@ async function syncFromGarminForUser(
             })
           : null;
 
-        // Rota detailsApi'den önce çıkarıldı (yedek çağrıyla birlikte).
-
-        let hrSeries: number[] = [];
-        let elevSeries: number[] = [];
-        let cadenceSeries: number[] = [];
-        let tsLabels: string[] = [];
-        const metrics = detailsApi?.activityDetailMetrics;
-        const descriptors = detailsApi?.metricDescriptors || [];
-        const hrIdx = descriptors.find((d: any) => d.key === "directHeartRate")?.metricsIndex;
-        const elevIdx = descriptors.find((d: any) => d.key === "directElevation")?.metricsIndex;
-        const cadIdx = descriptors.find((d: any) => d.key === "directDoubleCadence" || d.key === "directRunCadence" || d.key === "directFractionalCadence")?.metricsIndex;
-        if (Array.isArray(metrics)) {
-          if (hrIdx != null) hrSeries = metrics.map((m: any) => m.metrics?.[hrIdx]).map((v: any) => (typeof v === "number" ? Math.round(v) : null));
-          if (elevIdx != null) elevSeries = metrics.map((m: any) => m.metrics?.[elevIdx]).map((v: any) => (typeof v === "number" ? Number(v.toFixed(1)) : null));
-          if (cadIdx != null) cadenceSeries = metrics.map((m: any) => m.metrics?.[cadIdx]).map((v: any) => (typeof v === "number" ? Math.round(v) : null));
-          const len = Math.max(hrSeries.length, elevSeries.length);
-          tsLabels = Array.from({ length: len }, (_, i) => `${Math.round((i / Math.max(1, len - 1)) * Math.round((a.duration || 0) / 60))} dk`);
-        }
-
         const muscleHeatmap = buildMuscleHeatmapFromActivity(actName, actType, parsedSets, a.distance || 0, a.elevationGain || 0);
         const sDto = actSummaryApi?.summaryDTO || {};
         const rawWater = sDto.waterEstimated ?? a.waterEstimated;
@@ -4286,17 +4370,6 @@ async function syncFromGarminForUser(
         const anTe = safeFixed(a.anaerobicTrainingEffect, 1);
         const trLoad = safeFixed(a.activityTrainingLoad, 1);
 
-        const prevTs = prevRow?.time_series && typeof prevRow.time_series === "object" ? prevRow.time_series : null;
-        const mergedRoute = route || prevTsRoute || null;
-        const mergedTimeSeries = {
-          labels: tsLabels.length ? tsLabels : (Array.isArray(prevTs?.labels) ? prevTs.labels : []),
-          hr: hrSeries.length ? hrSeries : (Array.isArray(prevTs?.hr) ? prevTs.hr : []),
-          elevation_m: elevSeries.length ? elevSeries : (Array.isArray(prevTs?.elevation_m) ? prevTs.elevation_m : []),
-          cadence: cadenceSeries.length ? cadenceSeries : (Array.isArray(prevTs?.cadence) ? prevTs.cadence : []),
-          route: mergedRoute,
-        };
-        const mergedPreview = downsampleRoutePreview(mergedRoute) || downsampleRoutePreview(prevRow?.route_preview);
-
         const { error: actUpsertErr } = await supabase.from("activities").upsert(
           {
             user_id: userId,
@@ -4321,8 +4394,7 @@ async function syncFromGarminForUser(
             hr_zones: hrZones,
             exercise_sets: parsedSets,
             muscle_heatmap: muscleHeatmap,
-            time_series: mergedTimeSeries,
-            route_preview: mergedPreview,
+            ...activityData,
             source_app: "garmin", // v223 — antrenman cihaz rozeti
             session_comparison: prevRow?.session_comparison || {
               water_ml: waterMl,
@@ -8301,15 +8373,24 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       if (!reqIds.length) return reply({ ok: true, routes: {}, checked: 0, updated: 0 });
       const { data: actRows, error: actErr } = await supabase
         .from("activities")
-        .select("activity_id, start_lat, start_lon, distance_meters, activity_type, source_app, time_series, route_preview, duration_seconds")
+        .select("activity_id, start_lat, start_lon, distance_meters, activity_type, source_app, time_series, route_preview, duration_seconds, avg_cadence, elevation_gain, splits")
         .eq("user_id", userId)
         .in("activity_id", reqIds);
       if (actErr) return reply({ ok: false, error: actErr.message }, 500);
       const routes: Record<string, [number, number][]> = {};
+      const recovered: Record<string, any> = {};
       const needGarmin: any[] = [];
       let updated = 0;
       for (const row of actRows || []) {
         const existingPreview = downsampleRoutePreview(row.route_preview);
+        if (body.include_series === true && (!row.source_app || row.source_app === "garmin")) {
+          if (needsGarminSeries(row)) {
+            needGarmin.push(row);
+            continue;
+          }
+          // Liste önbelleği, son eşitlemede tamamlanan seriden eski olabilir.
+          recovered[String(row.activity_id)] = { time_series: row.time_series, splits: row.splits, route_preview: existingPreview };
+        }
         if (existingPreview) {
           routes[String(row.activity_id)] = existingPreview;
           continue;
@@ -8370,6 +8451,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
                   });
                 }
                 if (!r.ok) return { status: r.status, data: null, text: "" };
+                if (accept === FIT_ACCEPT) return { status: r.status, data: await readGarminFit(r), text: "" };
                 if (accept.includes("xml")) {
                   return { status: r.status, data: null, text: await r.text() };
                 }
@@ -8380,27 +8462,19 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
             };
             for (const row of needGarmin) {
               const id = Number(row.activity_id);
-              const rf = await fetchGarminActivityRoute(getSt, id, null, 120);
-              diag[String(id)] = rf.diag;
-              const extracted = rf.route;
-              if (!extracted) continue;
-              const preview = downsampleRoutePreview(extracted);
-              if (!preview) continue;
-              const prevTs = row.time_series && typeof row.time_series === "object" ? row.time_series : {};
-              const nextTs = {
-                labels: Array.isArray(prevTs.labels) ? prevTs.labels : [],
-                hr: Array.isArray(prevTs.hr) ? prevTs.hr : [],
-                elevation_m: Array.isArray(prevTs.elevation_m) ? prevTs.elevation_m : [],
-                cadence: Array.isArray(prevTs.cadence) ? prevTs.cadence : [],
-                route: extracted,
-              };
+              const wantsRoute = !downsampleRoutePreview(row.route_preview) && isOutdoorGpsRouteCandidateRow(row);
+              const result = await recoverGarminActivity(getSt, row, null, wantsRoute);
+              diag[String(id)] = result.diag;
+              const { patch } = result;
+              if (!patch.time_series.fit_checked && !patch.time_series.route && !hasSamples(patch.time_series.hr)) continue;
               const { error: updErr } = await supabase
                 .from("activities")
-                .update({ time_series: nextTs, route_preview: preview })
+                .update(patch)
                 .eq("user_id", userId)
                 .eq("activity_id", id);
               if (!updErr) {
-                routes[String(id)] = preview;
+                if (patch.route_preview) routes[String(id)] = patch.route_preview;
+                if (body.include_series === true) recovered[String(id)] = patch;
                 updated++;
               }
             }
@@ -8412,7 +8486,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         }
       }
       if (Object.keys(diag).length) console.log("backfill_route_diag", JSON.stringify(diag));
-      return reply({ ok: true, routes, checked: (actRows || []).length, updated, diag });
+      return reply({ ok: true, routes, recovered, checked: (actRows || []).length, updated, diag });
     }
 
     if (action === "yeniAntrenmanKontrol" || action === "sonAntrenmaniManuelAnalizEt") {
