@@ -123,10 +123,16 @@ const fs = require("node:fs");
           f.win=false;
           VitalArcChallenge.open();
           await tick();
+          check(q(".ufuk-ch-hero-track") && q(".ufuk-ch-prog"), "Horizon oval pist ve ilerleme bandı");
+          check(document.documentElement.scrollWidth <= innerWidth, "Horizon oval pist taşma");
           await press("result");
           check(!q("[data-ch-act=poster]"),"Kazanan erişimi");
           const counts = [...document.querySelectorAll("#ch-root .ufuk-steps strong")].map(el=>el.textContent);
           check(counts.length===7 && counts[0]==="0" && counts.slice(1).every(v=>v==="—"),"Sonuç haftası ve eksik gün");
+          const pick2 = q('[data-ch-act="podium_pick"][data-rank="2"]');
+          check(pick2 && q(".ufuk-pod-detail"), "Horizon kürsü detayı");
+          pick2.click();
+          await waitFor(()=>q(".ufuk-pod-detail .ufuk-pod-medal.is-r2") && q('[data-ch-act="podium_pick"][data-rank="2"].is-picked'), "Horizon kürsü 2. sıra seçimi");
           // 114 · Başarı paylaşımı (Ufuk, kazanan)
           f.win = true;
           VitalArcChallenge.open();

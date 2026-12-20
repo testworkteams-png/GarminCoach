@@ -88,12 +88,13 @@
     const re = group?.round_end || rows[0]?.week_end;
     return rs && re ? `${fmtDateDmy(String(rs).slice(0, 10))} – ${fmtDateDmy(String(re).slice(0, 10))}` : "";
   };
-  let draft = null, podium = [], resultOpen = false, shareOpen = false, rematchOpen = false, generation = 0;
+  let draft = null, podium = [], podiumPick = 1, resultOpen = false, shareOpen = false, rematchOpen = false, generation = 0;
   let entryNotifTouched = false, entryNotifVal = false;
   function resetView() {
     generation++;
     draft = null;
     podium = [];
+    podiumPick = 1;
     resultOpen = shareOpen = rematchOpen = showGroup = busy = false;
     entryNotifTouched = entryNotifVal = false;
     daysOpen = null;
@@ -229,13 +230,27 @@
     const latest = shiftIsoDate(getMondayOfWeekIso(getIstanbulTodayIso()),-7);
     const places = [2,1,3].map(n=>{
       const r = podium.find(x=>x.rank===n);
-      return `<div><span>${r?.is_me?"Sen":esc(r?.display_name||"—")}</span><b>${r?fmt(r.steps):"—"}</b><strong>${n}</strong></div>`;
+      const pickAttrs = ufuk() && r
+        ? ` class="ufuk-pod-step is-r${n}${podiumPick===n?" is-picked":""}${r.is_me?" is-me":""}" data-ch-act="podium_pick" data-rank="${n}" role="button" tabindex="0"`
+        : "";
+      return `<div${pickAttrs}><span>${r?.is_me?"Sen":esc(r?.display_name||"—")}</span><b>${r?fmt(r.steps):"—"}</b><strong>${n}</strong></div>`;
     }).join("");
+    const podDetail = (() => {
+      if (!ufuk() || !start || !podium.length) return "";
+      const picked = podium.find(x=>x.rank===podiumPick) || podium.find(x=>x.rank===1) || podium[0];
+      if (!picked) return "";
+      const first = podium.find(x=>x.rank===1);
+      const second = podium.find(x=>x.rank===2);
+      const gap = picked.rank === 1
+        ? (second ? `${fmt(Math.max(0, (Number(picked.steps)||0) - (Number(second.steps)||0)))} adım farkla kazandı` : "Haftanın kazananı")
+        : `Liderle fark ${fmt(Math.max(0, (Number(first?.steps)||0) - (Number(picked.steps)||0)))} adım`;
+      return `<div class="ufuk-pod-detail"><span class="ufuk-pod-medal is-r${picked.rank}">${picked.rank}</span><div><strong>${picked.is_me?"Sen":esc(picked.display_name||"—")}</strong><span>${esc(gap)}</span></div><b>${fmt(picked.steps)}</b></div>`;
+    })();
     return `<section class="fm-card"><h2>${start && start!==latest?"Son kayıtlı sonuç":"Haftalık sonuç"}</h2>
       ${weekLabel(start||latest)}
       ${start?`<div class="fc-result"><small>HAFTALIK ADIM YARIŞI</small>
         ${winner() ? `<p class="fc-win">${winner().is_me?"Şampiyon sensin":esc(winner().display_name || "Birinci")}</p>${fmt(winner().steps)} adım` : ""}
-        <div class="fc-podium">${places}</div></div>`:"<p>Kesinleşmiş sonuç bulunamadı.</p>"}
+        <div class="fc-podium">${places}</div>${podDetail}</div>`:"<p>Kesinleşmiş sonuç bulunamadı.</p>"}
       ${start && start!==latest?"<p>Bu sonuç daha eski bir haftaya ait.</p>":""}
       <p>Sonuçlar pazartesi 09.00 TSİ’de hazırlanır. Kupa için en az iki katılımcı ve pozitif lider toplamı gerekir. Eşitlikte önce katılan öndedir.</p>
       ${start && document.documentElement.hasAttribute("data-ufuk") ? personalSteps(start) : ""}
@@ -329,6 +344,7 @@
       draft = daysOpen = null;
       Object.keys(daysCache).forEach(k=>delete daysCache[k]);
       showGroup = shareOpen = resultOpen = rematchOpen = false;
+      podiumPick = 1;
     }
     group = next;
     podium = [];
@@ -411,7 +427,7 @@
     }
   }
 
-  const viewSig = () => JSON.stringify([fresh(),ufuk(),draft,podium,resultOpen,shareOpen,rematchOpen,group, rows, champ, showGroup, daysOpen, daysOpen ? daysCache[daysOpen] : null]);
+  const viewSig = () => JSON.stringify([fresh(),ufuk(),draft,podium,podiumPick,resultOpen,shareOpen,rematchOpen,group, rows, champ, showGroup, daysOpen, daysOpen ? daysCache[daysOpen] : null]);
 
   function emptyHtml() {
     return `<section class="card ch-card">
@@ -790,14 +806,20 @@
           <button type="button" class="btn ch-btn" data-ch-act="unskip">Bu tura katıl</button>
         </section>`
       : "";
+    const meRow = meIdx >= 0 ? rows[meIdx] : null;
+    const progPct = meRow ? Math.min(100, Math.max(0, Math.round((Number(meRow.steps) || 0) / Math.max(1, goal()) * 100))) : 0;
+    const horizonProg = ufuk() && meRow
+      ? `<div class="ufuk-ch-prog"><div class="ufuk-ch-prog-row"><span><strong>${fmt(meRow.steps)}</strong> / ${fmt(goal())} adım</span><b>%${progPct}</b></div><div class="ufuk-ch-prog-track" aria-hidden="true"><i style="width:${progPct}%"></i></div></div>`
+      : "";
     const topCard = ended
       ? endedCardHtml()
-      : `<section class="card ch-card">
+      : `<section class="card ch-card${ufuk() ? " ufuk-ch-hero-track" : ""}">
         <div class="ch-head">
           <span class="hh-attn-label mono">${esc(String(group.name).toLocaleUpperCase("tr-TR"))} · ${roundMode() === "first_to_goal" ? "HEDEFE İLK" : "AKTİF TUR"}</span>
           <span class="ch-muted mono">${esc(leftTxt)}</span>
         </div>
         ${trackHtml(meIdx)}
+        ${horizonProg}
         ${fresh()
           ? `<div class="fc-bar">
               <p class="ch-lead">${rows.length < 2 ? msg : meIdx >= 0 ? `<strong>${meIdx + 1}.</strong> sıradasın · ${rows.length} kişi` : `${rows.length} kişi yarışıyor`}</p>
@@ -877,6 +899,10 @@
     if (busy || !sb) return;
     if (fresh()) {
       if (kind==="retry") return load();
+      if (kind==="podium_pick") {
+        podiumPick = Number(btn?.getAttribute("data-rank")) || 1;
+        return render();
+      }
       if (kind==="cancel") {
         clearPending();
         draft = null;
