@@ -428,9 +428,17 @@ window.VitalArcSport = (() => {
       ...(window.VitalArcCardio?.getActiveAlerts?.()||[]).map(a=>({cardio:true,itemCrit:a.level==="critical",head:a.title+": "}))]);
     const notes = brief ? [["Durum",brief.morning_coach_note],["Antrenman",brief.strength_prescription],["Akşam",brief.evening_walk_plan]]
       .filter(([,t])=>t).map(([k,t])=>`<p><b>${esc(k)}</b> · ${esc(t)}</p>`).join("") : "";
+    const morningGrid = isUfuk()
+      ? `<div class="ufuk-morning-grid">` +
+        `<div class="ufuk-morning-tile"><span>Hazırlık</span><strong>${score!=null ? score : "—"}</strong></div>` +
+        `<div class="ufuk-morning-tile"><span>Uyku</span><strong>${known(now.sleep_seconds) ? hm(now.sleep_seconds) : "—"}</strong></div>` +
+        `<div class="ufuk-morning-tile"><span>Nabız</span><strong>${known(now.rhr) ? num(now.rhr," bpm") : "—"}</strong></div>` +
+        `</div>`
+      : "";
     return card("Sabah raporu · "+fmtDateDmy(today()),
       (score!=null ? `<p class="fs-ready"><b>${score}</b><span>${esc(readinessLabel(score))}</span></p>` : "")+
       (brief?.headline ? `<p class="fs-headline">${esc(brief.headline)}</p>` : "")+(reason ? `<p>${esc(reason)}</p>` : "")+
+      morningGrid+
       (values ? values+'<p class="fs-note">Oklar son 14 günün ortancasına göre.</p>' : "")+
       (actions.length ? "<h4>Bugün</h4>"+actions.map(x=>`<div class="fh-row fs-todo">${esc(x)}</div>`).join("") : "")+
       (groups.length ? btn("alerts","⚠ "+VitalArcHealthDetail.alertTitle(groups[0])+(groups.length>1?" · +"+(groups.length-1)+" ikaz":"")+" · İncele ›") : "")+

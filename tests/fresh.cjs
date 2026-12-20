@@ -964,6 +964,9 @@ const fs = require("node:fs");
           const evCard = document.querySelector('#rep-summary [data-ufuk-prop="113"]');
           check(evCard && evCard.querySelectorAll(".ufuk-ev-bars").length === 2, "v434 F113 mini çubuklar");
           check(evCard.querySelector(".ufuk-ev-cross")?.textContent.includes("Gece nabzı"), "v434 F113 çapraz nabız");
+          const mGrid = document.querySelector("#rep-summary .ufuk-morning-grid");
+          check(mGrid && mGrid.querySelectorAll(".ufuk-morning-tile").length === 3, "v435 F303 sabah özeti 3 kutu");
+          check(document.querySelectorAll("#fr-days button").length === 7, "v435 F305 7 gün çipi");
         } finally {
           state.activities = savedActs;
           if (document.getElementById("fh-detail").open) document.getElementById("fh-detail").close();

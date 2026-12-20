@@ -2204,6 +2204,53 @@ html[data-family="fresh"][data-ufuk] .ufuk-ev-cross {
   display: inline-flex; width: fit-content; padding: 4px 10px; border-radius: 999px;
   background: var(--sea-mint); color: var(--sea-accent); font: 600 12px var(--font-display);
 }
+/* Horizon (D) — Faz D: F303 sabah özeti, F305 tartı planı, Sen/F62 ve F101-F108 yönetim */
+html[data-family="fresh"][data-ufuk] .ufuk-morning-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-morning-tile {
+  background: var(--sea-bg); border: 1px solid var(--sea-line); border-radius: 14px;
+  padding: 10px 8px; display: grid; gap: 3px; min-width: 0;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-morning-tile span {
+  font: var(--ufuk-note); font-size: 11.5px; color: var(--sea-muted);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-morning-tile strong {
+  font: 600 clamp(.9rem, 3.8vw, 1.05rem)/1.2 var(--font-display); color: var(--sea-ink); overflow-wrap: anywhere;
+}
+html[data-family="fresh"][data-ufuk] #fr-days {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin-top: 8px;
+}
+html[data-family="fresh"][data-ufuk] #fr-days button {
+  min-height: 40px; min-width: 0; padding: 6px 2px; border-radius: 10px;
+  border: 1px solid var(--sea-line); background: var(--sea-bg); color: var(--sea-muted);
+  font: 600 12px var(--font-display);
+}
+html[data-family="fresh"][data-ufuk] #fr-days button:is(.active, .is-active, [aria-pressed="true"]) {
+  background: var(--sea-mint); border-color: var(--sea-accent); color: var(--sea-accent);
+}
+html[data-family="fresh"][data-ufuk] #tab-settings .fr-item {
+  background: var(--sea-card); border: 1px solid var(--sea-line); border-radius: 16px;
+}
+html[data-family="fresh"][data-ufuk] #tab-me .me-head-card {
+  background: linear-gradient(180deg, var(--sea-mint) 0%, var(--sea-card) 100%);
+  border: 1px solid var(--sea-line); border-radius: 20px;
+}
+html[data-family="fresh"][data-ufuk] #fresh-picker .st-seg-btn.is-active {
+  background: var(--sea-mint); border-color: var(--sea-accent); color: var(--sea-accent);
+}
+html[data-family="fresh"][data-ufuk] #tab-admin :is(.adm-card, .adm-kpi) {
+  border: 1px solid var(--sea-line); border-radius: 18px; background: var(--sea-card);
+}
+html[data-family="fresh"][data-ufuk] #tab-admin .adm-kpi-value {
+  color: var(--sea-accent);
+}
+html[data-family="fresh"][data-ufuk] #tab-admin .adm-tabs {
+  background: var(--sea-card); border: 1px solid var(--sea-line); border-radius: 16px; padding: 4px;
+}
+html[data-family="fresh"][data-ufuk] #tab-admin .adm-tab.is-active {
+  background: var(--sea-mint); color: var(--sea-accent); border-color: transparent; border-radius: 999px;
+}
 html[data-family="fresh"][data-ufuk] .ufuk-share-note {
   margin: 0; font: var(--ufuk-note); font-size: 12px; color: var(--sea-muted); text-align: center;
 }
