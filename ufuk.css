@@ -254,7 +254,7 @@ html[data-family="fresh"][data-ufuk] .ufuk-route-edge .va-mr-start {
   r: 2.6px; fill: var(--sea-card); stroke: var(--sea-accent); stroke-width: 1.25;
 }
 html[data-family="fresh"][data-ufuk] .ufuk-route-edge .va-mr-end {
-  r: 3px; fill: var(--sea-accent); stroke: var(--sea-card); stroke-width: 1.2;
+  r: 3px; fill: var(--ufuk-energy); stroke: var(--sea-card); stroke-width: 1.25;
 }
 html[data-family="fresh"][data-ufuk] .fs-best .fs-session {
   border: 1px solid color-mix(in srgb, var(--sea-line) 70%, transparent);
@@ -2146,6 +2146,63 @@ html[data-family="fresh"][data-ufuk] .ufuk-share-opts .ch-consent {
 }
 html[data-family="fresh"][data-ufuk] .ufuk-share-opts .ch-consent + .ch-consent {
   border-top: 1px solid var(--sea-line);
+}
+/* Horizon (D) — Faz C: F306 stres dağılımı, F301 bağışıklık radarı, F311 döngü ve F113 çapraz bulgu */
+html[data-family="fresh"][data-ufuk] #fh-detail .ufuk-stress-card {
+  display: grid; gap: 10px; background: var(--sea-card); border: 1px solid var(--sea-line);
+  border-radius: 18px; padding: 14px;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-stress-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-stress-head strong {
+  font: var(--ufuk-label); color: var(--sea-ink);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-stress-head span {
+  font: var(--ufuk-note); font-size: 12px; color: var(--sea-muted);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-stress-bar {
+  display: flex; gap: 3px; height: 12px; border-radius: 999px; overflow: hidden; background: var(--sea-bg);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-stress-bar i { display: block; height: 100%; border-radius: 3px; min-width: 4px; }
+html[data-family="fresh"][data-ufuk] .ufuk-stress-bar .is-rest,
+html[data-family="fresh"][data-ufuk] .ufuk-stress-legend .is-rest i { background: var(--sea-accent); }
+html[data-family="fresh"][data-ufuk] .ufuk-stress-bar .is-low,
+html[data-family="fresh"][data-ufuk] .ufuk-stress-legend .is-low i { background: var(--sea-blue); }
+html[data-family="fresh"][data-ufuk] .ufuk-stress-bar .is-mid,
+html[data-family="fresh"][data-ufuk] .ufuk-stress-legend .is-mid i { background: var(--ufuk-energy); }
+html[data-family="fresh"][data-ufuk] .ufuk-stress-bar .is-high,
+html[data-family="fresh"][data-ufuk] .ufuk-stress-legend .is-high i { background: var(--ufuk-heart); }
+html[data-family="fresh"][data-ufuk] .ufuk-stress-legend {
+  display: flex; flex-wrap: wrap; gap: 6px 12px; font: var(--ufuk-note); font-size: 11.5px; color: var(--sea-muted);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-stress-legend span {
+  display: inline-flex; align-items: center; gap: 5px;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-stress-legend i {
+  width: 7px; height: 7px; border-radius: 999px; flex: none;
+}
+html[data-family="fresh"][data-ufuk] #tab-dashboard #immunity-radar-card {
+  border: 1px solid var(--sea-line); border-radius: 20px; background: var(--sea-card); box-shadow: none;
+}
+html[data-family="fresh"][data-ufuk] :is(#tab-health, #cycle-quick-modal) :is(.cy-hero, .cy-card) {
+  background: var(--sea-card); border-color: var(--sea-line); border-radius: 18px;
+}
+html[data-family="fresh"][data-ufuk] :is(#tab-health, #cycle-quick-modal) :is(.cy-chip, .cy-pill):is(.is-on, .is-active, .active, [aria-pressed="true"]) {
+  background: var(--sea-mint); border-color: var(--sea-accent); color: var(--sea-accent);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-ev-bars {
+  display: flex; align-items: flex-end; gap: 4px; height: 24px; margin-top: 6px;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-ev-bars i {
+  flex: 1 1 0; min-width: 0; border-radius: 2px; background: var(--sea-line);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-ev-box.is-on .ufuk-ev-bars i:last-child {
+  background: var(--sea-accent);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-ev-cross {
+  display: inline-flex; width: fit-content; padding: 4px 10px; border-radius: 999px;
+  background: var(--sea-mint); color: var(--sea-accent); font: 600 12px var(--font-display);
 }
 html[data-family="fresh"][data-ufuk] .ufuk-share-note {
   margin: 0; font: var(--ufuk-note); font-size: 12px; color: var(--sea-muted); text-align: center;

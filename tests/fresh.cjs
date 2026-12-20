@@ -937,6 +937,37 @@ const fs = require("node:fs");
           stepCard.classList.remove("plan-open");
           origRenderDash();
         }
+        // v434 · Horizon Faz C: F306 stres dağılımı ve F113 mini çubuklar
+        document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+        const savedActs = state.activities;
+        try {
+          const base = getIstanbulTodayIso();
+          const stressRows = Array.from({ length: 6 }, (_, i) => ({
+            log_date: shiftIsoDate(base, -i),
+            sleep_seconds: i % 2 === 0 ? 27600 : 24000,
+            rhr: i % 2 === 0 ? 55 : 59,
+            stress_avg: i < 2 ? 22 : i < 4 ? 34 : 52,
+            raw_payload: i === 0 ? { telemetry_extra: { rest_stress_sec: 12000, low_stress_sec: 5000, medium_stress_sec: 2000, high_stress_sec: 1000 } } : {}
+          }));
+          state.biometrics = stressRows;
+          state.activities = [
+            { activity_id: "c1", start_time_local: shiftIsoDate(base, -1) + " 08:00:00", activity_type: "walking", duration_seconds: 1800 },
+            { activity_id: "c2", start_time_local: shiftIsoDate(base, -3) + " 08:00:00", activity_type: "walking", duration_seconds: 1800 },
+            { activity_id: "c3", start_time_local: shiftIsoDate(base, -5) + " 08:00:00", activity_type: "walking", duration_seconds: 1800 },
+          ];
+          window.VitalArcHealthDetail.open("stress", base);
+          const sCard = document.querySelector("#fh-detail .ufuk-stress-card");
+          check(sCard && sCard.querySelector(".ufuk-stress-bar") && sCard.textContent.includes("Gün içi dağılım"), "v434 F306 stres dağılımı");
+          document.getElementById("fh-detail").close();
+          window.openProfileTab("weekly");
+          window.VitalArcSport.report("daily");
+          const evCard = document.querySelector('#rep-summary [data-ufuk-prop="113"]');
+          check(evCard && evCard.querySelectorAll(".ufuk-ev-bars").length === 2, "v434 F113 mini çubuklar");
+          check(evCard.querySelector(".ufuk-ev-cross")?.textContent.includes("Gece nabzı"), "v434 F113 çapraz nabız");
+        } finally {
+          state.activities = savedActs;
+          if (document.getElementById("fh-detail").open) document.getElementById("fh-detail").close();
+        }
       } finally {
         state.settings.watch_brand = savedBrand;
         state.settings.garmin_connected = savedConnected;

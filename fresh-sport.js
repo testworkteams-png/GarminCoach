@@ -488,13 +488,29 @@ window.VitalArcSport = (() => {
           : x.prevSteps != null ? num(x.prevSteps, " adım") : "Aktivite yok";
         return row(`${fmtDateDmy(x.date)} · ${tag}`, hm(x.sleep_seconds));
       }).join("");
+    const evBars = list => {
+      const slice = list.slice(0, 7).reverse();
+      const maxS = Math.max(1, ...slice.map(x => Number(x.sleep_seconds) || 0));
+      const minS = Math.min(...slice.map(x => Number(x.sleep_seconds) || 0));
+      const span = Math.max(1, maxS - minS * 0.7);
+      return `<span class="ufuk-ev-bars" aria-hidden="true">${slice.map(x => {
+        const pct = Math.max(24, Math.min(100, Math.round(((x.sleep_seconds - minS * 0.7) / span) * 100)));
+        return `<i style="height:${pct}%"></i>`;
+      }).join("")}</span>`;
+    };
+    const rhrOf = list => list.map(x => Number(bioMap.get(x.date)?.rhr)).filter(v => Number.isFinite(v) && v > 0);
+    const rw = rhrOf(walkDays), ro = rhrOf(otherDays);
+    const crossHtml = rw.length >= 2 && ro.length >= 2
+      ? `<div class="ufuk-ev-cross">Gece nabzı · ${Math.round(rw.reduce((a, b) => a + b, 0) / rw.length)} vs ${Math.round(ro.reduce((a, b) => a + b, 0) / ro.length)} bpm</div>`
+      : "";
     return `<section class="fm-card ufuk-ev-card" data-ufuk-prop="113">
       <div class="ufuk-ev-kicker">Koçun önerisi · Uyku düzeni</div>
       <h3>Bu öneri nereden geliyor?</h3>
       <p class="ufuk-ev-lead">${esc(headline)}</p>
+      ${crossHtml}
       <div class="ufuk-ev-pair">
-        <div class="ufuk-ev-box is-on"><span>Yürüyüş olan günler</span><strong>${hm(avgWalk)}</strong><small>${walkDays.length} gece</small></div>
-        <div class="ufuk-ev-box"><span>Diğer günler</span><strong>${hm(avgOther)}</strong><small>${otherDays.length} gece</small></div>
+        <div class="ufuk-ev-box is-on"><span>Yürüyüş olan günler</span><strong>${hm(avgWalk)}</strong><small>${walkDays.length} gece</small>${evBars(walkDays)}</div>
+        <div class="ufuk-ev-box"><span>Diğer günler</span><strong>${hm(avgOther)}</strong><small>${otherDays.length} gece</small>${evBars(otherDays)}</div>
       </div>
       <details class="ufuk-ev-acc"><summary>Dayanaklar · son ${Math.min(10, walkDays.length + otherDays.length)} gece</summary><div class="ufuk-ev-list">${sample}</div></details>
     </section>`;

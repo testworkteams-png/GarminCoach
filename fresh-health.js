@@ -256,8 +256,52 @@ window.VitalArcHealthDetail = (() => {
         }).join("")+"</section>";
     }
     if (k==="bb") html += card("Stres dengesi",row("Günlük stres",number(r.stress_avg))+row("Uyku stresi",number(r.sleep_stress_avg)))+action("stress","Stresi incele");
+    if (k==="stress" && document.documentElement.hasAttribute("data-ufuk")) {
+      html += stressBreakdownHtml(r, extra, state.biometrics || []);
+    }
     if (k==="temp") html += "<p>Cihazın bildirdiği sıcaklık sapması.</p>";
     return html+reference+(k==="temp"?"":action("graph:"+(k==="resp"?"resp_spo2":k),"Ayrıntılı grafik"));
+  }
+  function stressBreakdownHtml(rec, extra, allRows) {
+    const rs = Number(extra?.rest_stress_sec), ls = Number(extra?.low_stress_sec), ms = Number(extra?.medium_stress_sec), hs = Number(extra?.high_stress_sec);
+    let zones = null, meta = "";
+    if ([rs, ls, ms, hs].every(x => Number.isFinite(x) && x >= 0) && (rs + ls + ms + hs) > 0) {
+      const tot = rs + ls + ms + hs;
+      zones = [rs, ls, ms, hs].map(x => Math.round((x / tot) * 100));
+      meta = "Gün içi dağılım";
+    } else {
+      const recent = (Array.isArray(allRows) ? allRows : [])
+        .filter(x => Number.isFinite(x?.stress_avg) && x.stress_avg > 0)
+        .slice(0, 14);
+      if (recent.length >= 2) {
+        const counts = [0, 0, 0, 0];
+        recent.forEach(x => {
+          const s = Number(x.stress_avg);
+          if (s <= 25) counts[0]++;
+          else if (s <= 40) counts[1]++;
+          else if (s <= 60) counts[2]++;
+          else counts[3]++;
+        });
+        zones = counts.map(c => Math.round((c / recent.length) * 100));
+        meta = `Son ${recent.length} gün`;
+      }
+    }
+    if (!zones) return "";
+    const avg = Number.isFinite(rec?.stress_avg) && rec.stress_avg > 0 ? Math.round(rec.stress_avg) : null;
+    const tone = avg == null ? "" : avg <= 25 ? "Dinlenme" : avg <= 40 ? "Düşük" : avg <= 60 ? "Orta" : "Yüksek";
+    const defs = [
+      ["is-rest", "Dinlenme", zones[0]],
+      ["is-low", "Düşük", zones[1]],
+      ["is-mid", "Orta", zones[2]],
+      ["is-high", "Yüksek", zones[3]],
+    ];
+    const bar = defs.filter(d => d[2] > 0).map(d => `<i class="${d[0]}" style="width:${d[2]}%"></i>`).join("");
+    const legend = defs.map(d => `<span class="${d[0]}"><i></i>${d[1]} %${d[2]}</span>`).join("");
+    return `<section class="fm-card ufuk-stress-card" aria-label="Stres dağılımı">
+      <div class="ufuk-stress-head"><strong>${avg != null ? `Günlük ortalama · ${avg}${tone ? " (" + tone + ")" : ""}` : "Stres dağılımı"}</strong><span>${e(meta)}</span></div>
+      <div class="ufuk-stress-bar" role="img" aria-label="Dinlenme ${zones[0]}%, Düşük ${zones[1]}%, Orta ${zones[2]}%, Yüksek ${zones[3]}%">${bar}</div>
+      <div class="ufuk-stress-legend">${legend}</div>
+    </section>`;
   }
   function heart() {
     if (!tab) return metric("hr");
