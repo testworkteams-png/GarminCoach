@@ -123,8 +123,13 @@
     const l = layout(s);
     if (!profile) return profile;
     if (window.VitalArcFresh?.active()) {
-      const selected = l?.fresh_vitals || l?.vitals;
-      profile = { ...profile, vitalKeys: fitVitals(selected?.length ? selected : profile.vitalKeys?.slice(0,4)) };
+      if (isUfuk()) {
+        const selected = Array.isArray(l?.ufuk_vitals) && l.ufuk_vitals.length ? l.ufuk_vitals : null;
+        profile = { ...profile, vitalKeys: selected ? fitVitals(selected, true) : ufukDefaultVitals(s) };
+      } else {
+        const selected = l?.fresh_vitals || l?.vitals;
+        profile = { ...profile, vitalKeys: fitVitals(selected?.length ? selected : profile.vitalKeys?.slice(0,4)) };
+      }
       if (!l?.order?.length && document.documentElement.hasAttribute("data-ufuk")) {
         profile.orders = dengeOrders(profile);
       }
@@ -231,13 +236,19 @@
     return true;
   }
   // Seçimi desteklenenlerle sınırlar, eksik kalırsa uygun metriklerle 4'e tamamlar.
-  function fitVitals(list) {
+  function fitVitals(list, horizonMode = false) {
     const out = (Array.isArray(list) ? list : []).filter((k, i, a) => VIT_KEYS.includes(k) && vitalSupported(k) && a.indexOf(k) === i).slice(0, window.VitalArcFresh?.active() ? 6 : 4);
-    for (const k of ["sleep", "hr", "today_live", "hrv", "resp_spo2", "bb", "stress", "bp"]) {
+    const fill = horizonMode ? UFUK_FILL_ORDER : ["sleep", "hr", "today_live", "hrv", "resp_spo2", "bb", "stress", "bp"];
+    for (const k of fill) {
       if (out.length >= 4) break;
       if (!out.includes(k) && vitalSupported(k)) out.push(k);
     }
     return out;
+  }
+  function ufukDefaultVitals(s = settings()) {
+    const hasBp = Boolean(C().getLatestSummary?.()?.bp?.hasData);
+    const base = hasBp ? ["today_live", "hr", "hrv", "bp"] : ["today_live", "hr", "hrv", "stress"];
+    return fitVitals(base, true);
   }
 
   function currentDraft() {
@@ -245,13 +256,17 @@
     const l = layout(s);
     const prof = autoProfile();
     const autoOrder = autoOrderOf(prof);
-    const favorites = (window.VitalArcFresh?.active() && l?.fresh_vitals) || l?.vitals;
+    const favorites = isUfuk()
+      ? (Array.isArray(l?.ufuk_vitals) && l.ufuk_vitals.length ? l.ufuk_vitals : null)
+      : ((window.VitalArcFresh?.active() && l?.fresh_vitals) || l?.vitals);
     return {
       preset: l?.preset || null,
       sizes: cleanSizes(l?.sizes),
       order: cleanOrder(l?.order?.length ? l.order : autoOrder),
       hidden: Array.isArray(l?.hidden) ? l.hidden.filter((k) => SEC_KEYS.includes(k)) : [],
-      vitals: fitVitals(favorites?.length ? favorites : prof.vitalKeys?.slice(0,4)),
+      vitals: isUfuk()
+        ? (favorites ? fitVitals(favorites, true) : ufukDefaultVitals(s))
+        : fitVitals(favorites?.length ? favorites : prof.vitalKeys?.slice(0,4)),
       widgets: Array.isArray(l?.widgets) ? l.widgets.slice() : null,
       ribbon: l?.ribbon === "compact" ? "compact" : null,
     };
@@ -261,7 +276,8 @@
     return (window.VitalArcWidgets?.WIDGETS || []).map((w) => w.key);
   }
 
-  const UFUK_FILL_ORDER = ["hrv", "bp", "hr", "stress", "resp_spo2", "ecg", "sleep", "bb", "today_live"];
+  const UFUK_TOP_VITALS = new Set(["sleep", "bb"]);
+  const UFUK_FILL_ORDER = ["today_live", "hr", "hrv", "stress", "bp", "resp_spo2", "ecg", "sleep", "bb"];
   function vitalLabel(key) {
     const v = VITALS.find((x) => x.key === key);
     if (!v) return key;
@@ -309,12 +325,13 @@
     const miniItems = chosen
       .map((k, i) => `<span class="ufuk-vm-mini-item" data-vm-key="${esc(k)}"><i class="ufuk-vm-dot" data-vm-dot="${esc(k)}" aria-hidden="true"></i><b>${i + 1}</b> ${esc(shortName(k))}</span>`)
       .join("");
+    const topTag = (k) => UFUK_TOP_VITALS.has(k) ? `<em class="ufuk-vm-top-tag">Üst halkada</em>` : "";
     const selRows = chosen
       .map((k, i) => `<li class="ufuk-vm-row" data-vm-key="${esc(k)}">
         <span class="ufuk-vm-handle" data-hl-vital-handle="1" aria-label="Sürükle" role="button" tabindex="-1">⋮⋮</span>
         <span class="ufuk-vm-num">${i + 1}</span>
         <span class="ufuk-vm-ico" data-vm-ico="${esc(k)}" aria-hidden="true">${ico(k)}</span>
-        <span class="ufuk-vm-info"><strong>${esc(vitalLabel(k))}</strong><small>${esc(vitalSummary(k))}</small></span>
+        <span class="ufuk-vm-info"><strong>${esc(vitalLabel(k))}${topTag(k)}</strong><small>${esc(vitalSummary(k))}</small></span>
         <span class="ufuk-vm-ctrls">
           <button type="button" class="ufuk-vm-ctrl" data-hl-act="vital-up" data-hl-key="${esc(k)}" ${i === 0 ? "disabled" : ""} aria-label="Yukarı">↑</button>
           <button type="button" class="ufuk-vm-ctrl" data-hl-act="vital-down" data-hl-key="${esc(k)}" ${i === chosen.length - 1 ? "disabled" : ""} aria-label="Aşağı">↓</button>
@@ -325,7 +342,7 @@
     const availRows = available
       .map((k) => `<div class="ufuk-vm-avail-row" data-vm-key="${esc(k)}">
         <span class="ufuk-vm-ico" data-vm-ico="${esc(k)}" aria-hidden="true">${ico(k)}</span>
-        <span class="ufuk-vm-info"><strong>${esc(vitalLabel(k))}</strong><small>${esc(vitalSummary(k))}</small></span>
+        <span class="ufuk-vm-info"><strong>${esc(vitalLabel(k))}${topTag(k)}</strong><small>${esc(vitalSummary(k))}</small></span>
         <button type="button" class="ufuk-vm-add" data-hl-act="vital" data-hl-key="${esc(k)}" aria-pressed="false"${isFull ? ' data-full="1"' : ""}>+ Ekle</button>
       </div>`)
       .join("");
@@ -443,10 +460,13 @@
     const sb = C().getSb?.();
     const uid = C().getAuth?.()?.userId;
     if (!sb || !uid) throw new Error("Oturum bulunamadı.");
-    if (!restore && value && window.VitalArcFresh?.active()) {
-      value = { ...value, fresh_vitals:value.vitals, vitals:layout(settings())?.vitals ?? null };
-    } else if (!restore && value && layout(settings())?.fresh_vitals) {
-      value = { ...value, fresh_vitals:layout(settings()).fresh_vitals };
+    if (!restore && value && isUfuk()) {
+      value = { ...value, ufuk_vitals: value.vitals, fresh_vitals: layout(settings())?.fresh_vitals ?? null, vitals: layout(settings())?.vitals ?? null };
+    } else if (!restore && value && window.VitalArcFresh?.active()) {
+      value = { ...value, fresh_vitals: value.vitals, vitals: layout(settings())?.vitals ?? null, ...(layout(settings())?.ufuk_vitals ? { ufuk_vitals: layout(settings()).ufuk_vitals } : {}) };
+    } else if (!restore && value) {
+      if (layout(settings())?.fresh_vitals) value = { ...value, fresh_vitals: layout(settings()).fresh_vitals };
+      if (layout(settings())?.ufuk_vitals) value = { ...value, ufuk_vitals: layout(settings()).ufuk_vitals };
     }
     const { error } = await sb.from("athlete_settings").update({ home_layout: value }).eq("user_id", uid);
     if (error) throw new Error(error.message || "Kaydedilemedi.");
@@ -469,7 +489,7 @@
     const uid = C().getAuth?.()?.userId;
     try {
       await persist({ ...d, v:1, preset:null, hidden:d.hidden.filter(k => k !== "biometrics"),
-        vitals:fitVitals([key,...d.vitals]), updated_at:new Date().toISOString() });
+        vitals:fitVitals([key,...d.vitals], isUfuk()), updated_at:new Date().toISOString() });
       if (uid !== C().getAuth?.()?.userId) return;
       rerenderHome();
       showUndo("Ölçüm ilk sıraya taşındı.", prev);
@@ -562,7 +582,7 @@
       d.widgets = null;
     } else if (act === "vital-count") {
       if (key === "4") {
-        d.vitals = fitVitals(d.vitals).slice(0, 4);
+        d.vitals = fitVitals(d.vitals, isUfuk()).slice(0, 4);
       } else if (key === "6") {
         const next = d.vitals.filter((k, i, a) => VIT_KEYS.includes(k) && vitalSupported(k) && a.indexOf(k) === i).slice(0, 6);
         for (const k of UFUK_FILL_ORDER) {
@@ -582,7 +602,7 @@
       d.preset = null;
       haptic("light");
     } else if (act === "vital-reset") {
-      d.vitals = fitVitals(autoProfile().vitalKeys?.slice(0, 4));
+      d.vitals = isUfuk() ? ufukDefaultVitals() : fitVitals(autoProfile().vitalKeys?.slice(0, 4));
       d.preset = null;
       haptic("light");
     } else if (act === "vital") {

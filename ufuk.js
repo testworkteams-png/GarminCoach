@@ -48,6 +48,15 @@ window.VitalArcUfuk = (() => {
     else if (event.target.closest("[data-ufuk-open-edit]")) VitalArcHomeLayout.openEdit("metrics");
     else if (event.target.closest("[data-ufuk-simple-off]")) setSimpleHome(false);
   });
+  week?.addEventListener("click", event => {
+    if (horizon.hidden) return;
+    const kind = event.target.closest?.("[data-ufuk-ring]")?.dataset?.ufukRing;
+    if (kind === "sleep" || kind === "bb") {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      window.VitalArcHealthDetail?.open?.(kind);
+    }
+  }, true);
   coachCard?.addEventListener("click", event => {
     if (event.target.closest("[data-ufuk-open-coach]")) {
       openDailyReportView();
@@ -489,14 +498,33 @@ window.VitalArcUfuk = (() => {
       notes.push(subject+" "+(diff ? Math.abs(diff)+" "+unit+" daha "+(diff>0?more:less) : "aynı"));
     }
     const caption = notes.length ? "Önceki 7 güne göre " + notes.join(", ")+"." : "Günlük hazırlık puanını ve son 7 günü incele.";
+    const sleepSec = Number.isFinite(today?.sleep_seconds) && today.sleep_seconds > 0 ? today.sleep_seconds : null;
+    const sleepText = sleepSec ? fmtSleepHoursCompact(sleepSec).replace("s ", " sa ").replace("dk", " dk") : null;
     const sleepScore = Number.isFinite(today?.sleep_score) && today.sleep_score > 0 ? Math.round(today.sleep_score) : null;
+    let sleepVal = "—", sleepPct = 0, sleepSub = "Veri yok", sleepCompact = false;
+    if (sleepScore != null) {
+      sleepVal = String(sleepScore);
+      sleepPct = sleepScore;
+      sleepSub = sleepText || "Skor";
+    } else if (sleepSec != null) {
+      const totalMin = Math.round(sleepSec / 60);
+      const h = Math.floor(totalMin / 60);
+      const m = totalMin % 60;
+      sleepVal = m ? `${h}s ${m}d` : `${h} sa`;
+      sleepCompact = true;
+      const goalH = Math.max(4, Number(state.settings?.sleep_goal_hours) || 8);
+      sleepPct = Math.min(100, Math.round((sleepSec / (goalH * 3600)) * 100));
+      sleepSub = `Hedef ${goalH} sa`;
+    }
     const bbRaw = today?.raw_payload?.telemetry_extra?.bb_current ?? today?.body_battery_max;
     const energyScore = bbRaw != null && Number.isFinite(Number(bbRaw)) && Number(bbRaw) > 0 ? Math.round(Number(bbRaw)) : null;
-    const ringHtml = (val, label, mod) => {
-      const clamped = val == null ? 0 : Math.min(100, Math.max(0, val));
-      return `<span class="ufuk-ring-item"><span class="ufuk-ring ${mod}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="${clamped} 100"/></svg><strong>${val == null ? "—" : val}</strong></span><span class="ufuk-ring-lbl">${escapeHtml(label)}</span></span>`;
+    const bbMax = Number.isFinite(Number(today?.body_battery_max)) && Number(today.body_battery_max) > 0 ? Math.round(Number(today.body_battery_max)) : null;
+    const energySub = bbMax ? `Sabah ${bbMax}` : (energyScore != null ? "Canlı" : "Veri yok");
+    const ringHtml = (kind, val, pct, label, sub, mod, compact = false) => {
+      const clamped = Math.min(100, Math.max(0, Number(pct) || 0));
+      return `<span class="ufuk-ring-item" data-ufuk-ring="${escapeHtml(kind)}"><span class="ufuk-ring ${mod}${compact ? " is-compact" : ""}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="${clamped} 100"/></svg><strong>${escapeHtml(val)}</strong></span><span class="ufuk-ring-lbl">${escapeHtml(label)}</span><span class="ufuk-ring-sub">${escapeHtml(sub)}</span></span>`;
     };
-    week.innerHTML = `<span class="ufuk-rings">${ringHtml(score, "Hazırlık", "is-readiness")}${ringHtml(sleepScore, "Uyku", "is-sleep")}${ringHtml(energyScore, "Vital Enerji", "is-energy")}</span>`;
+    week.innerHTML = `<span class="ufuk-rings">${ringHtml("readiness", String(score), score, "Hazırlık ›", status, "is-readiness")}${ringHtml("sleep", sleepVal, sleepPct, "Uyku ›", sleepSub, "is-sleep", sleepCompact)}${ringHtml("bb", energyScore == null ? "—" : String(energyScore), energyScore ?? 0, "Vital Enerji ›", energySub, "is-energy")}</span>`;
     week.setAttribute("aria-label", "Hazırlık "+score+". "+status+". "+caption+" Ayrıntıları aç");
     if (coachCard) {
       const srcs = detectSources(today);

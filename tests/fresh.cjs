@@ -93,8 +93,14 @@ const fs = require("node:fs");
       effects.click();
       check(document.documentElement.hasAttribute("data-ufuk") && GarminThemeEngine.isCalmMode() === calm, "efekt sonrası tema");
       check(!sleep.textContent.includes("ortalama"), "eksik gece");
+      // v436: Horizon varsayılanında sleep Ölçümlerim'de tekrarlanmaz; kullanıcı seçtiğinde eksik gece boşluğu korunmalı.
+      const prevHomeLayout = state.settings.home_layout;
+      state.settings.home_layout = { ufuk_vitals: ["today_live", "sleep", "hr", "resp_spo2"] };
+      renderDashboard();
       const bars = document.querySelectorAll('#home-vitals-strip [data-vital="sleep"] rect');
       check(bars.length === 6 && bars[3].getAttribute("x") === "72", "uyku grafiğinde eksik gece boş kalır");
+      state.settings.home_layout = prevHomeLayout;
+      renderDashboard();
       const scene = document.getElementById("ufuk-scene");
       const header = document.getElementById("telemetry-ribbon");
       const oldWeather = GarminThemeEngine.getLiveWeather, oldHour = getIstanbulHour;
@@ -970,6 +976,65 @@ const fs = require("node:fs");
         } finally {
           state.activities = savedActs;
           if (document.getElementById("fh-detail").open) document.getElementById("fh-detail").close();
+        }
+        // v436 · Horizon Bugün: tekrarsız Ölçümlerim varsayılanı ve ayrı tıklanabilir 3 halka
+        const savedLayout436 = state.settings.home_layout ?? null;
+        const savedFrom436 = sb.from;
+        let persisted436 = null;
+        sb.from = (tbl) => tbl === "athlete_settings"
+          ? { update: (patch) => { persisted436 = patch?.home_layout ?? null; return { eq: async () => ({ error: null }) }; } }
+          : savedFrom436.call(sb, tbl);
+        try {
+          state.settings.home_layout = null;
+          window.openProfileTab("dashboard");
+          renderDashboard();
+          const defKeys = [...document.querySelectorAll("#home-vitals-strip [data-vital]")].map((el) => el.dataset.vital);
+          check(!defKeys.includes("sleep") && !defKeys.includes("bb"), "v436 Ölçümlerim'de sleep/bb tekrarlanmaz: " + defKeys.join());
+          check(defKeys.includes("today_live") && defKeys.includes("hr") && defKeys.includes("hrv"), "v436 varsayılan vitaller: " + defKeys.join());
+
+          const dDay = getIstanbulTodayIso();
+          VitalArcFresh.week([{ log_date: dDay, readiness_score: 84, sleep_seconds: 26640, body_battery_max: 92, rhr: 55, steps: 6400 }]);
+          const rLbls = [...document.querySelectorAll("#fresh-week .ufuk-ring-lbl")].map((el) => el.textContent);
+          check(rLbls.join("|") === "Hazırlık ›|Uyku ›|Vital Enerji ›", "v436 3 halka etiketi: " + rLbls.join("|"));
+          const sleepRing = document.querySelector('#fresh-week [data-ufuk-ring="sleep"]');
+          const bbRing = document.querySelector('#fresh-week [data-ufuk-ring="bb"]');
+          const rdyRing = document.querySelector('#fresh-week [data-ufuk-ring="readiness"]');
+          check(sleepRing.querySelector("strong").textContent === "7s 24d" && sleepRing.querySelector(".ufuk-ring-sub").textContent === "Hedef 8 sa", "v436 uyku süresi halkası");
+          check(bbRing.querySelector(".ufuk-ring-sub").textContent === "Sabah 92", "v436 enerji sabah alt yazısı");
+          check(rdyRing.querySelector(".ufuk-ring-sub").textContent.length > 0, "v436 hazırlık alt yazısı");
+
+          // sleep_score varsa puan + süre alt yazısı
+          VitalArcFresh.week([{ log_date: dDay, readiness_score: 84, sleep_score: 85, sleep_seconds: 26640, body_battery_max: 92 }]);
+          check(document.querySelector('#fresh-week [data-ufuk-ring="sleep"] strong').textContent === "85", "v436 uyku puanı");
+          check(document.querySelector('#fresh-week [data-ufuk-ring="sleep"] .ufuk-ring-sub').textContent === "7 sa 24 dk", "v436 uyku puanı alt süresi");
+
+          // Ayrı tıklama hedefleri
+          const wkDlg = document.getElementById("fresh-week-detail");
+          const fhDlg = document.getElementById("fh-detail");
+          document.querySelector('#fresh-week [data-ufuk-ring="sleep"]').click();
+          check(fhDlg.open && !wkDlg.open && fhDlg.querySelector("#fh-title")?.textContent.includes("Uyku"), "v436 uyku halkası detay açar");
+          fhDlg.close();
+          document.querySelector('#fresh-week [data-ufuk-ring="bb"]').click();
+          check(fhDlg.open && !wkDlg.open && fhDlg.querySelector("#fh-title")?.textContent.includes("Vital Enerji"), "v436 enerji halkası detay açar");
+          fhDlg.close();
+          document.querySelector('#fresh-week [data-ufuk-ring="readiness"]').click();
+          check(wkDlg.open, "v436 hazırlık halkası haftalık detayı açar");
+          wkDlg.close();
+
+          // Düzenle içinde "Üst halkada" rozeti ve ufuk_vitals kaydı
+          document.getElementById("ufuk-edit").click();
+          const sleepTag = document.querySelector('#hle-overlay [data-vm-key="sleep"] .ufuk-vm-top-tag');
+          const bbTag = document.querySelector('#hle-overlay [data-vm-key="bb"] .ufuk-vm-top-tag');
+          check(sleepTag?.textContent === "Üst halkada" && bbTag?.textContent === "Üst halkada", "v436 Üst halkada rozeti");
+          document.querySelector('[data-hle-act="done"]').click();
+          await new Promise((r) => setTimeout(r, 40));
+          check(Array.isArray(persisted436?.ufuk_vitals) && !persisted436.ufuk_vitals.includes("sleep") && !persisted436.ufuk_vitals.includes("bb"), "v436 ufuk_vitals ayrı kaydedilir");
+          VitalArcHomeLayout.closeEdit();
+        } finally {
+          sb.from = savedFrom436;
+          state.settings.home_layout = savedLayout436;
+          if (document.getElementById("fh-detail").open) document.getElementById("fh-detail").close();
+          if (document.getElementById("fresh-week-detail").open) document.getElementById("fresh-week-detail").close();
         }
       } finally {
         state.settings.watch_brand = savedBrand;

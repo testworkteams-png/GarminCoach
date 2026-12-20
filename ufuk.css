@@ -438,15 +438,20 @@ html[data-ufuk] #telemetry-ribbon.ribbon-compact:has(~ #tab-dashboard.active) #u
 #ufuk-horizon #fresh-week .ufuk-summary { flex:1; text-align:left; font:400 .82rem/1.4 var(--font-display); color:inherit; overflow-wrap:anywhere; }
 #ufuk-horizon .ufuk-summary strong { display:block; font-size:1.22rem; letter-spacing:-.035em; margin-bottom:5px; }
 .ufuk-rings { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(6px,2.5vw,14px); width:100%; justify-items:center; }
-.ufuk-ring-item { display:flex; flex-direction:column; align-items:center; gap:6px; min-width:0; max-width:100%; }
+.ufuk-ring-item { display:flex; flex-direction:column; align-items:center; gap:3px; min-width:0; max-width:100%; cursor:pointer; }
+.ufuk-ring-item:active { transform:scale(.97); }
+@media (prefers-reduced-motion: reduce) { .ufuk-ring-item:active { transform:none; } }
 .ufuk-ring { display:flex; flex-direction:column; align-items:center; justify-content:center; width:clamp(58px,19vw,78px); aspect-ratio:1; position:relative; font-size:.74rem; flex:none; }
 .ufuk-ring strong { font-size:clamp(1.35rem,5.6vw,1.75rem); line-height:1.05; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+.ufuk-ring.is-compact strong { font-size:clamp(.92rem,3.6vw,1.12rem); letter-spacing:-.03em; white-space:nowrap; }
 .ufuk-ring svg { position:absolute; inset:0; width:100%; fill:none; stroke:var(--sky-accent); stroke-width:6.5; transform:rotate(-90deg); stroke-linecap:round; }
 .ufuk-ring.is-readiness svg { stroke:var(--sky-accent); }
 .ufuk-ring.is-sleep svg { stroke:var(--sea-blue); }
 .ufuk-ring.is-energy svg { stroke:var(--ufuk-energy); }
 .ufuk-ring circle:first-child { opacity:.24; }
 .ufuk-ring-lbl { font:600 clamp(.7rem,2.9vw,.8rem)/1.2 var(--font-display); color:var(--sky-ink); text-align:center; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ufuk-ring-sub { font:400 clamp(.65rem,2.5vw,.72rem)/1.15 var(--font-display); color:var(--sky-ink); opacity:.76; text-align:center; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ufuk-vm-top-tag { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:999px; font:600 .64rem/1.3 var(--font-display); font-style:normal; background:color-mix(in srgb,var(--sea-accent) 14%,transparent); color:var(--sea-accent); vertical-align:middle; }
 html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] {
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:0; background:transparent;
 }
