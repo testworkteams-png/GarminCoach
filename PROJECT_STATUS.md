@@ -52,13 +52,13 @@
 
 **D · Figma telefon prototipi — hesap değişimi için devir** — [13 · D · Telefon prototipi](https://www.figma.com/design/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?node-id=57-5997) sayfasında devam et. [Açık başlangıç](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=57%3A5997&node-id=57-5998&scaling=scale-down&hide-ui=1) · [Koyu başlangıç](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=57%3A5997&node-id=57-8112&scaling=scale-down&hide-ui=1). Özgün Ufuk ve 12. sayfadaki alternatifleri koru. D yalnızca Figma'da, uygulamaya aktarılmadı. **262 telefon çerçevesi** (61 bağlı çift + 70 taslak çift). İlk 61 çiftin son tamamlanan ekranı Rekorlar `63:8190 / 63:9913`. Figma ve Mobbin erişimi doğrulandı.
 
-**20 Aralık · Antigravity devri — Horizon `v437` canlıda (`d2ce369`, yalnız sahip hesabında).** Kullanıcı kalıcı talimatı: *"Horizon'da yapılan tüm geçişler 2. bir talimat gelene kadar acil geçilecektir"* (her seferinde yerel Mac onayı kullanıcıdan alınır).
+**20 Aralık · Antigravity devri — Yerel `v438` (GPS'siz antrenman kartlarında branşa özel sağ kenar sembolleri) hazır; canlı hâlâ `v437` (`d2ce369`).** Kullanıcı kalıcı talimatı: *"Horizon'da yapılan tüm geçişler 2. bir talimat gelene kadar acil geçilecektir"* (her seferinde yerel Mac onayı kullanıcıdan alınır).
 
+- **Yerel Horizon `v438`** — `fresh-sport.js`, `ufuk.css`: GPS'li kartlardaki `.ufuk-route-edge` estetiğinin aynısı, GPS'siz etkinlikler için branşa özel ince çizgili SVG sembolleriyle (`.has-art` + `.ufuk-sport-edge`: `meditation`, `breathwork`, `yoga`, `cycling`, `rowing`, `strength`, `swim`, `run`, `walk`, `cardio`, `other`) eklendi (`Özet`, `Geçmiş`, `Rekorlar`). Fresh/Profesyonel ve `.has-route` korundu. `sw.js` / `app-updater.js` → `v438`.
 - **Canlı doğrulama (`v437`)** — Chrome `412 × 839` açık ve koyu temada sentetik oturumla 16/16 görünüm sıfır taşma ve sıfır hata ile doğrulandı. Pages (`50679615055`) ve VitalArc Tests (`50679616332`) başarılı; canlı `sw.js` (`vitalarc-shell-v437`) ve 5/5 değişen dosya SHA-256 eşleşmesi doğrulandı.
-- **Kapsam (`v437`)** — `index.html`, `app.js`, `ufuk.css`: Figma D'de onaylanan Alternatif A (Bevel + komoot) `Horizon`'a aktarıldı. Bağışıklık radarı kapalıda `% · durum` + gerçek ölçüm çipleri (`Nabız / HRV / SpO₂ / Isı`), açıkta 4 seviyeli çubuk + dikey baz kapsüllü 2 sütunlu kartlar (180° kadran Horizon'da gizli). Yürüyüş ve hava kapalıda `En iyi HH:00` hapı + kısa giyim özeti, açıkta komoot tarzı giyim kartı, vurgulu en iyi saat sütunu ve 2×2 matris. Fresh/Profesyonel korundu.
 - **Önceki canlı (`v436`, `265ef23` · `v435`, `8be2a77`)** — Bugün tekrarsız üst 3 halka (`Hazırlık ›`, `Uyku ›`, `Vital Enerji ›`) + `ufuk_vitals`, Faz A–D.
 - **Figma D prototipi** — `286` çerçeve + `D · Alternatif A Önizleme` panosu (`288:43279`), `F301` ve `9 Açık hava` güncellendi.
-- **Bekleyen tek kontrol** — Fiziksel Samsung telefonda canlı `v437` saha doğrulaması. Kullanıcı kısa Türkçe yanıt istiyor.
+- **Bekleyenler** — `v438` acil web yayını ve fiziksel Samsung saha doğrulaması. Kullanıcı kısa Türkçe yanıt istiyor.
 
 - Açık / koyu düğümleri — Bugün `57:5998 / 57:8112`, Antrenman `57:7022 / 57:9136`, Hızlı Ekle `57:7619 / 57:9733`, Sağlık `57:7131 / 57:9245`, Mücadele `57:7738 / 57:9852`, Kürsü `67:9147 / 67:9868`, Sen `57:7827 / 57:9941`, Hedeflerim `57:7943 / 57:10057`.
 - 106'dan sonra eklenen çiftler — Koşu detayı `101:12041 / 101:12541`, Cihazlarım `200:16421 / 200:16737`, Raporlar ve kayıtlar `203:16671 / 203:16987`, Kişiselleştirme `206:16921 / 206:17237`. Koşu Antrenman Yükü'ne, son üçü Sen'e bağlı.
@@ -1055,6 +1055,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **21 Aralık 2026 · Yerel v438 · Horizon GPS'siz antrenman kartlarına branşa özel sağ kenar sembolleri** — `fresh-sport.js` (`sportEdgeArt`) ve `ufuk.css` (`.has-art` + `.ufuk-sport-edge`) ile meditasyon, nefes, yoga, kapalı bisiklet, kürek, kuvvet, yüzme, koşu bandı, yürüyüş, kardiyo ve diğer GPS'siz etkinliklere sağ kenarda ince çizgili SVG semboller eklendi. `.has-route` ve Fresh/Profesyonel korundu. `sw.js` / `app-updater.js` → `v438`. Acil web yayını sırada.
 
 - **20 Aralık 2026 · Canlı v437 · Horizon Bağışıklık Radarı ve Yürüyüş & Hava (Alternatif A · acil web yayını)** — `d2ce369` Mac onayıyla canlıya alındı. Pages `50679615055` ve VitalArc Tests `50679616332` başarılı. Canlı `sw.js` (`vitalarc-shell-v437`), `app-updater.js`, `index.html`, `app.js` ve `ufuk.css` SHA-256 değerleri (`5/5`) Git ile eşleşti. APK, Edge ve SQL değişmedi. Fiziksel Samsung saha kontrolü bekliyor.
 

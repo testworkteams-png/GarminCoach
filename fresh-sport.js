@@ -33,16 +33,94 @@ window.VitalArcSport = (() => {
     return fmtPaceMinKm(t,d);
   };
   const stamp = a => fmtIstanbulDateTime(a.start_time_local) + " · " + source(a);
+  const sportEdgeArt = a => {
+    const t = String(a?.activity_type || "").toLowerCase();
+    const n = String(a?.activity_name || "").toLowerCase();
+    const has = (re) => re.test(t) || re.test(n);
+    let kind = "other", tone = "accent", body = "";
+    if (has(/meditat|meditasyon|mindful/)) {
+      kind = "meditation"; tone = "mindful";
+      body = '<circle class="ufuk-se-bg" cx="68" cy="40" r="26"/><circle class="ufuk-se-bg" cx="68" cy="40" r="18"/>'
+        + '<path class="ufuk-se-glow" d="M68 20c5 8 5 18 0 26-5-8-5-18 0-26Zm0 26c9-4 17-3 22 4-8 4-16 3-22-4Zm0 0c-9-4-17-3-22 4 8 4 16 3 22-4Z"/>'
+        + '<path class="ufuk-se-line" d="M68 20c5 8 5 18 0 26-5-8-5-18 0-26Zm0 26c9-4 17-3 22 4-8 4-16 3-22-4Zm0 0c-9-4-17-3-22 4 8 4 16 3 22-4Z"/>'
+        + '<path class="ufuk-se-line" d="M48 56q20-6 40 0"/>'
+        + '<circle class="ufuk-se-dot" cx="68" cy="46" r="2.6"/>';
+    } else if (has(/breath|nefes/)) {
+      kind = "breathwork"; tone = "mindful";
+      body = '<circle class="ufuk-se-bg" cx="68" cy="38" r="24"/>'
+        + '<path class="ufuk-se-glow" d="M36 28c10-10 22-10 32 0s22 10 32 0M36 39c10-10 22-10 32 0s22 10 32 0M36 50c10-10 22-10 32 0s22 10 32 0"/>'
+        + '<path class="ufuk-se-line" d="M36 28c10-10 22-10 32 0s22 10 32 0M36 39c10-10 22-10 32 0s22 10 32 0M36 50c10-10 22-10 32 0s22 10 32 0"/>'
+        + '<circle class="ufuk-se-dot" cx="68" cy="39" r="2.6"/>';
+    } else if (has(/yoga|pilates|stretch|esneme|mobility/)) {
+      kind = "yoga"; tone = "mindful";
+      body = '<path class="ufuk-se-bg" d="M28 54h80"/><path class="ufuk-se-bg" d="M42 54a26 26 0 0 1 52 0"/>'
+        + '<path class="ufuk-se-glow" d="M44 50c10-24 38-24 48 0"/>'
+        + '<path class="ufuk-se-line" d="M38 52h60M44 50c10-24 38-24 48 0M68 24v28"/>'
+        + '<circle class="ufuk-se-dot" cx="68" cy="24" r="2.6"/>';
+    } else if (has(/cycling|virtual_ride|bike|spin|bisiklet/)) {
+      kind = "cycling"; tone = "accent";
+      body = '<path class="ufuk-se-bg" d="M24 56h82"/><circle class="ufuk-se-bg" cx="72" cy="40" r="24"/>'
+        + '<path class="ufuk-se-glow" d="M72 20a20 20 0 1 0 0 40 20 20 0 0 0 0-40Z"/>'
+        + '<circle class="ufuk-se-line" cx="72" cy="40" r="19"/>'
+        + '<path class="ufuk-se-line" d="M72 21v38M53 40h38M58.5 26.5l27 27M85.5 26.5l-27 27M34 32h14M28 42h16"/>'
+        + '<path class="ufuk-se-line" d="M72 40l10 8"/>'
+        + '<circle class="ufuk-se-dot" cx="82" cy="48" r="2.8"/>';
+    } else if (has(/rowing|kürek|kurek/)) {
+      kind = "rowing"; tone = "energy";
+      body = '<path class="ufuk-se-bg" d="M28 50c10-5 20-5 30 0s20 5 30 0 16-5 20-2"/>'
+        + '<path class="ufuk-se-glow" d="M44 56l44-34"/>'
+        + '<path class="ufuk-se-line" d="M32 52c9-4 18-4 27 0s18 4 27 0 14-4 18-2M36 60c8-3 16-3 24 0s16 3 24 0"/>'
+        + '<path class="ufuk-se-line" d="M44 56l40-31M82 22c7-5 14-4 15 1s-3 10-10 12l-6-4"/>'
+        + '<circle class="ufuk-se-dot" cx="95" cy="24" r="2.6"/>';
+    } else if (has(/strength|weight|kuvvet|dumbbell|barbell|ağırlık/)) {
+      kind = "strength"; tone = "accent";
+      body = '<path class="ufuk-se-bg" d="M26 38h84"/>'
+        + '<path class="ufuk-se-glow" d="M46 38h44"/>'
+        + '<path class="ufuk-se-line" d="M36 28v20M44 22v32M92 22v32M100 28v20M44 38h48"/>'
+        + '<circle class="ufuk-se-dot" cx="68" cy="38" r="2.6"/>';
+    } else if (has(/swim|yüzme|yuzme|pool/)) {
+      kind = "swim"; tone = "swim";
+      body = '<path class="ufuk-se-bg" d="M26 26c12-6 24-6 36 0s24 6 36 0"/>'
+        + '<path class="ufuk-se-glow" d="M28 40c12-7 24-7 36 0s24 7 36 0"/>'
+        + '<path class="ufuk-se-line" d="M28 40c12-7 24-7 36 0s24 7 36 0M28 52c12-7 24-7 36 0s24 7 36 0M52 34c8-14 22-14 30-4"/>'
+        + '<circle class="ufuk-se-dot" cx="84" cy="26" r="2.6"/>';
+    } else if (has(/treadmill|indoor_run|running|koşu|kosu/)) {
+      kind = "run"; tone = "accent";
+      body = '<path class="ufuk-se-bg" d="M28 56h80"/>'
+        + '<path class="ufuk-se-glow" d="M38 50l54-12"/>'
+        + '<path class="ufuk-se-line" d="M36 52l56-13a5 5 0 0 1 2 9.5L40 58M32 34h16M26 42h14M66 42l8-18h10"/>'
+        + '<circle class="ufuk-se-dot" cx="92" cy="43" r="2.6"/>';
+    } else if (has(/walk|hik|yürüyüş|yuruyus/)) {
+      kind = "walk"; tone = "accent";
+      body = '<path class="ufuk-se-bg" d="M24 54l22-18 18 12 20-20 24 26"/>'
+        + '<path class="ufuk-se-glow" d="M32 54c14-14 26-8 38-18s18-12 28-10"/>'
+        + '<path class="ufuk-se-line" stroke-dasharray="3 4" d="M32 54c14-14 26-8 38-18s18-12 28-10"/>'
+        + '<circle class="ufuk-se-dot" cx="98" cy="26" r="2.6"/>';
+    } else if (has(/elliptical|hiit|cardio|fitness|eliptik|kardiyo/)) {
+      kind = "cardio"; tone = "energy";
+      body = '<path class="ufuk-se-bg" d="M26 40h84"/>'
+        + '<path class="ufuk-se-glow" d="M30 40h18l8-18 12 34 10-24 8 8h20"/>'
+        + '<path class="ufuk-se-line" d="M30 40h18l8-18 12 34 10-24 8 8h20"/>'
+        + '<circle class="ufuk-se-dot" cx="56" cy="22" r="2.6"/>';
+    } else {
+      body = '<circle class="ufuk-se-bg" cx="68" cy="39" r="24"/>'
+        + '<path class="ufuk-se-glow" d="M40 50a30 30 0 0 1 56 0"/>'
+        + '<path class="ufuk-se-line" d="M40 50a30 30 0 0 1 56 0M52 50a18 18 0 0 1 32 0"/>'
+        + '<circle class="ufuk-se-dot" cx="68" cy="20" r="2.6"/>';
+    }
+    return `<span class="ufuk-sport-edge" data-art="${kind}" data-tone="${tone}" aria-hidden="true"><svg viewBox="0 0 120 76" preserveAspectRatio="xMidYMid meet" fill="none" stroke-linecap="round" stroke-linejoin="round">${body}</svg></span>`;
+  };
   const sessions = items => {
     const ufuk = isUfuk();
     if (ufuk && items.length) window.ensureMissingRoutePreviews?.(items);
     return items.map(a => {
       const pts = window.getActivityRoutePoints ? window.getActivityRoutePoints(a) : (a.route_preview || a.time_series?.route);
       const mini = window.renderMiniRouteSvg?.(pts, ufuk ? { edge: true } : null) || "";
-      return `<button class="fs-session${mini ? " has-route" : ""}" type="button" data-fs="session" data-val="${esc(a.activity_id)}">
+      const art = ufuk && !mini ? sportEdgeArt(a) : "";
+      return `<button class="fs-session${mini ? " has-route" : art ? " has-art" : ""}" type="button" data-fs="session" data-val="${esc(a.activity_id)}">
     <strong>${esc(a.activity_name || label(a))}</strong><small>${esc(stamp(a))}</small>
     <b>${duration(a.duration_seconds)}</b>
-    <span class="fs-session-meta">${esc([a.distance_meters > 0 && distance(a),pace(a),known(a.training_load) && num(a.training_load," puan")].filter(Boolean).join(" · "))}</span>${mini}</button>`;
+    <span class="fs-session-meta">${esc([a.distance_meters > 0 && distance(a),pace(a),known(a.training_load) && num(a.training_load," puan")].filter(Boolean).join(" · "))}</span>${mini || art}</button>`;
     }).join("") || "Seans kaydı yok.";
   };
   let filter = "", selectedDay = "", tomorrow = false, recordFilter = "", waterBusy = false;

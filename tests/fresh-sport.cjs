@@ -59,7 +59,14 @@ module.exports = async page => {
             check(er.right>=cr.right-2 && er.width>=90,"Ufuk kenar hizası "+tab+" "+innerWidth);
             check(sr.right<=er.left+12,"Ufuk metin çakışması "+tab+" "+innerWidth);
           }
-          for (const card of plain) check(!card.querySelector(".ufuk-route-edge"),"GPS siz kart "+tab);
+          for (const card of plain) {
+            check(!card.querySelector(".ufuk-route-edge"),"GPS siz kart "+tab);
+            const art = card.querySelector(".ufuk-sport-edge[data-art]");
+            check(card.classList.contains("has-art") && art && art.querySelector(".ufuk-se-line"),"Ufuk branş sembolü "+tab);
+            const cr = card.getBoundingClientRect(), ar = art.getBoundingClientRect(), sr = card.querySelector("strong").getBoundingClientRect();
+            check(ar.right>=cr.right-2 && ar.width>=90,"Ufuk sembol kenar hizası "+tab+" "+innerWidth);
+            check(sr.right<=ar.left+12,"Ufuk sembol metin çakışması "+tab+" "+innerWidth);
+          }
           check(box.scrollWidth<=box.clientWidth+1,"Ufuk rota taşma "+tab+" "+innerWidth+" "+t);
         }
         switchWorkoutSubTab("overview");
@@ -101,6 +108,7 @@ module.exports = async page => {
     renderWorkouts();
     if (document.querySelector("#fs-workouts .ufuk-duration")) throw Error("Fresh içinde Ufuk grafiği");
     if (document.querySelector("#fs-workouts .ufuk-route-edge")) throw Error("Fresh içinde Ufuk kenar rotası");
+    if (document.querySelector("#fs-workouts .ufuk-sport-edge")) throw Error("Fresh içinde Ufuk branş sembolü");
   });
   for (const width of [320,390,430]) {
     await page.setViewportSize({width,height:844});

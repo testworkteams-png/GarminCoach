@@ -206,25 +206,25 @@ html[data-ufuk] .fs-wk-track i { background: var(--sea-accent); }
 html[data-ufuk] #fs-workouts .fs-picks:has([data-fs="sport"]:only-child) { display: none; }
 html[data-ufuk] .fs-session { background: var(--sea-card); padding: 12px; border-radius: 14px; }
 html[data-ufuk] .fs-session b { color: var(--sea-ink); }
-html[data-family="fresh"][data-ufuk] .fs-session.has-route {
+html[data-family="fresh"][data-ufuk] .fs-session:is(.has-route, .has-art) {
   position: relative; overflow: hidden; min-height: 90px;
   padding: 12px clamp(112px, 33vw, 144px) 12px 14px;
   grid-template-columns: minmax(0, 1fr); align-content: center; gap: 3px;
 }
-html[data-family="fresh"][data-ufuk] .fs-session.has-route > :is(strong, b, small, .fs-session-meta) {
+html[data-family="fresh"][data-ufuk] .fs-session:is(.has-route, .has-art) > :is(strong, b, small, .fs-session-meta) {
   position: relative; z-index: 1; grid-column: 1; min-width: 0;
 }
-html[data-family="fresh"][data-ufuk] .fs-session.has-route > strong {
+html[data-family="fresh"][data-ufuk] .fs-session:is(.has-route, .has-art) > strong {
   order: 1; font-size: .95rem; font-weight: 650; line-height: 1.25; color: var(--sea-ink);
 }
-html[data-family="fresh"][data-ufuk] .fs-session.has-route > b {
+html[data-family="fresh"][data-ufuk] .fs-session:is(.has-route, .has-art) > b {
   order: 2; grid-area: auto; justify-self: start; font-size: .88rem; font-weight: 650;
   color: var(--sea-accent); font-variant-numeric: tabular-nums;
 }
-html[data-family="fresh"][data-ufuk] .fs-session.has-route > .fs-session-meta {
+html[data-family="fresh"][data-ufuk] .fs-session:is(.has-route, .has-art) > .fs-session-meta {
   order: 3; font-size: .8rem; color: var(--sea-ink); opacity: .88;
 }
-html[data-family="fresh"][data-ufuk] .fs-session.has-route > small {
+html[data-family="fresh"][data-ufuk] .fs-session:is(.has-route, .has-art) > small {
   order: 4; font-size: .75rem; color: var(--sea-muted);
 }
 html[data-family="fresh"][data-ufuk] .fs-session.has-route .va-mini-route.ufuk-route-edge {
@@ -255,6 +255,39 @@ html[data-family="fresh"][data-ufuk] .ufuk-route-edge .va-mr-start {
 }
 html[data-family="fresh"][data-ufuk] .ufuk-route-edge .va-mr-end {
   r: 3px; fill: var(--ufuk-energy); stroke: var(--sea-card); stroke-width: 1.25;
+}
+html[data-family="fresh"][data-ufuk] .fs-session.has-art .ufuk-sport-edge {
+  --art-ink: var(--sea-accent);
+  --art-tint: var(--sea-mint);
+  position: absolute; inset: 0 0 0 auto; grid-column: auto; grid-row: auto;
+  width: clamp(110px, 33vw, 142px); height: 100%; border: 0; border-radius: 0;
+  pointer-events: none; z-index: 0;
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--art-tint) 48%, transparent) 38%, color-mix(in srgb, var(--art-tint) 78%, transparent) 100%);
+}
+html[data-family="fresh"][data-ufuk] .fs-session.has-art .ufuk-sport-edge:is([data-tone="mindful"], [data-tone="swim"]) {
+  --art-ink: var(--sea-blue);
+  --art-tint: color-mix(in srgb, var(--sea-blue) 18%, var(--sea-card));
+}
+html[data-family="fresh"][data-ufuk] .fs-session.has-art .ufuk-sport-edge[data-tone="energy"] {
+  --art-ink: var(--ufuk-energy);
+  --art-tint: color-mix(in srgb, var(--ufuk-energy) 16%, var(--sea-card));
+}
+html[data-family="fresh"][data-ufuk] .fs-session.has-art .ufuk-sport-edge svg {
+  width: 100%; height: 100%; display: block;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 20%, #000 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 20%, #000 100%);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-sport-edge .ufuk-se-bg {
+  stroke: var(--art-ink); stroke-width: 1; opacity: .14;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-sport-edge .ufuk-se-glow {
+  stroke: var(--art-ink); stroke-width: 3.6; opacity: .1;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-sport-edge .ufuk-se-line {
+  stroke: var(--art-ink); stroke-width: 1.65; opacity: .9;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-sport-edge .ufuk-se-dot {
+  fill: var(--ufuk-energy); stroke: var(--sea-card); stroke-width: 1.25;
 }
 html[data-family="fresh"][data-ufuk] .fs-best .fs-session {
   border: 1px solid color-mix(in srgb, var(--sea-line) 70%, transparent);
