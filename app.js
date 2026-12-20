@@ -2308,6 +2308,13 @@ function computeImmunityRadar(bios, acts, settings) {
     },
   ];
 
+  const signalChips = [];
+  if (curRhr != null) signalChips.push({ label: "Nabız", ok: !(rhrDelta >= 3) });
+  if (curHrv != null && baseHrv > 0) signalChips.push({ label: "HRV", ok: !(((baseHrv - curHrv) / baseHrv) * 100 >= 12) });
+  if (curSpo2 != null) signalChips.push({ label: "SpO₂", ok: curSpo2 >= (settings?.spo2_warn_threshold ?? 91) });
+  if (curTemp != null) signalChips.push({ label: "Isı", ok: !(curTemp >= Number(settings?.skin_temp_deviation_threshold ?? 0.4)) });
+  if (curResp != null) signalChips.push({ label: "Solunum", ok: !(curResp - baseResp >= 1.2) });
+
   return {
     score,
     level,
@@ -2315,6 +2322,7 @@ function computeImmunityRadar(bios, acts, settings) {
     verdictTitle,
     verdictSub,
     signals,
+    signalChips,
     cards,
     baseDays: hist.length,
     multiDayTrend,
@@ -2466,18 +2474,30 @@ function renderImmunityRadar(s) {
     }
   }
 
+  const immChipsEl = document.getElementById("ufuk-imm-chips");
+  if (immChipsEl) {
+    const list = Array.isArray(radar.signalChips) ? radar.signalChips.slice(0, 4) : [];
+    immChipsEl.hidden = list.length === 0;
+    immChipsEl.innerHTML = list
+      .map((ch) => `<span class="ufuk-imm-chip ${ch.ok ? "is-ok" : "is-warn"}">${escapeHtml(ch.label)} ${ch.ok ? "✓" : "!"}</span>`)
+      .join("");
+  }
+
   const grid = document.getElementById("immunity-cards-grid");
   if (grid) {
     grid.innerHTML = radar.cards
       .map(
         (c) => `
       <div class="immunity-card st-${c.status}">
-        <div class="immunity-card-head">
-          <span class="immunity-card-title">${escapeHtml(c.title)}</span>
-          <span class="immunity-card-dot ${c.status}"></span>
+        <div class="immunity-card-main">
+          <div class="immunity-card-head">
+            <span class="immunity-card-title">${escapeHtml(c.title)}</span>
+            <span class="immunity-card-dot ${c.status}"></span>
+          </div>
+          <div class="immunity-card-val mono">${escapeHtml(c.val)}</div>
+          <div class="immunity-card-sub">${escapeHtml(c.sub)}</div>
         </div>
-        <div class="immunity-card-val mono">${escapeHtml(c.val)}</div>
-        <div class="immunity-card-sub">${escapeHtml(c.sub)}</div>
+        <span class="ufuk-imm-cap st-${c.status}" aria-hidden="true"><i></i><b></b></span>
       </div>`
       )
       .join("");
@@ -3323,7 +3343,21 @@ function renderDashboard() {
   const sumInlineEl = document.getElementById("weather-sum-inline");
   if (sumInlineEl) {
     const roundedCurTemp = Number.isFinite(Number(curTemp)) ? Math.round(Number(curTemp)) : curTemp;
-    sumInlineEl.textContent = `${roundedCurTemp}°C · ${bestSlot ? `En iyi ${bestSlot.hour}` : curAqiMeta.label}`;
+    sumInlineEl.innerHTML = `${escapeHtml(roundedCurTemp)}°C<span class="ufuk-sum-extra"> · ${escapeHtml(bestSlot ? `En iyi ${bestSlot.hour}` : curAqiMeta.label)}</span>`;
+  }
+  const ufukBestPill = document.getElementById("ufuk-weather-best-pill");
+  if (ufukBestPill) {
+    if (bestSlot) {
+      ufukBestPill.textContent = `En iyi ${bestSlot.hour}`;
+      ufukBestPill.hidden = false;
+    } else {
+      ufukBestPill.textContent = "";
+      ufukBestPill.hidden = true;
+    }
+  }
+  const ufukClosedNote = document.getElementById("ufuk-weather-closed-note");
+  if (ufukClosedNote) {
+    ufukClosedNote.textContent = w.clothing_advice || "Hafif katmanlı yürüyüş kıyafeti";
   }
   const bestBanner = document.getElementById("best-walk-slot-banner");
   // v226 — Bugün için 3 adım; v279: gün etiketiyle saklanır (geçen saat gösterilmez).

@@ -52,13 +52,13 @@
 
 **D · Figma telefon prototipi — hesap değişimi için devir** — [13 · D · Telefon prototipi](https://www.figma.com/design/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?node-id=57-5997) sayfasında devam et. [Açık başlangıç](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=57%3A5997&node-id=57-5998&scaling=scale-down&hide-ui=1) · [Koyu başlangıç](https://www.figma.com/proto/hd28qFr8ZESrkqilEiiRJW/VitalArc-Ufuk?page-id=57%3A5997&node-id=57-8112&scaling=scale-down&hide-ui=1). Özgün Ufuk ve 12. sayfadaki alternatifleri koru. D yalnızca Figma'da, uygulamaya aktarılmadı. **262 telefon çerçevesi** (61 bağlı çift + 70 taslak çift). İlk 61 çiftin son tamamlanan ekranı Rekorlar `63:8190 / 63:9913`. Figma ve Mobbin erişimi doğrulandı.
 
-**20 Aralık · Antigravity devri — Horizon `v436` canlıda (`265ef23`, yalnız sahip hesabında).** Acil web yayını Mac onayıyla tamamlandı; `garmin-coach-engine v143` + `APK v1.0.74` + SQL değişmedi. Tema adı **`Horizon`** (`data-ufuk` ve `ufukAllowed()` korundu — diğer hesaplarda Fresh sürer).
+**20 Aralık · Antigravity devri — Yerel `v437` (Bağışıklık Radarı + Yürüyüş & Hava Alternatif A) hazır; canlı hâlâ `v436` (`265ef23`).** Kullanıcı kalıcı talimatı: *"Horizon'da yapılan tüm geçişler 2. bir talimat gelene kadar acil geçilecektir"* (her seferinde yerel Mac onayı kullanıcıdan alınır).
 
+- **Yerel Horizon `v437`** — `index.html`, `app.js`, `ufuk.css`: Figma D'de onaylanan Alternatif A (Bevel + komoot) `Horizon`'a aktarıldı. Bağışıklık radarı kapalıda `% · durum` + gerçek ölçüm çipleri (`Nabız / HRV / SpO₂ / Isı`), açıkta 4 seviyeli çubuk + dikey baz kapsüllü 2 sütunlu kartlar (ağır 180° kadran Horizon'da gizli). Yürüyüş ve hava kapalıda `En iyi HH:00` hapı + kısa giyim özeti, açıkta komoot tarzı giyim kartı, vurgulu en iyi saat sütunu ve 2×2 matris. Fresh/Profesyonel korundu. `sw.js` / `app-updater.js` → `v437`.
 - **Canlı doğrulama (`v436`)** — Chrome `412 × 839` açık ve koyu temada sentetik oturumla 10/10 görünüm sıfır taşma ve sıfır tekrar ile doğrulandı. Pages (`50677585462`) ve VitalArc Tests (`50677587186`) başarılı; canlı `sw.js` (`vitalarc-shell-v436`) ve 5/5 değişen dosya SHA-256 eşleşmesi doğrulandı.
-- **Kapsam (`v436`)** — `ufuk.js` / `ufuk.css`: üst 3 halka (`Hazırlık ›`, `Uyku ›`, `Vital Enerji ›`) alt etiketli ve ayrı tıklanabilir (`Uyku` ve `Vital Enerji` doğrudan kendi detayını açar; `sleep_score` yoksa gerçek süre `7s 27d` / `Hedef 8 sa` gösterilir). `home-layout.js`: Horizon varsayılan `Ölçümlerim` ızgarası `ufuk_vitals` ile tekrarsız (**Adım · Dinlenik nabız · HRV · Tansiyon/Stres**), `Düzenle` listesinde `Uyku`/`Vital Enerji` yanında `Üst halkada` rozeti.
 - **Önceki canlı (`v435`, `8be2a77`)** — Faz A–D (`F303` sabah özeti, `F305` tartı planı, `F306` stres dağılımı, `F113` çapraz bulgu, Mücadele oval pist + Kürsü, `109–111`).
-- **Figma D prototipi** — `286` çerçeve (`143/143` açık + `143/143` koyu), `Bugün` üst 3 halka ve tekrarsız 2×2 `Ölçümlerim` (`Adım · Dinlenik nabız · HRV · Tansiyon (OMRON)`) güncellendi.
-- **Bekleyen tek kontrol** — Fiziksel Samsung telefonda canlı `v436` saha doğrulaması. Kullanıcı kısa Türkçe yanıt istiyor.
+- **Figma D prototipi** — `286` çerçeve + `D · Alternatif A Önizleme` panosu (`288:43279`), `F301` ve `9 Açık hava` güncellendi.
+- **Bekleyenler** — `v437` acil web yayını ve fiziksel Samsung saha doğrulaması. Kullanıcı kısa Türkçe yanıt istiyor.
 
 - Açık / koyu düğümleri — Bugün `57:5998 / 57:8112`, Antrenman `57:7022 / 57:9136`, Hızlı Ekle `57:7619 / 57:9733`, Sağlık `57:7131 / 57:9245`, Mücadele `57:7738 / 57:9852`, Kürsü `67:9147 / 67:9868`, Sen `57:7827 / 57:9941`, Hedeflerim `57:7943 / 57:10057`.
 - 106'dan sonra eklenen çiftler — Koşu detayı `101:12041 / 101:12541`, Cihazlarım `200:16421 / 200:16737`, Raporlar ve kayıtlar `203:16671 / 203:16987`, Kişiselleştirme `206:16921 / 206:17237`. Koşu Antrenman Yükü'ne, son üçü Sen'e bağlı.
@@ -1055,6 +1055,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **20 Aralık 2026 · Yerel v437 · Horizon Bağışıklık Radarı ve Yürüyüş & Hava (Alternatif A)** — Figma D'de onaylanan Bevel + komoot tasarımı `index.html`, `app.js` ve `ufuk.css` içine Horizon'a özel olarak eklendi (`ufuk-imm-chips`, `ufuk-imm-cap`, `ufuk-weather-best-pill`, `ufuk-weather-closed-note`; Fresh/Profesyonel korundu). `sw.js` / `app-updater.js` → `v437`. Acil web yayını sırada.
 
 - **20 Aralık 2026 · Canlı v436 · Horizon Bugün tekrarsız katmanlı mimari (acil web yayını)** — `265ef23` Mac onayıyla canlıya alındı. Pages `50677585462` ve VitalArc Tests `50677587186` başarılı. Canlı `sw.js` (`vitalarc-shell-v436`), `app-updater.js`, `ufuk.js`, `ufuk.css` ve `home-layout.js` SHA-256 değerleri (`5/5`) Git ile eşleşti. APK, Edge ve SQL değişmedi. Fiziksel Samsung saha kontrolü bekliyor.
 

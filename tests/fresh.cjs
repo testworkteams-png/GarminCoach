@@ -1036,6 +1036,73 @@ const fs = require("node:fs");
           if (document.getElementById("fh-detail").open) document.getElementById("fh-detail").close();
           if (document.getElementById("fresh-week-detail").open) document.getElementById("fresh-week-detail").close();
         }
+        // v437 · Horizon Bağışıklık Radarı ve Yürüyüş & Hava (Alternatif A: Bevel + komoot)
+        const savedBio437 = state.biometrics;
+        const savedHour437 = getIstanbulHour;
+        try {
+          getIstanbulHour = () => 12;
+          const d437 = getIstanbulTodayIso();
+          state.biometrics = Array.from({ length: 7 }, (_, i) => ({
+            log_date: shiftIsoDate(d437, -i),
+            readiness_score: 82,
+            steps: 6400,
+            sleep_seconds: 26640,
+            rhr: 56,
+            hrv_nightly_avg: 48,
+            spo2_avg: 97,
+            skin_temp_deviation: 0.1,
+            sleep_respiration_avg: 14.2,
+            sleep_stress_avg: 18,
+            evening_weather: i === 0 ? {
+              city: "İstanbul",
+              temp_c: 12,
+              feels_like_c: 10,
+              humidity: 62,
+              uv_index: 1.4,
+              wind_kmh: 11,
+              precip_prob: 10,
+              aqi_max: 28,
+              pm25_max: 6.4,
+              sunrise: "07.52",
+              sunset: "17.44",
+              clothing_advice: "İnce rüzgârlık ve tek katman yeterli.",
+              hourly_slots: [12, 13, 14, 15, 16].map((hh) => ({
+                hour: `${hh}:00`, day_offset: 0, temp_c: hh === 15 ? 12 : 11, feels_like_c: 10,
+                humidity: 62, uv_index: 1.4, wind_kmh: 11, precip_prob: 10, aqi: hh === 15 ? 24 : 30, pm25: 6.4
+              }))
+            } : undefined
+          }));
+          renderDashboard();
+          const immCard = document.getElementById("immunity-radar-card");
+          const wCard = document.getElementById("evening-weather-card");
+          check(immCard && !immCard.classList.contains("hidden"), "v437 bağışıklık kartı görünür");
+          check(getComputedStyle(immCard.querySelector(".immunity-gauge-box")).display === "none", "v437 Horizon'da kadran gizli");
+          const chips = document.querySelectorAll("#ufuk-imm-chips .ufuk-imm-chip");
+          check(chips.length >= 3 && getComputedStyle(document.getElementById("ufuk-imm-chips")).display !== "none", "v437 Horizon sinyal çipleri görünür");
+          check(getComputedStyle(document.getElementById("ufuk-weather-closed-note")).display !== "none" && document.getElementById("ufuk-weather-closed-note").textContent.includes("İnce rüzgârlık"), "v437 kapalı hava notu");
+          check(!document.getElementById("ufuk-weather-best-pill").hidden && document.getElementById("ufuk-weather-best-pill").textContent.includes("En iyi"), "v437 en iyi saat hapı");
+          window.toggleImmunityAccordion(true);
+          window.toggleWeatherAccordion(true);
+          check(immCard.querySelectorAll(".ufuk-imm-cap").length >= 4 && getComputedStyle(immCard.querySelector(".ufuk-imm-cap")).display !== "none", "v437 baz kapsülleri görünür");
+          for (const mode of ["weather_sunny", "classic"]) {
+            document.documentElement.dataset.theme = mode;
+            check(document.documentElement.scrollWidth <= innerWidth, "v437 açık taşma " + mode);
+          }
+          window.toggleImmunityAccordion(false);
+          window.toggleWeatherAccordion(false);
+          // Fresh'te Horizon öğeleri gizli kalmalı
+          document.querySelector('#fresh-picker [data-family="fresh"]').click();
+          check(getComputedStyle(document.getElementById("ufuk-imm-chips")).display === "none", "v437 çipler Fresh'te gizli");
+          check(getComputedStyle(immCard.querySelector(".ufuk-imm-cap")).display === "none", "v437 kapsül Fresh'te gizli");
+          check(getComputedStyle(document.getElementById("ufuk-weather-best-pill")).display === "none", "v437 hava hapı Fresh'te gizli");
+          check(getComputedStyle(document.getElementById("ufuk-weather-closed-note")).display === "none", "v437 hava notu Fresh'te gizli");
+          document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+        } finally {
+          getIstanbulHour = savedHour437;
+          state.biometrics = savedBio437;
+          window.toggleImmunityAccordion(false);
+          window.toggleWeatherAccordion(false);
+        }
       } finally {
         state.settings.watch_brand = savedBrand;
         state.settings.garmin_connected = savedConnected;
