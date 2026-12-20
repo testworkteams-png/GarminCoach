@@ -5,6 +5,7 @@ window.VitalArcUfuk = (() => {
   const scene = document.getElementById("ufuk-scene");
   const week = document.getElementById("fresh-week");
   const statusSlot = document.getElementById("ufuk-status-slot");
+  const coachCard = document.getElementById("ufuk-coach-card");
   const scenePicker = document.getElementById("ufuk-scene-picker");
   const sceneNote = document.getElementById("ufuk-scene-preset-note");
   const simpleInput = document.getElementById("ufuk-simple-home");
@@ -46,6 +47,24 @@ window.VitalArcUfuk = (() => {
     if (event.target.closest("[data-ufuk-open-conn]")) openMeSettings("connections");
     else if (event.target.closest("[data-ufuk-open-edit]")) VitalArcHomeLayout.openEdit("metrics");
     else if (event.target.closest("[data-ufuk-simple-off]")) setSimpleHome(false);
+  });
+  coachCard?.addEventListener("click", event => {
+    if (event.target.closest("[data-ufuk-open-coach]")) {
+      openDailyReportView();
+      setTimeout(() => {
+        const btn = document.querySelector('#rep-summary [data-fs="coach"][data-val="coach-question-input"]')
+          || document.querySelector('#rep-summary button[data-fs="coach"]');
+        if (btn) btn.click();
+        document.getElementById("fs-coach-panel")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }, 60);
+    } else if (event.target.closest("[data-ufuk-open-finding]")) {
+      const card = document.getElementById("home-finding-card");
+      if (card && !card.classList.contains("hidden")) {
+        card.scrollIntoView({ block: "center", behavior: "smooth" });
+      } else {
+        openDailyReportView();
+      }
+    }
   });
   simpleInput?.addEventListener("change", () => setSimpleHome(simpleInput.checked));
   smartNotifEl?.addEventListener("change", () => {
@@ -145,11 +164,42 @@ window.VitalArcUfuk = (() => {
 
   function brandLabel(raw) {
     const v = String(raw || "").trim().toLowerCase();
-    if (v === "garmin") return "Garmin";
-    if (v === "samsung") return "Samsung";
-    if (v === "fitbit") return "Fitbit";
-    if (v === "apple") return "Apple";
+    if (v.includes("garmin")) return "Garmin";
+    if (v.includes("samsung") || v.includes("shealth")) return "Samsung";
+    if (v.includes("fitbit")) return "Fitbit";
+    if (v.includes("apple")) return "Apple";
     return "";
+  }
+
+  function detectSources(rec) {
+    const set = new Set();
+    const te = rec?.raw_payload?.telemetry_extra;
+    if (te?.by_source && typeof te.by_source === "object") {
+      Object.keys(te.by_source).forEach(k => {
+        const lbl = brandLabel(k);
+        if (lbl) set.add(lbl);
+      });
+    }
+    const appLbl = brandLabel(te?.source_app);
+    if (appLbl) set.add(appLbl);
+    const setLbl = brandLabel(state.settings?.watch_brand);
+    if (setLbl && set.size === 0) set.add(setLbl);
+    return [...set];
+  }
+
+  function miniBarsHtml(values, accentClass) {
+    const clean = values.map(v => Number.isFinite(v) && v > 0 ? v : null);
+    const valid = clean.filter(v => v != null);
+    if (valid.length < 2) return "";
+    const min = Math.min(...valid);
+    const max = Math.max(...valid);
+    const span = Math.max(1, max - min * 0.7);
+    const bars = clean.map(v => {
+      if (v == null) return '<i class="is-empty" style="height:18%"></i>';
+      const pct = Math.max(22, Math.min(100, Math.round(((v - min * 0.7) / span) * 100)));
+      return `<i style="height:${pct}%"></i>`;
+    }).join("");
+    return `<span class="ufuk-mini-bars${accentClass ? " " + accentClass : ""}" aria-hidden="true">${bars}</span>`;
   }
 
   function formatSyncClock(latest) {
@@ -195,18 +245,22 @@ window.VitalArcUfuk = (() => {
       const stepsText = Number.isFinite(rec?.steps) && rec.steps >= 0
         ? Math.round(rec.steps).toLocaleString("tr-TR")
         : "—";
+      const rhrText = Number.isFinite(rec?.rhr) && rec.rhr > 0 ? `${Math.round(rec.rhr)} bpm` : "—";
       const clock = formatSyncClock(rec);
+      const srcs = detectSources(rec);
       cards.push(`<section class="ufuk-status-card ufuk-offline-card" data-ufuk-prop="111" aria-label="Çevrimdışı son veriler">
         <div class="ufuk-status-head">
           <div>
-            <div class="ufuk-status-eyebrow">Bugün · Son eşitleme ${escapeHtml(clock)}</div>
+            <div class="ufuk-status-eyebrow">Bugün · Son eşitleme ${escapeHtml(clock)}${srcs.length ? " · " + escapeHtml(srcs.join(" · ")) : ""}</div>
             <h3 class="ufuk-status-title">Son verilerin burada</h3>
           </div>
-          <span class="ufuk-status-pill">Çevrimdışı</span>
+          <span class="ufuk-status-pill is-offline">Çevrimdışı</span>
         </div>
         <div class="ufuk-off-grid">
           <div class="ufuk-off-tile"><span>Uyku</span><strong>${escapeHtml(sleepText)}</strong></div>
           <div class="ufuk-off-tile"><span>Adım</span><strong>${escapeHtml(stepsText)}</strong></div>
+          <div class="ufuk-off-tile"><span>Dinlenik nabız</span><strong>${escapeHtml(rhrText)}</strong></div>
+          <div class="ufuk-off-tile"><span>Kaynak</span><strong>${escapeHtml(srcs.length ? srcs.join(" · ") : "Kayıtlı veri")}</strong></div>
         </div>
         <p class="ufuk-status-sub">İnternet bağlantısı gelince yeni ölçümler otomatik eşitlenir.</p>
       </section>`);
@@ -216,13 +270,17 @@ window.VitalArcUfuk = (() => {
       const connState = brand ? brand + " bağlı" : (connDone ? "Bağlı" : "Saat seçilmedi");
       const permDone = brand === "Garmin" ? Boolean(state.settings?.garmin_connected) : Boolean(state.settings?.health_connect_enabled);
       const permState = permDone ? "Hazır" : "Kontrol et";
+      const doneCount = (connDone ? 1 : 0) + (permDone ? 1 : 0);
+      const pct = doneCount === 2 ? 67 : doneCount === 1 ? 33 : 15;
       cards.push(`<section class="ufuk-status-card ufuk-sync-card" data-ufuk-prop="110" aria-label="İlk eşitleme durumu">
         <div class="ufuk-status-head">
           <div>
             <div class="ufuk-status-eyebrow">Bağlantı durumu</div>
             <h3 class="ufuk-status-title">Saatinden veri bekliyoruz</h3>
           </div>
+          <span class="ufuk-status-pill">%${pct}</span>
         </div>
+        <div class="ufuk-sync-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
         <p class="ufuk-status-sub">İlk eşitleme tamamlandığında uyku, nabız ve günlük hazırlık burada görünecek.</p>
         <ul class="ufuk-sync-steps">
           <li class="${connDone ? "is-done" : "is-wait"}"><span>Saat bağlantısı</span><strong>${escapeHtml(connState)}</strong></li>
@@ -249,6 +307,12 @@ window.VitalArcUfuk = (() => {
         : "—";
       const stepsText = hasSteps ? Math.round(rec.steps).toLocaleString("tr-TR") : "—";
       const rhrText = Number.isFinite(rec?.rhr) && rec.rhr > 0 ? `${Math.round(rec.rhr)} bpm` : "—";
+      const weekDates = Array.from({ length: 7 }, (_, i) => shiftIsoDate(todayIso, i - 6));
+      const weekRows = weekDates.map(d => rows.find(r => r.log_date === d) || null);
+      const sleepBars = miniBarsHtml(weekRows.map(r => Number(r?.sleep_seconds) || 0), "is-sleep");
+      const stepBars = miniBarsHtml(weekRows.map(r => Number(r?.steps) || 0), "is-steps");
+      const rhrBars = miniBarsHtml(weekRows.map(r => Number(r?.rhr) || 0), "is-energy");
+      const srcs = detectSources(rec);
       cards.push(`<section class="ufuk-status-card ufuk-simple-card" data-ufuk-prop="109" aria-label="Sade başlangıç">
         <div class="ufuk-status-head">
           <div>
@@ -263,15 +327,20 @@ window.VitalArcUfuk = (() => {
         </div>
         <div class="ufuk-simple-label">Önceliklerin</div>
         <div class="ufuk-simple-priorities">
-          <div class="ufuk-off-tile"><span>Uyku</span><strong>${escapeHtml(sleepText)}</strong></div>
-          <div class="ufuk-off-tile"><span>Adım</span><strong>${escapeHtml(stepsText)}</strong></div>
-          <div class="ufuk-off-tile"><span>Nabız</span><strong>${escapeHtml(rhrText)}</strong></div>
+          <div class="ufuk-off-tile"><span>Uyku</span><strong>${escapeHtml(sleepText)}</strong>${sleepBars}</div>
+          <div class="ufuk-off-tile"><span>Adım</span><strong>${escapeHtml(stepsText)}</strong>${stepBars}</div>
+          <div class="ufuk-off-tile"><span>Nabız</span><strong>${escapeHtml(rhrText)}</strong>${rhrBars}</div>
         </div>
+        ${srcs.length ? `<div class="ufuk-simple-sources">${escapeHtml(srcs.join(" · "))}</div>` : ""}
         <button type="button" class="ufuk-status-btn ufuk-status-btn-ghost" data-ufuk-simple-off>Tüm kartları göster</button>
       </section>`);
     }
     statusSlot.innerHTML = cards.join("");
     statusSlot.hidden = cards.length === 0;
+    if (coachCard) {
+      if (offline || rows.length === 0 || isSimpleHome() || score == null) coachCard.hidden = true;
+      else if (coachCard.innerHTML.trim()) coachCard.hidden = false;
+    }
   }
   document.getElementById("ufuk-notifications").addEventListener("click", event => {
     // Belgedeki dışarı tıklama işleyicisi çekmeceyi aynı anda kapatmasın.
@@ -314,6 +383,10 @@ window.VitalArcUfuk = (() => {
       if (statusSlot) {
         statusSlot.hidden = true;
         statusSlot.replaceChildren();
+      }
+      if (coachCard) {
+        coachCard.hidden = true;
+        coachCard.replaceChildren();
       }
       return;
     }
@@ -401,8 +474,11 @@ window.VitalArcUfuk = (() => {
     lastRows = Array.isArray(rows) ? rows : [];
     score = Number.isFinite(today?.readiness_score) ? Math.round(today.readiness_score) : null;
     update();
-    renderStatusCards({ rows: lastRows });
-    if (score == null) return;
+    if (score == null) {
+      if (coachCard) { coachCard.hidden = true; coachCard.replaceChildren(); }
+      renderStatusCards({ rows: lastRows });
+      return;
+    }
     const status = readinessLabel(score);
     const prior = Array.from({length:7}, (_,i) => rows.find(r => r.log_date===shiftIsoDate(recordDay,-1-i)));
     const notes = [];
@@ -413,9 +489,26 @@ window.VitalArcUfuk = (() => {
       notes.push(subject+" "+(diff ? Math.abs(diff)+" "+unit+" daha "+(diff>0?more:less) : "aynı"));
     }
     const caption = notes.length ? "Önceki 7 güne göre " + notes.join(", ")+"." : "Günlük hazırlık puanını ve son 7 günü incele.";
-    week.innerHTML = `<span class="ufuk-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="${Math.min(100,Math.max(0,score))} 100"/></svg>
-      <strong>${score}</strong>Hazırlık</span><span class="ufuk-summary"><strong>${escapeHtml(status)} ›</strong>${escapeHtml(caption)}</span>`;
+    const sleepScore = Number.isFinite(today?.sleep_score) && today.sleep_score > 0 ? Math.round(today.sleep_score) : null;
+    const bbRaw = today?.raw_payload?.telemetry_extra?.bb_current ?? today?.body_battery_max;
+    const energyScore = bbRaw != null && Number.isFinite(Number(bbRaw)) && Number(bbRaw) > 0 ? Math.round(Number(bbRaw)) : null;
+    const ringHtml = (val, label, mod) => {
+      const clamped = val == null ? 0 : Math.min(100, Math.max(0, val));
+      return `<span class="ufuk-ring-item"><span class="ufuk-ring ${mod}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="${clamped} 100"/></svg><strong>${val == null ? "—" : val}</strong></span><span class="ufuk-ring-lbl">${escapeHtml(label)}</span></span>`;
+    };
+    week.innerHTML = `<span class="ufuk-rings">${ringHtml(score, "Hazırlık", "is-readiness")}${ringHtml(sleepScore, "Uyku", "is-sleep")}${ringHtml(energyScore, "Vital Enerji", "is-energy")}</span>`;
     week.setAttribute("aria-label", "Hazırlık "+score+". "+status+". "+caption+" Ayrıntıları aç");
+    if (coachCard) {
+      const srcs = detectSources(today);
+      const meta = srcs.length ? `${srcs.join(" · ")} · YZ özeti` : "YZ özeti";
+      coachCard.innerHTML = `<div class="ufuk-coach-head"><strong>${escapeHtml(status)}</strong><span class="ufuk-coach-meta">${escapeHtml(meta)}</span></div>
+        <p>${escapeHtml(caption)}</p>
+        <div class="ufuk-coach-actions">
+          <button type="button" class="ufuk-coach-primary" data-ufuk-open-coach>Koça sor</button>
+          <button type="button" class="ufuk-coach-link" data-ufuk-open-finding>Bulgu ›</button>
+        </div>`;
+    }
+    renderStatusCards({ rows: lastRows });
   }
 
   document.addEventListener("visibilitychange", update);
