@@ -2847,6 +2847,22 @@ html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fres
   }
 }
 
+/* v481 — Kart → ayrıntı → geri: pencere açıldığı karta küçülerek kapanır (--va-exit app.js setupCardOrigin), kart kısa vurgu alır. */
+html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail, #measure-detail, #fm-metric)[data-va-origin]:not([open]) {
+  transform: var(--va-exit);
+  opacity: 0;
+}
+html[data-family="fresh"][data-ufuk] .va-return {
+  animation: vaReturn 900ms var(--ufuk-ease-out);
+}
+@keyframes vaReturn {
+  0%, 35% { box-shadow: 0 0 0 2px var(--sea-mint), 0 0 18px color-mix(in srgb, var(--sea-mint) 35%, transparent); }
+  100% { box-shadow: 0 0 0 2px transparent, 0 0 18px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-family="fresh"][data-ufuk] .va-return { animation: none; }
+}
+
 /* 4. Alt çekmeceler, modallar ve açılır menü panelleri */
 html[data-family="fresh"][data-ufuk] :is(.bottom-sheet-backdrop, #hle-overlay) {
   opacity: 0;

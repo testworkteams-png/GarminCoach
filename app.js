@@ -478,6 +478,53 @@ function setupRevealOnExpand() {
   }, true);
 }
 
+// v481 — Kart → ayrıntı → geri: ayrıntı penceresi dokunulan karttan büyüyerek açılır (FLIP), kapanırken aynı
+// karta küçülerek döner ve kart kısa bir an vurgulanır. Pencereyi açan kod değişmez; açılış "open" özniteliğinden izlenir.
+const ORIGIN_DIALOGS = ["fs-dialog", "fh-detail", "fr-list", "fresh-week-detail", "cardio-detail", "measure-detail", "fm-metric"];
+function setupCardOrigin() {
+  let tap = null;
+  document.addEventListener("click", (ev) => {
+    const el = ev.target.closest?.("button, [role=button], a, [tabindex]");
+    tap = el ? { el, t: Date.now() } : null;
+  }, true);
+  const calm = () => !document.documentElement.hasAttribute("data-ufuk") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const opened = (dialog) => {
+    const el = tap && Date.now() - tap.t < 700 ? tap.el : null;
+    tap = null;
+    dialog._vaOrigin = null;
+    delete dialog.dataset.vaOrigin;
+    if (!el?.isConnected || dialog.contains(el) || calm()) return;
+    const c = el.getBoundingClientRect();
+    if (c.width < 24 || c.height < 24 || c.bottom < 0 || c.top > innerHeight) return;
+    const w = dialog.offsetWidth, h = dialog.offsetHeight, x = dialog.offsetLeft, y = dialog.offsetTop;
+    if (!w || !h) return;
+    dialog._vaOrigin = el;
+    const s = Math.min(1, c.width / w);
+    dialog.style.setProperty("--va-exit", `translate(${c.left + c.width / 2 - (x + w / 2)}px, ${c.top + c.height / 2 - (y + h / 2)}px) scale(${s})`);
+    dialog.dataset.vaOrigin = "1";
+    dialog.animate([
+      { transformOrigin: "0 0", transform: `translate(${c.left - x}px, ${c.top - y}px) scale(${c.width / w}, ${c.height / h})`, borderRadius: "18px", opacity: 0.35 },
+      { transformOrigin: "0 0", transform: "none", opacity: 1 },
+    ], { duration: 350, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+  };
+  const closed = (dialog) => {
+    const el = dialog._vaOrigin;
+    dialog._vaOrigin = null;
+    if (!el?.isConnected || calm()) return;
+    el.classList.remove("va-return");
+    void el.offsetWidth;
+    el.classList.add("va-return");
+    setTimeout(() => el.classList.remove("va-return"), 900);
+  };
+  const mo = new MutationObserver((list) => {
+    for (const m of list) (m.target.open ? opened : closed)(m.target);
+  });
+  for (const id of ORIGIN_DIALOGS) {
+    const d = document.getElementById(id);
+    if (d) mo.observe(d, { attributes: true, attributeFilter: ["open"] });
+  }
+}
+
 // v157 — Sekme geçiş yönü için sıra: alt menü sırası, ardından profil menüsü sekmeleri.
 const TAB_VT_ORDER = ["dashboard", "workouts", "health", "bp", "body", "challenge", "me", "weekly", "archive", "settings", "admin"];
 let tabVtSeq = 0;
@@ -12256,6 +12303,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initChartScrub();
   setupTabs();
   setupRevealOnExpand();
+  setupCardOrigin();
   startIstanbulClock();
   initPullToRefresh();
   initCapacitorBackButton();
