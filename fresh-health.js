@@ -680,6 +680,62 @@ window.VitalArcHealthDetail = (() => {
     const first = g.items[0];
     return ALERT_TEXT[g.key]?.[0] || (first.cardio ? first.head.replace(/:\s*$/,"") : g.crit ? "Kritik ikaz" : "Eşik uyarıları");
   }
+  function animateMinimizeToAlertIcon() {
+    const drawer = document.getElementById("alerts-drawer");
+    const target = document.getElementById("btn-alerts-toggle");
+    if (!drawer || drawer.classList.contains("hidden")) return;
+    drawer._vaMinAnim?.cancel?.();
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const dr = drawer.getBoundingClientRect?.();
+    const tr = target?.getBoundingClientRect?.();
+    if (reduced || !target || !tr || !dr || tr.width < 4 || dr.width < 4 || typeof drawer.animate !== "function") {
+      drawer.classList.add("hidden");
+      return;
+    }
+    const dx = (tr.left + tr.width / 2) - (dr.left + dr.width / 2);
+    const dy = (tr.top + tr.height / 2) - (dr.top + dr.height / 2);
+    const sx = Math.max(0.08, Math.min(0.22, tr.width / dr.width));
+    const sy = Math.max(0.06, Math.min(0.18, tr.height / dr.height));
+    drawer.dataset.vaMinimizing = "1";
+    const anim = drawer.animate(
+      [
+        { offset: 0, transform: "translate3d(0px, 0px, 0) scale(1, 1)", borderRadius: "20px", opacity: 1 },
+        { offset: 0.22, transform: `translate3d(${(dx * 0.14).toFixed(1)}px, ${(dy * 0.14 - 4).toFixed(1)}px, 0) scale(0.92, 0.90)`, borderRadius: "28px", opacity: 0.98 },
+        { offset: 0.78, transform: `translate3d(${(dx * 0.92).toFixed(1)}px, ${(dy * 0.92).toFixed(1)}px, 0) scale(${(sx * 1.45).toFixed(3)}, ${(sy * 1.45).toFixed(3)})`, borderRadius: "48px", opacity: 0.55 },
+        { offset: 1, transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`, borderRadius: "999px", opacity: 0 },
+      ],
+      { duration: 360, easing: "cubic-bezier(0.32, 0.72, 0, 1)", fill: "forwards" }
+    );
+    drawer._vaMinAnim = anim;
+    anim.onfinish = () => {
+      if (drawer._vaMinAnim !== anim) return;
+      drawer._vaMinAnim = null;
+      delete drawer.dataset.vaMinimizing;
+      anim.cancel();
+      drawer.classList.add("hidden");
+      target.classList.remove("ufuk-alert-caught");
+      void target.offsetWidth;
+      target.classList.add("ufuk-alert-caught");
+      target.animate?.(
+        [
+          { transform: "scale(1)" },
+          { transform: "scale(1.2)", offset: 0.35 },
+          { transform: "scale(0.94)", offset: 0.7 },
+          { transform: "scale(1.03)", offset: 0.88 },
+          { transform: "scale(1)" },
+        ],
+        { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+      );
+      try { navigator.vibrate?.(10); } catch (_) {}
+      setTimeout(() => target.classList.remove("ufuk-alert-caught"), 480);
+    };
+    anim.oncancel = () => {
+      if (drawer._vaMinAnim === anim) {
+        drawer._vaMinAnim = null;
+        delete drawer.dataset.vaMinimizing;
+      }
+    };
+  }
   function alerts(host,items,sig) {
     acknowledged(sig);
     const groups = groupAlertItems(items);
@@ -726,11 +782,15 @@ window.VitalArcHealthDetail = (() => {
       }
       const id = ev.target.dataset.ack;
       if (id==null || signature!==sig || !VitalArcFresh.active()) return;
+      const wasCompleted = completed;
       const i = Number(id);
       if (reviewed.has(i)) reviewed.delete(i); else reviewed.add(i);
       completed = reviewed.size===groups.length;
       save();
       renderDashboard();
+      if (document.documentElement.hasAttribute("data-ufuk") && !wasCompleted && completed) {
+        animateMinimizeToAlertIcon();
+      }
     };
   }
   return {grid,open,impact,reset,alerts,acknowledged,markAll,alertTitle,refreshPerm};

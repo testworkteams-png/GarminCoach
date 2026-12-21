@@ -9364,18 +9364,46 @@ window.toggleNotifDrawer = function () {
   drawer.classList.toggle("hidden");
 };
 
+function alignAlertsDrawerOrigin(drawer) {
+  if (!drawer || !document.documentElement.hasAttribute("data-ufuk")) return;
+  if (drawer._vaMinAnim) {
+    drawer._vaMinAnim.cancel();
+    drawer._vaMinAnim = null;
+    delete drawer.dataset.vaMinimizing;
+  }
+  if (drawer.classList.contains("hidden")) return;
+  const target = document.getElementById("btn-alerts-toggle");
+  const tr = target?.getBoundingClientRect?.();
+  const dr = drawer.getBoundingClientRect?.();
+  if (tr && dr && tr.width > 4 && dr.width > 4) {
+    const ox = Math.max(24, Math.min(dr.width - 24, Math.round(tr.left + tr.width / 2 - dr.left)));
+    drawer.style.transformOrigin = `${ox}px top`;
+  }
+}
+
 window.toggleAlertsDrawer = function () {
   window.closeProfileMenu?.();
   document.getElementById("notif-drawer")?.classList.add("hidden");
   const drawer = document.getElementById("alerts-drawer");
   if (!drawer) return;
-  drawer.classList.toggle("hidden");
+  const wasMin = drawer.dataset.vaMinimizing === "1";
+  if (wasMin) {
+    drawer._vaMinAnim?.cancel?.();
+    drawer._vaMinAnim = null;
+    delete drawer.dataset.vaMinimizing;
+    drawer.classList.remove("hidden");
+  } else {
+    drawer.classList.toggle("hidden");
+  }
+  alignAlertsDrawerOrigin(drawer);
 };
 
 window.acknowledgeRedFlags = function () {
   if (VitalArcFresh.active()) {
     document.getElementById("notif-drawer").classList.add("hidden");
-    document.getElementById("alerts-drawer").classList.remove("hidden");
+    const drawer = document.getElementById("alerts-drawer");
+    drawer.classList.remove("hidden");
+    alignAlertsDrawerOrigin(drawer);
     return;
   }
   if (state._activeAlertSig) {

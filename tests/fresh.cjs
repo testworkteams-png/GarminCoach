@@ -233,10 +233,26 @@ const fs = require("node:fs");
           if (!paPills.length || paSparks.length !== paPills.length)
             throw Error("v446 · her geçmiş ikaz kutusunda mikro grafik olmalı");
           const mobNav = q(".mobile-nav");
+          const bellBtn = q("#btn-notif-bell");
+          await new Promise((r) => setTimeout(r, 240));
+          const drRect = q("#alerts-drawer").getBoundingClientRect();
+          if (innerWidth <= 760 && bellBtn && bellBtn.offsetHeight > 0) {
+            const bellRect = bellBtn.getBoundingClientRect();
+            if (drRect.top < bellRect.bottom - 1) throw Error(`v447 · ikaz çekmecesi üst simgelerle çakışıyor (${Math.round(drRect.top)} < ${Math.round(bellRect.bottom)})`);
+          }
           if (innerWidth <= 760 && mobNav && mobNav.offsetHeight > 0) {
-            const drRect = q("#alerts-drawer").getBoundingClientRect();
             const navRect = mobNav.getBoundingClientRect();
             if (drRect.bottom > navRect.top + 1) throw Error("v446 · ikaz çekmecesi alt menünün arkasında kalıyor");
+          }
+          // v447 · Anladım tıklanınca Apple ikona küçültme animasyonuyla #btn-alerts-toggle'a uçar
+          const firstAck = q("#alerts-drawer [data-ack]");
+          if (firstAck && !firstAck.textContent.includes("Geri al")) {
+            firstAck.click();
+            await new Promise((r) => setTimeout(r, 460));
+            if (!q("#alerts-drawer").classList.contains("hidden"))
+              throw Error("v447 · Anladım sonrası ikaz çekmecesi gizlenmedi");
+            q("#btn-alerts-toggle").click();
+            q("#alerts-drawer [data-ack]")?.click(); // sonraki döngü için geri al
           }
           q("#alerts-drawer [data-ufuk-target]").click();
           if (q("#alerts-drawer").offsetWidth || !q("#st-thresholds-acc").open) throw Error("Ufuk · ikazdan eşiklere");

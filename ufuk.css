@@ -1000,18 +1000,45 @@ html[data-ufuk] .ufuk-pa-more {
   border: 1px dashed var(--sea-line); background: transparent; color: var(--sea-accent);
   font-size: .78rem; font-weight: 600; cursor: pointer;
 }
-/* v446 — İkazlar ve bildirim çekmecesi sabit alt menünün üstünde kaydırılır */
+/* v446/v447 — İkazlar ve bildirim çekmecesi üst simgelerin altında ve sabit alt menünün üstünde kaydırılır */
 @media (max-width: 760px) {
   html[data-ufuk] :is(#alerts-drawer, #notif-drawer) {
-    top: max(14px, calc(env(safe-area-inset-top, 0px) + 10px));
-    max-height: calc(100vh - 104px);
-    max-height: calc(100dvh - 104px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    top: max(72px, calc(env(safe-area-inset-top, 0px) + 68px));
+    max-height: calc(100vh - 158px);
+    max-height: calc(100dvh - 158px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
   html[data-ufuk] :is(#alerts-drawer, #notif-drawer) :is(.notif-drawer-head, #alerts-drawer-date) { flex: none; }
   html[data-ufuk] :is(#alerts-drawer, #notif-drawer) .notif-list {
     flex: 1 1 auto; min-height: 0; overflow-y: auto;
     -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding-bottom: 16px;
   }
+}
+/* v447 — Apple iOS ikona küçültme + hedef ikon yakalama halkası */
+html[data-ufuk] #alerts-drawer[data-va-minimizing="1"] {
+  pointer-events: none;
+  will-change: transform, opacity, border-radius;
+  overflow: hidden;
+}
+html[data-ufuk] #btn-alerts-toggle {
+  position: relative;
+  overflow: visible;
+}
+html[data-ufuk] #btn-alerts-toggle.ufuk-alert-caught::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+  border: 2px solid var(--sea-accent);
+  opacity: 0;
+  pointer-events: none;
+  animation: ufukAlertCatchRing 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes ufukAlertCatchRing {
+  0% { transform: scale(0.78); opacity: 0.9; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-ufuk] #btn-alerts-toggle.ufuk-alert-caught::after { animation: none; }
 }
 html[data-ufuk] #fs-coach-panel .chip-group { flex-wrap: wrap; }
 html[data-ufuk] #fs-coach-panel :is(.chip,.btn,input) { min-height: 44px; font: var(--ufuk-control); }
