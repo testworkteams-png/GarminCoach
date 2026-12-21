@@ -747,11 +747,47 @@ async function sendChallengeEndNotifications(supabase: any, groupId: string, row
   return sent;
 }
 
+// Sessiz saatte kutuya düşen mücadele bildirimleri: okunmamışsa kişi başı tek push ile sabah gönderilir.
+async function sendDeferredChallengePushes(supabase: any): Promise<number> {
+  const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  const { data: rows } = await supabase
+    .from("notifications")
+    .select("id, user_id, title, body, payload, report_date")
+    .eq("type", "CHALLENGE")
+    .is("read_at", null)
+    .contains("payload", { push_deferred: true })
+    .gte("created_at", since)
+    .order("created_at", { ascending: false });
+  const byUser = new Map<string, any[]>();
+  for (const r of rows || []) byUser.set(r.user_id, [...(byUser.get(r.user_id) || []), r]);
+  let sent = 0;
+  for (const [uid, list] of byUser) {
+    for (const r of list) {
+      const { push_deferred: _d, ...rest } = r.payload || {};
+      r.payload = rest;
+      await supabase.from("notifications").update({ payload: rest }).eq("id", r.id).eq("user_id", uid);
+    }
+    const latest = list[0];
+    await sendUserNotification(supabase, uid, {
+      type: "CHALLENGE",
+      title: latest.title,
+      body: latest.body,
+      report_date: latest.report_date,
+      payload: latest.payload,
+      color: "#d4943a",
+      ...(list.length > 1 ? { push: { title: `🏁 Gece mücadelede ${list.length} gelişme`, line1: list[0].title, line2: list[1].title } } : {}),
+    }, latest);
+    sent++;
+  }
+  return sent;
+}
+
 async function challengeTick(supabase: any, opts: { force?: string; hour?: number; isMonday?: boolean } = {}) {
   const now = challengeIstNow();
   const effHour = typeof opts.hour === "number" ? opts.hour : now.hour;
   const effIsMonday = typeof opts.isMonday === "boolean" ? opts.isMonday : now.isMonday;
-  const out: Record<string, any> = { ok: true, today: now.today, hour: effHour, weekly: 0, overtake: 0, grace_deferred: 0, reconciled: 0, renewed: 0 };
+  const out: Record<string, any> = { ok: true, today: now.today, hour: effHour, weekly: 0, overtake: 0, grace_deferred: 0, reconciled: 0, renewed: 0, morning_pushes: 0 };
+  if (effHour >= 9 && effHour <= 22) out.morning_pushes = await sendDeferredChallengePushes(supabase);
   const { data: boardRows, error: bErr } = await supabase.rpc("challenge_active_board");
   if (bErr) throw bErr;
 
@@ -2662,15 +2698,17 @@ async function sendUserNotification(
     // v370 — Kutu birleştirme: aynı gün, aynı anahtarlı okunmamış kayıt varsa yeni kayıt açılmaz, o güncellenir.
     // "digest" son olayları alt alta toplar (mücadele), "latest" son olayı yazar ve sayar (tansiyon).
     merge?: { key: string; mode: "digest" | "latest" };
-  }
+  },
+  // Sessiz saatte ertelenmiş mevcut kayıt: yeni kayıt açılmaz, yalnız push gönderilir.
+  existing?: any
 ) {
   let pushStatus: "IN_APP_ONLY" | "SENT" | "FAILED" = "IN_APP_ONLY";
   let pushSentAt: string | null = null;
   const nowIst = istanbulNow();
   let push = notif.push;
 
-  let inserted: any = null;
-  if (notif.merge) {
+  let inserted: any = existing || null;
+  if (!inserted && notif.merge) {
     const { data: prev } = await supabase
       .from("notifications")
       .select("id, payload, title, body")
@@ -2727,7 +2765,7 @@ async function sendUserNotification(
   }
 
   // v370 — Kutu düzeni: bayatlayan raporlar okundu sayılır, eski kayıtlar silinir (okunmuş 7 g, okunmamış 30 g, en çok 50).
-  try {
+  if (!existing) try {
     if (RETIRE_TYPES.includes(notif.type)) await retireOlder(supabase, userId, notif.type, inserted?.id ?? null);
     else if (notif.type === "HEALTH_ALERT" && notif.payload?.kind === "red_flags") await retireOlder(supabase, userId, notif.type, inserted?.id ?? null, "red_flags");
     await pruneNotifications(supabase, userId);
@@ -2758,6 +2796,11 @@ async function sendUserNotification(
 
   // v370 — Sessiz saat (23:00–08:30) ve günlük sınır (sistem raporları + mücadele günde en çok 5 push): kayıt kutuda kalır.
   if (inQuietHours() && !quietExempt(notif.type, notif.payload)) {
+    // Mücadele bildirimi sabah gönderilmek üzere işaretlenir (challengeTick, 09–22 arası ilk çalışma).
+    if (notif.type === "CHALLENGE" && inserted?.id && !existing) {
+      await supabase.from("notifications").update({ payload: { ...(inserted.payload || {}), push_deferred: true } })
+        .eq("id", inserted.id).eq("user_id", userId);
+    }
     return { ...(inserted || {}), push_status: "IN_APP_ONLY", muted_by_pref: "quiet_hours" };
   }
   if (CAPPED_TYPES.includes(notif.type) && (await cappedPushesToday(supabase, userId)) >= DAILY_PUSH_CAP) {
