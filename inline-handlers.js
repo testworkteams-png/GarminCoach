@@ -13,12 +13,12 @@
   var ALLOW = toSet(
     // Yalnız bu küresel adlar (window.<ad> ve alt yolları) çağrılabilir. Yeni işleyici eklerken kökünü buraya ekle.
     "GarminAdmin", "GarminCycle", "VaInline", "VitalArcCardio", "VitalArcHC", "VitalArcPlan", "VitalArcUpdater",
-    "acknowledgeBodyAiModal", "acknowledgeRedFlags", "addHydrationFromUi", "addLabDraftRow", "applyAiSuggestedRotation",
+    "acknowledgeBodyAiModal", "acknowledgeRedFlags", "addLabDraftRow", "applyAiSuggestedRotation",
     "applyCustomPreset", "applyMedPreset", "askCoachPreset", "cancelOAuthSignup", "clearAllNotifications", "closeBodyMetricModal",
     "closeLabDetailSheet", "closeLabModal", "closeMedModal", "closeMedScanModal", "closeMedScanSourceSheet", "closeModals",
     "closeProfileMenu", "closeQuickAddSheet", "closeScaleReviewModal", "closeWorkoutDetail", "deleteSelectedLabReport",
     "detectLiveBrowserGps", "dismissBodyAiModal", "exportArchivePdf", "exportCsv", "exportUserHealthData",
-    "filterActivities", "filterLabTable", "focusHomeMetric", "linkGoogleAccount", "logoutApp", "markAllNotifsRead",
+    "filterLabTable", "focusHomeMetric", "linkGoogleAccount", "logoutApp", "markAllNotifsRead",
     "openBiometricModal", "openBodyMetricModal", "openDailyReportView", "openDeviceBrandSetting",
     "openGarminSetupTab", "openHealthSection", "openHomeLayoutEditor", "openLabModal", "openManualScaleModal",
     "openMeSettings", "openMedModal", "openProfileTab", "openQuickAddSheet", "openWatchSettings",
@@ -31,7 +31,7 @@
     "submitBiometricModal", "submitCoachChat", "submitLabModal", "submitMedModal", "submitMedScan", "submitScaleReviewModal",
     "submitUserRegister", "submitWorkoutModal", "switchAuthMode", "switchBbChartMode", "switchCeoMode", "switchHealthSubTab",
     "switchHrChartMode", "switchHrvChartMode", "switchMoveChartMode", "switchMoveDay", "switchSettingsSubTab",
-    "switchStressChartMode", "switchTrendMode", "switchWorkoutSubTab", "toggleActivityFilter", "toggleAiInsightAccordion",
+    "switchStressChartMode", "switchTrendMode", "switchWorkoutSubTab", "toggleAiInsightAccordion",
     "toggleAlertsDrawer", "toggleAuthPassword", "toggleCalmThemeMode", "toggleHomeBarsAccordion", "toggleImmunityAccordion",
     "toggleLabAiExpand", "toggleMapLayer", "toggleNotifDrawer", "toggleWeatherAccordion",
     "toggleWorkoutAiExpand", "toggleWorkoutFields", "runEngineAction", "triggerLabUpload", "triggerMedPhotoScan", "scanMedFromModal", "testNotifSound",

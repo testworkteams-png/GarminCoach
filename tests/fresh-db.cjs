@@ -132,10 +132,12 @@ const rank = new Function(stripTypeScriptTypes(engine.slice(engine.indexOf("func
     await assert.rejects(query("select challenge_set_auto_renew($1,false)",[g]),/kurucusu/);
     // Adım 2: bitirme + geç eşitleme uzlaştırması + yeni tur isteği + otomatik yeni tur.
     await db.exec("reset role");
-    await query("update challenge_groups set round_start=$2::date-6, round_end=$2::date-1 where id=$1",[g,monday]);
+    // Tur dün biter: uzlaştırma yalnız dün ve sonrası biten turları işler (haftanın gününden bağımsız).
+    const today = (await one("select (now() at time zone 'Europe/Istanbul')::date::text as day")).day;
+    await query("update challenge_groups set round_start=$2::date-6, round_end=$2::date-1 where id=$1",[g,today]);
     await query("select * from challenge_finish_round_record($1,null,false)",[g]);
     // b'ye sonradan geç gelen adım eşitlemesi eklenir → reconcile sonuç ve kazananı günceller.
-    await query("insert into daily_biometrics(user_id,log_date,steps,steps_manual) values ($1,$2::date-2,5000,false) on conflict(user_id,log_date) do update set steps=5000, steps_manual=false",[b,monday]);
+    await query("insert into daily_biometrics(user_id,log_date,steps,steps_manual) values ($1,$2::date-2,5000,false) on conflict(user_id,log_date) do update set steps=5000, steps_manual=false",[b,today]);
     const recCount = (await one("select challenge_reconcile_recent_rounds() as n")).n;
     assert.equal(Number(recCount),1);
     assert.equal((await one("select round_winner_id from challenge_groups where id=$1",[g])).round_winner_id,b);

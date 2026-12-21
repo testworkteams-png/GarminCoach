@@ -707,127 +707,13 @@
             </button>
             <button type="button" class="wk-sub-btn" role="tab" aria-selected="false" data-wk-sub="plan" data-on-click="switchWorkoutSubTab('plan')">
               <span>Kas &amp; Plan</span>
-              <span class="wk-seg-badge mono" id="wk-seg-plan-badge">--</span>
             </button>
             <button type="button" class="wk-sub-btn" role="tab" aria-selected="false" data-wk-sub="records" data-on-click="switchWorkoutSubTab('records')">
               <span>Rekorlar</span>
-              <span class="wk-seg-badge mono" id="wk-seg-records-badge">--</span>
             </button>
           </div>
 
-          <!-- PANEL 1: GEÇMİŞ & HAFTALIK RİTİM -->
-          <!-- PANEL 0: ÖZET (v222 — Antrenman merkezi, workout-hub.js) -->
           <div class="fresh-only" id="fs-workouts"></div>
-          <div id="wk-panel-overview" class="wk-sub-panel">
-            <div id="wh-root" class="hh-root" aria-live="polite"></div>
-          </div>
-
-          <div id="wk-panel-history" class="wk-sub-panel hidden">
-            <div class="wk-hero-band" id="wk-weekly-hero">
-              <div class="wk-hero-top">
-                <div class="wk-hero-title-group">
-                  <span class="wk-hero-label">Bu hafta</span>
-                  <span class="wk-hero-range mono" id="wk-hero-range">--</span>
-                </div>
-                <button type="button" class="btn btn-primary btn-sm wk-add-btn" data-on-click="openWorkoutModal()">
-                  <svg class="wk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                  <span>Ekle</span>
-                </button>
-              </div>
-
-              <div class="wk-hero-figures">
-                <div class="wk-hero-main">
-                  <strong class="wk-hero-num" id="wk-hero-time">0 dk</strong>
-                  <span class="wk-hero-sessions mono" id="wk-hero-sessions">0 seans</span>
-                </div>
-                <div class="wk-hero-stats">
-                  <div class="wk-stat-col">
-                    <span>Yük</span>
-                    <strong id="wk-hero-load">0</strong>
-                  </div>
-                  <div class="wk-stat-col">
-                    <span>Aktif dk</span>
-                    <strong id="wk-hero-azm">0</strong>
-                  </div>
-                </div>
-              </div>
-
-              <div class="wk-azm-wrap">
-                <div class="wk-azm-track" aria-label="Haftalık aktif bölge dakikası">
-                  <div class="wk-azm-fill" id="wk-azm-bar-fill" style="width:0%"></div>
-                </div>
-                <span class="wk-azm-meta mono" id="wk-azm-meta">0 / 150 dk hedef</span>
-              </div>
-              <p class="wk-azm-note mono hidden" id="wk-azm-note"></p>
-
-              <div class="wk-week-strip" id="wk-week-strip" aria-label="Haftalık aktivite ritmi"></div>
-
-              <button type="button" class="wk-next-strip" id="wk-next-banner" data-on-click="switchWorkoutSubTab('plan')">
-                <span class="wk-next-text" id="wk-next-text">Sıradaki antrenman önerisi hesaplanıyor...</span>
-                <span class="wk-next-chev" aria-hidden="true">›</span>
-              </button>
-            </div>
-
-            <div class="wk-filter-band">
-              <div class="wk-mix-bar" id="wk-mix-bar" aria-label="Branş dağılım çubuğu"></div>
-              <div class="wk-filter-chips" id="activity-filter-chips">
-                <button type="button" class="chip active" data-on-click="filterActivities('ALL', this)">Tümü</button>
-              </div>
-            </div>
-
-            <div class="hc-perm-host" data-hc-perm="exercise"></div>
-            <div class="wk-feed" id="activity-list"></div>
-          </div>
-
-          <!-- PANEL 2: KAS & PLAN -->
-          <div id="wk-panel-plan" class="wk-sub-panel hidden">
-            <div class="wk-load-band" id="wk-load-balance"></div>
-
-            <div class="wk-section">
-              <div class="wk-section-head">
-                <div>
-                  <div class="wk-section-title">48 saatlik kas toparlanması</div>
-                  <div class="wk-section-sub">Ön ve arka kas gruplarının güncel hazır olma durumu</div>
-                </div>
-                <span class="badge badge-ok mono" id="wk-plan-recovery-badge">--</span>
-              </div>
-              <div id="wk-plan-anatomy" class="wk-plan-anatomy"></div>
-            </div>
-
-            <div class="wk-section">
-              <div class="wk-section-head">
-                <div>
-                  <div class="wk-section-title">Kuvvet planı</div>
-                  <div class="wk-section-sub">Kas soğuma yüzdesine göre sıradaki kuvvet bloğu</div>
-                </div>
-                <span class="badge badge-ok" id="kochler-next-badge">Hazır</span>
-              </div>
-              <div id="kochler-rotation-panel" class="wk-rot-list"></div>
-            </div>
-          </div>
-
-          <!-- PANEL 3: REKORLAR (PR) -->
-          <div id="wk-panel-records" class="wk-sub-panel hidden">
-            <div class="wk-section">
-              <div class="wk-section-head">
-                <div>
-                  <div class="wk-section-title">Branş rekorları</div>
-                  <div class="wk-section-sub">Kürek, yürüyüş, koşu ve seans yükü zirveleri</div>
-                </div>
-              </div>
-              <div id="wk-cardio-prs" class="wk-pr-matrix"></div>
-            </div>
-
-            <div class="wk-section">
-              <div class="wk-section-head">
-                <div>
-                  <div class="wk-section-title">Hareket PR &amp; ilerleyici yüklenme</div>
-                  <div class="wk-section-sub">Kayıtlı set geçmişine göre en iyi hacim ve sıradaki hedef</div>
-                </div>
-              </div>
-              <div id="pr-overload-table" class="wk-pr-list"></div>
-            </div>
-          </div>
         </div>
 
         <div id="workouts-detail-view" class="hidden">
@@ -4014,7 +3900,6 @@
   <script defer src="daily-finding.js"></script>
   <script defer src="home-widgets.js"></script>
   <script defer src="health-hub.js"></script>
-  <script defer src="workout-hub.js"></script>
   <script defer src="bp-screen.js"></script>
   <script defer src="me-hub.js"></script>
   <script defer src="profile-pickers.js"></script>

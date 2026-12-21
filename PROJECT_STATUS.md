@@ -10,7 +10,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Yerel v472 (gönderilmedi)** — `vitalarc-shell-v472` ve `app-updater.js` → `v472`. v472 kalan Profesyonel dallarını ve sahipsiz kodu temizledi. v471 Profesyonel görünümü kaldırdı, Ufuk çevrimdışı ve oturumsuz ekranda da açılıyor. v469–v470 ölü kod temizliği ve seçici düzeltmesi. Canlı v466, beta v468 değişmedi. Canlı v466 ve beta v468 değişmedi.
+- **Yerel v473 (gönderilmedi)** — `vitalarc-shell-v473` ve `app-updater.js` → `v473`. v473 Ufuk’ta hep gizli eski antrenman panellerini ve `workout-hub.js` modülünü kaldırdı. v472 kalan Profesyonel dallarını ve sahipsiz kodu temizledi. v471 Profesyonel görünümü kaldırdı, Ufuk çevrimdışı ve oturumsuz ekranda da açılıyor. v469–v470 ölü kod temizliği ve seçici düzeltmesi. Canlı v466, beta v468 değişmedi. Canlı v466 ve beta v468 değişmedi.
 - **Beta yayında (staging)** — `vitalarc-shell-v468` ve `app-updater.js` → `v468`. Tahlil arşivi, `4bdadd1`, Pages `50887206323`, VitalArc Tests `50887206321` başarılı. Kök v466 ve beta v468 üzerinde 12’şer dosya Git ile eşleşti.
 - **Önceki beta** — `vitalarc-shell-v467` ve `app-updater.js` → `v467`. Haftalık ve aylık Koç rapor arşivi.
 - **Güncel Service Worker Sürümü (canlı)** — `vitalarc-shell-v466` ve `app-updater.js` → `v466`. Ufuk tüm aktif hesaplarda varsayılan.
@@ -74,11 +74,20 @@
 - **Tahlil incelemesi tamamlandı, betada v468** — Ayrıntılar aşağıda. **Sıradaki iş** `parse-lab-report` içindeki aynı satır sınırı ve 30 rapor kapsamı. Edge dağıtımı ayrı onay gerektirir.
 - **Telefonda bekleyen kontroller** v467’de geçmiş hafta, ay kıyası ve Trend Lab dönüşü. Android v1.0.75’te güncelleme, VA simgesi, bildirim renkleri ve rota izni. Ayrıntılar aşağıda.
 
+**22 Aralık · Yerel v473 · Eski antrenman panelleri** — `#workouts-list-view` içindeki dört `.wk-sub-panel` (Özet/Geçmiş/Kas & Plan/Rekorlar) Ufuk’ta `fresh.css` ile hep gizliydi ve v472’den sonra hiçbir kod doldurmuyordu. Kaldırıldı.
+- Silinenler: dört panel işaretlemesi, `#wk-seg-plan-badge`/`#wk-seg-records-badge`, `workout-hub.js` (dosya, betik etiketi, `sw.js` listesi), `filterActivities`/`toggleActivityFilter`/`addHydrationFromUi` ve `inline-handlers.js` ALLOW girdileri, `entitlements.js` iki panel kilidi, `selectMuscle` eski rozet yedeği, `applyAiSuggestedRotation` eski panele kaydırma. Ölü CSS ~8 KB.
+- Antrenman sekmesine yeniden dokunma kontrolü `#wk-panel-overview` yerine `state.workoutSubTab !== "overview"` ile yapılıyor (aynı davranış).
+- `state.activityFilter` artık okunmuyor; sıfırlama atamaları zararsız olduğu için bırakıldı.
+- `tests/fresh-db.cjs` tarih düzeltmesi: tur uzlaştırma testi turu “bu haftanın pazartesi − 1” günü bitiriyordu. `challenge_reconcile_recent_rounds` yalnız dün ve sonrasında biten turları işlediği için test yalnız pazartesi geçiyordu (22 Aralık salı günü v472’de de kırıldı). Tur artık “bugün − 1” günü bitiyor. Üretim SQL’i değişmedi.
+- *Doğrulama:* `npm run check` (41 JS, 954 id, 778 başvuru), 13 Chrome web testi, çevrimdışı açılış. v472’ye karşı öğe bazlı stil karşılaştırması (en yakın id’li ebeveyne göre, antrenman sekmesi örnek verilerle): Ufuk koyu ve açıkta değişen stil 0, görünürken kalkan öğe 0. Tek fark eksilen `workout-hub.js` betik etiketi. `data-on-*`, ALLOW ve `window.X(` çağrılarında v471’e göre yeni kırık başvuru yok.
+
 **21 Aralık · Yerel v472 · Profesyonel dallarının temizliği** — v471 sonrası `active()` artık “giriş yapılmış mı” anlamında. Yalnız girişten sonra çalışan ve yalnız görünümü değiştiren dallar Ufuk koluna indirildi.
 - Sadeleşen dosyalar: `app.js` (ana ekran ölçümleri, ikaz kartı, antrenman listesi/giriş/su/bölüm/rapor, kas haritası, arşiv, ayarlar, dışa aktarma, cihaz listesi, bildirim kaydı), `challenge.js` (eski pist açıklaması, şampiyon kartı, onay/boş ekranlar), `home-layout.js` (eski düzenleyici), `today-steps.js` (eski “küçült” görünümü), `cardio-bp-ecg.js`, `bp-doctor-report.js`, `profile-pickers.js`, `me-hub.js`, `zodiac-card.js`, `health-hub.js`, `health-connect.js`, `lab-reports.js`, `entitlements.js`, `onboarding.js`, `watch-compare.js`, `menstrual-cycle.js`, `health-meds.js`, `ai-provider-settings.js`, `app-updater.js`, `hc-diagnostics.js`, `daily-finding.js`, `theme-engine.js`, `body-scale.js`.
 - Sahipsiz kalanlar silindi: `buildReportSummary`, `getActivityCardMetrics`, `getIstanbulDateGroupLabel`, `renderActivityFilterChips`, `renderKochlerRotationAndPRs`, `renderWorkoutLoadBalance`, `renderWorkoutMixBar`, `renderWorkoutWeeklyHero`, `repDate/repDelta/repHm`, dört sabit, `challenge.js` `emptyHtml/consentHtml/projHtml`. Yalnız bunların ürettiği sınıfların CSS’i (`styles.css` ~15 KB) silindi.
-- **Bilinçli korunan 30 kontrol:** hatırlatıcı eşitleme/iptal (`reminders.js`, `fresh-reminders.js`, `health-meds.js`, `body-scale.js`, `bp-doctor-report.js`, `theme-engine.js`, `app.js` `FreshReminders.sync`), açılış bildirim izni (`app.js` üç yer, `ai-insights.js`), bildirim dokunuşu, Android geri tuşu, hava/GPS yedeği, `renderNotifications` gelen kutusu, `me-hub` render, `fresh-health`/`fresh-sport` giriş korumaları ve kayıt formundaki davet doğrulaması (OAuth kayıtta oturum açık olabildiği için davranış değiştirilmedi).
+- **Bilinçli korunan 30 kontrol:** hatırlatıcı eşitleme/iptal (`reminders.js`, `fresh-reminders.js`, `health-meds.js`, `body-scale.js`, `bp-doctor-report.js`, `theme-engine.js`, `app.js` `FreshReminders.sync`), açılış bildirim izni (`app.js` üç yer, `ai-insights.js`), bildirim dokunuşu, Android geri tuşu, hava/GPS yedeği, `me-hub` render, `fresh-health`/`fresh-sport` giriş korumaları ve kayıt formundaki davet doğrulaması (OAuth kayıtta oturum açık olabildiği için davranış değiştirilmedi).
+- Bırakılan aday: `app.js` `renderNotifications` içindeki `fresh ? filtreler : ""` ve sıralı/ham liste kolu görünüm adayıdır. `due` satırı korunmalı, çünkü FreshReminders kaydı `state.auth.userId` ile anahtarlanır.
 - Bırakılan aday: `renderWorkoutDetail` gövdesi (eski ayrıntı DOM’u). Ufuk ayrıntısı sonda `VitalArcSport.detail` ile çiziliyor; eski DOM’un Ufuk’ta kullanılıp kullanılmadığı ayrı incelenmeli.
+- Görünür tek fark: ayarlardaki uygulama sürümü kartı artık her zaman Ufuk özetini (`fa-update`) çiziyor. v471’de kart girişten önce çizilirse bu özet eksik kalabiliyordu.
 - *Doğrulama:* `npm run check`, `test:edge`, 13 Chrome web testi geçti. CSS silme öncesi/sonrası hesaplanan stil karşılaştırması Ufuk koyu (25.428 öğe), Ufuk açık (26.532) ve oturumsuz ekranda (25.332) 0 fark. Kayıtlı oturumla çevrimdışı açılış ve oturumsuz giriş/kayıt ekranı sayfa hatasız.
 
 **21 Aralık · Yerel v471 · Ufuk tek görünüm, çevrimdışı da** — Kullanıcı kararıyla eski Profesyonel görünüm kaldırıldı.
@@ -1211,6 +1220,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **22 Aralık 2026 · Yerel v473** — Ufuk’ta hep gizli eski antrenman panelleri, `workout-hub.js` ve üç sahipsiz işleyici kaldırıldı. Görünür değişiklik yok. Gönderilmedi.
 
 - **21 Aralık 2026 · Yerel v472** — Profesyonel dalları temizlendi: 142 → 30 `active()` (kalanlar giriş denetimi), sahipsiz fonksiyonlar ve ~15 KB CSS silindi. Gönderilmedi.
 

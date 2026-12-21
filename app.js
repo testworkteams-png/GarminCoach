@@ -467,7 +467,7 @@ function setupTabs() {
       }
       // v222 — Antrenman'da da aynı: yeniden dokunmak (detay açıksa kapatıp) Özet'e döndürür.
       if (prevTab === "workouts" && target === "workouts" && e.isTrusted &&
-          (state.workoutViewMode === "detail" || document.getElementById("wk-panel-overview")?.classList.contains("hidden"))) {
+          (state.workoutViewMode === "detail" || state.workoutSubTab !== "overview")) {
         state.workoutSubTab = "overview";
         if (state.workoutViewMode === "detail") window.closeWorkoutDetail?.();
         else window.switchWorkoutSubTab?.("overview");
@@ -5866,8 +5866,6 @@ window.selectMuscle = function (name, val, mode = "load") {
       target.textContent = name + " · " + (target.dataset.known.split("|").includes(name) ? "%" + val : "Kayıt yok");
       return;
     }
-    const el = document.getElementById("wk-plan-recovery-badge");
-    if (el) el.textContent = `${name}: %${val} hazır`;
     return;
   }
   const badge = document.getElementById("selected-muscle-badge");
@@ -6063,9 +6061,6 @@ window.switchWorkoutSubTab = function (sub) {
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-selected", active ? "true" : "false");
   });
-  ["overview", "history", "plan", "records"].forEach((key) => {
-    document.getElementById(`wk-panel-${key}`)?.classList.toggle("hidden", key !== valid);
-  });
   return VitalArcSport.list(valid);
 };
 
@@ -6079,19 +6074,7 @@ window.toggleWorkoutAiExpand = function () {
   if (btn) btn.textContent = state.workoutAiExpanded ? "Daha az" : "Devamını gör";
 };
 
-window.filterActivities = function (mode, btn) {
-  state.activityFilter = mode;
-  if (btn?.parentElement) {
-    btn.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
-    btn.classList.add("active");
-  }
-  renderWorkouts();
-};
 
-window.toggleActivityFilter = function (mode) {
-  state.activityFilter = state.activityFilter === mode ? "ALL" : mode;
-  renderWorkouts();
-};
 
 function renderWorkouts() {
   const listView = document.getElementById("workouts-list-view");
@@ -10056,9 +10039,6 @@ window.applyAiSuggestedRotation = function () {
   state.workoutViewMode = "list";
   window.switchWorkoutSubTab?.("plan");
   renderWorkouts();
-  setTimeout(() => {
-    document.getElementById("kochler-rotation-panel")?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, 150);
 };
 
 window.submitCoachChat = async function (ev) {
@@ -10415,7 +10395,6 @@ async function addHydrationMl(amountMl = 250, activityId = null, source = "app")
   showToast(`💧 +${ml} ml su kaydedildi (Bugün: ${total} ml — yerel takip)`);
   return total;
 }
-window.addHydrationFromUi = (activityId) => addHydrationMl(250, activityId, "app");
 
 // v214 — Son su kaydını geri al (Kısayollarım su kartı; yanlışlıkla dokunmaya karşı).
 async function undoLastHydration() {

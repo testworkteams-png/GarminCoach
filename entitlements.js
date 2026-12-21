@@ -712,8 +712,6 @@
     applyGate("#cardio-content", "biometrics_lab", { title: "Kalp sağlığı ayrıntıları", desc: "Ölçüm geçmişi, grafikler ve kayıt işlemleri" });
     applyGate("#cycle-dashboard-card", "cycle_radar", { compact: true });
     applyGate("#health-panel-cycle", "cycle_radar");
-    applyGate("#wk-panel-plan", "muscle_analytics");
-    applyGate("#wk-panel-records", "muscle_analytics");
     applyGate("#tab-archive", "archive_export");
     applyGate("#ai-daily-insight-card", "daily_ai", { compact: true });
 

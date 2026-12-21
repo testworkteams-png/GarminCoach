@@ -1,4 +1,4 @@
-const CACHE_NAME = "vitalarc-shell-v472";
+const CACHE_NAME = "vitalarc-shell-v473";
 const IS_BETA_SCOPE = String(self.registration?.scope || "").includes("/beta/");
 const ACTIVE_CACHE = IS_BETA_SCOPE ? CACHE_NAME.replace("vitalarc-shell-", "vitalarc-beta-") : CACHE_NAME;
 const CDN_CACHE_NAME = "garmincoach-cdn-v1";
@@ -68,7 +68,6 @@ const SHELL_ASSETS = [
   "./daily-finding.js",
   "./home-widgets.js",
   "./health-hub.js",
-  "./workout-hub.js",
   "./bp-screen.js",
   "./me-hub.js",
   "./profile-pickers.js",

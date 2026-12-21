@@ -406,8 +406,8 @@ html[data-family="fresh"] :is([data-cy-day],[data-med-slot],.notif-del-btn,.med-
 html[data-family="fresh"] :is(#rem-extra-hint,#scale-reminder-hint) { display: none; }
 
 /* Spor ve analiz */
-html[data-family="fresh"] :is(#workouts-list-view .wk-sub-panel, #wk-detail-delta, #wk-seg-plan-badge,
-  #rep-details.fs-unavailable, #wk-seg-records-badge, #rehydration-section .wk-section-sub, .fs-muted, .fs-no-chat .coach-chat-box,
+html[data-family="fresh"] :is(#wk-detail-delta,
+  #rep-details.fs-unavailable, #rehydration-section .wk-section-sub, .fs-muted, .fs-no-chat .coach-chat-box,
   .fs-no-daily :is(#ai-daily-insight-card,#ai-daily-blocks), .fs-no-reports :is(#ceo-weekly-view,#ceo-monthly-view),
   .fs-limited #ceo-yearly-view) { display: none !important; }
 html[data-family="fresh"] :is(#selected-act-kpis,#wk-splits-list,#rep-summary) { display: block; min-width: 0; }

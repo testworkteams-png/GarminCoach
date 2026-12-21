@@ -1157,7 +1157,6 @@ html[data-theme="weather_sunny"] .pill-score-crit:where(:not(.va-ribbon-dark, .v
 }
 
 /* Activities & Muscle Anatomy */
-.activity-list { display: flex; flex-direction: column; gap: 9px; max-height: 360px; overflow-y: auto; }
 
 .anatomy-wrap {
   display: flex;
@@ -5861,24 +5860,7 @@ html[data-theme="weather_sunny"] #alerts-drawer:where(:not(.va-ribbon-dark, .va-
   display: block;
 }
 
-#tab-workouts #activity-filter-chips .chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 8px;
-  padding: 5px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  background: rgba(148, 163, 184, 0.06);
-  border-color: rgba(148, 163, 184, 0.14);
-  color: var(--text-secondary);
-}
 
-#tab-workouts #activity-filter-chips .chip.active {
-  background: rgba(248, 250, 252, 0.12);
-  border-color: rgba(248, 250, 252, 0.28);
-  color: var(--text);
-}
 
 
 /* 2. Aktivite Dağılım Tekerleği */
@@ -5888,9 +5870,6 @@ html[data-theme="weather_sunny"] #alerts-drawer:where(:not(.va-ribbon-dark, .va-
 
 
 /* 3. Aktivite Listesi */
-#tab-workouts .activity-list {
-  gap: 6px;
-}
 
 
 
@@ -5934,17 +5913,7 @@ html[data-theme="weather_sunny"] #alerts-drawer:where(:not(.va-ribbon-dark, .va-
 }
 
 /* 5. Aydınlık Tema (weather_sunny) Tam Uyum */
-html[data-theme="weather_sunny"] #tab-workouts #activity-filter-chips .chip:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: #f8fafc;
-  border-color: rgba(15, 23, 42, 0.1);
-  color: #334155;
-}
 
-html[data-theme="weather_sunny"] #tab-workouts #activity-filter-chips .chip.active:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: #0f172a;
-  border-color: #0f172a;
-  color: #ffffff;
-}
 
 
 
@@ -8329,17 +8298,7 @@ table td {
 
 
 /* 5. Antrenman & Kas (#tab-workouts) */
-#tab-workouts #activity-filter-chips .chip {
-  background: transparent;
-  border-color: var(--border);
-  color: var(--text-secondary);
-}
 
-#tab-workouts #activity-filter-chips .chip.active {
-  background: var(--accent-soft);
-  border-color: rgba(212, 148, 58, 0.36);
-  color: var(--text);
-}
 
 #tab-workouts .activity-mix-wrap,
 #tab-workouts .activity-item,
@@ -10998,145 +10957,28 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
 .wk-sub-panel.hidden { display: none; }
 
 /* 2. Çerçevesiz Haftalık Hero Bandı */
-.wk-hero-band {
-  padding: 2px 0 16px;
-  border-bottom: 1px solid var(--border);
-}
 
-.wk-hero-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 10px;
-}
 
-.wk-hero-title-group {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
-  flex-wrap: wrap;
-}
 
-.wk-hero-label {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-secondary);
-}
 
-.wk-hero-range {
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
 
-.wk-add-btn {
-  height: 30px;
-  padding: 0 11px;
-  font-size: 12px;
-  border-radius: 8px;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
 
-.wk-hero-figures {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 12px;
-}
 
-.wk-hero-main {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
-}
 
-.wk-hero-num {
-  font-family: var(--font-display);
-  font-size: 40px;
-  font-weight: 600;
-  line-height: 0.92;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
 
-.wk-hero-sessions {
-  font-size: 12px;
-  color: var(--text-muted);
-}
 
-.wk-hero-stats {
-  display: flex;
-  align-items: flex-end;
-  gap: 16px;
-}
 
-.wk-stat-col {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
 
-.wk-stat-col span {
-  font-size: 10.5px;
-  color: var(--text-muted);
-}
 
-.wk-stat-col strong {
-  font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 500;
-  line-height: 1;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
 
 /* Fitbit Aktif Bölge Çubuğu */
-.wk-azm-wrap {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
-}
 
-.wk-azm-track {
-  flex: 1;
-  height: 4px;
-  border-radius: 999px;
-  background: rgba(236, 234, 226, 0.08);
-  overflow: hidden;
-}
 
-.wk-azm-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: #5ba87d;
-  transition: width 240ms var(--ease-out);
-}
 
-.wk-azm-meta {
-  font-size: 11px;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
 
 /* v283 — akıllı hedefte süreye göre haftalık dakika (Bugün kartıyla aynı ölçü) */
-.wk-azm-note {
-  margin: -6px 0 12px;
-  font-size: 11px;
-  color: var(--text-muted);
-}
 
 /* Apple Fitness 7G Ritim Şeridi */
-.wk-week-strip {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-  margin-bottom: 12px;
-}
 
 
 
@@ -11148,75 +10990,18 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
 
 
 /* WHOOP Sıradaki Öneri Şeridi */
-.wk-next-strip {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 9px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(212, 148, 58, 0.28);
-  background: rgba(212, 148, 58, 0.06);
-  color: var(--text-secondary);
-  font-family: inherit;
-  font-size: 12.5px;
-  text-align: left;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
 
-.wk-next-strip strong { color: var(--text); font-weight: 600; }
 
-.wk-next-chev {
-  font-size: 16px;
-  color: var(--accent);
-  line-height: 1;
-}
 
 /* 3. Birleşik Oran Çubuğu & Kaydırılabilir Filtre Şeridi */
-.wk-filter-band {
-  padding: 12px 0 8px;
-}
-
-.wk-mix-bar {
-  display: flex;
-  width: 100%;
-  height: 5px;
-  border-radius: 999px;
-  overflow: hidden;
-  gap: 2px;
-  margin-bottom: 10px;
-  background: rgba(236, 234, 226, 0.06);
-}
 
 
 
-.wk-filter-chips {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-  flex-wrap: nowrap;
-  scrollbar-width: none;
-  padding-bottom: 4px;
-}
 
-.wk-filter-chips::-webkit-scrollbar { display: none; }
 
-#tab-workouts .wk-filter-chips .chip {
-  flex-shrink: 0;
-  white-space: nowrap;
-  padding: 6px 11px;
-  font-size: 12px;
-  border-radius: 9px;
-}
+
 
 /* 4. Tarih Gruplu Kutusuz Seans Akışı */
-.wk-feed {
-  display: flex;
-  flex-direction: column;
-}
 
 
 
@@ -11277,10 +11062,6 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
   margin-top: 2px;
 }
 
-.wk-load-band {
-  padding: 4px 0 16px;
-  border-bottom: 1px solid var(--border);
-}
 
 
 
@@ -11291,20 +11072,9 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
 
 
 
-.wk-plan-anatomy {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 14px;
-  align-items: center;
-}
 
 
 
-.wk-rot-list {
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--border);
-}
 
 
 
@@ -11316,22 +11086,11 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
 
 
 /* Rekorlar Matrisi ve Listesi */
-.wk-pr-matrix {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-top: 1px solid var(--border);
-  border-left: 1px solid var(--border);
-}
 
 
 
 
 
-.wk-pr-list {
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--border);
-}
 
 
 
@@ -11537,7 +11296,6 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
 /* Mobil ve Aydınlık Tema Uyumu */
 @media (max-width: 600px) {
   .wk-kpi-matrix { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .wk-plan-anatomy { grid-template-columns: 1fr; justify-items: center; }
   .wk-te-grid { grid-template-columns: 1fr; gap: 10px; }
 }
 
@@ -17842,50 +17600,12 @@ html[data-theme="weather_sunny"] .va-hw-tile:where(:not(.va-ribbon-dark, .va-rib
 /* ============================================================
    v222 — Antrenman merkezi (Antrenman › Özet, workout-hub.js) — hh-* bileşenlerini paylaşır
    ============================================================ */
-.wh-week, .wh-mus-grid {
-  width: 100%; text-align: left; font-family: inherit; color: var(--text); cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.wh-week {
-  display: flex; flex-direction: column; gap: 10px;
-  padding: 14px; border-radius: 16px; border: 1px solid var(--border); background: var(--bg-card);
-}
-.wh-week-top { display: flex; justify-content: space-between; align-items: center; }
-.wh-week-top .hh-attn-label { padding: 0; }
-.wh-week-ses { font-size: 12px; color: var(--text-secondary); }
-.wh-week-fig { display: flex; align-items: baseline; gap: 6px; }
-.wh-week-fig strong { font-family: var(--font-display, inherit); font-size: 40px; font-weight: 600; line-height: 1; }
-.wh-week-fig span { font-size: 14px; color: var(--text-secondary); }
-.wh-week-fig em { margin-left: auto; font-style: normal; font-size: 12.5px; color: var(--accent, var(--amber)); }
-.wh-week-note { font-size: 11px; color: var(--text-muted); } /* v283 — akıllı hedef: süreye göre haftalık dk */
-.wh-week-track { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
-.wh-week-track i { display: block; height: 100%; border-radius: 3px; background: var(--accent, var(--amber)); }
-.wh-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; }
-.wh-day { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.wh-day i { display: block; width: 100%; max-width: 22px; border-radius: 3px; background: var(--border); }
-.wh-day.has-act i { background: var(--text-secondary); }
-.wh-day.is-today i { background: var(--accent, var(--amber)); }
-.wh-day em { font-style: normal; font-size: 11px; color: var(--text-muted); }
-.wh-day.is-today em { color: var(--text); font-weight: 600; }
-.wh-today { gap: 8px; padding-bottom: 14px; }
-.wh-today-title { font-size: 18px; font-weight: 600; line-height: 1.3; }
-.wh-reasons { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
-.wh-reasons li { font-size: 13px; color: var(--text-secondary); line-height: 1.4; }
-.wh-today-btn { align-self: flex-start; min-height: 44px; margin-top: 4px; }
-.wh-mus-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 12px; padding: 14px; }
-.wh-mus { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.wh-mus-name { font-size: 13.5px; }
-.wh-mus-track { height: 5px; border-radius: 3px; background: var(--border); overflow: hidden; }
-.wh-mus-track i { display: block; height: 100%; background: var(--accent, var(--amber)); }
-.wh-mus.is-ready .wh-mus-track i { background: var(--emerald, #5ba87d); }
-.wh-mus-state { font-size: 12px; color: var(--accent, var(--amber)); }
-.wh-mus.is-ready .wh-mus-state { color: var(--emerald, #5ba87d); }
+/* v283 — akıllı hedef: süreye göre haftalık dk */
 .wh-group-head { display: flex; justify-content: space-between; align-items: center; }
 .wh-link {
   min-height: 44px; padding: 0 4px; border: none; background: transparent; cursor: pointer;
   color: var(--accent, var(--amber)); font: 600 13px/1 inherit; font-family: inherit;
 }
-#wh-root .hh-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* v222 — Antrenman alt menüsü 4 öğe (Özet eklendi): tek satır; dar ekranda sayaç rozetleri gizli */
 .wk-sub-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 440px) {
