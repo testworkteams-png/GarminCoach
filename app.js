@@ -4157,26 +4157,15 @@ function formatBbEventLabel(ev) {
   const evType = String(ev?.type || "").trim().toUpperCase();
   const isEmptyOrNone = !raw || upper === "NONE" || upper === "UNKNOWN" || upper === "NULL";
 
-  if (upper === "STRESSFUL_PERIOD" || (isEmptyOrNone && evType === "STRESS")) return "Yüksek Stres Harcaması";
-  if (upper === "RESTFUL_PERIOD" || (isEmptyOrNone && evType === "RECOVERY")) return "Dinlenme / Toparlanma";
-  if (evType === "NAP" || upper === "NAP") return "Kısa Şekerleme Şarjı";
-  if (evType === "SLEEP" || upper === "SLEEP") return "Gece Uykusu Şarjı";
+  if (upper === "STRESSFUL_PERIOD" || upper === "STRESS" || (isEmptyOrNone && evType === "STRESS")) return "Yüksek stres";
+  if (upper === "RESTFUL_PERIOD" || upper === "RECOVERY" || (isEmptyOrNone && evType === "RECOVERY")) return "Dinlenme";
+  if (evType === "NAP" || upper === "NAP") return "Kısa uyku";
+  if (evType === "SLEEP" || upper === "SLEEP") return "Gece uykusu";
   if (evType === "ACTIVITY") {
-    return !isEmptyOrNone && upper !== "ACTIVITY" && upper !== "EXERCISE" ? raw : "Antrenman Harcaması";
+    return !isEmptyOrNone && upper !== "ACTIVITY" && upper !== "EXERCISE" ? raw : "Antrenman";
   }
-  if (isEmptyOrNone) {
-    return Number(ev?.impact) >= 0 ? "Dinlenme Şarjı" : "Gün İçi Enerji Harcaması";
-  }
+  if (isEmptyOrNone) return "Türü belirtilmeyen kayıt";
   return raw.includes("_") ? raw.replace(/_/g, " ") : raw;
-}
-
-function getBbEventIcon(ev) {
-  const evType = String(ev?.type || "").trim().toUpperCase();
-  if (evType === "SLEEP") return "😴";
-  if (evType === "NAP") return "💤";
-  if (evType === "ACTIVITY") return "🏃";
-  if (evType === "RECOVERY") return "🌿";
-  return "⚡";
 }
 
 function formatBbDurationTr(mins) {
@@ -4904,18 +4893,68 @@ window.switchBbChartMode = function (mode, btn) {
   requestAnimationFrame(syncLabCarouselHeight);
 };
 
+function renderBbBreakdown(day) {
+  if (!day) return "";
+  const te = day.raw_payload?.telemetry_extra || {};
+  const events = (Array.isArray(te.bb_events) ? te.bb_events : []).filter(Boolean);
+  const charged = day.body_battery_charged;
+  const drained = Number.isFinite(day.body_battery_drained) ? Math.abs(day.body_battery_drained) : null;
+  const points = n => !Number.isFinite(n) ? "—" : n > 0 ? "+" + n : n < 0 ? "−" + Math.abs(n) : "0";
+  const levels = [
+    ["Uyanış", te.bb_at_wake], ["En düşük", te.bb_min ?? day.body_battery_min],
+    ["En yüksek", day.body_battery_max], ["Uykuda şarj", te.bb_during_sleep]
+  ].filter(([,v]) => Number.isFinite(v)).map(([label,v]) => label + " " + v);
+  const group = (title, rows, total, tone) => {
+    if (!rows.length && tone !== "drain") return "";
+    const items = rows.map(ev => {
+      const time = [ev.start_tr !== "--:--" && ev.start_tr, ev.duration_min > 0 && formatBbDurationTr(ev.duration_min)].filter(Boolean).join(" · ");
+      return `<div class="bb-entry"><div>${escapeHtml(formatBbEventLabel(ev))}<small>${escapeHtml(time)}</small></div>
+        <b>${points(ev.impact)}${Number.isFinite(ev.impact) ? " puan" : ""}</b></div>`;
+    }).join("");
+    const sum = rows.reduce((s,ev) => s + Math.abs(ev.impact), 0);
+    const note = !rows.length ? (total === 0 ? "Harcama yok." : "Cihaz harcama ayrıntısı bildirmedi.")
+      : !Number.isFinite(total) || sum === total ? ""
+      : sum < total ? `${total - sum} puan için olay ayrıntısı yok.` : "Olayların toplamı günlük değeri aşıyor.";
+    return `<section class="bb-${tone}"><h4>${title}</h4>${items}${note ? "<small>"+note+"</small>" : ""}</section>`;
+  };
+  const stress = te.stress_breakdown || {};
+  const stressPct = Math.round((stress.med_pct || 0) + (stress.high_pct || 0));
+  const active = Math.round((te.metabolism?.active_min || 0) + (te.metabolism?.highly_active_min || 0));
+  const activities = (state.activities || [])
+    .filter(a => a.start_time_local?.slice(0, 10) === day.log_date && a.activity_name &&
+      !events.some(ev => ev.label === a.activity_name))
+    .map(a => {
+      const impact = a.session_comparison?.bb_impact;
+      return a.activity_name + (Number.isFinite(impact) ? " (" + points(impact) + " puan)" : "");
+    });
+  const context = [
+    ...activities, translateBbFeedback(te.bb_feedback), stressPct > 0 && "Orta ve yüksek stres %" + stressPct,
+    stress.activity_pct > 0 && "Hareket %" + Math.round(stress.activity_pct),
+    active > 0 && active + " dk hareket", day.steps > 0 && Number(day.steps).toLocaleString("tr-TR") + " adım"
+  ].filter(Boolean);
+  return `<div class="bb-day">
+    <div class="bb-totals">
+      <div>Kalan pil<b>${Number.isFinite(te.bb_current) ? te.bb_current+"/100" : "—"}</b></div>
+      <div class="bb-charge">Toplam şarj<b>${points(charged)}</b></div>
+      <div class="bb-drain">Harcanan<b>${points(drained == null ? null : -drained)}</b></div>
+    </div>
+    <small>${levels.join(" · ")}</small>
+    ${group("Neye harcandı?", events.filter(ev => Number.isFinite(ev.impact) && ev.impact < 0), drained, "drain")}
+    ${group("Şarj kaynakları", events.filter(ev => Number.isFinite(ev.impact) && ev.impact > 0), charged, "charge")}
+    ${group("Diğer kayıtlar", events.filter(ev => !Number.isFinite(ev.impact) || !ev.impact), null, "other")}
+    ${context.length ? "<h4>Gün özeti</h4><small>"+escapeHtml(context.join(" · "))+"</small>" : ""}
+  </div>`;
+}
+
 function renderLabBbSlide(latest) {
   const te = latest?.raw_payload?.telemetry_extra || {};
-  const bbCur = te.bb_current ?? latest.body_battery_min ?? "--";
-  const bbCurNum = Number(bbCur);
-  const hasBbCur = bbCur !== "--" && Number.isFinite(bbCurNum);
-  const bbStatusTr = hasBbCur ? (bbCurNum >= 50 ? "İyi seviye" : bbCurNum >= 25 ? "Orta seviye" : "Düşük — dinlen") : "--";
-  const bbColor = hasBbCur ? (bbCurNum >= 50 ? "#34c78a" : bbCurNum >= 25 ? "#f59e0b" : "#ef4444") : "var(--text)";
+  const bbCur = te.bb_current;
+  const hasBbCur = Number.isFinite(bbCur);
 
   const bbBadge = document.getElementById("bb-current-badge");
   if (bbBadge) {
-    bbBadge.textContent = `Kalan: ${bbCur}/100 · Uyku +${te.bb_during_sleep ?? "--"}`;
-    bbBadge.className = `badge ${hasBbCur && bbCurNum >= 40 ? "badge-ok" : hasBbCur && bbCurNum >= 20 ? "badge-warn" : "badge-crit"}`;
+    bbBadge.textContent = `Kalan: ${hasBbCur ? bbCur+"/100" : "—"} · Uyku ${Number.isFinite(te.bb_during_sleep) ? "+"+te.bb_during_sleep : "—"}`;
+    bbBadge.className = `badge ${hasBbCur && bbCur >= 40 ? "badge-ok" : hasBbCur && bbCur >= 20 ? "badge-warn" : "badge-crit"}`;
   }
 
   setActiveChipGroup("data-bb-mode", state.bbChartMode);
@@ -4990,85 +5029,8 @@ function renderLabBbSlide(latest) {
     });
   }
 
-  const events = Array.isArray(te.bb_events) ? te.bb_events : [];
-  const charged = latest.body_battery_charged ?? te.bb_during_sleep ?? null;
-  const drained = latest.body_battery_drained ?? (te.bb_at_wake != null && hasBbCur ? Math.max(0, Number(te.bb_at_wake) - bbCurNum) : null);
-
-  const drainReasons = [];
-  const negEvents = events.filter((ev) => Number(ev?.impact) < 0);
-  const negLabelsLower = new Set();
-  for (const ev of negEvents) {
-    const lbl = formatBbEventLabel(ev);
-    negLabelsLower.add(lbl.toLowerCase());
-    drainReasons.push(`${lbl} (${ev.impact} puan)`);
-  }
-
-  const todayDate = String(latest.log_date || "").slice(0, 10);
-  const todayActs = (state.activities || []).filter((a) => String(a.start_time_local || "").slice(0, 10) === todayDate);
-  for (const act of todayActs) {
-    const actName = String(act.activity_name || "").trim();
-    if (actName && !negLabelsLower.has(actName.toLowerCase())) {
-      drainReasons.push(actName);
-    }
-  }
-
-  const bbSb = te.stress_breakdown || {};
-  const medHighStressPct = Math.round((bbSb.high_pct || 0) + (bbSb.med_pct || 0));
-  const activityPct = Math.round(bbSb.activity_pct || 0);
-  if (medHighStressPct > 0) drainReasons.push(`gün içi stres (%${medHighStressPct} orta/yüksek)`);
-  if (activityPct > 0) drainReasons.push(`fiziksel hareket (%${activityPct})`);
-
-  const bbMet = te.metabolism || {};
-  const activeMinTotal = Math.round((bbMet.active_min || 0) + (bbMet.highly_active_min || 0));
-  if (activeMinTotal > 0) drainReasons.push(`${activeMinTotal} dk aktif hareket`);
-  if (Number(latest.steps) > 0) drainReasons.push(`${Number(latest.steps).toLocaleString("tr-TR")} adım`);
-
-  const drainSummaryText = drainReasons.length
-    ? `Harcama kaynakları: ${drainReasons.slice(0, 3).join(" · ")}`
-    : "Gün içi bazal metabolizma ve rutin hareketlere harcandı.";
-  const bbFbTr = translateBbFeedback(te.bb_feedback);
-
-  const bbSummaryHtml = `
-    <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px;">
-      <div class="mini-box">
-        <div class="mini-box-lbl">Kalan Pil</div>
-        <div class="mini-box-val mono" style="color:${bbColor};">${bbCur}/100</div>
-        <div class="card-sub">${escapeHtml(bbStatusTr)}</div>
-      </div>
-      <div class="mini-box">
-        <div class="mini-box-lbl">Toplam Şarj</div>
-        <div class="mini-box-val mono" style="color:var(--emerald);">${charged != null ? `+${charged}` : "--"} puan</div>
-        <div class="card-sub">${te.bb_at_wake != null ? `Uyanışta ${te.bb_at_wake} puan` : "Uyku ve dinlenme"}</div>
-      </div>
-      <div class="mini-box">
-        <div class="mini-box-lbl">Harcanan</div>
-        <div class="mini-box-val mono" style="color:var(--orange);">${drained != null ? `-${drained}` : "--"} puan</div>
-        <div class="card-sub">${latest.body_battery_max != null ? `Maks ${latest.body_battery_max} → Anlık ${bbCur}` : "Gün içi enerji kaybı"}</div>
-      </div>
-    </div>
-    <div class="event-row" style="justify-content:flex-start; background:rgba(56,189,248,0.06); border-color:rgba(56,189,248,0.2);">
-      <div><strong style="color:var(--text);">⚡ Neye Harcandı?</strong> <span class="card-sub" style="color:var(--text-secondary);">${escapeHtml(drainSummaryText)}${bbFbTr ? ` · ${escapeHtml(bbFbTr)}` : ""}</span></div>
-    </div>
-  `;
-
-  const bbEventsHtml = events.length
-    ? events
-        .map((ev) => {
-          const pos = Number(ev.impact) >= 0;
-          const icon = getBbEventIcon(ev);
-          const labelTr = formatBbEventLabel(ev);
-          const durTr = formatBbDurationTr(ev.duration_min);
-          return `
-          <div class="event-row">
-            <div>${icon} <strong>${escapeHtml(labelTr)}</strong> <span class="card-sub mono">(${escapeHtml(ev.start_tr || "--:--")} · ${escapeHtml(durTr)})</span></div>
-            <span class="badge ${pos ? "badge-ok" : "badge-warn"} mono">${pos ? "+" : ""}${ev.impact} puan</span>
-          </div>`;
-        })
-        .join("")
-    : `<p class="card-sub">Bugün için ${window.VitalArcFresh?.active?.() ? "Vital Enerji" : "Body Battery"} olay kaydı yok.</p>`;
-
   const bbListEl = document.getElementById("bb-events-list");
-  if (bbListEl) bbListEl.innerHTML = bbSummaryHtml + bbEventsHtml;
+  if (bbListEl) bbListEl.innerHTML = renderBbBreakdown(latest);
 }
 
 window.switchStressChartMode = function (mode, btn) {

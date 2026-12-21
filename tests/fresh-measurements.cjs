@@ -15,6 +15,15 @@ module.exports = async function (page) {
         spo2_avg:98-i%3,spo2_min:93-i%2,sleep_respiration_avg:14+i%3,
         raw_payload:{telemetry_extra:{bb_current:58-i*4,metabolism:{active_min:20}}}
       }));
+      const empty = document.createElement("div");
+      empty.innerHTML = renderBbBreakdown({log_date:today,body_battery_max:80,body_battery_drained:0,raw_payload:{telemetry_extra:{bb_during_sleep:16}}});
+      check([...empty.querySelectorAll(".bb-totals b")].map(el=>el.textContent).join()==="—,—,0" && empty.textContent.includes("Uykuda şarj 16"),"Zirve, uyku şarjı ve sıfır harcama");
+      state.biometrics[0].body_battery_drained = 32;
+      state.biometrics[0].raw_payload.telemetry_extra.bb_events = [
+        {type:"SLEEP",start_tr:"00:10",duration_min:390,impact:45},
+        {type:"ACTIVITY",label:"Koşu <test>",start_tr:"08:00",duration_min:40,impact:-18},
+        {type:"STRESS",label:"STRESSFUL_PERIOD",start_tr:"13:10",duration_min:20,impact:-8}
+      ];
       state.biometrics[0].raw_payload.telemetry_extra.sleep_insights = {
         stages_start:shiftIsoDate(today,-1)+"T23:00:00+03:00",
         stages:[[1,0,3600],[2,3600,8500],[0,8500,9100],[3,9200,14600],[1,14600,24700]]
@@ -22,17 +31,24 @@ module.exports = async function (page) {
       VitalArcCardio.getBpLogs = ()=>[8,16].map(h=>({measured_at:today+"T"+String(h).padStart(2,"0")+":00:00+03:00",systolic:110+h,diastolic:74,pulse_bpm:60}));
       VitalArcCardio.getEcgHistory = ()=>[{date:today+"T09:00:00+03:00",label:"Örnek",hr:67,id:"test"}];
       for (const [key,detail,shape] of [
-        ["sleep","REM","rect"],["today_live","Aktif","path[stroke-dasharray]"],["bb","Kazanım","rect"],
+        ["sleep","REM","rect"],["today_live","Aktif","path[stroke-dasharray]"],["bb","Neye harcandı?","rect"],
         ["stress","Gece","rect"],["resp_spo2","En düşük","rect"],["bp","126/74","rect"],["ecg","Örnek","rect"]
       ]) {
         state.settings.home_layout = {...layout,fresh_vitals:[key,"hr","hrv","resp_spo2","today_live"]};
         renderDashboard();
         q('[data-vital="'+key+'"]').click();
+        if (key==="bb") check(q("#fm-metric .bb-day") && q("#bb-events-list .bb-day"),"Vital Enerji özet ve gün içi");
         const cardio = key==="bp" || key==="ecg";
         q(cardio ? '[data-fh="graph:'+key+'"]' : '#fm-metric [data-graph]').click();
         const plot = q('.fm-pulse [data-plot="'+key+'"]');
         check(plot && plot.querySelector("svg "+shape) && plot.querySelector(".fp-detail").textContent.includes(detail),key+" grafik ayrıntısı");
         check(!plot.innerHTML.includes("NaN") && q("#fm-metric").scrollWidth<=q("#fm-metric").clientWidth,key+" grafik yerleşimi");
+        if (key==="bb") {
+          const breakdown = plot.querySelector(".bb-day");
+          check([...breakdown.querySelectorAll(".bb-totals b")].map(el=>el.textContent).join() === "58/100,+45,−32","Pil ve günlük toplamlar");
+          check(breakdown.querySelectorAll(".bb-drain .bb-entry").length===2 && breakdown.textContent.includes("6 puan için") && breakdown.textContent.includes("08:00 · 40 dk"),"Harcama ayrıntısı");
+          check(!breakdown.querySelector("test") && breakdown.textContent.includes("Koşu <test>") && breakdown.querySelector(".bb-charge .bb-entry").textContent.includes("+45 puan"),"Olay adı ve şarj");
+        }
         if (key==="sleep") {
           const clock = plot.querySelector(".fp-night input");
           const at = sec=>{
@@ -49,6 +65,7 @@ module.exports = async function (page) {
         slider.dispatchEvent(new Event("input"));
         check([...document.querySelectorAll(".fp-chart input")].every(el=>el.value==="5"),key+" ortak gün");
         if (key==="sleep") check(!plot.querySelector(".fp-night input") && plot.querySelector(".fp-night").textContent.includes("evre saatleri yok"),"Evre saatleri eksik gece");
+        if (key==="bb") check(!plot.querySelector(".bb-entry") && plot.querySelector(".bb-totals .bb-drain b").textContent==="—" && plot.textContent.includes("ayrıntısı bildirmedi"),"Önceki güne olay taşınmadı");
         if (key==="today_live") check(plot.querySelector("strong").textContent==="0 adım","Sıfır adım");
         q("[data-summary]").click();
         check(cardio ? q("#fh-detail").open : q('#fm-metric [data-day="5"]').getAttribute("aria-pressed")==="true",key+" geri");

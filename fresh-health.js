@@ -195,14 +195,12 @@ window.VitalArcHealthDetail = (() => {
         return `<button type="button" data-fh="date:${e(d.log_date)}" aria-pressed="${on}"><span>${e(d.log_date.slice(8))}.${e(d.log_date.slice(5,7))}</span><b>${Number.isFinite(val)?Math.round(val):"—"}</b></button>`;
       }).join("")}</div>`;
       const cur = Number.isFinite(extra.bb_current) ? extra.bb_current : r.body_battery_max;
-      const low = Number.isFinite(extra.bb_min) ? extra.bb_min : r.body_battery_min;
-      const high = r.body_battery_max;
       const filled = Number.isFinite(cur) ? Math.max(0,Math.min(20,Math.round(cur/5))) : 0;
       const segs = Array.from({length:20},(_,i)=>`<i class="${i<filled?"on":""}"></i>`).join("");
       html += weekStrip + card("Vital Enerji · "+e(date),
         `<div class="fh-value">${number(cur)}<small> / 100</small></div>`+
         `<div class="fh-battery" role="img" aria-label="Enerji seviyesi ${filled*5}%">${segs}</div>`+
-        `<div class="fh-battery-meta"><span>En düşük <strong>${e(number(low))}</strong></span><span>En yüksek <strong>${e(number(high))}</strong></span></div>`+
+        renderBbBreakdown(r)+
         `<p>${Number.isFinite(cur) ? e(src || "Cihaz değeri") : "Veri bekleniyor"+(last?" · Son kayıt "+e(last.log_date):"")}</p>`);
     } else if (k!=="hr") {
       const details = `<p>${Number.isFinite(v) ? e(src || "Kaynak belirtilmemiş") : "Veri bekleniyor"+(last?" · Son kayıt "+e(last.log_date):"")}</p>`+

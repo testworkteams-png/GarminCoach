@@ -1212,15 +1212,26 @@ html[data-family="fresh"][data-theme="weather_sunny"] #telemetry-ribbon.telemetr
 .fh-battery i.on {
   background: var(--sea-accent);
 }
-.fh-battery-meta {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: .8125rem;
-  color: var(--sea-muted);
-  margin-bottom: 6px;
+.bb-day {
+  margin-block:12px; text-align:left; white-space:normal; overflow-wrap:anywhere;
+  font:400 .9rem/1.45 "IBM Plex Sans",sans-serif; font-variant-numeric:tabular-nums;
+  color:var(--sea-ink);
 }
-.fh-battery-meta strong { color: var(--sea-ink); }
+.bb-totals {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:12px 0;
+  border-block:1px solid var(--sea-line); text-align:center; font-size:.8rem; color:var(--sea-muted);
+}
+.bb-totals > div { display:flex; flex-direction:column; justify-content:space-between; }
+.bb-totals > div + div { border-left:1px solid var(--sea-line); }
+.bb-totals b { font-size:1.25rem; color:var(--sea-ink); }
+.bb-day .bb-charge b { color:var(--sea-accent); }
+.bb-day .bb-drain b { color:var(--ufuk-energy,var(--sea-blue)); }
+.bb-day h4 { margin:16px 0 4px; font-size:1rem; }
+.bb-day small { display:block; color:var(--sea-muted); font-size:.8rem; }
+.bb-day > small:not(:empty), .bb-day section > small { margin-top:6px; }
+.bb-entry { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:7px 0; }
+.bb-entry + .bb-entry { border-top:1px solid var(--sea-line); }
+.bb-entry b { white-space:nowrap; }
 .fh-body-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

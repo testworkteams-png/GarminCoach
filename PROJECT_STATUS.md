@@ -10,6 +10,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel staging v459** — `vitalarc-shell-v459` ve `app-updater.js` → `v459`. Vital Enerji gün dökümü. Yayın yapılmadı.
 - **Yerel staging v458** — `vitalarc-shell-v458` ve `app-updater.js` → `v458`. Tümü listesinin grafik geçişleri. Yayın yapılmadı.
 - **Beta yayında (staging):** `vitalarc-shell-v457` ve `app-updater.js` → `v457` (`fe219f6`, Pages `50807300072`, VitalArc Tests `50807300044` başarılı).
 - **v456 dağıtımı:** `8fa6e2e`, Pages `50806683112`, VitalArc Tests `50806683060` başarılı. İki kanalın 14 dosyası Git ile eşleşti.
@@ -53,6 +54,10 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (19 Aralık 2026)
+
+**21 Aralık · Ölçümlerim · Vital Enerji v459 yerel** — Kart özeti, Tümü → haftalık grafik, Sağlık ayrıntısı ve gün içi analiz aynı pil dökümünü kullanıyor. Kalan pil, toplam şarj ve harcanan puan için cihazın ayrı değerleri esas. Uyanış, uyku şarjı ve günlük sınırlar ayrıca gösteriliyor. Saat, süre ve puanlı olaylar harcama ve şarj olarak ayrılıyor. Olayların açıklamadığı fark belirtiliyor. Aktivite, adım ve stres bağlamı toplamları değiştirmiyor. Ek Garmin sorgusu yok.
+- JSC, id ve yerel `npm run test:release` geçti. Chrome sentetik verisiyle eksik toplam, sıfır harcama, ayrıntısız fark, olay etiketi kaçışı ve gün değişimi sınandı. Koyu 320 ve açık 390 piksel önizlemeleri `.local-reports/va459-dark.png` ve `.local-reports/va459-light.png`.
+- Gerçek cihazda farklı günlerin olay kapsamını ve dokunarak gün değiştirmeyi beta yayını sonrası dene. v458 saha kontrolleri açık.
 
 **21 Aralık · Ölçümlerim · Yerel v458** — Bugün → Ölçümlerim → Tümü listesinden dokuz ölçüm doğrudan haftalık grafiği açar. Geri düğmesi Tümü listesine döner. Gün içi nabız, kat, dün, VO₂ Maks, dayanıklılık ve sağlık yaşı özel analizlerini korur. Dinlenik nabız ayrıntısı 14G RHR, gün içi nabız saatlik veri varsa gün içi görünümünü seçer. Garmin veri kapsamı değişmedi.
 - JSC, HTML id kontrolü ve `npm run test:release` geçti. Sentetik Chrome testinde 15 satır, karşılaştırmada ortak gün, geri dönüş, hareket alt modları ve iki yönde nabız geçişleri doğrulandı.
@@ -1077,6 +1082,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **21 Aralık 2026 · Yerel staging v459 · Vital Enerji** — `app.js`, `fresh.js`, `fresh-health.js`, `fresh.css`, `sw.js`, `app-updater.js`, `tests/fresh-measurements.cjs`. Seçilen güne göre pil özeti, harcama ve şarj olayları, eksik veri ve gün değişimi kontrolleri.
 
 - **21 Aralık 2026 · Yerel staging v458 · Ölçümlerim → Tümü** — `app.js`, `fresh.js`, `sw.js`, `app-updater.js`, `tests/fresh-measurements.cjs`. Listeye özgü grafik açılışı, nabız modu seçimi ve 15 satırın sentetik tarayıcı testi.
 

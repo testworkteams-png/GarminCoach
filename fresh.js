@@ -472,11 +472,6 @@ window.VitalArcFresh = (() => {
       add("Gece",r.sleep_stress_avg);
       add("Dinlenme",extra.stress_breakdown?.rest_pct,"%");
       add("Yüksek stres",extra.stress_breakdown?.high_pct,"%");
-    } else if (k==="bb") {
-      add("Kazanım",r.body_battery_charged ?? extra.bb_during_sleep);
-      add("Tüketim",r.body_battery_drained);
-      add("En düşük",extra.bb_min ?? r.body_battery_min);
-      add("Zirve",r.body_battery_max);
     } else if (k==="resp_spo2" || k==="resp") {
       add("En düşük SpO₂",r.spo2_min,"%");
       add("Gece",r.sleep_respiration_avg," nefes/dk");
@@ -602,7 +597,8 @@ window.VitalArcFresh = (() => {
     const pair = (a,b) => Math.round(a)+"/"+Math.round(b)+" mmHg";
     const valueAt = i => !Number.isFinite(values[i]) ? "Veri yok" : k==="bp" ? pair(values[i],lower[i]) : format(values[i]);
     const average = k==="ecg" ? format(valid.reduce((a,b)=>a+b,0)) : k==="bp" && valid.length ? pair(mean(valid),mean(lower.filter(Number.isFinite))) : format(mean(valid),true);
-    const stats = valid.length && !["bp","ecg"].includes(k) ? `<div class="fp-stats">En düşük <b>${format(Math.min(...valid))}</b> En yüksek <b>${format(Math.max(...valid))}</b></div>`:"";
+    const stats = k==="bb" && valid.length ? `<div class="fp-stats">7 günlük aralık <b>${format(Math.min(...valid))} – ${format(Math.max(...valid))}</b></div>`
+      : valid.length && !["bp","ecg"].includes(k) ? `<div class="fp-stats">En düşük <b>${format(Math.min(...valid))}</b> En yüksek <b>${format(Math.max(...valid))}</b></div>`:"";
     const details = i => {
       if (k==="bp") return records[i].map(({r})=>getIstanbulClockStr(r.measured_at)+" · "+pair(r.systolic,r.diastolic)+" · "+VitalArcCardio.bpDevice(r).short+(Number.isFinite(r.pulse_bpm)?" · "+r.pulse_bpm+" bpm":"")).join("\n");
       if (k==="ecg") {
@@ -670,7 +666,8 @@ window.VitalArcFresh = (() => {
         const day = dateText(dates[i])+" · "+labels[i];
         const value = valueAt(i);
         const detail = host.querySelector(".fp-detail");
-        detail.replaceChildren(details(i));
+        if (k==="bb") detail.innerHTML = renderBbBreakdown(series[i]);
+        else detail.replaceChildren(details(i));
         if (k==="sleep" && (series[i]?.sleep_seconds!=null || series[i]?.raw_payload?.telemetry_extra?.sleep_insights?.stages)) detail.prepend(nightTimeline(series[i]));
         host.querySelector("small").textContent = day;
         host.querySelector("strong").textContent = value;
@@ -780,6 +777,7 @@ window.VitalArcFresh = (() => {
         ${field === "steps" && index === 6 ? `<p>Bugünkü hedef · ${arNum(getUserGoals().steps)} adım</p>` : ""}
         <div class="fm-days">${dates.map((d,i) => `<button data-day="${i}" aria-pressed="${index === i}" aria-label="${d} · ${format(values[i])}">
           <i style="height:${values[i] == null ? 0 : Math.max(3,90*values[i]/Math.max(1,...values.filter(Number.isFinite)))}px"></i>${d.slice(-2)}</button>`).join("")}</div>
+        ${key==="bb" ? renderBbBreakdown(row) : ""}
         <section class="fm-card">Önceki günler<p>${reference.length ? reference.length+" kayıtlı gün ortalaması · "+format(average) : "Karşılaştırma verisi yok"}${Number.isFinite(values[index]) && reference.length ? "<br>Fark · "+(delta<0?"−":delta>0?"+":"")+format(Math.abs(delta)) : ""}</p>${stages}</section>
         ${key === "today_live" ? "" : '<button type="button" class="btn" data-health-detail>Günü incele</button>'}
         <button type="button" class="btn" data-pin>İlk sıraya taşı</button>
