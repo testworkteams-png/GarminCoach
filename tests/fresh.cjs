@@ -368,7 +368,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           q('[data-bpdoc-act="start"]').click();
           await new Promise(resolve=>requestAnimationFrame(resolve));
           fits("haftalık takip",q(".bpdoc-grid"));
-          if (q("#fresh-graphs").open || !q("#cardio-detail").open || document.querySelectorAll("#cardio-bp .bpdoc-cell").length!==14)
+          if (!q("#cardio-detail").open || document.querySelectorAll("#cardio-bp .bpdoc-cell").length!==14)
             throw Error("Ufuk doktor planı");
           q('[data-bpdoc-act="stop"]').click();
           await Promise.resolve();
@@ -608,7 +608,6 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       window.openProfileTab("dashboard");
       check(!visibleNoPro(document.querySelector("#tab-dashboard")).includes("Body Battery"), "Bugün ekranında Body Battery olmamalı");
       check(document.querySelector('option[value="body_battery_max"]').textContent.trim() === "Vital Enerji Maks", "Select Vital Enerji");
-      check(document.querySelector('.lab-carousel-dot[data-slide="3"]').getAttribute("aria-label") === "Vital Enerji", "Dot Vital Enerji");
       check([...document.querySelectorAll("#quick-add-sheet .qa-tile")].every((t) => t.querySelector(".qa-tile-ic svg")), "Hızlı ekle SVG simgeleri");
 
       // Vücut analizi (r6) ve Vital Enerji (r30) ayrıntı pencereleri
@@ -1263,13 +1262,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         {
           const rootStyle = getComputedStyle(document.documentElement);
           check(rootStyle.getPropertyValue("--ufuk-ease-drawer").includes("0.32"), "v439 drawer easing token tanımlı");
-          const track = document.getElementById("lab-carousel-track");
-          if (track) {
-            check(getComputedStyle(track).scrollSnapType.includes("x"), "v439 karusel scroll-snap tanımlı");
-            window.goToLabSlide(0);
-            const activeSlide = track.querySelector('.lab-carousel-slide[data-slide="0"]');
-            check(Boolean(activeSlide?.classList.contains("is-active-slide")), "v439 aktif karusel slayt sınıfı");
-          }
+          check(!document.getElementById("fresh-graphs") && !document.getElementById("lab-carousel-track"), "Eski grafik penceresi kaldırıldı");
           const fhDlg = document.getElementById("fh-detail");
           window.VitalArcHealthDetail?.open?.("sleep");
           check(fhDlg.open, "v439 dialog reduced-motion modunda açıldı");

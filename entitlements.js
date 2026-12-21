@@ -711,7 +711,6 @@
 
     // Plus modülleri
     applyGate("#immunity-radar-card", "immunity_radar");
-    applyGate("#lab-carousel-section", "biometrics_lab");
     applyGate("#measure-content", "biometrics_lab");
     applyGate("#cardio-content", "biometrics_lab", { title: "Kalp sağlığı ayrıntıları", desc: "Ölçüm geçmişi, grafikler ve kayıt işlemleri" });
     applyGate("#cycle-dashboard-card", "cycle_radar", { compact: true });
@@ -744,7 +743,6 @@
   }
 
   function openUpgradeModal(featureOrTier, opts) {
-    document.getElementById("fresh-graphs")?.close();
     document.getElementById("measure-detail")?.close();
     document.getElementById("cardio-detail")?.close();
     const modal = document.getElementById("plan-upgrade-modal");

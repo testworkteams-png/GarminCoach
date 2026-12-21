@@ -12,8 +12,6 @@ module.exports = async (page,owner) => {
     state.biometrics=[{log_date:today,rhr:60}];
     VitalArcPlan.initForUser({plan_tier:"pro"},state.auth);
     renderDashboard();
-    check(q("#fresh-graphs").querySelectorAll(".lab-carousel-slide").length===8,"Eski kart sayısı");
-    q("#fresh-graphs").remove();
     const records={
       blood_pressure_logs:[60,10,0].map((m,i)=>({id:"b"+i,measured_at:today+"T"+(m===60?"09:00":m?"08:10":"08:00")+":00+03:00",systolic:110+i*2,diastolic:70,pulse_bpm:65,source:"manual"})),
       ecg_records:[0,1].map(i=>({id:"e"+i,recorded_at:shiftIsoDate(today,-i)+"T09:00:00+03:00",classification:"sinus_rhythm",avg_hr:60+i,source:"manual"}))

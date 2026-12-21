@@ -3006,37 +3006,8 @@ html[data-theme="weather_sunny"] .alerts-drawer-item strong:where(:not(.va-ribbo
 }
 
 /* ============================================================================
-   YATAY KAYDIRMALI BİYOMETRİ, ENERJİ & AKILLI ÖZET CAROUSEL
+   ÖLÇÜM AYRINTILARI
    ============================================================================ */
-.lab-carousel-section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  scroll-margin-top: 14px;
-}
-
-.lab-carousel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.lab-carousel-header h2 {
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  margin: 0;
-  color: var(--text);
-}
-
-.lab-carousel-controls {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
 
 .lab-sleep-daynav {
   display: flex;
@@ -3045,147 +3016,14 @@ html[data-theme="weather_sunny"] .alerts-drawer-item strong:where(:not(.va-ribbo
   gap: 10px;
   margin: 4px 0 10px;
 }
-.lab-carousel-arrow {
-  min-width: 32px;
-  height: 30px;
+.lab-sleep-daynav .btn {
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 9px;
   font-size: 16px;
   line-height: 1;
   font-weight: 700;
   justify-content: center;
-}
-
-.lab-carousel-nav {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 2px 2px 6px;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.lab-carousel-nav::-webkit-scrollbar {
-  display: none;
-}
-
-.lab-carousel-tab {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 7px 12px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
-  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-}
-
-.lab-carousel-tab:hover {
-  background: rgba(255, 255, 255, 0.09);
-  color: var(--text);
-}
-
-.lab-carousel-tab.active {
-  background: var(--emerald-soft);
-  border-color: var(--emerald);
-  color: var(--emerald);
-}
-
-.lab-carousel-track {
-  display: flex;
-  align-items: flex-start;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  scroll-behavior: smooth;
-  -webkit-overflow-scrolling: touch;
-  gap: 16px;
-  scrollbar-width: none;
-  touch-action: pan-x pan-y;
-  transition: height 0.24s ease;
-}
-
-.lab-carousel-track::-webkit-scrollbar {
-  display: none;
-}
-
-.lab-carousel-slide {
-  flex: 0 0 100%;
-  min-width: 100%;
-  width: 100%;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-  contain: layout style;
-}
-
-.lab-carousel-slide > .card {
-  width: 100%;
-  margin: 0;
-}
-
-.lab-carousel-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 2px 4px;
-}
-
-.lab-carousel-dots {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: nowrap;
-}
-
-.lab-carousel-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  background: rgba(148, 163, 184, 0.35);
-  transition: width 0.2s ease, background 0.2s ease;
-}
-
-.lab-carousel-dot.active {
-  width: 18px;
-  background: var(--emerald);
-}
-
-/* Denetim U-05 — 6 px noktaya görünmez 24 px yüksekliğinde dokunma alanı */
-.lab-carousel-dot { position: relative; }
-.lab-carousel-dot::before { content: ""; position: absolute; inset: -9px -2px; }
-
-.lab-carousel-hint {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-@keyframes labSlidePulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(52, 199, 138, 0.55);
-    border-color: rgba(52, 199, 138, 0.85);
-  }
-  70% {
-    box-shadow: 0 0 0 8px rgba(52, 199, 138, 0);
-    border-color: rgba(52, 199, 138, 0.5);
-  }
-  100% {
-    box-shadow: none;
-  }
-}
-
-.lab-carousel-slide > .card.lab-slide-pulse {
-  animation: labSlidePulse 0.95s ease-out;
 }
 
 .lab-card-head-right {
@@ -3343,34 +3181,7 @@ html[data-theme="weather_sunny"] .lab-compare-strip:where(:not(.va-ribbon-dark, 
   color: var(--text);
 }
 
-html[data-theme="weather_sunny"] .lab-carousel-tab:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: rgba(15, 23, 42, 0.065);
-  border-color: rgba(15, 23, 42, 0.2);
-  color: var(--text-secondary);
-}
-
-html[data-theme="weather_sunny"] .lab-carousel-tab.active:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: var(--emerald-soft);
-  border-color: var(--emerald);
-  color: var(--emerald);
-}
-
-html[data-theme="weather_sunny"] .lab-carousel-dot:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: rgba(15, 23, 42, 0.24);
-}
-
-html[data-theme="weather_sunny"] .lab-carousel-dot.active:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: var(--emerald);
-}
-
 @media (max-width: 768px) {
-  .lab-carousel-header h2 {
-    font-size: 14.5px;
-  }
-  .lab-carousel-tab {
-    padding: 6px 10px;
-    font-size: 11.5px;
-  }
   .lab-card-head-right {
     justify-content: flex-start;
   }
@@ -5840,118 +5651,6 @@ html[data-theme="weather_sunny"] .best-slot-banner:where(:not(.va-ribbon-dark, .
     font-size: 12px;
     padding: 3px 8px;
   }
-  .lab-carousel-accordion {
-    padding: 11px 14px;
-  }
-  .lab-acc-title {
-    font-size: 14px;
-  }
-}
-
-/* Ana Ekran: Biyometri, Enerji & Akıllı Özet Karusel Akordeonu */
-.lab-carousel-accordion {
-  padding: 12px 16px;
-}
-
-.lab-acc-head {
-  display: flex;
-  align-items: center;
-}
-
-.lab-acc-toggle {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  background: transparent;
-  border: none;
-  padding: 2px 0;
-  text-align: left;
-  cursor: pointer;
-  color: inherit;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.lab-acc-toggle:focus-visible {
-  outline: 2px solid var(--cyan);
-  outline-offset: 4px;
-  border-radius: 8px;
-}
-
-.lab-acc-title {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.25;
-}
-
-.lab-acc-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.lab-acc-chevron {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.06);
-  position: relative;
-  flex-shrink: 0;
-  transition: transform 0.3s ease, background 0.2s ease;
-}
-
-.lab-acc-chevron::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 7px;
-  height: 7px;
-  border-right: 2px solid var(--text-secondary);
-  border-bottom: 2px solid var(--text-secondary);
-  transform: translateY(-2px) rotate(45deg);
-}
-
-.lab-carousel-accordion.is-open .lab-acc-chevron {
-  transform: rotate(180deg);
-}
-
-.lab-carousel-accordion.is-open #lab-carousel-count-badge {
-  display: none;
-}
-
-.lab-acc-body {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.3s ease;
-}
-
-.lab-carousel-accordion.is-open .lab-acc-body {
-  grid-template-rows: 1fr;
-}
-
-.lab-acc-inner {
-  min-height: 0;
-  overflow: hidden;
-  opacity: 0;
-  padding-top: 0;
-  transition: opacity 0.22s ease, padding-top 0.28s ease;
-}
-
-.lab-carousel-accordion.is-open .lab-acc-inner {
-  opacity: 1;
-  padding-top: 10px;
-}
-
-.lab-carousel-inner-bar {
-  justify-content: flex-end;
-  margin-bottom: 8px;
-}
-
-html[data-theme="weather_sunny"] .lab-acc-chevron:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: rgba(15, 23, 42, 0.07);
 }
 
 /* Ana Ekran: Bağışıklık Radarı Akordeon + 180° Kadran */
@@ -6739,42 +6438,6 @@ html[data-theme="weather_sunny"] .activity-mix-item:hover:where(:not(.va-ribbon-
   margin-right: 6px;
 }
 
-/* 6. Karusel (#lab-carousel-section) — Kart İçinde Kart Kaldırılır */
-#tab-dashboard .lab-carousel-slide > .card {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(148, 163, 184, 0.1);
-  border-radius: 12px;
-  padding: 14px;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-#tab-dashboard .lab-carousel-tab {
-  border-radius: 8px;
-  padding: 6px 11px;
-  font-size: 12px;
-  font-weight: 600;
-  background: transparent;
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  color: var(--text-secondary);
-}
-
-#tab-dashboard .lab-carousel-tab:hover {
-  background: rgba(148, 163, 184, 0.08);
-  color: var(--text);
-}
-
-#tab-dashboard .lab-carousel-tab.active {
-  background: rgba(248, 250, 252, 0.1);
-  border-color: rgba(248, 250, 252, 0.28);
-  color: var(--text);
-}
-
-#tab-dashboard .lab-carousel-dot.active {
-  background: var(--text);
-}
-
 /* 7. Aydınlık Tema (weather_sunny) Tam Uyum */
 html[data-theme="weather_sunny"] #tab-dashboard > .card:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
   background: #ffffff;
@@ -6866,32 +6529,6 @@ html[data-theme="weather_sunny"] #tab-dashboard .best-slot-banner:where(:not(.va
 
 html[data-theme="weather_sunny"] #tab-dashboard .best-slot-kicker:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
   color: #059669;
-}
-
-html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-slide > .card:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: #f8fafc;
-  border-color: rgba(15, 23, 42, 0.08);
-}
-
-html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: transparent;
-  border-color: rgba(15, 23, 42, 0.12);
-  color: #334155;
-}
-
-html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab:hover:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: rgba(15, 23, 42, 0.05);
-  color: #0f172a;
-}
-
-html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab.active:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: #0f172a;
-  border-color: #0f172a;
-  color: #ffffff;
-}
-
-html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-dot.active:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: #0f172a;
 }
 
 /* ============================================================================
@@ -7502,38 +7139,6 @@ html[data-theme="weather_sunny"] #tab-workouts .mini-box:where(:not(.va-ribbon-d
   transform: scale(0.985);
 }
 
-#tab-health .lab-carousel-slide > .card {
-  background: var(--bg-card-solid);
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-#tab-health .lab-carousel-tab {
-  border-radius: 8px;
-  padding: 6px 11px;
-  font-size: 12px;
-  font-weight: 600;
-  background: transparent;
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  color: var(--text-secondary);
-}
-
-#tab-health .lab-carousel-tab:hover {
-  background: rgba(148, 163, 184, 0.08);
-  color: var(--text);
-}
-
-#tab-health .lab-carousel-tab.active {
-  background: rgba(248, 250, 252, 0.11);
-  border-color: rgba(248, 250, 252, 0.26);
-  color: var(--text);
-}
-
-#tab-health .lab-carousel-dot.active {
-  background: var(--text);
-}
-
 #tab-health .lab-rep-pill,
 #tab-health .lab-cat-pill,
 #tab-health .lab-mini-filter {
@@ -7583,22 +7188,6 @@ html[data-theme="weather_sunny"] #tab-body .body-param-card:hover:where(:not(.va
 html[data-theme="weather_sunny"] #tab-body .body-history-item:hover:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
   background: #f1f5f9;
   border-color: rgba(15, 23, 42, 0.16);
-}
-
-html[data-theme="weather_sunny"] #tab-health .lab-carousel-tab:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: transparent;
-  border-color: rgba(15, 23, 42, 0.12);
-  color: #334155;
-}
-
-html[data-theme="weather_sunny"] #tab-health .lab-carousel-tab.active:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: #0f172a;
-  border-color: #0f172a;
-  color: #ffffff;
-}
-
-html[data-theme="weather_sunny"] #tab-health .lab-carousel-dot.active:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: #0f172a;
 }
 
 html[data-theme="weather_sunny"] #tab-health .med-row:where(:not(.va-ribbon-dark, .va-ribbon-dark *)),
@@ -8700,50 +8289,6 @@ html[data-theme="weather_sunny"] .ribbon-sep:where(:not(.va-ribbon-dark, .va-rib
   }
 }
 
-/* 6. Detaylı Analiz Hızlı Atlama Çipleri */
-.lab-quick-jump {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  margin-top: 10px;
-  padding-bottom: 2px;
-}
-
-.lab-quick-jump::-webkit-scrollbar {
-  display: none;
-}
-
-#lab-carousel-section.is-open .lab-quick-jump {
-  display: none;
-}
-
-.lab-quick-chip {
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 5px 10px;
-  border-radius: 8px;
-  background: rgba(238, 240, 245, 0.04);
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  color: var(--text-secondary);
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
-  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 120ms var(--ease-out);
-  -webkit-tap-highlight-color: transparent;
-}
-
-.lab-quick-chip:hover {
-  background: rgba(238, 240, 245, 0.09);
-  border-color: rgba(148, 163, 184, 0.28);
-  color: var(--text);
-}
-
-.lab-quick-chip:active {
-  transform: scale(0.96);
-}
-
 /* 7. Mobil Alt Bar Aktif Çizgisi & Rafine (+) Butonu */
 .mobile-nav button {
   position: relative;
@@ -8809,17 +8354,6 @@ html[data-theme="weather_sunny"] #tab-dashboard .vital-tile:hover:where(:not(.va
   border-color: rgba(15, 23, 42, 0.2);
 }
 
-html[data-theme="weather_sunny"] .lab-quick-chip:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: rgba(15, 23, 42, 0.04);
-  border-color: rgba(15, 23, 42, 0.11);
-  color: #334155;
-}
-
-html[data-theme="weather_sunny"] .lab-quick-chip:hover:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: rgba(15, 23, 42, 0.08);
-  color: #0f172a;
-}
-
 html[data-theme="weather_sunny"] .mobile-nav button.active:not(.mobile-nav-fab):where(:not(.va-ribbon-dark, .va-ribbon-dark *))::before {
   background: #0f172a;
 }
@@ -8834,8 +8368,7 @@ html[data-theme="weather_sunny"] .mobile-nav button.mobile-nav-fab:where(:not(.v
 @media (prefers-reduced-motion: reduce) {
   .readiness-ring-arc,
   .readiness-hero-ring-btn,
-  .readiness-hero-link,
-  .lab-quick-chip {
+  .readiness-hero-link {
     transition: none;
   }
 }
@@ -9581,8 +9114,7 @@ html[data-theme="weather_sunny"] .profile-logout-btn:hover:where(:not(.va-ribbon
 
 /* Bölüm 3: Sessiz Kıl Çizgili Alt Bölümler */
 #tab-dashboard #immunity-radar-card,
-#tab-dashboard #evening-weather-card,
-#tab-dashboard #lab-carousel-section {
+#tab-dashboard #evening-weather-card {
   background: transparent;
   border: none;
   border-bottom: 1px solid var(--border);
@@ -9592,9 +9124,6 @@ html[data-theme="weather_sunny"] .profile-logout-btn:hover:where(:not(.va-ribbon
   margin: 0;
 }
 
-#tab-dashboard #lab-carousel-section {
-  border-bottom: none;
-}
 
 #tab-dashboard #immunity-radar-card.is-elevated {
   order: -1;
@@ -9608,8 +9137,7 @@ html[data-theme="weather_sunny"] .profile-logout-btn:hover:where(:not(.va-ribbon
 /* Sade Chevronlar (Yuvarlak Kutu Yok) */
 #tab-dashboard .home-bars-acc-chevron,
 #tab-dashboard .immunity-acc-chevron,
-#tab-dashboard .weather-acc-chevron,
-#tab-dashboard .lab-acc-chevron {
+#tab-dashboard .weather-acc-chevron {
   background: transparent;
   width: 20px;
   height: 20px;
@@ -9618,8 +9146,7 @@ html[data-theme="weather_sunny"] .profile-logout-btn:hover:where(:not(.va-ribbon
 
 #tab-dashboard .home-bars-acc-chevron::before,
 #tab-dashboard .immunity-acc-chevron::before,
-#tab-dashboard .weather-acc-chevron::before,
-#tab-dashboard .lab-acc-chevron::before {
+#tab-dashboard .weather-acc-chevron::before {
   border-right-width: 1.75px;
   border-bottom-width: 1.75px;
   border-color: var(--text-muted);
@@ -9627,8 +9154,7 @@ html[data-theme="weather_sunny"] .profile-logout-btn:hover:where(:not(.va-ribbon
 
 #tab-dashboard .is-open .home-bars-acc-chevron::before,
 #tab-dashboard .is-open .immunity-acc-chevron::before,
-#tab-dashboard .is-open .weather-acc-chevron::before,
-#tab-dashboard .is-open .lab-acc-chevron::before {
+#tab-dashboard .is-open .weather-acc-chevron::before {
   border-color: var(--accent);
 }
 
@@ -9639,8 +9165,7 @@ html[data-theme="weather_sunny"] .profile-logout-btn:hover:where(:not(.va-ribbon
 #tab-dashboard .weather-aqi-bar-seg.seg-red { background: #cc584c; }
 
 #tab-dashboard #weather-sum-aqi,
-#tab-dashboard #immunity-inner-badge,
-#tab-dashboard #lab-carousel-count-badge {
+#tab-dashboard #immunity-inner-badge {
   background: transparent;
   border: none;
   padding: 0;
@@ -9648,28 +9173,8 @@ html[data-theme="weather_sunny"] .profile-logout-btn:hover:where(:not(.va-ribbon
   font-weight: 500;
 }
 
-#tab-dashboard .lab-quick-jump {
-  margin-top: 12px;
-}
-
-#tab-dashboard .lab-quick-chip {
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 5px 10px;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-#tab-dashboard .lab-quick-chip:hover {
-  background: var(--bg-surface);
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-
 #tab-dashboard #immunity-radar-card.is-open .immunity-acc-inner,
-#tab-dashboard #evening-weather-card.is-open .weather-acc-inner,
-#tab-dashboard #lab-carousel-section.is-open .lab-acc-inner {
+#tab-dashboard #evening-weather-card.is-open .weather-acc-inner {
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -9771,17 +9276,6 @@ html[data-theme="weather_sunny"] #tab-dashboard .vital-tile:where(:not(.va-ribbo
 
 html[data-theme="weather_sunny"] #tab-dashboard .vital-tile:hover:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
   background: var(--bg-hover);
-}
-
-html[data-theme="weather_sunny"] #tab-dashboard .lab-quick-chip:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: transparent;
-  border-color: var(--border);
-  color: var(--text-secondary);
-}
-
-html[data-theme="weather_sunny"] #tab-dashboard .lab-quick-chip:hover:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: var(--bg-surface);
-  color: var(--text);
 }
 
 html[data-theme="weather_sunny"] .profile-menu-item.active:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
@@ -10068,7 +9562,6 @@ table td {
 }
 
 /* 4. Sağlık (#tab-health) */
-#tab-health .lab-carousel-tab,
 #tab-health .lab-rep-pill,
 #tab-health .lab-cat-pill,
 #tab-health .lab-mini-filter {
@@ -10077,7 +9570,6 @@ table td {
   color: var(--text-secondary);
 }
 
-#tab-health .lab-carousel-tab.active,
 #tab-health .lab-rep-pill.active,
 #tab-health .lab-cat-pill.active,
 #tab-health .lab-mini-filter.active {
@@ -10366,7 +9858,6 @@ html[data-theme="weather_sunny"] #tab-settings .theme-option-card:where(:not(.va
 html[data-theme="weather_sunny"] #tab-workouts #activity-filter-chips .chip.active:where(:not(.va-ribbon-dark, .va-ribbon-dark *)),
 html[data-theme="weather_sunny"] #tab-workouts .activity-mix-item.active:where(:not(.va-ribbon-dark, .va-ribbon-dark *)),
 html[data-theme="weather_sunny"] #tab-workouts .activity-item.selected:where(:not(.va-ribbon-dark, .va-ribbon-dark *)),
-html[data-theme="weather_sunny"] #tab-health .lab-carousel-tab.active:where(:not(.va-ribbon-dark, .va-ribbon-dark *)),
 html[data-theme="weather_sunny"] #tab-health .lab-rep-pill.active:where(:not(.va-ribbon-dark, .va-ribbon-dark *)),
 html[data-theme="weather_sunny"] #tab-health .lab-cat-pill.active:where(:not(.va-ribbon-dark, .va-ribbon-dark *)),
 html[data-theme="weather_sunny"] #tab-health .lab-mini-filter.active:where(:not(.va-ribbon-dark, .va-ribbon-dark *)),
@@ -10431,21 +9922,18 @@ html[data-theme="weather_sunny"] .ring-legend-item:where(:not(.va-ribbon-dark, .
 /* Akordeon Odak Halkası (Dokunmatik/fare tıklamasında mavi çerçeve yok) */
 .weather-acc-toggle:focus,
 .immunity-acc-toggle:focus,
-.lab-acc-toggle:focus,
 .home-bars-acc-toggle:focus {
   outline: none;
 }
 
 .weather-acc-toggle,
 .immunity-acc-toggle,
-.lab-acc-toggle,
 .home-bars-acc-toggle {
   font-family: inherit;
 }
 
 .weather-acc-toggle:focus-visible,
 .immunity-acc-toggle:focus-visible,
-.lab-acc-toggle:focus-visible,
 .home-bars-acc-toggle:focus-visible {
   outline: 1.5px solid var(--accent);
   outline-offset: 4px;
@@ -10454,8 +9942,7 @@ html[data-theme="weather_sunny"] .ring-legend-item:where(:not(.va-ribbon-dark, .
 
 /* 2. Açık Panellerin İçini Çerçevesiz Kıl Çizgili Yapıya Al */
 #tab-dashboard #immunity-radar-card.is-open .immunity-acc-inner,
-#tab-dashboard #evening-weather-card.is-open .weather-acc-inner,
-#tab-dashboard #lab-carousel-section.is-open .lab-acc-inner {
+#tab-dashboard #evening-weather-card.is-open .weather-acc-inner {
   background: transparent;
   border: none;
   border-top: 1px solid var(--border);
@@ -11006,41 +10493,6 @@ html[data-theme="weather_sunny"] .ring-legend-item:where(:not(.va-ribbon-dark, .
 }
 
 /* 5. Detaylı Grafikler — Kart-İçinde-Kart Temizliği */
-#tab-dashboard .lab-carousel-slide > .card {
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  padding: 14px 0 4px;
-}
-
-#tab-dashboard .lab-carousel-nav {
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 0;
-  gap: 4px;
-}
-
-#tab-dashboard .lab-carousel-tab {
-  background: transparent;
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  padding: 7px 10px 9px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--text-muted);
-}
-
-#tab-dashboard .lab-carousel-tab:hover {
-  background: transparent;
-  color: var(--text-secondary);
-}
-
-#tab-dashboard .lab-carousel-tab.active {
-  background: transparent;
-  border-color: transparent;
-  border-bottom-color: var(--accent);
-  color: var(--text);
-}
 
 #tab-dashboard .lab-kpi-grid {
   gap: 1px;
@@ -11097,9 +10549,6 @@ html[data-theme="weather_sunny"] .ring-legend-item:where(:not(.va-ribbon-dark, .
   color: var(--text);
 }
 
-#tab-dashboard .lab-carousel-dot.active {
-  background: var(--accent);
-}
 
 #tab-dashboard .home-bars-section-title {
   color: var(--text-muted);
@@ -11181,27 +10630,6 @@ html[data-theme="weather_sunny"] #tab-dashboard .lab-scale-wrap:where(:not(.va-r
 html[data-theme="weather_sunny"] #tab-dashboard .lab-contrib-box:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
   background: #ffffff;
   color: var(--text-secondary);
-}
-
-html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-slide > .card:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: transparent;
-  border: none;
-}
-
-html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: transparent;
-  border-color: transparent;
-  color: var(--text-muted);
-}
-
-html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-tab.active:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: transparent;
-  border-bottom-color: var(--accent);
-  color: var(--text);
-}
-
-html[data-theme="weather_sunny"] #tab-dashboard .lab-carousel-dot.active:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: var(--accent);
 }
 
 html[data-theme="weather_sunny"] #tab-dashboard .chip-group .chip.active:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
@@ -11335,8 +10763,7 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
 
 /* 4. Alt Bölümlerle Ölçek Uyumu */
 #tab-dashboard #immunity-radar-card,
-#tab-dashboard #evening-weather-card,
-#tab-dashboard #lab-carousel-section {
+#tab-dashboard #evening-weather-card {
   padding: 13px 2px;
 }
 
@@ -11884,14 +11311,10 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
   }
 
   #tab-dashboard #immunity-radar-card,
-  #tab-dashboard #evening-weather-card,
-  #tab-dashboard #lab-carousel-section {
+  #tab-dashboard #evening-weather-card {
     padding: 10px 2px;
   }
 
-  #tab-dashboard #lab-carousel-section {
-    padding: 10px 2px 6px;
-  }
 
   #tab-dashboard #immunity-radar-card .immunity-action-note {
     font-size: 11.5px;
@@ -16272,8 +15695,7 @@ html[data-theme="weather_sunny"] .updater-progress-err:where(:not(.va-ribbon-dar
 /* Smooth Accordion & Carousel Polish + Admin Location Footer (v113) */
 .home-bars-acc-body,
 .immunity-acc-body,
-.weather-acc-body,
-.lab-acc-body {
+.weather-acc-body {
   display: grid;
   grid-template-rows: 0fr;
   transition: grid-template-rows 280ms var(--ease-out);
@@ -16281,22 +15703,18 @@ html[data-theme="weather_sunny"] .updater-progress-err:where(:not(.va-ribbon-dar
 
 .home-bars-accordion.is-open .home-bars-acc-body,
 .immunity-accordion.is-open .immunity-acc-body,
-.weather-accordion.is-open .weather-acc-body,
-.lab-carousel-accordion.is-open .lab-acc-body {
+.weather-accordion.is-open .weather-acc-body {
   grid-template-rows: 1fr;
 }
 
 #tab-dashboard .home-bars-acc-inner,
 #tab-dashboard .immunity-acc-inner,
 #tab-dashboard .weather-acc-inner,
-#tab-dashboard .lab-acc-inner,
 #tab-dashboard .home-bars-accordion.is-open .home-bars-acc-inner,
 #tab-dashboard .immunity-accordion.is-open .immunity-acc-inner,
 #tab-dashboard #immunity-radar-card.is-open .immunity-acc-inner,
 #tab-dashboard .weather-accordion.is-open .weather-acc-inner,
-#tab-dashboard #evening-weather-card.is-open .weather-acc-inner,
-#tab-dashboard .lab-carousel-accordion.is-open .lab-acc-inner,
-#tab-dashboard #lab-carousel-section.is-open .lab-acc-inner {
+#tab-dashboard #evening-weather-card.is-open .weather-acc-inner {
   margin: 0;
   padding: 0;
   border: 0;
@@ -16323,8 +15741,7 @@ html[data-theme="weather_sunny"] .updater-progress-err:where(:not(.va-ribbon-dar
 }
 
 #tab-dashboard #immunity-radar-card .acc-smooth-pad,
-#tab-dashboard #evening-weather-card .acc-smooth-pad,
-#tab-dashboard #lab-carousel-section .acc-smooth-pad {
+#tab-dashboard #evening-weather-card .acc-smooth-pad {
   margin-top: 10px;
   padding: 14px 0 4px;
   border-top: 1px solid var(--border);
@@ -16372,33 +15789,7 @@ html[data-theme="weather_sunny"] .updater-progress-err:where(:not(.va-ribbon-dar
   pointer-events: none;
 }
 
-#lab-carousel-section .lab-quick-jump {
-  display: flex;
-  max-height: 44px;
-  opacity: 1;
-  overflow-x: auto;
-  overflow-y: hidden;
-  transition:
-    max-height 220ms var(--ease-out),
-    opacity 180ms var(--ease-out),
-    margin-top 220ms var(--ease-out);
-}
-
-#lab-carousel-section.is-open .lab-quick-jump {
-  display: flex;
-  max-height: 0;
-  opacity: 0;
-  margin-top: 0;
-  padding-bottom: 0;
-  pointer-events: none;
-}
-
-.lab-carousel-track {
-  transition: height 260ms var(--ease-out);
-}
-
 .immunity-acc-chevron,
-.lab-acc-chevron,
 .weather-acc-chevron,
 .home-bars-acc-chevron {
   transition:
@@ -16421,17 +15812,13 @@ html[data-theme="weather_sunny"] .updater-progress-err:where(:not(.va-ribbon-dar
 @media (prefers-reduced-motion: reduce) {
   .home-bars-acc-body,
   .immunity-acc-body,
-  .weather-acc-body,
-  .lab-acc-body,
-  .lab-carousel-track,
-  #lab-carousel-section .lab-quick-jump {
+  .weather-acc-body {
     transition-duration: 0.01ms !important;
   }
   #tab-dashboard .acc-smooth-pad,
   #immunity-radar-card .immunity-gauge-box,
   #immunity-radar-card .immunity-compact-score,
   .immunity-acc-chevron,
-  .lab-acc-chevron,
   .weather-acc-chevron,
   .home-bars-acc-chevron {
     transform: none !important;
@@ -18381,15 +17768,13 @@ html[data-theme="weather_sunny"] .adm-note:where(:not(.va-ribbon-dark, .va-ribbo
 
 .home-bars-acc-body,
 .immunity-acc-body,
-.weather-acc-body,
-.lab-acc-body {
+.weather-acc-body {
   transition: grid-template-rows 300ms var(--acc-ease-close);
 }
 
 .home-bars-accordion.is-open .home-bars-acc-body,
 .immunity-accordion.is-open .immunity-acc-body,
-.weather-accordion.is-open .weather-acc-body,
-.lab-carousel-accordion.is-open .lab-acc-body {
+.weather-accordion.is-open .weather-acc-body {
   transition: grid-template-rows 420ms var(--acc-ease-open);
 }
 
@@ -18404,12 +17789,8 @@ html[data-theme="weather_sunny"] .adm-note:where(:not(.va-ribbon-dark, .va-ribbo
   transition: opacity 320ms ease 80ms, transform 420ms var(--acc-ease-open) 40ms;
 }
 
-.lab-carousel-track {
-  transition: height 380ms var(--acc-ease-open);
-}
 
 .immunity-acc-chevron,
-.lab-acc-chevron,
 .weather-acc-chevron,
 .home-bars-acc-chevron {
   transition:
@@ -19289,9 +18670,6 @@ html:not(.va-scale-export) .scale-export-only {
 }
 
 /* v171 — Samsung/HC slayt filtrelemesi & Tansiyon/EKG kartları */
-.lab-carousel-slide.hidden {
-  display: none !important;
-}
 
 .cardio-actions {
   display: flex;
@@ -20013,7 +19391,6 @@ html[data-theme="weather_sunny"] .hle-head p:where(:not(.va-ribbon-dark, .va-rib
 #home-readiness-hero.hl-size-s .readiness-hero-verdict { display: none; }
 #home-bars-card.hl-size-s:not(.is-open) .home-vitals-strip { display: none; }
 #evening-weather-card.hl-size-s:not(.is-open) .weather-acc-summary > :not(.weather-acc-top-row) { display: none; }
-#lab-carousel-section.hl-size-s:not(.is-open) .lab-quick-jump { display: none; }
 #cycle-dashboard-card.hl-size-s .cycle-dash-tip,
 #cycle-dashboard-card.hl-size-s .cycle-dash-track,
 #cycle-dashboard-card.hl-size-s .cycle-dash-fill { display: none; }
@@ -21193,7 +20570,6 @@ html[data-theme="weather_sunny"] #tab-dashboard .vital-tile-lbl:where(:not(.va-r
 
 #tab-dashboard #immunity-radar-card.immunity-accordion,
 #tab-dashboard #evening-weather-card.weather-accordion,
-#tab-dashboard #lab-carousel-section.lab-carousel-accordion,
 html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.immunity-accordion:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
   background: var(--va-lift);
   border: 1px solid var(--va-lift-line);
@@ -21233,18 +20609,6 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.immunity-ac
   display: none;
 }
 
-#tab-dashboard .lab-quick-chip,
-html[data-theme="weather_sunny"] #tab-dashboard .lab-quick-chip:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: var(--accent-soft);
-  border-color: rgba(212, 148, 58, 0.28);
-  color: var(--accent);
-}
-#tab-dashboard .lab-quick-chip:hover,
-html[data-theme="weather_sunny"] #tab-dashboard .lab-quick-chip:hover:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: rgba(212, 148, 58, 0.18);
-  border-color: rgba(212, 148, 58, 0.45);
-  color: var(--text);
-}
 
 /* Denetim U-01/U-02 (v322) — kontrast tokenları değişti; korunan üst şerit (#telemetry-ribbon) önceki değerleri korur. */
 #telemetry-ribbon { --text-muted: #6e6c64; }

@@ -137,7 +137,6 @@ const state = {
   moveChartMode: "steps",
   ceoMode: "daily",
   _activeAlertSig: null,
-  _labSlideIndex: 0,
   _activeTab: "dashboard",
   _dirtyTabs: new Set(),
   _loadAllPromise: null,
@@ -546,9 +545,6 @@ function setupTabs() {
         if (target === "admin") {
           requestAnimationFrame(() => window.GarminAdmin?.loadOverview?.(false));
         }
-        if (target === "dashboard") {
-          requestAnimationFrame(syncLabCarouselHeight);
-        }
         if (target === "weekly") {
           requestAnimationFrame(() => window.switchCeoMode(state.ceoMode || "daily"));
         }
@@ -763,7 +759,7 @@ async function loadRemainingBiometrics(uid) {
     const curTab = state._activeTab || "dashboard";
     if (curTab === "weekly" || curTab === "archive" || (curTab === "workouts" && window.VitalArcFresh?.active())) {
       renderTabContent(curTab);
-    } else if (curTab === "dashboard" && document.getElementById("lab-carousel-section")?.classList.contains("is-open")) {
+    } else if (curTab === "dashboard" && document.getElementById("measure-detail").open) {
       renderDashboard();
     }
   } catch (_) {}
@@ -1261,10 +1257,10 @@ window.readinessBadges = (bio, scores) => {
   return res;
 };
 
-function renderSleepDebtAndBedtime(targetId = "sleep-debt-box", variant = "") {
+function renderSleepDebtAndBedtime(targetId = "sleep-debt-box", variant = "", rows = state.biometrics) {
   const box = document.getElementById(targetId);
   if (!box) return;
-  const recentSleep = state.biometrics.slice(0, 7).filter((d) => Number(d.sleep_seconds || 0) > 0);
+  const recentSleep = rows.slice(0, 7).filter((d) => Number(d.sleep_seconds || 0) > 0);
   if (!recentSleep.length) {
     box.innerHTML = `<span class="card-sub">Uyku borcu hesabı için veri bekleniyor.</span>`;
     return;
@@ -2675,102 +2671,21 @@ window.toggleWeatherAccordion = function (forceOpen) {
   if (btn) btn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
 };
 
-window.toggleLabCarouselAccordion = function (forceOpen) {
-  const section = document.getElementById("lab-carousel-section");
-  const btn = document.getElementById("lab-acc-toggle");
-  if (!section) return;
-  triggerHapticTap(8);
-  const nextOpen = typeof forceOpen === "boolean" ? forceOpen : !section.classList.contains("is-open");
-  if (VitalArcFresh.active()) {
-    const graphs = document.getElementById("fresh-graphs");
-    if (!nextOpen) return graphs.close();
-    if (!graphs.open) graphs.showModal();
-    graphs.scrollTop = 0;
-  }
-  section.classList.toggle("is-open", nextOpen);
-  if (btn) btn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
-  if (nextOpen) {
-    // Yükseklik hemen ayarlanır; grafik yeniden çizimi açılış animasyonu bittikten sonra yapılır (açılırken sıçrama olmasın)
-    requestAnimationFrame(syncLabCarouselHeight);
-    clearTimeout(section._accSettleTimer);
-    section._accSettleTimer = setTimeout(() => {
-      syncLabCarouselHeight();
-      resizeActiveLabSlideChart(state._labSlideIndex || 0);
-    }, 440);
-  }
-};
-
 window.openDailyReportView = function () {
   document.querySelector('[data-tab="weekly"]')?.click();
   window.switchCeoMode?.("daily");
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
-// v123 — Açılmakta olan akordeona kaydırma.
-// Karusel kapalıyken sayfa kısa olduğu için scrollIntoView hedefi açılış başında kırpılıyor ve
-// kaydırma birkaç piksel sonra duruyordu. Bu yardımcı her karede hedefi ve sayfanın o anki
-// azami kaydırma değerini yeniden hesaplar; içerik uzadıkça hedefe kadar yumuşakça ilerler.
-function scrollToGrowingElement(el, { offset = 12, duration = 560 } = {}) {
-  if (!el) return;
-  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const targetY = () => Math.max(0, el.getBoundingClientRect().top + window.scrollY - offset);
-  const maxY = () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-  if (scrollToGrowingElement._cancel) scrollToGrowingElement._cancel();
-  if (reduce) {
-    window.scrollTo(0, targetY());
-    setTimeout(() => window.scrollTo(0, targetY()), 460);
-    return;
-  }
-  const startY = window.scrollY;
-  const t0 = performance.now();
-  let rafId = 0;
-  const cancel = () => {
-    cancelAnimationFrame(rafId);
-    window.removeEventListener("touchstart", cancel, { passive: true });
-    window.removeEventListener("wheel", cancel, { passive: true });
-    scrollToGrowingElement._cancel = null;
-  };
-  window.addEventListener("touchstart", cancel, { passive: true });
-  window.addEventListener("wheel", cancel, { passive: true });
-  scrollToGrowingElement._cancel = cancel;
-  const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
-  const step = (now) => {
-    const p = Math.min(1, (now - t0) / duration);
-    const goal = targetY();
-    const y = Math.min(maxY(), startY + (goal - startY) * ease(p));
-    window.scrollTo(0, y);
-    if (p < 1) {
-      rafId = requestAnimationFrame(step);
-    } else if (Math.abs(window.scrollY - goal) > 2 && now - t0 < duration + 400) {
-      // İçerik hâlâ uzuyorsa kalan farkı kısa sürede kapat
-      rafId = requestAnimationFrame(step);
-    } else {
-      cancel();
-    }
-  };
-  rafId = requestAnimationFrame(step);
-}
-
-window.openLabDirectSlide = function (slideIndex) {
-  const carousel = document.getElementById("lab-carousel-section");
-  if (!carousel) return;
-  triggerHapticTap(8);
-  window.toggleLabCarouselAccordion?.(true);
-  window.goToLabSlide?.(slideIndex);
-  if (!VitalArcFresh.active()) scrollToGrowingElement(carousel);
-  const targetCard = carousel.querySelector(`.lab-carousel-slide[data-slide="${slideIndex}"] > .card`);
-  if (targetCard) {
-    targetCard.classList.remove("lab-slide-pulse");
-    void targetCard.offsetWidth;
-    targetCard.classList.add("lab-slide-pulse");
-    clearTimeout(targetCard._pulseTimer);
-    targetCard._pulseTimer = setTimeout(() => {
-      targetCard.classList.remove("lab-slide-pulse");
-    }, 980);
-  }
-};
-
 const measureViews = {
+  sleep: renderLabSleepSlide,
+  hrv: renderLabHrvSlide,
+  bb: renderLabBbSlide,
+  stress: renderLabStressSlide,
+  resp_spo2: renderLabRespSpo2Slide,
+  trend: renderTrendChart,
+  summary: renderActiveIntelligence3x,
+  correlation: renderCorrelationMatrix,
   hr: renderLabHrSlide,
   move: renderLabMoveSlide,
   vo2: renderLabVo2Slide,
@@ -2785,6 +2700,13 @@ function openMeasureDetail(key, date = "") {
   const dialog = document.getElementById("measure-detail");
   dialog.dataset.view = view;
   dialog.dataset.date = date;
+  if (view === "sleep") {
+    dialog.dataset.date = date || sleepNightList()[0]?.log_date || "";
+    document.getElementById("lab-sleep-more").open = false;
+  }
+  if (view === "hrv") state.hrvChartMode = "night";
+  if (view === "bb") state.bbChartMode = "intraday";
+  if (view === "stress") state.stressChartMode = "intraday";
   if (view === "hr") state.hrChartMode = key === "hr_live" ? "intraday" : "rhr14";
   if (view === "move") {
     state.moveDayMode = key === "steps" ? "yesterday" : "today";
@@ -2802,7 +2724,8 @@ function renderMeasureDetail() {
   const { view, date } = dialog.dataset;
   const rows = date ? state.biometrics.filter(r => r.log_date <= date) : state.biometrics;
   const latest = rows[0];
-  const missing = !latest || (date && latest.log_date !== date);
+  const missing = !latest || (date && latest.log_date !== date) ||
+    (view === "sleep" && latest.sleep_seconds == null && latest.sleep_score == null);
   for (const panel of dialog.querySelectorAll("[data-measure]")) {
     const active = panel.dataset.measure === view;
     panel.hidden = !active || missing;
@@ -2810,42 +2733,33 @@ function renderMeasureDetail() {
   }
   const label = document.getElementById("measure-date");
   label.textContent = missing ? (date ? fmtDateDmy(date) + " · " : "") + "Ölçüm bulunamadı."
-    : view === "hr" && latest.log_date ? fmtDateDmy(latest.log_date) : "";
+    : ["hr", "hrv", "bb", "stress", "resp_spo2"].includes(view) && latest.log_date ? fmtDateDmy(latest.log_date) : "";
   label.hidden = !label.textContent;
-  if (!missing) measureViews[view](latest, rows);
+  if (missing) return;
+  if (["sleep", "hrv", "bb", "stress", "resp_spo2"].includes(view)) {
+    const days = Array.from({length:14}, (_, i) => {
+      const log_date = shiftIsoDate(latest.log_date, -i);
+      return rows.find(r => r.log_date === log_date) || {log_date};
+    });
+    measureViews[view](latest, days);
+  } else {
+    measureViews[view](latest, rows);
+  }
 }
 
 window.focusHomeMetric = function (key, row) {
   triggerHapticTap(8);
   if (row && VitalArcFresh.healthGraph(key, getIstanbulTodayIso(), row.getBoundingClientRect(), true)) return;
   if (key === "bp" || key === "ecg") return VitalArcCardio.openDetail(key);
-  if (openMeasureDetail(key)) return;
-  const carousel = document.getElementById("lab-carousel-section");
-  if (!carousel) return;
-  const map = { sleep: 0, hrv: 1, bb: 3, stress: 4, resp_spo2: 8 };
-  const slide = map[key] ?? 0;
-  window.toggleLabCarouselAccordion?.(true);
-  window.goToLabSlide?.(slide);
-  if (!VitalArcFresh.active()) scrollToGrowingElement(carousel);
-
-  const targetCard = carousel.querySelector(`.lab-carousel-slide[data-slide="${slide}"] > .card`);
-  if (targetCard) {
-    targetCard.classList.remove("lab-slide-pulse");
-    void targetCard.offsetWidth;
-    targetCard.classList.add("lab-slide-pulse");
-    clearTimeout(targetCard._pulseTimer);
-    targetCard._pulseTimer = setTimeout(() => {
-      targetCard.classList.remove("lab-slide-pulse");
-    }, 980);
-  }
+  openMeasureDetail(key);
 };
 
-function clearLabCarouselEmpty() {
+function clearMeasureDetails() {
   const labChartKeys = [
     "bbIntraday",
     "hrvNight",
     "intradayHr",
-    "labSleep",
+    "trend",
     "labStress",
     "labVo2",
     "labEndurance",
@@ -3026,7 +2940,6 @@ function renderDashboard() {
       ["home-bars-card", focusProf.orders.biometrics],
       ["home-widgets-card", focusProf.orders.widgets ?? (focusProf.orders.biometrics ?? 30) + 5],
       ["evening-weather-card", focusProf.orders.weather],
-      ["lab-carousel-section", focusProf.orders.lab],
     ];
     orderTargets.forEach(([id, ord]) => {
       const el = document.getElementById(id);
@@ -3036,53 +2949,9 @@ function renderDashboard() {
   window.VitalArcHomeLayout?.init?.({ getSettings: () => state.settings });
   window.VitalArcHomeLayout?.applyDom?.(s);
 
-  // Cihaz yeteneklerine göre karusel slaytlarını & kısayol çiplerini filtrele
   const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(s, state.biometrics) || {};
-  const slideCapMap = {
-    1: caps.hrv !== false,
-    3: caps.body_battery !== false,
-    4: caps.stress !== false,
-    8: caps.respiration !== false || caps.spo2 !== false,
-  };
-  let visibleTabCount = 0;
-  document.querySelectorAll("#lab-carousel-nav .lab-carousel-tab").forEach((btn) => {
-    const idx = Number(btn.getAttribute("data-slide"));
-    const allowed = Object.prototype.hasOwnProperty.call(slideCapMap, idx) ? slideCapMap[idx] : true;
-    btn.classList.toggle("hidden", !allowed);
-    if (allowed) visibleTabCount++;
-  });
-  document.querySelectorAll("#lab-carousel-track .lab-carousel-slide, #lab-carousel-dots .lab-carousel-dot").forEach((el) => {
-    const idx = Number(el.getAttribute("data-slide"));
-    const allowed = Object.prototype.hasOwnProperty.call(slideCapMap, idx) ? slideCapMap[idx] : true;
-    el.classList.toggle("hidden", !allowed);
-  });
-  const respTab = document.querySelector('#lab-carousel-nav .lab-carousel-tab[data-slide="8"]');
-  if (respTab) respTab.textContent = caps.respiration === false ? "Pulse Ox" : "Solunum & SpO₂";
-  const countBadge = document.getElementById("lab-carousel-count-badge");
-  if (countBadge && visibleTabCount > 0) countBadge.textContent = String(visibleTabCount);
   syncTrendModeChips(caps);
-  const visibleIds = getVisibleLabSlides().map((el) => Number(el.getAttribute("data-slide")));
-  if (visibleIds.length && !visibleIds.includes(Number(state._labSlideIndex))) {
-    updateLabCarouselUi(visibleIds[0]);
-  } else {
-    updateLabCarouselUi(Number(state._labSlideIndex) || visibleIds[0] || 0);
-  }
   window.VitalArcCardio?.renderSlides?.();
-  const chipMetricMap = {
-    hrv: caps.hrv !== false,
-    bb: caps.body_battery !== false,
-    stress: caps.stress !== false,
-    vo2: caps.vo2_max !== false,
-    endurance: caps.endurance_score !== false,
-    fitness_age: caps.fitness_age !== false,
-  };
-  document.querySelectorAll("#lab-quick-jump .lab-quick-chip").forEach((btn) => {
-    const oc = btn.getAttribute("data-on-click") || "";
-    const m = oc.match(/focusHomeMetric\('([^']+)'\)/);
-    if (m && Object.prototype.hasOwnProperty.call(chipMetricMap, m[1])) {
-      btn.classList.toggle("hidden", !chipMetricMap[m[1]]);
-    }
-  });
 
   window.GarminCycle?.renderDashboardCard?.();
   renderReadinessHero(latest);
@@ -3107,7 +2976,7 @@ function renderDashboard() {
     document.getElementById("sleep-legend").innerHTML = "";
     document.getElementById("sleep-debt-box").innerHTML = "";
     document.getElementById("ai-daily-blocks").innerHTML = `<p class="card-sub">Henüz günlük rapor oluşmadı.</p>`;
-    clearLabCarouselEmpty();
+    clearMeasureDetails();
     renderMeasureDetail();
     return;
   }
@@ -3697,13 +3566,9 @@ function renderDashboard() {
     <div class="coach-block" style="border-left-color:var(--amber);"><h4>Akşam Planı</h4><p>${escapeHtml(brief.evening_walk_plan || "--")}</p></div>
   `;
 
-  renderTrendChart();
-  renderDeepTelemetry(latest);
-  renderActiveIntelligence3x(latest);
-  renderCorrelationMatrix();
+  renderMeasureDetail();
   renderAcwrAndEf();
   renderCustomCompareChart();
-  requestAnimationFrame(syncLabCarouselHeight);
 }
 
 function computeAvg(arr) {
@@ -3743,7 +3608,7 @@ function renderActiveIntelligence3x(latest) {
 
   const morningMsg = flags.length
     ? `⚠️ ${flags[0].message}. Hazırlık puanın ${latest.readiness_score ?? "--"}/100; bugün ağır ağırlık yerine hafif tempolu yürüyüş ve bol su tüketimi daha uygun.`
-    : `Gece toparlanman (kalp dengesi) ${latest.hrv_nightly_avg ?? "--"} puan${hrvDelta != null ? ` (son 7 güne göre ${Number(hrvDelta) >= 0 ? "+" : ""}${hrvDelta})` : ""}, dinlenik nabzın ${latest.rhr ?? "--"} atım/dk. ${Number(latest.readiness_score) >= 80 ? "Bugün güçlü bir antrenman için hazırsın." : "Bugün orta ve kontrollü tempoda kalman iyi olur."}`;
+    : `Gece toparlanman (kalp dengesi) ${latest.hrv_nightly_avg ?? "--"} puan${hrvDelta != null ? ` (son 7 kayda göre ${Number(hrvDelta) >= 0 ? "+" : ""}${hrvDelta})` : ""}, dinlenik nabzın ${latest.rhr ?? "--"} atım/dk. ${Number(latest.readiness_score) >= 80 ? "Bugün güçlü bir antrenman için hazırsın." : "Bugün orta ve kontrollü tempoda kalman iyi olur."}`;
 
   const lastAct = state.activities[0];
   let workoutMsg = "Henüz kaydedilmiş antrenman bulunamadı.";
@@ -3773,18 +3638,17 @@ function renderActiveIntelligence3x(latest) {
 
   const te = latest.raw_payload?.telemetry_extra || {};
   const w = latest.evening_weather || {};
-  const bbCur = te.bb_current ?? latest.body_battery_min ?? "--";
-  const highStressPct = Math.round((te.stress_breakdown?.high_pct || 0) + (te.stress_breakdown?.med_pct || 0));
-  const targetSteps = getUserGoals().steps;
-  const remSteps = Math.max(0, targetSteps - Number(latest.steps || 0));
-  const dialMapTr = {
-    "YEŞİL": "hava temiz",
-    "SARI": "hava orta",
-    "TURUNCU": "hava biraz kirli",
-    "KIRMIZI": "hava sağlıksız",
-  };
-  const aqiPlainTr = dialMapTr[String(w.dial_level || "").toLocaleUpperCase("tr-TR")] || "hava orta";
-  const nightMsg = `Kalan enerjin ${bbCur}/100 · Bugün zamanının %${highStressPct}'i stresli geçti. ${remSteps > 0 ? `${targetSteps.toLocaleString("tr-TR")} adım hedefine ${remSteps.toLocaleString("tr-TR")} adım kaldı (dışarısı ${w.temp_c ?? "--"}°C, ${aqiPlainTr}). ` : `Günlük ${targetSteps.toLocaleString("tr-TR")} adım hedefini tamamladın! `}22:30 öncesi ekranı bırakıp 7,5+ saat uykuya hazırlan.`;
+  const stress = te.stress_breakdown;
+  const remSteps = latest.steps == null ? null : Math.max(0, getUserGoals().steps - latest.steps);
+  const air = {"YEŞİL":"hava temiz", "SARI":"hava orta", "TURUNCU":"hava biraz kirli", "KIRMIZI":"hava sağlıksız"};
+  const nightMsg = [
+    te.bb_current != null ? `Kalan enerji ${te.bb_current}/100` : "Kalan enerji bilinmiyor",
+    stress?.high_pct != null && stress.med_pct != null ? `Orta ve yüksek stres %${Math.round(Number(stress.high_pct) + Number(stress.med_pct))}` : "",
+    remSteps == null ? "" : remSteps ? `Hedefe ${remSteps.toLocaleString("tr-TR")} adım kaldı` : "Adım hedefi tamamlandı",
+    w.temp_c != null ? `${w.temp_c}°C` : "",
+    air[String(w.dial_level || "").toLocaleUpperCase("tr-TR")],
+    "Uykuya hazırlanırken ekranı bir süre kenara bırak.",
+  ].filter(Boolean).join(" · ");
 
   box.innerHTML = `
     <div class="intel-card" style="border-top:3px solid #34c78a;">
@@ -3809,7 +3673,7 @@ function renderActiveIntelligence3x(latest) {
         <span class="badge badge-warn mono">Akşam Planı</span>
       </div>
       <p class="card-sub" style="color:var(--text); line-height:1.5;">${escapeHtml(nightMsg)}</p>
-      <div class="card-sub mono">Bugünkü Adım: ${(latest.steps || 0).toLocaleString("tr-TR")} · Gece Uyku Stresi: ${latest.sleep_stress_avg ?? "--"}</div>
+      <div class="card-sub mono">Adım: ${latest.steps?.toLocaleString("tr-TR") ?? "--"} · Gece Uyku Stresi: ${latest.sleep_stress_avg ?? "--"}</div>
     </div>
   `;
 }
@@ -4303,7 +4167,7 @@ function computePaddedBounds(values, minPad = 2, hardMin = null, hardMax = null)
 }
 
 function setActiveChipGroup(attr, val) {
-  document.querySelectorAll(`:is(#lab-carousel-section, #measure-content) [${attr}]`).forEach((btn) => {
+  document.querySelectorAll(`#measure-content [${attr}]`).forEach((btn) => {
     btn.classList.toggle("active", btn.getAttribute(attr) === val);
   });
 }
@@ -4491,12 +4355,13 @@ function sleepBandHtml(deep, light, rem, awake) {
     <div class="sl-legend">${parts.map(([n, v, c]) => `<div><i style="background:${c}"></i>${n}<b class="mono">${sleepDurShort(v)}</b></div>`).join("")}</div>`;
 }
 function sleepWeekHtml(nights, viewDate) {
-  const days = nights.filter((r) => Number(r.sleep_seconds || 0) > 0).slice(0, 7).reverse();
-  if (!days.length) return `<span class="card-sub">Haftalık özet için uyku verisi bekleniyor.</span>`;
+  const days = [...nights].reverse();
+  if (!days.some(r => r.sleep_seconds > 0)) return `<span class="card-sub">Haftalık özet için uyku verisi bekleniyor.</span>`;
   const mx = 9;
   const dn = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
   const cols = days
     .map((r) => {
+      if (!(r.sleep_seconds > 0)) return '<div class="c" aria-label="Kayıt yok">–</div>';
       const h = Number(r.sleep_seconds) / 3600;
       const cls = r.log_date === viewDate ? "me" : h >= SLEEP_GOAL_H ? "hit" : "";
       return `<div class="c ${cls}"><u style="height:${Math.min(100, (h / mx) * 100).toFixed(1)}%"></u></div>`;
@@ -4508,7 +4373,6 @@ function sleepWeekHtml(nights, viewDate) {
   return `<div class="sl-wk">${cols}<div class="goal" style="bottom:${(SLEEP_GOAL_H / mx) * 100}%"><em class="mono">${String(SLEEP_GOAL_H).replace(".", ",")}</em></div></div><div class="sl-dl">${lbls}</div>`;
 }
 
-let sleepViewDate = null;
 function sleepNightList() {
   return (state.biometrics || []).filter((r) => r && (r.sleep_seconds != null || r.sleep_score != null));
 }
@@ -4517,23 +4381,22 @@ document.addEventListener("click", (ev) => {
   if (!btn) return;
   const nights = sleepNightList();
   if (!nights.length) return;
-  const cur = Math.max(0, nights.findIndex((r) => r.log_date === sleepViewDate));
+  const dialog = document.getElementById("measure-detail");
+  const cur = Math.max(0, nights.findIndex((r) => r.log_date === dialog.dataset.date));
   const next = nights[Math.min(nights.length - 1, Math.max(0, cur + Number(btn.dataset.sleepNav)))];
-  sleepViewDate = next.log_date;
-  renderLabSleepSlide((state.biometrics || [])[0]);
+  dialog.dataset.date = next.log_date;
+  renderMeasureDetail();
 });
 
-function renderLabSleepSlide(latest) {
+function renderLabSleepSlide(latest, rows) {
   const nights = sleepNightList();
-  const viewIdx = Math.max(0, nights.findIndex((r) => r.log_date === sleepViewDate));
-  const sleepRec = nights[viewIdx] || latest;
+  const viewIdx = Math.max(0, nights.findIndex((r) => r.log_date === latest.log_date));
+  const sleepRec = latest;
   const dayLbl = document.getElementById("lab-sleep-date");
   if (dayLbl) dayLbl.textContent = sleepRec?.log_date ? fmtDateDmy(sleepRec.log_date) : "--";
   document.querySelectorAll("[data-sleep-nav]").forEach((b) => {
     b.disabled = Number(b.dataset.sleepNav) > 0 ? viewIdx >= nights.length - 1 : viewIdx <= 0;
   });
-  const isLatestDay = sleepRec?.log_date === latest?.log_date;
-  const dateTag = !isLatestDay && sleepRec?.log_date ? ` · ${fmtDateDmy(sleepRec.log_date).slice(0, 5)}` : "";
   const te = sleepRec?.raw_payload?.telemetry_extra || {};
   const si = te.sleep_insights || {};
   const sleepScore = sleepRec?.sleep_score != null ? Number(sleepRec.sleep_score) : null;
@@ -4558,7 +4421,7 @@ function renderLabSleepSlide(latest) {
   const dialEl = document.getElementById("lab-sleep-dial");
   if (dialEl) {
     dialEl.title = scoreEst ? "Saatin kendi uyku puanı Health Connect'e yazılmıyor; bu puan süre, evre ve uyanıklıktan hesaplanan bir tahmindir." : "";
-    dialEl.innerHTML = sleepDialHtml(sleepScore, sleepWordForScore(sleepScore), sleepSec > 0 ? fmtSleepHoursCompact(sleepSec) : "--", dialSub || dateTag.replace(" · ", ""));
+    dialEl.innerHTML = sleepDialHtml(sleepScore, sleepWordForScore(sleepScore), sleepSec > 0 ? fmtSleepHoursCompact(sleepSec) : "--", dialSub);
   }
 
   // Rutin: görüntülenen geceden geriye en çok 7 gecenin yatış saati sapması
@@ -4572,7 +4435,7 @@ function renderLabSleepSlide(latest) {
   if (kpisEl) kpisEl.innerHTML = sleepRegisterHtml(sleepSec, restorativePct, bedSd);
 
   const totalLbl = document.getElementById("lab-sleep-total-label");
-  if (totalLbl) totalLbl.textContent = totalStages > 0 ? `${fmtDuration(totalStages)} yatakta${dateTag}` : "--";
+  if (totalLbl) totalLbl.textContent = totalStages > 0 ? `${fmtDuration(totalStages)} yatakta` : "--";
 
   const hypEl = document.getElementById("lab-sleep-hypnogram");
   const legEl = document.getElementById("lab-sleep-legend");
@@ -4598,15 +4461,17 @@ function renderLabSleepSlide(latest) {
   }
 
   const weekEl = document.getElementById("lab-sleep-week");
-  const weekNights = nights.slice(viewIdx);
+  const weekNights = rows.slice(0, 7);
+  document.getElementById("sleep-week-range").textContent =
+    fmtDateDmy(weekNights[6].log_date).slice(0, 5) + " – " + fmtDateDmy(sleepRec.log_date).slice(0, 5);
   if (weekEl) weekEl.innerHTML = sleepWeekHtml(weekNights, sleepRec?.log_date);
   const weekAvgEl = document.getElementById("lab-sleep-week-avg");
   if (weekAvgEl) {
-    const wk = weekNights.filter((r) => Number(r.sleep_seconds || 0) > 0).slice(0, 7);
-    weekAvgEl.textContent = wk.length ? `ort. ${(wk.reduce((a, r) => a + Number(r.sleep_seconds) / 3600, 0) / wk.length).toFixed(1).replace(".", ",")} sa` : "--";
+    const wk = weekNights.filter(r => r.sleep_seconds > 0);
+    weekAvgEl.textContent = wk.length ? `${wk.length} gece · ort. ${(wk.reduce((a, r) => a + Number(r.sleep_seconds) / 3600, 0) / wk.length).toFixed(1).replace(".", ",")} sa` : "--";
   }
 
-  renderSleepDebtAndBedtime("lab-sleep-debt-box", "lab");
+  renderSleepDebtAndBedtime("lab-sleep-debt-box", "lab", weekNights);
 
   const insightEl = document.getElementById("lab-sleep-insight-box");
   if (insightEl) {
@@ -4624,18 +4489,17 @@ function renderLabSleepSlide(latest) {
 window.switchHrvChartMode = function (mode, btn) {
   state.hrvChartMode = mode === "trend" ? "trend" : "night";
   setActiveChipGroup("data-hrv-mode", state.hrvChartMode);
-  if (state.biometrics[0]) renderLabHrvSlide(state.biometrics[0]);
-  requestAnimationFrame(syncLabCarouselHeight);
+  renderMeasureDetail();
 };
 
-function renderLabHrvSlide(latest) {
+function renderLabHrvSlide(latest, rows) {
   const te = latest?.raw_payload?.telemetry_extra || {};
   const s = state.settings || {};
   const baseHrv = te.hrv_baseline || {};
   const lowBand = Number(baseHrv.balancedLow ?? s.base_hrv_min ?? 59);
   const highBand = Number(baseHrv.balancedUpper ?? s.base_hrv_max ?? 74);
   const hrvVal = latest.hrv_nightly_avg != null ? Number(latest.hrv_nightly_avg) : null;
-  const weekly7 = latest.hrv_weekly_avg ?? computeAvg(state.biometrics.slice(0, 7).map((d) => d.hrv_nightly_avg));
+  const weekly7 = latest.hrv_weekly_avg ?? computeAvg(rows.slice(0, 7).map((d) => d.hrv_nightly_avg));
   const hrvStatusMap = { BALANCED: "Dengeli", UNBALANCED: "Dengesiz", LOW: "Düşük", POOR: "Zayıf" };
   const hrvRaw = String(latest.hrv_status || "").toUpperCase();
   const hrvStatusTr = hrvStatusMap[hrvRaw] || (hrvVal == null ? "Veri yok" : hrvVal >= lowBand ? "Dengeli" : "Sınırda");
@@ -4650,7 +4514,7 @@ function renderLabHrvSlide(latest) {
   if (kpisEl) {
     kpisEl.innerHTML = renderMiniKpiBoxes([
       {
-        label: "Dün Gece",
+        label: "Seçili gece",
         val: hrvVal != null ? `${hrvVal} ms` : "--",
         sub: hrvStatusTr,
         color: "#34c78a",
@@ -4664,7 +4528,7 @@ function renderLabHrvSlide(latest) {
       {
         label: "5-Dk Tepe",
         val: te.hrv_5min_high != null ? `${te.hrv_5min_high} ms` : "--",
-        sub: `Baz ${lowBand}–${highBand}`,
+        sub: baseHrv.balancedLow != null && baseHrv.balancedUpper != null ? "Cihaz bazı" : "Referans aralığı",
         color: "#a78bfa",
       },
     ]);
@@ -4676,7 +4540,7 @@ function renderLabHrvSlide(latest) {
     const maxScale = Math.max(highBand + 20, hrvVal != null ? hrvVal + 8 : highBand + 20);
     const lowUpper = Number(baseHrv.lowUpper ?? s.hrv_warn_threshold ?? 48);
     corrEl.innerHTML = renderSegmentedScale({
-      title: `Kişisel Baz Koridoru (${lowBand}–${highBand} ms)`,
+      title: `HRV aralığı (${lowBand}–${highBand} ms)`,
       currentLabel: hrvVal != null ? `${hrvVal} ms · ${hrvStatusTr}` : "--",
       value: hrvVal,
       bands: [
@@ -4692,9 +4556,12 @@ function renderLabHrvSlide(latest) {
     });
   }
 
+  const hasSeries = Array.isArray(te.hrv_readings) && te.hrv_readings.length > 0;
+  document.querySelector('[data-hrv-mode="night"]').disabled = !hasSeries;
+  if (!hasSeries) state.hrvChartMode = "trend";
   setActiveChipGroup("data-hrv-mode", state.hrvChartMode);
   if (state.hrvChartMode === "trend") {
-    const last14 = [...state.biometrics].slice(0, 14).reverse();
+    const last14 = rows.slice(0, 14).reverse();
     renderLabChart("hrvNight", "hrvNightChart", {
       type: "line",
       data: {
@@ -4708,7 +4575,7 @@ function renderLabHrvSlide(latest) {
             fill: true,
             tension: 0.35,
             pointRadius: 2.5,
-            spanGaps: true,
+            spanGaps: false,
           },
           {
             label: "7G Ortalama",
@@ -4717,7 +4584,7 @@ function renderLabHrvSlide(latest) {
             borderDash: [4, 3],
             tension: 0.35,
             pointRadius: 0,
-            spanGaps: true,
+            spanGaps: false,
           },
         ],
       },
@@ -4913,8 +4780,7 @@ function renderLabHrSlide(latest, rows) {
 window.switchBbChartMode = function (mode, btn) {
   state.bbChartMode = mode === "trend14" ? "trend14" : "intraday";
   setActiveChipGroup("data-bb-mode", state.bbChartMode);
-  if (state.biometrics[0]) renderLabBbSlide(state.biometrics[0]);
-  requestAnimationFrame(syncLabCarouselHeight);
+  renderMeasureDetail();
 };
 
 function renderBbBreakdown(day) {
@@ -4970,7 +4836,7 @@ function renderBbBreakdown(day) {
   </div>`;
 }
 
-function renderLabBbSlide(latest) {
+function renderLabBbSlide(latest, rows) {
   const te = latest?.raw_payload?.telemetry_extra || {};
   const bbCur = te.bb_current;
   const hasBbCur = Number.isFinite(bbCur);
@@ -4981,9 +4847,12 @@ function renderLabBbSlide(latest) {
     bbBadge.className = `badge ${hasBbCur && bbCur >= 40 ? "badge-ok" : hasBbCur && bbCur >= 20 ? "badge-warn" : "badge-crit"}`;
   }
 
+  const hasSeries = Array.isArray(te.bb_series) && te.bb_series.length > 0;
+  document.querySelector('[data-bb-mode="intraday"]').disabled = !hasSeries;
+  if (!hasSeries) state.bbChartMode = "trend14";
   setActiveChipGroup("data-bb-mode", state.bbChartMode);
   if (state.bbChartMode === "trend14") {
-    const last14 = [...state.biometrics].slice(0, 14).reverse();
+    const last14 = rows.slice(0, 14).reverse();
     renderLabChart("bbIntraday", "bbIntradayChart", {
       type: "bar",
       data: {
@@ -4999,7 +4868,7 @@ function renderLabBbSlide(latest) {
             fill: true,
             tension: 0.35,
             pointRadius: 2.5,
-            spanGaps: true,
+            spanGaps: false,
           },
           {
             type: "bar",
@@ -5058,16 +4927,12 @@ function renderLabBbSlide(latest) {
 }
 
 window.switchStressChartMode = function (mode, btn) {
-  const te = state.biometrics[0]?.raw_payload?.telemetry_extra || {};
-  const hasIntraday = Array.isArray(te.stress_series) && te.stress_series.length > 0;
-  state.stressChartMode =
-    mode === "breakdown7" ? "breakdown7" : mode === "intraday" && hasIntraday ? "intraday" : "trend14";
+  state.stressChartMode = mode;
   setActiveChipGroup("data-stress-mode", state.stressChartMode);
-  if (state.biometrics[0]) renderLabStressSlide(state.biometrics[0]);
-  requestAnimationFrame(syncLabCarouselHeight);
+  renderMeasureDetail();
 };
 
-function renderLabStressSlide(latest) {
+function renderLabStressSlide(latest, rows) {
   const te = latest?.raw_payload?.telemetry_extra || {};
   const sbData = te.stress_breakdown || {};
   const qualTr = translateStressQualifier(sbData.qualifier);
@@ -5108,14 +4973,15 @@ function renderLabStressSlide(latest) {
   const maxLbl = document.getElementById("stress-max-label");
   if (maxLbl) maxLbl.textContent = `Maks Stres: ${sbData.max_stress ?? "--"} · ${qualTr}`;
 
-  const rPct = sbData.rest_pct || 0;
-  const lPct = sbData.low_pct || 0;
-  const mPct = sbData.med_pct || 0;
-  const hPct = sbData.high_pct || 0;
-  const aPct = sbData.activity_pct || 0;
+  const hasBreakdown = sbData.rest_pct != null;
+  const rPct = Number(sbData.rest_pct || 0);
+  const lPct = Number(sbData.low_pct || 0);
+  const mPct = Number(sbData.med_pct || 0);
+  const hPct = Number(sbData.high_pct || 0);
+  const aPct = Number(sbData.activity_pct || 0);
   const barEl = document.getElementById("stress-breakdown-bar");
   if (barEl) {
-    barEl.innerHTML = `
+    barEl.innerHTML = !hasBreakdown ? "" : `
       <div style="width:${rPct}%; background:#38bdf8;" title="Dinlenme"></div>
       <div style="width:${lPct}%; background:#34c78a;" title="Düşük Stres"></div>
       <div style="width:${mPct}%; background:#f59e0b;" title="Orta Stres"></div>
@@ -5125,7 +4991,7 @@ function renderLabStressSlide(latest) {
   }
   const legEl = document.getElementById("stress-breakdown-legend");
   if (legEl) {
-    legEl.innerHTML = `
+    legEl.innerHTML = !hasBreakdown ? "Bu gün için stres dağılımı yok." : `
       <span>🔵 Dinlenme %${Math.round(rPct)}</span>
       <span>🟢 Düşük %${Math.round(lPct)}</span>
       <span>🟠 Orta %${Math.round(mPct)}</span>
@@ -5149,7 +5015,7 @@ function renderLabStressSlide(latest) {
         labels: stressSeries.map((p) => p.time),
         datasets: [
           {
-            label: "Canlı Stres",
+            label: "Gün içi stres",
             data: stressSeries.map((p) => p.stress),
             borderColor: "#f59e0b",
             backgroundColor: "rgba(245,158,11,0.16)",
@@ -5170,11 +5036,11 @@ function renderLabStressSlide(latest) {
       },
     });
   } else if (state.stressChartMode === "breakdown7") {
-    const sbDays = [...state.biometrics]
-      .filter((d) => d?.raw_payload?.telemetry_extra?.stress_breakdown?.rest_pct != null)
-      .slice(0, 7)
-      .reverse();
-    const chartDays = sbDays.length ? sbDays : [...state.biometrics].slice(0, 7).reverse();
+    const chartDays = rows.slice(0, 7).reverse();
+    const percentages = key => chartDays.map(d => {
+      const pct = d.raw_payload?.telemetry_extra?.stress_breakdown?.[key];
+      return pct == null ? null : Math.round(pct);
+    });
     renderLabChart("labStress", "labStressChart", {
       type: "bar",
       data: {
@@ -5182,27 +5048,27 @@ function renderLabStressSlide(latest) {
         datasets: [
           {
             label: "Dinlenme %",
-            data: chartDays.map((d) => Math.round(Number(d?.raw_payload?.telemetry_extra?.stress_breakdown?.rest_pct ?? 0))),
+            data: percentages("rest_pct"),
             backgroundColor: "rgba(56,189,248,0.82)",
           },
           {
             label: "Düşük %",
-            data: chartDays.map((d) => Math.round(Number(d?.raw_payload?.telemetry_extra?.stress_breakdown?.low_pct ?? 0))),
+            data: percentages("low_pct"),
             backgroundColor: "rgba(52, 199, 138,0.82)",
           },
           {
             label: "Orta %",
-            data: chartDays.map((d) => Math.round(Number(d?.raw_payload?.telemetry_extra?.stress_breakdown?.med_pct ?? 0))),
+            data: percentages("med_pct"),
             backgroundColor: "rgba(245,158,11,0.85)",
           },
           {
             label: "Yüksek %",
-            data: chartDays.map((d) => Math.round(Number(d?.raw_payload?.telemetry_extra?.stress_breakdown?.high_pct ?? 0))),
+            data: percentages("high_pct"),
             backgroundColor: "rgba(239,68,68,0.85)",
           },
           {
             label: "Aktivite %",
-            data: chartDays.map((d) => Math.round(Number(d?.raw_payload?.telemetry_extra?.stress_breakdown?.activity_pct ?? 0))),
+            data: percentages("activity_pct"),
             backgroundColor: "rgba(167,139,250,0.85)",
           },
         ],
@@ -5218,7 +5084,7 @@ function renderLabStressSlide(latest) {
       },
     });
   } else {
-    const last14 = [...state.biometrics].slice(0, 14).reverse();
+    const last14 = rows.slice(0, 14).reverse();
     renderLabChart("labStress", "labStressChart", {
       type: "line",
       data: {
@@ -5232,7 +5098,7 @@ function renderLabStressSlide(latest) {
             fill: true,
             tension: 0.35,
             pointRadius: 2.5,
-            spanGaps: true,
+            spanGaps: false,
           },
           {
             label: "Gece Uyku Stresi",
@@ -5240,7 +5106,7 @@ function renderLabStressSlide(latest) {
             borderColor: "#38bdf8",
             tension: 0.35,
             pointRadius: 2,
-            spanGaps: true,
+            spanGaps: false,
           },
         ],
       },
@@ -5716,18 +5582,12 @@ function renderLabFitAgeSlide(latest) {
   });
 }
 
-function renderLabRespSpo2Slide(latest) {
+function renderLabRespSpo2Slide(latest, rows) {
   const s = state.settings || {};
   const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(s, state.biometrics) || {};
   const hasResp = caps.respiration !== false;
-  const allBio = Array.isArray(state.biometrics) && state.biometrics.length ? state.biometrics : [latest];
-  const spo2Rec =
-    latest && (latest.spo2_avg != null || latest.sleep_respiration_avg != null)
-      ? latest
-      : allBio.find((r) => r && (r.spo2_avg != null || r.sleep_respiration_avg != null)) || latest;
-  const dateTag = spo2Rec?.log_date && spo2Rec.log_date !== latest?.log_date ? ` · ${fmtDateDmy(spo2Rec.log_date).slice(0, 5)}` : "";
-
-  const titleEl = document.getElementById("lab-resp-title");
+  const spo2Rec = latest;
+  const titleEl = document.getElementById("measure-title");
   const subEl = document.getElementById("lab-resp-sub");
   if (titleEl) titleEl.textContent = hasResp ? "Solunum Hızı & Pulse Ox (SpO₂)" : "Gece Pulse Ox (SpO₂)";
   if (subEl) {
@@ -5746,7 +5606,7 @@ function renderLabRespSpo2Slide(latest) {
 
   const badge = document.getElementById("lab-resp-badge");
   if (badge) {
-    badge.textContent = spo2Avg != null ? `SpO₂ %${Math.round(spo2Avg)} · ${spo2Status}${dateTag}` : spo2Status;
+    badge.textContent = spo2Avg != null ? `SpO₂ %${Math.round(spo2Avg)} · ${spo2Status}` : spo2Status;
     badge.className = `badge mono ${spo2Status === "Normal" || spo2Status === "İyi" ? "badge-ok" : "badge-warn"}`;
   }
 
@@ -5756,7 +5616,7 @@ function renderLabRespSpo2Slide(latest) {
       {
         label: "Ort SpO₂ (Oksijen)",
         val: spo2Avg != null ? `%${Math.round(spo2Avg)}` : "--",
-        sub: `${spo2Status}${dateTag}`,
+        sub: spo2Status,
         color: "#06b6d4",
       },
       {
@@ -5787,11 +5647,9 @@ function renderLabRespSpo2Slide(latest) {
 
   const tempEl = document.getElementById("lab-resp-temp-note");
   if (tempEl) {
-    const tempRec = caps.skin_temp === false ? null : (state.biometrics || []).find((d) => d && d.skin_temp_deviation != null);
-    if (tempRec) {
-      const tv = Number(tempRec.skin_temp_deviation);
-      const isToday = tempRec.log_date === latest.log_date;
-      tempEl.textContent = `🌡️ Gece Deri Sıcaklığı Sapması: ${tv >= 0 ? "+" : ""}${String(tv).replace(".", ",")}°C${isToday ? "" : ` (${fmtDateDmy(tempRec.log_date).slice(0, 5)} kaydı)`}`;
+    if (caps.skin_temp !== false && latest.skin_temp_deviation != null) {
+      const tv = Number(latest.skin_temp_deviation);
+      tempEl.textContent = `🌡️ Gece Deri Sıcaklığı Sapması: ${tv >= 0 ? "+" : ""}${String(tv).replace(".", ",")}°C`;
       tempEl.classList.remove("hidden");
     } else {
       tempEl.textContent = "";
@@ -5799,7 +5657,7 @@ function renderLabRespSpo2Slide(latest) {
     }
   }
 
-  const last14 = [...state.biometrics].slice(0, 14).reverse();
+  const last14 = rows.slice(0, 14).reverse();
   const datasets = [
     {
       label: "Ort SpO₂ (%)",
@@ -5809,7 +5667,7 @@ function renderLabRespSpo2Slide(latest) {
       fill: true,
       tension: 0.35,
       pointRadius: 2.5,
-      spanGaps: true,
+      spanGaps: false,
       yAxisID: "y",
     },
   ];
@@ -5820,7 +5678,7 @@ function renderLabRespSpo2Slide(latest) {
       borderColor: "#a78bfa",
       tension: 0.35,
       pointRadius: 2.5,
-      spanGaps: true,
+      spanGaps: false,
       yAxisID: "y1",
     });
   } else {
@@ -5832,7 +5690,7 @@ function renderLabRespSpo2Slide(latest) {
         borderDash: [3, 3],
         tension: 0.3,
         pointRadius: 2.5,
-        spanGaps: true,
+        spanGaps: false,
         yAxisID: "y",
       },
       {
@@ -6080,16 +5938,6 @@ function renderLabMoveSlide(latest, rows) {
   }
 }
 
-function renderDeepTelemetry(latest) {
-  if (!latest) return;
-  renderLabSleepSlide(latest);
-  renderLabHrvSlide(latest);
-  renderLabBbSlide(latest);
-  renderLabStressSlide(latest);
-  renderLabRespSpo2Slide(latest);
-  renderMeasureDetail();
-}
-
 function syncTrendModeChips(caps) {
   const wrap = document.getElementById("lab-trend-chips");
   if (!wrap) return;
@@ -6123,7 +5971,6 @@ window.switchTrendMode = function (mode, btn) {
     btn.classList.add("active");
   }
   renderTrendChart();
-  requestAnimationFrame(syncLabCarouselHeight);
 };
 
 function renderTrendChart() {
@@ -12915,7 +12762,7 @@ function initPullToRefresh() {
         pulling = false;
         return;
       }
-      if (e.target.closest("#activity-map, .leaflet-container, .modal-backdrop.open, .bottom-sheet-backdrop.open, .bottom-sheet, #scale-review-modal, #notif-drawer, #alerts-drawer, #profile-menu-panel, #profile-menu-backdrop, #auth-gate-overlay, #app-boot-splash, .ar-chips, .lab-carousel-track, .lab-carousel-nav, .hourly-strip, .table-wrap, input, textarea, select")) {
+      if (e.target.closest("#activity-map, .leaflet-container, .modal-backdrop.open, .bottom-sheet-backdrop.open, .bottom-sheet, #scale-review-modal, #notif-drawer, #alerts-drawer, #profile-menu-panel, #profile-menu-backdrop, #auth-gate-overlay, #app-boot-splash, .ar-chips, #measure-detail, .hourly-strip, .table-wrap, input, textarea, select")) {
         pulling = false;
         return;
       }
@@ -13072,7 +12919,7 @@ function initCapacitorBackButton() {
       if (document.querySelector("#ecg-sheet.open")) return window.VitalArcCardio.closeSheet();
       const standalone = document.querySelector("#cardio-detail[open], #measure-detail[open]");
       if (standalone) return standalone.close();
-      const detail = document.querySelector("#fs-dialog[open], #fr-list[open], #fh-detail[open], #fm-metric[open], #fresh-graphs[open]");
+      const detail = document.querySelector("#fs-dialog[open], #fr-list[open], #fh-detail[open], #fm-metric[open]");
       const summary = detail?.querySelector(".fm-pulse [data-summary]");
       if (summary) return summary.click();
       if (detail) return detail.close();
@@ -13164,150 +13011,6 @@ function initCapacitorBackButton() {
       window.showToast?.("Çıkmak için tekrar geri git");
     });
   } catch (_) {}
-}
-
-const LAB_SLIDE_CHART_KEYS = {
-  0: "labSleep",
-  1: "hrvNight",
-  3: "bbIntraday",
-  4: "labStress",
-  8: "labRespSpo2",
-  10: "trend",
-};
-
-function getVisibleLabSlides() {
-  const track = document.getElementById("lab-carousel-track");
-  if (!track) return [];
-  return Array.from(track.querySelectorAll(".lab-carousel-slide")).filter((el) => !el.classList.contains("hidden"));
-}
-
-function resizeActiveLabSlideChart(slideId) {
-  const sid = Number(slideId);
-  const key = LAB_SLIDE_CHART_KEYS[sid];
-  if (!key) return;
-  try {
-    state.charts?.[key]?.resize?.();
-  } catch (_) {}
-}
-
-function syncLabCarouselHeight() {
-  const section = document.getElementById("lab-carousel-section");
-  if (!section || !section.classList.contains("is-open")) return;
-  const track = document.getElementById("lab-carousel-track");
-  if (!track || track.offsetParent === null) return;
-  const visible = getVisibleLabSlides();
-  if (!visible.length) return;
-  const activeSlide =
-    visible.find((el) => Number(el.getAttribute("data-slide")) === Number(state._labSlideIndex)) || visible[0];
-  const card = activeSlide?.querySelector(".card") || activeSlide;
-  if (!card) return;
-  const h = Math.round(card.offsetHeight);
-  if (h > 40) {
-    track.style.height = `${h + 2}px`;
-  }
-}
-
-function updateLabCarouselUi(slideId) {
-  const visible = getVisibleLabSlides();
-  const total = visible.length;
-  if (!total) return;
-
-  let pos = visible.findIndex((el) => Number(el.getAttribute("data-slide")) === Number(slideId));
-  if (pos < 0) pos = 0;
-  const activeSlideId = Number(visible[pos].getAttribute("data-slide"));
-  state._labSlideIndex = activeSlideId;
-  visible.forEach((el) => el.classList.toggle("is-active-slide", Number(el.getAttribute("data-slide")) === activeSlideId));
-
-  const counter = document.getElementById("lab-carousel-counter");
-  if (counter) counter.textContent = `${pos + 1} / ${total}`;
-  const countBadge = document.getElementById("lab-carousel-count-badge");
-  if (countBadge) countBadge.textContent = `${total} Kart`;
-
-  const nav = document.getElementById("lab-carousel-nav");
-  if (nav) {
-    nav.querySelectorAll(".lab-carousel-tab").forEach((btn) => {
-      btn.classList.toggle("active", Number(btn.getAttribute("data-slide")) === activeSlideId);
-    });
-    const activeTab = nav.querySelector(`.lab-carousel-tab[data-slide="${activeSlideId}"]`);
-    if (activeTab) {
-      const targetLeft = Math.max(0, activeTab.offsetLeft - (nav.clientWidth - activeTab.offsetWidth) / 2);
-      nav.scrollTo({ left: targetLeft, behavior: "smooth" });
-    }
-  }
-
-  document.querySelectorAll("#lab-carousel-dots .lab-carousel-dot").forEach((dot) => {
-    dot.classList.toggle("active", Number(dot.getAttribute("data-slide")) === activeSlideId);
-  });
-
-  syncLabCarouselHeight();
-}
-
-window.goToLabSlide = function (slideId) {
-  const track = document.getElementById("lab-carousel-track");
-  if (!track) return;
-  const visible = getVisibleLabSlides();
-  if (!visible.length) return;
-  const target =
-    visible.find((el) => Number(el.getAttribute("data-slide")) === Number(slideId)) || visible[0];
-  const left = Math.max(0, target.offsetLeft - visible[0].offsetLeft);
-  const targetId = Number(target.getAttribute("data-slide"));
-  track.scrollTo({ left, behavior: "smooth" });
-  updateLabCarouselUi(targetId);
-  resizeActiveLabSlideChart(targetId);
-};
-
-window.moveLabCarousel = function (delta) {
-  const visible = getVisibleLabSlides();
-  if (!visible.length) return;
-  const curPos = visible.findIndex((el) => Number(el.getAttribute("data-slide")) === Number(state._labSlideIndex));
-  const basePos = curPos < 0 ? 0 : curPos;
-  const nextPos = (basePos + Number(delta || 0) + visible.length) % visible.length;
-  window.goToLabSlide(Number(visible[nextPos].getAttribute("data-slide")));
-};
-
-function initLabCarousel() {
-  const track = document.getElementById("lab-carousel-track");
-  if (!track || track.dataset.bound === "1") return;
-  track.dataset.bound = "1";
-
-  let rafId = 0;
-  track.addEventListener(
-    "scroll",
-    () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => {
-        const visible = getVisibleLabSlides();
-        if (!visible.length) return;
-        const baseOffset = visible[0].offsetLeft;
-        const curScroll = track.scrollLeft;
-        let bestId = Number(visible[0].getAttribute("data-slide"));
-        let bestDist = Infinity;
-        for (let i = 0; i < visible.length; i++) {
-          const dist = Math.abs(visible[i].offsetLeft - baseOffset - curScroll);
-          if (dist < bestDist) {
-            bestDist = dist;
-            bestId = Number(visible[i].getAttribute("data-slide"));
-          }
-        }
-        if (bestId !== state._labSlideIndex) {
-          updateLabCarouselUi(bestId);
-        }
-      });
-    },
-    { passive: true }
-  );
-
-  if (typeof ResizeObserver !== "undefined") {
-    const ro = new ResizeObserver(() => syncLabCarouselHeight());
-    track.querySelectorAll(".lab-carousel-slide > .card").forEach((card) => ro.observe(card));
-  }
-  let _resizeDebTimer = null;
-  window.addEventListener("resize", () => {
-    clearTimeout(_resizeDebTimer);
-    _resizeDebTimer = setTimeout(syncLabCarouselHeight, 150);
-  });
-
-  updateLabCarouselUi(0);
 }
 
 function applyChartDesignDefaults() {
@@ -13539,7 +13242,6 @@ document.addEventListener("DOMContentLoaded", () => {
   applyChartDesignDefaults();
   initChartScrub();
   setupTabs();
-  initLabCarousel();
   startIstanbulClock();
   initPullToRefresh();
   initCapacitorBackButton();

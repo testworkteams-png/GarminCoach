@@ -85,22 +85,8 @@ window.VitalArcFresh = (() => {
     return validSession(auth) && auth.userId === SCALE_EXPORT_OWNER_UID;
   }
 
-  const graphs = document.getElementById("fresh-graphs");
-  const lab = document.getElementById("lab-carousel-section");
-  function graphLayout(fresh) {
-    if (fresh === (lab.parentNode === graphs)) return;
-    graphs.close();
-    lab.classList.remove("is-open");
-    document.getElementById("lab-acc-toggle").setAttribute("aria-expanded","false");
-    (fresh ? graphs : document.getElementById("tab-dashboard")).append(lab);
-  }
-  graphs.addEventListener("close", () => {
-    if (!graphs.open && lab.parentNode === graphs) lab.classList.remove("is-open");
-  });
-
   function apply(family) {
     const next = family === "ufuk" && ufukAllowed() ? "ufuk" : "fresh";
-    graphLayout(true);
     root.dataset.family = "fresh";
     root.toggleAttribute("data-ufuk", next === "ufuk");
     VitalArcUfuk.activate(next === "ufuk");
@@ -123,8 +109,6 @@ window.VitalArcFresh = (() => {
     document.querySelectorAll('option[value="body_battery_max"]').forEach((opt) => {
       opt.textContent = "Vital Enerji Maks";
     });
-    const bbDot = document.querySelector('.lab-carousel-dot[data-slide="3"]');
-    if (bbDot) bbDot.setAttribute("aria-label", "Vital Enerji");
     const bbRingLbl = document.getElementById("bb-ring-label");
     if (bbRingLbl && /^(BB|VE)\s/.test(bbRingLbl.textContent.trim())) {
       bbRingLbl.textContent = bbRingLbl.textContent.trim().replace(/^(BB|VE)\b/, "VE");
@@ -157,7 +141,6 @@ window.VitalArcFresh = (() => {
     if (!verified) return;
     window.VitalArcHomeLayout?.closeEdit();
     metric.close();
-    graphLayout(false);
     VitalArcHealthDetail.reset();
     FreshReminders.reset();
     VitalArcChallenge.initForUser(null, null);
@@ -198,8 +181,6 @@ window.VitalArcFresh = (() => {
     document.querySelectorAll('option[value="body_battery_max"]').forEach((opt) => {
       opt.textContent = "Body Battery Maks";
     });
-    const bbDot = document.querySelector('.lab-carousel-dot[data-slide="3"]');
-    if (bbDot) bbDot.setAttribute("aria-label", "Body Battery");
     const bbRingLbl = document.getElementById("bb-ring-label");
     if (bbRingLbl && /^VE\s/.test(bbRingLbl.textContent.trim())) {
       bbRingLbl.textContent = bbRingLbl.textContent.trim().replace(/^VE\b/, "BB");
@@ -704,16 +685,9 @@ window.VitalArcFresh = (() => {
     back.addEventListener("click",restore);
     panel.querySelector("[data-all-charts]").addEventListener("click",ev=>{
       ev.stopPropagation();
-      if (key==="hr" || key==="today_live") {
-        openMeasureDetail(key, dates[selected]);
-        return;
-      }
+      if (openMeasureDetail(key==="resp" ? "resp_spo2" : key, dates[selected])) return;
       metric.close();
-      if (key==="sleep" && sleepNightList().some(r=>r.log_date===dates[selected])) {
-        sleepViewDate=dates[selected];
-        renderLabSleepSlide(state.biometrics[0]);
-      }
-      window.focusHomeMetric(key==="resp" ? "resp_spo2" : key);
+      window.focusHomeMetric(key);
     });
     if (!metric.open) metric.showModal();
 

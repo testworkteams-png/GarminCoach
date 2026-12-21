@@ -563,6 +563,11 @@
               <div class="acc-smooth-pad">
                 <div class="card-sub home-bars-meta" id="home-live-meta">Son senkron verileri yükleniyor...</div>
                 <div id="home-live-grid" class="home-bars-wrap"></div>
+                <div class="measure-links" id="measure-links">
+                  <button class="btn" type="button" data-on-click="focusHomeMetric('trend')">Trend Lab</button>
+                  <button class="btn" type="button" data-on-click="focusHomeMetric('summary')">Akıllı Özet</button>
+                  <button class="btn" type="button" data-on-click="focusHomeMetric('correlation')">Vücut Tepkileri</button>
+                </div>
               </div>
             </div>
           </div>
@@ -701,251 +706,6 @@
           </div>
         </div>
 
-        <!-- Horizontal Swipeable Biometrics, Telemetry & Smart Summary Carousel Accordion -->
-        <div class="card lab-carousel-section lab-carousel-accordion mt-18" id="lab-carousel-section">
-          <div class="lab-acc-head">
-            <button type="button" class="lab-acc-toggle" id="lab-acc-toggle" data-on-click="toggleLabCarouselAccordion()" aria-expanded="false" aria-controls="lab-acc-body">
-              <span class="card-title lab-acc-title"><span>Detaylı grafikler</span></span>
-              <span class="lab-acc-right">
-                <span class="badge badge-info mono" id="lab-carousel-count-badge">8</span>
-                <span class="lab-acc-chevron" aria-hidden="true"></span>
-              </span>
-            </button>
-          </div>
-          <div class="lab-quick-jump" id="lab-quick-jump" aria-label="Hızlı Grafik Kısayolları">
-            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('sleep')">Uyku</button>
-            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('hrv')">HRV</button>
-            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('hr')">Nabız</button>
-            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('bb')"><span class="pro-only">Body Battery</span><span class="fresh-only">Vital Enerji</span></button>
-            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('stress')">Stres</button>
-            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('vo2')">VO₂ Maks</button>
-            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('endurance')">Dayanıklılık</button>
-            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('fitness_age')">Sağlık Yaşı</button>
-            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('bp')">Tansiyon</button>
-            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('ecg')">EKG</button>
-            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('today_live')">Hareket</button>
-            <button type="button" class="lab-quick-chip" data-on-click="openLabDirectSlide(11)">Akıllı Özet</button>
-          </div>
-          <div class="lab-acc-body" id="lab-acc-body">
-            <div class="lab-acc-inner">
-              <div class="acc-smooth-pad">
-              <div class="lab-carousel-header lab-carousel-inner-bar">
-                <div class="lab-carousel-controls">
-                  <span class="badge badge-info mono" id="lab-carousel-counter">1 / 8</span>
-                  <button type="button" class="btn btn-sm lab-carousel-arrow" data-on-click="moveLabCarousel(-1)" aria-label="Önceki kart">‹</button>
-                  <button type="button" class="btn btn-sm lab-carousel-arrow" data-on-click="moveLabCarousel(1)" aria-label="Sonraki kart">›</button>
-                </div>
-              </div>
-
-          <div class="lab-carousel-nav" id="lab-carousel-nav">
-            <button type="button" class="lab-carousel-tab active" data-slide="0" data-on-click="goToLabSlide(0)">Uyku</button>
-            <button type="button" class="lab-carousel-tab" data-slide="1" data-on-click="goToLabSlide(1)">HRV</button>
-            <button type="button" class="lab-carousel-tab" data-slide="3" data-on-click="goToLabSlide(3)"><span class="pro-only">Body Battery</span><span class="fresh-only">Vital Enerji</span></button>
-            <button type="button" class="lab-carousel-tab" data-slide="4" data-on-click="goToLabSlide(4)">Stres</button>
-            <button type="button" class="lab-carousel-tab" data-slide="8" data-on-click="goToLabSlide(8)">Solunum &amp; SpO₂</button>
-            <button type="button" class="lab-carousel-tab" data-slide="10" data-on-click="goToLabSlide(10)">Trend Lab</button>
-            <button type="button" class="lab-carousel-tab" data-slide="11" data-on-click="goToLabSlide(11)">Akıllı Özet</button>
-            <button type="button" class="lab-carousel-tab" data-slide="12" data-on-click="goToLabSlide(12)">Vücut Tepkileri</button>
-          </div>
-
-          <div class="lab-carousel-track" id="lab-carousel-track">
-            <!-- Slide 0: Sleep -->
-            <div class="lab-carousel-slide" data-slide="0">
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <div class="card-title">Uyku Mimarisi &amp; Toparlanma</div>
-                    <div class="card-sub">Gece skoru, evreler ve haftalık uyku özeti</div>
-                  </div>
-                </div>
-                <div class="hc-perm-host" data-hc-perm="sleep"></div>
-                <div class="lab-sleep-daynav">
-                  <button type="button" class="btn btn-sm lab-carousel-arrow" data-sleep-nav="1" aria-label="Önceki gece">‹</button>
-                  <strong class="mono" id="lab-sleep-date">--</strong>
-                  <button type="button" class="btn btn-sm lab-carousel-arrow" data-sleep-nav="-1" aria-label="Sonraki gece">›</button>
-                </div>
-                <div class="sl-dial-wrap" id="lab-sleep-dial"></div>
-                <div class="sl-reg" id="lab-sleep-kpis"></div>
-                <div class="sl-sec"><span>Gecenin dağılımı</span><b class="mono" id="lab-sleep-total-label">--</b></div>
-                <div id="lab-sleep-legend"></div>
-                <details class="sl-more" id="lab-sleep-more">
-                  <summary>Evre ayrıntısı</summary>
-                  <div class="sleep-strip" id="lab-sleep-hypnogram"></div>
-                  <div id="lab-sleep-detail"></div>
-                </details>
-                <div class="sl-sec"><span>Bu hafta</span><b class="mono" id="lab-sleep-week-avg">--</b></div>
-                <div id="lab-sleep-week"></div>
-                <div class="sl-debt" id="lab-sleep-debt-box"></div>
-                <div class="lab-insight-note hidden" id="lab-sleep-insight-box"></div>
-              </div>
-            </div>
-
-            <!-- Slide 1: HRV -->
-            <div class="lab-carousel-slide" data-slide="1">
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <div class="card-title">Gece HRV &amp; Otonom Denge</div>
-                    <div class="card-sub">5 dakikalık gece HRV dalgası ve kişisel baz koridoru</div>
-                  </div>
-                  <div class="lab-card-head-right">
-                    <div class="chip-group">
-                      <button type="button" class="chip active" data-hrv-mode="night" data-on-click="switchHrvChartMode('night', this)">Gece 5-Dk</button>
-                      <button type="button" class="chip" data-hrv-mode="trend" data-on-click="switchHrvChartMode('trend', this)">14G Trend</button>
-                    </div>
-                    <span class="badge badge-ok" id="hrv-peak-badge">Tepe -- ms</span>
-                  </div>
-                </div>
-                <div class="hc-perm-host" data-hc-perm="hrv"></div>
-                <div class="lab-kpi-grid lab-kpi-3" id="lab-hrv-kpis"></div>
-                <div id="lab-hrv-corridor" class="mt-12"></div>
-                <div class="chart-wrap mt-12" style="height:200px;">
-                  <canvas id="hrvNightChart"></canvas>
-                </div>
-              </div>
-            </div>
-
-            <!-- Slide 3: Body Battery Intraday -->
-            <div class="lab-carousel-slide" data-slide="3">
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <div class="card-title"><span class="pro-only">Anlık Body Battery &amp; Enerji Olayları</span><span class="fresh-only">Anlık Vital Enerji &amp; Enerji Olayları</span></div>
-                    <div class="card-sub">Uykuda şarj, stres kayıpları ve antrenman pil etkisi</div>
-                  </div>
-                  <div class="lab-card-head-right">
-                    <div class="chip-group">
-                      <button type="button" class="chip active" data-bb-mode="intraday" data-on-click="switchBbChartMode('intraday', this)">Bugün</button>
-                      <button type="button" class="chip" data-bb-mode="trend14" data-on-click="switchBbChartMode('trend14', this)">14G Trend</button>
-                    </div>
-                    <span class="badge badge-warn" id="bb-current-badge">--</span>
-                  </div>
-                </div>
-                <div class="chart-wrap" style="height:200px;">
-                  <canvas id="bbIntradayChart"></canvas>
-                </div>
-                <div class="event-timeline" id="bb-events-list"></div>
-              </div>
-            </div>
-
-            <!-- Slide 4: Stress -->
-            <div class="lab-carousel-slide" data-slide="4">
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <div class="card-title">Stres Seviyesi &amp; Sinir Sistemi Yükü</div>
-                    <div class="card-sub">Gün içi stres dağılımı, 7G dağılım ve 14G gündüz / gece uyku stresi</div>
-                  </div>
-                  <div class="lab-card-head-right">
-                    <div class="chip-group">
-                      <button type="button" class="chip active" data-stress-mode="trend14" data-on-click="switchStressChartMode('trend14', this)">14G Gündüz/Gece</button>
-                      <button type="button" class="chip" data-stress-mode="breakdown7" data-on-click="switchStressChartMode('breakdown7', this)">7G Dağılım</button>
-                      <button type="button" class="chip hidden" id="btn-stress-intraday" data-stress-mode="intraday" data-on-click="switchStressChartMode('intraday', this)">Canlı</button>
-                    </div>
-                    <span class="badge badge-warn mono" id="lab-stress-badge">--</span>
-                  </div>
-                </div>
-                <div class="lab-kpi-grid lab-kpi-3" id="lab-stress-kpis"></div>
-                <div class="sleep-strip-wrap">
-                  <div class="bar-row-head">
-                    <span>Gün İçi Stres &amp; Dinlenme Dağılımı</span>
-                    <strong class="mono" id="stress-max-label">Maks --</strong>
-                  </div>
-                  <div class="stress-bar" id="stress-breakdown-bar"></div>
-                  <div class="sleep-legend" id="stress-breakdown-legend"></div>
-                </div>
-                <div class="chart-wrap mt-12" style="height:190px;">
-                  <canvas id="labStressChart"></canvas>
-                </div>
-              </div>
-            </div>
-
-            <!-- Slide 8: Respiration & SpO2 -->
-            <div class="lab-carousel-slide" data-slide="8">
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <div class="card-title" id="lab-resp-title">Solunum Hızı &amp; Pulse Ox (SpO₂)</div>
-                    <div class="card-sub" id="lab-resp-sub">Gece/gündüz solunum hızı, kan oksijeni ve deri sıcaklığı sapması</div>
-                  </div>
-                  <span class="badge badge-ok mono" id="lab-resp-badge">--</span>
-                </div>
-                <div class="hc-perm-host" data-hc-perm="spo2,respiration,skin_temp"></div>
-                <div class="lab-kpi-grid lab-kpi-2" id="lab-resp-kpis"></div>
-                <div class="lab-insight-note hidden" id="lab-resp-temp-note"></div>
-                <div class="chart-wrap mt-12" style="height:190px;">
-                  <canvas id="labRespSpo2Chart"></canvas>
-                </div>
-              </div>
-            </div>
-
-            <!-- Slide 10: Trend Lab -->
-            <div class="lab-carousel-slide" data-slide="10">
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <div class="card-title">Biyometrik Trend Laboratuvarı</div>
-                    <div class="card-sub">Kişisel baz koridorlarıyla geçmiş seri analizi</div>
-                  </div>
-                  <div class="chip-group" id="lab-trend-chips">
-                    <button class="chip active" data-trend-mode="hrv" data-on-click="switchTrendMode('hrv', this)">HRV &amp; RHR</button>
-                    <button class="chip" data-trend-mode="readiness" data-on-click="switchTrendMode('readiness', this)">Hazırlık &amp; Uyku</button>
-                    <button class="chip" data-trend-mode="steps" data-on-click="switchTrendMode('steps', this)">Adım &amp; Stres</button>
-                  </div>
-                </div>
-                <div class="chart-wrap">
-                  <canvas id="hrvRhrChart"></canvas>
-                </div>
-              </div>
-            </div>
-
-            <!-- Slide 11: Active Intelligence 3x Summary -->
-            <div class="lab-carousel-slide" data-slide="11">
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <div class="card-title">Gün Boyu Akıllı Özet &amp; Kişisel İpuçları</div>
-                    <div class="card-sub">Uyku kalitesi, toparlanma penceresi ve antrenman dengesi</div>
-                  </div>
-                  <span class="badge badge-info">Kişisel Analiz</span>
-                </div>
-                <div class="intel-grid-3" id="active-intel-3x"></div>
-              </div>
-            </div>
-
-            <!-- Slide 12: Correlation Matrix -->
-            <div class="lab-carousel-slide" data-slide="12">
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <div class="card-title">Vücudun Neye Nasıl Tepki Veriyor?</div>
-                    <div class="card-sub pro-only">Son günlerdeki verilerine göre uyku, enerji, stres ve adımlarının birbirine gerçek etkisi</div>
-                    <div class="card-sub fresh-only">Aynı takvim aralığındaki ölçümler arasındaki ilişkiler</div>
-                  </div>
-                  <span class="badge badge-ok mono" id="corr-sample-badge">-- günlük veri</span>
-                </div>
-                <div class="corr-grid" id="correlation-matrix-grid"></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="lab-carousel-footer">
-            <div class="lab-carousel-dots" id="lab-carousel-dots">
-              <button type="button" class="lab-carousel-dot active" data-slide="0" data-on-click="goToLabSlide(0)" aria-label="Uyku"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="1" data-on-click="goToLabSlide(1)" aria-label="HRV"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="3" data-on-click="goToLabSlide(3)" aria-label="Body Battery"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="4" data-on-click="goToLabSlide(4)" aria-label="Stres"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="8" data-on-click="goToLabSlide(8)" aria-label="Solunum ve SpO2"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="10" data-on-click="goToLabSlide(10)" aria-label="Trend Lab"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="11" data-on-click="goToLabSlide(11)" aria-label="Akıllı Özet"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="12" data-on-click="goToLabSlide(12)" aria-label="Vücut Tepkileri"></button>
-            </div>
-            <span class="lab-carousel-hint">Kaydırarak geç</span>
-          </div>
-              </div>
-            </div>
-          </div>
-        </div>
       </section>
 
       <!-- TAB 2: WORKOUT LAB & ANATOMICAL HEATMAP -->
@@ -3166,9 +2926,6 @@
   <input type="file" id="scale-screenshot-input" accept="image/*" style="display:none;" />
 
   <!-- HIZLI EKLE BOTTOM SHEET (+) -->
-  <dialog id="fresh-graphs" aria-label="Ölçüm grafikleri">
-    <form method="dialog"><strong>Ölçüm grafikleri</strong><button type="submit" class="btn">Kapat</button></form>
-  </dialog>
   <dialog id="measure-detail" aria-labelledby="measure-title">
     <form method="dialog" class="measure-head">
       <h2 id="measure-title"></h2>
@@ -3176,6 +2933,145 @@
     </form>
     <div id="measure-content">
       <p id="measure-date" class="card-sub"></p>
+      <section data-measure="sleep" data-title="Uyku" hidden>
+        <div class="card-header">
+          <div>
+            <div class="card-sub">Gece skoru, evreler ve haftalık uyku özeti</div>
+          </div>
+        </div>
+        <div class="hc-perm-host" data-hc-perm="sleep"></div>
+        <div class="lab-sleep-daynav">
+          <button type="button" class="btn btn-sm" data-sleep-nav="1" aria-label="Önceki gece">‹</button>
+          <strong class="mono" id="lab-sleep-date">--</strong>
+          <button type="button" class="btn btn-sm" data-sleep-nav="-1" aria-label="Sonraki gece">›</button>
+        </div>
+        <div class="sl-dial-wrap" id="lab-sleep-dial"></div>
+        <div class="sl-reg" id="lab-sleep-kpis"></div>
+        <div class="sl-sec"><span>Gecenin dağılımı</span><b class="mono" id="lab-sleep-total-label">--</b></div>
+        <div id="lab-sleep-legend"></div>
+        <details class="sl-more" id="lab-sleep-more">
+          <summary>Evre ayrıntısı</summary>
+          <div class="sleep-strip" id="lab-sleep-hypnogram"></div>
+          <div id="lab-sleep-detail"></div>
+        </details>
+        <div class="sl-sec"><span id="sleep-week-range">Son 7 gece</span><b class="mono" id="lab-sleep-week-avg">--</b></div>
+        <div id="lab-sleep-week"></div>
+        <div class="sl-debt" id="lab-sleep-debt-box"></div>
+        <div class="lab-insight-note hidden" id="lab-sleep-insight-box"></div>
+      </section>
+      <section data-measure="hrv" data-title="Gece HRV" hidden>
+        <div class="card-header">
+          <div>
+            <div class="card-sub">5 dakikalık gece HRV dalgası ve kişisel baz koridoru</div>
+          </div>
+          <div class="lab-card-head-right">
+            <div class="chip-group">
+              <button type="button" class="chip active" data-hrv-mode="night" data-on-click="switchHrvChartMode('night', this)">Gece 5-Dk</button>
+              <button type="button" class="chip" data-hrv-mode="trend" data-on-click="switchHrvChartMode('trend', this)">14G Trend</button>
+            </div>
+            <span class="badge badge-ok" id="hrv-peak-badge">Tepe -- ms</span>
+          </div>
+        </div>
+        <div class="hc-perm-host" data-hc-perm="hrv"></div>
+        <div class="lab-kpi-grid lab-kpi-3" id="lab-hrv-kpis"></div>
+        <div id="lab-hrv-corridor" class="mt-12"></div>
+        <div class="chart-wrap mt-12" style="height:200px;">
+          <canvas id="hrvNightChart"></canvas>
+        </div>
+      </section>
+      <section data-measure="bb" data-title="Vital Enerji" hidden>
+        <div class="card-header">
+          <div>
+            <div class="card-sub">Uykuda şarj, stres kayıpları ve antrenman pil etkisi</div>
+          </div>
+          <div class="lab-card-head-right">
+            <div class="chip-group">
+              <button type="button" class="chip active" data-bb-mode="intraday" data-on-click="switchBbChartMode('intraday', this)">Gün içi</button>
+              <button type="button" class="chip" data-bb-mode="trend14" data-on-click="switchBbChartMode('trend14', this)">14G Trend</button>
+            </div>
+            <span class="badge badge-warn" id="bb-current-badge">--</span>
+          </div>
+        </div>
+        <div class="chart-wrap" style="height:200px;">
+          <canvas id="bbIntradayChart"></canvas>
+        </div>
+        <div class="event-timeline" id="bb-events-list"></div>
+      </section>
+      <section data-measure="stress" data-title="Stres" hidden>
+        <div class="card-header">
+          <div>
+            <div class="card-sub">Gün içi stres dağılımı, 7G dağılım ve 14G gündüz / gece uyku stresi</div>
+          </div>
+          <div class="lab-card-head-right">
+            <div class="chip-group">
+              <button type="button" class="chip active" data-stress-mode="trend14" data-on-click="switchStressChartMode('trend14', this)">14G Gündüz/Gece</button>
+              <button type="button" class="chip" data-stress-mode="breakdown7" data-on-click="switchStressChartMode('breakdown7', this)">7G Dağılım</button>
+              <button type="button" class="chip hidden" id="btn-stress-intraday" data-stress-mode="intraday" data-on-click="switchStressChartMode('intraday', this)">Gün içi</button>
+            </div>
+            <span class="badge badge-warn mono" id="lab-stress-badge">--</span>
+          </div>
+        </div>
+        <div class="lab-kpi-grid lab-kpi-3" id="lab-stress-kpis"></div>
+        <div class="sleep-strip-wrap">
+          <div class="bar-row-head">
+            <span>Gün İçi Stres &amp; Dinlenme Dağılımı</span>
+            <strong class="mono" id="stress-max-label">Maks --</strong>
+          </div>
+          <div class="stress-bar" id="stress-breakdown-bar"></div>
+          <div class="sleep-legend" id="stress-breakdown-legend"></div>
+        </div>
+        <div class="chart-wrap mt-12" style="height:190px;">
+          <canvas id="labStressChart"></canvas>
+        </div>
+      </section>
+      <section data-measure="resp_spo2" data-title="Solunum ve SpO₂" hidden>
+        <div class="card-header">
+          <div>
+            <div class="card-sub" id="lab-resp-sub">Gece/gündüz solunum hızı, kan oksijeni ve deri sıcaklığı sapması</div>
+          </div>
+          <span class="badge badge-ok mono" id="lab-resp-badge">--</span>
+        </div>
+        <div class="hc-perm-host" data-hc-perm="spo2,respiration,skin_temp"></div>
+        <div class="lab-kpi-grid lab-kpi-2" id="lab-resp-kpis"></div>
+        <div class="lab-insight-note hidden" id="lab-resp-temp-note"></div>
+        <div class="chart-wrap mt-12" style="height:190px;">
+          <canvas id="labRespSpo2Chart"></canvas>
+        </div>
+      </section>
+      <section data-measure="trend" data-title="Trend Lab" hidden>
+        <div class="card-header">
+          <div>
+            <div class="card-sub">Kişisel baz koridorlarıyla geçmiş seri analizi</div>
+          </div>
+          <div class="chip-group" id="lab-trend-chips">
+            <button class="chip active" data-trend-mode="hrv" data-on-click="switchTrendMode('hrv', this)">HRV &amp; RHR</button>
+            <button class="chip" data-trend-mode="readiness" data-on-click="switchTrendMode('readiness', this)">Hazırlık &amp; Uyku</button>
+            <button class="chip" data-trend-mode="steps" data-on-click="switchTrendMode('steps', this)">Adım &amp; Stres</button>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="hrvRhrChart"></canvas>
+        </div>
+      </section>
+      <section data-measure="summary" data-title="Akıllı Özet" hidden>
+        <div class="card-header">
+          <div>
+            <div class="card-sub">Uyku kalitesi, toparlanma penceresi ve antrenman dengesi</div>
+          </div>
+          <span class="badge badge-info">Kişisel Analiz</span>
+        </div>
+        <div class="intel-grid-3" id="active-intel-3x"></div>
+      </section>
+      <section data-measure="correlation" data-title="Vücut Tepkileri" hidden>
+        <div class="card-header">
+          <div>
+            <div class="card-sub pro-only">Son günlerdeki verilerine göre uyku, enerji, stres ve adımlarının birbirine gerçek etkisi</div>
+            <div class="card-sub fresh-only">Aynı takvim aralığındaki ölçümler arasındaki ilişkiler</div>
+          </div>
+          <span class="badge badge-ok mono" id="corr-sample-badge">-- günlük veri</span>
+        </div>
+        <div class="corr-grid" id="correlation-matrix-grid"></div>
+      </section>
       <section data-measure="hr" data-title="Canlı Nabız &amp; Dinlenik Nabız" hidden>
         <div class="card-header">
           <div>

@@ -25,9 +25,8 @@ module.exports = async (page, owner) => {
     renderDashboard();
     toggleHomeBarsAccordion(true);
     state.activities=[{activity_name:"Örnek",activity_type:"running",distance_meters:6000,duration_seconds:1800,avg_hr:125,start_time_local:today+"T10:00:00"}];
-    q("#fresh-graphs").remove();
     const row = key=>[...document.querySelectorAll(".home-bar-row")].find(el=>el.dataset.onClick.includes("'"+key+"'")).click();
-    const chart = ()=>Chart.getChart(d.querySelector("section:not([hidden]) canvas"));
+    const chart = ()=>Chart.getChart(d.querySelector("[data-measure]:not([hidden]) canvas"));
     for (const [key,id] of [["hr_live","intradayHrChart"],["steps","labMoveChart"],["floors","labMoveChart"],
       ["vo2","labVo2Chart"],["endurance","labEnduranceChart"],["fitness_age","labFitAgeChart"]]) {
       row(key);
@@ -49,7 +48,7 @@ module.exports = async (page, owner) => {
         check(q('[data-move-chart="steps"]').classList.contains("active"),"Adım ve kalori");
       }
       if (key==="vo2" || key==="endurance" || key==="fitness_age") {
-        check(values.length===30 && d.querySelector("section:not([hidden]) .lab-kpi-grid").innerText.trim(),"Kondisyon "+key);
+        check(values.length===30 && d.querySelector("[data-measure]:not([hidden]) .lab-kpi-grid").innerText.trim(),"Kondisyon "+key);
       }
       if (key==="vo2") check(q("#lab-vo2-kpis").innerText.includes("1.60") && q("#lab-vo2-scale .lab-scale-marker"),"Verimlilik ve ölçek");
       if (key==="endurance") check(q("#lab-endurance-contributors").innerText.includes("Koşu"),"Yük dağılımı");
@@ -91,6 +90,79 @@ module.exports = async (page, owner) => {
     q("#fm-metric [data-summary]").click();
     check(q("#fh-detail").open,"Sağlık dönüşü");
     q("#fh-detail").close();
+    const selected = shiftIsoDate(today,-2);
+    state.biometrics.forEach((r,i)=>{
+      Object.assign(r,{sleep_seconds:25000+i,sleep_score:80,hrv_nightly_avg:60+i,spo2_avg:98-i%4,sleep_respiration_avg:14,stress_avg:28+i});
+      Object.assign(r.raw_payload.telemetry_extra,{
+        hrv_readings:[{time:"01:00",val:50+i}],bb_current:80-i,bb_series:[{time:"12:00",bb:80-i}],
+        stress_series:[{time:"09:00",stress:30+i}]
+      });
+    });
+    renderDashboard();
+    toggleHomeBarsAccordion(true);
+    for (const key of ["sleep","hrv","bb","stress","resp_spo2"]) {
+      row(key);
+      const slider=q("#fm-metric .fp-chart input");
+      slider.value="4";
+      slider.dispatchEvent(new Event("input"));
+      q("#fm-metric [data-all-charts]").click();
+      check(d.open && d.dataset.date===selected && d.dataset.view===key && d.scrollWidth<=d.clientWidth+1,key+" seçili tarih ve genişlik");
+      if (key==="sleep") {
+        check(q("#lab-sleep-date").innerText===fmtDateDmy(selected),"Seçili gece");
+        q('[data-sleep-nav="1"]').click();
+        check(d.dataset.date===shiftIsoDate(selected,-1),"Önceki gece");
+      } else {
+        if (key==="resp_spo2") check(q("#lab-resp-kpis").innerText.includes("%96"),"Seçili oksijen");
+        else {
+          check(chart().data.datasets[0].data[0]===({hrv:52,bb:78,stress:32})[key],key+" saatli seri");
+          q('[data-'+key+'-mode="'+(key==="hrv"?"trend":"trend14")+'"]').click();
+        }
+        check(chart().data.labels.at(-1)===selected.slice(5),key+" geçmiş grafiği");
+      }
+      events.backButton();
+      check(q("#fm-metric").open && slider.value==="4",key+" haftaya dönüş");
+      events.backButton();
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+    }
+    for (const btn of document.querySelectorAll("#measure-links button")) {
+      check(btn.offsetWidth,"Analiz bağlantısı");
+      btn.click();
+      check(d.open && d.scrollWidth<=d.clientWidth+1,"Analiz genişliği "+btn.textContent);
+      if (d.dataset.view==="trend") {
+        q("#lab-trend-chips button:last-child").click();
+        check(chart().data.labels.length===14,"Trend dönemi");
+      } else check(q("#measure-content [data-measure]:not([hidden]) [id]").innerText.trim(),"Analiz içeriği");
+      events.backButton();
+    }
+    delete state.biometrics[2].spo2_avg;
+    openMeasureDetail("resp_spo2",selected);
+    check(!q("#lab-resp-kpis").innerText.includes("%95"),"Başka gecenin oksijeni gösterilmedi");
+    d.close();
+    const past = state.biometrics[2];
+    delete past.raw_payload.telemetry_extra.hrv_readings;
+    openMeasureDetail("hrv",selected);
+    check(q('[data-hrv-mode="night"]').disabled && state.hrvChartMode==="trend","Yalnız HRV ortalaması");
+    d.close();
+    openMeasureDetail("stress",selected);
+    check(q("#stress-breakdown-legend").innerText.includes("dağılımı yok"),"Eksik stres dağılımı");
+    q('[data-stress-mode="breakdown7"]').click();
+    check(chart().data.datasets[0].data.at(-1)===null,"Eksik stres yüzdesi");
+    d.close();
+    state.biometrics[3].sleep_seconds=null;
+    openMeasureDetail("sleep",selected);
+    check(q("#lab-sleep-week-avg").textContent.includes("6 gece") && q("#lab-sleep-week [aria-label]"),"Eksik geceyi başka günle doldurma");
+    check(q("#sleep-week-range").innerText.startsWith(fmtDateDmy(shiftIsoDate(selected,-6)).slice(0,5)),"Geçmiş uyku aralığı");
+    d.close();
+    const previousTheme = document.documentElement.dataset.theme;
+    for (const theme of ["classic","weather_sunny"]) {
+      document.documentElement.dataset.theme=theme;
+      for (const key of ["sleep","hrv","bb","stress","resp_spo2","trend","summary","correlation"]) {
+        openMeasureDetail(key);
+        check(d.querySelector("[data-measure]:not([hidden])").offsetWidth && d.scrollWidth<=d.clientWidth+1,theme+" "+key+" dar ekran");
+        d.close();
+      }
+    }
+    document.documentElement.dataset.theme=previousTheme;
     const yesterday = state.biometrics[1];
     const closing = ()=>q(".home-bar-row[data-on-click*=\"'steps'\"]").innerText;
     check(closing().includes("0 adım"),"Gerçek sıfır adım");
@@ -137,8 +209,8 @@ module.exports = async (page, owner) => {
     check(q("#lab-move-kpis").innerText.includes("Adım verisi yok"),"Eksik adım sıfıra dönüşmedi");
     d.close();
     openMeasureDetail("hr",shiftIsoDate(today,-1));
-    check(!d.querySelector("section:not([hidden])") && d.innerText.includes("bulunamadı"),"Eksik gün");
+    check(!d.querySelector("[data-measure]:not([hidden])") && d.innerText.includes("bulunamadı"),"Eksik gün");
     d.close();
   });
-  console.log("Bağımsız nabız, hareket ve kondisyon kontrolleri geçti.");
+  console.log("Bağımsız ölçümler, gün seçimi ve ortak analizler geçti.");
 };

@@ -557,9 +557,9 @@ window.VitalArcUfuk = (() => {
   }
 
   // v439 — Mobil hareket katmanı: swipe-to-dismiss, kayan sekme hapı ve alt-sekme girişi.
-  const SHEET_DIALOG_IDS = ["fs-dialog", "fh-detail", "fr-list", "fresh-week-detail", "fresh-graphs", "cardio-detail", "measure-detail"];
+  const SHEET_DIALOG_IDS = ["fs-dialog", "fh-detail", "fr-list", "fresh-week-detail", "cardio-detail", "measure-detail"];
   const SEG_BAR_SELECTOR = "#wk-sub-nav, #health-sub-nav, #body-sub-nav, #tab-weekly .report-mode-tabs, .bps-period, #fh-detail .fh-tabs, #tab-admin .adm-tabs";
-  const NO_SWIPE_SELECTOR = "input, textarea, select, canvas, [data-no-swipe], .lab-carousel-track, .hourly-rail, .fs-picks, .med-preset-strip, .lab-cat-strip, .adm-tabs";
+  const NO_SWIPE_SELECTOR = "input, textarea, select, canvas, [data-no-swipe], .hourly-rail, .fs-picks, .med-preset-strip, .lab-cat-strip, .adm-tabs";
   let motionBound = false;
   let segObserver = null;
   let segResizeObs = null;

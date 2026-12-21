@@ -5,13 +5,14 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Canlı web v454 (kök `/`), staging v460 (sahip test kanalı `/beta/`), canlı SQL migrasyonu (`20261221000001`) ve garmin-coach-engine (Edge `50795131789`, önceki `v143`)** · 21 Aralık 2026. `12936ea` (`v454`) canlıya alındı (Deploy VitalArc Pages `50800083934`, VitalArc Tests `main` `50799590005` / `staging` `50799837689`, kök 6/6 SHA-256 + `/beta/sw.js` SHA-256 + `/beta/index.html`, `.well-known/assetlinks.json`, `davet.html`, `privacy.html` HTTP 200): sahip test kanalı (`staging` dalı → `/beta/`, `sw.js` `vitalarc-beta-*` önbellek izolasyonu, `#va-beta-channel-row` anahtarı, `?prod=1` acil çıkış, `.github/workflows/deploy-pages.yml`). GitHub `github-pages` ortamına `staging` dal izni eklendi. Önceki canlı `069a68b` (`v453`). APK v1.0.74 ve ai-insights-engine v43 değişmedi. Health Connect rota izni + yeni Android launcher/bildirim ikonu için v1.0.75, 22 Aralık normal yayın penceresini bekliyor.
+- **Canlı web v454 (kök `/`), staging v461 (sahip test kanalı `/beta/`), canlı SQL migrasyonu (`20261221000001`) ve garmin-coach-engine (Edge `50795131789`, önceki `v143`)** · 21 Aralık 2026. `12936ea` (`v454`) canlıya alındı (Deploy VitalArc Pages `50800083934`, VitalArc Tests `main` `50799590005` / `staging` `50799837689`, kök 6/6 SHA-256 + `/beta/sw.js` SHA-256 + `/beta/index.html`, `.well-known/assetlinks.json`, `davet.html`, `privacy.html` HTTP 200): sahip test kanalı (`staging` dalı → `/beta/`, `sw.js` `vitalarc-beta-*` önbellek izolasyonu, `#va-beta-channel-row` anahtarı, `?prod=1` acil çıkış, `.github/workflows/deploy-pages.yml`). GitHub `github-pages` ortamına `staging` dal izni eklendi. Önceki canlı `069a68b` (`v453`). APK v1.0.74 ve ai-insights-engine v43 değişmedi. Health Connect rota izni + yeni Android launcher/bildirim ikonu için v1.0.75, 22 Aralık normal yayın penceresini bekliyor.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı) · **Test kanalı (Beta):** `https://vitalarc.alidincerozdemir.com/beta/` (`staging` dalı, yalnız sahip hesabı; `Deploy VitalArc Pages` workflow)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Yerel v461** — `sw.js` → `vitalarc-shell-v461`, `app-updater.js` → `v461`. Ölçümlerim ikinci aşama. Henüz beta yayını yok.
-- **Beta yayında (staging)** — `vitalarc-shell-v460` ve `app-updater.js` → `v460`. Tansiyon ve EKG ayrıldı. `2d8e8bf`, Pages `50818581727` ve VitalArc Tests `50818581728` başarılı. Kök v454 ve beta v460 dosyaları Git ile 28/28 eşleşti.
+- **Yerel v462** — `sw.js` → `vitalarc-shell-v462`, `app-updater.js` → `v462`. Ölçümlerim içindeki son sekiz ekran taşındı. Yayın yok.
+- **Beta yayında (staging)** — `vitalarc-shell-v461` ve `app-updater.js` → `v461`. Nabız, hareket ve kondisyon ayrıntıları. `95c5e19`, Pages `50869689929` ve VitalArc Tests `50869690140` başarılı. Kök v454 ve beta v461 dosyaları 18/18 doğrulandı.
+- **Önceki beta** — `vitalarc-shell-v460` ve `app-updater.js` → `v460`. Tansiyon ve EKG ayrıldı. `2d8e8bf`, Pages `50818581727` ve VitalArc Tests `50818581728` başarılı. Kök v454 ve beta v460 dosyaları Git ile 28/28 eşleşti.
 - **Önceki beta** — v458 ve v459 birlikte yayımlandı. `vitalarc-shell-v459` ve `app-updater.js` → `v459` (`b76c615`, Pages `50812598597` başarılı). Kök v454 ve beta v459 HTTPS dosyaları 16/16 Git ile eşleşti.
 - **Önceki beta:** `vitalarc-shell-v457` ve `app-updater.js` → `v457` (`fe219f6`, Pages `50807300072`, VitalArc Tests `50807300044` başarılı).
 - **v456 dağıtımı:** `8fa6e2e`, Pages `50806683112`, VitalArc Tests `50806683060` başarılı. İki kanalın 14 dosyası Git ile eşleşti.
@@ -55,6 +56,13 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (19 Aralık 2026)
+
+**21 Aralık · Ölçümlerim · Yerel v462** — Uyku, gece HRV, Vital Enerji, stres ve solunum/SpO₂ ayrıntıları `#measure-detail` içinde seçili günü açar. Tarih değiştirildiğinde haftalık grafik kendi seçimini korur. Uyku ortalaması ve borcu seçilen gecede biten yedi takvim gününü kullanır. Saatli HRV ve enerji serisi yoksa trend açılır. Eksik stres dağılımı sıfır sayılmaz. Başka geceden oksijen ve sıcaklık taşınmaz. Trend Lab, Akıllı Özet ve Vücut Tepkileri için Ölçümlerim → Tümü altında üç doğrudan düğme var. Eski `#fresh-graphs` penceresi, kaydırma ve sayaç kodu kaldırıldı. Eski düzen anahtarı `lab` korunur.
+
+- JSC ve kimlik kontrolü (42 JS, 976 HTML kimliği, 808 sabit başvuru) ile yerel `npm run test:release` geçti. Sentetik Chrome 320 px açık ve koyu temada sekiz ekranın genişliği doğrulandı. Sekiz panelin 36 içerik kimliği, 10 işlem, üç Health Connect izin alanı ve iki gece geçişi taşındı. Solunum başlığı ortak `#measure-title` kullanıyor. `tests/fresh-activity.cjs` tarih, saatli seri ve trend, veri boşlukları, uyku aralığı, üç analiz, geri dönüş ve dar ekranı denetler.
+- Sıradaki saha kontrolü v461 için Android’de altı giriş ve haftaya dönüş. v460 EKG ve paylaşım kontrolleri de açık. v462 yayımlanınca iki temada kaydırma, geri hareketi, saatli seriler ve eksik günler denenmeli. [Envanter](OLCUMLERIM_ENVANTER.md) başlangıç karşılaştırmasıdır. Ortak analizlerin haftalık karşılaştırma, Spor ve Kişisel Bulgular içinde birleştirilmesi ayrı iştir.
+
+**21 Aralık · Sahip betası v461** — `95c5e19` staging’e gönderildi. Yerel gönderim kancası ve GitHub testleri geçti. HTTPS ile `sw.js`, `app-updater.js`, HTML, ana JS, Fresh ve Ufuk JS/CSS ile üyelik dosyaları iki kanalda Git ile birebir eşleşti. Canlı v454 (`12936ea`) korundu. APK, Edge ve SQL değişmedi.
 
 **21 Aralık · Ölçümlerim · 2. aşama v461 yerel** — Gün içi nabız, kat, dün, VO₂ Maks, dayanıklılık ve sağlık yaşı bağımsız `#measure-detail` üzerinden açılır. Kat ve dün aynı hareket ekranını kullanır. Haftalık nabız ve adım grafiklerinde seçilen gün ve dönüş yolu korunur. Tümü listesinde eksik adım ve sıfır ayrıldı. VO₂ sabit eşikleri, dayanıklılık eşiklerinin kaynağı ve tahmini spor katkısı etiketlendi.
 
@@ -1100,6 +1108,9 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **21 Aralık 2026 · Yerel v462 · Ölçümlerim** — Beş ölçüm ayrıntısı ve üç ortak analiz bağımsız açılır. Eski yatay grafik penceresi kaldırıldı. Seçili tarihe göre uyku ve eğilim hesapları güncellendi.
+- **21 Aralık 2026 · Sahip betası v461** — `95c5e19`, Pages `50869689929`, VitalArc Tests `50869690140`. Kök ve beta 18/18 dosya eşleşmesi.
 
 - **21 Aralık 2026 · Yerel v461 · Ölçümlerim** — Altı giriş beş bağımsız analiz ekranına taşındı. Nabız ve hareket ayrıntıları haftalık grafikteki günü koruyor. Yerel yayın testleri geçti.
 

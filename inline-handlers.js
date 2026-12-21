@@ -18,9 +18,9 @@
     "closeLabDetailSheet", "closeLabModal", "closeMedModal", "closeMedScanModal", "closeMedScanSourceSheet", "closeModals",
     "closeProfileMenu", "closeQuickAddSheet", "closeScaleReviewModal", "closeWorkoutDetail", "deleteSelectedLabReport",
     "detectLiveBrowserGps", "dismissBodyAiModal", "dismissHolidayBanner", "exportArchivePdf", "exportCsv", "exportUserHealthData",
-    "filterActivities", "filterLabTable", "focusHomeMetric", "goToLabSlide", "linkGoogleAccount", "logoutApp", "markAllNotifsRead",
-    "moveLabCarousel", "openBiometricModal", "openBodyMetricModal", "openDailyReportView", "openDeviceBrandSetting",
-    "openGarminSetupTab", "openHealthSection", "openHomeLayoutEditor", "openLabDirectSlide", "openLabModal", "openManualScaleModal",
+    "filterActivities", "filterLabTable", "focusHomeMetric", "linkGoogleAccount", "logoutApp", "markAllNotifsRead",
+    "openBiometricModal", "openBodyMetricModal", "openDailyReportView", "openDeviceBrandSetting",
+    "openGarminSetupTab", "openHealthSection", "openHomeLayoutEditor", "openLabModal", "openManualScaleModal",
     "openMeSettings", "openMedModal", "openProfileTab", "openQuickAddSheet", "openThemeSettings", "openWatchSettings",
     "openWorkoutModal", "openWorkoutModalPreset", "pickMedPhotoSource", "quickAdd", "quickAddBack", "quickAddSaveBp",
     "rateAiInsight", "reanalyzeSelectedActivity", "refreshAiInsight", "refreshLabAiSummary", "renderCustomCompareChart",
@@ -33,7 +33,7 @@
     "switchHrChartMode", "switchHrvChartMode", "switchMoveChartMode", "switchMoveDay", "switchSettingsSubTab",
     "switchStressChartMode", "switchTrendMode", "switchWorkoutSubTab", "toggleActivityFilter", "toggleAiInsightAccordion",
     "toggleAlertsDrawer", "toggleAuthPassword", "toggleCalmThemeMode", "toggleHomeBarsAccordion", "toggleImmunityAccordion",
-    "toggleLabAiExpand", "toggleLabCarouselAccordion", "toggleMapLayer", "toggleNotifDrawer", "toggleWeatherAccordion",
+    "toggleLabAiExpand", "toggleMapLayer", "toggleNotifDrawer", "toggleWeatherAccordion",
     "toggleWorkoutAiExpand", "toggleWorkoutFields", "runEngineAction", "triggerLabUpload", "triggerMedPhotoScan", "scanMedFromModal", "testNotifSound",
     "triggerScaleScreenshotUpload", "updateSettingsDirtyState", "validateInviteCodeInput"
   );

@@ -37,14 +37,17 @@ module.exports = async function (page) {
         state.settings.home_layout = {...layout,fresh_vitals:[key,"hr","hrv","resp_spo2","today_live"]};
         renderDashboard();
         q('[data-vital="'+key+'"]').click();
-        if (key==="bb") check(q("#fm-metric .bb-day") && q("#bb-events-list .bb-day"),"Vital Enerji özet ve gün içi");
+        if (key==="bb") check(q("#fm-metric .bb-day"),"Vital Enerji özeti");
         const cardio = key==="bp" || key==="ecg";
         q(cardio ? '[data-fh="graph:'+key+'"]' : '#fm-metric [data-graph]').click();
         const plot = q('.fm-pulse [data-plot="'+key+'"]');
         check(plot && plot.querySelector("svg "+shape) && plot.querySelector(".fp-detail").textContent.includes(detail),key+" grafik ayrıntısı");
         check(!plot.innerHTML.includes("NaN") && q("#fm-metric").scrollWidth<=q("#fm-metric").clientWidth,key+" grafik yerleşimi");
         if (key==="bb") {
+          q("#fm-metric [data-all-charts]").click();
           const breakdown = plot.querySelector(".bb-day");
+          check(q("#measure-detail").open && q("#bb-events-list .bb-day").textContent===breakdown.textContent,"Vital Enerji gün içi dökümü");
+          q("#measure-detail").close();
           check([...breakdown.querySelectorAll(".bb-totals b")].map(el=>el.textContent).join() === "58/100,+45,−32","Pil ve günlük toplamlar");
           check(breakdown.querySelectorAll(".bb-drain .bb-entry").length===2 && breakdown.textContent.includes("6 puan için") && breakdown.textContent.includes("08:00 · 40 dk"),"Harcama ayrıntısı");
           check(!breakdown.querySelector("test") && breakdown.textContent.includes("Koşu <test>") && breakdown.querySelector(".bb-charge .bb-entry").textContent.includes("+45 puan"),"Olay adı ve şarj");
@@ -84,7 +87,7 @@ module.exports = async function (page) {
         q("#measure-detail form button").click();
         if (q("#fm-metric").open) q("#fm-metric [data-summary]").click();
         await new Promise(resolve=>setTimeout(resolve,30));
-        check(!q("#fresh-graphs").open && !q("#fm-metric").open && !q("#fh-detail").open,"Tümü geri");
+        check(!q("#fm-metric").open && !q("#fh-detail").open,"Tümü geri");
       };
       for (const key of ["sleep","hrv","hr","resp_spo2","today_live","bb","stress","bp","ecg"]) {
         openRow(key);
@@ -102,7 +105,7 @@ module.exports = async function (page) {
         openRow(key);
         if (key==="hr" || key==="today_live") q("#fm-metric [data-all-charts]").click();
         const view = key==="hr_live" ? "hr" : ["floors","steps","today_live"].includes(key) ? "move" : key;
-        check(!q("#fresh-graphs").open && q('#measure-detail[open] [data-measure="'+view+'"]').offsetWidth,key+" analiz");
+        check(q('#measure-detail[open] [data-measure="'+view+'"]').offsetWidth,key+" analiz");
         if (view==="hr") check(state.hrChartMode===(key==="hr"?"rhr14":"intraday"),key+" nabız modu");
         if (view==="move") check(state.moveDayMode===(key==="steps"?"yesterday":"today") && state.moveChartMode===(key==="floors"?"floors":"steps"),key+" hareket modu");
         await closeChart();
@@ -207,11 +210,12 @@ module.exports = async function (page) {
       q("#fh-detail").close();
       q('[data-vital="sleep"]').click();
       q("#fm-metric [data-graph]").click();
-      check(q('.fm-pulse [data-plot="sleep"]') && !q("#fresh-graphs").open,"Haftalık uyku grafiği");
+      check(q('.fm-pulse [data-plot="sleep"]'),"Haftalık uyku grafiği");
       q(".fm-pulse [data-all-charts]").click();
-      check(q("#fresh-graphs").open && q("#lab-carousel-track").offsetWidth && state._labSlideIndex===0,"Ayrı uyku grafiği");
-      q("#fresh-graphs button").click();
-      check(!q("#fresh-graphs").open,"Grafikten dönüş");
+      check(q("#measure-detail").open && q("#measure-detail").dataset.view==="sleep","Ayrı uyku grafiği");
+      q("#measure-detail button").click();
+      check(!q("#measure-detail").open && q("#fm-metric").open,"Grafikten dönüş");
+      q("#fm-metric").close();
       q("[data-hl-undo]").click();
       await new Promise(resolve=>setTimeout(resolve,0));
       check(q('#home-vitals-strip[data-count="5"]'),"Favorileri geri al");

@@ -15,7 +15,7 @@
     { key: "cycle", id: "cycle-dashboard-card", label: "Döngü" },
     { key: "immunity", id: "immunity-radar-card", label: "Bağışıklık radarı" },
     { key: "weather", id: "evening-weather-card", label: "Hava & yürüyüş" },
-    { key: "lab", id: "lab-carousel-section", label: "Detaylı grafikler" },
+    { key: "lab", id: "measure-links", label: "Detaylı grafikler" },
   ];
   // v198 — Kart boyutu: s = Küçük (yalnız başlık satırı; dokununca açılır), m = Normal (bugünkü), l = Büyük (açık başlar).
   // Yalnızca etkisi olan boyutlar sunulur.
@@ -32,7 +32,7 @@
     biometrics: () => window.toggleHomeBarsAccordion?.(true),
     weather: () => window.toggleWeatherAccordion?.(true),
     immunity: () => window.toggleImmunityAccordion?.(true),
-    lab: () => window.toggleLabCarouselAccordion?.(true),
+    lab: () => window.toggleHomeBarsAccordion?.(true),
   };
   const _openedOnce = new Set();
   function cleanSizes(obj) {
