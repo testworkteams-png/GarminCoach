@@ -11657,7 +11657,13 @@ function waterSummary() {
   const ready = state.waterLoaded && state.hydrationDay===getIstanbulTodayIso() && Number.isFinite(ml);
   const line = (label,value) => `<div class="fh-row"><span>${escapeHtml(label)}</span><strong>${Number(value)} ml</strong></div>`;
   document.getElementById("fm-water-total").innerHTML = ready ?
-    line("Bugün",ml)+line("Temel hedef",goal.base)+line("Antrenman katkısı",goal.sport)+line("Toplam hedef",goal.total)+line("Kalan",Math.max(0,goal.total-ml)) :
+    line("Bugün",ml)+line("Temel hedef",goal.base)+
+    (goal.sport>0 ? line("Antrenman telafisi",goal.sport) : "")+
+    (goal.steps>0 ? line("Günlük adım",goal.steps) : "")+
+    (goal.weather>0 ? line("Hava sıcaklığı",goal.weather) : "")+
+    (goal.meds>0 ? line("İlaç / takviye"+(goal.medLabels?.length ? " ("+goal.medLabels.join(", ")+")" : ""),goal.meds) : "")+
+    line("Toplam hedef",goal.total)+line("Kalan",Math.max(0,goal.total-ml))+
+    (goal.medCaution ? `<p class="fm-water-caution">İdrar söktürücü kayıtlı (${escapeHtml((goal.cautionNames || []).join(", "))}) — günlük sıvı sınırın için hekiminin önerisini esas al.</p>` : "") :
     "Bugünkü su kaydı bekleniyor";
   const activity = document.getElementById("fm-activity").value;
   const logs = (state.sessionWater || []).filter(r=>String(r.activity_id)===activity);

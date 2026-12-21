@@ -160,6 +160,7 @@
   function renderToday() {
     try {
       window.VitalArcWidgets?.refresh?.();
+      window.VitalArcUfuk?.hydration?.();
     } catch (_) {}
     const listEl = document.getElementById("med-today-list");
     const badgeEl = document.getElementById("med-today-badge");

@@ -578,7 +578,20 @@
           <p class="home-bio-src hidden" id="home-bio-sources" aria-live="polite"></p>
           <div class="home-vitals-strip" id="home-vitals-strip" aria-label="Günlük Temel Biyometri Özeti"></div>
           <div id="ufuk-water" hidden>
-            <button type="button" id="ufuk-water-log">Su <span></span></button>
+            <button type="button" id="ufuk-water-log">
+              <span class="ufuk-water-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" focusable="false">
+                  <defs><clipPath id="ufuk-water-drop-clip"><path d="M12 2.6C12 2.6 5.5 10.2 5.5 14.8a6.5 6.5 0 0 0 13 0C18.5 10.2 12 2.6 12 2.6Z"/></clipPath></defs>
+                  <path class="ufuk-water-drop-bg" d="M12 2.6C12 2.6 5.5 10.2 5.5 14.8a6.5 6.5 0 0 0 13 0C18.5 10.2 12 2.6 12 2.6Z"/>
+                  <rect class="ufuk-water-drop-fill" id="ufuk-water-drop-fill" x="4" y="22" width="16" height="0" clip-path="url(#ufuk-water-drop-clip)"/>
+                  <path class="ufuk-water-drop-stroke" d="M12 2.6C12 2.6 5.5 10.2 5.5 14.8a6.5 6.5 0 0 0 13 0C18.5 10.2 12 2.6 12 2.6Z"/>
+                </svg>
+              </span>
+              <span class="ufuk-water-body">
+                <span class="ufuk-water-top"><strong>Su</strong><span id="ufuk-water-val"></span></span>
+                <span class="ufuk-water-bar" aria-hidden="true"><i id="ufuk-water-fill"></i></span>
+              </span>
+            </button>
             <button type="button" id="ufuk-water-add" aria-label="250 ml su ekle">+250 ml</button>
           </div>
           <p class="home-vitals-opp" id="home-vitals-opp" aria-live="polite" hidden></p>
@@ -2759,10 +2772,14 @@
                     <option value="2">2 günde bir</option><option value="3">3 günde bir</option>
                     <option value="4">4 günde bir</option><option value="5">5 günde bir</option>
                     <option value="6">6 günde bir</option><option value="7">Haftada bir</option></select></label>
-                  <label>Su · VitalArc<select id="fr-water"><option value="0">Kapalı</option>
-                    <option value="120">Son kayıttan 2 saat sonra</option><option value="180">Son kayıttan 3 saat sonra</option>
-                    <option value="fixed">Sabit saat</option></select></label>
-                  <label>İlk veya sabit saat<input type="time" id="fr-time" value="10:00"></label>
+                  <label>Su bildirimi<input type="checkbox" id="fr-water-on"></label>
+                  <div id="fr-water-cfg">
+                    <label>Su · VitalArc<select id="fr-water"><option value="0">Kapalı</option>
+                      <option value="auto">Akıllı hedef planı</option>
+                      <option value="120">Son kayıttan 2 saat sonra</option><option value="180">Son kayıttan 3 saat sonra</option>
+                      <option value="fixed">Sabit saat</option></select></label>
+                    <label>İlk veya sabit saat<input type="time" id="fr-time" value="10:00"></label>
+                  </div>
                   <div id="fr-info" role="status"></div>
                   <div id="fr-actions" hidden><button type="button" class="btn" id="fr-later">30 dk ertele</button>
                     <button type="button" class="btn" id="fr-mute">Bugün sustur</button></div>

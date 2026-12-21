@@ -351,7 +351,34 @@ window.VitalArcUfuk = (() => {
     edit.hidden = horizon.hidden || !VitalArcHomeLayout.enabled();
     const ready = !horizon.hidden && state.waterLoaded && state.hydrationDay === getIstanbulTodayIso();
     water.hidden = !ready;
-    water.querySelector("span").textContent = ready ? state.hydrationTodayMl + " ml" : "";
+    const valEl = document.getElementById("ufuk-water-val");
+    const fillEl = document.getElementById("ufuk-water-fill");
+    const dropEl = document.getElementById("ufuk-water-drop-fill");
+    if (!ready) {
+      if (valEl) valEl.textContent = "";
+      if (fillEl) fillEl.style.width = "0%";
+      if (dropEl) {
+        dropEl.setAttribute("y", "21.3");
+        dropEl.setAttribute("height", "0");
+      }
+      water.classList.remove("is-done");
+      return;
+    }
+    const g = window.VitalArcWidgets?.waterGoal?.(state) || { total: 2000 };
+    const ml = Math.max(0, Number(state.hydrationTodayMl) || 0);
+    const total = Math.max(1, Number(g.total) || 2000);
+    const pct = Math.min(100, Math.round((ml / total) * 100));
+    const done = ml >= total;
+    const fmt = v => Math.round(v).toLocaleString("tr-TR");
+    if (valEl) valEl.textContent = `${fmt(ml)} / ${fmt(total)} ml${done ? " ✓" : ""}`;
+    if (fillEl) fillEl.style.width = `${pct}%`;
+    if (dropEl) {
+      const fillH = Number(((18.7 * pct) / 100).toFixed(2));
+      dropEl.setAttribute("y", (21.3 - fillH).toFixed(2));
+      dropEl.setAttribute("height", String(fillH));
+    }
+    water.classList.toggle("is-done", done);
+    document.getElementById("ufuk-water-log")?.setAttribute("aria-label", `Su ${fmt(ml)} / ${fmt(total)} ml, yüzde ${pct}`);
   }
   const observer = new IntersectionObserver(([entry]) => {
     scene.classList.toggle("in-view", entry.isIntersecting);

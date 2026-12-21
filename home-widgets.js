@@ -45,17 +45,90 @@
   const fmtMl = (ml) => String(Math.round(ml)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   let _hydKick = null;
 
-  // Kişisel su hedefi: son tartı (yoksa profil) kilosu × 33 ml (1,8–3,5 L) + bugünkü antrenmanların telafi hedefi.
+  const MIND_RE = /meditat|breath|mindful|yoga|pilates|stretch/i;
+  const FOOT_RE = /run|walk|hike|trail|treadmill/i;
+  const DIURETIC_RE = /(furosemid|lasix|desal|torasemid|spironolakton|aldactone|aldactazide|hidroklorotiyazid|hydrochlorothiazide|\bhctz\b|\bhct\b|indapamid|fludex|di[uü]retik|idrar\s*s[oö]kt[uü]r|co-?diovan|exforge\s*hct|delix\s*plus|micardis\s*plus|atacand\s*plus|hyzaar|co-?irvela|karvezide|norvasc\s*plus)/i;
+  const MED_BOOST_RULES = [
+    [/(kreatin|creatine)/i, 350],
+    [/(empagliflozin|dapagliflozin|canagliflozin|forxiga|jardiance|invokana|synjardy|xigduo|sglt2)/i, 300],
+    [/(psyllium|karn[ıi]yar[ıi]k|in[uü]lin|\blif\b|\bfiber\b|allopurinol|[uü]rikoliz|kol[sş]isin|potasyum\s*sitrat|[uü]rocit|gut)/i, 250],
+    [/(amoksisilin|augmentin|siprofloksasin|cipro|doksisiklin|azitromisin|klaritromisin|sefiksim|antibiyotik|ibuprofen|advil|nurofen|naproksen|apranax|diklofenak|voltaren|dexketoprofen|arveles|etodolak|metformin|glukofaj|glucophage|matofin)/i, 200],
+    [/(magnezyum|magnesium|c\s*vit|vitamin\s*c|askorbik|\bdemir\b|ferritin|ferro|gynoferon|tardyferon|maltofer)/i, 150],
+  ];
+
+  // Dinamik günlük su hedefi: baz (kilo × 33 ml, 1,8–3,5 L) + bugünkü antrenman/ter telafisi + net adım + hava + ilaç/takviye.
   function waterGoal(st) {
     const recs = (window.GarminBodyScale?.getRecords?.() || []).filter((r) => num(r?.weight_kg) && Date.parse(r?.measured_at));
     const lastRec = recs.sort((a, b) => Date.parse(b.measured_at) - Date.parse(a.measured_at))[0];
     const kg = num(lastRec?.weight_kg) || num(st?.settings?.weight_kg);
     const base = kg ? Math.min(3500, Math.max(1800, Math.round((kg * 33) / 50) * 50)) : 2000;
     const today = istDay(Date.now());
-    const sport = (st?.activities || [])
-      .filter((a) => String(a?.start_time_local || "").slice(0, 10) === today)
-      .reduce((acc, a) => acc + (num(a?.session_comparison?.rehyd_ml) || 0), 0);
-    return { base, sport: Math.round(sport / 50) * 50, total: base + Math.round(sport / 50) * 50, fromWeight: Boolean(kg) };
+    let sportRaw = 0;
+    let workoutSteps = 0;
+    for (const a of st?.activities || []) {
+      if (String(a?.start_time_local || "").slice(0, 10) !== today) continue;
+      const label = `${a?.activity_type || ""} ${a?.activity_name || ""}`;
+      if (MIND_RE.test(label)) continue;
+      const rehyd = num(a?.session_comparison?.rehyd_ml);
+      const sweat = num(a?.session_comparison?.water_ml);
+      const dur = num(a?.duration_seconds) || 0;
+      let contrib = 0;
+      if (rehyd && rehyd > 0) contrib = rehyd;
+      else if (sweat && sweat > 0) contrib = Math.max(200, Math.round((sweat * 1.35) / 50) * 50);
+      else if (dur >= 600) contrib = Math.max(150, Math.round((((dur / 60) * 6.5 + (num(a?.calories) || 0) * 0.45) * 1.25) / 50) * 50);
+      if (contrib > 0) {
+        sportRaw += contrib;
+        if (FOOT_RE.test(label)) {
+          const distM = num(a?.distance_meters) || 0;
+          if (distM > 0) workoutSteps += Math.round((distM / 1000) * 1300);
+        }
+      }
+    }
+    const sport = Math.min(2000, Math.round(sportRaw / 50) * 50);
+    const todayBio = (st?.biometrics || []).find((r) => String(r?.log_date || "").slice(0, 10) === today);
+    const todaySteps = Math.max(0, num(todayBio?.steps) || 0);
+    const netSteps = Math.max(0, todaySteps - workoutSteps);
+    const steps = netSteps > 6000 ? Math.min(500, Math.floor((netSteps - 6000) / 2000) * 100) : 0;
+    const w = st?.liveWeather || window.GarminThemeEngine?.getLiveWeather?.() || null;
+    const effC = num(w?.feels_like_c) ?? num(w?.temp_c);
+    const hum = num(w?.humidity);
+    const tempAdd = effC != null && effC >= 24 ? Math.min(600, Math.floor((effC - 21) / 3) * 150) : 0;
+    const humAdd = effC != null && effC >= 22 && hum != null && hum >= 70 ? 100 : 0;
+    const weather = Math.min(700, Math.round((tempAdd + humAdd) / 50) * 50);
+    const medSlots = Array.isArray(st?.todayMedSlots) ? st.todayMedSlots : (window.GarminMeds?.todaySlots?.() || []);
+    const seenMeds = new Set();
+    let medCaution = false;
+    const cautionNames = [];
+    let medRaw = 0;
+    const medLabels = [];
+    for (const row of medSlots) {
+      const m = row?.med || row;
+      if (!m || !m.name) continue;
+      const key = String(m.id || m.name).trim().toLocaleLowerCase("tr-TR");
+      if (seenMeds.has(key)) continue;
+      seenMeds.add(key);
+      const hay = `${m.name || ""} ${m.purpose || ""} ${m.notes || ""}`.toLocaleLowerCase("tr-TR");
+      if (DIURETIC_RE.test(hay)) {
+        medCaution = true;
+        cautionNames.push(String(m.name).trim());
+        continue;
+      }
+      for (const [re, addMl] of MED_BOOST_RULES) {
+        if (re.test(hay)) {
+          medRaw += addMl;
+          if (medLabels.length < 3) medLabels.push(String(m.name).trim());
+          break;
+        }
+      }
+    }
+    const meds = medCaution ? 0 : Math.min(500, Math.round(medRaw / 50) * 50);
+    const total = Math.min(4800, Math.max(1800, Math.round((base + sport + steps + weather + meds) / 50) * 50));
+    const parts = [];
+    if (sport > 0) parts.push(`antrenman +${sport} ml`);
+    if (steps > 0) parts.push(`adım +${steps} ml`);
+    if (weather > 0) parts.push(`hava +${weather} ml`);
+    if (meds > 0) parts.push(`ilaç +${meds} ml`);
+    return { base, sport, steps, weather, meds, medLabels, medCaution, cautionNames, total, fromWeight: Boolean(kg), effC, hum, todaySteps, parts };
   }
   const MAX_AUTO = 4;
   const MAX_PICK = 6;
@@ -212,7 +285,8 @@
       go: (st) => {
         const g = waterGoal(st);
         const why = g.fromWeight ? "kilona göre" : "genel öneri";
-        window.showToast?.(`💧 Bugünkü hedef ${fmtL(g.total)}: ${fmtL(g.base)} ${why}${g.sport ? ` + ${fmtL(g.sport)} antrenman telafisi` : ""}.`);
+        const extra = g.parts?.length ? ` + ${g.parts.join(" + ")}` : "";
+        window.showToast?.(`💧 Bugünkü hedef ${fmtL(g.total)}: ${fmtL(g.base)} ${why}${extra}.`);
       },
       build(st, opts) {
         const today = istDay(Date.now());
@@ -246,7 +320,7 @@
               ? `Hedef ${fmtL(g.total)} tamam`
               : behind
                 ? `Hedef ${fmtL(g.total)} · şu an ~${fmtL(Math.round(expected / 50) * 50)} olmalı`
-                : `Hedef ${fmtL(g.total)}${g.sport ? ` (antrenman +${fmtL(g.sport)})` : ""}`,
+                : `Hedef ${fmtL(g.total)}${g.parts?.length ? ` (${g.parts[0]})` : ""}`,
           actions,
           undoUntil: canUndo ? last.at + UNDO_MS : 0,
           goalMl: g.total,

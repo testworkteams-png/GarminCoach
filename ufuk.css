@@ -628,15 +628,28 @@ html[data-ufuk] #telemetry-ribbon #ufuk-scene .layer-1 { animation-delay:-1.5s; 
 html[data-ufuk] #tab-dashboard #home-today-steps { padding:8px 14px 2px; }
 html[data-ufuk] #tab-dashboard #home-today-steps .ts-body { flex:1 1 120px; }
 html[data-ufuk] #home-today-steps .ufuk-action, #ufuk-water-add {
-  padding:10px 12px; border:0; border-radius:22px; color:var(--sea-card); background:var(--sea-accent);
-  min-height:44px; font:600 .84rem var(--font-display);
+  padding:8px 12px; border:0; border-radius:22px; color:var(--sea-card); background:var(--sea-accent);
+  min-height:40px; font:600 .84rem var(--font-display); flex:0 0 auto; white-space:nowrap;
 }
 html[data-ufuk] #tab-dashboard #home-bars-card .home-bars-acc-head { display:flex; align-items:center; gap:14px; }
 html[data-ufuk] #home-bars-acc-toggle { flex:1; min-width:0; }
 #ufuk-edit, #ufuk-water-log { min-height:44px; border:0; color:var(--sea-accent); background:none; font:var(--ufuk-control); }
-#ufuk-water:not([hidden]) { display:flex; align-items:center; gap:10px; padding:10px 14px; margin-top:10px; background:var(--sea-card); border-radius:18px; }
-#ufuk-water-log { display:flex; flex:1; justify-content:space-between; align-items:center; color:var(--sea-ink); font:var(--ufuk-label); }
-#ufuk-water-log span { color:var(--sea-muted); font:var(--ufuk-control); }
+#ufuk-water:not([hidden]) { display:flex; align-items:center; gap:10px; padding:8px 12px; margin-top:10px; background:var(--sea-card); border-radius:18px; min-height:0; }
+#ufuk-water-log { display:flex; flex:1; min-width:0; align-items:center; gap:10px; padding:0; min-height:40px; text-align:left; color:var(--sea-ink); font:var(--ufuk-label); }
+.ufuk-water-icon { width:30px; height:30px; flex:0 0 30px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; background:color-mix(in srgb, var(--sea-blue, #38bdf8) 14%, transparent); }
+.ufuk-water-drop-bg { fill:color-mix(in srgb, var(--sea-blue, #38bdf8) 16%, transparent); }
+.ufuk-water-drop-fill { fill:var(--sea-blue, #38bdf8); transition:y .28s ease, height .28s ease; }
+.ufuk-water-drop-stroke { fill:none; stroke:var(--sea-blue, #38bdf8); stroke-width:1.65; }
+#ufuk-water.is-done .ufuk-water-icon { background:color-mix(in srgb, var(--sea-accent) 16%, transparent); }
+#ufuk-water.is-done .ufuk-water-drop-bg { fill:color-mix(in srgb, var(--sea-accent) 18%, transparent); }
+#ufuk-water.is-done .ufuk-water-drop-fill { fill:var(--sea-accent); }
+#ufuk-water.is-done .ufuk-water-drop-stroke { stroke:var(--sea-accent); }
+.ufuk-water-body { display:flex; flex-direction:column; gap:5px; flex:1; min-width:0; }
+.ufuk-water-top { display:flex; align-items:baseline; justify-content:space-between; gap:6px; min-width:0; }
+.ufuk-water-top strong { color:var(--sea-ink); font:var(--ufuk-label); flex:0 0 auto; }
+#ufuk-water-val { color:var(--sea-muted); font:600 .78rem/1.1 var(--font-display); font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ufuk-water-bar { display:block; width:100%; height:4px; border-radius:999px; background:color-mix(in srgb, var(--sea-ink) 12%, transparent); overflow:hidden; }
+#ufuk-water-fill { display:block; height:100%; width:0%; border-radius:999px; background:linear-gradient(90deg, var(--sea-blue, #38bdf8), var(--sea-accent)); transition:width .28s cubic-bezier(.22,1,.36,1); }
 html[data-ufuk] .tab-panel .auth-hint-box { color:var(--sea-ink); background:var(--sea-mint); border:none; border-radius:14px; line-height:1.5; }
 html[data-ufuk] #tab-health :is(#lab-triage-hero,#med-card,#med-manage-acc) {
   background:var(--sea-card); border-radius:var(--ufuk-radius); padding:14px; border:none;

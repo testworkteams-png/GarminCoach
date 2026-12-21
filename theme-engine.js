@@ -2186,6 +2186,11 @@
     if (fetched) {
       lastWeather = fetched;
       applyCurrentTheme();
+      try {
+        window.VitalArcUfuk?.hydration?.();
+        window.VitalArcWidgets?.refresh?.();
+        if (window.VitalArcFresh?.active?.()) window.FreshReminders?.sync?.();
+      } catch (_) {}
     }
   }
 

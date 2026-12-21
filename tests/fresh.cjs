@@ -1267,6 +1267,141 @@ const fs = require("node:fs");
           check(document.getElementById("sc-measured-at").value.startsWith("2026-12-10T07:15"), "v449 tartı YZ zamanı öncelikli");
           window.GarminBodyScale.closeScaleModal();
         }
+        // v450 — Dinamik su hedefi (aktivite, adım, hava, ilaç/takviye, diüretik güvenliği), Horizon #ufuk-water satırı ve FreshReminders
+        {
+          const todayIso = getIstanbulTodayIso();
+          const savedBio = state.biometrics;
+          const savedActs = state.activities;
+          const savedWt = state.settings.weight_kg;
+          const savedWater = state.hydrationTodayMl;
+          const savedDay = state.hydrationDay;
+          const savedLoaded = state.waterLoaded;
+          const savedLast = state.lastWaterAt;
+          const savedRecs = window.GarminBodyScale.getRecords;
+          const savedMedsLoaded = window.GarminMeds.loaded;
+          const savedMedsSlots = window.GarminMeds.slotsForDate;
+          const savedMedToday = window.GarminMeds.todaySlots;
+          const frKey = "va_fresh_reminders_" + state.auth.userId;
+          const savedFr = localStorage.getItem(frKey);
+          try {
+            window.GarminBodyScale.getRecords = () => [];
+            state.settings.weight_kg = 80;
+            // 1) Koşu + meditasyon (sayılmaz) + 12.000 adım → çift sayım önlenir (steps: 0)
+            const gRun = VitalArcWidgets.waterGoal({
+              settings: { weight_kg: 80 },
+              activities: [
+                { start_time_local: todayIso + " 08:00:00", activity_type: "running", activity_name: "Sabah Koşusu", distance_meters: 5000, session_comparison: { rehyd_ml: 450 } },
+                { start_time_local: todayIso + " 09:00:00", activity_type: "meditation", activity_name: "Meditasyon", duration_seconds: 1200 },
+              ],
+              biometrics: [{ log_date: todayIso, steps: 12000 }],
+              liveWeather: { feels_like_c: 30, humidity: 75 },
+              todayMedSlots: [{ med: { id: "m1", name: "Kreatin" } }, { med: { id: "m2", name: "D3 Vitamini" } }],
+            });
+            check(gRun.base === 2650, "v450 baz kilo 80 -> 2650");
+            check(gRun.sport === 450, "v450 antrenman telafisi 450 (meditasyon hariç)");
+            check(gRun.steps === 0, "v450 koşu sonrası adım çift sayım yok");
+            check(gRun.weather === 550, "v450 sıcak+nemli hava +550");
+            check(gRun.meds === 350 && gRun.medLabels.includes("Kreatin") && !gRun.medLabels.includes("D3 Vitamini"), "v450 Kreatin +350, D3 hariç");
+            check(gRun.total === 4000, "v450 toplam 4000");
+
+            // 2) Koşusuz 12.000 adım + ilaç tavanı (500 ml) + diüretik güvenliği
+            const gSteps = VitalArcWidgets.waterGoal({
+              settings: { weight_kg: 80 },
+              activities: [],
+              biometrics: [{ log_date: todayIso, steps: 12000 }],
+              liveWeather: { temp_c: 15, humidity: 50 },
+              todayMedSlots: [
+                { med: { id: "c1", name: "Kreatin" } },
+                { med: { id: "c2", name: "Magnezyum Glisinat" } },
+                { med: { id: "c3", name: "Forxiga", purpose: "SGLT2" } },
+              ],
+            });
+            check(gSteps.steps === 300, "v450 koşusuz 12000 adım +300");
+            check(gSteps.meds === 500, "v450 ilaç tavanı 500");
+
+            const gDiur = VitalArcWidgets.waterGoal({
+              settings: { weight_kg: 80 },
+              activities: [],
+              biometrics: [],
+              liveWeather: { temp_c: 15, humidity: 50 },
+              todayMedSlots: [{ med: { id: "d1", name: "Lasix 40mg" } }, { med: { id: "c1", name: "Kreatin" } }],
+            });
+            check(gDiur.medCaution === true && gDiur.meds === 0, "v450 diüretik güvenlik kilidi");
+
+            const gCap = VitalArcWidgets.waterGoal({
+              settings: { weight_kg: 120 },
+              activities: [{ start_time_local: todayIso + " 07:00:00", activity_type: "running", duration_seconds: 7200, session_comparison: { rehyd_ml: 2000 } }],
+              biometrics: [{ log_date: todayIso, steps: 25000 }],
+              liveWeather: { feels_like_c: 38, humidity: 80 },
+              todayMedSlots: [{ med: { id: "c1", name: "Kreatin" } }, { med: { id: "c2", name: "Forxiga" } }],
+            });
+            check(gCap.total <= 4800, "v450 üst sınır 4800");
+
+            // 3) Horizon #ufuk-water logo, ilerleme çubuğu, done durumu ve yükseklik (<= 64px)
+            state.biometrics = [{ log_date: todayIso, steps: 4000 }];
+            state.activities = [];
+            state.waterLoaded = true;
+            state.hydrationDay = todayIso;
+            window.GarminMeds.todaySlots = () => [];
+            const baseGoal = VitalArcWidgets.waterGoal(state).total;
+            state.hydrationTodayMl = Math.round(baseGoal / 2);
+            VitalArcUfuk.hydration();
+            const wEl = document.getElementById("ufuk-water");
+            const wVal = document.getElementById("ufuk-water-val");
+            const wFill = document.getElementById("ufuk-water-fill");
+            const wDrop = document.getElementById("ufuk-water-drop-fill");
+            check(!wEl.hidden && wVal.textContent.includes("/") && wVal.textContent.includes("ml"), "v450 ufuk-water metni");
+            check(parseFloat(wFill.style.width) >= 45 && parseFloat(wDrop.getAttribute("height")) > 5, "v450 ufuk-water bar ve damla doluluğu");
+            check(!wEl.classList.contains("is-done"), "v450 yarıda is-done kapalı");
+            check(wEl.offsetHeight > 0 && wEl.offsetHeight <= 64, "v450 ufuk-water yüksekliği <= 64px");
+            state.hydrationTodayMl = baseGoal;
+            VitalArcUfuk.hydration();
+            check(wEl.classList.contains("is-done") && wVal.textContent.includes("✓"), "v450 hedef dolunca is-done ve onay");
+
+            // 4) FreshReminders: aç/kapa, çoklu auto slot, sessiz saat ve ±20 dk ilaç çakışması
+            state.hydrationTodayMl = 0;
+            state.lastWaterAt = 0;
+            window.GarminMeds.loaded = () => true;
+            window.GarminMeds.slotsForDate = () => [{ slot: "12:00", taken: false, med: { id: "m9", name: "Test İlaç", reminder_enabled: true } }];
+            localStorage.setItem(frKey, JSON.stringify({ water: "0", waterLast: "auto", time: "10:00" }));
+            const wOn = document.getElementById("fr-water-on");
+            wOn.checked = true;
+            wOn.dispatchEvent(new Event("change", { bubbles: true }));
+            const savedAfterOn = JSON.parse(localStorage.getItem(frKey) || "{}");
+            check(savedAfterOn.water === "auto" && !document.getElementById("fr-water-cfg").hidden, "v450 su bildirimi açma");
+            const baseMs = Date.parse(todayIso + "T06:00:00+03:00");
+            const autoGroups = FreshReminders.groups(baseMs).filter(g => g.extra?.type === "FRESH_WATER");
+            const autoTimes = autoGroups.map(g => getIstanbulClockStr(new Date(g.schedule.at).toISOString()));
+            check(autoGroups.length >= 2, "v450 auto modda çoklu bildirim");
+            check(!autoTimes.includes("12:00"), "v450 ilaç saati ±20 dk çakışma önlendi");
+            check(autoGroups.every(g => {
+              const t = getIstanbulClockStr(new Date(g.schedule.at).toISOString());
+              return t >= "07:30" && t < "22:30";
+            }), "v450 sessiz saatlere uyumlu");
+            check(autoGroups[0].body.includes("Kalan"), "v450 bildirim gövdesinde kalan miktar");
+            state.hydrationTodayMl = baseGoal;
+            const doneGroups = FreshReminders.groups(baseMs).filter(g => g.extra?.type === "FRESH_WATER");
+            check(doneGroups.length === 0, "v450 hedef dolunca su bildirimleri temizlenir");
+            wOn.checked = false;
+            wOn.dispatchEvent(new Event("change", { bubbles: true }));
+            check(JSON.parse(localStorage.getItem(frKey) || "{}").water === "0" && document.getElementById("fr-water-cfg").hidden, "v450 su bildirimi kapatma");
+          } finally {
+            state.biometrics = savedBio;
+            state.activities = savedActs;
+            state.settings.weight_kg = savedWt;
+            state.hydrationTodayMl = savedWater;
+            state.hydrationDay = savedDay;
+            state.waterLoaded = savedLoaded;
+            state.lastWaterAt = savedLast;
+            window.GarminBodyScale.getRecords = savedRecs;
+            window.GarminMeds.loaded = savedMedsLoaded;
+            window.GarminMeds.slotsForDate = savedMedsSlots;
+            window.GarminMeds.todaySlots = savedMedToday;
+            if (savedFr == null) localStorage.removeItem(frKey);
+            else localStorage.setItem(frKey, savedFr);
+            VitalArcUfuk.hydration();
+          }
+        }
       } finally {
         state.settings.watch_brand = savedBrand;
         state.settings.garmin_connected = savedConnected;
