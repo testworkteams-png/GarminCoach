@@ -1701,7 +1701,7 @@ function renderHomeLiveCockpit(latest) {
   const closingFloors = closingFl.ascended ?? 0;
 
   const renderBarRow = (row) => `
-    <button type="button" class="home-bar-row" data-on-click="focusHomeMetric('${escapeHtml(row.key)}')">
+    <button type="button" class="home-bar-row" data-on-click="focusHomeMetric('${escapeHtml(row.key)}',this)">
       <div class="home-bar-head">
         <span class="home-bar-label">${renderDashIcon(row.key)}${escapeHtml(row.label)}</span>
         <span class="home-bar-value">
@@ -2771,10 +2771,14 @@ window.openLabDirectSlide = function (slideIndex) {
   }
 };
 
-window.focusHomeMetric = function (key) {
+window.focusHomeMetric = function (key, row) {
   const carousel = document.getElementById("lab-carousel-section");
   if (!carousel) return;
   triggerHapticTap(8);
+  if (row && VitalArcFresh.healthGraph(key, getIstanbulTodayIso(), row.getBoundingClientRect(), true)) return;
+  if (key === "hr" || key === "hr_live") {
+    window.switchHrChartMode(key === "hr" ? "rhr14" : "intraday");
+  }
   const map = {
     sleep: { slide: 0 },
     hrv: { slide: 1 },

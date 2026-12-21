@@ -10,6 +10,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel staging v458** — `vitalarc-shell-v458` ve `app-updater.js` → `v458`. Tümü listesinin grafik geçişleri. Yayın yapılmadı.
 - **Beta yayında (staging):** `vitalarc-shell-v457` ve `app-updater.js` → `v457` (`fe219f6`, Pages `50807300072`, VitalArc Tests `50807300044` başarılı).
 - **v456 dağıtımı:** `8fa6e2e`, Pages `50806683112`, VitalArc Tests `50806683060` başarılı. İki kanalın 14 dosyası Git ile eşleşti.
 - **Önceki beta:** `vitalarc-shell-v455` ve `app-updater.js` → `v455` (`ca8adad`, Pages `50803947144`, VitalArc Tests `50803947300` başarılı).
@@ -52,6 +53,10 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (19 Aralık 2026)
+
+**21 Aralık · Ölçümlerim · Yerel v458** — Bugün → Ölçümlerim → Tümü listesinden dokuz ölçüm doğrudan haftalık grafiği açar. Geri düğmesi Tümü listesine döner. Gün içi nabız, kat, dün, VO₂ Maks, dayanıklılık ve sağlık yaşı özel analizlerini korur. Dinlenik nabız ayrıntısı 14G RHR, gün içi nabız saatlik veri varsa gün içi görünümünü seçer. Garmin veri kapsamı değişmedi.
+- JSC, HTML id kontrolü ve `npm run test:release` geçti. Sentetik Chrome testinde 15 satır, karşılaştırmada ortak gün, geri dönüş, hareket alt modları ve iki yönde nabız geçişleri doğrulandı.
+- Sahip betası hâlâ v457. v458 yayımlandığında iki nabız sırasını ve listeye dönüşü sahada kontrol et. Fiziksel Android dokunma, kaydırma, dar ekran ve animasyon, kayıtlı EKG izi ve gerçek saatli HC gecesi açık.
 
 **21 Aralık · Hesap değişiminde buradan devam et · Ölçümlerim saha incelemesi** — Sahip hesabıyla Chrome /beta/ v457 üzerinde kontrol yapıldı. Bu aşama inceleme ve devirle sınırlı. Uygulama kodu değişmedi, yayın yapılmadı. Kullanıcı Garmin'den geldiği kadarıyla devam etmeyi seçti. Ek Garmin sorgusu veya HC ile birleştirme planlama. Evre saatleri yoksa süreler ve bildirilen uyku aralığı yeterli.
 
@@ -1072,6 +1077,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **21 Aralık 2026 · Yerel staging v458 · Ölçümlerim → Tümü** — `app.js`, `fresh.js`, `sw.js`, `app-updater.js`, `tests/fresh-measurements.cjs`. Listeye özgü grafik açılışı, nabız modu seçimi ve 15 satırın sentetik tarayıcı testi.
 
 - **21 Aralık 2026 · staging v457 · Gece boyunca uyku evreleri** — `app.js`, `fresh.js`, `fresh.css`, `sw.js`, `app-updater.js`, `tests/fresh-measurements.cjs`. Ortak evre doğrulaması, seçili gece için saat ekseni ve sürüklenen imleç, kesinti ve eksik veri durumları.
 

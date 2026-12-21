@@ -726,7 +726,7 @@ window.VitalArcFresh = (() => {
     }
   }
 
-  function healthGraph(key,date,origin) {
+  function healthGraph(key,date,origin,fromList=false) {
     if (!active() || !Object.hasOwn(graphTypes,key)) return;
     if (key==="bp" || key==="ecg") {
       const rows = key==="bp" ? VitalArcCardio.getBpLogs() : VitalArcCardio.getEcgHistory();
@@ -737,9 +737,10 @@ window.VitalArcFresh = (() => {
     const dates = Array.from({length:7},(_,i)=>shiftIsoDate(end,i-6));
     openMetricGraph(key,days(state.biometrics || [],end),dates,Math.max(0,dates.indexOf(date)),i=>{
       metric.close();
-      if (key!=="today_live") VitalArcHealthDetail.open(key,dates[i]);
+      if (!fromList && key!=="today_live") VitalArcHealthDetail.open(key,dates[i]);
     },origin);
-    if (key==="today_live") metric.querySelector("[data-summary]").textContent = "‹ Bugün";
+    if (fromList || key==="today_live") metric.querySelector("[data-summary]").textContent = fromList ? "‹ Tümü" : "‹ Bugün";
+    return true;
   }
 
   const fields = { today_live:"steps", resp:"sleep_respiration_avg", sleep: "sleep_seconds", hrv: "hrv_nightly_avg", hr: "rhr", stress: "stress_avg", resp_spo2: "spo2_avg" };

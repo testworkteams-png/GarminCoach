@@ -55,6 +55,39 @@ module.exports = async function (page) {
         q(cardio ? "#fh-detail" : "#fm-metric").close();
         await new Promise(resolve=>setTimeout(resolve,25));
       }
+      Object.assign(state.biometrics[0],{min_hr:55,max_hr:100,endurance_score:4200});
+      state.biometrics[0].raw_payload.telemetry_extra.intraday_hr = [{time:"09:00",hr:75}];
+      renderDashboard();
+      toggleHomeBarsAccordion(true);
+      const rows = document.querySelectorAll("#home-bars-acc-body .home-bar-row");
+      check(rows.length===15,"Tümü satır sayısı "+rows.length);
+      const openRow = key=>[...rows].find(row=>row.dataset.onClick.includes("'"+key+"'")).click();
+      const closeChart = async ()=>{
+        q("#fresh-graphs form button").click();
+        await new Promise(resolve=>setTimeout(resolve,30));
+        check(!q("#fresh-graphs").open && !q("#fm-metric").open && !q("#fh-detail").open,"Tümü geri");
+      };
+      for (const key of ["sleep","hrv","hr","resp_spo2","today_live","bb","stress","bp","ecg"]) {
+        openRow(key);
+        check(q("#fm-metric").open && q(".fm-pulse [data-plot]").dataset.plot===key,key+" Tümü grafiği");
+        q("[data-compare]").click();
+        const slider = q(".fp-chart input");
+        slider.value="3";
+        slider.dispatchEvent(new Event("input"));
+        check([...document.querySelectorAll(".fp-chart input")].every(el=>el.value==="3"),key+" Tümü ortak gün");
+        q("[data-summary]").click();
+        check(!q("#fm-metric").open && !q("#fh-detail").open,key+" Tümü dönüşü");
+        await new Promise(resolve=>setTimeout(resolve,30));
+      }
+      for (const [key,index] of [["floors",9],["steps",9],["vo2",5],["endurance",6],["fitness_age",7],["hr_live",2],["hr",2],["hr_live",2]]) {
+        openRow(key);
+        if (key==="hr") q("[data-all-charts]").click();
+        check(q("#fresh-graphs").open && state._labSlideIndex===index && !q("#fm-metric").open,key+" analiz");
+        if (index===2) check(state.hrChartMode===(key==="hr"?"rhr14":"intraday"),key+" nabız modu");
+        if (index===9) check(state.moveDayMode===(key==="steps"?"yesterday":"today") && state.moveChartMode===(key==="steps"?"steps":"floors"),key+" hareket modu");
+        await closeChart();
+      }
+      toggleHomeBarsAccordion(false);
       const earlier = shiftIsoDate(today,-18);
       let opened = "";
       VitalArcCardio.getEcgHistory = ()=>[{date:earlier+"T20:00:00+03:00",label:"Eski iz",id:"old"}];
