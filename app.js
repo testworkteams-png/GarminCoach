@@ -3594,223 +3594,100 @@ function computePearsonCorr(pairs) {
     dy2 += dy * dy;
   }
   const denom = Math.sqrt(dx2 * dy2);
-  return { r: denom < 1e-9 ? 0 : num / denom, n };
+  return { r: denom < 1e-9 ? null : Math.max(-1, Math.min(1, num / denom)), n };
+}
+
+function dailySummaryCards(latest) {
+  if (!latest || !VitalArcPlan.can("biometrics_lab")) return "";
+  const hrv = latest.hrv_nightly_avg;
+  const mean = computeAvg(state.biometrics.filter(d => d.log_date <= latest.log_date).slice(0, 7).map(d => d.hrv_nightly_avg));
+  const delta = hrv != null && mean != null ? Math.round(hrv - mean) : null;
+  const extra = latest.raw_payload?.telemetry_extra || {};
+  const stress = extra.stress_breakdown;
+  const weather = latest.evening_weather || {};
+  const air = {"YEŞİL":"hava temiz", "SARI":"hava orta", "TURUNCU":"hava biraz kirli", "KIRMIZI":"hava sağlıksız"};
+  const current = latest.log_date === getIstanbulTodayIso();
+  const remaining = current && latest.steps != null ? Math.max(0, getUserGoals().steps - latest.steps) : null;
+  const morning = [
+    latest.red_flags?.[0]?.message,
+    current && latest.red_flags?.length ? "Günlük planı seçmeden önce ikazları incele." : "",
+    hrv != null ? `Gece HRV ${hrv} ms` : "",
+    delta != null ? `Son 7 kaydın ortalamasına göre ${delta > 0 ? "+" : ""}${delta} ms` : "",
+    latest.rhr != null ? `Dinlenik nabız ${latest.rhr} bpm` : "",
+    latest.body_battery_max != null ? `En yüksek enerji ${latest.body_battery_max}/100` : "",
+    latest.sleep_score != null ? `Uyku puanı ${latest.sleep_score}/100` : "",
+  ].filter(Boolean).join(" · ");
+  const evening = [
+    extra.bb_current != null ? `Kalan enerji ${extra.bb_current}/100` : "Kalan enerji bilinmiyor",
+    stress?.high_pct != null && stress.med_pct != null ? `Orta ve yüksek stres %${Math.round(Number(stress.high_pct) + Number(stress.med_pct))}` : "",
+    latest.steps != null ? latest.steps.toLocaleString("tr-TR")+" adım" : "",
+    remaining == null ? "" : remaining ? `Hedefe ${remaining.toLocaleString("tr-TR")} adım kaldı` : "Adım hedefi tamamlandı",
+    latest.sleep_stress_avg != null ? `Gece stresi ${latest.sleep_stress_avg}` : "",
+    weather.temp_c != null ? `${weather.temp_c}°C` : "",
+    air[String(weather.dial_level || "").toLocaleUpperCase("tr-TR")],
+    current ? "Uykuya hazırlanırken ekranı bir süre kenara bırak." : "",
+  ].filter(Boolean).join(" · ");
+  return summaryCard("Sabah", latest.readiness_score == null ? "Hazırlık bekleniyor" : "Hazırlık "+latest.readiness_score+"/100", morning || "Gece ölçümleri bekleniyor.") +
+    summaryCard("Akşam", fmtDateDmy(latest.log_date), evening);
+}
+
+function summaryCard(title, badge, message) {
+  return `<div class="intel-card"><div class="intel-card-head"><strong>${escapeHtml(title)}</strong>
+    <span class="badge badge-info mono">${escapeHtml(badge)}</span></div><div>${escapeHtml(message)}</div></div>`;
+}
+
+function sessionSummaryCard(a) {
+  if (!VitalArcPlan.can("biometrics_lab")) return "";
+  if (!a) return summaryCard("Son antrenman", "Beklemede", "Henüz kaydedilmiş antrenman bulunamadı.");
+  const comparison = a.session_comparison || {};
+  const message = [
+    a.activity_name, a.duration_seconds != null ? fmtDuration(a.duration_seconds) : "",
+    a.aerobic_te != null ? "Aerobik etki "+a.aerobic_te : "",
+    a.anaerobic_te != null ? "Anaerobik etki "+a.anaerobic_te : "",
+    comparison.bb_impact != null ? "Enerji etkisi "+comparison.bb_impact+" puan" : "",
+    comparison.rehyd_ml > 0 ? "Tahmini ek su "+comparison.rehyd_ml+" ml" : "",
+  ].filter(Boolean).join(" · ");
+  return summaryCard("Son antrenman", fmtIstanbulDateTime(a.start_time_local), message);
 }
 
 function renderActiveIntelligence3x(latest) {
-  const box = document.getElementById("active-intel-3x");
-  if (!box || !latest) return;
+  document.getElementById("active-intel-3x").innerHTML = dailySummaryCards(latest) + sessionSummaryCard(state.activities[0]);
+}
 
-  const recent7 = state.biometrics.slice(0, 7);
-  const hrv7 = computeAvg(recent7.map((d) => d.hrv_nightly_avg));
-  const hrvDelta = hrv7 != null && latest.hrv_nightly_avg != null ? (latest.hrv_nightly_avg - hrv7).toFixed(1) : null;
-  const flags = Array.isArray(latest.red_flags) ? latest.red_flags : [];
-
-  const morningMsg = flags.length
-    ? `⚠️ ${flags[0].message}. Hazırlık puanın ${latest.readiness_score ?? "--"}/100; bugün ağır ağırlık yerine hafif tempolu yürüyüş ve bol su tüketimi daha uygun.`
-    : `Gece toparlanman (kalp dengesi) ${latest.hrv_nightly_avg ?? "--"} puan${hrvDelta != null ? ` (son 7 kayda göre ${Number(hrvDelta) >= 0 ? "+" : ""}${hrvDelta})` : ""}, dinlenik nabzın ${latest.rhr ?? "--"} atım/dk. ${Number(latest.readiness_score) >= 80 ? "Bugün güçlü bir antrenman için hazırsın." : "Bugün orta ve kontrollü tempoda kalman iyi olur."}`;
-
-  const lastAct = state.activities[0];
-  let workoutMsg = "Henüz kaydedilmiş antrenman bulunamadı.";
-  let workoutBadge = "Beklemede";
-  if (lastAct) {
-    const rawSweatMl = Number(lastAct.session_comparison?.water_ml || 250);
-    const rawRehydMl = Number(lastAct.session_comparison?.rehyd_ml);
-    const waterMl = rawRehydMl > 0
-      ? Math.max(200, Math.round(rawRehydMl / 50) * 50)
-      : Math.max(200, Math.round((rawSweatMl * 1.5) / 50) * 50);
-    const waterCups = Math.max(1, Math.round((waterMl / 250) * 2) / 2);
-    const dist = Number(lastAct.distance_meters || 0);
-    const durMin = Math.max(1, Number(lastAct.duration_seconds || 0) / 60);
-    const ef = dist > 500 && lastAct.avg_hr ? ((dist / durMin) / Number(lastAct.avg_hr)).toFixed(2) : null;
-    const efNote = ef
-      ? ` Kalp-tempo uyumu: ${ef} (${Number(ef) >= 0.85 ? "iyi" : "normal"}).`
-      : lastAct.training_load != null
-        ? ` Antrenman yükü: ${lastAct.training_load}.`
-        : "";
-    workoutBadge = fmtIstanbulDateTime(lastAct.start_time_local);
-    workoutMsg = `${lastAct.activity_name} (${fmtDuration(lastAct.duration_seconds)}, ort. ${lastAct.avg_hr ?? "--"} atım/dk). Toparlanma için ~${waterMl} ml (${waterCups} bardak) su içmen yeterli.${efNote}`;
-    if (window.VitalArcFresh?.active()) {
-      workoutMsg = lastAct.activity_name + " · " + fmtDuration(lastAct.duration_seconds) +
-        (rawRehydMl > 0 ? " · Tahmini ek su " + rawRehydMl + " ml" : "");
-    }
-  }
-
-  const te = latest.raw_payload?.telemetry_extra || {};
-  const w = latest.evening_weather || {};
-  const stress = te.stress_breakdown;
-  const remSteps = latest.steps == null ? null : Math.max(0, getUserGoals().steps - latest.steps);
-  const air = {"YEŞİL":"hava temiz", "SARI":"hava orta", "TURUNCU":"hava biraz kirli", "KIRMIZI":"hava sağlıksız"};
-  const nightMsg = [
-    te.bb_current != null ? `Kalan enerji ${te.bb_current}/100` : "Kalan enerji bilinmiyor",
-    stress?.high_pct != null && stress.med_pct != null ? `Orta ve yüksek stres %${Math.round(Number(stress.high_pct) + Number(stress.med_pct))}` : "",
-    remSteps == null ? "" : remSteps ? `Hedefe ${remSteps.toLocaleString("tr-TR")} adım kaldı` : "Adım hedefi tamamlandı",
-    w.temp_c != null ? `${w.temp_c}°C` : "",
-    air[String(w.dial_level || "").toLocaleUpperCase("tr-TR")],
-    "Uykuya hazırlanırken ekranı bir süre kenara bırak.",
-  ].filter(Boolean).join(" · ");
-
-  box.innerHTML = `
-    <div class="intel-card" style="border-top:3px solid #34c78a;">
-      <div class="intel-card-head">
-        <div class="intel-card-title">🌅 Sabah Durumu</div>
-        <span class="badge badge-ok mono">Hazırlık ${latest.readiness_score ?? "--"}/100</span>
-      </div>
-      <p class="card-sub" style="color:var(--text); line-height:1.5;">${escapeHtml(morningMsg)}</p>
-      <div class="card-sub mono">En Yüksek Enerji: ${latest.body_battery_max ?? "--"}/100 · Uyku Puanı: ${latest.sleep_score ?? "--"}/100</div>
-    </div>
-    <div class="intel-card" style="border-top:3px solid #38bdf8;">
-      <div class="intel-card-head">
-        <div class="intel-card-title">🏃 Son Antrenman Özeti</div>
-        <span class="badge badge-info mono">${escapeHtml(workoutBadge)}</span>
-      </div>
-      <p class="card-sub" style="color:var(--text); line-height:1.5;">${escapeHtml(workoutMsg)}</p>
-      <div class="card-sub mono">Dayanıklılık etkisi: ${lastAct?.aerobic_te ?? "-"} · Güç etkisi: ${lastAct?.anaerobic_te ?? "-"} · Harcanan enerji: ${lastAct?.session_comparison?.bb_impact ?? "--"} puan</div>
-    </div>
-    <div class="intel-card" style="border-top:3px solid #a78bfa;">
-      <div class="intel-card-head">
-        <div class="intel-card-title">🌙 Akşam &amp; Uyku Hazırlığı</div>
-        <span class="badge badge-warn mono">Akşam Planı</span>
-      </div>
-      <p class="card-sub" style="color:var(--text); line-height:1.5;">${escapeHtml(nightMsg)}</p>
-      <div class="card-sub mono">Adım: ${latest.steps?.toLocaleString("tr-TR") ?? "--"} · Gece Uyku Stresi: ${latest.sleep_stress_avg ?? "--"}</div>
-    </div>
-  `;
+function reactionCards(end = getIstanbulTodayIso()) {
+  if (!VitalArcPlan.can("biometrics_lab")) return "";
+  const start = shiftIsoDate(end, -13);
+  const days = new Map(state.biometrics.filter(d => d.log_date >= start && d.log_date <= end).map(d => [d.log_date, d]));
+  const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(state.settings || {}, state.biometrics) || {};
+  const extra = caps.hrv === false || caps.body_battery === false ? [
+    ["Uyku süresi ve SpO₂", "sleep_seconds", "spo2_avg"],
+    ["Uyku süresi ve dinlenik nabız", "sleep_seconds", "rhr"],
+  ] : [
+    ["Gece stresi ve HRV", "sleep_stress_avg", "hrv_nightly_avg"],
+    ["Enerji şarjı ve hazırlık", "body_battery_charged", "readiness_score"],
+  ];
+  const pairs = [
+    ["Uyku süresi ve hazırlık", "sleep_seconds", "readiness_score"],
+    ["Adım ve ertesi sabah nabzı", "steps", "rhr", true],
+    ...extra,
+  ];
+  const cards = pairs.map(([title,x,y,next]) => {
+    const {r,n} = computePearsonCorr([...days.values()].map(d => [
+      d[x], (next ? days.get(shiftIsoDate(d.log_date,1)) : d)?.[y]
+    ]));
+    const strength = Math.abs(r);
+    const label = n < 3 ? "En az 3 eşleşme gerekiyor." : r == null ? "Bir ölçüm sabit kaldığı için ilişki hesaplanamadı."
+      : strength < 0.2 ? "Belirgin bir doğrusal ilişki yok."
+      : (strength >= 0.6 ? "Güçlü" : strength >= 0.35 ? "Orta" : "Zayıf") + (r > 0 ? " · Aynı yönde" : " · Ters yönde");
+    return `<div class="corr-card"><strong>${title}</strong><p>${label}</p>
+      ${r == null ? "" : `<progress aria-label="İlişkinin gücü" value="${strength}" max="1"></progress>`}
+      <small>${n} eşleşme${r == null ? "" : " · r = "+r.toFixed(2).replace(".",",")}</small></div>`;
+  }).join("");
+  return `<p class="card-sub">${escapeHtml(fmtDateDmy(start))} – ${escapeHtml(fmtDateDmy(end))} · Yalnız eşleşen günler kullanılır. Birlikte değişim neden göstermez.</p><div class="corr-grid">${cards}</div>`;
 }
 
 function renderCorrelationMatrix() {
-  const grid = document.getElementById("correlation-matrix-grid");
-  const badge = document.getElementById("corr-sample-badge");
-  if (grid && window.VitalArcFresh?.active()) {
-    if (badge) badge.textContent = "Son 14 gün";
-    grid.innerHTML = VitalArcSport.finding();
-    return;
-  }
-  if (!grid || !state.biometrics.length) return;
-
-  const rows = [...state.biometrics].reverse(); // oldest -> newest
-  if (badge) badge.textContent = `${rows.length} günlük veri`;
-  const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(state.settings || {}, state.biometrics) || {};
-
-  const legacyPairs = [
-    {
-      title: "Gece Stresi → Gece Toparlanması",
-      res: computePearsonCorr(
-        rows.map((d) => [
-          d.sleep_stress_avg != null ? Number(d.sleep_stress_avg) : NaN,
-          d.hrv_nightly_avg != null ? Number(d.hrv_nightly_avg) : NaN,
-        ])
-      ),
-      goodSign: -1,
-      getInsight: (r) => {
-        if (r <= -0.35) return "Gece stresin düştükçe vücudun gece daha iyi toparlanıyor. Akşam sakinliği doğrudan fayda sağlıyor.";
-        if (r >= 0.35) return "Stresli gecelerde toparlanma puanın beklenmedik şekilde yüksek kalmış veya veri karışık görünüyor.";
-        return "Gece stresi ile uyku toparlanması arasında şu an belirgin bir bağ görünmüyor.";
-      },
-    },
-    {
-      title: "Gece Enerji Şarjı → Sabah Zindeliği",
-      res: computePearsonCorr(
-        rows.map((d) => {
-          const bbVal = d.body_battery_charged ?? d.body_battery_max;
-          return [bbVal != null ? Number(bbVal) : NaN, d.readiness_score != null ? Number(d.readiness_score) : NaN];
-        })
-      ),
-      goodSign: 1,
-      getInsight: (r) => {
-        if (r >= 0.35) return "Gece enerjin ne kadar iyi dolarsa sabah zindeliğin de o kadar yüksek oluyor.";
-        if (r <= -0.35) return "Gece enerji şarjın artmasına rağmen sabah zindeliğin düşmüş görünüyor; uyku kalitesi etkili olabilir.";
-        return "Gece enerji şarjı ile sabah zindeliği arasında şu an net bir bağ görünmüyor.";
-      },
-    },
-  ];
-  const hcPairs = [
-    {
-      title: "Uyku Süresi → Gece Oksijeni (SpO₂)",
-      res: computePearsonCorr(
-        rows.map((d) => [d.sleep_seconds != null ? d.sleep_seconds / 3600 : NaN, d.spo2_avg != null ? Number(d.spo2_avg) : NaN])
-      ),
-      goodSign: 1,
-      getInsight: (r) => {
-        if (r >= 0.35) return "Daha uzun uyuduğun gecelerde ortalama kan oksijeni (SpO₂) de daha yüksek seyrediyor.";
-        if (r <= -0.35) return "Uzun uyuduğun bazı gecelerde SpO₂ hafif düşmüş; yatak odası havalandırmasına dikkat edebilirsin.";
-        return "Uyku süresi ile gece SpO₂ değeri arasında şu an belirgin bir doğrusal bağ yok.";
-      },
-    },
-    {
-      title: "Uyku Süresi → Dinlenik Nabız",
-      res: computePearsonCorr(
-        rows.map((d) => [d.sleep_seconds != null ? d.sleep_seconds / 3600 : NaN, d.rhr != null ? Number(d.rhr) : NaN])
-      ),
-      goodSign: -1,
-      getInsight: (r) => {
-        if (r <= -0.35) return "Uyku süren uzadıkça gece dinlenik nabzın düşüyor; uzun uyku kalp yükünü azaltıyor.";
-        if (r >= 0.35) return "Uzun uykulara rağmen dinlenik nabzın yüksek kalmış; gün içi yük veya stres etkili olabilir.";
-        return "Uyku süresi ile gece dinlenik nabzın arasında şu an belirgin bir fark görünmüyor.";
-      },
-    },
-  ];
-
-  const pairsList = [
-    ...(caps.hrv === false || caps.body_battery === false ? hcPairs : legacyPairs),
-    {
-      title: "Uyku Süresi → Sabah Zindeliği",
-      res: computePearsonCorr(
-        rows.map((d) => [d.sleep_seconds != null ? d.sleep_seconds / 3600 : NaN, d.readiness_score != null ? Number(d.readiness_score) : NaN])
-      ),
-      goodSign: 1,
-      getInsight: (r) => {
-        if (r >= 0.35) return "Uyku süren uzadıkça sabah kendini daha zinde ve hazır hissediyorsun.";
-        if (r <= -0.35) return "Uzun uyuduğun günlerde bile sabah yorgun kalkabiliyorsun; uyku kalitesi süreden daha önemli olabilir.";
-        return "Uyku süresi tek başına sabah zindeliğini belirgin şekilde değiştirmiyor.";
-      },
-    },
-    {
-      title: "Günlük Adım → Ertesi Sabah Nabzı",
-      res: computePearsonCorr(
-        rows.slice(0, -1).map((d, i) => [
-          d.steps != null ? Number(d.steps) : NaN,
-          rows[i + 1]?.rhr != null ? Number(rows[i + 1].rhr) : NaN,
-        ])
-      ),
-      goodSign: -1,
-      getInsight: (r) => {
-        if (r <= -0.35) return "Daha çok yürüdüğün günlerin ertesi sabahı nabzın düşüyor; hareket vücudunu iyi destekliyor.";
-        if (r >= 0.35) return "Yoğun adım attığın günlerin ertesi sabahı nabzın biraz yükseliyor; vücut ekstra dinlenme istiyor olabilir.";
-        if (r >= 0.2) return "Adım arttığında ertesi sabah nabzın hafif yükselebiliyor ama belirgin bir yorgunluk işareti yok.";
-        return "Günlük adım sayısı ertesi sabah dinlenik nabzını belirgin şekilde değiştirmiyor.";
-      },
-    },
-  ];
-
-  grid.innerHTML = pairsList
-    .map((item) => {
-      const r = item.res.r;
-      if (r == null) {
-        return `<div class="corr-card"><div class="corr-head"><strong>${escapeHtml(item.title)}</strong><span class="mono">--</span></div><p class="card-sub">Yeterli veri yok (en az 3 günlük kayıt gerekir).</p></div>`;
-      }
-      const absR = Math.abs(r);
-      const strength = absR >= 0.6 ? "Güçlü Etki" : absR >= 0.35 ? "Orta Etki" : absR >= 0.2 ? "Zayıf Etki" : "Belirgin Etki Yok";
-      const aligned = r * item.goodSign > 0;
-      const color = absR < 0.2 ? "#94a3b8" : aligned ? "#34c78a" : "#f59e0b";
-      return `
-        <div class="corr-card">
-          <div class="corr-head">
-            <strong style="font-size:13px;">${escapeHtml(item.title)}</strong>
-            <span class="corr-r mono" style="color:${color}; white-space:nowrap;">Etki: %${Math.round(absR * 100)}</span>
-          </div>
-          <div class="bar-track" style="margin-bottom:6px;">
-            <div class="bar-fill" style="width:${Math.round(absR * 100)}%; background:${color};"></div>
-          </div>
-          <div style="display:flex; justify-content:space-between; font-size:11.5px; margin-bottom:4px;">
-            <span style="color:${color}; font-weight:600;">${strength}</span>
-            <span class="card-sub mono">${item.res.n} günlük veri</span>
-          </div>
-          <p class="card-sub" style="color:var(--text-secondary); line-height:1.45;">${escapeHtml(item.getInsight(r))}</p>
-        </div>
-      `;
-    })
-    .join("");
+  document.getElementById("correlation-matrix-grid").innerHTML = reactionCards() + VitalArcSport.finding();
 }
 
 function renderAcwrAndEf() {
@@ -3910,13 +3787,14 @@ function renderAcwrAndEf() {
 }
 
 const CUSTOM_METRIC_META = {
-  hrv_nightly_avg: { label: "Kalp Dengesi · HRV (puan)", color: "#34c78a", get: (d) => d.hrv_nightly_avg },
+  spo2_avg: { label: "Gece SpO₂ (%)", color: "#06b6d4", get: d => d.spo2_avg },
+  hrv_nightly_avg: { label: "Gece HRV (ms)", color: "#34c78a", get: (d) => d.hrv_nightly_avg },
   readiness_score: { label: "Sabah Hazırlık Skoru", color: "#38bdf8", get: (d) => d.readiness_score },
   body_battery_max: { label: "Body Battery Maks", color: "#22d3ee", get: (d) => d.body_battery_max },
   sleep_score: { label: "Uyku Skoru", color: "#a78bfa", get: (d) => d.sleep_score },
   sleep_hours: { label: "Uyku Süresi (saat)", color: "#818cf8", get: (d) => (d.sleep_seconds != null ? Number((d.sleep_seconds / 3600).toFixed(2)) : null) },
   steps: { label: "Günlük Adım", color: "#0ea5e9", get: (d) => d.steps },
-  active_kilocalories: { label: "Aktif Kalori (kcal)", color: "#f97316", get: (d) => d.active_kilocalories },
+  active_kilocalories: { label: "Aktif Kalori (kcal)", color: "#f97316", get: (d) => d.active_kilocalories ?? d.raw_payload?.telemetry_extra?.metabolism?.active_kcal },
   rhr: { label: "Dinlenik Nabız (atım/dk)", color: "#f43f5e", get: (d) => d.rhr },
   sleep_stress_avg: { label: "Uyku Stresi", color: "#f59e0b", get: (d) => d.sleep_stress_avg },
   vo2_max: { label: "VO2 Max", color: "#10b981", get: (d) => d.vo2_max },
@@ -3943,8 +3821,13 @@ window.renderCustomCompareChart = function () {
   drawComparison(ctx, "customCompare", [...state.biometrics].slice(0, 14).reverse(), x1Key, x2Key, chartType);
 };
 
+function sharedScoreAxis(left, right) {
+  return (left === "readiness_score" && right === "sleep_score") || (right === "readiness_score" && left === "sleep_score");
+}
+
 function drawComparison(ctx, key, rows, x1Key, x2Key, chartType) {
-  const weekly = key === "weekPair";
+  const weekly = key === "weekPair" || key === "trend";
+  const shared = sharedScoreAxis(x1Key,x2Key);
   const palette = weekly ? getComputedStyle(ctx) : null;
   const ink = palette?.getPropertyValue("--sea-muted").trim();
   const freshActive = Boolean(window.VitalArcFresh?.active?.());
@@ -3973,6 +3856,7 @@ function drawComparison(ctx, key, rows, x1Key, x2Key, chartType) {
           borderColor: m1.color,
           backgroundColor: chartType === "bar" ? `${m1.color}99` : `${m1.color}22`,
           fill: chartType === "line",
+          spanGaps: false,
           tension: weekly ? 0 : 0.35,
           yAxisID: "y",
         },
@@ -3982,8 +3866,9 @@ function drawComparison(ctx, key, rows, x1Key, x2Key, chartType) {
           borderColor: m2.color,
           backgroundColor: chartType === "bar" ? `${m2.color}99` : `${m2.color}22`,
           fill: false,
+          spanGaps: false,
           tension: weekly ? 0 : 0.35,
-          yAxisID: "y1",
+          yAxisID: shared ? "y" : "y1",
         },
       ],
     },
@@ -3994,10 +3879,20 @@ function drawComparison(ctx, key, rows, x1Key, x2Key, chartType) {
       scales: {
         x: { ticks: { color: ink || "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } },
         y: { position: "left", ticks: { color: m1.color }, grid: { color: "rgba(148,163,184,0.08)" } },
-        y1: { position: "right", ticks: { color: m2.color }, grid: { drawOnChartArea: false } },
+        y1: { display: !shared, position: "right", ticks: { color: m2.color }, grid: { drawOnChartArea: false } },
       },
     },
   });
+}
+
+function comparisonDays(start, length) {
+  const today = getIstanbulTodayIso();
+  const days = Array.from({length}, (_,i) => shiftIsoDate(start,i)).filter(d => d <= today);
+  return days.map(log_date => state.biometrics.find(r => r.log_date === log_date) || {log_date});
+}
+
+function commonDayCount(rows, first, second) {
+  return rows.filter(r => [first,second].every(key => Number.isFinite(CUSTOM_METRIC_META[key].get(r)))).length;
 }
 
 function renderWeeklyPair() {
@@ -4011,6 +3906,7 @@ function renderWeeklyPair() {
     return;
   }
   const [first, second] = panel.querySelectorAll("select");
+  const presets = document.getElementById("week-trend-pairs");
   if (!first.options.length) {
     for (const select of [first, second]) {
       for (const [key, metric] of Object.entries(CUSTOM_METRIC_META)) {
@@ -4020,17 +3916,45 @@ function renderWeeklyPair() {
     first.value = "sleep_hours";
     second.value = "rhr";
     panel.addEventListener("change", renderWeeklyPair);
+    presets.addEventListener("click", ev => {
+      const mode = ev.target.closest("[data-pair]")?.dataset.pair;
+      if (!mode) return;
+      if (mode !== "week") {
+        const [,left,right] = trendPairs[mode];
+        first.value = left;
+        second.value = right;
+      }
+      presets.dataset.range = mode === "week" ? "7" : "14";
+      renderWeeklyPair();
+    });
   }
-  const today = getIstanbulTodayIso();
-  const days = Array.from({length:7}, (_,i) => shiftIsoDate(start,i)).filter(d => d <= today);
-  const rows = days.map(log_date => state.biometrics.find(r => r.log_date === log_date) || {log_date});
-  const pairs = rows.filter(r => [first,second].every(s => Number.isFinite(CUSTOM_METRIC_META[s.value].get(r))));
+  const allowed = VitalArcPlan.can("biometrics_lab");
+  const extended = allowed && presets.dataset.range === "14";
+  const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(state.settings, state.biometrics) || {};
+  const modes = trendModes(caps);
+  presets.hidden = !allowed;
+  const selected = presets.contains(document.activeElement) ? document.activeElement.dataset.pair : null;
+  presets.innerHTML = '<strong>Trend Lab · 14 günlük çiftler</strong>' + ["week", ...modes].map(mode => {
+    const [label,left,right] = mode === "week" ? ["Rapor haftası"] : trendPairs[mode];
+    const active = mode === "week" ? !extended : extended && left === first.value && right === second.value;
+    return `<button type="button" class="chip${active ? " active" : ""}" data-pair="${mode}" aria-pressed="${active}">${label}</button>`;
+  }).join("");
+  if (selected) presets.querySelector(`[data-pair="${selected}"]`)?.focus({preventScroll:true});
+  const end = [shiftIsoDate(start,6),getIstanbulTodayIso()].sort()[0];
+  const from = extended ? shiftIsoDate(end,-13) : start;
+  const rows = comparisonDays(from,extended ? 14 : 7);
+  const count = commonDayCount(rows,first.value,second.value);
   const same = first.value === second.value;
-  panel.querySelector("p").textContent = same ? "İki farklı ölçüm seç." : pairs.length < 2 ?
-    "Birlikte değişim için en az iki ortak gün gerekiyor." : pairs.length+" ortak gün · Sol ve sağ eksenler farklı ölçeklerde.";
-  panel.querySelector(".chart-wrap").hidden = same || pairs.length < 2;
-  if (!same && pairs.length >= 2) {
+  const shared = sharedScoreAxis(first.value,second.value);
+  const note = same ? "İki farklı ölçüm seç." : count < 2 ?
+    "Birlikte değişim için en az iki ortak gün gerekiyor." : count+" ortak gün · "+(shared ? "Ortak puan ekseni" : "Sol ve sağ eksenler farklı ölçeklerde.");
+  panel.querySelector("p").textContent = fmtDateDmy(from)+" – "+fmtDateDmy(end)+" · "+note;
+  panel.querySelector(".chart-wrap").hidden = same || count < 2;
+  if (!same && count >= 2) {
     drawComparison(document.getElementById("ufuk-pair-chart"), "weekPair", rows, first.value, second.value, "line");
+  } else {
+    state.charts.weekPair?.destroy();
+    state.charts.weekPair = null;
   }
 }
 
@@ -5938,185 +5862,41 @@ function renderLabMoveSlide(latest, rows) {
   }
 }
 
+const trendPairs = {
+  hrv: ["HRV ve nabız", "hrv_nightly_avg", "rhr"],
+  readiness: ["Hazırlık ve uyku", "readiness_score", "sleep_score"],
+  steps: ["Adım ve uyku stresi", "steps", "sleep_stress_avg"],
+  rhr_spo2: ["Nabız ve SpO₂", "rhr", "spo2_avg"],
+  steps_kcal: ["Adım ve kalori", "steps", "active_kilocalories"],
+};
+
+function trendModes(caps) {
+  return caps.hrv === false && caps.stress === false
+    ? ["readiness", "rhr_spo2", "steps_kcal"] : ["hrv", "readiness", "steps"];
+}
+
 function syncTrendModeChips(caps) {
-  const wrap = document.getElementById("lab-trend-chips");
-  if (!wrap) return;
-  const hcMode = caps && caps.hrv === false && caps.stress === false;
-  const defs = hcMode
-    ? [
-        { mode: "readiness", label: "Hazırlık & Uyku" },
-        { mode: "rhr_spo2", label: "RHR & SpO₂" },
-        { mode: "steps_kcal", label: "Adım & Kalori" },
-      ]
-    : [
-        { mode: "hrv", label: "HRV & RHR" },
-        { mode: "readiness", label: "Hazırlık & Uyku" },
-        { mode: "steps", label: "Adım & Stres" },
-      ];
-  if (!defs.some((d) => d.mode === state.trendMode)) {
-    state.trendMode = defs[0].mode;
-  }
-  wrap.innerHTML = defs
-    .map(
-      (d) =>
-        `<button class="chip${state.trendMode === d.mode ? " active" : ""}" data-trend-mode="${d.mode}" data-on-click="switchTrendMode('${d.mode}', this)">${d.label}</button>`
-    )
-    .join("");
+  const modes = trendModes(caps);
+  if (!modes.includes(state.trendMode)) state.trendMode = modes[0];
+  document.getElementById("lab-trend-chips").innerHTML = modes.map(mode =>
+    `<button type="button" class="chip${state.trendMode === mode ? " active" : ""}" data-trend-mode="${mode}" data-on-click="switchTrendMode('${mode}', this)">${trendPairs[mode][0]}</button>`
+  ).join("");
 }
 
 window.switchTrendMode = function (mode, btn) {
+  if (!Object.hasOwn(trendPairs,mode)) return;
   state.trendMode = mode;
-  if (btn?.parentElement) {
-    btn.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
-    btn.classList.add("active");
-  }
+  setActiveChipGroup("data-trend-mode",mode);
   renderTrendChart();
 };
 
 function renderTrendChart() {
-  const fresh = window.VitalArcFresh?.active();
-  const last14 = fresh ? Array.from({length:14},(_,i)=>{
-    const log_date = shiftIsoDate(getIstanbulTodayIso(),i-13);
-    return state.biometrics.find(r=>r.log_date===log_date) || {log_date};
-  }) : [...state.biometrics].slice(0, 14).reverse();
-  const ctx = document.getElementById("hrvRhrChart");
-  if (state.charts.trend) {
-    state.charts.trend.destroy();
-    state.charts.trend = null;
-  }
-  if (!ctx || typeof Chart === "undefined") return;
-
-  let datasets = [];
-  if (state.trendMode === "hrv") {
-    datasets = [
-      {
-        label: "Kalp Dengesi · HRV (puan)",
-        data: last14.map((d) => d.hrv_nightly_avg),
-        borderColor: "#34c78a",
-        backgroundColor: "rgba(52, 199, 138,0.14)",
-        tension: 0.35,
-        fill: true,
-        spanGaps: true,
-        yAxisID: "y",
-      },
-      {
-        label: "Dinlenik Nabız (atım/dk)",
-        data: last14.map((d) => d.rhr),
-        borderColor: "#38bdf8",
-        tension: 0.35,
-        spanGaps: true,
-        yAxisID: "y1",
-      },
-    ];
-  } else if (state.trendMode === "rhr_spo2") {
-    datasets = [
-      {
-        label: "Dinlenik Nabız (bpm)",
-        data: last14.map((d) => d.rhr),
-        borderColor: "#f43f5e",
-        backgroundColor: "rgba(244, 63, 94,0.12)",
-        tension: 0.35,
-        fill: true,
-        spanGaps: true,
-        yAxisID: "y",
-      },
-      {
-        label: "Gece SpO₂ (%)",
-        data: last14.map((d) => d.spo2_avg),
-        borderColor: "#38bdf8",
-        tension: 0.35,
-        spanGaps: true,
-        yAxisID: "y1",
-      },
-    ];
-  } else if (state.trendMode === "steps_kcal") {
-    datasets = [
-      {
-        label: "Günlük Adım",
-        data: last14.map((d) => d.steps),
-        borderColor: "#38bdf8",
-        backgroundColor: "rgba(56,189,248,0.14)",
-        tension: 0.35,
-        fill: true,
-        spanGaps: true,
-        yAxisID: "y",
-      },
-      {
-        label: "Aktif Kalori (kcal)",
-        data: last14.map((d) => d.active_kilocalories),
-        borderColor: "#d4943a",
-        tension: 0.35,
-        spanGaps: true,
-        yAxisID: "y1",
-      },
-    ];
-  } else if (state.trendMode === "readiness") {
-    datasets = [
-      {
-        label: "Sabah Hazırlık",
-        data: last14.map((d) => d.readiness_score),
-        borderColor: "#34c78a",
-        backgroundColor: "rgba(52, 199, 138,0.14)",
-        tension: 0.35,
-        fill: true,
-        spanGaps: true,
-        yAxisID: "y",
-      },
-      {
-        label: "Uyku Skoru",
-        data: last14.map((d) => d.sleep_score),
-        borderColor: "#a78bfa",
-        tension: 0.35,
-        spanGaps: true,
-        yAxisID: "y",
-      },
-    ];
-  } else {
-    datasets = [
-      {
-        label: "Günlük Adım",
-        data: last14.map((d) => d.steps),
-        borderColor: "#38bdf8",
-        backgroundColor: "rgba(56,189,248,0.14)",
-        tension: 0.35,
-        fill: true,
-        spanGaps: true,
-        yAxisID: "y",
-      },
-      {
-        label: "Uyku Stresi",
-        data: last14.map((d) => d.sleep_stress_avg),
-        borderColor: "#f59e0b",
-        tension: 0.35,
-        spanGaps: true,
-        yAxisID: "y1",
-      },
-    ];
-  }
-
-  if (fresh) datasets.forEach(dataset => {
-    dataset.spanGaps = false;
-    dataset.label = dataset.label.replace("HRV (puan)", "HRV (ms)");
-  });
-  state.charts.trend = new Chart(ctx, {
-    type: "line",
-    data: { labels: last14.map((d) => String(d.log_date || "").slice(5)), datasets },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { labels: { color: "#cbd5e1" } } },
-      scales: {
-        x: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } },
-        y: { position: "left", ticks: { color: "#34c78a" }, grid: { color: "rgba(148,163,184,0.08)" } },
-        y1: {
-          display: state.trendMode !== "readiness",
-          position: "right",
-          ticks: { color: "#38bdf8" },
-          grid: { drawOnChartArea: false },
-        },
-      },
-    },
-  });
+  const [,left,right] = trendPairs[state.trendMode];
+  const end = getIstanbulTodayIso();
+  const rows = comparisonDays(shiftIsoDate(end,-13),14);
+  const count = commonDayCount(rows,left,right);
+  document.getElementById("trend-period").textContent = "Son 14 gün · "+count+" ortak gün";
+  drawComparison(document.getElementById("hrvRhrChart"),"trend",rows,left,right,"line");
 }
 
 function renderDualAnatomySvg(heatmap, mode = "load") {

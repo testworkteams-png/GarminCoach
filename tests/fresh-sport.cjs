@@ -35,6 +35,21 @@ module.exports = async page => {
     renderWorkouts();
     document.querySelector('#fresh-picker [data-family="ufuk"]').click();
     renderWorkouts();
+    if (!document.querySelector("#fs-workouts > .intel-card")?.textContent.includes("Son antrenman")) throw Error("Spor seans özeti");
+    const current = state.biometrics.find(r=>r.log_date===today);
+    const savedFlags = current.red_flags;
+    current.red_flags = [{message:"Örnek <em>ikaz</em>"}];
+    VitalArcFresh.week(state.biometrics);
+    openMeasureDetail("summary");
+    const daily = [...document.querySelectorAll("#fresh-values .intel-card")];
+    const summary = [...document.querySelectorAll("#active-intel-3x .intel-card")];
+    if (daily.length!==2 || daily.some((el,i)=>el.textContent!==summary[i].textContent) ||
+        !daily[0].textContent.includes("Örnek <em>ikaz</em>") || daily[0].querySelector("em") ||
+        summary[2].textContent!==document.querySelector("#fs-workouts > .intel-card").textContent)
+      throw Error("Günlük hazırlık ve antrenman kartlarının özetle eşleşmesi");
+    document.getElementById("measure-detail").close();
+    current.red_flags = savedFlags;
+    VitalArcFresh.week(state.biometrics);
     const bars = [...document.querySelectorAll("#fs-workouts .ufuk-duration i")];
     if (bars.length !== 7 || bars.filter(bar=>bar.style.height==="100%").length !== 1 ||
         bars.filter(bar=>bar.style.height==="0%").length !== 6) throw Error("Ufuk haftalık süre dağılımı");
@@ -97,6 +112,33 @@ module.exports = async page => {
         second.dispatchEvent(new Event("change",{bubbles:true}));
         if (!document.querySelector("#ufuk-week-pair .chart-wrap").hidden) throw Error("Aynı ölçüm");
         second.value="rhr";
+        const panel = document.getElementById("ufuk-week-pair");
+        const first = document.getElementById("ufuk-first");
+        const caps = GarminProfile.resolveEffectiveCapabilities;
+        try {
+          GarminProfile.resolveEffectiveCapabilities=()=>({hrv:true,stress:true});
+          state.biometrics.forEach((r,i)=>Object.assign(r,{
+            hrv_nightly_avg:54+i, readiness_score:80-i, sleep_score:70+i, steps:3000+i,
+            sleep_stress_avg:10+i, stress_avg:25+i, spo2_avg:98-i,active_kilocalories:300+i
+          }));
+          renderWeeklyPair();
+          panel.querySelector('[data-pair="steps"]').click();
+          const points = state.charts.weekPair.data;
+          check(points.labels.length===14 && points.datasets[1].data[7]===10 && points.datasets[1].data[8]==null,"14 gün ve uyku stresi");
+          panel.querySelector('[data-pair="readiness"]').click();
+          check(state.charts.weekPair.data.datasets.every(d=>d.yAxisID==="y"),"Ortak puan ekseni");
+          GarminProfile.resolveEffectiveCapabilities=()=>({hrv:false,stress:false});
+          renderWeeklyPair();
+          panel.querySelector('[data-pair="rhr_spo2"]').click();
+          check(first.value==="rhr" && second.value==="spo2_avg" && state.charts.weekPair.data.datasets[1].data[7]===98,"Alternatif çift");
+          check(panel.scrollWidth<=panel.clientWidth+1,"Haftalık çiftlerin genişliği");
+          panel.querySelector('[data-pair="week"]').click();
+          check(state.charts.weekPair.data.labels.length===7,"Rapor haftasına dönüş");
+        } finally {
+          GarminProfile.resolveEffectiveCapabilities=caps;
+          first.value="sleep_hours";
+          second.value="rhr";
+        }
         [state.weekly,state.biometrics] = saved;
         switchCeoMode("weekly");
         openProfileTab("workouts");
@@ -161,6 +203,21 @@ module.exports = async page => {
     state.biometrics.splice(7,1);
     // v388 — Bulgu yoksa kart hiç çıkmaz; eksik gün köprülenseydi 12 eşleşmeyle bulgu oluşurdu.
     check(VitalArcSport.finding()==="","Eksik gün atlanmaz");
+    const caps = GarminProfile.resolveEffectiveCapabilities;
+    try {
+      GarminProfile.resolveEffectiveCapabilities=()=>({hrv:true,body_battery:true});
+      state.biometrics.forEach((r,i)=>Object.assign(r,{sleep_seconds:20000+i,readiness_score:90-i,
+        body_battery_max:90-i,hrv_nightly_avg:65,sleep_stress_avg:30+i}));
+      VitalArcHealthDetail.open("findings");
+      const cards = [...document.querySelectorAll("#fh-detail .corr-card")];
+      check(cards.length===4 && cards[0].textContent.includes("Ters yönde") && cards[1].textContent.includes("11 eşleşme"),"Tepkilerde yön ve takvim");
+      check(cards[2].textContent.includes("sabit") && cards[3].textContent.includes("0 eşleşme"),"Sabit seri ve eksik şarj");
+      q("#fh-detail").close();
+      GarminProfile.resolveEffectiveCapabilities=()=>({hrv:false,body_battery:false});
+      check(reactionCards().includes("SpO₂") && !reactionCards().includes("Gece stresi"),"Alternatif ilişkiler");
+      check(!dailySummaryCards(state.biometrics[0]).includes("Kalan enerji 90") && !dailySummaryCards(state.biometrics[0]).includes("hava orta"),"Özette eksik enerji ve hava");
+      check(!sessionSummaryCard(state.activities[0]).includes("<em>"),"Seans adını kaçır");
+    } finally { GarminProfile.resolveEffectiveCapabilities=caps; }
     state.biometrics = backup;
     const strength = {...state.activities[0],activity_id:13,activity_type:"strength_training",muscle_heatmap:{"Core":80},splits:null};
     state.activities.push(strength);
@@ -179,6 +236,7 @@ module.exports = async page => {
     state.sessionWater = before.sessionWater;
     state.settings = {...state.settings,device_brand:"samsung"};
     VitalArcPlan.can = ()=>false;
+    check(!dailySummaryCards(state.biometrics[0]) && !sessionSummaryCard(state.activities[0]) && !reactionCards(),"Üyelik sınırı");
     renderWorkouts();
     check(!q("#fs-workouts").textContent.includes("77 / 100"),"Desteksiz hazırlık");
     switchWorkoutSubTab("plan");

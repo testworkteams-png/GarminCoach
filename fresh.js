@@ -349,6 +349,7 @@ window.VitalArcFresh = (() => {
         const date = shiftIsoDate(getIstanbulTodayIso(), i - 6);
         return `<span>${date.slice(8)}.${date.slice(5,7)}<b>${v == null ? "—" : Math.round(v)}</b></span>`;
       }).join("") + "</div>" +
+      dailySummaryCards(today) +
       (parts.length ? `<p>Kaynak · ${escapeHtml(source === "all" ? "Health Connect" : source || "Belirtilmemiş")} · ${escapeHtml(when)}</p>
         <b>Ölçümler ve ağırlıkları</b>` : "") + parts.map((c, i) =>
         `<p class="readiness-part">${escapeHtml(c.label)} <b>${inputs[i] == null ? "—" : escapeHtml(c.raw)}</b></p>`

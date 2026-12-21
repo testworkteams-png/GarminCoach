@@ -702,6 +702,17 @@ body:has(#cardio-detail[open],#measure-detail[open]) { overflow:hidden; }
 #cardio-detail :is(.btn, .bp-range-chip, .cardio-del-btn) { min-height:44px; white-space:normal; }
 #cardio-detail .cardio-del-btn { min-width:44px; }
 #cardio-detail .cardio-form :is(input,select) { min-width:0; width:100%; min-height:44px; background:var(--bg-card); color:var(--text); }
+#week-trend-pairs:not([hidden]) { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+#week-trend-pairs .chip { min-height:44px; white-space:normal; }
+#week-trend-pairs > strong { flex-basis:100%; color:var(--sea-muted); }
+html[data-family="fresh"] :is(.intel-card,.corr-card) {
+  min-width:0; background:var(--sea-card); color:var(--sea-ink); border:1px solid var(--sea-line);
+  font-size:.875rem; line-height:1.5; overflow-wrap:anywhere;
+}
+html[data-family="fresh"] .intel-card-head { flex-wrap:wrap; }
+#fresh-values .intel-card, #fs-workouts > .intel-card { margin:10px 0; }
+html[data-family="fresh"] .corr-card progress { display:block; width:100%; height:6px; margin:8px 0; accent-color:var(--sea-accent); }
+html[data-family="fresh"] .corr-card small { color:var(--sea-muted); }
 .measure-links { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
 .measure-links .btn { flex:1 1 auto; min-height:44px; }
 #measure-content .lab-card-head-right { max-width:100%; flex-wrap:wrap; }

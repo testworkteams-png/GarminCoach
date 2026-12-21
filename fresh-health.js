@@ -112,7 +112,8 @@ window.VitalArcHealthDetail = (() => {
       summary = "<p>Adımın yüksek olduğu grupta ortalama uyku "+(change ? Math.abs(change)+" dk daha "+(change>0?"uzun":"kısa") : "aynı")+" · grup başına "+count+" gece.</p>"+
         halves.map(g=>row(number(g.steps)+" adım",duration(g.sleep))+`<progress aria-label="Uyku süresi" max="${Math.max(1,...halves.map(h=>h.sleep))}" value="${Math.max(0,g.sleep)}"></progress>`).join("");
     }
-    return card("Adım ve ertesi sabahın uykusu",`<p>Son 30 gece · ${data.length} eşleşme</p>${summary}
+    const reactions = key === "findings" ? reactionCards(date) : "";
+    return (reactions ? card("Vücut tepkileri · 14 gün",reactions) : "") + card("Adım ve ertesi sabahın uykusu",`<p>Son 30 gece · ${data.length} eşleşme</p>${summary}
       <p>Önceki günün adım sayısına göre iki grubun ortalaması. Bu ilişki neden göstermez.</p>`)+
       "<details><summary>Gün gün karşılaştır</summary>"+data.map(x=>row(x.date,number(x.steps)+" adım · "+duration(x.sleep))).join("")+"</details>";
   }

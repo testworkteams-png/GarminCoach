@@ -237,7 +237,7 @@ window.VitalArcSport = (() => {
        </div>
        <div class="fs-wk-days" aria-label="Haftalık aktivite ritmi">${dayCells}</div>
        ${nextBanner}` + (ufuk ? picker : "") + (selectedDay ? btn("day", fmtDateDmy(selectedDay) + " · Haftaya dön") : "") + (emptyWeek ? "" : sessions(shown))) +
-      insights(week, acts);
+      (shown.length ? sessionSummaryCard(shown[0]) : "") + insights(week, acts);
   }
 
   function plan(acts) {

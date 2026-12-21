@@ -1189,6 +1189,7 @@
 
           <section id="ufuk-week-pair" class="card ufuk-only hidden">
             <h3>Birlikte değişim</h3>
+            <div id="week-trend-pairs" hidden></div>
             <div class="builder-controls">
               <label class="builder-field">İlk ölçüm<select id="ufuk-first" class="builder-select"></select></label>
               <label class="builder-field">İkinci ölçüm<select id="ufuk-second" class="builder-select"></select></label>
@@ -3041,13 +3042,9 @@
       <section data-measure="trend" data-title="Trend Lab" hidden>
         <div class="card-header">
           <div>
-            <div class="card-sub">Kişisel baz koridorlarıyla geçmiş seri analizi</div>
+            <div class="card-sub" id="trend-period"></div>
           </div>
-          <div class="chip-group" id="lab-trend-chips">
-            <button class="chip active" data-trend-mode="hrv" data-on-click="switchTrendMode('hrv', this)">HRV &amp; RHR</button>
-            <button class="chip" data-trend-mode="readiness" data-on-click="switchTrendMode('readiness', this)">Hazırlık &amp; Uyku</button>
-            <button class="chip" data-trend-mode="steps" data-on-click="switchTrendMode('steps', this)">Adım &amp; Stres</button>
-          </div>
+          <div class="chip-group" id="lab-trend-chips"></div>
         </div>
         <div class="chart-wrap">
           <canvas id="hrvRhrChart"></canvas>
@@ -3063,14 +3060,7 @@
         <div class="intel-grid-3" id="active-intel-3x"></div>
       </section>
       <section data-measure="correlation" data-title="Vücut Tepkileri" hidden>
-        <div class="card-header">
-          <div>
-            <div class="card-sub pro-only">Son günlerdeki verilerine göre uyku, enerji, stres ve adımlarının birbirine gerçek etkisi</div>
-            <div class="card-sub fresh-only">Aynı takvim aralığındaki ölçümler arasındaki ilişkiler</div>
-          </div>
-          <span class="badge badge-ok mono" id="corr-sample-badge">-- günlük veri</span>
-        </div>
-        <div class="corr-grid" id="correlation-matrix-grid"></div>
+        <div id="correlation-matrix-grid"></div>
       </section>
       <section data-measure="hr" data-title="Canlı Nabız &amp; Dinlenik Nabız" hidden>
         <div class="card-header">
