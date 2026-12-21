@@ -1029,6 +1029,26 @@ const fs = require("node:fs");
           const bbTag = document.querySelector('#hle-overlay .ufuk-vm-locked-row[data-vm-key="bb"] .ufuk-vm-top-tag');
           check(sleepTag?.textContent === "Üst halkada" && bbTag?.textContent === "Üst halkada", "v443 Üst halkada kilitli rozet");
           check(!document.querySelector('#hle-overlay .ufuk-vm-avail-row[data-vm-key="sleep"]'), "v443 sleep + Ekle olarak görünmez");
+          // v444 · 6 veya 4 seçiliyken halkaya alınan veri aşağıdan çıkan halkayla yer değiştirir, sayı korunur
+          document.querySelector('#hle-overlay [data-hl-act="vital-count"][data-hl-key="6"]').click();
+          const vmKeys = () => [...document.querySelectorAll("#hle-overlay #ufuk-vm-list .ufuk-vm-row")].map((el) => el.getAttribute("data-vm-key"));
+          const sixBefore = vmKeys();
+          check(sixBefore.length === 6 && sixBefore.includes("today_live"), "v444 6 ölçüm seçili ve today_live listede");
+          const stepSlot = sixBefore.indexOf("today_live");
+          document.querySelector('#hle-overlay [data-hl-act="ring"][data-hl-key="today_live"]').click();
+          const sixAfter = vmKeys();
+          check(sixAfter.length === 6, "v444 6 ölçüm sayısı korunur (5'e düşmez)");
+          check(!sixAfter.includes("today_live") && sixAfter[stepSlot] === "sleep", "v444 halkadan çıkan sleep tam Adım yerine geçer");
+          // 4 seçiliyken de sayı korunur ve halkayla çakışmaz
+          document.querySelector('#hle-overlay [data-hl-act="vital-count"][data-hl-key="4"]').click();
+          const fourBefore = vmKeys();
+          check(fourBefore.length === 4, "v444 4 ölçüm seçili");
+          const swapTarget = fourBefore.find((k) => ["hrv", "stress", "sleep", "bb"].includes(k));
+          check(Boolean(swapTarget), "v444 4 ölçümde takas adayı var");
+          document.querySelector(`#hle-overlay [data-hl-act="ring"][data-hl-key="${swapTarget}"]`).click();
+          const fourAfter = vmKeys();
+          const activeRingKeys = [...document.querySelectorAll('#hle-overlay .ufuk-ring-chip.is-on[data-hl-key]')].map((el) => el.getAttribute("data-hl-key"));
+          check(fourAfter.length === 4 && !fourAfter.some((k) => activeRingKeys.includes(k)), "v444 4 ölçüm sayısı korunur ve tekrar yok");
           // Kartlar sekmesi tek satır switch
           document.querySelector('#hle-overlay [data-pane="cards"]').click();
           check(document.querySelectorAll("#hle-overlay .ufuk-card-row .ufuk-switch").length >= 3, "v443 Kartlar aç/kapa anahtarları");

@@ -136,7 +136,7 @@
       if (isUfuk()) {
         const rings = getUfukRings(s);
         const selected = Array.isArray(l?.ufuk_vitals) && l.ufuk_vitals.length ? l.ufuk_vitals : null;
-        profile = { ...profile, vitalKeys: selected ? fitVitals(selected, true, rings) : ufukDefaultVitals(s, rings) };
+        profile = { ...profile, vitalKeys: selected ? fitVitals(selected, true, rings, selected.length) : ufukDefaultVitals(s, rings) };
       } else {
         const selected = l?.fresh_vitals || l?.vitals;
         profile = { ...profile, vitalKeys: fitVitals(selected?.length ? selected : profile.vitalKeys?.slice(0,4)) };
@@ -260,15 +260,17 @@
     const l = layout(s);
     return cleanRings(Array.isArray(l?.ufuk_rings) && l.ufuk_rings.length ? l.ufuk_rings : UFUK_DEFAULT_RINGS, s);
   }
-  // Seçimi desteklenenlerle sınırlar, Horizon'da halkadaki verileri hariç tutar, eksikse 4'e tamamlar.
-  function fitVitals(list, horizonMode = false, excludeRings = null) {
+  // Seçimi desteklenenlerle sınırlar, Horizon'da halkadaki verileri hariç tutar, eksikse hedef sayıya (4–6) tamamlar.
+  function fitVitals(list, horizonMode = false, excludeRings = null, minCount = 4) {
+    const maxCount = window.VitalArcFresh?.active() ? 6 : 4;
+    const target = Math.min(maxCount, Math.max(4, Number(minCount) || 4));
     const ex = horizonMode ? new Set(Array.isArray(excludeRings) ? excludeRings : getUfukRings()) : null;
     const out = (Array.isArray(list) ? list : [])
       .filter((k, i, a) => VIT_KEYS.includes(k) && vitalSupported(k) && (!ex || !ex.has(k)) && a.indexOf(k) === i)
-      .slice(0, window.VitalArcFresh?.active() ? 6 : 4);
+      .slice(0, maxCount);
     const fill = horizonMode ? UFUK_FILL_ORDER : ["sleep", "hr", "today_live", "hrv", "resp_spo2", "bb", "stress", "bp"];
     for (const k of fill) {
-      if (out.length >= 4) break;
+      if (out.length >= target) break;
       if (!out.includes(k) && vitalSupported(k) && (!ex || !ex.has(k))) out.push(k);
     }
     return out;
@@ -295,7 +297,7 @@
       hidden: Array.isArray(l?.hidden) ? l.hidden.filter((k) => SEC_KEYS.includes(k)) : [],
       rings,
       vitals: isUfuk()
-        ? (favorites ? fitVitals(favorites, true, rings) : ufukDefaultVitals(s, rings))
+        ? (favorites ? fitVitals(favorites, true, rings, favorites.length) : ufukDefaultVitals(s, rings))
         : fitVitals(favorites?.length ? favorites : prof.vitalKeys?.slice(0,4)),
       widgets: Array.isArray(l?.widgets) ? l.widgets.slice() : null,
       ribbon: l?.ribbon === "compact" ? "compact" : null,
@@ -400,7 +402,7 @@
           <span class="ufuk-ring-chip is-locked" aria-label="Hazırlık sabit">🔒 Hazırlık</span>
           ${ringChips}
         </div>
-        <p class="ufuk-ring-picker-note">Halkaya aldığın veri aşağıdaki ölçümlerde otomatik gizlenir (sıfır tekrar).</p>
+        <p class="ufuk-ring-picker-note">Halkaya aldığın veri aşağıda tekrarlanmaz; seçiliyse otomatik yer değiştirir.</p>
       </section>
       <div class="ufuk-vm-intro">
         <p>Ana ekrandaki kart sayısını ve sırasını düzenle.</p>
@@ -541,7 +543,7 @@
     if (!sb || !uid) throw new Error("Oturum bulunamadı.");
     if (!restore && value && isUfuk()) {
       const rings = cleanRings(value.rings || getUfukRings());
-      value = { ...value, ufuk_rings: rings, ufuk_vitals: fitVitals(value.vitals, true, rings), fresh_vitals: layout(settings())?.fresh_vitals ?? null, vitals: layout(settings())?.vitals ?? null };
+      value = { ...value, ufuk_rings: rings, ufuk_vitals: fitVitals(value.vitals, true, rings, value.vitals?.length), fresh_vitals: layout(settings())?.fresh_vitals ?? null, vitals: layout(settings())?.vitals ?? null };
     } else if (!restore && value && window.VitalArcFresh?.active()) {
       value = { ...value, fresh_vitals: value.vitals, vitals: layout(settings())?.vitals ?? null, ...(layout(settings())?.ufuk_vitals ? { ufuk_vitals: layout(settings()).ufuk_vitals } : {}), ...(layout(settings())?.ufuk_rings ? { ufuk_rings: layout(settings()).ufuk_rings } : {}) };
     } else if (!restore && value) {
@@ -645,17 +647,43 @@
         d.vitals = fitVitals(p.vitals || prof.vitalKeys?.slice(0,4) || ["sleep", "hrv", "bb", "today_live"]);
       }
     } else if (act === "ring" && isUfuk() && UFUK_RING_OPTIONS.includes(key) && vitalSupported(key)) {
-      const cur = Array.isArray(d.rings) ? d.rings.slice() : getUfukRings();
-      if (cur.includes(key)) {
-        if (cur.length > 1) d.rings = cur.filter((k) => k !== key);
-      } else if (cur.length < 2) {
-        d.rings = [...cur, key];
+      const prevRings = Array.isArray(d.rings) ? d.rings.slice() : getUfukRings();
+      const prevVitals = Array.isArray(d.vitals) ? d.vitals.slice() : [];
+      const targetCount = Math.min(6, Math.max(4, prevVitals.length));
+      let nextRings = prevRings;
+      if (prevRings.includes(key)) {
+        if (prevRings.length > 1) nextRings = prevRings.filter((k) => k !== key);
+      } else if (prevRings.length < 2) {
+        nextRings = [...prevRings, key];
       } else {
-        d.rings = [cur[1], key];
+        nextRings = [prevRings[1], key];
       }
-      d.vitals = fitVitals(d.vitals, true, d.rings);
+      const dropped = prevRings.filter((k) => !nextRings.includes(k));
+      const added = nextRings.filter((k) => !prevRings.includes(k));
+      d.rings = nextRings;
+      const nextVitals = prevVitals.slice();
+      let swappedIn = null;
+      if (added.length === 1 && nextVitals.includes(added[0])) {
+        const movedUp = added[0];
+        const slotIdx = nextVitals.indexOf(movedUp);
+        const nextRingSet = new Set(nextRings);
+        const rep =
+          dropped.find((k) => VIT_KEYS.includes(k) && vitalSupported(k) && !nextRingSet.has(k) && !nextVitals.includes(k)) ||
+          UFUK_FILL_ORDER.find((k) => VIT_KEYS.includes(k) && vitalSupported(k) && !nextRingSet.has(k) && !nextVitals.includes(k)) ||
+          null;
+        if (rep) {
+          nextVitals[slotIdx] = rep;
+          swappedIn = rep;
+        } else {
+          nextVitals.splice(slotIdx, 1);
+        }
+      }
+      d.vitals = fitVitals(nextVitals, true, d.rings, targetCount);
       d.preset = null;
       haptic("light");
+      if (added.length === 1 && swappedIn) {
+        C().toast?.(`${vitalLabel(added[0])} üst halkaya alındı · ${vitalLabel(swappedIn)} ölçümlere taşındı.`);
+      }
     } else if (act === "toggle") {
       d.hidden = d.hidden.includes(key) ? d.hidden.filter((k) => k !== key) : [...d.hidden, key];
       d.preset = null;
