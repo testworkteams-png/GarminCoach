@@ -149,11 +149,11 @@ jobs:
           if colors_path.exists():
               txt = colors_path.read_text(encoding="utf-8")
               if 'name="notif_accent"' not in txt:
-                  txt = txt.replace("</resources>", '    <color name="notif_accent">#00E5FF</color>\n</resources>')
+                  txt = txt.replace("</resources>", '    <color name="notif_accent">#7CE0C6</color>\n</resources>')
               colors_path.write_text(txt, encoding="utf-8")
           else:
               colors_path.write_text(
-                  '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="notif_accent">#00E5FF</color>\n</resources>\n',
+                  '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="notif_accent">#7CE0C6</color>\n</resources>\n',
                   encoding="utf-8",
               )
           PY
@@ -661,6 +661,13 @@ jobs:
                   return prefs(ctx).getString(KEY_FCM_TOKEN, "");
               }
 
+              private static final String UFUK_MINT = "#7CE0C6";
+              private static final String CRITICAL_RED = "#EF5A60";
+
+              private static int channelColor(String channel) {
+                  return Color.parseColor(CHANNEL_CRITICAL.equals(channel) ? CRITICAL_RED : UFUK_MINT);
+              }
+
               public static void ensureChannels(Context ctx) {
                   if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
                   NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -675,17 +682,17 @@ jobs:
                   }
                   blocked.removeAll(legacyOpen); // raporlar: iki eski kanaldan biri açıksa açık kalır
                   createChannel(ctx, nm, CHANNEL_CRITICAL, "Kritik sağlık uyarıları", "Çok yüksek tansiyon ve kritik ikazlar · belirgin ses, uzun titreşim",
-                      NotificationManager.IMPORTANCE_HIGH, R.raw.va_critical, new long[]{0, 400, 200, 400, 200, 700}, "#EF5A60", false);
+                      NotificationManager.IMPORTANCE_HIGH, R.raw.va_critical, new long[]{0, 400, 200, 400, 200, 700}, CRITICAL_RED, false);
                   createChannel(ctx, nm, CHANNEL_MEDICATIONS, "İlaç hatırlatıcıları", "İlaç ve takviye doz zamanı · iki notalı zil",
-                      NotificationManager.IMPORTANCE_HIGH, R.raw.va_meds, new long[]{0, 250, 150, 250}, "#38BDF8", blocked.contains(CHANNEL_MEDICATIONS));
+                      NotificationManager.IMPORTANCE_HIGH, R.raw.va_meds, new long[]{0, 250, 150, 250}, UFUK_MINT, blocked.contains(CHANNEL_MEDICATIONS));
                   createChannel(ctx, nm, CHANNEL_REMINDERS, "Ölçümler ve hatırlatıcılar", "Tansiyon ölçümü, sağlık uyarısı, tartı · yumuşak tek ton",
-                      NotificationManager.IMPORTANCE_DEFAULT, R.raw.va_measure, new long[]{0, 120}, "#38BDF8", blocked.contains(CHANNEL_REMINDERS));
+                      NotificationManager.IMPORTANCE_DEFAULT, R.raw.va_measure, new long[]{0, 120}, UFUK_MINT, blocked.contains(CHANNEL_REMINDERS));
                   createChannel(ctx, nm, CHANNEL_CHALLENGE, "Mücadele", "Geçilme, dürtme ve alkış · kısa ses",
-                      NotificationManager.IMPORTANCE_DEFAULT, R.raw.va_challenge, new long[]{0, 60, 80, 60}, "#D4943A", false);
+                      NotificationManager.IMPORTANCE_DEFAULT, R.raw.va_challenge, new long[]{0, 60, 80, 60}, UFUK_MINT, false);
                   createChannel(ctx, nm, CHANNEL_WORKOUTS, "Raporlar ve özetler", "Sabah, haftalık, aylık, antrenman raporu ve AI özeti · sessiz, tepside",
-                      NotificationManager.IMPORTANCE_LOW, 0, null, "#00E5FF", blocked.contains(CHANNEL_WORKOUTS));
+                      NotificationManager.IMPORTANCE_LOW, 0, null, UFUK_MINT, blocked.contains(CHANNEL_WORKOUTS));
                   createChannel(ctx, nm, CHANNEL_APP_UPDATES, "Uygulama güncellemeleri", "Yeni VitalArc Android sürümü · sessiz",
-                      NotificationManager.IMPORTANCE_LOW, 0, null, "#D4943A", blocked.contains(CHANNEL_APP_UPDATES));
+                      NotificationManager.IMPORTANCE_LOW, 0, null, UFUK_MINT, blocked.contains(CHANNEL_APP_UPDATES));
                   for (String[] m : LEGACY_CHANNELS) {
                       try { nm.deleteNotificationChannel(m[0]); } catch (Throwable ignored) {}
                   }
@@ -739,7 +746,7 @@ jobs:
                   else return false;
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, ch)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
-                      .setColor(Color.parseColor("#D4943A"))
+                      .setColor(channelColor(ch))
                       .setContentTitle("Ses denemesi · " + title)
                       .setContentText("Bu türdeki bildirimler böyle duyulur. Telefon ayarından değiştirebilirsin.")
                       .setAutoCancel(true)
@@ -925,7 +932,7 @@ jobs:
                           i.putExtra("short_body", it.optString("body", ""));
                           i.putExtra("full_body", it.optString("body", ""));
                           i.putExtra("summary_text", "Hatırlatma");
-                          i.putExtra("color", "#D4943A");
+                          i.putExtra("color", UFUK_MINT);
                           i.putExtra("route_json", it.optString("route", "{}"));
                           i.putExtra("notification_id", "");
                           scheduleSingleAlarm(ctx, am, FRESH_ALARM_BASE_ID + idx, it.optLong("at", 0L), i);
@@ -944,7 +951,7 @@ jobs:
                   if (pc == null || pc[0] == null || pc[0].isEmpty()) return;
                   NotificationCompat.Builder pub = new NotificationCompat.Builder(ctx, channel)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
-                      .setColor(Color.parseColor("#D4943A"))
+                      .setColor(channelColor(channel))
                       .setContentTitle(pc[0])
                       .setContentText(pc[1] != null ? pc[1] : "");
                   b.setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(pub.build());
@@ -962,7 +969,7 @@ jobs:
                   int summaryId = GROUP_SUMMARY_BASE_ID + (Math.abs(group.hashCode()) % 50);
                   NotificationCompat.Builder s = new NotificationCompat.Builder(ctx, ch)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
-                      .setColor(Color.parseColor("#D4943A"))
+                      .setColor(channelColor(ch))
                       .setContentTitle("VitalArc")
                       .setGroup(group)
                       .setGroupSummary(true)
@@ -995,7 +1002,7 @@ jobs:
 
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_AI_INSIGHTS)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
-                      .setColor(Color.parseColor("#00E5A3"))
+                      .setColor(Color.parseColor(UFUK_MINT))
                       .setContentTitle(safeTitle)
                       .setContentText(safeShort)
                       .setStyle(new NotificationCompat.BigTextStyle()
@@ -1089,7 +1096,7 @@ jobs:
 
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_MEDICATIONS)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
-                      .setColor(Color.parseColor("#38BDF8"))
+                      .setColor(Color.parseColor(UFUK_MINT))
                       .setContentTitle(title)
                       .setContentText(shortSb.toString())
                       .setStyle(new NotificationCompat.BigTextStyle()
@@ -1107,13 +1114,15 @@ jobs:
                   notifyGrouped(ctx, notifId, b, CHANNEL_MEDICATIONS, false);
               }
 
-              private static int parseColorOrDefault(String hex, String fallback) {
+              // Eski sunucu renkleri rutin bildirimlerde kullanılmaz. Tansiyon rengi ölçüm sınıfını taşır.
+              private static int notificationColor(String channel, String type, String hex) {
+                  if (!"BP_READING".equals(type) && !"BP_REMEASURE".equals(type)) return channelColor(channel);
                   try {
                       if (hex != null && hex.trim().startsWith("#")) {
                           return Color.parseColor(hex.trim());
                       }
                   } catch (Throwable ignored) {}
-                  return Color.parseColor(fallback);
+                  return channelColor(channel);
               }
 
               public static void showWorkoutReportNotification(
@@ -1140,7 +1149,7 @@ jobs:
 
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_WORKOUTS)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
-                      .setColor(parseColorOrDefault(colorHex, "#00E5FF"))
+                      .setColor(Color.parseColor(UFUK_MINT))
                       .setContentTitle(safeTitle)
                       .setContentText(safeShort)
                       .setStyle(new NotificationCompat.BigTextStyle()
@@ -1179,7 +1188,7 @@ jobs:
 
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_WORKOUTS)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
-                      .setColor(parseColorOrDefault(colorHex, "#00E5FF"))
+                      .setColor(Color.parseColor(UFUK_MINT))
                       .setContentTitle(safeTitle)
                       .setContentText(safeShort)
                       .setStyle(new NotificationCompat.BigTextStyle()
@@ -1219,7 +1228,7 @@ jobs:
 
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, ch)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
-                      .setColor(parseColorOrDefault(colorHex, "#00E5FF"))
+                      .setColor(notificationColor(ch, type, colorHex))
                       .setContentTitle(safeTitle)
                       .setContentText(safeShort)
                       .setStyle(new NotificationCompat.BigTextStyle()
@@ -1317,7 +1326,7 @@ jobs:
 
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_REMINDERS)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
-                      .setColor(Color.parseColor("#38BDF8"))
+                      .setColor(Color.parseColor(UFUK_MINT))
                       .setContentTitle(safeTitle)
                       .setContentText(safeShort)
                       .setStyle(new NotificationCompat.BigTextStyle()
@@ -1389,7 +1398,7 @@ jobs:
 
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_APP_UPDATES)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
-                      .setColor(Color.parseColor("#D4943A"))
+                      .setColor(Color.parseColor(UFUK_MINT))
                       .setContentTitle(safeTitle)
                       .setContentText(safeShort)
                       .setStyle(new NotificationCompat.BigTextStyle().bigText(safeFull).setBigContentTitle(safeTitle).setSummaryText("Uygulama Güncellemesi"))
@@ -1440,7 +1449,7 @@ jobs:
                   String vn = versionName != null && !versionName.isEmpty() ? " v" + versionName : "";
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_APP_UPDATES)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
-                      .setColor(Color.parseColor("#D4943A"))
+                      .setColor(Color.parseColor(UFUK_MINT))
                       .setContentTitle("VitalArc" + vn + " indiriliyor")
                       .setContentText(percent >= 0 ? "%" + percent : "Bağlanıyor...")
                       .setOngoing(true)
@@ -1468,7 +1477,7 @@ jobs:
                           .build();
                       NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_APP_UPDATES)
                           .setSmallIcon(R.drawable.ic_stat_garmincoach)
-                          .setColor(Color.parseColor("#D4943A"))
+                          .setColor(Color.parseColor(UFUK_MINT))
                           .setContentTitle("VitalArc" + vn + " kurulmaya hazır")
                           .setContentText("Telefonda dokun ve kurulumu onayla.")
                           .setStyle(new NotificationCompat.BigTextStyle().bigText(
@@ -1592,7 +1601,7 @@ jobs:
                       int confirmId = (Math.abs(notifId) % 900000) + 900000;
                       NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, channelId)
                           .setSmallIcon(R.drawable.ic_stat_garmincoach)
-                          .setColor(Color.parseColor("#00E5FF"))
+                          .setColor(Color.parseColor(UFUK_MINT))
                           .setContentTitle(title)
                           .setContentText(message)
                           .setLocalOnly(true)
@@ -7504,7 +7513,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease
 
-      - name: Verify APK signature
+      - name: Verify APK signature and Health Connect route permission
         run: |
           APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
           if [ ! -f "$APK_PATH" ]; then
@@ -7517,6 +7526,7 @@ jobs:
             exit 1
           fi
           "$APKSIGNER" verify --verbose --print-certs "$APK_PATH"
+          "${APKSIGNER%/*}/aapt" dump permissions "$APK_PATH" | grep -F "android.permission.health.READ_EXERCISE_ROUTES"
           rm -f android/app/release-keystore.p12
 
       - name: Copy APK artifact
