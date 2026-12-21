@@ -443,6 +443,41 @@ function restoreTabScroll(target, y) {
   );
 }
 
+// v480 — Açılır kart veya <details> kullanıcı dokunuşuyla açıldığında açılan kısım ekranın altında kalıyorsa
+// sayfa yumuşakça kayar; başlık (dokunulan düğme) üst şeridin altında görünür kalır, alt menünün arkasına girmez.
+function revealExpanded(anchor, region) {
+  if (!anchor?.isConnected || !region?.isConnected || !region.closest(".tab-panel")) return;
+  const ribbon = document.getElementById("telemetry-ribbon");
+  const rPos = ribbon && getComputedStyle(ribbon).position;
+  const topLimit = (rPos === "sticky" || rPos === "fixed" ? ribbon.getBoundingClientRect().bottom : 0) + 8;
+  const nav = document.querySelector(".mobile-nav");
+  const navTop = nav && getComputedStyle(nav).display !== "none" ? nav.getBoundingClientRect().top : innerHeight;
+  const bottomLimit = Math.min(innerHeight, navTop) - 12;
+  const overflow = region.getBoundingClientRect().bottom - bottomLimit;
+  const room = anchor.getBoundingClientRect().top - topLimit;
+  const delta = Math.min(overflow, room);
+  if (delta > 4) window.scrollBy({ top: delta, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+
+function setupRevealOnExpand() {
+  let userTapAt = 0;
+  document.addEventListener("click", (ev) => {
+    userTapAt = Date.now();
+    const btn = ev.target.closest?.("[aria-controls]");
+    if (!btn) return;
+    // Açılış geçişi (--ufuk-t-acc 240 ms) bitince son boyutla ölçülür.
+    setTimeout(() => {
+      if (btn.getAttribute("aria-expanded") !== "true") return;
+      revealExpanded(btn, document.getElementById((btn.getAttribute("aria-controls") || "").split(" ")[0]));
+    }, 280);
+  });
+  document.addEventListener("toggle", (ev) => {
+    const d = ev.target;
+    if (d?.tagName !== "DETAILS" || !d.open || Date.now() - userTapAt > 600) return;
+    setTimeout(() => revealExpanded(d.querySelector("summary") || d, d), 280);
+  }, true);
+}
+
 // v157 — Sekme geçiş yönü için sıra: alt menü sırası, ardından profil menüsü sekmeleri.
 const TAB_VT_ORDER = ["dashboard", "workouts", "health", "bp", "body", "challenge", "me", "weekly", "archive", "settings", "admin"];
 let tabVtSeq = 0;
@@ -12220,6 +12255,7 @@ document.addEventListener("DOMContentLoaded", () => {
   applyChartDesignDefaults();
   initChartScrub();
   setupTabs();
+  setupRevealOnExpand();
   startIstanbulClock();
   initPullToRefresh();
   initCapacitorBackButton();
