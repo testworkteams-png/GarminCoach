@@ -110,9 +110,9 @@ window.VitalArcSport = (() => {
     }
     return `<span class="ufuk-sport-edge" data-art="${kind}" data-tone="${tone}" aria-hidden="true"><svg viewBox="0 0 120 76" preserveAspectRatio="xMidYMid meet" fill="none" stroke-linecap="round" stroke-linejoin="round">${body}</svg></span>`;
   };
-  const sessions = items => {
+  const sessions = (items, annual = false) => {
     const ufuk = isUfuk();
-    if (ufuk && items.length) window.ensureMissingRoutePreviews?.(items);
+    if (ufuk && !annual && items.length) window.ensureMissingRoutePreviews?.(items);
     return items.map(a => {
       const pts = window.getActivityRoutePoints ? window.getActivityRoutePoints(a) : (a.route_preview || a.time_series?.route);
       const mini = window.renderMiniRouteSvg?.(pts, ufuk ? { edge: true } : null) || "";
@@ -602,36 +602,28 @@ window.VitalArcSport = (() => {
     </section>`;
   }
 
-  function ufukYearlyRhythm(end) {
-    const bioAll = (state.biometrics || []).filter(r => r && r.log_date);
-    const actsAll = (state.activities || []).filter(a => a && a.start_time_local);
-    let yr = String(end).slice(0, 4);
-    if (bioAll.filter(r => String(r.log_date).slice(0, 4) === yr).length < 3) {
-      const years = [...bioAll.map(r => String(r.log_date).slice(0, 4)), ...actsAll.map(a => String(day(a)).slice(0, 4))].filter(Boolean).sort();
-      if (years.length) yr = years[years.length - 1];
-    }
-    const bio = bioAll.filter(r => String(r.log_date).slice(0, 4) === yr);
-    const acts = actsAll.filter(a => String(day(a)).slice(0, 4) === yr);
+  function ufukYearlyRhythm({end, days:bio, acts}) {
+    const yr = end.slice(0,4);
     if (!bio.length && !acts.length) {
       return `<section class="fm-card ufuk-yr-card" data-ufuk-prop="115">
-        <div class="ufuk-ev-kicker">Geçen yıl · ${esc(yr)}</div>
+        <div class="ufuk-ev-kicker">Bu yıl · ${esc(yr)}</div>
         <h3>Yılın ritmi</h3>
         <p class="ufuk-ev-note">Yıllık ritim için en az bir ölçüm veya seans gerekli.</p>
       </section>`;
     }
     const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
-    const monthTotals = Array(12).fill(0);
+    const monthTotals = Array(12).fill(null);
     const goalSteps = getUserGoals().stepsBase || 10000;
     const sources = new Set();
     const goalDays = [], activeDays = [];
     for (const r of bio) {
       const m = Number(String(r.log_date).slice(5, 7)) - 1;
-      if (known(r.steps) && Number(r.steps) > 0 && m >= 0 && m < 12) {
-        monthTotals[m] += Number(r.steps);
-        activeDays.push(String(r.log_date).slice(0, 10));
+      if (known(r.steps) && m >= 0 && m < 12) {
+        monthTotals[m] = (monthTotals[m] ?? 0) + Number(r.steps);
+        if (Number(r.steps) > 0) activeDays.push(String(r.log_date).slice(0, 10));
         if (Number(r.steps) >= goalSteps) goalDays.push(String(r.log_date).slice(0, 10));
       }
-      const fs = extra(r).field_sources;
+      const fs = r.field_sources;
       if (fs && typeof fs === "object") {
         Object.values(fs).forEach(entry => (entry?.s || []).forEach(src => { const l = activitySourceLabel(src); if (l) sources.add(l); }));
       }
@@ -665,7 +657,7 @@ window.VitalArcSport = (() => {
     const topSport = [...sportMap.entries()].sort((a, b) => b[1].count - a[1].count)[0] || null;
     const bars = monthTotals.map((val, i) => {
       const h = maxMonth > 0 ? Math.max(val > 0 ? 8 : 2, Math.round((val / maxMonth) * 100)) : 2;
-      return `<div class="ufuk-yr-col${i === bestMonthIdx ? " is-best" : ""}" title="${MONTHS[i]}: ${num(val, " adım")}"><i style="height:${h}%"></i><span>${MONTHS[i]}</span></div>`;
+      return `<div class="ufuk-yr-col${i === bestMonthIdx ? " is-best" : ""}" title="${MONTHS[i]}: ${val == null ? "Kayıt yok" : num(val, " adım")}"><i style="height:${h}%"></i><span>${MONTHS[i]}</span></div>`;
     }).join("");
     const srcHtml = sources.size ? `<div class="ufuk-yr-sources">${[...sources].map(s => `<span>${esc(s)}</span>`).join("")}</div>` : "";
     return `<section class="fm-card ufuk-yr-card" data-ufuk-prop="115">
@@ -681,7 +673,7 @@ window.VitalArcSport = (() => {
     </section>`;
   }
 
-  function report() {
+  function report(annual) {
     restoreCoach();
     const mode = state.ceoMode || "daily";
     if (mode!=="daily" || !ai("daily_ai") || (coachView==="coach-question-input" && !ai("ai_coach"))) coachView="";
@@ -696,15 +688,15 @@ window.VitalArcSport = (() => {
       box.innerHTML = card("Dönem karşılaştırması","Uzun geçmiş Plus ve Pro paketlerinde açılır.");
       return;
     }
-    const end = today();
-    const from = mode==="yearly"?end.slice(0,4)+"-01-01":mode==="monthly"?end.slice(0,7)+"-01":mode==="weekly"?getMondayOfWeekIso(end):end;
+    const end = annual?.end || today();
+    const from = annual?.from || (mode==="monthly"?end.slice(0,7)+"-01":mode==="weekly"?getMondayOfWeekIso(end):end);
     const prior = shiftIsoDate(from,-1);
-    const start = mode==="yearly"?prior.slice(0,4)+"-01-01":mode==="monthly"?prior.slice(0,7)+"-01":mode==="weekly"?shiftIsoDate(from,-7):prior;
+    const start = annual?.start || (mode==="monthly"?prior.slice(0,7)+"-01":mode==="weekly"?shiftIsoDate(from,-7):prior);
     const n = Math.round((Date.parse(end)-Date.parse(from))/86400000);
-    const until = [prior,shiftIsoDate(start,n)].sort()[0];
+    const until = annual?.until || [prior,shiftIsoDate(start,n)].sort()[0];
     const period = (first,last) => (state.biometrics||[]).filter(r=>r.log_date>=first && r.log_date<=last);
-    const cur = period(from,end), prev = period(start,until);
-    const acts = state.activities.filter(a=>day(a)>=from && day(a)<=end);
+    const cur = annual?.days || period(from,end), prev = annual?.previous || period(start,until);
+    const acts = annual?.acts || state.activities.filter(a=>day(a)>=from && day(a)<=end);
     const range = (f,t)=>fmtDateDmy(f)+(f===t?"":" – "+fmtDateDmy(t));
     const metrics = [["steps","Adım",""],["sleep_seconds","Uyku",""],["rhr","Dinlenik nabız"," bpm"],["hrv_nightly_avg","Gece HRV"," ms"]];
     let highlight = "";
@@ -712,7 +704,9 @@ window.VitalArcSport = (() => {
       const fmt = v=>key==="sleep_seconds"?duration(v):num(v,unit);
       const a = cur.filter(r=>known(r[key])), b = prev.filter(r=>known(r[key]));
       const previousDays = new Map(b.map(r=>[r.log_date,r]));
-      const matched = a.map(r=>[r,previousDays.get(shiftIsoDate(start,(Date.parse(r.log_date)-Date.parse(from))/86400000))]).filter(pair=>pair[1]);
+      const previousDate = date => annual ? start.slice(0,4)+date.slice(4)
+        : shiftIsoDate(start,(Date.parse(date)-Date.parse(from))/86400000);
+      const matched = a.map(r=>[r,previousDays.get(previousDate(r.log_date))]).filter(pair=>pair[1]);
       const left = average(matched.map(pair=>pair[0]),key), right = average(matched.map(pair=>pair[1]),key);
       const valid = matched.length>=(mode==="daily"?1:3);
       const daily = mode==="daily";  // v388 — Günde "ortak gün/dönem" dili yerine dünle kıyas.
@@ -720,14 +714,14 @@ window.VitalArcSport = (() => {
       if (!highlight && valid && left!==right) highlight = row(daily ? name : name+" · "+matched.length+" ortak gün",fmt(Math.abs(left-right))+" "+trend.toLocaleLowerCase("tr-TR"));
       const field = {steps:"steps",rhr:"rhr",sleep_seconds:"sleep",hrv_nightly_avg:"hrv"}[key];
       const sourceNames = r => {
-        const names = extra(r).field_sources?.[field]?.s;
+        const names = (r.field_sources || extra(r).field_sources)?.[field]?.s;
         return Array.isArray(names) ? names.map(activitySourceLabel).filter(Boolean).join(" + ") : "";
       };
       const byDay = matched.map(([x,y])=>row(range(x.log_date,x.log_date)+" / "+fmtDateDmy(y.log_date),fmt(x[key])+" / "+fmt(y[key]))).join("");
       const max = Math.max(1,...a.map(r=>r[key]));
       const graph = [...a].reverse().map(r=>row([fmtDateDmy(r.log_date),sourceNames(r)].filter(Boolean).join(" · "),fmt(r[key]))+`<progress aria-label="${name}" value="${Number(r[key])}" max="${max}"></progress>`).join("");
       return fold(name+" · "+fmt(average(a,key))+(daily ? "" : " · "+a.length+" gün")+(valid ? " · "+trend : ""),trend+
-        (valid?row(daily ? "Bugün / dün" : "Aynı sıra · "+matched.length+" gün",fmt(left)+" / "+fmt(right)):"")+
+        (valid?row(daily ? "Bugün / dün" : (annual ? "Aynı tarih · " : "Aynı sıra · ")+matched.length+" gün",fmt(left)+" / "+fmt(right)):"")+
         (graph?fold("Grafikte incele",graph+(byDay?fold("Gün gün karşılaştır",byDay):"")):"Kayıt yok."));
     }).join("");
     const sessionSummary = acts.length ? acts.length+" seans · "+duration(sum(acts,"duration_seconds")) : "Yüklü seans yok";
@@ -739,9 +733,10 @@ window.VitalArcSport = (() => {
       btn("coach","Ölçümler","fs-measures")+(ai("ai_coach")?btn("coach","Sohbet","coach-question-input"):"")+'<div id="fs-coach-panel"></div>'):"";
     box.innerHTML = (mode==="daily"?morning()+finding():"")+
       (isUfuk() && mode==="daily" ? ufukCoachEvidence() : "")+
-      (isUfuk() && mode==="yearly" ? ufukYearlyRhythm(end) : "")+
-      card(range(from,end),goalDays+highlight+`<strong>${sessionSummary}</strong>`+
-      (acts.length?fold("Yüklü seansları incele",sessions(acts)):"")+"<p>"+(mode==="daily" ? "Dünle karşılaştırma" : "Günlük ortalamalar · Önceki dönem "+range(start,until))+'</p><div id="fs-measures">'+comparisons+'</div>')+coach;
+      (isUfuk() && mode==="yearly" ? ufukYearlyRhythm(annual) : "")+
+      card(range(from,end),(annual ? row("Ölçüm kaydı",cur.length+" / "+(n+1)+" gün")+
+        row("Önceki yıl",prev.length+" kayıtlı gün") : "")+goalDays+highlight+`<strong>${sessionSummary}</strong>`+
+      (acts.length?fold(annual ? "Seansları incele" : "Yüklü seansları incele",sessions(acts,!!annual)):"")+"<p>"+(mode==="daily" ? "Dünle karşılaştırma" : "Günlük ortalamalar · Önceki dönem "+range(start,until))+'</p><div id="fs-measures">'+comparisons+'</div>')+coach;
     if (coachView) coachPane(coachView);
   }
 
@@ -868,7 +863,18 @@ window.VitalArcSport = (() => {
     }
     if (fs==="laps") el("wk-splits-card").scrollIntoView({block:"start"});
     if (fs==="session") {
-      if (b.closest("#rep-summary")) window.openProfileTab("workouts");
+      if (b.closest("#rep-summary")) {
+        if (state.ceoMode==="yearly" && !state.activities.some(a=>String(a.activity_id)===val)) {
+          const uid = state.auth.userId;
+          if (!uid || !can("history_extended")) return;
+          const {data,error} = await sb.from("activities").select(ACTIVITY_LIST_COLS)
+            .eq("user_id",uid).eq("activity_id",val).maybeSingle();
+          if (state.auth.userId!==uid || !can("history_extended") || !b.isConnected || !b.closest(".active") || state.ceoMode!=="yearly") return;
+          if (error || !data || data.user_id!==uid) return showToast("Seans yüklenemedi.");
+          if (!state.activities.some(a=>String(a.activity_id)===val)) state.activities.push(data);
+        }
+        window.openProfileTab("workouts");
+      }
       window.openWorkoutFromHub(val);
     }
     if (fs==="day") selectedDay = val===selectedDay ? "" : val;

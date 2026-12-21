@@ -88,6 +88,12 @@ async function run() {
       await page.waitForSelector('[data-vital="today_live"]',{timeout:5000});
       await page.waitForFunction(value=>document.querySelector('[data-vital="today_live"]')
         ?.textContent.includes(value),steps.toLocaleString("tr-TR"),{timeout:6000});
+      assert.ok(await page.evaluate(async () => {
+        const report = await loadAnnualReport(state.auth.userId, getIstanbulTodayIso());
+        return report.days.length+report.previous.length>0 &&
+          report.days.every(r=>r.log_date>=report.from && r.log_date<=report.end) &&
+          report.acts.every(a=>getIstanbulIsoForDate(a.start_time_local)>=report.from);
+      }),brand+" yıllık sorgu");
       if (visual) {
         const skip = page.locator("[data-ob-skip]:visible").first();
         if (await skip.isVisible()) await skip.click();

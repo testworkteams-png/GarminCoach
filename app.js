@@ -942,7 +942,6 @@ function renderTabContent(tab) {
   else if (tab === "weekly") {
     renderWeekly();
     if (state.ceoMode === "monthly") renderMonthly();
-    else if (state.ceoMode === "yearly") renderYearly();
     else if (state.ceoMode === "daily") {
       try { renderCustomCompareChart(); } catch (_) {}
     }
@@ -7848,7 +7847,7 @@ function repHm(sec) {
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 }
 
-function buildReportSummary(mode) {
+function buildReportSummary(mode, annual) {
   if (mode === "weekly") {
     const w = state.weekly;
     if (!w) return { empty: "Henüz haftalık rapor yok. Haftalık rapor her pazartesi sabahı hazırlanır." };
@@ -7908,9 +7907,8 @@ function buildReportSummary(mode) {
     };
   }
   if (mode === "yearly") {
-    const days = Array.isArray(state.biometrics) ? state.biometrics : [];
-    if (!days.length) return { empty: "Yıllık özet için henüz yeterli günlük veri yok." };
-    const acts = Array.isArray(state.activities) ? state.activities : [];
+    const {days, acts} = annual;
+    if (!days.length && !acts.length) return { empty: "Bu yıl için henüz kayıt yok." };
     const byMonth = new Map();
     for (const d of days) {
       const ym = String(d.log_date || "").slice(0, 7);
@@ -7943,7 +7941,7 @@ function buildReportSummary(mode) {
     const avgR = computeAvg(days.map((d) => d.readiness_score));
     const avgRhr = computeAvg(days.map((d) => d.rhr));
     return {
-      range: `Son ${months.length} ay · ${days.length} kayıtlı gün`,
+      range: `${fmtDateDmy(annual.from)} – ${fmtDateDmy(annual.end)} · ${days.length} kayıtlı gün`,
       kpis: [
         { l: "Hazırlık ort.", v: avgR != null ? Math.round(avgR) : "--", d: "", tone: "" },
         { l: "Antrenman", v: acts.length, d: "", tone: "" },
@@ -7979,11 +7977,56 @@ function buildReportSummary(mode) {
   };
 }
 
-function renderReportSummary() {
-  if (window.VitalArcFresh?.active()) return VitalArcSport.report();
+async function loadAnnualReport(uid, end) {
+  const year = Number(end.slice(0,4));
+  const from = year + "-01-01";
+  const start = (year - 1) + "-01-01";
+  const until = (year - 1) + (end.endsWith("-02-29") ? "-02-28" : end.slice(4));
+  const before = shiftIsoDate(end, 1);
+  const [rows, acts] = await Promise.all([
+    readHealthRows("daily_biometrics", uid, "log_date", {
+      columns: "user_id,log_date,steps,sleep_seconds,rhr,hrv_nightly_avg,readiness_score,sleep_score,vo2_max,active_kilocalories,field_sources:raw_payload->telemetry_extra->field_sources",
+      dateKey: "log_date", from: start, before
+    }),
+    readHealthRows("activities", uid, "activity_id", {
+      columns: "user_id,activity_id,activity_name,activity_type,start_time_local,duration_seconds,distance_meters,training_load,source_app",
+      dateKey: "start_time_local", from: from+"T00:00:00+03:00", before: before+"T00:00:00+03:00"
+    })
+  ]);
+  acts.sort((a,b) => Date.parse(b.start_time_local) - Date.parse(a.start_time_local));
+  return {from, end, start, until, acts, days:rows.filter(r=>r.log_date>=from).reverse(),
+    previous:rows.filter(r=>r.log_date<=until)};
+}
+
+let reportRequest = 0;
+async function renderReportSummary() {
+  const request = ++reportRequest;
   const box = document.getElementById("rep-summary");
   if (!box) return;
-  const s = buildReportSummary(state.ceoMode || "daily");
+  let annual;
+  if (state.ceoMode === "yearly") {
+    const uid = state.auth.userId;
+    const view = document.getElementById("ceo-yearly-view");
+    view.classList.add("hidden");
+    if (!state.auth.authenticated || !uid || !window.VitalArcPlan?.can("history_extended")) {
+      box.textContent = "Uzun geçmiş Plus ve Pro paketlerinde açılır.";
+      return;
+    }
+    box.textContent = "Yıllık kayıtlar kontrol ediliyor…";
+    const current = () => request === reportRequest && state.ceoMode === "yearly" &&
+      state.auth.authenticated && state.auth.userId === uid && VitalArcPlan.can("history_extended");
+    try {
+      annual = await loadAnnualReport(uid, getIstanbulTodayIso());
+    } catch {
+      if (current()) box.textContent = "Yıllık kayıtlar doğrulanamadı. Tekrar denemek için Yıl’a dokun.";
+      return;
+    }
+    if (!current()) return;
+    view.classList.remove("hidden");
+    renderYearly(annual);
+  }
+  if (window.VitalArcFresh?.active()) return VitalArcSport.report(annual);
+  const s = buildReportSummary(state.ceoMode || "daily", annual);
   if (s.empty) {
     box.innerHTML = `<div class="card rep-empty">${escapeHtml(s.empty)}</div>`;
     return;
@@ -8014,7 +8057,7 @@ document.addEventListener(
     if (ev.target?.id !== "rep-details" || !ev.target.open) return;
     // Kapalı <details> içindeki grafikler 0×0 çizilir; açılınca geçerli dönemi yeniden çiz.
     requestAnimationFrame(() => {
-      window.switchCeoMode(state.ceoMode || "daily");
+      if (state.ceoMode !== "yearly") window.switchCeoMode(state.ceoMode || "daily");
       Object.values(state.charts || {}).forEach((c) => {
         try {
           c?.resize?.();
@@ -8040,10 +8083,8 @@ window.switchCeoMode = function (mode) {
     renderWeekly();
   } else if (state.ceoMode === "monthly") {
     renderMonthly();
-  } else if (state.ceoMode === "yearly") {
-    renderYearly();
   }
-  renderReportSummary();
+  return renderReportSummary();
 };
 
 function renderWeekly() {
@@ -8286,7 +8327,7 @@ function fmtMonthLabel(ymKey, longForm = false) {
   return idx >= 0 && idx < 12 ? `${list[idx]} ${longForm ? y : y.slice(2)}` : ymKey;
 }
 
-function renderYearly() {
+function renderYearly({days, acts, from, end}) {
   const periodEl = document.getElementById("yearly-period-label");
   const sampleBadge = document.getElementById("yearly-sample-badge");
   const summaryEl = document.getElementById("yearly-exec-summary");
@@ -8295,10 +8336,7 @@ function renderYearly() {
   const chartCanvas = document.getElementById("yearlyTrendChart");
   if (!kpiGrid || !monthsGrid) return;
 
-  const days = Array.isArray(state.biometrics) ? state.biometrics : [];
-  const acts = Array.isArray(state.activities) ? state.activities : [];
-
-  if (!days.length) {
+  if (!days.length && !acts.length) {
     if (sampleBadge) sampleBadge.textContent = "0 gün";
     if (periodEl) periodEl.textContent = "Henüz yıllık veri bulunmuyor";
     if (summaryEl) summaryEl.textContent = "Yıllık performans ve biyometri bilançosu için günlük veriler biriktikçe burada ay-ay özetler ve grafikler oluşur.";
@@ -8324,14 +8362,14 @@ function renderYearly() {
     if (/^\d{4}-\d{2}$/.test(ym)) ensureBucket(ym).days.push(d);
   }
   for (const a of acts) {
-    const ym = String(a.start_time_local || "").slice(0, 7);
-    if (/^\d{4}-\d{2}$/.test(ym) && byMonth.has(ym)) ensureBucket(ym).acts.push(a);
+    const ym = getIstanbulIsoForDate(a.start_time_local).slice(0, 7);
+    ensureBucket(ym).acts.push(a);
   }
 
   const monthKeysAsc = [...byMonth.keys()].sort();
   const monthlyStats = monthKeysAsc.map((ym) => {
     const b = byMonth.get(ym);
-    const totalSteps = b.days.reduce((acc, d) => acc + Number(d.steps || 0), 0);
+    const totalSteps = b.days.some(d => d.steps != null) ? b.days.reduce((acc, d) => acc + Number(d.steps || 0), 0) : null;
     const totalActiveKcal = b.days.reduce((acc, d) => acc + Number(d.active_kilocalories || 0), 0);
     const avgReadiness = computeAvg(b.days.map((d) => d.readiness_score));
     const avgSleepScore = computeAvg(b.days.map((d) => d.sleep_score));
@@ -8372,13 +8410,13 @@ function renderYearly() {
     .filter((m) => m.avgReadiness != null)
     .sort((a, b) => Number(b.avgReadiness) - Number(a.avgReadiness))[0] || null;
 
-  const oldestDate = String(days[days.length - 1]?.log_date || "");
-  const newestDate = String(days[0]?.log_date || "");
+  const avgSteps = computeAvg(days.map(d => d.steps));
+  const stepMean = avgSteps == null ? "—" : Math.round(avgSteps).toLocaleString("tr-TR");
   if (sampleBadge) sampleBadge.textContent = `${totalDays} gün · ${monthKeysAsc.length} ay`;
-  if (periodEl) periodEl.textContent = `Dönem: ${oldestDate} → ${newestDate} (Son 12 ay)`;
+  if (periodEl) periodEl.textContent = `${fmtDateDmy(from)} – ${fmtDateDmy(end)}`;
   if (summaryEl) {
     const bestPart = bestMonth ? ` En zinde ay: ${fmtMonthLabel(bestMonth.ym, true)} (Ort. ${Math.round(bestMonth.avgReadiness)}/100).` : "";
-    summaryEl.textContent = `${monthKeysAsc.length} aylık dönemde ${totalDays} gün ve ${totalWorkouts} antrenman kaydedildi. Günlük ortalama ${(Math.round(totalSteps / Math.max(1, totalDays))).toLocaleString("tr-TR")} adım ile toplam ~${estStepKm.toLocaleString("tr-TR")} km mesafe kat edildi.${bestPart}`;
+    summaryEl.textContent = `${monthKeysAsc.length} aylık dönemde ${totalDays} gün ve ${totalWorkouts} antrenman kaydedildi. ${avgSteps == null ? "Adım kaydı yok." : "Günlük ortalama " + stepMean + " adım."}${bestPart}`;
   }
 
   const cards = [
@@ -8402,14 +8440,14 @@ function renderYearly() {
     },
     {
       lbl: "Toplam Adım & Mesafe",
-      val: totalSteps.toLocaleString("tr-TR"),
-      sub: `~${estStepKm.toLocaleString("tr-TR")} km · ${(Math.round(totalSteps / Math.max(1, totalDays))).toLocaleString("tr-TR")}/gün`,
+      val: avgSteps == null ? "—" : totalSteps.toLocaleString("tr-TR"),
+      sub: avgSteps == null ? "Adım kaydı yok" : `~${estStepKm.toLocaleString("tr-TR")} km · ${stepMean}/gün`,
       color: "var(--text)",
     },
     {
       lbl: "Antrenman & Efor",
       val: `${totalWorkouts} seans`,
-      sub: `${totalActiveKcal.toLocaleString("tr-TR")} aktif kcal`,
+      sub: days.some(d => d.active_kilocalories != null) ? `${totalActiveKcal.toLocaleString("tr-TR")} aktif kcal` : "Aktif kalori kaydı yok",
       color: "var(--amber)",
     },
     {
@@ -8445,7 +8483,7 @@ function renderYearly() {
         <div class="yearly-month-metrics">
           <span>😴 Uyku <strong>${m.avgSleepScore != null ? Math.round(m.avgSleepScore) : "--"}</strong> (${m.avgSleepHrs != null ? `${m.avgSleepHrs.toFixed(1).replace(".", ",")}sa` : "--"})</span>
           <span>💓 HRV <strong>${m.avgHrv != null ? Math.round(m.avgHrv) : "--"}</strong> · ❤️ <strong>${m.avgRhr != null ? Math.round(m.avgRhr) : "--"}</strong></span>
-          <span>👣 ${m.totalSteps.toLocaleString("tr-TR")} adım · 🏋️ ${m.workoutsCount} antrenman</span>
+          <span>👣 ${m.totalSteps?.toLocaleString("tr-TR") ?? "—"} adım · 🏋️ ${m.workoutsCount} antrenman</span>
         </div>
       </div>`;
     })
@@ -10289,12 +10327,13 @@ function downloadTextBlob(filename, mimeType, content) {
 }
 
 // Sabit sıralama ve kesin sayım ile API sayfa sınırında sessiz kesilmeyi önle.
-async function readHealthRows(table, uid, key = "id") {
+async function readHealthRows(table, uid, key = "id", {columns = "*", dateKey, from, before} = {}) {
   if (!uid) throw Error("Oturum gerekli.");
   const rows = [];
   let total;
   do {
-    const q = sb.from(table).select("*", { count: "exact" }).eq("user_id", uid).order(key);
+    const q = sb.from(table).select(columns, { count: "exact" }).eq("user_id", uid).order(key);
+    if (dateKey) q.gte(dateKey, from).lt(dateKey, before);
     if (key === "measured_at") q.order("id");
     const {data, error, count} = await q.range(rows.length, rows.length + 499);
     if (state.auth.userId !== uid || error || !Array.isArray(data) || !Number.isInteger(count) ||

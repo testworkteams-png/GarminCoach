@@ -273,6 +273,9 @@ module.exports = async page => {
     document.querySelector('#fresh-picker [data-family="ufuk"]').click();
     const keepBioU = state.biometrics, keepActU = state.activities, keepModeU = state.ceoMode;
     const t0 = getIstanbulTodayIso();
+    const loadAnnual = loadAnnualReport;
+    loadAnnualReport = async () => ({end:t0,from:t0.slice(0,4)+"-01-01",start:shiftIsoDate(t0,-365),until:shiftIsoDate(t0,-365),
+      days:state.biometrics,previous:[],acts:state.activities});
     state.biometrics = [
       { log_date: shiftIsoDate(t0, -1), sleep_seconds: 28800, steps: 11000 },
       { log_date: shiftIsoDate(t0, -2), sleep_seconds: 28200, steps: 12000 },
@@ -290,7 +293,7 @@ module.exports = async page => {
       const ev = q('[data-ufuk-prop="113"]');
       check(ev && ev.textContent.includes("Yürüyüş olan günler") && ev.querySelector(".ufuk-ev-acc"), "Ufuk 113 dolu " + theme);
       check(document.documentElement.scrollWidth <= innerWidth, "Ufuk 113 taşma " + theme);
-      switchCeoMode("yearly");
+      await switchCeoMode("yearly");
       const yr = q('[data-ufuk-prop="115"]');
       check(yr && yr.textContent.includes("En hareketli ay") && yr.textContent.includes("En uzun seri") && yr.textContent.includes("Yürüyüş") && yr.querySelectorAll(".ufuk-yr-col").length === 12, "Ufuk 115 dolu " + theme);
       check(document.documentElement.scrollWidth <= innerWidth, "Ufuk 115 taşma " + theme);
@@ -303,10 +306,11 @@ module.exports = async page => {
     document.querySelector('#fresh-picker [data-family="fresh"]').click();
     switchCeoMode("daily");
     for (const mode of ["weekly","monthly","yearly","daily"]) {
-      switchCeoMode(mode);
+      await switchCeoMode(mode);
       check(q("#rep-details .coach-chat-box") && q("#rep-details #ai-daily-insight-card"),"Koç dönüşü");
       check(q("#rep-summary").textContent.includes("00:50:00"),"Dönem "+mode);
     }
+    loadAnnualReport = loadAnnual;
     const profile = window.__VA_SETTINGS;
     window.__VA_SETTINGS = state.settings;
     apiCall = async payload=>({ok:true,json:async()=>({report:{prev_age:30,new_age:31,period_start:"2025-12-15",period_end:"2026-12-14",note:payload.fresh?"Örnek yıl":"",stats:{

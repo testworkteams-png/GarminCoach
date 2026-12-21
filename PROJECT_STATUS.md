@@ -5,13 +5,14 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Canlı web v454 (kök `/`), staging v463 (sahip test kanalı `/beta/`), canlı SQL migrasyonu (`20261221000001`) ve garmin-coach-engine (Edge `50795131789`, önceki `v143`)** · 21 Aralık 2026. `12936ea` (`v454`) canlıya alındı (Deploy VitalArc Pages `50800083934`, VitalArc Tests `main` `50799590005` / `staging` `50799837689`, kök 6/6 SHA-256 + `/beta/sw.js` SHA-256 + `/beta/index.html`, `.well-known/assetlinks.json`, `davet.html`, `privacy.html` HTTP 200): sahip test kanalı (`staging` dalı → `/beta/`, `sw.js` `vitalarc-beta-*` önbellek izolasyonu, `#va-beta-channel-row` anahtarı, `?prod=1` acil çıkış, `.github/workflows/deploy-pages.yml`). GitHub `github-pages` ortamına `staging` dal izni eklendi. Önceki canlı `069a68b` (`v453`). APK v1.0.74 ve ai-insights-engine v43 değişmedi. Health Connect rota izni + yeni Android launcher/bildirim ikonu için v1.0.75, 22 Aralık normal yayın penceresini bekliyor.
+- **Canlı web v454 (kök `/`), staging v464 (sahip test kanalı `/beta/`), canlı SQL migrasyonu (`20261221000001`) ve garmin-coach-engine (Edge `50795131789`, önceki `v143`)** · 21 Aralık 2026. `12936ea` (`v454`) canlıya alındı (Deploy VitalArc Pages `50800083934`, VitalArc Tests `main` `50799590005` / `staging` `50799837689`, kök 6/6 SHA-256 + `/beta/sw.js` SHA-256 + `/beta/index.html`, `.well-known/assetlinks.json`, `davet.html`, `privacy.html` HTTP 200): sahip test kanalı (`staging` dalı → `/beta/`, `sw.js` `vitalarc-beta-*` önbellek izolasyonu, `#va-beta-channel-row` anahtarı, `?prod=1` acil çıkış, `.github/workflows/deploy-pages.yml`). GitHub `github-pages` ortamına `staging` dal izni eklendi. Önceki canlı `069a68b` (`v453`). APK v1.0.74 ve ai-insights-engine v43 değişmedi. Health Connect rota izni + yeni Android launcher/bildirim ikonu için v1.0.75, 22 Aralık normal yayın penceresini bekliyor.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı) · **Test kanalı (Beta):** `https://vitalarc.alidincerozdemir.com/beta/` (`staging` dalı, yalnız sahip hesabı; `Deploy VitalArc Pages` workflow)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Yerel v464** — `vitalarc-shell-v464` ve `app-updater.js` → `v464`. Uyku ayrıntısı ve [ekran incelemesi](EKRAN_INCELEMESI.md). Yayın yok.
-- **Beta yayında (staging)** — `vitalarc-shell-v463` ve `app-updater.js` → `v463`. Ortak analizler. `964dca2`, Pages `50872838542`, VitalArc Tests `50872838390` başarılı. Kök v454 ve beta v463 dosyaları 36/36 doğrulandı.
+- **Yerel v465** — `vitalarc-shell-v465` ve `app-updater.js` → `v465`. Yıllık analizler. Betaya gönderilmedi.
+- **Beta yayında (staging)** — `vitalarc-shell-v464` ve `app-updater.js` → `v464`. Uyku ayrıntısı, `78ea5c0`, Pages `50875391904`, VitalArc Tests `50875392077` başarılı. Kök v454 ve beta v464 dosyaları 36/36 eşleşti.
+- **Önceki beta** — `vitalarc-shell-v463` ve `app-updater.js` → `v463`. Ortak analizler. `964dca2`, Pages `50872838542`, VitalArc Tests `50872838390` başarılı. Kök v454 ve beta v463 dosyaları 36/36 doğrulandı.
 - **Önceki beta** — `vitalarc-shell-v462` ve `app-updater.js` → `v462`. `1b9ed43`, Pages `50871500869`, VitalArc Tests `50871501151` başarılı. Kök v454 ve beta v462 dosyaları 24/24 doğrulandı.
 - **Önceki beta** — `vitalarc-shell-v461` ve `app-updater.js` → `v461`. Nabız, hareket ve kondisyon ayrıntıları. `95c5e19`, Pages `50869689929` ve VitalArc Tests `50869690140` başarılı. Kök v454 ve beta v461 dosyaları 18/18 doğrulandı.
 - **Önceki beta** — `vitalarc-shell-v460` ve `app-updater.js` → `v460`. Tansiyon ve EKG ayrıldı. `2d8e8bf`, Pages `50818581727` ve VitalArc Tests `50818581728` başarılı. Kök v454 ve beta v460 dosyaları Git ile 28/28 eşleşti.
@@ -58,6 +59,12 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (19 Aralık 2026)
+
+**21 Aralık · Devir · Yerel v465, beta v464** — Uyku yenilemesi yalnız staging’e gönderildi. Gönderim kancası ve iki GitHub iş akışı geçti. HTTPS üzerinden her kanalda 18 dosya kendi Git sürümüyle eşleşti. Kullanıcı telefonda beta kontrolünü kendisi yapacak. Fiziksel test ve ADB adımları atlandı.
+
+- [İşlev incelemesinin](EKRAN_INCELEMESI.md) ilk maddesi için `app.js` içindeki `loadAnnualReport` ve `readHealthRows` kullanıcıya göre 500’lük sayfalarda ilgili ölçüm ve seans alanlarını okuyor. Yılbaşından bugüne İstanbul takvimi kullanılıyor. `fresh-sport.js` ve yıllık ayrıntı aynı sonuçtan besleniyor. Önceki yıl aynı ay ve günle karşılaştırılıyor. 29 Şubat eşsiz kalıyor. Sayı değişirse veya aynı kimlik iki kez gelirse kısmi toplam gösterilmiyor.
+- JSC ve kimlik kontrolü ile yerel `npm run test:release` geçti. `tests/fresh-annual.cjs` iki takvim yılı, 501 seans, tarih eşleşmesi, yinelenen kayıt, sayım değişimi, geç yanıt ve plan sınırını kapsıyor. `tests/local.cjs` yerel Supabase sorgusunu denetliyor.
+- Sonraki adım açık onayla v465 beta ve telefonda Yıl → Ayrıntılar toplamları, eski seans açılışı ve haftaya dönüş. Sonraki ayrı geliştirme konusu saatsiz seans formu ile sahip yetkisinin uyumu. Yetki veya sunucu değişikliği yapılmadı.
 
 **21 Aralık · Yerel v464 · Uyku ve diğer ekranlar** — Ufuk gece kartı, süre, tahmini puan etiketi, evre renkleri, ayrıntıda ayrı zaman çizelgesi etiketleri ve son yedi gecenin grafiği. Süre yoksa evre toplamından uyanıklık çıkarılır. Yatış sapması seçilen yedi takvim gününü kullanır. [İşlev incelemesi](EKRAN_INCELEMESI.md) yıllık veri kapsamı, saatsiz kayıt yetkisi, geçmiş raporlar ve tahlil sonuçlarına öncelik veriyor. Bu bölümlerin kodu ve yetkileri değişmedi.
 
@@ -1124,6 +1131,9 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **21 Aralık 2026 · Yerel v465** — Takvim yılı ölçümlerini ve seanslarını sayfalı sorguyla getir. Ufuk, Fresh ve yıllık ayrıntıları aynı dönemde göster. Yalnız yerel.
+- **21 Aralık 2026 · Sahip betası v464** — Uyku ayrıntısı yayımlandı. `78ea5c0`, Pages `50875391904`, VitalArc Tests `50875392077`. Ana sürüm v454 korundu.
 
 - **21 Aralık 2026 · Yerel v464** — Uyku ayrıntısı yenilendi. Ölçümlerim dışındaki bölümlerin kapsamı ve kabul kontrolleri [ekran incelemesinde](EKRAN_INCELEMESI.md). Kök v454 ve beta v463 korundu.
 
