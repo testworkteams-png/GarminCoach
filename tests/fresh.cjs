@@ -228,6 +228,16 @@ const fs = require("node:fs");
           q('.ufuk-past-alerts [data-pa-filter="ALL"]').click();
           if ([...q(".ufuk-past-alerts").querySelectorAll(".ufuk-pa-day")].filter(el => !el.hidden).length !== 2)
             throw Error("v445 · önceki ikaz filtre sıfırlama");
+          const paPills = q(".ufuk-past-alerts").querySelectorAll(".ufuk-pa-pill");
+          const paSparks = q(".ufuk-past-alerts").querySelectorAll(".ufuk-pa-pill svg.ufuk-pa-spark");
+          if (!paPills.length || paSparks.length !== paPills.length)
+            throw Error("v446 · her geçmiş ikaz kutusunda mikro grafik olmalı");
+          const mobNav = q(".mobile-nav");
+          if (innerWidth <= 760 && mobNav && mobNav.offsetHeight > 0) {
+            const drRect = q("#alerts-drawer").getBoundingClientRect();
+            const navRect = mobNav.getBoundingClientRect();
+            if (drRect.bottom > navRect.top + 1) throw Error("v446 · ikaz çekmecesi alt menünün arkasında kalıyor");
+          }
           q("#alerts-drawer [data-ufuk-target]").click();
           if (q("#alerts-drawer").offsetWidth || !q("#st-thresholds-acc").open) throw Error("Ufuk · ikazdan eşiklere");
           state.biometrics = savedRows;

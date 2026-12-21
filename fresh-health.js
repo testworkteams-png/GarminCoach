@@ -554,6 +554,16 @@ window.VitalArcHealthDetail = (() => {
   };
   const METRIC = {RHR:["Dinlenik nabız"," atım/dk"],HRV:["HRV",""],RESP:["Gece solunumu"," nefes/dk"],SLEEP_STRESS:["Uyku stresi",""],SKIN_TEMP:["Deri sıcaklığı","°C"],SPO2:["Gece SpO₂",""]};
   const METRIC_SHORT = {RHR:"Nabız",HRV:"HRV",RESP:"Solunum",SLEEP_STRESS:"Stres",SKIN_TEMP:"Deri ısısı",SPO2:"SpO₂"};
+  const METRIC_SPARK = {
+    RHR: '<path d="M1 8H7L9.5 3.5L12.5 11.5L15.5 2L18 9.5L20 8H27"/>',
+    HRV: '<path d="M3 11.5V7.5M8.5 11.5V3M14 11.5V6M19.5 11.5V2M25 11.5V5.5"/>',
+    SLEEP_STRESS: '<path d="M7.4 3.2A4 4 0 1 0 9.4 10.4A3.1 3.1 0 0 1 7.4 3.2ZM12.5 9L15.3 5L18.2 10L21.6 3.5L25.5 8.5"/>',
+    RESP: '<path d="M1 9C4 9 4.5 3 8 3C11.5 3 12 11 15.5 11C19 11 19.5 3 23 3C25.2 3 26 6 27 8"/>',
+    SKIN_TEMP: '<path d="M5.5 2.5V8.2A2.1 2.1 0 1 0 7.5 8.2V2.5A1 1 0 0 0 5.5 2.5ZM12.5 10.5C15.5 10.5 17 7 20 5.5C22.2 4.3 24.5 3.6 26.5 3"/>',
+    SPO2: '<path d="M6 2.2C6 2.2 2.9 6.1 2.9 8.5A3.1 3.1 0 0 0 9.1 8.5C9.1 6.1 6 2.2 6 2.2ZM12.5 5H17.5L20 10.5L22.5 6.5H27"/>',
+    OTHER: '<path d="M2 8H9L12 4L16 10L19 6H26"/>',
+  };
+  const pastSparkSvg = (m) => `<svg class="ufuk-pa-spark" viewBox="0 0 28 14" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${METRIC_SPARK[m] || METRIC_SPARK.OTHER}</svg>`;
   const TR_MON = ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"];
   const TR_DAY = ["Paz","Pzt","Sal","Çar","Per","Cum","Cmt"];
   const SEV_RANK = {edge:1,warn:2,crit:3};
@@ -583,7 +593,7 @@ window.VitalArcHealthDetail = (() => {
     const m = String(f?.metric || "").toUpperCase();
     const info = METRIC[m];
     if (!info) {
-      return `<div class="ufuk-pa-pill is-warn is-wide" data-pa-m="OTHER"><span class="ufuk-pa-lbl">${e(f?.message || "Eşik uyarısı")}</span></div>`;
+      return `<div class="ufuk-pa-pill is-warn is-wide" data-pa-m="OTHER"><div class="ufuk-pa-pill-top"><i class="ufuk-pa-dot" aria-hidden="true"></i><span class="ufuk-pa-lbl">${e(f?.message || "Eşik uyarısı")}</span>${pastSparkSvg("OTHER")}</div></div>`;
     }
     const name = info[0];
     const sev = pastFlagSeverity(f);
@@ -598,7 +608,7 @@ window.VitalArcHealthDetail = (() => {
     const delta = pastDeltaText(f, m);
     const tip = f?.threshold != null ? `${name} · sınır ${f.threshold}` : name;
     return `<div class="ufuk-pa-pill is-${sev}" data-pa-m="${e(m)}" title="${e(tip)}">`+
-      `<div class="ufuk-pa-pill-top"><i class="ufuk-pa-dot" aria-hidden="true"></i><span class="ufuk-pa-lbl">${e(name)}</span></div>`+
+      `<div class="ufuk-pa-pill-top"><i class="ufuk-pa-dot" aria-hidden="true"></i><span class="ufuk-pa-lbl">${e(name)}</span>${pastSparkSvg(m)}</div>`+
       `<div class="ufuk-pa-pill-val"><strong>${e(valText + arrow)}</strong><span class="ufuk-pa-delta">${e(delta)}</span></div></div>`;
   }
   function renderPastAlerts(previous) {
