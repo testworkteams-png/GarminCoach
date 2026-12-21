@@ -1491,10 +1491,11 @@ function renderDashIcon(key) {
 }
 
 // v482 — APK'da önce sistem dokunma geri bildirimi (VitalArcApp.haptic: tap | confirm | reject | drag); yoksa tarayıcı titreşimi.
+// v483 — "Animasyonları kaldır" (prefers-reduced-motion) titreşimi kapatmaz; sistem köprüsü telefonun dokunma ayarına uyar.
 function triggerHapticTap(ms = 8, kind = "tap") {
   try {
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (typeof window.VitalArcApp?.haptic === "function") return window.VitalArcApp.haptic(kind);
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
       navigator.vibrate(ms);
     }
