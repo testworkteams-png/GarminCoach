@@ -5,6 +5,22 @@ window.VitalArcFresh = (() => {
   const picker = document.getElementById("fresh-picker");
   const designRow = document.getElementById("fresh-design-row");
   const ufukButton = picker.querySelector('[data-family="ufuk"]');
+  const BETA_KEY = "va_owner_beta_channel";
+  const isBetaPath = () => /^\/beta(\/|$)/.test(window.location.pathname || "");
+  const isTestHost = () => ["local.test", "127.0.0.1", "localhost"].includes(window.location.hostname || "");
+  const betaRow = document.getElementById("va-beta-channel-row");
+  const betaBtn = document.getElementById("va-beta-channel-btn");
+  const betaSub = document.getElementById("va-beta-channel-sub");
+  try {
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get("prod") === "1") {
+      localStorage.removeItem(BETA_KEY);
+      sp.delete("prod");
+      const qs = sp.toString();
+      window.history.replaceState({}, "", window.location.pathname + (qs ? "?" + qs : "") + window.location.hash);
+    }
+  } catch (_) {}
+  if (isBetaPath()) root.setAttribute("data-va-channel", "beta");
   const signature = document.getElementById("fresh-show-signature");
   const weekButton = document.getElementById("fresh-week");
   const contextButton = document.getElementById("ufuk-context");
@@ -156,6 +172,7 @@ window.VitalArcFresh = (() => {
     picker.hidden = true;
     if (designRow) designRow.hidden = true;
     if (ufukButton) ufukButton.hidden = true;
+    if (betaRow) betaRow.hidden = true;
     document.getElementById("fresh-search-back").hidden = true;
     document.getElementById("fresh-medal").replaceChildren();
     document.getElementById("fresh-member").textContent = "";
@@ -198,6 +215,14 @@ window.VitalArcFresh = (() => {
       const uid = auth.userId;
       const { data, error } = await sb.auth.getUser(auth.accessToken);
       if (error || data?.user?.id !== uid || id !== attempt || !validSession(auth)) return;
+      if (isBetaPath() && uid !== SCALE_EXPORT_OWNER_UID && !isTestHost()) {
+        window.location.replace("/");
+        return;
+      }
+      if (!isBetaPath() && uid === SCALE_EXPORT_OWNER_UID && localStorage.getItem(BETA_KEY) === "1" && !isTestHost()) {
+        window.location.replace("/beta/");
+        return;
+      }
       if (uid !== SCALE_EXPORT_OWNER_UID) {
         const grant = await sb.from("athlete_settings").select("user_id,is_active").eq("user_id", uid).maybeSingle();
         if (grant.error || !allowed(grant.data, uid) || id !== attempt || !validSession(auth)) return;
@@ -207,6 +232,12 @@ window.VitalArcFresh = (() => {
       picker.hidden = false;
       if (designRow) designRow.hidden = !canUfuk;
       if (ufukButton) ufukButton.hidden = !canUfuk;
+      if (betaRow) {
+        betaRow.hidden = !canUfuk;
+        const inBeta = isBetaPath();
+        if (betaBtn) betaBtn.textContent = inBeta ? "Canlıya dön" : "Beta'ya geç";
+        if (betaSub) betaSub.textContent = inBeta ? "Şu an test kanalındasın (/beta/)" : "Yeni özellikleri yalnız kendi hesabında dene";
+      }
       signature.checked = localStorage.getItem(preference("signature")) !== "off";
       let saved = localStorage.getItem(preference("family"));
       if (saved === "denge") {
@@ -556,5 +587,15 @@ window.VitalArcFresh = (() => {
       document.getElementById("inp-notif-time").closest(".st-group").scrollIntoView();
     }
   });
-  return { authenticate, reset, active, checkAccess, preference, week, trend, icon, value, renderAccount, finishNameEdit, genderSkipped };
+  betaBtn?.addEventListener("click", () => {
+    if (!verified || !ufukAllowed()) return;
+    if (isBetaPath()) {
+      localStorage.removeItem(BETA_KEY);
+      if (!isTestHost()) window.location.replace("/?prod=1");
+    } else {
+      localStorage.setItem(BETA_KEY, "1");
+      if (!isTestHost()) window.location.replace("/beta/");
+    }
+  });
+  return { authenticate, reset, active, checkAccess, preference, week, trend, icon, value, renderAccount, finishNameEdit, genderSkipped, isBeta: isBetaPath };
 })();

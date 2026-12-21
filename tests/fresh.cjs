@@ -777,6 +777,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       const designRow = document.getElementById("fresh-design-row");
       check(VitalArcFresh.active() && !document.documentElement.hasAttribute("data-ufuk"),"Aktif üye Fresh alır");
       check(designRow.hidden && ufukBtn.hidden,"Aktif üyede tasarım seçici ve Ufuk gizli");
+      check(document.getElementById("va-beta-channel-row").hidden,"Aktif üyede Beta kanalı gizli");
       check(localStorage.getItem(memberPref)==="fresh","Kayıtlı professional tercihi Fresh'e taşındı");
       localStorage.setItem(memberPref,"ufuk");
       await login();
@@ -791,6 +792,9 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
     await page.evaluate(async () => {
       const check = (v, msg) => { if (!v) throw Error(msg); };
       check(!document.getElementById("fresh-design-row").hidden && !document.querySelector('#fresh-picker [data-family="ufuk"]').hidden,"Sahipte tasarım ve Ufuk görünür");
+      check(!document.getElementById("va-beta-channel-row").hidden && document.getElementById("va-beta-channel-btn").textContent==="Beta'ya geç","Sahipte Beta kanalı görünür");
+      const swSrc = await fetch("./sw.js").then(r=>r.text());
+      check(swSrc.includes("IS_BETA_SCOPE") && swSrc.includes("vitalarc-beta-"),"SW beta önbellek izolasyonu");
       const member = { user_id:"example", is_active:true, feature_flags:{}, display_name:"Örnek" };
       const rpc = async (name) => ({ data: name === "admin_feature_flags" ? [member] : {} });
       GarminAdmin.initForUser({role:"admin"},{userId:SCALE_EXPORT_OWNER_UID},async()=>Response.json({ok:true,users:[member]}),{rpc});

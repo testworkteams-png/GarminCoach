@@ -1639,6 +1639,9 @@ html[data-ufuk] #ch-root .fc-rematch-req-btn { border-radius: 14px; background: 
 html[data-ufuk][data-theme="weather_sunny"] #ch-root .fc-rematch-req-btn { background: rgba(15, 107, 99, 0.09); border-color: rgba(15, 107, 99, 0.24); }
 html[data-ufuk] #ch-root .fc-grace-note { margin: 8px 0 0; font-size: 12px; color: var(--sea-muted); }
 html[data-ufuk] #ch-root .ch-owner-toggle { margin: 8px 0 10px; }
+html[data-ufuk] #va-beta-channel-row { margin-top: 12px; padding-top: 12px; border-top-color: var(--ufuk-line, rgba(255, 255, 255, 0.1)); }
+html[data-ufuk] #va-beta-channel-btn { border-radius: 12px; background: rgba(124, 224, 198, 0.12); border: 1px solid rgba(124, 224, 198, 0.28); color: var(--sea-ink); }
+html[data-ufuk][data-theme="weather_sunny"] #va-beta-channel-btn { background: rgba(15, 107, 99, 0.09); border-color: rgba(15, 107, 99, 0.24); }
 html[data-ufuk] #ch-root .ufuk-ch-sec {
   width: 100%; min-height: 50px; border: 0; border-radius: 16px;
   background: var(--sea-mint); color: var(--sea-accent); font: var(--ufuk-control); cursor: pointer;

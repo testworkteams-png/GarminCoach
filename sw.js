@@ -1,4 +1,6 @@
-const CACHE_NAME = "vitalarc-shell-v453";
+const CACHE_NAME = "vitalarc-shell-v454";
+const IS_BETA_SCOPE = String(self.registration?.scope || "").includes("/beta/");
+const ACTIVE_CACHE = IS_BETA_SCOPE ? CACHE_NAME.replace("vitalarc-shell-", "vitalarc-beta-") : CACHE_NAME;
 const CDN_CACHE_NAME = "garmincoach-cdn-v1";
 const SHARE_CACHE_NAME = "garmincoach-share-temp-v1";
 const SHARE_IMAGE_KEY = "./__shared-scale-image";
@@ -101,7 +103,7 @@ async function purgeExpiredShareEntries() {
 // "activating" durumunda bekletildiği için yeniden yüklenen sayfayı yavaşlatmasın). Sayfanın kendisi
 // de ağdan gelen her kabuk dosyasını fetch işleyicisinde zaten önbelleğe yazar.
 function precacheShell() {
-  return caches.open(CACHE_NAME).then((cache) =>
+  return caches.open(ACTIVE_CACHE).then((cache) =>
     Promise.all(
       SHELL_ASSETS.map(async (asset) => {
         try {
@@ -116,15 +118,22 @@ function precacheShell() {
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE_NAME));
+  event.waitUntil(caches.open(ACTIVE_CACHE));
 });
 
 self.addEventListener("activate", (event) => {
-  const keep = new Set([CACHE_NAME, SHARE_CACHE_NAME, CDN_CACHE_NAME]);
+  const keep = new Set([ACTIVE_CACHE, SHARE_CACHE_NAME, CDN_CACHE_NAME]);
+  const otherPrefix = IS_BETA_SCOPE ? "vitalarc-shell-" : "vitalarc-beta-";
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => !keep.has(k) && !k.startsWith(otherPrefix))
+            .map((k) => caches.delete(k))
+        )
+      )
       .then(() => purgeExpiredShareEntries())
       .then(() => self.clients.claim())
       .then(() => {
@@ -135,6 +144,9 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
+  if (!IS_BETA_SCOPE && url.origin === self.location.origin && (url.pathname === "/beta" || url.pathname.startsWith("/beta/"))) {
+    return;
+  }
   if (
     event.request.method === "POST" &&
     url.origin === self.location.origin &&
@@ -201,12 +213,13 @@ self.addEventListener("fetch", (event) => {
             if (timer) clearTimeout(timer);
             if (res && res.ok && url.search === "") {
               const copy = res.clone();
-              event.waitUntil(caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {}));
+              event.waitUntil(caches.open(ACTIVE_CACHE).then((c) => c.put(event.request, copy)).catch(() => {}));
             }
             return res;
           } catch (_) {
             if (timer) clearTimeout(timer);
-            const cached = (await caches.match(event.request)) || (await caches.match("./index.html"));
+            const cache = await caches.open(ACTIVE_CACHE);
+            const cached = (await cache.match(event.request)) || (await cache.match("./index.html"));
             return cached || new Response("Çevrimdışı", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
           }
         })()
@@ -215,7 +228,7 @@ self.addEventListener("fetch", (event) => {
     }
 
     event.respondWith(
-      caches.open(CACHE_NAME).then((cache) =>
+      caches.open(ACTIVE_CACHE).then((cache) =>
         cache.match(event.request).then((cached) => {
           const netFetch = fetch(event.request, { cache: "no-cache" })
             .then((res) => {

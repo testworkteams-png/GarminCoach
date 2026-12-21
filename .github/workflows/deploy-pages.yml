@@ -1,0 +1,78 @@
+name: Deploy VitalArc Pages
+
+on:
+  push:
+    branches:
+      - main
+      - staging
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout live (main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-src
+
+      - name: Checkout beta (staging)
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: staging
+          path: staging-src
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Assemble live root and /beta/
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist-root dist
+          (cd dist-root && python3 ../main-src/scripts/prepare_android_web.py)
+          cp -a dist-root/www/. dist/
+          for f in CNAME davet.html og-invite.jpg privacy.html; do
+            if [ -f "main-src/$f" ]; then cp -a "main-src/$f" dist/; fi
+          done
+          if [ -d "main-src/.well-known" ]; then cp -a main-src/.well-known dist/; fi
+          touch dist/.nojekyll
+
+          if [ -f "staging-src/sw.js" ]; then
+            mkdir -p dist-beta
+            (cd dist-beta && python3 ../staging-src/scripts/prepare_android_web.py)
+            mkdir -p dist/beta
+            cp -a dist-beta/www/. dist/beta/
+          fi
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
