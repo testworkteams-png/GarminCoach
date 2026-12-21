@@ -10,6 +10,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel staging v460** — `vitalarc-shell-v460` ve `app-updater.js` → `v460`. Tansiyon ve EKG ayrıldı. Henüz yayımlanmadı.
 - **Beta yayında (staging)** — v458 ve v459 birlikte yayımlandı. `vitalarc-shell-v459` ve `app-updater.js` → `v459` (`b76c615`, Pages `50812598597` başarılı). Kök v454 ve beta v459 HTTPS dosyaları 16/16 Git ile eşleşti.
 - **Önceki beta:** `vitalarc-shell-v457` ve `app-updater.js` → `v457` (`fe219f6`, Pages `50807300072`, VitalArc Tests `50807300044` başarılı).
 - **v456 dağıtımı:** `8fa6e2e`, Pages `50806683112`, VitalArc Tests `50806683060` başarılı. İki kanalın 14 dosyası Git ile eşleşti.
@@ -53,6 +54,10 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (19 Aralık 2026)
+
+**21 Aralık · Ölçümlerim · 1. aşama v460** — Tansiyon ve EKG bağımsız `#cardio-detail` içinde. Ölçümlerim → Tümü haftalık grafikten kayıt işlemlerine geçer. Sağlık doğrudan erişir. Plan, rapor, tarama ve EKG sonucu için eski pencereye gerek kalmadı. Hızlı Ekle ayrı alanları okur. Üyelik sınırları korundu. Eski pencerede 13 ekran kaldı. [Envanter](OLCUMLERIM_ENVANTER.md) v459 başlangıç kaydıdır. Sonraki aşama altı doğrudan girişin taşınması.
+
+Yerel doğrulama — 28 eski HTML kimliği, 17 işlem ve seçim niteliği ile iki dosya türü filtresi eşleşti. `npm run check` ve `npm run test:release` geçti. `tests/fresh-cardio.cjs` eski pencereyi DOM’dan kaldırarak sentetik kayıtlarla gezinme, grafik ve ortalama, not, hızlı ekleme, silme, EKG sonucu, Android geri simülasyonu ve oturum kapanışını sınar. Açık ve koyu tema dar ekran görüntüleri incelendi. Beta v459, kök v454. v460 gerçek hesap ve fiziksel cihaz testleri açık. Android paylaşım, Health Connect, dosya seçimi, plan bildirimi, rapor paylaşımı ve geri hareketi cihazda doğrulanmalı.
 
 **21 Aralık · Ölçümlerim · Eski ekranların envanteri** — [15 ekranın karşılaştırması](OLCUMLERIM_ENVANTER.md) v459 koduna göre hazırlandı. 71 işlev grubu içinde 11 karşılık var, 27 kısmi, 18 eksik, 15 eski pencereye bağımlı. 15 sekme, içerik ve noktanın sırası, 85 sabit içerik kimliği ve 15 kabul testi kontrol edildi. Önceki saha sonuçları dışında statik inceleme. Bu aşama yalnız belge, kaldırma ve yayın yapılmadı. Önerilen ilk adım tansiyon/EKG formları, dosya seçicileri, silme, plan ve dönüşleri eski pencereden ayırmak. Ardından altı doğrudan giriş, dokuz grafik bağlantısı ve üç ortak analiz. Ayrıntılar ve açık cihaz testleri raporda.
 
@@ -1087,6 +1092,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **21 Aralık 2026 · Yerel staging v460 · Tansiyon ve EKG** — Bağımsız kayıt penceresi, Sağlık erişimi, grafikler, doktor planı, dosya işlemleri ve geri dönüşler. `index.html`, `app.js`, `cardio-bp-ecg.js`, `bp-doctor-report.js`, `bp-screen.js`, `accessory-devices.js`, `entitlements.js`, `fresh-health.js`, `fresh.css`, `ufuk.js`, `ufuk.css`, `sw.js`, `app-updater.js`, `tests/fresh.cjs`, yeni `tests/fresh-cardio.cjs`.
 
 - **21 Aralık 2026 · Yerel staging v459 · Vital Enerji** — `app.js`, `fresh.js`, `fresh-health.js`, `fresh.css`, `sw.js`, `app-updater.js`, `tests/fresh-measurements.cjs`. Seçilen güne göre pil özeti, harcama ve şarj olayları, eksik veri ve gün değişimi kontrolleri.
 

@@ -368,11 +368,11 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           q('[data-bpdoc-act="start"]').click();
           await new Promise(resolve=>requestAnimationFrame(resolve));
           fits("haftalık takip",q(".bpdoc-grid"));
-          if (!q("#fresh-graphs").open || document.querySelectorAll(".bpdoc-cell").length!==14)
+          if (q("#fresh-graphs").open || !q("#cardio-detail").open || document.querySelectorAll("#cardio-bp .bpdoc-cell").length!==14)
             throw Error("Ufuk doktor planı");
           q('[data-bpdoc-act="stop"]').click();
           await Promise.resolve();
-          q("#fresh-graphs").close();
+          q("#cardio-detail").close();
           openMeSettings("notifications");
           q("#ufuk-notifications").click();
           fits("bildirim merkezi",q("#notif-drawer"));
@@ -1478,6 +1478,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       }
     });
     await require("./fresh-mobile.cjs")(page,owner);
+    await require("./fresh-cardio.cjs")(page,owner);
     assert.deepEqual(errors, []);
     console.log("Fresh görünüm kontrolleri geçti.");
   } finally {

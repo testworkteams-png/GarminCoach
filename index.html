@@ -745,8 +745,6 @@
             <button type="button" class="lab-carousel-tab" data-slide="6" data-on-click="goToLabSlide(6)">Dayanıklılık</button>
             <button type="button" class="lab-carousel-tab" data-slide="7" data-on-click="goToLabSlide(7)">Sağlık Yaşı</button>
             <button type="button" class="lab-carousel-tab" data-slide="8" data-on-click="goToLabSlide(8)">Solunum &amp; SpO₂</button>
-            <button type="button" class="lab-carousel-tab" data-slide="13" data-on-click="goToLabSlide(13)">Tansiyon</button>
-            <button type="button" class="lab-carousel-tab" data-slide="14" data-on-click="goToLabSlide(14)">EKG</button>
             <button type="button" class="lab-carousel-tab" data-slide="9" data-on-click="goToLabSlide(9)">Hareket</button>
             <button type="button" class="lab-carousel-tab" data-slide="10" data-on-click="goToLabSlide(10)">Trend Lab</button>
             <button type="button" class="lab-carousel-tab" data-slide="11" data-on-click="goToLabSlide(11)">Akıllı Özet</button>
@@ -964,98 +962,6 @@
               </div>
             </div>
 
-            <!-- Slide 13: Blood Pressure -->
-            <div class="lab-carousel-slide" data-slide="13">
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <div class="card-title">Tansiyon Takibi</div>
-                    <div class="card-sub">Tüm cihazların ölçümleri tek grafikte, bulgular ve ölçüm geçmişi</div>
-                  </div>
-                  <div class="lab-card-head-right">
-                    <span class="badge badge-info mono" id="lab-bp-badge">Ölçüm bekleniyor</span>
-                    <button type="button" class="btn btn-sm" data-on-click="window.VitalArcCardio?.toggleBpForm?.()">+ Ölçüm Ekle</button>
-                    <button type="button" class="btn btn-sm" id="btn-bp-screenshot" data-on-click="window.VitalArcCardio?.openBpScreenshotPicker?.()">Ekran görüntüsünden al</button>
-                    <input type="file" id="bp-shot-input" accept="image/png,image/jpeg,image/webp" class="hidden" data-on-change="window.VitalArcCardio?.uploadBpScreenshotFile?.(this)" />
-                  </div>
-                </div>
-                <div class="hc-perm-host" data-hc-perm="blood_pressure"></div>
-                <div class="cardio-latest-box" id="lab-bp-latest"></div>
-                <form class="cardio-form hidden" id="bp-add-form" data-on-submit="window.VitalArcCardio?.saveBpForm?.(event)">
-                  <div class="cardio-form-grid">
-                    <label><span>Tarih &amp; Saat</span><input type="datetime-local" id="inp-bp-dt" required /></label>
-                    <label><span>Büyük (Sistolik)</span><input type="number" id="inp-bp-sys" min="60" max="260" placeholder="120" required /></label>
-                    <label><span>Küçük (Diyastolik)</span><input type="number" id="inp-bp-dia" min="30" max="180" placeholder="80" required /></label>
-                    <label><span>Nabız (isteğe bağlı)</span><input type="number" id="inp-bp-pulse" min="25" max="240" placeholder="68" /></label>
-                  </div>
-                  <label class="cardio-form-note"><span>Not (isteğe bağlı)</span><input type="text" id="inp-bp-note" maxlength="200" placeholder="Örn. Dinlenmiş sol kol ölçümü" /></label>
-                  <div class="cardio-form-actions">
-                    <button type="submit" class="btn btn-primary btn-sm">Kaydet</button>
-                    <button type="button" class="btn btn-sm" data-on-click="window.VitalArcCardio?.toggleBpForm?.(false)">Vazgeç</button>
-                  </div>
-                </form>
-                <div class="bpdoc-wrap mt-12" id="lab-bp-doctor"></div>
-                <div class="bp-range-chips mt-12 hidden" id="lab-bp-range" role="group" aria-label="Grafik aralığı">
-                  <button type="button" class="bp-range-chip" data-bp-range="30" data-on-click="window.VitalArcCardio?.setBpRange?.('30')">30 gün</button>
-                  <button type="button" class="bp-range-chip is-active" data-bp-range="90" data-on-click="window.VitalArcCardio?.setBpRange?.('90')">90 gün</button>
-                  <button type="button" class="bp-range-chip" data-bp-range="all" data-on-click="window.VitalArcCardio?.setBpRange?.('all')">Tümü</button>
-                </div>
-                <div class="chart-wrap mt-8" style="height:210px;">
-                  <canvas id="labBpChart" role="img" aria-label="Tansiyon ölçümleri: her çubuk küçükten büyük tansiyona uzanır, renk ölçüm cihazını gösterir"></canvas>
-                </div>
-                <div class="bp-insights mt-12" id="lab-bp-insights"></div>
-                <div class="cardio-history-list mt-12" id="lab-bp-history"></div>
-              </div>
-            </div>
-
-            <!-- Slide 14: ECG -->
-            <div class="lab-carousel-slide" data-slide="14">
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <div class="card-title">EKG &amp; Ritim Takibi</div>
-                    <div class="card-sub">En son EKG kaydı, ritim dağılımı ve geçmiş kayıtlar (PDF/görsel AI okuma)</div>
-                  </div>
-                  <div class="lab-card-head-right">
-                    <span class="badge badge-info mono" id="lab-ecg-badge">Kayıt bekleniyor</span>
-                  </div>
-                </div>
-                <div class="cardio-actions">
-                  <input type="file" id="ecg-file-input" class="hidden" accept="application/pdf,image/png,image/jpeg,image/webp" data-on-change="window.VitalArcCardio?.uploadEcgFile?.(this)" />
-                  <button type="button" class="btn btn-primary btn-sm" id="btn-ecg-upload" data-on-click="window.VitalArcCardio?.openEcgPicker?.()">PDF / Görsel Yükle</button>
-                  <button type="button" class="btn btn-sm" data-on-click="window.VitalArcCardio?.toggleEcgForm?.()">+ Manuel Ekle</button>
-                </div>
-                <div class="cardio-latest-box" id="lab-ecg-latest"></div>
-                <form class="cardio-form hidden" id="ecg-add-form" data-on-submit="window.VitalArcCardio?.saveEcgForm?.(event)">
-                  <div class="cardio-form-grid">
-                    <label><span>Tarih &amp; Saat</span><input type="datetime-local" id="inp-ecg-dt" required /></label>
-                    <label><span>Ritim Sonucu</span>
-                      <select id="inp-ecg-cls">
-                        <option value="sinus_rhythm">Sinüs Ritmi</option>
-                        <option value="afib">AFib</option>
-                        <option value="high_hr">Yüksek Nabız</option>
-                        <option value="low_hr">Düşük Nabız</option>
-                        <option value="inconclusive">Sonuçsuz</option>
-                        <option value="poor_recording">Zayıf Kayıt</option>
-                      </select>
-                    </label>
-                    <label><span>Ortalama Nabız</span><input type="number" id="inp-ecg-hr" min="25" max="240" placeholder="68" /></label>
-                    <label><span>Semptom (isteğe bağlı)</span><input type="text" id="inp-ecg-sym" maxlength="200" placeholder="Çarpıntı yok" /></label>
-                  </div>
-                  <label class="cardio-form-note"><span>Not (isteğe bağlı)</span><input type="text" id="inp-ecg-note" maxlength="300" placeholder="Saat ölçümü özeti" /></label>
-                  <div class="cardio-form-actions">
-                    <button type="submit" class="btn btn-primary btn-sm">Kaydet</button>
-                    <button type="button" class="btn btn-sm" data-on-click="window.VitalArcCardio?.toggleEcgForm?.(false)">Vazgeç</button>
-                  </div>
-                </form>
-                <div class="cardio-dist-bar hidden mt-12" id="lab-ecg-dist"></div>
-                <div class="chart-wrap mt-12" style="height:190px;">
-                  <canvas id="labEcgChart"></canvas>
-                </div>
-                <div class="cardio-history-list mt-12" id="lab-ecg-history"></div>
-              </div>
-            </div>
-
             <!-- Slide 9: Daily Movement & Metabolism -->
             <div class="lab-carousel-slide" data-slide="9">
               <div class="card">
@@ -1149,8 +1055,6 @@
               <button type="button" class="lab-carousel-dot" data-slide="6" data-on-click="goToLabSlide(6)" aria-label="Dayanıklılık"></button>
               <button type="button" class="lab-carousel-dot" data-slide="7" data-on-click="goToLabSlide(7)" aria-label="Sağlık Yaşı"></button>
               <button type="button" class="lab-carousel-dot" data-slide="8" data-on-click="goToLabSlide(8)" aria-label="Solunum ve SpO2"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="13" data-on-click="goToLabSlide(13)" aria-label="Tansiyon"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="14" data-on-click="goToLabSlide(14)" aria-label="EKG"></button>
               <button type="button" class="lab-carousel-dot" data-slide="9" data-on-click="goToLabSlide(9)" aria-label="Hareket"></button>
               <button type="button" class="lab-carousel-dot" data-slide="10" data-on-click="goToLabSlide(10)" aria-label="Trend Lab"></button>
               <button type="button" class="lab-carousel-dot" data-slide="11" data-on-click="goToLabSlide(11)" aria-label="Akıllı Özet"></button>
@@ -3384,6 +3288,93 @@
   <!-- HIZLI EKLE BOTTOM SHEET (+) -->
   <dialog id="fresh-graphs" aria-label="Ölçüm grafikleri">
     <form method="dialog"><strong>Ölçüm grafikleri</strong><button type="submit" class="btn">Kapat</button></form>
+  </dialog>
+  <dialog id="cardio-detail" aria-labelledby="cardio-title">
+    <form method="dialog" class="cardio-head">
+      <h2 id="cardio-title"></h2>
+      <button type="submit" class="btn">Kapat</button>
+    </form>
+    <div id="cardio-message" role="status"></div>
+    <div id="cardio-content">
+      <section id="cardio-bp" hidden>
+        <div class="card-header">
+          <div class="card-sub">Tüm cihazların ölçümleri tek grafikte, bulgular ve ölçüm geçmişi</div>
+          <div class="cardio-actions">
+            <span class="badge badge-info mono" id="lab-bp-badge">Ölçüm bekleniyor</span>
+            <button type="button" class="btn btn-sm" data-on-click="window.VitalArcCardio?.toggleBpForm?.()">+ Ölçüm Ekle</button>
+            <button type="button" class="btn btn-sm" id="btn-bp-screenshot" data-on-click="window.VitalArcCardio?.openBpScreenshotPicker?.()">Ekran görüntüsünden al</button>
+            <input type="file" id="bp-shot-input" accept="image/png,image/jpeg,image/webp" class="hidden" data-on-change="window.VitalArcCardio?.uploadBpScreenshotFile?.(this)" />
+          </div>
+        </div>
+        <div class="hc-perm-host" data-hc-perm="blood_pressure"></div>
+        <div class="cardio-latest-box" id="lab-bp-latest"></div>
+        <form class="cardio-form hidden" id="bp-add-form" data-on-submit="window.VitalArcCardio?.saveBpForm?.(event)">
+          <div class="cardio-form-grid">
+            <label><span>Tarih &amp; Saat</span><input type="datetime-local" id="inp-bp-dt" required /></label>
+            <label><span>Büyük (Sistolik)</span><input type="number" id="inp-bp-sys" min="60" max="260" placeholder="120" required /></label>
+            <label><span>Küçük (Diyastolik)</span><input type="number" id="inp-bp-dia" min="30" max="180" placeholder="80" required /></label>
+            <label><span>Nabız (isteğe bağlı)</span><input type="number" id="inp-bp-pulse" min="25" max="240" placeholder="68" /></label>
+          </div>
+          <label class="cardio-form-note"><span>Not (isteğe bağlı)</span><input type="text" id="inp-bp-note" maxlength="200" placeholder="Örn. Dinlenmiş sol kol ölçümü" /></label>
+          <div class="cardio-form-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Kaydet</button>
+            <button type="button" class="btn btn-sm" data-on-click="window.VitalArcCardio?.toggleBpForm?.(false)">Vazgeç</button>
+          </div>
+        </form>
+        <div class="bpdoc-wrap mt-12" id="lab-bp-doctor"></div>
+        <div class="bp-range-chips mt-12 hidden" id="lab-bp-range" role="group" aria-label="Grafik aralığı">
+          <button type="button" class="bp-range-chip" data-bp-range="30" data-on-click="window.VitalArcCardio?.setBpRange?.('30')">30 gün</button>
+          <button type="button" class="bp-range-chip is-active" data-bp-range="90" data-on-click="window.VitalArcCardio?.setBpRange?.('90')">90 gün</button>
+          <button type="button" class="bp-range-chip" data-bp-range="all" data-on-click="window.VitalArcCardio?.setBpRange?.('all')">Tümü</button>
+        </div>
+        <div class="chart-wrap mt-8" style="height:210px;">
+          <canvas id="labBpChart" role="img" aria-label="Tansiyon ölçümleri: her çubuk küçükten büyük tansiyona uzanır, renk ölçüm cihazını gösterir"></canvas>
+        </div>
+        <div class="bp-insights mt-12" id="lab-bp-insights"></div>
+        <div class="cardio-history-list mt-12" id="lab-bp-history"></div>
+      </section>
+      <section id="cardio-ecg" hidden>
+        <div class="card-header">
+          <div class="card-sub">En son EKG kaydı, ritim dağılımı ve geçmiş kayıtlar (PDF/görsel AI okuma)</div>
+          <div class="cardio-actions">
+            <span class="badge badge-info mono" id="lab-ecg-badge">Kayıt bekleniyor</span>
+          </div>
+        </div>
+        <div class="cardio-actions">
+          <input type="file" id="ecg-file-input" class="hidden" accept="application/pdf,image/png,image/jpeg,image/webp" data-on-change="window.VitalArcCardio?.uploadEcgFile?.(this)" />
+          <button type="button" class="btn btn-primary btn-sm" id="btn-ecg-upload" data-on-click="window.VitalArcCardio?.openEcgPicker?.()">PDF / Görsel Yükle</button>
+          <button type="button" class="btn btn-sm" data-on-click="window.VitalArcCardio?.toggleEcgForm?.()">+ Manuel Ekle</button>
+        </div>
+        <div class="cardio-latest-box" id="lab-ecg-latest"></div>
+        <form class="cardio-form hidden" id="ecg-add-form" data-on-submit="window.VitalArcCardio?.saveEcgForm?.(event)">
+          <div class="cardio-form-grid">
+            <label><span>Tarih &amp; Saat</span><input type="datetime-local" id="inp-ecg-dt" required /></label>
+            <label><span>Ritim Sonucu</span>
+              <select id="inp-ecg-cls">
+                <option value="sinus_rhythm">Sinüs Ritmi</option>
+                <option value="afib">AFib</option>
+                <option value="high_hr">Yüksek Nabız</option>
+                <option value="low_hr">Düşük Nabız</option>
+                <option value="inconclusive">Sonuçsuz</option>
+                <option value="poor_recording">Zayıf Kayıt</option>
+              </select>
+            </label>
+            <label><span>Ortalama Nabız</span><input type="number" id="inp-ecg-hr" min="25" max="240" placeholder="68" /></label>
+            <label><span>Semptom (isteğe bağlı)</span><input type="text" id="inp-ecg-sym" maxlength="200" placeholder="Çarpıntı yok" /></label>
+          </div>
+          <label class="cardio-form-note"><span>Not (isteğe bağlı)</span><input type="text" id="inp-ecg-note" maxlength="300" placeholder="Saat ölçümü özeti" /></label>
+          <div class="cardio-form-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Kaydet</button>
+            <button type="button" class="btn btn-sm" data-on-click="window.VitalArcCardio?.toggleEcgForm?.(false)">Vazgeç</button>
+          </div>
+        </form>
+        <div class="cardio-dist-bar hidden mt-12" id="lab-ecg-dist"></div>
+        <div class="chart-wrap mt-12" style="height:190px;">
+          <canvas id="labEcgChart"></canvas>
+        </div>
+        <div class="cardio-history-list mt-12" id="lab-ecg-history"></div>
+      </section>
+    </div>
   </dialog>
   <dialog id="fm-metric" aria-label="Ölçüm ayrıntıları"></dialog>
   <div class="bottom-sheet-backdrop" id="quick-add-sheet" data-on-click="if(event.target===this)closeQuickAddSheet()">

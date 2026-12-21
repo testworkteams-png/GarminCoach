@@ -176,6 +176,7 @@
     else if (act === "sync") HC().syncNow?.({ days: 14, silent: false });
     else if (act === "goto") {
       window.VitalArcCardio?.closeSheet?.();
+      b.closest("#cardio-detail")?.close();
       document.querySelector('[data-tab="settings"]')?.click?.();
       window.switchSettingsSubTab?.("connections");
       render();

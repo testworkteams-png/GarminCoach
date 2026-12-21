@@ -306,7 +306,7 @@ window.VitalArcHealthDetail = (() => {
     if (tab===2) {
       if (state.ecgLoadError) return "<p>EKG kayıtları alınamadı.</p>";
       const records = VitalArcCardio.getEcgHistory();
-      return action("graph:ecg","Ayrıntılı grafiği aç")+(records.length ? card("Sonuç · İz ve kıyas için kayıt seç",records.map(r=>action("ecgRecord:"+r.id,fmtIstanbulDateTime(r.date)+" · "+r.label+" · "+number(r.hr," bpm"))).join("")) : "<p>EKG kaydı yok.</p>");
+      return action("graph:ecg","Ayrıntılı grafiği aç")+action("records:ecg","EKG kayıtları ve işlemler")+(records.length ? card("Sonuç · İz ve kıyas için kayıt seç",records.map(r=>action("ecgRecord:"+r.id,fmtIstanbulDateTime(r.date)+" · "+r.label+" · "+number(r.hr," bpm"))).join("")) : "<p>EKG kaydı yok.</p>");
     }
     if (state.bpLoadError) return "<p>Ölçümler alınamadı.</p>";
     const records = VitalArcCardio.getBpLogs();
@@ -314,7 +314,7 @@ window.VitalArcHealthDetail = (() => {
     const plan = VitalArcBpDoctor.loadPlan();
     return (plan && plan.start<=today() && today()<shiftIsoDate(plan.start,7) ? card("Haftalık plan",["M","E"].map(s=>row(s==="M"?"Bugün · Sabah":"Bugün · Akşam",
       records.filter(r=>{const x=VitalArcBpDoctor.slotOf(Date.parse(r.measured_at));return x.day===today() && x.slot===s;}).length+" ölçüm")).join("")) : "")+
-      action("section:bp","Tansiyon")+action("graph:bp","Ayrıntılı grafik")+action("plan","Haftalık plan")+action("pdf","Doktor raporu")+
+      action("section:bp","Tansiyon")+action("graph:bp","Ayrıntılı grafik")+action("records:bp","Ölçümler ve işlemler")+action("plan","Haftalık plan")+action("pdf","Doktor raporu")+
       sources(records,label)+bpList(records.filter(r=>!source || label(r)===source),label);
   }
   // v389 — Tansiyon listesi gün başlıklı; her satır aynı düzen: saat | değer + cihaz · nabız | sınıf.
@@ -487,12 +487,8 @@ window.VitalArcHealthDetail = (() => {
       if (cmd==="section") openHealthSection(arg);
       if (cmd==="addScale" && typeof openManualScaleModal==="function") openManualScaleModal();
       if (cmd==="ecgRecord") VitalArcCardio.openEcgById(arg);
-      if (cmd==="plan") {
-        document.querySelector('.nav-btn[data-tab="dashboard"]').click();
-        focusHomeMetric("bp");
-        VitalArcBpDoctor.render();
-        document.getElementById("lab-bp-doctor").scrollIntoView({block:"center"});
-      }
+      if (cmd==="records") VitalArcCardio.openDetail(arg);
+      if (cmd==="plan") VitalArcCardio.openDetail("bp", true);
       if (cmd==="pdf") VitalArcBpDoctor.openPeriodPicker();
       if (cmd==="manage" || cmd==="medDay") {
         openHealthSection("meds");

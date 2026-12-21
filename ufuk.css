@@ -2733,7 +2733,7 @@ html[data-family="fresh"][data-ufuk] :is(
 
 /* 2. Tutamaç göstergesi (saf CSS ::before — innerHTML temizliğinden etkilenmez) & swipe-to-dismiss tracking */
 .ufuk-sheet-grip { display: none; }
-html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs)[open]::before {
+html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs, #cardio-detail)[open]::before {
   content: "";
   display: block;
   width: 38px;
@@ -2750,7 +2750,7 @@ html[data-family="fresh"][data-ufuk] [data-swiping="1"] {
 }
 
 /* 3. Native <dialog> pencereleri — iOS sheet / modal eğrisi + @starting-style */
-html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs, #fm-metric) {
+html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs, #cardio-detail, #fm-metric) {
   opacity: 0;
   transform: translateY(12px) scale(0.96);
   transition:
@@ -2759,18 +2759,18 @@ html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fres
     overlay 240ms allow-discrete,
     display 240ms allow-discrete;
 }
-html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs, #fm-metric)[open] {
+html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs, #cardio-detail, #fm-metric)[open] {
   opacity: 1;
   transform: translateY(0) scale(1);
 }
 @starting-style {
-  html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs, #fm-metric)[open] {
+  html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs, #cardio-detail, #fm-metric)[open] {
     opacity: 0;
     transform: translateY(12px) scale(0.96);
   }
 }
 
-html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs, #fm-metric)::backdrop {
+html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs, #cardio-detail, #fm-metric)::backdrop {
   background: rgba(7, 20, 29, 0);
   -webkit-backdrop-filter: blur(0px);
   backdrop-filter: blur(0px);
@@ -2782,14 +2782,14 @@ html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fres
     overlay 220ms allow-discrete,
     display 220ms allow-discrete;
 }
-html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs, #fm-metric)[open]::backdrop {
+html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs, #cardio-detail, #fm-metric)[open]::backdrop {
   background: rgba(7, 20, 29, 0.52);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   opacity: 1;
 }
 @starting-style {
-  html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs, #fm-metric)[open]::backdrop {
+  html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs, #cardio-detail, #fm-metric)[open]::backdrop {
     background: rgba(7, 20, 29, 0);
     -webkit-backdrop-filter: blur(0px);
     backdrop-filter: blur(0px);
@@ -2798,7 +2798,7 @@ html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fres
 }
 
 @media (max-width: 720px) {
-  html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs) {
+  html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs, #cardio-detail) {
     margin: auto auto 0;
     width: 100%;
     max-width: 100%;
@@ -2814,12 +2814,12 @@ html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fres
       overlay var(--ufuk-t-sheet) allow-discrete,
       display var(--ufuk-t-sheet) allow-discrete;
   }
-  html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs)[open] {
+  html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs, #cardio-detail)[open] {
     transform: translateY(0);
     opacity: 1;
   }
   @starting-style {
-    html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs)[open] {
+    html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs, #cardio-detail)[open] {
       transform: translateY(100%);
       opacity: 0;
     }
@@ -3235,7 +3235,7 @@ html[data-family="fresh"][data-ufuk] .ufuk-vm-locked-row {
 /* 7. Hareketi azalt tam uyumu */
 @media (prefers-reduced-motion: reduce) {
   html[data-family="fresh"][data-ufuk] :is(
-    #fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs, #fm-metric,
+    #fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #fresh-graphs, #cardio-detail, #fm-metric,
     .bottom-sheet-backdrop, .bottom-sheet, #hle-overlay, .hle-panel,
     .modal-backdrop, .modal-card,
     #profile-menu-panel, #notif-drawer, #alerts-drawer,

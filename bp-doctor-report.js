@@ -111,7 +111,7 @@
     _listenerAttached = true;
     try {
       L.addListener("localNotificationActionPerformed", (a) => {
-        if (a?.notification?.extra?.kind === "bp_plan") window.focusHomeMetric?.("bp");
+        if (a?.notification?.extra?.kind === "bp_plan") C().openDetail("bp", true);
       });
     } catch (_) {}
   }
@@ -261,19 +261,13 @@
     savePlan(plan);
     const r = await scheduleReminders(plan);
     C().closeSheet?.();
-    render();
-    const ufuk = document.documentElement.hasAttribute("data-ufuk");
-    if (ufuk) {
-      window.toggleLabCarouselAccordion(true);
-      requestAnimationFrame(() => document.getElementById("lab-bp-doctor").scrollIntoView({ behavior: "instant", block: "center" }));
-    }
+    C().openDetail("bp", true);
     const msg = r.ok
       ? `7 günlük plan başladı · ${r.count} hatırlatıcı kuruldu`
       : r.reason === "perm"
       ? "Plan başladı · bildirim izni verilmediği için hatırlatıcı kurulamadı"
       : "Plan başladı";
     C().toast?.(msg);
-    if (!ufuk) document.getElementById("lab-bp-doctor")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   async function stopPlan(clear) {

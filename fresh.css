@@ -245,7 +245,7 @@ html[data-family="fresh"] #st-plan-section .plan-account-title .plan-badge { dis
 .bp-compare .different { background: var(--accent-soft); font-weight: 600; }
 #med-halves:empty, #scale-diff:empty { display: none; }
 #fm-export summary { padding: 10px 0; cursor: pointer; }
-html[data-family="fresh"] :is(#quick-add-sheet,#biometric-modal,#scale-review-modal,#med-modal,#ecg-sheet,#lab-modal,#tab-health,#tab-archive) {
+html[data-family="fresh"] :is(#quick-add-sheet,#biometric-modal,#scale-review-modal,#med-modal,#ecg-sheet,#cardio-detail,#lab-modal,#tab-health,#tab-archive) {
   --bg: var(--sea-bg);
   --bg-card: var(--sea-card);
   --bg-surface: var(--sea-card);
@@ -672,6 +672,24 @@ html[data-family="fresh"] #tab-dashboard #home-vitals-strip:is([data-count="5"],
 html[data-family="fresh"] #home-vitals-strip:is([data-count="5"],[data-count="6"]) strong.vital-tile-val { font-size: 1.2rem; }
 html[data-family="fresh"] #home-vitals-strip:is([data-count="5"],[data-count="6"]) .fresh-line { display: none; }
 html[data-family="fresh"] #home-vitals-strip[data-count="5"] .vital-tile:last-child { grid-column: span 2; }
+#cardio-detail {
+  width:min(700px,100%); max-width:100%; max-height:94dvh; padding:0 16px max(20px,env(safe-area-inset-bottom));
+  background:var(--bg); color:var(--text); border:0; border-radius:20px;
+  overscroll-behavior:contain; overflow-wrap:anywhere;
+}
+#cardio-detail::backdrop { background:#07141dcc; }
+body:has(#cardio-detail[open]) { overflow:hidden; }
+.cardio-head {
+  position:sticky; top:0; z-index:15; background:var(--bg); padding:12px 0;
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+}
+.cardio-head h2 { margin:0; font-size:1.3rem; }
+#cardio-message:not(:empty) { position:sticky; top:68px; z-index:14; background:var(--bg-card); padding:10px; }
+#cardio-content.plan-lock-host > section { display:none; }
+#cardio-detail .card-header { flex-wrap:wrap; gap:6px; }
+#cardio-detail :is(.btn, .bp-range-chip, .cardio-del-btn) { min-height:44px; white-space:normal; }
+#cardio-detail .cardio-del-btn { min-width:44px; }
+#cardio-detail .cardio-form :is(input,select) { min-width:0; width:100%; min-height:44px; background:var(--bg-card); color:var(--text); }
 #fresh-graphs { width: min(740px,100%); max-width: 100%; max-height: 94dvh; padding: 0 12px 16px; border: none; border-radius: 20px; background: var(--sea-bg); color: var(--sea-ink); overscroll-behavior: contain; }
 #fresh-graphs::backdrop { background: #07141dcc; }
 #fresh-graphs form[method="dialog"] { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; padding: 10px 0; background: var(--sea-bg); }

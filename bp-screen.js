@@ -189,10 +189,7 @@
       window.openQuickAddSheet?.();
       window.quickAdd?.("bp");
     } else if (act === "chart") {
-      window.VitalArcReturnPill?.remember?.();
-      document.querySelector('.nav-btn[data-tab="dashboard"]')?.click();
-      setTimeout(() => window.focusHomeMetric?.("bp"), 120);
-      window.VitalArcReturnPill?.show?.("Tansiyon", () => window.openHealthSection?.("bp"));
+      C().openDetail("bp");
     }
   });
 

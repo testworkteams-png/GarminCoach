@@ -1,6 +1,6 @@
 // v171 — Tansiyon (blood_pressure_logs) ve EKG (ecg_records) modülü
 // Health Connect BloodPressureRecord verileri, manuel ölçümler ve Gemini EKG PDF/görsel okumalarını
-// Detaylı Grafikler altındaki Tansiyon & EKG slaytlarında ve Ana Ekran Biyometri/İkazlarında yönetir.
+// Bağımsız Tansiyon ve EKG ayrıntılarında ve Ana Ekran Biyometri/İkazlarında yönetir.
 (function () {
   let deps = {
     sb: null,
@@ -32,7 +32,31 @@
     return deps.escapeHtml(v);
   }
 
+  const detail = document.getElementById("cardio-detail");
+  const message = document.getElementById("cardio-message");
+  let returnScroll = null;
+  let messageTimer;
+
+  function openDetail(key, showPlan = false) {
+    const bp = key === "bp";
+    document.getElementById("cardio-bp").hidden = !bp;
+    document.getElementById("cardio-ecg").hidden = bp;
+    document.getElementById("cardio-title").textContent = bp ? "Tansiyon takibi" : "EKG ve ritim";
+    message.textContent = "";
+    if (!detail.open) detail.showModal();
+    detail.scrollTop = 0;
+    if (bp) renderBpSlide();
+    else renderEcgSlide();
+    if (showPlan) document.getElementById("lab-bp-doctor").scrollIntoView({ block: "center" });
+  }
+
   function toast(msg) {
+    if (detail.open) {
+      message.textContent = msg;
+      clearTimeout(messageTimer);
+      messageTimer = setTimeout(() => { message.textContent = ""; }, 3600);
+      return;
+    }
     if (typeof deps.toast === "function") deps.toast(msg);
   }
 
@@ -106,8 +130,8 @@
       min: minMs - pad,
       max: maxMs + pad,
       ticks: {
-        color: "#94a3b8",
-        maxTicksLimit: 6,
+        color: getComputedStyle(detail).getPropertyValue("--text-secondary").trim(),
+        maxTicksLimit: detail.clientWidth < 440 ? (spanMs < 2 * 86400 * 1000 || withYear ? 2 : 4) : 6,
         maxRotation: 0,
         callback: (v) => {
           const p = istParts(Number(v));
@@ -851,7 +875,7 @@
               y: {
                 min: Math.max(40, Math.floor((Math.min(...ys, 80) - 10) / 10) * 10),
                 max: Math.min(240, Math.ceil((Math.max(...ys, 140) + 10) / 10) * 10),
-                ticks: { color: "#cbd5e1", stepSize: 20 },
+                ticks: { color: xAxis.ticks.color, stepSize: 20 },
                 grid: { color: "rgba(148,163,184,0.08)" },
               },
             },
@@ -930,6 +954,8 @@
         ].filter(Boolean);
         latestEl.setAttribute("data-ecg-open", String(latest.id || ""));
         latestEl.classList.add("is-clickable");
+        latestEl.setAttribute("role", "button");
+        latestEl.tabIndex = 0;
         latestEl.innerHTML = `
           <div class="cardio-latest-main">
             <div>
@@ -947,6 +973,8 @@
       } else {
         latestEl.removeAttribute("data-ecg-open");
         latestEl.classList.remove("is-clickable");
+        latestEl.removeAttribute("role");
+        latestEl.removeAttribute("tabindex");
         latestEl.innerHTML = `
           <div class="cardio-empty">
             Samsung Health Monitor EKG verisini Health Connect'e yazmaz. EKG sonucunda <strong>PDF paylaş → VitalArc</strong> seç ya da PDF'i buradan yükle; yapay zekâ okuyup sonucu açıklar. Elle de ekleyebilirsin.
@@ -1025,7 +1053,7 @@
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
-              legend: { labels: { color: "#cbd5e1", boxWidth: 10 } },
+              legend: { labels: { color: xAxis.ticks.color, boxWidth: 10 } },
               tooltip: {
                 callbacks: {
                   title: fmtTooltipTitle,
@@ -1038,7 +1066,7 @@
             },
             scales: {
               x: xAxis,
-              y: { suggestedMin: 45, suggestedMax: 120, ticks: { color: "#cbd5e1" }, grid: { color: "rgba(148,163,184,0.08)" } },
+              y: { suggestedMin: 45, suggestedMax: 120, ticks: { color: xAxis.ticks.color }, grid: { color: "rgba(148,163,184,0.08)" } },
             },
           },
         });
@@ -1189,17 +1217,18 @@
     if (typeof deps.onChanged === "function") deps.onChanged(false);
   }
 
-  async function saveBpForm(ev) {
+  async function saveBpForm(ev, quick = false) {
     if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
     const auth = deps.getAuth?.();
     if (!deps.sb || !auth?.userId) return;
 
-    const dtVal = document.getElementById("inp-bp-dt")?.value;
-    const sys = Math.round(Number(document.getElementById("inp-bp-sys")?.value));
-    const dia = Math.round(Number(document.getElementById("inp-bp-dia")?.value));
-    const pulseRaw = document.getElementById("inp-bp-pulse")?.value;
+    const field = name => document.getElementById((quick ? "qa-bp-" : "inp-bp-") + name)?.value;
+    const dtVal = field("dt");
+    const sys = Math.round(Number(field("sys")));
+    const dia = Math.round(Number(field("dia")));
+    const pulseRaw = field("pulse");
     const pulse = pulseRaw !== "" && pulseRaw != null ? Math.round(Number(pulseRaw)) : null;
-    const note = (document.getElementById("inp-bp-note")?.value || "").trim().slice(0, 200) || null;
+    const note = quick ? null : (field("note") || "").trim().slice(0, 200) || null;
 
     if (!Number.isFinite(sys) || sys < 60 || sys > 260 || !Number.isFinite(dia) || dia < 30 || dia > 180) {
       toast("Lütfen geçerli sistolik (60–260) ve diyastolik (30–180) değerleri girin.");
@@ -1228,9 +1257,10 @@
       );
       return;
     }
-    const form = document.getElementById("bp-add-form");
-    form?.reset();
-    toggleBpForm(false);
+    if (!quick) {
+      document.getElementById("bp-add-form").reset();
+      toggleBpForm(false);
+    }
     toast("✓ Tansiyon ölçümü kaydedildi.");
     await reload();
     return true;
@@ -1396,11 +1426,11 @@
         openEcgPicker();
       } else if (act === "manual") {
         closeSheet();
-        window.focusHomeMetric?.("ecg");
+        openDetail("ecg");
         toggleEcgForm(true);
       } else if (act === "chart") {
         closeSheet();
-        window.focusHomeMetric?.("ecg");
+        openDetail("ecg");
       } else if (act === "upgrade") {
         closeSheet();
         window.VitalArcPlan?.openUpgradeModal?.("ecg_ocr_ai");
@@ -1420,7 +1450,7 @@
         }
       } else if (act === "bp-show") {
         closeSheet();
-        window.focusHomeMetric?.("bp");
+        openDetail("bp");
       } else if (act === "bp-retry") {
         closeSheet();
         openBpScreenshotPicker();
@@ -1467,7 +1497,11 @@
   }
 
   function openSheet(html) {
-    document.getElementById("fresh-graphs")?.close();
+    // Sonuç, tarama ve rapor katmanları kapanınca kayıt listesindeki konumu koru.
+    if (detail.open) {
+      returnScroll = detail.scrollTop;
+      detail.close();
+    }
     const el = ensureSheet();
     el.querySelector("#ecg-sheet-card").innerHTML = html;
     el.classList.add("open");
@@ -1476,6 +1510,12 @@
   function closeSheet() {
     _sheetEl?.querySelector("#bp-review")?.remove();
     _sheetEl?.classList.remove("open");
+    if (returnScroll !== null) {
+      detail.showModal();
+      detail.scrollTop = returnScroll;
+      returnScroll = null;
+      resizeCharts();
+    }
   }
 
   // v181 — Paylaş menüsünden gelen görselin türünü sorar (önceden hepsi tartı okuyucuya gidiyordu).
@@ -2458,6 +2498,12 @@
   }
 
   function clearSession() {
+    returnScroll = null;
+    detail.close();
+    for (const form of detail.querySelectorAll(".cardio-form")) {
+      form.reset();
+      form.classList.add("hidden");
+    }
     closeSheet();
     _sheetEl?.querySelector("#ecg-sheet-card")?.replaceChildren();
     document.getElementById("ecg-trace-viewer")?.remove();
@@ -2467,7 +2513,7 @@
   }
 
   window.VitalArcCardio = {
-    init, clearSession,
+    init, clearSession, openDetail,
     setData,
     reload,
     renderSlides,
@@ -2519,8 +2565,16 @@
     if (id) openEcgById(id);
   });
   document.addEventListener("keydown", (ev) => {
+    if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches?.("[data-ecg-open]")) {
+      ev.preventDefault();
+      ev.target.click();
+      return;
+    }
     const viewer = document.getElementById("ecg-trace-viewer");
     if (ev.key === "Escape" && viewer?.classList.contains("open")) viewer.classList.remove("open");
-    else if (ev.key === "Escape" && _sheetEl?.classList.contains("open")) closeSheet();
+    else if (ev.key === "Escape" && _sheetEl?.classList.contains("open")) {
+      ev.preventDefault();
+      closeSheet();
+    }
   });
 })();

@@ -877,7 +877,6 @@ async function loadAllData() {
       escapeHtml,
       onChanged: (reloadDash) => {
         if (reloadDash) renderDashboard();
-        requestAnimationFrame(syncLabCarouselHeight);
         window.VitalArcReminders?.sync?.();
       },
     });
@@ -2772,10 +2771,11 @@ window.openLabDirectSlide = function (slideIndex) {
 };
 
 window.focusHomeMetric = function (key, row) {
-  const carousel = document.getElementById("lab-carousel-section");
-  if (!carousel) return;
   triggerHapticTap(8);
   if (row && VitalArcFresh.healthGraph(key, getIstanbulTodayIso(), row.getBoundingClientRect(), true)) return;
+  if (key === "bp" || key === "ecg") return VitalArcCardio.openDetail(key);
+  const carousel = document.getElementById("lab-carousel-section");
+  if (!carousel) return;
   if (key === "hr" || key === "hr_live") {
     window.switchHrChartMode(key === "hr" ? "rhr14" : "intraday");
   }
@@ -2790,8 +2790,6 @@ window.focusHomeMetric = function (key, row) {
     endurance: { slide: 6 },
     fitness_age: { slide: 7 },
     resp_spo2: { slide: 8 },
-    bp: { slide: 13 },
-    ecg: { slide: 14 },
     today_live: { slide: 9, moveDay: "today", moveChart: "steps" },
     floors: { slide: 9, moveDay: "today", moveChart: "floors" },
     steps: { slide: 9, moveDay: "yesterday", moveChart: "steps" },
@@ -9378,7 +9376,7 @@ window.quickAdd = function (kind) {
       return;
     case "ecg_manual":
       closeSheet();
-      window.focusHomeMetric?.("ecg");
+      cardio?.openDetail("ecg");
       cardio?.toggleEcgForm?.(true);
       return;
     case "scale":
@@ -9423,16 +9421,10 @@ window.quickAddSaveBp = async function (ev) {
   ev?.preventDefault?.();
   const cardio = window.VitalArcCardio;
   if (!cardio?.saveBpForm) return;
-  const map = { "qa-bp-sys": "inp-bp-sys", "qa-bp-dia": "inp-bp-dia", "qa-bp-pulse": "inp-bp-pulse", "qa-bp-dt": "inp-bp-dt" };
-  Object.entries(map).forEach(([from, to]) => {
-    const src = document.getElementById(from);
-    const dst = document.getElementById(to);
-    if (src && dst) dst.value = src.value;
-  });
   const btn = document.getElementById("qa-bp-save");
   if (btn) btn.disabled = true;
   try {
-    const ok = await cardio.saveBpForm();
+    const ok = await cardio.saveBpForm(ev, true);
     if (ok) {
       ["qa-bp-sys", "qa-bp-dia", "qa-bp-pulse"].forEach((id) => {
         const el = document.getElementById(id);
@@ -11768,9 +11760,10 @@ async function showWorkoutReportLocalNotification(data) {
   }
 }
 
-// v199 — Tansiyon ölçümü bildirimi: ana ekrandaki tansiyon kartına kaydır.
+// Ölçüm bildirimi doğrudan son kaydı açar.
 function focusBpCardFromNotif() {
   setTimeout(() => {
+    VitalArcCardio.openDetail("bp");
     const el = document.getElementById("lab-bp-latest");
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -13057,7 +13050,9 @@ function initCapacitorBackButton() {
     capApp.addListener("backButton", () => {
       const trace = document.querySelector("#ecg-trace-viewer.open");
       if (trace) return trace.classList.remove("open");
-      if (document.querySelector("#ecg-sheet.open .ecg-result")) return window.VitalArcCardio.closeSheet();
+      if (document.querySelector("#ecg-sheet.open")) return window.VitalArcCardio.closeSheet();
+      const cardio = document.querySelector("#cardio-detail[open]");
+      if (cardio) return cardio.close();
       const detail = document.querySelector("#fs-dialog[open], #fr-list[open], #fh-detail[open], #fm-metric[open], #fresh-graphs[open]");
       const summary = detail?.querySelector(".fm-pulse [data-summary]");
       if (summary) return summary.click();
@@ -13112,7 +13107,6 @@ function initCapacitorBackButton() {
       if (VitalArcFresh.active()) {
         if (state._activeTab === "me" && VitalArcMeHub.back()) return;
         if (state._activeTab === "challenge" && window.VitalArcChallenge.back()) return;
-        if (document.querySelector("#ecg-sheet.open .hl-sheet")) return window.VitalArcCardio.closeSheet();
         if (document.getElementById("hle-overlay")?.classList.contains("open")) return window.VitalArcHomeLayout.closeEdit();
         if (state._activeTab === "dashboard" && !document.getElementById("fresh-week-detail").hidden) return document.getElementById("fresh-week").click();
         if (state._activeTab === "settings") {
@@ -13175,10 +13169,6 @@ function getVisibleLabSlides() {
 
 function resizeActiveLabSlideChart(slideId) {
   const sid = Number(slideId);
-  if (sid === 13 || sid === 14) {
-    window.VitalArcCardio?.resizeCharts?.();
-    return;
-  }
   const key = LAB_SLIDE_CHART_KEYS[sid];
   if (!key) return;
   try {
