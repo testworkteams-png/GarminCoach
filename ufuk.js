@@ -389,6 +389,7 @@ window.VitalArcUfuk = (() => {
       delete header.dataset.backdrop;
       delete header.dataset.energy;
       document.documentElement.removeAttribute("data-ufuk-simple");
+      syncMotion(false);
       if (statusSlot) {
         statusSlot.hidden = true;
         statusSlot.replaceChildren();
@@ -404,6 +405,7 @@ window.VitalArcUfuk = (() => {
     syncPresetUi();
     syncSimpleUi();
     syncSmartNotifUi();
+    syncMotion(true);
     timer = setInterval(update, 60000);
     update();
     renderStatusCards();
@@ -539,8 +541,194 @@ window.VitalArcUfuk = (() => {
     renderStatusCards({ rows: lastRows });
   }
 
+  // v439 — Mobil hareket katmanı: swipe-to-dismiss, kayan sekme hapı ve alt-sekme girişi.
+  const SHEET_DIALOG_IDS = ["fs-dialog", "fh-detail", "fr-list", "fresh-week-detail", "fresh-graphs"];
+  const SEG_BAR_SELECTOR = "#wk-sub-nav, #health-sub-nav, #body-sub-nav, #tab-weekly .report-mode-tabs, .bps-period, #fh-detail .fh-tabs, #tab-admin .adm-tabs";
+  const NO_SWIPE_SELECTOR = "input, textarea, select, canvas, [data-no-swipe], .lab-carousel-track, .hourly-rail, .fs-picks, .med-preset-strip, .lab-cat-strip, .adm-tabs";
+  let motionBound = false;
+  let segObserver = null;
+  let segResizeObs = null;
+
+  function motionReduced() {
+    return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+  }
+
+  function positionSegPill(bar) {
+    if (!bar || !document.documentElement.hasAttribute("data-ufuk")) return;
+    let pill = bar.querySelector(":scope > .ufuk-seg-pill");
+    if (!pill) {
+      pill = document.createElement("span");
+      pill.className = "ufuk-seg-pill";
+      pill.setAttribute("aria-hidden", "true");
+      bar.prepend(pill);
+    }
+    const activeBtn = bar.querySelector(':scope > :is(.active, .is-active, [aria-selected="true"], [aria-pressed="true"])');
+    if (!activeBtn || activeBtn.offsetWidth < 8 || bar.offsetParent === null) {
+      if (bar.classList.contains("ufuk-seg-has-pill")) bar.classList.remove("ufuk-seg-has-pill");
+      return;
+    }
+    const x = Math.round(activeBtn.offsetLeft);
+    const w = Math.round(activeBtn.offsetWidth);
+    const nextT = `translate3d(${x}px, 0, 0)`;
+    if (pill.style.width !== w + "px") pill.style.width = w + "px";
+    if (pill.style.transform !== nextT) pill.style.transform = nextT;
+    if (!bar.classList.contains("ufuk-seg-has-pill")) bar.classList.add("ufuk-seg-has-pill");
+  }
+
+  function refreshAllSegBars() {
+    if (!document.documentElement.hasAttribute("data-ufuk")) return;
+    document.querySelectorAll(SEG_BAR_SELECTOR).forEach(bar => {
+      if (!bar.classList.contains("ufuk-seg-bar")) bar.classList.add("ufuk-seg-bar");
+      positionSegPill(bar);
+      if (!bar.dataset.ufukSegObs) {
+        bar.dataset.ufukSegObs = "1";
+        segResizeObs?.observe(bar);
+        segObserver?.observe(bar, { subtree: true, attributes: true, attributeFilter: ["class", "aria-selected", "aria-pressed"] });
+      }
+    });
+  }
+
+  function clearSegBars() {
+    segObserver?.disconnect();
+    segResizeObs?.disconnect();
+    document.querySelectorAll(".ufuk-seg-pill").forEach(el => el.remove());
+    document.querySelectorAll(".ufuk-seg-bar").forEach(el => {
+      delete el.dataset.ufukSegObs;
+      el.classList.remove("ufuk-seg-bar", "ufuk-seg-has-pill");
+    });
+  }
+
+  function pulseSubEnter(fromBar) {
+    if (!fromBar || motionReduced() || !document.documentElement.hasAttribute("data-ufuk")) return;
+    const targets = fromBar.id === "wk-sub-nav"
+      ? document.querySelectorAll("#tab-workouts .wk-sub-panel:not(.hidden), #fs-workouts")
+      : fromBar.id === "health-sub-nav"
+        ? document.querySelectorAll("#tab-health .health-sub-panel:not(.hidden)")
+        : fromBar.closest("#fh-detail")
+          ? document.querySelectorAll("#fh-detail .fh-body, #fh-detail > section")
+          : fromBar.closest("#tab-weekly")
+            ? document.querySelectorAll("#rep-summary")
+            : [];
+    targets.forEach(el => {
+      el.classList.remove("ufuk-sub-enter");
+      void el.offsetWidth;
+      el.classList.add("ufuk-sub-enter");
+      el.addEventListener("animationend", () => el.classList.remove("ufuk-sub-enter"), { once: true });
+    });
+  }
+
+  function resolveSwipeTarget(startEl) {
+    const dlg = startEl.closest(SHEET_DIALOG_IDS.map(id => "#" + id).join(","));
+    if (dlg && dlg.open) return { el: dlg, close: () => dlg.close() };
+    const qa = startEl.closest("#quick-add-sheet .bottom-sheet");
+    if (qa && qa.parentElement?.classList.contains("open")) return { el: qa, close: () => window.closeQuickAddSheet?.() };
+    const lab = startEl.closest("#lab-detail-sheet .bottom-sheet");
+    if (lab && lab.parentElement?.classList.contains("open")) return { el: lab, close: () => window.closeLabDetailSheet?.() };
+    const med = startEl.closest("#med-scan-source-sheet .bottom-sheet");
+    if (med && med.parentElement?.classList.contains("open")) return { el: med, close: () => window.closeMedScanSourceSheet?.() };
+    const hle = startEl.closest("#hle-overlay .hle-panel");
+    if (hle && hle.parentElement?.classList.contains("open")) return { el: hle, close: () => window.VitalArcHomeLayout?.closeEdit?.() };
+    return null;
+  }
+
+  function bindMotionEvents() {
+    if (motionBound) return;
+    motionBound = true;
+    if (typeof MutationObserver !== "undefined") {
+      segObserver = new MutationObserver(muts => {
+        const bars = new Set();
+        muts.forEach(m => {
+          const bar = m.target?.closest?.(SEG_BAR_SELECTOR);
+          if (bar && m.target !== bar) bars.add(bar);
+        });
+        bars.forEach(bar => positionSegPill(bar));
+      });
+    }
+    if (typeof ResizeObserver !== "undefined") {
+      segResizeObs = new ResizeObserver(entries => {
+        entries.forEach(e => positionSegPill(e.target));
+      });
+    }
+
+    document.addEventListener("click", e => {
+      if (!document.documentElement.hasAttribute("data-ufuk")) return;
+      const bar = e.target?.closest?.(SEG_BAR_SELECTOR);
+      if (bar) {
+        requestAnimationFrame(() => {
+          refreshAllSegBars();
+          pulseSubEnter(bar);
+        });
+        return;
+      }
+      if (e.target?.closest?.("[data-tab], #fresh-week, #ufuk-sleep, .fh-grid button, .fs-row")) {
+        requestAnimationFrame(refreshAllSegBars);
+      }
+    }, true);
+
+    // 1:1 Swipe-to-dismiss for mobile bottom sheets & dialogs
+    let drag = null;
+    document.addEventListener("touchstart", e => {
+      if (!document.documentElement.hasAttribute("data-ufuk") || motionReduced()) return;
+      if (e.touches.length !== 1 || window.innerWidth > 720) return;
+      const t = e.target;
+      if (!t || t.closest(NO_SWIPE_SELECTOR)) return;
+      const hit = resolveSwipeTarget(t);
+      if (!hit) return;
+      const touch = e.touches[0];
+      const topZone = touch.clientY - hit.el.getBoundingClientRect().top < 28;
+      const onGrip = topZone || Boolean(t.closest(".bottom-sheet-handle"));
+      const scroller = t.closest(".hle-list") || hit.el;
+      if (!onGrip && scroller.scrollTop > 1) return;
+      drag = { ...hit, x0: touch.clientX, y0: touch.clientY, t0: performance.now(), dy: 0, active: false };
+    }, { passive: true });
+
+    document.addEventListener("touchmove", e => {
+      if (!drag || e.touches.length !== 1) return;
+      const touch = e.touches[0];
+      const dx = touch.clientX - drag.x0;
+      const dy = touch.clientY - drag.y0;
+      if (!drag.active) {
+        if (Math.abs(dx) > Math.abs(dy) * 0.9 || dy < 8) return;
+        drag.active = true;
+        drag.el.dataset.swiping = "1";
+      }
+      if (e.cancelable) e.preventDefault();
+      drag.dy = Math.max(0, dy);
+      drag.el.style.transform = `translateY(${drag.dy}px)`;
+    }, { passive: false });
+
+    const finishDrag = () => {
+      if (!drag) return;
+      const cur = drag;
+      drag = null;
+      if (!cur.active) return;
+      const dt = Math.max(16, performance.now() - cur.t0);
+      const velocity = cur.dy / dt;
+      delete cur.el.dataset.swiping;
+      cur.el.style.transform = "";
+      if (cur.dy > 84 || velocity > 0.55) {
+        cur.close();
+      }
+    };
+    document.addEventListener("touchend", finishDrag, { passive: true });
+    document.addEventListener("touchcancel", finishDrag, { passive: true });
+  }
+
+  function syncMotion(on) {
+    if (on) {
+      bindMotionEvents();
+      requestAnimationFrame(refreshAllSegBars);
+    } else {
+      clearSegBars();
+      document.querySelectorAll("[data-swiping]").forEach(el => {
+        delete el.dataset.swiping;
+        el.style.transform = "";
+      });
+    }
+  }
+
   document.addEventListener("visibilitychange", update);
   window.addEventListener("online", () => renderStatusCards());
   window.addEventListener("offline", () => renderStatusCards());
-  return { activate, update, render, hydration, getPreset, setPreset, renderStatusCards, isSimpleHome, setSimpleHome, getSmartNotif, setSmartNotif };
+  return { activate, update, render, hydration, getPreset, setPreset, renderStatusCards, isSimpleHome, setSimpleHome, getSmartNotif, setSmartNotif, refreshSegBars: refreshAllSegBars };
 })();

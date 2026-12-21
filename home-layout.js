@@ -624,6 +624,7 @@
   // U+FE0E: emoji yerine düz metin simgesi (Android'de renkli emojiye dönüşmesin).
   const ICONS = { readiness: "◎\uFE0E", steps: "✓\uFE0E", finding: "✦\uFE0E", widgets: "▦\uFE0E", goal: "◇\uFE0E", biometrics: "▤\uFE0E", cycle: "◐\uFE0E", immunity: "✚\uFE0E", weather: "☁\uFE0E", lab: "♥\uFE0E" };
   let _edit = null; // { order, hidden, vitals, preset }
+  let _closeTimer = null;
 
   function haptic(kind = "light") {
     try {
@@ -723,6 +724,10 @@
 
   function openEdit(initialPane = "cards") {
     if (!enabled()) return;
+    if (_closeTimer) {
+      clearTimeout(_closeTimer);
+      _closeTimer = null;
+    }
     const d = currentDraft();
     pane = initialPane === "metrics" ? "metrics" : "cards";
     _edit = d;
@@ -750,8 +755,23 @@
     _edit = null;
     const host = document.getElementById("hle-overlay");
     host?.classList.remove("open");
-    host?.replaceChildren();
     document.documentElement.classList.remove("hle-lock");
+    if (_closeTimer) {
+      clearTimeout(_closeTimer);
+      _closeTimer = null;
+    }
+    const animateClose =
+      host &&
+      document.documentElement.hasAttribute("data-ufuk") &&
+      !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (animateClose) {
+      _closeTimer = setTimeout(() => {
+        _closeTimer = null;
+        if (!_edit && !host.classList.contains("open")) host.replaceChildren();
+      }, 220);
+    } else {
+      host?.replaceChildren();
+    }
   }
 
   function redrawEdit() {

@@ -1103,6 +1103,28 @@ const fs = require("node:fs");
           window.toggleImmunityAccordion(false);
           window.toggleWeatherAccordion(false);
         }
+        // v439 · Horizon mobil hareket & karusel sistemi
+        {
+          const rootStyle = getComputedStyle(document.documentElement);
+          check(rootStyle.getPropertyValue("--ufuk-ease-drawer").includes("0.32"), "v439 drawer easing token tanımlı");
+          const track = document.getElementById("lab-carousel-track");
+          if (track) {
+            check(getComputedStyle(track).scrollSnapType.includes("x"), "v439 karusel scroll-snap tanımlı");
+            window.goToLabSlide(0);
+            const activeSlide = track.querySelector('.lab-carousel-slide[data-slide="0"]');
+            check(Boolean(activeSlide?.classList.contains("is-active-slide")), "v439 aktif karusel slayt sınıfı");
+          }
+          const fhDlg = document.getElementById("fh-detail");
+          window.VitalArcHealthDetail?.open?.("sleep");
+          check(fhDlg.open, "v439 dialog reduced-motion modunda açıldı");
+          check(getComputedStyle(fhDlg, "::before").height === "4px", "v439 dialog ::before tutamaç Horizon'da görünür");
+          check(parseFloat(getComputedStyle(fhDlg).transitionDuration) <= 0.01, "v439 reduced-motion transitionDuration <= 0.01s");
+          document.querySelector('#fresh-picker [data-family="fresh"]').click();
+          check(getComputedStyle(fhDlg, "::before").content === "none", "v439 tutamaç Fresh'e sızmaz");
+          check(!document.querySelector(".ufuk-seg-pill"), "v439 sekme hapı Fresh'e sızmaz");
+          fhDlg.close();
+          document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+        }
       } finally {
         state.settings.watch_brand = savedBrand;
         state.settings.garmin_connected = savedConnected;

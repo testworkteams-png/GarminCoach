@@ -13041,6 +13041,7 @@ function updateLabCarouselUi(slideId) {
   if (pos < 0) pos = 0;
   const activeSlideId = Number(visible[pos].getAttribute("data-slide"));
   state._labSlideIndex = activeSlideId;
+  visible.forEach((el) => el.classList.toggle("is-active-slide", Number(el.getAttribute("data-slide")) === activeSlideId));
 
   const counter = document.getElementById("lab-carousel-counter");
   if (counter) counter.textContent = `${pos + 1} / ${total}`;
