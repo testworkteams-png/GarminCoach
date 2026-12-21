@@ -1217,6 +1217,56 @@ const fs = require("node:fs");
           fhDlg.close();
           document.querySelector('#fresh-picker [data-family="ufuk"]').click();
         }
+        // v449 · Fotoğraf çekim zamanı yedek doldurma (EXIF → dosya adı → file.lastModified)
+        {
+          const PT = window.VitalArcPhotoTime;
+          check(Boolean(PT && typeof PT.extract === "function"), "v449 VitalArcPhotoTime yüklü");
+          // 1) Sentetik minimal JPEG + EXIF DateTimeOriginal ("2026:12:15 08:42:10")
+          const dtBytes = [...new TextEncoder().encode("2026:12:15 08:42:10\0")];
+          const app1Len = 2 + 6 + 8 + 2 + 12 + 4 + 2 + 12 + 4 + dtBytes.length;
+          const bytes = new Uint8Array(2 + 2 + app1Len);
+          const dv = new DataView(bytes.buffer);
+          let p = 0;
+          dv.setUint16(p, 0xFFD8, false); p += 2;
+          dv.setUint16(p, 0xFFE1, false); p += 2;
+          dv.setUint16(p, app1Len, false); p += 2;
+          for (const ch of "Exif\0\0") bytes[p++] = ch.charCodeAt(0);
+          const tiff = p;
+          dv.setUint16(p, 0x4949, false); p += 2; // little-endian
+          dv.setUint16(p, 42, true); p += 2;
+          dv.setUint32(p, 8, true); p += 4;
+          // IFD0 at tiff+8: 1 entry (0x8769 ExifIFD pointer → 26)
+          dv.setUint16(p, 1, true); p += 2;
+          dv.setUint16(p, 0x8769, true); p += 2;
+          dv.setUint16(p, 4, true); p += 2;
+          dv.setUint32(p, 1, true); p += 4;
+          dv.setUint32(p, 26, true); p += 4;
+          dv.setUint32(p, 0, true); p += 4;
+          // ExifIFD at tiff+26: 1 entry (0x9003 DateTimeOriginal → 44)
+          dv.setUint16(p, 1, true); p += 2;
+          dv.setUint16(p, 0x9003, true); p += 2;
+          dv.setUint16(p, 2, true); p += 2;
+          dv.setUint32(p, dtBytes.length, true); p += 4;
+          dv.setUint32(p, 44, true); p += 4;
+          dv.setUint32(p, 0, true); p += 4;
+          bytes.set(dtBytes, tiff + 44);
+          const exifRes = PT.extractFromBuffer(bytes.buffer);
+          check(exifRes?.date === "2026-12-15" && exifRes?.time === "08:42" && exifRes?.source === "exif", "v449 EXIF DateTimeOriginal");
+          // 2) Dosya adı zamanı
+          const fnRes = PT.parseFilenameTime("Screenshot_20261218_142500.png");
+          check(fnRes?.date === "2026-12-18" && fnRes?.time === "14:25" && fnRes?.source === "filename", "v449 dosya adı zamanı");
+          // 3) file.lastModified → İstanbul UTC+3
+          const modFile = new File([new Uint8Array([1, 2, 3])], "photo.png", { type: "image/png", lastModified: Date.parse("2026-12-19T06:30:00Z") });
+          const modRes = await PT.extract(modFile);
+          check(modRes?.date === "2026-12-19" && modRes?.time === "09:30" && modRes?.source === "file", "v449 lastModified İstanbul saati");
+          // 4) openScaleModal önceliği: YZ saati varsa onu korur; yoksa fotoğraf zamanını doldurup not gösterir
+          window.GarminBodyScale.openScaleModal({ weight_kg: 75.2 }, "screenshot_ai", exifRes);
+          check(document.getElementById("sc-measured-at").value.startsWith("2026-12-15T08:42"), "v449 tartı boşsa fotoğraf zamanı dolar");
+          check(document.getElementById("scale-diff").textContent.includes("değiştirebilirsin"), "v449 tartı değiştirme notu");
+          window.GarminBodyScale.openScaleModal({ weight_kg: 75.2, measured_at: "2026-12-10T07:15:00+03:00" }, "screenshot_ai", exifRes);
+          check(document.getElementById("sc-measured-at").value.startsWith("2026-12-10T07:15"), "v449 tartı YZ zamanı öncelikli");
+          window.GarminBodyScale.closeScaleModal();
+        }
       } finally {
         state.settings.watch_brand = savedBrand;
         state.settings.garmin_connected = savedConnected;

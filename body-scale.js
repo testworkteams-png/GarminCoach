@@ -1576,7 +1576,7 @@
     if (window.VitalArcFresh?.active()) document.getElementById("fm-water").open = false;
   }
 
-  function openScaleModal(prefill, source) {
+  function openScaleModal(prefill, source, photoTime = null) {
     moduleState.modalSource = source === "screenshot_ai" ? "screenshot_ai" : "manual";
     const srcBadge = document.getElementById("scale-modal-source-badge");
     if (srcBadge) {
@@ -1585,12 +1585,19 @@
     }
 
     const d = prefill || {};
-    setInputVal("sc-measured-at", source === "screenshot_ai" && !d.measured_at ? "" : toLocalDatetimeInputValue(d.measured_at || null));
+    const usedPhotoTime = source === "screenshot_ai" && !d.measured_at && Boolean(photoTime?.iso);
+    const resolvedMeasured = d.measured_at || (usedPhotoTime ? photoTime.iso : null);
+    setInputVal("sc-measured-at", source === "screenshot_ai" && !resolvedMeasured ? "" : toLocalDatetimeInputValue(resolvedMeasured));
     const diff = document.getElementById("scale-diff");
     const last = moduleState.records[0];
     diff.textContent = "";
     if (source === "screenshot_ai") {
-      if (!d.measured_at) diff.textContent = "Saat bilinmiyor. Tarih ve saati gir. ";
+      if (usedPhotoTime) {
+        const lbl = window.VitalArcPhotoTime?.label?.(photoTime) || "Fotoğraf zamanından alındı";
+        diff.textContent = `${lbl} · değiştirebilirsin. `;
+      } else if (!d.measured_at) {
+        diff.textContent = "Saat bilinmiyor. Tarih ve saati gir. ";
+      }
       if (last) diff.textContent += "Son ölçüme göre · " + [["weight_kg","kg"],["body_fat_pct","yağ puanı"],["muscle_mass_kg","kg kas"]]
         .filter(([key]) => d[key] != null && last[key] != null)
         .map(([key,unit]) => (d[key]-last[key]).toLocaleString("tr-TR",{signDisplay:"always",maximumFractionDigits:2})+" "+unit).join(" · ");
@@ -1634,10 +1641,10 @@
     if (input) input.click();
   }
 
-  async function processScaleBase64(base64, mimeType = "image/jpeg", alreadyLocked = false) {
+  async function processScaleBase64(base64, mimeType = "image/jpeg", alreadyLocked = false, photoTime = null) {
     if (!base64 || (!alreadyLocked && moduleState.parsing)) return;
     moduleState.parsing = true;
-    openScaleModal({}, "screenshot_ai");
+    openScaleModal({}, "screenshot_ai", photoTime);
     const loadingEl = document.getElementById("scale-ai-loading");
     const saveBtn = document.getElementById("btn-scale-save");
     if (loadingEl) {
@@ -1669,7 +1676,7 @@
         throw new Error(json.error || "Görsel ayrıştırılamadı.");
       }
 
-      openScaleModal(json.data, "screenshot_ai");
+      openScaleModal(json.data, "screenshot_ai", photoTime);
       toast("✓ Değerler okundu — kontrol edip Kaydet'e basın.");
     } catch (err) {
       if (loadingEl) loadingEl.classList.add("hidden");
@@ -1694,9 +1701,10 @@
 
     let handoff = false;
     try {
+      const photoTime = await window.VitalArcPhotoTime?.extract?.(file).catch(() => null);
       const { base64, mimeType } = await fileToResizedJpegBase64(file);
       handoff = true;
-      await processScaleBase64(base64, mimeType, true);
+      await processScaleBase64(base64, mimeType, true, photoTime);
     } catch (err) {
       if (loadingEl) loadingEl.classList.add("hidden");
       if (saveBtn) saveBtn.disabled = false;
@@ -2087,6 +2095,7 @@
     openQuickAddSheet,
     closeQuickAddSheet,
     openManualModal,
+    openScaleModal,
     triggerScreenshotUpload,
     closeScaleModal,
     openBodyMetricModal,

@@ -268,6 +268,124 @@ function fmtDateDmy(val) {
   return m ? `${m[3]}.${m[2]}.${m[1]}` : String(val);
 }
 
+// v449 — Fotoğraf çekim zamanı yedek okuyucu (JPEG EXIF → dosya adı → file.lastModified).
+window.VitalArcPhotoTime = (function () {
+  const MIN_MS = Date.parse("2010-01-01T00:00:00Z");
+  function buildLocal(y, mo, d, hh, mm, ss, source) {
+    if (y < 2010 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31 || hh < 0 || hh > 23 || mm < 0 || mm > 59 || ss < 0 || ss > 59) return null;
+    const pad = (n) => String(n).padStart(2, "0");
+    const date = `${y}-${pad(mo)}-${pad(d)}`;
+    const time = `${pad(hh)}:${pad(mm)}`;
+    const iso = `${date}T${time}:${pad(ss)}+03:00`;
+    const ms = Date.parse(iso);
+    if (!Number.isFinite(ms) || ms < MIN_MS || ms > Date.now() + 86400000) return null;
+    return { date, time, local: `${date}T${time}`, iso: new Date(ms).toISOString(), source };
+  }
+  function parseExifDateStr(s) {
+    const m = /^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(String(s || "").trim());
+    if (!m) return null;
+    return buildLocal(+m[1], +m[2], +m[3], +m[4], +m[5], +m[6], "exif");
+  }
+  function readAscii(view, offset, len) {
+    let out = "";
+    const end = Math.min(view.byteLength, offset + len);
+    for (let i = offset; i < end; i++) {
+      const ch = view.getUint8(i);
+      if (ch === 0) break;
+      out += String.fromCharCode(ch);
+    }
+    return out;
+  }
+  function scanIfd(view, tiff, ifdOff, le) {
+    if (ifdOff <= 0 || tiff + ifdOff + 2 > view.byteLength) return {};
+    const count = view.getUint16(tiff + ifdOff, le);
+    const out = {};
+    for (let i = 0; i < count; i++) {
+      const e = tiff + ifdOff + 2 + i * 12;
+      if (e + 12 > view.byteLength) break;
+      const tag = view.getUint16(e, le);
+      const type = view.getUint16(e + 2, le);
+      const num = view.getUint32(e + 4, le);
+      if (tag === 0x8769) {
+        out.exifPtr = view.getUint32(e + 8, le);
+      } else if ((tag === 0x9003 || tag === 0x9004 || tag === 0x0132) && type === 2 && num >= 19 && num <= 32) {
+        const valOff = tiff + view.getUint32(e + 8, le);
+        if (valOff + 19 <= view.byteLength) out[tag] = readAscii(view, valOff, num);
+      }
+    }
+    return out;
+  }
+  function extractFromBuffer(buf) {
+    try {
+      const view = buf instanceof DataView ? buf : new DataView(buf);
+      if (view.byteLength < 12 || view.getUint16(0, false) !== 0xFFD8) return null;
+      let off = 2;
+      while (off + 4 < view.byteLength) {
+        const marker = view.getUint16(off, false);
+        off += 2;
+        if (marker === 0xFFDA || marker === 0xFFD9) break;
+        const segLen = view.getUint16(off, false);
+        if (segLen < 2 || off + segLen > view.byteLength) break;
+        if (marker === 0xFFE1 && segLen >= 16 && readAscii(view, off + 2, 6) === "Exif") {
+          const tiff = off + 8;
+          const bo = view.getUint16(tiff, false);
+          if (bo !== 0x4949 && bo !== 0x4D4D) return null;
+          const le = bo === 0x4949;
+          if (view.getUint16(tiff + 2, le) !== 42) return null;
+          const ifd0Off = view.getUint32(tiff + 4, le);
+          const ifd0 = scanIfd(view, tiff, ifd0Off, le);
+          if (ifd0.exifPtr) {
+            const ex = scanIfd(view, tiff, ifd0.exifPtr, le);
+            const dt = parseExifDateStr(ex[0x9003]) || parseExifDateStr(ex[0x9004]);
+            if (dt) return dt;
+          }
+          const dt0 = parseExifDateStr(ifd0[0x0132]);
+          if (dt0) return dt0;
+          return null;
+        }
+        off += segLen;
+      }
+    } catch (_) {}
+    return null;
+  }
+  function parseFilenameTime(name) {
+    const m = /(20\d{2})[-_]?([01]\d)[-_]?([0-3]\d)[-_ T.]([0-2]\d)[-_. ]?([0-5]\d)(?:[-_. ]?([0-5]\d))?/.exec(String(name || ""));
+    if (!m) return null;
+    return buildLocal(+m[1], +m[2], +m[3], +m[4], +m[5], m[6] ? +m[6] : 0, "filename");
+  }
+  function fromEpochMs(ms, source) {
+    if (!Number.isFinite(ms) || ms < MIN_MS || ms > Date.now() + 300000) return null;
+    const d = new Date(ms + 3 * 3600000);
+    const iso = d.toISOString();
+    const date = iso.slice(0, 10);
+    const time = iso.slice(11, 16);
+    return { date, time, local: `${date}T${time}`, iso: new Date(ms).toISOString(), source };
+  }
+  async function extract(file) {
+    if (!file) return null;
+    try {
+      const name = String(file.name || "");
+      const type = String(file.type || "");
+      if ((/jpe?g/i.test(type) || /\.jpe?g$/i.test(name)) && typeof file.slice === "function") {
+        const buf = await file.slice(0, 131072).arrayBuffer();
+        const ex = extractFromBuffer(buf);
+        if (ex) return ex;
+      }
+      const fn = parseFilenameTime(name);
+      if (fn) return fn;
+      return fromEpochMs(Number(file.lastModified), "file");
+    } catch (_) {
+      return null;
+    }
+  }
+  function label(pt) {
+    if (pt?.source === "exif") return "Fotoğraf çekim zamanından alındı";
+    if (pt?.source === "filename") return "Dosya adındaki zamandan alındı";
+    return "Dosya zamanından alındı";
+  }
+  return { extract, extractFromBuffer, parseFilenameTime, fromEpochMs, label };
+})();
+
 function startIstanbulClock() {
   // #pill-clock is hidden in header; kept as no-op for compatibility without background timer.
 }

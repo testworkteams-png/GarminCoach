@@ -1351,6 +1351,7 @@
 
   let _sheetEl = null;
   let _pendingSharedFile = null;
+  let _currentEcgRec = null;
   let _pendingLabHandler = null;
   let _pendingImgHandler = null;
   let _uploadingBpShot = false;
@@ -1428,6 +1429,37 @@
       } else if (act === "ai-retry") {
         const rec = _ecgRecs.find((r) => String(r.id) === String(btn.getAttribute("data-ecg-id")));
         if (rec) requestAiComment(rec);
+      } else if (act === "edit-time") {
+        const form = _sheetEl?.querySelector("#ecg-time-form");
+        if (form) {
+          form.hidden = !form.hidden;
+          if (!form.hidden) form.querySelector("input")?.focus?.();
+        }
+      }
+    });
+    _sheetEl.addEventListener("submit", async (ev) => {
+      if (ev.target?.id !== "ecg-time-form") return;
+      ev.preventDefault();
+      const rec = _currentEcgRec;
+      const auth = deps.getAuth?.();
+      const input = ev.target.querySelector("#ecg-edit-time");
+      const val = input?.value?.trim();
+      if (!rec?.id || !deps.sb || !auth?.userId || !val) return;
+      const ms = Date.parse(`${val.length === 16 ? `${val}:00` : val}+03:00`);
+      if (!Number.isFinite(ms)) return toast("Geçerli bir tarih ve saat gir.");
+      const nextIso = new Date(ms).toISOString();
+      const saveBtn = ev.target.querySelector('button[type="submit"]');
+      if (saveBtn) saveBtn.disabled = true;
+      try {
+        const { error } = await deps.sb.from("ecg_records").update({ recorded_at: nextIso }).eq("id", rec.id).eq("user_id", auth.userId);
+        if (error) throw error;
+        await reload();
+        const updated = _ecgRecs.find((r) => String(r.id) === String(rec.id)) || { ...rec, recorded_at: nextIso };
+        openEcgResult(updated);
+        toast("✓ EKG tarihi güncellendi.");
+      } catch (err) {
+        toast(`Güncellenemedi: ${err?.message || err}`);
+        if (saveBtn) saveBtn.disabled = false;
       }
     });
     document.body.appendChild(_sheetEl);
@@ -1655,6 +1687,7 @@
         <label>Göster <select><option>Tümü</option><option>Eksikler</option><option>Olası tekrarlar</option></select></label>
         ${rows.map((r,i) => `<fieldset><legend>${i+1} · ${esc(r.origin_app || "Görsel")}</legend>
         <small>Okunan · ${esc(describe(r).join(" · "))}</small>
+        ${r._photoTime ? `<p class="ecg-sheet-note">${esc(window.VitalArcPhotoTime?.label?.(r._photoTime) || "Fotoğraf zamanından alındı")} · değiştirebilirsin</p>` : ""}
         <div class="bp-review-fields">${fields.map(([k,label,type,min,max]) =>
           `<label>${label}<input type="${type}" name="${k}" value="${esc(r[k] ?? "")}" ${min ? `min="${min}" max="${max}"` : ""} ${k === "pulse_bpm" ? "" : "required"}></label>`).join("")}</div>
         <div class="bp-compare"></div><label><input type="checkbox"><span>Bu ölçümü ekle</span></label>
@@ -1812,6 +1845,7 @@
       <div class="ecg-sheet-note">Yapay zekâ listedeki her ölçümün tarihini, büyük/küçük tansiyonunu ve nabzını çıkarıyor. Kayıttan önce olası tekrarları karşılaştırabilirsin.</div>`);
     const stopScan = startBpScanMotion();
     try {
+      const photoTime = await window.VitalArcPhotoTime?.extract?.(file).catch(() => null);
       const parts = await sliceBpImage(file, objUrl);
       if (!parts.length) throw new Error("Görsel hazırlanamadı. Başka bir ekran görüntüsü dene.");
       setBpScanStep(1);
@@ -1840,6 +1874,14 @@
       }
       setBpScanStep(2);
       if (!merged.length) throw firstErr || new Error("Görüntüde ölçüm bulunamadı.");
+      if (photoTime && merged.length === 1 && (!merged[0].date || !merged[0].time)) {
+        merged[0] = {
+          ...merged[0],
+          date: merged[0].date || photoTime.date,
+          time: merged[0].time || photoTime.time,
+          _photoTime: photoTime,
+        };
+      }
       if (deps.getAuth()?.userId !== uid || !document.getElementById("bp-scan")?.closest(".open")) return;
       const existing = await readHealthRows("blood_pressure_logs", uid, "measured_at");
       if (deps.getAuth()?.userId !== uid || !document.getElementById("bp-scan")?.closest(".open")) return;
@@ -2187,6 +2229,7 @@
 
   function openEcgResult(rec, opts) {
     if (!rec) return;
+    _currentEcgRec = rec;
     const cls = String(rec.classification || "inconclusive").toLowerCase();
     const info = ecgInfo(cls);
     const guide = ECG_GUIDE[cls] || ECG_GUIDE.inconclusive;
@@ -2194,6 +2237,23 @@
     const dur = rec.duration_s != null ? `${rec.duration_s} sn kayıt` : null;
     const device = rec.device || (rec.source === "health_connect" ? "Galaxy Watch" : null);
     const metaBits = [fmtDateTimeTr(rec.recorded_at), dur, device, sourceLabel(rec.source)].filter(Boolean);
+    const recMs = Date.parse(rec.recorded_at);
+    const editTimeVal = Number.isFinite(recMs) ? new Date(recMs + 3 * 3600000).toISOString().slice(0, 16) : "";
+    const photoHint = opts?.photoTime
+      ? `<span class="ecg-sheet-note">${esc(window.VitalArcPhotoTime?.label?.(opts.photoTime) || "Fotoğraf zamanından alındı")} · değiştirebilirsin</span>`
+      : "";
+    const timeEditor = rec.id
+      ? `<div class="ecg-time-edit" style="display:grid;gap:6px;margin-top:6px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            ${photoHint || "<span></span>"}
+            <button type="button" class="btn btn-sm" data-ecg-act="edit-time">Tarihi düzelt</button>
+          </div>
+          <form id="ecg-time-form" hidden style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input type="datetime-local" id="ecg-edit-time" value="${esc(editTimeVal)}" required style="flex:1 1 180px;min-height:40px;" />
+            <button type="submit" class="btn btn-sm btn-primary">Kaydet</button>
+          </form>
+        </div>`
+      : "";
     const kicker = opts?.fresh ? (opts?.duplicate ? "Bu EKG daha önce yüklenmiş" : "EKG okundu ve kaydedildi") : "EKG kaydı";
     openSheet(`
       <div class="ecg-result" style="--ecg-tone:${color}">
@@ -2217,6 +2277,7 @@
           </div>
         </div>
         <div class="ecg-meta mono">${metaBits.map((b) => `<span>${esc(b)}</span>`).join("")}</div>
+        ${timeEditor}
         ${traceHtml(rec)}
         <div class="ecg-section">
           <div class="ecg-section-title">Bu sonuç ne anlama geliyor?</div>
@@ -2273,6 +2334,8 @@
     renderEcgLoading(file);
 
     try {
+      const isImg = /^image\//i.test(file.type || "") || /\.(jpe?g|png|webp|heic)$/i.test(file.name || "");
+      const photoTime = isImg ? await window.VitalArcPhotoTime?.extract?.(file).catch(() => null) : null;
       const dataUrl = await readFileAsBase64(file);
       const b64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
       const mime = file.type || "application/pdf";
@@ -2291,10 +2354,21 @@
       if (!res.ok || json?.ok === false) {
         throw new Error(json?.error || `Sunucu yanıtı: HTTP ${res.status}`);
       }
+      let usedPhotoTime = null;
+      const rawRec = json?.record || json?.parsed;
+      const auth = deps.getAuth?.();
+      if (!json?.duplicate && rawRec?.id && photoTime?.iso && deps.sb && auth?.userId) {
+        const recMs = Date.parse(rawRec.recorded_at);
+        const ptMs = Date.parse(photoTime.iso);
+        if (Number.isFinite(recMs) && Math.abs(Date.now() - recMs) < 90000 && Math.abs(recMs - ptMs) > 120000) {
+          const { error: uErr } = await deps.sb.from("ecg_records").update({ recorded_at: photoTime.iso }).eq("id", rawRec.id).eq("user_id", auth.userId);
+          if (!uErr) usedPhotoTime = photoTime;
+        }
+      }
       await reload();
-      const rec = json?.record || json?.parsed;
+      const rec = rawRec;
       const fresh = _ecgRecs.find((r) => rec?.id && String(r.id) === String(rec.id)) || rec;
-      openEcgResult(fresh, { fresh: true, duplicate: Boolean(json?.duplicate) });
+      openEcgResult(fresh, { fresh: true, duplicate: Boolean(json?.duplicate), photoTime: usedPhotoTime });
     } catch (err) {
       const raw = String(err?.message || err || "");
       const msg = /failed to fetch|network|load failed/i.test(raw)

@@ -1126,7 +1126,22 @@
     if (window.VitalArcFresh?.active()) reviewRows(body,selected);
     const d = document.getElementById("lab-draft-date");
     const l = document.getElementById("lab-draft-lab");
-    if (d) d.value = st.draft.report_date || (st.draft.source === "ai" ? "" : new Date().toISOString().slice(0, 10));
+    document.getElementById("lab-date-photo-hint")?.remove();
+    if (d) {
+      d.value = st.draft.report_date || (st.draft.source === "ai" ? "" : new Date().toISOString().slice(0, 10));
+      if (st.draft.photo_time_note) {
+        const hint = document.createElement("small");
+        hint.id = "lab-date-photo-hint";
+        hint.className = "card-sub";
+        hint.style.display = "block";
+        hint.style.marginTop = "4px";
+        hint.textContent = st.draft.photo_time_note;
+        d.after(hint);
+        const clearHint = () => { document.getElementById("lab-date-photo-hint")?.remove(); };
+        d.addEventListener("input", clearHint, { once: true });
+        d.addEventListener("change", clearHint, { once: true });
+      }
+    }
     if (l) l.value = st.draft.lab_name || "";
     const badge = document.getElementById("lab-modal-source");
     if (badge) {
@@ -1398,6 +1413,7 @@
     try {
       const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
       if (isPdf && file.size > 9 * 1024 * 1024) throw new Error("PDF çok büyük (maks 9 MB).");
+      const photoTime = !isPdf ? await window.VitalArcPhotoTime?.extract?.(file).catch(() => null) : null;
       const base64 = isPdf ? await fileToBase64(file) : await resizeImage(file);
       if (ac?.signal?.aborted) return;
 
@@ -1442,7 +1458,14 @@
 
       await new Promise((r) => setTimeout(r, 420));
       closeLabParseOverlay();
-      openModal({ report_date: json.data.report_date, lab_name: json.data.lab_name || "", source: "ai", rows: json.data.results });
+      const usePhotoDate = !json.data.report_date && Boolean(photoTime?.date);
+      openModal({
+        report_date: json.data.report_date || (usePhotoDate ? photoTime.date : null),
+        photo_time_note: usePhotoDate ? `${window.VitalArcPhotoTime?.label?.(photoTime) || "Fotoğraf zamanından alındı"} · tahlil tarihini kontrol et` : "",
+        lab_name: json.data.lab_name || "",
+        source: "ai",
+        rows: json.data.results,
+      });
       toast(`✓ ${count} değer standart formatta okundu — kontrol edip Kaydet'e bas.`);
     } catch (err) {
       if (err?.name === "AbortError" || ac?.signal?.aborted) return;
