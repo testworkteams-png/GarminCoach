@@ -21,10 +21,12 @@ const buildTick = (sendUserNotification) => new Function("sendUserNotification",
   const finishedGroups = [];
   const rankUpdates = [];
   const notifInserts = [];
+  const deferredRows = [];
+  const notifUpdates = [];
   let reconcileCalls = 0;
   let renewCalls = 0;
-  const { challengeTick } = buildTick(async (_sb, uid, payload) => {
-    sent.push({ uid, ...payload });
+  const { challengeTick } = buildTick(async (_sb, uid, payload, existing) => {
+    sent.push({ uid, ...payload, existing });
   });
 
   const board = [
@@ -104,7 +106,14 @@ const buildTick = (sendUserNotification) => new Function("sendUserNotification",
           select: () => chain,
           eq: () => chain,
           contains: () => chain,
+          is: () => chain,
+          gte: () => chain,
+          order: () => Promise.resolve({ data: deferredRows.splice(0), error: null }),
           limit: () => Promise.resolve({ data: notifInserts, error: null }),
+          update: (patch) => {
+            const q = { eq: () => q, then: (res) => { notifUpdates.push(patch); return Promise.resolve({ error: null }).then(res); } };
+            return q;
+          },
         };
         return chain;
       }
@@ -143,6 +152,29 @@ const buildTick = (sendUserNotification) => new Function("sendUserNotification",
   assert.equal(renewCalls, 1);
   const autoMsgs = sent.filter((s) => s.payload?.kind === "challenge_round_start" && s.payload?.auto === true);
   assert.equal(autoMsgs.length, 2, "Otomatik yeni turda tüm üyelere bildirim gitmeli");
+
+  // 3) Sessiz saatte ertelenen bildirimler: gece tick'inde gitmez; 09–22 arası kişi başı tek push gider, işaret temizlenir.
+  sent.length = 0;
+  deferredRows.push(
+    { id: 11, user_id: "u7", title: "Ali yeni mücadele başlattı", body: "b1", payload: { kind: "challenge_round_start", push_deferred: true }, report_date: istNow.today },
+    { id: 10, user_id: "u7", title: "Eski Tur: mücadele bitti", body: "b0", payload: { kind: "challenge_round_end", push_deferred: true }, report_date: yesterday },
+    { id: 12, user_id: "u8", title: "Ali yeni mücadele başlattı", body: "b1", payload: { kind: "challenge_round_start", push_deferred: true }, report_date: istNow.today },
+  );
+  const nightOut = await challengeTick(supabase, { hour: 3, isMonday: false });
+  assert.equal(nightOut.morning_pushes, 0, "Gece ertelenmiş push gönderilmemeli");
+  assert.equal(deferredRows.length, 3, "Gece ertelenmiş kayıtlar okunmamalı");
+  notifUpdates.length = 0;
+  sent.length = 0;
+  const morningOut = await challengeTick(supabase, { hour: 9, isMonday: false });
+  assert.equal(morningOut.morning_pushes, 2, "Kişi başı tek sabah push'u");
+  const morning = sent.filter((s) => s.existing);
+  assert.equal(morning.length, 2);
+  const u7 = morning.find((s) => s.uid === "u7");
+  assert.equal(u7.existing.id, 11, "En yeni kayıt üzerinden gönderilir");
+  assert.equal(u7.push?.title, "🏁 Gece mücadelede 2 gelişme", "Birden çok kayıt özetlenir");
+  assert.equal(morning.find((s) => s.uid === "u8").push, undefined, "Tek kayıtta kendi metni gider");
+  assert.equal(notifUpdates.length, 3);
+  assert(notifUpdates.every((u) => !("push_deferred" in u.payload)), "Erteleme işareti temizlenmeli");
 
   console.log("Mücadele Model A + Adım 2 motor testleri geçti.");
 })().catch((e) => {
