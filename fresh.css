@@ -783,7 +783,11 @@ html[data-family="fresh"] .hh-back-btn {
 html[data-family="fresh"] .hh-back-btn svg {
   color: var(--sea-accent);
 }
-html[data-family="fresh"] #garmin-setup-banner,
+html[data-family="fresh"] #garmin-setup-banner {
+  background: var(--sea-card);
+  border-color: var(--sea-line);
+  color: var(--sea-ink);
+}
 html[data-family="fresh"] :is(.card, .modal-box, .modal-card, .bottom-sheet, .body-detail-sheet, .body-ai-sheet, #profile-menu-panel) {
   background: var(--sea-card);
   border-color: var(--sea-line);
