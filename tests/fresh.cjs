@@ -1082,7 +1082,9 @@ const fs = require("node:fs");
           check(!document.getElementById("ufuk-weather-best-pill").hidden && document.getElementById("ufuk-weather-best-pill").textContent.includes("En iyi"), "v437 en iyi saat hapı");
           window.toggleImmunityAccordion(true);
           window.toggleWeatherAccordion(true);
-          check(immCard.querySelectorAll(".ufuk-imm-cap").length >= 4 && getComputedStyle(immCard.querySelector(".ufuk-imm-cap")).display !== "none", "v437 baz kapsülleri görünür");
+          const immList = document.getElementById("ufuk-imm-list");
+          check(immList && getComputedStyle(immList).display !== "none" && immList.querySelectorAll(".ufuk-imm-row").length >= 3 && Boolean(immList.querySelector(".ufuk-imm-verdict")), "v441 kompakt 14G liste görünür");
+          check(getComputedStyle(document.getElementById("immunity-cards-grid")).display === "none", "v441 Horizon'da 2x2 grid gizli");
           for (const mode of ["weather_sunny", "classic"]) {
             document.documentElement.dataset.theme = mode;
             check(document.documentElement.scrollWidth <= innerWidth, "v437 açık taşma " + mode);
@@ -1092,7 +1094,8 @@ const fs = require("node:fs");
           // Fresh'te Horizon öğeleri gizli kalmalı
           document.querySelector('#fresh-picker [data-family="fresh"]').click();
           check(getComputedStyle(document.getElementById("ufuk-imm-chips")).display === "none", "v437 çipler Fresh'te gizli");
-          check(getComputedStyle(immCard.querySelector(".ufuk-imm-cap")).display === "none", "v437 kapsül Fresh'te gizli");
+          check(getComputedStyle(immList).display === "none", "v441 kompakt liste Fresh'te gizli");
+          check(getComputedStyle(document.getElementById("immunity-cards-grid")).display !== "none", "v441 Fresh'te 2x2 grid görünür");
           check(getComputedStyle(document.getElementById("ufuk-weather-best-pill")).display === "none", "v437 hava hapı Fresh'te gizli");
           check(getComputedStyle(document.getElementById("ufuk-weather-closed-note")).display === "none", "v437 hava notu Fresh'te gizli");
           document.querySelector('#fresh-picker [data-family="ufuk"]').click();

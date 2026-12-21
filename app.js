@@ -2308,12 +2308,45 @@ function computeImmunityRadar(bios, acts, settings) {
     },
   ];
 
+  const tempWarn = Number(settings?.skin_temp_deviation_threshold ?? 0.4);
+  const spo2Warn = Number(settings?.spo2_warn_threshold ?? 91);
   const signalChips = [];
   if (curRhr != null) signalChips.push({ label: "Nabız", ok: !(rhrDelta >= 3) });
   if (curHrv != null && baseHrv > 0) signalChips.push({ label: "HRV", ok: !(((baseHrv - curHrv) / baseHrv) * 100 >= 12) });
-  if (curSpo2 != null) signalChips.push({ label: "SpO₂", ok: curSpo2 >= (settings?.spo2_warn_threshold ?? 91) });
-  if (curTemp != null) signalChips.push({ label: "Isı", ok: !(curTemp >= Number(settings?.skin_temp_deviation_threshold ?? 0.4)) });
+  if (curSpo2 != null) signalChips.push({ label: "SpO₂", ok: curSpo2 >= spo2Warn });
+  if (curTemp != null) signalChips.push({ label: "Isı", ok: !(curTemp >= tempWarn) });
   if (curResp != null) signalChips.push({ label: "Solunum", ok: !(curResp - baseResp >= 1.2) });
+
+  const clampPos = (v) => Math.max(10, Math.min(90, Math.round(v)));
+  const metricRows = [];
+  if (curTemp != null) {
+    const tSt = curTemp >= 0.8 + lutealTempOffset ? "crit" : curTemp >= 0.45 + lutealTempOffset ? "orange" : curTemp >= tempWarn + lutealTempOffset ? "warn" : "ok";
+    const tDelta = curTemp >= 0.45 + lutealTempOffset ? "Yüksek" : curTemp >= tempWarn + lutealTempOffset ? "Artış" : "Normal";
+    metricRows.push({ label: "Cilt ısısı", val: tempStr, delta: tDelta, st: tSt, pos: clampPos(50 + (curTemp / 0.8) * 38) });
+  }
+  if (curRhr != null) {
+    const rSt = rhrDelta >= 6 ? "crit" : rhrDelta >= 4 ? "orange" : rhrDelta >= 3 ? "warn" : "ok";
+    metricRows.push({ label: "Dinlenik nabız", val: `${Math.round(curRhr)} bpm`, delta: Math.round(rhrDelta) === 0 ? "aynı" : rhrDiffStr, st: rSt, pos: clampPos(50 + (rhrDelta / 6) * 38) });
+  }
+  if (curHrv != null) {
+    const hDiff = baseHrv > 0 ? Math.round(curHrv - baseHrv) : 0;
+    const hSt = hrvDropPct >= 22 ? "crit" : hrvDropPct >= 14 ? "orange" : hrvDropPct >= 12 ? "warn" : "ok";
+    metricRows.push({ label: "HRV", val: `${Math.round(curHrv)} ms`, delta: baseHrv > 0 ? (hDiff === 0 ? "aynı" : hrvDiffStr) : "", st: hSt, pos: baseHrv > 0 ? clampPos(50 + ((curHrv - baseHrv) / Math.max(10, baseHrv * 0.25)) * 38) : 50 });
+  }
+  if (curResp != null) {
+    const rDiff = curResp - baseResp;
+    const pSt = rDiff >= 2.0 ? "crit" : rDiff >= 1.6 ? "orange" : rDiff >= 1.2 ? "warn" : "ok";
+    metricRows.push({ label: "Solunum", val: respStr, delta: Math.abs(rDiff) < 0.15 ? "aynı" : `${rDiff > 0 ? "+" : ""}${rDiff.toFixed(1)}`, st: pSt, pos: clampPos(50 + (rDiff / 2.2) * 38) });
+  }
+  if (curSpo2 != null) {
+    const sSt = curSpo2 < 90 ? "crit" : curSpo2 <= spo2Warn + 1 ? "warn" : "ok";
+    metricRows.push({ label: "SpO₂", val: spo2Str, delta: curSpo2 <= spo2Warn ? "Düşük" : "Normal", st: sSt, pos: clampPos(50 + ((curSpo2 - 96) / 6) * 32) });
+  }
+  if (curStress != null) {
+    const stDiff = Math.round(curStress - baseStress);
+    const nSt = curStress >= stressWarn + 7 ? "orange" : curStress >= stressWarn ? "warn" : "ok";
+    metricRows.push({ label: "Gece stresi", val: `${Math.round(curStress)}`, delta: stDiff === 0 ? "aynı" : `${stDiff > 0 ? "+" : ""}${stDiff}`, st: nSt, pos: clampPos(50 + ((curStress - baseStress) / 14) * 38) });
+  }
 
   return {
     score,
@@ -2323,6 +2356,8 @@ function computeImmunityRadar(bios, acts, settings) {
     verdictSub,
     signals,
     signalChips,
+    metricRows,
+    sleepDebtH,
     cards,
     baseDays: hist.length,
     multiDayTrend,
@@ -2489,18 +2524,27 @@ function renderImmunityRadar(s) {
       .map(
         (c) => `
       <div class="immunity-card st-${c.status}">
-        <div class="immunity-card-main">
-          <div class="immunity-card-head">
-            <span class="immunity-card-title">${escapeHtml(c.title)}</span>
-            <span class="immunity-card-dot ${c.status}"></span>
-          </div>
-          <div class="immunity-card-val mono">${escapeHtml(c.val)}</div>
-          <div class="immunity-card-sub">${escapeHtml(c.sub)}</div>
+        <div class="immunity-card-head">
+          <span class="immunity-card-title">${escapeHtml(c.title)}</span>
+          <span class="immunity-card-dot ${c.status}"></span>
         </div>
-        <span class="ufuk-imm-cap st-${c.status}" aria-hidden="true"><i></i><b></b></span>
+        <div class="immunity-card-val mono">${escapeHtml(c.val)}</div>
+        <div class="immunity-card-sub">${escapeHtml(c.sub)}</div>
       </div>`
       )
       .join("");
+  }
+
+  const compactList = document.getElementById("ufuk-imm-list");
+  if (compactList) {
+    const vSt = radar.score >= 75 ? "crit" : radar.score >= 50 ? "orange" : radar.score >= 25 ? "warn" : "ok";
+    const rowsHtml = (Array.isArray(radar.metricRows) ? radar.metricRows : [])
+      .map(
+        (r) => `<div class="ufuk-imm-row st-${r.st}"><span class="ufuk-imm-lbl">${escapeHtml(r.label)}</span><strong class="ufuk-imm-val mono">${escapeHtml(r.val)}</strong><span class="ufuk-imm-delta">${escapeHtml(r.delta)}</span><span class="ufuk-imm-bar" aria-hidden="true"><i></i><b style="left:${r.pos}%"></b></span></div>`
+      )
+      .join("");
+    const debtNote = Number(radar.sleepDebtH || 0) > 0.05 ? `Uyku borcu ${radar.sleepDebtH.toFixed(1)} sa` : "Uyku borcu yok";
+    compactList.innerHTML = `${rowsHtml}<div class="ufuk-imm-verdict st-${vSt}"><span>${radar.score >= 25 ? "!" : "✓"}</span><strong>${escapeHtml(radar.verdictTitle)}</strong><span>· ${escapeHtml(debtNote)}</span></div>`;
   }
 }
 
