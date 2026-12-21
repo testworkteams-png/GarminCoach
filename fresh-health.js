@@ -553,6 +553,99 @@ window.VitalArcHealthDetail = (() => {
     spo2: ["Gece oksijeni düşük","Bugün yoğun efordan kaçın ve odayı havalandır.","Bugün yoğun efordan kaçın; düşüklük sürerse doktora danış."],
   };
   const METRIC = {RHR:["Dinlenik nabız"," atım/dk"],HRV:["HRV",""],RESP:["Gece solunumu"," nefes/dk"],SLEEP_STRESS:["Uyku stresi",""],SKIN_TEMP:["Deri sıcaklığı","°C"],SPO2:["Gece SpO₂",""]};
+  const METRIC_SHORT = {RHR:"Nabız",HRV:"HRV",RESP:"Solunum",SLEEP_STRESS:"Stres",SKIN_TEMP:"Deri ısısı",SPO2:"SpO₂"};
+  const TR_MON = ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"];
+  const TR_DAY = ["Paz","Pzt","Sal","Çar","Per","Cum","Cmt"];
+  const SEV_RANK = {edge:1,warn:2,crit:3};
+  function pastDateLabel(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+    if (!m) return fmtDateDmy(iso);
+    const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    if (Number.isNaN(dt.getTime())) return fmtDateDmy(iso);
+    return `${dt.getDate()} ${TR_MON[dt.getMonth()]} · ${TR_DAY[dt.getDay()]}`;
+  }
+  function pastFlagSeverity(f) {
+    if (String(f?.severity || "").toUpperCase() === "CRITICAL") return "crit";
+    if (f?.threshold != null && f?.value != null && Number(f.value) === Number(f.threshold)) return "edge";
+    return "warn";
+  }
+  function pastDeltaText(f, m) {
+    const val = Number(f?.value), thr = Number(f?.threshold);
+    if (f?.threshold != null && f?.value != null && Number.isFinite(val) && Number.isFinite(thr)) {
+      if (val === thr) return "sınırda";
+      const diff = Math.round((val - thr) * 10) / 10;
+      const unit = m === "SPO2" ? "%" : m === "SKIN_TEMP" ? "°" : "";
+      return `${diff > 0 ? "+" : ""}${diff}${unit}`;
+    }
+    return f?.threshold != null ? `sınır ${f.threshold}` : "";
+  }
+  function pastPillHtml(f) {
+    const m = String(f?.metric || "").toUpperCase();
+    const info = METRIC[m];
+    if (!info) {
+      return `<div class="ufuk-pa-pill is-warn is-wide" data-pa-m="OTHER"><span class="ufuk-pa-lbl">${e(f?.message || "Eşik uyarısı")}</span></div>`;
+    }
+    const name = info[0];
+    const sev = pastFlagSeverity(f);
+    const edge = sev === "edge" || (f?.threshold != null && Number(f?.value) === Number(f?.threshold));
+    const arrow = edge ? "" : (m === "HRV" || m === "SPO2" ? " ↓" : " ↑");
+    const rawVal = f?.value;
+    const valText = m === "SPO2"
+      ? `%${rawVal}`
+      : m === "SKIN_TEMP"
+        ? `${Number(rawVal) > 0 ? "+" : ""}${rawVal}°C`
+        : `${rawVal}`;
+    const delta = pastDeltaText(f, m);
+    const tip = f?.threshold != null ? `${name} · sınır ${f.threshold}` : name;
+    return `<div class="ufuk-pa-pill is-${sev}" data-pa-m="${e(m)}" title="${e(tip)}">`+
+      `<div class="ufuk-pa-pill-top"><i class="ufuk-pa-dot" aria-hidden="true"></i><span class="ufuk-pa-lbl">${e(name)}</span></div>`+
+      `<div class="ufuk-pa-pill-val"><strong>${e(valText + arrow)}</strong><span class="ufuk-pa-delta">${e(delta)}</span></div></div>`;
+  }
+  function renderPastAlerts(previous) {
+    const counts = new Map();
+    let totalFlags = 0;
+    const days = previous.map((day, idx) => {
+      const flags = Array.isArray(day.red_flags) ? day.red_flags : [];
+      totalFlags += flags.length;
+      let daySev = "edge";
+      const metricSet = new Set();
+      flags.forEach((f) => {
+        const rawM = String(f?.metric || "").toUpperCase();
+        const m = METRIC[rawM] ? rawM : "OTHER";
+        const sev = pastFlagSeverity(f);
+        if (SEV_RANK[sev] > SEV_RANK[daySev]) daySev = sev;
+        metricSet.add(m);
+        if (METRIC[rawM]) {
+          const cur = counts.get(m) || { count: 0, sev: "edge" };
+          cur.count += 1;
+          if (SEV_RANK[sev] > SEV_RANK[cur.sev]) cur.sev = sev;
+          counts.set(m, cur);
+        }
+      });
+      const n = flags.length;
+      const badge = daySev === "crit" ? `Kritik · ${n}` : (n === 1 && daySev === "edge" ? "Sınırda" : `${n} ikaz`);
+      const extra = idx >= 5 ? ' hidden data-pa-extra="1"' : "";
+      return `<article class="ufuk-pa-day is-${daySev}" data-pa-metrics="${e([...metricSet].join(","))}"${extra}>`+
+        `<header class="ufuk-pa-day-head"><strong>${e(pastDateLabel(day.log_date))}</strong><span class="ufuk-pa-badge is-${daySev}">${e(badge)}</span></header>`+
+        `<div class="ufuk-pa-grid${n === 1 ? " is-single" : ""}">${flags.map(pastPillHtml).join("")}</div>`+
+        `</article>`;
+    }).join("");
+    const freqEntries = [...counts.entries()].sort((a, b) => b[1].count - a[1].count);
+    const chips = freqEntries.length
+      ? `<div class="ufuk-pa-patterns" role="group" aria-label="Ölçüme göre süz">`+
+        (freqEntries.length >= 2 ? `<button type="button" class="ufuk-pa-chip is-on" data-pa-filter="ALL" aria-pressed="true">Tümü · ${previous.length}</button>` : "")+
+        freqEntries.map(([m, info]) =>
+          `<button type="button" class="ufuk-pa-chip is-${info.sev}" data-pa-filter="${e(m)}" aria-pressed="false"><i class="ufuk-pa-dot" aria-hidden="true"></i>${e(METRIC_SHORT[m] || m)} <b>×${info.count}</b></button>`
+        ).join("")+
+        `</div>`
+      : "";
+    const more = previous.length > 5
+      ? `<button type="button" class="ufuk-pa-more" data-pa-more="1">Daha eski ${previous.length - 5} günü göster</button>`
+      : "";
+    return `<details class="ufuk-past-alerts">`+
+      `<summary class="ufuk-pa-sum"><span class="ufuk-pa-sum-title"><i class="ufuk-pa-chev" aria-hidden="true"></i>Önceki ikazlar</span><span class="ufuk-pa-sum-meta">${previous.length} gün · ${totalFlags} kayıt</span></summary>`+
+      `<div class="ufuk-pa-body">${chips}${days}${more}</div></details>`;
+  }
   function metricRow(f) {
     const m = String(f.metric).toUpperCase(), [name,unit] = METRIC[m];
     const fmt = x => m==="SPO2" ? "%"+x : (m==="SKIN_TEMP" && x>0 ? "+" : "")+x+unit;
@@ -586,12 +679,41 @@ window.VitalArcHealthDetail = (() => {
       `<button type="button" class="fr-item" data-ack="${i}">${reviewed.has(i)?"İncelendi · Geri al":"Anladım"}</button></section>`).join("");
     if (document.documentElement.hasAttribute("data-ufuk")) {
       const previous = state.biometrics.slice(1).filter(day=>Array.isArray(day.red_flags) && day.red_flags.length);
-      if (previous.length) host.insertAdjacentHTML("beforeend",`<details class="ufuk-past-alerts"><summary>Önceki ikazlar · ${previous.length} gün</summary>`+
-        previous.map(day=>`<section><b>${e(fmtDateDmy(day.log_date))}</b>`+
-          day.red_flags.map(f=>METRIC[String(f.metric).toUpperCase()] ? metricRow(f) : `<p>${e(f.message || "Eşik uyarısı")}</p>`).join("")+
-          "</section>").join("")+"</details>");
+      if (previous.length) host.insertAdjacentHTML("beforeend", renderPastAlerts(previous));
     }
     host.onclick = ev => {
+      const fBtn = ev.target.closest?.("[data-pa-filter]");
+      if (fBtn) {
+        const box = fBtn.closest(".ufuk-past-alerts");
+        if (!box) return;
+        const raw = fBtn.dataset.paFilter;
+        const next = raw !== "ALL" && fBtn.classList.contains("is-on") ? "ALL" : raw;
+        box.querySelectorAll("[data-pa-filter]").forEach((btn) => {
+          const on = btn.dataset.paFilter === next;
+          btn.classList.toggle("is-on", on);
+          btn.setAttribute("aria-pressed", String(on));
+        });
+        const moreBtn = box.querySelector("[data-pa-more]");
+        if (moreBtn) moreBtn.hidden = next !== "ALL";
+        box.querySelectorAll(".ufuk-pa-day").forEach((card) => {
+          const ms = (card.dataset.paMetrics || "").split(",").filter(Boolean);
+          const isExtra = card.hasAttribute("data-pa-extra");
+          const show = next === "ALL" ? (!isExtra || !moreBtn) : ms.includes(next);
+          card.hidden = !show;
+          card.querySelectorAll(".ufuk-pa-pill").forEach((pill) => {
+            if (next === "ALL" || pill.dataset.paM === next) pill.removeAttribute("data-pa-dim");
+            else pill.setAttribute("data-pa-dim", "1");
+          });
+        });
+        return;
+      }
+      const mBtn = ev.target.closest?.("[data-pa-more]");
+      if (mBtn) {
+        const box = mBtn.closest(".ufuk-past-alerts");
+        box?.querySelectorAll("[data-pa-extra]").forEach((card) => { card.hidden = false; });
+        mBtn.remove();
+        return;
+      }
       const id = ev.target.dataset.ack;
       if (id==null || signature!==sig || !VitalArcFresh.active()) return;
       const i = Number(id);

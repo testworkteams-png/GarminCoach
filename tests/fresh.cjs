@@ -208,7 +208,8 @@ const fs = require("node:fs");
           const savedRows = state.biometrics;
           state.biometrics = [
             {...savedRows[0],log_date:getIstanbulTodayIso(),red_flags:[{metric:"RHR",severity:"WARN",value:60,threshold:55}]},
-            {log_date:shiftIsoDate(getIstanbulTodayIso(),-1),red_flags:[{metric:"HRV",value:44,threshold:49}]}
+            {log_date:shiftIsoDate(getIstanbulTodayIso(),-1),red_flags:[{metric:"HRV",value:44,threshold:49},{metric:"SLEEP_STRESS",severity:"CRITICAL",value:40,threshold:23}]},
+            {log_date:shiftIsoDate(getIstanbulTodayIso(),-2),red_flags:[{metric:"RHR",value:51,threshold:51},{metric:"SLEEP_STRESS",value:30,threshold:23}]}
           ];
           renderDashboard();
           q("#btn-alerts-toggle").click();
@@ -217,6 +218,16 @@ const fs = require("node:fs");
           fits("önceki ikazlar",q(".ufuk-past-alerts"));
           if (!q(".ufuk-past-alerts").innerText.includes("HRV") || q("#alerts-count-badge").textContent!=="1")
             throw Error("Ufuk · geçmiş ikaz ayrımı");
+          const paChips = [...q(".ufuk-past-alerts").querySelectorAll(".ufuk-pa-chip[data-pa-filter]")];
+          if (!paChips.length || paChips[1]?.dataset.paFilter !== "SLEEP_STRESS" || !paChips[1]?.innerText.includes("×2"))
+            throw Error("v445 · tekrarlayan örüntü çipleri");
+          q('.ufuk-past-alerts [data-pa-filter="HRV"]').click();
+          const visDays = [...q(".ufuk-past-alerts").querySelectorAll(".ufuk-pa-day")].filter(el => !el.hidden);
+          const dimmed = visDays.length === 1 ? visDays[0].querySelectorAll('.ufuk-pa-pill[data-pa-dim="1"]').length : -1;
+          if (visDays.length !== 1 || dimmed !== 1) throw Error("v445 · önceki ikaz filtresi");
+          q('.ufuk-past-alerts [data-pa-filter="ALL"]').click();
+          if ([...q(".ufuk-past-alerts").querySelectorAll(".ufuk-pa-day")].filter(el => !el.hidden).length !== 2)
+            throw Error("v445 · önceki ikaz filtre sıfırlama");
           q("#alerts-drawer [data-ufuk-target]").click();
           if (q("#alerts-drawer").offsetWidth || !q("#st-thresholds-acc").open) throw Error("Ufuk · ikazdan eşiklere");
           state.biometrics = savedRows;
