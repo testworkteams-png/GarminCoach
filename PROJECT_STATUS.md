@@ -10,6 +10,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel v464** — `vitalarc-shell-v464` ve `app-updater.js` → `v464`. Uyku ayrıntısı ve [ekran incelemesi](EKRAN_INCELEMESI.md). Yayın yok.
 - **Beta yayında (staging)** — `vitalarc-shell-v463` ve `app-updater.js` → `v463`. Ortak analizler. `964dca2`, Pages `50872838542`, VitalArc Tests `50872838390` başarılı. Kök v454 ve beta v463 dosyaları 36/36 doğrulandı.
 - **Önceki beta** — `vitalarc-shell-v462` ve `app-updater.js` → `v462`. `1b9ed43`, Pages `50871500869`, VitalArc Tests `50871501151` başarılı. Kök v454 ve beta v462 dosyaları 24/24 doğrulandı.
 - **Önceki beta** — `vitalarc-shell-v461` ve `app-updater.js` → `v461`. Nabız, hareket ve kondisyon ayrıntıları. `95c5e19`, Pages `50869689929` ve VitalArc Tests `50869690140` başarılı. Kök v454 ve beta v461 dosyaları 18/18 doğrulandı.
@@ -57,6 +58,10 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (19 Aralık 2026)
+
+**21 Aralık · Yerel v464 · Uyku ve diğer ekranlar** — Ufuk gece kartı, süre, tahmini puan etiketi, evre renkleri, ayrıntıda ayrı zaman çizelgesi etiketleri ve son yedi gecenin grafiği. Süre yoksa evre toplamından uyanıklık çıkarılır. Yatış sapması seçilen yedi takvim gününü kullanır. [İşlev incelemesi](EKRAN_INCELEMESI.md) yıllık veri kapsamı, saatsiz kayıt yetkisi, geçmiş raporlar ve tahlil sonuçlarına öncelik veriyor. Bu bölümlerin kodu ve yetkileri değişmedi.
+
+- JSC ve kimlik kontrolü (42 JS, 977 HTML kimliği, 809 sabit başvuru) ve yerel `npm run test:release` geçti. `tests/fresh-sleep.cjs` 320 ve 390 px, koyu ve açık tema, evre grafiği, tahmini puan, eksik evre ve boş kayıt durumlarını kapsıyor. Fiziksel kontrolü kullanıcı beta üzerinden yapacak. v464 henüz betada yok.
 
 **21 Aralık · Sahip betası v463** — `964dca2` yalnız staging’e gönderildi. Yerel gönderim kancası, GitHub testleri ve Pages geçti. HTTPS ile iki kanalda değişen 18 ön yüz dosyasının tamamı ilgili Git sürümüyle eşleşti. Canlı v454 (`12936ea`) korundu. APK, Edge ve SQL değişmedi.
 
@@ -1119,6 +1124,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **21 Aralık 2026 · Yerel v464** — Uyku ayrıntısı yenilendi. Ölçümlerim dışındaki bölümlerin kapsamı ve kabul kontrolleri [ekran incelemesinde](EKRAN_INCELEMESI.md). Kök v454 ve beta v463 korundu.
 
 - **21 Aralık 2026 · Sahip betası v463** — Ortak analizler yayımlandı. `964dca2`, Pages `50872838542`, VitalArc Tests `50872838390`. Kök v454 ve beta v463 dosyaları 36/36 eşleşti.
 

@@ -2935,27 +2935,25 @@
     <div id="measure-content">
       <p id="measure-date" class="card-sub"></p>
       <section data-measure="sleep" data-title="Uyku" hidden>
-        <div class="card-header">
-          <div>
-            <div class="card-sub">Gece skoru, evreler ve haftalık uyku özeti</div>
-          </div>
-        </div>
         <div class="hc-perm-host" data-hc-perm="sleep"></div>
         <div class="lab-sleep-daynav">
           <button type="button" class="btn btn-sm" data-sleep-nav="1" aria-label="Önceki gece">‹</button>
-          <strong class="mono" id="lab-sleep-date">--</strong>
+          <strong id="lab-sleep-date">--</strong>
           <button type="button" class="btn btn-sm" data-sleep-nav="-1" aria-label="Sonraki gece">›</button>
         </div>
-        <div class="sl-dial-wrap" id="lab-sleep-dial"></div>
-        <div class="sl-reg" id="lab-sleep-kpis"></div>
-        <div class="sl-sec"><span>Gecenin dağılımı</span><b class="mono" id="lab-sleep-total-label">--</b></div>
+        <div class="sl-night">
+          <div class="sl-dial-wrap" id="lab-sleep-dial"></div>
+          <div class="sl-reg" id="lab-sleep-kpis"></div>
+        </div>
+        <div class="sl-sec"><span>Uyku evreleri</span><b id="lab-sleep-total-label">--</b></div>
         <div id="lab-sleep-legend"></div>
         <details class="sl-more" id="lab-sleep-more">
           <summary>Evre ayrıntısı</summary>
           <div class="sleep-strip" id="lab-sleep-hypnogram"></div>
           <div id="lab-sleep-detail"></div>
         </details>
-        <div class="sl-sec"><span id="sleep-week-range">Son 7 gece</span><b class="mono" id="lab-sleep-week-avg">--</b></div>
+        <div class="sl-sec"><span>Son 7 gece</span><b id="sleep-week-range"></b></div>
+        <div id="lab-sleep-week-avg"></div>
         <div id="lab-sleep-week"></div>
         <div class="sl-debt" id="lab-sleep-debt-box"></div>
         <div class="lab-insight-note hidden" id="lab-sleep-insight-box"></div>

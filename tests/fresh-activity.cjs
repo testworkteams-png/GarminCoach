@@ -150,7 +150,7 @@ module.exports = async (page, owner) => {
     d.close();
     state.biometrics[3].sleep_seconds=null;
     openMeasureDetail("sleep",selected);
-    check(q("#lab-sleep-week-avg").textContent.includes("6 gece") && q("#lab-sleep-week [aria-label]"),"Eksik geceyi başka günle doldurma");
+    check(q("#lab-sleep-week-avg").textContent.includes("6 gece") && q('#lab-sleep-week [aria-label="Kayıt yok"]'),"Eksik geceyi başka günle doldurma");
     check(q("#sleep-week-range").innerText.startsWith(fmtDateDmy(shiftIsoDate(selected,-6)).slice(0,5)),"Geçmiş uyku aralığı");
     d.close();
     const previousTheme = document.documentElement.dataset.theme;

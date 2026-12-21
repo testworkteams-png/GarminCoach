@@ -1274,7 +1274,7 @@ function renderSleepDebtAndBedtime(targetId = "sleep-debt-box", variant = "", ro
   const bedtime = netDebtH >= 4 ? "22:15" : netDebtH >= 2 ? "22:45" : "23:15";
   const statusClr = netDebtH >= 4 ? "#f59e0b" : netDebtH >= 2 ? "#38bdf8" : "#34c78a";
   if (variant === "lab") {
-    box.innerHTML = `<div><span>Haftalık uyku borcu</span><b class="mono" style="color:${netDebtH >= 2 ? "var(--accent)" : "var(--text)"}">${netDebtH.toFixed(1).replace(".", ",")} sa</b></div>
+    box.innerHTML = `<div><span>Haftalık uyku borcu</span><b class="mono" style="color:${netDebtH >= 2 ? "var(--accent)" : "var(--text)"}">${sleepDurShort(netDebtH*3600)}</b></div>
       <div><span>En geç yatış önerisi</span><b class="mono">${bedtime}</b></div>`;
     return;
   }
@@ -4136,10 +4136,10 @@ function sleepStageRows(deep, light, rem, awake) {
   const asleep = deep + light + rem;
   const inBed = asleep + awake;
   return [
-    ["Derin", deep, asleep, 13, 23, "var(--accent)"],
-    ["REM", rem, asleep, 20, 25, "var(--text)"],
-    ["Hafif", light, asleep, 45, 55, "var(--text-muted)"],
-    ["Uyanık", awake, inBed, 0, 15, "var(--border-strong)"],
+    ["Derin", deep, asleep, 13, 23, "var(--sl-deep)"],
+    ["REM", rem, asleep, 20, 25, "var(--sl-rem)"],
+    ["Hafif", light, asleep, 45, 55, "var(--sl-light)"],
+    ["Uyanık", awake, inBed, 0, 15, "var(--sl-awake)"],
   ];
 }
 
@@ -4150,12 +4150,12 @@ function sleepStageBarsHtml(deep, light, rem, awake) {
       const pct = base > 0 ? (v / base) * 100 : 0;
       const ok = Math.round(pct) >= lo && Math.round(pct) <= hi; // ekranda yuvarlanmış yüzdeyle aynı karar
       return `<div class="sl-row">
-        <div class="sl-head"><span><i class="sl-dot" style="background:${color}"></i>${name}</span><span class="mono">${fmtDuration(v)} · %${Math.round(pct)}</span></div>
-        <div class="sl-track"><div class="sl-band" style="left:${(lo / 70) * 100}%;width:${((hi - lo) / 70) * 100}%"></div><div class="sl-fill" style="width:${Math.min(100, (pct / 70) * 100).toFixed(1)}%;background:${ok ? "var(--emerald)" : "var(--accent)"}"></div></div>
+        <div class="sl-head"><span><i class="sl-dot" style="background:${color}"></i>${name}</span><span class="mono">${sleepDurShort(v)} · %${Math.round(pct)} · ${ok ? "Aralıkta" : "Aralık dışı"}</span></div>
+        <div class="sl-track"><div class="sl-band" style="left:${(lo / 70) * 100}%;width:${((hi - lo) / 70) * 100}%"></div><div class="sl-fill" style="width:${Math.min(100, (pct / 70) * 100).toFixed(1)}%;background:${color}"></div></div>
       </div>`;
     })
     .join("");
-  return `<div class="sl-bars">${body}<div class="card-sub">Gölgeli bölge tipik aralık (yaklaşık rehber). Yeşil: aralıkta, kehribar: dışında.</div></div>`;
+  return `<div class="sl-bars">${body}<div class="card-sub">Gölgeli alan yaklaşık aralığı gösterir. Derin, REM ve hafif uyku yüzdeleri toplam uykuya, uyanıklık yüzdesi yatakta geçen süreye göredir.</div></div>`;
 }
 
 // v304 — Hipnogram: gece boyu evre basamakları. `stages` = [kod, başlangıç sn, bitiş sn] (kod 0 uyanık, 1 hafif, 2 derin, 3 REM; sn = uyku başlangıcından ofset).
@@ -4182,13 +4182,13 @@ function sleepHypnogramHtml(stages, startIso, deep, light, rem) {
   const night = sleepStageTimeline(stages,startIso,deep,light,rem);
   if (!night) return "";
   const {segs,t0,T} = night;
-  const W = 340;
+  const W = 284;
   const H = 22;
   const rowY = { 0: 8, 3: 46, 1: 84, 2: 122 };
-  const color = { 0: "var(--border-strong)", 3: "var(--text)", 1: "var(--text-muted)", 2: "var(--accent)" };
+  const color = { 0: "var(--sl-awake)", 3: "var(--sl-rem)", 1: "var(--sl-light)", 2: "var(--sl-deep)" };
   const names = { 0: "Uyanık", 3: "REM", 1: "Hafif", 2: "Derin" };
   const rows = [0, 3, 1, 2]
-    .map((c) => `<rect x="0" y="${rowY[c]}" width="${W}" height="${H}" rx="6" fill="rgba(148,163,184,0.1)"/><text x="5" y="${rowY[c] + 15}" font-size="10" fill="currentColor" opacity="0.45">${names[c]}</text>`)
+    .map((c) => `<rect x="0" y="${rowY[c]}" width="${W}" height="${H}" rx="6" fill="rgba(148,163,184,0.1)"/><text x="-54" y="${rowY[c] + 15}" font-size="13" fill="currentColor">${names[c]}</text>`)
     .join("");
   const blocks = segs
     .map((s, i) => {
@@ -4203,7 +4203,7 @@ function sleepHypnogramHtml(stages, startIso, deep, light, rem) {
     })
     .join("");
   const tm = (sec) => new Date(t0 + sec * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
-  return `<svg viewBox="0 0 ${W} 150" width="100%" role="img" aria-label="Gece boyu uyku evreleri">${rows}${blocks}</svg>
+  return `<svg viewBox="-56 0 340 150" width="100%" role="img" aria-label="Gece boyu uyku evreleri">${rows}${blocks}</svg>
     <div class="sl-hyp-axis mono"><span>${tm(0)}</span><span>${tm(T / 2)}</span><span>${tm(T)}</span></div>`;
 }
 
@@ -4232,63 +4232,52 @@ function sleepClockMinutes(timestamp) {
 function sleepWordForScore(sc) {
   return sc == null ? "Skor yok" : sc >= 85 ? "Çok iyi gece" : sc >= 70 ? "İyi gece" : sc >= 50 ? "Orta gece" : "Zayıf gece";
 }
-function sleepTicksHtml(on, attention) {
-  let h = "";
-  for (let i = 0; i < 12; i++) h += `<i class="${i < on ? (attention ? "ac" : "on") : ""}"></i>`;
-  return `<div class="sl-tk">${h}</div>`;
+function sleepDialHtml(score, word, total, sub, estimated) {
+  const progress = Math.max(0, Math.min(100, score || 0));
+  return `<svg class="sl-sky" viewBox="0 0 360 80" preserveAspectRatio="none" aria-hidden="true">
+      <path fill="currentColor" opacity=".12" d="M0 56Q38 46 84 54T172 49L220 32Q237 24 260 38L306 54L360 29V80H0Z"/>
+      <path fill="currentColor" opacity=".16" d="M0 62Q48 52 100 67T226 58Q285 29 360 60V80H0Z"/>
+    </svg>
+    <div class="sl-total"><span><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 15a9 9 0 0 1-11-12 9.5 9.5 0 1 0 11 12Z"/><path d="m17 2 1.2 3.8L22 7l-3.8 1.2L17 12l-1.2-3.8L12 7l3.8-1.2Z"/></svg>Toplam uyku</span>
+      <b>${escapeHtml(total)}</b>${sub ? `<span>${escapeHtml(sub)}</span>` : ""}</div>
+    <div class="sl-score">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" opacity=".2"/>
+        <circle cx="50" cy="50" r="45" pathLength="100" stroke-dasharray="${progress} 100" opacity="${progress ? 1 : 0}" transform="rotate(-90 50 50)"/></svg>
+      <b>${score ?? "—"}</b><span>${estimated ? "Tahmini" : "Puan"}</span>
+    </div>
+    <div class="sl-caption">${escapeHtml(word)}</div>`;
 }
-function sleepDialHtml(score, word, total, sub) {
-  const N = 41;
-  let lines = "";
-  for (let i = 0; i < N; i++) {
-    const a = Math.PI * (1 - i / (N - 1));
-    const major = i % 5 === 0;
-    const r1 = 88;
-    const r2 = major ? 74 : 79;
-    const on = score != null && i / (N - 1) <= score / 100;
-    lines += `<line x1="${(100 + r1 * Math.cos(a)).toFixed(1)}" y1="${(108 - r1 * Math.sin(a)).toFixed(1)}" x2="${(100 + r2 * Math.cos(a)).toFixed(1)}" y2="${(108 - r2 * Math.sin(a)).toFixed(1)}" class="${on ? "on" : ""}" stroke-width="${major ? 2.2 : 1.4}" stroke-linecap="round"/>`;
-  }
-  return `<div class="sl-dial"><svg viewBox="0 0 200 118" width="200" height="118" aria-hidden="true">${lines}</svg>
-    <div class="sl-dial-n"><b>${score != null ? score : "--"}</b><span>${escapeHtml(word)}</span></div></div>
-    <div class="sl-total"><span class="sl-l">Toplam uyku</span><b>${escapeHtml(total)}</b><div class="sl-dial-sub mono">${escapeHtml(sub)}</div></div>`;
+
+function sleepRegisterHtml(sleepSec, restorativePct, bedSdMin, restorativeSec) {
+  const durPct = sleepSec > 0 ? Math.round(sleepSec / 36 / SLEEP_GOAL_H) : null;
+  const cell = (label, value, note) => `<div><span>${label}</span><b>${value}</b><small>${note}</small></div>`;
+  return cell("Hedef", durPct == null ? "—" : "%"+durPct, sleepDurShort(SLEEP_GOAL_H*3600)) +
+    cell("Derin + REM", restorativePct == null ? "—" : "%"+restorativePct, restorativePct == null ? "Veri yok" : sleepDurShort(restorativeSec)) +
+    cell("Yatış saati", bedSdMin == null ? "—" : "±"+bedSdMin+" dk", bedSdMin == null ? "Veri bekleniyor" : "Sapma");
 }
-function sleepRegisterHtml(sleepSec, restorativePct, bedSdMin) {
-  const durPct = sleepSec > 0 ? Math.round((sleepSec / 3600 / SLEEP_GOAL_H) * 100) : null;
-  const cell = (label, val, sub, on, attention) =>
-    `<div><div class="sl-l">${label}</div><div class="sl-v${attention ? " ac" : ""}">${val}</div><div class="sl-s mono">${sub}</div>${sleepTicksHtml(on, attention)}</div>`;
-  return (
-    cell("Süre", durPct != null ? `%${durPct}` : "--", `hedef ${String(SLEEP_GOAL_H).replace(".", ",")} sa`, durPct != null ? Math.round(Math.min(durPct, 100) / 100 * 12) : 0, durPct != null && durPct < 90) +
-    cell("Kalite", restorativePct != null ? `%${restorativePct}` : "--", "derin + REM", restorativePct != null ? Math.round(Math.min(restorativePct / 45, 1) * 12) : 0, restorativePct != null && restorativePct < 33) +
-    cell("Rutin", bedSdMin != null ? `±${bedSdMin}dk` : "--", bedSdMin != null ? "yatış sapması" : "veri birikiyor", bedSdMin != null ? Math.round((1 - Math.min(bedSdMin, 90) / 90) * 12) : 0, bedSdMin != null && bedSdMin > 45)
-  );
-}
+
 function sleepDurShort(sec) {
-  const mins = Math.round(Number(sec || 0) / 60);
-  const h = Math.floor(mins / 60);
-  return h > 0 ? `${h}s${String(mins % 60).padStart(2, "0")}` : `${mins}dk`;
+  const mins = Math.round(sec / 60);
+  return [mins >= 60 ? Math.floor(mins/60)+" sa" : "", mins%60 || !mins ? mins%60+" dk" : ""].filter(Boolean).join(" ");
 }
+
 function sleepBandHtml(deep, light, rem, awake) {
   const total = deep + light + rem + awake;
-  const parts = [
-    ["Derin", deep, "var(--accent)"],
-    ["REM", rem, "var(--text)"],
-    ["Hafif", light, "var(--text-muted)"],
-    ["Uyanık", awake, "var(--border-strong)"],
-  ];
-  return `<div class="sl-band-flat">${parts.map(([, v, c]) => `<div style="width:${((v / total) * 100).toFixed(2)}%;background:${c}"></div>`).join("")}</div>
-    <div class="sl-legend">${parts.map(([n, v, c]) => `<div><i style="background:${c}"></i>${n}<b class="mono">${sleepDurShort(v)}</b></div>`).join("")}</div>`;
+  const parts = sleepStageRows(deep, light, rem, awake);
+  return `<div class="sl-band-flat" aria-hidden="true">${parts.map(([,v,,,,color]) => `<i style="flex:${v/total};background:${color}"></i>`).join("")}</div>
+    <div class="sl-legend">${parts.map(([name,v,,,,color]) => `<div><i style="background:${color}"></i>${name}<b>${sleepDurShort(v)}</b></div>`).join("")}</div>`;
 }
 function sleepWeekHtml(nights, viewDate) {
   const days = [...nights].reverse();
   if (!days.some(r => r.sleep_seconds > 0)) return `<span class="card-sub">Haftalık özet için uyku verisi bekleniyor.</span>`;
-  const mx = 9;
+  const mx = Math.max(9, ...days.map(d => (d.sleep_seconds || 0) / 3600));
   const dn = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
   const cols = days
     .map((r) => {
       if (!(r.sleep_seconds > 0)) return '<div class="c" aria-label="Kayıt yok">–</div>';
       const h = Number(r.sleep_seconds) / 3600;
       const cls = r.log_date === viewDate ? "me" : h >= SLEEP_GOAL_H ? "hit" : "";
-      return `<div class="c ${cls}"><u style="height:${Math.min(100, (h / mx) * 100).toFixed(1)}%"></u></div>`;
+      return `<div class="c ${cls}" aria-label="${fmtDateDmy(r.log_date)} · ${sleepDurShort(r.sleep_seconds)}"><u style="height:${Math.min(100, (h / mx) * 100).toFixed(1)}%"></u></div>`;
     })
     .join("");
   const lbls = days
@@ -4326,7 +4315,6 @@ function renderLabSleepSlide(latest, rows) {
   const sleepScore = sleepRec?.sleep_score != null ? Number(sleepRec.sleep_score) : null;
   // Garmin dışı saatlerde puan Health Connect'ten gelmez; sunucu süre/evre/uyanıklıktan tahmin eder.
   const scoreEst = sleepScore != null && String(state.settings?.device_brand || "garmin").toLowerCase() !== "garmin";
-  const scoreTilde = scoreEst ? "~" : "";
 
   const deep = Number(sleepRec?.deep_sleep_seconds || 0);
   const light = Number(sleepRec?.light_sleep_seconds || 0);
@@ -4334,32 +4322,29 @@ function renderLabSleepSlide(latest, rows) {
   const awake = Number(sleepRec?.awake_seconds || 0);
   const totalStages = deep + light + rem + awake;
   const restorativePct = totalStages > 0 ? Math.round(((deep + rem) / totalStages) * 100) : null;
-  const sleepSec = Number(sleepRec?.sleep_seconds || totalStages || 0);
+  const sleepSec = Number(sleepRec?.sleep_seconds ?? (deep + light + rem));
 
-  // Kadran: skor, tek kelime ve süre · yatış–kalkış (tahmini skor etiketli)
   const bedC = sleepClock(sleepTsMs(si.sleep_start_gmt));
   const wakeC = sleepClock(sleepTsMs(si.sleep_end_gmt));
-  const dialSub = [bedC && wakeC ? `${bedC} – ${wakeC}` : null, scoreEst ? "tahmini skor" : null]
-    .filter(Boolean)
-    .join(" · ");
+  const dialSub = bedC && wakeC ? bedC+" – "+wakeC : "";
   const dialEl = document.getElementById("lab-sleep-dial");
   if (dialEl) {
     dialEl.title = scoreEst ? "Saatin kendi uyku puanı Health Connect'e yazılmıyor; bu puan süre, evre ve uyanıklıktan hesaplanan bir tahmindir." : "";
-    dialEl.innerHTML = sleepDialHtml(sleepScore, sleepWordForScore(sleepScore), sleepSec > 0 ? fmtSleepHoursCompact(sleepSec) : "--", dialSub);
+    dialEl.innerHTML = sleepDialHtml(sleepScore, sleepWordForScore(sleepScore), sleepSec > 0 ? sleepDurShort(sleepSec) : "—", dialSub, scoreEst);
   }
 
   // Rutin: görüntülenen geceden geriye en çok 7 gecenin yatış saati sapması
-  const bedMins = nights.slice(viewIdx, viewIdx + 7).map(sleepBedMinutes).filter((v) => v != null);
+  const bedMins = rows.slice(0, 7).map(sleepBedMinutes).filter((v) => v != null);
   let bedSd = null;
   if (bedMins.length >= 3) {
     const mean = bedMins.reduce((a, v) => a + v, 0) / bedMins.length;
     bedSd = Math.round(Math.sqrt(bedMins.reduce((a, v) => a + (v - mean) ** 2, 0) / bedMins.length));
   }
   const kpisEl = document.getElementById("lab-sleep-kpis");
-  if (kpisEl) kpisEl.innerHTML = sleepRegisterHtml(sleepSec, restorativePct, bedSd);
+  if (kpisEl) kpisEl.innerHTML = sleepRegisterHtml(sleepSec, restorativePct, bedSd, deep + rem);
 
   const totalLbl = document.getElementById("lab-sleep-total-label");
-  if (totalLbl) totalLbl.textContent = totalStages > 0 ? `${fmtDuration(totalStages)} yatakta` : "--";
+  if (totalLbl) totalLbl.textContent = totalStages > 0 ? `Yatakta ${sleepDurShort(totalStages)}` : "--";
 
   const hypEl = document.getElementById("lab-sleep-hypnogram");
   const legEl = document.getElementById("lab-sleep-legend");
@@ -4392,7 +4377,7 @@ function renderLabSleepSlide(latest, rows) {
   const weekAvgEl = document.getElementById("lab-sleep-week-avg");
   if (weekAvgEl) {
     const wk = weekNights.filter(r => r.sleep_seconds > 0);
-    weekAvgEl.textContent = wk.length ? `${wk.length} gece · ort. ${(wk.reduce((a, r) => a + Number(r.sleep_seconds) / 3600, 0) / wk.length).toFixed(1).replace(".", ",")} sa` : "--";
+    weekAvgEl.textContent = wk.length ? `${wk.length} gecenin ortalaması ${sleepDurShort(computeAvg(wk.map(r => r.sleep_seconds)))}` : "--";
   }
 
   renderSleepDebtAndBedtime("lab-sleep-debt-box", "lab", weekNights);
@@ -4401,7 +4386,7 @@ function renderLabSleepSlide(latest, rows) {
   if (insightEl) {
     const insText = translateSleepInsight(si.feedback, si.insight);
     if (insText) {
-      insightEl.textContent = `💡 ${insText}`;
+      insightEl.textContent = insText;
       insightEl.classList.remove("hidden");
     } else {
       insightEl.textContent = "";
