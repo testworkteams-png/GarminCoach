@@ -53,7 +53,7 @@ window.VitalArcUfuk = (() => {
     if (kind === "today_live") {
       event.preventDefault();
       event.stopImmediatePropagation();
-      window.focusHomeMetric?.("today_live");
+      VitalArcFresh.healthGraph(kind,getIstanbulTodayIso(),event.target.closest("[data-ufuk-ring]").getBoundingClientRect());
     } else if (kind === "sleep" || kind === "bb" || kind === "hrv" || kind === "stress") {
       event.preventDefault();
       event.stopImmediatePropagation();

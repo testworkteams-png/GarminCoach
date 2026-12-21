@@ -1,6 +1,70 @@
 // Yerel tarayıcı örnekleri. Veritabanı ve tarama yanıtları bellekte tutulur.
 module.exports = async function (page) {
   await page.evaluate(async () => {
+    const q = selector => document.querySelector(selector);
+    const check = (ok,msg) => { if (!ok) throw Error(msg); };
+    const previous = state.biometrics, layout = state.settings.home_layout;
+    const {getBpLogs,getEcgHistory,openEcgById} = VitalArcCardio;
+    const today = getIstanbulTodayIso();
+    try {
+      state.biometrics = Array.from({length:7},(_,i)=>({
+        log_date:shiftIsoDate(today,-i),sleep_seconds:24000+1200*i,deep_sleep_seconds:4900,
+        light_sleep_seconds:13700,rem_sleep_seconds:5400,sleep_score:82,steps:i===1?0:6200+830*i,
+        rhr:58+i,hrv_nightly_avg:60-i,stress_avg:20+8*i,sleep_stress_avg:19,
+        body_battery_max:88-i,body_battery_min:14+i,body_battery_charged:45,
+        spo2_avg:98-i%3,spo2_min:93-i%2,sleep_respiration_avg:14+i%3,
+        raw_payload:{telemetry_extra:{bb_current:58-i*4,metabolism:{active_min:20}}}
+      }));
+      VitalArcCardio.getBpLogs = ()=>[8,16].map(h=>({measured_at:today+"T"+String(h).padStart(2,"0")+":00:00+03:00",systolic:110+h,diastolic:74,pulse_bpm:60}));
+      VitalArcCardio.getEcgHistory = ()=>[{date:today+"T09:00:00+03:00",label:"Örnek",hr:67,id:"test"}];
+      for (const [key,detail,shape] of [
+        ["sleep","REM","rect"],["today_live","Aktif","path[stroke-dasharray]"],["bb","Kazanım","rect"],
+        ["stress","Gece","rect"],["resp_spo2","En düşük","rect"],["bp","126/74","rect"],["ecg","Örnek","rect"]
+      ]) {
+        state.settings.home_layout = {...layout,fresh_vitals:[key,"hr","hrv","resp_spo2","today_live"]};
+        renderDashboard();
+        q('[data-vital="'+key+'"]').click();
+        const cardio = key==="bp" || key==="ecg";
+        q(cardio ? '[data-fh="graph:'+key+'"]' : '#fm-metric [data-graph]').click();
+        const plot = q('.fm-pulse [data-plot="'+key+'"]');
+        check(plot && plot.querySelector("svg "+shape) && plot.querySelector(".fp-detail").textContent.includes(detail),key+" grafik ayrıntısı");
+        check(!plot.innerHTML.includes("NaN") && q("#fm-metric").scrollWidth<=q("#fm-metric").clientWidth,key+" grafik yerleşimi");
+        q("[data-compare]").click();
+        const slider = plot.querySelector("input");
+        slider.value = 5;
+        slider.dispatchEvent(new Event("input"));
+        check([...document.querySelectorAll(".fp-chart input")].every(el=>el.value==="5"),key+" ortak gün");
+        if (key==="today_live") check(plot.querySelector("strong").textContent==="0 adım","Sıfır adım");
+        q("[data-summary]").click();
+        check(cardio ? q("#fh-detail").open : q('#fm-metric [data-day="5"]').getAttribute("aria-pressed")==="true",key+" geri");
+        q(cardio ? "#fh-detail" : "#fm-metric").close();
+        await new Promise(resolve=>setTimeout(resolve,25));
+      }
+      const earlier = shiftIsoDate(today,-18);
+      let opened = "";
+      VitalArcCardio.getEcgHistory = ()=>[{date:earlier+"T20:00:00+03:00",label:"Eski iz",id:"old"}];
+      VitalArcCardio.openEcgById = id=>{ opened=id; };
+      VitalArcHealthDetail.open("ecg");
+      q('[data-fh="graph:ecg"]').click();
+      check(q(".fp-read b").textContent==="1 kayıt","EKG haftalık toplam");
+      q(".fp-detail button").click();
+      check(opened==="old" && !q("#fm-metric").open,"Eski EKG izine geçiş");
+      await new Promise(resolve=>setTimeout(resolve,25));
+      state.biometrics.forEach(r=>{delete r.spo2_avg;delete r.spo2_min;});
+      VitalArcHealthDetail.open("resp_spo2",today);
+      q('[data-fh="graph:resp_spo2"]').click();
+      check(q('[data-plot="resp"] strong').textContent.includes("nefes/dk"),"Yalnız solunum");
+      q("#fm-metric").close();
+    } finally {
+      VitalArcCardio.getBpLogs=getBpLogs;
+      VitalArcCardio.getEcgHistory=getEcgHistory;
+      VitalArcCardio.openEcgById=openEcgById;
+      state.biometrics=previous;
+      state.settings.home_layout=layout;
+      renderDashboard();
+    }
+  });
+  await page.evaluate(async () => {
     const uid = state.auth.userId;
     const check = (ok,msg) => { if (!ok) throw Error(msg); };
     document.querySelector('[data-vital="sleep"]').click();
@@ -74,6 +138,8 @@ module.exports = async function (page) {
       q("#fh-detail").close();
       q('[data-vital="sleep"]').click();
       q("#fm-metric [data-graph]").click();
+      check(q('.fm-pulse [data-plot="sleep"]') && !q("#fresh-graphs").open,"Haftalık uyku grafiği");
+      q(".fm-pulse [data-all-charts]").click();
       check(q("#fresh-graphs").open && q("#lab-carousel-track").offsetWidth && state._labSlideIndex===0,"Ayrı uyku grafiği");
       q("#fresh-graphs button").click();
       check(!q("#fresh-graphs").open,"Grafikten dönüş");

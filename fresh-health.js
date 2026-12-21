@@ -308,7 +308,7 @@ window.VitalArcHealthDetail = (() => {
     if (tab===2) {
       if (state.ecgLoadError) return "<p>EKG kayıtları alınamadı.</p>";
       const records = VitalArcCardio.getEcgHistory();
-      return (records.length ? card("Sonuç · İz ve kıyas için kayıt seç",records.map(r=>action("ecgRecord:"+r.id,fmtIstanbulDateTime(r.date)+" · "+r.label+" · "+number(r.hr," bpm"))).join("")) : "<p>EKG kaydı yok.</p>")+action("graph:ecg","EKG ekranı");
+      return action("graph:ecg","Ayrıntılı grafiği aç")+(records.length ? card("Sonuç · İz ve kıyas için kayıt seç",records.map(r=>action("ecgRecord:"+r.id,fmtIstanbulDateTime(r.date)+" · "+r.label+" · "+number(r.hr," bpm"))).join("")) : "<p>EKG kaydı yok.</p>");
     }
     if (state.bpLoadError) return "<p>Ölçümler alınamadı.</p>";
     const records = VitalArcCardio.getBpLogs();
@@ -455,6 +455,11 @@ window.VitalArcHealthDetail = (() => {
     if (!btn || !VitalArcFresh.active()) return;
     const [cmd,...args] = btn.dataset.fh.split(":");
     const arg = args.join(":");
+    if (cmd==="graph") {
+      const origin = btn.getBoundingClientRect();
+      dialog.close();
+      return VitalArcFresh.healthGraph(arg,date,origin);
+    }
     if (cmd==="dose") {
       const [day,id,slot,taken,dose] = JSON.parse(arg);
       const item = GarminMeds.todaySlots().find(x=>x.med.id===id && x.slot===slot);
@@ -491,13 +496,6 @@ window.VitalArcHealthDetail = (() => {
         document.getElementById("lab-bp-doctor").scrollIntoView({block:"center"});
       }
       if (cmd==="pdf") VitalArcBpDoctor.openPeriodPicker();
-      if (cmd==="graph") {
-        if (arg==="sleep" && sleepNightList().some(r=>r.log_date===date)) {
-          sleepViewDate=date;
-          renderLabSleepSlide(state.biometrics[0]);
-        }
-        focusHomeMetric(arg);
-      }
       if (cmd==="manage" || cmd==="medDay") {
         openHealthSection("meds");
         if (cmd==="manage") document.getElementById("med-manage-acc").open = true;
