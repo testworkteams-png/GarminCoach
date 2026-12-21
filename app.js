@@ -6112,73 +6112,6 @@ function renderWorkoutDetail(act, isDetail) {
     ? `${act.location_name} · Seans özeti`
     : "Seans özeti";
 
-  // Delta banner vs previous same-type session
-  const deltaEl = document.getElementById("wk-detail-delta");
-  if (deltaEl) {
-    const cmpVerdict = act.session_comparison?.verdict || "";
-    if (prevSameAct) {
-      const hrD = act.avg_hr != null && prevSameAct.avg_hr != null ? Math.round(Number(act.avg_hr) - Number(prevSameAct.avg_hr)) : null;
-      const durD = Math.round((Number(act.duration_seconds || 0) - Number(prevSameAct.duration_seconds || 0)) / 60);
-      const parts = [];
-      if (hrD != null && hrD !== 0) parts.push(`Nabız ${hrD > 0 ? `+${hrD}` : hrD} bpm`);
-      if (durD !== 0) parts.push(`Süre ${durD > 0 ? `+${durD}` : durD} dk`);
-      if (sportMode === "rowing" && act.distance_meters >= 100 && prevSameAct.distance_meters >= 100) {
-        const spD = Math.round(Number(act.duration_seconds) / (Number(act.distance_meters) / 500) - Number(prevSameAct.duration_seconds) / (Number(prevSameAct.distance_meters) / 500));
-        if (spD !== 0) parts.push(`500m Split ${spD > 0 ? `+${spD}` : spD} sn`);
-      }
-      if (parts.length || cmpVerdict) {
-        deltaEl.classList.remove("hidden");
-        deltaEl.textContent = `Önceki ${actMeta.label} seansına göre: ${parts.join(" · ") || cmpVerdict}`;
-      } else {
-        deltaEl.classList.add("hidden");
-      }
-    } else {
-      deltaEl.classList.add("hidden");
-    }
-  }
-
-  // Sport-adaptive 4-cell KPI Matrix
-  const distKmVal = act.distance_meters && Number(act.distance_meters) > 0 ? `${(Number(act.distance_meters) / 1000).toFixed(2)} km` : null;
-  const volKgVal = getActivityTotalVolumeKg(act);
-  const rowSplit = fmtRowingSplit500(act.duration_seconds, act.distance_meters);
-  const walkPace = fmtPaceMinKm(act.duration_seconds, act.distance_meters);
-  const azmAct = computeActiveZoneMinutes(act);
-
-  let kpiCells = [];
-  if (sportMode === "rowing") {
-    kpiCells = [
-      { lbl: "Mesafe", val: distKmVal || "--" },
-      { lbl: "Ort. 500m", val: rowSplit || fmtDuration(act.duration_seconds) },
-      { lbl: "Süre", val: fmtDuration(act.duration_seconds) },
-      { lbl: "Ort / Maks Nabız", val: `${act.avg_hr ?? "--"} / ${act.max_hr ?? "--"}` },
-    ];
-  } else if (sportMode === "strength") {
-    kpiCells = [
-      { lbl: "Süre", val: fmtDuration(act.duration_seconds) },
-      { lbl: "Toplam Hacim", val: volKgVal > 0 ? `${volKgVal.toLocaleString("tr-TR")} kg` : `${act.calories ?? "--"} kcal` },
-      { lbl: "Ort / Maks Nabız", val: `${act.avg_hr ?? "--"} / ${act.max_hr ?? "--"}` },
-      { lbl: "Kalori / Yük", val: `${act.calories ?? "--"} · ${act.training_load ?? "--"}` },
-    ];
-  } else if (sportMode === "mindful") {
-    kpiCells = [
-      { lbl: "Süre", val: fmtDuration(act.duration_seconds) },
-      { lbl: "Ort. Nabız", val: act.avg_hr != null ? `${act.avg_hr} bpm` : "--" },
-      { lbl: "Maks Nabız", val: act.max_hr != null ? `${act.max_hr} bpm` : "--" },
-      { lbl: "Yük Etkisi", val: act.training_load != null ? String(act.training_load) : "Dinlendirici" },
-    ];
-  } else {
-    kpiCells = [
-      { lbl: "Mesafe", val: distKmVal || "--" },
-      { lbl: "Tempo", val: walkPace || fmtDuration(act.duration_seconds) },
-      { lbl: "Süre · Aktif dk", val: `${fmtDuration(act.duration_seconds)}${azmAct > 0 ? ` · ${azmAct}d` : ""}` },
-      { lbl: "Ort / Maks Nabız", val: `${act.avg_hr ?? "--"} / ${act.max_hr ?? "--"}` },
-    ];
-  }
-
-  document.getElementById("selected-act-kpis").innerHTML = kpiCells
-    .map((c) => `<div class="wk-kpi-cell"><div class="wk-kpi-lbl">${escapeHtml(c.lbl)}</div><div class="wk-kpi-val mono">${escapeHtml(c.val)}</div></div>`)
-    .join("");
-
   // Training Effect (Aerobic / Anaerobic + Load)
   const teBand = document.getElementById("wk-te-band");
   if (teBand) {
@@ -6279,46 +6212,22 @@ function renderWorkoutDetail(act, isDetail) {
     }
   }
 
-  // HR Zones (standalone section, independent of GPS map)
+  // Nabız bölgesi şeridi; kart görünürlüğü ve satırlar VitalArcSport.detail içinde.
   const zones = Array.isArray(act.hr_zones) ? act.hr_zones : [];
-  const zonesCard = document.getElementById("wk-zones-card");
   const zonesStrip = document.getElementById("wk-zones-strip");
-  const zonesBars = document.getElementById("hr-zones-bars");
   const zoneColor = (z) => (z === "Z2" ? "#5ba87d" : z === "Z3" ? "#d4943a" : z === "Z4" || z === "Z5" ? "#cc584c" : "#5b9bd5");
   const clampPct = (v) => {
     const n = Number(v);
     return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
   };
-  if (zonesCard) {
-    if (zones.length > 0 && zones.some((z) => Number(z.pct || 0) > 0)) {
-      zonesCard.classList.remove("hidden");
-      if (zonesStrip) {
-        zonesStrip.innerHTML = zones
-          .filter((z) => Number(z.pct || 0) > 0)
-          .map((z) => {
-            const p = clampPct(z.pct);
-            return `<span class="wk-zone-seg" style="width:${p}%; background:${zoneColor(z.zone)};" title="${escapeHtml(z.zone)} %${p}"></span>`;
-          })
-          .join("");
-      }
-      if (zonesBars) {
-        zonesBars.innerHTML = zones
-          .map(
-            (z) => {
-              const p = clampPct(z.pct);
-              const min = Math.round((Number(z.seconds) || 0) / 60);
-              return `
-            <div class="wk-zone-row">
-              <div class="bar-row-head"><span>${escapeHtml(z.zone)} · ${escapeHtml(z.label)}</span><strong class="mono">%${p} (${min} dk)</strong></div>
-              <div class="bar-track"><div class="bar-fill" style="width:${p}%; background:${zoneColor(z.zone)}"></div></div>
-            </div>`;
-            }
-          )
-          .join("");
-      }
-    } else {
-      zonesCard.classList.add("hidden");
-    }
+  if (zonesStrip) {
+    zonesStrip.innerHTML = zones
+      .filter((z) => Number(z.pct || 0) > 0)
+      .map((z) => {
+        const p = clampPct(z.pct);
+        return `<span class="wk-zone-seg" style="width:${p}%; background:${zoneColor(z.zone)};" title="${escapeHtml(z.zone)} %${p}"></span>`;
+      })
+      .join("");
   }
 
   // GPS Map & Time Series (lazy-fetch time_series and Leaflet only when viewing detail)
@@ -6520,35 +6429,9 @@ function renderWorkoutDetail(act, isDetail) {
     }
   }
 
-  // Exercise Sets (mobile-safe stacked rows)
-  const sets = Array.isArray(act.exercise_sets) ? act.exercise_sets : [];
+  // Kuvvet setleri; tabloyu VitalArcSport.detail çizer.
   const setsCard = document.getElementById("strength-sets-card");
-  if (setsCard) {
-    if (sets.length > 0) {
-      setsCard.classList.remove("hidden");
-      document.getElementById("strength-sets-table").innerHTML = sets
-        .map((s) => {
-          const sc = Math.max(1, Number(s.sets || 1));
-          const rawR = Number(s.reps || 15);
-          const perSet = sc > 1 && rawR >= sc * 4 ? Math.round(rawR / sc) : rawR;
-          const totR = s.total_reps || (rawR >= sc * 4 ? rawR : sc * perSet);
-          return `
-          <div class="wk-set-row">
-            <div class="wk-set-left">
-              <div class="wk-set-name">${escapeHtml(s.exercise)}</div>
-              <div class="wk-set-sub">${escapeHtml(s.muscle)} · ${sc} × ${perSet} (${totR} tekrar)</div>
-            </div>
-            <div class="wk-set-right">
-              <div class="wk-set-vol mono">${s.volume_kg > 0 ? `${s.volume_kg} kg` : `${totR} tek.`}</div>
-              <div class="wk-set-wt mono">${s.weight_kg > 0 ? `${s.weight_kg} kg` : "Vücut ağ."}</div>
-            </div>
-          </div>`;
-        })
-        .join("");
-    } else {
-      setsCard.classList.add("hidden");
-    }
-  }
+  if (setsCard) setsCard.classList.toggle("hidden", !(Array.isArray(act.exercise_sets) && act.exercise_sets.length));
   VitalArcSport.detail(act, prevSameAct);
 }
 
