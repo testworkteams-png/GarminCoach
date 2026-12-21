@@ -62,6 +62,13 @@
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (21 Aralık 2026)
 
+**Claude Code’a devir · 21 Aralık 2026**
+
+- Aynı klasörde yerel `staging` dalından devam et. `a61efc7` ile Android yayını bu dala alındı. Uzak `staging` (`8d509a1`) ile dosya farkı yalnız APK iş akışı, Capacitor ayarları ve devir notları. Yerel `main` ayrışmış durumda, canlı kodu karşılaştırırken `origin/main` (`0aadb1d`) kullan.
+- Canlı web v466, sahip betası v467, Android v1.0.75. Güncelleme servisi kod 175’i rutin sürüm olarak döndürdü. Saatsiz antrenmanda herkes kendi kaydını ekleyip geri alabiliyor (Edge v145). 22 Aralık geçişi ve dört günlük kural kaldırıldı. Canlıya geçiş yalnız açık taleple yapılır. Bekleyen yayın yok.
+- **Sıradaki ekran incelemesi** [Sağlık → Tahliller](EKRAN_INCELEMESI.md). `lab-reports.js` içinde 60 rapor ve 3.000 sonuç sınırını incele. Raporları sayfalama ve sonuçları rapor kimliğine göre getirme önerisini 61. rapor ve büyük bir sentetik arşivle sına. Bu çalışma henüz başlamadı.
+- **Telefonda bekleyen kontroller** v467’de geçmiş hafta, ay kıyası ve Trend Lab dönüşü. Android v1.0.75’te güncelleme, VA simgesi, bildirim renkleri ve rota izni. Ayrıntılar aşağıda.
+
 **21 Aralık · Android v1.0.75 yayımlandı** — Kinetik VA uygulama ve tek renk bildirim simgeleri, rutin bildirimlerde Ufuk minti `#7CE0C6`, Health Connect rota okuma izni. Kritik uyarılar ve tansiyon ölçümleri kendi renklerini korur. Rutin yayın, ek duyuru yok.
 - Ayrı Web ve APK onaylarıyla yalnız Android paketi `0aadb1d` main’e gönderildi. Pages `50884390743`, VitalArc Tests `50884390733` ve APK `50884625833` başarılı. Kök v466 ve beta v467 dosyaları 12/12 eşleşti. Rapor arşivi betada kaldı.
 - Yerel testler ve Android debug derlemesi geçti. İndirilen APK’da paket adı, kod 175, v1.0.74 ile aynı imza, v466, VA simgeleri, mint ve `READ_EXERCISE_ROUTES` doğrulandı.
