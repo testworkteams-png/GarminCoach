@@ -5586,6 +5586,11 @@ jobs:
           import android.os.CancellationSignal;
           import android.view.HapticFeedbackConstants;
           import android.view.View;
+          import android.graphics.Color;
+          import android.view.Window;
+          import android.view.WindowManager;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
           import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
           import androidx.activity.result.ActivityResultLauncher;
@@ -6133,6 +6138,25 @@ jobs:
                               else if ("reject".equals(kind)) c = Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.REJECT : HapticFeedbackConstants.LONG_PRESS;
                               View v = getBridge() == null ? null : getBridge().getWebView();
                               if (v != null) v.performHapticFeedback(c);
+                          } catch (Throwable ignored) {}
+                      });
+                  }
+
+                  // Web v484 — Sistem çubukları temaya uyar: durum çubuğu sayfa zemini, gezinme çubuğu alt menü rengi,
+                  // aydınlık temada koyu simgeler. Hedef SDK 34'te kenardan kenara düzene geçmeden yalnız renk ayarlanır.
+                  @JavascriptInterface
+                  public void setSystemBars(String top, String bottom, boolean light) {
+                      runOnUiThread(() -> {
+                          try {
+                              Window w = getWindow();
+                              w.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+                              w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                              w.setStatusBarColor(Color.parseColor(top));
+                              w.setNavigationBarColor(Color.parseColor(bottom));
+                              if (Build.VERSION.SDK_INT >= 29) w.setNavigationBarContrastEnforced(false);
+                              WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
+                              c.setAppearanceLightStatusBars(light);
+                              c.setAppearanceLightNavigationBars(light);
                           } catch (Throwable ignored) {}
                       });
                   }

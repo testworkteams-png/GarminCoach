@@ -2094,9 +2094,21 @@
     if (typeof window.applyChartDesignDefaults === "function") {
       window.applyChartDesignDefaults();
     }
+    const rootStyle = getComputedStyle(document.documentElement);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute("content", getComputedStyle(document.documentElement).getPropertyValue("--sea-bg").trim());
+      metaTheme.setAttribute("content", rootStyle.getPropertyValue("--sea-bg").trim());
+    }
+    // v484 — APK'da Android sistem çubukları theme-color'ı yok sayar; köprüyle sayfa zemini ve alt menü rengine eşitlenir.
+    if (typeof window.VitalArcApp?.setSystemBars === "function") {
+      const hex = (name) => {
+        const v = rootStyle.getPropertyValue(name).trim();
+        return /^#[0-9a-f]{3}$/i.test(v) ? "#" + [...v.slice(1)].map((c) => c + c).join("") : v;
+      };
+      const top = hex("--sea-bg"), bottom = hex("--sea-card");
+      if (/^#[0-9a-f]{6}$/i.test(top) && /^#[0-9a-f]{6}$/i.test(bottom)) {
+        try { window.VitalArcApp.setSystemBars(top, bottom, light); } catch (_) {}
+      }
     }
     syncAppearanceUi();
 
