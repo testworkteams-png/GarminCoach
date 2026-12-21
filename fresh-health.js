@@ -719,7 +719,7 @@ window.VitalArcHealthDetail = (() => {
         ],
         { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
       );
-      try { navigator.vibrate?.(10); } catch (_) {}
+      triggerHapticTap(10, "confirm");
       setTimeout(() => target.classList.remove("ufuk-alert-caught"), 480);
     };
     anim.oncancel = () => {

@@ -5584,6 +5584,8 @@ jobs:
           import android.provider.Settings;
           import android.util.Base64;
           import android.os.CancellationSignal;
+          import android.view.HapticFeedbackConstants;
+          import android.view.View;
           import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
           import androidx.activity.result.ActivityResultLauncher;
@@ -6118,6 +6120,22 @@ jobs:
                       });
                   }
 
+
+                  // Web v482 — Dokunma geri bildirimi: navigator.vibrate VIBRATE izni olmadan WebView'de sessiz kalıyordu.
+                  // Sistem dokunma geri bildirimi izin istemez ve telefonun "dokunma titreşimi" ayarına uyar.
+                  @JavascriptInterface
+                  public void haptic(String kind) {
+                      runOnUiThread(() -> {
+                          try {
+                              int c = HapticFeedbackConstants.VIRTUAL_KEY;
+                              if ("drag".equals(kind)) c = HapticFeedbackConstants.LONG_PRESS;
+                              else if ("confirm".equals(kind)) c = Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.VIRTUAL_KEY;
+                              else if ("reject".equals(kind)) c = Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.REJECT : HapticFeedbackConstants.LONG_PRESS;
+                              View v = getBridge() == null ? null : getBridge().getWebView();
+                              if (v != null) v.performHapticFeedback(c);
+                          } catch (Throwable ignored) {}
+                      });
+                  }
 
                   // v1.0.45 — Kısayollarım ana ekran widget'ı: web'in son çizdiği kartların anlık görüntüsü.
                   // v1.0.47 — Rutin sürüm: arka planda sessiz kurulum planla (Android 12+). Kod JS'ten metin olarak gelir.

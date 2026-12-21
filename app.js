@@ -1490,9 +1490,11 @@ function renderDashIcon(key) {
   return `<svg class="dash-row-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 }
 
-function triggerHapticTap(ms = 8) {
+// v482 — APK'da önce sistem dokunma geri bildirimi (VitalArcApp.haptic: tap | confirm | reject | drag); yoksa tarayıcı titreşimi.
+function triggerHapticTap(ms = 8, kind = "tap") {
   try {
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (typeof window.VitalArcApp?.haptic === "function") return window.VitalArcApp.haptic(kind);
     if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
       navigator.vibrate(ms);
     }

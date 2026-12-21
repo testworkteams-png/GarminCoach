@@ -753,6 +753,7 @@
 
   function haptic(kind = "light") {
     try {
+      if (typeof window.VitalArcApp?.haptic === "function") return window.VitalArcApp.haptic(kind === "medium" ? "drag" : "tap");
       const H = window.Capacitor?.Plugins?.Haptics;
       if (H?.impact) {
         H.impact({ style: kind === "medium" ? "MEDIUM" : "LIGHT" });
