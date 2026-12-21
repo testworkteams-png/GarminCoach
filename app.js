@@ -4354,21 +4354,28 @@ function sleepStageBarsHtml(deep, light, rem, awake) {
 
 // v304 — Hipnogram: gece boyu evre basamakları. `stages` = [kod, başlangıç sn, bitiş sn] (kod 0 uyanık, 1 hafif, 2 derin, 3 REM; sn = uyku başlangıcından ofset).
 // Evre toplamı kayıtla uyuşmuyorsa (ör. iki saatli gün) çizilmez; çubuklar yine görünür.
-function sleepHypnogramHtml(stages, startIso, deep, light, rem) {
-  if (!Array.isArray(stages) || stages.length < 2) return "";
+function sleepStageTimeline(stages, startIso, deep, light, rem) {
+  if (!Array.isArray(stages) || stages.length < 2) return null;
   const t0 = Date.parse(String(startIso || ""));
-  if (!Number.isFinite(t0)) return "";
-  const segs = stages.filter((s) => Array.isArray(s) && s.length >= 3 && s[2] > s[1]).sort((a, b) => a[1] - b[1]);
-  if (segs.length < 2) return "";
+  if (!Number.isFinite(t0)) return null;
+  const segs = stages.filter((s) => Array.isArray(s) && [0,1,2,3].includes(s[0]) && Number.isFinite(s[1]) && Number.isFinite(s[2]) && s[1]>=0 && s[2]>s[1] && s[2]<=129600).sort((a, b) => a[1] - b[1]);
+  if (segs.length < 2) return null;
   const T = Math.max(...segs.map((s) => s[2]));
   const asleepSt = segs.filter((s) => s[0] > 0).reduce((a, s) => a + (s[2] - s[1]), 0);
   const asleepRec = deep + light + rem;
-  if (asleepRec > 0 && Math.abs(asleepSt - asleepRec) / asleepRec > 0.15) return "";
+  if (asleepRec > 0 && Math.abs(asleepSt - asleepRec) / asleepRec > 0.15) return null;
   // Her evrenin toplamı da kayıtla uyuşmalı (evre kodları karışırsa yanlış grafik çizilmesin): ±%25 ya da 10 dk.
   const stSum = (c) => segs.filter((s) => s[0] === c).reduce((a, s) => a + (s[2] - s[1]), 0);
   for (const [c, rec] of [[2, deep], [1, light], [3, rem]]) {
-    if (rec > 0 && Math.abs(stSum(c) - rec) > Math.max(600, rec * 0.25)) return "";
+    if (rec > 0 && Math.abs(stSum(c) - rec) > Math.max(600, rec * 0.25)) return null;
   }
+  return {segs,t0,T};
+}
+
+function sleepHypnogramHtml(stages, startIso, deep, light, rem) {
+  const night = sleepStageTimeline(stages,startIso,deep,light,rem);
+  if (!night) return "";
+  const {segs,t0,T} = night;
   const W = 340;
   const H = 22;
   const rowY = { 0: 8, 3: 46, 1: 84, 2: 122 };

@@ -401,6 +401,55 @@ window.VitalArcFresh = (() => {
 
   document.querySelectorAll("[data-me-icon]").forEach(el => el.innerHTML = icon(el.dataset.meIcon));
 
+  function nightTimeline(row) {
+    const si = row?.raw_payload?.telemetry_extra?.sleep_insights || {};
+    const night = sleepStageTimeline(si.stages,si.stages_start,row?.deep_sleep_seconds,row?.light_sleep_seconds,row?.rem_sleep_seconds);
+    const box = document.createElement("section");
+    box.className = "fp-night";
+    if (!night) {
+      const from = sleepClock(sleepTsMs(si.sleep_start_gmt));
+      const to = sleepClock(sleepTsMs(si.sleep_end_gmt));
+      box.textContent = (from && to ? "Uyku aralığı "+from+" – "+to+" · " : "")+"Bu gece için doğrulanmış evre saatleri yok.";
+      return box;
+    }
+    const {segs,t0,T} = night;
+    const stages = ["Uyanık","Hafif","Derin","REM"];
+    const order = [0,3,1,2];
+    const colors = ["var(--ufuk-energy,var(--f-lvl-3))","var(--phase1)","var(--phase0)","var(--phase2)"];
+    const time = sec => sleepClock(t0+sec*1000);
+    const pct = sec => 100*sec/T;
+    const center = code => order.indexOf(code)*32+16;
+    const marks = segs.map(([code,a,b],i)=>{
+      const prev = segs[i-1];
+      const join = prev && prev[2]===a ? `<path d="M${pct(a)} ${center(prev[0])} V${center(code)}" stroke="var(--sea-muted)" opacity=".55" vector-effect="non-scaling-stroke"/>` : "";
+      return join+`<rect x="${pct(a)}" y="${center(code)-9}" width="${pct(b-a)}" height="18" rx="1" fill="${colors[code]}"/>`;
+    }).join("");
+    box.innerHTML = `<b>Gece boyunca uyku evreleri</b>
+      <div class="fp-night-read" aria-live="polite"></div>
+      <div class="fp-night-chart">
+        <div>${order.map(c=>"<span>"+stages[c]+"</span>").join("")}</div>
+        <div class="fp-night-track">
+          <svg viewBox="0 0 100 128" preserveAspectRatio="none" aria-hidden="true">${marks}</svg>
+          <i></i><input aria-label="Gece boyunca saat seç" type="range" min="0" max="${T-1}" step="1">
+          <div class="fp-time">${[0,1,2,3].map(n=>"<span>"+time(T*n/3)+"</span>").join("")}</div>
+        </div>
+      </div>`;
+    const field = box.querySelector("input");
+    const read = box.querySelector(".fp-night-read");
+    const cursor = box.querySelector("i");
+    function inspect() {
+      const sec = field.valueAsNumber;
+      const part = segs.find(([,a,b])=>a<=sec && sec<b);
+      cursor.style.left = pct(sec)+"%";
+      read.textContent = part ? stages[part[0]]+" · "+time(part[1])+" – "+time(part[2]) : time(sec)+" · Kayıt yok";
+      field.setAttribute("aria-valuetext",time(sec)+" · "+(part ? stages[part[0]] : "Kayıt yok"));
+    }
+    field.value = segs[0][1];
+    field.addEventListener("input",inspect);
+    inspect();
+    return box;
+  }
+
   function graphExtras(k,r) {
     if (!r) return "";
     const extra = r.raw_payload?.telemetry_extra || {};
@@ -620,7 +669,9 @@ window.VitalArcFresh = (() => {
       return i => {
         const day = dateText(dates[i])+" · "+labels[i];
         const value = valueAt(i);
-        host.querySelector(".fp-detail").replaceChildren(details(i));
+        const detail = host.querySelector(".fp-detail");
+        detail.replaceChildren(details(i));
+        if (k==="sleep" && (series[i]?.sleep_seconds!=null || series[i]?.raw_payload?.telemetry_extra?.sleep_insights?.stages)) detail.prepend(nightTimeline(series[i]));
         host.querySelector("small").textContent = day;
         host.querySelector("strong").textContent = value;
         slider.value = i;

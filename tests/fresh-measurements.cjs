@@ -15,6 +15,10 @@ module.exports = async function (page) {
         spo2_avg:98-i%3,spo2_min:93-i%2,sleep_respiration_avg:14+i%3,
         raw_payload:{telemetry_extra:{bb_current:58-i*4,metabolism:{active_min:20}}}
       }));
+      state.biometrics[0].raw_payload.telemetry_extra.sleep_insights = {
+        stages_start:shiftIsoDate(today,-1)+"T23:00:00+03:00",
+        stages:[[1,0,3600],[2,3600,8500],[0,8500,9100],[3,9200,14600],[1,14600,24700]]
+      };
       VitalArcCardio.getBpLogs = ()=>[8,16].map(h=>({measured_at:today+"T"+String(h).padStart(2,"0")+":00:00+03:00",systolic:110+h,diastolic:74,pulse_bpm:60}));
       VitalArcCardio.getEcgHistory = ()=>[{date:today+"T09:00:00+03:00",label:"Örnek",hr:67,id:"test"}];
       for (const [key,detail,shape] of [
@@ -29,11 +33,22 @@ module.exports = async function (page) {
         const plot = q('.fm-pulse [data-plot="'+key+'"]');
         check(plot && plot.querySelector("svg "+shape) && plot.querySelector(".fp-detail").textContent.includes(detail),key+" grafik ayrıntısı");
         check(!plot.innerHTML.includes("NaN") && q("#fm-metric").scrollWidth<=q("#fm-metric").clientWidth,key+" grafik yerleşimi");
+        if (key==="sleep") {
+          const clock = plot.querySelector(".fp-night input");
+          const at = sec=>{
+            clock.value=sec;
+            clock.dispatchEvent(new Event("input"));
+            return plot.querySelector(".fp-night-read").textContent;
+          };
+          check(at(1)==="Hafif · 23:00 – 00:00" && at(3600).startsWith("Derin · 00:00"),"Gece yarısı evre geçişi");
+          check(at(8501).startsWith("Uyanık") && at(9150).includes("Kayıt yok") && at(9200).startsWith("REM"),"Kesintili evreler");
+        }
         q("[data-compare]").click();
         const slider = plot.querySelector("input");
         slider.value = 5;
         slider.dispatchEvent(new Event("input"));
         check([...document.querySelectorAll(".fp-chart input")].every(el=>el.value==="5"),key+" ortak gün");
+        if (key==="sleep") check(!plot.querySelector(".fp-night input") && plot.querySelector(".fp-night").textContent.includes("evre saatleri yok"),"Evre saatleri eksik gece");
         if (key==="today_live") check(plot.querySelector("strong").textContent==="0 adım","Sıfır adım");
         q("[data-summary]").click();
         check(cardio ? q("#fh-detail").open : q('#fm-metric [data-day="5"]').getAttribute("aria-pressed")==="true",key+" geri");
