@@ -2849,12 +2849,12 @@ html[data-family="fresh"][data-ufuk] .modal-backdrop {
     opacity 180ms var(--ufuk-ease-out),
     display 220ms allow-discrete;
 }
-html[data-family="fresh"][data-ufuk] .modal-backdrop.open {
+html[data-family="fresh"][data-ufuk] .modal-backdrop:is(.open, .adm-modal-backdrop:not(.hidden)) {
   opacity: 1;
   animation: none;
 }
 @starting-style {
-  html[data-family="fresh"][data-ufuk] .modal-backdrop.open {
+  html[data-family="fresh"][data-ufuk] .modal-backdrop:is(.open, .adm-modal-backdrop:not(.hidden)) {
     opacity: 0;
   }
 }
@@ -2866,13 +2866,13 @@ html[data-family="fresh"][data-ufuk] .modal-backdrop .modal-card {
     transform 220ms var(--ufuk-ease-out);
   animation: none;
 }
-html[data-family="fresh"][data-ufuk] .modal-backdrop.open .modal-card {
+html[data-family="fresh"][data-ufuk] .modal-backdrop:is(.open, .adm-modal-backdrop:not(.hidden)) .modal-card {
   opacity: 1;
   transform: none;
   animation: none;
 }
 @starting-style {
-  html[data-family="fresh"][data-ufuk] .modal-backdrop.open .modal-card {
+  html[data-family="fresh"][data-ufuk] .modal-backdrop:is(.open, .adm-modal-backdrop:not(.hidden)) .modal-card {
     opacity: 0;
     transform: translateY(14px) scale(0.96);
   }

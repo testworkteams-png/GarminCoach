@@ -256,6 +256,19 @@ const fs = require("node:fs");
           }
           q("#alerts-drawer [data-ufuk-target]").click();
           if (q("#alerts-drawer").offsetWidth || !q("#st-thresholds-acc").open) throw Error("Ufuk · ikazdan eşiklere");
+          // v448 · Yönetim paneli ve .adm-modal-backdrop:not(.hidden) modalları Horizon'da görünür olmalı
+          const admModal = q("#admin-user-modal");
+          const admCard = admModal?.querySelector(".modal-card");
+          if (admModal && admCard) {
+            admModal.classList.remove("hidden");
+            await new Promise((r) => setTimeout(r, 260));
+            const ms = getComputedStyle(admModal);
+            const cs = getComputedStyle(admCard);
+            const disp = ms.display, bgOp = Number(ms.opacity), cardOp = Number(cs.opacity);
+            admModal.classList.add("hidden");
+            if (disp !== "grid" || bgOp < 0.99 || cardOp < 0.99)
+              throw Error(`v448 · yönetim kullanıcı modalı görünür değil (display=${disp}, bgOp=${bgOp}, cardOp=${cardOp})`);
+          }
           state.biometrics = savedRows;
           renderDashboard();
           for (const tab of ["workouts","weekly","body","bp","me","health"]) {
