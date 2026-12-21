@@ -1729,3 +1729,7 @@ html[data-theme="weather_sunny"] #ch-root .fc-podium div:first-child strong {
   background: linear-gradient(180deg, #dce6ec 0%, #c6d4dc 100%); color: #1b313d; border: 1.5px solid #8fa6b5;
 }
 #ch-root .ch-leave-wrap { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--sea-line, rgba(255, 255, 255, 0.08)); }
+html[data-family="fresh"] #ch-root .fc-rematch-req-btn { width: 100%; margin-top: 8px; background: var(--sea-mint); color: var(--sea-ink); border: 1px solid var(--sea-line, rgba(255, 255, 255, 0.14)); font-weight: 600; }
+html[data-family="fresh"] #ch-root .fc-rematch-req-btn:disabled { opacity: .68; cursor: default; }
+html[data-family="fresh"] #ch-root .fc-grace-note { margin: 8px 0 0; color: var(--sea-muted); }
+html[data-family="fresh"] #ch-root .ch-owner-toggle { margin: 6px 0 10px; }

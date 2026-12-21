@@ -157,6 +157,9 @@ export function privatePushCopy(type: string, payload?: any): { title: string; s
       if (count > 1) return c(`🔥 Mücadelede bugün ${count} hareket`, "Ayrıntı ve sıralama uygulamada.");
       if (kind === "challenge_round_end") return c("🏁 Mücadele bitti", "Sonuç ve sıralama uygulamada.");
       if (kind === "challenge_round_start") return c("🏁 Yeni mücadele başladı", "Ayrıntı uygulamada.");
+      if (kind === "challenge_rematch_req") {
+        return c(who ? `🏁 ${who} yeni tur istiyor` : "🏁 Yeni mücadele isteği", "Yeni turu başlatmak için uygulamayı aç.");
+      }
       if (kind === "challenge_goal") return c("🎯 Haftalık hedef değişti", "Yeni hedef uygulamada.");
       return c("🏆 Mücadelede yenilik var", "Ayrıntı uygulamada.");
     }

@@ -702,8 +702,18 @@
               <button type="button" class="btn ch-btn" data-ch-act="cancel_rematch">Vazgeç</button>
             </div>
           </div>`
-        : `<button type="button" class="btn ch-btn fc-rematch-btn" data-ch-act="rematch">Yeni mücadele başlat (Rövanş)</button>`)
-      : `<p class="ch-note">Bu tur tamamlandı. Yeni turu grup kurucusu başlattığında bildirim alırsın.</p>`;
+        : `<button type="button" class="btn ch-btn fc-rematch-btn" data-ch-act="rematch">Yeni mücadele başlat (Rövanş)</button>${group.auto_renew ? `<p class="ch-note">Pazartesi otomatik yeni tur açık.</p>` : ""}`)
+      : (() => {
+          const reqBtn = group.rematch_requested_today
+            ? `<button type="button" class="btn ch-btn fc-rematch-req-btn" disabled>Yeni tur isteği gönderildi ✓</button>`
+            : `<button type="button" class="btn ch-btn fc-rematch-req-btn" data-ch-act="request_rematch">Yeni tur iste</button>`;
+          const memberNote = group.auto_renew
+            ? "Bu tur tamamlandı. Pazartesi 09:00'da yeni tur otomatik başlar."
+            : "Bu tur tamamlandı. Kurucudan yeni tur başlatmasını isteyebilirsin.";
+          return `<p class="ch-note">${memberNote}</p>${group.auto_renew ? "" : reqBtn}`;
+        })();
+    const inGrace = group?.round_status !== "ended";
+    const graceNote = inGrace ? `<p class="ch-note fc-grace-note">Sonuçlar saat 09:00'da kesinleşir (geç saat eşitlemeleri bekleniyor).</p>` : "";
     const winPct = win && Number(win.steps) > 0 ? Math.round((Number(win.steps) / Math.max(1, goal())) * 100) : 0;
     return `<section class="card ch-card fc-ended-card">
       <div class="ch-head">
@@ -717,6 +727,7 @@
           : `<p class="fc-win">Tur tamamlandı</p>En az 2 katılımcı ile kupa verilir`}
         <div class="fc-podium">${places}</div>
       </div>
+      ${graceNote}
       ${fresh() && win?.is_me && top.length >= 2 && Number(win.steps) > 0 ? `<button type="button" class="btn ch-btn" data-ch-act="share_win">🏆 Şampiyonluk kartını paylaş</button>` : ""}
       ${rematchHtml}
     </section>`;
@@ -807,6 +818,16 @@
     const ownerHtml = group.is_owner
       ? `<div class="ch-owner-tools">
           <span class="ch-muted mono">KURUCU ARAÇLARI</span>
+          <div class="toggle-row ch-toggle ch-owner-toggle">
+            <div class="st-toggle-copy">
+              <div class="st-toggle-title">Pazartesi otomatik yeni tur</div>
+              <div class="st-toggle-sub">Biten turdan sonra Pazartesi 09:00'da aynı kuralla başlar</div>
+            </div>
+            <label class="toggle-switch" aria-label="Pazartesi otomatik yeni tur">
+              <input id="ch-auto-renew" type="checkbox"${group.auto_renew ? " checked" : ""} data-ch-toggle="auto_renew" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
           <div class="ch-inline">
             <button type="button" class="btn btn-sm ch-btn" data-ch-act="rename">Adı değiştir</button>
             <button type="button" class="btn btn-sm ch-btn" data-ch-act="newcode">Kodu yenile</button>
@@ -1080,6 +1101,32 @@
           return { error: e?.message || "Yeni mücadele başlatılamadı" };
         }
       };
+    } else if (kind === "request_rematch") {
+      busy = true;
+      if (btn) btn.disabled = true;
+      const request = generation;
+      let errMsg = "";
+      try {
+        const { data, error } = await sb.functions.invoke("garmin-coach-engine", {
+          body: { action: "challengeRequestRematch", group_id: group.group_id },
+        });
+        if (error) {
+          const j = await error.context?.json?.().catch(() => null);
+          errMsg = j?.error || error.message || "İstek gönderilemedi";
+        } else if (!data?.ok) errMsg = data?.error || "İstek gönderilemedi";
+      } catch (e) {
+        errMsg = e?.message || "İstek gönderilemedi";
+      }
+      if (request !== generation) return;
+      busy = false;
+      if (errMsg) {
+        if (btn) btn.disabled = false;
+        return toast(errMsg);
+      }
+      group.rematch_requested_today = true;
+      toast("Kurucuya yeni tur isteği gönderildi");
+      render();
+      return;
     } else if (kind === "end_round") {
       if (!window.confirm("Mevcut mücadeleyi şimdi bitirmek istiyor musun? Mevcut sıralamaya göre sonuç kesinleşir.")) return;
       rpc = async () => {
@@ -1179,7 +1226,25 @@
     if (b) act(b.getAttribute("data-ch-act"), b);
   });
 
-  document.addEventListener("change", ev=>{
+  document.addEventListener("change", async ev=>{
+    if (ev.target.getAttribute?.("data-ch-toggle") === "auto_renew") {
+      if (busy || !sb || !group?.is_owner) return;
+      const input = ev.target;
+      const nextVal = !!input.checked;
+      busy = true;
+      const request = generation;
+      const { error } = await sb.rpc("challenge_set_auto_renew", { p_group: group.group_id, p_enabled: nextVal });
+      if (request !== generation) return;
+      busy = false;
+      if (error) {
+        input.checked = !nextVal;
+        return toast(errText(error));
+      }
+      group.auto_renew = nextVal;
+      toast(nextVal ? "Pazartesi otomatik yeni tur açıldı" : "Otomatik yeni tur kapatıldı");
+      render();
+      return;
+    }
     if (ev.target.id === "ch-rematch-days") {
       const g = document.getElementById("ch-rematch-goal");
       const d = Number(ev.target.value);

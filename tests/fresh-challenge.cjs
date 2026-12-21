@@ -22,15 +22,16 @@ const fs = require("node:fs");
       document.querySelector("#app-boot-splash")?.remove();
       window.openProfileTab("challenge");
       const start = getMondayOfWeekIso(getIstanbulTodayIso());
-      window.fixture = {joined:false,win:true,eligible:true,entered:0,board:0,mode:"most_steps",ended:false,skipped:false,owner:true,starts:0};
+      window.fixture = {joined:false,win:true,eligible:true,entered:0,board:0,mode:"most_steps",ended:false,skipped:false,owner:true,starts:0,auto_renew:false,rematch_requested_today:false,round_status:null,rematchReqs:0,autoToggles:0};
       const f = window.fixture;
       const client = {
         rpc:async(name,p)=>{
           let data = [];
           if (name==="challenge_my_group" && f.joined) data=[{
             group_id:"g",name:"Deneme",consented:true,is_owner:f.owner,invite_code:"VA-ABCD",member_count:3,
-            weekly_goal:70000,goal_changes_left:2,round_no:1,round_status:f.ended?"ended":"active",
-            round_mode:f.mode,round_start:start,round_end:shiftIsoDate(start,6),is_ended:f.ended,is_skipped:f.skipped
+            weekly_goal:70000,goal_changes_left:2,round_no:1,round_status:f.round_status || (f.ended?"ended":"active"),
+            round_mode:f.mode,round_start:start,round_end:shiftIsoDate(start,6),is_ended:f.ended,is_skipped:f.skipped,
+            auto_renew:f.auto_renew,rematch_requested_today:f.rematch_requested_today
           }];
           if (name==="challenge_preview") data=[{eligible:f.eligible,week_start:start,weekly_goal:70000,group_name:"Deneme",member_count:2,my_steps:100}];
           if (name==="challenge_enter") {
@@ -47,6 +48,7 @@ const fs = require("node:fs");
           if (name==="challenge_member_days") data=Array.from({length:7},(_,i)=>({day_date:shiftIsoDate(start,i),day_steps:i?0:100}));
           if (name==="challenge_podium") data=[1,2,3].map(rank=>({rank,steps:100,is_me:f.win && rank===1,display_name:"Diğer"+rank,week_start:shiftIsoDate(start,-14)}));
           if (name==="challenge_set_round_skip") { f.skipped=!!p.p_skip; data=f.skipped; }
+          if (name==="challenge_set_auto_renew") { f.autoToggles++; f.auto_renew=!!p.p_enabled; data=f.auto_renew; }
           return {data};
         },
         functions:{invoke:async(fn,{body})=>{
@@ -54,8 +56,14 @@ const fs = require("node:fs");
             if (body.duration_days!==3 || body.mode!=="first_to_goal" || body.goal!==30000) throw Error("Rövanş parametreleri");
             f.starts++;
             f.ended=false;
+            f.round_status=null;
             f.mode=body.mode;
             return {data:{ok:true,round_no:2}};
+          }
+          if (fn==="garmin-coach-engine" && body?.action==="challengeRequestRematch") {
+            f.rematchReqs++;
+            f.rematch_requested_today=true;
+            return {data:{ok:true}};
           }
           return {data:{ok:true}};
         }}
@@ -82,7 +90,7 @@ const fs = require("node:fs");
             check(document.documentElement.scrollWidth<=innerWidth,"Taşma "+action);
           };
           const f = window.fixture;
-          Object.assign(f,{joined:false,win:true,eligible:false,board:0,entered:0,mode:"most_steps",ended:false,skipped:false,owner:true,starts:0});
+          Object.assign(f,{joined:false,win:true,eligible:false,board:0,entered:0,mode:"most_steps",ended:false,skipped:false,owner:true,starts:0,auto_renew:false,rematch_requested_today:false,round_status:null,rematchReqs:0,autoToggles:0});
           VitalArcChallenge.open();
           await tick();
           q("#ch-new-name").value="Deneme";
@@ -163,16 +171,28 @@ const fs = require("node:fs");
           await waitFor(()=>q(".fc-skip-banner") && q('[data-ch-act="unskip"]'),"Pas geçme şeridi");
           f.skipped=false;
           f.ended=true;
+          f.round_status="active";
           f.owner=false;
           VitalArcChallenge.open();
           await waitFor(()=>q(".fc-ended-card") && q(".fc-podium") && !q('[data-ch-act="rematch"]') && document.querySelector("#ch-root").textContent.includes("FİNAL SIRALAMASI"),"Biten tur üye görünümü");
           check(q(".ch-status-pill.is-ended") && q(".fc-crown"),"v452 biten tur rozeti ve taç");
+          check(q(".fc-grace-note"),"v453 geç eşitleme penceresi notu");
+          check(q('[data-ch-act="request_rematch"]'),"v453 üye yeni tur iste düğmesi");
+          await press("request_rematch");
+          check(f.rematchReqs===1 && q(".fc-rematch-req-btn").disabled && q(".fc-rematch-req-btn").textContent.includes("✓"),"v453 yeni tur isteği gönderildi durumu");
+          f.round_status=null;
           const firstRow = q(".ch-list .ch-row");
           check(firstRow && firstRow.textContent.includes("🥇") && firstRow.textContent.includes("🏆 1") && firstRow.textContent.includes("/gün") && firstRow.textContent.includes("%"),"v452 biten tur kupa tutarlılığı ve günlük ortalama");
           check(document.documentElement.scrollWidth<=innerWidth,"Biten tur taşma");
           f.owner=true;
           VitalArcChallenge.open();
           await waitFor(()=>q('[data-ch-act="rematch"]'),"Kurucu rövanş düğmesi");
+          await press("group");
+          const autoSw = q("#ch-auto-renew");
+          check(autoSw && !autoSw.checked,"v453 otomatik yeni tur anahtarı");
+          autoSw.click();
+          await waitFor(()=>f.autoToggles===1 && f.auto_renew,"v453 otomatik yeni tur açma");
+          await press("group");
           await press("rematch");
           q("#ch-rematch-days").value="3";
           q("#ch-rematch-days").dispatchEvent(new Event("change",{bubbles:true}));

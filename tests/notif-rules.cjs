@@ -44,6 +44,7 @@ function makeDb(rows){
     ["BP_READING",{}],["BP_READING",{bp_crisis:true}],["HEALTH_ALERT",{kind:"red_flags"}],["HEALTH_ALERT",{kind:"admin_notice"}],
     ["CHALLENGE",{kind:"challenge_cheer",cheer:"poke"}],["CHALLENGE",{kind:"challenge_cheer",cheer:"clap"}],
     ["CHALLENGE",{kind:"challenge_overtake"}],["CHALLENGE",{kind:"challenge_round_end"}],["CHALLENGE",{kind:"challenge_goal"}],
+    ["CHALLENGE",{kind:"challenge_rematch_req"}],
   ].map(([t,pl])=>R.privatePushCopy(t,pl));
   for (const x of priv) {
     assert.ok(x.title.length<=40 && x.short.length<=70 && x.title!=="VitalArc" && !/\d/.test(x.title+x.full), JSON.stringify(x));
@@ -56,6 +57,7 @@ function makeDb(rows){
   assert.equal(poke.title,"🔥 Ayşe seni dürttü");
   assert.equal(R.privatePushCopy("CHALLENGE",{kind:"challenge_cheer",cheer:"clap",from_name:"Ayşe"}).title,"👏 Ayşe seni alkışladı");
   assert.equal(R.privatePushCopy("CHALLENGE",{kind:"challenge_overtake",from_name:"Ayşe"}).title,"🏃 Ayşe seni geçti");
+  assert.equal(R.privatePushCopy("CHALLENGE",{kind:"challenge_rematch_req",from_name:"Deniz"}).title,"🏁 Deniz yeni tur istiyor");
   const pokeDay = R.privatePushCopy("CHALLENGE",{kind:"challenge_cheer",cheer:"poke",from_name:"Ayşe",merge_count:3});
   assert.equal(pokeDay.title,"🔥 Ayşe seni dürttü"); assert.equal(pokeDay.short,"Bugün 3 hareket, ayrıntı uygulamada.");
   assert.ok(R.privatePushCopy("CHALLENGE",{kind:"challenge_cheer",cheer:"poke",from_name:"Çok Uzun Bir İsim Soyisim Örneği"}).title.length<=40);

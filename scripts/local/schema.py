@@ -6,7 +6,7 @@ def schema():
     yield Path("scripts/local/legacy.sql").read_text()
     for path in sorted(Path("supabase/migrations").glob("*.sql")):
         version = path.name[:14]
-        if version > "20261215000004":
+        if version > "20261221000001":
             raise SystemExit(f"Yeni SQL yerel kullanım için incelenmeli: {path.name}")
         if version in {"20261124000004", "20261207000005", "20261207000007", "20261209000023",
                        "20261210000007", "20261211000002", "20261211000010", "20261211000012"}:

@@ -124,6 +124,40 @@ const rank = new Function(stripTypeScriptTypes(engine.slice(engine.indexOf("func
     assert.equal(days.length,7);
     assert.equal(days.reduce((s,r)=>s+Number(r.day_steps),0),Number(list[0].steps));
     assert.deepEqual((await podium()).map(r=>r.rank),[1,2,3]);
+    await login(a);
+    assert.equal((await one("select * from challenge_my_group()")).auto_renew,false);
+    assert.equal((await one("select challenge_set_auto_renew($1,true) as on",[g])).on,true);
+    assert.equal((await one("select * from challenge_my_group()")).auto_renew,true);
+    await login(b);
+    await assert.rejects(query("select challenge_set_auto_renew($1,false)",[g]),/kurucusu/);
+    // Adım 2: bitirme + geç eşitleme uzlaştırması + yeni tur isteği + otomatik yeni tur.
+    await db.exec("reset role");
+    await query("update challenge_groups set round_start=$2::date-6, round_end=$2::date-1 where id=$1",[g,monday]);
+    await query("select * from challenge_finish_round_record($1,null,false)",[g]);
+    // b'ye sonradan geç gelen adım eşitlemesi eklenir → reconcile sonuç ve kazananı günceller.
+    await query("insert into daily_biometrics(user_id,log_date,steps,steps_manual) values ($1,$2::date-2,5000,false) on conflict(user_id,log_date) do update set steps=5000, steps_manual=false",[b,monday]);
+    const recCount = (await one("select challenge_reconcile_recent_rounds() as n")).n;
+    assert.equal(Number(recCount),1);
+    assert.equal((await one("select round_winner_id from challenge_groups where id=$1",[g])).round_winner_id,b);
+    assert.equal((await one("select rank from challenge_week_results where group_id=$1 and round_no=1 and user_id=$2",[g,b])).rank,1);
+    // Üye günde 1 kez istek atabilir; kurucu kendi atamaz.
+    await assert.rejects(query("select * from challenge_request_rematch_record($1,$2)",[a,g]),/doğrudan/);
+    const req = await one("select * from challenge_request_rematch_record($1,$2)",[b,g]);
+    assert.equal(req.owner_id,a);
+    await assert.rejects(query("select * from challenge_request_rematch_record($1,$2)",[b,g]),/zaten/);
+    await login(b);
+    assert.equal((await one("select * from challenge_my_group()")).rematch_requested_today,true);
+    // Otomatik yeni tur (round_end < today ve auto_renew = true).
+    await db.exec("reset role");
+    const renewed = await one("select * from challenge_auto_renew_due()");
+    assert.equal(renewed.group_id,g);
+    assert.equal(renewed.round_no,2);
+    const gAfter = await one("select round_status, rematch_requested_at from challenge_groups where id=$1",[g]);
+    assert.equal(gAfter.round_status,"active");
+    assert.equal(gAfter.rematch_requested_at,null);
+    // Mevcut leave/podium testleri öncesi eski durumu geri yükle.
+    await query("delete from challenge_week_results where group_id=$1 and round_no=1",[g]);
+    await query("update challenge_groups set round_no=1, round_start=$2::date, round_end=$2::date+6, auto_renew=false where id=$1",[g,monday]);
     await login(b);
     await query("select challenge_leave($1)",[g]);
     assert.deepEqual(await podium(),[]);

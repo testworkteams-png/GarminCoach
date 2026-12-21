@@ -21044,6 +21044,10 @@ html[data-theme="weather_sunny"] #telemetry-ribbon[data-atmo="weather_sunny"]:no
 .fc-podium div:nth-child(2) strong { background: var(--accent, #d4943a); color: #131412; height: 98px; }
 .fc-podium div:last-child strong { height: 54px; }
 .fc-rematch-btn { background: var(--accent, #d4943a); color: #131412; border: 0; font-weight: 600; width: 100%; margin-top: 8px; }
+.fc-rematch-req-btn { width: 100%; margin-top: 8px; font-weight: 600; }
+.fc-rematch-req-btn:disabled { opacity: .65; cursor: default; }
+.fc-grace-note { margin: 8px 0 0; font-size: 12px; opacity: .88; }
+.ch-owner-toggle { margin: 6px 0 10px; }
 .fc-rematch-form { display: grid; gap: 6px; margin-top: 10px; }
 .fc-rematch-form label { font-size: 12px; color: var(--text-secondary); }
 .fc-skip-banner { display: grid; gap: 6px; }

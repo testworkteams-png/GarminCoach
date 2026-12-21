@@ -21,6 +21,8 @@ const buildTick = (sendUserNotification) => new Function("sendUserNotification",
   const finishedGroups = [];
   const rankUpdates = [];
   const notifInserts = [];
+  let reconcileCalls = 0;
+  let renewCalls = 0;
   const { challengeTick } = buildTick(async (_sb, uid, payload) => {
     sent.push({ uid, ...payload });
   });
@@ -56,6 +58,17 @@ const buildTick = (sendUserNotification) => new Function("sendUserNotification",
             { user_id: "u3", rank: 1, steps: 30500, first_name: "Ceren", group_name: "Sprint", winner_name: "Ceren", winner_steps: 30500, round_no: 2, round_start: istNow.today, round_end: tomorrow, round_mode: "first_to_goal", is_first_group: true, total_players: 2 },
             { user_id: "u4", rank: 2, steps: 21000, first_name: "Deniz", group_name: "Sprint", winner_name: "Ceren", winner_steps: 30500, round_no: 2, round_start: istNow.today, round_end: tomorrow, round_mode: "first_to_goal", is_first_group: true, total_players: 2 },
           ],
+          error: null,
+        };
+      }
+      if (fn === "challenge_reconcile_recent_rounds") {
+        reconcileCalls++;
+        return { data: 1, error: null };
+      }
+      if (fn === "challenge_auto_renew_due") {
+        renewCalls++;
+        return {
+          data: [{ group_id: "g_auto", group_name: "Otomatik", round_no: 2, round_start: istNow.today, round_end: istNow.shift(istNow.today, 6), round_mode: "most_steps", goal_steps: 70000, duration_days: 7, notify_users: ["u1", "u2"] }],
           error: null,
         };
       }
@@ -99,10 +112,13 @@ const buildTick = (sendUserNotification) => new Function("sendUserNotification",
     },
   };
 
-  const out = await challengeTick(supabase, { force: "overtake" });
+  const out = await challengeTick(supabase, { force: "overtake", hour: 10, isMonday: false });
   assert.deepEqual(finishedGroups.sort(), ["g_exp", "g_goal"]);
   assert.equal(out.weekly, 4);
   assert.equal(out.overtake, 1);
+  assert.equal(out.reconciled, 1);
+  assert.equal(reconcileCalls, 1);
+  assert.equal(renewCalls, 0);
   assert(sent.every((s) => !s.body.includes("Yeni hafta başladı")), "Biten mücadelede 'Yeni hafta başladı' mesajı olmamalı");
   const goalWin = sent.find((s) => s.uid === "u3");
   assert(goalWin && goalWin.body.includes("Hedefe ilk ulaşan sensin"), "Hedefe ilk ulaşma mesajı");
@@ -110,7 +126,25 @@ const buildTick = (sendUserNotification) => new Function("sendUserNotification",
   assert(overtake && overtake.payload.kind === "challenge_overtake", "Aktif grupta geçilme uyarısı");
   assert(!rankUpdates.some((u) => u.gid === "g_exp" || u.gid === "g_goal"), "Biten gruplarda last_rank güncellenmemeli");
 
-  console.log("Mücadele Model A motor testleri geçti.");
+  // 2) Geç eşitleme penceresi: Pazartesi 03:00'de dün biten most_steps turu ertelenir; 09:00'da bitirilir + otomatik yenileme çalışır.
+  finishedGroups.length = 0;
+  sent.length = 0;
+  const graceOut = await challengeTick(supabase, { hour: 3, isMonday: true });
+  assert.equal(graceOut.grace_deferred, 1);
+  assert.deepEqual(finishedGroups, ["g_goal"], "Hedefe ilk ulaşan grace penceresini beklemez");
+  assert.equal(renewCalls, 0, "09:00 öncesi otomatik yenileme çalışmamalı");
+
+  finishedGroups.length = 0;
+  sent.length = 0;
+  const monOut = await challengeTick(supabase, { hour: 9, isMonday: true });
+  assert.equal(monOut.grace_deferred, 0);
+  assert.deepEqual(finishedGroups.sort(), ["g_exp", "g_goal"]);
+  assert.equal(monOut.renewed, 1);
+  assert.equal(renewCalls, 1);
+  const autoMsgs = sent.filter((s) => s.payload?.kind === "challenge_round_start" && s.payload?.auto === true);
+  assert.equal(autoMsgs.length, 2, "Otomatik yeni turda tüm üyelere bildirim gitmeli");
+
+  console.log("Mücadele Model A + Adım 2 motor testleri geçti.");
 })().catch((e) => {
   console.error(e);
   process.exitCode = 1;

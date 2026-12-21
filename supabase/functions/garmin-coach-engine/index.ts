@@ -747,13 +747,15 @@ async function sendChallengeEndNotifications(supabase: any, groupId: string, row
   return sent;
 }
 
-async function challengeTick(supabase: any, opts: { force?: string } = {}) {
+async function challengeTick(supabase: any, opts: { force?: string; hour?: number; isMonday?: boolean } = {}) {
   const now = challengeIstNow();
-  const out: Record<string, any> = { ok: true, today: now.today, hour: now.hour, weekly: 0, overtake: 0 };
+  const effHour = typeof opts.hour === "number" ? opts.hour : now.hour;
+  const effIsMonday = typeof opts.isMonday === "boolean" ? opts.isMonday : now.isMonday;
+  const out: Record<string, any> = { ok: true, today: now.today, hour: effHour, weekly: 0, overtake: 0, grace_deferred: 0, reconciled: 0, renewed: 0 };
   const { data: boardRows, error: bErr } = await supabase.rpc("challenge_active_board");
   if (bErr) throw bErr;
 
-  const canOvertake = (now.hour >= 9 && now.hour <= 22) || opts.force === "overtake";
+  const canOvertake = (effHour >= 9 && effHour <= 22) || opts.force === "overtake";
   const mem = new Map<string, any>();
   if (canOvertake) {
     const { data: memRows } = await supabase.from("challenge_members").select("group_id, user_id, last_rank, overtake_notified_on, member_ref");
@@ -767,6 +769,11 @@ async function challengeTick(supabase: any, opts: { force?: string } = {}) {
     const sample = arr[0];
     const expired = now.today > String(sample.round_end || "");
     const goalReached = sample.round_mode === "first_to_goal" && Number(sample.steps) >= Number(sample.weekly_goal || 0);
+    const inGrace = expired && !goalReached && opts.force !== "finish" && now.today === now.shift(String(sample.round_end || ""), 1) && effHour < 9;
+    if (inGrace) {
+      out.grace_deferred++;
+      continue;
+    }
     if (expired || goalReached || opts.force === "finish") {
       const { data: fin, error: fErr } = await supabase.rpc("challenge_finish_round_record", { p_group: gid });
       if (fErr) throw fErr;
@@ -806,6 +813,30 @@ async function challengeTick(supabase: any, opts: { force?: string } = {}) {
       if (before !== me.rank) {
         await supabase.from("challenge_members").update({ last_rank: me.rank }).eq("group_id", me.group_id).eq("user_id", me.user_id);
       }
+    }
+  }
+
+  // Son 24 saatte biten turlar için sessiz geç eşitleme uzlaştırması.
+  const recRes = await supabase.rpc("challenge_reconcile_recent_rounds");
+  if (!recRes?.error) out.reconciled = Number(recRes?.data) || 0;
+
+  // Pazartesi 09:00 TSİ sonrası otomatik yeni tur açık olan bitmiş grupları başlat.
+  if ((effIsMonday && effHour >= 9) || opts.force === "renew") {
+    const { data: renewedRows, error: rErr } = await supabase.rpc("challenge_auto_renew_due");
+    if (rErr) throw rErr;
+    for (const g of renewedRows || []) {
+      const durTxt = Number(g.duration_days) === 3 ? "3 gün" : Number(g.duration_days) === 14 ? "2 hafta" : "1 hafta";
+      const modeTxt = g.round_mode === "first_to_goal" ? "Hedefe ilk ulaşan" : "En çok adım";
+      const users: string[] = Array.isArray(g.notify_users) ? g.notify_users : [];
+      await Promise.allSettled(users.map((uid) => sendUserNotification(supabase, uid, {
+        type: "CHALLENGE",
+        title: `🏁 ${g.group_name}: yeni tur başladı`,
+        body: `${durTxt} · ${modeTxt} (${trSteps(Number(g.goal_steps || 70000))} adım). Katılmak istemezsen bu turu pas geçebilirsin.`,
+        report_date: String(g.round_start || now.today),
+        payload: { kind: "challenge_round_start", tab: "challenge", group_id: String(g.group_id), round_no: g.round_no, auto: true },
+        color: "#d4943a",
+      })));
+      out.renewed++;
     }
   }
   return out;
@@ -6217,6 +6248,34 @@ Deno.serve(async (req: Request) => {
       if (fErr) return reply({ ok: false, error: String(fErr.message || fErr).replace(/^.*?ERROR:\s*/i, "") }, 400);
       const notified = await sendChallengeEndNotifications(supabase, groupId, rec || []);
       return reply({ ok: true, notified });
+    }
+
+    // Mücadele Adım 2 — Üye biten turda kurucudan yeni tur ister (günde en fazla 1 kez).
+    if (action === "challengeRequestRematch") {
+      if (!authUser) return reply({ ok: false, error: "Oturum gerekli." }, 401);
+      const groupId = String(body?.group_id || "");
+      const { data: rec, error: rqErr } = await supabase.rpc("challenge_request_rematch_record", {
+        p_user: authUser.id,
+        p_group: groupId,
+      });
+      if (rqErr) return reply({ ok: false, error: String(rqErr.message || rqErr).replace(/^.*?ERROR:\s*/i, "") }, 400);
+      const row = Array.isArray(rec) ? rec[0] : rec;
+      if (!row?.owner_id) return reply({ ok: false, error: "Grup bulunamadı." }, 400);
+      await sendUserNotification(supabase, row.owner_id, {
+        type: "CHALLENGE",
+        title: `🏁 ${row.requester_name} yeni tur istiyor`,
+        body: `${row.group_name}: biten turun ardından yeni mücadele başlatmanı bekliyor.`,
+        report_date: challengeIstNow().today,
+        payload: {
+          kind: "challenge_rematch_req",
+          tab: "challenge",
+          group_id: groupId,
+          round_no: row.round_no,
+          from_name: row.requester_name,
+        },
+        color: "#d4943a",
+      });
+      return reply({ ok: true });
     }
 
     if (action === "purgeDeletedAccounts") {
