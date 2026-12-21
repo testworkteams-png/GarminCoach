@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const {readFileSync} = require("node:fs");
 const {stripTypeScriptTypes} = require("node:module");
 const src = readFileSync("supabase/functions/garmin-coach-engine/index.ts","utf8");
-const branch = src.slice(src.indexOf('    if ((action === "undoFreshWorkout"'),src.indexOf('    if (action === "logWorkout")'));
+const branch = src.slice(src.indexOf('    if (action === "undoFreshWorkout")'),src.indexOf('    if (action === "logWorkout")'));
 const run = new Function("body","supabase","effectiveTier","actor",stripTypeScriptTypes(`
   async function processEntry() {
     const action = body.action, OWNER_UUID = "test", userId = actor || OWNER_UUID;
@@ -26,8 +26,16 @@ const db = {from(table) {
 }};
 (async()=>{
   const entry = {action:"logFreshWorkout",activity_type:"strength_training",duration_min:30,start_time_local:"2025-01-01T00:10:00+03:00",total_sets:3};
-  assert.equal((await run(entry,db,"pro","other")).status,403);
-  assert.equal((await run({action:"undoFreshWorkout"},db,"pro","other")).status,403);
+  const member = await run({...entry,user_id:"test"},db,"free","other");
+  assert.equal(member.activity.user_id,"other");
+  const cancel = {action:"undoFreshWorkout",activity_id:member.activity.activity_id,user_id:"other"};
+  assert.equal((await run(cancel,db,"pro","third")).status,400);
+  assert.equal((await run(cancel,db,"free","other")).ok,true);
+  assert.equal(rows.length,0);
+  const expired = Date.now()-16*60000;
+  rows.push({...member.activity,activity_id:expired});
+  assert.equal((await run({...cancel,activity_id:expired},db,"free","other")).status,400);
+  assert.equal(rows.pop().activity_id,expired);
   for (const change of [{duration_min:0},{duration_min:1.2},{total_sets:101},{avg_hr:500},{distance_km:1},
     {start_time_local:"2099-01-01T00:10:00+03:00"},{start_time_local:"2025-02-30T00:10:00+03:00"},{plan_muscles:["Core"]}]) {
     assert.equal((await run({...entry,...change},db,"free")).status,400);
