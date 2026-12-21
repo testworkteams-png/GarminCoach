@@ -260,10 +260,6 @@
       .replace(/'/g, "&#39;");
   }
 
-  function escJsAttr(s) {
-    return esc(String(s ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'"));
-  }
-
   function toast(msg) {
     if (typeof window.showToast === "function") window.showToast(msg);
   }
@@ -1699,13 +1695,6 @@
     ensureAiSummary(Boolean(force));
   };
 
-  window.setLabCategory = function () {};
-
-  window.selectLabBiomarker = function (name) {
-    if (!name) return;
-    openLabDetailSheet(name);
-  };
-
   window.filterLabTable = function (q) {
     st.tableQuery = String(q || "");
     const inp = document.getElementById("lab-table-search");
@@ -1734,15 +1723,12 @@
 
   window.closeLabParseOverlay = closeLabParseOverlay;
   window.cancelLabParsing = cancelLabParsing;
-  window.goToHlSlide = () => {};
-  window.moveHlCarousel = () => {};
   window.triggerLabUpload = triggerUpload;
   window.openLabModal = openModal;
   window.closeLabModal = closeModal;
   window.addLabDraftRow = addRow;
   window.removeLabDraftRow = removeRow;
   window.submitLabModal = saveDraft;
-  window.deleteLabReport = removeReport;
   // v220 — Sağlık merkezi (health-hub.js) için özet: rapor sayısı, son tarih, son değeri referans dışı olanlar.
   function getSummary() {
     const reports = Array.isArray(st.reports) ? st.reports : [];

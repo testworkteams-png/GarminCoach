@@ -468,8 +468,6 @@ html[data-ufuk] #telemetry-ribbon.ribbon-compact:has(~ #tab-dashboard.active) #u
   display:flex; align-items:center; justify-content:center; gap:10px; padding:6px 0 8px; margin:0; width:100%;
   background:none; color:var(--sky-ink); text-shadow: var(--sky-shadow); position:relative; z-index: 2; border:0;
 }
-#ufuk-horizon #fresh-week .ufuk-summary { flex:1; text-align:left; font:400 .82rem/1.4 var(--font-display); color:inherit; overflow-wrap:anywhere; }
-#ufuk-horizon .ufuk-summary strong { display:block; font-size:1.22rem; letter-spacing:-.035em; margin-bottom:5px; }
 .ufuk-rings { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(6px,2.5vw,14px); width:100%; justify-items:center; }
 .ufuk-ring-item { display:flex; flex-direction:column; align-items:center; gap:3px; min-width:0; max-width:100%; cursor:pointer; }
 .ufuk-ring-item:active { transform:scale(.97); }
@@ -615,12 +613,9 @@ html[data-family="fresh"][data-ufuk] #home-today-steps :is(.plan-tools button,.u
 }
 @keyframes ufuk-drift { to { transform:translateX(25px); } }
 @keyframes ufuk-fall { 0% { opacity:0; } 25%,75% { opacity:.82; } 100% { opacity:0; transform:translate(-6px,24px); } }
-@keyframes ufuk-glow { from { opacity:.12; } to { opacity:.75; } }
-#ufuk-scene .beam { opacity:.4; }
 #ufuk-scene .rain { opacity:.72; }
 @media (prefers-reduced-motion:no-preference) {
-  #ufuk-scene.in-view:not(.still) :is(.birds,.clouds) { animation:ufuk-drift 14s ease-in-out infinite alternate; }
-  #ufuk-scene.in-view:not(.still) :is(.beam,.reflection) { animation:ufuk-glow 4s ease-in-out infinite alternate; }
+  #ufuk-scene.in-view:not(.still) .birds { animation:ufuk-drift 14s ease-in-out infinite alternate; }
   #ufuk-scene.in-view:not(.still) :is(.snow,.rain) { animation:ufuk-fall 3s linear infinite; }
   #ufuk-scene.in-view:not(.still) .rain { animation-duration:1.1s; }
 }
@@ -1962,9 +1957,6 @@ html[data-family="fresh"][data-ufuk] .adm-modal-card :is(input:not([type="checkb
 html[data-family="fresh"][data-ufuk] .adm-modal-card :is(input:not([type="checkbox"]), select, textarea):focus {
   box-shadow: inset 0 0 0 2px var(--sea-accent); outline: none;
 }
-html[data-family="fresh"][data-ufuk] .adm-modal-card .adm-modal-close {
-  background: var(--sea-bg); border: 0; color: var(--sea-ink);
-}
 
 /* 113 · Koçun önerisi, 115 · Yılın ritmi, 116 · Silme beklemede, 117 · Üyelik seçenekleri */
 html[data-family="fresh"][data-ufuk] :is(.ufuk-ev-card, .ufuk-yr-card) {
@@ -2731,7 +2723,6 @@ html[data-family="fresh"][data-ufuk] :is(
 }
 
 /* 2. Tutamaç göstergesi (saf CSS ::before — innerHTML temizliğinden etkilenmez) & swipe-to-dismiss tracking */
-.ufuk-sheet-grip { display: none; }
 html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail, #measure-detail)[open]::before {
   content: "";
   display: block;

@@ -127,7 +127,6 @@ const state = {
   settingsSubTab: "general",
   workoutAiExpanded: false,
   activityFilter: "ALL",
-  activityMixMode: "count",
   trendMode: "hrv",
   hrvChartMode: "night",
   hrChartMode: "intraday",
@@ -404,21 +403,6 @@ function getUserInitials() {
     return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toLocaleUpperCase("tr-TR");
   }
   return parts[0].charAt(0).toLocaleUpperCase("tr-TR") || "S";
-}
-
-function getTimeGreeting(name) {
-  let hr = new Date().getHours();
-  try {
-    const p = IST_HOUR_EN_FMT.formatToParts(new Date());
-    const hObj = p.find((x) => x.type === "hour");
-    if (hObj) hr = Number(hObj.value) % 24;
-  } catch (_) {}
-  const base =
-    hr >= 5 && hr < 12 ? "Günaydın" :
-    hr >= 12 && hr < 18 ? "Tünaydın" :
-    hr >= 18 && hr < 23 ? "İyi akşamlar" :
-    "İyi geceler";
-  return name ? `${base}, ${name}` : "Ana Ekran";
 }
 
 function getDashboardDateTitle() {
@@ -1727,7 +1711,6 @@ function renderHomeLiveCockpit(latest) {
           : "#cc584c";
   const bbColor =
     bbNum == null ? "#6e6c64" : bbNum >= 60 ? "#5ba87d" : bbNum >= 30 ? "#d4943a" : "#cc584c";
-  const stepColor = todayStepPct >= 80 ? "#5ba87d" : todayStepPct >= 35 ? "#d4943a" : "#6e6c64";
 
   const hrvPrev = nightPrev?.hrv_nightly_avg != null ? Number(nightPrev.hrv_nightly_avg) : null;
   const hrvDiff = hrvVal != null && hrvPrev != null ? Math.round(hrvVal - hrvPrev) : 0;
@@ -6263,11 +6246,6 @@ window.filterActivities = function (mode, btn) {
 
 window.toggleActivityFilter = function (mode) {
   state.activityFilter = state.activityFilter === mode ? "ALL" : mode;
-  renderWorkouts();
-};
-
-window.toggleActivityMixMode = function () {
-  state.activityMixMode = state.activityMixMode === "duration" ? "count" : "duration";
   renderWorkouts();
 };
 

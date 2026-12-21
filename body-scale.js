@@ -2073,7 +2073,6 @@
   window.openManualScaleModal = openManualModal;
   window.closeScaleReviewModal = closeScaleModal;
   window.submitScaleReviewModal = saveModal;
-  window.deleteBodyComposition = deleteRecord;
   window.saveScaleSettings = saveSettings;
   window.retryPendingScaleSync = retryPendingSync;
   window.openBodyMetricModal = openBodyMetricModal;

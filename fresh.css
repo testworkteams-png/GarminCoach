@@ -427,10 +427,6 @@ html[data-family="fresh"] :is(.wk-section,.wk-detail-hero,.age-report) {
 .fs-session { display: grid; text-align: left; gap: 5px; }
 .fs-session small, .fs-number+small { color: var(--sea-muted); font-size: .8rem; }
 .fs-number { display: block; font: 600 2rem/1.3 "IBM Plex Sans",sans-serif; letter-spacing: -.04em; }
-.fs-bars { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap: 2px; margin: 12px 0; }
-.fs-bars button { display:grid; align-content:end; justify-items:center; gap:6px; background:none; border:0; color:inherit; min-height:100px; padding:4px 0; border-radius:10px; }
-.fs-bars button[aria-pressed=true] { background:var(--sea-mint); }
-.fs-bars i { background:var(--sea-accent); width:52%; border-radius:6px; }
 .fs-table { display:grid; grid-template-columns:1.3fr 1.4fr 1fr .8fr .8fr; align-items:center; gap:2px; min-height:44px; font-size:.78rem; border-bottom:1px solid var(--sea-line); overflow-wrap:anywhere; }
 html[data-family="fresh"] .fm-card progress { width:100%; height:8px; accent-color:var(--sea-accent); }
 html[data-family="fresh"] .anatomy-svgs svg { max-width:46%; }
@@ -788,11 +784,6 @@ html[data-family="fresh"] .hh-back-btn svg {
   color: var(--sea-accent);
 }
 html[data-family="fresh"] #garmin-setup-banner,
-html[data-family="fresh"] #theme-holiday-banner {
-  background: var(--sea-card);
-  border-color: var(--sea-line);
-  color: var(--sea-ink);
-}
 html[data-family="fresh"] :is(.card, .modal-box, .modal-card, .bottom-sheet, .body-detail-sheet, .body-ai-sheet, #profile-menu-panel) {
   background: var(--sea-card);
   border-color: var(--sea-line);
@@ -943,10 +934,6 @@ html[data-family="fresh"] #tab-health .med-day-pill.active {
 }
 html[data-family="fresh"] .rep-details-sum span::after {
   color: var(--sea-accent);
-}
-html[data-family="fresh"] #tab-health .lab-kpi-val,
-html[data-family="fresh"] #tab-bp .bps-hero-val {
-  color: var(--sea-ink);
 }
 
 /* Adım 2: Üst dinamik şerit (#telemetry-ribbon) — Orijinal Fresh Deniz (koyu & açık) */

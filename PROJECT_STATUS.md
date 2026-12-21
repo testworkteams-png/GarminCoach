@@ -10,6 +10,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel v469 (gönderilmedi)** — `vitalarc-shell-v469` ve `app-updater.js` → `v469`. Ölü kod ve CSS temizliği, davranış değişikliği yok. Canlı v466 ve beta v468 değişmedi.
 - **Beta yayında (staging)** — `vitalarc-shell-v468` ve `app-updater.js` → `v468`. Tahlil arşivi, `4bdadd1`, Pages `50887206323`, VitalArc Tests `50887206321` başarılı. Kök v466 ve beta v468 üzerinde 12’şer dosya Git ile eşleşti.
 - **Önceki beta** — `vitalarc-shell-v467` ve `app-updater.js` → `v467`. Haftalık ve aylık Koç rapor arşivi.
 - **Güncel Service Worker Sürümü (canlı)** — `vitalarc-shell-v466` ve `app-updater.js` → `v466`. Ufuk tüm aktif hesaplarda varsayılan.
@@ -67,8 +68,21 @@
 
 - Aynı klasörde yerel `staging` dalından devam et. Android yayını ve v468 uzak `staging` dalında (`4bdadd1`). Yerelde yalnız bu devir güncellemesi önde. Yerel `main` ayrışmış durumda, canlı kodu karşılaştırırken `origin/main` (`0aadb1d`) kullan.
 - Canlı web v466, sahip betası v468, Android v1.0.75. Güncelleme servisi kod 175’i rutin sürüm olarak döndürdü. Saatsiz antrenmanda herkes kendi kaydını ekleyip geri alabiliyor (Edge v145). 22 Aralık geçişi ve dört günlük kural kaldırıldı. Canlıya geçiş yalnız açık taleple yapılır. Bekleyen yayın yok.
+- **Yerel v469 · APK performans/pil analizi ve kalıntı temizliği** — Ayrıntılar aşağıda. Yalnız yerel commit. Staging gönderimi ve yayın kullanıcı talebiyle. Native öneriler APK onayı bekliyor.
 - **Tahlil incelemesi tamamlandı, betada v468** — Ayrıntılar aşağıda. **Sıradaki iş** `parse-lab-report` içindeki aynı satır sınırı ve 30 rapor kapsamı. Edge dağıtımı ayrı onay gerektirir.
 - **Telefonda bekleyen kontroller** v467’de geçmiş hafta, ay kıyası ve Trend Lab dönüşü. Android v1.0.75’te güncelleme, VA simgesi, bildirim renkleri ve rota izni. Ayrıntılar aşağıda.
+
+**21 Aralık · Yerel v469 · Kalıntı temizliği ve APK analizi** — Çağrılmayan JS ve hiçbir öğeyle eşleşmeyen CSS silindi. Görünüm ve davranış değişmedi.
+- *JS:* `getTimeGreeting`, kullanılmayan `stepColor`, `toggleActivityMixMode` ve `state.activityMixMode`, `DAY_NAMES` (challenge), `UFUK_TOP_VITALS`, `escJsAttr`. Boş taslaklar `setLabCategory`, `goToHlSlide`, `moveHlCarousel`. Çağıranı olmayan pencere dışa aktarımları `deleteBodyComposition`, `toggleMedActive`, `toggleMedReminder`, `deleteMed`, `deleteLabReport`, `selectLabBiomarker`. İç işlevler yerinde, kendi olay delegasyonlarıyla çalışıyor. `removeLabDraftRow` test kullandığı için korundu.
+- *Özel gün afişi:* `#theme-holiday-banner` her zaman gizleniyordu. HTML, CSS, `dismissHolidayBanner`, yalnız bu afişten açılan `openThemeSettings` ve `ALLOW` girdileri kaldırıldı. Tema motoru ve atmosfer ayarları yerinde.
+- *CSS:* `styles.css` 548.790 → 509.241, `fresh.css` 118.612 → 117.921, `ufuk.css` 184.135 → 183.467 bayt (yaklaşık 40 KB). Yalnız tüm seçicileri JS, HTML, vendor ve Edge içinde hiç geçmeyen sınıf veya kimliğe bağlı kurallar silindi. Ön ek ile üretilen sınıflar ve `:not/:is/:where/:has` içleri korundu. Telemetri şeridi sınıfları (`ribbon-*`, `pill-score-*`, `pill-live`) bilerek tutuldu. Ufuk sahnesinde üretilmeyen `.clouds`, `.beam`, `.reflection` ve `ufuk-glow` kaldırıldı. Eski açılış kadranı, eski hazırlık halkası, aktivite çarkı, eski tahlil kartları ve kayıt adımları vb. kurallar gitti.
+- *Doğrulama:* `npm run check` (42 JS, 983 HTML kimliği) ve 13 Chrome web testi geçti. HEAD ile çalışma kopyası 6 sekmede, Ufuk ve aile atanmamış görünümde, geçişler kapalıyken 23 hesaplanan stil özelliğiyle karşılaştırıldı. 25.476 ve 25.014 öğede fark sıfır.
+- *Ölçüm (Ufuk ana ekran, sentetik oturum):* Boşta rAF çağrısı 3 sn’de 0. Şerit kapalıyken `RibbonAtmoStage` duruyor. Sürekli animasyon yalnız açık havada kuşlar (14 sn) ve yağmurda iki damla katmanı. Sahne görünmez, sekme gizli veya Efektler kapalıyken duruyor. İlk ekranda CSS kullanımı `styles.css` %12,6, `fresh.css` %24, `ufuk.css` %19.
+- *APK v1.0.75 (7,66 MB) analizi:* `classes.dex` + `classes2.dex` 13,8 MB açık, 5 MB sıkıştırılmış. R8 küçültme kapalı. `capacitor.config.json` `server.url` canlı siteyi yüklediği için paketteki `assets/public` (6,2 MB açık, 1,67 MB sıkıştırılmış) kullanılmıyor, hata sayfası tanımı da yok. Web performansı APK’ya web yayınıyla ulaşır.
+- *Pil (native, kodda):* WorkManager işleri: 15 dk Health Connect değişiklik izleyici (değişiklik yoksa ağ yok), saatlik tam eşitleme, saatlik arka plan konumu (`getCurrentLocation` 20 sn’ye kadar, son bilinen konumdan önce) ve 30 dk widget yenilemesi (`updatePeriodMillis`). Hepsi ağ koşullu, pil düşük koşulu yalnız sessiz güncellemede var. Alarmlar `setExactAndAllowWhileIdle` (ilaç/hatırlatma, bilinçli).
+- *Öneriler, APK onayı gerektirir, yapılmadı:* Konumda yakın tarihli son bilinen konumu tercih et. Saatlik eşitlemeyi izleyicinin son 30 dk tam eşitlemesi varsa atla. Widget yenilemesini 2–3 saate çek veya gün dönümü alarmı kullan. Periyodik işlere `setRequiresBatteryNotLow`. R8 ve kaynak küçültme için `@JavascriptInterface`, Health Connect ve Firebase koruma kurallarıyla emülatör testi. `assets/public` paketten çıkarılabilir (yalnız APK iş akışında, `prepare_android_web.py` Pages için de kullanılıyor). Webde çağrılmayan köprüler: `bpWatchStatusJson`, `hasWatchActionsSupport`.
+- *Açık bulgu:* `VitalArcFresh.authenticate` çevrimdışı açılışta (`getUser` hatası) veya aktif olmayan üyede aileyi atamıyor. Bu durumda eski Profesyonel görünüm (`styles.css` taban, `#me-settings-list`) çiziliyor. Eski tema CSS’i bu yüzden kaldırılmadı. Kaldırılması kullanıcı kararı.
+- *Yerel kalıntılar, depoda değil, dokunulmadı:* `VitalArc-v1.0.35.apk` (6 MB), `graphify-out/` (5,9 MB), `.local-reports/` (43 MB, bu dosyadan bağlantılı).
 
 **21 Aralık · Sahip betası v468 · Tahlil arşivi** — `lab-reports.js` raporları ve sonuçları `readHealthRows` ile 500’lük sayfalarda, kullanıcıya göre ve sayımı doğrulayarak okuyor. PostgREST tek istekte en çok 1.000 satır döndürdüğü için eski `limit(3000)` etkisizdi. 1.000 sonucu aşan arşivlerde bazı raporlar, en yenisi dahil, boş görünebiliyordu.
 - Sonuçları yalnız seçili rapor için getirme önerisi uygulanmadı. Tümü görünümü, trendler, rapor ve test seçicileri ile Sağlık özeti bütün arşivi kullanıyor.
@@ -1176,6 +1190,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **21 Aralık 2026 · Yerel v469** — Ölü JS ve CSS temizliği (yaklaşık 40 KB CSS, 1.700 satır), özel gün afişi kaldırıldı, APK performans ve pil analizi kaydedildi. Görünüm farkı sıfır. Gönderilmedi.
 
 - **21 Aralık 2026 · Sahip betası v468** — Tahlil arşivi sayfalı ve eksiksiz okunuyor (`lab-reports.js`, `tests/local.cjs`, `sw.js`, `app-updater.js`). 61 rapor ve 1.220 sonuçla sınandı. `4bdadd1` yayımlandı, kök v466 korundu.
 

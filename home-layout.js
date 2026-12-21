@@ -308,7 +308,6 @@
     return (window.VitalArcWidgets?.WIDGETS || []).map((w) => w.key);
   }
 
-  const UFUK_TOP_VITALS = new Set(["sleep", "bb"]);
   const UFUK_FILL_ORDER = ["today_live", "hr", "hrv", "stress", "bp", "resp_spo2", "ecg", "sleep", "bb"];
   function vitalLabel(key) {
     const v = VITALS.find((x) => x.key === key);

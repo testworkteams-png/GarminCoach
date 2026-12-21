@@ -383,7 +383,6 @@
   // v302 — Satıra dokununca bu haftanın günlük adımları (açık satır + önbellek).
   let daysOpen = null;
   const daysCache = {};
-  const DAY_NAMES = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 
   async function fetchDays(ref) {
     if (!group || !ref) return;

@@ -1605,9 +1605,6 @@
     renderWeek();
   };
   window.toggleMedTaken = toggleTaken;
-  window.toggleMedActive = toggleActive;
-  window.toggleMedReminder = toggleReminder;
-  window.deleteMed = removeMed;
   window.openMedModal = openModal;
   window.closeMedModal = closeModal;
   window.applyMedPreset = applyPreset;

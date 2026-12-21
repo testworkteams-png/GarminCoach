@@ -3,7 +3,6 @@
 
   const OVERRIDE_KEY = "garmincoach_theme_override_v1";
   const CALM_KEY = "garmincoach_theme_calm_v1";
-  const BANNER_DISMISS_KEY = "garmincoach_theme_banner_dismiss_v1";
   const WEATHER_CACHE_KEY = "garmincoach_weather_theme_cache_v2";
   const WEATHER_TTL_MS = 20 * 60 * 1000;
   // v239 — Uygulama zemini: "auto" (telefonun açık/koyu ayarı), "dark", "light". Üst şerit her modda aynı kalır.
@@ -1934,15 +1933,9 @@
   }
 
   function updateBannerAndSettingsUi(active, overrideMode) {
-    const ist = getIstanbulParts(new Date());
     const pillEl = document.getElementById("pill-theme");
     if (pillEl) {
       pillEl.textContent = active.badgeLabel || active.shortLabel;
-    }
-
-    const bannerEl = document.getElementById("theme-holiday-banner");
-    if (bannerEl) {
-      bannerEl.classList.add("hidden");
     }
 
     const badgeEl = document.getElementById("settings-theme-badge");
@@ -2212,29 +2205,6 @@
 
   hostObj.toggleCalmThemeMode = function () {
     setCalmMode(!isCalmMode());
-  };
-
-  hostObj.dismissHolidayBanner = function () {
-    const ist = getIstanbulParts(new Date());
-    const active = resolveCurrentTheme(new Date(), lastWeather);
-    try {
-      sessionStorage.setItem(BANNER_DISMISS_KEY, `${ist.dateStr}:${active.id}`);
-    } catch (_) {}
-    if (typeof document !== "undefined") {
-      document.getElementById("theme-holiday-banner")?.classList.add("hidden");
-    }
-  };
-
-  hostObj.openThemeSettings = function () {
-    if (typeof document === "undefined") return;
-    const btn = document.querySelector('[data-tab="settings"]');
-    if (btn) btn.click();
-    if (typeof window.switchSettingsSubTab === "function") {
-      window.switchSettingsSubTab("general");
-    }
-    setTimeout(() => {
-      document.getElementById("theme-settings-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 140);
   };
 
   hostObj.GarminThemeEngine = {
