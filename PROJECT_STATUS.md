@@ -5,13 +5,13 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Canlı web v466, sahip betası v467, Android v1.0.75** · 21 Aralık 2026. Uzak `main` üzerinde `0aadb1d`, uzak `staging` üzerinde `8d509a1`. Ufuk tüm aktif üyelerde varsayılan. SQL `20261221000001`, garmin-coach-engine v145 (Edge `50878192984`) ve ai-insights-engine v43 değişmedi. 22 Aralık geçişi iptal edildi.
+- **Canlı web v466, sahip betası v468, Android v1.0.75** · 21 Aralık 2026. Uzak `main` üzerinde `0aadb1d`, uzak `staging` üzerinde `4bdadd1`. Ufuk tüm aktif üyelerde varsayılan. SQL `20261221000001`, garmin-coach-engine v145 (Edge `50878192984`) ve ai-insights-engine v43 değişmedi. 22 Aralık geçişi iptal edildi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı) · **Test kanalı (Beta):** `https://vitalarc.alidincerozdemir.com/beta/` (`staging` dalı, yalnız sahip hesabı; `Deploy VitalArc Pages` workflow)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Yerel staging** — `vitalarc-shell-v468` ve `app-updater.js` → `v468`. Tahlil arşivi. Gönderilmedi.
-- **Beta yayında (staging)** — `vitalarc-shell-v467` ve `app-updater.js` → `v467`. Haftalık ve aylık Koç rapor arşivi.
+- **Beta yayında (staging)** — `vitalarc-shell-v468` ve `app-updater.js` → `v468`. Tahlil arşivi, `4bdadd1`, Pages `50887206323`, VitalArc Tests `50887206321` başarılı. Kök v466 ve beta v468 üzerinde 12’şer dosya Git ile eşleşti.
+- **Önceki beta** — `vitalarc-shell-v467` ve `app-updater.js` → `v467`. Haftalık ve aylık Koç rapor arşivi.
 - **Güncel Service Worker Sürümü (canlı)** — `vitalarc-shell-v466` ve `app-updater.js` → `v466`. Ufuk tüm aktif hesaplarda varsayılan.
 - **Önceki beta** — `vitalarc-shell-v465` ve `app-updater.js` → `v465`. Yıllık analizler, `a22cdfd`, Pages `50876954195`, VitalArc Tests `50876954193` başarılı. Kök v454 ve beta v465 dosyaları 36/36 eşleşti.
 - **Önceki beta** — `vitalarc-shell-v464` ve `app-updater.js` → `v464`. Uyku ayrıntısı, `78ea5c0`, Pages `50875391904`, VitalArc Tests `50875392077` başarılı. Kök v454 ve beta v464 dosyaları 36/36 eşleşti.
@@ -65,17 +65,17 @@
 
 **Claude Code’a devir · 21 Aralık 2026**
 
-- Aynı klasörde yerel `staging` dalından devam et. `a61efc7` ile Android yayını bu dala alındı. Uzak `staging` (`8d509a1`) ile dosya farkı yalnız APK iş akışı, Capacitor ayarları ve devir notları. Yerel `main` ayrışmış durumda, canlı kodu karşılaştırırken `origin/main` (`0aadb1d`) kullan.
-- Canlı web v466, sahip betası v467, Android v1.0.75. Güncelleme servisi kod 175’i rutin sürüm olarak döndürdü. Saatsiz antrenmanda herkes kendi kaydını ekleyip geri alabiliyor (Edge v145). 22 Aralık geçişi ve dört günlük kural kaldırıldı. Canlıya geçiş yalnız açık taleple yapılır. Bekleyen yayın yok.
-- **Tahlil incelemesi tamamlandı, yerel v468** — Ayrıntılar aşağıda. Beta v467’de, staging’e gönderim onay bekliyor. **Sıradaki iş** `parse-lab-report` içindeki aynı satır sınırı ve 30 rapor kapsamı. Edge dağıtımı ayrı onay gerektirir.
+- Aynı klasörde yerel `staging` dalından devam et. Android yayını ve v468 uzak `staging` dalında (`4bdadd1`). Yerelde yalnız bu devir güncellemesi önde. Yerel `main` ayrışmış durumda, canlı kodu karşılaştırırken `origin/main` (`0aadb1d`) kullan.
+- Canlı web v466, sahip betası v468, Android v1.0.75. Güncelleme servisi kod 175’i rutin sürüm olarak döndürdü. Saatsiz antrenmanda herkes kendi kaydını ekleyip geri alabiliyor (Edge v145). 22 Aralık geçişi ve dört günlük kural kaldırıldı. Canlıya geçiş yalnız açık taleple yapılır. Bekleyen yayın yok.
+- **Tahlil incelemesi tamamlandı, betada v468** — Ayrıntılar aşağıda. **Sıradaki iş** `parse-lab-report` içindeki aynı satır sınırı ve 30 rapor kapsamı. Edge dağıtımı ayrı onay gerektirir.
 - **Telefonda bekleyen kontroller** v467’de geçmiş hafta, ay kıyası ve Trend Lab dönüşü. Android v1.0.75’te güncelleme, VA simgesi, bildirim renkleri ve rota izni. Ayrıntılar aşağıda.
 
-**21 Aralık · Yerel v468 · Tahlil arşivi** — `lab-reports.js` raporları ve sonuçları `readHealthRows` ile 500’lük sayfalarda, kullanıcıya göre ve sayımı doğrulayarak okuyor. PostgREST tek istekte en çok 1.000 satır döndürdüğü için eski `limit(3000)` etkisizdi. 1.000 sonucu aşan arşivlerde bazı raporlar, en yenisi dahil, boş görünebiliyordu.
+**21 Aralık · Sahip betası v468 · Tahlil arşivi** — `lab-reports.js` raporları ve sonuçları `readHealthRows` ile 500’lük sayfalarda, kullanıcıya göre ve sayımı doğrulayarak okuyor. PostgREST tek istekte en çok 1.000 satır döndürdüğü için eski `limit(3000)` etkisizdi. 1.000 sonucu aşan arşivlerde bazı raporlar, en yenisi dahil, boş görünebiliyordu.
 - Sonuçları yalnız seçili rapor için getirme önerisi uygulanmadı. Tümü görünümü, trendler, rapor ve test seçicileri ile Sağlık özeti bütün arşivi kullanıyor.
 - Aynı günün raporlarında son eklenen günceldir. Geç dönen eski yenileme yok sayılır. Okuma yarım kalırsa ekrandaki veri korunur ve hata gösterilir.
 - `tests/local.cjs` yerel PostgREST üzerinde 61 sentetik rapor ve 1.220 sonuç ekleyip siliyor. Eski kodda 60 rapor, 980 sonuç ve boş son raporla kaldı. Yeni kodda geçti.
 - **Açık · Edge** `parse-lab-report` son 30 raporu okuyor. Daha eski raporun YZ yorumu “Rapor bulunamadı” (404) döndürür. Birleşik özetin sonuç sorgusu da 1.000 satırda kesilebilir. Kod ve canlı sürüm değişmedi.
-- Telefonda sınanmadı. SQL, Edge ve APK değişmedi.
+- Yalnız staging’e gönderildi. Sahip telefonunda rapor seçimi, en yeni raporun sonuçları ve trendler denenmeli. SQL, Edge ve APK değişmedi.
 
 **21 Aralık · Android v1.0.75 yayımlandı** — Kinetik VA uygulama ve tek renk bildirim simgeleri, rutin bildirimlerde Ufuk minti `#7CE0C6`, Health Connect rota okuma izni. Kritik uyarılar ve tansiyon ölçümleri kendi renklerini korur. Rutin yayın, ek duyuru yok.
 - Ayrı Web ve APK onaylarıyla yalnız Android paketi `0aadb1d` main’e gönderildi. Pages `50884390743`, VitalArc Tests `50884390733` ve APK `50884625833` başarılı. Kök v466 ve beta v467 dosyaları 12/12 eşleşti. Rapor arşivi betada kaldı.
@@ -1177,7 +1177,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
-- **21 Aralık 2026 · Yerel v468** — Tahlil arşivi sayfalı ve eksiksiz okunuyor (`lab-reports.js`, `tests/local.cjs`, `sw.js`, `app-updater.js`). 61 rapor ve 1.220 sonuçla sınandı. Henüz yayımlanmadı.
+- **21 Aralık 2026 · Sahip betası v468** — Tahlil arşivi sayfalı ve eksiksiz okunuyor (`lab-reports.js`, `tests/local.cjs`, `sw.js`, `app-updater.js`). 61 rapor ve 1.220 sonuçla sınandı. `4bdadd1` yayımlandı, kök v466 korundu.
 
 - **21 Aralık 2026 · Android v1.0.75** — Ufuk simgeleri, bildirim renkleri ve Health Connect rota izni rutin APK ile yayımlandı. Web v466 ve beta v467 korundu.
 
