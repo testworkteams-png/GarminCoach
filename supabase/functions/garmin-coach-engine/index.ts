@@ -6212,6 +6212,13 @@ Deno.serve(async (req: Request) => {
       const durationDays = Number(body?.duration_days) || 7;
       const mode = body?.mode === "first_to_goal" ? "first_to_goal" : "most_steps";
       const goalVal = Math.round(Number(body?.goal) || 70000);
+      // Süresi dolmuş ama henüz kapanmamış tur önce burada kapanır; yoksa SQL sessizce kapatır ve 09:00 işi sonuç bildirimini atlar.
+      const { data: cur } = await supabase.from("challenge_groups").select("round_status, round_end").eq("id", groupId).maybeSingle();
+      if (cur?.round_status === "active" && challengeIstNow().today > String(cur.round_end || "")) {
+        const { data: fin, error: fErr } = await supabase.rpc("challenge_finish_round_record", { p_group: groupId, p_owner: authUser.id });
+        if (fErr) return reply({ ok: false, error: String(fErr.message || fErr).replace(/^.*?ERROR:\s*/i, "") }, 400);
+        await sendChallengeEndNotifications(supabase, groupId, fin || []);
+      }
       const { data: rec, error: sErr } = await supabase.rpc("challenge_start_round_record", {
         p_owner: authUser.id,
         p_group: groupId,
