@@ -1997,7 +1997,7 @@
   }
   globalThis.document?.getElementById("fresh-dismiss")?.addEventListener("click", dismissPreview);
   globalThis.document?.getElementById("fresh-pin")?.addEventListener("click", () => {
-    if (window.VitalArcFresh?.active() && preview.dataset.scene) setOverride(preview.dataset.scene);
+    if (preview.dataset.scene) setOverride(preview.dataset.scene);
     dismissPreview();
   });
   globalThis.document?.getElementById("st-theme-preview-acc")?.addEventListener("toggle", (ev) => {
@@ -2011,7 +2011,6 @@
       const btn = ev.target?.closest?.("[data-theme-id]");
       if (!btn) return;
       const scene = btn.dataset.themeId;
-      if (!window.VitalArcFresh?.active()) return setOverride(scene || "auto");
       preview.hidden = false;
       preview.dataset.scene = scene;
       preview.querySelector("p").textContent = THEME_CATALOG[scene].name + " · Önizleme";

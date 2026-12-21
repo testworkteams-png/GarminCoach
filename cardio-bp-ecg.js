@@ -1709,8 +1709,7 @@
   }
 
   function reviewBp(rows, uid, warning, existing) {
-    const fresh = window.VitalArcFresh?.active();
-    const ufuk = fresh && document.documentElement.hasAttribute("data-ufuk");
+    const ufuk = document.documentElement.hasAttribute("data-ufuk");
     const fields = [
       ["date", "Tarih", "date"], ["time", "Saat (TSİ)", "time"],
       ["systolic", "Büyük", "number", 60, 260], ["diastolic", "Küçük", "number", 30, 180],
@@ -1722,7 +1721,7 @@
     openSheet(`${bpSheetHead("Tansiyon listesi", "Önce kontrol et")}
       <p class="ecg-sheet-note">${esc(warning)} Henüz kaydedilmedi. Eksik tarih ve saati tamamla. Yalnız seçtiklerin eklenir.</p>
       <form id="bp-review">
-        ${fresh ? '<strong class="fm-card" data-counts></strong>' : ""}
+        <strong class="fm-card" data-counts></strong>
         <button type="button" class="btn" data-ecg-act="close">Vazgeç</button>
         <label>Göster <select><option>Tümü</option><option>Eksikler</option><option>Olası tekrarlar</option></select></label>
         ${rows.map((r,i) => `<fieldset><legend>${i+1} · ${esc(r.origin_app || "Görsel")}</legend>
@@ -1731,7 +1730,7 @@
         <div class="bp-review-fields">${fields.map(([k,label,type,min,max]) =>
           `<label>${label}<input type="${type}" name="${k}" value="${esc(r[k] ?? "")}" ${min ? `min="${min}" max="${max}"` : ""} ${k === "pulse_bpm" ? "" : "required"}></label>`).join("")}</div>
         <div class="bp-compare"></div><label><input type="checkbox"><span>Bu ölçümü ekle</span></label>
-        ${fresh ? '<div class="bp-decisions" hidden><button type="button" class="btn" data-choice="skip">Satırı atla</button><button type="button" class="btn" data-choice="time">Saati kontrol et</button><button type="button" class="btn" data-choice="wait">Beklet</button></div>' : ""}</fieldset>`).join("")}
+        <div class="bp-decisions" hidden><button type="button" class="btn" data-choice="skip">Satırı atla</button><button type="button" class="btn" data-choice="time">Saati kontrol et</button><button type="button" class="btn" data-choice="wait">Beklet</button></div></fieldset>`).join("")}
         <p role="status"></p><button class="btn btn-primary" type="submit">Seçilenleri kaydet</button>
       </form>`);
     const form = document.getElementById("bp-review");
@@ -1741,7 +1740,7 @@
     const submit = form.querySelector('[type="submit"]');
     const filter = form.querySelector("select");
     let selected;
-    if (fresh) for (const box of boxes) {
+    for (const box of boxes) {
       const button = document.createElement("button");
       button.className = "scan-summary";
       button.type = "button";
@@ -1771,59 +1770,49 @@
           const local = x.measured_at && new Date(Date.parse(x.measured_at)+10800000).toISOString();
           const other = local ? {...x,date:local.slice(0,10),time:local.slice(11,16),origin_app:ufuk?(bpDevice(x)?.short||x.origin_app):x.origin_app} : x;
           const values = describe(other);
-          if (fresh) {
-            const current = describe(r);
-            const panel = (title,parts) => {
-              const value = (i,text=parts[i]) => `<span class="${current[i]!==values[i]?"different":""}">${esc(text)}</span>`;
-              return `<section><b>${title}</b><small>${value(5,parts[5]==="manual"?"Elle":parts[5])}</small><strong>${value(2)}/${value(3)}</strong>mmHg
-                <small>${value(0,fmtDateDmy(parts[0]))}</small><b>${value(1)}</b><small>Nabız · ${value(4)}${parts[4]==="—"?"":" /dk"}</small></section>`;
-            };
-            const head = ufuk
-              ? `<div class="ufuk-dup-banner"><strong>Aynı zamana yakın iki kayıt</strong><p>İki ölçümü karşılaştırıp kaydetmek istediğini seç.</p></div>`
-              : "<strong>Olası tekrar</strong>";
-            return `${head}<div class="bp-pair">${panel(local ? (ufuk ? "Mevcut kayıt" : "Kayıtlı") : (ufuk ? "Listede" : "Liste"), values)}${panel(ufuk ? "Taranan kayıt" : "Görüntü", current)}</div>`;
-          }
-          return `<strong>Olası tekrar</strong><div><span>Yeni</span><span>${local ? "Kayıtlı" : "Liste"}</span></div>${describe(r).map((v,j) =>
-            `<div class="${v !== values[j] ? "different" : ""}"><span>${esc(v)}</span><span>${esc(values[j])}</span></div>`).join("")}`;
+          const current = describe(r);
+          const panel = (title,parts) => {
+            const value = (i,text=parts[i]) => `<span class="${current[i]!==values[i]?"different":""}">${esc(text)}</span>`;
+            return `<section><b>${title}</b><small>${value(5,parts[5]==="manual"?"Elle":parts[5])}</small><strong>${value(2)}/${value(3)}</strong>mmHg
+              <small>${value(0,fmtDateDmy(parts[0]))}</small><b>${value(1)}</b><small>Nabız · ${value(4)}${parts[4]==="—"?"":" /dk"}</small></section>`;
+          };
+          const head = ufuk
+            ? `<div class="ufuk-dup-banner"><strong>Aynı zamana yakın iki kayıt</strong><p>İki ölçümü karşılaştırıp kaydetmek istediğini seç.</p></div>`
+            : "<strong>Olası tekrar</strong>";
+          return `${head}<div class="bp-pair">${panel(local ? (ufuk ? "Mevcut kayıt" : "Kayıtlı") : (ufuk ? "Listede" : "Liste"), values)}${panel(ufuk ? "Taranan kayıt" : "Görüntü", current)}</div>`;
         }).join("");
-        const same = fresh && near.some(x => x.measured_at ? Math.floor(Date.parse(x.measured_at)/60000) === ms/60000 : stamp(x) === ms && boxes[drafts.indexOf(x)].dataset.choice !== "skip");
+        const same = near.some(x => x.measured_at ? Math.floor(Date.parse(x.measured_at)/60000) === ms/60000 : stamp(x) === ms && boxes[drafts.indexOf(x)].dataset.choice !== "skip");
         cb.disabled = bad || same || box.dataset.choice === "skip";
         if (cb.disabled) cb.checked = false;
-        if (fresh) {
-          const skip = box.dataset.choice === "skip";
-          const actions = box.querySelector(".bp-decisions");
-          actions.hidden = !near.length && !skip && !bad;
-          actions.firstElementChild.textContent = skip ? "Atlamayı geri al" : near.some(x=>x.measured_at) ? "Kayıtlı olanı koru" : "Satırı atla";
-          cb.nextElementSibling.textContent = skip ? "Atlandı" : same ? "Aynı dakika · Saati doğrula" : near.length ? "İki ayrı ölçüm olduğunu doğruluyorum" : "Bu ölçümü ekle";
-          if (skip) skipped++;
-          else if (bad) missing++;
-          else if (near.length && !cb.checked) uncertain++;
-        }
+        const skip = box.dataset.choice === "skip";
+        const actions = box.querySelector(".bp-decisions");
+        actions.hidden = !near.length && !skip && !bad;
+        actions.firstElementChild.textContent = skip ? "Atlamayı geri al" : near.some(x=>x.measured_at) ? "Kayıtlı olanı koru" : "Satırı atla";
+        cb.nextElementSibling.textContent = skip ? "Atlandı" : same ? "Aynı dakika · Saati doğrula" : near.length ? "İki ayrı ölçüm olduğunu doğruluyorum" : "Bu ölçümü ekle";
+        if (skip) skipped++;
+        else if (bad) missing++;
+        else if (near.length && !cb.checked) uncertain++;
         const signature = JSON.stringify([r,near]);
         if (box.dataset.signature !== signature) cb.checked = false;
         box.dataset.signature = signature;
-        if (fresh) {
-          box.dataset.missing = String(bad);
-          const tag = box.dataset.choice === "skip" ? "Atlandı" : bad ? "Eksik" : cb.checked ? "Seçildi" : near.length ? "Kontrol et" : "Hazır";
-          box.querySelector(".scan-summary").textContent = tag+" · "+describe(r).join(" · ");
-        }
+        box.dataset.missing = String(bad);
+        const tag = box.dataset.choice === "skip" ? "Atlandı" : bad ? "Eksik" : cb.checked ? "Seçildi" : near.length ? "Kontrol et" : "Hazır";
+        box.querySelector(".scan-summary").textContent = tag+" · "+describe(r).join(" · ");
         if (!box.contains(document.activeElement))
           box.hidden = filter.selectedIndex === 1 ? !bad : filter.selectedIndex === 2 && !near.length;
         if (!cb.disabled && cb.checked) chosen.push({user_id:uid, measured_at:new Date(ms).toISOString(), source:"screenshot_ai",
           systolic:r.systolic, diastolic:r.diastolic, pulse_bpm:r.pulse_bpm, origin_app:r.origin_app, measurement_location:r.measurement_location});
       });
-      if (fresh) {
-        if (!selected || selected.hidden) selected = boxes.find(b => !b.hidden && b.dataset.missing === "true") || boxes.find(b => !b.hidden);
-        boxes.forEach(b => b.querySelector(".scan-summary").setAttribute("aria-expanded",String(selected === b)));
-      }
-      if (fresh) form.querySelector("[data-counts]").textContent = (rows.length-missing-uncertain-skipped)+" hazır · "+missing+" eksik · "+uncertain+" bekliyor · "+skipped+" atlandı";
+      if (!selected || selected.hidden) selected = boxes.find(b => !b.hidden && b.dataset.missing === "true") || boxes.find(b => !b.hidden);
+      boxes.forEach(b => b.querySelector(".scan-summary").setAttribute("aria-expanded",String(selected === b)));
+      form.querySelector("[data-counts]").textContent = (rows.length-missing-uncertain-skipped)+" hazır · "+missing+" eksik · "+uncertain+" bekliyor · "+skipped+" atlandı";
       submit.disabled = !chosen.length;
       status.textContent = chosen.length + " / " + rows.length + " seçildi";
       return chosen;
     }
     refresh();
     form.addEventListener("change", refresh);
-    if (fresh) form.addEventListener("click", ev => {
+    form.addEventListener("click", ev => {
       const choice = ev.target.closest("[data-choice]")?.dataset.choice;
       if (!choice) return;
       const box = ev.target.closest("fieldset");

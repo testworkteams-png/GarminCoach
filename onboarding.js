@@ -91,7 +91,7 @@
   const steps = () => {
     if (st.ufuk) return STEPS_UFUK;
     const list = st.full ? STEPS_FULL : STEPS_QUICK;
-    return st.fresh ? list.filter((k) => k !== "intro" && (st.coach || (k !== "tone" && k !== "checkin"))) : list;
+    return list.filter((k) => k !== "intro" && (st.coach || (k !== "tone" && k !== "checkin")));
   };
   const CHECKIN_TIME = { morning: "08:00", midday: "12:30", evening: "20:30" };
   const GOAL_LABEL = {
@@ -200,7 +200,7 @@
           )
           .join("")}
       </div>
-      ${st.fresh && key === "goals" ? `<div class="fa-package"><b>${esc(window.VitalArcPlan.tierLabel(window.VitalArcPlan.getTier()))}</b>
+      ${key === "goals" ? `<div class="fa-package"><b>${esc(window.VitalArcPlan.tierLabel(window.VitalArcPlan.getTier()))}</b>
         <p>${esc(window.VitalArcPlan.sourceLine())}</p>${window.VitalArcPlan.comparison()}</div>` : ""}
       <div class="va-ob-actions">
         ${st.step ? '<button type="button" class="va-ob-btn is-ghost" data-ob-back>← Geri</button>' : ""}
@@ -238,7 +238,7 @@
         <ul class="va-ob-summary">
           ${goals.length ? `<li><span>Hedefler</span><strong>${esc(goals.join(" · "))}</strong></li>` : ""}
           ${vitals.length ? `<li><span>Üst şerit</span><strong>${esc(vitals.join(" · "))}</strong></li>` : ""}
-          ${(!st.fresh || st.coach) && st.answers.checkin ? `<li><span>Günlük özet</span><strong class="mono">${esc(CHECKIN_TIME[st.answers.checkin] || "")}</strong></li>` : ""}
+          ${st.coach && st.answers.checkin ? `<li><span>Günlük özet</span><strong class="mono">${esc(CHECKIN_TIME[st.answers.checkin] || "")}</strong></li>` : ""}
         </ul>
         ${deviceNote ? `<p class="va-ob-legal">${deviceNote}</p>` : ""}
         ${st.full ? "" : `<button type="button" class="va-ob-more" data-ob-more>Daha fazla kişiselleştir <span>· hareket sıklığı, aktiviteler, takip, bildirim saati</span></button>`}
@@ -399,8 +399,7 @@
     st.answers = blankAnswers(s.onboarding_survey);
     // Ayarlar → Hedeflerim'den (anket önceden yapılmışsa) tüm sorular açılır; ilk girişte hızlı 2 soru.
     st.full = Boolean(opts?.full);
-    st.fresh = Boolean(window.VitalArcFresh?.active());
-    st.ufuk = Boolean(st.fresh && document.documentElement.hasAttribute("data-ufuk"));
+    st.ufuk = document.documentElement.hasAttribute("data-ufuk");
     st.coach = window.VitalArcPlan?.can("daily_ai");
     if (st.ufuk) {
       const b = String(s.device_brand || "").toLowerCase();
@@ -414,7 +413,7 @@
       st.step = 0;
     } else {
       st.ufukDraft = null;
-      st.step = !st.fresh && opts?.skipIntro ? 1 : 0;
+      st.step = 0;
     }
     st.saving = false;
     const el = ensureOverlay();
@@ -468,7 +467,7 @@
     try {
       await persist(patch);
       // Günlük YZ özet saatini ai-insights modülünün kendi akışıyla güncelle (native alarm dahil)
-      const t = !st.fresh || window.VitalArcPlan.can("daily_ai") ? CHECKIN_TIME[survey.checkin] : null;
+      const t = window.VitalArcPlan.can("daily_ai") ? CHECKIN_TIME[survey.checkin] : null;
       const timeInp = document.getElementById("inp-notif-time");
       if (t && timeInp && prev.notification_time !== t && typeof window.saveAiInsightPreferences === "function") {
         timeInp.value = t;

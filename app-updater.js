@@ -1,7 +1,7 @@
 (function () {
   const DEFAULT_REPO_URL = "https://github.com/testworkteams-png/GarminCoach";
   const DISMISS_STORAGE_KEY = "vitalarc_update_dismiss_v1";
-  const WEB_BUILD_VERSION = "v471";
+  const WEB_BUILD_VERSION = "v472";
   const LAST_APK_KEY = "vitalarc_last_apk_code_v1";
   const SILENT_ASKED_KEY = "vitalarc_silent_scheduled_v1";
   window.__VITALARC_SW_VERSION = WEB_BUILD_VERSION;
@@ -584,10 +584,10 @@
       ? remote.notify_level === "important" ? "Önemli güncelleme" : "Güncelleme var"
       : info.versionCode > 0 ? "Uygulama güncel" : "Yüklü sürüm bilinmiyor";
     host.innerHTML = `
-      ${window.VitalArcFresh?.active() ? `<div class="fa-update"><strong>${summary}</strong><span>Arayüz ${WEB_BUILD_VERSION}</span>
+      <div class="fa-update"><strong>${summary}</strong><span>Arayüz ${WEB_BUILD_VERSION}</span>
         ${remote?.release_notes ? `<details><summary>Yenilikler · ${esc(latestText)}</summary><p>${esc(remote.release_notes)}</p></details>` : ""}
         ${hasUpdate ? `<details><summary>Kurulum</summary><p>${esc(statusText)}</p></details>` : ""}
-      </div>` : ""}
+      </div>
       <div class="updater-settings-grid">
         <div class="updater-kv">
           <span>Yüklü Sürüm</span>

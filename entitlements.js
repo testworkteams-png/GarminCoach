@@ -567,7 +567,7 @@
       actions.push(`<button type="button" class="btn btn-sm" data-plan-action="restore">Satın Alımları Geri Yükle</button>`);
     }
 
-    const isUfuk = Boolean(window.VitalArcFresh?.active() && document.documentElement.hasAttribute("data-ufuk"));
+    const isUfuk = document.documentElement.hasAttribute("data-ufuk");
     const tabTier = TIERS[_ufukPlanTab] ? _ufukPlanTab : _effectiveTier;
     const tabInfo = TIERS[tabTier] || tInfo;
     const ufukTabsHtml = isUfuk
@@ -597,7 +597,7 @@
         </div>
         <div class="plan-account-meta mono">${esc(sourceLine())}</div>
         ${ufukTabsHtml}
-        ${window.VitalArcFresh?.active() ? comparison() : ""}
+        ${comparison()}
       </div>
     `;
   }
@@ -757,7 +757,7 @@
     const rawDesc = trialEnded
       ? `${tierLabel(_effectiveTier)} planın aktif. Kayıtların korunuyor.`
       : feat?.desc || TIERS[req]?.tagline || "";
-    const focusDesc = window.VitalArcFresh?.active?.() ? rawDesc.replace(/Body Battery/g, "Vital Enerji") : rawDesc;
+    const focusDesc = rawDesc.replace(/Body Battery/g, "Vital Enerji");
     const curInfo = TIERS[_effectiveTier] || TIERS.free;
     const expStr = formatDateTr(_expiresAt);
 

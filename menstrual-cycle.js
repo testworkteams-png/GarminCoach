@@ -40,7 +40,7 @@
   };
 
   function isUfuk() {
-    return Boolean(window.VitalArcFresh?.active() && document.documentElement.hasAttribute("data-ufuk"));
+    return document.documentElement.hasAttribute("data-ufuk");
   }
 
   function esc(v) {
@@ -870,9 +870,8 @@
     wrap.innerHTML = `
       <div data-hc-perm="menstruation">${window.VitalArcHcDiag?.permRowHtml?.("menstruation") || ""}</div>
       ${renderHero(info)}
-      ${window.VitalArcFresh?.active() ? `<details class="fm-card" ${wrap.querySelector("[data-calendar][open]") ? "open" : ""} data-calendar><summary>Takvim ve günlük kayıt</summary>${renderCalendar(info)}${renderDaySheet(info)}</details>
-      <details class="fm-card"><summary>Geçmiş</summary>${renderLengthChart(info)}${_state.cycles.map(c => `<p>${esc(c.start_date)} · ${esc(c.end_date || "Bitiş girilmedi")}</p>`).join("")}</details>` :
-        renderCalendar(info) + renderDaySheet(info) + renderLengthChart(info)}
+      <details class="fm-card" ${wrap.querySelector("[data-calendar][open]") ? "open" : ""} data-calendar><summary>Takvim ve günlük kayıt</summary>${renderCalendar(info)}${renderDaySheet(info)}</details>
+      <details class="fm-card"><summary>Geçmiş</summary>${renderLengthChart(info)}${_state.cycles.map(c => `<p>${esc(c.start_date)} · ${esc(c.end_date || "Bitiş girilmedi")}</p>`).join("")}</details>
       ${renderInsights(info)}
       ${renderSymptomPattern(info)}
       ${renderDoctorSummary(info)}

@@ -604,7 +604,7 @@
     const uid = state?.auth?.userId || "";
     if (uid) loadMeds(uid);
     const ctx = buildCtx(state);
-    if (!ctx.days.length || (window.VitalArcFresh?.active() && state.biometrics?.[0]?.log_date !== getIstanbulTodayIso())) {
+    if (!ctx.days.length || state.biometrics?.[0]?.log_date !== getIstanbulTodayIso()) {
       _revealPending = false;
       el.classList.add("hidden");
       return;

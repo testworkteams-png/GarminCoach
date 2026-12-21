@@ -189,9 +189,8 @@
   }
 
   function resultHtml(r) {
-    const fresh = window.VitalArcFresh?.active();
-    const weekly = fresh && document.documentElement.hasAttribute("data-ufuk") ? weeklySleep(r) : "";
-    const columns = fresh && r.compared.length ? `<section class="fm-card fh-pair">
+    const weekly = document.documentElement.hasAttribute("data-ufuk") ? weeklySleep(r) : "";
+    const columns = r.compared.length ? `<section class="fm-card fh-pair">
       <div><span>Ortak günler</span><b>${esc(nm(r.a))}</b><b>${esc(nm(r.b))}</b></div>
       ${r.compared.map(c=>`<div><span>${esc(c.m.label)} · ${c.pairs.length} gün</span><b>${esc(c.m.fmt(c.ma))}</b><b>${esc(c.m.fmt(c.mb))}</b></div>
         <details><summary>Gün gün · ${esc(c.m.label)}</summary>${c.pairs.map(p=>`<p>${esc(p.d)} · ${esc(c.m.fmt(p.a))} / ${esc(c.m.fmt(p.b))}</p>`).join("")}</details>`).join("")}

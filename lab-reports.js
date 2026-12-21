@@ -506,7 +506,7 @@
     const alias = guide?.alias || "";
     const statusLabel = fl === "high" ? "Yüksek" : fl === "low" ? "Düşük" : fl === "ok" ? "Normal" : "Ölçüldü";
     const specHtml = buildInlineSpectrumHtml(pt);
-    const deltaStr = (!window.VitalArcFresh?.active() || pt.unit && pt.unit === item.prev?.unit) && item.delta != null && Math.abs(item.delta) > 1e-6 ? fmtDelta(item.delta, "") : "";
+    const deltaStr = pt.unit && pt.unit === item.prev?.unit && item.delta != null && Math.abs(item.delta) > 1e-6 ? fmtDelta(item.delta, "") : "";
     const metaParts = [];
     if (alias) metaParts.push(alias);
     if (item.pointsCount >= 2) metaParts.push(`${item.pointsCount} ölçüm`);
@@ -906,7 +906,7 @@
         chartWrap.classList.remove("hidden");
         const canvas = document.getElementById("lab-detail-chart");
         if (canvas) {
-          const pts = window.VitalArcFresh?.active() ? s.points.filter(x => x.unit && x.unit === pt.unit || x === pt) : s.points;
+          const pts = s.points.filter(x => x.unit && x.unit === pt.unit || x === pt);
           const tickColor = "#9e9c93";
           const gridColor = "rgba(236, 234, 226, 0.08)";
           const datasets = [
@@ -922,10 +922,10 @@
             },
           ];
           if (pt.ref_high != null) {
-            datasets.push({ label: "Üst sınır", data: pts.map(x => window.VitalArcFresh?.active() ? x.ref_high : pt.ref_high), borderColor: "rgba(204, 88, 76, 0.65)", borderDash: [5, 4], pointRadius: 0, fill: false });
+            datasets.push({ label: "Üst sınır", data: pts.map(x => x.ref_high), borderColor: "rgba(204, 88, 76, 0.65)", borderDash: [5, 4], pointRadius: 0, fill: false });
           }
           if (pt.ref_low != null) {
-            datasets.push({ label: "Alt sınır", data: pts.map(x => window.VitalArcFresh?.active() ? x.ref_low : pt.ref_low), borderColor: "rgba(212, 148, 58, 0.65)", borderDash: [5, 4], pointRadius: 0, fill: false });
+            datasets.push({ label: "Alt sınır", data: pts.map(x => x.ref_low), borderColor: "rgba(212, 148, 58, 0.65)", borderDash: [5, 4], pointRadius: 0, fill: false });
           }
           st.detailChart = new window.Chart(canvas.getContext("2d"), {
             type: "line",
@@ -1127,7 +1127,7 @@
     document.querySelector("#lab-modal .lab-progress")?.remove();
     body.oninput = null;
     body.innerHTML = st.draft.rows.map(rowHtml).join("");
-    if (window.VitalArcFresh?.active()) reviewRows(body,selected);
+    reviewRows(body,selected);
     const d = document.getElementById("lab-draft-date");
     const l = document.getElementById("lab-draft-lab");
     document.getElementById("lab-date-photo-hint")?.remove();

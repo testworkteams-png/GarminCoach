@@ -20,13 +20,11 @@
   let uid = null;
   let group = null; // { group_id, name, invite_code, member_count, is_owner }
   let rows = [];
-  let champ = null; // v250 — geçen haftanın şampiyonu { display_name, steps, week_start, is_me }
   let loaded = false;
   let busy = false;
   let showGroup = false;
   let shownSig = ""; // v294 — son çizilen grup görünümünün imzası; aynı veri geldiğinde yeniden çizilmez
   const JOIN_BASE = "https://vitalarc.alidincerozdemir.com/davet.html?join="; // v252 — önizlemeli davet sayfası
-  const CONSENT_TXT = "Adım sayımın grupta görünmesine izin veriyorum (yalnız adım; başka veri paylaşılmaz)";
 
   // v245 — Davet linki (?join=VA-XXXX): kod oturum boyunca saklanır, giriş sonrası Mücadele açılır ve kod hazır gelir.
   // v261 — Kod katılana kadar (en çok 10 dk) saklanır: açılıştaki site güncellemesi sayfayı yenilese de düşmez.
@@ -77,8 +75,7 @@
     return m.replace(/^.*?ERROR:\s*/i, "") || "Bir hata oluştu";
   }
 
-  const fresh = () => window.VitalArcFresh?.active();
-  const ufuk = () => fresh() && document.documentElement.hasAttribute("data-ufuk");
+  const ufuk = () => document.documentElement.hasAttribute("data-ufuk");
   const button = (action, label) => `<button type="button" class="btn ch-btn" data-ch-act="${action}">${esc(label)}</button>`;
   const weekLabel = start => fmtDateDmy(start) + " – " + fmtDateDmy(shiftIsoDate(start,6));
   const isEnded = () => Boolean(group?.is_ended || group?.round_status === "ended" || (group?.round_end && getIstanbulTodayIso() > String(group.round_end).slice(0, 10)));
@@ -349,12 +346,11 @@
     group = next;
     podium = [];
     rows = [];
-    champ = null;
     if (group && pendingCode) {
       if (pendingCode !== group.invite_code) toast("Zaten bir mücadele grubundasın");
       clearPending();
     }
-    if (fresh() && !group?.consented) {
+    if (!group?.consented) {
       loaded = true;
       if (group) return preview("consent",group.invite_code);
       if (pendingCode) return preview("join",pendingCode);
@@ -362,16 +358,15 @@
     if (group && group.consented) {
       const [res, ch] = await Promise.all([
         sb.rpc("challenge_leaderboard", { p_group: group.group_id }),
-        sb.rpc(fresh()?"challenge_podium":"challenge_last_champion", { p_group: group.group_id }),
+        sb.rpc("challenge_podium", { p_group: group.group_id }),
       ]);
       if (request!==generation) return;
-      if (fresh() && res.error) {
+      if (res.error) {
         loaded = true;
         return render("Mücadele verileri alınamadı.");
       }
-      if (fresh()) podium = ch.error ? null : ch.data || [];
+      podium = ch.error ? null : ch.data || [];
       if (!res.error) rows = res.data || [];
-      if (!ch.error && Array.isArray(ch.data) && ch.data[0]) champ = ch.data[0];
       if (daysOpen) await fetchDays(daysOpen);
     }
     if (request!==generation) return;
@@ -422,44 +417,11 @@
     await fetchDays(ref);
     if (daysOpen === ref) {
       render();
-      if (fresh()) root().querySelector(".ch-days")?.scrollIntoView({block:"nearest"});
+      root().querySelector(".ch-days")?.scrollIntoView({block:"nearest"});
     }
   }
 
-  const viewSig = () => JSON.stringify([fresh(),ufuk(),draft,podium,podiumPick,resultOpen,shareOpen,rematchOpen,group, rows, champ, showGroup, daysOpen, daysOpen ? daysCache[daysOpen] : null]);
-
-  function emptyHtml() {
-    return `<section class="card ch-card">
-        <span class="hh-attn-label mono">HAFTALIK ADIM YARIŞI</span>
-        <p class="ch-lead">Ailen ya da arkadaşlarınla haftalık adım yarışı. Herkes kendi saatiyle katılır: Garmin, Samsung, Fitbit fark etmez.</p>
-        <p class="ch-note">Yalnız VitalArc üyeleri katılır. Katılmak için saatin bağlı olmalı ve adımını paylaşmayı onaylamalısın. Yalnız saatten gelen adımlar sayılır; nabız, uyku, tansiyon paylaşılmaz.</p>
-      </section>
-      <section class="card ch-card">
-        <label class="ch-consent"><input id="ch-consent" type="checkbox" /><span>${esc(CONSENT_TXT)}</span></label>
-        <label class="ch-label" for="ch-join-code">Davet koduyla katıl</label>
-        <div class="ch-inline">
-          <input id="ch-join-code" class="ch-input mono" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="9" placeholder="VA-XXXXXX" value="${esc(pendingCode)}" />
-          <button type="button" class="btn ch-btn" data-ch-act="join">Katıl</button>
-        </div>
-        <label class="ch-label" for="ch-new-name">ya da yeni grup kur</label>
-        <div class="ch-inline">
-          <input id="ch-new-name" class="ch-input" type="text" maxlength="40" placeholder="Grup adı (ör. Aile)" />
-          <button type="button" class="btn ch-btn" data-ch-act="create">Kur</button>
-        </div>
-      </section>`;
-  }
-
-  function consentHtml() {
-    return `<section class="card ch-card">
-        <span class="hh-attn-label mono">${esc(String(group.name).toLocaleUpperCase("tr-TR"))}</span>
-        <p class="ch-lead">Sıralamaya girmek için adım paylaşımını onayla.</p>
-        <p class="ch-note">Onaylamazsan grupta görünmezsin ve sıralamayı göremezsin. Saatinin son 7 günde adım göndermiş olması gerekir.</p>
-        <label class="ch-consent"><input id="ch-consent" type="checkbox" /><span>${esc(CONSENT_TXT)}</span></label>
-        <button type="button" class="btn ch-btn ch-btn-primary" data-ch-act="consent">Onayla</button>
-        <button type="button" class="ch-leave" data-ch-act="leave">Gruptan ayrıl</button>
-        ${group.is_owner ? '<button type="button" class="ch-leave" data-ch-act="delete">Grubu sil</button>' : ''}
-      </section>`;
-  }
+  const viewSig = () => JSON.stringify([ufuk(),draft,podium,podiumPick,resultOpen,shareOpen,rematchOpen,group, rows, showGroup, daysOpen, daysOpen ? daysCache[daysOpen] : null]);
 
   // v253 — Davet/grup menüsü: Sen ekranındaki satır bileşeni (simge + başlık + açıklama + ›).
   const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -539,12 +501,10 @@
     const last = [-1, -1, -1]; // her şeritteki son noktanın konumu (oran)
     const placed = [];
     const firstCounts = new Map();
-    if (fresh()) {
-      for (const x of shown) {
-        if (x.is_me) continue;
-        const ch = String(x.display_name || "?").trim().charAt(0).toLocaleUpperCase("tr-TR") || "?";
-        firstCounts.set(ch, (firstCounts.get(ch) || 0) + 1);
-      }
+    for (const x of shown) {
+      if (x.is_me) continue;
+      const ch = String(x.display_name || "?").trim().charAt(0).toLocaleUpperCase("tr-TR") || "?";
+      firstCounts.set(ch, (firstCounts.get(ch) || 0) + 1);
     }
     const leadRef = rows.length > 1 && Number(rows[0]?.steps) > 0 ? rows[0].member_ref : null;
     const dots = shown
@@ -554,24 +514,22 @@
         while (lane < 2 && last[lane] >= 0 && last[lane] - f < 0.04) lane += 1;
         last[lane] = f;
         let offset = "";
-        if (fresh()) {
-          lane = 0;
-          const [x,y] = lanePoint(f);
-          // Gerçek konum sabit kalır. Yalnız yakın etiketleri pist boyunca ayır.
-          for (const shift of [0,-1,1,-2,2,-3,3,-4,4,-5,5]) {
-            const [u,v] = lanePoint(f+shift*0.036);
-            if (placed.some(([a,b])=>Math.hypot(u-a,v-b)<25)) continue;
-            placed.push([u,v]);
-            if (shift) offset = `<line x2="${u-x}" y2="${v-y}" stroke="currentColor" stroke-opacity=".45" stroke-width="1.5"/><g transform="translate(${u-x} ${v-y})">`;
-            break;
-          }
+        lane = 0;
+        const [x,y] = lanePoint(f);
+        // Gerçek konum sabit kalır. Yalnız yakın etiketleri pist boyunca ayır.
+        for (const shift of [0,-1,1,-2,2,-3,3,-4,4,-5,5]) {
+          const [u,v] = lanePoint(f+shift*0.036);
+          if (placed.some(([a,b])=>Math.hypot(u-a,v-b)<25)) continue;
+          placed.push([u,v]);
+          if (shift) offset = `<line x2="${u-x}" y2="${v-y}" stroke="currentColor" stroke-opacity=".45" stroke-width="1.5"/><g transform="translate(${u-x} ${v-y})">`;
+          break;
         }
         const rawName = String(r.display_name || "?").trim();
         const ch1 = rawName.charAt(0).toLocaleUpperCase("tr-TR") || "?";
         const ch2 = rawName.charAt(1) ? rawName.charAt(1).toLocaleLowerCase("tr-TR") : "";
-        const letter = r.is_me ? "S" : (fresh() && (firstCounts.get(ch1) || 0) > 1 && ch2 ? ch1 + ch2 : ch1);
+        const letter = r.is_me ? "S" : ((firstCounts.get(ch1) || 0) > 1 && ch2 ? ch1 + ch2 : ch1);
         const isLead = r.member_ref === leadRef;
-        const jump = fresh() ? `data-ch-act="days" data-ch-ref="${esc(r.member_ref)}" role="button" tabindex="0" aria-label="${esc(r.is_me?"Sen":r.display_name)} · Günlük adımlar"` : "";
+        const jump = `data-ch-act="days" data-ch-ref="${esc(r.member_ref)}" role="button" tabindex="0" aria-label="${esc(r.is_me?"Sen":r.display_name)} · Günlük adımlar"`;
         return `<g ${jump} class="ch-dot${r.is_me ? " is-me" : ""}${isLead ? " is-lead" : ""}" data-ref="${esc(r.member_ref)}" data-f="${f.toFixed(4)}" data-r="${LANE_R[lane]}" transform="${at(f, LANE_R[lane])}">
             ${offset}<circle r="11" /><text y="4" text-anchor="middle">${esc(letter)}</text>${offset?"</g>":""}
           </g>`;
@@ -596,34 +554,26 @@
       big = fmt(me.steps);
       sub = "ADIM BU TUR";
     }
-    if (fresh() && roundMode() !== "first_to_goal" && rows.length>1 && big==="0") sub = "ADIMLAR EŞİT";
+    if (roundMode() !== "first_to_goal" && rows.length>1 && big==="0") sub = "ADIMLAR EŞİT";
     const wp = weekProgress();
     const pace = wp == null ? "" : (() => {
       const pf = Math.min(1, (GOAL * wp) / lap);
-      if (fresh()) {
-        const [x1, y1] = lanePoint(pf, 47);
-        const [x2, y2] = lanePoint(pf, 73);
-        return `<g class="ch-track-pace-mark"><line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" /><circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="3.5" /></g>`;
-      }
-      const [x, y] = lanePoint(pf);
-      return `<circle class="ch-track-pace" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" />`;
+      const [x1, y1] = lanePoint(pf, 47);
+      const [x2, y2] = lanePoint(pf, 73);
+      return `<g class="ch-track-pace-mark"><line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" /><circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="3.5" /></g>`;
     })();
-    const legend = fresh() ? "" : shown
-      .map((r) => `<span class="${r.is_me ? "is-me" : ""}"><i aria-hidden="true"></i>${r.is_me ? "Sen" : esc(r.display_name)} ${fmt(r.steps)}</span>`)
-      .join("") + (pace ? `<span class="is-pace"><i aria-hidden="true"></i>hedef temposu</span>` : "");
-    return `<svg class="ch-track" viewBox="${fresh()?"-12 -14 364 180":"0 -8 340 166"}" role="${fresh()?"group":"img"}" aria-label="Pist: ${esc(sub.toLocaleLowerCase("tr-TR"))} ${esc(big)}">
+    return `<svg class="ch-track" viewBox="-12 -14 364 180" role="group" aria-label="Pist: ${esc(sub.toLocaleLowerCase("tr-TR"))} ${esc(big)}">
         <path class="ch-track-lane" d="${LANE0}" />
         <path class="ch-track-mid" d="${LANE0}" />
         ${trail}
         <line class="ch-track-start" x1="170" y1="-4" x2="170" y2="34" />
         <rect class="ch-track-flag" x="170" y="-4" width="11" height="7" rx="1.5" />
         ${lap === GOAL ? `<text class="ch-track-sub" x="176" y="44">HEDEF ${fmt(GOAL)}</text>` : ""}
-        ${fresh() ? "" : pace}
         <text class="ch-track-big" x="170" y="80" text-anchor="middle">${big}</text>
         <text class="ch-track-sub" x="170" y="98" text-anchor="middle">${sub}</text>
         ${dots}
-        ${fresh() ? pace : ""}
-      </svg>${fresh() ? "" : `\n      <div class="ch-legend mono">${legend}</div>`}`;
+        ${pace}
+      </svg>`;
   }
 
   function freshStatsHtml(meIdx) {
@@ -652,23 +602,6 @@
   }
 
   // v258 — Bu tempoyla bitiş tahmini: kendi ve liderin toplam tahmini (yalnız en az bir gün geçtiyse).
-  function projHtml(meIdx) {
-    const wp = weekProgress();
-    const { span } = roundSpanMs();
-    const spanDays = Math.max(1, Math.round(span / DAY));
-    const me = rows[meIdx];
-    if (!me || wp == null || wp * spanDays < 1) return "";
-    const proj = (r) => Math.round(((Number(r.steps) || 0) / wp) / 100) * 100;
-    const mine = proj(me);
-    const GOAL = goal();
-    let tail = mine >= GOAL ? " · hedefi geçersin" : ` · hedefe günde +${fmt(Math.ceil((GOAL - me.steps) / Math.max(1, Math.ceil((1 - wp) * spanDays))))} gerek`;
-    if (meIdx > 0) {
-      const lead = proj(rows[0]);
-      tail = mine > lead ? " · bu tempoyla 1.'yi geçersin" : ` · 1. ~${fmt(lead)}`;
-    }
-    return `<p class="ch-note">Bu tempoyla bitişte ~<strong>${fmt(mine)}</strong> adım${tail}</p>`;
-  }
-
   function endedCardHtml() {
     const top = rows.length
       ? rows.slice(0, 3).map((r, i) => ({ rank: i + 1, display_name: r.display_name, steps: r.steps, is_me: r.is_me }))
@@ -727,7 +660,7 @@
         <div class="fc-podium">${places}</div>
       </div>
       ${graceNote}
-      ${fresh() && win?.is_me && top.length >= 2 && Number(win.steps) > 0 ? `<button type="button" class="btn ch-btn" data-ch-act="share_win">🏆 Şampiyonluk kartını paylaş</button>` : ""}
+      ${win?.is_me && top.length >= 2 && Number(win.steps) > 0 ? `<button type="button" class="btn ch-btn" data-ch-act="share_win">🏆 Şampiyonluk kartını paylaş</button>` : ""}
       ${rematchHtml}
     </section>`;
   }
@@ -799,13 +732,6 @@
       const s = syncLabel(r.last_sync);
       return `${esc(r.device)} · <span class="${s.stale ? "ch-stale" : ""}">${esc(s.txt)}</span>`;
     };
-    const champHtml = fresh() || ended ? "" : champ
-      ? `<section class="card ch-card ch-champ">
-          <span class="ch-champ-cup" aria-hidden="true">🏆</span>
-          <span class="ch-champ-txt"><span class="ch-muted mono">ÖNCEKİ TURUN ŞAMPİYONU</span>
-          <strong>${champ.is_me ? "Sensin!" : esc(champ.display_name)}</strong><span class="ch-muted">${fmt(champ.steps)} adım</span></span>
-        </section>`
-      : "";
     const cheerBtn = (r, i) => {
       if (ended || meIdx < 0) return "";
       if (r.is_me) return `<span class="ch-cheer-gap" aria-hidden="true"></span>`; // v296 — sayı diğer satırlarla aynı sütunda
@@ -859,17 +785,14 @@
         </div>
         ${trackHtml(meIdx)}
         ${horizonProg}
-        ${fresh()
-          ? `<div class="fc-bar">
+        ${`<div class="fc-bar">
               <p class="ch-lead">${rows.length < 2 ? msg : meIdx >= 0 ? `<strong>${meIdx + 1}.</strong> sıradasın · ${rows.length} kişi` : `${rows.length} kişi yarışıyor`}</p>
               <button type="button" class="fc-pill" data-ch-act="result">🏆 Kürsü ›</button>
             </div>
-            ${freshStatsHtml(meIdx)}`
-          : `<p class="ch-lead">${rows.length < 2 ? msg : meIdx >= 0 ? `<strong>${meIdx + 1}.</strong> sıradasın · ${rows.length} kişi yarışıyor` : `${rows.length} kişi yarışıyor`}</p>
-            ${projHtml(meIdx)}`}
+            ${freshStatsHtml(meIdx)}`}
       </section>`;
     const skipBtn = ended ? "" : `<button type="button" class="btn btn-sm ch-btn" data-ch-act="${group.is_skipped ? "unskip" : "skip"}">${group.is_skipped ? "Bu tura katıl" : "Bu turu pas geç"}</button>`;
-    return `${champHtml}${skipBanner}${topCard}
+    return `${skipBanner}${topCard}
       <h2 class="ch-h2">${ended ? "FİNAL SIRALAMASI" : "SIRALAMA"}</h2>
       <section class="card ch-list">
         ${rows.length ? rows
@@ -887,7 +810,7 @@
           )
           .join("") : `<p class="ch-note" style="padding:12px 14px;margin:0;">Bu turda henüz aktif katılımcı yok.</p>`}
       </section>
-      <p class="ch-note">${ended ? "Sonuçlar sabitlendi · 🥇 bu turun şampiyonu, 🏆 toplam kazanılan tur. " : "Öndekini alkışla, arkandakini dürt (kişi başına günde bir). ⚡ bugünün yıldızı, 🏆 kazanılan tur. "}${fresh()?"Günlük döküm için sıraya veya piste dokun.":"Yalnız adın ve saatinden gelen adım sayın paylaşılır."}</p>
+      <p class="ch-note">${ended ? "Sonuçlar sabitlendi · 🥇 bu turun şampiyonu, 🏆 toplam kazanılan tur. " : "Öndekini alkışla, arkandakini dürt (kişi başına günde bir). ⚡ bugünün yıldızı, 🏆 kazanılan tur. "}Günlük döküm için sıraya veya piste dokun.</p>
       <h2 class="ch-h2">DAVET VE GRUP</h2>
       <div class="me-group-card quick-actions-list ch-menu">
         ${menuItem("invite", ICON_SHARE, "Arkadaş davet et", "WhatsApp, Telegram, SMS… · kod ve link hazır gider")}
@@ -905,7 +828,7 @@
                   <div class="st-toggle-sub">Kapalıyken bildirim gelmez, uygulama içinde görürsün</div>
                 </div>
                 <label class="toggle-switch" aria-label="Mücadele bildirimleri">
-                  <input type="checkbox"${(fresh() ? state.settings?.notif_prefs?.challenge : window.VitalArcReminders?.notifPref?.("challenge")) === false ? "" : " checked"} data-notif-pref="challenge" />
+                  <input type="checkbox"${state.settings?.notif_prefs?.challenge === false ? "" : " checked"} data-notif-pref="challenge" />
                   <span class="toggle-slider"></span>
                 </label>
               </div>
@@ -929,72 +852,68 @@
       el.innerHTML = `<p class="ch-note">Yükleniyor…</p>`;
       return;
     }
-    if (fresh()) {
-      el.innerHTML = errMsg ? `<p class="ch-note">${esc(errMsg)}</p>${button("retry","Tekrar dene")}`
-        : !group?.consented ? entryHtml() : resultOpen ? resultHtml() : groupHtml();
-      drawPoster();
-    } else el.innerHTML = errMsg ? `<p class="ch-note">${esc(errMsg)}</p>` : group ? (group.consented ? groupHtml() : consentHtml()) : emptyHtml();
+    el.innerHTML = errMsg ? `<p class="ch-note">${esc(errMsg)}</p>${button("retry","Tekrar dene")}`
+      : !group?.consented ? entryHtml() : resultOpen ? resultHtml() : groupHtml();
+    drawPoster();
     if (!errMsg) shownSig = viewSig();
     startTrack(el);
   }
 
   async function act(kind, btn) {
     if (busy || !sb) return;
-    if (fresh()) {
-      if (kind==="retry") return load();
-      if (kind==="podium_pick") {
-        podiumPick = Number(btn?.getAttribute("data-rank")) || 1;
-        return render();
+    if (kind==="retry") return load();
+    if (kind==="podium_pick") {
+      podiumPick = Number(btn?.getAttribute("data-rank")) || 1;
+      return render();
+    }
+    if (kind==="cancel") {
+      clearPending();
+      draft = null;
+      entryNotifTouched = entryNotifVal = false;
+      return render();
+    }
+    if (kind==="preview" || kind==="setup") {
+      const create = kind==="setup";
+      const input = document.getElementById(create?"ch-new-name":"ch-join-code").value.trim();
+      if (create) return input || ufuk() ? preview("create",input) : toast("Grup adını yaz");
+      const code = input.toUpperCase().replace(/^VA-/,"");
+      if (!/^(?:[A-Z2-9]{4}|[A-Z2-9]{6})$/.test(code)) return toast("Davet kodunu kontrol et");
+      return preview("join","VA-"+code);
+    }
+    if (kind==="enter") {
+      if (!draft?.eligible || !document.getElementById("ch-consent")?.checked) return;
+      let val = draft.action === "consent" ? group.group_id : draft.value;
+      if (draft.action === "create") {
+        const nameEl = document.getElementById("ch-create-name");
+        if (nameEl) val = nameEl.value.trim();
+        if (!val) return toast("Grup adını yaz");
       }
-      if (kind==="cancel") {
-        clearPending();
-        draft = null;
-        entryNotifTouched = entryNotifVal = false;
-        return render();
+      const request = generation;
+      busy = btn.disabled = true;
+      const {data,error} = await sb.rpc("challenge_enter",{p_action:draft.action,
+        p_value:val,p_consent:true});
+      if (request!==generation) return;
+      busy = false;
+      if (error) {
+        render();
+        return toast(errText(error));
       }
-      if (kind==="preview" || kind==="setup") {
-        const create = kind==="setup";
-        const input = document.getElementById(create?"ch-new-name":"ch-join-code").value.trim();
-        if (create) return input || ufuk() ? preview("create",input) : toast("Grup adını yaz");
-        const code = input.toUpperCase().replace(/^VA-/,"");
-        if (!/^(?:[A-Z2-9]{4}|[A-Z2-9]{6})$/.test(code)) return toast("Davet kodunu kontrol et");
-        return preview("join","VA-"+code);
+      const nextNotif = entryNotifTouched && entryNotifVal !== (data === true) ? entryNotifVal : data === true;
+      state.settings.notif_prefs = {...state.settings.notif_prefs,challenge:nextNotif};
+      document.querySelectorAll('[data-notif-pref="challenge"]').forEach(input=>input.checked=nextNotif);
+      if (entryNotifTouched && entryNotifVal !== (data === true)) {
+        window.VitalArcReminders?.setNotifPref?.("challenge", entryNotifVal);
       }
-      if (kind==="enter") {
-        if (!draft?.eligible || !document.getElementById("ch-consent")?.checked) return;
-        let val = draft.action === "consent" ? group.group_id : draft.value;
-        if (draft.action === "create") {
-          const nameEl = document.getElementById("ch-create-name");
-          if (nameEl) val = nameEl.value.trim();
-          if (!val) return toast("Grup adını yaz");
-        }
-        const request = generation;
-        busy = btn.disabled = true;
-        const {data,error} = await sb.rpc("challenge_enter",{p_action:draft.action,
-          p_value:val,p_consent:true});
-        if (request!==generation) return;
-        busy = false;
-        if (error) {
-          render();
-          return toast(errText(error));
-        }
-        const nextNotif = entryNotifTouched && entryNotifVal !== (data === true) ? entryNotifVal : data === true;
-        state.settings.notif_prefs = {...state.settings.notif_prefs,challenge:nextNotif};
-        document.querySelectorAll('[data-notif-pref="challenge"]').forEach(input=>input.checked=nextNotif);
-        if (entryNotifTouched && entryNotifVal !== (data === true)) {
-          window.VitalArcReminders?.setNotifPref?.("challenge", entryNotifVal);
-        }
-        clearPending();
-        draft = null;
-        entryNotifTouched = entryNotifVal = false;
-        return load();
-      }
-      if (kind==="send") return sendPoster();
-      if (["result","race","poster","share_win"].includes(kind)) {
-        resultOpen = kind!=="race";
-        shareOpen = (kind==="poster" || kind==="share_win") && (kind==="share_win" || !shareOpen) && !!winner()?.is_me;
-        return render();
-      }
+      clearPending();
+      draft = null;
+      entryNotifTouched = entryNotifVal = false;
+      return load();
+    }
+    if (kind==="send") return sendPoster();
+    if (["result","race","poster","share_win"].includes(kind)) {
+      resultOpen = kind!=="race";
+      shareOpen = (kind==="poster" || kind==="share_win") && (kind==="share_win" || !shareOpen) && !!winner()?.is_me;
+      return render();
     }
     if (kind === "rematch" || kind === "cancel_rematch") {
       rematchOpen = kind === "rematch";
@@ -1249,7 +1168,6 @@
       const d = Number(ev.target.value);
       if (g && (d === 3 || d === 7 || d === 14)) g.value = String(d * 10000);
     }
-    if (!fresh()) return;
     if (["fc-steps","fc-goal","fc-week"].includes(ev.target.id)) drawPoster();
     if (ev.target.id==="ch-entry-notif") {
       entryNotifTouched = true;
@@ -1261,7 +1179,7 @@
     }
   });
   document.addEventListener("keydown", ev=>{
-    if (!fresh() || !ev.target.matches?.('#ch-root [data-ch-act="days"]') || !["Enter"," "].includes(ev.key)) return;
+    if (!ev.target.matches?.('#ch-root [data-ch-act="days"]') || !["Enter"," "].includes(ev.key)) return;
     ev.preventDefault();
     act("days",ev.target);
   });
@@ -1272,7 +1190,6 @@
     uid = auth?.authenticated ? auth.userId : null;
     group = null;
     rows = [];
-    champ = null;
     loaded = false;
     if (document.getElementById("tab-challenge")?.classList.contains("active")) load();
     else if (uid && pendingCode) {
@@ -1283,12 +1200,10 @@
 
   // Sekme her açıldığında sıralama yenilenir (ör. eşitlemeden sonra).
   function open() {
-    if (fresh()) {
-      if (busy) return;
-      loaded = false;
-      draft = null;
-      resultOpen = shareOpen = rematchOpen = false;
-    }
+    if (busy) return;
+    loaded = false;
+    draft = null;
+    resultOpen = shareOpen = rematchOpen = false;
     render();
     load();
   }
@@ -1308,7 +1223,6 @@
   }
 
   function back() {
-    if (!fresh()) return false;
     if (busy) return true;
     if (shareOpen) shareOpen = false;
     else if (resultOpen) resultOpen = false;

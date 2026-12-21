@@ -292,7 +292,7 @@
     const first = a.rows.find(row=>a.problems.includes(row));
     const next = first?.state==="perm" ? ["perm","İzinleri güncelle"] : first?.state==="notsynced" ? ["sync","Şimdi eşitle"] :
       first?.state==="nodata" ? ["settings","Health Connect ayarları"] : ["rerun","Tekrar kontrol et"];
-    const priority = window.VitalArcFresh?.active() && first ? `<div class="fm-card" data-hc-priority>
+    const priority = first ? `<div class="fm-card" data-hc-priority>
       <b>${esc(first.label)} · ${esc(first.title)}</b><p>${esc(first.hint)}</p>
       <button type="button" class="btn" data-hcd-act="${next[0]}">${next[1]}</button></div>` : "";
     return `${priority}${sourceSilent(a) ? sourceBlockHtml(settings()) : ""}${head}

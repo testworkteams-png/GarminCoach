@@ -219,11 +219,7 @@
   // v194 — Temel pakette YZ yok: ne ortak havuz ne kişisel anahtar. Kart kilitli görünür; kayıtlı anahtar varsa
   // yalnızca silinebilir (paket yükselince kendiliğinden yeniden çalışır). Sunucu da aynı kuralı uygular.
   function aiLocked(integ) {
-    if (window.VitalArcFresh?.active()) return !window.VitalArcPlan.can("daily_ai") || integ?.ai_allowed === false;
-    const tier = integ?.effective_tier || window.VitalArcPlan?.getTier?.() || "free";
-    if (integ && integ.ai_allowed === true) return false;
-    if (integ && integ.ai_allowed === false) return true;
-    return tier !== "plus" && tier !== "pro";
+    return !window.VitalArcPlan.can("daily_ai") || integ?.ai_allowed === false;
   }
 
   function renderLocked(card, integ) {

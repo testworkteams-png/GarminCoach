@@ -38,15 +38,12 @@
     out.push({ name: main, role: `Ana saat${sync ? ` · ${sync}` : ""}`, sync: true });
 
     const D = window.getMeDevicesData?.() || {};
-    const fresh = window.VitalArcFresh?.active();
     let primary,secondary;
-    if (fresh) {
-      try {
-        primary = window.VitalArcHealthConnect?.getPreferredSource?.();
-        secondary = window.VitalArcHealthConnect?.getSecondarySource?.();
-      } catch (_) {}
-      out[0].role = "Ana saat"+(sync ? " · Eşitleme "+sync : "");
-    }
+    try {
+      primary = window.VitalArcHealthConnect?.getPreferredSource?.();
+      secondary = window.VitalArcHealthConnect?.getSecondarySource?.();
+    } catch (_) {}
+    out[0].role = "Ana saat"+(sync ? " · Eşitleme "+sync : "");
     const mainN = norm(main);
     const seen = new Set();
     (D.watches || []).forEach((pkg) => {
@@ -56,11 +53,11 @@
       const date = D.dates?.get(pkg);
       const last = date ? " · Son veri "+fmtDateDmy(date) : "";
       if (mainN.includes(n) || n.includes(mainN)) {
-        if (fresh && last && !out[0].role.includes("Son veri")) out[0].role += last;
+        if (last && !out[0].role.includes("Son veri")) out[0].role += last;
         return;
       }
       seen.add(n);
-      out.push({ name: lbl, role: fresh ? (pkg===primary?"Birincil kaynak":pkg===secondary?"İkinci kaynak":"Veri kaynağı")+last : "Bugünkü veriye katkı verdi" });
+      out.push({ name: lbl, role: (pkg===primary?"Birincil kaynak":pkg===secondary?"İkinci kaynak":"Veri kaynağı")+last });
     });
 
     const C = window.VitalArcCardio || {};
@@ -159,7 +156,7 @@
       panel.querySelectorAll(".st-group-title, .st-toggle-title, .st-disclosure-title, h3, .field > label, .quick-action-body > strong").forEach((el) => {
         const title = (el.textContent || "").replace(/\s+/g, " ").trim();
         if (el.closest("#fresh-picker[hidden]")) return;
-        if (window.VitalArcFresh?.active() && el.closest("[hidden], .hidden:not(.st-sub-panel):not(.tab-panel)")) return;
+        if (el.closest("[hidden], .hidden:not(.st-sub-panel):not(.tab-panel)")) return;
         const key = `${sub}|${title}`;
         if (!title || title.length > 80 || seen.has(key)) return;
         seen.add(key);
@@ -184,10 +181,8 @@
       return;
     }
     index = buildIndex();
-    const fresh = window.VitalArcFresh?.active();
     const words = query.replace(/ı/g, "i").split(/\s+/);
     const hits = index.filter((x) => {
-      if (!fresh) return x.n.includes(query);
       const terms = x.n.replace(/ı/g, "i") + " " + (needs[x.title] || "");
       return words.every((word) => terms.includes(word));
     });
@@ -195,7 +190,7 @@
     box.classList.remove("hidden");
     const limit = Math.min(12, hits.length);
     const count = hits.length > limit ? hits.length + " sonuç · ilk " + limit : hits.length + " sonuç";
-    box.innerHTML = (fresh ? `<p class="me-hit-count">${count}</p>` : "") + (hits.length
+    box.innerHTML = `<p class="me-hit-count">${count}</p>` + (hits.length
       ? hits.slice(0, limit)
           .map(
             (x, i) => `<button type="button" class="hh-row" data-me-hit="${index.indexOf(x)}">
@@ -204,8 +199,8 @@
             </button>`
           )
           .join("")
-      : `<div class="me-search-empty">“${esc(q)}” için ayar bulunamadı.${fresh ? " Tema, saat veya bildirim yazmayı dene." : ""}</div>`);
-    if (fresh && document.getElementById("tab-me").classList.contains("active")) {
+      : `<div class="me-search-empty">“${esc(q)}” için ayar bulunamadı. Tema, saat veya bildirim yazmayı dene.</div>`);
+    if (document.getElementById("tab-me").classList.contains("active")) {
       document.getElementById("me-settings-search").scrollIntoView({ block: "start" });
     }
   }
@@ -214,7 +209,7 @@
     const hit = index?.[i];
     if (!hit) return;
     window.openMeSettings?.(hit.sub);
-    back.hidden = !window.VitalArcFresh?.active();
+    back.hidden = false;
     setTimeout(() => {
       if (!document.getElementById("tab-settings").classList.contains("active")) return;
       const det = hit.el.closest("details");

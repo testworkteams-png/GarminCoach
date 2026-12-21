@@ -132,18 +132,16 @@
   function apply(profile, s) {
     const l = layout(s);
     if (!profile) return profile;
-    if (window.VitalArcFresh?.active()) {
-      if (isUfuk()) {
-        const rings = getUfukRings(s);
-        const selected = Array.isArray(l?.ufuk_vitals) && l.ufuk_vitals.length ? l.ufuk_vitals : null;
-        profile = { ...profile, vitalKeys: selected ? fitVitals(selected, true, rings, selected.length) : ufukDefaultVitals(s, rings) };
-      } else {
-        const selected = l?.fresh_vitals || l?.vitals;
-        profile = { ...profile, vitalKeys: fitVitals(selected?.length ? selected : profile.vitalKeys?.slice(0,4)) };
-      }
-      if (!l?.order?.length && document.documentElement.hasAttribute("data-ufuk")) {
-        profile.orders = dengeOrders(profile);
-      }
+    if (isUfuk()) {
+      const rings = getUfukRings(s);
+      const selected = Array.isArray(l?.ufuk_vitals) && l.ufuk_vitals.length ? l.ufuk_vitals : null;
+      profile = { ...profile, vitalKeys: selected ? fitVitals(selected, true, rings, selected.length) : ufukDefaultVitals(s, rings) };
+    } else {
+      const selected = l?.fresh_vitals || l?.vitals;
+      profile = { ...profile, vitalKeys: fitVitals(selected?.length ? selected : profile.vitalKeys?.slice(0,4)) };
+    }
+    if (!l?.order?.length && document.documentElement.hasAttribute("data-ufuk")) {
+      profile.orders = dengeOrders(profile);
     }
     if (!l) return profile;
     const next = { ...profile };
@@ -152,9 +150,6 @@
       cleanOrder(l.order).forEach((k, i) => (orders[k] = (i + 1) * 10));
       next.orders = orders;
       next.userOrder = true;
-    }
-    if (!window.VitalArcFresh?.active() && Array.isArray(l.vitals) && l.vitals.length) {
-      next.vitalKeys = l.vitals.filter((k) => VIT_KEYS.includes(k)).slice(0, 4);
     }
     return next;
   }
@@ -165,14 +160,13 @@
     const l = layout(s);
     const hidden = new Set(on && l && Array.isArray(l.hidden) ? l.hidden : []);
     const sizes = on && l ? cleanSizes(l.sizes) : {};
-    const fresh = window.VitalArcFresh?.active();
     // v379 — Üst panel "Sade": hava animasyonu, saat/konum satırı ve hava çubuğu gizlenir; başlık, zil ve profil kalır.
     document.getElementById("telemetry-ribbon")?.classList.toggle("ribbon-compact", on && l?.ribbon === "compact");
     SECTIONS.forEach((sec) => {
       const el = document.getElementById(sec.id);
       if (!el) return;
-      el.classList.toggle("hl-off", !(fresh && sec.key === "lab") && !sec.locked && hidden.has(sec.key));
-      if (fresh && ["lab","widgets","biometrics"].includes(sec.key)) {
+      el.classList.toggle("hl-off", sec.key !== "lab" && !sec.locked && hidden.has(sec.key));
+      if (["lab","widgets","biometrics"].includes(sec.key)) {
         el.classList.remove("hl-size-s","hl-size-l");
         return;
       }
@@ -231,15 +225,14 @@
   // v195.1 — Profile/saate uymayan seçenekler düzenleyicide gösterilmez:
   // döngü yalnız kadın profilde, "Hedefim" yalnız ankette hedef seçilmişse, metrikler saatin desteklediklerinden.
   function sectionAvailable(key, s = settings(), prof = autoProfile()) {
-    if (window.VitalArcFresh?.active() && (key === "widgets" || key === "lab")) return false;
+    if (key === "widgets" || key === "lab") return false;
     if (key === "cycle") return String(s?.gender || "").toLowerCase() === "female";
     if (key === "goal") return Array.isArray(prof?.goals) && prof.goals.length > 0;
     return true;
   }
   function vitalSupported(key, s = settings()) {
-    const fresh = window.VitalArcFresh?.active();
-    if (key === "bp" || key === "ecg") return fresh;
-    const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(s, fresh ? state.biometrics : []) || {};
+    if (key === "bp" || key === "ecg") return true;
+    const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(s, state.biometrics) || {};
     if (key === "hrv") return caps.hrv !== false;
     if (key === "bb") return caps.body_battery !== false;
     if (key === "stress") return caps.stress !== false;
@@ -262,7 +255,7 @@
   }
   // Seçimi desteklenenlerle sınırlar, Horizon'da halkadaki verileri hariç tutar, eksikse hedef sayıya (4–6) tamamlar.
   function fitVitals(list, horizonMode = false, excludeRings = null, minCount = 4) {
-    const maxCount = window.VitalArcFresh?.active() ? 6 : 4;
+    const maxCount = 6;
     const target = Math.min(maxCount, Math.max(4, Number(minCount) || 4));
     const ex = horizonMode ? new Set(Array.isArray(excludeRings) ? excludeRings : getUfukRings()) : null;
     const out = (Array.isArray(list) ? list : [])
@@ -289,7 +282,7 @@
     const rings = isUfuk() ? getUfukRings(s) : UFUK_DEFAULT_RINGS.slice();
     const favorites = isUfuk()
       ? (Array.isArray(l?.ufuk_vitals) && l.ufuk_vitals.length ? l.ufuk_vitals : null)
-      : ((window.VitalArcFresh?.active() && l?.fresh_vitals) || l?.vitals);
+      : (l?.fresh_vitals || l?.vitals);
     return {
       preset: l?.preset || null,
       sizes: cleanSizes(l?.sizes),
@@ -543,12 +536,8 @@
     if (!restore && value && isUfuk()) {
       const rings = cleanRings(value.rings || getUfukRings());
       value = { ...value, ufuk_rings: rings, ufuk_vitals: fitVitals(value.vitals, true, rings, value.vitals?.length), fresh_vitals: layout(settings())?.fresh_vitals ?? null, vitals: layout(settings())?.vitals ?? null };
-    } else if (!restore && value && window.VitalArcFresh?.active()) {
-      value = { ...value, fresh_vitals: value.vitals, vitals: layout(settings())?.vitals ?? null, ...(layout(settings())?.ufuk_vitals ? { ufuk_vitals: layout(settings()).ufuk_vitals } : {}), ...(layout(settings())?.ufuk_rings ? { ufuk_rings: layout(settings()).ufuk_rings } : {}) };
     } else if (!restore && value) {
-      if (layout(settings())?.fresh_vitals) value = { ...value, fresh_vitals: layout(settings()).fresh_vitals };
-      if (layout(settings())?.ufuk_vitals) value = { ...value, ufuk_vitals: layout(settings()).ufuk_vitals };
-      if (layout(settings())?.ufuk_rings) value = { ...value, ufuk_rings: layout(settings()).ufuk_rings };
+      value = { ...value, fresh_vitals: value.vitals, vitals: layout(settings())?.vitals ?? null, ...(layout(settings())?.ufuk_vitals ? { ufuk_vitals: layout(settings()).ufuk_vitals } : {}), ...(layout(settings())?.ufuk_rings ? { ufuk_rings: layout(settings()).ufuk_rings } : {}) };
     }
     const { error } = await sb.from("athlete_settings").update({ home_layout: value }).eq("user_id", uid);
     if (error) throw new Error(error.message || "Kaydedilemedi.");
@@ -565,7 +554,7 @@
   }
 
   async function pinVital(key) {
-    if (!window.VitalArcFresh?.active() || !VIT_KEYS.includes(key)) return;
+    if (!VIT_KEYS.includes(key)) return;
     const d = currentDraft();
     const prev = settings()?.home_layout ?? null;
     const uid = C().getAuth?.()?.userId;
@@ -759,7 +748,6 @@
   // dönüşür; tutamaçla (⠿) sürükle-bırak, göz ile gizle/göster, Bitti ile kaydet. Kart içi dokunmalar bu sırada kapalı.
   // Kütüphane yok: Pointer Events (dokunmatik + fare aynı kod). Titreşim: Capacitor Haptics varsa, yoksa navigator.vibrate.
   // U+FE0E: emoji yerine düz metin simgesi (Android'de renkli emojiye dönüşmesin).
-  const ICONS = { readiness: "◎\uFE0E", steps: "✓\uFE0E", finding: "✦\uFE0E", widgets: "▦\uFE0E", goal: "◇\uFE0E", biometrics: "▤\uFE0E", cycle: "◐\uFE0E", immunity: "✚\uFE0E", weather: "☁\uFE0E", lab: "♥\uFE0E" };
   let _edit = null; // { order, hidden, vitals, preset }
   let _closeTimer = null;
 
@@ -790,14 +778,12 @@
   }
 
   // v379 — Üst panel anahtarı (Tam / Sade); sürüklenen listenin dışında durur.
-  function ribbonRow(fresh) {
+  function ribbonRow() {
     const compact = _edit.ribbon === "compact";
     const btn = `<button type="button" class="hle-eye" data-hle-act="ribbon" aria-pressed="${compact}" aria-label="Üst panel: ${compact ? "Sade" : "Tam"}">${compact ? "Sade" : "Tam"}</button>`;
     const sub = compact ? "Yalnız başlık, zil ve profil" : "Hava, saat ve konum görünür";
-    if (fresh) return `<div class="hle-strip hle-ribbon"><div class="hle-title"><strong>Üst panel</strong></div>
+    return `<div class="hle-strip hle-ribbon"><div class="hle-title"><strong>Üst panel</strong></div>
       <div class="hle-preview">${sub}</div><div class="hle-tools">${btn}</div></div>`;
-    return `<div class="hle-strip hle-ribbon"><span class="hle-ico" aria-hidden="true">▭\uFE0E</span>
-      <span class="hle-name">Üst panel <small>${sub}</small></span>${btn}</div>`;
   }
 
   function freshEditor() {
@@ -854,45 +840,14 @@
     return `<div class="hle-panel hle-fresh" role="dialog" aria-label="Ana sayfam">
       <div class="hle-head"><strong>Ana sayfam</strong><button type="button" data-hle-act="cancel">Vazgeç</button></div>
       <div class="hle-tabs">${Object.entries(tabs).map(([key,title])=>`<button type="button" data-hle-act="page" data-pane="${key}" aria-pressed="${pane===key}">${title}</button>`).join("")}</div>
-      ${pane==="cards"?`${ribbonRow(true)}<ul class="hle-list" id="hle-list">${cards}</ul>`:`<div class="hle-list">${sheetHtml(_edit,pane)}</div>`}
+      ${pane==="cards"?`${ribbonRow()}<ul class="hle-list" id="hle-list">${cards}</ul>`:`<div class="hle-list">${sheetHtml(_edit,pane)}</div>`}
       <button type="button" class="btn btn-primary" data-hle-act="done" ${_edit.vitals.length<4?"disabled":""}>${isUfuk() && pane === "metrics" ? "Kaydet ve Bugün'e dön" : "Kaydet ve gör"}</button></div>`;
   }
 
   function editHtml() {
-    if (window.VitalArcFresh?.active()) return freshEditor();
-    const s = settings();
-    const prof = autoProfile();
-    const strips = _edit.order
-      .filter((k) => sectionAvailable(k, s, prof))
-      .map((k) => {
-        const sec = SECTIONS.find((x) => x.key === k);
-        const off = _edit.hidden.includes(k);
-        return `<li class="hle-strip${off ? " is-off" : ""}${sec.locked ? " is-locked" : ""}" data-hle-key="${esc(k)}">
-          <span class="hle-ico" aria-hidden="true">${esc(ICONS[k] || "•")}</span>
-          <span class="hle-name">${esc(sec.label)}</span>
-          ${
-            SIZES[k] && !off
-              ? `<button type="button" class="hle-size" data-hle-act="size" data-hle-key="${esc(k)}" aria-label="Kart boyutu: ${esc(SIZE_LABEL[_edit.sizes[k] || "m"])}">${esc(SIZE_LABEL[_edit.sizes[k] || "m"])}</button>`
-              : ""
-          }
-          <button type="button" class="hle-eye" data-hle-act="toggle" data-hle-key="${esc(k)}" ${sec.locked ? "disabled" : ""} aria-label="${sec.locked ? "Sabit bölüm" : off ? "Göster" : "Gizle"}">${sec.locked ? "sabit" : off ? "Gizli" : "Açık"}</button>
-          <span class="hle-handle" data-hle-handle="1" aria-label="Sürükle" role="button" tabindex="-1">⠿</span>
-        </li>`;
-      })
-      .join("");
-    return `<div class="hle-panel" role="dialog" aria-label="Ana sayfa düzenleme modu">
-      <div class="hle-head">
-        <div><strong>Ana sayfamı düzenle</strong><p>Sıralamak için ⠿ tutamacından sürükle. Gizlemek için “Açık”, boyut için “Normal” düğmesine dokun.</p></div>
-        <button type="button" class="btn btn-primary btn-sm" data-hle-act="done">Bitti</button>
-      </div>
-      ${ribbonRow(false)}
-      <ul class="hle-list" id="hle-list">${strips}</ul>
-      <div class="hle-foot">
-        <button type="button" class="btn btn-sm" data-hle-act="more">${window.VitalArcFresh?.active() ? "Hazır düzenler ve kısayollar" : "Hazır düzenler ve metrikler"}</button>
-        <button type="button" class="btn btn-sm" data-hle-act="cancel">Vazgeç</button>
-      </div>
-    </div>`;
+    return freshEditor();
   }
+
 
   function openEdit(initialPane = "cards") {
     if (!enabled()) return;
@@ -964,17 +919,16 @@
   }
 
   async function doneEdit() {
-    const fresh = window.VitalArcFresh?.active();
-    if (fresh && _edit.vitals.length<4) return C().toast?.("En az 4 ölçüm seç.");
+    if (_edit.vitals.length<4) return C().toast?.("En az 4 ölçüm seç.");
     if (!_edit.vitals.length) return C().toast?.("En az bir ölçüm seç.");
     const value = {
       v: 1,
-      preset: fresh ? _edit.preset : null,
+      preset: _edit.preset,
       order: _edit.order,
       hidden: _edit.hidden,
       rings: isUfuk() ? cleanRings(_edit.rings || getUfukRings()) : undefined,
       vitals: _edit.vitals,
-      widgets: fresh ? _edit.widgets : Array.isArray(layout(settings())?.widgets) ? layout(settings()).widgets : null,
+      widgets: _edit.widgets,
       sizes: cleanSizes(_edit.sizes),
       ribbon: _edit.ribbon || null,
       updated_at: new Date().toISOString(),
@@ -1124,10 +1078,8 @@
     else if (act === "more") {
       const draft = _edit;
       closeEdit();
-      if (window.VitalArcFresh?.active()) {
-        _draft = { ...currentDraft(), ...draft };
-        redraw();
-      } else open();
+      _draft = { ...currentDraft(), ...draft };
+      redraw();
     } else if (act === "size") {
       const k = b.getAttribute("data-hle-key");
       const opts = SIZES[k] || ["m"];

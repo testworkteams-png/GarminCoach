@@ -51,15 +51,6 @@
     saveMap(D, m);
   }
 
-  const expandKey = (D) => `va_ts_open:${D.userId || "anon"}:${D.today}`;
-  function expandedToday(D) {
-    try {
-      return localStorage.getItem(expandKey(D)) === "1";
-    } catch (_) {
-      return false;
-    }
-  }
-
   let pulledKey = "";
   let pulling = null;
   function pull(D) {
@@ -183,7 +174,7 @@
       }
       const prog = goalMin && min > 0 ? { min, goal: goalMin } : null;
       const src = manualMin > 0 && manualMin >= min ? "ELLE" : watch;
-      steps.push({ id: "train", title, why, src, done, partial, auto: true, prog, open: !goalMin && window.VitalArcFresh?.active() ? "readiness" : "train", add: !done, goal: goalMin, min });
+      steps.push({ id: "train", title, why, src, done, partial, auto: true, prog, open: !goalMin ? "readiness" : "train", add: !done, goal: goalMin, min });
     }
 
     // 2) İlaç dozları — v262: birden çok bekleyen doz tek adımda alt satırlar olarak (her biri ayrı işaretlenir)
@@ -268,22 +259,8 @@
     }
     const doneN = steps.reduce((t, s) => t + (s.done ? 1 : s.partial ? 0.5 : 0), 0); // v277 — kısmen = yarım
     card.classList.remove("hidden");
-    // v292 — Hepsi tamamsa kart tek satıra küçülür (yerinde kalır); "Aç" o gün için tam haline döndürür.
-    // Bir adımın işareti kaldırılınca kendiliğinden tam hale döner.
-    const fresh = window.VitalArcFresh?.active();
-    const ufuk = fresh && isUfuk();
-    const compact = !fresh && doneN === steps.length && !expandedToday(D);
-    card.classList.toggle("is-compact", compact);
-    if (compact) {
-      const SHORT = { med: "ilaçlar", bp: "tansiyon", sleep: "erken yatış", walk: "yürüyüş", water: "su" };
-      const parts = steps.map((s) => (s.id === "train" ? (s.prog ? `${s.prog.min} dk antrenman` : "dinlenme") : s.short || SHORT[s.id] || s.title));
-      card.innerHTML = `<div class="ts-compact">
-          <span class="ts-compact-ok" aria-hidden="true">${TICK}</span>
-          <span class="ts-compact-txt"><strong>Bugünün ${steps.length} adımı tamam</strong> · ${esc(parts.join(" · "))}</span>
-          <button type="button" class="va-df-btn" data-ts-expand aria-label="Bugün için adımları aç">Aç</button>
-        </div>`;
-      return;
-    }
+    const ufuk = isUfuk();
+    card.classList.remove("is-compact");
     const renderStep = (s, i) => s.open === "readiness" ? `<div class="ts-step${s.done ? " is-done" : ""}">
             <button type="button" class="ts-body ts-rest" data-ts-open="${i}">
               <strong>Dinlen</strong><span class="plan-dose">Hazırlık puanını incele ›</span>
@@ -380,24 +357,21 @@
         <span class="hh-attn-label mono">BUGÜN İÇİN ${steps.length} ADIM</span>
         <span class="ts-head-end">
           <span class="ts-count mono">${String(doneN).replace(".", ",")}/${steps.length}</span>
-          ${!fresh && doneN === steps.length ? `<button type="button" class="va-df-btn" data-ts-collapse aria-label="Bugün için adımları küçült">Küçült</button>` : ""}
         </span>
       </div>
       ${steps.map(renderStep).join("")}`;
-    if (fresh) {
-      const full = card.classList.contains("plan-open");
-      const allDone = doneN === steps.length;
-      const finding = document.getElementById("home-finding-card");
-      const available = !finding.classList.contains("hidden") && !finding.classList.contains("hl-off");
-      if (!available) card.classList.remove("finding-open");
-      card.insertAdjacentHTML("beforeend", `
-        ${allDone ? '<b class="plan-complete">Bugünün planı tamamlandı</b>' : ""}
-        <div class="plan-tools">
-          <button type="button" data-plan="list" aria-expanded="${full}">${full ? "Küçült" : "Planım"} · ${String(doneN).replace(".", ",")}/${steps.length}</button>
-          ${available ? `<button type="button" data-plan="finding" aria-controls="home-finding-card" aria-expanded="${card.classList.contains("finding-open")}">Bulgu</button>` : ""}
-          ${window.VitalArcPlan.can("daily_ai") ? '<button type="button" data-plan="ai">YZ özeti</button>' : ""}
-        </div>`);
-    }
+    const full = card.classList.contains("plan-open");
+    const allDone = doneN === steps.length;
+    const finding = document.getElementById("home-finding-card");
+    const available = !finding.classList.contains("hidden") && !finding.classList.contains("hl-off");
+    if (!available) card.classList.remove("finding-open");
+    card.insertAdjacentHTML("beforeend", `
+      ${allDone ? '<b class="plan-complete">Bugünün planı tamamlandı</b>' : ""}
+      <div class="plan-tools">
+        <button type="button" data-plan="list" aria-expanded="${full}">${full ? "Küçült" : "Planım"} · ${String(doneN).replace(".", ",")}/${steps.length}</button>
+        ${available ? `<button type="button" data-plan="finding" aria-controls="home-finding-card" aria-expanded="${card.classList.contains("finding-open")}">Bulgu</button>` : ""}
+        ${window.VitalArcPlan.can("daily_ai") ? '<button type="button" data-plan="ai">YZ özeti</button>' : ""}
+      </div>`);
   }
 
   // v285 — günün sonucu Supabase'e (daily_step_outcomes); yalnız değiştiğinde yazılır, günün son yazımı o günün sonucudur.
@@ -476,7 +450,7 @@
     const t = ev.target;
     if (!t?.closest?.("#home-today-steps")) return;
     const tool = t.closest("[data-plan]");
-    if (tool && window.VitalArcFresh?.active()) {
+    if (tool) {
       const card = tool.closest("#home-today-steps");
       if (tool.dataset.plan === "ai") {
         if (!window.VitalArcPlan.can("daily_ai")) return;
@@ -509,22 +483,6 @@
         d.disabled = true;
         Promise.resolve(window.GarminMeds?.markToday?.(dose.id, dose.slot)).finally(render);
       }
-      return;
-    }
-    if (t.closest("[data-ts-expand]")) {
-      const D = window.getTodayStepsData?.() || {};
-      try {
-        localStorage.setItem(expandKey(D), "1");
-      } catch (_) {}
-      render();
-      return;
-    }
-    if (t.closest("[data-ts-collapse]")) {
-      const D = window.getTodayStepsData?.() || {};
-      try {
-        localStorage.removeItem(expandKey(D));
-      } catch (_) {}
-      render();
       return;
     }
     if (t.closest("[data-ts-add]")) {

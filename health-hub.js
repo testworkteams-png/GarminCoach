@@ -235,7 +235,7 @@
       {
         name: "Kan tahlilleri",
         badges: [],
-        value: labs.reportCount ? (labs.abnormal?.length ? `${labs.abnormal.length} sınır dışı` : window.VitalArcFresh?.active() ? "Sonuçlar" : "Normal") : "--",
+        value: labs.reportCount ? (labs.abnormal?.length ? `${labs.abnormal.length} sınır dışı` : "Sonuçlar") : "--",
         state: labs.reportCount ? `${labs.reportCount} rapor · son ${fmtDay(labs.latestDate)}` : "PDF veya fotoğraf yükle",
         color: labs.abnormal?.length ? "var(--amber)" : labs.reportCount ? "var(--text-secondary)" : "var(--text-muted)",
         action: "labs",
@@ -285,20 +285,13 @@
     if (!root) return;
     // Özet paneli gizliyken çizme; Sağlık sekmesi veya Özet açılınca yeniden çağrılır.
     if (document.getElementById("health-panel-overview")?.classList.contains("hidden")) return;
-    const isFresh = Boolean(window.VitalArcFresh?.active());
-    if (isFresh) VitalArcHealthDetail.grid();
+    VitalArcHealthDetail.grid();
     const m = buildModel();
-    root.innerHTML = isFresh
-      ? attentionHtml(m.attention) +
-        groupHtml(
-          "Takip ve raporlar",
-          [m.heart[1], m.labRows[0], m.sleep[1], m.sleep[2], m.bodyRows[1]].filter(Boolean)
-        )
-      : attentionHtml(m.attention) +
-        groupHtml("Kalp ve dolaşım", m.heart) +
-        groupHtml("Uyku ve toparlanma", m.sleep) +
-        groupHtml("Vücut", m.bodyRows) +
-        groupHtml("Tahlil ve ilaç", m.labRows);
+    root.innerHTML = attentionHtml(m.attention) +
+      groupHtml(
+        "Takip ve raporlar",
+        [m.heart[1], m.labRows[0], m.sleep[1], m.sleep[2], m.bodyRows[1]].filter(Boolean)
+      );
   }
 
   // v221/v222 — Özet'ten açılan ekrandan tek dokunuşla geri dönüş (Sağlık ve Antrenman ortak): altta "‹ … özeti"
@@ -356,7 +349,7 @@
     const btn = ev.target?.closest?.("[data-hh-open]");
     if (!btn || !btn.closest("#hh-root")) return;
     const kind = btn.getAttribute("data-hh-open");
-    if (VitalArcFresh.active() && VitalArcHealthDetail.open(kind)) return;
+    if (VitalArcHealthDetail.open(kind)) return;
     const fn = ACTIONS[kind];
     if (typeof fn !== "function") return;
     ReturnPill.remember();

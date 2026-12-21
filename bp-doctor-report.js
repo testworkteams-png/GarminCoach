@@ -194,7 +194,7 @@
         .join("");
     const mRow = cells("M");
     const eRow = cells("E");
-    const task = window.VitalArcFresh?.active() && days.includes(today) && !finished ?
+    const task = days.includes(today) && !finished ?
       ["M","E"].map(slot=>{
         const n = rows.filter(x=>x.day===today && x.slot===slot).length;
         const state = cellState(today,slot,n,now);
@@ -851,7 +851,7 @@
   // ---- Rapor akışı ----
   function openPeriodPicker() {
     const plan = loadPlan();
-    const sources = window.VitalArcFresh?.active() ? [...new Set(allReadings().map(x=>C().bpDevice(x.r).long))] : [];
+    const sources = [...new Set(allReadings().map(x=>C().bpDevice(x.r).long))];
     const opts = [...(plan ? ["plan"] : []), "7", "30", "90", "all"];
     const sub = {
       plan: "Sabah-akşam plan ölçümleri, günlük tablo",
@@ -876,10 +876,10 @@
         <div class="ecg-sheet-kicker mono">Doktor raporu</div>
         <div class="ecg-sheet-title">Hangi dönemin raporu?</div>
       </div></div>
-      ${window.VitalArcFresh?.active() ? `<div class="fm-card" id="fh-pdf">
+      <div class="fm-card" id="fh-pdf">
         <label>Kaynak<select id="fh-device"><option value="">Tüm kaynaklar</option>${sources.map(name=>`<option>${esc(name)}</option>`).join("")}</select></label>
         <label><input type="checkbox" id="fh-times"> Saatli listeyi ekle</label>
-        <p>Sayılar yüklü ölçümleri gösterir. Seçilen dönem rapor hazırlanırken yeniden okunur.</p></div>` : ""}
+        <p>Sayılar yüklü ölçümleri gösterir. Seçilen dönem rapor hazırlanırken yeniden okunur.</p></div>
       <div class="bpdoc-periods">${rows}</div>
       <div class="ecg-sheet-note">Kesin ev ölçümü değerlendirmesi için hekimler 7 günlük sabah-akşam planını ister; uzun dönem raporu genel eğilimi gösterir.</div>
       <div class="ecg-sheet-actions"><button type="button" class="btn btn-sm" data-ecg-act="close">Vazgeç</button></div>`);
@@ -889,7 +889,6 @@
     if (_busy) return;
     _busy = true;
     const auth = C().getAuth();
-    const fresh = window.VitalArcFresh?.active();
     const source = document.getElementById("fh-device")?.value;
     const timed = document.getElementById("fh-times")?.checked;
     C().openSheet?.(`<div class="ecg-sheet-head"><div>
@@ -898,12 +897,12 @@
       </div></div>
       <div class="ecg-loading"><span class="ecg-pulse-line" aria-hidden="true"></span></div>`);
     try {
-      const readings = fresh ? allReadings(await readHealthRows("blood_pressure_logs",uid())).filter(x=>!source || C().bpDevice(x.r).long===source) : undefined;
+      const readings = allReadings(await readHealthRows("blood_pressure_logs",uid())).filter(x=>!source || C().bpDevice(x.r).long===source);
       const data = buildReportData(period,readings);
-      if (fresh && !data.rows.length) throw Error("Bu dönem ve kaynak için ölçüm yok.");
+      if (!data.rows.length) throw Error("Bu dönem ve kaynak için ölçüm yok.");
       const cv = await drawReport(data);
       const dataUrl = cv.toDataURL("image/jpeg", 0.9);
-      if (auth !== C().getAuth() || fresh !== window.VitalArcFresh?.active()) return;
+      if (auth !== C().getAuth()) return;
       const pages = [{bytes:dataUrlToBytes(dataUrl),w:PW,h:PH}];
       if (timed) {
         const g = cv.getContext("2d");

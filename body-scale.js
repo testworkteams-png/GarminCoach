@@ -32,7 +32,7 @@
   };
 
   let _ufukScaleTab = "status";
-  const isUfukScale = () => Boolean(window.VitalArcFresh?.active() && document.documentElement.hasAttribute("data-ufuk"));
+  const isUfukScale = () => document.documentElement.hasAttribute("data-ufuk");
 
   const TR_DATE_SHORT_FMT = new Intl.DateTimeFormat("tr-TR", {
     timeZone: "Europe/Istanbul",
@@ -1573,7 +1573,7 @@
   function closeQuickAddSheet() {
     const sheet = document.getElementById("quick-add-sheet");
     if (sheet) sheet.classList.remove("open");
-    if (window.VitalArcFresh?.active()) document.getElementById("fm-water").open = false;
+    document.getElementById("fm-water").open = false;
   }
 
   function openScaleModal(prefill, source, photoTime = null) {

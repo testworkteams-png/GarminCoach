@@ -398,14 +398,13 @@
         st.logs = st.logs.filter((l) => l.id !== existing.id);
       } else {
         const med = st.meds.find(m=>m.id===medId);
-        const fresh = window.VitalArcFresh?.active();
-        if (fresh && (!med || (slot==="PRN" ? !med.as_needed : !isMedScheduledOn(med,date) || !slotsOf(med).includes(slot)))) {
+        if ((!med || (slot==="PRN" ? !med.as_needed : !isMedScheduledOn(med,date) || !slotsOf(med).includes(slot)))) {
           return toast("Plan değişti. Güncel saati kontrol et.");
         }
         const { data, error } = await st.sb
           .from("medication_logs")
           .insert({ user_id: st.auth.userId, medication_id: medId, log_date: date, time_slot: slot,
-            ...(fresh ? {dose_snapshot:doseAt(med,slot) || null} : {}) })
+            dose_snapshot:doseAt(med,slot) || null })
           .select()
           .single();
         if (error) return toast("Kaydedilemedi: " + error.message);

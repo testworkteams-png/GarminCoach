@@ -29,7 +29,7 @@
   const _pendingReads = new Map();
 
   function isUfuk() {
-    return Boolean(window.VitalArcFresh?.active() && document.documentElement.hasAttribute("data-ufuk"));
+    return document.documentElement.hasAttribute("data-ufuk");
   }
 
   function detectedBpDevice() {
@@ -406,7 +406,7 @@
         </div>
       </div>
       <div class="st-status-note" style="margin-top:6px;">${note}</div>`;
-    if (window.VitalArcFresh?.active() && canPrimary && canSecondary) {
+    if (canPrimary && canSecondary) {
       const first = box.querySelector("#sel-hc-source");
       const second = box.querySelector("#sel-hc-source-2");
       const apply = document.createElement("button");
@@ -702,14 +702,12 @@
       badgeEl.className = badgeCls;
     }
     if (hintEl) {
-      if (window.VitalArcFresh?.active()) {
-        const next = !nativeOk ? "Android uygulamasından aç" : !st.has_core_permissions ? badgeTxt :
-          hasMissingPerm ? missingLabel :
-          st.last_bg_sync_error ? "Bağlantıyı kontrol et" : "İzinler açık";
-        hintHtml = `<strong>${esc(next)}</strong><details><summary>Veri yolu</summary>
-          Saat → saat uygulaması → Health Connect → VitalArc<br>${hintHtml}
-          ${nativeOk ? '<button class="btn" type="button" data-hcd-act="open">Ölçümleri kontrol et</button>' : ""}</details>`;
-      }
+      const next = !nativeOk ? "Android uygulamasından aç" : !st.has_core_permissions ? badgeTxt :
+        hasMissingPerm ? missingLabel :
+        st.last_bg_sync_error ? "Bağlantıyı kontrol et" : "İzinler açık";
+      hintHtml = `<strong>${esc(next)}</strong><details><summary>Veri yolu</summary>
+        Saat → saat uygulaması → Health Connect → VitalArc<br>${hintHtml}
+        ${nativeOk ? '<button class="btn" type="button" data-hcd-act="open">Ölçümleri kontrol et</button>' : ""}</details>`;
       hintEl.innerHTML = hintHtml;
       hintEl.dataset.state = hasMissingPerm ? "warn" : st.has_core_permissions || integ?.connection_status === "CONNECTED" ? "ok" : nativeOk ? "warn" : "idle";
     }
