@@ -18398,9 +18398,8 @@ html[data-theme="weather_sunny"] .va-hw-tile:where(:not(.va-ribbon-dark, .va-rib
 .me-version-update { font: inherit; color: var(--accent, var(--amber)); background: transparent; border: 1px solid currentColor; border-radius: 999px; padding: 8px 14px; min-height: 40px; cursor: pointer; }
 .me-version-update:disabled { opacity: .6; cursor: default; }
 .me-hit-flash { outline: 2px solid var(--accent, var(--amber)); outline-offset: 4px; border-radius: 6px; transition: outline-color 0.3s; }
-/* v381 — Sen → Geri bildirim. Profesyonel'de yalnız satıra dokununca açılır; Fresh'te bölüm sayfası. */
+/* v381 — Sen → Geri bildirim bölüm sayfası. */
 #me-feedback { margin: 18px 0; }
-html:not([data-family="fresh"]) #me-feedback:not(.me-current) { display: none; }
 #me-fb-text { display: block; width: 100%; box-sizing: border-box; min-height: 132px; padding: 12px; font: inherit; font-size: 15px; line-height: 1.45; resize: vertical; }
 .me-fb-count { margin: 4px 2px 10px; text-align: right; font-size: 11.5px; color: var(--text-muted); }
 #me-fb-send:disabled { opacity: .55; cursor: default; }

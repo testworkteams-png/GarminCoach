@@ -221,7 +221,7 @@
           : brand === "garmin"
           ? "Garmin saatin bağlıysa verilerin her açılışta eşitlenir; değilse Ayarlar'dan Garmin anahtarını ekleyebilirsin."
           : "";
-    const vitalLbl = { sleep: "Uyku", hrv: "HRV", hr: "Dinlenik nabız", bb: window.VitalArcFresh?.active?.() ? "Vital Enerji" : "Body Battery", stress: "Stres", today_live: "Adım", resp_spo2: "Solunum & SpO₂" };
+    const vitalLbl = { sleep: "Uyku", hrv: "HRV", hr: "Dinlenik nabız", bb: "Vital Enerji", stress: "Stres", today_live: "Adım", resp_spo2: "Solunum & SpO₂" };
     const caps = window.GarminProfile?.getModelCapabilities?.(brand, s.device_model) || {};
     const vitals = (preview?.vitalKeys || [])
       .filter((k) => {

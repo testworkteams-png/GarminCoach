@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" data-family="fresh" data-ufuk>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -515,9 +515,9 @@
         <div class="card home-bars-card home-bars-accordion" id="home-bars-card">
           <div class="home-bars-acc-head">
             <button type="button" class="home-bars-acc-toggle" id="home-bars-acc-toggle" data-on-click="toggleHomeBarsAccordion()" aria-expanded="false" aria-controls="home-bars-acc-body">
-              <span class="card-title"><span class="pro-only">Biyometri</span><span class="fresh-only" id="fresh-measures">Ölçümler</span><span class="ufuk-only ufuk-measures-count" id="ufuk-measures-count" hidden></span></span>
+              <span class="card-title"><span class="fresh-only" id="fresh-measures">Ölçümler</span><span class="ufuk-only ufuk-measures-count" id="ufuk-measures-count" hidden></span></span>
               <span class="home-bars-acc-right">
-                <span class="fresh-only">Tümü</span><span class="home-bars-count-pill pro-only">12 metrik</span>
+                <span class="fresh-only">Tümü</span>
                 <span class="home-bars-acc-chevron" aria-hidden="true"></span>
               </span>
             </button>
@@ -1016,8 +1016,8 @@
           <div class="card mt-18">
             <div class="card-header">
               <div>
-                <div class="card-title"><span class="pro-only">Sabah Hazırlık &amp; Body Battery Halkası</span><span class="fresh-only">Sabah Hazırlık &amp; Vital Enerji Halkası</span></div>
-                <div class="card-sub"><span class="pro-only">%30 Body Battery</span><span class="fresh-only">%30 Vital Enerji</span> + %30 Uyku + %25 Gece HRV + %15 RHR</div>
+                <div class="card-title"><span class="fresh-only">Sabah Hazırlık &amp; Vital Enerji Halkası</span></div>
+                <div class="card-sub"><span class="fresh-only">%30 Vital Enerji</span> + %30 Uyku + %25 Gece HRV + %15 RHR</div>
               </div>
               <span class="badge badge-ok" id="readiness-badge">--</span>
             </div>
@@ -1033,7 +1033,7 @@
                   <div class="dual-ring-center">
                     <div class="dual-ring-score mono" id="readiness-score">--</div>
                     <div class="dual-ring-sub" id="readiness-status-label">Optimal</div>
-                    <div class="dual-ring-bb mono" id="bb-ring-label">BB --</div>
+                    <div class="dual-ring-bb mono" id="bb-ring-label">VE --</div>
                   </div>
                 </div>
                 <svg class="ring-connectors-svg" viewBox="0 0 34 174" aria-hidden="true">
@@ -1059,7 +1059,7 @@
                   <div class="ring-legend-item" id="ring-legend-card-bb">
                     <span class="ring-legend-dot" id="ring-legend-dot-bb" style="background:#5b9bd5;"></span>
                     <div class="ring-legend-body">
-                      <div class="ring-legend-title"><span class="pro-only">İç Halka · Body Battery</span><span class="fresh-only">İç Halka · Vital Enerji</span> <strong class="mono" id="ring-legend-val-bb">--/100</strong></div>
+                      <div class="ring-legend-title"><span class="fresh-only">İç Halka · Vital Enerji</span> <strong class="mono" id="ring-legend-val-bb">--/100</strong></div>
                       <div class="ring-legend-desc">Sabah en yüksek enerji rezervi</div>
                     </div>
                   </div>
@@ -1123,7 +1123,7 @@
               </div>
               <div class="chip-group">
                 <button type="button" class="chip active" data-on-click="applyCustomPreset('hrv_nightly_avg', 'sleep_stress_avg', this)">HRV vs Uyku Stresi</button>
-                <button type="button" class="chip" data-on-click="applyCustomPreset('body_battery_max', 'active_kilocalories', this)"><span class="pro-only">BB vs Aktif Kalori</span><span class="fresh-only">Vital Enerji vs Aktif Kalori</span></button>
+                <button type="button" class="chip" data-on-click="applyCustomPreset('body_battery_max', 'active_kilocalories', this)"><span class="fresh-only">Vital Enerji vs Aktif Kalori</span></button>
                 <button type="button" class="chip" data-on-click="applyCustomPreset('readiness_score', 'rhr', this)">Hazırlık vs RHR</button>
               </div>
             </div>
@@ -1133,7 +1133,7 @@
                 <select id="custom-x1" class="builder-select" data-on-change="renderCustomCompareChart()">
                   <option value="hrv_nightly_avg" selected>Kalp Dengesi · HRV (puan)</option>
                   <option value="readiness_score">Sabah Hazırlık Skoru</option>
-                  <option value="body_battery_max">Body Battery Maks</option>
+                  <option value="body_battery_max">Vital Enerji Maks</option>
                   <option value="sleep_score">Uyku Skoru</option>
                   <option value="sleep_hours">Uyku Süresi (saat)</option>
                   <option value="steps">Günlük Adım</option>
@@ -1149,7 +1149,7 @@
                   <option value="sleep_stress_avg" selected>Uyku Stresi</option>
                   <option value="hrv_nightly_avg">Kalp Dengesi · HRV (puan)</option>
                   <option value="readiness_score">Sabah Hazırlık Skoru</option>
-                  <option value="body_battery_max">Body Battery Maks</option>
+                  <option value="body_battery_max">Vital Enerji Maks</option>
                   <option value="sleep_score">Uyku Skoru</option>
                   <option value="sleep_hours">Uyku Süresi (saat)</option>
                   <option value="steps">Günlük Adım</option>
@@ -1696,7 +1696,7 @@
                   <div class="toggle-row">
                     <div class="st-toggle-copy">
                       <div class="st-toggle-title">Tema</div>
-                      <div class="st-toggle-sub">Otomatik, telefonunun açık/koyu ayarını izler. <span class="pro-only">Üst şerit her temada aynı kalır.</span><span class="fresh-only">Üst şerit açık ve koyu görünüme uyum sağlar.</span></div>
+                      <div class="st-toggle-sub">Otomatik, telefonunun açık/koyu ayarını izler. <span class="fresh-only">Üst şerit açık ve koyu görünüme uyum sağlar.</span></div>
                     </div>
                     <div class="st-seg" role="group" aria-label="Tema">
                       <button type="button" class="st-seg-btn" data-appearance="auto" aria-pressed="false">Otomatik</button>
@@ -1748,7 +1748,7 @@
                 <summary class="st-disclosure-sum">
                   <div class="st-disclosure-copy">
                     <span class="st-disclosure-title">Atmosfer önizlemesi</span>
-                    <span class="st-disclosure-meta mono"><span class="pro-only">17</span><span class="fresh-only">18</span> sahne</span>
+                    <span class="st-disclosure-meta mono"><span class="fresh-only">18</span> sahne</span>
                   </div>
                   <svg class="st-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
                 </summary>
@@ -2785,7 +2785,7 @@
           <button type="button" class="ufuk-only" data-ufuk-target="st-location-card"><i data-me-icon="temp"></i><span class="ufuk-copy">Konum ve hava<small>Şehir ve konum tercihleri</small></span><span aria-hidden="true">›</span></button>
           <button type="button" class="ufuk-only" data-ufuk-target="st-thresholds-acc"><i data-me-icon="hr"></i><span class="ufuk-copy">Uyarı eşikleri<small>Dinlenik nabız ve HRV</small></span><span aria-hidden="true">›</span></button>
         </div>
-        <h3 data-me-pane="reports" class="me-group-title"><span class="pro-only">Raporlar</span><span class="fresh-only">Raporlar ve kayıtlar</span></h3>
+        <h3 data-me-pane="reports" class="me-group-title"><span class="fresh-only">Raporlar ve kayıtlar</span></h3>
         <div class="me-report-grid" data-me-pane="reports" id="me-report-grid">
           <button type="button" class="me-report-tile" data-me-report="daily"><strong>Gün</strong><span id="me-rep-daily">bugün</span></button>
           <button type="button" class="me-report-tile" data-me-report="weekly"><strong>Hafta</strong><span id="me-rep-weekly">bu hafta</span></button>
@@ -2811,7 +2811,7 @@
           </button>
         </div>
 
-        <h3 class="me-group-title pro-only">Ayarlar</h3>
+        
         <label class="me-search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
           <input type="search" id="me-settings-search" placeholder="Ayarlarda ara" autocomplete="off" aria-label="Ayarlarda ara" />

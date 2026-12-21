@@ -14,14 +14,10 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
     const page = await browser.newPage({ reducedMotion: "reduce", serviceWorkers: "block", timezoneId: "Europe/Istanbul", viewport: { width: 390, height: 844 } });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    let enabled = false;
     await page.route("**/*", (route) => {
       const url = new URL(route.request().url());
       const file = url.pathname.slice(1);
       if (url.origin !== "https://local.test" || !/^(vendor\/)?[\w.-]+\.(js|css|html|svg|json|webp)$/.test(file) || !fs.existsSync(file)) return route.abort();
-      if (file === "fresh.js" && !enabled) {
-        return route.fulfill({ contentType: "application/javascript", body: fs.readFileSync(file, "utf8").replace("BETA_ENABLED = true", "BETA_ENABLED = false") });
-      }
       return route.fulfill({ path: file });
     });
     await page.goto("https://local.test/index.html");
@@ -32,32 +28,35 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       await VitalArcFresh.authenticate(state.auth);
       return VitalArcFresh.active();
     });
-    assert.equal(await owner(), false);
-    enabled = true;
-    await page.reload();
+    // v471 — Ufuk ağdan bağımsız: oturumsuz ekranda, çevrimdışı açılışta ve her üyede Ufuk. Tasarım ve beta satırı yalnız doğrulanmış sahipte.
     assert.equal(await page.evaluate(async () => {
-      localStorage.setItem("va_owner_family", "fresh");
-      for (const role of ["admin", "basic", "plus", "pro", null]) {
-        state.auth = { authenticated: !!role, userId: role, accessToken: "test" };
+      const root = document.documentElement;
+      const ufuk = () => root.dataset.family === "fresh" && root.hasAttribute("data-ufuk");
+      const rowsHidden = () => document.querySelector("#fresh-design-row").hidden && document.querySelector("#va-beta-channel-row").hidden;
+      if (!ufuk() || VitalArcFresh.active()) return "oturumsuz";
+      for (const role of ["admin", "basic", "plus", "pro"]) {
+        state.auth = { authenticated: true, userId: role, accessToken: "test" };
         sb.auth.getUser = async () => ({ data: { user: { id: role } } });
         state.settings = { role };
         await VitalArcFresh.authenticate(state.auth);
-        if (VitalArcFresh.active() || !document.querySelector("#fresh-picker").hidden) return false;
+        if (!VitalArcFresh.active() || !ufuk() || !rowsHidden() || document.querySelector("#fresh-picker").hidden) return "üye " + role;
       }
-      state.settings = null;
-      state.auth = { authenticated: true, userId: SCALE_EXPORT_OWNER_UID };
-      sb.auth.getUser = async () => ({ data: { user: { id: SCALE_EXPORT_OWNER_UID } } });
-      await VitalArcFresh.authenticate(state.auth);
-      if (VitalArcFresh.active() || !document.querySelector("#fresh-picker").hidden) return false;
-      state.auth.accessToken = "test";
+      state.auth = { authenticated: true, userId: SCALE_EXPORT_OWNER_UID, accessToken: "test" };
       sb.auth.getUser = async () => { throw Error("offline"); };
       await VitalArcFresh.authenticate(state.auth);
-      if (VitalArcFresh.active() || !document.querySelector("#fresh-picker").hidden) return false;
+      if (!VitalArcFresh.active() || !ufuk() || !document.querySelector("#va-beta-channel-row").hidden) return "çevrimdışı sahip";
       sb.auth.getUser = async () => ({ data: { user: { id: "other" } } });
       await VitalArcFresh.authenticate(state.auth);
-      return !VitalArcFresh.active();
-    }), true);
+      if (!ufuk() || !document.querySelector("#va-beta-channel-row").hidden) return "eşleşmeyen kimlik";
+      state.auth = { authenticated: false, userId: null, accessToken: null };
+      await VitalArcFresh.authenticate(state.auth);
+      VitalArcFresh.reset();
+      if (VitalArcFresh.active() || !ufuk()) return "çıkış";
+      state.settings = null;
+      return "ok";
+    }), "ok");
     assert(await owner());
+    assert.equal(await page.evaluate(() => document.querySelector("#va-beta-channel-row").hidden), false);
     assert(await page.evaluate(async () => {
       localStorage.setItem(VitalArcFresh.preference("family"), "professional");
       await VitalArcFresh.authenticate(state.auth);
@@ -766,7 +765,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       renderDashboard();
       check(!document.querySelector(".fresh-track"), "Eksik adım");
       VitalArcFresh.reset();
-      check(!VitalArcFresh.active() && document.querySelector("#fresh-picker").hidden, "Çıkış");
+      check(document.querySelector("#fresh-picker").hidden && document.documentElement.hasAttribute("data-ufuk"), "Çıkış");
     });
     await page.evaluate(async () => {
       let finish;
@@ -811,7 +810,8 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       const login=()=>VitalArcFresh.authenticate(state.auth);
       member.is_active=false;
       await login();
-      check(!VitalArcFresh.active() && document.getElementById("fresh-picker").hidden,"Pasif hesap");
+      // v471 — Profesyonel görünüm kalktı: pasif üye de Ufuk görür (oturum kapatma ayrı akışta).
+      check(VitalArcFresh.active() && document.documentElement.hasAttribute("data-ufuk") && document.getElementById("fresh-design-row").hidden,"Pasif hesap");
       member.is_active=true;
       member.feature_flags={};
       const memberPref = "va_fresh_" + member.user_id + "_family";
@@ -824,9 +824,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         document.querySelector('#fresh-picker [data-family="fresh"]').click();
         check(document.documentElement.hasAttribute("data-ufuk"),"Üye eski görünüme geçemez");
       }
-      member.is_active=false;
-      VitalArcFresh.checkAccess(member);
-      check(!VitalArcFresh.active() && document.getElementById("fresh-picker").hidden,"Pasif yetki geri alındı");
+      check(typeof VitalArcFresh.checkAccess === "undefined","Pasif yetki kapısı kaldırıldı");
     });
     if (!(await owner())) throw Error("Yönetim Ufuk oturumu");
     await page.evaluate(async () => {

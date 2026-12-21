@@ -1,6 +1,5 @@
 // Fresh erişimi her oturumda sunucuda doğrulanır. Yerel tercih yetki vermez.
 window.VitalArcFresh = (() => {
-  const BETA_ENABLED = true;
   const root = document.documentElement;
   const picker = document.getElementById("fresh-picker");
   const designRow = document.getElementById("fresh-design-row");
@@ -59,25 +58,23 @@ window.VitalArcFresh = (() => {
   detail.addEventListener("click", ev => {
     if (ev.target.closest("button")) closeWeek();
   });
+  // Ufuk görünümü ağdan bağımsızdır (çevrimdışı da açılır); sunucu doğrulaması yalnız sahip ve beta kanalı içindir.
   let verified = null;
   let attempt = 0;
+  let dirty = false;
 
   function validSession(auth) {
-    return BETA_ENABLED && auth === state.auth && auth?.authenticated === true &&
+    return auth === state.auth && auth?.authenticated === true &&
       !!auth.userId && !!auth.accessToken;
   }
 
   function preference(key) {
-    const uid = verified?.userId;
+    const uid = state.auth?.userId;
     return uid === SCALE_EXPORT_OWNER_UID ? "va_owner_" + key : "va_fresh_" + uid + "_" + key;
   }
 
-  function allowed(row, uid) {
-    return row?.user_id === uid && row.is_active === true;
-  }
-
   function active() {
-    return !!verified && validSession(verified) && root.dataset.family === "fresh";
+    return validSession(state.auth) && root.dataset.family === "fresh";
   }
 
   function isOwner(auth = verified) {
@@ -105,13 +102,6 @@ window.VitalArcFresh = (() => {
     VitalArcChallenge.changeFamily();
     window.GarminThemeEngine?.applyCurrentTheme?.();
     window.applyChartDesignDefaults?.();
-    document.querySelectorAll('option[value="body_battery_max"]').forEach((opt) => {
-      opt.textContent = "Vital Enerji Maks";
-    });
-    const bbRingLbl = document.getElementById("bb-ring-label");
-    if (bbRingLbl && /^(BB|VE)\s/.test(bbRingLbl.textContent.trim())) {
-      bbRingLbl.textContent = bbRingLbl.textContent.trim().replace(/^(BB|VE)\b/, "VE");
-    }
     if (state.settings) {
       if (typeof populateSettingsWatchSuggestions === "function") {
         populateSettingsWatchSuggestions(state.settings.watch_brand);
@@ -137,7 +127,8 @@ window.VitalArcFresh = (() => {
   function reset() {
     attempt++;
     document.getElementById("measure-detail").close();
-    if (!verified) return;
+    if (!dirty) return;
+    dirty = false;
     reportArchive.reset();
     window.VitalArcHomeLayout?.closeEdit();
     metric.close();
@@ -160,9 +151,9 @@ window.VitalArcFresh = (() => {
     document.getElementById("fresh-medal").replaceChildren();
     document.getElementById("fresh-member").textContent = "";
     document.getElementById("home-today-steps").classList.remove("plan-open", "finding-open");
-    delete root.dataset.family;
-    root.removeAttribute("data-ufuk");
-    VitalArcUfuk.activate(false);
+    root.dataset.family = "fresh";
+    root.setAttribute("data-ufuk", "");
+    VitalArcUfuk.activate(true);
     contextButton.hidden = true;
     contextLabel.textContent = "";
     contextButton.removeAttribute("aria-label");
@@ -177,13 +168,6 @@ window.VitalArcFresh = (() => {
     document.getElementById("me-search-results").replaceChildren();
     document.getElementById("me-search-results").classList.add("hidden");
     document.getElementById("me-settings-list").classList.remove("hidden");
-    document.querySelectorAll('option[value="body_battery_max"]').forEach((opt) => {
-      opt.textContent = "Body Battery Maks";
-    });
-    const bbRingLbl = document.getElementById("bb-ring-label");
-    if (bbRingLbl && /^VE\s/.test(bbRingLbl.textContent.trim())) {
-      bbRingLbl.textContent = bbRingLbl.textContent.trim().replace(/^VE\b/, "BB");
-    }
     window.GarminThemeEngine?.applyCurrentTheme?.();
     window.applyChartDesignDefaults?.();
   }
@@ -191,6 +175,10 @@ window.VitalArcFresh = (() => {
   async function authenticate(auth) {
     reset();
     if (!validSession(auth)) return;
+    dirty = true;
+    signature.checked = localStorage.getItem(preference("signature")) !== "off";
+    picker.hidden = false;
+    apply("ufuk");
     const id = attempt;
     try {
       const uid = auth.userId;
@@ -204,12 +192,7 @@ window.VitalArcFresh = (() => {
         window.location.replace("/beta/");
         return;
       }
-      if (uid !== SCALE_EXPORT_OWNER_UID) {
-        const grant = await sb.from("athlete_settings").select("user_id,is_active").eq("user_id", uid).maybeSingle();
-        if (grant.error || !allowed(grant.data, uid) || id !== attempt || !validSession(auth)) return;
-      }
       verified = auth;
-      picker.hidden = false;
       // Eski görünüm yalnızca sahip test kanalında karşılaştırma için kullanılabilir.
       designRow.hidden = !isOwner() || !(isBetaPath() || window.location.hostname === "local.test");
       if (betaRow) {
@@ -218,17 +201,8 @@ window.VitalArcFresh = (() => {
         if (betaBtn) betaBtn.textContent = inBeta ? "Canlıya dön" : "Beta'ya geç";
         if (betaSub) betaSub.textContent = inBeta ? "Şu an test kanalındasın (/beta/)" : "Yeni özellikleri yalnız kendi hesabında dene";
       }
-      signature.checked = localStorage.getItem(preference("signature")) !== "off";
-      apply("ufuk");
-    } catch (_) {
-      if (id === attempt) reset();
-    }
-  }
-
-  function checkAccess(row) {
-    if (!verified || verified.userId === SCALE_EXPORT_OWNER_UID || allowed(row, verified.userId)) return;
-    reset();
-    FreshReminders.changeFamily();
+      if (isOwner()) apply("ufuk");
+    } catch (_) {}
   }
 
   picker.addEventListener("click", (ev) => {
@@ -911,5 +885,5 @@ window.VitalArcFresh = (() => {
       if (!isTestHost()) window.location.replace("/beta/");
     }
   });
-  return { authenticate, reset, active, healthGraph, checkAccess, preference, week, trend, icon, value, renderAccount, finishNameEdit, genderSkipped, isBeta: isBetaPath };
+  return { authenticate, reset, active, healthGraph, preference, week, trend, icon, value, renderAccount, finishNameEdit, genderSkipped, isBeta: isBetaPath };
 })();

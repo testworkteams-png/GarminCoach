@@ -47,7 +47,7 @@
     { key: "sleep", label: "Uyku" },
     { key: "hrv", label: "HRV" },
     { key: "hr", label: "Dinlenik nabız" },
-    { key: "bb", label: "Body Battery" },
+    { key: "bb", label: "Vital Enerji" },
     { key: "stress", label: "Stres" },
     { key: "resp_spo2", label: "SpO₂ / solunum" },
     { key: "today_live", label: "Adım" },
@@ -312,7 +312,7 @@
   function vitalLabel(key) {
     const v = VITALS.find((x) => x.key === key);
     if (!v) return key;
-    return key === "bb" && window.VitalArcFresh?.active?.() ? "Vital Enerji" : v.label;
+    return v.label;
   }
   function vitalSummary(key) {
     const tile = document.querySelector(`#home-vitals-strip [data-vital="${key}"]`);
@@ -485,7 +485,7 @@
       .join("");
     const vit = VITALS.filter((v) => vitalSupported(v.key)).map((v) => {
       const on = d.vitals.includes(v.key);
-      const lbl = v.key === "bb" && window.VitalArcFresh?.active?.() ? "Vital Enerji" : v.label;
+      const lbl = v.label;
       return `<button type="button" class="hl-chip${on ? " is-on" : ""}" data-hl-act="vital" aria-pressed="${on}" data-hl-key="${esc(v.key)}">${pane==="metrics" && on ? (d.vitals.indexOf(v.key)+1)+" · " : ""}${esc(lbl)}</button>`;
     }).join("");
     if (pane === "presets") return isUfuk() ? ufukPresetsHtml(d) : `<div class="hl-presets">${presets}</div>`;

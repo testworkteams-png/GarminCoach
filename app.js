@@ -780,7 +780,6 @@ async function loadAllData() {
         .map((a) => [a.activity_id, { time_series: a.time_series, splits: a.splits, route_preview: a.route_preview }])
     );
     state.settings = settingsRes.data || null;
-    VitalArcFresh.checkAccess(state.settings);
     state.biometrics = bioRes.data || [];
     state.manualBiometrics = manualRes.data || [];
     state.activities = (actRes.data || []).map((a) => {
@@ -1195,7 +1194,7 @@ function computeClientReadinessComponents(bio) {
   else rhrScore = Math.max(10, 30 - (rhrVal - rhrExt) * 4);
 
   return [
-    { label: window.VitalArcFresh?.active?.() ? "Vital Enerji Maks (%30)" : "Body Battery Maks (%30)", raw: `${bb}/100`, score: bb, color: "#5b9bd5" },
+    { label: "Vital Enerji Maks (%30)", raw: `${bb}/100`, score: bb, color: "#5b9bd5" },
     { label: "Uyku Skoru (%30)", raw: `${slp}/100`, score: slp, color: "#8f88d6" },
     { label: "Kalp Dengesi · HRV (%25)", raw: `${hrvVal} puan`, score: hrvScore, color: "#5ba87d" },
     { label: "Dinlenik Nabız (%15)", raw: `${rhrVal} atım/dk`, score: rhrScore, color: "#d4943a" },
@@ -1478,7 +1477,7 @@ function renderReadinessHero(latest) {
     if (recMin != null && Number(recMin) > 0) {
       cols.push({ lbl: "Toparl.", val: `${Math.max(1, Math.round(Number(recMin) / 60))}s` });
     } else if (latest.body_battery_max != null) {
-      cols.push({ lbl: window.VitalArcFresh?.active?.() ? "Enerji maks" : "BB maks", val: `${latest.body_battery_max}` });
+      cols.push({ lbl: "Enerji maks", val: `${latest.body_battery_max}` });
     }
     chipsEl.innerHTML = cols
       .slice(0, 3)
@@ -1767,7 +1766,7 @@ function renderHomeLiveCockpit(latest) {
       }, nightRec, "rhr"),
       bb: {
         key: "bb",
-        label: fresh ? "Vital Enerji" : "Body Battery",
+        label: "Vital Enerji",
         val: bbNum != null ? `${bbNum}` : "--",
         sub: `Sabah maks ${latest.body_battery_max ?? "--"}`,
         subColor: bbNum != null && bbNum < 30 ? toneText(bbColor) : "var(--text-secondary)",
@@ -2016,7 +2015,7 @@ function renderHomeLiveCockpit(latest) {
     },
     {
       key: "bb",
-      label: window.VitalArcFresh?.active?.() ? "Vital Enerji" : "Body Battery",
+      label: "Vital Enerji",
       val: bbNum != null ? `${bbNum} / 100` : "--",
       meta: `Sabah Maks: ${latest.body_battery_max ?? "--"}`,
       pct: bbNum != null ? clampPct(bbNum, 8, 100) : 10,
@@ -2783,7 +2782,7 @@ function clearMeasureDetails() {
   setHtml("lab-hr-kpis", "");
 
   setText("bb-current-badge", "--");
-  setHtml("bb-events-list", `<p class="card-sub">Henüz ${window.VitalArcFresh?.active?.() ? "Vital Enerji" : "Body Battery"} verisi yok.</p>`);
+  setHtml("bb-events-list", `<p class="card-sub">Henüz Vital Enerji verisi yok.</p>`);
 
   setText("lab-stress-badge", "--");
   setHtml("lab-stress-kpis", "");
@@ -3142,7 +3141,7 @@ function renderDashboard() {
   stLbl.style.color = ringColor;
   const bbRingLbl = document.getElementById("bb-ring-label");
   if (bbRingLbl) {
-    bbRingLbl.textContent = `${window.VitalArcFresh?.active?.() ? "VE" : "BB"} ${bbMax}`;
+    bbRingLbl.textContent = `VE ${bbMax}`;
     bbRingLbl.style.color = bbColor;
   }
 
@@ -3772,7 +3771,7 @@ const CUSTOM_METRIC_META = {
   spo2_avg: { label: "Gece SpO₂ (%)", color: "#06b6d4", get: d => d.spo2_avg },
   hrv_nightly_avg: { label: "Gece HRV (ms)", color: "#34c78a", get: (d) => d.hrv_nightly_avg },
   readiness_score: { label: "Sabah Hazırlık Skoru", color: "#38bdf8", get: (d) => d.readiness_score },
-  body_battery_max: { label: "Body Battery Maks", color: "#22d3ee", get: (d) => d.body_battery_max },
+  body_battery_max: { label: "Vital Enerji Maks", color: "#22d3ee", get: (d) => d.body_battery_max },
   sleep_score: { label: "Uyku Skoru", color: "#a78bfa", get: (d) => d.sleep_score },
   sleep_hours: { label: "Uyku Süresi (saat)", color: "#818cf8", get: (d) => (d.sleep_seconds != null ? Number((d.sleep_seconds / 3600).toFixed(2)) : null) },
   steps: { label: "Günlük Adım", color: "#0ea5e9", get: (d) => d.steps },
@@ -3812,11 +3811,9 @@ function drawComparison(ctx, key, rows, x1Key, x2Key, chartType) {
   const shared = sharedScoreAxis(x1Key,x2Key);
   const palette = weekly ? getComputedStyle(ctx) : null;
   const ink = palette?.getPropertyValue("--sea-muted").trim();
-  const freshActive = Boolean(window.VitalArcFresh?.active?.());
   const metric = (id, color) => {
     const meta = CUSTOM_METRIC_META[id];
-    return { ...meta, color: palette?.getPropertyValue(color).trim() || meta.color,
-      label: freshActive && id === "body_battery_max" ? "Vital Enerji Maks" : meta.label };
+    return { ...meta, color: palette?.getPropertyValue(color).trim() || meta.color };
   };
   const m1 = metric(x1Key, "--sea-blue");
   const m2 = metric(x2Key, "--ufuk-heart");
@@ -4793,7 +4790,7 @@ function renderLabBbSlide(latest, rows) {
         labels: bbSeries.map((p) => p.time),
         datasets: [
           {
-            label: window.VitalArcFresh?.active?.() ? "Vital Enerji" : "Body Battery",
+            label: "Vital Enerji",
             data: bbSeries.map((p) => p.bb),
             borderColor: "#38bdf8",
             backgroundColor: "rgba(56,189,248,0.16)",

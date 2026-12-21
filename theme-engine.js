@@ -2092,16 +2092,12 @@
     // Zemin: Ayarlar › Görünüm › Tema (Otomatik/Koyu/Açık). Atmosfer yalnızca üst başlıkta çalışır.
     const light = isLightAppearance();
     document.documentElement.dataset.theme = light ? "weather_sunny" : "classic";
-    const isFresh = document.documentElement.dataset.family === "fresh";
     if (typeof window.applyChartDesignDefaults === "function") {
       window.applyChartDesignDefaults();
     }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute(
-        "content",
-        isFresh ? getComputedStyle(document.documentElement).getPropertyValue("--sea-bg").trim() : (light ? "#f1f2ee" : "#131412")
-      );
+      metaTheme.setAttribute("content", getComputedStyle(document.documentElement).getPropertyValue("--sea-bg").trim());
     }
     syncAppearanceUi();
 

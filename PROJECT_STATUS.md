@@ -10,7 +10,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Yerel v470 (gönderilmedi)** — `vitalarc-shell-v470` ve `app-updater.js` → `v470`. v469 ölü kod ve CSS temizliği, v470 `#garmin-setup-banner` seçici düzeltmesi. Davranış değişikliği yok. Canlı v466 ve beta v468 değişmedi.
+- **Yerel v471 (gönderilmedi)** — `vitalarc-shell-v471` ve `app-updater.js` → `v471`. Profesyonel görünüm kaldırıldı, Ufuk çevrimdışı ve oturumsuz ekranda da açılıyor. v469–v470 ölü kod temizliği ve seçici düzeltmesi. Canlı v466, beta v468 değişmedi. Canlı v466 ve beta v468 değişmedi.
 - **Beta yayında (staging)** — `vitalarc-shell-v468` ve `app-updater.js` → `v468`. Tahlil arşivi, `4bdadd1`, Pages `50887206323`, VitalArc Tests `50887206321` başarılı. Kök v466 ve beta v468 üzerinde 12’şer dosya Git ile eşleşti.
 - **Önceki beta** — `vitalarc-shell-v467` ve `app-updater.js` → `v467`. Haftalık ve aylık Koç rapor arşivi.
 - **Güncel Service Worker Sürümü (canlı)** — `vitalarc-shell-v466` ve `app-updater.js` → `v466`. Ufuk tüm aktif hesaplarda varsayılan.
@@ -68,9 +68,19 @@
 
 - Aynı klasörde yerel `staging` dalından devam et. Android yayını ve v468 uzak `staging` dalında (`4bdadd1`). Yerelde yalnız bu devir güncellemesi önde. Yerel `main` ayrışmış durumda, canlı kodu karşılaştırırken `origin/main` (`0aadb1d`) kullan.
 - Canlı web v466, sahip betası v468, Android v1.0.75. Güncelleme servisi kod 175’i rutin sürüm olarak döndürdü. Saatsiz antrenmanda herkes kendi kaydını ekleyip geri alabiliyor (Edge v145). 22 Aralık geçişi ve dört günlük kural kaldırıldı. Canlıya geçiş yalnız açık taleple yapılır. Bekleyen yayın yok.
+- **Yerel v471 · Profesyonel görünüm kaldırıldı** — Ayrıntılar aşağıda. Kalan `VitalArcFresh.active()` dallarının dosya dosya sadeleştirilmesi açık iş.
 - **Yerel v469 · APK performans/pil analizi ve kalıntı temizliği** — Ayrıntılar aşağıda. Yalnız yerel commit. Staging gönderimi ve yayın kullanıcı talebiyle. Native öneriler APK onayı bekliyor.
 - **Tahlil incelemesi tamamlandı, betada v468** — Ayrıntılar aşağıda. **Sıradaki iş** `parse-lab-report` içindeki aynı satır sınırı ve 30 rapor kapsamı. Edge dağıtımı ayrı onay gerektirir.
 - **Telefonda bekleyen kontroller** v467’de geçmiş hafta, ay kıyası ve Trend Lab dönüşü. Android v1.0.75’te güncelleme, VA simgesi, bildirim renkleri ve rota izni. Ayrıntılar aşağıda.
+
+**21 Aralık · Yerel v471 · Ufuk tek görünüm, çevrimdışı da** — Kullanıcı kararıyla eski Profesyonel görünüm kaldırıldı.
+- `index.html` kök etiketi `data-family="fresh" data-ufuk` ile başlıyor (CSP gereği satır içi betik yok). Açılış, giriş ekranı ve çevrimdışı soğuk açılış ilk boyamadan Ufuk.
+- `fresh.js`: `active()` yerel oturuma bağlı (`validSession(state.auth)`), sunucu doğrulamasına değil. `authenticate` Ufuk’u `await` öncesinde uygular. `getUser` yalnız sahip kontrolü, tasarım ve beta satırları ve iki `/beta/` yönlendirmesi için. `reset()` aileyi silmiyor, Ufuk’a döndürüyor (sahip Fresh karşılaştırmasından çıkışta da). `BETA_ENABLED`, `allowed`, `checkAccess` ve `athlete_settings.is_active` okuması kaldırıldı. Pasif üye de Ufuk görür. Pasif hesabın oturumu `finishGoogleSession` ve sunucu tarafında kapatılmaya devam eder.
+- Sahibin beta kanalındaki Fresh/Horizon karşılaştırması korundu.
+- Kaldırılan Profesyonel öğeler: `.pro-only` metinleri (Biyometri başlığı, 12 metrik, Body Battery etiketleri, 17 sahne, Ayarlar başlığı, sürüm durum satırı, plan özellik listesi), `html:not([data-family="fresh"])` iki kuralı, BB/VE ve Body Battery/Vital Enerji ikili etiketleri (`app.js`, `home-layout.js`, `onboarding.js`, `index.html`), tema motorunda Profesyonel `theme-color`.
+- Korunan: Erken yat satırları (`.pro-only`, Ufuk’ta gizli) `reminders.js` değerlerini okuyor. Silinirse kayıtta `bed_on` kapanır. `styles.css` Ufuk’un tabanı olduğu için toplu silinmedi.
+- **Açık iş:** 142 `VitalArcFresh.active()` çağrısı kaldı (app.js 62, home-layout 13, bp-doctor-report 7, fresh-health 6, profile-pickers/me-hub/lab-reports 5’er, diğerleri 1–3). Giriş sonrası çizimde artık hep doğru. Kayıt (`app.js` davet doğrulaması) ve açılış bildirim izni dalları oturumsuzken çalıştığı için mekanik sadeleştirilmedi. Dosya dosya, testle yapılmalı.
+- *Doğrulama:* `npm run check`, `test:edge` ve 13 Chrome web testi geçti. `tests/fresh.cjs` yeni beklentilerle güncellendi: oturumsuz Ufuk, üyelerde Ufuk ve gizli sahip satırları, çevrimdışı sahip, eşleşmeyen kimlik, çıkış, pasif üye. Kayıtlı oturumla Supabase engelli soğuk açılışta ana ekran ve oturumsuz giriş ekranı Ufuk ile açıldı, sayfa hatası yok.
 
 **21 Aralık · Yerel v469 · Kalıntı temizliği ve APK analizi** — Çağrılmayan JS ve hiçbir öğeyle eşleşmeyen CSS silindi. Görünüm ve davranış değişmedi.
 - *JS:* `getTimeGreeting`, kullanılmayan `stepColor`, `toggleActivityMixMode` ve `state.activityMixMode`, `DAY_NAMES` (challenge), `UFUK_TOP_VITALS`, `escJsAttr`. Boş taslaklar `setLabCategory`, `goToHlSlide`, `moveHlCarousel`. Çağıranı olmayan pencere dışa aktarımları `deleteBodyComposition`, `toggleMedActive`, `toggleMedReminder`, `deleteMed`, `deleteLabReport`, `selectLabBiomarker`. İç işlevler yerinde, kendi olay delegasyonlarıyla çalışıyor. `removeLabDraftRow` test kullandığı için korundu.
@@ -84,7 +94,7 @@
 - *APK v1.0.75 (7,66 MB) analizi:* `classes.dex` + `classes2.dex` 13,8 MB açık, 5 MB sıkıştırılmış. R8 küçültme kapalı. `capacitor.config.json` `server.url` canlı siteyi yüklediği için paketteki `assets/public` (6,2 MB açık, 1,67 MB sıkıştırılmış) kullanılmıyor, hata sayfası tanımı da yok. Web performansı APK’ya web yayınıyla ulaşır.
 - *Pil (native, kodda):* WorkManager işleri: 15 dk Health Connect değişiklik izleyici (değişiklik yoksa ağ yok), saatlik tam eşitleme, saatlik arka plan konumu (`getCurrentLocation` 20 sn’ye kadar, son bilinen konumdan önce) ve 30 dk widget yenilemesi (`updatePeriodMillis`). Hepsi ağ koşullu, pil düşük koşulu yalnız sessiz güncellemede var. Alarmlar `setExactAndAllowWhileIdle` (ilaç/hatırlatma, bilinçli). Pil değerleri kod ve APK dosyasından çıkarıldı, telefonda ölçülmedi. Gerçek değer için salt okunur `adb shell dumpsys batterystats --charged com.testworkteams.garmincoach`.
 - *Öneriler, APK onayı gerektirir, yapılmadı:* Konumda yakın tarihli son bilinen konumu tercih et. Saatlik eşitlemeyi izleyicinin son 30 dk tam eşitlemesi varsa atla. Widget yenilemesini 2–3 saate çek veya gün dönümü alarmı kullan. Periyodik işlere `setRequiresBatteryNotLow`. R8 ve kaynak küçültme için `@JavascriptInterface`, Health Connect ve Firebase koruma kurallarıyla emülatör testi. `assets/public` paketten çıkarılabilir (yalnız APK iş akışında, `prepare_android_web.py` Pages için de kullanılıyor). Webde çağrılmayan köprüler: `bpWatchStatusJson`, `hasWatchActionsSupport`.
-- *Açık bulgu:* `VitalArcFresh.authenticate` çevrimdışı açılışta (`getUser` hatası) veya aktif olmayan üyede aileyi atamıyor. Bu durumda eski Profesyonel görünüm (`styles.css` taban, `#me-settings-list`) çiziliyor. Eski tema CSS’i bu yüzden kaldırılmadı. Kaldırılması kullanıcı kararı.
+- *Açık bulgu (v471’de çözüldü):* `VitalArcFresh.authenticate` çevrimdışı açılışta (`getUser` hatası) veya aktif olmayan üyede aileyi atamıyor. Bu durumda eski Profesyonel görünüm (`styles.css` taban, `#me-settings-list`) çiziliyor. Eski tema CSS’i bu yüzden kaldırılmadı. Kaldırılması kullanıcı kararı.
 - *Yerel kalıntılar, depoda değil, dokunulmadı:* `VitalArc-v1.0.35.apk` (6 MB), `graphify-out/` (5,9 MB), `.local-reports/` (43 MB, bu dosyadan bağlantılı).
 
 **21 Aralık · Sahip betası v468 · Tahlil arşivi** — `lab-reports.js` raporları ve sonuçları `readHealthRows` ile 500’lük sayfalarda, kullanıcıya göre ve sayımı doğrulayarak okuyor. PostgREST tek istekte en çok 1.000 satır döndürdüğü için eski `limit(3000)` etkisizdi. 1.000 sonucu aşan arşivlerde bazı raporlar, en yenisi dahil, boş görünebiliyordu.
@@ -1193,6 +1203,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **21 Aralık 2026 · Yerel v471** — Profesyonel görünüm kaldırıldı. Ufuk çevrimdışı, oturumsuz ve pasif üyede de açılıyor. Sahip betası karşılaştırması korundu. Gönderilmedi.
 
 - **21 Aralık 2026 · Yerel v470** — v469 CSS silmesinde ayrılan `#garmin-setup-banner` kuralı geri alındı, CSSOM kural karşılaştırmasıyla doğrulandı. Gönderilmedi.
 

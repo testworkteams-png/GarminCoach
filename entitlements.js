@@ -596,9 +596,6 @@
           ${actions.length ? `<div class="plan-account-actions">${actions.join("")}</div>` : ""}
         </div>
         <div class="plan-account-meta mono">${esc(sourceLine())}</div>
-        <ul class="plan-feature-list pro-only">
-          ${tInfo.highlights.map((h) => `<li>✓ ${esc(h)}</li>`).join("")}
-        </ul>
         ${ufukTabsHtml}
         ${window.VitalArcFresh?.active() ? comparison() : ""}
       </div>
