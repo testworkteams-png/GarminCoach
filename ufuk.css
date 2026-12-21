@@ -2036,40 +2036,7 @@ html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="dawn"] {
 html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="rain"] {
   background: url("./vendor/ufuk-rain.webp") center/cover no-repeat;
 }
-/* Horizon (D) — Bugün koç özet kartı, mini çubuklar ve durum kartı dokunuşları */
-html[data-family="fresh"][data-ufuk] #ufuk-coach-card:not([hidden]) {
-  background: var(--sea-card); color: var(--sea-ink);
-  border: 1px solid color-mix(in srgb, var(--sea-line) 65%, transparent);
-  border-radius: 20px; padding: 16px; display: grid; gap: 10px;
-  margin: 0 0 12px; box-shadow: none;
-}
-html[data-family="fresh"][data-ufuk] .ufuk-coach-head {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-}
-html[data-family="fresh"][data-ufuk] .ufuk-coach-head strong {
-  font: 600 1.18rem/1.25 var(--font-display); letter-spacing: -.025em; color: var(--sea-ink);
-}
-html[data-family="fresh"][data-ufuk] .ufuk-coach-meta {
-  font: 600 .78rem/1.2 var(--font-display); color: var(--sea-accent);
-}
-html[data-family="fresh"][data-ufuk] #ufuk-coach-card p {
-  margin: 0; font: 400 .88rem/1.45 var(--font-display); color: var(--sea-muted);
-}
-html[data-family="fresh"][data-ufuk] .ufuk-coach-actions {
-  display: flex; align-items: center; gap: 10px; margin-top: 2px;
-}
-html[data-family="fresh"][data-ufuk] .ufuk-coach-primary {
-  flex: 1 1 auto; min-height: 44px; border: 0; border-radius: 999px; cursor: pointer;
-  background: var(--sea-accent); color: var(--sea-bg); padding: 0 20px;
-  font: 600 .92rem/1.2 var(--font-display);
-}
-html[data-family="fresh"][data-ufuk][data-theme="weather_sunny"] .ufuk-coach-primary {
-  color: #ffffff;
-}
-html[data-family="fresh"][data-ufuk] .ufuk-coach-link {
-  flex: 0 0 auto; min-height: 44px; border: 0; background: transparent; cursor: pointer;
-  color: var(--sea-accent); padding: 0 12px; font: 600 .9rem/1.2 var(--font-display);
-}
+/* Horizon (D) — mini çubuklar ve durum kartı dokunuşları */
 html[data-family="fresh"][data-ufuk] .ufuk-sync-bar {
   height: 7px; border-radius: 999px; background: var(--sea-bg); overflow: hidden;
 }
@@ -2097,7 +2064,6 @@ html[data-family="fresh"][data-ufuk] .ufuk-simple-sources {
 }
 /* 109 · Sade başlangıç */
 html[data-family="fresh"][data-ufuk][data-ufuk-simple="1"] #tab-dashboard > :is(
-  #ufuk-coach-card,
   #home-today-steps,
   #home-finding-card,
   #home-profile-card,
@@ -2484,7 +2450,7 @@ html[data-family="fresh"][data-ufuk] :is(
 }
 
 html[data-family="fresh"][data-ufuk] :is(
-  .ufuk-coach-primary, .ufuk-coach-link, .ufuk-status-btn,
+  .ufuk-status-btn,
   .lab-carousel-tab, .lab-carousel-arrow, .fs-pick,
   .wk-sub-btn, .health-sub-btn, .adm-tab, .report-mode-tabs button,
   .bps-period button, .fh-tabs button, .mobile-nav .nav-btn,
@@ -2497,7 +2463,7 @@ html[data-family="fresh"][data-ufuk] :is(
     color 160ms var(--ufuk-ease-out);
 }
 html[data-family="fresh"][data-ufuk] :is(
-  .ufuk-coach-primary, .ufuk-coach-link, .ufuk-status-btn,
+  .ufuk-status-btn,
   .lab-carousel-tab, .lab-carousel-arrow, .fs-pick,
   .wk-sub-btn, .health-sub-btn, .adm-tab, .report-mode-tabs button,
   .bps-period button, .fh-tabs button, .mobile-nav .nav-btn,
@@ -2833,7 +2799,7 @@ html[data-family="fresh"][data-ufuk] :is(.weather-acc-chevron, .immunity-acc-che
     .weather-acc-chevron, .immunity-acc-chevron, .lab-acc-chevron, .home-bars-acc-chevron,
     .home-vitals-strip button, .fs-row, .fh-grid button, .me-row,
     .ufuk-ring-item, .hour-col, .qa-tile,
-    .ufuk-coach-primary, .ufuk-coach-link, .ufuk-status-btn,
+    .ufuk-status-btn,
     .lab-carousel-tab, .lab-carousel-arrow, .fs-pick,
     .wk-sub-btn, .health-sub-btn, .adm-tab, .report-mode-tabs button,
     .bps-period button, .fh-tabs button, .mobile-nav .nav-btn,

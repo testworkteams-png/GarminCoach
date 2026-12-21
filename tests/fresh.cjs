@@ -157,7 +157,7 @@ const fs = require("node:fs");
       VitalArcFresh.week(rows.slice(1));
       check(sleep.hidden && !sleep.textContent, "eski ölçüm temizlendi");
       check(scene.dataset.energy==="neutral" && !document.querySelector(".ufuk-ring"), "eski puan temizlendi");
-      check(document.getElementById("ufuk-coach-card").hidden, "koç kartı gizlendi");
+      check(!document.getElementById("ufuk-coach-card"), "v440 koç özet kartı kaldırıldı");
       const originalAdd = VitalArcHydration.add;
       let added = 0;
       try {
@@ -190,7 +190,6 @@ const fs = require("node:fs");
           fits("hazırlık",q("#fresh-week"));
           if (q(".ufuk-rings") && qAllCount(".ufuk-ring") !== 3) throw Error("Horizon · 3 halka eksik");
           function qAllCount(sel) { return document.querySelectorAll(sel).length; }
-          if (q("#ufuk-coach-card") && !q("#ufuk-coach-card").hidden) fits("koç kartı",q("#ufuk-coach-card"));
           for (const tile of document.querySelectorAll("#home-vitals-strip button")) fits("ölçüm",tile);
           const setup = q("#garmin-setup-banner");
           const hidden = setup.classList.contains("hidden");

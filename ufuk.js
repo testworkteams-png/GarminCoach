@@ -5,7 +5,6 @@ window.VitalArcUfuk = (() => {
   const scene = document.getElementById("ufuk-scene");
   const week = document.getElementById("fresh-week");
   const statusSlot = document.getElementById("ufuk-status-slot");
-  const coachCard = document.getElementById("ufuk-coach-card");
   const scenePicker = document.getElementById("ufuk-scene-picker");
   const sceneNote = document.getElementById("ufuk-scene-preset-note");
   const simpleInput = document.getElementById("ufuk-simple-home");
@@ -57,24 +56,6 @@ window.VitalArcUfuk = (() => {
       window.VitalArcHealthDetail?.open?.(kind);
     }
   }, true);
-  coachCard?.addEventListener("click", event => {
-    if (event.target.closest("[data-ufuk-open-coach]")) {
-      openDailyReportView();
-      setTimeout(() => {
-        const btn = document.querySelector('#rep-summary [data-fs="coach"][data-val="coach-question-input"]')
-          || document.querySelector('#rep-summary button[data-fs="coach"]');
-        if (btn) btn.click();
-        document.getElementById("fs-coach-panel")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-      }, 60);
-    } else if (event.target.closest("[data-ufuk-open-finding]")) {
-      const card = document.getElementById("home-finding-card");
-      if (card && !card.classList.contains("hidden")) {
-        card.scrollIntoView({ block: "center", behavior: "smooth" });
-      } else {
-        openDailyReportView();
-      }
-    }
-  });
   simpleInput?.addEventListener("change", () => setSimpleHome(simpleInput.checked));
   smartNotifEl?.addEventListener("change", () => {
     setSmartNotif({
@@ -346,10 +327,6 @@ window.VitalArcUfuk = (() => {
     }
     statusSlot.innerHTML = cards.join("");
     statusSlot.hidden = cards.length === 0;
-    if (coachCard) {
-      if (offline || rows.length === 0 || isSimpleHome() || score == null) coachCard.hidden = true;
-      else if (coachCard.innerHTML.trim()) coachCard.hidden = false;
-    }
   }
   document.getElementById("ufuk-notifications").addEventListener("click", event => {
     // Belgedeki dışarı tıklama işleyicisi çekmeceyi aynı anda kapatmasın.
@@ -393,10 +370,6 @@ window.VitalArcUfuk = (() => {
       if (statusSlot) {
         statusSlot.hidden = true;
         statusSlot.replaceChildren();
-      }
-      if (coachCard) {
-        coachCard.hidden = true;
-        coachCard.replaceChildren();
       }
       return;
     }
@@ -486,7 +459,6 @@ window.VitalArcUfuk = (() => {
     score = Number.isFinite(today?.readiness_score) ? Math.round(today.readiness_score) : null;
     update();
     if (score == null) {
-      if (coachCard) { coachCard.hidden = true; coachCard.replaceChildren(); }
       renderStatusCards({ rows: lastRows });
       return;
     }
@@ -528,16 +500,6 @@ window.VitalArcUfuk = (() => {
     };
     week.innerHTML = `<span class="ufuk-rings">${ringHtml("readiness", String(score), score, "Hazırlık ›", status, "is-readiness")}${ringHtml("sleep", sleepVal, sleepPct, "Uyku ›", sleepSub, "is-sleep", sleepCompact)}${ringHtml("bb", energyScore == null ? "—" : String(energyScore), energyScore ?? 0, "Vital Enerji ›", energySub, "is-energy")}</span>`;
     week.setAttribute("aria-label", "Hazırlık "+score+". "+status+". "+caption+" Ayrıntıları aç");
-    if (coachCard) {
-      const srcs = detectSources(today);
-      const meta = srcs.length ? `${srcs.join(" · ")} · YZ özeti` : "YZ özeti";
-      coachCard.innerHTML = `<div class="ufuk-coach-head"><strong>${escapeHtml(status)}</strong><span class="ufuk-coach-meta">${escapeHtml(meta)}</span></div>
-        <p>${escapeHtml(caption)}</p>
-        <div class="ufuk-coach-actions">
-          <button type="button" class="ufuk-coach-primary" data-ufuk-open-coach>Koça sor</button>
-          <button type="button" class="ufuk-coach-link" data-ufuk-open-finding>Bulgu ›</button>
-        </div>`;
-    }
     renderStatusCards({ rows: lastRows });
   }
 
