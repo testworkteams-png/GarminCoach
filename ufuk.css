@@ -1103,7 +1103,19 @@ html[data-family="fresh"][data-ufuk] #ch-root .ufuk-ch-hero-track .ch-dot text {
   fill: #122026; font-weight: 700;
 }
 html[data-family="fresh"][data-ufuk] #ch-root .ufuk-ch-hero-track .ch-dot.is-me circle {
-  fill: var(--sea-accent);
+  fill: var(--sea-accent); filter: drop-shadow(0 0 6px rgba(124, 224, 198, 0.48));
+}
+html[data-family="fresh"][data-ufuk] #ch-root .ufuk-ch-hero-track .ch-dot.is-lead circle {
+  stroke: #f6c453; stroke-width: 2.8; filter: drop-shadow(0 0 5px rgba(246, 196, 83, 0.45));
+}
+html[data-family="fresh"][data-ufuk] #ch-root .ufuk-ch-hero-track .ch-track-trail {
+  fill: none; stroke: var(--sea-accent); stroke-width: 7; stroke-linecap: round; opacity: 0.88;
+}
+html[data-family="fresh"][data-ufuk] #ch-root .ufuk-ch-hero-track .ch-track-flag {
+  fill: #f6c453;
+}
+html[data-family="fresh"][data-ufuk][data-theme="weather_sunny"] #ch-root .ufuk-ch-hero-track .ch-track-flag {
+  fill: #c57322;
 }
 html[data-family="fresh"][data-ufuk][data-theme="weather_sunny"] #ch-root .ufuk-ch-hero-track .ch-dot text {
   fill: #ffffff;
@@ -1142,16 +1154,19 @@ html[data-ufuk] #ch-root .fc-podium .ufuk-pod-step.is-picked {
   outline: 2px solid var(--sea-accent); outline-offset: 2px;
 }
 html[data-ufuk] #ch-root .fc-podium strong {
-  background: var(--sea-card); color: var(--sea-ink); border: 1px solid var(--sea-line); height: 82px;
+  background: linear-gradient(180deg, #435a68 0%, #2b3c47 100%); color: #edf4f6; border: 1.5px solid #8fa6b5; height: 82px;
+}
+html[data-ufuk][data-theme="weather_sunny"] #ch-root .fc-podium div:first-child strong {
+  background: linear-gradient(180deg, #dce6ec 0%, #c6d4dc 100%); color: #1b313d; border-color: #8fa6b5;
 }
 html[data-ufuk] #ch-root .fc-podium div:nth-child(2) strong {
-  background: #f6c453; color: #1e1606; border-color: transparent; height: 108px;
+  background: linear-gradient(180deg, #f7cb5e 0%, #d89b2b 100%); color: #1e1606; border-color: #fce18a; height: 110px;
 }
 html[data-ufuk] #ch-root .fc-podium div:last-child strong {
-  background: #5a3a26; color: #f5c199; border-color: transparent; height: 62px;
+  background: linear-gradient(180deg, #8b5634 0%, #5c371f 100%); color: #f8dcc6; border-color: #c48962; height: 60px;
 }
 html[data-ufuk][data-theme="weather_sunny"] #ch-root .fc-podium div:last-child strong {
-  background: #f5decb; color: #7a3e16;
+  background: linear-gradient(180deg, #f6e1cf 0%, #e7c6aa 100%); color: #6d3714; border-color: #c48962;
 }
 html[data-ufuk] #ch-root .ufuk-pod-detail {
   display: flex; align-items: center; gap: 10px; background: var(--sea-card);

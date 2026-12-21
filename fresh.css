@@ -1702,3 +1702,30 @@ html[data-theme="weather_sunny"] #fh-detail .fh-bp-cat.is-optimal { color: #2f7a
 html[data-theme="weather_sunny"] #fh-detail .fh-bp-cat.is-normal { color: #1f6f99; }
 html[data-theme="weather_sunny"] #fh-detail .fh-bp-cat.is-warn { color: #8a5a10; }
 html[data-theme="weather_sunny"] #fh-detail .fh-bp-cat.is-danger { color: #a22935; }
+
+/* v452 — Mücadele: durum rozeti, pist izi/bayrak/lider halkası, gümüş-altın-bronz kürsü, kupa rozeti */
+#ch-root .ch-head-right { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+#ch-root .ch-status-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+  font: 600 10.5px/1.2 var(--font-mono, monospace); letter-spacing: 0.06em; white-space: nowrap;
+}
+#ch-root .ch-status-pill i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+#ch-root .ch-status-pill.is-live { background: rgba(124, 224, 198, 0.16); color: #7ce0c6; }
+#ch-root .ch-status-pill.is-ended { background: rgba(235, 179, 108, 0.18); color: #ebb36c; }
+html[data-theme="weather_sunny"] #ch-root .ch-status-pill.is-live { background: rgba(15, 107, 99, 0.12); color: #0f6b63; }
+html[data-theme="weather_sunny"] #ch-root .ch-status-pill.is-ended { background: rgba(176, 103, 36, 0.13); color: #a05818; }
+#ch-root .ch-track-trail { fill: none; stroke: var(--sea-accent, #7ce0c6); stroke-width: 6.5; stroke-linecap: round; opacity: 0.85; }
+#ch-root .ch-track-flag { fill: #f6c453; }
+html[data-theme="weather_sunny"] #ch-root .ch-track-flag { fill: #c57322; }
+#ch-root .ch-dot.is-lead circle { stroke: #f6c453; stroke-width: 2.8; }
+#ch-root .fc-crown { display: block; font-size: 20px; line-height: 1; margin-bottom: 2px; }
+#ch-root .ch-badge.is-gold { background: rgba(246, 196, 83, 0.18); color: #f6c453; }
+#ch-root .ch-champ-tag { color: #f6c453; font-weight: 600; }
+html[data-theme="weather_sunny"] #ch-root .ch-champ-tag { color: #9a5d0e; }
+#ch-root .fc-podium div:first-child strong {
+  background: linear-gradient(180deg, #435a68 0%, #2b3c47 100%); color: #edf4f6; border: 1.5px solid #8fa6b5;
+}
+html[data-theme="weather_sunny"] #ch-root .fc-podium div:first-child strong {
+  background: linear-gradient(180deg, #dce6ec 0%, #c6d4dc 100%); color: #1b313d; border: 1.5px solid #8fa6b5;
+}
+#ch-root .ch-leave-wrap { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--sea-line, rgba(255, 255, 255, 0.08)); }

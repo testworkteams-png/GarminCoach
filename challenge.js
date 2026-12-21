@@ -547,6 +547,7 @@
         firstCounts.set(ch, (firstCounts.get(ch) || 0) + 1);
       }
     }
+    const leadRef = rows.length > 1 && Number(rows[0]?.steps) > 0 ? rows[0].member_ref : null;
     const dots = shown
       .map((r) => {
         const f = Math.max(0, Math.min(0.95, (Number(r.steps) || 0) / lap));
@@ -570,14 +571,17 @@
         const ch1 = rawName.charAt(0).toLocaleUpperCase("tr-TR") || "?";
         const ch2 = rawName.charAt(1) ? rawName.charAt(1).toLocaleLowerCase("tr-TR") : "";
         const letter = r.is_me ? "S" : (fresh() && (firstCounts.get(ch1) || 0) > 1 && ch2 ? ch1 + ch2 : ch1);
+        const isLead = r.member_ref === leadRef;
         const jump = fresh() ? `data-ch-act="days" data-ch-ref="${esc(r.member_ref)}" role="button" tabindex="0" aria-label="${esc(r.is_me?"Sen":r.display_name)} · Günlük adımlar"` : "";
-        return `<g ${jump} class="ch-dot${r.is_me ? " is-me" : ""}" data-ref="${esc(r.member_ref)}" data-f="${f.toFixed(4)}" data-r="${LANE_R[lane]}" transform="${at(f, LANE_R[lane])}">
+        return `<g ${jump} class="ch-dot${r.is_me ? " is-me" : ""}${isLead ? " is-lead" : ""}" data-ref="${esc(r.member_ref)}" data-f="${f.toFixed(4)}" data-r="${LANE_R[lane]}" transform="${at(f, LANE_R[lane])}">
             ${offset}<circle r="11" /><text y="4" text-anchor="middle">${esc(letter)}</text>${offset?"</g>":""}
           </g>`;
       })
       .reverse() // önde olanlar üstte çizilsin
       .join("");
     const me = rows[meIdx];
+    const meF = me ? Math.max(0, Math.min(0.95, (Number(me.steps) || 0) / lap)) : 0;
+    const trail = meF > 0 ? `<path class="ch-track-trail" d="${LANE0}" pathLength="100" stroke-dasharray="${Math.max(1.2, meF * 100).toFixed(1)} 100" />` : "";
     let big = "", sub = "";
     if (me && roundMode() === "first_to_goal") {
       const rem = Math.max(0, GOAL - (Number(me.steps) || 0));
@@ -611,7 +615,9 @@
     return `<svg class="ch-track" viewBox="${fresh()?"-12 -14 364 180":"0 -8 340 166"}" role="${fresh()?"group":"img"}" aria-label="Pist: ${esc(sub.toLocaleLowerCase("tr-TR"))} ${esc(big)}">
         <path class="ch-track-lane" d="${LANE0}" />
         <path class="ch-track-mid" d="${LANE0}" />
+        ${trail}
         <line class="ch-track-start" x1="170" y1="-4" x2="170" y2="34" />
+        <rect class="ch-track-flag" x="170" y="-4" width="11" height="7" rx="1.5" />
         ${lap === GOAL ? `<text class="ch-track-sub" x="176" y="44">HEDEF ${fmt(GOAL)}</text>` : ""}
         ${fresh() ? "" : pace}
         <text class="ch-track-big" x="170" y="80" text-anchor="middle">${big}</text>
@@ -697,16 +703,17 @@
             </div>
           </div>`
         : `<button type="button" class="btn ch-btn fc-rematch-btn" data-ch-act="rematch">Yeni mücadele başlat (Rövanş)</button>`)
-      : `<p class="ch-note">Yeni mücadeleyi grup kurucusu başlatır.</p>`;
+      : `<p class="ch-note">Bu tur tamamlandı. Yeni turu grup kurucusu başlattığında bildirim alırsın.</p>`;
+    const winPct = win && Number(win.steps) > 0 ? Math.round((Number(win.steps) / Math.max(1, goal())) * 100) : 0;
     return `<section class="card ch-card fc-ended-card">
       <div class="ch-head">
-        <span class="hh-attn-label mono">${esc(String(group.name).toLocaleUpperCase("tr-TR"))} · MÜCADELE BİTTİ</span>
-        <span class="ch-muted mono">${esc(range)}</span>
+        <span class="hh-attn-label mono">${esc(String(group.name).toLocaleUpperCase("tr-TR"))}</span>
+        <span class="ch-status-pill is-ended"><i aria-hidden="true"></i>BİTTİ</span>
       </div>
-      <p class="ch-note">${esc(modeTxt)}</p>
+      <p class="ch-note">${esc(modeTxt)}${range ? ` · ${esc(range)}` : ""}</p>
       <div class="fc-result"><small>FİNAL KÜRSÜSÜ</small>
         ${win && Number(win.steps) > 0 && top.length >= 2
-          ? `<p class="fc-win">${win.is_me ? "Şampiyon sensin" : esc(win.display_name)}</p>${fmt(win.steps)} adım`
+          ? `<span class="fc-crown" aria-hidden="true">👑</span><p class="fc-win">${win.is_me ? "Şampiyon sensin" : esc(win.display_name)}</p>${fmt(win.steps)} adım · Hedefin %${winPct}'i`
           : `<p class="fc-win">Tur tamamlandı</p>En az 2 katılımcı ile kupa verilir`}
         <div class="fc-podium">${places}</div>
       </div>
@@ -762,8 +769,20 @@
       : null;
     // v256 — Detay: kendi satırımda öndekine yetişmek için gereken günlük fazla adım.
     // v295 — Diğer satırlarda: saat markası · son eşitleme (eskiyse kehribar). Bugünkü adım sağda, haftalık sayının altında.
+    const spanDays = Math.max(1, Math.round(roundSpanMs().span / DAY));
+    const isRoundChamp = (r, i) => ended && i === 0 && rows.length >= 2 && Number(r.steps) > 0;
+    const effectiveTrophies = (r, i) => {
+      const baseT = Math.max(0, Number(r.trophies) || 0);
+      if (isRoundChamp(r, i)) return group?.round_status !== "ended" ? baseT + 1 : Math.max(1, baseT);
+      return baseT;
+    };
     const detailLine = (r, i) => {
-      if (!ended && r.is_me && i > 0 && daysRem) {
+      if (ended) {
+        const avgDay = Math.round((Number(r.steps) || 0) / spanDays);
+        const pctGoal = Math.round(((Number(r.steps) || 0) / Math.max(1, goal())) * 100);
+        return `${esc(r.device)} · ${fmt(avgDay)}/gün · %${pctGoal}`;
+      }
+      if (r.is_me && i > 0 && daysRem) {
         const gap = (Number(rows[i - 1].steps) || 0) - (Number(r.steps) || 0) + 1;
         return esc(`${i}.'ye yetişmek için günde\u00a0+${fmt(Math.ceil(gap / daysRem))}`);
       }
@@ -815,8 +834,8 @@
       ? endedCardHtml()
       : `<section class="card ch-card${ufuk() ? " ufuk-ch-hero-track" : ""}">
         <div class="ch-head">
-          <span class="hh-attn-label mono">${esc(String(group.name).toLocaleUpperCase("tr-TR"))} · ${roundMode() === "first_to_goal" ? "HEDEFE İLK" : "AKTİF TUR"}</span>
-          <span class="ch-muted mono">${esc(leftTxt)}</span>
+          <span class="hh-attn-label mono">${esc(String(group.name).toLocaleUpperCase("tr-TR"))} · ${roundMode() === "first_to_goal" ? "HEDEFE İLK" : "HAFTALIK"}</span>
+          <span class="ch-head-right"><span class="ch-status-pill is-live"><i aria-hidden="true"></i>AKTİF</span>${leftTxt ? ` <span class="ch-muted mono">${esc(leftTxt)}</span>` : ""}</span>
         </div>
         ${trackHtml(meIdx)}
         ${horizonProg}
@@ -835,16 +854,20 @@
       <section class="card ch-list">
         ${rows.length ? rows
           .map(
-            (r, i) => `<div class="ch-row${r.is_me ? " is-me" : ""}" data-ch-act="days" data-ch-ref="${esc(r.member_ref)}" role="button" tabindex="0" aria-expanded="${daysOpen === r.member_ref}">
+            (r, i) => {
+              const rc = isRoundChamp(r, i);
+              const tCount = effectiveTrophies(r, i);
+              return `<div class="ch-row${r.is_me ? " is-me" : ""}" data-ch-act="days" data-ch-ref="${esc(r.member_ref)}" role="button" tabindex="0" aria-expanded="${daysOpen === r.member_ref}">
               <span class="ch-pos${i === 0 ? " is-first" : ""}">${i + 1}</span>
-              <span class="ch-who"><span class="ch-name">${r.is_me ? "Sen" : esc(r.display_name)}${r.member_ref === starRef ? ` <span class="ch-star" title="Bugünün yıldızı">⚡</span>` : ""}${Number(r.trophies) > 0 ? ` <span class="ch-badge" title="Kazandığı tur">🏆 ${esc(r.trophies)}</span>` : ""}${r.is_owner ? ` <span class="ch-badge mono">KURUCU</span>` : ""}</span><span class="ch-muted mono">${detailLine(r, i)}</span></span>
-              <span class="ch-num"><span class="ch-steps">${fmt(r.steps)}</span>${!ended && Number(r.today_steps) > 0 ? `<span class="ch-today mono">bugün +${fmt(r.today_steps)}</span>` : ""}</span>
+              <span class="ch-who"><span class="ch-name">${r.is_me ? "Sen" : esc(r.display_name)}${rc ? ` <span class="ch-badge is-gold" title="Bu turun şampiyonu">🥇</span>` : ""}${r.member_ref === starRef ? ` <span class="ch-star" title="Bugünün yıldızı">⚡</span>` : ""}${tCount > 0 ? ` <span class="ch-badge" title="Kazandığı tur">🏆 ${esc(tCount)}</span>` : ""}${r.is_owner ? ` <span class="ch-badge mono">KURUCU</span>` : ""}</span><span class="ch-muted mono">${detailLine(r, i)}</span></span>
+              <span class="ch-num"><span class="ch-steps">${fmt(r.steps)}</span>${rc ? `<span class="ch-today ch-champ-tag">Şampiyon</span>` : (!ended && Number(r.today_steps) > 0 ? `<span class="ch-today mono">bugün +${fmt(r.today_steps)}</span>` : "")}</span>
               ${cheerBtn(r, i)}
-            </div>${daysOpen === r.member_ref ? daysHtml(r.member_ref) : ""}`
+            </div>${daysOpen === r.member_ref ? daysHtml(r.member_ref) : ""}`;
+            }
           )
           .join("") : `<p class="ch-note" style="padding:12px 14px;margin:0;">Bu turda henüz aktif katılımcı yok.</p>`}
       </section>
-      <p class="ch-note">${ended ? "🏆 kazanılan tur. " : "Öndekini alkışla, arkandakini dürt (kişi başına günde bir). ⚡ bugünün yıldızı, 🏆 kazanılan tur. "}${fresh()?"Günlük döküm için sıraya veya piste dokun. Saat bilgisi son kayıt güncellemesini gösterir.":"Yalnız adın ve saatinden gelen adım sayın paylaşılır."}</p>
+      <p class="ch-note">${ended ? "Sonuçlar sabitlendi · 🥇 bu turun şampiyonu, 🏆 toplam kazanılan tur. " : "Öndekini alkışla, arkandakini dürt (kişi başına günde bir). ⚡ bugünün yıldızı, 🏆 kazanılan tur. "}${fresh()?"Günlük döküm için sıraya veya piste dokun.":"Yalnız adın ve saatinden gelen adım sayın paylaşılır."}</p>
       <h2 class="ch-h2">DAVET VE GRUP</h2>
       <div class="me-group-card quick-actions-list ch-menu">
         ${menuItem("invite", ICON_SHARE, "Arkadaş davet et", "WhatsApp, Telegram, SMS… · kod ve link hazır gider")}
@@ -868,7 +891,7 @@
               </div>
               ${skipBtn}
               ${ownerHtml}
-              <button type="button" class="ch-leave" data-ch-act="leave">Gruptan ayrıl</button>
+              <div class="ch-leave-wrap"><button type="button" class="ch-leave" data-ch-act="leave">Gruptan ayrıl</button></div>
             </section>`
           : ""
       }`;
