@@ -24,6 +24,7 @@ async function run() {
       const probe = await fetch(site+"/functions/v1/"+name,{method:"POST",body:JSON.stringify({action:"getIntegrationStatus"})});
       assert.equal(probe.status,name==="store-webhook" ? 503 : 401,name+" HTTP "+probe.status);
     }
+    let firstMember;
     for (const brand of ["garmin","samsung","fitbit"]) {
       const page = await browser.newPage({serviceWorkers:"block",timezoneId:"Europe/Istanbul",viewport:{width:390,height:844}});
       const external = [];
@@ -67,6 +68,23 @@ async function run() {
       const status = await page.request.post(engine,{headers,data:{action:"getIntegrationStatus"}});
       assert.equal(status.status(),200);
       assert.equal((await status.json()).ok,true);
+      if (!visual && brand==="garmin") firstMember = {headers,id:user.id};
+      if (!visual && brand==="samsung") {
+        const entry = {action:"logFreshWorkout",user_id:firstMember.id,activity_type:"walking",
+          start_time_local:"2020-01-01T10:00:00+03:00",duration_min:30};
+        const saved = await page.request.post(engine,{headers,data:entry});
+        assert.equal(saved.status(),200,"Üye saatsiz kayıt");
+        const {activity} = await saved.json();
+        const undo = {action:"undoFreshWorkout",activity_id:activity.activity_id,user_id:user.id};
+        try {
+          assert.ok(activity.user_id===user.id,"Kayıt oturum sahibine ait");
+          const foreign = await page.request.post(engine,{headers:firstMember.headers,data:undo});
+          assert.equal(foreign.status(),400,"Başka hesap geri alamaz");
+        } finally {
+          const own = await page.request.post(engine,{headers,data:undo});
+          assert.equal((await own.json()).ok,true,"Üye kendi kaydını geri alabilir");
+        }
+      }
       let steps;
       for (const table of ["athlete_settings","daily_biometrics","device_daily_metrics","activities","body_composition","blood_pressure_logs","ecg_records"]) {
         const data = await page.request.get(api+"/rest/v1/"+table,{headers});

@@ -8186,10 +8186,6 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       return reply({ ok: true, bio: data });
     }
 
-    if ((action === "undoFreshWorkout" || action === "logFreshWorkout") && userId !== OWNER_UUID) {
-      return reply({ ok: false, error: "Bu beta hesabına açık değil." }, 403);
-    }
-
     if (action === "undoFreshWorkout") {
       const id = body.activity_id;
       if (!Number.isSafeInteger(id) || id < Date.now() - 15 * 60000) return reply({ ok: false, error: "Geri alma süresi doldu." }, 400);
