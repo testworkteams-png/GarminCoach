@@ -5,13 +5,13 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Canlı web ve sahip betası v466** · 21 Aralık 2026. Uzak `main` ve `staging` aynı `1d0f10e` sürümünde. Ufuk tüm aktif üyelerde varsayılan. SQL `20261221000001`, garmin-coach-engine v145 (Edge `50878192984`), ai-insights-engine v43 ve APK v1.0.74 değişmedi. 22 Aralık geçişi iptal edildi. Yeni launcher, bildirim ikonu ve Health Connect rota izni içeren APK ayrı talep bekliyor.
+- **Canlı web v466, sahip betası v467** · 21 Aralık 2026. Uzak `main` üzerinde `1d0f10e`, `staging` üzerinde `8d509a1`. Ufuk tüm aktif üyelerde varsayılan. SQL `20261221000001`, garmin-coach-engine v145 (Edge `50878192984`), ai-insights-engine v43 ve APK v1.0.74 değişmedi. 22 Aralık geçişi iptal edildi. Yeni launcher, bildirim ikonu ve Health Connect rota izni içeren APK ayrı talep bekliyor.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı) · **Test kanalı (Beta):** `https://vitalarc.alidincerozdemir.com/beta/` (`staging` dalı, yalnız sahip hesabı; `Deploy VitalArc Pages` workflow)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Yerel v467** — `vitalarc-shell-v467` ve `app-updater.js` → `v467`. Haftalık ve aylık Koç rapor arşivi.
-- **Güncel Service Worker Sürümü (canlı ve beta)** — `vitalarc-shell-v466` ve `app-updater.js` → `v466`. Ufuk tüm aktif hesaplarda varsayılan.
+- **Beta yayında (staging)** — `vitalarc-shell-v467` ve `app-updater.js` → `v467`. Haftalık ve aylık Koç rapor arşivi.
+- **Güncel Service Worker Sürümü (canlı)** — `vitalarc-shell-v466` ve `app-updater.js` → `v466`. Ufuk tüm aktif hesaplarda varsayılan.
 - **Önceki beta** — `vitalarc-shell-v465` ve `app-updater.js` → `v465`. Yıllık analizler, `a22cdfd`, Pages `50876954195`, VitalArc Tests `50876954193` başarılı. Kök v454 ve beta v465 dosyaları 36/36 eşleşti.
 - **Önceki beta** — `vitalarc-shell-v464` ve `app-updater.js` → `v464`. Uyku ayrıntısı, `78ea5c0`, Pages `50875391904`, VitalArc Tests `50875392077` başarılı. Kök v454 ve beta v464 dosyaları 36/36 eşleşti.
 - **Önceki beta** — `vitalarc-shell-v463` ve `app-updater.js` → `v463`. Ortak analizler. `964dca2`, Pages `50872838542`, VitalArc Tests `50872838390` başarılı. Kök v454 ve beta v463 dosyaları 36/36 doğrulandı.
@@ -62,10 +62,10 @@
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (21 Aralık 2026)
 
-**21 Aralık · Yerel v467 · Rapor arşivi** — Raporlar → Hafta / Ay → Rapor arşivi. Mevcut Pro ve YZ erişimi korunur. Arşiv açılınca `weekly_strategies` veya `monthly_reports` dönemleri ve kıyas değerleri hesap bazında 500’lük sayfalarda okunur. Seçili raporun ayrıntıları ayrı yüklenir. Kayıtlar arasındaki boş dönemlerde Trend Lab son 14 güne açılır. Ay raporu oluşturulduğu tarihteki son 30 günü özetler.
+**21 Aralık · Sahip betası v467 · Rapor arşivi** — Raporlar → Hafta / Ay → Rapor arşivi. Mevcut Pro ve YZ erişimi korunur. Arşiv açılınca `weekly_strategies` veya `monthly_reports` dönemleri ve kıyas değerleri hesap bazında 500’lük sayfalarda okunur. Seçili raporun ayrıntıları ayrı yüklenir. Kayıtlar arasındaki boş dönemlerde Trend Lab son 14 güne açılır. Ay raporu oluşturulduğu tarihteki son 30 günü özetler.
 - İki kayıt seçildiğinde fark seçili rapor eksi kıyas raporudur. Birlikte değişim için seçilen hafta ve o haftanın sonunda veya bugün biten 14 günlük seri kullanılır. Arşiv son rapor ve ana ekran verilerini değiştirmez. Rapor oluşturma arşiv dışında kalır.
 - JSC, HTML kimlikleri, `tests/fresh-reports.cjs` ve yerel Supabase kontrolleri geçti. Geç yanıt, yıl geçişi, hesap ve yetki değişimi, eksik dönem, tekrar deneme, grafiğin tarihleri ve 320 px kıyas sınandı. `scripts/local/daily.sql` yalnız üç sentetik hesaba örnek rapor ekler. Canlı SQL, Edge ve APK değişmedi.
-- Yalnız staging yayını ve HTTPS kontrolü bekleniyor. Sahip telefonunda geçmiş hafta, ay kıyası ve Trend Lab dönüşü denenmeli. Sonraki inceleme maddesi tahlil geçmişi.
+- Yalnız staging’e gönderildi. Commit ve push kancalarının tam testleri, Pages `50882724857` ve VitalArc Tests `50882724953` geçti. Kök v466 ve beta v467 üzerinde değişen altışar ön yüz dosyası HTTPS üzerinden Git ile eşleşti. Sahip telefonunda geçmiş hafta, ay kıyası ve Trend Lab dönüşü denenmeli. Sonraki inceleme maddesi tahlil geçmişi.
 
 **21 Aralık · Ufuk v466 ve talep üzerine yayın** — Kullanıcı beta testlerini tamamladı. 22 Aralık geçişi iptal. Sabit yayın günleri kaldırıldı. Kullanıcı açıkça istediğinde test edilen staging commit’i Mac onayıyla main’e alınır. Her seferinde önce uzak main’i geri dönüş için etiketle. Beta yalnız sahip hesabına açık kalır. APK yalnız native değişiklik gerektiğinde ayrı taleple yayımlanır. Üç aracın kuralları ve README güncellendi.
 
@@ -1156,6 +1156,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **21 Aralık 2026 · Sahip betası v467** — Koç rapor arşivi `8d509a1` yayımlandı. GitHub testleri ve Pages başarılı. Kök v466 korundu, 12/12 dosya doğrulandı.
 
 - **21 Aralık 2026 · Yerel v467** — Haftalık ve aylık rapor seçimi, dönem gezintisi, iki raporun kıyası ve geçmiş haftaya bağlı ölçüm çiftleri.
 
