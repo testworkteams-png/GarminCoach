@@ -1085,14 +1085,21 @@ const fs = require("node:fs");
           const immList = document.getElementById("ufuk-imm-list");
           check(immList && getComputedStyle(immList).display !== "none" && immList.querySelectorAll(".ufuk-imm-row").length >= 3 && Boolean(immList.querySelector(".ufuk-imm-verdict")), "v441 kompakt 14G liste görünür");
           check(getComputedStyle(document.getElementById("immunity-cards-grid")).display === "none", "v441 Horizon'da 2x2 grid gizli");
+          const wRuler = wCard.querySelector(".weather-aqi-ruler-wrap");
+          check(getComputedStyle(document.getElementById("ufuk-weather-closed-note")).display === "none", "v442 açıkken tekrarlı giyim notu gizli");
+          check(wRuler && getComputedStyle(wRuler).display === "none", "v442 açıkken 2. AQI cetveli gizli");
           for (const mode of ["weather_sunny", "classic"]) {
             document.documentElement.dataset.theme = mode;
             check(document.documentElement.scrollWidth <= innerWidth, "v437 açık taşma " + mode);
           }
           window.toggleImmunityAccordion(false);
           window.toggleWeatherAccordion(false);
+          check(getComputedStyle(document.getElementById("ufuk-weather-closed-note")).display !== "none", "v442 kapalıyken giyim notu görünür");
           // Fresh'te Horizon öğeleri gizli kalmalı
           document.querySelector('#fresh-picker [data-family="fresh"]').click();
+          window.toggleWeatherAccordion(true);
+          check(wRuler && getComputedStyle(wRuler).display !== "none", "v442 Fresh'te AQI cetveli görünür");
+          window.toggleWeatherAccordion(false);
           check(getComputedStyle(document.getElementById("ufuk-imm-chips")).display === "none", "v437 çipler Fresh'te gizli");
           check(getComputedStyle(immList).display === "none", "v441 kompakt liste Fresh'te gizli");
           check(getComputedStyle(document.getElementById("immunity-cards-grid")).display !== "none", "v441 Fresh'te 2x2 grid görünür");

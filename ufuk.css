@@ -2403,30 +2403,88 @@ html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .ufuk-
   display: block; margin-top: 6px; font: 400 12px/1.35 var(--font-display);
   color: var(--sea-muted); overflow-wrap: anywhere;
 }
+html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card.is-open .ufuk-weather-closed-note {
+  display: none;
+}
+html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .weather-inner-header {
+  margin: 0 0 4px; padding: 0; font-size: 11.5px;
+}
+html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .weather-field-hero {
+  align-items: baseline; justify-content: space-between; gap: 10px;
+  margin: 0 0 8px; padding: 0;
+}
+html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .weather-hero-temp-block {
+  display: flex; flex-direction: row !important; align-items: baseline; gap: 8px; flex-wrap: nowrap; min-width: 0;
+}
+html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .weather-hero-temp-block .weather-field-label,
+html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .weather-hero-aqi-block :is(.weather-aqi-status-inline, .weather-hero-figure),
+html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .weather-aqi-ruler-wrap {
+  display: none !important;
+}
+html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .weather-hero-temp {
+  font-size: 1.85rem; line-height: 1.05;
+}
+html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .weather-hero-sub {
+  font-size: 12px; color: var(--sea-muted); white-space: nowrap;
+}
 html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .weather-clothing-note {
-  background: var(--sea-mint); border: 1px solid var(--sea-line); border-radius: 16px; padding: 12px 14px;
+  background: var(--sea-mint); border: 1px solid var(--sea-line); border-radius: 14px;
+  padding: 9px 12px; margin: 0 0 8px; display: grid; gap: 4px;
+}
+html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .weather-clothing-head {
+  margin: 0; align-items: center;
+}
+html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .weather-clothing-text {
+  font-size: 12.5px; line-height: 1.35;
+}
+html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .weather-matrix {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+  margin: 0 0 8px; background: transparent; border: 0;
+}
+html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .weather-metric-cell {
+  background: var(--sea-bg); border: 1px solid var(--sea-line); border-radius: 12px;
+  padding: 7px 10px !important; min-width: 0;
+}
+html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .wm-mini {
+  display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: space-between;
+  gap: 4px; width: 100%; min-width: 0;
+}
+html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .wm-k {
+  font-size: 10.5px; white-space: nowrap; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+}
+html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .wm-v {
+  font-size: 11px; font-weight: 600; white-space: nowrap; margin-left: auto; text-align: right; flex: none;
+}
+@media (max-width: 360px) {
+  html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .wm-mini {
+    flex-direction: column; align-items: flex-start; gap: 2px;
+  }
+  html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .wm-v {
+    margin-left: 0;
+  }
 }
 html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card #best-walk-slot-banner {
-  background: var(--sea-bg); border: 1px solid var(--sea-line); border-radius: 14px;
-  padding: 8px 12px; margin-bottom: 10px;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px;
+  background: var(--sea-bg); border: 1px solid var(--sea-line); border-radius: 12px;
+  padding: 7px 10px; margin: 0 0 8px; font-size: 12px;
+}
+html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .weather-best-meta {
+  margin-left: auto; font-size: 11.5px; color: var(--sea-muted);
 }
 html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .hourly-rail {
-  gap: 8px; border-top: 0; padding-top: 2px;
+  gap: 6px; border-top: 0; padding-top: 2px;
 }
 html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .hour-col {
-  min-width: 78px; padding: 8px 6px;
+  min-width: 72px; padding: 7px 6px; border-radius: 14px;
 }
 html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .hour-col-meta {
   font-size: 9.5px; white-space: nowrap;
 }
 html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .hour-col.is-current:not(.best) {
-  border-top: 1px solid var(--sea-line);
+  border-top: 0;
 }
 html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .hour-col.best {
-  background: var(--sea-mint); border: 1.5px solid var(--sea-accent);
-}
-html[data-family="fresh"][data-ufuk] #tab-dashboard #evening-weather-card .weather-metric-cell {
-  background: var(--sea-bg); border: 1px solid var(--sea-line); border-radius: 16px; padding: 10px 12px;
+  background: var(--sea-mint); border: 1.5px solid var(--sea-accent); border-top: 1.5px solid var(--sea-accent);
 }
 
 /* Horizon v439 — Mobil Hareket & Karusel Sistemi */
