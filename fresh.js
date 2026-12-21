@@ -583,7 +583,7 @@ window.VitalArcFresh = (() => {
     const history = (state.biometrics || []).filter(r => r.log_date >= start && r.log_date < dates[0]);
     const dateText = iso => new Date(iso+"T12:00:00").toLocaleDateString("tr-TR",{day:"numeric",month:"long"});
     const labels = dates.map(d => new Date(d+"T12:00:00").toLocaleDateString("tr-TR",{weekday:"short"}));
-    metric.innerHTML = `<section class="fm-pulse">
+    metric.innerHTML = `<section class="fm-pulse" data-kind="${key}">
       <header><button type="button" class="btn" data-summary>‹ Özet</button>
         <button type="button" class="btn" data-compare aria-pressed="false">+ Karşılaştır</button></header>
       <h2>${title}</h2><p>${dateText(dates[0])} – ${dateText(dates[6])} · 7 gün</p>

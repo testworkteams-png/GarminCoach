@@ -295,6 +295,27 @@ body:has(#fm-metric[open]) { overflow: hidden; }
 }
 .fm-pulse [data-plot="stress"] { --pulse:var(--ufuk-energy,var(--sea-blue)); }
 .fm-pulse :is([data-plot="bp"],[data-plot="resp"],[data-plot="ecg"]) { --pulse:var(--sea-blue); }
+/* v477 — Ölçüm ekranı filigranı: ölçüme özgü soluk dalga izi + ölçüm renginde üst ışıma (dekoratif, tıklamayı engellemez). */
+.fm-pulse { position:relative; isolation:isolate; --wm:var(--sea-accent); }
+.fm-pulse[data-kind="hr"] { --wm:var(--ufuk-heart,var(--sea-blue)); }
+.fm-pulse:is([data-kind="sleep"],[data-kind="bp"],[data-kind="resp"],[data-kind="ecg"]) { --wm:var(--sea-blue); }
+.fm-pulse[data-kind="stress"] { --wm:var(--ufuk-energy,var(--sea-blue)); }
+.fm-pulse::before, .fm-pulse::after { content:""; position:absolute; z-index:-1; pointer-events:none; }
+.fm-pulse::before { top:-22px; left:-16px; right:-16px; height:300px; background:radial-gradient(120% 75% at 50% 0%,color-mix(in srgb,var(--wm) 18%,transparent),transparent 72%); }
+.fm-pulse::after { top:52px; left:-16px; right:-16px; height:128px; background:var(--wm); opacity:.13;
+  -webkit-mask:var(--wm-wave) center/100% 100% no-repeat; mask:var(--wm-wave) center/100% 100% no-repeat; }
+.fm-pulse[data-kind="hr"],.fm-pulse[data-kind="ecg"] { --wm-wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cpath d='M0 62H34q6-8 12 0H60l5 7 7-52 7 66 5-21H112q11-16 24 0H164q6-8 12 0H190l5 7 7-52 7 66 5-21H242q11-16 24 0H300' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); }
+.fm-pulse[data-kind="hrv"] { --wm-wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cpath d='M0 62H22l4-40 4 50 3-10H74l4-40 4 50 3-10H108l4-40 4 50 3-10H178l4-40 4 50 3-10H206l4-40 4 50 3-10H300' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); }
+.fm-pulse[data-kind="sleep"] { --wm-wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cpath d='M0 20H36V44H70V72H112V44H138V30H160V72H204V44H240V20H262V44H300' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); }
+.fm-pulse[data-kind="bb"] { --wm-wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cpath d='M0 80C50 80 70 20 120 20S170 60 210 52 270 28 300 28' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); }
+.fm-pulse[data-kind="stress"] { --wm-wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cpath d='M0 60l10-14 8 22 10-30 8 26 10-10 8 18 10-36 8 40 10-18 8 10 10-24 8 14 10-6 8 10 10-28 8 32 10-14 8 10 10-18 8 12 10-8 8 6 10-12 8 4H300' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); }
+.fm-pulse[data-kind="resp_spo2"] { --wm-wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cpath d='M0 72C12 72 16 22 30 22S42 52 52 48 62 72 100 72C112 72 116 22 130 22S142 52 152 48 162 72 200 72C212 72 216 22 230 22S242 52 252 48 262 72 300 72' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); }
+.fm-pulse[data-kind="resp"] { --wm-wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cpath d='M0 50C37 14 63 14 100 50S163 86 200 50 263 14 300 50' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); }
+.fm-pulse[data-kind="bp"] { --wm-wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cpath d='M0 78Q22 78 32 22T70 56Q76 48 82 54T150 78Q172 78 182 22T220 56Q226 48 232 54T300 78' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); }
+.fm-pulse[data-kind="today_live"] { --wm-wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cpath d='M15 72V52M45 72V36M75 72V52M105 72V36M135 72V52M165 72V36M195 72V52M225 72V36M255 72V52M285 72V36' fill='none' stroke='black' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); }
+html[data-theme="weather_sunny"] .fm-pulse::after { opacity:.1; }
+html[data-theme="weather_sunny"] .fm-pulse::before { background:radial-gradient(120% 75% at 50% 0%,color-mix(in srgb,var(--wm) 11%,transparent),transparent 72%); }
+@media (prefers-reduced-transparency: reduce) { .fm-pulse::before, .fm-pulse::after { content:none; } }
 .fp-phases { display:flex; gap:6px 12px; flex-wrap:wrap; }
 .fp-phases b::before { content:""; display:inline-block; width:10px; height:10px; margin-right:5px; border-radius:3px; background:var(--phase0); }
 .fp-phases b:nth-child(2)::before { background:var(--phase1); }
