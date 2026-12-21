@@ -129,6 +129,46 @@ async function run() {
         });
         await page.waitForFunction(()=>document.getElementById("report-result").textContent.includes("Örnek ay"),null,{timeout:5000});
       }
+      if (!visual && brand==="fitbit") {
+        // 61 rapor ve 1.220 sonuç. PostgREST tek istekte en çok 1.000 satır döndürür.
+        const rest = api+"/rest/v1/", base = Date.UTC(2020,0,1);
+        const reports = Array.from({length:61},(_,i)=>({id:crypto.randomUUID(),user_id:user.id,lab_name:"Arşiv "+i,
+          report_date:new Date(base+Math.min(i,59)*864e5).toISOString().slice(0,10),
+          created_at:new Date(base+i*36e5).toISOString()}));
+        const results = reports.flatMap((r,i)=>Array.from({length:20},(_,n)=>({user_id:user.id,report_id:r.id,
+          test_name:"Arşiv testi "+n,value:i,unit:"mg/dL"})));
+        try {
+          for (const [table,data] of [["lab_reports",reports],["lab_results",results]]) {
+            const added = await page.request.post(rest+table,{headers,data});
+            assert.equal(added.status(),201,table+" ekleme");
+          }
+          const seen = await page.evaluate(async ids => {
+            const can = VitalArcPlan.can;
+            VitalArcPlan.can = key => key!=="lab_ocr_ai" && can(key);
+            try {
+              await GarminLabs.refresh();
+              const series = (GarminLabs.getSeries() || []).filter(s=>s.name.startsWith("Arşiv testi"));
+              const shown = id => {
+                selectLabReport(id);
+                return [document.getElementById("lab-hero-total").textContent,
+                  document.querySelector("#lab-report-switcher .active").dataset.reportId===id];
+              };
+              return {reports:GarminLabs.getSummary().reportCount,tests:series.length,
+                points:series.reduce((n,s)=>n+s.points.length,0),
+                latest:series.every(s=>s.latest.value===60),oldest:shown(ids[0]),newest:shown(ids[60])};
+            } finally {
+              selectLabReport("all");
+              VitalArcPlan.can = can;
+            }
+          },reports.map(r=>r.id));
+          assert.deepEqual(seen,{reports:61,tests:20,points:1220,latest:true,
+            oldest:["/ 20 normal",true],newest:["/ 20 normal",true]},"Büyük tahlil arşivi");
+        } finally {
+          const removed = await page.request.delete(rest+"lab_reports?lab_name=like.Ar%C5%9Fiv*",{headers});
+          assert.equal(removed.status(),204,"Tahlil arşivi temizliği");
+        }
+        console.log("61 rapor ve 1.220 sonuç eksiksiz okundu.");
+      }
       if (visual) {
         const skip = page.locator("[data-ob-skip]:visible").first();
         if (await skip.isVisible()) await skip.click();

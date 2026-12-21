@@ -362,7 +362,7 @@
 
   function buildBiomarkerSeries() {
     const map = new Map();
-    const ascReports = [...st.reports].sort((a, b) => a.report_date.localeCompare(b.report_date));
+    const ascReports = [...st.reports].reverse();
     ascReports.forEach((rp) => {
       rp.results.forEach((r) => {
         const key = r.test_name;
@@ -985,27 +985,35 @@
   async function refresh() {
     if (!st.sb || !st.auth?.userId) return;
     const uid = st.auth.userId;
-    const [rep, res, ov] = await Promise.all([
-      st.sb.from("lab_reports").select("*").eq("user_id", uid).order("report_date", { ascending: false }).limit(60),
-      st.sb.from("lab_results").select("*").eq("user_id", uid).limit(3000),
-      st.sb.from("lab_ai_overview").select("fingerprint, summary").eq("user_id", uid).maybeSingle(),
-    ]);
-    if (st.auth?.userId !== uid) return;
-    st.loadFailed = !!(rep.error || res.error);
-    if (res.error && window.VitalArcFresh?.active()) return toast("Tahlil sonuçları alınamadı.");
-    if (rep.error) return toast("Tahlil listesi alınamadı: " + rep.error.message);
+    const seq = (st.refreshSeq = (st.refreshSeq || 0) + 1);
+    const stale = () => seq !== st.refreshSeq || st.auth?.userId !== uid;
+    let reports, results, ov;
+    try {
+      // Tek istek en çok 1.000 satır döndürür. Trendler tüm raporları kullandığı için arşivi sayfa sayfa oku.
+      [reports, results, ov] = await Promise.all([
+        readHealthRows("lab_reports", uid),
+        readHealthRows("lab_results", uid),
+        st.sb.from("lab_ai_overview").select("fingerprint, summary").eq("user_id", uid).maybeSingle(),
+      ]);
+    } catch (_) {
+      if (stale()) return;
+      st.loadFailed = true;
+      return toast("Tahlil sonuçları alınamadı.");
+    }
+    if (stale()) return;
+    st.loadFailed = false;
 
     st.overviewAi = ov?.data || null;
     const byReport = {};
-    (res.data || []).forEach((rawRow) => {
+    results.forEach((rawRow) => {
       const c = canonicalizeLabTest(rawRow.test_name, rawRow.unit, rawRow.raw_name);
       const r = { ...rawRow, test_name: c.test_name, unit: c.unit, category: rawRow.category || c.category, raw_name: rawRow.raw_name || c.raw_name };
       (byReport[r.report_id] = byReport[r.report_id] || []).push(r);
     });
-    st.reports = (rep.data || []).map((rp) => ({
+    st.reports = reports.map((rp) => ({
       ...rp,
       results: (byReport[rp.id] || []).sort((a, b) => a.test_name.localeCompare(b.test_name, "tr")),
-    }));
+    })).sort((a, b) => b.report_date.localeCompare(a.report_date) || b.created_at.localeCompare(a.created_at));
     buildBiomarkerSeries();
     renderAll();
     ensureAiSummary(false);
