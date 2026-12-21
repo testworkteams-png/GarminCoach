@@ -401,6 +401,103 @@ window.VitalArcFresh = (() => {
 
   document.querySelectorAll("[data-me-icon]").forEach(el => el.innerHTML = icon(el.dataset.meIcon));
 
+  function openPulseGraph(key, series, dates, selected, draw) {
+    const origin = metric.querySelector(".fm-days").getBoundingClientRect();
+    const other = key === "hrv" ? "hr" : "hrv";
+    const names = { hrv:"Gece HRV", hr:"Dinlenik nabız" };
+    const start = shiftIsoDate(dates[0],-28);
+    const history = (state.biometrics || []).filter(r => r.log_date >= start && r.log_date < dates[0]);
+    const dateText = iso => new Date(iso+"T12:00:00").toLocaleDateString("tr-TR",{day:"numeric",month:"long"});
+    const labels = dates.map(d => new Date(d+"T12:00:00").toLocaleDateString("tr-TR",{weekday:"short"}));
+    metric.innerHTML = `<section class="fm-pulse">
+      <header><button type="button" class="btn" data-summary>‹ Özet</button>
+        <button type="button" class="btn" data-compare aria-pressed="false">+ Karşılaştır</button></header>
+      <h2>${names[key]}</h2><p>${dateText(dates[0])} – ${dateText(dates[6])} · 7 gün</p>
+      <div data-plot="${key}"></div><div data-plot="${other}" hidden></div>
+      <p>Günü seçmek için grafiğe dokun veya kaydır.</p>
+      <button type="button" class="btn" data-all-charts>${key==="hrv"?"Gece ölçümleri":"Gün içi nabız"} ve 14 günlük trend ›</button>
+    </section>`;
+    const panel = metric.querySelector(".fm-pulse");
+    const compare = panel.querySelector("[data-compare]");
+    function chart(k) {
+      const host = panel.querySelector('[data-plot="'+k+'"]');
+      const unit = k==="hrv" ? "ms" : "bpm";
+      const read = r => r?.[fields[k]];
+      const values = series.map(read);
+      const valid = values.filter(Number.isFinite);
+      const avg = valid.length ? valid.reduce((a,b)=>a+b,0)/valid.length : null;
+      const past = history.map(read).filter(Number.isFinite).sort((a,b)=>a-b);
+      const band = past.length >= 7 ? [past[Math.floor(past.length/4)],past[Math.ceil(past.length*3/4)-1]] : [];
+      const lo = Math.min(...valid,...band), hi = Math.max(...valid,...band);
+      const pad = Math.max(2,Math.ceil((hi-lo)*.12));
+      const bottom = Math.max(0,Math.floor(lo-pad)), top = Math.ceil(hi+pad);
+      const y = v => 100*(top-v)/(top-bottom);
+      const x = i => (i+.5)*100/7;
+      const line = values.map((v,i)=>Number.isFinite(v) ? (Number.isFinite(values[i-1])?"L":"M")+x(i)+" "+y(v) : "").join(" ");
+      host.innerHTML = `${k===key?"":'<h3>'+names[k]+'</h3>'}
+        <div class="fp-read"><div><small></small><strong></strong></div>
+        <div>Haftalık ort.<b>${avg==null?"—":arNum(avg,1)+" "+unit}</b></div></div>
+        <div class="fp-chart">
+          <div class="fp-grid">
+          ${valid.length ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            ${band.length ? `<rect y="${y(band[1])}" width="100" height="${Math.max(.8,y(band[0])-y(band[1]))}" fill="currentColor" opacity=".14"/>`:""}
+            <path d="${line}" stroke="currentColor" stroke-width="3" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+            ${[top,Math.round((top+bottom)/2),bottom].map(v=>`<span style="top:${y(v)}%">${v}</span>`).join("")}
+            ${values.map((v,i)=>Number.isFinite(v)?`<i data-point="${i}" style="left:${x(i)}%;top:${y(v)}%"></i>`:"").join("")}` : "Bu hafta ölçüm yok"}
+          <div class="fp-cursor"></div></div>
+          <div class="fp-days">${labels.map(l=>"<b>"+l+"</b>").join("")}</div>
+          <input type="range" min="0" max="6" aria-label="${names[k]} günü">
+        </div>
+        <p>${band.length ? `Kişisel aralık · ${band[0]}–${band[1]} ${unit}<br>Önceki 28 günün ortadaki %50’si · ${past.length} kayıt` : "Kişisel aralık için önceki 28 günde en az 7 kayıt gerekli."}</p>
+        ${valid.length ? `<div class="fp-stats">En düşük <b>${Math.min(...valid)} ${unit}</b> En yüksek <b>${Math.max(...valid)} ${unit}</b></div>`:""}`;
+      const slider = host.querySelector("input");
+      slider.addEventListener("input",()=>select(slider.valueAsNumber));
+      return i => {
+        const day = dateText(dates[i])+" · "+labels[i];
+        const value = Number.isFinite(values[i]) ? values[i]+" "+unit : "Veri yok";
+        host.querySelector("small").textContent = day;
+        host.querySelector("strong").textContent = value;
+        slider.value = i;
+        slider.setAttribute("aria-valuetext",day+" · "+value);
+        host.querySelector(".fp-cursor").style.left = x(i)+"%";
+        host.querySelectorAll(".fp-days b").forEach((el,j)=>el.classList.toggle("selected",i===j));
+        host.querySelectorAll("[data-point]").forEach(el=>el.classList.toggle("selected",Number(el.dataset.point)===i));
+      };
+    }
+    const plots = [chart(key),chart(other)];
+    function select(i) { selected=i; plots.forEach(update=>update(i)); }
+    select(selected);
+    compare.addEventListener("click",()=>{
+      const pair = panel.classList.toggle("paired");
+      panel.querySelector('[data-plot="'+other+'"]').hidden = !pair;
+      compare.setAttribute("aria-pressed",String(pair));
+      compare.textContent = pair ? "Tek grafik" : "+ Karşılaştır";
+    });
+    const back = panel.querySelector("[data-summary]");
+    function restore() {
+      cleanup();
+      draw(selected);
+      metric.querySelector("[data-graph]").focus();
+    }
+    function cancel(e) { e.preventDefault(); restore(); }
+    metric.addEventListener("cancel",cancel);
+    function cleanup() {
+      metric.removeEventListener("cancel",cancel);
+      metric.removeEventListener("close",cleanup);
+    }
+    metric.addEventListener("close",cleanup);
+    back.addEventListener("click",restore);
+    metric.scrollTop = 0;
+    back.focus({preventScroll:true});
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const rect = panel.getBoundingClientRect();
+      const offset = origin.top+origin.height/2-rect.top-rect.height/2;
+      const inset = Math.max(0,(rect.height-origin.height)/2);
+      panel.animate([{transform:`translateY(${offset}px) scale(.97)`,clipPath:`inset(${inset}px 0 round 20px)`,opacity:.5},
+        {transform:"none",clipPath:"inset(0 round 0px)",opacity:1}],{duration:300,easing:"cubic-bezier(0.23, 1, 0.32, 1)"});
+    }
+  }
+
   const fields = { sleep: "sleep_seconds", hrv: "hrv_nightly_avg", hr: "rhr", stress: "stress_avg", resp_spo2: "spo2_avg" };
   const metric = document.getElementById("fm-metric");
   document.getElementById("home-vitals-strip").addEventListener("click", ev => {
@@ -448,13 +545,18 @@ window.VitalArcFresh = (() => {
       const target = e.target.closest("button");
       if (!target) return;
       if (target.hasAttribute("data-day")) return draw(Number(target.dataset.day));
+      if (target.matches("[data-summary],[data-compare]")) return;
+      if (target.hasAttribute("data-graph") && (key==="hrv" || key==="hr")) {
+        const index = Number(metric.querySelector('[data-day][aria-pressed="true"]').dataset.day);
+        return openPulseGraph(key,series,dates,index,draw);
+      }
       metric.close();
       if (target.hasAttribute("data-pin")) return VitalArcHomeLayout.pinVital(key);
       if (target.hasAttribute("data-health-detail")) {
         const day = metric.querySelector('[data-day][aria-pressed="true"]');
         VitalArcHealthDetail.open(key, dates[day.dataset.day]);
       }
-      if (target.hasAttribute("data-graph")) window.focusHomeMetric(key);
+      if (target.matches("[data-graph],[data-all-charts]")) window.focusHomeMetric(key);
     };
     metric.addEventListener("click",handler);
     metric.addEventListener("close",() => { metric.removeEventListener("click",handler); metric.replaceChildren(); },{once:true});

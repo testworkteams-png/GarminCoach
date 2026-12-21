@@ -86,6 +86,52 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
     assert.equal(await page.locator(".fresh-bars i").count(), 7);
     assert.equal(await page.locator(".fresh-bars .gap").count(), 1);
     assert.equal(await page.locator("#home-vitals-strip button").count(), 4);
+    await page.evaluate(() => {
+      window.testPulseRows = state.biometrics;
+      state.biometrics = Array.from({length:30},(_,i)=>({
+        log_date:shiftIsoDate(getIstanbulTodayIso(),-i),
+        rhr:[52,57,54,66,58,55,61][i%7],hrv_nightly_avg:i===3?null:[78,67,73,48,62,68,59][i%7]
+      }));
+      document.querySelector('[data-vital="hr"]').click();
+      document.querySelector('#fm-metric [data-day="2"]').click();
+      document.querySelector('#fm-metric [data-graph]').click();
+    });
+    const pulse = page.locator(".fm-pulse");
+    assert.equal(await pulse.locator("input").first().inputValue(),"2");
+    assert.equal(await pulse.locator(".fp-read strong").first().textContent(),"58 bpm");
+    assert.equal(await pulse.locator("svg rect").count(),2);
+    await pulse.locator("[data-compare]").click();
+    const plot = await pulse.locator(".fp-chart").last().boundingBox();
+    await page.mouse.move(plot.x + plot.width*2.5/7,plot.y+30);
+    await page.mouse.down();
+    await page.mouse.move(plot.x+plot.width/2,plot.y+30,{steps:5});
+    await page.mouse.up();
+    assert.deepEqual(await pulse.locator(".fp-read strong").allTextContents(),["66 bpm","Veri yok"]);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator('#fm-metric [aria-pressed="true"]').getAttribute("data-day"),"3");
+    await page.keyboard.press("Escape");
+    await page.locator("#fm-metric").waitFor({state:"hidden"});
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    await page.evaluate(()=>{
+      state.biometrics = state.biometrics.slice(0,7);
+      state.settings.home_layout.fresh_vitals = ["sleep","hrv","hr","today_live"];
+      renderDashboard();
+      document.querySelector('[data-vital="hrv"]').click();
+      document.querySelector('#fm-metric [data-graph]').click();
+      const animations = document.querySelector(".fm-pulse").getAnimations();
+      if (!animations.length) throw Error("Ölçüm genişlemesi");
+    });
+    assert.equal(await pulse.locator(".fp-read strong").first().textContent(),"78 ms");
+    assert.equal(await pulse.locator("svg rect").count(),0);
+    await pulse.locator("[data-summary]").click();
+    await page.evaluate(()=>{
+      document.querySelector("#fm-metric").close();
+      state.biometrics=window.testPulseRows;
+      delete window.testPulseRows;
+      delete state.settings.home_layout.fresh_vitals;
+      renderDashboard();
+    });
+    await page.emulateMedia({reducedMotion:"reduce"});
     await page.evaluate(async () => {
       const choose = key => document.querySelector(`#fresh-picker [data-family="${key}"]`).click();
       const sleep = document.getElementById("ufuk-sleep");

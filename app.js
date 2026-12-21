@@ -13086,6 +13086,8 @@ function initCapacitorBackButton() {
       if (trace) return trace.classList.remove("open");
       if (document.querySelector("#ecg-sheet.open .ecg-result")) return window.VitalArcCardio.closeSheet();
       const detail = document.querySelector("#fs-dialog[open], #fr-list[open], #fh-detail[open], #fm-metric[open], #fresh-graphs[open]");
+      const summary = detail?.querySelector(".fm-pulse [data-summary]");
+      if (summary) return summary.click();
       if (detail) return detail.close();
       const openModalIds = [
         "workout-modal",
