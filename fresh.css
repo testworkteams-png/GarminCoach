@@ -1826,3 +1826,25 @@ html[data-family="fresh"] #ch-root .ch-owner-toggle { margin: 6px 0 10px; }
 .va-beta-btn { flex-shrink: 0; width: auto; padding: 8px 12px; }
 html[data-va-channel="beta"] #page-title::after { content: " · BETA"; font-size: 11px; letter-spacing: 0.08em; color: #f6c453; font-weight: 700; vertical-align: middle; }
 html[data-va-channel="beta"][data-theme="weather_sunny"] #page-title::after { color: #a05818; }
+
+/* Koç · rapor arşivi */
+#report-archive { margin-bottom: 14px; padding: 6px 14px; }
+#report-archive[hidden], #report-archive [hidden], #rep-summary[hidden], #rep-details[hidden],
+#report-archive:has(#report-history:not([hidden])) ~ #rep-details :is(#ceo-weekly-view,#ceo-monthly-view) .card-header button { display: none !important; }
+#report-archive :is(button,select) { min-height: 44px; font: inherit; color: var(--sea-ink); background: transparent; border: 0; }
+#report-archive button { color: var(--sea-accent); cursor: pointer; }
+#report-toggle { display: flex; justify-content: space-between; align-items: center; width: 100%; font-weight: 600; }
+#report-toggle::after { content: "＋"; }
+#report-toggle[aria-expanded=true]::after { content: "−"; }
+#report-archive .report-nav { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; background: var(--sea-mint); border-radius: 12px; }
+#report-archive .report-nav button { font-size: 1.5rem; }
+#report-archive button:disabled { opacity: .35; cursor: default; }
+#report-archive select { min-width: 0; width: 100%; text-align: center; font-size: .9rem; }
+#report-archive option { background: var(--sea-card); }
+#report-compare-label { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 8px; }
+#report-compare-label, #report-result small { font-size: .82rem; color: var(--sea-muted); }
+#report-result { margin-block: 10px; overflow-wrap: anywhere; }
+#report-result table { min-width: 0; width: 100%; font-size: .85rem; font-variant-numeric: tabular-nums; border-collapse: collapse; }
+#report-result :is(th,td) { padding: 8px 2px; text-align: right; white-space: normal; border-bottom: 1px solid var(--sea-line); }
+#report-result th:first-child { text-align: left; font-weight: 500; }
+#report-result td:first-of-type { color: var(--sea-accent); font-weight: 600; }

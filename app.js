@@ -3884,19 +3884,21 @@ function drawComparison(ctx, key, rows, x1Key, x2Key, chartType) {
   });
 }
 
-function comparisonDays(start, length) {
+function comparisonDays(start, length, records = state.biometrics) {
   const today = getIstanbulTodayIso();
   const days = Array.from({length}, (_,i) => shiftIsoDate(start,i)).filter(d => d <= today);
-  return days.map(log_date => state.biometrics.find(r => r.log_date === log_date) || {log_date});
+  return days.map(log_date => records.find(r => r.log_date === log_date) || {log_date});
 }
 
 function commonDayCount(rows, first, second) {
   return rows.filter(r => [first,second].every(key => Number.isFinite(CUSTOM_METRIC_META[key].get(r)))).length;
 }
 
-function renderWeeklyPair() {
+function renderWeeklyPair(w = reportArchive.selected("weekly")) {
   const panel = document.getElementById("ufuk-week-pair");
-  const start = state.weekly?.week_start_date;
+  const archive = reportArchive.active();
+  const start = w?.week_start_date;
+  const records = archive ? archive.days : state.biometrics;
   const visible = document.documentElement.hasAttribute("data-ufuk") && start;
   panel.classList.toggle("hidden", !visible);
   if (!visible) {
@@ -3914,7 +3916,7 @@ function renderWeeklyPair() {
     }
     first.value = "sleep_hours";
     second.value = "rhr";
-    panel.addEventListener("change", renderWeeklyPair);
+    panel.addEventListener("change", () => renderWeeklyPair());
     presets.addEventListener("click", ev => {
       const mode = ev.target.closest("[data-pair]")?.dataset.pair;
       if (!mode) return;
@@ -3929,7 +3931,7 @@ function renderWeeklyPair() {
   }
   const allowed = VitalArcPlan.can("biometrics_lab");
   const extended = allowed && presets.dataset.range === "14";
-  const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(state.settings, state.biometrics) || {};
+  const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(state.settings, records) || {};
   const modes = trendModes(caps);
   presets.hidden = !allowed;
   const selected = presets.contains(document.activeElement) ? document.activeElement.dataset.pair : null;
@@ -3941,7 +3943,7 @@ function renderWeeklyPair() {
   if (selected) presets.querySelector(`[data-pair="${selected}"]`)?.focus({preventScroll:true});
   const end = [shiftIsoDate(start,6),getIstanbulTodayIso()].sort()[0];
   const from = extended ? shiftIsoDate(end,-13) : start;
-  const rows = comparisonDays(from,extended ? 14 : 7);
+  const rows = comparisonDays(from,extended ? 14 : 7,records);
   const count = commonDayCount(rows,first.value,second.value);
   const same = first.value === second.value;
   const shared = sharedScoreAxis(first.value,second.value);
@@ -7998,8 +8000,185 @@ async function loadAnnualReport(uid, end) {
     previous:rows.filter(r=>r.log_date<=until)};
 }
 
+// Rapor arşivi, ana ekrandaki son raporu ve güncel ölçümleri değiştirmez.
+const reportArchive = (() => {
+  const el = id => document.getElementById(id);
+  const root = el("report-archive"), toggle = el("report-toggle"), history = el("report-history");
+  const period = el("report-period"), compare = el("report-compare"), result = el("report-result");
+  const prev = el("report-prev"), next = el("report-next"), trend = el("report-trend");
+  let archive = null;
+  const allowed = () => ["weekly","monthly"].includes(state.ceoMode) && VitalArcFresh.active() &&
+    state.integration?.ai_allowed !== false && VitalArcPlan.can("ceo_reports");
+  const current = a => a === archive && a.auth === state.auth && a.mode === state.ceoMode && allowed();
+  const active = () => archive && current(archive) ? archive : null;
+
+  function clearDetails(a) {
+    a.row = null;
+    a.days = [];
+    if (a.week) renderWeekly(null);
+    else renderMonthly(null);
+  }
+
+  function reset() {
+    if (archive) clearDetails(archive);
+    archive = null;
+    history.hidden = trend.hidden = root.hidden = true;
+    toggle.setAttribute("aria-expanded","false");
+    period.replaceChildren();
+    compare.replaceChildren();
+    result.replaceChildren();
+    el("rep-summary").hidden = el("rep-details").hidden = false;
+  }
+
+  function sync() {
+    if (!allowed()) return reset();
+    if (!active()) reset();
+    root.hidden = false;
+    const week = state.ceoMode === "weekly";
+    toggle.textContent = week ? "Haftalık rapor arşivi" : "Aylık rapor arşivi";
+    const missing = archive ? archive.missing : !state[state.ceoMode];
+    trend.hidden = !missing || !VitalArcPlan.can("biometrics_lab");
+    if (archive) {
+      el("rep-summary").hidden = true;
+      el("rep-details").hidden = !archive.row;
+    }
+  }
+
+  function values(row) {
+    if (archive.week) {
+      const d = row.wow_deltas || {};
+      return [d.readiness_avg,d.sleep_avg_score,d.rhr_avg_bpm,d.distance_km,d.strength_sessions];
+    }
+    const d = row.mom_deltas || {};
+    return [d.readiness?.current,d.sleep?.current,d.rhr?.current,d.steps?.current,d.vo2_max?.current];
+  }
+
+  function comparison() {
+    const a = active();
+    if (!a?.row) return;
+    const other = a.rows.get(compare.value);
+    const labels = ["Hazırlık","Uyku puanı","Nabız (bpm)",...(a.week ? ["Mesafe (km)","Kuvvet seansı"] : ["Günlük adım","VO₂ maks"])];
+    const numbers = values(a.row), prior = other && values(other);
+    const format = v => Number.isFinite(v) ? v.toLocaleString("tr-TR",{maximumFractionDigits:2}) : "—";
+    const rows = labels.map((label,i) => {
+      const x = numbers[i], y = prior?.[i];
+      const delta = Number.isFinite(x) && Number.isFinite(y) ? Math.round((x-y)*100)/100 : null;
+      return `<tr><th scope="row">${label}</th><td>${format(x)}</td>${other ? `<td>${format(y)}</td><td>${delta>0?"+":""}${format(delta)}</td>` : ""}</tr>`;
+    }).join("");
+    const summary = a.week ? a.row.ai_executive_summary : a.row.ceo_brief?.verdict_headline;
+    result.innerHTML = `<small>${a.week ? "Haftalık rapor değerleri" : "Her rapor, hazırlandığı tarihteki son 30 günü kapsar."}</small>
+      <table><thead><tr><th>Ölçüm</th><th>Seçili</th>${other ? "<th>Kıyas</th><th>Fark</th>" : ""}</tr></thead><tbody>${rows}</tbody></table>
+      ${summary ? "<p>"+escapeHtml(summary)+"</p>" : ""}`;
+  }
+
+  function fail() {
+    result.textContent = "Raporlar yüklenemedi. ";
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.textContent = "Tekrar dene";
+    retry.addEventListener("click", () => open(period.value));
+    result.append(retry);
+  }
+
+  async function select() {
+    const a = active();
+    if (!a?.rows || !period.value) return;
+    const key = period.value, request = ++a.request;
+    clearDetails(a);
+    a.missing = !a.rows.has(key);
+    prev.disabled = period.selectedIndex === period.length-1;
+    next.disabled = period.selectedIndex === 0;
+    el("report-compare-label").hidden = true;
+    sync();
+    if (a.missing) {
+      result.textContent = "Bu dönem için kayıtlı rapor yok.";
+      return;
+    }
+    result.textContent = "Rapor yükleniyor…";
+    try {
+      const uid = a.auth.userId;
+      const {data,error} = await sb.from(a.table).select("*").eq("user_id",uid).eq(a.field,key).maybeSingle();
+      if (!current(a) || request !== a.request) return;
+      if (error || data?.user_id !== uid || data[a.field] !== key) throw Error();
+      if (a.week) {
+        const end = [shiftIsoDate(key,6),getIstanbulTodayIso()].sort()[0];
+        const days = await readHealthRows("daily_biometrics",uid,"log_date",{
+          columns:"user_id,log_date,spo2_avg,hrv_nightly_avg,readiness_score,body_battery_max,sleep_score,sleep_seconds,steps,active_kilocalories,rhr,sleep_stress_avg,vo2_max,active_kcal:raw_payload->telemetry_extra->metabolism->active_kcal",
+          dateKey:"log_date",from:shiftIsoDate(end,-13),before:shiftIsoDate(end,1)
+        });
+        if (!current(a) || request !== a.request) return;
+        a.days = days.map(r=>({...r,active_kilocalories:r.active_kilocalories ?? r.active_kcal}));
+      }
+      a.row = data;
+      a.rows.set(key,data);
+      compare.replaceChildren(new Option("Karşılaştırma yok",""));
+      for (const option of period.options) {
+        if (option.value !== key && a.rows.has(option.value)) compare.add(new Option(option.text,option.value));
+      }
+      el("report-compare-label").hidden = compare.length < 2;
+      sync();
+      comparison();
+      if (a.week) renderWeekly();
+      else renderMonthly();
+    } catch {
+      if (current(a) && request === a.request) fail();
+    }
+  }
+
+  async function open(preferred) {
+    if (!allowed()) return;
+    const week = state.ceoMode === "weekly";
+    const a = archive = {mode:state.ceoMode,auth:state.auth,week,request:0,
+      table:week ? "weekly_strategies" : "monthly_reports", field:week ? "week_start_date" : "month_key"};
+    toggle.setAttribute("aria-expanded","true");
+    history.hidden = false;
+    el("report-compare-label").hidden = true;
+    period.replaceChildren();
+    prev.disabled = next.disabled = period.disabled = true;
+    result.textContent = "Arşiv yükleniyor…";
+    sync();
+    try {
+      const rows = await readHealthRows(a.table,a.auth.userId,a.field,{
+        columns:"user_id,"+a.field+","+(week ? "wow_deltas" : "mom_deltas")
+      });
+      if (!current(a)) return;
+      const today = getIstanbulTodayIso();
+      const latest = week ? getMondayOfWeekIso(today) : today.slice(0,7);
+      a.rows = new Map(rows.filter(r=>r[a.field] <= latest).map(r=>[r[a.field],r]));
+      const oldest = a.rows.keys().next().value || latest;
+      for (let key=latest; key>=oldest; key=week ? shiftIsoDate(key,-7) : shiftIsoDate(key+"-01",-1).slice(0,7)) {
+        const label = week ? fmtDateDmy(key).slice(0,5)+" – "+fmtDateDmy(shiftIsoDate(key,6)) : fmtMonthLabel(key,true);
+        period.add(new Option(label+(a.rows.has(key) ? "" : " · Yok"),key));
+      }
+      period.disabled = false;
+      period.value = preferred || [...a.rows.keys()].pop() || latest;
+      if (period.selectedIndex < 0) period.selectedIndex = 0;
+      await select();
+    } catch {
+      if (current(a)) fail();
+    }
+  }
+
+  toggle.addEventListener("click",()=>{
+    if (!active()) return open();
+    reset();
+    switchCeoMode(state.ceoMode);
+  });
+  prev.addEventListener("click",()=>{ period.selectedIndex++; select(); });
+  next.addEventListener("click",()=>{ period.selectedIndex--; select(); });
+  period.addEventListener("change",select);
+  compare.addEventListener("change",comparison);
+  trend.addEventListener("click",()=>{ if (allowed() && VitalArcPlan.can("biometrics_lab")) focusHomeMetric("trend"); });
+  function selected(mode) {
+    const a = active();
+    return a ? (a.mode === mode ? a.row : null) : state[mode];
+  }
+  return {active,selected,sync,reset};
+})();
+
 let reportRequest = 0;
 async function renderReportSummary() {
+  reportArchive.sync();
   const request = ++reportRequest;
   const box = document.getElementById("rep-summary");
   if (!box) return;
@@ -8069,6 +8248,7 @@ document.addEventListener(
 );
 
 window.switchCeoMode = function (mode) {
+  if (mode !== state.ceoMode) reportArchive.reset();
   const validModes = ["daily", "weekly", "monthly", "yearly"];
   state.ceoMode = validModes.includes(mode) ? mode : "daily";
   for (const m of validModes) {
@@ -8087,10 +8267,11 @@ window.switchCeoMode = function (mode) {
   return renderReportSummary();
 };
 
-function renderWeekly() {
-  renderWeeklyPair();
-  const w = state.weekly;
+function renderWeekly(w = reportArchive.selected("weekly")) {
+  renderWeeklyPair(w);
   if (!w) {
+    state.charts.weeklyZones?.destroy();
+    state.charts.weeklyZones = null;
     document.getElementById("weekly-date-label").textContent = "Henüz haftalık rapor oluşturulmadı";
     document.getElementById("weekly-exec-summary").textContent = "Haftalık yönetici özetini görmek için sağ üstteki 'Bülteni Yenile' butonuna basın.";
     document.getElementById("weekly-wow-grid").innerHTML = "";
@@ -8192,10 +8373,11 @@ function renderWeekly() {
   const sched = w.weekly_schedule || [];
   const fc = w.weather_forecast_7d || [];
   const todayDayTr = IST_WEEKDAY_LONG_TR_FMT.format(new Date());
+  const currentWeek = w.week_start_date === getMondayOfWeekIso(getIstanbulTodayIso());
   document.getElementById("weekly-schedule-cards").innerHTML = sched
     .map((row, i) => {
       const wDay = fc[i] || {};
-      const isToday = String(row?.day || "").toLocaleLowerCase("tr-TR") === todayDayTr.toLocaleLowerCase("tr-TR");
+      const isToday = currentWeek && String(row?.day || "").toLocaleLowerCase("tr-TR") === todayDayTr.toLocaleLowerCase("tr-TR");
       return `
       <div class="day-card ${isToday ? "today-card" : ""}">
         <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -8212,8 +8394,7 @@ function renderWeekly() {
     .join("");
 }
 
-function renderMonthly() {
-  const m = state.monthly;
+function renderMonthly(m = reportArchive.selected("monthly")) {
   const periodEl = document.getElementById("monthly-period-label");
   const trajBadge = document.getElementById("monthly-trajectory-badge");
   const headlineEl = document.getElementById("monthly-ceo-headline");

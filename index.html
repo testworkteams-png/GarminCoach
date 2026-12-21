@@ -980,6 +980,19 @@
           <button type="button" class="chip" id="ceo-btn-yearly" data-on-click="switchCeoMode('yearly')">Yıl</button>
         </div>
 
+        <section id="report-archive" class="fm-card" hidden aria-label="Rapor arşivi">
+          <button type="button" id="report-toggle" aria-expanded="false" aria-controls="report-history">Rapor arşivi</button>
+          <div id="report-history" hidden>
+            <div class="report-nav">
+              <button type="button" id="report-prev" aria-label="Önceki dönem">‹</button>
+              <select id="report-period" aria-label="Rapor dönemi"></select>
+              <button type="button" id="report-next" aria-label="Sonraki dönem">›</button>
+            </div>
+            <label id="report-compare-label" hidden>Karşılaştır<select id="report-compare"></select></label>
+            <div id="report-result" aria-live="polite"></div>
+          </div>
+          <button type="button" id="report-trend" hidden>Trend Lab’da son 14 günü incele</button>
+        </section>
         <div id="rep-summary" class="rep-summary" aria-live="polite"></div>
         <details class="rep-details" id="rep-details">
           <summary class="rep-details-sum"><span>Ayrıntılar</span><small>Grafikler, dağılımlar, takvim ve Koça sor</small></summary>

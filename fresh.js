@@ -138,6 +138,7 @@ window.VitalArcFresh = (() => {
     attempt++;
     document.getElementById("measure-detail").close();
     if (!verified) return;
+    reportArchive.reset();
     window.VitalArcHomeLayout?.closeEdit();
     metric.close();
     VitalArcHealthDetail.reset();

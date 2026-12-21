@@ -114,6 +114,21 @@ async function run() {
           report.days.every(r=>r.log_date>=report.from && r.log_date<=report.end) &&
           report.acts.every(a=>getIstanbulIsoForDate(a.start_time_local)>=report.from);
       }),brand+" yıllık sorgu");
+      if (!visual) {
+        await page.evaluate(async () => {
+          state.integration = {...state.integration,ai_allowed:true};
+          await switchCeoMode("weekly");
+          document.getElementById("report-toggle").click();
+        });
+        await page.waitForFunction(()=>document.getElementById("report-result").textContent.includes("Örnek hafta"),null,{timeout:5000});
+        assert.ok(await page.evaluate(()=>reportArchive.active().days.every(r=>r.user_id===state.auth.userId) &&
+          reportArchive.active().days.length>=7),brand+" haftalık arşiv");
+        await page.evaluate(async () => {
+          await switchCeoMode("monthly");
+          document.getElementById("report-toggle").click();
+        });
+        await page.waitForFunction(()=>document.getElementById("report-result").textContent.includes("Örnek ay"),null,{timeout:5000});
+      }
       if (visual) {
         const skip = page.locator("[data-ob-skip]:visible").first();
         if (await skip.isVisible()) await skip.click();

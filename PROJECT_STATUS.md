@@ -10,6 +10,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel v467** — `vitalarc-shell-v467` ve `app-updater.js` → `v467`. Haftalık ve aylık Koç rapor arşivi.
 - **Güncel Service Worker Sürümü (canlı ve beta)** — `vitalarc-shell-v466` ve `app-updater.js` → `v466`. Ufuk tüm aktif hesaplarda varsayılan.
 - **Önceki beta** — `vitalarc-shell-v465` ve `app-updater.js` → `v465`. Yıllık analizler, `a22cdfd`, Pages `50876954195`, VitalArc Tests `50876954193` başarılı. Kök v454 ve beta v465 dosyaları 36/36 eşleşti.
 - **Önceki beta** — `vitalarc-shell-v464` ve `app-updater.js` → `v464`. Uyku ayrıntısı, `78ea5c0`, Pages `50875391904`, VitalArc Tests `50875392077` başarılı. Kök v454 ve beta v464 dosyaları 36/36 eşleşti.
@@ -60,6 +61,11 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (21 Aralık 2026)
+
+**21 Aralık · Yerel v467 · Rapor arşivi** — Raporlar → Hafta / Ay → Rapor arşivi. Mevcut Pro ve YZ erişimi korunur. Arşiv açılınca `weekly_strategies` veya `monthly_reports` dönemleri ve kıyas değerleri hesap bazında 500’lük sayfalarda okunur. Seçili raporun ayrıntıları ayrı yüklenir. Kayıtlar arasındaki boş dönemlerde Trend Lab son 14 güne açılır. Ay raporu oluşturulduğu tarihteki son 30 günü özetler.
+- İki kayıt seçildiğinde fark seçili rapor eksi kıyas raporudur. Birlikte değişim için seçilen hafta ve o haftanın sonunda veya bugün biten 14 günlük seri kullanılır. Arşiv son rapor ve ana ekran verilerini değiştirmez. Rapor oluşturma arşiv dışında kalır.
+- JSC, HTML kimlikleri, `tests/fresh-reports.cjs` ve yerel Supabase kontrolleri geçti. Geç yanıt, yıl geçişi, hesap ve yetki değişimi, eksik dönem, tekrar deneme, grafiğin tarihleri ve 320 px kıyas sınandı. `scripts/local/daily.sql` yalnız üç sentetik hesaba örnek rapor ekler. Canlı SQL, Edge ve APK değişmedi.
+- Yalnız staging yayını ve HTTPS kontrolü bekleniyor. Sahip telefonunda geçmiş hafta, ay kıyası ve Trend Lab dönüşü denenmeli. Sonraki inceleme maddesi tahlil geçmişi.
 
 **21 Aralık · Ufuk v466 ve talep üzerine yayın** — Kullanıcı beta testlerini tamamladı. 22 Aralık geçişi iptal. Sabit yayın günleri kaldırıldı. Kullanıcı açıkça istediğinde test edilen staging commit’i Mac onayıyla main’e alınır. Her seferinde önce uzak main’i geri dönüş için etiketle. Beta yalnız sahip hesabına açık kalır. APK yalnız native değişiklik gerektiğinde ayrı taleple yayımlanır. Üç aracın kuralları ve README güncellendi.
 
@@ -1150,6 +1156,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **21 Aralık 2026 · Yerel v467** — Haftalık ve aylık rapor seçimi, dönem gezintisi, iki raporun kıyası ve geçmiş haftaya bağlı ölçüm çiftleri.
 
 - **21 Aralık 2026 · Canlı ve beta v466** — Ufuk tüm aktif üyelere açıldı. `1d0f10e` iki kanalda doğrulandı. Yerel tam testler ve GitHub’daki dört çalışma başarılı. Gelecek yayınlar açık taleple yapılır.
 
