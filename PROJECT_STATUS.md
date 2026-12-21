@@ -10,7 +10,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Yerel v473 (gönderilmedi)** — `vitalarc-shell-v473` ve `app-updater.js` → `v473`. v473 Ufuk’ta hep gizli eski antrenman panellerini ve `workout-hub.js` modülünü kaldırdı. v472 kalan Profesyonel dallarını ve sahipsiz kodu temizledi. v471 Profesyonel görünümü kaldırdı, Ufuk çevrimdışı ve oturumsuz ekranda da açılıyor. v469–v470 ölü kod temizliği ve seçici düzeltmesi. Canlı v466, beta v468 değişmedi. Canlı v466 ve beta v468 değişmedi.
+- **Beta v473 (22 Aralık, `staging` `b33ec86`)** — Beta `sw.js` ve `WEB_BUILD_VERSION` v473, kök etiket Ufuk, `workout-hub.js` 404. Canlı web v466 değişmedi. Sahip cihaz testi bekliyor. `vitalarc-shell-v473` ve `app-updater.js` → `v473`. v473 Ufuk’ta hep gizli eski antrenman panellerini ve `workout-hub.js` modülünü kaldırdı. v472 kalan Profesyonel dallarını ve sahipsiz kodu temizledi. v471 Profesyonel görünümü kaldırdı, Ufuk çevrimdışı ve oturumsuz ekranda da açılıyor. v469–v470 ölü kod temizliği ve seçici düzeltmesi. Canlı v466, beta v468 değişmedi. Canlı v466 ve beta v468 değişmedi.
 - **Beta yayında (staging)** — `vitalarc-shell-v468` ve `app-updater.js` → `v468`. Tahlil arşivi, `4bdadd1`, Pages `50887206323`, VitalArc Tests `50887206321` başarılı. Kök v466 ve beta v468 üzerinde 12’şer dosya Git ile eşleşti.
 - **Önceki beta** — `vitalarc-shell-v467` ve `app-updater.js` → `v467`. Haftalık ve aylık Koç rapor arşivi.
 - **Güncel Service Worker Sürümü (canlı)** — `vitalarc-shell-v466` ve `app-updater.js` → `v466`. Ufuk tüm aktif hesaplarda varsayılan.
@@ -1221,7 +1221,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
-- **22 Aralık 2026 · Yerel v473** — Ufuk’ta hep gizli eski antrenman panelleri, `workout-hub.js` ve üç sahipsiz işleyici kaldırıldı. Görünür değişiklik yok. Gönderilmedi.
+- **22 Aralık 2026 · Beta v473** — v469–v473 beta kanalında: Profesyonel görünüm kaldırıldı, Ufuk çevrimdışı da açılıyor, eski dallar ve sahipsiz kod temizlendi. Canlı v466.
 
 - **21 Aralık 2026 · Yerel v472** — Profesyonel dalları temizlendi: 142 → 30 `active()` (kalanlar giriş denetimi), sahipsiz fonksiyonlar ve ~15 KB CSS silindi. Gönderilmedi.
 
