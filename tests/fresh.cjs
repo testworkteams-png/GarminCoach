@@ -2,6 +2,11 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const _iconSvg = fs.readFileSync("icon.svg", "utf8");
+assert.ok(_iconSvg.includes("M 97 148 L 193 364 L 301 142 L 410 364") && _iconSvg.includes("#7ce0c6") && _iconSvg.includes('width="512" height="512"'), "v451 icon.svg Kinetik VA");
+const _manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+assert.equal(_manifest.background_color, "#081117", "v451 manifest background_color");
+assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
 
 (async () => {
   const browser = await chromium.launch({ channel: "chrome" });
@@ -63,7 +68,14 @@ const fs = require("node:fs");
     }));
     await page.evaluate(() => {
       document.querySelector("#auth-gate-overlay").style.display = "none";
-      document.querySelector("#app-boot-splash")?.remove();
+      const sp = document.querySelector("#app-boot-splash");
+      if (!sp?.querySelector(".boot-va-main") || !sp?.querySelector(".boot-va-arc") || !sp?.querySelector(".boot-progress-bar") || !sp?.querySelector("#boot-splash-text") || sp?.querySelector(".boot-dial-svg")) {
+        throw Error("v451 açılış ekranı DOM eksik veya eski kadran kaldı");
+      }
+      if (!document.querySelector("#auth-gate-overlay .auth-logo-va") || !document.querySelector("#auth-gate-overlay .auth-logo-arc")) {
+        throw Error("v451 giriş logosu VA eksik");
+      }
+      sp.remove();
       state.settings = { birth_date: "1990-01-01", gender: "other", height_cm: 175, weight_kg: 70, device_model: "Örnek saat", home_layout: { order: ["readiness", "biometrics"], vitals: ["today_live", "sleep", "hr", "resp_spo2"] } };
       state.biometrics = [0,1,2,4,5,6].map((i) => ({
         log_date: shiftIsoDate(getIstanbulTodayIso(), -i), readiness_score: 82 - i * 5, steps: 6400,

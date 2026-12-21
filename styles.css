@@ -13789,164 +13789,244 @@ html[data-theme="weather_sunny"] .wk-rot-pct.is-warn:where(:not(.va-ribbon-dark,
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
-/* 1. Açılış & Oturum Doğrulama Ekranı (#app-boot-splash) — v154 "Kadran imzası"
-   Tek ana hareket: kehribar yay kadranı doldurur (bekleme süresini anlatır; dönen yay, ters dönen iç halka
-   ve alt çubuk kaldırıldı). Sıra: nabız bir kez çizilir → isim geniş aralıktan yerine oturur → alt yazı.
-   İsim 0,5 sn içinde okunur; açılış uzarsa yay %95'e kadar yavaşça ilerler, nabız hafifçe atar. */
+/* 1. Açılış & Oturum Doğrulama Ekranı (#app-boot-splash) — v451 "Kinetik Çizim & Atmosfer" (Yön B · VA Monogram)
+   Nefes alan deniz nanesi-teal ışıma içinde VA monogramı tek kalemde çizilir, nane yay kesiği parlayıp oturur,
+   VitalArc wordmark yumuşakça yükselir ve altta ince ilerleme çizgisi akar. */
 #app-boot-splash {
-  background:
-    radial-gradient(520px 360px at 50% 42%, rgba(236, 234, 226, 0.04) 0%, rgba(236, 234, 226, 0) 70%),
-    var(--bg);
+  background: #081117;
   gap: 0;
   padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+  overflow: hidden;
   transition: opacity 280ms var(--ease-out), transform 280ms var(--ease-out);
 }
 
 #app-boot-splash.fade-out {
   opacity: 0;
-  transform: scale(1.015);
+  transform: scale(1.018);
   pointer-events: none;
 }
 
-#app-boot-splash .boot-logo-wrap {
-  width: 104px;
-  height: 104px;
+#app-boot-splash .boot-atmo {
+  position: absolute;
+  inset: -12%;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 42%, rgba(30, 102, 98, 0.44) 0%, rgba(18, 50, 68, 0.22) 42%, transparent 72%);
+  animation: bootAtmoBreathe 4.2s ease-in-out infinite;
 }
 
-.boot-dial-svg,
-.boot-ring-svg,
-.boot-pulse-svg {
-  position: absolute;
-  inset: 0;
+#app-boot-splash .boot-stage {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateY(-18px);
+}
+
+#app-boot-splash .boot-logo-wrap {
+  width: 108px;
+  height: 108px;
+}
+
+#app-boot-splash .boot-va-svg {
   width: 100%;
   height: 100%;
   overflow: visible;
 }
 
-#app-boot-splash .boot-ring-svg {
-  animation: none;
+#app-boot-splash .boot-halo-ring {
+  stroke: rgba(124, 224, 198, 0.2);
 }
 
-#app-boot-splash .boot-arc {
+#app-boot-splash .boot-va-ghost {
+  stroke: rgba(237, 244, 246, 0.08);
+}
+
+#app-boot-splash .boot-va-main {
+  stroke: #edf4f6;
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
-  animation: bootArcFill 9s linear 0.05s forwards;
+  animation: bootVaDraw 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.06s forwards;
 }
 
-#app-boot-splash .boot-ecg-base {
-  stroke: rgba(236, 234, 226, 0.12);
-}
-
-#app-boot-splash .boot-ecg-live {
-  stroke: #eceae2;
+#app-boot-splash .boot-va-arc {
+  stroke: #7ce0c6;
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
-  animation:
-    bootEcgDraw 0.7s cubic-bezier(0.4, 0, 0.2, 1) 0.12s forwards,
-    bootEcgBeat 1.6s ease-in-out 1.3s infinite;
+  opacity: 0;
+  animation: bootArcPop 0.3s cubic-bezier(0.22, 1, 0.36, 1) 0.34s forwards;
 }
 
 #app-boot-splash .boot-wordmark {
-  margin-top: 22px;
+  margin-top: 14px;
   display: flex;
   justify-content: center;
 }
 
 #app-boot-splash .boot-title {
-  font-family: "Barlow Condensed", "IBM Plex Sans", sans-serif;
-  font-size: 22px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: 0.42em;
-  /* Son harften sonraki aralık kadar sol boşluk → kelime optik olarak ortalanır */
-  padding-left: 0.42em;
-  color: var(--text);
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: #edf4f6;
   white-space: nowrap;
   opacity: 0;
+  transform: translateY(8px);
 }
 
 #app-boot-splash .boot-title-b {
-  color: var(--accent, #d4943a);
-  font-weight: 600;
+  color: #edf4f6;
+  font-weight: 700;
 }
 
 #app-boot-splash.is-font-ready .boot-title {
-  animation: bootTrackIn 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s forwards;
+  animation: bootWordmarkUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) 0.22s forwards;
+}
+
+#app-boot-splash .boot-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(44px, calc(env(safe-area-inset-bottom, 0px) + 32px));
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+#app-boot-splash .boot-progress {
+  position: relative;
+  width: 56px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(237, 244, 246, 0.12);
+  overflow: hidden;
+}
+
+#app-boot-splash .boot-progress-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -45%;
+  width: 52%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(124, 224, 198, 0.2), #7ce0c6, #9cb4f5);
+  animation: bootProgressSlide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 #app-boot-splash .boot-sub {
-  margin-top: 14px;
-  min-height: 18px;
+  margin-top: 0;
+  min-height: 16px;
   font-family: "IBM Plex Sans", sans-serif;
   font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0.01em;
-  color: var(--text-secondary);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: #8aa2ad;
   text-align: center;
   opacity: 0;
-  animation: bootFadeIn 0.4s ease-out 0.85s forwards;
+  animation: bootFadeIn 0.32s ease-out 0.36s forwards;
 }
 
-.boot-dots i {
-  font-style: normal;
-  animation: bootDot 1.2s ease-in-out infinite;
-}
-.boot-dots i:nth-child(2) { animation-delay: 0.2s; }
-.boot-dots i:nth-child(3) { animation-delay: 0.4s; }
-
-@keyframes bootArcFill {
-  0% {
-    stroke-dashoffset: 100;
-    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  }
-  26% {
-    stroke-dashoffset: 22;
-    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
-  }
-  100% {
-    stroke-dashoffset: 5;
-  }
+html[data-theme="weather_sunny"] #app-boot-splash {
+  background: #eef4f6;
 }
 
-@keyframes bootEcgDraw {
+html[data-theme="weather_sunny"] #app-boot-splash .boot-atmo {
+  background: radial-gradient(circle at 50% 42%, rgba(181, 231, 220, 0.72) 0%, rgba(220, 236, 242, 0.45) 42%, transparent 72%);
+}
+
+html[data-theme="weather_sunny"] #app-boot-splash .boot-halo-ring {
+  stroke: rgba(15, 107, 99, 0.2);
+}
+
+html[data-theme="weather_sunny"] #app-boot-splash .boot-va-ghost {
+  stroke: rgba(18, 38, 48, 0.08);
+}
+
+html[data-theme="weather_sunny"] #app-boot-splash .boot-va-main {
+  stroke: #122630;
+}
+
+html[data-theme="weather_sunny"] #app-boot-splash .boot-va-arc {
+  stroke: #0f6b63;
+}
+
+html[data-theme="weather_sunny"] #app-boot-splash .boot-title,
+html[data-theme="weather_sunny"] #app-boot-splash .boot-title-b {
+  color: #122630;
+}
+
+html[data-theme="weather_sunny"] #app-boot-splash .boot-progress {
+  background: rgba(18, 38, 48, 0.12);
+}
+
+html[data-theme="weather_sunny"] #app-boot-splash .boot-progress-bar {
+  background: linear-gradient(90deg, rgba(15, 107, 99, 0.22), #0f6b63, #465d9c);
+}
+
+html[data-theme="weather_sunny"] #app-boot-splash .boot-sub {
+  color: #516670;
+}
+
+#auth-gate-overlay .auth-logo-va {
+  stroke: #edf4f6;
+}
+
+#auth-gate-overlay .auth-logo-arc {
+  stroke: #7ce0c6;
+}
+
+@keyframes bootAtmoBreathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes bootVaDraw {
   to {
     stroke-dashoffset: 0;
   }
 }
 
-@keyframes bootEcgBeat {
-  0%, 100% {
+@keyframes bootArcPop {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+  30% {
     opacity: 1;
   }
-  50% {
-    opacity: 0.45;
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
   }
 }
 
-@keyframes bootTrackIn {
-  from {
-    opacity: 0;
-    letter-spacing: 0.72em;
-    padding-left: 0.72em;
-  }
+@keyframes bootWordmarkUp {
   to {
     opacity: 1;
-    letter-spacing: 0.42em;
-    padding-left: 0.42em;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bootProgressSlide {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(300%);
   }
 }
 
 @keyframes bootFadeIn {
   to {
-    opacity: 1;
-  }
-}
-
-@keyframes bootDot {
-  0%, 100% {
-    opacity: 0.2;
-  }
-  50% {
     opacity: 1;
   }
 }
@@ -14273,12 +14353,12 @@ html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-cardinals:where(:
   stroke-opacity: 0.55;
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-12:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  stroke: #a86d1c;
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-va:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  stroke: #122630;
 }
 
-html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-pulse:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  stroke: #161714;
+html[data-theme="weather_sunny"] #auth-gate-overlay .auth-logo-arc:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+  stroke: #0f6b63;
 }
 
 html[data-theme="weather_sunny"] .auth-btick:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
@@ -14358,24 +14438,28 @@ html[data-theme="weather_sunny"] #auth-gate-overlay .auth-error-box:where(:not(.
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #app-boot-splash .boot-arc,
-  #app-boot-splash .boot-ecg-live,
+  #app-boot-splash .boot-atmo,
+  #app-boot-splash .boot-va-main,
+  #app-boot-splash .boot-va-arc,
   #app-boot-splash .boot-title,
   #app-boot-splash.is-font-ready .boot-title,
+  #app-boot-splash .boot-progress-bar,
   #app-boot-splash .boot-sub,
-  .boot-dots i,
   .auth-shell {
     animation: none !important;
   }
-  #app-boot-splash .boot-arc {
-    stroke-dashoffset: 22;
-  }
-  #app-boot-splash .boot-ecg-live {
+  #app-boot-splash .boot-va-main,
+  #app-boot-splash .boot-va-arc {
     stroke-dashoffset: 0;
+    opacity: 1;
   }
   #app-boot-splash .boot-title,
   #app-boot-splash .boot-sub {
     opacity: 1;
+    transform: none;
+  }
+  #app-boot-splash .boot-progress-bar {
+    left: 24%;
   }
 }
 
