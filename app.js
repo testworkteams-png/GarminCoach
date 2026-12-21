@@ -7616,6 +7616,142 @@ function renderYearly({days, acts, from, end}) {
   }
 }
 
+// v479 — Bildirim satırı: baştaki emoji simge kutusuna taşınır, satır sola kaydırılınca "Sil" açılır.
+const NOTIF_ICON_RE = /^\s*(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}\uFE0F?)*)\s*(.*)$/su;
+const NOTIF_DAY_FMT = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", weekday: "long", timeZone: "Europe/Istanbul" });
+const NOTIF_TRASH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+const NOTIF_BELL_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
+const NOTIF_OPEN_PX = 96;
+const NOTIF_UNDO_MS = 5000;
+const notifSwipe = { justSwiped: false };
+// Silinen kayıt 5 sn yalnız gizlenir; süre dolunca (veya uygulama arka plana geçince) veritabanından silinir.
+let notifPending = null;
+
+function notifPendingHides(n) {
+  const p = notifPending;
+  return !!p && (p.ids.has(String(n.id)) || (p.all && Date.parse(n.created_at) <= p.before));
+}
+
+function setNotifRowOpen(rowEl, open) {
+  if (!rowEl) return;
+  if (open) document.querySelectorAll('#notif-list .notif-row[data-open="1"]').forEach((r) => r !== rowEl && setNotifRowOpen(r, false));
+  rowEl.dataset.open = open ? "1" : "0";
+  const item = rowEl.querySelector(".notif-item");
+  if (item) item.style.transform = open ? `translateX(-${NOTIF_OPEN_PX}px)` : "";
+  const del = rowEl.querySelector("[data-notif-del]");
+  if (del) del.tabIndex = open ? 0 : -1;
+}
+
+// Dokunmatikte yatay sürükleme: 40 px'ten fazlası "Sil"i açık bırakır, satırın yarısını geçen sürükleme doğrudan siler.
+function bindNotifSwipe(listEl) {
+  let s = null;
+  listEl.addEventListener("pointerdown", (ev) => {
+    if (ev.pointerType === "mouse" || ev.target.closest("button")) return;
+    const item = ev.target.closest(".notif-item");
+    if (!item) return;
+    const rowEl = item.closest(".notif-row");
+    s = { item, rowEl, id: ev.pointerId, x: ev.clientX, y: ev.clientY, base: rowEl.dataset.open === "1" ? -NOTIF_OPEN_PX : 0, dx: 0, axis: "" };
+  });
+  listEl.addEventListener("pointermove", (ev) => {
+    if (!s || ev.pointerId !== s.id) return;
+    const dx = ev.clientX - s.x;
+    const dy = ev.clientY - s.y;
+    if (!s.axis) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      s.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      if (s.axis === "x") {
+        s.item.setPointerCapture?.(ev.pointerId);
+        s.item.classList.add("is-dragging");
+      }
+    }
+    if (s.axis !== "x") return;
+    s.dx = Math.min(0, s.base + dx);
+    s.item.style.transform = `translateX(${s.dx}px)`;
+  });
+  const end = (ev) => {
+    if (!s || ev.pointerId !== s.id) return;
+    const { item, rowEl, axis, dx } = s;
+    s = null;
+    if (axis !== "x") return;
+    item.classList.remove("is-dragging");
+    notifSwipe.justSwiped = true;
+    setTimeout(() => { notifSwipe.justSwiped = false; }, 400);
+    if (dx < -rowEl.offsetWidth * 0.5) window.deleteNotificationItem?.(null, item.dataset.notifId || "");
+    else setNotifRowOpen(rowEl, dx < -40);
+  };
+  listEl.addEventListener("pointerup", end);
+  listEl.addEventListener("pointercancel", end);
+}
+
+function animateNotifRows(rows, entering) {
+  if (!rows.length || !rows[0].animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return Promise.resolve();
+  return Promise.all(rows.map((r) => {
+    const frames = [{ height: r.offsetHeight + "px", opacity: 1 }, { height: "0px", opacity: 0 }];
+    return r.animate(entering ? frames.reverse() : frames, { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)", fill: entering ? "none" : "forwards" })
+      .finished.catch(() => {});
+  }));
+}
+
+function showNotifUndo(msg) {
+  const drawer = document.getElementById("notif-drawer");
+  let el = document.getElementById("notif-undo");
+  if (!el && drawer) {
+    el = document.createElement("div");
+    el.id = "notif-undo";
+    el.className = "notif-undo";
+    el.setAttribute("role", "status");
+    el.innerHTML = '<span></span><button type="button">Geri al</button><i aria-hidden="true"></i>';
+    el.querySelector("button").addEventListener("click", undoNotifDelete);
+    drawer.appendChild(el);
+  }
+  if (!el) return;
+  el.querySelector("span").textContent = msg;
+  el.classList.remove("show");
+  void el.offsetWidth; // süre çubuğu baştan başlasın
+  el.classList.add("show");
+}
+
+function stageNotifDelete(ids, all, msg) {
+  commitNotifDelete();
+  const rows = [...document.querySelectorAll("#notif-list .notif-row")].filter((r) => all || ids.includes(r.dataset.notifRow));
+  const now = Date.now();
+  notifPending = { ids: new Set(ids.map(String)), all, before: now, beforeIso: new Date(now).toISOString(), timer: setTimeout(commitNotifDelete, NOTIF_UNDO_MS) };
+  showNotifUndo(msg);
+  animateNotifRows(rows, false).then(renderNotifications);
+}
+
+function undoNotifDelete() {
+  const p = notifPending;
+  if (!p) return;
+  notifPending = null;
+  clearTimeout(p.timer);
+  document.getElementById("notif-undo")?.classList.remove("show");
+  renderNotifications();
+  animateNotifRows([...document.querySelectorAll("#notif-list .notif-row")].filter((r) => p.all || p.ids.has(r.dataset.notifRow)), true);
+}
+
+async function commitNotifDelete() {
+  const p = notifPending;
+  if (!p) return;
+  notifPending = null;
+  clearTimeout(p.timer);
+  document.getElementById("notif-undo")?.classList.remove("show");
+  const prev = state.notifications || [];
+  state.notifications = prev.filter((n) => !(p.ids.has(String(n.id)) || (p.all && Date.parse(n.created_at) <= p.before)));
+  renderNotifications();
+  if (!sb || !state.auth?.userId) return;
+  try {
+    const q = sb.from("notifications").delete().eq("user_id", state.auth.userId);
+    const { error } = await (p.all ? q.lte("created_at", p.beforeIso) : q.in("id", [...p.ids]));
+    if (error) throw error;
+  } catch (_) {
+    state.notifications = prev;
+    renderNotifications();
+    showToast(p.all ? "Bildirimler temizlenemedi, tekrar dene." : "Bildirim silinemedi, tekrar dene.");
+  }
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) commitNotifDelete(); });
+
 function renderNotifications() {
   const listEl = document.getElementById("notif-list");
   const badgeEl = document.getElementById("notif-unread-badge");
@@ -7623,7 +7759,7 @@ function renderNotifications() {
   const clearAllBtn = document.getElementById("btn-notif-clear-all");
   const cutoffMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
   const rawList = Array.isArray(state.notifications) ? state.notifications : [];
-  const list = rawList.filter((n) => !n.read_at || new Date(n.created_at).getTime() >= cutoffMs);
+  const list = rawList.filter((n) => (!n.read_at || new Date(n.created_at).getTime() >= cutoffMs) && !notifPendingHides(n));
   const unread = list.filter((n) => !n.read_at).length;
 
   if (badgeEl) {
@@ -7659,11 +7795,38 @@ function renderNotifications() {
         window.deleteNotificationItem?.(ev, delBtn.getAttribute("data-notif-del") || "");
         return;
       }
+      const more = ev.target?.closest?.("[data-notif-more]");
+      if (more) {
+        const rowEl = more.closest(".notif-row");
+        setNotifRowOpen(rowEl, rowEl.dataset.open !== "1");
+        if (rowEl.dataset.open === "1") rowEl.querySelector("[data-notif-del]")?.focus();
+        return;
+      }
       const item = ev.target?.closest?.("[data-notif-id]");
-      if (item) {
-        window.openNotificationItem?.(item.getAttribute("data-notif-id") || "");
+      if (!item) return;
+      // Kaydırmanın ardından gelen tıklama yok sayılır; açık satıra dokunmak satırı kapatır, bildirimi açmaz.
+      if (notifSwipe.justSwiped) {
+        notifSwipe.justSwiped = false;
+        return;
+      }
+      if (item.closest(".notif-row")?.dataset.open === "1") {
+        setNotifRowOpen(item.closest(".notif-row"), false);
+        return;
+      }
+      window.openNotificationItem?.(item.getAttribute("data-notif-id") || "");
+    });
+    listEl.addEventListener("keydown", (ev) => {
+      const item = ev.target.closest?.("[data-notif-id]");
+      if (!item || ev.target !== item) return;
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        item.click();
+      } else if (ev.key === "Delete" || ev.key === "Backspace") {
+        ev.preventDefault();
+        window.deleteNotificationItem?.(ev, item.dataset.notifId || "");
       }
     });
+    bindNotifSwipe(listEl);
   }
 
   const firstName = state.settings?.display_name?.trim().split(/\s+/)[0];
@@ -7672,27 +7835,35 @@ function renderNotifications() {
     const name = firstName.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
     return escapeHtml(String(text || "").replace(new RegExp("(^|\\s)"+name+"[,!]+\\s*","giu"),"$1"));
   };
-  let priorDay;
-  listEl.innerHTML = filters + due + (onlyUnread && !unread ? "<p>Okunmamış bildirim yok.</p>" : "") +
-    list.filter(n=>!onlyUnread || !n.read_at).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))
-    .map((n) => {
-      const timeStr = fmtIstanbulDateTime(n.created_at);
-      const day = getIstanbulIsoForDate(n.created_at);
-      const header = priorDay !== day ? `<h3 class="fh-day">${day === getIstanbulTodayIso() ? "Bugün" : escapeHtml(day)}</h3>` : "";
-      priorDay = day;
-      return `${header}
-      <div class="notif-item ${n.read_at ? "" : "unread"}" data-notif-id="${escapeHtml(n.id)}">
-        <div class="notif-item-head">
-          <strong class="notif-item-title">${copy(n.title)}</strong>
-          <div class="notif-item-meta">
-            <span class="card-sub mono" style="font-size:10px; white-space:nowrap;">${escapeHtml(timeStr)}</span>
-            <button type="button" class="notif-del-btn" data-notif-del="${escapeHtml(n.id)}" title="Bildirimi sil" aria-label="Bildirimi sil">×</button>
+  // v479 — Gün başına tek kart; satırda kalıcı X yok: sola kaydır ya da "⋯" ile "Sil" açılır, silme 5 sn geri alınabilir.
+  const today = getIstanbulTodayIso();
+  const dayLabel = (day, iso) => day === today ? "Bugün" : day === shiftIsoDate(today, -1) ? "Dün" : NOTIF_DAY_FMT.format(new Date(iso));
+  const groups = [];
+  for (const n of list.filter(n=>!onlyUnread || !n.read_at).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))) {
+    const day = getIstanbulIsoForDate(n.created_at);
+    if (groups.at(-1)?.day !== day) groups.push({ day, label: dayLabel(day, n.created_at), items: [] });
+    groups.at(-1).items.push(n);
+  }
+  const row = (n) => {
+    const id = escapeHtml(n.id);
+    const [, icon = "", title = ""] = String(n.title || "").match(NOTIF_ICON_RE) || [];
+    return `<div class="notif-row" data-notif-row="${id}">
+      <div class="notif-swipe-acts"><button type="button" class="notif-act-del" data-notif-del="${id}" tabindex="-1">${NOTIF_TRASH_SVG}<span>Sil</span></button></div>
+      <div class="notif-item ${n.read_at ? "" : "unread"}" data-notif-id="${id}" role="button" tabindex="0">
+        <span class="notif-ic" aria-hidden="true">${icon ? escapeHtml(icon) : NOTIF_BELL_SVG}</span>
+        <div class="notif-main">
+          <div class="notif-item-head">
+            <strong class="notif-item-title">${copy(icon ? title : n.title)}</strong>
+            <span class="notif-item-meta"><i class="notif-dot" aria-hidden="true"></i><time>${escapeHtml(fmtIstanbulDateTime(n.created_at).slice(-5))}</time>
+              <button type="button" class="notif-more" data-notif-more="${id}" aria-label="Bildirim seçenekleri">⋯</button></span>
           </div>
+          <div class="notif-item-body">${copy(n.body)}</div>
         </div>
-        <div class="card-sub notif-item-body" style="color:var(--text-secondary); line-height:1.4;">${copy(n.body)}</div>
-      </div>`;
-    })
-    .join("");
+      </div>
+    </div>`;
+  };
+  listEl.innerHTML = filters + due + (onlyUnread && !unread ? "<p>Okunmamış bildirim yok.</p>" : "") +
+    groups.map((g) => `<h3 class="fh-day">${escapeHtml(g.label)}</h3><div class="notif-group">${g.items.map(row).join("")}</div>`).join("");
 }
 
 window.closeProfileMenu = function () {
@@ -8223,37 +8394,15 @@ window.markAllNotifsRead = async function () {
   } catch (_) {}
 };
 
-window.deleteNotificationItem = async function (ev, id) {
+window.deleteNotificationItem = function (ev, id) {
   if (ev) ev.stopPropagation();
   if (!id || !state.auth?.userId) return;
-  const prev = state.notifications || [];
-  state.notifications = prev.filter((n) => String(n.id) !== String(id));
-  renderNotifications();
-  try {
-    const { error } = await sb.from("notifications").delete().eq("id", id).eq("user_id", state.auth.userId);
-    if (error) throw error;
-  } catch (_) {
-    state.notifications = prev;
-    renderNotifications();
-    showToast("Bildirim silinemedi, tekrar dene.");
-  }
+  stageNotifDelete([String(id)], false, "Bildirim silindi");
 };
 
-window.clearAllNotifications = async function () {
-  if (!state.auth?.userId) return;
-  const prev = state.notifications || [];
-  if (!prev.length) return;
-  state.notifications = [];
-  renderNotifications();
-  try {
-    const { error } = await sb.from("notifications").delete().eq("user_id", state.auth.userId);
-    if (error) throw error;
-    showToast("Bildirimler temizlendi.");
-  } catch (_) {
-    state.notifications = prev;
-    renderNotifications();
-    showToast("Bildirimler temizlenemedi, tekrar dene.");
-  }
+window.clearAllNotifications = function () {
+  if (!state.auth?.userId || !(state.notifications || []).some((n) => !notifPendingHides(n))) return;
+  stageNotifDelete([], true, "Bildirimler temizlendi");
 };
 
 // v183 — Yüklü APK zaten o sürümde (veya yenisinde) ise "VitalArc vX hazır" bildirimi listede gösterilmez ve silinir.
@@ -12088,7 +12237,8 @@ document.addEventListener("DOMContentLoaded", () => {
       window.closeProfileMenu?.();
     }
     const notifDrawer = document.getElementById("notif-drawer");
-    if (notifDrawer && !notifDrawer.classList.contains("hidden") && !notifDrawer.parentElement?.contains(e.target)) {
+    // Liste tıklamada yeniden çizilince hedef DOM'dan kopar; olay yolu (composedPath) yine de çekmeceyi içerir.
+    if (notifDrawer && !notifDrawer.classList.contains("hidden") && !e.composedPath().includes(notifDrawer.parentElement)) {
       notifDrawer.classList.add("hidden");
     }
     const alertsDrawer = document.getElementById("alerts-drawer");

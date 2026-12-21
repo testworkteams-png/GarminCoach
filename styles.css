@@ -1874,31 +1874,6 @@ html[data-theme="weather_sunny"] .auth-error-box:where(:not(.va-ribbon-dark, .va
   flex-shrink: 0;
 }
 
-.notif-del-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border: 0;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-secondary);
-  font-size: 15px;
-  line-height: 1;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.notif-del-btn:hover {
-  background: rgba(239, 68, 68, 0.18);
-  color: #fca5a5;
-}
-
-html[data-theme="weather_sunny"] .notif-del-btn:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: rgba(15, 23, 42, 0.07);
-}
-
-html[data-theme="weather_sunny"] .notif-del-btn:hover:where(:not(.va-ribbon-dark, .va-ribbon-dark *)),
 html[data-theme="weather_sunny"] .notif-clear-btn:hover:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
   color: #b91c1c;
 }

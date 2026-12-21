@@ -370,7 +370,7 @@ html[data-family="fresh"][data-ufuk] :is(.modal-card,.bottom-sheet,.hle-panel,.n
 }
 html[data-ufuk] :is(.bottom-sheet,.hle-panel) { border-radius: 24px 24px 0 0; }
 html[data-ufuk] :is(.modal-card,dialog) { border-radius: 22px; }
-html[data-ufuk] :is(.modal-card,.bottom-sheet,dialog,.notif-drawer) :is(.btn,.va-close-btn,.notif-del-btn) {
+html[data-ufuk] :is(.modal-card,.bottom-sheet,dialog,.notif-drawer) :is(.btn,.va-close-btn) {
   min-height: 44px; font-family: var(--font-display); box-shadow: none;
 }
 html[data-ufuk] :is(.modal-card,.bottom-sheet,dialog,.notif-drawer) .va-close-btn { min-width: 44px; color: var(--sea-ink); background: var(--sea-card); }
@@ -895,6 +895,72 @@ html[data-ufuk] #fh-detail .fh-tabs button { min-height: 44px; border-radius: 12
 html[data-ufuk] :is(#notif-drawer,#alerts-drawer) .notif-item { padding: 12px; border: 0; border-radius: 16px; margin-block: 8px; }
 html[data-ufuk] :is(#notif-drawer,#alerts-drawer) .notif-item-title { font: var(--ufuk-control); }
 html[data-ufuk] :is(#notif-drawer,#alerts-drawer) .notif-item-meta { font: var(--ufuk-note); }
+/* v479 — Bildirim kutusu: gün başına tek kart, kaydırınca açılan "Sil", 5 sn geri al balonu */
+html[data-ufuk] #notif-drawer { --notif-del: #d9454b; }
+html[data-ufuk] #notif-drawer .fh-day { margin: 16px 4px 8px; }
+html[data-ufuk] #notif-drawer .notif-group {
+  flex: none; display: flex; flex-direction: column; gap: 1px; overflow: hidden;
+  border: 1px solid var(--sea-line); border-radius: 16px; background: var(--sea-line);
+}
+html[data-ufuk] #notif-drawer .notif-row { flex: none; position: relative; overflow: hidden; background: var(--notif-del); }
+html[data-ufuk] #notif-drawer .notif-swipe-acts { position: absolute; inset: 0 0 0 auto; width: 96px; display: flex; }
+html[data-ufuk] #notif-drawer .notif-act-del {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border: 0; background: transparent; color: #fff; font: 600 .8125rem var(--font-display); cursor: pointer;
+}
+html[data-ufuk] #notif-drawer .notif-act-del svg { width: 20px; height: 20px; }
+html[data-ufuk] #notif-drawer .notif-group .notif-item {
+  position: relative; display: flex; align-items: flex-start; gap: 12px; margin: 0;
+  padding: 14px 12px 14px 16px; border: 0; border-radius: 0; background: var(--sea-card);
+  touch-action: pan-y; transition: transform 200ms var(--ufuk-ease-out, ease-out);
+}
+html[data-ufuk] #notif-drawer .notif-group .notif-item.unread { background: var(--sea-mint); }
+html[data-ufuk] #notif-drawer .notif-item.is-dragging { transition: none; }
+html[data-ufuk] #notif-drawer .notif-item:focus-visible { outline: 2px solid var(--sea-accent); outline-offset: -2px; }
+html[data-ufuk] #notif-drawer .notif-ic {
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px;
+  background: var(--sea-mint); color: var(--sea-accent); font-size: 18px; line-height: 1;
+}
+html[data-ufuk] #notif-drawer .notif-item.unread .notif-ic { background: var(--sea-bg); }
+html[data-ufuk] #notif-drawer .notif-ic svg { width: 18px; height: 18px; }
+html[data-ufuk] #notif-drawer .notif-main { flex: 1; min-width: 0; }
+html[data-ufuk] #notif-drawer .notif-item-head { gap: 10px; margin-bottom: 4px; }
+html[data-ufuk] #notif-drawer .notif-item-title { flex: 1; min-width: 0; color: var(--sea-ink); }
+html[data-ufuk] #notif-drawer .notif-item-meta { gap: 6px; color: var(--sea-muted); font: 400 .75rem/1.6 "IBM Plex Mono", monospace; }
+html[data-ufuk] #notif-drawer .notif-dot { display: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sea-accent); }
+html[data-ufuk] #notif-drawer .notif-item.unread .notif-dot { display: block; }
+html[data-ufuk] #notif-drawer .notif-more {
+  min-width: 36px; min-height: 44px; margin: -12px -8px -12px -6px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--sea-muted); font-size: 18px; line-height: 1; cursor: pointer;
+}
+html[data-ufuk] #notif-drawer .notif-item-body { color: var(--sea-muted); font-size: .875rem; line-height: 1.43; }
+@media (hover: hover) and (pointer: fine) {
+  html[data-ufuk] #notif-drawer .notif-more { opacity: 0; transition: opacity 150ms ease; }
+  html[data-ufuk] #notif-drawer :is(.notif-item:hover, .notif-item:focus-within, .notif-row[data-open="1"] .notif-item) .notif-more { opacity: 1; }
+}
+html[data-ufuk] #notif-drawer .notif-undo {
+  position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 3;
+  display: flex; align-items: center; gap: 8px; padding: 2px 4px 2px 16px; overflow: hidden;
+  border: 1px solid var(--sea-line); border-radius: 14px; background: var(--sea-card); color: var(--sea-ink);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45); font: var(--ufuk-note);
+  opacity: 0; transform: translateY(calc(100% + 16px)); pointer-events: none;
+  transition: transform 250ms var(--ufuk-ease-out, ease-out), opacity 200ms ease;
+}
+html[data-ufuk] #notif-drawer .notif-undo.show { opacity: 1; transform: none; pointer-events: auto; }
+html[data-ufuk] #notif-drawer .notif-undo span { flex: 1; }
+html[data-ufuk] #notif-drawer .notif-undo button {
+  min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: var(--sea-accent); font: var(--ufuk-control); cursor: pointer;
+}
+html[data-ufuk] #notif-drawer .notif-undo i {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--sea-accent); transform-origin: left;
+}
+html[data-ufuk] #notif-drawer .notif-undo.show i { animation: notifUndoBar 5s linear forwards; }
+html[data-ufuk] #notif-drawer:has(.notif-undo.show) .notif-list { padding-bottom: 76px; }
+@keyframes notifUndoBar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-ufuk] #notif-drawer :is(.notif-item, .notif-undo) { transition: none; }
+  html[data-ufuk] #notif-drawer .notif-undo.show i { animation: none; }
+}
 
 html[data-ufuk] #alerts-drawer .notif-drawer-head { padding-block: 6px; font: var(--ufuk-label); }
 html[data-ufuk] #alerts-drawer-date { font: var(--ufuk-note); color: var(--sea-muted); }

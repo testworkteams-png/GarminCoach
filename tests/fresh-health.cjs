@@ -212,6 +212,14 @@ module.exports = async page => {
       check(q("[data-notif-id=a]") && !q("[data-notif-id=b]"),"Okunmamış");
       q('[data-read-filter="0"]').click();
       check(q("[data-notif-id=b]"),"Tümü");
+      check(!q(".notif-del-btn") && q(".notif-group [data-notif-row=a] .notif-dot") && q("#notif-list time").textContent.length===5,"Bildirim satırı");
+      q("[data-notif-more=a]").click();
+      check(q("[data-notif-row=a]").dataset.open==="1","Seçenekler Sil'i açar");
+      q("[data-notif-row=a] [data-notif-del]").click();
+      await new Promise(r=>setTimeout(r,400));
+      check(!q("[data-notif-id=a]") && q("#notif-undo.show") && state.notifications.length===2,"Silme geri alınabilir");
+      q("#notif-undo button").click();
+      check(q("[data-notif-id=a]") && !q("#notif-undo.show"),"Geri al");
     } finally {
       [VitalArcReminders.load,VitalArcBpDoctor.loadPlan,GarminMeds.loaded,GarminMeds.slotsForDate,GarminBodyScale.reminderSettings,openManualScaleModal,VitalArcCardio.getBpLogs,GarminLabs.getSeries,GarminBodyScale.getRecords]=saved;
       state.notifications=[];
