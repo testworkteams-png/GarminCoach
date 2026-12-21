@@ -789,6 +789,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         }
         return {data:{}};
       };
+      await window.loadAdminPanel();
       GarminAdmin.initForUser({role:"admin"},{userId:"manager"},async()=>Response.json({ok:true,users:[member]}),{rpc});
       await GarminAdmin.loadOverview();
       GarminAdmin.openUserModal(member.user_id);

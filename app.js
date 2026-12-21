@@ -527,7 +527,7 @@ function setupTabs() {
         document.getElementById("ufuk-context").setAttribute("aria-expanded", "false");
         renderTabIfDirty(target);
         if (target === "admin") {
-          requestAnimationFrame(() => window.GarminAdmin?.loadOverview?.(false));
+          window.loadAdminPanel().then(() => requestAnimationFrame(() => window.GarminAdmin.loadOverview(false))).catch(() => {});
         }
         if (target === "weekly") {
           requestAnimationFrame(() => window.switchCeoMode(state.ceoMode || "daily"));
@@ -858,7 +858,14 @@ async function loadAllData() {
       },
     });
     window.VitalArcCardio?.setData?.(bpRes?.data || [], ecgRes?.data || []);
-    window.GarminAdmin?.initForUser?.(state.settings, state.auth, apiCall, sb);
+    // Yönetici paneli (~140 KB) yalnız yönetici hesabında yüklenir; diğerlerinde önceki oturumdan kaldıysa sıfırlanır.
+    if (state.settings?.role === "admin" || state.auth.userId === SCALE_EXPORT_OWNER_UID) {
+      window.loadAdminPanel().then(() => {
+        if (state.auth.userId === uid) window.GarminAdmin.initForUser(state.settings, state.auth, apiCall, sb);
+      }).catch(() => {});
+    } else {
+      window.GarminAdmin?.initForUser?.(state.settings, state.auth, apiCall, sb);
+    }
     try {
       await window.GarminCycle?.initForUser?.(state.settings, state.auth, sb);
     } catch (_) {}
@@ -1336,6 +1343,17 @@ function isHcAccount() {
   const brand = String(state.settings?.device_brand || "garmin").toLowerCase();
   return Boolean(window.VitalArcHC?.isHealthConnectUser?.()) || (brand !== "" && brand !== "garmin") || state.integration?.provider === "health_connect";
 }
+let adminPanelLoad = null;
+window.loadAdminPanel = function () {
+  adminPanelLoad ||= new Promise((resolve, reject) => {
+    const tag = document.createElement("script");
+    tag.src = "admin-panel.js";
+    tag.onload = resolve;
+    tag.onerror = () => { adminPanelLoad = null; tag.remove(); reject(new Error("Yönetici paneli yüklenemedi")); };
+    document.head.appendChild(tag);
+  });
+  return adminPanelLoad;
+};
 function applyBrandScope() {
   const root = document.documentElement;
   const next = isHcAccount() ? "hc" : "garmin";
