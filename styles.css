@@ -3550,12 +3550,6 @@ html[data-theme="weather_sunny"] .lab-compare-strip:where(:not(.va-ribbon-dark, 
   color: var(--text);
 }
 
-.body-history-err {
-  font-size: 11px;
-  color: var(--red);
-  margin-top: 4px;
-}
-
 .body-history-actions {
   display: flex;
   align-items: center;
@@ -16458,10 +16452,9 @@ html[data-vt-tab]::view-transition-new(va-sidebar) {
   color: var(--accent, #d4943a);
 }
 
-/* v168 — Markaya göre görünürlük (Garmin / Health Connect) ve sahip-özel tartı aktarımı */
+/* v168 — Markaya göre görünürlük (Garmin / Health Connect) */
 html[data-va-brand="hc"] .garmin-only,
-html:not([data-va-brand="hc"]) .hc-only,
-html:not(.va-scale-export) .scale-export-only {
+html:not([data-va-brand="hc"]) .hc-only {
   display: none !important;
 }
 

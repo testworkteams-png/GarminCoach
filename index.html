@@ -1704,33 +1704,6 @@
               </header>
               <div id="accessory-body" class="acc-body"></div>
             </section>
-            <section class="st-group scale-export-only" id="scale-settings-card">
-              <header class="st-group-head">
-                <div>
-                  <h3 class="st-group-title">Tartıyı Garmin'e de gönder</h3>
-                  <p class="st-group-sub">Yalnız elle ve görselden eklenen ölçümler</p>
-                </div>
-                <span class="badge badge-info" id="scale-settings-badge">Hazır</span>
-              </header>
-              <div class="toggle-list st-toggle-list">
-                <div class="toggle-row">
-                  <div class="st-toggle-copy">
-                    <div class="st-toggle-title">Garmin Connect'e otomatik aktar</div>
-                    <div class="st-toggle-sub">Bekleyen eski ölçümler de işlenir. Health Connect kayıtları gönderilmez.</div>
-                  </div>
-                  <label class="toggle-switch" aria-label="Garmin Connect Otomatik Aktar">
-                    <input type="checkbox" id="toggle-scale-auto-sync" checked data-on-change="saveScaleSettings()" />
-                    <span class="toggle-slider"></span>
-                  </label>
-                </div>
-              </div>
-              <div class="st-group-body">
-                <div id="scale-sync-status-box" class="st-status-note">Aktarım durumu yükleniyor...</div>
-                <div class="st-form-actions">
-                  <button type="button" class="btn btn-sm" id="btn-retry-scale-sync" data-on-click="retryPendingScaleSync()">Bekleyen aktarımları kontrol et</button>
-                </div>
-              </div>
-            </section>
             <h3 class="st-sec">BAĞLANTILAR</h3>
             <section class="st-group hidden" id="hc-integration-card">
               <header class="st-group-head">
@@ -2454,14 +2427,14 @@
 
         <details class="card body-history-acc mt-14" id="body-history-acc">
           <summary class="body-history-acc-head">
-            <span class="card-title">Ölçüm Geçmişi<span class="scale-export-only"> &amp; Garmin Durumu</span></span>
+            <span class="card-title">Ölçüm Geçmişi</span>
             <div style="display:flex; align-items:center; gap:8px;">
               <span class="badge badge-info mono" id="body-history-count">0 kayıt</span>
               <span class="body-history-chev" aria-hidden="true"></span>
             </div>
           </summary>
           <div class="body-history-acc-body">
-            <div class="card-sub" style="margin-bottom:10px;">Görseller kaydedilmez; yalnızca sayısal metrikler saklanır<span class="scale-export-only"> ve Garmin Connect'e aktarılır</span>.</div>
+            <div class="card-sub" style="margin-bottom:10px;">Görseller kaydedilmez; yalnızca sayısal metrikler saklanır.</div>
             <div class="body-history-list" id="body-history-list"></div>
           </div>
         </details>
@@ -3288,7 +3261,7 @@
       <div class="card-header">
         <div>
           <div class="card-title" id="scale-review-title">Kontrol Et &amp; Kaydet <span class="badge badge-info" id="scale-modal-source-badge" style="margin-left:6px;">Manuel</span></div>
-          <div class="card-sub">Görsel kaydedilmez; onayladığında yalnızca sayısal değerler hesabına kaydedilir<span class="scale-export-only"> ve Garmin aktarım sırasına alınır</span></div>
+          <div class="card-sub">Görsel kaydedilmez; onayladığında yalnızca sayısal değerler hesabına kaydedilir</div>
         </div>
         <button type="button" class="va-close-btn" data-on-click="closeScaleReviewModal()" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>

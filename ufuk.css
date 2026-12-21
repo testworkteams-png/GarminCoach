@@ -1365,59 +1365,6 @@ html[data-ufuk] .ufuk-hc-prim {
 }
 html[data-ufuk] .ufuk-hc-actions button:disabled { opacity: .48; cursor: not-allowed; }
 
-/* 79 · Tartı aktarımı */
-html[data-ufuk] #scale-settings-card .st-toggle-list { padding: 10px 14px 0; }
-html[data-ufuk] #scale-settings-card .toggle-row {
-  background: var(--sea-bg); border-radius: 14px; padding: 12px 14px; border: 0;
-}
-html[data-ufuk] #scale-settings-card .toggle-switch input:checked + .toggle-slider { background: var(--sea-accent); }
-html[data-ufuk] #scale-sync-status-box {
-  background: transparent; border: 0; padding: 0; color: var(--sea-ink);
-}
-html[data-ufuk] .ufuk-scale-tabs {
-  display: grid; grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px;
-  border-radius: 16px; background: var(--sea-bg); margin-bottom: 12px;
-}
-html[data-ufuk] .ufuk-scale-tabs button {
-  min-height: 44px; border: 0; border-radius: 12px; padding: 6px;
-  background: transparent; color: var(--sea-muted); font: var(--ufuk-control); cursor: pointer;
-}
-html[data-ufuk] .ufuk-scale-tabs button[aria-pressed="true"] {
-  background: var(--sea-mint); color: var(--sea-accent);
-}
-html[data-ufuk] .ufuk-scale-hero {
-  display: grid; gap: 4px; padding: 16px; border-radius: 20px;
-  background: var(--sea-mint); color: var(--sea-ink); margin-bottom: 12px;
-}
-html[data-ufuk] .ufuk-scale-hero-lbl { font: var(--ufuk-control); color: var(--sea-muted); }
-html[data-ufuk] .ufuk-scale-hero-val {
-  font: 600 1.625rem/1.2 var(--font-display); letter-spacing: -.03em; color: var(--sea-ink);
-}
-html[data-ufuk] .ufuk-scale-hero-meta { font: var(--ufuk-note); color: var(--sea-muted); }
-html[data-ufuk] .ufuk-scale-title {
-  margin: 4px 0 8px; font: var(--ufuk-title); font-size: 1.125rem; color: var(--sea-ink);
-}
-html[data-ufuk] .ufuk-scale-rows { display: grid; gap: 8px; margin-bottom: 10px; }
-html[data-ufuk] .ufuk-scale-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  min-height: 66px; padding: 12px 14px; border-radius: 16px; background: var(--sea-bg);
-}
-html[data-ufuk] .ufuk-scale-row-main { display: grid; gap: 2px; min-width: 0; }
-html[data-ufuk] .ufuk-scale-row-main strong { font: var(--ufuk-label); color: var(--sea-ink); }
-html[data-ufuk] .ufuk-scale-row-main small { font: var(--ufuk-note); color: var(--sea-muted); overflow-wrap: anywhere; }
-html[data-ufuk] .ufuk-scale-val { flex-shrink: 0; font: var(--ufuk-control); color: var(--sea-accent); }
-html[data-ufuk] .ufuk-scale-val.is-err,
-html[data-ufuk] .ufuk-scale-err { color: var(--ufuk-heart); }
-html[data-ufuk] .ufuk-scale-note,
-html[data-ufuk] .ufuk-scale-err { margin: 0 0 8px; font: var(--ufuk-note); }
-html[data-ufuk] .ufuk-scale-note { color: var(--sea-muted); }
-html[data-ufuk] #scale-settings-card .st-form-actions { margin-top: 8px; }
-html[data-ufuk] #btn-retry-scale-sync {
-  width: 100%; min-height: 50px; border: 0; border-radius: 16px;
-  background: var(--sea-accent); color: var(--sea-card); font: var(--ufuk-label);
-}
-html[data-ufuk] #btn-retry-scale-sync[hidden] { display: none; }
-
 /* 48 · Tahlil ekle */
 html[data-ufuk] .ufuk-lab-tabs {
   display: grid; grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px;

@@ -1330,8 +1330,7 @@ function alertDayInfo(logDate) {
 }
 
 // v168 — Garmin kullanmayan (Samsung / Fitbit · Health Connect) hesaplarda Garmin'e özgü öğeler gizlenir:
-// html[data-va-brand="hc"] .garmin-only, html:not([data-va-brand="hc"]) .hc-only. Tartı → Garmin aktarımı
-// yalnızca hesap sahibinin Garmin hesabına yapıldığından ilgili durum öğeleri .scale-export-only ile sahipte görünür.
+// html[data-va-brand="hc"] .garmin-only, html:not([data-va-brand="hc"]) .hc-only.
 const SCALE_EXPORT_OWNER_UID = "c4953941-0b4f-42b1-b18c-a3c8693aa32f";
 function isHcAccount() {
   const brand = String(state.settings?.device_brand || "garmin").toLowerCase();
@@ -1341,7 +1340,6 @@ function applyBrandScope() {
   const root = document.documentElement;
   const next = isHcAccount() ? "hc" : "garmin";
   if (root.dataset.vaBrand !== next) root.dataset.vaBrand = next;
-  root.classList.toggle("va-scale-export", state.auth?.userId === SCALE_EXPORT_OWNER_UID);
 }
 
 function getRedFlagsSignature(logDate, flags) {
@@ -7735,12 +7733,12 @@ function renderNotifications() {
   if (clearAllBtn) clearAllBtn.classList.toggle("hidden", list.length === 0);
   if (!listEl) return;
 
-  const fresh = VitalArcFresh.active();
-  if (!fresh || !list.length) delete listEl.dataset.unread;
-  const onlyUnread = fresh && listEl.dataset.unread==="1";
-  const due = fresh && !onlyUnread ? FreshReminders.inbox() : "";
-  const filters = fresh ? `<div class="fh-tabs"><button type="button" class="btn" data-read-filter="0" aria-pressed="${!onlyUnread}">Tümü</button>
-    <button type="button" class="btn" data-read-filter="1" aria-pressed="${onlyUnread}">Okunmamış · ${unread}</button></div>` : "";
+  if (!list.length) delete listEl.dataset.unread;
+  const onlyUnread = listEl.dataset.unread==="1";
+  // Hatırlatıcı anahtarı kullanıcı kimliğinden kurulur; yalnız oturum açıkken okunur.
+  const due = !onlyUnread && VitalArcFresh.active() ? FreshReminders.inbox() : "";
+  const filters = `<div class="fh-tabs"><button type="button" class="btn" data-read-filter="0" aria-pressed="${!onlyUnread}">Tümü</button>
+    <button type="button" class="btn" data-read-filter="1" aria-pressed="${onlyUnread}">Okunmamış · ${unread}</button></div>`;
   if (!list.length) {
     listEl.innerHTML = due || `<p class="card-sub">Bildirim kutun temiz. Yeni uyku raporu veya antrenman geldiğinde burada görünecek.</p>`;
     return;
@@ -7767,7 +7765,7 @@ function renderNotifications() {
     });
   }
 
-  const firstName = fresh ? state.settings?.display_name?.trim().split(/\s+/)[0] : "";
+  const firstName = state.settings?.display_name?.trim().split(/\s+/)[0];
   const copy = text => {
     if (!firstName) return escapeHtml(text);
     const name = firstName.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
@@ -7775,11 +7773,11 @@ function renderNotifications() {
   };
   let priorDay;
   listEl.innerHTML = filters + due + (onlyUnread && !unread ? "<p>Okunmamış bildirim yok.</p>" : "") +
-    (fresh ? list.filter(n=>!onlyUnread || !n.read_at).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)) : list)
+    list.filter(n=>!onlyUnread || !n.read_at).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))
     .map((n) => {
       const timeStr = fmtIstanbulDateTime(n.created_at);
       const day = getIstanbulIsoForDate(n.created_at);
-      const header = fresh && priorDay !== day ? `<h3 class="fh-day">${day === getIstanbulTodayIso() ? "Bugün" : escapeHtml(day)}</h3>` : "";
+      const header = priorDay !== day ? `<h3 class="fh-day">${day === getIstanbulTodayIso() ? "Bugün" : escapeHtml(day)}</h3>` : "";
       priorDay = day;
       return `${header}
       <div class="notif-item ${n.read_at ? "" : "unread"}" data-notif-id="${escapeHtml(n.id)}">

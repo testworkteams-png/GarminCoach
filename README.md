@@ -20,7 +20,7 @@ Garmin (ve Android Health Connect üzerinden Samsung Galaxy Watch, Fitbit / Pixe
 | Edge Functions | `npm run release:edge -- --function <ad>` veya tümü için `--function all` |
 | Veritabanı | `supabase/migrations/YYYYMMDDNNNNNN_aciklama.sql` için ayrı onay |
 | Android APK | `npm run release:apk` rutin yayın yapar. Önemli duyuru için `-- --notify important` gerekir. |
-| Garmin token / tartı | `garmin-token-refresh.yml` (2 saatte bir), `garmin-scale-sync.yml` (günde iki kez) |
+| Garmin token | `garmin-token-refresh.yml` (2 saatte bir) |
 
 ### Yerel doğrulama ve onaylı yayın
 
@@ -37,4 +37,4 @@ Kod veya git içine hiçbir anahtar yazılmaz.
 - **GitHub repository secrets:**
   - Edge Functions dağıtımı: `SUPABASE_ACCESS_TOKEN` (yalnızca bu projeye kısıtlı)
   - Android APK imzası: `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `GOOGLE_SERVICES_JSON_B64`
-  - Garmin token tazeleme / tartı eşitleme: `GARMIN_EMAIL`, `GARMIN_PASSWORD`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
+  - Garmin token tazeleme: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`

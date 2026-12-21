@@ -260,7 +260,7 @@ html[data-family="fresh"] :is(.fm-card, #hh-root .hh-row, .qa-tile, #st-devices 
   background: var(--sea-card); border: 1px solid var(--sea-line); border-radius: 18px; padding: 12px;
   color: var(--sea-ink); box-shadow: none; min-width: 0; overflow-wrap: anywhere;
 }
-html[data-family="fresh"] :is(.fm-card, #fm-export, #settings-hc-source, #settings-hc-hint, #scale-sync-status-box) summary {
+html[data-family="fresh"] :is(.fm-card, #fm-export, #settings-hc-source, #settings-hc-hint) summary {
   cursor: pointer; color: var(--sea-accent); font-weight: 600; padding-block: 10px; white-space: normal;
 }
 html[data-family="fresh"] .fm-card { margin-block: 10px; font-size: .875rem; line-height: 1.5; grid-column: 1/-1; }

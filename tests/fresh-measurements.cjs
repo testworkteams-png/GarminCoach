@@ -385,15 +385,12 @@ module.exports = async function (page) {
       localStorage.removeItem("vitalarc_hc_watch_sources");
       VitalArcHC.renderConnectionCard();
 
-      const hadExport = document.documentElement.classList.contains("va-scale-export");
       const prevThemeScale = document.documentElement.dataset.theme;
-      const scaleCard = document.getElementById("scale-settings-card");
       const inpEcg = document.getElementById("ecg-file-input");
       const origEcgClick = inpEcg.click.bind(inpEcg);
       let ecgClicks = 0;
       inpEcg.click = () => { ecgClicks++; };
       try {
-        document.documentElement.classList.add("va-scale-export");
         document.querySelector('#fresh-picker [data-family="ufuk"]').click();
         window.openMeSettings("connections");
         const scaleDb = {
@@ -422,22 +419,7 @@ module.exports = async function (page) {
           },
         };
         await GarminBodyScale.initForUser(state.auth, scaleDb);
-        const sBox = document.getElementById("scale-sync-status-box");
-        const retryBtn = document.getElementById("btn-retry-scale-sync");
-        check(sBox.querySelectorAll("[data-scale-tab]").length === 2, "Ufuk tartı sekmeleri");
-        check(sBox.querySelector(".ufuk-scale-hero-val")?.textContent.includes("70,2") && sBox.querySelectorAll('[data-scale-pane="status"] .ufuk-scale-row').length === 3, "Ufuk tartı Durum");
-        check(!retryBtn.hidden, "Ufuk tartı düğmesi görünür");
-        sBox.querySelector('[data-scale-tab="history"]').click();
-        check(!sBox.querySelector('[data-scale-pane="history"]').hidden && retryBtn.hidden && sBox.querySelectorAll('[data-scale-pane="history"] .ufuk-scale-row').length === 3, "Ufuk tartı Geçmiş");
-        sBox.querySelector('[data-scale-tab="status"]').click();
-        check(!retryBtn.hidden, "Ufuk tartı Durum dönüşü");
-        for (const t of ["classic", "weather_sunny"]) {
-          document.documentElement.dataset.theme = t;
-          if (!scaleCard.clientWidth || scaleCard.scrollWidth > scaleCard.clientWidth + 1) throw Error("Ufuk tartı genişlik " + t);
-        }
-
-        document.querySelector('#fresh-picker [data-family="fresh"]').click();
-        check(sBox.querySelector("details") && !sBox.querySelector("[data-scale-tab]"), "Fresh tartı dönüşü");
+        check(!document.getElementById("scale-settings-card") && !document.getElementById("body-history-list")?.innerHTML.includes("İstek işlendi"), "Tartı Garmin aktarımı kaldırıldı");
 
         document.querySelector('#fresh-picker [data-family="ufuk"]').click();
         window.openQuickAddSheet();
@@ -470,7 +452,6 @@ module.exports = async function (page) {
         inpEcg.click = origEcgClick;
         window.closeQuickAddSheet();
         GarminBodyScale.reset();
-        document.documentElement.classList.toggle("va-scale-export", hadExport);
         if (prevThemeScale == null) delete document.documentElement.dataset.theme;
         else document.documentElement.dataset.theme = prevThemeScale;
         document.querySelector('#fresh-picker [data-family="fresh"]').click();

@@ -24,7 +24,7 @@
     "openMeSettings", "openMedModal", "openProfileTab", "openQuickAddSheet", "openWatchSettings",
     "openWorkoutModal", "openWorkoutModalPreset", "pickMedPhotoSource", "quickAdd", "quickAddBack", "quickAddSaveBp",
     "rateAiInsight", "reanalyzeSelectedActivity", "refreshAiInsight", "refreshLabAiSummary", "renderCustomCompareChart",
-    "requestBodyAiCommentary", "resetBiometricThresholds", "retryPendingScaleSync", "saveAiInsightPreferences",
+    "requestBodyAiCommentary", "resetBiometricThresholds", "saveAiInsightPreferences",
     "saveAppCredentials", "saveBadgePrefs", "saveDisplayName", "saveGarminIntegration", "saveScaleSettings", "saveSettings",
     "saveWatchBrand", "saveWatchModel", "scrollToWeatherCard", "selectActivity", "selectMuscle", "sendTestAiNotification",
     "setAppThemeOverride", "setBodyDetailRange", "setLabTableFilter", "startGoogleSignIn", "stepMedDose", "submitAppLogin",

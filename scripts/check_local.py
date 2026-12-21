@@ -63,7 +63,6 @@ def edge():
     for test in ("account-engine", "fresh-challenge-rounds", "fresh-push", "feedback-triage",
                  "fresh-sport-engine", "manual-biometrics", "measurement-engine", "notif-rules"):
         run("node", f"tests/{test}.cjs")
-    run(sys.executable, "tests/scale-transfer.py")
 
 
 if __name__ == "__main__":

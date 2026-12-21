@@ -10,6 +10,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel v474 (22 Aralık, `staging`, yayımlanmadı)** — Tartı → Garmin Connect aktarımı kaldırıldı: parolasız yol yok (kişisel API anahtarı yalnız okuma yapar, tartı yüklemesi `GARMIN_EMAIL/GARMIN_PASSWORD` girişi ister). `garmin-scale-sync.yml`, `scripts/sync_scale_to_garmin.py`, `scripts/requirements.txt`, `tests/scale-transfer.py` silindi; Ayarlar › Bağlantılar'daki "Tartıyı Garmin'e de gönder" grubu, tartı geçmişi aktarım rozetleri ve `retryPendingScaleSync` kaldırıldı. `body_composition.garmin_*` sütunları ve Edge eklemesi değişmedi (zararsız). Zamanlanmış iş `main` üzerinden çalıştığı için aktarım ancak v474 canlıya alınınca durur. Bildirim kutusunun eski görünüm kolu kaldırıldı (süzgeç, gün başlıkları, sıralama her zaman; hatırlatıcı satırı yalnız oturum açıkken). Testler: check, policy ve 13 Chrome web testi geçti. GitHub `GARMIN_EMAIL/GARMIN_PASSWORD` sırları duruyor; silinmesi sahibin onayını bekliyor.
 - **Canlı v473 (22 Aralık, `main` `6c1a8cf`)** — `npm run release:web` ve Mac onayıyla v467–v473 tek paket canlıya alındı (APK, Edge, SQL yok). Canlı ve beta `sw.js` v473, `WEB_BUILD_VERSION` v473, kök etiket Ufuk, `workout-hub.js` 404. Fiziksel cihaz testi bekliyor. `vitalarc-shell-v473` ve `app-updater.js` → `v473`. v473 Ufuk’ta hep gizli eski antrenman panellerini ve `workout-hub.js` modülünü kaldırdı. v472 kalan Profesyonel dallarını ve sahipsiz kodu temizledi. v471 Profesyonel görünümü kaldırdı, Ufuk çevrimdışı ve oturumsuz ekranda da açılıyor. v469–v470 ölü kod temizliği ve seçici düzeltmesi. Canlı v466, beta v468 değişmedi. Canlı v466 ve beta v468 değişmedi.
 - **Beta yayında (staging)** — `vitalarc-shell-v468` ve `app-updater.js` → `v468`. Tahlil arşivi, `4bdadd1`, Pages `50887206323`, VitalArc Tests `50887206321` başarılı. Kök v466 ve beta v468 üzerinde 12’şer dosya Git ile eşleşti.
 - **Önceki beta** — `vitalarc-shell-v467` ve `app-updater.js` → `v467`. Haftalık ve aylık Koç rapor arşivi.
@@ -1221,7 +1222,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
-- **22 Aralık 2026 · Canlı v473** — v467–v473 canlıda (Koç rapor arşivi, tahlil arşivi sayfalama dahil). v469–v473 beta kanalında: Profesyonel görünüm kaldırıldı, Ufuk çevrimdışı da açılıyor, eski dallar ve sahipsiz kod temizlendi. Canlı v466.
+- **22 Aralık 2026 · Yerel v474** — Tartı → Garmin aktarımı ve bildirim kutusunun eski görünüm kolu kaldırıldı (yayımlanmadı).
+- **22 Aralık 2026 · Canlı v473** — v467–v473 canlıda (Koç rapor arşivi, tahlil arşivi sayfalama dahil). v469–v473 beta kanalında: Profesyonel görünüm kaldırıldı, Ufuk çevrimdışı da açılıyor, eski dallar ve sahipsiz kod temizlendi.
 
 - **21 Aralık 2026 · Yerel v472** — Profesyonel dalları temizlendi: 142 → 30 `active()` (kalanlar giriş denetimi), sahipsiz fonksiyonlar ve ~15 KB CSS silindi. Gönderilmedi.
 
