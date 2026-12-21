@@ -17,6 +17,8 @@ const fs = require("node:fs");
       state.auth = {authenticated:true,userId:SCALE_EXPORT_OWNER_UID,accessToken:"test"};
       sb.auth.getUser = async()=>({data:{user:{id:SCALE_EXPORT_OWNER_UID}}});
       await VitalArcFresh.authenticate(state.auth);
+      if (!document.documentElement.hasAttribute("data-ufuk")) throw Error("Varsayılan Ufuk");
+      document.querySelector('#fresh-picker [data-family="fresh"]').click();
       state.settings = {display_name:"Örnek Üye"};
       document.querySelector("#auth-gate-overlay").style.display="none";
       document.querySelector("#app-boot-splash")?.remove();

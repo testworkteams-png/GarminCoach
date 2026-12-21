@@ -1,7 +1,7 @@
 """Git'in kaydedeceği ağaç ve göndereceği commit için yerel yayın kontrolleri."""
 import argparse
 import base64
-from datetime import date, datetime, timedelta
+from datetime import datetime
 import json
 import os
 from pathlib import Path
@@ -13,23 +13,12 @@ import time
 from zoneinfo import ZoneInfo
 
 IST = ZoneInfo("Europe/Istanbul")
-FIRST = date(2026, 12, 18)
 MAIN = "refs/heads/main"
 WORKFLOWS = {"apk": "build-android-apk.yml", "edge": "deploy-edge-functions.yml"}
 
 
-def window(day):
-    return FIRST if day <= FIRST else day + timedelta(days=(FIRST-day).days % 4)
-
-
 def today():
     return datetime.now(IST).date()
-
-
-def check_day(reason):
-    day = today()
-    if not reason and window(day) != day:
-        sys.exit(f"Normal yayın günü {window(day):%d.%m.%Y}. Acil yayın için --urgent ile gerekçe girin.")
 
 
 def git(*args):
@@ -65,14 +54,12 @@ def commit():
 
 
 def approve(sha, scope, reason):
-    check_day(reason)
     mode = "ACİL · "+reason if reason else "Normal yayın"
     message = f"{mode}\n{today():%d.%m.%Y} · İstanbul\nWeb v{version(sha)} · {sha[:12]}\n\n{scope}\n\nTestler geçti. Bu kapsamı canlıya yayınlayayım mı?"
     result = subprocess.run(["/usr/bin/osascript","scripts/approve.applescript",message],
                             text=True,capture_output=True)
     if result.returncode or result.stdout.strip() != "Yayınla":
         sys.exit("Mac onayı alınamadı, yayın durdu.")
-    check_day(reason)
 
 
 def pre_push(lines):
@@ -88,7 +75,6 @@ def pre_push(lines):
         if not old.strip("0") or not sha.strip("0"):
             sys.exit("main oluşturma veya silme bu akışta kapalı.")
         subprocess.run(["git","merge-base","--is-ancestor",old,sha],check=True)
-        check_day(reason)
     for sha in dict.fromkeys(row[1] for row in updates):
         if sha.strip("0"):
             verify_tree(sha)
@@ -106,7 +92,6 @@ def payload(kind, sha, inputs):
 
 
 def dispatch(kind, options, reason):
-    check_day(reason)
     sha = git("ls-remote","origin",MAIN).split()[0]
     if sha != git("rev-parse","origin/main"):
         sys.exit("Uzak main değişti. Önce güncel farkları inceleyin.")
@@ -138,9 +123,6 @@ def verify_dispatch(kind):
     issued = int(inputs["approved_at"])
     if os.environ["GITHUB_REF"] != MAIN or os.environ["GITHUB_RUN_ATTEMPT"] != "1" or not 0 <= time.time()-issued <= 1800:
         sys.exit("Geçerli bir main yayın onayı gerekli.")
-    day = datetime.fromtimestamp(issued,IST).date()
-    if inputs["mode"] != "urgent" and (window(day) != day or today() != day):
-        sys.exit("Yayın penceresi kapalı.")
     with tempfile.NamedTemporaryFile() as f:
         f.write(signature)
         f.flush()
@@ -157,8 +139,7 @@ def main():
     if command == "verify":
         return verify_dispatch(sys.argv[2])
     if command == "status":
-        day = window(today())
-        print("İstanbul ·", today(), "· Normal yayın günleri", *(day+timedelta(days=i*4) for i in range(4)))
+        print("İstanbul ·", today(), "· Yayın için açık talep, test ve Mac onayı gerekir.")
         print(git("log","--oneline","origin/main..HEAD") or "Bekleyen commit yok.")
         return
     parser = argparse.ArgumentParser()
@@ -176,7 +157,6 @@ def main():
     if command == "web":
         if git("config","--get","core.hooksPath") != ".githooks" or not os.access(".githooks/pre-push",os.X_OK):
             sys.exit("Git kancaları etkin değil.")
-        check_day(reason)
         subprocess.run(["git","push","origin","HEAD:"+MAIN],check=True,
                        env=dict(os.environ,VITALARC_URGENT_REASON=reason))
     elif command == "apk":

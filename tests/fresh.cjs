@@ -61,10 +61,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
     assert(await page.evaluate(async () => {
       localStorage.setItem(VitalArcFresh.preference("family"), "professional");
       await VitalArcFresh.authenticate(state.auth);
-      const migrated = VitalArcFresh.active() && !document.documentElement.hasAttribute("data-ufuk") &&
-        localStorage.getItem(VitalArcFresh.preference("family")) === "fresh";
-      const designVisible = !document.getElementById("fresh-design-row").hidden;
-      return migrated && designVisible;
+      return VitalArcFresh.active() && document.documentElement.hasAttribute("data-ufuk");
     }));
     await page.evaluate(() => {
       document.querySelector("#auth-gate-overlay").style.display = "none";
@@ -142,7 +139,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       check(document.querySelector('#fresh-picker [data-family="ufuk"]').textContent.includes("Horizon"), "Horizon etiketi");
       localStorage.setItem(VitalArcFresh.preference("family"), "denge");
       await VitalArcFresh.authenticate(state.auth);
-      check(localStorage.getItem(VitalArcFresh.preference("family")) === "ufuk", "önceki seçim taşındı");
+      check(document.documentElement.hasAttribute("data-ufuk"), "eski tercih Ufuk açar");
       choose("ufuk");
       await VitalArcFresh.authenticate(state.auth);
       check(document.documentElement.hasAttribute("data-ufuk") && !sleep.hidden, "kayıtlı tercih");
@@ -818,19 +815,15 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       member.is_active=true;
       member.feature_flags={};
       const memberPref = "va_fresh_" + member.user_id + "_family";
-      localStorage.setItem(memberPref,"professional");
-      await login();
-      const ufukBtn = document.querySelector('#fresh-picker [data-family="ufuk"]');
-      const designRow = document.getElementById("fresh-design-row");
-      check(VitalArcFresh.active() && !document.documentElement.hasAttribute("data-ufuk"),"Aktif üye Fresh alır");
-      check(designRow.hidden && ufukBtn.hidden,"Aktif üyede tasarım seçici ve Ufuk gizli");
-      check(document.getElementById("va-beta-channel-row").hidden,"Aktif üyede Beta kanalı gizli");
-      check(localStorage.getItem(memberPref)==="fresh","Kayıtlı professional tercihi Fresh'e taşındı");
-      localStorage.setItem(memberPref,"ufuk");
-      await login();
-      check(VitalArcFresh.active() && !document.documentElement.hasAttribute("data-ufuk"),"Üye kayıtlı Ufuk Fresh'e düşer");
-      ufukBtn.click();
-      check(!document.documentElement.hasAttribute("data-ufuk"),"Üye Ufuk açamaz");
+      for (const previous of ["professional","fresh","denge","ufuk"]) {
+        localStorage.setItem(memberPref,previous);
+        await login();
+        check(VitalArcFresh.active() && document.documentElement.hasAttribute("data-ufuk"),"Aktif üye Ufuk alır");
+        check(document.getElementById("fresh-design-row").hidden,"Üyede tasarım seçici gizli");
+        check(getComputedStyle(document.getElementById("va-beta-channel-row")).display==="none","Üyede Beta kanalı gizli");
+        document.querySelector('#fresh-picker [data-family="fresh"]').click();
+        check(document.documentElement.hasAttribute("data-ufuk"),"Üye eski görünüme geçemez");
+      }
       member.is_active=false;
       VitalArcFresh.checkAccess(member);
       check(!VitalArcFresh.active() && document.getElementById("fresh-picker").hidden,"Pasif yetki geri alındı");

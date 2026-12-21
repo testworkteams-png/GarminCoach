@@ -1,4 +1,4 @@
-"""Yayın yapmadan takvim, test ve onay sırasını doğrula."""
+"""Yayın yapmadan test ve onay sırasını doğrula."""
 from datetime import date
 from pathlib import Path
 import subprocess
@@ -14,18 +14,20 @@ PUSH = [f"HEAD {SHA} refs/heads/main {'b'*40}"]
 
 
 class Policy(unittest.TestCase):
-    def test_calendar(self):
-        for day, expected in [(15,18),(17,18),(18,18),(19,22),(22,22),(25,26),(26,26)]:
-            self.assertEqual(release.window(date(2026,12,day)),date(2026,12,expected))
-        self.assertEqual(release.window(date(2026,12,31)),date(2027,1,3))
-
     @patch.dict("os.environ",{"VITALARC_URGENT_REASON":""})
-    @patch.object(release,"today",return_value=date(2026,12,16))
+    @patch.object(release,"today",return_value=date(2026,12,21))
+    @patch.object(release,"git",side_effect=["1","fresh.js",'CACHE_NAME = "vitalarc-shell-v466"'])
+    @patch.object(release,"verify_tree")
     @patch.object(subprocess,"run")
-    def test_closed(self, run, today):
-        with self.assertRaises(SystemExit):
-            release.pre_push(PUSH)
-        self.assertEqual(run.call_count,1)  # yalnız hızlı ileri kontrolü
+    def test_normal_any_day(self, run, verify, git, today):
+        def confirm(command, **kwargs):
+            if command[0] == "/usr/bin/osascript":
+                verify.assert_called_once_with(SHA)
+                self.assertIn("Normal yayın",command[-1])
+                return subprocess.CompletedProcess(command,0,"Yayınla")
+        run.side_effect = confirm
+        release.pre_push(PUSH)
+        self.assertEqual(run.call_count,2)
 
     @patch.dict("os.environ",{"VITALARC_URGENT_REASON":"kritik düzeltme"})
     @patch.object(release,"approve")
@@ -37,7 +39,7 @@ class Policy(unittest.TestCase):
         verify.assert_called_once_with(SHA)
         approve.assert_not_called()
 
-    @patch.object(release,"today",return_value=date(2026,12,18))
+    @patch.object(release,"today",return_value=date(2026,12,21))
     @patch.object(release,"version",return_value=1)
     @patch.object(subprocess,"run")
     def test_dialog(self, run, version, today):
@@ -54,7 +56,7 @@ class Policy(unittest.TestCase):
     @patch.object(subprocess,"run")
     def test_cancelled_edge(self, run, approve, verify, git):
         with self.assertRaises(SystemExit):
-            release.dispatch("edge",{"function_name":"all"},"kritik düzeltme")
+            release.dispatch("edge",{"function_name":"all"},"")
         verify.assert_called_once_with(SHA)
         approve.assert_called_once()
         run.assert_not_called()

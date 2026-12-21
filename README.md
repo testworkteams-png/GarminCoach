@@ -22,13 +22,13 @@ Garmin (ve Android Health Connect üzerinden Samsung Galaxy Watch, Fitbit / Pixe
 | Android APK | `npm run release:apk` rutin yayın yapar. Önemli duyuru için `-- --notify important` gerekir. |
 | Garmin token / tartı | `garmin-token-refresh.yml` (2 saatte bir), `garmin-scale-sync.yml` (günde iki kez) |
 
-### Yerel doğrulama ve yayın penceresi
+### Yerel doğrulama ve onaylı yayın
 
 Bu Mac’te `git config --local core.hooksPath .githooks` etkinleştirildiğinde commit ve push öncesi aday sürüm geçici dizinde `npm run test:release` ile sınanır. Docker, yerel Supabase ve Chrome gereklidir. Üç araç için kurulum ve test kapsamı [proje durumunda](PROJECT_STATUS.md) yer alır.
 
-`npm run release:status` bekleyen commit’leri ve tarihleri gösterir. 18 Aralık 2026’dan itibaren her dört günde bir İstanbul saatine göre tam gün normal yayın yapılabilir. Kullanıcı onaylamazsa yayın olmaz. Mac penceresinde vazgeçmek veya 180 saniye beklemek işlemi iptal eder. APK ve Edge için önce ilgili commit’i main’e gönder. Her biri için ayrı test ve onay gerekir. Oturum açılmayan ortamlarda onay verilemez.
+`npm run release:status` bekleyen commit’leri gösterir. Yayın günü kısıtı veya otomatik yayın yoktur. Geliştirme ve sahip testi staging üzerinden /beta/ kanalında yapılır. Kullanıcı açıkça istediğinde önce mevcut origin/main geri dönüş için etiketlenir. Ardından test edilen sürüm `npm run release:web` ile tüm aktif üyelere yayımlanır. Mac penceresinde vazgeçmek veya 180 saniye beklemek işlemi iptal eder. APK ve Edge için önce ilgili commit’i main’e gönder. Her biri için ayrı test ve onay gerekir. Oturum açılmayan ortamlarda onay verilemez.
 
-Acil web düzeltmesi için örnek komut `npm run release:web -- --urgent "Giriş hatası"`. Komut HEAD’e kadar tüm bekleyen commit’leri taşır. Acil düzeltme başka işlerden ayrı hazırlanmalıdır. Edge örneği `npm run release:edge -- --function garmin-coach-engine --urgent "Giriş hatası"`. Tarih istisnası testleri veya onayı kaldırmaz.
+Acil web düzeltmesi için örnek komut `npm run release:web -- --urgent "Giriş hatası"`. Komut HEAD’e kadar tüm bekleyen commit’leri taşır. Acil düzeltme başka işlerden ayrı hazırlanmalıdır. Edge örneği `npm run release:edge -- --function garmin-coach-engine --urgent "Giriş hatası"`. Acil yayın gerekçesi Mac onayında görünür. Testler ve onay korunur.
 
 ## Gizli Anahtarlar
 Kod veya git içine hiçbir anahtar yazılmaz.

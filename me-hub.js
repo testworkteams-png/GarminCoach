@@ -139,8 +139,9 @@
   // ---- Ayarlarda ara ----
   let index = null;
   const needs = {
-    "Tasarım": "temayi degistir fresh deniz ufuk manzara profesyonel imza basligi",
-    "Tema": "aydinlik karanlik acik koyu otomatik",
+    "Tasarım": "temayi degistir fresh ufuk",
+    "Manzara seçimi": "ufuk horizon tasarim",
+    "Tema": "temayi degistir aydinlik karanlik acik koyu otomatik",
     "Ana sayfamı düzenle": "kartlari duzenle sirala gizle kisayollar hazir duzen",
     "Saatim": "saat bagla degistir marka model",
     "Android Health Connect": "esitleme izinler samsung fitbit",

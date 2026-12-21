@@ -4,7 +4,6 @@ window.VitalArcFresh = (() => {
   const root = document.documentElement;
   const picker = document.getElementById("fresh-picker");
   const designRow = document.getElementById("fresh-design-row");
-  const ufukButton = picker.querySelector('[data-family="ufuk"]');
   const BETA_KEY = "va_owner_beta_channel";
   const isBetaPath = () => /^\/beta(\/|$)/.test(window.location.pathname || "");
   const isTestHost = () => ["local.test", "127.0.0.1", "localhost"].includes(window.location.hostname || "");
@@ -81,12 +80,12 @@ window.VitalArcFresh = (() => {
     return !!verified && validSession(verified) && root.dataset.family === "fresh";
   }
 
-  function ufukAllowed(auth = verified) {
+  function isOwner(auth = verified) {
     return validSession(auth) && auth.userId === SCALE_EXPORT_OWNER_UID;
   }
 
   function apply(family) {
-    const next = family === "ufuk" && ufukAllowed() ? "ufuk" : "fresh";
+    const next = family === "ufuk" ? "ufuk" : "fresh";
     root.dataset.family = "fresh";
     root.toggleAttribute("data-ufuk", next === "ufuk");
     VitalArcUfuk.activate(next === "ufuk");
@@ -155,7 +154,6 @@ window.VitalArcFresh = (() => {
     document.getElementById("fa-missing").textContent = "";
     picker.hidden = true;
     if (designRow) designRow.hidden = true;
-    if (ufukButton) ufukButton.hidden = true;
     if (betaRow) betaRow.hidden = true;
     document.getElementById("fresh-search-back").hidden = true;
     document.getElementById("fresh-medal").replaceChildren();
@@ -210,26 +208,17 @@ window.VitalArcFresh = (() => {
         if (grant.error || !allowed(grant.data, uid) || id !== attempt || !validSession(auth)) return;
       }
       verified = auth;
-      const canUfuk = ufukAllowed(auth);
       picker.hidden = false;
-      if (designRow) designRow.hidden = !canUfuk;
-      if (ufukButton) ufukButton.hidden = !canUfuk;
+      // Eski görünüm yalnızca sahip test kanalında karşılaştırma için kullanılabilir.
+      designRow.hidden = !isOwner() || !(isBetaPath() || window.location.hostname === "local.test");
       if (betaRow) {
-        betaRow.hidden = !canUfuk;
+        betaRow.hidden = !isOwner();
         const inBeta = isBetaPath();
         if (betaBtn) betaBtn.textContent = inBeta ? "Canlıya dön" : "Beta'ya geç";
         if (betaSub) betaSub.textContent = inBeta ? "Şu an test kanalındasın (/beta/)" : "Yeni özellikleri yalnız kendi hesabında dene";
       }
       signature.checked = localStorage.getItem(preference("signature")) !== "off";
-      let saved = localStorage.getItem(preference("family"));
-      if (saved === "denge") {
-        saved = canUfuk ? "ufuk" : "fresh";
-        localStorage.setItem(preference("family"), saved);
-      } else if (saved === "professional") {
-        saved = "fresh";
-        localStorage.setItem(preference("family"), saved);
-      }
-      apply(saved === "ufuk" && canUfuk ? "ufuk" : "fresh");
+      apply("ufuk");
     } catch (_) {
       if (id === attempt) reset();
     }
@@ -244,8 +233,7 @@ window.VitalArcFresh = (() => {
   picker.addEventListener("click", (ev) => {
     const family = ev.target.closest("button[data-family]")?.dataset.family;
     if (!["fresh","ufuk"].includes(family) || !verified || !validSession(verified)) return;
-    if (family === "ufuk" && !ufukAllowed()) return;
-    localStorage.setItem(preference("family"), family);
+    if (designRow.hidden || !isOwner()) return;
     apply(family);
     FreshReminders.changeFamily();
   });
@@ -913,7 +901,7 @@ window.VitalArcFresh = (() => {
     }
   });
   betaBtn?.addEventListener("click", () => {
-    if (!verified || !ufukAllowed()) return;
+    if (!isOwner()) return;
     if (isBetaPath()) {
       localStorage.removeItem(BETA_KEY);
       if (!isTestHost()) window.location.replace("/?prod=1");

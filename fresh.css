@@ -1,6 +1,6 @@
 html:not([data-family="fresh"]) .fresh-only,
 html[data-family="fresh"] .pro-only,
-#fresh-signature[hidden], #fresh-picker[hidden], #fresh-preview[hidden] { display: none !important; }
+#fresh-signature[hidden], #fresh-picker[hidden], #va-beta-channel-row[hidden], #fresh-preview[hidden] { display: none !important; }
 
 #fresh-picker { padding: 14px 0; }
 #fresh-picker .st-seg { margin-top: 8px; }
