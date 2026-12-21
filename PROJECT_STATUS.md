@@ -55,6 +55,7 @@
 #### Fresh · Güncel devir (19 Aralık 2026)
 
 **21 Aralık · Ölçümlerim · Sahip betası v459** — Chrome'da önceki sekme eski ekranı açıp yenilemede yanıt vermedi. Aynı profilde yeni /beta/ sekmesinde 15 satır, iki yönde nabız modu, kat ve dün, listeye dönüş doğrulandı. Vital Enerji kart özeti, Sağlık, haftalık grafik ve gün içi dökümleri eşleşti. Haftanın her günü ve stresle ortak seçim denendi. Olay ayrıntısı eksik günlerde neden uydurulmadı. Fiziksel APK dokunma, kaydırma, dar ekran ve animasyon, kayıtlı EKG izi ve gerçek saatli HC gecesi açık.
+- **Son doğrulama başarılı** — Test ve devir güncellemesi `fac0f07` staging’e gönderildi. Yerel commit ve push kancaları, GitHub VitalArc Tests `50813877729`, Pages `50813877691` geçti. Yeniden HTTPS 16/16 dosya eşleşti. Kök v454, beta v459. Aşağıdaki ilk HRV zaman aşımı sonraki koşuda tekrarlanmadı.
 - Gönderim öncesi yerel test:release geçti. GitHub VitalArc Tests `50812598645` HRV grafiğinde zaman aşımına uğradı. `tests/fresh.cjs` önceki özetin close işleyicisinin içeriği kaldırmasını bekleyecek şekilde güncellendi. Uygulama kodu değişmedi.
 
 **21 Aralık · Ölçümlerim · Vital Enerji v459 yerel** — Kart özeti, Tümü → haftalık grafik, Sağlık ayrıntısı ve gün içi analiz aynı pil dökümünü kullanıyor. Kalan pil, toplam şarj ve harcanan puan için cihazın ayrı değerleri esas. Uyanış, uyku şarjı ve günlük sınırlar ayrıca gösteriliyor. Saat, süre ve puanlı olaylar harcama ve şarj olarak ayrılıyor. Olayların açıklamadığı fark belirtiliyor. Aktivite, adım ve stres bağlamı toplamları değiştirmiyor. Ek Garmin sorgusu yok.
