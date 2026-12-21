@@ -111,6 +111,8 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
     assert.equal(await page.locator('#fm-metric [aria-pressed="true"]').getAttribute("data-day"),"3");
     await page.keyboard.press("Escape");
     await page.locator("#fm-metric").waitFor({state:"hidden"});
+    // Önceki pencerenin close işleyicisi içeriği temizlemeden HRV grafiğini açma.
+    await page.locator("#fm-metric [data-graph]").waitFor({state:"detached"});
     await page.emulateMedia({reducedMotion:"no-preference"});
     await page.evaluate(()=>{
       state.biometrics = state.biometrics.slice(0,7);
