@@ -39,6 +39,7 @@
 
   function openDetail(key, showPlan = false) {
     const bp = key === "bp";
+    detail.dataset.view = bp ? "bp" : "ecg";
     document.getElementById("cardio-bp").hidden = !bp;
     document.getElementById("cardio-ecg").hidden = bp;
     document.getElementById("cardio-title").textContent = bp ? "Tansiyon takibi" : "EKG ve ritim";
