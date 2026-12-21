@@ -50,7 +50,11 @@ window.VitalArcUfuk = (() => {
   week?.addEventListener("click", event => {
     if (horizon.hidden) return;
     const kind = event.target.closest?.("[data-ufuk-ring]")?.dataset?.ufukRing;
-    if (kind === "sleep" || kind === "bb") {
+    if (kind === "today_live") {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      window.focusHomeMetric?.("today_live");
+    } else if (kind === "sleep" || kind === "bb" || kind === "hrv" || kind === "stress") {
       event.preventDefault();
       event.stopImmediatePropagation();
       window.VitalArcHealthDetail?.open?.(kind);
@@ -498,7 +502,29 @@ window.VitalArcUfuk = (() => {
       const clamped = Math.min(100, Math.max(0, Number(pct) || 0));
       return `<span class="ufuk-ring-item" data-ufuk-ring="${escapeHtml(kind)}"><span class="ufuk-ring ${mod}${compact ? " is-compact" : ""}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="${clamped} 100"/></svg><strong>${escapeHtml(val)}</strong></span><span class="ufuk-ring-lbl">${escapeHtml(label)}</span><span class="ufuk-ring-sub">${escapeHtml(sub)}</span></span>`;
     };
-    week.innerHTML = `<span class="ufuk-rings">${ringHtml("readiness", String(score), score, "Hazırlık ›", status, "is-readiness")}${ringHtml("sleep", sleepVal, sleepPct, "Uyku ›", sleepSub, "is-sleep", sleepCompact)}${ringHtml("bb", energyScore == null ? "—" : String(energyScore), energyScore ?? 0, "Vital Enerji ›", energySub, "is-energy")}</span>`;
+    const buildRing = (kind) => {
+      if (kind === "sleep") return ringHtml("sleep", sleepVal, sleepPct, "Uyku ›", sleepSub, "is-sleep", sleepCompact);
+      if (kind === "bb") return ringHtml("bb", energyScore == null ? "—" : String(energyScore), energyScore ?? 0, "Vital Enerji ›", energySub, "is-energy");
+      if (kind === "today_live") {
+        const steps = Number.isFinite(today?.steps) && today.steps >= 0 ? Math.round(today.steps) : null;
+        const goal = Math.max(1000, Number(state.settings?.daily_step_goal) || 8000);
+        const pct = steps != null ? Math.min(100, Math.round((steps / goal) * 100)) : 0;
+        const val = steps == null ? "—" : (steps >= 1000 ? `${(steps / 1000).toFixed(steps >= 10000 ? 0 : 1).replace(".", ",")}b` : String(steps));
+        return ringHtml("today_live", val, pct, "Adım ›", steps != null ? `Hedef %${pct}` : "Veri yok", "is-readiness", steps != null && steps >= 1000);
+      }
+      if (kind === "hrv") {
+        const hrv = Number.isFinite(today?.hrv_nightly_avg) && today.hrv_nightly_avg > 0 ? Math.round(today.hrv_nightly_avg) : null;
+        return ringHtml("hrv", hrv == null ? "—" : String(hrv), hrv == null ? 0 : Math.min(100, Math.round((hrv / 90) * 100)), "HRV ›", hrv == null ? "Veri yok" : "Gece ms", "is-sleep");
+      }
+      if (kind === "stress") {
+        const st = Number.isFinite(today?.stress_avg) && today.stress_avg >= 0 ? Math.round(today.stress_avg) : null;
+        const sSub = st == null ? "Veri yok" : st < 26 ? "Düşük" : st < 51 ? "Orta" : "Yüksek";
+        return ringHtml("stress", st == null ? "—" : String(st), st ?? 0, "Stres ›", sSub, "is-energy");
+      }
+      return "";
+    };
+    const activeRings = window.VitalArcHomeLayout?.ufukRings?.() || ["sleep", "bb"];
+    week.innerHTML = `<span class="ufuk-rings">${ringHtml("readiness", String(score), score, "Hazırlık ›", status, "is-readiness")}${activeRings.map(buildRing).join("")}</span>`;
     week.setAttribute("aria-label", "Hazırlık "+score+". "+status+". "+caption+" Ayrıntıları aç");
     renderStatusCards({ rows: lastRows });
   }

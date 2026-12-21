@@ -93,9 +93,9 @@ const fs = require("node:fs");
       effects.click();
       check(document.documentElement.hasAttribute("data-ufuk") && GarminThemeEngine.isCalmMode() === calm, "efekt sonrası tema");
       check(!sleep.textContent.includes("ortalama"), "eksik gece");
-      // v436: Horizon varsayılanında sleep Ölçümlerim'de tekrarlanmaz; kullanıcı seçtiğinde eksik gece boşluğu korunmalı.
+      // v436/v443: Horizon üst halkadaki veriyi Ölçümlerim'den otomatik hariç tutar; sleep halkadan çıkarıldığında eksik gece boşluğu korunmalı.
       const prevHomeLayout = state.settings.home_layout;
-      state.settings.home_layout = { ufuk_vitals: ["today_live", "sleep", "hr", "resp_spo2"] };
+      state.settings.home_layout = { ufuk_rings: ["today_live", "bb"], ufuk_vitals: ["today_live", "sleep", "hr", "resp_spo2"] };
       renderDashboard();
       const bars = document.querySelectorAll('#home-vitals-strip [data-vital="sleep"] rect');
       check(bars.length === 6 && bars[3].getAttribute("x") === "72", "uyku grafiğinde eksik gece boş kalır");
@@ -1020,14 +1020,27 @@ const fs = require("node:fs");
           check(wkDlg.open, "v436 hazırlık halkası haftalık detayı açar");
           wkDlg.close();
 
-          // Düzenle içinde "Üst halkada" rozeti ve ufuk_vitals kaydı
+          // v443 · Yeni Ana sayfam düzenleyici: Kartlar tek satır toggle, Hazır düzen 2x2 wire, Üst 3 Halka seçici & sıfır tekrar
           document.getElementById("ufuk-edit").click();
-          const sleepTag = document.querySelector('#hle-overlay [data-vm-key="sleep"] .ufuk-vm-top-tag');
-          const bbTag = document.querySelector('#hle-overlay [data-vm-key="bb"] .ufuk-vm-top-tag');
-          check(sleepTag?.textContent === "Üst halkada" && bbTag?.textContent === "Üst halkada", "v436 Üst halkada rozeti");
+          const hlePanel = document.querySelector("#hle-overlay .hle-panel");
+          check(Boolean(hlePanel?.querySelector(".ufuk-ring-picker")), "v443 Üst 3 Halka seçici görünür");
+          check(hlePanel.scrollWidth <= innerWidth + 1, "v443 Ölçümler sekmesi taşmaz");
+          const sleepTag = document.querySelector('#hle-overlay .ufuk-vm-locked-row[data-vm-key="sleep"] .ufuk-vm-top-tag');
+          const bbTag = document.querySelector('#hle-overlay .ufuk-vm-locked-row[data-vm-key="bb"] .ufuk-vm-top-tag');
+          check(sleepTag?.textContent === "Üst halkada" && bbTag?.textContent === "Üst halkada", "v443 Üst halkada kilitli rozet");
+          check(!document.querySelector('#hle-overlay .ufuk-vm-avail-row[data-vm-key="sleep"]'), "v443 sleep + Ekle olarak görünmez");
+          // Kartlar sekmesi tek satır switch
+          document.querySelector('#hle-overlay [data-pane="cards"]').click();
+          check(document.querySelectorAll("#hle-overlay .ufuk-card-row .ufuk-switch").length >= 3, "v443 Kartlar aç/kapa anahtarları");
+          // Hazır düzen sekmesi 2x2 kartlar
+          document.querySelector('#hle-overlay [data-pane="presets"]').click();
+          check(document.querySelectorAll("#hle-overlay .ufuk-presets-grid .ufuk-preset-card").length === 4, "v443 4 hazır düzen kartı");
+          document.querySelector('#hle-overlay [data-hl-act="preset"][data-hl-key="athlete"]').click();
+          // Sporcu seçilince Adım+HRV halkada, Ölçümlerim'de tekrar yok
           document.querySelector('[data-hle-act="done"]').click();
           await new Promise((r) => setTimeout(r, 40));
-          check(Array.isArray(persisted436?.ufuk_vitals) && !persisted436.ufuk_vitals.includes("sleep") && !persisted436.ufuk_vitals.includes("bb"), "v436 ufuk_vitals ayrı kaydedilir");
+          check(Array.isArray(persisted436?.ufuk_rings) && persisted436.ufuk_rings.join(",") === "today_live,hrv", "v443 ufuk_rings Sporcu kaydedildi");
+          check(Array.isArray(persisted436?.ufuk_vitals) && !persisted436.ufuk_vitals.includes("today_live") && !persisted436.ufuk_vitals.includes("hrv"), "v443 halkadaki veriler Ölçümlerim'den otomatik çıkar");
           VitalArcHomeLayout.closeEdit();
         } finally {
           sb.from = savedFrom436;
