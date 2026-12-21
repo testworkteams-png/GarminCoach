@@ -707,7 +707,7 @@
             <button type="button" class="lab-acc-toggle" id="lab-acc-toggle" data-on-click="toggleLabCarouselAccordion()" aria-expanded="false" aria-controls="lab-acc-body">
               <span class="card-title lab-acc-title"><span>Detaylı grafikler</span></span>
               <span class="lab-acc-right">
-                <span class="badge badge-info mono" id="lab-carousel-count-badge">13</span>
+                <span class="badge badge-info mono" id="lab-carousel-count-badge">8</span>
                 <span class="lab-acc-chevron" aria-hidden="true"></span>
               </span>
             </button>
@@ -719,6 +719,8 @@
             <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('bb')"><span class="pro-only">Body Battery</span><span class="fresh-only">Vital Enerji</span></button>
             <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('stress')">Stres</button>
             <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('vo2')">VO₂ Maks</button>
+            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('endurance')">Dayanıklılık</button>
+            <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('fitness_age')">Sağlık Yaşı</button>
             <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('bp')">Tansiyon</button>
             <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('ecg')">EKG</button>
             <button type="button" class="lab-quick-chip" data-on-click="focusHomeMetric('today_live')">Hareket</button>
@@ -729,7 +731,7 @@
               <div class="acc-smooth-pad">
               <div class="lab-carousel-header lab-carousel-inner-bar">
                 <div class="lab-carousel-controls">
-                  <span class="badge badge-info mono" id="lab-carousel-counter">1 / 13</span>
+                  <span class="badge badge-info mono" id="lab-carousel-counter">1 / 8</span>
                   <button type="button" class="btn btn-sm lab-carousel-arrow" data-on-click="moveLabCarousel(-1)" aria-label="Önceki kart">‹</button>
                   <button type="button" class="btn btn-sm lab-carousel-arrow" data-on-click="moveLabCarousel(1)" aria-label="Sonraki kart">›</button>
                 </div>
@@ -738,14 +740,9 @@
           <div class="lab-carousel-nav" id="lab-carousel-nav">
             <button type="button" class="lab-carousel-tab active" data-slide="0" data-on-click="goToLabSlide(0)">Uyku</button>
             <button type="button" class="lab-carousel-tab" data-slide="1" data-on-click="goToLabSlide(1)">HRV</button>
-            <button type="button" class="lab-carousel-tab" data-slide="2" data-on-click="goToLabSlide(2)">Nabız</button>
             <button type="button" class="lab-carousel-tab" data-slide="3" data-on-click="goToLabSlide(3)"><span class="pro-only">Body Battery</span><span class="fresh-only">Vital Enerji</span></button>
             <button type="button" class="lab-carousel-tab" data-slide="4" data-on-click="goToLabSlide(4)">Stres</button>
-            <button type="button" class="lab-carousel-tab" data-slide="5" data-on-click="goToLabSlide(5)">VO₂ Maks</button>
-            <button type="button" class="lab-carousel-tab" data-slide="6" data-on-click="goToLabSlide(6)">Dayanıklılık</button>
-            <button type="button" class="lab-carousel-tab" data-slide="7" data-on-click="goToLabSlide(7)">Sağlık Yaşı</button>
             <button type="button" class="lab-carousel-tab" data-slide="8" data-on-click="goToLabSlide(8)">Solunum &amp; SpO₂</button>
-            <button type="button" class="lab-carousel-tab" data-slide="9" data-on-click="goToLabSlide(9)">Hareket</button>
             <button type="button" class="lab-carousel-tab" data-slide="10" data-on-click="goToLabSlide(10)">Trend Lab</button>
             <button type="button" class="lab-carousel-tab" data-slide="11" data-on-click="goToLabSlide(11)">Akıllı Özet</button>
             <button type="button" class="lab-carousel-tab" data-slide="12" data-on-click="goToLabSlide(12)">Vücut Tepkileri</button>
@@ -808,30 +805,6 @@
               </div>
             </div>
 
-            <!-- Slide 2: Heart Rate -->
-            <div class="lab-carousel-slide" data-slide="2">
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <div class="card-title">Canlı Nabız &amp; Dinlenik Nabız</div>
-                    <div class="card-sub">2 dakikalık gün içi nabız eğrisi ve 14G dinlenik nabız takibi</div>
-                  </div>
-                  <div class="lab-card-head-right">
-                    <div class="chip-group">
-                      <button type="button" class="chip active" data-hr-mode="intraday" data-on-click="switchHrChartMode('intraday', this)">Canlı 2-Dk</button>
-                      <button type="button" class="chip" data-hr-mode="rhr14" data-on-click="switchHrChartMode('rhr14', this)">14G RHR</button>
-                    </div>
-                    <span class="badge badge-info" id="intraday-rhr-badge">7G RHR: --</span>
-                  </div>
-                </div>
-                <div class="hc-perm-host" data-hc-perm="heart_rate,resting_hr"></div>
-                <div class="lab-kpi-grid lab-kpi-3" id="lab-hr-kpis"></div>
-                <div class="chart-wrap mt-12" style="height:215px;">
-                  <canvas id="intradayHrChart"></canvas>
-                </div>
-              </div>
-            </div>
-
             <!-- Slide 3: Body Battery Intraday -->
             <div class="lab-carousel-slide" data-slide="3">
               <div class="card">
@@ -887,62 +860,6 @@
               </div>
             </div>
 
-            <!-- Slide 5: VO2 Max -->
-            <div class="lab-carousel-slide" data-slide="5">
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <div class="card-title">VO₂ Maks &amp; Aerobik Kapasite</div>
-                    <div class="card-sub">Yaş grubu skalası, üst seviye hedefi ve aerobik verimlilik</div>
-                  </div>
-                  <span class="badge badge-ok mono" id="lab-vo2-badge">--</span>
-                </div>
-                <div class="hc-perm-host" data-hc-perm="vo2max"></div>
-                <div id="lab-vo2-scale"></div>
-                <div class="lab-kpi-grid lab-kpi-3 mt-12" id="lab-vo2-kpis"></div>
-                <div class="chart-wrap mt-12" style="height:190px;">
-                  <canvas id="labVo2Chart"></canvas>
-                </div>
-              </div>
-            </div>
-
-            <!-- Slide 6: Endurance Score -->
-            <div class="lab-carousel-slide" data-slide="6">
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <div class="card-title">Dayanıklılık Puanı &amp; Yük Kapasitesi</div>
-                    <div class="card-sub">Dayanıklılık katmanı, 14G kardiyo hacmi ve ACWR dengesi</div>
-                  </div>
-                  <span class="badge badge-warn mono" id="lab-endurance-badge">--</span>
-                </div>
-                <div id="lab-endurance-scale"></div>
-                <div class="lab-kpi-grid lab-kpi-3 mt-12" id="lab-endurance-kpis"></div>
-                <div id="lab-endurance-contributors" class="mt-12"></div>
-                <div class="chart-wrap mt-12" style="height:190px;">
-                  <canvas id="labEnduranceChart"></canvas>
-                </div>
-              </div>
-            </div>
-
-            <!-- Slide 7: Fitness Age -->
-            <div class="lab-carousel-slide" data-slide="7">
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <div class="card-title">Sağlık Yaşı &amp; Gençleşme Potansiyeli</div>
-                    <div class="card-sub">Gerçek yaş kıyası, ulaşılabilir hedef yaş ve etkileyen faktörler</div>
-                  </div>
-                  <span class="badge badge-ok mono" id="lab-fitage-badge">--</span>
-                </div>
-                <div class="lab-kpi-grid lab-kpi-3" id="lab-fitage-trio"></div>
-                <div class="formula-bars mt-12" id="lab-fitage-factors"></div>
-                <div class="chart-wrap mt-12" style="height:185px;">
-                  <canvas id="labFitAgeChart"></canvas>
-                </div>
-              </div>
-            </div>
-
             <!-- Slide 8: Respiration & SpO2 -->
             <div class="lab-carousel-slide" data-slide="8">
               <div class="card">
@@ -958,38 +875,6 @@
                 <div class="lab-insight-note hidden" id="lab-resp-temp-note"></div>
                 <div class="chart-wrap mt-12" style="height:190px;">
                   <canvas id="labRespSpo2Chart"></canvas>
-                </div>
-              </div>
-            </div>
-
-            <!-- Slide 9: Daily Movement & Metabolism -->
-            <div class="lab-carousel-slide" data-slide="9">
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <div class="card-title">Günlük Hareket &amp; Metabolizma</div>
-                    <div class="card-sub">Adım, BMR + aktif kalori, çıkılan kat, rakım ve aktif/sedanter süre</div>
-                  </div>
-                  <div class="lab-card-head-right">
-                    <div class="chip-group">
-                      <button type="button" class="chip active" data-move-day="today" data-on-click="switchMoveDay('today', this)">Bugün (Anlık)</button>
-                      <button type="button" class="chip" data-move-day="yesterday" data-on-click="switchMoveDay('yesterday', this)">Dünün Kapanışı</button>
-                    </div>
-                    <span class="badge badge-info mono" id="lab-move-badge">--</span>
-                  </div>
-                </div>
-                <div class="hc-perm-host" data-hc-perm="steps"></div>
-                <div class="lab-compare-strip" id="lab-move-compare"></div>
-                <div class="lab-kpi-grid lab-kpi-2 mt-12" id="lab-move-kpis"></div>
-                <div class="lab-subbar mt-12">
-                  <span class="card-sub" style="font-weight:600;">14 Günlük Grafik</span>
-                  <div class="chip-group">
-                    <button type="button" class="chip active" data-move-chart="steps" data-on-click="switchMoveChartMode('steps', this)">Adım &amp; Kalori</button>
-                    <button type="button" class="chip" data-move-chart="floors" data-on-click="switchMoveChartMode('floors', this)">Kat &amp; Tırmanış</button>
-                  </div>
-                </div>
-                <div class="chart-wrap mt-12" style="height:195px;">
-                  <canvas id="labMoveChart"></canvas>
                 </div>
               </div>
             </div>
@@ -1048,14 +933,9 @@
             <div class="lab-carousel-dots" id="lab-carousel-dots">
               <button type="button" class="lab-carousel-dot active" data-slide="0" data-on-click="goToLabSlide(0)" aria-label="Uyku"></button>
               <button type="button" class="lab-carousel-dot" data-slide="1" data-on-click="goToLabSlide(1)" aria-label="HRV"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="2" data-on-click="goToLabSlide(2)" aria-label="Nabız"></button>
               <button type="button" class="lab-carousel-dot" data-slide="3" data-on-click="goToLabSlide(3)" aria-label="Body Battery"></button>
               <button type="button" class="lab-carousel-dot" data-slide="4" data-on-click="goToLabSlide(4)" aria-label="Stres"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="5" data-on-click="goToLabSlide(5)" aria-label="VO2 Maks"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="6" data-on-click="goToLabSlide(6)" aria-label="Dayanıklılık"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="7" data-on-click="goToLabSlide(7)" aria-label="Sağlık Yaşı"></button>
               <button type="button" class="lab-carousel-dot" data-slide="8" data-on-click="goToLabSlide(8)" aria-label="Solunum ve SpO2"></button>
-              <button type="button" class="lab-carousel-dot" data-slide="9" data-on-click="goToLabSlide(9)" aria-label="Hareket"></button>
               <button type="button" class="lab-carousel-dot" data-slide="10" data-on-click="goToLabSlide(10)" aria-label="Trend Lab"></button>
               <button type="button" class="lab-carousel-dot" data-slide="11" data-on-click="goToLabSlide(11)" aria-label="Akıllı Özet"></button>
               <button type="button" class="lab-carousel-dot" data-slide="12" data-on-click="goToLabSlide(12)" aria-label="Vücut Tepkileri"></button>
@@ -3289,6 +3169,103 @@
   <dialog id="fresh-graphs" aria-label="Ölçüm grafikleri">
     <form method="dialog"><strong>Ölçüm grafikleri</strong><button type="submit" class="btn">Kapat</button></form>
   </dialog>
+  <dialog id="measure-detail" aria-labelledby="measure-title">
+    <form method="dialog" class="measure-head">
+      <h2 id="measure-title"></h2>
+      <button type="submit" class="btn">Kapat</button>
+    </form>
+    <div id="measure-content">
+      <p id="measure-date" class="card-sub"></p>
+      <section data-measure="hr" data-title="Canlı Nabız &amp; Dinlenik Nabız" hidden>
+        <div class="card-header">
+          <div>
+            <div class="card-sub">2 dakikalık gün içi nabız eğrisi ve 14G dinlenik nabız takibi</div>
+          </div>
+          <div class="lab-card-head-right">
+            <div class="chip-group">
+              <button type="button" class="chip active" data-hr-mode="intraday" data-on-click="switchHrChartMode('intraday', this)">Canlı 2-Dk</button>
+              <button type="button" class="chip" data-hr-mode="rhr14" data-on-click="switchHrChartMode('rhr14', this)">14G RHR</button>
+            </div>
+            <span class="badge badge-info" id="intraday-rhr-badge">7G RHR: --</span>
+          </div>
+        </div>
+        <div class="hc-perm-host" data-hc-perm="heart_rate,resting_hr"></div>
+        <div class="lab-kpi-grid lab-kpi-3" id="lab-hr-kpis"></div>
+        <div class="chart-wrap mt-12" style="height:215px;">
+          <canvas id="intradayHrChart"></canvas>
+        </div>
+      </section>
+      <section data-measure="move" data-title="Günlük Hareket &amp; Metabolizma" hidden>
+        <div class="card-header">
+          <div>
+            <div class="card-sub">Adım, BMR + aktif kalori, çıkılan kat, rakım ve aktif/sedanter süre</div>
+          </div>
+          <div class="lab-card-head-right">
+            <div class="chip-group">
+              <button type="button" class="chip active" data-move-day="today" data-on-click="switchMoveDay('today', this)">Bugün (Anlık)</button>
+              <button type="button" class="chip" data-move-day="yesterday" data-on-click="switchMoveDay('yesterday', this)">Dünün Kapanışı</button>
+            </div>
+            <span class="badge badge-info mono" id="lab-move-badge">--</span>
+          </div>
+        </div>
+        <div class="hc-perm-host" data-hc-perm="steps"></div>
+        <div class="lab-compare-strip" id="lab-move-compare"></div>
+        <div class="lab-kpi-grid lab-kpi-2 mt-12" id="lab-move-kpis"></div>
+        <div class="lab-subbar mt-12">
+          <span class="card-sub" style="font-weight:600;">14 Günlük Grafik</span>
+          <div class="chip-group">
+            <button type="button" class="chip active" data-move-chart="steps" data-on-click="switchMoveChartMode('steps', this)">Adım &amp; Kalori</button>
+            <button type="button" class="chip" data-move-chart="floors" data-on-click="switchMoveChartMode('floors', this)">Kat &amp; Tırmanış</button>
+          </div>
+        </div>
+        <div class="chart-wrap mt-12" style="height:195px;">
+          <canvas id="labMoveChart"></canvas>
+        </div>
+      </section>
+      <section data-measure="vo2" data-title="VO₂ Maks &amp; Aerobik Kapasite" hidden>
+        <div class="card-header">
+          <div>
+            <div class="card-sub">Saat aynı VO₂ Maks tahminini sonraki günlere taşıyabilir.</div>
+          </div>
+          <span class="badge badge-ok mono" id="lab-vo2-badge">--</span>
+        </div>
+        <div class="hc-perm-host" data-hc-perm="vo2max"></div>
+        <div id="lab-vo2-scale"></div>
+        <div class="lab-kpi-grid lab-kpi-3 mt-12" id="lab-vo2-kpis"></div>
+        <div class="chart-wrap mt-12" style="height:190px;">
+          <canvas id="labVo2Chart"></canvas>
+        </div>
+      </section>
+      <section data-measure="endurance" data-title="Dayanıklılık Puanı &amp; Yük Kapasitesi" hidden>
+        <div class="card-header">
+          <div>
+            <div class="card-sub">Son 14 günün antrenmanları ve spor türlerinin katkısı</div>
+          </div>
+          <span class="badge badge-warn mono" id="lab-endurance-badge">--</span>
+        </div>
+        <div id="lab-endurance-scale"></div>
+        <div class="lab-kpi-grid lab-kpi-3 mt-12" id="lab-endurance-kpis"></div>
+        <div id="lab-endurance-contributors" class="mt-12"></div>
+        <div class="chart-wrap mt-12" style="height:190px;">
+          <canvas id="labEnduranceChart"></canvas>
+        </div>
+      </section>
+      <section data-measure="fitness_age" data-title="Sağlık Yaşı &amp; Gençleşme Potansiyeli" hidden>
+        <div class="card-header">
+          <div>
+            <div class="card-sub">Gerçek yaş kıyası, ulaşılabilir hedef yaş ve etkileyen faktörler</div>
+          </div>
+          <span class="badge badge-ok mono" id="lab-fitage-badge">--</span>
+        </div>
+        <div class="lab-kpi-grid lab-kpi-3" id="lab-fitage-trio"></div>
+        <div class="formula-bars mt-12" id="lab-fitage-factors"></div>
+        <div class="chart-wrap mt-12" style="height:185px;">
+          <canvas id="labFitAgeChart"></canvas>
+        </div>
+      </section>
+    </div>
+  </dialog>
+
   <dialog id="cardio-detail" aria-labelledby="cardio-title">
     <form method="dialog" class="cardio-head">
       <h2 id="cardio-title"></h2>

@@ -72,6 +72,7 @@ module.exports = async function (page) {
         q(cardio ? "#fh-detail" : "#fm-metric").close();
         await new Promise(resolve=>setTimeout(resolve,25));
       }
+      VitalArcPlan.initForUser({plan_tier:"pro"},state.auth);
       Object.assign(state.biometrics[0],{min_hr:55,max_hr:100,endurance_score:4200});
       state.biometrics[0].raw_payload.telemetry_extra.intraday_hr = [{time:"09:00",hr:75}];
       renderDashboard();
@@ -80,7 +81,8 @@ module.exports = async function (page) {
       check(rows.length===15,"Tümü satır sayısı "+rows.length);
       const openRow = key=>[...rows].find(row=>row.dataset.onClick.includes("'"+key+"'")).click();
       const closeChart = async ()=>{
-        q("#fresh-graphs form button").click();
+        q("#measure-detail form button").click();
+        if (q("#fm-metric").open) q("#fm-metric [data-summary]").click();
         await new Promise(resolve=>setTimeout(resolve,30));
         check(!q("#fresh-graphs").open && !q("#fm-metric").open && !q("#fh-detail").open,"Tümü geri");
       };
@@ -96,12 +98,13 @@ module.exports = async function (page) {
         check(!q("#fm-metric").open && !q("#fh-detail").open,key+" Tümü dönüşü");
         await new Promise(resolve=>setTimeout(resolve,30));
       }
-      for (const [key,index] of [["floors",9],["steps",9],["vo2",5],["endurance",6],["fitness_age",7],["hr_live",2],["hr",2],["hr_live",2]]) {
+      for (const key of ["floors","steps","vo2","endurance","fitness_age","hr_live","hr","hr_live","today_live"]) {
         openRow(key);
-        if (key==="hr") q("[data-all-charts]").click();
-        check(q("#fresh-graphs").open && state._labSlideIndex===index && !q("#fm-metric").open,key+" analiz");
-        if (index===2) check(state.hrChartMode===(key==="hr"?"rhr14":"intraday"),key+" nabız modu");
-        if (index===9) check(state.moveDayMode===(key==="steps"?"yesterday":"today") && state.moveChartMode===(key==="steps"?"steps":"floors"),key+" hareket modu");
+        if (key==="hr" || key==="today_live") q("#fm-metric [data-all-charts]").click();
+        const view = key==="hr_live" ? "hr" : ["floors","steps","today_live"].includes(key) ? "move" : key;
+        check(!q("#fresh-graphs").open && q('#measure-detail[open] [data-measure="'+view+'"]').offsetWidth,key+" analiz");
+        if (view==="hr") check(state.hrChartMode===(key==="hr"?"rhr14":"intraday"),key+" nabız modu");
+        if (view==="move") check(state.moveDayMode===(key==="steps"?"yesterday":"today") && state.moveChartMode===(key==="floors"?"floors":"steps"),key+" hareket modu");
         await closeChart();
       }
       toggleHomeBarsAccordion(false);
@@ -124,6 +127,7 @@ module.exports = async function (page) {
       VitalArcCardio.getBpLogs=getBpLogs;
       VitalArcCardio.getEcgHistory=getEcgHistory;
       VitalArcCardio.openEcgById=openEcgById;
+      VitalArcPlan.resetSession();
       state.biometrics=previous;
       state.settings.home_layout=layout;
       renderDashboard();

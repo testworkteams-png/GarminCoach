@@ -714,9 +714,9 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       check(document.querySelector("#evening-weather-stats").offsetHeight <= 145, "Hava 4 alanı kompakt yükseklik");
       check(getComputedStyle(wCard.querySelector(".weather-hero-temp")).fontFamily.includes("IBM Plex Sans"), "Fresh hava fontu");
       focusHomeMetric("hr");
-      check(document.querySelector("#fresh-graphs").open && state._labSlideIndex===2, "Nabız grafiği");
+      check(document.querySelector("#measure-detail[open] [data-measure=hr]:not([hidden])"), "Nabız grafiği");
       window.testBack();
-      check(!document.querySelector("#fresh-graphs").open,"Grafik geri");
+      check(!document.querySelector("#measure-detail").open,"Grafik geri");
 
       imm.classList.remove("is-elevated");
       GarminThemeEngine.setAppearance("auto");
@@ -1478,6 +1478,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       }
     });
     await require("./fresh-mobile.cjs")(page,owner);
+    await require("./fresh-activity.cjs")(page,owner);
     await require("./fresh-cardio.cjs")(page,owner);
     assert.deepEqual(errors, []);
     console.log("Fresh görünüm kontrolleri geçti.");

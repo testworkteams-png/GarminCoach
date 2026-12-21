@@ -25,7 +25,7 @@
       highlights: [
         "Temel paketteki tüm özellikler",
         "Bağışıklık & Hastalık Risk Radarı (14G kişisel bazlar)",
-        "13 Slaytlı Detaylı Biyometri & Enerji Laboratuvarı",
+        "Detaylı Biyometri & Enerji Laboratuvarı",
         "Anatomik Kas Isı Haritası, 48 Saat Toparlanma & PR Rekorlar",
         "Kadın Döngüsü Faz Radarı & Sınırsız Geçmiş + CSV/JSON Dışa Aktarım",
         "Günlük AI Sabah Özeti & Active Intelligence",
@@ -51,7 +51,7 @@
   const FEATURES = {
     // Plus özellikleri
     immunity_radar: { tier: "plus", title: "Bağışıklık & Hastalık Risk Radarı", desc: "14 günlük kişisel medyan bazlarına göre ateş, nabız ve gece onarım sapmalarını erken yakalayın." },
-    biometrics_lab: { tier: "plus", title: "13 Slaytlı Biyometri Laboratuvarı", desc: "Uyku mimarisi, HRV koridoru, gün içi Body Battery, stres dağılımı ve Çapraz Trend Lab." },
+    biometrics_lab: { tier: "plus", title: "Biyometri Laboratuvarı", desc: "Uyku mimarisi, HRV koridoru, gün içi Body Battery, stres dağılımı ve Çapraz Trend Lab." },
     muscle_analytics: { tier: "plus", title: "Kas Toparlanma & Kişisel Rekorlar", desc: "48 saatlik kas toparlanma rotasyonu, egzersiz hacim rekorları ve antrenman planı." },
     cycle_radar: { tier: "plus", title: "Döngü Faz Radarı", desc: "Luteal faz fizyolojik nabız/ısı adaptasyonu ve dönemsel hazırlık takibi." },
     archive_export: { tier: "plus", title: "30G Doküman, Sınırsız Arşiv & Dışa Aktarım", desc: "Tüm geçmiş biyometri akışını arayın ve CSV/JSON yedeği alın." },
@@ -712,6 +712,7 @@
     // Plus modülleri
     applyGate("#immunity-radar-card", "immunity_radar");
     applyGate("#lab-carousel-section", "biometrics_lab");
+    applyGate("#measure-content", "biometrics_lab");
     applyGate("#cardio-content", "biometrics_lab", { title: "Kalp sağlığı ayrıntıları", desc: "Ölçüm geçmişi, grafikler ve kayıt işlemleri" });
     applyGate("#cycle-dashboard-card", "cycle_radar", { compact: true });
     applyGate("#health-panel-cycle", "cycle_radar");
@@ -744,6 +745,7 @@
 
   function openUpgradeModal(featureOrTier, opts) {
     document.getElementById("fresh-graphs")?.close();
+    document.getElementById("measure-detail")?.close();
     document.getElementById("cardio-detail")?.close();
     const modal = document.getElementById("plan-upgrade-modal");
     const bodyEl = document.getElementById("plan-upgrade-body");

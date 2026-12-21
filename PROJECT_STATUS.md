@@ -10,6 +10,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel v461** — `sw.js` → `vitalarc-shell-v461`, `app-updater.js` → `v461`. Ölçümlerim ikinci aşama. Henüz beta yayını yok.
 - **Beta yayında (staging)** — `vitalarc-shell-v460` ve `app-updater.js` → `v460`. Tansiyon ve EKG ayrıldı. `2d8e8bf`, Pages `50818581727` ve VitalArc Tests `50818581728` başarılı. Kök v454 ve beta v460 dosyaları Git ile 28/28 eşleşti.
 - **Önceki beta** — v458 ve v459 birlikte yayımlandı. `vitalarc-shell-v459` ve `app-updater.js` → `v459` (`b76c615`, Pages `50812598597` başarılı). Kök v454 ve beta v459 HTTPS dosyaları 16/16 Git ile eşleşti.
 - **Önceki beta:** `vitalarc-shell-v457` ve `app-updater.js` → `v457` (`fe219f6`, Pages `50807300072`, VitalArc Tests `50807300044` başarılı).
@@ -54,6 +55,11 @@
 
 ### Açık İşler (Yarım Kalanlar — oturum başında kontrol et)
 #### Fresh · Güncel devir (19 Aralık 2026)
+
+**21 Aralık · Ölçümlerim · 2. aşama v461 yerel** — Gün içi nabız, kat, dün, VO₂ Maks, dayanıklılık ve sağlık yaşı bağımsız `#measure-detail` üzerinden açılır. Kat ve dün aynı hareket ekranını kullanır. Haftalık nabız ve adım grafiklerinde seçilen gün ve dönüş yolu korunur. Tümü listesinde eksik adım ve sıfır ayrıldı. VO₂ sabit eşikleri, dayanıklılık eşiklerinin kaynağı ve tahmini spor katkısı etiketlendi.
+
+- JSC, kimlik kontrolü ve yerel `npm run test:release` geçti. Beş eski panelin 20 kimliği, altı işlem ve üç Health Connect izin alanı korundu. Kalan sekme, içerik ve nokta sırası eşleşti. `tests/fresh-activity.cjs` eski pencereyi kaldırıp 320 px sentetik Chrome oturumunda üyelik, altı giriş, eksik veriler, tarih, eşikler, Sağlık ve geri dönüşleri sınar.
+- Beta v460, canlı v454. v461 yayımlandığında fiziksel Android’de altı girişi, dar ekranda kaydırmayı ve haftaya geri dönüşü dene. v460 cihaz kontrolleri açık. Eski pencerede sekiz ekran kaldı. Sırada uyku, HRV, Vital Enerji, stres, solunum ve SpO₂ ayrıntılarında seçilen gün ve analizler, ardından üç ortak analiz var.
 
 **21 Aralık · Sahip betası v460** — Gönderim öncesinde yerel test:release geçti. Yerel DNS yolundaki sertifika hatası üzerine Pages IP’si ile alan adı ve TLS doğrulaması korunarak dosyalar karşılaştırıldı. Chrome beta hesabında Ölçümlerim → Tümü ve Sağlık üzerinden bağımsız kayıtlar açıldı. Tansiyon son ölçümü, saat ve kaynak eşleşti. Cihaz filtresi, 30/90 gün ve tümü, plan giriş ekranı, rapor dönemi ve iptalden dönüş, EKG boş durumu ve iki manuel form kontrol edildi. Gerçek kayıt ve plan değişikliği yapılmadı. Gerçek EKG sonucu, iz ve kıyas, dosya yükleme, PDF üretimi ve fiziksel Android akışları açık.
 
@@ -1094,6 +1100,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 ---
 
 ## 5. Son Tamamlanan Sürümler
+
+- **21 Aralık 2026 · Yerel v461 · Ölçümlerim** — Altı giriş beş bağımsız analiz ekranına taşındı. Nabız ve hareket ayrıntıları haftalık grafikteki günü koruyor. Yerel yayın testleri geçti.
 
 - **21 Aralık 2026 · Sahip betası v460 · Tansiyon ve EKG** — Bağımsız kayıt penceresi, Sağlık erişimi, grafikler, doktor planı, dosya işlemleri ve geri dönüşler. `index.html`, `app.js`, `cardio-bp-ecg.js`, `bp-doctor-report.js`, `bp-screen.js`, `accessory-devices.js`, `entitlements.js`, `fresh-health.js`, `fresh.css`, `ufuk.js`, `ufuk.css`, `sw.js`, `app-updater.js`, `tests/fresh.cjs`, yeni `tests/fresh-cardio.cjs`.
 

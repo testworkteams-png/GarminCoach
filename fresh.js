@@ -153,6 +153,7 @@ window.VitalArcFresh = (() => {
 
   function reset() {
     attempt++;
+    document.getElementById("measure-detail").close();
     if (!verified) return;
     window.VitalArcHomeLayout?.closeEdit();
     metric.close();
@@ -703,6 +704,10 @@ window.VitalArcFresh = (() => {
     back.addEventListener("click",restore);
     panel.querySelector("[data-all-charts]").addEventListener("click",ev=>{
       ev.stopPropagation();
+      if (key==="hr" || key==="today_live") {
+        openMeasureDetail(key, dates[selected]);
+        return;
+      }
       metric.close();
       if (key==="sleep" && sleepNightList().some(r=>r.log_date===dates[selected])) {
         sleepViewDate=dates[selected];
