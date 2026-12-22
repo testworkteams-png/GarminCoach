@@ -782,39 +782,39 @@ window.VitalArcFresh = (() => {
   // v490 — 4/6 ölçüm kartında ölçüme özgü şekil; renk CSS `--mx`. Yüzdeli koordinat: kart genişleyince daireler bozulmaz.
   function shape(key, rows, now) {
     if (!root.hasAttribute("data-ufuk")) return trend(key, rows, now.stepPct);
-    const svg = (body) => `<svg class="fresh-line vital-shape" data-shape="${key}" width="100%" height="28" aria-hidden="true" fill="currentColor">${body}</svg>`;
+    const svg = (body) => `<svg class="fresh-line vital-shape" data-shape="${key}" width="100%" height="22" aria-hidden="true" fill="currentColor">${body}</svg>`;
     const num = (v) => v != null && Number.isFinite(Number(v));
     const at = (pct) => (4 + 92 * Math.max(0, Math.min(1, pct))).toFixed(1) + "%";
-    const stretch = (body) => `<svg viewBox="0 0 100 28" width="100%" height="28" preserveAspectRatio="none">${body}</svg>`;
+    const stretch = (body) => `<svg viewBox="0 0 100 22" width="100%" height="22" preserveAspectRatio="none">${body}</svg>`;
     if (key === "bb") {
       if (!num(now.bb)) return "";
       return svg([0, 1, 2, 3, 4].map((i) => {
         const fill = Math.max(0, Math.min(1, now.bb / 20 - i));
-        return `<rect x="${i * 19}%" y="6" width="17%" height="16" rx="4" opacity=".2"/>` +
-          (fill ? `<rect x="${i * 19}%" y="6" width="${(17 * fill).toFixed(1)}%" height="16" rx="${fill < 1 ? 2 : 4}"/>` : "");
-      }).join("") + '<rect x="95.5%" y="10.5" width="3%" height="7" rx="2" opacity=".45"/>');
+        return `<rect x="${i * 19}%" y="7" width="17%" height="8" rx="2.5" opacity=".2"/>` +
+          (fill ? `<rect x="${i * 19}%" y="7" width="${(17 * fill).toFixed(1)}%" height="8" rx="${fill < 1 ? 1.5 : 2.5}"/>` : "");
+      }).join("") + '<rect x="95.5%" y="9" width="2%" height="4" rx="1" opacity=".45"/>');
     }
     if (key === "stress") {
       if (!num(now.stress)) return "";
       const level = Math.max(1, Math.min(4, Math.ceil(now.stress / 25)));
-      return svg([8, 14, 20, 27].map((h, i) => `<rect x="${i * 25.8}%" y="${28 - h}" width="22.6%" height="${h}" rx="4" opacity="${i < level ? 1 : .2}"/>`).join(""));
+      return svg([5, 9, 13, 17].map((h, i) => `<rect x="${i * 26}%" y="${20 - h}" width="22%" height="${h}" rx="2.5" opacity="${i < level ? 1 : .2}"/>`).join(""));
     }
     if (key === "today_live") {
       if (days(rows)[6]?.steps == null) return "";
       const done = Math.max(0, Math.min(10, Math.floor(now.stepPct / 10)));
-      return svg(Array.from({ length: 10 }, (_, i) => `<circle cx="${at(i / 9)}" cy="${i % 2 ? 9 : 19}" r="5" opacity="${i < done ? 1 : .2}"/>`).join(""));
+      return svg(Array.from({ length: 10 }, (_, i) => `<circle cx="${at(i / 9)}" cy="${i % 2 ? 7 : 15}" r="3.2" opacity="${i < done ? 1 : .2}"/>`).join(""));
     }
     if (key === "resp_spo2") {
       if (!num(now.spo2)) return "";
-      return svg('<rect x="4%" y="12.5" width="92%" height="3" rx="1.5" opacity=".3"/>' +
-        [0, 1, 2, 3, 4, 5].map((i) => `<rect x="${at(i / 5)}" y="9" width="2" height="10" rx="1" opacity=".45"/>`).join("") +
-        `<circle class="vital-shape-ring" cx="${at((now.spo2 - 90) / 10)}" cy="14" r="7"/>`);
+      return svg('<rect x="4%" y="10.2" width="92%" height="1.6" rx=".8" opacity=".3"/>' +
+        [0, 1, 2, 3, 4, 5].map((i) => `<rect x="${at(i / 5)}" y="7.5" width="1.3" height="7" rx=".6" opacity=".45"/>`).join("") +
+        `<circle class="vital-shape-ring" cx="${at((now.spo2 - 90) / 10)}" cy="11" r="4.6"/>`);
     }
     if (key === "bp") {
       if (!num(now.bp?.systolic) || !num(now.bp?.diastolic)) return "";
       const low = at((now.bp.diastolic - 40) / 140), high = at((now.bp.systolic - 40) / 140);
-      return svg(`<rect width="100%" y="11" height="6" rx="3" opacity=".2"/><rect x="${low}" y="11" width="${(parseFloat(high) - parseFloat(low)).toFixed(1)}%" height="6"/>` +
-        `<circle class="vital-shape-ring" cx="${low}" cy="14" r="6.5"/><circle cx="${high}" cy="14" r="8.5"/>`);
+      return svg(`<rect width="100%" y="9.5" height="3" rx="1.5" opacity=".2"/><rect x="${low}" y="9.5" width="${(parseFloat(high) - parseFloat(low)).toFixed(1)}%" height="3"/>` +
+        `<circle class="vital-shape-ring" cx="${low}" cy="11" r="4.4"/><circle cx="${high}" cy="11" r="5.4"/>`);
     }
     if (key === "ecg") {
       // Temsili düzenli iz; yalnız sonuç iyi sınıftaysa çizilir (ritim uyarısında düzenli iz yanıltır).
@@ -829,16 +829,16 @@ window.VitalArcFresh = (() => {
       if (max <= 0) return "";
       return svg(values.map((v, i) => {
         if (!v) return "";
-        const h = Math.max(3, 28 * v / max);
-        return `<rect x="${i * 15}%" y="${(28 - h).toFixed(1)}" width="10%" height="${h.toFixed(1)}" rx="5" opacity="${i === last ? 1 : .42}"/>`;
+        const h = Math.max(3, 20 * v / max);
+        return `<rect x="${i * 15.6}%" y="${(21 - h).toFixed(1)}" width="6.4%" height="${h.toFixed(1)}" rx="3" opacity="${i === last ? 1 : .42}"/>`;
       }).join(""));
     }
     const band = key === "hrv" && num(now.hrvBase?.[0]) && num(now.hrvBase?.[1]) ? now.hrvBase : [];
     const min = Math.min(...valid, ...band), range = Math.max(...valid, ...band) - min;
-    const y = (v) => (range ? 23 - 18 * (v - min) / range : 14);
+    const y = (v) => (range ? 17 - 12 * (v - min) / range : 11);
     if (key === "hrv") {
       return svg((band.length ? `<rect y="${(y(band[1]) - 2).toFixed(1)}" width="100%" height="${(y(band[0]) - y(band[1]) + 4).toFixed(1)}" rx="6" opacity=".18"/>` : "") +
-        values.map((v, i) => (v == null ? "" : `<circle cx="${at(i / 6)}" cy="${y(v).toFixed(1)}" r="${i === last ? 5 : 3}" opacity="${i === last ? 1 : .6}"/>`)).join(""));
+        values.map((v, i) => (v == null ? "" : `<circle cx="${at(i / 6)}" cy="${y(v).toFixed(1)}" r="${i === last ? 3.6 : 2}" opacity="${i === last ? 1 : .6}"/>`)).join(""));
     }
     // Nabız: eksik günde dalga kesilir.
     const x = (i) => 4 + 92 * i / 6;
@@ -850,9 +850,9 @@ window.VitalArcFresh = (() => {
         const mid = ((run[i - 1][0] + px) / 2).toFixed(1);
         return `C${mid} ${run[i - 1][1].toFixed(1)} ${mid} ${py.toFixed(1)} ${px.toFixed(1)} ${py.toFixed(1)}`;
       }).join("");
-      return `<path d="${d}L${run[run.length - 1][0].toFixed(1)} 28L${run[0][0].toFixed(1)} 28Z" opacity=".18"/><path class="vital-shape-stroke" d="${d}"/>`;
+      return `<path d="${d}L${run[run.length - 1][0].toFixed(1)} 22L${run[0][0].toFixed(1)} 22Z" opacity=".12"/><path class="vital-shape-stroke" d="${d}"/>`;
     }).join("");
-    return svg(stretch(waves) + `<circle cx="${at(last / 6)}" cy="${y(values[last]).toFixed(1)}" r="4.5"/>`);
+    return svg(stretch(waves) + `<circle cx="${at(last / 6)}" cy="${y(values[last]).toFixed(1)}" r="3.2"/>`);
   }
 
   const nameInput = document.getElementById("inp-auth-username");

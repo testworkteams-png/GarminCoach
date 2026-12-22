@@ -687,24 +687,34 @@ html[data-family="fresh"][data-ufuk] .ufuk-measures-count:not([hidden]) {
   border-radius: 999px; background: var(--sea-mint); color: var(--sea-accent);
   font: 600 .72rem/1.3 var(--font-display); letter-spacing: 0; vertical-align: middle;
 }
-html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-count="5"],[data-count="6"]) .vital-tile {
-  padding: 11px 13px; gap: 4px; min-height: 110px; border-radius: 18px;
-}
-html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-count="5"],[data-count="6"]) .fresh-line {
-  display: block; height: 21px;
-}
-html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-count="5"],[data-count="6"]) strong.vital-tile-val {
-  font-size: clamp(1.18rem, 5.4vw, 1.42rem); line-height: 1.15;
-}
 /* v490 — 4/6 kart: ölçüm rengi (--mx, fresh.css) simge zemininde ve ölçüme özgü şekilde ortak. */
 html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile-lbl svg {
   box-sizing: border-box; flex: 0 0 auto; width: 26px; height: 26px; padding: 5px; border-radius: 8px;
   color: var(--mx, var(--sea-accent)); background: color-mix(in srgb, var(--mx, var(--sea-accent)) 16%, transparent);
 }
-html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile .vital-shape { height: 28px; color: var(--mx, var(--sea-accent)); overflow: visible; }
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile .vital-shape { height: 22px; color: var(--mx, var(--sea-accent)); overflow: visible; }
 [data-vital] .vital-shape svg { color: inherit; }
-.vital-shape-ring { fill: var(--sea-card); stroke: currentColor; stroke-width: 4; }
-.vital-shape-stroke { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.vital-shape-ring { fill: var(--sea-card); stroke: currentColor; stroke-width: 2.4; }
+.vital-shape-stroke { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+/* v511 — 6'lı görünüm 4'lü kadar yer kaplar: şekil değerin yanında. */
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip[data-count="4"] .vital-tile { min-height: 0; }
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-count="5"],[data-count="6"]) { gap: 8px; }
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-count="5"],[data-count="6"]) .vital-tile {
+  display: grid; grid-template: "l l" "v s" "u u" / auto minmax(0, 1fr); align-content: center; align-items: center;
+  gap: 2px 12px; padding: 6px 12px; min-height: 74px;
+}
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-count="5"],[data-count="6"]) .vital-tile-lbl { grid-area: l; font-size: .8rem; }
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-count="5"],[data-count="6"]) .vital-tile-lbl svg { width: 20px; height: 20px; padding: 3.5px; border-radius: 6px; }
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-count="5"],[data-count="6"]) strong.vital-tile-val { grid-area: v; font-size: 1.12rem; }
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-count="5"],[data-count="6"]) .vital-tile .vital-shape { grid-area: s; justify-self: end; max-width: 74px; margin: 0; }
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-count="5"],[data-count="6"]) .vital-tile-sub { grid-area: u; font-size: .7rem; line-height: 1.2; }
+/* v511 — Kapalı Planım kartı tek satır; düğmeler ince, dokunma alanı 44px. */
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) { padding: 4px 12px 0; }
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) .ts-step { flex-wrap: nowrap; align-items: center; gap: 4px; min-height: 48px; padding: 2px 0; }
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) .ts-body { flex: 1 1 auto; min-width: 0; }
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) .plan-tools { margin-top: 2px; }
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) :is(.ufuk-action,.plan-tools button) { position: relative; min-height: 34px; padding-block: 0; font-size: .82rem; }
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) :is(.ufuk-action,.plan-tools button)::after { content: ""; position: absolute; inset: -5px 0; }
 
 /* Ufuk · Ölçümlerimi özelleştir (4 / 6 değer, canlı önizleme, sıralama) */
 html[data-family="fresh"][data-ufuk] .ufuk-vm { display: grid; gap: 11px; padding-bottom: 8px; }
