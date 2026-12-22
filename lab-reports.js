@@ -907,8 +907,8 @@
         const canvas = document.getElementById("lab-detail-chart");
         if (canvas) {
           const pts = s.points.filter(x => x.unit && x.unit === pt.unit || x === pt);
-          const tickColor = "#9e9c93";
-          const gridColor = "rgba(236, 234, 226, 0.08)";
+          const tickColor = Chart.defaults.color;
+          const gridColor = Chart.defaults.borderColor;
           const datasets = [
             {
               label: `${s.name}${pt.unit ? " (" + pt.unit + ")" : ""}`,

@@ -6480,7 +6480,7 @@ function renderWorkoutDetail(act, isDetail) {
         L.circleMarker(route[0], { radius: 6, color: "#5ba87d", fillColor: "#5ba87d", fillOpacity: 1 })
           .bindTooltip("Başlangıç")
           .addTo(fg);
-        L.circleMarker(route[totalPts - 1], { radius: 6, color: "#131412", fillColor: "#eceae2", fillOpacity: 1 })
+        L.circleMarker(route[totalPts - 1], { radius: 6, color: "#0c171d", fillColor: "#edf4f6", fillOpacity: 1 })
           .bindTooltip("Bitiş")
           .addTo(fg);
 
@@ -6531,10 +6531,10 @@ function renderWorkoutDetail(act, isDetail) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: "#9e9c93" } } },
+        plugins: { legend: { labels: { color: Chart.defaults.color } } },
         scales: {
-          x: { ticks: { color: "#7a7870" }, grid: { color: "rgba(236,234,226,0.06)" } },
-          y: { ticks: { color: "#7a7870" }, grid: { color: "rgba(236,234,226,0.06)" } },
+          x: { ticks: { color: Chart.defaults.color }, grid: { color: Chart.defaults.borderColor } },
+          y: { ticks: { color: Chart.defaults.color }, grid: { color: Chart.defaults.borderColor } },
         },
       },
     });
@@ -6593,10 +6593,10 @@ function renderWorkoutDetail(act, isDetail) {
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { legend: { labels: { color: "#9e9c93" } } },
+            plugins: { legend: { labels: { color: Chart.defaults.color } } },
             scales: {
-              x: { ticks: { color: "#7a7870", maxTicksLimit: 8 }, grid: { color: "rgba(236,234,226,0.06)" } },
-              y: { position: "left", ticks: { color: "#968fd8" }, grid: { color: "rgba(236,234,226,0.06)" } },
+              x: { ticks: { color: Chart.defaults.color, maxTicksLimit: 8 }, grid: { color: Chart.defaults.borderColor } },
+              y: { position: "left", ticks: { color: "#968fd8" }, grid: { color: Chart.defaults.borderColor } },
               y1: { position: "right", display: hrSeries.length > 0, ticks: { color: "#cc584c" }, grid: { drawOnChartArea: false } },
             },
           },
@@ -9101,22 +9101,22 @@ function arDrawPdfPages(data) {
     g.textBaseline = "middle";
     let y = M;
     if (pi === 0) {
-      g.fillStyle = "#a86d1c";
+      g.fillStyle = "#0f6b63";
       g.font = `600 22px ${MONO}`;
       g.fillText("VITALARC · TÜM KAYITLAR", M, y);
-      g.fillStyle = "#161714";
+      g.fillStyle = "#122630";
       g.font = `600 46px ${FONT}`;
       g.fillText(`${AR_METRIC_TR[AR_STATE.metric] || "Hepsi"} · ${fmt(fromIso)} – ${fmt(todayIso)}`, M, y + 58);
-      g.fillStyle = "#52544d";
+      g.fillStyle = "#50636e";
       g.font = `400 24px ${FONT}`;
       g.fillText(`${name ? `${name} · ` : ""}${rows.length} gün · ${selectedSource() === "all" ? "Tüm kayıtlar ve düzeltmeler" : archiveSource.selectedOptions[0].textContent}`, M, y + 108);
       g.fillText(`Oluşturma: ${new Date().toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "medium", timeStyle: "short" })}`, M, y + 142);
       y = headerH;
     }
     // tablo başlığı
-    g.fillStyle = "#f1f2ee";
+    g.fillStyle = "#eef4f6";
     g.fillRect(M, y, AR_PDF_W - 2 * M, ROW_H);
-    g.fillStyle = "#52544d";
+    g.fillStyle = "#50636e";
     g.font = `600 21px ${FONT}`;
     g.fillText("Gün", M + 12, y + ROW_H / 2);
     cols.forEach(([h], ci) => {
@@ -9127,27 +9127,27 @@ function arDrawPdfPages(data) {
     y += ROW_H;
     chunk.forEach((r, ri) => {
       if (ri % 2 === 1) {
-        g.fillStyle = "#f8f8f5";
+        g.fillStyle = "#f7fafb";
         g.fillRect(M, y, AR_PDF_W - 2 * M, ROW_H);
       }
-      g.fillStyle = "#161714";
+      g.fillStyle = "#122630";
       g.font = `400 21px ${FONT}`;
       g.fillText(fmt(r.iso), M + 12, y + ROW_H / 2);
       g.font = `400 21px ${MONO}`;
       r.cells.forEach((c, ci) => {
         g.textAlign = "right";
-        g.fillStyle = c == null ? "#9d9f96" : "#161714";
+        g.fillStyle = c == null ? "#50636e" : "#122630";
         g.fillText(c == null ? "—" : c, M + dayW + colW * (ci + 1) - 12, y + ROW_H / 2);
         g.textAlign = "left";
       });
       y += ROW_H;
     });
     if (!rows.length) {
-      g.fillStyle = "#52544d";
+      g.fillStyle = "#50636e";
       g.font = `400 24px ${FONT}`;
       g.fillText("Bu dönemde kayıt yok.", M + 12, y + 30);
     }
-    g.strokeStyle = "rgba(22,23,20,0.12)";
+    g.strokeStyle = "#dfe7ec";
     g.beginPath();
     g.moveTo(M, AR_PDF_H - footerH + 20);
     g.lineTo(AR_PDF_W - M, AR_PDF_H - footerH + 20);
@@ -12167,17 +12167,15 @@ function initCapacitorBackButton() {
 function applyChartDesignDefaults() {
   if (typeof window === "undefined" || !window.Chart || !window.Chart.defaults) return;
   const ChartRef = window.Chart;
-  const isLight = document.documentElement?.dataset?.theme === "weather_sunny";
-  const isFresh = document.documentElement?.dataset?.family === "fresh";
+  const css = getComputedStyle(document.documentElement);
+  const sea = (name) => css.getPropertyValue("--sea-" + name).trim();
   if (ChartRef.defaults.font) {
     ChartRef.defaults.font.family = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif";
     ChartRef.defaults.font.size = 11;
     ChartRef.defaults.font.weight = 400;
   }
-  ChartRef.defaults.color = isFresh ? (isLight ? "#506a70" : "#a5bfc8") : (isLight ? "#52544d" : "#6e6c64");
-  ChartRef.defaults.borderColor = isFresh
-    ? (isLight ? "rgba(20, 53, 58, 0.10)" : "rgba(165, 191, 200, 0.12)")
-    : (isLight ? "rgba(22, 23, 20, 0.08)" : "rgba(236, 234, 226, 0.06)");
+  ChartRef.defaults.color = sea("muted");
+  ChartRef.defaults.borderColor = sea("line");
   if (ChartRef.defaults.elements?.line) {
     ChartRef.defaults.elements.line.borderWidth = 1.75;
     ChartRef.defaults.elements.line.tension = 0.3;
@@ -12189,10 +12187,10 @@ function applyChartDesignDefaults() {
   }
   if (ChartRef.defaults.plugins?.tooltip) {
     Object.assign(ChartRef.defaults.plugins.tooltip, {
-      backgroundColor: isFresh ? (isLight ? "#ffffff" : "#12232e") : (isLight ? "#ffffff" : "#181916"),
-      titleColor: isFresh ? (isLight ? "#14353a" : "#eaf5f8") : (isLight ? "#161714" : "#eceae2"),
-      bodyColor: isFresh ? (isLight ? "#506a70" : "#a5bfc8") : (isLight ? "#52544d" : "#9e9c93"),
-      borderColor: isFresh ? (isLight ? "#dcebe8" : "#29434d") : (isLight ? "rgba(22, 23, 20, 0.14)" : "rgba(236, 234, 226, 0.14)"),
+      backgroundColor: sea("card"),
+      titleColor: sea("ink"),
+      bodyColor: sea("muted"),
+      borderColor: sea("line"),
       borderWidth: 1,
       padding: 10,
       cornerRadius: 8,
@@ -12209,7 +12207,7 @@ function applyChartDesignDefaults() {
       boxWidth: 7,
       boxHeight: 7,
       padding: 12,
-      color: isFresh ? (isLight ? "#506a70" : "#a5bfc8") : (isLight ? "#52544d" : "#9e9c93"),
+      color: sea("muted"),
     });
   }
 }
@@ -12364,7 +12362,7 @@ const vaChartScrubPlugin = {
     const { top, bottom } = chart.chartArea;
     const ctx = chart.ctx;
     ctx.save();
-    ctx.strokeStyle = "rgba(212, 148, 58, 0.75)";
+    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--sea-accent").trim();
     ctx.lineWidth = 1;
     ctx.setLineDash([3, 3]);
     ctx.beginPath();

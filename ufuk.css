@@ -378,6 +378,11 @@ html[data-ufuk] :is(.modal-card,.bottom-sheet,dialog,.notif-drawer) .va-close-bt
 html[data-ufuk] :is(.modal-card,.bottom-sheet,dialog,.st-group) :is(input[type="text"],input[type="number"],input[type="date"],input[type="datetime-local"],select,textarea) {
   min-height: 44px; max-width: 100%; min-width: 0; font-family: var(--font-display); border-radius: 12px;
 }
+/* v509 — Üst şeritten açılan menüler şeridin eski renk değişkenlerini almaz. */
+html[data-ufuk] :is(#notif-drawer,#alerts-drawer,#profile-menu-panel) {
+  --text: var(--sea-ink); --text-secondary: var(--sea-muted); --text-muted: var(--sea-muted); --text-dim: var(--sea-muted);
+  --accent: var(--sea-accent); --accent-soft: var(--sea-mint); --bg-card: var(--sea-card); --bg-hover: var(--sea-mint); --border: var(--sea-line);
+}
 html[data-ufuk] :is(#notif-drawer,#alerts-drawer) .notif-item { background: var(--sea-card); border-color: var(--sea-line); }
 html[data-ufuk] #notif-drawer .notif-item.unread { background: var(--sea-mint); }
 html[data-ufuk] :is(#tab-admin,.adm-modal-card) :is(.adm-card,.adm-kpi,.adm-header,.adm-card-head,.adm-tabs) {

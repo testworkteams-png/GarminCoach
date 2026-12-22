@@ -1040,7 +1040,7 @@
               {
                 label: "Ortalama Nabız (bpm)",
                 data: hrPoints,
-                borderColor: "rgba(236,234,226,0.45)",
+                borderColor: "#9eb3bc",
                 pointBackgroundColor: ptColors,
                 pointBorderColor: ptColors,
                 pointRadius: 5,
