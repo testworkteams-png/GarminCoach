@@ -921,7 +921,7 @@ window.VitalArcFresh = (() => {
     const [style,sample] = ({brief:["Kısa ve net","Bu hafta daha uzun yürüdün."],detailed:["Detaylı","Bu haftanın kayıtlı yürüyüş süresi geçen haftanın aynı günlerinden daha uzun."],motivating:["Motive edici","Bu hafta yürüyüşe daha fazla zaman ayırdın. Bu ilerlemeyi kutla!"]})[["brief","detailed","motivating"].includes(tone) ? tone : "default"] || ["Üslup seç","Bu hafta yürüyüş süren geçen haftaya göre arttı."];
     coach.innerHTML = `<b>${p.tierLabel(p.getTier())} · ${label}</b>
       ${p.can("daily_ai") && state.integration?.ai_allowed !== false ? `<p>${style} · Örnek</p><p>${sample}</p>
-        <button type="button" class="fa-link" data-ob-open>Koç üslubunu düzenle</button>
+        <button type="button" class="fa-link" data-ob-open="tone">Koç üslubunu düzenle</button>
         <details><summary>Örnek ve veriler</summary>
         <p>Son kayıtlardaki veriler</p>
         ${sources.map(([name, value]) => `<div>${name} · ${value == null ? "Veri yok" : "Kayıt var"}</div>`).join("")}

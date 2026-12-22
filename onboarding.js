@@ -24,7 +24,13 @@
       ],
     },
   };
-  const STEPS = ["u_goals", "u_routine", "u_watch", "u_perms"];
+  // Yapay zekâ motorları `onboarding_survey.tone` değerini okur (_shared/goal-templates.ts TONE_MAP).
+  const TONES = [
+    ["brief", "≡", "Kısa ve net", "2–3 cümle, öz bilgi"],
+    ["detailed", "⊕", "Detaylı", "Nedenleriyle açıklama"],
+    ["motivating", "↑", "Motive edici", "Sıcak ve cesaretlendirici"],
+  ];
+  const STEPS = ["u_goals", "u_routine", "u_tone", "u_watch", "u_perms"];
   const CHECKIN_TIME = { morning: "08:00", midday: "12:30", evening: "20:30" };
   const GOAL_LABEL = {
     fitness: "Kondisyon", running: "Koşu", weight: "Kilo & vücut", sleep: "Uyku & enerji", stress: "Stres & toparlanma", health: "Sağlık takibi",
@@ -33,6 +39,7 @@
   const st = {
     ctx: null, // { sb, userId, getSettings, onSaved }
     answers: null,
+    steps: STEPS, // açılışta belirlenir: üslup yalnız günlük YZ özeti olan üyede; "Koç üslubunu düzenle" tek adım açar
     step: 0,
     saving: false,
     autoShown: false,
@@ -79,18 +86,21 @@
 
   function ufukStepHtml(step) {
     const d = st.ufukDraft || {};
-    const idx = STEPS.indexOf(step);
-    const bars = STEPS.map((_, i) => `<span class="${i <= idx ? "is-on" : ""}"></span>`).join("");
+    const idx = st.steps.indexOf(step);
+    const total = st.steps.length;
+    const single = total === 1;
+    const bars = st.steps.map((_, i) => `<span class="${i <= idx ? "is-on" : ""}"></span>`).join("");
     const meta = {
-      u_goals: ["İlk hedefler", "1 / 4 · Önceliğin ne?"],
-      u_routine: ["Günlük düzen", "2 / 4 · Rutinini tanıyalım"],
-      u_watch: ["Saatini bağla", "3 / 4 · Veri kaynağı"],
-      u_perms: ["İzinler", "4 / 4 · Kontrol sende"],
-    }[step] || ["İlk kurulum", ""];
-    const head = `<div class="va-ob-toprow"><div class="va-ob-progress" aria-label="Adım ${idx + 1} / 4">${bars}</div><button type="button" class="va-ob-later" data-ob-skip>Sonra</button></div>
+      u_goals: ["İlk hedefler", "Önceliğin ne?"],
+      u_routine: ["Günlük düzen", "Rutinini tanıyalım"],
+      u_tone: ["Koç üslubu", "Yorumlar nasıl yazılsın?"],
+      u_watch: ["Saatini bağla", "Veri kaynağı"],
+      u_perms: ["İzinler", "Kontrol sende"],
+    }[step];
+    const head = `<div class="va-ob-toprow">${single ? `<div class="va-ob-progress"></div>` : `<div class="va-ob-progress" aria-label="Adım ${idx + 1} / ${total}">${bars}</div>`}<button type="button" class="va-ob-later" data-ob-skip>${single ? "Vazgeç" : "Sonra"}</button></div>
       <div class="va-ob-kicker" lang="en">VitalArc</div>
       <h2 id="va-ob-title" class="va-ob-title">${meta[0]}</h2>
-      <p class="ufuk-ob-sub">${meta[1]}</p>`;
+      <p class="ufuk-ob-sub">${single ? "" : `${idx + 1} / ${total} · `}${meta[1]}</p>`;
     if (step === "u_goals") {
       const val = st.answers.goals || [];
       return `${head}<p class="va-ob-hint">${esc(Q.goals.hint)}</p>
@@ -128,6 +138,19 @@
         </section>
         <div class="va-ob-actions"><button type="button" class="va-ob-btn is-ghost" data-ob-back>Geri</button><button type="button" class="va-ob-btn is-primary" data-ob-next>Devam</button></div>`;
     }
+    if (step === "u_tone") {
+      const tone = st.answers.tone;
+      return `${head}<p class="va-ob-hint">Günlük özet ve koç yanıtları bu üslupla yazılır. Sen ekranından değiştirebilirsin.</p>
+        <div class="va-ob-options" role="radiogroup" aria-labelledby="va-ob-title">
+          ${TONES.map(([v, ic, t, s]) => `<button type="button" class="va-ob-opt${tone === v ? " is-selected" : ""}" data-ob-u-tone="${v}" role="radio" aria-checked="${tone === v}">
+              <span class="va-ob-opt-ic" aria-hidden="true">${ic}</span>
+              <span class="va-ob-opt-txt"><strong>${t}</strong><span>${s}</span></span>
+            </button>`).join("")}
+        </div>
+        ${single
+          ? `<div class="va-ob-actions is-single"><button type="button" class="va-ob-btn is-primary" data-ob-tone-save ${tone && !st.saving ? "" : "disabled"}>${st.saving ? "Kaydediliyor…" : "Kaydet"}</button></div>`
+          : `<div class="va-ob-actions"><button type="button" class="va-ob-btn is-ghost" data-ob-back>Geri</button><button type="button" class="va-ob-btn is-primary" data-ob-next>Devam</button></div>`}`;
+    }
     if (step === "u_watch") {
       const watches = [
         ["garmin", "G", "Garmin", "Garmin Connect hesabıyla otomatik eşitleme"],
@@ -163,7 +186,7 @@
 
   function render() {
     const el = ensureOverlay();
-    const step = STEPS[st.step];
+    const step = st.steps[st.step];
     el.innerHTML = `<div class="va-ob-card" data-ufuk-ob="${esc(step)}">${ufukStepHtml(step)}</div>`;
     el.querySelector(".va-ob-card")?.scrollTo?.(0, 0);
   }
@@ -201,7 +224,7 @@
         <ol class="va-ob-steps">
           <li>Uygulamayı indirip kur. Android "bilinmeyen uygulama" izni isteyebilir.</li>
           <li>Uygulamada aynı hesapla giriş yap (e-posta ya da Google).</li>
-          <li>2 kısa soruyu yanıtla ve Health Connect'i bağla.</li>
+          <li>Kısa soruları yanıtla ve Health Connect'i bağla.</li>
         </ol>
       </div>
       ${download}
@@ -218,7 +241,7 @@
     document.body.classList.add("va-ob-open");
   }
 
-  function open() {
+  function open(only) {
     if (!st.ctx) return;
     const s = settingsNow();
     st.answers = blankAnswers(s.onboarding_survey);
@@ -230,6 +253,7 @@
       notifHealth: s.notif_prefs?.health !== false,
       notifChallenge: s.notif_prefs?.challenge === true,
     };
+    st.steps = only === "tone" ? ["u_tone"] : STEPS.filter((k) => k !== "u_tone" || window.VitalArcPlan?.can("daily_ai"));
     st.step = 0;
     st.saving = false;
     const el = ensureOverlay();
@@ -253,6 +277,7 @@
   }
 
   async function skip() {
+    if (st.steps.length === 1) return close();
     // Hedef seçildiyse "Sonra" verilen cevapları kaydeder (kalan sorular boş kalır).
     if (st.answers && (st.answers.goals.length || st.answers.tone)) return finish();
     close();
@@ -260,6 +285,24 @@
       if (settingsNow().onboarding_survey_due) await persist({ onboarding_survey_due: false });
     } catch (_) {}
     toast("İstediğin zaman Ayarlar › Profil › Ana ekran'dan doldurabilirsin.");
+  }
+
+  // Yalnız üslup: hedef, saat, bildirim ve anket tarihi olduğu gibi kalır.
+  async function saveTone() {
+    if (st.saving || !st.answers.tone) return;
+    st.saving = true;
+    render();
+    try {
+      const prev = settingsNow().onboarding_survey;
+      await persist({ onboarding_survey: prev && typeof prev === "object" ? { ...prev, tone: st.answers.tone } : { v: SURVEY_VERSION, ...st.answers, at: new Date().toISOString() } });
+      close();
+      window.VitalArcFresh?.renderAccount?.();
+      toast("Koç üslubu kaydedildi.");
+    } catch (err) {
+      st.saving = false;
+      render();
+      toast(`Kaydedilemedi: ${err.message}`);
+    }
   }
 
   async function finish() {
@@ -719,12 +762,14 @@
   // ---------- Olay delegasyonu ----------
   document.addEventListener("click", (e) => {
     const t = e.target.closest?.(
-      "[data-ob-pick],[data-ob-next],[data-ob-back],[data-ob-skip],[data-ob-finish],[data-ob-open],[data-ob-go],[data-ob-profile-field],[data-ob-setup],[data-ob-profile-snooze],[data-ob-fb-rate],[data-ob-fb-send],[data-ob-fb-snooze],[data-ob-apk],[data-ob-gate-close],[data-ob-gate-survey],[data-ob-u-steps],[data-ob-u-sleep],[data-ob-u-freq],[data-ob-u-watch]"
+      "[data-ob-pick],[data-ob-next],[data-ob-back],[data-ob-skip],[data-ob-finish],[data-ob-open],[data-ob-go],[data-ob-profile-field],[data-ob-setup],[data-ob-profile-snooze],[data-ob-fb-rate],[data-ob-fb-send],[data-ob-fb-snooze],[data-ob-apk],[data-ob-gate-close],[data-ob-gate-survey],[data-ob-u-steps],[data-ob-u-sleep],[data-ob-u-freq],[data-ob-u-tone],[data-ob-tone-save],[data-ob-u-watch]"
     );
     if (!t) return;
     if (t.hasAttribute("data-ob-u-steps") && st.ufukDraft) { st.ufukDraft.steps = Number(t.getAttribute("data-ob-u-steps")) || 10000; return render(); }
     if (t.hasAttribute("data-ob-u-sleep") && st.ufukDraft) { st.ufukDraft.sleep = Number(t.getAttribute("data-ob-u-sleep")) || 7.5; return render(); }
     if (t.hasAttribute("data-ob-u-freq") && st.answers) { st.answers.freq = t.getAttribute("data-ob-u-freq"); return render(); }
+    if (t.hasAttribute("data-ob-u-tone") && st.answers) { st.answers.tone = t.getAttribute("data-ob-u-tone"); return render(); }
+    if (t.hasAttribute("data-ob-tone-save")) return saveTone();
     if (t.hasAttribute("data-ob-u-watch") && st.ufukDraft) { st.ufukDraft.watch = t.getAttribute("data-ob-u-watch") || "garmin"; return render(); }
     if (t.hasAttribute("data-ob-apk")) return window.VitalArcUpdater?.openApkDownload?.();
     if (t.hasAttribute("data-ob-gate-close")) return close();
@@ -757,7 +802,7 @@
     if (t.hasAttribute("data-ob-pick")) return pick(t.getAttribute("data-ob-pick"), t.getAttribute("data-ob-val"));
     if (t.hasAttribute("data-ob-next")) {
       if (t.disabled) return;
-      st.step = Math.min(STEPS.length - 1, st.step + 1);
+      st.step = Math.min(st.steps.length - 1, st.step + 1);
       return render();
     }
     if (t.hasAttribute("data-ob-back")) {
@@ -768,7 +813,7 @@
     if (t.hasAttribute("data-ob-finish")) return finish();
     if (t.hasAttribute("data-ob-open")) {
       e.preventDefault();
-      return open();
+      return open(t.getAttribute("data-ob-open"));
     }
     if (t.hasAttribute("data-ob-go")) return go(t.getAttribute("data-ob-go"));
   });
