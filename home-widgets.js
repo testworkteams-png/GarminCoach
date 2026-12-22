@@ -39,7 +39,6 @@
   // start_time_local saat dilimsiz yerel saattir → IST'ye çevirmeden doğrudan okunur.
   const localMs = (s) => Date.parse(`${String(s || "").slice(0, 19).replace(" ", "T")}Z`) - IST_MS;
 
-  const SLEEP_GOAL = 7.5 * 3600;
   const UNDO_MS = 60000;
   const fmtL = (ml) => (ml >= 1000 ? `${(ml / 1000).toFixed(1).replace(".", ",")} L` : `${Math.round(ml)} ml`);
   const fmtMl = (ml) => String(Math.round(ml)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
@@ -264,7 +263,8 @@
           if (s && s >= 3 * 3600) nights.push(s);
         }
         if (nights.length < 4) return null;
-        const debt = nights.reduce((acc, s) => acc + (SLEEP_GOAL - s), 0);
+        const goal = getUserGoals().sleepH * 3600;
+        const debt = nights.reduce((acc, s) => acc + (goal - s), 0);
         const per = mean(nights);
         const owed = debt > 15 * 60;
         return {
@@ -274,7 +274,7 @@
           tag: `${nights.length} gece`,
           sub: owed
             ? `Ort. ${fmtDur(per)} · bu gece +${fmtDur(Math.min(90 * 60, Math.max(20 * 60, debt / 3)))} dene`
-            : `Ort. ${fmtDur(per)} · hedef ${fmtDur(SLEEP_GOAL)}`,
+            : `Ort. ${fmtDur(per)} · hedef ${fmtDur(goal)}`,
         };
       },
     },

@@ -161,6 +161,33 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       renderDashboard();
       const bars = document.querySelectorAll('#home-vitals-strip [data-vital="sleep"] rect');
       check(bars.length === 6 && bars[3].getAttribute("x") === "62.4%", "uyku grafiğinde eksik gece boş kalır");
+      // v516 — Halka ve sade ekran, profildeki adım hedefini kullanır.
+      const goalWas = state.settings.goals, stepRow = state.biometrics[0], stepsWas = stepRow.steps, simpleWas = VitalArcUfuk.isSimpleHome();
+      try {
+        stepRow.steps = 3000;
+        for (const [goal, pct, left] of [[4000, 75, "1.000 adım kaldı"], [12000, 25, "9.000 adım kaldı"], [3000, 100, "Günlük adım hedefine ulaştın"]]) {
+          state.settings.goals = { steps_daily: goal };
+          renderDashboard();
+          check([...document.querySelectorAll(".ufuk-ring")].some((r) => r.closest("button, a, div").textContent.includes("Hedef %" + pct)) || document.getElementById("ufuk-horizon").textContent.includes("Hedef %" + pct), "v516 adım halkası hedefi " + goal);
+          VitalArcUfuk.setSimpleHome(true); renderDashboard();
+          check(document.querySelector(".ufuk-simple-card").textContent.includes(left), "v516 sade ekran hedefi " + goal);
+          VitalArcUfuk.setSimpleHome(false);
+        }
+        const sleepWas = [stepRow.sleep_seconds, stepRow.sleep_score, state.settings.home_layout];
+        try {
+          stepRow.sleep_seconds = 6 * 3600; stepRow.sleep_score = null;
+          state.settings.home_layout = { ufuk_rings: ["sleep", "readiness"], ufuk_vitals: ["hr", "hrv", "stress", "bp"] };
+          for (const [hours, text] of [[8.5, "8,5"], [null, "7,5"]]) {
+            state.settings.goals = hours ? { sleep_target_hours: hours } : {};
+            renderDashboard();
+            check(document.querySelector('[data-ufuk-ring="sleep"]').textContent.includes("Hedef " + text + " sa"), "v516 uyku halkası hedefi " + text);
+            check(sleepWeekHtml([stepRow], "").includes(">" + text + "</em>"), "v516 haftalık uyku çizgisi " + text);
+          }
+          state.settings.goals = { active_week_min: 300 };
+          check(getUserGoals().activeMin === 300 && getUserGoals().sleepH === 7.5, "v516 hedef varsayılanları");
+        } finally { [stepRow.sleep_seconds, stepRow.sleep_score, state.settings.home_layout] = sleepWas; }
+      } finally { state.settings.goals = goalWas; stepRow.steps = stepsWas; VitalArcUfuk.setSimpleHome(simpleWas); }
+      renderDashboard();
       state.settings.home_layout = prevHomeLayout;
       renderDashboard();
       const scene = document.getElementById("ufuk-scene"), horizon = document.getElementById("ufuk-horizon");
@@ -1220,7 +1247,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           const sleepRing = document.querySelector('#fresh-week [data-ufuk-ring="sleep"]');
           const bbRing = document.querySelector('#fresh-week [data-ufuk-ring="bb"]');
           const rdyRing = document.querySelector('#fresh-week [data-ufuk-ring="readiness"]');
-          check(sleepRing.querySelector("strong").textContent === "7s 24d" && sleepRing.querySelector(".ufuk-ring-sub").textContent === "Hedef 8 sa", "v436 uyku süresi halkası");
+          check(sleepRing.querySelector("strong").textContent === "7s 24d" && sleepRing.querySelector(".ufuk-ring-sub").textContent === "Hedef 7,5 sa", "v436 uyku süresi halkası");
           check(bbRing.querySelector(".ufuk-ring-sub").textContent === "Sabah 92", "v436 enerji sabah alt yazısı");
           check(rdyRing.querySelector(".ufuk-ring-sub").textContent.length > 0, "v436 hazırlık alt yazısı");
 

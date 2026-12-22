@@ -403,7 +403,7 @@ window.VitalArcUfuk = (() => {
     } else if (isSimpleHome()) {
       const todayIso = getIstanbulTodayIso();
       const rec = rows.find(r => r.log_date === todayIso) || rows[0] || null;
-      const goal = Math.max(1000, Number(state.settings?.daily_step_goal) || 8000);
+      const goal = getUserGoals().steps;
       const hasSteps = Number.isFinite(rec?.steps) && rec.steps >= 0;
       const goalHeadline = hasSteps
         ? (rec.steps >= goal
@@ -672,9 +672,9 @@ window.VitalArcUfuk = (() => {
       const m = totalMin % 60;
       sleepVal = m ? `${h}s ${m}d` : `${h} sa`;
       sleepCompact = true;
-      const goalH = Math.max(4, Number(state.settings?.sleep_goal_hours) || 8);
+      const goalH = getUserGoals().sleepH;
       sleepPct = Math.min(100, Math.round((sleepSec / (goalH * 3600)) * 100));
-      sleepSub = `Hedef ${goalH} sa`;
+      sleepSub = `Hedef ${String(goalH).replace(".", ",")} sa`;
     }
     const bbRaw = today?.raw_payload?.telemetry_extra?.bb_current ?? today?.body_battery_max;
     const energyScore = bbRaw != null && Number.isFinite(Number(bbRaw)) && Number(bbRaw) > 0 ? Math.round(Number(bbRaw)) : null;
@@ -689,7 +689,7 @@ window.VitalArcUfuk = (() => {
       if (kind === "bb") return ringHtml("bb", energyScore == null ? "—" : String(energyScore), energyScore ?? 0, "Vital Enerji ›", energySub, "is-energy");
       if (kind === "today_live") {
         const steps = Number.isFinite(today?.steps) && today.steps >= 0 ? Math.round(today.steps) : null;
-        const goal = Math.max(1000, Number(state.settings?.daily_step_goal) || 8000);
+        const goal = getUserGoals().steps;
         const pct = steps != null ? Math.min(100, Math.round((steps / goal) * 100)) : 0;
         const val = steps == null ? "—" : (steps >= 1000 ? `${(steps / 1000).toFixed(steps >= 10000 ? 0 : 1).replace(".", ",")}b` : String(steps));
         return ringHtml("today_live", val, pct, "Adım ›", steps != null ? `Hedef %${pct}` : "Veri yok", "is-readiness", steps != null && steps >= 1000);

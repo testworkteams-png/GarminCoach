@@ -1384,7 +1384,7 @@ function renderSleepDebtAndBedtime(targetId = "sleep-debt-box", variant = "", ro
     box.innerHTML = `<span class="card-sub">Uyku borcu hesabı için veri bekleniyor.</span>`;
     return;
   }
-  const targetH = 7.5;
+  const targetH = getUserGoals().sleepH;
   const avgH = recentSleep.reduce((s, d) => s + Number(d.sleep_seconds) / 3600, 0) / recentSleep.length;
   const netDebtH = Math.max(
     0,
@@ -1401,7 +1401,7 @@ function renderSleepDebtAndBedtime(targetId = "sleep-debt-box", variant = "", ro
     <div>
       ${VitalArcFresh.icon("sleep")} <strong>7G Uyku Ort:</strong> <span class="mono">${avgH.toFixed(1)} sa</span> ·
       <strong>Uyku Borcu:</strong> <span class="mono" style="color:${statusClr};">${netDebtH.toFixed(1)} sa</span>
-      <span class="card-sub">(Hedef ${targetH} sa/gece)</span>
+      <span class="card-sub">(Hedef ${String(targetH).replace(".", ",")} sa/gece)</span>
     </div>
     <span class="badge ${netDebtH >= 4 ? "badge-warn" : "badge-ok"} mono">🌙 En Geç Yatış: ${bedtime}</span>
   `;
@@ -2333,7 +2333,7 @@ function computeImmunityRadar(bios, acts, settings) {
     latest?.raw_payload?.telemetry_extra?.bb_during_sleep ??
     (latest.body_battery_charged != null ? Number(latest.body_battery_charged) : null);
 
-  // 7-day sleep debt
+  // 7-day sleep debt — sabit 7,5 sa: sunucudaki radarla aynı sağlık ölçütü, kişisel hedef değil.
   const sleep7 = list.slice(0, 7).filter((d) => Number(d?.sleep_seconds || 0) > 0);
   const sleepDebtH = sleep7.length
     ? Math.max(0, sleep7.reduce((sum, d) => sum + (7.5 - Number(d.sleep_seconds) / 3600), 0))
@@ -4323,7 +4323,6 @@ function sleepHypnogramHtml(stages, startIso, deep, light, rem) {
 }
 
 // v307 — Uyku kartı (Titanyum Kronometre): kadran skor, üç gösterge (Süre/Kalite/Rutin), evre bandı, haftalık register.
-const SLEEP_GOAL_H = 7.5;
 function sleepTsMs(v) {
   if (v == null || v === "") return NaN;
   if (typeof v === "number") return v;
@@ -4364,9 +4363,9 @@ function sleepDialHtml(score, word, total, sub, estimated) {
 }
 
 function sleepRegisterHtml(sleepSec, restorativePct, bedSdMin, restorativeSec) {
-  const durPct = sleepSec > 0 ? Math.round(sleepSec / 36 / SLEEP_GOAL_H) : null;
+  const durPct = sleepSec > 0 ? Math.round(sleepSec / 36 / getUserGoals().sleepH) : null;
   const cell = (label, value, note) => `<div><span>${label}</span><b>${value}</b><small>${note}</small></div>`;
-  return cell("Hedef", durPct == null ? "—" : "%"+durPct, sleepDurShort(SLEEP_GOAL_H*3600)) +
+  return cell("Hedef", durPct == null ? "—" : "%"+durPct, sleepDurShort(getUserGoals().sleepH*3600)) +
     cell("Derin + REM", restorativePct == null ? "—" : "%"+restorativePct, restorativePct == null ? "Veri yok" : sleepDurShort(restorativeSec)) +
     cell("Yatış saati", bedSdMin == null ? "—" : "±"+bedSdMin+" dk", bedSdMin == null ? "Veri bekleniyor" : "Sapma");
 }
@@ -4391,14 +4390,14 @@ function sleepWeekHtml(nights, viewDate) {
     .map((r) => {
       if (!(r.sleep_seconds > 0)) return '<div class="c" aria-label="Kayıt yok">–</div>';
       const h = Number(r.sleep_seconds) / 3600;
-      const cls = r.log_date === viewDate ? "me" : h >= SLEEP_GOAL_H ? "hit" : "";
+      const cls = r.log_date === viewDate ? "me" : h >= getUserGoals().sleepH ? "hit" : "";
       return `<div class="c ${cls}" aria-label="${fmtDateDmy(r.log_date)} · ${sleepDurShort(r.sleep_seconds)}"><u style="height:${Math.min(100, (h / mx) * 100).toFixed(1)}%"></u></div>`;
     })
     .join("");
   const lbls = days
     .map((r) => `<span class="${r.log_date === viewDate ? "me" : ""}">${dn[new Date(`${r.log_date}T12:00:00Z`).getUTCDay()]}</span>`)
     .join("");
-  return `<div class="sl-wk">${cols}<div class="goal" style="bottom:${(SLEEP_GOAL_H / mx) * 100}%"><em class="mono">${String(SLEEP_GOAL_H).replace(".", ",")}</em></div></div><div class="sl-dl">${lbls}</div>`;
+  return `<div class="sl-wk">${cols}<div class="goal" style="bottom:${(getUserGoals().sleepH / mx) * 100}%"><em class="mono">${String(getUserGoals().sleepH).replace(".", ",")}</em></div></div><div class="sl-dl">${lbls}</div>`;
 }
 
 function sleepNightList() {
@@ -5499,7 +5498,7 @@ function renderLabFitAgeSlide(latest) {
     .slice(0, 7)
     .reduce((sum, d) => sum + Number(d.moderate_intensity_minutes || 0) + 2 * Number(d.vigorous_intensity_minutes || 0), 0);
   const activeMinVal = vigMin != null ? vigMin : weeklyIntMin;
-  const activeMinTarget = vigMin != null ? vigMinTarget : 150;
+  const activeMinTarget = vigMin != null ? vigMinTarget : getUserGoals().activeMin;
   const activeMinPct = Math.min(100, Math.round((activeMinVal / Math.max(1, activeMinTarget)) * 100));
 
   const rhrVal = fa.rhr_value != null ? Number(fa.rhr_value) : (latest.rhr != null ? Number(latest.rhr) : null);
@@ -8112,7 +8111,7 @@ function getUserGoals() {
   const today = getIstanbulTodayIso();
   const changes = meta.changedOn === today ? meta.chg || {} : {};
   const stepDone = meta.stepDoneOn === today;
-  return { smart: g.smart === true, steps, stepsBase, recovery, changes, stepDone, activeMin: num(g.active_week_min) || 150, weightKg: num(g.weight_kg) };
+  return { smart: g.smart === true, steps, stepsBase, recovery, changes, stepDone, activeMin: num(g.active_week_min) || 150, sleepH: num(g.sleep_target_hours) || 7.5, weightKg: num(g.weight_kg) };
 }
 window.getUserGoals = getUserGoals;
 
