@@ -450,7 +450,7 @@
   async function removeMed(id) {
     if (!st.sb || !st.auth?.userId) return;
     const m = st.meds.find((x) => x.id === id);
-    if (!m || !window.confirm(`"${m.name}" ve tüm geçmiş kayıtları silinsin mi?`)) return;
+    if (!m || !(await VitalArcConfirm({ title: "İlaç silinsin mi?", body: `"${m.name}" ve tüm geçmiş kayıtları silinir.`, action: "Sil", danger: true }))) return;
     const { error } = await st.sb.from("medications").delete().eq("id", id).eq("user_id", st.auth.userId);
     if (error) return toast("Silinemedi: " + error.message);
     st.meds = st.meds.filter((x) => x.id !== id);

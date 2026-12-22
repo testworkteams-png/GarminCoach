@@ -2423,7 +2423,7 @@
   async function deleteBp(id) {
     const auth = deps.getAuth?.();
     if (!deps.sb || !auth?.userId || !id) return;
-    if (!window.confirm("Bu tansiyon ölçümü silinsin mi? Bu işlem geri alınamaz.")) return;
+    if (!(await VitalArcConfirm({ title: "Ölçüm silinsin mi?", body: "Bu tansiyon ölçümü VitalArc’tan silinir. Bu işlem geri alınamaz.", action: "Sil", danger: true }))) return;
     const { error } = await deps.sb.from("blood_pressure_logs").delete().eq("id", id).eq("user_id", auth.userId);
     if (error) {
       toast(`Silinemedi: ${error.message}`);
@@ -2436,7 +2436,7 @@
   async function deleteEcg(id) {
     const auth = deps.getAuth?.();
     if (!deps.sb || !auth?.userId || !id) return;
-    if (!window.confirm("Bu EKG kaydı silinsin mi? Bu işlem geri alınamaz.")) return;
+    if (!(await VitalArcConfirm({ title: "EKG kaydı silinsin mi?", body: "Bu EKG kaydı VitalArc’tan silinir. Bu işlem geri alınamaz.", action: "Sil", danger: true }))) return;
     const rec = _ecgRecs.find((r) => String(r.id) === String(id));
     const { error } = await deps.sb.from("ecg_records").delete().eq("id", id).eq("user_id", auth.userId);
     if (error) {

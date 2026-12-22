@@ -539,7 +539,7 @@ function setupTabs() {
       const target = btn.getAttribute("data-tab");
       if (!VALID_TABS.has(target)) return;
       const prevTab = state._activeTab;
-      if (prevTab === "settings" && target !== "settings" && (state.settingsSubTab || "general") === "general" && !confirmLeaveSettingsForm()) return;
+      if (prevTab === "settings" && target !== "settings" && (state.settingsSubTab || "general") === "general" && !confirmLeaveSettingsForm(() => btn.click())) return;
       // v221 — Sağlık'tayken Sağlık'a yeniden dokunmak Özet'e döndürür (alt sekmelerin "ana sayfası").
       if (prevTab === "health" && target === "health" && e.isTrusted &&
           document.getElementById("health-panel-overview")?.classList.contains("hidden")) {
@@ -9149,7 +9149,7 @@ window.exportArchivePdf = async function () {
 window.switchSettingsSubTab = function (sub) {
   const valid =
     sub === "connections" || sub === "notifications" || sub === "account" ? sub : "general";
-  if ((state.settingsSubTab || "general") === "general" && valid !== "general" && !confirmLeaveSettingsForm()) return;
+  if ((state.settingsSubTab || "general") === "general" && valid !== "general" && !confirmLeaveSettingsForm(() => window.switchSettingsSubTab(sub))) return;
   state.settingsSubTab = valid;
   document.querySelectorAll("#settings-sub-nav .st-sub-btn").forEach((btn) => {
     const active = btn.getAttribute("data-settings-sub") === valid;
@@ -9545,14 +9545,18 @@ window.saveBadgePrefs = async function () {
   }
 };
 
-// v269 — Profil formunda kaydedilmemiş değişiklik varken ekrandan çıkılırsa sorulur; "Tamam" değişiklikleri atar.
-function confirmLeaveSettingsForm() {
+// v269 — Profil formunda kaydedilmemiş değişiklik varken ekrandan çıkılırsa sorulur; onay değişiklikleri atar.
+// v485 — Onay penceresi beklenirken geçiş durur; "Kaydetmeden çık" seçilirse geçiş retry ile yeniden yapılır.
+function confirmLeaveSettingsForm(retry) {
   if (!state._settingsFormDirty) return true;
-  if (!window.confirm("Profil ekranında kaydedilmemiş değişiklikler var. Kaydetmeden çıkılsın mı?")) return false;
-  state._settingsFormDirty = false;
-  renderSettings(true);
-  window.updateSettingsDirtyState?.();
-  return true;
+  VitalArcConfirm({ title: "Kaydedilmemiş değişiklikler var", body: "Profil ekranındaki değişiklikler kaydedilmeden çıkılsın mı?", action: "Kaydetmeden çık", danger: true }).then((ok) => {
+    if (!ok) return;
+    state._settingsFormDirty = false;
+    renderSettings(true);
+    window.updateSettingsDirtyState?.();
+    retry?.();
+  });
+  return false;
 }
 
 window.resetBiometricThresholds = function () {
@@ -10076,7 +10080,7 @@ window.saveWatchBrand = async function () {
     next === "garmin"
       ? "Veriler Garmin Connect API anahtarınla okunur."
       : "Veriler telefondaki VitalArc Android uygulaması ve Health Connect üzerinden okunur.";
-  if (!window.confirm(`Saat markası ${WATCH_BRAND_NAMES[next] || next} olarak değişecek. ${how} Saat modeli sıfırlanır. Devam edilsin mi?`)) {
+  if (!(await VitalArcConfirm({ title: `Saat markası ${WATCH_BRAND_NAMES[next] || next} olsun mu?`, body: `${how} Saat modeli sıfırlanır.`, action: "Markayı değiştir" }))) {
     if (sel) sel.value = prev;
     return;
   }
@@ -10347,7 +10351,7 @@ window.submitBiometricModal = async (ev) => {
     preview.push(`${input.labels[0].textContent}  ${previous[key] ?? "—"} → ${changes[key]}`);
   }
   if (!preview.length) return showToast("Değişiklik yok.");
-  if (!window.confirm([draft.date, ...preview, "Değişiklikler kaydedilsin mi?"].join("\n"))) return;
+  if (!(await VitalArcConfirm({ title: "Değişiklikler kaydedilsin mi?", body: [draft.date, ...preview].join("\n"), action: "Kaydet" }))) return;
   draft.saving = true;
   for (const el of bioForm.elements) el.disabled = true;
   try {
@@ -11977,6 +11981,8 @@ function initCapacitorBackButton() {
 
   try {
     capApp.addListener("backButton", () => {
+      const confirmSheet = document.getElementById("va-confirm");
+      if (confirmSheet?.open) return confirmSheet.close();
       const trace = document.querySelector("#ecg-trace-viewer.open");
       if (trace) return trace.classList.remove("open");
       if (document.querySelector("#ecg-sheet.open")) return window.VitalArcCardio.closeSheet();

@@ -3252,3 +3252,70 @@ html[data-family="fresh"][data-ufuk] .ufuk-vm-locked-row {
     scroll-behavior: auto;
   }
 }
+
+/* v485 — Ortak onay penceresi (confirm-sheet.js): alttan açılan, Türkçe, temalı; window.confirm / prompt yerine. */
+#va-confirm {
+  position: fixed;
+  inset: auto 0 0 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 520px;
+  max-height: 90dvh;
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  padding: 28px 20px max(24px, env(safe-area-inset-bottom));
+  background: var(--sea-card, #16262f);
+  color: var(--sea-ink, #edf4f6);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.35);
+  transform: translateY(100%);
+  transition:
+    transform var(--ufuk-t-sheet, 320ms) var(--ufuk-ease-drawer, cubic-bezier(0.32, 0.72, 0, 1)),
+    overlay var(--ufuk-t-sheet, 320ms) allow-discrete,
+    display var(--ufuk-t-sheet, 320ms) allow-discrete;
+}
+#va-confirm[open] { transform: translateY(0); }
+@starting-style { #va-confirm[open] { transform: translateY(100%); } }
+#va-confirm::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  width: 38px;
+  height: 4px;
+  margin-left: -19px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sea-muted, #9eb3bc) 42%, transparent);
+}
+#va-confirm::backdrop {
+  background: rgba(7, 20, 29, 0);
+  transition: background-color 220ms ease-out, overlay 220ms allow-discrete, display 220ms allow-discrete;
+}
+#va-confirm[open]::backdrop { background: rgba(7, 20, 29, 0.55); }
+@starting-style { #va-confirm[open]::backdrop { background: rgba(7, 20, 29, 0); } }
+#va-confirm form { display: flex; flex-direction: column; gap: 12px; }
+#va-confirm h2 { margin: 0; font: 700 20px/1.3 "IBM Plex Sans", system-ui, sans-serif; color: var(--sea-ink, #edf4f6); }
+#va-confirm p { margin: 0; font: 400 15px/1.45 "IBM Plex Sans", system-ui, sans-serif; color: var(--sea-muted, #9eb3bc); white-space: pre-line; overflow-wrap: anywhere; }
+#va-confirm input {
+  font: 400 16px/1.3 "IBM Plex Sans", system-ui, sans-serif;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--sea-line, rgba(255, 255, 255, 0.12));
+  background: var(--sea-bg, #0c171d);
+  color: var(--sea-ink, #edf4f6);
+}
+#va-confirm input:focus { outline: 2px solid var(--sea-accent, #d4943a); outline-offset: 0; border-color: transparent; }
+#va-confirm button {
+  min-height: 50px;
+  border: 0;
+  border-radius: 14px;
+  font: 600 16px/1 "IBM Plex Sans", system-ui, sans-serif;
+  cursor: pointer;
+}
+#va-confirm #va-confirm-ok { margin-top: 4px; background: var(--sea-accent, #d4943a); color: var(--sea-bg, #0c171d); }
+#va-confirm #va-confirm-ok.is-danger { background: #d9454b; color: #fff; }
+#va-confirm #va-confirm-ok:disabled { opacity: 0.4; cursor: default; }
+#va-confirm #va-confirm-cancel { background: transparent; color: var(--sea-ink, #edf4f6); }
+#va-confirm button:focus-visible { outline: 2px solid var(--sea-accent, #d4943a); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  #va-confirm, #va-confirm::backdrop { transition: none; }
+}

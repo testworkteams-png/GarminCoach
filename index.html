@@ -3887,11 +3887,21 @@
     <button type="button" data-on-click="openDailyReportView()">Günlük raporu aç ›</button>
   </dialog>
   <dialog id="fh-detail" aria-labelledby="fh-title"></dialog>
+  <dialog id="va-confirm" aria-labelledby="va-confirm-title" aria-describedby="va-confirm-body">
+    <form>
+      <h2 id="va-confirm-title"></h2>
+      <p id="va-confirm-body"></p>
+      <input id="va-confirm-input" type="text" autocomplete="off" aria-labelledby="va-confirm-title" hidden />
+      <button type="submit" id="va-confirm-ok"></button>
+      <button type="button" id="va-confirm-cancel">Vazgeç</button>
+    </form>
+  </dialog>
   <script defer src="ufuk.js"></script>
   <script defer src="fresh.js"></script>
   <script defer src="fresh-health.js"></script>
   <script defer src="fresh-sport.js"></script>
   <script defer src="fresh-reminders.js"></script>
+  <script defer src="confirm-sheet.js"></script>
   <script defer src="app.js"></script>
 </body>
 </html>

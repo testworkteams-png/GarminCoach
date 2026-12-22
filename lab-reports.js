@@ -1017,7 +1017,7 @@
 
   async function removeReport(id) {
     if (!st.sb || !st.auth?.userId) return;
-    if (!id || !window.confirm("Bu tahlil raporu ve tüm değerleri silinsin mi?")) return;
+    if (!id || !(await VitalArcConfirm({ title: "Tahlil raporu silinsin mi?", body: "Rapor ve tüm değerleri silinir.", action: "Sil", danger: true }))) return;
     const { error } = await st.sb.from("lab_reports").delete().eq("id", id).eq("user_id", st.auth.userId);
     if (error) return toast("Silinemedi: " + error.message);
     st.reports = st.reports.filter((r) => r.id !== id);
@@ -1206,7 +1206,7 @@
     const previous = st.reports.filter(r => r.report_date === date).flatMap(r => r.results);
     const matches = rows.filter((r,i) => previous.some(x => x.test_name === r.name && Number(x.value) === r.value && x.unit === r.unit) ||
       rows.slice(0,i).some(x => x.name === r.name && x.value === r.value && x.unit === r.unit));
-    if (matches.length && !window.confirm("Aynı gün ve değerde olası tekrarlar · "+matches.map(r => r.name).join(", ")+". Yine de kaydedilsin mi?")) return;
+    if (matches.length && !(await VitalArcConfirm({ title: "Olası tekrar değerler", body: "Aynı gün ve değerde: " + matches.map(r => r.name).join(", ") + ". Yine de kaydedilsin mi?", action: "Yine de kaydet" }))) return;
     if (!rows.length) return toast("En az bir geçerli değer gerekli.");
     const btn = document.getElementById("lab-save-btn");
     if (btn) btn.disabled = true;

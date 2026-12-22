@@ -971,15 +971,15 @@
       rpc = () => sb.rpc("challenge_create", { p_name: name, p_consent: true });
     } else if (kind === "leave") {
       const note = group.is_owner && group.member_count > 1 ? " Kuruculuk gruptaki en eski üyeye geçer." : "";
-      if (!window.confirm(`"${group.name}" grubundan ayrılmak istiyor musun?${note}`)) return;
+      if (!(await VitalArcConfirm({ title: "Gruptan ayrılıyor musun?", body: `"${group.name}" grubundan ayrılırsın.${note}`, action: "Gruptan ayrıl", danger: true }))) return;
       rpc = () => sb.rpc("challenge_leave", { p_group: group.group_id });
     } else if (kind === "rename") {
-      const name = (window.prompt("Yeni grup adı", group.name) || "").trim();
+      const name = ((await VitalArcConfirm({ title: "Grup adı", body: "Gruptakilere yeni ad gösterilir.", action: "Kaydet", input: { value: group.name } })) || "").trim();
       if (!name || name === group.name) return;
       rpc = () => sb.rpc("challenge_rename", { p_group: group.group_id, p_name: name });
     } else if (kind === "goal") {
       if (goalLeft() < 1) return toast("Bu hafta hedefi 2 kez değiştirdin; Pazartesi yenilenir");
-      const raw = window.prompt(`Grubun adım hedefi (10.000–500.000). Bu hafta ${goalLeft()} değişiklik hakkın var; gruptakilere bildirim gider.`, String(goal()));
+      const raw = await VitalArcConfirm({ title: "Grubun adım hedefi", body: `10.000–500.000 adım. Bu hafta ${goalLeft()} değişiklik hakkın var; gruptakilere bildirim gider.`, action: "Hedefi kaydet", input: { value: String(goal()), inputmode: "numeric" } });
       if (raw == null) return;
       const val = Math.round(Number(String(raw).replace(/[^\d]/g, "")) / 1000) * 1000;
       if (!(val >= 10000 && val <= 500000)) return toast("Hedef 10.000 ile 500.000 adım arasında olmalı");
@@ -1046,7 +1046,7 @@
       render();
       return;
     } else if (kind === "end_round") {
-      if (!window.confirm("Mevcut mücadeleyi şimdi bitirmek istiyor musun? Mevcut sıralamaya göre sonuç kesinleşir.")) return;
+      if (!(await VitalArcConfirm({ title: "Mücadele şimdi bitsin mi?", body: "Mevcut sıralamaya göre sonuç kesinleşir.", action: "Mücadeleyi bitir", danger: true }))) return;
       rpc = async () => {
         try {
           const { data, error } = await sb.functions.invoke("garmin-coach-engine", {
@@ -1064,16 +1064,14 @@
     } else if (kind === "skip" || kind === "unskip") {
       rpc = () => sb.rpc("challenge_set_round_skip", { p_group: group.group_id, p_skip: kind === "skip" });
     } else if (kind === "newcode") {
-      if (!window.confirm("Yeni davet kodu oluşturulsun mu? Eski kod ve eski davet linkleri çalışmaz; gruptakiler etkilenmez.")) return;
+      if (!(await VitalArcConfirm({ title: "Yeni davet kodu oluşturulsun mu?", body: "Eski kod ve eski davet linkleri çalışmaz; gruptakiler etkilenmez.", action: "Yeni kod oluştur" }))) return;
       rpc = () => sb.rpc("challenge_new_code", { p_group: group.group_id });
     } else if (kind === "kick") {
       const who = btn?.getAttribute("data-ch-name") || "Bu üye";
-      if (!window.confirm(`${who} gruptan çıkarılsın mı? Kod ile yeniden katılabilir; istemiyorsan sonra kodu yenile.`)) return;
+      if (!(await VitalArcConfirm({ title: `${who} gruptan çıkarılsın mı?`, body: "Kod ile yeniden katılabilir; istemiyorsan sonra kodu yenile.", action: "Gruptan çıkar", danger: true }))) return;
       rpc = () => sb.rpc("challenge_kick", { p_group: group.group_id, p_ref: btn?.getAttribute("data-ch-ref") });
     } else if (kind === "delete") {
-      const typed = window.prompt(`Grup tüm üyeler için silinecek, kupalar dahil. Onaylamak için grup adını yaz:\n${group.name}`);
-      if (typed == null) return;
-      if (typed.trim() !== String(group.name).trim()) return toast("Grup adı eşleşmedi; silinmedi");
+      if (!(await VitalArcConfirm({ title: "Grup silinsin mi?", body: "Grup tüm üyeler için silinir, kupalar dahil. Onaylamak için grup adını yaz.", action: "Grubu sil", danger: true, requireText: group.name }))) return;
       rpc = () => sb.rpc("challenge_delete", { p_group: group.group_id });
     } else return;
     busy = true;

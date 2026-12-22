@@ -1553,7 +1553,7 @@
     const ms = Date.parse(measuredInput + (measuredInput?.length === 16 ? ":00" : "") + "+03:00");
     if (!Number.isFinite(ms) || ms > Date.now()) return toast("Ölçüm tarihini ve saatini kontrol et.");
     if (moduleState.records.some(r => Math.abs(Date.parse(r.measured_at)-ms) < 120000) &&
-        !window.confirm("Aynı zamana yakın bir tartı kaydı var. Ayrı ölçüm olarak eklensin mi?")) return;
+        !(await VitalArcConfirm({ title: "Yakın bir tartı kaydı var", body: "Bu saate çok yakın bir tartı kaydı zaten var. Ayrı ölçüm olarak eklensin mi?", action: "Ayrı ölçüm olarak ekle" }))) return;
     const measuredAtIso = new Date(ms).toISOString();
 
     const saveBtn = document.getElementById("btn-scale-save");
@@ -1596,7 +1596,7 @@
 
   async function deleteRecord(id) {
     if (!id || !moduleState.sbClient || !moduleState.auth?.userId) return;
-    if (!window.confirm("Ölçüm yalnız VitalArc’tan silinir. Silinsin mi?")) return;
+    if (!(await VitalArcConfirm({ title: "Ölçüm silinsin mi?", body: "Tartı ölçümü yalnız VitalArc’tan silinir.", action: "Sil", danger: true }))) return;
     try {
       const { error } = await moduleState.sbClient
         .from("body_composition")

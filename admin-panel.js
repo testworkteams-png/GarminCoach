@@ -1025,7 +1025,7 @@
       await navigator.clipboard.writeText(c);
       window.showToast?.("Kod kopyalandı.");
     } catch (_) {
-      window.prompt("Kodu kopyalayın:", c);
+      VitalArcConfirm({ title: "Kodu kopyalayın", action: "Kapat", cancel: "", input: { value: c, readonly: true } });
     }
   }
 
@@ -1052,7 +1052,7 @@
       return;
     }
     const who = _state.editingUser?.display_name || "kullanıcı";
-    if (!window.confirm(`"${title}" bildirimi ${who} adlı kullanıcıya gönderilsin mi?`)) return;
+    if (!(await VitalArcConfirm({ title: "Bildirim gönderilsin mi?", body: `"${title}" bildirimi ${who} adlı kullanıcıya gönderilir.`, action: "Gönder" }))) return;
     const btn = document.getElementById("btn-adm-send-notice");
     if (btn) btn.disabled = true;
     try {
@@ -1667,18 +1667,18 @@
       const row = (_state.fb || []).find((r) => r.id === id);
       if (row) Object.assign(row, item);
     } catch (e) {
-      window.alert(e?.message || "Sınıflanamadı.");
+      VitalArcConfirm({ title: "Sınıflanamadı", body: e?.message || "", action: "Kapat", cancel: "" });
     }
     if (_state.tab === "feedback") renderView();
   }
 
   async function fbDelete(ids, question) {
-    if (!ids.length || !window.confirm(question)) return;
+    if (!ids.length || !(await VitalArcConfirm({ title: question, action: "Sil", danger: true }))) return;
     try {
       await callApi({ action: "adminDeleteFeedback", feedback_ids: ids });
       _state.fb = (_state.fb || []).filter((r) => !ids.includes(r.id));
     } catch (e) {
-      window.alert(e?.message || "Silinemedi.");
+      VitalArcConfirm({ title: "Silinemedi", body: e?.message || "", action: "Kapat", cancel: "" });
     }
     if (_state.tab === "feedback") renderView();
   }
@@ -2145,7 +2145,7 @@
   }
 
   async function revokeInvite(inviteId) {
-    if (!window.confirm("Bu davet kodu iptal edilsin mi? Link artık çalışmayacak.")) return;
+    if (!(await VitalArcConfirm({ title: "Davet kodu iptal edilsin mi?", body: "Link artık çalışmayacak.", action: "Kodu iptal et", danger: true }))) return;
     try {
       await callApi({ action: "adminRevokeInvite", invite_id: inviteId });
       await loadOverview();
@@ -2160,7 +2160,7 @@
       await navigator.clipboard.writeText(url);
       window.showToast?.(`Davet linki kopyalandı (${code})`);
     } catch (_) {
-      window.prompt("Davet linkini kopyalayın:", url);
+      VitalArcConfirm({ title: "Davet linkini kopyalayın", action: "Kapat", cancel: "", input: { value: url, readonly: true } });
     }
   }
 
