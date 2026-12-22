@@ -170,8 +170,34 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           GarminThemeEngine.getLiveWeather = () => ({weather_code:code});
           VitalArcFresh.week([{...state.biometrics[0],readiness_score:score}]);
           check(header.dataset.phase===phase && scene.dataset.weather===weather && scene.dataset.energy===energy, "sahne "+phase);
-          check(scene.querySelector("svg") && (score!==null || !document.querySelector(".ufuk-ring")), "eksik puan");
+          check(VitalArcGlass && header.dataset.glass && (score!==null || !document.querySelector(".ufuk-ring")), "eksik puan");
         }
+        // v491 — Cam sahneleri: kod, gece ve rüzgâr eşlemesi; tema değişince yeniden çizim; damla yazıya girmez.
+        const painted = () => new Promise(done => requestAnimationFrame(() => setTimeout(done, 0)));
+        const glassTheme = document.documentElement.dataset.theme;
+        const visible = scene.getBoundingClientRect().width > 0;
+        for (const [hour,code,wind,theme,kind,tone] of [
+          [12,95,5,"classic","storm","dark"], [12,45,5,"classic","fog","dark"], [12,1,30,"classic","wind","dark"], [12,61,30,"classic","rain","dark"],
+          [22,63,5,"weather_sunny","nrain","dark"], [22,0,5,"classic","night","dark"], [12,63,5,"classic","rain","dark"], [12,63,5,"weather_sunny","rain","light"]
+        ]) {
+          document.documentElement.dataset.theme = theme;
+          getIstanbulHour = () => hour;
+          GarminThemeEngine.getLiveWeather = () => ({ weather_code: code, wind_kmh: wind });
+          const before = scene.querySelector("canvas");
+          VitalArcUfuk.update();
+          await painted();
+          check(header.dataset.glass === tone, "cam tonu " + kind);
+          if (!visible) continue;
+          const now = scene.querySelector("canvas");
+          check(now?.dataset.glass === kind && now !== before && scene.children.length === 1, "cam sahnesi " + kind);
+          VitalArcUfuk.update();
+          await painted();
+          check(scene.querySelector("canvas") === now, "aynı sahne yeniden çizilmez " + kind);
+        }
+        GarminThemeEngine.getLiveWeather = () => null;
+        VitalArcUfuk.update();
+        check(!header.dataset.glass && scene.querySelector("svg") && !scene.querySelector("canvas"), "hava verisi yokken görsel manzara");
+        document.documentElement.dataset.theme = glassTheme;
         GarminThemeEngine.isCalmMode = () => true;
         VitalArcUfuk.update();
         check(scene.classList.contains("still"), "efektler kapalı");
@@ -402,7 +428,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
     if (await page.locator(".ufuk-only:visible").count()) throw Error("Fresh içinde Ufuk ayarı");
     assert.equal(await page.locator("#ufuk-sleep").isVisible(),false);
     assert.equal(await page.locator("#home-readiness-hero #fresh-week").count(),1);
-    assert.equal(await page.locator("#ufuk-scene svg").count(),0);
+    assert.equal(await page.locator("#ufuk-scene :is(svg,canvas)").count(),0);
     assert.equal(await page.locator('#home-vitals-strip [data-vital="sleep"] rect').count(),0);
     await page.evaluate(() => {
       const find = (sel) => document.querySelector(sel);
@@ -907,7 +933,12 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         picker.querySelector('[data-ufuk-preset="rain"]').click();
         check(scene.dataset.land === "forest" && scene.dataset.weather === "rain" && header.dataset.phase === "evening", "118 yağmur sahnesi");
         check(localStorage.getItem("va_ufuk_scene_preset") === "rain", "118 yağmur kayıtlı");
+        for (const kind of ["snow","storm","fog","wind"]) {
+          picker.querySelector(`[data-ufuk-preset="${kind}"]`).click();
+          check(scene.dataset.weather === kind && header.dataset.glass, "118 " + kind + " sahnesi");
+        }
         picker.querySelector('[data-ufuk-preset="dark_lake"]').click();
+        check(!header.dataset.glass, "118 göl görsel manzara");
         check(scene.dataset.land === "lake" && header.dataset.phase === "night", "118 koyu göl sahnesi");
         picker.querySelector('[data-ufuk-preset="auto"]').click();
         check(localStorage.getItem("va_ufuk_scene_preset") === "auto", "118 otomatik sıfırlandı");

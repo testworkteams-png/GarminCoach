@@ -459,7 +459,22 @@ html[data-ufuk] #telemetry-ribbon:has(~ #tab-dashboard.active):has(#ufuk-context
 }
 html[data-ufuk] #telemetry-ribbon:has(~ #tab-dashboard.active) #ufuk-context[aria-expanded="false"] + #ufuk-horizon:not([hidden]) { display: block; padding-bottom: var(--ufuk-landscape); }
 #ufuk-scene { position: absolute; inset: 0; pointer-events:none; overflow:hidden; border-radius: 22px; z-index: 1; background: none; }
-#ufuk-scene svg { width:100%; height:100%; display:block; }
+#ufuk-scene :is(svg,canvas) { width:100%; height:100%; display:block; }
+/* v491 — Hava camın arkasından görünür (glass-scene.js). Sahne bütün şeridi kaplar; Sade üst panelde görsel manzara kalır. */
+html[data-ufuk] #telemetry-ribbon[data-glass]:not(.ribbon-compact):has(~ #tab-dashboard.active):has(#ufuk-context[aria-expanded="false"]) { --sky-scrim: none; }
+html[data-ufuk] #telemetry-ribbon[data-glass]:not(.ribbon-compact):has(~ #tab-dashboard.active):has(#ufuk-context[aria-expanded="false"])::before { background-image: none; }
+html[data-ufuk] #telemetry-ribbon[data-glass]:not(.ribbon-compact):has(~ #tab-dashboard.active) #ufuk-context[aria-expanded="false"] { z-index: 2; }
+html[data-ufuk] #telemetry-ribbon[data-glass]:not(.ribbon-compact) #ufuk-horizon { position: static; }
+html[data-ufuk][data-theme="weather_sunny"] #telemetry-ribbon[data-glass="light"]:not(.ribbon-compact) {
+  --sky: #d9e6ee; --sky-ink: #122834; --sky-accent: #0b6e68; --sky-shadow: none;
+}
+#ufuk-scene i { position: absolute; display: block; }
+.glass-bead {
+  width: 7px; height: 9px; border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%;
+  background: linear-gradient(180deg, rgba(8, 30, 38, .55), rgba(150, 190, 190, .4) 50%, rgba(240, 252, 250, .95)); box-shadow: 0 1px 2px rgba(0, 0, 0, .3);
+}
+.glass-trail { width: 2px; border-radius: 2px; transform-origin: top; background: linear-gradient(180deg, transparent, rgba(225, 245, 242, .38)); }
+.glass-flash { inset: 0; opacity: 0; background: radial-gradient(ellipse 60% 70% at 82% 90%, rgba(205, 228, 246, .55), transparent); }
 html[data-ufuk] #tab-dashboard #home-readiness-hero:has(#fresh-connect[hidden]) { display:none; }
 html[data-ufuk] #telemetry-ribbon.ribbon-compact #ufuk-scene { display:none; }
 html[data-ufuk] #telemetry-ribbon.ribbon-compact:has(~ #tab-dashboard.active):has(#ufuk-context[aria-expanded="false"])::before { opacity: 0.45; }
@@ -612,14 +627,9 @@ html[data-family="fresh"][data-ufuk] #home-today-steps :is(.plan-tools button,.u
   outline: none;
 }
 @keyframes ufuk-drift { to { transform:translateX(25px); } }
-@keyframes ufuk-fall { 0% { opacity:0; } 25%,75% { opacity:.82; } 100% { opacity:0; transform:translate(-6px,24px); } }
-#ufuk-scene .rain { opacity:.72; }
 @media (prefers-reduced-motion:no-preference) {
   #ufuk-scene.in-view:not(.still) .birds { animation:ufuk-drift 14s ease-in-out infinite alternate; }
-  #ufuk-scene.in-view:not(.still) :is(.snow,.rain) { animation:ufuk-fall 3s linear infinite; }
-  #ufuk-scene.in-view:not(.still) .rain { animation-duration:1.1s; }
 }
-html[data-ufuk] #telemetry-ribbon #ufuk-scene .layer-1 { animation-delay:-1.5s; }
 html[data-ufuk] #tab-dashboard #home-today-steps { padding:8px 14px 2px; }
 html[data-ufuk] #tab-dashboard #home-today-steps .ts-body { flex:1 1 120px; }
 html[data-ufuk] #home-today-steps .ufuk-action, #ufuk-water-add {
@@ -830,7 +840,7 @@ html[data-family="fresh"][data-ufuk] .hle-fresh button[data-hle-act="done"] {
     transition: background-color .18s ease-out, transform .14s ease-out;
   }
   html[data-ufuk] :is(.qa-tile,#fresh-menu button,.fh-grid button,.vital-tile):active { transform:scale(.985); }
-  html[data-ufuk] #ufuk-scene:not(.still) svg { animation:ufuk-arrive .55s ease-out; }
+  html[data-ufuk] #ufuk-scene:not(.still) :is(svg,canvas) { animation:ufuk-arrive .55s ease-out; }
 }
 @keyframes ufuk-arrive { from { opacity:0; } to { opacity:1; } }
 
@@ -2221,9 +2231,11 @@ html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="dark_lake"] {
 html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="dawn"] {
   background: url("./vendor/ufuk-dawn.webp") center/cover no-repeat;
 }
-html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="rain"] {
-  background: url("./vendor/ufuk-rain.webp") center/cover no-repeat;
-}
+html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="rain"] { background: linear-gradient(135deg, #7fb7a4, #0b2a31 55%, #0c7277); }
+html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="snow"] { background: linear-gradient(180deg, #2f5069 45%, #eaf2f7 75%); }
+html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="storm"] { background: linear-gradient(135deg, #0a1822 50%, #8fb2cc); }
+html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="fog"] { background: linear-gradient(180deg, #33474f, #a9bcc0); }
+html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="wind"] { background: linear-gradient(100deg, #17333f, #7da3a2 60%, #1d3f4b); }
 /* Horizon (D) — mini çubuklar ve durum kartı dokunuşları */
 html[data-family="fresh"][data-ufuk] .ufuk-sync-bar {
   height: 7px; border-radius: 999px; background: var(--sea-bg); overflow: hidden;

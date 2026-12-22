@@ -18,7 +18,11 @@ window.VitalArcUfuk = (() => {
     lake: { label: "Göl", note: "Sakin gündüz gölü", land: "lake", phase: "day", weather: "clear" },
     dark_lake: { label: "Koyu göl", note: "Gece gölü ve yıldızlar", land: "lake", phase: "night", weather: "clear" },
     dawn: { label: "Şafak", note: "Sabah ışığında kıyı", land: "coast", phase: "morning", weather: "clear" },
-    rain: { label: "Yağmur", note: "Akşam ormanında yağmur", land: "forest", phase: "evening", weather: "rain" }
+    rain: { label: "Yağmur", note: "Camda duran yağmur damlaları", land: "forest", phase: "evening", weather: "rain" },
+    snow: { label: "Kar", note: "Camda kırağı, altta biriken kar", land: "forest", phase: "day", weather: "snow" },
+    storm: { label: "Fırtına", note: "Sık ve yatık damlalar", land: "coast", phase: "day", weather: "storm" },
+    fog: { label: "Sis", note: "Buğulu cam ve ince izler", land: "forest", phase: "day", weather: "fog" },
+    wind: { label: "Rüzgâr", note: "Yana sürüklenen damlacıklar", land: "coast", phase: "day", weather: "wind" }
   };
   let timer, lastKey, recordDay, score, lastRows;
   const edit = document.getElementById("ufuk-edit");
@@ -382,6 +386,7 @@ window.VitalArcUfuk = (() => {
   }
   const observer = new IntersectionObserver(([entry]) => {
     scene.classList.toggle("in-view", entry.isIntersecting);
+    VitalArcGlass.motion();
   });
 
   function activate(on) {
@@ -391,7 +396,9 @@ window.VitalArcUfuk = (() => {
     observer.disconnect();
     lastKey = recordDay = score = lastRows = null;
     scene.replaceChildren();
+    VitalArcGlass.clear();
     if (!on) {
+      delete header.dataset.glass;
       if (week.parentElement === horizon) document.getElementById("home-readiness-hero").prepend(week);
       delete header.dataset.phase;
       delete header.dataset.backdrop;
@@ -418,36 +425,42 @@ window.VitalArcUfuk = (() => {
   function backdropKey(phase, weather, preset) {
     if (preset === "dark_lake") return "night";
     if (preset === "dawn") return "dawn";
-    if (preset === "rain") return "rain";
     if (preset === "lake") return "day";
-    if (phase === "night") return "night";
-    if (weather === "rain") return "rain";
+    if (weather === "rain" || weather === "storm") return "rain";
     if (weather === "snow") return "snow";
-    if (weather === "cloudy") return "cloudy";
+    if (phase === "night") return "night";
+    if (weather === "cloudy" || weather === "fog" || weather === "wind") return "cloudy";
     if (phase === "morning") return "dawn";
     if (phase === "evening") return "evening";
     return "day";
   }
 
-  // Sinematik atmosfer görselinin üzerine yalnız hafif hava hareketi katmanı çizer.
-  function artwork(_land, weather, phase) {
+  // Hava kodu ve rüzgârdan camın sahnesi; rüzgâr eşiği hava çubuğundaki "Rüzgarlı" etiketiyle aynı.
+  function weatherOf(live) {
+    const code = Number(live?.weather_code ?? NaN);
+    if (!Number.isFinite(code)) return "unknown";
+    if (code >= 95) return "storm";
+    if (code >= 71 && code <= 77 || code === 85 || code === 86) return "snow";
+    if (code >= 51) return "rain";
+    if (code === 45 || code === 48) return "fog";
+    if (Number(live.wind_kmh ?? live.wind_speed_10m ?? 0) >= 25) return "wind";
+    return code >= 2 ? "cloudy" : "clear";
+  }
+
+  // Çisenti seyrek, sağanak sık damla.
+  const rainAmount = code => [51,53,55,56,57,61,66,80].includes(code) ? .6 : [65,67,82].includes(code) ? 1.4 : 1;
+
+  // Göl, koyu göl ve şafak seçimleri ile hava verisi yokken görsel manzara kalır; üstüne yalnız yıldız veya kuş çizilir.
+  function artwork(weather, phase) {
     let seed = 5;
     const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    const repeat = (count, fn) => Array.from({ length: count }, fn).join("");
     const night = phase === "night";
-    const rain = weather === "rain", snow = weather === "snow";
-    const drops = !rain && !snow ? "" : repeat(2, (_, i) => `<g class="${weather} layer-${i}">${repeat(42, () => {
-      const x = Math.round(rand() * 440), y = Math.round(rand() * 165) - 35;
-      return rain
-        ? `<path d="M${x} ${y}l-3 10" stroke="rgba(214,238,255,.55)" stroke-width="1"/>`
-        : `<circle fill="rgba(255,255,255,.68)" cx="${x}" cy="${y}" r="${rand() > 0.5 ? 1 : 1.8}"/>`;
-    })}</g>`);
-    const stars = night && weather === "clear" ? repeat(22, () =>
-      `<circle cx="${Math.round(rand() * 412)}" cy="${Math.round(rand() * 62)}" r="${rand() > 0.7 ? 1 : .7}" fill="rgba(255,255,255,.55)"/>`) : "";
+    const stars = night && weather === "clear" ? Array.from({ length: 22 }, () =>
+      `<circle cx="${Math.round(rand() * 412)}" cy="${Math.round(rand() * 62)}" r="${rand() > 0.7 ? 1 : .7}" fill="rgba(255,255,255,.55)"/>`).join("") : "";
     const birds = !night && weather === "clear"
       ? '<path class="birds" d="M292 34q4-2 8 2 3-4 8-4m14-8q3 0 5 2 2-3 6-3" stroke="rgba(255,255,255,.28)" stroke-width="1" fill="none"/>'
       : "";
-    return `<svg viewBox="0 0 412 126" preserveAspectRatio="xMidYMid slice" focusable="false">${stars}${birds}${drops}</svg>`;
+    return `<svg viewBox="0 0 412 126" preserveAspectRatio="xMidYMid slice" focusable="false">${stars}${birds}</svg>`;
   }
 
   function update() {
@@ -466,9 +479,8 @@ window.VitalArcUfuk = (() => {
     const preset = getPreset();
     const fixed = preset !== "auto" ? PRESETS[preset] : null;
     const phase = fixed ? fixed.phase : (hour < 6 || hour >= 20 ? "night" : hour < 10 ? "morning" : hour < 17 ? "day" : "evening");
-    const code = Number(GarminThemeEngine.getLiveWeather()?.weather_code ?? NaN);
-    const weather = fixed ? fixed.weather : (!Number.isFinite(code) ? "unknown" : (code>=71 && code<=77 || code===85 || code===86) ? "snow" :
-      code>=51 ? "rain" : code>=2 ? "cloudy" : "clear");
+    const live = GarminThemeEngine.getLiveWeather();
+    const weather = fixed ? fixed.weather : weatherOf(live);
     const land = fixed ? fixed.land : ["lake","coast","forest"][Math.floor(Date.parse(date)/86400000)%3];
     const energy = score == null ? "neutral" : score>=80 ? "high" : score>=60 ? "balanced" : "low";
     const backdrop = backdropKey(phase, weather, preset);
@@ -477,11 +489,23 @@ window.VitalArcUfuk = (() => {
     header.dataset.energy = energy;
     scene.dataset.energy = energy;
     scene.dataset.weather = weather;
+    scene.dataset.land = land;
+    if (weather !== "unknown" && !["lake","dark_lake","dawn"].includes(preset)) {
+      const night = phase === "night";
+      const light = !night && document.documentElement.dataset.theme === "weather_sunny";
+      const kind = night && weather === "rain" ? "nrain" : night && weather === "clear" ? "night" : weather;
+      header.dataset.glass = light ? "light" : "dark";
+      lastKey = null;
+      VitalArcGlass.show(scene, { kind, light, phase, amount: fixed ? 1 : rainAmount(Number(live?.weather_code)) });
+      VitalArcGlass.motion();
+      return;
+    }
+    delete header.dataset.glass;
     const key = [preset,phase,land,weather,backdrop].join("-");
     if (key === lastKey) return;
     lastKey = key;
-    scene.dataset.land = land;
-    scene.innerHTML = artwork(land,weather,phase);
+    VitalArcGlass.clear();
+    scene.innerHTML = artwork(weather,phase);
   }
 
   function render(today, rows) {
