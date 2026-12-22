@@ -373,7 +373,9 @@ html[data-theme="weather_sunny"] :is(#measure-detail:is([data-view="hr"],[data-v
 .fm-pulse.paired strong { font-size:1.4rem; }
 
 #fm-metric::backdrop { background: #07141dcc; }
+#fm-metric > h2 { margin-top: 20px; }
 #fm-metric > strong { font-size: 2rem; }
+.fm-tone { margin-left: 6px; color: var(--sea-muted); }
 .fm-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); margin-block: 24px; }
 .fm-days button { display: grid; align-content: end; justify-items: center; gap: 10px; min-height: 140px; background: transparent; color: inherit; border: 0; border-radius: 16px; padding: 10px 0; }
 .fm-days i { background: var(--sea-blue); width: 10px; border-radius: 8px; }

@@ -143,6 +143,7 @@ module.exports = async function (page) {
     const metric = document.querySelector("#fm-metric");
     check(metric.open && metric.querySelectorAll("[data-day]").length === 7,"Ölçüm haftası");
     check(/^\d{2}\.\d{2}\.\d{4}$/.test(metric.querySelector("h2 + p").textContent) && [...metric.querySelectorAll("[data-day]")].every(b => /^\d{2}\.\d{2}\.\d{4} · /.test(b.getAttribute("aria-label"))),"v524 özet tarihi gün.ay.yıl");
+    check(!metric.querySelector("h2").textContent.includes(",") && parseFloat(getComputedStyle(metric.querySelector("h2")).marginTop) >= 16,"v526 özet başlığı "+metric.querySelector("h2").textContent);
     metric.querySelector('[data-day="3"]').click();
     check(metric.textContent.includes("Veri bekleniyor"),"Eksik gün");
     await GarminLabs.initForUser(state.auth,null);

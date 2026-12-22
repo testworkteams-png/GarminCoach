@@ -707,7 +707,12 @@ window.VitalArcFresh = (() => {
 
     const unit = showResp ? " nefes/dk" : {sleep:"",hrv:" ms",hr:" bpm",resp_spo2:" %",today_live:" adım"}[key] || "";
     const format = v => !Number.isFinite(v) ? "—" : key === "sleep" ? fmtSleepHoursCompact(v) : arNum(v,Number.isInteger(v) ? 0 : 1)+unit;
-    const label = showResp ? "Uykuda solunum" : tile.querySelector(".vital-tile-lbl").textContent;
+    const lblEl = tile.querySelector(".vital-tile-lbl").cloneNode(true);
+    const toneEl = lblEl.querySelector(".sr-only");
+    toneEl?.remove();
+    const label = showResp ? "Uykuda solunum" : lblEl.textContent;
+    // Durum sözcüğü yalnız karttaki (en son) güne aittir; başka gün seçilince gösterilmez.
+    const tone = showResp ? "" : (toneEl?.textContent || "").replace(/^, /,"");
     function draw(index) {
       const reference = values.slice(0,index).filter(Number.isFinite);
       const average = reference.reduce((a,b)=>a+b,0)/reference.length;
@@ -719,7 +724,7 @@ window.VitalArcFresh = (() => {
       const stages = key === "sleep" ? [["Derin",row?.deep_sleep_seconds],["REM",row?.rem_sleep_seconds],["Hafif",row?.light_sleep_seconds]]
         .filter(([,v]) => Number.isFinite(v)).map(([name,v]) => `<p>${name} · ${format(v)}</p>`).join("") : "";
       metric.innerHTML = `<button type="button" class="btn" data-back>‹ Bugün</button>
-        <h2>${escapeHtml(label)}</h2><p>${fmtDateDmy(dates[index])}</p><strong>${format(values[index])}</strong>
+        <h2>${escapeHtml(label)}</h2><p>${fmtDateDmy(dates[index])}</p><strong>${format(values[index])}</strong>${tone && index === latestIndex ? ` <span class="fm-tone">${escapeHtml(tone)}</span>` : ""}
         <p>${values[index] == null ? "Veri bekleniyor" : "Kaynak · "+escapeHtml(source === "all" ? "Health Connect" : source || "Belirtilmemiş")}</p>
         ${field === "steps" && index === 6 ? `<p>Bugünkü hedef · ${arNum(getUserGoals().steps)} adım</p>` : ""}
         <div class="fm-days">${dates.map((d,i) => `<button data-day="${i}" aria-pressed="${index === i}" aria-label="${fmtDateDmy(d)} · ${format(values[i])}">
