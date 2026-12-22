@@ -787,6 +787,14 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         check(gap < 3, "v520 uzun satırda ok değerin yanında kalır " + gap);
         meta.textContent = was;
       }
+      {
+        const day = state.biometrics[1], rawWas = day.raw_payload;
+        day.raw_payload = { ...rawWas, telemetry_extra: { ...rawWas?.telemetry_extra, floors: { ascended: 1.6, goal: 10 } } };
+        renderDashboard();
+        const closing = document.querySelector('#home-bars-acc-body .home-bar-row[data-metric="steps"]')?.textContent || "";
+        check(closing.includes("1,6 kat"), "v521 dünün kat sayısı virgüllü " + closing);
+        day.raw_payload = rawWas; renderDashboard();
+      }
       const hbVal = document.querySelector("#home-bars-acc-body .home-bar-value strong");
       if (hbVal) {
         const hbf = getComputedStyle(hbVal).fontFamily;

@@ -1291,7 +1291,7 @@
   function fmtSize(bytes) {
     const b = Number(bytes || 0);
     if (!b) return "";
-    return b >= 1024 * 1024 ? `${(b / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
+    return b >= 1024 * 1024 ? `${(b / (1024 * 1024)).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
   }
 
   function stopProgressTimer() {

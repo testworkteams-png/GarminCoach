@@ -1399,8 +1399,8 @@ function renderSleepDebtAndBedtime(targetId = "sleep-debt-box", variant = "", ro
   }
   box.innerHTML = `
     <div>
-      ${VitalArcFresh.icon("sleep")} <strong>7G Uyku Ort:</strong> <span class="mono">${avgH.toFixed(1)} sa</span> ·
-      <strong>Uyku Borcu:</strong> <span class="mono" style="color:${statusClr};">${netDebtH.toFixed(1)} sa</span>
+      ${VitalArcFresh.icon("sleep")} <strong>7G Uyku Ort:</strong> <span class="mono">${arNum(avgH, 1)} sa</span> ·
+      <strong>Uyku Borcu:</strong> <span class="mono" style="color:${statusClr};">${sleepDurShort(netDebtH * 3600)}</span>
       <span class="card-sub">(Hedef ${String(targetH).replace(".", ",")} sa/gece)</span>
     </div>
     <span class="badge ${netDebtH >= 4 ? "badge-warn" : "badge-ok"} mono">🌙 En Geç Yatış: ${bedtime}</span>
@@ -2191,7 +2191,7 @@ function renderHomeLiveCockpit(latest) {
             val: closingSteps == null ? "Adım verisi yok" : `${closingSteps.toLocaleString("tr-TR")} adım`,
             meta: [
               closingTotalKcal != null ? `${Number(closingTotalKcal).toLocaleString("tr-TR")} kcal` : "-- kcal",
-              caps.floors !== false && closingFloors != null ? `${closingFloors} kat` : null,
+              caps.floors !== false && closingFloors != null ? `${String(closingFloors).replace(".", ",")} kat` : null,
               closingStepPct == null ? null : `Hedef %${closingStepPct}`,
             ].filter(Boolean).join(" · "),
             pct: closingStepPct == null ? 0 : clampPct(closingStepPct, 8, 100),
@@ -3860,7 +3860,7 @@ function renderAcwrAndEf() {
   }
 
   if (acwrBadge) {
-    acwrBadge.textContent = `ACWR ${acwr.toFixed(2)} · ${acwrStatus}`;
+    acwrBadge.textContent = `ACWR ${arNum(acwr, 2)} · ${acwrStatus}`;
     acwrBadge.className = `badge ${acwrCls} mono`;
   }
 
@@ -3876,10 +3876,10 @@ function renderAcwrAndEf() {
   strip.innerHTML = `
     <div class="card">
       <div class="kpi-label">ACWR (Akut : Kronik Yük Oranı)</div>
-      <div class="kpi-value mono" style="color:${acwrColor};">${acwr.toFixed(2)}</div>
+      <div class="kpi-value mono" style="color:${acwrColor};">${arNum(acwr, 2)}</div>
       <div class="card-sub">7G Akut Yük: <strong class="mono">${Math.round(acute7)}</strong> · Haftalık Baz: <strong class="mono">${Math.round(chronicWeekly)}</strong> (${observedDays}G)</div>
       <div class="bar-track mt-16"><div class="bar-fill" style="width:${Math.min(100, Math.round((acwr / 1.8) * 100))}%; background:${acwrColor};"></div></div>
-      <div class="card-sub" style="margin-top:6px;">Hedef bölge: <strong>0.80 – 1.30</strong></div>
+      <div class="card-sub" style="margin-top:6px;">Hedef bölge: <strong>0,80 – 1,30</strong></div>
     </div>
     <div class="card">
       <div class="kpi-label">Aerobik Verimlilik (Ef = Hız/Nabız)</div>
@@ -5847,8 +5847,8 @@ function renderLabMoveSlide(latest, rows) {
         ? [
             {
               label: "Çıkılan Kat & Rakım",
-              val: `${fl.ascended ?? 0} / ${fl.goal ?? 10} Kat`,
-              sub: `İniş ${fl.descended ?? 0} · +${fl.meters_up ?? 0} m · Rakım ${fl.altitude_m ?? "--"} m`,
+              val: `${String(fl.ascended ?? 0).replace(".", ",")} / ${fl.goal ?? 10} Kat`,
+              sub: `İniş ${fl.descended ?? 0} · +${fl.meters_up ?? 0} m · Rakım ${fl.altitude_m ?? "--"} m`.replace(/\./g, ","),
               color: "#a78bfa",
             },
           ]
@@ -6658,7 +6658,7 @@ function renderCardiacDriftAndClimb(act, hrSeries, elevArr, gainM) {
     </div>
     <div class="wk-drift-cell">
       <div class="wk-kpi-lbl">Tempo &amp; tırmanış</div>
-      <div class="wk-kpi-val mono">${paceMinKm.toFixed(1)} dk/km</div>
+      <div class="wk-kpi-val mono">${arNum(paceMinKm, 1)} dk/km</div>
       <div class="card-sub">+${Math.round(gainM || 0)} m toplam tırmanış</div>
     </div>
   `;

@@ -1,7 +1,7 @@
 (function () {
   const DEFAULT_REPO_URL = "https://github.com/testworkteams-png/GarminCoach";
   const DISMISS_STORAGE_KEY = "vitalarc_update_dismiss_v1";
-  const WEB_BUILD_VERSION = "v520";
+  const WEB_BUILD_VERSION = "v521";
   const LAST_APK_KEY = "vitalarc_last_apk_code_v1";
   const SILENT_ASKED_KEY = "vitalarc_silent_scheduled_v1";
   window.__VITALARC_SW_VERSION = WEB_BUILD_VERSION;
@@ -40,7 +40,7 @@
   function formatMb(bytes) {
     const n = Number(bytes || 0);
     if (!(n > 0)) return "";
-    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+    return `${(n / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
   }
 
   function getInstalledInfo() {

@@ -984,11 +984,11 @@
       .map((r) => {
 
         const metrics = [
-          r.weight_kg != null ? `<strong>${Number(r.weight_kg).toFixed(1)} kg</strong>` : null,
-          r.body_fat_pct != null ? `Yağ %${Number(r.body_fat_pct).toFixed(1)}` : null,
-          r.muscle_mass_kg != null ? `Kas ${Number(r.muscle_mass_kg).toFixed(1)} kg` : null,
+          r.weight_kg != null ? `<strong>${fmtTr(r.weight_kg, 1)} kg</strong>` : null,
+          r.body_fat_pct != null ? `Yağ %${fmtTr(r.body_fat_pct, 1)}` : null,
+          r.muscle_mass_kg != null ? `Kas ${fmtTr(r.muscle_mass_kg, 1)} kg` : null,
           r.visceral_fat != null ? `İç Yağ ${Number(r.visceral_fat).toFixed(0)}` : null,
-          r.bmi != null ? `VKİ ${Number(r.bmi).toFixed(1)}` : null,
+          r.bmi != null ? `VKİ ${fmtTr(r.bmi, 1)}` : null,
         ].filter(Boolean);
 
         return `
