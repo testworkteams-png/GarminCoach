@@ -24,6 +24,13 @@ const db = {from(table) {
     maybeSingle(){if(found.length===1) rows.splice(rows.indexOf(found[0]),1);return {data:found[0]};}
   };
 }};
+const planSrc = src.slice(src.indexOf("const DAY_PLAN_KINDS"),src.indexOf("function yerelHaftalikProgramOlustur("));
+const {cleanDayPlan,recentWorkoutsForPlan} = new Function(stripTypeScriptTypes(planSrc)+"return {cleanDayPlan,recentWorkoutsForPlan};")();
+assert.deepEqual(cleanDayPlan({kind:" Run ",minutes:"33",why:"Dün  dinlendin."}),{kind:"run",minutes:35,why:"Dün dinlendin."});
+assert.deepEqual(cleanDayPlan({kind:"rest",minutes:40,why:"Dinlen."}),{kind:"rest",minutes:0,why:"Dinlen."});
+assert.equal(cleanDayPlan({kind:"run",minutes:500,why:"x"}).minutes,60);
+for (const bad of [null,"run",{},{kind:"box",minutes:30,why:"x"},{kind:"run",minutes:5,why:"x"},{kind:"run",minutes:30},{kind:"run",minutes:30,why:"x".repeat(141)}]) assert.equal(cleanDayPlan(bad),null);
+assert.deepEqual(recentWorkoutsForPlan([{start_time_local:"2025-01-01T23:30:00+03:00",duration_seconds:1810,activity_type:"running",avg_hr:140},{duration_seconds:60}],"2025-01-02"),[{days_ago:1,type:"running",min:30,avg_hr:140}]);
 (async()=>{
   const entry = {action:"logFreshWorkout",activity_type:"strength_training",duration_min:30,start_time_local:"2025-01-01T00:10:00+03:00",total_sets:3};
   const member = await run({...entry,user_id:"test"},db,"free","other");

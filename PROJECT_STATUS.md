@@ -1238,6 +1238,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **22 Aralık 2026 · `garmin-coach-engine` sabah hedefi (dal `edge/sabah-hedefi`, sunucuya yayımlanmadı; Edge v145)** — Sabah yorumu aynı YZ çağrısında `ai_daily_brief.plan` `{kind, minutes, why}` da üretir; isteme son 12 antrenman ve haftalık aktif hedef eklendi. Biçimi `cleanDayPlan` denetler, geçersiz plan düşer. Koçun uyku borcu seçilen uyku hedefini kullanır. Canlı web v486 yeni alanı okumaz; beta v533 "Bugünün hedefi" kartında kullanır. Web, SQL ve zamanlayıcı değişikliği yok. Yayın: `main` onayından sonra ayrı Mac onayıyla `npm run release:edge -- --function garmin-coach-engine`. Geri alma: önceki `main` commit'indeki dosyayla yeniden yayın.
 - **22 Aralık 2026 · Beta v486** — Mücadele pistindeki işaretler listeyle aynı sırada; tur başında çizginin gerisine düşmez.
 - **22 Aralık 2026 · Canlı v485** — sistem onay/giriş pencereleri yerine Türkçe, temalı ortak alt pencere (`confirm-sheet.js`).
 - **22 Aralık 2026 · Canlı v484 + APK v1.0.77** — APK durum ve gezinme çubukları temaya uyar (`VitalArcApp.setSystemBars`).
