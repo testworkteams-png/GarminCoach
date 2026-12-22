@@ -3387,3 +3387,54 @@ html[data-ufuk] #toast .toast-action {
   html[data-ufuk] #toast, html[data-ufuk] #toast.show { transition: none; transform: none; }
   html[data-ufuk] #toast[data-type="progress"] .toast-ico { animation: none; }
 }
+
+/* v488 — Yükleme iskeleti (skeleton.js): yer tutucu metin yerine içeriğin şeklinde soluk çubuk.
+   İlk 300 ms görünmez (hızlı veride yanıp sönmez); hafif parıltı, hareketi azaltta durağan. */
+html[data-ufuk] .va-skel {
+  color: transparent !important;
+  border-color: transparent !important;
+  background: color-mix(in srgb, var(--sea-line) 85%, transparent) !important;
+  background-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--sea-ink) 7%, transparent) 50%, transparent 100%) !important;
+  background-size: 200% 100% !important;
+  border-radius: 8px;
+  min-height: 0.9em;
+  width: var(--skel-w, auto);
+  max-width: 100%;
+  user-select: none;
+  animation: vaSkelIn 160ms ease 300ms both, vaSkelShimmer 1.4s ease-in-out 300ms infinite;
+}
+html[data-ufuk] span.va-skel { display: inline-block; min-width: var(--skel-w, 3em); }
+html[data-ufuk] .va-skel *, html[data-ufuk] .va-skel::before, html[data-ufuk] .va-skel::after { visibility: hidden; }
+html[data-ufuk] .va-skel-fail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--sea-muted);
+}
+html[data-ufuk] .va-skel-retry {
+  flex: none;
+  min-height: 40px;
+  margin: -8px -8px -8px 0;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--sea-accent);
+  font: 600 14px/1 "IBM Plex Sans", system-ui, sans-serif;
+  cursor: pointer;
+}
+html[data-ufuk] .va-skel-list { display: flex; flex-direction: column; gap: 14px; padding: 6px 0; }
+html[data-ufuk] .va-skel-row { display: flex; align-items: center; gap: 12px; }
+html[data-ufuk] .va-skel-row .va-skel-dot { width: 26px; min-width: 26px; height: 26px; border-radius: 50%; }
+html[data-ufuk] .va-skel-row .va-skel-col { flex: 1; display: flex; flex-direction: column; gap: 7px; }
+html[data-ufuk] .va-skel-row .va-skel-col .va-skel { height: 12px; width: 62%; }
+html[data-ufuk] .va-skel-row .va-skel-col .va-skel-sub { height: 9px; width: 36%; }
+html[data-ufuk] .va-skel-row:nth-child(2n) .va-skel-col .va-skel:first-child { width: 48%; }
+html[data-ufuk] .va-skel-row:nth-child(3n) .va-skel-col .va-skel:first-child { width: 70%; }
+html[data-ufuk] .va-skel-row .va-skel-val { width: 56px; min-width: 56px; height: 14px; }
+html[data-ufuk] .va-skel-days .va-skel { display: block; min-width: 0; width: auto; height: 34px; margin: 2px; }
+@keyframes vaSkelIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vaSkelShimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-ufuk] .va-skel { animation: vaSkelIn 1ms linear 300ms both; }
+}

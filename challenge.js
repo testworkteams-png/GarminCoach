@@ -388,7 +388,7 @@
   }
 
   function daysHtml(ref) {
-    if (!(ref in daysCache)) return `<div class="ch-days"><span class="ch-muted">Yükleniyor…</span></div>`;
+    if (!(ref in daysCache)) return `<div class="ch-days va-skel-days" role="status" aria-label="Yükleniyor">${'<span class="va-skel"></span>'.repeat(7)}</div>`;
     const list = daysCache[ref];
     if (!list) return `<div class="ch-days"><span class="ch-muted">Günlük adımlar yüklenemedi.</span></div>`;
     const todayIso = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
@@ -858,7 +858,7 @@
       return;
     }
     if (!loaded) {
-      el.innerHTML = `<p class="ch-note">Yükleniyor…</p>`;
+      el.innerHTML = window.VitalArcSkeleton?.rows?.(5) || `<p class="ch-note">Yükleniyor…</p>`;
       return;
     }
     el.innerHTML = errMsg ? `<p class="ch-note">${esc(errMsg)}</p>${button("retry","Tekrar dene")}`
