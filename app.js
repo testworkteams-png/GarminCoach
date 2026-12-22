@@ -1821,12 +1821,36 @@ function renderHomeLiveCockpit(latest) {
   const closingTotalKcal = closingMet.total_kcal ?? null;
   const closingFloors = closingFl.ascended;
 
-  const renderBarRow = (row) => `
-    <button type="button" class="home-bar-row" data-on-click="focusHomeMetric('${escapeHtml(row.key)}',this)">
+  // v489 — Ölçümlerim: her satır kendi ölçüm rengini taşır (data-metric → CSS --mx); durum rengi yalnız "izle/düşük"
+  // olduğunda değerin önünde küçük nokta olarak görünür; değerin yanında 7 günlük ortalamaya göre renksiz fark.
+  const TREND_FIELD = { sleep: ["sleep_score", nightRec], hrv: ["hrv_nightly_avg", nightRec], hr: ["rhr", nightRec], today_live: ["steps", latest], stress: ["stress_avg", latest] };
+  const barTrend = (key) => {
+    const [field, rec] = TREND_FIELD[key] || [];
+    if (!field || rec?.[field] == null) return "";
+    const cur = Number(rec[field]);
+    const i = allBio.indexOf(rec);
+    const past = allBio.slice(i + 1, i + 8).filter((r) => r?.[field] != null).map((r) => Number(r[field])).filter(Number.isFinite);
+    if (!Number.isFinite(cur) || past.length < 3) return "";
+    const raw = cur - past.reduce((a, b) => a + b, 0) / past.length;
+    const diff = field === "steps" ? Math.round(raw / 100) * 100 : Math.round(raw);
+    if (!diff) return "";
+    const txt = Math.abs(diff).toLocaleString("tr-TR");
+    return `<span class="home-bar-trend" title="Son ${past.length} günün ortalamasına göre ${diff > 0 ? "+" : "−"}${txt}">${diff > 0 ? "↑" : "↓"} ${txt}</span>`;
+  };
+  const TONE_KEYS = new Set(["sleep", "hrv", "bb", "bp", "ecg"]);
+  const barTone = (row) => {
+    if (!TONE_KEYS.has(row.key)) return "";
+    const c = String(row.color || "").toLowerCase();
+    return c === "#cc584c" ? "low" : c === "#d4943a" || c === "#f59e0b" ? "watch" : "";
+  };
+  const renderBarRow = (row) => {
+    const tone = barTone(row);
+    return `
+    <button type="button" class="home-bar-row" data-metric="${escapeHtml(row.key)}"${tone ? ` data-tone="${tone}"` : ""} data-on-click="focusHomeMetric('${escapeHtml(row.key)}',this)">
       <div class="home-bar-head">
-        <span class="home-bar-label">${renderDashIcon(row.key)}${escapeHtml(row.label)}</span>
+        <span class="home-bar-label"><span class="home-bar-ic" aria-hidden="true">${renderDashIcon(row.key)}</span>${escapeHtml(row.label)}</span>
         <span class="home-bar-value">
-          <strong class="mono">${escapeHtml(row.val)}</strong>
+          ${tone ? '<span class="home-bar-dot" aria-hidden="true"></span>' : ""}<strong class="mono">${escapeHtml(row.val)}</strong>${barTrend(row.key)}
           ${row.meta ? ` <span class="home-bar-meta">(${escapeHtml(row.meta)})</span>` : ""}
           <span class="home-bar-chevron" aria-hidden="true">›</span>
         </span>
@@ -1835,6 +1859,7 @@ function renderHomeLiveCockpit(latest) {
         <div class="home-bar-fill" style="width:${row.pct}%; background:${row.color};"></div>
       </div>
     </button>`;
+  };
 
   const sleepColor =
     sleepScore == null

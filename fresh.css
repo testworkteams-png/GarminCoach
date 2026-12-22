@@ -1685,8 +1685,50 @@ html[data-family="fresh"] #tab-dashboard #home-bars-acc-body .home-bar-label {
   min-width: 0;
 }
 html[data-family="fresh"] #tab-dashboard #home-bars-acc-body .home-bar-label svg {
-  color: var(--sea-accent);
+  color: var(--mx, var(--sea-accent));
   flex-shrink: 0;
+}
+/* v489 — Ölçümlerim ölçüm renkleri: ikon zemini + çubuk aynı tonda; durum yalnız "izle/düşük" noktasıyla. */
+html[data-family="fresh"] #tab-dashboard #home-bars-acc-body {
+  --mx-blue: #9cb4f5; --mx-pink: #f397a2; --mx-green: #6ee0a8; --mx-amber: #ebb36c;
+  --mx-coral: #f0a77a; --mx-sky: #8fd3f4; --mx-violet: #b9a8e6;
+}
+html[data-family="fresh"][data-theme="weather_sunny"] #tab-dashboard #home-bars-acc-body {
+  --mx-blue: #465d9c; --mx-pink: #c05262; --mx-green: #16855a; --mx-amber: #b06724;
+  --mx-coral: #b5562a; --mx-sky: #1f6f96; --mx-violet: #745b98;
+}
+#home-bars-acc-body .home-bar-row[data-metric="sleep"] { --mx: var(--mx-blue); }
+#home-bars-acc-body .home-bar-row:is([data-metric="hrv"]) { --mx: var(--sea-accent); }
+#home-bars-acc-body .home-bar-row:is([data-metric="hr"],[data-metric="hr_live"],[data-metric="ecg"]) { --mx: var(--mx-pink); }
+#home-bars-acc-body .home-bar-row:is([data-metric="today_live"],[data-metric="steps"],[data-metric="fitness_age"]) { --mx: var(--mx-green); }
+#home-bars-acc-body .home-bar-row:is([data-metric="bb"],[data-metric="endurance"]) { --mx: var(--mx-amber); }
+#home-bars-acc-body .home-bar-row[data-metric="stress"] { --mx: var(--mx-coral); }
+#home-bars-acc-body .home-bar-row:is([data-metric="resp_spo2"],[data-metric="vo2"],[data-metric="floors"]) { --mx: var(--mx-sky); }
+#home-bars-acc-body .home-bar-row[data-metric="bp"] { --mx: var(--mx-violet); }
+html[data-family="fresh"] #tab-dashboard #home-bars-acc-body .home-bar-ic {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--mx, var(--sea-accent)) 16%, transparent);
+}
+html[data-family="fresh"] #tab-dashboard #home-bars-acc-body .home-bar-dot {
+  align-self: center;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--f-lvl-2);
+}
+html[data-family="fresh"] #tab-dashboard #home-bars-acc-body .home-bar-row[data-tone="low"] .home-bar-dot {
+  background: var(--f-lvl-4);
+}
+html[data-family="fresh"] #tab-dashboard #home-bars-acc-body .home-bar-trend {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--sea-muted);
+  white-space: nowrap;
 }
 html[data-family="fresh"] #tab-dashboard #home-bars-acc-body .home-bar-value {
   font-family: "IBM Plex Sans", sans-serif;
@@ -1726,13 +1768,7 @@ html[data-family="fresh"][data-theme="weather_sunny"] #tab-dashboard #home-bars-
   background: var(--sea-line);
 }
 html[data-family="fresh"] #tab-dashboard #home-bars-acc-body .home-bar-fill {
-  background: linear-gradient(90deg, #137fb6, #03a597) !important;
-}
-html[data-family="fresh"] #tab-dashboard #home-bars-acc-body .home-bar-fill[style*="#d4943a"] {
-  background: var(--f-lvl-2) !important;
-}
-html[data-family="fresh"] #tab-dashboard #home-bars-acc-body .home-bar-fill[style*="#cc584c"] {
-  background: var(--f-lvl-4) !important;
+  background: var(--mx, var(--sea-accent)) !important;
 }
 html[data-family="fresh"] #tab-dashboard #home-bars-acc-body .home-bar-fill[style*="#6e6c64"] {
   background: var(--sea-muted) !important;

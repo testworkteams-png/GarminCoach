@@ -24,6 +24,11 @@ module.exports = async (page, owner) => {
     VitalArcPlan.initForUser({plan_tier:"pro"},state.auth);
     renderDashboard();
     toggleHomeBarsAccordion(true);
+    const bar = key=>q(`#home-bars-acc-body .home-bar-row[data-metric="${key}"]`);
+    const fillColor = key=>getComputedStyle(bar(key).querySelector(".home-bar-fill")).backgroundColor;
+    check(bar("hr").querySelector(".home-bar-trend")?.textContent==="↓ 4","Ölçümlerim nabız eğilimi");
+    check(fillColor("hr")!==fillColor("today_live") && fillColor("hr")===getComputedStyle(bar("hr").querySelector(".home-bar-ic svg")).color,"Ölçümlerim ölçüm rengi");
+    check(!bar("hr").dataset.tone && !bar("hr").querySelector(".home-bar-dot"),"Ölçümlerim sessiz durum");
     state.activities=[{activity_name:"Örnek",activity_type:"running",distance_meters:6000,duration_seconds:1800,avg_hr:125,start_time_local:today+"T10:00:00"}];
     const row = key=>[...document.querySelectorAll(".home-bar-row")].find(el=>el.dataset.onClick.includes("'"+key+"'")).click();
     const chart = ()=>Chart.getChart(d.querySelector("[data-measure]:not([hidden]) canvas"));
