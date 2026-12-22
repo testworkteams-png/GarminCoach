@@ -1581,7 +1581,6 @@ html[data-family="fresh"] .wk-detail-adaptive[data-sport-mode="cardio"] #wk-spli
 #fr-info:not(:empty), #fr-motion:not(:empty), #fr-next:not(:empty) { display:grid; gap:8px; padding:14px; margin:8px 0; border-radius:14px; background:var(--sea-mint); }
 #fr-options progress { width:100%; height:10px; accent-color:var(--sea-accent); }
 #fr-options :is(#fr-info,#fr-motion) p { margin:0; }
-html[data-family="fresh"] #scale-reminder-options:has(select:disabled) select { display:none; }
 
 /* Fresh · Haftalık sağlık ayrıntıları ve öne çıkan sonuçlar */
 #fh-detail .fh-calendar { gap: 2px; }

@@ -6,6 +6,8 @@
  *    sürerken genel hatırlatıcı kurulmaz (planın kendi hatırlatıcıları var).
  *  - Erken yat: bugünün uykusu 6 saatten kısa ya da uyku puanı 60'ın altındaysa bu akşam tek bildirim.
  * id blokları: tansiyon 304200–304229, erken yat 304300.
+ * v541 — Tansiyon takvimi (sıklık, saatler) ve tartı planı tek kayıttadır: care() (aşağıda "Takip takvimi"). Bu
+ *  depodaki bp_m/bp_e/bp_days yalnız eski sürüme dönülürse diye yazılan kopyadır; bp_on ve bed_* burada geçerlidir.
  * v236 — Aynı ekrandaki bildirim türü anahtarları (`data-notif-pref`): athlete_settings.notif_prefs (jsonb) — sunucu
  * kapalı türün push'unu göndermez (workout, reports, health, new_reading).
  */
@@ -19,7 +21,7 @@
   const DEFAULTS = { bp_on: false, bp_m: "08:00", bp_e: "21:00", bp_days: "daily", bed_on: false, bed_time: "22:45" };
   const PLAN_WEEKDAYS = new Set([1, 3, 5]); // Pzt, Çar, Cum
 
-  const deps = { getAuth: () => null, getBiometrics: () => [], todayIso: () => "", getSettings: () => null, sb: null, toast: null };
+  const deps = { getAuth: () => state.auth, getBiometrics: () => [], todayIso: () => getIstanbulTodayIso(), getSettings: () => state.settings, sb: null, toast: null };
   let _listener = false;
 
   const ln = () => window.Capacitor?.Plugins?.LocalNotifications || null;
@@ -182,14 +184,16 @@
   // ---- Ayarlar satırları ----
   function renderForm() {
     const p = load();
+    const bp = care().bp;
     const set = (id, v, prop = "value") => {
       const el = document.getElementById(id);
       if (el) el[prop] = v;
     };
     set("toggle-bp-reminder", p.bp_on, "checked");
-    set("inp-bp-rem-m", p.bp_m);
-    set("inp-bp-rem-e", p.bp_e);
-    set("inp-bp-rem-days", p.bp_days);
+    set("inp-bp-rem-m", bp.m);
+    set("inp-bp-rem-e", bp.e);
+    set("bp-freq", bp.interval ? String(bp.interval) : bp.days);
+    set("bp-freq", false, "disabled");
     set("toggle-bed-reminder", p.bed_on, "checked");
     set("inp-bed-time", p.bed_time);
     document.getElementById("bp-reminder-options")?.classList.toggle("is-off", !p.bp_on);
@@ -226,7 +230,8 @@
   // ---- Takip takvimi (v528) ----
   // "Bugünün planı" kartı her cihazda aynı takvimi göstersin diye doktor ölçüm planı, tansiyon ve tartı günleri
   // athlete_settings.notif_prefs.care içinde de tutulur: { plan|bp|scale: { at, v } }, parça başına yeni olan geçerlidir.
-  // Bildirimler cihaza bağlı kalır: başka cihazdan gelen doktor planı `remote` işaretlidir, bu telefonda alarm kurmaz.
+  // v541 — Tansiyon ve tartı bildirimleri, ayar ekranı ve kart aynı kaydı okur (tek doğru kaynak).
+  // Tansiyon anahtarı ve doktor planı bildirimi cihaza bağlı kalır: başka cihazdan gelen doktor planı `remote` işaretlidir, bu telefonda alarm kurmaz.
   const CARE_PARTS = ["plan", "bp", "scale"];
   const careKey = () => `vitalarc_care_${uid()}`;
   const freshPrefs = () => {
@@ -267,7 +272,20 @@
   }
   function care() {
     const c = newerCare(careStore(), deps.getSettings?.()?.notif_prefs?.care);
-    return Object.fromEntries(CARE_PARTS.map((k) => [k, c[k] ? c[k].v : localCare(k)]));
+    const out = Object.fromEntries(CARE_PARTS.map((k) => [k, c[k] ? c[k].v : localCare(k)]));
+    if (load().bp_on) out.bp = { ...out.bp, on: true }; // bu telefonda çalıyorsa kartta da görünür
+    return out;
+  }
+  // v540 ve öncesi kendi depolarını okur; eski sürüme dönülürse seçim kaybolmasın diye kopya yazılır.
+  function mirrorCare() {
+    const { bp, scale } = care();
+    save({ ...load(), bp_m: bp.m, bp_e: bp.e, bp_days: bp.days });
+    try {
+      localStorage.setItem(`va_fresh_reminders_${uid()}`, JSON.stringify({
+        ...freshPrefs(), interval: String(bp.interval || 0), anchor: bp.anchor || undefined,
+        scale: scale.scale, period: scale.period, start: scale.start || undefined, days: scale.days,
+      }));
+    } catch (_) {}
   }
 
   let _carePush = Promise.resolve();
@@ -289,11 +307,13 @@
       .catch(() => {}); // yazılamazsa sonraki açılışta yeniden denenir (yerel kayıt daha yeni)
     return _carePush;
   }
-  function saveCare(part) {
+  function saveCare(part, patch) {
     if (!uid()) return _carePush;
+    const v = patch ? { ...care()[part], ...patch } : localCare(part);
     try {
-      localStorage.setItem(careKey(), JSON.stringify({ ...careStore(), [part]: { at: Date.now(), v: localCare(part) } }));
+      localStorage.setItem(careKey(), JSON.stringify({ ...careStore(), [part]: { at: Date.now(), v } }));
     } catch (_) {}
+    if (patch) mirrorCare();
     window.VitalArcTodaySteps?.render?.();
     return pushCare();
   }
@@ -310,23 +330,22 @@
     try {
       localStorage.setItem(careKey(), JSON.stringify(merged));
     } catch (_) {}
+    if (merged.bp || merged.scale) mirrorCare();
     if (CARE_PARTS.some((k) => (merged[k]?.at || 0) > (server[k]?.at || 0))) pushCare();
     window.VitalArcTodaySteps?.render?.();
   }
 
   function onFormChange(field) {
-    const v = (id) => document.getElementById(id);
-    const p = {
-      ...load(),
-      bp_on: Boolean(v("toggle-bp-reminder")?.checked),
-      bp_m: v("inp-bp-rem-m")?.value || DEFAULTS.bp_m,
-      bp_e: v("inp-bp-rem-e")?.value || DEFAULTS.bp_e,
-      bp_days: v("inp-bp-rem-days")?.value === "3pw" ? "3pw" : "daily",
-      bed_on: Boolean(v("toggle-bed-reminder")?.checked),
-      bed_time: v("inp-bed-time")?.value || DEFAULTS.bed_time,
-    };
-    save(p);
-    if (String(field?.id || "").includes("bp-")) saveCare("bp");
+    const { id, value, checked } = field;
+    // Yalnız değişen alan yazılır; başka cihazdan gelen saat ve sıklık ekrandaki eski değerle ezilmez.
+    if (id === "toggle-bp-reminder") {
+      save({ ...load(), bp_on: checked });
+      saveCare("bp", { on: checked });
+    } else if (id === "inp-bp-rem-m") saveCare("bp", { m: value || DEFAULTS.bp_m });
+    else if (id === "inp-bp-rem-e") saveCare("bp", { e: value || DEFAULTS.bp_e });
+    else if (id === "bp-freq") saveCare("bp", Number(value) ? { interval: Number(value), anchor: deps.todayIso() } : { interval: 0, days: value });
+    else if (id === "toggle-bed-reminder") save({ ...load(), bed_on: checked });
+    else save({ ...load(), bed_time: value || DEFAULTS.bed_time });
     renderForm();
     sync();
   }
@@ -361,9 +380,9 @@
 
   function init(next) {
     Object.assign(deps, next || {});
+    syncCare();
     renderForm();
     renderNotifPrefs();
-    syncCare();
     sync();
   }
 

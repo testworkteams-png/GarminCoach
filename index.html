@@ -1960,22 +1960,22 @@
                 </div>
                 <div data-st-page="rem-scale" class="toggle-row" id="scale-reminder-options">
                   <div class="st-toggle-copy">
-                    <div class="st-toggle-title">Periyot ve saat</div>
-                    <div class="st-toggle-sub">Hatırlatma aralığı ve bildirim saati</div>
+                    <div class="st-toggle-title">Sıklık ve saat</div>
+                    <div class="st-toggle-sub">Hangi günler tartılacağın ve bildirim saati</div>
                   </div>
                   <div class="st-inline-controls">
-                    <select id="inp-weigh-interval" class="time-input-compact" data-on-change="saveScaleSettings()" aria-label="Tartılma Periyodu">
-                      <option value="2">Her 2 günde bir</option>
-                      <option value="3" selected>Her 3 günde bir</option>
-                      <option value="5">Her 5 günde bir</option>
-                      <option value="7">Her 7 günde bir</option>
+                    <select id="scale-freq" class="time-input-compact" aria-label="Tartılma sıklığı" disabled>
+                      <option value="auto:2">Son tartıdan 2 gün sonra</option>
+                      <option value="auto:3" selected>Son tartıdan 3 gün sonra</option>
+                      <option value="auto:5">Son tartıdan 5 gün sonra</option>
+                      <option value="auto:7">Son tartıdan 7 gün sonra</option>
+                      <option value="days">Haftanın seçili günleri</option>
+                      <option value="period">Başlangıçtan itibaren düzenli</option>
                     </select>
                     <input type="time" id="inp-weigh-time" class="time-input-compact mono" value="08:00" data-on-change="saveScaleSettings()" aria-label="Tartılma Saati" />
                   </div>
                 </div>
                 <div class="fresh-only fm-card" id="fr-scale-card" data-st-page="rem-scale">
-                  <b>Tartı · bu cihaz</b>
-                  <label>Plan<select id="fr-scale"><option value="auto">Yukarıdaki ölçüm aralığı</option><option value="days">Haftanın günleri</option><option value="period">Başlangıçtan itibaren</option></select></label>
                   <div id="fr-custom" hidden>
                     <label>Başlangıç<input type="date" id="fr-start"></label>
                     <label id="fr-period-row">Kaç günde bir<input type="number" min="1" max="14" id="fr-period"></label>
@@ -1995,13 +1995,16 @@
                 </div>
                 <div data-st-page="rem-bp" class="toggle-row" id="bp-reminder-options">
                   <div class="st-toggle-copy">
-                    <div class="st-toggle-title">Gün ve saat</div>
+                    <div class="st-toggle-title">Sıklık ve saat</div>
                     <div class="st-toggle-sub">Ölçüm günleri, sabah ve akşam saati</div>
                   </div>
                   <div class="st-inline-controls">
-                    <select id="inp-bp-rem-days" class="time-input-compact" data-rem-field aria-label="Tansiyon ölçüm günleri">
+                    <select id="bp-freq" class="time-input-compact" data-rem-field aria-label="Tansiyon ölçüm sıklığı" disabled>
                       <option value="daily">Her gün</option>
                       <option value="3pw">Haftada 3 gün (Pzt, Çar, Cum)</option>
+                      <option value="2">2 günde bir</option><option value="3">3 günde bir</option>
+                      <option value="4">4 günde bir</option><option value="5">5 günde bir</option>
+                      <option value="6">6 günde bir</option><option value="7">Haftada bir</option>
                     </select>
                     <input type="time" id="inp-bp-rem-m" class="time-input-compact mono" value="08:00" data-rem-field aria-label="Sabah ölçüm saati" />
                     <input type="time" id="inp-bp-rem-e" class="time-input-compact mono" value="21:00" data-rem-field aria-label="Akşam ölçüm saati" />
@@ -2017,11 +2020,7 @@
                     <span class="toggle-slider"></span>
                   </label>
                 </div>
-                <div class="fresh-only fm-card" id="fr-options" data-st-page="rem-bp rem-water rem-move">
-                  <label data-st-page="rem-bp">Tansiyon sıklığı<select id="fr-interval"><option value="0">Yukarıdaki günler</option>
-                    <option value="2">2 günde bir</option><option value="3">3 günde bir</option>
-                    <option value="4">4 günde bir</option><option value="5">5 günde bir</option>
-                    <option value="6">6 günde bir</option><option value="7">Haftada bir</option></select></label>
+                <div class="fresh-only fm-card" id="fr-options" data-st-page="rem-water rem-move">
                   <label data-st-page="rem-water">Su bildirimi<input type="checkbox" id="fr-water-on"></label>
                   <div id="fr-water-cfg" data-st-page="rem-water">
                     <label>Su · VitalArc<select id="fr-water"><option value="0">Kapalı</option>
@@ -2438,7 +2437,9 @@
           </div>
         </div>
         <!-- v538 — Güncelleme anında önbellekteki eski betikler bu öğeleri arar; bir sonraki canlı yayından sonra silinebilir. -->
-        <div hidden><i id="ufuk-notifications"></i><button type="button" id="fa-weather"></button><i id="fa-delete-row"></i></div>
+        <div hidden><i id="ufuk-notifications"></i><button type="button" id="fa-weather"></button><i id="fa-delete-row"></i>
+          <!-- v541 — önbellekteki v540 betikleri bu alanları arar; sonraki canlı yayından sonra silinebilir. -->
+          <input type="hidden" id="inp-weigh-interval" /><input type="hidden" id="inp-bp-rem-days" /><input type="hidden" id="fr-interval" /><input type="hidden" id="fr-scale" /></div>
       </section>
 
       <!-- TAB 6: VÜCUT (HONOR SCALE 2) -->

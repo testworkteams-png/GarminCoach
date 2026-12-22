@@ -138,7 +138,7 @@
     const reports = [pref("workout"), pref("reports")].filter(Boolean).length;
     const active = [on("toggle-bp-reminder"), on("fr-water-on"), on("fr-move"), on("toggle-weigh-reminder"), on("toggle-daily-notif"),
       ...["health", "new_reading", "challenge", "workout", "reports"].map(pref)].filter(Boolean).length;
-    const days = document.querySelector("#inp-weigh-interval option:checked")?.value;
+    const weigh = val("scale-freq").split(":")[1];
     const plan = window.VitalArcPlan;
     const values = {
       connections: txt("pill-sync-time"),
@@ -150,7 +150,7 @@
       "rem-bp": on("toggle-bp-reminder") ? val("inp-bp-rem-m") + " · " + val("inp-bp-rem-e") : "Kapalı",
       "rem-water": onOff(on("fr-water-on")),
       "rem-move": on("fr-move") ? val("fr-clock") : "Kapalı",
-      "rem-scale": !on("toggle-weigh-reminder") ? "Kapalı" : val("fr-scale") === "auto" ? days + " günde bir" : "Açık",
+      "rem-scale": !on("toggle-weigh-reminder") ? "Kapalı" : weigh ? weigh + " günde bir" : "Açık",
       "health-alerts": onOff(pref("health")),
       morning: on("toggle-daily-notif") ? val("inp-notif-time") : "Kapalı",
       reports: reports === 1 ? "1 açık" : onOff(reports),

@@ -330,7 +330,7 @@ html[data-ufuk] #accessory-body { padding: 16px; }
 html[data-ufuk] #tab-settings #bg-loc-block .toggle-row { padding: 12px; }
 html[data-ufuk] #st-devices .hh-row-name { font-weight: 700; font-size: .875rem; }
 html[data-ufuk] #scale-reminder-card .fm-card { margin: 0; border: 0; border-radius: 0; padding: 8px 18px; }
-html[data-ufuk] #fr-options label { border-top: 0; }
+html[data-ufuk] :is(#fr-options label, #fr-custom > label:first-child) { border-top: 0; }
 html[data-ufuk] #tab-settings :is(.st-rows .quick-action-item,.me-dev-row):not(.st-page-off) ~ :is(.quick-action-item,.me-dev-row),
 html[data-ufuk] #tab-settings .st-rows + .toggle-list { border-top: 1px solid var(--sea-line); }
 html[data-ufuk] #tab-settings .st-group:has(> .st-rows > #ufuk-delete-options.hidden),
@@ -2455,7 +2455,7 @@ html[data-family="fresh"][data-ufuk] .ufuk-morning-tile span {
 html[data-family="fresh"][data-ufuk] .ufuk-morning-tile strong {
   font: 600 clamp(.9rem, 3.8vw, 1.05rem)/1.2 var(--font-display); color: var(--sea-ink); overflow-wrap: anywhere;
 }
-html[data-family="fresh"][data-ufuk] #fr-days {
+html[data-family="fresh"][data-ufuk] #fr-days:not([hidden]) {
   display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin-top: 8px;
 }
 html[data-family="fresh"][data-ufuk] #fr-days button {

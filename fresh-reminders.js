@@ -5,7 +5,8 @@ window.FreshReminders = (() => {
   const status = document.getElementById("fr-status");
   const info = document.getElementById("fr-info");
   const field = key => document.getElementById("fr-"+key);
-  const fields = ["interval","water","time","move","clock","scale","period","start"];
+  const fields = ["water","time","move","clock"];
+  const freq = document.getElementById("scale-freq");
   field("days").innerHTML = ["Pzt","Sal","Çar","Per","Cum","Cmt","Paz"].map((label,i) =>
     `<button type="button" class="btn" data-weekday="${(i+1)%7}">${label}</button>`).join("");
   const enabled = () => window.VitalArcFresh?.active();
@@ -23,8 +24,13 @@ window.FreshReminders = (() => {
   const medRepeat = document.getElementById("fr-med-repeat");
   let generation = 0, chain = Promise.resolve(), listening = false;
   function prefs() {
-    return {scale:"auto",period:"3",start:today(),days:[1,3,5],interval:"0",water:"0",waterLast:"auto",time:"10:00",move:false,clock:"18:00",...JSON.parse(localStorage.getItem(storage()) || "{}")};
+    return {water:"0",waterLast:"auto",time:"10:00",move:false,clock:"18:00",...JSON.parse(localStorage.getItem(storage()) || "{}")};
   }
+  // v541 — Tartı planı ve tansiyon sıklığı VitalArcReminders.care() içinde; bu depoda yalnız su, hareket ve ilaç tekrarı geçerli.
+  const scalePlan = () => {
+    const c = VitalArcReminders.care().scale;
+    return {...c,start:c.start || today()};
+  };
   function movement(clock) {
     const rec = state.biometrics?.find(r=>r.log_date===today());
     const updated = Date.parse(rec?.updated_at);
@@ -94,21 +100,21 @@ window.FreshReminders = (() => {
     return done;
   }
   function tasks(day) {
-    const result = [], p = prefs(), bp = VitalArcReminders.load(), plan = VitalArcBpDoctor.loadPlan();
+    const result = [], p = prefs(), bp = VitalArcReminders.care().bp, bpOn = VitalArcReminders.load().bp_on, plan = VitalArcBpDoctor.loadPlan();
     const add = (kind,time,label,version="",id="") => {
       const ms = at(day,time);
       if (Number.isFinite(ms)) result.push({kind,time,ms,label,id,key:JSON.stringify([kind,ms,id,version])});
     };
     const inPlan = plan && !plan.remote && day>=plan.start && day<shiftIsoDate(plan.start,7);
-    const regular = Number(p.interval) ? (Date.parse(day)-Date.parse(p.anchor))/86400000 % Number(p.interval) === 0 :
-      bp.bp_days!=="3pw" || [1,3,5].includes(new Date(day).getUTCDay());
-    if (!state.bpLoadError && (inPlan || bp.bp_on && regular)) {
+    const regular = bp.interval ? (Date.parse(day)-Date.parse(bp.anchor))/86400000 % bp.interval === 0 :
+      bp.days!=="3pw" || [1,3,5].includes(new Date(day).getUTCDay());
+    if (!state.bpLoadError && (inPlan || bpOn && regular)) {
       const slots = VitalArcCardio.getBpLogs().filter(r=>Number.isFinite(Date.parse(r.measured_at)))
         .map(r=>VitalArcBpDoctor.slotOf(Date.parse(r.measured_at)));
       for (const slot of ["M","E"]) {
         if (slots.some(s=>s.day===day && s.slot===slot)) continue;
-        const t = slot==="M" ? (inPlan?plan.m:bp.bp_m) : (inPlan?plan.e:bp.bp_e);
-        add("bp",t,slot==="M"?"Sabah tansiyon ölçümü":"Akşam tansiyon ölçümü",inPlan?plan.created:[p.interval,bp.bp_days,p.anchor],slot);
+        const t = slot==="M" ? (inPlan?plan.m:bp.m) : (inPlan?plan.e:bp.e);
+        add("bp",t,slot==="M"?"Sabah tansiyon ölçümü":"Akşam tansiyon ölçümü",inPlan?plan.created:[String(bp.interval || 0),bp.days,bp.anchor],slot);
       }
     }
     if (GarminMeds.loaded()) {
@@ -120,7 +126,7 @@ window.FreshReminders = (() => {
     if (scale && scale.weigh_in_reminder_enabled===true) {
       const last = getIstanbulIsoForDate(GarminBodyScale.getRecords()[0]?.measured_at);
       const interval = Math.max(1,Number(scale.weigh_in_interval_days || 3));
-      if (weighDay(day,p,last,interval)) add("scale",(scale.weigh_in_reminder_time || "08:00").slice(0,5),"Tartıl",interval);
+      if (weighDay(day,scalePlan(),last,interval)) add("scale",(scale.weigh_in_reminder_time || "08:00").slice(0,5),"Tartıl",interval);
     }
     if (day===today()) {
       const last = state.lastWaterAt || 0;
@@ -239,23 +245,25 @@ window.FreshReminders = (() => {
     }
   });
   function render() {
-    const p = prefs();
+    const p = prefs(), plan = scalePlan();
     medRepeat.checked = p.medRepeat===true;
     medRepeat.closest(".toggle-row").classList.toggle("hidden",typeof native()?.setMedRepeat!=="function");
     for (const f of fields) document.getElementById("fr-"+f)[f==="move"?"checked":"value"] = p[f];
-    document.getElementById("inp-bp-rem-days").disabled = !!Number(p.interval);
-    document.getElementById("inp-weigh-interval").disabled=p.scale!=="auto";
-    field("custom").hidden = p.scale==="auto";
-    field("period-row").hidden = p.scale!=="period";
-    field("days").hidden = p.scale!=="days";
-    for (const btn of field("days").children) btn.setAttribute("aria-pressed",String(p.days.includes(Number(btn.dataset.weekday))));
+    field("period").value = plan.period;
+    field("start").value = plan.start;
+    field("custom").hidden = plan.scale==="auto";
+    field("period-row").hidden = plan.scale!=="period";
+    field("days").hidden = plan.scale!=="days";
+    for (const btn of field("days").children) btn.setAttribute("aria-pressed",String(plan.days.includes(Number(btn.dataset.weekday))));
     const scale = GarminBodyScale.reminderSettings();
+    freq.disabled = !scale;
+    freq.value = plan.scale==="auto" ? "auto:"+(scale?.weigh_in_interval_days || 3) : plan.scale;
     const measured = getIstanbulIsoForDate(GarminBodyScale.getRecords()[0]?.measured_at);
     const time = (scale?.weigh_in_reminder_time || "08:00").slice(0,5);
-    let day = p.scale!=="auto" && p.start>today() ? p.start : today();
+    let day = plan.scale!=="auto" && plan.start>today() ? plan.start : today();
     const on = Boolean(scale && scale.weigh_in_reminder_enabled===true);
     if (on) for (let i=0;i<15;i++,day=shiftIsoDate(day,1)) {
-      if (at(day,time)>Date.now() && weighDay(day,p,measured,scale.weigh_in_interval_days || 3)) break;
+      if (at(day,time)>Date.now() && weighDay(day,plan,measured,scale.weigh_in_interval_days || 3)) break;
     }
     field("next").textContent = !scale ? "Tartı verisi bekleniyor" : !on ? "Tartı hatırlatması kapalı" :
       "Sıradaki tartı · "+fmtDateDmy(day)+" · "+time+(day>=shiftIsoDate(today(),14) ? " · 14 günlük planın dışında" : "");
@@ -299,12 +307,13 @@ window.FreshReminders = (() => {
   function onAction(ev) {
     const btn = ev.target.closest("button");
     if (!enabled() || !btn) return;
-    const p = prefs();
     if (btn.dataset.weekday!=null) {
-      const d = Number(btn.dataset.weekday);
-      if (p.days.includes(d) && p.days.length===1) return showToast("En az bir gün seç.");
-      p.days = p.days.includes(d) ? p.days.filter(i=>i!==d) : [...p.days,d];
-    } else if (btn===field("mute")) p.mute = p.mute===today() ? "" : today();
+      const d = Number(btn.dataset.weekday), {days} = scalePlan();
+      if (days.includes(d) && days.length===1) return showToast("En az bir gün seç.");
+      return saveScale({days:days.includes(d) ? days.filter(i=>i!==d) : [...days,d]});
+    }
+    const p = prefs();
+    if (btn===field("mute")) p.mute = p.mute===today() ? "" : today();
     else if (btn===field("later")) {
       const next = waterTime(p,state.lastWaterAt || 0);
       if (!next) return render();
@@ -312,12 +321,22 @@ window.FreshReminders = (() => {
       if (getIstanbulIsoForDate(p.later)!==today()) return render();
     } else return;
     localStorage.setItem(storage(),JSON.stringify(p));
-    if (btn.dataset.weekday!=null) VitalArcReminders.saveCare("scale");
     sync();
+  }
+  function saveScale(patch) {
+    VitalArcReminders.saveCare("scale",{...scalePlan(),...patch});
+    sync();
+  }
+  // Tek seçim: "auto:N" son tartıdan N gün sonra (aralık user_settings'te), "days" seçili günler, "period" sabit aralık.
+  async function onFreq() {
+    const [scale,days] = freq.value.split(":"), auth = state.auth;
+    if (days && Number(days)!==Number(GarminBodyScale.reminderSettings().weigh_in_interval_days) && !await saveScaleSettings(Number(days))) return render();
+    if (auth===state.auth) saveScale({scale});
   }
   function onChange(ev) {
     if (!enabled()) return;
     if (ev.target.type!=="checkbox" && (!ev.target.value || !ev.target.checkValidity())) return render();
+    if (ev.target===field("start") || ev.target===field("period")) return saveScale({[ev.target.id.slice(3)]:ev.target.value});
     const p = prefs();
     for (const f of fields) p[f]=document.getElementById("fr-"+f)[f==="move"?"checked":"value"];
     if (ev.target.id==="fr-water-on") {
@@ -328,10 +347,7 @@ window.FreshReminders = (() => {
       if (p.water!=="0") p.waterLast = p.water;
       delete p.later;
     } else if (ev.target.id==="fr-time") delete p.later;
-    if (ev.target.id==="fr-interval") p.anchor=today();
     localStorage.setItem(storage(),JSON.stringify(p));
-    if (ev.target.id==="fr-interval") VitalArcReminders.saveCare("bp");
-    if (["fr-scale","fr-period","fr-start"].includes(ev.target.id)) VitalArcReminders.saveCare("scale");
     sync();
   }
   medRepeat.addEventListener("change",()=>{
@@ -339,6 +355,7 @@ window.FreshReminders = (() => {
     localStorage.setItem(storage(),JSON.stringify({...prefs(),medRepeat:medRepeat.checked}));
     sync();
   });
+  freq.addEventListener("change",onFreq);
   options.forEach(card=>{
     card.addEventListener("click",onAction);
     card.addEventListener("change",onChange);
@@ -411,8 +428,6 @@ window.FreshReminders = (() => {
     generation++;
     sheet.close();
     sheet.replaceChildren();
-    document.getElementById("inp-bp-rem-days").disabled=false;
-    document.getElementById("inp-weigh-interval").disabled=false;
     field("next").textContent=field("motion").textContent=info.textContent=status.textContent="";
     const L = plugin();
     if (nativeFresh()) native().scheduleFreshReminders("[]");

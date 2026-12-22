@@ -1434,9 +1434,41 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
             VitalArcReminders.init(deps);
             await settle();
             check(!VitalArcBpDoctor.loadPlan() && VitalArcReminders.care().plan === null, "v528 biten plan her cihazda kalktı");
+            // v541 · Tek kayıt: bildirim, ayar ekranı ve kart care() okur; v540'ın depolarına kopya yazılır
+            const el = (id) => document.getElementById(id);
+            const change = (id, v) => { el(id).value = v; el(id).dispatchEvent(new Event("change", { bubbles: true })); };
+            const local = (i) => JSON.parse(localStorage.getItem(keys[i]) || "{}");
+            const bpAlarms = () => FreshReminders.groups(Date.now()).flatMap((g) => g.extra.keys.map((k) => JSON.parse(k))).filter((k) => k[0] === "bp");
+            const boot = async (server) => {
+              row = { notif_prefs: { workout: false, ...(server ? { care: server } : {}) } };
+              state.settings.notif_prefs = structuredClone(row.notif_prefs);
+              VitalArcReminders.init(deps);
+              await settle();
+            };
+            const today = getIstanbulTodayIso(), before = shiftIsoDate(today, -1);
+            keys.forEach((k) => localStorage.removeItem(k));
+            localStorage.setItem(keys[2], JSON.stringify({ bp_on: true, bp_m: "06:10", bp_e: "20:40", bp_days: "3pw" }));
+            localStorage.setItem(keys[3], JSON.stringify({ interval: "3", anchor: before, scale: "days", days: [2, 6], start: before, period: "3" }));
+            await boot();
+            check(el("bp-freq").value === "3" && el("inp-bp-rem-m").value === "06:10" && VitalArcReminders.care().scale.days.join() === "2,6", "v541 eski seçimler korundu");
+            const old = bpAlarms();
+            check(old.length && old.every((k) => JSON.stringify(k[3]) === JSON.stringify(["3", "3pw", before])), "v541 eski bildirim anahtarı aynı");
+            change("fr-clock", "19:30");
+            check(local(3).interval === "3" && local(3).scale === "days" && VitalArcReminders.care().scale.scale === "days", "v541 su ve hareket diğer planları ezmez");
+            change("bp-freq", "daily");
+            await settle();
+            check(VitalArcReminders.care().bp.interval === 0 && local(2).bp_days === "daily" && local(3).interval === "0" && row.notif_prefs.care.bp.v.days === "daily" && row.notif_prefs.workout === false, "v541 seçim hesaba ve eski kopyaya yazıldı");
+            // İkinci telefon: saatler hesaptan gelir, tansiyon anahtarı bu telefonda kapalı kalır
+            keys.forEach((k) => localStorage.removeItem(k));
+            await boot({ bp: { at: Date.now() - 1000, v: { on: true, m: "06:15", e: "20:45", days: "3pw", interval: 0, anchor: null } } });
+            check(!bpAlarms().length && !el("toggle-bp-reminder").checked && el("inp-bp-rem-m").value === "06:15", "v541 ikinci telefonda tansiyon alarmı kendiliğinden kurulmaz");
+            el("toggle-bp-reminder").click();
+            await settle();
+            check(bpAlarms().length && row.notif_prefs.care.bp.v.m === "06:15" && row.notif_prefs.care.bp.v.days === "3pw", "v541 açmak saatleri ezmez");
           } finally {
             sb.from = from; state.settings.notif_prefs = prefs; VitalArcCardio.getAuth = getAuth;
             keys.forEach((k, i) => kept[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, kept[i]));
+            VitalArcReminders.renderForm();
             VitalArcTodaySteps.render();
           }
         })();

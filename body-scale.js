@@ -1010,12 +1010,10 @@
 
   function renderScaleSettings() {
     const remEl = document.getElementById("toggle-weigh-reminder");
-    const intEl = document.getElementById("inp-weigh-interval");
     const timeEl = document.getElementById("inp-weigh-time");
     const timeRow = document.getElementById("scale-reminder-options");
 
     if (remEl) remEl.checked = moduleState.settings.weigh_in_reminder_enabled === true;
-    if (intEl) intEl.value = String(moduleState.settings.weigh_in_interval_days || 3);
     if (timeEl) timeEl.value = moduleState.settings.weigh_in_reminder_time || "08:00";
     if (timeRow) timeRow.style.opacity = moduleState.settings.weigh_in_reminder_enabled === true ? "1" : "0.45";
   }
@@ -1612,13 +1610,13 @@
     }
   }
 
-  async function saveSettings() {
+  async function saveSettings(intervalDays = moduleState.settings.weigh_in_interval_days) {
     if (!moduleState.sbClient || !moduleState.auth?.userId) return;
 
     const nextSettings = {
       user_id: moduleState.auth.userId,
       weigh_in_reminder_enabled: Boolean(document.getElementById("toggle-weigh-reminder")?.checked),
-      weigh_in_interval_days: Number(document.getElementById("inp-weigh-interval")?.value || 3),
+      weigh_in_interval_days: Number(intervalDays || 3),
       weigh_in_reminder_time: String(document.getElementById("inp-weigh-time")?.value || "08:00"),
       updated_at: new Date().toISOString(),
     };
@@ -1639,6 +1637,7 @@
       if (error) throw error;
       await syncWeighInReminder();
       toast("✓ Tartı & bildirim ayarları kaydedildi.");
+      return true;
     } catch (err) {
       moduleState.settings = previous;
       renderScaleSettings();

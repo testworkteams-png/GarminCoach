@@ -120,9 +120,10 @@ module.exports = async page => {
       q("#fr-mute").click();
       check(!FreshReminders.inbox().includes("Su kaydı"),"Su sessiz");
       q("#fr-mute").click();
-      q("#fr-scale").value="days";
-      q("#fr-scale").dispatchEvent(new Event("change",{bubbles:true}));
-      check(q("#inp-weigh-interval").disabled && q("#fr-info progress"),"Özel aralık ve su ilerlemesi");
+      const careKey="vitalarc_care_"+state.auth.userId, carePrefs=state.settings.notif_prefs;
+      q("#scale-freq").value="days";
+      q("#scale-freq").dispatchEvent(new Event("change",{bubbles:true}));
+      check(q("#scale-freq").value==="days" && !q("#fr-days").hidden && q("#fr-info progress"),"Seçili günler ve su ilerlemesi");
       const weekday = new Date(today).getUTCDay();
       const button = q('[data-weekday="'+weekday+'"]');
       if(button.ariaPressed==="true") button.click();
@@ -135,6 +136,8 @@ module.exports = async page => {
       state.hydrationTodayMl=VitalArcWidgets.waterGoal(state).total;
       check(FreshReminders.inbox().includes("Hareket molası") && !FreshReminders.inbox().includes("Su kaydı"),"Su hedefi ve ara hedef");
       localStorage.removeItem(prefKey);
+      localStorage.removeItem(careKey);
+      state.settings.notif_prefs=carePrefs;
       current.updated_at=oldTime;
       state.hydrationTodayMl=0;
       const first = groups[0];
