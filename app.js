@@ -1979,8 +1979,9 @@ function renderHomeLiveCockpit(latest) {
       const device = VitalArcCardio.bpDevice(VitalArcCardio.getBpLogs()[0]).short;
       vitalCatalog.bp.sub = [device, bpSum.dateShort].filter(Boolean).join(" · ");
     }
-    vitalCatalog.ecg = {key:"ecg", label:"EKG", val:ecgSum.hasData ? ecgSum.statusLabel : "—",
-      sub:ecgSum.hasData ? ecgSum.dateShort : "Veri bekleniyor", subColor:"var(--sea-muted)"};
+    vitalCatalog.ecg = {key:"ecg", label:"EKG", val:ecgSum.hasData ? ecgSum.statusLabel : state.ecgLoadError === false ? "Kayıt yok" : "—",
+      sub:ecgSum.hasData ? [ecgSum.avg_hr != null ? `${ecgSum.avg_hr} bpm` : "", ecgSum.dateShort].filter(Boolean).join(" · ")
+        : state.ecgLoadError !== false ? "Veri bekleniyor" : window.VitalArcPlan?.can("biometrics_lab") ? "İlk EKG'ni ekle ›" : "Henüz EKG yok", subColor:"var(--sea-muted)"};
     const limit = Math.min(6,Math.max(4,focusProf.vitalKeys?.length || 4));
     const orderedKeys = [...(focusProf.vitalKeys || ["sleep", "hrv", "bb", "today_live"]), "sleep", "hr", "resp_spo2", "today_live", "stress"];
     const picked = [];
@@ -2072,7 +2073,8 @@ function renderHomeLiveCockpit(latest) {
     const shapeNow = {
       stepPct: todayStepPct, bb: bbNum, stress: stressVal, spo2: spo2Val,
       bp: bpSum.hasData ? bpSum : null,
-      ecgOk: ecgSum.hasData && hexTone(ecgSum.color) === "good",
+      ecg: ecgSum.hasData ? VitalArcCardio.getEcgHistory().map((r) => r.cls) : state.ecgLoadError === false ? [] : null,
+      ecgSlots: picked.length > 4 ? 3 : 5,
       hrvBase: [s.base_hrv_min ?? nightTe.hrv_baseline?.balancedLow, s.base_hrv_max ?? nightTe.hrv_baseline?.balancedUpper],
     };
     picked.forEach((v) => { v.tone = TONES[v.key]?.() || null; });

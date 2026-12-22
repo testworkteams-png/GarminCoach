@@ -16647,6 +16647,7 @@ html[data-theme="weather_sunny"] .cardio-form select:where(:not(.va-ribbon-dark,
   background: var(--ecg-tone); box-shadow: 0 0 0 6px color-mix(in srgb, var(--ecg-tone) 18%, transparent);
 }
 .ecg-result-title { font-family: var(--font-display, inherit); font-size: 32px; font-weight: 600; line-height: 1.05; color: var(--ecg-tone); }
+.ecg-result-medical { font-size: 12.5px; margin-top: 4px; color: var(--text-secondary); }
 .ecg-result-headline { font-size: 14.5px; line-height: 1.45; margin-top: 4px; }
 .ecg-stats { display: grid; grid-template-columns: 1.3fr 1fr; gap: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
 .ecg-stat { padding: 12px 0; min-width: 0; }

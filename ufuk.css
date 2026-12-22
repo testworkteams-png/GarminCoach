@@ -695,6 +695,7 @@ html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip .vital-ti
 html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile .vital-shape { height: 22px; color: var(--mx, var(--sea-accent)); overflow: visible; }
 [data-vital] .vital-shape svg { color: inherit; }
 .vital-shape-ring { fill: var(--sea-card); stroke: currentColor; stroke-width: 2.4; }
+.vital-shape-case { fill: none; stroke: currentColor; stroke-width: 1.5; }
 .vital-shape-stroke { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 /* v511 — 6'lı görünüm 4'lü kadar yer kaplar: şekil değerin yanında. */
 html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip[data-count="4"] .vital-tile { min-height: 0; }
@@ -708,6 +709,7 @@ html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-
 html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-count="5"],[data-count="6"]) strong.vital-tile-val { grid-area: v; font-size: 1.12rem; }
 html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-count="5"],[data-count="6"]) .vital-tile .vital-shape { grid-area: s; justify-self: end; max-width: 74px; margin: 0; }
 html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-count="5"],[data-count="6"]) .vital-tile-sub { grid-area: u; font-size: .7rem; line-height: 1.2; }
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip[data-count="4"] .vital-tile[data-vital="ecg"] strong.vital-tile-val { font-size: 1.3rem; }
 /* v511 — Kapalı Planım kartı tek satır; düğmeler ince, dokunma alanı 44px. */
 html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) { padding: 4px 12px 0; }
 html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) .ts-step { flex-wrap: nowrap; align-items: center; gap: 4px; min-height: 48px; padding: 2px 0; }

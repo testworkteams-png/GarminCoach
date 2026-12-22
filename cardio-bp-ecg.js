@@ -19,13 +19,14 @@
   let _ecgChart = null;
   let _uploadingEcg = false;
 
+  // v512 — Ekranda sade ad; saatin kullandığı tıbbi ad yalnız kayıt ayrıntısında.
   const ECG_META = {
-    sinus_rhythm: { label: "Sinüs Ritmi", cls: "optimal", color: "#5ba87d" },
-    afib: { label: "AFib", cls: "danger", color: "#cc584c" },
-    high_hr: { label: "Yüksek Nabız", cls: "warn", color: "#d4943a" },
-    low_hr: { label: "Düşük Nabız", cls: "warn", color: "#d4943a" },
-    inconclusive: { label: "Sonuçsuz", cls: "muted", color: "#94a3b8" },
-    poor_recording: { label: "Zayıf Kayıt", cls: "muted", color: "#64748b" },
+    sinus_rhythm: { label: "Düzenli ritim", medical: "sinüs ritmi", cls: "optimal", color: "#5ba87d" },
+    afib: { label: "Düzensiz ritim", medical: "atriyal fibrilasyon (AFib) belirtisi", cls: "danger", color: "#cc584c" },
+    high_hr: { label: "Nabız yüksek", cls: "warn", color: "#d4943a" },
+    low_hr: { label: "Nabız düşük", cls: "warn", color: "#d4943a" },
+    inconclusive: { label: "Okunamadı", cls: "muted", color: "#94a3b8" },
+    poor_recording: { label: "Kayıt zayıf", cls: "muted", color: "#64748b" },
   };
 
   function esc(v) {
@@ -2025,7 +2026,7 @@
     const recent = _ecgRecs.slice(0, 10);
     if (recent.length >= 2) {
       const sinus = recent.filter((r) => String(r.classification) === "sinus_rhythm").length;
-      parts.push(`<div class="ecg-cmp-item"><span>Son ${recent.length} kayıt</span><strong>${sinus} tanesi sinüs ritmi</strong></div>`);
+      parts.push(`<div class="ecg-cmp-item"><span>Son ${recent.length} kayıt</span><strong>${sinus} tanesi düzenli ritim</strong></div>`);
     }
     if (!parts.length) {
       return `<div class="ecg-sheet-note">Bu ilk EKG kaydın. Sonraki ölçümler burada bununla karşılaştırılacak.</div>`;
@@ -2292,6 +2293,7 @@
           <span class="ecg-result-dot" aria-hidden="true"></span>
           <div>
             <div class="ecg-result-title">${esc(info.label)}</div>
+            ${info.medical ? `<div class="ecg-result-medical">Tıbbi adı: ${esc(info.medical)}</div>` : ""}
             <div class="ecg-result-headline">${esc(guide.headline)}</div>
           </div>
         </div>
@@ -2531,7 +2533,7 @@
     deleteEcg,
     // v188 — Doktor raporu modülü (bp-doctor-report.js) için
     getBpLogs: () => _bpLogs,
-    getEcgHistory: () => _ecgRecs.map(r => ({id:r.id, date:r.recorded_at, label:ecgInfo(r.classification).label, hr:r.avg_hr})),
+    getEcgHistory: () => _ecgRecs.map(r => ({id:r.id, date:r.recorded_at, label:ecgInfo(r.classification).label, cls:ecgInfo(r.classification).cls, hr:r.avg_hr})),
     // v224 — Tansiyon ekranı (bp-screen.js) için çapraz ilişki verisi
     getBpCross: () => _bpCross,
     loadBpCross,

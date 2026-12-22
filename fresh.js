@@ -334,12 +334,12 @@ window.VitalArcFresh = (() => {
     today_live: "M4 15v-5q1-9 6-4v9ZM5 18h4v2H5ZM14 11V6q3-8 6 0v5ZM15 14h4v2h-4Z",
     sleep: "M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z",
     hr: "M12 21 3 12C-2 4 8 0 12 7c4-7 14-3 9 5Z",
-    resp_spo2: "M12 2Q5 12 5 15a7 7 0 0 0 14 0Q19 12 12 2Z",
+    resp_spo2: "M10 4.5a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13M17.5 16q.3-2 2.2-2q2 0 2 1.8q0 1.2-4.2 4.7h4.4",
     temp: "M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0M12 8v10",
     findings: "M4 20v-6m6 6V8m6 12V4m5 16H2",
-    hrv: "M3 9v6M7 5v14M12 9v6M15 5v14M21 9v6",
+    hrv: "M4 5v14M20 5v14M7.5 12h9M10 9.5 7.5 12l2.5 2.5M14 9.5l2.5 2.5-2.5 2.5",
     stress: "M4 18a9 9 0 1 1 16 0M12 15l4-5",
-    bp: "M12 21 3 12C-2 4 8 0 12 7c4-7 14-3 9 5ZM7 12h2l1.5-3 2 6 1.5-3H17",
+    bp: "M3 4h11v9H3ZM7 4v9M14 8h3q3 0 3 4v1M20 13a2.5 3.5 0 1 1 0 7a2.5 3.5 0 1 1 0-7",
     ecg: "M2 12h5l2.5-7 4 14 2.5-7H22",
     bb: "M2 6h17v12H2ZM22 10v4M6 10v4m4-4v4",
   };
@@ -788,16 +788,14 @@ window.VitalArcFresh = (() => {
     const stretch = (body) => `<svg viewBox="0 0 100 22" width="100%" height="22" preserveAspectRatio="none">${body}</svg>`;
     if (key === "bb") {
       if (!num(now.bb)) return "";
-      return svg([0, 1, 2, 3, 4].map((i) => {
-        const fill = Math.max(0, Math.min(1, now.bb / 20 - i));
-        return `<rect x="${i * 19}%" y="7" width="17%" height="8" rx="2.5" opacity=".2"/>` +
-          (fill ? `<rect x="${i * 19}%" y="7" width="${(17 * fill).toFixed(1)}%" height="8" rx="${fill < 1 ? 1.5 : 2.5}"/>` : "");
-      }).join("") + '<rect x="95.5%" y="9" width="2%" height="4" rx="1" opacity=".45"/>');
+      const level = Math.max(0, Math.min(100, now.bb));
+      return svg('<rect class="vital-shape-case" x="1%" y="4" width="93%" height="14" rx="4"/><rect x="96%" y="8.5" width="3%" height="5" rx="1"/>' +
+        (level ? `<rect x="4%" y="7" width="${(0.87 * level).toFixed(1)}%" height="8" rx="2"/>` : ""));
     }
     if (key === "stress") {
       if (!num(now.stress)) return "";
-      const level = Math.max(1, Math.min(4, Math.ceil(now.stress / 25)));
-      return svg([5, 9, 13, 17].map((h, i) => `<rect x="${i * 26}%" y="${20 - h}" width="22%" height="${h}" rx="2.5" opacity="${i < level ? 1 : .2}"/>`).join(""));
+      const level = Math.max(0, Math.min(100, now.stress));
+      return svg(stretch(`<path d="M0 20L100 3V20Z" opacity=".2"/><path d="M0 20L${level} ${(20 - 0.17 * level).toFixed(1)}V20Z"/>`));
     }
     if (key === "today_live") {
       if (days(rows)[6]?.steps == null) return "";
@@ -806,9 +804,8 @@ window.VitalArcFresh = (() => {
     }
     if (key === "resp_spo2") {
       if (!num(now.spo2)) return "";
-      return svg('<rect x="4%" y="10.2" width="92%" height="1.6" rx=".8" opacity=".3"/>' +
-        [0, 1, 2, 3, 4, 5].map((i) => `<rect x="${at(i / 5)}" y="7.5" width="1.3" height="7" rx=".6" opacity=".45"/>`).join("") +
-        `<circle class="vital-shape-ring" cx="${at((now.spo2 - 90) / 10)}" cy="11" r="4.6"/>`);
+      const mark = Math.max(0, Math.min(10, Math.round(now.spo2) - 90));
+      return svg(Array.from({ length: 11 }, (_, i) => `<rect x="${1 + i * 9.6}%" y="${i === mark ? 2 : 7}" width="${i === mark ? 2.4 : 1.5}" height="${i === mark ? 18 : 8}" rx=".7" opacity="${i === mark ? 1 : i < mark ? .6 : .2}"/>`).join(""));
     }
     if (key === "bp") {
       if (!num(now.bp?.systolic) || !num(now.bp?.diastolic)) return "";
@@ -817,8 +814,15 @@ window.VitalArcFresh = (() => {
         `<circle class="vital-shape-ring" cx="${low}" cy="11" r="4.4"/><circle cx="${high}" cy="11" r="5.4"/>`);
     }
     if (key === "ecg") {
-      // Temsili düzenli iz; yalnız sonuç iyi sınıftaysa çizilir (ritim uyarısında düzenli iz yanıltır).
-      return now.ecgOk ? svg(stretch('<path class="vital-shape-stroke" d="M1 18H14q3-6 6 0h4l2 4 3.5-20 3.5 24 2-8h5q4-8 8 0H61q3-6 6 0h4l2 4 3.5-20 3.5 24 2-8h5q4-8 8 0H99"/>')) : "";
+      // Her atım bir kayıt (sağdaki en yeni); gerçek EKG izi değildir. Okunamayan ve boş yer kesik çizgi.
+      if (!now.ecg) return "";
+      const slots = now.ecgSlots, step = 100 / slots;
+      return svg(Array.from({ length: slots }, (_, i) => {
+        const cls = now.ecg[slots - 1 - i], beat = cls && cls !== "muted", newest = cls && i === slots - 1;
+        const tone = cls === "danger" ? ' style="color:var(--f-lvl-4)"' : cls === "warn" ? ' style="color:var(--f-lvl-2)"' : "";
+        return `<svg x="${(i * step).toFixed(1)}%" width="${(step * .88).toFixed(1)}%" height="22" viewBox="0 0 20 22" preserveAspectRatio="none"${tone}>` +
+          `<path class="vital-shape-stroke" d="${beat ? "M0 14H5l1.8 2.5L10 3l3 16 1.8-5H20" : "M0 14H20"}"${beat ? "" : ' stroke-dasharray="2 3"'} opacity="${newest ? 1 : cls ? .55 : .4}"/></svg>`;
+      }).join(""));
     }
     const values = days(rows).map((r) => r?.[fields[key]]).map((v) => (num(v) ? Number(v) : null));
     const valid = values.filter((v) => v != null);
@@ -833,13 +837,18 @@ window.VitalArcFresh = (() => {
         return `<rect x="${i * 15.6}%" y="${(21 - h).toFixed(1)}" width="6.4%" height="${h.toFixed(1)}" rx="3" opacity="${i === last ? 1 : .42}"/>`;
       }).join(""));
     }
-    const band = key === "hrv" && num(now.hrvBase?.[0]) && num(now.hrvBase?.[1]) ? now.hrvBase : [];
-    const min = Math.min(...valid, ...band), range = Math.max(...valid, ...band) - min;
-    const y = (v) => (range ? 17 - 12 * (v - min) / range : 11);
     if (key === "hrv") {
-      return svg((band.length ? `<rect y="${(y(band[1]) - 2).toFixed(1)}" width="100%" height="${(y(band[0]) - y(band[1]) + 4).toFixed(1)}" rx="6" opacity=".18"/>` : "") +
-        values.map((v, i) => (v == null ? "" : `<circle cx="${at(i / 6)}" cy="${y(v).toFixed(1)}" r="${i === last ? 3.6 : 2}" opacity="${i === last ? 1 : .6}"/>`)).join(""));
+      // Orta çizgi kişisel aralığın ortası, yoksa haftanın ortalaması; çubuklar üstünü ve altını gösterir.
+      const mid = num(now.hrvBase?.[0]) && num(now.hrvBase?.[1]) ? (Number(now.hrvBase[0]) + Number(now.hrvBase[1])) / 2 : valid.reduce((a, b) => a + b, 0) / valid.length;
+      const most = Math.max(...valid.map((v) => Math.abs(v - mid))) || 1;
+      return svg('<rect y="10.6" width="100%" height=".8" opacity=".35"/>' + values.map((v, i) => {
+        if (v == null) return "";
+        const h = Math.max(2, 9 * Math.abs(v - mid) / most);
+        return `<rect x="${(i * 14.3 + 3.6).toFixed(1)}%" y="${(v >= mid ? 11 - h : 11).toFixed(1)}" width="7%" height="${h.toFixed(1)}" rx="1.2" opacity="${i === last ? 1 : .55}"/>`;
+      }).join(""));
     }
+    const min = Math.min(...valid), range = Math.max(...valid) - min;
+    const y = (v) => (range ? 17 - 12 * (v - min) / range : 11);
     // Nabız: eksik günde dalga kesilir.
     const x = (i) => 4 + 92 * i / 6;
     const runs = [];
