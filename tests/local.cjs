@@ -102,7 +102,7 @@ async function run() {
       await page.waitForSelector("#auth-gate-overlay",{state:"hidden",timeout:10000});
       await page.waitForFunction(()=>!document.querySelector("#fresh-picker").hidden,null,{timeout:8000});
       assert.ok(await page.evaluate(()=>document.documentElement.hasAttribute("data-ufuk") &&
-        document.getElementById("fresh-design-row").hidden &&
+        !document.getElementById("fresh-design-row") &&
         getComputedStyle(document.getElementById("va-beta-channel-row")).display==="none"),brand+" Ufuk ve beta ayrımı");
       await page.waitForFunction(()=>window.VitalArcFresh.active(),null,{timeout:5000});
       await page.waitForSelector('[data-vital="today_live"]',{timeout:5000});

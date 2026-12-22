@@ -419,20 +419,5 @@ window.FreshReminders = (() => {
     native()?.cancelReminderSnoozes?.("*");
     if (L) chain=chain.then(()=>clear(L,false)).catch(()=>{});
   }
-  function changeFamily() {
-    if (plugin()) GarminAiInsights.syncLocalDailyNotification(GarminAiInsights.getState().insight);
-    const token = window.GarminNativeNotif?.getFcmToken?.();
-    if (token) registerFcmTokenToServer(token);
-    if (enabled()) {
-      if (nativeMed()) GarminMeds.syncReminders();
-      return sync();
-    }
-    reset();
-    VitalArcReminders.sync();
-    GarminMeds.syncReminders();
-    GarminBodyScale.syncWeighInReminder();
-    const plan = VitalArcBpDoctor.loadPlan();
-    if (plan && !plan.remote) VitalArcBpDoctor.scheduleReminders(plan);
-  }
-  return {sync,reset,changeFamily,inbox,route,groups,weighDay};
+  return {sync,reset,inbox,route,groups,weighDay};
 })();

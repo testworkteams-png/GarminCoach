@@ -10,7 +10,7 @@ module.exports = async (page, owner) => {
     const events = {};
     window.Capacitor={Plugins:{App:{addListener:(k,f)=>events[k]=f}}};
     initCapacitorBackButton();
-    state.settings={home_layout:{fresh_vitals:["hr","today_live","hrv","sleep"]},birth_year:1990};
+    state.settings={home_layout:{ufuk_vitals:["hr","today_live","hrv","sleep"]},birth_year:1990};
     state.biometrics=Array.from({length:32},(_,i)=>({
       log_date:shiftIsoDate(today,-i),rhr:55+i,min_hr:50+i,max_hr:120,steps:i===1?0:7000+i,
       vo2_max:45+i,endurance_score:5300+i,fitness_age:32,

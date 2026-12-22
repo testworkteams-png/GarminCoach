@@ -189,7 +189,7 @@
   }
 
   function resultHtml(r) {
-    const weekly = document.documentElement.hasAttribute("data-ufuk") ? weeklySleep(r) : "";
+    const weekly = weeklySleep(r);
     const columns = r.compared.length ? `<section class="fm-card fh-pair">
       <div><span>Ortak günler</span><b>${esc(nm(r.a))}</b><b>${esc(nm(r.b))}</b></div>
       ${r.compared.map(c=>`<div><span>${esc(c.m.label)} · ${c.pairs.length} gün</span><b>${esc(c.m.fmt(c.ma))}</b><b>${esc(c.m.fmt(c.mb))}</b></div>

@@ -33,7 +33,6 @@ module.exports = async page => {
     state.workoutViewMode = "list";
     window.openProfileTab("workouts");
     renderWorkouts();
-    document.querySelector('#fresh-picker [data-family="ufuk"]').click();
     renderWorkouts();
     if (!document.querySelector("#fs-workouts > .intel-card")?.textContent.includes("Son antrenman")) throw Error("Spor seans özeti");
     const current = state.biometrics.find(r=>r.log_date===today);
@@ -145,13 +144,6 @@ module.exports = async page => {
       },theme);
     }
   }
-  await page.evaluate(()=>{
-    document.querySelector('#fresh-picker [data-family="fresh"]').click();
-    renderWorkouts();
-    if (document.querySelector("#fs-workouts .ufuk-duration")) throw Error("Fresh içinde Ufuk grafiği");
-    if (document.querySelector("#fs-workouts .ufuk-route-edge")) throw Error("Fresh içinde Ufuk kenar rotası");
-    if (document.querySelector("#fs-workouts .ufuk-sport-edge")) throw Error("Fresh içinde Ufuk branş sembolü");
-  });
   for (const width of [320,390,430]) {
     await page.setViewportSize({width,height:844});
     for (const theme of ["weather_sunny","classic"]) {
@@ -270,7 +262,6 @@ module.exports = async page => {
     state.biometrics = keepBio;
     renderReportSummary();
     switchCeoMode("daily");
-    document.querySelector('#fresh-picker [data-family="ufuk"]').click();
     const keepBioU = state.biometrics, keepActU = state.activities, keepModeU = state.ceoMode;
     const t0 = getIstanbulTodayIso();
     const loadAnnual = loadAnnualReport;
@@ -303,7 +294,6 @@ module.exports = async page => {
     switchCeoMode("daily");
     check(q('[data-ufuk-prop="113"]').textContent.includes("en az 2'şer gece"), "Ufuk 113 yetersiz veri");
     [state.biometrics, state.activities, state.ceoMode] = [keepBioU, keepActU, keepModeU];
-    document.querySelector('#fresh-picker [data-family="fresh"]').click();
     switchCeoMode("daily");
     for (const mode of ["weekly","monthly","yearly","daily"]) {
       await switchCeoMode(mode);
@@ -399,7 +389,6 @@ module.exports = async page => {
       { activity_id: 953, activity_type: "indoor_rowing", activity_name: "Kapalı Kürek", source_app: "garmin", start_time_local: rDate, duration_seconds: 1200, distance_meters: 2500, route_preview: null },
       { activity_id: 954, activity_type: "walking", activity_name: "Manuel Yürüyüş", source_app: "manual", start_time_local: rDate, duration_seconds: 1800, distance_meters: 3000, start_lat: 41.02, start_lon: 29.1, route_preview: null },
     ];
-    document.querySelector('#fresh-picker [data-family="ufuk"]').click();
     window.openProfileTab("workouts");
     switchWorkoutSubTab("history");
     await waitTick(30);
@@ -480,7 +469,6 @@ module.exports = async page => {
     await waitTick(30);
     checkR(errCalls === 1, "HTTP 400 sonrası sessizce durur");
     sb.from = keepFromR;
-    document.querySelector('#fresh-picker [data-family="fresh"]').click();
 
     [state.activities,state.settings,state.biometrics,VitalArcPlan.can,apiCall,state.integration] = window.sportBackup;
     delete window.sportBackup;

@@ -502,34 +502,21 @@ window.VitalArcUfuk = (() => {
     VitalArcGlass.motion();
   });
 
-  function activate(on) {
-    horizon.hidden = !on;
+  function activate() {
+    horizon.hidden = false;
     hydration();
     clearInterval(timer);
     observer.disconnect();
     lastKey = recordDay = score = lastRows = null;
     scene.replaceChildren();
     VitalArcGlass.clear();
-    if (!on) {
-      delete header.dataset.glass;
-      if (week.parentElement === horizon) document.getElementById("home-readiness-hero").prepend(week);
-      delete header.dataset.phase;
-      delete header.dataset.backdrop;
-      delete header.dataset.energy;
-      document.documentElement.removeAttribute("data-ufuk-simple");
-      syncMotion(false);
-      if (statusSlot) {
-        statusSlot.hidden = true;
-        statusSlot.replaceChildren();
-      }
-      return;
-    }
     horizon.append(week);
     observer.observe(horizon);
     syncPresetUi();
     syncSimpleUi();
     syncSmartNotifUi();
-    syncMotion(true);
+    bindMotionEvents();
+    requestAnimationFrame(refreshAllSegBars);
     timer = setInterval(update, 60000);
     update();
     renderStatusCards();
@@ -724,7 +711,7 @@ window.VitalArcUfuk = (() => {
   }
 
   function positionSegPill(bar) {
-    if (!bar || !document.documentElement.hasAttribute("data-ufuk")) return;
+    if (!bar) return;
     let pill = bar.querySelector(":scope > .ufuk-seg-pill");
     if (!pill) {
       pill = document.createElement("span");
@@ -746,7 +733,6 @@ window.VitalArcUfuk = (() => {
   }
 
   function refreshAllSegBars() {
-    if (!document.documentElement.hasAttribute("data-ufuk")) return;
     document.querySelectorAll(SEG_BAR_SELECTOR).forEach(bar => {
       if (!bar.classList.contains("ufuk-seg-bar")) bar.classList.add("ufuk-seg-bar");
       positionSegPill(bar);
@@ -758,18 +744,8 @@ window.VitalArcUfuk = (() => {
     });
   }
 
-  function clearSegBars() {
-    segObserver?.disconnect();
-    segResizeObs?.disconnect();
-    document.querySelectorAll(".ufuk-seg-pill").forEach(el => el.remove());
-    document.querySelectorAll(".ufuk-seg-bar").forEach(el => {
-      delete el.dataset.ufukSegObs;
-      el.classList.remove("ufuk-seg-bar", "ufuk-seg-has-pill");
-    });
-  }
-
   function pulseSubEnter(fromBar) {
-    if (!fromBar || motionReduced() || !document.documentElement.hasAttribute("data-ufuk")) return;
+    if (!fromBar || motionReduced()) return;
     const targets = fromBar.id === "wk-sub-nav"
       ? document.querySelectorAll("#tab-workouts .wk-sub-panel:not(.hidden), #fs-workouts")
       : fromBar.id === "health-sub-nav"
@@ -821,7 +797,6 @@ window.VitalArcUfuk = (() => {
     }
 
     document.addEventListener("click", e => {
-      if (!document.documentElement.hasAttribute("data-ufuk")) return;
       const bar = e.target?.closest?.(SEG_BAR_SELECTOR);
       if (bar) {
         requestAnimationFrame(() => {
@@ -838,7 +813,7 @@ window.VitalArcUfuk = (() => {
     // 1:1 Swipe-to-dismiss for mobile bottom sheets & dialogs
     let drag = null;
     document.addEventListener("touchstart", e => {
-      if (!document.documentElement.hasAttribute("data-ufuk") || motionReduced()) return;
+      if (motionReduced()) return;
       if (e.touches.length !== 1 || window.innerWidth > 720) return;
       const t = e.target;
       if (!t || t.closest(NO_SWIPE_SELECTOR)) return;
@@ -882,19 +857,6 @@ window.VitalArcUfuk = (() => {
     };
     document.addEventListener("touchend", finishDrag, { passive: true });
     document.addEventListener("touchcancel", finishDrag, { passive: true });
-  }
-
-  function syncMotion(on) {
-    if (on) {
-      bindMotionEvents();
-      requestAnimationFrame(refreshAllSegBars);
-    } else {
-      clearSegBars();
-      document.querySelectorAll("[data-swiping]").forEach(el => {
-        delete el.dataset.swiping;
-        el.style.transform = "";
-      });
-    }
   }
 
   document.addEventListener("visibilitychange", update);

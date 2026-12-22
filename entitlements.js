@@ -567,11 +567,9 @@
       actions.push(`<button type="button" class="btn btn-sm" data-plan-action="restore">Satın Alımları Geri Yükle</button>`);
     }
 
-    const isUfuk = document.documentElement.hasAttribute("data-ufuk");
     const tabTier = TIERS[_ufukPlanTab] ? _ufukPlanTab : _effectiveTier;
     const tabInfo = TIERS[tabTier] || tInfo;
-    const ufukTabsHtml = isUfuk
-      ? `<div class="ufuk-plan-tabs" role="tablist" aria-label="Üyelik seçenekleri">${["free", "plus", "pro"].map((k) => {
+    const ufukTabsHtml = `<div class="ufuk-plan-tabs" role="tablist" aria-label="Üyelik seçenekleri">${["free", "plus", "pro"].map((k) => {
           const on = k === tabTier;
           return `<button type="button" role="tab" aria-selected="${on}" class="ufuk-plan-tab${on ? " is-on" : ""}" data-ufuk-plan-tab="${k}">${esc(TIERS[k].label)}</button>`;
         }).join("")}</div>
@@ -579,8 +577,7 @@
           <div class="ufuk-plan-panel-head"><strong>${esc(tabInfo.label)} Plan</strong>${tabTier === _effectiveTier ? `<span class="ufuk-plan-cur">Mevcut</span>` : ""}</div>
           <p>${esc(tabInfo.tagline)}</p>
           <ul>${tabInfo.highlights.slice(0, 4).map((h) => `<li>${esc(h)}</li>`).join("")}</ul>
-        </div>`
-      : "";
+        </div>`;
     host.innerHTML = `
       <div class="plan-account-card">
         <div class="plan-account-head">

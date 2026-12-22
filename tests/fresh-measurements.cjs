@@ -34,7 +34,7 @@ module.exports = async function (page) {
         ["sleep","REM","rect"],["today_live","Aktif","path[stroke-dasharray]"],["bb","Neye harcandı?","rect"],
         ["stress","Gece","rect"],["resp_spo2","En düşük","rect"],["bp","126/74","rect"],["ecg","Örnek","rect"]
       ]) {
-        state.settings.home_layout = {...layout,fresh_vitals:[key,"hr","hrv","resp_spo2","today_live"]};
+        state.settings.home_layout = {...layout,ufuk_rings:["bb","stress"].includes(key)?["sleep","hrv"]:["bb","stress"],ufuk_vitals:[key,"hr","hrv","resp_spo2","today_live"]};
         renderDashboard();
         q('[data-vital="'+key+'"]').click();
         if (key==="bb") check(q("#fm-metric .bb-day"),"Vital Enerji özeti");
@@ -139,6 +139,9 @@ module.exports = async function (page) {
   await page.evaluate(async () => {
     const uid = state.auth.userId;
     const check = (ok,msg) => { if (!ok) throw Error(msg); };
+    const firstLayout = state.settings.home_layout;
+    state.settings.home_layout = {...firstLayout,ufuk_rings:["bb","stress"],ufuk_vitals:["hr","hrv","resp_spo2","sleep"]};
+    renderDashboard();
     document.querySelector('[data-vital="sleep"]').click();
     const metric = document.querySelector("#fm-metric");
     check(metric.open && metric.querySelectorAll("[data-day]").length === 7,"Ölçüm haftası");
@@ -167,14 +170,14 @@ module.exports = async function (page) {
       sb.from = () => ({update:() => ({eq:async () => ({error:null})})});
       metric.querySelector("[data-pin]").click();
       await new Promise(resolve => setTimeout(resolve,0));
-      const order = state.settings.home_layout.fresh_vitals;
+      const order = state.settings.home_layout.ufuk_vitals;
       check(order[0] === "sleep" && new Set(order).size === order.length,"Ölçüm sırası");
       const q = s=>document.querySelector(s);
       const edit = () => {
         VitalArcHomeLayout.openEdit();
         q('[data-pane="metrics"]').click();
       };
-      const pick = k=>q('.hle-fresh [data-hl-key="'+k+'"]').click();
+      const pick = k=>q('.hle-fresh [data-hl-act="vital"][data-hl-key="'+k+'"]').click();
       const save = async () => {
         q('.hle-fresh [data-hle-act="done"]').click();
         await new Promise(resolve=>setTimeout(resolve,0));
@@ -190,12 +193,12 @@ module.exports = async function (page) {
       const root = document.documentElement;
       const theme = root.dataset.theme;
       for (const [mode,bg,accent] of [
-        ["classic","rgb(18, 35, 46)","rgb(106, 230, 212)"],
-        ["weather_sunny","rgb(255, 255, 255)","rgb(0, 111, 104)"]
+        ["classic","rgb(22, 38, 47)","rgb(124, 224, 198)"],
+        ["weather_sunny","rgb(255, 255, 255)","rgb(15, 107, 99)"]
       ]) {
         root.dataset.theme = mode;
         const undo = bar.querySelector("button");
-        check(getComputedStyle(bar).backgroundColor===bg && getComputedStyle(undo).color===accent,"Fresh kayıt renkleri " + mode);
+        check(getComputedStyle(bar).backgroundColor===bg && getComputedStyle(undo).color===accent,"Horizon kayıt renkleri " + mode);
         check(undo.offsetHeight>=44 && bar.scrollWidth<=bar.clientWidth,"Geri al yerleşimi");
       }
       if (theme == null) delete root.dataset.theme;
@@ -203,9 +206,8 @@ module.exports = async function (page) {
       check(q('#home-vitals-strip[data-count="5"]'),"Beş favori");
       edit();
       pick("ecg");
-      q('.hle-fresh [data-hl-act="vital"]:not(.is-on)')?.click();
       await save();
-      check(q('#home-vitals-strip[data-count="6"]') && state.settings.home_layout.fresh_vitals.length===6,"Altı favori");
+      check(q('#home-vitals-strip[data-count="6"]') && state.settings.home_layout.ufuk_vitals.length===6,"Altı favori");
       check(state.settings.home_layout.vitals===prevLayout.vitals,"Profesyonel ölçümleri koru");
       q('[data-vital="bp"]').click();
       check(q("#fh-detail").open,"Tansiyon favorisi");
@@ -221,7 +223,7 @@ module.exports = async function (page) {
       q("[data-hl-undo]").click();
       await new Promise(resolve=>setTimeout(resolve,0));
       check(q('#home-vitals-strip[data-count="5"]'),"Favorileri geri al");
-    } finally { sb.from = from; state.settings.home_layout = prevLayout; renderDashboard(); }
+    } finally { sb.from = from; state.settings.home_layout = firstLayout; renderDashboard(); }
     const old = { from:sb.from, can:VitalArcPlan.can, download:downloadTextBlob };
     const day = getIstanbulTodayIso();
     const tables = {
@@ -296,7 +298,6 @@ module.exports = async function (page) {
       const now = Date.now;
       try {
         Date.now = ()=>Date.parse("2025-01-10T12:00:00+03:00");
-        document.querySelector('#fresh-picker [data-family="ufuk"]').click();
         tables.device_daily_metrics=[0,1,2,3,4,7,8,9,10,11].flatMap(i=>["com.fitbit.FitbitMobile","com.huawei.health"].map((source,j)=>({
           source,log_date:shiftIsoDate("2025-01-10",-i),metrics:{sleep_seconds:i===0 || i===7 ? 36000 : i===4 && j ? null : (i<7?7:8)*3600}
         })));
@@ -311,7 +312,6 @@ module.exports = async function (page) {
       } finally {
         Date.now = now;
         VitalArcCardio.closeSheet();
-        document.querySelector('#fresh-picker [data-family="fresh"]').click();
       }
       let first = "a", second = "b", writes = 0;
       window.VitalArcHealthConnect = {
@@ -322,21 +322,20 @@ module.exports = async function (page) {
       localStorage.setItem("vitalarc_hc_watch_sources", JSON.stringify(["a","b","c"].map((pkg,score)=>({pkg,score}))));
       VitalArcHC.renderConnectionCard();
       const select = document.querySelector("#sel-hc-source");
-      const swap = document.querySelector("#settings-hc-source button:last-child");
+      const swap = document.querySelector('#settings-hc-source [data-hc-role="swap"]');
       swap.click();
       check(!writes && select.value==="b" && document.querySelector("#sel-hc-source-2").value==="a","Rol değişimi taslak");
       swap.click();
       select.value = "b";
       select.dispatchEvent(new Event("change",{bubbles:true}));
       check(!writes && !document.querySelector("#sel-hc-source-2").value,"Rol önizlemesi");
-      document.querySelector("#settings-hc-source button").click();
+      document.querySelector('#settings-hc-source [data-hc-role="apply"]').click();
       check(writes === 2 && first === "b" && second === "","Rol kaydı");
       const prevTheme = document.documentElement.dataset.theme;
       const hcCard = document.getElementById("hc-integration-card");
       const wasHidden = hcCard.classList.contains("hidden");
       try {
         hcCard.classList.remove("hidden");
-        document.querySelector('#fresh-picker [data-family="ufuk"]').click();
         window.openMeSettings("connections");
         const box = document.querySelector("#settings-hc-source");
         check(box.querySelectorAll("[data-hc-tab]").length === 2, "Ufuk saat önceliği sekmeleri");
@@ -380,7 +379,6 @@ module.exports = async function (page) {
         hcCard.classList.toggle("hidden", wasHidden);
         if (prevTheme == null) delete document.documentElement.dataset.theme;
         else document.documentElement.dataset.theme = prevTheme;
-        document.querySelector('#fresh-picker [data-family="fresh"]').click();
         window.openProfileTab("dashboard");
       }
       delete window.VitalArcHealthConnect;
@@ -393,7 +391,6 @@ module.exports = async function (page) {
       let ecgClicks = 0;
       inpEcg.click = () => { ecgClicks++; };
       try {
-        document.querySelector('#fresh-picker [data-family="ufuk"]').click();
         window.openMeSettings("connections");
         const scaleDb = {
           from(table) {
@@ -423,7 +420,6 @@ module.exports = async function (page) {
         await GarminBodyScale.initForUser(state.auth, scaleDb);
         check(!document.getElementById("scale-settings-card") && !document.getElementById("body-history-list")?.innerHTML.includes("İstek işlendi"), "Tartı Garmin aktarımı kaldırıldı");
 
-        document.querySelector('#fresh-picker [data-family="ufuk"]').click();
         window.openQuickAddSheet();
         quickAdd("ecg");
         const ecgView = document.getElementById("qa-ecg-view");
@@ -446,17 +442,12 @@ module.exports = async function (page) {
         check(ecgView.classList.contains("hidden") && !document.getElementById("qa-menu-view").classList.contains("hidden"), "Ufuk EKG geri");
         window.closeQuickAddSheet();
 
-        document.querySelector('#fresh-picker [data-family="fresh"]').click();
-        window.openQuickAddSheet();
-        quickAdd("ecg");
-        check(ecgClicks === 3 && inpEcg.accept === "application/pdf,image/png,image/jpeg,image/webp", "Fresh EKG doğrudan seçici");
       } finally {
         inpEcg.click = origEcgClick;
         window.closeQuickAddSheet();
         GarminBodyScale.reset();
         if (prevThemeScale == null) delete document.documentElement.dataset.theme;
         else document.documentElement.dataset.theme = prevThemeScale;
-        document.querySelector('#fresh-picker [data-family="fresh"]').click();
         window.openProfileTab("dashboard");
       }
       const canvas = document.createElement("canvas");
@@ -571,7 +562,6 @@ module.exports = async function (page) {
     labInp.click = () => { labClicks++; };
     try {
       VitalArcPlan.can = () => true;
-      document.querySelector('#fresh-picker [data-family="ufuk"]').click();
 
       // 48 · Tahlil ekle
       window.openQuickAddSheet();
@@ -653,10 +643,6 @@ module.exports = async function (page) {
       }
       VitalArcCardio.closeSheet();
 
-      document.querySelector('#fresh-picker [data-family="fresh"]').click();
-      window.openQuickAddSheet();
-      quickAdd("lab");
-      check(labClicks === 3 && labInp.accept === "application/pdf,image/*", "Fresh tahlil doğrudan seçici");
     } finally {
       labInp.click = origLabClick;
       window.closeQuickAddSheet();
@@ -666,7 +652,6 @@ module.exports = async function (page) {
       sb.from = oldFrom;
       if (prevTheme == null) delete document.documentElement.dataset.theme;
       else document.documentElement.dataset.theme = prevTheme;
-      document.querySelector('#fresh-picker [data-family="fresh"]').click();
       window.openProfileTab("dashboard");
     }
   });

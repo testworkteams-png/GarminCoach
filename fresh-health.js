@@ -53,14 +53,13 @@ window.VitalArcHealthDetail = (() => {
       ["sleep","Uyku",duration(sleep?.sleep_seconds),sleep?.log_date],
       ["body","Vücut analizi",number(body?.weight_kg," kg"),body && fmtIstanbulDateTime(body.measured_at)]
     ];
-    const ufuk = document.documentElement.hasAttribute("data-ufuk");
     menu.innerHTML = tiles.map(([k,label,value,time]) => {
       const daily = k==="sleep" || k==="heart";
       const date = daily && time ? time : today();
-      const trend = ufuk && daily ? VitalArcFresh.trend(k==="heart" ? "hr" : k, bio) : "";
+      const trend = daily ? VitalArcFresh.trend(k==="heart" ? "hr" : k, bio) : "";
       let note = time;
-      if (ufuk && daily && time) note = time===today() ? "Bugün" : fmtDateDmy(time);
-      if (ufuk && k==="bp" && bp) note = [VitalArcCardio.bpDevice(bp).short,time].filter(Boolean).join(" · ");
+      if (daily && time) note = time===today() ? "Bugün" : fmtDateDmy(time);
+      if (k==="bp" && bp) note = [VitalArcCardio.bpDevice(bp).short,time].filter(Boolean).join(" · ");
       if (!note) note = (k==="bp" && state.bpLoadError || k==="body" && GarminBodyScale.loadFailed()) ? "Okunamadı" :
         window.VitalArcHcDiag?.missingPerms?.(PERM[k])?.length ? "İzin kapalı" : "Veri bekleniyor";
       return `<button type="button" class="fh-metric" data-fh="${k}" data-date="${e(date)}">${label}${trend}<strong>${e(value)}</strong><small>${e(note)}</small></button>`;
@@ -213,8 +212,8 @@ window.VitalArcHealthDetail = (() => {
         reference = `<details class="fm-card"><summary>${k==="hrv"?"HRV":"Cilt sıcaklığı"} · Kaynak ve ortalama</summary>${details}</details>`;
         if (!Number.isFinite(v)) html += "<p>Veri bekleniyor</p>";
       } else {
-        const chart = k === "sleep" && document.documentElement.hasAttribute("data-ufuk")
-          ? VitalArcFresh.trend("sleep", state.biometrics || [], null, date) : "";
+        const chart = k === "sleep"
+          ? VitalArcFresh.trend("sleep", state.biometrics || [], date) : "";
         html += card(name, `<div class="fh-value">${fmt(v)}</div>` +
           (chart ? `<div class="ufuk-nights">${chart}Son 7 gece</div>` : "") + details);
       }
@@ -255,9 +254,7 @@ window.VitalArcHealthDetail = (() => {
         }).join("")+"</section>";
     }
     if (k==="bb") html += card("Stres dengesi",row("Günlük stres",number(r.stress_avg))+row("Uyku stresi",number(r.sleep_stress_avg)))+action("stress","Stresi incele");
-    if (k==="stress" && document.documentElement.hasAttribute("data-ufuk")) {
-      html += stressBreakdownHtml(r, extra, state.biometrics || []);
-    }
+    if (k==="stress") html += stressBreakdownHtml(r, extra, state.biometrics || []);
     if (k==="temp") html += "<p>Cihazın bildirdiği sıcaklık sapması.</p>";
     return html+reference+(k==="temp"?"":action("graph:"+(k==="resp"?"resp_spo2":k),"Ayrıntılı grafik"));
   }
@@ -424,7 +421,7 @@ window.VitalArcHealthDetail = (() => {
   }
   function draw() {
     const title = titles[key] || fields[key][0];
-    const labels = key==="sleep" && document.documentElement.hasAttribute("data-ufuk") ? [...tabs.sleep,"Ritim"] : tabs[key] || [];
+    const labels = key==="sleep" ? [...tabs.sleep,"Ritim"] : tabs[key] || [];
     const content = ({heart,body,labs,meds,findings})[key]?.() ?? metric(key);
     dialog.innerHTML = `<header><h2 id="fh-title">${title}</h2>${action("close","Kapat")}</header>
       <div class="fh-tabs">${labels.map((label,i)=>action("tab:"+i,label,tab===i)).join("")}</div>
@@ -728,10 +725,8 @@ window.VitalArcHealthDetail = (() => {
     host.innerHTML = groups.map((g,i)=>`<section class="fm-card fa-card${g.crit?" is-crit":""}">`+
       `<header class="fa-head"><b>${e(alertTitle(g))}</b><span>${g.crit?"Kritik":"Dikkat"}</span></header>`+alertBody(g)+
       `<button type="button" class="fr-item" data-ack="${i}">${reviewed.has(i)?"İncelendi · Geri al":"Anladım"}</button></section>`).join("");
-    if (document.documentElement.hasAttribute("data-ufuk")) {
-      const previous = state.biometrics.slice(1).filter(day=>Array.isArray(day.red_flags) && day.red_flags.length);
-      if (previous.length) host.insertAdjacentHTML("beforeend", renderPastAlerts(previous));
-    }
+    const previous = state.biometrics.slice(1).filter(day=>Array.isArray(day.red_flags) && day.red_flags.length);
+    if (previous.length) host.insertAdjacentHTML("beforeend", renderPastAlerts(previous));
     host.onclick = ev => {
       const fBtn = ev.target.closest?.("[data-pa-filter]");
       if (fBtn) {
@@ -773,7 +768,7 @@ window.VitalArcHealthDetail = (() => {
       completed = reviewed.size===groups.length;
       save();
       renderDashboard();
-      if (document.documentElement.hasAttribute("data-ufuk") && !wasCompleted && completed) {
+      if (!wasCompleted && completed) {
         animateMinimizeToAlertIcon();
       }
     };

@@ -2,7 +2,6 @@
 window.VitalArcFresh = (() => {
   const root = document.documentElement;
   const picker = document.getElementById("fresh-picker");
-  const designRow = document.getElementById("fresh-design-row");
   const BETA_KEY = "va_owner_beta_channel";
   const isBetaPath = () => /^\/beta(\/|$)/.test(window.location.pathname || "");
   const isTestHost = () => ["local.test", "127.0.0.1", "localhost"].includes(window.location.hostname || "");
@@ -26,7 +25,6 @@ window.VitalArcFresh = (() => {
   const locationPill = document.getElementById("pill-location");
   const temperature = document.getElementById("ribbon-weather-temp");
   function syncContext() {
-    if (!root.hasAttribute("data-ufuk")) return;
     const city = locationPill.textContent.trim();
     const temp = temperature.textContent.trim();
     const weather = [city === "--" || city === "Konum..." ? "" : city, /\d/.test(temp) ? temp : ""].filter(Boolean).join(" ");
@@ -76,32 +74,24 @@ window.VitalArcFresh = (() => {
   }
 
   function active() {
-    return validSession(state.auth) && root.dataset.family === "fresh";
+    return validSession(state.auth);
   }
 
   function isOwner(auth = verified) {
     return validSession(auth) && auth.userId === SCALE_EXPORT_OWNER_UID;
   }
 
-  function apply(family) {
-    const next = family === "ufuk" ? "ufuk" : "fresh";
-    root.dataset.family = "fresh";
-    root.toggleAttribute("data-ufuk", next === "ufuk");
-    VitalArcUfuk.activate(next === "ufuk");
-    contextButton.hidden = next !== "ufuk";
+  function apply() {
+    VitalArcUfuk.activate();
+    contextButton.hidden = false;
     contextButton.setAttribute("aria-expanded", "false");
     syncContext();
     sleepButton.hidden = true;
     sleepButton.replaceChildren();
-    picker.querySelectorAll("[data-family]").forEach((btn) => {
-      const selected = btn.dataset.family === next;
-      btn.classList.toggle("is-active", selected);
-      btn.setAttribute("aria-pressed", String(selected));
-    });
     document.getElementById("fresh-signature").hidden = !signature.checked;
     VitalArcHealthDetail.reset();
     VitalArcSport.reset();
-    VitalArcChallenge.changeFamily();
+    VitalArcChallenge.refreshView();
     window.GarminThemeEngine?.applyCurrentTheme?.();
     window.applyChartDesignDefaults?.();
     if (state.settings) {
@@ -147,15 +137,12 @@ window.VitalArcFresh = (() => {
     document.getElementById("fa-hours").textContent = "";
     document.getElementById("fa-missing").textContent = "";
     picker.hidden = true;
-    if (designRow) designRow.hidden = true;
     if (betaRow) betaRow.hidden = true;
     document.getElementById("fresh-search-back").hidden = true;
     document.getElementById("fresh-medal").replaceChildren();
     document.getElementById("fresh-member").textContent = "";
     document.getElementById("home-today-steps").classList.remove("plan-open", "finding-open");
-    root.dataset.family = "fresh";
-    root.setAttribute("data-ufuk", "");
-    VitalArcUfuk.activate(true);
+    VitalArcUfuk.activate();
     contextButton.hidden = true;
     contextLabel.textContent = "";
     contextButton.removeAttribute("aria-label");
@@ -180,7 +167,7 @@ window.VitalArcFresh = (() => {
     dirty = true;
     signature.checked = localStorage.getItem(preference("signature")) !== "off";
     picker.hidden = false;
-    apply("ufuk");
+    apply();
     const id = attempt;
     try {
       const uid = auth.userId;
@@ -195,25 +182,16 @@ window.VitalArcFresh = (() => {
         return;
       }
       verified = auth;
-      // Eski görünüm yalnızca sahip test kanalında karşılaştırma için kullanılabilir.
-      designRow.hidden = !isOwner() || !(isBetaPath() || window.location.hostname === "local.test");
       if (betaRow) {
         betaRow.hidden = !isOwner();
         const inBeta = isBetaPath();
         if (betaBtn) betaBtn.textContent = inBeta ? "Canlıya dön" : "Beta'ya geç";
         if (betaSub) betaSub.textContent = inBeta ? "Şu an test kanalındasın (/beta/)" : "Yeni özellikleri yalnız kendi hesabında dene";
       }
-      if (isOwner()) apply("ufuk");
+      if (isOwner()) apply();
     } catch (_) {}
   }
 
-  picker.addEventListener("click", (ev) => {
-    const family = ev.target.closest("button[data-family]")?.dataset.family;
-    if (!["fresh","ufuk"].includes(family) || !verified || !validSession(verified)) return;
-    if (designRow.hidden || !isOwner()) return;
-    apply(family);
-    FreshReminders.changeFamily();
-  });
   signature.addEventListener("change", () => {
     if (!active()) return;
     localStorage.setItem(preference("signature"), signature.checked ? "on" : "off");
@@ -274,7 +252,7 @@ window.VitalArcFresh = (() => {
     const waiting = today && score == null && today.sleep_score == null && today.sleep_seconds == null;
     const date = latest?.log_date;
     const when = date ? date.slice(8) + "." + date.slice(5,7) + "." + date.slice(0,4) : "";
-    document.getElementById("fresh-measures").textContent = !stale ? (root.hasAttribute("data-ufuk") ? "Ölçümlerim" : "Ölçümler") :
+    document.getElementById("fresh-measures").textContent = !stale ? "Ölçümlerim" :
       yesterday ? "Dünkü ölçümler" : "Ölçümler · " + when;
     const connect = document.getElementById("fresh-connect");
     connect.hidden = !!today && !waiting;
@@ -300,16 +278,14 @@ window.VitalArcFresh = (() => {
     }
     const extra = today?.raw_payload?.telemetry_extra;
     const source = extra?.multi_watch?.join?.(" + ") || extra?.source_app || today?.raw_payload?.source_app;
-    if (root.hasAttribute("data-ufuk")) {
-      VitalArcUfuk.render(today, rows);
-      renderUfukSleep(rows, series, extra?.field_sources?.sleep?.s?.join(" + ") || extra?.source_app || today?.raw_payload?.source_app);
-    }
+    VitalArcUfuk.render(today, rows);
+    renderUfukSleep(rows, series, extra?.field_sources?.sleep?.s?.join(" + ") || extra?.source_app || today?.raw_payload?.source_app);
     const inputs = [today?.body_battery_max, today?.sleep_score, today?.hrv_nightly_avg, today?.rhr];
     const parts = today && score != null ? computeClientReadinessComponents(today) : [];
     document.getElementById("fresh-values").innerHTML =
       `<p class="fresh-score"><strong>${score == null ? "—" : Math.round(score)}</strong> ${escapeHtml(status)}</p>` +
       (score != null && score < 55 ? "<p>Hazırlık puanın 55’in altında olduğu için bugünkü planda dinlenme öneriliyor.</p>" : "") +
-      (root.hasAttribute("data-ufuk") ? chips : "") +
+      chips +
       '<b>Son 7 gün</b><div class="fresh-days">' + scores.map((v, i) => {
         const date = shiftIsoDate(getIstanbulTodayIso(), i - 6);
         return `<span>${date.slice(8)}.${date.slice(5,7)}<b>${v == null ? "—" : Math.round(v)}</b></span>`;
@@ -757,16 +733,12 @@ window.VitalArcFresh = (() => {
     metric.showModal();
   });
 
-  function trend(key, rows, pct, endDate) {
+  function trend(key, rows, endDate) {
     const series = days(rows, endDate);
-    if (key === "today_live") {
-      if (series[6]?.steps == null) return "";
-      return `<span class="fresh-track"><i style="width:${pct}%"></i></span>`;
-    }
-    const values = series.map((r) => key === "bb" ? r?.raw_payload?.telemetry_extra?.bb_current ?? r?.body_battery_max : r?.[fields[key]]);
+    const values = series.map((r) => r?.[fields[key]]);
     const valid = values.filter(Number.isFinite);
     if (valid.length < 2) return "";
-    if (key === "sleep" && root.hasAttribute("data-ufuk")) {
+    if (key === "sleep") {
       const max = Math.max(...valid);
       if (max <= 0) return "";
       const bars = values.map((v, i) => {
@@ -787,7 +759,6 @@ window.VitalArcFresh = (() => {
 
   // v490 — 4/6 ölçüm kartında ölçüme özgü şekil; renk CSS `--mx`. Yüzdeli koordinat: kart genişleyince daireler bozulmaz.
   function shape(key, rows, now) {
-    if (!root.hasAttribute("data-ufuk")) return trend(key, rows, now.stepPct);
     const svg = (body) => `<svg class="fresh-line vital-shape" data-shape="${key}" width="100%" height="22" aria-hidden="true" fill="currentColor">${body}</svg>`;
     const num = (v) => v != null && Number.isFinite(Number(v));
     const at = (pct) => (4 + 92 * Math.max(0, Math.min(1, pct))).toFixed(1) + "%";
@@ -918,7 +889,7 @@ window.VitalArcFresh = (() => {
     document.getElementById("btn-archive-pdf").scrollIntoView({block:"center"});
   });
   function archiveSummary() {
-    pdf.textContent = (root.hasAttribute("data-ufuk") ? "PDF için arşivi aç · " : "PDF önizlemesi · ")+(Number(period.value) || 30)+" gün";
+    pdf.textContent = "PDF için arşivi aç · "+(Number(period.value) || 30)+" gün";
     if (active()) archive.querySelector("summary").textContent =
       "JSON · "+period.selectedOptions[0].textContent+" · "+archive.querySelectorAll("input:checked").length+" bölüm seçili";
   }

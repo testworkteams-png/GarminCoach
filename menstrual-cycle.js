@@ -39,10 +39,6 @@
     ufukTab: "today",
   };
 
-  function isUfuk() {
-    return document.documentElement.hasAttribute("data-ufuk");
-  }
-
   function esc(v) {
     return String(v ?? "")
       .replace(/&/g, "&amp;")
@@ -769,7 +765,7 @@
           .join("")
       : `<p class="card-sub">Henüz dönem kaydı yok.</p>`;
     return `
-      <details class="cycle-hero-card cy-more"${isUfuk() ? " open" : ""}>
+      <details class="cycle-hero-card cy-more" open>
         <summary class="cycle-form-title">Geçmiş ve varsayılanlar</summary>
         <div class="st-form-2col">
           <div class="field">
@@ -847,36 +843,22 @@
 
     const cycLen = Number(_state.settings?.cycle_length_days || info?.cycleLength || 28);
     const perLen = Number(_state.settings?.period_length_days || info?.periodLength || 5);
-    if (isUfuk()) {
-      const tab = ["today", "calendar", "history"].includes(_state.ufukTab) ? _state.ufukTab : "today";
-      _state.ufukTab = tab;
-      const tabBtn = (id, label) => `<button type="button" role="tab" aria-selected="${tab === id}" class="${tab === id ? "is-active" : ""}" data-cy-tab="${id}">${label}</button>`;
-      const content = tab === "today"
-        ? renderUfukToday(info, cycLen)
-        : tab === "calendar"
-        ? `${renderCalendar(info)}${renderDaySheet(info)}`
-        : `${renderHero(info)}${renderLengthChart(info)}${renderInsights(info)}${renderSymptomPattern(info)}${renderDoctorSummary(info)}${renderMore(info, cycLen, perLen)}<p class="cycle-hero-sub">Döngü kayıtların yalnızca senin hesabına bağlıdır. Tahminler bilgilendirme amaçlıdır; doğum kontrolü yerine geçmez.</p>`;
-      wrap.innerHTML = `
-        <div class="ufuk-cy-tabs" role="tablist" aria-label="Döngü görünümleri">
-          ${tabBtn("today", "Bugün")}
-          ${tabBtn("calendar", "Takvim")}
-          ${tabBtn("history", "Geçmiş")}
-        </div>
-        <div data-hc-perm="menstruation">${window.VitalArcHcDiag?.permRowHtml?.("menstruation") || ""}</div>
-        ${content}
-      `;
-      return;
-    }
+    const tab = ["today", "calendar", "history"].includes(_state.ufukTab) ? _state.ufukTab : "today";
+    _state.ufukTab = tab;
+    const tabBtn = (id, label) => `<button type="button" role="tab" aria-selected="${tab === id}" class="${tab === id ? "is-active" : ""}" data-cy-tab="${id}">${label}</button>`;
+    const content = tab === "today"
+      ? renderUfukToday(info, cycLen)
+      : tab === "calendar"
+      ? `${renderCalendar(info)}${renderDaySheet(info)}`
+      : `${renderHero(info)}${renderLengthChart(info)}${renderInsights(info)}${renderSymptomPattern(info)}${renderDoctorSummary(info)}${renderMore(info, cycLen, perLen)}<p class="cycle-hero-sub">Döngü kayıtların yalnızca senin hesabına bağlıdır. Tahminler bilgilendirme amaçlıdır; doğum kontrolü yerine geçmez.</p>`;
     wrap.innerHTML = `
+      <div class="ufuk-cy-tabs" role="tablist" aria-label="Döngü görünümleri">
+        ${tabBtn("today", "Bugün")}
+        ${tabBtn("calendar", "Takvim")}
+        ${tabBtn("history", "Geçmiş")}
+      </div>
       <div data-hc-perm="menstruation">${window.VitalArcHcDiag?.permRowHtml?.("menstruation") || ""}</div>
-      ${renderHero(info)}
-      <details class="fm-card" ${wrap.querySelector("[data-calendar][open]") ? "open" : ""} data-calendar><summary>Takvim ve günlük kayıt</summary>${renderCalendar(info)}${renderDaySheet(info)}</details>
-      <details class="fm-card"><summary>Geçmiş</summary>${renderLengthChart(info)}${_state.cycles.map(c => `<p>${esc(fmtDateDmy(c.start_date))} · ${esc(c.end_date ? fmtDateDmy(c.end_date) : "Bitiş girilmedi")}</p>`).join("")}</details>
-      ${renderInsights(info)}
-      ${renderSymptomPattern(info)}
-      ${renderDoctorSummary(info)}
-      ${renderMore(info, cycLen, perLen)}
-      <p class="cycle-hero-sub">Döngü kayıtların yalnızca senin hesabına bağlıdır. Tahminler bilgilendirme amaçlıdır; doğum kontrolü yerine geçmez.</p>
+      ${content}
     `;
   }
 
@@ -893,7 +875,7 @@
       } else if (t.dataset.cyDay) {
         _state.selDate = t.dataset.cyDay;
         _state.openPicker = null;
-        if (isUfuk() && _state.ufukTab === "today") _state.ufukTab = "calendar";
+        if (_state.ufukTab === "today") _state.ufukTab = "calendar";
         renderHealthPanel();
       } else if (t.dataset.cyNav) {
         const [y, m] = _state.viewMonth.split("-").map(Number);

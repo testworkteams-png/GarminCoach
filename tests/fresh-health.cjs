@@ -250,7 +250,6 @@ module.exports = async page => {
       if (det.querySelectorAll(".fh-bp-row").length!==38 || det.querySelectorAll(".fh-bp-day").length!==1 || !det.querySelector(".fh-bp-cat").textContent.includes("Optimal") || !det.textContent.includes("Elle · nabız 60"))
         throw Error("Tansiyon listesi");
       det.close?.();
-      document.querySelector('#fresh-picker [data-family="ufuk"]').click();
       readHealthRows=async()=>rows;
       let result;
       arPdfFromJpegs=(pages,title)=>{result=original[2](pages,title);return result;};
@@ -278,7 +277,6 @@ module.exports = async page => {
     } finally {
       [readHealthRows,VitalArcCardio.getBpLogs,arPdfFromJpegs]=original;
       VitalArcCardio.closeSheet();
-      document.querySelector('#fresh-picker [data-family="fresh"]').click();
     }
   });
   await page.evaluate(async()=>{
@@ -384,7 +382,6 @@ module.exports = async page => {
     try {
       state.settings={...savedSettings,gender:"female",cycle_length_days:28,period_length_days:5};
       await GarminCycle.initForUser(state.settings,state.auth,db);
-      document.querySelector('#fresh-picker [data-family="ufuk"]').click();
       window.openProfileTab("health");
       window.switchHealthSubTab("cycle");
       const wrap=document.getElementById("health-panel-cycle-body");
@@ -398,16 +395,12 @@ module.exports = async page => {
       wrap.querySelector('[data-cy-tab="today"]').click();
       wrap.querySelector('button.ufuk-cy-row[data-cy-tab="history"]').click();
       check(wrap.querySelector('[data-cy-tab="history"].is-active') && wrap.querySelector(".cy-ring") && wrap.querySelectorAll("details.cy-more[open]").length===1,"Geçmiş sekmesi tekil");
-      document.querySelector('#fresh-picker [data-family="fresh"]').click();
-      check(!wrap.querySelector(".ufuk-cy-tabs") && wrap.querySelector("[data-calendar]"),"Fresh dönüşü");
-      document.querySelector('#fresh-picker [data-family="ufuk"]').click();
       wrap.querySelector('[data-cy-tab="today"]').click();
     } finally {
       window._ufukCycleCleanup = async ()=>{
         state.settings=savedSettings;
         await GarminCycle.initForUser(savedSettings,state.auth,null);
         window.switchHealthSubTab?.("overview");
-        document.querySelector('#fresh-picker [data-family="fresh"]').click();
         window.openProfileTab(savedTab||"dashboard");
       };
     }

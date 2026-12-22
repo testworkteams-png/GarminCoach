@@ -6,7 +6,6 @@ module.exports = async (page, owner) => {
   for (const [width,theme] of [[320,"classic"],[390,"classic"],[390,"weather_sunny"]]) {
     await page.setViewportSize({width,height:1020});
     await page.evaluate(theme => {
-      if (!document.documentElement.hasAttribute("data-ufuk")) document.querySelector('#fresh-picker [data-family="ufuk"]').click();
       document.documentElement.dataset.theme = theme;
       state.settings = {...state.settings, device_brand:"garmin"};
       VitalArcPlan.initForUser({plan_tier:"pro"},state.auth);

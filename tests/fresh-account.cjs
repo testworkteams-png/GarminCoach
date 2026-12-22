@@ -33,7 +33,6 @@ module.exports = async function checkAccount(page) {
       document.querySelector('[data-pwreset="open"]').click();
       check(!$("auth-reset-form").classList.contains("hidden"), "Şifre sıfırlama");
       document.querySelector('[data-pwreset="back"]').click();
-      document.querySelector('#fresh-picker [data-family="ufuk"]').click();
       for (const t of ["weather_sunny", "classic"]) {
         document.documentElement.dataset.theme = t;
         switchAuthMode("login");
@@ -55,7 +54,6 @@ module.exports = async function checkAccount(page) {
         check($("auth-gate-overlay").scrollWidth <= innerWidth, "Ufuk 96 taşma " + t);
         document.querySelector('[data-pwreset="back"]').click();
       }
-      document.querySelector('#fresh-picker [data-family="fresh"]').click();
       $("auth-gate-overlay").classList.add("hidden");
       window.fetch = async () => Response.json({ ok: true, latest_version_code: 123, release_notes: "<b>Örnek</b>" });
       await VitalArcUpdater.checkNow();
@@ -85,16 +83,7 @@ module.exports = async function checkAccount(page) {
       showPlan({ plan_tier: tier });
       VitalArcFresh.renderAccount();
       check($("fa-coach").textContent.includes(plan.tierLabel(tier)), "Koç paketi");
-      VitalArcOnboarding.attach({ userId: sample.userId, getSettings: () => ({}) });
-      VitalArcOnboarding.open();
-      const goal = document.querySelector("[data-ob-pick=goals]");
-      check(goal, "Önce hedef");
-      goal.click();
-      document.querySelector("[data-ob-next]").click();
-      check(!!document.querySelector("[data-ob-pick=tone]") === (tier !== "free"), "Üslup " + tier);
-      VitalArcOnboarding.close();
     }
-    document.querySelector('#fresh-picker [data-family="ufuk"]').click();
     let obSaved = null;
     const mockObSb = { from: () => ({ update: (p) => ({ eq: async () => { obSaved = p; return { error: null }; } }) }) };
     for (const t of ["weather_sunny", "classic"]) {
@@ -124,7 +113,6 @@ module.exports = async function checkAccount(page) {
       check(obSaved?.goals?.steps_daily === 8000 && obSaved?.goals?.sleep_target_hours === 8 && obSaved?.device_brand === "samsung" && obSaved?.notif_prefs?.challenge === true, "Ufuk kurulum kaydı " + t);
       VitalArcOnboarding.close();
     }
-    document.querySelector('#fresh-picker [data-family="fresh"]').click();
     VitalArcOnboarding.attach({ userId: sample.userId, getSettings: () => ({}) });
     renderArchiveNow();
     check($("fm-day").options.length && $("fm-day-values").querySelector(".ar-dl"),"Günlük arşiv");
@@ -210,7 +198,6 @@ module.exports = async function checkAccount(page) {
     settings.deletion_requested_at = trial(-86400000);
     VitalArcAccountDelete.checkPending();
     check($("fa-pending-grace").querySelectorAll("span").length === 7 && $("fa-pending-grace").querySelector(".past"), "İptal takvimi");
-    document.querySelector('#fresh-picker [data-family="ufuk"]').click();
     VitalArcAccountDelete.checkPending();
     check($("acct-pending-requested").textContent.includes("TSİ") && $("acct-pending-planned").textContent.includes("TSİ"), "Ufuk 116 tarih alanları");
     document.querySelector('[data-acct-del="pending-export"]').click();
@@ -227,7 +214,6 @@ module.exports = async function checkAccount(page) {
       check(document.querySelector('[data-ufuk-plan-panel="pro"]'), "Ufuk 117 Pro sekmesi " + t);
       check(document.documentElement.scrollWidth <= innerWidth, "Ufuk 117 taşma " + t);
     }
-    document.querySelector('#fresh-picker [data-family="fresh"]').click();
     VitalArcAccountDelete.checkPending();
     $("acct-pending-cancel").click();
     await new Promise((r) => setTimeout(r, 20));

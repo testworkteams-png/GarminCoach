@@ -21,7 +21,6 @@
 
   let current = [];
   let doneDrawerOpen = false;
-  const isUfuk = () => document.documentElement.hasAttribute("data-ufuk");
   const SHORT_DONE = { train: "Antrenman", med: "İlaçlar", bp: "Tansiyon", scale: "Kilo" };
 
   const dayId = (D) => `${D.userId || "anon"}:${D.today}`;
@@ -377,7 +376,6 @@
     const total = steps.filter((s) => !s.info).length;
     const doneN = steps.reduce((t, s) => t + (s.done ? 1 : s.partial ? 0.5 : 0), 0); // v277 — kısmen = yarım
     card.classList.remove("hidden");
-    const ufuk = isUfuk();
     card.classList.remove("is-compact");
     // Kapalı kartta yalnız bu adım görünür: 0 saati gelen takip · 1 öneri · 2 günün ilerisindeki takip · 3 akşam işi
     const focus = steps.map((s, i) => i).filter((i) => !steps[i].done).sort((a, b) => (steps[a].rank ?? 1) - (steps[b].rank ?? 1) || a - b)[0];
@@ -415,88 +413,66 @@
                 : ""
             }
           </div>`;
-    if (ufuk) {
-      const full = card.classList.contains("plan-open");
-      const pendingIdx = steps.map((s, i) => (!s.done ? i : -1)).filter((i) => i >= 0);
-      const doneIdx = steps.map((s, i) => (s.done ? i : -1)).filter((i) => i >= 0);
-      if (!doneIdx.length) doneDrawerOpen = false;
-      const allDone = doneIdx.length === steps.length;
-      const sleep = sleepLine(D);
-      const sleepRow = sleep ? `<p class="plan-sleep">${esc(sleep)}</p>` : "";
-      const pct = Math.min(100, Math.round((doneN / Math.max(1, total)) * 100));
-      const doneNames = doneIdx.map((i) => steps[i].short || SHORT_DONE[steps[i].id] || steps[i].title).join(" · ");
-      const finding = document.getElementById("home-finding-card");
-      const available = !finding.classList.contains("hidden") && !finding.classList.contains("hl-off");
-      if (!available) card.classList.remove("finding-open");
-      const doneDrawerList = `<div class="ufuk-ts-done-list"${doneDrawerOpen ? "" : " hidden"}>${doneIdx.map((i) => renderStep(steps[i], i)).join("")}</div>`;
-      if (allDone) {
-        card.innerHTML = `<div class="ufuk-ts-celebrate">
-            <span class="ufuk-ts-done-tick" aria-hidden="true">${TICK}</span>
-            <span class="ufuk-ts-celebrate-body"><strong>Planın tamam</strong><small>${esc(doneNote(D))}</small></span>
-            <button type="button" class="ufuk-ts-done-act" data-plan="done" aria-expanded="${doneDrawerOpen}">${doneDrawerOpen ? "Gizle ⌃" : "Gör ⌄"}</button>
-          </div>
-          ${doneDrawerOpen ? `<div class="ufuk-ts-done is-open is-all">${doneDrawerList}</div>${sleepRow}` : ""}
-          <div class="plan-tools">
-            ${available ? `<button type="button" data-plan="finding" aria-controls="home-finding-card" aria-expanded="${card.classList.contains("finding-open")}">Bulgu</button>` : ""}
-            ${window.VitalArcPlan.can("daily_ai") ? '<button type="button" data-plan="ai">YZ özeti</button>' : ""}
-          </div>`;
-        return;
-      }
-      const doneBlock = doneIdx.length
-        ? `<div class="ufuk-ts-done${doneDrawerOpen ? " is-open" : ""}">
-            <button type="button" class="ufuk-ts-done-toggle" data-plan="done" aria-expanded="${doneDrawerOpen}">
-              <span class="ufuk-ts-done-tick" aria-hidden="true">${TICK}</span>
-              <span class="ufuk-ts-done-sum"><strong>${doneIdx.length} tamamlandı</strong>${doneNames ? ` <small>· ${esc(doneNames)}</small>` : ""}</span>
-              <span class="ufuk-ts-done-act">${doneDrawerOpen ? "Gizle ⌃" : "Gör ⌄"}</span>
-            </button>
-            ${doneDrawerList}
-          </div>`
-        : "";
-      card.innerHTML = `<div class="ts-head ufuk-ts-head">
-          <strong class="ufuk-ts-title">Bugünün planı</strong>
-          ${total ? `<span class="ufuk-ts-pill">${String(doneN).replace(".", ",")} / ${total} tamam</span>` : ""}
-        </div>
-        <div class="ufuk-ts-prog" aria-hidden="true"><i style="width:${pct}%"></i></div>
-        ${[["Bugünün hedefi", false], ["Takiplerin", true]].map(([label, track]) => {
-          const idx = pendingIdx.filter((i) => Boolean(steps[i].track) === track);
-          return idx.length ? `<div class="plan-sec">${label}</div>${idx.map((i) => renderStep(steps[i], i)).join("")}` : "";
-        }).join("")}
-        ${doneBlock}
-        ${sleepRow}
-        <div class="plan-tools">
-          <button type="button" data-plan="list" aria-expanded="${full}">${full ? "Küçült" : total ? `Planım · ${String(doneN).replace(".", ",")}/${total}` : "Planım"}</button>
-          ${available ? `<button type="button" data-plan="finding" aria-controls="home-finding-card" aria-expanded="${card.classList.contains("finding-open")}">Bulgu</button>` : ""}
-          ${window.VitalArcPlan.can("daily_ai") ? '<button type="button" data-plan="ai">YZ özeti</button>' : ""}
-        </div>`;
-      if (!full && pendingIdx.length) {
-        const index = focus;
-        const label = { train: "Antrenman", meds: "İlaçlar", bp: "Ölçüm ekle", scale: "Kilo ekle" }[steps[index]?.open];
-        if (label) {
-          card.querySelector(".ts-step.is-focus")?.insertAdjacentHTML("beforeend",
-            `<button type="button" class="ufuk-action" data-ts-open="${index}">${label} ›</button>`);
-        }
-      }
-      return;
-    }
-    card.innerHTML = `<div class="ts-head">
-        <span class="hh-attn-label mono">BUGÜN İÇİN ${steps.length} ADIM</span>
-        <span class="ts-head-end">
-          <span class="ts-count mono">${String(doneN).replace(".", ",")}/${steps.length}</span>
-        </span>
-      </div>
-      ${steps.map(renderStep).join("")}`;
     const full = card.classList.contains("plan-open");
-    const allDone = doneN === steps.length;
+    const pendingIdx = steps.map((s, i) => (!s.done ? i : -1)).filter((i) => i >= 0);
+    const doneIdx = steps.map((s, i) => (s.done ? i : -1)).filter((i) => i >= 0);
+    if (!doneIdx.length) doneDrawerOpen = false;
+    const allDone = doneIdx.length === steps.length;
+    const sleep = sleepLine(D);
+    const sleepRow = sleep ? `<p class="plan-sleep">${esc(sleep)}</p>` : "";
+    const pct = Math.min(100, Math.round((doneN / Math.max(1, total)) * 100));
+    const doneNames = doneIdx.map((i) => steps[i].short || SHORT_DONE[steps[i].id] || steps[i].title).join(" · ");
     const finding = document.getElementById("home-finding-card");
     const available = !finding.classList.contains("hidden") && !finding.classList.contains("hl-off");
     if (!available) card.classList.remove("finding-open");
-    card.insertAdjacentHTML("beforeend", `
-      ${allDone ? '<b class="plan-complete">Bugünün planı tamamlandı</b>' : ""}
+    const doneDrawerList = `<div class="ufuk-ts-done-list"${doneDrawerOpen ? "" : " hidden"}>${doneIdx.map((i) => renderStep(steps[i], i)).join("")}</div>`;
+    if (allDone) {
+      card.innerHTML = `<div class="ufuk-ts-celebrate">
+          <span class="ufuk-ts-done-tick" aria-hidden="true">${TICK}</span>
+          <span class="ufuk-ts-celebrate-body"><strong>Planın tamam</strong><small>${esc(doneNote(D))}</small></span>
+          <button type="button" class="ufuk-ts-done-act" data-plan="done" aria-expanded="${doneDrawerOpen}">${doneDrawerOpen ? "Gizle ⌃" : "Gör ⌄"}</button>
+        </div>
+        ${doneDrawerOpen ? `<div class="ufuk-ts-done is-open is-all">${doneDrawerList}</div>${sleepRow}` : ""}
+        <div class="plan-tools">
+          ${available ? `<button type="button" data-plan="finding" aria-controls="home-finding-card" aria-expanded="${card.classList.contains("finding-open")}">Bulgu</button>` : ""}
+          ${window.VitalArcPlan.can("daily_ai") ? '<button type="button" data-plan="ai">YZ özeti</button>' : ""}
+        </div>`;
+      return;
+    }
+    const doneBlock = doneIdx.length
+      ? `<div class="ufuk-ts-done${doneDrawerOpen ? " is-open" : ""}">
+          <button type="button" class="ufuk-ts-done-toggle" data-plan="done" aria-expanded="${doneDrawerOpen}">
+            <span class="ufuk-ts-done-tick" aria-hidden="true">${TICK}</span>
+            <span class="ufuk-ts-done-sum"><strong>${doneIdx.length} tamamlandı</strong>${doneNames ? ` <small>· ${esc(doneNames)}</small>` : ""}</span>
+            <span class="ufuk-ts-done-act">${doneDrawerOpen ? "Gizle ⌃" : "Gör ⌄"}</span>
+          </button>
+          ${doneDrawerList}
+        </div>`
+      : "";
+    card.innerHTML = `<div class="ts-head ufuk-ts-head">
+        <strong class="ufuk-ts-title">Bugünün planı</strong>
+        ${total ? `<span class="ufuk-ts-pill">${String(doneN).replace(".", ",")} / ${total} tamam</span>` : ""}
+      </div>
+      <div class="ufuk-ts-prog" aria-hidden="true"><i style="width:${pct}%"></i></div>
+      ${[["Bugünün hedefi", false], ["Takiplerin", true]].map(([label, track]) => {
+        const idx = pendingIdx.filter((i) => Boolean(steps[i].track) === track);
+        return idx.length ? `<div class="plan-sec">${label}</div>${idx.map((i) => renderStep(steps[i], i)).join("")}` : "";
+      }).join("")}
+      ${doneBlock}
+      ${sleepRow}
       <div class="plan-tools">
-        <button type="button" data-plan="list" aria-expanded="${full}">${full ? "Küçült" : "Planım"} · ${String(doneN).replace(".", ",")}/${steps.length}</button>
+        <button type="button" data-plan="list" aria-expanded="${full}">${full ? "Küçült" : total ? `Planım · ${String(doneN).replace(".", ",")}/${total}` : "Planım"}</button>
         ${available ? `<button type="button" data-plan="finding" aria-controls="home-finding-card" aria-expanded="${card.classList.contains("finding-open")}">Bulgu</button>` : ""}
         ${window.VitalArcPlan.can("daily_ai") ? '<button type="button" data-plan="ai">YZ özeti</button>' : ""}
-      </div>`);
+      </div>`;
+    if (!full && pendingIdx.length) {
+      const index = focus;
+      const label = { train: "Antrenman", meds: "İlaçlar", bp: "Ölçüm ekle", scale: "Kilo ekle" }[steps[index]?.open];
+      if (label) {
+        card.querySelector(".ts-step.is-focus")?.insertAdjacentHTML("beforeend",
+          `<button type="button" class="ufuk-action" data-ts-open="${index}">${label} ›</button>`);
+      }
+    }
   }
 
   // v285 — günün sonucu Supabase'e (daily_step_outcomes); yalnız değiştiğinde yazılır, günün son yazımı o günün sonucudur.

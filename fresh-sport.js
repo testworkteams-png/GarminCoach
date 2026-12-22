@@ -1,7 +1,6 @@
 // Fresh · Seanslar ve dönemler İstanbul takvimini paylaşır.
 window.VitalArcSport = (() => {
   const el = id => document.getElementById(id);
-  const isUfuk = () => document.documentElement.hasAttribute("data-ufuk");
   const modal = el("fs-dialog");
   const esc = value => escapeHtml(value);
   const can = key => window.VitalArcPlan.can(key);
@@ -111,12 +110,11 @@ window.VitalArcSport = (() => {
     return `<span class="ufuk-sport-edge" data-art="${kind}" data-tone="${tone}" aria-hidden="true"><svg viewBox="0 0 120 76" preserveAspectRatio="xMidYMid meet" fill="none" stroke-linecap="round" stroke-linejoin="round">${body}</svg></span>`;
   };
   const sessions = (items, annual = false) => {
-    const ufuk = isUfuk();
-    if (ufuk && !annual && items.length) window.ensureMissingRoutePreviews?.(items);
+    if (!annual && items.length) window.ensureMissingRoutePreviews?.(items);
     return items.map(a => {
       const pts = window.getActivityRoutePoints ? window.getActivityRoutePoints(a) : (a.route_preview || a.time_series?.route);
-      const mini = window.renderMiniRouteSvg?.(pts, ufuk ? { edge: true } : null) || "";
-      const art = ufuk && !mini ? sportEdgeArt(a) : "";
+      const mini = window.renderMiniRouteSvg?.(pts, { edge: true }) || "";
+      const art = !mini ? sportEdgeArt(a) : "";
       return `<button class="fs-session${mini ? " has-route" : art ? " has-art" : ""}" type="button" data-fs="session" data-val="${esc(a.activity_id)}">
     <strong>${esc(a.activity_name || label(a))}</strong><small>${esc(stamp(a))}</small>
     <b>${duration(a.duration_seconds)}</b>
@@ -192,7 +190,6 @@ window.VitalArcSport = (() => {
     const azmPct = Math.min(100, Math.round((weekAzm / Math.max(1, activeGoal)) * 100));
     const azmLeft = Math.max(0, activeGoal - weekAzm);
     const dayNames = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
-    const ufuk = document.documentElement.hasAttribute("data-ufuk");
     const daily = days.map(d => current.filter(a => day(a) === d));
     const minutes = daily.map(acts => Math.round(sum(acts, "duration_seconds") / 60));
     const peak = Math.max(...minutes);
@@ -202,10 +199,10 @@ window.VitalArcSport = (() => {
       const dots = dayActs.slice(0, 3).map(a => `<span class="fs-wk-dot" style="background:${getActivityTypeMeta(a.activity_type).color};"></span>`).join("");
       const cls = `fs-wk-day${d === today() ? " is-today" : ""}${dayActs.length ? " has-act" : ""}`;
       return `<button type="button" class="${cls}" data-fs="day" data-val="${d}" aria-pressed="${selectedDay === d}" aria-label="${fmtDateDmy(d)} · ${dayMin} dk">
-        ${ufuk && peak > 0 ? `<span class="ufuk-duration" aria-hidden="true"><i style="height:${100 * dayMin / peak}%"></i></span>` : ""}
+        ${peak > 0 ? `<span class="ufuk-duration" aria-hidden="true"><i style="height:${100 * dayMin / peak}%"></i></span>` : ""}
         <span class="fs-wk-dl">${dayNames[i]}</span>
         <span class="fs-wk-dots">${dots || '<span class="fs-wk-empty"></span>'}</span>
-        <span class="fs-wk-dm">${dayMin > 0 ? `${dayMin}${ufuk ? ' dk' : 'd'}` : "–"}</span>
+        <span class="fs-wk-dm">${dayMin > 0 ? `${dayMin} dk` : "–"}</span>
       </button>`;
     }).join("");
     let nextTxt = "Kas toparlanma planını incele";
@@ -220,9 +217,9 @@ window.VitalArcSport = (() => {
     const nextBanner = can("muscle_analytics")
       ? `<button type="button" class="fs-wk-next" data-fs="plan"><span class="fs-wk-next-t">${nextTxt}</span><span class="fs-wk-next-c" aria-hidden="true">›</span></button>`
       : "";
-    const emptyWeek = ufuk && !current.length;
+    const emptyWeek = !current.length;
     const shown = selectedDay ? current.filter(a => day(a) === selectedDay) : current;
-    box.innerHTML = card(`Bu hafta · ${fmtDateDmy(monday).slice(0, 5)} – ${fmtDateDmy(sunday).slice(0, 5)}`, permBanner + (ufuk ? "" : picker) +
+    box.innerHTML = card(`Bu hafta · ${fmtDateDmy(monday).slice(0, 5)} – ${fmtDateDmy(sunday).slice(0, 5)}`, permBanner +
       `<div class="fs-wk-hero">
          <div class="fs-wk-main">
            <strong class="fs-number">${emptyWeek ? "Henüz seans yok" : duration(sum(current, "duration_seconds"))}</strong>
@@ -239,7 +236,7 @@ window.VitalArcSport = (() => {
          ${goals.smart ? `<small class="fs-wk-note">Süreye göre ${weekDurMin} / ${activeGoal} dk · Bugün kartı bunu kullanır</small>` : ""}
        </div>
        <div class="fs-wk-days" aria-label="Haftalık aktivite ritmi">${dayCells}</div>
-       ${nextBanner}` + (ufuk ? picker : "") + (selectedDay ? btn("day", fmtDateDmy(selectedDay) + " · Haftaya dön") : "") + (emptyWeek ? "" : sessions(shown))) +
+       ${nextBanner}` + picker + (selectedDay ? btn("day", fmtDateDmy(selectedDay) + " · Haftaya dön") : "") + (emptyWeek ? "" : sessions(shown))) +
       (shown.length ? sessionSummaryCard(shown[0]) : "") + insights(week, acts);
   }
 
@@ -509,13 +506,11 @@ window.VitalArcSport = (() => {
       ...(window.VitalArcCardio?.getActiveAlerts?.()||[]).map(a=>({cardio:true,itemCrit:a.level==="critical",head:a.title+": "}))]);
     const notes = brief ? [["Durum",brief.morning_coach_note],["Antrenman",brief.strength_prescription],["Akşam",brief.evening_walk_plan]]
       .filter(([,t])=>t).map(([k,t])=>`<p><b>${esc(k)}</b> · ${esc(t)}</p>`).join("") : "";
-    const morningGrid = isUfuk()
-      ? `<div class="ufuk-morning-grid">` +
+    const morningGrid = `<div class="ufuk-morning-grid">` +
         `<div class="ufuk-morning-tile"><span>Hazırlık</span><strong>${score!=null ? score : "—"}</strong></div>` +
         `<div class="ufuk-morning-tile"><span>Uyku</span><strong>${known(now.sleep_seconds) ? hm(now.sleep_seconds) : "—"}</strong></div>` +
         `<div class="ufuk-morning-tile"><span>Nabız</span><strong>${known(now.rhr) ? num(now.rhr," bpm") : "—"}</strong></div>` +
-        `</div>`
-      : "";
+        `</div>`;
     return card("Sabah raporu · "+fmtDateDmy(today()),
       (score!=null ? `<p class="fs-ready"><b>${score}</b><span>${esc(readinessLabel(score))}</span></p>` : "")+
       (brief?.headline ? `<p class="fs-headline">${esc(brief.headline)}</p>` : "")+(reason ? `<p>${esc(reason)}</p>` : "")+
@@ -735,8 +730,8 @@ window.VitalArcSport = (() => {
     const coach = mode==="daily" && ai("daily_ai") ? card("VitalArc Koç · "+fmtDateDmy(end),btn("coach","Özet","ai-daily-insight-card")+
       btn("coach","Ölçümler","fs-measures")+(ai("ai_coach")?btn("coach","Sohbet","coach-question-input"):"")+'<div id="fs-coach-panel"></div>'):"";
     box.innerHTML = (mode==="daily"?morning()+finding():"")+
-      (isUfuk() && mode==="daily" ? ufukCoachEvidence() : "")+
-      (isUfuk() && mode==="yearly" ? ufukYearlyRhythm(annual) : "")+
+      (mode==="daily" ? ufukCoachEvidence() : "")+
+      (mode==="yearly" ? ufukYearlyRhythm(annual) : "")+
       card(range(from,end),(annual ? row("Ölçüm kaydı",cur.length+" / "+(n+1)+" gün")+
         row("Önceki yıl",prev.length+" kayıtlı gün") : "")+goalDays+highlight+`<strong>${sessionSummary}</strong>`+
       (acts.length?fold(annual ? "Seansları incele" : "Yüklü seansları incele",sessions(acts,!!annual)):"")+"<p>"+(mode==="daily" ? "Dünle karşılaştırma" : "Günlük ortalamalar · Önceki dönem "+range(start,until))+'</p><div id="fs-measures">'+comparisons+'</div>')+coach;

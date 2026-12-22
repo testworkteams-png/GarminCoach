@@ -947,18 +947,17 @@
       const filename = `tansiyon-raporu-${data.start}_${data.end}.pdf`;
       _lastReport = { blob, filename, auth };
       const thin = data.rows.length < 6;
-      const ufuk = document.documentElement.hasAttribute("data-ufuk");
       const pressure = avg => avg ? avg.s+"/"+avg.d : "—";
       C().openSheet?.(`<div class="ecg-sheet-head"><div>
           <div class="ecg-sheet-kicker mono">Doktor raporu · ${esc(fmtDay(data.start))}–${esc(fmtDay(data.end))} · ${esc(data.periodLabel)}</div>
           <div class="ecg-sheet-title">${data.all ? `Ortalama ${data.all.s}/${data.all.d} mmHg` : "Rapor hazır"}</div>
         </div></div>
-        ${ufuk ? `<div class="ufuk-bp-summary">
+        <div class="ufuk-bp-summary">
           <span>Sabah<strong>${pressure(data.morning)}</strong></span>
           <span>Akşam<strong>${pressure(data.evening)}</strong></span>
-        </div>${data.dropFirst ? "<p>İlk ölçüm günü ortalamalara dahil değil.</p>" : ""}` : ""}
+        </div>${data.dropFirst ? "<p>İlk ölçüm günü ortalamalara dahil değil.</p>" : ""}
         ${thin ? `<div class="ecg-error">Bu dönemde yalnızca ${data.rows.length} ölçüm var; anlamlı bir ortalama için ${data.daily ? "7 günlük planı tamamlaman" : "daha uzun bir dönem seçmen ya da 7 günlük planı yapman"} önerilir.</div>` : ""}
-        ${ufuk && pages.length>1 ? `<div class="ufuk-pdf-pages">
+        ${pages.length>1 ? `<div class="ufuk-pdf-pages">
           <button type="button" class="btn" disabled>Önceki</button>
           <span aria-live="polite">1 / ${pages.length}</span>
           <button type="button" class="btn">Sonraki</button>

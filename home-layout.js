@@ -60,7 +60,6 @@
       sub: "Hazırlık ve temel ölçümler",
       order: ["readiness", "biometrics", "goal", "cycle", "immunity", "weather", "lab"],
       hidden: ["goal", "immunity", "weather", "lab"],
-      vitals: ["sleep", "hrv", "hr", "today_live"],
       rings: ["sleep", "bb"],
       ufukVitals: ["today_live", "hr", "hrv", "stress"],
     },
@@ -69,7 +68,6 @@
       sub: "Toparlanma, hava ve plan",
       order: ["readiness", "biometrics", "weather", "goal", "immunity", "cycle", "lab"],
       hidden: [],
-      vitals: ["hrv", "sleep", "bb", "today_live"],
       rings: ["today_live", "hrv"],
       ufukVitals: ["sleep", "bb", "hr", "stress"],
     },
@@ -78,7 +76,6 @@
       sub: "Tansiyon, EKG, bağışıklık",
       order: ["readiness", "lab", "immunity", "biometrics", "cycle", "goal", "weather"],
       hidden: [],
-      vitals: ["hr", "sleep", "hrv", "resp_spo2"],
       rings: ["sleep", "hrv"],
       ufukVitals: ["hr", "bp", "resp_spo2", "today_live"],
     },
@@ -87,7 +84,6 @@
       sub: "Tüm bölümler, otomatik sıra",
       order: null,
       hidden: [],
-      vitals: null,
       rings: ["sleep", "bb"],
       ufukVitals: null,
     },
@@ -97,10 +93,8 @@
 
   const esc = (v) =>
     String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const isUfuk = () => document.documentElement.hasAttribute("data-ufuk");
   const C = () => window.VitalArcCardio || {};
   let _getSettings = () => null;
-  let _draft = null;
 
   function settings() {
     return _getSettings() || null;
@@ -132,15 +126,10 @@
   function apply(profile, s) {
     const l = layout(s);
     if (!profile) return profile;
-    if (isUfuk()) {
-      const rings = getUfukRings(s);
-      const selected = Array.isArray(l?.ufuk_vitals) && l.ufuk_vitals.length ? l.ufuk_vitals : null;
-      profile = { ...profile, vitalKeys: selected ? fitVitals(selected, true, rings, selected.length) : ufukDefaultVitals(s, rings) };
-    } else {
-      const selected = l?.fresh_vitals || l?.vitals;
-      profile = { ...profile, vitalKeys: fitVitals(selected?.length ? selected : profile.vitalKeys?.slice(0,4)) };
-    }
-    if (!l?.order?.length && document.documentElement.hasAttribute("data-ufuk")) {
+    const rings = getUfukRings(s);
+    const selected = Array.isArray(l?.ufuk_vitals) && l.ufuk_vitals.length ? l.ufuk_vitals : null;
+    profile = { ...profile, vitalKeys: selected ? fitVitals(selected, rings, selected.length) : ufukDefaultVitals(s, rings) };
+    if (!l?.order?.length) {
       profile.orders = dengeOrders(profile);
     }
     if (!l) return profile;
@@ -214,7 +203,7 @@
     return { ...prof.orders, biometrics: first + 1, steps: first + 2, finding: first + 3 };
   }
   function autoOrderOf(prof) {
-    const orders = document.documentElement.hasAttribute("data-ufuk") ? dengeOrders(prof) : prof.orders;
+    const orders = dengeOrders(prof);
     return cleanOrder(
       Object.entries({ steps: 11, finding: 12, goal: 15, widgets: (orders?.biometrics ?? 30) + 5, ...(orders || {}) })
         .sort((a, b) => a[1] - b[1])
@@ -253,25 +242,24 @@
     const l = layout(s);
     return cleanRings(Array.isArray(l?.ufuk_rings) && l.ufuk_rings.length ? l.ufuk_rings : UFUK_DEFAULT_RINGS, s);
   }
-  // Seçimi desteklenenlerle sınırlar, Horizon'da halkadaki verileri hariç tutar, eksikse hedef sayıya (4–6) tamamlar.
-  function fitVitals(list, horizonMode = false, excludeRings = null, minCount = 4) {
+  // Seçimi desteklenenlerle sınırlar, halkadaki verileri hariç tutar, eksikse hedef sayıya (4–6) tamamlar.
+  function fitVitals(list, excludeRings = null, minCount = 4) {
     const maxCount = 6;
     const target = Math.min(maxCount, Math.max(4, Number(minCount) || 4));
-    const ex = horizonMode ? new Set(Array.isArray(excludeRings) ? excludeRings : getUfukRings()) : null;
+    const ex = new Set(Array.isArray(excludeRings) ? excludeRings : getUfukRings());
     const out = (Array.isArray(list) ? list : [])
-      .filter((k, i, a) => VIT_KEYS.includes(k) && vitalSupported(k) && (!ex || !ex.has(k)) && a.indexOf(k) === i)
+      .filter((k, i, a) => VIT_KEYS.includes(k) && vitalSupported(k) && !ex.has(k) && a.indexOf(k) === i)
       .slice(0, maxCount);
-    const fill = horizonMode ? UFUK_FILL_ORDER : ["sleep", "hr", "today_live", "hrv", "resp_spo2", "bb", "stress", "bp"];
-    for (const k of fill) {
+    for (const k of UFUK_FILL_ORDER) {
       if (out.length >= target) break;
-      if (!out.includes(k) && vitalSupported(k) && (!ex || !ex.has(k))) out.push(k);
+      if (!out.includes(k) && vitalSupported(k) && !ex.has(k)) out.push(k);
     }
     return out;
   }
   function ufukDefaultVitals(s = settings(), rings = getUfukRings(s)) {
     const hasBp = Boolean(C().getLatestSummary?.()?.bp?.hasData);
     const base = hasBp ? ["today_live", "hr", "hrv", "bp", "stress", "resp_spo2"] : ["today_live", "hr", "hrv", "stress", "resp_spo2", "sleep"];
-    return fitVitals(base, true, rings).slice(0, 4);
+    return fitVitals(base, rings).slice(0, 4);
   }
 
   function currentDraft() {
@@ -279,28 +267,20 @@
     const l = layout(s);
     const prof = autoProfile();
     const autoOrder = autoOrderOf(prof);
-    const rings = isUfuk() ? getUfukRings(s) : UFUK_DEFAULT_RINGS.slice();
-    const favorites = isUfuk()
-      ? (Array.isArray(l?.ufuk_vitals) && l.ufuk_vitals.length ? l.ufuk_vitals : null)
-      : (l?.fresh_vitals || l?.vitals);
+    const rings = getUfukRings(s);
+    const favorites = Array.isArray(l?.ufuk_vitals) && l.ufuk_vitals.length ? l.ufuk_vitals : null;
     return {
       preset: l?.preset || null,
       sizes: cleanSizes(l?.sizes),
       order: cleanOrder(l?.order?.length ? l.order : autoOrder),
       hidden: Array.isArray(l?.hidden) ? l.hidden.filter((k) => SEC_KEYS.includes(k)) : [],
       rings,
-      vitals: isUfuk()
-        ? (favorites ? fitVitals(favorites, true, rings, favorites.length) : ufukDefaultVitals(s, rings))
-        : fitVitals(favorites?.length ? favorites : prof.vitalKeys?.slice(0,4)),
+      vitals: favorites ? fitVitals(favorites, rings, favorites.length) : ufukDefaultVitals(s, rings),
       widgets: Array.isArray(l?.widgets) ? l.widgets.slice() : null,
       ribbon: l?.ribbon === "compact" ? "compact" : null,
     };
   }
   // v213 — Kısayollarım: null = otomatik (verisi olan ilk 4 kart).
-  function widgetKeys() {
-    return (window.VitalArcWidgets?.WIDGETS || []).map((w) => w.key);
-  }
-
   const UFUK_FILL_ORDER = ["today_live", "hr", "hrv", "stress", "bp", "resp_spo2", "ecg", "sleep", "bb"];
   function vitalLabel(key) {
     const v = VITALS.find((x) => x.key === key);
@@ -451,93 +431,13 @@
     return `<div class="ufuk-presets-wrap"><p class="ufuk-presets-lead">Tek dokunuşla üst halkaları, kart sırasını ve ölçümleri ayarla.</p><div class="ufuk-presets-grid">${cards}</div></div>`;
   }
 
-  function sheetHtml(d = _draft, pane = "") {
-    const presets = Object.entries(PRESETS)
-      .map(
-        ([k, p]) => `<button type="button" class="hl-preset${d.preset === k ? " is-on" : ""}" data-hl-act="preset" data-hl-key="${esc(k)}">
-          <strong>${esc(p.label)}</strong><span>${esc(p.sub)}</span></button>`
-      )
-      .join("");
-    const s = settings();
-    const prof = autoProfile();
-    const shown = d.order.filter((k) => sectionAvailable(k, s, prof));
-    const rows = shown
-      .map((k, i) => {
-        const sec = SECTIONS.find((x) => x.key === k);
-        if (!sec) return "";
-        const off = d.hidden.includes(k);
-        return `<li class="hl-row${off ? " is-off" : ""}">
-          <button type="button" class="hl-eye" data-hl-act="toggle" data-hl-key="${esc(k)}" ${sec.locked ? "disabled" : ""} aria-label="${off ? "Göster" : "Gizle"}">${sec.locked ? "●" : off ? "○" : "●"}</button>
-          <span class="hl-name">${esc(sec.label)}${sec.locked ? ' <em>sabit</em>' : ""}</span>
-          <span class="hl-move">
-            <button type="button" class="btn btn-sm" data-hl-act="up" data-hl-key="${esc(k)}" ${i === 0 ? "disabled" : ""} aria-label="Yukarı">↑</button>
-            <button type="button" class="btn btn-sm" data-hl-act="down" data-hl-key="${esc(k)}" ${i === shown.length - 1 ? "disabled" : ""} aria-label="Aşağı">↓</button>
-          </span>
-        </li>`;
-      })
-      .join("");
-    const vit = VITALS.filter((v) => vitalSupported(v.key)).map((v) => {
-      const on = d.vitals.includes(v.key);
-      const lbl = v.label;
-      return `<button type="button" class="hl-chip${on ? " is-on" : ""}" data-hl-act="vital" aria-pressed="${on}" data-hl-key="${esc(v.key)}">${pane==="metrics" && on ? (d.vitals.indexOf(v.key)+1)+" · " : ""}${esc(lbl)}</button>`;
-    }).join("");
-    if (pane === "presets") return isUfuk() ? ufukPresetsHtml(d) : `<div class="hl-presets">${presets}</div>`;
-    if (pane === "metrics") return isUfuk() ? ufukMetricsHtml(d) : `<div class="hl-sec-title">Favoriler · ${d.vitals.length}/6</div>
-      <p>4–6 favori seç. İlk seçtiğin ölçüm ilk sırada görünür. 5 veya 6 favoride kartlar daha az yer kaplar.</p>
-      <div class="hl-chips">${vit}</div>${d.vitals.length<4?`<p role="status">Kaydetmek için ${4-d.vitals.length} ölçüm daha seç.</p>`:""}`;
-    return `<div class="hl-sheet">
-      <div class="hl-head"><h3>Hazır düzenler ve metrikler</h3>
-        <button type="button" class="btn btn-sm" data-hl-act="close">Kapat</button></div>
-      <div class="hl-sec-title">Hazır düzenler</div>
-      <div class="hl-presets">${presets}</div>
-      <div class="hl-sec-title">Bölümler <span>göster / gizle, sırala</span></div>
-      <ul class="hl-list">${rows}</ul>
-      <div class="hl-sec-title">Öne çıkan 4 metrik <span>${esc(d.vitals.length)}/4 seçili</span></div>
-      <div class="hl-chips">${vit}</div>
-      <div class="hl-note">Saatin desteklemediği metrik seçilirse yerine sıradaki uygun metrik gösterilir.</div>
-      ${widgetsHtml(d)}
-      <div class="hl-actions">
-        <button type="button" class="btn btn-primary" data-hl-act="save">Kaydet</button>
-        <button type="button" class="btn" data-hl-act="reset">Varsayılana dön</button>
-      </div>
-    </div>`;
-  }
-
-  function widgetsHtml(d) {
-    const W = window.VitalArcWidgets;
-    if (!W?.WIDGETS?.length) return "";
-    const avail = new Set(W.available?.() || []);
-    const cur = d.widgets || W.autoKeys?.() || [];
-    const chips = W.WIDGETS.map((w) => {
-      const i = cur.indexOf(w.key);
-      const on = d.widgets ? i >= 0 : cur.includes(w.key);
-      const empty = !avail.has(w.key);
-      return `<button type="button" class="hl-chip${on ? " is-on" : ""}${empty ? " is-empty" : ""}" data-hl-act="widget" data-hl-key="${esc(w.key)}">${d.widgets && i >= 0 ? `<b>${i + 1}</b> ` : ""}${esc(w.label)}${empty ? " · veri yok" : ""}</button>`;
-    }).join("");
-    return `<div class="hl-sec-title">Kısayollarım <span>${d.widgets ? `${esc(d.widgets.length)}/${esc(W.MAX_PICK)} seçili` : "otomatik"}</span></div>
-      <div class="hl-chips">${chips}</div>
-      <div class="hl-note">${d.widgets ? 'Seçme sırası ekrandaki sıradır. <button type="button" class="hl-link" data-hl-act="widgets-auto">Otomatiğe dön</button>' : "Şu an verisi olan kartlardan en çok 4'ü otomatik gösteriliyor; bir karta dokunarak kendi seçimini yap."} Verisi olmayan kart ana ekranda görünmez.</div>`;
-  }
-
-  function redraw() {
-    C().openSheet?.(sheetHtml());
-  }
-
-  function open() {
-    if (!enabled()) return;
-    _draft = currentDraft();
-    redraw();
-  }
-
   async function persist(value, restore=false) {
     const sb = C().getSb?.();
     const uid = C().getAuth?.()?.userId;
     if (!sb || !uid) throw new Error("Oturum bulunamadı.");
-    if (!restore && value && isUfuk()) {
+    if (!restore && value) {
       const rings = cleanRings(value.rings || getUfukRings());
-      value = { ...value, ufuk_rings: rings, ufuk_vitals: fitVitals(value.vitals, true, rings, value.vitals?.length), fresh_vitals: layout(settings())?.fresh_vitals ?? null, vitals: layout(settings())?.vitals ?? null };
-    } else if (!restore && value) {
-      value = { ...value, fresh_vitals: value.vitals, vitals: layout(settings())?.vitals ?? null, ...(layout(settings())?.ufuk_vitals ? { ufuk_vitals: layout(settings()).ufuk_vitals } : {}), ...(layout(settings())?.ufuk_rings ? { ufuk_rings: layout(settings()).ufuk_rings } : {}) };
+      value = { ...value, ufuk_rings: rings, ufuk_vitals: fitVitals(value.vitals, rings, value.vitals?.length), vitals: layout(settings())?.vitals ?? null };
     }
     const { error } = await sb.from("athlete_settings").update({ home_layout: value }).eq("user_id", uid);
     if (error) throw new Error(error.message || "Kaydedilemedi.");
@@ -560,53 +460,11 @@
     const uid = C().getAuth?.()?.userId;
     try {
       await persist({ ...d, v:1, preset:null, hidden:d.hidden.filter(k => k !== "biometrics"),
-        vitals:fitVitals([key,...d.vitals], isUfuk()), updated_at:new Date().toISOString() });
+        vitals:fitVitals([key,...d.vitals]), updated_at:new Date().toISOString() });
       if (uid !== C().getAuth?.()?.userId) return;
       rerenderHome();
       showUndo("Ölçüm ilk sıraya taşındı.", prev);
     } catch (e) { C().toast?.("Kaydedilemedi · "+e.message); }
-  }
-
-  async function save() {
-    const d = _draft;
-    if (!d.vitals.length) {
-      C().toast?.("En az bir metrik seç.");
-      return;
-    }
-    const value = {
-      v: 1,
-      preset: d.preset,
-      order: d.preset === "all" ? null : d.order,
-      hidden: d.hidden,
-      vitals: d.preset === "all" ? null : d.vitals,
-      widgets: d.widgets && d.widgets.length ? d.widgets : null,
-      sizes: d.preset === "all" ? {} : cleanSizes(d.sizes),
-      ribbon: d.ribbon || null,
-      updated_at: new Date().toISOString(),
-    };
-    const prev = settings()?.home_layout ?? null;
-    try {
-      await persist(value);
-    } catch (e) {
-      C().toast?.(`Kaydedilemedi: ${e.message}`);
-      return;
-    }
-    C().closeSheet?.();
-    rerenderHome();
-    showUndo("Ana sayfa düzenin kaydedildi.", prev);
-  }
-
-  async function reset() {
-    const prev = settings()?.home_layout ?? null;
-    try {
-      await persist(null);
-    } catch (e) {
-      C().toast?.(`Sıfırlanamadı: ${e.message}`);
-      return;
-    }
-    C().closeSheet?.();
-    rerenderHome();
-    showUndo("Varsayılan düzene dönüldü.", prev);
   }
 
   document.addEventListener("click", (ev) => {
@@ -614,27 +472,18 @@
     if (!b) return;
     const act = b.getAttribute("data-hl-act");
     const key = b.getAttribute("data-hl-key") || "";
-    if (act === "open") return open();
-    const inline = !!b.closest(".hle-fresh");
-    const d = inline ? _edit : _draft;
+    const d = _edit;
     if (!d) return;
-    if (act === "close") return C().closeSheet?.();
-    if (act === "save") return save();
-    if (act === "reset") return reset();
     if (act === "preset" && PRESETS[key]) {
       const p = PRESETS[key];
       const prof = autoProfile();
       d.preset = key;
       d.order = cleanOrder(p.order || autoOrderOf(prof));
       d.hidden = [...p.hidden];
-      if (isUfuk()) {
-        d.rings = cleanRings(p.rings || UFUK_DEFAULT_RINGS);
-        d.vitals = fitVitals(p.ufukVitals || ufukDefaultVitals(settings(), d.rings), true, d.rings);
-        haptic("light");
-      } else {
-        d.vitals = fitVitals(p.vitals || prof.vitalKeys?.slice(0,4) || ["sleep", "hrv", "bb", "today_live"]);
-      }
-    } else if (act === "ring" && isUfuk() && UFUK_RING_OPTIONS.includes(key) && vitalSupported(key)) {
+      d.rings = cleanRings(p.rings || UFUK_DEFAULT_RINGS);
+      d.vitals = fitVitals(p.ufukVitals || ufukDefaultVitals(settings(), d.rings), d.rings);
+      haptic("light");
+    } else if (act === "ring" && UFUK_RING_OPTIONS.includes(key) && vitalSupported(key)) {
       const prevRings = Array.isArray(d.rings) ? d.rings.slice() : getUfukRings();
       const prevVitals = Array.isArray(d.vitals) ? d.vitals.slice() : [];
       const targetCount = Math.min(6, Math.max(4, prevVitals.length));
@@ -666,15 +515,12 @@
           nextVitals.splice(slotIdx, 1);
         }
       }
-      d.vitals = fitVitals(nextVitals, true, d.rings, targetCount);
+      d.vitals = fitVitals(nextVitals, d.rings, targetCount);
       d.preset = null;
       haptic("light");
       if (added.length === 1 && swappedIn) {
         C().toast?.(`${vitalLabel(added[0])} üst halkaya alındı · ${vitalLabel(swappedIn)} ölçümlere taşındı.`);
       }
-    } else if (act === "toggle") {
-      d.hidden = d.hidden.includes(key) ? d.hidden.filter((k) => k !== key) : [...d.hidden, key];
-      d.preset = null;
     } else if (act === "up" || act === "down") {
       const avail = d.order.filter((k) => sectionAvailable(k));
       const ai = avail.indexOf(key);
@@ -684,31 +530,20 @@
       const j = d.order.indexOf(avail[aj]);
       [d.order[i], d.order[j]] = [d.order[j], d.order[i]];
       d.preset = null;
-    } else if (act === "widget" && widgetKeys().includes(key)) {
-      const W = window.VitalArcWidgets;
-      const cur = d.widgets ? d.widgets.slice() : (W?.autoKeys?.() || []).slice();
-      if (cur.includes(key)) d.widgets = cur.filter((k) => k !== key);
-      else if (cur.length < (W?.MAX_PICK || 6)) d.widgets = [...cur, key];
-      else {
-        C().toast?.(`En fazla ${W?.MAX_PICK || 6} kısayol seçebilirsin; önce birini kaldır.`);
-        return;
-      }
-    } else if (act === "widgets-auto") {
-      d.widgets = null;
     } else if (act === "vital-count") {
-      const ex = isUfuk() ? d.rings || getUfukRings() : null;
+      const ex = d.rings || getUfukRings();
       if (key === "4") {
-        d.vitals = fitVitals(d.vitals, isUfuk(), ex).slice(0, 4);
+        d.vitals = fitVitals(d.vitals, ex).slice(0, 4);
       } else if (key === "6") {
-        const exSet = ex ? new Set(ex) : null;
-        const next = d.vitals.filter((k, i, a) => VIT_KEYS.includes(k) && vitalSupported(k) && (!exSet || !exSet.has(k)) && a.indexOf(k) === i).slice(0, 6);
+        const exSet = new Set(ex);
+        const next = d.vitals.filter((k, i, a) => VIT_KEYS.includes(k) && vitalSupported(k) && !exSet.has(k) && a.indexOf(k) === i).slice(0, 6);
         for (const k of UFUK_FILL_ORDER) {
           if (next.length >= 6) break;
-          if (!next.includes(k) && vitalSupported(k) && (!exSet || !exSet.has(k))) next.push(k);
+          if (!next.includes(k) && vitalSupported(k) && !exSet.has(k)) next.push(k);
         }
         d.vitals = next;
       }
-      if (inline) d.hidden = d.hidden.filter((k) => k !== "biometrics");
+      d.hidden = d.hidden.filter((k) => k !== "biometrics");
       d.preset = null;
       haptic("light");
     } else if (act === "vital-up" || act === "vital-down") {
@@ -719,29 +554,25 @@
       d.preset = null;
       haptic("light");
     } else if (act === "vital-reset") {
-      if (isUfuk()) {
-        d.rings = cleanRings(UFUK_DEFAULT_RINGS);
-        d.vitals = ufukDefaultVitals(settings(), d.rings);
-      } else {
-        d.vitals = fitVitals(autoProfile().vitalKeys?.slice(0, 4));
-      }
+      d.rings = cleanRings(UFUK_DEFAULT_RINGS);
+      d.vitals = ufukDefaultVitals(settings(), d.rings);
       d.preset = null;
       haptic("light");
     } else if (act === "vital") {
-      if (isUfuk() && !d.vitals.includes(key) && (d.rings || getUfukRings()).includes(key)) {
+      if (!d.vitals.includes(key) && (d.rings || getUfukRings()).includes(key)) {
         C().toast?.("Bu ölçüm üst halkada gösteriliyor; önce üst halkadan değiştir.");
         return;
       }
       if (d.vitals.includes(key)) d.vitals = d.vitals.filter((k) => k !== key);
-      else if (d.vitals.length < (inline ? 6 : 4)) d.vitals = [...d.vitals, key];
+      else if (d.vitals.length < 6) d.vitals = [...d.vitals, key];
       else {
-        C().toast?.(inline ? "En fazla 6 ölçüm seçebilirsin. Önce birini kaldır." : "En fazla 4 metrik seçebilirsin; önce birini kaldır.");
+        C().toast?.("En fazla 6 ölçüm seçebilirsin. Önce birini kaldır.");
         return;
       }
-      if (inline) d.hidden = d.hidden.filter(k=>k!=="biometrics");
+      d.hidden = d.hidden.filter(k=>k!=="biometrics");
       d.preset = null;
     } else return;
-    if (inline) redrawEdit(); else redraw();
+    redrawEdit();
   });
 
   // ── v197 — Düzenleme modu: bölüme basılı tut (≈0,5 sn) ya da "Ana sayfamı düzenle" → bölümler tek satırlık şeritlere
@@ -766,87 +597,40 @@
   }
 
   let pane = "cards";
-  function preview(sec) {
-    const root = document.getElementById(sec.id);
-    const txt = selector => root?.querySelector(selector)?.textContent.trim() || "";
-    if (sec.key === "biometrics") return _edit.vitals.map(key => {
-      const name = key === "bb" ? "Vital Enerji" : VITALS.find(v => v.key === key)?.label;
-      return `<span>${esc(name)} <b>${esc(txt('[data-vital="' + key + '"] .vital-tile-val') || "—")}</b></span>`;
-    }).join("");
-    const summary = txt(".fresh-score") || txt(".ts-body strong") || txt("#immunity-inner-badge") ||
-      txt(".card-sub") || txt("strong") || txt(".card-title") || txt("p");
-    return esc(summary.slice(0,100) || "Veri bekleniyor");
-  }
-
-  // v379 — Üst panel anahtarı (Tam / Sade); sürüklenen listenin dışında durur.
-  function ribbonRow() {
-    const compact = _edit.ribbon === "compact";
-    const btn = `<button type="button" class="hle-eye" data-hle-act="ribbon" aria-pressed="${compact}" aria-label="Üst panel: ${compact ? "Sade" : "Tam"}">${compact ? "Sade" : "Tam"}</button>`;
-    const sub = compact ? "Yalnız başlık, zil ve profil" : "Hava, saat ve konum görünür";
-    return `<div class="hle-strip hle-ribbon"><div class="hle-title"><strong>Üst panel</strong></div>
-      <div class="hle-preview">${sub}</div><div class="hle-tools">${btn}</div></div>`;
-  }
-
-  function freshEditor() {
+  function editHtml() {
     const tabs = {cards:"Kartlar", presets:"Hazır düzen", metrics:"Ölçümler"};
-    const ufuk = isUfuk();
-    if (ufuk) {
-      const compact = _edit.ribbon === "compact";
-      const ribbonItem = `<div class="ufuk-card-row ufuk-card-ribbon">
-        <div class="ufuk-card-meta"><strong>Üst panel</strong><small>${compact ? "Sade · başlık, zil ve profil" : "Tam · hava, saat ve konum"}</small></div>
-        <button type="button" class="ufuk-switch" data-hle-act="ribbon" aria-pressed="${!compact}" aria-label="Üst panel: ${compact ? "Sade" : "Tam"}"></button>
-      </div>`;
-      const availCards = _edit.order.filter(k => sectionAvailable(k));
-      const rows = availCards.map((k, idx) => {
-        const sec = SECTIONS.find(x => x.key === k);
-        const off = _edit.hidden.includes(k);
-        const size = _edit.sizes[k] || "m";
-        const label = ({biometrics:"Ölçümler",steps:"Planım"})[k] || sec.label;
-        const meta = k === "biometrics"
-          ? `<button type="button" class="ufuk-card-chip" data-hle-act="metrics">${_edit.vitals.length} ölçüm · Seç ›</button>`
-          : (!off && SIZES[k] ? `<button type="button" class="ufuk-card-chip" data-hle-act="size" data-hle-key="${k}">${SIZE_LABEL[size]}</button>` : "");
-        const toggle = sec.locked
-          ? `<span class="ufuk-card-lock">Sabit</span>`
-          : `<button type="button" class="ufuk-switch" data-hle-act="toggle" data-hle-key="${k}" aria-pressed="${!off}" aria-label="${esc(label)} ${off ? "göster" : "gizle"}"></button>`;
-        return `<li class="hle-strip ufuk-card-row${off ? " is-off" : ""}" data-hle-key="${k}">
-          <span class="hle-handle ufuk-card-handle" data-hle-handle="1" aria-label="Sürükle">⋮⋮</span>
-          <div class="ufuk-card-meta"><strong>${esc(label)}</strong>${meta}</div>
-          <span class="ufuk-card-acts">
-            <button type="button" class="ufuk-card-arrow" data-hl-act="up" data-hl-key="${k}" ${idx === 0 ? "disabled" : ""} aria-label="Yukarı">↑</button>
-            <button type="button" class="ufuk-card-arrow" data-hl-act="down" data-hl-key="${k}" ${idx === availCards.length - 1 ? "disabled" : ""} aria-label="Aşağı">↓</button>
-            ${toggle}
-          </span>
-        </li>`;
-      }).join("");
-      return `<div class="hle-panel hle-fresh ufuk-hle" role="dialog" aria-label="Ana sayfam">
-        <div class="hle-head"><strong>Ana sayfam</strong><button type="button" data-hle-act="cancel">Vazgeç</button></div>
-        <div class="hle-tabs">${Object.entries(tabs).map(([key,title])=>`<button type="button" data-hle-act="page" data-pane="${key}" aria-pressed="${pane===key}">${title}</button>`).join("")}</div>
-        ${pane==="cards"?`${ribbonItem}<ul class="hle-list ufuk-card-list" id="hle-list">${rows}</ul>`:`<div class="hle-list">${sheetHtml(_edit,pane)}</div>`}
-        <button type="button" class="btn btn-primary" data-hle-act="done" ${_edit.vitals.length<4?"disabled":""}>${pane === "metrics" ? "Kaydet ve Bugün'e dön" : "Kaydet ve gör"}</button></div>`;
-    }
-    const cards = _edit.order.filter(k => sectionAvailable(k)).map(k => {
+    const compact = _edit.ribbon === "compact";
+    const ribbonItem = `<div class="ufuk-card-row ufuk-card-ribbon">
+      <div class="ufuk-card-meta"><strong>Üst panel</strong><small>${compact ? "Sade · başlık, zil ve profil" : "Tam · hava, saat ve konum"}</small></div>
+      <button type="button" class="ufuk-switch" data-hle-act="ribbon" aria-pressed="${!compact}" aria-label="Üst panel: ${compact ? "Sade" : "Tam"}"></button>
+    </div>`;
+    const availCards = _edit.order.filter(k => sectionAvailable(k));
+    const rows = availCards.map((k, idx) => {
       const sec = SECTIONS.find(x => x.key === k);
       const off = _edit.hidden.includes(k);
       const size = _edit.sizes[k] || "m";
-      const control = (act,label,disabled=false) => `<button type="button" data-hle-act="${act}" data-hle-key="${k}" ${disabled?"disabled":""}>${label}</button>`;
-      return `<li class="hle-strip${off?" is-off":""}" data-hle-key="${k}">
-        <div class="hle-title"><strong>${esc(({biometrics:"Ölçümler",steps:"Planım"})[k] || sec.label)}</strong>
-        <span class="hle-handle" data-hle-handle="1" aria-label="Sürükle">⠿</span></div>
-        ${off?"":`<div class="hle-preview size-${size}">${preview(sec)}</div>`}
-        <div class="hle-tools">${sec.locked?"":control("toggle",off?"Göster":"Gizle")}${!off && k!=="biometrics" && SIZES[k]?control("size",SIZE_LABEL[size]):""}
-        ${!off && k==="biometrics"?control("metrics","Ölçümleri seç"):""}
-        <button type="button" data-hl-act="up" data-hl-key="${k}" aria-label="Yukarı">↑</button>
-        <button type="button" data-hl-act="down" data-hl-key="${k}" aria-label="Aşağı">↓</button></div></li>`;
+      const label = ({biometrics:"Ölçümler",steps:"Planım"})[k] || sec.label;
+      const meta = k === "biometrics"
+        ? `<button type="button" class="ufuk-card-chip" data-hle-act="metrics">${_edit.vitals.length} ölçüm · Seç ›</button>`
+        : (!off && SIZES[k] ? `<button type="button" class="ufuk-card-chip" data-hle-act="size" data-hle-key="${k}">${SIZE_LABEL[size]}</button>` : "");
+      const toggle = sec.locked
+        ? `<span class="ufuk-card-lock">Sabit</span>`
+        : `<button type="button" class="ufuk-switch" data-hle-act="toggle" data-hle-key="${k}" aria-pressed="${!off}" aria-label="${esc(label)} ${off ? "göster" : "gizle"}"></button>`;
+      return `<li class="hle-strip ufuk-card-row${off ? " is-off" : ""}" data-hle-key="${k}">
+        <span class="hle-handle ufuk-card-handle" data-hle-handle="1" aria-label="Sürükle">⋮⋮</span>
+        <div class="ufuk-card-meta"><strong>${esc(label)}</strong>${meta}</div>
+        <span class="ufuk-card-acts">
+          <button type="button" class="ufuk-card-arrow" data-hl-act="up" data-hl-key="${k}" ${idx === 0 ? "disabled" : ""} aria-label="Yukarı">↑</button>
+          <button type="button" class="ufuk-card-arrow" data-hl-act="down" data-hl-key="${k}" ${idx === availCards.length - 1 ? "disabled" : ""} aria-label="Aşağı">↓</button>
+          ${toggle}
+        </span>
+      </li>`;
     }).join("");
-    return `<div class="hle-panel hle-fresh" role="dialog" aria-label="Ana sayfam">
+    return `<div class="hle-panel hle-fresh ufuk-hle" role="dialog" aria-label="Ana sayfam">
       <div class="hle-head"><strong>Ana sayfam</strong><button type="button" data-hle-act="cancel">Vazgeç</button></div>
       <div class="hle-tabs">${Object.entries(tabs).map(([key,title])=>`<button type="button" data-hle-act="page" data-pane="${key}" aria-pressed="${pane===key}">${title}</button>`).join("")}</div>
-      ${pane==="cards"?`${ribbonRow()}<ul class="hle-list" id="hle-list">${cards}</ul>`:`<div class="hle-list">${sheetHtml(_edit,pane)}</div>`}
-      <button type="button" class="btn btn-primary" data-hle-act="done" ${_edit.vitals.length<4?"disabled":""}>${isUfuk() && pane === "metrics" ? "Kaydet ve Bugün'e dön" : "Kaydet ve gör"}</button></div>`;
-  }
-
-  function editHtml() {
-    return freshEditor();
+      ${pane==="cards"?`${ribbonItem}<ul class="hle-list ufuk-card-list" id="hle-list">${rows}</ul>`:`<div class="hle-list">${pane==="presets" ? ufukPresetsHtml(_edit) : ufukMetricsHtml(_edit)}</div>`}
+      <button type="button" class="btn btn-primary" data-hle-act="done" ${_edit.vitals.length<4?"disabled":""}>${pane === "metrics" ? "Kaydet ve Bugün'e dön" : "Kaydet ve gör"}</button></div>`;
   }
 
 
@@ -890,7 +674,6 @@
     }
     const animateClose =
       host &&
-      document.documentElement.hasAttribute("data-ufuk") &&
       !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     if (animateClose) {
       _closeTimer = setTimeout(() => {
@@ -927,7 +710,7 @@
       preset: _edit.preset,
       order: _edit.order,
       hidden: _edit.hidden,
-      rings: isUfuk() ? cleanRings(_edit.rings || getUfukRings()) : undefined,
+      rings: cleanRings(_edit.rings || getUfukRings()),
       vitals: _edit.vitals,
       widgets: _edit.widgets,
       sizes: cleanSizes(_edit.sizes),
@@ -1076,12 +859,7 @@
       document.querySelector("#hle-overlay .hle-list").scrollTop = 0;
     } else if (act === "done") doneEdit();
     else if (act === "cancel") closeEdit();
-    else if (act === "more") {
-      const draft = _edit;
-      closeEdit();
-      _draft = { ...currentDraft(), ...draft };
-      redraw();
-    } else if (act === "size") {
+    else if (act === "size") {
       const k = b.getAttribute("data-hle-key");
       const opts = SIZES[k] || ["m"];
       const cur = _edit.sizes[k] || "m";
@@ -1234,5 +1012,5 @@
     if (typeof deps?.getSettings === "function") _getSettings = deps.getSettings;
   }
 
-  window.VitalArcHomeLayout = { init, enabled, pinVital, apply, applyDom, open, openEdit, closeEdit, ufukRings: getUfukRings, PRESETS, SECTIONS, VITALS, SIZES };
+  window.VitalArcHomeLayout = { init, enabled, pinVital, apply, applyDom, openEdit, closeEdit, ufukRings: getUfukRings, PRESETS, SECTIONS, VITALS, SIZES };
 })();

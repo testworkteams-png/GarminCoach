@@ -1081,7 +1081,6 @@
     }
     function update() {
       let missing = 0;
-      const ufuk = document.documentElement.hasAttribute("data-ufuk");
       for (const tr of rows) {
         const name = tr.querySelector(".lab-in-name").value.trim();
         const value = tr.querySelector(".lab-in-value").value;
@@ -1090,19 +1089,11 @@
         if (incomplete) missing++;
         tr.dataset.missing = String(incomplete);
         const sumBtn = tr.querySelector(".scan-summary");
-        if (ufuk) {
-          const valTxt = value ? `${value}${unit ? ` ${unit}` : ""}` : "Belgeden gir";
-          sumBtn.innerHTML = `<span class="ufuk-scan-main"><strong>${esc(name || "Test adı")}</strong><small>${incomplete ? "Eksik alan" : "Okunan değer"}</small></span><span class="ufuk-scan-val">${esc(valTxt)}</span>`;
-        } else {
-          sumBtn.textContent = (incomplete ? "Eksik · " : "") + (name || "Test adı") + " · " + (value || "—") + " " + unit;
-        }
+        const valTxt = value ? `${value}${unit ? ` ${unit}` : ""}` : "Belgeden gir";
+        sumBtn.innerHTML = `<span class="ufuk-scan-main"><strong>${esc(name || "Test adı")}</strong><small>${incomplete ? "Eksik alan" : "Okunan değer"}</small></span><span class="ufuk-scan-val">${esc(valTxt)}</span>`;
       }
-      if (ufuk) {
-        const ready = rows.length - missing;
-        count.innerHTML = `<span class="ufuk-scan-eyebrow">Tahlil sonuçları</span><strong class="ufuk-scan-total">${rows.length} satır</strong><span class="ufuk-scan-sub">${ready} hazır · ${missing} eksik</span>`;
-      } else {
-        count.textContent = rows.length + " test · " + missing + " eksik";
-      }
+      const ready = rows.length - missing;
+      count.innerHTML = `<span class="ufuk-scan-eyebrow">Tahlil sonuçları</span><strong class="ufuk-scan-total">${rows.length} satır</strong><span class="ufuk-scan-sub">${ready} hazır · ${missing} eksik</span>`;
     }
     for (const tr of rows) {
       [...tr.cells].forEach((cell,i) => {

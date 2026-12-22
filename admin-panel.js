@@ -2184,56 +2184,10 @@
     copyInvite(url, code);
   }
 
-  let betaRequest = 0;
-  async function betaControl(user, next) {
-    const row = document.getElementById("adm-fresh-row");
-    const status = document.getElementById("adm-fresh-status");
-    const btn = document.getElementById("adm-fresh-toggle");
-    const request = ++betaRequest;
-    const uid = user.user_id;
-    row.hidden = !_state.isAdmin;
-    if (row.hidden) return;
-    btn.disabled = true;
-    btn.onclick = null;
-    if (uid === OWNER_UUID) {
-      status.textContent = "Sahip hesabında her zaman açık.";
-      btn.textContent = "Açık";
-      return;
-    }
-    btn.textContent = "Bekle";
-    status.textContent = next == null ? "Yetki kontrol ediliyor…" : "Kaydediliyor…";
-    const current = () => request === betaRequest && _state.isAdmin && user === _state.editingUser;
-    try {
-      if (next != null) {
-        const result = await _state.sb.rpc("admin_set_feature_flag", { p_user_id:uid, p_flag:"fresh_beta", p_on:next });
-        if (result.error) throw result.error;
-        // v374 — Kullanıcıya haber ver (açılınca kısa bildirim, kapanınca yalnız kutuda); hata yönetimi akışı durdurmaz.
-        callApi({ action: "adminNotifyBeta", target_user_id: uid }).catch(() => {});
-        if (!current()) return;
-      }
-      const {data,error} = await _state.sb.rpc("admin_feature_flags");
-      if (!current()) return;
-      const target = data?.find(r => r.user_id === uid);
-      if (error || !target) throw new Error("Yetki doğrulanamadı");
-      const on = target.feature_flags?.fresh_beta === true;
-      if (next != null && on !== next) throw new Error("Değişiklik doğrulanamadı");
-      status.textContent = (on ? "Açık" : "Kapalı") + " · Web ve Android. Ayrı kaydedilir. Yeni erişim bir sonraki oturumda etkinleşir.";
-      btn.textContent = on ? "Betayı kapat" : "Betayı aç";
-      btn.onclick = () => betaControl(user, !on);
-    } catch (_) {
-      if (!current()) return;
-      status.textContent = "Erişim doğrulanamadı. Durumu tekrar oku.";
-      btn.textContent = "Yenile";
-      btn.onclick = () => betaControl(user);
-    }
-    btn.disabled = false;
-  }
-
   function openUserModal(uid) {
     const user = getUsers().find((u) => u.user_id === uid);
     if (!user) return;
     _state.editingUser = user;
-    betaControl(user);
     const modal = document.getElementById("admin-user-modal");
     if (!modal) return;
     document.getElementById("adm-edit-uid").value = user.user_id;
@@ -2458,9 +2412,6 @@
   }
 
   function closeUserModal() {
-    betaRequest++;
-    const toggle = document.getElementById("adm-fresh-toggle");
-    if (toggle) toggle.onclick = null;
     document.getElementById("admin-user-modal")?.classList.add("hidden");
   }
 

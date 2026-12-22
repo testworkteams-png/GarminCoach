@@ -1712,7 +1712,6 @@
   }
 
   function reviewBp(rows, uid, warning, existing) {
-    const ufuk = document.documentElement.hasAttribute("data-ufuk");
     const fields = [
       ["date", "Tarih", "date"], ["time", "Saat (TSİ)", "time"],
       ["systolic", "Büyük", "number", 60, 260], ["diastolic", "Küçük", "number", 30, 180],
@@ -1771,7 +1770,7 @@
         const compare = box.querySelector(".bp-compare");
         compare.innerHTML = bad ? "Tarih, saat ve değerleri kontrol et." : near.map(x => {
           const local = x.measured_at && new Date(Date.parse(x.measured_at)+10800000).toISOString();
-          const other = local ? {...x,date:local.slice(0,10),time:local.slice(11,16),origin_app:ufuk?(bpDevice(x)?.short||x.origin_app):x.origin_app} : x;
+          const other = local ? {...x,date:local.slice(0,10),time:local.slice(11,16),origin_app:bpDevice(x)?.short||x.origin_app} : x;
           const values = describe(other);
           const current = describe(r);
           const panel = (title,parts) => {
@@ -1779,10 +1778,8 @@
             return `<section><b>${title}</b><small>${value(5,parts[5]==="manual"?"Elle":parts[5])}</small><strong>${value(2)}/${value(3)}</strong>mmHg
               <small>${value(0,fmtDateDmy(parts[0]))}</small><b>${value(1)}</b><small>Nabız · ${value(4)}${parts[4]==="—"?"":" /dk"}</small></section>`;
           };
-          const head = ufuk
-            ? `<div class="ufuk-dup-banner"><strong>Aynı zamana yakın iki kayıt</strong><p>İki ölçümü karşılaştırıp kaydetmek istediğini seç.</p></div>`
-            : "<strong>Olası tekrar</strong>";
-          return `${head}<div class="bp-pair">${panel(local ? (ufuk ? "Mevcut kayıt" : "Kayıtlı") : (ufuk ? "Listede" : "Liste"), values)}${panel(ufuk ? "Taranan kayıt" : "Görüntü", current)}</div>`;
+          const head = `<div class="ufuk-dup-banner"><strong>Aynı zamana yakın iki kayıt</strong><p>İki ölçümü karşılaştırıp kaydetmek istediğini seç.</p></div>`;
+          return `${head}<div class="bp-pair">${panel(local ? "Mevcut kayıt" : "Listede", values)}${panel("Taranan kayıt", current)}</div>`;
         }).join("");
         const same = near.some(x => x.measured_at ? Math.floor(Date.parse(x.measured_at)/60000) === ms/60000 : stamp(x) === ms && boxes[drafts.indexOf(x)].dataset.choice !== "skip");
         cb.disabled = bad || same || box.dataset.choice === "skip";

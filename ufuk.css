@@ -1,12 +1,4 @@
-/* Ufuk, Fresh ile aynı ekranları ve kişisel düzeni kullanır. */
-#fresh-picker .st-seg { flex-wrap: wrap; }
-#fresh-picker [data-family="ufuk"] .family-sample { background: radial-gradient(circle at 75% 50%,#ffefc8 0 12px,transparent 13px),linear-gradient(#bbdbef,#ffd2aa); color:#183744; position:relative; overflow:hidden; }
-#fresh-picker [data-family="ufuk"] .family-sample::after {
-  position:absolute; right:0; bottom:0; width:76%; background:#285367;
-  clip-path:polygon(0 100%,25% 22%,48% 88%,64% 56%,73% 82%,100% 11%,100% 100%);
-}
-html[data-family="fresh"] #fresh-picker [data-family="fresh"],
-html[data-family="fresh"] #fresh-picker [data-family="ufuk"] { grid-column: 1/-1; }
+/* Horizon katmanı: fresh.css tabanının üstüne biner. */
 html[data-family="fresh"][data-ufuk] {
   --sea-bg: #0c171d; --sea-card: #16262f; --sea-ink: #edf4f6; --sea-muted: #9eb3bc;
   --sea-line: #273d49; --sea-accent: #7ce0c6; --sea-mint: #1c3a3a; --sea-blue: #9cb4f5;
@@ -81,7 +73,6 @@ html[data-ufuk] #fresh-week-detail #ufuk-sleep:not([hidden]) {
 #ufuk-sleep > span:last-child { grid-column: 1/-1; border-top: 1px solid color-mix(in srgb,var(--sea-blue) 25%,transparent); padding-top: 10px; color: var(--sea-ink); font-weight: 400; font-size: .9375rem; }
 #ufuk-sleep b { color: var(--sea-blue); }
 html[data-ufuk] [data-vital="hr"] .fresh-line { color: var(--ufuk-heart); }
-html[data-ufuk] .fresh-track i { background: var(--sea-accent); }
 html[data-family="fresh"][data-ufuk] .mobile-nav { background: var(--sea-card); }
 html[data-ufuk] #tab-dashboard #home-bars-card.home-bars-card { background: transparent; }
 html[data-ufuk] #tab-dashboard #home-bars-card .card-title { font-size: 1.25rem; }
@@ -112,7 +103,7 @@ html[data-ufuk] :is(#tab-workouts,#tab-weekly,#tab-health,#tab-body,#tab-setting
   font-family: var(--font-display); font-variant-numeric: tabular-nums;
 }
 html[data-ufuk] :is(.tab-panel:not(#tab-dashboard),.modal-card,.bottom-sheet,dialog)
-  :is(.card-title,.st-panel-head h2,.ar-title,.ecg-sheet-title,.adm-card-title,.vp-title,.hle-title,.hh-group-title) {
+  :is(.card-title,.st-panel-head h2,.ar-title,.ecg-sheet-title,.adm-card-title,.vp-title,.hh-group-title) {
   font: var(--ufuk-title); letter-spacing: -.025em; text-transform: none; color: var(--sea-ink);
 }
 html[data-family="fresh"][data-ufuk] :is(.fm-card,.hh-group-card,.wk-section,.wk-detail-hero,.rep-details,.st-group,.body-main-card,.ar-card,.adm-card,.adm-kpi,.ch-card,.ch-list,.me-group-card) {
@@ -523,14 +514,13 @@ html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] {
 html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] .vital-tile {
   display:flex; background:var(--sea-card); border-radius:16px; gap:2px; padding:8px 14px; min-height:104px;
 }
-html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] .vital-tile :is(.fresh-track,.fresh-line) {display:block; width:100%; margin-block:auto;}
+html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] .vital-tile .fresh-line {display:block; width:100%; margin-block:auto;}
 html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] .vital-tile .fresh-line {height:21px;}
 html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] .vital-tile strong.vital-tile-val {
   font-size:clamp(1.25rem,6.3vw,1.625rem); line-height:1.12; letter-spacing:-.035em; color:var(--sea-ink);
 }
 html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile-val small { font: inherit; }
 html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile-lbl { font-size:.84rem; }
-html[data-ufuk] #tab-dashboard #home-vitals-strip .fresh-track { height:7px; }
 html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile[data-vital="today_live"] small { font-size:.8rem; }
 html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile-sub { order:4; color:var(--sea-muted); }
 html[data-ufuk] #tab-dashboard #home-today-steps { background:var(--sea-card); border-radius:19px; }
@@ -879,7 +869,6 @@ html[data-family="fresh"][data-ufuk] .hle-fresh button[data-hle-act="done"] {
 @keyframes ufuk-arrive { from { opacity:0; } to { opacity:1; } }
 
 /* Kişiselleştirme ve hesap kısayolları */
-html:not([data-ufuk]) .ufuk-only { display: none !important; }
 #fresh-personal .ufuk-copy { color: inherit; font: inherit; text-align: left; }
 html[data-ufuk] #fresh-personal .ufuk-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 html[data-ufuk] #fresh-personal small { display: block; margin-top: 3px; color: var(--sea-muted); font: var(--ufuk-note); }
@@ -2497,9 +2486,6 @@ html[data-family="fresh"][data-ufuk] #tab-settings .fr-item {
 html[data-family="fresh"][data-ufuk] #tab-me .me-head-card {
   background: linear-gradient(180deg, var(--sea-mint) 0%, var(--sea-card) 100%);
   border: 1px solid var(--sea-line); border-radius: 20px;
-}
-html[data-family="fresh"][data-ufuk] #fresh-picker .st-seg-btn.is-active {
-  background: var(--sea-mint); border-color: var(--sea-accent); color: var(--sea-accent);
 }
 html[data-family="fresh"][data-ufuk] #tab-admin :is(.adm-card, .adm-kpi) {
   border: 1px solid var(--sea-line); border-radius: 18px; background: var(--sea-card);

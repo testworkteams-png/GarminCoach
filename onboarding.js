@@ -13,7 +13,6 @@
     goals: {
       title: "VitalArc'ı en çok ne için kullanacaksın?",
       hint: "En fazla 2 seçim. Ana ekranın bu hedeflere göre dizilir.",
-      multi: true,
       max: 2,
       options: [
         { v: "fitness", icon: "◎", t: "Kondisyon", s: "Formda ve hareketli kalmak" },
@@ -24,75 +23,8 @@
         { v: "health", icon: "+", t: "Sağlık takibi", s: "Tahlil, ilaç, genel sağlık" },
       ],
     },
-    freq: {
-      title: "Haftada kaç gün hareket ediyorsun?",
-      hint: "Yürüyüş dahil; yük eşikleri ve öneriler buna göre ayarlanır.",
-      multi: false,
-      options: [
-        { v: "0-1", t: "0–1 gün", s: "Yeni başlıyorum" },
-        { v: "2-3", t: "2–3 gün", s: "Düzenli ama hafif" },
-        { v: "4-5", t: "4–5 gün", s: "Aktifim" },
-        { v: "6+", t: "6+ gün", s: "Neredeyse her gün" },
-      ],
-    },
-    activities: {
-      title: "Hangi aktiviteleri yapıyorsun?",
-      hint: "Birden fazla seçebilirsin.",
-      multi: true,
-      max: 8,
-      options: [
-        { v: "walk", t: "Yürüyüş" },
-        { v: "run", t: "Koşu" },
-        { v: "bike", t: "Bisiklet" },
-        { v: "swim", t: "Yüzme" },
-        { v: "strength", t: "Ağırlık" },
-        { v: "yoga", t: "Yoga / Pilates" },
-        { v: "row", t: "Kürek" },
-        { v: "other", t: "Diğer" },
-      ],
-    },
-    tracking: {
-      title: "Uygulamada takip etmek istediklerin?",
-      hint: "İsteğe bağlı. Seçtiklerin ana ekranda kısayol olarak görünür.",
-      multi: true,
-      max: 3,
-      optional: true,
-      options: [
-        { v: "meds", t: "İlaç & takviye", s: "Günlük doz hatırlatma" },
-        { v: "labs", t: "Kan tahlili", s: "PDF/fotoğraftan okuma, trendler" },
-        { v: "cycle", t: "Döngü", s: "Faz takibi, luteal düzeltme", female: true },
-      ],
-    },
-    checkin: {
-      title: "Uygulamaya genelde ne zaman bakarsın?",
-      hint: "Günlük YZ özetinin bildirim saati buna göre ayarlanır.",
-      multi: false,
-      options: [
-        { v: "morning", t: "Sabah", s: "08:00 — güne hazırlık" },
-        { v: "midday", t: "Gün içinde", s: "12:30 — öğle molası" },
-        { v: "evening", t: "Akşam", s: "20:30 — günün özeti" },
-      ],
-    },
-    tone: {
-      title: "Koçundan nasıl bir dil istersin?",
-      hint: "Yapay zekâ yorumları bu üslupla yazılır.",
-      multi: false,
-      options: [
-        { v: "brief", t: "Kısa & net", s: "2–3 cümle, öz bilgi" },
-        { v: "detailed", t: "Detaylı & bilimsel", s: "Nedenleriyle açıklama" },
-        { v: "motivating", t: "Motive edici", s: "Sıcak, cesaretlendirici" },
-      ],
-    },
   };
-  // S1 (v203) — Hızlı anket 2 soru (hedef + üslup); diğer 4 soru "Daha fazla kişiselleştir" ile isteğe bağlı.
-  const STEPS_QUICK = ["intro", "goals", "tone", "done"];
-  const STEPS_FULL = ["intro", "goals", "tone", "freq", "activities", "tracking", "checkin", "done"];
-  const STEPS_UFUK = ["u_goals", "u_routine", "u_watch", "u_perms"];
-  const steps = () => {
-    if (st.ufuk) return STEPS_UFUK;
-    const list = st.full ? STEPS_FULL : STEPS_QUICK;
-    return list.filter((k) => k !== "intro" && (st.coach || (k !== "tone" && k !== "checkin")));
-  };
+  const STEPS = ["u_goals", "u_routine", "u_watch", "u_perms"];
   const CHECKIN_TIME = { morning: "08:00", midday: "12:30", evening: "20:30" };
   const GOAL_LABEL = {
     fitness: "Kondisyon", running: "Koşu", weight: "Kilo & vücut", sleep: "Uyku & enerji", stress: "Stres & toparlanma", health: "Sağlık takibi",
@@ -104,9 +36,6 @@
     step: 0,
     saving: false,
     autoShown: false,
-    full: false,
-    gate: false,
-    ufuk: false,
     ufukDraft: null,
   };
 
@@ -134,11 +63,6 @@
     };
   }
 
-  function visibleOptions(key) {
-    const female = settingsNow().gender === "female";
-    return Q[key].options.filter((o) => !o.female || female);
-  }
-
   // ---------- Overlay ----------
   function ensureOverlay() {
     let el = document.getElementById("va-onboarding");
@@ -153,106 +77,10 @@
     return el;
   }
 
-  function progressHtml() {
-    const qSteps = steps().filter((s) => Q[s]);
-    const cur = steps()[st.step];
-    const idx = qSteps.indexOf(cur);
-    if (idx < 0) return "";
-    return `<div class="va-ob-progress" aria-label="Adım ${idx + 1} / ${qSteps.length}">${qSteps
-      .map((_, i) => `<span class="${i <= idx ? "is-on" : ""}"></span>`)
-      .join("")}</div><div class="va-ob-count mono">${idx + 1} / ${qSteps.length}</div>`;
-  }
-
-  function introHtml() {
-    const s = settingsNow();
-    const first = String(s.display_name || "").trim().split(/\s+/)[0] || "";
-    return `
-      <div class="va-ob-hero">
-        <div class="va-ob-kicker" lang="en">VitalArc</div>
-        <h2 id="va-ob-title" class="va-ob-title">${first ? `Hoş geldin, ${esc(first)}` : "Hoş geldin"}</h2>
-        <p class="va-ob-lead">2 kısa soruyla ana ekranını ve koçunun dilini sana göre ayarlayalım. Yaklaşık 15 saniye sürer; istersen sonra daha fazla kişiselleştirirsin.</p>
-        <p class="va-ob-legal">Cevapların yalnızca uygulamayı kişiselleştirmek için hesabında saklanır; teşhis sorulmaz. İstediğin zaman Ayarlar › Profil › Ana ekran'dan değiştirebilir veya silebilirsin.</p>
-      </div>
-      <div class="va-ob-actions">
-        <button type="button" class="va-ob-btn is-ghost" data-ob-skip>Sonra</button>
-        <button type="button" class="va-ob-btn is-primary" data-ob-next>Başlayalım</button>
-      </div>`;
-  }
-
-  function questionHtml(key) {
-    const q = Q[key];
-    const val = st.answers[key];
-    const opts = visibleOptions(key);
-    const isSel = (v) => (q.multi ? val.includes(v) : val === v);
-    const canNext = q.optional || (q.multi ? val.length > 0 : Boolean(val));
-    const grid = key === "activities" ? "is-chips" : "is-cards";
-    return `
-      <div class="va-ob-toprow">${progressHtml()}<button type="button" class="va-ob-later" data-ob-skip>Sonra</button></div>
-      <h2 id="va-ob-title" class="va-ob-title">${esc(q.title)}</h2>
-      <p class="va-ob-hint">${esc(q.hint)}</p>
-      <div class="va-ob-options ${grid}" role="${q.multi ? "group" : "radiogroup"}">
-        ${opts
-          .map(
-            (o) => `<button type="button" class="va-ob-opt${isSel(o.v) ? " is-selected" : ""}" data-ob-pick="${esc(key)}" data-ob-val="${esc(o.v)}" role="${q.multi ? "checkbox" : "radio"}" aria-checked="${isSel(o.v) ? "true" : "false"}">
-              ${o.icon ? `<span class="va-ob-opt-ic" aria-hidden="true">${esc(o.icon)}</span>` : ""}
-              <span class="va-ob-opt-txt"><strong>${esc(o.t)}</strong>${o.s ? `<span>${esc(o.s)}</span>` : ""}</span>
-            </button>`
-          )
-          .join("")}
-      </div>
-      ${key === "goals" ? `<div class="fa-package"><b>${esc(window.VitalArcPlan.tierLabel(window.VitalArcPlan.getTier()))}</b>
-        <p>${esc(window.VitalArcPlan.sourceLine())}</p>${window.VitalArcPlan.comparison()}</div>` : ""}
-      <div class="va-ob-actions">
-        ${st.step ? '<button type="button" class="va-ob-btn is-ghost" data-ob-back>← Geri</button>' : ""}
-        <button type="button" class="va-ob-btn is-primary" data-ob-next ${canNext ? "" : "disabled"}>${q.optional && !val.length ? "Atla" : "Devam"}</button>
-      </div>`;
-  }
-
-  function doneHtml() {
-    const s = settingsNow();
-    const preview = window.GarminProfile?.getHomeProfile?.({ ...s, onboarding_survey: st.answers }) || null;
-    const goals = (st.answers.goals || []).map((g) => GOAL_LABEL[g]).filter(Boolean);
-    const brand = String(s.device_brand || "garmin");
-    const deviceNote =
-      brand === "samsung"
-        ? "Galaxy Watch verilerin Samsung Health → Health Connect üzerinden gelir. Android uygulamasında Ayarlar → Android Health Connect → <strong>Health Connect'i Bağla</strong> ile izin ver; ilk gün bazı metrikler veri geldikçe açılır."
-        : brand === "fitbit"
-          ? "Fitbit / Pixel Watch verilerin Google Health → Health Connect üzerinden gelir. Google Health uygulamasında Health Connect paylaşımını aç, ardından Android uygulamasında Ayarlar → Android Health Connect → <strong>Health Connect'i Bağla</strong> ile izin ver; bazı metrikler veri geldikçe açılır."
-          : brand === "garmin"
-          ? "Garmin saatin bağlıysa verilerin her açılışta eşitlenir; değilse Ayarlar'dan Garmin anahtarını ekleyebilirsin."
-          : "";
-    const vitalLbl = { sleep: "Uyku", hrv: "HRV", hr: "Dinlenik nabız", bb: "Vital Enerji", stress: "Stres", today_live: "Adım", resp_spo2: "Solunum & SpO₂" };
-    const caps = window.GarminProfile?.getModelCapabilities?.(brand, s.device_model) || {};
-    const vitals = (preview?.vitalKeys || [])
-      .filter((k) => {
-        const capKey = { bb: "body_battery", hrv: "hrv", stress: "stress", resp_spo2: "spo2" }[k];
-        return !capKey || caps[capKey] !== false;
-      })
-      .slice(0, 4)
-      .map((k) => vitalLbl[k])
-      .filter(Boolean);
-    return `
-      <div class="va-ob-hero">
-        <div class="va-ob-kicker">Hazır</div>
-        <h2 id="va-ob-title" class="va-ob-title">Ana ekranın sana göre dizildi</h2>
-        <ul class="va-ob-summary">
-          ${goals.length ? `<li><span>Hedefler</span><strong>${esc(goals.join(" · "))}</strong></li>` : ""}
-          ${vitals.length ? `<li><span>Üst şerit</span><strong>${esc(vitals.join(" · "))}</strong></li>` : ""}
-          ${st.coach && st.answers.checkin ? `<li><span>Günlük özet</span><strong class="mono">${esc(CHECKIN_TIME[st.answers.checkin] || "")}</strong></li>` : ""}
-        </ul>
-        ${deviceNote ? `<p class="va-ob-legal">${deviceNote}</p>` : ""}
-        ${st.full ? "" : `<button type="button" class="va-ob-more" data-ob-more>Daha fazla kişiselleştir <span>· hareket sıklığı, aktiviteler, takip, bildirim saati</span></button>`}
-      </div>
-      <div class="va-ob-actions">
-        <button type="button" class="va-ob-btn is-ghost" data-ob-back>← Geri</button>
-        <button type="button" class="va-ob-btn is-primary" data-ob-finish ${st.saving ? "disabled" : ""}>${st.saving ? "Kaydediliyor…" : "Ana ekranıma git"}</button>
-      </div>`;
-  }
-
   function ufukStepHtml(step) {
     const d = st.ufukDraft || {};
-    const idx = STEPS_UFUK.indexOf(step);
-    const bars = STEPS_UFUK.map((_, i) => `<span class="${i <= idx ? "is-on" : ""}"></span>`).join("");
+    const idx = STEPS.indexOf(step);
+    const bars = STEPS.map((_, i) => `<span class="${i <= idx ? "is-on" : ""}"></span>`).join("");
     const meta = {
       u_goals: ["İlk hedefler", "1 / 4 · Önceliğin ne?"],
       u_routine: ["Günlük düzen", "2 / 4 · Rutinini tanıyalım"],
@@ -335,9 +163,8 @@
 
   function render() {
     const el = ensureOverlay();
-    const step = steps()[st.step];
-    const body = st.ufuk ? ufukStepHtml(step) : step === "intro" ? introHtml() : step === "done" ? doneHtml() : questionHtml(step);
-    el.innerHTML = `<div class="va-ob-card"${st.ufuk ? ` data-ufuk-ob="${esc(step)}"` : ""}>${body}</div>`;
+    const step = STEPS[st.step];
+    el.innerHTML = `<div class="va-ob-card" data-ufuk-ob="${esc(step)}">${ufukStepHtml(step)}</div>`;
     el.querySelector(".va-ob-card")?.scrollTo?.(0, 0);
   }
 
@@ -385,36 +212,25 @@
   }
 
   function openAppGate() {
-    st.gate = true;
     const el = ensureOverlay();
     el.innerHTML = `<div class="va-ob-card">${appGateHtml()}</div>`;
     el.classList.remove("hidden");
     document.body.classList.add("va-ob-open");
   }
 
-  function open(opts) {
+  function open() {
     if (!st.ctx) return;
-    st.gate = false;
     const s = settingsNow();
     st.answers = blankAnswers(s.onboarding_survey);
-    // Ayarlar → Hedeflerim'den (anket önceden yapılmışsa) tüm sorular açılır; ilk girişte hızlı 2 soru.
-    st.full = Boolean(opts?.full);
-    st.ufuk = document.documentElement.hasAttribute("data-ufuk");
-    st.coach = window.VitalArcPlan?.can("daily_ai");
-    if (st.ufuk) {
-      const b = String(s.device_brand || "").toLowerCase();
-      st.ufukDraft = {
-        steps: Number(s.goals?.steps_daily) || 10000,
-        sleep: Number(s.goals?.sleep_target_hours) || 7.5,
-        watch: ["garmin", "samsung", "fitbit"].includes(b) ? b : "garmin",
-        notifHealth: s.notif_prefs?.health !== false,
-        notifChallenge: s.notif_prefs?.challenge === true,
-      };
-      st.step = 0;
-    } else {
-      st.ufukDraft = null;
-      st.step = 0;
-    }
+    const b = String(s.device_brand || "").toLowerCase();
+    st.ufukDraft = {
+      steps: Number(s.goals?.steps_daily) || 10000,
+      sleep: Number(s.goals?.sleep_target_hours) || 7.5,
+      watch: ["garmin", "samsung", "fitbit"].includes(b) ? b : "garmin",
+      notifHealth: s.notif_prefs?.health !== false,
+      notifChallenge: s.notif_prefs?.challenge === true,
+    };
+    st.step = 0;
     st.saving = false;
     const el = ensureOverlay();
     render();
@@ -438,7 +254,7 @@
 
   async function skip() {
     // Hedef seçildiyse "Sonra" verilen cevapları kaydeder (kalan sorular boş kalır).
-    if (st.answers && (st.answers.goals.length || st.answers.tone) && steps()[st.step] !== "intro") return finish();
+    if (st.answers && (st.answers.goals.length || st.answers.tone)) return finish();
     close();
     try {
       if (settingsNow().onboarding_survey_due) await persist({ onboarding_survey_due: false });
@@ -454,7 +270,7 @@
     const survey = { v: SURVEY_VERSION, ...st.answers, at: new Date().toISOString() };
     const focus = window.GarminProfile?.deriveFocusFromSurvey?.(survey) || prev.focus_mode || "health";
     const patch = { onboarding_survey: survey, onboarding_survey_due: false, focus_mode: focus };
-    if (st.ufuk && st.ufukDraft) {
+    if (st.ufukDraft) {
       survey.sleep_target_hours = st.ufukDraft.sleep;
       patch.goals = { ...(prev.goals || {}), steps_daily: st.ufukDraft.steps, sleep_target_hours: st.ufukDraft.sleep };
       patch.device_brand = st.ufukDraft.watch || prev.device_brand || "garmin";
@@ -487,18 +303,6 @@
   function pick(key, v) {
     const q = Q[key];
     if (!q) return;
-    if (!q.multi) {
-      st.answers[key] = v;
-      render();
-      // Tek seçimlik sorularda kısa bir gecikmeyle otomatik ilerle
-      setTimeout(() => {
-        if (steps()[st.step] === key && st.answers?.[key] === v) {
-          st.step = Math.min(steps().length - 1, st.step + 1);
-          render();
-        }
-      }, 260);
-      return;
-    }
     const arr = st.answers[key];
     const i = arr.indexOf(v);
     if (i >= 0) arr.splice(i, 1);
@@ -915,7 +719,7 @@
   // ---------- Olay delegasyonu ----------
   document.addEventListener("click", (e) => {
     const t = e.target.closest?.(
-      "[data-ob-pick],[data-ob-next],[data-ob-back],[data-ob-skip],[data-ob-finish],[data-ob-open],[data-ob-go],[data-ob-more],[data-ob-profile-field],[data-ob-setup],[data-ob-profile-snooze],[data-ob-fb-rate],[data-ob-fb-send],[data-ob-fb-snooze],[data-ob-apk],[data-ob-gate-close],[data-ob-gate-survey],[data-ob-u-steps],[data-ob-u-sleep],[data-ob-u-freq],[data-ob-u-watch]"
+      "[data-ob-pick],[data-ob-next],[data-ob-back],[data-ob-skip],[data-ob-finish],[data-ob-open],[data-ob-go],[data-ob-profile-field],[data-ob-setup],[data-ob-profile-snooze],[data-ob-fb-rate],[data-ob-fb-send],[data-ob-fb-snooze],[data-ob-apk],[data-ob-gate-close],[data-ob-gate-survey],[data-ob-u-steps],[data-ob-u-sleep],[data-ob-u-freq],[data-ob-u-watch]"
     );
     if (!t) return;
     if (t.hasAttribute("data-ob-u-steps") && st.ufukDraft) { st.ufukDraft.steps = Number(t.getAttribute("data-ob-u-steps")) || 10000; return render(); }
@@ -953,7 +757,7 @@
     if (t.hasAttribute("data-ob-pick")) return pick(t.getAttribute("data-ob-pick"), t.getAttribute("data-ob-val"));
     if (t.hasAttribute("data-ob-next")) {
       if (t.disabled) return;
-      st.step = Math.min(steps().length - 1, st.step + 1);
+      st.step = Math.min(STEPS.length - 1, st.step + 1);
       return render();
     }
     if (t.hasAttribute("data-ob-back")) {
@@ -961,16 +765,10 @@
       return render();
     }
     if (t.hasAttribute("data-ob-skip")) return skip();
-    if (t.hasAttribute("data-ob-more")) {
-      st.full = true;
-      st.step = steps().indexOf("freq");
-      return render();
-    }
     if (t.hasAttribute("data-ob-finish")) return finish();
     if (t.hasAttribute("data-ob-open")) {
       e.preventDefault();
-      const done = Boolean(settingsNow().onboarding_survey);
-      return open({ skipIntro: done, full: done });
+      return open();
     }
     if (t.hasAttribute("data-ob-go")) return go(t.getAttribute("data-ob-go"));
   });
@@ -983,9 +781,7 @@
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !document.getElementById("va-onboarding")?.classList.contains("hidden")) {
-      if (st.gate) close();
-      else if (steps()[st.step] === "intro") skip();
-      else close();
+      close();
     }
   });
 

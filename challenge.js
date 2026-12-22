@@ -75,7 +75,6 @@
     return m.replace(/^.*?ERROR:\s*/i, "") || "Bir hata oluştu";
   }
 
-  const ufuk = () => document.documentElement.hasAttribute("data-ufuk");
   const button = (action, label) => `<button type="button" class="btn ch-btn" data-ch-act="${action}">${esc(label)}</button>`;
   const weekLabel = start => fmtDateDmy(start) + " – " + fmtDateDmy(shiftIsoDate(start,6));
   const isEnded = () => Boolean(group?.is_ended || group?.round_status === "ended" || (group?.round_end && getIstanbulTodayIso() > String(group.round_end).slice(0, 10)));
@@ -120,7 +119,7 @@
     render();
   }
 
-  function ufukEntryHtml() {
+  function entryHtml() {
     if (!draft) return `<section class="fm-card ufuk-ch-card">
       <h2>Haftalık adım yarışı</h2><p>Onay verene kadar bilgilerin paylaşılmaz.</p>
       <label for="ch-join-code">Davet kodu</label>
@@ -174,40 +173,6 @@
       ${gateHtml}</section>`;
   }
 
-  function entryHtml() {
-    if (ufuk()) return ufukEntryHtml();
-    if (!draft) return `<section class="fm-card">
-      <h2>Haftalık adım yarışı</h2><p>Onay verene kadar bilgilerin paylaşılmaz.</p>
-      <label for="ch-join-code">Davet kodu</label>
-      <input id="ch-join-code" class="ch-input" maxlength="9" autocomplete="off" placeholder="VA-XXXXXX" value="${esc(pendingCode)}">
-      ${button("preview","Daveti incele")}<p role="alert"></p></section>
-      <section class="fm-card"><label for="ch-new-name">Yeni grup adı</label>
-      <input class="ch-input" id="ch-new-name" maxlength="40" placeholder="Grup adı">
-      ${button("setup","Grup kurulumuna geç")}</section>`;
-    const d = draft, create = d.action==="create";
-    const full = d.action==="join" && d.member_count>=20;
-    const first = String(state.settings?.display_name||"").trim().split(/\s+/)[0] || "Üye";
-    const notify = state.settings?.notif_prefs?.challenge===true;
-    const day = getIstanbulTodayIso();
-    const record = state.biometrics?.find(r=>r.log_date===day);
-    const steps = record && !record.steps_manual && Number.isFinite(record.steps) ? fmt(record.steps) : "—";
-    return `<section class="fm-card"><small>${create?"Yeni grup":"Haftalık adım yarışı"}</small>
-      <h2>${esc(create?d.value:d.group_name)}</h2>
-      <p>${create?"En fazla 20 üye":fmt(d.member_count)+" / 20 üye"} · Haftalık hedef ${fmt(d.weekly_goal)}</p>
-      <div class="fc-person"><strong>${esc(first)}</strong><span>${esc(state.settings?.device_brand||"Saat")}</span>
-        <div><small>Bugün · adım</small><b>${steps}</b></div>
-        <div><small>Hafta · adım</small><b>${d.my_steps==null?"—":fmt(d.my_steps)}</b></div></div>
-      <p>Bugün cihazda yüklü kayıt, hafta ise grup önizlemesindeki toplamdır.</p>
-      <p>Adın benzerse soyadının ilk harfi eklenebilir. Grup üyeleri saat markanı, haftalık ve günlük adımlarını, sıranı, kupalarını ve son kayıt güncellemesini görür.</p>
-      <details><summary>${weekLabel(d.week_start)} · Zaman</summary>
-        Pazartesiden pazara, katılmadan önceki günler dahil. Saatin eşitleme anı ile günlük kaydın güncellenme zamanı farklı olabilir. Elle işaretli adımlar sayılmaz.</details>
-      <p>Nabız, uyku ve konum paylaşılmaz. Telefon bildirimleri ${notify?"mevcut tercihinle açık":"kapalı"}.</p>
-      ${full?"Grup dolu.":!d.eligible?"Son 7 günde uygun adım yok. Saatini eşitle ve yeniden dene.":`
-        <label class="ch-consent"><input id="ch-consent" type="checkbox" autocomplete="off">Bu bilgileri grup üyeleriyle paylaşmayı kabul ediyorum.</label>
-        <button type="button" class="btn ch-btn" disabled data-ch-act="enter">${create?"Grubu kur":group?"Onayla":"Gruba katıl"}</button>`}
-      ${group?button("leave","Gruptan ayrıl"):button("cancel","Geri dön")}</section>`;
-  }
-
   const winner = () => podium?.find(r=>r.rank===1);
   function personalSteps(start) {
     const days = Array.from({length:7},(_,i)=>{
@@ -227,13 +192,13 @@
     const latest = shiftIsoDate(getMondayOfWeekIso(getIstanbulTodayIso()),-7);
     const places = [2,1,3].map(n=>{
       const r = podium.find(x=>x.rank===n);
-      const pickAttrs = ufuk() && r
+      const pickAttrs = r
         ? ` class="ufuk-pod-step is-r${n}${podiumPick===n?" is-picked":""}${r.is_me?" is-me":""}" data-ch-act="podium_pick" data-rank="${n}" role="button" tabindex="0"`
         : "";
       return `<div${pickAttrs}><span>${r?.is_me?"Sen":esc(r?.display_name||"—")}</span><b>${r?fmt(r.steps):"—"}</b><strong>${n}</strong></div>`;
     }).join("");
     const podDetail = (() => {
-      if (!ufuk() || !start || !podium.length) return "";
+      if (!start || !podium.length) return "";
       const picked = podium.find(x=>x.rank===podiumPick) || podium.find(x=>x.rank===1) || podium[0];
       if (!picked) return "";
       const first = podium.find(x=>x.rank===1);
@@ -250,9 +215,9 @@
         <div class="fc-podium">${places}</div>${podDetail}</div>`:"<p>Kesinleşmiş sonuç bulunamadı.</p>"}
       ${start && start!==latest?"<p>Bu sonuç daha eski bir haftaya ait.</p>":""}
       <p>Sonuçlar pazartesi 09.00 TSİ’de hazırlanır. Kupa için en az iki katılımcı ve pozitif lider toplamı gerekir. Eşitlikte önce katılan öndedir.</p>
-      ${start && document.documentElement.hasAttribute("data-ufuk") ? personalSteps(start) : ""}
+      ${start ? personalSteps(start) : ""}
       ${winner()?.is_me ? button("poster","Kartımı önizle") : ""}
-      ${shareOpen && winner()?.is_me ? (document.documentElement.hasAttribute("data-ufuk")
+      ${shareOpen && winner()?.is_me
         ? `<div class="ufuk-share-card" data-ufuk-prop="114">
             <div class="ufuk-share-head">
               <div><small>Haftanın hedefi</small><strong>Başarı paylaşımı</strong></div>
@@ -267,9 +232,7 @@
             <p class="ufuk-share-note">İsim ve grup adı karta eklenmez.</p>
             ${button("send","Kartı paylaş veya indir")}
           </div>`
-        : `<canvas width="900" height="900" aria-label="VitalArc haftalık şampiyonluk kartı"></canvas>
-          <label class="ch-consent"><input type="checkbox" id="fc-steps" autocomplete="off">Adımımı karta ekle</label>
-          <p>İsim ve grup adı karta eklenmez.</p>${button("send","Kartı paylaş veya indir")}`) : ""}
+        : ""}
       ${button("race","Piste dön")}</section>`;
   }
 
@@ -421,7 +384,7 @@
     }
   }
 
-  const viewSig = () => JSON.stringify([ufuk(),draft,podium,podiumPick,resultOpen,shareOpen,rematchOpen,group, rows, showGroup, daysOpen, daysOpen ? daysCache[daysOpen] : null]);
+  const viewSig = () => JSON.stringify([draft,podium,podiumPick,resultOpen,shareOpen,rematchOpen,group, rows, showGroup, daysOpen, daysOpen ? daysCache[daysOpen] : null]);
 
   // v253 — Davet/grup menüsü: Sen ekranındaki satır bileşeni (simge + başlık + açıklama + ›).
   const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -782,12 +745,12 @@
       : "";
     const meRow = meIdx >= 0 ? rows[meIdx] : null;
     const progPct = meRow ? Math.min(100, Math.max(0, Math.round((Number(meRow.steps) || 0) / Math.max(1, goal()) * 100))) : 0;
-    const horizonProg = ufuk() && meRow
+    const horizonProg = meRow
       ? `<div class="ufuk-ch-prog"><div class="ufuk-ch-prog-row"><span><strong>${fmt(meRow.steps)}</strong> / ${fmt(goal())} adım</span><b>%${progPct}</b></div><div class="ufuk-ch-prog-track" aria-hidden="true"><i style="width:${progPct}%"></i></div></div>`
       : "";
     const topCard = ended
       ? endedCardHtml()
-      : `<section class="card ch-card${ufuk() ? " ufuk-ch-hero-track" : ""}">
+      : `<section class="card ch-card ufuk-ch-hero-track">
         <div class="ch-head">
           <span class="hh-attn-label mono">${esc(String(group.name).toLocaleUpperCase("tr-TR"))} · ${roundMode() === "first_to_goal" ? "HEDEFE İLK" : "HAFTALIK"}</span>
           <span class="ch-head-right"><span class="ch-status-pill is-live"><i aria-hidden="true"></i>AKTİF</span>${leftTxt ? ` <span class="ch-muted mono">${esc(leftTxt)}</span>` : ""}</span>
@@ -884,7 +847,7 @@
     if (kind==="preview" || kind==="setup") {
       const create = kind==="setup";
       const input = document.getElementById(create?"ch-new-name":"ch-join-code").value.trim();
-      if (create) return input || ufuk() ? preview("create",input) : toast("Grup adını yaz");
+      if (create) return preview("create",input);
       const code = input.toUpperCase().replace(/^VA-/,"");
       if (!/^(?:[A-Z2-9]{4}|[A-Z2-9]{6})$/.test(code)) return toast("Davet kodunu kontrol et");
       return preview("join","VA-"+code);
@@ -1244,7 +1207,7 @@
     return true;
   }
 
-  function changeFamily() {
+  function refreshView() {
     resetView();
     loaded = false;
     if (document.getElementById("tab-challenge")?.classList.contains("active")) open();
@@ -1268,5 +1231,5 @@
     toast(errMsg || (k === "poke" ? "🔥 Geri dürttün · bildirimi gitti" : "👏 Alkışın gitti"));
   }
 
-  window.VitalArcChallenge = { initForUser, open, joinFromLink, changeFamily, back, cheerFromNotif };
+  window.VitalArcChallenge = { initForUser, open, joinFromLink, refreshView, back, cheerFromNotif };
 })();

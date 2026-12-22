@@ -28,11 +28,11 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       await VitalArcFresh.authenticate(state.auth);
       return VitalArcFresh.active();
     });
-    // v471 — Ufuk ağdan bağımsız: oturumsuz ekranda, çevrimdışı açılışta ve her üyede Ufuk. Tasarım ve beta satırı yalnız doğrulanmış sahipte.
+    // v471 — Ufuk ağdan bağımsız: oturumsuz ekranda, çevrimdışı açılışta ve her üyede Ufuk. Tasarım seçici yok (v534), beta satırı yalnız doğrulanmış sahipte.
     assert.equal(await page.evaluate(async () => {
       const root = document.documentElement;
       const ufuk = () => root.dataset.family === "fresh" && root.hasAttribute("data-ufuk");
-      const rowsHidden = () => document.querySelector("#fresh-design-row").hidden && document.querySelector("#va-beta-channel-row").hidden;
+      const rowsHidden = () => !document.querySelector("#fresh-design-row, #fresh-picker [data-family]") && document.querySelector("#va-beta-channel-row").hidden;
       if (!ufuk() || VitalArcFresh.active()) return "oturumsuz";
       for (const role of ["admin", "basic", "plus", "pro"]) {
         state.auth = { authenticated: true, userId: role, accessToken: "test" };
@@ -112,7 +112,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
     await page.emulateMedia({reducedMotion:"no-preference"});
     await page.evaluate(()=>{
       state.biometrics = state.biometrics.slice(0,7);
-      state.settings.home_layout.fresh_vitals = ["sleep","hrv","hr","today_live"];
+      state.settings.home_layout.ufuk_vitals = ["sleep","hrv","hr","today_live"];
       renderDashboard();
       document.querySelector('[data-vital="hrv"]').click();
       document.querySelector('#fm-metric [data-graph]').click();
@@ -126,20 +126,16 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       document.querySelector("#fm-metric").close();
       state.biometrics=window.testPulseRows;
       delete window.testPulseRows;
-      delete state.settings.home_layout.fresh_vitals;
+      delete state.settings.home_layout.ufuk_vitals;
       renderDashboard();
     });
     await page.emulateMedia({reducedMotion:"reduce"});
     await page.evaluate(async () => {
-      const choose = key => document.querySelector(`#fresh-picker [data-family="${key}"]`).click();
       const sleep = document.getElementById("ufuk-sleep");
       const check = (ok,msg) => { if (!ok) throw Error("Ufuk · "+msg); };
-      check([...document.querySelectorAll("#fresh-picker [data-family]")].map(b=>b.dataset.family).join() === "fresh,ufuk", "iki tasarım");
-      check(document.querySelector('#fresh-picker [data-family="ufuk"]').textContent.includes("Horizon"), "Horizon etiketi");
       localStorage.setItem(VitalArcFresh.preference("family"), "denge");
       await VitalArcFresh.authenticate(state.auth);
       check(document.documentElement.hasAttribute("data-ufuk"), "eski tercih Ufuk açar");
-      choose("ufuk");
       await VitalArcFresh.authenticate(state.auth);
       check(document.documentElement.hasAttribute("data-ufuk") && !sleep.hidden, "kayıtlı tercih");
       // v500 — Tek seçim: Canlı, Sabit, Sade. Efektleri eskiden kapatmış olan Sabit görür.
@@ -475,17 +471,14 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       }
     }
     await page.setViewportSize({ width:390, height:844 });
-    await page.evaluate(() => document.querySelector('#fresh-picker [data-family="fresh"]').click());
-    if (await page.locator(".ufuk-only:visible").count()) throw Error("Fresh içinde Ufuk ayarı");
-    assert.equal(await page.locator("#ufuk-sleep").isVisible(),false);
-    assert.equal(await page.locator("#home-readiness-hero #fresh-week").count(),1);
-    assert.equal(await page.locator("#ufuk-scene :is(svg,canvas)").count(),0);
-    assert.equal(await page.locator('#home-vitals-strip [data-vital="sleep"] rect').count(),0);
     await page.evaluate(() => {
       const find = (sel) => document.querySelector(sel);
       const check = (v, label) => { if (!v) throw Error(label); };
       const prior = state.biometrics;
       const plan = window.VitalArcPlan;
+      const layoutWas = state.settings.home_layout;
+      state.settings.home_layout = { ufuk_rings: ["bb", "stress"], ufuk_vitals: ["today_live", "sleep", "hr", "resp_spo2"] };
+      renderDashboard();
       window.openProfileTab("dashboard");
       check(!find("#home-finding-card").offsetHeight, "Bulgu başlangıçta kapalı");
       find('[data-plan="finding"]').click();
@@ -496,7 +489,9 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       VitalArcTodaySteps.render();
       check(!find(".ts-step.is-done").offsetHeight, "Tamamlanan görev gizlendi");
       find('[data-plan="list"]').click();
+      find('[data-plan="done"]').click();
       check(find(".ts-step.is-done").offsetHeight, "Planım tamamlananı gösterdi");
+      find('[data-plan="done"]').click();
       find('[data-plan="list"]').click();
       GarminMeds.todaySlots = slotsWas;
       VitalArcTodaySteps.render();
@@ -520,6 +515,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       window.openProfileTab("me");
       check(find("#fresh-medal svg"), "Üyelik rozeti");
       plan.resetSession();
+      state.settings.home_layout = layoutWas;
       window.openProfileTab("dashboard");
       renderDashboard();
     });
@@ -629,10 +625,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       const before = ribbon.getBoundingClientRect().height;
       click("#fresh-show-signature");
       check(document.querySelector("#fresh-signature").hidden && ribbon.getBoundingClientRect().height === before, "İmza");
-      click('#fresh-picker [data-family="ufuk"]');
-      check(VitalArcFresh.active() && document.documentElement.hasAttribute("data-ufuk"), "Ufuk geçiş");
-      click('#fresh-picker [data-family="fresh"]');
-      check(VitalArcFresh.active() && !document.documentElement.hasAttribute("data-ufuk") && JSON.stringify(state.settings.home_layout) === layout, "Düzen");
+      check(VitalArcFresh.active() && JSON.stringify(state.settings.home_layout) === layout, "Düzen");
       click('[data-hl-act="edit"]');
       check(document.querySelector("#hle-overlay.open"), "Düzenle");
       click('[data-hle-act="toggle"][data-hle-key="biometrics"]');
@@ -643,7 +636,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       click('[data-pane="presets"]');
       click('.hle-fresh [data-hl-act="preset"]');
       click('[data-pane="cards"]');
-      check(document.querySelector(".hle-preview"), "Kart önizlemesi");
+      check(document.querySelector("#hle-list .ufuk-card-row"), "Kart listesi");
       window.testBack();
       check(!document.querySelector("#hle-overlay.open") && JSON.stringify(state.settings.home_layout) === layout, "Düzen geri");
       for (const btn of document.querySelectorAll("#fresh-needs button")) {
@@ -660,9 +653,16 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       check(scenes.length === 18, "Galeri");
       scenes.forEach((btn) => {
         btn.click();
+        if (btn.closest("#theme-preview-holidays")) {
+          // Özel günler gerçek gökyüzünde önizlenir; kutu yalnız hava sahnelerinde açılır.
+          check(document.querySelector("#ufuk-scene").dataset.day === btn.dataset.themeId && document.querySelector("#fresh-preview").hidden, btn.dataset.themeId);
+          return;
+        }
         const stage = getComputedStyle(document.querySelector("#fresh-preview > div"));
         check(stage.getPropertyValue("--fresh-sky") && stage.getPropertyValue("--fresh-day") && stage.backgroundImage.includes("gradient"), btn.dataset.themeId);
       });
+      VitalArcUfuk.setSeason(VitalArcUfuk.getSeason());
+      check(!document.querySelector("#ufuk-scene").dataset.day, "Gün önizlemesi kapandı");
       check(localStorage.getItem(key) === prior && !document.querySelector("#fresh-preview").hidden, "Önizleme");
       click("#fresh-dismiss");
       check(document.querySelector("#fresh-preview").hidden, "Vazgeç");
@@ -713,10 +713,10 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       VitalArcHealthHub.render();
       check(!document.querySelector("#hh-root")?.textContent.includes("Tansiyon"), "Sağlık özetinde tekrar yok");
 
-      // Şerit koyu -> açık -> Profesyonel dönüş kontrolü
+      // Şerit koyu -> açık dönüş kontrolü
       GarminThemeEngine.setAppearance("dark");
-      check(getComputedStyle(ribbon).backgroundColor === "rgb(20, 44, 56)", "Fresh koyu şerit zemini");
-      check(getComputedStyle(document.querySelector("#btn-profile-menu")).color === "rgb(106, 230, 212)", "Fresh koyu avatar rengi");
+      check(getComputedStyle(ribbon).backgroundColor === "rgba(0, 0, 0, 0)", "Fresh koyu şerit zemini");
+      check(getComputedStyle(document.querySelector("#btn-profile-menu")).color === "rgb(124, 224, 198)", "Fresh koyu avatar rengi");
       check(getComputedStyle(ribbon).boxShadow === "none", "Fresh koyu şerit gölgesiz");
     });
     await page.evaluate(() => GarminThemeEngine.setAppearance("light"));
@@ -726,13 +726,13 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
     });
     await page.evaluate(() => {
       const check = (v, msg) => { if (!v) throw Error(msg); };
-      check(getComputedStyle(document.querySelector("#telemetry-ribbon .ribbon-title")).color === "rgb(16, 58, 67)", "Fresh açık şerit başlık rengi");
-      check(getComputedStyle(document.querySelector("#btn-profile-menu")).color === "rgb(0, 111, 104)", "Fresh açık avatar rengi");
+      check(getComputedStyle(document.querySelector("#telemetry-ribbon .ribbon-title")).color === "rgb(18, 38, 48)", "Fresh açık şerit başlık rengi");
+      check(getComputedStyle(document.querySelector("#btn-profile-menu")).color === "rgb(15, 107, 99)", "Fresh açık avatar rengi");
       check(getComputedStyle(document.querySelector("#telemetry-ribbon")).boxShadow === "none", "Fresh açık şerit gölgesiz");
-      check(getComputedStyle(document.body).backgroundColor === "rgb(252, 254, 253)", "Fresh açık zemin #fcfefd");
+      check(getComputedStyle(document.body).backgroundColor === "rgb(238, 244, 246)", "Horizon açık zemin #eef4f6");
       for (const tabName of ["body", "workouts", "weekly", "bp", "challenge"]) {
         window.openProfileTab(tabName);
-        check(getComputedStyle(document.body).backgroundColor === "rgb(252, 254, 253)", tabName + " Fresh açık arka plan");
+        check(getComputedStyle(document.body).backgroundColor === "rgb(238, 244, 246)", tabName + " Fresh açık arka plan");
       }
     });
     await page.evaluate(() => GarminThemeEngine.setAppearance("dark"));
@@ -744,22 +744,22 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       const check = (v, msg) => { if (!v) throw Error(msg); };
       const click = (sel) => document.querySelector(sel).click();
       window.openProfileTab("body");
-      check(getComputedStyle(document.body).backgroundColor === "rgb(12, 23, 32)", "Kilo sekmesi Fresh koyu arka plan");
-      check(getComputedStyle(document.querySelector("#body-structure-card")).backgroundColor === "rgb(18, 35, 46)", "Kilo altı Fresh kart rengi");
+      check(getComputedStyle(document.body).backgroundColor === "rgb(12, 23, 29)", "Kilo sekmesi Fresh koyu arka plan");
+      check(getComputedStyle(document.querySelector("#body-structure-card")).backgroundColor === "rgb(22, 38, 47)", "Kilo altı Fresh kart rengi");
 
       // v345: Bugün alt kartları ve çipler Fresh Sea olmalı, Profesyonel korunmalı
       window.openProfileTab("dashboard");
       const imm = document.querySelector("#immunity-radar-card");
       imm.classList.add("is-elevated");
-      check(getComputedStyle(imm).backgroundColor === "rgb(18, 35, 46)", "Bağışıklık radarı Fresh Sea");
-      check(getComputedStyle(document.querySelector("#evening-weather-card")).backgroundColor === "rgb(18, 35, 46)", "Yürüyüş ve hava Fresh Sea");
+      check(getComputedStyle(imm).backgroundColor === "rgb(22, 38, 47)", "Bağışıklık radarı Fresh Sea");
+      check(getComputedStyle(document.querySelector("#evening-weather-card")).backgroundColor === "rgb(22, 38, 47)", "Yürüyüş ve hava Fresh Sea");
       check(!document.querySelector("#tab-dashboard #lab-carousel-section") && !document.querySelector("#home-widgets-card").offsetHeight,"Sade Bugün");
       imm.classList.remove("is-elevated");
       imm.classList.add("is-compact");
       toggleImmunityAccordion(false);
       toggleWeatherAccordion(false);
       toggleHomeBarsAccordion(false);
-      check(imm.querySelector(".immunity-gauge-box").offsetWidth>70 && imm.querySelector(".immunity-action-note").offsetHeight && !imm.querySelector(".immunity-compact-score").offsetHeight,"Kapalı radar");
+      check(!imm.querySelector(".immunity-gauge-box").offsetWidth && imm.querySelector(".immunity-action-note").offsetHeight && imm.querySelector(".immunity-compact-score").offsetHeight,"Kapalı radar");
       const prevWeather = state.settings.weather_cache;
       state.settings.weather_cache = { temp_c: 16, feels_like_c: 15, aqi_max: 28, pm25_max: 8, wind_kmh: 14, precip_prob: 20, sunrise: "07:48", sunset: "17:32", humidity: 64, uv_index: 2, hourly: [{ hour: "12:00", temp_c: 16, aqi: 28, precip_prob: 20, wind_kmh: 14 }] };
       renderDashboard();
@@ -780,7 +780,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       toggleWeatherAccordion(true);
       toggleHomeBarsAccordion(true);
       checkFreshTypo("açık");
-      check(getComputedStyle(document.querySelector("#home-bars-acc-body .acc-smooth-pad")).backgroundColor === "rgb(18, 35, 46)", "Fresh Ölçümler Tümü kart rengi");
+      check(getComputedStyle(document.querySelector("#home-bars-acc-body .acc-smooth-pad")).backgroundColor === "rgb(22, 38, 47)", "Fresh Ölçümler Tümü kart rengi");
       {
         const row = document.querySelector('#home-bars-acc-body .home-bar-row[data-metric="today_live"]'), meta = row.querySelector(".home-bar-meta"), was = meta.textContent;
         meta.textContent = "(1.526 kcal · 186 aktif · Toparlanma günü · Hedef %111)";
@@ -861,10 +861,11 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       state.biometrics[0].steps = 0;
       renderDashboard();
       check(document.querySelector("#fresh-week").textContent.includes("Veri bekleniyor"), "Eksik hazırlık");
-      check(document.querySelector(".fresh-track i").style.width === "0%", "Sıfır");
+      const stepsText = () => document.querySelector('[data-vital="today_live"] .vital-tile-val').textContent.trim();
+      check(stepsText() === "0 adım", "Sıfır " + stepsText());
       state.biometrics[0].steps = null;
       renderDashboard();
-      check(!document.querySelector(".fresh-track"), "Eksik adım");
+      check(!stepsText().includes("0"), "Eksik adım " + stepsText());
       VitalArcFresh.reset();
       check(document.querySelector("#fresh-picker").hidden && document.documentElement.hasAttribute("data-ufuk"), "Çıkış");
     });
@@ -881,28 +882,13 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
     await page.evaluate(async () => {
       const check = (v,msg) => { if (!v) throw Error(msg); };
       const member = { user_id:"example", is_active:true, feature_flags:{}, display_name:"Örnek" };
-      const rpc = async (name,args) => {
-        if (name==="admin_feature_flags") return {data:[member]};
-        if (name==="admin_set_feature_flag") {
-          check(args.p_user_id===member.user_id && args.p_flag==="fresh_beta","Hedef kullanıcı");
-          member.feature_flags.fresh_beta=args.p_on;
-          return {data:member.feature_flags};
-        }
-        return {data:{}};
-      };
+      const rpc = async () => ({data:{}});
       await window.loadAdminPanel();
       GarminAdmin.initForUser({role:"admin"},{userId:"manager"},async()=>Response.json({ok:true,users:[member]}),{rpc});
       await GarminAdmin.loadOverview();
       GarminAdmin.openUserModal(member.user_id);
       await new Promise(r=>setTimeout(r,20));
-      const toggle=document.getElementById("adm-fresh-toggle");
-      check(!toggle.disabled && toggle.textContent==="Betayı aç","Yönetici beta düğmesi");
-      toggle.click();
-      await new Promise(r=>setTimeout(r,20));
-      check(member.feature_flags.fresh_beta===true && toggle.textContent==="Betayı kapat","Beta açıldı");
-      toggle.click();
-      await new Promise(r=>setTimeout(r,20));
-      check(member.feature_flags.fresh_beta===false,"Beta geri alındı");
+      check(!document.getElementById("admin-user-modal").classList.contains("hidden") && !document.querySelector("[id^=adm-fresh]"),"Üye penceresinde Fresh betası yok");
       GarminAdmin.closeUserModal();
       GarminAdmin.initForUser(null,null,null,null);
       state.auth={userId:member.user_id,authenticated:true,accessToken:"test"};
@@ -913,7 +899,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       member.is_active=false;
       await login();
       // v471 — Profesyonel görünüm kalktı: pasif üye de Ufuk görür (oturum kapatma ayrı akışta).
-      check(VitalArcFresh.active() && document.documentElement.hasAttribute("data-ufuk") && document.getElementById("fresh-design-row").hidden,"Pasif hesap");
+      check(VitalArcFresh.active() && document.documentElement.hasAttribute("data-ufuk"),"Pasif hesap");
       member.is_active=true;
       member.feature_flags={};
       const memberPref = "va_fresh_" + member.user_id + "_family";
@@ -921,17 +907,14 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         localStorage.setItem(memberPref,previous);
         await login();
         check(VitalArcFresh.active() && document.documentElement.hasAttribute("data-ufuk"),"Aktif üye Ufuk alır");
-        check(document.getElementById("fresh-design-row").hidden,"Üyede tasarım seçici gizli");
         check(getComputedStyle(document.getElementById("va-beta-channel-row")).display==="none","Üyede Beta kanalı gizli");
-        document.querySelector('#fresh-picker [data-family="fresh"]').click();
-        check(document.documentElement.hasAttribute("data-ufuk"),"Üye eski görünüme geçemez");
       }
       check(typeof VitalArcFresh.checkAccess === "undefined","Pasif yetki kapısı kaldırıldı");
     });
     if (!(await owner())) throw Error("Yönetim Ufuk oturumu");
     await page.evaluate(async () => {
       const check = (v, msg) => { if (!v) throw Error(msg); };
-      check(!document.getElementById("fresh-design-row").hidden && !document.querySelector('#fresh-picker [data-family="ufuk"]').hidden,"Sahipte tasarım ve Ufuk görünür");
+      check(!document.querySelector("#fresh-design-row, #fresh-picker [data-family]"),"Sahipte de tasarım seçici yok");
       check(!document.getElementById("va-beta-channel-row").hidden && document.getElementById("va-beta-channel-btn").textContent==="Beta'ya geç","Sahipte Beta kanalı görünür");
       const swSrc = await fetch("./sw.js").then(r=>r.text());
       check(swSrc.includes("IS_BETA_SCOPE") && swSrc.includes("vitalarc-beta-"),"SW beta önbellek izolasyonu");
@@ -939,7 +922,6 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       const rpc = async (name) => ({ data: name === "admin_feature_flags" ? [member] : {} });
       GarminAdmin.initForUser({role:"admin"},{userId:SCALE_EXPORT_OWNER_UID},async()=>Response.json({ok:true,users:[member]}),{rpc});
       await GarminAdmin.loadOverview();
-      document.querySelector('#fresh-picker [data-family="ufuk"]').click();
       window.openProfileTab("admin");
       for (const mode of ["weather_sunny", "classic"]) {
         document.documentElement.dataset.theme = mode;
@@ -955,14 +937,12 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         check(document.querySelector(".adm-modal-card") && document.documentElement.scrollWidth <= innerWidth, "Ufuk hesap ayrıntısı " + mode);
         GarminAdmin.closeUserModal();
       }
-      document.querySelector('#fresh-picker [data-family="fresh"]').click();
       window.openProfileTab("dashboard");
       GarminAdmin.initForUser(null,null,null,null);
     });
     if (!(await owner())) throw Error("Ufuk v420 oturumu");
     await page.evaluate(async () => {
       const check = (v, msg) => { if (!v) throw Error(msg); };
-      document.querySelector('#fresh-picker [data-family="ufuk"]').click();
       window.openProfileTab("dashboard");
       const savedRows = state.biometrics;
       const savedBrand = state.settings?.watch_brand;
@@ -1064,15 +1044,10 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         check(localStorage.getItem("va_ufuk_scene_preset") === "auto", "118 otomatik sıfırlandı");
         for (const mode of ["weather_sunny", "classic"]) {
           document.documentElement.dataset.theme = mode;
+          check(getComputedStyle(picker.querySelector(".is-active")).boxShadow !== "none", "v534 seçili manzara çerçevesi " + mode);
           check(document.documentElement.scrollWidth <= innerWidth, "118 taşma " + mode);
         }
-        // Fresh'te gizli kalmalı
-        document.querySelector('#fresh-picker [data-family="fresh"]').click();
-        check(getComputedStyle(picker).display === "none", "118 Fresh'te gizli");
-        check(getComputedStyle(document.getElementById("ufuk-status-slot")).display === "none", "110/111 Fresh'te gizli");
-
         // 109 · Sade başlangıç & 112 · Akıllı bildirimler
-        document.querySelector('#fresh-picker [data-family="ufuk"]').click();
         window.openProfileTab("dashboard");
         VitalArcFresh.week(sampleRows);
         VitalArcUfuk.setSimpleHome(true);
@@ -1098,11 +1073,8 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           document.documentElement.dataset.theme = mode;
           check(document.documentElement.scrollWidth <= innerWidth, "112 taşma " + mode);
         }
-        document.querySelector('#fresh-picker [data-family="fresh"]').click();
-        check(getComputedStyle(smartCard).display === "none", "112 Fresh'te gizli");
 
         // v426 · Ufuk Ölçümlerim 4/6 özelleştirici + 2×3 mini grafikler
-        document.querySelector('#fresh-picker [data-family="ufuk"]').click();
         window.openProfileTab("dashboard");
         const savedLayout = state.settings.home_layout ?? null;
         const savedFrom = sb.from;
@@ -1167,10 +1139,6 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           document.querySelector('[data-hle-act="done"]').click();
           await new Promise((r) => setTimeout(r, 40));
           check(strip.getAttribute("data-count") === "4" && document.getElementById("ufuk-measures-count").textContent === "4/6", "v426 4 değere dönüş");
-          document.querySelector('#fresh-picker [data-family="fresh"]').click();
-          document.querySelector('[data-hl-act="edit"]').click();
-          document.querySelector('[data-pane="metrics"]').click();
-          check(!document.querySelector(".ufuk-vm-seg"), "v426 Fresh özelleştirici ayrı");
           VitalArcHomeLayout.closeEdit();
         } finally {
           VitalArcHomeLayout.closeEdit();
@@ -1179,7 +1147,6 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         }
 
         // v427 · Ufuk Bugünün planı: bekleyenler önde + katlanır tamamlananlar + 3/3 kartı
-        document.querySelector('#fresh-picker [data-family="ufuk"]').click();
         window.openProfileTab("dashboard");
         const stepCard = document.getElementById("home-today-steps");
         const origRenderDash = () => VitalArcTodaySteps.render();
@@ -1211,10 +1178,6 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
             }
           }
           stepCard.classList.remove("plan-open");
-          // Fresh'te Ufuk çekmecesi olmamalı
-          document.querySelector('#fresh-picker [data-family="fresh"]').click();
-          origRenderDash();
-          check(!stepCard.querySelector(".ufuk-ts-done, .ufuk-ts-celebrate"), "v427 Fresh ayrı");
         } finally {
           GarminMeds.todaySlots = savedSlots;
           window.getTodayStepsData = savedData;
@@ -1222,7 +1185,6 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           origRenderDash();
         }
         // v528 · İki bölümlü plan: takip kuralları, sıradaki adım ve kapalı kart yüksekliği
-        document.querySelector('#fresh-picker [data-family="ufuk"]').click();
         await (async () => {
           const day = getIstanbulTodayIso();
           const saved = {
@@ -1433,7 +1395,6 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           }
         })();
         // v434 · Horizon Faz C: F306 stres dağılımı ve F113 mini çubuklar
-        document.querySelector('#fresh-picker [data-family="ufuk"]').click();
         const savedActs = state.activities;
         try {
           const base = getIstanbulTodayIso();
@@ -1624,17 +1585,6 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           window.toggleImmunityAccordion(false);
           window.toggleWeatherAccordion(false);
           check(getComputedStyle(document.getElementById("ufuk-weather-closed-note")).display !== "none", "v442 kapalıyken giyim notu görünür");
-          // Fresh'te Horizon öğeleri gizli kalmalı
-          document.querySelector('#fresh-picker [data-family="fresh"]').click();
-          window.toggleWeatherAccordion(true);
-          check(wRuler && getComputedStyle(wRuler).display !== "none", "v442 Fresh'te AQI cetveli görünür");
-          window.toggleWeatherAccordion(false);
-          check(getComputedStyle(document.getElementById("ufuk-imm-chips")).display === "none", "v437 çipler Fresh'te gizli");
-          check(getComputedStyle(immList).display === "none", "v441 kompakt liste Fresh'te gizli");
-          check(getComputedStyle(document.getElementById("immunity-cards-grid")).display !== "none", "v441 Fresh'te 2x2 grid görünür");
-          check(getComputedStyle(document.getElementById("ufuk-weather-best-pill")).display === "none", "v437 hava hapı Fresh'te gizli");
-          check(getComputedStyle(document.getElementById("ufuk-weather-closed-note")).display === "none", "v437 hava notu Fresh'te gizli");
-          document.querySelector('#fresh-picker [data-family="ufuk"]').click();
         } finally {
           getIstanbulHour = savedHour437;
           state.biometrics = savedBio437;
@@ -1651,11 +1601,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           check(fhDlg.open, "v439 dialog reduced-motion modunda açıldı");
           check(getComputedStyle(fhDlg, "::before").height === "4px", "v439 dialog ::before tutamaç Horizon'da görünür");
           check(parseFloat(getComputedStyle(fhDlg).transitionDuration) <= 0.01, "v439 reduced-motion transitionDuration <= 0.01s");
-          document.querySelector('#fresh-picker [data-family="fresh"]').click();
-          check(getComputedStyle(fhDlg, "::before").content === "none", "v439 tutamaç Fresh'e sızmaz");
-          check(!document.querySelector(".ufuk-seg-pill"), "v439 sekme hapı Fresh'e sızmaz");
           fhDlg.close();
-          document.querySelector('#fresh-picker [data-family="ufuk"]').click();
         }
         // v449 · Fotoğraf çekim zamanı yedek doldurma (EXIF → dosya adı → file.lastModified)
         {

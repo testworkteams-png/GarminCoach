@@ -28,10 +28,6 @@
   let _ufukSourceTab = "roles";
   const _pendingReads = new Map();
 
-  function isUfuk() {
-    return document.documentElement.hasAttribute("data-ufuk");
-  }
-
   function detectedBpDevice() {
     try {
       const C = window.VitalArcCardio;
@@ -231,227 +227,145 @@
       .join("");
 
     const ignored = watch.filter((w) => w.role === "ignored").map((w) => sourceLabel(w.pkg));
-    let note;
+    let note = "";
     if (!canPrimary) {
       note = "Birden fazla saat uygulaması algılandı. Ana ve yedek saat seçimi için VitalArc uygulamasını güncelle (<strong>v1.0.33+</strong>).";
     } else if (!canSecondary) {
       note = "Yedek saat seçimi ve 2 saat sınırı için VitalArc uygulamasını güncelle (<strong>v1.0.33+</strong>).";
-    } else {
-      note =
-        "Uyku, antrenman ve nabız yalnızca bu iki saatten alınır: çakışmada <strong>ana saat</strong> esas alınır, <strong>yedek saat</strong> yalnızca boşlukları doldurur (ör. ana saat şarjdayken). Dönemde seçili saatler adım yazıyorsa günlük sıra ana → yedek → mevcut kaydı koru. İkisi de yazmıyorsa Health Connect toplamı kullanılır. Kalori ve aksesuarlar ayrı değerlendirilir." +
-        (ignored.length ? `<br>Yok sayılıyor: <strong>${esc(ignored.join(", "))}</strong>` : "");
     }
 
-    if (isUfuk()) {
-      const bothReady = canPrimary && canSecondary;
-      const tab = _ufukSourceTab === "order" ? "order" : "roles";
-      _ufukSourceTab = tab;
-      const bpBrand = detectedBpDevice();
-      const infoCopy = !bothReady
-        ? note
-        : "Aynı gün için iki saatten veri geldiğinde ana saat esas alınır; yedek saat yalnızca boşlukları doldurur.";
-      const selAttrP = bothReady ? "" : ` data-hc-action="set-source"`;
-      const selAttrS = bothReady ? "" : ` data-hc-action="set-secondary"`;
-      const labels = opts.map(sourceLabel);
-      const watchOrder = [...watch].sort((a, b) => b.score - a.score).map((w) => w.pkg);
-      opts.forEach((pkg) => { if (!watchOrder.includes(pkg)) watchOrder.push(pkg); });
-
-      box.innerHTML = `
-        <div class="ufuk-hc-head"><strong>Saat önceliği</strong></div>
-        <div class="ufuk-hc-tabs" role="tablist" aria-label="Saat önceliği görünümleri">
-          <button type="button" role="tab" data-hc-tab="roles" aria-pressed="${tab === "roles"}">Roller</button>
-          <button type="button" role="tab" data-hc-tab="order" aria-pressed="${tab === "order"}">Sıra</button>
-        </div>
-        <div data-hc-pane="roles"${tab === "roles" ? "" : " hidden"}>
-          <div class="ufuk-hc-info">
-            <strong>Birincil kaynak</strong>
-            <p>${bothReady ? esc(infoCopy) : infoCopy}</p>
-          </div>
-          <div class="ufuk-hc-fields">
-            <div class="ufuk-hc-field">
-              <label for="sel-hc-source">Ana saat</label>
-              <select id="sel-hc-source"${selAttrP}${canPrimary ? "" : " disabled"}>${primaryOpts}</select>
-            </div>
-            <div class="ufuk-hc-field">
-              <label for="sel-hc-source-2">Yedek saat</label>
-              <select id="sel-hc-source-2"${selAttrS}${canSecondary ? "" : " disabled"}>${secondaryOpts}</select>
-            </div>
-          </div>
-          <div class="ufuk-hc-metrics" data-hc-metrics></div>
-          <p class="ufuk-hc-note" data-hc-effect></p>
-          <div class="ufuk-hc-actions">
-            ${bothReady ? '<button type="button" class="ufuk-hc-sec" data-hc-role="swap">Yer değiştir</button>' : ""}
-            <button type="button" class="ufuk-hc-sec" data-wc-open="1">Ölçümleri karşılaştır</button>
-            ${bothReady ? '<button type="button" class="ufuk-hc-prim" data-hc-role="apply" disabled>Tercihleri kaydet</button>' : ""}
-          </div>
-        </div>
-        <div data-hc-pane="order"${tab === "order" ? "" : " hidden"}>
-          <h4 class="ufuk-hc-subtitle">Kaynak önceliği</h4>
-          <div class="ufuk-hc-rank" data-hc-rank></div>
-          <p class="ufuk-hc-note">Otomatik seçiliyse saatler telefondaki aktif veri yoğunluğuna göre sıralanır.</p>
-        </div>`;
-
-      const first = box.querySelector("#sel-hc-source");
-      const second = box.querySelector("#sel-hc-source-2");
-      const metricsBox = box.querySelector("[data-hc-metrics]");
-      const effectEl = box.querySelector("[data-hc-effect]");
-      const rankBox = box.querySelector("[data-hc-rank]");
-      const swapBtn = box.querySelector('[data-hc-role="swap"]');
-      const applyBtn = box.querySelector('[data-hc-role="apply"]');
-
-      const preview = () => {
-        const main = first.value || autoPrimary;
-        if (bothReady) {
-          const prev = second.value;
-          second.innerHTML = `<option value="">Otomatik${autoSecondary && autoSecondary !== main ? ` — ${esc(sourceLabel(autoSecondary))}` : ""}</option><option value="none">Yedek yok (yalnız ana saat)</option>` +
-            opts.map((pkg, i) => pkg === main ? "" : `<option value="${esc(pkg)}">${esc(labels[i])}</option>`).join("");
-          second.value = prev === main ? "" : prev;
-        }
-        const backup = second.value === "none" ? "" : second.value || (autoSecondary === main ? "" : autoSecondary);
-        const mainLbl = main ? sourceLabel(main) : "Otomatik";
-        const backupNote = backup ? ` → ${sourceLabel(backup)}` : second.value === "none" ? " · yedek yok" : "";
-
-        metricsBox.innerHTML = [
-          ["Adımlar", `${mainLbl}${backupNote}`],
-          ["Uyku", `${mainLbl}${backupNote}`],
-          ["Dinlenik nabız", `${mainLbl}${backupNote}`],
-          ...(bpBrand ? [["Tansiyon", `${bpBrand} · Tansiyon aleti`]] : []),
-        ].map(([k, v]) => `<div class="ufuk-hc-metric"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join("");
-
-        const ignTxt = ignored.length ? ` Yok sayılıyor: ${ignored.join(", ")}.` : "";
-        effectEl.textContent = `Bu telefonda son 14 gün yeniden okunur.${ignTxt}`;
-
-        const rankItems = [];
-        const used = new Set();
-        if (main) {
-          used.add(main);
-          rankItems.push([sourceLabel(main), "Adım, uyku ve dinlenik nabız", first.value ? "Birincil" : "Otomatik"]);
-        }
-        if (backup && backup !== main) {
-          used.add(backup);
-          rankItems.push([sourceLabel(backup), "Boşlukları doldurur", "Yedek"]);
-        }
-        watchOrder.forEach((pkg) => {
-          if (used.has(pkg)) return;
-          used.add(pkg);
-          rankItems.push([sourceLabel(pkg), "Çakışmada kullanılmaz", "Yok sayılıyor"]);
-        });
-        if (bpBrand) {
-          rankItems.push([bpBrand, "Tansiyon", "Birincil"]);
-        }
-        rankBox.innerHTML = rankItems.map(([name, sub, role], idx) => `
-          <div class="ufuk-hc-rank-row">
-            <div class="ufuk-hc-rank-main">
-              <strong>${idx + 1}  ${esc(name)}</strong>
-              <small>${esc(sub)}</small>
-            </div>
-            <span class="ufuk-hc-rank-role">${esc(role)}</span>
-          </div>`).join("");
-
-        if (swapBtn) swapBtn.disabled = !main || !backup || main === backup || !opts.includes(main) || !opts.includes(backup);
-        if (applyBtn) applyBtn.disabled = first.value === primary && second.value === secondary;
-      };
-
-      box.querySelectorAll("[data-hc-tab]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          _ufukSourceTab = btn.dataset.hcTab === "order" ? "order" : "roles";
-          box.querySelectorAll("[data-hc-tab]").forEach((t) => {
-            t.setAttribute("aria-pressed", String(t.dataset.hcTab === _ufukSourceTab));
-          });
-          box.querySelectorAll("[data-hc-pane]").forEach((pane) => {
-            pane.hidden = pane.dataset.hcPane !== _ufukSourceTab;
-          });
-        });
-      });
-
-      if (bothReady) {
-        first.addEventListener("change", preview);
-        second.addEventListener("change", preview);
-        swapBtn.addEventListener("click", () => {
-          const main = first.value || autoPrimary;
-          first.value = second.value || autoSecondary;
-          preview();
-          second.value = main;
-          preview();
-        });
-        applyBtn.addEventListener("click", () => {
-          const b = hcBridge();
-          try {
-            b.setPreferredSource(first.value);
-            b.setSecondarySource(second.value);
-            if (b.getPreferredSource() !== first.value || b.getSecondarySource() !== second.value) throw Error();
-          } catch (_) {
-            try { b.setPreferredSource(primary); b.setSecondarySource(secondary); } catch (_) {}
-            toast("Saat rolleri doğrulanamadı. Seçimleri kontrol et.");
-            return renderConnectionCard();
-          }
-          renderConnectionCard();
-          syncNow({ days: 14, silent: false });
-        });
-      }
-      preview();
-      box.classList.remove("hidden");
-      return;
-    }
+    const bothReady = canPrimary && canSecondary;
+    const tab = _ufukSourceTab === "order" ? "order" : "roles";
+    _ufukSourceTab = tab;
+    const bpBrand = detectedBpDevice();
+    const infoCopy = !bothReady
+      ? note
+      : "Aynı gün için iki saatten veri geldiğinde ana saat esas alınır; yedek saat yalnızca boşlukları doldurur.";
+    const selAttrP = bothReady ? "" : ` data-hc-action="set-source"`;
+    const selAttrS = bothReady ? "" : ` data-hc-action="set-secondary"`;
+    const labels = opts.map(sourceLabel);
+    const watchOrder = [...watch].sort((a, b) => b.score - a.score).map((w) => w.pkg);
+    opts.forEach((pkg) => { if (!watchOrder.includes(pkg)) watchOrder.push(pkg); });
 
     box.innerHTML = `
-      <div class="st-form-2col">
-        <div class="field">
-          <label for="sel-hc-source">Ana saat</label>
-          <select id="sel-hc-source" data-hc-action="set-source"${canPrimary ? "" : " disabled"}>${primaryOpts}</select>
+      <div class="ufuk-hc-head"><strong>Saat önceliği</strong></div>
+      <div class="ufuk-hc-tabs" role="tablist" aria-label="Saat önceliği görünümleri">
+        <button type="button" role="tab" data-hc-tab="roles" aria-pressed="${tab === "roles"}">Roller</button>
+        <button type="button" role="tab" data-hc-tab="order" aria-pressed="${tab === "order"}">Sıra</button>
+      </div>
+      <div data-hc-pane="roles"${tab === "roles" ? "" : " hidden"}>
+        <div class="ufuk-hc-info">
+          <strong>Birincil kaynak</strong>
+          <p>${bothReady ? esc(infoCopy) : infoCopy}</p>
         </div>
-        <div class="field">
-          <label for="sel-hc-source-2">Yedek saat</label>
-          <select id="sel-hc-source-2" data-hc-action="set-secondary"${canSecondary ? "" : " disabled"}>${secondaryOpts}</select>
+        <div class="ufuk-hc-fields">
+          <div class="ufuk-hc-field">
+            <label for="sel-hc-source">Ana saat</label>
+            <select id="sel-hc-source"${selAttrP}${canPrimary ? "" : " disabled"}>${primaryOpts}</select>
+          </div>
+          <div class="ufuk-hc-field">
+            <label for="sel-hc-source-2">Yedek saat</label>
+            <select id="sel-hc-source-2"${selAttrS}${canSecondary ? "" : " disabled"}>${secondaryOpts}</select>
+          </div>
+        </div>
+        <div class="ufuk-hc-metrics" data-hc-metrics></div>
+        <p class="ufuk-hc-note" data-hc-effect></p>
+        <div class="ufuk-hc-actions">
+          ${bothReady ? '<button type="button" class="ufuk-hc-sec" data-hc-role="swap">Yer değiştir</button>' : ""}
+          <button type="button" class="ufuk-hc-sec" data-wc-open="1">Ölçümleri karşılaştır</button>
+          ${bothReady ? '<button type="button" class="ufuk-hc-prim" data-hc-role="apply" disabled>Tercihleri kaydet</button>' : ""}
         </div>
       </div>
-      <div class="st-status-note" style="margin-top:6px;">${note}</div>`;
-    if (canPrimary && canSecondary) {
-      const first = box.querySelector("#sel-hc-source");
-      const second = box.querySelector("#sel-hc-source-2");
-      const apply = document.createElement("button");
-      apply.type = "button";
-      apply.className = "btn btn-primary";
-      apply.textContent = "Rolleri uygula";
-      apply.disabled = true;
-      const effect = document.createElement("p");
-      const swap = document.createElement("button");
-      swap.type = "button";
-      swap.className = "btn";
-      swap.textContent = "Yer değiştir";
-      const labels = opts.map(sourceLabel);
-      const preview = () => {
-        const main = first.value || autoPrimary;
+      <div data-hc-pane="order"${tab === "order" ? "" : " hidden"}>
+        <h4 class="ufuk-hc-subtitle">Kaynak önceliği</h4>
+        <div class="ufuk-hc-rank" data-hc-rank></div>
+        <p class="ufuk-hc-note">Otomatik seçiliyse saatler telefondaki aktif veri yoğunluğuna göre sıralanır.</p>
+      </div>`;
+
+    const first = box.querySelector("#sel-hc-source");
+    const second = box.querySelector("#sel-hc-source-2");
+    const metricsBox = box.querySelector("[data-hc-metrics]");
+    const effectEl = box.querySelector("[data-hc-effect]");
+    const rankBox = box.querySelector("[data-hc-rank]");
+    const swapBtn = box.querySelector('[data-hc-role="swap"]');
+    const applyBtn = box.querySelector('[data-hc-role="apply"]');
+
+    const preview = () => {
+      const main = first.value || autoPrimary;
+      if (bothReady) {
         const prev = second.value;
-        second.innerHTML = '<option value="">Otomatik</option><option value="none">Yedek yok</option>' +
-          opts.map((pkg,i) => pkg === main ? "" : `<option value="${esc(pkg)}">${esc(labels[i])}</option>`).join("");
+        second.innerHTML = `<option value="">Otomatik${autoSecondary && autoSecondary !== main ? ` — ${esc(sourceLabel(autoSecondary))}` : ""}</option><option value="none">Yedek yok (yalnız ana saat)</option>` +
+          opts.map((pkg, i) => pkg === main ? "" : `<option value="${esc(pkg)}">${esc(labels[i])}</option>`).join("");
         second.value = prev === main ? "" : prev;
-        const backup = second.value === "none" ? "" : second.value || (autoSecondary === main ? "" : autoSecondary);
-        effect.textContent = "Adım önceliği · " + (main ? sourceLabel(main) : "Otomatik") +
-          (backup ? " → "+sourceLabel(backup) : second.value === "none" ? " · yedek yok" : " → otomatik yedek") +
-          " · Bu telefonda son 14 gün yeniden okunur.";
-        swap.disabled = !main || !backup || main===backup || !opts.includes(main) || !opts.includes(backup);
-        apply.disabled = first.value === primary && second.value === secondary;
-      };
-      for (const el of [first,second]) {
-        delete el.dataset.hcAction;
-        el.addEventListener("change",preview);
       }
-      if (watch.length >= 3) {
-        const rank = document.createElement("details");
-        rank.innerHTML = "<summary>Otomatik sıralama</summary>" + [...watch].sort((a,b) => b.score-a.score).map(w => esc(sourceLabel(w.pkg))).join(" → ");
-        box.append(rank);
+      const backup = second.value === "none" ? "" : second.value || (autoSecondary === main ? "" : autoSecondary);
+      const mainLbl = main ? sourceLabel(main) : "Otomatik";
+      const backupNote = backup ? ` → ${sourceLabel(backup)}` : second.value === "none" ? " · yedek yok" : "";
+
+      metricsBox.innerHTML = [
+        ["Adımlar", `${mainLbl}${backupNote}`],
+        ["Uyku", `${mainLbl}${backupNote}`],
+        ["Dinlenik nabız", `${mainLbl}${backupNote}`],
+        ...(bpBrand ? [["Tansiyon", `${bpBrand} · Tansiyon aleti`]] : []),
+      ].map(([k, v]) => `<div class="ufuk-hc-metric"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join("");
+
+      const ignTxt = ignored.length ? ` Yok sayılıyor: ${ignored.join(", ")}.` : "";
+      effectEl.textContent = `Bu telefonda son 14 gün yeniden okunur.${ignTxt}`;
+
+      const rankItems = [];
+      const used = new Set();
+      if (main) {
+        used.add(main);
+        rankItems.push([sourceLabel(main), "Adım, uyku ve dinlenik nabız", first.value ? "Birincil" : "Otomatik"]);
       }
-      preview();
-      box.append(effect,apply,swap);
-      swap.addEventListener("click",()=>{
+      if (backup && backup !== main) {
+        used.add(backup);
+        rankItems.push([sourceLabel(backup), "Boşlukları doldurur", "Yedek"]);
+      }
+      watchOrder.forEach((pkg) => {
+        if (used.has(pkg)) return;
+        used.add(pkg);
+        rankItems.push([sourceLabel(pkg), "Çakışmada kullanılmaz", "Yok sayılıyor"]);
+      });
+      if (bpBrand) {
+        rankItems.push([bpBrand, "Tansiyon", "Birincil"]);
+      }
+      rankBox.innerHTML = rankItems.map(([name, sub, role], idx) => `
+        <div class="ufuk-hc-rank-row">
+          <div class="ufuk-hc-rank-main">
+            <strong>${idx + 1}  ${esc(name)}</strong>
+            <small>${esc(sub)}</small>
+          </div>
+          <span class="ufuk-hc-rank-role">${esc(role)}</span>
+        </div>`).join("");
+
+      if (swapBtn) swapBtn.disabled = !main || !backup || main === backup || !opts.includes(main) || !opts.includes(backup);
+      if (applyBtn) applyBtn.disabled = first.value === primary && second.value === secondary;
+    };
+
+    box.querySelectorAll("[data-hc-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        _ufukSourceTab = btn.dataset.hcTab === "order" ? "order" : "roles";
+        box.querySelectorAll("[data-hc-tab]").forEach((t) => {
+          t.setAttribute("aria-pressed", String(t.dataset.hcTab === _ufukSourceTab));
+        });
+        box.querySelectorAll("[data-hc-pane]").forEach((pane) => {
+          pane.hidden = pane.dataset.hcPane !== _ufukSourceTab;
+        });
+      });
+    });
+
+    if (bothReady) {
+      first.addEventListener("change", preview);
+      second.addEventListener("change", preview);
+      swapBtn.addEventListener("click", () => {
         const main = first.value || autoPrimary;
         first.value = second.value || autoSecondary;
         preview();
         second.value = main;
         preview();
       });
-      apply.addEventListener("click", () => {
+      applyBtn.addEventListener("click", () => {
         const b = hcBridge();
         try {
           b.setPreferredSource(first.value);
@@ -463,9 +377,10 @@
           return renderConnectionCard();
         }
         renderConnectionCard();
-        syncNow({days:14,silent:false});
+        syncNow({ days: 14, silent: false });
       });
     }
+    preview();
     box.classList.remove("hidden");
   }
 

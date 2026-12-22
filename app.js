@@ -537,7 +537,7 @@ function setupCardOrigin() {
     const el = ev.target.closest?.("button, [role=button], a, [tabindex]");
     tap = el ? { el, t: Date.now() } : null;
   }, true);
-  const calm = () => !document.documentElement.hasAttribute("data-ufuk") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const opened = (dialog) => {
     const el = tap && Date.now() - tap.t < 700 ? tap.el : null;
     tap = null;
@@ -1973,7 +1973,7 @@ function renderHomeLiveCockpit(latest) {
     window.VitalArcTodaySteps?.render?.();
     vitalCatalog.bp = {key:"bp", label:"Tansiyon", val:bpSum.hasData ? `${bpSum.systolic}/${bpSum.diastolic}` : "—",
       sub:bpSum.hasData ? bpSum.dateShort : "Veri bekleniyor", subColor:"var(--sea-muted)"};
-    if (bpSum.hasData && document.documentElement.hasAttribute("data-ufuk")) {
+    if (bpSum.hasData) {
       const device = VitalArcCardio.bpDevice(VitalArcCardio.getBpLogs()[0]).short;
       vitalCatalog.bp.sub = [device, bpSum.dateShort].filter(Boolean).join(" · ");
     }
@@ -1991,7 +1991,7 @@ function renderHomeLiveCockpit(latest) {
     vitalsStripEl.setAttribute("data-count", String(picked.length));
     const ufukCountEl = document.getElementById("ufuk-measures-count");
     if (ufukCountEl) {
-      const showCount = document.documentElement.hasAttribute("data-ufuk") && picked.length > 0;
+      const showCount = picked.length > 0;
       ufukCountEl.hidden = !showCount;
       ufukCountEl.textContent = showCount ? `${picked.length}/6` : "";
     }
@@ -3064,7 +3064,7 @@ function renderDashboard() {
   }
   if (focusProf?.orders) {
     const orderTargets = [
-      ["home-profile-card", document.documentElement.hasAttribute("data-ufuk") ? Math.max(focusProf.orders.biometrics ?? 30, focusProf.orders.steps ?? 11) + 1 : 14],
+      ["home-profile-card", Math.max(focusProf.orders.biometrics ?? 30, focusProf.orders.steps ?? 11) + 1],
       ["home-finding-card", focusProf.orders.finding ?? (focusProf.orders.readiness ?? 10) + 2],
       ["home-goal-card", 15],
       ["home-readiness-hero", focusProf.orders.readiness],
@@ -4023,7 +4023,7 @@ function renderWeeklyPair(w = reportArchive.selected("weekly")) {
   const archive = reportArchive.active();
   const start = w?.week_start_date;
   const records = archive ? archive.days : state.biometrics;
-  const visible = document.documentElement.hasAttribute("data-ufuk") && start;
+  const visible = Boolean(start);
   panel.classList.toggle("hidden", !visible);
   if (!visible) {
     state.charts.weekPair?.destroy();
@@ -6874,7 +6874,6 @@ async function flushMissingRoutePreviews() {
   resetRouteHydrateStateIfAuthChanged();
   if (_routeHydrateInFlight || _routeHydrateRounds >= 3) return;
   if (!state.auth?.authenticated || !state.auth?.userId) return;
-  if (!document.documentElement.hasAttribute("data-ufuk")) return;
   const batchIds = [..._routeHydrateQueue].slice(0, 8);
   if (!batchIds.length) return;
   for (const id of batchIds) {
@@ -6953,7 +6952,6 @@ async function flushMissingRoutePreviews() {
     if (
       updated > 0 &&
       state.auth === session &&
-      document.documentElement.hasAttribute("data-ufuk") &&
       state._activeTab === "workouts"
     ) {
       renderWorkouts();
@@ -6975,7 +6973,6 @@ window.ensureMissingRoutePreviews = function (items) {
   resetRouteHydrateStateIfAuthChanged();
   if (!Array.isArray(items) || !items.length) return;
   if (!state.auth?.authenticated || !state.auth?.userId) return;
-  if (!document.documentElement.hasAttribute("data-ufuk")) return;
   if (_routeHydrateRounds >= 3) return;
   let added = false;
   for (const a of items) {
@@ -7388,7 +7385,7 @@ function renderWeekly(w = reportArchive.selected("weekly")) {
   const zList = w.zone_distribution || [];
   const zCtx = document.getElementById("weeklyZonesChart");
   if (zCtx) {
-    const ink = document.documentElement.hasAttribute("data-ufuk") ? getComputedStyle(zCtx).getPropertyValue("--sea-muted").trim() : "";
+    const ink = getComputedStyle(zCtx).getPropertyValue("--sea-muted").trim();
     if (state.charts.weeklyZones) {
       state.charts.weeklyZones.destroy();
       state.charts.weeklyZones = null;
@@ -8387,8 +8384,7 @@ function quickAddSetView(view) {
   document.getElementById("qa-choice-scale")?.classList.toggle("hidden", view !== "scale_pick");
   const t = document.getElementById("qa-title");
   const st = document.getElementById("qa-sub");
-  const menuTitle = document.documentElement.hasAttribute("data-ufuk") ? "Hızlı ekle" : "Ne eklemek istiyorsun?";
-  if (t) t.textContent = isBp || view === "bp_pick" ? "Tansiyon ekle" : view === "scale_pick" ? "Tartı ölçümü ekle" : isEcg ? "EKG ekle" : isLab ? "Tahlil ekle" : menuTitle;
+  if (t) t.textContent = isBp || view === "bp_pick" ? "Tansiyon ekle" : view === "scale_pick" ? "Tartı ölçümü ekle" : isEcg ? "EKG ekle" : isLab ? "Tahlil ekle" : "Hızlı ekle";
   if (st) st.textContent = isBp ? "Büyük ve küçük değer zorunlu; nabız isteğe bağlı" : pick ? "Elle gir ya da cihazın ekran görüntüsünden oku" : isEcg ? "Saat uygulamasından dışa aktardığın EKG belgesini seç" : isLab ? "E-Nabız PDF'i, fotoğraf yükle veya elle gir" : "Ölçüm, antrenman, ilaç veya tahlil: hepsi buradan";
   if (isEcg) {
     const devEl = document.getElementById("qa-ecg-device");
@@ -8444,12 +8440,7 @@ window.quickAdd = function (kind) {
       closeSheet();
       return;
     case "ecg":
-      if (document.documentElement.hasAttribute("data-ufuk")) {
-        quickAddSetView("ecg_pick");
-        return;
-      }
-      cardio?.openEcgPicker?.();
-      closeSheet();
+      quickAddSetView("ecg_pick");
       return;
     case "ecg_pdf":
       cardio?.openEcgPicker?.("pdf");
@@ -8475,11 +8466,7 @@ window.quickAdd = function (kind) {
       window.triggerScaleScreenshotUpload?.();
       return;
     case "lab":
-      if (document.documentElement.hasAttribute("data-ufuk")) {
-        quickAddSetView("lab_pick");
-        return;
-      }
-      window.triggerLabUpload?.();
+      quickAddSetView("lab_pick");
       return;
     case "lab_pdf":
       window.triggerLabUpload?.("pdf");
@@ -8537,7 +8524,7 @@ window.toggleNotifDrawer = function () {
 };
 
 function alignAlertsDrawerOrigin(drawer) {
-  if (!drawer || !document.documentElement.hasAttribute("data-ufuk")) return;
+  if (!drawer) return;
   if (drawer._vaMinAnim) {
     drawer._vaMinAnim.cancel();
     drawer._vaMinAnim = null;

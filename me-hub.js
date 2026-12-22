@@ -136,7 +136,6 @@
   // ---- Ayarlarda ara ----
   let index = null;
   const needs = {
-    "Tasarım": "temayi degistir fresh ufuk",
     "Manzara seçimi": "ufuk horizon tasarim",
     "Tema": "temayi degistir aydinlik karanlik acik koyu otomatik",
     "Ana sayfamı düzenle": "kartlari duzenle sirala gizle kisayollar hazir duzen",
@@ -236,9 +235,9 @@
   function showPage(key) {
     hub.classList.toggle("me-inside", !!key);
     hub.querySelectorAll("[data-me-pane]").forEach(el => el.classList.toggle("me-current", el.dataset.mePane === key));
-    if (key === "personal" && document.documentElement.hasAttribute("data-ufuk")) {
+    if (key === "personal") {
       const labels = { auto:"Otomatik", dark:"Koyu", light:"Açık" };
-      document.getElementById("ufuk-appearance-label").textContent = "Ufuk · " + labels[GarminThemeEngine.getAppearance()];
+      document.getElementById("ufuk-appearance-label").textContent = "Horizon · " + labels[GarminThemeEngine.getAppearance()];
     }
     if (key === "feedback") fbText.focus();
     else if (key) up.focus();

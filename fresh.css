@@ -2,7 +2,6 @@ html[data-family="fresh"] .pro-only,
 #fresh-signature[hidden], #fresh-picker[hidden], #va-beta-channel-row[hidden], #fresh-preview[hidden] { display: none !important; }
 
 #fresh-picker { padding: 14px 0; }
-#fresh-picker .st-seg { margin-top: 8px; }
 #fresh-picker button, #fresh-picker label { min-height: 44px; }
 #fresh-picker label { display: flex; align-items: center; gap: 10px; }
 #fresh-picker input { accent-color: var(--accent); width: 18px; height: 18px; }
@@ -120,8 +119,6 @@ html[data-family="fresh"] #home-vitals-strip .vital-tile span.vital-tile-sub { f
 [data-vital="sleep"] svg { color: #9878cf; }
 [data-vital="hr"] svg { color: #de6177; }
 [data-vital="resp_spo2"] svg { color: var(--sea-blue); }
-.fresh-track { height: 5px; margin: 6px 0 5px; background: var(--sea-line); border-radius: 5px; }
-.fresh-track i { display: block; height: 100%; background: linear-gradient(90deg,#137fb6,#03a597); border-radius: inherit; }
 html[data-family="fresh"] .mobile-nav {
   background: var(--sea-card); border-color: var(--sea-line); padding: 5px 4px calc(7px + env(safe-area-inset-bottom));
   grid-template-columns: 1fr 1.25fr .84fr 1fr 1.13fr;
@@ -139,7 +136,7 @@ html[data-family="fresh"] .mobile-nav button.active svg { background: var(--sea-
 html[data-family="fresh"] .mobile-nav button.mobile-nav-fab svg { width: 40px; padding: 3px 7px; background: var(--sea-accent); color: var(--sea-bg); }
 #fresh-needs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
 #fresh-needs button { font: inherit; font-size: .8125rem; background: var(--sea-mint); color: var(--sea-accent); border-radius: 12px; border: 0; padding: 6px 10px; }
-html[data-family="fresh"] :is(#fresh-needs button,#me-settings-search,.hle-eye,.hle-size,.hl-chip,.theme-chip,#fresh-preview button) { min-height: 44px; }
+html[data-family="fresh"] :is(#fresh-needs button,#me-settings-search,.hle-size,.theme-chip,#fresh-preview button) { min-height: 44px; }
 #fresh-preview { padding: 8px 0; }
 #fresh-preview > div { height: 112px; border-radius: 14px; overflow: hidden; background: #17354b; }
 #fresh-preview p { margin: 8px 0; }
@@ -210,10 +207,10 @@ html[data-family="fresh"] :is(.fa-account-links,.fa-name,.fa-update) { display: 
   border: 0; background: transparent; min-height: 44px; padding: 4px; cursor: pointer;
 }
 .fa-name strong { min-width: 0; overflow-wrap: anywhere; font-size: 1.125rem; }
-.fa-note, .fa-update, .fa-compare, .fa-package, #fa-coach {
+.fa-note, .fa-update, .fa-compare, #fa-coach {
   font-size: .875rem; line-height: 1.5; color: var(--sea-muted); overflow-wrap: anywhere;
 }
-.fa-update, .fa-package, #fa-coach { background: var(--sea-mint); padding: 12px; border-radius: 12px; margin-bottom: 12px; }
+.fa-update, #fa-coach { background: var(--sea-mint); padding: 12px; border-radius: 12px; margin-bottom: 12px; }
 .fa-update details, .fa-compare { width: 100%; }
 .fa-update p { white-space: pre-wrap; }
 :is(.fa-update,.fa-compare,#fa-coach) summary { cursor: pointer; padding: 12px 0; color: var(--sea-accent); font-weight: 600; min-height: 44px; }
@@ -537,14 +534,12 @@ html[data-family="fresh"] #tab-dashboard #home-bars-card { margin-top: 0; }
 #fresh-report span, #fresh-personal button span { color: var(--sea-accent); font-size: 1.25rem; }
 html[data-family="fresh"] #home-vitals-strip small { font: 400 .75rem 'IBM Plex Sans', sans-serif; }
 html[data-family="fresh"] #home-today-steps:not(.plan-open) :is(.ts-head,.ts-step.is-done,.ts-body span:not(.plan-dose),.hh-badge,.ts-add,.ts-doses):not(.is-all *),
-html[data-family="fresh"] #home-today-steps.plan-open .plan-complete,
 html[data-family="fresh"] #home-today-steps:not(.hidden,.hl-off,.finding-open) ~ #home-finding-card { display: none; }
 html[data-family="fresh"] #home-today-steps:not(.plan-open) .ts-step { min-height: 44px; }
 html[data-family="fresh"] #home-today-steps:not(.plan-open) .ts-body { justify-content: center; }
 .plan-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-top: 1px solid var(--sea-line); gap: 0 6px; }
 .plan-tools button { font-size: .8125rem; min-width: 44px; }
 .plan-tools button[aria-expanded=true] { text-decoration: underline; text-underline-offset: 4px; }
-.plan-complete { padding: 12px 0; }
 @media (max-width: 355px) {
   .fresh-score strong { font-size: 1.75rem; }
   #fresh-week { font-size: .9375rem; }
@@ -571,14 +566,11 @@ html[data-family="fresh"] #tab-me #me-settings-search { font-size: 1rem; scroll-
 .me-hit-count { font-size: .8125rem; color: var(--sea-muted); }
 #fresh-search-back:not([hidden]) { position: sticky; top: 0; z-index: 4; background: var(--sea-bg); width: 100%; text-align: left; }
 html[data-family="fresh"] #fresh-picker { padding-inline: 12px; }
-html[data-family="fresh"] #fresh-picker .st-seg { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; background: transparent; border: 0; width: 100%; padding: 0; }
 html[data-family="fresh"] #fresh-picker .st-seg-btn {
   height: auto; white-space: normal; padding: 8px; font-size: .875rem; border: 1px solid var(--sea-line);
   background: var(--sea-card); color: var(--sea-ink); border-radius: 16px; display: block; min-width: 0;
 }
 html[data-family="fresh"] #fresh-picker .is-active { border-color: var(--sea-accent); box-shadow: inset 0 0 0 1px var(--sea-accent); }
-.family-sample { display: flex; align-items: center; justify-content: space-between; padding: 10px; margin-bottom: 6px; background: var(--sea-mint); border-radius: 10px; font-size: 1.5rem; color: var(--sea-accent); }
-.family-sample::after { content: ""; width: 48%; height: 24px; background: repeating-linear-gradient(90deg,currentColor 0 12%,transparent 12% 16%); clip-path: polygon(0 40%,30% 60%,55% 10%,75% 30%,100% 0,100% 100%,0 100%); }
 
 .bp-decisions:not([hidden]) { display:flex; flex-wrap:wrap; gap:6px; }
 .bp-decisions .btn { min-height:44px; white-space:normal; }
@@ -1536,23 +1528,15 @@ html[data-family="fresh"] #tab-dashboard .wm-v {
 
 /* Kartlar, hazır düzen ve kısayollar aynı taslağı paylaşır. */
 #hle-overlay .hle-fresh { height: 94dvh; max-height: 94dvh; background: var(--sea-bg); color: var(--sea-ink); }
-.hle-fresh :is(.hle-title,.hle-head,.hle-tabs,.hle-tools) { display:flex; align-items:center; gap:4px; flex-wrap:wrap; justify-content:space-between; }
+.hle-fresh :is(.hle-head,.hle-tabs) { display:flex; align-items:center; gap:4px; flex-wrap:wrap; justify-content:space-between; }
 .hle-fresh .hle-tabs { flex-wrap:nowrap; }
 .hle-fresh button:not(.btn-primary), .hle-fresh .hle-handle { min-height:44px; min-width:40px; font:inherit; font-size:.875rem; color:var(--sea-accent); border:0; border-radius:12px; background:transparent; cursor:pointer; }
 .hle-fresh .hle-handle { font-size:1.5rem; }
 .hle-fresh .hle-tabs button { flex:auto; font-size:.82rem; overflow-wrap:anywhere; }
-.hle-fresh button:is([aria-pressed=true],.is-on), .hle-fresh .hle-preview, .fa-grace span { background:var(--sea-mint); color:var(--sea-accent); }
+.hle-fresh button:is([aria-pressed=true],.is-on), .fa-grace span { background:var(--sea-mint); color:var(--sea-accent); }
 .hle-fresh .hle-list { flex:1; }
 #hle-overlay .hle-fresh .hle-strip { display:block; flex:none; padding:6px 12px; background:var(--sea-card); border-color:var(--sea-line); animation:none; }
-.hle-fresh .hle-preview { display:grid; gap:6px; padding:12px; border-radius:14px; font-size:.94rem; overflow-wrap:anywhere; }
-.hle-fresh [data-hle-key=biometrics] .hle-preview { grid-template-columns:repeat(2,minmax(0,1fr)); }
-.hle-fresh .hle-preview.size-s { padding:5px; font-size:.8rem; }
-.hle-fresh .hle-preview.size-l { padding:20px; font-size:1.1rem; }
-.hle-fresh .hle-preview b { display:block; color:var(--sea-ink); }
-.hle-fresh .hle-tools { justify-content:flex-start; }
 .hle-fresh [data-hl-act=up] { margin-left:auto; }
-.hle-fresh .hl-chip, .hle-fresh .hl-preset { border:1px solid var(--sea-line); }
-.hle-fresh .hl-preset span,.hle-fresh .hl-note { color:var(--sea-muted); }
 .fa-grace { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; margin:14px 0; color:var(--sea-ink); }
 .fa-grace strong,.fa-grace p { grid-column:1/-1; padding:6px 0; font-size:.875rem; }
 .fa-grace span { padding:10px 2px; border-radius:10px; text-align:center; font-size:.78rem; overflow-wrap:anywhere; }
