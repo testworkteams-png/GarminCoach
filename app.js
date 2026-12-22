@@ -1333,7 +1333,7 @@ function computeClientReadinessComponents(bio) {
   return [
     { label: "Vital Enerji Maks (%30)", raw: `${bb}/100`, score: bb, color: "#5b9bd5" },
     { label: "Uyku Skoru (%30)", raw: `${slp}/100`, score: slp, color: "#8f88d6" },
-    { label: "Kalp Dengesi · HRV (%25)", raw: `${hrvVal} puan`, score: hrvScore, color: "#5ba87d" },
+    { label: "Kalp Dengesi · HRV (%25)", raw: `${hrvVal} ms`, score: hrvScore, color: "#5ba87d" },
     { label: "Dinlenik Nabız (%15)", raw: `${rhrVal} atım/dk`, score: rhrScore, color: "#d4943a" },
   ];
 }
@@ -3621,7 +3621,7 @@ function renderDashboard() {
     },
     {
       title: "Kalp Dengesi (HRV)",
-      val: `${latest.hrv_nightly_avg ?? "--"} puan`,
+      val: `${latest.hrv_nightly_avg ?? "--"} ms`,
       meta: `Normal ${s.base_hrv_min ?? 59}–${s.base_hrv_max ?? 74} · Sınır ≤${hrvWarn}`,
       pos: pctClamp(((80 - (latest.hrv_nightly_avg ?? 62)) / 45) * 100),
       ok: (latest.hrv_nightly_avg ?? 62) > hrvWarn,
@@ -7338,7 +7338,7 @@ function renderWeekly(w = reportArchive.selected("weekly")) {
   };
 
   const kpis = [
-    { label: "Haftalık Ort. Toparlanma", val: `${d.hrv_avg_ms ?? "--"} puan`, badge: deltaBadge(d.hrv_delta_ms ?? 0, "puan") },
+    { label: "Haftalık Ort. HRV", val: `${d.hrv_avg_ms || "--"} ms`, badge: deltaBadge(d.hrv_delta_ms ?? 0, "ms") },
     { label: "Dinlenik Nabız", val: `${d.rhr_avg_bpm ?? "--"} atım/dk`, badge: deltaBadge(d.rhr_delta_bpm ?? 0, "atım/dk", true) },
     { label: "Uyku / Hazırlık", val: `${d.sleep_avg_score ?? "--"} / ${d.readiness_avg ?? "--"}`, badge: deltaBadge(d.readiness_delta ?? 0, "puan") },
     { label: "Kardiyo Mesafesi", val: `${d.distance_km ?? "--"} km`, badge: deltaBadge(d.distance_delta_km ?? 0, "km") },
@@ -7494,7 +7494,7 @@ function renderMonthly(m = reportArchive.selected("monthly")) {
   const kpiCards = [
     { label: "Ortalama Hazırlık", val: mom.readiness?.current != null ? `${mom.readiness.current}/100` : "--", item: mom.readiness, unit: "puan" },
     { label: "Ortalama Uyku Puanı", val: mom.sleep?.current != null ? `${mom.sleep.current}/100` : "--", item: mom.sleep, unit: "puan" },
-    { label: "Gece Toparlanması", val: mom.hrv?.current != null ? `${mom.hrv.current} puan` : "--", item: mom.hrv, unit: "puan" },
+    { label: "Gece HRV", val: mom.hrv?.current != null ? `${mom.hrv.current} ms` : "--", item: mom.hrv, unit: "ms" },
     { label: "Dinlenik Nabız", val: mom.rhr?.current != null ? `${mom.rhr.current} atım/dk` : "--", item: mom.rhr, unit: "atım" },
     { label: "Kondisyon (VO2 Max)", val: mom.vo2_max?.current != null ? `${mom.vo2_max.current}` : "--", item: mom.vo2_max, unit: "" },
     { label: "Günlük Ort. Adım", val: mom.steps?.current != null ? Number(mom.steps.current).toLocaleString("tr-TR") : "--", item: mom.steps, unit: "adım" },
