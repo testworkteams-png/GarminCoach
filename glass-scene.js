@@ -1,4 +1,4 @@
-// Bugün şeridi: hava durumu camın arkasından görünür. Sahne yerleşim değişince bir kez çizilir, sürekli çizim döngüsü yoktur.
+// Bugün şeridi: hava durumu camın arkasından görünür. Sahne yerleşim değişince bir kez çizilir; yalnız bir damla kayarken o damlanın çevresi yeniden çizilir.
 // Damla, kırağı ve buğu izi; yazı, halka ve simgelerin ekrandaki gerçek yerlerine girmez.
 window.VitalArcGlass = (() => {
   // d: soldan sağa zemin · b: bulanık ışıklar [renk, x, y, yarıçap] · s: üstteki perde (366 × 250 taslak ölçüsünde)
@@ -25,7 +25,9 @@ window.VitalArcGlass = (() => {
   // Açık havada günün saati yalnız güneşin rengini değiştirir.
   const SUN_TINT = { morning: "#f2a58c", evening: "#ea8a4e" };
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-  let host, canvas, spec, key, frame, timer, lanes = [], blocked, lastFlash = 0, seed = 1;
+  let host, canvas, spec, key, frame, timer, lastFlash = 0, seed = 1;
+  // Camdaki damlalar veridir: duran, büyüyen ve kayan damla aynı çizimle görünür. pane: damlasız sahne ve çizim bağlamı
+  let beads = [], growing = [], runners = [], pane, loop = 0, lastTick = 0, crowd = 0, heavy = 0;
   const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const rr = (a, b) => a + rnd() * (b - a);
   const rgba = (hex, a) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join()},${a})`;
@@ -98,8 +100,9 @@ window.VitalArcGlass = (() => {
   }
 
   // Damla arkasındaki manzarayı ters gösterir; üstü koyu, altı parlaktır.
-  function drop(x, src, m, cx, cy, r, light, tilt = 0) {
-    const wob = Array.from({ length: 10 }, () => rr(-1, 1)), tall = rr(1.05, 1.35);
+  const shape = () => ({ wob: Array.from({ length: 10 }, () => rr(-1, 1)), tall: rr(1.05, 1.35) });
+
+  function drop(x, src, m, cx, cy, r, light, tilt = 0, { wob, tall } = shape()) {
     x.save();
     x.translate(cx, cy);
     x.rotate(tilt);
@@ -136,12 +139,12 @@ window.VitalArcGlass = (() => {
     x.fill();
   }
 
-  function drops(x, src, m, light, amount, tilt, max) {
-    const placed = [], low = m.h - 62, area = m.w * m.h / 91500;
+  function drops(m, amount, tilt, max) {
+    const low = m.h - 62, area = m.w * m.h / 91500;
     const put = (cx, cy, r) => {
-      if (cy > m.h - r || m.hit(cx, cy, r * 1.4) || placed.some(q => Math.hypot(q[0] - cx, q[1] - cy) < q[2] + r + 1.2)) return;
-      placed.push([cx, cy, r]);
-      drop(x, src, m, cx, cy, r, light, tilt * rr(.4, 1.7));
+      if (cy > m.h - r || m.hit(cx, cy, r * 1.4) || beads.some(q => Math.hypot(q.x - cx, q.y - cy) < q.r + r + 1.2)) return;
+      const { wob, tall } = shape();
+      beads.push({ x: cx, y: cy, r, wob, tall, tilt: tilt * rr(.4, 1.7) });
     };
     const n = k => Math.round(k * amount * area);
     // Yoğunluk alt şeritte; halkaların çevresi seyrek kalır.
@@ -240,8 +243,8 @@ window.VitalArcGlass = (() => {
       x.fillRect(cx, cy, s, s);
     }
     for (const line of tracks) line.forEach(([cx, y], i) => {
-      if (!i) drop(x, src, m, cx, y, rr(1.9, 3.7), light);
-      else if (rnd() < .55) drop(x, src, m, cx + rr(-1, 1), y, rr(.5, 1.3), light);
+      if (!i) beads.push({ x: cx, y, r: rr(1.9, 3.7), tilt: 0, ...shape() });
+      else if (rnd() < .55) beads.push({ x: cx + rr(-1, 1), y, r: rr(.5, 1.3), tilt: 0, ...shape() });
     });
   }
 
@@ -309,6 +312,11 @@ window.VitalArcGlass = (() => {
     if (next === key && canvas?.isConnected) return;
     key = next;
     seed = 77;
+    halt();
+    beads = [];
+    growing = [];
+    runners = [];
+    pane = null;
     const { kind, light, amount, phase } = spec, p = (light && LIGHT[kind]) || DARK[kind], sx = m.w / 366, sy = m.h / 250;
     const [src, back] = layer(m.w, m.h, .5);
     backdrop(back, p, m, sx, sy);
@@ -321,8 +329,8 @@ window.VitalArcGlass = (() => {
     veil.addColorStop(1, `rgba(${tone},${m.open * .02 + (1 - m.open) * (p.s + .24)})`);
     x.fillStyle = veil;
     x.fillRect(0, 0, m.w, m.h);
-    if (kind === "rain" || kind === "nrain") drops(x, src, m, light, amount, 0, 5.4);
-    else if (kind === "storm") drops(x, src, m, light, 1.4, .2, 6.2);
+    if (kind === "rain" || kind === "nrain") drops(m, amount, 0, 5.4);
+    else if (kind === "storm") drops(m, 1.4, .2, 6.2);
     else if (kind === "snow") frost(x, m, light);
     else if (kind === "fog") fog(x, src, m, light, scale);
     else if (kind === "wind") wind(x, src, m, light);
@@ -330,92 +338,201 @@ window.VitalArcGlass = (() => {
     c.dataset.glass = kind;
     canvas = c;
     host.replaceChildren(c);
-    // Tek damlanın süzüleceği, yazıya değmeyen dikey boşluklar
-    lanes = [];
-    blocked = m.hit;
-    if (kind === "rain" || kind === "nrain" || kind === "storm" || kind === "fog") for (let cx = 10; cx < m.w - 10; cx += 6) {
-      let y = m.h - 12;
-      while (y > 8 && !m.hit(cx, y, 6)) y -= 4;
-      if (m.h - 12 - y > 44) lanes.push([cx, y + 8, m.h - 14]);
+    if (beads.length) {
+      const bare = document.createElement("canvas");
+      bare.width = c.width;
+      bare.height = c.height;
+      bare.getContext("2d").drawImage(c, 0, 0);
+      pane = { x, src, m, light, bare, scale, lean: kind === "storm" ? -.22 : 0 };
+      crowd = beads.length;
+      heavy = beads.filter(b => b.r > 2.4).length;
+      beads.forEach(draw);
     }
     motion();
   }
 
-  const canMove = () => spec && lanes.length && !document.hidden && !reduced?.matches
+  const canMove = () => spec && pane && !document.hidden && !reduced?.matches
     && host.classList.contains("in-view") && !host.classList.contains("still") && canvas?.isConnected;
 
-  function motion() {
-    if (!canMove()) { clearTimeout(timer); timer = 0; }
-    else if (!timer) timer = setTimeout(slide, canvas.dataset.run ? (spec.kind === "fog" ? 4000 : 1800) + Math.random() * 3200 : 1200);
+  function halt() {
+    cancelAnimationFrame(loop);
+    loop = 0;
   }
 
-  // Damla takıla takıla iner: yolu kıvrılır, durup hızlanır; boyu, hızı ve mesafesi her seferinde değişir.
+  function motion() {
+    if (!canMove()) { clearTimeout(timer); timer = 0; halt(); return; }
+    if (!timer) timer = setTimeout(slide, any(400, 2600) * (spec.kind === "fog" ? 2.2 : 1));
+    if (!loop && (runners.length || growing.length)) wake();
+  }
+
   function slide() {
     timer = 0;
     if (!canMove()) return;
-    canvas.dataset.run = 1;
-    run(0);
-    if (Math.random() < .35) run(500 + Math.random() * 1500);
+    if (runners.length < 4) release();
+    const big = [...beads, ...growing, ...runners].filter(b => (b.full || b.r) > 2.4).length;
+    for (let i = Math.min(4, heavy - big); i-- > 0;) condense(any(2.5, 4.6));
+    if (beads.length + growing.length < crowd) for (let i = 0; i < 5; i++) condense(any(.5, 1.6));
+    // Fazlası buharlaşır; cam zamanla dolup taşmaz.
+    const tiny = beads.filter(b => b.r < 1.6);
+    for (let i = Math.min(6, tiny.length, beads.length - Math.round(crowd * 1.15) - 12); i-- > 0;) {
+      const [b] = tiny.splice(Math.floor(Math.random() * tiny.length), 1);
+      beads.splice(beads.indexOf(b), 1);
+      growing.push({ ...b, full: 9, rate: -b.r / 1600 });
+    }
     if (spec.kind === "storm" && Date.now() - lastFlash > 20000) {
       lastFlash = Date.now();
-      add("i", "glass-flash").animate([{ opacity: 0 }, { opacity: .5, offset: .4 }, { opacity: 0 }], { duration: 2400, easing: "ease-in-out" }).onfinish = event => event.target.effect.target.remove();
+      const flash = document.createElement("i");
+      flash.className = "glass-flash";
+      host.append(flash);
+      flash.animate([{ opacity: 0 }, { opacity: .5, offset: .4 }, { opacity: 0 }], { duration: 2400, easing: "ease-in-out" }).onfinish = () => flash.remove();
     }
     motion();
   }
 
-  function add(tag, name) {
-    const el = tag === "svg" ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
-    el.setAttribute("class", name);
-    host.append(el);
-    return el;
+  const any = (a, b) => a + Math.random() * (b - a);
+  const born = (x, y, r) => ({ x, y, r, tilt: 0, tall: any(1.05, 1.35), wob: Array.from({ length: 10 }, () => any(-1, 1)) });
+  const melt = (a, b) => Math.cbrt(a ** 3 + b ** 3);
+  const draw = b => drop(pane.x, pane.src, pane.m, b.x, b.y, b.r, pane.light, b.tilt, b);
+
+  // Boşalan yerlerde küçük damlalar yavaşça yeniden yoğuşur.
+  function condense(r) {
+    const x = any(4, pane.m.w - 4), y = any(4, pane.m.h - 4);
+    if (pane.m.hit(x, y, r * 1.4) || [...beads, ...growing, ...runners].some(q => Math.hypot(q.x - x, q.y - y) < q.r + r + 1.5)) return;
+    growing.push({ ...born(x, y, .2), full: r, rate: r / any(900, 2600) });
   }
 
-  function run(delay) {
-    const any = (a, b) => a + Math.random() * (b - a);
-    const [lane, top, end] = lanes[Math.floor(Math.random() * lanes.length)], room = end - top;
-    const len = Math.min(room, any(40, 170)), size = any(1, 1.65), lean = spec.kind === "storm" ? -.2 : 0;
-    let x = lane, y = top + any(0, room - len), clock = 0, turn = any(-.4, .4);
-    const stop = y + len, points = [[x, y, 0]];
-    while (y < stop - 1) {
-      if (Math.random() < .35) { clock += any(250, 1100); points.push([x, y += any(.2, 1), clock]); }
-      const step = Math.min(any(7, 34), stop - y);
-      turn = Math.max(-.45, Math.min(.45, turn + any(-.35, .35)));
-      const side = x + step * (turn + lean);
-      y += step;
-      if (blocked(side, y, 5 * size)) turn = -turn;
-      else x = side;
-      if (blocked(x, y, 4.5 * size)) { y -= step; break; }
-      clock += step * any(9, 32);
-      points.push([x, y, clock]);
+  // Duran damlalardan biri ağırlaşır, tereddüt eder ve kopar.
+  function release() {
+    const free = beads.filter(b => b.r > 2.1 && b.y < pane.m.h - 16 && !pane.m.hit(b.x, b.y + 16, b.r * 1.3));
+    if (!free.length) return;
+    const b = free[Math.floor(Math.random() * free.length)];
+    beads.splice(beads.indexOf(b), 1);
+    // Çoğu birkaç adım kayıp durur, azı uzun yol alır.
+    runners.push({ ...b, base: b.tall, v: 0, side: 0, swell: any(.3, 1.3) * (Math.random() < .35 ? 1.5 : .8), hold: any(250, 900), gap: any(3, 12), grip: any(4, 22), pace: any(.6, 1.4) });
+    if (!loop) wake();
+  }
+
+  function wake() {
+    lastTick = performance.now();
+    loop = requestAnimationFrame(tick);
+  }
+
+  function tick(now) {
+    loop = 0;
+    if (!canMove()) return;
+    const dt = Math.min(40, now - lastTick), dirty = [];
+    lastTick = now;
+    const mark = b => dirty.push([b.x - b.r * 1.7 - 2, b.y - b.r * 2.6 - 2, b.x + b.r * 1.7 + 2, b.y + b.r * 2.4 + 2]);
+    growing = growing.filter(b => {
+      b.r = Math.min(b.full, b.r + b.rate * dt);
+      mark(b);
+      if (b.r < .15) return false;
+      if (b.r < b.full) return true;
+      beads.push(b);
+      return false;
+    });
+    runners = runners.filter(b => {
+      mark(b);
+      const alive = move(b, dt, mark);
+      mark(b);
+      return alive;
+    });
+    repaint(dirty);
+    if (runners.length || growing.length) loop = requestAnimationFrame(tick);
+  }
+
+  // Kütle hızı belirler; cam pürüzleri tutar, yutulan damla hızlandırır, geride kalan damlacıklar hafifletir.
+  function move(b, dt, mark) {
+    const { m, lean } = pane, s = dt / 1000;
+    if (b.swell > 0) { const add = Math.min(b.swell, s * 1.1); b.swell -= add; b.r += add; }
+    const held = b.hold > 0;
+    if (held) b.hold -= dt;
+    const want = held ? 0 : Math.max(0, b.r - 1.9) ** 1.7 * 17 * b.pace;
+    b.v += (want - b.v) * Math.min(1, s * (held ? 14 : 5));
+    const fall = b.v * s;
+    // Yakındaki damla yüzey gerilimiyle kendine çeker; yana kayış yalnız böyle olaylarda olur.
+    let near = null, best = 1e9;
+    for (const q of beads) {
+      const dx = q.x - b.x, dy = q.y - b.y;
+      if (dy < -2 || dy > b.r * 2 + 9 || Math.abs(dx) > b.r + q.r + 5 || q.r < .8) continue;
+      const far = Math.hypot(dx, dy) - q.r * 2;
+      if (far < best) { best = far; near = q; }
     }
-    if (clock < 300) return;
-    const at = p => p[2] / clock, ease = "cubic-bezier(.45,0,.7,1)";
-    const time = { delay, duration: clock, fill: "both" };
-    const svg = add("svg", "glass-trail");
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    const d = points.slice(1).map((p, i, all) => { const n = all[i + 1]; return n ? `Q${p[0]} ${p[1]} ${(p[0] + n[0]) / 2} ${(p[1] + n[1]) / 2}` : `L${p[0]} ${p[1]}`; }).join("");
-    path.setAttribute("d", `M${points[0][0]} ${points[0][1]}${d}`);
-    path.setAttribute("stroke-width", (1.4 * size).toFixed(2));
-    svg.append(path);
-    const total = path.getTotalLength(), fall = points[points.length - 1][1] - points[0][1];
-    path.style.strokeDasharray = total;
-    path.animate(points.map(p => ({ offset: at(p), easing: ease, strokeDashoffset: total * (1 - (p[1] - points[0][1]) / fall) })), time);
-    const parts = [svg];
-    // Geride kalan küçük damlacıklar, damla geçtikten sonra belirir
-    points.slice(1, -1).forEach(p => {
-      if (Math.random() < .4) return;
-      const dot = add("i", "glass-dot"), r = any(1, 2.4) * size;
-      Object.assign(dot.style, { left: `${p[0] - r / 2 + any(-.8, .8)}px`, top: `${p[1] - r - 3}px`, width: `${r}px`, height: `${r * any(1, 1.4)}px` });
-      dot.animate([{ opacity: 0 }, { opacity: 1 }], { delay: delay + p[2] + 120, duration: 200, fill: "both" });
-      parts.push(dot);
-    });
-    const bead = add("i", "glass-bead");
-    bead.animate(points.map(p => ({ offset: at(p), easing: ease, transform: `translate(${(p[0] - 3.5).toFixed(1)}px,${(p[1] - 6).toFixed(1)}px) scale(${size.toFixed(2)})` })), time);
-    bead.animate([{ opacity: 0 }, { opacity: 1 }], { delay, duration: 250, fill: "both" });
-    parts.push(bead);
-    parts.forEach(el => {
-      el.animate([{ opacity: el === svg || el === bead ? 1 : .9 }, { opacity: 0 }], { delay: delay + clock + any(900, 2600), duration: 1500, fill: "forwards" }).onfinish = () => el.remove();
-    });
+    if (near && fall > .02) b.side += Math.sign(near.x - b.x) * Math.min(1, Math.abs(near.x - b.x) / 4) * s * 5;
+    b.side *= Math.max(0, 1 - s * 4);
+    const nx = b.x + fall * (b.side + lean), ny = b.y + fall;
+    const wall = m.hit(nx, ny, b.r * 1.45);
+    if (wall && !m.hit(b.x, ny, b.r * 1.45)) { b.y = ny; b.side = 0; }
+    else if (!wall) { b.x = nx; b.y = ny; }
+    else if (!held) return rest(b);
+    b.tall += (b.base + Math.min(.6, b.v / 130) - b.tall) * Math.min(1, s * 9);
+    b.tilt = -Math.atan(b.side + lean) * .4 * Math.min(1, b.v / 30);
+    for (let i = beads.length; i--;) {
+      const q = beads[i];
+      if (Math.hypot(q.x - b.x, (q.y - b.y) * .85) > b.r * 1.05 + q.r * .75) continue;
+      if (q === b.left && q.y < b.y) continue;
+      beads.splice(i, 1);
+      mark(q);
+      const r = melt(b.r, q.r), x = b.x + (q.x - b.x) * (q.r / r) ** 3;
+      if (!m.hit(x, b.y, r * 1.45)) b.x = x;
+      b.r = Math.min(r, 7);
+      if (q.r > 1.5) { b.v += q.r * 9; b.hold = 0; b.grip += any(4, 18); }
+    }
+    if (!held) {
+      b.gap -= fall;
+      b.grip -= fall;
+      if (b.gap <= 0) {
+        // Aralık ve boy çarpık dağılır: çoğu minik, arada iri bir damla, bazen uzun boşluk.
+        const r = Math.min(b.r * .55, .5 + 2.3 * Math.random() ** 2.6), y = b.y - b.r * b.tall - r * 1.2 - 1, x = b.x + any(-.55, .55) * b.r;
+        if (!m.hit(x, y, r * 1.4) && !beads.some(q => Math.hypot(q.x - x, q.y - y) < q.r + r + .6)) {
+          const left = { ...born(x, y, r), tall: any(1.1, 1.75) };
+          beads.push(left);
+          mark(left);
+          b.left = left;
+          b.r = Math.cbrt(Math.max(1, b.r ** 3 - r ** 3 * 1.6));
+        }
+        b.r -= .035;
+        b.gap = Math.random() < .22 ? any(14, 38) : 2.5 + 11 * Math.random() ** 1.8;
+      }
+      if (b.grip <= 0) {
+        b.grip = 5 + 60 * Math.random() ** 1.7;
+        b.hold = Math.random() < .6 ? any(60, 350) : any(500, 1900);
+        b.pace = any(.45, 1.6);
+        if (Math.random() < .5) b.side += any(-.5, .5);
+      }
+    }
+    if (b.y > m.h + b.r * 2.5) return false;
+    if (b.r < 2.15 && b.swell <= 0) return rest(b);
+    return true;
+  }
+
+  function rest(b) {
+    beads.push({ x: b.x, y: b.y, r: b.r, tilt: b.tilt, wob: b.wob, tall: b.tall });
+    return false;
+  }
+
+  function repaint(dirty) {
+    const { x, bare, scale } = pane, all = [...beads, ...growing, ...runners];
+    // Üst üste binen kutular birleşir, böylece komşu damla yarım silinmez.
+    for (let i = 0; i < dirty.length; i++) for (let j = dirty.length; --j > i;) {
+      const a = dirty[i], c = dirty[j];
+      if (a[0] > c[2] || c[0] > a[2] || a[1] > c[3] || c[1] > a[3]) continue;
+      dirty[i] = [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[2]), Math.max(a[3], c[3])];
+      dirty.splice(j, 1);
+      j = dirty.length;
+    }
+    for (const q of dirty) {
+      const l = Math.max(0, Math.floor(q[0] * scale)), t = Math.max(0, Math.floor(q[1] * scale));
+      const w = Math.min(bare.width, Math.ceil(q[2] * scale)) - l, h = Math.min(bare.height, Math.ceil(q[3] * scale)) - t;
+      if (w <= 0 || h <= 0) continue;
+      x.save();
+      x.beginPath();
+      x.rect(l / scale, t / scale, w / scale, h / scale);
+      x.clip();
+      x.drawImage(bare, l, t, w, h, l / scale, t / scale, w / scale, h / scale);
+      for (const b of all) if (b.x + b.r * 2 > q[0] && b.x - b.r * 2 < q[2] && b.y + b.r * 2.6 > q[1] && b.y - b.r * 2.8 < q[3]) draw(b);
+      x.restore();
+    }
   }
 
   const request = () => { if (spec && !frame) frame = requestAnimationFrame(paint); };
@@ -437,8 +554,9 @@ window.VitalArcGlass = (() => {
     resize.disconnect();
     frame = timer = 0;
     spec = key = canvas = null;
-    lanes = [];
-    blocked = null;
+    halt();
+    beads = growing = runners = [];
+    pane = null;
   }
 
   return { show, clear, motion };
