@@ -30,7 +30,9 @@ window.VitalArcFresh = (() => {
     const city = locationPill.textContent.trim();
     const temp = temperature.textContent.trim();
     const weather = [city === "--" || city === "Konum..." ? "" : city, /\d/.test(temp) ? temp : ""].filter(Boolean).join(" ");
-    contextLabel.textContent = [getDashboardDateTitle().replace(/(\d+ \S+), /, "$1 "), weather].filter(Boolean).join("  ·  ");
+    const day = VitalArcUfuk.specialDay();
+    contextLabel.textContent = (day ? [getDashboardDateTitle().match(/\d+ [^\s,]+/)?.[0], day.label, /\d/.test(temp) ? temp : ""]
+      : [getDashboardDateTitle().replace(/(\d+ \S+), /, "$1 "), weather]).filter(Boolean).join("  ·  ");
     contextButton.setAttribute("aria-label", contextLabel.textContent + ". Saat bağlantısı, üyelik ve hava ayrıntıları");
   }
   const contextUpdates = new MutationObserver(syncContext);
@@ -955,5 +957,5 @@ window.VitalArcFresh = (() => {
       if (!isTestHost()) window.location.replace("/beta/");
     }
   });
-  return { authenticate, reset, active, healthGraph, preference, week, trend, shape, icon, value, renderAccount, finishNameEdit, genderSkipped, isBeta: isBetaPath };
+  return { authenticate, reset, active, healthGraph, preference, week, trend, shape, icon, value, renderAccount, finishNameEdit, genderSkipped, syncContext, isBeta: isBetaPath };
 })();

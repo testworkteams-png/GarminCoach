@@ -26,6 +26,10 @@ window.VitalArcUfuk = (() => {
   };
   const SEASON_KEY = "va_ufuk_season";
   const SEASONS = { spring: "İlkbahar", summer: "Yaz", autumn: "Sonbahar", winter: "Kış" };
+  const PLAIN_KEY = "va_ufuk_plain";
+  const DAYS_KEY = "va_ufuk_days";
+  const DAY_LABELS = { ramazan: "Ramazan Bayramı", kurban: "Kurban Bayramı", cumhuriyet: "Cumhuriyet Bayramı", nisan23: "Egemenlik ve Çocuk Bayramı", mayis19: "Gençlik ve Spor Bayramı", agustos30: "Zafer Bayramı", kasim10: "Atatürk'ü saygıyla anıyoruz", yilbasi: "Mutlu yıllar", dogum_gunu: "İyi ki doğdun", halloween: "Cadılar Bayramı" };
+  let previewDay, previewTimer;
   let timer, lastKey, recordDay, score, lastRows;
   const edit = document.getElementById("ufuk-edit");
   const water = document.getElementById("ufuk-water");
@@ -40,10 +44,17 @@ window.VitalArcUfuk = (() => {
     try { await VitalArcHydration.add(250); }
     finally { add.disabled = false; }
   });
-  document.getElementById("ufuk-effects").addEventListener("change", event => {
-    if (event.target.checked === GarminThemeEngine.isCalmMode()) toggleCalmThemeMode();
-    update();
+  document.getElementById("ufuk-motion").addEventListener("click", event => {
+    const btn = event.target.closest("[data-ufuk-motion]");
+    if (btn) setMotion(btn.dataset.ufukMotion);
   });
+  document.getElementById("ufuk-days").addEventListener("change", event => {
+    try { localStorage.setItem(DAYS_KEY, event.target.checked ? "1" : "0"); } catch {}
+    endPreview();
+    update();
+    VitalArcFresh.syncContext();
+  });
+  document.getElementById("ufuk-day-preview").addEventListener("click", () => showDay(nextDay().theme.id));
   scenePicker?.addEventListener("click", event => {
     const btn = event.target.closest("[data-ufuk-preset]");
     if (btn) setPreset(btn.dataset.ufukPreset);
@@ -157,20 +168,90 @@ window.VitalArcUfuk = (() => {
     }
   }
 
+  // Canlı hareketli · Sabit aynı manzara, hareketsiz · Sade düz zemin. Eskiden efektleri kapatmış olan Sabit görür.
+  function getMotion() {
+    try { if (localStorage.getItem(PLAIN_KEY) === "1") return "plain"; } catch {}
+    return GarminThemeEngine.isCalmMode() ? "still" : "live";
+  }
+
+  function setMotion(mode) {
+    try { localStorage.setItem(PLAIN_KEY, mode === "plain" ? "1" : "0"); } catch {}
+    endPreview();
+    GarminThemeEngine.setCalmMode(mode !== "live");
+    syncPresetUi();
+    update();
+  }
+
+  const daysOn = () => { try { return localStorage.getItem(DAYS_KEY) !== "0"; } catch { return true; } };
+
+  // Bugünün özel günü: { id, label }. Cadılar Bayramı yalnız önizlemede görünür.
+  function specialDay() {
+    if (previewDay) return { id: previewDay, label: "Önizleme: " + DAY_LABELS[previewDay] };
+    if (!daysOn()) return null;
+    if (window.GarminProfile?.isBirthdayToday?.(state.settings)) return { id: "dogum_gunu", label: DAY_LABELS.dogum_gunu };
+    const day = GarminThemeEngine.resolveHolidayTheme(new Date());
+    if (!day || day.id === "halloween") return null;
+    const more = day.id === "ramazan" || day.id === "kurban" ? ` ${day.dayIndex}. gün` : day.id === "cumhuriyet" && day.dayIndex === 1 ? " arifesi" : "";
+    return { id: day.id, label: DAY_LABELS[day.id] + more };
+  }
+
+  function nextDay() {
+    const next = GarminThemeEngine.getNextUpcomingHoliday(new Date());
+    if (next.theme.id !== "halloween") return next;
+    const after = GarminThemeEngine.getNextUpcomingHoliday(new Date(next.startDateStr + "T12:00:00+03:00"));
+    return { ...after, daysLeft: after.daysLeft + next.daysLeft };
+  }
+
+  // Özel günü Bugün ekranında 45 saniye gösterir, sonra kendiliğinden bugüne döner.
+  function showDay(id) {
+    if (horizon.hidden || !DAY_LABELS[id]) return false;
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(endPreview, 45000);
+    openProfileTab("dashboard");
+    window.scrollTo(0, 0);
+    previewDay = id;
+    lastKey = null;
+    update();
+    VitalArcFresh.syncContext();
+    return true;
+  }
+
+  // Süre dolunca veya manzara ayarı değişince.
+  function endPreview() {
+    if (!previewDay) return;
+    clearTimeout(previewTimer);
+    previewDay = null;
+    lastKey = null;
+    update();
+    VitalArcFresh.syncContext();
+  }
+
   function setSeason(id) {
     try { localStorage.setItem(SEASON_KEY, Object.prototype.hasOwnProperty.call(SEASONS, id) ? id : "auto"); } catch {}
+    endPreview();
     syncPresetUi();
     update();
   }
 
   function syncPresetUi() {
     if (!scenePicker) return;
-    const current = getPreset();
+    const current = getPreset(), motion = getMotion();
+    document.querySelectorAll("[data-ufuk-motion]").forEach(btn => {
+      const active = btn.dataset.ufukMotion === motion;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-checked", String(active));
+    });
+    document.getElementById("ufuk-motion-note").textContent = { live: "Hava ve mevsimle hareket eder", still: "Aynı manzara, hareketsiz", plain: "Düz arka plan" }[motion];
+    document.getElementById("ufuk-custom").hidden = motion === "plain";
+    document.getElementById("ufuk-days").checked = daysOn();
+    const next = nextDay();
+    document.getElementById("ufuk-next-day").textContent = `Sıradaki: ${next.theme.shortLabel}, ${next.daysLeft} gün sonra`;
     scenePicker.querySelectorAll("[data-ufuk-preset]").forEach(btn => {
       const active = btn.dataset.ufukPreset === current;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-checked", String(active));
     });
+    document.getElementById("ufuk-custom-note").textContent = `Manzara: ${PRESETS[current].label} · Mevsim: ${SEASONS[getSeason()] || "Otomatik"}`;
     if (sceneNote) sceneNote.textContent = PRESETS[current].note;
     const season = getSeason(), note = document.getElementById("ufuk-season-note");
     scenePicker.querySelectorAll("[data-ufuk-season]").forEach(btn => {
@@ -185,6 +266,7 @@ window.VitalArcUfuk = (() => {
   function setPreset(id) {
     const next = Object.prototype.hasOwnProperty.call(PRESETS, id) ? id : "auto";
     try { localStorage.setItem(PRESET_KEY, next); } catch {}
+    endPreview();
     syncPresetUi();
     lastKey = null;
     update();
@@ -495,7 +577,8 @@ window.VitalArcUfuk = (() => {
 
   function update() {
     if (horizon.hidden) return;
-    scene.classList.toggle("still", document.hidden || GarminThemeEngine.isCalmMode());
+    const day = specialDay();
+    scene.classList.toggle("still", document.hidden || GarminThemeEngine.isCalmMode() || day?.id === "kasim10");
     if (document.hidden) return;
     const date = getIstanbulTodayIso();
     hydration();
@@ -506,11 +589,11 @@ window.VitalArcUfuk = (() => {
       return;
     }
     const hour = getIstanbulHour();
-    const preset = getPreset();
+    const preset = previewDay ? "auto" : getPreset();
     const fixed = preset !== "auto" ? PRESETS[preset] : null;
     const phase = fixed ? fixed.phase : (hour < 6 || hour >= 20 ? "night" : hour < 10 ? "morning" : hour < 17 ? "day" : "evening");
     const live = GarminThemeEngine.getLiveWeather();
-    const weather = fixed ? fixed.weather : weatherOf(live);
+    const known = fixed ? fixed.weather : weatherOf(live), weather = day && known === "unknown" ? "clear" : known;
     const land = fixed ? fixed.land : ["lake","coast","forest"][Math.floor(Date.parse(date)/86400000)%3];
     const season = getSeason() === "auto" ? calendarSeason() : getSeason();
     const energy = score == null ? "neutral" : score>=80 ? "high" : score>=60 ? "balanced" : "low";
@@ -522,6 +605,18 @@ window.VitalArcUfuk = (() => {
     scene.dataset.weather = weather;
     scene.dataset.land = land;
     scene.dataset.season = season;
+    scene.dataset.day = day?.id || "";
+    // Sade görünüm: düz zemin, dal, damla ve süs yok.
+    const plain = getMotion() === "plain" && !previewDay;
+    header.toggleAttribute("data-plain", plain);
+    if (plain) {
+      delete header.dataset.glass;
+      if (lastKey === "plain") return;
+      lastKey = "plain";
+      VitalArcGlass.clear();
+      scene.replaceChildren();
+      return;
+    }
     if (weather !== "unknown" && !["lake","dark_lake","dawn"].includes(preset)) {
       const night = phase === "night";
       const light = !night && document.documentElement.dataset.theme === "weather_sunny";
@@ -531,7 +626,7 @@ window.VitalArcUfuk = (() => {
       // Kar ve buz sıcaklığa bağlı: elle seçilen Kış ve kar yağışı karlı, 3 °C ve altı kırağılı, üstü veya bilinmiyorsa buzsuz.
       const chill = getSeason() === "winter" || kind === "snow" ? "winter" : live?.temp_c != null && Number(live.temp_c) <= 3 ? "frost" : "bare";
       scene.dataset.chill = season === "winter" ? chill : "";
-      VitalArcGlass.show(scene, { kind, light, phase, season, chill, amount: fixed ? 1 : rainAmount(Number(live?.weather_code)) });
+      VitalArcGlass.show(scene, { kind, light, phase, season, chill, day: day?.id || "", amount: fixed ? 1 : rainAmount(Number(live?.weather_code)) });
       VitalArcGlass.motion();
       return;
     }
@@ -804,5 +899,5 @@ window.VitalArcUfuk = (() => {
   document.addEventListener("visibilitychange", update);
   window.addEventListener("online", () => renderStatusCards());
   window.addEventListener("offline", () => renderStatusCards());
-  return { activate, update, render, hydration, getPreset, setPreset, getSeason, setSeason, renderStatusCards, isSimpleHome, setSimpleHome, getSmartNotif, setSmartNotif, refreshSegBars: refreshAllSegBars };
+  return { activate, update, render, hydration, getPreset, setPreset, getSeason, setSeason, getMotion, setMotion, specialDay, showDay, renderStatusCards, isSimpleHome, setSimpleHome, getSmartNotif, setSmartNotif, refreshSegBars: refreshAllSegBars };
 })();

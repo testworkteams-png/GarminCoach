@@ -1967,8 +1967,6 @@
     const classicBtn = document.getElementById("btn-theme-classic");
     const calmBtn = document.getElementById("btn-theme-calm");
     const calmOn = isCalmMode();
-    const effects = document.getElementById("ufuk-effects");
-    if (effects) effects.checked = !calmOn;
     if (autoBtn) autoBtn.classList.toggle("btn-primary", overrideMode === "auto");
     if (classicBtn) classicBtn.classList.toggle("btn-primary", overrideMode === "classic");
     if (calmBtn) {
@@ -2011,6 +2009,7 @@
       const btn = ev.target?.closest?.("[data-theme-id]");
       if (!btn) return;
       const scene = btn.dataset.themeId;
+      if (window.VitalArcUfuk?.showDay(scene)) return;
       preview.hidden = false;
       preview.dataset.scene = scene;
       preview.querySelector("p").textContent = THEME_CATALOG[scene].name + " · Önizleme";

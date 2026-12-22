@@ -32,6 +32,19 @@ window.VitalArcGlass = (() => {
   // Kışın soğuğu ayrıdır: winter karlı · frost kırağılı, ince buzlu · bare ılık gün, çıplak kahverengi dal ve birkaç kuru yaprak
   SEASON.frost = { ...SEASON.winter, wood: ["#6f655d","#8f857c"] };
   SEASON.bare = { t: ["#2b3a47","#e6eaec"], g: [["#4a4f58","#4c463f"],["#f3efe8","#d3dbe0"]], wood: ["#75604f","#8b7564"], leaf: [["#8d6a48","#a27a4e","#6f5440"],["#a07c58","#b38a5c","#86674c"]], carry: "leaf" };
+  // Özel gün: hava ve mevsimin üstüne tek dokunuş. g köşe ışıkları · sign bulanık simge · put [parçacık, sayı] · ink renkleri [koyu, açık]
+  const DAY = {
+    cumhuriyet: { g: [["#8a2230","#74202c"],["#f2b3b5","#efc4c0"]], sign: "flag", put: ["lamp", 9], ink: [["#ff7a78","#ffd2cb"],["#d8434b","#e88a83"]] },
+    agustos30: { g: [["#8a2230","#7a4a1c"],["#f2b3b5","#f0d3a0"]], sign: "flag", put: ["lamp", 10], ink: [["#ffcf6e","#ff7a78"],["#c98a1c","#d8434b"]] },
+    nisan23: { put: ["paper", 22], ink: [["#ff7b72","#ffd166","#5fd0b8","#7fb2ff","#f59ad0"],["#e0524a","#dd9f1a","#1f9c86","#3f78d6","#cf5fa6"]] },
+    mayis19: { g: [["#7a3a1c","#7a2a24"],["#f6cba4","#f3b9ab"]], put: ["ember", 16], ink: [["#ffb45e","#ff8a5c","#ffe0a0"],["#d9731f","#cf4f2a","#d99a1e"]] },
+    ramazan: { g: [["#5a4420","#3f3a5a"],["#f3e0b4","#d9d3ee"]], sign: "moon", lanterns: 4, string: true, put: ["lamp", 4], ink: [["#ffdf9c"],["#c9952c"]] },
+    kurban: { g: [["#5a4420","#2f5040"],["#f3e0b4","#cfe6d6"]], sign: "moon", lanterns: 4, string: true, put: ["lamp", 4], ink: [["#ffdf9c"],["#c9952c"]] },
+    yilbasi: { string: true, put: ["lamp", 18], twigs: true, ink: [["#ffc870","#ffdd9e","#ff9a7a","#ffc870"],["#d98d1f","#e0a83c","#cf5a3c","#d98d1f"]] },
+    dogum_gunu: { g: [["#5f4a20","#5a3548"],["#f6e2ae","#f4cfdc"]], put: ["lamp", 14], ink: [["#ffd36e","#ffeab8"],["#c9921c","#ddb04a"]] },
+    halloween: { g: [["#6a3a14","#43285c"],["#f5c99a","#d9c8ea"]], sign: "moon", put: ["ember", 10], ink: [["#ff9d45","#ffc17a"],["#d06f14","#b9541a"]] },
+    kasim10: {}
+  };
   // Mevsim tonunun zemine karışma payı; yazı okunurluğu dar olan havalarda azdır.
   const BLEND = { clear: .42, cloudy: .36, wind: .36, rain: .2, storm: .16, nrain: .14, night: .16, snow: .1, fog: .08 };
   const WET = ["rain", "nrain", "storm", "fog"];
@@ -40,7 +53,7 @@ window.VitalArcGlass = (() => {
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   let host, canvas, spec, key, frame, timer, lastFlash = 0, seed = 1;
   // Camdaki damlalar veridir: duran, büyüyen ve kayan damla aynı çizimle görünür. pane: damlasız sahne ve çizim bağlamı
-  let beads = [], growing = [], runners = [], flecks = [], breeze = 0, pane, loop = 0, lastTick = 0, crowd = 0, heavy = 0;
+  let beads = [], growing = [], runners = [], flecks = [], twigs = [], breeze = 0, pane, loop = 0, lastTick = 0, crowd = 0, heavy = 0;
   const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const rr = (a, b) => a + rnd() * (b - a);
   const rgba = (hex, a) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join()},${a})`;
@@ -314,6 +327,7 @@ window.VitalArcGlass = (() => {
           if (depth && i) grow(px, py, turn + (rnd() < .5 ? 1 : -1) * rr(.45, 1), len * rr(.4, .62), width * .6, depth - 1);
         }
         tuft(px, py, size * 1.15);
+        if (scale > .3) twigs.push([px, py]);
       };
       const W = m.w, H = m.h;
       [[W + 8, rr(.2, .34) * H, Math.PI - rr(-.1, .25), 92], [-8, rr(.5, .66) * H, rr(-.35, .1), 66], [W * rr(.48, .56), -10, rr(1.1, 1.9), 40], [W + 8, rr(.78, .92) * H, Math.PI + rr(.1, .35), 74], [-8, rr(.88, .98) * H, -rr(.15, .4), 70]]
@@ -337,6 +351,76 @@ window.VitalArcGlass = (() => {
     }
   }
 
+  // Simge için yazılardan ve kenardan en uzak boşluk: [x, y, yarıçap]
+  function spot(m) {
+    let best = [0, 0, 0];
+    for (let y = 12; y < m.h - 10; y += 5) for (let cx = 12; cx < m.w - 10; cx += 5) {
+      const room = Math.min(24, m.gap(cx, y) - 8, cx - 4, m.w - cx - 4, y - 3, m.h - y - 3);
+      if (room > best[2] + .5) best = [cx, y, room];
+    }
+    return best;
+  }
+
+  // Günün simgesi ve fenerleri camın arkasında, odak dışı durur.
+  function festive(x, m, day, light) {
+    const [c, g] = layer(m.w, m.h, .5), [cx, cy, room] = day.sign ? spot(m) : [0, 0, 0];
+    if (room > 9) {
+      const flag = day.sign === "flag", r = room * (flag ? .5 : .62), ox = flag ? cx - r * .3 : cx;
+      g.fillStyle = flag ? "#ffffff" : light ? "#c9952c" : "#ffe3a6";
+      g.beginPath(); g.arc(ox, cy, r, 0, 7); g.fill();
+      g.globalCompositeOperation = "destination-out";
+      g.beginPath(); g.arc(ox + r * (flag ? .27 : .42), cy - (flag ? 0 : r * .16), r * .8, 0, 7); g.fill();
+      g.globalCompositeOperation = "source-over";
+      if (flag) {
+        g.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const a = Math.PI + i * Math.PI / 5, q = r * (i % 2 ? .19 : .48);
+          g.lineTo(ox + r * 1.02 + Math.cos(a) * q, cy + Math.sin(a) * q);
+        }
+        g.fill();
+      }
+      g.globalCompositeOperation = "destination-over";
+      if (flag) { glow(g, cx, cy, room * 1.35, "#d3303c", .95); glow(g, cx, cy, room, "#d3303c", .8); }
+      else glow(g, cx, cy, room, light ? "#f0cf8a" : "#ffd98c", .3);
+      g.globalCompositeOperation = "source-over";
+    }
+    // Üst kenardan sarkan ışık dizisi: aralıkları ve sarkması düzensiz, yazıya yaklaşan ampul çizilmez.
+    if (day.string) {
+      const ink = day.ink[+light];
+      for (let a = -14; a < m.w;) {
+        const b = a + rr(78, 124), sag = rr(9, 17), at = t => [a + (b - a) * t, 1 + sag * 4 * t * (1 - t)];
+        g.strokeStyle = light ? "rgba(90,74,52,.45)" : "rgba(214,190,150,.32)";
+        g.lineWidth = .9;
+        g.beginPath();
+        for (let t = 0; t <= 1; t += .05) g.lineTo(...at(t));
+        g.stroke();
+        for (let t = rr(.04, .12); t < 1; t += rr(.12, .2)) {
+          const [px, py] = at(t), q = rr(1.7, 2.7), tone = ink[Math.floor(rnd() * ink.length)];
+          if (m.gap(px, py + 2) < 6) continue;
+          glow(g, px, py + 2, q * 4, tone, .55);
+          glow(g, px, py + 2, q * 1.3, light ? tone : "#fff0cf", 1);
+        }
+        a = b;
+      }
+    }
+    for (let i = day.lanterns || 0, t = 0; i && t < 200; t++) {
+      const k = rr(.8, 1.3), px = rr(12, m.w - 12), py = rr(14, m.h - 14);
+      if (m.gap(px, py) < 15 * k || Math.hypot(px - cx, py - cy) < room + 16) continue;
+      glow(g, px, py, 14 * k, light ? "#f0c264" : "#ffc766", light ? .5 : .42);
+      g.fillStyle = light ? "#d99a2e" : "#ffcf7d";
+      g.beginPath(); g.ellipse(px, py, 4.2 * k, 5.6 * k, 0, 0, 7); g.fill();
+      g.fillStyle = light ? "#8f6a34" : "#8a6330";
+      g.fillRect(px - 2.4 * k, py - 7 * k, 4.8 * k, 2 * k);
+      g.fillRect(px - 1.8 * k, py + 5 * k, 3.6 * k, 1.6 * k);
+      i--;
+    }
+    x.save();
+    x.globalAlpha = light ? .8 : .85;
+    x.imageSmoothingQuality = "high";
+    x.drawImage(c, 0, 0, m.w, m.h);
+    x.restore();
+  }
+
   // Yaprak, taç yaprağı, uçan tohum, kar tanesi, toz ve parıltı aynı düzenle taşınır; b.a yazıya yaklaştıkça sıfırlanır.
   function fleck(x, b, light, a) {
     if (a <= .01) return;
@@ -352,7 +436,18 @@ window.VitalArcGlass = (() => {
       glow(x, b.x, b.y, b.r * 2.6, light ? "#7fa6c4" : "#dfe8ff", a * .5);
       return glow(x, b.x, b.y, b.r, light ? "#ffffff" : "#ffffff", a);
     }
+    if (b.type === "lamp" || b.type === "ember") {
+      x.restore();
+      glow(x, b.x, b.y, b.r * 3, b.color, a * .5);
+      return glow(x, b.x, b.y, b.r * 1.1, light ? b.color : "#fff3da", a);
+    }
     x.rotate(b.rot);
+    if (b.type === "paper") {
+      x.scale(b.flip, 1);
+      x.fillStyle = b.color;
+      x.fillRect(-b.r * .6, -b.r, b.r * 1.2, b.r * 2);
+      return x.restore();
+    }
     if (b.type === "flake" || b.type === "seed") {
       const arms = b.type === "seed" ? 9 : 6, r = b.r;
       x.strokeStyle = b.type === "seed" ? (light ? "rgba(96,112,80,.75)" : "rgba(244,248,232,.8)") : (light ? "rgba(92,132,162,.9)" : "rgba(240,248,255,.95)");
@@ -400,8 +495,8 @@ window.VitalArcGlass = (() => {
 
   // R: sahne kurulurken sabit tohumlu, hareket sırasında rastgele sayı üretir.
   function carrier(type, m, light, season, R) {
-    const pal = SEASON[season].leaf[+light];
-    const r = { leaf: [4.6, 7.6], petal: [2.4, 3.9], seed: [4, 6], flake: [1.4, 6], dust: [.45, 1.2], spark: [1, 2.1] }[type];
+    const pal = ["lamp", "ember", "paper"].includes(type) ? DAY[spec.day].ink[+light] : SEASON[season].leaf[+light];
+    const r = { lamp: [1.5, 2.7], ember: [.9, 1.9], paper: [1.7, 3], leaf: [4.6, 7.6], petal: [2.4, 3.9], seed: [4, 6], flake: [1.4, 6], dust: [.45, 1.2], spark: [1, 2.1] }[type];
     const z = R(0, 1), b = { type, x: R(0, m.w), y: R(0, m.h), z, r: r[0] + (r[1] - r[0]) * (type === "flake" ? z ** 1.7 : z), rot: R(0, 6.2), turn: R(-1, 1), flip: 1, ph: R(0, 6.2), beat: R(.6, 1.5), color: pal[Math.floor(R(0, type === "petal" ? 3 : pal.length))] };
     b.alpha = type === "flake" ? .45 + .5 * R(0, 1) : type === "dust" ? .35 + .5 * z : type === "spark" ? R(.3, .9) : .92;
     return b;
@@ -409,7 +504,8 @@ window.VitalArcGlass = (() => {
 
   // Kaç parçacık olacağı havaya, ne olacağı mevsime bağlıdır.
   function populate(kind, m, light, season, amount) {
-    const area = m.w * m.h / 91500, carry = SEASON[season].carry;
+    const area = m.w * m.h / 91500, carry = SEASON[season].carry, day = DAY[spec.day];
+    if (spec.day === "kasim10") return;
     const put = (type, n, free) => {
       for (let i = 0, t = 0; i < n && t < n * 12; t++) {
         const b = carrier(type, m, light, season, rr);
@@ -418,6 +514,14 @@ window.VitalArcGlass = (() => {
         i++;
       }
     };
+    if (day?.twigs) {
+      // Yılbaşı ışıkları dalların ucunda durur.
+      for (const [tx, ty] of twigs) {
+        if (flecks.length >= day.put[1]) break;
+        if (tx < 6 || ty < 6 || tx > m.w - 6 || ty > m.h - 6 || m.gap(tx, ty) < 9 || flecks.some(q => Math.hypot(q.x - tx, q.y - ty) < 13)) continue;
+        flecks.push({ ...carrier("lamp", m, light, season, rr), x: tx, y: ty });
+      }
+    } else if (day) put(day.put[0], Math.round(day.put[1] * Math.max(.7, area)), true);
     if (kind === "snow") put("flake", Math.round(74 * area * amount));
     if (kind === "wind") { put("dust", Math.round(26 * area)); put(carry === "spark" ? "flake" : carry, carry === "spark" ? 14 : 5, true); }
     if (kind === "clear" || kind === "cloudy") put(carry, carry === "spark" ? 9 : 2, true);
@@ -489,9 +593,11 @@ window.VitalArcGlass = (() => {
     growing = [];
     runners = [];
     flecks = [];
+    twigs = [];
     pane = null;
+    const day = DAY[spec.day];
     const { kind, light, amount, phase } = spec, season = spec.season === "winter" ? spec.chill : spec.season, S = SEASON[season], base = (light && LIGHT[kind]) || DARK[kind], k = BLEND[kind], sx = m.w / 366, sy = m.h / 250;
-    const p = { ...base, d: base.d.map(color => mix(color, S.t[+light], k)), b: [...base.b.map(([color, ...at]) => [mix(color, S.g[+light][0], k * .7), ...at]), [mix(base.d[2], S.g[+light][0], Math.min(1, k * 2)), 340, 40, 44], [mix(base.d[2], S.g[+light][1], Math.min(1, k * 2)), 16, 226, 48]] };
+    const p = { ...base, d: base.d.map(color => mix(color, S.t[+light], k)), b: [...base.b.map(([color, ...at]) => [mix(color, S.g[+light][0], k * .7), ...at]), [mix(base.d[2], (day?.g || S.g)[+light][0], Math.min(1, day?.g ? .3 + k : k * 2)), 340, 40, 44], [mix(base.d[2], (day?.g || S.g)[+light][1], Math.min(1, day?.g ? .3 + k : k * 2)), 16, 226, 48]] };
     const leafy = { clear: .95, cloudy: .85, wind: .85, snow: .7, night: .5, fog: .4 }[kind] || .6;
     const [src, back] = layer(m.w, m.h, .5);
     backdrop(back, p, m, sx, sy);
@@ -505,6 +611,7 @@ window.VitalArcGlass = (() => {
     x.fillStyle = veil;
     x.fillRect(0, 0, m.w, m.h);
     garden(x, m, season, light, leafy * (light ? .9 : .8));
+    if (day) festive(x, m, day, light);
     if (kind === "rain" || kind === "nrain") drops(m, amount, 0, 5.4);
     else if (kind === "storm") drops(m, 1.4, .2, 6.2);
     else if (kind === "snow") { rime(x, m, light, 1); bank(x, m, light); }
@@ -516,6 +623,7 @@ window.VitalArcGlass = (() => {
     populate(kind, m, light, season, amount);
     c.dataset.glass = kind;
     c.dataset.season = spec.season;
+    c.dataset.day = spec.day || "";
     canvas = c;
     host.replaceChildren(c);
     // Bulutlu, sisli ve açık havada ışık yavaşça gezinir; koyu temada koyulaştırır, açık temada açar, yazı hep daha okunur kalır.
@@ -641,7 +749,7 @@ window.VitalArcGlass = (() => {
       const seen = b.a !== 0;
       if (seen) mark(b);
       b.ph += s * b.beat;
-      if (b.type === "spark") b.dim = .25 + .75 * Math.abs(Math.sin(b.ph) * Math.sin(b.ph * .43 + b.z * 5));
+      if (b.type === "spark" || b.type === "lamp") b.dim = .25 + .75 * Math.abs(Math.sin(b.ph) * Math.sin(b.ph * .43 + b.z * 5));
       else if (b.stuck) {
         // Cama konan tane erir, yerinde küçücük bir damla kalır.
         b.stuck -= s;
@@ -654,6 +762,7 @@ window.VitalArcGlass = (() => {
       } else {
         const near = .45 + b.z * .9;
         if (b.type === "flake") { b.vx = breeze * near + Math.sin(b.ph * 1.3) * (5 + b.z * 7); b.vy = 7 + b.z * 19 + Math.sin(b.ph * .8) * 2; }
+        else if (b.type === "ember") { b.vx = breeze * near + Math.sin(b.ph * 1.6) * 9; b.vy = -(8 + b.z * 17 + Math.sin(b.ph) * 4); b.dim = .55 + .45 * Math.sin(b.ph * 3.1) * Math.sin(b.ph * 1.3); }
         else if (b.type === "dust") { b.vx = breeze * near; b.vy = Math.sin(b.ph * 1.7) * 9; }
         else if (b.type === "seed") { b.vx = breeze * near * .8 + 5 + Math.sin(b.ph) * 6; b.vy = 4 + Math.sin(b.ph * .7) * 6; b.rot = Math.sin(b.ph * .6) * .35 + b.vx / 400; }
         else {
@@ -678,8 +787,8 @@ window.VitalArcGlass = (() => {
   function arrive(type) {
     const { m, light, season } = pane, windy = spec.kind === "wind", b = carrier(type, m, light, season, any);
     if (windy && Math.random() < .75) { b.x = -12; b.y = any(-6, m.h); }
-    else { b.y = -12; b.x = any(-10, m.w); }
-    b.wait = type === "flake" || type === "dust" ? any(0, 1.6) : windy ? any(.2, 3) : any(1.5, 9);
+    else { b.y = type === "ember" ? m.h + 10 : -12; b.x = any(-10, m.w); }
+    b.wait = type === "ember" || type === "paper" ? any(0, 4) : type === "flake" || type === "dust" ? any(0, 1.6) : windy ? any(.2, 3) : any(1.5, 9);
     b.a = 0;
     return b;
   }

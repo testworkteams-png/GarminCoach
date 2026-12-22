@@ -480,6 +480,14 @@ html[data-ufuk] #telemetry-ribbon[data-glass="light"] .glass-drift { background:
 }
 @keyframes glass-drift { 0% { translate: -22% 0; } 35% { translate: -4% 3%; } 60% { translate: 3% -4%; } 100% { translate: 24% 2%; } }
 @keyframes glass-drift-back { 0% { translate: 20% -2%; } 45% { translate: 9% 4%; } 100% { translate: -21% 0; } }
+/* 10 Kasım: renkler çekilir, sahne durur. */
+#ufuk-scene[data-day="kasim10"] { filter: grayscale(.9); }
+/* Sade manzara: düz kart zemini, tema yazı renkleri. */
+html[data-ufuk][data-theme] #telemetry-ribbon[data-plain][data-phase][data-backdrop] {
+  --sky: var(--sea-card); --sky-ink: var(--sea-ink); --sky-accent: var(--sea-accent); --sky-scrim: none; --sky-shadow: none;
+}
+html[data-ufuk] #telemetry-ribbon[data-plain] #ufuk-horizon { --ufuk-landscape: 14px; }
+html[data-ufuk] #telemetry-ribbon[data-plain][data-backdrop]:has(~ #tab-dashboard.active):has(#ufuk-context[aria-expanded="false"])::before { background-image: none; }
 .glass-flash { inset: 0; opacity: 0; background: radial-gradient(ellipse 60% 70% at 82% 90%, rgba(205, 228, 246, .55), transparent); }
 html[data-ufuk] #tab-dashboard #home-readiness-hero:has(#fresh-connect[hidden]) { display:none; }
 html[data-ufuk] #telemetry-ribbon.ribbon-compact:not([data-glass]) #ufuk-scene { display:none; }
@@ -2209,6 +2217,24 @@ html[data-family="fresh"][data-ufuk] .ufuk-scene-picker-sub {
 html[data-family="fresh"][data-ufuk] .ufuk-scene-grid {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px;
 }
+html[data-family="fresh"][data-ufuk] .ufuk-scene-grid.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html[data-family="fresh"][data-ufuk] .is-three .ufuk-scene-opt { justify-content: center; }
+html[data-family="fresh"][data-ufuk] .ufuk-next-day {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; font: var(--ufuk-note); font-size: 12px; color: var(--sea-muted);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-next-day button {
+  min-height: 44px; padding: 0; border: 0; background: none; color: var(--sea-accent); font: var(--ufuk-control); white-space: nowrap; cursor: pointer;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-custom summary {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; min-height: 52px; cursor: pointer; list-style: none;
+}
+html[data-family="fresh"][data-ufuk] .ufuk-custom summary::-webkit-details-marker { display: none; }
+html[data-family="fresh"][data-ufuk] .ufuk-custom summary { position: relative; padding-right: 28px; }
+html[data-family="fresh"][data-ufuk] .ufuk-custom summary::after {
+  content: ""; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; margin-top: -6px;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+html[data-family="fresh"][data-ufuk] .ufuk-custom[open] summary::after { transform: translateY(4px) rotate(-135deg); }
 html[data-family="fresh"][data-ufuk] .ufuk-scene-opt {
   min-height: 44px; border-radius: 14px; border: 1.5px solid var(--sea-line);
   background: var(--sea-bg); color: var(--sea-ink); cursor: pointer;

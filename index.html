@@ -1562,7 +1562,21 @@
                     </div>
                     <p class="ufuk-only ufuk-about">Horizon manzarası saate, havaya ve mevsime göre değişir. Hazırlık puanın renk canlılığını belirler.</p>
                     <label class="fresh-only"><input type="checkbox" id="fresh-show-signature" /> İmza başlığını göster</label>
-                    <label class="ufuk-only"><input type="checkbox" id="ufuk-effects" /> Manzara efektleri</label>
+                    <div class="ufuk-only ufuk-scene-picker">
+                      <div class="ufuk-scene-picker-head">
+                        <span class="st-toggle-title">Manzara görünümü</span>
+                        <span class="ufuk-scene-picker-sub" id="ufuk-motion-note"></span>
+                      </div>
+                      <div class="ufuk-scene-grid is-three" id="ufuk-motion" role="radiogroup" aria-label="Manzara görünümü">
+                        <button type="button" class="ufuk-scene-opt" role="radio" aria-checked="true" data-ufuk-motion="live"><span>Canlı</span></button>
+                        <button type="button" class="ufuk-scene-opt" role="radio" aria-checked="false" data-ufuk-motion="still"><span>Sabit</span></button>
+                        <button type="button" class="ufuk-scene-opt" role="radio" aria-checked="false" data-ufuk-motion="plain"><span>Sade</span></button>
+                      </div>
+                    </div>
+                    <label class="ufuk-only"><input type="checkbox" id="ufuk-days" /> Özel günleri göster</label>
+                    <div class="ufuk-only ufuk-next-day"><span id="ufuk-next-day"></span><button type="button" id="ufuk-day-preview">Şimdi gör</button></div>
+                    <details class="ufuk-only ufuk-custom" id="ufuk-custom">
+                      <summary><span class="st-toggle-title">Manzarayı özelleştir</span><span class="ufuk-scene-picker-sub" id="ufuk-custom-note"></span></summary>
                     <div id="ufuk-scene-picker" class="ufuk-only ufuk-scene-picker" data-ufuk-prop="118">
                       <div class="ufuk-scene-picker-head">
                         <span class="st-toggle-title">Manzara seçimi</span>
@@ -1591,6 +1605,7 @@
                         <button type="button" class="ufuk-scene-opt" role="radio" aria-checked="false" data-ufuk-season="winter"><i class="ufuk-swatch" data-swatch="winter" aria-hidden="true"></i><span>Kış</span></button>
                       </div>
                     </div>
+                    </details>
                     <label class="ufuk-only"><input type="checkbox" id="ufuk-simple-home" /> Sade başlangıç</label>
                   </div>
                   <div class="toggle-row">
