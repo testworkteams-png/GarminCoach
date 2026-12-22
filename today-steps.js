@@ -1,8 +1,10 @@
-/* v226 — Ana Ekran "Bugün için 3 adım" (mockup'taki Bugün).
- * Günün en fazla 3 somut adımı, öncelik sırasıyla: antrenman (hazırlık puanı / kas toparlanması), sıradaki ilaç dozu,
- * tansiyon ölçümü, ardından uyku ve yürüyüş. Ölçülebilen adımlar kendiliğinden tamamlanır (bugün antrenman var, doz
- * işaretlendi, bugün tansiyon ölçüldü); ölçülemeyenler (uyku, yürüyüş) dokunarak işaretlenir; günlük olarak
- * localStorage'da tutulur ve v291'den beri daily_step_outcomes üzerinden cihazlar arası eşitlenir. Yeni hesap yok: window.getTodayStepsData, getHealthHubVitals, GarminMeds, VitalArcCardio.
+/* v226 — Ana Ekran "Bugünün planı". v528'den beri iki bölüm:
+ *  - Bugünün önerisi (en fazla 2): antrenman (hazırlık puanı / kas toparlanması), ardından uyku ya da yürüyüş.
+ *  - Takiplerin: yalnız bugün zamanı gelenler — ilaç dozları, tansiyon (doktor planı / hatırlatma günleri / düzenli ölçüm),
+ *    kilo (tartı takvimi / düzenli tartı). Takvim cihazlar arası ortaktır: VitalArcReminders.care().
+ * Kapalı kart tek adım gösterir (`is-focus`): önce saati gelen takip, sonra öneri, sonra günün ilerisindeki takip.
+ * Ölçülebilen adımlar kendiliğinden tamamlanır; uyku ve yürüyüş dokunarak işaretlenir, localStorage'da tutulur ve
+ * v291'den beri daily_step_outcomes üzerinden cihazlar arası eşitlenir.
  */
 (function () {
   "use strict";
@@ -19,13 +21,13 @@
   let current = [];
   let doneDrawerOpen = false;
   const isUfuk = () => document.documentElement.hasAttribute("data-ufuk");
-  const SHORT_DONE = { train: "Antrenman", med: "İlaçlar", bp: "Tansiyon", sleep: "Uyku", walk: "Yürüyüş", water: "Su" };
+  const SHORT_DONE = { train: "Antrenman", med: "İlaçlar", bp: "Tansiyon", sleep: "Uyku", walk: "Yürüyüş", scale: "Kilo" };
 
   const storeKey = (D) => `va_ts:${D.userId || "anon"}:${D.today}`;
-  // v291 — Elle işaretlenen adımlar (uyku, yürüyüş, su) cihazlar arası eşitlenir: yerelde { id: { on, at } } tutulur,
+  // v291 — Elle işaretlenen adımlar (uyku, yürüyüş) cihazlar arası eşitlenir: yerelde { id: { on, at } } tutulur,
   // açılışta ve uygulamaya dönüşte günün `daily_step_outcomes` satırı okunur; yerel değişiklik satırdan yeniyse yerel,
   // değilse satırdaki değer geçerlidir. Satır okunmadan sonuç yazılmaz (eski cihaz yenisinin işaretini silmesin diye).
-  const MANUAL_IDS = new Set(["sleep", "walk", "water"]);
+  const MANUAL_IDS = new Set(["sleep", "walk"]);
   function manualMap(D) {
     try {
       const v = JSON.parse(localStorage.getItem(storeKey(D)) || "{}");
@@ -172,67 +174,17 @@
         partial = true;
         why = `Kısmen tamamlandı${min > manualMin ? " · haftalık hedefe katkı" : ""}`;
       }
+      if (bw && !done && !eveningWalk && /yürüyüş/i.test(title)) why = `${why.replace(/\.$/, "")} · en uygun saat ${bw.hour}`; // v528
       const prog = goalMin && min > 0 ? { min, goal: goalMin } : null;
       const src = manualMin > 0 && manualMin >= min ? "ELLE" : watch;
       steps.push({ id: "train", title, why, src, done, partial, auto: true, prog, open: !goalMin ? "readiness" : "train", add: !done, goal: goalMin, min });
     }
 
-    // 2) İlaç dozları — v262: birden çok bekleyen doz tek adımda alt satırlar olarak (her biri ayrı işaretlenir)
-    const slots = window.GarminMeds?.todaySlots?.() || [];
-    if (slots.length) {
-      const pending = slots.filter((x) => !x.taken);
-      const next = pending[0];
-      if (pending.length > 1) {
-        steps.push({
-          id: "med",
-          title: "İlaçlarını al",
-          why: `${pending.length} doz bekliyor · ${slots.length - pending.length}/${slots.length} alındı`,
-          src: "İLAÇ",
-          done: false,
-          auto: true,
-          doses: pending.map((x) => ({ id: x.med?.id, slot: x.slot, name: x.med?.name || "İlaç", dose: x.med?.dose })),
-          open: "meds",
-        });
-      } else if (next) {
-        steps.push({
-          id: "med",
-          title: `${next.med?.name || "İlacını"} al`,
-          why: [next.med?.dose, next.slot].filter(Boolean).join(" · "),
-          src: "İLAÇ",
-          done: false,
-          med: { id: next.med?.id, slot: next.slot },
-          open: "meds",
-        });
-      } else {
-        steps.push({ id: "med", title: "Bugünkü ilaçların tamam", why: `${slots.length} doz işaretlendi.`, short: `${slots.length} doz`, src: "İLAÇ", done: true, auto: true, open: "meds" });
-      }
-    }
-
-    // 3) Tansiyon (yalnız tansiyon takibi yapan kullanıcıda)
-    const bp = window.VitalArcCardio?.getBpLogs?.() || [];
-    if (bp.length) {
-      const lastMs = Date.parse(String(bp[0].measured_at || ""));
-      const doneToday = Number.isFinite(lastMs) && istDayOf(lastMs) === D.today;
-      const daysAgo = Number.isFinite(lastMs) ? Math.floor((Date.now() - lastMs) / 86400000) : null;
-      steps.push({
-        id: "bp",
-        title: doneToday ? "Tansiyon bugün ölçüldü" : "Tansiyonunu ölç",
-        why: doneToday
-          ? `${bp[0].systolic}/${bp[0].diastolic} mmHg`
-          : `${daysAgo != null && daysAgo >= 2 ? `Son ölçüm ${daysAgo} gün önce. ` : ""}Oturarak, 5 dk dinlendikten sonra.`,
-        src: window.VitalArcCardio?.bpDevice?.(bp[0])?.short || "",
-        done: doneToday,
-        auto: true,
-        open: "bp",
-      });
-    }
-
-    // 4) Uyku
-    if (steps.length < 3 && V.sleepScore != null && V.sleepScore < 70) {
-      steps.push({ id: "sleep", title: "Bu akşam erken yat", why: `Uyku skorun ${V.sleepScore}; 7 saati hedefle.`, src: watch, done: manual.has("sleep") });
-    }
-    // 5) Yürüyüş
-    if (steps.length < 3 && bw && !eveningWalk) {
+    // 2) Uyku ya da yürüyüş (antrenman adımı zaten yürüyüşse ayrı yürüyüş adımı yok)
+    if (V.sleepScore != null && V.sleepScore < 70) {
+      const target = String(window.getUserGoals?.().sleepH || 7.5).replace(".", ",");
+      steps.push({ id: "sleep", title: "Bu akşam erken yat", why: `Uyku skorun ${V.sleepScore}; ${target} saati hedefle.`, src: watch, done: manual.has("sleep"), rank: nowHour >= 18 ? 1 : 3 });
+    } else if (bw && !eveningWalk && !/yürüyüş/i.test(steps[0].title)) {
       steps.push({
         id: "walk",
         title: `Yürüyüş: en uygun saat ${bw.hour}`,
@@ -241,10 +193,153 @@
         done: manual.has("walk"),
       });
     }
-    if (steps.length < 3) {
-      steps.push({ id: "water", title: "Gün boyunca su iç", why: "Öğün aralarında birer bardak; antrenman günü fazlası.", src: "", done: manual.has("water") });
+    steps.push(...[medStep(), bpStep(D), scaleStep(D)].filter(Boolean).map((s) => ({ ...s, track: true })));
+    return { D, steps };
+  }
+
+  // ---- Takipler (v528) ----
+  const toMin = (hhmm) => Number(String(hhmm).slice(0, 2)) * 60 + Number(String(hhmm).slice(3, 5));
+  const nowMin = () => {
+    const d = new Date(Date.now() + 3 * 3600000);
+    return d.getUTCHours() * 60 + d.getUTCMinutes();
+  };
+  const dayDiff = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 86400000);
+  const agoText = (n) => (n === 1 ? "dün" : `${n} gün önce`);
+  // Son `win` günde kayıt olan farklı gün sayısı (düzenli takip ölçütü; bugün hariç)
+  const recentDays = (days, today, win) => new Set(days.filter((d) => d < today && dayDiff(today, d) <= win)).size;
+
+  // İlaç: saati gelen (30 dk kala) dozlar öne, kalanlar "Sonra". Saati 1 saatten çok geçen doz yalnız "işaretlenmedi"
+  // diye yazılır; geç almaya yönlendirilmez.
+  function medStep() {
+    const slots = window.GarminMeds?.todaySlots?.() || [];
+    if (!slots.length) return null;
+    const pending = slots.filter((x) => !x.taken);
+    const base = { id: "med", src: "İLAÇ", open: "meds" };
+    if (!pending.length) {
+      return { ...base, title: "Bugünkü ilaçların tamam", why: `${slots.length} doz işaretlendi.`, short: `${slots.length} doz`, done: true, auto: true };
     }
-    return { D, steps: steps.slice(0, 3) };
+    const now = nowMin();
+    const doses = pending.map((x) => {
+      const m = toMin(x.slot);
+      return { id: x.med?.id, slot: x.slot, name: x.med?.name || "İlaç", dose: x.med?.dose, later: m > now + 30, late: m < now - 60 };
+    });
+    const due = doses.filter((d) => !d.later);
+    const later = doses.filter((d) => d.later);
+    const rank = due.length ? 0 : 2;
+    if (doses.length === 1) {
+      const d = doses[0];
+      return {
+        ...base,
+        title: d.late || d.later ? d.name : `${d.name} al`,
+        why: d.late ? `${d.slot} dozu işaretlenmedi` : [d.later ? `Saat ${d.slot}` : d.slot, d.dose].filter(Boolean).join(" · "),
+        done: false,
+        rank,
+        med: { id: d.id, slot: d.slot },
+      };
+    }
+    const late = due.filter((d) => d.late).length;
+    return {
+      ...base,
+      title: due.length === 1 ? (due[0].late ? due[0].name : `${due[0].name} al`) : due.length ? "İlaç dozların" : `Sıradaki doz ${later[0].slot}`,
+      why: [
+        due.length === 1 ? (late ? `${due[0].slot} dozu işaretlenmedi` : due[0].slot) : "",
+        due.length > 1 && due.length > late ? `${due.length - late} doz şimdi` : "",
+        due.length > 1 && late ? `${late}${due.length > late ? "" : " doz"} işaretlenmedi` : "",
+        later.length ? `${later.length}${due.length > 1 ? "" : " doz"} sonra` : "",
+      ].filter(Boolean).join(" · "),
+      done: false,
+      auto: true,
+      rank,
+      doses: [...due, ...later],
+    };
+  }
+
+  // Tansiyon: 7 günlük doktor planı (dilim başına 2 ölçüm) → hatırlatma günleri (dilim başına 1) → hatırlatma yoksa
+  // son 30 günde en az 2 gün ölçen kişiye son ölçümden 4 gün sonra (haftada 1–2).
+  function bpStep(D) {
+    if (state.bpLoadError) return null;
+    const Doc = window.VitalArcBpDoctor;
+    const logs = window.VitalArcCardio?.getBpLogs?.() || [];
+    const rows = logs.map((r) => ({ r, ms: Date.parse(String(r.measured_at || "")) })).filter((x) => Number.isFinite(x.ms));
+    const care = window.VitalArcReminders?.care?.() || {};
+    const plan = care.plan;
+    const planDay = plan ? dayDiff(D.today, plan.start) + 1 : 0;
+    const inPlan = planDay >= 1 && planDay <= 7;
+    const rem = care.bp;
+    const remToday = Boolean(rem?.on) && (rem.interval && rem.anchor
+      ? dayDiff(D.today, rem.anchor) % rem.interval === 0
+      : rem.days !== "3pw" || [1, 3, 5].includes(new Date(D.today).getUTCDay()));
+    const today = rows.filter((x) => istDayOf(x.ms) === D.today);
+    const base = { id: "bp", auto: true, open: "bp", src: "" };
+    const finish = (last, note) => ({
+      ...base,
+      title: "Tansiyon bugün ölçüldü",
+      why: [`${last.r.systolic}/${last.r.diastolic} mmHg`, note].filter(Boolean).join(" · "),
+      src: window.VitalArcCardio?.bpDevice?.(last.r)?.short || "",
+      done: true,
+    });
+    if (inPlan || remToday) {
+      const need = inPlan ? 2 : 1;
+      const count = (slot) => rows.filter((x) => {
+        const s = Doc.slotOf(x.ms);
+        return s.day === D.today && s.slot === slot;
+      }).length;
+      const m = count("M");
+      const e = count("E");
+      const now = nowMin();
+      const head = inPlan ? `Doktor planı ${planDay}/7` : "";
+      if (e >= need) return finish(today[0], head);
+      const morning = now < 12 * 60 && m < need;
+      const n = morning ? m : e;
+      const at = morning ? (inPlan ? plan.m : rem.m) : inPlan ? plan.e : rem.e;
+      return {
+        ...base,
+        title: morning ? "Sabah tansiyonunu ölç" : "Akşam tansiyonunu ölç",
+        why: [head, need > 1 ? `${n}/${need} ölçüm` : "", `saat ${at}`].filter(Boolean).join(" · "),
+        done: false,
+        rank: now >= toMin(at) - 30 ? 0 : 2,
+      };
+    }
+    if (!recentDays(rows.map((x) => istDayOf(x.ms)), D.today, 30)) return null;
+    if (today.length) return finish(today[0]);
+    if (rem?.on || recentDays(rows.map((x) => istDayOf(x.ms)), D.today, 30) < 2) return null; // hatırlatma günü değil / düzenli değil
+    const ago = dayDiff(D.today, istDayOf(Math.max(...rows.map((x) => x.ms))));
+    if (ago < 4) return null;
+    return { ...base, title: "Tansiyonunu ölç", why: `Son ölçüm ${agoText(ago)} · 5 dk dinlendikten sonra`, done: false, rank: 1 };
+  }
+
+  // Kilo: tartı hatırlatması açıksa onun takvimi; kapalıysa son 30 günde en az 3 gün tartılan kişiye haftada bir.
+  function scaleStep(D) {
+    const S = window.GarminBodyScale;
+    const set = S?.reminderSettings?.();
+    if (!set) return null; // kayıtlar henüz yüklenmedi
+    const rows = (S.getRecords() || []).filter((r) => r.weight_kg != null && Number.isFinite(Date.parse(r.measured_at)));
+    const days = rows.map((r) => istDayOf(Date.parse(r.measured_at)));
+    const last = days[0] || null;
+    const on = set.weigh_in_reminder_enabled === true;
+    if (!on && recentDays(days, D.today, 30) < 3) return null;
+    const kg = (v) => `${Number(v).toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`;
+    const base = { id: "scale", auto: true, open: "scale", src: "" };
+    if (last === D.today) {
+      const prev = rows.find((r, i) => days[i] < D.today);
+      const diff = prev ? Number(rows[0].weight_kg) - Number(prev.weight_kg) : null;
+      const sign = diff == null || Math.abs(diff) < 0.05 ? "" : diff > 0 ? "+" : "−";
+      return { ...base, title: "Bugün tartıldın", why: [kg(rows[0].weight_kg), diff == null ? "" : sign ? `öncekine göre ${sign}${kg(Math.abs(diff))}` : "öncekiyle aynı"].filter(Boolean).join(" · "), done: true };
+    }
+    const c = window.VitalArcReminders?.care?.().scale || { scale: "auto" };
+    const interval = Math.max(1, Number(set.weigh_in_interval_days || 3));
+    const due = on
+      ? window.FreshReminders.weighDay(D.today, { ...c, start: c.start || D.today }, last, interval)
+      : dayDiff(D.today, last) >= 7;
+    if (!due) return null;
+    const at = String(set.weigh_in_reminder_time || "08:00").slice(0, 5);
+    return {
+      ...base,
+      title: "Tartıl",
+      why: last ? `Son: ${kg(rows[0].weight_kg)} · ${agoText(dayDiff(D.today, last))}` : `Saat ${at}`,
+      done: false,
+      rank: on && nowMin() < toMin(at) - 30 ? 2 : on ? 0 : 1,
+    };
   }
 
   function render() {
@@ -261,12 +356,14 @@
     card.classList.remove("hidden");
     const ufuk = isUfuk();
     card.classList.remove("is-compact");
-    const renderStep = (s, i) => s.open === "readiness" ? `<div class="ts-step${s.done ? " is-done" : ""}">
+    // Kapalı kartta yalnız bu adım görünür: 0 saati gelen takip · 1 öneri · 2 günün ilerisindeki takip · 3 akşam işi
+    const focus = steps.map((s, i) => i).filter((i) => !steps[i].done).sort((a, b) => (steps[a].rank ?? 1) - (steps[b].rank ?? 1) || a - b)[0];
+    const renderStep = (s, i) => s.open === "readiness" ? `<div class="ts-step${s.done ? " is-done" : ""}${i === focus ? " is-focus" : ""}">
             <button type="button" class="ts-body ts-rest" data-ts-open="${i}">
               <strong>Dinlen</strong><span class="plan-dose">Hazırlık puanını incele ›</span>
             </button>
             ${s.add ? '<button type="button" class="ts-add" data-ts-add>Saatsiz antrenman ekle</button>' : ""}
-          </div>` : `<div class="ts-step${s.done ? " is-done" : s.partial ? " is-partial" : ""}${s.doses || s.add ? " ts-step--group" : ""}">
+          </div>` : `<div class="ts-step${s.done ? " is-done" : s.partial ? " is-partial" : ""}${i === focus ? " is-focus" : ""}${s.doses || s.add ? " ts-step--group" : ""}">
             <button type="button" class="ts-check" data-ts-check="${i}" aria-pressed="${s.done}" aria-label="${esc(s.title)}: ${s.done ? "tamamlandı" : s.partial ? "kısmen tamamlandı" : "tamamlandı olarak işaretle"}"${s.auto && !s.med ? " disabled" : ""}>${TICK}</button>
             <button type="button" class="ts-body" data-ts-open="${i}">
               <strong>${esc(s.title)}</strong>
@@ -284,7 +381,7 @@
                 ? `<div class="ts-doses">${s.doses
                     .slice(0, 4)
                     .map(
-                      (d, j) => `<div class="ts-dose">
+                      (d, j) => `<div class="ts-dose${d.later ? " is-later" : ""}">
                   <button type="button" class="ts-check" data-ts-dose="${i}:${j}" aria-pressed="false" aria-label="${esc(d.name)} ${esc(d.slot)}: alındı olarak işaretle">${TICK}</button>
                   <span class="ts-dose-name">${esc(d.name)}</span>
                   <span class="ts-dose-meta mono">${esc([d.dose, d.slot].filter(Boolean).join(" · "))}</span>
@@ -309,11 +406,10 @@
       const doneDrawerList = `<div class="ufuk-ts-done-list"${doneDrawerOpen ? "" : " hidden"}>${doneIdx.map((i) => renderStep(steps[i], i)).join("")}${hasUndoable ? '<small class="ufuk-ts-done-hint">Elle işaretlenen adımlara dokunarak geri alabilirsin.</small>' : ""}</div>`;
       if (allDone) {
         card.innerHTML = `<div class="ufuk-ts-celebrate">
-            <span class="ufuk-ts-celebrate-ico" aria-hidden="true">${TICK}</span>
-            <span class="ufuk-ts-celebrate-body"><strong>Bugünün ${steps.length} adımı tamamlandı</strong><small>${esc(doneNames)}</small></span>
+            <span class="ufuk-ts-done-tick" aria-hidden="true">${TICK}</span>
+            <span class="ufuk-ts-celebrate-body"><strong>Planın tamam</strong><small>${esc(doneNames)}</small></span>
             <button type="button" class="ufuk-ts-done-act" data-plan="done" aria-expanded="${doneDrawerOpen}">${doneDrawerOpen ? "Gizle ⌃" : "Gör ⌄"}</button>
           </div>
-          <div class="ufuk-ts-prog is-full" aria-hidden="true"><i style="width:100%"></i></div>
           ${doneDrawerOpen ? `<div class="ufuk-ts-done is-open is-all">${doneDrawerList}</div>` : ""}
           <div class="plan-tools">
             ${available ? `<button type="button" data-plan="finding" aria-controls="home-finding-card" aria-expanded="${card.classList.contains("finding-open")}">Bulgu</button>` : ""}
@@ -336,7 +432,10 @@
           <span class="ufuk-ts-pill">${String(doneN).replace(".", ",")} / ${steps.length} tamam</span>
         </div>
         <div class="ufuk-ts-prog" aria-hidden="true"><i style="width:${pct}%"></i></div>
-        ${pendingIdx.map((i) => renderStep(steps[i], i)).join("")}
+        ${[["Bugünün önerisi", false], ["Takiplerin", true]].map(([label, track]) => {
+          const idx = pendingIdx.filter((i) => Boolean(steps[i].track) === track);
+          return idx.length ? `<div class="plan-sec">${label}</div>${idx.map((i) => renderStep(steps[i], i)).join("")}` : "";
+        }).join("")}
         ${doneBlock}
         <div class="plan-tools">
           <button type="button" data-plan="list" aria-expanded="${full}">${full ? "Küçült" : `Planım · ${String(doneN).replace(".", ",")}/${steps.length}`}</button>
@@ -344,10 +443,10 @@
           ${window.VitalArcPlan.can("daily_ai") ? '<button type="button" data-plan="ai">YZ özeti</button>' : ""}
         </div>`;
       if (!full && pendingIdx.length) {
-        const index = pendingIdx[0];
-        const label = { train: "Antrenman", meds: "İlaçlar", bp: "Ölçüm ekle" }[steps[index]?.open];
+        const index = focus;
+        const label = { train: "Antrenman", meds: "İlaçlar", bp: "Ölçüm ekle", scale: "Kilo ekle" }[steps[index]?.open];
         if (label) {
-          card.querySelector(".ts-step")?.insertAdjacentHTML("beforeend",
+          card.querySelector(".ts-step.is-focus")?.insertAdjacentHTML("beforeend",
             `<button type="button" class="ufuk-action" data-ts-open="${index}">${label} ›</button>`);
         }
       }
@@ -441,6 +540,9 @@
         window.openQuickAddSheet?.();
         window.quickAdd?.("bp");
       }
+    } else if (s.open === "scale") {
+      if (s.done) window.openHealthSection?.("body");
+      else window.openManualScaleModal?.();
     } else {
       onCheck(i);
     }

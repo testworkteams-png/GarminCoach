@@ -128,7 +128,7 @@
     let bpSkippedForPlan = false;
     if (p.bp_on) {
       const plan = window.VitalArcBpDoctor?.loadPlan?.();
-      const planStart = plan?.start ? Date.parse(`${plan.start}T00:00:00`) : 0;
+      const planStart = plan?.start && !plan.remote ? Date.parse(`${plan.start}T00:00:00`) : 0;
       const planEnd = planStart ? planStart + 7 * 86400000 : 0;
       const done = measuredSlots();
       let n = 0;
@@ -223,7 +223,98 @@
     el.classList.toggle("hidden", !txt);
   }
 
-  function onFormChange() {
+  // ---- Takip takvimi (v528) ----
+  // "Bugünün planı" kartı her cihazda aynı takvimi göstersin diye doktor ölçüm planı, tansiyon ve tartı günleri
+  // athlete_settings.notif_prefs.care içinde de tutulur: { plan|bp|scale: { at, v } }, parça başına yeni olan geçerlidir.
+  // Bildirimler cihaza bağlı kalır: başka cihazdan gelen doktor planı `remote` işaretlidir, bu telefonda alarm kurmaz.
+  const CARE_PARTS = ["plan", "bp", "scale"];
+  const careKey = () => `vitalarc_care_${uid()}`;
+  const freshPrefs = () => {
+    try {
+      return JSON.parse(localStorage.getItem(`va_fresh_reminders_${uid()}`) || "{}") || {};
+    } catch (_) {
+      return {};
+    }
+  };
+  function careStore() {
+    try {
+      return JSON.parse(localStorage.getItem(careKey()) || "{}") || {};
+    } catch (_) {
+      return {};
+    }
+  }
+  function newerCare(a, b) {
+    const out = {};
+    CARE_PARTS.forEach((k) => {
+      const x = a?.[k];
+      const y = b?.[k];
+      const v = (Number(y?.at) || 0) > (Number(x?.at) || 0) ? y : x;
+      if (v) out[k] = v;
+    });
+    return out;
+  }
+  function localCare(part) {
+    const f = freshPrefs();
+    if (part === "plan") {
+      const p = window.VitalArcBpDoctor?.loadPlan?.();
+      return p ? { start: p.start, m: p.m, e: p.e, created: p.created } : null;
+    }
+    if (part === "bp") {
+      const p = load();
+      return { on: p.bp_on, m: p.bp_m, e: p.bp_e, days: p.bp_days, interval: Number(f.interval) || 0, anchor: f.anchor || null };
+    }
+    return { scale: f.scale || "auto", period: f.period || "3", start: f.start || null, days: Array.isArray(f.days) ? f.days : [1, 3, 5] };
+  }
+  function care() {
+    const c = newerCare(careStore(), deps.getSettings?.()?.notif_prefs?.care);
+    return Object.fromEntries(CARE_PARTS.map((k) => [k, c[k] ? c[k].v : localCare(k)]));
+  }
+
+  let _carePush = Promise.resolve();
+  function pushCare() {
+    const id = uid();
+    if (!id || !deps.sb) return _carePush;
+    _carePush = _carePush
+      .then(async () => {
+        if (uid() !== id) return;
+        const table = () => deps.sb.from("athlete_settings");
+        // Başka cihazın tercihleri ezilmesin diye yazmadan önce güncel satır okunur.
+        const { data, error } = await table().select("notif_prefs").eq("user_id", id).maybeSingle();
+        if (error || !data || uid() !== id) return;
+        const next = { ...(data.notif_prefs || {}), care: newerCare(careStore(), data.notif_prefs?.care) };
+        const res = await table().update({ notif_prefs: next }).eq("user_id", id);
+        const s = deps.getSettings?.();
+        if (!res.error && s && uid() === id) s.notif_prefs = next;
+      })
+      .catch(() => {}); // yazılamazsa sonraki açılışta yeniden denenir (yerel kayıt daha yeni)
+    return _carePush;
+  }
+  function saveCare(part) {
+    if (!uid()) return _carePush;
+    try {
+      localStorage.setItem(careKey(), JSON.stringify({ ...careStore(), [part]: { at: Date.now(), v: localCare(part) } }));
+    } catch (_) {}
+    window.VitalArcTodaySteps?.render?.();
+    return pushCare();
+  }
+  function syncCare() {
+    if (!uid()) return;
+    const mine = careStore();
+    const server = deps.getSettings?.()?.notif_prefs?.care || {};
+    const set = { plan: Boolean(localCare("plan")), bp: load().bp_on, scale: localCare("scale").scale !== "auto" };
+    CARE_PARTS.forEach((k) => {
+      if (!mine[k] && !server[k] && set[k]) mine[k] = { at: Date.now(), v: localCare(k) }; // önceki sürümden kalan yerel ayar
+    });
+    const merged = newerCare(mine, server);
+    if (merged.plan && merged.plan !== mine.plan) window.VitalArcBpDoctor?.adoptPlan?.(merged.plan.v);
+    try {
+      localStorage.setItem(careKey(), JSON.stringify(merged));
+    } catch (_) {}
+    if (CARE_PARTS.some((k) => (merged[k]?.at || 0) > (server[k]?.at || 0))) pushCare();
+    window.VitalArcTodaySteps?.render?.();
+  }
+
+  function onFormChange(field) {
     const v = (id) => document.getElementById(id);
     const p = {
       ...load(),
@@ -235,6 +326,7 @@
       bed_time: v("inp-bed-time")?.value || DEFAULTS.bed_time,
     };
     save(p);
+    if (String(field?.id || "").includes("bp-")) saveCare("bp");
     renderForm();
     sync();
   }
@@ -263,7 +355,7 @@
   }
 
   document.addEventListener("change", (ev) => {
-    if (ev.target?.closest?.("[data-rem-field]")) onFormChange();
+    if (ev.target?.closest?.("[data-rem-field]")) onFormChange(ev.target);
     else if (ev.target?.matches?.("[data-notif-pref]")) onNotifPrefChange(ev.target);
   });
 
@@ -271,9 +363,10 @@
     Object.assign(deps, next || {});
     renderForm();
     renderNotifPrefs();
+    syncCare();
     sync();
   }
 
   const notifPref = (key) => deps.getSettings?.()?.notif_prefs?.[key] !== false;
-  window.VitalArcReminders = { init, sync, cancelAll, renderForm, load, notifPref };
+  window.VitalArcReminders = { init, sync, cancelAll, renderForm, load, notifPref, care, saveCare };
 })();

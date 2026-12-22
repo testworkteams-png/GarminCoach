@@ -38,6 +38,17 @@
     } catch (_) {}
   }
 
+  // v528 — Başka cihazda başlatılan ya da bitirilen plan: burada görünür, bu telefonda alarm kurmaz (`remote`).
+  function adoptPlan(p) {
+    if (p) {
+      savePlan({ ...p, remote: true });
+    } else {
+      savePlan(null);
+      cancelReminders();
+    }
+    render();
+  }
+
   // ---- Tarih yardımcıları (Europe/Istanbul) ----
   function parts(ms) {
     return C().istParts ? C().istParts(ms) : (() => {
@@ -259,6 +270,7 @@
     const e = tm("bpdoc-e", "21:00");
     const plan = { start: dayKey(Date.now()), m, e, created: new Date().toISOString() };
     savePlan(plan);
+    window.VitalArcReminders?.saveCare?.("plan");
     const r = await scheduleReminders(plan);
     C().closeSheet?.();
     C().openDetail("bp", true);
@@ -273,6 +285,7 @@
   async function stopPlan(clear) {
     await cancelReminders();
     savePlan(null);
+    window.VitalArcReminders?.saveCare?.("plan");
     if (window.VitalArcFresh?.active()) FreshReminders.sync();
     render();
     if (!clear) C().toast?.("Ölçüm planı bitirildi");
@@ -1047,5 +1060,5 @@
     else if (act === "how") openHow();
   });
 
-  window.VitalArcBpDoctor = { openPeriodPicker, scheduleReminders, render, buildReportData, periodCount, drawReport, jpegPdf, slotOf, loadPlan };
+  window.VitalArcBpDoctor = { openPeriodPicker, scheduleReminders, render, buildReportData, periodCount, drawReport, jpegPdf, slotOf, loadPlan, adoptPlan };
 })();

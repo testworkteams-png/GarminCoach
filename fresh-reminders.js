@@ -99,7 +99,7 @@ window.FreshReminders = (() => {
       const ms = at(day,time);
       if (Number.isFinite(ms)) result.push({kind,time,ms,label,id,key:JSON.stringify([kind,ms,id,version])});
     };
-    const inPlan = plan && day>=plan.start && day<shiftIsoDate(plan.start,7);
+    const inPlan = plan && !plan.remote && day>=plan.start && day<shiftIsoDate(plan.start,7);
     const regular = Number(p.interval) ? (Date.parse(day)-Date.parse(p.anchor))/86400000 % Number(p.interval) === 0 :
       bp.bp_days!=="3pw" || [1,3,5].includes(new Date(day).getUTCDay());
     if (!state.bpLoadError && (inPlan || bp.bp_on && regular)) {
@@ -312,6 +312,7 @@ window.FreshReminders = (() => {
       if (getIstanbulIsoForDate(p.later)!==today()) return render();
     } else return;
     localStorage.setItem(storage(),JSON.stringify(p));
+    if (btn.dataset.weekday!=null) VitalArcReminders.saveCare("scale");
     sync();
   }
   function onChange(ev) {
@@ -329,6 +330,8 @@ window.FreshReminders = (() => {
     } else if (ev.target.id==="fr-time") delete p.later;
     if (ev.target.id==="fr-interval") p.anchor=today();
     localStorage.setItem(storage(),JSON.stringify(p));
+    if (ev.target.id==="fr-interval") VitalArcReminders.saveCare("bp");
+    if (["fr-scale","fr-period","fr-start"].includes(ev.target.id)) VitalArcReminders.saveCare("scale");
     sync();
   }
   medRepeat.addEventListener("change",()=>{
@@ -429,7 +432,7 @@ window.FreshReminders = (() => {
     GarminMeds.syncReminders();
     GarminBodyScale.syncWeighInReminder();
     const plan = VitalArcBpDoctor.loadPlan();
-    if (plan) VitalArcBpDoctor.scheduleReminders(plan);
+    if (plan && !plan.remote) VitalArcBpDoctor.scheduleReminders(plan);
   }
-  return {sync,reset,changeFamily,inbox,route,groups};
+  return {sync,reset,changeFamily,inbox,route,groups,weighDay};
 })();

@@ -7,7 +7,7 @@
   // Hazırlık kartı her zaman görünür (ana sayfanın çekirdeği); diğerleri gizlenebilir.
   const SECTIONS = [
     { key: "readiness", id: "home-readiness-hero", label: "Günlük hazırlık", locked: true },
-    { key: "steps", id: "home-today-steps", label: "Bugün için 3 adım" },
+    { key: "steps", id: "home-today-steps", label: "Bugünün planı" },
     { key: "finding", id: "home-finding-card", label: "Bugünün bulgusu" },
     { key: "goal", id: "home-goal-card", label: "Hedefim" },
     { key: "biometrics", id: "home-bars-card", label: "Biyometri" },

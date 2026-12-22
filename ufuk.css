@@ -534,13 +534,20 @@ html[data-ufuk] #tab-dashboard #home-vitals-strip .fresh-track { height:7px; }
 html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile[data-vital="today_live"] small { font-size:.8rem; }
 html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile-sub { order:4; color:var(--sea-muted); }
 html[data-ufuk] #tab-dashboard #home-today-steps { background:var(--sea-card); border-radius:19px; }
-html[data-ufuk] #home-today-steps:not(.plan-open) .ts-step:not(.is-done) ~ .ts-step { display:none; }
+/* v528 — Kapalı kart tek adım: bölüm başlıkları ve diğer adımlar yalnız açılınca görünür. */
+html[data-ufuk] #home-today-steps:not(.plan-open) :is(.ts-step:not(.is-focus,.is-done),.plan-sec) { display:none; }
+html[data-ufuk] #home-today-steps:not(.plan-open) .ts-body > .plan-dose { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* İlaç adımında alt yazı (saat, doz) var; kart büyümesin diye "Sırada" satırı yazılmaz. */
+html[data-ufuk] #home-today-steps:not(.plan-open) .ts-step.is-focus .ts-body:has(> .plan-dose)::before { display:none; }
+html[data-ufuk] #home-today-steps .plan-sec { padding:10px 0 0; font:600 .76rem/1.3 var(--font-display); color:var(--sea-muted); }
+html[data-ufuk] #home-today-steps .plan-sec + .ts-step { border-top:0; }
+html[data-ufuk] #home-today-steps .ts-dose.is-later .ts-dose-name { color:var(--sea-muted); }
 html[data-ufuk] #home-today-steps:not(.plan-open) .ts-step:not(.is-done) .ts-body::before {
   content:"Sırada"; color:var(--sea-accent); font-size:.79rem; font-weight:600;
 }
 html[data-ufuk] #home-today-steps .plan-tools { border-top:1px solid var(--sea-line); margin-top:5px; }
 /* Ufuk · Bugünün planı (122 & 123: bekleyenler önde + katlanır tamamlananlar + 3/3 kartı) */
-html[data-family="fresh"][data-ufuk] #home-today-steps:not(.plan-open) :is(.ufuk-ts-head,.ufuk-ts-prog:not(.is-full),.ufuk-ts-done:not(.is-all)) {
+html[data-family="fresh"][data-ufuk] #home-today-steps:not(.plan-open) :is(.ufuk-ts-head,.ufuk-ts-prog,.ufuk-ts-done:not(.is-all)) {
   display: none;
 }
 html[data-family="fresh"][data-ufuk] #home-today-steps .ufuk-ts-head {
@@ -619,13 +626,8 @@ html[data-family="fresh"][data-ufuk] #home-today-steps .ufuk-ts-done-hint {
   display: block; padding-top: 4px; color: var(--sea-muted); font: 400 .68rem/1.3 var(--font-display);
 }
 html[data-family="fresh"][data-ufuk] #home-today-steps .ufuk-ts-celebrate {
-  display: flex; align-items: center; gap: 12px; padding: 8px 0 6px;
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 2px 0;
 }
-html[data-family="fresh"][data-ufuk] #home-today-steps .ufuk-ts-celebrate-ico {
-  width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center;
-  background: var(--sea-mint); color: var(--sea-accent);
-}
-html[data-family="fresh"][data-ufuk] #home-today-steps .ufuk-ts-celebrate-ico svg { width: 18px; height: 18px; }
 html[data-family="fresh"][data-ufuk] #home-today-steps .ufuk-ts-celebrate-body {
   flex: 1; min-width: 0; display: grid; gap: 1px;
 }
@@ -634,6 +636,7 @@ html[data-family="fresh"][data-ufuk] #home-today-steps .ufuk-ts-celebrate-body s
 }
 html[data-family="fresh"][data-ufuk] #home-today-steps .ufuk-ts-celebrate-body small {
   font: 400 .74rem/1.3 var(--font-display); color: var(--sea-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 html[data-family="fresh"][data-ufuk] #home-today-steps .plan-tools button {
   font: 500 .82rem/1.2 var(--font-display); color: var(--sea-accent); border-radius: 10px;

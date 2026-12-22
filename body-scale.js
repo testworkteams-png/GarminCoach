@@ -1233,6 +1233,7 @@
 
     renderAll();
     syncWeighInReminder();
+    window.VitalArcTodaySteps?.render?.(); // v528 — tartı adımı
   }
 
   async function consumeSharedScaleImageIfAny() {
@@ -1629,6 +1630,7 @@
       weigh_in_reminder_time: nextSettings.weigh_in_reminder_time,
     };
     renderScaleSettings();
+    window.VitalArcTodaySteps?.render?.();
 
     try {
       const { error } = await moduleState.sbClient

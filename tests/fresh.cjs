@@ -491,13 +491,18 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       find('[data-plan="finding"]').click();
       check(find("#home-finding-card").offsetHeight, "Bulgu açıldı");
       find('[data-plan="finding"]').click();
-      const water = [...document.querySelectorAll(".ts-step")].find(el => el.textContent.includes("Gün boyunca su iç"));
-      water.querySelector(".ts-check").click();
+      const vitals = window.getHealthHubVitals;
+      window.getHealthHubVitals = () => ({ ...vitals(), sleepScore: 60 });
+      VitalArcTodaySteps.render();
+      const early = [...document.querySelectorAll(".ts-step")].find(el => el.textContent.includes("Bu akşam erken yat"));
+      early.querySelector(".ts-check").click();
       check(!find(".ts-step.is-done").offsetHeight, "Tamamlanan görev gizlendi");
       find('[data-plan="list"]').click();
       check(find(".ts-step.is-done").offsetHeight, "Planım tamamlananı gösterdi");
       find(".ts-step.is-done .ts-check").click();
       find('[data-plan="list"]').click();
+      window.getHealthHubVitals = vitals;
+      VitalArcTodaySteps.render();
       state.biometrics = prior.slice(1);
       renderDashboard();
       check(find("#fresh-measures").textContent === "Dünkü ölçümler" && !find("#fresh-connect").hidden, "Gecikmiş veri");
@@ -1183,6 +1188,8 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         const origRenderDash = () => VitalArcTodaySteps.render();
         const waterKey = `va_ts:${state.auth.userId || "anon"}:${getIstanbulTodayIso()}`;
         const savedWater = localStorage.getItem(waterKey);
+        const savedVitals = window.getHealthHubVitals;
+        window.getHealthHubVitals = () => ({ ...savedVitals(), sleepScore: 60 });
         try {
           stepCard.classList.remove("plan-open");
           origRenderDash();
@@ -1191,8 +1198,8 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           check(stepCard.classList.contains("plan-open"), "v427 plan açıldı");
           check(document.activeElement !== stepCard.querySelector('[data-plan="list"]'), "v427 fare tıklamasında odak kutusu yok");
           check(stepCard.querySelector(".ufuk-ts-title")?.textContent === "Bugünün planı", "v427 Ufuk başlığı");
-          const waterRow = [...stepCard.querySelectorAll(".ts-step")].find((el) => el.textContent.includes("Gün boyunca su iç"));
-          if (waterRow) {
+          const waterRow = [...stepCard.querySelectorAll(".ts-step")].find((el) => el.textContent.includes("Bu akşam erken yat"));
+          {
             waterRow.querySelector(".ts-check").click();
             const toggle = stepCard.querySelector(".ufuk-ts-done-toggle");
             const drawer = stepCard.querySelector(".ufuk-ts-done-list");
@@ -1214,11 +1221,145 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           origRenderDash();
           check(!stepCard.querySelector(".ufuk-ts-done, .ufuk-ts-celebrate"), "v427 Fresh ayrı");
         } finally {
+          window.getHealthHubVitals = savedVitals;
           if (savedWater == null) localStorage.removeItem(waterKey);
           else localStorage.setItem(waterKey, savedWater);
           stepCard.classList.remove("plan-open");
           origRenderDash();
         }
+        // v528 · İki bölümlü plan: takip kuralları, sıradaki adım ve kapalı kart yüksekliği
+        document.querySelector('#fresh-picker [data-family="ufuk"]').click();
+        await (async () => {
+          const day = getIstanbulTodayIso();
+          const saved = {
+            now: Date.now, meds: GarminMeds.todaySlots, logs: VitalArcCardio.getBpLogs, care: VitalArcReminders.care,
+            recs: GarminBodyScale.getRecords, set: GarminBodyScale.reminderSettings, data: window.getTodayStepsData, vit: window.getHealthHubVitals, err: state.bpLoadError,
+          };
+          const at = (d, t) => new Date(`${d}T${t}:00+03:00`).toISOString();
+          const ago = (n) => shiftIsoDate(day, -n);
+          let logs = [], recs = [], slots = [], care = {}, set = { weigh_in_reminder_enabled: false }, extra = {};
+          const clock = (t) => { const ms = Date.parse(at(day, t)); Date.now = () => ms; };
+          const rows = (sel = ".ts-step") => [...stepCard.querySelectorAll(sel)].map((el) => el.textContent.replace(/\s+/g, " "));
+          const show = (t, open = true) => { clock(t); stepCard.classList.toggle("plan-open", open); VitalArcTodaySteps.render(); return rows().join(" | "); };
+          const bp = (n, t) => ({ measured_at: at(ago(n), t), systolic: 118, diastolic: 76 });
+          const med = (name, slot, taken = false) => ({ med: { id: name, name, dose: "1 tablet" }, slot, taken });
+          try {
+            state.bpLoadError = false;
+            GarminMeds.todaySlots = () => slots;
+            VitalArcCardio.getBpLogs = () => logs;
+            VitalArcReminders.care = () => care;
+            GarminBodyScale.getRecords = () => recs;
+            GarminBodyScale.reminderSettings = () => set;
+            window.getTodayStepsData = () => ({ ...saved.data(), today: day, readiness: 82, activityMinToday: 0, activityToday: false, bestWalk: null, ...extra });
+            window.getHealthHubVitals = () => ({ sleepScore: 85 });
+
+            const alone = show("10:00");
+            check(rows().length === 1 && !/su iç|ansiyon|Tartıl/.test(alone), "v528 takip yoksa yalnız öneri: " + alone);
+            logs = [bp(40, "09:00")];
+            check(!/ansiyon/.test(show("10:00")), "v528 tek eski ölçüm adım çıkarmaz");
+            logs = [bp(3, "09:00"), bp(8, "09:00")];
+            check(!/ansiyon/.test(show("10:00")), "v528 3 gün önce ölçen beklemede");
+            logs = [bp(4, "09:00"), bp(8, "09:00")];
+            check(/Son ölçüm 4 gün önce/.test(show("10:00")), "v528 düzenli ölçüm 4 günde bir");
+            care = { bp: { on: true, days: "daily", m: "08:00", e: "21:00" } };
+            check(/Sabah tansiyonunu ölç/.test(show("08:00")) && /Akşam tansiyonunu ölç.*21:00/.test(show("13:00")), "v528 hatırlatma dilimleri");
+            care = { plan: { start: ago(2), m: "07:30", e: "21:00" }, bp: { on: false } };
+            logs = [bp(0, "07:40")];
+            check(/Sabah tansiyonunu ölç.*Doktor planı 3\/7 · 1\/2 ölçüm/.test(show("08:00")), "v528 doktor planı ikinci ölçümü bekler");
+            logs = [bp(0, "21:02"), bp(0, "21:00"), bp(0, "07:41"), bp(0, "07:40")];
+            check(/Tansiyon bugün ölçüldü/.test(show("22:00")), "v528 doktor planı günü tamam");
+            care = { plan: { start: ago(7), m: "07:30", e: "21:00" } }; logs = [];
+            check(!/ansiyon/.test(show("08:00")), "v528 biten plan adım çıkarmaz");
+
+            slots = [med("Örnek A", "08:00"), med("Örnek B", "21:00")];
+            check(/08:00 dozu işaretlenmedi · 1 doz sonra/.test(show("12:00")) && !/Örnek A al/.test(show("12:00")), "v528 geçen doz nötr");
+            check(stepCard.querySelectorAll(".ts-dose.is-later").length === 1, "v528 sonraki doz ayrı");
+            check(/Örnek A al/.test(show("08:05")), "v528 saati gelen doz");
+
+            set = { weigh_in_reminder_enabled: true, weigh_in_interval_days: 3, weigh_in_reminder_time: "08:00" };
+            recs = [{ weight_kg: 70.4, measured_at: at(ago(3), "08:00") }];
+            check(/Tartıl.*70,4 kg · 3 gün önce/.test(show("09:00")), "v528 tartı günü");
+            recs = [{ weight_kg: 70.4, measured_at: at(ago(2), "08:00") }];
+            check(!/Tartıl/.test(show("09:00")), "v528 tartı günü değil");
+            care = { scale: { scale: "days", days: [new Date(day).getUTCDay()], start: ago(9) } };
+            check(/Tartıl/.test(show("09:00")), "v528 haftanın günü takvimi");
+            recs = [{ weight_kg: 70, measured_at: at(day, "08:00") }, ...recs];
+            check(/Bugün tartıldın.*70,0 kg · öncekine göre −0,4 kg/.test(show("09:00")), "v528 tartı kendiliğinden tamam");
+            set = { weigh_in_reminder_enabled: false }; care = {};
+            recs = [7, 14, 21].map((n) => ({ weight_kg: 70, measured_at: at(ago(n), "08:00") }));
+            check(/Tartıl/.test(show("09:00")), "v528 düzenli tartılan haftada bir");
+            recs = recs.slice(0, 2);
+            check(!/Tartıl/.test(show("09:00")), "v528 ara sıra tartılana adım yok");
+
+            show("12:00");
+            check([...stepCard.querySelectorAll(".plan-sec")].map((e) => e.textContent).join() === "Bugünün önerisi,Takiplerin", "v528 iki bölüm");
+            const visible = () => [...stepCard.querySelectorAll(".ts-step,.plan-sec")].filter((e) => e.offsetHeight);
+            show("12:00", false);
+            check(visible().length === 1 && /Örnek/.test(visible()[0].textContent), "v528 kapalı kartta saati gelen doz");
+            const closed = stepCard.offsetHeight;
+            const oneLine = stepCard.querySelector(".is-focus .plan-dose");
+            check(oneLine.offsetHeight <= 24, "v528 kapalı kartta alt yazı tek satır");
+            slots = [med("Örnek A", "08:00"), med("Örnek C", "12:00"), med("Örnek D", "12:00"), med("Örnek B", "21:00")];
+            show("12:00", false);
+            check(stepCard.offsetHeight <= closed, `v528 çok dozda kapalı kart büyümez ${stepCard.offsetHeight}/${closed}`);
+            slots = [med("Örnek B", "21:00")];
+            show("12:00", false);
+            check(visible().length === 1 && !/Örnek/.test(visible()[0].textContent), "v528 kapalı kartta öneri ileri dozdan önce");
+            check(closed <= stepCard.offsetHeight, `v528 ilaç adımı kapalı kartı büyütmez ${closed}/${stepCard.offsetHeight}`);
+            slots = [med("Örnek B", "21:00", true)];
+            extra = { activityMinToday: 60, activityToday: true };
+            show("22:30", false);
+            check(stepCard.querySelector(".ufuk-ts-celebrate") && !stepCard.querySelector(".ufuk-ts-prog"), "v528 tamamlanan kart sade");
+            check(stepCard.offsetHeight <= closed, `v528 tamamlanan kart kapalı karttan yüksek değil ${stepCard.offsetHeight}/${closed}`);
+          } finally {
+            Date.now = saved.now;
+            GarminMeds.todaySlots = saved.meds; VitalArcCardio.getBpLogs = saved.logs; VitalArcReminders.care = saved.care;
+            GarminBodyScale.getRecords = saved.recs; GarminBodyScale.reminderSettings = saved.set;
+            window.getTodayStepsData = saved.data; window.getHealthHubVitals = saved.vit; state.bpLoadError = saved.err;
+            stepCard.classList.remove("plan-open");
+            VitalArcTodaySteps.render();
+          }
+        })();
+        // v528 · Takip takvimi eşitlemesi: yeni olan geçerli, başka cihazın tercihleri korunur, gelen plan alarm kurmaz
+        await (async () => {
+          const uid = state.auth.userId;
+          const keys = [`vitalarc_care_${uid}`, `vitalarc_bp_plan_${uid}`, `vitalarc_reminders_${uid}`, `va_fresh_reminders_${uid}`];
+          const kept = keys.map((k) => localStorage.getItem(k));
+          const from = sb.from, prefs = state.settings.notif_prefs, getAuth = VitalArcCardio.getAuth;
+          let row = { notif_prefs: { workout: false } };
+          sb.from = () => ({
+            select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: structuredClone(row), error: null }) }) }),
+            update: (v) => ({ eq: async () => { row = { ...row, ...structuredClone(v) }; return { error: null }; } }),
+          });
+          const deps = { sb, getAuth: () => state.auth, getSettings: () => state.settings, getBiometrics: () => state.biometrics, todayIso: getIstanbulTodayIso, toast: () => {} };
+          const settle = () => new Promise((r) => setTimeout(r, 30));
+          VitalArcCardio.getAuth = () => state.auth;
+          try {
+            keys.forEach((k) => localStorage.removeItem(k));
+            localStorage.setItem(keys[1], JSON.stringify({ start: getIstanbulTodayIso(), m: "07:30", e: "21:00", created: "x" }));
+            state.settings.notif_prefs = {};
+            VitalArcReminders.init(deps);
+            await settle();
+            check(row.notif_prefs.care?.plan?.v?.m === "07:30" && row.notif_prefs.workout === false, "v528 yerel plan hesaba yazıldı, tercih korundu");
+            // İkinci cihaz: yerel kayıt yok, plan hesaptan gelir
+            keys.forEach((k) => localStorage.removeItem(k));
+            state.settings.notif_prefs = structuredClone(row.notif_prefs);
+            VitalArcReminders.init(deps);
+            await settle();
+            check(VitalArcBpDoctor.loadPlan()?.remote === true && VitalArcReminders.care().plan.m === "07:30", "v528 ikinci cihaz planı gördü");
+            check(!FreshReminders.groups(Date.now()).some((g) => g.extra.type === "FRESH_BP"), "v528 ikinci cihazda yeni alarm yok");
+            // Plan ikinci cihazda bitirildi: birinci cihazda da kalkar
+            row.notif_prefs.care.plan = { at: Date.now() + 1000, v: null };
+            state.settings.notif_prefs = structuredClone(row.notif_prefs);
+            VitalArcReminders.init(deps);
+            await settle();
+            check(!VitalArcBpDoctor.loadPlan() && VitalArcReminders.care().plan === null, "v528 biten plan her cihazda kalktı");
+          } finally {
+            sb.from = from; state.settings.notif_prefs = prefs; VitalArcCardio.getAuth = getAuth;
+            keys.forEach((k, i) => kept[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, kept[i]));
+            VitalArcTodaySteps.render();
+          }
+        })();
         // v434 · Horizon Faz C: F306 stres dağılımı ve F113 mini çubuklar
         document.querySelector('#fresh-picker [data-family="ufuk"]').click();
         const savedActs = state.activities;

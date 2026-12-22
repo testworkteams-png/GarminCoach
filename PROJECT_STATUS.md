@@ -18,6 +18,11 @@
 - **Beta v513 (22 Aralık, `staging` `b41122d`; canlı v486) · İlaç simgesi** — Sağlık sekmesindeki "İlaç ve takviye" tanımlı simgesi olmadığı için yedek kalp atışı çizgisini gösteriyordu; `fresh.js` `icons.meds` hap olarak eklendi.
 - **Beta v514 (22 Aralık, `staging` `4eb0975`; canlı v486) · Tek simge listesi** — Aynı ölçüm her sayfada aynı simgeyi kullanır; kaynak yalnız `fresh.js` `icons` (yeni: `resp`). Bağlanan yerler: "Tümü" listesi (`renderDashIcon`), Ekle penceresi ve adım hedefi (`data-me-icon`), radarın geçmiş ikazları (`METRIC_ICON`), tansiyon ilişkileri (`bpXIcon`), yıllık rapor ve uyku özeti. Yeni ölçüm simgesi başka dosyaya yazılmaz. Bildirim metinlerindeki emojiler sistem bildirimi olduğu için kaldı.
 - **Beta v515 (22 Aralık, `staging`; canlı v486) · Antrenman sekmesi** — Alt ve yan menüde Antrenman simgesi, EKG ile karışan kalp atışı çizgisi yerine Ekle penceresindeki halter oldu.
+- **v528 (22 Aralık, yerel commit; beta v527, canlı v486) · Bugünün planı iki bölüm** — Açık kartta "Bugünün önerisi" (antrenman + uyku ya da yürüyüş) ve "Takiplerin" (ilaç, tansiyon, kilo; yalnız bugün zamanı gelenler). "Su iç" adımı ve 3 adım sınırı kalktı.
+  - Kurallar `today-steps.js` `medStep` / `bpStep` / `scaleStep`: geçen doz yalnız "işaretlenmedi" yazar; tansiyon doktor planı → hatırlatma günleri → düzenli ölçene 4 günde bir; kilo tartı takvimi → düzenli tartılana haftada bir.
+  - Kapalı kart yalnız sıradaki adımı (`is-focus`, `rank`) gösterir; 384 px'te 94 px (önce 93–111). Tamamlanan kart sadeleşti: 89 px (önce 105), dolu çubuk ve büyük tik yok.
+  - Takvim cihazlar arası: `athlete_settings.notif_prefs.care` = `{ plan|bp|scale: { at, v } }`, yeni olan geçerli (`reminders.js` `care`, `saveCare`, `syncCare`). SQL gerekmedi. Başka cihazdan gelen doktor planı `remote` işaretlidir ve o telefonda alarm kurmaz.
+  - Testler `tests/fresh.cjs` "v528". Bekleyen: `staging`'e gönderim, sahip telefonunda deneme. Sonraki aşamalar: EKG sıklığı ve uyku borcu, ardından geçmiş alışkanlıklar.
 - **Beta v527 (22 Aralık, `staging`; canlı v486) · Özet ekranı durum sözcüğü** — HRV, stres ve SpO₂ özetinde karttaki sözcük (`data-word`) kullanılır; kartında durum sözcüğü olmayan ölçümlerde (adım, nabız, uyku, enerji) yazılmaz. Renk tonu ve ekran okuyucu metni aynı.
 - **Beta v526 (22 Aralık, `staging`; canlı v486) · Ölçüm özet ekranı başlığı** — Başlıkta yalnız ölçüm adı kalır; durum sözcüğü (`.fm-tone`) değerin yanında ve yalnız karttaki güne ait gösterilir. Geri düğmesiyle başlık arasına boşluk eklendi.
 - **Beta v525 (22 Aralık, `staging` `4887aef`; canlı v486) · Zamanlayıcı uyarısı** — Yönetim panelinde zamanlayıcı yalnız son çalışması başarısızsa veya son 24 saatteki çalışmaların en az %5'i hatalıysa kritik sayılır (`admin-panel.js` `cronFailing`). Düzelen tek aksama "Müdahale gerekli" göstermez; hata sayısı Zamanlayıcılar satırında kırmızı olmadan kalır. `cron.job` ve SQL değişmedi. Sahip telefonunda doğrulandı: panel "Tüm sistemler normal" gösteriyor.
@@ -1279,6 +1284,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **22 Aralık 2026 · v528 (yerel)** — Bugünün planı iki bölüm: öneri ve takipler (ilaç, tansiyon, kilo); kapalı ve tamamlanan kart kompakt; takip takvimi cihazlar arası.
 - **22 Aralık 2026 · Beta v527** — Ölçüm özet ekranı karttaki durum sözcüğünü kullanır.
 - **22 Aralık 2026 · Beta v526** — Ölçüm özet ekranının başlığı sadeleşti, durum değerin yanına geçti.
 - **22 Aralık 2026 · Beta v525** — Yönetim panelinde düzelen tek zamanlayıcı aksaması artık kritik uyarı oluşturmaz.
