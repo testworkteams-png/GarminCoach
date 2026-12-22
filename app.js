@@ -1376,21 +1376,25 @@ window.readinessBadges = (bio, scores) => {
   return res;
 };
 
+// Son 7 gecenin uyku borcu ve en geç yatış önerisi (uyku kartı ve Bugünün planı aynı hesabı kullanır).
+function sleepPlan(rows) {
+  const recentSleep = rows.slice(0, 7).filter((d) => Number(d.sleep_seconds || 0) > 0);
+  if (!recentSleep.length) return null;
+  const targetH = getUserGoals().sleepH;
+  const sumH = recentSleep.reduce((s, d) => s + Number(d.sleep_seconds) / 3600, 0);
+  const debtH = Math.max(0, targetH * recentSleep.length - sumH);
+  return { targetH, avgH: sumH / recentSleep.length, debtH, bedtime: debtH >= 4 ? "22:15" : debtH >= 2 ? "22:45" : "23:15" };
+}
+
 function renderSleepDebtAndBedtime(targetId = "sleep-debt-box", variant = "", rows = state.biometrics) {
   const box = document.getElementById(targetId);
   if (!box) return;
-  const recentSleep = rows.slice(0, 7).filter((d) => Number(d.sleep_seconds || 0) > 0);
-  if (!recentSleep.length) {
+  const plan = sleepPlan(rows);
+  if (!plan) {
     box.innerHTML = `<span class="card-sub">Uyku borcu hesabı için veri bekleniyor.</span>`;
     return;
   }
-  const targetH = getUserGoals().sleepH;
-  const avgH = recentSleep.reduce((s, d) => s + Number(d.sleep_seconds) / 3600, 0) / recentSleep.length;
-  const netDebtH = Math.max(
-    0,
-    recentSleep.reduce((s, d) => s + (targetH - Number(d.sleep_seconds) / 3600), 0)
-  );
-  const bedtime = netDebtH >= 4 ? "22:15" : netDebtH >= 2 ? "22:45" : "23:15";
+  const { targetH, avgH, debtH: netDebtH, bedtime } = plan;
   const statusClr = netDebtH >= 4 ? "#f59e0b" : netDebtH >= 2 ? "#38bdf8" : "#34c78a";
   if (variant === "lab") {
     box.innerHTML = `<div><span>Haftalık uyku borcu</span><b class="mono" style="color:${netDebtH >= 2 ? "var(--accent)" : "var(--text)"}">${sleepDurShort(netDebtH*3600)}</b></div>
@@ -8262,8 +8266,20 @@ window.getWorkoutHubData = () => state._wkHub || null;
 window.getTodayStepsData = () => {
   const today = getIstanbulTodayIso();
   const bio = state.biometrics?.[0] || null;
+  const sleep = sleepPlan(state.biometrics || []);
+  // v531 — hareketli günler: gün → antrenman dakikası
+  const dayMin = {};
+  for (const a of state.activities || []) {
+    if (isMindfulActivity(a.activity_type)) continue;
+    const d = getIstanbulIsoForDate(a.start_time_local);
+    if (d) dayMin[d] = (dayMin[d] || 0) + Number(a.duration_seconds || 0) / 60;
+  }
   return {
     today,
+    // v531 — sabah raporu hazır mı (gece verisi kesinleşti), uyku satırı ve bu haftaki hareketli gün sayısı
+    briefed: Boolean(bio?.log_date === today && bio?.ai_daily_brief?.headline),
+    sleep: sleep && { ...sleep, lastH: bio?.log_date === today ? Number(bio.sleep_seconds || 0) / 3600 : 0, fmt: (h) => sleepDurShort(h * 3600) },
+    weekDays: Object.keys(dayMin).filter((d) => d >= getMondayOfWeekIso(today) && d <= today).length,
     readiness: bio?.log_date === today && bio?.readiness_score != null ? Number(bio.readiness_score) : null,
     // v530 — dinlenme günü kuralları: bugünün bağışıklık radarı ve adımı
     radar: bio?.log_date === today ? computeImmunityRadar(state.biometrics, state.activities, state.settings || {}) : null,
@@ -8307,6 +8323,11 @@ window.getTodayStepsData = () => {
         activities: sv && Array.isArray(sv.activities) ? sv.activities : [],
         activeDays14: days(14),
         activeDays28: days(28),
+        // v531 — hareketli günlerin ortanca süresi (en az 3 gün): hedef kişinin gerçekte yaptığından seçilir
+        typicalMin: (() => {
+          const m = Object.keys(dayMin).filter((d) => d < today && d >= shiftIsoDate(today, -28)).map((d) => dayMin[d]).sort((a, b) => a - b);
+          return m.length >= 3 ? m[Math.floor(m.length / 2)] : null;
+        })(),
       };
     })(),
   };

@@ -1,10 +1,11 @@
-/* v226 — Ana Ekran "Bugünün planı". v528'den beri iki bölüm:
- *  - Bugünün önerisi (en fazla 2): antrenman (hazırlık puanı / kas toparlanması), ardından uyku ya da yürüyüş.
+/* v226 — Ana Ekran "Bugünün planı".
+ *  - Bugünün hedefi: günde tek ana hedef (antrenman, yürüyüş ya da dinlenme). Sabah, gece verisi kesinleşince sabitlenir;
+ *    gün içinde yalnız hafifleyebilir. Yanında küçük seçenek vardır, ikisi de tamam sayılır.
  *  - Takiplerin: yalnız bugün zamanı gelenler — ilaç dozları, tansiyon (doktor planı / hatırlatma günleri / düzenli ölçüm),
  *    kilo (tartı takvimi / düzenli tartı). Takvim cihazlar arası ortaktır: VitalArcReminders.care().
- * Kapalı kart tek adım gösterir (`is-focus`): önce saati gelen takip, sonra öneri, sonra günün ilerisindeki takip.
- * Ölçülebilen adımlar kendiliğinden tamamlanır; uyku ve yürüyüş dokunarak işaretlenir, localStorage'da tutulur ve
- * v291'den beri daily_step_outcomes üzerinden cihazlar arası eşitlenir.
+ *  - Uyku görev değildir: sabah dün geceyi, akşam yatış saatini söyleyen, sayıma girmeyen bir satırdır.
+ * Kapalı kart tek adım gösterir (`is-focus`): önce saati gelen takip, sonra hedef, sonra günün ilerisindeki takip.
+ * Sabitlenen hedef `va_plan:<kullanıcı>` içinde ve daily_step_outcomes.steps[train].plan ile cihazlar arasında tutulur.
  */
 (function () {
   "use strict";
@@ -21,53 +22,38 @@
   let current = [];
   let doneDrawerOpen = false;
   const isUfuk = () => document.documentElement.hasAttribute("data-ufuk");
-  const SHORT_DONE = { train: "Antrenman", med: "İlaçlar", bp: "Tansiyon", sleep: "Uyku", walk: "Yürüyüş", scale: "Kilo" };
+  const SHORT_DONE = { train: "Antrenman", med: "İlaçlar", bp: "Tansiyon", scale: "Kilo" };
 
-  const storeKey = (D) => `va_ts:${D.userId || "anon"}:${D.today}`;
-  // v291 — Elle işaretlenen adımlar (uyku, yürüyüş) cihazlar arası eşitlenir: yerelde { id: { on, at } } tutulur,
-  // açılışta ve uygulamaya dönüşte günün `daily_step_outcomes` satırı okunur; yerel değişiklik satırdan yeniyse yerel,
-  // değilse satırdaki değer geçerlidir. Satır okunmadan sonuç yazılmaz (eski cihaz yenisinin işaretini silmesin diye).
-  const MANUAL_IDS = new Set(["sleep", "walk"]);
-  function manualMap(D) {
+  const dayId = (D) => `${D.userId || "anon"}:${D.today}`;
+  // v531 — Günün sabitlenen hedefi: { day, goal, title, why, walk }. İki cihaz farklı hesapladıysa hafif olan geçerlidir.
+  const lockKey = (D) => `va_plan:${D.userId || "anon"}`;
+  function getLock(D) {
     try {
-      const v = JSON.parse(localStorage.getItem(storeKey(D)) || "{}");
-      // v290 öncesi biçim (zamansız dizi): o cihazın işareti en yeni sayılır, ilk okumada yeni biçimle kaydedilir.
-      if (Array.isArray(v)) return Object.fromEntries(v.map((id) => [id, { on: true, at: Date.now() }]));
-      return v && typeof v === "object" ? v : {};
+      const l = JSON.parse(localStorage.getItem(lockKey(D)) || "null");
+      return l?.day === D.today && Number.isFinite(l.goal) ? l : null;
     } catch (_) {
-      return {};
+      return null;
     }
   }
-  function saveMap(D, m) {
+  function setLock(D, p) {
+    const l = { day: D.today, goal: p.goal, title: String(p.title), why: String(p.why), walk: Boolean(p.walk) };
     try {
-      localStorage.setItem(storeKey(D), JSON.stringify(m));
+      localStorage.setItem(lockKey(D), JSON.stringify(l));
     } catch (_) {}
-  }
-  function manualDone(D) {
-    const m = manualMap(D);
-    return new Set(Object.keys(m).filter((id) => m[id]?.on));
-  }
-  function setManual(D, id, on) {
-    const m = manualMap(D);
-    m[id] = { on: Boolean(on), at: Date.now() };
-    saveMap(D, m);
+    return l;
   }
 
   let pulledKey = "";
   let pulling = null;
   function pull(D) {
     if (pulling || !D.userId || !D.today || typeof window.loadDailyStepOutcome !== "function") return;
-    const key = storeKey(D);
+    const key = dayId(D);
     pulling = Promise.resolve(window.loadDailyStepOutcome(D.today))
       .then((row) => {
         if (!row) return; // okunamadı: bir sonraki çizimde yeniden denenir
-        const srvAt = row.updated_at ? Date.parse(row.updated_at) : 0;
-        const m = manualMap(D);
-        for (const s of Array.isArray(row.steps) ? row.steps : []) {
-          if (!MANUAL_IDS.has(s?.id)) continue;
-          if (!m[s.id] || (m[s.id].at || 0) < srvAt) m[s.id] = { on: Boolean(s.done), at: srvAt };
-        }
-        saveMap(D, m);
+        const plan = (Array.isArray(row.steps) ? row.steps : []).find((s) => s?.id === "train")?.plan;
+        const mine = getLock(D);
+        if (plan?.day === D.today && Number.isFinite(plan.goal) && (!mine || plan.goal <= mine.goal)) setLock(D, plan);
         pulledKey = key;
       })
       .catch(() => {})
@@ -96,122 +82,125 @@
     return null;
   }
 
-  function buildSteps() {
-    const D = window.getTodayStepsData?.() || {};
-    if (!D.today) return { D, steps: [] };
-    const V = window.getHealthHubVitals?.() || {};
-    const manual = manualDone(D);
-    const watch = (document.getElementById("mobile-watch-pill")?.textContent || "").trim();
-    const steps = [];
-    // v279 — en uygun yürüyüş saati yalnız bugünse ve henüz geçmediyse kullanılır
-    const nowHour = new Date(Date.now() + 3 * 3600000).getUTCHours();
-    const bw = D.bestWalk && D.bestWalk.day === D.today && toMin(D.bestWalk.hour) >= nowMin() ? D.bestWalk : null;
-    let eveningWalk = false; // v277 — antrenman adımı akşam yürüyüşüne döndüyse ayrı yürüyüş adımı gösterilmez
+  const round5 = (n) => Math.round(n / 5) * 5;
 
-    // 1) Antrenman
-    {
-      const r = D.readiness;
-      let title;
-      let why;
-      let goalMin = 30; // v263 — ilerleme çubuğu hedefi (başlıktaki alt sınır); dinlen önerisinde yok
-      // v378 — Profile göre: ankette haftada 0–1 gün diyen ya da (anket yoksa) son 28 günde 4 günden az hareket eden
-      // kişiye yoğun antrenman yerine yürüyüş; son 14 günde 6+ gün hareket ettikçe süre 20'den 30 dakikaya çıkar.
-      // Aktif kullanıcıda ankette seçilen ilk aktivite (yürüyüş dışı) başlığa yazılır.
-      const P = D.profile || {};
-      const beginner = P.freq === "0-1" || (!P.freq && (P.activeDays28 || 0) < 4);
-      const ACT = { run: "koşu", bike: "bisiklet", swim: "yüzme", strength: "ağırlık antrenmanı", yoga: "yoga / pilates", row: "kürek" };
-      const pref = (P.activities || []).map((a) => ACT[a]).find(Boolean);
-      let noun = beginner ? "tempolu yürüyüş" : pref || "orta yoğunlukta antrenman";
-      const rest = restReason(D);
-      if (rest) {
-        title = "Dinlen";
-        goalMin = 0;
-        why = rest.why;
-      } else if (r != null && r < 55) {
-        title = "Dinlen: hafif yürüyüş veya esneme";
-        goalMin = 0;
-        why = `Hazırlık puanın ${r}/100; vücut toparlanmaya öncelik veriyor.`;
-      } else if (!beginner && D.wk?.bestRot && (r == null || r >= 70)) {
-        title = `Antrenman: ${D.wk.bestRot.title}`;
-        why = `Kasların %${D.wk.bestRot.score} toparlandı${r != null ? `, hazırlık ${r}/100` : ""}.`;
-      } else if (r != null && r < 70) {
-        goalMin = beginner ? 15 : 20;
-        noun = beginner ? "kolay yürüyüş" : "hafif antrenman ya da tempolu yürüyüş";
-        title = beginner ? `${goalMin} dk ${noun}` : "Hafif antrenman ya da tempolu yürüyüş";
-        why = `Hazırlık puanın ${r}/100; yüksek tempo yerine kolay tempo.`;
-      } else if (beginner) {
-        goalMin = (P.activeDays14 || 0) >= 6 ? 30 : 20;
-        title = `${goalMin} dk ${noun}`;
-        why = goalMin === 30 ? "Son iki haftada düzenli hareket ettin; süreyi biraz uzattık." : "Kısa ve kolay başla; düzenli yaptıkça süre artar.";
+  // Bugünün verisine göre hedef önerisi (dakika 0 = dinlen). Süre kişinin gerçekte yaptığına göre seçilir.
+  function suggestGoal(D) {
+    const r = D.readiness;
+    const P = D.profile || {};
+    if (r != null && r < 55) return { goal: 0, title: "Dinlen", why: `Hazırlık puanın ${r}/100`, walk: false };
+    // v378 — ankette haftada 0–1 gün diyen ya da (anket yoksa) son 28 günde 4 günden az hareket eden kişiye yürüyüş;
+    // son 14 günde 6+ gün hareket ettikçe süre 20'den 30 dakikaya çıkar.
+    const beginner = P.freq === "0-1" || (!P.freq && (P.activeDays28 || 0) < 4);
+    const ACT = { run: "koşu", bike: "bisiklet", swim: "yüzme", strength: "ağırlık antrenmanı", yoga: "yoga / pilates", row: "kürek" };
+    const pref = (P.activities || []).map((a) => ACT[a]).find(Boolean);
+    const easy = r != null && r < 70;
+    const rot = !beginner && !easy ? D.wk?.bestRot : null;
+    const noun = beginner ? (easy ? "kolay yürüyüş" : "tempolu yürüyüş") : easy ? "hafif antrenman" : pref || "orta yoğunlukta antrenman";
+    const base = beginner ? (easy ? 15 : (P.activeDays14 || 0) >= 6 ? 30 : 20) : easy ? 20 : 30;
+    const usual = !beginner && !easy && P.typicalMin ? Math.max(15, Math.min(60, round5(P.typicalMin))) : base;
+    let goal = usual;
+    let why = rot
+      ? `Kasların %${rot.score} toparlandı${r != null ? `, hazırlık ${r}/100` : ""}.`
+      : easy
+        ? `Hazırlık puanın ${r}/100; yüksek tempo yerine kolay tempo.`
+        : beginner
+          ? base === 30 ? "Son iki haftada düzenli hareket ettin; süreyi biraz uzattık." : "Kısa ve kolay başla; düzenli yaptıkça süre artar."
+          : r != null ? `Hazırlık puanın ${r}/100; orta yoğunluğa hazırsın.` : `Haftalık ${window.getUserGoals?.().activeMin || 150} dk aktif hedefine katkı.`;
+    // v282 — Akıllı hedefler açıksa dakika haftalık hedefin kalanından gelir: (hedef − pazartesiden düne yapılan) ÷ bugün dahil
+    // kalan gün; 15–60 dk, hafif günde en çok 20, alışılmış sürenin en çok 10 dk üstü, toparlanma gününde temelden yukarı çıkmaz.
+    const G = window.getUserGoals?.() || {};
+    if (G.smart && D.daysLeft) {
+      const left = Math.round(G.activeMin - (D.weekMinBefore || 0));
+      if (left <= 0) {
+        why += " Haftalık hedef tamam.";
       } else {
-        title = `30–45 dk ${noun}`;
-        why = r != null ? `Hazırlık puanın ${r}/100; orta yoğunluğa hazırsın.` : `Haftalık ${window.getUserGoals?.().activeMin || 150} dk aktif hedefine katkı.`;
+        goal = Math.max(15, Math.min(60, round5(left / D.daysLeft)));
+        if (base === 20) goal = Math.min(goal, 20);
+        if (beginner || P.typicalMin) goal = Math.min(goal, usual + 10);
+        if (G.recovery) goal = Math.min(goal, base);
+        why = `Düne kadar ${Math.round(D.weekMinBefore || 0)} / ${G.activeMin} dk · ${D.daysLeft} gün${r != null ? ` · hazırlık ${r}` : ""}`; // v283
       }
-      // v282 — Akıllı hedefler açıksa bugünün dakikası haftalık hedefin kalanından gelir: (hedef − pazartesiden düne yapılan) ÷ bugün dahil
-      // kalan gün; kaçan dakika ertesi güne katlanmaz, tamamlanan gün yarının hedefini büyütmez. 15–60 dk; hafif günde en çok 20,
-      // toparlanma gününde temelden yukarı çıkmaz. Ölçü antrenman süresidir (adımın ilerlemesiyle aynı); değişim yalnız okla gösterilir.
-      const baseMin = goalMin;
-      const G = window.getUserGoals?.() || {};
-      if (G.smart && goalMin && D.daysLeft) {
-        const left = Math.round(G.activeMin - (D.weekMinBefore || 0));
-        if (left <= 0) {
-          why += " Haftalık hedef tamam.";
-        } else {
-          let t = Math.max(15, Math.min(60, Math.round(left / D.daysLeft / 5) * 5));
-          if (baseMin === 20) t = Math.min(t, 20);
-          if (beginner) t = Math.min(t, baseMin + 10);
-          if (G.recovery) t = Math.min(t, baseMin);
-          if (t !== baseMin) {
-            const arrow = t > baseMin ? "↑ " : "↓ ";
-            title = title.startsWith("Antrenman:") ? `${title} · ${arrow}${t} dk` : `${arrow}${t} dk ${noun}`;
-          }
-          goalMin = t;
-          why = `Düne kadar ${Math.round(D.weekMinBefore || 0)} / ${G.activeMin} dk · ${D.daysLeft} gün${r != null ? ` · hazırlık ${r}` : ""}`; // v283
-        }
-      }
-      const min = D.activityMinToday || 0;
-      const manualMin = D.manualMinToday || 0;
-      let done = goalMin ? min >= goalMin : Boolean(D.activityToday);
-      // v282 — akşam kalan süre en çok temel hedef kadar istenir (büyük haftalık açık tek akşama yüklenmez)
-      if (goalMin && !done && nowHour >= 18 && goalMin - min > baseMin) {
-        goalMin = min + baseMin;
-        done = min >= goalMin;
-      }
-      // v277 — İstanbul saatiyle akşam (18–22) kalan süre küçük bir yürüyüşe çevrilir; 22'den sonra yapılan kısım "kısmen" sayılır.
-      let partial = false;
-      if (goalMin && !done && nowHour >= 18 && nowHour < 22) {
-        eveningWalk = true;
-        const w = bw ? ` · ${bw.temp}° · AQI ${bw.aqi}` : "";
-        title = min > 0 ? `Kalan ${goalMin - min} dk: akşam tempolu yürüyüş` : `Akşam ${goalMin} dk tempolu yürüyüş`;
-        why = (min > 0 ? `${min} dk yapıldı; kalanı kolay tempoda tamamla.` : "Gün bitmeden kolay tempoda kısa bir yürüyüş yeterli.") + w;
-      } else if (goalMin && !done && nowHour >= 22 && min > 0) {
+    }
+    return { goal, title: rot ? `${rot.title} · ${goal} dk` : `${goal} dk ${noun}`, why, walk: beginner };
+  }
+
+  // Sabah sabitlenen hedef: gece verisi kesinleşince (sabah raporu hazır ya da saat 10), veri gelmediyse 12'de, antrenman
+  // başladıysa hemen. Sonra yalnız daha hafif bir hedefle değişir; gün içinde büyümez.
+  function dayGoal(D, hour) {
+    const lock = getLock(D);
+    const fresh = suggestGoal(D);
+    if (lock && lock.goal <= fresh.goal) return lock;
+    const settled = (D.readiness != null && (D.briefed || hour >= 10)) || hour >= 12 || D.activityMinToday > 0;
+    return lock || settled ? setLock(D, fresh) : fresh;
+  }
+
+  function trainStep(D) {
+    const now = nowMin();
+    const hour = Math.floor(now / 60);
+    const min = D.activityMinToday || 0;
+    const manualMin = D.manualMinToday || 0;
+    const rest = restReason(D);
+    const plan = dayGoal(D, hour);
+    const goal = rest ? 0 : plan.goal;
+    const small = goal ? Math.min(20, Math.max(10, round5(goal / 2))) : 0; // küçük seçenek de tamam sayılır
+    const done = goal ? min >= small : Boolean(D.activityToday);
+    let { title, why } = rest ? { title: "Dinlen", why: rest.why } : plan;
+    let alt = "";
+    let target = goal;
+    let partial = false;
+    if (goal && !done && hour >= 22) {
+      if (min > 0) {
         partial = true;
         why = `Kısmen tamamlandı${min > manualMin ? " · haftalık hedefe katkı" : ""}`;
       }
-      if (bw && !done && !eveningWalk && /yürüyüş/i.test(title)) why = `${why.replace(/\.$/, "")} · en uygun saat ${bw.hour}`; // v528
-      const prog = goalMin && min > 0 ? { min, goal: goalMin } : null;
-      const src = manualMin > 0 && manualMin >= min ? "ELLE" : watch;
-      // Dinlen bir görev değil bilgidir: sayıma girmez, kapalı kartta bekleyen iş varsa arkada kalır.
-      const info = !goalMin && !done;
-      steps.push({ id: "train", title, why, src, done, partial, auto: true, prog, open: rest ? rest.open : !goalMin ? "readiness" : "train", add: !done && !rest, goal: goalMin, min, info, rank: info ? 4 : 1 });
+    } else if (goal && !done && hour >= 18) {
+      // v277 — akşam yalnız küçük seçeneğin kalanı istenir
+      target = small;
+      title = min > 0 ? `Kalan ${small - min} dk: akşam yürüyüşü` : `Akşam ${small} dk yürüyüş`;
+      why = "Kolay tempoda kısa bir yürüyüş yeterli.";
+    } else if (goal && !done) {
+      // v279 — en uygun yürüyüş saati yalnız bugünse ve henüz geçmediyse yazılır
+      const bw = D.bestWalk && D.bestWalk.day === D.today && toMin(D.bestWalk.hour) >= now ? D.bestWalk : null;
+      if (small < goal) alt = `Vaktin yoksa ${small} dk${plan.walk ? "" : " yürüyüş"} yeter`;
+      if (bw) alt = [alt, `${alt ? "en" : "En"} uygun saat ${bw.hour}`].filter(Boolean).join(" · ");
     }
+    // Dinlen bir görev değil bilgidir: sayıma girmez, kapalı kartta bekleyen iş varsa arkada kalır.
+    const info = !goal && !done;
+    return {
+      id: "train", title, why, alt, done, partial, auto: true, goal, min, info,
+      src: manualMin > 0 && manualMin >= min ? "ELLE" : (document.getElementById("mobile-watch-pill")?.textContent || "").trim(),
+      prog: goal && min > 0 ? { min, goal: target } : null,
+      open: rest ? rest.open : !goal ? "readiness" : "train",
+      add: !done && !rest,
+      rank: info ? 4 : 1,
+    };
+  }
 
-    // 2) Uyku ya da yürüyüş (dinlenme günü, antrenman tamamsa ya da zaten yürüyüşse ayrı yürüyüş adımı yok)
-    const goalOpen = () => !steps[0].done && !steps[0].info;
-    if (V.sleepScore != null && V.sleepScore < 70) {
-      const target = String(window.getUserGoals?.().sleepH || 7.5).replace(".", ",");
-      steps.push({ id: "sleep", title: "Bu akşam erken yat", why: `Uyku skorun ${V.sleepScore}; ${target} saati hedefle.`, src: watch, done: manual.has("sleep"), rank: nowHour >= 18 ? 1 : 3 });
-    } else if (manual.has("walk") || (bw && goalOpen() && !eveningWalk && !/yürüyüş/i.test(steps[0].title))) {
-      steps.push({
-        id: "walk",
-        title: bw ? `Yürüyüş: en uygun saat ${bw.hour}` : "Yürüyüş",
-        why: bw ? `${bw.temp}° · AQI ${bw.aqi}` : "",
-        src: "HAVA",
-        done: manual.has("walk"),
-      });
+  function buildSteps() {
+    const D = window.getTodayStepsData?.() || {};
+    if (!D.today) return { D, steps: [] };
+    return { D, steps: [trainStep(D), ...[medStep(), bpStep(D), scaleStep(D)].filter(Boolean).map((s) => ({ ...s, track: true }))] };
+  }
+
+  // Uyku satırı: sabah dün gece, akşam yatış saati. Tik yok, sayıma girmez.
+  function sleepLine(D) {
+    const S = D.sleep;
+    if (!S) return "";
+    const hour = Math.floor(nowMin() / 60);
+    if (hour < 12 && S.lastH) {
+      const gap = S.targetH - S.lastH;
+      return `Dün gece ${S.fmt(S.lastH)} uyudun · ${gap > 1 / 120 ? `hedefine ${S.fmt(gap)} kaldı` : "hedefin tamam"}`;
     }
-    steps.push(...[medStep(), bpStep(D), scaleStep(D)].filter(Boolean).map((s) => ({ ...s, track: true })));
-    return { D, steps };
+    if (hour >= 18 && S.bedtime) return `Bu gece en geç ${S.bedtime}'te yat${S.debtH >= 0.5 ? ` · uyku borcun ${S.fmt(S.debtH)}` : ""}`;
+    return "";
+  }
+
+  // Plan bitince: haftaya katkı (seri ya da kaçan gün gösterilmez)
+  function doneNote(D) {
+    const goal = window.getUserGoals?.().activeMin || 150;
+    const pct = Math.round((((D.weekMinBefore || 0) + (D.activityMinToday || 0)) / goal) * 100);
+    return (pct >= 100 ? "Haftalık hedefin tamam" : `Haftalık hedef %${pct}`) + (D.weekDays >= 2 ? ` · ${D.weekDays}. gün` : "");
   }
 
   // ---- Takipler (v528) ----
@@ -386,6 +375,7 @@
             <button type="button" class="ts-body" data-ts-open="${i}">
               <strong>${esc(s.title)}</strong>
               <span${s.med || s.doses ? ' class="plan-dose"' : ""}>${esc(s.why)}</span>
+              ${s.alt ? `<span class="ts-alt">${esc(s.alt)}</span>` : ""}
               ${
                 s.prog
                   ? `<span class="ts-prog"><span class="ts-prog-track"><span class="ts-prog-fill" style="width:${Math.min(100, Math.round((s.prog.min / s.prog.goal) * 100))}%"></span></span><span class="ts-prog-label mono">${s.done ? `${s.prog.min} dk tamam` : `${s.prog.min}/${s.prog.goal} dk`}</span></span>`
@@ -415,20 +405,21 @@
       const doneIdx = steps.map((s, i) => (s.done ? i : -1)).filter((i) => i >= 0);
       if (!doneIdx.length) doneDrawerOpen = false;
       const allDone = doneIdx.length === steps.length;
+      const sleep = sleepLine(D);
+      const sleepRow = sleep ? `<p class="plan-sleep">${esc(sleep)}</p>` : "";
       const pct = Math.min(100, Math.round((doneN / Math.max(1, total)) * 100));
       const doneNames = doneIdx.map((i) => steps[i].short || SHORT_DONE[steps[i].id] || steps[i].title).join(" · ");
-      const hasUndoable = doneIdx.some((i) => !steps[i].auto || steps[i].med);
       const finding = document.getElementById("home-finding-card");
       const available = !finding.classList.contains("hidden") && !finding.classList.contains("hl-off");
       if (!available) card.classList.remove("finding-open");
-      const doneDrawerList = `<div class="ufuk-ts-done-list"${doneDrawerOpen ? "" : " hidden"}>${doneIdx.map((i) => renderStep(steps[i], i)).join("")}${hasUndoable ? '<small class="ufuk-ts-done-hint">Elle işaretlenen adımlara dokunarak geri alabilirsin.</small>' : ""}</div>`;
+      const doneDrawerList = `<div class="ufuk-ts-done-list"${doneDrawerOpen ? "" : " hidden"}>${doneIdx.map((i) => renderStep(steps[i], i)).join("")}</div>`;
       if (allDone) {
         card.innerHTML = `<div class="ufuk-ts-celebrate">
             <span class="ufuk-ts-done-tick" aria-hidden="true">${TICK}</span>
-            <span class="ufuk-ts-celebrate-body"><strong>Planın tamam</strong><small>${esc(doneNames)}</small></span>
+            <span class="ufuk-ts-celebrate-body"><strong>Planın tamam</strong><small>${esc(doneNote(D))}</small></span>
             <button type="button" class="ufuk-ts-done-act" data-plan="done" aria-expanded="${doneDrawerOpen}">${doneDrawerOpen ? "Gizle ⌃" : "Gör ⌄"}</button>
           </div>
-          ${doneDrawerOpen ? `<div class="ufuk-ts-done is-open is-all">${doneDrawerList}</div>` : ""}
+          ${doneDrawerOpen ? `<div class="ufuk-ts-done is-open is-all">${doneDrawerList}</div>${sleepRow}` : ""}
           <div class="plan-tools">
             ${available ? `<button type="button" data-plan="finding" aria-controls="home-finding-card" aria-expanded="${card.classList.contains("finding-open")}">Bulgu</button>` : ""}
             ${window.VitalArcPlan.can("daily_ai") ? '<button type="button" data-plan="ai">YZ özeti</button>' : ""}
@@ -450,11 +441,12 @@
           ${total ? `<span class="ufuk-ts-pill">${String(doneN).replace(".", ",")} / ${total} tamam</span>` : ""}
         </div>
         <div class="ufuk-ts-prog" aria-hidden="true"><i style="width:${pct}%"></i></div>
-        ${[["Bugünün önerisi", false], ["Takiplerin", true]].map(([label, track]) => {
+        ${[["Bugünün hedefi", false], ["Takiplerin", true]].map(([label, track]) => {
           const idx = pendingIdx.filter((i) => Boolean(steps[i].track) === track);
           return idx.length ? `<div class="plan-sec">${label}</div>${idx.map((i) => renderStep(steps[i], i)).join("")}` : "";
         }).join("")}
         ${doneBlock}
+        ${sleepRow}
         <div class="plan-tools">
           <button type="button" data-plan="list" aria-expanded="${full}">${full ? "Küçült" : total ? `Planım · ${String(doneN).replace(".", ",")}/${total}` : "Planım"}</button>
           ${available ? `<button type="button" data-plan="finding" aria-controls="home-finding-card" aria-expanded="${card.classList.contains("finding-open")}">Bulgu</button>` : ""}
@@ -497,7 +489,7 @@
   function saveOutcome(D, steps) {
     const t = steps.find((s) => s.id === "train");
     if (!D.userId || !D.today || !t || !window.saveDailyStepOutcome) return;
-    if (pulledKey !== storeKey(D)) {
+    if (pulledKey !== dayId(D)) {
       pull(D);
       return;
     }
@@ -507,7 +499,7 @@
       train_min: Math.min(1440, t.min || 0),
       train_status: !t.goal ? "rest" : t.done ? "done" : t.min > 0 ? "partial" : "none",
       readiness: D.readiness != null ? Math.round(D.readiness) : null,
-      steps: steps.map((s) => ({ id: s.id, done: Boolean(s.done) })),
+      steps: steps.map((s) => ({ id: s.id, done: Boolean(s.done), ...(s === t && getLock(D) ? { plan: getLock(D) } : {}) })),
     };
     const key = JSON.stringify(row);
     const lsKey = `va_ts_out:${D.userId}`;
@@ -531,15 +523,8 @@
 
   async function onCheck(i) {
     const s = current[i];
-    if (!s || (s.auto && !s.med)) return;
-    if (s.med) {
-      if (s.med.id && s.med.slot) {
-        await window.GarminMeds?.markToday?.(s.med.id, s.med.slot);
-      }
-    } else {
-      const D = window.getTodayStepsData?.() || {};
-      setManual(D, s.id, !s.done);
-    }
+    if (!s?.med) return;
+    if (s.med.id && s.med.slot) await window.GarminMeds?.markToday?.(s.med.id, s.med.slot);
     render();
   }
 
