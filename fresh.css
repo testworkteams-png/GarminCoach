@@ -1740,6 +1740,8 @@ html[data-family="fresh"] #tab-dashboard #home-bars-acc-body .home-bar-value {
   justify-content: flex-end;
   gap: 0 5px;
   margin-left: auto;
+  position: relative;
+  padding-right: 14px; /* ok sağda sabit; uzun metin alta iner, ok inmez */
   color: var(--sea-ink);
 }
 html[data-family="fresh"] #tab-dashboard #home-bars-acc-body .home-bar-value strong.mono {
@@ -1760,7 +1762,11 @@ html[data-family="fresh"][data-theme="weather_sunny"] #tab-dashboard #home-bars-
   color: var(--sea-accent);
   opacity: 0.78;
   font-size: 16px;
-  margin-left: 2px;
+  margin-left: 0;
+  position: absolute;
+  top: 0;
+  right: 0;
+  line-height: 19px;
 }
 html[data-family="fresh"] #tab-dashboard #home-bars-acc-body .home-bar-track,
 html[data-family="fresh"][data-theme="weather_sunny"] #tab-dashboard #home-bars-acc-body .home-bar-track:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {

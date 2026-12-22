@@ -779,6 +779,14 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       toggleHomeBarsAccordion(true);
       checkFreshTypo("açık");
       check(getComputedStyle(document.querySelector("#home-bars-acc-body .acc-smooth-pad")).backgroundColor === "rgb(18, 35, 46)", "Fresh Ölçümler Tümü kart rengi");
+      {
+        const row = document.querySelector('#home-bars-acc-body .home-bar-row[data-metric="today_live"]'), meta = row.querySelector(".home-bar-meta"), was = meta.textContent;
+        meta.textContent = "(1.526 kcal · 186 aktif · Toparlanma günü · Hedef %111)";
+        const mid = (el) => { const b = el.getBoundingClientRect(); return b.top + b.height / 2; };
+        const gap = Math.abs(mid(row.querySelector(".home-bar-chevron")) - mid(row.querySelector(".home-bar-value strong")));
+        check(gap < 3, "v520 uzun satırda ok değerin yanında kalır " + gap);
+        meta.textContent = was;
+      }
       const hbVal = document.querySelector("#home-bars-acc-body .home-bar-value strong");
       if (hbVal) {
         const hbf = getComputedStyle(hbVal).fontFamily;
