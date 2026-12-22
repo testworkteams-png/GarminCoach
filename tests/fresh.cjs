@@ -1090,6 +1090,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           const pathOf = (html) => html.match(/ d="([^"]+)"/)?.[1];
           check(["sleep", "hrv", "hr", "bb", "stress", "today_live", "resp_spo2", "bp", "ecg"].every((k) => pathOf(renderDashIcon(k)) === pathOf(VitalArcFresh.icon(k))), "v514 Tümü listesi aynı simgeler");
           check([["bp", "bp"], ["ecg", "ecg"], ["med", "meds"]].every(([qa, k]) => pathOf(document.querySelector(`[data-qa="${qa}"]`).innerHTML) === pathOf(VitalArcFresh.icon(k))), "v514 Ekle penceresi aynı simgeler");
+          check([...document.querySelectorAll('.nav-btn[data-tab="workouts"], .mobile-nav [data-tab="workouts"]')].every((b) => pathOf(b.innerHTML) === pathOf(document.querySelector('[data-qa="workout"]').innerHTML)), "v515 Antrenman sekmesi halter");
           check(new Set(svgIcons).size === 9 && !VitalArcFresh.icon("bp").includes("M12 21"), "v512 her ölçümün kendi simgesi");
           check(!strip.querySelector('[data-tone="good"] .vital-tone-dot'), "v490 iyi durumda nokta yok");
           const rootFont = document.documentElement.style.fontSize;
