@@ -10,10 +10,10 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Yerel v541 (23 Aralık, `staging`; betaya gönderilmedi, canlı v540) · Tansiyon ve tartı hatırlatmaları tek kayıtta (2. adım)** — Her sayfada tek "Sıklık ve saat" seçimi var (`#bp-freq`, `#scale-freq`). "Tansiyon sıklığı" ve "Tartı · bu cihaz › Plan" ikinci seçimleri kalktı. SQL, Edge ve APK gerekmez.
+- **Yerel v541–v542 (23 Aralık, `staging`; betaya gönderilmedi, canlı v540) · Tansiyon ve tartı hatırlatmaları tek kayıtta (2. adım)** — Her sayfada tek "Sıklık ve saat" seçimi var (`#bp-freq`, `#scale-freq`). "Tansiyon sıklığı" ve "Tartı · bu cihaz › Plan" ikinci seçimleri kalktı. SQL, Edge ve APK gerekmez.
   - **Tek doğru kaynak:** tansiyon sıklığı ve saatleri ile tartı planı `VitalArcReminders.care()` (`athlete_settings.notif_prefs.care`, cihazda `vitalarc_care_<uid>`). Bildirimler, ayar ekranı ve Bugün kartı aynı kaydı okur. Tartı anahtarı, saati ve "son tartıdan N gün" aralığı `user_settings`'te kalır. Yeni alan eklerken yalnız `saveCare(parça, {alan})` kullan.
   - `vitalarc_reminders_<uid>` ve `va_fresh_reminders_<uid>` içindeki eski alanlar silinmez; eski sürüme dönülürse diye kopya yazılır (`mirrorCare`). Beta ve canlı aynı tarayıcı deposunu paylaşır.
-  - Davranış farkı: iki telefonda farklı takvim seçildiyse en son değiştirilen ikisinde de geçerli olur. Tansiyon anahtarı ve doktor planı bildirimi cihaza bağlı kalır; ikinci telefon kendiliğinden tansiyon alarmı kurmaz.
+  - Davranış farkı: iki telefonda farklı takvim seçildiyse en son değiştirilen ikisinde de geçerli olur; tarayıcıdan yapılan değişiklik de sayılır. v542: saati ileri bir cihazın kaydı, sonradan yapılan seçimi geri alamaz (`saveCare`). Tansiyon anahtarı ve doktor planı bildirimi cihaza bağlı kalır; ikinci telefon kendiliğinden tansiyon alarmı kurmaz.
   - Gizli `#inp-weigh-interval`, `#inp-bp-rem-days`, `#fr-interval`, `#fr-scale` yalnız önbellekteki v540 betikleri içindir; v541 canlıya çıktıktan sonraki sürümde silinebilir.
   - Doğrulama (yerel Chrome): 450 eski kayıt durumunda v540 ve v541 aynı tansiyon ve tartı bildirimlerini (anahtarlar ve APK tartı alarmı dahil) kurdu; v540'a dönüş ve altı düzenleme iki yönde aynı. v540 → v541 geçişi Garmin ve Samsung örnek hesabında karışık, ikinci ve çevrimdışı açılışta hatasız. İki tema, 320 ve 390 px. Bekleyen: telefonda deneme.
 - **Canlı v540 (23 Aralık, `main` `ca31351`) · v538–v540 ayar sayfaları canlıya alındı** — Aşağıdaki v538–v540 maddelerinde "canlı v537" kendi yayın anını anlatır. SQL, Edge ve APK gerekmedi. Pages `51183969249` ve VitalArc Tests `51183969282` başarılı; değişen 19 web dosyası commit ile aynı, önbellek listesindeki 60 dosya 200, oturumsuz açılışta hata yok. Yayın öncesi yerel Chrome'da gerçek servis çalışanıyla v537 → v540 geçişi Garmin ve Samsung örnek hesabında denendi: karışık ilk açılış, ikinci açılış ve çevrimdışı hatasız. Çevrimdışı açılışta profil yüklenmediği için "Veri gelmiyor mu?" boş kalır. Bekleyen: Health Connect kullanıcısının telefonunda yeni ayarlar. Eski betikler için gizli tutulan `#ufuk-notifications`, `#fa-weather`, `#fa-delete-row` ve `#me-settings-list` sonraki web sürümünde silinebilir.
@@ -1315,7 +1315,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
-- **23 Aralık 2026 · Yerel v541** — Tansiyon ve tartı hatırlatmaları tek kayıt ve tek sıklık seçiminde birleşti. Beta yayını bekliyor.
+- **23 Aralık 2026 · Yerel v541–v542** — Tansiyon ve tartı hatırlatmaları tek kayıt ve tek sıklık seçiminde birleşti. Beta yayını bekliyor.
 - **23 Aralık 2026 · Canlı v540** — Kısa sayfalara bölünen ayarlar bütün üyelere açıldı. `main` `ca31351`, Pages `51183969249`.
 - **23 Aralık 2026 · Beta v540** — Ayar sayfalarında telefonda görülen üç yerleşim ve metin düzeltmesi.
 - **22 Aralık 2026 · Beta v538–v539** — Ayarlar 26 kısa sayfaya bölündü; Sen ekranında güncel değerli satırlar.

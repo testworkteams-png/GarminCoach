@@ -1465,6 +1465,12 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
             el("toggle-bp-reminder").click();
             await settle();
             check(bpAlarms().length && row.notif_prefs.care.bp.v.m === "06:15" && row.notif_prefs.care.bp.v.days === "3pw", "v541 açmak saatleri ezmez");
+            // Saati ileri başka cihazın kaydı, burada yapılan yeni seçimi geri almaz
+            row.notif_prefs.care.bp.at = Date.now() + 864e5;
+            await boot(row.notif_prefs.care);
+            change("bp-freq", "5");
+            await settle();
+            check(el("bp-freq").value === "5" && row.notif_prefs.care.bp.v.interval === 5, "v542 yeni seçim ileri saatli kayda yenilmez");
           } finally {
             sb.from = from; state.settings.notif_prefs = prefs; VitalArcCardio.getAuth = getAuth;
             keys.forEach((k, i) => kept[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, kept[i]));

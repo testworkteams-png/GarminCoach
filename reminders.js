@@ -310,8 +310,11 @@
   function saveCare(part, patch) {
     if (!uid()) return _carePush;
     const v = patch ? { ...care()[part], ...patch } : localCare(part);
+    // Başka cihazın saati ileriyse de burada yapılan son seçim geçerli olsun.
+    const prev = newerCare(careStore(), deps.getSettings?.()?.notif_prefs?.care)[part];
+    const at = Math.max(Date.now(), (Number(prev?.at) || 0) + 1);
     try {
-      localStorage.setItem(careKey(), JSON.stringify({ ...careStore(), [part]: { at: Date.now(), v } }));
+      localStorage.setItem(careKey(), JSON.stringify({ ...careStore(), [part]: { at, v } }));
     } catch (_) {}
     if (patch) mirrorCare();
     window.VitalArcTodaySteps?.render?.();
