@@ -582,12 +582,10 @@ jobs:
           import java.util.ArrayList;
           import java.util.Calendar;
           import java.util.Date;
-          import java.util.HashMap;
           import java.util.HashSet;
           import java.util.Iterator;
           import java.util.List;
           import java.util.Locale;
-          import java.util.Map;
           import java.util.Set;
           import java.util.TimeZone;
           import org.json.JSONArray;
@@ -599,7 +597,6 @@ jobs:
               public static final String KEY_FCM_TOKEN = "fcm_token";
               public static final String KEY_MED_REMINDERS = "med_reminders_json";
               public static final String KEY_MED_REMINDERS_SYNC_DATE = "med_reminders_sync_date";
-              public static final String KEY_MED_SNOOZES = "med_snoozes_json";
               public static final String KEY_WEIGH_IN_REMINDER = "weigh_in_reminder_json";
 
               // v1.0.73 — Önem sırasına göre kanallar ve kendi seslerimiz (res/raw, scripts/notif_sounds.py).
@@ -625,7 +622,10 @@ jobs:
 
               public static final int MED_ALARM_BASE_ID = 303000;
               public static final int MED_ALARM_MAX_COUNT = 200;
-              public static final int MED_SNOOZE_BASE_ID = 304000;
+              // v1.0.78 — Aynı saatteki dozlar tek bildirim: kimlik = taban + günün dakikası (tek tek adımında iki taban dönüşümlü).
+              public static final int MED_NOTIF_BASE_ID = 410000;
+              public static final int MED_NOTIF_STEP_OFFSET = 2000;
+              public static final int MED_SNOOZE_BASE_ID = 414000;
               public static final int REPORT_SNOOZE_BASE_ID = 305000;
               public static final int WEIGH_IN_ALARM_ID = 404001;
               public static final int WEIGH_IN_SNOOZE_ALARM_ID = 404002;
@@ -1018,81 +1018,58 @@ jobs:
                   notifyGrouped(ctx, notifId, b, CHANNEL_AI_INSIGHTS, false);
               }
 
-              public static void showMedicationNotification(
-                  Context ctx,
-                  int notifId,
-                  String medId,
-                  String medName,
-                  String kindIcon,
-                  String slot,
-                  String dose,
-                  String purpose,
-                  String notes,
-                  String logDate
-              ) {
+              // v1.0.78 — Aynı saatteki bütün dozlar tek bildirimde. Saat uygulamaları (ör. Garmin Connect) aynı grupta gelen
+              // birden çok bildirimin yalnız birini gösterebildiği için dozlar ayrı ayrı gönderilmez ve gruplanmaz.
+              // one=false: hepsi birlikte (Hepsini aldım · Tek tek · 15 dk Ertele). one=true ya da tek doz: sıradaki doz
+              // (Aldım · 15 dk Ertele · Atla); işlem yapılınca kalan dozlar sırayla gelir.
+              public static void showMedDoses(Context ctx, String slot, String logDate, JSONArray doses, boolean one, int step, boolean silent, String note) {
+                  JSONObject first = doses != null ? doses.optJSONObject(0) : null;
+                  if (first == null) return;
                   ensureChannels(ctx);
-                  String iconPrefix = (kindIcon != null && !kindIcon.isEmpty()) ? kindIcon + " " : "💊 ";
-                  String safeName = (medName != null && !medName.isEmpty()) ? medName : "İlaç / Takviye";
-                  String safeSlot = (slot != null && !slot.isEmpty()) ? slot : "09:00";
-                  String safeLogDate = (logDate != null && !logDate.isEmpty()) ? logDate : todayIstanbulDate();
-                  String title = iconPrefix + safeName + " · " + safeSlot + " dozu";
+                  int count = doses.length();
+                  boolean single = one || count == 1;
+                  int notifId = medNotifId(slot, step);
 
-                  StringBuilder shortSb = new StringBuilder();
-                  shortSb.append(safeSlot).append(" dozu");
-                  if (dose != null && !dose.isEmpty()) shortSb.append(" · ").append(dose);
-                  if (purpose != null && !purpose.isEmpty()) shortSb.append(" · ").append(purpose);
+                  String title;
+                  StringBuilder shortSb = new StringBuilder(note != null ? note + " · " : "");
+                  StringBuilder fullSb = new StringBuilder(note != null ? note + "\n" : "");
+                  if (single) {
+                      String dose = first.optString("dose", "");
+                      String purpose = first.optString("purpose", "");
+                      String notes = first.optString("notes", "");
+                      title = medLabel(first) + " · " + slot + " dozu";
+                      shortSb.append(slot).append(" dozu");
+                      if (!dose.isEmpty()) shortSb.append(" · ").append(dose);
+                      if (!purpose.isEmpty()) shortSb.append(" · ").append(purpose);
+                      fullSb.append("⏰ Saat: ").append(slot);
+                      if (!dose.isEmpty()) fullSb.append("\n💊 Doz: ").append(dose);
+                      if (!purpose.isEmpty()) fullSb.append("\n🎯 Amaç: ").append(purpose);
+                      if (!notes.isEmpty()) fullSb.append("\n📝 Not: ").append(notes);
+                      if (count > 1) {
+                          shortSb.append(" · sırada ").append(count - 1).append(" doz daha");
+                          fullSb.append("\nSırada ").append(count - 1).append(" doz daha");
+                      }
+                  } else {
+                      title = "💊 " + slot + " · " + count + " doz";
+                      for (int i = 0; i < count; i++) {
+                          JSONObject d = doses.optJSONObject(i);
+                          String dose = d.optString("dose", "");
+                          if (i > 0) { shortSb.append(", "); fullSb.append("\n"); }
+                          shortSb.append(d.optString("name", "İlaç"));
+                          fullSb.append(medLabel(d));
+                          if (!dose.isEmpty()) {
+                              shortSb.append(" (").append(dose).append(")");
+                              fullSb.append(" · ").append(dose);
+                          }
+                      }
+                  }
 
-                  StringBuilder fullSb = new StringBuilder();
-                  fullSb.append("⏰ Saat: ").append(safeSlot);
-                  if (dose != null && !dose.isEmpty()) fullSb.append("\n💊 Doz: ").append(dose);
-                  if (purpose != null && !purpose.isEmpty()) fullSb.append("\n🎯 Amaç: ").append(purpose);
-                  if (notes != null && !notes.isEmpty()) fullSb.append("\n📝 Not: ").append(notes);
-
-                  PendingIntent tapPi = buildOpenAppPendingIntent(ctx, notifId + 20000, "{\"tab\":\"health\"}");
-
-                  Intent takenIntent = new Intent(ctx, GarminNotifActionReceiver.class);
-                  takenIntent.setAction(GarminNotifActionReceiver.ACTION_MED_TAKEN);
-                  takenIntent.putExtra("notif_id", notifId);
-                  takenIntent.putExtra("medication_id", medId != null ? medId : "");
-                  takenIntent.putExtra("med_name", safeName);
-                  takenIntent.putExtra("time_slot", safeSlot);
-                  takenIntent.putExtra("log_date", safeLogDate);
-                  PendingIntent takenPi = PendingIntent.getBroadcast(
-                      ctx,
-                      actionReqBase(notifId) + 4,
-                      takenIntent,
-                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                  );
-
-                  Intent snoozeIntent = new Intent(ctx, GarminNotifActionReceiver.class);
-                  snoozeIntent.setAction(GarminNotifActionReceiver.ACTION_MED_SNOOZE);
-                  snoozeIntent.putExtra("notif_id", notifId);
-                  snoozeIntent.putExtra("med_id", medId != null ? medId : "");
-                  snoozeIntent.putExtra("name", safeName);
-                  snoozeIntent.putExtra("icon", kindIcon != null ? kindIcon : "💊");
-                  snoozeIntent.putExtra("slot", safeSlot);
-                  snoozeIntent.putExtra("dose", dose != null ? dose : "");
-                  snoozeIntent.putExtra("purpose", purpose != null ? purpose : "");
-                  snoozeIntent.putExtra("notes", notes != null ? notes : "");
-                  snoozeIntent.putExtra("log_date", safeLogDate);
-                  PendingIntent snoozePi = PendingIntent.getBroadcast(
-                      ctx,
-                      actionReqBase(notifId) + 5,
-                      snoozeIntent,
-                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                  );
-
-                  Intent skipIntent = new Intent(ctx, GarminNotifActionReceiver.class);
-                  skipIntent.setAction(GarminNotifActionReceiver.ACTION_MED_SKIP);
-                  skipIntent.putExtra("notif_id", notifId);
-                  skipIntent.putExtra("med_id", medId != null ? medId : "");
-                  skipIntent.putExtra("slot", safeSlot);
-                  PendingIntent skipPi = PendingIntent.getBroadcast(
-                      ctx,
-                      actionReqBase(notifId) + 6,
-                      skipIntent,
-                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                  );
+                  android.os.Bundle state = new android.os.Bundle();
+                  state.putString("med_slot", slot);
+                  state.putString("log_date", logDate);
+                  state.putString("doses", doses.toString());
+                  state.putBoolean("one", single);
+                  state.putInt("step", step);
 
                   NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_MEDICATIONS)
                       .setSmallIcon(R.drawable.ic_stat_garmincoach)
@@ -1104,14 +1081,149 @@ jobs:
                           .setBigContentTitle(title)
                           .setSummaryText("İlaç Takibi"))
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
+                      .setSilent(silent)
                       .setAutoCancel(true)
-                      .setContentIntent(tapPi)
-                      .addAction(buildWatchAction("Aldım", takenPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ))
-                      .addAction(buildWatchAction("15 dk Ertele", snoozePi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE))
-                      .addAction(buildWatchAction("Atla", skipPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
+                      .addExtras(state)
+                      .setContentIntent(buildOpenAppPendingIntent(ctx, notifId + 20000, "{\"tab\":\"health\"}"));
+                  PendingIntent takenPi = buildMedPi(ctx, notifId, 4, GarminNotifActionReceiver.ACTION_MED_TAKEN, state);
+                  PendingIntent snoozePi = buildMedPi(ctx, notifId, 5, GarminNotifActionReceiver.ACTION_MED_SNOOZE, state);
+                  if (single) {
+                      b.addAction(buildWatchAction("Aldım", takenPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ))
+                          .addAction(buildWatchAction("15 dk Ertele", snoozePi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE))
+                          .addAction(buildWatchAction("Atla", buildMedPi(ctx, notifId, 6, GarminNotifActionReceiver.ACTION_MED_SKIP, state), NotificationCompat.Action.SEMANTIC_ACTION_NONE));
+                  } else {
+                      b.addAction(buildWatchAction("Hepsini aldım", takenPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ))
+                          .addAction(buildWatchAction("Tek tek", buildMedPi(ctx, notifId, 7, GarminNotifActionReceiver.ACTION_MED_ONE_BY_ONE, state), NotificationCompat.Action.SEMANTIC_ACTION_NONE))
+                          .addAction(buildWatchAction("15 dk Ertele", snoozePi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE));
+                  }
+                  notifySafely(ctx, notifId, b);
+              }
 
-                  // v1.0.73 — Aynı saatteki dozlar tepside tek grupta; her doz kendi düğmesiyle işaretlenir.
-                  notifyGrouped(ctx, notifId, b, CHANNEL_MEDICATIONS, false);
+              private static String medLabel(JSONObject dose) {
+                  String icon = dose.optString("icon", "");
+                  return (icon.isEmpty() ? "💊" : icon) + " " + dose.optString("name", "İlaç");
+              }
+
+              private static PendingIntent buildMedPi(Context ctx, int notifId, int offset, String action, android.os.Bundle state) {
+                  Intent i = new Intent(ctx, GarminNotifActionReceiver.class);
+                  i.setAction(action);
+                  i.putExtras(state);
+                  i.putExtra("notif_id", notifId);
+                  return PendingIntent.getBroadcast(ctx, actionReqBase(notifId) + offset, i,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+              }
+
+              private static int slotMinute(String slot) {
+                  try {
+                      String[] p = slot.split(":");
+                      return (Integer.parseInt(p[0].trim()) * 60 + Integer.parseInt(p[1].trim())) % 1440;
+                  } catch (Throwable ignored) {
+                      return 540;
+                  }
+              }
+
+              private static int medNotifId(String slot, int step) {
+                  return MED_NOTIF_BASE_ID + (step % 2) * MED_NOTIF_STEP_OFFSET + slotMinute(slot);
+              }
+
+              private static boolean sameDose(JSONObject a, JSONObject b) {
+                  return a != null && b != null && a.optString("med_id").equals(b.optString("med_id"))
+                      && a.optString("slot", "09:00").equals(b.optString("slot", "09:00"));
+              }
+
+              public static JSONArray parseDoses(String raw) {
+                  try {
+                      return new JSONArray(raw != null ? raw : "[]");
+                  } catch (Throwable ignored) {
+                      return new JSONArray();
+                  }
+              }
+
+              public static JSONArray dosesFrom(JSONArray doses, int start) {
+                  JSONArray out = new JSONArray();
+                  for (int i = start; i < doses.length(); i++) out.put(doses.optJSONObject(i));
+                  return out;
+              }
+
+              private static JSONArray mergeDoses(JSONArray a, JSONArray b) {
+                  JSONArray out = dosesFrom(a, 0);
+                  for (int i = 0; i < b.length(); i++) {
+                      boolean seen = false;
+                      for (int j = 0; j < out.length(); j++) seen |= sameDose(b.optJSONObject(i), out.optJSONObject(j));
+                      if (!seen) out.put(b.optJSONObject(i));
+                  }
+                  return out;
+              }
+
+              // Listeden, planda hâlâ olan ve o gün alınmamış dozlar.
+              public static JSONArray pendingDoses(Context ctx, JSONArray doses, String logDate) {
+                  JSONArray plan = parseDoses(prefs(ctx).getString(KEY_MED_REMINDERS, "[]"));
+                  JSONArray out = new JSONArray();
+                  for (int i = 0; i < doses.length(); i++) {
+                      JSONObject d = doses.optJSONObject(i);
+                      for (int j = 0; j < plan.length(); j++) {
+                          JSONObject p = plan.optJSONObject(j);
+                          if (!sameDose(d, p)) continue;
+                          String start = p.optString("start_date", "");
+                          String end = p.optString("end_date", "");
+                          if ((start.isEmpty() || logDate.compareTo(start) >= 0) && (end.isEmpty() || logDate.compareTo(end) <= 0)
+                              && !isMedTakenInPrefs(ctx, p.optString("med_id"), p.optString("slot", "09:00"), logDate)) out.put(d);
+                          break;
+                      }
+                  }
+                  return out;
+              }
+
+              public static void showDueMedDoses(Context ctx, String slot) {
+                  JSONArray plan = parseDoses(prefs(ctx).getString(KEY_MED_REMINDERS, "[]"));
+                  JSONArray due = new JSONArray();
+                  for (int i = 0; i < plan.length(); i++) {
+                      JSONObject p = plan.optJSONObject(i);
+                      if (p != null && slot.equals(p.optString("slot", "09:00"))) due.put(p);
+                  }
+                  String today = todayIstanbulDate();
+                  cancelNotificationSafely(ctx, medNotifId(slot, 1)); // dünden kalan "tek tek" adımı
+                  showMedDoses(ctx, slot, today, pendingDoses(ctx, due, today), false, 0, false, null);
+              }
+
+              private static List<android.os.Bundle> activeMedNotifs(Context ctx) {
+                  List<android.os.Bundle> out = new ArrayList<>();
+                  try {
+                      NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+                      for (StatusBarNotification sbn : nm.getActiveNotifications()) {
+                          android.os.Bundle ex = sbn.getNotification().extras;
+                          if (ex != null && ex.getString("med_slot") != null && ex.getString("doses") != null) out.add(ex);
+                      }
+                  } catch (Throwable ignored) {}
+                  return out;
+              }
+
+              // Uygulamada işaretlenen ya da plandan çıkan doz, tepside duran bildirimden sessizce düşer. Kapatılmış bildirim geri gelmez.
+              private static void refreshActiveMedNotifs(Context ctx) {
+                  for (android.os.Bundle ex : activeMedNotifs(ctx)) {
+                      String slot = ex.getString("med_slot");
+                      String logDate = ex.getString("log_date", todayIstanbulDate());
+                      int step = ex.getInt("step", 0);
+                      JSONArray shown = parseDoses(ex.getString("doses"));
+                      JSONArray left = pendingDoses(ctx, shown, logDate);
+                      if (left.length() == shown.length()) continue;
+                      if (left.length() == 0) cancelNotificationSafely(ctx, medNotifId(slot, step));
+                      else showMedDoses(ctx, slot, logDate, left, ex.getBoolean("one"), step, true, null);
+                  }
+              }
+
+              // Ertelenen dozlar; aynı saatin tepside bekleyen başka dozu varsa onunla birleşir.
+              public static void showSnoozedMedDoses(Context ctx, String slot, String logDate, JSONArray doses) {
+                  JSONArray all = doses;
+                  for (android.os.Bundle ex : activeMedNotifs(ctx)) {
+                      if (slot.equals(ex.getString("med_slot")) && logDate.equals(ex.getString("log_date"))) {
+                          all = mergeDoses(all, parseDoses(ex.getString("doses")));
+                      }
+                  }
+                  all = pendingDoses(ctx, all, logDate);
+                  if (all.length() == 0) return;
+                  cancelNotificationSafely(ctx, medNotifId(slot, 1));
+                  showMedDoses(ctx, slot, logDate, all, false, 0, false, null);
               }
 
               // Eski sunucu renkleri rutin bildirimlerde kullanılmaz. Tansiyon rengi ölçüm sınıfını taşır.
@@ -1627,14 +1739,6 @@ jobs:
                   notifySafely(ctx, notifId, b);
               }
 
-              private static String medDoseKey(String medId, String slot, int origNotifId) {
-                  String safeSlot = (slot != null && !slot.trim().isEmpty()) ? slot.trim() : "09:00";
-                  if (medId != null && !medId.trim().isEmpty()) {
-                      return medId.trim() + "|" + safeSlot;
-                  }
-                  return "notif:" + origNotifId + "|" + safeSlot;
-              }
-
               private static void cancelNotificationSafely(Context ctx, int notifId) {
                   try {
                       NotificationManagerCompat.from(ctx).cancel(notifId);
@@ -1658,206 +1762,24 @@ jobs:
                   }
               }
 
-              private static JSONObject loadMedSnoozes(Context ctx) {
-                  String raw = prefs(ctx).getString(KEY_MED_SNOOZES, "{}");
-                  if (raw == null || raw.trim().isEmpty()) return new JSONObject();
-                  try {
-                      return new JSONObject(raw);
-                  } catch (Throwable ignored) {
-                      return new JSONObject();
-                  }
-              }
-
-              private static void saveMedSnoozes(Context ctx, JSONObject map) {
-                  try {
-                      prefs(ctx).edit().putString(KEY_MED_SNOOZES, map != null ? map.toString() : "{}").apply();
-                  } catch (Throwable ignored) {}
-              }
-
-              public static void scheduleMedSnoozeAlarm(Context ctx, int origNotifId, Intent srcIntent, int delayMinutes) {
+              // Ertelenen dozlar çalınca planla yeniden karşılaştırılır (alınan veya silinen doz gelmez); bu yüzden ayrı iptal kaydı tutulmaz.
+              public static void scheduleMedSnoozeAlarm(Context ctx, String slot, String logDate, JSONArray doses, int delayMinutes) {
                   AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
-                  if (am == null || srcIntent == null) return;
-                  int snoozeId = MED_SNOOZE_BASE_ID + (Math.abs(origNotifId) % 900);
-                  long nowMs = System.currentTimeMillis();
-                  long triggerAt = nowMs + Math.max(1, delayMinutes) * 60000L;
-                  String medId = srcIntent.getStringExtra("med_id");
-                  String slot = srcIntent.getStringExtra("slot");
-                  String logDate = srcIntent.getStringExtra("log_date");
-                  String safeSlot = (slot != null && !slot.trim().isEmpty()) ? slot.trim() : "09:00";
-                  String safeLogDate = (logDate != null && !logDate.trim().isEmpty()) ? logDate.trim() : todayIstanbulDate();
-
+                  if (am == null) return;
+                  int snoozeId = MED_SNOOZE_BASE_ID + slotMinute(slot);
+                  JSONArray all = doses;
+                  try {
+                      // Aynı saatin az önce ertelenen başka dozu varsa üzerine yazılmaz, birleşir.
+                      JSONObject rec = new JSONObject(prefs(ctx).getString(KEY_SNOOZE_ALARMS, "{}")).optJSONObject(String.valueOf(snoozeId));
+                      JSONObject old = rec != null ? rec.optJSONObject("s") : null;
+                      if (old != null && logDate.equals(old.optString("log_date"))) all = mergeDoses(parseDoses(old.optString("doses")), doses);
+                  } catch (Throwable ignored) {}
                   Intent i = new Intent(ctx, GarminSnoozeAlarmReceiver.class);
                   i.putExtra("snooze_kind", "med");
-                  i.putExtra("orig_notif_id", origNotifId);
-                  i.putExtra("med_id", medId);
-                  i.putExtra("name", srcIntent.getStringExtra("name"));
-                  i.putExtra("icon", srcIntent.getStringExtra("icon"));
-                  i.putExtra("slot", safeSlot);
-                  i.putExtra("dose", srcIntent.getStringExtra("dose"));
-                  i.putExtra("purpose", srcIntent.getStringExtra("purpose"));
-                  i.putExtra("notes", srcIntent.getStringExtra("notes"));
-                  i.putExtra("log_date", safeLogDate);
-                  scheduleSnoozeAlarm(ctx, am, snoozeId, triggerAt, i);
-
-                  try {
-                      JSONObject map = loadMedSnoozes(ctx);
-                      List<String> expiredKeys = new ArrayList<>();
-                      Iterator<String> it = map.keys();
-                      while (it.hasNext()) {
-                          String k = it.next();
-                          JSONObject existing = map.optJSONObject(k);
-                          long exp = existing != null ? existing.optLong("trigger_at_ms", 0L) : 0L;
-                          if (exp > 0L && exp < nowMs - 60000L) {
-                              expiredKeys.add(k);
-                          }
-                      }
-                      for (String k : expiredKeys) map.remove(k);
-
-                      JSONObject rec = new JSONObject();
-                      rec.put("snooze_id", snoozeId);
-                      rec.put("orig_notif_id", origNotifId);
-                      rec.put("med_id", medId != null ? medId : "");
-                      rec.put("slot", safeSlot);
-                      rec.put("log_date", safeLogDate);
-                      rec.put("trigger_at_ms", triggerAt);
-                      map.put(medDoseKey(medId, safeSlot, origNotifId), rec);
-                      saveMedSnoozes(ctx, map);
-                  } catch (Throwable ignored) {}
-              }
-
-              public static void cancelMedSnoozeAlarm(Context ctx, int origNotifId) {
-                  int snoozeId = MED_SNOOZE_BASE_ID + (Math.abs(origNotifId) % 900);
-                  cancelMedSnoozeBySnoozeId(ctx, snoozeId);
-                  try {
-                      JSONObject map = loadMedSnoozes(ctx);
-                      List<String> toRemove = new ArrayList<>();
-                      Iterator<String> it = map.keys();
-                      while (it.hasNext()) {
-                          String k = it.next();
-                          JSONObject rec = map.optJSONObject(k);
-                          if (rec == null) {
-                              toRemove.add(k);
-                              continue;
-                          }
-                          int rOrig = rec.optInt("orig_notif_id", -1);
-                          int rSnooze = rec.optInt("snooze_id", -1);
-                          if (rOrig == origNotifId || rSnooze == snoozeId) {
-                              if (rSnooze > 0 && rSnooze != snoozeId) {
-                                  cancelMedSnoozeBySnoozeId(ctx, rSnooze);
-                              }
-                              toRemove.add(k);
-                          }
-                      }
-                      if (!toRemove.isEmpty()) {
-                          for (String k : toRemove) map.remove(k);
-                          saveMedSnoozes(ctx, map);
-                      }
-                  } catch (Throwable ignored) {}
-              }
-
-              public static void removeMedSnoozeRecord(Context ctx, String medId, String slot, int origNotifId) {
-                  try {
-                      JSONObject map = loadMedSnoozes(ctx);
-                      String key = medDoseKey(medId, slot, origNotifId);
-                      boolean changed = map.remove(key) != null;
-                      String safeSlot = (slot != null && !slot.trim().isEmpty()) ? slot.trim() : "09:00";
-                      String targetMedId = medId != null ? medId.trim() : "";
-                      List<String> toRemove = new ArrayList<>();
-                      Iterator<String> it = map.keys();
-                      while (it.hasNext()) {
-                          String k = it.next();
-                          JSONObject rec = map.optJSONObject(k);
-                          if (rec == null) {
-                              toRemove.add(k);
-                              continue;
-                          }
-                          int rOrig = rec.optInt("orig_notif_id", -1);
-                          String rMed = rec.optString("med_id", "").trim();
-                          String rSlot = rec.optString("slot", "09:00").trim();
-                          if (rOrig == origNotifId || (!targetMedId.isEmpty() && targetMedId.equals(rMed) && safeSlot.equals(rSlot))) {
-                              toRemove.add(k);
-                          }
-                      }
-                      if (!toRemove.isEmpty()) {
-                          for (String k : toRemove) map.remove(k);
-                          changed = true;
-                      }
-                      if (changed) saveMedSnoozes(ctx, map);
-                  } catch (Throwable ignored) {}
-              }
-
-              public static void cancelMedSnoozeForDose(Context ctx, String medId, String slot) {
-                  String targetMedId = medId != null ? medId.trim() : "";
-                  String safeSlot = (slot != null && !slot.trim().isEmpty()) ? slot.trim() : "09:00";
-                  if (targetMedId.isEmpty()) return;
-                  try {
-                      JSONObject map = loadMedSnoozes(ctx);
-                      List<String> toRemove = new ArrayList<>();
-                      Iterator<String> it = map.keys();
-                      while (it.hasNext()) {
-                          String k = it.next();
-                          JSONObject rec = map.optJSONObject(k);
-                          if (rec == null) {
-                              toRemove.add(k);
-                              continue;
-                          }
-                          String rMed = rec.optString("med_id", "").trim();
-                          String rSlot = rec.optString("slot", "09:00").trim();
-                          if (targetMedId.equals(rMed) && safeSlot.equals(rSlot)) {
-                              int rSnooze = rec.optInt("snooze_id", -1);
-                              int rOrig = rec.optInt("orig_notif_id", -1);
-                              if (rSnooze > 0) cancelMedSnoozeBySnoozeId(ctx, rSnooze);
-                              if (rOrig > 0) cancelNotificationSafely(ctx, rOrig);
-                              toRemove.add(k);
-                          }
-                      }
-                      if (!toRemove.isEmpty()) {
-                          for (String k : toRemove) map.remove(k);
-                          saveMedSnoozes(ctx, map);
-                      }
-                  } catch (Throwable ignored) {}
-
-                  try {
-                      String raw = prefs(ctx).getString(KEY_MED_REMINDERS, "[]");
-                      if (raw != null && !raw.trim().isEmpty()) {
-                          JSONArray arr = new JSONArray(raw);
-                          for (int i = 0; i < arr.length(); i++) {
-                              JSONObject item = arr.optJSONObject(i);
-                              if (item == null) continue;
-                              String rMed = item.optString("med_id", "").trim();
-                              String rSlot = item.optString("slot", "09:00").trim();
-                              if (targetMedId.equals(rMed) && safeSlot.equals(rSlot)) {
-                                  int alarmId = item.optInt("id", MED_ALARM_BASE_ID + i);
-                                  cancelMedSnoozeAlarm(ctx, alarmId);
-                                  cancelNotificationSafely(ctx, alarmId);
-                              }
-                          }
-                      }
-                  } catch (Throwable ignored) {}
-              }
-
-              public static void cancelAllMedSnoozes(Context ctx, boolean cancelNotifications) {
-                  try {
-                      JSONObject map = loadMedSnoozes(ctx);
-                      Iterator<String> it = map.keys();
-                      while (it.hasNext()) {
-                          String k = it.next();
-                          JSONObject rec = map.optJSONObject(k);
-                          if (rec == null) continue;
-                          int rSnooze = rec.optInt("snooze_id", -1);
-                          int rOrig = rec.optInt("orig_notif_id", -1);
-                          if (rSnooze > 0) cancelMedSnoozeBySnoozeId(ctx, rSnooze);
-                          if (cancelNotifications && rOrig > 0) cancelNotificationSafely(ctx, rOrig);
-                      }
-                  } catch (Throwable ignored) {}
-
-                  for (int idx = 0; idx < MED_ALARM_MAX_COUNT; idx++) {
-                      int alarmId = MED_ALARM_BASE_ID + idx;
-                      int snoozeId = MED_SNOOZE_BASE_ID + (Math.abs(alarmId) % 900);
-                      cancelMedSnoozeBySnoozeId(ctx, snoozeId);
-                      if (cancelNotifications) cancelNotificationSafely(ctx, alarmId);
-                  }
-                  prefs(ctx).edit().remove(KEY_MED_SNOOZES).apply();
+                  i.putExtra("slot", slot);
+                  i.putExtra("log_date", logDate);
+                  i.putExtra("doses", all.toString());
+                  scheduleSnoozeAlarm(ctx, am, snoozeId, System.currentTimeMillis() + Math.max(1, delayMinutes) * 60000L, i);
               }
 
               public static void markMedTakenInPrefs(Context ctx, String medId, String slot, String logDate) {
@@ -1916,45 +1838,6 @@ jobs:
                       }
                   } catch (Throwable ignored) {}
                   return false;
-              }
-
-              public static boolean shouldSuppressMedSnooze(Context ctx, String medId, String slot, String logDate) {
-                  String raw = prefs(ctx).getString(KEY_MED_REMINDERS, "");
-                  if (raw == null || raw.trim().isEmpty()) return false;
-                  String trimmed = raw.trim();
-                  if ("[]".equals(trimmed)) return true;
-
-                  String targetMedId = medId != null ? medId.trim() : "";
-                  if (targetMedId.isEmpty()) return false;
-                  String safeSlot = (slot != null && !slot.trim().isEmpty()) ? slot.trim() : "09:00";
-                  String targetDate = (logDate != null && !logDate.trim().isEmpty()) ? logDate.trim() : todayIstanbulDate();
-                  String globalSyncDate = prefs(ctx).getString(KEY_MED_REMINDERS_SYNC_DATE, "");
-
-                  try {
-                      JSONArray arr = new JSONArray(trimmed);
-                      for (int i = 0; i < arr.length(); i++) {
-                          JSONObject item = arr.optJSONObject(i);
-                          if (item == null) continue;
-                          String rMed = item.optString("med_id", "").trim();
-                          String rSlot = item.optString("slot", "09:00").trim();
-                          if (targetMedId.equals(rMed) && safeSlot.equals(rSlot)) {
-                              boolean taken = item.optBoolean("taken_today", false);
-                              String itemSyncDate = item.optString("log_date", "").trim();
-                              if (itemSyncDate.isEmpty()) itemSyncDate = globalSyncDate;
-                              if (taken && (itemSyncDate.isEmpty() || itemSyncDate.equals(targetDate))) {
-                                  return true;
-                              }
-                              String endDate = item.optString("end_date", "").trim();
-                              if (!endDate.isEmpty() && targetDate.compareTo(endDate) > 0) {
-                                  return true;
-                              }
-                              return false;
-                          }
-                      }
-                      return true;
-                  } catch (Throwable ignored) {
-                      return false;
-                  }
               }
 
               public static void scheduleReportSnoozeAlarm(Context ctx, int origNotifId, Intent srcIntent, int delayMinutes) {
@@ -2073,114 +1956,17 @@ jobs:
               }
 
               public static void scheduleMedReminders(Context ctx, String jsonArrayStr) {
-                  String oldRaw = prefs(ctx).getString(KEY_MED_REMINDERS, "[]");
                   String nextRaw = (jsonArrayStr != null && !jsonArrayStr.trim().isEmpty()) ? jsonArrayStr : "[]";
-                  String syncDate = todayIstanbulDate();
                   prefs(ctx).edit()
                       .putString(KEY_MED_REMINDERS, nextRaw)
-                      .putString(KEY_MED_REMINDERS_SYNC_DATE, syncDate)
+                      .putString(KEY_MED_REMINDERS_SYNC_DATE, todayIstanbulDate())
                       .apply();
-
-                  try {
-                      JSONArray newArr = new JSONArray(nextRaw);
-                      if (newArr.length() == 0) {
-                          cancelAllMedSnoozes(ctx, true);
-                      } else {
-                          Set<String> activeKeys = new HashSet<>();
-                          Map<String, Boolean> newTakenByKey = new HashMap<>();
-                          Map<String, String> newLogDateByKey = new HashMap<>();
-                          for (int i = 0; i < newArr.length(); i++) {
-                              JSONObject item = newArr.optJSONObject(i);
-                              if (item == null) continue;
-                              int alarmId = item.optInt("id", MED_ALARM_BASE_ID + i);
-                              String mId = item.optString("med_id", "");
-                              String sSlot = item.optString("slot", "09:00");
-                              boolean takenToday = item.optBoolean("taken_today", false);
-                              String itemDate = item.optString("log_date", "").trim();
-                              if (itemDate.isEmpty()) itemDate = syncDate;
-                              String key = medDoseKey(mId, sSlot, alarmId);
-                              activeKeys.add(key);
-                              newTakenByKey.put(key, takenToday);
-                              newLogDateByKey.put(key, itemDate);
-                              if (takenToday) {
-                                  cancelMedSnoozeAlarm(ctx, alarmId);
-                                  cancelNotificationSafely(ctx, alarmId);
-                              }
-                          }
-
-                          if (oldRaw != null && !oldRaw.trim().isEmpty()) {
-                              try {
-                                  JSONArray oldArr = new JSONArray(oldRaw);
-                                  for (int i = 0; i < oldArr.length(); i++) {
-                                      JSONObject oldItem = oldArr.optJSONObject(i);
-                                      if (oldItem == null) continue;
-                                      int oldAlarmId = oldItem.optInt("id", MED_ALARM_BASE_ID + i);
-                                      String oldMedId = oldItem.optString("med_id", "");
-                                      String oldSlot = oldItem.optString("slot", "09:00");
-                                      String oldKey = medDoseKey(oldMedId, oldSlot, oldAlarmId);
-                                      if (!activeKeys.contains(oldKey) || Boolean.TRUE.equals(newTakenByKey.get(oldKey))) {
-                                          cancelMedSnoozeAlarm(ctx, oldAlarmId);
-                                          cancelNotificationSafely(ctx, oldAlarmId);
-                                      }
-                                  }
-                              } catch (Throwable ignored) {}
-                          }
-
-                          JSONObject snoozes = loadMedSnoozes(ctx);
-                          long nowMs = System.currentTimeMillis();
-                          List<String> toRemove = new ArrayList<>();
-                          Iterator<String> it = snoozes.keys();
-                          while (it.hasNext()) {
-                              String k = it.next();
-                              JSONObject rec = snoozes.optJSONObject(k);
-                              if (rec == null) {
-                                  toRemove.add(k);
-                                  continue;
-                              }
-                              int sId = rec.optInt("snooze_id", -1);
-                              int origId = rec.optInt("orig_notif_id", -1);
-                              String eMedId = rec.optString("med_id", "").trim();
-                              String eSlot = rec.optString("slot", "09:00").trim();
-                              String eLogDate = rec.optString("log_date", "").trim();
-                              long exp = rec.optLong("trigger_at_ms", 0L);
-
-                              if (exp > 0L && exp < nowMs - 60000L) {
-                                  if (sId > 0) cancelMedSnoozeBySnoozeId(ctx, sId);
-                                  toRemove.add(k);
-                                  continue;
-                              }
-
-                              String key = medDoseKey(eMedId, eSlot, origId);
-                              if (!eMedId.isEmpty() && !activeKeys.contains(key)) {
-                                  if (sId > 0) cancelMedSnoozeBySnoozeId(ctx, sId);
-                                  if (origId > 0) cancelNotificationSafely(ctx, origId);
-                                  toRemove.add(k);
-                                  continue;
-                              }
-
-                              if (Boolean.TRUE.equals(newTakenByKey.get(key))) {
-                                  String itemSyncDate = newLogDateByKey.get(key);
-                                  if (eLogDate.isEmpty() || itemSyncDate == null || itemSyncDate.isEmpty() || eLogDate.equals(itemSyncDate)) {
-                                      if (sId > 0) cancelMedSnoozeBySnoozeId(ctx, sId);
-                                      if (origId > 0) cancelNotificationSafely(ctx, origId);
-                                      toRemove.add(k);
-                                  }
-                              }
-                          }
-                          if (!toRemove.isEmpty()) {
-                              for (String k : toRemove) snoozes.remove(k);
-                              saveMedSnoozes(ctx, snoozes);
-                          }
-                      }
-                  } catch (Throwable ignored) {}
-
+                  refreshActiveMedNotifs(ctx);
                   rescheduleMedRemindersFromPrefs(ctx);
               }
 
               public static void cancelAllMedReminders(Context ctx) {
-                  prefs(ctx).edit().putString(KEY_MED_REMINDERS, "[]").apply();
-                  cancelScheduledAlarms(ctx);
-                  cancelAllMedSnoozes(ctx, true);
+                  scheduleMedReminders(ctx, "[]");
               }
 
               private static void cancelScheduledAlarms(Context ctx) {
@@ -2204,42 +1990,34 @@ jobs:
               public static void rescheduleMedRemindersFromPrefs(Context ctx) {
                   ensureChannels(ctx);
                   cancelScheduledAlarms(ctx);
-                  String raw = prefs(ctx).getString(KEY_MED_REMINDERS, "[]");
-                  AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
-                  if (am == null || raw == null || raw.isEmpty()) return;
-
-                  try {
-                      JSONArray arr = new JSONArray(raw);
-                      long nowMs = System.currentTimeMillis();
-                      int count = Math.min(arr.length(), MED_ALARM_MAX_COUNT);
-                      for (int i = 0; i < count; i++) {
-                          JSONObject item = arr.optJSONObject(i);
-                          if (item == null) continue;
-                          int alarmId = item.optInt("id", MED_ALARM_BASE_ID + i);
-                          String slot = item.optString("slot", "09:00");
-                          String startDate = item.optString("start_date", "");
-                          String endDate = item.optString("end_date", "");
-                          boolean takenToday = item.optBoolean("taken_today", false);
-
-                          long triggerAt = computeNextTriggerMs(slot, startDate, endDate, takenToday, nowMs);
-                          if (triggerAt <= 0) continue;
-
-                          Intent intent = new Intent(ctx, GarminMedAlarmReceiver.class);
-                          intent.putExtra("alarm_id", alarmId);
-                          intent.putExtra("med_id", item.optString("med_id", ""));
-                          intent.putExtra("name", item.optString("name", "İlaç"));
-                          intent.putExtra("icon", item.optString("icon", "💊"));
-                          intent.putExtra("slot", slot);
-                          intent.putExtra("dose", item.optString("dose", ""));
-                          intent.putExtra("purpose", item.optString("purpose", ""));
-                          intent.putExtra("notes", item.optString("notes", ""));
-                          intent.putExtra("start_date", startDate);
-                          intent.putExtra("end_date", endDate);
-
-                          scheduleSingleAlarm(ctx, am, alarmId, triggerAt, intent);
-                      }
-                  } catch (Throwable ignored) {
+                  JSONArray plan = parseDoses(prefs(ctx).getString(KEY_MED_REMINDERS, "[]"));
+                  Set<String> slots = new HashSet<>();
+                  for (int i = 0; i < plan.length() && slots.size() < MED_ALARM_MAX_COUNT; i++) {
+                      JSONObject item = plan.optJSONObject(i);
+                      String slot = item != null ? item.optString("slot", "09:00") : null;
+                      if (slot != null && slots.add(slot)) scheduleMedSlotAlarm(ctx, slot, MED_ALARM_BASE_ID + slots.size() - 1, false);
                   }
+              }
+
+              // Saat başına tek alarm: o saatteki dozların en yakın vakti. nextDay: alarm az önce çaldı, sıradaki gün kurulur.
+              public static void scheduleMedSlotAlarm(Context ctx, String slot, int alarmId, boolean nextDay) {
+                  AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                  if (am == null) return;
+                  JSONArray plan = parseDoses(prefs(ctx).getString(KEY_MED_REMINDERS, "[]"));
+                  long nowMs = System.currentTimeMillis();
+                  long triggerAt = 0L;
+                  for (int i = 0; i < plan.length(); i++) {
+                      JSONObject item = plan.optJSONObject(i);
+                      if (item == null || !slot.equals(item.optString("slot", "09:00"))) continue;
+                      long at = computeNextTriggerMs(slot, item.optString("start_date", ""), item.optString("end_date", ""),
+                          nextDay || item.optBoolean("taken_today", false), nowMs);
+                      if (at > 0 && (triggerAt == 0L || at < triggerAt)) triggerAt = at;
+                  }
+                  if (triggerAt == 0L) return;
+                  Intent intent = new Intent(ctx, GarminMedAlarmReceiver.class);
+                  intent.putExtra("alarm_id", alarmId);
+                  intent.putExtra("slot", slot);
+                  scheduleSingleAlarm(ctx, am, alarmId, triggerAt, intent);
               }
 
               // v1.0.73 — Ertelemeler (ilaç 15 dk, hatırlatma 30 dk, tartı 1 sa, tansiyon tekrar ölçüm) saklanır;
@@ -2739,6 +2517,7 @@ jobs:
           import android.content.Intent;
           import androidx.core.app.NotificationManagerCompat;
           import java.util.concurrent.Executors;
+          import org.json.JSONArray;
           import org.json.JSONObject;
 
           public class GarminNotifActionReceiver extends BroadcastReceiver {
@@ -2746,6 +2525,7 @@ jobs:
               public static final String ACTION_MED_TAKEN = "com.testworkteams.garmincoach.ACTION_MED_TAKEN";
               public static final String ACTION_MED_SNOOZE = "com.testworkteams.garmincoach.ACTION_MED_SNOOZE";
               public static final String ACTION_MED_SKIP = "com.testworkteams.garmincoach.ACTION_MED_SKIP";
+              public static final String ACTION_MED_ONE_BY_ONE = "com.testworkteams.garmincoach.ACTION_MED_ONE_BY_ONE";
               public static final String ACTION_ADD_WATER = "com.testworkteams.garmincoach.ACTION_ADD_WATER";
               public static final String ACTION_MARK_READ = "com.testworkteams.garmincoach.ACTION_MARK_READ";
               public static final String ACTION_REPORT_SNOOZE = "com.testworkteams.garmincoach.ACTION_REPORT_SNOOZE";
@@ -2799,29 +2579,29 @@ jobs:
                       return;
                   }
 
-                  if (ACTION_MED_SKIP.equals(action)) {
-                      String skipMedId = intent.getStringExtra("med_id");
-                      String skipSlot = intent.getStringExtra("slot");
+                  // v1.0.78 — İlaç bildirimi: "tek tek" kipinde yalnız sıradaki (ilk) doz işlenir, kalanlar yeni bildirimle gelir.
+                  final String medSlot = intent.getStringExtra("med_slot");
+                  final String medLogDate = intent.getStringExtra("log_date");
+                  final JSONArray medDoses = GarminNotifHelper.parseDoses(intent.getStringExtra("doses"));
+                  final boolean medOne = intent.getBooleanExtra("one", false);
+                  final int medStep = intent.getIntExtra("step", 0);
+                  final JSONArray medRest = medOne ? GarminNotifHelper.dosesFrom(medDoses, 1) : new JSONArray();
+
+                  if (ACTION_MED_SKIP.equals(action) || ACTION_MED_ONE_BY_ONE.equals(action)) {
                       try {
                           NotificationManagerCompat.from(context).cancel(notifId);
                       } catch (Throwable ignored) {}
-                      GarminNotifHelper.cancelMedSnoozeAlarm(appCtx, notifId);
-                      GarminNotifHelper.cancelMedSnoozeForDose(appCtx, skipMedId, skipSlot);
+                      GarminNotifHelper.showMedDoses(appCtx, medSlot, medLogDate,
+                          GarminNotifHelper.pendingDoses(appCtx, ACTION_MED_SKIP.equals(action) ? medRest : medDoses, medLogDate),
+                          true, medStep + 1, false, null);
                       return;
                   }
 
                   if (ACTION_MED_SNOOZE.equals(action)) {
-                      String medName = intent.getStringExtra("name");
-                      String safeName = (medName != null && !medName.isEmpty()) ? medName : "İlaç";
-                      GarminNotifHelper.scheduleMedSnoozeAlarm(appCtx, notifId, intent, 15);
-                      GarminNotifHelper.showActionResultAndAutoCancel(
-                          appCtx,
-                          notifId,
-                          GarminNotifHelper.CHANNEL_MEDICATIONS,
-                          "15 dk ertelendi",
-                          safeName + " için hatırlatıcı 15 dakika sonraya kuruldu.",
-                          true
-                      );
+                      JSONArray later = medOne ? new JSONArray().put(medDoses.optJSONObject(0)) : medDoses;
+                      GarminNotifHelper.scheduleMedSnoozeAlarm(appCtx, medSlot, medLogDate, later, 15);
+                      finishMedStep(appCtx, notifId, medSlot, medLogDate, medRest, medStep,
+                          "15 dk ertelendi", doseNames(later) + " için hatırlatıcı 15 dakika sonraya kuruldu.");
                       return;
                   }
 
@@ -2978,45 +2758,53 @@ jobs:
                   }
 
                   if (ACTION_MED_TAKEN.equals(action)) {
-                      final String medId = intent.getStringExtra("medication_id");
-                      final String medName = intent.getStringExtra("med_name");
-                      final String slot = intent.getStringExtra("time_slot");
-                      final String logDate = intent.getStringExtra("log_date");
-                      final String effectiveLogDate = (logDate != null && !logDate.isEmpty()) ? logDate : GarminNotifHelper.todayIstanbulDate();
-                      GarminNotifHelper.cancelMedSnoozeAlarm(appCtx, notifId);
-                      GarminNotifHelper.cancelMedSnoozeForDose(appCtx, medId, slot);
+                      final int count = medOne ? Math.min(1, medDoses.length()) : medDoses.length();
+                      // Bildirim sonuç gelene kadar tepside kalır; süreç yarıda kesilse de düğmeler durur (sunucu kaydı tekrar güvenli).
                       Executors.newSingleThreadExecutor().execute(() -> {
                           try {
-                              JSONObject body = new JSONObject();
-                              body.put("action", "nativeQuickAction");
-                              body.put("kind", "med_taken");
-                              body.put("medication_id", medId != null ? medId : "");
-                              body.put("time_slot", slot != null ? slot : "09:00");
-                              body.put("log_date", effectiveLogDate);
+                              final boolean[] ok = new boolean[count];
+                              Thread[] jobs = new Thread[count];
+                              for (int i = 0; i < count; i++) {
+                                  final int n = i;
+                                  jobs[i] = new Thread(() -> {
+                                      try {
+                                          JSONObject d = medDoses.getJSONObject(n);
+                                          JSONObject body = new JSONObject();
+                                          body.put("action", "nativeQuickAction");
+                                          body.put("kind", "med_taken");
+                                          body.put("medication_id", d.optString("med_id"));
+                                          body.put("time_slot", d.optString("slot", "09:00"));
+                                          body.put("log_date", medLogDate);
+                                          ok[n] = GarminNotifHelper.postQuickAction(appCtx, body);
+                                      } catch (Throwable ignored) {}
+                                  });
+                                  jobs[i].start();
+                              }
+                              for (Thread t : jobs) t.join();
 
-                              boolean ok = GarminNotifHelper.postQuickAction(appCtx, body);
-                              if (ok) {
-                                  GarminNotifHelper.markMedTakenInPrefs(appCtx, medId, slot, effectiveLogDate);
-                                  String safeName = (medName != null && !medName.isEmpty()) ? medName : "İlaç";
-                                  GarminNotifHelper.showActionResultAndAutoCancel(
-                                      appCtx,
-                                      notifId,
-                                      GarminNotifHelper.CHANNEL_MEDICATIONS,
-                                      "Doz İşaretlendi",
-                                      safeName + " (" + (slot != null ? slot : "") + ") alındı olarak kaydedildi.",
-                                      true
-                                  );
+                              JSONArray saved = new JSONArray();
+                              JSONArray left = new JSONArray();
+                              for (int i = 0; i < count; i++) {
+                                  JSONObject d = medDoses.getJSONObject(i);
+                                  (ok[i] ? saved : left).put(d);
+                                  if (ok[i]) GarminNotifHelper.markMedTakenInPrefs(appCtx, d.optString("med_id"), d.optString("slot", "09:00"), medLogDate);
+                              }
+                              if (left.length() == 0) {
+                                  finishMedStep(appCtx, notifId, medSlot, medLogDate, medRest, medStep,
+                                      count > 1 ? count + " doz işaretlendi" : "Doz İşaretlendi",
+                                      doseNames(saved) + " (" + medSlot + ") alındı olarak kaydedildi.");
+                              } else {
+                                  // Kaydedilemeyen doz düğmeleriyle geri gelir.
+                                  for (int i = 0; i < medRest.length(); i++) left.put(medRest.optJSONObject(i));
+                                  try {
+                                      NotificationManagerCompat.from(appCtx).cancel(notifId);
+                                  } catch (Throwable ignored) {}
+                                  GarminNotifHelper.showMedDoses(appCtx, medSlot, medLogDate, left, medOne, medStep + 1, false,
+                                      "Kaydedilemedi, tekrar dene");
+                              }
+                              if (saved.length() > 0) {
                                   MainActivity.evalJsIfAlive(
                                       "window.GarminMeds && window.GarminMeds.refresh && window.GarminMeds.refresh();"
-                                  );
-                              } else {
-                                  GarminNotifHelper.showActionResultAndAutoCancel(
-                                      appCtx,
-                                      notifId,
-                                      GarminNotifHelper.CHANNEL_MEDICATIONS,
-                                      "İşaretlenemedi",
-                                      "İnternet veya oturum anahtarı eksik; uygulamayı açıp kontrol edin.",
-                                      false
                                   );
                               }
                           } catch (Throwable ignored) {
@@ -3098,6 +2886,28 @@ jobs:
 
                   pr.finish();
               }
+
+              private static String doseNames(JSONArray doses) {
+                  StringBuilder sb = new StringBuilder();
+                  for (int i = 0; i < doses.length(); i++) {
+                      if (i > 0) sb.append(", ");
+                      sb.append(doses.optJSONObject(i).optString("name", "İlaç"));
+                  }
+                  return sb.toString();
+              }
+
+              // Sırada doz varsa o gelir; yoksa kısa onay. İkisi birden gönderilmez ki saatte sıradaki dozu örtmesin.
+              private static void finishMedStep(Context ctx, int notifId, String slot, String logDate, JSONArray rest, int step, String title, String message) {
+                  JSONArray next = GarminNotifHelper.pendingDoses(ctx, rest, logDate);
+                  if (next.length() == 0) {
+                      GarminNotifHelper.showActionResultAndAutoCancel(ctx, notifId, GarminNotifHelper.CHANNEL_MEDICATIONS, title, message, true);
+                      return;
+                  }
+                  try {
+                      NotificationManagerCompat.from(ctx).cancel(notifId);
+                  } catch (Throwable ignored) {}
+                  GarminNotifHelper.showMedDoses(ctx, slot, logDate, next, true, step + 1, false, null);
+              }
           }
           JAVA
 
@@ -3107,6 +2917,8 @@ jobs:
           import android.content.BroadcastReceiver;
           import android.content.Context;
           import android.content.Intent;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
 
           public class GarminSnoozeAlarmReceiver extends BroadcastReceiver {
               @Override
@@ -3118,26 +2930,19 @@ jobs:
                   int origNotifId = intent.getIntExtra("orig_notif_id", GarminNotifHelper.WEIGH_IN_ALARM_ID);
 
                   if ("med".equals(kind)) {
-                      String medId = intent.getStringExtra("med_id");
                       String slot = intent.getStringExtra("slot");
-                      String safeSlot = slot != null ? slot : "09:00";
                       String logDate = intent.getStringExtra("log_date");
-                      GarminNotifHelper.removeMedSnoozeRecord(context, medId, safeSlot, origNotifId);
-                      if (GarminNotifHelper.shouldSuppressMedSnooze(context, medId, safeSlot, logDate)) {
-                          return;
+                      JSONArray doses = GarminNotifHelper.parseDoses(intent.getStringExtra("doses"));
+                      if (doses.length() == 0) {
+                          // v1.0.77 ve öncesinden kalan tek dozluk erteleme.
+                          JSONObject d = new JSONObject();
+                          try {
+                              for (String k : new String[]{"med_id", "name", "icon", "slot", "dose", "purpose", "notes"}) d.put(k, intent.getStringExtra(k));
+                          } catch (Throwable ignored) {}
+                          doses.put(d);
                       }
-                      GarminNotifHelper.showMedicationNotification(
-                          context,
-                          origNotifId,
-                          medId,
-                          intent.getStringExtra("name"),
-                          intent.getStringExtra("icon"),
-                          safeSlot,
-                          intent.getStringExtra("dose"),
-                          intent.getStringExtra("purpose"),
-                          intent.getStringExtra("notes"),
-                          logDate
-                      );
+                      GarminNotifHelper.showSnoozedMedDoses(context, slot != null ? slot : "09:00",
+                          logDate != null ? logDate : GarminNotifHelper.todayIstanbulDate(), doses);
                       return;
                   }
 
@@ -3236,7 +3041,6 @@ jobs:
           cat <<'JAVA' > "$JAVA_DIR/GarminMedAlarmReceiver.java"
           package com.testworkteams.garmincoach;
 
-          import android.app.AlarmManager;
           import android.content.BroadcastReceiver;
           import android.content.Context;
           import android.content.Intent;
@@ -3244,55 +3048,10 @@ jobs:
           public class GarminMedAlarmReceiver extends BroadcastReceiver {
               @Override
               public void onReceive(Context context, Intent intent) {
-                  if (intent == null) return;
-                  int alarmId = intent.getIntExtra("alarm_id", GarminNotifHelper.MED_ALARM_BASE_ID);
-                  String medId = intent.getStringExtra("med_id");
-                  String name = intent.getStringExtra("name");
-                  String icon = intent.getStringExtra("icon");
+                  if (intent == null || intent.getStringExtra("slot") == null) return;
                   String slot = intent.getStringExtra("slot");
-                  String dose = intent.getStringExtra("dose");
-                  String purpose = intent.getStringExtra("purpose");
-                  String notes = intent.getStringExtra("notes");
-                  String startDate = intent.getStringExtra("start_date");
-                  String endDate = intent.getStringExtra("end_date");
-                  String today = GarminNotifHelper.todayIstanbulDate();
-
-                  if (endDate != null && !endDate.isEmpty() && today.compareTo(endDate) > 0) {
-                      return;
-                  }
-
-                  String safeSlot = slot != null ? slot : "09:00";
-                  if (!GarminNotifHelper.isMedTakenInPrefs(context, medId, safeSlot, today)) {
-                      GarminNotifHelper.showMedicationNotification(
-                          context,
-                          alarmId,
-                          medId,
-                          name,
-                          icon,
-                          safeSlot,
-                          dose,
-                          purpose,
-                          notes,
-                          today
-                      );
-                  }
-
-                  // Schedule next day's dose if still within end_date
-                  long nextMs = GarminNotifHelper.computeNextTriggerMs(
-                      safeSlot,
-                      startDate,
-                      endDate,
-                      true,
-                      System.currentTimeMillis()
-                  );
-                  if (nextMs > 0) {
-                      AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-                      if (am != null) {
-                          Intent nextIntent = new Intent(context, GarminMedAlarmReceiver.class);
-                          nextIntent.putExtras(intent);
-                          GarminNotifHelper.scheduleSingleAlarm(context, am, alarmId, nextMs, nextIntent);
-                      }
-                  }
+                  GarminNotifHelper.showDueMedDoses(context, slot);
+                  GarminNotifHelper.scheduleMedSlotAlarm(context, slot, intent.getIntExtra("alarm_id", GarminNotifHelper.MED_ALARM_BASE_ID), true);
               }
           }
           JAVA
@@ -5720,7 +5479,7 @@ jobs:
 
                   @JavascriptInterface
                   public void cancelMedSnooze(String medId, String slot) {
-                      GarminNotifHelper.cancelMedSnoozeForDose(MainActivity.this, medId, slot);
+                      GarminNotifHelper.markMedTakenInPrefs(MainActivity.this, medId, slot, GarminNotifHelper.todayIstanbulDate());
                   }
 
                   @JavascriptInterface
