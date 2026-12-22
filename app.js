@@ -1653,7 +1653,7 @@ function renderHomeLiveCockpit(latest) {
     const activeKcal = latest.active_kilocalories ?? met.active_kcal;
     const kcalPart = activeKcal != null ? ` · ${Number(activeKcal).toLocaleString("tr-TR")} aktif kcal` : "";
     const rScore = latest.readiness_score != null ? ` · Hazırlık ${latest.readiness_score}/100` : "";
-    metaEl.textContent = `${latest.log_date} · Bugün ${todaySteps} adım${kcalPart}${rScore}`;
+    metaEl.textContent = `${fmtDateDmy(latest.log_date).slice(0, 5)} · Bugün ${todaySteps} adım${kcalPart}${rScore}`;
   }
 
   if (!liveGridEl) return;
@@ -3962,7 +3962,7 @@ function drawComparison(ctx, key, rows, x1Key, x2Key, chartType) {
   state.charts[key] = new Chart(ctx, {
     type: chartType,
     data: {
-      labels: rows.map((d) => weekly ? fmtDateDmy(d.log_date).slice(0,5) : String(d.log_date).slice(5)),
+      labels: rows.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
       datasets: [
         {
           label: m1.label,
@@ -4589,7 +4589,7 @@ function renderLabHrvSlide(latest, rows) {
     renderLabChart("hrvNight", "hrvNightChart", {
       type: "line",
       data: {
-        labels: last14.map((d) => String(d.log_date || "").slice(5)),
+        labels: last14.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
         datasets: [
           {
             label: "Gece HRV (ms)",
@@ -4757,7 +4757,7 @@ function renderLabHrSlide(latest, rows) {
     renderLabChart("intradayHr", "intradayHrChart", {
       type: "line",
       data: {
-        labels: last14.map((d) => String(d.log_date || "").slice(5)),
+        labels: last14.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
         datasets: ds,
       },
       options: {
@@ -4880,7 +4880,7 @@ function renderLabBbSlide(latest, rows) {
     renderLabChart("bbIntraday", "bbIntradayChart", {
       type: "bar",
       data: {
-        labels: last14.map((d) => String(d.log_date || "").slice(5)),
+        labels: last14.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
         datasets: [
           {
             type: "line",
@@ -5068,7 +5068,7 @@ function renderLabStressSlide(latest, rows) {
     renderLabChart("labStress", "labStressChart", {
       type: "bar",
       data: {
-        labels: chartDays.map((d) => String(d.log_date || "").slice(5)),
+        labels: chartDays.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
         datasets: [
           {
             label: "Dinlenme %",
@@ -5112,7 +5112,7 @@ function renderLabStressSlide(latest, rows) {
     renderLabChart("labStress", "labStressChart", {
       type: "line",
       data: {
-        labels: last14.map((d) => String(d.log_date || "").slice(5)),
+        labels: last14.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
         datasets: [
           {
             label: "Günlük Ort Stres",
@@ -5227,7 +5227,7 @@ function renderLabVo2Slide(latest) {
   renderLabChart("labVo2", "labVo2Chart", {
     type: "line",
     data: {
-      labels: last30.map((d) => String(d.log_date || "").slice(5)),
+      labels: last30.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
       datasets: [
         {
           label: "VO₂ Maks",
@@ -5410,7 +5410,7 @@ function renderLabEnduranceSlide(latest) {
   renderLabChart("labEndurance", "labEnduranceChart", {
     type: "line",
     data: {
-      labels: last30.map((d) => String(d.log_date || "").slice(5)),
+      labels: last30.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
       datasets: [
         {
           label: "Dayanıklılık Puanı",
@@ -5580,7 +5580,7 @@ function renderLabFitAgeSlide(latest) {
   renderLabChart("labFitAge", "labFitAgeChart", {
     type: "line",
     data: {
-      labels: last30.map((d) => String(d.log_date || "").slice(5)),
+      labels: last30.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
       datasets: [
         {
           label: "Sağlık Yaşı",
@@ -5731,7 +5731,7 @@ function renderLabRespSpo2Slide(latest, rows) {
   renderLabChart("labRespSpo2", "labRespSpo2Chart", {
     type: "line",
     data: {
-      labels: last14.map((d) => String(d.log_date || "").slice(5)),
+      labels: last14.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
       datasets,
     },
     options: {
@@ -5870,7 +5870,7 @@ function renderLabMoveSlide(latest, rows) {
     renderLabChart("labMove", "labMoveChart", {
       type: "bar",
       data: {
-        labels: last14.map((d) => String(d.log_date || "").slice(5)),
+        labels: last14.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
         datasets: [
           {
             type: "line",
@@ -5917,7 +5917,7 @@ function renderLabMoveSlide(latest, rows) {
     renderLabChart("labMove", "labMoveChart", {
       type: "bar",
       data: {
-        labels: last14.map((d) => String(d.log_date || "").slice(5)),
+        labels: last14.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
         datasets: [
           {
             type: "line",
@@ -7321,7 +7321,7 @@ function renderWeekly(w = reportArchive.selected("weekly")) {
     return;
   }
 
-  document.getElementById("weekly-date-label").textContent = `Hafta başlangıcı: ${w.week_start_date}`;
+  document.getElementById("weekly-date-label").textContent = `Hafta başlangıcı: ${fmtDateDmy(w.week_start_date)}`;
   document.getElementById("weekly-exec-summary").textContent = w.ai_executive_summary || "";
 
   const d = w.wow_deltas || {};

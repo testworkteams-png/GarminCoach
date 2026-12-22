@@ -792,6 +792,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         day.raw_payload = { ...rawWas, telemetry_extra: { ...rawWas?.telemetry_extra, floors: { ascended: 1.6, goal: 10 } } };
         renderDashboard();
         const closing = document.querySelector('#home-bars-acc-body .home-bar-row[data-metric="steps"]')?.textContent || "";
+        check(/^\d{2}\.\d{2} · Bugün/.test(document.getElementById("home-live-meta")?.textContent.trim() || ""), "v523 liste başlığı tarihi gün.ay");
         check(closing.includes("1,6 kat"), "v521 dünün kat sayısı virgüllü " + closing);
         day.raw_payload = rawWas; renderDashboard();
       }

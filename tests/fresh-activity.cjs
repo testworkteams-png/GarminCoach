@@ -46,6 +46,8 @@ module.exports = async (page, owner) => {
         check(q("#lab-move-badge").textContent.endsWith("%0"),"Dünkü sıfır adım");
         q('[data-move-day="today"]').click();
         check(q("#lab-move-kpis").textContent.includes("1.900 kcal"),"Metabolizma");
+        const dayLabels = chart().data.labels, lastDay = state.biometrics[0].log_date;
+        check(dayLabels.at(-1)===lastDay.slice(8,10)+"."+lastDay.slice(5,7) && dayLabels.every(l=>/^\d{2}\.\d{2}$/.test(l)),"v523 grafik tarihi gün.ay "+dayLabels.at(-1));
         const moveText = q("#lab-move-compare").textContent + " " + q("#lab-move-kpis").textContent;
         check(moveText.includes("(1.900 kcal)") && !/\d{4,} kcal|BMR \d{4}/.test(moveText),"v522 kalori binlik noktalı "+moveText);
       }
@@ -124,7 +126,7 @@ module.exports = async (page, owner) => {
           check(chart().data.datasets[0].data[0]===({hrv:52,bb:78,stress:32})[key],key+" saatli seri");
           q('[data-'+key+'-mode="'+(key==="hrv"?"trend":"trend14")+'"]').click();
         }
-        check(chart().data.labels.at(-1)===selected.slice(5),key+" geçmiş grafiği");
+        check(chart().data.labels.at(-1)===selected.slice(8,10)+"."+selected.slice(5,7),key+" geçmiş grafiği");
       }
       events.backButton();
       check(q("#fm-metric").open && slider.value==="4",key+" haftaya dönüş");
