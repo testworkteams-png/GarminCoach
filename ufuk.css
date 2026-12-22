@@ -889,7 +889,8 @@ html[data-ufuk] #fresh-picker label input::before {
 }
 html[data-ufuk] #fresh-picker label input:checked { background: var(--sea-accent); }
 html[data-ufuk] #fresh-picker label input:checked::before { transform: translateX(18px); }
-html[data-ufuk] #theme-settings-card #btn-theme-calm { display: none; }
+/* Horizon'da canlılık ve hava seçimi Tasarım bölümünde; bu kartta yalnız özel gün önizlemesi kalır. */
+html[data-ufuk] #theme-settings-card :is(.st-group-head, .st-group-body, .st-disclosure-meta, .st-preview-label, #theme-preview-weather) { display: none; }
 html[data-ufuk] #st-panel-account .fa-account-links { display: grid; grid-template-columns: 1fr; gap: 8px; border: none; }
 html[data-ufuk] .fa-account-links button {
   display: flex; align-items: center; justify-content: space-between; padding: 14px 16px;

@@ -31,7 +31,7 @@ window.VitalArcFresh = (() => {
     const temp = temperature.textContent.trim();
     const weather = [city === "--" || city === "Konum..." ? "" : city, /\d/.test(temp) ? temp : ""].filter(Boolean).join(" ");
     const day = VitalArcUfuk.specialDay();
-    contextLabel.textContent = (day ? [getDashboardDateTitle().match(/\d+ [^\s,]+/)?.[0], day.label, /\d/.test(temp) ? temp : ""]
+    contextLabel.textContent = (day ? [getDashboardDateTitle().match(/\d+ [^\s,]+/)?.[0], day.label, day.label.length < 20 && /\d/.test(temp) ? temp : ""]
       : [getDashboardDateTitle().replace(/(\d+ \S+), /, "$1 "), weather]).filter(Boolean).join("  ·  ");
     contextButton.setAttribute("aria-label", contextLabel.textContent + ". Saat bağlantısı, üyelik ve hava ayrıntıları");
   }
