@@ -98,6 +98,17 @@ export function coachChatStyle(settings: any): { voice: string; length: string }
   return CHAT_STYLE[String(settings?.onboarding_survey?.tone)] || { voice: "Sade, teknik terimsiz, samimi", length: "2-4 cümle" };
 }
 
+/** Koça HRV'yi kendi adı, birimi ve kişisel aralığıyla verir ("puan" denince 100 üzerinden sanıp düşük buluyordu). */
+export function coachHrvLine(today: unknown, avg7: number | null, settings: any): string {
+  const v = Number(today) > 0 ? Number(today) : null;
+  if (v == null && avg7 == null) return "HRV: kayıt yok (tahmin etme)";
+  const min = Number(settings?.base_hrv_min ?? 59), max = Number(settings?.base_hrv_max ?? 74);
+  const place = (n: number) => (n < min ? "aralığın altında" : n > max ? "aralığın üstünde" : "normal aralıkta");
+  return `HRV (gece kalp atım değişkenliği, ms; 100 üzerinden puan değildir, yalnız kişinin aralığıyla yorumla): ${
+    v == null ? "bugün kayıt yok" : `bugün ${v} ms, ${place(v)}`}; ${
+    avg7 == null ? "7 günlük ortalama yok" : `7 günlük ortalama ${avg7} ms, ${place(avg7)}`}; kişinin normal aralığı ${min}–${max} ms`;
+}
+
 /** Son 3 sohbet; aynı soru yeniden sorulursa eski yanıtı çıkarılır ki model onu kopyalamasın. */
 export function coachChatMemory(history: unknown, question: string): any[] {
   const key = (q: unknown) => String(q ?? "").trim().toLocaleLowerCase("tr");
