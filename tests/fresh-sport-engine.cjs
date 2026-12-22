@@ -51,8 +51,14 @@ assert.match(coachHrvLine(48,57,band),/bugün 48 ms, normal aralıkta; 7 günlü
 assert.match(coachHrvLine(39,40,band),/bugün 39 ms, aralığın altında; 7 günlük ortalama 40 ms, normal aralıkta/);
 assert.match(coachHrvLine(null,48,band),/bugün kayıt yok; 7 günlük ortalama 48 ms/);
 for (const none of [null,undefined,0]) assert.equal(coachHrvLine(none,null,band),"HRV: kayıt yok (tahmin etme)");
+assert.match(coachHrvLine(undefined,48,band),/yorumla\): 7 günlük ortalama 48 ms, normal aralıkta/);
+const prompts = src.split("\n").filter(l=>l.startsWith("Bugün (${ist.dateStr}): Hazırlık")||l.includes("const prompt = `Haftalık sporcu"));
+assert.equal(prompts.length,2);
+for (const p of prompts) assert.doesNotMatch(p,/oparlanma[^,]*puan/);
+assert.ok(src.includes("coachHrvLine(bio.hrv_nightly_avg ?? null, hrv7Avg, activeSettings)"));
+assert.ok(prompts[1].includes("coachHrvLine(undefined, hrvCur || null, settings)"));
 const askAll = src.slice(src.indexOf('    if (action === "askCoach")'),src.indexOf("coach_history: nextHistory"));
-assert.ok(ask.includes("coachHrvLine(todayBio.hrv_nightly_avg, avgHrv, settings)"));
+assert.ok(ask.includes("coachHrvLine(todayBio.hrv_nightly_avg ?? null, avgHrv, settings)"));
 assert.doesNotMatch(askAll,/avgHrv\} puan|hrv_nightly_avg[^}]*\} puan/);
 (async()=>{
   const entry = {action:"logFreshWorkout",activity_type:"strength_training",duration_min:30,start_time_local:"2025-01-01T00:10:00+03:00",total_sets:3};

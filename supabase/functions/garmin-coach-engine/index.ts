@@ -5021,11 +5021,14 @@ async function runDailyAnalysisForUser(
     ]);
     const mergedBios = ctxBios?.length ? [{ ...bio }, ...ctxBios.filter((b: any) => b.log_date !== ist.dateStr)] : [{ ...bio }];
     const deepContext = buildDeepAthleteContext(mergedBios, ctxActs || [], activeSettings);
+    const hrv7 = mergedBios.slice(0, 7).map((b: any) => Number(b.hrv_nightly_avg)).filter((n: number) => n > 0);
+    const hrv7Avg = hrv7.length ? Math.round(hrv7.reduce((s: number, n: number) => s + n, 0) / hrv7.length) : null;
 
     const byTxt = activeSettings?.birth_year ? ` (${activeSettings.birth_year} doğumlu)` : "";
     const prompt = `Sen ${firstName ? `${firstName}${byTxt} adlı sporcunun` : `kullanıcının${byTxt}`} kişisel sağlık ve antrenman koçusun. Sade, teknik terimsiz, samimi Türkçe yaz${firstName ? ` (uygun yerde ${firstName} diye sıcak bir şekilde hitap et)` : ""}.
 Profil & Bağlam: ${athletePromptCtx}.
-Bugün (${ist.dateStr}): Hazırlık ${readiness}/100, Maks Enerji ${bio.body_battery_max ?? "--"}/100, Uyku ${bio.sleep_score ?? "--"}/100, Gece Toparlanması ${bio.hrv_nightly_avg ?? "--"} puan, Dinlenik Nabız ${bio.rhr ?? "--"} atım/dk.
+Bugün (${ist.dateStr}): Hazırlık ${readiness}/100, Maks Enerji ${bio.body_battery_max ?? "--"}/100, Uyku ${bio.sleep_score ?? "--"}/100, Dinlenik Nabız ${bio.rhr ?? "--"} atım/dk.
+${coachHrvLine(bio.hrv_nightly_avg ?? null, hrv7Avg, activeSettings)}.
 Derin Bağlam: ${JSON.stringify(deepContext)}.
 Son antrenmanlar: ${JSON.stringify(recentWorkoutsForPlan(ctxActs || [], ist.dateStr))}. Haftalık aktif hedef: ${Number(activeSettings?.goals?.active_week_min) || 150} dk.
 Akşam hava penceresi (${eveningWeather.city}): ${eveningWeather.temp_c}°C, Hava Kalitesi ${eveningWeather.aqi_max} (${eveningWeather.dial_level}), gün batımı ${eveningWeather.sunset}, kıyafet: ${eveningWeather.clothing_advice}.
@@ -5317,7 +5320,7 @@ async function generateWeeklyStrategyForUser(
 
   const firstName = formatAthleteFirstName(settings?.display_name);
   const athleteCtx = buildAthletePromptContext(settings, undefined, "weekly");
-  const prompt = `Haftalık sporcu yönetici strateji kokpiti üret (${firstName ? `${firstName} için ` : ""}sade, samimi Türkçe, teknik terimsiz${firstName ? `; uygun yerde ${firstName} diye hitap et` : ""}). ${athleteCtx ? `Profil: ${athleteCtx}. ` : ""}Konum: ${loc.active_city}. Haftalık ortalamalar: Toparlanma ${hrvCur} puan, Dinlenik Nabız ${rhrCur} atım/dk, Hazırlık ${readyCur}/100, Mesafe ${totalKm} km, Kuvvet seansı ${strengthActs.length} (${realStrengthVolume} kg).
+  const prompt = `Haftalık sporcu yönetici strateji kokpiti üret (${firstName ? `${firstName} için ` : ""}sade, samimi Türkçe, teknik terimsiz${firstName ? `; uygun yerde ${firstName} diye hitap et` : ""}). ${athleteCtx ? `Profil: ${athleteCtx}. ` : ""}Konum: ${loc.active_city}. ${coachHrvLine(undefined, hrvCur || null, settings)}. Haftalık ortalamalar: Dinlenik Nabız ${rhrCur} atım/dk, Hazırlık ${readyCur}/100, Mesafe ${totalKm} km, Kuvvet seansı ${strengthActs.length} (${realStrengthVolume} kg).
 7 günlük hava tahmini: ${JSON.stringify(forecast7d)}.
 JSON döndür: {"ai_executive_summary": "...", "weekly_schedule": [{"day":"Pazartesi","focus":"...","plan":"...","intensity":"..."}]}`;
 
@@ -8144,7 +8147,7 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
       const prompt = `Sen ${firstName ? `${firstName}${byTxt} adlı sporcunun` : `sporcunun${byTxt}`} baş performans koçusun. ${chatStyle.voice} Türkçe yanıt ver${firstName ? ` (uygun yerde ${firstName} diye sıcak bir şekilde hitap et)` : ""}.
 Profil & Bağlam: ${athletePromptCtx}
 Bugün (${todayBio.log_date || ist.dateStr}): Hazırlık ${todayBio.readiness_score ?? "--"}/100, Dinlenik Nabız ${todayBio.rhr ?? "--"} atım/dk, Uyku ${todayBio.sleep_score ?? "--"}/100, En Yüksek Enerji ${todayBio.body_battery_max ?? "--"}/100.
-${coachHrvLine(todayBio.hrv_nightly_avg, avgHrv, settings)}.
+${coachHrvLine(todayBio.hrv_nightly_avg ?? null, avgHrv, settings)}.
 7 Günlük Ort: Nabız ${avgRhr} atım/dk, Uyku Ort ${deepContext.sleep_7d_avg_h ?? "--"} sa, Uyku Borcu ${deepContext.sleep_7d_debt_h} sa.
 Derin Analiz: ${JSON.stringify(deepContext)}
 Akşam Hava/AQI (${ist.dateStr}): ${JSON.stringify(compactWeather)}
