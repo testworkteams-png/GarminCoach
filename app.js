@@ -1914,6 +1914,7 @@ function renderHomeLiveCockpit(latest) {
         label: "HRV",
         val: hrvVal != null ? `${hrvVal} ms` : "--",
         sub: `${hrvStatus}${hrvDeltaTxt}${nightSuffix}`,
+        word: hrvStatus,
         subColor: hrvStatus !== "Dengeli" && hrvStatus !== "Veri yok" ? toneText(hrvColor) : "var(--text-secondary)",
       }, nightRec, "hrv"),
       hr: withSrc({
@@ -1935,6 +1936,7 @@ function renderHomeLiveCockpit(latest) {
         label: "Stres",
         val: stressVal != null ? `${stressVal}` : "--",
         sub: stressStatus,
+        word: stressStatus,
         subColor: "var(--text-secondary)",
       },
       resp_spo2: withSrc({
@@ -1942,6 +1944,7 @@ function renderHomeLiveCockpit(latest) {
         label: caps.respiration === false ? "Pulse Ox" : "SpO₂",
         val: spo2Val != null ? `%${Math.round(spo2Val)}` : "--",
         sub: `${spo2Status}${nightSuffix}`,
+        word: spo2Status,
         subColor: "var(--text-secondary)",
       }, nightRec, "spo2"),
       today_live: withSrc({
@@ -2092,7 +2095,7 @@ function renderHomeLiveCockpit(latest) {
     vitalsStripEl.innerHTML = picked
       .map(
         (v) => `
-      <button type="button" class="vital-tile" data-vital="${escapeHtml(v.key)}"${v.tone ? ` data-tone="${v.tone}"` : ""} data-on-click="focusHomeMetric('${escapeHtml(v.key)}')"${v.title || v.tone ? ` title="${escapeHtml([v.title, v.tone ? `Durum: ${TONE_WORD[v.tone]}` : ""].filter(Boolean).join(" · "))}"` : ""}>
+      <button type="button" class="vital-tile" data-vital="${escapeHtml(v.key)}"${v.word ? ` data-word="${escapeHtml(v.word)}"` : ""}${v.tone ? ` data-tone="${v.tone}"` : ""} data-on-click="focusHomeMetric('${escapeHtml(v.key)}')"${v.title || v.tone ? ` title="${escapeHtml([v.title, v.tone ? `Durum: ${TONE_WORD[v.tone]}` : ""].filter(Boolean).join(" · "))}"` : ""}>
         <span class="vital-tile-lbl">${VitalArcFresh.icon(v.key)}${escapeHtml(v.label)}${v.tone ? `${v.tone === "good" ? "" : '<i class="vital-tone-dot" aria-hidden="true"></i>'}<span class="sr-only">, ${TONE_WORD[v.tone]}</span>` : ""}</span>
         <strong class="vital-tile-val">${VitalArcFresh.value(v)}</strong>
         ${VitalArcFresh.shape(v.key, allBio, shapeNow)}

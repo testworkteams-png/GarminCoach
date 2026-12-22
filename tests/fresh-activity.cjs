@@ -82,6 +82,23 @@ module.exports = async (page, owner) => {
       events.backButton();
       await new Promise(resolve=>requestAnimationFrame(resolve));
     }
+    const hrvWas = state.biometrics.map(r=>r.hrv_nightly_avg);
+    state.biometrics.forEach((r,i)=>{ r.hrv_nightly_avg = 60+i%3; });
+    renderDashboard();
+    for (const key of ["hrv","hr"]) {
+      const tile = q(`[data-vital="${key}"]`);
+      check(tile,"v527 kart "+key);
+      tile.click();
+      const word = ()=>q("#fm-metric .fm-tone")?.textContent;
+      if (key==="hrv") check(word() && q('[data-vital="hrv"] .vital-tile-sub').textContent.startsWith(word()),"v527 karttaki durum sözcüğü "+word());
+      else check(!word(),"v527 nabız özetinde durum yok "+word());
+      q('#fm-metric [data-day="4"]').click();
+      check(!word(),"v527 geçmiş günde durum yok");
+      q("#fm-metric").close();
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+    }
+    state.biometrics.forEach((r,i)=>{ r.hrv_nightly_avg = hrvWas[i]; });
+    renderDashboard();
     q('[data-vital="hr"]').click();
     q('#fm-metric [data-day="4"]').click();
     q("#fm-metric [data-graph]").click();
