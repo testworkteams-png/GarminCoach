@@ -342,6 +342,7 @@ window.VitalArcFresh = (() => {
     bp: "M3 4h11v9H3ZM7 4v9M14 8h3q3 0 3 4v1M20 13a2.5 3.5 0 1 1 0 7a2.5 3.5 0 1 1 0-7",
     ecg: "M2 12h5l2.5-7 4 14 2.5-7H22",
     bb: "M2 6h17v12H2ZM22 10v4M6 10v4m4-4v4",
+    meds: "M10.5 20.5l10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7ZM8.5 8.5l7 7",
   };
   function icon(key) {
     return `<svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" aria-hidden="true"><path d="${icons[key] || "M2 12h5l3-8 4 16 3-8h5"}"/></svg>`;

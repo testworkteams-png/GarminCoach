@@ -1086,6 +1086,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           const beats = shape("ecg", { ecg: ["danger", "muted", "optimal"], ecgSlots: 5 }).querySelectorAll("path");
           check(beats.length === 5 && beats[4].getAttribute("d").includes("L10 3") && beats[4].parentNode.getAttribute("style").includes("--f-lvl-4") && beats[3].hasAttribute("stroke-dasharray") && beats[0].hasAttribute("stroke-dasharray"), "v512 EKG atımları kayıtları gösterir");
           const svgIcons = ["sleep", "hrv", "hr", "bb", "stress", "today_live", "resp_spo2", "bp", "ecg"].map((k) => VitalArcFresh.icon(k));
+          check(VitalArcFresh.icon("meds") !== VitalArcFresh.icon("tanimsiz") && !svgIcons.includes(VitalArcFresh.icon("meds")), "v513 ilaç simgesi hap");
           check(new Set(svgIcons).size === 9 && !VitalArcFresh.icon("bp").includes("M12 21"), "v512 her ölçümün kendi simgesi");
           check(!strip.querySelector('[data-tone="good"] .vital-tone-dot'), "v490 iyi durumda nokta yok");
           const rootFont = document.documentElement.style.fontSize;
