@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 IST = ZoneInfo("Europe/Istanbul")
 MAIN = "refs/heads/main"
+STAGING = "refs/heads/staging"
 WORKFLOWS = {"apk": "build-android-apk.yml", "edge": "deploy-edge-functions.yml"}
 
 
@@ -53,9 +54,9 @@ def commit():
         sys.exit("Test sırasında Git dizini değişti. Commit'i tekrar deneyin.")
 
 
-def approve(sha, scope, reason):
+def approve(sha, scope, reason, question="Bu kapsamı canlıya yayınlayayım mı?"):
     mode = "ACİL · "+reason if reason else "Normal yayın"
-    message = f"{mode}\n{today():%d.%m.%Y} · İstanbul\nWeb v{version(sha)} · {sha[:12]}\n\n{scope}\n\nTestler geçti. Bu kapsamı canlıya yayınlayayım mı?"
+    message = f"{mode}\n{today():%d.%m.%Y} · İstanbul\nWeb v{version(sha)} · {sha[:12]}\n\n{scope}\n\nTestler geçti. {question}"
     result = subprocess.run(["/usr/bin/osascript","scripts/approve.applescript",message],
                             text=True,capture_output=True)
     if result.returncode or result.stdout.strip() != "Yayınla":
@@ -91,26 +92,33 @@ def payload(kind, sha, inputs):
     return json.dumps([kind,sha,inputs],sort_keys=True,separators=(",",":")).encode()
 
 
-def dispatch(kind, options, reason):
-    sha = git("ls-remote","origin",MAIN).split()[0]
-    if sha != git("rev-parse","origin/main"):
-        sys.exit("Uzak main değişti. Önce güncel farkları inceleyin.")
+def dispatch(kind, options, reason, branch="main"):
+    sha = git("ls-remote","origin","refs/heads/"+branch).split()[0]
+    if sha != git("rev-parse","origin/"+branch):
+        sys.exit(f"Uzak {branch} değişti. Önce güncel farkları inceleyin.")
     workflow = git("show",sha+":.github/workflows/"+WORKFLOWS[kind])
     if "scripts/release.py verify "+kind not in workflow:
-        sys.exit("Uzak main henüz yeni onay akışını içermiyor.")
+        sys.exit(f"Uzak {branch} henüz yeni onay akışını içermiyor.")
     verify_tree(sha)
-    if kind == "apk":
+    beta = branch == "staging"
+    if beta:
+        scope = "Beta APK · yalnız sahip telefonu\nSürüm sayfası, güncelleme kaydı ve duyuru yok."
+    elif kind == "apk":
         scope = "APK · "+(options["version_name"] or "1.0.<Actions çalışma numarası>")+" · "+options["notify_level"]
         if options["release_notes"]:
             scope += "\n"+options["release_notes"][:300]
     else:
         scope = "Edge · "+options["function_name"]
-    approve(sha,scope+"\nKaynak: GitHub main",reason)
+    scope += "\nKaynak: GitHub "+branch
+    if beta:
+        approve(sha,scope,reason,"Beta APK derlensin mi? Canlıya yayımlanmaz.")
+    else:
+        approve(sha,scope,reason)
     inputs = dict(options, approved_at=str(int(time.time())), mode="urgent" if reason else "normal")
     signature = subprocess.check_output(["openssl","dgst","-sha256","-sign",
-        Path.home()/".local/vitalarc/release.pem"],input=payload(kind,sha,inputs))
+        Path.home()/".local/vitalarc/release.pem"],input=payload(kind+"-beta" if beta else kind,sha,inputs))
     inputs["approval"] = base64.b64encode(signature).decode()
-    subprocess.run(["gh","workflow","run",WORKFLOWS[kind],"--ref","main","--json"],
+    subprocess.run(["gh","workflow","run",WORKFLOWS[kind],"--ref",branch,"--json"],
                    input=json.dumps(inputs),text=True,check=True)
 
 
@@ -121,13 +129,15 @@ def verify_dispatch(kind):
         inputs.setdefault("version_name","")
         inputs.setdefault("release_notes","")
     issued = int(inputs["approved_at"])
-    if os.environ["GITHUB_REF"] != MAIN or os.environ["GITHUB_RUN_ATTEMPT"] != "1" or not 0 <= time.time()-issued <= 1800:
-        sys.exit("Geçerli bir main yayın onayı gerekli.")
+    # Beta imzası yalnız staging APK derlemesinde geçer, canlı yayında kullanılamaz.
+    beta = kind == "apk" and os.environ["GITHUB_REF"] == STAGING
+    if not (beta or os.environ["GITHUB_REF"] == MAIN) or os.environ["GITHUB_RUN_ATTEMPT"] != "1" or not 0 <= time.time()-issued <= 1800:
+        sys.exit("Geçerli bir yayın onayı gerekli.")
     with tempfile.NamedTemporaryFile() as f:
         f.write(signature)
         f.flush()
         subprocess.run(["openssl","dgst","-sha256","-verify",".github/release-public.pem",
-                        "-signature",f.name],input=payload(kind,os.environ["GITHUB_SHA"],inputs),check=True)
+                        "-signature",f.name],input=payload("apk-beta" if beta else kind,os.environ["GITHUB_SHA"],inputs),check=True)
 
 
 def main():
@@ -148,6 +158,7 @@ def main():
         parser.add_argument("--version",default="")
         parser.add_argument("--notes",default="")
         parser.add_argument("--notify",choices=["routine","important"],default="routine")
+        parser.add_argument("--beta",action="store_true",help="staging'den yalnız sahip telefonu için derle")
     if command == "edge":
         parser.add_argument("--function",choices=["all"]+[p.parent.name for p in Path("supabase/functions").glob("*/index.ts")],required=True)
     args = parser.parse_args(sys.argv[2:])
@@ -159,6 +170,10 @@ def main():
             sys.exit("Git kancaları etkin değil.")
         subprocess.run(["git","push","origin","HEAD:"+MAIN],check=True,
                        env=dict(os.environ,VITALARC_URGENT_REASON=reason))
+    elif command == "apk" and args.beta:
+        if args.version or args.notes or args.notify != "routine":
+            sys.exit("Beta APK sürüm adı, not veya duyuru almaz.")
+        dispatch(command,dict(notify_level="routine",version_name="",release_notes=""),reason,"staging")
     elif command == "apk":
         if args.version and not re.fullmatch(r"v?\d+\.\d+\.\d+",args.version):
             sys.exit("APK sürümü için x.y.z kullanın.")

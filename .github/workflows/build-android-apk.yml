@@ -43,7 +43,8 @@ jobs:
     uses: ./.github/workflows/quality.yml
   build-apk:
     needs: quality
-    if: github.ref == 'refs/heads/main'
+    # staging → yalnız sahip telefonuna kurulan beta APK'sı; sürüm sayfası, güncelleme kaydı ve duyuru adımları çalışmaz.
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -64,6 +65,7 @@ jobs:
           else
             VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
           fi
+          [ "$GITHUB_REF" = "refs/heads/staging" ] && VERSION_NAME="${VERSION_NAME}-beta"
           RELEASE_TAG="v${VERSION_NAME}"
           APK_FILENAME="VitalArc-${RELEASE_TAG}.apk"
           {
@@ -7344,6 +7346,7 @@ jobs:
           retention-days: 14
 
       - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CUSTOM_NOTES: ${{ github.event.inputs.release_notes }}
@@ -7380,6 +7383,7 @@ jobs:
       # Motorun kimliksiz GitHub API isteği sınıra takılsa da "Güncellemeleri Denetle" yeni sürümü hemen görür;
       # motor (resolveLatestRelease) veritabanı ile GitHub'dan hangisi yeniyse onu kullanır.
       - name: Record latest release in Supabase
+        if: github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -7410,6 +7414,7 @@ jobs:
       # APK'sı eski + tercihi açık kullanıcılara FCM bildirimi (İndir · Ertele · Atla) olarak gönderir.
       # Uç nokta herkese açık "checkAppUpdate" eylemidir; publishable key gizli değildir (istemci kodunda da var).
       - name: Announce release to outdated users
+        if: github.ref == 'refs/heads/main'
         continue-on-error: true
         run: |
           sleep 20

@@ -19,7 +19,7 @@ Garmin (ve Android Health Connect üzerinden Samsung Galaxy Watch, Fitbit / Pixe
 | Web / PWA | `npm run release:web` ile onaylı main push’u ve GitHub Pages. Ön yüzde `sw.js` ve `app-updater.js` birlikte artırılır. |
 | Edge Functions | `npm run release:edge -- --function <ad>` veya tümü için `--function all` |
 | Veritabanı | `supabase/migrations/YYYYMMDDNNNNNN_aciklama.sql` için ayrı onay |
-| Android APK | `npm run release:apk` rutin yayın yapar. Önemli duyuru için `-- --notify important` gerekir. |
+| Android APK | `npm run release:apk` rutin yayın yapar. Önemli duyuru için `-- --notify important` gerekir. `-- --beta` yalnız sahip telefonu için `staging`’den derler, yayımlamaz. |
 | Garmin token | `garmin-token-refresh.yml` (2 saatte bir) |
 
 ### Yerel doğrulama ve onaylı yayın
