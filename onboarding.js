@@ -544,7 +544,7 @@
     for (const g of prof.goals || []) {
       if (g === "running") {
         const km = weekActs(state, /run/i).reduce((a, x) => a + (Number(x.distance_meters) || 0), 0) / 1000;
-        tiles.push({ lbl: "Koşu · bu hafta", val: `${km.toFixed(1)} km`, sub: "Antrenman sekmesi", go: "tab:workouts" });
+        tiles.push({ lbl: "Koşu · bu hafta", val: `${arNum(km, 1)} km`, sub: "Antrenman sekmesi", go: "tab:workouts" });
       } else if (g === "fitness") {
         const min = Math.round(weekActs(state).reduce((a, x) => a + (Number(x.duration_seconds) || 0), 0) / 60);
         const goalMin = window.getUserGoals?.().activeMin || 150;
@@ -554,11 +554,11 @@
         const w = Number(s.weight_kg);
         const goalW = window.getUserGoals?.().weightKg;
         const leftW = goalW && Number.isFinite(w) && w > 0 ? Math.round(Math.abs(w - goalW) * 10) / 10 : null;
-        const subW = leftW == null ? "Vücut ölçümü ekle" : window.getUserGoals?.().stepDone ? `Basamak tamam · sıradaki ${goalW} kg` : leftW < 0.1 ? `Hedef ${goalW} kg · hedeftesin` : `Hedef ${goalW} kg · ${leftW.toLocaleString("tr-TR")} kg kaldı`;
-        tiles.push({ lbl: "Kilo", val: Number.isFinite(w) && w > 0 ? `${w.toFixed(1)} kg` : "—", sub: subW, go: "tab:body" });
+        const subW = leftW == null ? "Vücut ölçümü ekle" : window.getUserGoals?.().stepDone ? `Basamak tamam · sıradaki ${goalW.toLocaleString("tr-TR")} kg` : leftW < 0.1 ? `Hedef ${goalW.toLocaleString("tr-TR")} kg · hedeftesin` : `Hedef ${goalW.toLocaleString("tr-TR")} kg · ${leftW.toLocaleString("tr-TR")} kg kaldı`;
+        tiles.push({ lbl: "Kilo", val: Number.isFinite(w) && w > 0 ? `${arNum(w, 1)} kg` : "—", sub: subW, go: "tab:body" });
       } else if (g === "sleep") {
         const h = latest.sleep_seconds != null ? Number(latest.sleep_seconds) / 3600 : null;
-        tiles.push({ lbl: "Dün gece uyku", val: h != null ? `${h.toFixed(1)} sa` : "—", sub: latest.sleep_score != null ? `Skor ${latest.sleep_score}` : "Uyku detayı", go: "metric:sleep" });
+        tiles.push({ lbl: "Dün gece uyku", val: h != null ? `${arNum(h, 1)} sa` : "—", sub: latest.sleep_score != null ? `Skor ${latest.sleep_score}` : "Uyku detayı", go: "metric:sleep" });
       } else if (g === "stress") {
         if (caps.stress !== false && latest.stress_avg != null) {
           tiles.push({ lbl: "Ortalama stres", val: String(latest.stress_avg), sub: "Gün içi stres", go: "metric:stress" });

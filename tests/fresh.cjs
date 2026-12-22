@@ -165,10 +165,12 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       const goalWas = state.settings.goals, stepRow = state.biometrics[0], stepsWas = stepRow.steps, simpleWas = VitalArcUfuk.isSimpleHome();
       try {
         stepRow.steps = 3000;
-        for (const [goal, pct, left] of [[4000, 75, "1.000 adım kaldı"], [12000, 25, "9.000 adım kaldı"], [3000, 100, "Günlük adım hedefine ulaştın"]]) {
+        for (const [goal, pct, left] of [[4000, 75, "1.000 adım kaldı"], [12000, 25, "9.000 adım kaldı"], [3000, 100, "Günlük adım hedefine ulaştın"], [2000, 150, "Günlük adım hedefine ulaştın"]]) {
           state.settings.goals = { steps_daily: goal };
           renderDashboard();
           check([...document.querySelectorAll(".ufuk-ring")].some((r) => r.closest("button, a, div").textContent.includes("Hedef %" + pct)) || document.getElementById("ufuk-horizon").textContent.includes("Hedef %" + pct), "v516 adım halkası hedefi " + goal);
+          const stepRing = document.querySelector('[data-ufuk-ring="today_live"]');
+          check(stepRing.textContent.includes("Hedef %" + pct) && stepRing.querySelector("circle[pathLength]").getAttribute("stroke-dasharray") === Math.min(100, pct) + " 100", "v519 aşılan adım hedefi " + goal);
           VitalArcUfuk.setSimpleHome(true); renderDashboard();
           check(document.querySelector(".ufuk-simple-card").textContent.includes(left), "v516 sade ekran hedefi " + goal);
           VitalArcUfuk.setSimpleHome(false);
@@ -186,6 +188,9 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           const nights = Array.from({ length: 7 }, (_, i) => ({ ...stepRow, log_date: shiftIsoDate(getIstanbulTodayIso(), -i), sleep_seconds: 7.5 * 3600 }));
           const debt = (goals) => computeImmunityRadar(nights, [], { ...state.settings, goals }).sleepDebtH;
           check(debt({}) === 0 && debt({ sleep_target_hours: 8 }) === 3.5 && debt({ sleep_target_hours: 7 }) === 0, "v518 radar uyku borcu hedefi izler " + debt({ sleep_target_hours: 8 }));
+          const radar = computeImmunityRadar(nights.map((n) => ({ ...n, sleep_respiration_avg: 18 })), [], { ...state.settings, goals: { sleep_target_hours: 8 } });
+          const radarText = [...radar.cards.map((c) => c.val + c.sub), ...radar.metricRows.map((r) => r.val + " " + r.delta)].join("|");
+          check(radarText.includes("uyku borcu 3 sa 30 dk") && radarText.includes("18,0/dk") && !/\d\.\d/.test(radarText), "v519 radar sayı yazımı " + radarText);
           state.settings.goals = { smart: true, sleep_target_hours: 9 };
           state._recoveryCache = null;
           check(getUserGoals().sleepH === 9, "v518 akıllı hedef ve radar döngüye girmez");

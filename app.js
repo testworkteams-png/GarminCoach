@@ -1786,7 +1786,7 @@ function renderHomeLiveCockpit(latest) {
   const todayMet = todayTe.metabolism || {};
   const todayFl = todayTe.floors || {};
   const todaySteps = Number(todayRec.steps || 0);
-  const todayStepPct = Math.min(100, Math.round((todaySteps / getUserGoals().steps) * 100));
+  const todayStepPct = Math.round((todaySteps / getUserGoals().steps) * 100); // hedef aşılınca 100 üstü
   const todayActiveKcal = todayRec.active_kilocalories ?? todayMet.active_kcal ?? null;
   const todayTotalKcal = todayMet.total_kcal ?? null;
   const todayFloorGoal = Number(todayFl.goal ?? 10);
@@ -1808,7 +1808,7 @@ function renderHomeLiveCockpit(latest) {
   const closingMet = closingTe.metabolism || {};
   const closingFl = closingTe.floors || {};
   const closingSteps = prev?.steps == null ? null : Number(prev.steps);
-  const closingStepPct = closingSteps == null ? null : Math.min(100, Math.round((closingSteps / getUserGoals().stepsBase) * 100));
+  const closingStepPct = closingSteps == null ? null : Math.round((closingSteps / getUserGoals().stepsBase) * 100);
   const closingTotalKcal = closingMet.total_kcal ?? null;
   const closingFloors = closingFl.ascended;
 
@@ -2062,7 +2062,7 @@ function renderHomeLiveCockpit(latest) {
     const TONE_WORD = { good: "İyi", warn: "Dikkat", bad: "Zayıf" };
     // v490 — Kart şekillerinin bugünkü değerleri; HRV bandı yalnız gerçek kişisel aralık varsa çizilir.
     const shapeNow = {
-      stepPct: todayStepPct, bb: bbNum, stress: stressVal, spo2: spo2Val,
+      stepPct: Math.min(100, todayStepPct), bb: bbNum, stress: stressVal, spo2: spo2Val,
       bp: bpSum.hasData ? bpSum : null,
       ecg: ecgSum.hasData ? VitalArcCardio.getEcgHistory().map((r) => r.cls) : state.ecgLoadError === false ? [] : null,
       ecgSlots: picked.length > 4 ? 3 : 5,
@@ -2353,14 +2353,14 @@ function computeImmunityRadar(bios, acts, settings) {
     if (curTemp >= 0.7 + lutealTempOffset) {
       sysAPts += 34;
       highTempAlone = true;
-      signals.push({ label: `Deri Isısı +${curTemp.toFixed(1)}°C`, crit: true });
+      signals.push({ label: `Deri Isısı +${arNum(curTemp, 1)}°C`, crit: true });
     } else if (curTemp >= 0.45 + lutealTempOffset) {
       sysAPts += 22;
       if (curTemp >= 0.6 + lutealTempOffset) highTempAlone = true;
-      signals.push({ label: `Deri Isısı +${curTemp.toFixed(1)}°C`, crit: false });
+      signals.push({ label: `Deri Isısı +${arNum(curTemp, 1)}°C`, crit: false });
     } else if (curTemp >= 0.3 + lutealTempOffset) {
       sysAPts += 10;
-      signals.push({ label: `Deri Isısı +${curTemp.toFixed(1)}°C`, crit: false });
+      signals.push({ label: `Deri Isısı +${arNum(curTemp, 1)}°C`, crit: false });
     }
   }
 
@@ -2368,10 +2368,10 @@ function computeImmunityRadar(bios, acts, settings) {
   if (curResp != null) {
     if (respDelta >= 2.0 || curResp >= respWarn + 1.0) {
       sysAPts += 22;
-      signals.push({ label: `Solunum ${curResp.toFixed(1)}/dk (+${respDelta.toFixed(1)})`, crit: true });
+      signals.push({ label: `Solunum ${arNum(curResp, 1)}/dk (+${arNum(respDelta, 1)})`, crit: true });
     } else if (respDelta >= 1.2 || curResp >= respWarn) {
       sysAPts += 12;
-      signals.push({ label: `Solunum ${curResp.toFixed(1)}/dk`, crit: false });
+      signals.push({ label: `Solunum ${arNum(curResp, 1)}/dk`, crit: false });
     }
   }
 
@@ -2516,8 +2516,8 @@ function computeImmunityRadar(bios, acts, settings) {
     verdictSub = `Son 36 saatteki yüksek yük (${recentHeavyActs[0]?.activity_name || "antrenman"}) kaynaklı normal toparlanma tepkisi; ısı ve solunum temiz.`;
   }
 
-  const tempStr = curTemp != null ? `${curTemp >= 0 ? "+" : ""}${curTemp.toFixed(1)}°C` : "--";
-  const respStr = curResp != null ? `${curResp.toFixed(1)}/dk` : "--";
+  const tempStr = curTemp != null ? `${curTemp >= 0 ? "+" : ""}${arNum(curTemp, 1)}°C` : "--";
+  const respStr = curResp != null ? `${arNum(curResp, 1)}/dk` : "--";
   const spo2Str = curSpo2 != null ? `%${Math.round(curSpo2)}` : "--";
   const rhrDiffStr = curRhr != null ? `${rhrDelta >= 0 ? "+" : ""}${Math.round(rhrDelta)}` : "--";
   const hrvDiffStr = curHrv != null && baseHrv > 0 ? `${Math.round(curHrv - baseHrv) >= 0 ? "+" : ""}${Math.round(curHrv - baseHrv)}` : "--";
@@ -2527,7 +2527,7 @@ function computeImmunityRadar(bios, acts, settings) {
       title: "Isı & Solunum",
       status: stA,
       val: `${tempStr} · ${respStr}`,
-      sub: `SpO₂ ${spo2Str} · Baz solunum ${baseResp.toFixed(1)}/dk`,
+      sub: `SpO₂ ${spo2Str} · Baz solunum ${arNum(baseResp, 1)}/dk`,
     },
     {
       title: "Kalp & Otonom",
@@ -2539,7 +2539,7 @@ function computeImmunityRadar(bios, acts, settings) {
       title: "Gece Onarım",
       status: stC,
       val: `Stres ${curStress ?? "--"} · Şarj +${curBbCharge ?? "--"}`,
-      sub: `7G uyku borcu ${sleepDebtH.toFixed(1)} sa · Baz stres ${Math.round(baseStress)}`,
+      sub: `7G uyku borcu ${sleepDurShort(sleepDebtH * 3600)} · Baz stres ${Math.round(baseStress)}`,
     },
     {
       title: "Ayırıcı Karar",
@@ -2577,7 +2577,7 @@ function computeImmunityRadar(bios, acts, settings) {
   if (curResp != null) {
     const rDiff = curResp - baseResp;
     const pSt = rDiff >= 2.0 ? "crit" : rDiff >= 1.6 ? "orange" : rDiff >= 1.2 ? "warn" : "ok";
-    metricRows.push({ label: "Solunum", val: respStr, delta: Math.abs(rDiff) < 0.15 ? "aynı" : `${rDiff > 0 ? "+" : ""}${rDiff.toFixed(1)}`, st: pSt, pos: clampPos(50 + (rDiff / 2.2) * 38) });
+    metricRows.push({ label: "Solunum", val: respStr, delta: Math.abs(rDiff) < 0.15 ? "aynı" : `${rDiff > 0 ? "+" : ""}${arNum(rDiff, 1)}`, st: pSt, pos: clampPos(50 + (rDiff / 2.2) * 38) });
   }
   if (curSpo2 != null) {
     const sSt = curSpo2 < 90 ? "crit" : curSpo2 <= spo2Warn + 1 ? "warn" : "ok";
@@ -2784,7 +2784,7 @@ function renderImmunityRadar(s) {
         (r) => `<div class="ufuk-imm-row st-${r.st}"><span class="ufuk-imm-lbl">${escapeHtml(r.label)}</span><strong class="ufuk-imm-val mono">${escapeHtml(r.val)}</strong><span class="ufuk-imm-delta">${escapeHtml(r.delta)}</span><span class="ufuk-imm-bar" aria-hidden="true"><i></i><b style="left:${r.pos}%"></b></span></div>`
       )
       .join("");
-    const debtNote = Number(radar.sleepDebtH || 0) > 0.05 ? `Uyku borcu ${radar.sleepDebtH.toFixed(1)} sa` : "Uyku borcu yok";
+    const debtNote = Number(radar.sleepDebtH || 0) > 0.05 ? `Uyku borcu ${sleepDurShort(radar.sleepDebtH * 3600)}` : "Uyku borcu yok";
     compactList.innerHTML = `${rowsHtml}<div class="ufuk-imm-verdict st-${vSt}"><span>${radar.score >= 25 ? "!" : "✓"}</span><strong>${escapeHtml(radar.verdictTitle)}</strong><span>· ${escapeHtml(debtNote)}</span></div>`;
   }
 }

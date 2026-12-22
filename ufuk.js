@@ -690,7 +690,7 @@ window.VitalArcUfuk = (() => {
       if (kind === "today_live") {
         const steps = Number.isFinite(today?.steps) && today.steps >= 0 ? Math.round(today.steps) : null;
         const goal = getUserGoals().steps;
-        const pct = steps != null ? Math.min(100, Math.round((steps / goal) * 100)) : 0;
+        const pct = steps != null ? Math.round((steps / goal) * 100) : 0;
         const val = steps == null ? "—" : (steps >= 1000 ? `${(steps / 1000).toFixed(steps >= 10000 ? 0 : 1).replace(".", ",")}b` : String(steps));
         return ringHtml("today_live", val, pct, "Adım ›", steps != null ? `Hedef %${pct}` : "Veri yok", "is-readiness", steps != null && steps >= 1000);
       }
