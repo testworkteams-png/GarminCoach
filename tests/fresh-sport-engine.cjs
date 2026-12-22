@@ -31,6 +31,21 @@ assert.deepEqual(cleanDayPlan({kind:"rest",minutes:40,why:"Dinlen."}),{kind:"res
 assert.equal(cleanDayPlan({kind:"run",minutes:500,why:"x"}).minutes,60);
 for (const bad of [null,"run",{},{kind:"box",minutes:30,why:"x"},{kind:"run",minutes:5,why:"x"},{kind:"run",minutes:30},{kind:"run",minutes:30,why:"x".repeat(141)}]) assert.equal(cleanDayPlan(bad),null);
 assert.deepEqual(recentWorkoutsForPlan([{start_time_local:"2025-01-01T23:30:00+03:00",duration_seconds:1810,activity_type:"running",avg_hr:140},{duration_seconds:60}],"2025-01-02"),[{days_ago:1,type:"running",min:30,avg_hr:140}]);
+const tpl = readFileSync("supabase/functions/_shared/goal-templates.ts","utf8");
+const {coachChatStyle,coachChatMemory} = new Function(stripTypeScriptTypes(tpl).replace(/^export /gm,"")+"\nreturn {coachChatStyle,coachChatMemory};")();
+const tone = t => coachChatStyle({onboarding_survey:{tone:t}});
+assert.match(tone("brief").length,/2-3 kısa cümle/);
+assert.match(tone("detailed").length,/5-7 cümle/);
+assert.doesNotMatch(tone("detailed").voice,/terimsiz/);
+assert.match(tone("motivating").length,/3-4 cümle/);
+for (const s of [null,{},{onboarding_survey:{tone:"x"}}]) assert.deepEqual(coachChatStyle(s),{voice:"Sade, teknik terimsiz, samimi",length:"2-4 cümle"});
+const chat = ["a","İyi miyim?","c","d"].map(q=>({q,a:q+"!"}));
+assert.deepEqual(coachChatMemory(chat," iyi miyim? ").map(h=>h.q),["c","d"]);
+assert.deepEqual(coachChatMemory(chat,"yeni").map(h=>h.q),["İyi miyim?","c","d"]);
+assert.deepEqual(coachChatMemory(null,"x"),[]);
+const ask = src.slice(src.indexOf('    if (action === "askCoach")'),src.indexOf("const coachAiRes = await"));
+for (const part of ["${chatStyle.voice}","${chatStyle.length}","coachChatMemory(prevHistory, question)"]) assert.ok(ask.includes(part),part);
+assert.doesNotMatch(ask,/2-4 cümle|teknik terimsiz/);
 (async()=>{
   const entry = {action:"logFreshWorkout",activity_type:"strength_training",duration_min:30,start_time_local:"2025-01-01T00:10:00+03:00",total_sets:3};
   const member = await run({...entry,user_id:"test"},db,"free","other");

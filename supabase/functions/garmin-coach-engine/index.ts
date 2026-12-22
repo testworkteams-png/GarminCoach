@@ -14,7 +14,7 @@ import {
   withPlanTier,
   aiAllowedForTier,
 } from "../_shared/ai-client.ts";
-import { buildSurveyPromptNote, type GoalFeature } from "../_shared/goal-templates.ts";
+import { buildSurveyPromptNote, coachChatMemory, coachChatStyle, type GoalFeature } from "../_shared/goal-templates.ts";
 import { buildFeedbackPrompt, cleanFeedbackText, normalizeTriage, ruleVerdict } from "../_shared/feedback-triage.ts";
 import {
   CAPPED_TYPES,
@@ -8139,16 +8139,17 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
       const coachCycleCtx = computeMenstrualPhaseContext(coachCycles || [], settings, ist.dateStr);
       const athletePromptCtx = buildAthletePromptContext(settings, coachCycleCtx, "chat");
       const byTxt = settings?.birth_year ? ` (${settings.birth_year} doğumlu)` : "";
-      const prompt = `Sen ${firstName ? `${firstName}${byTxt} adlı sporcunun` : `sporcunun${byTxt}`} baş performans koçusun. Sade, teknik terimsiz, samimi Türkçe yanıt ver${firstName ? ` (uygun yerde ${firstName} diye sıcak bir şekilde hitap et)` : ""}.
+      const chatStyle = coachChatStyle(settings);
+      const prompt = `Sen ${firstName ? `${firstName}${byTxt} adlı sporcunun` : `sporcunun${byTxt}`} baş performans koçusun. ${chatStyle.voice} Türkçe yanıt ver${firstName ? ` (uygun yerde ${firstName} diye sıcak bir şekilde hitap et)` : ""}.
 Profil & Bağlam: ${athletePromptCtx}
 Bugün (${todayBio.log_date || ist.dateStr}): Hazırlık ${todayBio.readiness_score ?? "--"}/100, Toparlanma ${todayBio.hrv_nightly_avg ?? "--"} puan, Dinlenik Nabız ${todayBio.rhr ?? "--"} atım/dk, Uyku ${todayBio.sleep_score ?? "--"}/100, En Yüksek Enerji ${todayBio.body_battery_max ?? "--"}/100.
 7 Günlük Ort: Toparlanma ${avgHrv} puan, Nabız ${avgRhr} atım/dk, Uyku Ort ${deepContext.sleep_7d_avg_h ?? "--"} sa, Uyku Borcu ${deepContext.sleep_7d_debt_h} sa.
 Derin Analiz: ${JSON.stringify(deepContext)}
 Akşam Hava/AQI (${ist.dateStr}): ${JSON.stringify(compactWeather)}
 Son Antrenmanlar: ${JSON.stringify(recentActSummaries)}
-Sohbet Hafızası: ${JSON.stringify(prevHistory)}
+Sohbet Hafızası (yalnız konu bağlamı; cümlelerini, üslubunu ve uzunluğunu tekrarlama): ${JSON.stringify(coachChatMemory(prevHistory, question))}
 Soru: "${question}"
-JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlarına dayalı 2-4 cümle sade Türkçe koç yanıtı","action_items":["...","..."],"suggested_rotation":"${getStrengthPlan(settings).map((r) => r.id).join(" | ")} veya null"}`;
+JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlarına dayalı Türkçe koç yanıtı: ${chatStyle.length}","action_items":["...","..."],"suggested_rotation":"${getStrengthPlan(settings).map((r) => r.id).join(" | ")} veya null"}`;
 
       const coachAiRes = await callUserAiJson(
         supabase,
