@@ -89,6 +89,16 @@ module.exports = async page => {
           await FreshReminders.sync();
           const bpItem = freshJson.find(x=>x.type==="FRESH_BP");
           check(bpItem && bpItem.title.startsWith("🩺") && JSON.parse(JSON.parse(bpItem.route).fr_keys).length,"Tansiyon Ölç rotası");
+          // v510 — Yanıtsız ilaç tekrarı: eski APK'da satır gizli, varsayılan kapalı, seçim APK'ya gider.
+          const repeat = document.getElementById("fr-med-repeat"), repeatRow = repeat.closest(".toggle-row"), repeatCalls = [];
+          check(repeatRow.classList.contains("hidden"),"Tekrar ayarı eski APK'da gizli");
+          window.GarminNativeNotif.setMedRepeat = on=>repeatCalls.push(on);
+          await FreshReminders.sync();
+          check(!repeatRow.classList.contains("hidden") && !repeat.checked && repeatCalls.at(-1)===false,"Tekrar varsayılan kapalı");
+          repeat.click();
+          check(repeatCalls.at(-1)===true,"Tekrar açılır");
+          repeat.click();
+          check(repeatCalls.at(-1)===false,"Tekrar kapanır");
           // v386 — Fresh'te ilaç hatırlatması APK köprüsüne gider (Fresh listesine değil).
           let medJson = null;
           window.GarminNativeNotif.scheduleMedReminders = json=>{medJson=JSON.parse(json);};

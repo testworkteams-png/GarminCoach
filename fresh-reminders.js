@@ -20,6 +20,7 @@ window.FreshReminders = (() => {
   const nativeScale = () => typeof native()?.scheduleWeighInReminder==="function";
   // v385 — APK v1.0.73+: tansiyon/su/hareket uygulamanın düğmeli bildirimiyle (Ölç · 30 dk sonra · Bugün atla vb.).
   const nativeFresh = () => typeof native()?.scheduleFreshReminders==="function";
+  const medRepeat = document.getElementById("fr-med-repeat");
   let generation = 0, chain = Promise.resolve(), listening = false;
   function prefs() {
     return {scale:"auto",period:"3",start:today(),days:[1,3,5],interval:"0",water:"0",waterLast:"auto",time:"10:00",move:false,clock:"18:00",...JSON.parse(localStorage.getItem(storage()) || "{}")};
@@ -239,6 +240,8 @@ window.FreshReminders = (() => {
   });
   function render() {
     const p = prefs();
+    medRepeat.checked = p.medRepeat===true;
+    medRepeat.closest(".toggle-row").classList.toggle("hidden",typeof native()?.setMedRepeat!=="function");
     for (const f of fields) document.getElementById("fr-"+f)[f==="move"?"checked":"value"] = p[f];
     document.getElementById("inp-bp-rem-days").disabled = !!Number(p.interval);
     document.getElementById("inp-weigh-interval").disabled=p.scale!=="auto";
@@ -328,6 +331,11 @@ window.FreshReminders = (() => {
     localStorage.setItem(storage(),JSON.stringify(p));
     sync();
   }
+  medRepeat.addEventListener("change",()=>{
+    if (!enabled()) return;
+    localStorage.setItem(storage(),JSON.stringify({...prefs(),medRepeat:medRepeat.checked}));
+    sync();
+  });
   options.forEach(card=>{
     card.addEventListener("click",onAction);
     card.addEventListener("change",onChange);
@@ -342,6 +350,7 @@ window.FreshReminders = (() => {
   function sync() {
     if (!enabled()) return;
     render();
+    native()?.setMedRepeat?.(prefs().medRepeat===true);
     const L = plugin(), auth = state.auth, version = ++generation;
     const current = () => enabled() && auth===state.auth && version===generation;
     if (!L) {

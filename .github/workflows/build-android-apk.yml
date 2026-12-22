@@ -628,6 +628,9 @@ jobs:
               public static final int MED_NOTIF_BASE_ID = 410000;
               public static final int MED_NOTIF_STEP_OFFSET = 2000;
               public static final int MED_SNOOZE_BASE_ID = 414000;
+              public static final int MED_REPEAT_BASE_ID = 416000;
+              public static final int MED_REPEAT_MINUTES = 30;
+              private static final String KEY_MED_REPEAT = "med_repeat_on";
               public static final int REPORT_SNOOZE_BASE_ID = 305000;
               public static final int WEIGH_IN_ALARM_ID = 404001;
               public static final int WEIGH_IN_SNOOZE_ALARM_ID = 404002;
@@ -1185,7 +1188,42 @@ jobs:
                   }
                   String today = todayIstanbulDate();
                   cancelNotificationSafely(ctx, medNotifId(slot, 1)); // dünden kalan "tek tek" adımı
-                  showMedDoses(ctx, slot, today, pendingDoses(ctx, due, today), false, 0, false, null);
+                  JSONArray pending = pendingDoses(ctx, due, today);
+                  showMedDoses(ctx, slot, today, pending, false, 0, false, null);
+                  if (pending.length() > 0 && prefs(ctx).getBoolean(KEY_MED_REPEAT, false)) scheduleMedRepeat(ctx, slot, today);
+              }
+
+              // v1.0.79 — Yanıtsız ilaç: ayar açıksa, ilk bildirim 30 dk sonra hâlâ tepsideyse bir kez daha uyarır.
+              // Düğmeye basmak, dokunmak, kaydırıp kapatmak ya da uygulamada işaretlemek yanıt sayılır.
+              private static void scheduleMedRepeat(Context ctx, String slot, String logDate) {
+                  AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                  if (am == null) return;
+                  Intent i = new Intent(ctx, GarminSnoozeAlarmReceiver.class);
+                  i.putExtra("snooze_kind", "med_repeat");
+                  i.putExtra("slot", slot);
+                  i.putExtra("log_date", logDate);
+                  scheduleSingleAlarm(ctx, am, MED_REPEAT_BASE_ID + slotMinute(slot), System.currentTimeMillis() + MED_REPEAT_MINUTES * 60000L, i);
+              }
+
+              public static void cancelMedRepeat(Context ctx, String slot) {
+                  if (slot != null) cancelMedSnoozeBySnoozeId(ctx, MED_REPEAT_BASE_ID + slotMinute(slot));
+              }
+
+              public static void setMedRepeat(Context ctx, boolean on) {
+                  prefs(ctx).edit().putBoolean(KEY_MED_REPEAT, on).apply();
+              }
+
+              public static void showMedRepeat(Context ctx, String slot, String logDate) {
+                  if (!prefs(ctx).getBoolean(KEY_MED_REPEAT, false)) return;
+                  for (android.os.Bundle ex : activeMedNotifs(ctx)) {
+                      if (!slot.equals(ex.getString("med_slot")) || !logDate.equals(ex.getString("log_date"))) continue;
+                      // Yeni kimlik: saat, güncelleme yerine yeni bildirim olarak gösterip titreşir.
+                      int step = ex.getInt("step", 0);
+                      cancelNotificationSafely(ctx, medNotifId(slot, step));
+                      showMedDoses(ctx, slot, logDate, pendingDoses(ctx, parseDoses(ex.getString("doses")), logDate),
+                          ex.getBoolean("one"), step + 1, false, "Henüz işaretlenmedi");
+                      return;
+                  }
               }
 
               private static List<android.os.Bundle> activeMedNotifs(Context ctx) {
@@ -1389,6 +1427,10 @@ jobs:
                       } else if ("FRESH_MOVE".equals(type)) {
                           b.addAction(buildWatchAction("Tamam", dismissPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
                           b.addAction(buildWatchAction("30 dk sonra", laterPi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE));
+                      } else if ("FRESH_MIXED".equals(type)) {
+                          // v1.0.79 — Aynı saate denk gelen türler: içerik dokununca açılır, düğmeler hepsini birden erteler ya da kapatır.
+                          b.addAction(buildWatchAction("30 dk sonra", laterPi, NotificationCompat.Action.SEMANTIC_ACTION_MUTE));
+                          b.addAction(buildWatchAction("Atla", dismissPi, NotificationCompat.Action.SEMANTIC_ACTION_NONE));
                       }
                   } else if ("WEEKLY_CEO".equals(type) || "MONTHLY_CEO".equals(type)) {
                       b.addAction(buildWatchAction("Okundu", readPi, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ));
@@ -2062,6 +2104,17 @@ jobs:
                   } catch (Throwable ignored) {}
               }
 
+              // Birleşik hatırlatmada türlerin en son yapılanı değil en eskisi sayılır: biri bile yapılmadıysa erteleme durur.
+              private static long reminderDoneAt(JSONObject done, JSONObject str) throws org.json.JSONException {
+                  if (!"FRESH_MIXED".equals(str.optString("type"))) return done.optLong(str.optString("type"), 0L);
+                  JSONArray keys = new JSONArray(new JSONObject(str.optString("route_json", "{}")).optString("fr_keys", "[]"));
+                  long at = keys.length() > 0 ? Long.MAX_VALUE : 0L;
+                  for (int i = 0; i < keys.length(); i++) {
+                      at = Math.min(at, done.optLong("FRESH_" + new JSONArray(keys.getString(i)).getString(0).toUpperCase(java.util.Locale.ROOT), 0L));
+                  }
+                  return at;
+              }
+
               // Hatırlatma türü ertelemeler (Fresh "30 dk sonra", tansiyon tekrar ölçümü, rapor "sonra hatırlat") iptali.
               // "*" → hepsi (çıkış/hesap değişimi). {"FRESH_BP": ms, ...} → o tür, ertelemeden sonra yapıldıysa (ölçüm, su kaydı vb.).
               public static void cancelReminderSnoozes(Context ctx, String doneJson) {
@@ -2076,7 +2129,7 @@ jobs:
                           JSONObject rec = map.optJSONObject(k);
                           JSONObject str = rec != null ? rec.optJSONObject("s") : null;
                           if (str == null || !"report".equals(str.optString("snooze_kind"))) continue;
-                          long doneAt = all ? Long.MAX_VALUE : done.optLong(str.optString("type"), 0L);
+                          long doneAt = all ? Long.MAX_VALUE : reminderDoneAt(done, str);
                           if (doneAt > rec.optLong("set", 0L)) ids.add(Integer.parseInt(k));
                       }
                       for (int id : ids) cancelMedSnoozeBySnoozeId(ctx, id); // alarmı iptal eder ve kaydı siler
@@ -2589,6 +2642,8 @@ jobs:
                   final int medStep = intent.getIntExtra("step", 0);
                   final JSONArray medRest = medOne ? GarminNotifHelper.dosesFrom(medDoses, 1) : new JSONArray();
 
+                  GarminNotifHelper.cancelMedRepeat(appCtx, medSlot);
+
                   if (ACTION_MED_SKIP.equals(action) || ACTION_MED_ONE_BY_ONE.equals(action)) {
                       try {
                           NotificationManagerCompat.from(context).cancel(notifId);
@@ -2945,6 +3000,11 @@ jobs:
                       }
                       GarminNotifHelper.showSnoozedMedDoses(context, slot != null ? slot : "09:00",
                           logDate != null ? logDate : GarminNotifHelper.todayIstanbulDate(), doses);
+                      return;
+                  }
+
+                  if ("med_repeat".equals(kind)) {
+                      GarminNotifHelper.showMedRepeat(context, intent.getStringExtra("slot"), intent.getStringExtra("log_date"));
                       return;
                   }
 
@@ -5466,6 +5526,12 @@ jobs:
                   @JavascriptInterface
                   public void scheduleMedReminders(String jsonArrayStr) {
                       GarminNotifHelper.scheduleMedReminders(MainActivity.this, jsonArrayStr);
+                  }
+
+                  // v1.0.79 — Yanıtsız ilaca 30 dk sonra tek tekrar (varsayılan kapalı).
+                  @JavascriptInterface
+                  public void setMedRepeat(boolean on) {
+                      GarminNotifHelper.setMedRepeat(MainActivity.this, on);
                   }
 
                   @JavascriptInterface
