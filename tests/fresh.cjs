@@ -984,12 +984,13 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         getIstanbulTodayIso = today;
         VitalArcUfuk.setPreset("auto");
         VitalArcUfuk.setSeason("auto");
-        // v500 — Özel gün: manzaraya dokunuş, tarihin yanında adı; ayarla kapanır, Cadılar Bayramı kendiliğinden çıkmaz.
+        // v500 — Özel gün: manzaraya dokunuş, tarihin yanında adı; ayarla kapanır, Cadılar Bayramı yalnız 31 Ekim.
         const holiday = GarminThemeEngine.resolveHolidayTheme, days = document.getElementById("ufuk-days"), label = document.getElementById("ufuk-context-label");
         const dayOf = day => { GarminThemeEngine.resolveHolidayTheme = () => day; VitalArcUfuk.update(); VitalArcFresh.syncContext(); return scene.dataset.day; };
         check(dayOf({ id: "cumhuriyet", dayIndex: 2 }) === "cumhuriyet" && label.textContent.includes("Cumhuriyet Bayramı"), "v500 özel gün");
         check(dayOf({ id: "ramazan", dayIndex: 2 }) === "ramazan" && label.textContent.includes("2. gün"), "v500 bayram günü");
-        check(dayOf({ id: "halloween", dayIndex: 1 }) === "", "v500 Cadılar Bayramı kapalı");
+        check(dayOf({ id: "halloween", dayIndex: 1 }) === "", "v505 30 Ekim normal gün");
+        check(dayOf({ id: "halloween", dayIndex: 2 }) === "halloween" && label.textContent.includes("Cadılar Bayramı"), "v505 31 Ekim Cadılar Bayramı");
         check(dayOf({ id: "kasim10", dayIndex: 1 }) === "kasim10" && scene.classList.contains("still"), "v500 10 Kasım hareketsiz");
         days.click();
         check(scene.dataset.day === "" && !label.textContent.includes("anıyoruz"), "v500 özel günler kapalı");

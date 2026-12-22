@@ -184,22 +184,23 @@ window.VitalArcUfuk = (() => {
 
   const daysOn = () => { try { return localStorage.getItem(DAYS_KEY) !== "0"; } catch { return true; } };
 
-  // Bugünün özel günü: { id, label }. Cadılar Bayramı yalnız önizlemede görünür.
+  // Bugünün özel günü: { id, label }. Cadılar Bayramı takvimde 30–31 Ekim, burada yalnız 31 Ekim.
   function specialDay() {
     if (previewDay) return { id: previewDay, label: "Önizleme: " + DAY_LABELS[previewDay] };
     if (!daysOn()) return null;
     if (window.GarminProfile?.isBirthdayToday?.(state.settings)) return { id: "dogum_gunu", label: DAY_LABELS.dogum_gunu };
     const day = GarminThemeEngine.resolveHolidayTheme(new Date());
-    if (!day || day.id === "halloween") return null;
+    if (!day || day.id === "halloween" && day.dayIndex === 1) return null;
     const more = day.id === "ramazan" || day.id === "kurban" ? ` ${day.dayIndex}. gün` : day.id === "cumhuriyet" && day.dayIndex === 1 ? " arifesi" : "";
     return { id: day.id, label: DAY_LABELS[day.id] + more };
   }
 
   function nextDay() {
     const next = GarminThemeEngine.getNextUpcomingHoliday(new Date());
-    if (next.theme.id !== "halloween") return next;
-    const after = GarminThemeEngine.getNextUpcomingHoliday(new Date(next.startDateStr + "T12:00:00+03:00"));
-    return { ...after, daysLeft: after.daysLeft + next.daysLeft };
+    if (next.theme.id === "halloween") return { ...next, daysLeft: next.daysLeft + 1 };
+    // 30 Ekim: takvimde başlamış sayılır, burada bir gün var.
+    const eve = GarminThemeEngine.getNextUpcomingHoliday(new Date(Date.now() - 864e5));
+    return eve.theme.id === "halloween" ? eve : next;
   }
 
   // Özel günü Bugün ekranında 45 saniye gösterir, sonra kendiliğinden bugüne döner.
