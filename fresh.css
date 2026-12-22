@@ -536,7 +536,7 @@ html[data-family="fresh"] #tab-dashboard #home-bars-card { margin-top: 0; }
 }
 #fresh-report span, #fresh-personal button span { color: var(--sea-accent); font-size: 1.25rem; }
 html[data-family="fresh"] #home-vitals-strip small { font: 400 .75rem 'IBM Plex Sans', sans-serif; }
-html[data-family="fresh"] #home-today-steps:not(.plan-open) :is(.ts-head,.ts-step.is-done,.ts-body span:not(.plan-dose),.hh-badge,.ts-add,.ts-doses),
+html[data-family="fresh"] #home-today-steps:not(.plan-open) :is(.ts-head,.ts-step.is-done,.ts-body span:not(.plan-dose),.hh-badge,.ts-add,.ts-doses):not(.is-all *),
 html[data-family="fresh"] #home-today-steps.plan-open .plan-complete,
 html[data-family="fresh"] #home-today-steps:not(.hidden,.hl-off,.finding-open) ~ #home-finding-card { display: none; }
 html[data-family="fresh"] #home-today-steps:not(.plan-open) .ts-step { min-height: 44px; }
