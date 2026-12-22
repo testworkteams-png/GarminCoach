@@ -470,6 +470,15 @@ html[data-ufuk][data-theme="weather_sunny"] #telemetry-ribbon[data-glass="light"
   --sky: #d9e6ee; --sky-ink: #122834; --sky-accent: #0b6e68; --sky-shadow: none;
 }
 #ufuk-scene i { position: absolute; display: block; }
+.glass-drift { inset: -10% -60%; opacity: .85; background: radial-gradient(ellipse 24% 60% at 34% 40%, rgba(5, 13, 20, .42), transparent), radial-gradient(ellipse 18% 46% at 68% 66%, rgba(5, 13, 20, .34), transparent); }
+.glass-drift + .glass-drift { inset: -20% -80%; transform: scaleX(-1); }
+html[data-ufuk] #telemetry-ribbon[data-glass="light"] .glass-drift { background: radial-gradient(ellipse 24% 60% at 34% 40%, rgba(255, 255, 255, .5), transparent), radial-gradient(ellipse 18% 46% at 68% 66%, rgba(255, 255, 255, .42), transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  #ufuk-scene.in-view:not(.still) .glass-drift { animation: glass-drift 27s ease-in-out infinite alternate; }
+  #ufuk-scene.in-view:not(.still) .glass-drift + .glass-drift { animation: glass-drift-back 41s ease-in-out infinite alternate; }
+}
+@keyframes glass-drift { 0% { translate: -22% 0; } 35% { translate: -4% 3%; } 60% { translate: 3% -4%; } 100% { translate: 24% 2%; } }
+@keyframes glass-drift-back { 0% { translate: 20% -2%; } 45% { translate: 9% 4%; } 100% { translate: -21% 0; } }
 .glass-flash { inset: 0; opacity: 0; background: radial-gradient(ellipse 60% 70% at 82% 90%, rgba(205, 228, 246, .55), transparent); }
 html[data-ufuk] #tab-dashboard #home-readiness-hero:has(#fresh-connect[hidden]) { display:none; }
 html[data-ufuk] #telemetry-ribbon.ribbon-compact:not([data-glass]) #ufuk-scene { display:none; }
@@ -2232,6 +2241,10 @@ html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="snow"] { backgrou
 html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="storm"] { background: linear-gradient(135deg, #0a1822 50%, #8fb2cc); }
 html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="fog"] { background: linear-gradient(180deg, #33474f, #a9bcc0); }
 html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="wind"] { background: linear-gradient(100deg, #17333f, #7da3a2 60%, #1d3f4b); }
+html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="spring"] { background: linear-gradient(135deg, #f4c3d3 40%, #86b27a); }
+html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="summer"] { background: linear-gradient(135deg, #f0cf6a 20%, #4f9a5a 70%); }
+html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="autumn"] { background: linear-gradient(135deg, #e6ac4a 25%, #b9562c 75%); }
+html[data-family="fresh"][data-ufuk] .ufuk-swatch[data-swatch="winter"] { background: linear-gradient(135deg, #eef4f9 35%, #5f83a4); }
 /* Horizon (D) — mini çubuklar ve durum kartı dokunuşları */
 html[data-family="fresh"][data-ufuk] .ufuk-sync-bar {
   height: 7px; border-radius: 999px; background: var(--sea-bg); overflow: hidden;

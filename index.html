@@ -1560,7 +1560,7 @@
                       </div>
                       <button type="button" id="va-beta-channel-btn" class="st-seg-btn va-beta-btn">Beta'ya geç</button>
                     </div>
-                    <p class="ufuk-only ufuk-about">Horizon manzarası saate ve hava durumuna göre değişir. Hazırlık puanın renk canlılığını belirler.</p>
+                    <p class="ufuk-only ufuk-about">Horizon manzarası saate, havaya ve mevsime göre değişir. Hazırlık puanın renk canlılığını belirler.</p>
                     <label class="fresh-only"><input type="checkbox" id="fresh-show-signature" /> İmza başlığını göster</label>
                     <label class="ufuk-only"><input type="checkbox" id="ufuk-effects" /> Manzara efektleri</label>
                     <div id="ufuk-scene-picker" class="ufuk-only ufuk-scene-picker" data-ufuk-prop="118">
@@ -1578,6 +1578,17 @@
                         <button type="button" class="ufuk-scene-opt" role="radio" aria-checked="false" data-ufuk-preset="storm"><i class="ufuk-swatch" data-swatch="storm" aria-hidden="true"></i><span>Fırtına</span></button>
                         <button type="button" class="ufuk-scene-opt" role="radio" aria-checked="false" data-ufuk-preset="fog"><i class="ufuk-swatch" data-swatch="fog" aria-hidden="true"></i><span>Sis</span></button>
                         <button type="button" class="ufuk-scene-opt" role="radio" aria-checked="false" data-ufuk-preset="wind"><i class="ufuk-swatch" data-swatch="wind" aria-hidden="true"></i><span>Rüzgâr</span></button>
+                      </div>
+                      <div class="ufuk-scene-picker-head">
+                        <span class="st-toggle-title">Mevsim</span>
+                        <span class="ufuk-scene-picker-sub" id="ufuk-season-note">Tarihe göre otomatik</span>
+                      </div>
+                      <div class="ufuk-scene-grid" role="radiogroup" aria-label="Mevsim seçimi">
+                        <button type="button" class="ufuk-scene-opt" role="radio" aria-checked="true" data-ufuk-season="auto"><i class="ufuk-swatch" data-swatch="auto" aria-hidden="true"></i><span>Otomatik</span></button>
+                        <button type="button" class="ufuk-scene-opt" role="radio" aria-checked="false" data-ufuk-season="spring"><i class="ufuk-swatch" data-swatch="spring" aria-hidden="true"></i><span>İlkbahar</span></button>
+                        <button type="button" class="ufuk-scene-opt" role="radio" aria-checked="false" data-ufuk-season="summer"><i class="ufuk-swatch" data-swatch="summer" aria-hidden="true"></i><span>Yaz</span></button>
+                        <button type="button" class="ufuk-scene-opt" role="radio" aria-checked="false" data-ufuk-season="autumn"><i class="ufuk-swatch" data-swatch="autumn" aria-hidden="true"></i><span>Sonbahar</span></button>
+                        <button type="button" class="ufuk-scene-opt" role="radio" aria-checked="false" data-ufuk-season="winter"><i class="ufuk-swatch" data-swatch="winter" aria-hidden="true"></i><span>Kış</span></button>
                       </div>
                     </div>
                     <label class="ufuk-only"><input type="checkbox" id="ufuk-simple-home" /> Sade başlangıç</label>

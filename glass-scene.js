@@ -22,15 +22,27 @@ window.VitalArcGlass = (() => {
     cloudy: { d: ["#dde7ed","#ccd9e1","#e4ecf0","#d3dfe6"], b: [["#ffffff",80,225,60],["#b4c5d0",190,120,70],["#ffffff",260,235,65],["#bccbd5",335,60,45]], s: .25 },
     clear: { d: ["#d7ebf3","#c6e1ec","#e9f3f4","#dcecef"], b: [["#b0d9d6",90,235,80],["#cfe6ef",150,60,90]], s: .2, sun: ["#f6cd83","#fff3d3"] }
   };
+  // Mevsim: t zemine karışan ton [koyu, açık] · g köşe ışıkları · wood dal · leaf yaprak/çiçek renkleri · carry havada süzülen
+  const SEASON = {
+    spring: { t: ["#33465a","#f1e2ea"], g: [["#6d4a63","#7c4f68"],["#f6cfdd","#d5e8c8"]], wood: ["#7d6263","#8d6f6a"], leaf: [["#e79ab7","#f4c3d3","#fbe3ea","#86b27a"],["#e58fae","#f0b0c6","#f7d3df","#86b471"]], carry: "petal" },
+    summer: { t: ["#1f5546","#e6f1d2"], g: [["#5c7a35","#2f7355"],["#f6e6a4","#bfe0b0"]], wood: ["#4c5f45","#7d8a62"], leaf: [["#4f9a5a","#79b75a","#2f7a52","#a9cf6c"],["#5aa765","#86c06a","#3f8f5f","#b4d680"]], carry: "seed" },
+    autumn: { t: ["#4b3a2e","#f4e3cc"], g: [["#8a5220","#7a3b22"],["#f3c98c","#eab79a"]], wood: ["#6d5342","#8a6a52"], leaf: [["#d98936","#e6ac4a","#b9562c","#c97128"],["#d5812c","#e3a53c","#b8502a","#c66a24"]], carry: "leaf" },
+    winter: { t: ["#26405c","#dde9f4"], g: [["#4a6d90","#3f5f84"],["#ffffff","#c3d8ea"]], wood: ["#8296a8","#8c9fb0"], leaf: [["#dfeaf4"],["#ffffff"]], carry: "spark" }
+  };
+  // Mevsim tonunun zemine karışma payı; yazı okunurluğu dar olan havalarda azdır.
+  const BLEND = { clear: .42, cloudy: .36, wind: .36, rain: .2, storm: .16, nrain: .14, night: .16, snow: .1, fog: .08 };
+  const WET = ["rain", "nrain", "storm", "fog"];
   // Açık havada günün saati yalnız güneşin rengini değiştirir.
   const SUN_TINT = { morning: "#f2a58c", evening: "#ea8a4e" };
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   let host, canvas, spec, key, frame, timer, lastFlash = 0, seed = 1;
   // Camdaki damlalar veridir: duran, büyüyen ve kayan damla aynı çizimle görünür. pane: damlasız sahne ve çizim bağlamı
-  let beads = [], growing = [], runners = [], pane, loop = 0, lastTick = 0, crowd = 0, heavy = 0;
+  let beads = [], growing = [], runners = [], flecks = [], breeze = 0, pane, loop = 0, lastTick = 0, crowd = 0, heavy = 0;
   const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const rr = (a, b) => a + rnd() * (b - a);
   const rgba = (hex, a) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join()},${a})`;
+
+  const mix = (a, b, k) => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
 
   function glow(x, cx, cy, r, color, alpha) {
     const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
@@ -56,9 +68,16 @@ window.VitalArcGlass = (() => {
     const w = Math.round(box.width), h = Math.round(box.height);
     const hit = (x, y, r) => rects.some(q => x > q[0] - r - 3 && x < q[2] + r + 3 && y > q[1] - r - 2 && y < q[3] + r + 2)
       || circles.some(q => Math.hypot(x - q[0], y - q[1]) < q[2] + r + 3);
+    // En yakın yazı, simge veya halkaya uzaklık
+    const gap = (x, y) => {
+      let best = 999;
+      for (const q of rects) best = Math.min(best, Math.hypot(Math.max(q[0] - x, 0, x - q[2]), Math.max(q[1] - y, 0, y - q[3])));
+      for (const q of circles) best = Math.min(best, Math.hypot(x - q[0], y - q[1]) - q[2]);
+      return best;
+    };
     // Yazıların altında kalan boşluk: Sade panelde 0'a yaklaşır, alttaki parlak öğeler o oranda geri çekilir.
     const low = Math.max(0, ...rects.map(q => q[3]));
-    return { w, h, rects, circles, hit, open: Math.max(0, Math.min(1, (h - low - 12) / 44)) };
+    return { w, h, rects, circles, hit, gap, open: Math.max(0, Math.min(1, (h - low - 12) / 44)) };
   }
 
   function layer(w, h, scale) {
@@ -164,8 +183,9 @@ window.VitalArcGlass = (() => {
     for (let i = n(420); i--;) put(rr(2, m.w - 2), rr(2, m.h - 2), rr(.45, .95));
   }
 
-  function frost(x, m, light) {
-    const ink = light ? "74,120,152" : "232,245,255", W = m.w, H = m.h, bank = .3 + .7 * m.open;
+  // Köşelerde büyüyen kırağı dalları
+  function rime(x, m, light, size) {
+    const ink = light ? "74,120,152" : "232,245,255", W = m.w, H = m.h;
     const branch = (px, py, turn, len, width, depth) => {
       if (len < 2) return;
       const n = Math.max(3, len / 3 | 0);
@@ -179,12 +199,8 @@ window.VitalArcGlass = (() => {
         if (depth && i) for (const side of [.95, -.95]) branch(px, py, turn + side, len * .42 * (1 - i / n), width * .62, depth - 1);
       }
     };
-    for (let i = 0; i < 40; i++) {
-      const cx = rr(4, W - 4), cy = rr(4, H - 40), r = 1.4 + 5 * rnd() ** 2.2;
-      if (!m.hit(cx, cy, r)) glow(x, cx, cy, r, light ? "#8fb2c9" : "#e6f1f9", rr(.4, .85));
-    }
     x.lineCap = "round";
-    const reach = .55 + .45 * m.open;
+    const reach = (.55 + .45 * m.open) * size;
     for (const left of [true, false]) {
       const spread = rr(44, 78), turn = left ? 1 : -1;
       for (let i = 0; i < 17; i++) {
@@ -193,10 +209,14 @@ window.VitalArcGlass = (() => {
       }
       for (let i = 0; i < 3; i++) branch(left ? -3 : W + 3, rr(.25, .7) * H, turn > 0 ? rr(-.8, .5) : Math.PI - rr(-.8, .5), rr(7, 20) * reach, .7, 2);
     }
-    // Alt kenarda düzensiz biriken yumuşak kar
-    const hills = Array.from({ length: 9 }, (_, i) => (i === 0 || i === 8 ? rr(9, 17) : rr(0, 11)) * bank);
+  }
+
+  // Alt kenarda düzensiz biriken yumuşak kar
+  function bank(x, m, light) {
+    const W = m.w, H = m.h, deep = .3 + .7 * m.open;
+    const hills = Array.from({ length: 9 }, (_, i) => (i === 0 || i === 8 ? rr(9, 17) : rr(0, 11)) * deep);
     for (const [up, alpha] of [[9, .16], [6, .3], [3, .5], [0, .9]]) {
-      const top = i => H - 2 - up * bank - hills[i], step = W / 8;
+      const top = i => H - 2 - up * deep - hills[i], step = W / 8;
       x.fillStyle = light ? `rgba(255,255,255,${alpha})` : `rgba(212,228,239,${alpha})`;
       x.beginPath();
       x.moveTo(0, H); x.lineTo(0, top(0));
@@ -214,7 +234,6 @@ window.VitalArcGlass = (() => {
     f.fillStyle = g;
     f.fillRect(0, 0, m.w, m.h);
     f.globalCompositeOperation = "destination-out";
-    f.lineCap = "round";
     const tracks = [];
     for (let t = 0; t < 26 && tracks.length < 9; t++) {
       let cx = rr(.02, .98) * m.w, y = m.h * rr(.62, .96), drift = rr(-.4, .4);
@@ -227,11 +246,15 @@ window.VitalArcGlass = (() => {
         line.push([cx += drift * step, y -= step]);
       }
       if (line.length < 3) continue;
-      f.lineWidth = rr(1.5, 4.2);
-      f.beginPath();
-      f.moveTo(...line[0]);
-      for (let i = 1; i < line.length - 1; i++) f.quadraticCurveTo(...line[i], (line[i][0] + line[i + 1][0]) / 2, (line[i][1] + line[i + 1][1]) / 2);
-      f.stroke();
+      // Buğuda kesintisiz çizgi değil, damlanın açtığı kopuk ve düzensiz açıklıklar
+      const wide = rr(1, 2.4);
+      for (const [cx, y] of line) {
+        if (rnd() < .3) continue;
+        f.globalAlpha = rr(.35, .95);
+        f.beginPath();
+        f.ellipse(cx + rr(-1, 1), y, wide * rr(.5, 1.2), wide * rr(.9, 2.2), rr(-.3, .3), 0, 7);
+        f.fill();
+      }
       tracks.push(line);
     }
     x.drawImage(c, 0, 0, m.w, m.h);
@@ -248,24 +271,169 @@ window.VitalArcGlass = (() => {
     });
   }
 
-  function wind(x, src, m, light) {
-    x.lineCap = "round";
-    const tone = light ? "60,105,115" : "222,242,242";
-    for (let gust = 0; gust < 15; gust++) {
-      const gx = rr(-.1, .95) * m.w, gy = gust < 9 ? rr(m.h - 66, m.h - 4) : rr(6, m.h - 60), slope = rr(-.16, .05);
-      for (let i = Math.round(rr(2, 9)); i--;) {
-        const cx = gx + rr(-34, 34), cy = gy + rr(-13, 13), len = 5 + 44 * rnd() ** 1.8, rise = len * (slope + rr(-.04, .04)), bend = rr(-2.5, 2.5);
-        if (cy > m.h - 3 || [0, .25, .5, .75, 1].some(t => m.hit(cx + len * t, cy + rise * t, 4))) continue;
-        const g = x.createLinearGradient(cx, 0, cx + len, 0);
-        g.addColorStop(0, `rgba(${tone},0)`);
-        g.addColorStop(rr(.6, .9), `rgba(${tone},${rr(.15, .6)})`);
-        g.addColorStop(1, `rgba(${tone},0)`);
-        x.strokeStyle = g;
-        x.lineWidth = rr(.35, 1.1);
-        x.beginPath(); x.moveTo(cx, cy); x.quadraticCurveTo(cx + len * .55, cy + rise * .5 + bend, cx + len, cy + rise); x.stroke();
-        const bx = cx + rr(-22, 22), by = cy + rr(-8, 8);
-        if (rnd() < .45 && by < m.h - 3 && !m.hit(bx, by, 3)) drop(x, src, m, bx, by, rr(.6, 2), light, rr(1, 1.7));
+  // Camın arkasındaki dallar: mevsimin çiçeği, yaprağı veya karı. Küçük çizilip büyütülür, bu yüzden odak dışı görünür.
+  function garden(x, m, season, light, alpha) {
+    const S = SEASON[season], pal = S.leaf[+light], wood = S.wood[+light];
+    for (const [scale, size, count, fade] of [[.16, 1.5, 3, .7], [.42, 1, 3, 1]]) {
+      const [c, g] = layer(m.w, m.h, scale);
+      g.lineCap = "round";
+      const tuft = (cx, cy, k) => {
+        if (season === "winter") return;
+        if (season === "autumn" && rnd() < .45) return;
+        g.fillStyle = pal[Math.floor(rnd() * pal.length)];
+        if (season === "spring") {
+          const spin = rr(0, 6), q = rr(1.5, 2.7) * k;
+          for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(cx + Math.cos(spin + i * 1.257) * q, cy + Math.sin(spin + i * 1.257) * q, q * .82, 0, 7); g.fill(); }
+          g.fillStyle = "#f3d27a";
+          g.beginPath(); g.arc(cx, cy, q * .4, 0, 7); g.fill();
+        } else for (let i = season === "summer" ? 3 : 1; i--;) {
+          g.beginPath();
+          g.ellipse(cx + rr(-5, 5) * k, cy + rr(-4, 4) * k, rr(3.2, 6) * k, rr(1.6, 2.8) * k, rr(0, 3.1), 0, 7);
+          g.fill();
+        }
+      };
+      const grow = (px, py, turn, len, width, depth) => {
+        const n = 5;
+        for (let i = 0; i < n; i++) {
+          turn += rr(-.2, .2);
+          const nx = px + Math.cos(turn) * len / n, ny = py + Math.sin(turn) * len / n;
+          g.strokeStyle = wood;
+          g.lineWidth = width * (1 - i / n * .5);
+          g.beginPath(); g.moveTo(px, py); g.lineTo(nx, ny); g.stroke();
+          if (season === "winter") {
+            g.strokeStyle = pal[0];
+            g.lineWidth = width * .6;
+            g.beginPath(); g.moveTo(px, py - width * .5); g.lineTo(nx, ny - width * .5); g.stroke();
+          }
+          px = nx; py = ny;
+          if (depth < 2) tuft(px + rr(-3, 3), py + rr(-3, 3), size);
+          if (depth && i) grow(px, py, turn + (rnd() < .5 ? 1 : -1) * rr(.45, 1), len * rr(.4, .62), width * .6, depth - 1);
+        }
+        tuft(px, py, size * 1.15);
+      };
+      const W = m.w, H = m.h;
+      [[W + 8, rr(.2, .34) * H, Math.PI - rr(-.1, .25), 92], [-8, rr(.5, .66) * H, rr(-.35, .1), 66], [W * rr(.48, .56), -10, rr(1.1, 1.9), 40], [W + 8, rr(.78, .92) * H, Math.PI + rr(.1, .35), 74], [-8, rr(.88, .98) * H, -rr(.15, .4), 70]]
+        .slice(0, count + 2).forEach(([px, py, turn, len]) => grow(px, py, turn, len * size * .9, 2.6 * size, 2));
+      // Yazı, simge ve halkaların arkası yumuşakça boşalır
+      g.globalCompositeOperation = "destination-out";
+      for (const [pad, k] of [[17, .35], [13, .5], [9, 1]]) {
+        g.fillStyle = `rgba(0,0,0,${k})`;
+        m.rects.forEach(q => { g.beginPath(); g.roundRect(q[0] - pad, q[1] - pad, q[2] - q[0] + pad * 2, q[3] - q[1] + pad * 2, pad); g.fill(); });
+        m.circles.forEach(q => { g.beginPath(); g.arc(q[0], q[1], q[2] + pad * .7, 0, 7); g.fill(); });
       }
+      x.save();
+      x.globalAlpha = alpha * fade;
+      x.imageSmoothingQuality = "high";
+      // Ara boyuttan geçmek büyütmedeki kareleri yumuşatır
+      const [mid, u] = layer(m.w, m.h, scale * 2);
+      u.imageSmoothingQuality = "high";
+      for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { u.globalAlpha = ox ? .5 / (ox < 0 ? 1 : 1.5) : oy < 0 ? .3 : .25; u.drawImage(c, ox * .3 / scale, oy * .3 / scale, m.w, m.h); }
+      x.drawImage(mid, 0, 0, m.w, m.h);
+      x.restore();
+    }
+  }
+
+  // Yaprak, taç yaprağı, uçan tohum, kar tanesi, toz ve parıltı aynı düzenle taşınır; b.a yazıya yaklaştıkça sıfırlanır.
+  function fleck(x, b, light, a) {
+    if (a <= .01) return;
+    x.save();
+    x.globalAlpha = a;
+    x.translate(b.x, b.y);
+    if (b.type === "flake" && !b.stuck) {
+      x.restore();
+      return glow(x, b.x, b.y, b.r, light ? "#86abc4" : "#eaf3fa", a);
+    }
+    if (b.type === "spark") {
+      x.restore();
+      glow(x, b.x, b.y, b.r * 2.6, light ? "#7fa6c4" : "#dfe8ff", a * .5);
+      return glow(x, b.x, b.y, b.r, light ? "#ffffff" : "#ffffff", a);
+    }
+    x.rotate(b.rot);
+    if (b.type === "flake" || b.type === "seed") {
+      const arms = b.type === "seed" ? 9 : 6, r = b.r;
+      x.strokeStyle = b.type === "seed" ? (light ? "rgba(96,112,80,.75)" : "rgba(244,248,232,.8)") : (light ? "rgba(92,132,162,.9)" : "rgba(240,248,255,.95)");
+      x.lineWidth = b.type === "seed" ? .4 : .6;
+      x.beginPath();
+      for (let i = 0; i < arms; i++) {
+        const t = b.type === "seed" ? -Math.PI + i / (arms - 1) * Math.PI : i / arms * Math.PI * 2;
+        x.moveTo(0, 0); x.lineTo(Math.cos(t) * r, Math.sin(t) * r);
+      }
+      if (b.type === "seed") { x.moveTo(0, 0); x.lineTo(0, r * 1.3); }
+      x.stroke();
+      if (b.type === "seed") { x.fillStyle = light ? "#8a7a4e" : "#d8cfa4"; x.beginPath(); x.ellipse(0, r * 1.4, .6, 1.3, 0, 0, 7); x.fill(); }
+      return x.restore();
+    }
+    if (b.type === "dust") {
+      x.fillStyle = light ? "rgba(86,120,122,.75)" : "rgba(226,240,238,.8)";
+      x.beginPath(); x.ellipse(0, 0, b.r * (1 + Math.min(2.4, Math.abs(b.vx || 0) / 70)), b.r, 0, 0, 7); x.fill();
+      return x.restore();
+    }
+    // Yaprak kendi ekseninde dönerken daralır
+    const r = b.r, wide = b.type === "petal" ? .62 : .5;
+    x.scale(b.flip, 1);
+    x.fillStyle = b.color;
+    x.beginPath();
+    x.moveTo(0, -r);
+    x.bezierCurveTo(r * wide * 1.5, -r * .5, r * wide * 1.2, r * .55, 0, r);
+    x.bezierCurveTo(-r * wide * 1.2, r * .55, -r * wide * 1.5, -r * .5, 0, -r);
+    x.fill();
+    if (b.type === "leaf") {
+      x.fillStyle = "rgba(40,16,4,.2)";
+      x.beginPath();
+      x.moveTo(0, -r);
+      x.bezierCurveTo(r * wide * 1.5, -r * .5, r * wide * 1.2, r * .55, 0, r);
+      x.fill();
+      x.strokeStyle = "rgba(50,22,8,.5)";
+      x.lineWidth = .5;
+      x.beginPath(); x.moveTo(0, -r * .85); x.lineTo(0, r * 1.35);
+      for (const k of [-.35, .05, .4]) { x.moveTo(0, k * r + r * .18); x.lineTo(r * .4, k * r - r * .08); x.moveTo(0, k * r + r * .18); x.lineTo(-r * .4, k * r - r * .08); }
+      x.stroke();
+    }
+    x.restore();
+  }
+
+  const veiled = (m, b) => (b.alpha ?? 1) * Math.max(0, Math.min(1, (m.gap(b.x, b.y) - b.r * 1.5 - 1) / 9));
+
+  // R: sahne kurulurken sabit tohumlu, hareket sırasında rastgele sayı üretir.
+  function carrier(type, m, light, season, R) {
+    const pal = SEASON[season].leaf[+light];
+    const r = { leaf: [4.6, 7.6], petal: [2.4, 3.9], seed: [4, 6], flake: [1.4, 6], dust: [.45, 1.2], spark: [1, 2.1] }[type];
+    const z = R(0, 1), b = { type, x: R(0, m.w), y: R(0, m.h), z, r: r[0] + (r[1] - r[0]) * (type === "flake" ? z ** 1.7 : z), rot: R(0, 6.2), turn: R(-1, 1), flip: 1, ph: R(0, 6.2), beat: R(.6, 1.5), color: pal[Math.floor(R(0, type === "petal" ? 3 : pal.length))] };
+    b.alpha = type === "flake" ? .45 + .5 * R(0, 1) : type === "dust" ? .35 + .5 * z : type === "spark" ? R(.3, .9) : .92;
+    return b;
+  }
+
+  // Kaç parçacık olacağı havaya, ne olacağı mevsime bağlıdır.
+  function populate(kind, m, light, season, amount) {
+    const area = m.w * m.h / 91500, carry = SEASON[season].carry;
+    const put = (type, n, free) => {
+      for (let i = 0, t = 0; i < n && t < n * 12; t++) {
+        const b = carrier(type, m, light, season, rr);
+        if (free && m.gap(b.x, b.y) < b.r * 1.5 + 9) continue;
+        flecks.push(b);
+        i++;
+      }
+    };
+    if (kind === "snow") put("flake", Math.round(74 * area * amount));
+    if (kind === "wind") { put("dust", Math.round(26 * area)); put(carry === "spark" ? "flake" : carry, carry === "spark" ? 14 : 5, true); }
+    if (kind === "clear" || kind === "cloudy") put(carry, carry === "spark" ? 9 : 2, true);
+    if (kind === "night") { put("spark", 13, true); if (carry !== "spark") put(carry, 1, true); }
+  }
+
+  // Islak cama yapışmış birkaç yaprak veya taç yaprağı
+  function stick(x, m, light, season) {
+    const type = { spring: "petal", summer: "leaf", autumn: "leaf" }[season];
+    if (!type) return;
+    for (let i = { spring: 6, summer: 1, autumn: 4 }[season], t = 0; i && t < 90; t++) {
+      const b = carrier(type, m, light, season, rr);
+      b.flip = rr(.75, 1);
+      if (m.gap(b.x, b.y) < b.r * 1.5 + 3 || b.x < 6 || b.x > m.w - 6 || b.y > m.h - 8) continue;
+      x.save();
+      x.translate(.8, 1.4);
+      fleck(x, { ...b, color: light ? "#5d7075" : "#04090c" }, light, .3);
+      x.restore();
+      fleck(x, b, light, .88);
+      i--;
     }
   }
 
@@ -286,7 +454,7 @@ window.VitalArcGlass = (() => {
 
   function moon(x, m, sx) {
     x.fillStyle = "#dfe8ff";
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 107; i++) {
       const cx = rr(4, m.w - 4), cy = rr(4, m.h - 4);
       if (m.hit(cx, cy, 2)) continue;
       x.globalAlpha = rr(.25, .8);
@@ -316,8 +484,11 @@ window.VitalArcGlass = (() => {
     beads = [];
     growing = [];
     runners = [];
+    flecks = [];
     pane = null;
-    const { kind, light, amount, phase } = spec, p = (light && LIGHT[kind]) || DARK[kind], sx = m.w / 366, sy = m.h / 250;
+    const { kind, light, amount, phase, season } = spec, S = SEASON[season], base = (light && LIGHT[kind]) || DARK[kind], k = BLEND[kind], sx = m.w / 366, sy = m.h / 250;
+    const p = { ...base, d: base.d.map(color => mix(color, S.t[+light], k)), b: [...base.b.map(([color, ...at]) => [mix(color, S.g[+light][0], k * .7), ...at]), [mix(base.d[2], S.g[+light][0], Math.min(1, k * 2)), 340, 40, 44], [mix(base.d[2], S.g[+light][1], Math.min(1, k * 2)), 16, 226, 48]] };
+    const leafy = { clear: .95, cloudy: .85, wind: .85, snow: .7, night: .5, fog: .4 }[kind] || .6;
     const [src, back] = layer(m.w, m.h, .5);
     backdrop(back, p, m, sx, sy);
     const [c, x] = layer(m.w, m.h, scale);
@@ -329,25 +500,35 @@ window.VitalArcGlass = (() => {
     veil.addColorStop(1, `rgba(${tone},${m.open * .02 + (1 - m.open) * (p.s + .24)})`);
     x.fillStyle = veil;
     x.fillRect(0, 0, m.w, m.h);
+    garden(x, m, season, light, leafy * (light ? .9 : .8));
     if (kind === "rain" || kind === "nrain") drops(m, amount, 0, 5.4);
     else if (kind === "storm") drops(m, 1.4, .2, 6.2);
-    else if (kind === "snow") frost(x, m, light);
+    else if (kind === "snow") { rime(x, m, light, 1); bank(x, m, light); }
     else if (kind === "fog") fog(x, src, m, light, scale);
-    else if (kind === "wind") wind(x, src, m, light);
+    else if (kind === "wind") drops(m, .22, .5, 2);
     else if (kind === "night") moon(x, m, sx);
+    if (season === "winter" && kind !== "snow") rime(x, m, light, .62);
+    if (WET.includes(kind)) stick(x, m, light, season);
+    populate(kind, m, light, season, amount);
     c.dataset.glass = kind;
+    c.dataset.season = season;
     canvas = c;
     host.replaceChildren(c);
-    if (beads.length) {
-      const bare = document.createElement("canvas");
-      bare.width = c.width;
-      bare.height = c.height;
-      bare.getContext("2d").drawImage(c, 0, 0);
-      pane = { x, src, m, light, bare, scale, lean: kind === "storm" ? -.22 : 0 };
-      crowd = beads.length;
-      heavy = beads.filter(b => b.r > 2.4).length;
-      beads.forEach(draw);
+    // Bulutlu, sisli ve açık havada ışık yavaşça gezinir; koyu temada koyulaştırır, açık temada açar, yazı hep daha okunur kalır.
+    for (let i = { cloudy: 2, fog: 2, clear: 1 }[kind] || 0; i--;) {
+      const drift = document.createElement("i");
+      drift.className = "glass-drift";
+      host.append(drift);
     }
+    const bare = document.createElement("canvas");
+    bare.width = c.width;
+    bare.height = c.height;
+    bare.getContext("2d").drawImage(c, 0, 0);
+    pane = { x, src, m, light, bare, scale, season, lean: kind === "storm" ? -.22 : 0 };
+    crowd = beads.length;
+    heavy = beads.filter(b => b.r > 2.4).length;
+    flecks.forEach(b => fleck(x, b, light, veiled(m, b)));
+    beads.forEach(draw);
     motion();
   }
 
@@ -362,13 +543,13 @@ window.VitalArcGlass = (() => {
   function motion() {
     if (!canMove()) { clearTimeout(timer); timer = 0; halt(); return; }
     if (!timer) timer = setTimeout(slide, any(400, 2600) * (spec.kind === "fog" ? 2.2 : 1));
-    if (!loop && (runners.length || growing.length)) wake();
+    if (!loop && (runners.length || growing.length || flecks.length)) wake();
   }
 
   function slide() {
     timer = 0;
     if (!canMove()) return;
-    if (runners.length < 4) release();
+    if (WET.includes(spec.kind) && runners.length < 4) release();
     const big = [...beads, ...growing, ...runners].filter(b => (b.full || b.r) > 2.4).length;
     for (let i = Math.min(4, heavy - big); i-- > 0;) condense(any(2.5, 4.6));
     if (beads.length + growing.length < crowd) for (let i = 0; i < 5; i++) condense(any(.5, 1.6));
@@ -420,6 +601,8 @@ window.VitalArcGlass = (() => {
   function tick(now) {
     loop = 0;
     if (!canMove()) return;
+    // Yalnız uçuşan parçacık varken saniyede 30 kare yeter.
+    if (!runners.length && !growing.length && now - lastTick < 30) { loop = requestAnimationFrame(tick); return; }
     const dt = Math.min(40, now - lastTick), dirty = [];
     lastTick = now;
     const mark = b => dirty.push([b.x - b.r * 1.7 - 2, b.y - b.r * 2.6 - 2, b.x + b.r * 1.7 + 2, b.y + b.r * 2.4 + 2]);
@@ -437,8 +620,64 @@ window.VitalArcGlass = (() => {
       mark(b);
       return alive;
     });
+    drift(now / 1000, dt / 1000, dirty);
     repaint(dirty);
-    if (runners.length || growing.length) loop = requestAnimationFrame(tick);
+    if (runners.length || growing.length || flecks.length) loop = requestAnimationFrame(tick);
+  }
+
+  // Esinti hiç aynı tekrar etmez: durgunluk ve ani hamleler üst üste binen yavaş dalgalardan doğar.
+  function drift(t, s, dirty) {
+    const { m, light, season } = pane, windy = spec.kind === "wind";
+    const wave = Math.sin(t * .37) + Math.sin(t * .83 + 1.7) * .7 + Math.sin(t * 1.91 + .4) * .35;
+    breeze = windy ? 26 + 190 * Math.max(0, wave * .55) ** 1.6 : wave * 5;
+    const mark = b => dirty.push([b.x - b.r * 3.6 - 2, b.y - b.r * 2.8 - 2, b.x + b.r * 3.6 + 2, b.y + b.r * 2.8 + 2]);
+    for (let i = 0; i < flecks.length; i++) {
+      const b = flecks[i];
+      if (b.wait > 0) { b.wait -= s; continue; }
+      const seen = b.a !== 0;
+      if (seen) mark(b);
+      b.ph += s * b.beat;
+      if (b.type === "spark") b.dim = .25 + .75 * Math.abs(Math.sin(b.ph) * Math.sin(b.ph * .43 + b.z * 5));
+      else if (b.stuck) {
+        // Cama konan tane erir, yerinde küçücük bir damla kalır.
+        b.stuck -= s;
+        b.r -= b.melt * s;
+        if (b.stuck <= 0 || b.r < .7) {
+          if (!m.hit(b.x, b.y, 1.6)) { const left = born(b.x, b.y, any(.6, 1.2)); beads.push(left); }
+          flecks[i] = arrive(b.type);
+          continue;
+        }
+      } else {
+        const near = .45 + b.z * .9;
+        if (b.type === "flake") { b.vx = breeze * near + Math.sin(b.ph * 1.3) * (5 + b.z * 7); b.vy = 7 + b.z * 19 + Math.sin(b.ph * .8) * 2; }
+        else if (b.type === "dust") { b.vx = breeze * near; b.vy = Math.sin(b.ph * 1.7) * 9; }
+        else if (b.type === "seed") { b.vx = breeze * near * .8 + 5 + Math.sin(b.ph) * 6; b.vy = 4 + Math.sin(b.ph * .7) * 6; b.rot = Math.sin(b.ph * .6) * .35 + b.vx / 400; }
+        else {
+          // Yaprak sarkaç gibi salınarak düşer; yön değiştirirken yavaşlar.
+          const swing = Math.sin(b.ph * 1.5);
+          b.vx = breeze * near * .9 + swing * 24;
+          b.vy = 9 + b.r * 1.3 + Math.abs(swing) * 9 - (windy ? breeze * .05 * Math.sin(b.ph * .9) : 0);
+          b.rot += (swing * 1.4 + b.turn * .5 + (windy ? breeze / 90 : 0)) * s;
+          b.flip = .28 + .72 * Math.abs(Math.cos(b.ph * .8 + b.z * 3));
+        }
+        b.x += b.vx * s;
+        b.y += b.vy * s;
+        if (b.y > m.h + 12 || b.x > m.w + 14 || b.x < -14 || b.y < -16) { flecks[i] = arrive(b.type); continue; }
+        if (b.type === "flake" && b.r > 2 && b.r < 3.6 && Math.random() < s * .05 && m.gap(b.x, b.y) > 12) { b.stuck = any(2, 5.5); b.melt = b.r / b.stuck * .7; b.rot = any(0, 6); }
+      }
+      b.a = veiled(m, b) * (b.dim ?? 1);
+      if (b.a) mark(b);
+    }
+  }
+
+  // Giden parçacığın yerine yenisi kenardan, farklı boy ve gecikmeyle gelir.
+  function arrive(type) {
+    const { m, light, season } = pane, windy = spec.kind === "wind", b = carrier(type, m, light, season, any);
+    if (windy && Math.random() < .75) { b.x = -12; b.y = any(-6, m.h); }
+    else { b.y = -12; b.x = any(-10, m.w); }
+    b.wait = type === "flake" || type === "dust" ? any(0, 1.6) : windy ? any(.2, 3) : any(1.5, 9);
+    b.a = 0;
+    return b;
   }
 
   // Kütle hızı belirler; cam pürüzleri tutar, yutulan damla hızlandırır, geride kalan damlacıklar hafifletir.
@@ -512,7 +751,7 @@ window.VitalArcGlass = (() => {
   }
 
   function repaint(dirty) {
-    const { x, bare, scale } = pane, all = [...beads, ...growing, ...runners];
+    const { x, bare, scale, m, light } = pane, all = [...beads, ...growing, ...runners];
     // Üst üste binen kutular birleşir, böylece komşu damla yarım silinmez.
     for (let i = 0; i < dirty.length; i++) for (let j = dirty.length; --j > i;) {
       const a = dirty[i], c = dirty[j];
@@ -530,6 +769,7 @@ window.VitalArcGlass = (() => {
       x.rect(l / scale, t / scale, w / scale, h / scale);
       x.clip();
       x.drawImage(bare, l, t, w, h, l / scale, t / scale, w / scale, h / scale);
+      for (const b of flecks) if (!(b.wait > 0) && b.x + b.r * 4 > q[0] && b.x - b.r * 4 < q[2] && b.y + b.r * 3 > q[1] && b.y - b.r * 3 < q[3]) fleck(x, b, light, b.a ?? veiled(m, b));
       for (const b of all) if (b.x + b.r * 2 > q[0] && b.x - b.r * 2 < q[2] && b.y + b.r * 2.6 > q[1] && b.y - b.r * 2.8 < q[3]) draw(b);
       x.restore();
     }
@@ -555,7 +795,7 @@ window.VitalArcGlass = (() => {
     frame = timer = 0;
     spec = key = canvas = null;
     halt();
-    beads = growing = runners = [];
+    beads = growing = runners = flecks = [];
     pane = null;
   }
 

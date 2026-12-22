@@ -191,7 +191,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           check(getComputedStyle(horizon).zIndex === "auto" && getComputedStyle(document.getElementById("ufuk-context")).zIndex > getComputedStyle(scene).zIndex, "tarih satırı sahnenin üstünde " + kind);
           if (!visible) continue;
           const now = scene.querySelector("canvas");
-          check(now?.dataset.glass === kind && now !== before && scene.children.length === 1, "cam sahnesi " + kind);
+          check(now?.dataset.glass === kind && now.dataset.season === scene.dataset.season && now !== before && scene.querySelectorAll("canvas").length === 1, "cam sahnesi " + kind);
           VitalArcUfuk.update();
           await painted();
           check(scene.querySelector("canvas") === now, "aynı sahne yeniden çizilmez " + kind);
@@ -944,6 +944,20 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           picker.querySelector(`[data-ufuk-preset="${kind}"]`).click();
           check(scene.dataset.weather === kind && header.dataset.glass, "118 " + kind + " sahnesi");
         }
+        // v497 — Mevsim havadan ayrı seçilir; Otomatik tarihe göre değişir.
+        const today = getIstanbulTodayIso;
+        for (const season of ["spring", "summer", "autumn", "winter"]) {
+          picker.querySelector(`[data-ufuk-season="${season}"]`).click();
+          check(localStorage.getItem("va_ufuk_season") === season && scene.dataset.season === season, "v497 mevsim " + season);
+        }
+        picker.querySelector('[data-ufuk-season="auto"]').click();
+        for (const [date, season, label] of [["2026-02-28", "winter", "Kış"], ["2026-03-01", "spring", "İlkbahar"], ["2026-06-01", "summer", "Yaz"], ["2026-09-01", "autumn", "Sonbahar"], ["2026-12-01", "winter", "Kış"]]) {
+          getIstanbulTodayIso = () => date;
+          VitalArcUfuk.setSeason("auto");
+          check(scene.dataset.season === season && document.getElementById("ufuk-season-note").textContent.endsWith(label), "v497 otomatik mevsim " + date);
+        }
+        getIstanbulTodayIso = today;
+        VitalArcUfuk.setSeason("auto");
         picker.querySelector('[data-ufuk-preset="dark_lake"]').click();
         check(!header.dataset.glass, "118 göl görsel manzara");
         check(scene.dataset.land === "lake" && header.dataset.phase === "night", "118 koyu göl sahnesi");

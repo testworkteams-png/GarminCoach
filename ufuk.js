@@ -19,11 +19,13 @@ window.VitalArcUfuk = (() => {
     dark_lake: { label: "Koyu göl", note: "Gece gölü ve yıldızlar", land: "lake", phase: "night", weather: "clear" },
     dawn: { label: "Şafak", note: "Sabah ışığında kıyı", land: "coast", phase: "morning", weather: "clear" },
     rain: { label: "Yağmur", note: "Camda duran yağmur damlaları", land: "forest", phase: "evening", weather: "rain" },
-    snow: { label: "Kar", note: "Camda kırağı, altta biriken kar", land: "forest", phase: "day", weather: "snow" },
+    snow: { label: "Kar", note: "Süzülen kar, kırağı ve biriken kar", land: "forest", phase: "day", weather: "snow" },
     storm: { label: "Fırtına", note: "Sık ve yatık damlalar", land: "coast", phase: "day", weather: "storm" },
     fog: { label: "Sis", note: "Buğulu cam ve ince izler", land: "forest", phase: "day", weather: "fog" },
-    wind: { label: "Rüzgâr", note: "Yana sürüklenen damlacıklar", land: "coast", phase: "day", weather: "wind" }
+    wind: { label: "Rüzgâr", note: "Esintiyle savrulan parçacıklar", land: "coast", phase: "day", weather: "wind" }
   };
+  const SEASON_KEY = "va_ufuk_season";
+  const SEASONS = { spring: "İlkbahar", summer: "Yaz", autumn: "Sonbahar", winter: "Kış" };
   let timer, lastKey, recordDay, score, lastRows;
   const edit = document.getElementById("ufuk-edit");
   const water = document.getElementById("ufuk-water");
@@ -45,6 +47,8 @@ window.VitalArcUfuk = (() => {
   scenePicker?.addEventListener("click", event => {
     const btn = event.target.closest("[data-ufuk-preset]");
     if (btn) setPreset(btn.dataset.ufukPreset);
+    const season = event.target.closest("[data-ufuk-season]");
+    if (season) setSeason(season.dataset.ufukSeason);
   });
   statusSlot?.addEventListener("click", event => {
     if (event.target.closest("[data-ufuk-open-conn]")) openMeSettings("connections");
@@ -141,6 +145,24 @@ window.VitalArcUfuk = (() => {
     }
   }
 
+  // Otomatik mevsim takvimden gelir: Mart–Mayıs ilkbahar, Haziran–Ağustos yaz, Eylül–Kasım sonbahar, Aralık–Şubat kış.
+  const calendarSeason = () => ["winter", "spring", "summer", "autumn"][Math.floor(Number(getIstanbulTodayIso().slice(5, 7)) % 12 / 3)];
+
+  function getSeason() {
+    try {
+      const saved = localStorage.getItem(SEASON_KEY);
+      return Object.prototype.hasOwnProperty.call(SEASONS, saved) ? saved : "auto";
+    } catch {
+      return "auto";
+    }
+  }
+
+  function setSeason(id) {
+    try { localStorage.setItem(SEASON_KEY, Object.prototype.hasOwnProperty.call(SEASONS, id) ? id : "auto"); } catch {}
+    syncPresetUi();
+    update();
+  }
+
   function syncPresetUi() {
     if (!scenePicker) return;
     const current = getPreset();
@@ -150,6 +172,14 @@ window.VitalArcUfuk = (() => {
       btn.setAttribute("aria-checked", String(active));
     });
     if (sceneNote) sceneNote.textContent = PRESETS[current].note;
+    const season = getSeason(), note = document.getElementById("ufuk-season-note");
+    scenePicker.querySelectorAll("[data-ufuk-season]").forEach(btn => {
+      const active = btn.dataset.ufukSeason === season;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-checked", String(active));
+    });
+    if (note) note.textContent = ["lake", "dark_lake", "dawn"].includes(current) ? "Göl, Koyu göl ve Şafak manzarasında mevsim değişmez"
+      : season === "auto" ? `Tarihe göre otomatik · şu an ${SEASONS[calendarSeason()]}` : `Hep ${SEASONS[season]}`;
   }
 
   function setPreset(id) {
@@ -447,8 +477,8 @@ window.VitalArcUfuk = (() => {
     return code >= 2 ? "cloudy" : "clear";
   }
 
-  // Çisenti seyrek, sağanak sık damla.
-  const rainAmount = code => [51,53,55,56,57,61,66,80].includes(code) ? .6 : [65,67,82].includes(code) ? 1.4 : 1;
+  // Çisenti ve hafif kar seyrek, sağanak ve yoğun kar sık.
+  const rainAmount = code => [51,53,55,56,57,61,66,71,77,80,85].includes(code) ? .6 : [65,67,75,82,86].includes(code) ? 1.4 : 1;
 
   // Göl, koyu göl ve şafak seçimleri ile hava verisi yokken görsel manzara kalır; üstüne yalnız yıldız veya kuş çizilir.
   function artwork(weather, phase) {
@@ -482,6 +512,7 @@ window.VitalArcUfuk = (() => {
     const live = GarminThemeEngine.getLiveWeather();
     const weather = fixed ? fixed.weather : weatherOf(live);
     const land = fixed ? fixed.land : ["lake","coast","forest"][Math.floor(Date.parse(date)/86400000)%3];
+    const season = getSeason() === "auto" ? calendarSeason() : getSeason();
     const energy = score == null ? "neutral" : score>=80 ? "high" : score>=60 ? "balanced" : "low";
     const backdrop = backdropKey(phase, weather, preset);
     header.dataset.phase = phase;
@@ -490,13 +521,14 @@ window.VitalArcUfuk = (() => {
     scene.dataset.energy = energy;
     scene.dataset.weather = weather;
     scene.dataset.land = land;
+    scene.dataset.season = season;
     if (weather !== "unknown" && !["lake","dark_lake","dawn"].includes(preset)) {
       const night = phase === "night";
       const light = !night && document.documentElement.dataset.theme === "weather_sunny";
       const kind = night && weather === "rain" ? "nrain" : night && weather === "clear" ? "night" : weather;
       header.dataset.glass = light ? "light" : "dark";
       lastKey = null;
-      VitalArcGlass.show(scene, { kind, light, phase, amount: fixed ? 1 : rainAmount(Number(live?.weather_code)) });
+      VitalArcGlass.show(scene, { kind, light, phase, season, amount: fixed ? 1 : rainAmount(Number(live?.weather_code)) });
       VitalArcGlass.motion();
       return;
     }
@@ -769,5 +801,5 @@ window.VitalArcUfuk = (() => {
   document.addEventListener("visibilitychange", update);
   window.addEventListener("online", () => renderStatusCards());
   window.addEventListener("offline", () => renderStatusCards());
-  return { activate, update, render, hydration, getPreset, setPreset, renderStatusCards, isSimpleHome, setSimpleHome, getSmartNotif, setSmartNotif, refreshSegBars: refreshAllSegBars };
+  return { activate, update, render, hydration, getPreset, setPreset, getSeason, setSeason, renderStatusCards, isSimpleHome, setSimpleHome, getSmartNotif, setSmartNotif, refreshSegBars: refreshAllSegBars };
 })();
