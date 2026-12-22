@@ -147,6 +147,20 @@ module.exports = async function checkAccount(page) {
     state.settings.gender = "unspecified";
     VitalArcPickers.render();
     check($("pk-row-gender").classList.contains("fa-empty"), "Eksik bilgi");
+    {
+      const goalsWas = state.settings.goals, saveWas = window.saveGoalPatch, saved = [];
+      state.settings.goals = {}; VitalArcPickers.render();
+      check($("pk-val-sleep").textContent === "7,5 sa" && $("pk-sub-sleep").textContent.startsWith("Varsayılan"), "Uyku hedefi varsayılanı");
+      window.saveGoalPatch = async (k, v) => { saved.push([k, v]); state.settings.goals = { [k]: v }; return true; };
+      $("pk-row-sleep").click();
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      check($("vp-val").textContent === "7,5", "Uyku cetveli başlangıcı " + $("vp-val").textContent);
+      document.querySelector('[data-vp-nudge="1"]').click();
+      document.querySelector('[data-vp="save"]').click();
+      await new Promise(r => setTimeout(r));
+      check(saved.length === 1 && saved[0][0] === "sleep_target_hours" && saved[0][1] === 8 && $("pk-val-sleep").textContent === "8,0 sa", "Uyku hedefi kaydı " + JSON.stringify(saved) + $("pk-val-sleep").textContent);
+      window.saveGoalPatch = saveWas; state.settings.goals = goalsWas; VitalArcPickers.render();
+    }
     VitalArcPickers.open("gender");
     document.querySelector('[data-vp-gender="unspecified"]').click();
     check(VitalArcFresh.genderSkipped() && !$("pk-row-gender").classList.contains("fa-empty"), "Paylaşmama");

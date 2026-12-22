@@ -33,6 +33,7 @@
     height: { title: "Boy", unit: "cm", min: 120, max: 230, step: 1, dec: 0, label: 10, def: () => settings().height_cm || 170 },
     weight: { title: "Kilo", unit: "kg", min: 30, max: 250, step: 0.1, dec: 1, label: 5, def: () => settings().weight_kg || 70 },
     steps: { title: "Günlük adım hedefi", unit: "adım", min: 1000, max: 50000, step: 500, dec: 0, label: 5000, def: () => goals().steps_daily || 10000 },
+    sleep: { title: "Uyku hedefi", unit: "sa", min: 5, max: 11, step: 0.5, dec: 1, label: 1, def: () => window.getUserGoals().sleepH },
     active: { title: "Haftalık aktif dakika", unit: "dk", min: 30, max: 1500, step: 10, dec: 0, label: 100, def: () => goals().active_week_min || 150 },
     goalWeight: {
       title: "Hedef kilo",
@@ -80,6 +81,8 @@
     const gl = goals();
     setText("pk-val-steps", `${fmtNum(gl.steps_daily || 10000, 0)} adım`);
     setText("pk-sub-steps", gl.steps_daily ? "Her gün" : "Varsayılan · her gün");
+    setText("pk-val-sleep", `${fmtNum(window.getUserGoals().sleepH, 1)} sa`);
+    setText("pk-sub-sleep", gl.sleep_target_hours ? "Her gece" : "Varsayılan · her gece");
     setText("pk-sub-active", gl.active_week_min ? "Her hafta" : "Varsayılan · DSÖ önerisi");
     setText("pk-val-active", `${fmtNum(gl.active_week_min || 150, 0)} dk`);
     setText("pk-val-goalWeight", gl.weight_kg ? `${fmtNum(gl.weight_kg, 1)} kg` : "Hedef yok");
@@ -501,6 +504,8 @@
       ok = await window.saveProfilePatch?.({ weight_kg: v }, `Kilo: ${fmtNum(v, 1)} kg`);
     } else if (key === "steps") {
       ok = await window.saveGoalPatch?.("steps_daily", v, `Günlük adım hedefi: ${fmtNum(v, 0)}`);
+    } else if (key === "sleep") {
+      ok = await window.saveGoalPatch?.("sleep_target_hours", v, `Uyku hedefi: ${fmtNum(v, 1)} saat`);
     } else if (key === "active") {
       ok = await window.saveGoalPatch?.("active_week_min", v, `Haftalık aktif dakika hedefi: ${fmtNum(v, 0)}`);
     } else if (key === "goalWeight") {
