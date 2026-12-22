@@ -672,7 +672,8 @@ function setupTabs() {
           requestAnimationFrame(() => window.VitalArcHealthHub?.render?.());
         }
         if (target === "settings") {
-          requestAnimationFrame(() => window.switchSettingsSubTab?.(state.settingsSubTab || "general"));
+          const page = state.settingsSubTab || "general"; // menüye dokununca ayrıntı sayfası yerine üst sayfası açılır
+          requestAnimationFrame(() => window.switchSettingsSubTab((e.isTrusted && SETTINGS_PAGES[page].parent) || page));
         }
         if (target === "workouts") {
           if (state.workoutViewMode === "detail") {

@@ -680,6 +680,11 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       check(state.settingsSubTab === "notifications" && state._activeTab === "settings", "v538 telefon geri tuşu üst sayfa");
       window.testBack();
       check(state._activeTab === "me", "v538 telefon geri tuşu Sen");
+      openMeSettings("rem-water");
+      openProfileTab("dashboard");
+      window.testBack();
+      check(state._activeTab !== "settings", "v538 Bugün'de geri ayarlara atlamaz");
+      openProfileTab("me");
       for (const btn of document.querySelectorAll("#fresh-needs button")) {
         btn.click();
         check(document.querySelector("[data-me-hit]"), btn.textContent);

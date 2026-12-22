@@ -331,6 +331,8 @@ html[data-ufuk] #scale-reminder-card .fm-card { margin: 0; border: 0; border-rad
 html[data-ufuk] #fr-options label { border-top: 0; }
 html[data-ufuk] #tab-settings :is(.st-rows .quick-action-item,.me-dev-row):not(.st-page-off) ~ :is(.quick-action-item,.me-dev-row),
 html[data-ufuk] #tab-settings .st-rows + .toggle-list { border-top: 1px solid var(--sea-line); }
+html[data-ufuk] #tab-settings .st-group:has(> .st-rows > #ufuk-delete-options.hidden),
+html[data-ufuk] #tab-settings .st-group:has(#fa-coach:empty) { display: none; }
 html[data-ufuk] #tab-settings .st-danger-row strong { color: var(--red); }
 html[data-ufuk] #tab-settings .st-group { border: 0; box-shadow: none; border-radius: var(--ufuk-radius); }
 html[data-ufuk] #tab-settings .st-group-head { background: var(--sea-card); border-color: var(--sea-line); }
@@ -888,6 +890,7 @@ html[data-ufuk] :is(#fresh-picker label input,#fr-options input[type="checkbox"]
 html[data-ufuk] :is(#fresh-picker label input,#fr-options input[type="checkbox"])::before {
   content: ""; display: block; width: 24px; height: 24px; border-radius: 50%; background: var(--sea-card);
 }
+html[data-ufuk] :is(#fresh-picker label input,#fr-options input[type="checkbox"]):not(:checked)::before { background: #fff; }
 html[data-ufuk] :is(#fresh-picker label input,#fr-options input[type="checkbox"]):checked { background: var(--sea-accent); }
 html[data-ufuk] :is(#fresh-picker label input,#fr-options input[type="checkbox"]):checked::before { transform: translateX(18px); }
 /* Horizon'da canlılık ve hava seçimi Tasarım bölümünde; bu kartta yalnız özel gün önizlemesi kalır. */
@@ -1670,7 +1673,7 @@ html[data-ufuk] #ch-root .fc-rematch-req-btn { border-radius: 14px; background: 
 html[data-ufuk][data-theme="weather_sunny"] #ch-root .fc-rematch-req-btn { background: rgba(15, 107, 99, 0.09); border-color: rgba(15, 107, 99, 0.24); }
 html[data-ufuk] #ch-root .fc-grace-note { margin: 8px 0 0; font-size: 12px; color: var(--sea-muted); }
 html[data-ufuk] #ch-root .ch-owner-toggle { margin: 8px 0 10px; }
-html[data-ufuk] #va-beta-channel-row { margin-top: 12px; padding-top: 12px; border-top-color: var(--ufuk-line, rgba(255, 255, 255, 0.1)); }
+html[data-ufuk] #va-beta-channel-row { margin: 0; padding: 16px; border: 0; border-radius: var(--ufuk-radius); background: var(--sea-card); }
 html[data-ufuk] #va-beta-channel-btn { border-radius: 12px; background: rgba(124, 224, 198, 0.12); border: 1px solid rgba(124, 224, 198, 0.28); color: var(--sea-ink); }
 html[data-ufuk][data-theme="weather_sunny"] #va-beta-channel-btn { background: rgba(15, 107, 99, 0.09); border-color: rgba(15, 107, 99, 0.24); }
 html[data-ufuk] #ch-root .ufuk-ch-sec {

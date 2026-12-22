@@ -17731,6 +17731,7 @@ html[data-theme="weather_sunny"] .va-hw-tile:where(:not(.va-ribbon-dark, .va-rib
 .st-panel-head { display: flex; flex-direction: column; align-items: flex-start; }
 .st-panel-head .ar-sub { margin: 0; }
 #tab-settings .st-page-off { display: none !important; }
+#fresh-search-back:not([hidden]) ~ * #st-page-back { display: none; }
 .st-panel-head .ar-head { margin-bottom: 0; }
 .st-sec { margin: 6px 0 -4px; font-family: "Barlow Condensed", sans-serif; font-size: 22px; font-weight: 600; letter-spacing: 0.02em; }
 .st-devices.hh-group-card { margin: 0; border: none; border-radius: 0; background: transparent; padding: 0 16px; }
