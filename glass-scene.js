@@ -43,7 +43,7 @@ window.VitalArcGlass = (() => {
     kurban: { sign: ["ram", 1.8], put: [["lamp", 5]], ink: WARM },
     yilbasi: { string: true, put: [["lamp", 18]], twigs: true, ink: WARM },
     dogum_gunu: { put: [["burst", 3], ["lamp", 5]], ink: SOFT },
-    halloween: { sign: ["pumpkin", 2], put: [["ember", 6]], ink: WARM },
+    halloween: { sign: ["bats", 2], put: [["ember", 6]], ink: WARM },
     kasim10: { sign: ["ata", 1.2] }
   };
   // Mevsim tonunun zemine karışma payı; yazı okunurluğu dar olan havalarda azdır.
@@ -414,15 +414,18 @@ window.VitalArcGlass = (() => {
       x.strokeStyle = ink; trace(x, [.2, 0, .2, -.96], false); x.stroke();
     },
     // 30 Ağustos: Kocatepe'de gün doğumu, tepede bayrak
-    victory(x, w, { ink, warm, red }) {
+    victory(x, w, { ink, warm, red, halo }) {
       glow(x, w * .4, -.3, .5, warm, .3);
       x.strokeStyle = warm; x.beginPath(); x.arc(w * .4, -.3, .24, Math.PI * 1.04, -.12); x.stroke();
       x.strokeStyle = ink;
       x.beginPath(); x.moveTo(.05, -.08); x.bezierCurveTo(w * .2, -.12, w * .24, -.3, w * .4, -.3); x.bezierCurveTo(w * .52, -.3, w * .56, -.46, w * .68, -.46); x.bezierCurveTo(w * .8, -.46, w * .84, -.14, w - .05, -.08); x.stroke();
-      const px = w * .68;
-      trace(x, [px, -.46, px, -.94], false); x.stroke();
-      x.beginPath(); x.moveTo(px, -.93); x.quadraticCurveTo(px + .1, -.99, px + .19, -.92); x.quadraticCurveTo(px + .27, -.87, px + .36, -.91); x.lineTo(px + .36, -.69); x.quadraticCurveTo(px + .27, -.65, px + .19, -.7); x.quadraticCurveTo(px + .1, -.77, px, -.71);
-      x.fillStyle = rgba(red, .4); x.fill(); x.strokeStyle = red; x.stroke();
+      const px = w * .68, top = t => -.96 + Math.sin(t * 6.2 + .4) * .03 * (.3 + t), edge = [];
+      for (let t = 0; t <= 1.001; t += .1) edge.push(px + t * .56, top(t));
+      for (let t = 1; t >= -.001; t -= .1) edge.push(px + t * .56, top(t) + .37);
+      trace(x, edge);
+      x.fillStyle = rgba(red, .6); x.fill(); x.strokeStyle = red; x.stroke();
+      crescent(x, px + .21, -.77, .1, halo, true);
+      x.strokeStyle = ink; trace(x, [px, -.46, px, -.99], false); x.stroke();
     },
     // 23 Nisan: kuyruklu uçurtma
     kite(x, w, { ink, warm }) {
@@ -472,19 +475,17 @@ window.VitalArcGlass = (() => {
       for (let t = 0; t <= 1; t += .03) { const a = -1.2 - t * 7, q = .2 * (1 - t * .8); x.lineTo(1.13 + Math.cos(a) * q, -.74 + Math.sin(a) * q); }
       x.stroke();
     },
-    // Cadılar Bayramı: ışıklı kabak ve bir yarasa
-    pumpkin(x, w, { ink, warm }) {
-      const cx = w * .38, cy = -.36;
-      glow(x, cx, cy, .5, warm, .3);
-      x.strokeStyle = ink;
-      x.beginPath(); x.ellipse(cx, cy, .42, .3, 0, 0, 7); x.stroke();
-      x.beginPath(); x.ellipse(cx, cy, .2, .3, 0, 0, 7); x.stroke();
-      x.beginPath(); x.moveTo(cx, cy - .3); x.quadraticCurveTo(cx + .01, cy - .42, cx + .1, cy - .44); x.stroke();
-      x.strokeStyle = warm; x.beginPath(); x.moveTo(cx - .24, cy + .08); x.quadraticCurveTo(cx, cy + .24, cx + .24, cy + .08); x.stroke();
-      x.fillStyle = warm; for (const k of [-1, 1]) { trace(x, [cx + k * .2, cy - .03, cx + k * .13, cy - .13, cx + k * .06, cy - .03]); x.fill(); }
-      x.save(); x.translate(w * .8, -.72); x.rotate(-.18); x.strokeStyle = ink;
-      x.beginPath(); x.moveTo(-.28, -.06); x.quadraticCurveTo(-.14, -.17, -.04, -.05); x.lineTo(0, -.02); x.lineTo(.04, -.05); x.quadraticCurveTo(.14, -.17, .28, -.06); x.quadraticCurveTo(.17, -.05, .13, .05); x.quadraticCurveTo(.05, .01, 0, .11); x.quadraticCurveTo(-.05, .01, -.13, .05); x.quadraticCurveTo(-.17, -.05, -.28, -.06); x.stroke();
-      x.restore();
+    // Cadılar Bayramı: uzaklaşan yarasalar
+    bats(x, w, { ink, warm }) {
+      glow(x, w * .4, -.45, .5, warm, .22);
+      const line = x.lineWidth;
+      for (const [px, py, k, turn] of [[.36, -.4, 1.35, -.12], [.7, -.74, .85, .16], [.86, -.3, .6, -.22]]) {
+        x.save(); x.translate(w * px, py); x.rotate(turn); x.scale(k, k);
+        x.lineWidth = line / k; x.strokeStyle = ink; x.fillStyle = rgba(ink, .14);
+        x.beginPath(); x.moveTo(-.34, -.07); x.quadraticCurveTo(-.17, -.21, -.06, -.05); x.lineTo(-.045, -.12); x.lineTo(0, -.075); x.lineTo(.045, -.12); x.lineTo(.06, -.05); x.quadraticCurveTo(.17, -.21, .34, -.07); x.quadraticCurveTo(.21, -.06, .16, .06); x.quadraticCurveTo(.06, .01, 0, .13); x.quadraticCurveTo(-.06, .01, -.16, .06); x.quadraticCurveTo(-.21, -.06, -.34, -.07); x.closePath();
+        x.fill(); x.stroke();
+        x.restore();
+      }
     },
     // 10 Kasım: Kocatepe'deki duruş, ışık ve gölge olarak
     ata(x, w, { halo, mid, dark }) {
