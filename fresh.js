@@ -227,7 +227,7 @@ window.VitalArcFresh = (() => {
     if (v.val === "—" || v.val === "--") return text;
     if (v.key === "today_live") return text + " <small>adım</small>";
     if (v.key === "bb") return text + " <small>/ 100</small>";
-    return text.replace(/\s*(s|dk|bpm|ms)\b/g, (_, unit) => " <small>" + (unit === "s" ? "sa" : unit) + "</small>");
+    return text.replace(/(\d)\s*(s|dk|bpm|ms)\b/g, (_, digit, unit) => digit + " <small>" + (unit === "s" ? "sa" : unit) + "</small>");
   }
 
   function days(rows, today = getIstanbulTodayIso()) {
@@ -335,8 +335,8 @@ window.VitalArcFresh = (() => {
     resp_spo2: "M12 2Q5 12 5 15a7 7 0 0 0 14 0Q19 12 12 2Z",
     temp: "M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0M12 8v10",
     findings: "M4 20v-6m6 6V8m6 12V4m5 16H2",
-    hrv: "M4 20v-6m6 6V8m6 12V4m5 16H2",
-    stress: "M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0M12 8v10",
+    hrv: "M3 9v6M7 5v14M12 9v6M15 5v14M21 9v6",
+    stress: "M4 18a9 9 0 1 1 16 0M12 15l4-5",
     bp: "M12 21 3 12C-2 4 8 0 12 7c4-7 14-3 9 5ZM7 12h2l1.5-3 2 6 1.5-3H17",
     ecg: "M2 12h5l2.5-7 4 14 2.5-7H22",
     bb: "M2 6h17v12H2ZM22 10v4M6 10v4m4-4v4",
@@ -755,12 +755,6 @@ window.VitalArcFresh = (() => {
       if (series[6]?.steps == null) return "";
       return `<span class="fresh-track"><i style="width:${pct}%"></i></span>`;
     }
-    if (key === "bp" && root.hasAttribute("data-ufuk")) {
-      const bp = window.VitalArcCardio?.getLatestSummary?.()?.bp;
-      if (!bp?.hasData || !Number.isFinite(Number(bp.systolic))) return "";
-      const bpPct = Math.max(20, Math.min(95, Math.round(((Number(bp.systolic) - 80) / 100) * 100)));
-      return `<span class="fresh-track ufuk-bp-track"><i style="width:${bpPct}%"></i></span>`;
-    }
     const values = series.map((r) => key === "bb" ? r?.raw_payload?.telemetry_extra?.bb_current ?? r?.body_battery_max : r?.[fields[key]]);
     const valid = values.filter(Number.isFinite);
     if (valid.length < 2) return "";
@@ -781,6 +775,82 @@ window.VitalArcFresh = (() => {
       return (Number.isFinite(values[i - 1]) ? "L" : "M") + i * 20 + " " + (range ? 14 - 12 * (v - min) / range : 8);
     }).join("");
     return `<svg class="fresh-line" viewBox="0 0 120 16" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>`;
+  }
+
+  // v490 — 4/6 ölçüm kartında ölçüme özgü şekil; renk CSS `--mx`. Yüzdeli koordinat: kart genişleyince daireler bozulmaz.
+  function shape(key, rows, now) {
+    if (!root.hasAttribute("data-ufuk")) return trend(key, rows, now.stepPct);
+    const svg = (body) => `<svg class="fresh-line vital-shape" data-shape="${key}" width="100%" height="28" aria-hidden="true" fill="currentColor">${body}</svg>`;
+    const num = (v) => v != null && Number.isFinite(Number(v));
+    const at = (pct) => (4 + 92 * Math.max(0, Math.min(1, pct))).toFixed(1) + "%";
+    const stretch = (body) => `<svg viewBox="0 0 100 28" width="100%" height="28" preserveAspectRatio="none">${body}</svg>`;
+    if (key === "bb") {
+      if (!num(now.bb)) return "";
+      return svg([0, 1, 2, 3, 4].map((i) => {
+        const fill = Math.max(0, Math.min(1, now.bb / 20 - i));
+        return `<rect x="${i * 19}%" y="6" width="17%" height="16" rx="4" opacity=".2"/>` +
+          (fill ? `<rect x="${i * 19}%" y="6" width="${(17 * fill).toFixed(1)}%" height="16" rx="${fill < 1 ? 2 : 4}"/>` : "");
+      }).join("") + '<rect x="95.5%" y="10.5" width="3%" height="7" rx="2" opacity=".45"/>');
+    }
+    if (key === "stress") {
+      if (!num(now.stress)) return "";
+      const level = Math.max(1, Math.min(4, Math.ceil(now.stress / 25)));
+      return svg([8, 14, 20, 27].map((h, i) => `<rect x="${i * 25.8}%" y="${28 - h}" width="22.6%" height="${h}" rx="4" opacity="${i < level ? 1 : .2}"/>`).join(""));
+    }
+    if (key === "today_live") {
+      if (days(rows)[6]?.steps == null) return "";
+      const done = Math.max(0, Math.min(10, Math.floor(now.stepPct / 10)));
+      return svg(Array.from({ length: 10 }, (_, i) => `<circle cx="${at(i / 9)}" cy="${i % 2 ? 9 : 19}" r="5" opacity="${i < done ? 1 : .2}"/>`).join(""));
+    }
+    if (key === "resp_spo2") {
+      if (!num(now.spo2)) return "";
+      return svg('<rect x="4%" y="12.5" width="92%" height="3" rx="1.5" opacity=".3"/>' +
+        [0, 1, 2, 3, 4, 5].map((i) => `<rect x="${at(i / 5)}" y="9" width="2" height="10" rx="1" opacity=".45"/>`).join("") +
+        `<circle class="vital-shape-ring" cx="${at((now.spo2 - 90) / 10)}" cy="14" r="7"/>`);
+    }
+    if (key === "bp") {
+      if (!num(now.bp?.systolic) || !num(now.bp?.diastolic)) return "";
+      const low = at((now.bp.diastolic - 40) / 140), high = at((now.bp.systolic - 40) / 140);
+      return svg(`<rect width="100%" y="11" height="6" rx="3" opacity=".2"/><rect x="${low}" y="11" width="${(parseFloat(high) - parseFloat(low)).toFixed(1)}%" height="6"/>` +
+        `<circle class="vital-shape-ring" cx="${low}" cy="14" r="6.5"/><circle cx="${high}" cy="14" r="8.5"/>`);
+    }
+    if (key === "ecg") {
+      // Temsili düzenli iz; yalnız sonuç iyi sınıftaysa çizilir (ritim uyarısında düzenli iz yanıltır).
+      return now.ecgOk ? svg(stretch('<path class="vital-shape-stroke" d="M1 18H14q3-6 6 0h4l2 4 3.5-20 3.5 24 2-8h5q4-8 8 0H61q3-6 6 0h4l2 4 3.5-20 3.5 24 2-8h5q4-8 8 0H99"/>')) : "";
+    }
+    const values = days(rows).map((r) => r?.[fields[key]]).map((v) => (num(v) ? Number(v) : null));
+    const valid = values.filter((v) => v != null);
+    if (valid.length < 2) return "";
+    const last = values.reduce((found, v, i) => (v != null ? i : found), -1);
+    if (key === "sleep") {
+      const max = Math.max(...valid);
+      if (max <= 0) return "";
+      return svg(values.map((v, i) => {
+        if (!v) return "";
+        const h = Math.max(3, 28 * v / max);
+        return `<rect x="${i * 15}%" y="${(28 - h).toFixed(1)}" width="10%" height="${h.toFixed(1)}" rx="5" opacity="${i === last ? 1 : .42}"/>`;
+      }).join(""));
+    }
+    const band = key === "hrv" && num(now.hrvBase?.[0]) && num(now.hrvBase?.[1]) ? now.hrvBase : [];
+    const min = Math.min(...valid, ...band), range = Math.max(...valid, ...band) - min;
+    const y = (v) => (range ? 23 - 18 * (v - min) / range : 14);
+    if (key === "hrv") {
+      return svg((band.length ? `<rect y="${(y(band[1]) - 2).toFixed(1)}" width="100%" height="${(y(band[0]) - y(band[1]) + 4).toFixed(1)}" rx="6" opacity=".18"/>` : "") +
+        values.map((v, i) => (v == null ? "" : `<circle cx="${at(i / 6)}" cy="${y(v).toFixed(1)}" r="${i === last ? 5 : 3}" opacity="${i === last ? 1 : .6}"/>`)).join(""));
+    }
+    // Nabız: eksik günde dalga kesilir.
+    const x = (i) => 4 + 92 * i / 6;
+    const runs = [];
+    values.forEach((v, i) => { if (v != null) (values[i - 1] == null ? runs[runs.push([]) - 1] : runs[runs.length - 1]).push([x(i), y(v)]); });
+    const waves = runs.filter((run) => run.length > 1).map((run) => {
+      const d = run.map(([px, py], i) => {
+        if (!i) return `M${px.toFixed(1)} ${py.toFixed(1)}`;
+        const mid = ((run[i - 1][0] + px) / 2).toFixed(1);
+        return `C${mid} ${run[i - 1][1].toFixed(1)} ${mid} ${py.toFixed(1)} ${px.toFixed(1)} ${py.toFixed(1)}`;
+      }).join("");
+      return `<path d="${d}L${run[run.length - 1][0].toFixed(1)} 28L${run[0][0].toFixed(1)} 28Z" opacity=".18"/><path class="vital-shape-stroke" d="${d}"/>`;
+    }).join("");
+    return svg(stretch(waves) + `<circle cx="${at(last / 6)}" cy="${y(values[last]).toFixed(1)}" r="4.5"/>`);
   }
 
   const nameInput = document.getElementById("inp-auth-username");
@@ -885,5 +955,5 @@ window.VitalArcFresh = (() => {
       if (!isTestHost()) window.location.replace("/beta/");
     }
   });
-  return { authenticate, reset, active, healthGraph, preference, week, trend, icon, value, renderAccount, finishNameEdit, genderSkipped, isBeta: isBetaPath };
+  return { authenticate, reset, active, healthGraph, preference, week, trend, shape, icon, value, renderAccount, finishNameEdit, genderSkipped, isBeta: isBetaPath };
 })();

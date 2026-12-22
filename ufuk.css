@@ -653,7 +653,6 @@ html[data-ufuk] #tab-health .health-triage-label { font:var(--ufuk-label); color
 html[data-ufuk] #tab-archive .ar-head .ar-title { display:none; }
 html[data-ufuk] .tab-panel .ar-back { border:0; border-radius:14px; background:transparent; color:var(--sea-accent); }
 
-html[data-ufuk] #tab-dashboard #home-vitals-strip [data-vital="sleep"] .fresh-line { color:var(--sea-blue); }
 html[data-family="fresh"][data-ufuk] .ufuk-measures-count:not([hidden]) {
   display: inline-flex; align-items: center; margin-left: 8px; padding: 2px 8px;
   border-radius: 999px; background: var(--sea-mint); color: var(--sea-accent);
@@ -668,10 +667,15 @@ html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-
 html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-count="5"],[data-count="6"]) strong.vital-tile-val {
   font-size: clamp(1.18rem, 5.4vw, 1.42rem); line-height: 1.15;
 }
-html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip [data-vital="sleep"] .vital-tile-lbl svg { color: var(--sea-blue); }
-html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip :is([data-vital="hr"],[data-vital="ecg"]) .vital-tile-lbl svg { color: var(--ufuk-heart); }
-html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip [data-vital="bp"] .vital-tile-lbl svg { color: var(--ufuk-bp); }
-html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip .ufuk-bp-track i { background: var(--ufuk-bp); }
+/* v490 — 4/6 kart: ölçüm rengi (--mx, fresh.css) simge zemininde ve ölçüme özgü şekilde ortak. */
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile-lbl svg {
+  box-sizing: border-box; flex: 0 0 auto; width: 26px; height: 26px; padding: 5px; border-radius: 8px;
+  color: var(--mx, var(--sea-accent)); background: color-mix(in srgb, var(--mx, var(--sea-accent)) 16%, transparent);
+}
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile .vital-shape { height: 28px; color: var(--mx, var(--sea-accent)); overflow: visible; }
+[data-vital] .vital-shape svg { color: inherit; }
+.vital-shape-ring { fill: var(--sea-card); stroke: currentColor; stroke-width: 4; }
+.vital-shape-stroke { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 
 /* Ufuk · Ölçümlerimi özelleştir (4 / 6 değer, canlı önizleme, sıralama) */
 html[data-family="fresh"][data-ufuk] .ufuk-vm { display: grid; gap: 11px; padding-bottom: 8px; }

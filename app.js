@@ -2068,6 +2068,13 @@ function renderHomeLiveCockpit(latest) {
       ecg: () => (ecgSum.hasData ? hexTone(ecgSum.color) : null),
     };
     const TONE_WORD = { good: "İyi", warn: "Dikkat", bad: "Zayıf" };
+    // v490 — Kart şekillerinin bugünkü değerleri; HRV bandı yalnız gerçek kişisel aralık varsa çizilir.
+    const shapeNow = {
+      stepPct: todayStepPct, bb: bbNum, stress: stressVal, spo2: spo2Val,
+      bp: bpSum.hasData ? bpSum : null,
+      ecgOk: ecgSum.hasData && hexTone(ecgSum.color) === "good",
+      hrvBase: [s.base_hrv_min ?? nightTe.hrv_baseline?.balancedLow, s.base_hrv_max ?? nightTe.hrv_baseline?.balancedUpper],
+    };
     picked.forEach((v) => { v.tone = TONES[v.key]?.() || null; });
     // Bugünün fırsatı: en zayıf ölçü (tansiyon/EKG ikaz sistemine bırakılır), tek satır öneri.
     // v390 — Hazırlık ≥70 iken "Bugün için" adımı orta yoğunluk önerir; nabız/HRV satırı onunla çelişmesin.
@@ -2093,9 +2100,9 @@ function renderHomeLiveCockpit(latest) {
       .map(
         (v) => `
       <button type="button" class="vital-tile" data-vital="${escapeHtml(v.key)}"${v.tone ? ` data-tone="${v.tone}"` : ""} data-on-click="focusHomeMetric('${escapeHtml(v.key)}')"${v.title || v.tone ? ` title="${escapeHtml([v.title, v.tone ? `Durum: ${TONE_WORD[v.tone]}` : ""].filter(Boolean).join(" · "))}"` : ""}>
-        <span class="vital-tile-lbl">${VitalArcFresh.icon(v.key)}${escapeHtml(v.label)}${v.tone ? `<i class="vital-tone-dot" aria-hidden="true"></i><span class="sr-only">, ${TONE_WORD[v.tone]}</span>` : ""}</span>
+        <span class="vital-tile-lbl">${VitalArcFresh.icon(v.key)}${escapeHtml(v.label)}${v.tone ? `${v.tone === "good" ? "" : '<i class="vital-tone-dot" aria-hidden="true"></i>'}<span class="sr-only">, ${TONE_WORD[v.tone]}</span>` : ""}</span>
         <strong class="vital-tile-val">${VitalArcFresh.value(v)}</strong>
-        ${VitalArcFresh.trend(v.key, allBio, todayStepPct)}
+        ${VitalArcFresh.shape(v.key, allBio, shapeNow)}
         <span class="vital-tile-sub" style="color:${v.subColor};">${escapeHtml(v.sub)}</span>
       </button>`
       )

@@ -1689,22 +1689,23 @@ html[data-family="fresh"] #tab-dashboard #home-bars-acc-body .home-bar-label svg
   flex-shrink: 0;
 }
 /* v489 — Ölçümlerim ölçüm renkleri: ikon zemini + çubuk aynı tonda; durum yalnız "izle/düşük" noktasıyla. */
-html[data-family="fresh"] #tab-dashboard #home-bars-acc-body {
-  --mx-blue: #9cb4f5; --mx-pink: #f397a2; --mx-green: #6ee0a8; --mx-amber: #ebb36c;
-  --mx-coral: #f0a77a; --mx-sky: #8fd3f4; --mx-violet: #b9a8e6;
+html[data-family="fresh"] #tab-dashboard :is(#home-bars-acc-body,#home-vitals-strip) {
+  --mx-blue: #9cb4f5; --mx-pink: #f397a2; --mx-lime: #b5d96f; --mx-yellow: #f0cd5e;
+  --mx-coral: #f29a6b; --mx-sky: #8fd3f4; --mx-violet: #b9a8e6; --mx-magenta: #ea94d3;
 }
-html[data-family="fresh"][data-theme="weather_sunny"] #tab-dashboard #home-bars-acc-body {
-  --mx-blue: #465d9c; --mx-pink: #c05262; --mx-green: #16855a; --mx-amber: #b06724;
-  --mx-coral: #b5562a; --mx-sky: #1f6f96; --mx-violet: #745b98;
+html[data-family="fresh"][data-theme="weather_sunny"] #tab-dashboard :is(#home-bars-acc-body,#home-vitals-strip) {
+  --mx-blue: #465d9c; --mx-pink: #c05262; --mx-lime: #55751a; --mx-yellow: #876600;
+  --mx-coral: #b5562a; --mx-sky: #1f6f96; --mx-violet: #745b98; --mx-magenta: #a43d89;
 }
-#home-bars-acc-body .home-bar-row[data-metric="sleep"] { --mx: var(--mx-blue); }
-#home-bars-acc-body .home-bar-row:is([data-metric="hrv"]) { --mx: var(--sea-accent); }
-#home-bars-acc-body .home-bar-row:is([data-metric="hr"],[data-metric="hr_live"],[data-metric="ecg"]) { --mx: var(--mx-pink); }
-#home-bars-acc-body .home-bar-row:is([data-metric="today_live"],[data-metric="steps"],[data-metric="fitness_age"]) { --mx: var(--mx-green); }
-#home-bars-acc-body .home-bar-row:is([data-metric="bb"],[data-metric="endurance"]) { --mx: var(--mx-amber); }
-#home-bars-acc-body .home-bar-row[data-metric="stress"] { --mx: var(--mx-coral); }
-#home-bars-acc-body .home-bar-row:is([data-metric="resp_spo2"],[data-metric="vo2"],[data-metric="floors"]) { --mx: var(--mx-sky); }
-#home-bars-acc-body .home-bar-row[data-metric="bp"] { --mx: var(--mx-violet); }
+:is(#home-bars-acc-body,#home-vitals-strip) :is([data-metric="sleep"],[data-vital="sleep"]) { --mx: var(--mx-blue); }
+:is(#home-bars-acc-body,#home-vitals-strip) :is([data-metric="hrv"],[data-vital="hrv"]) { --mx: var(--sea-accent); }
+:is(#home-bars-acc-body,#home-vitals-strip) :is([data-metric="hr"],[data-vital="hr"],[data-metric="hr_live"],[data-vital="hr_live"]) { --mx: var(--mx-pink); }
+:is(#home-bars-acc-body,#home-vitals-strip) :is([data-metric="ecg"],[data-vital="ecg"]) { --mx: var(--mx-magenta); }
+:is(#home-bars-acc-body,#home-vitals-strip) :is([data-metric="today_live"],[data-vital="today_live"],[data-metric="steps"],[data-vital="steps"],[data-metric="fitness_age"],[data-vital="fitness_age"]) { --mx: var(--mx-lime); }
+:is(#home-bars-acc-body,#home-vitals-strip) :is([data-metric="bb"],[data-vital="bb"],[data-metric="endurance"],[data-vital="endurance"]) { --mx: var(--mx-yellow); }
+:is(#home-bars-acc-body,#home-vitals-strip) :is([data-metric="stress"],[data-vital="stress"]) { --mx: var(--mx-coral); }
+:is(#home-bars-acc-body,#home-vitals-strip) :is([data-metric="resp_spo2"],[data-vital="resp_spo2"],[data-metric="vo2"],[data-vital="vo2"],[data-metric="floors"],[data-vital="floors"]) { --mx: var(--mx-sky); }
+:is(#home-bars-acc-body,#home-vitals-strip) :is([data-metric="bp"],[data-vital="bp"]) { --mx: var(--mx-violet); }
 html[data-family="fresh"] #tab-dashboard #home-bars-acc-body .home-bar-ic {
   display: inline-grid;
   place-items: center;
