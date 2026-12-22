@@ -345,17 +345,17 @@ window.VitalArcGlass = (() => {
     && host.classList.contains("in-view") && !host.classList.contains("still") && canvas?.isConnected;
 
   function motion() {
-    clearTimeout(timer);
-    timer = 0;
-    if (canMove()) timer = setTimeout(slide, (spec.kind === "fog" ? 9000 : 5000) + Math.random() * 9000);
+    if (!canMove()) { clearTimeout(timer); timer = 0; }
+    else if (!timer) timer = setTimeout(slide, canvas.dataset.run ? (spec.kind === "fog" ? 4000 : 1800) + Math.random() * 3200 : 1200);
   }
 
   // Damla takıla takıla iner: yolu kıvrılır, durup hızlanır; boyu, hızı ve mesafesi her seferinde değişir.
   function slide() {
     timer = 0;
     if (!canMove()) return;
+    canvas.dataset.run = 1;
     run(0);
-    if (Math.random() < .3) run(500 + Math.random() * 1500);
+    if (Math.random() < .35) run(500 + Math.random() * 1500);
     if (spec.kind === "storm" && Date.now() - lastFlash > 20000) {
       lastFlash = Date.now();
       add("i", "glass-flash").animate([{ opacity: 0 }, { opacity: .5, offset: .4 }, { opacity: 0 }], { duration: 2400, easing: "ease-in-out" }).onfinish = event => event.target.effect.target.remove();
@@ -373,7 +373,7 @@ window.VitalArcGlass = (() => {
   function run(delay) {
     const any = (a, b) => a + Math.random() * (b - a);
     const [lane, top, end] = lanes[Math.floor(Math.random() * lanes.length)], room = end - top;
-    const len = Math.min(room, any(40, 170)), size = any(.65, 1.2), lean = spec.kind === "storm" ? -.2 : 0;
+    const len = Math.min(room, any(40, 170)), size = any(1, 1.65), lean = spec.kind === "storm" ? -.2 : 0;
     let x = lane, y = top + any(0, room - len), clock = 0, turn = any(-.4, .4);
     const stop = y + len, points = [[x, y, 0]];
     while (y < stop - 1) {
@@ -382,9 +382,9 @@ window.VitalArcGlass = (() => {
       turn = Math.max(-.45, Math.min(.45, turn + any(-.35, .35)));
       const side = x + step * (turn + lean);
       y += step;
-      if (blocked(side, y, 5)) turn = -turn;
+      if (blocked(side, y, 5 * size)) turn = -turn;
       else x = side;
-      if (blocked(x, y, 4)) { y -= step; break; }
+      if (blocked(x, y, 4.5 * size)) { y -= step; break; }
       clock += step * any(9, 32);
       points.push([x, y, clock]);
     }
@@ -395,7 +395,7 @@ window.VitalArcGlass = (() => {
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     const d = points.slice(1).map((p, i, all) => { const n = all[i + 1]; return n ? `Q${p[0]} ${p[1]} ${(p[0] + n[0]) / 2} ${(p[1] + n[1]) / 2}` : `L${p[0]} ${p[1]}`; }).join("");
     path.setAttribute("d", `M${points[0][0]} ${points[0][1]}${d}`);
-    path.setAttribute("stroke-width", (1.5 * size).toFixed(2));
+    path.setAttribute("stroke-width", (1.4 * size).toFixed(2));
     svg.append(path);
     const total = path.getTotalLength(), fall = points[points.length - 1][1] - points[0][1];
     path.style.strokeDasharray = total;
