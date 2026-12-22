@@ -57,6 +57,10 @@ assert.equal(prompts.length,2);
 for (const p of prompts) assert.doesNotMatch(p,/oparlanma[^,]*puan/);
 assert.ok(src.includes("coachHrvLine(bio.hrv_nightly_avg ?? null, hrv7Avg, activeSettings)"));
 assert.ok(prompts[1].includes("coachHrvLine(undefined, hrvCur || null, settings)"));
+// Ekranda görünen metinler de HRV'yi "puan" diye yazmaz.
+for (const [file,text] of [["motor",src]])
+  for (const line of text.split("\n")) assert.doesNotMatch(line,/hrv[^`}]*\} puan/i,file);
+assert.match(src,/`Gece HRV \$\{bio\.hrv_nightly_avg\} ms \(uyarı/);
 const askAll = src.slice(src.indexOf('    if (action === "askCoach")'),src.indexOf("coach_history: nextHistory"));
 assert.ok(ask.includes("coachHrvLine(todayBio.hrv_nightly_avg ?? null, avgHrv, settings)"));
 assert.doesNotMatch(askAll,/avgHrv\} puan|hrv_nightly_avg[^}]*\} puan/);

@@ -1956,9 +1956,9 @@ function detectRedFlags(bio: any, settings: any, cycleCtx?: any) {
   const hrvWarn = settings?.hrv_warn_threshold ?? 48;
   const hrvExt = settings?.hrv_extreme_threshold ?? 40;
   if (bio.hrv_nightly_avg != null && bio.hrv_nightly_avg <= hrvExt) {
-    flags.push({ metric: "HRV", value: bio.hrv_nightly_avg, threshold: hrvExt, severity: "CRITICAL", message: `Gece toparlanması ${bio.hrv_nightly_avg} puan (düşük eşik ≤${hrvExt})` });
+    flags.push({ metric: "HRV", value: bio.hrv_nightly_avg, threshold: hrvExt, severity: "CRITICAL", message: `Gece HRV ${bio.hrv_nightly_avg} ms (düşük eşik ≤${hrvExt})` });
   } else if (bio.hrv_nightly_avg != null && bio.hrv_nightly_avg <= hrvWarn) {
-    flags.push({ metric: "HRV", value: bio.hrv_nightly_avg, threshold: hrvWarn, severity: "WARN", message: `Gece toparlanması ${bio.hrv_nightly_avg} puan (uyarı eşiği ≤${hrvWarn})` });
+    flags.push({ metric: "HRV", value: bio.hrv_nightly_avg, threshold: hrvWarn, severity: "WARN", message: `Gece HRV ${bio.hrv_nightly_avg} ms (uyarı eşiği ≤${hrvWarn})` });
   }
 
   const respWarn = Number(settings?.resp_warn_threshold ?? 18.0);
@@ -3127,7 +3127,7 @@ function yerelGunlukYorumOlustur(bio: any, weather: any, flags: any[], ist: Ista
   const baseRhr = settings?.base_rhr ?? 46;
   const baseHrvMin = settings?.base_hrv_min ?? 59;
   const baseHrvMax = settings?.base_hrv_max ?? 74;
-  const morningNote = `${age != null ? `Yaş ${age} profiline göre` : "Kişisel ölçülerine göre"}: Gece toparlanması ${bio?.hrv_nightly_avg ?? "--"} puan (normal ${baseHrvMin}–${baseHrvMax}), Dinlenik Nabız ${bio?.rhr ?? "--"} atım/dk (normal ${baseRhr}), Uyku Puanı ${bio?.sleep_score ?? "--"}, En Yüksek Enerji ${bio?.body_battery_max ?? "--"}/100.`;
+  const morningNote = `${age != null ? `Yaş ${age} profiline göre` : "Kişisel ölçülerine göre"}: Gece HRV ${bio?.hrv_nightly_avg ?? "--"} ms (normal ${baseHrvMin}–${baseHrvMax}), Dinlenik Nabız ${bio?.rhr ?? "--"} atım/dk (normal ${baseRhr}), Uyku Puanı ${bio?.sleep_score ?? "--"}, En Yüksek Enerji ${bio?.body_battery_max ?? "--"}/100.`;
 
   let strengthRec = "Bugün aktif dinlenme / hafif esneme günü.";
   if (hasAlert || score < 55) {
@@ -5342,9 +5342,10 @@ JSON döndür: {"ai_executive_summary": "...", "weekly_schedule": [{"day":"Pazar
       ? aiResp.weekly_schedule
       : yerelHaftalikProgramOlustur(forecast7d, readyCur);
 
+  const hrvCurText = hrvCur ? `${hrvCur} ms` : "kayıt yok";
   const execSummary =
     aiResp?.ai_executive_summary ||
-    `Haftalık Yönetici Özeti: Ortalama toparlanma ${hrvCur} puan (${wowDeltas.hrv_delta_ms >= 0 ? "+" : ""}${wowDeltas.hrv_delta_ms}), Dinlenik Nabız ${rhrCur} atım/dk, Hazırlık ${readyCur}/100. ${loc.active_city} için 7 günlük hava penceresine göre haftalık kuvvet ve yürüyüş dengesi planlandı.`;
+    `Haftalık Yönetici Özeti: Ortalama HRV ${hrvCur ? `${hrvCurText} (${wowDeltas.hrv_delta_ms >= 0 ? "+" : ""}${wowDeltas.hrv_delta_ms})` : hrvCurText}, Dinlenik Nabız ${rhrCur} atım/dk, Hazırlık ${readyCur}/100. ${loc.active_city} için 7 günlük hava penceresine göre haftalık kuvvet ve yürüyüş dengesi planlandı.`;
 
   const baseRhr = settings?.base_rhr ?? 46;
   const baseHrv = settings?.base_hrv_min ?? 59;
@@ -5362,12 +5363,12 @@ JSON döndür: {"ai_executive_summary": "...", "weekly_schedule": [{"day":"Pazar
       goal_scorecard: [
         { goal: "Haftalık 3x Kuvvet Antrenmanı", target: "3 seans", actual: `${strengthActs.length} seans`, status: strengthActs.length >= 3 ? "PASS" : "WARN" },
         { goal: "Haftalık 25+ km Yürüyüş/Koşu", target: "25.0 km", actual: `${totalKm} km`, status: totalKm >= 25 ? "PASS" : "WARN" },
-        { goal: `Gece Toparlanması >= ${baseHrv} puan`, target: `${baseHrv} puan`, actual: `${hrvCur} puan`, status: hrvCur >= baseHrv ? "PASS" : "WARN" },
+        { goal: `Gece HRV >= ${baseHrv} ms`, target: `${baseHrv} ms`, actual: hrvCurText, status: hrvCur >= baseHrv ? "PASS" : "WARN" },
         { goal: `Dinlenik Nabız <= ${baseRhr + 2} atım/dk`, target: `${baseRhr + 2} atım/dk`, actual: `${rhrCur} atım/dk`, status: rhrCur > 0 && rhrCur <= baseRhr + 2 ? "PASS" : "WARN" },
       ],
     },
     mvp_and_flags: {
-      mvp: `7 günlük toparlanma ortalaması ${hrvCur} puan ve dinlenik nabız ${rhrCur} atım/dk seviyesinde.`,
+      mvp: `7 günlük HRV ortalaması ${hrvCurText} ve dinlenik nabız ${rhrCur} atım/dk seviyesinde.`,
       attention_flag: readyCur < 70 ? "Haftalık hazırlık ortalaması 70 altında; uyku süresine odaklan." : "Önemli fizyolojik sapma yok; aktif dinlenme gününü koru.",
     },
     weather_forecast_7d: forecast7d,
@@ -5571,7 +5572,7 @@ JSON döndür (başka metin ekleme):
     : {
         trajectory: fallbackTrajectory,
         verdict_headline: `Son 30 günde ${curActs.length} antrenman (${curKm} km) ve ortalama ${rCur ?? "--"}/100 hazırlık ile ${fallbackTrajectory.toLowerCase()} bir seyir izliyorsun.`,
-        where_we_are: `Kayıtlı ${curBios.length} günde ortalama uyku puanın ${slpCur ?? "--"}/100, dinlenik nabzın ${rhrCur ?? "--"} atım/dk ve gece toparlanman ${hrvCur ?? "--"} puan seviyesinde.`,
+        where_we_are: `Kayıtlı ${curBios.length} günde ortalama uyku puanın ${slpCur ?? "--"}/100, dinlenik nabzın ${rhrCur ?? "--"} atım/dk ve gece HRV değerin ${hrvCur ?? "--"} ms seviyesinde.`,
         where_we_are_going: prevBios.length > 0
           ? `Önceki döneme göre ${improvingCount} metrikte yükseliş, ${decliningCount} metrikte düşüş görülüyor; uyku düzeni korunduğunda gelecek ay kondisyon artışı sürecektir.`
           : `İlk aylık baz dönemin başarıyla oluştu; sonraki 30 günde önceki dönemle net gelişim kıyaslaması daha da keskinleşecek.`,
