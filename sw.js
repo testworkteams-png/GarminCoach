@@ -1,4 +1,4 @@
-const CACHE_NAME = "vitalarc-shell-v497";
+const CACHE_NAME = "vitalarc-shell-v498";
 const IS_BETA_SCOPE = String(self.registration?.scope || "").includes("/beta/");
 const ACTIVE_CACHE = IS_BETA_SCOPE ? CACHE_NAME.replace("vitalarc-shell-", "vitalarc-beta-") : CACHE_NAME;
 const CDN_CACHE_NAME = "garmincoach-cdn-v1";
@@ -211,7 +211,9 @@ self.addEventListener("fetch", (event) => {
           const ac = typeof AbortController !== "undefined" ? new AbortController() : null;
           const timer = ac ? setTimeout(() => ac.abort(), 2000) : null;
           try {
-            const res = await fetch(event.request, ac ? { signal: ac.signal } : undefined);
+            // Sayfa her açılışta sunucuya sorulur; yoksa tarayıcı yayından sonra 10 dakikaya kadar eski sayfayı verir.
+            // Chrome, gezinme isteğinin kendisine verilen cache ayarını uygulamadığı için adresle istenir.
+            const res = await fetch(url.href, { cache: "no-cache", redirect: "manual", ...(ac && { signal: ac.signal }) });
             if (timer) clearTimeout(timer);
             if (res && res.ok && url.search === "") {
               const copy = res.clone();

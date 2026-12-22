@@ -943,6 +943,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         for (const kind of ["snow","storm","fog","wind"]) {
           picker.querySelector(`[data-ufuk-preset="${kind}"]`).click();
           check(scene.dataset.weather === kind && header.dataset.glass, "118 " + kind + " sahnesi");
+          check(getComputedStyle(document.getElementById("btn-profile-menu")).boxShadow.includes("inset"), "v498 profil halkası " + kind);
         }
         // v497 — Mevsim havadan ayrı seçilir; Otomatik tarihe göre değişir.
         const today = getIstanbulTodayIso;

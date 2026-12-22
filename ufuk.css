@@ -46,6 +46,7 @@ html[data-ufuk] #telemetry-ribbon:has(#ufuk-context[aria-expanded="false"]) #btn
 html[data-ufuk] #telemetry-ribbon #btn-notif-bell svg { width: 24px; height: 24px; }
 html[data-ufuk] #telemetry-ribbon:has(#ufuk-context[aria-expanded="false"]) #btn-profile-menu {
   background: var(--sea-mint); color: var(--sea-accent);
+  box-shadow: inset 0 0 0 1.5px currentColor; /* daire her havada seçilsin */
 }
 html[data-ufuk] #telemetry-ribbon #profile-avatar-initials { font: 650 1rem/1 var(--font-display); }
 html[data-ufuk] #telemetry-ribbon:has(#ufuk-context[aria-expanded="true"]) .ribbon-title-row { flex-wrap: wrap; }
