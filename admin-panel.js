@@ -440,6 +440,12 @@
     return out.sort((a, b) => rank[a.level] - rank[b.level]);
   }
 
+  // Zamanlayıcı yalnız son çalışması başarısızsa veya son 24 saatin en az %5'i hatalıysa kritiktir; düzelen tek aksama sayılmaz.
+  function cronFailing(c) {
+    const fails = Number(c.fails_24h) || 0;
+    return c.last_status === "failed" || (fails > 0 && fails / Math.max(1, Number(c.runs_24h) || 0) >= 0.05);
+  }
+
   function dbChecks() {
     const h = _state.db;
     if (!h) return [];
@@ -458,7 +464,7 @@
       const dead = Number(t.dead_rows) || 0;
       if (dead > 500 && dead / Math.max(1, live + dead) > 0.2) out.push({ level: "warn", title: `${t.name} tablosunda %${Math.round((dead / (live + dead)) * 100)} ölü satır`, sub: "Autovacuum gecikmiş olabilir." });
     }
-    const failingCron = (h.cron || []).filter((c) => Number(c.fails_24h) > 0 || c.last_status === "failed");
+    const failingCron = (h.cron || []).filter(cronFailing);
     for (const c of failingCron) out.push({ level: "crit", title: `Zamanlayıcı hatası: ${c.name}`, sub: `Son 24 saatte ${c.fails_24h} başarısız çalıştırma.` });
     const net = h.net || {};
     if (Number(net.total) > 0) {
@@ -1430,11 +1436,11 @@
     const cronHtml = cron.length
       ? `<ul class="adm-cron">${cron
           .map((c) => {
-            const lvl = !c.active ? "muted" : c.last_status === "failed" || Number(c.fails_24h) > 0 ? "crit" : c.last_status === "succeeded" ? "ok" : "warn";
+            const lvl = !c.active ? "muted" : cronFailing(c) ? "crit" : c.last_status === "succeeded" ? "ok" : "warn";
             return `<li>
               <span class="adm-issue-dot is-${lvl}"></span>
               <div class="adm-cron-copy"><strong class="mono">${esc(c.name)}</strong><span>${esc(humanCron(c.schedule))} · <span class="mono">${esc(c.schedule)}</span></span></div>
-              <div class="adm-cron-stats"><span>Son: ${esc(fmtRel(c.last_start))}${c.last_ms != null ? ` · ${fmtNum(c.last_ms)} ms` : ""}</span><span class="mono">${fmtNum(c.runs_24h)} çalışma${Number(c.fails_24h) ? ` · <b class="is-crit">${c.fails_24h} hata</b>` : ""}</span></div>
+              <div class="adm-cron-stats"><span>Son: ${esc(fmtRel(c.last_start))}${c.last_ms != null ? ` · ${fmtNum(c.last_ms)} ms` : ""}</span><span class="mono">${fmtNum(c.runs_24h)} çalışma${Number(c.fails_24h) ? ` · <b${cronFailing(c) ? ' class="is-crit"' : ""}>${c.fails_24h} hata</b>` : ""}</span></div>
             </li>`;
           })
           .join("")}</ul>`

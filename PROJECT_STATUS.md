@@ -18,6 +18,7 @@
 - **Beta v513 (22 Aralık, `staging` `b41122d`; canlı v486) · İlaç simgesi** — Sağlık sekmesindeki "İlaç ve takviye" tanımlı simgesi olmadığı için yedek kalp atışı çizgisini gösteriyordu; `fresh.js` `icons.meds` hap olarak eklendi.
 - **Beta v514 (22 Aralık, `staging` `4eb0975`; canlı v486) · Tek simge listesi** — Aynı ölçüm her sayfada aynı simgeyi kullanır; kaynak yalnız `fresh.js` `icons` (yeni: `resp`). Bağlanan yerler: "Tümü" listesi (`renderDashIcon`), Ekle penceresi ve adım hedefi (`data-me-icon`), radarın geçmiş ikazları (`METRIC_ICON`), tansiyon ilişkileri (`bpXIcon`), yıllık rapor ve uyku özeti. Yeni ölçüm simgesi başka dosyaya yazılmaz. Bildirim metinlerindeki emojiler sistem bildirimi olduğu için kaldı.
 - **Beta v515 (22 Aralık, `staging`; canlı v486) · Antrenman sekmesi** — Alt ve yan menüde Antrenman simgesi, EKG ile karışan kalp atışı çizgisi yerine Ekle penceresindeki halter oldu.
+- **v525 (22 Aralık, yerel `staging`, betaya gönderilmedi; canlı v486) · Zamanlayıcı uyarısı** — Yönetim panelinde zamanlayıcı yalnız son çalışması başarısızsa veya son 24 saatteki çalışmaların en az %5'i hatalıysa kritik sayılır (`admin-panel.js` `cronFailing`). Düzelen tek aksama "Müdahale gerekli" göstermez; hata sayısı Zamanlayıcılar satırında kırmızı olmadan kalır. `cron.job` ve SQL değişmedi.
 - **Beta v524 (22 Aralık, `staging`; canlı v486) · Kalan ham tarihler** — Ölçüm özet ekranı ve gün çubuğu etiketleri, antrenman haftası etiketleri, sıradaki tartı, veri kaynağı karşılaştırması, aktarım günlüğü ve döngü geçmişi `fmtDateDmy` ile gün.ay.yıl yazılır.
 - **Beta v523 (22 Aralık, `staging`; canlı v486) · Tarih yazımı** — Tümü listesinin başlığı, günlük grafiklerin alt etiketleri ve hafta başlangıcı `fmtDateDmy` ile gün.ay biçiminde yazılır (eskiden yıl-ay-gün / ay-gün). Veri sorguları değişmedi.
 - **Beta v522 (22 Aralık, `staging`; canlı v486) · Kalori binlik noktası** — Hareket ayrıntısında bugün/dün karşılaştırması ile BMR ve aktif kalori `arNum` ile binlik noktalı yazılır. Hesaplar değişmedi.
@@ -1276,6 +1277,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **22 Aralık 2026 · v525 (yerel)** — Yönetim panelinde düzelen tek zamanlayıcı aksaması artık kritik uyarı oluşturmaz.
 - **22 Aralık 2026 · Beta v524** — Ölçüm özet ekranı ve kalan ham tarihler gün.ay.yıl biçimine çevrildi.
 - **22 Aralık 2026 · Beta v523** — Grafik ve liste tarihleri gün.ay biçimine çevrildi.
 - **22 Aralık 2026 · Beta v522** — Hareket ayrıntısındaki kalorilere binlik nokta eklendi.
