@@ -2508,7 +2508,7 @@ function computeImmunityRadar(bios, acts, settings) {
     verdictSub = "Birden fazla fizyolojik sistemde belirgin sapma var. Ağır antrenmanı iptal edip dinlenme, sıvı ve semptom (ateş/boğaz) takibi yapın.";
   } else if (score >= 50) {
     verdictTitle = multiDayTrend ? "2+ günlük bağışıklık sinyali" : "Orta-yüksek bağışıklık yükü";
-    verdictSub = "En az iki sistemde baz dışı sinyal mevcut. Bugün yoğun yüklenmeyi erteleyip Z2 hafif yürüyüş ve erken uyku seçin.";
+    verdictSub = "En az iki sistemde baz dışı sinyal mevcut. Bugün yoğun yüklenmeyi erteleyip dinlenme ve erken uyku seçin.";
   } else if (score >= 25) {
     verdictTitle = highTempAlone ? "Deri ısısı yükseldi — izle" : workoutDampened ? "Antrenman yorgunluğu + hafif sinyal" : "Hafif erken sinyal";
     verdictSub = workoutDampened
@@ -2712,7 +2712,7 @@ function renderImmunityRadar(s) {
   if (actionNote) {
     let shortReq = "Rutin antrenman ve normal tempoya uygun";
     if (radar.score >= 75) shortReq = "Ağır antrenmanı iptal et; dinlenme ve sıvı takibi yap";
-    else if (radar.score >= 50) shortReq = "Yoğun yükü ertele; Z2 hafif yürüyüş ve erken uyku seç";
+    else if (radar.score >= 50) shortReq = "Yoğun yükü ertele; dinlenme ve erken uyku seç";
     else if (radar.score >= 25) shortReq = "Kontrollü tempo, ekstra su ve kaliteli uyku önerilir";
     else if (radar.workoutDampened) shortReq = "Antrenman yorgunluğu normal; uyku ve sıvı ile toparlan";
     actionNote.textContent = shortReq;
@@ -3505,11 +3505,13 @@ function renderDashboard() {
     Math.abs((sl.temp_c ?? 15) - 16) * 1.5;
   // v279/v280 — en uygun yürüyüş penceresi yalnız bugünün 06:00–21:00 arası saatlerinden seçilir (gece / ertesi gün önerilmez);
   // hava kartı şeridi, "En iyi" etiketi, üst özet ve "Bugün için 3 adım" aynı saati kullanır.
+  // v530 — geçmiş saat önerilmez: şerit içinde bulunulan saatle başlar, o saat başladıysa sıradakilerden seçilir.
+  const hourStarted = new Date().getMinutes() > 0;
   let bestSlot = null;
   let bestPenalty = Infinity;
   for (const sl of slots) {
     const hh = parseInt(String(sl.hour), 10);
-    if (sl.day_offset || !(hh >= 6 && hh <= 21)) continue;
+    if (sl.day_offset || !(hh >= 6 && hh <= 21) || (hh === nowHour && hourStarted)) continue;
     const p = scoreSlot(sl);
     if (p < bestPenalty) { bestPenalty = p; bestSlot = sl; }
   }
@@ -8263,6 +8265,9 @@ window.getTodayStepsData = () => {
   return {
     today,
     readiness: bio?.log_date === today && bio?.readiness_score != null ? Number(bio.readiness_score) : null,
+    // v530 — dinlenme günü kuralları: bugünün bağışıklık radarı ve adımı
+    radar: bio?.log_date === today ? computeImmunityRadar(state.biometrics, state.activities, state.settings || {}) : null,
+    steps: bio?.log_date === today ? Number(bio.steps) || 0 : 0,
     activityToday: (state.activities || []).some((a) => getIstanbulIsoForDate(a.start_time_local) === today && !isMindfulActivity(a.activity_type)),
     // v263 — antrenman adımının ilerleme çubuğu için bugünkü toplam antrenman dakikası
     activityMinToday: Math.round(

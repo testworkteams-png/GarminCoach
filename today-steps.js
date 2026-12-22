@@ -87,6 +87,15 @@
     return new Date(ms + 3 * 3600000).toISOString().slice(0, 10);
   }
 
+  // v530 — Antrenman ve yürüyüş önerilmeyen gün: bağışıklık radarı "Dikkat" ve üstü (≥50) ya da adım hedefin 1,5 katı
+  // (en az 10.000; küçük hedefi olan kişi normal bir günde dinlenmeye yönlendirilmesin).
+  function restReason(D) {
+    if (D.radar?.score >= 50) return { open: "radar", why: `Bağışıklık radarı: ${D.radar.level}` };
+    const limit = Math.max(10000, (window.getUserGoals?.().stepsBase || 10000) * 1.5);
+    if (D.steps >= limit) return { open: "steps", why: `Bugün ${D.steps.toLocaleString("tr-TR")} adım attın` };
+    return null;
+  }
+
   function buildSteps() {
     const D = window.getTodayStepsData?.() || {};
     if (!D.today) return { D, steps: [] };
@@ -96,7 +105,7 @@
     const steps = [];
     // v279 — en uygun yürüyüş saati yalnız bugünse ve henüz geçmediyse kullanılır
     const nowHour = new Date(Date.now() + 3 * 3600000).getUTCHours();
-    const bw = D.bestWalk && D.bestWalk.day === D.today && parseInt(D.bestWalk.hour, 10) >= nowHour ? D.bestWalk : null;
+    const bw = D.bestWalk && D.bestWalk.day === D.today && toMin(D.bestWalk.hour) >= nowMin() ? D.bestWalk : null;
     let eveningWalk = false; // v277 — antrenman adımı akşam yürüyüşüne döndüyse ayrı yürüyüş adımı gösterilmez
 
     // 1) Antrenman
@@ -113,7 +122,12 @@
       const ACT = { run: "koşu", bike: "bisiklet", swim: "yüzme", strength: "ağırlık antrenmanı", yoga: "yoga / pilates", row: "kürek" };
       const pref = (P.activities || []).map((a) => ACT[a]).find(Boolean);
       let noun = beginner ? "tempolu yürüyüş" : pref || "orta yoğunlukta antrenman";
-      if (r != null && r < 55) {
+      const rest = restReason(D);
+      if (rest) {
+        title = "Dinlen";
+        goalMin = 0;
+        why = rest.why;
+      } else if (r != null && r < 55) {
         title = "Dinlen: hafif yürüyüş veya esneme";
         goalMin = 0;
         why = `Hazırlık puanın ${r}/100; vücut toparlanmaya öncelik veriyor.`;
@@ -177,14 +191,17 @@
       if (bw && !done && !eveningWalk && /yürüyüş/i.test(title)) why = `${why.replace(/\.$/, "")} · en uygun saat ${bw.hour}`; // v528
       const prog = goalMin && min > 0 ? { min, goal: goalMin } : null;
       const src = manualMin > 0 && manualMin >= min ? "ELLE" : watch;
-      steps.push({ id: "train", title, why, src, done, partial, auto: true, prog, open: !goalMin ? "readiness" : "train", add: !done, goal: goalMin, min });
+      // Dinlen bir görev değil bilgidir: sayıma girmez, kapalı kartta bekleyen iş varsa arkada kalır.
+      const info = !goalMin && !done;
+      steps.push({ id: "train", title, why, src, done, partial, auto: true, prog, open: rest ? rest.open : !goalMin ? "readiness" : "train", add: !done && !rest, goal: goalMin, min, info, rank: info ? 4 : 1 });
     }
 
-    // 2) Uyku ya da yürüyüş (antrenman tamamsa ya da zaten yürüyüşse ayrı yürüyüş adımı yok)
+    // 2) Uyku ya da yürüyüş (dinlenme günü, antrenman tamamsa ya da zaten yürüyüşse ayrı yürüyüş adımı yok)
+    const goalOpen = () => !steps[0].done && !steps[0].info;
     if (V.sleepScore != null && V.sleepScore < 70) {
       const target = String(window.getUserGoals?.().sleepH || 7.5).replace(".", ",");
       steps.push({ id: "sleep", title: "Bu akşam erken yat", why: `Uyku skorun ${V.sleepScore}; ${target} saati hedefle.`, src: watch, done: manual.has("sleep"), rank: nowHour >= 18 ? 1 : 3 });
-    } else if (manual.has("walk") || (bw && !steps[0].done && !eveningWalk && !/yürüyüş/i.test(steps[0].title))) {
+    } else if (manual.has("walk") || (bw && goalOpen() && !eveningWalk && !/yürüyüş/i.test(steps[0].title))) {
       steps.push({
         id: "walk",
         title: bw ? `Yürüyüş: en uygun saat ${bw.hour}` : "Yürüyüş",
@@ -352,15 +369,16 @@
       card.classList.add("hidden");
       return;
     }
+    const total = steps.filter((s) => !s.info).length;
     const doneN = steps.reduce((t, s) => t + (s.done ? 1 : s.partial ? 0.5 : 0), 0); // v277 — kısmen = yarım
     card.classList.remove("hidden");
     const ufuk = isUfuk();
     card.classList.remove("is-compact");
     // Kapalı kartta yalnız bu adım görünür: 0 saati gelen takip · 1 öneri · 2 günün ilerisindeki takip · 3 akşam işi
     const focus = steps.map((s, i) => i).filter((i) => !steps[i].done).sort((a, b) => (steps[a].rank ?? 1) - (steps[b].rank ?? 1) || a - b)[0];
-    const renderStep = (s, i) => s.open === "readiness" ? `<div class="ts-step${s.done ? " is-done" : ""}${i === focus ? " is-focus" : ""}">
+    const renderStep = (s, i) => s.info ? `<div class="ts-step${s.done ? " is-done" : ""}${i === focus ? " is-focus" : ""}">
             <button type="button" class="ts-body ts-rest" data-ts-open="${i}">
-              <strong>Dinlen</strong><span class="plan-dose">Hazırlık puanını incele ›</span>
+              <strong>Dinlen</strong><span class="plan-dose">${s.open === "readiness" ? "Hazırlık puanını incele" : esc(s.why)} ›</span>
             </button>
             ${s.add ? '<button type="button" class="ts-add" data-ts-add>Saatsiz antrenman ekle</button>' : ""}
           </div>` : `<div class="ts-step${s.done ? " is-done" : s.partial ? " is-partial" : ""}${i === focus ? " is-focus" : ""}${s.doses || s.add ? " ts-step--group" : ""}">
@@ -397,7 +415,7 @@
       const doneIdx = steps.map((s, i) => (s.done ? i : -1)).filter((i) => i >= 0);
       if (!doneIdx.length) doneDrawerOpen = false;
       const allDone = doneIdx.length === steps.length;
-      const pct = Math.min(100, Math.round((doneN / Math.max(1, steps.length)) * 100));
+      const pct = Math.min(100, Math.round((doneN / Math.max(1, total)) * 100));
       const doneNames = doneIdx.map((i) => steps[i].short || SHORT_DONE[steps[i].id] || steps[i].title).join(" · ");
       const hasUndoable = doneIdx.some((i) => !steps[i].auto || steps[i].med);
       const finding = document.getElementById("home-finding-card");
@@ -429,7 +447,7 @@
         : "";
       card.innerHTML = `<div class="ts-head ufuk-ts-head">
           <strong class="ufuk-ts-title">Bugünün planı</strong>
-          <span class="ufuk-ts-pill">${String(doneN).replace(".", ",")} / ${steps.length} tamam</span>
+          ${total ? `<span class="ufuk-ts-pill">${String(doneN).replace(".", ",")} / ${total} tamam</span>` : ""}
         </div>
         <div class="ufuk-ts-prog" aria-hidden="true"><i style="width:${pct}%"></i></div>
         ${[["Bugünün önerisi", false], ["Takiplerin", true]].map(([label, track]) => {
@@ -438,7 +456,7 @@
         }).join("")}
         ${doneBlock}
         <div class="plan-tools">
-          <button type="button" data-plan="list" aria-expanded="${full}">${full ? "Küçült" : `Planım · ${String(doneN).replace(".", ",")}/${steps.length}`}</button>
+          <button type="button" data-plan="list" aria-expanded="${full}">${full ? "Küçült" : total ? `Planım · ${String(doneN).replace(".", ",")}/${total}` : "Planım"}</button>
           ${available ? `<button type="button" data-plan="finding" aria-controls="home-finding-card" aria-expanded="${card.classList.contains("finding-open")}">Bulgu</button>` : ""}
           ${window.VitalArcPlan.can("daily_ai") ? '<button type="button" data-plan="ai">YZ özeti</button>' : ""}
         </div>`;
@@ -528,6 +546,11 @@
   function onOpen(i) {
     const s = current[i];
     if (!s) return;
+    if (s.open === "steps") return window.focusHomeMetric?.("today_live");
+    if (s.open === "radar") {
+      window.toggleImmunityAccordion?.(true);
+      return document.getElementById("immunity-radar-card")?.scrollIntoView({ block: "center" });
+    }
     if (s.open === "readiness") return document.getElementById("fresh-week").click();
     if (s.open === "train") {
       window.switchWorkoutSubTab?.("overview");
@@ -600,5 +623,5 @@
     if (o) onOpen(Number(o.getAttribute("data-ts-open")));
   });
 
-  window.VitalArcTodaySteps = { render };
+  window.VitalArcTodaySteps = { render, restReason: () => restReason(window.getTodayStepsData?.() || {}) };
 })();

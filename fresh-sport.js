@@ -209,7 +209,10 @@ window.VitalArcSport = (() => {
       </button>`;
     }).join("");
     let nextTxt = "Kas toparlanma planını incele";
-    if (known(hub.readiness) && Number(hub.readiness) < 55 && typeof supportsMetric === "function" && supportsMetric(state.settings, "readiness")) {
+    const rest = VitalArcTodaySteps.restReason(); // v530 — Bugünün planı ile aynı kural
+    if (rest) {
+      nextTxt = `<strong>Bugün dinlen</strong> · ${esc(rest.why)}`;
+    } else if (known(hub.readiness) && Number(hub.readiness) < 55 && typeof supportsMetric === "function" && supportsMetric(state.settings, "readiness")) {
       nextTxt = `Hazırlık <strong>${Math.round(Number(hub.readiness))}/100</strong> · Bugün hafif yürüyüş veya esneme önerilir`;
     } else if (can("muscle_analytics") && hub.bestRot?.title) {
       nextTxt = `Sıradaki öneri: <strong>${esc(hub.bestRot.title)}</strong> · %${esc(hub.bestRot.score)} hazır`;

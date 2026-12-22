@@ -18,6 +18,7 @@
 - **Beta v513 (22 Aralık, `staging` `b41122d`; canlı v486) · İlaç simgesi** — Sağlık sekmesindeki "İlaç ve takviye" tanımlı simgesi olmadığı için yedek kalp atışı çizgisini gösteriyordu; `fresh.js` `icons.meds` hap olarak eklendi.
 - **Beta v514 (22 Aralık, `staging` `4eb0975`; canlı v486) · Tek simge listesi** — Aynı ölçüm her sayfada aynı simgeyi kullanır; kaynak yalnız `fresh.js` `icons` (yeni: `resp`). Bağlanan yerler: "Tümü" listesi (`renderDashIcon`), Ekle penceresi ve adım hedefi (`data-me-icon`), radarın geçmiş ikazları (`METRIC_ICON`), tansiyon ilişkileri (`bpXIcon`), yıllık rapor ve uyku özeti. Yeni ölçüm simgesi başka dosyaya yazılmaz. Bildirim metinlerindeki emojiler sistem bildirimi olduğu için kaldı.
 - **Beta v515 (22 Aralık, `staging`; canlı v486) · Antrenman sekmesi** — Alt ve yan menüde Antrenman simgesi, EKG ile karışan kalp atışı çizgisi yerine Ekle penceresindeki halter oldu.
+- **v530 (22 Aralık, yerel commit; beta v528, canlı v486) · Dinlenme günü kuralları** — Bağışıklık radarı 50 ve üstüyse ya da adım hedefin 1,5 katına (en az 10.000) ulaştıysa antrenman ve yürüyüş önerilmez; plan "Dinlen" ve nedenini yazar (`today-steps.js` `restReason`; Antrenman sekmesindeki öneri de bunu kullanır). Dinlen adımı sayıma girmez. En uygun yürüyüş saati geçmiş ya da başlamış saatten seçilmez; hava kartı da aynı saati kullanır. Radar metnindeki "Z2 hafif yürüyüş" önerisi dinlenmeye çevrildi. Bekleyen: `staging`'e gönderim, telefonda deneme.
 - **v529 (22 Aralık, yerel commit; beta v528, canlı v486) · Tamamlanan plana yürüyüş eklenmez** — Sahip telefonunda v528 açıldı, kapalı ve açık kart düzeni doğru. Antrenman tamamken "Yürüyüş: en uygun saat" adımı çıkıyordu; artık antrenman tamamsa yeni yürüyüş önerilmez, elle işaretlenen yürüyüş kalır. Bekleyen: `staging`'e gönderim, telefonda "Planın tamam" görünümü.
 - **Beta v528 (22 Aralık, `staging` `a4e1231`; canlı v486) · Bugünün planı iki bölüm** — Açık kartta "Bugünün önerisi" (antrenman + uyku ya da yürüyüş) ve "Takiplerin" (ilaç, tansiyon, kilo; yalnız bugün zamanı gelenler). "Su iç" adımı ve 3 adım sınırı kalktı.
   - Kurallar `today-steps.js` `medStep` / `bpStep` / `scaleStep`: geçen doz yalnız "işaretlenmedi" yazar; tansiyon doktor planı → hatırlatma günleri → düzenli ölçene 4 günde bir; kilo tartı takvimi → düzenli tartılana haftada bir.
@@ -1285,6 +1286,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **22 Aralık 2026 · v530 (yerel)** — Aşırı adımda ve kötü bağışıklık radarında antrenman/yürüyüş önerilmez; geçmiş saat önerilmez.
 - **22 Aralık 2026 · v529 (yerel)** — Antrenman tamamsa plana yeni yürüyüş adımı eklenmez.
 - **22 Aralık 2026 · Beta v528** — Bugünün planı iki bölüm: öneri ve takipler (ilaç, tansiyon, kilo); kapalı ve tamamlanan kart kompakt; takip takvimi cihazlar arası.
 - **22 Aralık 2026 · Beta v527** — Ölçüm özet ekranı karttaki durum sözcüğünü kullanır.
