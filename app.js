@@ -5804,8 +5804,8 @@ function renderLabMoveSlide(latest, rows) {
       const vsPct = tSteps != null && ySteps > 0 ? Math.round((tSteps / ySteps) * 100) : null;
       const tMet = todayRec.raw_payload?.telemetry_extra?.metabolism || {};
       const yMet = yestRec.raw_payload?.telemetry_extra?.metabolism || {};
-      const tKcal = tMet.total_kcal ?? "--";
-      const yKcal = yMet.total_kcal ?? "--";
+      const tKcal = arNum(tMet.total_kcal) ?? "--";
+      const yKcal = arNum(yMet.total_kcal) ?? "--";
       cmpEl.innerHTML = `
         <span>⚡ ${todayLabel}: <strong class="mono">${tSteps?.toLocaleString("tr-TR") ?? "--"}</strong> adım (${tKcal} kcal)</span>
         <span>👣 ${prevLabel}: <strong class="mono">${ySteps?.toLocaleString("tr-TR") ?? "--"}</strong> adım (${yKcal} kcal)${vsPct != null ? ` · ${live ? "Dünün" : "Önceki günün"} <strong class="mono">%${vsPct}</strong>'i` : ""}</span>`;
@@ -5840,7 +5840,7 @@ function renderLabMoveSlide(latest, rows) {
       {
         label: "Toplam Metabolizma",
         val: totalKcal != null ? `${Number(totalKcal).toLocaleString("tr-TR")} kcal` : "--",
-        sub: `BMR ${met.bmr_kcal ?? "--"} + Aktif ${activeKcal ?? "--"} kcal`,
+        sub: `BMR ${arNum(met.bmr_kcal) ?? "--"} + Aktif ${arNum(activeKcal) ?? "--"} kcal`,
         color: "#34c78a",
       },
       ...(hasFloors

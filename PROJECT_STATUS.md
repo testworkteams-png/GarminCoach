@@ -18,6 +18,7 @@
 - **Beta v513 (22 Aralık, `staging` `b41122d`; canlı v486) · İlaç simgesi** — Sağlık sekmesindeki "İlaç ve takviye" tanımlı simgesi olmadığı için yedek kalp atışı çizgisini gösteriyordu; `fresh.js` `icons.meds` hap olarak eklendi.
 - **Beta v514 (22 Aralık, `staging` `4eb0975`; canlı v486) · Tek simge listesi** — Aynı ölçüm her sayfada aynı simgeyi kullanır; kaynak yalnız `fresh.js` `icons` (yeni: `resp`). Bağlanan yerler: "Tümü" listesi (`renderDashIcon`), Ekle penceresi ve adım hedefi (`data-me-icon`), radarın geçmiş ikazları (`METRIC_ICON`), tansiyon ilişkileri (`bpXIcon`), yıllık rapor ve uyku özeti. Yeni ölçüm simgesi başka dosyaya yazılmaz. Bildirim metinlerindeki emojiler sistem bildirimi olduğu için kaldı.
 - **Beta v515 (22 Aralık, `staging`; canlı v486) · Antrenman sekmesi** — Alt ve yan menüde Antrenman simgesi, EKG ile karışan kalp atışı çizgisi yerine Ekle penceresindeki halter oldu.
+- **v522 (22 Aralık, yerel `staging`, betaya gönderilmedi; canlı v486) · Kalori binlik noktası** — Hareket ayrıntısında bugün/dün karşılaştırması ile BMR ve aktif kalori `arNum` ile binlik noktalı yazılır. Hesaplar değişmedi.
 - **Beta v521 (22 Aralık, `staging`; canlı v486) · Kalan noktalı ondalıklar** — "Dünün Kapanışı" kat sayısı, uyku ortalaması ve borcu kutusu, ACWR (hedef aralığı dahil), antrenman temposu, vücut analizi geçmişi ve dosya boyutu (MB) virgüllü yazılır. Hesaplar değişmedi.
 - **Beta v520 (22 Aralık, `staging`; canlı v486) · Ölçüm satırında ok** — Ölçümlerim › Tümü listesinde `.home-bar-chevron` sağ kenara sabit; metin uzunsa parantez içi alt satıra iner, ok değerin yanında kalır. Kısa satırlar aynı.
 - **Beta v519 (22 Aralık, `staging`; canlı v486) · Radar ve hedef kartında sayı yazımı** — Radardaki uyku borcu uyku ayrıntısıyla aynı biçimde (`sleepDurShort`, "38 dk"); solunum, cilt ısısı ve Hedeflerin kartındaki km, kg, sa değerleri virgüllü (`arNum`). Hesaplar değişmedi. Adım hedefi aşılınca halka dolu kalır, yazı gerçek oranı gösterir ("Hedef %110"); Ölçümlerim listesi ve gün kapanışı da aynı. Ek renk, kutlama ve bildirim yok.
@@ -1273,6 +1274,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **22 Aralık 2026 · v522 (yerel)** — Hareket ayrıntısındaki kalorilere binlik nokta eklendi.
 - **22 Aralık 2026 · Beta v521** — Kalan noktalı ondalık yazımları virgüle çevrildi.
 - **22 Aralık 2026 · Beta v520** — Ölçüm listesindeki uzun satırda ok değerin yanında kalır.
 - **22 Aralık 2026 · Beta v519** — Radar ve hedef kartında süre ve ondalık yazımı düzeldi. Aşılan adım hedefinin gerçek oranı görünür.

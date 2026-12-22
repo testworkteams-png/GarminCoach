@@ -46,6 +46,8 @@ module.exports = async (page, owner) => {
         check(q("#lab-move-badge").textContent.endsWith("%0"),"Dünkü sıfır adım");
         q('[data-move-day="today"]').click();
         check(q("#lab-move-kpis").textContent.includes("1.900 kcal"),"Metabolizma");
+        const moveText = q("#lab-move-compare").textContent + " " + q("#lab-move-kpis").textContent;
+        check(moveText.includes("(1.900 kcal)") && !/\d{4,} kcal|BMR \d{4}/.test(moveText),"v522 kalori binlik noktalı "+moveText);
       }
       if (key==="floors") {
         check(values.length===14 && values[0]===30,"Kat ve tırmanış");
