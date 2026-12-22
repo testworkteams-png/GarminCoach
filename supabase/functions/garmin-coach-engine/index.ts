@@ -14,7 +14,7 @@ import {
   withPlanTier,
   aiAllowedForTier,
 } from "../_shared/ai-client.ts";
-import { buildSurveyPromptNote, coachChatMemory, coachChatStyle, type GoalFeature } from "../_shared/goal-templates.ts";
+import { buildSurveyPromptNote, coachChatMemory, coachChatStyle, coachHrvLine, type GoalFeature } from "../_shared/goal-templates.ts";
 import { buildFeedbackPrompt, cleanFeedbackText, normalizeTriage, ruleVerdict } from "../_shared/feedback-triage.ts";
 import {
   CAPPED_TYPES,
@@ -8100,7 +8100,8 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
 
       const todayBio = recentBios?.[0] || {};
       const validHrv = (recentBios || []).slice(0, 7).filter((b: any) => Number(b.hrv_nightly_avg) > 0);
-      const avgHrv = validHrv.length ? Math.round(validHrv.reduce((s: number, b: any) => s + Number(b.hrv_nightly_avg), 0) / validHrv.length) : (settings?.base_hrv_min ?? 60);
+      const avgHrv = validHrv.length ? Math.round(validHrv.reduce((s: number, b: any) => s + Number(b.hrv_nightly_avg), 0) / validHrv.length) : null;
+      const avgHrvText = avgHrv == null ? "kayıt yok" : `${avgHrv} ms`;
       const validRhr = (recentBios || []).slice(0, 7).filter((b: any) => Number(b.rhr) > 0);
       const avgRhr = validRhr.length ? Math.round(validRhr.reduce((s: number, b: any) => s + Number(b.rhr), 0) / validRhr.length) : (settings?.base_rhr ?? 46);
 
@@ -8142,8 +8143,9 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
       const chatStyle = coachChatStyle(settings);
       const prompt = `Sen ${firstName ? `${firstName}${byTxt} adlı sporcunun` : `sporcunun${byTxt}`} baş performans koçusun. ${chatStyle.voice} Türkçe yanıt ver${firstName ? ` (uygun yerde ${firstName} diye sıcak bir şekilde hitap et)` : ""}.
 Profil & Bağlam: ${athletePromptCtx}
-Bugün (${todayBio.log_date || ist.dateStr}): Hazırlık ${todayBio.readiness_score ?? "--"}/100, Toparlanma ${todayBio.hrv_nightly_avg ?? "--"} puan, Dinlenik Nabız ${todayBio.rhr ?? "--"} atım/dk, Uyku ${todayBio.sleep_score ?? "--"}/100, En Yüksek Enerji ${todayBio.body_battery_max ?? "--"}/100.
-7 Günlük Ort: Toparlanma ${avgHrv} puan, Nabız ${avgRhr} atım/dk, Uyku Ort ${deepContext.sleep_7d_avg_h ?? "--"} sa, Uyku Borcu ${deepContext.sleep_7d_debt_h} sa.
+Bugün (${todayBio.log_date || ist.dateStr}): Hazırlık ${todayBio.readiness_score ?? "--"}/100, Dinlenik Nabız ${todayBio.rhr ?? "--"} atım/dk, Uyku ${todayBio.sleep_score ?? "--"}/100, En Yüksek Enerji ${todayBio.body_battery_max ?? "--"}/100.
+${coachHrvLine(todayBio.hrv_nightly_avg, avgHrv, settings)}.
+7 Günlük Ort: Nabız ${avgRhr} atım/dk, Uyku Ort ${deepContext.sleep_7d_avg_h ?? "--"} sa, Uyku Borcu ${deepContext.sleep_7d_debt_h} sa.
 Derin Analiz: ${JSON.stringify(deepContext)}
 Akşam Hava/AQI (${ist.dateStr}): ${JSON.stringify(compactWeather)}
 Son Antrenmanlar: ${JSON.stringify(recentActSummaries)}
@@ -8168,7 +8170,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         }, 502);
       }
       const qLow = question.toLowerCase();
-      let fallbackAnswer = `Bugünkü Hazırlık Skorun ${todayBio.readiness_score ?? "--"}/100 (7G Ort. Toparlanma ${avgHrv} puan, Uyku Borcu ${deepContext.sleep_7d_debt_h} sa). Kas toparlanmasına göre sıradaki blok ${deepContext.recommended_rotation.title} (%${deepContext.recommended_rotation.recovery_pct} hazır). `;
+      let fallbackAnswer = `Bugünkü Hazırlık Skorun ${todayBio.readiness_score ?? "--"}/100 (7G Ort. HRV ${avgHrvText}, Uyku Borcu ${deepContext.sleep_7d_debt_h} sa). Kas toparlanmasına göre sıradaki blok ${deepContext.recommended_rotation.title} (%${deepContext.recommended_rotation.recovery_pct} hazır). `;
       const items: string[] = [];
       if (qLow.includes("yürüyüş") || qLow.includes("hava") || qLow.includes("akşam")) {
         const ew = todayBio.evening_weather || {};
@@ -8176,7 +8178,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         items.push("Rahat tempo yürüyüş (Zone 2)");
         items.push(`Gün batımı: ${ew.sunset || "17:40"}`);
       } else {
-        fallbackAnswer += `Değerlerin dengeli (${avgHrv} puan toparlanma / ${avgRhr} atım/dk nabız).`;
+        fallbackAnswer += `Değerlerin dengeli (HRV ${avgHrvText} / ${avgRhr} atım/dk nabız).`;
         items.push(`${deepContext.recommended_rotation.title} (%${deepContext.recommended_rotation.recovery_pct} hazır)`);
         items.push(deepContext.sleep_7d_debt_h >= 2 ? "Bu gece uyku borcunu kapatmak için erken uyu" : "Antrenman sonrası su alımını koru");
       }
