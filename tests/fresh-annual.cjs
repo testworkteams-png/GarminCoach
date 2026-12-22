@@ -40,13 +40,13 @@ module.exports = async (page,owner) => {
       await switchCeoMode("yearly");
       check(calls===4 && text("rep-summary").includes("501 seans"),"Tüm sayfalar ve 501 seans");
       check(text("rep-summary").includes("365 ortak gün") && text("rep-summary").includes("01.03.2024 / 01.03.2023"),"Artık yılda takvim karşılaştırması");
-      check(text("yearly-exec-summary").includes("501 antrenman") && text("yearly-months-grid").includes("🏋️ 1 antrenman"),"İstanbul yıl sınırı");
+      check(text("yearly-exec-summary").includes("501 antrenman") && text("yearly-months-grid").includes("adım · 1 antrenman"),"İstanbul yıl sınırı");
       check(state.activities.length===200 && state.biometrics.length===14,"Ana listeleri koru");
       bio.splice(365,31);
       bio[365].steps = null;
       await switchCeoMode("yearly");
       check(text("rep-summary").includes("335 / 366 gün") && text("rep-summary").includes("333 ortak gün"),"Eksik ay ve eksik ölçüm");
-      check(text("yearly-exec-summary").includes("ortalama 200 adım") && text("yearly-months-grid").includes("— adım · 🏋️ 1 antrenman"),"Seans bulunan eksik ay sıfır sayılmadı");
+      check(text("yearly-exec-summary").includes("ortalama 200 adım") && text("yearly-months-grid").includes("— adım · 1 antrenman"),"Seans bulunan eksik ay sıfır sayılmadı");
       for (failure of ["duplicate","count"]) {
         await switchCeoMode("yearly");
         check(text("rep-summary").includes("doğrulanamadı") && document.querySelector("#ceo-yearly-view").classList.contains("hidden"),"Kısmi sonucu gösterme");

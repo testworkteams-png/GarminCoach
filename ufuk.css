@@ -710,6 +710,7 @@ html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-
 html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-count="5"],[data-count="6"]) .vital-tile .vital-shape { grid-area: s; justify-self: end; max-width: 74px; margin: 0; }
 html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip:is([data-count="5"],[data-count="6"]) .vital-tile-sub { grid-area: u; font-size: .7rem; line-height: 1.2; }
 html[data-family="fresh"][data-ufuk] #tab-dashboard #home-vitals-strip[data-count="4"] .vital-tile[data-vital="ecg"] strong.vital-tile-val { font-size: 1.3rem; }
+html[data-ufuk] #tab-dashboard .home-bar-ic .dash-row-ic { width: 17px; height: 17px; margin: 0; }
 /* v511 — Kapalı Planım kartı tek satır; düğmeler ince, dokunma alanı 44px. */
 html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) { padding: 4px 12px 0; }
 html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) .ts-step { flex-wrap: nowrap; align-items: center; gap: 4px; min-height: 48px; padding: 2px 0; }
@@ -1084,11 +1085,11 @@ html[data-ufuk] .ufuk-pa-pill-top { display: flex; align-items: center; gap: 5px
 html[data-ufuk] .ufuk-pa-lbl {
   font-size: .71rem; color: var(--sea-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-html[data-ufuk] .ufuk-pa-spark {
-  width: 28px; height: 14px; flex: none; margin-left: auto; color: var(--sea-muted); opacity: .9;
+html[data-ufuk] .ufuk-pa-ic {
+  width: 16px; height: 16px; flex: none; margin-left: auto; color: var(--sea-muted); opacity: .9;
 }
-html[data-ufuk] .ufuk-pa-pill.is-warn .ufuk-pa-spark { color: var(--ufuk-energy); }
-html[data-ufuk] .ufuk-pa-pill.is-crit .ufuk-pa-spark { color: var(--ufuk-heart); }
+html[data-ufuk] .ufuk-pa-pill.is-warn .ufuk-pa-ic { color: var(--ufuk-energy); }
+html[data-ufuk] .ufuk-pa-pill.is-crit .ufuk-pa-ic { color: var(--ufuk-heart); }
 html[data-ufuk] .ufuk-pa-pill-val {
   display: flex; align-items: baseline; justify-content: space-between; gap: 4px; min-width: 0;
 }
@@ -1109,8 +1110,8 @@ html[data-ufuk] .ufuk-pa-grid.is-single .ufuk-pa-pill-top,
 html[data-ufuk] .ufuk-pa-grid .ufuk-pa-pill:last-child:nth-child(odd) .ufuk-pa-pill-top {
   flex: 1 1 auto; min-width: 0;
 }
-html[data-ufuk] .ufuk-pa-grid.is-single .ufuk-pa-spark,
-html[data-ufuk] .ufuk-pa-grid .ufuk-pa-pill:last-child:nth-child(odd) .ufuk-pa-spark {
+html[data-ufuk] .ufuk-pa-grid.is-single .ufuk-pa-ic,
+html[data-ufuk] .ufuk-pa-grid .ufuk-pa-pill:last-child:nth-child(odd) .ufuk-pa-ic {
   margin-left: 8px; margin-right: auto;
 }
 html[data-ufuk] .ufuk-pa-grid.is-single .ufuk-pa-pill-val,

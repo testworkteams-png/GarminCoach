@@ -638,7 +638,8 @@
     window.VitalArcBpScreen?.render?.();
   }
 
-  const BP_X_ICON = { sleep: "☾", train: "▲", rhr: "♥", hrv: "∿", stress: "◍", med: "✚" };
+  const BP_X_ICON = { sleep: "sleep", rhr: "hr", hrv: "hrv", stress: "stress", med: "meds" };
+  const bpXIcon = (key) => (BP_X_ICON[key] ? VitalArcFresh.icon(BP_X_ICON[key]) : key === "train" ? "▲" : "•");
 
   function renderBpCross() {
     const el = document.getElementById("lab-bp-cross");
@@ -654,7 +655,7 @@
       .sort((a, b) => Number(b.notable) - Number(a.notable) || Math.abs(b.ds) - Math.abs(a.ds))
       .map(
         (x) => `<div class="bp-x-row ${x.notable ? "is-notable" : ""}">
-          <span class="bp-x-ico" aria-hidden="true">${esc(BP_X_ICON[x.key] || "•")}</span>
+          <span class="bp-x-ico" aria-hidden="true">${bpXIcon(x.key)}</span>
           <div class="bp-x-main"><div class="bp-x-label">${esc(x.label)} <span class="mono bp-x-n">${esc(x.n)}</span></div>
           <div class="bp-x-text">${esc(x.text)}</div></div>
         </div>`
@@ -664,7 +665,7 @@
       .map((x) => {
         const pct = Math.round(((Math.min(x.nHi, BP_X_MIN) + Math.min(x.nLo, BP_X_MIN)) / (BP_X_MIN * 2)) * 100);
         return `<div class="bp-x-row is-pending">
-          <span class="bp-x-ico" aria-hidden="true">${esc(BP_X_ICON[x.key] || "•")}</span>
+          <span class="bp-x-ico" aria-hidden="true">${bpXIcon(x.key)}</span>
           <div class="bp-x-main"><div class="bp-x-label">${esc(x.label)} <span class="mono bp-x-n">${esc(pct)}%</span></div>
           <div class="bp-x-bar"><span style="width:${pct}%"></span></div>
           <div class="bp-x-text">Veri birikiyor: ${esc(x.need)} gerekiyor (her grupta en az ${BP_X_MIN}; şu an ${esc(x.nHi)} ve ${esc(x.nLo)}).</div></div>

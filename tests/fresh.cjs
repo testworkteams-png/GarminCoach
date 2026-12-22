@@ -324,9 +324,9 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           if ([...q(".ufuk-past-alerts").querySelectorAll(".ufuk-pa-day")].filter(el => !el.hidden).length !== 2)
             throw Error("v445 · önceki ikaz filtre sıfırlama");
           const paPills = q(".ufuk-past-alerts").querySelectorAll(".ufuk-pa-pill");
-          const paSparks = q(".ufuk-past-alerts").querySelectorAll(".ufuk-pa-pill svg.ufuk-pa-spark");
+          const paSparks = q(".ufuk-past-alerts").querySelectorAll(".ufuk-pa-pill svg.ufuk-pa-ic");
           if (!paPills.length || paSparks.length !== paPills.length)
-            throw Error("v446 · her geçmiş ikaz kutusunda mikro grafik olmalı");
+            throw Error("v446 · her geçmiş ikaz kutusunda ölçüm simgesi olmalı");
           const mobNav = q(".mobile-nav");
           const bellBtn = q("#btn-notif-bell");
           await new Promise((r) => setTimeout(r, 240));
@@ -1087,6 +1087,9 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           check(beats.length === 5 && beats[4].getAttribute("d").includes("L10 3") && beats[4].parentNode.getAttribute("style").includes("--f-lvl-4") && beats[3].hasAttribute("stroke-dasharray") && beats[0].hasAttribute("stroke-dasharray"), "v512 EKG atımları kayıtları gösterir");
           const svgIcons = ["sleep", "hrv", "hr", "bb", "stress", "today_live", "resp_spo2", "bp", "ecg"].map((k) => VitalArcFresh.icon(k));
           check(VitalArcFresh.icon("meds") !== VitalArcFresh.icon("tanimsiz") && !svgIcons.includes(VitalArcFresh.icon("meds")), "v513 ilaç simgesi hap");
+          const pathOf = (html) => html.match(/ d="([^"]+)"/)?.[1];
+          check(["sleep", "hrv", "hr", "bb", "stress", "today_live", "resp_spo2", "bp", "ecg"].every((k) => pathOf(renderDashIcon(k)) === pathOf(VitalArcFresh.icon(k))), "v514 Tümü listesi aynı simgeler");
+          check([["bp", "bp"], ["ecg", "ecg"], ["med", "meds"]].every(([qa, k]) => pathOf(document.querySelector(`[data-qa="${qa}"]`).innerHTML) === pathOf(VitalArcFresh.icon(k))), "v514 Ekle penceresi aynı simgeler");
           check(new Set(svgIcons).size === 9 && !VitalArcFresh.icon("bp").includes("M12 21"), "v512 her ölçümün kendi simgesi");
           check(!strip.querySelector('[data-tone="good"] .vital-tone-dot'), "v490 iyi durumda nokta yok");
           const rootFont = document.documentElement.style.fontSize;

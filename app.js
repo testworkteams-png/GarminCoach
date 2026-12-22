@@ -1399,7 +1399,7 @@ function renderSleepDebtAndBedtime(targetId = "sleep-debt-box", variant = "", ro
   }
   box.innerHTML = `
     <div>
-      😴 <strong>7G Uyku Ort:</strong> <span class="mono">${avgH.toFixed(1)} sa</span> ·
+      ${VitalArcFresh.icon("sleep")} <strong>7G Uyku Ort:</strong> <span class="mono">${avgH.toFixed(1)} sa</span> ·
       <strong>Uyku Borcu:</strong> <span class="mono" style="color:${statusClr};">${netDebtH.toFixed(1)} sa</span>
       <span class="card-sub">(Hedef ${targetH} sa/gece)</span>
     </div>
@@ -1517,26 +1517,17 @@ function fmtSleepHoursCompact(sec) {
   return `${h}s ${m}dk`;
 }
 
+// v514 — Ölçüm simgeleri tek yerde: fresh.js `icons`. Burada yalnız orada olmayanlar durur.
 const DASH_METRIC_ICONS = {
-  sleep: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
-  hrv: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
-  hr: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
-  hr_live: '<polyline points="2 12 6 12 8 6 12 18 15 9 17 12 22 12"/>',
-  bp: '<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>',
-  ecg: '<polyline points="2 13 7 13 9 7 12 19 15 10 17 13 22 13"/>',
-  bb: '<rect x="2" y="7" width="16" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/>',
-  stress: '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5-2 4-2 4 2 4 2"/>',
   vo2: '<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>',
   endurance: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
   fitness_age: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/>',
-  resp_spo2: '<path d="M12 3v9"/><path d="M6 12c-2 0-3 1.5-3 4s1.5 5 3.5 5S10 19.5 10 16v-2"/><path d="M18 12c2 0 3 1.5 3 4s-1.5 5-3.5 5S14 19.5 14 16v-2"/>',
-  today_live: '<path d="M4 17v-5l4-4 4 4 4-4 4 4v5"/><line x1="2" y1="20" x2="22" y2="20"/>',
   floors: '<polyline points="3 17 9 17 9 11 15 11 15 5 21 5"/>',
-  steps: '<circle cx="12" cy="12" r="9"/><polyline points="9 12 11 14 15 10"/>',
 };
 
 function renderDashIcon(key) {
-  const path = DASH_METRIC_ICONS[key] || DASH_METRIC_ICONS.hrv;
+  const path = DASH_METRIC_ICONS[key];
+  if (!path) return VitalArcFresh.icon({ hr_live: "hr", steps: "today_live" }[key] || key).replace("<svg ", '<svg class="dash-row-ic" ');
   return `<svg class="dash-row-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 }
 
@@ -7710,9 +7701,9 @@ function renderYearly({days, acts, from, end}) {
           <span class="badge ${rCls} mono">${rVal != null ? `Hazırlık ${rVal}` : `${m.daysCount} gün`}</span>
         </div>
         <div class="yearly-month-metrics">
-          <span>😴 Uyku <strong>${m.avgSleepScore != null ? Math.round(m.avgSleepScore) : "--"}</strong> (${m.avgSleepHrs != null ? `${m.avgSleepHrs.toFixed(1).replace(".", ",")}sa` : "--"})</span>
-          <span>💓 HRV <strong>${m.avgHrv != null ? Math.round(m.avgHrv) : "--"}</strong> · ❤️ <strong>${m.avgRhr != null ? Math.round(m.avgRhr) : "--"}</strong></span>
-          <span>👣 ${m.totalSteps?.toLocaleString("tr-TR") ?? "—"} adım · 🏋️ ${m.workoutsCount} antrenman</span>
+          <span>${VitalArcFresh.icon("sleep")} Uyku <strong>${m.avgSleepScore != null ? Math.round(m.avgSleepScore) : "--"}</strong> (${m.avgSleepHrs != null ? `${m.avgSleepHrs.toFixed(1).replace(".", ",")}sa` : "--"})</span>
+          <span>${VitalArcFresh.icon("hrv")} HRV <strong>${m.avgHrv != null ? Math.round(m.avgHrv) : "--"}</strong> · ${VitalArcFresh.icon("hr")} <strong>${m.avgRhr != null ? Math.round(m.avgRhr) : "--"}</strong></span>
+          <span>${VitalArcFresh.icon("today_live")} ${m.totalSteps?.toLocaleString("tr-TR") ?? "—"} adım · ${m.workoutsCount} antrenman</span>
         </div>
       </div>`;
     })
