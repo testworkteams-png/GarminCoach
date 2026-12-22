@@ -88,6 +88,22 @@ const TONE_MAP: Record<string, string> = {
   motivating: "sıcak ve motive edici yaz, küçük başarıları vurgula",
 };
 
+// Koç sohbeti: yanıtın dili ve uzunluğu seçilen üsluba bağlı; seçim yoksa eski varsayılan.
+const CHAT_STYLE: Record<string, { voice: string; length: string }> = {
+  brief: { voice: "Sade, teknik terimsiz, doğrudan", length: "en fazla 2-3 kısa cümle (toplam 40 kelimeyi geçme); selam ve övgü yok, doğrudan cevap" },
+  detailed: { voice: "Açıklayıcı, bilimsel ama anlaşılır (terimi ilk geçtiğinde kısaca açıkla)", length: "5-7 cümle; önce cevap, sonra hangi ölçümün neden bu sonuca götürdüğü" },
+  motivating: { voice: "Sade, teknik terimsiz, sıcak ve cesaretlendirici", length: "3-4 cümle; verideki gerçek bir ilerlemeyi takdir et" },
+};
+export function coachChatStyle(settings: any): { voice: string; length: string } {
+  return CHAT_STYLE[String(settings?.onboarding_survey?.tone)] || { voice: "Sade, teknik terimsiz, samimi", length: "2-4 cümle" };
+}
+
+/** Son 3 sohbet; aynı soru yeniden sorulursa eski yanıtı çıkarılır ki model onu kopyalamasın. */
+export function coachChatMemory(history: unknown, question: string): any[] {
+  const key = (q: unknown) => String(q ?? "").trim().toLocaleLowerCase("tr");
+  return (Array.isArray(history) ? history : []).slice(-3).filter((h: any) => key(h?.q) !== key(question));
+}
+
 const arr = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 
 /** Ankette seçilen geçerli hedefler, seçim sırasıyla (ilk = ana hedef). */
