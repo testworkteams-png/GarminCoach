@@ -180,15 +180,15 @@
       steps.push({ id: "train", title, why, src, done, partial, auto: true, prog, open: !goalMin ? "readiness" : "train", add: !done, goal: goalMin, min });
     }
 
-    // 2) Uyku ya da yürüyüş (antrenman adımı zaten yürüyüşse ayrı yürüyüş adımı yok)
+    // 2) Uyku ya da yürüyüş (antrenman tamamsa ya da zaten yürüyüşse ayrı yürüyüş adımı yok)
     if (V.sleepScore != null && V.sleepScore < 70) {
       const target = String(window.getUserGoals?.().sleepH || 7.5).replace(".", ",");
       steps.push({ id: "sleep", title: "Bu akşam erken yat", why: `Uyku skorun ${V.sleepScore}; ${target} saati hedefle.`, src: watch, done: manual.has("sleep"), rank: nowHour >= 18 ? 1 : 3 });
-    } else if (bw && !eveningWalk && !/yürüyüş/i.test(steps[0].title)) {
+    } else if (manual.has("walk") || (bw && !steps[0].done && !eveningWalk && !/yürüyüş/i.test(steps[0].title))) {
       steps.push({
         id: "walk",
-        title: `Yürüyüş: en uygun saat ${bw.hour}`,
-        why: `${bw.temp}° · AQI ${bw.aqi}`,
+        title: bw ? `Yürüyüş: en uygun saat ${bw.hour}` : "Yürüyüş",
+        why: bw ? `${bw.temp}° · AQI ${bw.aqi}` : "",
         src: "HAVA",
         done: manual.has("walk"),
       });
