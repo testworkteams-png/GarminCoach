@@ -44,7 +44,7 @@ window.VitalArcGlass = (() => {
     yilbasi: { string: true, put: [["lamp", 18]], twigs: true, ink: WARM },
     dogum_gunu: { put: [["burst", 3], ["lamp", 5]], ink: SOFT },
     halloween: { sign: ["bats", 2], put: [["ember", 6]], ink: WARM },
-    kasim10: { sign: ["ata", 1.2] }
+    kasim10: {}
   };
   // Mevsim tonunun zemine karışma payı; yazı okunurluğu dar olan havalarda azdır.
   const BLEND = { clear: .42, cloudy: .36, wind: .36, rain: .2, storm: .16, nrain: .14, night: .16, snow: .1, fog: .08 };
@@ -395,7 +395,7 @@ window.VitalArcGlass = (() => {
     x.fill();
   }
 
-  // Her sahne 1 birim yüksek kutuda ince çizgidir; sol alt köşe (0,0), yukarı eksi, w kutunun eni. ink ana çizgi, warm tek vurgu. s sahne saati (sn); s alan sahneler hafifçe kıpırdar, almayanlar (koç, 10 Kasım) hep durur.
+  // Her sahne 1 birim yüksek kutuda ince çizgidir; sol alt köşe (0,0), yukarı eksi, w kutunun eni. ink ana çizgi, warm tek vurgu. s sahne saati (sn); s alan sahneler hafifçe kıpırdar, almayan (koç) hep durur.
   const SIGNS = {
     // 29 Ekim: dalgalanan bayrak
     flag(x, w, { ink, red, halo }, s) {
@@ -483,38 +483,6 @@ window.VitalArcGlass = (() => {
         x.fill(); x.stroke();
         x.restore();
       }
-    },
-    // 10 Kasım: kalpaklı büst silueti, yandan. Özgün çizim, fotoğraftan alınmadı.
-    ata(x, w, { ink, halo }) {
-      glow(x, w * .5, -.56, .62, halo, .3);
-      const [c, g] = layer(240, 240, 1);
-      g.scale(240, 240); g.translate(.5, 1);
-      g.fillStyle = g.strokeStyle = ink;
-      g.lineCap = g.lineJoin = "round";
-      // Kalpak
-      g.beginPath(); g.moveTo(-.186, -.655); g.bezierCurveTo(-.215, -.72, -.235, -.8, -.222, -.868); g.bezierCurveTo(-.205, -.9, -.17, -.905, -.14, -.917); g.bezierCurveTo(-.05, -.95, .08, -.955, .15, -.936); g.bezierCurveTo(.19, -.93, .206, -.905, .204, -.875); g.bezierCurveTo(.202, -.81, .182, -.755, .164, -.709); g.bezierCurveTo(.05, -.724, -.08, -.702, -.186, -.655); g.fill();
-      // Yüz, boyun, yaka ve omuzlar
-      g.beginPath(); g.moveTo(-.165, -.645);
-      g.bezierCurveTo(-.07, -.688, .05, -.708, .146, -.695);
-      g.bezierCurveTo(.153, -.68, .156, -.668, .15, -.65); g.bezierCurveTo(.146, -.64, .149, -.632, .155, -.62);
-      g.bezierCurveTo(.166, -.598, .18, -.582, .188, -.566); g.bezierCurveTo(.188, -.553, .172, -.549, .16, -.546);
-      g.bezierCurveTo(.163, -.534, .17, -.526, .167, -.517); g.lineTo(.155, -.508); g.bezierCurveTo(.166, -.502, .167, -.49, .157, -.48);
-      g.bezierCurveTo(.151, -.468, .163, -.455, .16, -.436); g.bezierCurveTo(.153, -.405, .11, -.4, .078, -.41); g.bezierCurveTo(.055, -.398, .046, -.375, .05, -.345);
-      g.bezierCurveTo(.11, -.31, .2, -.29, .25, -.235); g.bezierCurveTo(.29, -.18, .3, -.09, .305, 0);
-      g.lineTo(-.4, 0); g.bezierCurveTo(-.4, -.11, -.38, -.2, -.315, -.25); g.bezierCurveTo(-.25, -.295, -.17, -.31, -.135, -.355);
-      g.bezierCurveTo(-.125, -.41, -.135, -.45, -.155, -.5); g.bezierCurveTo(-.178, -.55, -.18, -.6, -.165, -.645); g.fill();
-      // Yaka, göğüs ve kulak ince boşlukla ayrılır; altı zemine karışır
-      g.globalCompositeOperation = "destination-out";
-      g.lineWidth = .013;
-      g.beginPath(); g.moveTo(-.142, -.375); g.bezierCurveTo(-.08, -.335, -.01, -.325, .056, -.352); g.stroke();
-      g.beginPath(); g.moveTo(.02, -.335); g.bezierCurveTo(.05, -.2, .07, -.1, .075, 0); g.stroke();
-      g.lineWidth = .01;
-      g.beginPath(); g.moveTo(-.052, -.585); g.bezierCurveTo(-.085, -.625, -.108, -.58, -.085, -.55); g.bezierCurveTo(-.075, -.535, -.065, -.53, -.06, -.52); g.stroke();
-      const fade = g.createLinearGradient(0, -.2, 0, 0);
-      fade.addColorStop(0, "rgba(0,0,0,0)"); fade.addColorStop(1, "#000");
-      g.fillStyle = fade; g.fillRect(-.5, -.2, 1, .2);
-      x.imageSmoothingQuality = "high";
-      x.drawImage(c, w * .5 - .5, -1, 1, 1);
     }
   };
 
