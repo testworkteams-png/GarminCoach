@@ -216,6 +216,11 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           check(bg[0] < 60 && bg[1] < 70 && bg[2] < 85, "koyu üst kart zemini " + bd + " " + bg);
           check(fg[0] > 200 && fg[1] > 200 && fg[2] > 200, "koyu üst kart yazısı " + bd + " " + fg);
         }
+        // v492 — Sade üst panelde cam sahnesi görünür; görsel manzarada gizli kalır.
+        check(getComputedStyle(scene).display !== "none", "Sade panelde cam sahnesi");
+        GarminThemeEngine.getLiveWeather = () => null;
+        VitalArcUfuk.update();
+        check(getComputedStyle(scene).display === "none", "Sade panelde görsel manzara katmanı gizli");
         if (!hadCompact) header.classList.remove("ribbon-compact");
         document.documentElement.dataset.theme = oldTheme;
       } finally {

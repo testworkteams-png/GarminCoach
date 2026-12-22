@@ -460,12 +460,12 @@ html[data-ufuk] #telemetry-ribbon:has(~ #tab-dashboard.active):has(#ufuk-context
 html[data-ufuk] #telemetry-ribbon:has(~ #tab-dashboard.active) #ufuk-context[aria-expanded="false"] + #ufuk-horizon:not([hidden]) { display: block; padding-bottom: var(--ufuk-landscape); }
 #ufuk-scene { position: absolute; inset: 0; pointer-events:none; overflow:hidden; border-radius: 22px; z-index: 1; background: none; }
 #ufuk-scene :is(svg,canvas) { width:100%; height:100%; display:block; }
-/* v491 — Hava camın arkasından görünür (glass-scene.js). Sahne bütün şeridi kaplar; Sade üst panelde görsel manzara kalır. */
-html[data-ufuk] #telemetry-ribbon[data-glass]:not(.ribbon-compact):has(~ #tab-dashboard.active):has(#ufuk-context[aria-expanded="false"]) { --sky-scrim: none; }
-html[data-ufuk] #telemetry-ribbon[data-glass]:not(.ribbon-compact):has(~ #tab-dashboard.active):has(#ufuk-context[aria-expanded="false"])::before { background-image: none; }
-html[data-ufuk] #telemetry-ribbon[data-glass]:not(.ribbon-compact):has(~ #tab-dashboard.active) #ufuk-context[aria-expanded="false"] { z-index: 2; }
-html[data-ufuk] #telemetry-ribbon[data-glass]:not(.ribbon-compact) #ufuk-horizon { position: static; }
-html[data-ufuk][data-theme="weather_sunny"] #telemetry-ribbon[data-glass="light"]:not(.ribbon-compact) {
+/* v491 — Hava camın arkasından görünür (glass-scene.js). Sahne bütün şeridi kaplar; Sade üst panelde şerit kısa kalır, sahne yine görünür. */
+html[data-ufuk] #telemetry-ribbon[data-glass]:has(~ #tab-dashboard.active):has(#ufuk-context[aria-expanded="false"]) { --sky-scrim: none; }
+html[data-ufuk] #telemetry-ribbon[data-glass]:has(~ #tab-dashboard.active):has(#ufuk-context[aria-expanded="false"])::before { background-image: none; }
+html[data-ufuk] #telemetry-ribbon[data-glass]:has(~ #tab-dashboard.active) #ufuk-context[aria-expanded="false"] { z-index: 2; }
+html[data-ufuk] #telemetry-ribbon[data-glass] #ufuk-horizon { position: static; }
+html[data-ufuk][data-theme="weather_sunny"] #telemetry-ribbon[data-glass="light"] {
   --sky: #d9e6ee; --sky-ink: #122834; --sky-accent: #0b6e68; --sky-shadow: none;
 }
 #ufuk-scene i { position: absolute; display: block; }
@@ -476,7 +476,7 @@ html[data-ufuk][data-theme="weather_sunny"] #telemetry-ribbon[data-glass="light"
 .glass-trail { width: 2px; border-radius: 2px; transform-origin: top; background: linear-gradient(180deg, transparent, rgba(225, 245, 242, .38)); }
 .glass-flash { inset: 0; opacity: 0; background: radial-gradient(ellipse 60% 70% at 82% 90%, rgba(205, 228, 246, .55), transparent); }
 html[data-ufuk] #tab-dashboard #home-readiness-hero:has(#fresh-connect[hidden]) { display:none; }
-html[data-ufuk] #telemetry-ribbon.ribbon-compact #ufuk-scene { display:none; }
+html[data-ufuk] #telemetry-ribbon.ribbon-compact:not([data-glass]) #ufuk-scene { display:none; }
 html[data-ufuk] #telemetry-ribbon.ribbon-compact:has(~ #tab-dashboard.active):has(#ufuk-context[aria-expanded="false"])::before { opacity: 0.45; }
 html[data-ufuk] #telemetry-ribbon.ribbon-compact:has(~ #tab-dashboard.active) #ufuk-context + #ufuk-horizon:not([hidden]) { padding-bottom:14px; }
 #ufuk-horizon #fresh-week {

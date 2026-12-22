@@ -6,7 +6,7 @@ window.VitalArcGlass = (() => {
     rain: { d: ["#1d4a4c","#0b2a31","#29555a","#0f3138"], b: [["#7fb7a4",30,40,70],["#04161c",130,120,60],["#8fa8a8",215,60,60],["#0c7277",300,200,60],["#04151b",330,50,45]], s: .44 },
     storm: { d: ["#152a39","#0a1822","#1d3444","#0b1a25"], b: [["#050d14",90,30,80],["#22394a",200,40,60],["#8fb2cc",306,222,44],["#3d5d76",300,205,75]], s: .42 },
     nrain: { d: ["#0c1a2c","#081220","#10213a","#0a1626"], b: [["#1c3560",200,60,70]], s: .28, bokeh: 1 },
-    snow: { d: ["#24415a","#1b3349","#2f5069","#28485f"], b: [["#8fb2c9",300,235,80],["#7a9db4",60,240,80],["#152a3d",180,70,80]], s: .38 },
+    snow: { d: ["#24415a","#1b3349","#2f5069","#28485f"], b: [["#668aa2",300,235,80],["#5a7d95",60,240,80],["#152a3d",180,70,80]], s: .38 },
     fog: { d: ["#2f434b","#26383f","#364a52","#2c4048"], b: [["#4d646b",60,225,90],["#1d3038",250,80,70],["#526a71",320,235,70]], s: .3 },
     wind: { d: ["#1f4450","#17333f","#2a5460","#1d3f4b"], b: [["#5f8f94",70,225,80],["#123039",200,70,80],["#7da3a2",320,225,60]], s: .38 },
     cloudy: { d: ["#223846","#1a2c39","#2b4352","#203542"], b: [["#7890a0",80,232,60],["#8ea5b2",150,244,50],["#647f8f",260,225,65],["#10202b",190,60,80],["#7d96a4",330,240,50]], s: .36 },
@@ -54,7 +54,9 @@ window.VitalArcGlass = (() => {
     const w = Math.round(box.width), h = Math.round(box.height);
     const hit = (x, y, r) => rects.some(q => x > q[0] - r - 3 && x < q[2] + r + 3 && y > q[1] - r - 2 && y < q[3] + r + 2)
       || circles.some(q => Math.hypot(x - q[0], y - q[1]) < q[2] + r + 3);
-    return { w, h, rects, circles, hit };
+    // Yazıların altında kalan boşluk: Sade panelde 0'a yaklaşır, alttaki parlak öğeler o oranda geri çekilir.
+    const low = Math.max(0, ...rects.map(q => q[3]));
+    return { w, h, rects, circles, hit, open: Math.max(0, Math.min(1, (h - low - 12) / 44)) };
   }
 
   function layer(w, h, scale) {
@@ -154,7 +156,7 @@ window.VitalArcGlass = (() => {
   }
 
   function frost(x, m, light) {
-    const ink = light ? "74,120,152" : "232,245,255", W = m.w, H = m.h;
+    const ink = light ? "74,120,152" : "232,245,255", W = m.w, H = m.h, bank = .3 + .7 * m.open;
     const branch = (px, py, turn, len, width, depth) => {
       if (len < 2) return;
       const n = Math.max(3, len / 3 | 0);
@@ -174,18 +176,18 @@ window.VitalArcGlass = (() => {
     }
     x.lineCap = "round";
     for (let i = 0; i < 15; i++) {
-      branch(-3, rr(H - 54, H + 2), rr(-1.25, -.1), rr(34, 74), 1, 2);
-      branch(W + 3, rr(H - 60, H + 2), rr(-3.05, -1.9), rr(34, 78), 1, 2);
+      branch(-3, rr(H - 54, H + 2), rr(-1.25, -.1), rr(34, 74) * (.55 + .45 * m.open), 1, 2);
+      branch(W + 3, rr(H - 60, H + 2), rr(-3.05, -1.9), rr(34, 78) * (.55 + .45 * m.open), 1, 2);
     }
     // Alt kenarda biriken yumuşak kar
     for (const [up, alpha] of [[9, .16], [6, .3], [3, .5], [0, .9]]) {
-      const y = H - 1 - up;
+      const y = H - 1 - up * bank;
       x.fillStyle = light ? `rgba(255,255,255,${alpha})` : `rgba(212,228,239,${alpha})`;
       x.beginPath();
-      x.moveTo(0, H); x.lineTo(0, y - 12);
-      x.bezierCurveTo(W * .14, y - 20, W * .25, y + 2, W * .41, y - 4);
-      x.bezierCurveTo(W * .57, y - 9, W * .68, y + 2, W * .82, y - 9);
-      x.bezierCurveTo(W * .93, y - 19, W, y - 15, W, y - 12);
+      x.moveTo(0, H); x.lineTo(0, y - 12 * bank);
+      x.bezierCurveTo(W * .14, y - 20 * bank, W * .25, y + 2, W * .41, y - 4 * bank);
+      x.bezierCurveTo(W * .57, y - 9 * bank, W * .68, y + 2, W * .82, y - 9 * bank);
+      x.bezierCurveTo(W * .93, y - 19 * bank, W, y - 15 * bank, W, y - 12 * bank);
       x.lineTo(W, H); x.fill();
     }
   }
@@ -195,7 +197,7 @@ window.VitalArcGlass = (() => {
     const g = f.createLinearGradient(0, 0, 0, m.h);
     g.addColorStop(0, `rgba(${tone},.08)`);
     g.addColorStop(.74, `rgba(${tone},${light ? .3 : .13})`);
-    g.addColorStop(1, `rgba(${tone},${light ? .8 : .5})`);
+    g.addColorStop(1, `rgba(${tone},${(light ? .8 : .5) * (.3 + .7 * m.open)})`);
     f.fillStyle = g;
     f.fillRect(0, 0, m.w, m.h);
     f.globalCompositeOperation = "destination-out";
@@ -241,9 +243,9 @@ window.VitalArcGlass = (() => {
   }
 
   function sunlight(x, p, m, sx, light, phase) {
-    const cx = 322 * sx, cy = m.h - 14, tint = SUN_TINT[phase] || p.sun[0];
+    const cx = 322 * sx, cy = m.h - 14 + (1 - m.open) * 44, tint = SUN_TINT[phase] || p.sun[0];
     glow(x, cx, cy, 74 * sx, tint, light ? .75 : .6);
-    glow(x, cx, cy, 34, p.sun[1], .9);
+    glow(x, cx, cy, 34, p.sun[1], .9 * m.open);
     x.save();
     x.transform(1, 0, -.72, 1, m.h * .72, 0);
     for (const [at, width, alpha] of [[.3, 54, 1], [.5, 24, .7]]) {
@@ -264,8 +266,9 @@ window.VitalArcGlass = (() => {
       x.beginPath(); x.arc(cx, cy, rr(.4, 1.1), 0, 7); x.fill();
     }
     x.globalAlpha = 1;
-    const cx = 330 * sx, cy = m.h - 24;
-    if (m.hit(cx, cy, 10)) return;
+    const spot = [[330 * sx, m.h - 24], [m.w * .5, 30], [m.w * .62, 74]].find(q => !m.hit(q[0], q[1], 12));
+    if (!spot) return;
+    const [cx, cy] = spot;
     glow(x, cx, cy, 34, "#b9ccff", .5);
     x.fillStyle = "#eef2fd";
     x.beginPath(); x.arc(cx, cy, 10, 0, 7); x.fill();
@@ -291,7 +294,7 @@ window.VitalArcGlass = (() => {
     const veil = x.createLinearGradient(0, 0, 0, m.h), tone = light ? "244,249,251" : "8,18,26";
     veil.addColorStop(0, `rgba(${tone},${p.s + .22})`);
     veil.addColorStop(.72, `rgba(${tone},${p.s})`);
-    veil.addColorStop(1, `rgba(${tone},.02)`);
+    veil.addColorStop(1, `rgba(${tone},${m.open * .02 + (1 - m.open) * (p.s + .12)})`);
     x.fillStyle = veil;
     x.fillRect(0, 0, m.w, m.h);
     if (kind === "rain" || kind === "nrain") drops(x, src, m, light, amount, 0, 5.4);
