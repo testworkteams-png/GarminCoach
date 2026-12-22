@@ -2333,10 +2333,11 @@ function computeImmunityRadar(bios, acts, settings) {
     latest?.raw_payload?.telemetry_extra?.bb_during_sleep ??
     (latest.body_battery_charged != null ? Number(latest.body_battery_charged) : null);
 
-  // 7-day sleep debt — sabit 7,5 sa: sunucudaki radarla aynı sağlık ölçütü, kişisel hedef değil.
+  // 7-day sleep debt — hedef doğrudan ayardan okunur: getUserGoals() toparlanma günü için bu radarı çağırır.
+  const sleepGoalH = Number(settings?.goals?.sleep_target_hours) || 7.5;
   const sleep7 = list.slice(0, 7).filter((d) => Number(d?.sleep_seconds || 0) > 0);
   const sleepDebtH = sleep7.length
-    ? Math.max(0, sleep7.reduce((sum, d) => sum + (7.5 - Number(d.sleep_seconds) / 3600), 0))
+    ? Math.max(0, sleep7.reduce((sum, d) => sum + (sleepGoalH - Number(d.sleep_seconds) / 3600), 0))
     : 0;
 
   const cycleInfo = window.GarminCycle?.getActivePhase?.() || null;
@@ -8096,7 +8097,7 @@ window.__vaRecoveryReason = (row) => getRecoveryReason(row, false);
 function getTodayRecovery() {
   const row = state.biometrics?.[0];
   if (!row || row.log_date !== getIstanbulTodayIso()) return null;
-  const key = `${row.log_date}|${row.readiness_score}|${row.sleep_seconds}|${state.biometrics.length}|${state.activities?.length || 0}`;
+  const key = `${row.log_date}|${row.readiness_score}|${row.sleep_seconds}|${state.biometrics.length}|${state.activities?.length || 0}|${state.settings?.goals?.sleep_target_hours || ""}`;
   if (state._recoveryCache?.key !== key) state._recoveryCache = { key, val: getRecoveryReason(row, true) };
   return state._recoveryCache.val;
 }

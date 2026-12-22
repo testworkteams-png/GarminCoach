@@ -183,6 +183,12 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
             check(document.querySelector('[data-ufuk-ring="sleep"]').textContent.includes("Hedef " + text + " sa"), "v516 uyku halkası hedefi " + text);
             check(sleepWeekHtml([stepRow], "").includes(">" + text + "</em>"), "v516 haftalık uyku çizgisi " + text);
           }
+          const nights = Array.from({ length: 7 }, (_, i) => ({ ...stepRow, log_date: shiftIsoDate(getIstanbulTodayIso(), -i), sleep_seconds: 7.5 * 3600 }));
+          const debt = (goals) => computeImmunityRadar(nights, [], { ...state.settings, goals }).sleepDebtH;
+          check(debt({}) === 0 && debt({ sleep_target_hours: 8 }) === 3.5 && debt({ sleep_target_hours: 7 }) === 0, "v518 radar uyku borcu hedefi izler " + debt({ sleep_target_hours: 8 }));
+          state.settings.goals = { smart: true, sleep_target_hours: 9 };
+          state._recoveryCache = null;
+          check(getUserGoals().sleepH === 9, "v518 akıllı hedef ve radar döngüye girmez");
           state.settings.goals = { active_week_min: 300 };
           check(getUserGoals().activeMin === 300 && getUserGoals().sleepH === 7.5, "v516 hedef varsayılanları");
         } finally { [stepRow.sleep_seconds, stepRow.sleep_score, state.settings.home_layout] = sleepWas; }
