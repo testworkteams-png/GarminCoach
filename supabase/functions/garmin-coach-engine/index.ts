@@ -3152,6 +3152,29 @@ function yerelGunlukYorumOlustur(bio: any, weather: any, flags: any[], ist: Ista
   };
 }
 
+// web v533 — Sabah yorumundaki yapılandırılmış plan ("Bugünün hedefi"). Yalnız biçim burada denetlenir; süre ve tür sınırlarını
+// uygulama kendi kurallarıyla uygular (today-steps.js). Geçersiz plan düşer, uygulama kurallı hedefi kullanır.
+const DAY_PLAN_KINDS = ["rest", "easy", "walk", "run", "bike", "swim", "strength", "yoga", "row"];
+function cleanDayPlan(raw: any): { kind: string; minutes: number; why: string } | null {
+  const kind = String(raw?.kind || "").trim().toLowerCase();
+  const why = typeof raw?.why === "string" ? raw.why.replace(/\s+/g, " ").trim() : "";
+  const minutes = Number(raw?.minutes);
+  if (!DAY_PLAN_KINDS.includes(kind) || !why || why.length > 140) return null;
+  if (kind === "rest") return { kind, minutes: 0, why };
+  if (!Number.isFinite(minutes) || minutes < 10) return null;
+  return { kind, minutes: Math.min(60, Math.round(minutes / 5) * 5), why };
+}
+
+// Son antrenmanlar (gün önce, tür, dakika, ortalama nabız): süre kişinin gerçekte yaptığına göre seçilsin.
+function recentWorkoutsForPlan(acts: any[], todayIso: string) {
+  return (acts || []).filter((a: any) => a?.start_time_local && Number(a.duration_seconds) > 0).map((a: any) => ({
+    days_ago: Math.round((Date.parse(todayIso) - Date.parse(new Date(Date.parse(a.start_time_local) + 3 * 3600000).toISOString().slice(0, 10))) / 86400000),
+    type: a.activity_type,
+    min: Math.round(Number(a.duration_seconds) / 60),
+    avg_hr: a.avg_hr ?? null,
+  }));
+}
+
 function yerelHaftalikProgramOlustur(forecast7d: any[], avgReadiness: number) {
   const days = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
   return days.map((day, idx) => {
@@ -5004,10 +5027,12 @@ async function runDailyAnalysisForUser(
 Profil & Bağlam: ${athletePromptCtx}.
 Bugün (${ist.dateStr}): Hazırlık ${readiness}/100, Maks Enerji ${bio.body_battery_max ?? "--"}/100, Uyku ${bio.sleep_score ?? "--"}/100, Gece Toparlanması ${bio.hrv_nightly_avg ?? "--"} puan, Dinlenik Nabız ${bio.rhr ?? "--"} atım/dk.
 Derin Bağlam: ${JSON.stringify(deepContext)}.
+Son antrenmanlar: ${JSON.stringify(recentWorkoutsForPlan(ctxActs || [], ist.dateStr))}. Haftalık aktif hedef: ${Number(activeSettings?.goals?.active_week_min) || 150} dk.
 Akşam hava penceresi (${eveningWeather.city}): ${eveningWeather.temp_c}°C, Hava Kalitesi ${eveningWeather.aqi_max} (${eveningWeather.dial_level}), gün batımı ${eveningWeather.sunset}, kıyafet: ${eveningWeather.clothing_advice}.
 Uyarılar: ${JSON.stringify(redFlags)}.
 Kurallar (v388 — sabah raporu tek bakışta okunmalı): headline en fazla 60 karakter ve bugünün kararını söylesin. morning_coach_note en fazla 2 cümle, nedenini anlatsın. strength_prescription ve evening_walk_plan en fazla 2'şer cümle; kişinin son antrenmanlarına dayan, veride olmayan ağırlık, saat veya program uydurma. actions: bugün yapılacak en fazla 3 madde, her biri en fazla 70 karakter, emir kipinde. Aynı kökten gelen uyarıları (nabız, HRV, solunum, uyku stresi) tek sorun olarak ele al, tek tek sayma.
-JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "...", "strength_prescription": "...", "evening_walk_plan": "...", "actions": ["...", "..."]}`;
+plan: bugünün tek ana hedefi. kind şunlardan biri: rest, easy (hafif antrenman), walk, run, bike, swim, strength, yoga, row. Kişinin sevdiği ve son haftalarda yaptığı türlerden seç; dün yapılan ağır antrenmanı bugün tekrarlama. Hazırlık 55'in altındaysa ya da ciddi uyarı varsa rest; 55–69 arasında easy, walk ya da yoga ve en fazla 20 dakika. minutes: 10–60, 5'in katı, son antrenmanlarının alışılmış süresine yakın ve rahat ulaşılabilir; rest için 0. why: neden bugün bunun seçildiğini kişinin verisine dayanarak söyleyen tek cümle, en fazla 90 karakter, dakika yazma, suçlama ya da baskı yok. Diğer alanlar planla çelişmesin.
+JSON döndür (başka metin ekleme): {"plan": {"kind": "...", "minutes": 0, "why": "..."}, "headline": "...", "morning_coach_note": "...", "strength_prescription": "...", "evening_walk_plan": "...", "actions": ["...", "..."]}`;
 
     const canDailyAi = hasPlanTier(resolveEffectiveTier(activeSettings, userId), "plus");
     let aiResult: any = null;
@@ -5018,7 +5043,7 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
         userId,
         { aiConfig, prevAiError: integration?.ai_last_error || null },
         prompt,
-        { temperature: 0.25, maxOutputTokens: 1100, feature: "daily_coach" }
+        { temperature: 0.25, maxOutputTokens: 1300, feature: "daily_coach" }
       );
       if (aiRes.ok && aiRes.data) {
         aiResult = { ...aiRes.data, model_used: aiRes.modelUsed };
@@ -5027,6 +5052,8 @@ JSON döndür (başka metin ekleme): {"headline": "...", "morning_coach_note": "
           ? aiResult.actions.filter((x: unknown) => typeof x === "string" && x.trim()).slice(0, 3).map((x: string) => x.trim().slice(0, 90))
           : [];
         if (acts.length) aiResult.actions = acts; else delete aiResult.actions;
+        const dayPlan = cleanDayPlan(aiResult.plan);
+        if (dayPlan) aiResult.plan = dayPlan; else delete aiResult.plan;
       } else if (aiConfig.isPersonal) {
         aiWarning = aiRes.errorMessage || "Kişisel YZ anahtarınız yanıt vermedi.";
       }

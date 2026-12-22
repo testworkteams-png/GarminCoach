@@ -8277,7 +8277,9 @@ window.getTodayStepsData = () => {
   return {
     today,
     // v531 — sabah raporu hazır mı (gece verisi kesinleşti), uyku satırı ve bu haftaki hareketli gün sayısı
-    briefed: Boolean(bio?.log_date === today && bio?.ai_daily_brief?.headline),
+    // (YZ yanıt vermeyip yeniden denenecekse beklenir); aiPlan: aynı raporun önerdiği hedef { kind, minutes, why }
+    briefed: Boolean(bio?.log_date === today && bio?.ai_daily_brief?.headline && !bio.ai_daily_brief.ai_retry_at),
+    aiPlan: (bio?.log_date === today && bio?.ai_daily_brief?.plan) || null,
     sleep: sleep && { ...sleep, lastH: bio?.log_date === today ? Number(bio.sleep_seconds || 0) / 3600 : 0, fmt: (h) => sleepDurShort(h * 3600) },
     weekDays: Object.keys(dayMin).filter((d) => d >= getMondayOfWeekIso(today) && d <= today).length,
     readiness: bio?.log_date === today && bio?.readiness_score != null ? Number(bio.readiness_score) : null,

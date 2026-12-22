@@ -125,12 +125,28 @@
     return { goal, title: rot ? `${rot.title} · ${goal} dk` : `${goal} dk ${noun}`, why, walk: beginner };
   }
 
+  // v533 — Sabah raporundaki YZ hedefi, kuralların sınırı içinde: dinlenme gününü değiştiremez, süreyi uzatamaz; kolay günde ve
+  // yeni başlayanda yalnız hafif türler. Sınır dışı ya da eksik öneride kurallı hedef kalır.
+  function withAi(D, rule) {
+    const p = D.aiPlan;
+    if (!p || !rule.goal || typeof p.why !== "string" || !p.why) return rule;
+    if (p.kind === "rest") return { goal: 0, title: "Dinlen", why: p.why, walk: false };
+    const NAMES = { easy: "hafif antrenman", walk: "tempolu yürüyüş", run: "koşu", bike: "bisiklet", swim: "yüzme", strength: "ağırlık antrenmanı", yoga: "yoga / pilates", row: "kürek" };
+    const light = rule.walk ? ["walk", "yoga"] : D.readiness != null && D.readiness < 70 ? ["easy", "walk", "yoga"] : null;
+    if (!Object.hasOwn(NAMES, p.kind) || (light && !light.includes(p.kind)) || !(p.minutes >= 10)) return rule;
+    const goal = Math.min(rule.goal, round5(p.minutes));
+    const rot = p.kind === "strength" ? D.wk?.bestRot : null;
+    const noun = p.kind === "walk" && light ? "kolay yürüyüş" : NAMES[p.kind];
+    return { goal, title: rot ? `${rot.title} · ${goal} dk` : `${goal} dk ${noun}`, why: p.why, walk: p.kind === "walk" };
+  }
+
   // Sabah sabitlenen hedef: gece verisi kesinleşince (sabah raporu hazır ya da saat 10), veri gelmediyse 12'de, antrenman
   // başladıysa hemen. Sonra yalnız daha hafif bir hedefle değişir; gün içinde büyümez.
   function dayGoal(D, hour) {
     const lock = getLock(D);
-    const fresh = suggestGoal(D);
-    if (lock && lock.goal <= fresh.goal) return lock;
+    const rule = suggestGoal(D);
+    if (lock && lock.goal <= rule.goal) return lock;
+    const fresh = lock ? rule : withAi(D, rule); // sabitlendikten sonra yalnız kurallar hafifletir
     const settled = (D.readiness != null && (D.briefed || hour >= 10)) || hour >= 12 || D.activityMinToday > 0;
     return lock || settled ? setLock(D, fresh) : fresh;
   }
