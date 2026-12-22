@@ -293,8 +293,8 @@ window.VitalArcGlass = (() => {
     if (kind === "clear") sunlight(x, p, m, sx, light, phase);
     const veil = x.createLinearGradient(0, 0, 0, m.h), tone = light ? "244,249,251" : "8,18,26";
     veil.addColorStop(0, `rgba(${tone},${p.s + .22})`);
-    veil.addColorStop(.72, `rgba(${tone},${p.s})`);
-    veil.addColorStop(1, `rgba(${tone},${m.open * .02 + (1 - m.open) * (p.s + .12)})`);
+    veil.addColorStop(.72, `rgba(${tone},${p.s + (1 - m.open) * .12})`);
+    veil.addColorStop(1, `rgba(${tone},${m.open * .02 + (1 - m.open) * (p.s + .24)})`);
     x.fillStyle = veil;
     x.fillRect(0, 0, m.w, m.h);
     if (kind === "rain" || kind === "nrain") drops(x, src, m, light, amount, 0, 5.4);
