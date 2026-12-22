@@ -44,7 +44,7 @@ const fs = require("node:fs");
           }
           if (name==="challenge_leaderboard") {
             f.board++;
-            data=[0,1,2,3,4,5].map(i=>({member_ref:"r"+i,display_name:"Diğer"+i,device:"Saat",steps:100-i,
+            data=[0,1,2,3,4,5].map(i=>({member_ref:"r"+i,display_name:"Diğer"+i,device:"Saat",steps:f.steps?.[i] ?? 100-i,
               is_me:i===0,week_start:start,week_end:shiftIsoDate(start,6)}));
           }
           if (name==="challenge_member_days") data=Array.from({length:7},(_,i)=>({day_date:shiftIsoDate(start,i),day_steps:i?0:100}));
@@ -92,7 +92,22 @@ const fs = require("node:fs");
             check(document.documentElement.scrollWidth<=innerWidth,"Taşma "+action);
           };
           const f = window.fixture;
-          Object.assign(f,{joined:false,win:true,eligible:false,board:0,entered:0,mode:"most_steps",ended:false,skipped:false,owner:true,starts:0,auto_renew:false,rematch_requested_today:false,round_status:null,rematchReqs:0,autoToggles:0});
+          // Pistteki etiketler listeyle aynı sırada ve başlangıç çizgisinin önünde olmalı.
+          const checkOrder = msg => {
+            const mid = q(".ch-track-mid"), len = mid.getTotalLength(), inv = mid.getScreenCTM().inverse();
+            const at = [...document.querySelectorAll("#ch-root .ch-row")].map(row=>{
+              const c = document.querySelector(`#ch-root .ch-dot[data-ref="${row.dataset.chRef}"] circle`);
+              const pt = new DOMPoint(0,0).matrixTransform(c.getScreenCTM()).matrixTransform(inv);
+              let best = 0, dist = Infinity;
+              for (let d=0;d<len;d++) {
+                const m = mid.getPointAtLength(d), h = Math.hypot(m.x-pt.x,m.y-pt.y);
+                if (h<dist) { dist = h; best = d; }
+              }
+              return best;
+            });
+            check(at.length===6 && at.every((v,i)=>!i || v<at[i-1]),msg+" "+at.join());
+          };
+          Object.assign(f,{steps:null,joined:false,win:true,eligible:false,board:0,entered:0,mode:"most_steps",ended:false,skipped:false,owner:true,starts:0,auto_renew:false,rematch_requested_today:false,round_status:null,rematchReqs:0,autoToggles:0});
           VitalArcChallenge.open();
           await tick();
           q("#ch-new-name").value="Deneme";
@@ -110,6 +125,7 @@ const fs = require("node:fs");
           check(f.entered===1 && f.board===1 && state.settings.notif_prefs.challenge===false,"Katılım ve tercih");
           const dots = [...document.querySelectorAll("#ch-root .ch-dot circle")].map(c=>c.getBoundingClientRect());
           check(dots.length===6 && dots.every((a,i)=>dots.slice(i+1).every(b=>Math.hypot(a.x-b.x,a.y-b.y)>a.width)),"Yakın pist işaretleri");
+          checkOrder("Tur başında pist sırası");
           check(q(".ch-status-pill.is-live") && q(".ch-track-trail") && q(".ch-track-flag") && q(".ch-dot.is-lead"),"v452 aktif durum rozeti, pist izi, bayrak ve lider halkası");
           check(!q(".ch-legend"),"Pistte tekrarlı kişi listesi olmamalı");
           check(q(".fc-bar") && q(".fc-pill[data-ch-act=result]") && q(".fc-stats"),"Kompakt özet şeridi ve kürsü hap düğmesi");
@@ -132,8 +148,10 @@ const fs = require("node:fs");
           const monday = getMondayOfWeekIso(getIstanbulTodayIso());
           state.biometrics = [{log_date:shiftIsoDate(monday,-14),steps:0},{log_date:monday,steps:9000}];
           f.win=false;
+          f.steps=[27800,25500,24400,24200,23500,21300];
           VitalArcChallenge.open();
-          await tick();
+          await waitFor(()=>q(".ch-steps")?.textContent.includes("27"),"Pist verisi");
+          checkOrder("Tur ortasında pist sırası");
           check(q(".ufuk-ch-hero-track") && q(".ufuk-ch-prog"), "Horizon oval pist ve ilerleme bandı");
           check(document.documentElement.scrollWidth <= innerWidth, "Horizon oval pist taşma");
           await press("result");

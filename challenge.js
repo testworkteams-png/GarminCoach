@@ -499,7 +499,17 @@
     if (meIdx >= 5) shown = rows.slice(0, 5).concat(rows[meIdx]);
     else if (rows.length > 5) shown = rows.slice(0, 6);
     const last = [-1, -1, -1]; // her şeritteki son noktanın konumu (oran)
-    const placed = [];
+    // v486 — Etiketler sıralamayı bozmadan ayrılır: geridekiler geriye kayar, başlangıç çizgisine sığmazsa öndekiler ileri itilir.
+    const GAP = 0.036;
+    const spots = [];
+    shown.forEach((r, i) => {
+      const f = Math.max(0, Math.min(0.95, (Number(r.steps) || 0) / lap));
+      spots.push(i ? Math.min(f, spots[i - 1] - GAP) : f);
+    });
+    for (let i = spots.length - 1, min = 0; i >= 0; i--) {
+      spots[i] = Math.max(spots[i], min);
+      min = spots[i] + GAP;
+    }
     const firstCounts = new Map();
     for (const x of shown) {
       if (x.is_me) continue;
@@ -508,21 +518,20 @@
     }
     const leadRef = rows.length > 1 && Number(rows[0]?.steps) > 0 ? rows[0].member_ref : null;
     const dots = shown
-      .map((r) => {
+      .map((r, i) => {
         const f = Math.max(0, Math.min(0.95, (Number(r.steps) || 0) / lap));
         let lane = 0;
         while (lane < 2 && last[lane] >= 0 && last[lane] - f < 0.04) lane += 1;
         last[lane] = f;
         let offset = "";
         lane = 0;
-        const [x,y] = lanePoint(f);
-        // Gerçek konum sabit kalır. Yalnız yakın etiketleri pist boyunca ayır.
-        for (const shift of [0,-1,1,-2,2,-3,3,-4,4,-5,5]) {
-          const [u,v] = lanePoint(f+shift*0.036);
-          if (placed.some(([a,b])=>Math.hypot(u-a,v-b)<25)) continue;
-          placed.push([u,v]);
-          if (shift) offset = `<line x2="${u-x}" y2="${v-y}" stroke="currentColor" stroke-opacity=".45" stroke-width="1.5"/><g transform="translate(${u-x} ${v-y})">`;
-          break;
+        // Gerçek konum sabit kalır. Yalnız yakın etiketler pist boyunca ayrılır.
+        if (Math.abs(spots[i] - f) > 1e-6) {
+          const [x,y] = lanePoint(f);
+          const [u,v] = lanePoint(spots[i]);
+          // İleri itilenin çizgisi arkadakilerin harflerini keseceği için çizilmez.
+          const line = spots[i] < f ? `<line x2="${u-x}" y2="${v-y}" stroke="currentColor" stroke-opacity=".45" stroke-width="1.5"/>` : "";
+          offset = `${line}<g transform="translate(${u-x} ${v-y})">`;
         }
         const rawName = String(r.display_name || "?").trim();
         const ch1 = rawName.charAt(0).toLocaleUpperCase("tr-TR") || "?";
