@@ -298,6 +298,7 @@
       const input = document.getElementById("me-settings-search");
       input.value = t.textContent;
       renderSearch(input.value);
+      input.blur();
       return;
     }
     const hit = t.closest("[data-me-hit]");
@@ -338,6 +339,9 @@
     fbSync();
     fbStatus.textContent = msg;
   });
+
+  // Dokunuş arama kutusunun odağını bozmasın; yoksa kısayollar tıklama gelmeden gizlenir.
+  document.getElementById("fresh-needs").addEventListener("mousedown", (ev) => ev.preventDefault());
 
   document.addEventListener("input", (ev) => {
     if (ev.target?.id === "me-settings-search") renderSearch(ev.target.value);

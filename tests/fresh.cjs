@@ -547,6 +547,11 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
     await page.locator("#fresh-search-back").waitFor({ state: "visible", timeout: 3000 });
     await page.locator("#fresh-search-back").click();
     assert.equal(await page.locator("#me-settings-search").inputValue(), "Temayı değiştir");
+    // Gerçek dokunuş: kutu odağı kaybederken kısayollar kapanmamalı.
+    await page.locator("#me-settings-search").fill("");
+    await page.locator("#me-settings-search").click();
+    await page.locator("#fresh-needs button").first().click({ timeout: 3000 });
+    assert.equal(await page.locator("#me-settings-search").inputValue(), "Temayı değiştir");
     await page.waitForFunction(() => {
       const hit = document.querySelector("[data-me-hit]")?.getBoundingClientRect();
       return hit && hit.top > 0 && hit.bottom < document.querySelector(".mobile-nav").getBoundingClientRect().top;

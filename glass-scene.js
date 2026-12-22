@@ -39,7 +39,7 @@ window.VitalArcGlass = (() => {
     agustos30: { sign: ["victory", 2.3], put: [["ember", 8]], ink: WARM },
     nisan23: { sign: ["kite", 2.2], put: [["balloon", 4], ["paper", 20]], ink: SOFT },
     mayis19: { sign: ["ship", 2.3], put: [["ember", 8]], ink: WARM },
-    ramazan: { sign: ["mosque", 2], put: [["lamp", 7]], ink: WARM },
+    ramazan: { sign: ["mosque", 2.1], put: [["lamp", 7]], ink: WARM },
     kurban: { sign: ["ram", 1.8], put: [["lamp", 5]], ink: WARM },
     yilbasi: { string: true, put: [["lamp", 18]], twigs: true, ink: WARM },
     dogum_gunu: { put: [["burst", 3], ["lamp", 5]], ink: SOFT },
@@ -400,68 +400,70 @@ window.VitalArcGlass = (() => {
     x.fill();
   }
 
-  // Her sahne 1 birim yüksek kutuda ince çizgidir; sol alt köşe (0,0), yukarı eksi, w kutunun eni. ink ana çizgi, warm tek vurgu.
+  // Her sahne 1 birim yüksek kutuda ince çizgidir; sol alt köşe (0,0), yukarı eksi, w kutunun eni. ink ana çizgi, warm tek vurgu. s sahne saati (sn); s alan sahneler hafifçe kıpırdar, almayanlar (koç, 10 Kasım) hep durur.
   const SIGNS = {
     // 29 Ekim: dalgalanan bayrak
-    flag(x, w, { ink, red, halo }) {
-      const top = t => -.9 + Math.sin(t * 6.4 + .4) * .05 * (.3 + t), edge = [];
+    flag(x, w, { ink, red, halo }, s) {
+      const top = (t, at = s) => -.9 + Math.sin(t * 6.4 + .4 - at * 1.5) * .05 * (.3 + t), edge = [];
       for (let t = 0; t <= 1.001; t += .05) edge.push(.2 + t * 1.25, top(t));
       for (let t = 1; t >= -.001; t -= .05) edge.push(.2 + t * 1.25, top(t) + .74);
       trace(x, edge);
       x.fillStyle = rgba(red, .6); x.fill();
       x.strokeStyle = red; x.stroke();
-      crescent(x, .66, -.52, .17, halo, true);
+      crescent(x, .66, -.52 + top(.37) - top(.37, 0), .17, halo, true);
       x.strokeStyle = ink; trace(x, [.2, 0, .2, -.96], false); x.stroke();
     },
     // 30 Ağustos: Kocatepe'de gün doğumu, tepede bayrak
-    victory(x, w, { ink, warm, red, halo }) {
+    victory(x, w, { ink, warm, red, halo }, s) {
       glow(x, w * .4, -.3, .5, warm, .3);
       x.strokeStyle = warm; x.beginPath(); x.arc(w * .4, -.3, .24, Math.PI * 1.04, -.12); x.stroke();
       x.strokeStyle = ink;
       x.beginPath(); x.moveTo(.05, -.08); x.bezierCurveTo(w * .2, -.12, w * .24, -.3, w * .4, -.3); x.bezierCurveTo(w * .52, -.3, w * .56, -.46, w * .68, -.46); x.bezierCurveTo(w * .8, -.46, w * .84, -.14, w - .05, -.08); x.stroke();
-      const px = w * .68, top = t => -.96 + Math.sin(t * 6.2 + .4) * .03 * (.3 + t), edge = [];
+      const px = w * .68, top = (t, at = s) => -.96 + Math.sin(t * 6.2 + .4 - at * 1.7) * .03 * (.3 + t), edge = [];
       for (let t = 0; t <= 1.001; t += .1) edge.push(px + t * .56, top(t));
       for (let t = 1; t >= -.001; t -= .1) edge.push(px + t * .56, top(t) + .37);
       trace(x, edge);
       x.fillStyle = rgba(red, .6); x.fill(); x.strokeStyle = red; x.stroke();
-      crescent(x, px + .21, -.77, .1, halo, true);
+      crescent(x, px + .21, -.77 + top(.37) - top(.37, 0), .1, halo, true);
       x.strokeStyle = ink; trace(x, [px, -.46, px, -.99], false); x.stroke();
     },
     // 23 Nisan: kuyruklu uçurtma
-    kite(x, w, { ink, warm }) {
-      const tail = [];
-      for (let t = 0; t <= 1; t += .04) tail.push(w * .67 - t * w * .58, -.2 + Math.sin(t * 7.2) * .1 + t * .06);
+    kite(x, w, { ink, warm }, s) {
+      const turn = .6 + Math.sin(s * .8) * .06, tx = w * .77 - .44 * Math.sin(turn), ty = -.55 + .44 * Math.cos(turn), tail = [];
+      for (let t = 0; t <= 1; t += .04) tail.push(tx - t * (tx - w * .09), ty + Math.sin(t * 7.2 - s * 1.2) * .1 * Math.min(1, t * 4) + t * .05);
       x.strokeStyle = ink; trace(x, tail, false); x.stroke();
       x.fillStyle = warm;
       for (const k of [12, 24, 36]) { x.beginPath(); x.arc(tail[k], tail[k + 1], .034, 0, 7); x.fill(); }
-      x.save(); x.translate(w * .77, -.55); x.rotate(.6);
+      x.save(); x.translate(w * .77, -.55); x.rotate(turn);
       trace(x, [0, -.4, .28, -.08, 0, .44, -.28, -.08]); x.fillStyle = rgba(warm, .16); x.fill(); x.stroke();
       trace(x, [0, -.4, 0, .44], false); x.stroke(); trace(x, [-.28, -.08, .28, -.08], false); x.stroke();
       x.restore();
     },
     // 19 Mayıs: Bandırma vapuru, arkasında doğan güneş
-    ship(x, w, { ink, warm }) {
+    ship(x, w, { ink, warm }, s) {
       glow(x, w * .68, -.26, .5, warm, .3);
       x.strokeStyle = warm; x.beginPath(); x.arc(w * .68, -.2, .28, Math.PI * 1.32, 0); x.stroke();
       x.strokeStyle = ink;
+      x.save(); x.translate(1.03, -.2 + Math.sin(s * 1.2) * .01); x.rotate(Math.sin(s * .9) * .025); x.translate(-1.03, .2);
       x.beginPath(); x.moveTo(.46, -.4); x.lineTo(1.6, -.4); x.quadraticCurveTo(1.56, -.26, 1.46, -.2); x.lineTo(.6, -.2); x.quadraticCurveTo(.5, -.28, .46, -.4); x.stroke();
       trace(x, [.76, -.4, .76, -.54, 1.28, -.54, 1.28, -.4], false); x.stroke();
       trace(x, [.94, -.54, .94, -.8, 1.08, -.8, 1.08, -.54], false); x.stroke();
       x.beginPath(); x.moveTo(1.0, -.9); x.quadraticCurveTo(.88, -.98, .76, -.92); x.stroke();
-      x.beginPath(); for (let t = 0; t <= 1; t += .02) x.lineTo(.12 + t * (w - .24), -.08 + Math.sin(t * 26) * .02); x.stroke();
+      x.restore();
+      x.beginPath(); for (let t = 0; t <= 1; t += .02) x.lineTo(.12 + t * (w - .24), -.08 + Math.sin(t * 26 + s * 1.1) * .02); x.stroke();
     },
     // Ramazan: iki minare arasında mahya ve hilal
-    mosque(x, w, { ink, warm }) {
-      const cx = w / 2;
+    mosque(x, w, { ink, warm }, s) {
+      const cx = w / 2 - .06;
       x.strokeStyle = ink;
       x.beginPath(); x.moveTo(cx - .46, -.04); x.lineTo(cx - .46, -.26); x.lineTo(cx - .3, -.26); x.bezierCurveTo(cx - .32, -.5, cx - .1, -.56, cx, -.64); x.bezierCurveTo(cx + .1, -.56, cx + .32, -.5, cx + .3, -.26); x.lineTo(cx + .46, -.26); x.lineTo(cx + .46, -.04); x.stroke();
       for (const q of [cx - .7, cx + .7]) { trace(x, [q - .035, -.04, q - .035, -.76, q, -.94, q + .035, -.76, q + .035, -.04], false); x.stroke(); }
       for (let i = 1; i < 10; i++) {
         const t = i / 10, px = cx - .7 + 1.4 * t, py = -.8 + .3 * t * (1 - t);
-        glow(x, px, py, .06, warm, .5);
+        glow(x, px, py, .06, warm, .45 + .25 * Math.sin(s * 1.3 + i * 1.9));
         x.fillStyle = warm; x.beginPath(); x.arc(px, py, .017, 0, 7); x.fill();
       }
-      crescent(x, w * .92, -.78, .1, warm);
+      crescent(x, w - .13, -.78, .1, warm);
     },
     // Kurban: kıvrık boynuzlu koç
     ram(x, w, { ink, warm }) {
@@ -476,11 +478,11 @@ window.VitalArcGlass = (() => {
       x.stroke();
     },
     // Cadılar Bayramı: uzaklaşan yarasalar
-    bats(x, w, { ink, warm }) {
+    bats(x, w, { ink, warm }, s) {
       glow(x, w * .4, -.45, .5, warm, .22);
       const line = x.lineWidth;
       for (const [px, py, k, turn] of [[.36, -.4, 1.35, -.12], [.7, -.74, .85, .16], [.86, -.3, .6, -.22]]) {
-        x.save(); x.translate(w * px, py); x.rotate(turn); x.scale(k, k);
+        x.save(); x.translate(w * px + Math.sin(s * .6 + px * 9) * .02, py + Math.sin(s * 1.1 + px * 9) * .025); x.rotate(turn); x.scale(k, k * (1 - .14 * Math.sin(s * (3 + px)) ** 2));
         x.lineWidth = line / k; x.strokeStyle = ink; x.fillStyle = rgba(ink, .14);
         x.beginPath(); x.moveTo(-.34, -.07); x.quadraticCurveTo(-.17, -.21, -.06, -.05); x.lineTo(-.045, -.12); x.lineTo(0, -.075); x.lineTo(.045, -.12); x.lineTo(.06, -.05); x.quadraticCurveTo(.17, -.21, .34, -.07); x.quadraticCurveTo(.21, -.06, .16, .06); x.quadraticCurveTo(.06, .01, 0, .13); x.quadraticCurveTo(-.06, .01, -.16, .06); x.quadraticCurveTo(-.21, -.06, -.34, -.07); x.closePath();
         x.fill(); x.stroke();
@@ -510,7 +512,7 @@ window.VitalArcGlass = (() => {
   };
 
   // Günün sahnesi camın içinden soluk seçilir, ışık dizisi odak dışı durur.
-  function festive(x, m, day, light, stage, scale) {
+  function festive(x, m, day, light) {
     const [c, g] = layer(m.w, m.h, .6);
     // Üst kenardan sarkan ışık dizisi: aralıkları ve sarkması düzensiz, yazıya yaklaşan ampul çizilmez.
     if (day.string) {
@@ -536,14 +538,16 @@ window.VitalArcGlass = (() => {
     x.imageSmoothingQuality = "high";
     x.drawImage(c, 0, 0, m.w, m.h);
     x.restore();
-    if (!stage) return;
+  }
+
+  function scene(x, day, light, stage, s) {
     x.save();
     x.translate(stage[0], stage[3]);
     x.scale(stage[3] - stage[1], stage[3] - stage[1]);
     x.lineJoin = x.lineCap = "round";
     x.lineWidth = 1.25 / (stage[3] - stage[1]);
     x.globalAlpha = light ? .62 : .6;
-    SIGNS[day.sign[0]](x, day.sign[1], light ? { ink: "#33535e", warm: "#b9781f", red: "#c2454e", halo: "#ffffff", mid: "#a3adb1", dark: "#2b3a40" } : { ink: "#e6eee9", warm: "#e8b266", red: "#e0666c", halo: "#e6eee9", mid: "#e6eee9", dark: "#121618" });
+    SIGNS[day.sign[0]](x, day.sign[1], light ? { ink: "#33535e", warm: "#b9781f", red: "#c2454e", halo: "#ffffff", mid: "#a3adb1", dark: "#2b3a40" } : { ink: "#e6eee9", warm: "#e8b266", red: "#e0666c", halo: "#e6eee9", mid: "#e6eee9", dark: "#121618" }, s);
     x.restore();
   }
 
@@ -786,7 +790,9 @@ window.VitalArcGlass = (() => {
     x.fillStyle = veil;
     x.fillRect(0, 0, m.w, m.h);
     garden(x, stage ? { ...m, rects: [...m.rects, stage] } : m, season, light, leafy * (light ? .9 : .8));
-    if (day) festive(x, stage ? open(m, stage) : m, day, light, stage, scale);
+    if (day) festive(x, stage ? open(m, stage) : m, day, light);
+    const moving = stage && SIGNS[day.sign[0]].length > 3;
+    if (stage && !moving) scene(x, day, light, stage, 0);
     if (kind === "rain" || kind === "nrain") drops(m, amount, 0, 5.4);
     else if (kind === "storm") drops(m, 1.4, .2, 6.2);
     else if (kind === "snow") { rime(x, m, light, 1); bank(x, m, light); }
@@ -811,7 +817,8 @@ window.VitalArcGlass = (() => {
     bare.width = c.width;
     bare.height = c.height;
     bare.getContext("2d").drawImage(c, 0, 0);
-    pane = { x, src, m: stage ? open(m, stage) : m, light, bare, scale, season, lean: kind === "storm" ? -.22 : 0 };
+    pane = { x, src, m: stage ? open(m, stage) : m, light, bare, scale, season, lean: kind === "storm" ? -.22 : 0, sign: moving && { day, stage, s: 0, wait: 0 } };
+    if (moving) scene(x, day, light, stage, 0);
     crowd = beads.length;
     heavy = beads.filter(b => b.r > 2.4).length;
     flecks.forEach(b => fleck(x, b, light, veiled(m, b)));
@@ -830,7 +837,7 @@ window.VitalArcGlass = (() => {
   function motion() {
     if (!canMove()) { clearTimeout(timer); timer = 0; halt(); return; }
     if (!timer) timer = setTimeout(slide, any(400, 2600) * (spec.kind === "fog" ? 2.2 : 1));
-    if (!loop && (runners.length || growing.length || flecks.length)) wake();
+    if (!loop && (runners.length || growing.length || flecks.length || pane.sign)) wake();
   }
 
   function slide() {
@@ -908,8 +915,15 @@ window.VitalArcGlass = (() => {
       return alive;
     });
     drift(now / 1000, dt / 1000, dirty);
+    // Sahne yavaştır; saniyede 15 kare yeter.
+    const { sign } = pane;
+    if (sign && (sign.wait += dt) >= 62) {
+      sign.s += sign.wait / 1000;
+      sign.wait = 0;
+      dirty.push([sign.stage[0] - 3, sign.stage[1] - 3, sign.stage[2] + 3, sign.stage[3] + 3]);
+    }
     repaint(dirty);
-    if (runners.length || growing.length || flecks.length) loop = requestAnimationFrame(tick);
+    if (runners.length || growing.length || flecks.length || pane.sign) loop = requestAnimationFrame(tick);
   }
 
   // Esinti hiç aynı tekrar etmez: durgunluk ve ani hamleler üst üste binen yavaş dalgalardan doğar.
@@ -1048,7 +1062,7 @@ window.VitalArcGlass = (() => {
   }
 
   function repaint(dirty) {
-    const { x, bare, scale, m, light } = pane, all = [...beads, ...growing, ...runners];
+    const { x, bare, scale, m, light, sign } = pane, all = [...beads, ...growing, ...runners];
     // Üst üste binen kutular birleşir, böylece komşu damla yarım silinmez.
     for (let i = 0; i < dirty.length; i++) for (let j = dirty.length; --j > i;) {
       const a = dirty[i], c = dirty[j];
@@ -1066,6 +1080,7 @@ window.VitalArcGlass = (() => {
       x.rect(l / scale, t / scale, w / scale, h / scale);
       x.clip();
       x.drawImage(bare, l, t, w, h, l / scale, t / scale, w / scale, h / scale);
+      if (sign) scene(x, sign.day, light, sign.stage, sign.s);
       for (const b of flecks) if (!(b.wait > 0) && b.x + b.r * 4 > q[0] && b.x - b.r * 4 < q[2] && b.y + b.r * 3 > q[1] && b.y - b.r * 3 < q[3]) fleck(x, b, light, b.a ?? veiled(m, b));
       for (const b of all) if (b.x + b.r * 2 > q[0] && b.x - b.r * 2 < q[2] && b.y + b.r * 2.6 > q[1] && b.y - b.r * 2.8 < q[3]) draw(b);
       x.restore();
