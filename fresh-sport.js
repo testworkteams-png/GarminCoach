@@ -201,7 +201,7 @@ window.VitalArcSport = (() => {
       const dayMin = minutes[i];
       const dots = dayActs.slice(0, 3).map(a => `<span class="fs-wk-dot" style="background:${getActivityTypeMeta(a.activity_type).color};"></span>`).join("");
       const cls = `fs-wk-day${d === today() ? " is-today" : ""}${dayActs.length ? " has-act" : ""}`;
-      return `<button type="button" class="${cls}" data-fs="day" data-val="${d}" aria-pressed="${selectedDay === d}" aria-label="${d} · ${dayMin} dk">
+      return `<button type="button" class="${cls}" data-fs="day" data-val="${d}" aria-pressed="${selectedDay === d}" aria-label="${fmtDateDmy(d)} · ${dayMin} dk">
         ${ufuk && peak > 0 ? `<span class="ufuk-duration" aria-hidden="true"><i style="height:${100 * dayMin / peak}%"></i></span>` : ""}
         <span class="fs-wk-dl">${dayNames[i]}</span>
         <span class="fs-wk-dots">${dots || '<span class="fs-wk-empty"></span>'}</span>

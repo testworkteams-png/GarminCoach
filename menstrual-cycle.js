@@ -871,7 +871,7 @@
       <div data-hc-perm="menstruation">${window.VitalArcHcDiag?.permRowHtml?.("menstruation") || ""}</div>
       ${renderHero(info)}
       <details class="fm-card" ${wrap.querySelector("[data-calendar][open]") ? "open" : ""} data-calendar><summary>Takvim ve günlük kayıt</summary>${renderCalendar(info)}${renderDaySheet(info)}</details>
-      <details class="fm-card"><summary>Geçmiş</summary>${renderLengthChart(info)}${_state.cycles.map(c => `<p>${esc(c.start_date)} · ${esc(c.end_date || "Bitiş girilmedi")}</p>`).join("")}</details>
+      <details class="fm-card"><summary>Geçmiş</summary>${renderLengthChart(info)}${_state.cycles.map(c => `<p>${esc(fmtDateDmy(c.start_date))} · ${esc(c.end_date ? fmtDateDmy(c.end_date) : "Bitiş girilmedi")}</p>`).join("")}</details>
       ${renderInsights(info)}
       ${renderSymptomPattern(info)}
       ${renderDoctorSummary(info)}

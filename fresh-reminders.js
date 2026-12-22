@@ -258,7 +258,7 @@ window.FreshReminders = (() => {
       if (at(day,time)>Date.now() && weighDay(day,p,measured,scale.weigh_in_interval_days || 3)) break;
     }
     field("next").textContent = !scale ? "Tartı verisi bekleniyor" : !on ? "Tartı hatırlatması kapalı" :
-      "Sıradaki tartı · "+day+" · "+time+(day>=shiftIsoDate(today(),14) ? " · 14 günlük planın dışında" : "");
+      "Sıradaki tartı · "+fmtDateDmy(day)+" · "+time+(day>=shiftIsoDate(today(),14) ? " · 14 günlük planın dışında" : "");
     const last = state.lastWaterAt || 0;
     const workout = state.activities?.find(a=>getIstanbulIsoForDate(a.start_time_local)===today());
     const left = movement(p.clock);

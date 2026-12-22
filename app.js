@@ -8969,7 +8969,7 @@ function renderArchiveNow() {
   const compare = [...stepPairs].map(([name,list]) => {
     const avg = list.reduce((n,r) => n + Number(r.a) - Number(r.b),0)/list.length;
     return `<details><summary>Adım · ${escapeHtml(name)} · ${list.length} ortak gün${list.length > 1 ? " · ortalama fark "+arNum(avg) : ""}</summary>
-      ${list.map(r => `<p>${escapeHtml(r.day)} · ${arNum(r.a)} / ${arNum(r.b)}</p>`).join("")}</details>`;
+      ${list.map(r => `<p>${escapeHtml(fmtDateDmy(r.day))} · ${arNum(r.a)} / ${arNum(r.b)}</p>`).join("")}</details>`;
   }).join("");
   const paired = days.filter(day => bioMap.get(day)?.manual && bioMap.get(day)?.original);
   const diffs = Object.entries(biometricFields).map(([key,id]) => {
@@ -8978,7 +8978,7 @@ function renderArchiveNow() {
     const label = document.querySelector('label[for="'+id+'"]').textContent;
     const mean = common.reduce((sum,b) => sum+b[key]-b.original[key],0)/common.length;
     return `<details><summary>${escapeHtml(label)} · ${common.length} ortak gün${common.length > 1 ? " · ortalama fark "+arNum(mean,1) : ""}</summary>${common.map(b =>
-      `<p>${escapeHtml(b.log_date)} · ${arNum(b.original[key])} → ${arNum(b[key])}</p>`).join("")}</details>`;
+      `<p>${escapeHtml(fmtDateDmy(b.log_date))} · ${arNum(b.original[key])} → ${arNum(b[key])}</p>`).join("")}</details>`;
   });
   document.getElementById("fm-sources").innerHTML = `Son ${AR_STATE.range} gün · yüklenen kayıtlar` +
     [...byMetric].map(([label,counts])=>`<div class="fh-row"><span>${label}</span><strong>${[...counts].map(([src,n])=>escapeHtml(src)+" · "+n+" gün").join(" / ")}</strong></div>`).join("")+
@@ -9495,7 +9495,7 @@ function renderSettings(force = false) {
       if (!groups.has(day)) groups.set(day,[]);
       groups.get(day).push(log);
     }
-    const timeline = [...groups].map(([day,list])=>`<details><summary>${escapeHtml(day)} · ${list.length} aktarım işlemi</summary>${list.map(l=>
+    const timeline = [...groups].map(([day,list])=>`<details><summary>${escapeHtml(fmtDateDmy(day))} · ${list.length} aktarım işlemi</summary>${list.map(l=>
       `<p>${escapeHtml(getIstanbulClockStr(l.created_at))} · ${escapeHtml(formatSyncJobLabel(l.job_type))} · ${escapeHtml(l.status)}</p>`).join("")}</details>`).join("");
     const scope = [["syncedDays","gün"],["syncedActivities","antrenman"],["syncedBody","tartı"],["syncedBp","tansiyon"]]
       .filter(([key])=>Number.isInteger(latest?.details?.[key])).map(([key,name])=>latest.details[key]+" "+name);

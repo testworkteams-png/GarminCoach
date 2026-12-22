@@ -719,10 +719,10 @@ window.VitalArcFresh = (() => {
       const stages = key === "sleep" ? [["Derin",row?.deep_sleep_seconds],["REM",row?.rem_sleep_seconds],["Hafif",row?.light_sleep_seconds]]
         .filter(([,v]) => Number.isFinite(v)).map(([name,v]) => `<p>${name} · ${format(v)}</p>`).join("") : "";
       metric.innerHTML = `<button type="button" class="btn" data-back>‹ Bugün</button>
-        <h2>${escapeHtml(label)}</h2><p>${dates[index]}</p><strong>${format(values[index])}</strong>
+        <h2>${escapeHtml(label)}</h2><p>${fmtDateDmy(dates[index])}</p><strong>${format(values[index])}</strong>
         <p>${values[index] == null ? "Veri bekleniyor" : "Kaynak · "+escapeHtml(source === "all" ? "Health Connect" : source || "Belirtilmemiş")}</p>
         ${field === "steps" && index === 6 ? `<p>Bugünkü hedef · ${arNum(getUserGoals().steps)} adım</p>` : ""}
-        <div class="fm-days">${dates.map((d,i) => `<button data-day="${i}" aria-pressed="${index === i}" aria-label="${d} · ${format(values[i])}">
+        <div class="fm-days">${dates.map((d,i) => `<button data-day="${i}" aria-pressed="${index === i}" aria-label="${fmtDateDmy(d)} · ${format(values[i])}">
           <i style="height:${values[i] == null ? 0 : Math.max(3,90*values[i]/Math.max(1,...values.filter(Number.isFinite)))}px"></i>${d.slice(-2)}</button>`).join("")}</div>
         ${key==="bb" ? renderBbBreakdown(row) : ""}
         <section class="fm-card">Önceki günler<p>${reference.length ? reference.length+" kayıtlı gün ortalaması · "+format(average) : "Karşılaştırma verisi yok"}${Number.isFinite(values[index]) && reference.length ? "<br>Fark · "+(delta<0?"−":delta>0?"+":"")+format(Math.abs(delta)) : ""}</p>${stages}</section>
