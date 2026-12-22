@@ -464,7 +464,8 @@ html[data-ufuk] #telemetry-ribbon:has(~ #tab-dashboard.active) #ufuk-context[ari
 html[data-ufuk] #telemetry-ribbon[data-glass]:has(~ #tab-dashboard.active):has(#ufuk-context[aria-expanded="false"]) { --sky-scrim: none; }
 html[data-ufuk] #telemetry-ribbon[data-glass]:has(~ #tab-dashboard.active):has(#ufuk-context[aria-expanded="false"])::before { background-image: none; }
 html[data-ufuk] #telemetry-ribbon[data-glass]:has(~ #tab-dashboard.active) #ufuk-context[aria-expanded="false"] { z-index: 2; }
-html[data-ufuk] #telemetry-ribbon[data-glass] #ufuk-horizon { position: static; }
+/* Şerit flex olduğundan z-index konumsuz kutuda da geçerlidir; auto olmazsa sahne tarih satırını örter. */
+html[data-ufuk] #telemetry-ribbon[data-glass] #ufuk-horizon { position: static; z-index: auto; }
 html[data-ufuk][data-theme="weather_sunny"] #telemetry-ribbon[data-glass="light"] {
   --sky: #d9e6ee; --sky-ink: #122834; --sky-accent: #0b6e68; --sky-shadow: none;
 }
@@ -473,7 +474,8 @@ html[data-ufuk][data-theme="weather_sunny"] #telemetry-ribbon[data-glass="light"
   width: 7px; height: 9px; border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%;
   background: linear-gradient(180deg, rgba(8, 30, 38, .55), rgba(150, 190, 190, .4) 50%, rgba(240, 252, 250, .95)); box-shadow: 0 1px 2px rgba(0, 0, 0, .3);
 }
-.glass-trail { width: 2px; border-radius: 2px; transform-origin: top; background: linear-gradient(180deg, transparent, rgba(225, 245, 242, .38)); }
+#ufuk-scene .glass-trail { position: absolute; inset: 0; fill: none; stroke: rgba(225, 245, 242, .15); stroke-linecap: round; stroke-linejoin: round; animation: none; }
+.glass-dot { border-radius: 50%; background: linear-gradient(180deg, rgba(8, 30, 38, .45), rgba(235, 250, 248, .85)); }
 .glass-flash { inset: 0; opacity: 0; background: radial-gradient(ellipse 60% 70% at 82% 90%, rgba(205, 228, 246, .55), transparent); }
 html[data-ufuk] #tab-dashboard #home-readiness-hero:has(#fresh-connect[hidden]) { display:none; }
 html[data-ufuk] #telemetry-ribbon.ribbon-compact:not([data-glass]) #ufuk-scene { display:none; }

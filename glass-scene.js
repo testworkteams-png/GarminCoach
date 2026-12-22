@@ -25,7 +25,7 @@ window.VitalArcGlass = (() => {
   // Açık havada günün saati yalnız güneşin rengini değiştirir.
   const SUN_TINT = { morning: "#f2a58c", evening: "#ea8a4e" };
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-  let host, canvas, spec, key, frame, timer, lanes = [], lastFlash = 0, seed = 1;
+  let host, canvas, spec, key, frame, timer, lanes = [], blocked, lastFlash = 0, seed = 1;
   const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const rr = (a, b) => a + rnd() * (b - a);
   const rgba = (hex, a) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join()},${a})`;
@@ -141,16 +141,22 @@ window.VitalArcGlass = (() => {
     const put = (cx, cy, r) => {
       if (cy > m.h - r || m.hit(cx, cy, r * 1.4) || placed.some(q => Math.hypot(q[0] - cx, q[1] - cy) < q[2] + r + 1.2)) return;
       placed.push([cx, cy, r]);
-      drop(x, src, m, cx, cy, r, light, tilt);
+      drop(x, src, m, cx, cy, r, light, tilt * rr(.4, 1.7));
     };
     const n = k => Math.round(k * amount * area);
     // Yoğunluk alt şeritte; halkaların çevresi seyrek kalır.
     for (let i = n(44); i--;) put(rr(6, m.w - 6), rr(low, m.h - 6), rr(2.8, max));
     for (let i = n(26); i--;) put(rr(6, m.w - 6), rr(8, low), rr(2.4, max * .75));
     for (let i = n(120); i--;) put(rr(4, m.w - 4), rnd() < .4 ? rr(low, m.h - 4) : rr(6, low), rr(1.2, 2.4));
-    for (const at of [.04, .33, .37, .65, .665, .955]) {
-      let y = rr(.2, .36) * m.h;
-      for (let i = Math.round(rr(9, 18)); i--; y += rr(6, 13)) put(at * m.w + rr(-.8, .8) - (y - 90) * Math.tan(tilt), y, rr(.7, 1.5));
+    // Süzülmüş damlaların kopuk ve kıvrımlı izleri
+    for (let t = 0; t < 8; t++) {
+      let cx = rr(.02, .98) * m.w, y = rr(.08, .5) * m.h, drift = rr(-.5, .5);
+      for (let i = Math.round(rr(5, 17)); i--;) {
+        put(cx, y, rr(.5, 1) * rr(1, 1.9));
+        y += rnd() < .15 ? rr(16, 30) : rr(4, 13);
+        drift = Math.max(-1.6, Math.min(1.6, drift + rr(-1, 1)));
+        cx += drift - 9 * Math.tan(tilt);
+      }
     }
     for (let i = n(420); i--;) put(rr(2, m.w - 2), rr(2, m.h - 2), rr(.45, .95));
   }
@@ -170,24 +176,28 @@ window.VitalArcGlass = (() => {
         if (depth && i) for (const side of [.95, -.95]) branch(px, py, turn + side, len * .42 * (1 - i / n), width * .62, depth - 1);
       }
     };
-    for (let i = 0; i < 34; i++) {
-      const cx = rr(4, W - 4), cy = rr(4, H - 60), r = rr(2, 5);
+    for (let i = 0; i < 40; i++) {
+      const cx = rr(4, W - 4), cy = rr(4, H - 40), r = 1.4 + 5 * rnd() ** 2.2;
       if (!m.hit(cx, cy, r)) glow(x, cx, cy, r, light ? "#8fb2c9" : "#e6f1f9", rr(.4, .85));
     }
     x.lineCap = "round";
-    for (let i = 0; i < 15; i++) {
-      branch(-3, rr(H - 54, H + 2), rr(-1.25, -.1), rr(34, 74) * (.55 + .45 * m.open), 1, 2);
-      branch(W + 3, rr(H - 60, H + 2), rr(-3.05, -1.9), rr(34, 78) * (.55 + .45 * m.open), 1, 2);
+    const reach = .55 + .45 * m.open;
+    for (const left of [true, false]) {
+      const spread = rr(44, 78), turn = left ? 1 : -1;
+      for (let i = 0; i < 17; i++) {
+        const angle = rr(-1.4, .05), len = rr(12, 46) + 40 * rnd() ** 2;
+        branch(left ? -3 : W + 3, H + 2 - spread * rnd() ** 1.3, left ? angle : Math.PI - angle, len * reach, rr(.6, 1.15), 2);
+      }
+      for (let i = 0; i < 3; i++) branch(left ? -3 : W + 3, rr(.25, .7) * H, turn > 0 ? rr(-.8, .5) : Math.PI - rr(-.8, .5), rr(7, 20) * reach, .7, 2);
     }
-    // Alt kenarda biriken yumuşak kar
+    // Alt kenarda düzensiz biriken yumuşak kar
+    const hills = Array.from({ length: 9 }, (_, i) => (i === 0 || i === 8 ? rr(9, 17) : rr(0, 11)) * bank);
     for (const [up, alpha] of [[9, .16], [6, .3], [3, .5], [0, .9]]) {
-      const y = H - 1 - up * bank;
+      const top = i => H - 2 - up * bank - hills[i], step = W / 8;
       x.fillStyle = light ? `rgba(255,255,255,${alpha})` : `rgba(212,228,239,${alpha})`;
       x.beginPath();
-      x.moveTo(0, H); x.lineTo(0, y - 12 * bank);
-      x.bezierCurveTo(W * .14, y - 20 * bank, W * .25, y + 2, W * .41, y - 4 * bank);
-      x.bezierCurveTo(W * .57, y - 9 * bank, W * .68, y + 2, W * .82, y - 9 * bank);
-      x.bezierCurveTo(W * .93, y - 19 * bank, W, y - 15 * bank, W, y - 12 * bank);
+      x.moveTo(0, H); x.lineTo(0, top(0));
+      for (let i = 0; i < 8; i++) x.bezierCurveTo((i + .45) * step, top(i), (i + .55) * step, top(i + 1), (i + 1) * step, top(i + 1));
       x.lineTo(W, H); x.fill();
     }
   }
@@ -203,14 +213,23 @@ window.VitalArcGlass = (() => {
     f.globalCompositeOperation = "destination-out";
     f.lineCap = "round";
     const tracks = [];
-    for (const [at, from, to] of [[.05,.68,.93],[.3,.8,.95],[.345,.78,.88],[.63,.5,.9],[.67,.76,.96],[.96,.6,.94],[.925,.78,.86]]) {
-      const cx = at * m.w, end = to * m.h;
-      let y = end;
-      while (y > from * m.h && !m.hit(cx, y, 4)) y -= 2;
-      if (end - y < 10) continue;
-      f.lineWidth = rr(2.4, 4);
-      f.beginPath(); f.moveTo(cx, y + 3); f.bezierCurveTo(cx + rr(-2, 2), y + 6, cx + rr(-2, 2), end - 6, cx, end); f.stroke();
-      tracks.push([cx, y, end]);
+    for (let t = 0; t < 26 && tracks.length < 9; t++) {
+      let cx = rr(.02, .98) * m.w, y = m.h * rr(.62, .96), drift = rr(-.4, .4);
+      const line = [[cx, y]], top = y - (14 + 90 * rnd() ** 1.6);
+      if (m.hit(cx, y, 5) || tracks.some(q => Math.abs(q[0][0] - cx) < 14)) continue;
+      while (y > top) {
+        drift = Math.max(-.5, Math.min(.5, drift + rr(-.3, .3)));
+        const step = rr(4, 11);
+        if (m.hit(cx + drift * step, y - step, 4)) break;
+        line.push([cx += drift * step, y -= step]);
+      }
+      if (line.length < 3) continue;
+      f.lineWidth = rr(1.5, 4.2);
+      f.beginPath();
+      f.moveTo(...line[0]);
+      for (let i = 1; i < line.length - 1; i++) f.quadraticCurveTo(...line[i], (line[i][0] + line[i + 1][0]) / 2, (line[i][1] + line[i + 1][1]) / 2);
+      f.stroke();
+      tracks.push(line);
     }
     x.drawImage(c, 0, 0, m.w, m.h);
     for (let i = 0; i < 1800; i++) {
@@ -220,25 +239,30 @@ window.VitalArcGlass = (() => {
       const s = rr(.5, 1.4);
       x.fillRect(cx, cy, s, s);
     }
-    for (const [cx, y, end] of tracks) {
-      drop(x, src, m, cx, end, rr(2.6, 3.6), light);
-      for (let b = y + 5; b < end - 6; b += rr(9, 16)) drop(x, src, m, cx + rr(-.8, .8), b, rr(.6, 1.1), light);
-    }
+    for (const line of tracks) line.forEach(([cx, y], i) => {
+      if (!i) drop(x, src, m, cx, y, rr(1.9, 3.7), light);
+      else if (rnd() < .55) drop(x, src, m, cx + rr(-1, 1), y, rr(.5, 1.3), light);
+    });
   }
 
   function wind(x, src, m, light) {
     x.lineCap = "round";
-    for (let i = 0; i < 90; i++) {
-      const cx = rr(-10, m.w - 16), cy = rnd() < .6 ? rr(m.h - 60, m.h - 5) : rr(6, m.h - 60), len = rr(9, 30);
-      if ([0, .25, .5, .75, 1].some(t => m.hit(cx + len * t, cy, 3))) continue;
-      const g = x.createLinearGradient(cx, 0, cx + len, 0), tone = light ? "60,105,115" : "222,242,242";
-      g.addColorStop(0, `rgba(${tone},0)`);
-      g.addColorStop(1, `rgba(${tone},${rr(.25, .6)})`);
-      x.strokeStyle = g;
-      x.lineWidth = rr(.4, .9);
-      x.beginPath(); x.moveTo(cx, cy + 1); x.lineTo(cx + len, cy); x.stroke();
-      const bx = rr(6, m.w - 6);
-      if (i % 2 && !m.hit(bx, cy, 3)) drop(x, src, m, bx, cy, rr(.8, 1.7), light, 1.4);
+    const tone = light ? "60,105,115" : "222,242,242";
+    for (let gust = 0; gust < 15; gust++) {
+      const gx = rr(-.1, .95) * m.w, gy = gust < 9 ? rr(m.h - 66, m.h - 4) : rr(6, m.h - 60), slope = rr(-.16, .05);
+      for (let i = Math.round(rr(2, 9)); i--;) {
+        const cx = gx + rr(-34, 34), cy = gy + rr(-13, 13), len = 5 + 44 * rnd() ** 1.8, rise = len * (slope + rr(-.04, .04)), bend = rr(-2.5, 2.5);
+        if (cy > m.h - 3 || [0, .25, .5, .75, 1].some(t => m.hit(cx + len * t, cy + rise * t, 4))) continue;
+        const g = x.createLinearGradient(cx, 0, cx + len, 0);
+        g.addColorStop(0, `rgba(${tone},0)`);
+        g.addColorStop(rr(.6, .9), `rgba(${tone},${rr(.15, .6)})`);
+        g.addColorStop(1, `rgba(${tone},0)`);
+        x.strokeStyle = g;
+        x.lineWidth = rr(.35, 1.1);
+        x.beginPath(); x.moveTo(cx, cy); x.quadraticCurveTo(cx + len * .55, cy + rise * .5 + bend, cx + len, cy + rise); x.stroke();
+        const bx = cx + rr(-22, 22), by = cy + rr(-8, 8);
+        if (rnd() < .45 && by < m.h - 3 && !m.hit(bx, by, 3)) drop(x, src, m, bx, by, rr(.6, 2), light, rr(1, 1.7));
+      }
     }
   }
 
@@ -308,7 +332,8 @@ window.VitalArcGlass = (() => {
     host.replaceChildren(c);
     // Tek damlanın süzüleceği, yazıya değmeyen dikey boşluklar
     lanes = [];
-    if (kind === "rain" || kind === "nrain" || kind === "storm") for (let cx = 10; cx < m.w - 10; cx += 6) {
+    blocked = m.hit;
+    if (kind === "rain" || kind === "nrain" || kind === "storm" || kind === "fog") for (let cx = 10; cx < m.w - 10; cx += 6) {
       let y = m.h - 12;
       while (y > 8 && !m.hit(cx, y, 6)) y -= 4;
       if (m.h - 12 - y > 44) lanes.push([cx, y + 8, m.h - 14]);
@@ -322,31 +347,75 @@ window.VitalArcGlass = (() => {
   function motion() {
     clearTimeout(timer);
     timer = 0;
-    if (canMove()) timer = setTimeout(slide, 8000 + Math.random() * 4000);
+    if (canMove()) timer = setTimeout(slide, (spec.kind === "fog" ? 9000 : 5000) + Math.random() * 9000);
   }
 
+  // Damla takıla takıla iner: yolu kıvrılır, durup hızlanır; boyu, hızı ve mesafesi her seferinde değişir.
   function slide() {
     timer = 0;
     if (!canMove()) return;
-    const [cx, from, to] = lanes[Math.floor(Math.random() * lanes.length)], len = Math.min(to - from, 110);
-    const add = (name, css) => {
-      const el = document.createElement("i");
-      el.className = name;
-      Object.assign(el.style, css);
-      host.append(el);
-      return el;
-    };
-    const time = { duration: 2600, easing: "cubic-bezier(.45,.05,.4,1)", fill: "forwards" };
-    const trail = add("glass-trail", { left: `${cx - 1}px`, top: `${to - len}px`, height: `${len}px` });
-    const bead = add("glass-bead", { left: `${cx - 3.5}px`, top: `${to - len}px` });
-    trail.animate([{ transform: "scaleY(0)" }, { transform: "scaleY(1)" }], time);
-    bead.animate([{ transform: "none", opacity: 0 }, { opacity: 1, offset: .12 }, { transform: `translateY(${len - 4}px)`, opacity: 1 }], time);
-    for (const el of [trail, bead]) el.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 4200, duration: 1600, fill: "forwards" }).onfinish = () => el.remove();
+    run(0);
+    if (Math.random() < .3) run(500 + Math.random() * 1500);
     if (spec.kind === "storm" && Date.now() - lastFlash > 20000) {
       lastFlash = Date.now();
-      add("glass-flash", {}).animate([{ opacity: 0 }, { opacity: .5, offset: .4 }, { opacity: 0 }], { duration: 2400, easing: "ease-in-out" }).onfinish = event => event.target.effect.target.remove();
+      add("i", "glass-flash").animate([{ opacity: 0 }, { opacity: .5, offset: .4 }, { opacity: 0 }], { duration: 2400, easing: "ease-in-out" }).onfinish = event => event.target.effect.target.remove();
     }
     motion();
+  }
+
+  function add(tag, name) {
+    const el = tag === "svg" ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
+    el.setAttribute("class", name);
+    host.append(el);
+    return el;
+  }
+
+  function run(delay) {
+    const any = (a, b) => a + Math.random() * (b - a);
+    const [lane, top, end] = lanes[Math.floor(Math.random() * lanes.length)], room = end - top;
+    const len = Math.min(room, any(40, 170)), size = any(.65, 1.2), lean = spec.kind === "storm" ? -.2 : 0;
+    let x = lane, y = top + any(0, room - len), clock = 0, turn = any(-.4, .4);
+    const stop = y + len, points = [[x, y, 0]];
+    while (y < stop - 1) {
+      if (Math.random() < .35) { clock += any(250, 1100); points.push([x, y += any(.2, 1), clock]); }
+      const step = Math.min(any(7, 34), stop - y);
+      turn = Math.max(-.45, Math.min(.45, turn + any(-.35, .35)));
+      const side = x + step * (turn + lean);
+      y += step;
+      if (blocked(side, y, 5)) turn = -turn;
+      else x = side;
+      if (blocked(x, y, 4)) { y -= step; break; }
+      clock += step * any(9, 32);
+      points.push([x, y, clock]);
+    }
+    if (clock < 300) return;
+    const at = p => p[2] / clock, ease = "cubic-bezier(.45,0,.7,1)";
+    const time = { delay, duration: clock, fill: "both" };
+    const svg = add("svg", "glass-trail");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    const d = points.slice(1).map((p, i, all) => { const n = all[i + 1]; return n ? `Q${p[0]} ${p[1]} ${(p[0] + n[0]) / 2} ${(p[1] + n[1]) / 2}` : `L${p[0]} ${p[1]}`; }).join("");
+    path.setAttribute("d", `M${points[0][0]} ${points[0][1]}${d}`);
+    path.setAttribute("stroke-width", (1.5 * size).toFixed(2));
+    svg.append(path);
+    const total = path.getTotalLength(), fall = points[points.length - 1][1] - points[0][1];
+    path.style.strokeDasharray = total;
+    path.animate(points.map(p => ({ offset: at(p), easing: ease, strokeDashoffset: total * (1 - (p[1] - points[0][1]) / fall) })), time);
+    const parts = [svg];
+    // Geride kalan küçük damlacıklar, damla geçtikten sonra belirir
+    points.slice(1, -1).forEach(p => {
+      if (Math.random() < .4) return;
+      const dot = add("i", "glass-dot"), r = any(1, 2.4) * size;
+      Object.assign(dot.style, { left: `${p[0] - r / 2 + any(-.8, .8)}px`, top: `${p[1] - r - 3}px`, width: `${r}px`, height: `${r * any(1, 1.4)}px` });
+      dot.animate([{ opacity: 0 }, { opacity: 1 }], { delay: delay + p[2] + 120, duration: 200, fill: "both" });
+      parts.push(dot);
+    });
+    const bead = add("i", "glass-bead");
+    bead.animate(points.map(p => ({ offset: at(p), easing: ease, transform: `translate(${(p[0] - 3.5).toFixed(1)}px,${(p[1] - 6).toFixed(1)}px) scale(${size.toFixed(2)})` })), time);
+    bead.animate([{ opacity: 0 }, { opacity: 1 }], { delay, duration: 250, fill: "both" });
+    parts.push(bead);
+    parts.forEach(el => {
+      el.animate([{ opacity: el === svg || el === bead ? 1 : .9 }, { opacity: 0 }], { delay: delay + clock + any(900, 2600), duration: 1500, fill: "forwards" }).onfinish = () => el.remove();
+    });
   }
 
   const request = () => { if (spec && !frame) frame = requestAnimationFrame(paint); };
@@ -369,6 +438,7 @@ window.VitalArcGlass = (() => {
     frame = timer = 0;
     spec = key = canvas = null;
     lanes = [];
+    blocked = null;
   }
 
   return { show, clear, motion };

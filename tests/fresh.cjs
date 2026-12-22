@@ -157,7 +157,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       check(bars.length === 6 && bars[3].getAttribute("x") === "60%", "uyku grafiğinde eksik gece boş kalır");
       state.settings.home_layout = prevHomeLayout;
       renderDashboard();
-      const scene = document.getElementById("ufuk-scene");
+      const scene = document.getElementById("ufuk-scene"), horizon = document.getElementById("ufuk-horizon");
       const header = document.getElementById("telemetry-ribbon");
       const oldWeather = GarminThemeEngine.getLiveWeather, oldHour = getIstanbulHour;
       const oldCalm = GarminThemeEngine.isCalmMode;
@@ -187,6 +187,8 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           VitalArcUfuk.update();
           await painted();
           check(header.dataset.glass === tone, "cam tonu " + kind);
+          // v494 — Sahneyi taşıyan kutu kendi katmanını kurarsa tarih satırını örter.
+          check(getComputedStyle(horizon).zIndex === "auto" && getComputedStyle(document.getElementById("ufuk-context")).zIndex > getComputedStyle(scene).zIndex, "tarih satırı sahnenin üstünde " + kind);
           if (!visible) continue;
           const now = scene.querySelector("canvas");
           check(now?.dataset.glass === kind && now !== before && scene.children.length === 1, "cam sahnesi " + kind);
