@@ -310,7 +310,7 @@
       titleEl.textContent = isHcBrand ? "Henüz Saat Verisi Bulunmuyor" : "Henüz Garmin Verisi Bulunmuyor";
       setText(
         isHcBrand
-          ? "Ayarlar → Android Health Connect'ten saatini bağlayıp ilk verini eşitlediğinde günlük özet otomatik olarak oluşturulacaktır."
+          ? "Sen › Cihazlarım bölümünden saatini bağlayıp ilk verini eşitlediğinde günlük özet otomatik olarak oluşturulacaktır."
           : "Garmin API bağlantınızı yapıp ilk verinizi senkronize ettiğinizde günlük özet otomatik olarak oluşturulacaktır."
       );
       if (tipEl) tipEl.classList.add("hidden");
@@ -435,7 +435,7 @@
       return;
     }
     if (moduleState.prefs.ai_insights_enabled === false) {
-      toast("Önce Ayarlar'dan AI Günlük Analizleri açın.");
+      toast("Önce Sen › Bildirimler › Sabah raporu sayfasından günlük analizleri aç.");
       return;
     }
     const btn = document.getElementById("btn-ai-refresh");

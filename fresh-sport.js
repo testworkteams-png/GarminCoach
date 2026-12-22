@@ -882,9 +882,7 @@ window.VitalArcSport = (() => {
     if (["day","tomorrow","record"].includes(fs)) list(state.workoutSubTab);
     if (fs==="alerts") window.acknowledgeRedFlags();  // Fresh: ikaz çekmecesini açar (kapatmaz)
     if (fs==="goals") {
-      window.openProfileTab("settings");
-      window.switchSettingsSubTab("general");
-      el("pk-row-steps").scrollIntoView({block:"center"});
+      window.openSettingsTarget("pk-row-steps","center");
     }
     if (fs==="coach" && ai(val==="coach-question-input"?"ai_coach":"daily_ai")) {
       coachPane(val);

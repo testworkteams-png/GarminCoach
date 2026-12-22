@@ -11937,7 +11937,7 @@ html[data-theme="weather_sunny"] #auth-gate-overlay .auth-error-box:where(:not(.
 /* 2. 4'lü Segmentli Alt Sekme Çubuğu */
 .st-sub-nav {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   border-radius: 12px;
@@ -17299,7 +17299,6 @@ html[data-theme="weather_sunny"] .va-hw-tile:where(:not(.va-ribbon-dark, .va-rib
 }
 .me-group-card { margin-bottom: 18px; }
 .me-group-card .quick-action-item { min-height: 56px; }
-.me-logout-btn { width: 100%; min-height: 48px; margin: 4px 0 24px; }
 
 /* Hızlı Ekle */
 .qa-group-label {
@@ -17544,9 +17543,6 @@ html[data-theme="weather_sunny"] .va-hw-tile:where(:not(.va-ribbon-dark, .va-rib
    ============================================================ */
 .me-head-row { margin-bottom: 6px; }
 .me-head-row .me-group-title { margin: 0; }
-#me-devices { margin-bottom: 18px; }
-.me-dev-row { cursor: default; }
-.me-sync-btn { min-height: 40px; min-width: 72px; flex-shrink: 0; }
 .me-report-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
 .me-report-tile {
   display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 64px; padding: 10px;
@@ -17733,12 +17729,12 @@ html[data-theme="weather_sunny"] .va-hw-tile:where(:not(.va-ribbon-dark, .va-rib
 
 /* v234 — Ayarlar: mockup 10–13 düzeni (Sen'den açılan dört ekran; geri düğmesi + başlık, Gelişmiş katlanır) */
 .st-panel-head { display: flex; flex-direction: column; align-items: flex-start; }
+.st-panel-head .ar-sub { margin: 0; }
+#tab-settings .st-page-off { display: none !important; }
 .st-panel-head .ar-head { margin-bottom: 0; }
 .st-sec { margin: 6px 0 -4px; font-family: "Barlow Condensed", sans-serif; font-size: 22px; font-weight: 600; letter-spacing: 0.02em; }
 .st-devices.hh-group-card { margin: 0; border: none; border-radius: 0; background: transparent; padding: 0 16px; }
 .st-group-note { margin: 0; padding: 10px 16px 14px; font-size: 12px; line-height: 1.45; color: var(--text-secondary); }
-.st-adv { border: 1px solid var(--border); border-radius: 14px; background: var(--bg-surface); overflow: hidden; }
-.st-adv > .st-group { border: none; border-top: 1px solid var(--border); border-radius: 0; }
 .st-save-group { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 3; }
 .st-panel-foot { display: flex; justify-content: center; padding: 4px 0 8px; }
 @media (max-width: 767px) {

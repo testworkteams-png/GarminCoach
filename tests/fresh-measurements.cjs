@@ -336,7 +336,7 @@ module.exports = async function (page) {
       const wasHidden = hcCard.classList.contains("hidden");
       try {
         hcCard.classList.remove("hidden");
-        window.openMeSettings("connections");
+        window.openMeSettings("watch");
         const box = document.querySelector("#settings-hc-source");
         check(box.querySelectorAll("[data-hc-tab]").length === 2, "Ufuk saat önceliği sekmeleri");
         check(box.querySelector('[data-hc-tab="roles"][aria-pressed="true"]') && !box.querySelector('[data-hc-pane="roles"]').hidden, "Ufuk Roller sekmesi");

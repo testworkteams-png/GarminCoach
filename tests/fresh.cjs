@@ -443,18 +443,13 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           await Promise.resolve();
           q("#cardio-detail").close();
           openMeSettings("notifications");
-          q("#ufuk-notifications").click();
+          q("#btn-notif-bell").click();
           fits("bildirim merkezi",q("#notif-drawer"));
           toggleNotifDrawer();
           for (const target of ["st-location-card","st-thresholds-acc"]) {
             openProfileTab("me");
-            q("#fresh-menu [data-me-page=personal]").click();
-            const button = q("#fresh-personal [data-ufuk-target="+target+"]");
-            fits(target+" kısayolu",button);
-            button.click();
+            openSettingsTarget(target);
             fits(target,q("#"+target));
-            openProfileTab("me");
-            q("#me-back").click();
           }
           openProfileTab("health");
           openQuickAddSheet();
@@ -569,7 +564,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       const menu = document.querySelector("#fresh-menu");
       assertMenu();
       function assertMenu() {
-        if (!menu.offsetHeight || menu.querySelectorAll("strong").length !== 6 || document.querySelector(".me-logout-btn").offsetHeight) throw Error("Sen ana menü");
+        if (!menu.offsetHeight || menu.querySelectorAll("strong").length !== 8 || document.querySelector("#st-logout").offsetHeight) throw Error("Sen ana menü");
       }
       for (const item of menu.querySelectorAll("[data-me-page]")) {
         item.click();
@@ -595,6 +590,45 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
     await page.locator("[data-me-hit]").first().click();
     await page.locator("#fresh-picker").waitFor({ state: "visible", timeout: 3000 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 430);
+    // v538 — Ayar sayfaları: hepsine Sen'den dokunarak ulaşılır, geri üst sayfaya döner, sahipsiz ayar kalmaz.
+    await page.evaluate(() => {
+      const tab = document.querySelector("#tab-settings"), me = document.querySelector("#tab-me"), seen = new Set();
+      const visible = (el) => el.getBoundingClientRect().height > 0;
+      const links = (root) => [...root.querySelectorAll('[data-on-click^="openMeSettings("]')].filter(visible).map((el) => el.dataset.onClick.match(/'(.*)'/)[1]);
+      const visit = (key, from) => {
+        if (seen.has(key)) return;
+        seen.add(key);
+        (from ? tab : me).querySelector(`[data-on-click="openMeSettings('${key}')"]`).click();
+        const controls = [...tab.querySelectorAll(".st-sub-panel :is(button,input,select,summary)")].filter(visible);
+        if (state.settingsSubTab !== key || !tab.classList.contains("active") || (!controls.length && !["add-device", "reports"].includes(key))) throw Error("v538 sayfa " + key);
+        for (const el of controls) if (!el.closest("[data-st-page]").dataset.stPage.split(" ").includes(key)) throw Error("v538 yanlış sayfa " + key + " " + el.id);
+        if (document.documentElement.scrollWidth > innerWidth) throw Error("v538 taşma " + key);
+        for (const sub of links(tab)) visit(sub, key);
+        document.querySelector("#st-page-back").click();
+        if (from ? state.settingsSubTab !== from : state._activeTab !== "me") throw Error("v538 geri " + key);
+      };
+      openProfileTab("me");
+      const search = document.querySelector("#me-settings-search");
+      search.value = "";
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      for (const key of links(me)) visit(key, null);
+      const missing = Object.keys(getSettingsPages()).filter((key) => !seen.has(key) && key !== "sync-help"); // yalnız Health Connect
+      if (missing.length) throw Error("v538 ulaşılamayan " + missing);
+      const orphan = [...tab.querySelectorAll(".st-sub-panel :is(button,input,select,summary,textarea)")].find((el) => !el.closest("[data-st-page]"));
+      if (orphan) throw Error("v538 sahipsiz " + (orphan.id || orphan.textContent));
+      // Kaydedilmemiş değişiklik sayfadan çıkarken sorulur.
+      openMeSettings("location");
+      const city = document.querySelector("#inp-city"), before = city.value;
+      city.value = "Ankara";
+      city.dispatchEvent(new Event("input", { bubbles: true }));
+      openMeSettings("health-alerts");
+      if (state.settingsSubTab !== "location") throw Error("v538 kaydedilmemiş değişiklik sorulmadı");
+      document.querySelector("#va-confirm-cancel").click();
+      city.value = before;
+      city.dispatchEvent(new Event("input", { bubbles: true }));
+      openMeSettings("health-alerts");
+      if (state.settingsSubTab !== "health-alerts") throw Error("v538 temiz form geçişi");
+    });
     await page.evaluate(() => window.openProfileTab("dashboard"));
     if (process.env.FRESH_SHOTS) {
       await page.evaluate(() => document.querySelector("#home-bars-card").scrollIntoView({ block: "center", behavior: "instant" }));
@@ -639,6 +673,13 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       check(document.querySelector("#hle-list .ufuk-card-row"), "Kart listesi");
       window.testBack();
       check(!document.querySelector("#hle-overlay.open") && JSON.stringify(state.settings.home_layout) === layout, "Düzen geri");
+      openProfileTab("me");
+      openMeSettings("notifications");
+      openMeSettings("rem-water");
+      window.testBack();
+      check(state.settingsSubTab === "notifications" && state._activeTab === "settings", "v538 telefon geri tuşu üst sayfa");
+      window.testBack();
+      check(state._activeTab === "me", "v538 telefon geri tuşu Sen");
       for (const btn of document.querySelectorAll("#fresh-needs button")) {
         btn.click();
         check(document.querySelector("[data-me-hit]"), btn.textContent);
@@ -980,7 +1021,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         check(!document.querySelector('[data-ufuk-prop="111"]'), "111 çevrimiçi olunca gizlenir");
 
         // 118 · Manzara seçimi
-        openMeSettings("general");
+        openMeSettings("look-more");
         const picker = document.getElementById("ufuk-scene-picker");
         const scene = document.getElementById("ufuk-scene");
         const header = document.getElementById("telemetry-ribbon");
@@ -1036,7 +1077,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         document.getElementById("ufuk-day-preview").click();
         check(scene.dataset.day && label.textContent.includes("Önizleme") && document.getElementById("tab-dashboard").classList.contains("active"), "v500 önizleme");
         GarminThemeEngine.resolveHolidayTheme = holiday;
-        openMeSettings("general");
+        openMeSettings("look-more");
         picker.querySelector('[data-ufuk-preset="dark_lake"]').click();
         check(!header.dataset.glass, "118 göl görsel manzara");
         check(scene.dataset.land === "lake" && header.dataset.phase === "night", "118 koyu göl sahnesi");
@@ -1062,7 +1103,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         }
         document.querySelector('[data-ufuk-simple-off]').click();
         check(!document.documentElement.hasAttribute("data-ufuk-simple"), "109 kapatıldı");
-        openMeSettings("notifications");
+        openMeSettings("quiet");
         const smartCard = document.getElementById("ufuk-smart-notif");
         check(smartCard && smartCard.offsetWidth > 0, "112 kartı görünür");
         document.getElementById("ufuk-sn-important").click();

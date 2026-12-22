@@ -148,8 +148,9 @@ module.exports = async function checkAccount(page) {
     VitalArcOnboarding.attach({ userId: sample.userId, getSettings: () => ({}) });
     renderArchiveNow();
     check($("fm-day").options.length && $("fm-day-values").querySelector(".ar-dl"),"Günlük arşiv");
-    document.querySelector(".fm-card [data-fa-target=fm-export]").click();
-    check($("fm-export").open,"Gizlilik özeti");
+    window.openMeSettings("privacy");
+    $("fm-export").querySelector("summary").click();
+    check($("fm-export").open && $("fm-export").offsetHeight,"Gizlilik özeti");
     $("fm-export").open=false;
     renderGoogleLinkRow(null);
     check($("st-password-acc").classList.contains("hidden"), "Yöntem bilinmiyor");
@@ -211,11 +212,11 @@ module.exports = async function checkAccount(page) {
     });
     VitalArcAccountDelete.checkPending();
     VitalArcAccountDelete.open();
-    check($("fa-delete-row").classList.contains("hidden") && $("ufuk-delete-options").classList.contains("hidden") && !$("account-delete-modal").classList.contains("open"), "Sahip korunuyor");
+    check($("ufuk-delete-options").classList.contains("hidden") && !$("account-delete-modal").classList.contains("open"), "Sahip korunuyor");
     owner = false;
     settings.role = "admin";
     VitalArcAccountDelete.checkPending();
-    check($("fa-delete-row").classList.contains("hidden") && $("ufuk-delete-options").classList.contains("hidden"), "Yönetici korunuyor");
+    check($("ufuk-delete-options").classList.contains("hidden"), "Yönetici korunuyor");
     settings.role = "user";
     VitalArcAccountDelete.checkPending();
     check(!$("ufuk-delete-options").classList.contains("hidden"), "Üye silme seçenekleri");
@@ -258,7 +259,7 @@ module.exports = async function checkAccount(page) {
     VitalArcAccountDelete.init({ isOwner: () => true, getSettings: () => state.settings });
     VitalArcAccountDelete.checkPending();
     window.openMeSettings("account");
-    document.querySelector('[data-fa-target="fm-export"]').click();
+    window.openSettingsTarget("fm-export");
     check($("fm-export").open && $("fm-export").querySelector("summary").textContent.includes("bölüm"),"Arşiv özeti");
     $("fm-export").open=false;
     document.querySelector("#st-plan-section .fa-compare").open = true;

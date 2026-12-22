@@ -156,7 +156,6 @@ window.VitalArcFresh = (() => {
     document.getElementById("me-settings-search").value = "";
     document.getElementById("me-search-results").replaceChildren();
     document.getElementById("me-search-results").classList.add("hidden");
-    document.getElementById("me-settings-list").classList.remove("hidden");
     window.GarminThemeEngine?.applyCurrentTheme?.();
     window.applyChartDesignDefaults?.();
   }
@@ -305,6 +304,7 @@ window.VitalArcFresh = (() => {
     reports: "M5 3h10l4 4v14H5ZM9 17v-4m3 4V8m3 9v-6",
     personal: "M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7ZM13 15h4v4h-4Z",
     notifications: "M6 10a6 6 0 0 1 12 0q0 5 3 7H3q3-2 3-7ZM10 20q2 3 4 0",
+    advanced: "M4 20v-7m5.3 7V9m5.4 11V5M20 20v-9",
     account: "M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6",
     feedback: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2ZM8 9h8M8 13h5",
     today_live: "M4 15v-5q1-9 6-4v9ZM5 18h4v2H5ZM14 11V6q3-8 6 0v5ZM15 14h4v2h-4Z",
@@ -860,22 +860,6 @@ window.VitalArcFresh = (() => {
     nameInput.focus();
   });
   document.getElementById("fa-cancel").addEventListener("click", finishNameEdit);
-  document.addEventListener("click", (ev) => {
-    if (!active()) return;
-    const id = ev.target.dataset.faTarget;
-    if (id==="fm-export") document.getElementById(id).open = true;
-    if (id) document.getElementById(id)?.scrollIntoView({ block: "start" });
-  });
-  document.getElementById("fa-weather").addEventListener("click", () => {
-    if (document.getElementById("evening-weather-card").classList.contains("hl-off")) {
-      window.showToast("Saatlik tahmin için ana ekran düzeninden Hava kartını aç.");
-      return;
-    }
-    window.openProfileTab("dashboard");
-    if (state._activeTab !== "dashboard") return;
-    window.toggleWeatherAccordion(true);
-    document.getElementById("hourly-walk-strip").scrollIntoView({ block: "center" });
-  });
   function genderSkipped() {
     return active() && localStorage.getItem(preference("gender_skipped")) === "1";
   }
@@ -911,7 +895,6 @@ window.VitalArcFresh = (() => {
     document.getElementById("fa-hours").textContent = (city ? city+" · Sabit şehir" : [autoCity,"Otomatik konum"].filter(Boolean).join(" · "))+(weatherDate?" · Tahmin günü "+fmtDateDmy(weatherDate):"")+
       " · "+(hours.length ? hours.map((s) => s.hour + " · " + Math.round(s.temp_c) + "°").join("   ")
       : "Bugün için saatlik tahmin bekleniyor.");
-    document.getElementById("fa-weather").disabled = !hours.length;
     const sources = [
       ["Uyku", data?.sleep_seconds], ["Nabız", data?.rhr], ["HRV", data?.hrv_nightly_avg],
       ["Antrenman", state.activities?.[0]?.start_time_local],
@@ -929,8 +912,7 @@ window.VitalArcFresh = (() => {
   }
   document.getElementById("fa-coach").addEventListener("click", (ev) => {
     if (ev.target.hasAttribute("data-fa-daily")) {
-      window.switchSettingsSubTab("notifications");
-      document.getElementById("inp-notif-time").closest(".st-group").scrollIntoView();
+      window.openSettingsTarget("inp-notif-time", "center");
     }
   });
   betaBtn?.addEventListener("click", () => {

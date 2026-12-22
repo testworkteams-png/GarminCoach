@@ -157,7 +157,7 @@
     const settings = getSettings();
     hide("zodiac-card-modal");
     if (!settings?.birth_date) {
-      bodyEl.innerHTML = `<div class="age-report-empty">Raporu görmek için önce <strong>Ayarlar → Profil</strong> bölümünden doğum tarihini gir.</div>`;
+      bodyEl.innerHTML = `<div class="age-report-empty">Raporu görmek için önce <strong>Sen › Profil ve hedefler</strong> bölümünden doğum tarihini gir.</div>`;
       show("age-report-modal");
       return;
     }

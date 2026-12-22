@@ -177,10 +177,8 @@
     else if (act === "goto") {
       window.VitalArcCardio?.closeSheet?.();
       b.closest("#cardio-detail")?.close();
-      document.querySelector('[data-tab="settings"]')?.click?.();
-      window.switchSettingsSubTab?.("connections");
       render();
-      setTimeout(() => document.getElementById("accessory-card")?.scrollIntoView({ behavior: "smooth", block: "start" }), 200);
+      window.openSettingsTarget("accessory-card");
     }
   });
 

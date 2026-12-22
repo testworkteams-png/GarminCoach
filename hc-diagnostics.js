@@ -322,7 +322,7 @@
       return;
     }
     if (!supported()) {
-      openSheet(`${sheetHead()}<div class="ecg-sheet-note">Bu kontrol için VitalArc Android uygulamasını <strong>v1.0.39</strong> ya da üstüne güncelle. Güncelleme bildirimi gelmediyse Ayarlar → Uygulama güncellemesi'nden indirebilirsin.</div>
+      openSheet(`${sheetHead()}<div class="ecg-sheet-note">Bu kontrol için VitalArc Android uygulamasını <strong>v1.0.39</strong> ya da üstüne güncelle. Güncelleme bildirimi gelmediyse Sen › Hesap ve gizlilik › Uygulama sürümü'nden indirebilirsin.</div>
         <div class="ecg-sheet-actions"><button type="button" class="btn btn-sm" data-ecg-act="close">Kapat</button></div>`);
       return;
     }

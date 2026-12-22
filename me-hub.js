@@ -35,7 +35,7 @@
     const out = [];
     const main = txt("mobile-watch-pill") || "Saat";
     const sync = txt("pill-sync-time");
-    out.push({ name: main, role: `Ana saat${sync ? ` · ${sync}` : ""}`, sync: true });
+    out.push({ name: main, role: `Ana saat${sync ? ` · ${sync}` : ""}`, page: "watch" });
 
     const D = window.getMeDevicesData?.() || {};
     let primary,secondary;
@@ -57,7 +57,7 @@
         return;
       }
       seen.add(n);
-      out.push({ name: lbl, role: (pkg===primary?"Birincil kaynak":pkg===secondary?"İkinci kaynak":"Veri kaynağı")+last });
+      out.push({ name: lbl, role: (pkg===primary?"Birincil kaynak":pkg===secondary?"İkinci kaynak":"Veri kaynağı")+last, page: "watch" });
     });
 
     const C = window.VitalArcCardio || {};
@@ -69,37 +69,33 @@
       if (!Number.isFinite(ms) || Date.now() - ms > 90 * 86400000) return;
       if (!bpByBrand.has(dev.brand) || bpByBrand.get(dev.brand) < ms) bpByBrand.set(dev.brand, ms);
     });
-    bpByBrand.forEach((ms, brand) => out.push({ name: brand, role: `Tansiyon aleti · son ölçüm ${ago(ms)}` }));
+    bpByBrand.forEach((ms, brand) => out.push({ name: brand, role: `Tansiyon aleti · son ölçüm ${ago(ms)}`, page: "add-device" }));
 
     const body = (window.GarminBodyScale?.getRecords?.() || [])[0];
     if (body) {
       const ms = Date.parse(String(body.measured_at || ""));
       const how = body.source === "screenshot_ai" ? "görselden" : body.source === "manual" ? "elle" : body.source === "health_connect" ? "Health Connect" : "";
-      out.push({ name: "Tartı", role: `Vücut ölçümü${how ? ` (${how})` : ""} · son ${Number.isFinite(ms) ? ago(ms) : "--"}` });
+      out.push({ name: "Tartı", role: `Vücut ölçümü${how ? ` (${how})` : ""} · son ${Number.isFinite(ms) ? ago(ms) : "--"}`, page: "add-device" });
     }
     return out;
   }
 
-  // v234 — Aynı liste Ayarlar › Cihazlar ve bağlantılar ekranında da (#st-devices) gösterilir.
   function renderDevices() {
-    const list = devices();
-    ["me-devices", "st-devices"].forEach((id) => {
-      const host = document.getElementById(id);
-      if (host) host.innerHTML = deviceRows(list);
-    });
+    document.getElementById("st-devices").innerHTML = deviceRows(devices());
+    if (!syncing) document.getElementById("st-sync-sub").textContent = txt("pill-sync-time");
   }
 
   function deviceRows(list) {
     return list
       .map(
-        (d) => `<div class="hh-row me-dev-row">
-          <span class="hh-row-main"><span class="hh-row-name">${esc(d.name)}</span><span class="hh-row-state">${esc(d.role)}</span></span>
-          ${d.sync ? `<button type="button" class="btn btn-sm me-sync-btn" data-me-sync="1">Eşitle</button>` : ""}
-        </div>`
+        (d) => `<button type="button" class="hh-row me-dev-row" data-on-click="openMeSettings('${d.page}')">
+          <span class="hh-row-main"><span class="hh-row-name">${esc(d.name)}</span><span class="hh-row-state">${esc(d.role)}</span></span>${CHEV}
+        </button>`
       )
       .join("");
   }
 
+  let syncing = false;
   // v227 — Eşitle cihaz türüne göre: Samsung/Fitbit (APK) → Health Connect okuması; Garmin → sessiz güncelleme
   // (veri + hava, gece de çalışır, YZ kotasına sayılmaz, sabah raporu yalnız henüz yazılmadıysa üretilir) ve APK'da
   // Health Connect'e bağlı tansiyon aleti / tartı varsa onların ölçümleri; webdeki Samsung/Fitbit kullanıcısı için
@@ -133,6 +129,38 @@
     set("me-rep-yearly", String(now.getFullYear()));
   }
 
+  // v538 — Ayar satırlarının sağındaki güncel değerler; ekrandaki alanlardan okunur, yeni kayıt veya istek yok.
+  function renderValues() {
+    const on = (id) => document.getElementById(id).checked;
+    const val = (id) => document.getElementById(id).value;
+    const pref = (key) => document.querySelector(`[data-notif-pref="${key}"]`).checked;
+    const onOff = (v) => (v ? "Açık" : "Kapalı");
+    const reports = [pref("workout"), pref("reports")].filter(Boolean).length;
+    const active = [on("toggle-bp-reminder"), on("fr-water-on"), on("fr-move"), on("toggle-weigh-reminder"), on("toggle-daily-notif"),
+      ...["health", "new_reading", "challenge", "workout", "reports"].map(pref)].filter(Boolean).length;
+    const days = document.querySelector("#inp-weigh-interval option:checked")?.value;
+    const plan = window.VitalArcPlan;
+    const values = {
+      connections: txt("pill-sync-time"),
+      notifications: active + " açık",
+      look: { auto: "Otomatik", dark: "Koyu", light: "Açık" }[GarminThemeEngine.getAppearance()],
+      location: val("inp-city").trim() || "Otomatik",
+      account: plan.tierLabel(plan.getTier()),
+      plan: plan.tierLabel(plan.getTier()),
+      "rem-bp": on("toggle-bp-reminder") ? val("inp-bp-rem-m") + " · " + val("inp-bp-rem-e") : "Kapalı",
+      "rem-water": onOff(on("fr-water-on")),
+      "rem-move": on("fr-move") ? val("fr-clock") : "Kapalı",
+      "rem-scale": !on("toggle-weigh-reminder") ? "Kapalı" : val("fr-scale") === "auto" ? days + " günde bir" : "Açık",
+      "health-alerts": onOff(pref("health")),
+      morning: on("toggle-daily-notif") ? val("inp-notif-time") : "Kapalı",
+      reports: reports === 1 ? "1 açık" : onOff(reports),
+      "ai-key": txt("ai-provider-status-badge"),
+      "sync-log": txt("st-logs-count"),
+      version: document.querySelector("#me-version .me-version-update") ? "Güncelleme var" : window.__VITALARC_SW_VERSION || "",
+    };
+    document.querySelectorAll("[data-st-val]").forEach((el) => { el.textContent = values[el.dataset.stVal] || ""; });
+  }
+
   // ---- Ayarlarda ara ----
   let index = null;
   const needs = {
@@ -143,19 +171,26 @@
     "Android Health Connect": "esitleme izinler samsung fitbit",
     "Üst şerit efektleri": "animasyon hareket yagmur sade baslik",
     "Konum ve hava": "gps sehir adres",
+    "Daha az kesinti": "sessiz saatler rahatsiz etme",
     "Hatırlatıcılar": "hatirlat bildirim alarm",
     "Ölçüm cihazlarım": "tarti tansiyon omron",
   };
   function buildIndex() {
     const list = [];
     const seen = new Set();
-    document.querySelectorAll('#tab-settings [id^="st-panel-"]').forEach((panel) => {
-      const sub = panel.id.replace("st-panel-", "");
+    const pages = window.getSettingsPages();
+    const off = "[hidden], .pro-only, .hidden:not(.st-sub-panel):not(.tab-panel)";
+    for (const [sub, page] of Object.entries(pages)) {
+      if (![...document.querySelectorAll(`#tab-settings [data-st-page~="${sub}"]`)].some((el) => !el.closest(off))) continue;
+      seen.add(sub + "|" + page.title);
+      list.push({ title: page.title, sub, groupTitle: "", el: document.getElementById("st-page-back"), n: norm(page.title) });
+    }
+    document.querySelectorAll("#tab-settings .st-sub-panel").forEach((panel) => {
       // v234 — form alanı etiketleri de aranır (ör. "şifre", "boy", "doğum tarihi").
       panel.querySelectorAll(".st-group-title, .st-toggle-title, .st-disclosure-title, h3, .field > label, .quick-action-body > strong").forEach((el) => {
         const title = (el.textContent || "").replace(/\s+/g, " ").trim();
-        if (el.closest("#fresh-picker[hidden]")) return;
-        if (el.closest("[hidden], .hidden:not(.st-sub-panel):not(.tab-panel)")) return;
+        if (el.closest(off) || el.closest('[data-on-click^="openMeSettings("]')) return;
+        const sub = el.closest("[data-st-page]").dataset.stPage.split(" ")[0];
         const key = `${sub}|${title}`;
         if (!title || title.length > 80 || seen.has(key)) return;
         seen.add(key);
@@ -167,16 +202,17 @@
     return list;
   }
 
-  const SUB_TR = { general: "Profil", connections: "Cihazlar", notifications: "Bildirimler", account: "Hesap" };
+  const pagePath = (sub) => {
+    const pages = window.getSettingsPages();
+    return (pages[sub].parent ? pages[pages[sub].parent].title + " › " : "") + pages[sub].title;
+  };
 
   function renderSearch(q) {
     const box = document.getElementById("me-search-results");
-    const listEl = document.getElementById("me-settings-list");
-    if (!box || !listEl) return;
+    if (!box) return;
     const query = norm(q).trim();
     if (!query) {
       box.classList.add("hidden");
-      listEl.classList.remove("hidden");
       return;
     }
     index = buildIndex();
@@ -185,7 +221,6 @@
       const terms = x.n.replace(/ı/g, "i") + " " + (needs[x.title] || "");
       return words.every((word) => terms.includes(word));
     });
-    listEl.classList.add("hidden");
     box.classList.remove("hidden");
     const limit = Math.min(12, hits.length);
     const count = hits.length > limit ? hits.length + " sonuç · ilk " + limit : hits.length + " sonuç";
@@ -194,7 +229,7 @@
           .map(
             (x, i) => `<button type="button" class="hh-row" data-me-hit="${index.indexOf(x)}">
               <span class="hh-row-main"><span class="hh-row-name">${esc(x.title)}</span>
-              <span class="hh-row-state">Ayarlar › ${esc(SUB_TR[x.sub] || x.sub)}${x.groupTitle && x.groupTitle !== x.title ? ` › ${esc(x.groupTitle)}` : ""}</span></span>${CHEV}
+              <span class="hh-row-state">${esc(pagePath(x.sub))}${x.groupTitle && x.groupTitle !== x.title ? ` › ${esc(x.groupTitle)}` : ""}</span></span>${CHEV}
             </button>`
           )
           .join("")
@@ -226,19 +261,11 @@
     renderSearch(input.value);
     input.focus({ preventScroll: true });
   });
-  document.getElementById("fresh-look").addEventListener("click", () => {
-    window.openMeSettings("general");
-    document.getElementById("fresh-picker").scrollIntoView({ block: "center" });
-  });
   const hub = document.getElementById("tab-me");
   const up = document.getElementById("me-back");
   function showPage(key) {
     hub.classList.toggle("me-inside", !!key);
     hub.querySelectorAll("[data-me-pane]").forEach(el => el.classList.toggle("me-current", el.dataset.mePane === key));
-    if (key === "personal") {
-      const labels = { auto:"Otomatik", dark:"Koyu", light:"Açık" };
-      document.getElementById("ufuk-appearance-label").textContent = "Horizon · " + labels[GarminThemeEngine.getAppearance()];
-    }
     if (key === "feedback") fbText.focus();
     else if (key) up.focus();
   }
@@ -251,12 +278,6 @@
   }
   up.addEventListener("click", goBack);
   hub.querySelectorAll("[data-me-page]").forEach(btn => btn.addEventListener("click", () => showPage(btn.dataset.mePage)));
-  document.getElementById("me-ai").addEventListener("click", () => {
-    window.openMeSettings("connections");
-    const advanced = document.getElementById("st-conn-advanced");
-    advanced.open = true;
-    advanced.scrollIntoView({ block: "start" });
-  });
 
   function render() {
     if (document.getElementById("tab-me").classList.contains("active")) back.hidden = true;
@@ -266,16 +287,17 @@
       const medal = document.getElementById("fresh-medal");
       medal.hidden = !z;
       medal.innerHTML = z ? window.GarminProfile.zodiacMedallionSvg(z.sign, z.metal) : "";
-      document.getElementById("fresh-member").textContent = plan.tierLabel(plan.getTier()) + " · Profili düzenle ›";
+      document.getElementById("fresh-member").textContent = plan.tierLabel(plan.getTier()) + " · Profil ve hedefler ›";
     }
     renderDevices();
     renderReportSubs();
     window.VitalArcUpdater?.renderVersionTags?.(); // v375 — sürüm satırı (güncelleme düğmesi) app-updater.js'te
+    renderValues();
   }
 
   document.addEventListener("click", (ev) => {
     const t = ev.target;
-    if (!t?.closest?.("#tab-me, #st-devices")) return;
+    if (!t?.closest?.("#tab-me, #st-sync-now")) return;
     const rep = t.closest("[data-me-report]");
     if (rep) {
       window.switchCeoMode?.(rep.getAttribute("data-me-report"));
@@ -286,11 +308,14 @@
     if (syncBtn) {
       if (syncBtn.disabled) return;
       // v227 — Eşitleme sürerken düğme kilitlenir; bitince satır yeni senkron zamanıyla yenilenir.
-      syncBtn.disabled = true;
-      syncBtn.textContent = "Eşitleniyor…";
+      syncBtn.disabled = syncing = true;
+      document.getElementById("st-sync-sub").textContent = "Eşitleniyor…";
       Promise.resolve(syncAll())
         .catch(() => {})
-        .finally(() => render());
+        .finally(() => {
+          syncBtn.disabled = syncing = false;
+          render();
+        });
       return;
     }
     if (t.closest("#fresh-needs button")) {

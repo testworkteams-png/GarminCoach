@@ -589,7 +589,7 @@ function setupTabs() {
       const target = btn.getAttribute("data-tab");
       if (!VALID_TABS.has(target)) return;
       const prevTab = state._activeTab;
-      if (prevTab === "settings" && target !== "settings" && (state.settingsSubTab || "general") === "general" && !confirmLeaveSettingsForm(() => btn.click())) return;
+      if (prevTab === "settings" && target !== "settings" && !confirmLeaveSettingsForm(() => btn.click())) return;
       // v221 — Sağlık'tayken Sağlık'a yeniden dokunmak Özet'e döndürür (alt sekmelerin "ana sayfası").
       if (prevTab === "health" && target === "health" && e.isTrusted &&
           document.getElementById("health-panel-overview")?.classList.contains("hidden")) {
@@ -1086,13 +1086,11 @@ function renderAll() {
 }
 
 window.openWatchSettings = function () {
-  document.querySelector('.nav-btn[data-tab="settings"]')?.click();
-  window.switchSettingsSubTab?.("connections");
+  window.openSettingsTarget("inp-watch-model", "center");
   setTimeout(() => {
     const inp = document.getElementById("inp-watch-model");
     if (inp) {
-      inp.scrollIntoView({ behavior: "smooth", block: "center" });
-      inp.focus();
+      inp.focus({ preventScroll: true });
     }
   }, 140);
 };
@@ -1641,7 +1639,7 @@ function renderHomeLiveCockpit(latest) {
     document.getElementById("home-today-steps").classList.add("hidden");
     if (metaEl) metaEl.textContent = "İlk saat verisi bekleniyor";
     if (liveGridEl) {
-      liveGridEl.innerHTML = `<p class="card-sub">Henüz biyometri verisi yok. Ayarlar → Bağlantılar bölümünden saat bağlantını yap; veriler bağlantıdan sonra birkaç dakika içinde otomatik gelir.</p>`;
+      liveGridEl.innerHTML = `<p class="card-sub">Henüz biyometri verisi yok. Sen › Cihazlarım bölümünden saat bağlantını yap; veriler bağlantıdan sonra birkaç dakika içinde otomatik gelir.</p>`;
     }
     return;
   }
@@ -3104,8 +3102,8 @@ function renderDashboard() {
     if (legBbVal) legBbVal.textContent = "--/100";
     document.getElementById("readiness-badge").textContent = "--";
     document.getElementById("readiness-breakdown").innerHTML = isHcAccount()
-      ? `<p class="card-sub">İlk verini görmek için Ayarlar → Android Health Connect'ten saatini bağla veya "+ Günlük Veri Ekle" butonunu kullan.</p>`
-      : `<p class="card-sub">İlk verinizi görmek için Ayarlar'dan Garmin API bağlayın veya "+ Günlük Veri Ekle" butonunu kullanın.</p>`;
+      ? `<p class="card-sub">İlk verini görmek için Sen › Cihazlarım bölümünden saatini bağla veya "+ Günlük Veri Ekle" butonunu kullan.</p>`
+      : `<p class="card-sub">İlk verinizi görmek için Sen › Cihazlarım bölümünden Garmin'i bağlayın veya "+ Günlük Veri Ekle" butonunu kullanın.</p>`;
     document.getElementById("sleep-total-label").textContent = "--";
     document.getElementById("sleep-hypnogram").innerHTML = "";
     document.getElementById("sleep-legend").innerHTML = "";
@@ -8078,9 +8076,21 @@ window.getMeDevicesData = () => {
 
 window.openMeSettings = function (sub) {
   triggerHapticTap(8);
-  window.switchSettingsSubTab?.(sub);
-  document.querySelector('.nav-btn[data-tab="settings"]')?.click();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  const inside = state._activeTab === "settings";
+  if (!window.switchSettingsSubTab(sub)) return;
+  document.getElementById("fresh-search-back").hidden = true;
+  if (!inside) document.querySelector('.nav-btn[data-tab="settings"]')?.click();
+  window.scrollTo({ top: 0, behavior: inside ? "instant" : "smooth" });
+};
+
+// v538 — Kısayollar: öğenin bulunduğu ayar sayfası açılır, katlı bölümü açılır ve öğeye gidilir.
+window.openSettingsTarget = function (id, block = "start") {
+  const el = document.getElementById(id);
+  const page = el.closest("[data-st-page]").dataset.stPage.split(" ")[0];
+  if (page !== state.settingsSubTab && !confirmLeaveSettingsForm(() => window.openSettingsTarget(id, block))) return;
+  window.openMeSettings(page);
+  for (let d = el.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
+  el.scrollIntoView({ block, behavior: "instant" });
 };
 
 // v238 — Kişisel hedefler (athlete_settings.goals): boşsa 10.000 adım / haftada 150 dk; kilo hedefi isteğe bağlı.
@@ -8670,26 +8680,13 @@ window.openNotificationItem = async function (id) {
 };
 
 window.openDeviceBrandSetting = function () {
-  const settingsBtn = document.querySelector('[data-tab="settings"]');
-  if (settingsBtn) settingsBtn.click();
-  window.switchSettingsSubTab?.("connections");
-  setTimeout(() => {
-    const sel = document.getElementById("inp-device-brand");
-    sel?.scrollIntoView({ behavior: "smooth", block: "center" });
-    sel?.focus();
-  }, 220);
+  window.openSettingsTarget("inp-device-brand", "center");
+  setTimeout(() => document.getElementById("inp-device-brand")?.focus({ preventScroll: true }), 220);
 };
 
 window.openGarminSetupTab = function () {
-  const settingsBtn = document.querySelector('[data-tab="settings"]');
-  if (settingsBtn) settingsBtn.click();
-  window.switchSettingsSubTab?.("connections");
   const isHc = Boolean(window.VitalArcHC?.isHealthConnectUser?.());
-  setTimeout(() => {
-    document
-      .getElementById(isHc ? "hc-integration-card" : "garmin-integration-card")
-      ?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, 150);
+  window.openSettingsTarget(isHc ? "hc-integration-card" : "garmin-integration-card");
 };
 
 function updateGarminOnboardingBanner() {
@@ -9239,20 +9236,71 @@ window.exportArchivePdf = async function () {
   }
 };
 
+// v538 — Ayar sayfaları: öğeler index.html'de data-st-page ile sayfasına bağlanır (birden çok anahtar olabilir).
+const SETTINGS_PAGES = {
+  general: { title: "Profil ve hedefler", sub: "Hesaplamalar bu bilgilere göre kişiselleşir" },
+  location: { title: "Konum ve hava", sub: "Hava ve yürüyüş saati önerisi için" },
+  look: { title: "Görünüm", sub: "Değişiklik hemen kaydedilir" },
+  "look-more": { title: "Görünüm ayrıntıları", parent: "look" },
+  connections: { title: "Cihazlarım" },
+  watch: { title: "Saat ve bağlantı", parent: "connections" },
+  "add-device": { title: "Cihaz ekle", parent: "connections" },
+  "sync-help": { title: "Veri gelmiyor mu?", parent: "connections" },
+  notifications: { title: "Bildirimler" },
+  quiet: { title: "Daha az kesinti", sub: "Bildirim yoğunluğunu ve sessiz saatlerini belirle", parent: "notifications" },
+  "rem-bp": { title: "Tansiyon", parent: "notifications" },
+  "rem-water": { title: "Su", parent: "notifications" },
+  "rem-move": { title: "Hareket", parent: "notifications" },
+  "rem-scale": { title: "Tartılma", sub: "Seçilen aralıkta ölçüm yapıldıysa o gün bildirim gönderilmez", parent: "notifications" },
+  "health-alerts": { title: "Sağlık uyarıları", sub: "Kapalıyken telefona bildirim gelmez; Bildirimler kutusunda yine görünür", parent: "notifications" },
+  morning: { title: "Sabah raporu", parent: "notifications" },
+  reports: { title: "Rapor bildirimleri", parent: "notifications" },
+  sounds: { title: "Sesler ve deneme", parent: "notifications" },
+  account: { title: "Hesap" },
+  plan: { title: "Üyelik", sub: "Aktif paketinin özellikleri ve limitleri", parent: "account" },
+  identity: { title: "Ad ve giriş", parent: "account" },
+  privacy: { title: "Veri ve gizlilik", sub: "API anahtarları dışa aktarılmaz", parent: "account" },
+  version: { title: "Uygulama sürümü", parent: "account" },
+  advanced: { title: "Gelişmiş" },
+  "ai-key": { title: "Yapay zekâ anahtarı", parent: "advanced" },
+  "sync-log": { title: "Eşitleme günlüğü", parent: "advanced" },
+};
+window.getSettingsPages = () => SETTINGS_PAGES;
+
 window.switchSettingsSubTab = function (sub) {
-  const valid =
-    sub === "connections" || sub === "notifications" || sub === "account" ? sub : "general";
-  if ((state.settingsSubTab || "general") === "general" && valid !== "general" && !confirmLeaveSettingsForm(() => window.switchSettingsSubTab(sub))) return;
+  const valid = Object.hasOwn(SETTINGS_PAGES, sub) ? sub : "general";
+  if ((state.settingsSubTab || "general") !== valid && !confirmLeaveSettingsForm(() => window.openMeSettings(sub))) return false;
   state.settingsSubTab = valid;
+  const page = SETTINGS_PAGES[valid];
+  const root = page.parent || valid;
+  TAB_TITLES.settings = page.title;
+  if (state._activeTab === "settings") document.getElementById("page-title").textContent = page.title;
+  document.getElementById("st-page-parent").textContent = page.parent ? SETTINGS_PAGES[root].title : "Sen";
+  const subEl = document.getElementById("st-page-sub");
+  subEl.textContent = page.sub || "";
+  subEl.hidden = !page.sub;
   document.querySelectorAll("#settings-sub-nav .st-sub-btn").forEach((btn) => {
-    const active = btn.getAttribute("data-settings-sub") === valid;
+    const active = btn.getAttribute("data-settings-sub") === root;
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-selected", active ? "true" : "false");
   });
-  ["general", "connections", "notifications", "account"].forEach((key) => {
-    document.getElementById(`st-panel-${key}`)?.classList.toggle("hidden", key !== valid);
+  document.querySelectorAll("#tab-settings .st-sub-panel").forEach((panel) => {
+    const own = [...panel.querySelectorAll("[data-st-page]")];
+    own.forEach((el) => el.classList.toggle("st-page-off", !el.dataset.stPage.split(" ").includes(valid)));
+    panel.classList.toggle("hidden", own.every((el) => el.classList.contains("st-page-off")));
   });
-  if (valid === "connections") window.VitalArcMeHub?.render?.();
+  window.VitalArcMeHub?.render?.();
+  return true;
+};
+
+window.settingsBack = function () {
+  const from = state.settingsSubTab || "general";
+  const parent = SETTINGS_PAGES[from].parent;
+  if (!parent) window.openProfileTab("me");
+  else window.openMeSettings(parent);
+  if (state._activeTab === (parent ? "settings" : "me") && (!parent || state.settingsSubTab === parent)) {
+    document.querySelector(`${parent ? "#tab-settings" : "#fresh-menu"} [data-on-click="openMeSettings('${from}')"]`)?.focus();
+  }
 };
 
 const transferJobs = ["SILENT_UPDATE","DAILY_ANALYSIS","HEALTH_CONNECT_SYNC","HEALTH_CONNECT_ACCESSORY_SYNC","HEALTH_CONNECT_BP_WATCH"];
@@ -9445,6 +9493,7 @@ function renderSettings(force = false) {
 
   document.getElementById("hc-integration-card")?.classList.toggle("hidden", !isHc);
   document.getElementById("garmin-integration-card")?.classList.toggle("hidden", isHc);
+  document.getElementById("st-row-sync-help").classList.toggle("hidden", !isHc);
   if (isHc) window.VitalArcHC?.renderConnectionCard?.();
   window.VitalArcAccessory?.render?.();
   window.VitalArcAiSettings?.render?.();
@@ -9642,7 +9691,7 @@ window.saveBadgePrefs = async function () {
 // v485 — Onay penceresi beklenirken geçiş durur; "Kaydetmeden çık" seçilirse geçiş retry ile yeniden yapılır.
 function confirmLeaveSettingsForm(retry) {
   if (!state._settingsFormDirty) return true;
-  VitalArcConfirm({ title: "Kaydedilmemiş değişiklikler var", body: "Profil ekranındaki değişiklikler kaydedilmeden çıkılsın mı?", action: "Kaydetmeden çık", danger: true }).then((ok) => {
+  VitalArcConfirm({ title: "Kaydedilmemiş değişiklikler var", body: "Bu sayfadaki değişiklikler kaydedilmeden çıkılsın mı?", action: "Kaydetmeden çık", danger: true }).then((ok) => {
     if (!ok) return;
     state._settingsFormDirty = false;
     renderSettings(true);
@@ -12140,9 +12189,11 @@ function initCapacitorBackButton() {
         if (state._activeTab === "settings") {
           if (!document.getElementById("fresh-preview").hidden) return document.getElementById("fresh-dismiss").click();
           if (!document.getElementById("fresh-search-back").hidden) return document.getElementById("fresh-search-back").click();
+          if (SETTINGS_PAGES[state.settingsSubTab || "general"].parent) return window.settingsBack();
         }
       }
       if (window.VitalArcReturnPill?.goBack?.()) return;
+      if (state._activeTab === "settings") return window.settingsBack();
       // v224 — Tansiyon ekranından geri tuşu Sağlık özetine döner.
       if (document.getElementById("tab-bp")?.classList.contains("active")) {
         window.openHealthSection?.("overview");

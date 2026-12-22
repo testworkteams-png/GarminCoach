@@ -113,7 +113,6 @@
   function checkPending() {
     const at = deps?.getSettings?.()?.deletion_requested_at || null;
     const locked = Boolean(protectedAccount());
-    $("fa-delete-row").classList.toggle("hidden", locked);
     $("ufuk-delete-options").classList.toggle("hidden", locked);
     if (locked) closeDelete();
     $("fa-cancel-error").textContent = "";
@@ -172,18 +171,13 @@
     }
     else if (act === "archive") {
       closeDelete();
-      const selection = $("fm-export");
-      selection.open = true;
-      selection.scrollIntoView({block:"center"});
+      $("fm-export").open = true;
+      window.openSettingsTarget("fm-export", "center");
     }
     else if (act === "pending-export") {
       $("account-pending-modal")?.classList.remove("open");
-      window.openMeSettings?.("account");
-      const selection = $("fm-export");
-      if (selection) {
-        selection.open = true;
-        selection.scrollIntoView({ block: "center" });
-      }
+      $("fm-export").open = true;
+      window.openSettingsTarget("fm-export", "center");
     }
     else if (act === "close") closeDelete();
     else if (act === "submit") submitDelete();

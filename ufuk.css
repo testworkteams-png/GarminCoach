@@ -311,24 +311,31 @@ html[data-ufuk] #tab-me .me-head-card { background: var(--ufuk-sleep); padding: 
 html[data-ufuk] #me-initials { background: var(--sea-blue); color: var(--sea-card); }
 html[data-ufuk] #tab-me .me-search { border: 0; border-radius: 15px; min-height: 48px; }
 html[data-ufuk] #tab-me .me-search:focus-within { box-shadow: inset 0 0 0 2px var(--sea-accent); }
-html[data-ufuk] #tab-me :is(#fresh-menu,#fresh-personal,.me-group-card,#me-report-grid) {
+html[data-ufuk] #tab-me :is(.me-group-card,#me-report-grid) {
   background: var(--sea-card); padding-inline: 14px; border-radius: var(--ufuk-radius);
 }
 html[data-ufuk] #tab-me .me-group-title { font: var(--ufuk-title); color: var(--sea-ink); padding-block: 12px; }
-html[data-ufuk] #tab-me :is(#me-back,#fresh-menu button,#fresh-personal button,.me-report-tile) { min-height: 50px; }
-html[data-ufuk] #tab-me #fresh-menu i {
-  flex: none; padding: 8px; background: var(--sea-mint); color: var(--sea-accent); border-radius: 12px;
+html[data-ufuk] #tab-me :is(#me-back,#fresh-menu button,.me-report-tile) { min-height: 50px; }
+html[data-ufuk] #tab-me #fresh-menu { display: grid; gap: 14px; margin-top: 14px; }
+html[data-ufuk] .me-menu-group { background: var(--sea-card); border-radius: var(--ufuk-radius); overflow: hidden; }
+html[data-ufuk] #tab-me #fresh-menu button { padding: 6px 16px; min-height: 52px; border-bottom: 1px solid var(--sea-line); }
+html[data-ufuk] #tab-me #fresh-menu button:last-child { border: 0; }
+html[data-ufuk] #tab-settings :is(.st-rows,.st-devices) { gap: 0; padding: 0; margin: 0; background: transparent; }
+html[data-ufuk] #tab-settings .st-group-body { padding-inline: 16px; }
+html[data-ufuk] #tab-settings .st-group-body .st-rows { margin-inline: -16px; }
+html[data-ufuk] #tab-settings :is(.st-rows .quick-action-item,.me-dev-row) {
+  min-height: 52px; padding: 8px 16px; border: 0; border-radius: 0; background: transparent; color: var(--sea-ink);
 }
-html[data-ufuk] #tab-me :is(#fresh-menu,#fresh-personal) { background: transparent; padding: 0; }
-html[data-ufuk] #tab-me :is(#fresh-menu,#fresh-personal) button {
-  background: var(--sea-card); border: 0; border-radius: 16px; padding: 12px 14px; min-height: 66px;
-}
-html[data-ufuk] #tab-me :is(#fresh-menu,#fresh-personal) button + button { margin-top: 8px; }
-html[data-ufuk] #tab-me :is(#fresh-menu,#fresh-personal) button:last-child { border: 0; }
+html[data-ufuk] #st-devices .hh-row-name { font-weight: 700; font-size: .875rem; }
+html[data-ufuk] #scale-reminder-card .fm-card { margin: 0; border: 0; border-radius: 0; padding: 8px 18px; }
+html[data-ufuk] #fr-options label { border-top: 0; }
+html[data-ufuk] #tab-settings :is(.st-rows .quick-action-item,.me-dev-row):not(.st-page-off) ~ :is(.quick-action-item,.me-dev-row),
+html[data-ufuk] #tab-settings .st-rows + .toggle-list { border-top: 1px solid var(--sea-line); }
+html[data-ufuk] #tab-settings .st-danger-row strong { color: var(--red); }
 html[data-ufuk] #tab-settings .st-group { border: 0; box-shadow: none; border-radius: var(--ufuk-radius); }
 html[data-ufuk] #tab-settings .st-group-head { background: var(--sea-card); border-color: var(--sea-line); }
 html[data-ufuk] #tab-settings .st-group-title { font-size: 1.125rem; }
-html[data-ufuk] #tab-settings :is(.pk-row,.st-disclosure,.st-export-row,.me-dev-row,.plan-account-card) {
+html[data-ufuk] #tab-settings :is(.st-disclosure,.st-export-row,.plan-account-card) {
   border-radius: 14px; background: var(--sea-card); border-color: var(--sea-line); box-shadow: none;
 }
 html[data-ufuk] #tab-settings .pk-val { font: var(--ufuk-control); color: var(--sea-accent); }
@@ -868,45 +875,23 @@ html[data-family="fresh"][data-ufuk] .hle-fresh button[data-hle-act="done"] {
 }
 @keyframes ufuk-arrive { from { opacity:0; } to { opacity:1; } }
 
-/* Kişiselleştirme ve hesap kısayolları */
-#fresh-personal .ufuk-copy { color: inherit; font: inherit; text-align: left; }
-html[data-ufuk] #fresh-personal .ufuk-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-html[data-ufuk] #fresh-personal small { display: block; margin-top: 3px; color: var(--sea-muted); font: var(--ufuk-note); }
-html[data-ufuk] #tab-me #fresh-personal button, html[data-ufuk] #ufuk-notifications {
-  display: flex; align-items: center; gap: 12px; color: var(--sea-ink); font: var(--ufuk-label);
-}
-html[data-ufuk] :is(#fresh-personal,#ufuk-notifications) i {
-  display: grid; place-items: center; width: 42px; height: 42px; flex: none;
-  background: var(--sea-mint); border-radius: 14px; color: var(--sea-accent);
-}
-html[data-ufuk] :is(#fresh-personal,#ufuk-notifications) i svg { width: 22px; height: 22px; stroke-linejoin: round; stroke-linecap: round; }
-html[data-ufuk] #ufuk-notifications {
-  width: 100%; background: var(--sea-card); border: 0; padding: 12px; border-radius: 16px; text-align: left;
-}
-html[data-ufuk] #ufuk-notifications span { margin-left: auto; color: var(--sea-accent); }
+/* Görünüm ayarları */
 html[data-ufuk] #fresh-picker .ufuk-about {
   padding: 14px; border-radius: 16px; background: var(--ufuk-sleep); color: var(--sea-ink);
   font: var(--ufuk-note); margin: 12px 0 4px;
 }
 html[data-ufuk] #fresh-picker label { min-height: 52px; justify-content: space-between; font: var(--ufuk-control); }
-html[data-ufuk] #fresh-picker label input {
-  order: 1; appearance: none; width: 48px; height: 30px; margin: 0; flex: none;
+html[data-ufuk] :is(#fresh-picker label input,#fr-options input[type="checkbox"]) {
+  order: 1; appearance: none; width: 48px; height: 30px; min-height: 0; margin: 0; flex: none;
   background: var(--sea-line); border: 0; padding: 3px; border-radius: 20px; box-sizing: border-box;
 }
-html[data-ufuk] #fresh-picker label input::before {
+html[data-ufuk] :is(#fresh-picker label input,#fr-options input[type="checkbox"])::before {
   content: ""; display: block; width: 24px; height: 24px; border-radius: 50%; background: var(--sea-card);
 }
-html[data-ufuk] #fresh-picker label input:checked { background: var(--sea-accent); }
-html[data-ufuk] #fresh-picker label input:checked::before { transform: translateX(18px); }
+html[data-ufuk] :is(#fresh-picker label input,#fr-options input[type="checkbox"]):checked { background: var(--sea-accent); }
+html[data-ufuk] :is(#fresh-picker label input,#fr-options input[type="checkbox"]):checked::before { transform: translateX(18px); }
 /* Horizon'da canlılık ve hava seçimi Tasarım bölümünde; bu kartta yalnız özel gün önizlemesi kalır. */
 html[data-ufuk] #theme-settings-card :is(.st-group-head, .st-group-body, .st-disclosure-meta, .st-preview-label, #theme-preview-weather) { display: none; }
-html[data-ufuk] #st-panel-account .fa-account-links { display: grid; grid-template-columns: 1fr; gap: 8px; border: none; }
-html[data-ufuk] .fa-account-links button {
-  display: flex; align-items: center; justify-content: space-between; padding: 14px 16px;
-  text-align: left; min-height: 56px; color: var(--sea-ink); font: var(--ufuk-label);
-  border-radius: 16px; background: var(--sea-card);
-}
-html[data-ufuk] .fa-account-links button::after { content: "›"; color: var(--sea-accent); }
 
 /* Hazırlık, uyku ve dönem raporları */
 html[data-ufuk] #ceo-weekly-view .grid-2:has(#weekly-scorecard:empty):has(#weekly-cardio-strength:empty),
@@ -2350,10 +2335,6 @@ html[data-family="fresh"][data-ufuk] .ufuk-status-btn-ghost {
 html[data-family="fresh"][data-ufuk] #ufuk-smart-notif {
   background: var(--sea-card); border: 0; border-radius: 20px; padding: 16px;
   margin-bottom: 12px; box-shadow: none;
-}
-html[data-family="fresh"][data-ufuk] #ufuk-smart-notif .st-group-head {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
-  padding: 0 0 10px; border-bottom: 1px solid var(--sea-line);
 }
 html[data-family="fresh"][data-ufuk] #ufuk-smart-notif .ufuk-quiet-times:not([hidden]) {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;

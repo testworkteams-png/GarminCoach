@@ -158,7 +158,7 @@
         ["fitbit", "F", "Fitbit / Pixel", "Google Health Connect ile senkron"],
       ];
       const infoMap = {
-        garmin: "Garmin hesabını Ayarlar → Garmin Connect bölümünden bağladığında günlük ölçümler ve antrenmanlar otomatik akar.",
+        garmin: "Garmin hesabını Sen › Cihazlarım bölümünden bağladığında günlük ölçümler ve antrenmanlar otomatik akar.",
         samsung: "Samsung Health verilerin Android uygulamasındaki Health Connect izni üzerinden VitalArc'a güvenle aktarılır.",
         fitbit: "Google Health / Fitbit verilerin Android uygulamasındaki Health Connect izni üzerinden VitalArc'a güvenle aktarılır.",
       };
@@ -284,7 +284,7 @@
     try {
       if (settingsNow().onboarding_survey_due) await persist({ onboarding_survey_due: false });
     } catch (_) {}
-    toast("İstediğin zaman Ayarlar › Profil › Ana ekran'dan doldurabilirsin.");
+    toast("İstediğin zaman Sen › Görünüm ve ana ekran'dan doldurabilirsin.");
   }
 
   // Yalnız üslup: hedef, saat, bildirim ve anket tarihi olduğu gibi kalır.
@@ -383,8 +383,8 @@
       tiles.push({
         lbl: "Saatini bağla",
         val: samsung ? "Health Connect" : "Garmin",
-        sub: samsung ? "Ayarlar → Android Health Connect" : "Ayarlar → Garmin Connect API",
-        go: "tab:settings",
+        sub: "Sen › Cihazlarım",
+        go: "settings:connections",
         warn: true,
       });
     }
@@ -728,9 +728,7 @@
       return;
     }
     // v270 — Alanın bulunduğu Ayarlar alt ekranına geçilir (saat modeli artık Cihazlar'da).
-    const panel = document.getElementById(fieldId)?.closest('[id^="st-panel-"]');
-    if (panel) window.switchSettingsSubTab?.(panel.id.replace("st-panel-", ""));
-    document.querySelector('.nav-btn[data-tab="settings"]')?.click();
+    if (document.getElementById(fieldId)?.closest("[data-st-page]")) window.openSettingsTarget(fieldId, "center");
     setTimeout(() => {
       const f = document.getElementById(fieldId);
       if (!f) return;
@@ -754,6 +752,8 @@
       document.querySelector('.nav-btn[data-tab="health"]')?.click();
       setTimeout(() => window.switchHealthSubTab?.(arg), 60);
       window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (kind === "settings") {
+      window.openMeSettings(arg);
     } else if (kind === "metric") {
       window.focusHomeMetric?.(arg);
     }

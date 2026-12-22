@@ -200,9 +200,8 @@ html[data-family="fresh"] #settings-auth-badge { white-space: normal; overflow-w
 html[data-family="fresh"] .st-rows:has(.fa-empty) { display: flex; flex-direction: column; }
 html[data-family="fresh"] .pk-row.fa-empty { order: -1; }
 html[data-family="fresh"] .pk-row.fa-empty .pk-val { color: var(--sea-accent); }
-html[data-family="fresh"] :is(.fa-account-links,.fa-name,.fa-update) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
-.fa-account-links { border-bottom: 1px solid var(--sea-line); }
-.fa-account-links button, .fa-link {
+html[data-family="fresh"] :is(.fa-name,.fa-update) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.fa-link {
   font: 600 .875rem/1.3 'IBM Plex Sans',sans-serif; color: var(--sea-accent);
   border: 0; background: transparent; min-height: 44px; padding: 4px; cursor: pointer;
 }
@@ -253,7 +252,7 @@ html[data-family="fresh"] :is(#quick-add-sheet,#biometric-modal,#scale-review-mo
   --accent-soft: var(--sea-mint);
   color: var(--sea-ink);
 }
-html[data-family="fresh"] :is(.fm-card, #hh-root .hh-row, .qa-tile, #st-devices .me-dev-row, #me-devices .me-dev-row) {
+html[data-family="fresh"] :is(.fm-card, #hh-root .hh-row, .qa-tile) {
   background: var(--sea-card); border: 1px solid var(--sea-line); border-radius: 18px; padding: 12px;
   color: var(--sea-ink); box-shadow: none; min-width: 0; overflow-wrap: anywhere;
 }
@@ -431,7 +430,7 @@ html[data-family="fresh"] :is(.notif-drawer,.notif-item,#med-card,#med-manage-ac
 html[data-family="fresh"] :is(.notif-item.unread,#alerts-drawer-list .fm-card) { background: var(--sea-mint); }
 html[data-family="fresh"] :is(.fh-day,#alerts-drawer-list .fm-card) { margin: 10px; font-size: .875rem; }
 html[data-family="fresh"] :is([data-cy-day],[data-med-slot],.med-week-strip button) { min-height: 44px; }
-html[data-family="fresh"] :is(#rem-extra-hint,#scale-reminder-hint) { display: none; }
+html[data-family="fresh"] #scale-reminder-card > .st-group-body { display: none; }
 
 /* Spor ve analiz */
 html[data-family="fresh"] :is(#rep-details.fs-unavailable, #rehydration-section .wk-section-sub, .fs-muted, .fs-no-chat .coach-chat-box,
@@ -517,21 +516,20 @@ html[data-family="fresh"] #ch-root .ch-inline { flex-wrap: wrap; }
 html[data-family="fresh"] #ch-root canvas { width: 100%; height: auto; border-radius: 18px; }
 
 /* Fresh · Günlük plan ve ölçümler */
-#fresh-personal { margin-bottom: 20px; }
 html[data-family="fresh"] #tab-me .me-report-tile { padding-inline: 4px; align-items: center; }
 html[data-family="fresh"] #tab-me .me-report-tile span { white-space: normal; overflow-wrap: anywhere; }
 html[data-family="fresh"] #tab-me .me-report-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
 html[data-family="fresh"] #tab-dashboard #home-bars-card { margin-top: 0; }
-#fresh-connect:not([hidden]), #fresh-report, #fresh-personal button, #fresh-member, #fresh-search-back, .plan-tools button {
+#fresh-connect:not([hidden]), #fresh-report, #fresh-member, #fresh-search-back, .plan-tools button {
   color: var(--sea-accent); background: transparent; border: 0; min-height: 44px;
   font: 600 .875rem/1.3 'IBM Plex Sans', sans-serif; cursor: pointer; padding: 0;
 }
 #fresh-connect:not([hidden]) { width: 100%; background: var(--sea-mint); border-radius: 14px; padding: 10px; }
-#fresh-report, #fresh-personal button {
+#fresh-report {
   display: flex; align-items: center; justify-content: space-between; width: 100%;
   border-bottom: 1px solid var(--sea-line); color: var(--sea-ink); min-height: 52px; font-size: 1rem;
 }
-#fresh-report span, #fresh-personal button span { color: var(--sea-accent); font-size: 1.25rem; }
+#fresh-report span { color: var(--sea-accent); font-size: 1.25rem; }
 html[data-family="fresh"] #home-vitals-strip small { font: 400 .75rem 'IBM Plex Sans', sans-serif; }
 html[data-family="fresh"] #home-today-steps:not(.plan-open) :is(.ts-head,.ts-step.is-done,.ts-body span:not(.plan-dose),.hh-badge,.ts-add,.ts-doses):not(.is-all *),
 html[data-family="fresh"] #home-today-steps:not(.hidden,.hl-off,.finding-open) ~ #home-finding-card { display: none; }
@@ -651,7 +649,6 @@ html[data-family="fresh"] #ch-root .ch-dot line { pointer-events:none; }
 /* Sen — ayrıntılar yalnız seçilen bölümde. */
 html[data-family="fresh"] #tab-me [data-me-pane]:not(.me-current),
 html[data-family="fresh"] #tab-me.me-inside > :not(.me-current,#me-back),
-html[data-family="fresh"] #me-settings-list > :not(#me-row-admin),
 #tab-me:not(.me-inside) #me-back,
 #me-search-results:not(.hidden) ~ #fresh-menu,
 #tab-me .me-search:not(:focus-within) + #fresh-needs:not(:focus-within):has(+ .hidden) { display: none !important; }
@@ -666,9 +663,10 @@ html[data-family="fresh"] #tab-me .me-head-card { position: relative; }
 #fresh-menu i { display: flex; }
 #fresh-menu svg { width: 23px; height: 23px; stroke-linejoin: round; stroke-linecap: round; }
 #fresh-menu strong { color: var(--sea-ink); font-weight: 600; }
-#fresh-menu small { display: block; color: var(--sea-muted); font-size: .8125rem; font-weight: 400; margin-top: 3px; }
+.me-val { margin-left: auto; flex: none; max-width: 50%; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.me-val:empty { display: none; }
 #fresh-menu button::after { content: "›"; margin-left: auto; font-size: 1.35rem; font-weight: 400; }
-#fresh-menu [data-me-page="advanced"] { font-size: .875rem; border: 0; color: var(--sea-muted); }
+#fresh-menu button:has(.me-val:not(:empty))::after { margin-left: 0; }
 #fresh-menu button:active { background: var(--sea-mint); }
 
 /* Bugün */

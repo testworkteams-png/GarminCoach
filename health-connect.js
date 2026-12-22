@@ -548,7 +548,6 @@
     const badgeEl = document.getElementById("settings-hc-status-badge");
     const hintEl = document.getElementById("settings-hc-hint");
     const btnConnect = document.getElementById("btn-hc-connect");
-    const btnSync = document.getElementById("btn-hc-sync-now");
     const btnOpen = document.getElementById("btn-hc-open-settings");
 
     const nativeOk = isNativeAvailable();
@@ -632,9 +631,6 @@
     if (btnConnect) {
       btnConnect.disabled = !nativeOk || st.sdk_code === 1;
       setBtnLabel(btnConnect, st.has_core_permissions ? "İzinleri güncelle" : "Health Connect'i bağla");
-    }
-    if (btnSync) {
-      btnSync.disabled = !nativeOk || st.sdk_code !== 3 || (!st.has_core_permissions && st.granted_count === 0);
     }
     if (btnOpen) {
       btnOpen.disabled = !nativeOk || st.sdk_code === 1;
@@ -734,15 +730,12 @@
     }
     const st = getStatus();
     if (st.sdk_code !== 3 || (!st.has_core_permissions && st.granted_count === 0)) {
-      if (!silent) toast("Önce Ayarlar → Bağlantılar sekmesinden Health Connect izni verin.");
+      if (!silent) toast("Önce Sen › Cihazlarım bölümünde saatine dokunup Health Connect izni ver.");
       return { ok: false, needsPermission: true };
     }
     if (typeof deps.apiCall !== "function") {
       return { ok: false, error: "API hazır değil" };
     }
-
-    const syncBtn = document.getElementById("btn-hc-sync-now");
-    if (syncBtn && !silent) syncBtn.disabled = true;
 
     _syncInFlight = (async () => {
       try {
@@ -786,7 +779,7 @@
         return { ok: false, error: err.message };
       } finally {
         _syncInFlight = null;
-        if (syncBtn && !silent) renderConnectionCard();
+        if (!silent) renderConnectionCard();
       }
     })();
 

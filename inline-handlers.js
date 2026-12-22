@@ -27,7 +27,7 @@
     "requestBodyAiCommentary", "resetBiometricThresholds", "saveAiInsightPreferences",
     "saveAppCredentials", "saveBadgePrefs", "saveDisplayName", "saveGarminIntegration", "saveScaleSettings", "saveSettings",
     "saveWatchBrand", "saveWatchModel", "scrollToWeatherCard", "selectActivity", "selectMuscle", "sendTestAiNotification",
-    "setAppThemeOverride", "setBodyDetailRange", "setLabTableFilter", "startGoogleSignIn", "stepMedDose", "submitAppLogin",
+    "setAppThemeOverride", "setBodyDetailRange", "setLabTableFilter", "settingsBack", "startGoogleSignIn", "stepMedDose", "submitAppLogin",
     "submitBiometricModal", "submitCoachChat", "submitLabModal", "submitMedModal", "submitMedScan", "submitScaleReviewModal",
     "submitUserRegister", "submitWorkoutModal", "switchAuthMode", "switchBbChartMode", "switchCeoMode", "switchHealthSubTab",
     "switchHrChartMode", "switchHrvChartMode", "switchMoveChartMode", "switchMoveDay", "switchSettingsSubTab",
