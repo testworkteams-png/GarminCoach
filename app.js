@@ -225,14 +225,64 @@ async function apiCall(payload, retried = false) {
 }
 
 let toastTimer = null;
-function showToast(msg) {
+// v487 — Mesaj türleri: success · error · warning · progress · info. Tür verilmezse metinden tahmin edilir;
+// baştaki emoji (✓, ⚠️…) atılır, yerine türün ikonu çıkar. Hata role="alert", diğerleri role="status".
+const TOAST_ICONS = {
+  success: '<circle cx="12" cy="12" r="9.5"/><path d="m7.5 12.5 3 3 6-6.5"/>',
+  error: '<circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v5.5"/><path d="M12 16.5h.01"/>',
+  warning: '<path d="M12 3.5 2.5 20h19L12 3.5Z"/><path d="M12 10v4"/><path d="M12 17h.01"/>',
+  progress: '<path d="M21 12a9 9 0 1 1-9-9"/>',
+  info: '<circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5"/><path d="M12 7.5h.01"/>',
+};
+const TOAST_MS = { success: 2500, error: 6000, warning: 4000, progress: 10000, info: 4000 };
+
+function inferToastType(text) {
+  const s = String(text || "").trim();
+  if (/^[✓✔✅]/u.test(s)) return "success";
+  if (/^❌/u.test(s)) return "error";
+  if (/^⚠/u.test(s)) return "warning";
+  if (/(\.\.\.|…)$/u.test(s)) return "progress";
+  if (/(korundu|tekrar dene)/iu.test(s)) return "warning";
+  if (/(amadı|emedi|amıyor|emiyor|başarısız|hata|bulunamadı|reddedildi)/iu.test(s)) return "error";
+  if (/(olmalı|zorunlu|gerekli|geçersiz|eşleşmiyor|eşleşmedi|lütfen|kontrol et)/iu.test(s)) return "warning";
+  if (/(kaydedildi|silindi|eklendi|gönderildi|güncellendi|kopyalandı|tamamlandı|hazırlandı|işaretlendi|yüklendi|onaylandı|alındı|bağlandı|kaldırıldı|değiştirildi|oluşturuldu)/iu.test(s)) return "success";
+  return "info";
+}
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  document.getElementById("toast")?.classList.remove("show");
+}
+
+function showToast(msg, opts = {}) {
   const el = document.getElementById("toast");
   if (!el) return;
-  el.textContent = msg;
+  const raw = String(msg ?? "");
+  const type = TOAST_ICONS[opts.type] ? opts.type : inferToastType(raw);
+  const text = raw.replace(/^[\p{Extended_Pictographic}\u2713\u2714\uFE0F\s]+/u, "") || raw;
+  el.dataset.type = type;
+  el.setAttribute("role", type === "error" ? "alert" : "status");
+  el.setAttribute("aria-live", type === "error" ? "assertive" : "polite");
+  el.innerHTML = `<svg class="toast-ico" viewBox="0 0 24 24" aria-hidden="true">${TOAST_ICONS[type]}</svg><span class="toast-text"></span>`;
+  el.querySelector(".toast-text").textContent = text;
+  const action = opts.action;
+  if (action?.label && typeof action.onClick === "function") {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "toast-action";
+    btn.textContent = action.label;
+    btn.addEventListener("click", (ev) => { ev.stopPropagation(); hideToast(); action.onClick(); });
+    el.appendChild(btn);
+  }
   el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 3600);
+  const ms = opts.duration || (action ? 6000 : TOAST_MS[type]);
+  toastTimer = setTimeout(hideToast, ms);
 }
+document.addEventListener("click", (ev) => {
+  const el = ev.target.closest?.("#toast.show");
+  if (el && el.dataset.type === "error") hideToast();
+});
 
 function escapeHtml(str) {
   return String(str ?? "")
