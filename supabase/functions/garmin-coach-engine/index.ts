@@ -3006,8 +3006,10 @@ function buildDeepAthleteContext(recentBios: any[], recentActs: any[], _settings
   const avgSleepH = sleepDays.length
     ? Number((sleepDays.reduce((s: number, d: any) => s + Number(d.sleep_seconds) / 3600, 0) / sleepDays.length).toFixed(2))
     : null;
+  // Uygulamadaki getUserGoals().sleepH ile aynı kaynak ve varsayılan.
+  const sleepGoalH = Number(_settings?.goals?.sleep_target_hours) || 7.5;
   const sleepDebtH = sleepDays.length
-    ? Number(Math.max(0, sleepDays.reduce((s: number, d: any) => s + (7.5 - Number(d.sleep_seconds) / 3600), 0)).toFixed(1))
+    ? Number(Math.max(0, sleepDays.reduce((s: number, d: any) => s + (sleepGoalH - Number(d.sleep_seconds) / 3600), 0)).toFixed(1))
     : 0;
 
   const nowMs = Date.now();

@@ -26,5 +26,14 @@ const run = new Function("action","readings","effectiveTier",stripTypeScriptType
   assert.equal(data.readings[2].time,"09:01");
   assert.equal(data.readings[2].origin_app,"omron.connect.screenshot");
   assert.equal((await run(action,Array(61).fill(item),"pro")).truncated,true);
+  const from = source.indexOf("const STRENGTH_MUSCLES"), to = source.indexOf("const ALERT_ISSUES");
+  assert.ok(from>0 && to>from);
+  const context = new Function(stripTypeScriptTypes(source.slice(from,to))+"return buildDeepAthleteContext;")();
+  const nights = Array(7).fill({sleep_seconds:7.5*3600});
+  const debt = goals => context(nights,[],{goals}).sleep_7d_debt_h;
+  assert.equal(debt({sleep_target_hours:8}),3.5);
+  assert.equal(debt({sleep_target_hours:7}),0);
+  assert.equal(debt({}),0);
+  assert.equal(context(nights,[],null).sleep_7d_debt_h,0);
   console.log("Tarama motoru önizlemesi geçti.");
 })().catch(err => { console.error(err); process.exitCode=1; });
