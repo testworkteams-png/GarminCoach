@@ -29,6 +29,9 @@ window.VitalArcGlass = (() => {
     autumn: { t: ["#4b3a2e","#f4e3cc"], g: [["#8a5220","#7a3b22"],["#f3c98c","#eab79a"]], wood: ["#6d5342","#8a6a52"], leaf: [["#d98936","#e6ac4a","#b9562c","#c97128"],["#d5812c","#e3a53c","#b8502a","#c66a24"]], carry: "leaf" },
     winter: { t: ["#26405c","#dde9f4"], g: [["#4a6d90","#3f5f84"],["#ffffff","#c3d8ea"]], wood: ["#8296a8","#8c9fb0"], leaf: [["#dfeaf4"],["#ffffff"]], carry: "spark" }
   };
+  // Kışın soğuğu ayrıdır: winter karlı · frost kırağılı, ince buzlu · bare ılık gün, çıplak kahverengi dal ve birkaç kuru yaprak
+  SEASON.frost = { ...SEASON.winter, wood: ["#6f655d","#8f857c"] };
+  SEASON.bare = { t: ["#2b3a47","#e6eaec"], g: [["#4a4f58","#4c463f"],["#f3efe8","#d3dbe0"]], wood: ["#75604f","#8b7564"], leaf: [["#8d6a48","#a27a4e","#6f5440"],["#a07c58","#b38a5c","#86674c"]], carry: "leaf" };
   // Mevsim tonunun zemine karışma payı; yazı okunurluğu dar olan havalarda azdır.
   const BLEND = { clear: .42, cloudy: .36, wind: .36, rain: .2, storm: .16, nrain: .14, night: .16, snow: .1, fog: .08 };
   const WET = ["rain", "nrain", "storm", "fog"];
@@ -278,7 +281,8 @@ window.VitalArcGlass = (() => {
       const [c, g] = layer(m.w, m.h, scale);
       g.lineCap = "round";
       const tuft = (cx, cy, k) => {
-        if (season === "winter") return;
+        if (season === "winter" || season === "frost") return;
+        if (season === "bare" && rnd() < .88) return;
         if (season === "autumn" && rnd() < .45) return;
         g.fillStyle = pal[Math.floor(rnd() * pal.length)];
         if (season === "spring") {
@@ -300,9 +304,9 @@ window.VitalArcGlass = (() => {
           g.strokeStyle = wood;
           g.lineWidth = width * (1 - i / n * .5);
           g.beginPath(); g.moveTo(px, py); g.lineTo(nx, ny); g.stroke();
-          if (season === "winter") {
+          if (season === "winter" || season === "frost") {
             g.strokeStyle = pal[0];
-            g.lineWidth = width * .6;
+            g.lineWidth = width * (season === "winter" ? .6 : .22);
             g.beginPath(); g.moveTo(px, py - width * .5); g.lineTo(nx, ny - width * .5); g.stroke();
           }
           px = nx; py = ny;
@@ -486,7 +490,7 @@ window.VitalArcGlass = (() => {
     runners = [];
     flecks = [];
     pane = null;
-    const { kind, light, amount, phase, season } = spec, S = SEASON[season], base = (light && LIGHT[kind]) || DARK[kind], k = BLEND[kind], sx = m.w / 366, sy = m.h / 250;
+    const { kind, light, amount, phase } = spec, season = spec.season === "winter" ? spec.chill : spec.season, S = SEASON[season], base = (light && LIGHT[kind]) || DARK[kind], k = BLEND[kind], sx = m.w / 366, sy = m.h / 250;
     const p = { ...base, d: base.d.map(color => mix(color, S.t[+light], k)), b: [...base.b.map(([color, ...at]) => [mix(color, S.g[+light][0], k * .7), ...at]), [mix(base.d[2], S.g[+light][0], Math.min(1, k * 2)), 340, 40, 44], [mix(base.d[2], S.g[+light][1], Math.min(1, k * 2)), 16, 226, 48]] };
     const leafy = { clear: .95, cloudy: .85, wind: .85, snow: .7, night: .5, fog: .4 }[kind] || .6;
     const [src, back] = layer(m.w, m.h, .5);
@@ -507,11 +511,11 @@ window.VitalArcGlass = (() => {
     else if (kind === "fog") fog(x, src, m, light, scale);
     else if (kind === "wind") drops(m, .22, .5, 2);
     else if (kind === "night") moon(x, m, sx);
-    if (season === "winter" && kind !== "snow") rime(x, m, light, .62);
+    if ((season === "winter" || season === "frost") && kind !== "snow") rime(x, m, light, .62);
     if (WET.includes(kind)) stick(x, m, light, season);
     populate(kind, m, light, season, amount);
     c.dataset.glass = kind;
-    c.dataset.season = season;
+    c.dataset.season = spec.season;
     canvas = c;
     host.replaceChildren(c);
     // Bulutlu, sisli ve açık havada ışık yavaşça gezinir; koyu temada koyulaştırır, açık temada açar, yazı hep daha okunur kalır.

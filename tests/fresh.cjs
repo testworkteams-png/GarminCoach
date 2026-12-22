@@ -957,7 +957,19 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           VitalArcUfuk.setSeason("auto");
           check(scene.dataset.season === season && document.getElementById("ufuk-season-note").textContent.endsWith(label), "v497 otomatik mevsim " + date);
         }
+        // v499 — Kışın karı ve buzu gerçek sıcaklığa bağlı (son tarih 1 Aralık).
+        const liveWeather = GarminThemeEngine.getLiveWeather;
+        const chillOf = (preset, season, temp) => {
+          GarminThemeEngine.getLiveWeather = () => ({ weather_code: 0, temp_c: temp });
+          VitalArcUfuk.setPreset(preset);
+          VitalArcUfuk.setSeason(season);
+          return scene.dataset.chill;
+        };
+        for (const [preset, season, temp, want] of [["auto", "auto", 11, "bare"], ["auto", "auto", 4, "bare"], ["auto", "auto", 3, "frost"], ["auto", "auto", -5, "frost"], ["auto", "auto", null, "bare"], ["snow", "auto", 1, "winter"], ["auto", "winter", 11, "winter"], ["auto", "autumn", -5, ""]])
+          check(chillOf(preset, season, temp) === want, `v499 kış ${preset} ${season} ${temp}`);
+        GarminThemeEngine.getLiveWeather = liveWeather;
         getIstanbulTodayIso = today;
+        VitalArcUfuk.setPreset("auto");
         VitalArcUfuk.setSeason("auto");
         picker.querySelector('[data-ufuk-preset="dark_lake"]').click();
         check(!header.dataset.glass, "118 göl görsel manzara");

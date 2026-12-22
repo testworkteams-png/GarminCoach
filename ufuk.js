@@ -528,7 +528,10 @@ window.VitalArcUfuk = (() => {
       const kind = night && weather === "rain" ? "nrain" : night && weather === "clear" ? "night" : weather;
       header.dataset.glass = light ? "light" : "dark";
       lastKey = null;
-      VitalArcGlass.show(scene, { kind, light, phase, season, amount: fixed ? 1 : rainAmount(Number(live?.weather_code)) });
+      // Kar ve buz sıcaklığa bağlı: elle seçilen Kış ve kar yağışı karlı, 3 °C ve altı kırağılı, üstü veya bilinmiyorsa buzsuz.
+      const chill = getSeason() === "winter" || kind === "snow" ? "winter" : live?.temp_c != null && Number(live.temp_c) <= 3 ? "frost" : "bare";
+      scene.dataset.chill = season === "winter" ? chill : "";
+      VitalArcGlass.show(scene, { kind, light, phase, season, chill, amount: fixed ? 1 : rainAmount(Number(live?.weather_code)) });
       VitalArcGlass.motion();
       return;
     }
