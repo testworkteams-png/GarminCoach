@@ -5,11 +5,12 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Canlı web v540, sahip betası v542, Android v1.0.77 (sahip telefonunda 1.0.79-beta)** · 23 Aralık 2026. Uzak `main` `ca31351`, uzak `staging` `a94ed62` (v541–v542 tek hatırlatma kaydı, canlıda yok). Geri dönüş etiketleri: `live-v537-before-v540` → `fa80015` (yalnız bu Mac'te), `live-v486-before-v537` → `faa8f03` (yalnız bu Mac'te), `web-v485-before-v486` → `bec827d`, `web-v484-before-v485` → `8b93f98`, `web-v483-before-v484` → `2712799`, `web-v482-before-v483` → `f35c5f6`, `web-v474-before-v482` → `fa43744` (uzakta da var); `web-v473-before-v474` → `6c1a8cf`, `web-v466-before-v473` → `0aadb1d`. Ufuk tek görünüm; Profesyonel görünüm kaldırıldı. Canlı SQL `20261222000001` (rövanş düzeltmesi); garmin-coach-engine v152 (Edge `51150143193`); ai-insights-engine v43 değişmedi. 22 Aralık geçişi iptal edildi.
+- **Canlı web v542, sahip betası v542, Android v1.0.77 (sahip telefonunda 1.0.79-beta)** · 23 Aralık 2026. Uzak `main` `bdf5fbd`, uzak `staging` `a94ed62` (web dosyaları aynı, aradaki fark yalnız durum notu). Geri dönüş etiketleri: `live-v540-before-v542` → `ca31351` (yalnız bu Mac'te), `live-v537-before-v540` → `fa80015` (yalnız bu Mac'te), `live-v486-before-v537` → `faa8f03` (yalnız bu Mac'te), `web-v485-before-v486` → `bec827d`, `web-v484-before-v485` → `8b93f98`, `web-v483-before-v484` → `2712799`, `web-v482-before-v483` → `f35c5f6`, `web-v474-before-v482` → `fa43744` (uzakta da var); `web-v473-before-v474` → `6c1a8cf`, `web-v466-before-v473` → `0aadb1d`. Ufuk tek görünüm; Profesyonel görünüm kaldırıldı. Canlı SQL `20261222000001` (rövanş düzeltmesi); garmin-coach-engine v152 (Edge `51150143193`); ai-insights-engine v43 değişmedi. 22 Aralık geçişi iptal edildi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı) · **Test kanalı (Beta):** `https://vitalarc.alidincerozdemir.com/beta/` (`staging` dalı, yalnız sahip hesabı; `Deploy VitalArc Pages` workflow)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Canlı v542 (23 Aralık, `main` `bdf5fbd`) · tek hatırlatma kaydı canlıya alındı** — Ayrıntı aşağıdaki v541–v542 maddesinde. SQL, Edge ve APK gerekmedi. Pages `51188626978` ve VitalArc Tests `51188626944` başarılı; değişen 9 web dosyası commit ile aynı, önbellek listesindeki 60 dosya 200, oturumsuz açılışta hata yok. v538 ve v541'in gizli tuttuğu eski alanlar sonraki web sürümünde silinebilir. Bekleyen: gerçek tartı bildiriminin zamanında gelmesi, telefonda sıklık değiştirme, iki telefonlu hesap.
 - **Beta v541–v542 (23 Aralık, `staging` `a94ed62`; canlı v540) · Tansiyon ve tartı hatırlatmaları tek kayıtta (2. adım)** — Her sayfada tek "Sıklık ve saat" seçimi var (`#bp-freq`, `#scale-freq`). "Tansiyon sıklığı" ve "Tartı · bu cihaz › Plan" ikinci seçimleri kalktı. SQL, Edge ve APK gerekmez.
   - **Tek doğru kaynak:** tansiyon sıklığı ve saatleri ile tartı planı `VitalArcReminders.care()` (`athlete_settings.notif_prefs.care`, cihazda `vitalarc_care_<uid>`). Bildirimler, ayar ekranı ve Bugün kartı aynı kaydı okur. Tartı anahtarı, saati ve "son tartıdan N gün" aralığı `user_settings`'te kalır. Yeni alan eklerken yalnız `saveCare(parça, {alan})` kullan.
   - `vitalarc_reminders_<uid>` ve `va_fresh_reminders_<uid>` içindeki eski alanlar silinmez; eski sürüme dönülürse diye kopya yazılır (`mirrorCare`). Beta ve canlı aynı tarayıcı deposunu paylaşır.
@@ -1315,6 +1316,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **23 Aralık 2026 · Canlı v542** — Tek hatırlatma kaydı ve tek sıklık seçimi bütün üyelere açıldı. `main` `bdf5fbd`, Pages `51188626978`.
 - **23 Aralık 2026 · Beta v541–v542** — Tansiyon ve tartı hatırlatmaları tek kayıt ve tek sıklık seçiminde birleşti.
 - **23 Aralık 2026 · Canlı v540** — Kısa sayfalara bölünen ayarlar bütün üyelere açıldı. `main` `ca31351`, Pages `51183969249`.
 - **23 Aralık 2026 · Beta v540** — Ayar sayfalarında telefonda görülen üç yerleşim ve metin düzeltmesi.
