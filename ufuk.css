@@ -762,7 +762,7 @@ html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile-sub { order:4; col
 html[data-ufuk] #tab-dashboard #home-today-steps { background:var(--sea-card); border-radius:19px; }
 /* v528 — Kapalı kart tek adım: bölüm başlıkları ve diğer adımlar yalnız açılınca görünür. */
 html[data-ufuk] #home-today-steps:not(.plan-open) :is(.ts-step:not(.is-focus,.is-done),.plan-sec) { display:none; }
-html[data-ufuk] #home-today-steps:not(.plan-open) .ts-body > .plan-dose { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html[data-ufuk] #home-today-steps:not(.plan-open) .ts-body > span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 /* İlaç adımında alt yazı (saat, doz) var; kart büyümesin diye "Sırada" satırı yazılmaz. */
 html[data-ufuk] #home-today-steps:not(.plan-open) .ts-step.is-focus .ts-body:has(> .plan-dose)::before { display:none; }
 html[data-ufuk] #home-today-steps .plan-sleep { margin:8px 0 6px; font:400 .8rem/1.35 var(--font-display); color:var(--sea-muted); }
@@ -879,9 +879,9 @@ html[data-family="fresh"][data-ufuk] #home-today-steps :is(.plan-tools button,.u
 }
 html[data-ufuk] #tab-dashboard #home-today-steps { padding:8px 14px 2px; }
 html[data-ufuk] #tab-dashboard #home-today-steps .ts-body { flex:1 1 120px; }
-html[data-ufuk] #home-today-steps .ufuk-action, #ufuk-water-add {
-  padding:8px 12px; border:0; border-radius:22px; color:var(--sea-card); background:var(--sea-accent);
-  min-height:40px; font:600 .84rem var(--font-display); flex:0 0 auto; white-space:nowrap;
+#ufuk-water-add {
+  padding:0 14px; border:0; border-radius:12px; color:var(--sea-accent); background:var(--sea-mint);
+  min-height:44px; font:600 .84rem var(--font-display); flex:0 0 auto; white-space:nowrap;
 }
 html[data-ufuk] #tab-dashboard #home-bars-card .home-bars-acc-head { display:flex; align-items:center; gap:14px; }
 html[data-ufuk] #home-bars-acc-toggle { flex:1; min-width:0; }
@@ -944,8 +944,14 @@ html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-
 html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) .ts-step { flex-wrap: nowrap; align-items: center; gap: 4px; min-height: 48px; padding: 2px 0; }
 html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) .ts-body { flex: 1 1 auto; min-width: 0; }
 html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) .plan-tools { margin-top: 2px; }
-html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) :is(.ufuk-action,.plan-tools button) { position: relative; min-height: 34px; padding-block: 0; font-size: .82rem; }
-html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) :is(.ufuk-action,.plan-tools button)::after { content: ""; position: absolute; inset: -5px 0; }
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) .plan-tools button { position: relative; min-height: 34px; padding-block: 0; font-size: .82rem; }
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) .plan-tools button::after { content: ""; position: absolute; inset: -5px 0; }
+/* v552 — Sıradaki adımın bütün satırı düğmedir; ok bunu gösterir. */
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) .is-focus .ts-body:not(.ts-rest) { position: relative; padding-right: 24px; }
+html[data-family="fresh"][data-ufuk] #tab-dashboard #home-today-steps:not(.plan-open) .is-focus .ts-body:not(.ts-rest)::after {
+  content: ""; position: absolute; right: 4px; top: calc(50% - 4px); width: 8px; height: 8px;
+  border: solid var(--sea-muted); border-width: 1.7px 1.7px 0 0; transform: rotate(45deg);
+}
 
 /* Ufuk · Ölçümlerimi özelleştir (4 / 6 değer, canlı önizleme, sıralama) */
 html[data-family="fresh"][data-ufuk] .ufuk-vm { display: grid; gap: 11px; padding-bottom: 8px; }

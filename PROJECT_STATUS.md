@@ -10,6 +10,11 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel v552 (23 Aralık, `staging`, yayımlanmadı; beta v551, canlı v542) · Ölçüm ekranları tek ekrana iniyor, 1. adım: Bugün düğmeleri** — SQL, Edge ve APK gerekmez, sunucudan yeni veri istenmez. Beta gönderimi ayrı onay ister.
+  - **Neden:** Bugün'de bir ölçüme dokununca üst üste üç ayrı ekran açılıyordu (Özet, 7 günlük grafik, ayrıntı) ve arka plandaki çizim değere bağlı değildi. Tasarım: Figma `ilydP56JIToOiflyxtKNOZ` `25-155` ("Ölçüm ayrıntısı · tek ekran").
+  - **Bu sürümde:** "Sıradaki adım" kartındaki ayrı düğme kalktı, satırın tamamı aynı hedefi zaten açıyordu; sağdaki ok bunu gösterir, açıklama kapalı kartta tek satır görünür. Su düğmesi hap yerine sakin bir düğme ("+ 250 ml", dokunma alanı 44 px). Uyku kutucuğunda ve Tümü listesinde "Skor" yerine "Puan".
+  - **Sıradaki adımlar:** (2) `#measure-detail` ve `#cardio-detail` içinde yeni başlık ve dönem seçici, 7 günlük ekranın özellikleri (karşılaştırma, kişisel aralık, parmakla gezinme) buraya taşınır. (3) Bütün girişler bu ekrana bağlanır, `#fm-metric` içindeki Özet ve 7 günlük ekran kalkar. (4) Arka plan çizimi değere bağlanır. Ara sürümlerin hiçbirinde özellik kaybolmaz.
+  - *Yerel doğrulama:* `tests/fresh.cjs` satırı, açıklamayı ve su düğmesinin ölçüsünü iki yeni denetimle sınar.
 - **Beta v551 (23 Aralık, `staging` `8693f4d`; canlı v542) · Nabız grafiğinde saat etiketleri dikte eğilmez** — v550'de gün 16.00–18.00 arasında biterken (ve benzer uzunluklarda) dik görünüm 10 etiket seçiyordu; üç haneli nabız ekseni yeri daraltınca Chart.js etiketleri eğik yazıyordu. Sahip telefonunda görüldü.
   - `renderLabHrSlide` adımı artık çizilecek aralık sayısına göre seçer: dikte en çok 8 aralık (9 etiket), yatayda 13. Listeye 4 saatlik adım eklendi, yoksa yurt dışında geçen tam gün adımsız kalırdı.
   - *Yerel doğrulama:* 360, 384 ve 412 pikselde 252 gün uzunluğu ile gece yarısını aşan 255 eski biçimli günde eğik etiket yok; 320 pikselde 9 etiketli günler eğik kalır (v549'da da öyleydi). Yatayda 360×640'a kadar düz. `tests/fresh-wide.cjs` dik görünümün etiketlerini ve açısını sınar, 21 bozuk kopyanın hepsinde testler düştü. Eski örnek neden kaçırdı: nabız sabit ve iki haneliydi; grafik örneği üç haneli değer içermeli.
@@ -1371,6 +1376,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **23 Aralık 2026 · Yerel v552** — Bugün'de sıradaki adımın bütün satırı düğme, su düğmesi sakin; ölçüm ekranlarını birleştirme işinin ilk adımı. Yayımlanmadı.
 - **23 Aralık 2026 · Beta v551** — Nabız grafiğinde saat etiketleri dik görünümde eğilmez.
 - **23 Aralık 2026 · Beta v550** — Gün içi nabız eğrisi gerçek saat ekseninde, 2 dakikalık ölçümlere hazır. Sunucu değişikliği de hazır, yayımlanmadı.
 - **23 Aralık 2026 · Beta v548–v549** — Uyku, nabız ve tansiyon grafikleri de yatay tam ekran açılıyor; uykuda 30 gece yan yana.

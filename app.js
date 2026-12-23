@@ -1908,7 +1908,7 @@ function renderHomeLiveCockpit(latest) {
         key: "sleep",
         label: "Uyku",
         val: fmtSleepHoursCompact(nightRec.sleep_seconds),
-        sub: `Skor ${sleepScore ?? "--"}${nightPrev?.log_date !== shiftIsoDate(getIstanbulTodayIso(), -1) ? "" : sleepDeltaTxt}${nightSuffix}`,
+        sub: `Puan ${sleepScore ?? "--"}${nightPrev?.log_date !== shiftIsoDate(getIstanbulTodayIso(), -1) ? "" : sleepDeltaTxt}${nightSuffix}`,
         subColor: sleepScore != null && sleepScore < 60 ? toneText(sleepColor) : "var(--text-secondary)",
       }, nightRec, "sleep"),
       hrv: withSrc({
@@ -2113,7 +2113,7 @@ function renderHomeLiveCockpit(latest) {
       key: "sleep",
       label: "Uyku",
       val: fmtSleepHoursCompact(nightRec.sleep_seconds),
-      meta: `Skor: ${sleepScore ?? "--"}${!nightIsToday ? ` · ${nightDateShort}` : ""}`,
+      meta: `Puan: ${sleepScore ?? "--"}${!nightIsToday ? ` · ${nightDateShort}` : ""}`,
       pct: sleepScore != null ? clampPct(sleepScore, 8, 100) : 12,
       color: sleepColor,
     },
@@ -4353,7 +4353,7 @@ function sleepClockMinutes(timestamp) {
   return (h < 18 ? h + 24 : h) * 60 + m; // gece yarısını aşan yatışlar aynı eksende
 }
 function sleepWordForScore(sc) {
-  return sc == null ? "Skor yok" : sc >= 85 ? "Çok iyi gece" : sc >= 70 ? "İyi gece" : sc >= 50 ? "Orta gece" : "Zayıf gece";
+  return sc == null ? "Puan yok" : sc >= 85 ? "Çok iyi gece" : sc >= 70 ? "İyi gece" : sc >= 50 ? "Orta gece" : "Zayıf gece";
 }
 function sleepDialHtml(score, word, total, sub, estimated) {
   const progress = Math.max(0, Math.min(100, score || 0));

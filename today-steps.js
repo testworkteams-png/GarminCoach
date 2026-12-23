@@ -465,14 +465,6 @@
         ${available ? `<button type="button" data-plan="finding" aria-controls="home-finding-card" aria-expanded="${card.classList.contains("finding-open")}">Bulgu</button>` : ""}
         ${window.VitalArcPlan.can("daily_ai") ? '<button type="button" data-plan="ai">YZ özeti</button>' : ""}
       </div>`;
-    if (!full && pendingIdx.length) {
-      const index = focus;
-      const label = { train: "Antrenman", meds: "İlaçlar", bp: "Ölçüm ekle", scale: "Kilo ekle" }[steps[index]?.open];
-      if (label) {
-        card.querySelector(".ts-step.is-focus")?.insertAdjacentHTML("beforeend",
-          `<button type="button" class="ufuk-action" data-ts-open="${index}">${label} ›</button>`);
-      }
-    }
   }
 
   // v285 — günün sonucu Supabase'e (daily_step_outcomes); yalnız değiştiğinde yazılır, günün son yazımı o günün sonucudur.
