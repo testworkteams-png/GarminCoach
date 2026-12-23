@@ -4747,7 +4747,14 @@ function renderLabHrSlide(latest, rows) {
   const rhrDate = rhrRec !== latest ? fmtDateDmy(rhrRec.log_date) + " · " : "";
   const rhrVal = rhrRec?.rhr != null ? Number(rhrRec.rhr) : null;
   const rhr7 = te.rhr_7d_avg ?? computeAvg(rows.slice(0, 7).map((d) => d.rhr));
-  const hasIntraday = Array.isArray(te.intraday_hr) && te.intraday_hr.length > 0;
+  // hr_2min: gün başından bu yana 2 dakikalık dilimler, ölçümsüz dilim null. Eski günlerde yalnız seyrek intraday_hr var.
+  const dense = Boolean(te.hr_2min?.length), sparse = te.intraday_hr || [];
+  const minute = (p) => Number(p.time.slice(0, 2)) * 60 + Number(p.time.slice(3));
+  // Seyrek dizi İstanbul saatiyledir: yurt dışındaki gün gece yarısını aşabilir, dakika geri dönmez.
+  const hrPts = dense
+    ? te.hr_2min.flatMap((y, i) => (y == null ? [] : [{ x: i * 2, y }]))
+    : sparse.map((p) => ({ x: minute(sparse[0]) + ((minute(p) - minute(sparse[0]) + 1440) % 1440), y: p.hr }));
+  const hasIntraday = hrPts.length > 0;
   const intradayBtn = document.querySelector('#measure-content [data-hr-mode="intraday"]');
   if (intradayBtn) intradayBtn.classList.toggle("hidden", !hasIntraday);
   if (!hasIntraday && state.hrChartMode === "intraday") {
@@ -4860,20 +4867,23 @@ function renderLabHrSlide(latest, rows) {
       },
     });
   } else {
-    const hrPts = Array.isArray(te.intraday_hr) ? te.intraday_hr : [];
+    const clock = (min) => String(min === 1440 ? 24 : Math.floor(min / 60) % 24).padStart(2, "0") + ":" + String(min % 60).padStart(2, "0");
+    const first = hrPts[0].x, last = hrPts.at(-1).x;
+    const step = [15, 30, 60, 120, 180].find((min) => (last - first) / min < (wide ? 13 : 9));
     renderLabChart("intradayHr", "intradayHrChart", {
       type: "line",
       data: {
-        labels: hrPts.map((p) => p.time),
         datasets: [
           {
             label: "Nabız (atım/dk)",
-            data: hrPts.map((p) => p.hr),
+            data: hrPts,
             borderColor: "#f43f5e",
             backgroundColor: "rgba(244,63,94,0.12)",
             fill: true,
             tension: 0.3,
-            pointRadius: 1,
+            clip: 6,
+            // Sık noktada çizgi incedir ve 10 dakikadan uzun ölçümsüz aralıkta kesilir.
+            ...(dense && hrPts.length > 1 ? { borderWidth: 1.25, spanGaps: 10 } : { pointRadius: 1 }),
           },
         ],
       },
@@ -4882,14 +4892,20 @@ function renderLabHrSlide(latest, rows) {
         maintainAspectRatio: false,
         plugins: {
           legend: { display: false },
-          tooltip: wide ? { callbacks: {
-            title: ([p]) => fmtDateDmy(latest.log_date) + " · " + p.label,
-            label: (p) => p.parsed.y + " bpm",
-            afterLabel: () => dayRange(latest),
-          } } : {},
+          tooltip: { callbacks: {
+            title: ([p]) => (wide ? fmtDateDmy(latest.log_date) + " · " : "") + clock(p.parsed.x),
+            ...(wide && { label: (p) => p.parsed.y + " bpm", afterLabel: () => dayRange(latest) }),
+          } },
         },
         scales: {
-          x: { ticks: { color: "#94a3b8", maxTicksLimit: wide ? 13 : 9 }, grid: { color: "rgba(148,163,184,0.08)" } },
+          x: {
+            type: "linear",
+            // Sınırlar adımın katıdır, tek ölçümlü günde de etiketler tam saatte kalır.
+            min: Math.floor(first / step) * step,
+            max: (Math.floor(last / step) + 1) * step,
+            ticks: { color: "#94a3b8", stepSize: step, callback: clock },
+            grid: { color: "rgba(148,163,184,0.08)" },
+          },
           y: { ticks: { color: "#f43f5e" }, grid: { color: "rgba(148,163,184,0.08)" } },
         },
       },
@@ -11996,10 +12012,10 @@ function vaScrubShow(chart, touch) {
   const idx = vaScrubPick(chart, x, y);
   if (idx == null) return;
   chart.update("none");
-  if (chart.$vaScrubIdx !== idx) {
-    if (chart.$vaScrubIdx != null) triggerHapticTap(4);
-    chart.$vaScrubIdx = idx;
-  }
+  // 2 dakikalık nabız gibi 120 noktadan uzun eğride her ölçüm değil, grafik boyunca yaklaşık 48 adım titreşir.
+  const count = chart.data.datasets[0].data.length, step = count > 120 ? Math.round(count / 48) : 1;
+  if (chart.$vaScrubIdx != null && Math.floor(chart.$vaScrubIdx / step) !== Math.floor(idx / step)) triggerHapticTap(4);
+  chart.$vaScrubIdx = idx;
 }
 
 function vaScrubClear(chart) {

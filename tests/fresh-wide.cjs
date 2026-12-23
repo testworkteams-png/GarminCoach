@@ -177,6 +177,75 @@ module.exports = async (page, owner) => {
   await flip("hr_live");
   assert.deepEqual([(await wide()).value,await page.evaluate(()=>Chart.getChart("intradayHrChart").data.labels.length)],["50 bpm",14]);
 
+  // Nabız: 2 dakikalık gün. Her ölçüm kendi saatindedir; 45 dakikalık boşlukta çizgi kesilir, tek boş dilimde kesilmez.
+  const beat = slot=>slot===533 ? 150 : 50+slot%40;
+  const fine = async (count,start = 0)=>{
+    await close();
+    await page.evaluate(hr_2min=>{
+      state.biometrics = testRows(14);
+      Object.assign(state.biometrics[0].raw_payload.telemetry_extra,{intraday_hr:[],hr_2min});
+    },Array.from({length:count},(_,i)=>i<start || i===200 || (i>=345 && i<368) ? null : beat(i)));
+    await show("hr_live");
+    await flip("hr_live");
+    return page.evaluate(()=>{
+      const chart = Chart.getChart("intradayHrChart");
+      return {points:chart.data.datasets[0].data.length,lines:chart.getDatasetMeta(0).dataset.segments.length,hours:chart.scales.x.ticks.map(t=>t.label).join(" ")};
+    });
+  };
+  assert.deepEqual(await fine(1),{points:1,lines:1,hours:"00:00 00:15"});
+  assert.equal(await page.evaluate(()=>Chart.getChart("intradayHrChart").data.datasets[0].pointRadius),1,"tek ölçümün noktası çizilir");
+  assert.deepEqual(await fine(443,440),{points:3,lines:1,hours:"14:30 14:45"});
+  assert.deepEqual(await fine(44),{points:44,lines:1,hours:"00:00 00:15 00:30 00:45 01:00 01:15 01:30"});
+  assert.deepEqual(await fine(720),{points:696,lines:2,hours:"00:00 02:00 04:00 06:00 08:00 10:00 12:00 14:00 16:00 18:00 20:00 22:00 24:00"});
+  const moment = minute=>page.evaluate(minute=>{
+    const canvas = document.querySelector(".va-wide canvas"), r = canvas.getBoundingClientRect(), chart = Chart.getChart(canvas);
+    return {x:r.right-(chart.chartArea.top+chart.chartArea.bottom)/2,y:r.top+chart.scales.x.getPixelForValue(minute)};
+  },minute);
+  const heard = async()=>{ const {when,value} = await wide(); return when.split(" · ")[1]+" "+value; };
+  assert.equal(await heard(),"23:58 89 bpm","en yeni ölçüm seçili açılır");
+  // Bir ölçüm 1 pikselden dardır, yanındaki seçilebilir; saat ile değer yine aynı ölçümündür. Boşlukta en yakın ölçüm seçilir.
+  for (const [minute,nearest] of [[1066,1066],[402,402],[700,688],[734,736]]) {
+    await touch("touchStart",await moment(minute));
+    await touch("touchEnd");
+    const text = await heard(), at = Number(text.slice(0,2))*60+Number(text.slice(3,5));
+    assert.ok(Math.abs(at-nearest)<=2 && text.endsWith(" "+beat(at/2)+" bpm"),"dokunulan dakika "+minute+", okunan "+text);
+  }
+  // Baştan sona kaydırma sık eğride her ölçümde titremez, 120 noktaya kadar olan grafikte her noktada titrer.
+  const drag = async (from,to,moves)=>{
+    await page.evaluate(()=>{ window.testTaps = 0; window.testTap = window.triggerHapticTap; window.triggerHapticTap = ()=>{ testTaps++; }; });
+    await touch("touchStart",from);
+    for (let i=1; i<=moves; i++) await touch("touchMove",{x:from.x,y:from.y+(to.y-from.y)*i/moves});
+    await touch("touchEnd");
+    return page.evaluate(()=>{ window.triggerHapticTap = testTap; return testTaps; });
+  };
+  const taps = await drag(await moment(0),await moment(1438),60);
+  assert.ok(taps>=40 && taps<=48,"titreşim "+taps);
+  await page.locator('.va-wide [data-hr-mode="rhr14"]').click();
+  assert.equal(await drag(await pick(0),await pick(13),26),13);
+  await close();
+  await show("hr_live");
+  assert.deepEqual(await page.evaluate(()=>{
+    const chart = Chart.getChart("intradayHrChart");
+    vaScrubPick(chart,chart.scales.x.getPixelForValue(1066),chart.chartArea.top);
+    chart.update("none");
+    return [chart.tooltip.title[0],chart.tooltip.body[0].lines[0]];
+  }),["17:46","Nabız (atım/dk): 150"],"dik görünümün balonu");
+  await fine(120);  // 30 ölçümlük yol; tarayıcı dokunuştan sonraki ilk birkaç pikseli iletmez
+  const each = await drag(await moment(0),await moment(60),60);
+  assert.ok(each>=25 && each<=30,"120 noktada titreşim "+each);
+  // Eski biçimli günde İstanbul saati gece yarısını aşabilir (yurt dışı); çizgi başa dönmez.
+  await close();
+  await page.evaluate(()=>{
+    state.biometrics[0].raw_payload.telemetry_extra = {intraday_hr:[["22:00",70],["23:58",71],["00:10",72]].map(([time,hr])=>({time,hr}))};
+  });
+  await show("hr_live");
+  await flip("hr_live");
+  assert.equal(await heard(),"00:10 72 bpm");
+  assert.deepEqual(await page.evaluate(()=>{
+    const chart = Chart.getChart("intradayHrChart");
+    return [chart.data.datasets[0].data.map(p=>p.x).join(),chart.scales.x.ticks.slice(-2).map(t=>t.label).join(" ")];
+  }),["1320,1438,1450","24:00 00:15"]);
+
   // Tansiyon: eksen tam günlerden oluşur, her tarih bir kez ve ölçüm günleri arasında yazılır.
   const ticks = ()=>page.evaluate(()=>Chart.getChart("labBpChart").scales.x.ticks.map(t=>t.label));
   await show("bp");

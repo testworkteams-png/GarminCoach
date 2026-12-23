@@ -38,7 +38,8 @@ module.exports = async (page, owner) => {
       check(d.open && chart().canvas.id===id && chart().width>0 && d.scrollWidth<=d.clientWidth+1,key+" grafik ve genişlik");
       const values = chart().data.datasets[0].data;
       if (key==="hr_live") {
-        check(values.join()==="70,78","Gün içi seri");
+        check(values.map(p=>p.x+" "+p.y).join()==="480 70,482 78","Gün içi seri");
+        check(chart().scales.x.ticks.map(t=>t.label).join(" ")==="08:00 08:15","Gün içi saatler");
         q('[data-hr-mode="rhr14"]').click();
         check(chart().data.datasets[0].data.length===14 && chart().data.datasets.length>=2,"Dinlenik ve baz");
       }
@@ -75,7 +76,7 @@ module.exports = async (page, owner) => {
       if (key==="hr") {
         check(chart().data.datasets[0].data.at(-1)===57,"Seçili gün dinlenik");
         q('[data-hr-mode="intraday"]').click();
-        check(chart().data.datasets[0].data[0]===72,"Seçili gün nabız");
+        check(chart().data.datasets[0].data[0].y===72,"Seçili gün nabız");
       } else check(q("#lab-move-kpis").innerText.includes("7.002"),"Seçili gün adım");
       events.backButton();
       check(q("#fm-metric").open && slider.value==="4","Haftaya dönüş");
