@@ -514,7 +514,7 @@ async function detail(page) {
       walk(710,8,3,{activity_type:"strength_training",distance_meters:0,muscle_heatmap:{"Göğüs":90},exercise_sets:[
         {exercise:"INCLINE DUMBBELL BENCH PRESS",sets:3,reps:12,total_reps:36,weight_kg:15,volume_kg:540},
         {exercise:"Kendi <b>hareketim</b>",sets:2,reps:10,total_reps:20},{exercise:"DEADLIFT",sets:1},{exercise:"ROMANIAN DEADLIFT",sets:1}]}),
-      walk(713,9,10,{activity_type:"cycling",avg_cadence:80}),
+      walk(713,9,10,{activity_type:"cycling",avg_cadence:80,time_series:{route:minutes.map(i=>[41.02+i*.00138,29.12-i*.00126])}}),
       ...Array.from({length:12},(_,i)=>walk(720+i,20+i,2,{activity_type:"hiking"})),
     ];
     state.biometrics = Array.from({length:12},(_,i)=>({log_date:ago(i),steps:i ? 5000 : null,sleep_seconds:i===1 ? 27000 : 25200,rhr:i===1 ? 60 : 55,hrv_nightly_avg:50}));
@@ -523,7 +523,7 @@ async function detail(page) {
     switchWorkoutSubTab("history");
 
     const text = s=>q(s)?.innerText.replace(/\s+/g," ") || "";
-    check(text(".fs-sum .wd-figs")==="Mesafe 63,2 km Yürüyüş ve koşu Adım ≈ 4.620 1 seanstan hesaplandı Süre 12 sa 52 dk Enerji 4.200 kcal","bütün türlerin toplamı "+text(".fs-sum .wd-figs"));
+    check(text(".fs-sum .wd-figs")==="Mesafe 63,2 km Yürüyüş ve koşu Adım ≈ 4.620 1 seanstan hesaplandı Süre 12 sa 52 dk Bütün seanslar Enerji 4.200 kcal Bütün seanslar","bütün türlerin toplamı "+text(".fs-sum .wd-figs"));
     check(text(".fs-sum .fh-row")==="Gün boyu adım · 11 gün 55.000","günlük adımlar ayrı satırda "+text(".fs-sum .fh-row"));
     const groups = ()=>all("#fs-workouts > section:not(:first-child)");
     check(groups().length>=2 && groups().every(g=>g.querySelectorAll(".fs-session").length===parseInt(g.querySelector(".wd-head span").textContent)) &&
@@ -553,8 +553,9 @@ async function detail(page) {
     for (let i=0; i<40 && !q("#activity-map .wd-here"); i++) await wait(50);
     check(q("#activity-map .wd-route") && q("#activity-map .wd-here"),"haritada aynı an");
     const flagged = ()=>{
-      const [edge,flag,tools] = ["#activity-map","#activity-map .wd-flag",".wd-map-tools"].map(s=>q(s).getBoundingClientRect());
-      return flag.width===26 && flag.top>=edge.top && flag.left>=edge.left && flag.right<=edge.right && (flag.right<=tools.left || flag.top>=tools.bottom);
+      const [edge,flag,...tools] = ["#activity-map","#activity-map .wd-flag",".wd-map-tools",".leaflet-control-zoom"].map(s=>q(s).getBoundingClientRect());
+      return flag.width===26 && flag.top>=edge.top && flag.left>=edge.left && flag.right<=edge.right &&
+        tools.every(r=>flag.right<=r.left || flag.left>=r.right || flag.top>=r.bottom);
     };
     for (let i=0; i<40 && !flagged(); i++) await wait(50);
     check(flagged(),"bitiş bayrağı haritada, düğmelerin dışında");
@@ -584,6 +585,7 @@ async function detail(page) {
     q(".wd-all").click();
     check(state.workoutViewMode==="list" && window.scrollY===0 && q('[data-fs="sport"][data-val="walking"]').getAttribute("aria-pressed")==="true" &&
       text(".fs-sum .wd-figs").startsWith("Mesafe 34,2 km Adım ≈ 4.620") && all("#fs-workouts .fs-session").length===6,"seanstan toplama geçiş");
+    check(text(".fs-sum .fh-row")==="Gün boyu adım · 6 gün 30.000","günlük adım toplamla aynı günleri sayar "+text(".fs-sum .fh-row"));
     q('[data-fs="sport"][data-val=""]').click();
 
     selectActivity(710);
@@ -591,6 +593,12 @@ async function detail(page) {
     check(moves.textContent.includes("Eğimli dambıl göğüs presi") && moves.textContent.includes("3 set × 12 · en ağır 15 kg") &&
       moves.textContent.includes("Kendi <b>hareketim</b>") && !moves.querySelector("strong b"),"hareket adları");
     check([...moves.querySelectorAll("strong")].slice(-2).map(x=>x.textContent).join()==="Deadlift,Romanian deadlift","aynı ada düşen hareketler ayrılır");
+    selectActivity(713);
+    q("#btn-map-size").click();
+    await wait(200);
+    for (let i=0; i<40 && !flagged(); i++) await wait(50);
+    check(flagged(),"büyük haritada bayrak yakınlaştırmanın altında kalmaz");
+    q("#btn-map-size").click();
     selectActivity(711);
     q("#wd-scrub").value = 5;
     q("#wd-scrub").dispatchEvent(new Event("input",{bubbles:true}));

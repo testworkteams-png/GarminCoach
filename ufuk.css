@@ -437,7 +437,7 @@ html:not([data-theme="weather_sunny"]) .map-tiles-dark { filter: invert(100%) hu
   position: absolute; inset: 0; box-sizing: border-box; display: grid; grid-template: auto minmax(0,1fr) / auto auto minmax(min-content,1fr) auto; align-items: center; gap: 8px 16px;
   padding: max(10px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
 }
-@media (orientation: portrait) and (pointer: coarse) {
+@media (orientation: portrait) and (any-pointer: coarse) {
   #wd-full > div {
     inset: 0 auto auto 100%; width: 100dvh; height: 100vw; transform: rotate(90deg); transform-origin: 0 0;
     padding: max(10px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) max(20px,env(safe-area-inset-top));

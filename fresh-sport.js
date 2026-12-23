@@ -247,14 +247,14 @@ window.VitalArcSport = (() => {
   function totals(items) {
     if (!can("history_extended")) return "";
     const foot = items.filter(onFoot), counted = foot.filter(steps), road = filter ? items : foot;
-    const volume = items.reduce((t,a)=>t+(getActivityTotalVolumeKg(a) || 0),0);
+    const volume = items.reduce((t,a)=>t+(getActivityTotalVolumeKg(a) || 0),0), all = filter ? "" : "Bütün seanslar", first = items.at(-1);
     const list = [sum(road,"distance_meters")>0 && ["accent","Mesafe",far(road),filter ? "" : "Yürüyüş ve koşu"],
       counted.length && ["blue","Adım",about(counted.reduce((t,a)=>t+steps(a),0)),counted.length+" seanstan hesaplandı"],
-      ["accent","Süre",spell(sum(items,"duration_seconds")),""],
+      ["accent","Süre",spell(sum(items,"duration_seconds")),all],
       filter && volume>0 && ["energy","Hacim",whole(volume," kg"),""],
-      sum(items,"calories")>0 && ["energy","Enerji",whole(sum(items,"calories")," kcal"),""]].filter(Boolean);
-    const days = !filter || foot.length ? (state.biometrics || []).filter(r=>r.steps>0) : [];
-    const since = new Date(items.at(-1).start_time_local).toLocaleDateString("tr-TR",{timeZone:"Europe/Istanbul",day:"numeric",month:"short",year:"numeric"});
+      sum(items,"calories")>0 && ["energy","Enerji",whole(sum(items,"calories")," kcal"),all]].filter(Boolean);
+    const days = !filter || foot.length ? (state.biometrics || []).filter(r=>r.steps>0 && r.log_date>=day(first)) : [];
+    const since = new Date(first.start_time_local).toLocaleDateString("tr-TR",{timeZone:"Europe/Istanbul",day:"numeric",month:"short",year:"numeric"});
     return `<div class="fs-sum">${head("Toplam",state.activities.length>=200 ? "Son 200 seans" : since+" – bugün")}<div class="wd-figs">${figs(list)}</div>${
       days.length ? row("Gün boyu adım · "+days.length+" gün",num(sum(days,"steps"))) : ""}</div>`;
   }
@@ -643,9 +643,10 @@ window.VitalArcSport = (() => {
       state.map.invalidateSize();
       const fit = top => state.map.fitBounds(state.routeLayer.getBounds(),{paddingTopLeft:[24,top],paddingBottomRight:[30,24],maxZoom:17,animate:false});
       fit(44);
-      // Bayrak sağ üstteki düğmelerin altında kalmasın.
+      // Bayrak sağ üstteki düğmelerin, büyük haritada sol üstteki yakınlaştırmanın altında kalmasın.
       const end = state.map.latLngToContainerPoint(view.route.at(-1));
-      if (end.y<80 && end.x>state.map.getSize().x-115) fit(82);
+      const low = end.x>state.map.getSize().x-115 ? 80 : view.wide && end.x<70 ? 120 : 0;
+      if (end.y<low) fit(low+2);
     },60));
   }
 
