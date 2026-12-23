@@ -4869,7 +4869,8 @@ function renderLabHrSlide(latest, rows) {
   } else {
     const clock = (min) => String(min === 1440 ? 24 : Math.floor(min / 60) % 24).padStart(2, "0") + ":" + String(min % 60).padStart(2, "0");
     const first = hrPts[0].x, last = hrPts.at(-1).x;
-    const step = [15, 30, 60, 120, 180].find((min) => (last - first) / min < (wide ? 13 : 9));
+    // Dikte 9 etiketten fazlası sığmaz, eğik yazılır.
+    const step = [15, 30, 60, 120, 180, 240].find((min) => Math.floor(last / min) - Math.floor(first / min) < (wide ? 13 : 8));
     renderLabChart("intradayHr", "intradayHrChart", {
       type: "line",
       data: {

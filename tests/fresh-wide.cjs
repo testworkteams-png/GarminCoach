@@ -197,6 +197,23 @@ module.exports = async (page, owner) => {
   assert.deepEqual(await fine(443,440),{points:3,lines:1,hours:"14:30 14:45"});
   assert.deepEqual(await fine(44),{points:44,lines:1,hours:"00:00 00:15 00:30 00:45 01:00 01:15 01:30"});
   assert.deepEqual(await fine(720),{points:696,lines:2,hours:"00:00 02:00 04:00 06:00 08:00 10:00 12:00 14:00 16:00 18:00 20:00 22:00 24:00"});
+  // Dik görünümde saatler düz yazılır; üç haneli nabız ekseni yeri daraltır. İkinci gün yurt dışında, İstanbul saatiyle 01.00'den ertesi 00.58'e.
+  const upright = async()=>{
+    await close();
+    await show("hr_live");
+    return page.evaluate(()=>{
+      const axis = Chart.getChart("intradayHrChart").scales.x;
+      return [axis.ticks.map(t=>t.label).join(" "),axis.labelRotation];
+    });
+  };
+  await fine(535);
+  assert.deepEqual(await upright(),["00:00 03:00 06:00 09:00 12:00 15:00 18:00",0],"17.48'de biten gün");
+  await page.evaluate(()=>{
+    const hour = n=>String(n%24).padStart(2,"0");
+    state.biometrics[0].raw_payload.telemetry_extra = {intraday_hr:[...Array.from({length:24},(_,i)=>({time:hour(i+1)+":00",hr:60+i*3})),{time:"00:58",hr:70}]};
+  });
+  assert.deepEqual(await upright(),["00:00 04:00 08:00 12:00 16:00 20:00 24:00 04:00",0],"yurt dışında tam gün");
+  await fine(720);
   const moment = minute=>page.evaluate(minute=>{
     const canvas = document.querySelector(".va-wide canvas"), r = canvas.getBoundingClientRect(), chart = Chart.getChart(canvas);
     return {x:r.right-(chart.chartArea.top+chart.chartArea.bottom)/2,y:r.top+chart.scales.x.getPixelForValue(minute)};
