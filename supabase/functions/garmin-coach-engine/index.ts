@@ -1426,18 +1426,36 @@ function downsamplePairs(pairs: any[], maxPoints: number, valKey: string) {
   if (!Array.isArray(pairs) || pairs.length === 0) return [];
   const valid = pairs.filter((p) => Array.isArray(p) && p[0] != null && p[1] != null);
   if (valid.length === 0) return [];
-  const step = Math.max(1, Math.floor(valid.length / maxPoints));
+  // Eşit aralıkla seçilir; ilk ve son ölçüm hep kalır, günün sonu atılmaz.
+  const count = Math.min(valid.length, maxPoints);
   const out: any[] = [];
-  for (let i = 0; i < valid.length; i += step) {
-    const dt = new Date(valid[i][0]);
+  for (let i = 0; i < count; i++) {
+    const [at, value] = valid[Math.round((i * (valid.length - 1)) / Math.max(1, count - 1))];
+    const dt = new Date(at);
     const trTime = new Intl.DateTimeFormat("tr-TR", {
       timeZone: "Europe/Istanbul",
       hour: "2-digit",
       minute: "2-digit",
     }).format(dt);
-    out.push({ time: trTime, [valKey]: valid[i][1] });
+    out.push({ time: trTime, [valKey]: value });
   }
-  return out.slice(0, maxPoints);
+  return out;
+}
+
+// Günün nabzı. `hr_2min`: sıra gün başından bu yana geçen 2 dakikalık dilimdir, ölçümsüz dilim null, sonda null yok.
+// Garmin bazı dilimleri null gönderir, bazılarını hiç göndermez; bu yüzden yer zaman damgasından bulunur.
+// `intraday_hr`: v549 ve öncesi arayüzün okuduğu seyrek dizi.
+function heartRateSeries(dailyHr: any, day: string) {
+  const values = Array.isArray(dailyHr?.heartRateValues) ? dailyHr.heartRateValues : [];
+  const start = Date.parse(parseGarminGmtIso(dailyHr?.startTimestampGMT) || `${day}T00:00:00+03:00`);
+  const slots: (number | null)[] = [];
+  for (const p of values) {
+    const slot = Math.floor((Number(p?.[0]) - start) / 120000);
+    if (!(Number(p?.[1]) > 0 && slot >= 0 && slot < 720)) continue;
+    while (slots.length < slot) slots.push(null);
+    slots[slot] = Number(p[1]);
+  }
+  return { hr_2min: slots, intraday_hr: downsamplePairs(values, 48, "hr") };
 }
 
 function resolveEnduranceContributorLabel(c: any): string {
@@ -3828,11 +3846,32 @@ async function syncFromGarminForUser(
     };
   }
 
-  // Kapanmış günlerin adımı: saat gün bittikten sonra yükleme yaptıysa o günün toplamı yalnız artırılır.
-  // Yalnız var olan satırın adım alanı yazılır; elle girilmiş adıma dokunulmaz.
+  // Kapanmış günlerin adımı ve nabız eğrisi: saat gün bittikten sonra yükleme yaptıysa o günün toplamı yalnız artırılır,
+  // eğrisi yalnız uzatılır. Yalnız var olan satır yazılır; elle girilmiş adıma dokunulmaz.
   if (opts?.stepsCatchUpDays) {
     let updated = 0;
     for (const day of opts.stepsCatchUpDays) {
+      const dailyHr = await safeGet(`/wellness-service/wellness/dailyHeartRate?date=${day}`);
+      const series = heartRateSeries(dailyHr, day);
+      const { data: row } = await supabase
+        .from("daily_biometrics")
+        .select("raw_payload,updated_at")
+        .eq("user_id", userId)
+        .eq("log_date", day)
+        .maybeSingle();
+      const extra = row?.raw_payload?.telemetry_extra;
+      if (row && series.hr_2min.length > (extra?.hr_2min?.length || 0)) {
+        await supabase
+          .from("daily_biometrics")
+          .update({
+            raw_payload: { ...row.raw_payload, telemetry_extra: { ...extra, ...series } },
+            ...(dailyHr.minHeartRate != null ? { min_hr: dailyHr.minHeartRate } : {}),
+            ...(dailyHr.maxHeartRate != null ? { max_hr: dailyHr.maxHeartRate } : {}),
+          })
+          .eq("user_id", userId)
+          .eq("log_date", day)
+          .eq("updated_at", row.updated_at);
+      }
       const total = Number((await safeGet(`/usersummary-service/usersummary/daily?calendarDate=${day}`))?.totalSteps);
       if (!Number.isInteger(total) || total <= 0 || total > 200000) continue;
       const { data } = await supabase
@@ -4068,7 +4107,6 @@ async function syncFromGarminForUser(
       (p: any) => Array.isArray(p) && p[0] != null && p[1] != null && Number(p[1]) >= 0 && Number(p[1]) <= 100
     );
     const stressSeries = downsamplePairs(stressRaw, 48, "stress");
-    const intradayHr = downsamplePairs(dailyHr?.heartRateValues || [], 48, "hr");
 
     const endRaw = Array.isArray(enduranceRes) ? [...enduranceRes].reverse().find(Boolean) : enduranceRes;
     const endObj = endRaw?.enduranceScoreDTO || endRaw || null;
@@ -4183,7 +4221,7 @@ async function syncFromGarminForUser(
         qualifier: summary?.stressQualifier ?? null,
       },
       rhr_7d_avg: summary?.lastSevenDaysAvgRestingHeartRate ?? dailyHr?.lastSevenDaysAvgRestingHeartRate ?? null,
-      intraday_hr: intradayHr,
+      ...heartRateSeries(dailyHr, todayStr),
       floors: {
         ascended: Number.isFinite(Number(summary?.floorsAscended)) ? Number(Number(summary.floorsAscended).toFixed(1)) : null,
         descended: Number.isFinite(Number(summary?.floorsDescended)) ? Number(Number(summary.floorsDescended).toFixed(1)) : null,

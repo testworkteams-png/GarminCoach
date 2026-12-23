@@ -61,7 +61,7 @@ def edge():
               ['--check', '--input-type=module'], {input, stdio: ['pipe','inherit','inherit']});
         """, file)
     for test in ("account-engine", "fresh-challenge-rounds", "fresh-push", "feedback-triage",
-                 "fresh-sport-engine", "manual-biometrics", "measurement-engine", "notif-rules"):
+                 "fresh-sport-engine", "heart-rate-engine", "manual-biometrics", "measurement-engine", "notif-rules"):
         run("node", f"tests/{test}.cjs")
 
 
