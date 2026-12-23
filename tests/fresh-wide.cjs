@@ -150,7 +150,7 @@ module.exports = async (page, owner) => {
     const canvas = document.querySelector(".va-wide canvas"), r = canvas.getBoundingClientRect(), chart = Chart.getChart(canvas);
     return {x:r.right-(chart.chartArea.top+chart.chartArea.bottom)/2,y:r.top+chart.getDatasetMeta(0).data[index].x};
   },index);
-  const line = async index=>{ await touch("touchStart",await pick(index)); await touch("touchEnd"); return (await wide()).more; };
+  const line = async index=>{ await touch("touchStart",await pick(index)); await touch("touchEnd"); return (await wide()).more.replace(/\u00a0/g," "); };
   assert.equal(await line(29),"Puan 80 · 23:30 – 07:00\nDerin 1 sa 30 dk · REM 1 sa 40 dk · Hafif 3 sa 30 dk · Uyanık 10 dk");
   assert.equal(await line(7),"Puan 80 · 23:30 – 07:00\nUyanık 10 dk","evresi olmayan gece");
   assert.equal(await line(17),"","ölçümü olmayan gece");
@@ -193,7 +193,7 @@ module.exports = async (page, owner) => {
 
   // Başlık, seçenekler ve grafik her ekranda sığar. Ekran gerçekten yataysa içerik dönmez.
   await page.evaluate(()=>{ state.biometrics = testRows(44); VitalArcCardio.setData(testBp(40),[]); });
-  for (const [width,height,touchy] of [[320,568,true],[412,892,true],[777,384,true],[1280,800,false]]) {
+  for (const [width,height,touchy] of [[320,568,true],[384,777,true],[412,892,true],[777,384,true],[1280,800,false]]) {
     await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:touchy});
     await page.setViewportSize({width,height});
     for (const theme of ["classic","weather_sunny"]) for (const key of ["sleep","hr_live","hr","bp"]) {
@@ -205,10 +205,18 @@ module.exports = async (page, owner) => {
       assert.deepEqual(await page.evaluate(()=>{
         const turn = document.querySelector(".va-wide > div"), box = e=>({left:e.offsetLeft,right:e.offsetLeft+e.offsetWidth,top:e.offsetTop,bottom:e.offsetTop+e.offsetHeight});
         const [tools,read,wrap] = [...turn.children], a = box(read), b = box(tools), c = box(wrap);
+        const more = read.lastElementChild, text = more.textContent, range = document.createRange();
+        let at = 0;
         return {turned:getComputedStyle(turn).transform!=="none",apart:a.right<=b.left+1,above:Math.max(a.bottom,b.bottom)<=c.top+1,inside:Math.max(b.right,c.right)<=turn.clientWidth && c.bottom<=turn.clientHeight,
           text:[...read.children].every(e=>e.scrollWidth<=e.clientWidth+1 && e.scrollHeight<=e.clientHeight+3),row:tools.scrollWidth<=tools.clientWidth+4,  // düğmenin yuvarlağı kenara 4 piksel taşırılır
+          whole:text.split(/ · |\n/).every(part=>{  // ayrıntı satırı değerin ortasından bölünmez
+            at = text.indexOf(part,at);
+            range.setStart(more.firstChild,at);
+            range.setEnd(more.firstChild,at += part.length);
+            return range.getClientRects().length===1;
+          }),
           round:getComputedStyle(tools.querySelector(".va-wide-btn svg")).backgroundColor!==getComputedStyle(turn.parentNode).backgroundColor};
-      }),{turned:touchy && height>width,apart:true,above:true,inside:true,text:true,row:true,round:true},[key,width,theme].join(" "));
+      }),{turned:touchy && height>width,apart:true,above:true,inside:true,text:true,row:true,whole:true,round:true},[key,width,theme].join(" "));
       const now = await wide();
       assert.ok(now.fits && now.value,[key,width,theme,"ölçü"].join(" "));
       if (!touchy) {

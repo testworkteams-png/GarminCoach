@@ -12114,7 +12114,8 @@ function vaWideRead({ chart, tooltip }) {
   const lines = [...tooltip.beforeBody, ...tooltip.body.flatMap((b) => [...b.before, ...b.lines, ...b.after])].filter(Boolean);
   when.textContent = tooltip.title.join(" ");
   value.textContent = lines.shift() || "";
-  more.textContent = lines.join("\n");
+  // Satır yalnız "·" ayraçlarında bölünür, değer biriminden ayrılmaz.
+  more.textContent = lines.map((line) => line.split(" · ").map((part) => part.replace(/ /g, "\u00a0")).join(" · ")).join("\n");
 }
 
 const vaChartScrubPlugin = {

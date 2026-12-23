@@ -466,6 +466,7 @@ html[data-family="fresh"][data-ufuk] dialog.va-wide {
   .va-wide .sl-sec b { max-width: 7.5rem; }
   .va-wide .bp-range-chip { padding-inline: 7px; }
   .va-wide-read { column-gap: 14px; }
+  .va-wide-read p { font-size: .75rem; }
 }
 .va-wide .chart-wrap { grid-area: 2/1/3/3; align-self: stretch; height: auto !important; min-height: 0; margin: 0; -webkit-user-select: none; user-select: none; }
 
