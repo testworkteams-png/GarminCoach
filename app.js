@@ -11572,7 +11572,7 @@ function initPullToRefresh() {
         pulling = false;
         return;
       }
-      if (e.target.closest("#activity-map, .leaflet-container, .modal-backdrop.open, .bottom-sheet-backdrop.open, .bottom-sheet, #scale-review-modal, #notif-drawer, #alerts-drawer, #profile-menu-panel, #profile-menu-backdrop, #auth-gate-overlay, #app-boot-splash, .ar-chips, #measure-detail, .hourly-strip, .table-wrap, input, textarea, select")) {
+      if (e.target.closest("#activity-map, .leaflet-container, .modal-backdrop.open, .bottom-sheet-backdrop.open, .bottom-sheet, #scale-review-modal, #notif-drawer, #alerts-drawer, #profile-menu-panel, #profile-menu-backdrop, #auth-gate-overlay, #app-boot-splash, .ar-chips, #measure-detail, #wd-full, .hourly-strip, .table-wrap, input, textarea, select")) {
         pulling = false;
         return;
       }
@@ -11729,7 +11729,7 @@ function initCapacitorBackButton() {
       const trace = document.querySelector("#ecg-trace-viewer.open");
       if (trace) return trace.classList.remove("open");
       if (document.querySelector("#ecg-sheet.open")) return window.VitalArcCardio.closeSheet();
-      const standalone = document.querySelector("#cardio-detail[open], #measure-detail[open]");
+      const standalone = document.querySelector("#cardio-detail[open], #measure-detail[open], #wd-full[open]");
       if (standalone) return standalone.close();
       const detail = document.querySelector("#fs-dialog[open], #fr-list[open], #fh-detail[open], #fm-metric[open]");
       const summary = detail?.querySelector(".fm-pulse [data-summary]");

@@ -503,7 +503,7 @@ async function detail(page) {
     state.activities = [
       {...walk(712,0,1),activity_type:"breathwork",distance_meters:0,calories:0,muscle_heatmap:{Core:20},hr_zones:[{zone:"Z1",seconds:600,pct:100}],
         time_series:{labels:minutes.map(i=>i+":00"),hr:minutes.map(i=>i<10 ? 72 : 58)}},
-      walk(701,2,4.2,{activity_name:"Örnek <em>yürüyüş</em>",aerobic_te:2.4,hr_zones:[{zone:"Z2",seconds:1200,pct:100}],
+      walk(701,2,4.2,{activity_name:"Örnek <em>yürüyüş</em>",aerobic_te:2.4,avg_cadence:110,hr_zones:[{zone:"Z2",seconds:1200,pct:100}],
         ai_post_workout_analysis:{summary:"Rahat <em>tempo</em>.",next_step:"Dinlen."},
         time_series:{labels:minutes.map(i=>i+":00"),hr:minutes.map(i=>i>7 && i<16 ? null : 100+i),
           route:minutes.map(i=>[41.02+i*.0004,29.1+(i%7)*.0006])},
@@ -514,12 +514,23 @@ async function detail(page) {
       walk(710,8,3,{activity_type:"strength_training",distance_meters:0,muscle_heatmap:{"Göğüs":90},exercise_sets:[
         {exercise:"INCLINE DUMBBELL BENCH PRESS",sets:3,reps:12,total_reps:36,weight_kg:15,volume_kg:540},
         {exercise:"Kendi <b>hareketim</b>",sets:2,reps:10,total_reps:20},{exercise:"DEADLIFT",sets:1},{exercise:"ROMANIAN DEADLIFT",sets:1}]}),
+      walk(713,9,10,{activity_type:"cycling",avg_cadence:80}),
       ...Array.from({length:12},(_,i)=>walk(720+i,20+i,2,{activity_type:"hiking"})),
     ];
-    state.biometrics = Array.from({length:12},(_,i)=>({log_date:ago(i),sleep_seconds:i===1 ? 27000 : 25200,rhr:i===1 ? 60 : 55,hrv_nightly_avg:50}));
+    state.biometrics = Array.from({length:12},(_,i)=>({log_date:ago(i),steps:i ? 5000 : null,sleep_seconds:i===1 ? 27000 : 25200,rhr:i===1 ? 60 : 55,hrv_nightly_avg:50}));
     VitalArcPlan.can = ()=>true;
     window.openProfileTab("workouts");
     switchWorkoutSubTab("history");
+
+    const text = s=>q(s)?.innerText.replace(/\s+/g," ") || "";
+    check(text(".fs-sum .wd-figs")==="Mesafe 63,2 km Yürüyüş ve koşu Adım ≈ 4.620 1 seanstan hesaplandı Süre 12 sa 52 dk Enerji 4.200 kcal","bütün türlerin toplamı "+text(".fs-sum .wd-figs"));
+    check(text(".fs-sum .fh-row")==="Gün boyu adım · 11 gün 55.000","günlük adımlar ayrı satırda "+text(".fs-sum .fh-row"));
+    const groups = ()=>all("#fs-workouts > section:not(:first-child)");
+    check(groups().length>=2 && groups().every(g=>g.querySelectorAll(".fs-session").length===parseInt(g.querySelector(".wd-head span").textContent)) &&
+      all("#fs-workouts .fs-session").length===state.activities.length,"aylara bölünen liste");
+    q('[data-fs="sport"][data-val="cycling"]').click();
+    check(text(".fs-sum .wd-figs")==="Mesafe 10 km Süre 1 sa 40 dk Enerji 200 kcal" && !q(".fs-sum .fh-row"),"bisiklette adım yok "+text(".fs-sum .wd-figs"));
+    q('[data-fs="sport"][data-val=""]').click();
 
     window.scrollTo(0,200);
     selectActivity(701);
@@ -527,6 +538,7 @@ async function detail(page) {
     check(q("#selected-act-title").textContent==="Örnek <em>yürüyüş</em>" && !q("#selected-act-title em,#selected-act-ai em"),"ad kaçışı");
     const figures = q("#selected-act-kpis").textContent;
     check(figures.includes("Genelde 4 km") && figures.includes("önceki 3 yürüyüş seansının ortancası"),"aynı tür ve kaynaktan genel değer");
+    check(figures.includes("Adım≈\u00a04.620Dakikada 110") && !figures.includes("Kadans"),"kadanstan adım");
     check(q("#wd-around").textContent.includes("genelden 5 atım yüksekti") && all(".wd-nights tbody tr")[0].textContent==="Uyku7 sa 007 sa 307 sa 00","seans öncesi ve sonrası gece");
     check(all("#wk-splits-list .wd-km").length===10,"ilk on kilometre");
     q("#wk-splits-list .wd-more").click();
@@ -540,6 +552,12 @@ async function detail(page) {
     check(q("#wd-when").textContent==="7:00" && q("#wd-now").textContent==="107 bpm" && q("#wd-area").classList.contains("is-on"),"en yakın ölçüm, yenilemede korunur");
     for (let i=0; i<40 && !q("#activity-map .wd-here"); i++) await wait(50);
     check(q("#activity-map .wd-route") && q("#activity-map .wd-here"),"haritada aynı an");
+    const flagged = ()=>{
+      const [edge,flag,tools] = ["#activity-map","#activity-map .wd-flag",".wd-map-tools"].map(s=>q(s).getBoundingClientRect());
+      return flag.width===26 && flag.top>=edge.top && flag.left>=edge.left && flag.right<=edge.right && (flag.right<=tools.left || flag.top>=tools.bottom);
+    };
+    for (let i=0; i<40 && !flagged(); i++) await wait(50);
+    check(flagged(),"bitiş bayrağı haritada, düğmelerin dışında");
     q("#wd-series-note").click();
     check(q("#wd-when").textContent==="Ortalama" && q("#wd-series-note").disabled && !q("#wd-area.is-on,#activity-map .wd-here"),"seçim kaldırılır");
     const tap = ()=>{
@@ -561,6 +579,12 @@ async function detail(page) {
     check(q("#selected-act-title").textContent==="Yürüyüş 702" && !shown("wk-series-card") && shown("wd-recent"),"önceki seansa geçiş");
     closeWorkoutDetail();
     check(window.scrollY===200,"listede kalınan yer");
+    selectActivity(701);
+    check(text(".wd-all")==="Tüm yürüyüş seansların 6 seans · 34,2 km","aynı türün toplamı "+text(".wd-all"));
+    q(".wd-all").click();
+    check(state.workoutViewMode==="list" && window.scrollY===0 && q('[data-fs="sport"][data-val="walking"]').getAttribute("aria-pressed")==="true" &&
+      text(".fs-sum .wd-figs").startsWith("Mesafe 34,2 km Adım ≈ 4.620") && all("#fs-workouts .fs-session").length===6,"seanstan toplama geçiş");
+    q('[data-fs="sport"][data-val=""]').click();
 
     selectActivity(710);
     const moves = q("#strength-sets-table");
@@ -584,6 +608,8 @@ async function detail(page) {
     selectActivity(701);
     check(!q("#selected-act-kpis").textContent.includes("Genelde") && !["wd-around","wd-recent","wk-ai-section"].some(shown) &&
       ["wk-zones-card","wk-splits-card","wk-series-card"].every(shown),"üyelik sınırı");
+    switchWorkoutSubTab("history");
+    check(!q(".fs-sum") && all("#fs-workouts .fs-session").length===state.activities.length && all("#fs-workouts .wd-head span").every(x=>!x.textContent),"toplam Plus ve Pro'da, liste herkeste");
     VitalArcPlan.can = ()=>true;
   });
   // Gerçek dokunma: grafiğin üstünden sayfayı kaydırmak seçim yapmaz, yatay sürüklemek gezinir.
@@ -594,14 +620,14 @@ async function detail(page) {
       await new Promise(resolve=>setTimeout(resolve,200));
     }
   });
-  const swipe = async(dx,dy)=>{
+  const swipe = async(dx,dy,left)=>{
     await still();
     await page.evaluate(()=>document.querySelector("#wd-area").scrollIntoView({block:"center"}));
     await still();
-    const from = await page.evaluate(()=>{
+    const from = await page.evaluate(left=>{
       const r = document.querySelector("#wd-area").getBoundingClientRect();
-      return {x:r.left+r.width/2,y:r.top+r.height/2,scroll:scrollY};
-    });
+      return {x:left ? r.left-8 : r.left+r.width/2,y:r.top+r.height/2,scroll:scrollY};
+    },left);
     const touch = (type,k)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd" ? [] : [{x:from.x+dx*k,y:from.y+dy*k}]});
     await touch("touchStart",0);
     for (let k=1; k<=8; k++) await touch("touchMove",k/8);
@@ -611,6 +637,46 @@ async function detail(page) {
   };
   assert.deepEqual(await swipe(0,-120),{picked:false,scrolled:true},"grafiğin üstünden kaydırma");
   assert.deepEqual(await swipe(100,6),{picked:true,scrolled:false},"grafikte parmakla gezinme");
+  await page.evaluate(()=>document.querySelector("#wd-series-note").click());
+  assert.deepEqual(await swipe(60,4,true),{picked:true,scrolled:false},"grafiğin sol boşluğundan gezinme");
+  assert(await page.evaluate(()=>document.querySelector("#wd-area").getBoundingClientRect().left>30),"çizim kenardan geri hareketinin dışında başlar");
+
+  // Yatay grafik: dik telefonda içerik dönüktür, soldan sağa gezinmek ekranda aşağı sürüklemektir.
+  await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:true});
+  const full = await page.evaluate(async()=>{
+    const cap = window.Capacitor;
+    window.Capacitor = {Plugins:{App:{addListener(name,run){ if (name==="backButton") window.testBack = run; }}}};
+    initCapacitorBackButton();
+    window.Capacitor = cap;
+    scrollTo(0,0);
+    await new Promise(resolve=>setTimeout(resolve,200));  // kaydırmadan hemen sonraki dokunuş seçmez
+    document.querySelector("#btn-chart-size").click();
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const r = document.querySelector("#wd-full #wd-area").getBoundingClientRect();
+    return {x:r.left+r.width/2,top:r.top,height:r.height,wide:r.width,first:document.querySelector("#wd-when").textContent};
+  });
+  assert(full.height>full.wide*1.5,"dik telefonda yan çevrilir");
+  const drag = (type,share)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd" ? [] : [{x:full.x,y:full.top+full.height*share}]});
+  await drag("touchStart",.1);
+  for (let k=2; k<=10; k++) await drag("touchMove",k/10);
+  const until = run=>page.waitForFunction(run,null,{timeout:2000}).catch(()=>{});  // süre dolarsa asıl denetim söyler
+  await until(()=>document.querySelector("#wd-when").textContent==="20:00");
+  const state = ()=>page.evaluate(()=>({when:document.querySelector("#wd-when").textContent,open:Boolean(document.querySelector("#wd-full")?.open),
+    pull:document.querySelector("#ptr-indicator")?.classList.contains("ptr-ready") || false,detail:!document.querySelector("#workouts-detail-view").classList.contains("hidden"),
+    home:[...document.querySelector("#wk-series-card").children].slice(-2).map(x=>x.id).join(),size:document.querySelector("#btn-chart-size").getAttribute("aria-label")}));
+  assert.deepEqual(await state(),{when:"20:00",open:true,pull:false,detail:true,home:"wk-map-card,wd-full",size:"Yatay grafiği kapat"},"yatay grafikte gezinme sayfayı yenilemez");
+  await drag("touchEnd");
+  await page.evaluate(()=>window.testBack());
+  await until(()=>!document.querySelector("#wd-full"));
+  assert.deepEqual(await state(),{when:"20:00",open:false,pull:false,detail:true,home:"wd-seg,wd-live",size:"Grafiği yatay aç"},"geri tuşu yalnız yatay grafiği kapatır, seçim kalır");
+  await page.evaluate(()=>{
+    document.querySelector("#btn-chart-size").click();
+    closeWorkoutDetail();
+    delete window.testBack;
+  });
+  await until(()=>!document.querySelector("#wd-full"));
+  assert.equal(await page.locator("#wd-full").count(),0,"seanstan çıkınca yatay grafik kapanır");
+  await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:false});
   await cdp.detach();
   for (const width of [320,412]) {
     await page.setViewportSize({width,height:844});

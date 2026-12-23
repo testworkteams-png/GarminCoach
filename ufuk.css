@@ -197,6 +197,8 @@ html[data-ufuk] .ufuk-duration i { width: 100%; background: var(--sea-accent); o
 html[data-ufuk] :is(.is-today,[aria-pressed="true"]) .ufuk-duration i { opacity: 1; }
 html[data-ufuk] .fs-number { font-size: 1.8rem; font-variant-numeric: tabular-nums; }
 html[data-ufuk] .fs-wk-track i { background: var(--sea-accent); }
+#fs-workouts .fs-sum { margin-top: 18px; }
+#fs-workouts .fs-sum .fh-row { margin: 14px 0 -10px; }
 html[data-ufuk] #fs-workouts .fs-picks:has([data-fs="sport"]:only-child) { display: none; }
 html[data-ufuk] .fs-session { background: var(--sea-card); padding: 12px; border-radius: 14px; }
 html[data-ufuk] .fs-session b { color: var(--sea-ink); }
@@ -293,9 +295,9 @@ html[data-ufuk] #workouts-detail-view :is(.wk-detail-hero,.wk-section) {
 
 /* Antrenman ayrıntısı */
 #workouts-detail-view { overflow-wrap: anywhere; }
-#workouts-detail-view [data-tone="accent"] { --tone: var(--sea-accent); }
-#workouts-detail-view [data-tone="energy"] { --tone: var(--ufuk-energy); }
-#workouts-detail-view [data-tone="blue"] { --tone: var(--sea-blue); }
+:is(#workouts-detail-view,#fs-workouts) [data-tone="accent"] { --tone: var(--sea-accent); }
+:is(#workouts-detail-view,#fs-workouts) [data-tone="energy"] { --tone: var(--ufuk-energy); }
+:is(#workouts-detail-view,#fs-workouts) [data-tone="blue"] { --tone: var(--sea-blue); }
 #workouts-detail-view [data-tone="heart"] { --tone: var(--ufuk-heart); }
 #workouts-detail-view [data-tone="bp"] { --tone: var(--ufuk-bp); }
 #workouts-detail-view [data-tone="z1"] { --tone: var(--wd-z1); }
@@ -313,17 +315,17 @@ html[data-ufuk] #workouts-detail-view :is(.wk-detail-hero,.wk-section) {
 #workouts-detail-view .wd-act { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 #workouts-detail-view .wd-more { display: block; width: 100%; }
 #workouts-detail-view :is(.wd-more,.wd-past,.wd-km:not([open]),.wd-nights,#wd-live > .fh-row,#wd-around > .fh-row,#rehydration-panel .wd-act):last-child { margin-bottom: -10px; }
-#workouts-detail-view .wd-fig em { display: block; }
+:is(#workouts-detail-view,#fs-workouts) .wd-fig em { display: block; }
 #workouts-detail-view :is(.wd-insight,.wd-fig em,.wd-note) { text-wrap: balance; }
 #workouts-detail-view .wd-head + .fh-row { border: 0; }
 html[data-ufuk] #workouts-detail-view #wd-actions { padding-block: 5px; }
-#workouts-detail-view :is(.wd-head,.wd-id,.wd-read) { display: flex; justify-content: space-between; gap: 12px; }
-#workouts-detail-view .wd-head { align-items: baseline; }
-#workouts-detail-view .wd-head h3 { margin: 0; font: var(--ufuk-label); letter-spacing: -.015em; }
-#workouts-detail-view :is(.wd-head span,#wd-series-note,.wd-fig span,.wd-fig em,.wd-read span,.wd-move span,.wd-note,#selected-act-sub) {
+:is(#workouts-detail-view,#fs-workouts) :is(.wd-head,.wd-id,.wd-read) { display: flex; justify-content: space-between; gap: 12px; }
+:is(#workouts-detail-view,#fs-workouts) .wd-head { align-items: baseline; }
+:is(#workouts-detail-view,#fs-workouts) .wd-head h3 { margin: 0; font: var(--ufuk-label); letter-spacing: -.015em; }
+:is(#workouts-detail-view,#fs-workouts) :is(.wd-head span,#wd-series-note,.wd-fig span,.wd-fig em,.wd-read span,.wd-move span,.wd-note,#selected-act-sub) {
   font: var(--ufuk-note); color: var(--sea-muted);
 }
-#workouts-detail-view .wd-head span { text-align: right; }
+:is(#workouts-detail-view,#fs-workouts) .wd-head span { text-align: right; }
 #workouts-detail-view #wd-series-note { margin: -14px 0; padding: 14px 0; border: 0; background: none; opacity: 1; }
 #workouts-detail-view #wd-series-note:enabled { color: var(--sea-accent); }
 #workouts-detail-view :is(.wd-say,.wd-insight,.wk-ai-text,.wk-ai-extra p) { margin: 10px 0 0; font-size: .9375rem; line-height: 1.5; }
@@ -338,11 +340,11 @@ html[data-ufuk] #workouts-detail-view #wd-actions { padding-block: 5px; }
 #workouts-detail-view h2 { margin: 0; font: 600 1.25rem/1.25 var(--font-display); letter-spacing: -.025em; }
 #workouts-detail-view #selected-act-sub { margin: 2px 0 0; }
 #workouts-detail-view .wd-insight { margin-top: 14px; font-weight: 600; color: var(--sea-accent); }
-#workouts-detail-view .wd-figs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 12px; margin-top: 16px; }
-#workouts-detail-view .wd-fig span { display: flex; align-items: center; gap: 6px; }
-#workouts-detail-view .wd-fig span::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); }
-#workouts-detail-view :is(.wd-fig b,#wd-now,.wd-big) { display: block; margin: 0; font: 600 1.75rem/1.25 var(--font-display); letter-spacing: -.04em; }
-#workouts-detail-view :is(.wd-fig b,#wd-now,.wd-big) small { font-size: .9375rem; letter-spacing: 0; }
+:is(#workouts-detail-view,#fs-workouts) .wd-figs { display: grid; grid-template-columns: repeat(auto-fit,minmax(max(7.2rem,34%),1fr)); gap: 16px 12px; margin-top: 16px; }
+:is(#workouts-detail-view,#fs-workouts) .wd-fig span { display: flex; align-items: center; gap: 6px; }
+:is(#workouts-detail-view,#fs-workouts) .wd-fig span::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); }
+:is(#workouts-detail-view,#fs-workouts) :is(.wd-fig b,#wd-now,.wd-big) { display: block; margin: 0; font: 600 1.75rem/1.25 var(--font-display); letter-spacing: -.04em; }
+:is(#workouts-detail-view,#fs-workouts) :is(.wd-fig b,#wd-now,.wd-big) small { font-size: .9375rem; letter-spacing: 0; }
 #workouts-detail-view .wd-note { grid-column: 1/-1; margin: 0; }
 
 /* Çubuklar: iz kartın zemini, dolgu ölçümün rengi */
@@ -367,9 +369,14 @@ html[data-ufuk] #workouts-detail-view #wd-actions { padding-block: 5px; }
   display: grid; grid-template-columns: 4.6rem minmax(0,1fr) 6.8rem .7rem; align-items: center; gap: 8px; width: 100%; min-height: 44px;
   padding: 0; border: 0 solid var(--sea-line); border-top-width: 1px; background: none; font: 400 .9rem/1.3 var(--font-display); color: var(--sea-ink); text-align: left;
 }
+#workouts-detail-view .wd-all {
+  display: grid; grid-template-columns: minmax(0,1fr) auto .7rem; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-bottom: -10px;
+  padding: 0; border: 0 solid var(--sea-line); border-top-width: 1px; background: none; font: 400 .9rem/1.3 var(--font-display); color: var(--sea-accent); text-align: left;
+}
+#workouts-detail-view .wd-all strong { font-weight: 600; }
 #workouts-detail-view div.wd-past { border: 0; color: var(--sea-accent); }
 #workouts-detail-view .wd-past strong { text-align: right; font-weight: 600; }
-#workouts-detail-view :is(button.wd-past,.wd-km summary)::after { content: "›"; width: .7rem; text-align: right; color: var(--sea-muted); font-size: 1.2rem; line-height: 1; }
+#workouts-detail-view :is(button.wd-past,.wd-all,.wd-km summary)::after { content: "›"; width: .7rem; text-align: right; color: var(--sea-muted); font-size: 1.2rem; line-height: 1; }
 
 /* Seans boyunca: harita ve grafik aynı ana bakar */
 #workouts-detail-view .wd-map { position: relative; margin-top: 12px; border-radius: 14px; overflow: hidden; }
@@ -378,24 +385,31 @@ html[data-ufuk] #workouts-detail-view #wd-actions { padding-block: 5px; }
 html:not([data-theme="weather_sunny"]) .map-tiles-dark { filter: invert(100%) hue-rotate(180deg) brightness(94%) contrast(92%); }
 #activity-map .wd-route { stroke: var(--sea-accent); }
 #activity-map .wd-route-edge { stroke: var(--sea-card); }
-#activity-map :is(.wd-start,.wd-end,.wd-here) { stroke: var(--sea-card); fill: var(--sea-accent); fill-opacity: 1; }
-#activity-map .wd-end { fill: var(--sea-ink); }
+#activity-map :is(.wd-start,.wd-here) { stroke: var(--sea-card); fill: var(--sea-accent); fill-opacity: 1; }
+#activity-map .wd-flag svg { display: block; }
+#activity-map .wd-flag.is-left svg { transform: scaleX(-1); }
 #activity-map .wd-here { fill: var(--tone); }
 #activity-map :is(.leaflet-control-attribution,.leaflet-bar a,.leaflet-tooltip) { background: var(--sea-card); border-color: var(--sea-line); color: var(--sea-muted); }
 #activity-map .leaflet-control-attribution { font-size: 10px; opacity: .8; }
 #workouts-detail-view .wd-map:not(.is-wide) .leaflet-control-zoom { display: none; }
 #workouts-detail-view .wd-map-tools { position: absolute; z-index: 1; top: 4px; right: 4px; display: flex; }
-#workouts-detail-view .wd-map-tools button { width: 44px; height: 44px; padding: 4px; border: 0; background: none; color: var(--sea-ink); }
-#workouts-detail-view .wd-map-tools svg { display: block; width: 36px; height: 36px; padding: 9px; border-radius: 50%; background: var(--sea-card); }
+#workouts-detail-view :is(.wd-map-tools button,#btn-chart-size) { flex: none; width: 44px; height: 44px; padding: 4px; border: 0; background: none; color: var(--sea-ink); }
+#workouts-detail-view :is(.wd-map-tools,#btn-chart-size) svg { display: block; width: 36px; height: 36px; padding: 9px; border-radius: 50%; background: var(--sea-card); }
+#workouts-detail-view #btn-chart-size { margin-right: -4px; }
+#workouts-detail-view #btn-chart-size svg { background: var(--sea-bg); }
 #btn-map-size[aria-expanded="false"] path + path, #btn-map-size[aria-expanded="true"] path:first-child { display: none; }
 #workouts-detail-view #wd-seg { display: flex; margin-top: 12px; background: var(--sea-bg); }
 #workouts-detail-view .wd-wait { height: 226px; margin-top: 12px; }
 #workouts-detail-view .wd-read { margin-top: 12px; }
 #workouts-detail-view .wd-read span { display: block; }
-#workouts-detail-view #wd-side { text-align: right; }
-#workouts-detail-view .wd-plot { position: relative; margin: 14px 0 8px; padding: 0 34px 20px 0; font: 400 .75rem/1 var(--font-display); color: var(--sea-muted); }
+#workouts-detail-view #wd-side { margin-left: auto; text-align: right; }
+/* Sol boşluk çizimi telefonun kenardan geri hareketinin dışında tutar. */
+#workouts-detail-view .wd-plot {
+  position: relative; margin: 14px 0 8px; padding: 0 34px 20px 10px; font: 400 .75rem/1 var(--font-display); color: var(--sea-muted);
+  cursor: ew-resize; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none;
+}
 #workouts-detail-view :is(#wd-area,.wd-y) { height: 150px; }
-#workouts-detail-view #wd-area { position: relative; cursor: ew-resize; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; }
+#workouts-detail-view #wd-area { position: relative; }
 #workouts-detail-view #wd-area > :is(svg,input) { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; overflow: visible; }
 #workouts-detail-view #wd-area path { fill: none; stroke: var(--sea-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
 #workouts-detail-view #wd-area .wd-fill { fill: var(--tone); stroke: none; opacity: .12; }
@@ -413,6 +427,34 @@ html:not([data-theme="weather_sunny"]) .map-tiles-dark { filter: invert(100%) hu
 #workouts-detail-view .wd-x { position: relative; }
 #workouts-detail-view .wd-x span { position: absolute; top: 8px; white-space: nowrap; transform: translateX(-50%); }
 #workouts-detail-view .wd-x span:first-child { transform: none; }
+
+/* Yatay grafik. Ekran gerçekten döndüyse düz durur, dik duran telefonda içerik yan çevrilir. */
+#workouts-detail-view #wd-full {
+  position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0;
+  overflow: hidden; background: var(--sea-bg); color: var(--sea-ink); touch-action: none;
+}
+#wd-full > div {
+  position: absolute; inset: 0; box-sizing: border-box; display: grid; grid-template: auto minmax(0,1fr) / auto auto minmax(min-content,1fr) auto; align-items: center; gap: 8px 16px;
+  padding: max(10px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  #wd-full > div {
+    inset: 0 auto auto 100%; width: 100dvh; height: 100vw; transform: rotate(90deg); transform-origin: 0 0;
+    padding: max(10px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) max(20px,env(safe-area-inset-top));
+  }
+}
+@media (prefers-reduced-motion: no-preference) { #wd-full { animation: ufuk-arrive var(--ufuk-t-tab) ease-out; } }
+#wd-full :is(#wd-live,.wd-read) { display: contents; }
+#wd-full .fh-row { display: none; }
+#workouts-detail-view #wd-full #wd-side { margin: 0; text-align: left; }
+#workouts-detail-view #wd-full #wd-seg { grid-area: 1/3; justify-self: end; margin: 0; background: var(--sea-card); }
+#workouts-detail-view #wd-full #wd-seg button { padding-inline: 14px; white-space: nowrap; }
+#workouts-detail-view #wd-full #btn-chart-size { grid-area: 1/4; }
+#workouts-detail-view #wd-full #btn-chart-size svg { background: var(--sea-card); }
+#workouts-detail-view #wd-full .wd-plot { grid-area: 2/1/3/-1; align-self: stretch; margin: 0; padding: 6px 3.1em 1.7em 10px; font-size: .8125rem; touch-action: none; }
+#workouts-detail-view #wd-full #wd-area { height: 100%; }
+#workouts-detail-view #wd-full .wd-y { top: 6px; bottom: 1.7em; height: auto; }
+#wd-full .wd-y span { white-space: nowrap; }
 
 #workouts-detail-view #wk-splits-list { margin-top: 8px; }
 #workouts-detail-view .wd-km + .wd-km { border-top: 1px solid var(--sea-line); }
@@ -442,7 +484,7 @@ html:not([data-theme="weather_sunny"]) .map-tiles-dark { filter: invert(100%) hu
 #workouts-detail-view .anatomy-svgs { justify-content: center; margin-top: 10px; }
 #workouts-detail-view #rehydration-panel .wd-act { border-top: 1px solid var(--sea-line); }
 #workouts-detail-view .wk-ai-text.is-clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-@media (min-width: 760px) { #workouts-detail-view .wd-figs { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+@media (min-width: 760px) { :is(#workouts-detail-view,#fs-workouts) .wd-figs { grid-template-columns: repeat(4,minmax(0,1fr)); } }
 
 html[data-ufuk] #rep-summary > .fm-card:first-child { background: var(--ufuk-sleep); }
 html[data-ufuk] #rep-summary .fresh-score { color: var(--sea-blue); }
