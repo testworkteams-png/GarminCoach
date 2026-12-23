@@ -851,8 +851,64 @@ window.VitalArcUfuk = (() => {
     document.addEventListener("touchcancel", finishDrag, { passive: true });
   }
 
+  // v546 — Yatay grafik. Uygulama ekranın yönünü değiştiremediği için dik duran telefonda içeriği CSS çevirir.
+  // Öğeler pencereye taşınır, kapanınca yerlerine döner; draw iki durumda da yeniden çizer. Yerlerini aynı boyda
+  // boşluk tutar, arkadaki sayfa oynamaz.
+  function openWide(label, nodes, draw, id) {
+    const box = document.createElement("dialog"), turn = document.createElement("div");
+    const home = nodes[0].parentNode;
+    const marks = nodes.map(node => {
+      const mark = document.createElement("div"), { width, height, margin } = getComputedStyle(node);
+      Object.assign(mark.style, { width, height, margin });
+      node.before(mark);
+      return mark;
+    });
+    if (id) box.id = id;
+    box.className = "va-wide";
+    box.dataset.noSwipe = "";
+    box.setAttribute("aria-label", label);
+    nodes[0].before(box);
+    turn.append(...nodes);
+    box.append(turn);
+    box.addEventListener("close", () => {
+      marks.forEach((mark, i) => mark.replaceWith(nodes[i]));
+      box.remove();
+      draw();
+      home.querySelector(".va-wide-btn")?.focus({ preventScroll: true });
+    });
+    box.showModal();
+    draw();
+    // Arkadaki ekran değişirse görünmeyen pencere uygulamayı kilitlemesin.
+    new ResizeObserver(() => { if (!box.offsetWidth) box.close(); }).observe(box);
+  }
+
+  const wideButton = (open, attrs = "") => `<button type="button" class="va-wide-btn" ${attrs} aria-label="${open ? "Yatay grafiği kapat" : "Grafiği yatay aç"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h5v5M20 4l-6 6M9 20H4v-5M4 20l6-6"/><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+
+  // Satıra yatay açma düğmesi ekler. Satır, seçili değerin yazıldığı başlık ve rest() öğeleri pencereye gider.
+  function addWide(row, label, rest, draw) {
+    row.insertAdjacentHTML("beforeend", wideButton(false));
+    const button = row.lastElementChild;
+    button.addEventListener("click", () => {
+      const box = button.closest(".va-wide");
+      if (box) return box.close();
+      const read = document.createElement("div");
+      read.className = "va-wide-read";
+      read.innerHTML = "<span></span><strong></strong><p></p>";
+      openWide(label, [row, read, ...rest()], () => {
+        draw();
+        button.setAttribute("aria-label", button.closest(".va-wide") ? "Yatay grafiği kapat" : "Grafiği yatay aç");
+      });
+    });
+  }
+
+  // Ekrandaki noktanın öğe içindeki yeri. Çevrilmiş pencerede ekranın dikeyi grafiğin yatayıdır.
+  function localPoint(el, { clientX, clientY }) {
+    const r = el.getBoundingClientRect(), turn = el.closest(".va-wide > div");
+    return turn && getComputedStyle(turn).transform !== "none" ? { x: clientY - r.top, y: r.right - clientX } : { x: clientX - r.left, y: clientY - r.top };
+  }
+
   document.addEventListener("visibilitychange", update);
   window.addEventListener("online", () => renderStatusCards());
   window.addEventListener("offline", () => renderStatusCards());
-  return { activate, update, render, hydration, getPreset, setPreset, getSeason, setSeason, getMotion, setMotion, specialDay, showDay, renderStatusCards, isSimpleHome, setSimpleHome, getSmartNotif, setSmartNotif, refreshSegBars: refreshAllSegBars };
+  return { activate, update, render, hydration, getPreset, setPreset, getSeason, setSeason, getMotion, setMotion, specialDay, showDay, renderStatusCards, isSimpleHome, setSimpleHome, getSmartNotif, setSmartNotif, refreshSegBars: refreshAllSegBars, openWide, wideButton, addWide, localPoint };
 })();

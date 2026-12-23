@@ -121,23 +121,29 @@
   }
 
   // v175 — Grafiklerde yatay eksen gerçek zaman (ms): aralıklar ölçüm tarihleri arasındaki süreyle orantılı.
-  function timeAxisOptions(seriesMs) {
+  function timeAxisOptions(seriesMs, wide = false) {
     const minMs = Math.min(...seriesMs);
     const maxMs = Math.max(...seriesMs);
     const spanMs = Math.max(maxMs - minMs, 3600 * 1000);
     const pad = spanMs * 0.04;
     const withYear = spanMs > 300 * 86400 * 1000;
+    const day = 86400 * 1000;
+    // Yatayda eksen tam günlerden oluşur, tarih günün ortasına yazılır (Türkiye saati UTC+3).
+    const from = Math.floor((minMs + day / 8) / day) * day - day / 8;
+    const days = Math.floor((maxMs - from) / day) + 1, edge = days * day * 0.025;
+    const step = [1, 2, 3, 7, 14, 30, 60, 90, 180, 365].find((n) => days / n <= 12) || 730;
     return {
       type: "linear",
-      min: minMs - pad,
-      max: maxMs + pad,
+      min: wide ? from - edge : minMs - pad,
+      max: wide ? from + days * day + edge : maxMs + pad,
+      ...(wide ? { afterBuildTicks: (axis) => { axis.ticks = Array.from({ length: Math.ceil(days / step) }, (_, i) => ({ value: from + (i * step + 0.5) * day })); } } : {}),
       ticks: {
         color: getComputedStyle(detail).getPropertyValue("--text-secondary").trim(),
-        maxTicksLimit: detail.clientWidth < 440 ? (spanMs < 2 * 86400 * 1000 || withYear ? 2 : 4) : 6,
+        maxTicksLimit: wide ? 12 : detail.clientWidth < 440 ? (spanMs < 2 * 86400 * 1000 || withYear ? 2 : 4) : 6,
         maxRotation: 0,
         callback: (v) => {
           const p = istParts(Number(v));
-          if (spanMs < 2 * 86400 * 1000) return `${p.d}.${p.mo} ${p.h}:${p.mi}`;
+          if (!wide && spanMs < 2 * 86400 * 1000) return `${p.d}.${p.mo} ${p.h}:${p.mi}`;
           return withYear ? `${p.d}.${p.mo}.${String(p.y).slice(2)}` : `${p.d}.${p.mo}`;
         },
       },
@@ -786,6 +792,7 @@
       chips.classList.toggle("hidden", _bpLogs.length === 0);
     }
     if (canvas && typeof Chart !== "undefined") {
+      const wide = Boolean(canvas.closest(".va-wide"));
       if (_bpChart) {
         _bpChart.destroy();
         _bpChart = null;
@@ -824,11 +831,11 @@
           x.x = twin ? x.ms + (x.dev.key === "watch" || (x.dev.key === twin.dev.key && x.ms < twin.ms) ? -nudge : nudge) : x.ms;
         });
         const xs = sessions.map((x) => x.x);
-        const xAxis = timeAxisOptions(xs);
+        const xAxis = timeAxisOptions(wide ? xs0 : xs, wide);
         const devs = sessions.map((x) => x.dev);
         const sty = devs.map((d) => BP_BAR_STYLE[d.key] || BP_BAR_STYLE.other);
         const ys = sessions.flatMap((x) => [x.s, x.d]);
-        const thick = sessions.length > 60 ? 4 : sessions.length > 30 ? 6 : 9;
+        const thick = (sessions.length > 60 ? 4 : sessions.length > 30 ? 6 : 9) * (wide ? 1.5 : 1);
         _bpChart = new Chart(canvas, {
           type: "bar",
           data: {
@@ -855,12 +862,13 @@
                 callbacks: {
                   title: (items) => fmtDateTimeTr(new Date(sessions[items?.[0]?.dataIndex]?.firstMs || 0).toISOString()),
                   label: (c) => {
-                    const x = sessions[c.dataIndex];
-                    return `${x.s}/${x.d} mmHg · ${classifyBp(x.s, x.d).label}`;
+                    const x = sessions[c.dataIndex], range = classifyBp(x.s, x.d).label;
+                    return wide ? [`${x.s}/${x.d} mmHg`, range + (x.pulse != null ? ` · Nabız ${x.pulse} bpm` : "")] : `${x.s}/${x.d} mmHg · ${range}`;
                   },
                   afterLabel: (c) => {
                     const x = sessions[c.dataIndex];
                     const lines = [];
+                    if (wide) return (x.dev.key === "manual" ? x.dev.long : x.dev.short) + (x.rows.length > 1 ? ` · ${x.rows.length} ölçümün ortalaması` : "");
                     if (x.rows.length > 1) {
                       const ss = x.rows.map((r) => Number(r.systolic));
                       const dd = x.rows.map((r) => Number(r.diastolic));
@@ -2506,7 +2514,7 @@
     init, clearSession, openDetail,
     setData,
     reload,
-    renderSlides,
+    renderSlides, renderBpSlide,
     resizeCharts,
     setBpRange,
     bpInsights,

@@ -393,10 +393,16 @@ html:not([data-theme="weather_sunny"]) .map-tiles-dark { filter: invert(100%) hu
 #activity-map .leaflet-control-attribution { font-size: 10px; opacity: .8; }
 #workouts-detail-view .wd-map:not(.is-wide) .leaflet-control-zoom { display: none; }
 #workouts-detail-view .wd-map-tools { position: absolute; z-index: 1; top: 4px; right: 4px; display: flex; }
-#workouts-detail-view :is(.wd-map-tools button,#btn-chart-size) { flex: none; width: 44px; height: 44px; padding: 4px; border: 0; background: none; color: var(--sea-ink); }
-#workouts-detail-view :is(.wd-map-tools,#btn-chart-size) svg { display: block; width: 36px; height: 36px; padding: 9px; border-radius: 50%; background: var(--sea-card); }
-#workouts-detail-view #btn-chart-size { margin-right: -4px; }
-#workouts-detail-view #btn-chart-size svg { background: var(--sea-bg); }
+html[data-ufuk] :is(.wd-map-tools button,.va-wide-btn) { flex: none; width: 44px; height: 44px; padding: 4px; border: 0; border-radius: 50%; background: none; color: var(--sea-ink); }
+:is(.wd-map-tools,.va-wide-btn) svg { display: block; width: 36px; height: 36px; padding: 9px; border-radius: 50%; background: var(--sea-card); }
+.va-wide-btn { margin: 0 -4px 0 auto; }
+#measure-content .lab-card-head-right:has(.va-wide-btn) { width: 100%; }
+.sl-sec .va-wide-btn { margin: -11px -4px -11px 4px; }
+.sl-sec:has(.va-wide-btn) b { margin-left: auto; }
+.va-wide-btn path + path, .va-wide .va-wide-btn path:first-child { display: none; }
+.va-wide .va-wide-btn path + path { display: inline; }
+#workouts-detail-view .wd-read .va-wide-btn { margin-left: 0; }
+#wk-series-card > #wd-live .va-wide-btn svg { background: var(--sea-bg); }
 #btn-map-size[aria-expanded="false"] path + path, #btn-map-size[aria-expanded="true"] path:first-child { display: none; }
 #workouts-detail-view #wd-seg { display: flex; margin-top: 12px; background: var(--sea-bg); }
 #workouts-detail-view .wd-wait { height: 226px; margin-top: 12px; }
@@ -429,28 +435,48 @@ html:not([data-theme="weather_sunny"]) .map-tiles-dark { filter: invert(100%) hu
 #workouts-detail-view .wd-x span:first-child { transform: none; }
 
 /* Yatay grafik. Ekran gerçekten döndüyse düz durur, dik duran telefonda içerik yan çevrilir. */
-#workouts-detail-view #wd-full {
+html[data-family="fresh"][data-ufuk] dialog.va-wide {
   position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0;
-  overflow: hidden; background: var(--sea-bg); color: var(--sea-ink); touch-action: none;
+  overflow: hidden; background: var(--sea-bg); color: var(--sea-ink); touch-action: none; overflow-wrap: normal;
 }
-#wd-full > div {
-  position: absolute; inset: 0; box-sizing: border-box; display: grid; grid-template: auto minmax(0,1fr) / auto auto minmax(min-content,1fr) auto; align-items: center; gap: 8px 16px;
+.va-wide > div {
+  position: absolute; inset: 0; box-sizing: border-box; container-type: inline-size;
+  display: grid; grid-template: auto minmax(0,1fr) / minmax(0,1fr) auto; align-items: center; gap: 8px 16px;
   padding: max(10px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
 }
 @media (orientation: portrait) and (any-pointer: coarse) {
-  #wd-full > div {
+  .va-wide > div {
     inset: 0 auto auto 100%; width: 100dvh; height: 100vw; transform: rotate(90deg); transform-origin: 0 0;
     padding: max(10px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) max(20px,env(safe-area-inset-top));
   }
 }
-@media (prefers-reduced-motion: no-preference) { #wd-full { animation: ufuk-arrive var(--ufuk-t-tab) ease-out; } }
+@media (prefers-reduced-motion: no-preference) { .va-wide { animation: ufuk-arrive var(--ufuk-t-tab) ease-out; } }
+.va-wide .va-wide-btn { margin-left: 8px; }
+.va-wide .va-wide-btn svg { background: var(--sea-card); }
+.va-wide > div > :not(.va-wide-read, .chart-wrap) { grid-area: 1/2; margin: 0; flex-wrap: nowrap; }
+.va-wide .sl-sec { display: grid; gap: 0; }
+.va-wide .sl-sec b { grid-row: 2; }
+.va-wide .sl-sec .va-wide-btn { grid-area: 1/2/3/3; margin: 0 0 0 8px; }
+/* Başlık üç satırlık sabit yer tutar; gezinirken metin uzayınca grafik oynamaz. */
+.va-wide-read { grid-area: 1/1; min-height: 3.3rem; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 0 20px; align-items: center; font: 400 .8125rem/1.35 var(--font-display); color: var(--sea-muted); }
+.va-wide-read strong { grid-area: 2/1; font: 600 1.5rem/1.2 var(--font-display); color: var(--sea-ink); white-space: nowrap; }
+.va-wide-read p { grid-area: 1/2/3/3; margin: 0; white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+@container (max-width: 600px) {
+  .va-wide #intraday-rhr-badge { display: none; }
+  .va-wide .sl-sec b { max-width: 7.5rem; }
+  .va-wide .bp-range-chip { padding-inline: 7px; }
+  .va-wide-read { column-gap: 14px; }
+}
+.va-wide .chart-wrap { grid-area: 2/1/3/3; align-self: stretch; height: auto !important; min-height: 0; margin: 0; -webkit-user-select: none; user-select: none; }
+
+/* Yatay antrenman grafiği */
+#wd-full > div { grid-template: auto minmax(0,1fr) / auto auto minmax(min-content,1fr) auto; }
 #wd-full :is(#wd-live,.wd-read) { display: contents; }
 #wd-full .fh-row { display: none; }
 #workouts-detail-view #wd-full #wd-side { margin: 0; text-align: left; }
 #workouts-detail-view #wd-full #wd-seg { grid-area: 1/3; justify-self: end; margin: 0; background: var(--sea-card); }
 #workouts-detail-view #wd-full #wd-seg button { padding-inline: 14px; white-space: nowrap; }
 #workouts-detail-view #wd-full #btn-chart-size { grid-area: 1/4; }
-#workouts-detail-view #wd-full #btn-chart-size svg { background: var(--sea-card); }
 #workouts-detail-view #wd-full .wd-plot { grid-area: 2/1/3/-1; align-self: stretch; margin: 0; padding: 6px 3.1em 1.7em 10px; font-size: .8125rem; touch-action: none; }
 #workouts-detail-view #wd-full #wd-area { height: 100%; }
 #workouts-detail-view #wd-full .wd-y { top: 6px; bottom: 1.7em; height: auto; }

@@ -2892,6 +2892,7 @@ function clearMeasureDetails() {
     "bbIntraday",
     "hrvNight",
     "intradayHr",
+    "sleepNights",
     "trend",
     "labStress",
     "labVo2",
@@ -4502,6 +4503,8 @@ function renderLabSleepSlide(latest, rows) {
     weekAvgEl.textContent = wk.length ? `${wk.length} gecenin ortalaması ${sleepDurShort(computeAvg(wk.map(r => r.sleep_seconds)))}` : "--";
   }
 
+  renderSleepNights(sleepRec, scoreEst);
+
   renderSleepDebtAndBedtime("lab-sleep-debt-box", "lab", weekNights);
 
   const insightEl = document.getElementById("lab-sleep-insight-box");
@@ -4515,6 +4518,76 @@ function renderLabSleepSlide(latest, rows) {
       insightEl.classList.add("hidden");
     }
   }
+}
+
+// v548 — "Son 7 gece"nin yatay hali: görüntülenen geceden geriye en çok 30 gece, evre süreleriyle.
+function renderSleepNights(latest, scoreEst) {
+  const from = shiftIsoDate(latest.log_date, -29);
+  const slept = (state.biometrics || []).filter((r) => r.log_date >= from && r.log_date <= latest.log_date && r.sleep_seconds > 0);
+  const row = document.getElementById("sleep-week-range").parentNode;
+  row.querySelector(".va-wide-btn").hidden = slept.length < 2;
+  const wide = Boolean(row.closest(".va-wide"));
+  if (!wide) {
+    row.firstElementChild.textContent = "Son 7 gece";
+    return;
+  }
+  const count = Math.round((Date.parse(latest.log_date) - Date.parse(slept.at(-1).log_date)) / 86400000) + 1;
+  const nights = Array.from({ length: count }, (_, i) => {
+    const log_date = shiftIsoDate(latest.log_date, i + 1 - count);
+    return slept.find((r) => r.log_date === log_date) || { log_date };
+  });
+  const day = (r) => fmtDateDmy(r.log_date).slice(0, 5);
+  row.firstElementChild.textContent = `Son ${count} gece`;
+  document.getElementById("sleep-week-range").textContent =
+    `${day(nights[0])} – ${day(latest)} · ort. ${sleepDurShort(computeAvg(slept.map((r) => r.sleep_seconds)))}`;
+
+  const stages = (r) => sleepStageRows(Number(r.deep_sleep_seconds || 0), Number(r.light_sleep_seconds || 0), Number(r.rem_sleep_seconds || 0), Number(r.awake_seconds || 0));
+  const css = getComputedStyle(row);
+  const part = (label, seconds, tone) => ({
+    label, stack: "gece", data: nights.map((r) => Math.max(0, seconds(r)) / 3600),
+    backgroundColor: css.getPropertyValue(tone).trim(), hoverBackgroundColor: css.getPropertyValue(tone).trim(),
+    borderRadius: 4, borderSkipped: "middle", maxBarThickness: 26,
+  });
+  const datasets = stages({}).slice(0, 3).map(([label, , , , , color], k) => part(label, (r) => stages(r)[k][1], color.slice(4, -1)));
+  // Evre toplamı olmayan gecede süre tek parça çizilir.
+  const rest = part("Evresi yok", (r) => Number(r.sleep_seconds || 0) - stages(r)[0][2], "--text-muted");
+  rest.backgroundColor = rest.hoverBackgroundColor = "rgba(148,163,184,0.55)";
+  if (rest.data.some((h) => h > 1 / 60)) datasets.push(rest);
+  const goal = getUserGoals().sleepH;
+  datasets.push({
+    type: "line", label: "Hedef " + sleepDurShort(goal * 3600), data: nights.map(() => goal), pointRadius: 0, pointHoverRadius: 0,
+    borderColor: css.getPropertyValue("--text-muted").trim(), borderWidth: 1, borderDash: [4, 4],
+  });
+  renderLabChart("sleepNights", "sleepNightsChart", {
+    type: "bar",
+    data: { labels: nights.map(day), datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { boxWidth: 12 } },
+        tooltip: { callbacks: {
+          title: ([p]) => fmtDateDmy(nights[p.dataIndex].log_date),
+          beforeBody: ([p]) => {
+            const r = nights[p.dataIndex];
+            if (!r.sleep_seconds) return ["Kayıt yok"];
+            const si = r.raw_payload?.telemetry_extra?.sleep_insights || {};
+            const bed = sleepClock(sleepTsMs(si.sleep_start_gmt)), wake = sleepClock(sleepTsMs(si.sleep_end_gmt));
+            return [
+              sleepDurShort(r.sleep_seconds),
+              [r.sleep_score != null ? (scoreEst ? "Tahmini puan " : "Puan ") + r.sleep_score : "", bed && wake ? bed + " – " + wake : ""].filter(Boolean).join(" · "),
+              stages(r).filter(([, v]) => v > 0).map(([name, v]) => name + " " + sleepDurShort(v)).join(" · "),
+            ];
+          },
+          label: () => null,
+        } },
+      },
+      scales: {
+        x: { stacked: true, grid: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 10 } },
+        y: { stacked: true, beginAtZero: true, grid: { color: "rgba(148,163,184,0.08)" }, ticks: { stepSize: 2, callback: (v) => v + " sa" } },
+      },
+    },
+  });
 }
 
 window.switchHrvChartMode = function (mode, btn) {
@@ -4712,6 +4785,8 @@ function renderLabHrSlide(latest, rows) {
   }
 
   setActiveChipGroup("data-hr-mode", state.hrChartMode);
+  const wide = Boolean(document.querySelector("#measure-content .va-wide"));
+  const dayRange = (d) => (d.min_hr != null && d.max_hr != null ? `Gün içi ${d.min_hr}–${d.max_hr} bpm` : "");
   if (state.hrChartMode === "rhr14") {
     const last14 = rows.slice(0, 14).reverse();
     const minVals = last14.map((d) => d.min_hr).filter((v) => v != null);
@@ -4770,9 +4845,16 @@ function renderLabHrSlide(latest, rows) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12 } } },
+        plugins: {
+          legend: { labels: { color: "#cbd5e1", boxWidth: 12 } },
+          tooltip: wide ? { callbacks: {
+            title: ([p]) => fmtDateDmy(last14[p.dataIndex].log_date),
+            beforeBody: ([p]) => [last14[p.dataIndex].rhr != null ? last14[p.dataIndex].rhr + " bpm" : "Kayıt yok", "Dinlenik nabız · Kişisel baz " + baseRhr, dayRange(last14[p.dataIndex])],
+            label: () => null,
+          } } : {},
+        },
         scales: {
-          x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
+          x: { ticks: { color: "#94a3b8", maxTicksLimit: wide ? 14 : 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
           y: { ...bounds, ticks: { color: "#f43f5e" }, grid: { color: "rgba(148,163,184,0.08)" } },
         },
       },
@@ -4798,9 +4880,16 @@ function renderLabHrSlide(latest, rows) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        plugins: {
+          legend: { display: false },
+          tooltip: wide ? { callbacks: {
+            title: ([p]) => fmtDateDmy(latest.log_date) + " · " + p.label,
+            label: (p) => p.parsed.y + " bpm",
+            afterLabel: () => dayRange(latest),
+          } } : {},
+        },
         scales: {
-          x: { ticks: { color: "#94a3b8", maxTicksLimit: 9 }, grid: { color: "rgba(148,163,184,0.08)" } },
+          x: { ticks: { color: "#94a3b8", maxTicksLimit: wide ? 13 : 9 }, grid: { color: "rgba(148,163,184,0.08)" } },
           y: { ticks: { color: "#f43f5e" }, grid: { color: "rgba(148,163,184,0.08)" } },
         },
       },
@@ -11572,7 +11661,7 @@ function initPullToRefresh() {
         pulling = false;
         return;
       }
-      if (e.target.closest("#activity-map, .leaflet-container, .modal-backdrop.open, .bottom-sheet-backdrop.open, .bottom-sheet, #scale-review-modal, #notif-drawer, #alerts-drawer, #profile-menu-panel, #profile-menu-backdrop, #auth-gate-overlay, #app-boot-splash, .ar-chips, #measure-detail, #wd-full, .hourly-strip, .table-wrap, input, textarea, select")) {
+      if (e.target.closest("#activity-map, .leaflet-container, .modal-backdrop.open, .bottom-sheet-backdrop.open, .bottom-sheet, #scale-review-modal, #notif-drawer, #alerts-drawer, #profile-menu-panel, #profile-menu-backdrop, #auth-gate-overlay, #app-boot-splash, .ar-chips, #measure-detail, .va-wide, .hourly-strip, .table-wrap, input, textarea, select")) {
         pulling = false;
         return;
       }
@@ -11729,7 +11818,7 @@ function initCapacitorBackButton() {
       const trace = document.querySelector("#ecg-trace-viewer.open");
       if (trace) return trace.classList.remove("open");
       if (document.querySelector("#ecg-sheet.open")) return window.VitalArcCardio.closeSheet();
-      const standalone = document.querySelector("#cardio-detail[open], #measure-detail[open], #wd-full[open]");
+      const standalone = document.querySelector(".va-wide[open]") || document.querySelector("#cardio-detail[open], #measure-detail[open]");
       if (standalone) return standalone.close();
       const detail = document.querySelector("#fs-dialog[open], #fr-list[open], #fh-detail[open], #fm-metric[open]");
       const summary = detail?.querySelector(".fm-pulse [data-summary]");
@@ -11886,22 +11975,27 @@ const VA_SCRUB_LINGER_MS = 1500;
 const VA_SCRUB_SKIP_TYPES = new Set(["doughnut", "pie", "polarArea", "radar"]);
 
 function vaScrubPoint(chart, touch) {
-  const r = chart.canvas.getBoundingClientRect();
+  const p = window.VitalArcUfuk.localPoint(chart.canvas, touch);
   const area = chart.chartArea;
-  const x = Math.max(area.left, Math.min(area.right, touch.clientX - r.left));
-  const y = Math.max(area.top, Math.min(area.bottom, touch.clientY - r.top));
+  const x = Math.max(area.left, Math.min(area.right, p.x));
+  const y = Math.max(area.top, Math.min(area.bottom, p.y));
   return { x, y };
+}
+
+function vaScrubPick(chart, x, y) {
+  const els = chart.getElementsAtEventForMode({ type: "mousemove", x, y, native: null }, "index", { intersect: false, axis: "x" }, false);
+  if (!els.length) return null;
+  chart.setActiveElements(els);
+  chart.tooltip?.setActiveElements(els, { x, y });
+  return els[0].index;
 }
 
 function vaScrubShow(chart, touch) {
   if (!chart?.chartArea) return;
   const { x, y } = vaScrubPoint(chart, touch);
-  const els = chart.getElementsAtEventForMode({ type: "mousemove", x, y, native: null }, "index", { intersect: false, axis: "x" }, false);
-  if (!els.length) return;
-  chart.setActiveElements(els);
-  chart.tooltip?.setActiveElements(els, { x, y });
+  const idx = vaScrubPick(chart, x, y);
+  if (idx == null) return;
   chart.update("none");
-  const idx = els[0].index;
   if (chart.$vaScrubIdx !== idx) {
     if (chart.$vaScrubIdx != null) triggerHapticTap(4);
     chart.$vaScrubIdx = idx;
@@ -11949,7 +12043,7 @@ function bindChartScrub(canvas) {
     canvas.closest(".card")?.classList.remove("is-scrubbing");
     document.documentElement.classList.remove("va-chart-scrubbing");
     clearTimeout(chart.$vaScrubTimer);
-    chart.$vaScrubTimer = setTimeout(() => vaScrubClear(chart), VA_SCRUB_LINGER_MS);
+    if (!chart.$vaWide) chart.$vaScrubTimer = setTimeout(() => vaScrubClear(chart), VA_SCRUB_LINGER_MS);
     chart.draw();
   };
 
@@ -11963,6 +12057,12 @@ function bindChartScrub(canvas) {
         return;
       }
       const t = e.touches[0];
+      if (chart.$vaWide) {
+        // Yatay pencerede kaydırılacak sayfa yok, beklemeden seçilir.
+        chart.$vaScrub = true;
+        vaScrubShow(chart, t);
+        return;
+      }
       hold = { x0: t.clientX, y0: t.clientY, last: { clientX: t.clientX, clientY: t.clientY } };
       hold.timer = setTimeout(() => {
         const c = getChart();
@@ -12008,17 +12108,52 @@ function bindChartScrub(canvas) {
   });
 }
 
+// Yatay pencerede seçili değer balon yerine başlığa yazılır; parmak ve balon grafiği örtmez.
+function vaWideRead({ chart, tooltip }) {
+  const [when, value, more] = chart.canvas.closest(".va-wide").querySelector(".va-wide-read").children;
+  const lines = [...tooltip.beforeBody, ...tooltip.body.flatMap((b) => [...b.before, ...b.lines, ...b.after])].filter(Boolean);
+  when.textContent = tooltip.title.join(" ");
+  value.textContent = lines.shift() || "";
+  more.textContent = lines.join("\n");
+}
+
 const vaChartScrubPlugin = {
   id: "vaChartScrub",
+  beforeInit(chart) {
+    if (!chart.canvas.closest(".va-wide")) return;
+    chart.$vaWide = true;
+    // Chart.js dokunma noktasını çevrilmiş pencerede yanlış okur; dokunmayı yalnız aşağıdaki dinleyiciler işler.
+    Object.assign(chart.options, { events: ["mousemove"], interaction: { mode: "index", intersect: false } });
+    Object.assign(chart.options.plugins.tooltip, { enabled: false, external: vaWideRead });
+    chart.options.font.size = 13;
+  },
   afterInit(chart) {
     if (!VA_SCRUB_SKIP_TYPES.has(chart.config.type)) bindChartScrub(chart.canvas);
+    if (!chart.$vaWide) return;
+    // İlk ölçü ekrandaki kutudan alınır, çevrilmiş pencerede en ile boy yer değiştirir.
+    const box = chart.canvas.parentNode;
+    chart.resize(box.clientWidth, box.clientHeight);
+  },
+  afterUpdate(chart) {
+    // Yatay pencere en yeni değer seçili açılır.
+    if (chart.$vaWide && !chart.getActiveElements().length) vaScrubPick(chart, chart.chartArea.right, chart.chartArea.top);
   },
   beforeEvent(chart, args) {
     // Scrub sırasında Chart.js'in kendi dokunma/fare işleyişi tooltip'i ezmesin
     if (chart.$vaScrub) return false;
   },
+  beforeDatasetsDraw(chart) {
+    // Yatay sütun grafiğinde seçili sütunun arkası aydınlanır.
+    const bar = chart.$vaWide && chart.config.type === "bar" && chart.getActiveElements()[0]?.element;
+    if (!bar) return;
+    const { top, bottom } = chart.chartArea;
+    chart.ctx.save();
+    chart.ctx.fillStyle = getComputedStyle(chart.canvas).getPropertyValue("--sea-line").trim();
+    chart.ctx.fillRect(bar.x - bar.width / 2 - 4, top, bar.width + 8, bottom - top);
+    chart.ctx.restore();
+  },
   afterDatasetsDraw(chart) {
-    if (!chart.$vaScrub || !chart.chartArea) return;
+    if (!(chart.$vaScrub || (chart.$vaWide && chart.config.type !== "bar")) || !chart.chartArea) return;
     const act = chart.getActiveElements();
     if (!act.length) return;
     const x = act[0].element.x;
@@ -12049,10 +12184,30 @@ function initChartScrub() {
   window.Chart.register(vaChartScrubPlugin);
 }
 
+// v548 — Nabız, uyku ve tansiyon ayrıntısındaki grafikler yatay da açılır.
+function initWideCharts() {
+  const add = window.VitalArcUfuk.addWide;
+  const hr = document.querySelector('#measure-content [data-measure="hr"]');
+  add(hr.querySelector(".lab-card-head-right"), "Yatay nabız grafiği", () => [hr.querySelector(".chart-wrap")], renderMeasureDetail);
+  add(document.getElementById("sleep-week-range").parentNode, "Yatay uyku grafiği", () => {
+    const wrap = document.createElement("div");
+    wrap.className = "chart-wrap";
+    wrap.innerHTML = '<canvas id="sleepNightsChart" role="img" aria-label="Geceye göre derin, REM ve hafif uyku süreleri"></canvas>';
+    return [wrap];
+  }, () => {
+    // Çizim alanı pencereyle gider, sayfa da kapanmış olsa grafik geride kalmasın.
+    state.charts.sleepNights?.destroy();
+    state.charts.sleepNights = null;
+    renderMeasureDetail();
+  });
+  add(document.getElementById("lab-bp-range"), "Yatay tansiyon grafiği", () => [document.getElementById("labBpChart").parentNode], window.VitalArcCardio.renderBpSlide);
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   window.GarminThemeEngine?.init();
   applyChartDesignDefaults();
   initChartScrub();
+  initWideCharts();
   setupTabs();
   setupRevealOnExpand();
   setupCardOrigin();

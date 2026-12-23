@@ -736,7 +736,7 @@ window.VitalArcSport = (() => {
       side:rise ? [["En düşük",low],["En yüksek",high]] : [["Ortalama",average],["En yüksek",top]]};
     el("wk-series-card").dataset.tone = item.tone;
     box.innerHTML = `<div class="wd-read"><div><span id="wd-when"></span><strong id="wd-now"></strong></div><div id="wd-side"></div>
-        <button type="button" id="btn-chart-size" data-fs="chart-size" aria-label="${wide ? "Yatay grafiği kapat" : "Grafiği yatay aç"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${wide ? "M6 6l12 12M18 6L6 18" : "M15 4h5v5M20 4l-6 6M9 20H4v-5M4 20l6-6"}"/></svg></button></div>
+        ${VitalArcUfuk.wideButton(wide,'id="btn-chart-size" data-fs="chart-size"')}</div>
       <div class="wd-plot">
         <div id="wd-area">
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -753,24 +753,11 @@ window.VitalArcSport = (() => {
     scrub(view.at);
   }
 
-  // Grafiği yatay açar. Uygulama ekranın yönünü değiştiremediği için dik duran telefonda içeriği CSS çevirir.
-  function openChart(a) {
-    const box = document.createElement("dialog"), turn = document.createElement("div");
-    box.id = "wd-full";
-    box.setAttribute("aria-label","Yatay grafik");
-    el("wd-seg").before(box);
-    turn.append(el("wd-seg"),el("wd-live"));
-    box.append(turn);
-    box.addEventListener("close",()=>{
-      box.replaceWith(...turn.childNodes);
+  function openChart() {
+    VitalArcUfuk.openWide("Yatay grafik",[el("wd-seg"),el("wd-live")],()=>{
       const now = state.activities.find(x=>x.activity_id===view.id);
       if (now) live(now);
-      el("btn-chart-size")?.focus({preventScroll:true});
-    });
-    box.showModal();
-    live(a);
-    // Arkadaki ekran değişirse görünmeyen pencere uygulamayı kilitlemesin.
-    new ResizeObserver(()=>{ if (!box.offsetWidth) box.close(); }).observe(box);
+    },"wd-full");
   }
 
   // Seçili anda öteki ölçümler. Yakınında ölçüm yoksa yazılmaz.
@@ -1367,10 +1354,9 @@ window.VitalArcSport = (() => {
   let press = null, scrolled = 0;
   document.addEventListener("scroll",()=>{ scrolled = performance.now(); },{passive:true});
   function pick(e) {
-    const area = el("wd-area"), r = area?.getBoundingClientRect();
-    if (!r) return;
-    const turned = Math.abs(r.width-area.offsetWidth)>1;  // yatay görünümde içerik 90° dönüktür
-    const share = turned ? (e.clientY-r.top)/r.height : (e.clientX-r.left)/r.width;
+    const area = el("wd-area");
+    if (!area) return;
+    const share = VitalArcUfuk.localPoint(area,e).x/area.offsetWidth;
     scrub(Math.round(Math.min(1,Math.max(0,share))*(chart.values.length-1)));
   }
   document.addEventListener("pointerdown",e=>{
@@ -1458,7 +1444,7 @@ window.VitalArcSport = (() => {
       live(a);
     }
     if (fs==="unpick") scrub();
-    if (fs==="chart-size" && a) el("wd-full") ? el("wd-full").close() : openChart(a);
+    if (fs==="chart-size" && a) el("wd-full") ? el("wd-full").close() : openChart();
     if (fs==="map-size" && state.map) {
       view.wide = !view.wide;
       sizeMap();

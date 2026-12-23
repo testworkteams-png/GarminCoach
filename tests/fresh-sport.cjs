@@ -661,9 +661,11 @@ async function detail(page) {
     document.querySelector("#btn-chart-size").click();
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const r = document.querySelector("#wd-full #wd-area").getBoundingClientRect();
-    return {x:r.left+r.width/2,top:r.top,height:r.height,wide:r.width,first:document.querySelector("#wd-when").textContent};
+    return {x:r.left+r.width/2,top:r.top,height:r.height,wide:r.width,first:document.querySelector("#wd-when").textContent,
+      round:getComputedStyle(document.querySelector("#wd-full .va-wide-btn svg")).backgroundColor!==getComputedStyle(document.querySelector("#wd-full")).backgroundColor};
   });
   assert(full.height>full.wide*1.5,"dik telefonda yan çevrilir");
+  assert(full.round,"kapatma düğmesi zeminden ayrılır");
   const drag = (type,share)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd" ? [] : [{x:full.x,y:full.top+full.height*share}]});
   await drag("touchStart",.1);
   for (let k=2; k<=10; k++) await drag("touchMove",k/10);
@@ -671,7 +673,7 @@ async function detail(page) {
   await until(()=>document.querySelector("#wd-when").textContent==="20:00");
   const state = ()=>page.evaluate(()=>({when:document.querySelector("#wd-when").textContent,open:Boolean(document.querySelector("#wd-full")?.open),
     pull:document.querySelector("#ptr-indicator")?.classList.contains("ptr-ready") || false,detail:!document.querySelector("#workouts-detail-view").classList.contains("hidden"),
-    home:[...document.querySelector("#wk-series-card").children].slice(-2).map(x=>x.id).join(),size:document.querySelector("#btn-chart-size").getAttribute("aria-label")}));
+    home:[...document.querySelector("#wk-series-card").children].map(x=>x.id).filter(Boolean).slice(-2).join(),size:document.querySelector("#btn-chart-size").getAttribute("aria-label")}));
   assert.deepEqual(await state(),{when:"20:00",open:true,pull:false,detail:true,home:"wk-map-card,wd-full",size:"Yatay grafiği kapat"},"yatay grafikte gezinme sayfayı yenilemez");
   await drag("touchEnd");
   await page.evaluate(()=>window.testBack());
