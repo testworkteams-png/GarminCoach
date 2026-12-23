@@ -741,7 +741,7 @@
             </section>
 
             <section class="wk-section" id="wk-series-card">
-              <header class="wd-head"><h3>Seans boyunca</h3><span id="wd-series-note">Grafikte gezin</span></header>
+              <header class="wd-head"><h3>Seans boyunca</h3><button type="button" id="wd-series-note" class="hidden" data-fs="unpick" disabled>Grafikte gezin</button></header>
               <div class="wd-map" id="wk-map-card">
                 <div id="activity-map"></div>
                 <div class="wd-map-tools">
@@ -769,8 +769,8 @@
             </section>
 
             <section class="wk-section" id="wk-te-band"></section>
-            <section class="wk-section" id="wd-around"></section>
-            <section class="wk-section" id="wd-recent"></section>
+            <section class="wk-section hidden" id="wd-around"></section>
+            <section class="wk-section hidden" id="wd-recent"></section>
 
             <section class="wk-section" id="wk-muscle-card">
               <header class="wd-head"><h3>Kas yükü</h3><span id="selected-muscle-badge" aria-live="polite"></span></header>
@@ -789,6 +789,8 @@
               </button>
             </section>
           </div>
+          <!-- Yalnız önbellekteki v542 betikleri için: yoksa güncelleme anında giriş yarıda kalır. v544 canlıya çıktıktan sonraki sürümde silinebilir. -->
+          <div hidden><i id="fs-route"></i><i id="fs-laps"></i><i id="map-hr-legend"></i><i id="wk-splits-badge"></i></div>
         </div>
       </section>
 

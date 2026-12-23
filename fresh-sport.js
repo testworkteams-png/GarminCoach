@@ -151,7 +151,7 @@ window.VitalArcSport = (() => {
     view = {};
     chart = here = null;
     for (const id of ["fs-workouts","selected-act-title","selected-act-sub","wd-insight","selected-act-kpis","strength-sets-table","wd-live",
-      "selected-act-ai","hr-zones-bars","wk-splits-list","wk-te-band","wd-around","wd-recent","muscle-heatmap-box","rehydration-panel"]) el(id).replaceChildren();
+      "selected-act-ai","hr-zones-bars","wk-splits-list","wk-te-band","wd-around","wd-recent","muscle-heatmap-box","rehydration-panel"]) el(id)?.replaceChildren();  // önbellekten açılan eski sayfada bir kısmı yoktur
   }
 
   function list(tab) {
@@ -262,7 +262,7 @@ window.VitalArcSport = (() => {
   }
 
   function records(acts) {
-    const best = new Map();
+    const best = new Map(), names = moveNames(acts.flatMap(a=>a.exercise_sets||[]));
     for (const a of [...acts].reverse()) {
       const add = (key,value,unit,reps=null,title=key) => {
         if (!(value>0)) return;
@@ -278,7 +278,7 @@ window.VitalArcSport = (() => {
       if (getWorkoutSportMode(a)==="strength") {
         add("Seans hacmi",getActivityTotalVolumeKg(a)," kg");
         for (const s of a.exercise_sets||[]) {
-          if (s.exercise) add("Hareket · "+s.exercise,Number(s.volume_kg)," kg",s.total_reps,"Hareket · "+moveName(s.exercise));
+          if (s.exercise) add("Hareket · "+s.exercise,Number(s.volume_kg)," kg",s.total_reps,"Hareket · "+names.get(s.exercise));
         }
       } else if (!isMindfulActivity(a.activity_type)) {
         add("En uzun · "+label(a),Number(a.distance_meters)/1000," km");
@@ -430,8 +430,15 @@ window.VitalArcSport = (() => {
     const name = raw || "Hareket";
     if (name!==name.toLocaleUpperCase("en-US")) return name;
     const base = moveBases.find(([test])=>test.test(name));
-    const text = base ? [...moveKinds.filter(([test])=>test.test(name)),base].map(([,word])=>word).join(" ") : name.toLocaleLowerCase("en-US");
+    if (!base) return plainName(name);
+    const text = [...moveKinds.filter(([test])=>test.test(name)),base].map(([,word])=>word).join(" ");
     return text.charAt(0).toLocaleUpperCase("tr-TR")+text.slice(1);
+  }
+  const plainName = name => name.charAt(0)+name.slice(1).toLocaleLowerCase("en-US");
+  // İki farklı hareket aynı Türkçe ada düşerse ikisi de özgün adıyla yazılır.
+  function moveNames(sets) {
+    const all = [...new Set(sets.map(s=>s.exercise||"Hareket"))], names = all.map(moveName);
+    return new Map(all.map((raw,i)=>[raw,names.indexOf(names[i])===names.lastIndexOf(names[i]) ? names[i] : plainName(raw)]));
   }
 
   // "Genelde": aynı tür ve kaynaktan, seanstan önceki 90 günün ortancası.
@@ -448,6 +455,7 @@ window.VitalArcSport = (() => {
   const perMeter = x => x.distance_meters>0 && x.duration_seconds>0 ? x.duration_seconds/x.distance_meters : null;
 
   function detail(a) {
+    if (!el("wd-live")) return;  // önbellekten açılan eski sayfa
     const past = peers(a);
     if (view.id!==a.activity_id) {
       view = {id:a.activity_id};
@@ -533,7 +541,7 @@ window.VitalArcSport = (() => {
   }
 
   function moves(a) {
-    const sets = Array.isArray(a.exercise_sets) ? a.exercise_sets : [], top = Math.max(...sets.map(s=>Number(s.volume_kg)||0));
+    const sets = Array.isArray(a.exercise_sets) ? a.exercise_sets : [], top = Math.max(...sets.map(s=>Number(s.volume_kg)||0)), names = moveNames(sets);
     show("strength-sets-card",sets.length);
     el("wd-moves-note").textContent = top>0 ? "Hacim" : "";
     el("strength-sets-table").innerHTML = sets.map(s=>{
@@ -541,7 +549,7 @@ window.VitalArcSport = (() => {
       const even = known(s.sets) && known(s.reps) && s.sets*s.reps===(s.total_reps ?? s.sets*s.reps), reps = s.total_reps ?? s.reps;
       const text = [known(s.sets) && num(s.sets," set")+(even && !still ? " × "+num(s.reps) : ""),!even && !still && known(reps) && num(reps," tekrar"),
         s.weight_kg>0 && (a.source_app==="garmin" ? "en ağır " : "")+num(s.weight_kg," kg")].filter(Boolean).join(" · ");
-      return `<div class="wd-move"><strong>${esc(moveName(s.exercise))}</strong><b>${s.volume_kg>0 ? whole(s.volume_kg," kg") : ""}</b>
+      return `<div class="wd-move"><strong>${esc(names.get(s.exercise||"Hareket"))}</strong><b>${s.volume_kg>0 ? whole(s.volume_kg," kg") : ""}</b>
         <span>${esc(text)}</span>${s.volume_kg>0 ? bar(s.volume_kg/top,"accent") : ""}</div>`;
     }).join("");
   }
@@ -689,8 +697,10 @@ window.VitalArcSport = (() => {
   }
 
   function scrub(i) {
-    const {item,values,found,time,x,y,idle,side} = chart, on = known(i), area = el("wd-area");
+    const {item,values,found,time,x,y,idle,side} = chart, on = known(i), area = el("wd-area"), note = el("wd-series-note");
     view.at = i;
+    note.disabled = !on;
+    note.textContent = on ? "Seçimi kaldır" : "Grafikte gezin";
     const at = on ? found.reduce((best,k)=>Math.abs(k-i)<Math.abs(best-i) ? k : best) : 0;
     const value = whole(on ? values[at] : idle[1]), title = on ? time.text(at) : idle[0];
     el("wd-when").textContent = title;
@@ -699,6 +709,7 @@ window.VitalArcSport = (() => {
     el("wd-scrub").setAttribute("aria-valuetext",title+", "+value+" "+item.unit);
     area.classList.toggle("is-on",on);
     if (on) {
+      el("wd-scrub").value = i;
       area.style.setProperty("--x",x(at)+"%");
       area.style.setProperty("--y",y(values[at])+"%");
     }
@@ -748,6 +759,7 @@ window.VitalArcSport = (() => {
   }
 
   function splits(a) {
+    if (!el("wd-live")) return;
     const items = Array.isArray(a.splits?.items) ? a.splits.items : [], laps = a.splits?.source==="laps";
     const request = a.splits==null && a.source_app==="garmin" && !isHcAccount() && a.distance_meters>=500 &&
       getWorkoutSportMode(a)==="cardio" && !/swim/.test(a.activity_type) && (a.time_series!==undefined || _tsLoadingIds.has(Number(a.activity_id)));
@@ -1261,6 +1273,37 @@ window.VitalArcSport = (() => {
     if (e.target.id==="wd-scrub") scrub(Number(e.target.value));
   });
 
+  // Grafikte gezinme. Parmak dikey giderse sayfa kayar ve seçim değişmez, kayan sayfayı durduran dokunuş da seçmez.
+  // Klavye ve ekran okuyucu #wd-scrub'ı kullanır.
+  let press = null, scrolled = 0;
+  document.addEventListener("scroll",()=>{ scrolled = performance.now(); },{passive:true});
+  function pick(e) {
+    const r = el("wd-area")?.getBoundingClientRect();
+    if (r) scrub(Math.round(Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*(chart.values.length-1)));
+  }
+  document.addEventListener("pointerdown",e=>{
+    const area = e.isPrimary && !e.button && performance.now()-scrolled>100 && e.target.closest?.("#wd-area");
+    press = area ? {id:e.pointerId,x:e.clientX,y:e.clientY,at:view.at,on:e.pointerType==="mouse"} : null;
+    if (!press?.on) return;
+    area.setPointerCapture(e.pointerId);
+    pick(e);
+  });
+  document.addEventListener("pointermove",e=>{
+    if (press?.id!==e.pointerId) return;
+    press.on = press.on || Math.abs(e.clientX-press.x)>Math.abs(e.clientY-press.y);
+    if (press.on) pick(e);
+  });
+  document.addEventListener("pointerup",e=>{
+    if (press?.id!==e.pointerId) return;
+    press = null;
+    pick(e);
+  });
+  document.addEventListener("pointercancel",e=>{
+    if (press?.id!==e.pointerId) return;
+    if (press.on && el("wd-area")) scrub(press.at);
+    press = null;
+  });
+
   document.addEventListener("click",async e=>{
     const b = e.target.closest("[data-fs]");
     if (!b || !VitalArcFresh.active()) return;
@@ -1316,6 +1359,7 @@ window.VitalArcSport = (() => {
       view.metric = val;
       live(a);
     }
+    if (fs==="unpick") scrub();
     if (fs==="map-size" && state.map) {
       view.wide = !view.wide;
       sizeMap();

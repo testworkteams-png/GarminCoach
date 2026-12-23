@@ -1,4 +1,5 @@
 // Yalıtılmış örnek oturum, ağ ve gerçek hesap kullanılmaz.
+const assert = require("node:assert/strict");
 module.exports = async page => {
   await page.evaluate(()=>{
     window.sportBackup = [state.activities,state.settings,state.biometrics,VitalArcPlan.can,apiCall,state.integration];
@@ -512,7 +513,7 @@ async function detail(page) {
         time_series:{labels:minutes.map(i=>i+" dk"),hr:minutes.map(i=>140+i)}}),
       walk(710,8,3,{activity_type:"strength_training",distance_meters:0,muscle_heatmap:{"Göğüs":90},exercise_sets:[
         {exercise:"INCLINE DUMBBELL BENCH PRESS",sets:3,reps:12,total_reps:36,weight_kg:15,volume_kg:540},
-        {exercise:"Kendi <b>hareketim</b>",sets:2,reps:10,total_reps:20}]}),
+        {exercise:"Kendi <b>hareketim</b>",sets:2,reps:10,total_reps:20},{exercise:"DEADLIFT",sets:1},{exercise:"ROMANIAN DEADLIFT",sets:1}]}),
       ...Array.from({length:12},(_,i)=>walk(720+i,20+i,2,{activity_type:"hiking"})),
     ];
     state.biometrics = Array.from({length:12},(_,i)=>({log_date:ago(i),sleep_seconds:i===1 ? 27000 : 25200,rhr:i===1 ? 60 : 55,hrv_nightly_avg:50}));
@@ -539,6 +540,17 @@ async function detail(page) {
     check(q("#wd-when").textContent==="7:00" && q("#wd-now").textContent==="107 bpm" && q("#wd-area").classList.contains("is-on"),"en yakın ölçüm, yenilemede korunur");
     for (let i=0; i<40 && !q("#activity-map .wd-here"); i++) await wait(50);
     check(q("#activity-map .wd-route") && q("#activity-map .wd-here"),"haritada aynı an");
+    q("#wd-series-note").click();
+    check(q("#wd-when").textContent==="Ortalama" && q("#wd-series-note").disabled && !q("#wd-area.is-on,#activity-map .wd-here"),"seçim kaldırılır");
+    const tap = ()=>{
+      const area = q("#wd-area"), r = area.getBoundingClientRect();
+      for (const type of ["pointerdown","pointerup"]) area.dispatchEvent(new PointerEvent(type,{bubbles:true,isPrimary:true,pointerId:7,pointerType:"touch",clientX:r.left+r.width*.1,clientY:r.top+20}));
+      return area.classList.contains("is-on");
+    };
+    document.dispatchEvent(new Event("scroll"));
+    check(!tap(),"kayan sayfayı durduran dokunuş seçmez");
+    await wait(150);
+    check(tap() && q("#wd-when").textContent==="2:00" && q("#wd-scrub").value==="2","dokunulan an");
     for (const wide of [true,false]) {
       q("#btn-map-size").click();
       check(q("#wk-map-card").classList.contains("is-wide")===wide && state.map.dragging.enabled()===wide &&
@@ -554,6 +566,7 @@ async function detail(page) {
     const moves = q("#strength-sets-table");
     check(moves.textContent.includes("Eğimli dambıl göğüs presi") && moves.textContent.includes("3 set × 12 · en ağır 15 kg") &&
       moves.textContent.includes("Kendi <b>hareketim</b>") && !moves.querySelector("strong b"),"hareket adları");
+    check([...moves.querySelectorAll("strong")].slice(-2).map(x=>x.textContent).join()==="Deadlift,Romanian deadlift","aynı ada düşen hareketler ayrılır");
     selectActivity(711);
     q("#wd-scrub").value = 5;
     q("#wd-scrub").dispatchEvent(new Event("input",{bubbles:true}));
@@ -568,6 +581,32 @@ async function detail(page) {
       ["wk-zones-card","wk-splits-card","wk-series-card"].every(shown),"üyelik sınırı");
     VitalArcPlan.can = ()=>true;
   });
+  // Gerçek dokunma: grafiğin üstünden sayfayı kaydırmak seçim yapmaz, yatay sürüklemek gezinir.
+  const cdp = await page.context().newCDPSession(page);
+  const still = ()=>page.evaluate(async()=>{
+    for (let y; y!==scrollY;) {
+      y = scrollY;
+      await new Promise(resolve=>setTimeout(resolve,200));
+    }
+  });
+  const swipe = async(dx,dy)=>{
+    await still();
+    await page.evaluate(()=>document.querySelector("#wd-area").scrollIntoView({block:"center"}));
+    await still();
+    const from = await page.evaluate(()=>{
+      const r = document.querySelector("#wd-area").getBoundingClientRect();
+      return {x:r.left+r.width/2,y:r.top+r.height/2,scroll:scrollY};
+    });
+    const touch = (type,k)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd" ? [] : [{x:from.x+dx*k,y:from.y+dy*k}]});
+    await touch("touchStart",0);
+    for (let k=1; k<=8; k++) await touch("touchMove",k/8);
+    await touch("touchEnd");
+    await page.waitForTimeout(100);
+    return page.evaluate(before=>({picked:document.querySelector("#wd-area").classList.contains("is-on"),scrolled:Math.abs(scrollY-before)>40}),from.scroll);
+  };
+  assert.deepEqual(await swipe(0,-120),{picked:false,scrolled:true},"grafiğin üstünden kaydırma");
+  assert.deepEqual(await swipe(100,6),{picked:true,scrolled:false},"grafikte parmakla gezinme");
+  await cdp.detach();
   for (const width of [320,412]) {
     await page.setViewportSize({width,height:844});
     await page.evaluate(()=>{
