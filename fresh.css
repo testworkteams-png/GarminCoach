@@ -433,10 +433,10 @@ html[data-family="fresh"] :is([data-cy-day],[data-med-slot],.med-week-strip butt
 html[data-family="fresh"] #scale-reminder-card > .st-group-body { display: none; }
 
 /* Spor ve analiz */
-html[data-family="fresh"] :is(#rep-details.fs-unavailable, #rehydration-section .wk-section-sub, .fs-muted, .fs-no-chat .coach-chat-box,
+html[data-family="fresh"] :is(#rep-details.fs-unavailable, .fs-no-chat .coach-chat-box,
   .fs-no-daily :is(#ai-daily-insight-card,#ai-daily-blocks), .fs-no-reports :is(#ceo-weekly-view,#ceo-monthly-view),
   .fs-limited #ceo-yearly-view) { display: none !important; }
-html[data-family="fresh"] :is(#selected-act-kpis,#wk-splits-list,#rep-summary) { display: block; min-width: 0; }
+html[data-family="fresh"] #rep-summary { display: block; min-width: 0; }
 html[data-family="fresh"] :is(.wk-section,.wk-detail-hero,.age-report) {
   background: var(--sea-card); color: var(--sea-ink); border-color: var(--sea-line); border-radius: 18px;
 }
@@ -452,11 +452,10 @@ html[data-family="fresh"] :is(.wk-section,.wk-detail-hero,.age-report) {
 .fs-session { display: grid; text-align: left; gap: 5px; }
 .fs-session small, .fs-number+small { color: var(--sea-muted); font-size: .8rem; }
 .fs-number { display: block; font: 600 2rem/1.3 "IBM Plex Sans",sans-serif; letter-spacing: -.04em; }
-.fs-table { display:grid; grid-template-columns:1.3fr 1.4fr 1fr .8fr .8fr; align-items:center; gap:2px; min-height:44px; font-size:.78rem; border-bottom:1px solid var(--sea-line); overflow-wrap:anywhere; }
 html[data-family="fresh"] .fm-card progress { width:100%; height:8px; accent-color:var(--sea-accent); }
 html[data-family="fresh"] .anatomy-svgs svg { max-width:46%; }
-html[data-family="fresh"] :is(#wk-muscle-card,.fs-plan-map).fs-large .anatomy-svgs { flex-direction:column; align-items:center; }
-html[data-family="fresh"] :is(#wk-muscle-card,.fs-plan-map).fs-large svg { width:190px; max-width:100%; height:auto; }
+html[data-family="fresh"] .fs-plan-map.fs-large .anatomy-svgs { flex-direction:column; align-items:center; }
+html[data-family="fresh"] .fs-plan-map.fs-large svg { width:190px; max-width:100%; height:auto; }
 
 /* Mücadele */
 html[data-family="fresh"] #ch-root {
@@ -589,7 +588,7 @@ html[data-family="fresh"] #fm-water:not([open]) { display:none; }
 .fh-pair b:last-child { color:var(--sea-accent); }
 
 .fs-picks { display:flex; flex-wrap:wrap; gap:4px; }
-.fs-picks [aria-pressed="true"], .fs-fast { background:var(--sea-accent); color:var(--sea-bg); border-radius:10px; }
+.fs-picks [aria-pressed="true"] { background:var(--sea-accent); color:var(--sea-bg); border-radius:10px; }
 .fs-session { grid-template-columns:minmax(0,1fr) auto; align-items:start; }
 .fs-session b { grid-area:1/2; justify-self:end; color:var(--sea-accent); font-variant-numeric:tabular-nums; }
 .fs-session :is(small,.fs-session-meta) { grid-column:1/-1; }
@@ -1572,8 +1571,6 @@ html[data-family="fresh"] #biometric-modal .field[data-saved]::before { content:
 html[data-family="fresh"] #biometric-modal .field[data-saved=true] { order:1; }
 html[data-family="fresh"] #biometric-modal .field[data-saved=true]::before { content:"Kayıtlı"; }
 html[data-family="fresh"] #biometric-modal form > :last-child { order:2; }
-html[data-family="fresh"] .wk-detail-adaptive[data-sport-mode="cardio"] #wk-zones-card { order:2; }
-html[data-family="fresh"] .wk-detail-adaptive[data-sport-mode="cardio"] #wk-splits-card { order:3; }
 #fs-coach-panel { min-width:0; overflow-wrap:anywhere; }
 #fs-coach-panel:not(:empty) { margin-top:12px; }
 #rep-summary [data-fs=coach][aria-pressed=true] { background:var(--sea-accent); color:var(--sea-bg); }

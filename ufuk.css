@@ -3,11 +3,13 @@ html[data-family="fresh"][data-ufuk] {
   --sea-bg: #0c171d; --sea-card: #16262f; --sea-ink: #edf4f6; --sea-muted: #9eb3bc;
   --sea-line: #273d49; --sea-accent: #7ce0c6; --sea-mint: #1c3a3a; --sea-blue: #9cb4f5;
   --ufuk-energy: #ebb36c; --ufuk-sleep: #202a40; --ufuk-heart: #f397a2; --shadow: none;
+  --wd-z1: #7d93a0; --wd-z2: #5a94ea; --wd-z3: #2aa87c; --wd-z4: #cc8420; --wd-z5: #e25c78; /* nabız bölgeleri 1–5 */
 }
 html[data-family="fresh"][data-ufuk][data-theme="weather_sunny"] {
   --sea-bg: #eef4f6; --sea-card: #ffffff; --sea-ink: #122630; --sea-muted: #50636e;
   --sea-line: #dfe7ec; --sea-accent: #0f6b63; --sea-mint: #dceee9; --sea-blue: #465d9c;
   --ufuk-energy: #b06724; --ufuk-sleep: #e4eaf8; --ufuk-heart: #c05262;
+  --wd-z1: #8a9ba6; --wd-z2: #4169cf; --wd-z3: #0c8a6c; --wd-z4: #b36f08; --wd-z5: #bf3355;
 }
 /* Tarih satırı mevcut şeridi açar. Uyarılar ve bildirimler iki durumda da görünür. */
 html[data-ufuk] #telemetry-ribbon #ufuk-context {
@@ -115,16 +117,16 @@ html[data-ufuk] :is(#fs-workouts,#fs-dialog,#rep-summary,#fh-detail,#ch-root) .f
 html[data-ufuk] :is(#fs-workouts,#fs-dialog,#rep-summary,#fh-detail,#ch-root) .fm-card > :is(h2,h3,b,summary) {
   font: var(--ufuk-label); letter-spacing: -.015em; color: var(--sea-ink); overflow-wrap: anywhere;
 }
-html[data-ufuk] :is(#health-sub-nav,#body-sub-nav,#wk-sub-nav,#tab-weekly .report-mode-tabs.chip-group,.bps-period,#fh-detail .fh-tabs) {
+html[data-ufuk] :is(#health-sub-nav,#body-sub-nav,#wk-sub-nav,#tab-weekly .report-mode-tabs.chip-group,.bps-period,#fh-detail .fh-tabs,#wd-seg) {
   padding: 4px; gap: 4px; border: 0; border-radius: 16px;
   background: var(--sea-card); box-shadow: none;
 }
-html[data-ufuk] :is(#health-sub-nav,#body-sub-nav,#wk-sub-nav,#tab-weekly .report-mode-tabs.chip-group,.bps-period,#fh-detail .fh-tabs) > button {
+html[data-ufuk] :is(#health-sub-nav,#body-sub-nav,#wk-sub-nav,#tab-weekly .report-mode-tabs.chip-group,.bps-period,#fh-detail .fh-tabs,#wd-seg) > button {
   flex: 1 1 auto; min-width: 0; min-height: 44px; margin: 0; padding: 6px;
   font: var(--ufuk-control); letter-spacing: normal; text-transform: none; white-space: normal;
   background: transparent; border: 0; border-radius: 12px; box-shadow: none; color: var(--sea-muted);
 }
-html[data-ufuk] :is(#health-sub-nav,#body-sub-nav,#wk-sub-nav,#tab-weekly .report-mode-tabs.chip-group,.bps-period,#fh-detail .fh-tabs) > button:is(.active,.is-active,[aria-pressed="true"]) {
+html[data-ufuk] :is(#health-sub-nav,#body-sub-nav,#wk-sub-nav,#tab-weekly .report-mode-tabs.chip-group,.bps-period,#fh-detail .fh-tabs,#wd-seg) > button:is(.active,.is-active,[aria-pressed="true"]) {
   background: var(--sea-mint); color: var(--sea-accent); box-shadow: none;
 }
 html[data-ufuk] :is(#tab-archive .ar-chip,#tab-archive .ar-range-btn,#tab-admin .adm-tab,.fs-btn,.fh-row,.fr-item,.hh-back-btn,.ar-back,.bps-back,#me-back) {
@@ -288,6 +290,160 @@ html[data-ufuk] :is(#fs-workouts,#fs-dialog) :is(.fs-btn,.fs-wk-next) { font: va
 html[data-ufuk] #workouts-detail-view :is(.wk-detail-hero,.wk-section) {
   padding: 15px; margin-bottom: 12px; min-width: 0;
 }
+
+/* Antrenman ayrıntısı */
+#workouts-detail-view { overflow-wrap: anywhere; }
+#workouts-detail-view [data-tone="accent"] { --tone: var(--sea-accent); }
+#workouts-detail-view [data-tone="energy"] { --tone: var(--ufuk-energy); }
+#workouts-detail-view [data-tone="blue"] { --tone: var(--sea-blue); }
+#workouts-detail-view [data-tone="heart"] { --tone: var(--ufuk-heart); }
+#workouts-detail-view [data-tone="bp"] { --tone: var(--ufuk-bp); }
+#workouts-detail-view [data-tone="z1"] { --tone: var(--wd-z1); }
+#workouts-detail-view [data-tone="z2"] { --tone: var(--wd-z2); }
+#workouts-detail-view [data-tone="z3"] { --tone: var(--wd-z3); }
+#workouts-detail-view [data-tone="z4"] { --tone: var(--wd-z4); }
+#workouts-detail-view [data-tone="z5"] { --tone: var(--wd-z5); }
+#workouts-detail-view .wk-detail-adaptive { display: flex; flex-direction: column; }
+#workouts-detail-view [data-sport-mode="strength"] #strength-sets-card { order: -2; }
+#workouts-detail-view [data-sport-mode="strength"] #wk-muscle-card { order: -1; }
+#workouts-detail-view :is(.wd-back,.wd-act,.wd-more) {
+  border: 0; background: none; padding: 0; min-height: 44px; font: var(--ufuk-control); color: var(--sea-accent); text-align: left;
+}
+#workouts-detail-view .wd-back { display: inline-flex; align-items: center; gap: 2px; margin: 0 0 6px -4px; padding-right: 12px; }
+#workouts-detail-view .wd-act { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+#workouts-detail-view .wd-more { display: block; width: 100%; }
+#workouts-detail-view :is(.wd-more,.wd-past,.wd-km:not([open]),.wd-nights,#wd-live > .fh-row,#wd-around > .fh-row,#rehydration-panel .wd-act):last-child { margin-bottom: -10px; }
+#workouts-detail-view .wd-fig em { display: block; }
+#workouts-detail-view :is(.wd-insight,.wd-fig em,.wd-note) { text-wrap: balance; }
+#workouts-detail-view .wd-head + .fh-row { border: 0; }
+html[data-ufuk] #workouts-detail-view #wd-actions { padding-block: 5px; }
+#workouts-detail-view :is(.wd-head,.wd-id,.wd-read) { display: flex; justify-content: space-between; gap: 12px; }
+#workouts-detail-view .wd-head { align-items: baseline; }
+#workouts-detail-view .wd-head h3 { margin: 0; font: var(--ufuk-label); letter-spacing: -.015em; }
+#workouts-detail-view :is(.wd-head span,.wd-fig span,.wd-fig em,.wd-read span,.wd-move span,.wd-note,#selected-act-sub) {
+  font: var(--ufuk-note); color: var(--sea-muted);
+}
+#workouts-detail-view .wd-head span { text-align: right; }
+#workouts-detail-view :is(.wd-say,.wd-insight,.wk-ai-text,.wk-ai-extra p) { margin: 10px 0 0; font-size: .9375rem; line-height: 1.5; }
+#workouts-detail-view .wd-say:empty { display: none; }
+
+#workouts-detail-view .wd-id { justify-content: start; align-items: center; }
+#workouts-detail-view .wd-id > div { min-width: 0; }
+#workouts-detail-view .wd-ic {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--sea-mint); color: var(--sea-accent);
+}
+#workouts-detail-view .wd-ic svg { width: 22px; height: 22px; }
+#workouts-detail-view h2 { margin: 0; font: 600 1.25rem/1.25 var(--font-display); letter-spacing: -.025em; }
+#workouts-detail-view #selected-act-sub { margin: 2px 0 0; }
+#workouts-detail-view .wd-insight { margin-top: 14px; font-weight: 600; color: var(--sea-accent); }
+#workouts-detail-view .wd-figs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 12px; margin-top: 16px; }
+#workouts-detail-view .wd-fig span { display: flex; align-items: center; gap: 6px; }
+#workouts-detail-view .wd-fig span::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); }
+#workouts-detail-view :is(.wd-fig b,#wd-now,.wd-big) { display: block; margin: 0; font: 600 1.75rem/1.25 var(--font-display); letter-spacing: -.04em; }
+#workouts-detail-view :is(.wd-fig b,#wd-now,.wd-big) small { font-size: .9375rem; letter-spacing: 0; }
+#workouts-detail-view .wd-note { grid-column: 1/-1; margin: 0; }
+
+/* Çubuklar: iz kartın zemini, dolgu ölçümün rengi */
+#workouts-detail-view .wd-bar { display: block; height: 8px; border-radius: 4px; background: var(--sea-bg); overflow: hidden; }
+#workouts-detail-view .wd-bar i { display: block; height: 100%; border-radius: 4px; background: var(--tone); }
+#workouts-detail-view :is(.wd-zones,.wd-muscles) { display: grid; gap: 12px 8px; align-items: center; margin-top: 12px; font-size: .9rem; }
+#workouts-detail-view .wd-zones { grid-template-columns: auto auto minmax(0,1fr) auto auto; }
+#workouts-detail-view .wd-muscles { grid-template-columns: auto minmax(0,1fr) auto; }
+#workouts-detail-view :is(.wd-zones,.wd-muscles) > div { display: contents; }
+#workouts-detail-view .wd-zones :is(b,small) { color: var(--sea-muted); font-size: inherit; }
+#workouts-detail-view :is(.wd-zones,.wd-muscles) :is(strong,small) { text-align: right; white-space: nowrap; }
+#workouts-detail-view .wd-zones .wd-bar { height: 10px; border-radius: 5px; }
+#workouts-detail-view .wd-te { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 12px; margin-top: 14px; font-size: .9rem; }
+#workouts-detail-view .wd-te .wd-bar { grid-column: 1/-1; }
+#workouts-detail-view .wd-move { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 12px; padding: 12px 0; border-top: 1px solid var(--sea-line); }
+#workouts-detail-view .wd-move:first-child { border: 0; }
+#workouts-detail-view .wd-move:last-child { padding-bottom: 0; }
+#workouts-detail-view .wd-move :is(strong,b) { font-weight: 600; }
+#workouts-detail-view .wd-move :is(span,.wd-bar) { grid-column: 1/-1; }
+#workouts-detail-view .wd-move .wd-bar { height: 6px; margin-top: 6px; }
+#workouts-detail-view .wd-past {
+  display: grid; grid-template-columns: 4.6rem minmax(0,1fr) 6.8rem .7rem; align-items: center; gap: 8px; width: 100%; min-height: 44px;
+  padding: 0; border: 0 solid var(--sea-line); border-top-width: 1px; background: none; font: 400 .9rem/1.3 var(--font-display); color: var(--sea-ink); text-align: left;
+}
+#workouts-detail-view div.wd-past { border: 0; color: var(--sea-accent); }
+#workouts-detail-view .wd-past strong { text-align: right; font-weight: 600; }
+#workouts-detail-view :is(button.wd-past,.wd-km summary)::after { content: "›"; width: .7rem; text-align: right; color: var(--sea-muted); font-size: 1.2rem; line-height: 1; }
+
+/* Seans boyunca: harita ve grafik aynı ana bakar */
+#workouts-detail-view .wd-map { position: relative; margin-top: 12px; border-radius: 14px; overflow: hidden; }
+#workouts-detail-view #activity-map { position: relative; z-index: 0; height: 188px; background: var(--sea-bg); font-family: inherit; }
+#workouts-detail-view .is-wide #activity-map { height: min(60dvh,520px); }
+html:not([data-theme="weather_sunny"]) .map-tiles-dark { filter: invert(100%) hue-rotate(180deg) brightness(94%) contrast(92%); }
+#activity-map .wd-route { stroke: var(--sea-accent); }
+#activity-map .wd-route-edge { stroke: var(--sea-card); }
+#activity-map :is(.wd-start,.wd-end,.wd-here) { stroke: var(--sea-card); fill: var(--sea-accent); fill-opacity: 1; }
+#activity-map .wd-end { fill: var(--sea-ink); }
+#activity-map .wd-here { fill: var(--tone); }
+#activity-map :is(.leaflet-control-attribution,.leaflet-bar a,.leaflet-tooltip) { background: var(--sea-card); border-color: var(--sea-line); color: var(--sea-muted); }
+#activity-map .leaflet-control-attribution { font-size: 10px; opacity: .8; }
+#workouts-detail-view .wd-map:not(.is-wide) .leaflet-control-zoom { display: none; }
+#workouts-detail-view .wd-map-tools { position: absolute; z-index: 1; top: 4px; right: 4px; display: flex; }
+#workouts-detail-view .wd-map-tools button { width: 44px; height: 44px; padding: 4px; border: 0; background: none; color: var(--sea-ink); }
+#workouts-detail-view .wd-map-tools svg { display: block; width: 36px; height: 36px; padding: 9px; border-radius: 50%; background: var(--sea-card); }
+#btn-map-size[aria-expanded="false"] path + path, #btn-map-size[aria-expanded="true"] path:first-child { display: none; }
+#workouts-detail-view #wd-seg { display: flex; margin-top: 12px; background: var(--sea-bg); }
+#workouts-detail-view .wd-wait { height: 226px; margin-top: 12px; }
+#workouts-detail-view .wd-read { margin-top: 12px; }
+#workouts-detail-view .wd-read span { display: block; }
+#workouts-detail-view #wd-side { text-align: right; }
+#workouts-detail-view .wd-plot { position: relative; margin: 14px 0 8px; padding: 0 34px 20px 0; font: 400 .75rem/1 var(--font-display); color: var(--sea-muted); }
+#workouts-detail-view :is(#wd-area,.wd-y) { height: 150px; }
+#workouts-detail-view #wd-area { position: relative; }
+#workouts-detail-view #wd-area > :is(svg,input) { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; overflow: visible; }
+#workouts-detail-view #wd-area path { fill: none; stroke: var(--sea-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+#workouts-detail-view #wd-area .wd-fill { fill: var(--tone); stroke: none; opacity: .12; }
+#workouts-detail-view #wd-area .wd-avg { stroke: var(--sea-muted); stroke-dasharray: 4 4; }
+#workouts-detail-view #wd-area .wd-line { stroke: var(--tone); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+#workouts-detail-view #wd-area input { opacity: 0; appearance: none; cursor: ew-resize; touch-action: pan-y; }
+#wd-scrub::-webkit-slider-runnable-track { height: 100%; }
+#wd-scrub::-webkit-slider-thumb { appearance: none; width: 1px; height: 100%; }
+#workouts-detail-view #wd-area:has(input:focus-visible) { outline: 2px solid var(--sea-accent); outline-offset: 4px; border-radius: 2px; }
+#workouts-detail-view #wd-area.is-on::before { content: ""; position: absolute; inset: 0 auto 0 var(--x); width: 1px; background: var(--sea-muted); }
+#workouts-detail-view #wd-area.is-on::after {
+  content: ""; position: absolute; left: var(--x); top: var(--y); width: 10px; height: 10px; margin: -7px 0 0 -7px;
+  border: 2px solid var(--sea-card); border-radius: 50%; background: var(--tone); box-sizing: content-box; pointer-events: none;
+}
+#workouts-detail-view .wd-y { position: absolute; top: 0; right: 0; width: 28px; }
+#workouts-detail-view .wd-y span { position: absolute; right: 0; transform: translateY(-50%); }
+#workouts-detail-view .wd-x { position: relative; }
+#workouts-detail-view .wd-x span { position: absolute; top: 8px; white-space: nowrap; transform: translateX(-50%); }
+#workouts-detail-view .wd-x span:first-child { transform: none; }
+
+#workouts-detail-view #wk-splits-list { margin-top: 8px; }
+#workouts-detail-view .wd-km + .wd-km { border-top: 1px solid var(--sea-line); }
+#workouts-detail-view .wd-km summary { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: .9rem; list-style: none; cursor: pointer; }
+#workouts-detail-view .wd-km summary::-webkit-details-marker { display: none; }
+#workouts-detail-view .wd-km[open] summary::after { transform: rotate(90deg); }
+#workouts-detail-view .wd-km b { flex: 0 0 1.9rem; font-weight: 600; color: var(--sea-muted); }
+#workouts-detail-view .wd-km summary span { flex: 0 0 4rem; text-align: right; white-space: nowrap; }
+#workouts-detail-view .wd-km summary .wd-pace { flex: 1 1 0; min-width: 0; }
+#workouts-detail-view .wd-km summary .wd-climb { flex-basis: 2.8rem; color: var(--sea-muted); }
+#workouts-detail-view .wd-pace i {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: min-content; height: 32px; padding: 0 9px;
+  border-radius: 8px; background: var(--sea-mint); font-style: normal; font-weight: 600;
+}
+#workouts-detail-view .wd-pace i:has(small) { background: color-mix(in srgb,var(--sea-accent) 26%,var(--sea-card)); }
+#workouts-detail-view .wd-pace small { font-size: .75rem; }
+@media (max-width: 360px) { #workouts-detail-view .wd-km summary .wd-climb { display: none; } }
+
+#workouts-detail-view .wd-nights { width: 100%; margin: 10px 0 4px; border-collapse: collapse; font-size: .9rem; overflow-wrap: normal; }
+#workouts-detail-view .wd-nights th { white-space: normal; }
+#workouts-detail-view .wd-nights :is(th,td) { padding: 11px 0 11px 8px; border: 0 solid var(--sea-line); border-top-width: 1px; background: none; text-align: right; font-size: inherit; font-weight: 600; }
+#workouts-detail-view .wd-nights thead :is(th,td) { padding-block: 0 8px; border: 0; font-size: .78rem; font-weight: 400; color: var(--sea-muted); }
+#workouts-detail-view .wd-nights :is([scope="row"],.wd-soft) { font-weight: 400; color: var(--sea-muted); }
+#workouts-detail-view .wd-nights [scope="row"] { padding-left: 0; text-align: left; }
+#workouts-detail-view .fh-row { font-size: .9rem; }
+#workouts-detail-view .fh-row strong { margin-left: auto; text-align: right; font-weight: 600; }
+#workouts-detail-view .anatomy-svgs { justify-content: center; margin-top: 10px; }
+#workouts-detail-view #rehydration-panel .wd-act { border-top: 1px solid var(--sea-line); }
+#workouts-detail-view .wk-ai-text.is-clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@media (min-width: 760px) { #workouts-detail-view .wd-figs { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+
 html[data-ufuk] #rep-summary > .fm-card:first-child { background: var(--ufuk-sleep); }
 html[data-ufuk] #rep-summary .fresh-score { color: var(--sea-blue); }
 html[data-ufuk] #tab-archive :is(.ar-detail,.ar-list-item,.ar-doc,.ar-card) {

@@ -402,13 +402,16 @@ module.exports = async page => {
     state.workoutViewMode = "detail";
     renderWorkouts();
     checkR(!document.getElementById("wk-map-card").classList.contains("hidden"), "Detay ekranı route_preview yedeği ile haritayı gösterir");
-    checkR(document.querySelectorAll("#fs-route button").length === 3, "Detay rota düğmeleri kurtarılmış rotayı görür");
+    checkR(document.getElementById("btn-map-size").offsetWidth >= 44, "Detay harita düğmesi kurtarılmış rotada görünür");
     await waitTick(30);
     checkR(seriesRequests === 1 && recoveredAct.time_series?.hr?.length === 3, "Rota varken eksik grafik bir kez kurtarılır");
+    const plotted = key => {
+      document.querySelector(`#wd-seg [data-val="${key}"]`).click();
+      return document.querySelector("#wd-area .wd-line").getAttribute("d").split("L").length === 3 && document.getElementById("wd-now").textContent;
+    };
     checkR(!document.getElementById("wk-series-card").classList.contains("hidden") &&
-      state.charts.activitySeries?.data.datasets.length === 2, "Nabız ve kadans grafiği çizildi");
-    checkR(!document.getElementById("elev-profile-card").classList.contains("hidden") &&
-      state.charts.activityElev?.data.datasets[0].data[1] === 14, "Rakım grafiği çizildi");
+      plotted("hr") === "110 bpm" && plotted("cadence") === "100 adım/dk", "Nabız ve kadans grafiği çizildi");
+    checkR(plotted("elevation_m") === "14 m", "Rakım grafiği çizildi");
     closeWorkoutDetail();
 
     // Health Connect exercise_routes izin satırı
@@ -478,5 +481,111 @@ module.exports = async page => {
     window.openProfileTab("dashboard");
     renderDashboard();
   });
+  await detail(page);
   console.log("Fresh spor ve analiz kontrolleri geçti.");
 };
+
+// Antrenman ayrıntısı: kişisel karşılaştırma, grafikte gezinme, branşa göre içerik, üyelik sınırı ve taşma.
+async function detail(page) {
+  await page.setViewportSize({width:412,height:844});
+  await page.evaluate(async()=>{
+    window.detailBackup = [state.activities,state.biometrics,VitalArcPlan.can];
+    const q = s=>document.querySelector(s), all = s=>[...document.querySelectorAll(s)];
+    const check = (v,name)=>{ if (!v) throw Error("Antrenman ayrıntısı · "+name); };
+    const shown = id=>!document.getElementById(id).classList.contains("hidden");
+    const wait = ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    const today = getIstanbulTodayIso(), ago = n=>shiftIsoDate(today,-n);
+    const walk = (id,days,km,more)=>({activity_id:id,activity_type:"walking",activity_name:"Yürüyüş "+id,source_app:"garmin",
+      start_time_local:ago(days)+"T18:00:00+03:00",duration_seconds:km*600,distance_meters:km*1000,avg_hr:110,max_hr:140,calories:200,
+      time_series:{fit_checked:true},splits:{items:[]},route_preview:null,...more});
+    const minutes = Array.from({length:21},(_,i)=>i);
+    state.activities = [
+      {...walk(712,0,1),activity_type:"breathwork",distance_meters:0,calories:0,muscle_heatmap:{Core:20},hr_zones:[{zone:"Z1",seconds:600,pct:100}],
+        time_series:{labels:minutes.map(i=>i+":00"),hr:minutes.map(i=>i<10 ? 72 : 58)}},
+      walk(701,2,4.2,{activity_name:"Örnek <em>yürüyüş</em>",aerobic_te:2.4,hr_zones:[{zone:"Z2",seconds:1200,pct:100}],
+        ai_post_workout_analysis:{summary:"Rahat <em>tempo</em>.",next_step:"Dinlen."},
+        time_series:{labels:minutes.map(i=>i+":00"),hr:minutes.map(i=>i>7 && i<16 ? null : 100+i),
+          route:minutes.map(i=>[41.02+i*.0004,29.1+(i%7)*.0006])},
+        splits:{items:Array.from({length:14},(_,i)=>({dist_m:1000,pace_s_km:600-i,avg_hr:110,elev_gain:i}))}}),
+      walk(702,3,3),walk(703,4,4),walk(704,5,5),walk(705,6,9,{source_app:"com.sec.android.app.shealth"}),
+      walk(711,7,5,{activity_type:"running",source_app:"com.sec.android.app.shealth",hr_zones:[{zone:"Z3",seconds:1200,pct:100}],
+        time_series:{labels:minutes.map(i=>i+" dk"),hr:minutes.map(i=>140+i)}}),
+      walk(710,8,3,{activity_type:"strength_training",distance_meters:0,muscle_heatmap:{"Göğüs":90},exercise_sets:[
+        {exercise:"INCLINE DUMBBELL BENCH PRESS",sets:3,reps:12,total_reps:36,weight_kg:15,volume_kg:540},
+        {exercise:"Kendi <b>hareketim</b>",sets:2,reps:10,total_reps:20}]}),
+      ...Array.from({length:12},(_,i)=>walk(720+i,20+i,2,{activity_type:"hiking"})),
+    ];
+    state.biometrics = Array.from({length:12},(_,i)=>({log_date:ago(i),sleep_seconds:i===1 ? 27000 : 25200,rhr:i===1 ? 60 : 55,hrv_nightly_avg:50}));
+    VitalArcPlan.can = ()=>true;
+    window.openProfileTab("workouts");
+    switchWorkoutSubTab("history");
+
+    window.scrollTo(0,200);
+    selectActivity(701);
+    check(window.scrollY===0,"üstten açılır");
+    check(q("#selected-act-title").textContent==="Örnek <em>yürüyüş</em>" && !q("#selected-act-title em,#selected-act-ai em"),"ad kaçışı");
+    const figures = q("#selected-act-kpis").textContent;
+    check(figures.includes("Genelde 4 km") && figures.includes("önceki 3 yürüyüş seansının ortancası"),"aynı tür ve kaynaktan genel değer");
+    check(q("#wd-around").textContent.includes("genelden 5 atım yüksekti") && all(".wd-nights tbody tr")[0].textContent==="Uyku7 sa 007 sa 307 sa 00","seans öncesi ve sonrası gece");
+    check(all("#wk-splits-list .wd-km").length===10,"ilk on kilometre");
+    q("#wk-splits-list .wd-more").click();
+    check(all("#wk-splits-list .wd-km").length===14 && !q("#wk-splits-list .wd-more"),"tüm kilometreler");
+
+    check(q("#wd-when").textContent==="Ortalama" && q("#wd-now").textContent==="110 bpm" && !shown("wd-seg"),"grafik özeti");
+    check(q("#wd-area .wd-line").getAttribute("d").split("M").length===3,"veri boşluğu birleştirilmez");
+    q("#wd-scrub").value = 11;
+    q("#wd-scrub").dispatchEvent(new Event("input",{bubbles:true}));
+    renderWorkouts();
+    check(q("#wd-when").textContent==="7:00" && q("#wd-now").textContent==="107 bpm" && q("#wd-area").classList.contains("is-on"),"en yakın ölçüm, yenilemede korunur");
+    for (let i=0; i<40 && !q("#activity-map .wd-here"); i++) await wait(50);
+    check(q("#activity-map .wd-route") && q("#activity-map .wd-here"),"haritada aynı an");
+    for (const wide of [true,false]) {
+      q("#btn-map-size").click();
+      check(q("#wk-map-card").classList.contains("is-wide")===wide && state.map.dragging.enabled()===wide &&
+        q("#btn-map-size").getAttribute("aria-expanded")===String(wide),"harita boyutu "+wide);
+    }
+
+    q("#wd-recent button").click();
+    check(q("#selected-act-title").textContent==="Yürüyüş 702" && !shown("wk-series-card") && shown("wd-recent"),"önceki seansa geçiş");
+    closeWorkoutDetail();
+    check(window.scrollY===200,"listede kalınan yer");
+
+    selectActivity(710);
+    const moves = q("#strength-sets-table");
+    check(moves.textContent.includes("Eğimli dambıl göğüs presi") && moves.textContent.includes("3 set × 12 · en ağır 15 kg") &&
+      moves.textContent.includes("Kendi <b>hareketim</b>") && !moves.querySelector("strong b"),"hareket adları");
+    selectActivity(711);
+    q("#wd-scrub").value = 5;
+    q("#wd-scrub").dispatchEvent(new Event("input",{bubbles:true}));
+    check(q("#wd-zones-note").textContent==="Tahmini · 20 dk" && q("#wd-when").textContent==="5 dk","Health Connect etiketleri");
+    selectActivity(712);
+    check(q("#wd-insight").textContent==="Nabzın 14 atım yavaşladı" && !q("#selected-act-kpis").textContent.includes("Enerji") &&
+      !["wk-zones-card","wk-te-band","wk-muscle-card","rehydration-section"].some(shown),"nefes seansı sade kalır");
+
+    VitalArcPlan.can = ()=>false;
+    selectActivity(701);
+    check(!q("#selected-act-kpis").textContent.includes("Genelde") && !["wd-around","wd-recent","wk-ai-section"].some(shown) &&
+      ["wk-zones-card","wk-splits-card","wk-series-card"].every(shown),"üyelik sınırı");
+    VitalArcPlan.can = ()=>true;
+  });
+  for (const width of [320,412]) {
+    await page.setViewportSize({width,height:844});
+    await page.evaluate(()=>{
+      for (const theme of ["weather_sunny","classic"]) for (const id of [701,710,711,712]) {
+        document.documentElement.dataset.theme = theme;
+        selectActivity(id);
+        const wide = [document.documentElement,...document.querySelectorAll("#workouts-detail-view .wk-section:not(.hidden),.wk-detail-hero")].find(el=>el.scrollWidth>el.clientWidth);
+        if (wide) throw Error("Antrenman ayrıntısı taşma "+[innerWidth,theme,id,wide.id||wide.className].join(" "));
+      }
+    });
+  }
+  await page.evaluate(()=>{
+    [state.activities,state.biometrics,VitalArcPlan.can] = window.detailBackup;
+    delete window.detailBackup;
+    closeWorkoutDetail();
+    state.selectedActivityId = null;
+    state.workoutSubTab = "overview";
+    VitalArcSport.reset();
+    window.openProfileTab("dashboard");
+  });
+}

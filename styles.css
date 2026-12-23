@@ -1148,13 +1148,6 @@ html[data-theme="weather_sunny"] .pill-score-crit:where(:not(.va-ribbon-dark, .v
 
 /* Charts & Maps */
 .chart-wrap { position: relative; height: 270px; width: 100%; }
-#activity-map {
-  height: 280px;
-  width: 100%;
-  border-radius: 13px;
-  border: 1px solid var(--border);
-  background: #080d1a;
-}
 
 /* Activities & Muscle Anatomy */
 
@@ -1405,32 +1398,6 @@ tr:hover td { background: rgba(255, 255, 255, 0.025); }
 
 
 
-.map-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.hr-legend-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-  font-size: 11.5px;
-  color: var(--text-muted);
-  margin-top: 10px;
-}
-
-.hr-dot {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  margin-right: 4px;
-}
-
 @media (max-width: 960px) {
   .intel-grid-3,
   .acwr-strip,
@@ -1446,10 +1413,6 @@ tr:hover td { background: rgba(255, 255, 255, 0.025); }
   .live-controls-grid {
     grid-template-columns: 1fr;
   }
-}
-
-.leaflet-tile.map-tiles-dark {
-  filter: invert(100%) hue-rotate(180deg) brightness(94%) contrast(92%);
 }
 
 /* 5 New Athlete Features */
@@ -1470,16 +1433,9 @@ tr:hover td { background: rgba(255, 255, 255, 0.025); }
 
 
 
-.drift-strip {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
 @media (max-width: 760px) {
   .rotation-grid,
-  .muscle-cool-list,
-  .drift-strip {
+  .muscle-cool-list {
     grid-template-columns: 1fr;
   }
 }
@@ -11004,57 +10960,6 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
 
 
 /* 5. Bölümler, Kas & Plan ve Rekorlar */
-.wk-section {
-  padding: 16px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.wk-section:last-child { border-bottom: none; }
-.wk-section.hidden { display: none; }
-
-.wk-section-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.wk-section-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.wk-section-sub {
-  font-size: 11.5px;
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 /* Rekorlar Matrisi ve Listesi */
 
 
@@ -11063,179 +10968,6 @@ html[data-theme="weather_sunny"] #tab-dashboard #immunity-radar-card.is-elevated
 
 
 
-
-/* 6. Seans Detay Görünümü */
-.wk-detail-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.wk-detail-hero {
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border);
-}
-
-.wk-detail-type-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 6px;
-}
-
-.wk-detail-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.wk-detail-badge svg { width: 15px; height: 15px; }
-
-.wk-detail-stamp { font-size: 11.5px; color: var(--text-muted); }
-
-.wk-detail-title {
-  margin: 0;
-  font-size: 21px;
-  font-weight: 600;
-  color: var(--text);
-  line-height: 1.25;
-}
-
-.wk-detail-sub {
-  font-size: 12.5px;
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-
-.wk-kpi-matrix {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-top: 12px;
-  border-top: 1px solid var(--border);
-  border-left: 1px solid var(--border);
-}
-
-.wk-kpi-lbl {
-  font-size: 10.5px;
-  color: var(--text-muted);
-  margin-bottom: 3px;
-}
-
-.wk-kpi-val {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-
-.wk-te-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.wk-te-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 12px;
-  margin-bottom: 5px;
-}
-
-.wk-te-head span { color: var(--text-secondary); }
-.wk-te-head strong { font-size: 12px; color: var(--text); }
-
-
-
-.wk-ai-box {
-  padding: 14px 0 14px 14px;
-  border-left: 2px solid var(--accent);
-  border-bottom: 1px solid var(--border);
-}
-
-.wk-ai-box.hidden { display: none; }
-.wk-ai-title { font-size: 13px; font-weight: 600; color: var(--text); }
-
-.wk-ai-text {
-  margin: 6px 0 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--text-secondary);
-}
-
-.wk-ai-text.is-clamped {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.wk-ai-extra { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
-.wk-ai-extra.hidden { display: none; }
-.wk-ai-note { font-size: 12.5px; line-height: 1.45; color: var(--text-secondary); }
-.wk-ai-note strong { color: var(--text); }
-
-.wk-zones-strip {
-  display: flex;
-  width: 100%;
-  height: 7px;
-  border-radius: 999px;
-  overflow: hidden;
-  gap: 2px;
-  margin-bottom: 12px;
-}
-
-.wk-zone-seg { height: 100%; border-radius: 999px; }
-
-.wk-sets-list {
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--border);
-}
-
-
-/* Branşa duyarlı detay bölüm sıralaması */
-.wk-detail-adaptive { display: flex; flex-direction: column; }
-.wk-detail-adaptive[data-sport-mode="cardio"] #wk-map-card { order: 1; }
-.wk-detail-adaptive[data-sport-mode="cardio"] #wk-splits-card { order: 2; }
-.wk-detail-adaptive[data-sport-mode="cardio"] #wk-zones-card { order: 3; }
-.wk-detail-adaptive[data-sport-mode="cardio"] #wk-series-card { order: 4; }
-.wk-detail-adaptive[data-sport-mode="cardio"] #elev-profile-card { order: 5; }
-.wk-detail-adaptive[data-sport-mode="cardio"] #wk-muscle-card { order: 6; }
-
-/* Km bölümleri */
-.wk-splits { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
-
-.wk-detail-adaptive[data-sport-mode="strength"] #wk-muscle-card { order: 1; }
-.wk-detail-adaptive[data-sport-mode="strength"] #strength-sets-card { order: 2; }
-.wk-detail-adaptive[data-sport-mode="strength"] #wk-zones-card { order: 3; }
-.wk-detail-adaptive[data-sport-mode="strength"] #wk-series-card { order: 4; }
-
-.wk-detail-adaptive[data-sport-mode="rowing"] #wk-zones-card { order: 1; }
-.wk-detail-adaptive[data-sport-mode="rowing"] #wk-series-card { order: 2; }
-.wk-detail-adaptive[data-sport-mode="rowing"] #wk-muscle-card { order: 3; }
-
-.wk-detail-adaptive[data-sport-mode="mindful"] #wk-zones-card { order: 1; }
-.wk-detail-adaptive[data-sport-mode="mindful"] #wk-series-card { order: 2; }
-
-.wk-drift-cell {
-  padding: 10px 8px;
-  border-radius: 9px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-}
-
-/* Mobil ve Aydınlık Tema Uyumu */
-@media (max-width: 600px) {
-  .wk-kpi-matrix { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .wk-te-grid { grid-template-columns: 1fr; gap: 10px; }
-}
 
 html[data-theme="weather_sunny"] .wk-sub-btn.active:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
   background: #ffffff;
@@ -17476,14 +17208,6 @@ html[data-theme="weather_sunny"] .va-hw-tile:where(:not(.va-ribbon-dark, .va-rib
 @media (max-width: 440px) {
   .wk-sub-nav .wk-seg-badge { display: none; }
 }
-/* v223 — Antrenman cihaz kaynağı rozeti */
-.wk-src-badge {
-  display: inline-block; margin-left: 6px; padding: 2px 5px; border-radius: 5px; vertical-align: 2px;
-  border: 1px solid var(--border); color: var(--text-secondary);
-  font-size: 9.5px; font-weight: 500; line-height: 1.2; letter-spacing: 0.04em; text-transform: uppercase;
-}
-.wk-detail-type-row .wk-src-badge, #wk-detail-type-row .wk-src-badge { margin-left: 8px; }
-
 /* ============================================================
    v224 — Tansiyon ekranı (#tab-bp, bp-screen.js) — hh-* bileşenlerini paylaşır
    ============================================================ */
