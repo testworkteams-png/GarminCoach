@@ -441,11 +441,13 @@ window.VitalArcSport = (() => {
     return new Map(all.map((raw,i)=>[raw,names.indexOf(names[i])===names.lastIndexOf(names[i]) ? names[i] : plainName(raw)]));
   }
 
+  // Kaynak alanı eklenmeden önceki seanslarda alan boştur; motor gibi, Garmin hesabında Garmin sayılır.
+  const origin = a => a.source_app || (isHcAccount() ? null : "garmin");
   // "Genelde": aynı tür ve kaynaktan, seanstan önceki 90 günün ortancası.
   function peers(a) {
     if (!can("history_extended")) return [];
-    const at = Date.parse(a.start_time_local);
-    return state.activities.filter(x=>x.activity_type===a.activity_type && x.source_app===a.source_app &&
+    const at = Date.parse(a.start_time_local), from = origin(a);
+    return state.activities.filter(x=>x.activity_type===a.activity_type && origin(x)===from &&
       Date.parse(x.start_time_local)<at && Date.parse(x.start_time_local)>=at-90*86400000);
   }
   const usual = (past,get) => {
@@ -548,7 +550,7 @@ window.VitalArcSport = (() => {
       const still = /PLANK|HOLD|WALL SIT/i.test(s.exercise);  // süreyle yapılan harekette motorun tekrar sayısı tahmindir
       const even = known(s.sets) && known(s.reps) && s.sets*s.reps===(s.total_reps ?? s.sets*s.reps), reps = s.total_reps ?? s.reps;
       const text = [known(s.sets) && num(s.sets," set")+(even && !still ? " × "+num(s.reps) : ""),!even && !still && known(reps) && num(reps," tekrar"),
-        s.weight_kg>0 && (a.source_app==="garmin" ? "en ağır " : "")+num(s.weight_kg," kg")].filter(Boolean).join(" · ");
+        s.weight_kg>0 && (origin(a)==="garmin" ? "en ağır " : "")+num(s.weight_kg," kg")].filter(Boolean).join(" · ");
       return `<div class="wd-move"><strong>${esc(names.get(s.exercise||"Hareket"))}</strong><b>${s.volume_kg>0 ? whole(s.volume_kg," kg") : ""}</b>
         <span>${esc(text)}</span>${s.volume_kg>0 ? bar(s.volume_kg/top,"accent") : ""}</div>`;
     }).join("");

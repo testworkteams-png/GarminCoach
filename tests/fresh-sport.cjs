@@ -508,7 +508,7 @@ async function detail(page) {
         time_series:{labels:minutes.map(i=>i+":00"),hr:minutes.map(i=>i>7 && i<16 ? null : 100+i),
           route:minutes.map(i=>[41.02+i*.0004,29.1+(i%7)*.0006])},
         splits:{items:Array.from({length:14},(_,i)=>({dist_m:1000,pace_s_km:600-i,avg_hr:110,elev_gain:i}))}}),
-      walk(702,3,3),walk(703,4,4),walk(704,5,5),walk(705,6,9,{source_app:"com.sec.android.app.shealth"}),
+      walk(702,3,3),walk(703,4,4),walk(704,5,5,{source_app:null}),walk(705,6,9,{source_app:"com.sec.android.app.shealth"}),walk(706,6,9,{source_app:"manual"}),
       walk(711,7,5,{activity_type:"running",source_app:"com.sec.android.app.shealth",hr_zones:[{zone:"Z3",seconds:1200,pct:100}],
         time_series:{labels:minutes.map(i=>i+" dk"),hr:minutes.map(i=>140+i)}}),
       walk(710,8,3,{activity_type:"strength_training",distance_meters:0,muscle_heatmap:{"Göğüs":90},exercise_sets:[
@@ -575,6 +575,11 @@ async function detail(page) {
     check(q("#wd-insight").textContent==="Nabzın 14 atım yavaşladı" && !q("#selected-act-kpis").textContent.includes("Enerji") &&
       !["wk-zones-card","wk-te-band","wk-muscle-card","rehydration-section"].some(shown),"nefes seansı sade kalır");
 
+    const settings = state.settings;
+    state.settings = {...settings,device_brand:"samsung"};
+    selectActivity(701);
+    check(!q("#selected-act-kpis").textContent.includes("Genelde"),"boş kaynak Health Connect hesabında Garmin sayılmaz");
+    state.settings = settings;
     VitalArcPlan.can = ()=>false;
     selectActivity(701);
     check(!q("#selected-act-kpis").textContent.includes("Genelde") && !["wd-around","wd-recent","wk-ai-section"].some(shown) &&
