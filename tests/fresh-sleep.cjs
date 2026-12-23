@@ -20,26 +20,26 @@ module.exports = async (page, owner) => {
       });
       openMeasureDetail("sleep");
     },theme);
-    assert.equal(await page.locator(".sl-total b").innerText(),"7 sa 22 dk");
-    assert.equal(await page.locator(".sl-wk .c").count(),7);
+    assert.equal(await page.locator("#measure-value").innerText(),"7 sa 22 dk");
+    assert.ok(await page.locator("#measure-day .fp-night svg").isVisible());
+    assert.ok(await page.locator("#measure-detail").evaluate(d=>d.scrollWidth<=d.clientWidth));
     if (process.env.FRESH_SHOTS) await page.screenshot({animations:"disabled",path:"/private/tmp/va464-"+width+"-"+theme+".png"});
-    await page.locator(".sl-more summary").click();
-    assert.ok(await page.locator(".sl-hyp svg").isVisible());
+    await page.locator('#measure-period [data-period="7"]').click();
+    assert.equal(await page.locator("#measure-chart .mp-grid > b").count(),7);
     assert.ok(await page.locator("#measure-detail").evaluate(d=>d.scrollWidth<=d.clientWidth));
     if (process.env.FRESH_SHOTS && width===320) await page.screenshot({animations:"disabled",path:"/private/tmp/va464-detail.png"});
-    await page.evaluate(()=>{
-      document.querySelector(".sl-more").open=false;
-      document.querySelector("#measure-detail").close();
-    });
+    await page.evaluate(()=>document.querySelector("#measure-detail").close());
   }
   await page.evaluate(()=>{
     state.settings.device_brand="samsung";
     state.biometrics=[{log_date:getIstanbulTodayIso(),sleep_score:72,sleep_seconds:25200}];
     openMeasureDetail("sleep");
   });
-  assert.equal(await page.locator(".sl-score span").innerText(),"Tahmini");
-  assert.ok(await page.locator(".sl-more").isHidden());
-  assert.equal(await page.locator(".sl-wk u").count(),1);
+  assert.match(await page.locator("#measure-side").innerText(),/^Tahmini puan\s+72$/);
+  assert.match(await page.locator("#measure-day").innerText(),/doğrulanmış evre saatleri yok/);
+  assert.equal(await page.locator("#measure-day .fp-night svg").count(),0);
+  await page.locator('#measure-period [data-period="7"]').click();
+  assert.equal(await page.locator("#measure-chart .mp-grid > b").count(),1);
   await page.evaluate(()=>{
     state.biometrics=[];
     openMeasureDetail("sleep");

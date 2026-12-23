@@ -128,12 +128,6 @@ const state = {
   workoutAiExpanded: false,
   activityFilter: "ALL",
   trendMode: "hrv",
-  hrvChartMode: "night",
-  hrChartMode: "intraday",
-  bbChartMode: "intraday",
-  stressChartMode: "trend14",
-  moveDayMode: "today",
-  moveChartMode: "steps",
   ceoMode: "daily",
   _activeAlertSig: null,
   _activeTab: "dashboard",
@@ -146,16 +140,10 @@ const state = {
     weekPair: null,
     weeklyZones: null,
     yearlyTrend: null,
-    bbIntraday: null,
-    hrvNight: null,
-    intradayHr: null,
-    labSleep: null,
-    labStress: null,
+    measure: null,
     labVo2: null,
     labEndurance: null,
     labFitAge: null,
-    labRespSpo2: null,
-    labMove: null,
   },
   map: null,
   tileLayer: null,
@@ -873,11 +861,8 @@ async function loadRemainingBiometrics(uid) {
     state._dirtyTabs.add("workouts");
     ["dashboard", "weekly", "archive"].forEach((t) => state._dirtyTabs.add(t));
     const curTab = state._activeTab || "dashboard";
-    if (curTab === "weekly" || curTab === "archive" || curTab === "workouts") {
-      renderTabContent(curTab);
-    } else if (curTab === "dashboard" && document.getElementById("measure-detail").open) {
-      renderDashboard();
-    }
+    if (curTab === "weekly" || curTab === "archive" || curTab === "workouts") renderTabContent(curTab);
+    renderMeasureDetail();
   } catch (_) {}
 }
 
@@ -1588,7 +1573,7 @@ function renderReadinessHero(latest) {
   const te = latest.raw_payload?.telemetry_extra || {};
   const flags = Array.isArray(latest.red_flags) ? latest.red_flags : [];
   const hrvVal = latest.hrv_nightly_avg != null ? Number(latest.hrv_nightly_avg) : null;
-  const baseLow = Number(s.base_hrv_min ?? te.hrv_baseline?.balancedLow ?? 59);
+  const baseLow = hrvRange(latest).low;
   const hrvRaw = String(latest.hrv_status || "").toUpperCase();
   const hrvStatusMap = { BALANCED: "Dengeli", UNBALANCED: "Dengesiz", LOW: "Düşük", POOR: "Zayıf" };
   const hrvStatus = hrvStatusMap[hrvRaw] || (hrvVal == null ? "" : hrvVal >= baseLow ? "Dengeli" : "Dengesiz");
@@ -1707,11 +1692,8 @@ function renderHomeLiveCockpit(latest) {
 
   const sleepScore = nightRec.sleep_score != null ? Number(nightRec.sleep_score) : null;
   const hrvVal = nightRec.hrv_nightly_avg != null ? Number(nightRec.hrv_nightly_avg) : null;
-  const baseLow = Number(s.base_hrv_min ?? nightTe.hrv_baseline?.balancedLow ?? 59);
-  const baseHigh = Number(s.base_hrv_max ?? nightTe.hrv_baseline?.balancedUpper ?? 74);
-  const hrvStatusMap = { BALANCED: "Dengeli", UNBALANCED: "Dengesiz", LOW: "Düşük", POOR: "Zayıf" };
-  const hrvRaw = String(nightRec.hrv_status || "").toUpperCase();
-  const hrvStatus = hrvStatusMap[hrvRaw] || (hrvVal == null ? "Veri yok" : hrvVal >= baseLow ? "Dengeli" : hrvVal >= (s.hrv_warn_threshold ?? 48) ? "Sınırda" : "Düşük");
+  const { low: baseLow, high: baseHigh } = hrvRange(nightRec);
+  const hrvStatus = hrvWord(nightRec);
 
   const rhrVal = nightRec.rhr != null ? Number(nightRec.rhr) : latest.rhr != null ? Number(latest.rhr) : null;
   const rhrEstimated = Boolean(nightRec.rhr != null ? nightTe.rhr_estimated : te.rhr_estimated);
@@ -2071,7 +2053,7 @@ function renderHomeLiveCockpit(latest) {
       bp: bpSum.hasData ? bpSum : null,
       ecg: ecgSum.hasData ? VitalArcCardio.getEcgHistory().map((r) => r.cls) : state.ecgLoadError === false ? [] : null,
       ecgSlots: picked.length > 4 ? 3 : 5,
-      hrvBase: [s.base_hrv_min ?? nightTe.hrv_baseline?.balancedLow, s.base_hrv_max ?? nightTe.hrv_baseline?.balancedUpper],
+      hrvBase: [nightTe.hrv_baseline?.balancedLow ?? s.base_hrv_min, nightTe.hrv_baseline?.balancedUpper ?? s.base_hrv_max],
     };
     picked.forEach((v) => { v.tone = TONES[v.key]?.() || null; });
     // Bugünün fırsatı: en zayıf ölçü (tansiyon/EKG ikaz sistemine bırakılır), tek satır öneri.
@@ -2813,7 +2795,7 @@ window.openDailyReportView = function () {
 const measureViews = {
   sleep: renderLabSleepSlide,
   hrv: renderLabHrvSlide,
-  bb: renderLabBbSlide,
+  bb: null,
   stress: renderLabStressSlide,
   resp_spo2: renderLabRespSpo2Slide,
   trend: renderTrendChart,
@@ -2825,27 +2807,24 @@ const measureViews = {
   endurance: renderLabEnduranceSlide,
   fitness_age: renderLabFitAgeSlide,
 };
+// Aynı ayrıntı bölümünü paylaşan ölçümler.
+const measureGroups = { hr_live: "hr", today_live: "move", floors: "move", resp: "resp_spo2" };
 
-function openMeasureDetail(key, date = "") {
-  const view = key === "hr_live" ? "hr"
-    : ["today_live", "steps", "floors", "calories", "intensity"].includes(key) ? "move" : key;
+function openMeasureDetail(key, date = "", from = "") {
+  if (key === "steps") {
+    key = "today_live";
+    date = date || shiftIsoDate(getIstanbulTodayIso(), -1);
+  }
+  const view = measureGroups[key] || key;
   if (!Object.hasOwn(measureViews, view)) return false;
   const dialog = document.getElementById("measure-detail");
+  // Başka bir pencerenin altında açık kaldıysa öne gelsin.
+  if (dialog.open) dialog.close();
+  document.getElementById("measure-from").textContent = from ||
+    (!document.querySelector("dialog[open]") && document.querySelector(".nav-btn.active span")?.textContent) || "Geri";
   dialog.dataset.view = view;
-  dialog.dataset.date = date;
-  if (view === "sleep") {
-    dialog.dataset.date = date || sleepNightList()[0]?.log_date || "";
-    document.getElementById("lab-sleep-more").open = false;
-  }
-  if (view === "hrv") state.hrvChartMode = "night";
-  if (view === "bb") state.bbChartMode = "intraday";
-  if (view === "stress") state.stressChartMode = "intraday";
-  if (view === "hr") state.hrChartMode = key === "hr_live" ? "intraday" : "rhr14";
-  if (view === "move") {
-    state.moveDayMode = key === "steps" ? "yesterday" : "today";
-    state.moveChartMode = key === "floors" ? "floors" : "steps";
-  }
-  if (!dialog.open) dialog.showModal();
+  VitalArcFresh.startMeasure(key, date);
+  dialog.showModal();
   renderMeasureDetail();
   dialog.scrollTop = 0;
   return true;
@@ -2853,54 +2832,46 @@ function openMeasureDetail(key, date = "") {
 
 function renderMeasureDetail() {
   const dialog = document.getElementById("measure-detail");
+  // Dik dönem grafiği tuval kullanmaz; kapanan yatay çizim arkada kalmasın.
+  state.charts.measure?.destroy();
+  state.charts.measure = null;
   if (!dialog.open) return;
-  const { view, date } = dialog.dataset;
-  const rows = date ? state.biometrics.filter(r => r.log_date <= date) : state.biometrics;
-  const latest = rows[0];
-  const missing = !latest || (date && latest.log_date !== date) ||
-    (view === "sleep" && latest.sleep_seconds == null && latest.sleep_score == null);
-  for (const panel of dialog.querySelectorAll("[data-measure]")) {
-    const active = panel.dataset.measure === view;
-    panel.hidden = !active || missing;
-    if (active) document.getElementById("measure-title").textContent = panel.dataset.title;
-  }
-  const label = document.getElementById("measure-date");
-  label.textContent = missing ? (date ? fmtDateDmy(date) + " · " : "") + "Ölçüm bulunamadı."
-    : ["hr", "hrv", "bb", "stress", "resp_spo2"].includes(view) && latest.log_date ? fmtDateDmy(latest.log_date) : "";
-  label.hidden = !label.textContent;
-  if (missing) return;
-  if (["sleep", "hrv", "bb", "stress", "resp_spo2"].includes(view)) {
-    const days = Array.from({length:14}, (_, i) => {
-      const log_date = shiftIsoDate(latest.log_date, -i);
-      return rows.find(r => r.log_date === log_date) || {log_date};
-    });
-    measureViews[view](latest, days);
-  } else {
-    measureViews[view](latest, rows);
-  }
+  const { view, period } = dialog.dataset, latest = state.biometrics[0];
+  for (const panel of dialog.querySelectorAll("[data-measure]")) panel.hidden = panel.dataset.measure !== view || !latest;
+  if (period) return VitalArcFresh.drawMeasure();
+  document.getElementById("measure-title").textContent = dialog.querySelector(`[data-measure="${view}"]`).dataset.title;
+  document.getElementById("measure-day").innerHTML = latest ? "" : '<p class="mp-card">Ölçüm bulunamadı.</p>';
+  if (latest) measureViews[view](latest, state.biometrics);
+}
+
+// Seçili günün Plus ayrıntısı. Kaydı olmayan günde bölüm kapanır.
+function renderMeasureLab(date) {
+  const { view } = document.getElementById("measure-detail").dataset;
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const log_date = shiftIsoDate(date, -i);
+    return state.biometrics.find((r) => r.log_date === log_date) || { log_date };
+  });
+  const seen = Object.keys(days[0]).length > 1;
+  document.querySelector(`#measure-lab [data-measure="${view}"]`).hidden = !seen;
+  if (seen) measureViews[view]?.(days[0], days);
+}
+
+function setLabRows(id, list) {
+  const box = document.getElementById(id), rows = list.filter(([, value]) => value != null);
+  box.hidden = !rows.length;
+  box.innerHTML = rows.map(([label, value, note]) =>
+    `<div><span>${escapeHtml(label)}${note ? `<small>${escapeHtml(note)}</small>` : ""}</span><b>${escapeHtml(value)}</b></div>`).join("");
 }
 
 window.focusHomeMetric = function (key, row) {
   triggerHapticTap(8);
   if (row && VitalArcFresh.healthGraph(key, getIstanbulTodayIso(), row.getBoundingClientRect(), true)) return;
   if (key === "bp" || key === "ecg") return VitalArcCardio.openDetail(key);
-  openMeasureDetail(key);
+  openMeasureDetail(key, "", row ? "Tümü" : "");
 };
 
 function clearMeasureDetails() {
-  const labChartKeys = [
-    "bbIntraday",
-    "hrvNight",
-    "intradayHr",
-    "sleepNights",
-    "trend",
-    "labStress",
-    "labVo2",
-    "labEndurance",
-    "labFitAge",
-    "labRespSpo2",
-    "labMove",
-  ];
+  const labChartKeys = ["measure", "trend", "labVo2", "labEndurance", "labFitAge"];
   for (const k of labChartKeys) {
     if (state.charts[k]) {
       state.charts[k].destroy();
@@ -2915,33 +2886,12 @@ function clearMeasureDetails() {
     const el = document.getElementById(id);
     if (el) el.textContent = txt;
   };
-  setHtml("lab-sleep-dial", "");
-  setHtml("lab-sleep-kpis", "");
-  setHtml("lab-sleep-detail", "");
-  setHtml("lab-sleep-week", "");
-  setText("lab-sleep-week-avg", "--");
-  setText("lab-sleep-total-label", "--");
-  setHtml("lab-sleep-hypnogram", "");
-  setHtml("lab-sleep-legend", "");
-  setHtml("lab-sleep-debt-box", "");
+  for (const id of ["measure-date", "measure-value", "measure-side", "measure-status", "measure-day",
+    "lab-sleep-detail", "lab-sleep-debt-box", "lab-hrv-corridor", "lab-hr-kpis",
+    "stress-max-label", "stress-breakdown-bar", "stress-breakdown-legend", "lab-resp-kpis", "lab-move-kpis"]) setHtml(id, "");
+  document.querySelectorAll("#measure-content :is(.mp-draw,.mp-legend)").forEach((el) => el.replaceChildren());
   const sleepIns = document.getElementById("lab-sleep-insight-box");
   if (sleepIns) { sleepIns.textContent = ""; sleepIns.classList.add("hidden"); }
-
-  setText("hrv-peak-badge", "Tepe -- ms");
-  setHtml("lab-hrv-kpis", "");
-  setHtml("lab-hrv-corridor", "");
-
-  setText("intraday-rhr-badge", "7G RHR: --");
-  setHtml("lab-hr-kpis", "");
-
-  setText("bb-current-badge", "--");
-  setHtml("bb-events-list", `<p class="card-sub">Henüz Vital Enerji verisi yok.</p>`);
-
-  setText("lab-stress-badge", "--");
-  setHtml("lab-stress-kpis", "");
-  setText("stress-max-label", "Maks --");
-  setHtml("stress-breakdown-bar", "");
-  setHtml("stress-breakdown-legend", "");
 
   setText("lab-vo2-badge", "--");
   setHtml("lab-vo2-scale", "");
@@ -2955,15 +2905,6 @@ function clearMeasureDetails() {
   setText("lab-fitage-badge", "--");
   setHtml("lab-fitage-trio", "");
   setHtml("lab-fitage-factors", "");
-
-  setText("lab-resp-badge", "--");
-  setHtml("lab-resp-kpis", "");
-  const tempNote = document.getElementById("lab-resp-temp-note");
-  if (tempNote) { tempNote.textContent = ""; tempNote.classList.add("hidden"); }
-
-  setText("lab-move-badge", "--");
-  setHtml("lab-move-compare", "");
-  setHtml("lab-move-kpis", "");
 
   setHtml("active-intel-3x", `<p class="card-sub">Günlük veriler geldikçe özet kartlar burada görünür.</p>`);
   setHtml("correlation-matrix-grid", `<p class="card-sub">Etki analizi için en az 3 günlük kayıt gerekir.</p>`);
@@ -4331,7 +4272,7 @@ function sleepHypnogramHtml(stages, startIso, deep, light, rem) {
     <div class="sl-hyp-axis mono"><span>${tm(0)}</span><span>${tm(T / 2)}</span><span>${tm(T)}</span></div>`;
 }
 
-// v307 — Uyku kartı (Titanyum Kronometre): kadran skor, üç gösterge (Süre/Kalite/Rutin), evre bandı, haftalık register.
+// v307 — Uyku yardımcıları: saat, yatış dakikası, puan sözcüğü, evre bandı.
 function sleepTsMs(v) {
   if (v == null || v === "") return NaN;
   if (typeof v === "number") return v;
@@ -4355,30 +4296,6 @@ function sleepClockMinutes(timestamp) {
 function sleepWordForScore(sc) {
   return sc == null ? "Puan yok" : sc >= 85 ? "Çok iyi gece" : sc >= 70 ? "İyi gece" : sc >= 50 ? "Orta gece" : "Zayıf gece";
 }
-function sleepDialHtml(score, word, total, sub, estimated) {
-  const progress = Math.max(0, Math.min(100, score || 0));
-  return `<svg class="sl-sky" viewBox="0 0 360 80" preserveAspectRatio="none" aria-hidden="true">
-      <path fill="currentColor" opacity=".12" d="M0 56Q38 46 84 54T172 49L220 32Q237 24 260 38L306 54L360 29V80H0Z"/>
-      <path fill="currentColor" opacity=".16" d="M0 62Q48 52 100 67T226 58Q285 29 360 60V80H0Z"/>
-    </svg>
-    <div class="sl-total"><span><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 15a9 9 0 0 1-11-12 9.5 9.5 0 1 0 11 12Z"/><path d="m17 2 1.2 3.8L22 7l-3.8 1.2L17 12l-1.2-3.8L12 7l3.8-1.2Z"/></svg>Toplam uyku</span>
-      <b>${escapeHtml(total)}</b>${sub ? `<span>${escapeHtml(sub)}</span>` : ""}</div>
-    <div class="sl-score">
-      <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" opacity=".2"/>
-        <circle cx="50" cy="50" r="45" pathLength="100" stroke-dasharray="${progress} 100" opacity="${progress ? 1 : 0}" transform="rotate(-90 50 50)"/></svg>
-      <b>${score ?? "—"}</b><span>${estimated ? "Tahmini" : "Puan"}</span>
-    </div>
-    <div class="sl-caption">${escapeHtml(word)}</div>`;
-}
-
-function sleepRegisterHtml(sleepSec, restorativePct, bedSdMin, restorativeSec) {
-  const durPct = sleepSec > 0 ? Math.round(sleepSec / 36 / getUserGoals().sleepH) : null;
-  const cell = (label, value, note) => `<div><span>${label}</span><b>${value}</b><small>${note}</small></div>`;
-  return cell("Hedef", durPct == null ? "—" : "%"+durPct, sleepDurShort(getUserGoals().sleepH*3600)) +
-    cell("Derin + REM", restorativePct == null ? "—" : "%"+restorativePct, restorativePct == null ? "Veri yok" : sleepDurShort(restorativeSec)) +
-    cell("Yatış saati", bedSdMin == null ? "—" : "±"+bedSdMin+" dk", bedSdMin == null ? "Veri bekleniyor" : "Sapma");
-}
-
 function sleepDurShort(sec) {
   const mins = Math.round(sec / 60);
   return [mins >= 60 ? Math.floor(mins/60)+" sa" : "", mins%60 || !mins ? mins%60+" dk" : ""].filter(Boolean).join(" ");
@@ -4390,535 +4307,86 @@ function sleepBandHtml(deep, light, rem, awake) {
   return `<div class="sl-band-flat" aria-hidden="true">${parts.map(([,v,,,,color]) => `<i style="flex:${v/total};background:${color}"></i>`).join("")}</div>
     <div class="sl-legend">${parts.map(([name,v,,,,color]) => `<div><i style="background:${color}"></i>${name}<b>${sleepDurShort(v)}</b></div>`).join("")}</div>`;
 }
-function sleepWeekHtml(nights, viewDate) {
-  const days = [...nights].reverse();
-  if (!days.some(r => r.sleep_seconds > 0)) return `<span class="card-sub">Haftalık özet için uyku verisi bekleniyor.</span>`;
-  const mx = Math.max(9, ...days.map(d => (d.sleep_seconds || 0) / 3600));
-  const dn = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
-  const cols = days
-    .map((r) => {
-      if (!(r.sleep_seconds > 0)) return '<div class="c" aria-label="Kayıt yok">–</div>';
-      const h = Number(r.sleep_seconds) / 3600;
-      const cls = r.log_date === viewDate ? "me" : h >= getUserGoals().sleepH ? "hit" : "";
-      return `<div class="c ${cls}" aria-label="${fmtDateDmy(r.log_date)} · ${sleepDurShort(r.sleep_seconds)}"><u style="height:${Math.min(100, (h / mx) * 100).toFixed(1)}%"></u></div>`;
-    })
-    .join("");
-  const lbls = days
-    .map((r) => `<span class="${r.log_date === viewDate ? "me" : ""}">${dn[new Date(`${r.log_date}T12:00:00Z`).getUTCDay()]}</span>`)
-    .join("");
-  return `<div class="sl-wk">${cols}<div class="goal" style="bottom:${(getUserGoals().sleepH / mx) * 100}%"><em class="mono">${String(getUserGoals().sleepH).replace(".", ",")}</em></div></div><div class="sl-dl">${lbls}</div>`;
-}
+// Garmin dışı saatlerde puan Health Connect'ten gelmez; sunucu süre/evre/uyanıklıktan tahmin eder.
+const scoreEstimated = () => String(state.settings?.device_brand || "garmin").toLowerCase() !== "garmin";
 
-function sleepNightList() {
-  return (state.biometrics || []).filter((r) => r && (r.sleep_seconds != null || r.sleep_score != null));
+function sleepRestorativePct(r) {
+  const restful = Number(r.deep_sleep_seconds || 0) + Number(r.rem_sleep_seconds || 0);
+  const inBed = restful + Number(r.light_sleep_seconds || 0) + Number(r.awake_seconds || 0);
+  return inBed > 0 ? Math.round((restful / inBed) * 100) : null;
 }
-document.addEventListener("click", (ev) => {
-  const btn = ev.target.closest?.("[data-sleep-nav]");
-  if (!btn) return;
-  const nights = sleepNightList();
-  if (!nights.length) return;
-  const dialog = document.getElementById("measure-detail");
-  const cur = Math.max(0, nights.findIndex((r) => r.log_date === dialog.dataset.date));
-  const next = nights[Math.min(nights.length - 1, Math.max(0, cur + Number(btn.dataset.sleepNav)))];
-  dialog.dataset.date = next.log_date;
-  renderMeasureDetail();
-});
 
 function renderLabSleepSlide(latest, rows) {
-  const nights = sleepNightList();
-  const viewIdx = Math.max(0, nights.findIndex((r) => r.log_date === latest.log_date));
-  const sleepRec = latest;
-  const dayLbl = document.getElementById("lab-sleep-date");
-  if (dayLbl) dayLbl.textContent = sleepRec?.log_date ? fmtDateDmy(sleepRec.log_date) : "--";
-  document.querySelectorAll("[data-sleep-nav]").forEach((b) => {
-    b.disabled = Number(b.dataset.sleepNav) > 0 ? viewIdx >= nights.length - 1 : viewIdx <= 0;
-  });
-  const te = sleepRec?.raw_payload?.telemetry_extra || {};
-  const si = te.sleep_insights || {};
-  const sleepScore = sleepRec?.sleep_score != null ? Number(sleepRec.sleep_score) : null;
-  // Garmin dışı saatlerde puan Health Connect'ten gelmez; sunucu süre/evre/uyanıklıktan tahmin eder.
-  const scoreEst = sleepScore != null && String(state.settings?.device_brand || "garmin").toLowerCase() !== "garmin";
+  const si = latest.raw_payload?.telemetry_extra?.sleep_insights || {};
+  const deep = Number(latest.deep_sleep_seconds || 0);
+  const light = Number(latest.light_sleep_seconds || 0);
+  const rem = Number(latest.rem_sleep_seconds || 0);
+  const awake = Number(latest.awake_seconds || 0);
 
-  const deep = Number(sleepRec?.deep_sleep_seconds || 0);
-  const light = Number(sleepRec?.light_sleep_seconds || 0);
-  const rem = Number(sleepRec?.rem_sleep_seconds || 0);
-  const awake = Number(sleepRec?.awake_seconds || 0);
-  const totalStages = deep + light + rem + awake;
-  const restorativePct = totalStages > 0 ? Math.round(((deep + rem) / totalStages) * 100) : null;
-  const sleepSec = Number(sleepRec?.sleep_seconds ?? (deep + light + rem));
+  const bars = document.getElementById("lab-sleep-detail");
+  bars.hidden = !(deep + light + rem + awake > 0);
+  bars.innerHTML = bars.hidden ? "" : `<div class="mp-head"><h3>Evre aralıkları</h3></div>${sleepStageBarsHtml(deep, light, rem, awake)}`;
 
-  const bedC = sleepClock(sleepTsMs(si.sleep_start_gmt));
-  const wakeC = sleepClock(sleepTsMs(si.sleep_end_gmt));
-  const dialSub = bedC && wakeC ? bedC+" – "+wakeC : "";
-  const dialEl = document.getElementById("lab-sleep-dial");
-  if (dialEl) {
-    dialEl.title = scoreEst ? "Saatin kendi uyku puanı Health Connect'e yazılmıyor; bu puan süre, evre ve uyanıklıktan hesaplanan bir tahmindir." : "";
-    dialEl.innerHTML = sleepDialHtml(sleepScore, sleepWordForScore(sleepScore), sleepSec > 0 ? sleepDurShort(sleepSec) : "—", dialSub, scoreEst);
-  }
-
+  const nights = rows.slice(0, 7);
+  renderSleepDebtAndBedtime("lab-sleep-debt-box", "lab", nights);
   // Rutin: görüntülenen geceden geriye en çok 7 gecenin yatış saati sapması
-  const bedMins = rows.slice(0, 7).map(sleepBedMinutes).filter((v) => v != null);
-  let bedSd = null;
+  const bedMins = nights.map(sleepBedMinutes).filter((v) => v != null);
   if (bedMins.length >= 3) {
     const mean = bedMins.reduce((a, v) => a + v, 0) / bedMins.length;
-    bedSd = Math.round(Math.sqrt(bedMins.reduce((a, v) => a + (v - mean) ** 2, 0) / bedMins.length));
-  }
-  const kpisEl = document.getElementById("lab-sleep-kpis");
-  if (kpisEl) kpisEl.innerHTML = sleepRegisterHtml(sleepSec, restorativePct, bedSd, deep + rem);
-
-  const totalLbl = document.getElementById("lab-sleep-total-label");
-  if (totalLbl) totalLbl.textContent = totalStages > 0 ? `Yatakta ${sleepDurShort(totalStages)}` : "--";
-
-  const hypEl = document.getElementById("lab-sleep-hypnogram");
-  const legEl = document.getElementById("lab-sleep-legend");
-  const detEl = document.getElementById("lab-sleep-detail");
-  const moreEl = document.getElementById("lab-sleep-more");
-  if (totalStages > 0) {
-    const hypHtml = sleepHypnogramHtml(si.stages, si.stages_start, deep, light, rem);
-    if (hypEl) {
-      hypEl.className = hypHtml ? "sleep-strip sl-hyp" : "sleep-strip";
-      hypEl.innerHTML = hypHtml;
-    }
-    if (legEl) legEl.innerHTML = sleepBandHtml(deep, light, rem, awake);
-    if (detEl) detEl.innerHTML = sleepStageBarsHtml(deep, light, rem, awake);
-    if (moreEl) moreEl.classList.remove("hidden");
-  } else {
-    if (hypEl) {
-      hypEl.className = "sleep-strip";
-      hypEl.innerHTML = "";
-    }
-    if (detEl) detEl.innerHTML = "";
-    if (moreEl) moreEl.classList.add("hidden");
-    if (legEl) legEl.innerHTML = `<span class="card-sub">Bu gün için detaylı uyku evresi kaydı bulunamadı.</span>`;
+    const sd = Math.round(Math.sqrt(bedMins.reduce((a, v) => a + (v - mean) ** 2, 0) / bedMins.length));
+    document.getElementById("lab-sleep-debt-box").insertAdjacentHTML("beforeend",
+      `<div><span>Yatış saati sapması<small>Son ${bedMins.length} gece</small></span><b>±${sd} dk</b></div>`);
   }
 
-  const weekEl = document.getElementById("lab-sleep-week");
-  const weekNights = rows.slice(0, 7);
-  document.getElementById("sleep-week-range").textContent =
-    fmtDateDmy(weekNights[6].log_date).slice(0, 5) + " – " + fmtDateDmy(sleepRec.log_date).slice(0, 5);
-  if (weekEl) weekEl.innerHTML = sleepWeekHtml(weekNights, sleepRec?.log_date);
-  const weekAvgEl = document.getElementById("lab-sleep-week-avg");
-  if (weekAvgEl) {
-    const wk = weekNights.filter(r => r.sleep_seconds > 0);
-    weekAvgEl.textContent = wk.length ? `${wk.length} gecenin ortalaması ${sleepDurShort(computeAvg(wk.map(r => r.sleep_seconds)))}` : "--";
-  }
-
-  renderSleepNights(sleepRec, scoreEst);
-
-  renderSleepDebtAndBedtime("lab-sleep-debt-box", "lab", weekNights);
-
-  const insightEl = document.getElementById("lab-sleep-insight-box");
-  if (insightEl) {
-    const insText = translateSleepInsight(si.feedback, si.insight);
-    if (insText) {
-      insightEl.textContent = insText;
-      insightEl.classList.remove("hidden");
-    } else {
-      insightEl.textContent = "";
-      insightEl.classList.add("hidden");
-    }
-  }
+  const insight = document.getElementById("lab-sleep-insight-box"), text = translateSleepInsight(si.feedback, si.insight);
+  insight.textContent = text || "";
+  insight.classList.toggle("hidden", !text);
 }
 
-// v548 — "Son 7 gece"nin yatay hali: görüntülenen geceden geriye en çok 30 gece, evre süreleriyle.
-function renderSleepNights(latest, scoreEst) {
-  const from = shiftIsoDate(latest.log_date, -29);
-  const slept = (state.biometrics || []).filter((r) => r.log_date >= from && r.log_date <= latest.log_date && r.sleep_seconds > 0);
-  const row = document.getElementById("sleep-week-range").parentNode;
-  row.querySelector(".va-wide-btn").hidden = slept.length < 2;
-  const wide = Boolean(row.closest(".va-wide"));
-  if (!wide) {
-    row.firstElementChild.textContent = "Son 7 gece";
-    return;
-  }
-  const count = Math.round((Date.parse(latest.log_date) - Date.parse(slept.at(-1).log_date)) / 86400000) + 1;
-  const nights = Array.from({ length: count }, (_, i) => {
-    const log_date = shiftIsoDate(latest.log_date, i + 1 - count);
-    return slept.find((r) => r.log_date === log_date) || { log_date };
-  });
-  const day = (r) => fmtDateDmy(r.log_date).slice(0, 5);
-  row.firstElementChild.textContent = `Son ${count} gece`;
-  document.getElementById("sleep-week-range").textContent =
-    `${day(nights[0])} – ${day(latest)} · ort. ${sleepDurShort(computeAvg(slept.map((r) => r.sleep_seconds)))}`;
+// HRV'nin kişisel aralığı: saat veriyorsa onunki, vermiyorsa ayarlardaki.
+function hrvRange(row) {
+  const own = row?.raw_payload?.telemetry_extra?.hrv_baseline || {}, s = state.settings || {};
+  const device = own.balancedLow != null && own.balancedUpper != null;
+  return {
+    low: Number(device ? own.balancedLow : s.base_hrv_min ?? 59),
+    high: Number(device ? own.balancedUpper : s.base_hrv_max ?? 74),
+    device,
+  };
+}
 
-  const stages = (r) => sleepStageRows(Number(r.deep_sleep_seconds || 0), Number(r.light_sleep_seconds || 0), Number(r.rem_sleep_seconds || 0), Number(r.awake_seconds || 0));
-  const css = getComputedStyle(row);
-  const part = (label, seconds, tone) => ({
-    label, stack: "gece", data: nights.map((r) => Math.max(0, seconds(r)) / 3600),
-    backgroundColor: css.getPropertyValue(tone).trim(), hoverBackgroundColor: css.getPropertyValue(tone).trim(),
-    borderRadius: 4, borderSkipped: "middle", maxBarThickness: 26,
-  });
-  const datasets = stages({}).slice(0, 3).map(([label, , , , , color], k) => part(label, (r) => stages(r)[k][1], color.slice(4, -1)));
-  // Evre toplamı olmayan gecede süre tek parça çizilir.
-  const rest = part("Evresi yok", (r) => Number(r.sleep_seconds || 0) - stages(r)[0][2], "--text-muted");
-  rest.backgroundColor = rest.hoverBackgroundColor = "rgba(148,163,184,0.55)";
-  if (rest.data.some((h) => h > 1 / 60)) datasets.push(rest);
-  const goal = getUserGoals().sleepH;
-  datasets.push({
-    type: "line", label: "Hedef " + sleepDurShort(goal * 3600), data: nights.map(() => goal), pointRadius: 0, pointHoverRadius: 0,
-    borderColor: css.getPropertyValue("--text-muted").trim(), borderWidth: 1, borderDash: [4, 4],
-  });
-  renderLabChart("sleepNights", "sleepNightsChart", {
-    type: "bar",
-    data: { labels: nights.map(day), datasets },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { labels: { boxWidth: 12 } },
-        tooltip: { callbacks: {
-          title: ([p]) => fmtDateDmy(nights[p.dataIndex].log_date),
-          beforeBody: ([p]) => {
-            const r = nights[p.dataIndex];
-            if (!r.sleep_seconds) return ["Kayıt yok"];
-            const si = r.raw_payload?.telemetry_extra?.sleep_insights || {};
-            const bed = sleepClock(sleepTsMs(si.sleep_start_gmt)), wake = sleepClock(sleepTsMs(si.sleep_end_gmt));
-            return [
-              sleepDurShort(r.sleep_seconds),
-              [r.sleep_score != null ? (scoreEst ? "Tahmini puan " : "Puan ") + r.sleep_score : "", bed && wake ? bed + " – " + wake : ""].filter(Boolean).join(" · "),
-              stages(r).filter(([, v]) => v > 0).map(([name, v]) => name + " " + sleepDurShort(v)).join(" · "),
-            ];
-          },
-          label: () => null,
-        } },
-      },
-      scales: {
-        x: { stacked: true, grid: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 10 } },
-        y: { stacked: true, beginAtZero: true, grid: { color: "rgba(148,163,184,0.08)" }, ticks: { stepSize: 2, callback: (v) => v + " sa" } },
-      },
-    },
+function hrvWord(row) {
+  const v = row?.hrv_nightly_avg;
+  return AR_HRV_TR[String(row?.hrv_status || "").toUpperCase()] || (v == null ? "Veri yok" : v >= hrvRange(row).low ? "Dengeli"
+    : v >= (state.settings?.hrv_warn_threshold ?? 48) ? "Sınırda" : "Düşük");
+}
+
+function renderLabHrvSlide(latest) {
+  const { low, high } = hrvRange(latest);
+  const v = latest.hrv_nightly_avg != null ? Number(latest.hrv_nightly_avg) : null;
+  const lowUpper = Number(latest.raw_payload?.telemetry_extra?.hrv_baseline?.lowUpper ?? state.settings?.hrv_warn_threshold ?? 48);
+  const box = document.getElementById("lab-hrv-corridor");
+  box.hidden = v == null;
+  box.innerHTML = v == null ? "" : renderSegmentedScale({
+    title: `HRV aralığı (${low}–${high} ms)`,
+    currentLabel: `${v} ms · ${hrvWord(latest)}`,
+    value: v,
+    bands: [
+      { label: `Düşük <${lowUpper}`, min: Math.max(25, Math.min(low - 22, v - 8)), max: lowUpper, color: "#ef4444" },
+      { label: `Sınırda`, min: lowUpper, max: low, color: "#f59e0b" },
+      { label: `Dengeli ${low}–${high}`, min: low, max: high, color: "#34c78a" },
+      { label: "Yüksek", min: high, max: Math.max(high + 20, v + 8), color: "#38bdf8" },
+    ],
+    nextTargetText: v < low ? `Dengeli baz (${low} ms) sınırına +${Math.round(low - v)} ms uzaklıkta.` : "Otonom sinir sistemi kişisel denge aralığında.",
   });
 }
 
-window.switchHrvChartMode = function (mode, btn) {
-  state.hrvChartMode = mode === "trend" ? "trend" : "night";
-  setActiveChipGroup("data-hrv-mode", state.hrvChartMode);
-  renderMeasureDetail();
-};
-
-function renderLabHrvSlide(latest, rows) {
-  const te = latest?.raw_payload?.telemetry_extra || {};
-  const s = state.settings || {};
-  const baseHrv = te.hrv_baseline || {};
-  const lowBand = Number(baseHrv.balancedLow ?? s.base_hrv_min ?? 59);
-  const highBand = Number(baseHrv.balancedUpper ?? s.base_hrv_max ?? 74);
-  const hrvVal = latest.hrv_nightly_avg != null ? Number(latest.hrv_nightly_avg) : null;
-  const weekly7 = latest.hrv_weekly_avg ?? computeAvg(rows.slice(0, 7).map((d) => d.hrv_nightly_avg));
-  const hrvStatusMap = { BALANCED: "Dengeli", UNBALANCED: "Dengesiz", LOW: "Düşük", POOR: "Zayıf" };
-  const hrvRaw = String(latest.hrv_status || "").toUpperCase();
-  const hrvStatusTr = hrvStatusMap[hrvRaw] || (hrvVal == null ? "Veri yok" : hrvVal >= lowBand ? "Dengeli" : "Sınırda");
-
-  const peakBadge = document.getElementById("hrv-peak-badge");
-  if (peakBadge) {
-    peakBadge.textContent = `5-Dk Tepe: ${te.hrv_5min_high ?? "--"} ms · ${hrvStatusTr}`;
-    peakBadge.className = `badge ${hrvStatusTr === "Dengeli" ? "badge-ok" : "badge-warn"}`;
-  }
-
-  const kpisEl = document.getElementById("lab-hrv-kpis");
-  if (kpisEl) {
-    kpisEl.innerHTML = renderMiniKpiBoxes([
-      {
-        label: "Seçili gece",
-        val: hrvVal != null ? `${hrvVal} ms` : "--",
-        sub: hrvStatusTr,
-        color: "#34c78a",
-      },
-      {
-        label: "7G Ort",
-        val: weekly7 != null ? `${Math.round(Number(weekly7))} ms` : "--",
-        sub: hrvVal != null && weekly7 != null ? `Fark ${hrvVal - Math.round(Number(weekly7)) >= 0 ? "+" : ""}${Math.round(hrvVal - Number(weekly7))} ms` : "Haftalık denge",
-        color: "#38bdf8",
-      },
-      {
-        label: "5-Dk Tepe",
-        val: te.hrv_5min_high != null ? `${te.hrv_5min_high} ms` : "--",
-        sub: baseHrv.balancedLow != null && baseHrv.balancedUpper != null ? "Cihaz bazı" : "Referans aralığı",
-        color: "#a78bfa",
-      },
-    ]);
-  }
-
-  const corrEl = document.getElementById("lab-hrv-corridor");
-  if (corrEl) {
-    const minScale = Math.max(25, Math.min(lowBand - 22, hrvVal != null ? hrvVal - 8 : lowBand - 20));
-    const maxScale = Math.max(highBand + 20, hrvVal != null ? hrvVal + 8 : highBand + 20);
-    const lowUpper = Number(baseHrv.lowUpper ?? s.hrv_warn_threshold ?? 48);
-    corrEl.innerHTML = renderSegmentedScale({
-      title: `HRV aralığı (${lowBand}–${highBand} ms)`,
-      currentLabel: hrvVal != null ? `${hrvVal} ms · ${hrvStatusTr}` : "--",
-      value: hrvVal,
-      bands: [
-        { label: `Düşük <${lowUpper}`, min: minScale, max: lowUpper, color: "#ef4444" },
-        { label: `Sınırda`, min: lowUpper, max: lowBand, color: "#f59e0b" },
-        { label: `Dengeli ${lowBand}–${highBand}`, min: lowBand, max: highBand, color: "#34c78a" },
-        { label: "Yüksek", min: highBand, max: maxScale, color: "#38bdf8" },
-      ],
-      nextTargetText:
-        hrvVal != null && hrvVal < lowBand
-          ? `Dengeli baz (${lowBand} ms) sınırına +${Math.round(lowBand - hrvVal)} ms uzaklıkta.`
-          : "Otonom sinir sistemi kişisel denge aralığında.",
-    });
-  }
-
-  const hasSeries = Array.isArray(te.hrv_readings) && te.hrv_readings.length > 0;
-  document.querySelector('[data-hrv-mode="night"]').disabled = !hasSeries;
-  if (!hasSeries) state.hrvChartMode = "trend";
-  setActiveChipGroup("data-hrv-mode", state.hrvChartMode);
-  if (state.hrvChartMode === "trend") {
-    const last14 = rows.slice(0, 14).reverse();
-    renderLabChart("hrvNight", "hrvNightChart", {
-      type: "line",
-      data: {
-        labels: last14.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
-        datasets: [
-          {
-            label: "Gece HRV (ms)",
-            data: last14.map((d) => d.hrv_nightly_avg),
-            borderColor: "#34c78a",
-            backgroundColor: "rgba(52, 199, 138,0.14)",
-            fill: true,
-            tension: 0.35,
-            pointRadius: 2.5,
-            spanGaps: false,
-          },
-          {
-            label: "7G Ortalama",
-            data: last14.map((d) => d.hrv_weekly_avg),
-            borderColor: "#38bdf8",
-            borderDash: [4, 3],
-            tension: 0.35,
-            pointRadius: 0,
-            spanGaps: false,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12 } } },
-        scales: {
-          x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
-          y: { ticks: { color: "#34c78a" }, grid: { color: "rgba(148,163,184,0.08)" } },
-        },
-      },
-    });
-  } else {
-    const hrvReadings = Array.isArray(te.hrv_readings) ? te.hrv_readings : [];
-    renderLabChart("hrvNight", "hrvNightChart", {
-      type: "line",
-      data: {
-        labels: hrvReadings.map((r) => r.time),
-        datasets: [
-          {
-            label: "5-Dk HRV (ms)",
-            data: hrvReadings.map((r) => r.val),
-            borderColor: "#34c78a",
-            backgroundColor: "rgba(52, 199, 138,0.14)",
-            fill: true,
-            tension: 0.35,
-            pointRadius: 1,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: {
-          x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
-          y: { ticks: { color: "#34c78a" }, grid: { color: "rgba(148,163,184,0.08)" } },
-        },
-      },
-    });
-  }
+function renderLabHrSlide(latest) {
+  const s = state.settings || {}, base = Number(s.base_rhr ?? 46), diff = latest.rhr != null ? Number(latest.rhr) - base : null;
+  setLabRows("lab-hr-kpis", [
+    ["Dinlenik nabız bazın", `${base} bpm`, diff == null ? "" : `Ölçülen ${latest.rhr} bpm, ${diff ? `${Math.abs(diff)} ${diff > 0 ? "üstünde" : "altında"}` : "bazla aynı"}`],
+    ["Uyarı sınırı", `${s.rhr_warn_threshold ?? 51} bpm`, "Dinlenik nabız bu değere çıkınca uyarılırsın"],
+  ]);
 }
-
-window.switchHrChartMode = function (mode, btn) {
-  state.hrChartMode = mode === "rhr14" ? "rhr14" : "intraday";
-  setActiveChipGroup("data-hr-mode", state.hrChartMode);
-  renderMeasureDetail();
-};
-
-function renderLabHrSlide(latest, rows) {
-  const te = latest?.raw_payload?.telemetry_extra || {};
-  const s = state.settings || {};
-  const baseRhr = Number(s.base_rhr ?? 46);
-  const rhrRec = rows.find((d) => d && d.rhr != null) || latest;
-  const rhrDate = rhrRec !== latest ? fmtDateDmy(rhrRec.log_date) + " · " : "";
-  const rhrVal = rhrRec?.rhr != null ? Number(rhrRec.rhr) : null;
-  const rhr7 = te.rhr_7d_avg ?? computeAvg(rows.slice(0, 7).map((d) => d.rhr));
-  // hr_2min: gün başından bu yana 2 dakikalık dilimler, ölçümsüz dilim null. Eski günlerde yalnız seyrek intraday_hr var.
-  const dense = Boolean(te.hr_2min?.length), sparse = te.intraday_hr || [];
-  const minute = (p) => Number(p.time.slice(0, 2)) * 60 + Number(p.time.slice(3));
-  // Seyrek dizi İstanbul saatiyledir: yurt dışındaki gün gece yarısını aşabilir, dakika geri dönmez.
-  const hrPts = dense
-    ? te.hr_2min.flatMap((y, i) => (y == null ? [] : [{ x: i * 2, y }]))
-    : sparse.map((p) => ({ x: minute(sparse[0]) + ((minute(p) - minute(sparse[0]) + 1440) % 1440), y: p.hr }));
-  const hasIntraday = hrPts.length > 0;
-  const intradayBtn = document.querySelector('#measure-content [data-hr-mode="intraday"]');
-  if (intradayBtn) intradayBtn.classList.toggle("hidden", !hasIntraday);
-  if (!hasIntraday && state.hrChartMode === "intraday") {
-    state.hrChartMode = "rhr14";
-  }
-
-  const rhrBadge = document.getElementById("intraday-rhr-badge");
-  if (rhrBadge) {
-    rhrBadge.textContent = `7G Ort: ${rhr7 != null ? Math.round(Number(rhr7)) : "--"} bpm`;
-  }
-
-  const kpisEl = document.getElementById("lab-hr-kpis");
-  if (kpisEl) {
-    const diff = rhrVal != null ? rhrVal - baseRhr : null;
-    kpisEl.innerHTML = renderMiniKpiBoxes([
-      {
-        label: rhrRec.raw_payload?.telemetry_extra?.rhr_estimated ? "Tahmini dinlenik nabız" : "Dinlenik Nabız",
-        val: rhrVal != null ? `${rhrVal} bpm` : "--",
-        sub: rhrDate + (diff != null ? `Baz ${baseRhr} (${diff > 0 ? `+${diff}` : diff})` : `Baz ${baseRhr}`),
-        color: rhrVal != null && rhrVal <= baseRhr + 2 ? "#34c78a" : "#f59e0b",
-      },
-      {
-        label: "7G Ortalama",
-        val: rhr7 != null ? `${Math.round(Number(rhr7))} bpm` : "--",
-        sub: `Uyarı ≥${s.rhr_warn_threshold ?? 51} bpm`,
-        color: "#38bdf8",
-      },
-      {
-        label: "Günlük Min–Maks",
-        val: latest.min_hr != null && latest.max_hr != null ? `${latest.min_hr}–${latest.max_hr}` : "--",
-        sub: "bpm aralık",
-        color: "#f43f5e",
-      },
-    ]);
-  }
-
-  setActiveChipGroup("data-hr-mode", state.hrChartMode);
-  const wide = Boolean(document.querySelector("#measure-content .va-wide"));
-  const dayRange = (d) => (d.min_hr != null && d.max_hr != null ? `Gün içi ${d.min_hr}–${d.max_hr} bpm` : "");
-  if (state.hrChartMode === "rhr14") {
-    const last14 = rows.slice(0, 14).reverse();
-    const minVals = last14.map((d) => d.min_hr).filter((v) => v != null);
-    const maxVals = last14.map((d) => d.max_hr).filter((v) => v != null);
-    const vals = [...last14.map((d) => d.rhr).filter((v) => v != null), ...(hasIntraday ? [] : minVals)];
-    const bounds = computePaddedBounds([...vals, baseRhr], 4, 35, hasIntraday ? 90 : 185);
-    if (!hasIntraday && maxVals.length) {
-      bounds.max = Math.max(bounds.max || 140, Math.max(...maxVals.map(Number)) + 8);
-    }
-    const ds = [
-      {
-        label: "Dinlenik Nabız (bpm)",
-        data: last14.map((d) => d.rhr),
-        borderColor: "#f43f5e",
-        backgroundColor: "rgba(244,63,94,0.12)",
-        fill: hasIntraday,
-        tension: 0.35,
-        pointRadius: 3,
-        spanGaps: true,
-      },
-      {
-        label: `Kişisel Baz (${baseRhr})`,
-        data: last14.map(() => baseRhr),
-        borderColor: "#38bdf8",
-        borderDash: [4, 4],
-        pointRadius: 0,
-      },
-    ];
-    if (!hasIntraday && minVals.length && maxVals.length) {
-      ds.push(
-        {
-          label: "Gün İçi Min",
-          data: last14.map((d) => d.min_hr),
-          borderColor: "rgba(56,189,248,0.65)",
-          borderDash: [2, 3],
-          tension: 0.3,
-          pointRadius: 2,
-          spanGaps: true,
-        },
-        {
-          label: "Gün İçi Maks",
-          data: last14.map((d) => d.max_hr),
-          borderColor: "rgba(212,148,58,0.8)",
-          tension: 0.3,
-          pointRadius: 2,
-          spanGaps: true,
-        }
-      );
-    }
-    renderLabChart("intradayHr", "intradayHrChart", {
-      type: "line",
-      data: {
-        labels: last14.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
-        datasets: ds,
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { labels: { color: "#cbd5e1", boxWidth: 12 } },
-          tooltip: wide ? { callbacks: {
-            title: ([p]) => fmtDateDmy(last14[p.dataIndex].log_date),
-            beforeBody: ([p]) => [last14[p.dataIndex].rhr != null ? last14[p.dataIndex].rhr + " bpm" : "Kayıt yok", "Dinlenik nabız · Kişisel baz " + baseRhr, dayRange(last14[p.dataIndex])],
-            label: () => null,
-          } } : {},
-        },
-        scales: {
-          x: { ticks: { color: "#94a3b8", maxTicksLimit: wide ? 14 : 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
-          y: { ...bounds, ticks: { color: "#f43f5e" }, grid: { color: "rgba(148,163,184,0.08)" } },
-        },
-      },
-    });
-  } else {
-    const clock = (min) => String(min === 1440 ? 24 : Math.floor(min / 60) % 24).padStart(2, "0") + ":" + String(min % 60).padStart(2, "0");
-    const first = hrPts[0].x, last = hrPts.at(-1).x;
-    // Dikte 9 etiketten fazlası sığmaz, eğik yazılır.
-    const step = [15, 30, 60, 120, 180, 240].find((min) => Math.floor(last / min) - Math.floor(first / min) < (wide ? 13 : 8));
-    renderLabChart("intradayHr", "intradayHrChart", {
-      type: "line",
-      data: {
-        datasets: [
-          {
-            label: "Nabız (atım/dk)",
-            data: hrPts,
-            borderColor: "#f43f5e",
-            backgroundColor: "rgba(244,63,94,0.12)",
-            fill: true,
-            tension: 0.3,
-            clip: 6,
-            // Sık noktada çizgi incedir ve 10 dakikadan uzun ölçümsüz aralıkta kesilir.
-            ...(dense && hrPts.length > 1 ? { borderWidth: 1.25, spanGaps: 10 } : { pointRadius: 1 }),
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: { callbacks: {
-            title: ([p]) => (wide ? fmtDateDmy(latest.log_date) + " · " : "") + clock(p.parsed.x),
-            ...(wide && { label: (p) => p.parsed.y + " bpm", afterLabel: () => dayRange(latest) }),
-          } },
-        },
-        scales: {
-          x: {
-            type: "linear",
-            // Sınırlar adımın katıdır, tek ölçümlü günde de etiketler tam saatte kalır.
-            min: Math.floor(first / step) * step,
-            max: (Math.floor(last / step) + 1) * step,
-            ticks: { color: "#94a3b8", stepSize: step, callback: clock },
-            grid: { color: "rgba(148,163,184,0.08)" },
-          },
-          y: { ticks: { color: "#f43f5e" }, grid: { color: "rgba(148,163,184,0.08)" } },
-        },
-      },
-    });
-  }
-}
-
-window.switchBbChartMode = function (mode, btn) {
-  state.bbChartMode = mode === "trend14" ? "trend14" : "intraday";
-  setActiveChipGroup("data-bb-mode", state.bbChartMode);
-  renderMeasureDetail();
-};
 
 function renderBbBreakdown(day) {
   if (!day) return "";
@@ -4973,291 +4441,23 @@ function renderBbBreakdown(day) {
   </div>`;
 }
 
-function renderLabBbSlide(latest, rows) {
-  const te = latest?.raw_payload?.telemetry_extra || {};
-  const bbCur = te.bb_current;
-  const hasBbCur = Number.isFinite(bbCur);
-
-  const bbBadge = document.getElementById("bb-current-badge");
-  if (bbBadge) {
-    bbBadge.textContent = `Kalan: ${hasBbCur ? bbCur+"/100" : "—"} · Uyku ${Number.isFinite(te.bb_during_sleep) ? "+"+te.bb_during_sleep : "—"}`;
-    bbBadge.className = `badge ${hasBbCur && bbCur >= 40 ? "badge-ok" : hasBbCur && bbCur >= 20 ? "badge-warn" : "badge-crit"}`;
-  }
-
-  const hasSeries = Array.isArray(te.bb_series) && te.bb_series.length > 0;
-  document.querySelector('[data-bb-mode="intraday"]').disabled = !hasSeries;
-  if (!hasSeries) state.bbChartMode = "trend14";
-  setActiveChipGroup("data-bb-mode", state.bbChartMode);
-  if (state.bbChartMode === "trend14") {
-    const last14 = rows.slice(0, 14).reverse();
-    renderLabChart("bbIntraday", "bbIntradayChart", {
-      type: "bar",
-      data: {
-        labels: last14.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
-        datasets: [
-          {
-            type: "line",
-            label: "Sabah Maks",
-            order: 0,
-            data: last14.map((d) => (d.body_battery_max != null ? Number(d.body_battery_max) : null)),
-            borderColor: "#38bdf8",
-            backgroundColor: "rgba(56,189,248,0.16)",
-            fill: true,
-            tension: 0.35,
-            pointRadius: 2.5,
-            spanGaps: false,
-          },
-          {
-            type: "bar",
-            label: "Gece Şarjı (+)",
-            order: 1,
-            data: last14.map((d) => (d.body_battery_charged != null ? Number(d.body_battery_charged) : null)),
-            backgroundColor: "rgba(52, 199, 138,0.42)",
-            borderColor: "#34c78a",
-            borderWidth: 1,
-            borderRadius: 5,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12 } } },
-        scales: {
-          x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
-          y: { min: 0, max: 100, ticks: { color: "#38bdf8" }, grid: { color: "rgba(148,163,184,0.08)" } },
-        },
-      },
-    });
-  } else {
-    const bbSeries = Array.isArray(te.bb_series) ? te.bb_series : [];
-    renderLabChart("bbIntraday", "bbIntradayChart", {
-      type: "line",
-      data: {
-        labels: bbSeries.map((p) => p.time),
-        datasets: [
-          {
-            label: "Vital Enerji",
-            data: bbSeries.map((p) => p.bb),
-            borderColor: "#38bdf8",
-            backgroundColor: "rgba(56,189,248,0.16)",
-            fill: true,
-            tension: 0.35,
-            pointRadius: 1.5,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: {
-          x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
-          y: { min: 0, max: 100, ticks: { color: "#38bdf8" }, grid: { color: "rgba(148,163,184,0.08)" } },
-        },
-      },
-    });
-  }
-
-  const bbListEl = document.getElementById("bb-events-list");
-  if (bbListEl) bbListEl.innerHTML = renderBbBreakdown(latest);
-}
-
-window.switchStressChartMode = function (mode, btn) {
-  state.stressChartMode = mode;
-  setActiveChipGroup("data-stress-mode", state.stressChartMode);
-  renderMeasureDetail();
-};
-
-function renderLabStressSlide(latest, rows) {
-  const te = latest?.raw_payload?.telemetry_extra || {};
-  const sbData = te.stress_breakdown || {};
-  const qualTr = translateStressQualifier(sbData.qualifier);
-  const stressVal = latest.stress_avg != null ? Number(latest.stress_avg) : null;
-  const sleepStress = latest.sleep_stress_avg != null ? Number(latest.sleep_stress_avg) : null;
-  const stressStatus = stressVal == null ? "Veri yok" : stressVal <= 25 ? "Düşük" : stressVal <= 50 ? "Orta" : "Yüksek";
-
-  const badge = document.getElementById("lab-stress-badge");
-  if (badge) {
-    badge.textContent = stressVal != null ? `${stressVal}/100 · ${qualTr}` : qualTr;
-    badge.className = `badge mono ${stressVal == null ? "badge-info" : stressVal <= 35 ? "badge-ok" : stressVal <= 55 ? "badge-warn" : "badge-crit"}`;
-  }
-
-  const kpisEl = document.getElementById("lab-stress-kpis");
-  if (kpisEl) {
-    kpisEl.innerHTML = renderMiniKpiBoxes([
-      {
-        label: "Günlük Ort",
-        val: stressVal != null ? `${stressVal} / 100` : "--",
-        sub: stressStatus,
-        color: "#f59e0b",
-      },
-      {
-        label: "Gece Uyku Stresi",
-        val: sleepStress != null ? `${Math.round(sleepStress)} puan` : "--",
-        sub: `Normal <${state.settings?.sleep_stress_threshold ?? 23}`,
-        color: "#38bdf8",
-      },
-      {
-        label: "Maks Stres",
-        val: sbData.max_stress != null ? `${sbData.max_stress}` : "--",
-        sub: qualTr,
-        color: "#ef4444",
-      },
-    ]);
-  }
-
-  const maxLbl = document.getElementById("stress-max-label");
-  if (maxLbl) maxLbl.textContent = `Maks Stres: ${sbData.max_stress ?? "--"} · ${qualTr}`;
-
-  const hasBreakdown = sbData.rest_pct != null;
-  const rPct = Number(sbData.rest_pct || 0);
-  const lPct = Number(sbData.low_pct || 0);
-  const mPct = Number(sbData.med_pct || 0);
-  const hPct = Number(sbData.high_pct || 0);
-  const aPct = Number(sbData.activity_pct || 0);
-  const barEl = document.getElementById("stress-breakdown-bar");
-  if (barEl) {
-    barEl.innerHTML = !hasBreakdown ? "" : `
-      <div style="width:${rPct}%; background:#38bdf8;" title="Dinlenme"></div>
-      <div style="width:${lPct}%; background:#34c78a;" title="Düşük Stres"></div>
-      <div style="width:${mPct}%; background:#f59e0b;" title="Orta Stres"></div>
-      <div style="width:${hPct}%; background:#ef4444;" title="Yüksek Stres"></div>
-      <div style="width:${aPct}%; background:#a78bfa;" title="Aktivite"></div>
-    `;
-  }
-  const legEl = document.getElementById("stress-breakdown-legend");
-  if (legEl) {
-    legEl.innerHTML = !hasBreakdown ? "Bu gün için stres dağılımı yok." : `
-      <span>🔵 Dinlenme %${Math.round(rPct)}</span>
-      <span>🟢 Düşük %${Math.round(lPct)}</span>
-      <span>🟠 Orta %${Math.round(mPct)}</span>
-      <span>🔴 Yüksek %${Math.round(hPct)}</span>
-      <span>🟣 Aktivite %${Math.round(aPct)}</span>
-    `;
-  }
-
-  const stressSeries = Array.isArray(te.stress_series) ? te.stress_series : [];
-  const intradayBtn = document.getElementById("btn-stress-intraday");
-  if (intradayBtn) intradayBtn.classList.toggle("hidden", stressSeries.length === 0);
-  if (stressSeries.length === 0 && state.stressChartMode === "intraday") {
-    state.stressChartMode = "trend14";
-  }
-  setActiveChipGroup("data-stress-mode", state.stressChartMode);
-
-  if (state.stressChartMode === "intraday" && stressSeries.length > 0) {
-    renderLabChart("labStress", "labStressChart", {
-      type: "line",
-      data: {
-        labels: stressSeries.map((p) => p.time),
-        datasets: [
-          {
-            label: "Gün içi stres",
-            data: stressSeries.map((p) => p.stress),
-            borderColor: "#f59e0b",
-            backgroundColor: "rgba(245,158,11,0.16)",
-            fill: true,
-            tension: 0.3,
-            pointRadius: 1,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: {
-          x: { ticks: { color: "#94a3b8", maxTicksLimit: 9 }, grid: { color: "rgba(148,163,184,0.08)" } },
-          y: { min: 0, max: 100, ticks: { color: "#f59e0b" }, grid: { color: "rgba(148,163,184,0.08)" } },
-        },
-      },
-    });
-  } else if (state.stressChartMode === "breakdown7") {
-    const chartDays = rows.slice(0, 7).reverse();
-    const percentages = key => chartDays.map(d => {
-      const pct = d.raw_payload?.telemetry_extra?.stress_breakdown?.[key];
-      return pct == null ? null : Math.round(pct);
-    });
-    renderLabChart("labStress", "labStressChart", {
-      type: "bar",
-      data: {
-        labels: chartDays.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
-        datasets: [
-          {
-            label: "Dinlenme %",
-            data: percentages("rest_pct"),
-            backgroundColor: "rgba(56,189,248,0.82)",
-          },
-          {
-            label: "Düşük %",
-            data: percentages("low_pct"),
-            backgroundColor: "rgba(52, 199, 138,0.82)",
-          },
-          {
-            label: "Orta %",
-            data: percentages("med_pct"),
-            backgroundColor: "rgba(245,158,11,0.85)",
-          },
-          {
-            label: "Yüksek %",
-            data: percentages("high_pct"),
-            backgroundColor: "rgba(239,68,68,0.85)",
-          },
-          {
-            label: "Aktivite %",
-            data: percentages("activity_pct"),
-            backgroundColor: "rgba(167,139,250,0.85)",
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 10 } } },
-        scales: {
-          x: { stacked: true, ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } },
-          y: { stacked: true, min: 0, max: 100, ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } },
-        },
-      },
-    });
-  } else {
-    const last14 = rows.slice(0, 14).reverse();
-    renderLabChart("labStress", "labStressChart", {
-      type: "line",
-      data: {
-        labels: last14.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
-        datasets: [
-          {
-            label: "Günlük Ort Stres",
-            data: last14.map((d) => (d.stress_avg != null ? Number(d.stress_avg) : null)),
-            borderColor: "#f59e0b",
-            backgroundColor: "rgba(245,158,11,0.14)",
-            fill: true,
-            tension: 0.35,
-            pointRadius: 2.5,
-            spanGaps: false,
-          },
-          {
-            label: "Gece Uyku Stresi",
-            data: last14.map((d) => (d.sleep_stress_avg != null ? Number(d.sleep_stress_avg) : null)),
-            borderColor: "#38bdf8",
-            tension: 0.35,
-            pointRadius: 2,
-            spanGaps: false,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12 } } },
-        scales: {
-          x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
-          y: { min: 0, max: 100, ticks: { color: "#f59e0b" }, grid: { color: "rgba(148,163,184,0.08)" } },
-        },
-      },
-    });
-  }
+function renderLabStressSlide(latest) {
+  const shares = (row) => row?.raw_payload?.telemetry_extra?.stress_breakdown || {}, sb = shares(latest), seen = sb.rest_pct != null;
+  const parts = [["Dinlenme", "rest_pct", "--mx-sky"], ["Düşük", "low_pct", "--mx-lime"], ["Orta", "med_pct", "--mx-yellow"],
+    ["Yüksek", "high_pct", "--mx-coral"], ["Aktivite", "activity_pct", "--mx-violet"]];
+  // Dönem görünümünde her günün dağılımı, üstteki grafikteki yerinin altında ayrı sütundur.
+  const { period, end } = document.getElementById("measure-detail").dataset, n = period === "day" ? 1 : Number(period);
+  const days = Array.from({ length: n }, (_, i) => (n === 1 ? latest : state.biometrics.find((r) => r.log_date === shiftIsoDate(end, i + 1 - n))));
+  const bar = document.getElementById("stress-breakdown-bar");
+  bar.hidden = !days.some((row) => shares(row).rest_pct != null);
+  bar.classList.toggle("is-days", n > 1);
+  bar.style.setProperty("--n", n);
+  document.getElementById("stress-max-label").textContent =
+    [sb.max_stress != null && `En yüksek ${sb.max_stress}`, sb.qualifier && translateStressQualifier(sb.qualifier)].filter(Boolean).join(" · ");
+  bar.innerHTML = days.map((row) => `<div${row === latest ? ' class="on"' : ""}>${parts.filter(([, key]) => shares(row)[key] > 0).map(([, key, tone]) =>
+    `<i style="flex-grow:${Number(shares(row)[key])};background:var(${tone})"></i>`).join("")}</div>`).join("");
+  document.getElementById("stress-breakdown-legend").innerHTML = !seen ? "Bu gün için stres dağılımı yok." :
+    parts.map(([name, key, tone]) => `<div><i style="background:var(${tone})"></i>${name}<b>%${Math.round(sb[key] || 0)}</b></div>`).join("");
 }
 
 function renderLabVo2Slide(latest) {
@@ -5719,358 +4919,38 @@ function renderLabFitAgeSlide(latest) {
   });
 }
 
-function renderLabRespSpo2Slide(latest, rows) {
-  const s = state.settings || {};
+function renderLabRespSpo2Slide(latest) {
+  const s = state.settings || {}, wr = latest.raw_payload?.telemetry_extra?.waking_respiration || {};
   const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(s, state.biometrics) || {};
-  const hasResp = caps.respiration !== false;
-  const spo2Rec = latest;
-  const titleEl = document.getElementById("measure-title");
-  const subEl = document.getElementById("lab-resp-sub");
-  if (titleEl) titleEl.textContent = hasResp ? "Solunum Hızı & Pulse Ox (SpO₂)" : "Gece Pulse Ox (SpO₂)";
-  if (subEl) {
-    subEl.textContent = hasResp
-      ? "Gece/gündüz solunum hızı, kan oksijeni ve deri sıcaklığı sapması"
-      : "14 günlük gece kan oksijeni (SpO₂) ortalaması ve en düşük değer";
-  }
-
-  const te = spo2Rec?.raw_payload?.telemetry_extra || {};
-  const wr = te.waking_respiration || {};
-  const spo2Avg = spo2Rec?.spo2_avg != null ? Number(spo2Rec.spo2_avg) : null;
-  const spo2Min = spo2Rec?.spo2_min != null ? Number(spo2Rec.spo2_min) : null;
-  const spo2Warn = Number(s.spo2_warn_threshold ?? 91);
-  const respWarn = Number(s.resp_warn_threshold ?? 18);
-  const spo2Status = spo2Avg == null ? "Veri yok" : spo2Avg >= 94 ? "Normal" : spo2Avg > spo2Warn ? "İyi" : "Dikkat";
-
-  const badge = document.getElementById("lab-resp-badge");
-  if (badge) {
-    badge.textContent = spo2Avg != null ? `SpO₂ %${Math.round(spo2Avg)} · ${spo2Status}` : spo2Status;
-    badge.className = `badge mono ${spo2Status === "Normal" || spo2Status === "İyi" ? "badge-ok" : "badge-warn"}`;
-  }
-
-  const kpisEl = document.getElementById("lab-resp-kpis");
-  if (kpisEl) {
-    const boxes = [
-      {
-        label: "Ort SpO₂ (Oksijen)",
-        val: spo2Avg != null ? `%${Math.round(spo2Avg)}` : "--",
-        sub: spo2Status,
-        color: "#06b6d4",
-      },
-      {
-        label: "En Düşük SpO₂",
-        val: spo2Min != null ? `%${Math.round(spo2Min)}` : "--",
-        sub: `Eşik >%${spo2Warn}`,
-        color: spo2Min != null && spo2Min <= spo2Warn ? "#f59e0b" : "#38bdf8",
-      },
-    ];
-    if (hasResp) {
-      boxes.push(
-        {
-          label: "Gece Solunumu",
-          val: spo2Rec?.sleep_respiration_avg != null ? `${String(spo2Rec.sleep_respiration_avg).replace(".", ",")} dk⁻¹` : "--",
-          sub: `Normal <${respWarn} nefes/dk`,
-          color: "#34c78a",
-        },
-        {
-          label: "Gündüz Solunumu",
-          val: wr.avg != null ? `${wr.avg} nefes/dk` : "--",
-          sub: wr.min != null && wr.max != null ? `Aralık ${wr.min}–${wr.max} · Son ${wr.latest ?? "--"}` : "Gün içi ölçüm",
-          color: "#a78bfa",
-        }
-      );
-    }
-    kpisEl.innerHTML = renderMiniKpiBoxes(boxes);
-  }
-
-  const tempEl = document.getElementById("lab-resp-temp-note");
-  if (tempEl) {
-    if (caps.skin_temp !== false && latest.skin_temp_deviation != null) {
-      const tv = Number(latest.skin_temp_deviation);
-      tempEl.textContent = `🌡️ Gece Deri Sıcaklığı Sapması: ${tv >= 0 ? "+" : ""}${String(tv).replace(".", ",")}°C`;
-      tempEl.classList.remove("hidden");
-    } else {
-      tempEl.textContent = "";
-      tempEl.classList.add("hidden");
-    }
-  }
-
-  const last14 = rows.slice(0, 14).reverse();
-  const datasets = [
-    {
-      label: "Ort SpO₂ (%)",
-      data: last14.map((d) => (d.spo2_avg != null ? Number(d.spo2_avg) : null)),
-      borderColor: "#06b6d4",
-      backgroundColor: "rgba(6,182,212,0.14)",
-      fill: true,
-      tension: 0.35,
-      pointRadius: 2.5,
-      spanGaps: false,
-      yAxisID: "y",
-    },
-  ];
-  if (hasResp) {
-    datasets.push({
-      label: "Gece Solunum (dk⁻¹)",
-      data: last14.map((d) => (d.sleep_respiration_avg != null ? Number(d.sleep_respiration_avg) : null)),
-      borderColor: "#a78bfa",
-      tension: 0.35,
-      pointRadius: 2.5,
-      spanGaps: false,
-      yAxisID: "y1",
-    });
-  } else {
-    datasets.push(
-      {
-        label: "En Düşük SpO₂ (%)",
-        data: last14.map((d) => (d.spo2_min != null ? Number(d.spo2_min) : null)),
-        borderColor: "#d4943a",
-        borderDash: [3, 3],
-        tension: 0.3,
-        pointRadius: 2.5,
-        spanGaps: false,
-        yAxisID: "y",
-      },
-      {
-        label: `Uyarı Eşiği (%${spo2Warn})`,
-        data: last14.map(() => spo2Warn),
-        borderColor: "rgba(204,88,76,0.5)",
-        borderDash: [4, 4],
-        pointRadius: 0,
-        borderWidth: 1,
-        yAxisID: "y",
-      }
-    );
-  }
-  renderLabChart("labRespSpo2", "labRespSpo2Chart", {
-    type: "line",
-    data: {
-      labels: last14.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
-      datasets,
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12 } } },
-      scales: {
-        x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
-        y: { position: "left", min: 85, max: 100, ticks: { color: "#06b6d4" }, grid: { color: "rgba(148,163,184,0.08)" } },
-        y1: { display: hasResp, position: "right", min: 11, max: 22, ticks: { color: "#a78bfa" }, grid: { drawOnChartArea: false } },
-      },
-    },
-  });
+  const hasResp = caps.respiration !== false, temp = latest.skin_temp_deviation;
+  const resp = document.getElementById("measure-detail").dataset.key === "resp";
+  setLabRows("lab-resp-kpis", [
+    ["Gece SpO₂ ortalaması", resp && latest.spo2_avg != null ? `%${Math.round(latest.spo2_avg)}` : null],
+    ["En düşük SpO₂", latest.spo2_min != null ? `%${Math.round(latest.spo2_min)}` : null, `Eşik >%${s.spo2_warn_threshold ?? 91}`],
+    ["Gece solunumu", !resp && hasResp && latest.sleep_respiration_avg != null ? `${String(latest.sleep_respiration_avg).replace(".", ",")} nefes/dk` : null,
+      `Normal <${s.resp_warn_threshold ?? 18} nefes/dk`],
+    ["Gündüz solunumu", hasResp && wr.avg != null ? `${wr.avg} nefes/dk` : null,
+      wr.min != null && wr.max != null ? `Aralık ${wr.min}–${wr.max} · Son ${wr.latest ?? "--"}` : "Gün içi ölçüm"],
+    ["Cilt sıcaklığı farkı", caps.skin_temp !== false && temp != null ? `${temp >= 0 ? "+" : ""}${String(temp).replace(".", ",")} °C` : null, "Gece ölçümü"],
+  ]);
 }
 
-window.switchMoveDay = function (dayMode, btn) {
-  state.moveDayMode = dayMode === "yesterday" ? "yesterday" : "today";
-  setActiveChipGroup("data-move-day", state.moveDayMode);
-  renderMeasureDetail();
-};
-
-window.switchMoveChartMode = function (mode, btn) {
-  state.moveChartMode = mode === "floors" ? "floors" : "steps";
-  setActiveChipGroup("data-move-chart", state.moveChartMode);
-  renderMeasureDetail();
-};
-
 function renderLabMoveSlide(latest, rows) {
-  const todayRec = latest;
-  const yesterday = shiftIsoDate(latest.log_date || getIstanbulTodayIso(), -1);
-  const yestRec = rows.find(r => r.log_date === yesterday);
-  const live = !latest.log_date || latest.log_date === getIstanbulTodayIso();
-  const todayLabel = live ? "Bugün" : fmtDateDmy(latest.log_date);
-  const prevLabel = live ? "Dün" : fmtDateDmy(yesterday);
-  document.querySelector('#measure-content [data-move-day="today"]').textContent = live ? "Bugün (Anlık)" : todayLabel;
-  if (!yestRec && state.moveDayMode === "yesterday") {
-    state.moveDayMode = "today";
-  }
-  const yestChip = document.querySelector('#measure-content [data-move-day="yesterday"]');
-  if (yestChip) {
-    yestChip.textContent = live ? "Dünün Kapanışı" : prevLabel;
-    yestChip.disabled = !yestRec;
-    yestChip.style.opacity = yestRec ? "" : "0.45";
-  }
-  setActiveChipGroup("data-move-day", state.moveDayMode);
-
-  const rec = state.moveDayMode === "yesterday" && yestRec ? yestRec : todayRec;
-  const te = rec?.raw_payload?.telemetry_extra || {};
-  const met = te.metabolism || {};
-  const fl = te.floors || {};
-
-  const steps = rec.steps == null ? null : Number(rec.steps);
-  const stepGoal = live && rec === todayRec ? getUserGoals().steps : getUserGoals().stepsBase;
-  const stepPct = Math.round((steps / stepGoal) * 100);
-  const remSteps = Math.max(0, stepGoal - steps);
-  const activeKcal = rec.active_kilocalories ?? met.active_kcal ?? null;
-  const totalKcal = met.total_kcal ?? null;
-
-  const badge = document.getElementById("lab-move-badge");
-  if (badge) {
-    badge.textContent = `${rec.log_date ? fmtDateDmy(rec.log_date).slice(0, 5) : "--"} · ${steps == null ? "Adım yok" : "%"+stepPct}`;
-    badge.className = `badge mono ${stepPct >= 100 ? "badge-ok" : "badge-info"}`;
-  }
-
-  const cmpEl = document.getElementById("lab-move-compare");
-  if (cmpEl) {
-    if (yestRec) {
-      const tSteps = todayRec.steps == null ? null : Number(todayRec.steps);
-      const ySteps = yestRec.steps == null ? null : Number(yestRec.steps);
-      const vsPct = tSteps != null && ySteps > 0 ? Math.round((tSteps / ySteps) * 100) : null;
-      const tMet = todayRec.raw_payload?.telemetry_extra?.metabolism || {};
-      const yMet = yestRec.raw_payload?.telemetry_extra?.metabolism || {};
-      const tKcal = arNum(tMet.total_kcal) ?? "--";
-      const yKcal = arNum(yMet.total_kcal) ?? "--";
-      cmpEl.innerHTML = `
-        <span>⚡ ${todayLabel}: <strong class="mono">${tSteps?.toLocaleString("tr-TR") ?? "--"}</strong> adım (${tKcal} kcal)</span>
-        <span>👣 ${prevLabel}: <strong class="mono">${ySteps?.toLocaleString("tr-TR") ?? "--"}</strong> adım (${yKcal} kcal)${vsPct != null ? ` · ${live ? "Dünün" : "Önceki günün"} <strong class="mono">%${vsPct}</strong>'i` : ""}</span>`;
-    } else {
-      cmpEl.innerHTML = `<span>⚡ ${todayLabel}: <strong class="mono">${steps?.toLocaleString("tr-TR") ?? "--"}</strong> adım</span><span>${prevLabel} için kapanış verisi yok.</span>`;
-    }
-  }
-
-  const activeMin = Number(met.active_min || 0);
-  const highActMin = Number(met.highly_active_min || 0);
-  const sedH = met.sedentary_min != null ? (Number(met.sedentary_min) / 60).toFixed(1).replace(".", ",") : "--";
-  const modInt = Number(rec.moderate_intensity_minutes || 0);
-  const vigInt = Number(rec.vigorous_intensity_minutes || 0);
-
-  const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(state.settings || {}, state.biometrics) || {};
-  const hasFloors = caps.floors !== false;
-  const floorsChartChip = document.querySelector('#measure-content [data-move-chart="floors"]');
-  if (floorsChartChip) floorsChartChip.classList.toggle("hidden", !hasFloors);
-  if (!hasFloors && state.moveChartMode === "floors") {
-    state.moveChartMode = "steps";
-  }
-
-  const kpisEl = document.getElementById("lab-move-kpis");
-  if (kpisEl) {
-    kpisEl.innerHTML = renderMiniKpiBoxes([
-      {
-        label: `Adım & ${stepGoal.toLocaleString("tr-TR")} Hedef`,
-        val: steps == null ? "--" : `${steps.toLocaleString("tr-TR")} (%${stepPct})`,
-        sub: steps == null ? "Adım verisi yok" : remSteps > 0 ? `Hedefe ${remSteps.toLocaleString("tr-TR")} adım kaldı` : "Günlük hedef tamamlandı!",
-        color: "#38bdf8",
-      },
-      {
-        label: "Toplam Metabolizma",
-        val: totalKcal != null ? `${Number(totalKcal).toLocaleString("tr-TR")} kcal` : "--",
-        sub: `BMR ${arNum(met.bmr_kcal) ?? "--"} + Aktif ${arNum(activeKcal) ?? "--"} kcal`,
-        color: "#34c78a",
-      },
-      ...(hasFloors
-        ? [
-            {
-              label: "Çıkılan Kat & Rakım",
-              val: `${String(fl.ascended ?? 0).replace(".", ",")} / ${fl.goal ?? 10} Kat`,
-              sub: `İniş ${fl.descended ?? 0} · +${fl.meters_up ?? 0} m · Rakım ${fl.altitude_m ?? "--"} m`.replace(/\./g, ","),
-              color: "#a78bfa",
-            },
-          ]
-        : []),
-      {
-        label: "Hareket & Yoğunluk",
-        val: `${activeMin} dk aktif`,
-        sub: `Çok yoğun ${highActMin} dk · Sedanter ${sedH} sa · Yoğunluk ${modInt}+${vigInt} dk`,
-        color: "#f59e0b",
-      },
-    ]);
-  }
-
-  const last14 = rows.slice(0, 14).reverse();
-  const selDate = rec.log_date;
-  setActiveChipGroup("data-move-chart", state.moveChartMode);
-
-  if (state.moveChartMode === "floors") {
-    renderLabChart("labMove", "labMoveChart", {
-      type: "bar",
-      data: {
-        labels: last14.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
-        datasets: [
-          {
-            type: "line",
-            label: "Tırmanış (m)",
-            order: 0,
-            data: last14.map((d) => {
-              const m = d.raw_payload?.telemetry_extra?.floors?.meters_up ?? null;
-              return m != null ? Number(m) : null;
-            }),
-            borderColor: "#38bdf8",
-            tension: 0.35,
-            pointRadius: 2.5,
-            spanGaps: true,
-            yAxisID: "y1",
-          },
-          {
-            type: "bar",
-            label: "Çıkılan Kat",
-            order: 1,
-            data: last14.map((d) => {
-              const asc = d.raw_payload?.telemetry_extra?.floors?.ascended ?? null;
-              return asc != null ? Number(asc) : null;
-            }),
-            backgroundColor: last14.map((d) => (d.log_date === selDate ? "rgba(52, 199, 138,0.75)" : "rgba(167,139,250,0.52)")),
-            borderColor: last14.map((d) => (d.log_date === selDate ? "#34c78a" : "#a78bfa")),
-            borderWidth: 1,
-            borderRadius: 5,
-            yAxisID: "y",
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12 } } },
-        scales: {
-          x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
-          y: { position: "left", beginAtZero: true, ticks: { color: "#a78bfa" }, grid: { color: "rgba(148,163,184,0.08)" } },
-          y1: { position: "right", beginAtZero: true, ticks: { color: "#38bdf8" }, grid: { drawOnChartArea: false } },
-        },
-      },
-    });
-  } else {
-    renderLabChart("labMove", "labMoveChart", {
-      type: "bar",
-      data: {
-        labels: last14.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
-        datasets: [
-          {
-            type: "line",
-            label: "Aktif kcal",
-            order: 0,
-            data: last14.map((d) => {
-              const k = d.active_kilocalories ?? d.raw_payload?.telemetry_extra?.metabolism?.active_kcal ?? null;
-              return k != null ? Number(k) : null;
-            }),
-            borderColor: "#f97316",
-            tension: 0.35,
-            pointRadius: 2.5,
-            spanGaps: true,
-            yAxisID: "y1",
-          },
-          {
-            type: "bar",
-            label: "Adım",
-            order: 1,
-            data: last14.map((d) => (d.steps != null ? Number(d.steps) : null)),
-            backgroundColor: last14.map((d) => (d.log_date === selDate ? "rgba(52, 199, 138,0.75)" : "rgba(56,189,248,0.4)")),
-            borderColor: last14.map((d) => (d.log_date === selDate ? "#34c78a" : "#38bdf8")),
-            borderWidth: 1,
-            borderRadius: 5,
-            yAxisID: "y",
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12 } } },
-        scales: {
-          x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
-          y: { position: "left", ticks: { color: "#38bdf8" }, grid: { color: "rgba(148,163,184,0.08)" } },
-          y1: { position: "right", ticks: { color: "#f97316" }, grid: { drawOnChartArea: false } },
-        },
-      },
-    });
-  }
+  const te = latest.raw_payload?.telemetry_extra || {}, met = te.metabolism || {}, fl = te.floors || {}, prev = rows[1];
+  const live = latest.log_date === getIstanbulTodayIso(), num = (v, unit) => (v != null ? arNum(v, Number.isInteger(v) ? 0 : 1) + unit : null);
+  const mod = latest.moderate_intensity_minutes, vig = latest.vigorous_intensity_minutes;
+  setLabRows("lab-move-kpis", document.getElementById("measure-detail").dataset.key === "floors" ? [
+    ["İnilen kat", num(fl.descended, "")],
+    ["Rakım", num(fl.altitude_m, " m")],
+  ] : [
+    [live ? "Düne göre" : "Önceki güne göre", latest.steps != null && prev.steps > 0 ? `%${Math.round((latest.steps / prev.steps) * 100)}` : null,
+      `${live ? "Dün" : "Önceki gün"} ${arNum(prev.steps)} adım`],
+    ["Toplam enerji", met.total_kcal != null ? `${arNum(met.total_kcal)} kcal` : null,
+      `Dinlenme ${arNum(met.bmr_kcal) ?? "--"} + hareket ${arNum(latest.active_kilocalories ?? met.active_kcal) ?? "--"} kcal`],
+    ["Çok yoğun hareket", num(met.highly_active_min, " dk")],
+    ["Yoğunluk dakikaları", mod != null || vig != null ? `${(mod || 0) + (vig || 0)} dk` : null, `Orta ${mod || 0} · yüksek ${vig || 0}`],
+    ["Hareketsiz süre", met.sedentary_min != null ? sleepDurShort(met.sedentary_min * 60) : null],
+  ]);
 }
 
 const trendPairs = {
@@ -11835,8 +10715,9 @@ function initCapacitorBackButton() {
       const trace = document.querySelector("#ecg-trace-viewer.open");
       if (trace) return trace.classList.remove("open");
       if (document.querySelector("#ecg-sheet.open")) return window.VitalArcCardio.closeSheet();
-      const standalone = document.querySelector(".va-wide[open]") || document.querySelector("#cardio-detail[open], #measure-detail[open]");
-      if (standalone) return standalone.close();
+      // Üst üste pencerelerde en üstteki kapanır; alttakiler tıklanamadığı için ekranın ortası onu verir.
+      const top = document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest("dialog[open]");
+      if (top?.matches(".va-wide, #cardio-detail, #measure-detail")) return top.close();
       const detail = document.querySelector("#fs-dialog[open], #fr-list[open], #fh-detail[open], #fm-metric[open]");
       const summary = detail?.querySelector(".fm-pulse [data-summary]");
       if (summary) return summary.click();
@@ -12162,7 +11043,7 @@ const vaChartScrubPlugin = {
   },
   beforeDatasetsDraw(chart) {
     // Yatay sütun grafiğinde seçili sütunun arkası aydınlanır.
-    const bar = chart.$vaWide && chart.config.type === "bar" && chart.getActiveElements()[0]?.element;
+    const bar = chart.$vaWide && chart.config.type === "bar" && chart.getDatasetMeta(0).data[chart.getActiveElements()[0]?.index];
     if (!bar) return;
     const { top, bottom } = chart.chartArea;
     chart.ctx.save();
@@ -12202,22 +11083,10 @@ function initChartScrub() {
   window.Chart.register(vaChartScrubPlugin);
 }
 
-// v548 — Nabız, uyku ve tansiyon ayrıntısındaki grafikler yatay da açılır.
+// v548 — Ölçüm ve tansiyon grafikleri yatay da açılır. Dönem düğmeleri ölçüm grafiğiyle birlikte gider.
 function initWideCharts() {
-  const add = window.VitalArcUfuk.addWide;
-  const hr = document.querySelector('#measure-content [data-measure="hr"]');
-  add(hr.querySelector(".lab-card-head-right"), "Yatay nabız grafiği", () => [hr.querySelector(".chart-wrap")], renderMeasureDetail);
-  add(document.getElementById("sleep-week-range").parentNode, "Yatay uyku grafiği", () => {
-    const wrap = document.createElement("div");
-    wrap.className = "chart-wrap";
-    wrap.innerHTML = '<canvas id="sleepNightsChart" role="img" aria-label="Geceye göre derin, REM ve hafif uyku süreleri"></canvas>';
-    return [wrap];
-  }, () => {
-    // Çizim alanı pencereyle gider, sayfa da kapanmış olsa grafik geride kalmasın.
-    state.charts.sleepNights?.destroy();
-    state.charts.sleepNights = null;
-    renderMeasureDetail();
-  });
+  const add = window.VitalArcUfuk.addWide, card = document.getElementById("measure-chart");
+  add(card.querySelector(".mp-head"), "Yatay ölçüm grafiği", () => [card.querySelector(".chart-wrap"), document.getElementById("measure-period")], renderMeasureDetail);
   add(document.getElementById("lab-bp-range"), "Yatay tansiyon grafiği", () => [document.getElementById("labBpChart").parentNode], window.VitalArcCardio.renderBpSlide);
 }
 

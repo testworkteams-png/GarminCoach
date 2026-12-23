@@ -692,7 +692,7 @@ window.VitalArcUfuk = (() => {
 
   // v439 — Mobil hareket katmanı: swipe-to-dismiss, kayan sekme hapı ve alt-sekme girişi.
   const SHEET_DIALOG_IDS = ["fs-dialog", "fh-detail", "fr-list", "fresh-week-detail", "cardio-detail", "measure-detail", "va-confirm"];
-  const SEG_BAR_SELECTOR = "#wk-sub-nav, #health-sub-nav, #body-sub-nav, #tab-weekly .report-mode-tabs, .bps-period, #fh-detail .fh-tabs, #tab-admin .adm-tabs, #wd-seg";
+  const SEG_BAR_SELECTOR = "#wk-sub-nav, #health-sub-nav, #body-sub-nav, #tab-weekly .report-mode-tabs, .bps-period, #fh-detail .fh-tabs, #tab-admin .adm-tabs, #wd-seg, #measure-period";
   const NO_SWIPE_SELECTOR = "input, textarea, select, canvas, [data-no-swipe], .hourly-rail, .fs-picks, .med-preset-strip, .lab-cat-strip, .adm-tabs";
   let motionBound = false;
   let segObserver = null;
@@ -858,8 +858,8 @@ window.VitalArcUfuk = (() => {
     const box = document.createElement("dialog"), turn = document.createElement("div");
     const home = nodes[0].parentNode;
     const marks = nodes.map(node => {
-      const mark = document.createElement("div"), { width, height, margin } = getComputedStyle(node);
-      Object.assign(mark.style, { width, height, margin });
+      const mark = document.createElement("div"), { display, width, height, margin } = getComputedStyle(node);
+      Object.assign(mark.style, { display, width, height, margin });
       node.before(mark);
       return mark;
     });

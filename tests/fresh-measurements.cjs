@@ -46,7 +46,7 @@ module.exports = async function (page) {
         if (key==="bb") {
           q("#fm-metric [data-all-charts]").click();
           const breakdown = plot.querySelector(".bb-day");
-          check(q("#measure-detail").open && q("#bb-events-list .bb-day").textContent===breakdown.textContent,"Vital Enerji gün içi dökümü");
+          check(q("#measure-detail").open && q("#measure-day .bb-day").textContent===breakdown.textContent,"Vital Enerji gün içi dökümü");
           q("#measure-detail").close();
           check([...breakdown.querySelectorAll(".bb-totals b")].map(el=>el.textContent).join() === "58/100,+45,−32","Pil ve günlük toplamlar");
           check(breakdown.querySelectorAll(".bb-drain .bb-entry").length===2 && breakdown.textContent.includes("6 puan için") && breakdown.textContent.includes("08:00 · 40 dk"),"Harcama ayrıntısı");
@@ -106,8 +106,9 @@ module.exports = async function (page) {
         if (key==="hr" || key==="today_live") q("#fm-metric [data-all-charts]").click();
         const view = key==="hr_live" ? "hr" : ["floors","steps","today_live"].includes(key) ? "move" : key;
         check(q('#measure-detail[open] [data-measure="'+view+'"]').offsetWidth,key+" analiz");
-        if (view==="hr") check(state.hrChartMode===(key==="hr"?"rhr14":"intraday"),key+" nabız modu");
-        if (view==="move") check(state.moveDayMode===(key==="steps"?"yesterday":"today") && state.moveChartMode===(key==="floors"?"floors":"steps"),key+" hareket modu");
+        const opened = q("#measure-detail").dataset;
+        if (view==="hr") check(opened.key===key && opened.period===(key==="hr"?"7":"day"),key+" nabız dönemi");
+        if (view==="move") check(opened.key===(key==="floors"?"floors":"today_live") && opened.date===(key==="steps"?shiftIsoDate(today,-1):today),key+" hareket günü");
         await closeChart();
       }
       toggleHomeBarsAccordion(false);

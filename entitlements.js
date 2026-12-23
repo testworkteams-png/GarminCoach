@@ -705,7 +705,7 @@
 
     // Plus modülleri
     applyGate("#immunity-radar-card", "immunity_radar");
-    applyGate("#measure-content", "biometrics_lab");
+    applyGate("#measure-lab", "biometrics_lab");
     applyGate("#cardio-content", "biometrics_lab", { title: "Kalp sağlığı ayrıntıları", desc: "Ölçüm geçmişi, grafikler ve kayıt işlemleri" });
     applyGate("#cycle-dashboard-card", "cycle_radar", { compact: true });
     applyGate("#health-panel-cycle", "cycle_radar");

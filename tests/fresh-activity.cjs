@@ -18,8 +18,25 @@ module.exports = async (page, owner) => {
         floors:{ascended:9,meters_up:30},metabolism:{active_min:35,bmr_kcal:1550,active_kcal:350,total_kcal:1900}}}
     }));
     VitalArcPlan.initForUser({plan_tier:"free"},{userId:"free"});
+    const press = period=>q(`#measure-period [data-period="${period}"]`).click();
+    const marks = ()=>[...d.querySelectorAll("#measure-chart .mp-grid b")];
+    const text = id=>q("#measure-"+id).innerText;
+    const step = way=>q(`[data-measure-step="${way}"]`).click();
+    // Temel üyelik: Gün, 7 ve 14 gün, karşılaştırma ve satırlar açık; laboratuvar ayrıntısı ve yatay grafik Plus'ta.
     focusHomeMetric("hr");
     check(q("#measure-content .plan-lock-overlay").offsetWidth && !q("#lab-hr-kpis").offsetWidth,"Üyelik kilidi");
+    check([...q("#measure-period").querySelectorAll("button")].map(b=>b.textContent).join()==="Gün,7 gün,14 gün","Temel dönemler");
+    check(marks().length===7 && text("value")==="55 bpm" && !q("#measure-chart .va-wide-btn").offsetWidth,"Temel 7 gün");
+    press("14");
+    check(marks().length===14 && q("#measure-chart h3").textContent==="Son 14 gün","Temel 14 gün");
+    q('[data-measure-row="pair"]').click();
+    check(q("#measure-pair").offsetWidth && q("#measure-pair").dataset.key==="today_live","Temel karşılaştırma");
+    press("day");
+    check(!q("#measure-chart").offsetWidth && text("day").includes("120 bpm"),"Temel gün: saatli grafik yok, gün bilgisi var");
+    for (const key of ["hr_live","floors"]) {
+      focusHomeMetric(key);
+      check(text("value")===({hr_live:"50–120 bpm",floors:"9 kat"})[key] && !q("#measure-period").offsetWidth && !q("#measure-chart").offsetWidth && q("#measure-content .plan-lock-overlay").offsetWidth,"Temel kilitli "+key);
+    }
     d.close();
     VitalArcPlan.initForUser({plan_tier:"pro"},state.auth);
     renderDashboard();
@@ -32,30 +49,39 @@ module.exports = async (page, owner) => {
     state.activities=[{activity_name:"Örnek",activity_type:"running",distance_meters:6000,duration_seconds:1800,avg_hr:125,start_time_local:today+"T10:00:00"}];
     const row = key=>[...document.querySelectorAll(".home-bar-row")].find(el=>el.dataset.onClick.includes("'"+key+"'")).click();
     const chart = ()=>Chart.getChart(d.querySelector("[data-measure]:not([hidden]) canvas"));
-    for (const [key,id] of [["hr_live","intradayHrChart"],["steps","labMoveChart"],["floors","labMoveChart"],
+    const measured = ()=>Chart.getChart("measureChart"), flip = ()=>d.querySelector("#measure-chart .va-wide-btn").click();
+    // Pencerenin kapanma olayı sonraki görevde gelir. İçerik ancak o zaman yerine döner.
+    const flat = ()=>new Promise(done=>{ d.querySelector(".va-wide").addEventListener("close",done); flip(); });
+    for (const [key,id] of [["hr_live"],["steps"],["floors"],
       ["vo2","labVo2Chart"],["endurance","labEnduranceChart"],["fitness_age","labFitAgeChart"]]) {
       row(key);
-      check(d.open && chart().canvas.id===id && chart().width>0 && d.scrollWidth<=d.clientWidth+1,key+" grafik ve genişlik");
-      const values = chart().data.datasets[0].data;
+      check(d.open && (id ? chart().canvas.id===id && chart().width>0 : q("#measure-chart").offsetWidth) && d.scrollWidth<=d.clientWidth+1,key+" grafik ve genişlik");
+      const values = id && chart().data.datasets[0].data;
       if (key==="hr_live") {
-        check(values.map(p=>p.x+" "+p.y).join()==="480 70,482 78","Gün içi seri");
-        check(chart().scales.x.ticks.map(t=>t.label).join(" ")==="08:00 08:15","Gün içi saatler");
-        q('[data-hr-mode="rhr14"]').click();
-        check(chart().data.datasets[0].data.length===14 && chart().data.datasets.length>=2,"Dinlenik ve baz");
+        check(measured().width>0 && measured().data.datasets[0].data.map(p=>p.x+" "+p.y).join()==="480 70,482 78","Gün içi seri");
+        check(measured().scales.x.ticks.map(t=>t.label).join(" ")==="08:00 08:15","Gün içi saatler");
+        press("30");
+        check(marks().length===30 && marks().every(m=>m.querySelector("i") && m.querySelector("u")),"Günlük aralık ve dinlenik nabız");
+        flip();
+        check(measured().data.datasets.map(s=>s.label).join()==="Gün aralığı,Dinlenik nabız" && measured().data.datasets[0].data.at(-1).join()==="50,120","Yatay günlük aralık");
+        await flat();
       }
       if (key==="steps") {
-        check(q("#lab-move-badge").textContent.endsWith("%0"),"Dünkü sıfır adım");
-        q('[data-move-day="today"]').click();
-        check(q("#lab-move-kpis").textContent.includes("1.900 kcal"),"Metabolizma");
-        const dayLabels = chart().data.labels, lastDay = state.biometrics[0].log_date;
+        check(text("date")==="Dün" && text("value")==="0" && text("status").startsWith("Hedef %0"),"Dünkü sıfır adım");
+        step(1);
+        check(text("date")==="Bugün" && text("value")==="7.000" && q('[data-measure-step="1"]').disabled,"Dünden bugüne");
+        const moveText = q("#lab-move-kpis").textContent+" "+q("#measure-day").textContent;
+        check(moveText.includes("1.900 kcal") && !/\d{4,} kcal/.test(moveText),"v522 kalori binlik noktalı "+moveText);
+        flip();
+        const dayLabels = measured().data.labels, lastDay = state.biometrics[0].log_date;
         check(dayLabels.at(-1)===lastDay.slice(8,10)+"."+lastDay.slice(5,7) && dayLabels.every(l=>/^\d{2}\.\d{2}$/.test(l)),"v523 grafik tarihi gün.ay "+dayLabels.at(-1));
-        const moveText = q("#lab-move-compare").textContent + " " + q("#lab-move-kpis").textContent;
-        check(moveText.includes("(1.900 kcal)") && !/\d{4,} kcal|BMR \d{4}/.test(moveText),"v522 kalori binlik noktalı "+moveText);
+        check(measured().data.datasets[1].label==="Aktif enerji (kcal)" && measured().data.datasets[1].data.at(-1)===350,"Adım ve kalori");
+        await flat();
       }
       if (key==="floors") {
-        check(values.length===14 && values[0]===30,"Kat ve tırmanış");
-        q('[data-move-chart="steps"]').click();
-        check(q('[data-move-chart="steps"]').classList.contains("active"),"Adım ve kalori");
+        check(marks().length===7 && text("value")==="9 kat" && text("day").includes("30 m"),"Kat ve tırmanış "+[marks().length,text("value"),text("day")].join(" | "));
+        q('[data-measure-row="pair"]').click();
+        check(q("#measure-pair").offsetWidth && q("#measure-pair").dataset.key==="today_live","Kat ve adım yan yana");
       }
       if (key==="vo2" || key==="endurance" || key==="fitness_age") {
         check(values.length===30 && d.querySelector("[data-measure]:not([hidden]) .lab-kpi-grid").innerText.trim(),"Kondisyon "+key);
@@ -74,10 +100,10 @@ module.exports = async (page, owner) => {
       q("#fm-metric [data-all-charts]").click();
       check(d.open && d.dataset.date===shiftIsoDate(today,-2),"Grafikten tarih "+key);
       if (key==="hr") {
-        check(chart().data.datasets[0].data.at(-1)===57,"Seçili gün dinlenik");
-        q('[data-hr-mode="intraday"]').click();
-        check(chart().data.datasets[0].data[0].y===72,"Seçili gün nabız");
-      } else check(q("#lab-move-kpis").innerText.includes("7.002"),"Seçili gün adım");
+        check(text("value")==="57 bpm","Seçili gün dinlenik");
+        press("day");
+        check(measured().data.datasets[0].data[0].y===72,"Seçili gün nabız");
+      } else check(text("value")==="7.002","Seçili gün adım");
       events.backButton();
       check(q("#fm-metric").open && slider.value==="4","Haftaya dönüş");
       events.backButton();
@@ -134,18 +160,20 @@ module.exports = async (page, owner) => {
       slider.dispatchEvent(new Event("input"));
       q("#fm-metric [data-all-charts]").click();
       check(d.open && d.dataset.date===selected && d.dataset.view===key && d.scrollWidth<=d.clientWidth+1,key+" seçili tarih ve genişlik");
-      if (key==="sleep") {
-        check(q("#lab-sleep-date").innerText===fmtDateDmy(selected),"Seçili gece");
-        q('[data-sleep-nav="1"]').click();
-        check(d.dataset.date===shiftIsoDate(selected,-1),"Önceki gece");
-      } else {
-        if (key==="resp_spo2") check(q("#lab-resp-kpis").innerText.includes("%96"),"Seçili oksijen");
-        else {
-          check(chart().data.datasets[0].data[0]===({hrv:52,bb:78,stress:32})[key],key+" saatli seri");
-          q('[data-'+key+'-mode="'+(key==="hrv"?"trend":"trend14")+'"]').click();
-        }
-        check(chart().data.labels.at(-1)===selected.slice(8,10)+"."+selected.slice(5,7),key+" geçmiş grafiği");
-      }
+      check(text("date").startsWith(Number(selected.slice(8))+" "),key+" seçili gün yazısı "+text("date"));
+      if (key==="resp_spo2") check(text("value")==="%96","Seçili oksijen");
+      else if (key!=="sleep") check(measured().data.datasets[0].data[0].y===({hrv:52,bb:78,stress:32})[key],key+" saatli seri");
+      press("7");
+      const on = ()=>[...d.querySelectorAll("#measure-chart [data-i].on")].map(e=>e.dataset.i).join();
+      check(marks().length===7 && on()==="4,4",key+" geçmiş grafiği "+on());
+      step(-1);
+      check(d.dataset.date===shiftIsoDate(selected,-1) && on()==="3,3",key+" önceki gün");
+      const slide = q("#measure-chart input");
+      slide.value = "0";
+      slide.dispatchEvent(new Event("input"));
+      check(d.dataset.date===shiftIsoDate(today,-6) && on()==="0,0" && text("date").startsWith(Number(d.dataset.date.slice(8))+" "),key+" parmakla gün seçimi");
+      step(-1);
+      check(d.dataset.date===shiftIsoDate(today,-7) && marks().length===7 && on()==="6,6",key+" aralık bir dönem kayar");
       events.backButton();
       check(q("#fm-metric").open && slider.value==="4",key+" haftaya dönüş");
       events.backButton();
@@ -163,29 +191,40 @@ module.exports = async (page, owner) => {
     }
     delete state.biometrics[2].spo2_avg;
     openMeasureDetail("resp_spo2",selected);
-    check(!q("#lab-resp-kpis").innerText.includes("%95"),"Başka gecenin oksijeni gösterilmedi");
+    check(text("value")==="—" && text("status").includes("bulunamadı") && marks().length===6 && !q("#lab-resp-kpis").innerText.includes("%95"),"Başka gecenin oksijeni gösterilmedi");
     d.close();
     const past = state.biometrics[2];
     delete past.raw_payload.telemetry_extra.hrv_readings;
     openMeasureDetail("hrv",selected);
-    check(q('[data-hrv-mode="night"]').disabled && state.hrvChartMode==="trend","Yalnız HRV ortalaması");
+    check(text("value")==="62 ms" && !q("#measure-chart").offsetWidth,"Yalnız HRV ortalaması");
+    press("7");
+    check(marks().length===7,"HRV dönemi gece ölçümü istemez");
     d.close();
+    state.biometrics[3].raw_payload.telemetry_extra.stress_breakdown={rest_pct:50,low_pct:30,med_pct:15,high_pct:5};
     openMeasureDetail("stress",selected);
-    check(q("#stress-breakdown-legend").innerText.includes("dağılımı yok"),"Eksik stres dağılımı");
-    q('[data-stress-mode="breakdown7"]').click();
-    check(chart().data.datasets[0].data.at(-1)===null,"Eksik stres yüzdesi");
+    check(q("#stress-breakdown-legend").innerText.includes("dağılımı yok") && !q("#stress-breakdown-bar").offsetWidth,"Eksik stres dağılımı");
+    press("7");
+    const shares = [...q("#stress-breakdown-bar").children];
+    check(shares.map(day=>day.children.length).join()==="0,0,0,4,0,0,0" && shares[4].className==="on","7 günlük stres dağılımı, eksik gün boş");
     d.close();
     state.biometrics[3].sleep_seconds=null;
     openMeasureDetail("sleep",selected);
-    check(q("#lab-sleep-week-avg").textContent.includes("6 gece") && q('#lab-sleep-week [aria-label="Kayıt yok"]'),"Eksik geceyi başka günle doldurma");
-    check(q("#sleep-week-range").innerText.startsWith(fmtDateDmy(shiftIsoDate(selected,-6)).slice(0,5)),"Geçmiş uyku aralığı");
+    press("7");
+    check(marks().map(m=>m.dataset.i).join()==="0,1,2,4,5,6" && text("day").includes("/ 6"),"Eksik geceyi başka günle doldurma");
+    openMeasureDetail("sleep",shiftIsoDate(today,-10));
+    press("7");
+    check(d.dataset.end===shiftIsoDate(today,-10) && q("#measure-chart .on").dataset.i==="6","Geçmiş uyku aralığı");
     d.close();
     const previousTheme = document.documentElement.dataset.theme;
     for (const theme of ["classic","weather_sunny"]) {
       document.documentElement.dataset.theme=theme;
       for (const key of ["sleep","hrv","bb","stress","resp_spo2","trend","summary","correlation"]) {
         openMeasureDetail(key);
-        check(d.querySelector("[data-measure]:not([hidden])").offsetWidth && d.scrollWidth<=d.clientWidth+1,theme+" "+key+" dar ekran");
+        check(d.querySelector(key==="bb" ? "#measure-day .bb-day" : "[data-measure]:not([hidden])").offsetWidth && d.scrollWidth<=d.clientWidth+1,theme+" "+key+" dar ekran");
+        if (d.dataset.period) for (const period of ["7","30","90"]) {
+          press(period);
+          check(q("#measure-chart .mp-grid").offsetWidth && d.scrollWidth<=d.clientWidth+1,theme+" "+key+" "+period+" gün dar ekran");
+        }
         d.close();
       }
     }
@@ -222,21 +261,26 @@ module.exports = async (page, owner) => {
     delete extra.intraday_hr;
     extra.rhr_estimated=true;
     focusHomeMetric("hr_live");
-    check(q("#lab-hr-kpis").innerText.includes("Tahmini"),"Tahmini dinlenik");
-    check(state.hrChartMode==="rhr14" && chart().data.datasets.length===4,"Min–maks yedek seri");
+    check(text("status")==="Tahmini dinlenik 55 bpm","Tahmini dinlenik");
+    check(d.dataset.period==="7" && marks().length===6 && marks().every(m=>m.querySelector("i") && m.querySelector("u")),"Saatli ölçüm yokken günlük aralık");
+    press("day");
+    check(!q("#measure-chart").offsetWidth && text("day")==="Bu gün için saatli ölçüm yok.","Saatli ölçüm yok");
+    d.close();
+    focusHomeMetric("hr");
+    check(text("status").includes("tahmini"),"Dinlenik nabız tahmini");
     d.close();
     focusHomeMetric("steps");
-    check(q('[data-move-day="yesterday"]').disabled && state.moveDayMode==="today","Eksik dün");
+    check(text("date")==="Dün" && text("value")==="—" && marks().length===6,"Eksik dün");
     d.close();
     state.settings.device_brand="fitbit";
     state.biometrics.forEach(r=>delete r.raw_payload.telemetry_extra.floors);
     delete state.biometrics[0].steps;
-    focusHomeMetric("floors");
-    check(!q('[data-move-chart="floors"]').offsetWidth && state.moveChartMode==="steps","Kat sensörü yok");
-    check(q("#lab-move-kpis").innerText.includes("Adım verisi yok"),"Eksik adım sıfıra dönüşmedi");
-    d.close();
+    focusHomeMetric("today_live",null);
+    check(!text("day").includes("Kat"),"Kat sensörü yok");
+    openMeasureDetail("today_live",today);
+    check(text("value")==="—" && text("status").includes("bulunamadı") && marks().at(-1).dataset.i==="4","Eksik adım sıfıra dönüşmedi");
     openMeasureDetail("hr",shiftIsoDate(today,-1));
-    check(!d.querySelector("[data-measure]:not([hidden])") && d.innerText.includes("bulunamadı"),"Eksik gün");
+    check(!d.querySelector("[data-measure]:not([hidden])") && text("status").includes("bulunamadı") && marks().length===6 && q("#measure-period").offsetWidth,"Eksik gün");
     d.close();
   });
   console.log("Bağımsız ölçümler, gün seçimi ve ortak analizler geçti.");

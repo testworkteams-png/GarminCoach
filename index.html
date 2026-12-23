@@ -2749,113 +2749,53 @@
   <!-- HIZLI EKLE BOTTOM SHEET (+) -->
   <dialog id="measure-detail" aria-labelledby="measure-title">
     <form method="dialog" class="measure-head">
+      <button type="submit" class="mp-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span id="measure-from">Geri</span></button>
       <h2 id="measure-title"></h2>
-      <button type="submit" class="btn">Kapat</button>
     </form>
     <div id="measure-content">
-      <p id="measure-date" class="card-sub"></p>
+      <div class="mp-period" id="measure-period" role="group" aria-label="Dönem"></div>
+      <div class="mp-read" id="measure-read" aria-live="polite">
+        <p id="measure-date"></p>
+        <span class="mp-step">
+          <button type="button" data-measure-step="-1" aria-label="Önceki gün"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button type="button" data-measure-step="1" aria-label="Sonraki gün"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        </span>
+        <strong id="measure-value"></strong>
+        <p id="measure-side"></p>
+        <p id="measure-status"></p>
+      </div>
+      <div class="hc-perm-host" id="measure-perm" data-hc-perm=""></div>
+      <section class="mp-card" id="measure-chart" hidden>
+        <div class="mp-head"><h3></h3><span></span></div>
+        <div class="mp-plot"><div class="mp-draw"></div><input type="range" min="0" step="1"></div>
+        <div class="mp-legend"></div>
+        <div class="chart-wrap" hidden><canvas id="measureChart" role="img"></canvas></div>
+      </section>
+      <section class="mp-card" id="measure-pair" hidden>
+        <div class="mp-head"><h3></h3><span></span></div>
+        <div class="mp-plot"><div class="mp-draw"></div><input type="range" min="0" step="1"></div>
+        <div class="mp-legend"></div>
+      </section>
+      <div id="measure-day"></div>
+      <div id="measure-lab">
       <section data-measure="sleep" data-title="Uyku" hidden>
-        <div class="hc-perm-host" data-hc-perm="sleep"></div>
-        <div class="lab-sleep-daynav">
-          <button type="button" class="btn btn-sm" data-sleep-nav="1" aria-label="Önceki gece">‹</button>
-          <strong id="lab-sleep-date">--</strong>
-          <button type="button" class="btn btn-sm" data-sleep-nav="-1" aria-label="Sonraki gece">›</button>
-        </div>
-        <div class="sl-night">
-          <div class="sl-dial-wrap" id="lab-sleep-dial"></div>
-          <div class="sl-reg" id="lab-sleep-kpis"></div>
-        </div>
-        <div class="sl-sec"><span>Uyku evreleri</span><b id="lab-sleep-total-label">--</b></div>
-        <div id="lab-sleep-legend"></div>
-        <details class="sl-more" id="lab-sleep-more">
-          <summary>Evre ayrıntısı</summary>
-          <div class="sleep-strip" id="lab-sleep-hypnogram"></div>
-          <div id="lab-sleep-detail"></div>
-        </details>
-        <div class="sl-sec"><span>Son 7 gece</span><b id="sleep-week-range"></b></div>
-        <div id="lab-sleep-week-avg"></div>
-        <div id="lab-sleep-week"></div>
-        <div class="sl-debt" id="lab-sleep-debt-box"></div>
-        <div class="lab-insight-note hidden" id="lab-sleep-insight-box"></div>
+        <div class="mp-card mp-rows" id="lab-sleep-debt-box"></div>
+        <div class="mp-card" id="lab-sleep-detail"></div>
+        <p class="mp-card hidden" id="lab-sleep-insight-box"></p>
       </section>
       <section data-measure="hrv" data-title="Gece HRV" hidden>
-        <div class="card-header">
-          <div>
-            <div class="card-sub">5 dakikalık gece HRV dalgası ve kişisel baz koridoru</div>
-          </div>
-          <div class="lab-card-head-right">
-            <div class="chip-group">
-              <button type="button" class="chip active" data-hrv-mode="night" data-on-click="switchHrvChartMode('night', this)">Gece 5-Dk</button>
-              <button type="button" class="chip" data-hrv-mode="trend" data-on-click="switchHrvChartMode('trend', this)">14G Trend</button>
-            </div>
-            <span class="badge badge-ok" id="hrv-peak-badge">Tepe -- ms</span>
-          </div>
-        </div>
-        <div class="hc-perm-host" data-hc-perm="hrv"></div>
-        <div class="lab-kpi-grid lab-kpi-3" id="lab-hrv-kpis"></div>
-        <div id="lab-hrv-corridor" class="mt-12"></div>
-        <div class="chart-wrap mt-12" style="height:200px;">
-          <canvas id="hrvNightChart"></canvas>
-        </div>
+        <div class="mp-card" id="lab-hrv-corridor"></div>
       </section>
-      <section data-measure="bb" data-title="Vital Enerji" hidden>
-        <div class="card-header">
-          <div>
-            <div class="card-sub">Uykuda şarj, stres kayıpları ve antrenman pil etkisi</div>
-          </div>
-          <div class="lab-card-head-right">
-            <div class="chip-group">
-              <button type="button" class="chip active" data-bb-mode="intraday" data-on-click="switchBbChartMode('intraday', this)">Gün içi</button>
-              <button type="button" class="chip" data-bb-mode="trend14" data-on-click="switchBbChartMode('trend14', this)">14G Trend</button>
-            </div>
-            <span class="badge badge-warn" id="bb-current-badge">--</span>
-          </div>
-        </div>
-        <div class="chart-wrap" style="height:200px;">
-          <canvas id="bbIntradayChart"></canvas>
-        </div>
-        <div class="event-timeline" id="bb-events-list"></div>
-      </section>
+      <section data-measure="bb" data-title="Vital Enerji" hidden></section>
       <section data-measure="stress" data-title="Stres" hidden>
-        <div class="card-header">
-          <div>
-            <div class="card-sub">Gün içi stres dağılımı, 7G dağılım ve 14G gündüz / gece uyku stresi</div>
-          </div>
-          <div class="lab-card-head-right">
-            <div class="chip-group">
-              <button type="button" class="chip active" data-stress-mode="trend14" data-on-click="switchStressChartMode('trend14', this)">14G Gündüz/Gece</button>
-              <button type="button" class="chip" data-stress-mode="breakdown7" data-on-click="switchStressChartMode('breakdown7', this)">7G Dağılım</button>
-              <button type="button" class="chip hidden" id="btn-stress-intraday" data-stress-mode="intraday" data-on-click="switchStressChartMode('intraday', this)">Gün içi</button>
-            </div>
-            <span class="badge badge-warn mono" id="lab-stress-badge">--</span>
-          </div>
-        </div>
-        <div class="lab-kpi-grid lab-kpi-3" id="lab-stress-kpis"></div>
-        <div class="sleep-strip-wrap">
-          <div class="bar-row-head">
-            <span>Gün İçi Stres &amp; Dinlenme Dağılımı</span>
-            <strong class="mono" id="stress-max-label">Maks --</strong>
-          </div>
+        <div class="mp-card">
+          <div class="mp-head"><h3>Gün içi dağılım</h3><span id="stress-max-label"></span></div>
           <div class="stress-bar" id="stress-breakdown-bar"></div>
-          <div class="sleep-legend" id="stress-breakdown-legend"></div>
-        </div>
-        <div class="chart-wrap mt-12" style="height:190px;">
-          <canvas id="labStressChart"></canvas>
+          <div class="sl-legend" id="stress-breakdown-legend"></div>
         </div>
       </section>
       <section data-measure="resp_spo2" data-title="Solunum ve SpO₂" hidden>
-        <div class="card-header">
-          <div>
-            <div class="card-sub" id="lab-resp-sub">Gece/gündüz solunum hızı, kan oksijeni ve deri sıcaklığı sapması</div>
-          </div>
-          <span class="badge badge-ok mono" id="lab-resp-badge">--</span>
-        </div>
-        <div class="hc-perm-host" data-hc-perm="spo2,respiration,skin_temp"></div>
-        <div class="lab-kpi-grid lab-kpi-2" id="lab-resp-kpis"></div>
-        <div class="lab-insight-note hidden" id="lab-resp-temp-note"></div>
-        <div class="chart-wrap mt-12" style="height:190px;">
-          <canvas id="labRespSpo2Chart"></canvas>
-        </div>
+        <div class="mp-card mp-rows" id="lab-resp-kpis"></div>
       </section>
       <section data-measure="trend" data-title="Trend Lab" hidden>
         <div class="card-header">
@@ -2880,53 +2820,13 @@
       <section data-measure="correlation" data-title="Vücut Tepkileri" hidden>
         <div id="correlation-matrix-grid"></div>
       </section>
-      <section data-measure="hr" data-title="Canlı Nabız &amp; Dinlenik Nabız" hidden>
-        <div class="card-header">
-          <div>
-            <div class="card-sub">2 dakikalık gün içi nabız eğrisi ve 14G dinlenik nabız takibi</div>
-          </div>
-          <div class="lab-card-head-right">
-            <div class="chip-group">
-              <button type="button" class="chip active" data-hr-mode="intraday" data-on-click="switchHrChartMode('intraday', this)">Canlı 2-Dk</button>
-              <button type="button" class="chip" data-hr-mode="rhr14" data-on-click="switchHrChartMode('rhr14', this)">14G RHR</button>
-            </div>
-            <span class="badge badge-info" id="intraday-rhr-badge">7G RHR: --</span>
-          </div>
-        </div>
-        <div class="hc-perm-host" data-hc-perm="heart_rate,resting_hr"></div>
-        <div class="lab-kpi-grid lab-kpi-3" id="lab-hr-kpis"></div>
-        <div class="chart-wrap mt-12" style="height:215px;">
-          <canvas id="intradayHrChart"></canvas>
-        </div>
+      <section data-measure="hr" data-title="Dinlenik Nabız" hidden>
+        <div class="mp-card mp-rows" id="lab-hr-kpis"></div>
       </section>
-      <section data-measure="move" data-title="Günlük Hareket &amp; Metabolizma" hidden>
-        <div class="card-header">
-          <div>
-            <div class="card-sub">Adım, BMR + aktif kalori, çıkılan kat, rakım ve aktif/sedanter süre</div>
-          </div>
-          <div class="lab-card-head-right">
-            <div class="chip-group">
-              <button type="button" class="chip active" data-move-day="today" data-on-click="switchMoveDay('today', this)">Bugün (Anlık)</button>
-              <button type="button" class="chip" data-move-day="yesterday" data-on-click="switchMoveDay('yesterday', this)">Dünün Kapanışı</button>
-            </div>
-            <span class="badge badge-info mono" id="lab-move-badge">--</span>
-          </div>
-        </div>
-        <div class="hc-perm-host" data-hc-perm="steps"></div>
-        <div class="lab-compare-strip" id="lab-move-compare"></div>
-        <div class="lab-kpi-grid lab-kpi-2 mt-12" id="lab-move-kpis"></div>
-        <div class="lab-subbar mt-12">
-          <span class="card-sub" style="font-weight:600;">14 Günlük Grafik</span>
-          <div class="chip-group">
-            <button type="button" class="chip active" data-move-chart="steps" data-on-click="switchMoveChartMode('steps', this)">Adım &amp; Kalori</button>
-            <button type="button" class="chip" data-move-chart="floors" data-on-click="switchMoveChartMode('floors', this)">Kat &amp; Tırmanış</button>
-          </div>
-        </div>
-        <div class="chart-wrap mt-12" style="height:195px;">
-          <canvas id="labMoveChart"></canvas>
-        </div>
+      <section data-measure="move" data-title="Adım" hidden>
+        <div class="mp-card mp-rows" id="lab-move-kpis"></div>
       </section>
-      <section data-measure="vo2" data-title="VO₂ Maks &amp; Aerobik Kapasite" hidden>
+      <section data-measure="vo2" data-title="VO₂ Maks" hidden>
         <div class="card-header">
           <div>
             <div class="card-sub">Saat aynı VO₂ Maks tahminini sonraki günlere taşıyabilir.</div>
@@ -2940,7 +2840,7 @@
           <canvas id="labVo2Chart"></canvas>
         </div>
       </section>
-      <section data-measure="endurance" data-title="Dayanıklılık Puanı &amp; Yük Kapasitesi" hidden>
+      <section data-measure="endurance" data-title="Dayanıklılık Puanı" hidden>
         <div class="card-header">
           <div>
             <div class="card-sub">Son 14 günün antrenmanları ve spor türlerinin katkısı</div>
@@ -2954,7 +2854,7 @@
           <canvas id="labEnduranceChart"></canvas>
         </div>
       </section>
-      <section data-measure="fitness_age" data-title="Sağlık Yaşı &amp; Gençleşme Potansiyeli" hidden>
+      <section data-measure="fitness_age" data-title="Sağlık Yaşı" hidden>
         <div class="card-header">
           <div>
             <div class="card-sub">Gerçek yaş kıyası, ulaşılabilir hedef yaş ve etkileyen faktörler</div>
@@ -2967,6 +2867,8 @@
           <canvas id="labFitAgeChart"></canvas>
         </div>
       </section>
+      </div>
+      <div class="mp-card mp-rows" id="measure-rows"></div>
     </div>
   </dialog>
 

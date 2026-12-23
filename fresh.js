@@ -341,7 +341,7 @@ window.VitalArcFresh = (() => {
     const {segs,t0,T} = night;
     const stages = ["Uyanık","Hafif","Derin","REM"];
     const order = [0,3,1,2];
-    const colors = ["var(--ufuk-energy,var(--f-lvl-3))","var(--phase1)","var(--phase0)","var(--phase2)"];
+    const colors = ["var(--sl-awake)","var(--sl-light)","var(--sl-deep)","var(--sl-rem)"];
     const time = sec => sleepClock(t0+sec*1000);
     const pct = sec => 100*sec/T;
     const center = code => order.indexOf(code)*32+16;
@@ -381,7 +381,7 @@ window.VitalArcFresh = (() => {
     const extra = r.raw_payload?.telemetry_extra || {};
     const parts = [];
     const add = (label,v,unit="") => {
-      if (Number.isFinite(v)) parts.push(label+" "+(unit==="time" ? (v===0?"0 dk":fmtSleepHoursCompact(v)) : arNum(v,Number.isInteger(v)?0:1)+unit));
+      if (Number.isFinite(v)) parts.push(label+" "+(unit==="time" ? (v===0?"0 dk":fmtSleepHoursCompact(v)) : unit==="%" ? "%"+Math.round(v) : arNum(v,Number.isInteger(v)?0:1)+unit));
     };
     if (k==="sleep") {
       add("Puan",r.sleep_score);
@@ -841,6 +841,465 @@ window.VitalArcFresh = (() => {
     return svg(stretch(waves) + `<circle cx="${at(last / 6)}" cy="${y(values[last]).toFixed(1)}" r="3.2"/>`);
   }
 
+  // v553 — Ölçüm ekranı: üstte seçili günün değeri, altında dönem grafiği ve o günün ayrıntısı.
+  // Ölçüm, dönem, gün ve aralık sonu sheet.dataset'te durur; bunları açılış ve kullanıcı değiştirir, çizim değiştirmez.
+  const sheet = document.getElementById("measure-detail");
+  const part = id => document.getElementById("measure-"+id);
+  const measures = {
+    sleep:{name:"Uyku",kind:"bars",day:true,night:true,pair:"hrv",perm:"sleep"},
+    hrv:{name:"Gece HRV",kind:"line",unit:" ms",day:true,night:true,pair:"hr",perm:"hrv"},
+    hr:{name:"Dinlenik Nabız",kind:"line",unit:" bpm",day:true,opens:"7",pair:"hrv",perm:"heart_rate,resting_hr"},
+    hr_live:{name:"Gün İçi Nabız",kind:"range",unit:" bpm",day:true,pair:"stress",perm:"heart_rate,resting_hr"},
+    bb:{name:"Vital Enerji",kind:"range",unit:" / 100",day:true,pair:"stress"},
+    stress:{name:"Stres",kind:"bars",unit:" / 100",day:true,pair:"bb"},
+    resp_spo2:{name:"SpO₂",kind:"range",night:true,pair:"resp",perm:"spo2,respiration,skin_temp"},
+    resp:{name:"Uykuda Solunum",kind:"line",unit:" nefes/dk",night:true,pair:"resp_spo2",perm:"spo2,respiration,skin_temp"},
+    today_live:{name:"Adım",kind:"bars",unit:" adım",pair:"sleep",perm:"steps"},
+    floors:{name:"Çıkılan Kat",kind:"bars",unit:" kat",pair:"today_live"}
+  };
+  const extras = r => r?.raw_payload?.telemetry_extra || {};
+  const rowOf = iso => (state.biometrics || []).find(r=>r.log_date===iso);
+  const dayMonth = iso => AR_DM.format(new Date(iso+"T12:00:00Z"));
+
+  // Bir günün grafikteki yeri: v başlıktaki değer, lo–hi günün aralığı, dot aralığın içindeki işaret.
+  function readMeasure(k,r) {
+    const te = extras(r);
+    if (k==="floors") return {v:te.floors?.ascended};
+    if (k==="hr_live") return Number.isFinite(r?.min_hr) ? {v:r.max_hr,lo:r.min_hr,hi:r.max_hr,dot:r.rhr} : {};
+    const v = graphValue(k,r);
+    if (k==="bb") return {v,lo:te.bb_min ?? r?.body_battery_min,hi:r?.body_battery_max,dot:v};
+    if (k==="resp_spo2") return {v,lo:r?.spo2_min,hi:v,dot:v};
+    return measures[k].kind==="line" ? {v,dot:v} : {v};
+  }
+  function measureText(k,v,lo) {
+    if (!Number.isFinite(v)) return "—";
+    if (k==="sleep") return sleepDurShort(v);
+    if (k==="resp_spo2") return "%"+Math.round(v);
+    return (k==="hr_live" ? lo+"–" : "")+arNum(v,Number.isInteger(v) ? 0 : 1)+measures[k].unit;
+  }
+  function measureMean(k,rows) {
+    const list = rows.map(r=>readMeasure(k,r)).filter(p=>Number.isFinite(p.v));
+    const round = k==="sleep" ? v=>Math.round(v/60)*60 : k==="resp" ? v=>Math.round(v*10)/10 : Math.round;
+    const mean = field => round(list.reduce((sum,p)=>sum+p[field],0)/list.length);
+    return {count:list.length,v:mean("v"),lo:mean("lo")};
+  }
+  function measureBand(k,rows,end) {
+    if (k==="hrv") {
+      const r = rows.filter(r=>Number.isFinite(r?.hrv_nightly_avg)).pop();
+      if (!r) return null;
+      const {low,high,device} = hrvRange(r);
+      return {lo:low,hi:high,from:device ? "saatinden" : "ayarlarından"};
+    }
+    if (!["hr","resp","resp_spo2"].includes(k)) return null;
+    // Son 7 günden önceki 28 günün ortadaki yarısı; dönem değişince değişmez.
+    const past = (state.biometrics || []).filter(r=>r.log_date>=shiftIsoDate(end,-34) && r.log_date<shiftIsoDate(end,-6))
+      .map(r=>graphValue(k,r)).filter(Number.isFinite).sort((a,b)=>a-b);
+    return past.length<7 ? null : {lo:past[Math.floor(past.length/4)],hi:past[Math.ceil(past.length*3/4)-1],from:"önceki 28 gün"};
+  }
+  function measureGoal(k,rows) {
+    const goals = getUserGoals();
+    return k==="sleep" ? goals.sleepH*3600 : k==="today_live" ? goals.stepsBase
+      : k==="floors" ? extras(rows.filter(Boolean).pop()).floors?.goal ?? 10 : undefined;
+  }
+  function measureScale(k,all) {
+    const list = all.filter(Number.isFinite), min = Math.min(...list), max = Math.max(...list);
+    if (k==="sleep") return [0,Math.max(9,Math.ceil(max/3600))*3600];
+    if (k==="bb" || k==="stress") return [0,100];
+    if (k==="resp_spo2") return [Math.min(90,Math.floor((min-1)/2)*2),100];
+    if (measures[k].kind==="bars") {
+      const ten = 10**Math.floor(Math.log10(Math.max(max,1)));
+      return [0,ten*[1,1.2,1.6,2,2.4,3,4,5,6,8,10,12].find(n=>n*ten>=max*1.04)];
+    }
+    const pad = Math.max(k==="resp" ? 1 : 4,(max-min)*(measures[k].kind==="range" ? .08 : .3)), low = Math.max(0,Math.floor(min-pad)), high = Math.ceil(max+pad);
+    return [low,high+(high-low)%2];
+  }
+  // Başlığın alt satırı: durum sözcüğü ve yanındaki kısa bilgi. Sözcükler Bugün'dekiyle aynı kurala bağlıdır.
+  function measureStatus(k,r,v,band,date,day) {
+    if (!Number.isFinite(v)) return ["","Bu gün için ölçüm bulunamadı."];
+    const te = extras(r), s = state.settings || {}, goals = getUserGoals();
+    const off = band && Math.max(band.lo-v,v-band.hi);
+    const own = band && "Kişisel "+(off<=0 ? "aralığında" : off<=(k==="resp" ? .5 : 1) ? "aralığına yakın" : v<band.lo ? "aralığının altında" : "aralığının üstünde");
+    if (k==="sleep") {
+      const part = "hedef %"+Math.round(v/36/goals.sleepH);
+      return r.sleep_score==null ? ["",part] : [sleepWordForScore(r.sleep_score),day ? part : "puan "+r.sleep_score];
+    }
+    if (k==="hrv") return [hrvWord(r),hrvRange(r).low+"–"+hrvRange(r).high+" ms"];
+    if (k==="hr") return [own,[band ? band.lo+"–"+band.hi+" bpm" : "Kişisel aralık için 7 kayıt gerekiyor",te.rhr_estimated && "uyku tabanından tahmini"].filter(Boolean).join(" · ")];
+    if (k==="hr_live") return ["",Number.isFinite(r.rhr) ? (te.rhr_estimated ? "Tahmini dinlenik " : "Dinlenik ")+r.rhr+" bpm" : ""];
+    if (k==="bb") return [v>=60 ? "Yüksek" : v>=30 ? "Orta" : "Düşük",
+      !Number.isFinite(te.bb_current) ? "günün en yükseği" : te.bb_during_sleep>0 ? "uykuda "+te.bb_during_sleep+" puan doldu" : ""];
+    if (k==="stress") return [v<=25 ? "Düşük" : v<=50 ? "Orta" : "Yüksek",r.sleep_stress_avg==null ? "" : "gece "+Math.round(r.sleep_stress_avg)];
+    if (k==="resp_spo2") return [v>=94 ? "Normal" : v>(s.spo2_warn_threshold ?? 91) ? "İyi" : "Dikkat",r.spo2_min==null ? "" : "en düşük %"+Math.round(r.spo2_min)];
+    if (k==="resp") return band ? [own,arNum(band.lo,1)+"–"+arNum(band.hi,1)+" nefes/dk"] : [v<(s.resp_warn_threshold ?? 18) ? "Normal" : "Yüksek",""];
+    const today = k==="today_live" && date===getIstanbulTodayIso();
+    const goal = k==="floors" ? te.floors?.goal ?? 10 : today ? goals.steps : goals.stepsBase;
+    return [(today && goals.recovery ? "Toparlanma hedefi" : "Hedef")+" %"+Math.round(100*v/goal),v<goal ? measureText(k,goal-v)+" kaldı" : "tamamlandı"];
+  }
+  function measureSource(k,r) {
+    const te = extras(r), field = {today_live:"steps",hr:"rhr",hr_live:"rhr",resp_spo2:"spo2",resp:"respiration"}[k] || k;
+    const list = te.field_sources?.[field]?.s || [k==="today_live" && te.steps_sources?.used || te.source_app || r?.raw_payload?.source_app];
+    return [...new Set(list.filter(Boolean).map(s=>s==="all" ? "Health Connect" : activitySourceLabel(s)))].join(" + ") || "Belirtilmemiş";
+  }
+  const whole = text => text.replace(/ /g,"\u00a0");  // satır sonunda bölünmez
+  function dayName(iso,night) {
+    const today = getIstanbulTodayIso();
+    if (iso===today) return night ? "Dün gece" : "Bugün";
+    if (iso===shiftIsoDate(today,-1)) return night ? "Önceki gece" : "Dün";
+    return new Date(iso+"T12:00:00").toLocaleDateString("tr-TR",{day:"numeric",month:"long",weekday:"long",...(iso.slice(0,4)!==today.slice(0,4) && {year:"numeric"})});
+  }
+  const statsHtml = list => list.length ? `<div class="mp-card ${list.length>1 ? "mp-stats" : "mp-rows"}">${list.map(([label,value,note])=>
+    `<div><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ""}</div>`).join("")}</div>` : "";
+
+  // Dönem görünümünün üç bilgisi: dönemin uçları ve seçili günün bir ayrıntısı.
+  function periodFacts(k,rows,dates,date) {
+    const r = rowOf(date), te = extras(r), today = getIstanbulTodayIso();
+    const note = date===today ? "bugün" : date===shiftIsoDate(today,-1) ? "dün" : dayMonth(date);
+    const num = (v,unit="") => Number.isFinite(v) ? arNum(v,Number.isInteger(v) ? 0 : 1)+unit : "—";
+    if (k==="today_live") return [
+      ...(GarminProfile.resolveEffectiveCapabilities(state.settings || {},state.biometrics).floors===false ? []
+        : [["Kat",Number.isFinite(te.floors?.ascended) ? num(te.floors.ascended)+" / "+(te.floors.goal ?? 10) : "—",note]]),
+      ["Aktif enerji",num(r?.active_kilocalories ?? te.metabolism?.active_kcal," kcal"),Number.isFinite(te.metabolism?.total_kcal) ? "toplam "+arNum(te.metabolism.total_kcal) : note],
+      ["Hareket",num(te.metabolism?.active_min," dk"),note]
+    ];
+    const points = rows.map((r,i)=>({...readMeasure(k,r),date:dates[i]})).filter(p=>Number.isFinite(p.v));
+    if (!points.length) return [];
+    const low = p => Number.isFinite(p.lo) ? p.lo : p.v, high = p => Number.isFinite(p.hi) ? p.hi : p.v;
+    const least = points.reduce((a,p)=>low(p)<low(a) ? p : a), most = points.reduce((a,p)=>high(p)>high(a) ? p : a);
+    const when = iso => dates.length===7 ? new Date(iso+"T12:00:00").toLocaleDateString("tr-TR",{weekday:"long"}) : dayMonth(iso);
+    const text = v => k==="resp" ? num(v) : measureText(k==="hr_live" ? "hr" : k,v);
+    const ends = [[k==="sleep" ? "En kısa" : "En düşük",text(low(least)),when(least.date)],[k==="sleep" ? "En uzun" : "En yüksek",text(high(most)),when(most.date)]];
+    const goal = getUserGoals().sleepH*3600;
+    return [...ends,{
+      sleep:["Hedef tutan",points.filter(p=>p.v>=goal).length+" / "+points.length,"gece"],
+      hrv:["5 dk tepe",num(te.hrv_5min_high," ms"),note],
+      hr:["Gün içi",Number.isFinite(r?.min_hr) && Number.isFinite(r.max_hr) ? r.min_hr+" – "+r.max_hr : "—",note],
+      hr_live:["Dinlenik",num(r?.rhr," bpm"),note],
+      bb:["Uykuda şarj",Number.isFinite(te.bb_during_sleep) ? "+"+te.bb_during_sleep : "—",note],
+      stress:["Dinlenme",Number.isFinite(te.stress_breakdown?.rest_pct) ? "%"+Math.round(te.stress_breakdown.rest_pct) : "—",note],
+      resp_spo2:["Gece solunumu",num(r?.sleep_respiration_avg),note],
+      resp:["Gündüz",num(te.waking_respiration?.avg),note],
+      floors:["Tırmanış",num(te.floors?.meters_up," m"),note]
+    }[k]];
+  }
+  // Gün görünümü: önceki günlerle tek cümlelik karşılaştırma ve o günün ayrıntısı.
+  function dayContent(k,r,mean) {
+    const box = document.createDocumentFragment(), te = extras(r), {v} = readMeasure(k,r);
+    const add = html => box.append(document.createRange().createContextualFragment(html));
+    if (k==="sleep") {
+      const parts = [r.deep_sleep_seconds,r.light_sleep_seconds,r.rem_sleep_seconds,r.awake_seconds].map(n=>Number(n || 0));
+      const total = parts.reduce((a,b)=>a+b);
+      add(`<section class="mp-card"><div class="mp-head"><h3>Evreler</h3><span>${total ? "Yatakta "+sleepDurShort(total) : ""}</span></div>${total ? sleepBandHtml(...parts) : ""}</section>`);
+      box.lastElementChild.append(nightTimeline(r));
+    }
+    if (mean.count>=3 && !["hr_live","bb"].includes(k)) {
+      const unit = k==="sleep" ? 60 : 1, diff = Math.round(v/unit)*unit-mean.v, word = k==="sleep" ? ["uzun","kısa"] : ["yüksek","düşük"];
+      const own = whole(k==="stress" ? arNum(mean.v) : measureText(k,mean.v));
+      const size = whole(k==="stress" ? Math.abs(diff)+" puan" : measureText(k,Math.abs(diff))), who = measures[k].night ? "7 gecelik" : "7 günlük";
+      const near = Math.abs(diff)<({sleep:600,stress:4}[k] || 2), restful = k==="sleep" ? sleepRestorativePct(r) : null;
+      add(`<section class="mp-card mp-say"><p>${near ? `${who} ortalamana çok yakın: ${own}.` : `${who} ortalamandan ${size} ${word[diff>0 ? 0 : 1]}. Ortalaman ${own}.`}</p>${
+        restful==null ? "" : `<small>Derin ve REM payı %${restful}.</small>`}</section>`);
+    }
+    if (k==="bb") add(`<section class="mp-card">${renderBbBreakdown(r)}</section>`);
+    if (k==="hr_live" && !measureSeries(k,r).length) add('<p class="mp-card">Bu gün için saatli ölçüm yok.</p>');
+    const facts = {
+      hrv:[["5 dk tepe",te.hrv_5min_high," ms"]],
+      hr:[["Gün içi en düşük",r.min_hr," bpm"],["Gün içi en yüksek",r.max_hr," bpm"]],
+      stress:VitalArcPlan.can("biometrics_lab") ? [] : [["Dinlenme",te.stress_breakdown?.rest_pct,"%"],["Yüksek stres",te.stress_breakdown?.high_pct,"%"]]
+    }[k] || [];
+    add(statsHtml(facts.filter(([,v])=>Number.isFinite(v)).map(([label,v,unit])=>[label,unit==="%" ? "%"+Math.round(v) : Math.round(v)+unit])));
+    return box;
+  }
+
+  // Günün saatli ölçümleri. x İstanbul gün başından dakikadır; gece yarısını aşan dizi geri dönmez.
+  // hr_2min: gün başından bu yana 2 dakikalık dilimler, ölçümsüz dilim null. Eski günlerde yalnız seyrek intraday_hr var.
+  function measureSeries(k,r) {
+    const te = extras(r), heart = k==="hr" || k==="hr_live";
+    if (heart && te.hr_2min?.length) return te.hr_2min.flatMap((y,i)=>y==null ? [] : [{x:i*2,y}]);
+    const [list,field] = heart ? [te.intraday_hr,"hr"] : {hrv:[te.hrv_readings,"val"],bb:[te.bb_series,"bb"],stress:[te.stress_series,"stress"]}[k] || [];
+    if (!list?.length) return [];
+    const minute = p => Number(p.time.slice(0,2))*60+Number(p.time.slice(3)), first = minute(list[0]);
+    return list.map(p=>({x:first+(minute(p)-first+1440)%1440,y:p[field]}));
+  }
+  const pulseRange = r => Number.isFinite(r.min_hr) && Number.isFinite(r.max_hr) ? `Gün içi ${r.min_hr}–${r.max_hr} bpm` : "";
+  function drawDay(k,r,points,wide) {
+    const te = extras(r), heart = k==="hr" || k==="hr_live", dense = heart && te.hr_2min?.length && points.length>1;
+    const css = getComputedStyle(document.getElementById("measureChart")), tone = css.getPropertyValue("--mx").trim(), night = css.getPropertyValue("--mx-blue").trim();
+    const clock = min => String(min===1440 ? 24 : Math.floor(min/60)%24).padStart(2,"0")+":"+String(min%60).padStart(2,"0");
+    const first = points[0].x, last = points.at(-1).x;
+    // Dikte sığmayan etiket eğik yazılır; etiket başına 40 piksel ayrılır.
+    const most = wide ? 13 : Math.floor((part("chart").clientWidth-66)/40);
+    const step = [15,30,60,120,180,240,360,720].find(min=>Math.floor(last/min)-Math.floor(first/min)<most);
+    const sleepArea = {id:"measureSleep",beforeDatasetsDraw({ctx,scales,chartArea:{left,right,top,bottom}}) {
+      const si = te.sleep_insights || {}, at = v => scales.x.getPixelForValue((sleepTsMs(v)-Date.parse(r.log_date+"T00:00:00+03:00"))/60000);
+      const from = Math.max(left,at(si.sleep_start_gmt)), to = Math.min(right,at(si.sleep_end_gmt));
+      if (!(to>from)) return;
+      ctx.save();
+      ctx.fillStyle = night+"1a";
+      ctx.fillRect(from,top,to-from,bottom-top);
+      ctx.fillStyle = css.getPropertyValue("--sea-muted");
+      ctx.font = "12px "+css.fontFamily;
+      if (to-from>52) ctx.fillText("Uyku",from+8,top+16);
+      ctx.restore();
+    }};
+    renderLabChart("measure","measureChart",{
+      type:"line",
+      plugins:k==="bb" ? [sleepArea] : [],
+      data:{datasets:[{
+        label:heart ? "Nabız (atım/dk)" : k==="hrv" ? "HRV (ms)" : measures[k].name,
+        data:points,borderColor:tone,backgroundColor:tone+"24",hoverBorderColor:tone,hoverBackgroundColor:tone,fill:true,tension:.3,clip:6,
+        // Sık noktada çizgi incedir ve 10 dakikadan uzun ölçümsüz aralıkta kesilir.
+        ...(dense ? {borderWidth:1.25,spanGaps:10} : {pointRadius:1})
+      }]},
+      options:{
+        responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false},tooltip:{callbacks:{
+          title:([p])=>(wide ? fmtDateDmy(r.log_date)+" · " : "")+clock(p.parsed.x),
+          ...(wide && {label:p=>measureText(k==="hr_live" ? "hr" : k,p.parsed.y),afterLabel:()=>heart ? pulseRange(r) : graphExtras(k,r)})
+        }}},
+        scales:{
+          // Sınırlar adımın katıdır, tek ölçümlü günde de etiketler tam saatte kalır.
+          x:{type:"linear",min:Math.floor(first/step)*step,max:(Math.floor(last/step)+1)*step,border:{display:false},ticks:{stepSize:step,callback:clock},grid:{display:false}},
+          y:{position:"right",...(heart || k==="hrv" ? {} : {min:0,max:100}),border:{display:false},ticks:{maxTicksLimit:wide ? 6 : 4},grid:{color:"rgba(148,163,184,0.14)"}}
+        }
+      }
+    });
+  }
+  // Yatay dönem grafiği. Baştaki ölçümsüz günler atılır; başlığa gün sayısı, aralık ve ortalama yazılır.
+  function drawWide(k,days) {
+    const m = measures[k], rows = days.slice(Math.max(0,days.findIndex(r=>Number.isFinite(readMeasure(k,r).v))));
+    const points = rows.map(r=>readMeasure(k,r)), mean = measureMean(k,rows), short = r => fmtDateDmy(r.log_date).slice(0,5);
+    const css = getComputedStyle(document.getElementById("measureChart")), color = name => css.getPropertyValue(name).trim();
+    const tone = color("--mx"), muted = color("--sea-muted"), s = state.settings || {}, sleep = k==="sleep";
+    const [title,range] = part("chart").querySelector(".mp-head").children;
+    title.textContent = "Son "+rows.length+(m.night ? " gece" : " gün");
+    range.textContent = whole(short(rows[0])+" – "+short(rows.at(-1)))+" · "+whole("ort. "+(mean.count ? measureText(k,mean.v,mean.lo) : "—"));
+    const list = pick => rows.map((r,i)=>Number.isFinite(pick(r,points[i])) ? pick(r,points[i]) : null);
+    const line = (label,data,more) => ({type:"line",label,data,borderColor:tone,backgroundColor:tone,hoverBorderColor:tone,hoverBackgroundColor:tone,tension:.35,pointRadius:rows.length>31 ? 0 : 3,clip:6,order:-1,...more});
+    const dashed = {borderColor:muted,backgroundColor:muted,borderDash:[4,4],borderWidth:1.5,pointRadius:0,pointHoverRadius:0};
+    const stages = r => sleepStageRows(Number(r.deep_sleep_seconds || 0),Number(r.light_sleep_seconds || 0),Number(r.rem_sleep_seconds || 0),Number(r.awake_seconds || 0));
+    let sets;
+    if (sleep) {
+      const bar = (label,seconds,fill) => ({label,stack:"gece",data:rows.map(r=>Math.max(0,seconds(r))/3600),backgroundColor:fill,hoverBackgroundColor:fill,borderRadius:4,borderSkipped:"middle",maxBarThickness:26});
+      sets = stages({}).slice(0,3).map(([label,,,,,fill],i)=>bar(label,r=>stages(r)[i][1],color(fill.slice(4,-1))));
+      // Evre toplamı olmayan gecede süre tek parça çizilir.
+      const rest = bar("Evresi yok",r=>Number(r.sleep_seconds || 0)-stages(r)[0][2],"rgba(148,163,184,0.55)");
+      if (rest.data.some(h=>h>1/60)) sets.push(rest);
+      const goal = getUserGoals().sleepH;
+      sets.push(line("Hedef "+sleepDurShort(goal*3600),rows.map(()=>goal),{...dashed,borderWidth:1}));
+    } else if (m.kind==="bars") sets = [{label:m.name,data:list((r,p)=>p.v),backgroundColor:tone,hoverBackgroundColor:tone,borderRadius:4,maxBarThickness:26}];
+    else if (m.kind==="range") sets = [
+      {label:"Gün aralığı",data:points.map(p=>p.lo<=p.hi ? [p.lo,p.hi] : null),backgroundColor:tone+"59",hoverBackgroundColor:tone+"8c",borderSkipped:false,borderRadius:6,maxBarThickness:12},
+      line({bb:"Son değer",hr_live:"Dinlenik nabız"}[k] || "Ortalama",list((r,p)=>p.dot),{showLine:false})
+    ];
+    else sets = [line(m.name,list((r,p)=>p.v),{backgroundColor:tone+"24",fill:true})];
+    const base = Number(s.base_rhr ?? 46), warn = Number(s.spo2_warn_threshold ?? 91);
+    const [name,pick,axis] = {
+      hrv:["7 gün ort.",r=>r.hrv_weekly_avg],
+      hr:["Kişisel baz "+base,()=>base],
+      stress:["Gece uyku stresi",r=>r.sleep_stress_avg],
+      resp_spo2:GarminProfile.resolveEffectiveCapabilities(s,state.biometrics).respiration===false ? ["Uyarı eşiği %"+warn,()=>warn] : ["Gece solunumu (nefes/dk)",r=>r.sleep_respiration_avg,"y1"],
+      today_live:["Aktif enerji (kcal)",r=>r.active_kilocalories ?? extras(r).metabolism?.active_kcal,"y1"],
+      floors:["Tırmanış (m)",r=>extras(r).floors?.meters_up,"y1"]
+    }[k] || [];
+    if (name) sets.push(line(name,list(pick),{...dashed,...(axis && {yAxisID:axis})}));
+    const [min,max] = sleep ? [0] : measureScale(k,[...points.flatMap(p=>[p.v,p.lo,p.hi,p.dot]),...(name && !axis ? list(pick) : [])]);
+    const read = r => {
+      const {v,lo} = readMeasure(k,r);
+      if (!Number.isFinite(v)) return ["Kayıt yok"];
+      if (k==="hr") return [measureText(k,v),(extras(r).rhr_estimated ? "Tahmini dinlenik" : "Dinlenik")+" nabız · Kişisel baz "+base,pulseRange(r)];
+      if (!sleep) return [measureText(k,v,lo),k==="hr_live" ? measureStatus(k,r,v)[1] : graphExtras(k,r)];
+      const si = extras(r).sleep_insights || {}, bed = sleepClock(sleepTsMs(si.sleep_start_gmt)), wake = sleepClock(sleepTsMs(si.sleep_end_gmt));
+      return [sleepDurShort(v),[r.sleep_score!=null && (scoreEstimated() ? "Tahmini puan " : "Puan ")+r.sleep_score,bed && wake && bed+" – "+wake].filter(Boolean).join(" · "),
+        stages(r).filter(([,v])=>v>0).map(([name,v])=>name+" "+sleepDurShort(v)).join(" · ")];
+    };
+    renderLabChart("measure","measureChart",{
+      type:m.kind==="line" ? "line" : "bar",
+      data:{labels:rows.map(short),datasets:sets},
+      options:{
+        responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{labels:{boxWidth:12,sort:(a,b)=>a.datasetIndex-b.datasetIndex}},tooltip:{callbacks:{title:([p])=>fmtDateDmy(rows[p.dataIndex].log_date),beforeBody:([p])=>read(rows[p.dataIndex]),label:()=>null}}},
+        scales:{
+          x:{stacked:sleep,border:{display:false},grid:{display:false},ticks:{maxRotation:0,autoSkipPadding:10}},
+          y:{stacked:sleep,beginAtZero:m.kind==="bars",suggestedMin:min,suggestedMax:max,border:{display:false},grid:{color:"rgba(148,163,184,0.14)"},ticks:sleep ? {stepSize:2,callback:v=>v+" sa"} : {maxTicksLimit:7}},
+          ...(axis && {y1:{position:"right",beginAtZero:true,border:{display:false},grid:{display:false},ticks:{maxTicksLimit:6}}})
+        }
+      }
+    });
+  }
+
+  // Dik dönem grafiği. Parmağın seçtiği gün `update` ile işaretlenir, çizim yenilenmez.
+  function plotMeasure(card,k,rows,dates,band) {
+    const n = dates.length, m = measures[k], points = rows.map(r=>readMeasure(k,r)), goal = measureGoal(k,rows);
+    const seen = i => Number.isFinite(points[i]?.v);
+    const [low,high] = measureScale(k,[...points.flatMap(p=>[p.v,p.lo,p.hi,p.dot]),band?.lo,band?.hi,goal]);
+    const x = i => 100*(i+.5)/n, y = v => 100*(high-v)/(high-low);
+    const bar = (from,to,fill="") => `<i style="top:${y(to)}%;height:${y(from)-y(to)}%${fill}"></i>`;
+    const marks = points.map((p,i)=>{
+      let body = "";
+      if (k==="sleep" && p.v>0) {
+        let from = 0;
+        for (const [seconds,stage] of [[rows[i].deep_sleep_seconds,"deep"],[rows[i].rem_sleep_seconds,"rem"],[rows[i].light_sleep_seconds,"light"],[p.v,"rest"]]) {
+          const to = Math.min(p.v,from+(seconds || 0));
+          if (to-from>60) body += bar(from,to,";background:var(--sl-"+stage+")");
+          from = to;
+        }
+      } else if (m.kind==="bars" && p.v>0) body = bar(0,p.v);
+      else if (p.lo<=p.hi) body = bar(p.lo,p.hi);
+      if (Number.isFinite(p.dot)) body += `<u style="top:${y(p.dot)}%"></u>`;
+      return body && `<b data-i="${i}"${seen(i-1) || seen(i+1) ? "" : ' class="solo"'} style="left:${100*i/n}%">${body}</b>`;
+    }).join("");
+    // Eksik günde çizgi kesilir.
+    const path = m.kind!=="line" ? "" : points.map((p,i)=>{
+      if (!seen(i)) return "";
+      const at = j => seen(j) && [x(j),y(points[j].v)], [px,py] = at(i), b = at(i-1);
+      if (!b) return `M${px} ${py}`;
+      const a = at(i-2) || b, c = at(i+1) || [px,py];
+      return `C${b[0]+(px-a[0])/6} ${b[1]+(py-a[1])/6} ${px-(c[0]-b[0])/6} ${py-(c[1]-b[1])/6} ${px} ${py}`;
+    }).join("");
+    const axis = (v,i) => k==="sleep" ? arNum(v/3600,v%3600 ? 1 : 0)+(i ? "" : " sa") : v>=1000 ? arNum(v/1000,v%1000 ? 1 : 0)+" b" : arNum(v,Number.isInteger(v) ? 0 : 1);
+    const label = (iso,i) => n===7 ? AR_WD.format(new Date(iso+"T12:00:00Z")) : n===14 ? Number(iso.slice(8)) : n===30 ? ((n-1-i)%7 ? "" : dayMonth(iso))
+      : iso.endsWith("-01") ? new Date(iso+"T12:00:00").toLocaleDateString("tr-TR",{month:"short"}) : "";
+    const draw = card.querySelector(".mp-draw"), input = card.querySelector("input"), legend = card.querySelector(".mp-legend");
+    draw.style.setProperty("--n",n);
+    draw.parentNode.dataset.kind = m.kind;
+    draw.classList.toggle("many",n>14);
+    draw.innerHTML = points.some(p=>Number.isFinite(p.v)) ? `<div class="mp-grid">${[high,(high+low)/2,low].map((v,i)=>`<span style="top:${y(v)}%">${axis(v,i)}</span>`).join("")}
+      ${band ? `<em class="mp-band" style="top:${y(band.hi)}%;height:${Math.max(1,y(band.lo)-y(band.hi))}%"></em>` : ""}<s></s>${marks}
+      ${path && `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}"/></svg>`}
+      ${goal ? `<em class="mp-goal" style="top:${y(goal)}%"></em>` : ""}</div>
+      <div class="mp-ticks">${dates.map((iso,i)=>label(iso,i) && `<span${n<=14 ? ` data-i="${i}"` : ""} style="left:${x(i)}%">${label(iso,i)}</span>`).join("")}</div>`
+      : `<p class="mp-none">Bu aralıkta ölçüm yok.</p>`;
+    const key = (text,cls,fill="var(--mx)") => `<span><i class="${cls}" style="background:${fill}"></i>${text}</span>`;
+    legend.innerHTML = !draw.querySelector(".mp-grid") ? "" : [
+      ...(k==="sleep" ? [key("Derin","","var(--sl-deep)"),key("REM","","var(--sl-rem)"),key("Hafif","","var(--sl-light)")] : []),
+      ...(k==="bb" || k==="hr_live" ? [key("Gün aralığı","mp-area"),key(k==="bb" ? "Son değer" : "Dinlenik nabız","")] : []),
+      ...(k==="resp_spo2" ? [key("En düşük – ortalama","mp-area")] : []),
+      ...(band ? [key("Kişisel aralık · "+band.from,"mp-area")] : []),
+      ...(goal ? [`<span class="mp-dash">hedef ${k==="sleep" ? sleepDurShort(goal) : measureText(k,goal)}</span>`] : [])
+    ].join("");
+    input.max = n-1;
+    input.style.setProperty("--n",n);
+    input.setAttribute("aria-label",m.name+" günü");
+    return i => {
+      input.value = i;
+      input.setAttribute("aria-valuetext",dayName(dates[i],m.night)+" · "+measureText(k,points[i].v,points[i].lo));
+      draw.style.setProperty("--x",x(i)+"%");
+      draw.querySelectorAll("[data-i]").forEach(el=>el.classList.toggle("on",Number(el.dataset.i)===i));
+    };
+  }
+
+  function startMeasure(key,date) {
+    const d = sheet.dataset, known = Object.hasOwn(measures,key), rows = state.biometrics || [], has = k => rows.some(r=>Number.isFinite(graphValue(k,r)));
+    if (key==="resp_spo2" && !has(key) && has("resp")) key = "resp";
+    for (const id of ["period","read","chart","pair","perm","rows"]) part(id).hidden = !known;
+    Object.assign(d,{key,period:"",date:"",end:"",pair:""});
+    if (!known) return;
+    const m = measures[key], today = getIstanbulTodayIso();
+    date ||= rows.find(r=>Number.isFinite(readMeasure(key,r).v))?.log_date || today;
+    const day = m.day && !m.opens && (key!=="hr_live" || measureSeries(key,rowOf(date)).length);
+    Object.assign(d,{period:day ? "day" : "7",date,end:date>shiftIsoDate(today,-7) ? today : date});
+    part("perm").dataset.hcPerm = m.perm || "";
+    window.VitalArcHcDiag?.renderPermHosts?.(part("content"));
+    const link = (id,text,mark="›") => `<button type="button" data-measure-row="${id}"><span>${text}</span><i aria-hidden="true">${mark}</i></button>`;
+    part("rows").innerHTML = (key==="sleep" ? link("findings","Uyku bulguları")+link("rhythm","Uyku ritmi") : "")+link("pair","")+
+      (["hr_live","floors"].includes(key) ? "" : link("pin","Bugün’de ilk sıraya taşı","↑"))+"<div><span>Kaynak</span><b></b></div>";
+  }
+
+  function drawMeasure() {
+    const d = sheet.dataset, k = d.key, m = measures[k], day = d.period==="day", n = day ? 7 : Number(d.period);
+    const today = getIstanbulTodayIso(), lab = VitalArcPlan.can("biometrics_lab"), locked = !lab && (k==="hr_live" || k==="floors");
+    const dates = Array.from({length:n},(_,i)=>shiftIsoDate(day ? d.date : d.end,i+1-n)), rows = dates.map(rowOf);
+    const band = measureBand(k,rows,d.end), mean = measureMean(k,rows);
+    const card = part("chart"), head = card.querySelector(".mp-head"), wrap = document.getElementById("measureChart").parentNode, wide = Boolean(head.closest(".va-wide"));
+    const points = day && lab ? measureSeries(k,rows[n-1]) : [];
+    part("title").textContent = m.name;
+
+    const bar = part("period"), list = [...(m.day ? ["day"] : []),...(VitalArcPlan.can("history_extended") ? ["7","30","90"] : ["7","14"])];
+    if (bar.dataset.list!==list.join()) {
+      bar.dataset.list = list.join();
+      bar.innerHTML = list.map(p=>`<button type="button" data-period="${p}">${p==="day" ? "Gün" : p+" gün"}</button>`).join("");
+    }
+    bar.hidden = locked;
+    bar.querySelectorAll("button").forEach(b=>{
+      b.setAttribute("aria-pressed",String(b.dataset.period===d.period));
+      b.disabled = wide && b.dataset.period==="day" && !measureSeries(k,rowOf(d.date)).length;
+    });
+
+    const other = [m.pair,"hr","sleep","hrv","today_live"].find(p=>p!==k && rows.some(r=>Number.isFinite(readMeasure(p,r).v)));
+    const pair = part("pair"), pairRow = part("rows").querySelector('[data-measure-row="pair"]'), paired = Boolean(d.pair && other && !day);
+    pairRow.hidden = locked || !other;
+    pairRow.firstElementChild.textContent = paired ? "Karşılaştırmayı kapat" : "Başka ölçümle karşılaştır";
+    pair.hidden = !paired;
+    pair.dataset.key = other || "";
+
+    card.hidden = locked || (day && !points.length);
+    wrap.hidden = !day && !wide;
+    card.querySelector(".mp-plot").hidden = card.querySelector(".mp-legend").hidden = day;
+    head.querySelector(".va-wide-btn").hidden = !lab || (!day && mean.count<2);
+    head.children[0].textContent = day ? (k==="hrv" ? "Gece boyunca" : "Gün içinde") : "Son "+n+(m.night ? " gece" : " gün");
+    head.children[1].textContent = "";
+    const updates = [];
+    if (points.length) drawDay(k,rows[n-1],points,wide);
+    else if (wide) drawWide(k,dates.map((log_date,i)=>rows[i] || {log_date}));
+    else if (!day && !locked) {
+      updates.push(plotMeasure(card,k,rows,dates,band));
+      if (paired) {
+        const mark = plotMeasure(pair,other,rows,dates,measureBand(other,rows,d.end)), [name,value] = pair.querySelector(".mp-head").children;
+        name.textContent = measures[other].name;
+        updates.push(i=>{ mark(i); const p = readMeasure(other,rows[i]); value.textContent = measureText(other,p.v,p.lo); });
+      }
+    }
+
+    const show = date => {
+      const r = rowOf(date), te = extras(r), {v,lo} = readMeasure(k,r), si = te.sleep_insights || {}, last = te.bb_series?.at(-1);
+      const bed = k==="sleep" && sleepClock(sleepTsMs(si.sleep_start_gmt)), wake = sleepClock(sleepTsMs(si.sleep_end_gmt));
+      const time = !day ? "" : bed && wake ? bed+" – "+wake : k==="bb" && last && last.bb===v ? last.time : "";
+      part("date").textContent = [dayName(date,m.night),time].filter(Boolean).join(" · ");
+      part("value").innerHTML = k==="today_live" && Number.isFinite(v) ? arNum(v)
+        : escapeHtml(measureText(k,v,lo)).replace(/ (sa|dk|bpm|ms|kat|nefes\/dk|\/ 100)(?= |$)/g,"<small> $1</small>");
+      const [label,value] = day && k==="sleep" ? [scoreEstimated() ? "Tahmini puan" : "Puan",r?.sleep_score ?? "—"]
+        : day && k==="bb" && Number.isFinite(te.bb_at_wake) ? ["Uyanışta",te.bb_at_wake]
+        : [n+" gün ort.",!mean.count ? "—" : k==="today_live" ? arNum(mean.v) : measureText(k,mean.v,mean.lo)];
+      const side = part("side");
+      side.innerHTML = label+"<b>"+value+"</b>";
+      side.title = label==="Tahmini puan" ? "Saatin kendi uyku puanı Health Connect'e yazılmıyor; bu puan süre, evre ve uyanıklıktan hesaplanan bir tahmindir." : "";
+      const [word,note] = measureStatus(k,r,v,band,date,day);
+      part("status").innerHTML = [word && "<b>"+word+"</b>",note].filter(Boolean).join(" · ");
+      sheet.querySelectorAll("[data-measure-step]").forEach(b=>{ b.disabled = b.dataset.measureStep==="1" ? date>=today : !(date>state.biometrics?.at(-1)?.log_date); });
+      part("day").innerHTML = day || locked ? "" : statsHtml(periodFacts(k,rows,dates,date));
+      if (day && Number.isFinite(v)) part("day").append(dayContent(k,r,mean));
+      part("rows").querySelector("b").textContent = measureSource(k,r);
+      renderMeasureLab(date);
+    };
+    const pick = i => { d.date = dates[i]; updates.forEach(update=>update(i)); show(dates[i]); };
+    for (const box of [card,pair]) box.querySelector("input").oninput = ev => pick(ev.target.valueAsNumber);
+    updates.forEach(update=>update(dates.indexOf(d.date)));
+    show(d.date);
+  }
+
+  sheet.addEventListener("click",ev=>{
+    const button = ev.target.closest("button"), d = sheet.dataset;
+    if (!button) return;
+    const {period,measureStep:step,measureRow:row} = button.dataset, today = getIstanbulTodayIso();
+    if (row==="findings" || row==="rhythm") return VitalArcHealthDetail.open("sleep",d.date,row==="rhythm" ? 3 : 2);
+    if (row==="pin") {
+      sheet.close();
+      return VitalArcHomeLayout.pinVital(d.key==="resp" ? "resp_spo2" : d.key);
+    }
+    if (row==="pair") {
+      d.pair = d.pair && d.period!=="day" ? "" : "1";
+      if (d.period==="day") d.period = "7";
+    } else if (period) d.period = period;
+    else if (step) d.date = shiftIsoDate(d.date,Number(step));
+    else return;
+    // Gün aralığın dışına çıkınca aralık bir dönem kayar.
+    const n = d.period==="day" ? 7 : Number(d.period);
+    if (d.date>d.end) d.end = d.period==="day" ? d.date : [today,shiftIsoDate(d.date,n-1)].sort()[0];
+    else if (d.date<=shiftIsoDate(d.end,-n)) d.end = d.date;
+    renderMeasureDetail();
+    if (row==="pair" && d.pair) sheet.scrollTo({top:0});
+  });
+
   const nameInput = document.getElementById("inp-auth-username");
   function finishNameEdit() {
     nameInput.form.classList.remove("fresh-editing");
@@ -925,5 +1384,5 @@ window.VitalArcFresh = (() => {
       if (!isTestHost()) window.location.replace("/beta/");
     }
   });
-  return { authenticate, reset, active, healthGraph, preference, week, trend, shape, icon, value, renderAccount, finishNameEdit, genderSkipped, syncContext, isBeta: isBetaPath };
+  return { authenticate, reset, active, healthGraph, startMeasure, drawMeasure, preference, week, trend, shape, icon, value, renderAccount, finishNameEdit, genderSkipped, syncContext, isBeta: isBetaPath };
 })();

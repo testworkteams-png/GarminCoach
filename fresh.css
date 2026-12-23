@@ -287,7 +287,7 @@ body:has(#fm-metric[open]) { overflow: hidden; }
 .fm-pulse [data-plot] { --pulse:var(--sea-accent); font-variant-numeric:tabular-nums; }
 .fm-pulse [data-plot="hr"] { --pulse:var(--ufuk-heart,var(--sea-blue)); }
 .fm-pulse [data-plot="sleep"] {
-  --pulse:var(--sea-blue); --phase0:#9878cf; --phase1:var(--sea-blue); --phase2:var(--sea-accent); --phase3:var(--sea-muted);
+  --pulse:var(--sea-blue); --phase0:var(--sl-deep); --phase1:var(--sl-light); --phase2:var(--sl-rem); --phase3:var(--sl-rest);
 }
 .fm-pulse [data-plot="stress"] { --pulse:var(--ufuk-energy,var(--sea-blue)); }
 .fm-pulse :is([data-plot="bp"],[data-plot="resp"],[data-plot="ecg"]) { --pulse:var(--sea-blue); }
@@ -698,11 +698,9 @@ body:has(#cardio-detail[open],#measure-detail[open]) { overflow:hidden; }
   display:flex; align-items:center; justify-content:space-between; gap:8px;
 }
 .cardio-head h2, .measure-head h2 { margin:0; font-size:1.3rem; }
-#measure-content.plan-lock-host > :is(p,section), #measure-content section[hidden] { display:none; }
-#measure-date { margin:0 0 10px; }
-#measure-content .card-header, #measure-content .lab-subbar, #measure-content .chip-group { flex-wrap:wrap; gap:8px; }
+#measure-lab.plan-lock-host > section { display:none; }
+#measure-content :is(.card-header,.chip-group) { flex-wrap:wrap; gap:8px; }
 #measure-content .card-header > div:first-child { flex:1 1 225px; }
-.measure-head .btn { flex:none; min-height:44px; white-space:nowrap; }
 #measure-content .chip { min-height:44px; white-space:normal; }
 #measure-content .mini-box :is(.mini-box-val,.mini-box-sub,.mini-box-label) { white-space:normal; }
 #measure-content .chart-wrap { position:relative; min-width:0; }
@@ -729,7 +727,6 @@ html[data-family="fresh"] .corr-card progress { display:block; width:100%; heigh
 html[data-family="fresh"] .corr-card small { color:var(--sea-muted); }
 .measure-links { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
 .measure-links .btn { flex:1 1 auto; min-height:44px; }
-#measure-content .lab-card-head-right { max-width:100%; flex-wrap:wrap; }
 #measure-content .chip-group { max-width:100%; }
 #fresh-alert:not([hidden]) {
   display: flex; align-items: center; gap: 10px; order: -2; min-height: 46px; padding: 8px 14px;
@@ -1669,11 +1666,11 @@ html[data-family="fresh"] #tab-dashboard #home-bars-acc-body .home-bar-label svg
   flex-shrink: 0;
 }
 /* v489 — Ölçümlerim ölçüm renkleri: ikon zemini + çubuk aynı tonda; durum yalnız "izle/düşük" noktasıyla. */
-html[data-family="fresh"] #tab-dashboard :is(#home-bars-acc-body,#home-vitals-strip) {
+html[data-family="fresh"] :is(#tab-dashboard :is(#home-bars-acc-body,#home-vitals-strip),#measure-detail) {
   --mx-blue: #9cb4f5; --mx-pink: #f397a2; --mx-lime: #b5d96f; --mx-yellow: #f0cd5e;
   --mx-coral: #f29a6b; --mx-sky: #8fd3f4; --mx-violet: #b9a8e6; --mx-magenta: #ea94d3;
 }
-html[data-family="fresh"][data-theme="weather_sunny"] #tab-dashboard :is(#home-bars-acc-body,#home-vitals-strip) {
+html[data-family="fresh"][data-theme="weather_sunny"] :is(#tab-dashboard :is(#home-bars-acc-body,#home-vitals-strip),#measure-detail) {
   --mx-blue: #465d9c; --mx-pink: #c05262; --mx-lime: #55751a; --mx-yellow: #876600;
   --mx-coral: #b5562a; --mx-sky: #1f6f96; --mx-violet: #745b98; --mx-magenta: #a43d89;
 }

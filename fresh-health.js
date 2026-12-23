@@ -67,9 +67,9 @@ window.VitalArcHealthDetail = (() => {
       ["meds","findings","bb","temp"].map(k =>
       `<button type="button" data-fh="${k}">${VitalArcFresh.icon(k === "heart" ? "hr" : k)}${titles[k] || fields[k][0]}</button>`).join("");
   }
-  function open(k,d=today()) {
+  function open(k,d=today(),part=k === "bp" ? 1 : k === "ecg" ? 2 : 0) {
     if (!VitalArcFresh.active()) return false;
-    tab = k === "bp" ? 1 : k === "ecg" ? 2 : 0;
+    tab = part;
     key = ["bp","hr","ecg"].includes(k) ? "heart" : k === "resp_spo2" ? "resp" : k;
     if (!Object.hasOwn(titles,key) && !Object.hasOwn(fields,key)) return false;
     date = weekEnd = d;

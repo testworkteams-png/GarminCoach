@@ -876,64 +876,16 @@ html[data-theme="weather_sunny"] .pill-score-crit:where(:not(.va-ribbon-dark, .v
 }
 
 .sleep-strip:empty { display: none; }
-.sleep-strip.sl-hyp { display: block; height: auto; overflow: visible; border-radius: 0; margin: 8px 0 16px; }
 .sl-hyp-axis { margin-left: 16%; display: flex; justify-content: space-between; margin-top: 2px; font-size: 11px; color: var(--text-muted); }
 .sl-bars { width: 100%; }
-/* Uyku ayrıntısı */
-[data-measure="sleep"] {
-  --sl-deep: #8fa5ff; --sl-rem: #c5a4f6; --sl-light: #77d8cf; --sl-awake: #f4be7c;
-  --sl-blue: var(--sea-blue, #9cb4f5);
-  font-variant-numeric: tabular-nums;
-}
-[data-theme="weather_sunny"] [data-measure="sleep"] {
-  --sl-deep: #536cd2; --sl-rem: #9864c7; --sl-light: #38aa9e; --sl-awake: #d48329;
-  --sl-blue: #405ca4;
-}
-#measure-detail[data-view="sleep"] .measure-head button,
-#measure-content .lab-sleep-daynav button { background:transparent; border:0; color:var(--accent); min-height:44px; }
-#measure-content .lab-sleep-daynav button { font-size:24px; }
-.sl-night { background:var(--ufuk-sleep,var(--bg-card)); border-radius:22px; overflow:hidden; }
-.sl-dial-wrap { position:relative; display:grid; grid-template-columns:1fr auto; padding:16px 6% 20px; align-items:center; }
-.sl-sky { position:absolute; bottom:0; width:100%; height:25%; color:var(--sl-blue); }
-.sl-total { grid-row:1/3; position:relative; }
-.sl-total span { display:flex; align-items:center; gap:6px; font-size:14px; color:var(--text-secondary); }
-.sl-total svg,.sl-caption { color:var(--sl-blue); }
-.sl-total b { display:block; font-size:clamp(26px,8.8vw,38px); letter-spacing:-.04em; line-height:1.45; }
-.sl-score { position:relative; display:grid; place-content:center; text-align:center; width:clamp(76px,22vw,94px); aspect-ratio:1; }
-.sl-score svg { position:absolute; width:100%; fill:none; stroke:var(--sl-blue); stroke-width:6; stroke-linecap:round; }
-.sl-score b { font-size:26px; line-height:1.1; }
-.sl-score span { font-size:11px; color:var(--text-secondary); }
-.sl-caption { position:relative; text-align:center; font-size:12px; margin-top:4px; font-weight:600; }
-.sl-reg { display:grid; grid-template-columns:repeat(3,1fr); text-align:center; padding:13px 0; background:var(--sea-card,var(--bg-card)); }
-.sl-reg div + div { border-left:1px solid var(--border); }
-.sl-reg span,.sl-reg small { font-size:12px; color:var(--text-secondary); }
-.sl-reg b { display:block; font-size:19px; margin:2px 0; }
-.sl-sec { display:flex; justify-content:space-between; align-items:center; gap:4px; margin:20px 0 9px; font-weight:650; font-size:16px; }
-.sl-sec b,#lab-sleep-week-avg { font-size:13px; font-weight:400; color:var(--text-secondary); }
-.sl-band-flat { display:flex; height:14px; border-radius:7px; overflow:hidden; }
-.sl-band-flat i + i { box-shadow:inset 1px 0 var(--bg); }
-.sl-legend { display:grid; grid-template-columns:1fr 1fr; gap:10px 6%; margin:14px 0 4px; font-size:13px; }
-.sl-legend div { display:flex; gap:5px; align-items:center; color:var(--text-secondary); }
+/* Uyku evreleri: renkler bütün uyku çizimlerinde ortaktır. */
+:root { --sl-deep: #8fa5ff; --sl-rem: #c5a4f6; --sl-light: #77d8cf; --sl-awake: #f4be7c; --sl-rest: rgba(148, 163, 184, 0.55); }
+[data-theme="weather_sunny"] { --sl-deep: #536cd2; --sl-rem: #9864c7; --sl-light: #38aa9e; --sl-awake: #d48329; }
+.sl-band-flat { display:flex; gap:2px; height:14px; border-radius:7px; overflow:hidden; }
+.sl-legend { display:grid; grid-template-columns:1fr 1fr; gap:10px 24px; margin:14px 0 4px; font-size:14px; line-height:20px; }
+.sl-legend div { display:flex; gap:8px; align-items:center; color:var(--text-secondary); }
 .sl-legend i { width:9px; height:9px; border-radius:50%; }
 .sl-legend b { margin-left:auto; color:var(--text); font-weight:600; }
-.sl-more { border-bottom:1px solid var(--border); }
-.sl-more.hidden,.sl-more summary::-webkit-details-marker,.sl-more .sleep-strip:empty { display:none; }
-.sl-more summary { display:flex; justify-content:space-between; align-items:center; min-height:44px; cursor:pointer; font-size:14px; color:var(--accent); }
-.sl-more summary::after { content:""; border:solid currentColor; border-width:0 2px 2px 0; width:7px; height:7px; transform:rotate(45deg); margin-right:6px; }
-.sl-more[open] summary::after { transform:rotate(225deg); }
-.sl-wk,.sl-dl { display:flex; }
-.sl-wk { position:relative; height:84px; margin-top:14px; }
-.sl-wk .c { flex:1; display:flex; align-items:flex-end; justify-content:center; color:var(--text-muted); }
-.sl-wk u { width:42%; max-width:26px; background:var(--sl-blue); opacity:.48; border-radius:6px; }
-.sl-wk .hit u { opacity:.8; }
-.sl-wk .me u { background:var(--accent); opacity:1; }
-.sl-wk .goal { position:absolute; width:100%; border-top:1px dashed var(--text-muted); }
-.sl-wk .goal em { position:absolute; right:0; top:-16px; font-style:normal; font-size:11px; color:var(--text-secondary); }
-.sl-dl span { flex:1; text-align:center; margin-top:6px; font-size:12px; color:var(--text-secondary); }
-.sl-dl .me { color:var(--accent); font-weight:700; }
-.sl-debt { margin-top:14px; font-size:14px; color:var(--text-secondary); }
-.sl-debt > div { display:flex; justify-content:space-between; padding:4px 0; }
-#lab-sleep-insight-box { background:var(--ufuk-sleep,var(--bg-card)); border:0; padding:13px; line-height:1.5; color:var(--text); border-radius:15px; }
 .sl-row { margin-bottom: 12px; }
 .sl-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: inherit; }
 .sl-head .mono { font-size: 12px; color: var(--text-secondary); }
@@ -1299,14 +1251,14 @@ tr:hover td { background: rgba(255, 255, 255, 0.025); }
 }
 
 
-.stress-bar {
-  display: flex;
-  height: 11px;
-  border-radius: 999px;
-  overflow: hidden;
-  gap: 2px;
-  margin: 10px 0 8px;
-}
+.stress-bar { display: flex; margin: 12px 0 4px; }
+.stress-bar > div { flex: 1; display: flex; gap: 2px; height: 14px; border-radius: 7px; overflow: hidden; }
+.stress-bar i { min-width: 0; min-height: 0; }
+.stress-bar.is-days { margin-right: 34px; }
+.stress-bar.is-days > div { flex-direction: column-reverse; gap: 1px; height: 72px; padding: 0 calc(20% / var(--n)); border-radius: 0; opacity: .42; }
+.stress-bar.is-days > .on { opacity: 1; }
+.stress-bar.is-days i:first-child { border-radius: 0 0 4px 4px; }
+.stress-bar.is-days i:last-child { border-radius: 4px 4px 0 0; }
 
 
 /* Connect+ Intelligence, Builder, Hydration & Live Coach */
@@ -2543,21 +2495,9 @@ html[data-theme="weather_sunny"] .alert-ack-btn:hover:where(:not(.va-ribbon-dark
   justify-content: center;
 }
 
-.lab-card-head-right {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
 .lab-kpi-grid {
   display: grid;
   gap: 8px;
-}
-
-.lab-kpi-2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .lab-kpi-3 {
@@ -2650,14 +2590,6 @@ html[data-theme="weather_sunny"] .alert-ack-btn:hover:where(:not(.va-ribbon-dark
   flex-wrap: wrap;
 }
 
-.lab-subbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .lab-contrib-box {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--border);
@@ -2698,21 +2630,12 @@ html[data-theme="weather_sunny"] .lab-compare-strip:where(:not(.va-ribbon-dark, 
   color: var(--text);
 }
 
-@media (max-width: 768px) {
-  .lab-card-head-right {
-    justify-content: flex-start;
-  }
-}
-
 @media (max-width: 480px) {
   .lab-kpi-3 .mini-box {
     padding: 8px 9px;
   }
   .lab-kpi-3 .mini-box-val {
     font-size: 13.5px;
-  }
-  .lab-kpi-2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

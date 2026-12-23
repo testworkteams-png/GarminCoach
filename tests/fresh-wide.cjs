@@ -41,6 +41,7 @@ module.exports = async (page, owner) => {
   const show = async key=>(await close(),page.evaluate(([key,sheet])=>{
     if (key==="bp") VitalArcCardio.openDetail("bp"); else openMeasureDetail(key);
     const box = document.querySelector(sheet);
+    if (key==="sleep" || key==="hr") box.querySelector('[data-period="30"]').click();
     [...box.querySelectorAll(".va-wide-btn")].find(b=>b.offsetWidth).scrollIntoView({block:"center"});
     window.testHome = [...box.querySelectorAll("*")];
     return {top:box.scrollTop,height:box.scrollHeight};
@@ -69,10 +70,10 @@ module.exports = async (page, owner) => {
   const expected = {
     sleep:async index=>[await day(29-index),29-index===12 ? "Kayıt yok" : length(400+29-index)],
     hr_live:async index=>[await day(0)+" · "+String(index>>1).padStart(2,"0")+(index%2 ? ":30" : ":00"),50+index+" bpm"],
-    hr:async index=>[await day([0,1,2,3,4,5,6,7,8,9,10,11,13,14][13-index]),50+[0,1,2,3,4,5,6,7,8,9,10,11,13,14][13-index]+" bpm"],
+    hr:async index=>[await day(29-index),29-index===12 ? "Kayıt yok" : 50+29-index+" bpm"],
     bp:async index=>[(await day(9-index)).slice(0,5)+" 09:00",(131+index)+"/"+(71+index)+" mmHg"]
   };
-  const last = {sleep:29,hr_live:47,hr:13,bp:9}, font = await page.evaluate(()=>Chart.defaults.font.size);
+  const last = {sleep:29,hr_live:47,hr:29,bp:9}, font = await page.evaluate(()=>Chart.defaults.font.size);
   for (const key of ["sleep","hr_live","hr","bp"]) {
     const before = await show(key);
     await flip(key);
@@ -100,8 +101,8 @@ module.exports = async (page, owner) => {
     await until(()=>!document.querySelector(".va-wide"));
     assert.deepEqual(await page.evaluate(sheet=>{
       const box = document.querySelector(sheet), all = [...box.querySelectorAll("*")], drawn = [...box.querySelectorAll("canvas")].filter(c=>c.offsetWidth).map(c=>Chart.getChart(c));
-      const kept = window.testHome.filter(e=>e.isConnected && e.matches(".va-wide-btn,.chart-wrap,.sl-sec,.lab-card-head-right,.bp-range-chips"));
-      return {open:box.open,order:kept.every((e,i)=>!i || kept[i-1].compareDocumentPosition(e)&4),spare:all.filter(e=>e.matches(".va-wide-read,#sleepNightsChart")).length,
+      const kept = window.testHome.filter(e=>e.isConnected && e.matches(".va-wide-btn,.chart-wrap,.mp-head,#measure-period,.bp-range-chips"));
+      return {open:box.open,order:kept.every((e,i)=>!i || kept[i-1].compareDocumentPosition(e)&4),spare:all.filter(e=>e.matches(".va-wide-read")).length,
         upright:drawn.every(c=>c.width<=384 && !c.$vaWide),focus:document.activeElement.className,label:document.activeElement.getAttribute("aria-label")};
     },sheets[key]),{open:true,order:true,spare:0,upright:true,focus:"va-wide-btn",label:"Grafiği yatay aç"},key+" geri tuşu yalnız yatay görünümü kapatır");
     assert.deepEqual(await place(key),before,key+" kapanınca sayfa kaldığı yerde");
@@ -111,7 +112,7 @@ module.exports = async (page, owner) => {
   assert.deepEqual(await page.evaluate(()=>[Chart.defaults.font.size,Chart.getChart("labBpChart").options.font.size]),[font,font],"yatay yazı boyu öteki grafiklere geçmez");
 
   // Yatayken seçenek değiştirmek yatay ölçüyü korur, başlık yeni grafiğin son değerini gösterir.
-  for (const [key,chip,value] of [["hr_live",'[data-hr-mode="rhr14"]',"50 bpm"],["hr",'[data-hr-mode="intraday"]',"97 bpm"],["bp",'[data-bp-range="30"]',"140/80 mmHg"]]) {
+  for (const [key,chip,value] of [["hr_live",'[data-period="7"]',"44–150 bpm"],["hr",'[data-period="day"]',"97 bpm"],["bp",'[data-bp-range="30"]',"140/80 mmHg"]]) {
     await show(key);
     await flip(key);
     await page.evaluate(chip=>document.querySelector(".va-wide "+chip).click(),chip);
@@ -137,8 +138,8 @@ module.exports = async (page, owner) => {
   await show("sleep");
   await flip("sleep");
   const nights = ()=>page.evaluate(()=>{
-    const chart = Chart.getChart("sleepNightsChart"), row = document.querySelector("#sleep-week-range").parentNode;
-    return {title:row.firstElementChild.textContent,range:document.querySelector("#sleep-week-range").textContent,parts:chart.data.datasets.map(d=>d.label),
+    const chart = Chart.getChart("measureChart"), [title,range] = [...document.querySelector(".va-wide .mp-head").children].map(e=>e.textContent.replace(/\u00a0/g," "));
+    return {title,range,parts:chart.data.datasets.map(d=>d.label),
       hours:chart.data.labels.map((_,i)=>Math.round(chart.data.datasets.filter(d=>d.stack).reduce((t,d)=>t+d.data[i],0)*60))};
   });
   const full = await nights();
@@ -157,7 +158,11 @@ module.exports = async (page, owner) => {
   const sleep = async run=>{
     await close();
     await page.evaluate(run);
-    return page.evaluate(()=>{ openMeasureDetail("sleep"); return document.querySelector("#sleep-week-range ~ .va-wide-btn").offsetWidth>0; });
+    return page.evaluate(()=>{
+      openMeasureDetail("sleep");
+      document.querySelector('#measure-period [data-period="30"]').click();
+      return document.querySelector("#measure-chart .va-wide-btn").offsetWidth>0;
+    });
   };
   assert.equal(await sleep(()=>{ state.biometrics = testRows(14); }),true);
   await flip("sleep");
@@ -167,15 +172,19 @@ module.exports = async (page, owner) => {
   assert.deepEqual([(await nights()).title,(await nights()).hours],["Son 5 gece",[404,0,0,0,400]]);
   assert.equal(await sleep(()=>{ state.biometrics = testRows(1); }),false,"tek gecenin yatay grafiği yoktur");
   await close();
-  await page.evaluate(()=>{ state.biometrics = testRows(44); openMeasureDetail("sleep",shiftIsoDate(getIstanbulTodayIso(),-10)); });
+  await page.evaluate(()=>{
+    state.biometrics = testRows(44);
+    openMeasureDetail("sleep",shiftIsoDate(getIstanbulTodayIso(),-10));
+    document.querySelector('#measure-period [data-period="30"]').click();
+  });
   await flip("sleep");
   assert.deepEqual([(await nights()).title,(await nights()).hours[29],(await wide()).when],["Son 30 gece",410,await day(10)],"geçmiş gecede aralık o gecede biter");
 
-  // Nabız: gün içi ölçümü olmayan gün 14 günlük grafikle açılır.
+  // Nabız: gün içi ölçümü olmayan gün 7 günlük grafikle açılır.
   await page.evaluate(()=>{ state.biometrics = testRows(14,{hr:false}); });
   await show("hr_live");
   await flip("hr_live");
-  assert.deepEqual([(await wide()).value,await page.evaluate(()=>Chart.getChart("intradayHrChart").data.labels.length)],["50 bpm",14]);
+  assert.deepEqual([(await wide()).value,await page.evaluate(()=>Chart.getChart("measureChart").data.labels.length)],["44–150 bpm",7]);
 
   // Nabız: 2 dakikalık gün. Her ölçüm kendi saatindedir; 45 dakikalık boşlukta çizgi kesilir, tek boş dilimde kesilmez.
   const beat = slot=>slot===533 ? 150 : 50+slot%40;
@@ -188,12 +197,12 @@ module.exports = async (page, owner) => {
     await show("hr_live");
     await flip("hr_live");
     return page.evaluate(()=>{
-      const chart = Chart.getChart("intradayHrChart");
+      const chart = Chart.getChart("measureChart");
       return {points:chart.data.datasets[0].data.length,lines:chart.getDatasetMeta(0).dataset.segments.length,hours:chart.scales.x.ticks.map(t=>t.label).join(" ")};
     });
   };
   assert.deepEqual(await fine(1),{points:1,lines:1,hours:"00:00 00:15"});
-  assert.equal(await page.evaluate(()=>Chart.getChart("intradayHrChart").data.datasets[0].pointRadius),1,"tek ölçümün noktası çizilir");
+  assert.equal(await page.evaluate(()=>Chart.getChart("measureChart").data.datasets[0].pointRadius),1,"tek ölçümün noktası çizilir");
   assert.deepEqual(await fine(443,440),{points:3,lines:1,hours:"14:30 14:45"});
   assert.deepEqual(await fine(44),{points:44,lines:1,hours:"00:00 00:15 00:30 00:45 01:00 01:15 01:30"});
   assert.deepEqual(await fine(720),{points:696,lines:2,hours:"00:00 02:00 04:00 06:00 08:00 10:00 12:00 14:00 16:00 18:00 20:00 22:00 24:00"});
@@ -202,7 +211,7 @@ module.exports = async (page, owner) => {
     await close();
     await show("hr_live");
     return page.evaluate(()=>{
-      const axis = Chart.getChart("intradayHrChart").scales.x;
+      const axis = Chart.getChart("measureChart").scales.x;
       return [axis.ticks.map(t=>t.label).join(" "),axis.labelRotation];
     });
   };
@@ -237,12 +246,12 @@ module.exports = async (page, owner) => {
   };
   const taps = await drag(await moment(0),await moment(1438),60);
   assert.ok(taps>=40 && taps<=48,"titreşim "+taps);
-  await page.locator('.va-wide [data-hr-mode="rhr14"]').click();
+  await page.locator('.va-wide [data-period="30"]').click();
   assert.equal(await drag(await pick(0),await pick(13),26),13);
   await close();
   await show("hr_live");
   assert.deepEqual(await page.evaluate(()=>{
-    const chart = Chart.getChart("intradayHrChart");
+    const chart = Chart.getChart("measureChart");
     vaScrubPick(chart,chart.scales.x.getPixelForValue(1066),chart.chartArea.top);
     chart.update("none");
     return [chart.tooltip.title[0],chart.tooltip.body[0].lines[0]];
@@ -259,7 +268,7 @@ module.exports = async (page, owner) => {
   await flip("hr_live");
   assert.equal(await heard(),"00:10 72 bpm");
   assert.deepEqual(await page.evaluate(()=>{
-    const chart = Chart.getChart("intradayHrChart");
+    const chart = Chart.getChart("measureChart");
     return [chart.data.datasets[0].data.map(p=>p.x).join(),chart.scales.x.ticks.slice(-2).map(t=>t.label).join(" ")];
   }),["1320,1438,1450","24:00 00:15"]);
 
@@ -290,10 +299,12 @@ module.exports = async (page, owner) => {
       await flip(key);
       assert.deepEqual(await page.evaluate(()=>{
         const turn = document.querySelector(".va-wide > div"), box = e=>({left:e.offsetLeft,right:e.offsetLeft+e.offsetWidth,top:e.offsetTop,bottom:e.offsetTop+e.offsetHeight});
-        const [tools,read,wrap] = [...turn.children], a = box(read), b = box(tools), c = box(wrap);
+        const [tools,read] = turn.children, a = box(read), b = box(tools), c = box(turn.querySelector(".chart-wrap"));
+        const bar = turn.querySelector("#measure-period"), p = bar && box(bar);
         const more = read.lastElementChild, text = more.textContent, range = document.createRange();
         let at = 0;
         return {turned:getComputedStyle(turn).transform!=="none",apart:a.right<=b.left+1,above:Math.max(a.bottom,b.bottom)<=c.top+1,inside:Math.max(b.right,c.right)<=turn.clientWidth && c.bottom<=turn.clientHeight,
+          periods:!bar || (p.top>=b.bottom-1 && p.bottom<=c.top+1 && p.left>=a.right-1 && p.right<=turn.clientWidth && [...bar.children].every(e=>e.scrollWidth<=e.clientWidth)),
           text:[...read.children].every(e=>e.scrollWidth<=e.clientWidth+1 && e.scrollHeight<=e.clientHeight+3),row:tools.scrollWidth<=tools.clientWidth+4,  // düğmenin yuvarlağı kenara 4 piksel taşırılır
           whole:text.split(/ · |\n/).every(part=>{  // ayrıntı satırı değerin ortasından bölünmez
             at = text.indexOf(part,at);
@@ -302,7 +313,7 @@ module.exports = async (page, owner) => {
             return range.getClientRects().length===1;
           }),
           round:getComputedStyle(tools.querySelector(".va-wide-btn svg")).backgroundColor!==getComputedStyle(turn.parentNode).backgroundColor};
-      }),{turned:touchy && height>width,apart:true,above:true,inside:true,text:true,row:true,whole:true,round:true},[key,width,theme].join(" "));
+      }),{turned:touchy && height>width,apart:true,above:true,inside:true,periods:true,text:true,row:true,whole:true,round:true},[key,width,theme].join(" "));
       const now = await wide();
       assert.ok(now.fits && now.value,[key,width,theme,"ölçü"].join(" "));
       if (!touchy) {

@@ -175,11 +175,14 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         try {
           stepRow.sleep_seconds = 6 * 3600; stepRow.sleep_score = null;
           state.settings.home_layout = { ufuk_rings: ["sleep", "readiness"], ufuk_vitals: ["hr", "hrv", "stress", "bp"] };
-          for (const [hours, text] of [[8.5, "8,5"], [null, "7,5"]]) {
+          for (const [hours, text, line] of [[8.5, "8,5", "8 sa 30 dk"], [null, "7,5", "7 sa 30 dk"]]) {
             state.settings.goals = hours ? { sleep_target_hours: hours } : {};
             renderDashboard();
             check(document.querySelector('[data-ufuk-ring="sleep"]').textContent.includes("Hedef " + text + " sa"), "v516 uyku halkası hedefi " + text);
-            check(sleepWeekHtml([stepRow], "").includes(">" + text + "</em>"), "v516 haftalık uyku çizgisi " + text);
+            openMeasureDetail("sleep");
+            document.querySelector('#measure-period [data-period="7"]').click();
+            check(document.querySelector("#measure-chart .mp-goal") && document.querySelector("#measure-chart .mp-legend").textContent.includes("hedef " + line), "v516 haftalık uyku çizgisi " + text);
+            document.getElementById("measure-detail").close();
           }
           const nights = Array.from({ length: 7 }, (_, i) => ({ ...stepRow, log_date: shiftIsoDate(getIstanbulTodayIso(), -i), sleep_seconds: 7.5 * 3600 }));
           const debt = (goals) => computeImmunityRadar(nights, [], { ...state.settings, goals }).sleepDebtH;
