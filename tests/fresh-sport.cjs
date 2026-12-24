@@ -701,6 +701,13 @@ async function detail(page) {
       check(!shown("wk-muscle-card") && moves.textContent.includes("Romanian deadlift"),"bölgesi bilinmeyen seansta yalnız kas yükü çıkmaz");
     }
     lift.muscle_heatmap = known;
+    const other = state.activities.find(a=>a.activity_id===702);
+    for (const type of ["running","cycling","rowing","indoor_rowing","walking"]) {
+      Object.assign(other,{activity_type:type,muscle_heatmap:{Bacak:71,Core:40,"Sırt":28}});
+      selectActivity(702);
+      check(!shown("wk-muscle-card") && q("#selected-act-kpis").textContent.includes("Süre"),"kuvvet dışında kas yükü çıkmaz: "+type);
+    }
+    delete other.muscle_heatmap;
     selectActivity(713);
     q("#btn-map-size").click();
     await wait(200);

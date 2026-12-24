@@ -983,9 +983,10 @@ window.VitalArcSport = (() => {
         tally(state.activities.filter(x=>x.activity_type===a.activity_type),true)}</strong></button>`;
   }
 
+  // Yalnız kuvvet seansında: ötekilerde sunucu bölgeyi ölçmez, yüzdeleri mesafe ve tırmanıştan üretir.
   function muscles(a) {
     const load = Object.entries(a.muscle_heatmap||{}).filter(([,v])=>v>0).sort((x,y)=>y[1]-x[1]);
-    const on = load.length && !generic(a) && getWorkoutSportMode(a)!=="mindful";
+    const on = load.length && getWorkoutSportMode(a)==="strength" && !generic(a);
     show("wk-muscle-card",on);
     if (!on) return;
     el("selected-muscle-badge").textContent = load[0][0]+" %"+load[0][1];

@@ -10,12 +10,17 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel v569 (24 Aralık, `claude/quizzical-wing-34adba`; betaya gönderilmedi, canlı v542) · Kas yükü yalnız kuvvet seansında** — SQL, Edge ve APK gerekmez.
+  - **Sorun:** koşu, yürüyüş, bisiklet ve kürekte sunucu bölgeyi ölçmez, yüzdeleri yalnız mesafe ve tırmanıştan üretir (`buildMuscleHeatmapFromActivity` ilk dalı). Kart bunları ölçüm gibi gösteriyordu, kürekte en az çalışan bölge sırt çıkıyordu.
+  - **Kas yükü:** `fresh-sport.js` `muscles` kartı yalnız `strength_training` seansında gösterir, bölgesi bilinmeyen seansta yine gizler. Öteki kartlar aynı.
+  - **Değişmeyen:** kayıtlı harita ve kas toparlanması kuralı. `worked()` yürüyüş dışındaki seansta `Bacak` 75 ve üstünü bacak çalışması saymayı sürdürür, sunucudaki kural da aynı.
+  - **Sınandı:** `tests/fresh-sport.cjs` beş kuvvet dışı türü denetler. Yerelde sentetik hesapla kuvvet, kürek, yürüyüş ve koşu ekranına bakıldı. Telefonda henüz görülmedi.
 - **Beta v568 (24 Aralık, `staging` `f00e92e`; canlı v542) · Bölgesi bilinmeyen seansta uydurma kas haritası gösterilmiyor** — SQL ve APK gerekmez.
   - **Kas yükü:** `fresh-sport.js` `muscles`, `generic()` haritalı seansta kartı gizler. Seansın hareketleri ve öteki kartları aynı kalır. Bölgesi belli seansta kart eskisi gibi çıkar.
   - **Kalan:** eskiden tek bir yanlış bölgeyle kaydedilmiş seans ("Sabah Kuvvet" gibi) o bölgeyi göstermeye devam eder, çünkü haritasından anlaşılmaz. Edge yayınından sonra yeniden eşitlenirse düzelir.
   - **Yayın:** yalnız betaya gönderildi. Pages `51599055450` ve VitalArc Tests `51599055392` başarılı, betadaki 66 dosyanın hepsi kayıtla aynı.
   - **Telefon:** sahip telefonunda v568'e bakıldı. Kuvvet seanslarının hepsinde bölge belli ve kart doğru bölgeleri gösteriyor, yani bu hesapta gizlenecek seans yok. Kartın gizlenmesi yalnız testte ve yerelde sentetik hesapla görüldü.
-  - **Açık not:** kuvvet dışı seansta Kas yükü ölçüme değil, yalnız mesafe ve tırmanışa dayanır (`buildMuscleHeatmapFromActivity` ilk dalı). Tırmanış yoksa Sırt hep 28 yazar, bu yüzden kürekte en az çalışan bölge sırt görünür.
+  - **Devamı:** kuvvet dışı seanslarda kart v569'da kalktı.
   - **Edge ile ilgisi:** birbirini beklemez. Aynı push ile `staging`'e giren iki sunucu düzeltmesi v567'nin altındaki açık notlarda, ikisi de yayımlanmadı.
   - **Sınandı:** `tests/fresh-sport.cjs` genel haritalı ve haritasız seansı denetler. Yerelde sentetik hesapla ekrana bakıldı.
 - **Beta v567 (24 Aralık, `staging` `4e2ea33`; canlı v542) · Ölçüm ekranlarının altı sadeleşti, yatış saati kalkıştan hesaplanıyor** — SQL, Edge ve APK gerekmez.
@@ -1491,6 +1496,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **24 Aralık 2026 · Yerel v569** — Kas yükü kartı yalnız kuvvet seansında çıkıyor; koşu, yürüyüş, bisiklet ve kürekte mesafeden üretilen yüzdeler artık görünmüyor.
 - **24 Aralık 2026 · Beta v568** — Bölgesi bilinmeyen kuvvet seansının ayrıntısında uydurma kas haritası artık görünmüyor.
 - **24 Aralık 2026 · Beta v567** — Ölçüm ekranlarının altı sadeleşti: ortalamadan fark tek cümlede, altında bugün ne yapmalı ve ne etkiliyor; yatış saati artık her zamanki kalkış saatinden hesaplanıyor.
 - **24 Aralık 2026 · Beta v566** — Antrenman yükü tek sakin haftaya bakıp yüksek demiyor; Hedeflerin'de aktif dakika sade anlatılıyor; hafta kartı spor ve zihin süresini ayrı yazıyor.
