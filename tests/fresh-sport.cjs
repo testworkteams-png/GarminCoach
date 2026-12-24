@@ -693,6 +693,14 @@ async function detail(page) {
     check(moves.textContent.includes("Eğimli dambıl göğüs presi") && moves.textContent.includes("3 set × 12 · en ağır 15 kg") &&
       moves.textContent.includes("Kendi <b>hareketim</b>") && !moves.querySelector("strong b"),"hareket adları");
     check([...moves.querySelectorAll("strong")].slice(-2).map(x=>x.textContent).join()==="Deadlift,Romanian deadlift","aynı ada düşen hareketler ayrılır");
+    check(shown("wk-muscle-card") && q(".wd-muscles").textContent==="Göğüs%90","bölgesi belli seansta kas yükü");
+    const lift = state.activities.find(a=>a.activity_id===710), known = lift.muscle_heatmap;
+    for (const map of [{"Göğüs":85,Omuz:82,"Sırt":80,"Ön Kol":78,Core:70},null]) {
+      lift.muscle_heatmap = map;
+      selectActivity(710);
+      check(!shown("wk-muscle-card") && moves.textContent.includes("Romanian deadlift"),"bölgesi bilinmeyen seansta yalnız kas yükü çıkmaz");
+    }
+    lift.muscle_heatmap = known;
     selectActivity(713);
     q("#btn-map-size").click();
     await wait(200);

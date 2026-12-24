@@ -10,6 +10,11 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel v568 (24 Aralık, `claude/quizzical-wing-34adba`; betaya gönderilmedi, canlı v542) · Bölgesi bilinmeyen seansta uydurma kas haritası gösterilmiyor** — SQL ve APK gerekmez.
+  - **Kas yükü:** `fresh-sport.js` `muscles`, `generic()` haritalı seansta kartı gizler. Seansın hareketleri ve öteki kartları aynı kalır. Bölgesi belli seansta kart eskisi gibi çıkar.
+  - **Kalan:** eskiden tek bir yanlış bölgeyle kaydedilmiş seans ("Sabah Kuvvet" gibi) o bölgeyi göstermeye devam eder, çünkü haritasından anlaşılmaz. Edge yayınından sonra yeniden eşitlenirse düzelir.
+  - **Edge ile ilgisi:** birbirini beklemez. Aynı dalda bekleyen iki sunucu düzeltmesi v567'nin altındaki açık notlarda.
+  - **Sınandı:** `tests/fresh-sport.cjs` genel haritalı ve haritasız seansı denetler. Yerelde sentetik hesapla ekrana bakıldı.
 - **Beta v567 (24 Aralık, `staging` `4e2ea33`; canlı v542) · Ölçüm ekranlarının altı sadeleşti, yatış saati kalkıştan hesaplanıyor** — SQL, Edge ve APK gerekmez.
   - **Sorun:** ölçüm ekranlarının altında beş satır vardı, ikisi aynı pencereyi açıyordu. Yatış önerisi kişinin kalkış saatine bakmıyor, üç sabit saatten birini yazıyordu.
   - **Yeni sıra:** değer, grafik, "Bu gece" ya da "Bugün" kartı, "… ne etkiliyor?" satırı, ayrıntılar, en altta düz yazı kaynak. Karşılığı olmayan parça çıkmaz. Ortalamadan fark cümlesi Uyku, HRV, Dinlenik Nabız ve Stres'te değerin altındadır. "Karşılaştır" grafiğin başlığında (Uyku'nun Gün görünümünde Evreler kartında), "Bugün'de ilk sıraya taşı" sağ üstteki "•••" menüsünde.
@@ -35,7 +40,7 @@
   - **Uydurma bölgeler:** sunucu, seti ve adında bölgesi olmayan kuvvet seansına hep aynı genel haritayı yazar (`buildMuscleHeatmapFromActivity`). `fresh-sport.js` `generic()` bunu tanır, artık çalışan bölge sayılmaz. Health Connect'ten gelen kuvvet seansları da bu yoldan geçer. Bölgesi belli seansı olmayan hesapta Kas toparlanması satırı çıkmaz, bölge önerisi için dört seans da bölgesi belli olanlardan sayılır.
   - **Güne dokunma:** seçilen günün seansları hafta kartının hemen altında açılır, "Kapat" ile kapanır. Önceden ekranın altında kalıyordu.
   - **Sınandı:** 384 ve 320 genişlikte 832 yükseklikte günün seansı görünür alanda. Ayrıntı sayfasından dönüşte sekme vurgusu hareket açıkken 25 karede yerinden oynamadı.
-  - **Açık not:** seans ayrıntısındaki kas haritası aynı genel haritayı hâlâ gerçekmiş gibi gösterir, bu sürümde dokunulmadı. Bekleyen Edge yayınından sonra yeni seanslara bu harita yazılmaz, eski kayıtlarda sorun sürer.
+  - **Devamı:** seans ayrıntısındaki kas haritası bu genel haritayı v568'de göstermez.
   - **Açık not:** Garmin'in dakika olarak yazdığı toparlanma süresi (`training_readiness.recovery_time_min`) v564'te kalkan kutudaydı, şu an hiçbir ekranda görünmüyor.
   - **Yayın:** v563–v565 birlikte yalnız betaya gönderildi. Pages `51577895869` ve VitalArc Tests `51577895988` başarılı, beş dosya kayıtla aynı. Telefonda bakıldı, çıkan üç düzeltme v566'da.
 - **Beta v564 (24 Aralık, `staging` `0ec0f56`; canlı v542) · Antrenman › Özet sade satırlarla** — SQL, Edge ve APK gerekmez.
@@ -1483,6 +1488,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **24 Aralık 2026 · Yerel v568** — Bölgesi bilinmeyen kuvvet seansının ayrıntısında uydurma kas haritası artık görünmüyor.
 - **24 Aralık 2026 · Beta v567** — Ölçüm ekranlarının altı sadeleşti: ortalamadan fark tek cümlede, altında bugün ne yapmalı ve ne etkiliyor; yatış saati artık her zamanki kalkış saatinden hesaplanıyor.
 - **24 Aralık 2026 · Beta v566** — Antrenman yükü tek sakin haftaya bakıp yüksek demiyor; Hedeflerin'de aktif dakika sade anlatılıyor; hafta kartı spor ve zihin süresini ayrı yazıyor.
 - **24 Aralık 2026 · Beta v565** — Seti ve adında bölgesi olmayan kuvvet seansına yazılan genel kas haritası artık gerçek bölge sayılmıyor; Özet'te seçilen günün seansları hafta kartının hemen altında açılıyor.

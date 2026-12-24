@@ -356,7 +356,7 @@ window.VitalArcSport = (() => {
   // v563 — Kasların son çalıştığı an ve sıradaki kuvvet bölgesi. Bugünün planı ile Antrenman aynı hesabı kullanır.
   // Bir kas son çalışmasından 48 saat sonra hazır sayılır; bu bir tahmindir, ölçüm değildir. Yürüyüş bacağı yormuş sayılmaz.
   const REST_MS = 48*3600000;
-  // Sunucu, seti ve adında bölgesi olmayan kuvvet seansına hep aynı genel haritayı yazar (Göğüs 85 … Core 70). Bu, bölgesi bilinmiyor demektir.
+  // Sunucunun v152'ye kadarki sürümleri, bölgesi bilinmeyen kuvvet seansına hep aynı genel haritayı yazar (Göğüs 85 … Core 70). Gerçek bölge değildir: hesaba girmez, gösterilmez.
   const generic = a => a.muscle_heatmap?.["Göğüs"]===85 && a.muscle_heatmap.Core===70;
   const worked = a => STRENGTH_MUSCLES.filter(m => a.session_comparison?.plan_muscles?.includes(m) ||
     (a.activity_type==="strength_training" ? !generic(a) && a.muscle_heatmap?.[m]>=60 : m==="Bacak" && a.activity_type!=="walking" && a.muscle_heatmap?.[m]>=75));
@@ -985,7 +985,7 @@ window.VitalArcSport = (() => {
 
   function muscles(a) {
     const load = Object.entries(a.muscle_heatmap||{}).filter(([,v])=>v>0).sort((x,y)=>y[1]-x[1]);
-    const on = load.length && getWorkoutSportMode(a)!=="mindful";
+    const on = load.length && !generic(a) && getWorkoutSportMode(a)!=="mindful";
     show("wk-muscle-card",on);
     if (!on) return;
     el("selected-muscle-badge").textContent = load[0][0]+" %"+load[0][1];
