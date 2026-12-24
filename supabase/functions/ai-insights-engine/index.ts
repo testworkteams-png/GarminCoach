@@ -862,7 +862,8 @@ async function generateOrFetchInsightForUser(
         : `Son EKG (48s): ${clsTr}${latestEcg.avg_hr ? `, ort. ${latestEcg.avg_hr} bpm` : ""}.`
     );
   }
-  // Bugünün ölçüm uyarıları. "Kritik" ölçütü uygulamadaki "Kritik ikaz" ile aynı: bugünün ölçümü, son 24 saatin tansiyonu ve EKG'si.
+  // Bugünün ölçüm uyarıları. "Kritik" ölçütü uygulamadaki "Kritik ikaz" gibi: bugünün ölçümü, son 24 saatin tansiyonu ve EKG'si.
+  // Uygulamadan farkı: metin gün boyu kaldığı için dünkü ölçümün uyarısı sayılmaz.
   const flags = todayBio?.log_date === dateStr && Array.isArray(todayBio.red_flags) ? todayBio.red_flags : [];
   const criticalFlag = flags.some((f: any) => f?.severity === "CRITICAL");
   if (flags.length) {

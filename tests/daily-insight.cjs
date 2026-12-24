@@ -54,7 +54,7 @@ const order = /koşu|yürüyüş|kardiyo|kuvvet|tempo çalış|yüklen|adım (he
     const row = await run(sample);
     assert.ok(row.title.startsWith(title) && !order.test(text(row)) && !/dinlen\b/i.test(row.action_tip),JSON.stringify(row));
   }
-  // Kritik uyarı gününde hazır metin de dinlenme der; ölçüt uygulamadaki "Kritik ikaz" ile aynı.
+  // Kritik uyarı gününde hazır metin de dinlenme der: bugünün ölçümü, son 24 saatin tansiyonu ve EKG'si.
   for (const sample of [{today:{red_flags:flag("CRITICAL")},acts:[act]},{bp:[{measured_at:hoursAgo(1),systolic:160,diastolic:85}]},{bp:[{measured_at:hoursAgo(1),systolic:150,diastolic:100}]},{ecg:[{recorded_at:hoursAgo(1),classification:"afib"}]}]) {
     const row = await run(sample);
     assert.ok(row.title==="Önce Uyarına Bak" && row.action_tip.startsWith("Bugün dinlen") && !order.test(text(row)),JSON.stringify(row));
