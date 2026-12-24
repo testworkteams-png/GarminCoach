@@ -15,7 +15,10 @@
   let _bpLogs = [];
   let _ecgRecs = [];
   let _bpChart = null;
-  let _bpRange = "90"; // v186 — grafik aralığı: "30" | "90" | "all"
+  let _bpRange = "90"; // v186 — grafik dönemi: "7" | "30" | "90" | "all"
+  let _bpDevice = ""; // ölçüm listesindeki cihaz süzgeci
+  let _listAll = false; // ölçüm ya da kayıt listesinin tamamı açık mı
+  let _bpPair = false; // dinlenik nabız karşılaştırması açık mı
   let _ecgChart = null;
   let _uploadingEcg = false;
 
@@ -38,18 +41,23 @@
   let returnScroll = null;
   let messageTimer;
 
-  function openDetail(key, showPlan = false) {
+  function openDetail(key, showPlan = false, from = "") {
     const bp = key === "bp";
+    // Başka bir pencerenin altında açık kaldıysa öne gelsin.
+    if (detail.open) detail.close();
+    else document.getElementById("cardio-from").textContent = originName(from);
     detail.dataset.view = bp ? "bp" : "ecg";
     document.getElementById("cardio-bp").hidden = !bp;
     document.getElementById("cardio-ecg").hidden = bp;
-    document.getElementById("cardio-title").textContent = bp ? "Tansiyon takibi" : "EKG ve ritim";
+    document.getElementById("cardio-title").textContent = bp ? "Tansiyon" : "EKG";
     message.textContent = "";
-    if (!detail.open) detail.showModal();
+    _bpDevice = "";
+    _listAll = _bpPair = false;
+    detail.showModal();
     detail.scrollTop = 0;
     if (bp) renderBpSlide();
     else renderEcgSlide();
-    if (showPlan) document.getElementById("lab-bp-doctor").scrollIntoView({ block: "center" });
+    if (showPlan) document.getElementById("cardio-bp-lab").scrollIntoView();
   }
 
   function toast(msg) {
@@ -122,29 +130,27 @@
 
   // v175 — Grafiklerde yatay eksen gerçek zaman (ms): aralıklar ölçüm tarihleri arasındaki süreyle orantılı.
   function timeAxisOptions(seriesMs, wide = false) {
-    const minMs = Math.min(...seriesMs);
-    const maxMs = Math.max(...seriesMs);
-    const spanMs = Math.max(maxMs - minMs, 3600 * 1000);
-    const pad = spanMs * 0.04;
-    const withYear = spanMs > 300 * 86400 * 1000;
     const day = 86400 * 1000;
-    // Yatayda eksen tam günlerden oluşur, tarih günün ortasına yazılır (Türkiye saati UTC+3).
+    const minMs = Math.min(...seriesMs), maxMs = Math.max(...seriesMs);
+    // Eksen tam günlerden oluşur, tarih günün ortasına yazılır (Türkiye saati UTC+3).
     const from = Math.floor((minMs + day / 8) / day) * day - day / 8;
-    const days = Math.floor((maxMs - from) / day) + 1, edge = days * day * 0.025;
-    const step = [1, 2, 3, 7, 14, 30, 60, 90, 180, 365].find((n) => days / n <= 12) || 730;
+    const days = Math.floor((maxMs - from) / day) + 1, edge = days * day * 0.025, withYear = days > 300;
+    // Dikte sığan etiket sayısı: tarih başına 44, yıllı tarihe 58 piksel. Haftanın yedi günü hep sığar.
+    const most = wide ? 12 : days < 8 ? 7 : Math.floor((detail.clientWidth - 98) / (withYear ? 58 : 44));
+    const step = [1, 2, 3, 7, 14, 30, 60, 90, 180, 365].find((n) => days / n <= most) || 730;
+    const first = wide ? 0 : (days - 1) % step; // dikte son günün etiketi hep yazılır
     return {
       type: "linear",
-      min: wide ? from - edge : minMs - pad,
-      max: wide ? from + days * day + edge : maxMs + pad,
-      ...(wide ? { afterBuildTicks: (axis) => { axis.ticks = Array.from({ length: Math.ceil(days / step) }, (_, i) => ({ value: from + (i * step + 0.5) * day })); } } : {}),
+      min: from - edge,
+      max: from + days * day + edge,
+      afterBuildTicks: (axis) => { axis.ticks = Array.from({ length: Math.ceil((days - first) / step) }, (_, i) => ({ value: from + (first + i * step + 0.5) * day })); },
       ticks: {
         color: getComputedStyle(detail).getPropertyValue("--text-secondary").trim(),
-        maxTicksLimit: wide ? 12 : detail.clientWidth < 440 ? (spanMs < 2 * 86400 * 1000 || withYear ? 2 : 4) : 6,
         maxRotation: 0,
         callback: (v) => {
-          const p = istParts(Number(v));
-          if (!wide && spanMs < 2 * 86400 * 1000) return `${p.d}.${p.mo} ${p.h}:${p.mi}`;
-          return withYear ? `${p.d}.${p.mo}.${String(p.y).slice(2)}` : `${p.d}.${p.mo}`;
+          const p = istParts(Number(v)), date = new Date(Number(v));
+          if (withYear) return `${p.d}.${p.mo}.${String(p.y).slice(2)}`;
+          return wide ? `${p.d}.${p.mo}` : (days < 8 ? AR_WD : AR_DM).format(date);
         },
       },
       grid: { color: "rgba(148,163,184,0.08)" },
@@ -269,12 +275,20 @@
     other: { fill: "rgba(148,163,184,0.12)", border: "rgba(148,163,184,0.8)", width: 1.4 },
   };
 
-  function bpRangeMs(range) {
-    return range === "30" ? 30 * 86400000 : range === "90" ? 90 * 86400000 : Infinity;
+  const canLab = () => !window.VitalArcPlan || window.VitalArcPlan.can("biometrics_lab");
+
+  // "Son n gün" bugünle birlikte n takvim günüdür. Bu ekran, bulgular ve Tansiyon sayfası aynı başlangıcı kullanır (Türkiye saati UTC+3).
+  const bpSince = (days, end = Date.now()) => (Math.floor(end / 86400000 + 1 / 8) - days + 1 - 1 / 8) * 86400000;
+
+  // Son ölçüm dönemden eskiyse dönem onda biter. 7 günün hepsi çizilir, uzun dönemde eksen ilk ölçümden başlar.
+  function bpPeriod() {
+    const days = canLab() ? Number(_bpRange) : 7, at = (r) => Date.parse(r.measured_at), newest = at(_bpLogs[0]);
+    const old = days && newest < bpSince(days), end = old ? newest : Date.now(), rows = days ? _bpLogs.filter((r) => at(r) >= bpSince(days, end)) : [..._bpLogs];
+    return { days, rows, from: days === 7 ? bpSince(7, end) : at(rows.at(-1)), to: days === 7 ? end : newest, title: days ? (old ? "" : "Son ") + days + " gün" : "Tüm ölçümler" };
   }
 
   function setBpRange(range) {
-    _bpRange = ["30", "90", "all"].includes(String(range)) ? String(range) : "90";
+    _bpRange = ["7", "30", "90", "all"].includes(String(range)) ? String(range) : "90";
     renderBpSlide();
   }
 
@@ -321,8 +335,9 @@
     const at = (r) => Date.parse(r.measured_at);
 
     // 1) Son 30 gün ve önceki 30 gün
-    const last30 = valid.filter((r) => nowMs - at(r) <= 30 * 86400000);
-    const prev30 = valid.filter((r) => nowMs - at(r) > 30 * 86400000 && nowMs - at(r) <= 60 * 86400000);
+    const since30 = bpSince(30, nowMs);
+    const last30 = valid.filter((r) => at(r) >= since30);
+    const prev30 = valid.filter((r) => at(r) < since30 && at(r) >= bpSince(60, nowMs));
     const a30 = bpAvg(last30);
     if (a30 && a30.n >= 3) {
       const cat = classifyBp(a30.s, a30.d);
@@ -340,7 +355,7 @@
     }
 
     // 2) Hangi değer öne çıkıyor (son 90 gün)
-    const recent = valid.filter((r) => nowMs - at(r) <= 90 * 86400000);
+    const recent = valid.filter((r) => at(r) >= bpSince(90, nowMs));
     const base = recent.length >= 5 ? recent : valid;
     const isoDia = base.filter((r) => Number(r.diastolic) >= 90 && Number(r.systolic) < 140).length;
     const isoSys = base.filter((r) => Number(r.systolic) >= 140 && Number(r.diastolic) < 90).length;
@@ -457,8 +472,6 @@
     }
     return out;
   }
-
-  const BP_INSIGHT_ICON = { avg: "≈", dia: "↓", sys: "↑", ok: "✓", night: "☾", clock: "◷", watch: "◎" };
 
   // ===== v187 — Çapraz ilişkiler: tansiyon ↔ uyku / antrenman / dinlenik nabız / HRV / stres / ilaç =====
   // Her ölçüm oturumu (aynı cihaz, 30 dk) bir "etkin güne" bağlanır: 00–06 arası ölçümler önceki güne sayılır (gece ölçümü,
@@ -651,7 +664,7 @@
     const el = document.getElementById("lab-bp-cross");
     if (!el) return;
     if (!_bpCross) {
-      el.innerHTML = `<div class="bp-insight-empty">Uyku, antrenman ve nabız verilerinle karşılaştırılıyor…</div>`;
+      el.innerHTML = `<p class="mp-card bp-insight-empty">Uyku, antrenman ve nabız verilerinle karşılaştırılıyor…</p>`;
       return;
     }
     const res = bpCrossFindings(_bpLogs, _bpCross);
@@ -679,12 +692,12 @@
       })
       .join("");
     const since = res.firstBio ? ` Günlük uyku ve nabız verisi ${esc(fmtDateShort(res.firstBio + "T12:00:00Z"))} tarihinden beri var; bu tarihten sonraki ölçümler eşleşir.` : "";
-    el.innerHTML = `<div class="bp-x-card">
-        <div class="bp-x-head"><div class="bp-insight-kicker mono">Çapraz ilişkiler</div>
-        <div class="bp-x-sub">Tansiyonunu saatinden gelen diğer verilerle karşılaştırır. Aynı oturumdaki ölçümler tek ölçüm sayılır; gece 00–06 ölçümleri önceki güne aittir.</div></div>
+    el.innerHTML = `<section class="mp-card">
+        <div class="mp-head"><h3>Çapraz ilişkiler</h3></div>
+        <div class="bp-x-sub">Tansiyonunu saatinden gelen diğer verilerle karşılaştırır. Aynı oturumdaki ölçümler tek ölçüm sayılır; gece 00–06 ölçümleri önceki güne aittir.</div>
         ${rowsReady}${rowsPending}
         <div class="bp-insight-note">Birlikte görülme, neden-sonuç anlamına gelmez.${since}</div>
-      </div>`;
+      </section>`;
   }
 
   function renderBpInsights() {
@@ -693,28 +706,23 @@
     const list = bpInsights(_bpLogs);
     if (!list.length) {
       el.innerHTML = _bpLogs.length
-        ? `<div class="bp-insight-empty">En az 5 ölçüm birikince ortalama, örüntü ve cihaz uyumu bulguları burada görünür.</div>`
+        ? `<p class="mp-card bp-insight-empty">En az 5 ölçüm birikince ortalama, örüntü ve cihaz uyumu bulguları burada görünür.</p>`
         : "";
       return;
     }
-    el.innerHTML = `<div class="bp-insight-grid">${list
+    el.innerHTML = `<section class="mp-card"><div class="mp-head"><h3>Bulgular</h3></div>${list
       .map(
         (x) => `<div class="bp-insight bp-insight-${esc(x.tone)}">
-          <div class="bp-insight-kicker mono"><span aria-hidden="true">${esc(BP_INSIGHT_ICON[x.icon] || "•")}</span> ${esc(x.kicker)}</div>
+          <div class="bp-insight-kicker">${esc(x.kicker)}</div>
           <div class="bp-insight-title">${esc(x.title)}</div>
           <div class="bp-insight-body">${esc(x.body)}</div>
         </div>`
       )
-      .join("")}</div>
-      <div class="bp-insight-note">Bilgilendirme amaçlıdır, tanı yerine geçmez. Değerlerin sürekli 135/85 üzerindeyse hekimine danış.</div>
-      <div id="lab-bp-cross" class="mt-12"></div>`;
+      .join("")}
+      <div class="bp-insight-note">Bilgilendirme amaçlıdır, tanı yerine geçmez. Değerlerin sürekli 135/85 üzerindeyse hekimine danış.</div></section>
+      <div id="lab-bp-cross"></div>`;
     renderBpCross();
     loadBpCross();
-  }
-
-  function bpDeviceBadge(r) {
-    const d = bpDevice(r);
-    return `<span class="bp-dev bp-dev-${esc(d.key)}" title="${esc(d.long)}">${esc(d.short)}</span>`;
   }
 
   function sourceLabel(src, origin) {
@@ -727,80 +735,57 @@
     return "Manuel";
   }
 
+  const whenText = (iso) => `${VitalArcFresh.dayName(getIstanbulIsoForDate(iso))} · ${getIstanbulClockStr(iso)}`;
+  const shortDay = (when) => AR_DM.format(new Date(getIstanbulIsoForDate(when) + "T12:00:00Z"));
+  function readHtml(when, value, side, status, note) {
+    return `<div class="mp-read"><p>${esc(when)}</p><strong class="mp-value">${value}</strong>${side ? `<p class="mp-side">${esc(side[0])}<b>${esc(side[1])}</b></p>` : ""}
+      <p class="mp-status">${status}</p>${note ? `<p class="mp-status">${esc(note)}</p>` : ""}</div>`;
+  }
+  const deleteHtml = (fn, id, label) => canLab() ? `<button type="button" class="cardio-del-btn" data-on-click="window.VitalArcCardio?.${fn}?.('${esc(id)}')" aria-label="${label}">×</button>` : "";
+
   function renderBpSlide() {
-    const badge = document.getElementById("lab-bp-badge");
-    const latestEl = document.getElementById("lab-bp-latest");
-    const histEl = document.getElementById("lab-bp-history");
-    const canvas = document.getElementById("labBpChart");
-
-    const latest = _bpLogs[0] || null;
-    if (badge) {
-      if (latest) {
-        const cat = classifyBp(latest.systolic, latest.diastolic);
-        badge.textContent = `${latest.systolic}/${latest.diastolic} · ${cat.label}`;
-        badge.className = `badge mono ${cat.cls === "danger" ? "badge-crit" : cat.cls === "warn" ? "badge-warn" : "badge-ok"}`;
-      } else {
-        badge.textContent = "Ölçüm bekleniyor";
-        badge.className = "badge badge-info mono";
-      }
+    const part = (id) => document.getElementById("lab-bp-" + id);
+    const canvas = document.getElementById("labBpChart"), latest = _bpLogs[0] || null;
+    for (const id of ["card", "facts", "history"]) part(id).hidden = !latest;
+    part("range").hidden = !latest || !canLab();
+    const wideButton = part("card").querySelector(".va-wide-btn");
+    if (wideButton) wideButton.hidden = !canLab();
+    part("range").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.bpRange === _bpRange)));
+    document.getElementById("btn-bp-advice").hidden = !latest || document.getElementById("tab-bp").classList.contains("active");
+    const period = latest && bpPeriod(), pair = (r) => `${r.systolic}/${r.diastolic}`;
+    if (latest) {
+      const cat = classifyBp(latest.systolic, latest.diastolic), avg = bpAvg(period.rows);
+      // v176 — Nabız (bpm) önce gösterilir; "nabız basıncı" (mmHg) nabızla karışmasın diye "Fark (büyük − küçük)" olarak etiketlenir.
+      const pulse = latest.pulse_bpm != null ? `nabız ${latest.pulse_bpm} bpm` : latest.source === "health_connect" ? "nabız gelmedi" : "nabız girilmedi";
+      part("latest").innerHTML = readHtml(`${whenText(latest.measured_at)} · ${bpDevice(latest).short}`, `${esc(pair(latest))}<small> mmHg</small>`,
+        [`${period.days ? period.days + " gün" : "Genel"} ort.`, `${avg.s}/${avg.d}`], `<b class="fh-bp-cat is-${esc(cat.cls)}">${esc(cat.label)}</b> · ${esc(pulse)}`, latest.note && `Not: ${latest.note}`);
+      const top = period.rows.reduce((a, r) => (Number(r.systolic) > Number(a.systolic) ? r : a)), low = period.rows.reduce((a, r) => (Number(r.systolic) < Number(a.systolic) ? r : a));
+      part("facts").innerHTML = VitalArcFresh.statsHtml([
+        ...(period.rows.length > 1 ? [["En düşük", pair(low), shortDay(low.measured_at)], ["En yüksek", pair(top), shortDay(top.measured_at)]] : []),
+        ["Fark", `${Number(latest.systolic) - Number(latest.diastolic)} mmHg`, "büyük − küçük"],
+      ]);
+      const [title, range] = part("card").querySelector(".mp-head").children, first = shortDay(period.from), last = shortDay(period.to);
+      title.textContent = period.title;
+      range.textContent = [first === last ? first : first + " – " + last, period.rows.length + " ölçüm"].map((x) => x.replace(/ /g, "\u00a0")).join(" · ");
+    } else {
+      part("latest").innerHTML = `<div class="mp-card cardio-empty">${state.bpLoadError ? "Ölçümler alınamadı. Bağlantını kontrol edip yeniden dene." :
+        `Henüz tansiyon ölçümü yok. Health Connect'e yazan tansiyon aletlerinin (OMRON, Withings, Beurer…) ölçümleri otomatik gelir. Health Connect'e yazmayan saat ya da aletlerin (Galaxy Watch, Huawei…) uygulamasındaki ölçüm listesinin <strong>ekran görüntüsünü</strong> paylaşabilir ya da <strong>Ölçüm ekle</strong> ile girebilirsin.`}
+        ${
+          window.VitalArcHC?.isNativeAvailable?.()
+            ? !window.VitalArcHC?.isHealthConnectUser?.() && !window.VitalArcAccessory?.connected?.("blood_pressure")
+              ? `<div class="mt-8"><button type="button" class="btn btn-sm btn-primary" data-acc-act="goto">Tansiyon aletini bağla (OMRON, Withings…)</button></div>`
+              : `<div class="mt-8"><button type="button" class="btn btn-sm" data-hcd-act="open">Tansiyonum neden gelmiyor? Bağlantı kontrolü</button></div>`
+            : ""
+        }</div>`;
     }
-
-    if (latestEl) {
-      if (latest) {
-        const cat = classifyBp(latest.systolic, latest.diastolic);
-        const pp = Number(latest.systolic) - Number(latest.diastolic);
-        // v176 — Nabız (bpm) önce gösterilir; "nabız basıncı" (mmHg) nabızla karışmasın diye "Fark (büyük − küçük)" olarak etiketlenir.
-        const pulseHtml =
-          latest.pulse_bpm != null
-            ? `<span>Nabız: <strong class="mono">${esc(latest.pulse_bpm)} bpm</strong></span>`
-            : `<span>Nabız: ${latest.source === "health_connect" ? "saatten gelmedi" : "girilmedi"}</span>`;
-        const noteTxt = latest.note ? `Not: ${latest.note}` : null;
-        latestEl.innerHTML = `
-          <div class="cardio-latest-main">
-            <div>
-              <div class="cardio-latest-lbl">En Son Ölçüm · ${esc(fmtDateTimeTr(latest.measured_at))}</div>
-              <div class="cardio-latest-val mono">${esc(latest.systolic)} / ${esc(latest.diastolic)} <span class="cardio-unit">mmHg</span></div>
-            </div>
-            <span class="cardio-pill cardio-pill-${esc(cat.cls)}">${esc(cat.label)}</span>
-          </div>
-          <div class="cardio-meta-row">
-            <span>Ölçüm: ${bpDeviceBadge(latest)}</span>
-            ${pulseHtml}
-            <span title="Nabız basıncı: büyük ve küçük tansiyon arasındaki fark">Fark (büyük − küçük): <strong class="mono">${esc(pp)} mmHg</strong></span>
-
-          </div>
-          ${noteTxt ? `<div class="cardio-note">${esc(noteTxt)}</div>` : ""}`;
-      } else {
-        latestEl.innerHTML = `
-          <div class="cardio-empty">
-            Henüz tansiyon ölçümü yok. Health Connect'e yazan tansiyon aletlerinin (OMRON, Withings, Beurer…) ölçümleri otomatik gelir. Health Connect'e yazmayan saat ya da aletlerin (Galaxy Watch, Huawei…) uygulamasındaki ölçüm listesinin <strong>ekran görüntüsünü</strong> paylaşabilir ya da <strong>+ Ölçüm Ekle</strong> ile girebilirsin.
-            ${
-              window.VitalArcHC?.isNativeAvailable?.()
-                ? !window.VitalArcHC?.isHealthConnectUser?.() && !window.VitalArcAccessory?.connected?.("blood_pressure")
-                  ? `<div class="mt-8"><button type="button" class="btn btn-sm btn-primary" data-acc-act="goto">Tansiyon aletini bağla (OMRON, Withings…)</button></div>`
-                  : `<div class="mt-8"><button type="button" class="btn btn-sm" data-hcd-act="open">Tansiyonum neden gelmiyor? Bağlantı kontrolü</button></div>`
-                : ""
-            }
-          </div>`;
-      }
-    }
-
     // v186 — Aralık grafiği: her ölçüm küçükten büyüğe uzanan bir çubuk; renk/çerçeve ölçüm cihazını gösterir.
-    const chips = document.getElementById("lab-bp-range");
-    if (chips) {
-      chips.querySelectorAll("[data-bp-range]").forEach((b) => b.classList.toggle("is-active", b.getAttribute("data-bp-range") === _bpRange));
-      chips.classList.toggle("hidden", _bpLogs.length === 0);
-    }
     if (canvas && typeof Chart !== "undefined") {
       const wide = Boolean(canvas.closest(".va-wide"));
       if (_bpChart) {
         _bpChart.destroy();
         _bpChart = null;
       }
-      const span = bpRangeMs(_bpRange);
-      const newest = _bpLogs.length ? Date.parse(_bpLogs[0].measured_at) : Date.now();
-      let series = [..._bpLogs].filter((r) => newest - Date.parse(r.measured_at) <= span).reverse();
-      if (series.length < 2 && _bpLogs.length >= 2) series = [..._bpLogs].slice(0, 30).reverse();
+      const series = latest ? period.rows.reverse() : [];
       if (series.length > 0) {
         // Aynı cihazla 30 dk içinde art arda alınan ölçümler tek oturum: çubuk ortalamayı gösterir (ev ölçümü önerisiyle aynı).
         const sessions = [];
@@ -831,9 +816,11 @@
           x.x = twin ? x.ms + (x.dev.key === "watch" || (x.dev.key === twin.dev.key && x.ms < twin.ms) ? -nudge : nudge) : x.ms;
         });
         const xs = sessions.map((x) => x.x);
-        const xAxis = timeAxisOptions(wide ? xs0 : xs, wide);
+        const xAxis = timeAxisOptions([period.from, period.to], wide);
         const devs = sessions.map((x) => x.dev);
         const sty = devs.map((d) => BP_BAR_STYLE[d.key] || BP_BAR_STYLE.other);
+        part("legend").innerHTML = [...new Map(devs.map((d, i) => [d.short, `<span title="${esc(d.long)}"><i class="cardio-bar" style="background:${sty[i].fill};box-shadow:inset 0 0 0 ${sty[i].width}px ${sty[i].border}"></i>${esc(d.short)}</span>`])).values()].join("") +
+          `<span class="mp-dash cardio-limit">140/90 sınırı</span><small>Her çubuk küçükten büyük tansiyona uzanır. 30 dakika içinde art arda alınan ölçümlerin ortalaması çizilir.</small>`;
         const ys = sessions.flatMap((x) => [x.s, x.d]);
         const thick = (sessions.length > 60 ? 4 : sessions.length > 30 ? 6 : 9) * (wide ? 1.5 : 1);
         _bpChart = new Chart(canvas, {
@@ -882,8 +869,10 @@
               },
             },
             scales: {
-              x: { ...xAxis, offset: false, grid: { display: false } },
+              x: { ...xAxis, offset: false, border: { display: false }, grid: { display: false } },
               y: {
+                position: wide ? "left" : "right",
+                border: { display: false },
                 min: Math.max(40, Math.floor((Math.min(...ys, 80) - 10) / 10) * 10),
                 max: Math.min(240, Math.ceil((Math.max(...ys, 140) + 10) / 10) * 10),
                 ticks: { color: xAxis.ticks.color, stepSize: 20 },
@@ -895,127 +884,85 @@
         });
       }
     }
+    drawBpPair(period);
     renderBpInsights();
     window.VitalArcBpDoctor?.render?.();
+    renderBpHistory();
+  }
 
-    if (histEl) {
-      if (_bpLogs.length === 0) {
-        histEl.innerHTML = "";
-      } else {
-        // v182 — Cihaz dağılımı ve grafik işaret açıklaması (tüm ölçümler tek listede kalır).
-        const devCount = {};
-        _bpLogs.forEach((r) => {
-          const d = bpDevice(r);
-          if (!devCount[d.short]) devCount[d.short] = { n: 0, d };
-          devCount[d.short].n++;
-        });
-        histEl.innerHTML = `<div class="bp-dev-legend">${Object.values(devCount)
-          .sort((a, b) => b.n - a.n)
-          .map((x) => `<span class="bp-dev-legend-item"><span class="bp-dev-swatch bp-sw-${esc(x.d.key)}" aria-hidden="true"></span><span class="bp-dev bp-dev-${esc(x.d.key)}" title="${esc(x.d.long)}">${esc(x.d.short)}</span> <span class="mono">${esc(x.n)} ölçüm</span></span>`)
-          .join("")}<span class="bp-dev-legend-note">Grafikte her çubuk bir ölçüm oturumu: alt ucu küçük, üst ucu büyük tansiyon; renk cihazı gösterir. 30 dk içindeki ardışık ölçümlerin ortalaması alınır.</span></div>` + _bpLogs
-          .slice(0, 15)
-          .map((r) => {
-            const cat = classifyBp(r.systolic, r.diastolic);
-            return `
-            <div class="cardio-history-row">
-              <div class="cardio-hist-left">
-                <div class="cardio-hist-main">
-                  <strong class="mono">${esc(r.systolic)}/${esc(r.diastolic)} mmHg</strong>
-                  <span class="cardio-pill cardio-pill-${esc(cat.cls)}">${esc(cat.label)}</span>
-                  ${bpDeviceBadge(r)}
-                </div>
-                <div class="cardio-hist-sub">
-                  ${esc(fmtDateTimeTr(r.measured_at))}${r.pulse_bpm != null ? ` · ${esc(r.pulse_bpm)} bpm` : ""}${r.note ? ` · ${esc(r.note)}` : ""}
-                </div>
-              </div>
-              <button type="button" class="cardio-del-btn" data-on-click="window.VitalArcCardio?.deleteBp?.('${esc(r.id)}')" aria-label="Kaydı sil">×</button>
-            </div>`;
-          })
-          .join("");
-      }
-    }
+  // Grafiğin kapsadığı günlerin dinlenik nabzı, grafiğin altında ayrı kartta.
+  function drawBpPair(period) {
+    const card = document.getElementById("lab-bp-pair"), row = document.getElementById("btn-bp-pair");
+    row.hidden = !period || !(state.biometrics || []).some((r) => Number.isFinite(r.rhr));
+    row.firstElementChild.textContent = _bpPair ? "Karşılaştırmayı kapat" : "Dinlenik nabızla karşılaştır";
+    card.hidden = row.hidden || !_bpPair;
+    if (card.hidden) return;
+    const end = getIstanbulIsoForDate(period.to), first = getIstanbulIsoForDate(period.from);
+    const n = Math.min(365, Math.round((Date.parse(end) - Date.parse(first)) / 86400000) + 1), dates = Array.from({ length: n }, (_, i) => shiftIsoDate(end, i + 1 - n));
+    const update = VitalArcFresh.plotPair(card, "hr", dates), input = card.querySelector("input"), value = card.querySelector(".mp-head span");
+    const pick = (i) => {
+      update(i);
+      value.textContent = `${shortDay(dates[i] + "T12:00:00Z")} · ${value.textContent}`;
+    };
+    input.oninput = () => pick(input.valueAsNumber);
+    pick(n - 1);
+  }
+
+  function toggleBpPair() {
+    _bpPair = !_bpPair;
+    renderBpSlide();
+    if (_bpPair) document.getElementById("lab-bp-pair").scrollIntoView({ block: "center" });
+  }
+
+  function openBpAdvice() {
+    detail.close();
+    window.openHealthSection("bp");
+  }
+
+  const moreHtml = (text, n) => `<div class="mp-rows"><button type="button" data-cardio-all><span>${text}</span><i>${n}</i></button></div>`;
+
+  // v389 — Liste gün başlıklıdır; her satır aynı düzendedir: saat | değer ve sınıf, altında cihaz ve nabız.
+  function renderBpHistory() {
+    const host = document.getElementById("lab-bp-history"), name = (r) => bpDevice(r).short, names = [...new Set(_bpLogs.map(name))];
+    if (!names.includes(_bpDevice)) _bpDevice = "";
+    const list = _bpLogs.filter((r) => !_bpDevice || name(r) === _bpDevice);
+    let last = "";
+    host.innerHTML = `<div class="mp-head"><h3>Ölçümler</h3><span>${list.length} ölçüm</span></div>
+      ${names.length > 1 ? `<div class="mp-period" role="group" aria-label="Cihaz">${["", ...names].map((n) => `<button type="button" data-bp-device="${esc(n)}" aria-pressed="${n === _bpDevice}">${esc(n || "Tümü")}</button>`).join("")}</div>` : ""}
+      ${(_listAll ? list : list.slice(0, 15)).map((r) => {
+        const day = getIstanbulIsoForDate(r.measured_at), cat = classifyBp(r.systolic, r.diastolic);
+        const head = day === last ? "" : `<h4 class="fh-bp-day">${esc(VitalArcFresh.dayName(day))}</h4>`;
+        last = day;
+        return `${head}<div class="fh-bp-row"><time>${esc(getIstanbulClockStr(r.measured_at))}</time>
+          <span><strong>${esc(r.systolic)}/${esc(r.diastolic)} <em class="fh-bp-cat is-${esc(cat.cls)}">${esc(cat.label)}</em></strong><small>${esc([name(r), r.pulse_bpm != null && "nabız " + r.pulse_bpm, r.note].filter(Boolean).join(" · "))}</small></span>${deleteHtml("deleteBp", r.id, "Kaydı sil")}</div>`;
+      }).join("")}
+      ${_listAll || list.length <= 15 ? "" : moreHtml("Tüm ölçümleri göster", list.length)}`;
   }
 
   function renderEcgSlide() {
-    const badge = document.getElementById("lab-ecg-badge");
-    const latestEl = document.getElementById("lab-ecg-latest");
-    const distEl = document.getElementById("lab-ecg-dist");
-    const histEl = document.getElementById("lab-ecg-history");
-    const canvas = document.getElementById("labEcgChart");
-
-    const latest = _ecgRecs[0] || null;
-    if (badge) {
-      if (latest) {
-        const info = ecgInfo(latest.classification);
-        badge.textContent = `${info.label}${latest.avg_hr != null ? ` · ${latest.avg_hr} bpm` : ""}`;
-        badge.className = `badge mono ${info.cls === "danger" ? "badge-crit" : info.cls === "warn" ? "badge-warn" : "badge-ok"}`;
-      } else {
-        badge.textContent = "Kayıt bekleniyor";
-        badge.className = "badge badge-info mono";
-      }
+    const part = (id) => document.getElementById("lab-ecg-" + id);
+    const canvas = document.getElementById("labEcgChart"), latest = _ecgRecs[0] || null;
+    for (const id of ["history", "trend", "dist"]) part(id).hidden = !latest;
+    if (latest) {
+      const info = ecgInfo(latest.classification), alert = info.cls === "warn" || info.cls === "danger";
+      const intervals = [["PR", latest.pr_ms], ["QRS", latest.qrs_ms], ["QTc", latest.qtc_ms]].filter(([, ms]) => ms != null).map(([name, ms]) => `${name} ${ms} ms`);
+      const comment = latest.ai_summary || latest.note;
+      part("latest").innerHTML = readHtml(`${whenText(latest.recorded_at)} · ${sourceLabel(latest.source)}`, `<span${alert ? ` class="fh-bp-cat is-${esc(info.cls)}"` : ""}>${esc(info.label)}</span>`,
+        latest.avg_hr != null && ["Ortalama nabız", `${latest.avg_hr} bpm`], esc(intervals.join(" · ")), latest.symptoms && `Semptom: ${latest.symptoms}`) +
+        (comment ? `<div class="mp-card mp-say"><p>${esc(comment)}</p></div>` : "");
+    } else {
+      part("latest").innerHTML = `<div class="mp-card cardio-empty">${state.ecgLoadError ? "EKG kayıtları alınamadı. Bağlantını kontrol edip yeniden dene." :
+        "Samsung Health Monitor EKG verisini Health Connect'e yazmaz. EKG sonucunda <strong>PDF paylaş → VitalArc</strong> seç ya da PDF'i buradan yükle; yapay zekâ okuyup sonucu açıklar. Elle de ekleyebilirsin."}</div>`;
     }
 
-    if (latestEl) {
-      if (latest) {
-        const info = ecgInfo(latest.classification);
-        const intervalParts = [
-          latest.pr_ms != null ? `PR ${latest.pr_ms} ms` : null,
-          latest.qrs_ms != null ? `QRS ${latest.qrs_ms} ms` : null,
-          latest.qtc_ms != null ? `QTc ${latest.qtc_ms} ms` : null,
-        ].filter(Boolean);
-        latestEl.setAttribute("data-ecg-open", String(latest.id || ""));
-        latestEl.classList.add("is-clickable");
-        latestEl.setAttribute("role", "button");
-        latestEl.tabIndex = 0;
-        latestEl.innerHTML = `
-          <div class="cardio-latest-main">
-            <div>
-              <div class="cardio-latest-lbl">En Son EKG · ${esc(fmtDateTimeTr(latest.recorded_at))}</div>
-              <div class="cardio-latest-val">${esc(info.label)}${latest.avg_hr != null ? ` <span class="cardio-unit mono">${esc(latest.avg_hr)} bpm</span>` : ""}</div>
-            </div>
-            <span class="cardio-pill cardio-pill-${esc(info.cls)}">${esc(sourceLabel(latest.source))}</span>
-          </div>
-          ${
-            latest.symptoms || intervalParts.length
-              ? `<div class="cardio-meta-row">${latest.symptoms ? `<span>Semptom: ${esc(latest.symptoms)}</span>` : ""}${intervalParts.map((x) => `<span class="mono">${esc(x)}</span>`).join("")}</div>`
-              : ""
-          }
-          ${latest.ai_summary ? `<div class="cardio-note">${esc(latest.ai_summary)}</div>` : latest.note ? `<div class="cardio-note">${esc(latest.note)}</div>` : ""}`;
-      } else {
-        latestEl.removeAttribute("data-ecg-open");
-        latestEl.classList.remove("is-clickable");
-        latestEl.removeAttribute("role");
-        latestEl.removeAttribute("tabindex");
-        latestEl.innerHTML = `
-          <div class="cardio-empty">
-            Samsung Health Monitor EKG verisini Health Connect'e yazmaz. EKG sonucunda <strong>PDF paylaş → VitalArc</strong> seç ya da PDF'i buradan yükle; yapay zekâ okuyup sonucu açıklar. Elle de ekleyebilirsin.
-          </div>`;
-      }
-    }
-
-    if (distEl) {
-      if (_ecgRecs.length > 0) {
-        const total = _ecgRecs.length;
-        const counts = {};
-        _ecgRecs.forEach((r) => {
-          const k = String(r.classification || "inconclusive");
-          counts[k] = (counts[k] || 0) + 1;
-        });
-        const summaryChips = Object.entries(counts)
-          .sort((a, b) => b[1] - a[1])
-          .map(([k, n]) => {
-            const info = ecgInfo(k);
-            const pct = Math.round((n / total) * 100);
-            return `<span class="cardio-pill cardio-pill-${esc(info.cls)}">${esc(info.label)} %${pct} (${n})</span>`;
-          })
-          .join("");
-        distEl.innerHTML = `<span class="cardio-dist-lbl">${total} kayıt dağılımı:</span> ${summaryChips}`;
-        distEl.classList.remove("hidden");
-      } else {
-        distEl.innerHTML = "";
-        distEl.classList.add("hidden");
-      }
-    }
+    const counts = {};
+    _ecgRecs.forEach((r) => {
+      const { label, color } = ecgInfo(r.classification);
+      (counts[label] ||= { n: 0, color }).n++;
+    });
+    part("dist").innerHTML = Object.entries(counts).sort((a, b) => b[1].n - a[1].n).map(([label, { n, color }]) =>
+      `<div><span><i class="cardio-dot" style="background:${esc(color)}"></i>${esc(label)}</span><b>${n} kayıt · %${Math.round((n / _ecgRecs.length) * 100)}</b></div>`).join("");
+    renderEcgHistory();
 
     if (canvas && typeof Chart !== "undefined") {
       if (_ecgChart) {
@@ -1024,20 +971,9 @@
       }
       const series = [..._ecgRecs].slice(0, 20).reverse();
       // v179 — Tek günde toplanmış kayıtlar anlamsız kısa bir çizgi üretir: en az 2 farklı gün yoksa not göster.
-      const dayCount = new Set(series.map((r) => fmtDateShort(r.recorded_at))).size;
-      const wrap = canvas.parentElement;
-      let trendNote = wrap?.parentElement?.querySelector(".ecg-trend-note");
-      if (wrap && !trendNote) {
-        trendNote = document.createElement("div");
-        trendNote.className = "ecg-trend-note mt-12";
-        wrap.insertAdjacentElement("beforebegin", trendNote);
-      }
-      const showTrend = series.length > 0 && dayCount >= 2;
-      if (wrap) wrap.classList.toggle("hidden", !showTrend);
-      if (trendNote) {
-        trendNote.classList.toggle("hidden", showTrend || series.length === 0);
-        trendNote.textContent = "Nabız eğilimi için farklı günlerde en az 2 EKG kaydı gerekir. EKG izini görmek için kayda dokun.";
-      }
+      const showTrend = new Set(series.map((r) => fmtDateShort(r.recorded_at))).size >= 2;
+      canvas.parentElement.hidden = !showTrend;
+      part("trend").querySelector(".ecg-trend-note").hidden = showTrend;
       if (showTrend) {
         const xs = series.map((r) => Date.parse(r.recorded_at));
         const xAxis = timeAxisOptions(xs);
@@ -1064,7 +1000,7 @@
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
-              legend: { labels: { color: xAxis.ticks.color, boxWidth: 10 } },
+              legend: { display: false },
               tooltip: {
                 callbacks: {
                   title: fmtTooltipTitle,
@@ -1076,44 +1012,36 @@
               },
             },
             scales: {
-              x: xAxis,
-              y: { suggestedMin: 45, suggestedMax: 120, ticks: { color: xAxis.ticks.color }, grid: { color: "rgba(148,163,184,0.08)" } },
+              x: { ...xAxis, border: { display: false }, grid: { display: false } },
+              y: { position: "right", border: { display: false }, suggestedMin: 45, suggestedMax: 120, ticks: { color: xAxis.ticks.color }, grid: { color: "rgba(148,163,184,0.08)" } },
             },
           },
         });
       }
     }
 
-    if (histEl) {
-      if (_ecgRecs.length === 0) {
-        histEl.innerHTML = "";
-      } else {
-        histEl.innerHTML = _ecgRecs
-          .slice(0, 15)
-          .map((r) => {
-            const info = ecgInfo(r.classification);
-            const hrTxt = r.avg_hr != null ? `${r.avg_hr} bpm` : "-- bpm";
-            const summary = r.ai_summary || r.note || r.symptoms || "";
-            return `
-            <div class="cardio-history-row is-clickable" data-ecg-open="${esc(r.id)}" role="button" tabindex="0" aria-label="EKG sonucunu aç">
-              <div class="cardio-hist-left">
-                <div class="cardio-hist-main">
-                  <strong>${esc(info.label)}</strong>
-                  <span class="mono" style="color:var(--text-secondary);">${esc(hrTxt)}</span>
-                  <span class="cardio-pill cardio-pill-${esc(info.cls)}">${esc(sourceLabel(r.source))}</span>
-                </div>
-                <div class="cardio-hist-sub">
-                  ${esc(fmtDateTimeTr(r.recorded_at))}${r.symptoms ? ` · Semptom: ${esc(r.symptoms)}` : ""}
-                </div>
-                ${summary ? `<div class="cardio-hist-summary">${esc(summary)}</div>` : ""}
-              </div>
-              <button type="button" class="cardio-del-btn" data-on-click="window.VitalArcCardio?.deleteEcg?.('${esc(r.id)}')" aria-label="EKG kaydını sil">×</button>
-            </div>`;
-          })
-          .join("");
-      }
-    }
   }
+
+  function renderEcgHistory() {
+    const rows = _listAll ? _ecgRecs : _ecgRecs.slice(0, 5);
+    document.getElementById("lab-ecg-history").innerHTML = `<div class="mp-head"><h3>Kayıtlar</h3><span>Sonuç ve iz için dokun</span></div>
+      ${rows.map((r) => {
+        const info = ecgInfo(r.classification), more = r !== _ecgRecs[0] && [r.symptoms && `Semptom: ${r.symptoms}`, r.ai_summary || r.note].filter(Boolean).join(" · "); // son kaydınki üstte yazar
+        return `<div class="cardio-history-row is-clickable" data-ecg-open="${esc(r.id)}" role="button" tabindex="0" aria-label="EKG sonucunu aç">
+          <span><strong>${esc(info.label)}</strong><small>${esc(whenText(r.recorded_at))} · ${esc(sourceLabel(r.source))}</small>${more ? `<small class="cardio-hist-more">${esc(more)}</small>` : ""}</span>
+          <b>${r.avg_hr != null ? `${esc(r.avg_hr)} bpm` : "—"}</b>${deleteHtml("deleteEcg", r.id, "EKG kaydını sil")}</div>`;
+      }).join("")}
+      ${rows.length < _ecgRecs.length ? moreHtml("Tüm kayıtları göster", _ecgRecs.length) : ""}`;
+  }
+
+  detail.addEventListener("click", (ev) => {
+    const button = ev.target.closest("[data-bp-device],[data-cardio-all]");
+    if (!button) return;
+    if (button.hasAttribute("data-cardio-all")) _listAll = true;
+    else _bpDevice = button.dataset.bpDevice;
+    if (detail.dataset.view === "bp") renderBpHistory();
+    else renderEcgHistory();
+  });
 
   function renderSlides() {
     renderBpSlide();
@@ -1212,6 +1140,7 @@
     if (open) {
       const dt = document.getElementById("inp-bp-dt");
       if (dt && !dt.value) dt.value = toLocalInputValue();
+      form.scrollIntoView({ block: "center" });
     }
     if (typeof deps.onChanged === "function") deps.onChanged(false);
   }
@@ -1220,10 +1149,12 @@
     const form = document.getElementById("ecg-add-form");
     if (!form) return;
     const open = typeof forceOpen === "boolean" ? forceOpen : form.classList.contains("hidden");
+    if (open && !canLab()) return window.VitalArcPlan.openUpgradeModal("biometrics_lab");
     form.classList.toggle("hidden", !open);
     if (open) {
       const dt = document.getElementById("inp-ecg-dt");
       if (dt && !dt.value) dt.value = toLocalInputValue();
+      form.scrollIntoView({ block: "center" });
     }
     if (typeof deps.onChanged === "function") deps.onChanged(false);
   }
@@ -2518,10 +2449,13 @@
     resizeCharts,
     setBpRange,
     bpInsights,
+    bpSince,
     bpCrossFindings,
     getLatestSummary,
     getActiveAlerts,
     toggleBpForm,
+    toggleBpPair,
+    openBpAdvice,
     toggleEcgForm,
     saveBpForm,
     saveEcgForm,

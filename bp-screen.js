@@ -1,7 +1,7 @@
 /* v224 — Tansiyon ekranı (Sağlık › Tansiyon, #tab-bp).
  * Mockup'taki ekran: dönem ortalaması ve sınıfı, sabah/akşam, "Ne anlama geliyor", "Ne yapmalı", cihaz uyumu,
  * cihaz rozetli ölçüm listesi, doktor raporu. Yeni hesap modeli kurmaz: ölçümleri ve bulguları VitalArcCardio'dan
- * (getBpLogs, classifyBp, bpDevice, bpInsights, bpCrossFindings, getBpCross) okur. Tıbbi tanı koymaz.
+ * (getBpLogs, classifyBp, bpDevice, bpInsights, bpSince, bpCrossFindings, getBpCross) okur. Tıbbi tanı koymaz.
  */
 (function () {
   "use strict";
@@ -141,7 +141,7 @@
     );
     const all = (C().getBpLogs?.() || []).filter((r) => Number.isFinite(atMs(r)) && Number(r.systolic) > 0 && Number(r.diastolic) > 0);
     if (!C().getBpCross?.() && all.length) C().loadBpCross?.();
-    const list = all.filter((r) => Date.now() - atMs(r) <= period * 86400000);
+    const since = C().bpSince(period), list = all.filter((r) => atMs(r) >= since);
     const footer = `<div class="bps-actions">
         <button type="button" class="btn btn-primary bps-btn" data-bpdoc-act="report">Doktor raporu oluştur (PDF)</button>
         <button type="button" class="btn bps-btn" data-bps-act="chart">Grafik ve tüm ayrıntılar</button>
@@ -189,7 +189,7 @@
       window.openQuickAddSheet?.();
       window.quickAdd?.("bp");
     } else if (act === "chart") {
-      C().openDetail("bp");
+      C().openDetail("bp", false, "Tansiyon");
     }
   });
 

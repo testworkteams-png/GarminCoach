@@ -101,7 +101,7 @@ module.exports = async (page, owner) => {
     await until(()=>!document.querySelector(".va-wide"));
     assert.deepEqual(await page.evaluate(sheet=>{
       const box = document.querySelector(sheet), all = [...box.querySelectorAll("*")], drawn = [...box.querySelectorAll("canvas")].filter(c=>c.offsetWidth).map(c=>Chart.getChart(c));
-      const kept = window.testHome.filter(e=>e.isConnected && e.matches(".va-wide-btn,.chart-wrap,.mp-head,#measure-period,.bp-range-chips"));
+      const kept = window.testHome.filter(e=>e.isConnected && e.matches(".va-wide-btn,.chart-wrap,.mp-head,#measure-period,#lab-bp-range"));
       return {open:box.open,order:kept.every((e,i)=>!i || kept[i-1].compareDocumentPosition(e)&4),spare:all.filter(e=>e.matches(".va-wide-read")).length,
         upright:drawn.every(c=>c.width<=384 && !c.$vaWide),focus:document.activeElement.className,label:document.activeElement.getAttribute("aria-label")};
     },sheets[key]),{open:true,order:true,spare:0,upright:true,focus:"va-wide-btn",label:"Grafiği yatay aç"},key+" geri tuşu yalnız yatay görünümü kapatır");

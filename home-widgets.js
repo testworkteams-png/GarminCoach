@@ -147,7 +147,7 @@
         const lastMs = Date.parse(last.measured_at);
         if (Date.now() - lastMs > 60 * 86400000) return null;
         const cls = C.classifyBp?.(last.systolic, last.diastolic) || { label: "", cls: "" };
-        const wk = logs.filter((r) => Date.now() - Date.parse(r.measured_at) <= 7 * 86400000);
+        const wk = logs.filter((r) => Date.parse(r.measured_at) >= C.bpSince(7));
         const avg = wk.length >= 2 ? `${Math.round(mean(wk.map((r) => num(r.systolic))))}/${Math.round(mean(wk.map((r) => num(r.diastolic))))}` : null;
         const dev = C.bpDevice?.(last)?.short || "";
         return {

@@ -2810,6 +2810,9 @@ const measureViews = {
 // Aynı ayrıntı bölümünü paylaşan ölçümler.
 const measureGroups = { hr_live: "hr", today_live: "move", floors: "move", resp: "resp_spo2" };
 
+// Geri düğmesindeki ad: verilen yer, yoksa o anki sekme. Başka pencerenin üstünde "Geri" yazar.
+const originName = (from) => from || (!document.querySelector("dialog[open]") && document.querySelector(".nav-btn.active span")?.textContent) || "Geri";
+
 function openMeasureDetail(key, date = "", from = "") {
   if (key === "steps") {
     key = "today_live";
@@ -2820,8 +2823,7 @@ function openMeasureDetail(key, date = "", from = "") {
   const dialog = document.getElementById("measure-detail");
   // Başka bir pencerenin altında açık kaldıysa öne gelsin.
   if (dialog.open) dialog.close();
-  document.getElementById("measure-from").textContent = from ||
-    (!document.querySelector("dialog[open]") && document.querySelector(".nav-btn.active span")?.textContent) || "Geri";
+  document.getElementById("measure-from").textContent = originName(from);
   dialog.dataset.view = view;
   VitalArcFresh.startMeasure(key, date);
   dialog.showModal();
@@ -2866,7 +2868,7 @@ function setLabRows(id, list) {
 window.focusHomeMetric = function (key, row) {
   triggerHapticTap(8);
   if (row && VitalArcFresh.healthGraph(key, getIstanbulTodayIso(), row.getBoundingClientRect(), true)) return;
-  if (key === "bp" || key === "ecg") return VitalArcCardio.openDetail(key);
+  if (key === "bp" || key === "ecg") return VitalArcCardio.openDetail(key, false, row ? "Tümü" : "");
   openMeasureDetail(key, "", row ? "Tümü" : "");
 };
 
@@ -11087,7 +11089,7 @@ function initChartScrub() {
 function initWideCharts() {
   const add = window.VitalArcUfuk.addWide, card = document.getElementById("measure-chart");
   add(card.querySelector(".mp-head"), "Yatay ölçüm grafiği", () => [card.querySelector(".chart-wrap"), document.getElementById("measure-period")], renderMeasureDetail);
-  add(document.getElementById("lab-bp-range"), "Yatay tansiyon grafiği", () => [document.getElementById("labBpChart").parentNode], window.VitalArcCardio.renderBpSlide);
+  add(document.querySelector("#lab-bp-card .mp-head"), "Yatay tansiyon grafiği", () => [document.getElementById("labBpChart").parentNode, document.getElementById("lab-bp-range")], window.VitalArcCardio.renderBpSlide);
 }
 
 document.addEventListener("DOMContentLoaded", () => {

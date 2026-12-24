@@ -706,7 +706,8 @@
     // Plus modülleri
     applyGate("#immunity-radar-card", "immunity_radar");
     applyGate("#measure-lab", "biometrics_lab");
-    applyGate("#cardio-content", "biometrics_lab", { title: "Kalp sağlığı ayrıntıları", desc: "Ölçüm geçmişi, grafikler ve kayıt işlemleri" });
+    applyGate("#cardio-bp-lab", "biometrics_lab", { title: "Tansiyon yorumları", desc: "Haftalık plan, bulgular, 30 ve 90 günlük grafik" });
+    applyGate("#cardio-ecg-lab", "biometrics_lab", { title: "EKG yorumları", desc: "EKG’lerdeki nabız eğilimi, ritim dağılımı ve elle kayıt" });
     applyGate("#cycle-dashboard-card", "cycle_radar", { compact: true });
     applyGate("#health-panel-cycle", "cycle_radar");
     applyGate("#tab-archive", "archive_export");

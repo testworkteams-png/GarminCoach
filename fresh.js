@@ -1157,8 +1157,8 @@ window.VitalArcFresh = (() => {
       return `C${b[0]+(px-a[0])/6} ${b[1]+(py-a[1])/6} ${px-(c[0]-b[0])/6} ${py-(c[1]-b[1])/6} ${px} ${py}`;
     }).join("");
     const axis = (v,i) => k==="sleep" ? arNum(v/3600,v%3600 ? 1 : 0)+(i ? "" : " sa") : v>=1000 ? arNum(v/1000,v%1000 ? 1 : 0)+" b" : arNum(v,Number.isInteger(v) ? 0 : 1);
-    const label = (iso,i) => n===7 ? AR_WD.format(new Date(iso+"T12:00:00Z")) : n===14 ? Number(iso.slice(8)) : n===30 ? ((n-1-i)%7 ? "" : dayMonth(iso))
-      : iso.endsWith("-01") ? new Date(iso+"T12:00:00").toLocaleDateString("tr-TR",{month:"short"}) : "";
+    const label = (iso,i) => n<8 ? AR_WD.format(new Date(iso+"T12:00:00Z")) : n<15 ? Number(iso.slice(8)) : n<46 ? ((n-1-i)%7 ? "" : dayMonth(iso))
+      : iso.endsWith("-01") && (n<200 || iso.slice(5,7)%2) ? new Date(iso+"T12:00:00").toLocaleDateString("tr-TR",{month:"short"}) : "";
     const draw = card.querySelector(".mp-draw"), input = card.querySelector("input"), legend = card.querySelector(".mp-legend");
     draw.style.setProperty("--n",n);
     draw.parentNode.dataset.kind = m.kind;
@@ -1186,6 +1186,14 @@ window.VitalArcFresh = (() => {
       draw.style.setProperty("--x",x(i)+"%");
       draw.querySelectorAll("[data-i]").forEach(el=>el.classList.toggle("on",Number(el.dataset.i)===i));
     };
+  }
+
+  // Aynı günlerin ikinci ölçümü. Dönen işlev seçilen günü işaretler ve değerini başlığa yazar.
+  function plotPair(card,k,dates) {
+    const rows = dates.map(rowOf), mark = plotMeasure(card,k,rows,dates,measureBand(k,rows,dates.at(-1)));
+    const [name,value] = card.querySelector(".mp-head").children;
+    name.textContent = measures[k].name;
+    return i => { mark(i); const p = readMeasure(k,rows[i]); value.textContent = measureText(k,p.v,p.lo); };
   }
 
   function startMeasure(key,date) {
@@ -1243,11 +1251,7 @@ window.VitalArcFresh = (() => {
     else if (wide) drawWide(k,dates.map((log_date,i)=>rows[i] || {log_date}));
     else if (!day && !locked) {
       updates.push(plotMeasure(card,k,rows,dates,band));
-      if (paired) {
-        const mark = plotMeasure(pair,other,rows,dates,measureBand(other,rows,d.end)), [name,value] = pair.querySelector(".mp-head").children;
-        name.textContent = measures[other].name;
-        updates.push(i=>{ mark(i); const p = readMeasure(other,rows[i]); value.textContent = measureText(other,p.v,p.lo); });
-      }
+      if (paired) updates.push(plotPair(pair,other,dates));
     }
 
     const show = date => {
@@ -1384,5 +1388,5 @@ window.VitalArcFresh = (() => {
       if (!isTestHost()) window.location.replace("/beta/");
     }
   });
-  return { authenticate, reset, active, healthGraph, startMeasure, drawMeasure, preference, week, trend, shape, icon, value, renderAccount, finishNameEdit, genderSkipped, syncContext, isBeta: isBetaPath };
+  return { authenticate, reset, active, healthGraph, startMeasure, drawMeasure, dayName, statsHtml, plotPair, preference, week, trend, shape, icon, value, renderAccount, finishNameEdit, genderSkipped, syncContext, isBeta: isBetaPath };
 })();

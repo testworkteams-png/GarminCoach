@@ -49,7 +49,7 @@ module.exports = async (page,owner) => {
       const points=Chart.getChart("labBpChart").data.datasets[0].data;
       check(points.length===2 && points.some(p=>p.y[1]===113),"Oturum ortalaması "+range);
     }
-    check(q("#lab-bp-doctor [data-bpdoc-act=report]") && q("#lab-bp-history .bp-dev-legend"),"Plan ve cihaz");
+    check(q("#lab-bp-doctor [data-bpdoc-act=report]") && q("#lab-bp-legend").textContent.startsWith("Elle"),"Plan ve cihaz");
     c.toggleBpForm(true);
     q("#inp-bp-note").value="Taslak";
     detail.close();
@@ -131,6 +131,76 @@ module.exports = async (page,owner) => {
     check(records.ecg_records.length===2 && !q("#lab-ecg-latest").textContent.includes("Örnek"),"EKG silme");
     c.clearSession();
     check(!detail.open && !q("#inp-bp-note").value,"Oturum kapanışı");
+  });
+  // Dönem, liste, karşılaştırma, okuma hatası ve Temel üyelikte açık kalan bölümler.
+  await page.evaluate(async()=>{
+    const q = s=>document.querySelector(s), all = s=>[...document.querySelectorAll(s)], seen = s=>Boolean(q(s)?.offsetWidth);
+    const check = (ok,msg)=>{if (!ok) throw Error(msg);};
+    const detail=q("#cardio-detail"), c=VitalArcCardio, today=getIstanbulTodayIso();
+    const labels = ()=>Chart.getChart("labBpChart").scales.x.ticks.map(t=>t.label).join(), short = n=>AR_WD.format(new Date(shiftIsoDate(today,-n)+"T12:00:00Z"));
+    // 40 gün, günde bir ölçüm. 3 ve 5 gün önce ölçüm yok.
+    const logs=Array.from({length:40},(_,i)=>({id:"p"+i,measured_at:shiftIsoDate(today,-i)+"T00:05:00+03:00",systolic:120+i,diastolic:80,pulse_bpm:60,
+      source:"health_connect",origin_app:i%2?"com.samsung.android.shealthmonitor":"com.omronhealthcare.omronconnect"})).filter((r,i)=>i!==3 && i!==5);
+    const ecgs=Array.from({length:7},(_,i)=>({id:"q"+i,recorded_at:shiftIsoDate(today,-i)+"T00:06:00+03:00",classification:i?"sinus_rhythm":"afib",avg_hr:60+i,source:"manual"}));
+    state.biometrics=Array.from({length:40},(_,i)=>({log_date:shiftIsoDate(today,-i),rhr:50+i}));
+    state.bpLoadError=state.ecgLoadError=false;
+    c.setData(logs,ecgs);
+    c.openDetail("bp");
+    q('[data-bp-range="7"]').click();
+    check(q("#lab-bp-latest").innerText.replace(/\s+/g," ")==="Bugün · 00:05 · OMRON 120/80 mmHg 7 gün ort. 123/80 Normal · nabız 60 bpm","Son ölçüm ve dönem ortalaması");
+    check(labels()===[6,5,4,3,2,1,0].map(short).join() && q("#lab-bp-card .mp-head span").textContent.endsWith("5\u00a0ölçüm"),"7 günün hepsi eksende");
+    check(q("#lab-bp-facts").innerText.replace(/\s+/g," ").startsWith("En düşük 120/80") && q("#lab-bp-facts").innerText.includes("126/80"),"Dönemin uçları");
+    q("#btn-bp-pair").click();
+    check(seen("#lab-bp-pair") && all("#lab-bp-pair .mp-ticks span").map(e=>e.textContent).join()===labels() && q("#lab-bp-pair .mp-head").textContent.includes("50 bpm"),"Aynı günlerin dinlenik nabzı");
+    q("#lab-bp-pair input").value=0;
+    q("#lab-bp-pair input").dispatchEvent(new Event("input"));
+    check(q("#lab-bp-pair .mp-head").textContent.includes("56 bpm"),"Karşılaştırmada gün seçimi");
+    q('[data-bp-range="30"]').click();
+    check(q("#lab-bp-insights").textContent.includes("Ortalama "+q("#lab-bp-latest .mp-side b").textContent) && c.getBpLogs().filter(r=>Date.parse(r.measured_at)>=c.bpSince(30)).length===28,"30 gün iki yerde aynı");
+    q("#btn-bp-pair").click();
+    check(!seen("#lab-bp-pair"),"Karşılaştırma kapanır");
+    check(all("#lab-bp-history .fh-bp-row").length===15,"Kısa liste");
+    q("#lab-bp-history [data-cardio-all]").click();
+    check(all("#lab-bp-history .fh-bp-row").length===38 && !q("#lab-bp-history [data-cardio-all]"),"Bütün ölçümler");
+    q('[data-bp-device="Galaxy Watch"]').click();
+    check(all("#lab-bp-history .fh-bp-row").length===18 && all("#lab-bp-history .cardio-del-btn").length===18,"Cihaz süzgeci");
+    // Eski ölçümde dönem son ölçümde biter.
+    c.setData(logs.slice(20),[]);
+    q('[data-bp-range="7"]').click();
+    check(q("#lab-bp-card h3").textContent==="7 gün" && q("#lab-bp-card .mp-head span").textContent.endsWith("7\u00a0ölçüm"),"Eski ölçümde dönem");
+    q("#btn-bp-advice").click();
+    check(!detail.open && q("#tab-bp").classList.contains("active"),"Tansiyon sayfası");
+    c.openDetail("bp",false,"Tansiyon");
+    check(q("#cardio-from").textContent==="Tansiyon" && !seen("#btn-bp-advice"),"Geldiği sayfaya dönüş adı");
+    detail.close();
+    openProfileTab("dashboard");
+
+    VitalArcPlan.initForUser({plan_tier:"free"},{userId:"free"});
+    c.setData(logs,ecgs);
+    c.openDetail("bp");
+    check(q("#cardio-from").textContent==="Bugün" && seen("#lab-bp-latest .mp-value") && seen("#labBpChart") && labels()===[6,5,4,3,2,1,0].map(short).join(),"Temel değer ve 7 gün");
+    check(!seen("#lab-bp-range") && !seen("#cardio-detail .va-wide-btn") && !q("#lab-bp-history .cardio-del-btn") && seen("#cardio-bp-lab .plan-lock-card") && !seen("#lab-bp-doctor") && !seen("#lab-bp-insights"),"Temel sınırları");
+    q("#lab-bp-history [data-cardio-all]").click();
+    check(all("#lab-bp-history .fh-bp-row").length===38 && seen("#btn-bp-advice"),"Temel ölçüm listesi ve rapor yolu");
+    check(detail.scrollWidth<=detail.clientWidth,"Tansiyon taşması");
+    detail.close();
+    c.openDetail("ecg");
+    check(q("#lab-ecg-latest .mp-value").textContent==="Düzensiz ritim" && q("#lab-ecg-latest .is-danger") && all("#lab-ecg-history [data-ecg-open]").length===5 && seen("#cardio-ecg-lab .plan-lock-card") && !seen("#lab-ecg-dist"),"Temel EKG");
+    q("#lab-ecg-history [data-cardio-all]").click();
+    check(all("#lab-ecg-history [data-ecg-open]").length===7,"Bütün EKG kayıtları");
+    c.toggleEcgForm();
+    check(!detail.open && !seen("#ecg-add-form") && !q("#plan-upgrade-modal").classList.contains("hidden"),"Temel elle EKG");
+    VitalArcPlan.closeUpgradeModal();
+
+    VitalArcPlan.initForUser({plan_tier:"pro"},state.auth);
+    state.bpLoadError=state.ecgLoadError=true;
+    c.setData([],[]);
+    for (const [key,text] of [["bp","Ölçümler alınamadı."],["ecg","EKG kayıtları alınamadı."]]) {
+      c.openDetail(key);
+      check(q("#lab-"+key+"-latest").textContent.startsWith(text) && !seen("#lab-"+key+"-history") && !seen("#cardio-"+key+" canvas"),"Okuma hatası "+key);
+      detail.close();
+    }
+    state.bpLoadError=state.ecgLoadError=false;
   });
   console.log("Bağımsız tansiyon ve EKG akışları geçti.");
 };

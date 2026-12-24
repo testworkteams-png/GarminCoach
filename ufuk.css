@@ -467,35 +467,38 @@ html[data-ufuk] .va-wide > div > .mp-period { grid-area: 2/2; margin: 0; }
 .va-wide-read p { grid-area: 1/2/3/3; margin: 0; white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 @container (max-width: 600px) {
   .va-wide .mp-period > button { padding-inline: 7px; font-size: .8rem; }
-  .va-wide .bp-range-chip { padding-inline: 7px; }
   .va-wide-read { column-gap: 14px; }
   .va-wide-read p { font-size: .75rem; }
 }
 .va-wide .chart-wrap { grid-area: 2/1/3/3; align-self: stretch; height: auto !important; min-height: 0; margin: 0; -webkit-user-select: none; user-select: none; }
 
-/* v553 — Ölçüm ekranı: başlık, dönem, seçili günün değeri, grafik ve satırlar. --mx ölçümün rengi, --n gün sayısıdır. */
-:is(#measure-detail,#measure-pair) { --mx: var(--sea-accent); }
-:is(#measure-detail,#measure-pair)[data-key="sleep"] { --mx: var(--mx-blue); }
-:is(#measure-detail,#measure-pair):is([data-key="hr"],[data-key="hr_live"]) { --mx: var(--mx-pink); }
-:is(#measure-detail,#measure-pair):is([data-key="today_live"],[data-key="fitness_age"]) { --mx: var(--mx-lime); }
-:is(#measure-detail,#measure-pair):is([data-key="bb"],[data-key="endurance"]) { --mx: var(--mx-yellow); }
-:is(#measure-detail,#measure-pair)[data-key="stress"] { --mx: var(--mx-coral); }
-:is(#measure-detail,#measure-pair):is([data-key^="resp"],[data-key="vo2"],[data-key="floors"]) { --mx: var(--mx-sky); }
-html[data-ufuk] #measure-detail { padding-inline: 0; font: 400 .9375rem/1.4 var(--font-display); font-variant-numeric: tabular-nums; }
-#measure-detail [hidden] { display: none; }
+/* v553 — Ölçüm ekranı: başlık, dönem, seçili günün değeri, grafik ve satırlar. --mx ölçümün rengi, --n gün sayısıdır.
+   v554 — Tansiyon ve EKG penceresi (#cardio-detail) aynı düzeni kullanır. */
+:is(#measure-detail,.mp-pair) { --mx: var(--sea-accent); }
+:is(#measure-detail,.mp-pair)[data-key="sleep"] { --mx: var(--mx-blue); }
+:is(#measure-detail,.mp-pair):is([data-key="hr"],[data-key="hr_live"]) { --mx: var(--mx-pink); }
+:is(#measure-detail,.mp-pair):is([data-key="today_live"],[data-key="fitness_age"]) { --mx: var(--mx-lime); }
+:is(#measure-detail,.mp-pair):is([data-key="bb"],[data-key="endurance"]) { --mx: var(--mx-yellow); }
+:is(#measure-detail,.mp-pair)[data-key="stress"] { --mx: var(--mx-coral); }
+:is(#measure-detail,.mp-pair):is([data-key^="resp"],[data-key="vo2"],[data-key="floors"]) { --mx: var(--mx-sky); }
+#cardio-detail { --mx: var(--mx-violet); }
+#cardio-detail[data-view="ecg"] { --mx: var(--mx-magenta); }
+html[data-ufuk] :is(#measure-detail,#cardio-detail) { padding-inline: 0; font: 400 .9375rem/1.4 var(--font-display); font-variant-numeric: tabular-nums; }
+:is(#measure-detail,#cardio-detail) [hidden] { display: none; }
 #measure-content { display: flex; flex-direction: column; }
 #measure-content > * { min-width: 0; }
-#measure-content > .plan-lock-host { order: 1; margin: 12px 16px 0; border-radius: 20px; }
-#measure-lab > .plan-lock-overlay { padding: 0; background: var(--sea-card); }
-#measure-lab .plan-lock-card { border: 0; background: none; box-shadow: none; }
+#measure-content > .plan-lock-host { order: 1; }
+:is(#measure-lab,#cardio-bp-lab,#cardio-ecg-lab).plan-lock-host { margin: 12px 16px 0; border-radius: 20px; }
+:is(#measure-lab,#cardio-bp-lab,#cardio-ecg-lab) > .plan-lock-overlay { padding: 0; background: var(--sea-card); }
+:is(#measure-lab,#cardio-bp-lab,#cardio-ecg-lab) .plan-lock-card { border: 0; background: none; box-shadow: none; }
 #measure-lab > section:not(:has(> .mp-card)) { padding: 12px 16px 0; }
 #measure-lab > section:empty { display: none; }
-#measure-content .hc-perm-host:not(:empty) { margin: 12px 16px 0; }
+:is(#measure-content,#cardio-content) .hc-perm-host:not(:empty) { margin: 12px 16px 0; }
 html[data-ufuk] .measure-head {
   display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); min-height: 44px;
   padding: max(8px,env(safe-area-inset-top)) 16px 0; background: var(--sea-bg);
 }
-#measure-detail[data-key] .measure-head::before, #measure-detail[data-key] .measure-head::after { inset-inline: 0; }
+#measure-detail[data-key] .measure-head::before, #measure-detail[data-key] .measure-head::after, #cardio-detail[data-view] .cardio-head::before, #cardio-detail[data-view] .cardio-head::after { inset-inline: 0; }
 html[data-ufuk] .measure-head h2 { font: 600 1rem/1.3 var(--font-display); text-align: center; }
 .mp-back {
   justify-self: start; display: flex; align-items: center; gap: 2px; min-width: 44px; min-height: 44px; padding: 0 8px 0 0;
@@ -517,18 +520,18 @@ html[data-family="fresh"][data-ufuk] .mp-period > .ufuk-seg-pill { top: 3px; bot
 .mp-step button { width: 44px; height: 44px; padding: 14px; border: 0; background: none; color: var(--sea-accent); }
 .mp-step button:disabled { color: var(--sea-line); }
 .mp-step svg { display: block; width: 16px; height: 16px; }
-#measure-value { font: 600 clamp(2.1rem,11.4vw,2.75rem)/3.25rem var(--font-display); letter-spacing: -.036em; color: var(--sea-ink); overflow-wrap: normal; }
-#measure-value small { font-size: 1.3125rem; line-height: 1; font-weight: 500; letter-spacing: 0; color: var(--sea-muted); }
-#measure-detail[data-key="hr_live"] #measure-value { font-size: clamp(1.75rem,9.4vw,2.25rem); }
-.mp-read #measure-side { padding-bottom: 7px; font-size: .75rem; line-height: 17px; text-align: right; }
-#measure-side b { display: block; font: 600 1rem/21px var(--font-display); color: var(--sea-ink); }
-#measure-status { grid-column: 1/-1; }
-#measure-status b { font-weight: 500; color: var(--sea-ink); }
+.mp-value { font: 600 clamp(2.1rem,11.4vw,2.75rem)/3.25rem var(--font-display); letter-spacing: -.036em; color: var(--sea-ink); overflow-wrap: normal; }
+.mp-value small { font-size: 1.3125rem; line-height: 1; font-weight: 500; letter-spacing: 0; color: var(--sea-muted); }
+:is([data-key="hr_live"],[data-view="ecg"]) .mp-value { font-size: clamp(1.75rem,9.4vw,2.25rem); }
+.mp-read .mp-side { padding-bottom: 7px; font-size: .75rem; line-height: 17px; text-align: right; }
+.mp-side b { display: block; font: 600 1rem/21px var(--font-display); color: var(--sea-ink); }
+.mp-status { grid-column: 1/-1; }
+.mp-status b { font-weight: 500; color: var(--sea-ink); }
 .mp-card { margin: 12px 16px 0; padding: 14px 16px; border-radius: 20px; background: var(--sea-card); color: var(--sea-ink); }
 .mp-head { display: flex; align-items: center; gap: 8px; min-height: 22px; }
-.mp-head h3 { margin: 0; font: 600 1rem/22px var(--font-display); color: var(--sea-ink); }
+.mp-head h3 { margin: 0; white-space: nowrap; font: 600 1rem/22px var(--font-display); color: var(--sea-ink); }
 .mp-head span { margin-left: auto; font-size: .8125rem; line-height: 18px; color: var(--sea-muted); text-align: right; }
-#measure-chart .chart-wrap { height: 210px; margin-top: 12px; }
+.mp-card > .chart-wrap { position: relative; height: 210px; margin-top: 12px; }
 .mp-plot { --axis: 34px; position: relative; margin-top: 18px; font: 400 .72rem/1 var(--font-display); color: var(--sea-muted); }
 .mp-grid { position: relative; height: 150px; margin-right: var(--axis); }
 #measure-detail[data-key="sleep"] #measure-chart .mp-grid { height: 170px; }
@@ -589,12 +592,37 @@ html[data-family="fresh"][data-ufuk] .mp-period > .ufuk-seg-pill { top: 3px; bot
 #measure-day .bb-totals { padding-top: 0; border-top: 0; }
 #measure-day :is(p, .bb-day > small) { text-wrap: pretty; }
 .mp-head + .sl-band-flat { margin-top: 12px; }
-#measure-content .mono { font-family: inherit; }
+:is(#measure-content,#cardio-content) .mono { font-family: inherit; }
 #lab-sleep-detail .sl-row:first-of-type { margin-top: 10px; }
 #lab-hrv-corridor .lab-scale-wrap { margin: 0; padding: 0; border: 0; background: none; }
 @media (max-width: 720px) {
-  html[data-family="fresh"][data-ufuk] #measure-detail[data-key] { height: 100dvh; max-height: 100dvh; border-radius: 0; }
+  html[data-family="fresh"][data-ufuk] :is(#measure-detail[data-key],#cardio-detail) { height: 100dvh; max-height: 100dvh; border-radius: 0; }
 }
+
+/* v554 — Tansiyon ve EKG: cihaz renkleri, kayıt satırları, formlar ve yorumlar */
+.mp-legend small { flex-basis: 100%; }
+.mp-legend .cardio-bar { width: 8px; height: 14px; border-radius: 3px; vertical-align: -2px; }
+.cardio-limit::before { border-color: #cc584c; opacity: 1; }
+.mp-rows .cardio-dot { display: inline-block; width: 9px; height: 9px; margin-right: 9px; border-radius: 50%; }
+#lab-bp-history .mp-period { margin: 12px 0 0; background: var(--sea-bg); }
+#lab-bp-history .mp-period > button { flex-shrink: 1; min-width: 0; padding-inline: 6px; overflow: hidden; text-overflow: ellipsis; }
+#cardio-bp-lab { scroll-margin-top: calc(52px + max(8px,env(safe-area-inset-top))); }
+#cardio-detail .mp-read > p:first-child { grid-column: 1/-1; }
+#cardio-detail .fh-bp-row { grid-template-columns: 3.2em minmax(0,1fr) auto; gap: 8px; padding: 6px 0; }
+#cardio-detail .fh-bp-row time { font: 400 .875rem/1.4 var(--font-display); }
+#cardio-detail .fh-bp-day { margin: 14px 0 6px; font-size: .8125rem; }
+.fh-bp-row strong > em { font: 500 .8125rem/1.4 var(--font-display); }
+.cardio-history-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 0; box-sizing: border-box; cursor: pointer; }
+.cardio-history-row > span { flex: 1; min-width: 0; }
+.cardio-history-row strong { display: block; font: 500 .9375rem/1.35 var(--font-display); }
+.cardio-history-row small { display: block; font-size: .8125rem; line-height: 1.4; color: var(--sea-muted); }
+.cardio-hist-more { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cardio-history-row b { flex: none; font-weight: 600; }
+#cardio-detail :is(.cardio-history-row + .cardio-history-row, .cardio-history-row + .mp-rows, .fh-bp-row + .mp-rows) { border-top: 1px solid var(--sea-line); }
+#cardio-detail .mp-card > .mp-rows { margin-bottom: -10px; }
+.cardio-del-btn { min-width: 44px; min-height: 44px; margin-right: -14px; padding: 0; border: 0; background: none; color: var(--sea-muted); font-size: 1.1rem; }
+.cardio-empty { font-size: .9375rem; line-height: 1.5; color: var(--sea-muted); }
+.ecg-trend-note { margin: 8px 0 0; font-size: .875rem; line-height: 1.45; color: var(--sea-muted); }
 
 /* Yatay antrenman grafiği */
 #wd-full > div { grid-template: auto minmax(0,1fr) / auto auto minmax(min-content,1fr) auto; }
@@ -1507,9 +1535,7 @@ html[data-ufuk] #coach-chat-reply { background: var(--sea-mint); border: 0; font
 html[data-ufuk] #coach-chat-reply > div:first-child { flex-wrap: wrap; }
 html[data-ufuk] #coach-chat-reply :is(.badge,.btn) { white-space: normal; max-width: 100%; }
 
-html[data-ufuk] #lab-bp-doctor :is(.bpdoc-cta,.bpdoc-plan) {
-  background: var(--sea-bg); border: 0; border-radius: var(--ufuk-radius); padding: 12px; gap: 12px;
-}
+html[data-ufuk] #lab-bp-doctor :is(.bpdoc-cta,.bpdoc-plan) { background: none; border: 0; padding: 0; gap: 12px; }
 html[data-ufuk] #lab-bp-doctor .bpdoc-title { color: var(--sea-ink); font: var(--ufuk-label); }
 html[data-ufuk] #lab-bp-doctor :is(.bpdoc-sub,.bpdoc-legend,.bpdoc-day,.bpdoc-rowlbl) { color: var(--sea-muted); }
 html[data-ufuk] #lab-bp-doctor :is(.bpdoc-sub,.bpdoc-legend) { font: var(--ufuk-note); }
@@ -3138,7 +3164,7 @@ html[data-family="fresh"][data-ufuk] :is(
 }
 
 /* 2. Tutamaç göstergesi (saf CSS ::before — innerHTML temizliğinden etkilenmez) & swipe-to-dismiss tracking */
-html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail)[open]::before {
+html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail)[open]::before {
   content: "";
   display: block;
   width: 38px;

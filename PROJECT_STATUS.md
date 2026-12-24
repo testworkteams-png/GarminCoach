@@ -10,6 +10,12 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel v554 (24 Aralık, `staging`, yayımlanmadı; beta v551, canlı v542) · Ölçüm ekranları tek ekrana iniyor, 2. adımın devamı: tansiyon ve EKG** — SQL, Edge ve APK gerekmez, sunucudan yeni veri istenmez. Beta gönderimi ayrı onay ister.
+  - **Tansiyon (`#cardio-detail`, `renderBpSlide`):** v553'ün başlığı ve düzeni. 7, 30, 90 gün ve Tümü, son ölçüm, dönem ortalaması, aralık grafiği (cihaz renkleri ve 140/90 sınırı açıklamalı), dönemin en düşük ve en yüksek ölçümü, işlem satırları, doktor planı, bulgular ve gün başlıklı liste (cihaz süzgeci, önce 15 satır, sonra hepsi). "Dinlenik nabızla karşılaştır" aynı günleri ikinci bir kartta çizer (`plotPair`, `fresh.js`).
+  - **EKG:** son kayıt, yorum, yükleme ve elle ekleme satırları, kayıt listesi, nabız eğilimi ve ritim dağılımı. Bugün'deki girişler bu sürümde eski yoldan açılır, 3. adımda bağlanır.
+  - **"Son n gün" tek hesap (`bpSince`):** bugünle birlikte n takvim günü. Tansiyon ekranı, bulgular, Tansiyon sayfası ve ana ekran bileşeni aynı başlangıcı kullanır. Önceden kayan 24 saatlik dilimlerdi, 7 gün 8 tarihe yayılıyordu. Son ölçüm dönemden eskiyse dönem onda biter.
+  - **Üyelik:** Temel'de bütün ekran kilitliydi, ama aynı değer ve liste "Kalp sağlığı" penceresinde açıktı. O pencere kalkacağı için değer, 7 günlük grafik, ölçüm ekleme ve bütün kayıtlar bu ekranda açık. 30 ve 90 gün, Tümü, yatay grafik, silme, plan, bulgular, EKG eğilimi ve elle EKG kaydı Plus'ta kaldı (`#cardio-bp-lab`, `#cardio-ecg-lab`).
+  - *Yerel doğrulama:* `tests/fresh-cardio.cjs` dönemi, 7 günlük ekseni, karşılaştırmayı, listeyi, cihaz süzgecini, okuma hatasını ve Temel sınırlarını sınar. `tests/fresh-wide.cjs` beklenen değerleri değişmeden geçti. 320 ve 384 pikselde iki temada, dik ve yatay görünümde gözle bakıldı.
 - **Yerel v553 (24 Aralık, `staging`, yayımlanmadı; beta v551, canlı v542) · Ölçüm ekranları tek ekrana iniyor, 2. adım: yeni başlık ve dönem seçici** — SQL, Edge ve APK gerekmez, sunucudan yeni veri istenmez. Beta gönderimi ayrı onay ister.
   - **Ekran (`#measure-detail`):** geri düğmesi gelinen yerin adını yazar. Altında dönem seçici, seçili günün değeri, gün okları, dönem ortalaması ve durum sözcüğü, grafik, günün kartları ve satırlar (karşılaştır, Bugün'de ilk sıraya taşı, kaynak) tek sayfada akar. Uyku, HRV, dinlenik nabız, gün içi nabız, Vital Enerji, stres, SpO₂, uykuda solunum, adım ve kat bu yapıdadır. VO₂ Maks, dayanıklılık, sağlık yaşı, trend ve ilişki ekranları yalnız yeni başlığı aldı.
   - **Dönem:** Gün, 7, 30 ve 90 gün. Temel üyelikte sunucudan 14 gün geldiği için Gün, 7 ve 14 gün. Adım, kat, solunum ve SpO₂'de Gün yok. Saatli grafikler ve laboratuvar ayrıntısı bugünkü gibi Plus'tadır (`biometrics_lab`).
@@ -21,7 +27,7 @@
 - **Yerel v552 (23 Aralık, `staging`, yayımlanmadı; beta v551, canlı v542) · Ölçüm ekranları tek ekrana iniyor, 1. adım: Bugün düğmeleri** — SQL, Edge ve APK gerekmez, sunucudan yeni veri istenmez. Beta gönderimi ayrı onay ister.
   - **Neden:** Bugün'de bir ölçüme dokununca üst üste üç ayrı ekran açılıyordu (Özet, 7 günlük grafik, ayrıntı) ve arka plandaki çizim değere bağlı değildi. Tasarım: Figma `ilydP56JIToOiflyxtKNOZ` `25-155` ("Ölçüm ayrıntısı · tek ekran").
   - **Bu sürümde:** "Sıradaki adım" kartındaki ayrı düğme kalktı, satırın tamamı aynı hedefi zaten açıyordu; sağdaki ok bunu gösterir, açıklama kapalı kartta tek satır görünür. Su düğmesi hap yerine sakin bir düğme ("+ 250 ml", dokunma alanı 44 px). Uyku kutucuğunda ve Tümü listesinde "Skor" yerine "Puan".
-  - **Sıradaki adımlar:** (2) Yeni başlık ve dönem seçici `#measure-detail` içinde v553'te tamamlandı, tansiyon ve EKG ekranı (`#cardio-detail`) sırada. (3) Bütün girişler bu ekrana bağlanır, `#fm-metric` içindeki Özet ve 7 günlük ekran kalkar. (4) Arka plan çizimi değere bağlanır. Ara sürümlerin hiçbirinde özellik kaybolmaz.
+  - **Sıradaki adımlar:** (2) Yeni başlık ve dönem seçici `#measure-detail` içinde v553'te, tansiyon ve EKG ekranında (`#cardio-detail`) v554'te tamamlandı. (3) Bütün girişler bu ekrana bağlanır, `#fm-metric` içindeki Özet ve 7 günlük ekran kalkar. (4) Arka plan çizimi değere bağlanır. Ara sürümlerin hiçbirinde özellik kaybolmaz.
   - *Yerel doğrulama:* `tests/fresh.cjs` satırı, açıklamayı ve su düğmesinin ölçüsünü iki yeni denetimle sınar.
 - **Beta v551 (23 Aralık, `staging` `8693f4d`; canlı v542) · Nabız grafiğinde saat etiketleri dikte eğilmez** — v550'de gün 16.00–18.00 arasında biterken (ve benzer uzunluklarda) dik görünüm 10 etiket seçiyordu; üç haneli nabız ekseni yeri daraltınca Chart.js etiketleri eğik yazıyordu. Sahip telefonunda görüldü.
   - `renderLabHrSlide` adımı artık çizilecek aralık sayısına göre seçer: dikte en çok 8 aralık (9 etiket), yatayda 13. Listeye 4 saatlik adım eklendi, yoksa yurt dışında geçen tam gün adımsız kalırdı.
@@ -1384,6 +1390,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **24 Aralık 2026 · Yerel v554** — Tansiyon ve EKG de yeni ölçüm ekranında: dönem seçici, cihaz renkli grafik, dinlenik nabızla karşılaştırma ve süzülebilen liste. Yayımlanmadı.
 - **24 Aralık 2026 · Yerel v553** — Ölçüm ayrıntıları tek sayfada: yeni başlık, Gün, 7, 30 ve 90 gün seçici, parmakla gün seçimi ve yatay grafik aynı ekranda. Yayımlanmadı.
 - **23 Aralık 2026 · Yerel v552** — Bugün'de sıradaki adımın bütün satırı düğme, su düğmesi sakin; ölçüm ekranlarını birleştirme işinin ilk adımı. Yayımlanmadı.
 - **23 Aralık 2026 · Beta v551** — Nabız grafiğinde saat etiketleri dik görünümde eğilmez.
