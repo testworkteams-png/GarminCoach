@@ -10,6 +10,10 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel v566 (24 Aralık, `staging`; betaya gönderilmedi, canlı v542) · Antrenman yükü yorumu ortancaya bakıyor** — SQL, Edge ve APK gerekmez.
+  - **Yük yorumu:** bu hafta önceki üç haftanın ortalaması yerine ortancasıyla karşılaştırılır. Tek sakin ya da ağır hafta artık yorumu değiştirmez. İki haftalık geçmişte ikisinin ortalaması kullanılır, ±%20 sınırı aynı.
+  - **Hedeflerin:** aktif dakika satırı "Bu hafta nabzının yükseldiği süre" yazar. Bugünün planının süreye baktığını söyleyen cümle kalktı.
+  - **Haftalık süre:** haftada nefes ya da meditasyon varsa hafta kartı spor ve zihin süresini ayrı yazar, toplam ikisinin toplamıdır. Yük sayfası yalnız sporu sayar.
 - **Beta v565 (24 Aralık, `staging` `0ec0f56`; canlı v542) · Bölgesi bilinmeyen kuvvet seansı kas satırına girmez** — SQL, Edge ve APK gerekmez.
   - **Uydurma bölgeler:** sunucu, seti ve adında bölgesi olmayan kuvvet seansına hep aynı genel haritayı yazar (`buildMuscleHeatmapFromActivity`). `fresh-sport.js` `generic()` bunu tanır, artık çalışan bölge sayılmaz. Health Connect'ten gelen kuvvet seansları da bu yoldan geçer. Bölgesi belli seansı olmayan hesapta Kas toparlanması satırı çıkmaz, bölge önerisi için dört seans da bölgesi belli olanlardan sayılır.
   - **Güne dokunma:** seçilen günün seansları hafta kartının hemen altında açılır, "Kapat" ile kapanır. Önceden ekranın altında kalıyordu.
@@ -1462,6 +1466,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **24 Aralık 2026 · Yerel v566** — Antrenman yükü tek sakin haftaya bakıp yüksek demiyor; Hedeflerin'de aktif dakika sade anlatılıyor; hafta kartı spor ve zihin süresini ayrı yazıyor.
 - **24 Aralık 2026 · Beta v565** — Seti ve adında bölgesi olmayan kuvvet seansına yazılan genel kas haritası artık gerçek bölge sayılmıyor; Özet'te seçilen günün seansları hafta kartının hemen altında açılıyor.
 - **24 Aralık 2026 · Beta v564** — Antrenman › Özet'te iç içe kutuların yerini tek cümlelik satırlar aldı; Kas & Plan sekmesi yerine Hazır / Bu akşam / Yarın yazan Kas toparlanması sayfası geldi; enerji ortalaması Adım ekranına taşındı.
 - **24 Aralık 2026 · Beta v563** — Düzenli kuvvet çalışan Plus ve Pro üyelere Bugünün planı ve Antrenman, en uzun süredir çalışmayan ve iki gündür dinlenen bölgeyi öneriyor.

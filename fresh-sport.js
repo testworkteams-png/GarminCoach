@@ -210,13 +210,13 @@ window.VitalArcSport = (() => {
     }
     const {days,current,sport,active,goal} = week();
     if (!days.includes(selectedDay)) selectedDay = "";
-    const mindful = current.length-sport.length;
+    const mindful = current.filter(a => isMindfulActivity(a.activity_type));
     const minutes = days.map(d => Math.round(sum(current.filter(a => day(a) === d), "duration_seconds") / 60));
     const peak = Math.max(...minutes);
     const labels = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
     const chosen = selectedDay && acts.filter(a => day(a) === selectedDay);
     box.innerHTML = permBanner+`<section class="fm-card fs-week">
-        <small>Bu hafta${sport.length ? ` · ${sport.length} seans` : ""}${mindful ? ` · ${mindful} zihin` : ""}</small>
+        <small>Bu hafta${sport.length ? ` · ${sport.length} seans${mindful.length ? " "+spell(sum(sport,"duration_seconds")) : ""}` : ""}${mindful.length ? ` · zihin${sport.length ? " "+spell(sum(mindful,"duration_seconds")) : ""}` : ""}</small>
         <strong class="fs-number">${current.length ? spell(sum(current, "duration_seconds")) : "Henüz seans yok"}</strong>
         <div class="fs-wk-days" role="group" aria-label="Günlere göre süre">${days.map((d,i) => `<button type="button" class="fs-wk-day${d === today() ? " is-today" : ""}" data-fs="day" data-val="${d}" aria-pressed="${selectedDay === d}" aria-label="${fmtDateDmy(d)} · ${minutes[i]} dk"${d>today() ? " disabled" : ""}>
           <span class="ufuk-duration" aria-hidden="true"><i style="height:${peak ? 100*minutes[i]/peak : 0}%"></i></span>${labels[i]}</button>`).join("")}</div>
@@ -263,7 +263,7 @@ window.VitalArcSport = (() => {
   }
 
   // Bu haftanın yükü, önceki üç haftanın aynı günleriyle karşılaştırılır. Bugün seans yoksa dün gece itibarıyla bakılır.
-  // Haftalardan birinde yük puanı olmayan seans varsa hepsi süreyle ölçülür.
+  // Haftalardan birinde yük puanı olmayan seans varsa hepsi süreyle ölçülür. Ölçü ortancadır, tek sakin ya da ağır hafta yorumu değiştirmez.
   function load() {
     const monday = getMondayOfWeekIso(today()), acts = (state.activities || []).filter(a=>!isMindfulActivity(a.activity_type));
     if (!acts.length) return null;
@@ -272,7 +272,7 @@ window.VitalArcSport = (() => {
       .filter((w,i)=>!i || w.from>=first).map(w=>({...w,acts:acts.filter(a=>day(a)>=w.from && day(a)<=w.to)}));
     const all = weeks.flatMap(w=>w.acts), scored = all.length>0 && all.every(a=>known(a.training_load));
     for (const w of weeks) w.value = sum(w.acts,scored ? "training_load" : "duration_seconds");
-    const text = v => scored ? whole(v," puan") : spell(v), now = weeks[0].value, past = weeks.slice(1), usual = past.length ? mean(past.map(w=>w.value)) : 0;
+    const text = v => scored ? whole(v," puan") : spell(v), now = weeks[0].value, past = weeks.slice(1).map(w=>w.value).sort((a,b)=>a-b), usual = past.length===3 ? past[1] : past.length ? mean(past) : 0;
     const compared = until>=monday && past.length>1 && usual>0;
     const say = until<monday ? "Hafta yeni başladı" : !now ? "Bu hafta henüz seans yok" : !compared ? "Bu hafta "+text(now)
       : now>usual*1.2 ? "Her zamankinden yüksek" : now<usual*.8 ? "Her zamankinden düşük" : "Her zamanki düzeyinde";
@@ -312,12 +312,12 @@ window.VitalArcSport = (() => {
   }
 
   function goalsPage() {
-    const {sport,active,goal} = week(), goals = getUserGoals(), weight = GarminBodyScale.getRecords()[0]?.weight_kg;
+    const {active,goal} = week(), goals = getUserGoals(), weight = GarminBodyScale.getRecords()[0]?.weight_kg;
     const steps = (state.biometrics || []).find(r=>r.log_date===today())?.steps;
     const bar = (title,v,target,note) => `<div style="--share:${Math.min(100,100*(v || 0)/target)}%"><span>${title}<small>${esc(note)}</small></span><b>${esc(num(v))} / ${esc(num(target))}</b></div>`;
     const gap = known(weight) && goals.weightKg ? Math.abs(weight-goals.weightKg) : null;
     return `<div data-hc-perm="steps">${window.VitalArcHcDiag?.permRowHtml?.("steps") || ""}</div>
-      <section class="fm-card mp-rows fs-goals">${bar("Aktif dakika",active,goal,goals.smart ? "Bu hafta · Bugünün planı süreye bakar: "+spell(sum(sport,"duration_seconds")) : "Bu hafta")}${
+      <section class="fm-card mp-rows fs-goals">${bar("Aktif dakika",active,goal,"Bu hafta nabzının yükseldiği süre")}${
         bar("Adım",steps,goals.steps,goals.recovery ? "Bugün · Toparlanma günü, normal hedefin "+num(goals.stepsBase) : "Bugün")}${
         goals.weightKg ? line("Kilo",gap==null ? "Tartı kaydı yok" : gap<.05 ? "Hedefindesin" : "Hedefe "+num(Math.round(gap*10)/10," kg"),{side:`<b>${esc(num(weight))} / ${esc(num(goals.weightKg," kg"))}</b>`}) : ""}</section>
       <section class="fm-card mp-rows">${line("Hedefleri düzenle",goals.smart ? "Akıllı hedefler açık" : "Akıllı hedefler kapalı",{action:"goal-settings"})}</section>`;

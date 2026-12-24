@@ -259,6 +259,12 @@ module.exports = async page => {
         state.settings = {...state.settings,strength_plan:null};
         state.biometrics = Array.from({length:70},(_,i)=>({log_date:iso(3-i),readiness_score:82,steps:4000,sleep_seconds:27000,vo2_max:i<20 ? 44 : 42}));
         check(show([run(0,110),...past])==="Her zamanki düzeyinde" && show([run(0,130),...past])==="Her zamankinden yüksek" && show([run(0,70),...past])==="Her zamankinden düşük","Yük aynı günlerle karşılaştırılır");
+        check(show([run(0,110),run(-7,20),...past.slice(1)])==="Her zamanki düzeyinde" && show([run(0,110),run(-7,350),...past.slice(1)])==="Her zamanki düzeyinde","Tek sakin ya da ağır hafta yorumu değiştirmez");
+        check(show([run(0,130),run(-7,120),run(-14,80)])==="Her zamankinden yüksek","İki haftalık geçmiş");
+        show([run(0,110),{...run(1,null),activity_type:"meditation",duration_seconds:600}]);
+        check(box.querySelector(".fs-week small").textContent==="Bu hafta · 1 seans 50 dk · zihin 10 dk" && box.querySelector(".fs-number").textContent.startsWith("1 sa"),"Haftalık süre açıklaması "+box.querySelector(".fs-week small").textContent);
+        show([{...run(1,null),activity_type:"meditation",duration_seconds:600}]);
+        check(box.querySelector(".fs-week small").textContent==="Bu hafta · zihin","Yalnız zihin haftası");
         check(show([run(0,110),{...run(-7,null)},...past.slice(1)])==="Her zamanki düzeyinde" && (row("Antrenman yükü").click(),box.textContent.includes("süreyle karşılaştırıldı")),"Puansız seans varsa süre");
         check(show([run(0,110)])==="Bu hafta 110 puan" && row("Antrenman yükü").tagName==="DIV","Kısa geçmişte yorum yok");
         check(show(past)==="Bu hafta henüz seans yok","Boş hafta");
@@ -305,7 +311,7 @@ module.exports = async page => {
         check(VitalArcSport.back() && state.workoutSubTab==="overview" && scrollY===y && !q("#wk-sub-nav").classList.contains("hidden") && !VitalArcSport.back(),"Geri tuşu özete ve aynı yere döner");
         state.settings = {...state.settings,goals:{...state.settings.goals,active_week_min:200}};
         q(".fs-wk-goal").click();
-        check(box.textContent.includes("/ 200") && q('[data-fs="goal-settings"]'),"Hedefler sayfası");
+        check(box.textContent.includes("/ 200") && box.textContent.includes("nabzının yükseldiği süre") && !box.textContent.includes("süreye bakar") && q('[data-fs="goal-settings"]'),"Hedefler sayfası");
         q("#fs-workouts .wd-back").click();
         applyAiSuggestedRotation();
         check(box.querySelector(".fs-title").textContent==="Kas toparlanması","YZ bağlantısı");
