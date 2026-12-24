@@ -5,16 +5,17 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Canlı web v542, sahip betası v568, Android v1.0.77 (sahip telefonunda 1.0.79-beta)** · 24 Aralık 2026. Uzak `main` `bdf5fbd`, uzak `staging` `f00e92e` (betada yeni antrenman ayrıntısı, yatay grafikler, toplamlar, saat eksenli nabız eğrisi ve tek ölçüm ekranı önde). Geri dönüş etiketleri: `live-v540-before-v542` → `ca31351` (yalnız bu Mac'te), `live-v537-before-v540` → `fa80015` (yalnız bu Mac'te), `live-v486-before-v537` → `faa8f03` (yalnız bu Mac'te), `web-v485-before-v486` → `bec827d`, `web-v484-before-v485` → `8b93f98`, `web-v483-before-v484` → `2712799`, `web-v482-before-v483` → `f35c5f6`, `web-v474-before-v482` → `fa43744` (uzakta da var); `web-v473-before-v474` → `6c1a8cf`, `web-v466-before-v473` → `0aadb1d`. Ufuk tek görünüm; Profesyonel görünüm kaldırıldı. Canlı SQL `20261222000001` (rövanş düzeltmesi); garmin-coach-engine v152 (Edge `51150143193`; gün içi nabız değişikliği ve iki kas düzeltmesi `staging`'de hazır, yayımlanmadı); ai-insights-engine v43 değişmedi. 22 Aralık geçişi iptal edildi.
+- **Canlı web v542, sahip betası v569, Android v1.0.77 (sahip telefonunda 1.0.79-beta)** · 24 Aralık 2026. Uzak `main` `bdf5fbd`, uzak `staging` `23478ac` (betada yeni antrenman ayrıntısı, yatay grafikler, toplamlar, saat eksenli nabız eğrisi ve tek ölçüm ekranı önde). Geri dönüş etiketleri: `live-v540-before-v542` → `ca31351` (yalnız bu Mac'te), `live-v537-before-v540` → `fa80015` (yalnız bu Mac'te), `live-v486-before-v537` → `faa8f03` (yalnız bu Mac'te), `web-v485-before-v486` → `bec827d`, `web-v484-before-v485` → `8b93f98`, `web-v483-before-v484` → `2712799`, `web-v482-before-v483` → `f35c5f6`, `web-v474-before-v482` → `fa43744` (uzakta da var); `web-v473-before-v474` → `6c1a8cf`, `web-v466-before-v473` → `0aadb1d`. Ufuk tek görünüm; Profesyonel görünüm kaldırıldı. Canlı SQL `20261222000001` (rövanş düzeltmesi); garmin-coach-engine v152 (Edge `51150143193`; gün içi nabız değişikliği ve iki kas düzeltmesi `staging`'de hazır, yayımlanmadı); ai-insights-engine v43 değişmedi. 22 Aralık geçişi iptal edildi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı) · **Test kanalı (Beta):** `https://vitalarc.alidincerozdemir.com/beta/` (`staging` dalı, yalnız sahip hesabı; `Deploy VitalArc Pages` workflow)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Yerel v569 (24 Aralık, `claude/quizzical-wing-34adba`; betaya gönderilmedi, canlı v542) · Kas yükü yalnız kuvvet seansında** — SQL, Edge ve APK gerekmez.
+- **Beta v569 (24 Aralık, `staging` `23478ac`; canlı v542) · Kas yükü yalnız kuvvet seansında** — SQL, Edge ve APK gerekmez.
   - **Sorun:** koşu, yürüyüş, bisiklet ve kürekte sunucu bölgeyi ölçmez, yüzdeleri yalnız mesafe ve tırmanıştan üretir (`buildMuscleHeatmapFromActivity` ilk dalı). Kart bunları ölçüm gibi gösteriyordu, kürekte en az çalışan bölge sırt çıkıyordu.
   - **Kas yükü:** `fresh-sport.js` `muscles` kartı yalnız `strength_training` seansında gösterir, bölgesi bilinmeyen seansta yine gizler. Öteki kartlar aynı.
   - **Değişmeyen:** kayıtlı harita ve kas toparlanması kuralı. `worked()` yürüyüş dışındaki seansta `Bacak` 75 ve üstünü bacak çalışması saymayı sürdürür, sunucudaki kural da aynı.
-  - **Sınandı:** `tests/fresh-sport.cjs` beş kuvvet dışı türü denetler. Yerelde sentetik hesapla kuvvet, kürek, yürüyüş ve koşu ekranına bakıldı. Telefonda henüz görülmedi.
+  - **Sınandı:** `tests/fresh-sport.cjs` beş kuvvet dışı türü denetler. Yerelde sentetik hesapla kuvvet, kürek, yürüyüş ve koşu ekranına bakıldı.
+  - **Yayın:** yalnız betaya gönderildi. Pages `51612483243` ve VitalArc Tests `51612483236` başarılı, betadaki 66 dosyanın hepsi kayıtla aynı. Telefonda henüz görülmedi.
 - **Beta v568 (24 Aralık, `staging` `f00e92e`; canlı v542) · Bölgesi bilinmeyen seansta uydurma kas haritası gösterilmiyor** — SQL ve APK gerekmez.
   - **Kas yükü:** `fresh-sport.js` `muscles`, `generic()` haritalı seansta kartı gizler. Seansın hareketleri ve öteki kartları aynı kalır. Bölgesi belli seansta kart eskisi gibi çıkar.
   - **Kalan:** eskiden tek bir yanlış bölgeyle kaydedilmiş seans ("Sabah Kuvvet" gibi) o bölgeyi göstermeye devam eder, çünkü haritasından anlaşılmaz. Edge yayınından sonra yeniden eşitlenirse düzelir.
@@ -1496,7 +1497,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
-- **24 Aralık 2026 · Yerel v569** — Kas yükü kartı yalnız kuvvet seansında çıkıyor; koşu, yürüyüş, bisiklet ve kürekte mesafeden üretilen yüzdeler artık görünmüyor.
+- **24 Aralık 2026 · Beta v569** — Kas yükü kartı yalnız kuvvet seansında çıkıyor; koşu, yürüyüş, bisiklet ve kürekte mesafeden üretilen yüzdeler artık görünmüyor.
 - **24 Aralık 2026 · Beta v568** — Bölgesi bilinmeyen kuvvet seansının ayrıntısında uydurma kas haritası artık görünmüyor.
 - **24 Aralık 2026 · Beta v567** — Ölçüm ekranlarının altı sadeleşti: ortalamadan fark tek cümlede, altında bugün ne yapmalı ve ne etkiliyor; yatış saati artık her zamanki kalkış saatinden hesaplanıyor.
 - **24 Aralık 2026 · Beta v566** — Antrenman yükü tek sakin haftaya bakıp yüksek demiyor; Hedeflerin'de aktif dakika sade anlatılıyor; hafta kartı spor ve zihin süresini ayrı yazıyor.
