@@ -40,6 +40,21 @@ module.exports = async (page,owner) => {
       check(detail.open && !q("#fh-detail").open,"Sağlık "+key);
       detail.close();
     }
+    // v556 — Arka plan çizimi son kayıttan gelir: kesikli çizgiler büyük ve küçük tansiyonun yeri, iz kaydın hızında.
+    const drawn = (key,record)=>{
+      c.setData(key==="bp" ? [{...records.blood_pressure_logs[0],...record}] : [],key==="ecg" ? [{...records.ecg_records[0],...record}] : []);
+      c.openDetail(key);
+      const html = q("#lab-"+key+"-latest .mp-scene")?.innerHTML || "";
+      detail.close();
+      return html;
+    };
+    const lines = record=>[...drawn("bp",record).matchAll(/d="M0 ([\d.]+)H384"/g)].map(m=>Number(m[1]));
+    const [calm,tense] = [lines({systolic:118,diastolic:76}),lines({systolic:131,diastolic:84})];
+    check(calm.length===2 && calm[0]<calm[1] && tense[0]<calm[0] && tense[1]<calm[1],"Tansiyon çizimi "+[calm,tense]);
+    const traces = [{avg_hr:62},{avg_hr:70},{avg_hr:70,classification:"afib"}].map(record=>drawn("ecg",record));
+    check(new Set(traces).size===3 && traces.every(html=>html.includes("<path") && !html.includes("NaN")),"EKG çizimi hız ve ritimle değişir");
+    check(!drawn("ecg",{avg_hr:null}),"Nabzı olmayan EKG kaydında çizim yok");
+    c.setData(records.blood_pressure_logs.slice(),records.ecg_records.slice());
     focusHomeMetric("bp");
     for (const range of ["30","90","all"]) {
       q('[data-bp-range="'+range+'"]').click();

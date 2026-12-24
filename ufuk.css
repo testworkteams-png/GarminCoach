@@ -483,6 +483,24 @@ html[data-ufuk] .va-wide > div > .mp-period { grid-area: 2/2; margin: 0; }
 :is(#measure-detail,.mp-pair):is([data-key^="resp"],[data-key="vo2"],[data-key="floors"]) { --mx: var(--mx-sky); }
 #cardio-detail { --mx: var(--mx-violet); }
 #cardio-detail[data-view="ecg"] { --mx: var(--mx-magenta); }
+/* v556 — Arka plan: üstte ölçümün renginde ışıma, değerin altında o değerden çizilen şekil (fresh.js scene).
+   Işımayı sabit başlık da çizer; iki parça aynı noktadan başladığı için arada iz kalmaz. */
+:is(#measure-detail,#cardio-detail) { --tint: 20%; --glow: radial-gradient(100% 330px at 50% 0,color-mix(in srgb,var(--mx) var(--tint),transparent),transparent); }
+html[data-theme="weather_sunny"] :is(#measure-detail,#cardio-detail) { --tint: 16%; }
+html[data-ufuk] :is(#measure-detail,#cardio-detail) { background: var(--glow),var(--sea-bg); }
+/* Çizim telefonda 104 pikseldir, alçak ekranda grafiğe yer bırakmak için kısalır. Son 21 piksel alttaki kartın arkasında solar. */
+.mp-scene {
+  --strip: clamp(52px,14dvh,104px); position: relative; z-index: -1; height: calc(var(--strip) + 21px); margin-bottom: -33px;
+  color: var(--mx); pointer-events: none; -webkit-mask-image: linear-gradient(#000 var(--strip),transparent); mask-image: linear-gradient(#000 var(--strip),transparent);
+}
+[hidden] + .mp-scene { margin-bottom: -12px; }
+.mp-scene svg { display: block; width: 100%; height: var(--strip); overflow: visible; }
+.mp-scene path { vector-effect: non-scaling-stroke; }
+html[data-theme="weather_sunny"] .mp-scene path:not(.mp-dot) { opacity: .78; }
+@media (prefers-reduced-transparency: reduce) {
+  :is(#measure-detail,#cardio-detail) { --glow: none; }
+  .mp-scene { display: none; }
+}
 html[data-ufuk] :is(#measure-detail,#cardio-detail) { padding-inline: 0; font: 400 .9375rem/1.4 var(--font-display); font-variant-numeric: tabular-nums; }
 :is(#measure-detail,#cardio-detail) [hidden] { display: none; }
 #measure-content { display: flex; flex-direction: column; }
@@ -496,9 +514,8 @@ html[data-ufuk] :is(#measure-detail,#cardio-detail) { padding-inline: 0; font: 4
 :is(#measure-content,#cardio-content) .hc-perm-host:not(:empty) { margin: 12px 16px 0; }
 html[data-ufuk] .measure-head {
   display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); min-height: 44px;
-  padding: max(8px,env(safe-area-inset-top)) 16px 0; background: var(--sea-bg);
+  padding: max(8px,env(safe-area-inset-top)) 16px 0; background: var(--glow),var(--sea-bg);
 }
-#measure-detail[data-key] .measure-head::before, #measure-detail[data-key] .measure-head::after, #cardio-detail[data-view] .cardio-head::before, #cardio-detail[data-view] .cardio-head::after { inset-inline: 0; }
 html[data-ufuk] .measure-head h2 { font: 600 1rem/1.3 var(--font-display); text-align: center; }
 .mp-back {
   justify-self: start; display: flex; align-items: center; gap: 2px; min-width: 44px; min-height: 44px; padding: 0 8px 0 0;

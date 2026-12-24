@@ -4504,6 +4504,8 @@ function renderLabVo2Slide(latest) {
     ]);
   }
 
+  VitalArcFresh.showLevel(vo2Val, vo2Bands[0].min, vo2Bands[4].max);
+
   const last30 = [...state.biometrics].slice(0, 30).reverse();
   const vo2Bounds = computePaddedBounds(last30.map((d) => d.vo2_max), 2, 20, 75);
   renderLabChart("labVo2", "labVo2Chart", {
@@ -4687,6 +4689,8 @@ function renderLabEnduranceSlide(latest) {
     }
   }
 
+  VitalArcFresh.showLevel(endVal, endBands[0].min, endBands[4].max);
+
   const last30 = [...state.biometrics].slice(0, 30).reverse();
   const endBounds = computePaddedBounds(last30.map((d) => d.endurance_score), 250, 2500, 10000);
   renderLabChart("labEndurance", "labEnduranceChart", {
@@ -4848,6 +4852,9 @@ function renderLabFitAgeSlide(latest) {
       )
       .join("");
   }
+
+  // Gerçek yaşla aynıysa yarısı doludur; genç yön yukarı.
+  VitalArcFresh.showLevel(diff, -10, 10);
 
   const last30 = [...state.biometrics].slice(0, 30).reverse();
   const ageSeries = last30.map((d) => {

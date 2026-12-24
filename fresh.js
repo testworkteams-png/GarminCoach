@@ -575,6 +575,7 @@ window.VitalArcFresh = (() => {
     return k==="sleep" ? goals.sleepH*3600 : k==="today_live" ? goals.stepsBase
       : k==="floors" ? extras(rows.filter(Boolean).pop()).floors?.goal ?? 10 : undefined;
   }
+  const dayGoal = (k,r,date) => k==="floors" ? extras(r).floors?.goal ?? 10 : getUserGoals()[date===getIstanbulTodayIso() ? "steps" : "stepsBase"];
   function measureScale(k,all) {
     const list = all.filter(Number.isFinite), min = Math.min(...list), max = Math.max(...list);
     if (k==="sleep") return [0,Math.max(9,Math.ceil(max/3600))*3600];
@@ -605,8 +606,7 @@ window.VitalArcFresh = (() => {
     if (k==="stress") return [v<=25 ? "Düşük" : v<=50 ? "Orta" : "Yüksek",r.sleep_stress_avg==null ? "" : "gece "+Math.round(r.sleep_stress_avg)];
     if (k==="resp_spo2") return [v>=94 ? "Normal" : v>(s.spo2_warn_threshold ?? 91) ? "İyi" : "Dikkat",r.spo2_min==null ? "" : "en düşük %"+Math.round(r.spo2_min)];
     if (k==="resp") return band ? [own,arNum(band.lo,1)+"–"+arNum(band.hi,1)+" nefes/dk"] : [v<(s.resp_warn_threshold ?? 18) ? "Normal" : "Yüksek",""];
-    const today = k==="today_live" && date===getIstanbulTodayIso();
-    const goal = k==="floors" ? te.floors?.goal ?? 10 : today ? goals.steps : goals.stepsBase;
+    const today = k==="today_live" && date===getIstanbulTodayIso(), goal = dayGoal(k,r,date);
     return [(today && goals.recovery ? "Toparlanma hedefi" : "Hedef")+" %"+Math.round(100*v/goal),v<goal ? measureText(k,goal-v)+" kaldı" : "tamamlandı"];
   }
   function measureSource(k,r) {
@@ -881,11 +881,109 @@ window.VitalArcFresh = (() => {
     return i => { mark(i); const p = readMeasure(k,rows[i]); value.textContent = measureText(k,p.v,p.lo); };
   }
 
+  // v556 — Başlığın altındaki arka plan çizimi seçili günün değerinden hesaplanır. Koordinatlar 384×150'dir ve kutuya esner,
+  // çizgi ile nokta kalınlığı pikseldir. Dolgular alttaki kartın arkasına (LOW) kadar iner.
+  // ref kişinin aralığıdır; place değerin aralık ortasına uzaklığıdır, dar aralıkta fark abartılmaz.
+  const scene = (()=>{
+    const W = 384, H = 150, LOW = 180, at = n => Math.round(n*10)/10, clamp = (v,lo=0,hi=1) => Math.min(hi,Math.max(lo,v));
+    const place = (v,[lo,hi],least) => (v-(lo+hi)/2)/Math.max(hi-lo,least), bump = (t,mid,wide) => Math.exp(-(((t-mid)/wide)**2));
+    const ease = (x,from,to) => { const t = clamp((x-from)/(to-from)); return t*t*(3-2*t); };
+    const points = (y,n=192,from=0,to=1) => Array.from({length:n+1},(_,i)=>{ const x = from+(to-from)*i/n; return at(x*W)+" "+at(y(x)); });
+    const line = (p,opacity,width=2) => `<path d="M${p.join("L")}" stroke-opacity="${at(opacity*10)/10}" stroke-width="${width}"/>`;
+    const fill = (p,opacity,tone="currentColor") => `<path d="M0 ${LOW}L${p.join("L")}L${p.at(-1).split(" ")[0]} ${LOW}Z" fill="${tone}" fill-opacity="${at(opacity*10)/10}" stroke="none"/>`;
+    const dot = (x,y,width,opacity=1) => `<path class="mp-dot" d="M${at(x*W)} ${at(y)}h.01" stroke-opacity="${opacity}" stroke-width="${width}"/>`;
+    const draw = {
+      // Ay uyku süresi kadar yol alır, çentik hedeftir. Tepeler o gecenin hafif, REM ve derin dakikalarıdır.
+      sleep({min,goal,light,rem,deep}) {
+        const to = p => .05+.9*p, end = to(clamp(.7+1.6*(min-goal)/goal,.1)), arc = x => 128-104*Math.sin(Math.PI*(x-.05)/.9);
+        const hill = (height,shift,f,opacity,tone) => height ? fill(points(x=>{
+          const rest = 1-ease(x,end-.13,end+.02);
+          return LOW-rest*(LOW-H+Math.min(height,118)*(.62+.38*Math.sin(x*f+shift))*ease(x,-.06,.1));
+        }),opacity,tone) : "";
+        const x = at(to(.7)*W), y = arc(to(.7));
+        return hill(light*.33,.4,9,.2,"var(--sl-light)")+hill(rem*.62,2.2,12,.26,"var(--sl-rem)")+hill(deep*.6,4.1,15,.34,"var(--sl-deep)")
+          +line(points(arc,48,.05,.95),.16,1.5)+line(points(arc,48,.05,end),.55)
+          +`<path class="mp-dot" d="M${x-4} ${at(y+10)}L${x+4} ${at(y-10)}" stroke="var(--sea-ink)" stroke-opacity=".75" stroke-width="1.8"/>`
+          +dot(end,arc(end),30,.14)+dot(end,arc(end),13,.95);
+      },
+      // Vuruşlar nabız hızlandıkça sıklaşır. Gün içi ekranında soldan sağa günün en düşüğünden en yükseğine çıkar.
+      pulse({bpm,ref=[54,66],lo,hi}) {
+        const n = clamp(3.6+1.7*place(bpm,ref,4),1.7,8), beats = lo ? x => (lo*x+(hi-lo)*x*x/2)/20 : x => n*x;
+        const p = points(x=>{ const t = (beats(x)+.42)%1; return H-26-62*bump(t,.2,.085)-20*bump(t,.46,.1)-6*bump(t,.7,.14); });
+        return fill(p,.1)+line(p,.42);
+      },
+      // Kaydın ortalama hızında EKG izi. Düzensiz ritimde aralıklar eşit değildir ve P tepesi yoktur.
+      ecg({bpm,uneven}) {
+        const n = clamp(2.2+.07*(bpm-40),1.6,7), gaps = uneven ? [.85,1.3,.75,1.1,.9,1.4,.75] : [1];
+        let from = -.3, i = 0;
+        return line(points(x=>{
+          while (x*n-from>=gaps[i%gaps.length]) from += gaps[i++%gaps.length];
+          const t = x*n-from;
+          return 100-(uneven ? 0 : 9*bump(t,.24,.035))+12*bump(t,.36,.012)-78*bump(t,.39,.013)+20*bump(t,.425,.014)-17*bump(t,.62,.05);
+        },768),.42);
+      },
+      // Şerit ne kadar açıksa vuruşlar arası esneklik o kadar yüksektir.
+      hrv({ms,ref}) {
+        const t = clamp(.5+.9*place(ms,ref,10));
+        return [-2,-1,1,2,0].map(k=>line(points(x=>82+(12+10*t)*Math.sin(7.2*x+.4)+k*(2+17*t)*(.45+.55*Math.sin(4.4*x+.9)**2)),k ? .26 : .6,k ? 1.6 : 2.2)).join("");
+      },
+      // Düşük streste dalga uzun ve sakindir, stres arttıkça sıklaşır ve büyür.
+      stress({v}) {
+        const t = clamp(v/100), k = Math.max(0,t-.15), f = 7+30*t;
+        const p = points(x=>106-9*Math.sin(6*x+.6)-k*(84*Math.abs(Math.sin(x*f*.62+1.1))**1.5*(.62+.38*Math.sin(7*x))+30*Math.sin(x*f*1.5)*Math.sin(11*x+2)));
+        return fill(p,.08+.12*t)+line(p,.34+.3*t);
+      },
+      // Dolu yükseklik değerdir (0–1).
+      level({p}) {
+        const wave = (size,f,shift) => points(x=>H-10-122*clamp(p)+size*Math.sin(x*f+shift)), top = wave(4.5,7,.3);
+        return fill(wave(5,8,2.4),.1)+fill(top,.14)+line(top,.6);
+      },
+      // Işık hedefin ne kadarı bittiyse oraya kadar gider.
+      path({p}) {
+        const end = clamp(p,.02), y = x => 118-66*x-13*Math.sin(8.6*x+.5), way = points(y,96,0,end);
+        return fill(way,.16)+line(points(y,96),.18)+line(way,.7,2.6)+dot(Math.min(end,.977),y(end),12);
+      },
+      // Dalga sayısı dakikadaki nefes, dolu yükseklik SpO₂. Ölçülmeyen değer orta yerde kalır.
+      breath({rate,spo2,ref=[13,17]}) {
+        const n = clamp(3+2*place(rate ?? (ref[0]+ref[1])/2,ref,2.5),1.4,5.5), top = 116-52*clamp(((spo2 ?? 95)-86)/13);
+        const p = points(x=>top-17*Math.sin(2*Math.PI*n*x-1.2));
+        return fill(p,.13)+line(p,.5);
+      },
+      // Dalganın tepesi büyük, altı küçük tansiyondur; kesikli çizgiler iki değerin yeridir.
+      pressure({sys,dia}) {
+        const y = v => at(H-4-138*(clamp(v,60,170)-60)/110), low = y(dia), high = y(sys);
+        const p = points(x=>{ const t = (3.1*x+.1)%1; return low-(low-high)*Math.min(1,bump(t,.24,.12)+.42*bump(t,.55,.14)); });
+        return fill(p,.12)+line(p,.55)+[high,low].map(y=>`<path d="M0 ${y}H${W}" stroke-opacity=".3" stroke-width="1.2" stroke-dasharray="2 6"/>`).join("");
+      }
+    };
+    return (kind,value) => `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${draw[kind](value)}</svg>`;
+  })();
+  // Çizimin girdisi başlıktaki değer ile durum satırındaki hedef ya da aralıktır.
+  function dayScene(k,r,date,band) {
+    const {v,lo} = readMeasure(k,r), minutes = stage => (r[stage+"_sleep_seconds"] || 0)/60;
+    if (!Number.isFinite(v)) return "";
+    if (k==="sleep") return scene("sleep",{min:v/60,goal:getUserGoals().sleepH*60,light:minutes("light"),rem:minutes("rem"),deep:minutes("deep")});
+    if (k==="hrv") return scene("hrv",{ms:v,ref:[hrvRange(r).low,hrvRange(r).high]});
+    if (k==="hr") return scene("pulse",{bpm:v,ref:band ? [band.lo,band.hi] : undefined});
+    if (k==="hr_live") return scene("pulse",{lo,hi:v});
+    if (k==="bb") return scene("level",{p:v/100});
+    if (k==="stress") return scene("stress",{v});
+    if (k==="today_live" || k==="floors") return scene("path",{p:v/dayGoal(k,r,date)});
+    const own = measureBand("resp",[],sheet.dataset.end);
+    return scene("breath",{rate:graphValue("resp",r),spo2:graphValue("resp_spo2",r),ref:own ? [own.lo,own.hi] : undefined});
+  }
+  // Günlük grafiği olmayan ölçümler (VO₂ Maks, dayanıklılık, Sağlık Yaşı): değerin kendi ölçeğindeki yeri.
+  function showLevel(v,lo,hi) {
+    part("scene").hidden = v==null;
+    part("scene").innerHTML = v==null ? "" : scene("level",{p:(v-lo)/(hi-lo)});
+  }
+
   function startMeasure(key,date) {
     const d = sheet.dataset, known = Object.hasOwn(measures,key), rows = state.biometrics || [], week = days(rows), seen = k => week.some(r=>Number.isFinite(graphValue(k,r)));
     // Son bir haftada oksijen yok, solunum varsa solunum açılır.
     if (key==="resp_spo2" && !seen(key) && seen("resp")) key = "resp";
     for (const id of ["period","read","chart","pair","perm","rows"]) part(id).hidden = !known;
+    part("scene").hidden = true;
     Object.assign(d,{key,period:"",date:"",end:"",pair:""});
     if (!known) return;
     const m = measures[key], today = getIstanbulTodayIso();
@@ -927,6 +1025,8 @@ window.VitalArcFresh = (() => {
     pairRow.hidden = locked || !other;
     pairRow.firstElementChild.textContent = paired ? "Karşılaştırmayı kapat" : "Başka ölçümle karşılaştır";
     pair.hidden = !paired;
+    // Karşılaştırmada iki grafik bir arada görünsün diye çizim kapanır. Ölçümsüz günde yeri boş kalır, grafik parmağın altında oynamaz.
+    part("scene").hidden = paired || !rows.some(r=>Number.isFinite(readMeasure(k,r).v));
     pair.dataset.key = other || "";
 
     card.hidden = locked || (day && !points.length);
@@ -958,6 +1058,7 @@ window.VitalArcFresh = (() => {
       side.title = label==="Tahmini puan" ? "Saatin kendi uyku puanı Health Connect'e yazılmıyor; bu puan süre, evre ve uyanıklıktan hesaplanan bir tahmindir." : "";
       const [word,note] = measureStatus(k,r,v,band,date,day);
       part("status").innerHTML = [word && "<b>"+word+"</b>",note].filter(Boolean).join(" · ");
+      part("scene").innerHTML = dayScene(k,r,date,band);
       sheet.querySelectorAll("[data-measure-step]").forEach(b=>{ b.disabled = b.dataset.measureStep==="1" ? date>=today : !(date>state.biometrics?.at(-1)?.log_date); });
       part("day").innerHTML = day || locked ? "" : statsHtml(periodFacts(k,rows,dates,date))+(m.day ? "" : dayFacts(k,r));
       if (day && Number.isFinite(v)) part("day").append(dayContent(k,r,mean));
@@ -1077,5 +1178,5 @@ window.VitalArcFresh = (() => {
       if (!isTestHost()) window.location.replace("/beta/");
     }
   });
-  return { authenticate, reset, active, startMeasure, drawMeasure, dayName, statsHtml, plotPair, preference, week, trend, shape, icon, value, renderAccount, finishNameEdit, genderSkipped, syncContext, isBeta: isBetaPath };
+  return { authenticate, reset, active, startMeasure, drawMeasure, showLevel, scene, dayName, statsHtml, plotPair, preference, week, trend, shape, icon, value, renderAccount, finishNameEdit, genderSkipped, syncContext, isBeta: isBetaPath };
 })();

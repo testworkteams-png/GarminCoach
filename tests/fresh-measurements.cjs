@@ -201,6 +201,112 @@ module.exports = async function (page) {
       renderDashboard();
     }
   });
+  // v556 — Arka plan çizimi başlıktaki değerle birlikte değişir. Ölçümsüz günde yeri boş kalır, grafik yerinden oynamaz.
+  await page.evaluate(()=>{
+    const q = s=>document.querySelector(s), check = (ok,msg)=>{ if (!ok) throw Error(msg); };
+    const previous = state.biometrics, settings = state.settings, today = getIstanbulTodayIso(), goals = getUserGoals();
+    const sheet = q("#measure-detail"), scene = q("#measure-scene");
+    // Ana çizgi: ilk yüksek tepenin yeri, yükseklik farkı ve ortalaması (y aşağı doğru büyür).
+    const shape = ()=>{
+      const y = [...scene.querySelectorAll("path:not(.mp-dot)")].at(-1).getAttribute("d").slice(1).split("L").map(p=>Number(p.split(" ")[1]));
+      const top = Math.min(...y), low = Math.max(...y);
+      return {first:y.findIndex((v,i)=>v<(top+low)/2 && v<=y[i+1]),range:low-top,mean:y.reduce((a,b)=>a+b)/y.length};
+    };
+    const dots = ()=>[...scene.querySelectorAll(".mp-dot")].map(p=>Number(p.getAttribute("d").slice(1).split(" ")[0]));
+    const pick = i=>{ const s = q("#measure-chart input"); s.value = i; s.dispatchEvent(new Event("input")); };
+    const top = ()=>q("#measure-chart").getBoundingClientRect().top;
+    try {
+      VitalArcPlan.initForUser({plan_tier:"pro"},state.auth);
+      // Dün düşük, önceki gün yüksek, ondan önceki gün ölçümsüz. Değerler birbirine yakındır, eski günler kişinin aralığını verir.
+      state.biometrics = Array.from({length:35},(_,i)=>{
+        const step = i===1 ? -1 : i===2 ? 1 : 0, log_date = shiftIsoDate(today,-i);
+        return i===3 ? {log_date,raw_payload:{}} : {log_date,
+          sleep_seconds:goals.sleepH*3600+step*2400,deep_sleep_seconds:4800+step*600,rem_sleep_seconds:5400,light_sleep_seconds:14400,
+          rhr:i<4 ? 58+step : 56+i%4,min_hr:50,max_hr:130+step*15,hrv_nightly_avg:60+step*3,stress_avg:35+step*8,body_battery_max:90,
+          spo2_avg:96+step,sleep_respiration_avg:i<4 ? 14.5+step*.4 : 14+(i%3)/2,steps:Math.round(goals.stepsBase*(.5+step*.2)),vo2_max:44,
+          raw_payload:{telemetry_extra:{bb_current:55+step*10,floors:{ascended:5+step*2,goal:10}}}};
+      });
+      for (const [key,part,sign] of [["hr","first",-1],["hr_live","first",-1],["resp","first",-1],["hrv","range",1],["stress","range",1],["bb","mean",-1],["resp_spo2","mean",-1],["sleep"],["today_live"],["floors"]]) {
+        openMeasureDetail(key);
+        q('#measure-period [data-period="7"]').click();
+        const at = top();
+        pick(5);
+        const low = part ? shape()[part] : dots();
+        pick(4);
+        const high = part ? shape()[part] : dots();
+        if (part) check(sign*(high-low)>0,key+" çizimi "+low+" / "+high);
+        else if (key==="sleep") check(low.at(-1)<low[0] && high.at(-1)>high[0]+4,"Ay kısa gecede çentiğin gerisinde, uzun gecede ilerisinde "+[low,high]);
+        else check(Math.abs(low[0]-384*.3)<1 && Math.abs(high[0]-384*.7)<1,key+" yolu hedefin payı kadar "+[low,high]);
+        check(!scene.innerHTML.includes("NaN") && top()===at && scene.offsetHeight,key+" çizim yeri");
+        pick(3);
+        check(!scene.innerHTML && top()===at,key+" ölçümsüz gün");
+        q('[data-measure-row="pair"]').click();
+        check(scene.hidden===!q("#measure-pair").hidden,key+" karşılaştırmada çizim");
+        sheet.close();
+      }
+      check(getComputedStyle(sheet).backgroundImage.startsWith("radial-gradient") && getComputedStyle(sheet).backgroundImage===getComputedStyle(q("#measure-detail .measure-head")).backgroundImage,"Işıma başlıkta kesilmez");
+      // Yan ölçümü ya da evresi olmayan gün de çizilir.
+      Object.assign(state.biometrics[0],{deep_sleep_seconds:null,rem_sleep_seconds:null,light_sleep_seconds:null,spo2_avg:null});
+      Object.assign(state.biometrics[2],{sleep_respiration_avg:null});
+      for (const [key,back] of [["sleep",0],["resp",0],["resp_spo2",2]]) {
+        openMeasureDetail(key,shiftIsoDate(today,-back));
+        check(scene.querySelector("path") && !/NaN|undefined/.test(scene.innerHTML) && (key!=="sleep" || !scene.querySelector('[fill^="var"]')),key+" eksik yan ölçüm");
+        sheet.close();
+      }
+      // Günlük grafiği olmayan ölçümler kendi ölçeğindeki yeri gösterir; önceki ölçümün çizimi kalmaz.
+      openMeasureDetail("vo2");
+      check(Math.abs(shape().mean-(140-122*19/37))<3 && scene.offsetHeight,"VO₂ düzeyi "+shape().mean);
+      openMeasureDetail("trend");
+      check(!scene.offsetHeight,"Trend ekranında çizim yok");
+      openMeasureDetail("endurance");
+      check(!scene.offsetHeight,"Kayıtsız dayanıklılık");
+      state.biometrics[0].fitness_age = 35;
+      state.settings = {...settings,birth_year:null};
+      openMeasureDetail("fitness_age");
+      check(!scene.offsetHeight,"Doğum yılı yokken Sağlık Yaşı");
+      state.settings = {...settings,birth_year:new Date().getFullYear()-40};
+      openMeasureDetail("fitness_age");
+      check(Math.abs(shape().mean-(140-122*.75))<3,"Sağlık Yaşı gerçek yaştan genç");
+      sheet.close();
+    } finally {
+      state.biometrics = previous;
+      state.settings = settings;
+      VitalArcPlan.resetSession();
+    }
+  });
+  // Saydamlık azaltılmışsa ışıma ve çizim kapanır.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-transparency",value:"reduce"}]});
+  const plain = await page.evaluate(()=>{
+    const previous = state.biometrics, sheet = document.querySelector("#measure-detail");
+    state.biometrics = [{log_date:getIstanbulTodayIso(),stress_avg:30,raw_payload:{}}];
+    openMeasureDetail("stress");
+    const seen = [getComputedStyle(sheet).backgroundImage.includes("gradient"),document.querySelector("#measure-scene").offsetHeight];
+    sheet.close();
+    state.biometrics = previous;
+    return seen;
+  });
+  await cdp.send("Emulation.setEmulatedMedia",{features:[]});
+  await cdp.detach();
+  if (plain.join()!=="false,0") throw Error("Azaltılmış saydamlık "+plain);
+  // Pencere her genişlikte ortada, evre adları tek satırdadır. Alçak ekranda çizim kısalır.
+  const size = page.viewportSize();
+  for (const [width,height,strip] of [[320,568,80],[384,832,104],[832,384,54],[1280,800,104]]) {
+    await page.setViewportSize({width,height});
+    await page.evaluate(strip=>{
+      const check = (ok,msg)=>{ if (!ok) throw Error(msg+" "+innerWidth); };
+      const previous = state.biometrics, sheet = document.querySelector("#measure-detail"), scene = document.querySelector("#measure-scene");
+      state.biometrics = [{log_date:getIstanbulTodayIso(),sleep_seconds:27000,deep_sleep_seconds:4500,rem_sleep_seconds:5400,light_sleep_seconds:17100,raw_payload:{}}];
+      openMeasureDetail("sleep");
+      const r = sheet.getBoundingClientRect(), stages = [...sheet.querySelectorAll("#measure-day .sl-legend div")];
+      check(Math.abs(r.left-(innerWidth-r.right))<1 && sheet.scrollWidth<=sheet.clientWidth,"Pencere ortada");
+      check(stages.length>2 && stages.every(el=>el.offsetHeight<24),"Evre adları tek satırda");
+      check(Math.abs(scene.offsetHeight-21-strip)<=1,"Çizim yüksekliği "+scene.offsetHeight);
+      sheet.close();
+      state.biometrics = previous;
+    },strip);
+  }
+  await page.setViewportSize(size);
   await page.evaluate(async () => {
     const uid = state.auth.userId;
     const check = (ok,msg) => { if (!ok) throw Error(msg); };
