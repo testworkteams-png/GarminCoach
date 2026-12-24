@@ -701,6 +701,8 @@ window.VitalArcUfuk = (() => {
   function positionSegPill(bar) {
     if (!bar) return;
     let pill = bar.querySelector(":scope > .ufuk-seg-pill");
+    // v560 — Yalnız görünen vurgu kayar. Yeni kurulan ya da yeni açılan çubukta doğrudan seçili düğmenin altında belirir.
+    const slide = pill && bar.classList.contains("ufuk-seg-has-pill");
     if (!pill) {
       pill = document.createElement("span");
       pill.className = "ufuk-seg-pill";
@@ -715,9 +717,14 @@ window.VitalArcUfuk = (() => {
     const x = Math.round(activeBtn.offsetLeft);
     const w = Math.round(activeBtn.offsetWidth);
     const nextT = `translate3d(${x}px, 0, 0)`;
+    if (!slide) pill.style.transition = "none";
     if (pill.style.width !== w + "px") pill.style.width = w + "px";
     if (pill.style.transform !== nextT) pill.style.transform = nextT;
     if (!bar.classList.contains("ufuk-seg-has-pill")) bar.classList.add("ufuk-seg-has-pill");
+    if (!slide) {
+      void pill.offsetWidth;
+      pill.style.transition = "";
+    }
   }
 
   function refreshAllSegBars() {
@@ -738,11 +745,9 @@ window.VitalArcUfuk = (() => {
       ? document.querySelectorAll("#tab-workouts .wk-sub-panel:not(.hidden), #fs-workouts")
       : fromBar.id === "health-sub-nav"
         ? document.querySelectorAll("#tab-health .health-sub-panel:not(.hidden)")
-        : fromBar.closest("#fh-detail")
-          ? document.querySelectorAll("#fh-detail .fh-body, #fh-detail > section")
-          : fromBar.closest("#tab-weekly")
-            ? document.querySelectorAll("#rep-summary")
-            : [];
+        : fromBar.closest("#tab-weekly")
+          ? document.querySelectorAll("#rep-summary")
+          : [];
     targets.forEach(el => {
       el.classList.remove("ufuk-sub-enter");
       void el.offsetWidth;

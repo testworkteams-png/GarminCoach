@@ -383,6 +383,35 @@ module.exports = async page => {
     }
   }
   await page.setViewportSize({width:390,height:844});
+  // v560 — Dönem seçilince sekme vurgusu oynamaz; dönem vurgusu soldan değil eski seçimden kayar, kartlar kıpırdamaz.
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.evaluate(async()=>{
+    const dialog=document.querySelector("#fh-detail"), bars=()=>[...dialog.querySelectorAll(".fh-tabs")];
+    const target=bar=>bar.querySelector('[aria-pressed="true"]').offsetLeft;
+    const place=bar=>{
+      const pill=bar.querySelector(".ufuk-seg-pill"), style=pill && getComputedStyle(pill);
+      return style?.opacity==="1" ? Math.round(new DOMMatrix(style.transform).m41) : "yok";
+    };
+    const check=(ok,msg)=>{ if(!ok) throw Error("Sekme vurgusu · "+msg); };
+    VitalArcHealthDetail.open("rhythm","",1);
+    check(bars().length===2 && bars().every(bar=>place(bar)===target(bar)),"açılışta seçili düğmenin altında "+bars().map(place));
+    for (const command of ["range:90","range:30","range:7","tab:0"]) {
+      const from=bars().map(place), seen=[], slid=new Set();
+      dialog.querySelector(`[data-fh="${command}"]`).click();
+      do {
+        await new Promise(requestAnimationFrame);
+        seen.push(bars().map(place));
+        bars().forEach((bar,i)=>{ if (bar.querySelector(".ufuk-seg-pill")?.getAnimations().some(a=>a.transitionProperty==="transform")) slid.add(i); });
+        check(!dialog.getAnimations({subtree:true}).some(a=>a.animationName),command+" kartlar kıpırdamaz");
+      } while (seen.length<90 && bars().some((bar,i)=>seen.at(-1)[i]!==target(bar)));
+      bars().forEach((bar,i)=>{
+        const path=seen.map(row=>row[i]), to=target(bar), low=Math.min(from[i],to), high=Math.max(from[i],to);
+        check(path.at(-1)===to && path.every(x=>x>=low && x<=high) && slid.has(i)===(low<high),command+" "+from[i]+" → "+to+": "+path);
+      });
+    }
+    dialog.close();
+  });
+  await page.emulateMedia({reducedMotion:"reduce"});
   await page.evaluate(async()=>{
     const check=(ok,msg)=>{ if(!ok) throw Error("Ufuk döngü · "+msg); };
     const savedSettings=state.settings;

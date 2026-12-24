@@ -76,6 +76,7 @@ window.VitalArcHealthDetail = (() => {
     abnormal = false;
     draw();
     if (!dialog.open) dialog.showModal();
+    VitalArcUfuk.refreshSegBars();
     dialog.scrollTop = 0;
     return true;
   }
@@ -263,9 +264,17 @@ window.VitalArcHealthDetail = (() => {
   function draw() {
     const labels = tabs[key] || [], perm = PERM[key] || "";
     const content = ({body,labs,meds,findings,temp,rhythm})[key]();
+    const bars = dialog.open ? [...dialog.querySelectorAll(".fh-tabs")] : [];
     dialog.innerHTML = `<header><h2 id="fh-title">${titles[key]}</h2>${action("close","Kapat")}</header>
       ${labels.length ? `<div class="fh-tabs">${labels.map((label,i)=>action("tab:"+i,label,tab===i)).join("")}</div>` : ""}
       <div data-hc-perm="${e(perm)}">${window.VitalArcHcDiag?.permRowHtml?.(perm) || ""}</div>${content}`;
+    // v560 — Düğmeleri aynı kalan çubuk yeniden kurulmaz: vurgusu yerinde durur, seçim değiştiyse eski yerinden kayar.
+    dialog.querySelectorAll(".fh-tabs").forEach(bar=>{
+      const old = bars.find(b=>b.textContent===bar.textContent);
+      if (!old) return;
+      old.querySelectorAll("button").forEach((b,i)=>b.setAttribute("aria-pressed",bar.children[i].getAttribute("aria-pressed")));
+      bar.replaceWith(old);
+    });
   }
   function refreshPerm() {
     if (!VitalArcFresh.active()) return;
