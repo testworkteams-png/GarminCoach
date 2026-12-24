@@ -5,15 +5,16 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Canlı web v542, sahip betası v560, Android v1.0.77 (sahip telefonunda 1.0.79-beta)** · 24 Aralık 2026. Uzak `main` `bdf5fbd`, uzak `staging` `fb86cd8` (betada yeni antrenman ayrıntısı, yatay grafikler, toplamlar, saat eksenli nabız eğrisi ve tek ölçüm ekranı önde). Yerel `staging` v561. Geri dönüş etiketleri: `live-v540-before-v542` → `ca31351` (yalnız bu Mac'te), `live-v537-before-v540` → `fa80015` (yalnız bu Mac'te), `live-v486-before-v537` → `faa8f03` (yalnız bu Mac'te), `web-v485-before-v486` → `bec827d`, `web-v484-before-v485` → `8b93f98`, `web-v483-before-v484` → `2712799`, `web-v482-before-v483` → `f35c5f6`, `web-v474-before-v482` → `fa43744` (uzakta da var); `web-v473-before-v474` → `6c1a8cf`, `web-v466-before-v473` → `0aadb1d`. Ufuk tek görünüm; Profesyonel görünüm kaldırıldı. Canlı SQL `20261222000001` (rövanş düzeltmesi); garmin-coach-engine v152 (Edge `51150143193`; gün içi nabız değişikliği `staging`'de hazır, yayımlanmadı); ai-insights-engine v43 değişmedi. 22 Aralık geçişi iptal edildi.
+- **Canlı web v542, sahip betası v561, Android v1.0.77 (sahip telefonunda 1.0.79-beta)** · 24 Aralık 2026. Uzak `main` `bdf5fbd`, uzak `staging` `283c679` (betada yeni antrenman ayrıntısı, yatay grafikler, toplamlar, saat eksenli nabız eğrisi ve tek ölçüm ekranı önde). Geri dönüş etiketleri: `live-v540-before-v542` → `ca31351` (yalnız bu Mac'te), `live-v537-before-v540` → `fa80015` (yalnız bu Mac'te), `live-v486-before-v537` → `faa8f03` (yalnız bu Mac'te), `web-v485-before-v486` → `bec827d`, `web-v484-before-v485` → `8b93f98`, `web-v483-before-v484` → `2712799`, `web-v482-before-v483` → `f35c5f6`, `web-v474-before-v482` → `fa43744` (uzakta da var); `web-v473-before-v474` → `6c1a8cf`, `web-v466-before-v473` → `0aadb1d`. Ufuk tek görünüm; Profesyonel görünüm kaldırıldı. Canlı SQL `20261222000001` (rövanş düzeltmesi); garmin-coach-engine v152 (Edge `51150143193`; gün içi nabız değişikliği `staging`'de hazır, yayımlanmadı); ai-insights-engine v43 değişmedi. 22 Aralık geçişi iptal edildi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı) · **Test kanalı (Beta):** `https://vitalarc.alidincerozdemir.com/beta/` (`staging` dalı, yalnız sahip hesabı; `Deploy VitalArc Pages` workflow)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Yerel v561 (24 Aralık, `staging`; beta gönderimi onaylandı, canlı v542) · Sekmeli pencereler sabit boylu** — SQL, Edge ve APK gerekmez.
+- **Beta v561 (24 Aralık, `staging` `283c679`; canlı v542) · Sekmeli pencereler sabit boylu** — SQL, Edge ve APK gerekmez.
   - **Sorun (v560'ın telefon kontrolünde görüldü):** pencere boyu içeriğe göre değiştiği için Ritim'den Bulgular'a geçince sekme çubuğu yaklaşık 60 px aşağı atlıyor, "Ritim"in eski yerine "Kapat" geliyordu.
   - **Düzeltme (kullanıcı kararı):** Uyku, İlaç, Vücut ve Tahlil pencereleri hep 91dvh boyunda açılır (`fresh.css`, `#fh-detail:has(> .fh-tabs)`). İçerik kısaysa altta boşluk kalır, uzunsa pencerenin içinde kayar. Sekmesiz pencerelerin boyu içeriğe göre kalır.
   - **Sınandı:** 320, 384 ve 1280 genişlikte dört pencerenin her sekme, dönem ve kaynak seçiminde sekmeler aynı yerde; iki temada görüntüye bakıldı. `tests/fresh-health.cjs` pencere boyunu ve çubuğun yerini denetler, kural kaldırılınca düşer.
+  - **Yayın ve telefon:** yalnız betaya gönderildi. Pages `51553484442` ve VitalArc Tests `51553484399` başarılı, üç dosya kayıtla aynı. Sahip telefonunda v561 ile dört pencerenin sekme ve dönem seçimlerinde "Kapat" ve sekme çubuğu aynı yerde kaldı; Uyku'da ekran kaydıyla kare kare ölçüldü. Telefonda bakılmadı: açık tema, tartı kaynağı seçimi.
 - **Beta v560 (24 Aralık, `staging` `fb86cd8`; canlı v542) · Dönem seçilince sekme vurgusu oynamaz** — SQL, Edge ve APK gerekmez.
   - **Sorun (sahip telefonunda bildirildi, ekran kaydında kare kare ölçüldü):** Uyku penceresinde 7, 30 ya da 90 gün seçilince "Ritim" vurgusu bir an kayboluyor, "Bulgular"ın altından başlayıp yaklaşık 0,2 saniyede yerine kayıyordu. Dönem vurgusu da eski seçimden değil hep en soldan geliyordu. Aynısı İlaç, Vücut ve Tahlil pencerelerinin sekmelerinde vardı.
   - **Neden:** `fresh-health.js` `draw()` her dokunuşta pencereyi baştan yazıyor, çubuklar yeni öğe oluyordu. `positionSegPill` yeni çubuğa vurguyu sol kenarda kurup yerine kaydırıyordu.
@@ -1432,7 +1433,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
-- **24 Aralık 2026 · Yerel v561** — Uyku, İlaç, Vücut ve Tahlil pencereleri hep aynı boyda açılıyor; sekme, dönem ya da kaynak değişince üstteki sekmeler yerinden oynamıyor.
+- **24 Aralık 2026 · Beta v561** — Uyku, İlaç, Vücut ve Tahlil pencereleri hep aynı boyda açılıyor; sekme, dönem ya da kaynak değişince üstteki sekmeler yerinden oynamıyor.
 - **24 Aralık 2026 · Beta v560** — Uyku, İlaç, Vücut ve Tahlil pencerelerinde dönem ya da kaynak seçilince üstteki sekmelerin vurgusu oynamıyor; değişen seçimin vurgusu eski yerinden yenisine kayıyor.
 - **24 Aralık 2026 · Beta v559** — VO₂ Maks, Dayanıklılık Puanı ve Sağlık Yaşı öbür ölçümlerle aynı düzende açılıyor. Uzun süreler ikiye bölünmüyor, uyku çizimi süreyle orantılı, listedeki düzey sözü ekranla aynı.
 - **24 Aralık 2026 · Beta v558** — Güncellemeden sonraki ilk açılış, sayfadan kalkmış bir öğe yüzünden takılmaz.
