@@ -3015,7 +3015,42 @@ function getStrengthPlan(settings: any): { id: string; title: string; muscles: s
   return plan.length ? plan : GENERIC_STRENGTH_BLOCKS;
 }
 
-function buildDeepAthleteContext(recentBios: any[], recentActs: any[], _settings?: any) {
+// Kas kuralı uygulamadakinin aynısı (fresh-sport.js: generic, worked, recovery); ikisi birlikte değişir,
+// tests/measurement-engine.cjs karşılaştırır. Kas son kayıtlı çalışmasından 48 saat sonra hazır sayılır; bu bir tahmindir,
+// ölçüm değildir. Yürüyüş bacağı yormuş sayılmaz.
+const MUSCLE_REST_MS = 48 * 3600000;
+// buildMuscleHeatmapFromActivity'nin genel haritası: seansın çalıştırdığı bölge bilinmiyor demektir.
+const isGenericHeatmap = (a: any) => a.muscle_heatmap?.["Göğüs"] === 85 && a.muscle_heatmap.Core === 70;
+const workedMuscles = (a: any) => STRENGTH_MUSCLES.filter((m) => a.session_comparison?.plan_muscles?.includes(m) ||
+  (a.activity_type === "strength_training"
+    ? !isGenericHeatmap(a) && a.muscle_heatmap?.[m] >= 60
+    : m === "Bacak" && a.activity_type !== "walking" && a.muscle_heatmap?.[m] >= 75));
+function strengthRecovery(acts: any[], settings: any) {
+  const now = Date.now();
+  const at = (a: any) => Date.parse(a.start_time_local);
+  const strength = acts.filter((a) => a.activity_type === "strength_training" && now - at(a) < 28 * 86400000);
+  const known = strength.filter((a) => workedMuscles(a).length);
+  if (!known.length) return null;
+  const last: Record<string, number> = {};
+  for (const a of acts) for (const m of workedMuscles(a)) last[m] = Math.max(last[m] || 0, at(a));
+  // Son iki günde çalıştığı bölge bilinmeyen kuvvet seansı varsa öneri çıkmaz.
+  const unclear = strength.some((a) => now - at(a) < MUSCLE_REST_MS && !workedMuscles(a).length);
+  // 28 günde bölgesi belli en az 4 seans; hazır bölgelerden en uzun süredir çalışmayanı.
+  const ready = unclear || known.length < 4 ? [] : getStrengthPlan(settings)
+    .map((plan) => ({ plan, last: Math.max(...plan.muscles.map((m) => last[m] || 0)) }))
+    .filter((r) => r.last && now - r.last >= MUSCLE_REST_MS)
+    .sort((a, b) => a.last - b.last);
+  return { last, unclear, bestRot: ready[0]?.plan || null };
+}
+// Kuralın baktığı seanslar, uygulamanın yüklediği kadar (son 200). Rapor ve sohbetin 12–15 seanslık listesi 28 güne yetmez.
+// Elle kaydedilen seansın bölgesi yalnız session_comparison.plan_muscles içindedir.
+const muscleActivities = (supabase: any, userId: string) => supabase.from("activities")
+  .select("activity_type,start_time_local,muscle_heatmap,session_comparison")
+  .eq("user_id", userId).order("start_time_local", { ascending: false }).limit(200);
+// Sabah raporu ve koç sohbeti isteminin ortak kuralı.
+const MUSCLE_PROMPT_RULE = `Kas kuralı: muscle_recovery_48h ölçüm değildir, kasın son kayıtlı çalışmasından bu yana geçen saattir. "bilinmiyor" yazan kas hakkında cümle kurma, sorulursa bilinmediğini söyle. Hiçbir alanda kas için "toparlandı" ya da "tam toparlandı" yazma. Kuvvet bölgesi olarak yalnız recommended_rotation önerilir, null ise bölge önerme.`;
+
+function buildDeepAthleteContext(recentBios: any[], recentActs: any[], _settings?: any, muscleActs: any[] = recentActs) {
   const bios = Array.isArray(recentBios) ? recentBios : [];
   const acts = Array.isArray(recentActs) ? recentActs : [];
   const latest = bios[0] || {};
@@ -3030,44 +3065,13 @@ function buildDeepAthleteContext(recentBios: any[], recentActs: any[], _settings
     ? Number(Math.max(0, sleepDays.reduce((s: number, d: any) => s + (sleepGoalH - Number(d.sleep_seconds) / 3600), 0)).toFixed(1))
     : 0;
 
-  const nowMs = Date.now();
-  const muscles6 = ["Göğüs", "Ön Kol", "Omuz", "Sırt", "Core", "Bacak"];
-  const lastMs: Record<string, number> = {};
-  for (const a of acts) {
-    const tMs = new Date(a.start_time_local).getTime();
-    if (!Number.isFinite(tMs)) continue;
-    const hm = a.muscle_heatmap || {};
-    const isStr = a.activity_type === "strength_training";
-    for (const m of muscles6) {
-      const val = Number(hm[m] || 0);
-      if ((isStr && val >= 60) || (!isStr && m === "Bacak" && val >= 75)) {
-        if (!lastMs[m] || tMs > lastMs[m]) lastMs[m] = tMs;
-      }
-    }
-  }
-  const muscleRecovery: Record<string, { recovery_pct: number; hours_ago: number | null }> = {};
-  for (const m of muscles6) {
-    if (!lastMs[m]) {
-      muscleRecovery[m] = { recovery_pct: 100, hours_ago: null };
-    } else {
-      const hrs = Math.max(0, (nowMs - lastMs[m]) / 3600000);
-      muscleRecovery[m] = {
-        recovery_pct: Math.min(100, Math.round((hrs / 48) * 100)),
-        hours_ago: Math.round(hrs),
-      };
-    }
-  }
-
-  const rotations = getStrengthPlan(_settings);
-  let bestRot = rotations[0];
-  let bestRec = -1;
-  for (const r of rotations) {
-    const avg = Math.round(r.muscles.reduce((s, m) => s + (muscleRecovery[m]?.recovery_pct ?? 100), 0) / r.muscles.length);
-    if (avg > bestRec) {
-      bestRec = avg;
-      bestRot = r;
-    }
-  }
+  const strength = strengthRecovery(muscleActs, _settings);
+  const muscleRecovery = Object.fromEntries(STRENGTH_MUSCLES.map((m) => {
+    const restMs = strength?.last[m] ? Math.max(0, Date.now() - strength.last[m]) : null;
+    // Bölgesi bilinmeyen yeni seans, 48 saati dolmuş görünen kası da çalıştırmış olabilir.
+    if (restMs == null || (strength?.unclear && restMs >= MUSCLE_REST_MS)) return [m, "bilinmiyor"];
+    return [m, { hours_ago: Math.floor(restMs / 3600000), rested_48h: restMs >= MUSCLE_REST_MS }];
+  }));
 
   const prs: Record<string, { muscle: string; sets_x_reps: string; weight_kg: number; volume_kg: number }> = {};
   for (const a of acts) {
@@ -3097,7 +3101,7 @@ function buildDeepAthleteContext(recentBios: any[], recentActs: any[], _settings
     sleep_7d_avg_h: avgSleepH,
     sleep_7d_debt_h: sleepDebtH,
     muscle_recovery_48h: muscleRecovery,
-    recommended_rotation: { ...bestRot, recovery_pct: bestRec },
+    recommended_rotation: strength?.bestRot || null,
     exercise_prs: compactPrs,
     intraday: {
       bb_current: te.bb_current ?? latest?.body_battery_min ?? null,
@@ -5053,12 +5057,13 @@ async function runDailyAnalysisForUser(
   let aiDailyBrief = bio.ai_daily_brief;
   let aiWarning: string | null = null;
   if (shouldGenerateFullBrief) {
-    const [{ data: ctxBios }, { data: ctxActs }] = await Promise.all([
+    const [{ data: ctxBios }, { data: ctxActs }, { data: muscleActs }] = await Promise.all([
       supabase.from("daily_biometrics").select("*").eq("user_id", userId).order("log_date", { ascending: false }).limit(7),
-      supabase.from("activities").select("activity_name,activity_type,duration_seconds,distance_meters,avg_hr,start_time_local,muscle_heatmap,exercise_sets").eq("user_id", userId).order("start_time_local", { ascending: false }).limit(12),
+      supabase.from("activities").select("activity_name,activity_type,duration_seconds,distance_meters,avg_hr,start_time_local,exercise_sets").eq("user_id", userId).order("start_time_local", { ascending: false }).limit(12),
+      muscleActivities(supabase, userId),
     ]);
     const mergedBios = ctxBios?.length ? [{ ...bio }, ...ctxBios.filter((b: any) => b.log_date !== ist.dateStr)] : [{ ...bio }];
-    const deepContext = buildDeepAthleteContext(mergedBios, ctxActs || [], activeSettings);
+    const deepContext = buildDeepAthleteContext(mergedBios, ctxActs || [], activeSettings, muscleActs || []);
     const hrv7 = mergedBios.slice(0, 7).map((b: any) => Number(b.hrv_nightly_avg)).filter((n: number) => n > 0);
     const hrv7Avg = hrv7.length ? Math.round(hrv7.reduce((s: number, n: number) => s + n, 0) / hrv7.length) : null;
 
@@ -5068,6 +5073,7 @@ Profil & Bağlam: ${athletePromptCtx}.
 Bugün (${ist.dateStr}): Hazırlık ${readiness}/100, Maks Enerji ${bio.body_battery_max ?? "--"}/100, Uyku ${bio.sleep_score ?? "--"}/100, Dinlenik Nabız ${bio.rhr ?? "--"} atım/dk.
 ${coachHrvLine(bio.hrv_nightly_avg ?? null, hrv7Avg, activeSettings)}.
 Derin Bağlam: ${JSON.stringify(deepContext)}.
+${MUSCLE_PROMPT_RULE}
 Son antrenmanlar: ${JSON.stringify(recentWorkoutsForPlan(ctxActs || [], ist.dateStr))}. Haftalık aktif hedef: ${Number(activeSettings?.goals?.active_week_min) || 150} dk.
 Akşam hava penceresi (${eveningWeather.city}): ${eveningWeather.temp_c}°C, Hava Kalitesi ${eveningWeather.aqi_max} (${eveningWeather.dial_level}), gün batımı ${eveningWeather.sunset}, kıyafet: ${eveningWeather.clothing_advice}.
 Uyarılar: ${JSON.stringify(redFlags)}.
@@ -8130,14 +8136,15 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
         return reply({ ok: false, error: "Günlük koç sohbeti sınırına (30) ulaşıldı. Yarın tekrar deneyin." }, 429);
       }
 
-      const [{ data: recentBios }, { data: recentActs }] = await Promise.all([
+      const [{ data: recentBios }, { data: recentActs }, { data: muscleActs }] = await Promise.all([
         supabase
           .from("daily_biometrics")
           .select("log_date,readiness_score,hrv_nightly_avg,rhr,sleep_score,sleep_seconds,body_battery_max,evening_weather")
           .eq("user_id", userId)
           .order("log_date", { ascending: false })
           .limit(14),
-        supabase.from("activities").select("activity_name,activity_type,duration_seconds,distance_meters,avg_hr,training_load,start_time_local,muscle_heatmap,exercise_sets").eq("user_id", userId).order("start_time_local", { ascending: false }).limit(15),
+        supabase.from("activities").select("activity_name,activity_type,duration_seconds,distance_meters,avg_hr,training_load,start_time_local,exercise_sets").eq("user_id", userId).order("start_time_local", { ascending: false }).limit(15),
+        muscleActivities(supabase, userId),
       ]);
 
       const todayBio = recentBios?.[0] || {};
@@ -8147,7 +8154,8 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
       const validRhr = (recentBios || []).slice(0, 7).filter((b: any) => Number(b.rhr) > 0);
       const avgRhr = validRhr.length ? Math.round(validRhr.reduce((s: number, b: any) => s + Number(b.rhr), 0) / validRhr.length) : (settings?.base_rhr ?? 46);
 
-      const deepContext = buildDeepAthleteContext(recentBios || [], recentActs || [], settings);
+      const deepContext = buildDeepAthleteContext(recentBios || [], recentActs || [], settings, muscleActs || []);
+      const nextRot = deepContext.recommended_rotation;
       const prevHistory = Array.isArray(settings?.weather_cache?.coach_history) ? settings.weather_cache.coach_history.slice(-3) : [];
       const recentActSummaries = (recentActs || []).slice(0, 6).map((a: any) => ({
         name: a.activity_name,
@@ -8189,11 +8197,12 @@ Bugün (${todayBio.log_date || ist.dateStr}): Hazırlık ${todayBio.readiness_sc
 ${coachHrvLine(todayBio.hrv_nightly_avg ?? null, avgHrv, settings)}.
 7 Günlük Ort: Nabız ${avgRhr} atım/dk, Uyku Ort ${deepContext.sleep_7d_avg_h ?? "--"} sa, Uyku Borcu ${deepContext.sleep_7d_debt_h} sa.
 Derin Analiz: ${JSON.stringify(deepContext)}
+${MUSCLE_PROMPT_RULE}
 Akşam Hava/AQI (${ist.dateStr}): ${JSON.stringify(compactWeather)}
 Son Antrenmanlar: ${JSON.stringify(recentActSummaries)}
 Sohbet Hafızası (yalnız konu bağlamı; cümlelerini, üslubunu ve uzunluğunu tekrarlama): ${JSON.stringify(coachChatMemory(prevHistory, question))}
 Soru: "${question}"
-JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlarına dayalı Türkçe koç yanıtı: ${chatStyle.length}","action_items":["...","..."],"suggested_rotation":"${getStrengthPlan(settings).map((r) => r.id).join(" | ")} veya null"}`;
+JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlarına dayalı Türkçe koç yanıtı: ${chatStyle.length}","action_items":["...","..."],"suggested_rotation":${nextRot ? `"${nextRot.id} veya null"` : "null"}}`;
 
       const coachAiRes = await callUserAiJson(
         supabase,
@@ -8212,7 +8221,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         }, 502);
       }
       const qLow = question.toLowerCase();
-      let fallbackAnswer = `Bugünkü Hazırlık Skorun ${todayBio.readiness_score ?? "--"}/100 (7G Ort. HRV ${avgHrvText}, Uyku Borcu ${deepContext.sleep_7d_debt_h} sa). Kas toparlanmasına göre sıradaki blok ${deepContext.recommended_rotation.title} (%${deepContext.recommended_rotation.recovery_pct} hazır). `;
+      let fallbackAnswer = `Bugünkü Hazırlık Skorun ${todayBio.readiness_score ?? "--"}/100 (7G Ort. HRV ${avgHrvText}, Uyku Borcu ${deepContext.sleep_7d_debt_h} sa). ${nextRot ? `Sıradaki kuvvet bölgen ${nextRot.title}. ` : ""}`;
       const items: string[] = [];
       if (qLow.includes("yürüyüş") || qLow.includes("hava") || qLow.includes("akşam")) {
         const ew = todayBio.evening_weather || {};
@@ -8221,11 +8230,12 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         items.push(`Gün batımı: ${ew.sunset || "17:40"}`);
       } else {
         fallbackAnswer += `Değerlerin dengeli (HRV ${avgHrvText} / ${avgRhr} atım/dk nabız).`;
-        items.push(`${deepContext.recommended_rotation.title} (%${deepContext.recommended_rotation.recovery_pct} hazır)`);
+        if (nextRot) items.push(`Sıradaki kuvvet bölgen: ${nextRot.title}`);
         items.push(deepContext.sleep_7d_debt_h >= 2 ? "Bu gece uyku borcunu kapatmak için erken uyu" : "Antrenman sonrası su alımını koru");
       }
 
-      const validRot = getStrengthPlan(settings).some((r) => r.id === aiAnswer?.suggested_rotation) ? aiAnswer.suggested_rotation : null;
+      // Bölge önerisi yalnız kuraldan gelir; YZ başka bölge ya da öneri yokken bölge yazarsa düğme çıkmaz.
+      const validRot = nextRot && aiAnswer?.suggested_rotation === nextRot.id ? nextRot.id : null;
       if (!ansText && coachAiRes.debug.length) {
         console.warn("askCoach AI fallback:", coachAiRes.debug.join(" | "));
       }
@@ -8241,7 +8251,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         : {
             answer: fallbackAnswer,
             action_items: items,
-            suggested_rotation: deepContext.recommended_rotation.id,
+            suggested_rotation: nextRot?.id ?? null,
             model_used: "LOCAL_DETERMINISTIC",
             source: "LOCAL_DETERMINISTIC",
           };
