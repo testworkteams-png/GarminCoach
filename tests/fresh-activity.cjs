@@ -263,6 +263,20 @@ module.exports = async (page, owner) => {
     focusHomeMetric("steps");
     check(text("date")==="Dün" && text("value")==="—" && marks().length===6,"Eksik dün");
     d.close();
+    // v564 · Enerji ortalaması ve kaynakları Adım ekranında: bugün ortalamaya girmez, temel pakette de görünür
+    {
+      const keep = [state.biometrics,VitalArcPlan.can];
+      try {
+        VitalArcPlan.can = ()=>false;
+        state.biometrics = state.biometrics.map((r,i)=>({...r,active_kilocalories:i ? 300 : 9,raw_payload:{telemetry_extra:{metabolism:{total_kcal:i ? 2100 : 90},kcal_sources:{"example.app":{a:0,t:1500}}}}}));
+        openMeasureDetail("today_live",today);
+        const energy = [...document.querySelectorAll("#measure-day .mp-card")].find(c=>c.querySelector("h3")?.textContent==="Aktif enerji")?.innerText.replace(/\s+/g," ");
+        check(/7 günlük ortalama toplam 2\.100 kcal 300 kcal/.test(energy) && /toplam 1\.500 kcal 0 kcal/.test(energy),"Enerji bölümü "+energy);
+        openMeasureDetail("floors",today);
+        check(!text("day").includes("Aktif enerji"),"Kat ekranında enerji yok");
+        d.close();
+      } finally { [state.biometrics,VitalArcPlan.can] = keep; }
+    }
     state.settings.device_brand="fitbit";
     state.biometrics.forEach(r=>delete r.raw_payload.telemetry_extra.floors);
     delete state.biometrics[0].steps;

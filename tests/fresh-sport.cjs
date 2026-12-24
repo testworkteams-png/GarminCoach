@@ -35,7 +35,7 @@ module.exports = async page => {
     window.openProfileTab("workouts");
     renderWorkouts();
     renderWorkouts();
-    if (!document.querySelector("#fs-workouts > .intel-card")?.textContent.includes("Son antrenman")) throw Error("Spor seans özeti");
+    if (document.querySelector("#fs-workouts :is(.intel-card,details)")) throw Error("Özette kapalı kutu ve yinelenen seans yok");
     const current = state.biometrics.find(r=>r.log_date===today);
     const savedFlags = current.red_flags;
     current.red_flags = [{message:"Örnek <em>ikaz</em>"}];
@@ -45,7 +45,7 @@ module.exports = async page => {
     const summary = [...document.querySelectorAll("#active-intel-3x .intel-card")];
     if (daily.length!==2 || daily.some((el,i)=>el.textContent!==summary[i].textContent) ||
         !daily[0].textContent.includes("Örnek <em>ikaz</em>") || daily[0].querySelector("em") ||
-        summary[2].textContent!==document.querySelector("#fs-workouts > .intel-card").textContent)
+        !summary[2].textContent.includes("Son antrenman"))
       throw Error("Günlük hazırlık ve antrenman kartlarının özetle eşleşmesi");
     document.getElementById("measure-detail").close();
     current.red_flags = savedFlags;
@@ -153,22 +153,26 @@ module.exports = async page => {
         const check = (v,name)=>{ if (!v) throw Error(name); };
         const q = s=>document.querySelector(s);
         const box = q("#fs-workouts");
-        for (const tab of ["history","records","plan","overview"]) {
+        for (const tab of ["history","records","plan","load","goals","overview"]) {
           switchWorkoutSubTab(tab);
           if (tab==="records") check(box.querySelectorAll(".fs-best").length===1,"Öne çıkan rekor");
           if (tab==="overview") {
-            check(box.querySelector(".fs-wk-kpis") && box.querySelectorAll(".fs-wk-day").length===7 && box.querySelector(".fs-wk-goal"),"Fresh haftalık kart");
-            const sess = box.querySelectorAll(":scope > section > .fs-session");
+            check(box.querySelectorAll(".fs-wk-day").length===7 && box.querySelector(".fs-wk-goal").textContent.includes("/ 150"),"Fresh haftalık kart");
+            const sess = box.querySelectorAll(":scope > .fs-session");
             check(sess.length===2 && sess[0].querySelector(".va-mini-route polyline") && !sess[1].querySelector(".va-mini-route"),"Mini SVG rota");
           }
           check(box.offsetWidth>0 && box.scrollWidth<=box.clientWidth+1,"Taşma "+tab+" "+box.scrollWidth+" / "+box.clientWidth);
         }
         check(!q("#fs-workouts em") && box.textContent.includes("5:00 /km") && box.textContent.includes("12 km/sa"),"Birim ve kaçış");
-        check(box.textContent.includes("1 / 2") && box.textContent.includes("00:50:00"),"Yük kapsamı");
-        check(box.textContent.includes("0 kcal") && box.textContent.includes("42 ml/kg/dk"),"Kalori ve kondisyon");
+        check(box.textContent.includes("Bu hafta 50 dk") && box.textContent.includes("VO₂ Maks 42"),"Puansız seansta süre, kondisyon");
+        switchWorkoutSubTab("history");
         q('[data-fs="sport"][data-val="running"]').click();
         check(box.querySelectorAll(":scope > section > .fs-session").length===1,"Branş seçimi");
+        switchWorkoutSubTab("overview");
+        check(box.querySelectorAll(":scope > .fs-session").length===2 && box.querySelector(".fs-week").textContent.includes("2 seans"),"Geçmiş'teki branş seçimi özeti süzmez");
+        switchWorkoutSubTab("history");
         q('[data-fs="sport"][data-val=""]').click();
+        switchWorkoutSubTab("overview");
         q("#fs-workouts .fs-session").click();
         check(q("#selected-act-kpis").textContent.includes("5:00 /km"),"Seans");
         check(q("#wk-splits-list").textContent.split("En hızlı").length===2 && !q("#wk-splits-list details:last-child").textContent.includes("En hızlı"),"Kısmi bölüm");
@@ -216,9 +220,7 @@ module.exports = async page => {
     state.activities.push(strength);
     switchWorkoutSubTab("plan");
     selectMuscle("Bacak",0,"recovery");
-    check(q(".fs-plan-map output").textContent.includes("Kayıt yok"),"Eksik kas verisi");
-    q(".fs-plan-map button").click();
-    check(q(".fs-plan-map.fs-large"),"Ön ve arka");
+    check(q(".fs-plan-map output").textContent.startsWith("Bacak · "),"Bölge ayrıntısı");
     state.activities.pop();
     // v563 · Sıradaki kuvvet bölgesi: yalnız düzenli kuvvet çalışana, 48 saatini dolduran ve en uzun süredir çalışmayan bölge
     {
@@ -242,6 +244,59 @@ module.exports = async page => {
         VitalArcPlan.can = ()=>false;
         check(getTodayStepsData().wk===null,"Üyelik sınırı");
       } finally { [state.activities,state.settings,VitalArcPlan.can] = keep; }
+    }
+    // v564 · Özet satırları, ayrıntı sayfaları ve geri dönüş
+    {
+      const keep = [state.activities,state.settings,state.biometrics,VitalArcPlan.can,Date], H = 3600000, monday = getMondayOfWeekIso(today), box = q("#fs-workouts");
+      // Perşembe 15:00, İstanbul
+      const thursday = Date.parse(shiftIsoDate(monday,3)+"T15:00:00+03:00"), iso = n => shiftIsoDate(monday,n);
+      window.Date = class extends keep[4] { constructor(...a) { super(...(a.length ? a : [thursday])); } static now() { return thursday; } };
+      const run = (n,load,more) => ({activity_id:7000+n,activity_type:"running",activity_name:"Koşu "+n,source_app:"garmin",start_time_local:iso(n)+"T18:00:00+03:00",duration_seconds:3000,training_load:load,...more});
+      const row = name => [...box.querySelectorAll(".mp-rows > *")].find(e=>e.textContent.startsWith(name));
+      const show = acts => { state.activities = acts.sort((a,b)=>Date.parse(b.start_time_local)-Date.parse(a.start_time_local)); switchWorkoutSubTab("overview"); return row("Antrenman yükü")?.querySelector("small").textContent; };
+      const past = [run(-7,100),run(-14,100),run(-21,100),run(-30,10),run(-2,900),run(-9,900)]; // hafta sonları aynı günlere girmez
+      try {
+        state.settings = {...state.settings,strength_plan:null};
+        state.biometrics = Array.from({length:70},(_,i)=>({log_date:iso(3-i),readiness_score:82,steps:4000,sleep_seconds:27000,vo2_max:i<20 ? 44 : 42}));
+        check(show([run(0,110),...past])==="Her zamanki düzeyinde" && show([run(0,130),...past])==="Her zamankinden yüksek" && show([run(0,70),...past])==="Her zamankinden düşük","Yük aynı günlerle karşılaştırılır");
+        check(show([run(0,110),{...run(-7,null)},...past.slice(1)])==="Her zamanki düzeyinde" && (row("Antrenman yükü").click(),box.textContent.includes("süreyle karşılaştırıldı")),"Puansız seans varsa süre");
+        check(show([run(0,110)])==="Bu hafta 110 puan" && row("Antrenman yükü").tagName==="DIV","Kısa geçmişte yorum yok");
+        check(show(past)==="Bu hafta henüz seans yok","Boş hafta");
+        check(show([])===undefined && box.textContent.includes("Henüz seans yok"),"Kayıtsız hesap");
+        show([run(0,110),...past]);
+        check(row("Kondisyon").querySelector("small").textContent==="VO₂ Maks 44 · 10 haftada yükseldi" && !row("Kas toparlanması"),"Kondisyon, kuvvetsiz hesapta kas satırı yok");
+        const plan = VitalArcTodaySteps.goal();
+        check(row(plan.title) && box.textContent.includes(plan.why),"Bugün satırı planla aynı "+plan.title);
+        q('[data-fs="day"][data-val="'+iso(0)+'"]').click();
+        check(box.querySelectorAll(":scope > .fs-session").length===1 && box.textContent.includes("Koşu 0"),"Seçilen gün");
+        q('.fs-group [data-fs="day"]').click();
+        check(box.querySelectorAll(":scope > .fs-session").length===3,"Son üç seans");
+        q('.fs-group [data-fs="history"]').click();
+        check(state.workoutSubTab==="history","Tümü geçmişi açar");
+        // Kas satırı ve durumlar: Çarşamba 20:00 omuz → cuma, salı 20:00 göğüs → bu akşam, salı 10:00 → hazır
+        const lift = (n,hour,map) => ({...run(n,40),activity_id:7100+n*24+hour,activity_type:"strength_training",activity_name:"Kuvvet",start_time_local:iso(n)+"T"+hour+":00:00+03:00",muscle_heatmap:map});
+        show([lift(2,20,{Omuz:90}),lift(1,20,{"Göğüs":90}),lift(1,10,{"Sırt":88,Core:86}),lift(-3,10,{Core:86})]);
+        check(row("Kas toparlanması").querySelector("small").textContent==="Göğüs ve Omuz dinleniyor","Kas cümlesi");
+        window.scrollTo(0,150);
+        const y = scrollY;
+        row("Kas toparlanması").click();
+        const labels = [...box.querySelectorAll("b[data-state]")].map(b=>b.textContent+":"+b.parentElement.querySelector("span").firstChild.textContent).join("|");
+        check(labels==="Hazır:Sırt ve Karın|Bu akşam:Göğüs|Yarın:Omuz|Kayıt yok:Ön Kol ve Bacak","Kas durumları "+labels);
+        check(!box.textContent.includes("%") && q("#wk-sub-nav").classList.contains("hidden") && scrollY===0,"Yüzdesiz ayrıntı sayfası");
+        selectMuscle("Core",0,"recovery");
+        check(q(".fs-plan-map output").textContent==="Karın · Hazır","Haritada durum");
+        check(q('[data-fs="preset"][data-val="core_legs"]'),"Planla kayıt");
+        check(VitalArcSport.back() && state.workoutSubTab==="overview" && scrollY===y && !q("#wk-sub-nav").classList.contains("hidden") && !VitalArcSport.back(),"Geri tuşu özete ve aynı yere döner");
+        state.settings = {...state.settings,goals:{...state.settings.goals,active_week_min:200}};
+        q(".fs-wk-goal").click();
+        check(box.textContent.includes("/ 200") && q('[data-fs="goal-settings"]'),"Hedefler sayfası");
+        q("#fs-workouts .wd-back").click();
+        applyAiSuggestedRotation();
+        check(box.querySelector(".fs-title").textContent==="Kas toparlanması","YZ bağlantısı");
+        VitalArcPlan.can = ()=>false;
+        show([run(0,110),...past]);
+        check(row("Antrenman yükü").textContent.includes("Bu hafta 110 puan") && row("Kondisyon").tagName==="DIV" && !row("Kas toparlanması"),"Temel paket");
+      } finally { [state.activities,state.settings,state.biometrics,VitalArcPlan.can,window.Date] = keep; }
     }
     switchWorkoutSubTab("overview");
     const before = {...state};

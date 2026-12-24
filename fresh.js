@@ -676,6 +676,17 @@ window.VitalArcFresh = (() => {
       floors:["Tırmanış",num(te.floors?.meters_up," m"),note]
     }[k]];
   }
+  // Adım ekranının enerji bölümü: son 7 tam günün ortalaması ve seçili günün kaynakları. Kaynaklar toplanmaz.
+  function energyHtml(r,date) {
+    const kcal = r => ({active:r?.active_kilocalories ?? extras(r).metabolism?.active_kcal,total:extras(r).metabolism?.total_kcal});
+    const today = getIstanbulTodayIso(), end = date===today ? shiftIsoDate(today,-1) : date, days = Array.from({length:7},(_,i)=>kcal(rowOf(shiftIsoDate(end,-i))));
+    const text = v => Number.isFinite(v) ? arNum(v)+" kcal" : "—";
+    const mean = key => { const v = days.map(d=>d[key]).filter(Number.isFinite); return v.length ? Math.round(v.reduce((a,b)=>a+b)/v.length) : null; };
+    const list = Object.entries(extras(r).kcal_sources || {}).map(([pkg,v])=>[activitySourceLabel(pkg),text(v?.a),"toplam "+text(v?.t)]);
+    if (mean("active")!=null) list.unshift(["7 günlük ortalama",text(mean("active")),mean("total")==null ? "" : "toplam "+text(mean("total"))]);
+    return list.length ? `<div class="mp-card"><div class="mp-head"><h3>Aktif enerji</h3></div><div class="mp-rows">${list.map(([name,value,note])=>
+      `<div><span>${escapeHtml(name)}${note ? `<small>${escapeHtml(note)}</small>` : ""}</span><b>${escapeHtml(value)}</b></div>`).join("")}</div></div>` : "";
+  }
   // Gün görünümü: önceki günlerle tek cümlelik karşılaştırma ve o günün ayrıntısı.
   function dayContent(k,r,mean) {
     const box = document.createDocumentFragment(), {v} = readMeasure(k,r);
@@ -1062,7 +1073,7 @@ window.VitalArcFresh = (() => {
       const first = state.biometrics?.at(-1)?.log_date;
       Object.assign(part("pick"),{min:first || "",max:today,value:date});
       sheet.querySelectorAll("[data-measure-step]").forEach(b=>{ b.disabled = b.dataset.measureStep==="1" ? date>=today : !(date>first); });
-      part("day").innerHTML = day || locked ? "" : statsHtml(periodFacts(k,rows,dates,date))+(m.day ? "" : dayFacts(k,r));
+      part("day").innerHTML = day || locked ? "" : statsHtml(periodFacts(k,rows,dates,date))+(m.day ? "" : dayFacts(k,r))+(k==="today_live" ? energyHtml(r,date) : "");
       if (day && Number.isFinite(v)) part("day").append(dayContent(k,r,mean));
       part("rows").querySelector("b").textContent = measureSource(k,r);
       renderMeasureLab(date);

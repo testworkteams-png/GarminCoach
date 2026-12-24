@@ -4630,12 +4630,7 @@ function renderDualAnatomySvg(heatmap, mode = "load") {
   const isRecovery = mode === "recovery";
   const col = (v) => {
     const n = Number(v);
-    if (isRecovery) {
-      if (!Number.isFinite(n)) return "#252722";
-      if (n >= 85) return "#5ba87d";
-      if (n >= 55) return "#d4943a";
-      return "#cc584c";
-    }
+    if (isRecovery) return { ready: "var(--sea-accent)", soon: "var(--ufuk-energy)", later: "var(--ufuk-heart)" }[v] || "var(--sea-line)";
     if (!n) return "var(--sea-line)";
     return n >= 85 ? "var(--wd-z5)" : n >= 60 ? "var(--wd-z4)" : "var(--wd-z3)";
   };
@@ -4665,7 +4660,7 @@ window.selectMuscle = function (name, val, mode = "load") {
   if (mode === "recovery") {
     const target = document.querySelector(".fs-plan-map output");
     if (target) {
-      target.textContent = name + " · " + (target.dataset.known.split("|").includes(name) ? "%" + val : "Kayıt yok");
+      target.textContent = JSON.parse(target.dataset.states)[name];
       return;
     }
     return;
@@ -4852,8 +4847,10 @@ function getTrainingEffectLabel(val) {
 }
 
 window.switchWorkoutSubTab = function (sub) {
-  const valid = sub === "plan" || sub === "records" || sub === "history" ? sub : "overview";
+  const page = Object.hasOwn(VitalArcSport.pages, sub);
+  const valid = page || sub === "records" || sub === "history" ? sub : "overview";
   state.workoutSubTab = valid;
+  document.getElementById("wk-sub-nav").classList.toggle("hidden", page);
   document.querySelectorAll("#wk-sub-nav .wk-sub-btn").forEach((btn) => {
     const active = btn.getAttribute("data-wk-sub") === valid;
     btn.classList.toggle("active", active);
@@ -4898,7 +4895,7 @@ const STRENGTH_MUSCLES = ["Göğüs", "Ön Kol", "Omuz", "Sırt", "Core", "Bacak
 const GENERIC_STRENGTH_BLOCKS = [
   { id: "chest_arms", title: "Göğüs & Kol", muscles: ["Göğüs", "Ön Kol"], note: "Göğüs ve kol kaslarına odaklı kuvvet seansı" },
   { id: "shoulders_back", title: "Omuz & Sırt", muscles: ["Omuz", "Sırt"], note: "Omuz ve sırt kaslarına odaklı kuvvet seansı" },
-  { id: "core_legs", title: "Core & Bacak", muscles: ["Core", "Bacak"], note: "Karın, gövde ve bacak kaslarına odaklı kuvvet seansı" },
+  { id: "core_legs", title: "Karın & Bacak", muscles: ["Core", "Bacak"], note: "Karın, gövde ve bacak kaslarına odaklı kuvvet seansı" },
 ];
 
 function getStrengthPlan() {
@@ -10404,6 +10401,7 @@ function initCapacitorBackButton() {
       if (VitalArcFresh.active()) {
         if (state._activeTab === "me" && VitalArcMeHub.back()) return;
         if (state._activeTab === "challenge" && window.VitalArcChallenge.back()) return;
+        if (state._activeTab === "workouts" && VitalArcSport.back()) return;
         if (document.getElementById("hle-overlay")?.classList.contains("open")) return window.VitalArcHomeLayout.closeEdit();
         if (state._activeTab === "dashboard" && !document.getElementById("fresh-week-detail").hidden) return document.getElementById("fresh-week").click();
         if (state._activeTab === "settings") {

@@ -592,5 +592,12 @@
     if (o) onOpen(Number(o.getAttribute("data-ts-open")));
   });
 
-  window.VitalArcTodaySteps = { render, restReason: () => restReason(window.getTodayStepsData?.() || {}) };
+  window.VitalArcTodaySteps = {
+    render,
+    // v564 — günün hedefi, Antrenman › Özet'teki "Bugün" satırı için ({ title, why, goal, min, done })
+    goal: () => {
+      const D = window.getTodayStepsData?.() || {};
+      return D.today ? trainStep(D) : null;
+    },
+  };
 })();

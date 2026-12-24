@@ -185,18 +185,51 @@ html[data-ufuk] :is(#tab-body,#tab-health,#tab-bp,#ecg-sheet-card) :is(.body-par
 html[data-ufuk] :is(#tab-body,#tab-health,#tab-bp) .btn { min-height: 44px; border-radius: 12px; }
 
 /* Antrenman, raporlar, arşiv ve mücadele */
-html[data-ufuk] #fs-workouts .fm-card:has(> .fs-wk-hero) { background: transparent; padding: 0; }
-html[data-ufuk] #fs-workouts .fs-wk-hero {
-  padding: 16px; border-radius: 20px; background: var(--sea-mint); align-items: center;
+/* v564 — Özet: hafta kartı, "Bugün" ve "Gidişatın" satırları, ayrıntı sayfaları */
+#fs-workouts .fs-week > small, #fs-workouts .fs-wk-goal small, #fs-workouts .fm-card:has(> .fs-bars) > small { display: block; font: var(--ufuk-note); color: var(--sea-muted); }
+#fs-workouts .fs-wk-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; margin: 14px 0 6px; }
+#fs-workouts .fs-wk-day {
+  display: grid; gap: 6px; justify-items: center; min-width: 0; padding: 4px 0 8px; border: 0; border-radius: 10px; background: none;
+  font: 400 .78rem/1.3 var(--font-display); color: var(--sea-muted); opacity: 1;
 }
-html[data-ufuk] #fs-workouts .fs-wk-kpi { background: transparent; padding: 4px; }
-html[data-ufuk] #fs-workouts .fs-wk-kpi strong { color: var(--sea-accent); }
-html[data-ufuk] #fs-workouts .fs-wk-day { min-width: 0; overflow-wrap: anywhere; }
-html[data-ufuk] .ufuk-duration { display: flex; align-items: end; height: 44px; width: 100%; }
-html[data-ufuk] .ufuk-duration i { width: 100%; background: var(--sea-accent); opacity: .55; border-radius: 4px; }
-html[data-ufuk] :is(.is-today,[aria-pressed="true"]) .ufuk-duration i { opacity: 1; }
+#fs-workouts .fs-wk-day:is(.is-today,[aria-pressed="true"]) { font-weight: 600; color: var(--sea-ink); }
+#fs-workouts .fs-wk-day[aria-pressed="true"] { background: var(--sea-mint); }
+.ufuk-duration { display: flex; align-items: end; height: 48px; width: min(30px,80%); }
+.ufuk-duration i { width: 100%; min-height: 3px; background: var(--sea-accent); opacity: .45; border-radius: 6px; }
+:is(.is-today,[aria-pressed="true"]) > .ufuk-duration i { opacity: 1; }
+#fs-workouts .fs-wk-goal {
+  display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; width: 100%; min-height: 44px; margin: 0; padding: 8px 0 0; border: 0; background: none;
+  font: 400 .9rem/1.35 var(--font-display); color: var(--sea-ink); text-align: left;
+}
+#fs-workouts .fs-wk-goal > :nth-child(n+3) { grid-column: 1/-1; }
+.fs-wk-track { height: 6px; border-radius: 3px; background: var(--sea-line); overflow: hidden; }
+.fs-wk-track i { display: block; height: 100%; border-radius: 3px; background: var(--sea-accent); }
+#fs-workouts .fs-group { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 22px 4px 8px; font: 600 1.0625rem/1.35 var(--font-display); color: var(--sea-ink); }
+#fs-workouts .fs-group button { margin: -12px 0; padding: 12px 0; min-height: 44px; border: 0; background: none; font: var(--ufuk-control); color: var(--sea-accent); }
+html[data-ufuk] #fs-workouts .fm-card.mp-rows { padding-block: 2px; margin-block: 0 12px; }
+#fs-workouts .mp-rows > * { min-height: 60px; }
+#fs-workouts .mp-rows > * > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#fs-workouts .mp-rows small { margin-top: 2px; }
+#fs-workouts .mp-rows > button > i { font-size: 1.25rem; line-height: 1; }
+#fs-workouts .fs-goals > [style] { min-height: 68px; --mx: var(--sea-accent); }
+.fs-mini { flex: none; width: 70px; height: 28px; }
+.fs-mini :is(rect,circle) { fill: var(--sea-accent); }
+.fs-mini polyline { fill: none; stroke: var(--sea-accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#fs-workouts [data-state="ready"] { color: var(--sea-accent); fill: var(--sea-accent); }
+#fs-workouts [data-state="soon"] { color: var(--ufuk-energy); fill: var(--ufuk-energy); }
+#fs-workouts [data-state="later"] { color: var(--ufuk-heart); fill: var(--ufuk-heart); }
+#fs-workouts [data-state="none"] { color: var(--sea-muted); fill: var(--sea-line); }
+#fs-workouts .fs-title { margin: 0 4px 12px; font: 600 1.55rem/1.2 var(--font-display); letter-spacing: -.025em; color: var(--sea-ink); }
+#fs-workouts .fs-say { margin: -4px 4px 14px; font: 500 1.0625rem/1.45 var(--font-display); color: var(--sea-ink); text-wrap: pretty; }
+#fs-workouts .fs-foot { margin: 12px 6px 0; font: var(--ufuk-note); color: var(--sea-muted); }
+#fs-workouts .fs-plan-map .anatomy-svgs { justify-content: center; }
+#fs-workouts .fs-plan-map output { display: block; margin-top: 10px; text-align: center; font: var(--ufuk-note); color: var(--sea-muted); }
+.fs-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 10px; align-items: end; margin-top: 16px; }
+.fs-bars span { display: grid; gap: 6px; justify-items: center; font: 400 .78rem/1.3 var(--font-display); color: var(--sea-muted); text-align: center; }
+.fs-bars i { width: 100%; max-width: 44px; border-radius: 7px; background: var(--sea-accent); opacity: .4; }
+.fs-bars .is-now { color: var(--sea-ink); font-weight: 600; }
+.fs-bars .is-now i { opacity: 1; }
 html[data-ufuk] .fs-number { font-size: 1.8rem; font-variant-numeric: tabular-nums; }
-html[data-ufuk] .fs-wk-track i { background: var(--sea-accent); }
 #fs-workouts .fs-sum { margin-top: 18px; }
 #fs-workouts .fs-sum .fh-row { margin: 14px 0 -10px; }
 html[data-ufuk] #fs-workouts .fs-picks:has([data-fs="sport"]:only-child) { display: none; }
@@ -288,7 +321,7 @@ html[data-family="fresh"][data-ufuk] .ufuk-sport-edge .ufuk-se-dot {
 html[data-family="fresh"][data-ufuk] .fs-best .fs-session {
   border: 1px solid color-mix(in srgb, var(--sea-line) 70%, transparent);
 }
-html[data-ufuk] :is(#fs-workouts,#fs-dialog) :is(.fs-btn,.fs-wk-next) { font: var(--ufuk-control); border: 0; }
+html[data-ufuk] :is(#fs-workouts,#fs-dialog) .fs-btn { font: var(--ufuk-control); border: 0; }
 html[data-ufuk] #workouts-detail-view :is(.wk-detail-hero,.wk-section) {
   padding: 15px; margin-bottom: 12px; min-width: 0;
 }
@@ -308,10 +341,10 @@ html[data-ufuk] #workouts-detail-view :is(.wk-detail-hero,.wk-section) {
 #workouts-detail-view .wk-detail-adaptive { display: flex; flex-direction: column; }
 #workouts-detail-view [data-sport-mode="strength"] #strength-sets-card { order: -2; }
 #workouts-detail-view [data-sport-mode="strength"] #wk-muscle-card { order: -1; }
-#workouts-detail-view :is(.wd-back,.wd-act,.wd-more) {
+:is(#workouts-detail-view,#fs-workouts) :is(.wd-back,.wd-act,.wd-more) {
   border: 0; background: none; padding: 0; min-height: 44px; font: var(--ufuk-control); color: var(--sea-accent); text-align: left;
 }
-#workouts-detail-view .wd-back { display: inline-flex; align-items: center; gap: 2px; margin: 0 0 6px -4px; padding-right: 12px; }
+:is(#workouts-detail-view,#fs-workouts) .wd-back { display: inline-flex; align-items: center; gap: 2px; margin: 0 0 6px -4px; padding-right: 12px; }
 #workouts-detail-view .wd-act { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 #workouts-detail-view .wd-more { display: block; width: 100%; }
 #workouts-detail-view :is(.wd-more,.wd-past,.wd-km:not([open]),.wd-nights,#wd-live > .fh-row,#wd-around > .fh-row,#rehydration-panel .wd-act):last-child { margin-bottom: -10px; }

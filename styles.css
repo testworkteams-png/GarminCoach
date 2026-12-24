@@ -16847,8 +16847,8 @@ html[data-theme="weather_sunny"] .va-hw-tile:where(:not(.va-ribbon-dark, .va-rib
   min-height: 44px; padding: 0 4px; border: none; background: transparent; cursor: pointer;
   color: var(--accent, var(--amber)); font: 600 13px/1 inherit; font-family: inherit;
 }
-/* v222 — Antrenman alt menüsü 4 öğe (Özet eklendi): tek satır; dar ekranda sayaç rozetleri gizli */
-.wk-sub-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* v222 — Antrenman alt menüsü 3 öğe: tek satır; dar ekranda sayaç rozetleri gizli */
+.wk-sub-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 440px) {
   .wk-sub-nav .wk-seg-badge { display: none; }
 }
