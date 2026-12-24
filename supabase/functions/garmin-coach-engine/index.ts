@@ -8381,6 +8381,19 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       return error || !data ? reply({ ok: false, error: "Kayıt geri alınamadı." }, 400) : reply({ ok: true });
     }
 
+    // v154 — Kullanıcı kaydın yerini düzeltir: antrenman ya da günlük hareket. Seçim user_kind'da kalır, eşitleme ezmez.
+    if (action === "setActivityKind") {
+      const { activity_id: id, kind } = body;
+      if (!Number.isSafeInteger(id) || !["workout", "movement"].includes(kind)) return reply({ ok: false, error: "Seçim geçersiz." }, 400);
+      const { data: row, error } = await supabase.from("activities").select("session_comparison")
+        .eq("user_id", userId).eq("activity_id", id).maybeSingle();
+      if (error || !row) return reply({ ok: false, error: "Kayıt bulunamadı." }, error ? 500 : 404);
+      const { error: saveErr } = await supabase.from("activities")
+        .update({ session_comparison: { ...(row.session_comparison || {}), user_kind: kind } })
+        .eq("user_id", userId).eq("activity_id", id);
+      return saveErr ? reply({ ok: false, error: "Seçim kaydedilemedi." }, 500) : reply({ ok: true });
+    }
+
     if (action === "logFreshWorkout") {
       const { activity_type: type, duration_min: minutes, avg_hr: hr, distance_km: km, total_sets: sets } = body;
       const strength = type === "strength_training";
@@ -9739,7 +9752,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
       // v90 — Kaynaklar arası kopya ayıklama: aynı yürüyüşü hem Fitbit hem Google Fit / Samsung Health yazabilir
       // (farklı hc_uid → farklı activity_id). APK aynı paket içindeki çakışmaları ayıklıyor; farklı eşitlemelerde
       // gelenleri burada, veritabanındaki kayıtla ≥%50 zaman çakışmasına bakarak ayıklarız.
-      type ExistingSpan = { id: number; s: number; e: number; rank: number };
+      type ExistingSpan = { id: number; s: number; e: number; rank: number; kind?: string };
       const existingSpans: ExistingSpan[] = [];
       if (actCandidates.length > 0) {
         const startsMs = actCandidates.map((c) => Date.parse(c.startIso)).filter((t) => Number.isFinite(t));
@@ -9762,6 +9775,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
               s: sMs,
               e: sMs + Math.max(60, Number(r.duration_seconds || 0)) * 1000,
               rank: hcSessionRank(r.recording_method != null ? Number(r.recording_method) : null, r.source_app || null),
+              kind: r.session_comparison?.user_kind,
             });
           }
         }
@@ -9791,6 +9805,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         const myRank = hcSessionRank(recordingMethod, sourceApp);
         const statKey = `${sourceApp || "?"}:${recordingMethod ?? "-"}`;
         recMethodStats[statKey] = (recMethodStats[statKey] || 0) + 1;
+        let userKind = exActMap.get(item.actId)?.session_comparison?.user_kind;
         {
           const sMs = Date.parse(item.startIso);
           const eMs = sMs + Math.max(60, durSec) * 1000;
@@ -9802,13 +9817,14 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
               // Daha güvenilir kayıt (kullanıcının başlattığı / saatin kendi uygulaması) zayıf kopyanın yerini alır.
               await supabase.from("activities").delete().eq("user_id", userId).eq("activity_id", dup.id);
               existingSpans.splice(existingSpans.indexOf(dup), 1);
+              userKind ??= dup.kind; // kullanıcının düzeltmesi yeni kayda geçer
             } else {
               skippedDuplicates++;
               continue;
             }
           }
           if (Number.isFinite(sMs) && !existingSpans.some((x) => x.id === item.actId)) {
-            existingSpans.push({ id: item.actId, s: sMs, e: eMs, rank: myRank });
+            existingSpans.push({ id: item.actId, s: sMs, e: eMs, rank: myRank, kind: userKind });
           }
         }
         if (isAuto) autoDetectedCount++;
@@ -9861,6 +9877,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
           cups,
           water_estimated_by_garmin: false,
           verdict: `${actName} · Tahmini ter kaybı ${waterMl} ml (Telafi hedefi: ${rehydMl} ml)`,
+          ...(userKind ? { user_kind: userKind } : {}),
         };
         const freshAiPost = {
           summary: `${actName} (${Math.round(durSec / 60)} dk${avgHr ? `, ort. ${avgHr} atım/dk` : ""}).`,
