@@ -1696,21 +1696,13 @@ function renderHomeLiveCockpit(latest) {
 
   const vo2Rec = allBio.find((r) => r && r.vo2_max != null) || latest;
   const vo2Val = vo2Rec.vo2_max != null ? Number(vo2Rec.vo2_max) : null;
-  const vo2Status = vo2Val == null ? "Veri yok" : vo2Val >= 50 ? "Üstün" : vo2Val >= 42 ? "İyi" : "Orta";
+  const vo2Status = vo2Val == null ? "Veri yok" : levelOf(VO2_BANDS, vo2Val).label;
   const shortVo2Date = fmtShortDm(vo2Rec.log_date);
 
   const endRec = allBio.find((r) => r && r.endurance_score != null) || latest;
   const endVal = endRec.endurance_score != null ? Number(endRec.endurance_score) : null;
   const shortEndDate = fmtShortDm(endRec.log_date);
-  const endTierText = endVal == null
-    ? "Veri yok"
-    : endVal >= 6600
-      ? `Üstün (6.600+) · ${shortEndDate}`
-      : endVal >= 5800
-        ? `İyi (5.800 – 6.599) · ${shortEndDate}`
-        : endVal >= 5100
-          ? `Ara (5.100 – 5.799) · ${shortEndDate}`
-          : `Başlangıç (<5.100) · ${shortEndDate}`;
+  const endTierText = endVal == null ? "Veri yok" : `${levelOf(enduranceLevels(endRec, latest).bands, endVal).label} · ${shortEndDate}`;
 
   const fitAgeRec =
     allBio.find(
@@ -1852,7 +1844,7 @@ function renderHomeLiveCockpit(latest) {
   const sleepPrevSec = nightPrev?.sleep_seconds != null ? Number(nightPrev.sleep_seconds) : null;
   const sleepNowSec = nightRec.sleep_seconds != null ? Number(nightRec.sleep_seconds) : null;
   const sleepDiffMin = sleepNowSec != null && sleepPrevSec != null ? Math.round((sleepNowSec - sleepPrevSec) / 60) : 0;
-  const sleepDeltaTxt = Math.abs(sleepDiffMin) >= 10 ? ` · ${sleepDiffMin > 0 ? "+" : ""}${sleepDiffMin}dk dün` : "";
+  const sleepDeltaTxt = Math.abs(sleepDiffMin) >= 10 ? ` · dünden ${Math.abs(sleepDiffMin)} dk ${sleepDiffMin > 0 ? "fazla" : "az"}` : "";
 
   const focusProfBase = window.GarminProfile?.getHomeProfile?.(s) || window.GarminProfile?.getFocusProfile?.(s.focus_mode) || { vitalKeys: ["sleep", "hrv", "bb", "today_live"] };
   // v195 — Beta: kullanıcının ana sayfa düzeni (öne çıkan metrikler) — home-layout.js
@@ -2029,7 +2021,7 @@ function renderHomeLiveCockpit(latest) {
       hr: () => (rhrVal == null || rhrBase == null ? null : rhrVal - rhrBase <= 2 ? "good" : rhrVal - rhrBase <= 6 ? "warn" : "bad"),
       bb: () => band(bbNum, 60, 30),
       stress: () => (stressVal == null ? null : stressVal <= 25 ? "good" : stressVal <= 50 ? "warn" : "bad"),
-      resp_spo2: () => (spo2Val == null ? null : spo2Val >= 95 ? "good" : spo2Val > spo2Warn ? "warn" : "bad"),
+      resp_spo2: () => (spo2Val == null ? null : spo2Val > spo2Warn ? "good" : "bad"),
       today_live: stepTone,
       bp: () => (bpSum.hasData ? hexTone(bpSum.color) : null),
       ecg: () => (ecgSum.hasData ? hexTone(ecgSum.color) : null),
@@ -2851,11 +2843,13 @@ function renderMeasureLab(date) {
   if (seen) measureViews[view]?.(days[0], days);
 }
 
+const labNum = (v, unit = "") => (v == null ? null : arNum(v, Number.isInteger(Number(v)) ? 0 : 1) + unit);
+// share verilirse satırın altında o yüzde kadar dolu ince bir çubuk çizilir.
 function setLabRows(id, list) {
   const box = document.getElementById(id), rows = list.filter(([, value]) => value != null);
   box.hidden = !rows.length;
-  box.innerHTML = rows.map(([label, value, note]) =>
-    `<div><span>${escapeHtml(label)}${note ? `<small>${escapeHtml(note)}</small>` : ""}</span><b>${escapeHtml(value)}</b></div>`).join("");
+  box.innerHTML = rows.map(([label, value, note, share]) =>
+    `<div${share == null ? "" : ` style="--share:${share}%"`}><span>${escapeHtml(label)}${note ? `<small>${escapeHtml(note)}</small>` : ""}</span><b>${escapeHtml(value)}</b></div>`).join("");
 }
 
 window.focusHomeMetric = function (key, row) {
@@ -2875,29 +2869,14 @@ function clearMeasureDetails() {
     const el = document.getElementById(id);
     if (el) el.innerHTML = html;
   };
-  const setText = (id, txt) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = txt;
-  };
   for (const id of ["measure-date", "measure-value", "measure-side", "measure-status", "measure-day",
     "lab-sleep-detail", "lab-sleep-debt-box", "lab-hrv-corridor", "lab-hr-kpis",
-    "stress-max-label", "stress-breakdown-bar", "stress-breakdown-legend", "lab-resp-kpis", "lab-move-kpis"]) setHtml(id, "");
+    "stress-max-label", "stress-breakdown-bar", "stress-breakdown-legend", "lab-resp-kpis", "lab-move-kpis",
+    "lab-vo2-read", "lab-vo2-scale", "lab-vo2-kpis", "lab-endurance-read", "lab-endurance-scale", "lab-endurance-kpis", "lab-endurance-contributors",
+    "lab-fitage-read", "lab-fitage-factors", "lab-fitage-trio"]) setHtml(id, "");
   document.querySelectorAll("#measure-content :is(.mp-draw,.mp-legend)").forEach((el) => el.replaceChildren());
   const sleepIns = document.getElementById("lab-sleep-insight-box");
   if (sleepIns) { sleepIns.textContent = ""; sleepIns.classList.add("hidden"); }
-
-  setText("lab-vo2-badge", "--");
-  setHtml("lab-vo2-scale", "");
-  setHtml("lab-vo2-kpis", "");
-
-  setText("lab-endurance-badge", "--");
-  setHtml("lab-endurance-scale", "");
-  setHtml("lab-endurance-kpis", "");
-  setHtml("lab-endurance-contributors", "");
-
-  setText("lab-fitage-badge", "--");
-  setHtml("lab-fitage-trio", "");
-  setHtml("lab-fitage-factors", "");
 
   setHtml("active-intel-3x", `<p class="card-sub">Günlük veriler geldikçe özet kartlar burada görünür.</p>`);
   setHtml("correlation-matrix-grid", `<p class="card-sub">Etki analizi için en az 3 günlük kayıt gerekir.</p>`);
@@ -3825,14 +3804,14 @@ function renderAcwrAndEf() {
     </div>
     <div class="card">
       <div class="kpi-label">Aerobik Verimlilik (Ef = Hız/Nabız)</div>
-      <div class="kpi-value mono" style="color:var(--cyan);">${curEf != null ? curEf.toFixed(2) : "--"}</div>
+      <div class="kpi-value mono" style="color:var(--cyan);">${curEf != null ? arNum(curEf, 2) : "--"}</div>
       <div class="card-sub">${
         cardioActs[0]
           ? `Son: ${escapeHtml(cardioActs[0].activity_name)} (${cardioActs[0].avg_hr} atım/dk)`
           : "Kardiyo yürüyüş/koşu verisi bekleniyor"
       }</div>
       <div class="card-sub mono" style="margin-top:8px; color:${efDelta != null && efDelta >= 0 ? "#34c78a" : "#f59e0b"};">
-        ${efDelta != null ? `Önceki seansa göre: ${efDelta >= 0 ? "+" : ""}${efDelta.toFixed(3)} ${efDelta >= 0 ? "↑ Form artışı" : "↓"}` : "Kıyaslama için 2+ kardiyo seansı gerekli"}
+        ${efDelta != null ? `Önceki seansa göre: ${efDelta >= 0 ? "+" : ""}${arNum(efDelta, 3)} ${efDelta >= 0 ? "↑ Form artışı" : "↓"}` : "Kıyaslama için 2+ kardiyo seansı gerekli"}
       </div>
     </div>
     <div class="card">
@@ -4105,19 +4084,6 @@ function translateBbFeedback(fb) {
   return map[key] || "";
 }
 
-function renderMiniKpiBoxes(items) {
-  return (items || [])
-    .map(
-      (it) => `
-      <div class="mini-box">
-        <div class="mini-box-lbl">${escapeHtml(it.label)}</div>
-        <div class="mini-box-val mono"${it.color ? ` style="color:${it.color};"` : ""}>${escapeHtml(it.val)}</div>
-        ${it.sub ? `<div class="card-sub">${escapeHtml(it.sub)}</div>` : ""}
-      </div>`
-    )
-    .join("");
-}
-
 function renderLabChart(chartKey, canvasId, config) {
   const ctx = document.getElementById(canvasId);
   if (!ctx) return;
@@ -4133,19 +4099,6 @@ function renderLabChart(chartKey, canvasId, config) {
     if (plugins.legend.labels) plugins.legend.labels.color = ink;
   }
   state.charts[chartKey] = new Chart(ctx, config);
-}
-
-function computePaddedBounds(values, minPad = 2, hardMin = null, hardMax = null) {
-  const nums = (values || []).map(Number).filter((n) => Number.isFinite(n));
-  if (!nums.length) return {};
-  const lo = Math.min(...nums);
-  const hi = Math.max(...nums);
-  const pad = Math.max(minPad, (hi - lo) * 0.25);
-  let sMin = Number((lo - pad).toFixed(1));
-  let sMax = Number((hi + pad).toFixed(1));
-  if (hardMin != null) sMin = Math.max(hardMin, sMin);
-  if (hardMax != null) sMax = Math.min(hardMax, sMax);
-  return { suggestedMin: sMin, suggestedMax: sMax };
 }
 
 function setActiveChipGroup(attr, val) {
@@ -4258,7 +4211,7 @@ function sleepClockMinutes(timestamp) {
   return (h < 18 ? h + 24 : h) * 60 + m; // gece yarısını aşan yatışlar aynı eksende
 }
 function sleepWordForScore(sc) {
-  return sc == null ? "Puan yok" : sc >= 85 ? "Çok iyi gece" : sc >= 70 ? "İyi gece" : sc >= 50 ? "Orta gece" : "Zayıf gece";
+  return sc == null ? "Puan yok" : sc >= 85 ? "Çok iyi gece" : sc >= 80 ? "İyi gece" : sc >= 60 ? "Orta gece" : "Zayıf gece";
 }
 function sleepDurShort(sec) {
   const mins = Math.round(sec / 60);
@@ -4429,470 +4382,176 @@ function renderLabStressSlide(latest) {
     parts.map(([name, key, tone]) => `<div><i style="background:var(${tone})"></i>${name}<b>%${Math.round(sb[key] || 0)}</b></div>`).join("");
 }
 
-function renderLabVo2Slide(latest) {
-  const allBio = state.biometrics.length ? state.biometrics : [latest];
-  const vo2Rec = allBio.find((r) => r && r.vo2_max != null) || latest;
-  const vo2Val = vo2Rec?.vo2_max != null ? Number(vo2Rec.vo2_max) : null;
-  const vo2Status = vo2Val == null ? "Veri yok" : vo2Val >= 52 ? "Üstün" : vo2Val >= 47 ? "Mükemmel" : vo2Val >= 42 ? "İyi" : vo2Val >= 35 ? "Orta" : "Zayıf";
-
-  const badge = document.getElementById("lab-vo2-badge");
-  if (badge) {
-    badge.textContent = vo2Val != null ? `${String(vo2Val).replace(".", ",")} · ${vo2Status}` : "--";
-    badge.className = `badge mono ${vo2Val == null ? "badge-info" : vo2Val >= 42 ? "badge-ok" : "badge-warn"}`;
+// v559 — VO₂ Maks, Dayanıklılık Puanı ve Sağlık Yaşı: son kaydın değeri, ölçeğindeki yeri (place, 0–1) ve 30 günün çizgisi.
+// Saat bu değerleri her gün yenilemez: gün seçimi yoktur, ölçümsüz günler çizgide köprülenir. least grafiğin en az payıdır.
+function renderLabRead(name, rec, read, { unit, digits, least, side, status, place }) {
+  const box = document.getElementById(`lab-${name}-read`), canvas = box.parentNode.querySelector("canvas"), rows = document.getElementById("measure-rows"), v = read(rec);
+  canvas.closest(".mp-card").hidden = v == null;
+  rows.hidden = v == null || !VitalArcPlan.can("biometrics_lab");
+  rows.innerHTML = `<div><span>Kaynak</span><b>${escapeHtml(VitalArcFresh.measureSource(name, rec))}</b></div>`;
+  if (v == null) {
+    box.innerHTML = '<p class="mp-card">Ölçüm bulunamadı.</p>';
+    return;
   }
-
-  const vo2Bands = [
-    { label: "Zayıf", min: 25, max: 35, color: "#ef4444" },
-    { label: "Orta", min: 35, max: 42, color: "#f59e0b" },
-    { label: "İyi", min: 42, max: 47, color: "#34c78a" },
-    { label: "Mükemmel", min: 47, max: 52, color: "#38bdf8" },
-    { label: "Üstün", min: 52, max: 62, color: "#a78bfa" },
-  ];
-  let nextText = "";
-  if (vo2Val != null) {
-    const nextBand = vo2Bands.find((b) => vo2Val < b.max && b.max < 62);
-    if (nextBand) {
-      const targetBand = vo2Bands[vo2Bands.indexOf(nextBand) + 1];
-      if (targetBand) {
-        const diff = (targetBand.min - vo2Val).toFixed(1).replace(".", ",");
-        nextText = `${targetBand.label} (${String(targetBand.min).replace(".", ",")}) seviyesine +${diff} puan kaldı.`;
-      }
-    } else {
-      nextText = "En üst aerobik kapasite katmanındasın.";
-    }
-  }
-
-  const scaleEl = document.getElementById("lab-vo2-scale");
-  if (scaleEl) {
-    scaleEl.innerHTML = renderSegmentedScale({
-      title: "Aerobik kapasite · Sabit eşikler",
-      currentLabel: vo2Val != null ? `${String(vo2Val).replace(".", ",")} ml/kg/dk · ${vo2Status}` : "--",
-      bands: vo2Bands,
-      value: vo2Val,
-      nextTargetText: nextText,
-    });
-  }
-
-  const cardioActs = (state.activities || []).filter(
-    (a) => Number(a.distance_meters || 0) > 500 && Number(a.duration_seconds || 0) > 300 && Number(a.avg_hr || 0) > 50
-  );
-  const lastEf = cardioActs[0]
-    ? (Number(cardioActs[0].distance_meters) / (Number(cardioActs[0].duration_seconds) / 60)) / Number(cardioActs[0].avg_hr)
-    : null;
-
-  const kpisEl = document.getElementById("lab-vo2-kpis");
-  if (kpisEl) {
-    kpisEl.innerHTML = renderMiniKpiBoxes([
-      {
-        label: "Güncel VO₂",
-        val: vo2Val != null ? String(vo2Val).replace(".", ",") : "--",
-        sub: vo2Status,
-        color: "#34c78a",
-      },
-      {
-        label: "Son Güncelleme",
-        val: vo2Val != null && vo2Rec?.log_date ? fmtDateDmy(vo2Rec.log_date) : "--",
-        sub: isHcAccount() ? "Saat VO₂ max" : "Garmin MaxMet",
-        color: "#38bdf8",
-      },
-      {
-        label: "Aerobik Verimlilik",
-        val: lastEf != null ? lastEf.toFixed(2) : "--",
-        sub: cardioActs[0] ? cardioActs[0].activity_name : "Kardiyo bekleniyor",
-        color: "#a78bfa",
-      },
-    ]);
-  }
-
-  VitalArcFresh.showLevel(vo2Val, vo2Bands[0].min, vo2Bands[4].max);
-
-  const last30 = [...state.biometrics].slice(0, 30).reverse();
-  const vo2Bounds = computePaddedBounds(last30.map((d) => d.vo2_max), 2, 20, 75);
-  renderLabChart("labVo2", "labVo2Chart", {
+  const today = getIstanbulTodayIso(), end = rec.log_date > shiftIsoDate(today, -30) ? today : rec.log_date;
+  const days = comparisonDays(shiftIsoDate(end, -29), 30), values = days.map(read), known = values.filter((n) => n != null);
+  const mean = known.reduce((a, b) => a + b, 0) / known.length, last = values.lastIndexOf(known.at(-1));
+  box.innerHTML = VitalArcFresh.readHtml(VitalArcFresh.dayName(rec.log_date), `${labNum(v)}<small> ${unit}</small>`,
+    side === undefined ? ["30 gün ort.", arNum(mean, digits)] : side, status) + (place == null ? "" : VitalArcFresh.sceneHtml("level", { p: place }));
+  const low = Math.min(...known), high = Math.max(...known), pad = Math.max(least, (high - low) * 0.25);
+  const tone = getComputedStyle(canvas).getPropertyValue("--mx").trim();
+  renderLabChart(canvas.id.slice(0, -5), canvas.id, {
     type: "line",
     data: {
-      labels: last30.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
-      datasets: [
-        {
-          label: "VO₂ Maks",
-          data: last30.map((d) => (d.vo2_max != null ? Number(d.vo2_max) : null)),
-          borderColor: "#10b981",
-          backgroundColor: "rgba(16,185,129,0.14)",
-          fill: true,
-          tension: 0.3,
-          pointRadius: 2.5,
-          spanGaps: true,
-        },
-      ],
+      labels: days.map((r) => AR_DM.format(new Date(r.log_date + "T12:00:00Z"))),
+      datasets: [{
+        label: box.parentNode.dataset.title, data: values, borderColor: tone, backgroundColor: tone + "24", pointBackgroundColor: tone,
+        borderWidth: 2.6, pointRadius: values.map((_, i) => (i === last ? 5 : 0)), fill: true, tension: 0.35, spanGaps: true, clip: 6,
+      }],
     },
     options: {
-      responsive: true,
-      maintainAspectRatio: false,
+      responsive: true, maintainAspectRatio: false, locale: "tr-TR",
+      interaction: { mode: "index", intersect: false }, layout: { padding: { left: 12 } },
       plugins: { legend: { display: false } },
       scales: {
-        x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
-        y: { ...vo2Bounds, ticks: { color: "#10b981" }, grid: { color: "rgba(148,163,184,0.08)" } },
+        x: { border: { display: false }, grid: { display: false }, ticks: { autoSkip: false, maxRotation: 0, callback(n, i) { return (29 - i) % 7 ? "" : this.getLabelForValue(n); } } },
+        y: { position: "right", suggestedMin: low - pad, suggestedMax: high + pad, border: { display: false }, grid: { color: "rgba(148,163,184,0.14)" }, ticks: { maxTicksLimit: 5 } },
       },
     },
   });
 }
 
-function renderLabEnduranceSlide(latest) {
-  const allBio = state.biometrics.length ? state.biometrics : [latest];
-  const endRec = allBio.find((r) => r && r.endurance_score != null) || latest;
-  const endDetail =
-    endRec?.raw_payload?.telemetry_extra?.endurance_detail ||
-    latest?.raw_payload?.telemetry_extra?.endurance_detail ||
-    null;
-  const endVal = endRec?.endurance_score != null ? Number(endRec.endurance_score) : null;
-  const limits = ["intermediate", "trained", "well_trained", "superior"].map(key => Number(endDetail?.limits?.[key]));
-  const validLimits = limits.every((v, i) => Number.isFinite(v) && v > (i ? limits[i - 1] : 0));
-  const [t1, t2, t3, t4] = validLimits ? limits : [5100, 5800, 6600, 7500];
-
-  const endTier =
-    endVal == null
-      ? "Veri yok"
-      : endVal >= t4
-        ? "Elit"
-        : endVal >= t3
-          ? "Üstün"
-          : endVal >= t2
-            ? "İyi"
-            : endVal >= t1
-              ? "Ara"
-              : "Başlangıç";
-
-  const badge = document.getElementById("lab-endurance-badge");
-  if (badge) {
-    badge.textContent = endVal != null ? `${endVal.toLocaleString("tr-TR")} · ${endTier}` : "--";
-    badge.className = `badge mono ${endVal == null ? "badge-info" : endVal >= t2 ? "badge-ok" : "badge-warn"}`;
-  }
-
-  const endBands = [
+// Düzeyler. Tümü listesindeki sözcük de buradan gelir.
+const levelOf = (bands, v) => bands.filter((b) => v >= b.min).pop() || bands[0];
+const VO2_BANDS = [
+  { label: "Zayıf", min: 25, max: 35, color: "#ef4444" },
+  { label: "Orta", min: 35, max: 42, color: "#f59e0b" },
+  { label: "İyi", min: 42, max: 47, color: "#34c78a" },
+  { label: "Mükemmel", min: 47, max: 52, color: "#38bdf8" },
+  { label: "Üstün", min: 52, max: 62, color: "#a78bfa" },
+];
+function enduranceLevels(rec, latest) {
+  const detail = rec.raw_payload?.telemetry_extra?.endurance_detail || latest.raw_payload?.telemetry_extra?.endurance_detail;
+  const limits = ["intermediate", "trained", "well_trained", "superior"].map(key => Number(detail?.limits?.[key]));
+  const device = limits.every((v, i) => Number.isFinite(v) && v > (i ? limits[i - 1] : 0));
+  const [t1, t2, t3, t4] = device ? limits : [5100, 5800, 6600, 7500];
+  return { detail, title: device ? "Cihaz eşikleri" : "Varsayılan eşikler", bands: [
     { label: "Başlangıç", min: Math.max(0, t1 - 1600), max: t1, color: "#94a3b8" },
     { label: "Ara", min: t1, max: t2, color: "#38bdf8" },
     { label: "İyi", min: t2, max: t3, color: "#f97316" },
     { label: "Üstün", min: t3, max: t4, color: "#34c78a" },
     { label: "Elit", min: t4, max: t4 + 1300, color: "#a78bfa" },
-  ];
-  let nextText = "";
-  if (endVal != null) {
-    const idx = endBands.findIndex((b) => endVal < b.max);
-    if (idx >= 0 && idx < endBands.length - 1) {
-      const nextB = endBands[idx + 1];
-      nextText = `${nextB.label} (${nextB.min.toLocaleString("tr-TR")}) seviyesine +${(nextB.min - endVal).toLocaleString("tr-TR")} puan kaldı.`;
-    } else {
-      nextText = "En yüksek dayanıklılık katmanındasın.";
-    }
-  }
+  ] };
+}
 
-  const scaleEl = document.getElementById("lab-endurance-scale");
-  if (scaleEl) {
-    scaleEl.innerHTML = renderSegmentedScale({
-      title: validLimits ? "Cihaz eşikleri" : "Varsayılan eşikler",
-      currentLabel: endVal != null ? `${endVal.toLocaleString("tr-TR")} · ${endTier}` : "--",
-      bands: endBands,
-      value: endVal,
-      nextTargetText: nextText,
-    });
-  }
+// Ölçek kartını çizer; başlığın durum satırını (düzey ve bir üstüne kalan) ve çizimdeki yeri döndürür.
+function renderLabLevel(name, title, bands, v) {
+  const box = document.getElementById(`lab-${name}-scale`), level = levelOf(bands, v), next = bands[bands.indexOf(level) + 1], from = bands[0].min;
+  box.hidden = v == null;
+  box.innerHTML = renderSegmentedScale({ title, currentLabel: level.label, bands, value: v });
+  return {
+    status: `<b>${level.label}</b> · ${next ? `${next.label} (${arNum(next.min)}) düzeyine ${labNum(next.min - v)} kaldı` : "en üst düzey"}`,
+    place: (v - from) / (bands.at(-1).max - from),
+  };
+}
 
-  const refMs = latest?.log_date ? new Date(`${latest.log_date}T23:59:59Z`).getTime() : Date.now();
-  const acts14 = (state.activities || []).filter((a) => {
+function renderLabVo2Slide(latest) {
+  const read = (r) => (r.vo2_max == null ? null : Number(r.vo2_max)), rec = state.biometrics.find((r) => read(r) != null) || latest;
+  renderLabRead("vo2", rec, read, { unit: "ml/kg/dk", digits: 1, least: 2, ...renderLabLevel("vo2", "Aerobik kapasite · Sabit eşikler", VO2_BANDS, read(rec)) });
+  const cardio = (state.activities || []).find(
+    (a) => Number(a.distance_meters || 0) > 500 && Number(a.duration_seconds || 0) > 300 && Number(a.avg_hr || 0) > 50
+  );
+  setLabRows("lab-vo2-kpis", [
+    ["Aerobik verimlilik", cardio ? `${arNum(Number(cardio.distance_meters) / (Number(cardio.duration_seconds) / 60) / Number(cardio.avg_hr), 2)} m` : null,
+      `${cardio?.activity_name || "Son kardiyo"} · kalp atışı başına yol`],
+  ]);
+}
+
+function renderLabEnduranceSlide(latest) {
+  const read = (r) => (r.endurance_score == null ? null : Number(r.endurance_score)), rec = state.biometrics.find((r) => read(r) != null) || latest;
+  const { detail, title, bands } = enduranceLevels(rec, latest);
+  renderLabRead("endurance", rec, read, { unit: "puan", digits: 0, least: 250, ...renderLabLevel("endurance", title, bands, read(rec)) });
+
+  const refMs = latest.log_date ? new Date(`${latest.log_date}T23:59:59Z`).getTime() : Date.now();
+  const within = (days) => (state.activities || []).filter((a) => {
     const t = new Date(a.start_time_local).getTime();
-    return Number.isFinite(t) && (refMs - t) / 86400000 <= 14;
+    return Number.isFinite(t) && (refMs - t) / 86400000 <= days;
   });
-  const dist14Km = acts14.reduce((s, a) => s + Number(a.distance_meters || 0) / 1000, 0);
-  const dur14Min = Math.round(acts14.reduce((s, a) => s + Number(a.duration_seconds || 0) / 60, 0));
+  const acts14 = within(14), sum = (key) => acts14.reduce((s, a) => s + Number(a[key] || 0), 0);
   const teVals = acts14.map((a) => a.aerobic_te).filter((v) => v != null && Number(v) > 0).map(Number);
-  const avgTe = teVals.length ? teVals.reduce((a, b) => a + b, 0) / teVals.length : null;
+  setLabRows("lab-endurance-kpis", [
+    ["14 günlük mesafe", acts14.length ? `${arNum(sum("distance_meters") / 1000, 1)} km` : null, `${acts14.length} antrenman · ${sleepDurShort(sum("duration_seconds"))}`],
+    ["Ortalama aerobik etki", teVals.length ? `${arNum(teVals.reduce((a, b) => a + b, 0) / teVals.length, 1)} / 5` : null, "Son 14 günün antrenmanları"],
+  ]);
 
-  const kpisEl = document.getElementById("lab-endurance-kpis");
-  if (kpisEl) {
-    kpisEl.innerHTML = renderMiniKpiBoxes([
-      {
-        label: "Dayanıklılık",
-        val: endVal != null ? endVal.toLocaleString("tr-TR") : "--",
-        sub: endRec?.log_date ? `${endTier} · ${fmtDateDmy(endRec.log_date).slice(0, 5)}` : endTier,
-        color: "#f97316",
-      },
-      {
-        label: "14G Mesafe",
-        val: `${dist14Km.toFixed(1).replace(".", ",")} km`,
-        sub: `${acts14.length} seans · ${dur14Min} dk`,
-        color: "#38bdf8",
-      },
-      {
-        label: "Ort Aerobik TE",
-        val: avgTe != null ? avgTe.toFixed(1) : "--",
-        sub: "Son 14 gün seansları",
-        color: "#34c78a",
-      },
-    ]);
-  }
-
-  const contribEl = document.getElementById("lab-endurance-contributors");
-  if (contribEl) {
-    let contribList = Array.isArray(endDetail?.contributors) && endDetail.contributors.length > 0 ? endDetail.contributors : null;
-    let contribNote = "Garmin Endurance Score katkıları";
-
-    if (!contribList && Array.isArray(state.activities) && state.activities.length > 0) {
-      const actsWindow = state.activities.filter((a) => {
-        const t = new Date(a.start_time_local).getTime();
-        return Number.isFinite(t) && (refMs - t) / 86400000 <= 30;
-      });
-      const pool = actsWindow.length ? actsWindow : state.activities;
-      const typeLabels = {
-        walking: "Yürüyüş",
-        running: "Koşu",
-        strength_training: "Kuvvet / Dambıl",
-        cycling: "Bisiklet",
-        hiking: "Doğa Yürüyüşü",
-      };
-      const buckets = {};
-      let totalW = 0;
-      for (const a of pool) {
-        const lbl = typeLabels[a.activity_type] || "Diğer Aktiviteler";
-        const w = Number(a.training_load) > 0 ? Number(a.training_load) : Math.max(10, Math.round(Number(a.duration_seconds || 0) / 60));
-        buckets[lbl] = (buckets[lbl] || 0) + w;
-        totalW += w;
-      }
-      if (totalW > 0) {
-        contribList = Object.entries(buckets)
-          .map(([label, w]) => ({ label, pct: Number(((w / totalW) * 100).toFixed(1)) }))
-          .sort((a, b) => b.pct - a.pct);
-        contribNote = `Son ${actsWindow.length ? "30 günlük" : "kayıtlı"} antrenmanlardan tahmin · Yük yoksa süre kullanılır`;
-      }
+  let list = Array.isArray(detail?.contributors) ? detail.contributors : [], note = "Cihazın dayanıklılık puanına katkıları";
+  if (!list.length) {
+    const recent = within(30), pool = recent.length ? recent : state.activities || [];
+    const typeLabels = {
+      walking: "Yürüyüş",
+      running: "Koşu",
+      strength_training: "Kuvvet / Dambıl",
+      cycling: "Bisiklet",
+      hiking: "Doğa Yürüyüşü",
+    };
+    const buckets = {};
+    for (const a of pool) {
+      const lbl = typeLabels[a.activity_type] || "Diğer Aktiviteler";
+      buckets[lbl] = (buckets[lbl] || 0) + (Number(a.training_load) > 0 ? Number(a.training_load) : Math.max(10, Math.round(Number(a.duration_seconds || 0) / 60)));
     }
-
-    if (contribList?.length) {
-      const barColors = ["#f97316", "#38bdf8", "#34c78a", "#a78bfa", "#f59e0b"];
-      contribEl.innerHTML = `
-        <div class="lab-contrib-box">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-            <strong style="font-size:12.5px;">Aktivite Katkı Dağılımı</strong>
-            <span class="card-sub">${escapeHtml(contribNote)}</span>
-          </div>
-          ${contribList
-            .map((c, idx) => {
-              const col = barColors[idx % barColors.length];
-              return `
-              <div>
-                <div class="bar-row-head"><span>${escapeHtml(c.label)}</span><strong class="mono" style="color:${col};">%${Math.round(Number(c.pct))}</strong></div>
-                <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.max(4, Math.round(Number(c.pct))))}%; background:${col};"></div></div>
-              </div>`;
-            })
-            .join("")}
-        </div>`;
-    } else {
-      contribEl.innerHTML = "";
-    }
+    const total = Object.values(buckets).reduce((a, b) => a + b, 0);
+    list = Object.entries(buckets).map(([label, w]) => ({ label, pct: (w / total) * 100 })).sort((a, b) => b.pct - a.pct);
+    note = `Son ${recent.length ? "30 günlük" : "kayıtlı"} antrenmanlardan tahmin · Yük yoksa süre kullanılır`;
   }
-
-  VitalArcFresh.showLevel(endVal, endBands[0].min, endBands[4].max);
-
-  const last30 = [...state.biometrics].slice(0, 30).reverse();
-  const endBounds = computePaddedBounds(last30.map((d) => d.endurance_score), 250, 2500, 10000);
-  renderLabChart("labEndurance", "labEnduranceChart", {
-    type: "line",
-    data: {
-      labels: last30.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
-      datasets: [
-        {
-          label: "Dayanıklılık Puanı",
-          data: last30.map((d) => d.endurance_score),
-          borderColor: "#f97316",
-          backgroundColor: "rgba(249,115,22,0.14)",
-          fill: true,
-          tension: 0.3,
-          pointRadius: 2.5,
-          spanGaps: true,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
-        y: { ...endBounds, ticks: { color: "#f97316" }, grid: { color: "rgba(148,163,184,0.08)" } },
-      },
-    },
-  });
+  setLabRows("lab-endurance-contributors", list.map((c) => {
+    const pct = Math.round(Number(c.pct)) || 0;
+    return [c.label, `%${pct}`, "", Math.min(100, Math.max(0, pct))];
+  }));
+  document.getElementById("lab-endurance-note").textContent = note;
 }
 
 function renderLabFitAgeSlide(latest) {
   const s = state.settings || {};
-  const allBio = state.biometrics.length ? state.biometrics : [latest];
-  const fitRec =
-    allBio.find(
-      (r) =>
-        r &&
-        (r.raw_payload?.telemetry_extra?.fitness_age_detail?.current_age != null ||
-          r.raw_payload?.telemetry_extra?.fitness_age?.current_age != null ||
-          r.fitness_age != null)
-    ) || latest;
-  const fa = fitRec?.raw_payload?.telemetry_extra?.fitness_age_detail || fitRec?.raw_payload?.telemetry_extra?.fitness_age || {};
-  const fitAge = fa.current_age ?? fitRec?.fitness_age ?? null;
+  const read = (r) => {
+    const te = r.raw_payload?.telemetry_extra, v = te?.fitness_age_detail?.current_age ?? te?.fitness_age?.current_age ?? r.fitness_age;
+    return v == null ? null : Number(v);
+  };
+  const rec = state.biometrics.find((r) => read(r) != null) || latest, fitAge = read(rec);
+  const fa = rec.raw_payload?.telemetry_extra?.fitness_age_detail || rec.raw_payload?.telemetry_extra?.fitness_age || {};
   const chronoAge = Number(fa.chronological_age ?? (s.birth_year ? new Date().getFullYear() - Number(s.birth_year) : NaN));
-  const chronoKnown = Number.isFinite(chronoAge);
-  const achAge = fa.achievable_age ?? null;
-  const diff = fitAge != null && chronoKnown ? Number((chronoAge - Number(fitAge)).toFixed(1)) : null;
+  const diff = fitAge != null && Number.isFinite(chronoAge) ? Number((chronoAge - fitAge).toFixed(1)) : null;
+  renderLabRead("fitage", rec, read, {
+    unit: "yaş", least: 1.5,
+    side: diff == null ? null : ["Gerçek yaş", labNum(chronoAge)],
+    status: diff == null ? "Karşılaştırmak için doğum tarihini ekle" : diff ? `<b>${labNum(Math.abs(diff))} yaş ${diff > 0 ? "genç" : "yüksek"}</b> · gerçek yaşına göre` : "<b>Gerçek yaşınla aynı</b>",
+    // Gerçek yaşla aynıysa yarısı doludur; genç yön yukarı.
+    place: diff == null ? null : (diff + 10) / 20,
+  });
+  const potential = fa.achievable_age != null && fitAge != null ? fitAge - Number(fa.achievable_age) : 0;
+  setLabRows("lab-fitage-trio", [
+    ["Ulaşılabilir yaş", labNum(fa.achievable_age), potential > 0 ? `Bugünkünden ${labNum(potential)} yaş genç` : ""],
+  ]);
 
-  const badge = document.getElementById("lab-fitage-badge");
-  if (badge) {
-    badge.textContent =
-      diff != null
-        ? `${String(Math.abs(diff)).replace(".", ",")} yaş ${diff >= 0 ? "genç" : "yüksek"}`
-        : "--";
-    badge.className = `badge mono ${diff != null && diff >= 0 ? "badge-ok" : "badge-warn"}`;
-  }
-
-  const trioEl = document.getElementById("lab-fitage-trio");
-  if (trioEl) {
-    trioEl.innerHTML = renderMiniKpiBoxes([
-      {
-        label: "Gerçek Yaş",
-        val: chronoKnown ? `${chronoAge} Yaş` : "—",
-        sub: s.birth_year ? `Doğum ${s.birth_year}` : "Doğum tarihini ekle",
-        color: "var(--text)",
-      },
-      {
-        label: "Sağlık Yaşı",
-        val: fitAge != null ? `${String(fitAge).replace(".", ",")} Yaş` : "--",
-        sub: diff != null ? `${diff >= 0 ? "-" : "+"}${String(Math.abs(diff)).replace(".", ",")} yaş fark` : "--",
-        color: "#34c78a",
-      },
-      {
-        label: "Ulaşılabilir Hedef",
-        val: achAge != null ? `${String(achAge).replace(".", ",")} Yaş` : "--",
-        sub: achAge != null && fitAge != null ? `${String((Number(fitAge) - Number(achAge)).toFixed(1)).replace(".", ",")} yaş potansiyel` : "Hedef yaş",
-        color: "#a78bfa",
-      },
-    ]);
-  }
-
-  const vigDays = fa.vigorous_days != null ? Number(fa.vigorous_days) : null;
+  const share = (value, target) => Math.min(100, Math.round((value / Math.max(1, target)) * 100));
+  const goal = (key, target) => {
+    const age = fa.components?.[key]?.potential_age;
+    return [target && `Hedef ${target}`, age != null && `${target ? "h" : "H"}edefe ulaşınca ${arNum(age, 1)} yaş`].filter(Boolean).join(" · ");
+  };
   const vigTarget = Number(fa.vigorous_target ?? 3);
-  const vigPct = vigDays != null ? Math.min(100, Math.round((vigDays / Math.max(1, vigTarget)) * 100)) : 0;
-  const vigDaysPot = fa.components?.vigorousDaysAvg?.potential_age;
-
   const vigMin = fa.vigorous_minutes != null ? Number(fa.vigorous_minutes) : null;
-  const vigMinTarget = Number(fa.vigorous_minutes_target ?? 75);
-  const vigMinPot = fa.components?.vigorousMinutesAvg?.potential_age;
   const weeklyIntMin = state.biometrics
     .slice(0, 7)
     .reduce((sum, d) => sum + Number(d.moderate_intensity_minutes || 0) + 2 * Number(d.vigorous_intensity_minutes || 0), 0);
-  const activeMinVal = vigMin != null ? vigMin : weeklyIntMin;
-  const activeMinTarget = vigMin != null ? vigMinTarget : getUserGoals().activeMin;
-  const activeMinPct = Math.min(100, Math.round((activeMinVal / Math.max(1, activeMinTarget)) * 100));
-
-  const rhrVal = fa.rhr_value != null ? Number(fa.rhr_value) : (latest.rhr != null ? Number(latest.rhr) : null);
-  const baseRhr = Number(s.base_rhr ?? 46);
-  const rhrTarget = fa.rhr_target != null ? Number(fa.rhr_target) : baseRhr;
-  const rhrPct = rhrVal != null ? Math.max(25, Math.min(100, Math.round(((70 - rhrVal) / Math.max(10, 70 - rhrTarget)) * 100))) : 50;
-
-  const factorRows = [
-    {
-      label: "Yoğun Gün Ortalaması",
-      right: `${vigDays != null ? String(vigDays).replace(".", ",") : "--"} / ${vigTarget} gün${vigDaysPot != null ? ` · Potansiyel ${String(Number(vigDaysPot).toFixed(1)).replace(".", ",")}` : ""}`,
-      pct: vigPct,
-      color: "#a78bfa",
-    },
-    {
-      label: vigMin != null ? "Haftalık Yoğun Dakika" : "Son 7 kayıtta yoğunluk dakikası",
-      right: `${activeMinVal} / ${activeMinTarget} dk${vigMinPot != null ? ` · Potansiyel ${String(Number(vigMinPot).toFixed(1)).replace(".", ",")}` : ""}`,
-      pct: activeMinPct,
-      color: "#38bdf8",
-    },
-    {
-      label: "Dinlenik Nabız Katkısı",
-      right: `${rhrVal != null ? `${rhrVal} bpm` : "--"} (${fa.rhr_target != null ? `Hedef ≤${rhrTarget}` : `Baz ${baseRhr}`})`,
-      pct: rhrPct,
-      color: "#34c78a",
-    },
-  ];
-
-  if (fa.body_fat_value != null) {
-    const bfVal = Number(fa.body_fat_value);
-    const bfTarget = fa.body_fat_target != null ? Number(fa.body_fat_target) : 17;
-    const bfPot = fa.components?.bodyFat?.potential_age;
-    const bfPct = Math.max(18, Math.min(100, Math.round((bfTarget / Math.max(5, bfVal)) * 100)));
-    factorRows.push({
-      label: "Vücut Yağ Oranı",
-      right: `%${String(bfVal).replace(".", ",")} → Hedef %${String(bfTarget).replace(".", ",")}${bfPot != null ? ` · Potansiyel ${String(Number(bfPot).toFixed(1)).replace(".", ",")}` : ""}`,
-      pct: bfPct,
-      color: "#f59e0b",
-    });
-  }
-
-  if (fa.bmi_value != null) {
-    const bmiVal = Number(fa.bmi_value);
-    const bmiTarget = fa.bmi_target != null ? Number(fa.bmi_target) : 22.5;
-    const bmiPot = fa.components?.bmi?.potential_age;
-    const bmiPct = Math.max(20, Math.min(100, Math.round((bmiTarget / Math.max(12, bmiVal)) * 100)));
-    factorRows.push({
-      label: "Vücut Kitle İndeksi (VKİ)",
-      right: `${String(bmiVal).replace(".", ",")} → Hedef ${String(bmiTarget).replace(".", ",")}${bmiPot != null ? ` · Potansiyel ${String(Number(bmiPot).toFixed(1)).replace(".", ",")}` : ""}`,
-      pct: bmiPct,
-      color: "#06b6d4",
-    });
-  }
-
-  const factorsEl = document.getElementById("lab-fitage-factors");
-  if (factorsEl) {
-    factorsEl.innerHTML = factorRows
-      .map(
-        (fr) => `
-      <div>
-        <div class="bar-row-head"><span>${escapeHtml(fr.label)}</span><strong class="mono" style="color:${fr.color};">${escapeHtml(fr.right)}</strong></div>
-        <div class="bar-track"><div class="bar-fill" style="width:${fr.pct}%; background:${fr.color};"></div></div>
-      </div>`
-      )
-      .join("");
-  }
-
-  // Gerçek yaşla aynıysa yarısı doludur; genç yön yukarı.
-  VitalArcFresh.showLevel(diff, -10, 10);
-
-  const last30 = [...state.biometrics].slice(0, 30).reverse();
-  const ageSeries = last30.map((d) => {
-    const raw =
-      d.raw_payload?.telemetry_extra?.fitness_age_detail?.current_age ??
-      d.raw_payload?.telemetry_extra?.fitness_age?.current_age ??
-      d.fitness_age ??
-      null;
-    return raw != null ? Number(raw) : null;
-  });
-  const ageBounds = computePaddedBounds(ageSeries, 1.5, 18, 80);
-  renderLabChart("labFitAge", "labFitAgeChart", {
-    type: "line",
-    data: {
-      labels: last30.map((d) => fmtDateDmy(d.log_date).slice(0, 5)),
-      datasets: [
-        {
-          label: "Sağlık Yaşı",
-          data: ageSeries,
-          borderColor: "#0d9488",
-          backgroundColor: "rgba(13,148,136,0.16)",
-          fill: true,
-          tension: 0.3,
-          pointRadius: 2.5,
-          spanGaps: true,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
-        y: { ...ageBounds, ticks: { color: "#2dd4bf" }, grid: { color: "rgba(148,163,184,0.08)" } },
-      },
-    },
-  });
+  const activeMin = vigMin ?? weeklyIntMin, activeTarget = vigMin != null ? Number(fa.vigorous_minutes_target ?? 75) : getUserGoals().activeMin;
+  const rhr = fa.rhr_value ?? latest.rhr, baseRhr = Number(s.base_rhr ?? 46), rhrTarget = Number(fa.rhr_target ?? baseRhr);
+  const fat = fa.body_fat_value, fatTarget = Number(fa.body_fat_target ?? 17), bmi = fa.bmi_value, bmiTarget = Number(fa.bmi_target ?? 22.5);
+  setLabRows("lab-fitage-factors", [
+    ["Yoğun gün ortalaması", fa.vigorous_days == null ? null : `${labNum(fa.vigorous_days)} / ${labNum(vigTarget)} gün`, goal("vigorousDaysAvg"), share(Number(fa.vigorous_days), vigTarget)],
+    [vigMin != null ? "Haftalık yoğun dakika" : "Yoğunluk dakikası", `${labNum(activeMin)} / ${labNum(activeTarget)} dk`, vigMin != null ? goal("vigorousMinutesAvg") : "Son 7 kayıt", share(activeMin, activeTarget)],
+    ["Dinlenik nabız", labNum(rhr, " bpm"), fa.rhr_target != null ? `Hedef en çok ${labNum(rhrTarget)} bpm` : `Bazın ${labNum(baseRhr)} bpm`, share(rhrTarget, rhr)],
+    ["Vücut yağ oranı", fat == null ? null : `%${labNum(fat)}`, goal("bodyFat", `%${labNum(fatTarget)}`), share(fatTarget, fat)],
+    ["Vücut kitle indeksi", labNum(bmi), goal("bmi", labNum(bmiTarget)), share(bmiTarget, bmi)],
+  ]);
 }
 
 function renderLabRespSpo2Slide(latest) {
@@ -4905,25 +4564,25 @@ function renderLabRespSpo2Slide(latest) {
     ["En düşük SpO₂", latest.spo2_min != null ? `%${Math.round(latest.spo2_min)}` : null, `Eşik >%${s.spo2_warn_threshold ?? 91}`],
     ["Gece solunumu", !resp && hasResp && latest.sleep_respiration_avg != null ? `${String(latest.sleep_respiration_avg).replace(".", ",")} nefes/dk` : null,
       `Normal <${s.resp_warn_threshold ?? 18} nefes/dk`],
-    ["Gündüz solunumu", hasResp && wr.avg != null ? `${wr.avg} nefes/dk` : null,
-      wr.min != null && wr.max != null ? `Aralık ${wr.min}–${wr.max} · Son ${wr.latest ?? "--"}` : "Gün içi ölçüm"],
+    ["Gündüz solunumu", hasResp ? labNum(wr.avg, " nefes/dk") : null,
+      wr.min != null && wr.max != null ? `Aralık ${labNum(wr.min)}–${labNum(wr.max)} · Son ${labNum(wr.latest) ?? "--"}` : "Gün içi ölçüm"],
     ["Cilt sıcaklığı farkı", caps.skin_temp !== false && temp != null ? `${temp >= 0 ? "+" : ""}${String(temp).replace(".", ",")} °C` : null, "Gece ölçümü"],
   ]);
 }
 
 function renderLabMoveSlide(latest, rows) {
   const te = latest.raw_payload?.telemetry_extra || {}, met = te.metabolism || {}, fl = te.floors || {}, prev = rows[1];
-  const live = latest.log_date === getIstanbulTodayIso(), num = (v, unit) => (v != null ? arNum(v, Number.isInteger(v) ? 0 : 1) + unit : null);
+  const live = latest.log_date === getIstanbulTodayIso();
   const mod = latest.moderate_intensity_minutes, vig = latest.vigorous_intensity_minutes;
   setLabRows("lab-move-kpis", document.getElementById("measure-detail").dataset.key === "floors" ? [
-    ["İnilen kat", num(fl.descended, "")],
-    ["Rakım", num(fl.altitude_m, " m")],
+    ["İnilen kat", labNum(fl.descended)],
+    ["Rakım", labNum(fl.altitude_m, " m")],
   ] : [
     [live ? "Düne göre" : "Önceki güne göre", latest.steps != null && prev.steps > 0 ? `%${Math.round((latest.steps / prev.steps) * 100)}` : null,
       `${live ? "Dün" : "Önceki gün"} ${arNum(prev.steps)} adım`],
     ["Toplam enerji", met.total_kcal != null ? `${arNum(met.total_kcal)} kcal` : null,
       `Dinlenme ${arNum(met.bmr_kcal) ?? "--"} + hareket ${arNum(latest.active_kilocalories ?? met.active_kcal) ?? "--"} kcal`],
-    ["Çok yoğun hareket", num(met.highly_active_min, " dk")],
+    ["Çok yoğun hareket", labNum(met.highly_active_min, " dk")],
     ["Yoğunluk dakikaları", mod != null || vig != null ? `${(mod || 0) + (vig || 0)} dk` : null, `Orta ${mod || 0} · yüksek ${vig || 0}`],
     ["Hareketsiz süre", met.sedentary_min != null ? sleepDurShort(met.sedentary_min * 60) : null],
   ]);

@@ -612,12 +612,7 @@ body:has(#cardio-detail[open],#measure-detail[open]) { overflow:hidden; }
 #measure-content :is(.card-header,.chip-group) { flex-wrap:wrap; gap:8px; }
 #measure-content .card-header > div:first-child { flex:1 1 225px; }
 #measure-content .chip { min-height:44px; white-space:normal; }
-#measure-content .mini-box :is(.mini-box-val,.mini-box-sub,.mini-box-label) { white-space:normal; }
 #measure-content .chart-wrap { position:relative; min-width:0; }
-@media (max-width:420px) {
-  #measure-content .lab-kpi-3 { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  #measure-content .lab-kpi-3 > :last-child:nth-child(odd) { grid-column:1/-1; }
-}
 #cardio-message:not(:empty) { position:sticky; top:calc(44px + max(8px,env(safe-area-inset-top))); z-index:14; background:var(--bg-card); padding:10px; }
 :is(#cardio-bp-lab,#cardio-ecg-lab).plan-lock-host > :not(.plan-lock-overlay) { display:none; }
 #cardio-detail .btn { min-height:44px; white-space:normal; }

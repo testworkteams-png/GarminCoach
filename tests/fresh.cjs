@@ -502,7 +502,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       check(find("#fresh-measures").textContent === "Dünkü ölçümler" && !find("#fresh-connect").hidden, "Gecikmiş veri");
       check(!find('[data-plan="finding"]') && !find("#home-finding-card").offsetHeight, "Eski bulgu kapalı");
       check(!find(".fresh-track") && find('[data-vital="today_live"]').textContent.includes("6.400"), "Dünkü adım");
-      check(!find('[data-vital="sleep"]').textContent.includes("dk dün"), "Gecikmiş uyku farkı");
+      check(!find('[data-vital="sleep"]').textContent.includes("dünden"), "Gecikmiş uyku farkı");
       state.biometrics = prior;
       renderDashboard();
       check(find("#fresh-values").textContent.includes("80–100") && find("#fresh-connect").hidden, "Hazırlık ayrıntısı");

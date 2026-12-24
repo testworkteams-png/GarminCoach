@@ -484,8 +484,9 @@ html[data-ufuk] .va-wide > div > .mp-period { grid-area: 2/2; margin: 0; }
 #cardio-detail { --mx: var(--mx-violet); }
 #cardio-detail[data-view="ecg"] { --mx: var(--mx-magenta); }
 /* v556 — Arka plan: üstte ölçümün renginde ışıma, değerin altında o değerden çizilen şekil (fresh.js scene).
-   Işımayı sabit başlık da çizer; iki parça aynı noktadan başladığı için arada iz kalmaz. */
-:is(#measure-detail,#cardio-detail) { --tint: 20%; --glow: radial-gradient(100% 330px at 50% 0,color-mix(in srgb,var(--mx) var(--tint),transparent),transparent); }
+   Işımayı sabit başlık da çizer; iki parça aynı noktadan başladığı için arada iz kalmaz.
+   v559 — En üstte sayfa zemininden başlar; yoksa durum çubuğunun altında renkli bir kenar görünür. */
+:is(#measure-detail,#cardio-detail) { --tint: 20%; --glow: linear-gradient(var(--sea-bg),transparent 72px),radial-gradient(100% 330px at 50% 0,color-mix(in srgb,var(--mx) var(--tint),transparent),transparent); }
 html[data-theme="weather_sunny"] :is(#measure-detail,#cardio-detail) { --tint: 16%; }
 html[data-ufuk] :is(#measure-detail,#cardio-detail) { background: var(--glow),var(--sea-bg); }
 /* Çizim telefonda 104 pikseldir, alçak ekranda grafiğe yer bırakmak için kısalır. Son 21 piksel alttaki kartın arkasında solar. */
@@ -493,7 +494,6 @@ html[data-ufuk] :is(#measure-detail,#cardio-detail) { background: var(--glow),va
   --strip: clamp(52px,14dvh,104px); position: relative; z-index: -1; height: calc(var(--strip) + 21px); margin-bottom: -33px;
   color: var(--mx); pointer-events: none; -webkit-mask-image: linear-gradient(#000 var(--strip),transparent); mask-image: linear-gradient(#000 var(--strip),transparent);
 }
-[hidden] + .mp-scene { margin-bottom: -12px; }
 .mp-scene svg { display: block; width: 100%; height: var(--strip); overflow: visible; }
 .mp-scene path { vector-effect: non-scaling-stroke; }
 html[data-theme="weather_sunny"] .mp-scene path:not(.mp-dot) { opacity: .78; }
@@ -534,7 +534,7 @@ html[data-family="fresh"][data-ufuk] .mp-period > .ufuk-seg-pill { top: 3px; bot
 .mp-read { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; column-gap: 12px; padding: 16px 16px 4px; }
 .mp-read p { margin: 0; font-size: .875rem; line-height: 20px; color: var(--sea-muted); }
 /* Tarihe dokununca cihazın takvimi açılır; görünmez alan yazının tamamını kaplar. */
-.mp-day { position: relative; display: inline-flex; align-items: center; gap: 7px; margin: -12px 0; padding: 12px 8px 12px 0; }
+.mp-day { position: relative; display: inline-flex; align-items: center; gap: 7px; margin: -12px 0 -12px -8px; padding: 12px 8px; }
 .mp-day::after { content: ""; flex: none; width: 5px; height: 5px; border: solid var(--sea-accent); border-width: 0 1.6px 1.6px 0; transform: translateY(-2px) rotate(45deg); }
 .mp-day input, .mp-day input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; }
 .mp-day:has(:focus-visible) { outline: 2px solid var(--sea-accent); outline-offset: -6px; border-radius: 12px; }
@@ -590,11 +590,15 @@ html[data-family="fresh"][data-ufuk] .mp-period > .ufuk-seg-pill { top: 3px; bot
 .mp-plot:has(.mp-none) > input { display: none; }
 .mp-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: .78rem; line-height: 18px; color: var(--sea-muted); }
 .mp-legend:empty { display: none; }
+.mp-note { margin: 10px 0 0; font-size: .78rem; line-height: 18px; color: var(--sea-muted); text-wrap: pretty; }
 .mp-legend i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; }
 .mp-legend .mp-area { width: 16px; border-radius: 3px; opacity: .35; }
+.mp-legend .mp-bar { width: 6px; height: 14px; border-radius: 3px; vertical-align: -2px; opacity: .5; }
 .mp-dash::before { content: ""; display: inline-block; width: 16px; margin-right: 6px; border-top: 1.3px dashed var(--sea-ink); vertical-align: middle; opacity: .6; }
-.mp-stats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); }
+/* v559 — Sütunlar içeriğe göre genişler: uzun süre ("12 sa 40 dk") çizgiye değmez, ikiye bölünmez. */
+.mp-stats { display: grid; grid-auto-flow: column; }
 .mp-stats > div { min-width: 0; }
+.mp-stats > div:not(:last-child) { padding-right: 8px; }
 .mp-stats > div + div { padding-left: 14px; border-left: 1px solid var(--sea-line); }
 .mp-stats :is(span,small) { display: block; font-size: .75rem; line-height: 17px; color: var(--sea-muted); }
 .mp-stats b { display: block; font: 600 clamp(.875rem,4.4vw,1.0625rem)/24px var(--font-display); }
@@ -606,9 +610,15 @@ html[data-family="fresh"][data-ufuk] .mp-period > .ufuk-seg-pill { top: 3px; bot
   border: 0; background: none; color: var(--sea-ink); font: 500 .9375rem/1.35 var(--font-display); text-align: left;
 }
 .mp-rows > :not([hidden]) ~ * { border-top: 1px solid var(--sea-line); }
-.mp-rows small { display: block; font: 400 .8125rem/1.4 var(--font-display); color: var(--sea-muted); }
+.mp-rows small { display: block; font: 400 .8125rem/1.4 var(--font-display); color: var(--sea-muted); text-wrap: pretty; }
 .mp-rows b { flex: none; max-width: 55%; font-weight: 600; text-align: right; }
 .mp-rows i, #measure-rows b { font-weight: 400; font-style: normal; color: var(--sea-muted); }
+/* v559 — Paylı satır: alttaki ince çubuk hedefin ya da toplamın ne kadarı olduğunu gösterir. */
+.mp-rows > [style*="--share"] { position: relative; padding-block: 8px 20px; border-top: 0; }
+.mp-rows > [style*="--share"]::before, .mp-rows > [style*="--share"]::after { content: ""; position: absolute; left: 0; bottom: 10px; height: 4px; border-radius: 2px; }
+.mp-rows > [style*="--share"]::before { width: 100%; background: var(--sea-line); }
+.mp-rows > [style*="--share"]::after { width: var(--share); background: var(--mx); }
+.mp-card:has(> .mp-rows[hidden]) { display: none; }
 #measure-day .fp-night { margin: 14px 0 0; padding: 14px 0 0; border-top: 1px solid var(--sea-line); border-radius: 0; font-size: .875rem; }
 #measure-day .bb-day { margin-block: 0; }
 #measure-day .bb-totals { padding-top: 0; border-top: 0; }
@@ -616,7 +626,7 @@ html[data-family="fresh"][data-ufuk] .mp-period > .ufuk-seg-pill { top: 3px; bot
 .mp-head + .sl-band-flat { margin-top: 12px; }
 :is(#measure-content,#cardio-content) .mono { font-family: inherit; }
 #lab-sleep-detail .sl-row:first-of-type { margin-top: 10px; }
-#lab-hrv-corridor .lab-scale-wrap { margin: 0; padding: 0; border: 0; background: none; }
+#measure-lab .lab-scale-wrap { margin: 0; padding: 0; border: 0; background: none; }
 @media (max-width: 720px) {
   html[data-family="fresh"][data-ufuk] :is(#measure-detail[data-key],#cardio-detail) { height: 100dvh; max-height: 100dvh; border-radius: 0; }
 }
@@ -629,7 +639,7 @@ html[data-family="fresh"][data-ufuk] .mp-period > .ufuk-seg-pill { top: 3px; bot
 #lab-bp-history .mp-period { margin: 12px 0 0; background: var(--sea-bg); }
 #lab-bp-history .mp-period > button { flex-shrink: 1; min-width: 0; padding-inline: 6px; overflow: hidden; text-overflow: ellipsis; }
 #cardio-bp-lab { scroll-margin-top: calc(52px + max(8px,env(safe-area-inset-top))); }
-#cardio-detail .mp-read > p:first-child { grid-column: 1/-1; }
+:is(#measure-lab,#cardio-detail) .mp-read > p:first-child { grid-column: 1/-1; }
 #cardio-detail .fh-bp-row { grid-template-columns: 3.2em minmax(0,1fr) auto; gap: 8px; padding: 6px 0; }
 #cardio-detail .fh-bp-row time { font: 400 .875rem/1.4 var(--font-display); }
 #cardio-detail .fh-bp-day { margin: 14px 0 6px; font-size: .8125rem; }
@@ -934,7 +944,7 @@ html[data-ufuk] #tab-dashboard #home-vitals-strip[data-count] .vital-tile strong
 html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile-val small { font: inherit; }
 html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile-lbl { font-size:.84rem; }
 html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile[data-vital="today_live"] small { font-size:.8rem; }
-html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile-sub { order:4; color:var(--sea-muted); }
+html[data-ufuk] #tab-dashboard #home-vitals-strip .vital-tile-sub { order:4; color:var(--sea-muted); text-wrap:balance; }
 html[data-ufuk] #tab-dashboard #home-today-steps { background:var(--sea-card); border-radius:19px; }
 /* v528 — Kapalı kart tek adım: bölüm başlıkları ve diğer adımlar yalnız açılınca görünür. */
 html[data-ufuk] #home-today-steps:not(.plan-open) :is(.ts-step:not(.is-focus,.is-done),.plan-sec) { display:none; }

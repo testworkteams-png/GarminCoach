@@ -2082,6 +2082,21 @@
     };
   }
 
+  // v484 — APK'da Android sistem çubukları theme-color'ı yok sayar; köprüyle sayfa zemini ve alt menü rengine eşitlenir.
+  // v559 — Tam ekran ölçüm penceresi alt menüyü örter; açıkken alt çubuk da sayfa zeminidir.
+  function syncSystemBars() {
+    if (typeof window.VitalArcApp?.setSystemBars !== "function") return;
+    const rootStyle = getComputedStyle(document.documentElement);
+    const hex = (name) => {
+      const v = rootStyle.getPropertyValue(name).trim();
+      return /^#[0-9a-f]{3}$/i.test(v) ? "#" + [...v.slice(1)].map((c) => c + c).join("") : v;
+    };
+    const top = hex("--sea-bg"), bottom = document.querySelector("#measure-detail[open],#cardio-detail[open]") ? top : hex("--sea-card");
+    if (/^#[0-9a-f]{6}$/i.test(top) && /^#[0-9a-f]{6}$/i.test(bottom)) {
+      try { window.VitalArcApp.setSystemBars(top, bottom, isLightAppearance()); } catch (_) {}
+    }
+  }
+
   function applyCurrentTheme() {
     if (typeof document === "undefined") return null;
     const overrideMode = getOverride();
@@ -2098,17 +2113,7 @@
     if (metaTheme) {
       metaTheme.setAttribute("content", rootStyle.getPropertyValue("--sea-bg").trim());
     }
-    // v484 — APK'da Android sistem çubukları theme-color'ı yok sayar; köprüyle sayfa zemini ve alt menü rengine eşitlenir.
-    if (typeof window.VitalArcApp?.setSystemBars === "function") {
-      const hex = (name) => {
-        const v = rootStyle.getPropertyValue(name).trim();
-        return /^#[0-9a-f]{3}$/i.test(v) ? "#" + [...v.slice(1)].map((c) => c + c).join("") : v;
-      };
-      const top = hex("--sea-bg"), bottom = hex("--sea-card");
-      if (/^#[0-9a-f]{6}$/i.test(top) && /^#[0-9a-f]{6}$/i.test(bottom)) {
-        try { window.VitalArcApp.setSystemBars(top, bottom, light); } catch (_) {}
-      }
-    }
+    syncSystemBars();
     syncAppearanceUi();
 
     renderAmbientParticles();
@@ -2195,6 +2200,8 @@
 
   function init() {
     applyCurrentTheme();
+    const bars = new MutationObserver(syncSystemBars);
+    document.querySelectorAll("#measure-detail,#cardio-detail").forEach((dialog) => bars.observe(dialog, { attributes: true, attributeFilter: ["open"] }));
     if (!hourlyTimer && typeof setInterval === "function") {
       hourlyTimer = setInterval(() => {
         if ((typeof document !== "undefined" && document.hidden) || !lastSettings) return;

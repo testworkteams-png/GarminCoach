@@ -2494,15 +2494,6 @@ html[data-theme="weather_sunny"] .alert-ack-btn:hover:where(:not(.va-ribbon-dark
   justify-content: center;
 }
 
-.lab-kpi-grid {
-  display: grid;
-  gap: 8px;
-}
-
-.lab-kpi-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
 .lab-scale-wrap {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--border);
@@ -2589,21 +2580,6 @@ html[data-theme="weather_sunny"] .alert-ack-btn:hover:where(:not(.va-ribbon-dark
   flex-wrap: wrap;
 }
 
-.lab-contrib-box {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-html[data-theme="weather_sunny"] .lab-contrib-box:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: rgba(15, 23, 42, 0.045);
-  border-color: rgba(15, 23, 42, 0.16);
-}
-
 html[data-theme="weather_sunny"] .lab-scale-wrap:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
   background: rgba(15, 23, 42, 0.045);
   border-color: rgba(15, 23, 42, 0.16);
@@ -2611,11 +2587,6 @@ html[data-theme="weather_sunny"] .lab-scale-wrap:where(:not(.va-ribbon-dark, .va
 
 html[data-theme="weather_sunny"] .lab-scale-marker:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
   background: #0f172a;
-}
-
-html[data-theme="weather_sunny"] .lab-kpi-grid .mini-box:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
-  background: rgba(15, 23, 42, 0.045);
-  border-color: rgba(15, 23, 42, 0.16);
 }
 
 html[data-theme="weather_sunny"] .bar-track:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
@@ -2627,15 +2598,6 @@ html[data-theme="weather_sunny"] .lab-compare-strip:where(:not(.va-ribbon-dark, 
   background: rgba(7, 84, 128, 0.08);
   border-color: rgba(7, 84, 128, 0.24);
   color: var(--text);
-}
-
-@media (max-width: 480px) {
-  .lab-kpi-3 .mini-box {
-    padding: 8px 9px;
-  }
-  .lab-kpi-3 .mini-box-val {
-    font-size: 13.5px;
-  }
 }
 
 /* ============================================================================
@@ -8996,27 +8958,6 @@ html[data-theme="weather_sunny"] .ring-legend-item:where(:not(.va-ribbon-dark, .
 
 /* 5. Detaylı Grafikler — Kart-İçinde-Kart Temizliği */
 
-#tab-dashboard .lab-kpi-grid {
-  gap: 1px;
-  background: var(--border);
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-}
-
-#tab-dashboard .lab-kpi-grid .mini-box {
-  background: var(--bg);
-  border: none;
-  border-radius: 0;
-  padding: 10px 8px;
-}
-
-#tab-dashboard .lab-kpi-grid .mini-box-val {
-  font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
 #tab-dashboard .lab-insight-note,
 #tab-dashboard .lab-compare-strip,
 #tab-dashboard .sleep-debt-banner {
@@ -9027,8 +8968,7 @@ html[data-theme="weather_sunny"] .ring-legend-item:where(:not(.va-ribbon-dark, .
   color: var(--text-secondary);
 }
 
-#tab-dashboard .lab-scale-wrap,
-#tab-dashboard .lab-contrib-box {
+#tab-dashboard .lab-scale-wrap {
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -9061,8 +9001,7 @@ html[data-theme="weather_sunny"] .ring-legend-item:where(:not(.va-ribbon-dark, .
 
 /* 6. Aydınlık Tema (weather_sunny) Tam Uyum */
 html[data-theme="weather_sunny"] #tab-dashboard .weather-metric-cell:where(:not(.va-ribbon-dark, .va-ribbon-dark *)),
-html[data-theme="weather_sunny"] #tab-dashboard .immunity-card:where(:not(.va-ribbon-dark, .va-ribbon-dark *)),
-html[data-theme="weather_sunny"] #tab-dashboard .lab-kpi-grid .mini-box:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+html[data-theme="weather_sunny"] #tab-dashboard .immunity-card:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
   background: var(--bg);
 }
 
@@ -9128,8 +9067,7 @@ html[data-theme="weather_sunny"] #tab-dashboard .weather-walk-flag.is-no .weathe
 html[data-theme="weather_sunny"] #tab-dashboard .lab-insight-note:where(:not(.va-ribbon-dark, .va-ribbon-dark *)),
 html[data-theme="weather_sunny"] #tab-dashboard .lab-compare-strip:where(:not(.va-ribbon-dark, .va-ribbon-dark *)),
 html[data-theme="weather_sunny"] #tab-dashboard .sleep-debt-banner:where(:not(.va-ribbon-dark, .va-ribbon-dark *)),
-html[data-theme="weather_sunny"] #tab-dashboard .lab-scale-wrap:where(:not(.va-ribbon-dark, .va-ribbon-dark *)),
-html[data-theme="weather_sunny"] #tab-dashboard .lab-contrib-box:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
+html[data-theme="weather_sunny"] #tab-dashboard .lab-scale-wrap:where(:not(.va-ribbon-dark, .va-ribbon-dark *)) {
   background: #ffffff;
   color: var(--text-secondary);
 }

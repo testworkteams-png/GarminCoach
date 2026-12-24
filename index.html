@@ -2828,44 +2828,40 @@
         <div class="mp-card mp-rows" id="lab-move-kpis"></div>
       </section>
       <section data-measure="vo2" data-title="VO₂ Maks" hidden>
-        <div class="card-header">
-          <div>
-            <div class="card-sub">Saat aynı VO₂ Maks tahminini sonraki günlere taşıyabilir.</div>
-          </div>
-          <span class="badge badge-ok mono" id="lab-vo2-badge">--</span>
-        </div>
+        <div id="lab-vo2-read"></div>
         <div class="hc-perm-host" data-hc-perm="vo2max"></div>
-        <div id="lab-vo2-scale"></div>
-        <div class="lab-kpi-grid lab-kpi-3 mt-12" id="lab-vo2-kpis"></div>
-        <div class="chart-wrap mt-12" style="height:190px;">
-          <canvas id="labVo2Chart"></canvas>
+        <div class="mp-card">
+          <div class="mp-head"><h3>Son 30 gün</h3></div>
+          <div class="chart-wrap"><canvas id="labVo2Chart" role="img" aria-label="Son 30 günün VO₂ Maks çizgisi"></canvas></div>
+          <p class="mp-note">Saat aynı tahmini sonraki günlere taşıyabilir.</p>
         </div>
+        <div class="mp-card" id="lab-vo2-scale"></div>
+        <div class="mp-card mp-rows" id="lab-vo2-kpis"></div>
       </section>
       <section data-measure="endurance" data-title="Dayanıklılık Puanı" hidden>
-        <div class="card-header">
-          <div>
-            <div class="card-sub">Son 14 günün antrenmanları ve spor türlerinin katkısı</div>
-          </div>
-          <span class="badge badge-warn mono" id="lab-endurance-badge">--</span>
+        <div id="lab-endurance-read"></div>
+        <div class="mp-card">
+          <div class="mp-head"><h3>Son 30 gün</h3></div>
+          <div class="chart-wrap"><canvas id="labEnduranceChart" role="img" aria-label="Son 30 günün Dayanıklılık Puanı çizgisi"></canvas></div>
         </div>
-        <div id="lab-endurance-scale"></div>
-        <div class="lab-kpi-grid lab-kpi-3 mt-12" id="lab-endurance-kpis"></div>
-        <div id="lab-endurance-contributors" class="mt-12"></div>
-        <div class="chart-wrap mt-12" style="height:190px;">
-          <canvas id="labEnduranceChart"></canvas>
+        <div class="mp-card" id="lab-endurance-scale"></div>
+        <div class="mp-card">
+          <div class="mp-head"><h3>Spor türlerinin payı</h3></div>
+          <div class="mp-rows" id="lab-endurance-contributors"></div>
+          <p class="mp-note" id="lab-endurance-note"></p>
         </div>
+        <div class="mp-card mp-rows" id="lab-endurance-kpis"></div>
       </section>
       <section data-measure="fitness_age" data-title="Sağlık Yaşı" hidden>
-        <div class="card-header">
-          <div>
-            <div class="card-sub">Gerçek yaş kıyası, ulaşılabilir hedef yaş ve etkileyen faktörler</div>
-          </div>
-          <span class="badge badge-ok mono" id="lab-fitage-badge">--</span>
+        <div id="lab-fitage-read"></div>
+        <div class="mp-card">
+          <div class="mp-head"><h3>Son 30 gün</h3></div>
+          <div class="chart-wrap"><canvas id="labFitAgeChart" role="img" aria-label="Son 30 günün Sağlık Yaşı çizgisi"></canvas></div>
         </div>
-        <div class="lab-kpi-grid lab-kpi-3" id="lab-fitage-trio"></div>
-        <div class="formula-bars mt-12" id="lab-fitage-factors"></div>
-        <div class="chart-wrap mt-12" style="height:185px;">
-          <canvas id="labFitAgeChart"></canvas>
+        <div class="mp-card mp-rows" id="lab-fitage-trio"></div>
+        <div class="mp-card">
+          <div class="mp-head"><h3>Sağlık Yaşını etkileyenler</h3></div>
+          <div class="mp-rows" id="lab-fitage-factors"></div>
         </div>
       </section>
       </div>

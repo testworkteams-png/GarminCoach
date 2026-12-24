@@ -54,6 +54,7 @@ module.exports = async (page, owner) => {
     const flat = ()=>new Promise(done=>{ d.querySelector(".va-wide").addEventListener("close",done); flip(); });
     for (const [key,id] of [["hr_live"],["steps"],["floors"],
       ["vo2","labVo2Chart"],["endurance","labEnduranceChart"],["fitness_age","labFitAgeChart"]]) {
+      const listed = id && bar(key).innerText;
       row(key);
       check(d.open && (id ? chart().canvas.id===id && chart().width>0 : q("#measure-chart").offsetWidth) && d.scrollWidth<=d.clientWidth+1,key+" grafik ve genişlik");
       const values = id && chart().data.datasets[0].data;
@@ -83,12 +84,21 @@ module.exports = async (page, owner) => {
         q('[data-measure-row="pair"]').click();
         check(q("#measure-pair").offsetWidth && q("#measure-pair").dataset.key==="today_live","Kat ve adım yan yana");
       }
-      if (key==="vo2" || key==="endurance" || key==="fitness_age") {
-        check(values.length===30 && d.querySelector("[data-measure]:not([hidden]) .lab-kpi-grid").innerText.trim(),"Kondisyon "+key);
+      if (id) {
+        // v559 — Üç ekran da öbür ölçümlerin düzenindedir: başlıkta değer, altında düzey çizimi, kartlar ve kaynak.
+        const part = d.querySelector("[data-measure]:not([hidden])"), shown = part.innerText+" "+text("rows");
+        check(values.length===30 && values.at(-1)!=null && part.querySelector(".mp-scene").offsetHeight && text("rows").includes("Kaynak"),"Kondisyon "+key);
+        check(part.querySelector(".mp-value").textContent==={vo2:"45 ml/kg/dk",endurance:"5.300 puan",fitness_age:"32 yaş"}[key],"Kondisyon değeri "+part.querySelector(".mp-value").textContent);
+        check(!/\d\.\d{1,2}(?!\d)|NaN|undefined|null/.test(shown),"Virgüllü ondalık "+shown);
+        if (key!=="fitness_age") check(listed.includes(part.querySelector(".mp-status b").textContent),"Liste ve ekran aynı düzeyi söyler "+listed);
       }
-      if (key==="vo2") check(q("#lab-vo2-kpis").innerText.includes("1.60") && q("#lab-vo2-scale .lab-scale-marker"),"Verimlilik ve ölçek");
+      if (key==="vo2") check(q("#lab-vo2-kpis").innerText.includes("1,60 m") && q("#lab-vo2-scale .lab-scale-marker"),"Verimlilik ve ölçek");
       if (key==="endurance") check(q("#lab-endurance-contributors").innerText.includes("Koşu"),"Yük dağılımı");
-      if (key==="fitness_age") check(q("#lab-fitage-factors").innerText.includes("Dinlenik") && values.at(-1)===32,"Yaş ve etkenler");
+      if (key==="fitness_age") {
+        const pulse = [...q("#lab-fitage-factors").children].find(row=>row.innerText.includes("Dinlenik"));
+        const [now,goal] = ["b","small"].map(tag=>parseInt(pulse.querySelector(tag).textContent.replace(/^\D+/,"")));
+        check(pulse.style.getPropertyValue("--share")===Math.round(goal/now*100)+"%" && values.at(-1)===32,"Yaş ve etkenler "+pulse.outerHTML);
+      }
       events.backButton();
       check(!d.open && q("#home-bars-acc-body .home-bar-row").offsetWidth,"Listeye dönüş "+key);
     }
@@ -218,12 +228,12 @@ module.exports = async (page, owner) => {
     renderHomeLiveCockpit(state.biometrics[0]);
     check(closing().includes("Adım verisi yok") && !closing().includes("Hedef"),"Eksik kapanış");
     focusHomeMetric("vo2");
-    check(q("#lab-vo2-kpis").textContent.includes(fmtDateDmy(yesterday.log_date)),"Son VO₂ tarihi");
+    check(q("#lab-vo2-read .mp-read > p").textContent==="Dün" && q("#lab-vo2-read .mp-value").textContent.startsWith("46"),"Son VO₂ tarihi");
     d.close();
     const limits = {intermediate:4500,trained:5000,well_trained:6200,superior:7100};
     const telemetry = state.biometrics[0].raw_payload.telemetry_extra;
     focusHomeMetric("endurance");
-    check(q("#lab-endurance-contributors").textContent.includes("tahmin"),"Türetilen katkı");
+    check(q("#lab-endurance-note").textContent.includes("tahmin"),"Türetilen katkı");
     telemetry.endurance_detail={limits,contributors:[{label:"Bisiklet",pct:100}]};
     renderMeasureDetail();
     check(q("#lab-endurance-scale").textContent.includes("Cihaz eşikleri") && q("#lab-endurance-contributors").textContent.includes("Bisiklet"),"Cihaz eşikleri ve katkı");
@@ -235,7 +245,7 @@ module.exports = async (page, owner) => {
     d.close();
     delete state.settings.birth_year;
     focusHomeMetric("fitness_age");
-    check(q("#lab-fitage-trio").textContent.includes("Doğum tarihini ekle") && !d.innerText.includes("NaN"),"Eksik yaş");
+    check(q("#lab-fitage-read").textContent.includes("doğum tarihini ekle") && !d.innerText.includes("NaN"),"Eksik yaş");
     d.close();
     state.biometrics.splice(1,1);
     const extra = state.biometrics[0].raw_payload.telemetry_extra;

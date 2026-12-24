@@ -623,6 +623,11 @@ window.VitalArcFresh = (() => {
   }
   const statsHtml = list => list.length ? `<div class="mp-card ${list.length>1 ? "mp-stats" : "mp-rows"}">${list.map(([label,value,note])=>
     `<div><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ""}</div>`).join("")}</div>` : "";
+  // Gün seçimi olmayan ekranların başlığı (Tansiyon, EKG, VO₂ Maks, Dayanıklılık, Sağlık Yaşı). value ve status HTML'dir, kaçışı çağıran yapar.
+  const readHtml = (when,value,side,status,note) => `<div class="mp-read"><p>${escapeHtml(when)}</p><strong class="mp-value">${value}</strong>${
+    side ? `<p class="mp-side">${escapeHtml(side[0])}<b>${escapeHtml(side[1])}</b></p>` : ""}
+      <p class="mp-status">${status}</p>${note ? `<p class="mp-status">${escapeHtml(note)}</p>` : ""}</div>`;
+  const sceneHtml = (kind,value) => `<div class="mp-scene">${scene(kind,value)}</div>`;
 
   // Seçili günün kalan ölçümleri. Plus ayrıntısında yazan değer Plus üyeye burada yinelenmez.
   function dayFacts(k,r) {
@@ -857,8 +862,8 @@ window.VitalArcFresh = (() => {
     const key = (text,cls,fill="var(--mx)") => `<span><i class="${cls}" style="background:${fill}"></i>${text}</span>`;
     legend.innerHTML = !draw.querySelector(".mp-grid") ? "" : [
       ...(k==="sleep" ? [key("Derin","","var(--sl-deep)"),key("REM","","var(--sl-rem)"),key("Hafif","","var(--sl-light)")] : []),
-      ...(k==="bb" || k==="hr_live" ? [key("Gün aralığı","mp-area"),key(k==="bb" ? "Son değer" : "Dinlenik nabız","")] : []),
-      ...(k==="resp_spo2" ? [key("En düşük – ortalama","mp-area")] : []),
+      ...(k==="bb" || k==="hr_live" ? [key("Gün aralığı","mp-bar"),key(k==="bb" ? "Son değer" : "Dinlenik nabız","")] : []),
+      ...(k==="resp_spo2" ? [key("En düşük – ortalama","mp-bar")] : []),
       ...(band ? [key("Kişisel aralık · "+band.from,"mp-area")] : []),
       ...(goal ? [`<span class="mp-dash">hedef ${k==="sleep" ? sleepDurShort(goal) : measureText(k,goal)}</span>`] : [])
     ].join("");
@@ -893,9 +898,9 @@ window.VitalArcFresh = (() => {
     const fill = (p,opacity,tone="currentColor") => `<path d="M0 ${LOW}L${p.join("L")}L${p.at(-1).split(" ")[0]} ${LOW}Z" fill="${tone}" fill-opacity="${at(opacity*10)/10}" stroke="none"/>`;
     const dot = (x,y,width,opacity=1) => `<path class="mp-dot" d="M${at(x*W)} ${at(y)}h.01" stroke-opacity="${opacity}" stroke-width="${width}"/>`;
     const draw = {
-      // Ay uyku süresi kadar yol alır, çentik hedeftir. Tepeler o gecenin hafif, REM ve derin dakikalarıdır.
+      // Ay uyku süresi kadar yol alır, çentik hedeftir, ay üstüne gelince çizilmez. Tepeler o gecenin hafif, REM ve derin dakikalarıdır.
       sleep({min,goal,light,rem,deep}) {
-        const to = p => .05+.9*p, end = to(clamp(.7+1.6*(min-goal)/goal,.1)), arc = x => 128-104*Math.sin(Math.PI*(x-.05)/.9);
+        const to = p => .05+.9*p, end = to(clamp(.7*min/goal,.1)), arc = x => 128-104*Math.sin(Math.PI*(x-.05)/.9);
         const hill = (height,shift,f,opacity,tone) => height ? fill(points(x=>{
           const rest = 1-ease(x,end-.13,end+.02);
           return LOW-rest*(LOW-H+Math.min(height,118)*(.62+.38*Math.sin(x*f+shift))*ease(x,-.06,.1));
@@ -903,7 +908,7 @@ window.VitalArcFresh = (() => {
         const x = at(to(.7)*W), y = arc(to(.7));
         return hill(light*.33,.4,9,.2,"var(--sl-light)")+hill(rem*.62,2.2,12,.26,"var(--sl-rem)")+hill(deep*.6,4.1,15,.34,"var(--sl-deep)")
           +line(points(arc,48,.05,.95),.16,1.5)+line(points(arc,48,.05,end),.55)
-          +`<path class="mp-dot" d="M${x-4} ${at(y+10)}L${x+4} ${at(y-10)}" stroke="var(--sea-ink)" stroke-opacity=".75" stroke-width="1.8"/>`
+          +(Math.abs(end*W-x)<15 ? "" : `<path class="mp-dot" d="M${x-4} ${at(y+10)}L${x+4} ${at(y-10)}" stroke="var(--sea-ink)" stroke-opacity=".75" stroke-width="1.8"/>`)
           +dot(end,arc(end),30,.14)+dot(end,arc(end),13,.95);
       },
       // Vuruşlar nabız hızlandıkça sıklaşır. Gün içi ekranında soldan sağa günün en düşüğünden en yükseğine çıkar.
@@ -971,12 +976,6 @@ window.VitalArcFresh = (() => {
     if (k==="today_live" || k==="floors") return scene("path",{p:v/dayGoal(k,r,date)});
     const own = measureBand("resp",[],sheet.dataset.end);
     return scene("breath",{rate:graphValue("resp",r),spo2:graphValue("resp_spo2",r),ref:own ? [own.lo,own.hi] : undefined});
-  }
-  // Günlük grafiği olmayan ölçümler (VO₂ Maks, dayanıklılık, Sağlık Yaşı): değerin kendi ölçeğindeki yeri. Kilitli ekranda değer gibi çizim de yoktur.
-  function showLevel(v,lo,hi) {
-    const off = v==null || !VitalArcPlan.can("biometrics_lab");
-    part("scene").hidden = off;
-    part("scene").innerHTML = off ? "" : scene("level",{p:(v-lo)/(hi-lo)});
   }
 
   function startMeasure(key,date) {
@@ -1189,5 +1188,5 @@ window.VitalArcFresh = (() => {
       if (!isTestHost()) window.location.replace("/beta/");
     }
   });
-  return { authenticate, reset, active, startMeasure, drawMeasure, showLevel, scene, dayName, statsHtml, plotPair, preference, week, trend, shape, icon, value, renderAccount, finishNameEdit, genderSkipped, syncContext, isBeta: isBetaPath };
+  return { authenticate, reset, active, startMeasure, drawMeasure, dayName, statsHtml, readHtml, sceneHtml, measureSource, plotPair, preference, week, trend, shape, icon, value, renderAccount, finishNameEdit, genderSkipped, syncContext, isBeta: isBetaPath };
 })();

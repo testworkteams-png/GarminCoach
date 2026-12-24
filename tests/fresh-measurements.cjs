@@ -36,6 +36,7 @@ module.exports = async function (page) {
       for (const [key,detail] of [["sleep","REM"],["today_live","Aktif"],["bb","Neye harcandı?"],["stress","gece"],["resp_spo2","En düşük"]]) {
         state.settings.home_layout = {...layout,ufuk_rings:["bb","stress"].includes(key)?["sleep","hrv"]:["bb","stress"],ufuk_vitals:[key,"hr","hrv","resp_spo2","today_live"]};
         renderDashboard();
+        if (key==="sleep") check(q('[data-vital="sleep"]').textContent.includes("Puan 82 · dünden 20 dk az"),"Uyku kutucuğu "+q('[data-vital="sleep"]').textContent);
         q('[data-vital="'+key+'"]').click();
         check(sheet.open && sheet.dataset.key===key && sheet.textContent.includes(detail),key+" ayrıntısı");
         if (key==="bb") {
@@ -207,8 +208,8 @@ module.exports = async function (page) {
     const previous = state.biometrics, settings = state.settings, today = getIstanbulTodayIso(), goals = getUserGoals();
     const sheet = q("#measure-detail"), scene = q("#measure-scene");
     // Ana çizgi: ilk yüksek tepenin yeri, yükseklik farkı ve ortalaması (y aşağı doğru büyür).
-    const shape = ()=>{
-      const y = [...scene.querySelectorAll("path:not(.mp-dot)")].at(-1).getAttribute("d").slice(1).split("L").map(p=>Number(p.split(" ")[1]));
+    const shape = (el = scene)=>{
+      const y = [...el.querySelectorAll("path:not(.mp-dot)")].at(-1).getAttribute("d").slice(1).split("L").map(p=>Number(p.split(" ")[1]));
       const top = Math.min(...y), low = Math.max(...y);
       return {first:y.findIndex((v,i)=>v<(top+low)/2 && v<=y[i+1]),range:low-top,mean:y.reduce((a,b)=>a+b)/y.length};
     };
@@ -235,7 +236,11 @@ module.exports = async function (page) {
         pick(4);
         const high = part ? shape()[part] : dots();
         if (part) check(sign*(high-low)>0,key+" çizimi "+low+" / "+high);
-        else if (key==="sleep") check(low.at(-1)<low[0] && high.at(-1)>high[0]+4,"Ay kısa gecede çentiğin gerisinde, uzun gecede ilerisinde "+[low,high]);
+        else if (key==="sleep") {
+          check(low.at(-1)<low[0] && high.at(-1)>high[0]+4,"Ay kısa gecede çentiğin gerisinde, uzun gecede ilerisinde "+[low,high]);
+          pick(6);
+          check(dots().length===2,"Ay tam hedefteyken çentik çizilmez "+dots());
+        }
         else check(Math.abs(low[0]-384*.3)<1 && Math.abs(high[0]-384*.7)<1,key+" yolu hedefin payı kadar "+[low,high]);
         check(!scene.innerHTML.includes("NaN") && top()===at && scene.offsetHeight,key+" çizim yeri");
         pick(3);
@@ -244,7 +249,7 @@ module.exports = async function (page) {
         check(scene.hidden===!q("#measure-pair").hidden,key+" karşılaştırmada çizim");
         sheet.close();
       }
-      check(getComputedStyle(sheet).backgroundImage.startsWith("radial-gradient") && getComputedStyle(sheet).backgroundImage===getComputedStyle(q("#measure-detail .measure-head")).backgroundImage,"Işıma başlıkta kesilmez");
+      check(getComputedStyle(sheet).backgroundImage.includes("radial-gradient") && getComputedStyle(sheet).backgroundImage===getComputedStyle(q("#measure-detail .measure-head")).backgroundImage,"Işıma başlıkta kesilmez");
       // Yan ölçümü ya da evresi olmayan gün de çizilir.
       Object.assign(state.biometrics[0],{deep_sleep_seconds:null,rem_sleep_seconds:null,light_sleep_seconds:null,spo2_avg:null});
       Object.assign(state.biometrics[2],{sleep_respiration_avg:null});
@@ -254,22 +259,32 @@ module.exports = async function (page) {
         sheet.close();
       }
       // Günlük grafiği olmayan ölçümler kendi ölçeğindeki yeri gösterir; önceki ölçümün çizimi kalmaz.
-      openMeasureDetail("vo2");
-      check(Math.abs(shape().mean-(140-122*19/37))<3 && scene.offsetHeight,"VO₂ düzeyi "+shape().mean);
-      openMeasureDetail("trend");
-      check(!scene.offsetHeight,"Trend ekranında çizim yok");
+      const level = name=>q(`#lab-${name}-read .mp-scene`), source = q("#measure-rows"), rows = state.biometrics;
+      // Kayıt gelmeden açılış ve çıkış ekranları boşaltır; kayıt gelince üç ekran da eksiksiz çizilir.
+      state.biometrics = [];
+      renderDashboard();
+      state.biometrics = rows.map((r,i)=>({...r,endurance_score:i ? 6000 : 6100}));
       openMeasureDetail("endurance");
-      check(!scene.offsetHeight,"Kayıtsız dayanıklılık");
+      check(level("endurance").offsetHeight && q("#labEnduranceChart").offsetHeight,"Boşaltılan ekran yeniden çizilir");
+      state.biometrics = rows;
+      openMeasureDetail("vo2");
+      check(Math.abs(shape(level("vo2")).mean-(140-122*19/37))<3 && level("vo2").offsetHeight && !scene.offsetHeight,"VO₂ düzeyi "+shape(level("vo2")).mean);
+      openMeasureDetail("trend");
+      check(!scene.offsetHeight && !source.offsetHeight,"Trend ekranında çizim ve kaynak yok");
+      openMeasureDetail("endurance");
+      check(q("#lab-endurance-read").innerText==="Ölçüm bulunamadı." && !source.offsetHeight && !q("#labEnduranceChart").offsetHeight && !q("#lab-endurance-scale").offsetHeight,"Kayıtsız dayanıklılık");
       state.biometrics[0].fitness_age = 35;
       state.settings = {...settings,birth_year:null};
       openMeasureDetail("fitness_age");
-      check(!scene.offsetHeight,"Doğum yılı yokken Sağlık Yaşı");
+      check(!level("fitage") && q("#lab-fitage-read .mp-value").textContent==="35 yaş","Doğum yılı yokken Sağlık Yaşı");
       state.settings = {...settings,birth_year:new Date().getFullYear()-40};
       openMeasureDetail("fitness_age");
-      check(Math.abs(shape().mean-(140-122*.75))<3,"Sağlık Yaşı gerçek yaştan genç");
+      check(Math.abs(shape(level("fitage")).mean-(140-122*.75))<3,"Sağlık Yaşı gerçek yaştan genç");
+      openMeasureDetail("hrv");
+      check(["period","read","scene","chart","rows"].every(id=>q("#measure-"+id).offsetHeight) && source.querySelector("[data-measure-row]"),"Sağlık Yaşı'ndan sonra HRV eksiksiz");
       VitalArcPlan.initForUser({plan_tier:"free"},{userId:"free"});
       openMeasureDetail("vo2");
-      check(!scene.offsetHeight,"Kilitli ekranda çizim yok");
+      check(q("#measure-content .plan-lock-overlay").offsetHeight && !q("#lab-vo2-read").offsetHeight && !scene.offsetHeight && !source.offsetHeight,"Kilitli ekranda değer, çizim ve kaynak yok");
       sheet.close();
       VitalArcPlan.initForUser({plan_tier:"pro"},state.auth);
       // Hedefini 0 bildiren cihazda varsayılan 10 kat kullanılır.
@@ -297,6 +312,29 @@ module.exports = async function (page) {
       state.biometrics = previous;
       state.settings = settings;
       VitalArcPlan.resetSession();
+    }
+  });
+  // v559 — APK'da alt sistem çubuğu, tam ekran ölçüm açıkken sayfa zemininin rengindedir; her kapanışta alt menünün rengine döner.
+  await page.evaluate(async ()=>{
+    const bridge = window.VitalArcApp, calls = [], check = (ok,msg)=>{ if (!ok) throw Error(msg+" "+calls.at(-1)); };
+    const settled = ()=>new Promise(done=>setTimeout(done));
+    window.VitalArcApp = {setSystemBars:(...colors)=>calls.push(colors)};
+    try {
+      GarminThemeEngine.applyCurrentTheme();
+      const [page,menu] = calls.at(-1);
+      check(page!==menu,"Zemin ve alt menü ayrı renkte");
+      for (const [open,id] of [[()=>openMeasureDetail("sleep"),"#measure-detail"],[()=>openMeasureDetail("bp"),"#cardio-detail"]]) {
+        open();
+        await settled();
+        check(calls.at(-1)[1]===page,id+" açıkken alt çubuk");
+        GarminThemeEngine.applyCurrentTheme();
+        check(calls.at(-1)[1]===page,id+" açıkken tema yenilenince alt çubuk");
+        document.querySelector(id).close();
+        await settled();
+        check(calls.at(-1)[1]===menu,id+" kapanınca alt çubuk");
+      }
+    } finally {
+      window.VitalArcApp = bridge;
     }
   });
   // Saydamlık azaltılmışsa ışıma ve çizim kapanır.
@@ -327,6 +365,10 @@ module.exports = async function (page) {
       check(Math.abs(r.left-(innerWidth-r.right))<1 && sheet.scrollWidth<=sheet.clientWidth,"Pencere ortada");
       check(stages.length>2 && stages.every(el=>el.offsetHeight<24),"Evre adları tek satırda");
       check(Math.abs(scene.offsetHeight-21-strip)<=1,"Çizim yüksekliği "+scene.offsetHeight);
+      state.biometrics.push({log_date:shiftIsoDate(getIstanbulTodayIso(),-1),sleep_seconds:45600,raw_payload:{}});
+      sheet.querySelector('[data-period="7"]').click();
+      const spans = [...sheet.querySelectorAll(".mp-stats b")];
+      check(spans.some(b=>b.textContent==="12 sa 40 dk") && spans.every(b=>b.offsetHeight<27) && sheet.scrollWidth<=sheet.clientWidth,"Uzun süre tek satırda "+spans.map(b=>b.textContent+" "+b.offsetHeight));
       sheet.close();
       state.biometrics = previous;
     },strip);
