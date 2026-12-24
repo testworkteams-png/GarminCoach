@@ -322,6 +322,7 @@ html[data-family="fresh"] #tab-archive label.fm-card { display: block; }
 /* v561 — Sekmeli pencerenin boyu sabittir: içerik kısalıp uzayınca sekmeler parmağın altından kaymaz. */
 #fh-detail:has(> .fh-tabs) { height: 91dvh; }
 #fh-detail .fh-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+#fh-detail > button + .fh-tabs { margin-top: 8px; }
 #fh-detail .fh-tabs button { flex: auto; text-align: center; font-size: .875rem; padding-inline: 8px; }
 #fh-detail [aria-pressed="true"], #fh-detail header button, .fr-item {
   color: var(--sea-accent); background: var(--sea-mint);

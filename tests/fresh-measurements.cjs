@@ -314,7 +314,7 @@ module.exports = async function (page) {
       VitalArcPlan.resetSession();
     }
   });
-  // v559 — APK'da alt sistem çubuğu, tam ekran ölçüm açıkken sayfa zemininin rengindedir; her kapanışta alt menünün rengine döner.
+  // v559 — APK'da alt sistem çubuğu, alt menüyü örten pencere açıkken sayfa zemininin rengindedir; her kapanışta alt menünün rengine döner.
   await page.evaluate(async ()=>{
     const bridge = window.VitalArcApp, calls = [], check = (ok,msg)=>{ if (!ok) throw Error(msg+" "+calls.at(-1)); };
     const settled = ()=>new Promise(done=>setTimeout(done));
@@ -323,7 +323,8 @@ module.exports = async function (page) {
       GarminThemeEngine.applyCurrentTheme();
       const [page,menu] = calls.at(-1);
       check(page!==menu,"Zemin ve alt menü ayrı renkte");
-      for (const [open,id] of [[()=>openMeasureDetail("sleep"),"#measure-detail"],[()=>openMeasureDetail("bp"),"#cardio-detail"]]) {
+      for (const [open,id] of [[()=>openMeasureDetail("sleep"),"#measure-detail"],[()=>openMeasureDetail("bp"),"#cardio-detail"],
+        [()=>VitalArcHealthDetail.open("body"),"#fh-detail"],...["#fs-dialog","#fr-list"].map(id=>[()=>document.querySelector(id).showModal(),id])]) {
         open();
         await settled();
         check(calls.at(-1)[1]===page,id+" açıkken alt çubuk");

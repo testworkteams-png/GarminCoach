@@ -431,6 +431,35 @@ module.exports = async page => {
     }
     dialog.close();
   });
+  // v562 — Pencerelerde tarih gün.ay.yıl yazılır, düğme ham günü taşır. Tahlil farkı işaretli, birimi ayrıdır. Dönem çubuğu üstündeki düğmeye yapışmaz.
+  await page.evaluate(()=>{
+    const dialog=document.querySelector("#fh-detail"), today=getIstanbulTodayIso();
+    const check=(ok,msg)=>{ if (!ok) throw Error("Pencere yazısı · "+msg); };
+    const saved=[GarminLabs.getSeries,GarminMeds.loaded,GarminMeds.historyForDate,state.biometrics];
+    const show=(k,i)=>{ VitalArcHealthDetail.open(k); dialog.querySelector(`[data-fh="tab:${i}"]`)?.click(); return dialog.textContent; };
+    const point=(date,value,report_id)=>({date,value,unit:"br",report_id});
+    GarminLabs.getSeries=()=>[{name:"Örnek",points:[point("2025-02-03",5,1),point("2025-03-04",2.5,2),point("2025-04-05",4,3),point("2025-05-06",4,4)]}];
+    GarminMeds.loaded=()=>true;
+    GarminMeds.historyForDate=()=>[{id:"a",slot:"09:00",name:"Örnek",dose:"1",taken:true}];
+    state.biometrics=Array.from({length:12},(_,i)=>({log_date:shiftIsoDate(today,-i),sleep_seconds:25200,steps:5200+i,raw_payload:{}}));
+    try {
+      for (const [k,i,day] of [["rhythm",0,shiftIsoDate(today,-1)],["findings",0,shiftIsoDate(today,-1)],["meds",0,today],["meds",2,shiftIsoDate(today,-6)],["labs",0,"2025-05-06"],["labs",1,"2025-02-03"]]) {
+        const text=show(k,i);
+        check(text.includes(fmtDateDmy(day)) && !/\d{4}-\d\d-\d\d/.test(text),k+" "+i+" tarih");
+      }
+      const deltas=[...dialog.querySelectorAll(".fh-row")].filter(r=>r.firstChild.textContent==="Fark").map(r=>r.lastChild.textContent);
+      check(deltas.join(" | ")==="Değişim yok | +1,5 br | −2,5 br","fark "+deltas);
+      show("meds",2);
+      check(dialog.querySelector('[data-fh^="medDay:"]').dataset.fh==="medDay:"+today,"ilaç günü");
+      show("body",1);
+      const [,range,source]=[...dialog.querySelectorAll(".fh-tabs")].map(b=>b.getBoundingClientRect());
+      const button=[...dialog.querySelectorAll(":scope > button")].at(-1).getBoundingClientRect();
+      check(range.top-button.bottom===source.top-range.bottom,"dönem çubuğunun boşluğu "+(range.top-button.bottom));
+    } finally {
+      [GarminLabs.getSeries,GarminMeds.loaded,GarminMeds.historyForDate,state.biometrics]=saved;
+      dialog.close();
+    }
+  });
   await page.evaluate(async()=>{
     const check=(ok,msg)=>{ if(!ok) throw Error("Ufuk döngü · "+msg); };
     const savedSettings=state.settings;
