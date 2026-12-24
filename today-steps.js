@@ -168,11 +168,12 @@
     let alt = "";
     let target = goal;
     let partial = false;
-    if (goal && !done && hour >= 22) {
-      if (min > 0) {
-        partial = true;
-        why = `Kısmen tamamlandı${min > manualMin ? " · haftalık hedefe katkı" : ""}`;
-      }
+    // v576 — Gece (22:00'den sabah raporuna, en geç 06:00'ya kadar) antrenman önerilmez. Hedefin kendisi, sayım ve günün kaydı değişmez.
+    const night = hour >= 22 || (hour < 6 && !D.briefed);
+    if (goal && !done && night) {
+      partial = min > 0;
+      title = partial ? `${min} dk hareket ettin` : "Dinlen";
+      why = partial ? `Kısmen tamamlandı${min > manualMin ? " · haftalık hedefe katkı" : ""}` : "Yeni hedefin sabah hazır olur";
     } else if (goal && !done && hour >= 18) {
       // v277 — akşam yalnız küçük seçeneğin kalanı istenir
       target = small;
@@ -184,16 +185,16 @@
       if (small < goal) alt = `Vaktin yoksa ${small} dk${plan.walk ? "" : " yürüyüş"} yeter`;
       if (bw) alt = [alt, `${alt ? "en" : "En"} uygun saat ${bw.hour}`].filter(Boolean).join(" · ");
     }
-    // Dinlen bir görev değil bilgidir: sayıma girmez, kapalı kartta bekleyen iş varsa arkada kalır.
-    const info = !goal && !done;
+    // Dinlen bir görev değil bilgidir: kapalı kartta bekleyen iş varsa arkada kalır. Dinlenme günü sayıma girmez, gece yapılmamış hedef girer.
+    const info = !done && (!goal || (night && !partial));
     return {
-      id: "train", title, why, alt, done, partial, auto: true, goal, min, info,
+      id: "train", title, why, alt, done, partial, auto: true, goal, min, info, night,
       src: manualMin > 0 && manualMin >= min ? "ELLE" : (document.getElementById("mobile-watch-pill")?.textContent || "").trim(),
       prog: goal && min > 0 ? { min, goal: target } : null,
       easy: !goal || (D.readiness != null && D.readiness < 70), // v570 — hafif gün: öteki öneriler de yüklenme önermez
       open: rest ? rest.open : !goal ? "readiness" : "train",
       add: !done && !rest,
-      rank: info ? 4 : 1,
+      rank: info || night ? 4 : 1,
     };
   }
 
@@ -378,7 +379,7 @@
       card.classList.add("hidden");
       return;
     }
-    const total = steps.filter((s) => !s.info).length;
+    const total = steps.filter((s) => !s.info || s.goal).length;
     const doneN = steps.reduce((t, s) => t + (s.done ? 1 : s.partial ? 0.5 : 0), 0); // v277 — kısmen = yarım
     card.classList.remove("hidden");
     card.classList.remove("is-compact");
@@ -600,7 +601,7 @@
 
   window.VitalArcTodaySteps = {
     render,
-    // v564 — günün hedefi, Antrenman › Özet'teki "Bugün" satırı için ({ title, why, goal, min, done, easy })
+    // v564 — günün hedefi, Antrenman › Özet'teki "Bugün" satırı için ({ title, why, goal, min, done, easy, night })
     goal: () => {
       const D = window.getTodayStepsData?.() || {};
       return D.today ? trainStep(D) : null;

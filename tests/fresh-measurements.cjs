@@ -422,10 +422,18 @@ module.exports = async function (page) {
       VitalArcPlan.resetSession();
     }
   });
+  // Öneriler gece değişir (v576), sonraki iki bölüm sabit saatle sınanır. setHour() gerçek saate döner.
+  await page.evaluate(()=>{
+    const RealDate = Date, day = getIstanbulTodayIso();
+    window.setHour = t=>{
+      const ms = t && RealDate.parse(day+"T"+t+":00+03:00");
+      window.Date = t ? class extends RealDate { constructor(...a) { super(...(a.length ? a : [ms])); } static now() { return ms; } } : RealDate;
+    };
+  });
   // v570 — Öneriler tek ağızdan: Bugün'deki satır, ölçüm ekranı, Bulgu kartı ve Sağlık özeti günün planıyla ve tek yatış saatiyle konuşur.
   await page.evaluate(()=>{
     const q = s=>document.querySelector(s), check = (ok,msg)=>{ if (!ok) throw Error("v570 "+msg); };
-    const {biometrics,settings,activities} = state, data = getTodayStepsData, logs = VitalArcCardio.getBpLogs, clock = getIstanbulClockStr, today = getIstanbulTodayIso(), sheet = q("#measure-detail");
+    const {biometrics,settings,activities} = state, data = getTodayStepsData, logs = VitalArcCardio.getBpLogs, today = getIstanbulTodayIso(), sheet = q("#measure-detail");
     const text = el=>el.innerText.replace(/\s+/g," ").trim(), line = ()=>q("#home-vitals-opp").hidden ? "" : text(q("#home-vitals-opp"));
     const card = (key,date)=>{ if (sheet.open) sheet.close(); openMeasureDetail(key,date); return q("#measure-today").offsetHeight ? text(q("#measure-today")) : ""; };
     // Bugün dışında her üçüncü gece kısa ve geç; o sabahın HRV'si düşük, nabzı ve tansiyonu yüksek, önceki gün az adım ve antrenman var.
@@ -444,6 +452,7 @@ module.exports = async function (page) {
     const good = {good:1,sleep_score:85,rhr:57,hrv_nightly_avg:61}, light = {readiness:60}, rest = {radar:{score:60,level:"Dikkat"}};
     const findings = ()=>{ const {buildCtx,relTemplates,devFindings} = VitalArcFinding._test, ctx = buildCtx(state); return [...relTemplates(ctx).out,...devFindings(ctx)]; };
     const hours = s=>s.match(/\d\d:\d\d/g) || [];
+    setHour("17:00");
     try {
       VitalArcPlan.initForUser({plan_tier:"pro"},state.auth);
       state.settings = {...settings,base_hrv_min:50,base_hrv_max:70,goals:{sleep_target_hours:8}};
@@ -469,13 +478,15 @@ module.exports = async function (page) {
       state.biometrics.forEach((r,i)=>{ r.log_date = shiftIsoDate(today,-i-1); });
       renderDashboard();
       check(!line().includes("Enerjin düşük") && !card("bb"),"dünkü enerji "+line());
-      // Dinlenme gününde Bugün satırı da Adım ekranı da yürüyüş önermez. Saat 10'dan önce adıma yorum yapılmaz, o yüzden saat sabit.
-      window.getIstanbulClockStr = ()=>"17:00";
-      for (const [plan,want] of [[{},true],[rest,false]]) {
+      // Dinlenme gününde Bugün satırı da Adım ekranı da yürüyüş önermez. Gece (v576) antrenman yapılmış olsa da önerilmez.
+      for (const [t,plan,want] of [["17:00",{},true],["17:00",rest,false],["23:00",{},false],["23:00",{activityMinToday:60,activityToday:true},false]]) {
+        setHour(t);
         show({row:{...good,steps:900},plan});
-        check(line().includes("kısa bir yürüyüş")===want && card("today_live").startsWith("Bugün Dinlen")===!want,"az adım "+line()+" | "+card("today_live"));
+        check(line().includes("kısa bir yürüyüş")===want && card("today_live").startsWith("Bugün Dinlen")===(plan===rest),t+" az adım "+line()+" | "+card("today_live"));
       }
-      window.getIstanbulClockStr = clock;
+      show({row:{...good}});
+      for (const key of ["hrv","hr","bb"]) check(card(key)==="Bugün Dinlen Yeni hedefin sabah hazır olur",key+" gece "+card(key));
+      setHour("17:00");
       // Nabız ve HRV satırı planla aynı yönde: hafif günde ve dinlenme gününde yüklenme önermez.
       for (const row of [{rhr:72},{hrv_nightly_avg:28}]) for (const [plan,want] of [[{},/zorlanırsan tempoyu düşür/],[light,/hafif/],[rest,/hafif/]]) {
         show({row:{...good,...row},plan});
@@ -519,7 +530,7 @@ module.exports = async function (page) {
       }
     } finally {
       if (sheet.open) sheet.close();
-      window.getIstanbulClockStr = clock;
+      setHour();
       window.getTodayStepsData = data;
       VitalArcCardio.getBpLogs = logs;
       localStorage.removeItem("va_plan:"+(state.auth.userId || "anon"));
@@ -543,6 +554,7 @@ module.exports = async function (page) {
       renderDashboard();
       return VitalArcTodaySteps.goal();
     };
+    setHour("17:00");
     try {
       state.activities = [];
       localStorage.removeItem("va_plan:"+(state.auth.userId || "anon"));
@@ -587,6 +599,7 @@ module.exports = async function (page) {
       switchWorkoutSubTab("overview");
       check(/Bugün\s*Dinlen\s*Kritik sağlık uyarısı var/.test(q("#fs-workouts").textContent),"Antrenman "+q("#fs-workouts").textContent.slice(0,200));
     } finally {
+      setHour();
       if (sheet.open) sheet.close();
       drawer.classList.add("hidden");
       Object.assign(state,{biometrics,settings,activities});

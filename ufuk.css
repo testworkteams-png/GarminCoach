@@ -1010,7 +1010,7 @@ html[data-ufuk] #home-today-steps:not(.plan-open) .ufuk-ts-head ~ .plan-sleep { 
 html[data-ufuk] #home-today-steps .plan-sec { padding:10px 0 0; font:600 .76rem/1.3 var(--font-display); color:var(--sea-muted); }
 html[data-ufuk] #home-today-steps .plan-sec + .ts-step { border-top:0; }
 html[data-ufuk] #home-today-steps .ts-dose.is-later .ts-dose-name { color:var(--sea-muted); }
-html[data-ufuk] #home-today-steps:not(.plan-open) .ts-step:not(.is-done) .ts-body::before {
+html[data-ufuk] #home-today-steps:not(.plan-open) .ts-step:not(.is-done,.is-partial) .ts-body::before {
   content:"Sırada"; color:var(--sea-accent); font-size:.79rem; font-weight:600;
 }
 html[data-ufuk] #home-today-steps .plan-tools { border-top:1px solid var(--sea-line); margin-top:5px; }

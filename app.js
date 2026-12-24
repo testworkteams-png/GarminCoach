@@ -2130,7 +2130,7 @@ function renderHomeLiveCockpit(latest) {
       bb: weak("bb", bbNum, latest),
       stress: weak("stress", stressVal, latest),
       resp_spo2: weak("resp_spo2", spo2Val, nightRec),
-      today_live: plan?.goal === 0 ? null : "Hedefin gerisindesin; kısa bir yürüyüş açığı kapatır.", // dinlenme gününde yürüyüş önerilmez
+      today_live: plan?.goal === 0 || plan?.night ? null : "Hedefin gerisindesin; kısa bir yürüyüş açığı kapatır.", // dinlenme gününde ve gece yürüyüş önerilmez
     };
     const oppEl = document.getElementById("home-vitals-opp");
     if (oppEl) {

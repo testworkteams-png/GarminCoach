@@ -5,11 +5,17 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Canlı web v575, sahip betası v575, Android v1.0.77 (sahip telefonunda 1.0.79-beta)** · 24 Aralık 2026. Uzak `main` ve `staging` `9c6f946`. Geri dönüş etiketleri: `live-v542-before-v575` → `bdf5fbd` (yalnız bu Mac'te), `live-v540-before-v542` → `ca31351` (yalnız bu Mac'te), `live-v537-before-v540` → `fa80015` (yalnız bu Mac'te), `live-v486-before-v537` → `faa8f03` (yalnız bu Mac'te), `web-v485-before-v486` → `bec827d`, `web-v484-before-v485` → `8b93f98`, `web-v483-before-v484` → `2712799`, `web-v482-before-v483` → `f35c5f6`, `web-v474-before-v482` → `fa43744` (uzakta da var); `web-v473-before-v474` → `6c1a8cf`, `web-v466-before-v473` → `0aadb1d`. Ufuk tek görünüm; Profesyonel görünüm kaldırıldı. Canlı SQL `20261222000001` (rövanş düzeltmesi); garmin-coach-engine v153 (Edge `51653579516`); ai-insights-engine v44 (Edge `51656635819`). 22 Aralık geçişi iptal edildi.
+- **Canlı web v575, sahip betası v575, yerelde v576, Android v1.0.77 (sahip telefonunda 1.0.79-beta)** · 24 Aralık 2026. Uzak `main` ve `staging` `9c6f946`. Geri dönüş etiketleri: `live-v542-before-v575` → `bdf5fbd` (yalnız bu Mac'te), `live-v540-before-v542` → `ca31351` (yalnız bu Mac'te), `live-v537-before-v540` → `fa80015` (yalnız bu Mac'te), `live-v486-before-v537` → `faa8f03` (yalnız bu Mac'te), `web-v485-before-v486` → `bec827d`, `web-v484-before-v485` → `8b93f98`, `web-v483-before-v484` → `2712799`, `web-v482-before-v483` → `f35c5f6`, `web-v474-before-v482` → `fa43744` (uzakta da var); `web-v473-before-v474` → `6c1a8cf`, `web-v466-before-v473` → `0aadb1d`. Ufuk tek görünüm; Profesyonel görünüm kaldırıldı. Canlı SQL `20261222000001` (rövanş düzeltmesi); garmin-coach-engine v153 (Edge `51653579516`); ai-insights-engine v44 (Edge `51656635819`). 22 Aralık geçişi iptal edildi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı) · **Test kanalı (Beta):** `https://vitalarc.alidincerozdemir.com/beta/` (`staging` dalı, yalnız sahip hesabı; `Deploy VitalArc Pages` workflow)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel v576 (24 Aralık; canlı ve beta v575, henüz gönderilmedi) · Gece antrenman önerilmiyor** — yalnız web. SQL, Edge ve APK gerekmez.
+  - **Sorun:** hedef yapılmadıysa plan akşam kısa yürüyüşe iniyor, 22:00'den sonra ve gece yarısından sonra yeniden tam antrenman yazıyordu. Aynı öneri HRV, nabız ve enerji ekranlarında, Antrenman › Özet'te hava satırıyla birlikte çıkıyordu. "Bugünün fırsatı" da gece yürüyüş öneriyordu.
+  - **Kural:** `today-steps.js` `trainStep`, `night`. 22:00'den sabah raporu gelene kadar, en geç 06:00'ya kadar "Dinlen · Yeni hedefin sabah hazır olur" yazar. Biraz hareket varsa başlık yapılanı söyler ("5 dk hareket ettin"), v277'nin yarım dairesi ve "Kısmen tamamlandı" yazısı kalır, "Sırada" yazmaz. Bekleyen doz ya da ölçüm öne geçer. Hava satırı ve yürüyüş önerisi gece çıkmaz.
+  - **Değişmeyen:** günün hedefi, sabitlenen plan, sayım (yapılmayan hedef 0/1 kalır) ve `daily_step_outcomes` kaydı.
+  - **Sınandı:** `tests/fresh.cjs`, `tests/fresh-measurements.cjs` ve `tests/fresh-goal.cjs`. 17 bozma denemesinin hepsi yakalandı. Web testleri 00:30, 05:30, 14:00 ve 23:10 saatlerinde geçti. Gerçek saate bağlı iki eski bölüm (v570, v571) artık sabit saatle koşuyor.
+  - **Bekleyen:** betaya gönderilmedi, telefonda görülmedi.
 - **Canlı Edge `ai-insights-engine` v44 (24 Aralık, `main` `9c6f946`; canlı web v575) · YZ özeti antrenman ve yatış saati önermiyor** — `7b1475a`, ayrıntısı aşağıdaki maddede. SQL, web ve APK gerekmedi.
   - **Yayın:** kullanıcının açık onayı ve Mac onayıyla. Edge `51656635819` başarılı, sunucuda v44 doğrulandı. Önceki v43, 17 Aralık'ta `66a73cb` kaydından kurulmuştu. O günden beri ortak dosyalara eklenen koç sohbeti yardımcılarını bu işlev kullanmaz, davranış farkı yalnız YZ özetinde.
   - **İlk kontrol:** 23:00 zamanlayıcısı ve ilk üç istek hatasız (200). Yeni kuralla yazılmış özet henüz görülmedi, günün özetleri kurulumdan önce yazılmıştı.
@@ -24,14 +30,14 @@
   - **Yayın:** kullanıcının açık onayı ve Mac onayıyla. Canlı Pages `51652628542` ve VitalArc Tests `51652628579`, beta Pages `51651138396` ve VitalArc Tests `51651138488` başarılı. Canlıdaki ve betadaki 61 kabuk dosyasının hepsi kayıtla aynı, oturumsuz ilk ve ikinci açılışta hata yok.
   - **Telefon:** sahip telefonu (Garmin, beta kanalı) canlı yayından önce v575'e geçti. Bugün ve Vital Enerji ekranı düzgün, ölçülen düşük enerjide mola önerisi çıkıyor.
   - **Bekleyen:** tahmini enerji gerçek Samsung ya da Fitbit telefonunda görülmedi, ilk deneme canlıda. Üyelerin telefonunda v542'den v575'e geçiş yalnız yerelde denendi.
-  - **Sıradaki adım:** iki sunucu yayını da çıktı (`garmin-coach-engine` v153, `ai-insights-engine` v44). Kalan: aşağıdaki iki web kusuru ve Android hatırlatma değişiklikleri, APK ayrı açık onay ister.
+  - **Sıradaki adım:** iki sunucu yayını da çıktı (`garmin-coach-engine` v153, `ai-insights-engine` v44). Kalan: aşağıdaki web kusuru ve Android hatırlatma değişiklikleri, APK ayrı açık onay ister.
   - **Sorun (v570 ile v573 çakışması):** Samsung ve Fitbit'te tahmini Vital Enerji öğleden sonra "Düşük" olunca ekranın altındaki "Bugün" kartı antrenman yazmayı sürdürüyordu. Tahmin bilerek mola önermediği için `fresh.js` `todayHtml` plana düşüyordu. Sahip hesabı Garmin olduğu için betada görünmez.
   - **Kural:** tahmin düşük ve günün hedefi yapılmamışsa kart çıkmaz. Hedef tamamsa, gün dinlenme günüyse ya da enerji yetiyorsa kart eskisi gibi yazar. Garmin'de ölçülen düşük enerji "Önce kısa bir mola ver" demeyi sürdürür.
   - **Sınandı:** `tests/fresh-energy.cjs` dört durumu denetler, düzeltmeden önceki kodda hata verdi.
   - **v563–v574 birlikte denetlendi:** iki çevrimin satırları yerinde, bu çakışma dışında birbirini bozan değişiklik yok.
   - **Canlı öncesi geçiş denemesi (yerel, gerçek giriş, yayındaki Edge koduyla):** v542'den v574'e geçiş ve v542'ye dönüş üç örnek hesapta çalıştı, oturum korundu. Sekmeler ve ölçüm ekranları yayındaki sunucu koduyla hatasız açıldı.
   - **Güncelleme anı:** yayından sonraki ilk açılış yeni sayfayı v542 betikleriyle çalıştırır. O oturumda Bugün'deki ölçüm kartları dokununca açılmaz ya da boş pencere açar, uygulama kapatılıp açılınca düzelir. Neden: tarayıcı yeni `sw.js` dosyasını 1,5 saniyelik açılış kapısından geç sorabiliyor ya da yeni servis çalışanı eskisi boşalana kadar bekliyor.
-  - **Sonraki sürüme kalan, canlı v542'de de olan iki kusur:** hedef yapılmadıysa plan akşam kısa yürüyüşe iner, 22:00'den sonra yeniden tam antrenman yazar (`today-steps.js` `trainStep`, `hour >= 22`). Doğum yılı girilmemişse Bugün › Tümü listesinde "Gerçek Yaş: NaN" yazar (`app.js`, `fitness_age` satırı).
+  - **Sonraki sürüme kalan, canlı v542'de de olan kusur** (22:00 sonrası antrenman önerisi v576'da düzeldi): doğum yılı girilmemişse Bugün › Tümü listesinde "Gerçek Yaş: NaN" yazar (`app.js`, `fitness_age` satırı).
   - **Bilinen fark (`garmin-coach-engine` v153'ten beri):** sabah raporu gece verisini bekleyip yenileniyor, aynı ekrandaki YZ özeti ise uygulama ilk açıldığında yazılıp o gün aynı kalıyor. Gece verisi geç gelen günde iki metin farklı konuşabilir.
 - **Beta v574 (24 Aralık, `staging` `abf0fa6`; canlı v542) · Sabah raporu yenilenince günün hedefi bir kez baştan belirleniyor** — yalnız web. SQL ve APK gerekmez. Etkisi `garmin-coach-engine` yayınından sonra başlar, o zamana kadar hiçbir şey değişmez.
   - **Sorun:** hedef sabah rapor gelince kilitlenir ve gün içinde büyümez. Rapor yarım gelen gece verisiyle yazıldıysa kart bütün gün "Dinlen" diyebiliyordu.
@@ -1579,6 +1585,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **24 Aralık 2026 · Yerel v576** — Gece 22:00'den sonra antrenman ve yürüyüş önerilmiyor, plan "Dinlen" yazıyor ve yeni hedefin sabah geleceğini söylüyor.
 - **24 Aralık 2026 · `ai-insights-engine` v44** — YZ özeti antrenman ve yatış saati önermiyor, bunları yalnız "Bugünün planı" söylüyor. `main` `9c6f946`, Edge `51656635819`.
 - **24 Aralık 2026 · `garmin-coach-engine` v153** — Gündüz uykusu geceden ayrılıyor, nabız 2 dakikada bir saklanıyor, sabah raporu gece verisi tamamlanınca yazılıyor. `main` `9c6f946`, Edge `51653579516`.
 - **24 Aralık 2026 · Canlı v575** — v543–v575 bütün üyelere açıldı: yeni antrenman ayrıntısı, tek ölçüm ekranı, sade Özet ve öneriler, Samsung ve Fitbit'te yaklaşık enerji. `main` `9c6f946`, Pages `51652628542`.

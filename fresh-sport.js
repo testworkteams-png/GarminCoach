@@ -246,7 +246,7 @@ window.VitalArcSport = (() => {
     if (!plan) return [];
     const body = can("muscle_analytics") && getStrengthPlan().some(p=>plan.title.startsWith(p.title+" · "));
     const note = plan.done && plan.goal ? `Bugünkü hedefin tamam, ${plan.min} dk hareket ettin.` : plan.why;
-    return [line(plan.title,note,body ? {action:"plan"} : {}),plan.goal && !plan.done ? weatherLine() : ""].filter(Boolean);
+    return [line(plan.title,note,body ? {action:"plan"} : {}),plan.goal && !plan.done && !plan.night ? weatherLine() : ""].filter(Boolean);
   }
 
   // Tek saat: en uygun yürüyüş saati bugünse o, yoksa sıradaki saat.

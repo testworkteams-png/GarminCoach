@@ -1380,6 +1380,56 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
             check(!note().closest(".ts-step") && !note().querySelector("button"), "v531 uyku tiklenmez");
             show("20:00", false);
             check(!note().offsetHeight, "v531 kapalı kartta uyku satırı yer kaplamaz");
+            // v576 · Gece (22:00–06:00) antrenman önerilmez; günün hedefi ve sayım aynı kalır
+            const RealDate = Date, weather = state.biometrics[0].evening_weather, bioDay = state.biometrics[0].log_date;
+            // Antrenman › Özet saati new Date() ile okur
+            const sport = (t) => {
+              show(t);
+              const ms = Date.now();
+              window.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [ms])); } static now() { return ms; } };
+              try { switchWorkoutSubTab("overview"); } finally { window.Date = RealDate; }
+              return document.getElementById("fs-workouts").textContent.replace(/\s+/g, " ");
+            };
+            const count = () => stepCard.querySelector('[data-plan="list"]').textContent;
+            const label = () => { const c = getComputedStyle(stepCard.querySelector(".is-focus .ts-body"), "::before"); return c.display !== "none" && c.content.includes("Sırada"); };
+            try {
+              Object.assign(state.biometrics[0], { log_date: day, evening_weather: { hourly_slots: [{ hour: "23:00", temp_c: 12 }] } });
+              slots = [med("Örnek B", "08:00", true)];
+              extra = walk;
+              check(/Akşam 15 dk yürüyüş/.test(show("21:59", false)) && label() && count() === "Planım · 1/2", "v576 22:00 öncesi " + show("21:59", false));
+              check(/30 dk koşu/.test(show("06:00")) && /Saat 23:00/.test(sport("21:59")), "v576 gece dışında hedef ve hava satırı");
+              for (const t of ["22:00", "23:59", "00:00", "05:59"]) {
+                show(t, false);
+                const goal = VitalArcTodaySteps.goal();
+                check(/^\s*Dinlen\s*Yeni hedefin sabah hazır olur ›/.test(rows(".is-focus")[0]) && !/koşu|yürüyüş/i.test(rows().join()) && !label(), `v576 ${t} ${rows().join(" | ")}`);
+                check(goal.goal === 30 && !goal.done && !goal.easy && count() === "Planım · 1/2", `v576 ${t} hedef ve sayım ${goal.goal} ${count()}`);
+                check(stepCard.offsetHeight <= closed, `v576 ${t} gece kartı büyümez ${stepCard.offsetHeight}/${closed}`);
+              }
+              check(/Bugün\s*Dinlen\s*Yeni hedefin sabah hazır olur/.test(sport("22:00")) && !/Saat 23:00/.test(sport("22:00")), "v576 Antrenman aynı satırı yazar, giyim önermez " + sport("22:00").slice(0, 200));
+              slots = [med("Örnek B", "23:30")];
+              show("22:00", false);
+              check(/Örnek B/.test(rows(".is-focus")[0]), "v576 gece bekleyen doz önce " + rows(".is-focus")[0]);
+              slots = [];
+              extra = { ...walk, activityMinToday: 5, activityToday: true };
+              show("22:00", false);
+              check(/^\s*5 dk hareket ettin\s*Kısmen tamamlandı/.test(rows(".is-focus.is-partial")[0]) && !/koşu/.test(rows().join()) && !label() && count() === "Planım · 0,5/1", "v576 kısmen " + rows().join() + count());
+              check(stepCard.offsetHeight <= closed, `v576 kısmen kartı büyümez ${stepCard.offsetHeight}/${closed}`);
+              check(!/Saat 23:00/.test(sport("22:00")), "v576 kısmen tamamda da giyim önermez");
+              slots = [med("Örnek B", "23:30")];
+              show("22:00", false);
+              check(/Örnek B/.test(rows(".is-focus")[0]), "v576 kısmen tamamda da bekleyen doz önce " + rows(".is-focus")[0]);
+              slots = [];
+              extra = { ...walk, activityMinToday: 15, activityToday: true };
+              show("22:00", false);
+              check(/Planın tamam/.test(stepCard.textContent), "v576 tamamlanan plan gece de tamam");
+              extra = { ...walk, readiness: 40 };
+              check(/Dinlen\s*Hazırlık puanını incele/.test(show("22:00", false)) && count() === "Planım", "v576 dinlenme günü değişmez " + show("22:00", false));
+              extra = { ...walk, briefed: true };
+              check(/30 dk koşu/.test(show("05:00")), "v576 erken kalkıp sabah raporu gelen hedefini görür");
+            } finally {
+              Object.assign(state.biometrics[0], { log_date: bioDay, evening_weather: weather });
+              slots = [med("Örnek B", "21:00", true)];
+            }
             const goalsWas = window.getUserGoals;
             const goalSteps = (n) => { window.getUserGoals = () => ({ ...goalsWas(), stepsBase: n }); };
             try {

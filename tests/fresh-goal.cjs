@@ -44,6 +44,14 @@ module.exports = async (page, owner) => {
       res.bothRedo = await pull({goal:10,redo:true},{goal:20,redo:true});
       res.heavier = await pull({goal:20},{goal:10});
       res.sent = writes.some(p=>p?.redo===true);
+
+      // v576 — Gece ekranda "Dinlen" yazar, ama sabitlenen hedef ve günün kaydı değişmez.
+      server = null; localStorage.removeItem(key); state.activities = []; clock("12:00"); day(90,{}); goal();
+      const kept = localStorage.getItem(key), rows = [];
+      window.saveDailyStepOutcome = async row => { rows.push(row); return true; };
+      clock("23:00"); day(89,{}); VitalArcTodaySteps.render(); await new Promise(r=>setTimeout(r,30));
+      const row = rows.at(-1);
+      res.night = [VitalArcTodaySteps.goal().title,row?.train_status,row?.train_goal_min===JSON.parse(kept).goal,row?.steps[0].done,localStorage.getItem(key)===kept];
     } finally {
       Date.now = saved.now; state.biometrics = saved.bio; state.activities = saved.acts; state.settings = saved.settings;
       window.loadDailyStepOutcome = saved.load; window.saveDailyStepOutcome = saved.save; localStorage.removeItem(key);
@@ -67,4 +75,5 @@ module.exports = async (page, owner) => {
   assert.deepEqual(out.bothRedo,["Sunucu",10,true]);
   assert.deepEqual(out.heavier,["Bu cihaz",10,false]);
   assert.ok(out.sent,"yenilenen hedef sunucuya işaretiyle gider");
+  assert.deepEqual(out.night,["Dinlen","none",true,false,true]);
 };
