@@ -523,6 +523,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       renderDashboard();
     });
     await require("./fresh-boot.cjs")(page);
+    await require("./fresh-finding.cjs")(page);
     await require("./fresh-sport.cjs")(page);
     await require("./fresh-health.cjs")(page);
     await page.evaluate(async () => {
@@ -1396,6 +1397,9 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
               extra = { ...walk, radar: { score: 50, level: "Dikkat" } };
               check(none() && /Bağışıklık radarı: Dikkat/.test(show("10:00")), "v530 radar kötüyse antrenman ve yürüyüş yok");
               check(!/yürüyüş/i.test(show("19:00")), "v530 radar kötüyse akşam yürüyüşü yok");
+              extra = { ...extra, alert: true };
+              check(none() && /Kritik sağlık uyarısı var/.test(show("10:00")) && !/yürüyüş/i.test(show("19:00")), "v571 kritik uyarı günü dinlenme, neden olarak radardan önce");
+              extra = { ...walk, radar: { score: 50, level: "Dikkat" } };
               switchWorkoutSubTab("overview");
               check(/Bugün\s*Dinlen\s*Bağışıklık radarı: Dikkat/.test(document.getElementById("fs-workouts").textContent) && !/yağış|mont/.test(document.getElementById("fs-workouts").textContent), "v564 Antrenman aynı hedefi yazar, dinlenme gününde giyim önermez");
               slots = [med("Örnek B", "21:00", true)];

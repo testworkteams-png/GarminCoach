@@ -538,7 +538,7 @@
     } finally {
       _medsLoading = false;
     }
-    if (_meds.meds.some((x) => !x.as_needed) && _lastState) render(_lastState);
+    if (_lastState) render(_lastState);
   }
 
   // ===== Seçim ve kalıcılık =====
@@ -587,6 +587,7 @@
   let _lastState = null;
   let _revealPending = false; // v290 — ilk bağlantı eşitlemesinden sonra ilk bulguyu bir kez öne çıkar
   let _bound = false;
+  let _shown = ""; // kartta kimin, hangi günü duruyor
   let _cands = [];
 
   function cardEl() {
@@ -623,6 +624,16 @@
       return;
     }
     el.classList.remove("hidden");
+    // v571 — Seçim, bulguları etkileyen kayıtların hepsi (eski günler, ilaçlar) gelince yapılır. Yarım veriyle seçilince kart
+    // gün içinde başka bulguya geçiyordu. Beklerken aynı kişinin bugünkü kartı yerinde kalır.
+    const shown = `${uid} ${ctx.today}`;
+    const waiting = _medsLoading || (state.bioPartial && window.VitalArcPlan.can("history_extended"));
+    if (waiting && _shown !== shown) {
+      el.innerHTML = `<div class="va-df-head"><span class="va-df-kicker">Bugünün bulgusu</span></div>
+        <p class="va-df-foot-note">Geçmiş günlerin yüklenince bulgun burada görünecek.</p>`;
+    }
+    _shown = shown;
+    if (waiting) return;
     if (ctx.dataDays < MIN_DAYS) {
       _revealPending = false;
       const need = MIN_DAYS - ctx.dataDays;

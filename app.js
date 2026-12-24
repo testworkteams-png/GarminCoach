@@ -810,7 +810,10 @@ async function autoSyncGarminOnLaunch() {
         sb.from("activities").select(ACTIVITY_LIST_COLS).eq("user_id", uid).order("start_time_local", { ascending: false }).limit(200),
       ]);
       if (!state.auth.authenticated || state.auth.userId !== uid) return;
-      if (Array.isArray(bioRes.data)) state.biometrics = bioRes.data;
+      if (Array.isArray(bioRes.data)) {
+        state.biometrics = bioRes.data;
+        state.bioPartial = false;
+      }
       if (Array.isArray(actRes.data)) {
         const prevTsMap = new Map(
           (state.activities || [])
@@ -850,14 +853,16 @@ async function loadRemainingBiometrics(uid) {
       .eq("user_id", uid)
       .order("log_date", { ascending: false })
       .range(14, 364);
-    if (error || !Array.isArray(data) || data.length === 0) return;
+    if (error || !Array.isArray(data)) return;
     if (!state.auth.authenticated || state.auth.userId !== uid) return;
     const seen = new Set((state.biometrics || []).map((b) => b.log_date));
     const extra = data.filter((b) => b?.log_date && !seen.has(b.log_date));
-    if (!extra.length) return;
     state.biometrics = [...(state.biometrics || []), ...extra].sort((a, b) =>
       String(b.log_date || "").localeCompare(String(a.log_date || ""))
     );
+    state.bioPartial = false;
+    window.VitalArcFinding?.render?.(state); // v571 — günün bulgusu bütün günler gelince seçilir
+    if (!extra.length) return;
     state._dirtyTabs.add("workouts");
     ["dashboard", "weekly", "archive"].forEach((t) => state._dirtyTabs.add(t));
     const curTab = state._activeTab || "dashboard";
@@ -898,6 +903,7 @@ async function loadAllData() {
     );
     state.settings = settingsRes.data || null;
     state.biometrics = bioRes.data || [];
+    state.bioPartial = state.biometrics.length === 14; // v571 — daha eski günler loadRemainingBiometrics ile gelir
     state.manualBiometrics = manualRes.data || [];
     state.activities = (actRes.data || []).map((a) => {
       const prev = prevTsMap.get(a.activity_id);
@@ -1476,6 +1482,14 @@ function alertDayInfo(logDate) {
   const rel = diff <= 0 ? "Bugün" : diff === 1 ? "Dün" : `${diff} gün önce`;
   const note = diff <= 0 ? "bugünkü ölçüm" : "bugün için henüz yeni veri yok";
   return { diff, text: `${rel} · ${dateTxt} — ${note}` };
+}
+
+// v571 — Ana ekrandaki "Kritik ikaz" ile günün planı aynı ölçüte bakar: son günlüğün uyarısı (bugünün verisi gelene kadar şeritte
+// duran dünkü uyarı da sayılır) ve son 24 saatin tansiyonu ile EKG'si.
+function hasCriticalAlert() {
+  const bio = state.biometrics?.[0];
+  const flags = bio && alertDayInfo(bio.log_date).diff < 2 && Array.isArray(bio.red_flags) ? bio.red_flags : [];
+  return flags.some((f) => f?.severity === "CRITICAL") || Boolean(window.VitalArcCardio?.getActiveAlerts?.().some((a) => a.level === "critical"));
 }
 
 // v168 — Garmin kullanmayan (Samsung / Fitbit · Health Connect) hesaplarda Garmin'e özgü öğeler gizlenir:
@@ -2699,10 +2713,13 @@ function renderImmunityRadar(s) {
   }
   const actionNote = document.getElementById("immunity-action-note");
   if (actionNote) {
-    let shortReq = "Rutin antrenman ve normal tempoya uygun";
+    // v571 — Kart günün planına ters öneri yazmaz (hafif gün ve dinlenme günü).
+    const plan = window.VitalArcTodaySteps?.goal?.(), rest = plan?.goal === 0;
+    let shortReq = plan?.easy ? `Hastalık sinyali yok; bugün ${rest ? "dinlen" : "hafif tempoda kal"}` : "Rutin antrenman ve normal tempoya uygun";
     if (radar.score >= 75) shortReq = "Ağır antrenmanı iptal et; dinlenme ve sıvı takibi yap";
     else if (radar.score >= 50) shortReq = "Yoğun yükü ertele; dinlenme ve erken uyku seç";
-    else if (radar.score >= 25) shortReq = "Kontrollü tempo, ekstra su ve kaliteli uyku önerilir";
+    else if (hasCriticalAlert()) shortReq = "Kritik sağlık uyarısı var; bugün dinlen";
+    else if (radar.score >= 25) shortReq = `${rest ? "Bugün dinlen" : "Kontrollü tempo"}, ekstra su ve kaliteli uyku önerilir`;
     else if (radar.workoutDampened) shortReq = "Antrenman yorgunluğu normal; uyku ve sıvı ile toparlan";
     actionNote.textContent = shortReq;
   }
@@ -6536,8 +6553,7 @@ window.getTodayStepsData = () => {
     // v530 — dinlenme günü kuralları: bugünün bağışıklık radarı ve adımı
     radar: bio?.log_date === today ? computeImmunityRadar(state.biometrics, state.activities, state.settings || {}) : null,
     steps: bio?.log_date === today ? Number(bio.steps) || 0 : 0,
-    // v570 — bugün kritik sağlık uyarısı var mı (öneri metinleri uyarıyla aynı yönde konuşur; hedefi değiştirmez)
-    alert: bio?.log_date === today && Array.isArray(bio.red_flags) && bio.red_flags.some((f) => String(f?.severity).toUpperCase() === "CRITICAL"),
+    alert: hasCriticalAlert(),
     activityToday: (state.activities || []).some((a) => getIstanbulIsoForDate(a.start_time_local) === today && !isMindfulActivity(a.activity_type)),
     // v263 — antrenman adımının ilerleme çubuğu için bugünkü toplam antrenman dakikası
     activityMinToday: Math.round(

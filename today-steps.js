@@ -72,9 +72,10 @@
     return new Date(ms + 3 * 3600000).toISOString().slice(0, 10);
   }
 
-  // v530 — Antrenman ve yürüyüş önerilmeyen gün: bağışıklık radarı "Dikkat" ve üstü (≥50) ya da adım hedefin 1,5 katı
-  // (en az 10.000; küçük hedefi olan kişi normal bir günde dinlenmeye yönlendirilmesin).
+  // v530 — Antrenman ve yürüyüş önerilmeyen gün: kritik sağlık uyarısı (v571), bağışıklık radarı "Dikkat" ve üstü (≥50) ya da adım
+  // hedefin 1,5 katı (en az 10.000; küçük hedefi olan kişi normal bir günde dinlenmeye yönlendirilmesin).
   function restReason(D) {
+    if (D.alert) return { open: "alert", why: "Kritik sağlık uyarısı var" };
     if (D.radar?.score >= 50) return { open: "radar", why: `Bağışıklık radarı: ${D.radar.level}` };
     const limit = Math.max(10000, (window.getUserGoals?.().stepsBase || 10000) * 1.5);
     if (D.steps >= limit) return { open: "steps", why: `Bugün ${D.steps.toLocaleString("tr-TR")} adım attın` };
@@ -186,7 +187,7 @@
       id: "train", title, why, alt, done, partial, auto: true, goal, min, info,
       src: manualMin > 0 && manualMin >= min ? "ELLE" : (document.getElementById("mobile-watch-pill")?.textContent || "").trim(),
       prog: goal && min > 0 ? { min, goal: target } : null,
-      easy: !goal || Boolean(D.alert) || (D.readiness != null && D.readiness < 70), // v570 — hafif gün: öteki öneriler de yüklenme önermez
+      easy: !goal || (D.readiness != null && D.readiness < 70), // v570 — hafif gün: öteki öneriler de yüklenme önermez
       open: rest ? rest.open : !goal ? "readiness" : "train",
       add: !done && !rest,
       rank: info ? 4 : 1,
@@ -516,6 +517,7 @@
   function onOpen(i) {
     const s = current[i];
     if (!s) return;
+    if (s.open === "alert") return setTimeout(window.acknowledgeRedFlags); // uyarı çekmecesi; "dışarı dokunulunca kapan" kuralı aynı dokunuşta kapatmasın
     if (s.open === "steps") return window.focusHomeMetric?.("today_live");
     if (s.open === "radar") {
       window.toggleImmunityAccordion?.(true);

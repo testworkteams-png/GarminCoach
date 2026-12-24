@@ -487,13 +487,13 @@ module.exports = async function (page) {
       const {bedtime} = sleepPlan(state.biometrics), ids = findings().map(f=>f.id);
       check(line().endsWith(`Bu gece en geç yatış ${bedtime}.`) && card("sleep").startsWith("Bu gece En geç yatış "+bedtime),"yatış "+line()+" | "+card("sleep"));
       for (const id of ["sleep_rhr","sleep_hrv","bed_hrv","bed_deep","train_hrv","train_rhr","steps_deep","steps_sleep","bp_sleep","dev_hrv_low","dev_rhr_low","dev_sleep_low"]) check(ids.includes(id),"örnekte bulgu yok "+id+" "+ids);
-      // Kritik sağlık uyarısı olan günde öneriler uyarının yanındadır, planın hedefi değişmez.
+      // Kritik sağlık uyarısı olan günde öneriler uyarının yanındadır, plan dinlenmeye döner (v571). "Dikkat" uyarısı planı değiştirmez.
       const flag = severity=>({row:{red_flags:[{metric:"RHR",severity,value:64,threshold:63}]}}), load = /hafif|yükü azalt/, push = /zorlanırsan|planladığın|hedefle/;
       show();
       const title = VitalArcTodaySteps.goal().title;
       for (const [name,day,never] of [["yoğun gün",{},load],["hafif gün",{plan:light},push],["dinlenme",{plan:rest},push],["uyarı",flag("WARN"),load],["kritik uyarı",flag("CRITICAL"),push]]) {
         show(day);
-        if (day.row) check(VitalArcTodaySteps.goal().title===title && (never===push ? /hafif/ : /zorlanırsan/).test(line()),name+" plan ve satır "+line());
+        if (day.row) check(VitalArcTodaySteps.goal().title===(never===push ? "Dinlen" : title) && (never===push ? /hafif/ : /zorlanırsan/).test(line()),name+" plan ve satır "+line());
         const list = findings();
         for (const f of list) check(!never.test(f.action) && hours(f.action).every(h=>h===bedtime),name+" "+f.id+" "+f.action);
         for (const id of ["sleep_hrv","bed_hrv","bed_deep","bp_sleep","dev_sleep_low"]) check(hours(list.find(f=>f.id===id).action)[0]===bedtime,name+" yatış saati "+id);
@@ -525,6 +525,72 @@ module.exports = async function (page) {
       localStorage.removeItem("va_plan:"+(state.auth.userId || "anon"));
       Object.assign(state,{biometrics,settings,activities});
       VitalArcPlan.resetSession();
+      renderDashboard();
+    }
+  });
+  // v571 — Bugün'de "Kritik ikaz" varken plan "Dinlen" yazar, uyarı kalkınca günün hedefi geri gelir. Radar kartı plana ters öneri yazmaz.
+  await page.evaluate(async ()=>{
+    const q = s=>document.querySelector(s), check = (ok,msg)=>{ if (!ok) throw Error("v571 "+msg); };
+    const {biometrics,settings,activities} = state, today = getIstanbulTodayIso(), sheet = q("#measure-detail"), drawer = q("#alerts-drawer");
+    const at = h=>new Date(Date.now()-h*3600000).toISOString(), bp = (systolic,diastolic,h=1)=>({id:"b"+h,measured_at:at(h),systolic,diastolic});
+    const ecg = (classification,h=1)=>({id:"e"+h,recorded_at:at(h),classification}), flag = (metric,severity)=>[{metric,severity,value:60,threshold:59,message:"Örnek"}];
+    const text = el=>el.innerText.replace(/\s+/g," ").trim();
+    const note = ()=>q("#immunity-action-note").textContent;
+    // from: son günlük kaç gün önceye ait (1 = bugünün verisi henüz gelmedi)
+    const show = ({flags=[],old=[],bps=[],ecgs=[],from=0,row={}}={})=>{
+      state.biometrics = Array.from({length:14},(_,i)=>({log_date:shiftIsoDate(today,-i-from),sleep_seconds:28800,sleep_score:85,rhr:57,hrv_nightly_avg:60,stress_avg:20,spo2_avg:96,readiness_score:82,...(i ? {} : row),red_flags:i ? i===1 ? old : [] : flags}));
+      VitalArcCardio.setData(bps,ecgs);
+      renderDashboard();
+      return VitalArcTodaySteps.goal();
+    };
+    try {
+      state.activities = [];
+      localStorage.removeItem("va_plan:"+(state.auth.userId || "anon"));
+      const plan = show().title;
+      check(plan!=="Dinlen" && q("#fresh-alert").hidden,"uyarısız gün "+plan);
+      for (const [name,day,critical] of [
+        ["nabız",{flags:flag("RHR","CRITICAL")},true],["HRV",{flags:flag("HRV","CRITICAL")},true],["oksijen",{flags:flag("SPO2","CRITICAL")},true],
+        ["büyük tansiyon",{bps:[bp(160,85)]},true],["küçük tansiyon",{bps:[bp(150,100)]},true],["AFib",{ecgs:[ecg("afib")]},true],
+        ["nabızda dikkat",{flags:flag("RHR","WARN")},false],["tansiyonda dikkat",{bps:[bp(159,99)]},false],["dünkü uyarı",{old:flag("RHR","CRITICAL")},false],
+        ["dünkü tansiyon",{bps:[bp(180,110,25)]},false],["dünkü EKG",{ecgs:[ecg("afib",25)]},false],["yeni ölçüm normal",{bps:[bp(116,76),bp(170,100,2)]},false],
+        ["bugünün verisi gelmedi, dünkü uyarı",{from:1,flags:flag("RHR","CRITICAL")},true],["iki gün önceki uyarı",{from:2,flags:flag("RHR","CRITICAL")},false]
+      ]) {
+        const goal = show(day), banner = !q("#fresh-alert").hidden && q("#fresh-alert strong").textContent==="Kritik ikaz";
+        check(banner===critical && goal.title===(critical ? "Dinlen" : plan) && (!critical || !goal.goal && goal.why==="Kritik sağlık uyarısı var"),name+" "+banner+" "+JSON.stringify(goal));
+        check(note()===(critical ? "Kritik sağlık uyarısı var; bugün dinlen" : "Rutin antrenman ve normal tempoya uygun"),name+" radar kartı "+note());
+      }
+      const signs = {rhr:64,spo2_avg:93}; // radar "Hafif sinyal" (25–49)
+      for (const [row,line] of [[{readiness_score:60},"Hastalık sinyali yok; bugün hafif tempoda kal"],[{readiness_score:40},"Hastalık sinyali yok; bugün dinlen"],
+        [{...signs},"Kontrollü tempo, ekstra su ve kaliteli uyku önerilir"],[{...signs,readiness_score:40},"Bugün dinlen, ekstra su ve kaliteli uyku önerilir"]]) {
+        localStorage.removeItem("va_plan:"+(state.auth.userId || "anon"));
+        show({row});
+        check(note()===line,"radar kartı plana uyar "+JSON.stringify(row)+" "+note()+" "+q("#immunity-compact-score").textContent);
+      }
+      localStorage.removeItem("va_plan:"+(state.auth.userId || "anon"));
+
+      // Dinlen satırı uyarıyı açar ve açık bırakır; "Anladım" denince plan yine dinlenmede kalır.
+      show({flags:flag("RHR","CRITICAL")});
+      const row = q("#home-today-steps .ts-rest");
+      check(text(row)==="Dinlen Kritik sağlık uyarısı var ›","satır "+text(row));
+      drawer.classList.add("hidden");
+      row.click();
+      await new Promise(r=>setTimeout(r,30));
+      check(!drawer.classList.contains("hidden") && drawer.innerText.includes("Bugün antrenmanı ertele"),"satır uyarıyı açar "+text(drawer).slice(0,120));
+      drawer.querySelectorAll("[data-ack]").forEach(b=>b.click());
+      renderDashboard();
+      check(q("#fresh-alert").hidden && VitalArcTodaySteps.goal().title==="Dinlen","Anladım sonrası plan "+VitalArcTodaySteps.goal().title);
+      drawer.classList.add("hidden");
+      // Aynı hedef Antrenman'da ve ölçüm ekranında.
+      openMeasureDetail("hr");
+      check(text(q("#measure-today"))==="Bugün Dinlen Kritik sağlık uyarısı var","nabız ekranı "+text(q("#measure-today")));
+      sheet.close();
+      switchWorkoutSubTab("overview");
+      check(/Bugün\s*Dinlen\s*Kritik sağlık uyarısı var/.test(q("#fs-workouts").textContent),"Antrenman "+q("#fs-workouts").textContent.slice(0,200));
+    } finally {
+      if (sheet.open) sheet.close();
+      drawer.classList.add("hidden");
+      Object.assign(state,{biometrics,settings,activities});
+      VitalArcCardio.setData([],[]);
       renderDashboard();
     }
   });
