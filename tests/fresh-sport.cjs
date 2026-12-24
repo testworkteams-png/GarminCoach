@@ -583,6 +583,7 @@ module.exports = async page => {
     renderDashboard();
   });
   await detail(page);
+  await movement(page);
   console.log("Fresh spor ve analiz kontrolleri geçti.");
 };
 
@@ -819,6 +820,162 @@ async function detail(page) {
     delete window.detailBackup;
     closeWorkoutDetail();
     state.selectedActivityId = null;
+    state.workoutSubTab = "overview";
+    VitalArcSport.reset();
+    window.openProfileTab("dashboard");
+  });
+}
+
+// v580 — Antrenmanlar ve Günlük hareket ayrı durur, yanlış düşen kayıt ayrıntıdan taşınır. Bütün değerler uydurma.
+async function movement(page) {
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(async()=>{
+    const today = getIstanbulTodayIso(), monday = getMondayOfWeekIso(today), RealDate = Date, thursday = Date.parse(shiftIsoDate(monday,3)+"T20:00:00+03:00");
+    window.moveBackup = [state.activities,state.biometrics,state.settings,VitalArcPlan.can,apiCall,RealDate];
+    window.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [thursday])); } static now() { return thursday; } };
+    const q = s=>document.querySelector(s), all = s=>[...document.querySelectorAll(s)], text = s=>q(s)?.innerText.replace(/\s+/g," ").trim() || "";
+    const check = (v,name)=>{ if (!v) throw Error("Günlük hareket · "+name); };
+    const make = (id,n,clock,min,type,more)=>({activity_id:id,activity_type:type,activity_name:type==="walking" ? "Yürüyüş" : "Kuvvet",start_time_local:shiftIsoDate(monday,n)+"T"+clock+":00+03:00",
+      duration_seconds:min*60,distance_meters:type==="walking" ? min*80 : 0,avg_hr:120,training_load:null,time_series:null,splits:{items:[]},source_app:"com.sec.android.app.shealth",auto_detected:type==="walking",session_comparison:{water_ml:1},...more});
+    const walks = [make(1,3,"18:20",22,"walking"),make(2,3,"08:10",14,"walking"),make(3,2,"23:50",20,"walking"),make(4,-5,"12:00",30,"walking"),make(5,-12,"12:00",25,"walking")];
+    const lifts = [make(11,3,"19:05",48,"strength_training",{source_app:"com.fitbit.FitbitMobile",auto_detected:true,recording_method:2}),
+      make(12,1,"18:40",31,"walking",{source_app:"garmin",auto_detected:false}),make(13,-6,"18:00",40,"strength_training",{training_load:50}),make(14,-13,"18:00",40,"strength_training",{training_load:50})];
+    const set = list=>{ state.activities = list.map(a=>({...a})).sort((a,b)=>Date.parse(b.start_time_local)-Date.parse(a.start_time_local)); VitalArcSport.reset(); state.workoutSubTab = "overview"; renderWorkouts(); };
+    const line = name=>all("#fs-workouts .mp-rows > *").find(e=>e.textContent.startsWith(name));
+    const part = id=>q('#fs-workouts [data-fs="part"][data-val="'+id+'"]');
+    window.moveTest = {set,walks,lifts,line};
+    VitalArcPlan.can = ()=>true;
+    state.biometrics = [];
+    window.openProfileTab("workouts");
+
+    set([...walks,...lifts]);
+    check(text(".fs-week > small")==="Bu hafta · 2 seans" && text(".fs-number")==="1 sa 19 dk","özet yalnız antrenmanı sayar "+text(".fs-week > small")+" "+text(".fs-number"));
+    const minutes = list=>list.reduce((t,a)=>t+computeActiveZoneMinutes(a),0);
+    check(Number(q(".fs-wk-goal b").textContent)===minutes([...walks.slice(0,3),...lifts.slice(0,2)]) && minutes(walks.slice(0,3))>0,"aktif dakika günlük hareketi de sayar");
+    check(all("#fs-workouts > .fs-session").length===3 && all("#fs-workouts > .fs-session").every(b=>Number(b.dataset.val)>10),"son seanslarda günlük hareket yok");
+    check(line("Günlük hareket").querySelector("small").textContent==="Bu hafta 3 yürüyüş · 56 dk","özet satırı "+line("Günlük hareket").textContent);
+    q('#fs-workouts [data-fs="day"][data-val="'+shiftIsoDate(monday,2)+'"]').click();
+    check(text("#fs-workouts").includes("Bu gün seans yok."),"yalnız yürünen günde seans yok");
+    // Puansız günlük yürüyüş haftalık yükü süreye çevirmez
+    set([...walks,...[3,-4,-11,-18].map((n,i)=>make(20+i,n,"10:00",40,"strength_training",{training_load:100}))]);
+    line("Antrenman yükü").click();
+    check(text("#fs-workouts").includes("Yük puanı, seansların") && all(".fs-bars b").at(-1).textContent==="100","yük puanla kalır "+text(".fs-bars"));
+
+    set([...walks,...lifts]);
+    q('.fs-group [data-fs="history"]').click();
+    check(part("workouts").getAttribute("aria-pressed")==="true" && part("workouts").textContent==="Antrenmanlar4" && part("moves").textContent==="Günlük hareket5","bölüm sayıları");
+    check(all("#fs-workouts .fs-session").length===4 && q("#wk-seg-history-badge").textContent==="4","geçmişte yalnız antrenman");
+    part("moves").click();
+    check(!q("#fs-workouts .fs-session") && !q('[data-fs="preset"]') && text("#fs-workouts .fs-group")==="Bu hafta 3 yürüyüş · 56 dk","hafta başlığı "+text("#fs-workouts .fs-group"));
+    const folds = ()=>all("#fs-workouts .fs-fold").map(b=>b.querySelector("span").innerText.replace(/\s+/g," ")+(b.getAttribute("aria-expanded")==="true" ? " açık" : ""));
+    check(folds()[0]==="Bugün 2 yürüyüş · 36 dk açık" && folds()[1]==="Dün 1 yürüyüş · 20 dk" && folds()[2]==="Geçen hafta 1 yürüyüş · 30 dk" && folds().length===4,"günler ve haftalar "+folds().join(" | "));
+    const rows = ()=>all('#fs-workouts .mp-rows > [data-fs="session"]').map(b=>b.innerText.replace(/\s+/g," "));
+    check(rows().join("|")==="08:10 · 14 dk 1,1 km · Samsung ›|18:20 · 22 dk 1,8 km · Samsung ›","açık günün yürüyüşleri "+rows().join("|"));
+    for (const strip of all(".fs-when")) {
+      const box = strip.getBoundingClientRect(), row = strip.parentElement.getBoundingClientRect();
+      check(Math.abs(box.width-row.width)<2,"şerit satır boyunca");
+      for (const b of strip.children) { const r = b.getBoundingClientRect(); check(r.left>=box.left-1 && r.right<=box.right+1 && r.width>=4,"şeritteki yer"); }
+    }
+    q('[data-fs="fold"][data-val="'+shiftIsoDate(monday,3)+'"]').click();
+    check(!rows().length,"gün kapanır");
+    all('#fs-workouts .fs-fold')[2].click();
+    check(all("#fs-workouts .fs-group").length===2 && folds().some(t=>t.startsWith("13")||/^\d+ \S+ \S+/.test(t)),"eski hafta açılır "+folds().join(" | "));
+    all("#fs-workouts .fs-group button")[0].click();
+    check(all("#fs-workouts .fs-group").length===1,"eski hafta kapanır");
+    q('[data-fs="fold"][data-val="'+shiftIsoDate(monday,3)+'"]').click();
+
+    // Uzun geçmiş hakkı yoksa geçmiş haftaların toplam süresi yazılmaz, bu hafta yazılır
+    VitalArcPlan.can = name=>name!=="history_extended";
+    switchWorkoutSubTab("history");
+    check(folds().at(-2)==="Geçen hafta 1 yürüyüş" && text("#fs-workouts .fs-group")==="Bu hafta 3 yürüyüş · 56 dk","üyelik sınırı "+folds().join(" | "));
+    set(walks.slice(3));
+    switchWorkoutSubTab("history");
+    check(text("#fs-workouts .fs-group")==="Geçen hafta 1 yürüyüş","açık geçmiş haftada üyelik sınırı "+text("#fs-workouts .fs-group"));
+    VitalArcPlan.can = ()=>true;
+    // Ayrıntıdan "Tüm yürüyüş seansların" Günlük hareket'e döner, Antrenmanlar süzgeçli kalmaz
+    set([...walks,...lifts]);
+    switchWorkoutSubTab("history");
+    part("moves").click();
+    q('#fs-workouts [data-fs="session"][data-val="1"]').click();
+    q('#workouts-detail-view [data-fs="all"]').click();
+    check(part("moves").getAttribute("aria-pressed")==="true","tümü aynı bölüme döner");
+    part("workouts").click();
+    check(all("#fs-workouts .fs-session").length===4,"antrenmanlar süzgeçsiz açılır");
+    part("moves").click();
+
+    // Düzeltme: hata yerinde kalır, başarı taşır, çift dokunuş tek istek gönderir
+    const calls = [];
+    let answer = {ok:false};
+    apiCall = async p=>{ calls.push(p); await new Promise(r=>setTimeout(r,20)); return {json:async()=>answer}; };
+    const wait = ()=>new Promise(r=>setTimeout(r,60)), kind = ()=>q("#wd-kind [data-fs]");
+    q('#fs-workouts [data-fs="session"][data-val="1"]').click();
+    check(text(".wd-back")==="Günlük hareket" && kind().textContent.startsWith("Bunu antrenman say"),"ayrıntı satırı");
+    kind().click(); kind().click();
+    await wait();
+    check(calls.length===1 && !state.activities.find(a=>a.activity_id===1).session_comparison.user_kind && kind().dataset.val==="workout","hata kaydı yerinde bırakır");
+    answer = {ok:true};
+    kind().click();
+    await wait();
+    check(JSON.stringify(calls[1])==='{"action":"setActivityKind","activity_id":1,"kind":"workout"}',"istek "+JSON.stringify(calls[1]));
+    const moved = state.activities.find(a=>a.activity_id===1);
+    check(moved.session_comparison.water_ml===1 && !isDailyMovement(moved) && kind().textContent.startsWith("Günlük harekete taşı"),"antrenmana taşındı");
+    closeWorkoutDetail();
+    check(part("moves").getAttribute("aria-pressed")==="true" && part("workouts").textContent==="Antrenmanlar5" && rows().length===1,"dönünce listeden çıkmış");
+    part("workouts").click();
+    q('#fs-workouts [data-fs="session"][data-val="1"]').click();
+    check(text(".wd-back")==="Antrenmanlar","antrenmandan dönüş");
+    kind().click();
+    await wait();
+    check(calls[2].kind==="movement" && isDailyMovement(state.activities.find(a=>a.activity_id===1)),"geri taşınır");
+    closeWorkoutDetail();
+    // Satır yalnız gerekli kayıtta: Fitbit'in otomatik dediği kuvvette var, saatsiz ve zihin seansında yok
+    for (const [more,on] of [[{},false],[{auto_detected:true},true],[{auto_detected:true,source_app:"manual"},false],[{auto_detected:true,activity_type:"yoga"},false],[{activity_type:"walking"},true]]) {
+      set([{...lifts[2],...more}]);
+      q("#fs-workouts .fs-session").click();
+      check(q("#wd-kind").classList.contains("hidden")===!on,"düzeltme satırı "+JSON.stringify(more));
+      closeWorkoutDetail();
+    }
+    check(!line("Günlük hareket"),"hareket yoksa özet satırı yok");
+    set(lifts);
+    switchWorkoutSubTab("history");
+    check(!q(".fs-part") && all("#fs-workouts .fs-session").length===4,"hareket yoksa bölüm seçimi yok");
+    set(walks);
+    check(text("#fs-workouts").includes("Henüz seans yok") && line("Günlük hareket"),"yalnız yürüyüş olan özet");
+    switchWorkoutSubTab("history");
+    check(part("moves").getAttribute("aria-pressed")==="true","yalnız yürüyüş varsa o açılır");
+    part("workouts").click();
+    check(part("workouts").getAttribute("aria-pressed")==="true","boş antrenman bölümü seçilebilir");
+    set([]);
+    switchWorkoutSubTab("history");
+    check(!q(".fs-part"),"boş hesap");
+  });
+  for (const width of [320,412]) for (const theme of ["weather_sunny","classic"]) {
+    await page.setViewportSize({width,height:900});
+    for (const view of ["workouts","moves","overview","detail"]) {
+      await page.evaluate(([theme,view])=>{
+        document.documentElement.dataset.theme = theme;
+        const {set,walks,lifts} = window.moveTest, q = s=>document.querySelector(s);
+        if (state.workoutViewMode==="detail") closeWorkoutDetail();
+        set([...walks,...lifts]);
+        if (view!=="overview") {
+          switchWorkoutSubTab("history");
+          q('[data-fs="part"][data-val="'+(view==="workouts" ? view : "moves")+'"]').click();
+          if (view==="detail") q('[data-fs="session"][data-val="1"]').click();
+        }
+        window.scrollTo(0,0);
+        const wide = [document.documentElement,...document.querySelectorAll("#fs-workouts,#fs-workouts *,#wd-kind")].find(e=>e.offsetWidth && e.scrollWidth>e.clientWidth+1 && getComputedStyle(e).overflowX!=="auto" && getComputedStyle(e).display!=="inline");
+        if (wide) throw Error("Günlük hareket taşma "+[innerWidth,theme,view,wide.id||wide.className].join(" "));
+        const low = [...document.querySelectorAll("#fs-workouts :is(.fs-part button,.fs-fold),#wd-kind button")].find(e=>e.offsetWidth && e.offsetHeight<44);
+        if (low) throw Error("Dokunma alanı "+low.className);
+      },[theme,view]);
+      if (process.env.MOVE_SHOTS) await page.screenshot({animations:"disabled",path:`${process.env.MOVE_SHOTS}/${view}-${width}-${theme}.png`});
+    }
+  }
+  await page.evaluate(()=>{
+    closeWorkoutDetail();
+    [state.activities,state.biometrics,state.settings,VitalArcPlan.can,apiCall,window.Date] = window.moveBackup;
+    delete window.moveBackup;
+    delete window.moveTest;
     state.workoutSubTab = "overview";
     VitalArcSport.reset();
     window.openProfileTab("dashboard");

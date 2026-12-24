@@ -4811,6 +4811,13 @@ function activitySourceLabel(src) {
   return last.charAt(0).toUpperCase() + last.slice(1, 20);
 }
 
+// v580 — Antrenman mı, günlük hareket mi? Kaynaklar kaydı kimin başlattığını güvenilir yazmaz (Fitbit kuvvete de "otomatik" der),
+// bu yüzden yalnız otomatik sayılan yürüyüş günlük harekettir. Kullanıcının ayrıntıda yaptığı düzeltme her zaman geçerlidir.
+function isDailyMovement(a) {
+  const kind = a.session_comparison?.user_kind;
+  return kind ? kind === "movement" : Boolean(a.auto_detected) && a.activity_type === "walking";
+}
+
 function getActivityTypeMeta(type) {
   const key = String(type || "other").toLowerCase();
   if (ACTIVITY_TYPE_META[key]) return ACTIVITY_TYPE_META[key];
@@ -4975,7 +4982,7 @@ function renderWorkouts() {
   if (detailView) detailView.classList.toggle("hidden", !isDetail);
 
   const histBadge = document.getElementById("wk-seg-history-badge");
-  if (histBadge) histBadge.textContent = String(state.activities.length);
+  if (histBadge) histBadge.textContent = String(state.activities.filter((a) => !isDailyMovement(a)).length);
 
   window.switchWorkoutSubTab(state.workoutSubTab);
   if (!isDetail) return;

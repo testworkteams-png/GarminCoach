@@ -24,6 +24,57 @@ const db = {from(table) {
     maybeSingle(){if(found.length===1) rows.splice(rows.indexOf(found[0]),1);return {data:found[0]};}
   };
 }};
+// v154 — Kullanıcının "antrenman / günlük hareket" düzeltmesi: yalnız kendi kaydına yazılır, eşitleme ezmez.
+const kindTest = async () => {
+  const acts = [{user_id:"test",activity_id:5,session_comparison:{water_ml:300}},{user_id:"other",activity_id:6,session_comparison:null}];
+  const store = {from() {
+    let found = acts.slice(), patch = null;
+    return {
+      select(){return this;}, update(v){patch=v;return this;},
+      eq(k,v){found=found.filter(r=>r[k]===v);return this;},
+      async maybeSingle(){return {data:found[0] || null};},
+      then(done){found.forEach(r=>Object.assign(r,patch));return Promise.resolve({error:null}).then(done);}
+    };
+  }};
+  const set = (activity_id,kind,actor) => run({action:"setActivityKind",activity_id,kind},store,"free",actor);
+  assert.equal((await set(5,"workout")).ok,true);
+  assert.deepEqual(acts[0].session_comparison,{water_ml:300,user_kind:"workout"});
+  assert.equal((await set(6,"workout")).status,404);
+  assert.equal(acts[1].session_comparison,null);
+  for (const [id,kind] of [[5,"run"],[5,undefined],["5","workout"],[null,"movement"]]) assert.equal((await set(id,kind)).status,400);
+  assert.equal(acts[0].session_comparison.user_kind,"workout");
+
+  const sync = new Function("supabase","actCandidates",stripTypeScriptTypes(`
+    const userId = "u", settings = {}, userMaxHr = 180; let syncedActivities = 0;
+    const clampOptNum = v => v==null ? null : Number(v), normalizeRouteCoords = () => null, downsampleRoutePreview = () => null, buildMuscleHeatmapFromActivity = () => ({});
+    const resolveHcActivityTypeAndName = t => ({type:t,name:"Yürüyüş"}), HC_WATCH_SOURCE_APPS = new Set(["com.fitbit.FitbitMobile"]);
+    ${src.slice(src.indexOf("function isHcAutoDetectedSession"),src.indexOf("// v90 — Aynı hareket birden çok"))}
+    ${src.slice(src.indexOf("function hcSessionRank"),src.indexOf("function resolveHcActivityTypeAndName"))}
+    async function go() { ${src.slice(src.indexOf("      const exActMap = new Map"),src.indexOf("      let syncedBody = 0;"))} }
+  `)+"return go();");
+  const start = "2025-01-01T10:00:00Z", walk = (id,minutes,app,comparison) => ({user_id:"u",activity_id:id,start_time_local:start,duration_seconds:minutes*60,source_app:app,recording_method:2,session_comparison:comparison,ai_post_workout_analysis:{}});
+  const feed = async (saved,id,minutes,app="com.fitbit.FitbitMobile") => {
+    const table = [saved];
+    await sync({from:()=>{
+      let found = table.slice(), drop = false, cols = null;
+      const q = {select:c=>{cols=c.split(",");return q;},gte:()=>q,delete:()=>{drop=true;return q;},eq:(k,v)=>{found=found.filter(r=>r[k]===v);return q;},in:(k,v)=>{found=found.filter(r=>v.includes(r[k]));return q;},lte:()=>q,
+        upsert:async r=>{const i=table.findIndex(x=>x.activity_id===r.activity_id);i<0?table.push(r):Object.assign(table[i],r);return {error:null};},
+        then:done=>{if(drop) found.forEach(r=>table.splice(table.indexOf(r),1));return Promise.resolve({data:cols ? found.map(r=>Object.fromEntries(cols.map(c=>[c,r[c]]))) : found}).then(done);}};
+      return q;
+    }},[{actId:id,startIso:start,raw:{activity_type:"walking",duration_seconds:minutes*60,recording_method:2,origin_app:app}}]);
+    return table;
+  };
+  const mine = {water_ml:1,user_kind:"workout"}, fitbit = "com.fitbit.FitbitMobile";
+  for (const [saved,id,minutes,name] of [[walk(1,30,fitbit,mine),1,30,"aynı kayıt"],[walk(1,30,fitbit,mine),1,45,"süresi değişen kayıt"],[walk(1,30,"com.google.android.apps.fitness",mine),2,30,"daha iyi kaynağın kopyası"]]) {
+    const table = await feed(saved,id,minutes);
+    assert.equal(table.length,1,name);
+    assert.equal(table[0].activity_id,id,name);
+    assert.equal(table[0].session_comparison.user_kind,"workout",name);
+    assert.equal(table[0].auto_detected,true,name);
+  }
+  const plain = await feed(walk(1,30,fitbit,{water_ml:1}),1,45);
+  assert.equal("user_kind" in plain[0].session_comparison,false,"düzeltilmemiş kayda işaret yazılmaz");
+};
 const planSrc = src.slice(src.indexOf("const DAY_PLAN_KINDS"),src.indexOf("function yerelHaftalikProgramOlustur("));
 const {cleanDayPlan,recentWorkoutsForPlan} = new Function(stripTypeScriptTypes(planSrc)+"return {cleanDayPlan,recentWorkoutsForPlan};")();
 assert.deepEqual(cleanDayPlan({kind:" Run ",minutes:"33",why:"Dün  dinlendin."}),{kind:"run",minutes:35,why:"Dün dinlendin."});
@@ -66,6 +117,7 @@ const askAll = src.slice(src.indexOf('    if (action === "askCoach")'),src.index
 assert.ok(ask.includes("coachHrvLine(todayBio.hrv_nightly_avg ?? null, avgHrv, settings)"));
 assert.doesNotMatch(askAll,/avgHrv\} puan|hrv_nightly_avg[^}]*\} puan/);
 (async()=>{
+  await kindTest();
   const entry = {action:"logFreshWorkout",activity_type:"strength_training",duration_min:30,start_time_local:"2025-01-01T00:10:00+03:00",total_sets:3};
   const member = await run({...entry,user_id:"test"},db,"free","other");
   assert.equal(member.activity.user_id,"other");

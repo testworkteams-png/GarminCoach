@@ -210,10 +210,22 @@ html[data-ufuk] :is(#tab-body,#tab-health,#tab-bp) .btn { min-height: 44px; bord
 #fs-workouts .fs-group { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 22px 4px 8px; font: 600 1.0625rem/1.35 var(--font-display); color: var(--sea-ink); }
 #fs-workouts .fs-group button { margin: -12px 0; padding: 12px 0; min-height: 44px; border: 0; background: none; font: var(--ufuk-control); color: var(--sea-accent); }
 html[data-ufuk] #fs-workouts .fm-card.mp-rows { padding-block: 2px; margin-block: 0 12px; }
-#fs-workouts .mp-rows > * { min-height: 60px; }
+:is(#fs-workouts .mp-rows,#wd-kind) > * { min-height: 60px; }
 #fs-workouts .mp-rows > * > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #fs-workouts .mp-rows small { margin-top: 2px; }
-#fs-workouts .mp-rows > button > i { font-size: 1.25rem; line-height: 1; }
+:is(#fs-workouts .mp-rows,#wd-kind) > button > i { font-size: 1.25rem; line-height: 1; }
+/* v580 — Geçmiş: Antrenmanlar ve Günlük hareket */
+#fs-workouts .fs-part { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 0 4px 14px; border-bottom: 1px solid var(--sea-line); }
+#fs-workouts .fs-part button { min-height: 44px; margin-bottom: -1px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; font: var(--ufuk-control); color: var(--sea-muted); }
+#fs-workouts .fs-part [aria-pressed="true"] { border-color: var(--sea-accent); color: var(--sea-ink); }
+#fs-workouts .fs-part small { margin-left: 6px; font: inherit; font-weight: 400; color: var(--sea-muted); }
+#fs-workouts .fs-group small { font: var(--ufuk-note); color: var(--sea-muted); }
+#fs-workouts .fs-fold { flex-wrap: wrap; row-gap: 8px; }
+#fs-workouts .fs-fold[aria-expanded="true"] > i { transform: translateX(-.4em) rotate(90deg); }
+#fs-workouts .fs-fold ~ [data-fs="session"] { padding-left: 14px; }
+.fs-when { position: relative; flex: 0 0 100%; height: 10px; margin-bottom: 4px; background: linear-gradient(var(--sea-line),var(--sea-line)) center/100% 2px no-repeat; }
+#fs-workouts .fs-when b { position: absolute; inset-block: 0; min-width: 5px; max-width: none; border-radius: 3px; background: var(--sea-accent); }
+#workouts-detail-view #wd-kind { padding-block: 2px; }
 #fs-workouts .fs-goals > [style] { min-height: 68px; --mx: var(--sea-accent); }
 .fs-mini { flex: none; width: 70px; height: 28px; }
 .fs-mini :is(rect,circle) { fill: var(--sea-accent); }

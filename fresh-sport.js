@@ -121,7 +121,8 @@ window.VitalArcSport = (() => {
     <span class="fs-session-meta">${esc([a.distance_meters > 0 && distance(a),pace(a),known(a.training_load) && num(a.training_load," puan")].filter(Boolean).join(" · "))}</span>${mini || art}</button>`;
     }).join("") || "Seans kaydı yok.";
   };
-  let filter = "", selectedDay = "", recordFilter = "", waterBusy = false;
+  let filter = "", selectedDay = "", recordFilter = "", waterBusy = false, kindBusy = false;
+  let part = "", opened = null;  // Geçmiş'te seçili bölüm (workouts | moves), Günlük hareket'te açık gün ve haftalar
   let coachView = "";
   const restore = new Map();
   function restoreCoach() {
@@ -147,11 +148,12 @@ window.VitalArcSport = (() => {
     modal.close();
     modal.replaceChildren();
     el("wd-full")?.close();
-    filter = selectedDay = recordFilter = "";
+    filter = selectedDay = recordFilter = part = "";
+    opened = null;
     view = {};
     chart = here = null;
     for (const id of ["fs-workouts","selected-act-title","selected-act-sub","wd-insight","selected-act-kpis","strength-sets-table","wd-live",
-      "selected-act-ai","hr-zones-bars","wk-splits-list","wk-te-band","wd-around","wd-recent","muscle-heatmap-box","rehydration-panel"]) el(id)?.replaceChildren();  // önbellekten açılan eski sayfada bir kısmı yoktur
+      "selected-act-ai","hr-zones-bars","wk-splits-list","wk-te-band","wd-kind","wd-around","wd-recent","muscle-heatmap-box","rehydration-panel"]) el(id)?.replaceChildren();  // önbellekten açılan eski sayfada bir kısmı yoktur
   }
 
   // Antrenman'ın başlık çubuğunda görünmeyen ayrıntı sayfaları. Özet'teki bir satırla açılır, "Antrenman" ile dönülür.
@@ -186,7 +188,7 @@ window.VitalArcSport = (() => {
 
   function list(tab) {
     const box = el("fs-workouts");
-    const acts = state.activities || [];
+    const acts = state.activities || [], trained = acts.filter(a=>!isDailyMovement(a));
     if (state.workoutViewMode!=="detail") view = {};
     if (Object.hasOwn(pages,tab)) {
       const [title,draw] = pages[tab];
@@ -200,21 +202,28 @@ window.VitalArcSport = (() => {
     }
     const permBanner = '<div data-hc-perm="exercise,exercise_routes">' + (window.VitalArcHcDiag?.permRowHtml?.("exercise,exercise_routes") || "") + "</div>";
     if (tab === "history") {
-      const types = [...new Set(acts.map(a => a.activity_type))];
+      const moving = acts.filter(isDailyMovement), on = section(moving,trained);
+      const parts = !moving.length ? "" : `<div class="fs-part" role="group" aria-label="Kayıt türü">${[["workouts","Antrenmanlar",trained],["moves","Günlük hareket",moving]]
+        .map(([id,name,list])=>`<button type="button" data-fs="part" data-val="${id}" aria-pressed="${id===on}">${name}<small>${list.length}</small></button>`).join("")}</div>`;
+      if (on === "moves") {
+        box.innerHTML = parts + permBanner + movement(moving);
+        return;
+      }
+      const types = [...new Set(trained.map(a => a.activity_type))];
       if (!types.includes(filter)) filter = "";
-      const items = acts.filter(a => !filter || a.activity_type === filter);
+      const items = trained.filter(a => !filter || a.activity_type === filter);
       const picker = btn("preset","Saatsiz seans ekle")+
         '<div class="fs-picks">'+["",...types].map(t=>`<button type="button" class="fs-btn" data-fs="sport" data-val="${esc(t)}" aria-pressed="${t===filter}">${t ? esc(getActivityTypeMeta(t).label) : "Tümü"}</button>`).join("")+"</div>";
-      box.innerHTML = card("Geçmiş · "+items.length, permBanner + picker + (items.length ? totals(items) : sessions(items))) + months(items);
+      box.innerHTML = parts + card("Geçmiş · "+items.length, permBanner + picker + (items.length ? totals(items) : sessions(items))) + months(items);
       return;
     }
-    const {days,current,sport,active,goal} = week();
+    const {days,current,sport,moving,active,goal} = week();
     if (!days.includes(selectedDay)) selectedDay = "";
     const mindful = current.filter(a => isMindfulActivity(a.activity_type));
     const minutes = days.map(d => Math.round(sum(current.filter(a => day(a) === d), "duration_seconds") / 60));
     const peak = Math.max(...minutes);
     const labels = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
-    const chosen = selectedDay && acts.filter(a => day(a) === selectedDay);
+    const chosen = selectedDay && trained.filter(a => day(a) === selectedDay);
     box.innerHTML = permBanner+`<section class="fm-card fs-week">
         <small>Bu hafta${sport.length ? ` · ${sport.length} seans${mindful.length ? " "+spell(sum(sport,"duration_seconds")) : ""}` : ""}${mindful.length ? ` · zihin${sport.length ? " "+spell(sum(mindful,"duration_seconds")) : ""}` : ""}</small>
         <strong class="fs-number">${current.length ? spell(sum(current, "duration_seconds")) : "Henüz seans yok"}</strong>
@@ -228,16 +237,50 @@ window.VitalArcSport = (() => {
       </section>`+
       (chosen ? `<h3 class="fs-group">${esc(fmtDateDmy(selectedDay))}<button type="button" data-fs="day" data-val="${selectedDay}">Kapat</button></h3>`+
         (chosen.length ? sessions(chosen) : '<p class="fm-card">Bu gün seans yok.</p>') : "")+
-      lines("Bugün",todayLines())+lines("Gidişatın",[loadLine(),fitnessLine(),muscleLine()].filter(Boolean))+
-      (chosen ? "" : `<h3 class="fs-group">Son seanslar${acts.length>3 ? '<button type="button" data-fs="history">Tümü ›</button>' : ""}</h3>`+
-        (acts.length ? sessions(acts.slice(0,3)) : '<p class="fm-card">Seans kaydı yok.</p>'));
+      lines("Bugün",todayLines())+lines("Gidişatın",[loadLine(),moving.length && line("Günlük hareket","Bu hafta "+walks(moving),{action:"moves"}),fitnessLine(),muscleLine()].filter(Boolean))+
+      (chosen ? "" : `<h3 class="fs-group">Son seanslar${trained.length>3 ? '<button type="button" data-fs="history">Tümü ›</button>' : ""}</h3>`+
+        (trained.length ? sessions(trained.slice(0,3)) : '<p class="fm-card">Seans kaydı yok.</p>'));
   }
 
+  // Aktif dakika bütün hareketi sayar; süre ve seans sayısı yalnız antrenmanı.
   function week() {
     const monday = getMondayOfWeekIso(today()), days = Array.from({length:7},(_,i)=>shiftIsoDate(monday,i));
-    const current = (state.activities || []).filter(a => day(a)>=monday && day(a)<=today());
-    const sport = current.filter(a => !isMindfulActivity(a.activity_type));
-    return {days,current,sport,active:sport.reduce((t,a)=>t+computeActiveZoneMinutes(a),0),goal:getUserGoals().activeMin || 150};
+    const all = (state.activities || []).filter(a => day(a)>=monday && day(a)<=today()), current = all.filter(a=>!isDailyMovement(a));
+    const body = a => !isMindfulActivity(a.activity_type);
+    return {days,current,sport:current.filter(body),moving:all.filter(isDailyMovement),
+      active:all.filter(body).reduce((t,a)=>t+computeActiveZoneMinutes(a),0),goal:getUserGoals().activeMin || 150};
+  }
+
+  // Günlük hareket yoksa bölüm seçimi hiç çıkmaz. Yalnız günlük hareket varsa önce o açılır.
+  const section = (moving,trained) => !moving.length ? "workouts" : part || (trained.length ? "workouts" : "moves");
+  const walks = (list,total = true) => list.length+(list.every(a=>a.activity_type==="walking") ? " yürüyüş" : " hareket")+(total ? " · "+spell(sum(list,"duration_seconds")) : "");
+
+  // Günler hafta hafta toplanır. En yeni hafta ve gün açık başlar, şerit hareketin günün hangi saatinde olduğunu gösterir.
+  function movement(items) {
+    const by = (list,key) => {
+      const groups = new Map();
+      for (const a of list) groups.set(key(a),[...(groups.get(key(a)) || []),a]);
+      return [...groups];
+    };
+    const weeks = by(items,a=>"w"+getMondayOfWeekIso(day(a))), monday = getMondayOfWeekIso(today());
+    opened ||= new Set([weeks[0][0],day(items[0])]);
+    const date = (iso,part) => new Date(iso+"T12:00:00").toLocaleDateString("tr-TR",part);
+    const fold = (key,title,note,strip = "") => `<button type="button" class="fs-fold" data-fs="fold" data-val="${key}" aria-expanded="${opened.has(key)}"><span>${esc(title)}<small>${esc(note)}</small></span><i aria-hidden="true">›</i>${strip}</button>`;
+    const strip = list => `<em class="fs-when" aria-hidden="true">${list.map(a=>{
+      const [h,m] = getIstanbulClockStr(a.start_time_local).split(":").map(Number), left = (h*60+m)/14.4;
+      return `<b style="left:min(${left}%,100% - 5px);width:${Math.min(100-left,a.duration_seconds/864)}%"></b>`;
+    }).join("")}</em>`;
+    return '<p class="fs-foot">Saatinin ya da telefonunun kendiliğinden kaydettiği hareketler. Aktif dakikana sayılır, antrenman sayılmaz.</p>'+weeks.map(([key,list],i)=>{
+      const from = key.slice(1), short = {day:"numeric",month:"short"};
+      const note = walks(list,from===monday || can("history_extended"));  // geçmiş haftaların toplam süresi, aylar gibi uzun geçmiş hakkı ister
+      const title = from===monday ? "Bu hafta" : from===shiftIsoDate(monday,-7) ? "Geçen hafta" : date(from,short)+" – "+date(shiftIsoDate(from,6),short);
+      if (!opened.has(key)) return `<section class="fm-card mp-rows">${fold(key,title,note)}</section>`;
+      return `<h3 class="fs-group">${esc(title)}${i ? `<button type="button" data-fs="fold" data-val="${key}">Kapat</button>` : `<small>${esc(note)}</small>`}</h3>
+        <section class="fm-card mp-rows">${by(list,day).map(([d,own])=>
+          fold(d,d===today() ? "Bugün" : d===shiftIsoDate(today(),-1) ? "Dün" : date(d,from===monday ? {weekday:"long"} : {day:"numeric",month:"long",weekday:"long"}),walks(own),strip(own))+
+          (opened.has(d) ? [...own].reverse().map(a=>line(getIstanbulClockStr(a.start_time_local)+" · "+spell(a.duration_seconds),
+            [a.activity_type!=="walking" && label(a),a.distance_meters>0 && far([a]),source(a)].filter(Boolean).join(" · "),{action:"session",value:a.activity_id})).join("") : "")).join("")}</section>`;
+    }).join("");
   }
 
   // Bugün'ün hedefi ana ekrandaki Bugünün planı ile aynıdır.
@@ -265,7 +308,7 @@ window.VitalArcSport = (() => {
   // Bu haftanın yükü, önceki üç haftanın aynı günleriyle karşılaştırılır. Bugün seans yoksa dün gece itibarıyla bakılır.
   // Haftalardan birinde yük puanı olmayan seans varsa hepsi süreyle ölçülür. Ölçü ortancadır, tek sakin ya da ağır hafta yorumu değiştirmez.
   function load() {
-    const monday = getMondayOfWeekIso(today()), acts = (state.activities || []).filter(a=>!isMindfulActivity(a.activity_type));
+    const monday = getMondayOfWeekIso(today()), acts = (state.activities || []).filter(a=>!isMindfulActivity(a.activity_type) && !isDailyMovement(a));
     if (!acts.length) return null;
     const until = acts.some(a=>day(a)===today()) ? today() : shiftIsoDate(today(),-1), first = day(state.activities.at(-1));
     const weeks = Array.from({length:can("history_extended") ? 4 : 1},(_,i)=>({from:shiftIsoDate(monday,-7*i),to:shiftIsoDate(until,-7*i)}))
@@ -528,11 +571,12 @@ window.VitalArcSport = (() => {
 
   // Kaynak alanı eklenmeden önceki seanslarda alan boştur; motor gibi, Garmin hesabında Garmin sayılır.
   const origin = a => a.source_app || (isHcAccount() ? null : "garmin");
+  const akin = (a,x) => x.activity_type===a.activity_type && isDailyMovement(x)===isDailyMovement(a);
   // "Genelde": aynı tür ve kaynaktan, seanstan önceki 90 günün ortancası.
   function peers(a) {
     if (!can("history_extended")) return [];
     const at = Date.parse(a.start_time_local), from = origin(a);
-    return state.activities.filter(x=>x.activity_type===a.activity_type && origin(x)===from &&
+    return state.activities.filter(x=>akin(a,x) && origin(x)===from &&
       Date.parse(x.start_time_local)<at && Date.parse(x.start_time_local)>=at-90*86400000);
   }
   const usual = (past,get) => {
@@ -562,7 +606,9 @@ window.VitalArcSport = (() => {
     const line = insight(a,past);
     el("wd-insight").hidden = !line;
     el("wd-insight").textContent = line;
+    document.querySelector("#workouts-detail-view .wd-back span").textContent = part==="moves" && state.workoutSubTab==="history" ? "Günlük hareket" : "Antrenmanlar";
     figures(a,past);
+    place(a);
     moves(a);
     map(a);
     live(a);
@@ -574,6 +620,28 @@ window.VitalArcSport = (() => {
     recents(a,past);
     muscles(a);
     water(a);
+  }
+
+  // Saat yanlış ayırdıysa kullanıcı kaydın yerini buradan değiştirir. Saatsiz eklenen ve zihin seansları hep antrenmanda kalır.
+  function place(a) {
+    if (!el("wd-kind")) return;  // önbellekten açılan eski sayfa
+    const moving = isDailyMovement(a);
+    const on = a.source_app!=="manual" && !isMindfulActivity(a.activity_type) &&
+      (moving || a.auto_detected || a.session_comparison?.user_kind || /walk|hik/.test(a.activity_type));
+    show("wd-kind",on);
+    el("wd-kind").innerHTML = !on ? "" : moving ? line("Bunu antrenman say","Antrenmanlar'a taşınır ve orada kalır",{action:"kind",value:"workout"})
+      : line("Günlük harekete taşı","Antrenman sayılmaz, aktif dakikana eklenmeye devam eder",{action:"kind",value:"movement"});
+  }
+
+  async function setKind(a,kind) {
+    const session = state.auth, id = a.activity_id;
+    const result = await apiCall({action:"setActivityKind",activity_id:Number(id),kind}).then(r=>r.json()).catch(()=>null);
+    if (session!==state.auth) return;
+    if (!result?.ok) return showToast("Kaydın yeri değiştirilemedi. Bağlantını kontrol edip yeniden dene.",{type:"error"});
+    const now = state.activities.find(x=>x.activity_id===id);  // beklerken eşitleme listeyi yenilemiş olabilir
+    if (now) now.session_comparison = {...now.session_comparison,user_kind:kind};
+    renderWorkouts();
+    showToast(kind==="workout" ? "Antrenmanlar'a taşındı" : "Günlük harekete taşındı",{type:"success"});
   }
 
   function insight(a,past) {
@@ -980,7 +1048,7 @@ window.VitalArcSport = (() => {
     el("wd-recent").innerHTML = head(`Önceki ${kind(a)} seansların`,name)+`<div class="wd-past">${cells(a,"Bu seans","accent")}</div>`+list.map(x=>
       `<button type="button" class="wd-past" data-fs="session" data-val="${esc(x.activity_id)}">${cells(x,date(x),"z1")}</button>`).join("")+
       `<button type="button" class="wd-all" data-fs="all" data-val="${esc(a.activity_type)}"><span>Tüm ${esc(kind(a))} seansların</span><strong>${
-        tally(state.activities.filter(x=>x.activity_type===a.activity_type),true)}</strong></button>`;
+        tally(state.activities.filter(x=>akin(a,x)),true)}</strong></button>`;
   }
 
   // Yalnız kuvvet seansında: ötekilerde sunucu bölgeyi ölçmez, yüzdeleri mesafe ve tırmanıştan üretir.
@@ -1434,7 +1502,8 @@ window.VitalArcSport = (() => {
       list(state.workoutSubTab);
     }
     if (fs==="all") {
-      filter = val;
+      part = isDailyMovement(state.activities.find(x=>Number(x.activity_id)===Number(state.selectedActivityId))) ? "moves" : "workouts";
+      filter = part==="moves" ? "" : val;
       state.workoutSubTab = "history";
       state._wkListY = 0;
       window.closeWorkoutDetail();
@@ -1463,14 +1532,17 @@ window.VitalArcSport = (() => {
     if (fs==="day") selectedDay = val===selectedDay ? "" : val;
     if (Object.hasOwn(pages,fs)) return openPage(fs);
     if (fs==="back") back();
-    if (fs==="history") {
+    if (fs==="part") part = val;
+    if (fs==="fold" && !opened.delete(val)) opened.add(val);
+    if (fs==="history" || fs==="moves") {
       filter = "";
+      part = fs==="moves" ? "moves" : "workouts";
       window.switchWorkoutSubTab("history");
       window.scrollTo(0,0);
     }
     if (fs==="vo2") openMeasureDetail("vo2","","Antrenman");
     if (fs==="record") recordFilter = val;
-    if (["day","record"].includes(fs)) list(state.workoutSubTab);
+    if (["day","record","part","fold"].includes(fs)) list(state.workoutSubTab);
     if (fs==="alerts") window.acknowledgeRedFlags();  // Fresh: ikaz çekmecesini açar (kapatmaz)
     if (fs==="goal-settings") {
       window.openSettingsTarget("pk-row-steps","center");
@@ -1482,6 +1554,10 @@ window.VitalArcSport = (() => {
       if (val==="coach-question-input") el(val).focus();
     }
     const a = state.activities.find(x=>Number(x.activity_id)===Number(state.selectedActivityId));
+    if (fs==="kind" && a && !kindBusy) {
+      kindBusy = true;
+      try { await setKind(a,val); } finally { kindBusy = false; }
+    }
     if (fs==="metric" && a) {
       view.metric = val;
       live(a);

@@ -129,8 +129,8 @@
     // Bugünün satırı yoksa dünkü (eşitleme gecikmesi) bugünün yerine geçer.
     const latestDay = byDay.has(today) ? today : byDay.has(shiftDay(today, -1)) ? shiftDay(today, -1) : null;
 
-    // Antrenman günleri: elle başlatılan / otomatik olmayan, ≥20 dk.
-    const acts = (state?.activities || []).filter((a) => !a?.auto_detected && (num(a?.duration_seconds) || 0) >= 1200);
+    // Antrenman günleri: günlük hareket sayılmayan, ≥20 dk.
+    const acts = (state?.activities || []).filter((a) => a && !isDailyMovement(a) && (num(a.duration_seconds) || 0) >= 1200);
     const trainDays = new Set(acts.map((a) => String(a.start_time_local || "").slice(0, 10)).filter(Boolean));
     const firstAct = acts.length ? [...trainDays].sort()[0] : null;
 

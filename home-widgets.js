@@ -193,9 +193,9 @@
         else document.querySelector('.nav-btn[data-tab="workouts"]')?.click();
       },
       build(st) {
-        // Elle başlatılanlar ≥5 dk; saatin otomatik algıladıkları (Fitbit/Samsung yürüyüşleri) ≥15 dk.
+        // Antrenmanlar ≥5 dk; günlük hareket (saatin kendi algıladığı yürüyüş) ≥15 dk.
         const acts = (st?.activities || []).filter(
-          (a) => a?.start_time_local && (num(a.duration_seconds) || 0) >= (a.auto_detected ? 900 : 300)
+          (a) => a?.start_time_local && (num(a.duration_seconds) || 0) >= (isDailyMovement(a) ? 900 : 300)
         );
         if (!acts.length) return null;
         const a = [...acts].sort((x, y) => String(y.start_time_local).localeCompare(String(x.start_time_local)))[0];
@@ -207,7 +207,7 @@
           value: fmtDur(num(a.duration_seconds)),
           unit: "",
           tag: meta?.label || a.activity_name || "Antrenman",
-          sub: [relDay(ms), km, a.auto_detected ? "otomatik" : null].filter(Boolean).join(" · "),
+          sub: [relDay(ms), km, isDailyMovement(a) ? "günlük hareket" : null].filter(Boolean).join(" · "),
           data: { id: a.activity_id },
         };
       },
@@ -217,7 +217,7 @@
       label: "Haftalık yük",
       go: () => document.querySelector('.nav-btn[data-tab="workouts"]')?.click(),
       build(st) {
-        const acts = (st?.activities || []).filter((a) => !a?.auto_detected && a?.start_time_local);
+        const acts = (st?.activities || []).filter((a) => a?.start_time_local && !isDailyMovement(a));
         if (acts.length < 3) return null;
         const useLoad = acts.filter((a) => num(a.training_load) > 0).length >= acts.length * 0.6;
         const val = (a) => (useLoad ? num(a.training_load) || 0 : (num(a.duration_seconds) || 0) / 60);
