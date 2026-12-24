@@ -5788,16 +5788,16 @@ const reportArchive = (() => {
     }
   }
 
-  toggle.addEventListener("click",()=>{
+  toggle?.addEventListener("click",()=>{
     if (!active()) return open();
     reset();
     switchCeoMode(state.ceoMode);
   });
-  prev.addEventListener("click",()=>{ period.selectedIndex++; select(); });
-  next.addEventListener("click",()=>{ period.selectedIndex--; select(); });
-  period.addEventListener("change",select);
-  compare.addEventListener("change",comparison);
-  trend.addEventListener("click",()=>{ if (allowed() && VitalArcPlan.can("biometrics_lab")) focusHomeMetric("trend"); });
+  prev?.addEventListener("click",()=>{ period.selectedIndex++; select(); });
+  next?.addEventListener("click",()=>{ period.selectedIndex--; select(); });
+  period?.addEventListener("change",select);
+  compare?.addEventListener("change",comparison);
+  trend?.addEventListener("click",()=>{ if (allowed() && VitalArcPlan.can("biometrics_lab")) focusHomeMetric("trend"); });
   function selected(mode) {
     const a = active();
     return a ? (a.mode === mode ? a.row : null) : state[mode];
@@ -7298,7 +7298,7 @@ function updateGarminOnboardingBanner() {
 
 // v233 — Tüm kayıtlar: günlük tablo (değer türü + dönem filtresi), güne dokununca cihaz kaynaklı ayrıntı.
 const archiveSource = document.getElementById("fm-archive-source");
-archiveSource.addEventListener("change", () => {
+archiveSource?.addEventListener("change", () => {
   AR_STATE.open = null;
   renderArchiveNow();
 });
@@ -11068,7 +11068,6 @@ document.addEventListener("DOMContentLoaded", () => {
   window.GarminThemeEngine?.init();
   applyChartDesignDefaults();
   initChartScrub();
-  initWideCharts();
   setupTabs();
   setupRevealOnExpand();
   setupCardOrigin();
@@ -11195,4 +11194,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
+  // v558 — En sonda durur: güncellemeden sonraki ilk açılışta sayfa yeni, kod önbellekten eski gelebilir. Aradığı öğe
+  // kalkmışsa yalnız yatay grafik düğmeleri kurulmaz, giriş ve yeni sürüme geçiş çalışır.
+  initWideCharts();
 });

@@ -521,6 +521,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       window.openProfileTab("dashboard");
       renderDashboard();
     });
+    await require("./fresh-boot.cjs")(page);
     await require("./fresh-sport.cjs")(page);
     await require("./fresh-health.cjs")(page);
     await page.evaluate(async () => {
