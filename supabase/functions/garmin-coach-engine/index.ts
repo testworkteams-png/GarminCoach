@@ -3019,7 +3019,7 @@ function getStrengthPlan(settings: any): { id: string; title: string; muscles: s
 // tests/measurement-engine.cjs karşılaştırır. Kas son kayıtlı çalışmasından 48 saat sonra hazır sayılır; bu bir tahmindir,
 // ölçüm değildir. Yürüyüş bacağı yormuş sayılmaz.
 const MUSCLE_REST_MS = 48 * 3600000;
-// buildMuscleHeatmapFromActivity'nin genel haritası: seansın çalıştırdığı bölge bilinmiyor demektir.
+// v152 ve öncesi, bölgesi bilinmeyen seansa hep bu genel haritayı yazdı. Eski kayıtlarda durur, bölge bilinmiyor demektir.
 const isGenericHeatmap = (a: any) => a.muscle_heatmap?.["Göğüs"] === 85 && a.muscle_heatmap.Core === 70;
 const workedMuscles = (a: any) => STRENGTH_MUSCLES.filter((m) => a.session_comparison?.plan_muscles?.includes(m) ||
   (a.activity_type === "strength_training"
@@ -3085,7 +3085,7 @@ function buildDeepAthleteContext(recentBios: any[], recentActs: any[], _settings
       const wt = Number(s.weight_kg || 0);
       const vol = Number(s.volume_kg || 0);
       if (!prs[name] || vol > prs[name].volume_kg) {
-        prs[name] = { muscle: s.muscle || "Core", sets_x_reps: `${sc} set x ${perSet} tekrar`, weight_kg: wt, volume_kg: vol };
+        prs[name] = { muscle: s.muscle || "bilinmiyor", sets_x_reps: `${sc} set x ${perSet} tekrar`, weight_kg: wt, volume_kg: vol };
       }
     }
   }
@@ -3237,23 +3237,20 @@ function yerelHaftalikProgramOlustur(forecast7d: any[], avgReadiness: number) {
   });
 }
 
-function mapGarminMuscle(cat: string, sub: string, name: string): string {
-  const exText = `${cat} ${sub}`.toUpperCase();
-  if (exText.includes("CURL") || exText.includes("BICEP") || exText.includes("TRICEP") || exText.includes("ARM") || exText.includes("ÖN KOL")) return "Ön Kol";
-  if (exText.includes("SQUAT") || exText.includes("LUNGE") || exText.includes("LEG") || exText.includes("CALF") || exText.includes("BACAK")) return "Bacak";
-  if (exText.includes("WHEEL") || exText.includes("AB") || exText.includes("CORE") || exText.includes("PLANK") || exText.includes("CRUNCH") || exText.includes("SIT_UP")) return "Core";
-  if (exText.includes("LAT") || exText.includes("ROW") || exText.includes("PULL") || exText.includes("BACK") || exText.includes("SIRT")) return "Sırt";
-  if (exText.includes("SHOULDER") || exText.includes("OVERHEAD") || exText.includes("DELT") || exText.includes("LATERAL") || exText.includes("OMUZ")) return "Omuz";
-  if (exText.includes("FLYE") || exText.includes("CHEST") || exText.includes("BENCH") || exText.includes("PUSH_UP") || exText.includes("GÖĞÜS")) return "Göğüs";
-
-  const fb = name.toUpperCase();
-  if (fb.includes("CURL") || fb.includes("ÖN KOL") || fb.includes("KOL")) return "Ön Kol";
-  if (fb.includes("SQUAT") || fb.includes("BACAK")) return "Bacak";
-  if (fb.includes("AB") || fb.includes("ROLLER") || fb.includes("CORE") || fb.includes("KARIN")) return "Core";
-  if (fb.includes("LAT") || fb.includes("ROW") || fb.includes("SIRT")) return "Sırt";
-  if (fb.includes("OMUZ") || fb.includes("PRESS")) return "Omuz";
-  if (fb.includes("GÖĞÜS") || fb.includes("FLYE")) return "Göğüs";
-  return "Core";
+// Garmin hareket sınıfının asıl çalıştırdığı bölge, Garmin'in kendi hareket listesindeki birincil kaslara göre. Tek bölgesi olmayan
+// sınıflar (WARM_UP, CARDIO, TOTAL_BODY, OLYMPIC_LIFT, SUSPENSION …) ve UNKNOWN bilerek yoktur: bölgeleri bilinmez.
+const GARMIN_MUSCLES: Record<string, string> = {
+  BENCH_PRESS: "Göğüs", FLYE: "Göğüs", PUSH_UP: "Göğüs",
+  SHOULDER_PRESS: "Omuz", LATERAL_RAISE: "Omuz", SHOULDER_STABILITY: "Omuz",
+  ROW: "Sırt", PULL_UP: "Sırt", SHRUG: "Sırt", HYPEREXTENSION: "Sırt",
+  CURL: "Ön Kol", TRICEPS_EXTENSION: "Ön Kol", CARRY: "Ön Kol",
+  CORE: "Core", PLANK: "Core", CRUNCH: "Core", SIT_UP: "Core", CHOP: "Core",
+  SQUAT: "Bacak", LUNGE: "Bacak", DEADLIFT: "Bacak", PLYO: "Bacak", LEG_CURL: "Bacak", LEG_RAISE: "Bacak",
+  CALF_RAISE: "Bacak", HIP_RAISE: "Bacak", HIP_STABILITY: "Bacak", HIP_SWING: "Bacak",
+};
+// Sınıf bölge söylemiyorsa hareketin adına bakılır (ör. SUSPENSION / LUNGE).
+function mapGarminMuscle(cat: string, sub: string): string | null {
+  return GARMIN_MUSCLES[cat] || GARMIN_MUSCLES[sub] || null;
 }
 
 function buildMuscleHeatmapFromActivity(
@@ -3275,21 +3272,20 @@ function buildMuscleHeatmapFromActivity(
   const hm: Record<string, number> = {};
   if (Array.isArray(sets) && sets.length > 0) {
     for (const s of sets) {
-      if (s.exercise === "CARDIO") continue;
+      if (!STRENGTH_MUSCLES.includes(s.muscle)) continue;
       hm[s.muscle] = Math.min(98, (hm[s.muscle] || 74) + (Number(s.sets) || 1) * 5);
     }
   }
   const up = actName.toUpperCase();
+  // KOL, CORE, KARIN ve AB ayrı sözcük olarak aranır: "Protokol", "Kolay" ya da "Sabah" bölge söylemez.
   if (!hm["Göğüs"] && up.includes("GÖĞÜS")) hm["Göğüs"] = 90;
-  if (!hm["Ön Kol"] && (up.includes("ÖN KOL") || up.includes("KOL"))) hm["Ön Kol"] = 86;
+  if (!hm["Ön Kol"] && /(?<!\p{L})(ÖN)?KOL(LAR\p{L}*)?(?!\p{L})/u.test(up)) hm["Ön Kol"] = 86;
   if (!hm["Omuz"] && up.includes("OMUZ")) hm["Omuz"] = 88;
   if (!hm["Sırt"] && up.includes("SIRT")) hm["Sırt"] = 88;
-  if (!hm["Bacak"] && up.includes("SQUAT")) hm["Bacak"] = 88;
-  if (!hm["Core"] && (up.includes("CORE") || up.includes("KARIN") || up.includes("AB"))) hm["Core"] = 86;
-  if (Object.keys(hm).length === 0) {
-    return { Göğüs: 85, Omuz: 82, Sırt: 80, "Ön Kol": 78, Core: 70 };
-  }
-  return hm;
+  if (!hm["Bacak"] && (up.includes("BACAK") || up.includes("SQUAT"))) hm["Bacak"] = 88;
+  if (!hm["Core"] && /(?<!\p{L})(CORE|KARIN|ABS?|ABDOM\p{L}*)(?!\p{L})/u.test(up)) hm["Core"] = 86;
+  // Bölgesi bilinmeyen seansa harita yazılmaz.
+  return Object.keys(hm).length ? hm : null;
 }
 
 function resolveGarminCredentials(integration: any) {
@@ -4472,7 +4468,7 @@ async function syncFromGarminForUser(
               const volKg = s.volume ? Math.round(s.volume / 1000) : Math.round(setsCount * repsPerSet * weightKg);
               return {
                 exercise: (s.subCategory || s.category || actName).replace(/_/g, " "),
-                muscle: mapGarminMuscle(s.category || "", s.subCategory || "", actName),
+                muscle: mapGarminMuscle(s.category || "", s.subCategory || ""),
                 sets: setsCount,
                 reps: repsPerSet,
                 total_reps: rawReps,

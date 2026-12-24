@@ -41,12 +41,34 @@ const run = new Function("action","readings","effectiveTier",stripTypeScriptType
   const part = (text,a,b) => { const i = text.indexOf(a), j = text.indexOf(b,i); assert.ok(i>=0 && j>i,a); return text.slice(i,j); };
   const appRule = new Function("state","can",part(readFileSync("app.js","utf8"),"const STRENGTH_MUSCLES","window.openWorkoutModalPreset")+
     part(readFileSync("fresh-sport.js","utf8"),"const REST_MS","const muscleName")+"return recovery();");
-  const heatmap = new Function(stripTypeScriptTypes(part(source,"function buildMuscleHeatmapFromActivity(","function resolveGarminCredentials("))+
-    "return buildMuscleHeatmapFromActivity;")();
+  const maps = part(source,"const STRENGTH_MUSCLES","const GENERIC_STRENGTH_BLOCKS")+part(source,"const GARMIN_MUSCLES","function resolveGarminCredentials(");
+  const heatmap = new Function(stripTypeScriptTypes(maps)+"return buildMuscleHeatmapFromActivity;")();
   const act = (type,hours,map,more) => ({activity_type:type,start_time_local:new Date(Date.now()-hours*3600000).toISOString(),muscle_heatmap:map,...more});
-  const lift = (hours,map,more) => act("strength_training",hours,map,more), vague = heatmap("Kuvvet","strength_training",null);
+  const lift = (hours,map,more) => act("strength_training",hours,map,more), vague = {"Göğüs":85,Omuz:82,"Sırt":80,"Ön Kol":78,Core:70};  // eski kayıtların genel haritası
   const walk = hours => act("walking",hours,heatmap("Yürüyüş","walking",null,6000)), jog = hours => act("running",hours,heatmap("Koşu","running",null,6000));
   const chest = lift(20,{"Göğüs":90,"Ön Kol":86}), back = lift(70,{Omuz:88,"Sırt":88}), legs = lift(120,{Core:86,Bacak:88}), old = lift(200,{"Göğüs":90});
+  // Kaydedilirken bölge yalnız bilinen yerden okunur: seans adında ayrı sözcük, Garmin setinde hareketin sınıfı. Yoksa harita boş kalır.
+  for (const [name,expected] of [["Sabah Kuvvet",null],["Protokol 5x5",null],["Kolay Kuvvet",null],["Kablo İstasyonu",null],["Hardcore Kuvvet",null],["Tadını Çıkarın",null],["Kuvvet",null],
+    ["Kol Günü",["Ön Kol"]],["Kollar",["Ön Kol"]],["Ön Kol",["Ön Kol"]],["Önkol",["Ön Kol"]],["Abs",["Core"]],["Abdominal",["Core"]],["AB-Core",["Core"]],["Karın",["Core"]],["Bacak Günü",["Bacak"]],["Squat",["Bacak"]],
+    ["sabah göğüs & kol",["Göğüs","Ön Kol"]],["Omuz/Sırt",["Omuz","Sırt"]]]) {
+    const map = heatmap(name,"strength_training",null);
+    assert.deepEqual(map && Object.keys(map),expected,name);
+  }
+  const garmin = new Function("actName","moves",stripTypeScriptTypes(`${maps}
+    function build() {
+      const a = {summarizedExerciseSets:moves.map(([category,subCategory])=>({category,subCategory,sets:3,reps:36,maxWeight:20000}))}, actType = "strength_training";
+      ${part(source,"        const rawSets = a.summarizedExerciseSets","        const sDto = ")}
+      return {exercise_sets:parsedSets,muscle_heatmap:muscleHeatmap};
+    }`)+"return build();");
+  for (const [category,subCategory,muscle] of [["UNKNOWN",null,null],["WARM_UP","ARM_CIRCLES",null],["TOTAL_BODY","BURPEE",null],["CARDIO","JUMP_ROPE",null],["SUSPENSION","LUNGE","Bacak"],
+    ["DEADLIFT",null,"Bacak"],["HIP_RAISE",null,"Bacak"],["LEG_CURL",null,"Bacak"],["LATERAL_RAISE",null,"Omuz"],["SHOULDER_PRESS",null,"Omuz"],["ROW","SEATED_CABLE_ROW","Sırt"],
+    ["BENCH_PRESS","DUMBBELL_BENCH_PRESS","Göğüs"],["FLYE","CABLE_CROSSOVER","Göğüs"],["CURL",null,"Ön Kol"],["CRUNCH",null,"Core"]])
+    assert.equal(garmin("Kol Günü",[[category,subCategory]]).exercise_sets[0].muscle,muscle,category);
+  const unnamed = garmin("Sabah Kuvvet",[["UNKNOWN"],["WARM_UP","ARM_CIRCLES"]]);
+  assert.equal(unnamed.muscle_heatmap,null);
+  assert.deepEqual(garmin("Sabah Kuvvet",[["UNKNOWN"],["DEADLIFT"],["LATERAL_RAISE"]]).muscle_heatmap,{Bacak:89,Omuz:89});
+  assert.deepEqual(heatmap("Sabah Bloğu","strength_training",[{muscle:"Genel",sets:3},{muscle:"Göğüs",sets:3}]),{"Göğüs":89});
+  assert.equal(context([],[lift(10,null,unnamed)]).exercise_prs.UNKNOWN.muscle,"bilinmiyor");
   // Kaslar sırayla Göğüs, Ön Kol, Omuz, Sırt, Core, Bacak: geçen saat, + 48 saat doldu, ? bilinmiyor.
   for (const [name,acts,next,muscles] of [
     ["Hiç kuvvet kaydı yok",[walk(5),jog(30)],null,"? ? ? ? ? ?"],
@@ -54,6 +76,8 @@ const run = new Function("action","readings","effectiveTier",stripTypeScriptType
     ["Bölgesi belli dört seans",[chest,back,legs,old],"core_legs","20 20 70+ 70+ 120+ 120+"],
     ["Bölgesi belli üç, belirsiz bir seans",[chest,back,legs,lift(200,vague)],null,"20 20 70+ 70+ 120+ 120+"],
     ["Son iki günde belirsiz seans",[lift(10,vague),chest,back,legs,old],null,"20 20 ? ? ? ?"],
+    ["Yalnız haritasız seans",[60,120,200,300].map(h=>lift(h,null)),null,"? ? ? ? ? ?"],
+    ["Son iki günde hareketleri tanınmayan seans",[lift(10,unnamed.muscle_heatmap),chest,back,legs,old],null,"20 20 ? ? ? ?"],
     ["Bir kası dinlenen bölge",[lift(20,{"Göğüs":90,Bacak:88}),back,legs,old],"shoulders_back","20 ? 70+ 70+ 120+ 20"],
     ["Hazır bölge yok",[lift(20,{"Ön Kol":86,Omuz:88,Core:86}),back,legs,old],null,"200+ 20 20 70+ 20 120+"],
     ["Planla kaydedilen, haritasız seans",[lift(20,null,{session_comparison:{plan_muscles:["Göğüs","Ön Kol"]}}),back,legs,old],"core_legs","20 20 70+ 70+ 120+ 120+"],
@@ -114,5 +138,5 @@ const run = new Function("action","readings","effectiveTier",stripTypeScriptType
     assert.match(prompt,/"bilinmiyor" yazan kas hakkında cümle kurma.*"tam toparlandı" yazma/);
     assert.doesNotMatch(prompt,/recovery_pct/);
   }
-  console.log("Kas kuralı uygulamayla aynı, rapor ve sohbet bilinmeyen kasa hüküm yazmıyor.");
+  console.log("Kas kuralı uygulamayla aynı, kayıtta bölge uydurulmuyor, rapor ve sohbet bilinmeyen kasa hüküm yazmıyor.");
 })().catch(err => { console.error(err); process.exitCode=1; });
