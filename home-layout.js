@@ -223,7 +223,7 @@
     if (key === "bp" || key === "ecg") return true;
     const caps = window.GarminProfile?.resolveEffectiveCapabilities?.(s, state.biometrics) || {};
     if (key === "hrv") return caps.hrv !== false;
-    if (key === "bb") return caps.body_battery !== false;
+    if (key === "bb") return energyShown(caps);
     if (key === "stress") return caps.stress !== false;
     if (key === "resp_spo2") return caps.respiration !== false || caps.spo2 !== false;
     return true;
@@ -301,6 +301,8 @@
     if (key === "bb") {
       const bb = row?.raw_payload?.telemetry_extra?.bb_current ?? row?.body_battery_max;
       if (bb != null) return `${Math.round(Number(bb))} / 100`;
+      const est = energyEstimate(row);
+      if (est) return `≈${est.v} / 100`;
     }
     if (key === "today_live" && row?.steps != null) return `${Number(row.steps).toLocaleString("tr-TR")} adım`;
     if (key === "stress" && row?.stress_avg != null) return `Ort. ${Math.round(Number(row.stress_avg))}`;

@@ -651,17 +651,18 @@ window.VitalArcUfuk = (() => {
       sleepPct = Math.min(100, Math.round((sleepSec / (goalH * 3600)) * 100));
       sleepSub = `Hedef ${String(goalH).replace(".", ",")} sa`;
     }
-    const bbRaw = today?.raw_payload?.telemetry_extra?.bb_current ?? today?.body_battery_max;
+    const bbEst = energyEstimate(today);
+    const bbRaw = today?.raw_payload?.telemetry_extra?.bb_current ?? today?.body_battery_max ?? bbEst?.v;
     const energyScore = bbRaw != null && Number.isFinite(Number(bbRaw)) && Number(bbRaw) > 0 ? Math.round(Number(bbRaw)) : null;
     const bbMax = Number.isFinite(Number(today?.body_battery_max)) && Number(today.body_battery_max) > 0 ? Math.round(Number(today.body_battery_max)) : null;
-    const energySub = bbMax ? `Sabah ${bbMax}` : (energyScore != null ? "Canlı" : "Veri yok");
+    const energySub = bbEst ? (bbEst.live ? bbEst.level : "Sabah seviyesi") : bbMax ? `Sabah ${bbMax}` : (energyScore != null ? "Canlı" : "Veri yok");
     const ringHtml = (kind, val, pct, label, sub, mod, compact = false) => {
       const clamped = Math.min(100, Math.max(0, Number(pct) || 0));
       return `<span class="ufuk-ring-item" data-ufuk-ring="${escapeHtml(kind)}"><span class="ufuk-ring ${mod}${compact ? " is-compact" : ""}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="${clamped} 100"/></svg><strong>${escapeHtml(val)}</strong></span><span class="ufuk-ring-lbl">${escapeHtml(label)}</span><span class="ufuk-ring-sub">${escapeHtml(sub)}</span></span>`;
     };
     const buildRing = (kind) => {
       if (kind === "sleep") return ringHtml("sleep", sleepVal, sleepPct, "Uyku ›", sleepSub, "is-sleep", sleepCompact);
-      if (kind === "bb") return ringHtml("bb", energyScore == null ? "—" : String(energyScore), energyScore ?? 0, "Vital Enerji ›", energySub, "is-energy");
+      if (kind === "bb") return ringHtml("bb", energyScore == null ? "—" : (bbEst ? "≈" : "") + energyScore, energyScore ?? 0, "Vital Enerji ›", energySub, "is-energy");
       if (kind === "today_live") {
         const steps = Number.isFinite(today?.steps) && today.steps >= 0 ? Math.round(today.steps) : null;
         const goal = getUserGoals().steps;

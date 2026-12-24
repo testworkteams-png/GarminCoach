@@ -1319,12 +1319,15 @@ function computeClientReadinessComponents(bio) {
   else if (rhrVal <= rhrExt) rhrScore = Math.round(65 - ((rhrVal - rhrWarn) / Math.max(1, rhrExt - rhrWarn)) * 35);
   else rhrScore = Math.max(10, 30 - (rhrVal - rhrExt) * 4);
 
-  return [
-    { label: "Vital Enerji Maks (%30)", raw: `${bb}/100`, score: bb, color: "#5b9bd5" },
-    { label: "Uyku Skoru (%30)", raw: `${slp}/100`, score: slp, color: "#8f88d6" },
-    { label: "Kalp Dengesi · HRV (%25)", raw: `${hrvVal} ms`, score: hrvScore, color: "#5ba87d" },
-    { label: "Dinlenik Nabız (%15)", raw: `${rhrVal} atım/dk`, score: rhrScore, color: "#d4943a" },
+  // v573 — Ölçülmeyen değer (seen: false) puana girmez, ağırlığı ötekilere dağılır.
+  const parts = [
+    { label: "Vital Enerji Maks", short: "Vital Enerji", weight: 30, seen: bio.body_battery_max != null, raw: `${bb}/100`, score: bb, color: "#5b9bd5" },
+    { label: "Uyku Skoru", short: "Uyku", weight: 30, seen: bio.sleep_score != null, raw: `${slp}/100`, score: slp, color: "#8f88d6" },
+    { label: "Kalp Dengesi · HRV", short: "Gece HRV", weight: 25, seen: bio.hrv_nightly_avg != null, raw: `${hrvVal} ms`, score: hrvScore, color: "#5ba87d" },
+    { label: "Dinlenik Nabız", short: "RHR", weight: 15, seen: bio.rhr != null, raw: `${rhrVal} atım/dk`, score: rhrScore, color: "#d4943a" },
   ];
+  const total = parts.reduce((sum, p) => sum + (p.seen ? p.weight : 0), 0);
+  return parts.map((p) => { const pct = p.seen ? Math.round((p.weight / total) * 100) : 0; return { ...p, pct, label: `${p.label} (%${pct})` }; });
 }
 
 // v378 — Hazırlık başlığı "sen" diliyle (kullanıcı kararı) ve en çok 3 rozet: puanı en çok taşıyan ve en çok düşüren
@@ -1401,12 +1404,43 @@ function weakMeasureTip(key, v) {
 // v572 — Enerji ölçmeyen saatlerde (Samsung, Fitbit) yaklaşık uyanış seviyesi. Hazırlık puanı bu saatlerde yalnız uyku, HRV ve
 // dinlenik nabızdan, kişinin kendi eşiklerine göre hesaplanır; Garmin uyanış enerjisi aynı hesabın ortalama 18 puan altındadır.
 // 5'e yuvarlanır. Hazırlık puanına geri girmez. Gece uykusu ya da nabız/HRV yoksa seviye yazılmaz.
+const energyStep = (n) => Math.min(100, Math.max(5, Math.round(n / 5) * 5));
+const energyLevel = (v) => (v >= 80 ? "Dolu" : v >= 60 ? "İyi" : v >= 30 ? "Orta" : "Düşük");
 function morningEnergy(r) {
   if (!scoreEstimated() || !r?.readiness_score || r.body_battery_max != null || r.sleep_score == null
     || !(r.sleep_seconds >= 1800) || (r.hrv_nightly_avg == null && r.rhr == null)) return null;
-  const v = Math.min(100, Math.max(5, Math.round((r.readiness_score - 18) / 5) * 5));
-  return { v, level: v >= 80 ? "Dolu" : v >= 60 ? "İyi" : v >= 30 ? "Orta" : "Düşük", from: r.hrv_nightly_avg == null ? "uyku ve nabzından" : r.rhr == null ? "uyku ve HRV'nden" : "uyku, HRV ve nabzından" };
+  const raw = Math.max(5, r.readiness_score - 18), v = energyStep(raw);
+  return { raw, v, level: energyLevel(v), from: r.hrv_nightly_avg == null ? "uyku ve nabzından" : r.rhr == null ? "uyku ve HRV'nden" : "uyku, HRV ve nabzından" };
 }
+
+// v573 — Günün yaklaşık enerjisi. Uyanık her saat kalanın %10'unu götürür (Garmin'in ölçtüğü günlerin eğrisi). Nabzı yükselten
+// antrenman buna ek düşürür, kestirmede düşüş durur ve seviye biraz artar (en çok 8). Geçmiş gün yalnız sabah seviyesidir.
+function energyEstimate(r, now = Date.now()) {
+  const start = morningEnergy(r);
+  if (!start) return null;
+  const si = r.raw_payload?.telemetry_extra?.sleep_insights || {}, wake = sleepTsMs(si.sleep_end_gmt);
+  if (r.log_date !== getIstanbulTodayIso() || !(wake <= now)) return { v: start.v, wake: start.v, low: start.v, level: start.level, live: false, parts: [] };
+  const part = (name, from, to, more) => ({ name, from, to, min: 0, sum: 0, ...more });
+  const awake = part("Uyanık geçen süre");
+  const naps = (si.naps || []).map((n) => part("Kestirme", Date.parse(n.start), Date.parse(n.end), { nap: true }));
+  const acts = (state.activities || []).filter((a) => !isMindfulActivity(a.activity_type)).map((a) => {
+    const from = Date.parse(a.start_time_local), hr = Number(a.avg_hr) || 0;
+    return part(a.activity_name || "Antrenman", from, from + a.duration_seconds * 1000, { cost: hr >= 130 ? 5 : hr >= 105 ? 2 : 0 }); // saatte ek puan
+  }).filter((a) => a.to > wake && a.from < now);
+  let e = start.raw, low = e;
+  for (let t = wake; t + 300000 <= now; t += 300000) {
+    const p = [...naps, ...acts].find((x) => t >= x.from && t < x.to) || awake;
+    const next = p.nap ? (p.sum < 8 ? Math.min(100, e + 5 / 18) : e) : Math.max(5, e * 0.9 ** (1 / 12) - (p.cost || 0) / 12);
+    p.sum += next - e;
+    p.min += 5;
+    e = next;
+    low = Math.min(low, e);
+  }
+  const v = energyStep(e);
+  return { v, wake: start.v, low: Math.min(v, energyStep(low)), level: energyLevel(v), live: true, parts: [awake, ...acts, ...naps].filter((p) => p.min) };
+}
+// Enerji halkası ve kartı: saat ölçüyorsa ya da son iki haftada seviye tahmin edilebiliyorsa gösterilir.
+const energyShown = (caps) => caps.body_battery !== false || (state.biometrics || []).slice(0, 14).some((r) => morningEnergy(r));
 
 function renderSleepDebtAndBedtime(targetId = "sleep-debt-box", variant = "", rows = state.biometrics) {
   const box = document.getElementById(targetId);
@@ -1735,7 +1769,8 @@ function renderHomeLiveCockpit(latest) {
 
   const rhrVal = nightRec.rhr != null ? Number(nightRec.rhr) : latest.rhr != null ? Number(latest.rhr) : null;
   const rhrEstimated = Boolean(nightRec.rhr != null ? nightTe.rhr_estimated : te.rhr_estimated);
-  const bbCur = te.bb_current ?? latest.body_battery_max ?? null;
+  const bbEst = energyEstimate(latest);
+  const bbCur = te.bb_current ?? latest.body_battery_max ?? bbEst?.v ?? null;
   const bbNum = bbCur != null ? Number(bbCur) : null;
 
   const stressVal = latest.stress_avg != null ? Number(latest.stress_avg) : null;
@@ -1898,7 +1933,7 @@ function renderHomeLiveCockpit(latest) {
   const focusProf = window.VitalArcHomeLayout?.apply?.(focusProfBase, s) || focusProfBase;
   const isBarSupported = (key) => {
     if (key === "hrv") return caps.hrv !== false;
-    if (key === "bb") return caps.body_battery !== false;
+    if (key === "bb") return energyShown(caps);
     if (key === "stress") return caps.stress !== false;
     if (key === "vo2") return caps.vo2_max !== false;
     if (key === "endurance") return caps.endurance_score !== false;
@@ -1940,9 +1975,9 @@ function renderHomeLiveCockpit(latest) {
       bb: {
         key: "bb",
         label: "Vital Enerji",
-        val: bbNum != null ? `${bbNum}` : "--",
-        sub: `Sabah maks ${latest.body_battery_max ?? "--"}`,
-        subColor: bbNum != null && bbNum < 30 ? toneText(bbColor) : "var(--text-secondary)",
+        val: bbNum != null ? `${bbEst ? "≈" : ""}${bbNum}` : "--",
+        sub: bbEst ? `${bbEst.live ? bbEst.level : "Sabah seviyesi"} · tahmini` : `Sabah maks ${latest.body_battery_max ?? "--"}`,
+        subColor: bbNum != null && bbNum < 30 && !bbEst ? toneText(bbColor) : "var(--text-secondary)",
       },
       stress: {
         key: "stress",
@@ -2066,7 +2101,7 @@ function renderHomeLiveCockpit(latest) {
       sleep: () => (sleepScore != null ? band(sleepScore, 80, 60) : nightRec.sleep_seconds != null ? band(nightRec.sleep_seconds / 3600, 7, 6) : null),
       hrv: () => ({ Dengeli: "good", Sınırda: "warn", Dengesiz: "warn", Düşük: "bad", Zayıf: "bad" })[hrvStatus] || null,
       hr: () => (rhrVal == null || rhrBase == null ? null : rhrVal - rhrBase <= 2 ? "good" : rhrVal - rhrBase <= 6 ? "warn" : "bad"),
-      bb: () => band(bbNum, 60, 30),
+      bb: () => (bbEst ? null : band(bbNum, 60, 30)), // tahmin her akşam düşer, uyarı rengi ve öneri üretmez
       stress: () => (stressVal == null ? null : stressVal <= 25 ? "good" : stressVal <= 50 ? "warn" : "bad"),
       resp_spo2: () => (spo2Val == null ? null : spo2Val > spo2Warn ? "good" : "bad"),
       today_live: stepTone,
@@ -2178,8 +2213,8 @@ function renderHomeLiveCockpit(latest) {
     {
       key: "bb",
       label: "Vital Enerji",
-      val: bbNum != null ? `${bbNum} / 100` : "--",
-      meta: `Sabah Maks: ${latest.body_battery_max ?? "--"}`,
+      val: bbNum != null ? `${bbEst ? "≈" : ""}${bbNum} / 100` : "--",
+      meta: bbEst ? `Uyanışta ≈${bbEst.wake} · tahmini` : `Sabah Maks: ${latest.body_battery_max ?? "--"}`,
       pct: bbNum != null ? clampPct(bbNum, 8, 100) : 10,
       color: "#38bdf8",
     },
@@ -3195,7 +3230,8 @@ function renderDashboard() {
 
   // Dual Ring Readiness & Body Battery
   const score = latest.readiness_score ?? 0;
-  const bbMax = latest.body_battery_max ?? 0;
+  const bbWake = latest.body_battery_max ?? energyEstimate(latest)?.wake, bbMax = bbWake ?? 0; // v573 — ölçülmediyse 0 yazılmaz
+  const bbText = bbWake == null ? "--" : (latest.body_battery_max == null ? "≈" : "") + bbWake;
   const ringR = document.getElementById("ring-readiness");
   const ringBB = document.getElementById("ring-bb");
   const c1 = 2 * Math.PI * 72;
@@ -3235,7 +3271,7 @@ function renderDashboard() {
   if (legBbDot) legBbDot.style.background = bbColor;
   const legBbVal = document.getElementById("ring-legend-val-bb");
   if (legBbVal) {
-    legBbVal.textContent = `${bbMax}/100`;
+    legBbVal.textContent = `${bbText}/100`;
     legBbVal.style.color = bbColor;
   }
 
@@ -3247,7 +3283,7 @@ function renderDashboard() {
   stLbl.style.color = ringColor;
   const bbRingLbl = document.getElementById("bb-ring-label");
   if (bbRingLbl) {
-    bbRingLbl.textContent = `VE ${bbMax}`;
+    bbRingLbl.textContent = `VE ${bbText}`;
     bbRingLbl.style.color = bbColor;
   }
 
@@ -3255,7 +3291,8 @@ function renderDashboard() {
   badge.textContent = readinessLabel(score);
   badge.className = `badge ${score >= 80 ? "badge-ok" : score >= 60 ? "badge-info" : "badge-warn"}`;
 
-  const components = computeClientReadinessComponents(latest);
+  const components = computeClientReadinessComponents(latest).filter((c) => c.seen);
+  document.getElementById("readiness-weights").textContent = components.map((c) => `%${c.pct} ${c.short}`).join(" + ");
   document.getElementById("readiness-breakdown").innerHTML = components
     .map(
       (c) => `

@@ -278,8 +278,7 @@ window.VitalArcFresh = (() => {
     const source = extra?.multi_watch?.join?.(" + ") || extra?.source_app || today?.raw_payload?.source_app;
     VitalArcUfuk.render(today, rows);
     renderUfukSleep(rows, series, extra?.field_sources?.sleep?.s?.join(" + ") || extra?.source_app || today?.raw_payload?.source_app);
-    const inputs = [today?.body_battery_max, today?.sleep_score, today?.hrv_nightly_avg, today?.rhr];
-    const parts = today && score != null ? computeClientReadinessComponents(today) : [];
+    const parts = today && score != null ? computeClientReadinessComponents(today).filter(c=>c.seen) : [];
     document.getElementById("fresh-values").innerHTML =
       `<p class="fresh-score"><strong>${score == null ? "—" : Math.round(score)}</strong> ${escapeHtml(status)}</p>` +
       (score != null && score < 55 ? "<p>Hazırlık puanın 55’in altında olduğu için bugünkü planda dinlenme öneriliyor.</p>" : "") +
@@ -290,8 +289,8 @@ window.VitalArcFresh = (() => {
       }).join("") + "</div>" +
       dailySummaryCards(today) +
       (parts.length ? `<p>Kaynak · ${escapeHtml(source === "all" ? "Health Connect" : source || "Belirtilmemiş")} · ${escapeHtml(when)}</p>
-        <b>Ölçümler ve ağırlıkları</b>` : "") + parts.map((c, i) =>
-        `<p class="readiness-part">${escapeHtml(c.label)} <b>${inputs[i] == null ? "—" : escapeHtml(c.raw)}</b></p>`
+        <b>Ölçümler ve ağırlıkları</b>` : "") + parts.map((c) =>
+        `<p class="readiness-part">${escapeHtml(c.label)} <b>${escapeHtml(c.raw)}</b></p>`
       ).join("") + "<p>0–44 Dinlenme zamanı · 45–59 Toparlanıyorsun · 60–79 Dengedesin · 80–100 Formdasın</p>";
   }
 
@@ -401,7 +400,7 @@ window.VitalArcFresh = (() => {
   }
 
   function graphValue(k,r) {
-    if (k==="bb") return r?.raw_payload?.telemetry_extra?.bb_current ?? r?.body_battery_max;
+    if (k==="bb") return r?.raw_payload?.telemetry_extra?.bb_current ?? r?.body_battery_max ?? energyEstimate(r)?.v;
     return r?.[fields[k]];
   }
 
@@ -540,7 +539,9 @@ window.VitalArcFresh = (() => {
     const te = extras(r);
     if (k==="floors") return {v:te.floors?.ascended};
     if (k==="hr_live") return Number.isFinite(r?.min_hr) ? {v:r.max_hr,lo:r.min_hr,hi:r.max_hr,dot:r.rhr} : {};
-    const v = graphValue(k,r);
+    const v = graphValue(k,r), est = k==="bb" && energyEstimate(r);
+    // Ortalama sabah seviyelerinden alınır (base), günün saatine göre oynamaz.
+    if (est) return {v,lo:est.low,hi:est.wake,dot:v,base:est.wake};
     if (k==="bb") return {v,lo:te.bb_min ?? r?.body_battery_min,hi:r?.body_battery_max,dot:v};
     if (k==="resp_spo2") return {v,lo:r?.spo2_min,hi:v,dot:v};
     return measures[k].kind==="line" ? {v,dot:v} : {v};
@@ -549,12 +550,12 @@ window.VitalArcFresh = (() => {
     if (!Number.isFinite(v)) return "—";
     if (k==="sleep") return sleepDurShort(v);
     if (k==="resp_spo2") return "%"+Math.round(v);
-    return (k==="hr_live" ? lo+"–" : "")+arNum(v,Number.isInteger(v) ? 0 : 1)+measures[k].unit;
+    return (k==="hr_live" ? lo+"–" : k==="bb" && scoreEstimated() ? "≈" : "")+arNum(v,Number.isInteger(v) ? 0 : 1)+measures[k].unit;
   }
   function measureMean(k,rows) {
     const list = rows.map(r=>readMeasure(k,r)).filter(p=>Number.isFinite(p.v));
-    const round = k==="sleep" ? v=>Math.round(v/60)*60 : k==="resp" ? v=>Math.round(v*10)/10 : Math.round;
-    const mean = field => round(list.reduce((sum,p)=>sum+p[field],0)/list.length);
+    const round = k==="sleep" ? v=>Math.round(v/60)*60 : k==="resp" ? v=>Math.round(v*10)/10 : list[0]?.base ? energyStep : Math.round;
+    const mean = field => round(list.reduce((sum,p)=>sum+(field==="v" ? p.base ?? p.v : p[field]),0)/list.length);
     return {count:list.length,v:mean("v"),lo:mean("lo")};
   }
   function measureBand(k,rows,end) {
@@ -610,6 +611,8 @@ window.VitalArcFresh = (() => {
     if (k==="hrv") return [hrvWord(r),hrvRange(r).low+"–"+hrvRange(r).high+" ms"];
     if (k==="hr") return [own,[band ? band.lo+"–"+band.hi+" bpm" : "Kişisel aralık için 7 kayıt gerekiyor",te.rhr_estimated && "uyku tabanından tahmini"].filter(Boolean).join(" · ")];
     if (k==="hr_live") return ["",Number.isFinite(r.rhr) ? (te.rhr_estimated ? "Tahmini dinlenik " : "Dinlenik ")+r.rhr+" bpm" : ""];
+    const est = k==="bb" && energyEstimate(r);
+    if (est) return [est.level,est.live ? "tahmini" : "sabah seviyesi, tahmini"];
     if (k==="bb") return [v>=60 ? "Yüksek" : v>=30 ? "Orta" : "Düşük",
       !Number.isFinite(te.bb_current) ? "günün en yükseği" : te.bb_during_sleep>0 ? "uykuda "+te.bb_during_sleep+" puan doldu" : ""];
     if (k==="stress") return [v<=25 ? "Düşük" : v<=50 ? "Orta" : "Yüksek",r.sleep_stress_avg==null ? "" : "gece "+Math.round(r.sleep_stress_avg)];
@@ -666,11 +669,12 @@ window.VitalArcFresh = (() => {
     ];
     const points = rows.map((r,i)=>({...readMeasure(k,r),date:dates[i]})).filter(p=>Number.isFinite(p.v));
     if (!points.length) return [];
-    const low = p => Number.isFinite(p.lo) ? p.lo : p.v, high = p => Number.isFinite(p.hi) ? p.hi : p.v;
+    // Tahmini enerjide günler sabah seviyesiyle (base) karşılaştırılır.
+    const low = p => p.base ?? (Number.isFinite(p.lo) ? p.lo : p.v), high = p => p.base ?? (Number.isFinite(p.hi) ? p.hi : p.v);
     const least = points.reduce((a,p)=>low(p)<low(a) ? p : a), most = points.reduce((a,p)=>high(p)>high(a) ? p : a);
     const when = iso => dates.length===7 ? new Date(iso+"T12:00:00").toLocaleDateString("tr-TR",{weekday:"long"}) : dayMonth(iso);
     const text = v => k==="resp" ? num(v) : measureText(k==="hr_live" ? "hr" : k,v);
-    const ends = [[k==="sleep" ? "En kısa" : "En düşük",text(low(least)),when(least.date)],[k==="sleep" ? "En uzun" : "En yüksek",text(high(most)),when(most.date)]];
+    const ends = [[k==="sleep" ? "En kısa" : "En düşük",text(low(least)),when(least.date)+(least.base ? " sabahı" : "")],[k==="sleep" ? "En uzun" : "En yüksek",text(high(most)),when(most.date)+(most.base ? " sabahı" : "")]];
     const goal = getUserGoals().sleepH*3600;
     if (k==="resp_spo2" && watch().respiration===false) return ends;
     return [...ends,{
@@ -678,7 +682,7 @@ window.VitalArcFresh = (() => {
       hrv:["5 dk tepe",num(te.hrv_5min_high," ms"),note],
       hr:["Gün içi",Number.isFinite(r?.min_hr) && Number.isFinite(r.max_hr) ? r.min_hr+" – "+r.max_hr : "—",note],
       hr_live:["Dinlenik",num(r?.rhr," bpm"),note],
-      bb:["Uykuda şarj",Number.isFinite(te.bb_during_sleep) ? "+"+te.bb_during_sleep : "—",note],
+      bb:energyEstimate(r) ? ["Uyanışta","≈"+energyEstimate(r).wake,note] : ["Uykuda şarj",Number.isFinite(te.bb_during_sleep) ? "+"+te.bb_during_sleep : "—",note],
       stress:["Dinlenme",Number.isFinite(te.stress_breakdown?.rest_pct) ? "%"+Math.round(te.stress_breakdown.rest_pct) : "—",note],
       resp_spo2:["Gece solunumu",num(r?.sleep_respiration_avg),note],
       resp:["Gündüz",num(te.waking_respiration?.avg),note],
@@ -714,7 +718,7 @@ window.VitalArcFresh = (() => {
       return plan?.bedtime ? box("Bu gece","En geç yatış "+plan.bedtime,(plan.debtH>=.5 ? `Son ${plan.nights} gecede ${whole(sleepDurShort(plan.debtH*3600))} uyku borcun birikti. ` : "")+
         `Genelde ${plan.wake} gibi kalkıyorsun, böylece ${whole(sleepDurShort(plan.nightMin*60))} uyursun.`) : "";
     }
-    const weak = weakMeasureTip(k,readMeasure(k,r).v);
+    const weak = !(k==="bb" && energyEstimate(r)) && weakMeasureTip(k,readMeasure(k,r).v);
     if (weak) return box(k==="resp_spo2" ? "Bu gece" : "Bugün",weak[1][0].toLocaleUpperCase("tr-TR")+weak[1].slice(1),weak[0]+".");
     const plan = ["hrv","hr","bb","today_live"].includes(k) && VitalArcTodaySteps.goal();
     if (!plan) return "";
@@ -734,7 +738,7 @@ window.VitalArcFresh = (() => {
       add(`<section class="mp-card"><div class="mp-head"><h3>Evreler</h3><span>${total ? "Yatakta "+sleepDurShort(total) : ""}</span></div>${total ? sleepBandHtml(...parts)+`<p class="mp-note">Derin ve REM payı %${sleepRestorativePct(r)}</p>` : ""}</section>`);
       box.lastElementChild.append(nightTimeline(r));
     }
-    if (k==="bb") add(`<section class="mp-card">${renderBbBreakdown(r)}</section>`);
+    if (k==="bb") add(energyEstimate(r) ? energyRows(r) : `<section class="mp-card">${renderBbBreakdown(r)}</section>`);
     if (k==="hr_live" && !measureSeries(k,r).length) add('<p class="mp-card">Bu gün için saatli ölçüm yok.</p>');
     add(dayFacts(k,r));
     return box;
@@ -745,8 +749,15 @@ window.VitalArcFresh = (() => {
     const clock = iso => sleepClock(sleepTsMs(iso)), energy = morningEnergy(r);
     const list = (extras(r).sleep_insights?.naps || []).map(n=>["Gündüz uykusu",clock(n.start)+" – "+clock(n.end)+" · gece süresine katılmaz",sleepDurShort(n.seconds)]);
     if (energy) list.push(["Sabah enerjisi",energy.from+" tahmini","≈"+energy.v+" · "+energy.level]);
-    return list.length ? `<div class="mp-card mp-rows">${list.map(([name,note,value])=>
-      `<div><span>${escapeHtml(name)}<small>${escapeHtml(note)}</small></span><b>${escapeHtml(value)}</b></div>`).join("")}</div>` : "";
+    return rowsHtml(list);
+  }
+  const rowsHtml = list => list.length ? `<div class="mp-card mp-rows">${list.map(([name,note,value])=>
+    `<div><span>${escapeHtml(name)}<small>${escapeHtml(note)}</small></span><b>${escapeHtml(value)}</b></div>`).join("")}</div>` : "";
+  // Tahmini enerjinin gerekçesi: sabah seviyesi ve onu değiştirenler.
+  function energyRows(r) {
+    const points = n => (n<0 ? "−" : "+")+Math.abs(Math.round(n));
+    return rowsHtml([["Sabah enerjisi",morningEnergy(r).from+" tahmini","≈"+energyEstimate(r).wake],
+      ...energyEstimate(r).parts.map(p=>[p.name,whole(sleepDurShort(p.min*60)),"≈ "+points(p.sum)])]);
   }
 
   // Günün saatli ölçümleri. x İstanbul gün başından dakikadır; gece yarısını aşan dizi geri dönmez.
@@ -1101,6 +1112,7 @@ window.VitalArcFresh = (() => {
         : escapeHtml(measureText(k,v,lo)).replace(/ (sa|dk|bpm|ms|kat|nefes\/dk|\/ 100)(?= |$)/g,"<small> $1</small>");
       const [label,value] = day && k==="sleep" ? [scoreEstimated() ? "Tahmini puan" : "Puan",r?.sleep_score ?? "—"]
         : day && k==="bb" && Number.isFinite(te.bb_at_wake) ? ["Uyanışta",te.bb_at_wake]
+        : day && k==="bb" && energyEstimate(r) ? ["Uyanışta","≈"+energyEstimate(r).wake]
         : [n+" gün ort.",!mean.count ? "—" : k==="today_live" ? arNum(mean.v) : measureText(k,mean.v,mean.lo)];
       const side = part("side");
       side.innerHTML = label+"<b>"+value+"</b>";
@@ -1117,7 +1129,7 @@ window.VitalArcFresh = (() => {
       if (day && Number.isFinite(v)) part("day").append(dayContent(k,r));
       if (day && k==="sleep") part("day").insertAdjacentHTML("beforeend",sleepRows(r));
       part("today").innerHTML = locked ? "" : todayHtml(k,r,date);
-      part("source").textContent = "Kaynak: "+measureSource(k,r);
+      part("source").textContent = (k==="bb" && energyEstimate(r) ? "VitalArc tahmini · " : "")+"Kaynak: "+measureSource(k,r);
       renderMeasureLab(date);
       // Karşılaştırma düğmesi grafiğin başlığında, grafik yoksa günün ilk kartında, açıkken ikinci grafiğin başlığında durur.
       const place = (paired ? pair : card.hidden ? part("day") : card).querySelector(".mp-head");
