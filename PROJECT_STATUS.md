@@ -10,12 +10,13 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Yerel v560 (24 Aralık, `staging`, gönderilmedi; beta v559, canlı v542) · Dönem seçilince sekmeler oynamaz** — SQL, Edge ve APK gerekmez.
+- **Yerel v560 (24 Aralık, `staging`, gönderilmedi; beta v559, canlı v542) · Dönem seçilince sekme vurgusu oynamaz** — SQL, Edge ve APK gerekmez.
   - **Sorun (sahip telefonunda bildirildi, ekran kaydında kare kare ölçüldü):** Uyku penceresinde 7, 30 ya da 90 gün seçilince "Ritim" vurgusu bir an kayboluyor, "Bulgular"ın altından başlayıp yaklaşık 0,2 saniyede yerine kayıyordu. Dönem vurgusu da eski seçimden değil hep en soldan geliyordu. Aynısı İlaç, Vücut ve Tahlil pencerelerinin sekmelerinde vardı.
   - **Neden:** `fresh-health.js` `draw()` her dokunuşta pencereyi baştan yazıyor, çubuklar yeni öğe oluyordu. `positionSegPill` yeni çubuğa vurguyu sol kenarda kurup yerine kaydırıyordu.
   - **Düzeltme:** `draw()` düğmeleri aynı kalan çubuğun öğesini korur, yalnız seçimi günceller. `positionSegPill` (`ufuk.js`) yalnız görünen vurguyu kaydırır; yeni kurulan ya da yeni açılan çubukta vurgu doğrudan seçili düğmenin altında belirir (bütün sekme çubukları için geçerli). `open()` vurguyu açılışta kurar, ilk dokunuşta da eski seçimden kayar.
   - **`pulseSubEnter`:** `#fh-detail` dalı silindi. Çubuk yeniden kurulduğu için bugüne kadar hiç çalışmıyordu; korunan çubukla her dönem seçiminde kartları oynatırdı.
-  - **Sınandı:** `tests/fresh-health.cjs` açılışta ve 90, 30, 7 gün ile sekme değişiminde vurgunun yolunu kare kare denetler; v559 kodunda ve düzeltmenin her parçası tek tek geri alındığında düşer. Telefonda yeniden bakılması beta gönderiminden sonra.
+  - **Sınandı:** `tests/fresh-health.cjs` açılışta ve 90, 30, 7 gün ile sekme değişiminde vurgunun yolunu kare kare denetler; v559 kodunda ve düzeltmenin her parçası tek tek geri alındığında düşer. Sayfadaki tıklama dinleyicileri iki sürümde aynı çalışıyor, titreşim eklenmedi. Telefonda yeniden bakılması beta gönderiminden sonra.
+  - **Değişmeyen:** pencere boyu içeriğe göre değişir. Bulgular ile Ritim arasında geçince ve Vücut → Geçmiş'te dönemle liste uzayınca sekme çubuğu dikey yer değiştirir. v559'da da böyleydi. Uyku ritminde dönem seçimi pencere boyunu değiştirmez.
 - **Beta v559 (24 Aralık, `staging` `c4b9d8e`; canlı v542) · Telefon kontrolünde bulunanlar** — SQL, Edge ve APK gerekmez, sunucudan yeni veri istenmez.
   - **Telefon kontrolü (v557):** sahip telefonunda 15 ölçümün hepsi iki temada tek dokunuşla açıldı, tek geriyle döndü. Denenmeyenler: veri ekleyen ve yükleyen düğmeler, "Bugün'de ilk sıraya taşı", takvimden gün seçme, Temel üyelik.
   - **Üç ekran ortak düzende:** VO₂ Maks, Dayanıklılık Puanı ve Sağlık Yaşı eski rozet ve kutu düzeninde kalmıştı. Şimdi öbür ölçümler gibi tarih, büyük değer, düzey ve bir üst düzeye kalan, değerin ölçeğindeki çizim, son 30 günün çizgisi, satırlar ve Kaynak (`app.js` `renderLabRead`, `renderLabLevel`). Gün seçimi yoktur, eski kayıt kendi tarihiyle yazılır. Ölçümsüz günler grafikte 0 sayılmaz. Tansiyon, EKG ve bu üç ekran aynı başlığı kullanır (`fresh.js` `readHtml`, `sceneHtml`). "Tümü" listesindeki düzey sözü ekranla aynı eşiklerden gelir: VO₂ Maks'ta 47–52 arası "Mükemmel", 35 altı "Zayıf" (listede önceden 50 ve üstü "Üstün", 42 altı "Orta" yazıyordu); dayanıklılıkta cihaz eşik gönderiyorsa listede de onlar geçerlidir. Sağlık Yaşı satırlarındaki çubukların hepsi hedefe oranı gösterir.
@@ -1426,7 +1427,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
-- **24 Aralık 2026 · Yerel v560** — Uyku, İlaç, Vücut ve Tahlil pencerelerinde dönem ya da kaynak seçilince üstteki sekmeler oynamıyor; seçim vurgusu eski yerinden yenisine kayıyor.
+- **24 Aralık 2026 · Yerel v560** — Uyku, İlaç, Vücut ve Tahlil pencerelerinde dönem ya da kaynak seçilince üstteki sekmelerin vurgusu oynamıyor; değişen seçimin vurgusu eski yerinden yenisine kayıyor.
 - **24 Aralık 2026 · Beta v559** — VO₂ Maks, Dayanıklılık Puanı ve Sağlık Yaşı öbür ölçümlerle aynı düzende açılıyor. Uzun süreler ikiye bölünmüyor, uyku çizimi süreyle orantılı, listedeki düzey sözü ekranla aynı.
 - **24 Aralık 2026 · Beta v558** — Güncellemeden sonraki ilk açılış, sayfadan kalkmış bir öğe yüzünden takılmaz.
 - **24 Aralık 2026 · Beta v557** — Ölçüm ekranında tarihe dokununca takvim açılıyor. Tansiyon karşılaştırmasında ve Temel üyelikteki kilitli ekranlarda arka plan çizimi kapanıyor, sıfır kat hedefinde bozuk yüzde düzeldi.
