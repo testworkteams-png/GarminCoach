@@ -186,6 +186,7 @@
       id: "train", title, why, alt, done, partial, auto: true, goal, min, info,
       src: manualMin > 0 && manualMin >= min ? "ELLE" : (document.getElementById("mobile-watch-pill")?.textContent || "").trim(),
       prog: goal && min > 0 ? { min, goal: target } : null,
+      easy: !goal || Boolean(D.alert) || (D.readiness != null && D.readiness < 70), // v570 — hafif gün: öteki öneriler de yüklenme önermez
       open: rest ? rest.open : !goal ? "readiness" : "train",
       add: !done && !rest,
       rank: info ? 4 : 1,
@@ -594,7 +595,7 @@
 
   window.VitalArcTodaySteps = {
     render,
-    // v564 — günün hedefi, Antrenman › Özet'teki "Bugün" satırı için ({ title, why, goal, min, done })
+    // v564 — günün hedefi, Antrenman › Özet'teki "Bugün" satırı için ({ title, why, goal, min, done, easy })
     goal: () => {
       const D = window.getTodayStepsData?.() || {};
       return D.today ? trainStep(D) : null;

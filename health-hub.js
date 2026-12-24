@@ -169,7 +169,7 @@
     if (V.sleepScore != null && V.sleepScore < 60) {
       attention.push({
         title: `Uyku skoru düşük (${V.sleepScore})`,
-        sub: "Bugün yoğun antrenman yerine toparlanmaya öncelik ver.",
+        sub: window.VitalArcTodaySteps?.goal?.()?.easy === false ? "Antrenmanda zorlanırsan tempoyu düşür." : "Bugün yoğun antrenman yerine toparlanmaya öncelik ver.",
         action: "sleep",
       });
     }

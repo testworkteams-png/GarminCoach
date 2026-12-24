@@ -704,16 +704,19 @@ window.VitalArcFresh = (() => {
     return Math.abs(diff)<({sleep:600,stress:4}[k] || 2) ? (sleep ? "Ortalaman kadar uyudun." : "Ortalamana çok yakın.")
       : `Ortalamandan ${size} ${sleep ? (diff>0 ? "uzun" : "kısa")+" uyudun" : diff>0 ? "yüksek" : "düşük"}.`;
   }
-  // Bugün ne yapmalı: Uyku'da yatış saati, Adım'da yürüyüş saati, HRV, nabız ve Vital Enerji'de Bugünün planı. Kuralı olmayan ölçümde çıkmaz.
+  // Bugün ne yapmalı: Uyku'da yatış saati, Adım'da yürüyüş saati, HRV, nabız ve Vital Enerji'de Bugünün planı.
+  // v570 — Enerji düşükken, stres yüksekken ve gece oksijeni düşükken Bugün'deki öneri yazar. Kuralı olmayan ölçümde çıkmaz.
   function todayHtml(k,r,date) {
-    if (date!==getIstanbulTodayIso() || !["sleep","hrv","hr","bb","today_live"].includes(k)) return "";
+    if (date!==getIstanbulTodayIso()) return "";
     const box = (head,title,note) => `<section class="mp-card mp-next"><h3>${head}</h3><p>${escapeHtml(title)}</p><small>${escapeHtml(note)}</small></section>`;
     if (k==="sleep") {
       const plan = sleepPlan(state.biometrics || []);
       return plan?.bedtime ? box("Bu gece","En geç yatış "+plan.bedtime,(plan.debtH>=.5 ? `Son ${plan.nights} gecede ${whole(sleepDurShort(plan.debtH*3600))} uyku borcun birikti. ` : "")+
         `Genelde ${plan.wake} gibi kalkıyorsun, böylece ${whole(sleepDurShort(plan.nightMin*60))} uyursun.`) : "";
     }
-    const plan = VitalArcTodaySteps.goal();
+    const weak = weakMeasureTip(k,readMeasure(k,r).v);
+    if (weak) return box(k==="resp_spo2" ? "Bu gece" : "Bugün",weak[1][0].toLocaleUpperCase("tr-TR")+weak[1].slice(1),weak[0]+".");
+    const plan = ["hrv","hr","bb","today_live"].includes(k) && VitalArcTodaySteps.goal();
     if (!plan) return "";
     if (k==="today_live" && plan.goal) {
       const best = getTodayStepsData().bestWalk, left = dayGoal(k,r,date)-readMeasure(k,r).v;

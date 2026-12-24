@@ -422,6 +422,112 @@ module.exports = async function (page) {
       VitalArcPlan.resetSession();
     }
   });
+  // v570 — Öneriler tek ağızdan: Bugün'deki satır, ölçüm ekranı, Bulgu kartı ve Sağlık özeti günün planıyla ve tek yatış saatiyle konuşur.
+  await page.evaluate(()=>{
+    const q = s=>document.querySelector(s), check = (ok,msg)=>{ if (!ok) throw Error("v570 "+msg); };
+    const {biometrics,settings,activities} = state, data = getTodayStepsData, logs = VitalArcCardio.getBpLogs, clock = getIstanbulClockStr, today = getIstanbulTodayIso(), sheet = q("#measure-detail");
+    const text = el=>el.innerText.replace(/\s+/g," ").trim(), line = ()=>q("#home-vitals-opp").hidden ? "" : text(q("#home-vitals-opp"));
+    const card = (key,date)=>{ if (sheet.open) sheet.close(); openMeasureDetail(key,date); return q("#measure-today").offsetHeight ? text(q("#measure-today")) : ""; };
+    // Bugün dışında her üçüncü gece kısa ve geç; o sabahın HRV'si düşük, nabzı ve tansiyonu yüksek, önceki gün az adım ve antrenman var.
+    const show = ({row={},plan={},wake="07:00",wakes=60,rings=["bb","stress"]}={})=>{
+      state.settings.home_layout = {...settings.home_layout,ufuk_rings:rings,ufuk_vitals:["bb","stress","resp_spo2","sleep","hr","hrv"]};
+      state.biometrics = Array.from({length:60},(_,i)=>{
+        const log_date = shiftIsoDate(today,-i), short = i%3===0 && !row.good, hours = short ? 5 : 8, end = i<wakes && Date.parse(log_date+"T"+(i<7 ? wake : "07:00")+":00+03:00");
+        const r = {log_date,sleep_seconds:hours*3600,deep_sleep_seconds:short ? 2000 : 6000,awake_seconds:1200,sleep_score:short ? 70 : 85,rhr:short ? 64 : 57,hrv_nightly_avg:short ? 43 : 61,
+          stress_avg:20,spo2_avg:95,steps:i%3===1 ? 3000 : 12000,...i ? {} : row};
+        return {...r,raw_payload:{telemetry_extra:{bb_current:i || row.bb==null ? 70 : row.bb,sleep_insights:end ? {sleep_start_gmt:end-hours*3600000-1200000,sleep_end_gmt:end} : {}}}};
+      });
+      window.getTodayStepsData = ()=>({...data(),readiness:82,radar:null,steps:0,...plan});
+      localStorage.removeItem("va_plan:"+(state.auth.userId || "anon"));
+      renderDashboard();
+    };
+    const good = {good:1,sleep_score:85,rhr:57,hrv_nightly_avg:61}, light = {readiness:60}, rest = {radar:{score:60,level:"Dikkat"}};
+    const findings = ()=>{ const {buildCtx,relTemplates,devFindings} = VitalArcFinding._test, ctx = buildCtx(state); return [...relTemplates(ctx).out,...devFindings(ctx)]; };
+    const hours = s=>s.match(/\d\d:\d\d/g) || [];
+    try {
+      VitalArcPlan.initForUser({plan_tier:"pro"},state.auth);
+      state.settings = {...settings,base_hrv_min:50,base_hrv_max:70,goals:{sleep_target_hours:8}};
+      state.activities = Array.from({length:19},(_,i)=>({activity_type:"running",duration_seconds:2400,start_time_local:shiftIsoDate(today,-3*i-1)+"T18:00:00"}));
+      VitalArcCardio.getBpLogs = ()=>Array.from({length:30},(_,i)=>({measured_at:shiftIsoDate(today,-i)+"T10:00:00+03:00",systolic:i%3 ? 116 : 128,diastolic:76}));
+
+      // Sınırın iki yanı: zayıf değerde satır ve kart aynı öneriyi yazar, "Orta" ya da "İyi" değerde satır çıkmaz.
+      for (const [key,low,okay,tip,screen] of [
+        ["bb",{bb:29},{bb:30},"Enerjin düşük; önce kısa bir mola ver.","Bugün Önce kısa bir mola ver Enerjin düşük."],
+        ["stress",{stress_avg:51},{stress_avg:50},"Stresin yüksek; 2 dakikalık sakin nefes dene.","Bugün 2 dakikalık sakin nefes dene Stresin yüksek."],
+        ["resp_spo2",{spo2_avg:91},{spo2_avg:92},"Gece oksijeni düşük göründü; saatin bileğe tam oturduğundan emin ol.","Bu gece Saatin bileğe tam oturduğundan emin ol Gece oksijeni düşük göründü."]
+      ]) {
+        const rings = ["sleep","hrv"]; // halkadaki ölçüm satıra girmez
+        show({row:{...good,...low},rings});
+        check(line().startsWith("Bugünün fırsatı") && line().endsWith(tip) && card(key)===screen,key+" zayıf "+line()+" | "+card(key));
+        check(!card(key,shiftIsoDate(today,-1)),key+" geçmiş günde öneri yok");
+        show({row:{...good,...okay},rings});
+        const plan = VitalArcTodaySteps.goal();
+        check(!line() && (key==="bb" ? card(key).startsWith("Bugün "+plan.title) : !card(key)),key+" sınırda "+line()+" | "+card(key));
+      }
+      // Dünün düşük enerjisi bugünün önerisi olmaz.
+      show({row:{...good,bb:29},rings:["sleep","hrv"]});
+      state.biometrics.forEach((r,i)=>{ r.log_date = shiftIsoDate(today,-i-1); });
+      renderDashboard();
+      check(!line().includes("Enerjin düşük") && !card("bb"),"dünkü enerji "+line());
+      // Dinlenme gününde Bugün satırı da Adım ekranı da yürüyüş önermez. Saat 10'dan önce adıma yorum yapılmaz, o yüzden saat sabit.
+      window.getIstanbulClockStr = ()=>"17:00";
+      for (const [plan,want] of [[{},true],[rest,false]]) {
+        show({row:{...good,steps:900},plan});
+        check(line().includes("kısa bir yürüyüş")===want && card("today_live").startsWith("Bugün Dinlen")===!want,"az adım "+line()+" | "+card("today_live"));
+      }
+      window.getIstanbulClockStr = clock;
+      // Nabız ve HRV satırı planla aynı yönde: hafif günde ve dinlenme gününde yüklenme önermez.
+      for (const row of [{rhr:72},{hrv_nightly_avg:28}]) for (const [plan,want] of [[{},/zorlanırsan tempoyu düşür/],[light,/hafif/],[rest,/hafif/]]) {
+        show({row:{...good,...row},plan});
+        check(want.test(line()),JSON.stringify([row,plan])+" "+line());
+      }
+
+      // Yatış saati her yerde aynı: Bugün satırı, Uyku ekranı ve bulgular.
+      show({row:{sleep_score:50}});
+      const {bedtime} = sleepPlan(state.biometrics), ids = findings().map(f=>f.id);
+      check(line().endsWith(`Bu gece en geç yatış ${bedtime}.`) && card("sleep").startsWith("Bu gece En geç yatış "+bedtime),"yatış "+line()+" | "+card("sleep"));
+      for (const id of ["sleep_rhr","sleep_hrv","bed_hrv","bed_deep","train_hrv","train_rhr","steps_deep","steps_sleep","bp_sleep","dev_hrv_low","dev_rhr_low","dev_sleep_low"]) check(ids.includes(id),"örnekte bulgu yok "+id+" "+ids);
+      // Kritik sağlık uyarısı olan günde öneriler uyarının yanındadır, planın hedefi değişmez.
+      const flag = severity=>({row:{red_flags:[{metric:"RHR",severity,value:64,threshold:63}]}}), load = /hafif|yükü azalt/, push = /zorlanırsan|planladığın|hedefle/;
+      show();
+      const title = VitalArcTodaySteps.goal().title;
+      for (const [name,day,never] of [["yoğun gün",{},load],["hafif gün",{plan:light},push],["dinlenme",{plan:rest},push],["uyarı",flag("WARN"),load],["kritik uyarı",flag("CRITICAL"),push]]) {
+        show(day);
+        if (day.row) check(VitalArcTodaySteps.goal().title===title && (never===push ? /hafif/ : /zorlanırsan/).test(line()),name+" plan ve satır "+line());
+        const list = findings();
+        for (const f of list) check(!never.test(f.action) && hours(f.action).every(h=>h===bedtime),name+" "+f.id+" "+f.action);
+        for (const id of ["sleep_hrv","bed_hrv","bed_deep","bp_sleep","dev_sleep_low"]) check(hours(list.find(f=>f.id===id).action)[0]===bedtime,name+" yatış saati "+id);
+        check(list.some(f=>q("#home-finding-card .va-df-action").textContent==="Bugün: "+f.action),name+" kart "+q("#home-finding-card").textContent);
+        show({...day,row:{...good,hrv_nightly_avg:95,...day.row}});
+        const high = findings().find(f=>f.id==="dev_hrv_high");
+        check(high && !never.test(high.action) && high.action.includes("planladığın")===(never===load),name+" yüksek HRV "+high?.action);
+      }
+      // Kalkış saati bilinmiyorsa saat yazılmaz; bulgu kendi verisindeki saati verir. Planın saati ondan geçse saat vermez.
+      show({row:{sleep_score:50},wakes:0});
+      check(line().endsWith("Bu gece 30 dk erken yatmayı dene.") && !card("sleep") && findings().every(f=>!hours(f.action).length),"saatsiz "+line());
+      show();
+      state.biometrics.slice(0,5).forEach(r=>{ r.raw_payload.telemetry_extra.sleep_insights.sleep_end_gmt = null; });
+      check(sleepPlan(state.biometrics).bedtime===null && findings().filter(f=>f.id.startsWith("bed_")).every(f=>/22:40 civarında/.test(f.action)),"kendi saati "+findings().find(f=>f.id==="bed_hrv")?.action);
+      show({wake:"11:00"});
+      const late = findings().filter(f=>f.id.startsWith("bed_"));
+      check(late.length===2 && late.every(f=>f.action==="Bu gece biraz daha erken yatmayı dene."),"geç plan "+sleepPlan(state.biometrics).bedtime+" "+late.map(f=>f.action));
+
+      // Sağlık özetindeki düşük uyku puanı satırı da plana uyar.
+      for (const [plan,want] of [[{},"Antrenmanda zorlanırsan tempoyu düşür."],[light,"Bugün yoğun antrenman yerine toparlanmaya öncelik ver."]]) {
+        show({row:{sleep_score:50},plan});
+        check(VitalArcHealthHub.buildModel().attention.some(a=>a.title==="Uyku skoru düşük (50)" && a.sub===want),"sağlık özeti "+want);
+      }
+    } finally {
+      if (sheet.open) sheet.close();
+      window.getIstanbulClockStr = clock;
+      window.getTodayStepsData = data;
+      VitalArcCardio.getBpLogs = logs;
+      localStorage.removeItem("va_plan:"+(state.auth.userId || "anon"));
+      Object.assign(state,{biometrics,settings,activities});
+      VitalArcPlan.resetSession();
+      renderDashboard();
+    }
+  });
   // v559 — APK'da alt sistem çubuğu, alt menüyü örten pencere açıkken sayfa zemininin rengindedir; her kapanışta alt menünün rengine döner.
   await page.evaluate(async ()=>{
     const bridge = window.VitalArcApp, calls = [], check = (ok,msg)=>{ if (!ok) throw Error(msg+" "+calls.at(-1)); };

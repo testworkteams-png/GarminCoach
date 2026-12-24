@@ -53,6 +53,8 @@
     const m = (Math.round(min) + 18 * 60) % 1440;
     return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   };
+  const bedAt = (hhmm) => (Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)) - 18 * 60 + 1440) % 1440; // fmtBed'in tersi
+  const bedOr = (ctx, other) => (ctx.bedtime ? `bu gece en geç yatış ${ctx.bedtime}` : other);
   const sleepOk = (r) => (num(r?.sleep_seconds) || 0) >= 3 * 3600;
   const deepPct = (r) => {
     const s = num(r?.sleep_seconds);
@@ -155,8 +157,11 @@
       bpByDay.set(day, arr);
     });
     const bpDay = new Map([...bpByDay].map(([d, arr]) => [d, mean(arr)]));
+    // v570 — Öneriler Bugünün planıyla ve Uyku ekranındaki yatış saatiyle aynı şeyi söyler (kart yalnız bugünün kaydı varken çıkar).
+    const easy = latestDay === today && window.VitalArcTodaySteps?.goal?.()?.easy;
+    const bedtime = latestDay === today && window.sleepPlan?.(state.biometrics)?.bedtime;
 
-    return { today, days, byDay, dataDays, latestDay, trainDays, firstAct, bpDay };
+    return { today, days, byDay, dataDays, latestDay, trainDays, firstAct, bpDay, easy, bedtime };
   }
 
   // ===== Şablonlar =====
@@ -188,7 +193,7 @@
     const out = [];
     const pending = [];
     const same = []; // v567 — kaydı yeten ama olumsuz etkisi görünmeyen karşılaştırmalar
-    const { byDay, days, latestDay } = ctx;
+    const { byDay, days, latestDay, easy, bedtime } = ctx;
     const latest = latestDay ? byDay.get(latestDay) : null;
     const add = (f, cmp, label, id) => {
       if (f) out.push(f);
@@ -213,7 +218,7 @@
         const cmp = compare(pairs, g, m);
         add(
           relFinding(`sleep_${mk}`, "sleep", cmp, m, labels, todayRisk, {
-            today: "Bugün yoğun antrenman yerine hafif tempo seç; bu akşam 30 dk erken yatmayı dene.",
+            today: `${easy ? "Bugün yoğun antrenman yerine hafif tempo seç" : "Antrenmanda zorlanırsan tempoyu düşür"}; ${bedOr(ctx, "bu akşam 30 dk erken yatmayı dene")}.`,
             general: `Uykunu ${fmtDur(sleepT.hi)} üstünde tutmaya çalış; vücudun bunu ${mk === "rhr" ? "daha sakin bir nabızla" : "daha yüksek HRV ile"} ödüllendiriyor.`,
           }),
           cmp,
@@ -234,6 +239,8 @@
         today: "Dün gece geç yattın.",
       };
       const todayRisk = latest && sleepOk(latest) ? g(bedMinOf(latest)) === "risk" : false;
+      // Planın saati, kişinin iyi geçen gecelerindeki yatıştan geçse saat yazılmaz.
+      const bed = bedtime && (bedAt(bedtime) <= bedT.lo ? `Bu gece en geç yatış ${bedtime}.` : "Bu gece biraz daha erken yatmayı dene.");
       for (const mk of ["hrv", "deep"]) {
         const m = METRICS[mk];
         const pairs = days.map((d) => {
@@ -243,8 +250,8 @@
         const cmp = compare(pairs, g, m);
         add(
           relFinding(`bed_${mk}`, "bed", cmp, m, labels, todayRisk, {
-            today: `Bu akşam ${fmtBed(bedT.lo)} civarında yatmayı dene.`,
-            general: `Yatış saatini ${fmtBed(bedT.lo)} civarında sabitlemek ${mk === "hrv" ? "HRV'ni" : "derin uykunu"} destekliyor.`,
+            today: bed || `Bu akşam ${fmtBed(bedT.lo)} civarında yatmayı dene.`,
+            general: bed || `Yatış saatini ${fmtBed(bedT.lo)} civarında sabitlemek ${mk === "hrv" ? "HRV'ni" : "derin uykunu"} destekliyor.`,
           }),
           cmp,
           "Yatış saati ↔ uyku kalitesi",
@@ -272,7 +279,7 @@
         const cmp = compare(pairsFor(m), g, m);
         add(
           relFinding(`train_${mk}`, "train", cmp, m, labels, todayRisk, {
-            today: "Bugünü hafif bir toparlanma günü yapmak değerlerinin normale dönmesine yardım eder.",
+            today: easy ? "Bugünü hafif bir toparlanma günü yapmak değerlerinin normale dönmesine yardım eder." : "Antrenmanda zorlanırsan tempoyu düşür; toparlanma bedeli verinde görünüyor.",
             general: "Yoğun antrenmanların arasına hafif bir gün koymaya devam et; toparlanma bedeli verinde görünüyor.",
           }),
           cmp,
@@ -297,14 +304,15 @@
         today: "Dün az hareket ettin.",
       };
       const todayRisk = latestDay ? g(num(byDay.get(shiftDay(latestDay, -1))?.steps)) === "risk" : false;
+      const calm = easy && `${fmtSteps(stepT.hi)} adımı geçtiğin günlerin gecesi daha iyi uyuyorsun; bugün kendini zorlama.`;
       for (const mk of ["deep", "sleep"]) {
         const m = METRICS[mk];
         const pairs = stepDays.filter((d) => byDay.has(shiftDay(d, 1))).map((d) => ({ x: num(byDay.get(d)?.steps), y: m.get(byDay.get(shiftDay(d, 1))) }));
         const cmp = compare(pairs, g, m);
         add(
           relFinding(`steps_${mk}`, "steps", cmp, m, labels, todayRisk, {
-            today: `Bugün ${fmtSteps(stepT.hi)} adımı geçmeyi hedefle; aktif günlerinin gecesi daha iyi uyuyorsun.`,
-            general: `Günlük ${fmtSteps(stepT.hi)} adım ve üstü günlerde uykun daha iyi; akşam kısa bir yürüyüş işe yarayabilir.`,
+            today: calm || `Bugün ${fmtSteps(stepT.hi)} adımı geçmeyi hedefle; aktif günlerinin gecesi daha iyi uyuyorsun.`,
+            general: calm || `Günlük ${fmtSteps(stepT.hi)} adım ve üstü günlerde uykun daha iyi; akşam kısa bir yürüyüş işe yarayabilir.`,
           }),
           cmp,
           "Günlük hareket ↔ uyku"
@@ -356,7 +364,7 @@
             refShort: `≥ ${fmtDur(sT.hi)} uyku`,
             today: "Dün gece kısa uyudun.",
           }, todayRisk, {
-            today: "Bugünkü tansiyon ölçümünü dinlenmiş olarak, 5 dk oturduktan sonra yap; bu gece erken yatmayı dene.",
+            today: `Bugünkü tansiyon ölçümünü dinlenmiş olarak, 5 dk oturduktan sonra yap; ${bedOr(ctx, "bu gece erken yatmayı dene")}.`,
             general: "Uyku süren tansiyonuna yansıyor; düzenli ve yeterli uyku, ev ölçümlerini de iyileştirebilir.",
           }),
           cmp,
@@ -412,19 +420,19 @@
   // Kişisel sapma: bugünkü değer önceki 14 günle (en az 7 gün) kıyaslanır; seri ve rekor.
   function devFindings(ctx) {
     const out = [];
-    const { byDay, latestDay } = ctx;
+    const { byDay, latestDay, easy } = ctx;
     if (!latestDay) return out;
     const latest = byDay.get(latestDay);
     const prevDays = (n) => Array.from({ length: n }, (_, i) => shiftDay(latestDay, -(i + 1)));
     const DEV = [
       { k: "hrv", m: METRICS.hrv, label: "HRV'n", unitTxt: "ms",
-        bad: "Vücudun toparlanma modunda olabilir; bugün antrenmanı hafif tut, su ve uykuya öncelik ver.",
-        good: "Toparlanman güçlü; planladığın zorlu antrenman için iyi bir gün." },
+        bad: `Vücudun toparlanma modunda olabilir; ${easy ? "bugün antrenmanı hafif tut" : "antrenmanda zorlanırsan tempoyu düşür"}, su ve uykuya öncelik ver.`,
+        good: easy ? "Toparlanman güçlü; bu düzeni korumaya çalış." : "Toparlanman güçlü; planladığın antrenman için iyi bir gün." },
       { k: "rhr", m: METRICS.rhr, label: "dinlenik nabzın", unitTxt: "bpm",
-        bad: "Yorgunluk, az uyku ya da başlayan bir hastalığın erken işareti olabilir; bugün yükü azalt ve yarın tekrar bak.",
+        bad: `Yorgunluk, az uyku ya da başlayan bir hastalığın erken işareti olabilir; ${easy ? "bugün yükü azalt" : "antrenmanda zorlanırsan tempoyu düşür"} ve yarın tekrar bak.`,
         good: "Nabzın sakin; vücudun iyi dinlenmiş görünüyor." },
       { k: "sleep", m: METRICS.sleep, label: "uykun",
-        bad: "Bugün öğleden sonra kafeinden kaçın ve bu akşam erken yat.",
+        bad: `Öğleden sonra kafeinden kaçın; ${bedOr(ctx, "bu akşam erken yat")}.`,
         good: "Uzun ve rahat bir gece geçirdin; bu ritmi korumaya çalış." },
       { k: "deep", m: METRICS.deep, label: "derin uyku oranın",
         bad: "Akşam geç yemek, alkol ve geç ekran derin uykuyu azaltabilir; bu akşam bunlara dikkat et.",

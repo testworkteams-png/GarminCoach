@@ -1382,6 +1382,16 @@ function sleepPlan(rows) {
   return { targetH, avgH: sumH / nights, debtH, nights, nightMin, wake: clock(wake), bedtime: clock(wake - nightMin - awake) };
 }
 
+// v570 — Zayıf ölçünün nedeni ve önerisi: Bugün'deki "Bugünün fırsatı" satırı ve ölçüm ekranının kartı aynı metni yazar.
+// Enerji ve streste yalnız "Düşük" / "Yüksek" değerde çıkar, "Orta" değerde öneri yoktur.
+function weakMeasureTip(key, v) {
+  if (v == null) return null;
+  if (key === "bb" && v < 30) return ["Enerjin düşük", "önce kısa bir mola ver"];
+  if (key === "stress" && v > 50) return ["Stresin yüksek", "2 dakikalık sakin nefes dene"];
+  if (key === "resp_spo2" && v <= Number(state.settings?.spo2_warn_threshold ?? 91)) return ["Gece oksijeni düşük göründü", "saatin bileğe tam oturduğundan emin ol"];
+  return null;
+}
+
 function renderSleepDebtAndBedtime(targetId = "sleep-debt-box", variant = "", rows = state.biometrics) {
   const box = document.getElementById(targetId);
   if (!box) return;
@@ -2050,16 +2060,18 @@ function renderHomeLiveCockpit(latest) {
     };
     picked.forEach((v) => { v.tone = TONES[v.key]?.() || null; });
     // Bugünün fırsatı: en zayıf ölçü (tansiyon/EKG ikaz sistemine bırakılır), tek satır öneri.
-    // v390 — Hazırlık ≥70 iken "Bugün için" adımı orta yoğunluk önerir; nabız/HRV satırı onunla çelişmesin.
-    const readyOk = latest?.log_date === getIstanbulTodayIso() && Number(latest?.readiness_score) >= 70;
+    // v390/v570 — Nabız ve HRV önerisi Bugünün planıyla, yatış saati Uyku ekranıyla aynı şeyi söyler.
+    const plan = window.VitalArcTodaySteps?.goal?.(), easy = plan?.easy;
+    const bedtime = sleepPlan(allBio)?.bedtime;
+    const weak = (key, v, row) => { const tip = row.log_date === getIstanbulTodayIso() && weakMeasureTip(key, v); return tip && `${tip.join("; ")}.`; };
     const OPP_TIP = {
-      sleep: "Bu gece 30 dk erken yatmayı dene.",
-      hr: readyOk ? "Nabzın her zamankinden yüksek; antrenmanda zorlanırsan tempoyu düşür." : "Nabzın her zamankinden yüksek; bugün yüklenmeyi hafif tut.",
-      hrv: readyOk ? "Toparlanma biraz düşük; antrenmanda zorlanırsan tempoyu düşür." : "Toparlanma düşük; yoğun antrenman yerine hafif hareket seç.",
-      bb: "Enerjin düşük; gün içinde kısa bir mola ver.",
-      stress: "Stres yüksek; 2 dakikalık sakin nefes dene.",
-      resp_spo2: "Gece oksijeni düşük göründü; saatin bileğe tam oturduğundan emin ol.",
-      today_live: "Hedefin gerisindesin; kısa bir yürüyüş açığı kapatır.",
+      sleep: bedtime ? `Bu gece en geç yatış ${bedtime}.` : "Bu gece 30 dk erken yatmayı dene.",
+      hr: easy ? "Nabzın her zamankinden yüksek; bugün yüklenmeyi hafif tut." : "Nabzın her zamankinden yüksek; antrenmanda zorlanırsan tempoyu düşür.",
+      hrv: easy ? "Toparlanma düşük; yoğun antrenman yerine hafif hareket seç." : "Toparlanma biraz düşük; antrenmanda zorlanırsan tempoyu düşür.",
+      bb: weak("bb", bbNum, latest),
+      stress: weak("stress", stressVal, latest),
+      resp_spo2: weak("resp_spo2", spo2Val, nightRec),
+      today_live: plan?.goal === 0 ? null : "Hedefin gerisindesin; kısa bir yürüyüş açığı kapatır.", // dinlenme gününde yürüyüş önerilmez
     };
     const oppEl = document.getElementById("home-vitals-opp");
     if (oppEl) {
@@ -6524,6 +6536,8 @@ window.getTodayStepsData = () => {
     // v530 — dinlenme günü kuralları: bugünün bağışıklık radarı ve adımı
     radar: bio?.log_date === today ? computeImmunityRadar(state.biometrics, state.activities, state.settings || {}) : null,
     steps: bio?.log_date === today ? Number(bio.steps) || 0 : 0,
+    // v570 — bugün kritik sağlık uyarısı var mı (öneri metinleri uyarıyla aynı yönde konuşur; hedefi değiştirmez)
+    alert: bio?.log_date === today && Array.isArray(bio.red_flags) && bio.red_flags.some((f) => String(f?.severity).toUpperCase() === "CRITICAL"),
     activityToday: (state.activities || []).some((a) => getIstanbulIsoForDate(a.start_time_local) === today && !isMindfulActivity(a.activity_type)),
     // v263 — antrenman adımının ilerleme çubuğu için bugünkü toplam antrenman dakikası
     activityMinToday: Math.round(
