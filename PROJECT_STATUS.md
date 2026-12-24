@@ -5,11 +5,14 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Canlı web v575, sahip betası v580, Android v1.0.77 (sahip telefonunda 1.0.79-beta)** · 25 Aralık 2026. Uzak `main` `9f4031c` (web dosyaları v575 ile aynı), `staging` `d6270e4`. Edge `garmin-coach-engine` v154. Geri dönüş etiketleri: `live-v542-before-v575` → `bdf5fbd` (yalnız bu Mac'te), `live-v540-before-v542` → `ca31351` (yalnız bu Mac'te), `live-v537-before-v540` → `fa80015` (yalnız bu Mac'te), `live-v486-before-v537` → `faa8f03` (yalnız bu Mac'te), `web-v485-before-v486` → `bec827d`, `web-v484-before-v485` → `8b93f98`, `web-v483-before-v484` → `2712799`, `web-v482-before-v483` → `f35c5f6`, `web-v474-before-v482` → `fa43744` (uzakta da var); `web-v473-before-v474` → `6c1a8cf`, `web-v466-before-v473` → `0aadb1d`. Ufuk tek görünüm; Profesyonel görünüm kaldırıldı. Canlı SQL `20261222000001` (rövanş düzeltmesi); garmin-coach-engine v153 (Edge `51653579516`); ai-insights-engine v44 (Edge `51656635819`). 22 Aralık geçişi iptal edildi.
+- **Canlı web v580, sahip betası v580, Android v1.0.77 (sahip telefonunda 1.0.79-beta)** · 25 Aralık 2026. Uzak `main` `f9e68c0`, `staging` `d6270e4` (web dosyaları aynı). Edge `garmin-coach-engine` v154. Geri dönüş etiketleri: `live-v575-before-v580` → `9f4031c` (yalnız bu Mac'te), `live-v542-before-v575` → `bdf5fbd` (yalnız bu Mac'te), `live-v540-before-v542` → `ca31351` (yalnız bu Mac'te), `live-v537-before-v540` → `fa80015` (yalnız bu Mac'te), `live-v486-before-v537` → `faa8f03` (yalnız bu Mac'te), `web-v485-before-v486` → `bec827d`, `web-v484-before-v485` → `8b93f98`, `web-v483-before-v484` → `2712799`, `web-v482-before-v483` → `f35c5f6`, `web-v474-before-v482` → `fa43744` (uzakta da var); `web-v473-before-v474` → `6c1a8cf`, `web-v466-before-v473` → `0aadb1d`. Ufuk tek görünüm; Profesyonel görünüm kaldırıldı. Canlı SQL `20261222000001` (rövanş düzeltmesi); garmin-coach-engine v153 (Edge `51653579516`); ai-insights-engine v44 (Edge `51656635819`). 22 Aralık geçişi iptal edildi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı) · **Test kanalı (Beta):** `https://vitalarc.alidincerozdemir.com/beta/` (`staging` dalı, yalnız sahip hesabı; `Deploy VitalArc Pages` workflow)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Canlı v580 (25 Aralık, `main` `f9e68c0`) · v576–v580 canlıya alındı** — yalnız web. SQL, Edge ve APK bu yayında değişmedi. Aşağıdaki v576–v580 maddelerinde "canlı v575" kendi yayın anını anlatır.
+  - **Yayın:** kullanıcının açık onayı ve Mac onayıyla. Pages `51677771893` ve VitalArc Tests `51677771866` başarılı. Canlı ve betadaki ön yüz dosyaları SHA-256 ile 98/98 eşleşti.
+  - **Bekleyen:** Günlük hareket ayrımı ve v578 izin satırı gerçek bir Samsung ya da Fitbit telefonunda görülmedi. v578'in tek izin penceresi yeni Android sürümüyle başlar, ayrı açık onay ister.
 - **Beta v580 (25 Aralık, `staging` `d6270e4`; canlı v575) · Antrenmanlar ve Günlük hareket ayrıldı** — web ve `garmin-coach-engine` birlikte (motor v154 canlıda). SQL ve APK gerekmez.
   - **Neden:** saatin kendi algıladığı yürüyüşler antrenman listesini dolduruyor, haftalık seans sayısını ve yükü şişiriyordu. v204'teki "Otomatik algılandı" etiketi yeni ekranda kaybolmuştu.
   - **Kural:** `app.js` `isDailyMovement(a)`. Kullanıcının düzeltmesi (`session_comparison.user_kind`: `workout` | `movement`) her zaman geçerlidir. Yoksa yalnız otomatik sayılan yürüyüş günlük harekettir. Ham `auto_detected` tek başına kullanılmaz: Fitbit bütün seansları (kuvvet dahil) otomatik yazıyor, Samsung yöntemi hiç yazmıyor, Garmin'den bilgi gelmiyor.
@@ -21,7 +24,7 @@
   - **Sınandı:** `tests/fresh-sport.cjs` ve `tests/fresh-sport-engine.cjs`. Dokuz bozma denemesinin hepsi yakalandı. İki temada, 320 ve 412 genişlikte bakıldı.
   - **Açık, bu sürümde yok:** motor, Fitbit'in otomatik yazdığı kuvvet, yüzme ve kürek seanslarına antrenman raporu göndermiyor (`auto_detected = false` süzgeci). Fitbit'in elle başlatılan seansa ne yazdığı saatten elle başlatılan bir seansla doğrulanmalı.
   - **Beta yayını (25 Aralık):** Pages `51676856579` ve VitalArc Tests `51676856582` başarılı. Değişen sekiz dosya beta ve canlıda kaynak dallarıyla SHA-256 olarak eşleşti.
-  - **Bekleyen:** canlı web yayını, ayrı açık onay ister. Telefonda görülmedi, düzeltme satırı gerçek hesapta denenmedi.
+  - **Telefon:** sahip betada denedi, çalıştığını bildirdi (25 Aralık).
 - **Beta v579 (25 Aralık, `staging` `f0d395f`; canlı v575) · Geç gelen uykuda hedef "Dinlen"de kalmıyor, iki küçük yazı düzeltmesi** — yalnız web. SQL, Edge ve APK gerekmez.
   - **Hedef, sorun:** uyku 10:00'dan sonra gelirse hedef gece verisi olmadan sabitleniyordu. Rapor sonradan ilk kez yazılınca `refreshed` işareti olmadığı için v574 devreye girmiyor, "Dinlen" bütün gün kalıyordu.
   - **Hedef, kural:** `today-steps.js` `dayGoal`. Bugünün raporu yokken sabitlenen hedef `early` ile işaretlenir, rapor gelince (`reported`) ve bugün antrenman yoksa bir kez baştan belirlenir. Rapor sonradan yenilenirse v574 hakkı ayrıca durur. YZ yanıt vermeyip yeniden denenecek olsa da rapor gelmiş sayılır.
@@ -31,7 +34,7 @@
   - **Sınandı:** `tests/fresh-goal.cjs`, `tests/fresh-activity.cjs` ve `tests/fresh-measurements.cjs`. 17 bozma denemesinin hepsi yakalandı. Web testleri 00:30, 05:30, 14:00 ve 23:10 saatlerinde geçti. İki temada, 320 ve 412 genişlikte ekrana bakıldı.
   - **Bilinen sınır:** uygulama 22:00'yi açık ve önde geçerse ekran bir sonraki çizime kadar eski kalır.
   - **Yayın:** kullanıcının açık isteğiyle yalnız betaya gönderildi. Pages `51672091038` ve VitalArc Tests `51672090978` başarılı, betadaki 62 dosya kayıtla aynı, oturumsuz iki açılışta hata yok. Canlı dosyalar değişmedi.
-  - **Bekleyen:** telefonda görülmedi. Canlı web (v576–v579) ayrı açık onay ister.
+  - **Bekleyen:** telefonda ayrıca denenmedi.
 - **Beta v578 (25 Aralık, `staging` `973503e`; canlı v575) · Eksik izin satırı yalnız o türün iznini istiyor** — web ve Android birlikte. Yeni Android sürümü çıkana kadar izin ekranı üyelerde aynı kalır. SQL ve Edge gerekmez.
   - **Sorun:** Samsung ve Fitbit'te "Uyku izni kapalı" satırı, kurulum kartı ve bağlantı kontrolündeki öncelik kartı, kapalı olan bütün türlerin listesini açıyordu. Aranan tür ekrana sığmıyordu.
   - **Kural:** satır ve kart türlerini `VitalArcHC.requestPermissions("sleep,menstruation")` ile iletir, Android `requestPermissionsFor("only,…")` ile yalnız onları sorar. Arka plan ve geçmiş izni eklenmez, onlar ayrı istenir. `supportsKindRequest()` köprüsü yoksa (eski APK) ya da henüz hiç izin verilmediyse bugünkü tam liste açılır. Alttaki "İzinleri güncelle", Ayarlar ve ilk kurulum düğmeleri de tam listeyi açar. Garmin ile tansiyon aleti ya da tartı kullananda istek değişmedi.
@@ -1619,7 +1622,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
-- **25 Aralık 2026 · Beta v580 + Edge `garmin-coach-engine` v154** — Saatin kendi algıladığı yürüyüşler "Günlük hareket" bölümüne ayrıldı, Özet yalnız antrenmanları sayıyor. Yanlış düşen kayıt ayrıntıdan taşınır ve orada kalır.
+- **25 Aralık 2026 · Canlı v580 (v576–v580 birlikte) + Edge `garmin-coach-engine` v154** — Saatin kendi algıladığı yürüyüşler "Günlük hareket" bölümüne ayrıldı, Özet yalnız antrenmanları sayıyor. Yanlış düşen kayıt ayrıntıdan taşınır ve orada kalır.
 - **25 Aralık 2026 · Beta v579** — Uyku geç gelince günün hedefi rapordan sonra bir kez yeniden belirlenir. Doğum yılı yokken "NaN" yazmaz. Gece öne gelen uygulamada eski antrenman önerisi kalmaz.
 - **25 Aralık 2026 · Beta v578** — Samsung ve Fitbit'te eksik bir izne dokununca bütün liste yerine yalnız o türün izni soruluyor. Yeni Android sürümüyle çalışır, eski sürümde bugünkü liste açılır.
 - **24 Aralık 2026 · Beta v576–v577** — Gece 22:00'den sonra antrenman ve yürüyüş önerilmiyor, plan "Dinlen" yazıyor ve yeni hedefin sabah geleceğini söylüyor. Bugün'deki öteki yazılar da buna uyuyor.
