@@ -169,8 +169,9 @@ module.exports = async (page,owner) => {
     check(q("#lab-bp-pair .mp-head").textContent.includes("56 bpm"),"Karşılaştırmada gün seçimi");
     q('[data-bp-range="30"]').click();
     check(q("#lab-bp-insights").textContent.includes("Ortalama "+q("#lab-bp-latest .mp-side b").textContent) && c.getBpLogs().filter(r=>Date.parse(r.measured_at)>=c.bpSince(30)).length===28,"30 gün iki yerde aynı");
+    check(!q("#lab-bp-latest .mp-scene"),"Karşılaştırmada çizim kapanır");
     q("#btn-bp-pair").click();
-    check(!seen("#lab-bp-pair"),"Karşılaştırma kapanır");
+    check(!seen("#lab-bp-pair") && seen("#lab-bp-latest .mp-scene"),"Karşılaştırma kapanır");
     check(all("#lab-bp-history .fh-bp-row").length===15,"Kısa liste");
     q("#lab-bp-history [data-cardio-all]").click();
     check(all("#lab-bp-history .fh-bp-row").length===38 && !q("#lab-bp-history [data-cardio-all]"),"Bütün ölçümler");

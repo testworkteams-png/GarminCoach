@@ -267,6 +267,31 @@ module.exports = async function (page) {
       state.settings = {...settings,birth_year:new Date().getFullYear()-40};
       openMeasureDetail("fitness_age");
       check(Math.abs(shape().mean-(140-122*.75))<3,"Sağlık Yaşı gerçek yaştan genç");
+      VitalArcPlan.initForUser({plan_tier:"free"},{userId:"free"});
+      openMeasureDetail("vo2");
+      check(!scene.offsetHeight,"Kilitli ekranda çizim yok");
+      sheet.close();
+      VitalArcPlan.initForUser({plan_tier:"pro"},state.auth);
+      // Hedefini 0 bildiren cihazda varsayılan 10 kat kullanılır.
+      state.biometrics = [{log_date:today,raw_payload:{telemetry_extra:{floors:{ascended:0,goal:0}}}}];
+      openMeasureDetail("floors");
+      check(q("#measure-status").textContent==="Hedef %0 · 10 kat kaldı" && !scene.innerHTML.includes("NaN"),"Sıfır kat hedefi "+q("#measure-status").textContent);
+      sheet.close();
+      // 90 günden eski güne tarihe dokunarak gidilir. Aralık o güne kayar; boş ya da ileri tarih yok sayılır.
+      state.biometrics = Array.from({length:240},(_,i)=>({log_date:shiftIsoDate(today,-i),sleep_seconds:25200+i*60,raw_payload:{}}));
+      openMeasureDetail("sleep");
+      const calendar = q("#measure-pick"), far = shiftIsoDate(today,-200);
+      const choose = date=>{ calendar.value = date; calendar.dispatchEvent(new Event("change",{bubbles:true})); };
+      check(calendar.offsetWidth>=44 && calendar.offsetHeight>=44 && [calendar.min,calendar.max,calendar.value].join()===[shiftIsoDate(today,-239),today,today].join(),"Takvim sınırları");
+      choose(far);
+      check(calendar.value===far && q("#measure-value").textContent==="10 sa 20 dk","Takvimden seçilen gün "+q("#measure-value").textContent);
+      q('#measure-period [data-period="90"]').click();
+      check(q("#measure-chart input").value==="89" && q("#measure-value").textContent==="10 sa 20 dk","Seçilen günün 90 günü");
+      choose("");
+      choose(shiftIsoDate(today,3));
+      check(sheet.dataset.date===far,"Geçersiz gün yok sayılır");
+      choose(today);
+      check(q("#measure-chart input").value==="89" && q("#measure-value").textContent==="7 sa","Bugüne dönüş");
       sheet.close();
     } finally {
       state.biometrics = previous;

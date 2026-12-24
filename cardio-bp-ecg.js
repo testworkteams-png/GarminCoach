@@ -761,7 +761,7 @@
       const pulse = latest.pulse_bpm != null ? `nabız ${latest.pulse_bpm} bpm` : latest.source === "health_connect" ? "nabız gelmedi" : "nabız girilmedi";
       part("latest").innerHTML = readHtml(`${whenText(latest.measured_at)} · ${bpDevice(latest).short}`, `${esc(pair(latest))}<small> mmHg</small>`,
         [`${period.days ? period.days + " gün" : "Genel"} ort.`, `${avg.s}/${avg.d}`], `<b class="fh-bp-cat is-${esc(cat.cls)}">${esc(cat.label)}</b> · ${esc(pulse)}`, latest.note && `Not: ${latest.note}`) +
-        sceneHtml("pressure", { sys: Number(latest.systolic), dia: Number(latest.diastolic) });
+        (_bpPair ? "" : sceneHtml("pressure", { sys: Number(latest.systolic), dia: Number(latest.diastolic) }));
       const top = period.rows.reduce((a, r) => (Number(r.systolic) > Number(a.systolic) ? r : a)), low = period.rows.reduce((a, r) => (Number(r.systolic) < Number(a.systolic) ? r : a));
       part("facts").innerHTML = VitalArcFresh.statsHtml([
         ...(period.rows.length > 1 ? [["En düşük", pair(low), shortDay(low.measured_at)], ["En yüksek", pair(top), shortDay(top.measured_at)]] : []),

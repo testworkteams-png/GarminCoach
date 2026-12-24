@@ -573,9 +573,9 @@ window.VitalArcFresh = (() => {
   function measureGoal(k,rows) {
     const goals = getUserGoals();
     return k==="sleep" ? goals.sleepH*3600 : k==="today_live" ? goals.stepsBase
-      : k==="floors" ? extras(rows.filter(Boolean).pop()).floors?.goal ?? 10 : undefined;
+      : k==="floors" ? extras(rows.filter(Boolean).pop()).floors?.goal || 10 : undefined;
   }
-  const dayGoal = (k,r,date) => k==="floors" ? extras(r).floors?.goal ?? 10 : getUserGoals()[date===getIstanbulTodayIso() ? "steps" : "stepsBase"];
+  const dayGoal = (k,r,date) => k==="floors" ? extras(r).floors?.goal || 10 : getUserGoals()[date===getIstanbulTodayIso() ? "steps" : "stepsBase"];
   function measureScale(k,all) {
     const list = all.filter(Number.isFinite), min = Math.min(...list), max = Math.max(...list);
     if (k==="sleep") return [0,Math.max(9,Math.ceil(max/3600))*3600];
@@ -646,7 +646,7 @@ window.VitalArcFresh = (() => {
     const num = (v,unit="") => Number.isFinite(v) ? arNum(v,Number.isInteger(v) ? 0 : 1)+unit : "—";
     if (k==="today_live") return [
       ...(watch().floors===false ? []
-        : [["Kat",Number.isFinite(te.floors?.ascended) ? num(te.floors.ascended)+" / "+(te.floors.goal ?? 10) : "—",note]]),
+        : [["Kat",Number.isFinite(te.floors?.ascended) ? num(te.floors.ascended)+" / "+(te.floors.goal || 10) : "—",note]]),
       ["Aktif enerji",num(r?.active_kilocalories ?? te.metabolism?.active_kcal," kcal"),Number.isFinite(te.metabolism?.total_kcal) ? "toplam "+arNum(te.metabolism.total_kcal) : note],
       ["Hareket",num(te.metabolism?.active_min," dk"),note]
     ];
@@ -972,10 +972,11 @@ window.VitalArcFresh = (() => {
     const own = measureBand("resp",[],sheet.dataset.end);
     return scene("breath",{rate:graphValue("resp",r),spo2:graphValue("resp_spo2",r),ref:own ? [own.lo,own.hi] : undefined});
   }
-  // Günlük grafiği olmayan ölçümler (VO₂ Maks, dayanıklılık, Sağlık Yaşı): değerin kendi ölçeğindeki yeri.
+  // Günlük grafiği olmayan ölçümler (VO₂ Maks, dayanıklılık, Sağlık Yaşı): değerin kendi ölçeğindeki yeri. Kilitli ekranda değer gibi çizim de yoktur.
   function showLevel(v,lo,hi) {
-    part("scene").hidden = v==null;
-    part("scene").innerHTML = v==null ? "" : scene("level",{p:(v-lo)/(hi-lo)});
+    const off = v==null || !VitalArcPlan.can("biometrics_lab");
+    part("scene").hidden = off;
+    part("scene").innerHTML = off ? "" : scene("level",{p:(v-lo)/(hi-lo)});
   }
 
   function startMeasure(key,date) {
@@ -1059,7 +1060,9 @@ window.VitalArcFresh = (() => {
       const [word,note] = measureStatus(k,r,v,band,date,day);
       part("status").innerHTML = [word && "<b>"+word+"</b>",note].filter(Boolean).join(" · ");
       part("scene").innerHTML = dayScene(k,r,date,band);
-      sheet.querySelectorAll("[data-measure-step]").forEach(b=>{ b.disabled = b.dataset.measureStep==="1" ? date>=today : !(date>state.biometrics?.at(-1)?.log_date); });
+      const first = state.biometrics?.at(-1)?.log_date;
+      Object.assign(part("pick"),{min:first || "",max:today,value:date});
+      sheet.querySelectorAll("[data-measure-step]").forEach(b=>{ b.disabled = b.dataset.measureStep==="1" ? date>=today : !(date>first); });
       part("day").innerHTML = day || locked ? "" : statsHtml(periodFacts(k,rows,dates,date))+(m.day ? "" : dayFacts(k,r));
       if (day && Number.isFinite(v)) part("day").append(dayContent(k,r,mean));
       part("rows").querySelector("b").textContent = measureSource(k,r);
@@ -1071,10 +1074,22 @@ window.VitalArcFresh = (() => {
     show(d.date);
   }
 
+  // Gün aralığın dışına çıkınca aralık bir dönem kayar.
+  function redraw() {
+    const d = sheet.dataset, n = d.period==="day" ? 7 : Number(d.period);
+    if (d.date>d.end) d.end = d.period==="day" ? d.date : [getIstanbulTodayIso(),shiftIsoDate(d.date,n-1)].sort()[0];
+    else if (d.date<=shiftIsoDate(d.end,-n)) d.end = d.date;
+    renderMeasureDetail();
+  }
+  part("pick").addEventListener("change",ev=>{
+    if (!ev.target.value || !ev.target.validity.valid) return;
+    sheet.dataset.date = ev.target.value;
+    redraw();
+  });
   sheet.addEventListener("click",ev=>{
     const button = ev.target.closest("button"), d = sheet.dataset;
     if (!button) return;
-    const {period,measureStep:step,measureRow:row} = button.dataset, today = getIstanbulTodayIso();
+    const {period,measureStep:step,measureRow:row} = button.dataset;
     if (row==="findings" || row==="rhythm") return VitalArcHealthDetail.open("rhythm",d.date,row==="rhythm" ? 1 : 0);
     if (row==="pin") {
       sheet.close();
@@ -1086,11 +1101,7 @@ window.VitalArcFresh = (() => {
     } else if (period) d.period = period;
     else if (step) d.date = shiftIsoDate(d.date,Number(step));
     else return;
-    // Gün aralığın dışına çıkınca aralık bir dönem kayar.
-    const n = d.period==="day" ? 7 : Number(d.period);
-    if (d.date>d.end) d.end = d.period==="day" ? d.date : [today,shiftIsoDate(d.date,n-1)].sort()[0];
-    else if (d.date<=shiftIsoDate(d.end,-n)) d.end = d.date;
-    renderMeasureDetail();
+    redraw();
     if (row==="pair" && d.pair) sheet.scrollTo({top:0});
   });
 

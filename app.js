@@ -1764,7 +1764,7 @@ function renderHomeLiveCockpit(latest) {
   const todayStepPct = Math.round((todaySteps / getUserGoals().steps) * 100); // hedef aşılınca 100 üstü
   const todayActiveKcal = todayRec.active_kilocalories ?? todayMet.active_kcal ?? null;
   const todayTotalKcal = todayMet.total_kcal ?? null;
-  const todayFloorGoal = Number(todayFl.goal ?? 10);
+  const todayFloorGoal = Number(todayFl.goal || 10);
   const todayFloorsNum = todayFl.ascended != null ? Number(todayFl.ascended) : null;
   const todayFloorPct = todayFloorsNum != null ? Math.round((todayFloorsNum / Math.max(1, todayFloorGoal)) * 100) : 0;
   const todayFloorMetaParts = [
