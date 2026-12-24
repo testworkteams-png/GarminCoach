@@ -740,6 +740,15 @@ window.VitalArcFresh = (() => {
     return box;
   }
 
+  // Uyku ekranının gün altı: geceden ayrılan gündüz uykuları ve enerji ölçmeyen saatlerde yaklaşık uyanış seviyesi.
+  function sleepRows(r) {
+    const clock = iso => sleepClock(sleepTsMs(iso)), energy = morningEnergy(r);
+    const list = (extras(r).sleep_insights?.naps || []).map(n=>["Gündüz uykusu",clock(n.start)+" – "+clock(n.end)+" · gece süresine katılmaz",sleepDurShort(n.seconds)]);
+    if (energy) list.push(["Sabah enerjisi",energy.from+" tahmini","≈"+energy.v+" · "+energy.level]);
+    return list.length ? `<div class="mp-card mp-rows">${list.map(([name,note,value])=>
+      `<div><span>${escapeHtml(name)}<small>${escapeHtml(note)}</small></span><b>${escapeHtml(value)}</b></div>`).join("")}</div>` : "";
+  }
+
   // Günün saatli ölçümleri. x İstanbul gün başından dakikadır; gece yarısını aşan dizi geri dönmez.
   // hr_2min: gün başından bu yana 2 dakikalık dilimler, ölçümsüz dilim null. Eski günlerde yalnız seyrek intraday_hr var.
   function measureSeries(k,r) {
@@ -1106,6 +1115,7 @@ window.VitalArcFresh = (() => {
       sheet.querySelectorAll("[data-measure-step]").forEach(b=>{ b.disabled = b.dataset.measureStep==="1" ? date>=today : !(date>first); });
       part("day").innerHTML = day || locked ? "" : statsHtml(periodFacts(k,rows,dates,date))+(m.day ? "" : dayFacts(k,r))+(k==="today_live" ? energyHtml(r,date) : "");
       if (day && Number.isFinite(v)) part("day").append(dayContent(k,r));
+      if (day && k==="sleep") part("day").insertAdjacentHTML("beforeend",sleepRows(r));
       part("today").innerHTML = locked ? "" : todayHtml(k,r,date);
       part("source").textContent = "Kaynak: "+measureSource(k,r);
       renderMeasureLab(date);

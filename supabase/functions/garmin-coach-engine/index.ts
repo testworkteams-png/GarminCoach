@@ -2229,6 +2229,51 @@ function sanitizeSleepStages(v: unknown): number[][] | null {
   return out.length >= 2 ? out : null;
 }
 
+// Gündüz uykusunu geceden ayırır: APK aynı gün biten bütün uykuları tek toplamda gönderir, evreler saatli gelir.
+// Bir saatten uzun boşluk yeni uyku sayılır. 10:00–20:59 arasında başlayan ve üç saatten kısa süren ya da günün en uzunu
+// olmayan uyku gündüz uykusudur; vardiyalı çalışanın uzun gündüz uykusu ana uyku kalır.
+// Evresiz günde `naps` null döner (bilinmiyor). İki saatin uykusu ayrı ayrı geldiyse kaynak toplamları bölünemez, gün aynı kalır.
+function splitDaytimeNaps(day: any): { day: any; naps: { start: string; end: string; seconds: number }[] | null } {
+  const stages = sanitizeSleepStages(day?.sleep_stages)?.sort((a, b) => a[1] - b[1]);
+  const t0 = Date.parse(String(day?.sleep_start_gmt || ""));
+  const watches = Object.values(day?.by_source || {}).filter((v: any) => Number(v?.sleep_seconds) >= 1800);
+  if (!stages || !Number.isFinite(t0) || watches.length > 1) return { day, naps: null };
+
+  const blocks: number[][][] = [];
+  let end = -Infinity;
+  for (const seg of stages) {
+    if (seg[1] - end > 3600) blocks.push([]);
+    blocks[blocks.length - 1].push(seg);
+    end = Math.max(end, seg[2]);
+  }
+  const iso = (sec: number) => new Date(t0 + sec * 1000).toISOString();
+  const last = (segs: number[][]) => Math.max(...segs.map((s) => s[2]));
+  const total = (segs: number[][], codes: number[]) => segs.reduce((n, [c, a, b]) => n + (codes.includes(c) ? b - a : 0), 0);
+  const asleep = (segs: number[][]) => total(segs, [1, 2, 3]);
+  const longest = Math.max(...blocks.map(asleep));
+  const isNap = (segs: number[][]) => {
+    const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", hour: "2-digit", hourCycle: "h23" }).format(t0 + segs[0][1] * 1000));
+    return hour >= 10 && hour < 21 && (asleep(segs) < 10800 || asleep(segs) < longest);
+  };
+  const napBlocks = blocks.filter(isNap);
+  if (!napBlocks.length) return { day, naps: [] };
+
+  const naps = napBlocks.map((segs) => ({ start: iso(segs[0][1]), end: iso(last(segs)), seconds: asleep(segs) }));
+  const night = blocks.filter((segs) => !napBlocks.includes(segs)).flat();
+  const out = { ...day };
+  const parts: [string, number[]][] = [["sleep_seconds", [1, 2, 3]], ["light_sleep_seconds", [1]], ["deep_sleep_seconds", [2]], ["rem_sleep_seconds", [3]], ["awake_seconds", [0]]];
+  if (!night.length) {
+    for (const key of [...parts.map(([k]) => k), "sleep_start_gmt", "sleep_end_gmt", "sleep_stages"]) delete out[key];
+    return { day: out, naps };
+  }
+  for (const [key, codes] of parts) if (day[key] != null) out[key] = Math.max(0, Number(day[key]) - total(napBlocks.flat(), codes));
+  const from = night[0][1];
+  out.sleep_start_gmt = iso(from);
+  out.sleep_end_gmt = iso(last(night));
+  out.sleep_stages = night.map(([c, a, b]) => [c, a - from, b - from]);
+  return { day: out, naps };
+}
+
 function deterministicHcActivityId(seed: string): number {
   let h1 = 0x811c9dc5;
   let h2 = 0x9e3779b9;
@@ -9483,9 +9528,10 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
       let syncedDays = 0;
       const hcPrimarySource = typeof body.primary_source === "string" ? body.primary_source.slice(0, 200) : null;
       const deviceDayRows: any[] = [];
-      for (const dayIn of rawDays) {
-        const logDate = String(dayIn?.log_date || "").slice(0, 10);
+      for (const dayRaw of rawDays) {
+        const logDate = String(dayRaw?.log_date || "").slice(0, 10);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(logDate)) continue;
+        const { day: dayIn, naps } = splitDaytimeNaps(dayRaw);
         // v96 — Çoklu saat: kaynak başına ham değerler saklanır, birleşik gün akıllı ortalamayla düzeltilir.
         const smart = smartMergeWatchDay(dayIn, hcPrimarySource);
         const day = smart.day;
@@ -9565,6 +9611,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
               : {}),
           };
         }
+        if (naps) nextEx.sleep_insights = { ...(nextEx.sleep_insights || {}), naps };
         if (floorsAsc != null) {
           nextEx.floors = {
             ...(prevEx.floors || {}),

@@ -1398,6 +1398,16 @@ function weakMeasureTip(key, v) {
   return null;
 }
 
+// v572 — Enerji ölçmeyen saatlerde (Samsung, Fitbit) yaklaşık uyanış seviyesi. Hazırlık puanı bu saatlerde yalnız uyku, HRV ve
+// dinlenik nabızdan, kişinin kendi eşiklerine göre hesaplanır; Garmin uyanış enerjisi aynı hesabın ortalama 18 puan altındadır.
+// 5'e yuvarlanır. Hazırlık puanına geri girmez. Gece uykusu ya da nabız/HRV yoksa seviye yazılmaz.
+function morningEnergy(r) {
+  if (!scoreEstimated() || !r?.readiness_score || r.body_battery_max != null || r.sleep_score == null
+    || !(r.sleep_seconds >= 1800) || (r.hrv_nightly_avg == null && r.rhr == null)) return null;
+  const v = Math.min(100, Math.max(5, Math.round((r.readiness_score - 18) / 5) * 5));
+  return { v, level: v >= 80 ? "Dolu" : v >= 60 ? "İyi" : v >= 30 ? "Orta" : "Düşük", from: r.hrv_nightly_avg == null ? "uyku ve nabzından" : r.rhr == null ? "uyku ve HRV'nden" : "uyku, HRV ve nabzından" };
+}
+
 function renderSleepDebtAndBedtime(targetId = "sleep-debt-box", variant = "", rows = state.biometrics) {
   const box = document.getElementById(targetId);
   if (!box) return;

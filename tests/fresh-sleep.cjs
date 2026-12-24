@@ -40,6 +40,31 @@ module.exports = async (page, owner) => {
   assert.equal(await page.locator("#measure-day .fp-night svg").count(),0);
   await page.locator('#measure-period [data-period="7"]').click();
   assert.equal(await page.locator("#measure-chart .mp-grid > b").count(),1);
+  // Gündüz uykusu ve yaklaşık sabah enerjisi (v572)
+  const sleepDay = (row,brand="samsung") => page.evaluate(([row,brand])=>{
+    state.settings.device_brand=brand;
+    state.biometrics=[{log_date:getIstanbulTodayIso(),...row}];
+    openMeasureDetail("sleep");
+    return document.querySelector("#measure-day").innerText.replace(/\s+/g," ");
+  },[row,brand]);
+  const full = {sleep_score:80,sleep_seconds:25200,hrv_nightly_avg:62,rhr:54,readiness_score:80};
+  const naps = {raw_payload:{telemetry_extra:{sleep_insights:{naps:[{start:"2026-01-10T11:00:00.000Z",end:"2026-01-10T11:55:00.000Z",seconds:3000}]}}}};
+  assert.match(await sleepDay({...full,...naps}),/Gündüz uykusu ?14:00 – 14:55 · gece süresine katılmaz 50 dk Sabah enerjisi ?uyku, HRV ve nabzından tahmini ≈60 · İyi/);
+  assert.equal(await page.locator("#measure-value").innerText(),"7 sa");
+  for (const width of [320,412]) {
+    await page.setViewportSize({width,height:1020});
+    assert.ok(await page.locator("#measure-detail").evaluate(d=>d.scrollWidth<=d.clientWidth));
+    if (process.env.FRESH_SHOTS) await page.locator("#measure-day").screenshot({path:process.env.FRESH_SHOTS+"/uyku-"+width+".png"});
+  }
+  for (const [score,text] of [[100,"≈80 · Dolu"],[95,"≈75 · İyi"],[76,"≈60 · İyi"],[75,"≈55 · Orta"],[46,"≈30 · Orta"],[45,"≈25 · Düşük"],[10,"≈5 · Düşük"]])
+    assert.ok((await sleepDay({...full,readiness_score:score})).includes(text),text);
+  assert.match(await sleepDay({...full,hrv_nightly_avg:null}),/uyku ve nabzından tahmini/);
+  // Dayanağı olmayan günde ve enerjiyi saatin ölçtüğü hesapta tahmin çıkmaz.
+  for (const [row,brand] of [[full,"garmin"],[{...full,body_battery_max:70}],[{...full,sleep_score:null}],[{...full,sleep_seconds:null}],[{...full,hrv_nightly_avg:null,rhr:null}],[{...full,readiness_score:0}]])
+    assert.doesNotMatch(await sleepDay(row,brand),/Sabah enerjisi/);
+  // Gece takılmayan saatte yalnız kestirme varsa o da görünür, gece uykusu yazılmaz.
+  assert.match(await sleepDay(naps),/Gündüz uykusu/);
+  assert.equal(await page.locator("#measure-value").innerText(),"—");
   await page.evaluate(()=>{
     state.biometrics=[];
     openMeasureDetail("sleep");

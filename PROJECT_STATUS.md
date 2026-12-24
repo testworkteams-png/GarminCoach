@@ -10,6 +10,13 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Hazır, yayımlanmadı (24 Aralık, yerel `staging`) · v572 ve `garmin-coach-engine` · Gündüz uykusu geceden ayrılıyor, Garmin dışı saatlerde yaklaşık sabah enerjisi** — SQL ve APK gerekmez. Web ve Edge birbirini beklemez: gündüz uykusu ayrımı Edge yayınıyla, sabah enerjisi satırı web yayınıyla başlar.
+  - **Sorun:** Samsung ve Fitbit'te aynı gün biten bütün uykular tek toplamda geliyordu. Kestirme gece süresine ekleniyor, kalkış saatini öğleden sonraya kaydırıyor, uyku puanını ve yatış önerisini bozuyordu.
+  - **Ayırma:** sunucuda `splitDaytimeNaps`, telefonun zaten gönderdiği saatli evrelerden. Bir saatten uzun ara yeni uykudur. 10:00–20:59 arasında başlayan ve üç saatten kısa olan ya da günün en uzunu olmayan uyku kestirme sayılır. Vardiyalı çalışanın uzun gündüz uykusu ana uyku, bölünmüş gece de tek gece kalır. Gece takılmayan saatte tek kestirme gece uykusu diye yazılmaz. Kestirmeler `sleep_insights.naps` içine yazılır (`start`, `end`, `seconds`).
+  - **Sabah enerjisi:** `app.js` `morningEnergy`, Uyku ekranının gün görünümünde "≈60 · İyi" satırı. Enerji ölçen saatte ve dayanağı olmayan günde çıkmaz. Bu saatlerde hazırlık puanı yalnız uyku, HRV ve dinlenik nabızdan geldiği için seviye o puanın 18 altıdır, 5'e yuvarlanır. Fark, Garmin'in uyanış enerjisi ölçtüğü günlerle bulundu. Ortalama sapma yaklaşık 12 puan, bu yüzden kesin sayı gibi yazılmaz. Hazırlık puanına geri girmez.
+  - **Sınır:** evresiz kaydedilen uyku ve iki saatin aynı anda uyku gönderdiği gün ayrılmaz, eskisi gibi kalır. Eski günler ancak telefon o günü yeniden gönderince düzelir. Tahmini dinlenik nabız telefonda hesaplanır, kestirme saatlerini de sayabilir (APK işi).
+  - **Sınandı:** yeni `tests/sleep-nap-engine.cjs` (`npm run test:edge` içinde), kuralların tek tek bozulduğu on dört denemede hata verdi. `tests/fresh-sleep.cjs` iki satırı, seviye sınırlarını ve satırın çıkmaması gereken durumları denetler. Uyku ekranına 320 ve 412 genişlikte bakıldı. Gerçek Samsung ya da Fitbit telefonunda denenmedi.
+  - **Sıradaki adım (kullanıcı onayladı):** enerjinin gün içinde uyanık süre ve antrenmanla düşmesi, kestirmede düşüşün durması. O bitince Vital Enerji halkası ve kartı bu saatlerde açılır, şimdi açılmaz çünkü akşam da sabahki değeri gösterirdi. Uzaktaki Galaxy Watch test kullanıcısıyla denemek için Edge yayını ve beta erişimi gerekir, ikisi de ayrı açık onay ister. Samsung Enerji Puanı beklemede: paketin lisansı ve ortaklık başvurusu gerekiyor.
 - **Beta v571 (24 Aralık, `staging` `dc5c448`; canlı v542) · Kritik uyarı gününde plan dinlenme, günün bulgusu sabit**
   - **Sorun:** kritik sağlık uyarısı olan günde uyarı kartı "antrenmanı ertele" derken plan süre verebiliyordu. Bulgu kartı da gün içinde başka bulguya geçiyordu.
   - **Tek ölçüt:** `app.js` `hasCriticalAlert`. Ana ekranda "Kritik ikaz" çıkaran durumlarda (gece ölçümünde kritik eşik, son 24 saatte 160/100 ve üstü tansiyon, EKG'de AFib) plan "Dinlen · Kritik sağlık uyarısı var" yazar. Bugünün verisi gelene kadar şeritte duran dünkü uyarı da sayılır. "Dikkat" düzeyindeki uyarı planı değiştirmez. Tek ayrıştıkları durum: iki gün ve daha eski kritik kayıtla birlikte yeni bir "dikkat" tansiyonu varsa şerit yine "Kritik ikaz" yazar, plan değişmez.
@@ -1526,6 +1533,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **24 Aralık 2026 · v572 (yayımlanmadı)** — Samsung ve Fitbit'te gündüz uykusu gece uykusundan ayrılıyor, Uyku ekranında yaklaşık sabah enerjisi yazıyor.
 - **24 Aralık 2026 · Beta v571** — Kritik sağlık uyarısı olan günde plan "Dinlen" yazıyor, radar kartı da plana uyuyor. Bulgu kartı eski günler ve ilaç kayıtları gelince bir kez seçiliyor ve gün içinde değişmiyor.
 - **24 Aralık 2026 · Beta v570** — Öneriler birbiriyle çelişmiyor: düşük enerji, yüksek stres ve düşük gece oksijeninde Bugün satırı ile ölçüm ekranı aynı öneriyi yazıyor, uygulamanın yatış önerileri aynı saati gösteriyor, bulgular günün planına ve kritik uyarılara uyuyor.
 - **24 Aralık 2026 · Beta v569** — Kas yükü kartı yalnız kuvvet seansında çıkıyor; koşu, yürüyüş, bisiklet ve kürekte mesafeden üretilen yüzdeler artık görünmüyor.
