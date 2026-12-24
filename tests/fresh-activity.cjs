@@ -247,6 +247,10 @@ module.exports = async (page, owner) => {
     focusHomeMetric("fitness_age");
     check(q("#lab-fitage-read").textContent.includes("doğum tarihini ekle") && !d.innerText.includes("NaN"),"Eksik yaş");
     d.close();
+    // v579 — "Tümü" listesindeki satır da doğum yılı yokken NaN yazmaz, çubuğu bozulmaz.
+    renderDashboard();
+    const ageRow = [...document.querySelectorAll("#home-bars-acc-body .home-bar-row")].find(r=>r.textContent.includes("Sağlık Yaşı"));
+    check(ageRow.textContent.includes("Doğum tarihini ekle") && !ageRow.outerHTML.includes("NaN"),"Listede eksik yaş "+ageRow.outerHTML);
     state.biometrics.splice(1,1);
     const extra = state.biometrics[0].raw_payload.telemetry_extra;
     delete extra.intraday_hr;

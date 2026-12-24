@@ -497,6 +497,20 @@ module.exports = async function (page) {
         setHour("17:00");
       }
 
+      // v579 — 22:00'den önce çizilen ekran, uygulama gece öne gelince yenilenir. Gece durumu değişmediyse yeniden çizilmez.
+      const wakeApp = ()=>document.dispatchEvent(new Event("visibilitychange")), note = ()=>q("#immunity-action-note").textContent;
+      setHour("21:00");
+      show({row:{...good,rhr:72}});
+      const evening = [line(),note()], tile = q("#home-vitals-strip .vital-tile");
+      wakeApp();
+      check(line() && tile.isConnected,"akşam öne gelince çizim aynı kalır "+line());
+      setHour("23:00");
+      wakeApp();
+      check(!line() && note()!==evening[1] && !/antrenman/i.test(note()),"gece öne gelince yazılar yenilenir "+line()+" | "+note());
+      setHour("17:00");
+      wakeApp();
+      check(line()===evening[0] && note()===evening[1],"gündüz öne gelince geri gelir "+line()+" | "+note());
+
       // Yatış saati her yerde aynı: Bugün satırı, Uyku ekranı ve bulgular.
       show({row:{sleep_score:50}});
       const {bedtime} = sleepPlan(state.biometrics), ids = findings().map(f=>f.id);

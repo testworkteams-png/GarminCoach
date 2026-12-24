@@ -2121,6 +2121,7 @@ function renderHomeLiveCockpit(latest) {
     // Bugünün fırsatı: en zayıf ölçü (tansiyon/EKG ikaz sistemine bırakılır), tek satır öneri.
     // v390/v570 — Nabız ve HRV önerisi Bugünün planıyla, yatış saati Uyku ekranıyla aynı şeyi söyler.
     const plan = window.VitalArcTodaySteps?.goal?.(), easy = plan?.easy, night = plan?.night; // v577 — gece antrenman ve yürüyüş önerisi yazılmaz
+    state._nightDrawn = Boolean(night);
     const bedtime = sleepPlan(allBio)?.bedtime;
     const weak = (key, v, row) => { const tip = row.log_date === getIstanbulTodayIso() && weakMeasureTip(key, v); return tip && `${tip.join("; ")}.`; };
     const OPP_TIP = {
@@ -2273,8 +2274,8 @@ function renderHomeLiveCockpit(latest) {
       key: "fitness_age",
       label: "Sağlık Yaşı",
       val: fitAge != null ? `${String(fitAge).replace(".", ",")} Yaş` : "--",
-      meta: `Gerçek Yaş: ${chronoAge}${ageDiffText}`,
-      pct: fitAge != null ? clampPct(((chronoAge + 10 - Number(fitAge)) / 20) * 100, 22, 100) : 20,
+      meta: Number.isFinite(chronoAge) ? `Gerçek Yaş: ${chronoAge}${ageDiffText}` : "Doğum tarihini ekle",
+      pct: ageDiff != null ? clampPct(((chronoAge + 10 - Number(fitAge)) / 20) * 100, 22, 100) : 20,
       color: "#14b8a6",
     },
     {
@@ -3043,6 +3044,12 @@ function evaluateOutdoorWalk({ aqi, dialLevel, precipProb, windKmh, feelsC, temp
     reason: "Hava ve AQI açık hava yürüyüşü için uygun",
   };
 }
+
+// v579 — Ekran 22:00'den önce çizilip uygulama gece (ya da tersi) öne gelirse "Bugünün fırsatı" ve bağışıklık kartı da yenilenir.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || state._nightDrawn == null || !state.biometrics[0]) return;
+  if (state._nightDrawn !== Boolean(window.VitalArcTodaySteps?.goal?.()?.night)) renderDashboard();
+});
 
 function renderDashboard() {
   const latest = state.biometrics[0];
@@ -6593,6 +6600,7 @@ window.getTodayStepsData = () => {
     // v531 — sabah raporu hazır mı (gece verisi kesinleşti), uyku satırı ve bu haftaki hareketli gün sayısı
     // (YZ yanıt vermeyip yeniden denenecekse beklenir); aiPlan: aynı raporun önerdiği hedef { kind, minutes, why }
     briefed: Boolean(bio?.log_date === today && bio?.ai_daily_brief?.headline && !bio.ai_daily_brief.ai_retry_at),
+    reported: Boolean(bio?.log_date === today && bio?.ai_daily_brief?.headline), // v579 — rapor geldi (YZ yeniden denenecek olsa da gece verisi tamdır)
     aiPlan: (bio?.log_date === today && bio?.ai_daily_brief?.plan) || null,
     refreshed: Boolean(bio?.log_date === today && bio?.ai_daily_brief?.refreshed), // v574 — rapor sonradan gelen gece verisiyle yenilendi
     sleep: sleep && { ...sleep, lastH: bio?.log_date === today ? Number(bio.sleep_seconds || 0) / 3600 : 0, fmt: (h) => sleepDurShort(h * 3600) },
