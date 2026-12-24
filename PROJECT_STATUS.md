@@ -5,18 +5,19 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Canlı web v542, sahip betası v562, Android v1.0.77 (sahip telefonunda 1.0.79-beta)** · 24 Aralık 2026. Uzak `main` `bdf5fbd`, uzak `staging` `29c2db1` (betada yeni antrenman ayrıntısı, yatay grafikler, toplamlar, saat eksenli nabız eğrisi ve tek ölçüm ekranı önde). Geri dönüş etiketleri: `live-v540-before-v542` → `ca31351` (yalnız bu Mac'te), `live-v537-before-v540` → `fa80015` (yalnız bu Mac'te), `live-v486-before-v537` → `faa8f03` (yalnız bu Mac'te), `web-v485-before-v486` → `bec827d`, `web-v484-before-v485` → `8b93f98`, `web-v483-before-v484` → `2712799`, `web-v482-before-v483` → `f35c5f6`, `web-v474-before-v482` → `fa43744` (uzakta da var); `web-v473-before-v474` → `6c1a8cf`, `web-v466-before-v473` → `0aadb1d`. Ufuk tek görünüm; Profesyonel görünüm kaldırıldı. Canlı SQL `20261222000001` (rövanş düzeltmesi); garmin-coach-engine v152 (Edge `51150143193`; gün içi nabız değişikliği `staging`'de hazır, yayımlanmadı); ai-insights-engine v43 değişmedi. 22 Aralık geçişi iptal edildi.
+- **Canlı web v542, sahip betası v565, Android v1.0.77 (sahip telefonunda 1.0.79-beta)** · 24 Aralık 2026. Uzak `main` `bdf5fbd`, uzak `staging` `0ec0f56` (betada yeni antrenman ayrıntısı, yatay grafikler, toplamlar, saat eksenli nabız eğrisi ve tek ölçüm ekranı önde). Geri dönüş etiketleri: `live-v540-before-v542` → `ca31351` (yalnız bu Mac'te), `live-v537-before-v540` → `fa80015` (yalnız bu Mac'te), `live-v486-before-v537` → `faa8f03` (yalnız bu Mac'te), `web-v485-before-v486` → `bec827d`, `web-v484-before-v485` → `8b93f98`, `web-v483-before-v484` → `2712799`, `web-v482-before-v483` → `f35c5f6`, `web-v474-before-v482` → `fa43744` (uzakta da var); `web-v473-before-v474` → `6c1a8cf`, `web-v466-before-v473` → `0aadb1d`. Ufuk tek görünüm; Profesyonel görünüm kaldırıldı. Canlı SQL `20261222000001` (rövanş düzeltmesi); garmin-coach-engine v152 (Edge `51150143193`; gün içi nabız değişikliği `staging`'de hazır, yayımlanmadı); ai-insights-engine v43 değişmedi. 22 Aralık geçişi iptal edildi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı) · **Test kanalı (Beta):** `https://vitalarc.alidincerozdemir.com/beta/` (`staging` dalı, yalnız sahip hesabı; `Deploy VitalArc Pages` workflow)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Yerel v565 (24 Aralık, `staging`; betaya gönderilmedi, canlı v542) · Bölgesi bilinmeyen kuvvet seansı kas satırına girmez** — SQL, Edge ve APK gerekmez.
+- **Beta v565 (24 Aralık, `staging` `0ec0f56`; canlı v542) · Bölgesi bilinmeyen kuvvet seansı kas satırına girmez** — SQL, Edge ve APK gerekmez.
   - **Uydurma bölgeler:** sunucu, seti ve adında bölgesi olmayan kuvvet seansına hep aynı genel haritayı yazar (`buildMuscleHeatmapFromActivity`). `fresh-sport.js` `generic()` bunu tanır, artık çalışan bölge sayılmaz. Health Connect'ten gelen kuvvet seansları da bu yoldan geçer. Bölgesi belli seansı olmayan hesapta Kas toparlanması satırı çıkmaz, bölge önerisi için dört seans da bölgesi belli olanlardan sayılır.
   - **Güne dokunma:** seçilen günün seansları hafta kartının hemen altında açılır, "Kapat" ile kapanır. Önceden ekranın altında kalıyordu.
   - **Sınandı:** 384 ve 320 genişlikte 832 yükseklikte günün seansı görünür alanda. Ayrıntı sayfasından dönüşte sekme vurgusu hareket açıkken 25 karede yerinden oynamadı. Telefonda henüz görülmedi.
   - **Açık not:** seans ayrıntısındaki kas haritası aynı genel haritayı hâlâ gerçekmiş gibi gösterir, bu sürümde dokunulmadı.
   - **Açık not:** Garmin'in dakika olarak yazdığı toparlanma süresi (`training_readiness.recovery_time_min`) v564'te kalkan kutudaydı, şu an hiçbir ekranda görünmüyor.
-- **Yerel v564 (24 Aralık, `staging`; betaya gönderilmedi, canlı v542) · Antrenman › Özet sade satırlarla** — SQL, Edge ve APK gerekmez.
+  - **Yayın:** v563–v565 birlikte yalnız betaya gönderildi. Pages `51577895869` ve VitalArc Tests `51577895988` başarılı, beş dosya kayıtla aynı. Telefon kontrolü sahipte.
+- **Beta v564 (24 Aralık, `staging` `0ec0f56`; canlı v542) · Antrenman › Özet sade satırlarla** — SQL, Edge ve APK gerekmez.
   - **Sorun (kullanıcı bildirdi):** Özet'in altındaki altı kutu kapalıyken bir şey söylemiyor, açılınca iç içe 14 kutu daha çıkarıyordu. Kas & Plan sekmesi yalnız geçen süreyi yüzde olarak üç kez yazıyordu.
   - **Özet:** hafta kartı → "Bugün" (Bugünün planı ile aynı hedef, tek saatlik hava ve giyim) → "Gidişatın" (Antrenman yükü, Kondisyon, Kas toparlanması) → son üç seans. Her satır tek cümledir, dokununca kendi sayfası açılır. Sayfalar `fresh-sport.js` `pages` içinde: `plan`, `load`, `goals`. Sekme çubuğu bu sayfalarda gizlenir, "Antrenman" ve telefonun geri tuşu Özet'te kalınan yere döner.
   - **Yük kuralı:** pazartesiden bugüne kadar olan süre, önceki üç haftanın aynı günleriyle karşılaştırılır. ±%20 içi "her zamanki düzeyi". Bugün seans yoksa düne kadar bakılır. Bir seansta bile yük puanı yoksa bütün haftalar süreyle ölçülür. İki haftadan kısa geçmişte ve temel pakette yorum yazılmaz.
@@ -26,7 +27,7 @@
   - **Düzeltilen yan etki:** Geçmiş'te seçilen branş artık Özet'in haftalık toplamını süzmez.
   - **Sınandı:** 384 genişlikte iki temada, 320'de koyu temada görüntüye bakıldı, taşma yok. `tests/fresh-sport.cjs`, `tests/fresh-activity.cjs` ve `tests/fresh.cjs` yeni kuralları denetler. Telefonda henüz görülmedi.
   - **Sırada (kullanıcı kararıyla sonraya):** ölçüm ekranlarının alt satırları "ne oldu, bugün ne yapmalı, ne etkiliyor" düzenine geçecek. Yatış saati önerisi kalkış saatinden yeniden hesaplanacak (bugün üç sabit saatten biri). Taslak `.local-reports/Antrenman-Olcum-Sade-Taslak.html` (yalnız bu Mac'te).
-- **Yerel v563 (24 Aralık, `staging`; betaya gönderilmedi, canlı v542) · Kuvvet bölgesi önerisi Ufuk'ta çalışıyor** — SQL, Edge ve APK gerekmez.
+- **Beta v563 (24 Aralık, `staging` `0ec0f56`; canlı v542) · Kuvvet bölgesi önerisi Ufuk'ta çalışıyor** — SQL, Edge ve APK gerekmez.
   - **Sorun:** `state._wkHub` yalnız eski görünümün kolunda yazılıyordu, Ufuk'ta hep boştu (v472 yalnız o kolu sildi). Bu yüzden ne Özet'teki "Sıradaki öneri" ne de Bugünün planı kuvvet bölgesi söylüyordu.
   - **Düzeltme:** `fresh-sport.js` `recovery()` her istekte yeniden hesaplar, `getTodayStepsData().wk` ve Antrenman aynı sonucu okur. `_wkHub` ve `getWorkoutHubData` kaldırıldı.
   - **Kural:** Plus ve Pro. Son 28 günde en az 4 kuvvet seansı olana çıkar. Bölgenin kayıtlı bütün kasları 48 saatini doldurmuş olmalı, hazır olanlardan en uzun süredir çalışmayan seçilir. Bölgesi bilinmeyen yeni kuvvet seansında ve hazır bölge yokken öneri çıkmaz. Yürüyüş bacağı yormuş sayılmaz. "Kasların %X toparlandı" cümlesi kalktı, çünkü yüzde yalnız geçen süreydi.
@@ -1461,9 +1462,9 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
-- **24 Aralık 2026 · Yerel v565** — Seti ve adında bölgesi olmayan kuvvet seansına yazılan genel kas haritası artık gerçek bölge sayılmıyor; Özet'te seçilen günün seansları hafta kartının hemen altında açılıyor.
-- **24 Aralık 2026 · Yerel v564** — Antrenman › Özet'te iç içe kutuların yerini tek cümlelik satırlar aldı; Kas & Plan sekmesi yerine Hazır / Bu akşam / Yarın yazan Kas toparlanması sayfası geldi; enerji ortalaması Adım ekranına taşındı.
-- **24 Aralık 2026 · Yerel v563** — Düzenli kuvvet çalışan Plus ve Pro üyelere Bugünün planı ve Antrenman, en uzun süredir çalışmayan ve iki gündür dinlenen bölgeyi öneriyor.
+- **24 Aralık 2026 · Beta v565** — Seti ve adında bölgesi olmayan kuvvet seansına yazılan genel kas haritası artık gerçek bölge sayılmıyor; Özet'te seçilen günün seansları hafta kartının hemen altında açılıyor.
+- **24 Aralık 2026 · Beta v564** — Antrenman › Özet'te iç içe kutuların yerini tek cümlelik satırlar aldı; Kas & Plan sekmesi yerine Hazır / Bu akşam / Yarın yazan Kas toparlanması sayfası geldi; enerji ortalaması Adım ekranına taşındı.
+- **24 Aralık 2026 · Beta v563** — Düzenli kuvvet çalışan Plus ve Pro üyelere Bugünün planı ve Antrenman, en uzun süredir çalışmayan ve iki gündür dinlenen bölgeyi öneriyor.
 - **24 Aralık 2026 · Beta v562** — Uyku, Kişisel bulgular, Tahlil ve İlaç pencerelerinde tarihler gün.ay.yıl olarak yazılıyor; tahlil farkı artı ya da eksi işaretiyle ve birimi ayrı yazılıyor; Vücut › Geçmiş'te dönem çubuğu düğmeye yapışmıyor; pencere açıkken telefonun alt çubuğu pencerenin renginde.
 - **24 Aralık 2026 · Beta v561** — Uyku, İlaç, Vücut ve Tahlil pencereleri hep aynı boyda açılıyor; sekme, dönem ya da kaynak değişince üstteki sekmeler yerinden oynamıyor.
 - **24 Aralık 2026 · Beta v560** — Uyku, İlaç, Vücut ve Tahlil pencerelerinde dönem ya da kaynak seçilince üstteki sekmelerin vurgusu oynamıyor; değişen seçimin vurgusu eski yerinden yenisine kayıyor.
