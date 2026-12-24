@@ -590,9 +590,18 @@ function buildDeterministicInsight(
   firstName: string | null,
   todayBio: any,
   trendSummary: any,
-  latestAct: any
+  latestAct: any,
+  critical: boolean
 ) {
   const namePrefix = firstName ? `${firstName}, ` : "";
+  if (critical) {
+    return {
+      category: "toparlanma",
+      title: "Önce Uyarına Bak",
+      summary: `${namePrefix}son ölçümlerinden biri kritik uyarı verdi. Günü sakin geçirip değerlerini izlemek en doğrusu.`,
+      action_tip: "Bugün dinlen ve uyarının ayrıntısını aç; kendini kötü hissediyorsan bir hekime danış.",
+    };
+  }
   const hasNewActToday = Boolean(latestAct?.start_time_local && toIstanbulDateStr(latestAct.start_time_local) === todayBio?.log_date);
 
   const hrvDiff =
@@ -610,16 +619,16 @@ function buildDeterministicInsight(
       category: "antrenman",
       title: "Antrenman Yükü & Toparlanma Dengesi",
       summary: `${namePrefix}tamamladığın son ${latestAct.activity_name} seansının ardından otonom toparlanma kapasitenle mevcut yükün arasındaki denge önem kazandı. Son iki haftalık ritmin vücudunun bu tempoya uyum sağladığını gösteriyor.`,
-      action_tip: "Seans sonrası sıvı alımını artırıp bu akşam uykuya normalden 20 dakika erken geçerek kas onarımını destekle.",
+      action_tip: "Seans sonrası kaybettiğin sıvıyı yerine koy ve sonraki öğününe protein ekle.",
     };
   }
 
   if (sleepLow || hrvDiff <= -4 || rhrDiff >= 3) {
     return {
       category: "uyku",
-      title: "Dinlenme & Toparlanma Önceliği",
-      summary: `${namePrefix}son gece toparlanma işaretlerin iki haftalık normal ritmine göre vücudunun ek dinlenmeye ihtiyaç duyduğunu gösteriyor. Mevcut birikmiş antrenman yükünü bugün koruyucu alanda tutmak yarınki enerjini hızla toplayacaktır.`,
-      action_tip: "Bugün ağır yükleme yerine 25-30 dakikalık düşük tempolu açık hava yürüyüşü ve erken ekran kapanışı tercih et.",
+      title: "Toparlanma Önceliği",
+      summary: `${namePrefix}son gece toparlanma işaretlerin iki haftalık normal ritmine göre vücudunun ek dinlenmeye ihtiyaç duyduğunu gösteriyor. Gün içinde vereceğin kısa molalar yarınki enerjini toplamana yardım eder.`,
+      action_tip: "Öğleden sonra kafeini azalt ve yatmadan önce ekranı erken kapat.",
     };
   }
 
@@ -627,8 +636,8 @@ function buildDeterministicInsight(
     return {
       category: "toparlanma",
       title: "Yükselen Toparlanma İvmesi",
-      summary: `${namePrefix}uyku kaliten ve sinir sistemi dengen son iki haftalık ortalamanın üzerinde seyrederek antrenman yükünü verimli sindirdiğini gösteriyor. Vücudun bugün kaliteli bir kuvvet veya tempo çalışmasına açık görünüyor.`,
-      action_tip: "Bu yüksek hazırlık penceresini değerlendirip planlı kuvvet ya da orta tempolu kardiyo seansını gün içinde tamamla.",
+      summary: `${namePrefix}uyku kaliten ve sinir sistemi dengen son iki haftalık ortalamanın üzerinde seyrederek antrenman yükünü verimli sindirdiğini gösteriyor. Son haftalardaki düzenin işe yarıyor.`,
+      action_tip: "Bu düzeni sürdür: öğünlerini ve su içmeyi atlama.",
     };
   }
 
@@ -636,7 +645,7 @@ function buildDeterministicInsight(
     category: "genel",
     title: "Dengeli Ritim & İstikrarlı İlerleme",
     summary: `${namePrefix}uyku düzenin, dinlenme nabzın ve günlük hareket hacmin son iki haftalık baz çizginle uyumlu bir denge içinde ilerliyor. İstikrarlı küçük adımlar uzun vadeli kondisyon temelini güçlendirmeye devam ediyor.`,
-    action_tip: "Günlük adım ritmini koruyup akşam saatlerinde hafif esneme ile yarınki güne taze hazırlan.",
+    action_tip: "Akşam birkaç dakika esneyip günü sakin kapat.",
   };
 }
 
@@ -700,7 +709,7 @@ async function generateOrFetchInsightForUser(
   const [{ data: bios14 }, { data: acts14 }, { data: bpRecent }, { data: ecgRecent }] = await Promise.all([
     supabase
       .from("daily_biometrics")
-      .select("log_date, readiness_score, body_battery_max, sleep_score, sleep_seconds, deep_sleep_seconds, rem_sleep_seconds, sleep_stress_avg, hrv_nightly_avg, rhr, steps, stress_avg, active_kilocalories")
+      .select("log_date, readiness_score, body_battery_max, sleep_score, sleep_seconds, deep_sleep_seconds, rem_sleep_seconds, sleep_stress_avg, hrv_nightly_avg, rhr, steps, stress_avg, active_kilocalories, red_flags")
       .eq("user_id", userId)
       .gte("log_date", cutoff14)
       .order("log_date", { ascending: false }),
@@ -853,6 +862,16 @@ async function generateOrFetchInsightForUser(
         : `Son EKG (48s): ${clsTr}${latestEcg.avg_hr ? `, ort. ${latestEcg.avg_hr} bpm` : ""}.`
     );
   }
+  // Bugünün ölçüm uyarıları. "Kritik" ölçütü uygulamadaki "Kritik ikaz" ile aynı: bugünün ölçümü, son 24 saatin tansiyonu ve EKG'si.
+  const flags = todayBio?.log_date === dateStr && Array.isArray(todayBio.red_flags) ? todayBio.red_flags : [];
+  const criticalFlag = flags.some((f: any) => f?.severity === "CRITICAL");
+  if (flags.length) {
+    cardioNotes.push(`${criticalFlag ? "KRİTİK SAĞLIK UYARISI" : "Dikkat isteyen ölçümler"} (bugün): ${flags.map((f: any) => f?.message).filter(Boolean).join("; ")}${criticalFlag ? " — iyi bir gün gibi anlatma, dinlenmeyi öner" : ""}.`);
+  }
+  const within24h = (iso: unknown) => Date.parse(String(iso)) >= Date.now() - 24 * 3600 * 1000;
+  const critical = criticalFlag ||
+    Boolean(latestBp && within24h(latestBp.measured_at) && (Number(latestBp.systolic) >= 160 || Number(latestBp.diastolic) >= 100)) ||
+    Boolean(latestEcg && within24h(latestEcg.recorded_at) && latestEcg.classification === "afib");
   const cardioSummaryNote = cardioNotes.join(" ");
 
   const userPrompt = `Bugünün tarihi: ${dateStr}
@@ -860,7 +879,8 @@ ${firstName ? `Sporcunun adı: ${firstName} (doğal bir yerde adı ile hitap ede
 Kullanıcı Odağı: ${focusLabels[String(settings?.focus_mode || "sport")] || "Spor & Performans"}${settings?.gender === "female" ? " · Cinsiyet: Kadın" : settings?.gender === "male" ? " · Cinsiyet: Erkek" : ""}
 ${cycleSummaryNote}
 ${cardioSummaryNote}
-${buildSurveyPromptNote(settings, "daily")}
+${buildSurveyPromptNote(settings)}
+Kural: günün antrenmanını ve yatış saatini uygulamadaki "Bugünün planı" gösterir ve gün içinde günceller. Bu yüzden başlıkta, özette ve öneride antrenman türü, süresi ya da yoğunluğu, adım hedefi ve yatış saati verme; "bugün yüklenmeye hazırsın" gibi yönlendirme yapma. Dinlenmeyi yalnız yukarıda bir UYARI varsa öner.
 Güncel Biyometrik Durum: ${JSON.stringify(todaySnapshot)}
 Son 14 Günlük Ortalamalar ve Yük Trendi: ${JSON.stringify(trendSummary)}
 En Son Aktivite: ${JSON.stringify(latestActSummary)}
@@ -871,8 +891,8 @@ Tam olarak şu geçerli JSON şemasını döndür:
 {
   "category": "uyku | antrenman | toparlanma | genel",
   "title": "En fazla 5-6 kelimelik kısa dikkat çekici konu başlığı (başlık içine sporcunun adını yazma)",
-  "summary": "Sayıları listeleyip tekrar etmeden uyku, HRV, aktivite ve antrenman yükü ilişkilerini yorumlayan en fazla 2-3 cümlelik net, motive edici özet",
-  "action_tip": "Bugün uygulanabilecek tek cümlelik somut aksiyon önerisi"
+  "summary": "Sayıları listeleyip tekrar etmeden uyku, HRV, aktivite ve antrenman yükü ilişkilerini yorumlayan en fazla 2-3 cümlelik net, motive edici özet; antrenman önerisi içermez",
+  "action_tip": "Bugün uygulanabilecek tek cümlelik somut öneri; antrenman, adım hedefi ve yatış saati dışında (su, öğün, kafein, ekran, kısa mola, nefes, esneme gibi)"
 }`;
 
   // v194 — Merkezi paket kuralı: plan çağrı anında bildirilir (Temel → PLAN_REQUIRED, sağlayıcıya gidilmez).
@@ -901,7 +921,7 @@ Tam olarak şu geçerli JSON şemasını döndür:
     throw Object.assign(new Error(errMsg), { code: "PERSONAL_AI_ERROR", httpStatus: 502 });
   }
 
-  const fallback = buildDeterministicInsight(firstName, todayBio, trendSummary, recentActs[0]);
+  const fallback = buildDeterministicInsight(firstName, todayBio, trendSummary, recentActs[0], critical);
 
   const rawCat = String(aiOut?.category || fallback.category).toLowerCase().trim();
   const category = VALID_CATEGORIES.has(rawCat) ? rawCat : "genel";
