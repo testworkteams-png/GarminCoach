@@ -5,15 +5,16 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Canlı web v542, sahip betası v567, Android v1.0.77 (sahip telefonunda 1.0.79-beta)** · 24 Aralık 2026. Uzak `main` `bdf5fbd`, uzak `staging` `4e2ea33` (betada yeni antrenman ayrıntısı, yatay grafikler, toplamlar, saat eksenli nabız eğrisi ve tek ölçüm ekranı önde). Geri dönüş etiketleri: `live-v540-before-v542` → `ca31351` (yalnız bu Mac'te), `live-v537-before-v540` → `fa80015` (yalnız bu Mac'te), `live-v486-before-v537` → `faa8f03` (yalnız bu Mac'te), `web-v485-before-v486` → `bec827d`, `web-v484-before-v485` → `8b93f98`, `web-v483-before-v484` → `2712799`, `web-v482-before-v483` → `f35c5f6`, `web-v474-before-v482` → `fa43744` (uzakta da var); `web-v473-before-v474` → `6c1a8cf`, `web-v466-before-v473` → `0aadb1d`. Ufuk tek görünüm; Profesyonel görünüm kaldırıldı. Canlı SQL `20261222000001` (rövanş düzeltmesi); garmin-coach-engine v152 (Edge `51150143193`; gün içi nabız değişikliği `staging`'de hazır, yayımlanmadı); ai-insights-engine v43 değişmedi. 22 Aralık geçişi iptal edildi.
+- **Canlı web v542, sahip betası v568, Android v1.0.77 (sahip telefonunda 1.0.79-beta)** · 24 Aralık 2026. Uzak `main` `bdf5fbd`, uzak `staging` `f00e92e` (betada yeni antrenman ayrıntısı, yatay grafikler, toplamlar, saat eksenli nabız eğrisi ve tek ölçüm ekranı önde). Geri dönüş etiketleri: `live-v540-before-v542` → `ca31351` (yalnız bu Mac'te), `live-v537-before-v540` → `fa80015` (yalnız bu Mac'te), `live-v486-before-v537` → `faa8f03` (yalnız bu Mac'te), `web-v485-before-v486` → `bec827d`, `web-v484-before-v485` → `8b93f98`, `web-v483-before-v484` → `2712799`, `web-v482-before-v483` → `f35c5f6`, `web-v474-before-v482` → `fa43744` (uzakta da var); `web-v473-before-v474` → `6c1a8cf`, `web-v466-before-v473` → `0aadb1d`. Ufuk tek görünüm; Profesyonel görünüm kaldırıldı. Canlı SQL `20261222000001` (rövanş düzeltmesi); garmin-coach-engine v152 (Edge `51150143193`; gün içi nabız değişikliği ve iki kas düzeltmesi `staging`'de hazır, yayımlanmadı); ai-insights-engine v43 değişmedi. 22 Aralık geçişi iptal edildi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı) · **Test kanalı (Beta):** `https://vitalarc.alidincerozdemir.com/beta/` (`staging` dalı, yalnız sahip hesabı; `Deploy VitalArc Pages` workflow)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Yerel v568 (24 Aralık, `claude/quizzical-wing-34adba`; betaya gönderilmedi, canlı v542) · Bölgesi bilinmeyen seansta uydurma kas haritası gösterilmiyor** — SQL ve APK gerekmez.
+- **Beta v568 (24 Aralık, `staging` `f00e92e`; canlı v542) · Bölgesi bilinmeyen seansta uydurma kas haritası gösterilmiyor** — SQL ve APK gerekmez.
   - **Kas yükü:** `fresh-sport.js` `muscles`, `generic()` haritalı seansta kartı gizler. Seansın hareketleri ve öteki kartları aynı kalır. Bölgesi belli seansta kart eskisi gibi çıkar.
   - **Kalan:** eskiden tek bir yanlış bölgeyle kaydedilmiş seans ("Sabah Kuvvet" gibi) o bölgeyi göstermeye devam eder, çünkü haritasından anlaşılmaz. Edge yayınından sonra yeniden eşitlenirse düzelir.
-  - **Edge ile ilgisi:** birbirini beklemez. Aynı dalda bekleyen iki sunucu düzeltmesi v567'nin altındaki açık notlarda.
+  - **Yayın:** yalnız betaya gönderildi. Pages `51599055450` ve VitalArc Tests `51599055392` başarılı, betadaki 66 dosyanın hepsi kayıtla aynı. Telefonda henüz görülmedi.
+  - **Edge ile ilgisi:** birbirini beklemez. Aynı push ile `staging`'e giren iki sunucu düzeltmesi v567'nin altındaki açık notlarda, ikisi de yayımlanmadı.
   - **Sınandı:** `tests/fresh-sport.cjs` genel haritalı ve haritasız seansı denetler. Yerelde sentetik hesapla ekrana bakıldı.
 - **Beta v567 (24 Aralık, `staging` `4e2ea33`; canlı v542) · Ölçüm ekranlarının altı sadeleşti, yatış saati kalkıştan hesaplanıyor** — SQL, Edge ve APK gerekmez.
   - **Sorun:** ölçüm ekranlarının altında beş satır vardı, ikisi aynı pencereyi açıyordu. Yatış önerisi kişinin kalkış saatine bakmıyor, üç sabit saatten birini yazıyordu.
@@ -1488,7 +1489,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
-- **24 Aralık 2026 · Yerel v568** — Bölgesi bilinmeyen kuvvet seansının ayrıntısında uydurma kas haritası artık görünmüyor.
+- **24 Aralık 2026 · Beta v568** — Bölgesi bilinmeyen kuvvet seansının ayrıntısında uydurma kas haritası artık görünmüyor.
 - **24 Aralık 2026 · Beta v567** — Ölçüm ekranlarının altı sadeleşti: ortalamadan fark tek cümlede, altında bugün ne yapmalı ve ne etkiliyor; yatış saati artık her zamanki kalkış saatinden hesaplanıyor.
 - **24 Aralık 2026 · Beta v566** — Antrenman yükü tek sakin haftaya bakıp yüksek demiyor; Hedeflerin'de aktif dakika sade anlatılıyor; hafta kartı spor ve zihin süresini ayrı yazıyor.
 - **24 Aralık 2026 · Beta v565** — Seti ve adında bölgesi olmayan kuvvet seansına yazılan genel kas haritası artık gerçek bölge sayılmıyor; Özet'te seçilen günün seansları hafta kartının hemen altında açılıyor.
