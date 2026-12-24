@@ -13,7 +13,9 @@
 - **Beta v568 (24 Aralık, `staging` `f00e92e`; canlı v542) · Bölgesi bilinmeyen seansta uydurma kas haritası gösterilmiyor** — SQL ve APK gerekmez.
   - **Kas yükü:** `fresh-sport.js` `muscles`, `generic()` haritalı seansta kartı gizler. Seansın hareketleri ve öteki kartları aynı kalır. Bölgesi belli seansta kart eskisi gibi çıkar.
   - **Kalan:** eskiden tek bir yanlış bölgeyle kaydedilmiş seans ("Sabah Kuvvet" gibi) o bölgeyi göstermeye devam eder, çünkü haritasından anlaşılmaz. Edge yayınından sonra yeniden eşitlenirse düzelir.
-  - **Yayın:** yalnız betaya gönderildi. Pages `51599055450` ve VitalArc Tests `51599055392` başarılı, betadaki 66 dosyanın hepsi kayıtla aynı. Telefonda henüz görülmedi.
+  - **Yayın:** yalnız betaya gönderildi. Pages `51599055450` ve VitalArc Tests `51599055392` başarılı, betadaki 66 dosyanın hepsi kayıtla aynı.
+  - **Telefon:** sahip telefonunda v568'e bakıldı. Kuvvet seanslarının hepsinde bölge belli ve kart doğru bölgeleri gösteriyor, yani bu hesapta gizlenecek seans yok. Kartın gizlenmesi yalnız testte ve yerelde sentetik hesapla görüldü.
+  - **Açık not:** kuvvet dışı seansta Kas yükü ölçüme değil, yalnız mesafe ve tırmanışa dayanır (`buildMuscleHeatmapFromActivity` ilk dalı). Tırmanış yoksa Sırt hep 28 yazar, bu yüzden kürekte en az çalışan bölge sırt görünür.
   - **Edge ile ilgisi:** birbirini beklemez. Aynı push ile `staging`'e giren iki sunucu düzeltmesi v567'nin altındaki açık notlarda, ikisi de yayımlanmadı.
   - **Sınandı:** `tests/fresh-sport.cjs` genel haritalı ve haritasız seansı denetler. Yerelde sentetik hesapla ekrana bakıldı.
 - **Beta v567 (24 Aralık, `staging` `4e2ea33`; canlı v542) · Ölçüm ekranlarının altı sadeleşti, yatış saati kalkıştan hesaplanıyor** — SQL, Edge ve APK gerekmez.
