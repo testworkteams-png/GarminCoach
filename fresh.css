@@ -319,6 +319,8 @@ html[data-family="fresh"] #tab-archive label.fm-card { display: block; }
 .fh-grid button { display: grid; gap: 8px; font-weight: 600; }
 .fh-grid svg, #fh-detail .fh-value, .fh-day { color: var(--sea-accent); }
 #fh-detail > button, #fh-detail section button, .fr-item { margin-block: 4px; width: 100%; }
+/* v561 — Sekmeli pencerenin boyu sabittir: içerik kısalıp uzayınca sekmeler parmağın altından kaymaz. */
+#fh-detail:has(> .fh-tabs) { height: 91dvh; }
 #fh-detail .fh-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
 #fh-detail .fh-tabs button { flex: auto; text-align: center; font-size: .875rem; padding-inline: 8px; }
 #fh-detail [aria-pressed="true"], #fh-detail header button, .fr-item {

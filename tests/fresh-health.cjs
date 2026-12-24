@@ -412,6 +412,25 @@ module.exports = async page => {
     dialog.close();
   });
   await page.emulateMedia({reducedMotion:"reduce"});
+  // v561 — Sekmeli pencerenin boyu sabittir: sekme, dönem ya da kaynak seçilince sekmeler dikey oynamaz.
+  await page.evaluate(()=>{
+    const dialog=document.querySelector("#fh-detail");
+    const commands=()=>[...dialog.querySelectorAll(".fh-tabs button")].map(b=>b.dataset.fh);
+    const place=()=>dialog.offsetHeight+" / "+dialog.querySelector(".fh-tabs").offsetTop;
+    for (const k of ["rhythm","body","meds","labs"]) {
+      VitalArcHealthDetail.open(k);
+      const first=place();
+      const press=command=>{
+        [...dialog.querySelectorAll("[data-fh]")].find(b=>b.dataset.fh===command).click();
+        if (place()!==first) throw Error("Sekmenin yeri · "+k+" "+command+" · "+first+" → "+place());
+      };
+      for (const t of commands().filter(c=>c.startsWith("tab:"))) {
+        press(t);
+        commands().filter(c=>!c.startsWith("tab:")).forEach(press);
+      }
+    }
+    dialog.close();
+  });
   await page.evaluate(async()=>{
     const check=(ok,msg)=>{ if(!ok) throw Error("Ufuk döngü · "+msg); };
     const savedSettings=state.settings;
