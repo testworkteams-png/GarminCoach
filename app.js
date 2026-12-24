@@ -2120,17 +2120,17 @@ function renderHomeLiveCockpit(latest) {
     picked.forEach((v) => { v.tone = TONES[v.key]?.() || null; });
     // Bugünün fırsatı: en zayıf ölçü (tansiyon/EKG ikaz sistemine bırakılır), tek satır öneri.
     // v390/v570 — Nabız ve HRV önerisi Bugünün planıyla, yatış saati Uyku ekranıyla aynı şeyi söyler.
-    const plan = window.VitalArcTodaySteps?.goal?.(), easy = plan?.easy;
+    const plan = window.VitalArcTodaySteps?.goal?.(), easy = plan?.easy, night = plan?.night; // v577 — gece antrenman ve yürüyüş önerisi yazılmaz
     const bedtime = sleepPlan(allBio)?.bedtime;
     const weak = (key, v, row) => { const tip = row.log_date === getIstanbulTodayIso() && weakMeasureTip(key, v); return tip && `${tip.join("; ")}.`; };
     const OPP_TIP = {
       sleep: bedtime ? `Bu gece en geç yatış ${bedtime}.` : "Bu gece 30 dk erken yatmayı dene.",
-      hr: easy ? "Nabzın her zamankinden yüksek; bugün yüklenmeyi hafif tut." : "Nabzın her zamankinden yüksek; antrenmanda zorlanırsan tempoyu düşür.",
-      hrv: easy ? "Toparlanma düşük; yoğun antrenman yerine hafif hareket seç." : "Toparlanma biraz düşük; antrenmanda zorlanırsan tempoyu düşür.",
+      hr: night ? null : easy ? "Nabzın her zamankinden yüksek; bugün yüklenmeyi hafif tut." : "Nabzın her zamankinden yüksek; antrenmanda zorlanırsan tempoyu düşür.",
+      hrv: night ? null : easy ? "Toparlanma düşük; yoğun antrenman yerine hafif hareket seç." : "Toparlanma biraz düşük; antrenmanda zorlanırsan tempoyu düşür.",
       bb: weak("bb", bbNum, latest),
       stress: weak("stress", stressVal, latest),
       resp_spo2: weak("resp_spo2", spo2Val, nightRec),
-      today_live: plan?.goal === 0 || plan?.night ? null : "Hedefin gerisindesin; kısa bir yürüyüş açığı kapatır.", // dinlenme gününde ve gece yürüyüş önerilmez
+      today_live: plan?.goal === 0 || night ? null : "Hedefin gerisindesin; kısa bir yürüyüş açığı kapatır.", // dinlenme gününde yürüyüş önerilmez
     };
     const oppEl = document.getElementById("home-vitals-opp");
     if (oppEl) {
@@ -2758,13 +2758,13 @@ function renderImmunityRadar(s) {
   }
   const actionNote = document.getElementById("immunity-action-note");
   if (actionNote) {
-    // v571 — Kart günün planına ters öneri yazmaz (hafif gün ve dinlenme günü).
-    const plan = window.VitalArcTodaySteps?.goal?.(), rest = plan?.goal === 0;
-    let shortReq = plan?.easy ? `Hastalık sinyali yok; bugün ${rest ? "dinlen" : "hafif tempoda kal"}` : "Rutin antrenman ve normal tempoya uygun";
+    // v571/v577 — Kart günün planına ters öneri yazmaz (hafif gün, dinlenme günü ve gece).
+    const plan = window.VitalArcTodaySteps?.goal?.(), rest = plan?.goal === 0, night = plan?.night && !rest;
+    let shortReq = night ? "Hastalık sinyali yok" : plan?.easy ? `Hastalık sinyali yok; bugün ${rest ? "dinlen" : "hafif tempoda kal"}` : "Rutin antrenman ve normal tempoya uygun";
     if (radar.score >= 75) shortReq = "Ağır antrenmanı iptal et; dinlenme ve sıvı takibi yap";
     else if (radar.score >= 50) shortReq = "Yoğun yükü ertele; dinlenme ve erken uyku seç";
     else if (hasCriticalAlert()) shortReq = "Kritik sağlık uyarısı var; bugün dinlen";
-    else if (radar.score >= 25) shortReq = `${rest ? "Bugün dinlen" : "Kontrollü tempo"}, ekstra su ve kaliteli uyku önerilir`;
+    else if (radar.score >= 25) shortReq = `${rest ? "Bugün dinlen" : night ? "Dinlen" : "Kontrollü tempo"}, ekstra su ve kaliteli uyku önerilir`;
     else if (radar.workoutDampened) shortReq = "Antrenman yorgunluğu normal; uyku ve sıvı ile toparlan";
     actionNote.textContent = shortReq;
   }

@@ -491,6 +491,10 @@ module.exports = async function (page) {
       for (const row of [{rhr:72},{hrv_nightly_avg:28}]) for (const [plan,want] of [[{},/zorlanırsan tempoyu düşür/],[light,/hafif/],[rest,/hafif/]]) {
         show({row:{...good,...row},plan});
         check(want.test(line()),JSON.stringify([row,plan])+" "+line());
+        setHour("23:00"); // v577 — gece antrenmandan söz etmez
+        show({row:{...good,...row},plan});
+        check(!line(),"gece "+JSON.stringify([row,plan])+" "+line());
+        setHour("17:00");
       }
 
       // Yatış saati her yerde aynı: Bugün satırı, Uyku ekranı ve bulgular.
@@ -578,6 +582,15 @@ module.exports = async function (page) {
         show({row});
         check(note()===line,"radar kartı plana uyar "+JSON.stringify(row)+" "+note()+" "+q("#immunity-compact-score").textContent);
       }
+      // v577 — Gece antrenman ve tempo yazmaz; dinlenme günü ve kritik uyarı aynı kalır.
+      for (const t of ["22:00","00:30"]) for (const [day,line] of [[{},"Hastalık sinyali yok"],[{row:{readiness_score:60}},"Hastalık sinyali yok"],[{row:{readiness_score:40}},"Hastalık sinyali yok; bugün dinlen"],
+        [{row:signs},"Dinlen, ekstra su ve kaliteli uyku önerilir"],[{flags:flag("RHR","CRITICAL")},"Kritik sağlık uyarısı var; bugün dinlen"]]) {
+        setHour(t);
+        localStorage.removeItem("va_plan:"+(state.auth.userId || "anon"));
+        show(day);
+        check(note()===line,t+" radar kartı "+JSON.stringify(day)+" "+note());
+      }
+      setHour("17:00");
       localStorage.removeItem("va_plan:"+(state.auth.userId || "anon"));
 
       // Dinlen satırı uyarıyı açar ve açık bırakır; "Anladım" denince plan yine dinlenmede kalır.
