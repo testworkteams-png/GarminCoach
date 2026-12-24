@@ -10,11 +10,15 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Açık iş, canlı web'den önce (24 Aralık) · v563–v574 birlikte denetlendi, bir çakışma bulundu** — kod değişmedi, düzeltme için kullanıcı onayı bekleniyor.
-  - **Çakışma (v570 ile v573):** Samsung ve Fitbit'te tahmini Vital Enerji öğleden sonra "Düşük" olunca ekranın altındaki "Bugün" kartı antrenman yazmayı sürdürüyor. Garmin'de aynı değerde "Önce kısa bir mola ver" çıkar. Tahmin bilerek öneri üretmediği için `fresh.js` `todayHtml` plana düşüyor. Öneri: tahmin düşükken ve hedef yapılmamışken plan kartı gizlensin, tahmin `weakMeasureTip`'e verilmesin. Sahip hesabı Garmin olduğu için betada görünmez.
-  - **Eskiden kalma:** hedef yapılmadıysa plan akşam kısa yürüyüşe iner, 22:00'den sonra yeniden tam antrenman yazar (`today-steps.js` `trainStep`, `hour >= 22`). Canlı v542'de de böyle.
+- **Yerel v575 (24 Aralık, `staging`; betaya gönderilmedi, canlı v542) · Enerji düşükken altında antrenman önerilmiyor** — yalnız web. SQL, Edge ve APK gerekmez.
+  - **Sorun (v570 ile v573 çakışması):** Samsung ve Fitbit'te tahmini Vital Enerji öğleden sonra "Düşük" olunca ekranın altındaki "Bugün" kartı antrenman yazmayı sürdürüyordu. Tahmin bilerek mola önermediği için `fresh.js` `todayHtml` plana düşüyordu. Sahip hesabı Garmin olduğu için betada görünmez.
+  - **Kural:** tahmin düşük ve günün hedefi yapılmamışsa kart çıkmaz. Hedef tamamsa, gün dinlenme günüyse ya da enerji yetiyorsa kart eskisi gibi yazar. Garmin'de ölçülen düşük enerji "Önce kısa bir mola ver" demeyi sürdürür.
+  - **Sınandı:** `tests/fresh-energy.cjs` dört durumu denetler, düzeltmeden önceki kodda hata verdi.
+  - **v563–v574 birlikte denetlendi:** iki çevrimin satırları yerinde, bu çakışma dışında birbirini bozan değişiklik yok.
+  - **Canlı öncesi geçiş denemesi (yerel, gerçek giriş, yayındaki Edge koduyla):** v542'den v574'e geçiş ve v542'ye dönüş üç örnek hesapta çalıştı, oturum korundu. Sekmeler ve ölçüm ekranları yayındaki sunucu koduyla hatasız açıldı.
+  - **Güncelleme anı:** yayından sonraki ilk açılış yeni sayfayı v542 betikleriyle çalıştırır. O oturumda Bugün'deki ölçüm kartları dokununca açılmaz ya da boş pencere açar, uygulama kapatılıp açılınca düzelir. Neden: tarayıcı yeni `sw.js` dosyasını 1,5 saniyelik açılış kapısından geç sorabiliyor ya da yeni servis çalışanı eskisi boşalana kadar bekliyor.
+  - **Sonraki sürüme kalan, canlı v542'de de olan iki kusur:** hedef yapılmadıysa plan akşam kısa yürüyüşe iner, 22:00'den sonra yeniden tam antrenman yazar (`today-steps.js` `trainStep`, `hour >= 22`). Doğum yılı girilmemişse Bugün › Tümü listesinde "Gerçek Yaş: NaN" yazar (`app.js`, `fitness_age` satırı).
   - **Edge yayınından önce karar:** sabah raporu gece verisini bekleyip yenileniyor, aynı ekrandaki YZ özeti ise uygulama ilk açıldığında yazılıp o gün aynı kalıyor. Gece verisi geç gelen günde iki metin farklı konuşabilir.
-  - **Sorunsuz çıkanlar:** dallar tek sırada, iki çevrimin satırları yerinde. Kritik uyarı yenilenen hedefin önüne geçiyor ve kalkınca yeni hedef geri geliyor. Rapor yenilenince Bulgu kartı aynı bulguda kalıyor, önerisi plana uyuyor. `npm run test:release` birleşik kodda geçti, betadaki 61 kabuk dosyası kayıtla aynı.
 - **Beta v574 (24 Aralık, `staging` `abf0fa6`; canlı v542) · Sabah raporu yenilenince günün hedefi bir kez baştan belirleniyor** — yalnız web. SQL ve APK gerekmez. Etkisi `garmin-coach-engine` yayınından sonra başlar, o zamana kadar hiçbir şey değişmez.
   - **Sorun:** hedef sabah rapor gelince kilitlenir ve gün içinde büyümez. Rapor yarım gelen gece verisiyle yazıldıysa kart bütün gün "Dinlen" diyebiliyordu.
   - **Kural (kullanıcı onayladı):** `today-steps.js` `dayGoal`. Rapor yenilendiyse (`ai_daily_brief.refreshed`) ve bugün antrenman yoksa hedef bir kez yeniden seçilir, büyüyebilir de. Kilit `redo` ile işaretlenir, sonra yine yalnız hafifler. "Gün içinde büyümez" kuralının tek istisnasıdır.
@@ -1561,6 +1565,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **24 Aralık 2026 · Yerel v575** — Samsung ve Fitbit'te enerji "Düşük" yazarken ekranın altında antrenman önerilmiyor.
 - **24 Aralık 2026 · Beta v574** — Sabah raporu sonradan gelen gece verisiyle yenilenirse ve bugün antrenman yoksa günün hedefi bir kez baştan belirleniyor.
 - **24 Aralık 2026 · Beta v573** — Samsung ve Fitbit'te Vital Enerji halkası, kartı ve ekranı açıldı; yaklaşık değer uyanık süre, antrenman ve kestirmeyle gün içinde değişiyor. Raporlar'daki "0/100" hatası düzeldi.
 - **24 Aralık 2026 · Beta v572 (Edge kısmı yayımlanmadı)** — Samsung ve Fitbit'te gündüz uykusu gece uykusundan ayrılıyor, Uyku ekranında yaklaşık sabah enerjisi yazıyor.

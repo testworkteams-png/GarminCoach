@@ -108,6 +108,23 @@ module.exports = async (page, owner) => {
     assert.match(await screen(),/≈65 ?\/ 100.*İyi · sabah seviyesi, tahmini/);
     await page.evaluate(()=>document.querySelector("#measure-detail").close());
   }
+  // v575 — "Düşük" yazarken altında antrenman önerilmez. Hedef tamamsa, gün dinlenme günüyse ya da enerji yetiyorsa kart yazar.
+  await show("samsung","classic",412);
+  assert.deepEqual(await page.evaluate(() => {
+    const steps = VitalArcTodaySteps, goal = steps.goal, insights = state.biometrics[0].raw_payload.telemetry_extra.sleep_insights;
+    const plan = {title:"Örnek antrenman",why:"Örnek neden.",goal:35,done:false,min:0};
+    const card = (hours,more) => {
+      insights.sleep_end_gmt = new Date(Date.now()-hours*3600000).toISOString();
+      steps.goal = () => ({...plan,...more});
+      openMeasureDetail("bb");
+      const dialog = document.querySelector("#measure-detail"), text = dialog.querySelector(".mp-next")?.innerText.replace(/\s+/g," ").trim() || "";
+      dialog.close();
+      return text;
+    };
+    const out = [card(9),card(9,{done:true,min:40}),card(9,{title:"Dinlen",goal:0}),card(2)];
+    steps.goal = goal;
+    return out;
+  }),["","Bugün Örnek antrenman Bugünkü hedefin tamam, 40 dk hareket ettin.","Bugün Dinlen Örnek neden.","Bugün Örnek antrenman Örnek neden."]);
   // Kalkış saati bilinmiyorsa halka sabah seviyesi olduğunu söyler.
   await show("samsung","classic",412);
   assert.match(await page.evaluate(()=>{ delete state.biometrics[0].raw_payload.telemetry_extra.sleep_insights; state.settings.home_layout = null; renderDashboard();

@@ -718,10 +718,11 @@ window.VitalArcFresh = (() => {
       return plan?.bedtime ? box("Bu gece","En geç yatış "+plan.bedtime,(plan.debtH>=.5 ? `Son ${plan.nights} gecede ${whole(sleepDurShort(plan.debtH*3600))} uyku borcun birikti. ` : "")+
         `Genelde ${plan.wake} gibi kalkıyorsun, böylece ${whole(sleepDurShort(plan.nightMin*60))} uyursun.`) : "";
     }
-    const weak = !(k==="bb" && energyEstimate(r)) && weakMeasureTip(k,readMeasure(k,r).v);
-    if (weak) return box(k==="resp_spo2" ? "Bu gece" : "Bugün",weak[1][0].toLocaleUpperCase("tr-TR")+weak[1].slice(1),weak[0]+".");
+    const weak = weakMeasureTip(k,readMeasure(k,r).v);
+    if (weak && !(k==="bb" && energyEstimate(r))) return box(k==="resp_spo2" ? "Bu gece" : "Bugün",weak[1][0].toLocaleUpperCase("tr-TR")+weak[1].slice(1),weak[0]+".");
     const plan = ["hrv","hr","bb","today_live"].includes(k) && VitalArcTodaySteps.goal();
-    if (!plan) return "";
+    // v575 — Tahmini enerji her akşam düştüğü için mola önermez, ama "Düşük" yazarken altında antrenman da önermez.
+    if (!plan || (weak && plan.goal && !plan.done)) return "";
     if (k==="today_live" && plan.goal) {
       const best = getTodayStepsData().bestWalk, left = dayGoal(k,r,date)-readMeasure(k,r).v;
       return left>0 && best?.day===date && parseInt(best.hour,10)>=getIstanbulHour() ? box("Bugün","Yürüyüşe en uygun saat "+best.hour,"Hedefine "+measureText(k,left)+" kaldı.") : "";
