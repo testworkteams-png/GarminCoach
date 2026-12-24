@@ -10,6 +10,12 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel v565 (24 Aralık, `staging`; betaya gönderilmedi, canlı v542) · Bölgesi bilinmeyen kuvvet seansı kas satırına girmez** — SQL, Edge ve APK gerekmez.
+  - **Uydurma bölgeler:** sunucu, seti ve adında bölgesi olmayan kuvvet seansına hep aynı genel haritayı yazar (`buildMuscleHeatmapFromActivity`). `fresh-sport.js` `generic()` bunu tanır, artık çalışan bölge sayılmaz. Health Connect'ten gelen kuvvet seansları da bu yoldan geçer. Bölgesi belli seansı olmayan hesapta Kas toparlanması satırı çıkmaz, bölge önerisi için dört seans da bölgesi belli olanlardan sayılır.
+  - **Güne dokunma:** seçilen günün seansları hafta kartının hemen altında açılır, "Kapat" ile kapanır. Önceden ekranın altında kalıyordu.
+  - **Sınandı:** 384 ve 320 genişlikte 832 yükseklikte günün seansı görünür alanda. Ayrıntı sayfasından dönüşte sekme vurgusu hareket açıkken 25 karede yerinden oynamadı. Telefonda henüz görülmedi.
+  - **Açık not:** seans ayrıntısındaki kas haritası aynı genel haritayı hâlâ gerçekmiş gibi gösterir, bu sürümde dokunulmadı.
+  - **Açık not:** Garmin'in dakika olarak yazdığı toparlanma süresi (`training_readiness.recovery_time_min`) v564'te kalkan kutudaydı, şu an hiçbir ekranda görünmüyor.
 - **Yerel v564 (24 Aralık, `staging`; betaya gönderilmedi, canlı v542) · Antrenman › Özet sade satırlarla** — SQL, Edge ve APK gerekmez.
   - **Sorun (kullanıcı bildirdi):** Özet'in altındaki altı kutu kapalıyken bir şey söylemiyor, açılınca iç içe 14 kutu daha çıkarıyordu. Kas & Plan sekmesi yalnız geçen süreyi yüzde olarak üç kez yazıyordu.
   - **Özet:** hafta kartı → "Bugün" (Bugünün planı ile aynı hedef, tek saatlik hava ve giyim) → "Gidişatın" (Antrenman yükü, Kondisyon, Kas toparlanması) → son üç seans. Her satır tek cümledir, dokununca kendi sayfası açılır. Sayfalar `fresh-sport.js` `pages` içinde: `plan`, `load`, `goals`. Sekme çubuğu bu sayfalarda gizlenir, "Antrenman" ve telefonun geri tuşu Özet'te kalınan yere döner.
@@ -1455,6 +1461,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **24 Aralık 2026 · Yerel v565** — Seti ve adında bölgesi olmayan kuvvet seansına yazılan genel kas haritası artık gerçek bölge sayılmıyor; Özet'te seçilen günün seansları hafta kartının hemen altında açılıyor.
 - **24 Aralık 2026 · Yerel v564** — Antrenman › Özet'te iç içe kutuların yerini tek cümlelik satırlar aldı; Kas & Plan sekmesi yerine Hazır / Bu akşam / Yarın yazan Kas toparlanması sayfası geldi; enerji ortalaması Adım ekranına taşındı.
 - **24 Aralık 2026 · Yerel v563** — Düzenli kuvvet çalışan Plus ve Pro üyelere Bugünün planı ve Antrenman, en uzun süredir çalışmayan ve iki gündür dinlenen bölgeyi öneriyor.
 - **24 Aralık 2026 · Beta v562** — Uyku, Kişisel bulgular, Tahlil ve İlaç pencerelerinde tarihler gün.ay.yıl olarak yazılıyor; tahlil farkı artı ya da eksi işaretiyle ve birimi ayrı yazılıyor; Vücut › Geçmiş'te dönem çubuğu düğmeye yapışmıyor; pencere açıkken telefonun alt çubuğu pencerenin renginde.

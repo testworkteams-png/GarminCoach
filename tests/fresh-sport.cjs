@@ -269,6 +269,7 @@ module.exports = async page => {
         check(row(plan.title) && box.textContent.includes(plan.why),"Bugün satırı planla aynı "+plan.title);
         q('[data-fs="day"][data-val="'+iso(0)+'"]').click();
         check(box.querySelectorAll(":scope > .fs-session").length===1 && box.textContent.includes("Koşu 0"),"Seçilen gün");
+        check(box.querySelector(".fs-week").nextElementSibling.matches(".fs-group") && box.querySelector(".fs-session").getBoundingClientRect().top-box.querySelector(".fs-week").getBoundingClientRect().bottom<80,"Günün seansı hafta kartının hemen altında");
         q('.fs-group [data-fs="day"]').click();
         check(box.querySelectorAll(":scope > .fs-session").length===3,"Son üç seans");
         q('.fs-group [data-fs="history"]').click();
@@ -277,6 +278,21 @@ module.exports = async page => {
         const lift = (n,hour,map) => ({...run(n,40),activity_id:7100+n*24+hour,activity_type:"strength_training",activity_name:"Kuvvet",start_time_local:iso(n)+"T"+hour+":00:00+03:00",muscle_heatmap:map});
         show([lift(2,20,{Omuz:90}),lift(1,20,{"Göğüs":90}),lift(1,10,{"Sırt":88,Core:86}),lift(-3,10,{Core:86})]);
         check(row("Kas toparlanması").querySelector("small").textContent==="Göğüs ve Omuz dinleniyor","Kas cümlesi");
+        // Bölgesi bilinmeyen seansa yazılan genel harita gerçek bölge sayılmaz
+        const vague = {"Göğüs":85,Omuz:82,"Sırt":80,"Ön Kol":78,Core:70}, real = {...state};
+        for (const days of [[2,1,0,-1],[-4,-6,-8,-10]]) {
+          show(days.map(n=>lift(n,10,vague)));
+          check(!row("Kas toparlanması") && !VitalArcSport.recovery(),"Genel harita kas satırı çıkarmaz "+days[0]);
+          switchWorkoutSubTab("plan");
+          check(box.textContent.includes("bölgesi belli kuvvet kaydın yok") && !box.querySelector(".fs-plan-map"),"Genel haritada boş sayfa");
+        }
+        show([lift(2,10,vague),...[-4,-6,-8].map(n=>lift(n,10,{Core:86}))]);
+        check(row("Kas toparlanması").textContent.includes("çalışan bölge kayıtlı değil") && !VitalArcSport.recovery().bestRot,"Son seans belirsizse öneri yok");
+        show([...[-3,-5].map(n=>lift(n,10,vague)),...[-4,-6,-8].map(n=>lift(n,10,{Core:86}))]);
+        check(!VitalArcSport.recovery().bestRot,"Belirsiz seans dört seans eşiğine sayılmaz");
+        state.activities[0].session_comparison = {plan_muscles:["Göğüs"]};
+        check(VitalArcSport.recovery().last["Göğüs"] && !VitalArcSport.recovery().last.Omuz,"Planla kayıtta yalnız planın kasları");
+        show(real.activities);
         window.scrollTo(0,150);
         const y = scrollY;
         row("Kas toparlanması").click();

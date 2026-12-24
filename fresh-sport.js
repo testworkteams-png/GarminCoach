@@ -214,7 +214,7 @@ window.VitalArcSport = (() => {
     const minutes = days.map(d => Math.round(sum(current.filter(a => day(a) === d), "duration_seconds") / 60));
     const peak = Math.max(...minutes);
     const labels = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
-    const shown = selectedDay ? acts.filter(a => day(a) === selectedDay) : acts.slice(0,3);
+    const chosen = selectedDay && acts.filter(a => day(a) === selectedDay);
     box.innerHTML = permBanner+`<section class="fm-card fs-week">
         <small>Bu hafta${sport.length ? ` · ${sport.length} seans` : ""}${mindful ? ` · ${mindful} zihin` : ""}</small>
         <strong class="fs-number">${current.length ? spell(sum(current, "duration_seconds")) : "Henüz seans yok"}</strong>
@@ -226,11 +226,11 @@ window.VitalArcSport = (() => {
           <small>${active<goal ? `Haftalık hedefe ${goal-active} dk kaldı` : "Haftalık hedefin tamam"}</small>
         </button>
       </section>`+
+      (chosen ? `<h3 class="fs-group">${esc(fmtDateDmy(selectedDay))}<button type="button" data-fs="day" data-val="${selectedDay}">Kapat</button></h3>`+
+        (chosen.length ? sessions(chosen) : '<p class="fm-card">Bu gün seans yok.</p>') : "")+
       lines("Bugün",todayLines())+lines("Gidişatın",[loadLine(),fitnessLine(),muscleLine()].filter(Boolean))+
-      `<h3 class="fs-group">${selectedDay ? esc(fmtDateDmy(selectedDay)) : "Son seanslar"}${
-        selectedDay ? `<button type="button" data-fs="day" data-val="${selectedDay}">Son seanslar ›</button>`
-          : acts.length>3 ? '<button type="button" data-fs="history">Tümü ›</button>' : ""}</h3>`+
-      (shown.length ? sessions(shown) : `<p class="fm-card">${selectedDay ? "Bu gün seans yok." : "Seans kaydı yok."}</p>`);
+      (chosen ? "" : `<h3 class="fs-group">Son seanslar${acts.length>3 ? '<button type="button" data-fs="history">Tümü ›</button>' : ""}</h3>`+
+        (acts.length ? sessions(acts.slice(0,3)) : '<p class="fm-card">Seans kaydı yok.</p>'));
   }
 
   function week() {
@@ -356,18 +356,21 @@ window.VitalArcSport = (() => {
   // v563 — Kasların son çalıştığı an ve sıradaki kuvvet bölgesi. Bugünün planı ile Antrenman aynı hesabı kullanır.
   // Bir kas son çalışmasından 48 saat sonra hazır sayılır; bu bir tahmindir, ölçüm değildir. Yürüyüş bacağı yormuş sayılmaz.
   const REST_MS = 48*3600000;
+  // Sunucu, seti ve adında bölgesi olmayan kuvvet seansına hep aynı genel haritayı yazar (Göğüs 85 … Core 70). Bu, bölgesi bilinmiyor demektir.
+  const generic = a => a.muscle_heatmap?.["Göğüs"]===85 && a.muscle_heatmap.Core===70;
   const worked = a => STRENGTH_MUSCLES.filter(m => a.session_comparison?.plan_muscles?.includes(m) ||
-    (a.activity_type==="strength_training" ? a.muscle_heatmap?.[m]>=60 : m==="Bacak" && a.activity_type!=="walking" && a.muscle_heatmap?.[m]>=75));
+    (a.activity_type==="strength_training" ? !generic(a) && a.muscle_heatmap?.[m]>=60 : m==="Bacak" && a.activity_type!=="walking" && a.muscle_heatmap?.[m]>=75));
   function recovery() {
     if (!can("muscle_analytics")) return null;
     const now = Date.now(), last = {}, at = a => Date.parse(a.start_time_local), acts = state.activities || [];
     const strength = acts.filter(a=>a.activity_type==="strength_training" && now-at(a)<28*86400000);
-    if (!strength.length) return null;
+    const known = strength.filter(a=>worked(a).length);
+    if (!known.length) return null;
     for (const a of acts) for (const m of worked(a)) last[m] = Math.max(last[m] || 0,at(a));
     // Son iki günde çalıştığı bölge bilinmeyen kuvvet seansı varsa öneri çıkmaz.
     const unclear = strength.some(a=>now-at(a)<REST_MS && !worked(a).length);
-    // Öneri yalnız kuvveti düzenli (28 günde en az 4 seans) çalışana çıkar; hazır bölgelerden en uzun süredir çalışmayanı seçilir.
-    const ready = unclear || strength.length<4 ? [] : getStrengthPlan()
+    // Öneri yalnız kuvveti düzenli (28 günde bölgesi belli en az 4 seans) çalışana çıkar; hazır bölgelerden en uzun süredir çalışmayanı seçilir.
+    const ready = unclear || known.length<4 ? [] : getStrengthPlan()
       .map(p=>({id:p.id,title:p.title,last:Math.max(...p.muscles.map(m=>last[m] || 0))}))
       .filter(p=>p.last && now-p.last>=REST_MS).sort((a,b)=>a.last-b.last);
     return {last,unclear,bestRot:ready[0] || null};
@@ -401,7 +404,7 @@ window.VitalArcSport = (() => {
     const r = recovery(), next = r?.bestRot;
     const save = [...getStrengthPlan()].sort((a,b)=>(b.id===next?.id)-(a.id===next?.id))
       .map(p=>line(p.title,p.id===next?.id ? "Sıradaki bölgen" : "Saatsiz seans olarak ekle",{action:"preset",value:p.id}));
-    if (!r) return `<p class="fs-say">Son 28 günde kuvvet kaydın yok. Bir seans kaydedince bölgelerinin ne zaman dinlendiği burada görünür.</p>`+lines("Seans kaydet",save);
+    if (!r) return `<p class="fs-say">Son 28 günde bölgesi belli kuvvet kaydın yok. Aşağıdan bir seans kaydedince bölgelerinin ne zaman dinlendiği burada görünür.</p>`+lines("Seans kaydet",save);
     const states = muscleStates(r), groups = new Map();
     for (const s of states) groups.set(s.text,[...(groups.get(s.text) || []),s]);
     const when = list => {
