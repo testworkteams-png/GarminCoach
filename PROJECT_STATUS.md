@@ -5,12 +5,16 @@
 ---
 
 ## 1. Canlı Ortam & Temel Bilgiler
-- **Canlı web v542, sahip betası v574, Android v1.0.77 (sahip telefonunda 1.0.79-beta)** · 24 Aralık 2026. Uzak `main` `bdf5fbd`, uzak `staging` `abf0fa6` (betada yeni antrenman ayrıntısı, yatay grafikler, toplamlar, saat eksenli nabız eğrisi ve tek ölçüm ekranı önde). Geri dönüş etiketleri: `live-v540-before-v542` → `ca31351` (yalnız bu Mac'te), `live-v537-before-v540` → `fa80015` (yalnız bu Mac'te), `live-v486-before-v537` → `faa8f03` (yalnız bu Mac'te), `web-v485-before-v486` → `bec827d`, `web-v484-before-v485` → `8b93f98`, `web-v483-before-v484` → `2712799`, `web-v482-before-v483` → `f35c5f6`, `web-v474-before-v482` → `fa43744` (uzakta da var); `web-v473-before-v474` → `6c1a8cf`, `web-v466-before-v473` → `0aadb1d`. Ufuk tek görünüm; Profesyonel görünüm kaldırıldı. Canlı SQL `20261222000001` (rövanş düzeltmesi); garmin-coach-engine v152 (Edge `51150143193`; gün içi nabız, iki kas düzeltmesi, gündüz uykusu ayrımı ve sabah raporunun beklemesi/yenilenmesi `staging`'de hazır, yayımlanmadı, hepsi tek yayında çıkar); ai-insights-engine v43 (YZ özeti düzeltmesi `staging`'de hazır, yayımlanmadı). 22 Aralık geçişi iptal edildi.
+- **Canlı web v575, sahip betası v575, Android v1.0.77 (sahip telefonunda 1.0.79-beta)** · 24 Aralık 2026. Uzak `main` ve `staging` `9c6f946`. Geri dönüş etiketleri: `live-v542-before-v575` → `bdf5fbd` (yalnız bu Mac'te), `live-v540-before-v542` → `ca31351` (yalnız bu Mac'te), `live-v537-before-v540` → `fa80015` (yalnız bu Mac'te), `live-v486-before-v537` → `faa8f03` (yalnız bu Mac'te), `web-v485-before-v486` → `bec827d`, `web-v484-before-v485` → `8b93f98`, `web-v483-before-v484` → `2712799`, `web-v482-before-v483` → `f35c5f6`, `web-v474-before-v482` → `fa43744` (uzakta da var); `web-v473-before-v474` → `6c1a8cf`, `web-v466-before-v473` → `0aadb1d`. Ufuk tek görünüm; Profesyonel görünüm kaldırıldı. Canlı SQL `20261222000001` (rövanş düzeltmesi); garmin-coach-engine v152 (Edge `51150143193`; gün içi nabız, iki kas düzeltmesi, gündüz uykusu ayrımı ve sabah raporunun beklemesi/yenilenmesi `main`'de hazır, yayımlanmadı, hepsi tek yayında çıkar); ai-insights-engine v43 (YZ özeti düzeltmesi `main`'de hazır, yayımlanmadı). 22 Aralık geçişi iptal edildi.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı) · **Test kanalı (Beta):** `https://vitalarc.alidincerozdemir.com/beta/` (`staging` dalı, yalnız sahip hesabı; `Deploy VitalArc Pages` workflow)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Yerel v575 (24 Aralık, `staging`; betaya gönderilmedi, canlı v542) · Enerji düşükken altında antrenman önerilmiyor** — yalnız web. SQL, Edge ve APK gerekmez.
+- **Canlı v575 (24 Aralık, `main` ve `staging` `9c6f946`) · v543–v575 canlıya alındı, enerji düşükken altında antrenman önerilmiyor** — yalnız web. SQL, Edge ve APK gerekmedi. Aşağıdaki v543–v574 maddelerinde "canlı v542" kendi yayın anını anlatır.
+  - **Yayın:** kullanıcının açık onayı ve Mac onayıyla. Canlı Pages `51652628542` ve VitalArc Tests `51652628579`, beta Pages `51651138396` ve VitalArc Tests `51651138488` başarılı. Canlıdaki ve betadaki 61 kabuk dosyasının hepsi kayıtla aynı, oturumsuz ilk ve ikinci açılışta hata yok.
+  - **Telefon:** sahip telefonu (Garmin, beta kanalı) canlı yayından önce v575'e geçti. Bugün ve Vital Enerji ekranı düzgün, ölçülen düşük enerjide mola önerisi çıkıyor.
+  - **Bekleyen:** tahmini enerji gerçek Samsung ya da Fitbit telefonunda görülmedi, ilk deneme canlıda. Üyelerin telefonunda v542'den v575'e geçiş yalnız yerelde denendi.
+  - **Sıradaki adım:** `garmin-coach-engine`, ardından `ai-insights-engine` yayını, her biri ayrı açık onay ve Mac onayı ister. İlk yayından sonraki sabah rapor `sync_logs` ile kontrol edilir.
   - **Sorun (v570 ile v573 çakışması):** Samsung ve Fitbit'te tahmini Vital Enerji öğleden sonra "Düşük" olunca ekranın altındaki "Bugün" kartı antrenman yazmayı sürdürüyordu. Tahmin bilerek mola önermediği için `fresh.js` `todayHtml` plana düşüyordu. Sahip hesabı Garmin olduğu için betada görünmez.
   - **Kural:** tahmin düşük ve günün hedefi yapılmamışsa kart çıkmaz. Hedef tamamsa, gün dinlenme günüyse ya da enerji yetiyorsa kart eskisi gibi yazar. Garmin'de ölçülen düşük enerji "Önce kısa bir mola ver" demeyi sürdürür.
   - **Sınandı:** `tests/fresh-energy.cjs` dört durumu denetler, düzeltmeden önceki kodda hata verdi.
@@ -1565,7 +1569,8 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
-- **24 Aralık 2026 · Yerel v575** — Samsung ve Fitbit'te enerji "Düşük" yazarken ekranın altında antrenman önerilmiyor.
+- **24 Aralık 2026 · Canlı v575** — v543–v575 bütün üyelere açıldı: yeni antrenman ayrıntısı, tek ölçüm ekranı, sade Özet ve öneriler, Samsung ve Fitbit'te yaklaşık enerji. `main` `9c6f946`, Pages `51652628542`.
+- **24 Aralık 2026 · Beta v575** — Samsung ve Fitbit'te enerji "Düşük" yazarken ekranın altında antrenman önerilmiyor.
 - **24 Aralık 2026 · Beta v574** — Sabah raporu sonradan gelen gece verisiyle yenilenirse ve bugün antrenman yoksa günün hedefi bir kez baştan belirleniyor.
 - **24 Aralık 2026 · Beta v573** — Samsung ve Fitbit'te Vital Enerji halkası, kartı ve ekranı açıldı; yaklaşık değer uyanık süre, antrenman ve kestirmeyle gün içinde değişiyor. Raporlar'daki "0/100" hatası düzeldi.
 - **24 Aralık 2026 · Beta v572 (Edge kısmı yayımlanmadı)** — Samsung ve Fitbit'te gündüz uykusu gece uykusundan ayrılıyor, Uyku ekranında yaklaşık sabah enerjisi yazıyor.
