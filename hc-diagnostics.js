@@ -14,7 +14,6 @@
     ["resting_hr", "Dinlenik nabız", "core", null],
     ["steps", "Adım", "core", null],
     ["exercise", "Antrenman", "core", null],
-    ["exercise_routes", "Antrenman rotaları", "opt", null],
     ["hrv", "HRV", "watch", "hrv"],
     ["spo2", "SpO₂", "watch", "spo2"],
     ["respiration", "Solunum", "watch", "respiration"],
@@ -24,6 +23,8 @@
     ["weight", "Kilo", "opt", null],
     ["body_fat", "Yağ oranı", "opt", null],
     ["menstruation", "Regl", "opt", null],
+    // Rota izni istek penceresinden verilemez. Sonda durur ki öncelik kartı öteki eksik izinlerin önünü kesmesin.
+    ["exercise_routes", "Antrenman rotaları", "opt", null],
   ];
   const AUTO_MS = 12 * 3600 * 1000;
   const _pending = new Map();
@@ -159,6 +160,8 @@
         } catch (_) {}
       }
       renderSummary();
+      // İzin verilip dönülünce açık duran kontrol penceresi de yenilenir; düğme sıradaki eksik türe geçer.
+      if (document.querySelector("#ecg-sheet.open .hcd-list")) C().openSheet?.(`${sheetHead()}${resultHtml(diag)}`);
       return diag;
     })();
     try {
@@ -294,7 +297,7 @@
       first?.state==="nodata" ? ["settings","Health Connect ayarları"] : ["rerun","Tekrar kontrol et"];
     const priority = first ? `<div class="fm-card" data-hc-priority>
       <b>${esc(first.label)} · ${esc(first.title)}</b><p>${esc(first.hint)}</p>
-      <button type="button" class="btn" data-hcd-act="${next[0]}">${next[1]}</button></div>` : "";
+      <button type="button" class="btn" data-hcd-act="${next[0]}" data-hcd-keys="${esc(first.key)}">${next[1]}</button></div>` : "";
     return `${priority}${sourceSilent(a) ? sourceBlockHtml(settings()) : ""}${head}
       <div class="hcd-list">${rowsHtml(a)}</div>
       <div class="ecg-sheet-note">Son 30 gün, Health Connect'teki kayıtlar · kontrol ${esc(fmtAgo(diag.at))}. Health Connect başka uygulamaların yazma iznini göstermez; "veri yok" görünüyorsa kaynak uygulamanın paylaşımını kontrol et.</div>
@@ -403,13 +406,14 @@
     const rows = missingPerms(keysCsv);
     if (!rows.length) return "";
     const title = `${rows.map((r) => r.label).join(", ")} ${rows.length > 1 ? "izinleri" : "izni"} kapalı`;
+    const keys = esc(rows.map((r) => r.key).join(","));
     return `<div class="quick-actions-list hc-perm-row">
-      <button type="button" class="quick-action-item" data-hcd-act="perm">
+      <button type="button" class="quick-action-item" data-hcd-act="perm" data-hcd-keys="${keys}">
         <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
         <div class="quick-action-body"><strong>${esc(title)}</strong><span>${esc(PERM_WHY[rows[0].key] || "Bu veriyi gösterebilmemiz için")} Health Connect'te aç.</span></div>
         <span class="quick-action-chevron" aria-hidden="true">›</span>
       </button>
-      <button type="button" class="quick-action-item hc-perm-later" data-hcd-act="later" data-hcd-keys="${esc(rows.map((r) => r.key).join(","))}">
+      <button type="button" class="quick-action-item hc-perm-later" data-hcd-act="later" data-hcd-keys="${keys}">
         <div class="quick-action-body"><span>Şimdi değil</span></div>
       </button>
     </div>`;
@@ -452,10 +456,10 @@
     if (act === "open" || act === "rerun") open();
     else if (act === "perm") {
       // v193 — Ölçüm cihazı kullanıcısında yalnız bağlanan türlerin izni istenir.
-      const b = window.VitalArcHealthConnect;
+      const bridge = window.VitalArcHealthConnect;
       const kinds = HC().isHealthConnectUser?.() ? [] : HC().accessoryKinds?.() || [];
-      if (kinds.length && typeof b?.requestPermissionsFor === "function") b.requestPermissionsFor(kinds.join(","));
-      else HC().requestPermissions?.();
+      if (kinds.length && typeof bridge?.requestPermissionsFor === "function") bridge.requestPermissionsFor(kinds.join(","));
+      else HC().requestPermissions?.(b.getAttribute("data-hcd-keys"));
     }
     else if (act === "later") {
       const map = laterMap();

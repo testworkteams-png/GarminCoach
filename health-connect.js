@@ -786,13 +786,22 @@
     return _syncInFlight;
   }
 
-  function requestPermissions() {
+  // Eksik izin satırı yalnız adını yazdığı türleri ister ("sleep" ya da "sleep,menstruation"). Eski APK bunu bilmez;
+  // orada ve henüz hiç izin yokken bütün liste açılır. Rota izni Android'in izin penceresinde çıkmaz, ayarlardan açılır.
+  function requestPermissions(kinds) {
     if (!isNativeAvailable()) {
       toast("Health Connect izin ekranı yalnızca VitalArc Android APK içinde açılabilir.");
       return;
     }
     const st = getStatus();
     if (st.sdk_code === 2) {
+      openSettings();
+      return;
+    }
+    const b = window.VitalArcHealthConnect;
+    const only = kinds && st.granted_count > 0 && typeof b.supportsKindRequest === "function"
+      ? kinds.split(",").filter((k) => k !== "exercise_routes") : null;
+    if (only && !only.length) {
       openSettings();
       return;
     }
@@ -803,7 +812,8 @@
     }
     try {
       _permBefore = { granted: Number(st.granted_count || 0), total: Number(st.total_permissions || 0) };
-      window.VitalArcHealthConnect.requestPermissions();
+      if (only) b.requestPermissionsFor(`only,${only.join(",")}`);
+      else b.requestPermissions();
     } catch (e) {
       _permBefore = null;
       renderConnectionCard();

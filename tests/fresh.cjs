@@ -1960,6 +1960,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
     await require("./fresh-sleep.cjs")(page,owner);
     await require("./fresh-energy.cjs")(page,owner);
     await require("./fresh-goal.cjs")(page,owner);
+    await require("./fresh-permission.cjs")(page,owner);
     await require("./fresh-reports.cjs")(page,owner);
     await require("./fresh-annual.cjs")(page,owner);
     await require("./fresh-cardio.cjs")(page,owner);

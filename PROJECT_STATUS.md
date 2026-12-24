@@ -10,6 +10,15 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Dalda v578 (25 Aralık; `claude/stoic-lalande-42dee9`, `staging`'e birleştirilmedi) · Eksik izin satırı yalnız o türün iznini istiyor** — web ve Android birlikte. Yeni Android sürümü çıkana kadar izin ekranı üyelerde aynı kalır. SQL ve Edge gerekmez. Sürüm numarası birleştirirken yeniden verilir.
+  - **Sorun:** Samsung ve Fitbit'te "Uyku izni kapalı" satırı, kurulum kartı ve bağlantı kontrolündeki öncelik kartı, kapalı olan bütün türlerin listesini açıyordu. Aranan tür ekrana sığmıyordu.
+  - **Kural:** satır ve kart türlerini `VitalArcHC.requestPermissions("sleep,menstruation")` ile iletir, Android `requestPermissionsFor("only,…")` ile yalnız onları sorar. Arka plan ve geçmiş izni eklenmez, onlar ayrı istenir. `supportsKindRequest()` köprüsü yoksa (eski APK) ya da henüz hiç izin verilmediyse bugünkü tam liste açılır. Alttaki "İzinleri güncelle", Ayarlar ve ilk kurulum düğmeleri de tam listeyi açar. Garmin ile tansiyon aleti ya da tartı kullananda istek değişmedi.
+  - **Rota:** Android rota iznini istek penceresinde göstermez. Antrenmanla birlikte eksikse yalnız antrenman istenir, tek başına eksikse Health Connect ayarları açılır. Tür listesinde en sondadır, yoksa öncelik kartı rotada takılır, HRV, tansiyon ya da regl iznine geçemezdi.
+  - **Bağlantı kontrolü:** izin verilip dönülünce açık pencere yenilenir, düğme sıradaki eksik türe geçer. Yenilenme eski Android sürümünde de çalışır.
+  - **Yeni tür eklerken:** `hc-diagnostics.js` `TYPES` ile Android'deki `only` listesi birlikte güncellenir, test eksik eşleşmede hata verir.
+  - **Sınandı:** yeni `tests/fresh-permission.cjs`, düzeltmeden önceki kodda ve 16 bozma denemesinin hepsinde hata verdi. API 34 emülatöründe gerçek izin penceresi: 13 türün her biri yalnız kendi iznini açtı, kurulum kartı yalnız adı yazan türleri sordu. Eski Android kodu ile yeni web birlikteyken üç yerde de tam liste açıldı.
+  - **Bekleyen:** yeni Android sürümü (ayrı onay). Samsung ya da Fitbit kullanan gerçek bir telefonda denenmedi. Emülatördeki Health Connect rota, arka plan, geçmiş ve cilt ısısı izinlerini sunmuyor, bunlar yalnız kod ve testle doğrulandı.
+  - `0a666bc` (`apk-1.0.74-hc-tek-tur-izin`) dalı birleştirilmez, bu kayıt onun yerine geçer.
 - **Yerel v576–v577 (24 Aralık; canlı ve beta v575, henüz gönderilmedi) · Gece antrenman önerilmiyor** — yalnız web. SQL, Edge ve APK gerekmez.
   - **Sorun:** hedef yapılmadıysa plan akşam kısa yürüyüşe iniyor, 22:00'den sonra ve gece yarısından sonra yeniden tam antrenman yazıyordu. Aynı öneri HRV, nabız ve enerji ekranlarında, Antrenman › Özet'te hava satırıyla birlikte çıkıyordu. "Bugünün fırsatı" da gece yürüyüş öneriyordu.
   - **Kural:** `today-steps.js` `trainStep`, `night`. 22:00'den sabah raporu gelene kadar, en geç 06:00'ya kadar "Dinlen · Yeni hedefin sabah hazır olur" yazar. Biraz hareket varsa başlık yapılanı söyler ("5 dk hareket ettin"), v277'nin yarım dairesi ve "Kısmen tamamlandı" yazısı kalır, "Sırada" yazmaz. Bekleyen doz ya da ölçüm öne geçer. Hava satırı ve yürüyüş önerisi gece çıkmaz.
@@ -1587,6 +1596,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **25 Aralık 2026 · Dalda v578** — Samsung ve Fitbit'te eksik bir izne dokununca bütün liste yerine yalnız o türün izni soruluyor. Yeni Android sürümüyle çalışır, eski sürümde bugünkü liste açılır.
 - **24 Aralık 2026 · Yerel v576–v577** — Gece 22:00'den sonra antrenman ve yürüyüş önerilmiyor, plan "Dinlen" yazıyor ve yeni hedefin sabah geleceğini söylüyor. Bugün'deki öteki yazılar da buna uyuyor.
 - **24 Aralık 2026 · `ai-insights-engine` v44** — YZ özeti antrenman ve yatış saati önermiyor, bunları yalnız "Bugünün planı" söylüyor. `main` `9c6f946`, Edge `51656635819`.
 - **24 Aralık 2026 · `garmin-coach-engine` v153** — Gündüz uykusu geceden ayrılıyor, nabız 2 dakikada bir saklanıyor, sabah raporu gece verisi tamamlanınca yazılıyor. `main` `9c6f946`, Edge `51653579516`.

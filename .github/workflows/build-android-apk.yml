@@ -3475,6 +3475,31 @@ jobs:
                       }
                       return true
                   }
+                  // Eksik izin satırı ("only,sleep"): yalnız adı geçen türler istenir. Arka plan ve geçmiş izni eklenmez, onlar ayrı istenir.
+                  if (kinds.contains("only")) {
+                      val only = listOf(
+                          "sleep" to SleepSessionRecord::class,
+                          "heart_rate" to HeartRateRecord::class,
+                          "resting_hr" to RestingHeartRateRecord::class,
+                          "hrv" to HeartRateVariabilityRmssdRecord::class,
+                          "steps" to StepsRecord::class,
+                          "exercise" to ExerciseSessionRecord::class,
+                          "spo2" to OxygenSaturationRecord::class,
+                          "respiration" to RespiratoryRateRecord::class,
+                          "vo2max" to Vo2MaxRecord::class,
+                          "skin_temp" to SkinTemperatureRecord::class,
+                          "weight" to WeightRecord::class,
+                          "body_fat" to BodyFatRecord::class,
+                          "blood_pressure" to BloodPressureRecord::class,
+                          "menstruation" to MenstruationPeriodRecord::class
+                      ).filter { kinds.contains(it.first) }.map { HealthPermission.getReadPermission(it.second) }.toSet()
+                      return try {
+                          if (only.isNotEmpty()) launcher.launch(only)
+                          only.isNotEmpty()
+                      } catch (_: Throwable) {
+                          false
+                      }
+                  }
                   val perms = mutableSetOf<String>()
                   if (kinds.contains("blood_pressure")) {
                       perms.add(HealthPermission.getReadPermission(BloodPressureRecord::class))
@@ -5634,6 +5659,12 @@ jobs:
                   // v1.0.60 — Web, requestPermissionsFor("background") desteğini buradan anlar (eski APK'da HC ayarları açılır).
                   @JavascriptInterface
                   public boolean supportsBackgroundRequest() {
+                      return true;
+                  }
+
+                  // Web, requestPermissionsFor("only,sleep") desteğini buradan anlar (eski APK'da bütün izin listesi açılır).
+                  @JavascriptInterface
+                  public boolean supportsKindRequest() {
                       return true;
                   }
 

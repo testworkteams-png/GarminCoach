@@ -617,6 +617,7 @@
         const names = missingPerms.map((r) => r.label).join(", ");
         items.push({
           key: "hc_perm",
+          keys: missingPerms.map((r) => r.key).join(","),
           done: false,
           lbl: `Eksik Health Connect izni (${names})`,
           why: "Dokun, açılan Health Connect ekranında bu türleri aç",
@@ -638,7 +639,7 @@
     }
     return items;
   }
-  function runSetup(key) {
+  function runSetup(key, keys) {
     const hcB = window.VitalArcHealthConnect;
     if (key === "source") {
       const app = window.VitalArcHcDiag?.sourceApp?.(_lastSettings || settingsNow());
@@ -646,7 +647,7 @@
       else window.VitalArcHcDiag?.open?.();
     } else if (key === "hc_perm") {
       // v397 — Ara pencere yok: doğrudan Health Connect izin ekranı açılır.
-      if (window.VitalArcHC?.requestPermissions) window.VitalArcHC.requestPermissions();
+      if (window.VitalArcHC?.requestPermissions) window.VitalArcHC.requestPermissions(keys);
       else window.VitalArcHcDiag?.open?.();
     } else if (key === "bg") {
       if (window.VitalArcHC?.requestBackgroundAccess) window.VitalArcHC.requestBackgroundAccess();
@@ -706,7 +707,7 @@
               <span class="va-prof-txt"><strong>${esc(i.lbl)}</strong><span>${esc(i.why)}</span></span>
               <span class="va-prof-go" aria-hidden="true">Ekle →</span>
             </button>`
-              : `<button type="button" class="va-prof-item" data-ob-setup="${esc(i.key)}">
+              : `<button type="button" class="va-prof-item" data-ob-setup="${esc(i.key)}" data-ob-keys="${esc(i.keys || "")}">
               <span class="va-prof-txt"><strong>${esc(i.lbl)}</strong><span>${esc(i.why)}</span></span>
               <span class="va-prof-go" aria-hidden="true">Aç →</span>
             </button>`
@@ -775,7 +776,7 @@
     if (t.hasAttribute("data-ob-gate-close")) return close();
     if (t.hasAttribute("data-ob-gate-survey")) return open();
     if (t.hasAttribute("data-ob-profile-field")) return goProfileField(t.getAttribute("data-ob-profile-field"));
-    if (t.hasAttribute("data-ob-setup")) return runSetup(t.getAttribute("data-ob-setup"));
+    if (t.hasAttribute("data-ob-setup")) return runSetup(t.getAttribute("data-ob-setup"), t.getAttribute("data-ob-keys"));
     if (t.hasAttribute("data-ob-fb-rate")) {
       const r = Number(t.getAttribute("data-ob-fb-rate"));
       const prevComment = document.getElementById("va-fb-comment")?.value || "";
