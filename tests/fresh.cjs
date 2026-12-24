@@ -89,41 +89,43 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         rhr:[52,57,54,66,58,55,61][i%7],hrv_nightly_avg:i===3?null:[78,67,73,48,62,68,59][i%7]
       }));
       document.querySelector('[data-vital="hr"]').click();
-      document.querySelector('#fm-metric [data-day="2"]').click();
-      document.querySelector('#fm-metric [data-graph]').click();
+      const slider = document.querySelector("#measure-chart input");
+      slider.value = "2";
+      slider.dispatchEvent(new Event("input"));
     });
-    const pulse = page.locator(".fm-pulse");
-    assert.equal(await pulse.locator("input").first().inputValue(),"2");
-    assert.equal(await pulse.locator(".fp-read strong").first().textContent(),"58 bpm");
-    assert.equal(await pulse.locator("svg rect").count(),2);
-    await pulse.locator("[data-compare]").click();
-    const plot = await pulse.locator(".fp-chart").last().boundingBox();
+    const pulse = page.locator("#measure-detail");
+    assert.equal(await pulse.locator("#measure-value").textContent(),"58 bpm");
+    await pulse.locator('[data-measure-row="pair"]').click();
+    assert.equal(await pulse.locator(".mp-band").count(),2);
+    const plot = await pulse.locator("#measure-pair input").boundingBox();
     await page.mouse.move(plot.x + plot.width*2.5/7,plot.y+30);
     await page.mouse.down();
     await page.mouse.move(plot.x+plot.width/2,plot.y+30,{steps:5});
     await page.mouse.up();
-    assert.deepEqual(await pulse.locator(".fp-read strong").allTextContents(),["66 bpm","Veri yok"]);
+    assert.deepEqual(await pulse.locator("#measure-value, #measure-pair .mp-head span").allTextContents(),["66 bpm","—"]);
+    assert.deepEqual(await pulse.locator(".mp-plot input").evaluateAll(list=>list.map(el=>el.value)),["3","3"]);
     await page.keyboard.press("Escape");
-    assert.equal(await page.locator('#fm-metric [aria-pressed="true"]').getAttribute("data-day"),"3");
-    await page.keyboard.press("Escape");
-    await page.locator("#fm-metric").waitFor({state:"hidden"});
-    // Önceki pencerenin close işleyicisi içeriği temizlemeden HRV grafiğini açma.
-    await page.locator("#fm-metric [data-graph]").waitFor({state:"detached"});
+    await pulse.waitFor({state:"hidden"});
+    assert.equal(await page.locator("dialog[open]").count(),0);
     await page.emulateMedia({reducedMotion:"no-preference"});
-    await page.evaluate(()=>{
+    await page.evaluate(async ()=>{
       state.biometrics = state.biometrics.slice(0,7);
       state.settings.home_layout.ufuk_vitals = ["sleep","hrv","hr","today_live"];
       renderDashboard();
-      document.querySelector('[data-vital="hrv"]').click();
-      document.querySelector('#fm-metric [data-graph]').click();
-      const animations = document.querySelector(".fm-pulse").getAnimations();
-      if (!animations.length) throw Error("Ölçüm genişlemesi");
+      const sheet = document.getElementById("measure-detail"), tile = document.querySelector('[data-vital="hrv"]');
+      tile.scrollIntoView({block:"center"});
+      tile.click();
+      await Promise.resolve();
+      if (sheet.dataset.vaOrigin !== "1" || !sheet.getAnimations().length) throw Error("Ölçüm genişlemesi");
     });
-    assert.equal(await pulse.locator(".fp-read strong").first().textContent(),"78 ms");
-    assert.equal(await pulse.locator("svg rect").count(),0);
-    await pulse.locator("[data-summary]").click();
+    assert.equal(await pulse.locator("#measure-value").textContent(),"78 ms");
+    await pulse.locator(".mp-back").click();
     await page.evaluate(()=>{
-      document.querySelector("#fm-metric").close();
+      // Kişisel aralık için yeterli kayıt yoksa bant çizilmez.
+      document.querySelector('[data-vital="hr"]').click();
+      const chart = document.getElementById("measure-chart");
+      if (chart.querySelector(".mp-band") || chart.querySelectorAll(".mp-grid b").length !== 7) throw Error("Yetersiz kayıtta kişisel aralık");
+      document.getElementById("measure-detail").close();
       state.biometrics=window.testPulseRows;
       delete window.testPulseRows;
       delete state.settings.home_layout.ufuk_vitals;
@@ -283,8 +285,8 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       document.getElementById("fresh-week").click();
       check(sleep.offsetWidth, "hazırlıktan uykuya erişim");
       sleep.click();
-      const dialog = document.getElementById("fh-detail");
-      check(dialog.open, "uyku ayrıntısı");
+      const dialog = document.getElementById("measure-detail");
+      check(dialog.open && dialog.dataset.key==="sleep" && !document.getElementById("fresh-week-detail").open && document.getElementById("measure-from").textContent==="Bugün", "uyku ayrıntısı");
       dialog.close();
       VitalArcFresh.week(rows.slice(1));
       check(sleep.hidden && !sleep.textContent, "eski ölçüm temizlendi");
@@ -413,8 +415,10 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           fits("uyku satırı",sleep);
           if (!sleep.querySelector(".fresh-line")) throw Error("Ufuk · uyku grafiği");
           sleep.click();
-          fits("uyku ayrıntısı",q("#fh-detail"));
-          fits("son yedi gece",q("#fh-detail .ufuk-nights"));
+          fits("uyku ayrıntısı",q("#measure-detail"));
+          if (q("#measure-from").textContent!=="Sağlık") throw Error("Ufuk · Sağlık dönüş adı");
+          q('#measure-period [data-period="7"]').click();
+          fits("son yedi gece",q("#measure-chart"));
           const night = (day,start,end,hours)=>({log_date:day,sleep_seconds:hours*3600,
             raw_payload:{telemetry_extra:{sleep_insights:{sleep_start_gmt:start,sleep_end_gmt:end}}}});
           state.biometrics = [
@@ -423,7 +427,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
             night("2024-12-25",null,null,6)
           ];
           VitalArcHealthDetail.open("sleep","2025-01-04");
-          q('[data-fh="tab:3"]').click();
+          q('[data-measure-row="rhythm"]').click();
           fits("ritim",q("#fh-detail"));
           const rhythm = q("#fh-detail").innerText;
           for (const value of ["7 sa 30 dk","00:00","07:30","Hafta sonu · 1 gece","Hafta içi · 1 gece"])
@@ -433,8 +437,8 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
             throw Error("Ufuk eksik saat");
           state.biometrics = savedRows;
           q("#fh-detail").close();
+          q("#measure-detail").close();
           VitalArcHealthDetail.open("bp");
-          q('[data-fh="plan"]').click();
           q('[data-bpdoc-act="open-start"]').click();
           fits("plan saatleri",q(".bpdoc-times"));
           q('[data-bpdoc-act="start"]').click();
@@ -748,11 +752,13 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
       try {
         VitalArcHealthDetail.open("body");
         check(document.querySelector("#fh-detail .fh-body-grid") && document.querySelector("#fh-detail .fh-mass-bar") && document.querySelector('#fh-detail [data-fh="addScale"]'), "Vücut analizi r6 düzeni");
-        VitalArcHealthDetail.open("bb");
-        check(document.querySelectorAll("#fh-detail .fh-battery i").length === 20 && document.querySelectorAll("#fh-detail .fh-week-strip button").length === 7, "Vital Enerji r30 düzeni");
-        click('#fh-detail .fh-week-strip button');
-        check(document.querySelector("#fh-detail").open, "Vital Enerji 7 gün seçimi");
         document.querySelector("#fh-detail").close();
+        VitalArcHealthDetail.open("bb");
+        const sheet = document.querySelector("#measure-detail");
+        check(sheet.open && sheet.dataset.key === "bb" && !document.querySelector("#fh-detail").open, "Vital Enerji ayrıntısı");
+        click('#measure-period [data-period="7"]');
+        check(document.querySelector('#measure-period [aria-pressed="true"]').dataset.period === "7" && document.querySelector("#measure-chart").offsetWidth, "Vital Enerji 7 gün seçimi");
+        sheet.close();
       } finally {
         GarminBodyScale.getRecords = origGetRecords;
       }
@@ -1491,7 +1497,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
             sleep_seconds: i % 2 === 0 ? 27600 : 24000,
             rhr: i % 2 === 0 ? 55 : 59,
             stress_avg: i < 2 ? 22 : i < 4 ? 34 : 52,
-            raw_payload: i === 0 ? { telemetry_extra: { rest_stress_sec: 12000, low_stress_sec: 5000, medium_stress_sec: 2000, high_stress_sec: 1000 } } : {}
+            raw_payload: i === 0 ? { telemetry_extra: { stress_breakdown: { rest_pct: 60, low_pct: 25, med_pct: 10, high_pct: 5 } } } : {}
           }));
           state.biometrics = stressRows;
           state.activities = [
@@ -1500,9 +1506,9 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
             { activity_id: "c3", start_time_local: shiftIsoDate(base, -5) + " 08:00:00", activity_type: "walking", duration_seconds: 1800 },
           ];
           window.VitalArcHealthDetail.open("stress", base);
-          const sCard = document.querySelector("#fh-detail .ufuk-stress-card");
-          check(sCard && sCard.querySelector(".ufuk-stress-bar") && sCard.textContent.includes("Gün içi dağılım"), "v434 F306 stres dağılımı");
-          document.getElementById("fh-detail").close();
+          const sCard = document.querySelector('#measure-lab [data-measure="stress"]');
+          check(!sCard.hidden && sCard.querySelector("#stress-breakdown-bar").childElementCount && sCard.textContent.includes("Gün içi dağılım"), "v434 F306 stres dağılımı");
+          document.getElementById("measure-detail").close();
           window.openProfileTab("weekly");
           window.VitalArcSport.report("daily");
           const evCard = document.querySelector('#rep-summary [data-ufuk-prop="113"]');
@@ -1513,7 +1519,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           check(document.querySelectorAll("#fr-days button").length === 7, "v435 F305 7 gün çipi");
         } finally {
           state.activities = savedActs;
-          if (document.getElementById("fh-detail").open) document.getElementById("fh-detail").close();
+          if (document.getElementById("measure-detail").open) document.getElementById("measure-detail").close();
         }
         // v436 · Horizon Bugün: tekrarsız Ölçümlerim varsayılanı ve ayrı tıklanabilir 3 halka
         const savedLayout436 = state.settings.home_layout ?? null;
@@ -1548,13 +1554,13 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
 
           // Ayrı tıklama hedefleri
           const wkDlg = document.getElementById("fresh-week-detail");
-          const fhDlg = document.getElementById("fh-detail");
+          const msDlg = document.getElementById("measure-detail"), msTitle = document.getElementById("measure-title");
           document.querySelector('#fresh-week [data-ufuk-ring="sleep"]').click();
-          check(fhDlg.open && !wkDlg.open && fhDlg.querySelector("#fh-title")?.textContent.includes("Uyku"), "v436 uyku halkası detay açar");
-          fhDlg.close();
+          check(msDlg.open && !wkDlg.open && msTitle.textContent.includes("Uyku"), "v436 uyku halkası detay açar");
+          msDlg.close();
           document.querySelector('#fresh-week [data-ufuk-ring="bb"]').click();
-          check(fhDlg.open && !wkDlg.open && fhDlg.querySelector("#fh-title")?.textContent.includes("Vital Enerji"), "v436 enerji halkası detay açar");
-          fhDlg.close();
+          check(msDlg.open && !wkDlg.open && msTitle.textContent.includes("Vital Enerji"), "v436 enerji halkası detay açar");
+          msDlg.close();
           document.querySelector('#fresh-week [data-ufuk-ring="readiness"]').click();
           check(wkDlg.open, "v436 hazırlık halkası haftalık detayı açar");
           wkDlg.close();
@@ -1604,7 +1610,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         } finally {
           sb.from = savedFrom436;
           state.settings.home_layout = savedLayout436;
-          if (document.getElementById("fh-detail").open) document.getElementById("fh-detail").close();
+          if (document.getElementById("measure-detail").open) document.getElementById("measure-detail").close();
           if (document.getElementById("fresh-week-detail").open) document.getElementById("fresh-week-detail").close();
         }
         // v437 · Horizon Bağışıklık Radarı ve Yürüyüş & Hava (Alternatif A: Bevel + komoot)
@@ -1685,7 +1691,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           check(rootStyle.getPropertyValue("--ufuk-ease-drawer").includes("0.32"), "v439 drawer easing token tanımlı");
           check(!document.getElementById("fresh-graphs") && !document.getElementById("lab-carousel-track"), "Eski grafik penceresi kaldırıldı");
           const fhDlg = document.getElementById("fh-detail");
-          window.VitalArcHealthDetail?.open?.("sleep");
+          window.VitalArcHealthDetail?.open?.("findings");
           check(fhDlg.open, "v439 dialog reduced-motion modunda açıldı");
           check(getComputedStyle(fhDlg, "::before").height === "4px", "v439 dialog ::before tutamaç Horizon'da görünür");
           check(parseFloat(getComputedStyle(fhDlg).transitionDuration) <= 0.01, "v439 reduced-motion transitionDuration <= 0.01s");

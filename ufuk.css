@@ -1301,8 +1301,6 @@ html[data-ufuk] #fresh-values .readiness-part b, html[data-ufuk] #rep-summary .f
 }
 html[data-ufuk] #rep-summary .fm-card:first-child { background: var(--sea-mint); }
 html[data-ufuk] #rep-summary .fs-ready { display: flex; align-items: center; gap: 12px; font: var(--ufuk-title); }
-html[data-ufuk] #fh-detail .ufuk-nights { font: var(--ufuk-note); color: var(--sea-muted); text-align: right; }
-html[data-ufuk] #fh-detail .ufuk-nights svg { width: 100%; height: 52px; display: block; margin: 10px 0 4px; color: var(--sea-blue); }
 html[data-ufuk] #fh-detail .fh-tabs:not(:empty) { padding: 4px; gap: 2px; border-radius: 16px; background: var(--sea-card); }
 html[data-ufuk] #fh-detail .fh-tabs button { min-height: 44px; border-radius: 12px; }
 html[data-ufuk] :is(#notif-drawer,#alerts-drawer) .notif-item { padding: 12px; border: 0; border-radius: 16px; margin-block: 8px; }
@@ -2767,41 +2765,7 @@ html[data-family="fresh"][data-ufuk] .ufuk-share-opts .ch-consent {
 html[data-family="fresh"][data-ufuk] .ufuk-share-opts .ch-consent + .ch-consent {
   border-top: 1px solid var(--sea-line);
 }
-/* Horizon (D) — Faz C: F306 stres dağılımı, F301 bağışıklık radarı, F311 döngü ve F113 çapraz bulgu */
-html[data-family="fresh"][data-ufuk] #fh-detail .ufuk-stress-card {
-  display: grid; gap: 10px; background: var(--sea-card); border: 1px solid var(--sea-line);
-  border-radius: 18px; padding: 14px;
-}
-html[data-family="fresh"][data-ufuk] .ufuk-stress-head {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-}
-html[data-family="fresh"][data-ufuk] .ufuk-stress-head strong {
-  font: var(--ufuk-label); color: var(--sea-ink);
-}
-html[data-family="fresh"][data-ufuk] .ufuk-stress-head span {
-  font: var(--ufuk-note); font-size: 12px; color: var(--sea-muted);
-}
-html[data-family="fresh"][data-ufuk] .ufuk-stress-bar {
-  display: flex; gap: 3px; height: 12px; border-radius: 999px; overflow: hidden; background: var(--sea-bg);
-}
-html[data-family="fresh"][data-ufuk] .ufuk-stress-bar i { display: block; height: 100%; border-radius: 3px; min-width: 4px; }
-html[data-family="fresh"][data-ufuk] .ufuk-stress-bar .is-rest,
-html[data-family="fresh"][data-ufuk] .ufuk-stress-legend .is-rest i { background: var(--sea-accent); }
-html[data-family="fresh"][data-ufuk] .ufuk-stress-bar .is-low,
-html[data-family="fresh"][data-ufuk] .ufuk-stress-legend .is-low i { background: var(--sea-blue); }
-html[data-family="fresh"][data-ufuk] .ufuk-stress-bar .is-mid,
-html[data-family="fresh"][data-ufuk] .ufuk-stress-legend .is-mid i { background: var(--ufuk-energy); }
-html[data-family="fresh"][data-ufuk] .ufuk-stress-bar .is-high,
-html[data-family="fresh"][data-ufuk] .ufuk-stress-legend .is-high i { background: var(--ufuk-heart); }
-html[data-family="fresh"][data-ufuk] .ufuk-stress-legend {
-  display: flex; flex-wrap: wrap; gap: 6px 12px; font: var(--ufuk-note); font-size: 11.5px; color: var(--sea-muted);
-}
-html[data-family="fresh"][data-ufuk] .ufuk-stress-legend span {
-  display: inline-flex; align-items: center; gap: 5px;
-}
-html[data-family="fresh"][data-ufuk] .ufuk-stress-legend i {
-  width: 7px; height: 7px; border-radius: 999px; flex: none;
-}
+/* Horizon (D) — Faz C: F301 bağışıklık radarı, F311 döngü ve F113 çapraz bulgu */
 html[data-family="fresh"][data-ufuk] #tab-dashboard #immunity-radar-card {
   border: 1px solid var(--sea-line); border-radius: 20px; background: var(--sea-card); box-shadow: none;
 }
@@ -3181,7 +3145,7 @@ html[data-family="fresh"][data-ufuk] [data-swiping="1"] {
 }
 
 /* 3. Native <dialog> pencereleri — iOS sheet / modal eğrisi + @starting-style */
-html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail, #measure-detail, #fm-metric) {
+html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail, #measure-detail) {
   opacity: 0;
   transform: translateY(12px) scale(0.96);
   transition:
@@ -3190,18 +3154,18 @@ html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fres
     overlay 240ms allow-discrete,
     display 240ms allow-discrete;
 }
-html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail, #measure-detail, #fm-metric)[open] {
+html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail, #measure-detail)[open] {
   opacity: 1;
   transform: translateY(0) scale(1);
 }
 @starting-style {
-  html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail, #measure-detail, #fm-metric)[open] {
+  html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail, #measure-detail)[open] {
     opacity: 0;
     transform: translateY(12px) scale(0.96);
   }
 }
 
-html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail, #measure-detail, #fm-metric)::backdrop {
+html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail, #measure-detail)::backdrop {
   background: rgba(7, 20, 29, 0);
   -webkit-backdrop-filter: blur(0px);
   backdrop-filter: blur(0px);
@@ -3213,14 +3177,14 @@ html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fres
     overlay 220ms allow-discrete,
     display 220ms allow-discrete;
 }
-html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail, #measure-detail, #fm-metric)[open]::backdrop {
+html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail, #measure-detail)[open]::backdrop {
   background: rgba(7, 20, 29, 0.52);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   opacity: 1;
 }
 @starting-style {
-  html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail, #measure-detail, #fm-metric)[open]::backdrop {
+  html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail, #measure-detail)[open]::backdrop {
     background: rgba(7, 20, 29, 0);
     -webkit-backdrop-filter: blur(0px);
     backdrop-filter: blur(0px);
@@ -3255,28 +3219,10 @@ html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fres
       opacity: 0;
     }
   }
-  html[data-family="fresh"][data-ufuk] #fm-metric {
-    transform: translateY(28px) scale(0.985);
-    transition:
-      opacity 220ms var(--ufuk-ease-out),
-      transform 260ms var(--ufuk-ease-drawer),
-      overlay 260ms allow-discrete,
-      display 260ms allow-discrete;
-  }
-  html[data-family="fresh"][data-ufuk] #fm-metric[open] {
-    transform: translateY(0) scale(1);
-    opacity: 1;
-  }
-  @starting-style {
-    html[data-family="fresh"][data-ufuk] #fm-metric[open] {
-      transform: translateY(28px) scale(0.985);
-      opacity: 0;
-    }
-  }
 }
 
 /* v481 — Kart → ayrıntı → geri: pencere açıldığı karta küçülerek kapanır (--va-exit app.js setupCardOrigin), kart kısa vurgu alır. */
-html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail, #measure-detail, #fm-metric)[data-va-origin]:not([open]) {
+html[data-family="fresh"][data-ufuk] :is(#fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail, #measure-detail)[data-va-origin]:not([open]) {
   transform: var(--va-exit);
   opacity: 0;
 }
@@ -3653,7 +3599,7 @@ html[data-family="fresh"][data-ufuk] .ufuk-vm-locked-row {
 /* 7. Hareketi azalt tam uyumu */
 @media (prefers-reduced-motion: reduce) {
   html[data-family="fresh"][data-ufuk] :is(
-    #fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail, #measure-detail, #fm-metric,
+    #fs-dialog, #fh-detail, #fr-list, #fresh-week-detail, #cardio-detail, #measure-detail,
     .bottom-sheet-backdrop, .bottom-sheet, #hle-overlay, .hle-panel,
     .modal-backdrop, .modal-card,
     #profile-menu-panel, #notif-drawer, #alerts-drawer,

@@ -274,23 +274,6 @@ html[data-family="fresh"] :is(#quick-add-sheet .bottom-sheet,#ecg-sheet-card,#bi
 }
 html[data-family="fresh"] #tab-archive .ar-detail { background: var(--sea-mint); border-radius: 14px; }
 html[data-family="fresh"] #tab-archive .ar-row.is-open { color: var(--sea-accent); }
-#fm-metric {
-  background: var(--sea-bg); color: var(--sea-ink); width: min(100%,560px); height: 100dvh;
-  max-height: 100dvh; max-width: 100%; border: 0; padding: max(22px,env(safe-area-inset-top)) 16px;
-}
-body:has(#fm-metric[open]) { overflow: hidden; }
-.fm-pulse { font-family: "IBM Plex Sans", sans-serif; padding-bottom: max(16px,env(safe-area-inset-bottom)); }
-.fm-pulse header, .fp-read, .fp-stats { display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; }
-.fm-pulse .btn { min-height:44px; color:var(--sea-accent); background:var(--sea-card); border:1px solid var(--sea-line); border-radius:18px; }
-.fm-pulse h2 { margin:20px 0 0; font:600 1.8rem/1.2 "IBM Plex Sans",sans-serif; }
-.fm-pulse p { margin:10px 0 16px; font-size:.84rem; line-height:1.5; color:var(--sea-muted); }
-.fm-pulse [data-plot] { --pulse:var(--sea-accent); font-variant-numeric:tabular-nums; }
-.fm-pulse [data-plot="hr"] { --pulse:var(--ufuk-heart,var(--sea-blue)); }
-.fm-pulse [data-plot="sleep"] {
-  --pulse:var(--sea-blue); --phase0:var(--sl-deep); --phase1:var(--sl-light); --phase2:var(--sl-rem); --phase3:var(--sl-rest);
-}
-.fm-pulse [data-plot="stress"] { --pulse:var(--ufuk-energy,var(--sea-blue)); }
-.fm-pulse :is([data-plot="bp"],[data-plot="resp"],[data-plot="ecg"]) { --pulse:var(--sea-blue); }
 /* v477 — Ölçüm ekranı filigranı: ölçüme özgü soluk dalga izi + ölçüm renginde üst ışıma (dekoratif, tıklamayı engellemez). */
 .fm-pulse { position:relative; isolation:isolate; --wm:var(--sea-accent); }
 :is(#measure-detail,#cardio-detail) { --wm:var(--sea-accent); }
@@ -320,11 +303,6 @@ html[data-theme="weather_sunny"] .fm-pulse::before { background:radial-gradient(
 html[data-theme="weather_sunny"] :is(#measure-detail:is([data-view="hr"],[data-view="hrv"],[data-view="sleep"],[data-view="bb"],[data-view="stress"],[data-view="resp_spo2"],[data-view="move"]) .measure-head,#cardio-detail[data-view] .cardio-head)::after { opacity:.1; }
 html[data-theme="weather_sunny"] :is(#measure-detail:is([data-view="hr"],[data-view="hrv"],[data-view="sleep"],[data-view="bb"],[data-view="stress"],[data-view="resp_spo2"],[data-view="move"]) .measure-head,#cardio-detail[data-view] .cardio-head)::before { background:linear-gradient(color-mix(in srgb,var(--wm) 10%,transparent),transparent); }
 @media (prefers-reduced-transparency: reduce) { .fm-pulse::before, .fm-pulse::after, :is(#measure-detail:is([data-view="hr"],[data-view="hrv"],[data-view="sleep"],[data-view="bb"],[data-view="stress"],[data-view="resp_spo2"],[data-view="move"]) .measure-head,#cardio-detail[data-view] .cardio-head)::before, :is(#measure-detail:is([data-view="hr"],[data-view="hrv"],[data-view="sleep"],[data-view="bb"],[data-view="stress"],[data-view="resp_spo2"],[data-view="move"]) .measure-head,#cardio-detail[data-view] .cardio-head)::after { content:none; } }
-.fp-phases { display:flex; gap:6px 12px; flex-wrap:wrap; }
-.fp-phases b::before { content:""; display:inline-block; width:10px; height:10px; margin-right:5px; border-radius:3px; background:var(--phase0); }
-.fp-phases b:nth-child(2)::before { background:var(--phase1); }
-.fp-phases b:nth-child(3)::before { background:var(--phase2); }
-.fp-phases b:nth-child(4)::before { background:var(--phase3); }
 .fp-night { white-space:normal; background:var(--sea-card); border-radius:18px; padding:14px; margin-bottom:12px; }
 .fp-night-read { color:var(--sea-accent); margin:3px 0 10px; font-variant-numeric:tabular-nums; }
 .fp-night-chart { display:grid; grid-template-columns:auto minmax(0,1fr); gap:10px; font-size:.78rem; color:var(--sea-muted); }
@@ -337,52 +315,13 @@ html[data-theme="weather_sunny"] :is(#measure-detail:is([data-view="hr"],[data-v
 .fp-night-track input::-webkit-slider-thumb { appearance:none; width:1px; height:100%; }
 .fp-night-track:has(input:focus-visible) { outline:2px solid var(--sea-accent); }
 .fp-time { display:flex; justify-content:space-between; padding-top:6px; font-size:.73rem; }
-.fp-detail:not(:empty) { margin:12px 0; font-size:.88rem; line-height:1.6; white-space:pre-line; overflow-wrap:anywhere; }
-.fm-pulse.paired .fp-detail, .fp-detail:empty { display:none; }
-.fp-detail .btn { width:100%; margin-bottom:6px; white-space:normal; }
-.fm-pulse:has([data-plot="today_live"]:not([hidden])) .fp-chart { margin-right:50px; }
-.fm-pulse [data-plot="bp"] strong { font-size:1.38rem; }
-.fm-pulse [data-plot]:not([data-plot="sleep"]) p::before { content:""; display:inline-block; background:var(--pulse); width:14px; height:9px; margin-right:6px; border-radius:3px; }
-.fp-read { color:var(--sea-muted); font-size:.85rem; }
-.fp-read small { font-size:inherit; }
-.fp-read strong { display:block; color:var(--pulse); font-size:2rem; }
-.fp-read b { display:block; color:var(--sea-ink); text-align:right; font-size:1.08rem; }
-.fp-chart { position:relative; margin:24px 40px 0 0; }
-.fp-grid { position:relative; height:clamp(170px,32dvh,300px); display:grid; place-items:center; color:var(--pulse); }
-.fp-grid svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
-.fp-grid span { position:absolute; left:0; width:100%; height:1px; background:var(--sea-line); z-index:0; text-indent:calc(100% + 7px); line-height:1px; color:var(--sea-muted); font-size:.75rem; }
-.fp-grid svg, .fp-grid i { z-index:1; }
-.fp-grid i { position:absolute; width:8px; height:8px; transform:translate(-50%,-50%); border-radius:50%; background:currentColor; }
-.fp-grid i.selected { width:15px; height:15px; border:3px solid currentColor; background:var(--sea-bg); }
-.fp-cursor { position:absolute; inset-block:0; width:2px; background:currentColor; opacity:.55; }
-.fp-days { display:grid; grid-template-columns:repeat(7,1fr); margin-top:14px; text-align:center; color:var(--sea-muted); font-size:.76rem; line-height:30px; }
-.fp-days .selected { border-radius:16px; color:var(--sea-bg); background:var(--pulse); }
-.fp-chart input { z-index:2; position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:ew-resize; appearance:none; touch-action:pan-y; }
-.fp-chart input::-webkit-slider-runnable-track { height:100%; }
-.fp-chart input::-webkit-slider-thumb { appearance:none; width:14.2857%; height:100%; }
-.fp-chart:has(input:focus-visible) { outline:2px solid var(--sea-accent); outline-offset:4px; }
-.fp-stats { background:var(--sea-card); border-radius:16px; padding:16px 12px; color:var(--sea-muted); font-size:.82rem; }
-.fp-stats b { color:var(--sea-ink); }
-.fm-pulse.paired .fp-grid { height:clamp(86px,14dvh,160px); }
-.fm-pulse.paired .fp-stats, .fm-pulse.paired [data-plot] p { display:none; }
-.fm-pulse.paired h3 { border-top:1px solid var(--sea-line); margin:14px 0 4px; padding-top:12px; }
-.fm-pulse.paired strong { font-size:1.4rem; }
 
-#fm-metric::backdrop { background: #07141dcc; }
-#fm-metric > h2 { margin-top: 20px; }
-#fm-metric > strong { font-size: 2rem; }
-.fm-tone { margin-left: 6px; color: var(--sea-muted); }
-.fm-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); margin-block: 24px; }
-.fm-days button { display: grid; align-content: end; justify-items: center; gap: 10px; min-height: 140px; background: transparent; color: inherit; border: 0; border-radius: 16px; padding: 10px 0; }
-.fm-days i { background: var(--sea-blue); width: 10px; border-radius: 8px; }
-.fm-days [aria-pressed=true] { background: var(--sea-mint); color: var(--sea-accent); }
-.fm-days [aria-pressed=true] i { background: currentColor; }
 html[data-family="fresh"] #hh-root .hh-group-card { padding: 0; }
 html[data-family="fresh"] #hh-root .hh-chev { display: none; }
 html[data-family="fresh"] #hh-root .hh-row:last-child:nth-child(odd) { grid-column: 1/-1; flex-direction: row; justify-content: space-between; }
 html[data-family="fresh"] #quick-add-sheet .bottom-sheet { max-height: 93dvh; overflow-y: auto; overscroll-behavior: contain; }
 html[data-family="fresh"] #fm-water button { min-height: 44px; }
-html[data-family="fresh"] :is(#bp-review,#fm-water,#fm-metric) .btn-primary { background: var(--sea-accent); color: var(--sea-bg); }
+html[data-family="fresh"] :is(#bp-review,#fm-water) .btn-primary { background: var(--sea-accent); color: var(--sea-bg); }
 html[data-family="fresh"] #bp-review input:not([type=checkbox]) { background: var(--sea-card); border-color: var(--sea-line); color: var(--sea-ink); }
 html[data-family="fresh"] #fm-archive-source { width: 100%; min-height: 44px; margin-top: 6px; }
 html[data-family="fresh"] #tab-archive label.fm-card { display: block; }
@@ -1229,24 +1168,8 @@ html[data-family="fresh"][data-theme="weather_sunny"] #telemetry-ribbon.telemetr
   text-align: center;
   font-size: .75rem;
 }
-#fh-detail .fh-week-strip button span { color: var(--sea-muted); }
 #fh-detail .fh-week-strip button b { font-size: .9375rem; color: var(--sea-ink); }
 #fh-detail .fh-week-strip button[aria-pressed="true"] b { color: var(--sea-accent); }
-.fh-battery {
-  display: grid;
-  grid-template-columns: repeat(20, minmax(0, 1fr));
-  gap: 3px;
-  margin: 8px 0 10px;
-}
-.fh-battery i {
-  display: block;
-  height: 16px;
-  border-radius: 3px;
-  background: var(--sea-mint);
-}
-.fh-battery i.on {
-  background: var(--sea-accent);
-}
 .bb-day {
   margin-block:12px; text-align:left; white-space:normal; overflow-wrap:anywhere;
   font:400 .9rem/1.45 "IBM Plex Sans",sans-serif; font-variant-numeric:tabular-nums;
@@ -1579,14 +1502,11 @@ html[data-family="fresh"] #biometric-modal form > :last-child { order:2; }
 #fh-detail .fh-calendar button { padding-inline: 0; border: none; font-size: .7rem; }
 #fh-detail .fh-calendar button[aria-pressed="true"] { background: var(--sea-accent); color: var(--sea-bg); }
 #fh-detail .fh-calendar button[aria-pressed="true"] b { color: inherit; }
-#fh-detail .fh-night { background: #213e54; color: #effaff; padding: 16px; font-size: .875rem; }
 #fh-detail .fh-calendar ~ .fh-pair > div:first-child { background: var(--sea-mint); padding: 10px 6px; border-radius: 10px; }
-.fh-night-stats { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 10px 0; }
-.fh-night-stats div, .fs-best, .age-season, .bp-pair section {
+.fs-best, .age-season, .bp-pair section {
   min-width: 0; padding: 12px; border-radius: 16px; background: var(--sea-mint); color: var(--sea-ink); overflow-wrap: anywhere;
 }
-.fh-night strong, .age-season strong, .fs-best > strong { display: block; margin-top: 6px; font-size: 1.65rem; line-height: 1.2; }
-.fh-night-stats strong { display: block; margin-top: 6px; font-size: 1.2rem; }
+.age-season strong, .fs-best > strong { display: block; margin-top: 6px; font-size: 1.65rem; line-height: 1.2; }
 .fs-best { margin: 12px 0; }
 .fs-best > b { display: block; margin-top: 8px; }
 .fs-best > small { color: var(--sea-accent); }
@@ -1805,30 +1725,24 @@ html[data-family="fresh"] .home-vitals-opp-btn span { color: var(--sea-muted); }
 #rep-summary .fs-todo { justify-content: flex-start; color: var(--sea-ink); }
 html[data-family="fresh"] #rep-details :is(#ai-daily-blocks,.card-header:has(#ai-headline)) { display: none; }
 /* v389 — Tansiyon listesi: gün başlığı, hizalı satır (saat | değer + cihaz · nabız | sınıf) */
-#fh-detail .fh-bp-count { margin: 4px 0 0; font-size: .8rem; }
-:is(#fh-detail,#cardio-detail) .fh-bp-day { margin: 16px 0 2px; font-size: .85rem; color: var(--sea-muted); font-weight: 600; }
-:is(#fh-detail,#cardio-detail) .fh-bp-row {
+#cardio-detail .fh-bp-day { margin: 16px 0 2px; font-size: .85rem; color: var(--sea-muted); font-weight: 600; }
+#cardio-detail .fh-bp-row {
   display: grid; grid-template-columns: 3.2em 1fr auto; align-items: center; gap: 10px;
   border-top: 1px solid var(--sea-line); padding: 10px 0; min-height: 44px;
 }
-:is(#fh-detail,#cardio-detail) .fh-bp-row time { font: 500 .9rem "IBM Plex Mono",monospace; color: var(--sea-muted); }
-:is(#fh-detail,#cardio-detail) .fh-bp-row span { display: grid; min-width: 0; }
-:is(#fh-detail,#cardio-detail) .fh-bp-row strong { font: 600 1.15rem/1.3 "IBM Plex Sans",sans-serif; }
-:is(#fh-detail,#cardio-detail) .fh-bp-row small { color: var(--sea-muted); font-size: .78rem; overflow-wrap: anywhere; }
-#fh-detail .fh-bp-cat { font-style: normal; font-size: .78rem; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
-#fh-detail .fh-bp-cat.is-optimal { background: rgba(91,168,125,.14); }
-#fh-detail .fh-bp-cat.is-normal { background: rgba(56,189,248,.12); }
-#fh-detail .fh-bp-cat.is-warn { background: rgba(212,148,58,.15); }
-#fh-detail .fh-bp-cat.is-danger { background: rgba(204,88,76,.16); }
-:is(#fh-detail,#cardio-detail) .fh-bp-cat.is-optimal { color: #5bc08a; }
-:is(#fh-detail,#cardio-detail) .fh-bp-cat.is-normal { color: #5cb8e8; }
-:is(#fh-detail,#cardio-detail) .fh-bp-cat.is-warn { color: #e3a343; }
-:is(#fh-detail,#cardio-detail) .fh-bp-cat.is-danger { color: #e0675b; }
-:is(#fh-detail,#cardio-detail) .fh-bp-cat.is-muted { color: var(--sea-muted); }
-html[data-theme="weather_sunny"] :is(#fh-detail,#cardio-detail) .fh-bp-cat.is-optimal { color: #2f7a52; }
-html[data-theme="weather_sunny"] :is(#fh-detail,#cardio-detail) .fh-bp-cat.is-normal { color: #1f6f99; }
-html[data-theme="weather_sunny"] :is(#fh-detail,#cardio-detail) .fh-bp-cat.is-warn { color: #8a5a10; }
-html[data-theme="weather_sunny"] :is(#fh-detail,#cardio-detail) .fh-bp-cat.is-danger { color: #a22935; }
+#cardio-detail .fh-bp-row time { font: 500 .9rem "IBM Plex Mono",monospace; color: var(--sea-muted); }
+#cardio-detail .fh-bp-row span { display: grid; min-width: 0; }
+#cardio-detail .fh-bp-row strong { font: 600 1.15rem/1.3 "IBM Plex Sans",sans-serif; }
+#cardio-detail .fh-bp-row small { color: var(--sea-muted); font-size: .78rem; overflow-wrap: anywhere; }
+#cardio-detail .fh-bp-cat.is-optimal { color: #5bc08a; }
+#cardio-detail .fh-bp-cat.is-normal { color: #5cb8e8; }
+#cardio-detail .fh-bp-cat.is-warn { color: #e3a343; }
+#cardio-detail .fh-bp-cat.is-danger { color: #e0675b; }
+#cardio-detail .fh-bp-cat.is-muted { color: var(--sea-muted); }
+html[data-theme="weather_sunny"] #cardio-detail .fh-bp-cat.is-optimal { color: #2f7a52; }
+html[data-theme="weather_sunny"] #cardio-detail .fh-bp-cat.is-normal { color: #1f6f99; }
+html[data-theme="weather_sunny"] #cardio-detail .fh-bp-cat.is-warn { color: #8a5a10; }
+html[data-theme="weather_sunny"] #cardio-detail .fh-bp-cat.is-danger { color: #a22935; }
 
 /* v452 — Mücadele: durum rozeti, pist izi/bayrak/lider halkası, gümüş-altın-bronz kürsü, kupa rozeti */
 #ch-root .ch-head-right { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }

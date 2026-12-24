@@ -11,29 +11,27 @@ module.exports = async page => {
     state.biometrics[0].skin_temp_deviation = 0;
     view.open("temp");
     check(dialog.textContent.includes("0 °C"),"Sıfır sapma");
-    for (const k of ["hrv","temp"]) {
-      view.open(k);
-      const week = dialog.querySelectorAll(".fh-calendar button");
-      check(week.length===7 && week[6].ariaPressed==="true","Haftalık seçim");
-      week[0].click();
-      check(dialog.querySelector(".fh-calendar button").ariaPressed==="true" && dialog.querySelector("[data-field=date]").value===shiftIsoDate(today,-6),"Hafta başı");
-      dialog.querySelector(".fh-calendar button:last-child").click();
-      if (k==="hrv") {
-        check(dialog.querySelector(".fh-night-stats") && dialog.querySelector(".fh-night").dataset.fh==="night:"+today,"Gece bağlantısı");
-      }
-    }
+    const week = dialog.querySelectorAll(".fh-calendar button");
+    check(week.length===7 && week[6].ariaPressed==="true","Haftalık seçim");
+    week[0].click();
+    check(dialog.querySelector(".fh-calendar button").ariaPressed==="true" && dialog.querySelector("[data-field=date]").value===shiftIsoDate(today,-6),"Hafta başı");
+    dialog.querySelector(".fh-calendar button:last-child").click();
     check(dialog.querySelector(".fh-pair").textContent.includes(fmtDateDmy(shiftIsoDate(today,-1)).slice(0,5)),"Önceki takvim günü");
     const initial = state.biometrics[0];
     state.biometrics[0] = {...initial,deep_sleep_seconds:1800,light_sleep_seconds:3600,rem_sleep_seconds:0,
       raw_payload:{telemetry_extra:{sleep_insights:{stages_start:today+"T00:00:00Z",stages:[[1,0,3600],[2,3600,5400]]}}}};
+    dialog.close();
+    const sheet = q("#measure-detail");
     view.open("sleep");
-    check(dialog.querySelector(".fm-card").textContent.toLowerCase().includes("puan") && dialog.querySelectorAll("details").length>=2,"Uyku evreleri ve puan");
+    check(sheet.open && !dialog.open && q("#measure-side").textContent.toLowerCase().includes("puan") && q("#measure-day .sl-band-flat") && q("#measure-day .fp-night input"),"Uyku evreleri ve puan");
+    sheet.close();
     view.open("resp");
-    check(dialog.querySelectorAll(".fh-week-strip button").length===7 && dialog.querySelectorAll(".fh-pair small").length===3,"Solunum farkları");
+    check(["resp","resp_spo2"].includes(sheet.dataset.key) && sheet.querySelectorAll("#measure-chart .mp-ticks span").length===7 && q("#measure-day").textContent.includes("En düşük"),"Solunum haftası");
+    sheet.close();
     state.biometrics[0]=initial;
     view.open("heart");
-    check(dialog.textContent.includes("Uyku ortalaması · Veri bekleniyor"),"Eksik uyku nabzı");
-    check(dialog.querySelector(".fh-trend") && dialog.textContent.includes("en yüksek"),"Nabız eğrisi");
+    check(sheet.dataset.key==="hr" && q("#measure-chart .mp-draw path") && q("#measure-day").textContent.includes("En yüksek"),"Nabız eğrisi");
+    sheet.close();
     view.open("temp",shiftIsoDate(today,-3));
     check(dialog.textContent.includes("Veri bekleniyor"),"Eksik ölçüm");
     dialog.close();
@@ -248,11 +246,13 @@ module.exports = async page => {
     try {
       VitalArcCardio.init({getAuth:()=>state.auth,escapeHtml});
       VitalArcCardio.getBpLogs=()=>rows;
+      VitalArcCardio.setData(rows,[]);
       VitalArcHealthDetail.open("bp");
-      const det=document.querySelector("#fh-detail");
+      const det=document.querySelector("#cardio-detail");
+      det.querySelector("[data-cardio-all]").click();
       if (det.querySelectorAll(".fh-bp-row").length!==38 || det.querySelectorAll(".fh-bp-day").length!==1 || !det.querySelector(".fh-bp-cat").textContent.includes("Optimal") || !det.textContent.includes("Elle · nabız 60"))
-        throw Error("Tansiyon listesi");
-      det.close?.();
+        throw Error("Tansiyon listesi "+[det.querySelectorAll(".fh-bp-row").length,det.querySelectorAll(".fh-bp-day").length]);
+      det.close();
       readHealthRows=async()=>rows;
       let result;
       arPdfFromJpegs=(pages,title)=>{result=original[2](pages,title);return result;};
@@ -353,18 +353,33 @@ module.exports = async page => {
     for (const theme of ["classic","weather_sunny"]) {
       await page.evaluate(theme=>{
         document.documentElement.dataset.theme=theme;
-        const dialog = document.querySelector("#fh-detail");
-        for (const k of ["body","meds","labs","findings","bb","hrv","resp","temp","heart","sleep"]) {
+        const dialog = document.querySelector("#fh-detail"), sheet = document.querySelector("#measure-detail");
+        const fits = (box,name) => { if (!box.open || box.scrollWidth>box.clientWidth+1) throw Error(name+" · "+innerWidth); };
+        for (const k of ["body","meds","labs","findings","temp","rhythm"]) {
           VitalArcHealthDetail.open(k);
           for(let i=0;i<Math.max(1,dialog.querySelectorAll("[data-fh^='tab:']").length);i++){
             dialog.querySelector('[data-fh="tab:'+i+'"]')?.click();
-            if (!dialog.open || dialog.scrollWidth>dialog.clientWidth+1) throw Error(k+" · "+innerWidth);
+            fits(dialog,k+" "+i);
           }
+        }
+        dialog.close();
+        for (const k of ["bb","hrv","resp","heart","sleep","stress"]) {
+          VitalArcHealthDetail.open(k);
+          for (const p of [...document.querySelectorAll("#measure-period button")].map(b=>b.dataset.period)) {
+            document.querySelector('#measure-period [data-period="'+p+'"]').click();
+            fits(sheet,k+" "+p);
+          }
+          sheet.close();
+        }
+        for (const k of ["bp","ecg"]) {
+          VitalArcHealthDetail.open(k);
+          fits(document.querySelector("#cardio-detail"),k);
+          document.querySelector("#cardio-detail").close();
         }
         VitalArcHealthDetail.open("sleep");
       },theme);
       if (process.env.FRESH_SHOTS) await page.screenshot({animations:"disabled",path:"/private/tmp/va-sleep"+width+theme+".png"});
-      await page.evaluate(()=>document.getElementById("fh-detail").close());
+      await page.evaluate(()=>document.getElementById("measure-detail").close());
     }
   }
   await page.setViewportSize({width:390,height:844});

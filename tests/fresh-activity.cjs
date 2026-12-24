@@ -1,4 +1,4 @@
-// Eski pencereyi kaldırarak Ölçümlerim, haftalık grafik ve Sağlık dönüşlerini sına.
+// Ölçümlerim, kutucuk ve Sağlık girişlerinin aynı ekrana gelişini, gün seçimini ve tek adımda dönüşü sına.
 module.exports = async (page, owner) => {
   await page.reload();
   if (!await owner()) throw Error("Ölçüm test oturumu");
@@ -92,57 +92,42 @@ module.exports = async (page, owner) => {
       events.backButton();
       check(!d.open && q("#home-bars-acc-body .home-bar-row").offsetWidth,"Listeye dönüş "+key);
     }
+    const pickDay = i=>{ const s = q("#measure-chart input"); s.value = String(i); s.dispatchEvent(new Event("input")); };
+    const back = async name=>{
+      events.backButton();
+      check(!q("dialog[open]") && q("#home-bars-acc-body .home-bar-row").offsetWidth,"Listeye tek adımda dönüş "+name);
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+    };
     for (const key of ["hr","today_live"]) {
       row(key);
-      const slider=q("#fm-metric .fp-chart input");
-      slider.value="4";
-      slider.dispatchEvent(new Event("input"));
-      q("#fm-metric [data-all-charts]").click();
+      check(d.dataset.key===key && d.dataset.period==="7" && q("#measure-from").textContent==="Tümü","Listeden doğrudan açılış "+key);
+      pickDay(4);
       check(d.open && d.dataset.date===shiftIsoDate(today,-2),"Grafikten tarih "+key);
       if (key==="hr") {
         check(text("value")==="57 bpm","Seçili gün dinlenik");
         press("day");
         check(measured().data.datasets[0].data[0].y===72,"Seçili gün nabız");
       } else check(text("value")==="7.002","Seçili gün adım");
-      events.backButton();
-      check(q("#fm-metric").open && slider.value==="4","Haftaya dönüş");
-      events.backButton();
-      await new Promise(resolve=>requestAnimationFrame(resolve));
+      await back(key);
     }
     const hrvWas = state.biometrics.map(r=>r.hrv_nightly_avg);
     state.biometrics.forEach((r,i)=>{ r.hrv_nightly_avg = 60+i%3; });
     renderDashboard();
-    for (const key of ["hrv","hr"]) {
-      const tile = q(`[data-vital="${key}"]`);
-      check(tile,"v527 kart "+key);
-      tile.click();
-      const word = ()=>q("#fm-metric .fm-tone")?.textContent;
-      if (key==="hrv") check(word() && q('[data-vital="hrv"] .vital-tile-sub').textContent.startsWith(word()),"v527 karttaki durum sözcüğü "+word());
-      else check(!word(),"v527 nabız özetinde durum yok "+word());
-      q('#fm-metric [data-day="4"]').click();
-      check(!word(),"v527 geçmiş günde durum yok");
-      q("#fm-metric").close();
-      await new Promise(resolve=>requestAnimationFrame(resolve));
-    }
+    // v527 — Başlıktaki durum sözcüğü karttakiyle aynıdır.
+    q('[data-vital="hrv"]').click();
+    const word = q("#measure-status b")?.textContent;
+    check(word && q('[data-vital="hrv"] .vital-tile-sub').textContent.startsWith(word),"v527 karttaki durum sözcüğü "+word);
+    d.close();
     state.biometrics.forEach((r,i)=>{ r.hrv_nightly_avg = hrvWas[i]; });
     renderDashboard();
     q('[data-vital="hr"]').click();
-    q('#fm-metric [data-day="4"]').click();
-    q("#fm-metric [data-graph]").click();
-    q("#fm-metric [data-all-charts]").click();
-    check(d.open && d.dataset.date===shiftIsoDate(today,-2),"Özetten seçili tarih");
+    pickDay(4);
+    check(d.open && d.dataset.date===shiftIsoDate(today,-2),"Kutucuktan seçili tarih");
     q("#measure-detail form button").click();
-    q("#fm-metric [data-summary]").click();
-    check(q('#fm-metric [data-day="4"][aria-pressed="true"]'),"Özete dönüş");
-    q("#fm-metric").close();
-    await new Promise(resolve=>requestAnimationFrame(resolve));
-    VitalArcHealthDetail.open("hr",today);
-    q('[data-fh="graph:hr"]').click();
-    q("#fm-metric [data-all-charts]").click();
+    check(!q("dialog[open]"),"Bugün'e tek adımda dönüş");
+    VitalArcHealthDetail.open("hr",shiftIsoDate(today,-3));
+    check(d.open && d.dataset.date===shiftIsoDate(today,-3) && !q("#fh-detail").open,"Sağlık girişi ve tarihi");
     d.close();
-    q("#fm-metric [data-summary]").click();
-    check(q("#fh-detail").open,"Sağlık dönüşü");
-    q("#fh-detail").close();
     const selected = shiftIsoDate(today,-2);
     state.biometrics.forEach((r,i)=>{
       Object.assign(r,{sleep_seconds:25000+i,sleep_score:80,hrv_nightly_avg:60+i,spo2_avg:98-i%4,sleep_respiration_avg:14,stress_avg:28+i});
@@ -155,10 +140,9 @@ module.exports = async (page, owner) => {
     toggleHomeBarsAccordion(true);
     for (const key of ["sleep","hrv","bb","stress","resp_spo2"]) {
       row(key);
-      const slider=q("#fm-metric .fp-chart input");
-      slider.value="4";
-      slider.dispatchEvent(new Event("input"));
-      q("#fm-metric [data-all-charts]").click();
+      press("7");
+      pickDay(4);
+      if (key!=="resp_spo2") press("day");
       check(d.open && d.dataset.date===selected && d.dataset.view===key && d.scrollWidth<=d.clientWidth+1,key+" seçili tarih ve genişlik");
       check(text("date").startsWith(Number(selected.slice(8))+" "),key+" seçili gün yazısı "+text("date"));
       if (key==="resp_spo2") check(text("value")==="%96","Seçili oksijen");
@@ -168,16 +152,11 @@ module.exports = async (page, owner) => {
       check(marks().length===7 && on()==="4,4",key+" geçmiş grafiği "+on());
       step(-1);
       check(d.dataset.date===shiftIsoDate(selected,-1) && on()==="3,3",key+" önceki gün");
-      const slide = q("#measure-chart input");
-      slide.value = "0";
-      slide.dispatchEvent(new Event("input"));
+      pickDay(0);
       check(d.dataset.date===shiftIsoDate(today,-6) && on()==="0,0" && text("date").startsWith(Number(d.dataset.date.slice(8))+" "),key+" parmakla gün seçimi");
       step(-1);
       check(d.dataset.date===shiftIsoDate(today,-7) && marks().length===7 && on()==="6,6",key+" aralık bir dönem kayar");
-      events.backButton();
-      check(q("#fm-metric").open && slider.value==="4",key+" haftaya dönüş");
-      events.backButton();
-      await new Promise(resolve=>requestAnimationFrame(resolve));
+      await back(key);
     }
     for (const btn of document.querySelectorAll("#measure-links button")) {
       check(btn.offsetWidth,"Analiz bağlantısı");
@@ -196,6 +175,8 @@ module.exports = async (page, owner) => {
     const past = state.biometrics[2];
     delete past.raw_payload.telemetry_extra.hrv_readings;
     openMeasureDetail("hrv",selected);
+    check(d.dataset.period==="7" && marks().length===7,"Saatli ölçüm yoksa haftalık grafikle açılır");
+    press("day");
     check(text("value")==="62 ms" && !q("#measure-chart").offsetWidth,"Yalnız HRV ortalaması");
     press("7");
     check(marks().length===7,"HRV dönemi gece ölçümü istemez");

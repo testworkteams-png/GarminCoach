@@ -34,12 +34,9 @@ module.exports = async (page,owner) => {
     for (const key of ["bp","ecg"]) {
       const row=[...document.querySelectorAll(".home-bar-row")].find(el=>el.dataset.onClick.includes("'"+key+"'"));
       row.click();
-      check(q("#fm-metric").open,"Haftalık "+key);
-      q("#fm-metric [data-all-charts]").click();
       check(detail.open && q("#cardio-"+key).offsetWidth && detail.scrollWidth<=detail.clientWidth+1,"Kayıtlar "+key);
       detail.close();
       VitalArcHealthDetail.open(key);
-      q('[data-fh="records:'+key+'"]').click();
       check(detail.open && !q("#fh-detail").open,"Sağlık "+key);
       detail.close();
     }

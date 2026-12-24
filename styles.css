@@ -876,7 +876,6 @@ html[data-theme="weather_sunny"] .pill-score-crit:where(:not(.va-ribbon-dark, .v
 }
 
 .sleep-strip:empty { display: none; }
-.sl-hyp-axis { margin-left: 16%; display: flex; justify-content: space-between; margin-top: 2px; font-size: 11px; color: var(--text-muted); }
 .sl-bars { width: 100%; }
 /* Uyku evreleri: renkler bütün uyku çizimlerinde ortaktır. */
 :root { --sl-deep: #8fa5ff; --sl-rem: #c5a4f6; --sl-light: #77d8cf; --sl-awake: #f4be7c; --sl-rest: rgba(148, 163, 184, 0.55); }

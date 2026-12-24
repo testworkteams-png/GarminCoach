@@ -21,7 +21,7 @@
     "filterLabTable", "focusHomeMetric", "linkGoogleAccount", "logoutApp", "markAllNotifsRead",
     "openBiometricModal", "openBodyMetricModal", "openDailyReportView", "openDeviceBrandSetting",
     "openGarminSetupTab", "openHealthSection", "openHomeLayoutEditor", "openLabModal", "openManualScaleModal",
-    "openMeSettings", "openMedModal", "openProfileTab", "openQuickAddSheet", "openWatchSettings",
+    "openMeSettings", "openMeasureDetail", "openMedModal", "openProfileTab", "openQuickAddSheet", "openWatchSettings",
     "openWorkoutModal", "openWorkoutModalPreset", "pickMedPhotoSource", "quickAdd", "quickAddBack", "quickAddSaveBp",
     "rateAiInsight", "reanalyzeSelectedActivity", "refreshAiInsight", "refreshLabAiSummary", "renderCustomCompareChart",
     "requestBodyAiCommentary", "resetBiometricThresholds", "saveAiInsightPreferences",

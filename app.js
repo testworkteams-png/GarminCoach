@@ -516,7 +516,7 @@ function setupRevealOnExpand() {
 
 // v481 — Kart → ayrıntı → geri: ayrıntı penceresi dokunulan karttan büyüyerek açılır (FLIP), kapanırken aynı
 // karta küçülerek döner ve kart kısa bir an vurgulanır. Pencereyi açan kod değişmez; açılış "open" özniteliğinden izlenir.
-const ORIGIN_DIALOGS = ["fs-dialog", "fh-detail", "fr-list", "fresh-week-detail", "cardio-detail", "measure-detail", "fm-metric"];
+const ORIGIN_DIALOGS = ["fs-dialog", "fh-detail", "fr-list", "fresh-week-detail", "cardio-detail", "measure-detail"];
 function setupCardOrigin() {
   let tap = null;
   document.addEventListener("click", (ev) => {
@@ -1673,16 +1673,7 @@ function renderHomeLiveCockpit(latest) {
     return f ? { ...tile, sub: `${tile.sub} · ${f.tag}`, title: f.title } : tile;
   };
 
-  const nightRec =
-    allBio.find(
-      (r) =>
-        r &&
-        (r.sleep_seconds != null ||
-          r.sleep_score != null ||
-          r.hrv_nightly_avg != null ||
-          r.spo2_avg != null ||
-          r.sleep_respiration_avg != null)
-    ) || latest;
+  const nightRec = nightRecord(allBio) || latest;
   const nightIsToday = nightRec.log_date === latest.log_date;
   const nightDateShort = fmtShortDm(nightRec.log_date);
   const todayDateShort = fmtShortDm(latest.log_date);
@@ -1898,7 +1889,6 @@ function renderHomeLiveCockpit(latest) {
         label: "HRV",
         val: hrvVal != null ? `${hrvVal} ms` : "--",
         sub: `${hrvStatus}${hrvDeltaTxt}${nightSuffix}`,
-        word: hrvStatus,
         subColor: hrvStatus !== "Dengeli" && hrvStatus !== "Veri yok" ? toneText(hrvColor) : "var(--text-secondary)",
       }, nightRec, "hrv"),
       hr: withSrc({
@@ -1920,7 +1910,6 @@ function renderHomeLiveCockpit(latest) {
         label: "Stres",
         val: stressVal != null ? `${stressVal}` : "--",
         sub: stressStatus,
-        word: stressStatus,
         subColor: "var(--text-secondary)",
       },
       resp_spo2: withSrc({
@@ -1928,7 +1917,6 @@ function renderHomeLiveCockpit(latest) {
         label: caps.respiration === false ? "Pulse Ox" : "SpO₂",
         val: spo2Val != null ? `%${Math.round(spo2Val)}` : "--",
         sub: `${spo2Status}${nightSuffix}`,
-        word: spo2Status,
         subColor: "var(--text-secondary)",
       }, nightRec, "spo2"),
       today_live: withSrc({
@@ -2079,7 +2067,7 @@ function renderHomeLiveCockpit(latest) {
     vitalsStripEl.innerHTML = picked
       .map(
         (v) => `
-      <button type="button" class="vital-tile" data-vital="${escapeHtml(v.key)}"${v.word ? ` data-word="${escapeHtml(v.word)}"` : ""}${v.tone ? ` data-tone="${v.tone}"` : ""} data-on-click="focusHomeMetric('${escapeHtml(v.key)}')"${v.title || v.tone ? ` title="${escapeHtml([v.title, v.tone ? `Durum: ${TONE_WORD[v.tone]}` : ""].filter(Boolean).join(" · "))}"` : ""}>
+      <button type="button" class="vital-tile" data-vital="${escapeHtml(v.key)}"${v.tone ? ` data-tone="${v.tone}"` : ""} data-on-click="openMeasureDetail('${escapeHtml(v.key)}')"${v.title || v.tone ? ` title="${escapeHtml([v.title, v.tone ? `Durum: ${TONE_WORD[v.tone]}` : ""].filter(Boolean).join(" · "))}"` : ""}>
         <span class="vital-tile-lbl">${VitalArcFresh.icon(v.key)}${escapeHtml(v.label)}${v.tone ? `${v.tone === "good" ? "" : '<i class="vital-tone-dot" aria-hidden="true"></i>'}<span class="sr-only">, ${TONE_WORD[v.tone]}</span>` : ""}</span>
         <strong class="vital-tile-val">${VitalArcFresh.value(v)}</strong>
         ${VitalArcFresh.shape(v.key, allBio, shapeNow)}
@@ -2813,7 +2801,12 @@ const measureGroups = { hr_live: "hr", today_live: "move", floors: "move", resp:
 // Geri düğmesindeki ad: verilen yer, yoksa o anki sekme. Başka pencerenin üstünde "Geri" yazar.
 const originName = (from) => from || (!document.querySelector("dialog[open]") && document.querySelector(".nav-btn.active span")?.textContent) || "Geri";
 
+// Bütün girişler aynı ekrana gelir: kutucuk, liste satırı, halka, Sağlık ve bildirim.
 function openMeasureDetail(key, date = "", from = "") {
+  if (key === "bp" || key === "ecg") {
+    VitalArcCardio.openDetail(key, false, from);
+    return true;
+  }
   if (key === "steps") {
     key = "today_live";
     date = date || shiftIsoDate(getIstanbulTodayIso(), -1);
@@ -2867,8 +2860,6 @@ function setLabRows(id, list) {
 
 window.focusHomeMetric = function (key, row) {
   triggerHapticTap(8);
-  if (row && VitalArcFresh.healthGraph(key, getIstanbulTodayIso(), row.getBoundingClientRect(), true)) return;
-  if (key === "bp" || key === "ecg") return VitalArcCardio.openDetail(key, false, row ? "Tümü" : "");
   openMeasureDetail(key, "", row ? "Tümü" : "");
 };
 
@@ -4245,35 +4236,6 @@ function sleepStageTimeline(stages, startIso, deep, light, rem) {
   return {segs,t0,T};
 }
 
-function sleepHypnogramHtml(stages, startIso, deep, light, rem) {
-  const night = sleepStageTimeline(stages,startIso,deep,light,rem);
-  if (!night) return "";
-  const {segs,t0,T} = night;
-  const W = 284;
-  const H = 22;
-  const rowY = { 0: 8, 3: 46, 1: 84, 2: 122 };
-  const color = { 0: "var(--sl-awake)", 3: "var(--sl-rem)", 1: "var(--sl-light)", 2: "var(--sl-deep)" };
-  const names = { 0: "Uyanık", 3: "REM", 1: "Hafif", 2: "Derin" };
-  const rows = [0, 3, 1, 2]
-    .map((c) => `<rect x="0" y="${rowY[c]}" width="${W}" height="${H}" rx="6" fill="rgba(148,163,184,0.1)"/><text x="-54" y="${rowY[c] + 15}" font-size="13" fill="currentColor">${names[c]}</text>`)
-    .join("");
-  const blocks = segs
-    .map((s, i) => {
-      const x = (s[1] / T) * W;
-      const w = Math.max(((s[2] - s[1]) / T) * W, 2);
-      const prev = segs[i - 1];
-      const link =
-        prev && Math.abs(s[1] - prev[2]) < 120
-          ? `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Math.min(rowY[prev[0]], rowY[s[0]]) + H / 2}" y2="${Math.max(rowY[prev[0]], rowY[s[0]]) + H / 2}" stroke="rgba(148,163,184,0.5)" stroke-width="1.2"/>`
-          : "";
-      return `${link}<rect x="${x.toFixed(1)}" y="${rowY[s[0]]}" width="${w.toFixed(1)}" height="${H}" rx="6" style="fill:${color[s[0]]}"/>`;
-    })
-    .join("");
-  const tm = (sec) => new Date(t0 + sec * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
-  return `<svg viewBox="-56 0 340 150" width="100%" role="img" aria-label="Gece boyu uyku evreleri">${rows}${blocks}</svg>
-    <div class="sl-hyp-axis mono"><span>${tm(0)}</span><span>${tm(T / 2)}</span><span>${tm(T)}</span></div>`;
-}
-
 // v307 — Uyku yardımcıları: saat, yatış dakikası, puan sözcüğü, evre bandı.
 function sleepTsMs(v) {
   if (v == null || v === "") return NaN;
@@ -4343,6 +4305,11 @@ function renderLabSleepSlide(latest, rows) {
   const insight = document.getElementById("lab-sleep-insight-box"), text = translateSleepInsight(si.feedback, si.insight);
   insight.textContent = text || "";
   insight.classList.toggle("hidden", !text);
+}
+
+// Son gecenin kaydı: uykuda ölçülen değerlerden en az biri bulunan en yeni gün.
+function nightRecord(rows) {
+  return rows.find((r) => ["sleep_seconds", "sleep_score", "hrv_nightly_avg", "spo2_avg", "sleep_respiration_avg"].some((field) => r?.[field] != null));
 }
 
 // HRV'nin kişisel aralığı: saat veriyorsa onunki, vermiyorsa ayarlardaki.
@@ -10720,9 +10687,7 @@ function initCapacitorBackButton() {
       // Üst üste pencerelerde en üstteki kapanır; alttakiler tıklanamadığı için ekranın ortası onu verir.
       const top = document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest("dialog[open]");
       if (top?.matches(".va-wide, #cardio-detail, #measure-detail")) return top.close();
-      const detail = document.querySelector("#fs-dialog[open], #fr-list[open], #fh-detail[open], #fm-metric[open]");
-      const summary = detail?.querySelector(".fm-pulse [data-summary]");
-      if (summary) return summary.click();
+      const detail = document.querySelector("#fs-dialog[open], #fr-list[open], #fh-detail[open]");
       if (detail) return detail.close();
       const openModalIds = [
         "workout-modal",

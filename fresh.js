@@ -41,7 +41,7 @@ window.VitalArcFresh = (() => {
     contextButton.setAttribute("aria-expanded", String(contextButton.getAttribute("aria-expanded") !== "true"));
   });
   const sleepButton = document.getElementById("ufuk-sleep");
-  sleepButton.addEventListener("click", () => VitalArcHealthDetail.open("sleep"));
+  sleepButton.addEventListener("click", () => openMeasureDetail("sleep", "", "Bugün"));
   const detail = document.getElementById("fresh-week-detail");
   weekButton.addEventListener("click", () => {
     if (detail.open) return closeWeek();
@@ -123,7 +123,6 @@ window.VitalArcFresh = (() => {
     dirty = false;
     reportArchive.reset();
     window.VitalArcHomeLayout?.closeEdit();
-    metric.close();
     VitalArcHealthDetail.reset();
     FreshReminders.reset();
     VitalArcChallenge.initForUser(null, null);
@@ -381,15 +380,9 @@ window.VitalArcFresh = (() => {
     const extra = r.raw_payload?.telemetry_extra || {};
     const parts = [];
     const add = (label,v,unit="") => {
-      if (Number.isFinite(v)) parts.push(label+" "+(unit==="time" ? (v===0?"0 dk":fmtSleepHoursCompact(v)) : unit==="%" ? "%"+Math.round(v) : arNum(v,Number.isInteger(v)?0:1)+unit));
+      if (Number.isFinite(v)) parts.push(label+" "+(unit==="%" ? "%"+Math.round(v) : arNum(v,Number.isInteger(v)?0:1)+unit));
     };
-    if (k==="sleep") {
-      add("Puan",r.sleep_score);
-      add("Derin",r.deep_sleep_seconds,"time");
-      add("Hafif",r.light_sleep_seconds,"time");
-      add("REM",r.rem_sleep_seconds,"time");
-      add("Uyanık",r.awake_seconds,"time");
-    } else if (k==="today_live") {
+    if (k==="today_live") {
       add("Aktif",extra.metabolism?.active_min," dk");
       add("Toplam",extra.metabolism?.total_kcal," kcal");
       add("Kat",extra.floors?.ascended);
@@ -403,338 +396,18 @@ window.VitalArcFresh = (() => {
       add("Gece",r.sleep_respiration_avg," nefes/dk");
       add("Gündüz",extra.waking_respiration?.avg," nefes/dk");
       add("Cilt sıcaklığı farkı",r.skin_temp_deviation," °C");
-    } else if (k==="hr") {
-      if (extra.rhr_estimated) parts.push("Tahmini dinlenik nabız");
-      add("Gün içi en düşük",r.min_hr," bpm");
-      add("En yüksek",r.max_hr," bpm");
     } else if (k==="hrv") add("5 dk tepe",extra.hrv_5min_high," ms");
     return parts.join(" · ");
   }
-
-  const graphTypes = {
-    hrv:["Gece HRV","ms","hr","Gece ölçümleri ve 14 günlük trend"],
-    hr:["Dinlenik nabız","bpm","hrv","Gün içi nabız ve 14 günlük trend"],
-    sleep:["Uyku","","hrv","Uyku ayrıntıları"],
-    bb:["Vital Enerji","puan","stress","Gün içi enerji"],
-    stress:["Stres","puan","bb","Stres ayrıntıları"],
-    today_live:["Adım","adım","sleep","Hareket ayrıntıları"],
-    resp_spo2:["SpO₂","%","resp","Oksijen ve solunum ayrıntıları"],
-    resp:["Uykuda solunum","nefes/dk","resp_spo2","Oksijen ve solunum ayrıntıları"],
-    bp:["Tansiyon","mmHg","hr","Tansiyon kayıtları"],
-    ecg:["EKG kayıtları","kayıt","hr","EKG ekranı"]
-  };
 
   function graphValue(k,r) {
     if (k==="bb") return r?.raw_payload?.telemetry_extra?.bb_current ?? r?.body_battery_max;
     return r?.[fields[k]];
   }
 
-  function plotData(k,series,dates,history) {
-    const unit = graphTypes[k][1];
-    const columns = ["sleep","today_live","stress","ecg"].includes(k);
-    const fixed = k==="stress" || k==="bb";
-    const goal = k==="today_live" && dates[6]===getIstanbulTodayIso() ? getUserGoals().steps : null;
-    let values = series.map(r=>graphValue(k,r));
-    let lower = [], upper = [];
-    let note = "";
-    const records = dates.map(()=>[]);
-    const mean = a => a.length ? a.reduce((s,v)=>s+v,0)/a.length : null;
-    const format = (v,avg=false) => {
-      if (!Number.isFinite(v)) return "—";
-      if (k==="sleep") return v===0 ? "0 dk" : fmtSleepHoursCompact(v);
-      const digits = avg ? Number(k!=="today_live") : Number(!Number.isInteger(v));
-      return arNum(v,digits)+" "+unit;
-    };
-    if (k==="bp" || k==="ecg") {
-      const bp = k==="bp";
-      const rows = bp ? VitalArcCardio.getBpLogs() : VitalArcCardio.getEcgHistory();
-
-      for (const r of rows) {
-        const time = Date.parse(bp ? r.measured_at : r.date);
-        if (!Number.isFinite(time) || (bp && ![r.systolic,r.diastolic].every(Number.isFinite))) continue;
-        const index = dates.indexOf(getIstanbulIsoForDate(time));
-        if (index>=0) records[index].push({time,r});
-      }
-      records.forEach(list=>list.sort((a,b)=>b.time-a.time));
-      if (bp) {
-        values = records.map(list=>list[0]?.r.systolic);
-        lower = records.map(list=>list[0]?.r.diastolic);
-        upper = values;
-        note = "Her günün son ölçümü · Büyük / küçük tansiyon";
-      } else {
-        values = records.map(list=>list.length);
-        note = "Günlük EKG kayıt sayısı · İzler için EKG ekranını aç.";
-      }
-    } else if (k==="bb") {
-      lower = series.map(r=>r?.raw_payload?.telemetry_extra?.bb_min ?? r?.body_battery_min);
-      upper = series.map(r=>r?.body_battery_max);
-      note = "Çubuk günlük aralığı, nokta son değeri gösterir. Son değer yoksa günlük tepe kullanılır.";
-    } else if (k==="today_live") {
-      note = Number.isFinite(goal) ? "Kesikli çizgi · Bugünkü hedef "+format(goal) : "Günlük adım toplamı";
-    } else if (k==="stress") note = "Günlük ortalama · Renk yoğunluğu stres puanıyla artar.";
-    else if (k==="sleep") note = '<span class="fp-phases"><b>Derin</b><b>Hafif</b><b>REM</b><b>Diğer</b></span>';
-    else if (k==="resp_spo2") {
-      lower = series.map(r=>r?.spo2_min);
-      upper = values;
-      note = "Noktalar ortalamayı, alt uçlar varsa en düşük değeri gösterir.";
-    }
-    const valid = values.filter(Number.isFinite);
-    const past = ["hrv","hr","resp","resp_spo2"].includes(k) ? history.map(r=>graphValue(k,r)).filter(Number.isFinite).sort((a,b)=>a-b) : [];
-    const band = past.length >= 7 ? [past[Math.floor(past.length/4)],past[Math.ceil(past.length*3/4)-1]] : [];
-    if (band.length) note += (note?"<br>":"")+"Kişisel aralık · "+band.join("–")+" "+unit+"<br>Önceki 28 günün ortadaki %50’si · "+past.length+" kayıt";
-    else if (!note) note = "Kişisel aralık için önceki 28 günde en az 7 kayıt gerekli.";
-    const extent = [...valid,...band,...lower,...upper,goal].filter(Number.isFinite);
-    const lo = extent.length ? Math.min(...extent) : 0, hi = Math.max(...extent,1);
-    const pad = Math.max(2,Math.ceil((hi-lo)*.12));
-    const bottom = columns || fixed ? 0 : Math.max(0,Math.floor(lo-pad));
-    const top = fixed ? 100 : k==="sleep" ? Math.ceil(hi/3600)*3600 :
-      columns ? Math.ceil(hi) : k==="resp_spo2" ? 100 : Math.ceil(hi+pad);
-    const x = i => (i+.5)*100/7;
-    const y = v => 100*(top-v)/(top-bottom);
-    const rect = (i,low,high,color,opacity,width=8) =>
-      `<rect x="${x(i)-width/2}" y="${y(high)}" width="${width}" height="${Math.max(.65,y(low)-y(high))}" fill="${color}" opacity="${opacity}"/>`;
-    const bars = values.map((v,i)=>{
-      if (!Number.isFinite(v)) return "";
-      if (!columns) return Number.isFinite(lower[i]) && Number.isFinite(upper[i]) && lower[i]<=upper[i]
-        ? rect(i,lower[i],upper[i],"currentColor",.32,4) : "";
-      if (k==="sleep") {
-        const r = series[i];
-        const parts = [r.deep_sleep_seconds,r.light_sleep_seconds,r.rem_sleep_seconds];
-        let total = 0;
-        return [...parts,v].map((part,j)=>{
-          if (!Number.isFinite(part) || part<=0 || total>=v) return "";
-          const from = total;
-          total = Math.min(v,total+part);
-          return rect(i,from,total,"var(--phase"+j+")",1);
-        }).join("");
-      }
-      return v===0 ? "" : rect(i,0,v,"currentColor",k==="stress" ? .3+.007*v : .82);
-    }).join("");
-    const line = values.map((v,i)=>Number.isFinite(v) ? (Number.isFinite(values[i-1])?"L":"M")+x(i)+" "+y(v) : "").join(" ");
-    const axis = v => k==="sleep" ? arNum(v/3600,v%3600?1:0)+"s" : k==="today_live" ? arNum(v) : v;
-    const middle = k==="sleep" ? top/2 : Math.round((top+bottom)/2);
-    const graph = valid.length ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      ${band.length ? `<rect y="${y(band[1])}" width="100" height="${Math.max(.8,y(band[0])-y(band[1]))}" fill="currentColor" opacity=".14"/>`:""}
-      ${bars}
-      ${columns || k==="bp" ? "" : `<path d="${line}" stroke="currentColor" stroke-width="3" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`}
-      ${Number.isFinite(goal) ? `<path d="M0 ${y(goal)} H100" stroke="currentColor" stroke-dasharray="5 4" stroke-width="2" vector-effect="non-scaling-stroke"/>`:""}</svg>
-      ${[...new Set([top,middle,bottom])].map(v=>`<span style="top:${y(v)}%">${axis(v)}</span>`).join("")}
-      ${columns ? "" : [values,lower].map(list=>list.map((v,i)=>Number.isFinite(v) && Number.isFinite(values[i]) ? `<i data-point="${i}" style="left:${x(i)}%;top:${y(v)}%"></i>`:"").join("")).join("")}` : "Bu hafta ölçüm yok";
-    const pair = (a,b) => Math.round(a)+"/"+Math.round(b)+" mmHg";
-    const valueAt = i => !Number.isFinite(values[i]) ? "Veri yok" : k==="bp" ? pair(values[i],lower[i]) : format(values[i]);
-    const average = k==="ecg" ? format(valid.reduce((a,b)=>a+b,0)) : k==="bp" && valid.length ? pair(mean(valid),mean(lower.filter(Number.isFinite))) : format(mean(valid),true);
-    const stats = k==="bb" && valid.length ? `<div class="fp-stats">7 günlük aralık <b>${format(Math.min(...valid))} – ${format(Math.max(...valid))}</b></div>`
-      : valid.length && !["bp","ecg"].includes(k) ? `<div class="fp-stats">En düşük <b>${format(Math.min(...valid))}</b> En yüksek <b>${format(Math.max(...valid))}</b></div>`:"";
-    const details = i => {
-      if (k==="bp") return records[i].map(({r})=>getIstanbulClockStr(r.measured_at)+" · "+pair(r.systolic,r.diastolic)+" · "+VitalArcCardio.bpDevice(r).short+(Number.isFinite(r.pulse_bpm)?" · "+r.pulse_bpm+" bpm":"")).join("\n");
-      if (k==="ecg") {
-        const list = document.createDocumentFragment();
-        for (const {r} of records[i]) {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "btn";
-          btn.textContent = getIstanbulClockStr(r.date)+" · "+r.label+(Number.isFinite(r.hr)?" · "+r.hr+" bpm":"")+" ›";
-          btn.addEventListener("click",()=>{
-            metric.close();
-            VitalArcCardio.openEcgById(r.id);
-          });
-          list.appendChild(btn);
-        }
-        return list;
-      }
-      if (k==="today_live" && i===6 && Number.isFinite(values[i]) && goal>0) {
-        return ["Hedefin %"+Math.round(values[i]*100/goal),graphExtras(k,series[i])].filter(Boolean).join(" · ");
-      }
-      return graphExtras(k,series[i]);
-    };
-    return {graph,note,stats,average,valueAt,x,details};
-  }
-
-  function respirationOnly(key,series) {
-    return key==="resp_spo2" && !series.some(r=>Number.isFinite(r?.spo2_avg)) && series.some(r=>Number.isFinite(r?.sleep_respiration_avg));
-  }
-
-  function openMetricGraph(key,series,dates,selected,draw,origin) {
-    if (respirationOnly(key,series)) key="resp";
-    const [title,,partner,link] = graphTypes[key];
-    const other = !series.some(r=>Number.isFinite(graphValue(partner,r))) && key!=="hr" && key!=="hrv"
-      ? ["hr","sleep","hrv","today_live"].find(k=>k!==key && series.some(r=>Number.isFinite(graphValue(k,r)))) || partner : partner;
-    const start = shiftIsoDate(dates[0],-28);
-    const history = (state.biometrics || []).filter(r => r.log_date >= start && r.log_date < dates[0]);
-    const dateText = iso => new Date(iso+"T12:00:00").toLocaleDateString("tr-TR",{day:"numeric",month:"long"});
-    const labels = dates.map(d => new Date(d+"T12:00:00").toLocaleDateString("tr-TR",{weekday:"short"}));
-    metric.innerHTML = `<section class="fm-pulse" data-kind="${key}">
-      <header><button type="button" class="btn" data-summary>‹ Özet</button>
-        <button type="button" class="btn" data-compare aria-pressed="false">+ Karşılaştır</button></header>
-      <h2>${title}</h2><p>${dateText(dates[0])} – ${dateText(dates[6])} · 7 gün</p>
-      <div data-plot="${key}"></div><div data-plot="${other}" hidden></div>
-      <p>Günü seçmek için grafiğe dokun veya kaydır.</p>
-      <button type="button" class="btn" data-all-charts>${link} ›</button>
-    </section>`;
-    const panel = metric.querySelector(".fm-pulse");
-    const compare = panel.querySelector("[data-compare]");
-    function chart(k) {
-      const host = panel.querySelector('[data-plot="'+k+'"]');
-      const {graph,note,stats,average,valueAt,x,details} = plotData(k,series,dates,history);
-      const name = graphTypes[k][0];
-      host.innerHTML = `${k===key?"":'<h3>'+name+'</h3>'}
-        <div class="fp-read"><div><small></small><strong></strong></div>
-        <div>${k==="ecg"?"Haftalık toplam":"Haftalık ort."}<b>${average}</b></div></div>
-        <div class="fp-chart">
-          <div class="fp-grid">${graph}<div class="fp-cursor"></div></div>
-          <div class="fp-days">${labels.map(l=>"<b>"+l+"</b>").join("")}</div>
-          <input type="range" min="0" max="6" aria-label="${name} günü">
-        </div>
-        <p>${note}</p><div class="fp-detail"></div>${stats}`;
-      const slider = host.querySelector("input");
-      slider.addEventListener("input",()=>select(slider.valueAsNumber));
-      return i => {
-        const day = dateText(dates[i])+" · "+labels[i];
-        const value = valueAt(i);
-        const detail = host.querySelector(".fp-detail");
-        if (k==="bb") detail.innerHTML = renderBbBreakdown(series[i]);
-        else detail.replaceChildren(details(i));
-        if (k==="sleep" && (series[i]?.sleep_seconds!=null || series[i]?.raw_payload?.telemetry_extra?.sleep_insights?.stages)) detail.prepend(nightTimeline(series[i]));
-        host.querySelector("small").textContent = day;
-        host.querySelector("strong").textContent = value;
-        slider.value = i;
-        slider.setAttribute("aria-valuetext",day+" · "+value);
-        host.querySelector(".fp-cursor").style.left = x(i)+"%";
-        host.querySelectorAll(".fp-days b").forEach((el,j)=>el.classList.toggle("selected",i===j));
-        host.querySelectorAll("[data-point]").forEach(el=>el.classList.toggle("selected",Number(el.dataset.point)===i));
-      };
-    }
-    const plots = [chart(key),chart(other)];
-    function select(i) { selected=i; plots.forEach(update=>update(i)); }
-    select(selected);
-    compare.addEventListener("click",()=>{
-      const pair = panel.classList.toggle("paired");
-      panel.querySelector('[data-plot="'+other+'"]').hidden = !pair;
-      compare.setAttribute("aria-pressed",String(pair));
-      compare.textContent = pair ? "Tek grafik" : "+ Karşılaştır";
-    });
-    const back = panel.querySelector("[data-summary]");
-    function restore() {
-      cleanup();
-      draw(selected);
-      metric.querySelector("[data-graph]")?.focus();
-    }
-    function cancel(e) { e.preventDefault(); restore(); }
-    metric.addEventListener("cancel",cancel);
-    function cleanup() {
-      metric.removeEventListener("cancel",cancel);
-      metric.removeEventListener("close",cleanup);
-    }
-    metric.addEventListener("close",cleanup);
-    back.addEventListener("click",restore);
-    panel.querySelector("[data-all-charts]").addEventListener("click",ev=>{
-      ev.stopPropagation();
-      if (openMeasureDetail(key==="resp" ? "resp_spo2" : key, dates[selected])) return;
-      metric.close();
-      window.focusHomeMetric(key);
-    });
-    if (!metric.open) metric.showModal();
-
-    metric.scrollTop = 0;
-    back.focus({preventScroll:true});
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const rect = panel.getBoundingClientRect();
-      const offset = origin.top+origin.height/2-rect.top-rect.height/2;
-      const inset = Math.max(0,(rect.height-origin.height)/2);
-      panel.animate([{transform:`translateY(${offset}px) scale(.97)`,clipPath:`inset(${inset}px 0 round 20px)`,opacity:.5},
-        {transform:"none",clipPath:"inset(0 round 0px)",opacity:1}],{duration:300,easing:"cubic-bezier(0.23, 1, 0.32, 1)"});
-    }
-  }
-
-  function healthGraph(key,date,origin,fromList=false) {
-    if (!active() || !Object.hasOwn(graphTypes,key)) return;
-    if (key==="bp" || key==="ecg") {
-      const rows = key==="bp" ? VitalArcCardio.getBpLogs() : VitalArcCardio.getEcgHistory();
-      const latest = rows.map(r=>getIstanbulIsoForDate(key==="bp"?r.measured_at:r.date)).filter(d=>d && d<=date).sort().pop();
-      if (latest) date = latest;
-    }
-    const end = date < shiftIsoDate(getIstanbulTodayIso(),-6) ? date : getIstanbulTodayIso();
-    const dates = Array.from({length:7},(_,i)=>shiftIsoDate(end,i-6));
-    openMetricGraph(key,days(state.biometrics || [],end),dates,Math.max(0,dates.indexOf(date)),i=>{
-      metric.close();
-      if (!fromList && key!=="today_live") VitalArcHealthDetail.open(key,dates[i]);
-    },origin);
-    if (fromList || key==="today_live") metric.querySelector("[data-summary]").textContent = fromList ? "‹ Tümü" : "‹ Bugün";
-    return true;
-  }
-
   const fields = { today_live:"steps", resp:"sleep_respiration_avg", sleep: "sleep_seconds", hrv: "hrv_nightly_avg", hr: "rhr", stress: "stress_avg", resp_spo2: "spo2_avg" };
-  const metric = document.getElementById("fm-metric");
-  document.getElementById("home-vitals-strip").addEventListener("click", ev => {
-    const tile = ev.target.closest("[data-vital]");
-    if (!tile || !active()) return;
-    const key = tile.dataset.vital;
-    if (key==="bp" || key==="ecg") {
-      ev.stopPropagation();
-      return VitalArcHealthDetail.open(key);
-    }
-    const field = fields[key];
-    if (!field && key !== "bb") return;
-    ev.stopPropagation();
-    const series = days(state.biometrics || []);
-    const dates = series.map((_,i) => shiftIsoDate(getIstanbulTodayIso(), i-6));
-    const showResp = respirationOnly(key,series);
-    const values = series.map(r => graphValue(showResp ? "resp" : key,r));
-
-    const unit = showResp ? " nefes/dk" : {sleep:"",hrv:" ms",hr:" bpm",resp_spo2:" %",today_live:" adım"}[key] || "";
-    const format = v => !Number.isFinite(v) ? "—" : key === "sleep" ? fmtSleepHoursCompact(v) : arNum(v,Number.isInteger(v) ? 0 : 1)+unit;
-    const lblEl = tile.querySelector(".vital-tile-lbl").cloneNode(true);
-    lblEl.querySelector(".sr-only")?.remove();
-    const label = showResp ? "Uykuda solunum" : lblEl.textContent;
-    // Durum sözcüğü karttakiyle aynıdır ve yalnız karttaki (en son) güne aittir; başka gün seçilince gösterilmez.
-    const word = showResp ? "" : tile.dataset.word;
-    function draw(index) {
-      const reference = values.slice(0,index).filter(Number.isFinite);
-      const average = reference.reduce((a,b)=>a+b,0)/reference.length;
-      const delta = values[index]-average;
-      const row = series[index], extra = row?.raw_payload?.telemetry_extra;
-      const sourceKey = showResp ? "respiration" : {today_live:"steps",hr:"rhr",resp_spo2:"spo2"}[key] || key;
-      const source = extra?.field_sources?.[sourceKey]?.s?.join(" + ") ||
-        (field === "steps" && extra?.steps_sources?.used) || extra?.source_app || row?.raw_payload?.source_app;
-      const stages = key === "sleep" ? [["Derin",row?.deep_sleep_seconds],["REM",row?.rem_sleep_seconds],["Hafif",row?.light_sleep_seconds]]
-        .filter(([,v]) => Number.isFinite(v)).map(([name,v]) => `<p>${name} · ${format(v)}</p>`).join("") : "";
-      metric.innerHTML = `<button type="button" class="btn" data-back>‹ Bugün</button>
-        <h2>${escapeHtml(label)}</h2><p>${fmtDateDmy(dates[index])}</p><strong>${format(values[index])}</strong>${word && index === latestIndex && Number.isFinite(values[index]) ? ` <span class="fm-tone">${escapeHtml(word)}</span>` : ""}
-        <p>${values[index] == null ? "Veri bekleniyor" : "Kaynak · "+escapeHtml(source === "all" ? "Health Connect" : source || "Belirtilmemiş")}</p>
-        ${field === "steps" && index === 6 ? `<p>Bugünkü hedef · ${arNum(getUserGoals().steps)} adım</p>` : ""}
-        <div class="fm-days">${dates.map((d,i) => `<button data-day="${i}" aria-pressed="${index === i}" aria-label="${fmtDateDmy(d)} · ${format(values[i])}">
-          <i style="height:${values[i] == null ? 0 : Math.max(3,90*values[i]/Math.max(1,...values.filter(Number.isFinite)))}px"></i>${d.slice(-2)}</button>`).join("")}</div>
-        ${key==="bb" ? renderBbBreakdown(row) : ""}
-        <section class="fm-card">Önceki günler<p>${reference.length ? reference.length+" kayıtlı gün ortalaması · "+format(average) : "Karşılaştırma verisi yok"}${Number.isFinite(values[index]) && reference.length ? "<br>Fark · "+(delta<0?"−":delta>0?"+":"")+format(Math.abs(delta)) : ""}</p>${stages}</section>
-        ${key === "today_live" ? "" : '<button type="button" class="btn" data-health-detail>Günü incele</button>'}
-        <button type="button" class="btn" data-pin>İlk sıraya taşı</button>
-        <button type="button" data-graph class="btn btn-primary">Ayrıntılı grafiği aç</button>`;
-    }
-    const latestIndex = dates.indexOf(state.biometrics?.[0]?.log_date);
-    draw(latestIndex >= 0 ? latestIndex : 6);
-    const handler = e => {
-      const target = e.target.closest("button");
-      if (!target) return;
-      if (target.hasAttribute("data-day")) return draw(Number(target.dataset.day));
-      if (target.matches("[data-summary],[data-compare]")) return;
-      if (target.hasAttribute("data-graph")) {
-        const index = Number(metric.querySelector('[data-day][aria-pressed="true"]').dataset.day);
-        return openMetricGraph(key,series,dates,index,draw,metric.querySelector(".fm-days").getBoundingClientRect());
-      }
-      metric.close();
-      if (target.hasAttribute("data-pin")) return VitalArcHomeLayout.pinVital(key);
-      if (target.hasAttribute("data-health-detail")) {
-        const day = metric.querySelector('[data-day][aria-pressed="true"]');
-        VitalArcHealthDetail.open(key, dates[day.dataset.day]);
-      }
-    };
-    metric.addEventListener("click",handler);
-    metric.addEventListener("close",() => { metric.removeEventListener("click",handler); metric.replaceChildren(); },{once:true});
-    metric.showModal();
-  });
-
-  function trend(key, rows, endDate) {
-    const series = days(rows, endDate);
+  function trend(key, rows) {
+    const series = days(rows);
     const values = series.map((r) => r?.[fields[key]]);
     const valid = values.filter(Number.isFinite);
     if (valid.length < 2) return "";
@@ -858,6 +531,7 @@ window.VitalArcFresh = (() => {
     floors:{name:"Çıkılan Kat",kind:"bars",unit:" kat",pair:"today_live"}
   };
   const extras = r => r?.raw_payload?.telemetry_extra || {};
+  const watch = () => GarminProfile.resolveEffectiveCapabilities(state.settings || {},state.biometrics);
   const rowOf = iso => (state.biometrics || []).find(r=>r.log_date===iso);
   const dayMonth = iso => AR_DM.format(new Date(iso+"T12:00:00Z"));
 
@@ -950,13 +624,28 @@ window.VitalArcFresh = (() => {
   const statsHtml = list => list.length ? `<div class="mp-card ${list.length>1 ? "mp-stats" : "mp-rows"}">${list.map(([label,value,note])=>
     `<div><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ""}</div>`).join("")}</div>` : "";
 
+  // Seçili günün kalan ölçümleri. Plus ayrıntısında yazan değer Plus üyeye burada yinelenmez.
+  function dayFacts(k,r) {
+    const te = extras(r), temp = ["Cilt sıcaklığı farkı",r?.skin_temp_deviation," °C"];
+    const facts = {
+      hrv:[["5 dk tepe",te.hrv_5min_high," ms"]],
+      hr:[["Gün içi en düşük",r?.min_hr," bpm"],["Gün içi en yüksek",r?.max_hr," bpm"]],
+      ...(!VitalArcPlan.can("biometrics_lab") && {
+        stress:[["Dinlenme",te.stress_breakdown?.rest_pct,"%"],["Yüksek stres",te.stress_breakdown?.high_pct,"%"]],
+        resp_spo2:[["Gündüz solunumu",te.waking_respiration?.avg," nefes/dk"],temp],
+        resp:[["En düşük SpO₂",r?.spo2_min,"%"],temp]
+      })
+    }[k] || [];
+    return statsHtml(facts.filter(([,v])=>Number.isFinite(v)).map(([label,v,unit])=>
+      [label,unit==="%" ? "%"+Math.round(v) : (unit===" °C" && v>=0 ? "+" : "")+arNum(v,Number.isInteger(v) ? 0 : 1)+unit]));
+  }
   // Dönem görünümünün üç bilgisi: dönemin uçları ve seçili günün bir ayrıntısı.
   function periodFacts(k,rows,dates,date) {
     const r = rowOf(date), te = extras(r), today = getIstanbulTodayIso();
     const note = date===today ? "bugün" : date===shiftIsoDate(today,-1) ? "dün" : dayMonth(date);
     const num = (v,unit="") => Number.isFinite(v) ? arNum(v,Number.isInteger(v) ? 0 : 1)+unit : "—";
     if (k==="today_live") return [
-      ...(GarminProfile.resolveEffectiveCapabilities(state.settings || {},state.biometrics).floors===false ? []
+      ...(watch().floors===false ? []
         : [["Kat",Number.isFinite(te.floors?.ascended) ? num(te.floors.ascended)+" / "+(te.floors.goal ?? 10) : "—",note]]),
       ["Aktif enerji",num(r?.active_kilocalories ?? te.metabolism?.active_kcal," kcal"),Number.isFinite(te.metabolism?.total_kcal) ? "toplam "+arNum(te.metabolism.total_kcal) : note],
       ["Hareket",num(te.metabolism?.active_min," dk"),note]
@@ -969,6 +658,7 @@ window.VitalArcFresh = (() => {
     const text = v => k==="resp" ? num(v) : measureText(k==="hr_live" ? "hr" : k,v);
     const ends = [[k==="sleep" ? "En kısa" : "En düşük",text(low(least)),when(least.date)],[k==="sleep" ? "En uzun" : "En yüksek",text(high(most)),when(most.date)]];
     const goal = getUserGoals().sleepH*3600;
+    if (k==="resp_spo2" && watch().respiration===false) return ends;
     return [...ends,{
       sleep:["Hedef tutan",points.filter(p=>p.v>=goal).length+" / "+points.length,"gece"],
       hrv:["5 dk tepe",num(te.hrv_5min_high," ms"),note],
@@ -983,7 +673,7 @@ window.VitalArcFresh = (() => {
   }
   // Gün görünümü: önceki günlerle tek cümlelik karşılaştırma ve o günün ayrıntısı.
   function dayContent(k,r,mean) {
-    const box = document.createDocumentFragment(), te = extras(r), {v} = readMeasure(k,r);
+    const box = document.createDocumentFragment(), {v} = readMeasure(k,r);
     const add = html => box.append(document.createRange().createContextualFragment(html));
     if (k==="sleep") {
       const parts = [r.deep_sleep_seconds,r.light_sleep_seconds,r.rem_sleep_seconds,r.awake_seconds].map(n=>Number(n || 0));
@@ -1001,12 +691,7 @@ window.VitalArcFresh = (() => {
     }
     if (k==="bb") add(`<section class="mp-card">${renderBbBreakdown(r)}</section>`);
     if (k==="hr_live" && !measureSeries(k,r).length) add('<p class="mp-card">Bu gün için saatli ölçüm yok.</p>');
-    const facts = {
-      hrv:[["5 dk tepe",te.hrv_5min_high," ms"]],
-      hr:[["Gün içi en düşük",r.min_hr," bpm"],["Gün içi en yüksek",r.max_hr," bpm"]],
-      stress:VitalArcPlan.can("biometrics_lab") ? [] : [["Dinlenme",te.stress_breakdown?.rest_pct,"%"],["Yüksek stres",te.stress_breakdown?.high_pct,"%"]]
-    }[k] || [];
-    add(statsHtml(facts.filter(([,v])=>Number.isFinite(v)).map(([label,v,unit])=>[label,unit==="%" ? "%"+Math.round(v) : Math.round(v)+unit])));
+    add(dayFacts(k,r));
     return box;
   }
 
@@ -1024,7 +709,7 @@ window.VitalArcFresh = (() => {
   function drawDay(k,r,points,wide) {
     const te = extras(r), heart = k==="hr" || k==="hr_live", dense = heart && te.hr_2min?.length && points.length>1;
     const css = getComputedStyle(document.getElementById("measureChart")), tone = css.getPropertyValue("--mx").trim(), night = css.getPropertyValue("--mx-blue").trim();
-    const clock = min => String(min===1440 ? 24 : Math.floor(min/60)%24).padStart(2,"0")+":"+String(min%60).padStart(2,"0");
+    const clock = min => String(min===1440 && k!=="hrv" ? 24 : Math.floor(min/60)%24).padStart(2,"0")+":"+String(min%60).padStart(2,"0");
     const first = points[0].x, last = points.at(-1).x;
     // Dikte sığmayan etiket eğik yazılır; etiket başına 40 piksel ayrılır.
     const most = wide ? 13 : Math.floor((part("chart").clientWidth-66)/40);
@@ -1097,7 +782,7 @@ window.VitalArcFresh = (() => {
       hrv:["7 gün ort.",r=>r.hrv_weekly_avg],
       hr:["Kişisel baz "+base,()=>base],
       stress:["Gece uyku stresi",r=>r.sleep_stress_avg],
-      resp_spo2:GarminProfile.resolveEffectiveCapabilities(s,state.biometrics).respiration===false ? ["Uyarı eşiği %"+warn,()=>warn] : ["Gece solunumu (nefes/dk)",r=>r.sleep_respiration_avg,"y1"],
+      resp_spo2:watch().respiration===false ? ["Uyarı eşiği %"+warn,()=>warn] : ["Gece solunumu (nefes/dk)",r=>r.sleep_respiration_avg,"y1"],
       today_live:["Aktif enerji (kcal)",r=>r.active_kilocalories ?? extras(r).metabolism?.active_kcal,"y1"],
       floors:["Tırmanış (m)",r=>extras(r).floors?.meters_up,"y1"]
     }[k] || [];
@@ -1197,14 +882,18 @@ window.VitalArcFresh = (() => {
   }
 
   function startMeasure(key,date) {
-    const d = sheet.dataset, known = Object.hasOwn(measures,key), rows = state.biometrics || [], has = k => rows.some(r=>Number.isFinite(graphValue(k,r)));
-    if (key==="resp_spo2" && !has(key) && has("resp")) key = "resp";
+    const d = sheet.dataset, known = Object.hasOwn(measures,key), rows = state.biometrics || [], week = days(rows), seen = k => week.some(r=>Number.isFinite(graphValue(k,r)));
+    // Son bir haftada oksijen yok, solunum varsa solunum açılır.
+    if (key==="resp_spo2" && !seen(key) && seen("resp")) key = "resp";
     for (const id of ["period","read","chart","pair","perm","rows"]) part(id).hidden = !known;
     Object.assign(d,{key,period:"",date:"",end:"",pair:""});
     if (!known) return;
     const m = measures[key], today = getIstanbulTodayIso();
-    date ||= rows.find(r=>Number.isFinite(readMeasure(key,r).v))?.log_date || today;
-    const day = m.day && !m.opens && (key!=="hr_live" || measureSeries(key,rowOf(date)).length);
+    // Bugün'deki dinlenik nabız son gecenin kaydındandır; ekran aynı değerle açılır.
+    const night = key==="hr" && nightRecord(rows);
+    date ||= (Number.isFinite(night?.rhr) ? night : rows.find(r=>Number.isFinite(readMeasure(key,r).v)))?.log_date || today;
+    // Gün görünümünde çizim yoksa (saatli ölçüm yok ya da Plus'ta) haftalık grafikle açılır.
+    const day = m.day && !m.opens && (key==="sleep" || key==="bb" || VitalArcPlan.can("biometrics_lab") && measureSeries(key,rowOf(date)).length);
     Object.assign(d,{period:day ? "day" : "7",date,end:date>shiftIsoDate(today,-7) ? today : date});
     part("perm").dataset.hcPerm = m.perm || "";
     window.VitalArcHcDiag?.renderPermHosts?.(part("content"));
@@ -1220,7 +909,7 @@ window.VitalArcFresh = (() => {
     const band = measureBand(k,rows,d.end), mean = measureMean(k,rows);
     const card = part("chart"), head = card.querySelector(".mp-head"), wrap = document.getElementById("measureChart").parentNode, wide = Boolean(head.closest(".va-wide"));
     const points = day && lab ? measureSeries(k,rows[n-1]) : [];
-    part("title").textContent = m.name;
+    part("title").textContent = k==="resp_spo2" && watch().respiration===false ? "Pulse Ox" : m.name;
 
     const bar = part("period"), list = [...(m.day ? ["day"] : []),...(VitalArcPlan.can("history_extended") ? ["7","30","90"] : ["7","14"])];
     if (bar.dataset.list!==list.join()) {
@@ -1270,7 +959,7 @@ window.VitalArcFresh = (() => {
       const [word,note] = measureStatus(k,r,v,band,date,day);
       part("status").innerHTML = [word && "<b>"+word+"</b>",note].filter(Boolean).join(" · ");
       sheet.querySelectorAll("[data-measure-step]").forEach(b=>{ b.disabled = b.dataset.measureStep==="1" ? date>=today : !(date>state.biometrics?.at(-1)?.log_date); });
-      part("day").innerHTML = day || locked ? "" : statsHtml(periodFacts(k,rows,dates,date));
+      part("day").innerHTML = day || locked ? "" : statsHtml(periodFacts(k,rows,dates,date))+(m.day ? "" : dayFacts(k,r));
       if (day && Number.isFinite(v)) part("day").append(dayContent(k,r,mean));
       part("rows").querySelector("b").textContent = measureSource(k,r);
       renderMeasureLab(date);
@@ -1285,7 +974,7 @@ window.VitalArcFresh = (() => {
     const button = ev.target.closest("button"), d = sheet.dataset;
     if (!button) return;
     const {period,measureStep:step,measureRow:row} = button.dataset, today = getIstanbulTodayIso();
-    if (row==="findings" || row==="rhythm") return VitalArcHealthDetail.open("sleep",d.date,row==="rhythm" ? 3 : 2);
+    if (row==="findings" || row==="rhythm") return VitalArcHealthDetail.open("rhythm",d.date,row==="rhythm" ? 1 : 0);
     if (row==="pin") {
       sheet.close();
       return VitalArcHomeLayout.pinVital(d.key==="resp" ? "resp_spo2" : d.key);
@@ -1388,5 +1077,5 @@ window.VitalArcFresh = (() => {
       if (!isTestHost()) window.location.replace("/beta/");
     }
   });
-  return { authenticate, reset, active, healthGraph, startMeasure, drawMeasure, dayName, statsHtml, plotPair, preference, week, trend, shape, icon, value, renderAccount, finishNameEdit, genderSkipped, syncContext, isBeta: isBetaPath };
+  return { authenticate, reset, active, startMeasure, drawMeasure, dayName, statsHtml, plotPair, preference, week, trend, shape, icon, value, renderAccount, finishNameEdit, genderSkipped, syncContext, isBeta: isBetaPath };
 })();

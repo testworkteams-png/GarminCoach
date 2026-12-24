@@ -69,14 +69,10 @@ window.VitalArcUfuk = (() => {
   week?.addEventListener("click", event => {
     if (horizon.hidden) return;
     const kind = event.target.closest?.("[data-ufuk-ring]")?.dataset?.ufukRing;
-    if (kind === "today_live") {
+    if (kind && kind !== "readiness") {
       event.preventDefault();
       event.stopImmediatePropagation();
-      VitalArcFresh.healthGraph(kind,getIstanbulTodayIso(),event.target.closest("[data-ufuk-ring]").getBoundingClientRect());
-    } else if (kind === "sleep" || kind === "bb" || kind === "hrv" || kind === "stress") {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      window.VitalArcHealthDetail?.open?.(kind);
+      openMeasureDetail(kind);
     }
   }, true);
   simpleInput?.addEventListener("change", () => setSimpleHome(simpleInput.checked));
